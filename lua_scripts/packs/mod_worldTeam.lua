@@ -1463,173 +1463,84 @@ end
 a.enter_fight=false
 end
 function getName(a)return g.panelNameConst.worldTeamRoomPanel end end)
-_R("game/modules/worldTeam/WorldTeamScene",function(...) module(...,_SU"BaseScene",_PS)
-WorldTeamProxy=_RM"worldTeam.WorldTeamProxy"
-LihuiSprite=_RU"lihui.LihuiSprite"
-BarrageProxy=_RM("barrage.BarrageProxy"):ins()
-WorldTeamInviteProxy=_RM"worldTeam.WorldTeamInviteProxy"
-function enterShow(a,b)
-a.proxy=WorldTeamProxy:ins()
-a.proxy:checkDataAvialable(function()a:sendGetWorldTeamInfo()end)
-end
-function sendGetWorldTeamInfo(a)
-a.proxy:sendGetWorldTeamInfo(function()a:onGetWorldTeamInfo()end)
-end
-function onGetWorldTeamInfo(a)
-a:dataReady()
-if(a.proxy.teamInfo)then
-g.moduleManager.open(g.panelNameConst.worldTeamRoomPanel)
-end
-end
-function clear(a)a:removeNote()a:clearLihui()end
-function dataReady(a,b)
-BarrageProxy:enterRoom(1,function()end,true)
-a:regNote()
-a:initLayout()
-a:addLihui()
-a:update()
-a:sceneReady()
-end
-function initLayout(a)
-a.scene=g.baseJsonUI:new("UI_world_team_main")
-a:addWidget(a.scene)
-a.scene:addEvent(a:createEventTable())
-a.scene:addTouchBeginSoundMap(a:createTabSound())
-a.panel_hero=a.scene:getUIByName("Panel_hero")
-a.label_leftTimes=a.scene:getUIByName("Label_leftTimes")
-a.label_team_point=a.scene:getUIByName("Label_team_point")
-a.label_team_coin=a.scene:getUIByName("Label_team_coin")
-a.label_title=a.scene:getUIByName("Label_title")
-a.label_rank=a.scene:getUIByName("Label_rank")
-a.image_reward1=a.scene:getUIByName("Image_reward1")
-a.image_reward2=a.scene:getUIByName("Image_reward2")
-a.label_reward1=a.scene:getUIByName("Label_reward1")
-a.label_reward2=a.scene:getUIByName("Label_reward2")
-a.label_targetRank=a.scene:getUIByName("Label_targetRank")
-a.image_targetReward1=a.scene:getUIByName("Image_targetReward1")
-a.image_targetReward2=a.scene:getUIByName("Image_targetReward2")
-a.label_targetReward1=a.scene:getUIByName("Label_targetReward1")
-a.label_targetReward2=a.scene:getUIByName("Label_targetReward2")
-a.image_team_coin=a.scene:getUIByName("Image_team_coin")
-a.image_team_coin:loadTexture(g.priceIconFactory:getPriceIconPath(29,6))
-a.image_team_red=a.scene:getUIByName("Image_team_red")
-a.image_team_red:setVisible(WorldTeamInviteProxy:ins().is_show_main_btn)
-a:setLabelStroke()
-end
-function setLabelStroke(a)
-g.util.addLabelStrokeHex(a.scene:getUIByName("Label_title"),"000000")
-g.util.addLabelStrokeHex(a.scene:getUIByName("Label_create"),"000000")
-g.util.addLabelStrokeHex(a.scene:getUIByName("Label_match_des"),"000000")
-g.util.addLabelStrokeHex(a.scene:getUIByName("Label_top_des"),"4d0000")
-g.util.addLabelStrokeHex(a.scene:getUIByName("Label_top_des_1"),"4d0000")
-g.util.addLabelStrokeHex(a.scene:getUIByName("Label_top_des_0"),"4d0000")
-a.scene:getUIByName("Button_create"):enableTitleStroke(ccc3(0x9c,0x31,0x01),1,true)
-a.scene:getUIByName("Button_match"):enableTitleStroke(ccc3(0x9c,0x31,0x01),1,true)
-a.scene:getUIByName("Button_create"):setTitleOffsetPosition(ccp(0,3))
-a.scene:getUIByName("Button_match"):setTitleOffsetPosition(ccp(0,3))
-end
-function addLihui(a)
-local b=g.databaseManager.fashionReader:getRowById(g.mainData.userdata.dress_id)
-local c=b["lihui_id"][g.mainData.userdata.sex]
-a:clearLihui()
-if(c)then
-a.armature=LihuiSprite:new()
-a.armature:setId(c)
-a.armature:setScale(0.9)
-a.panel_hero:addChild(a.armature)
-end
-end
-_B(_M,"clearLihui",4491)
-function update(a)
-a.label_leftTimes:setText(a.proxy.worldTeamInfo:getCurrentRewardNum())
-a.label_team_point:setText(a.proxy.worldTeamInfo["point"])
-a.label_team_coin:setText(g.mainData.userdata.world_team_coin)
-a.label_title:setText(a.proxy.worldTeamInfo:getTitleName())
-a.label_title:setColor(ccc3(g.qualityColourConst.getColourByQualityId(a.proxy.worldTeamInfo.record_title["title_quality"])))
-local b=a.proxy:getTargetReward(a.proxy.worldTeamInfo["rank"])
-a.label_targetRank:setText(b["rank"][2])
-a:updateRewardShow(a.image_targetReward1,a.image_targetReward2,a.label_targetReward1,a.label_targetReward2,b["gift_reward"])
-if(a.proxy.worldTeamInfo["rank"]>0)then
-a.label_rank:setText(a.proxy.worldTeamInfo["rank"])
-local c=a.proxy:getCurrentReward(a.proxy.worldTeamInfo["rank"])
-a:updateRewardShow(a.image_reward1,a.image_reward2,a.label_reward1,a.label_reward2,c["gift_reward"])
-else
-a.label_rank:setText(lang("world_team_2"))
-a.image_reward1:loadTexture(g.priceIconFactory:getPriceIconPath(b["gift_reward"][1][1],6))
-a.image_reward2:loadTexture(g.priceIconFactory:getPriceIconPath(b["gift_reward"][2][1],6))
-a.label_reward1:setText("0")
-a.label_reward2:setText("0")
-end
-end
-function updateRewardShow(a,b,c,d,e,f)
-b:loadTexture(g.priceIconFactory:getPriceIconPath(f[1][1],6))
-c:loadTexture(g.priceIconFactory:getPriceIconPath(f[2][1],6))
-d:setText(g.util.dealNumToWanStr(f[1][3]))
-e:setText(g.util.dealNumToWanStr(f[2][3]))
-end
-function createEventTable(a)
-local b={}
-b["Button_close"]=function()a:back()end
-b["Button_create"]=function()a:onButtonCreate()end
-b["Button_match"]=function()a:onButtonMatch()end
-b["Button_rankList"]=function()a:onButtonRankList()end
-b["Button_team_message"]=function()a:onButtonTeamMessage()end
-b["Button_plus"]=function()a:onButtonPlus()end
-b["Button_formation"]=function()a:onButtonIntroduction()end
-b["Button_shop"]=function()a:onButtonShop()end
-b["Button_danmu"]=function()a:onButtonDanmu()end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Button_close"]=4
-b["Button_create"]=2
-b["Button_match"]=2
-b["Button_rankList"]=48
-b["Button_team_message"]=2
-b["Button_plus"]=58
-b["Button_formation"]=2
-b["Button_shop"]=37
-b["Button_danmu"]=2
-return b
-end
-_B(_M,"onButtonDanmu",1123,"onButtonShop",1193,"onButtonIntroduction",1414,"onButtonPlus",6724)
-function onButtonTeamMessage(a)
-a.image_team_red:setVisible(false)
-g.moduleManager.open(g.panelNameConst.worldTeamInfoPanel)
-end
-_B(_M,"onButtonRankList",1661,"onGetRankListOk",1190)
-function onButtonCreate(a)a.proxy:sendCreateTeam(function()a:onCreatOk()end)end
-function onCreatOk(a)g.moduleManager.open(g.panelNameConst.worldTeamRoomPanel)end
-function onButtonMatch(a)
-if(not a.proxy:isInDoubleRewardTime())then
-g.alertSuspend:showAlert(lang("translate_1838"))
-return
-end
-a.proxy:sendMatchTeam(nil,function(b)a:onMatchOk(b)end)
-end
-function onMatchOk(a,b)
-if(b=="ok")then
-g.moduleManager.open(g.panelNameConst.worldTeamRoomPanel)
-end
-end
-function regNote(a)
-regNotification(g.noteConst.WORLD_TEAM_UPDATE_REWARD_NUM,a.onUpdateRewardNum,a)
-regNotification(g.noteConst.WORLD_TEAM_PUSH_INVITE,a.onPushInvite,a)
-regNotification(g.noteConst.WORLD_TEAM_PUSH_DONE_BATTLE,a.onPushDoneBattle,a)
-end
-function removeNote(a)
-removeNotification(g.noteConst.WORLD_TEAM_UPDATE_REWARD_NUM,a)
-removeNotification(g.noteConst.WORLD_TEAM_PUSH_INVITE,a)
-removeNotification(g.noteConst.WORLD_TEAM_PUSH_DONE_BATTLE,a)
-end
-function onPushDoneBattle(a)
-a.label_team_point:setText(a.proxy.worldTeamInfo["point"])
-a.label_team_coin:setText(g.mainData.userdata.world_team_coin)
-a.label_leftTimes:setText(a.proxy.worldTeamInfo:getCurrentRewardNum())
-end
-function onPushInvite(a)a.image_team_red:setVisible(true)end
-_B(_M,"onUpdateRewardNum",1658,"back",531) end)
+_R("game/modules/worldTeam/WorldTeamScene",function()return function(...)
+module(...,seeall("ui.BaseScene"),package.seeall)WorldTeamProxy=require("game.modules.worldTeam.WorldTeamProxy")
+LihuiSprite=require("ui.lihui.LihuiSprite")BarrageProxy=require("game.modules.barrage.BarrageProxy"):ins()
+WorldTeamInviteProxy=require("game.modules.worldTeam.WorldTeamInviteProxy")
+function enterShow(self,args)self.proxy=WorldTeamProxy:ins()self.proxy:checkDataAvialable(function()self:sendGetWorldTeamInfo()end)
+end function sendGetWorldTeamInfo(self)self.proxy:sendGetWorldTeamInfo(function()self:onGetWorldTeamInfo()end)
+end function onGetWorldTeamInfo(self)self:dataReady()if(self.proxy.teamInfo)then g.moduleManager.open(g.panelNameConst.worldTeamRoomPanel)
+end end function clear(self)self:removeNote()self:clearLihui()end
+function dataReady(self,args)BarrageProxy:enterRoom(1,function()end,true)self:regNote()self:initLayout()
+self:addLihui()self:update()self:sceneReady()end
+function initLayout(self)self.scene=g.baseJsonUI:new("UI_world_team_main")self:addWidget(self.scene)self.scene:addEvent(self:createEventTable())
+self.scene:addTouchBeginSoundMap(self:createTabSound())self.panel_hero=self.scene:getUIByName("Panel_hero")
+self.label_leftTimes=self.scene:getUIByName("Label_leftTimes")self.label_team_point=self.scene:getUIByName("Label_team_point")
+self.label_team_coin=self.scene:getUIByName("Label_team_coin")self.label_title=self.scene:getUIByName("Label_title")
+self.label_rank=self.scene:getUIByName("Label_rank")self.image_reward1=self.scene:getUIByName("Image_reward1")
+self.image_reward2=self.scene:getUIByName("Image_reward2")self.label_reward1=self.scene:getUIByName("Label_reward1")
+self.label_reward2=self.scene:getUIByName("Label_reward2")self.label_targetRank=self.scene:getUIByName("Label_targetRank")
+self.image_targetReward1=self.scene:getUIByName("Image_targetReward1")self.image_targetReward2=self.scene:getUIByName("Image_targetReward2")
+self.label_targetReward1=self.scene:getUIByName("Label_targetReward1")self.label_targetReward2=self.scene:getUIByName("Label_targetReward2")
+self.image_team_coin=self.scene:getUIByName("Image_team_coin")self.image_team_coin:loadTexture(g.priceIconFactory:getPriceIconPath(29,6))
+self.image_team_red=self.scene:getUIByName("Image_team_red")self.image_team_red:setVisible(WorldTeamInviteProxy:ins().is_show_main_btn)
+self:setLabelStroke()end function setLabelStroke(self)g.util.addLabelStrokeHex(self.scene:getUIByName("Label_title"),"000000")
+g.util.addLabelStrokeHex(self.scene:getUIByName("Label_create"),"000000")g.util.addLabelStrokeHex(self.scene:getUIByName("Label_match_des"),"000000")
+g.util.addLabelStrokeHex(self.scene:getUIByName("Label_top_des"),"4d0000")g.util.addLabelStrokeHex(self.scene:getUIByName("Label_top_des_1"),"4d0000")
+g.util.addLabelStrokeHex(self.scene:getUIByName("Label_top_des_0"),"4d0000")self.scene:getUIByName("Button_create"):enableTitleStroke(ccc3(0x9c,0x31,0x01),1,true)
+self.scene:getUIByName("Button_match"):enableTitleStroke(ccc3(0x9c,0x31,0x01),1,true)self.scene:getUIByName("Button_create"):setTitleOffsetPosition(ccp(0,3))
+self.scene:getUIByName("Button_match"):setTitleOffsetPosition(ccp(0,3))end
+function addLihui(self)local dress_id=tonumber(g.mainData.userdata.dress_id)local record=(dress_id and dress_id>0)and g.databaseManager.fashionReader:getRowById(dress_id)or nil
+local id=record and record["lihui_id"]and record["lihui_id"][g.mainData.userdata.sex]if not id then local hero_reader=g.databaseManager.heroReader:getInfoById(g.mainData.userdata.utid)
+id=hero_reader and hero_reader["lh_id"]end self:clearLihui()if(id)then self.armature=LihuiSprite:new()
+self.armature:setId(id)self.armature:setScale(0.9)self.panel_hero:addChild(self.armature)end end
+function clearLihui(self)if(self.armature)then self.armature:dispose()if self.armature:getParent()then
+self.armature:removeFromParentAndCleanup(true)end self.armature=nil end end
+function update(self)self.label_leftTimes:setText(self.proxy.worldTeamInfo:getCurrentRewardNum())self.label_team_point:setText(self.proxy.worldTeamInfo["point"])
+self.label_team_coin:setText(g.mainData.userdata.world_team_coin)self.label_title:setText(self.proxy.worldTeamInfo:getTitleName())
+self.label_title:setColor(ccc3(g.qualityColourConst.getColourByQualityId(self.proxy.worldTeamInfo.record_title["title_quality"])))
+local reward_target=self.proxy:getTargetReward(self.proxy.worldTeamInfo["rank"])self.label_targetRank:setText(reward_target["rank"][2])
+self:updateRewardShow(self.image_targetReward1,self.image_targetReward2,self.label_targetReward1,self.label_targetReward2,reward_target["gift_reward"])
+if(self.proxy.worldTeamInfo["rank"]>0)then self.label_rank:setText(self.proxy.worldTeamInfo["rank"])local reward_current=self.proxy:getCurrentReward(self.proxy.worldTeamInfo["rank"])
+self:updateRewardShow(self.image_reward1,self.image_reward2,self.label_reward1,self.label_reward2,reward_current["gift_reward"])
+else self.label_rank:setText(lang("world_team_2"))self.image_reward1:loadTexture(g.priceIconFactory:getPriceIconPath(reward_target["gift_reward"][1][1],6))
+self.image_reward2:loadTexture(g.priceIconFactory:getPriceIconPath(reward_target["gift_reward"][2][1],6))
+self.label_reward1:setText("0")self.label_reward2:setText("0")end end
+function updateRewardShow(self,image1,image2,label1,label2,reward)image1:loadTexture(g.priceIconFactory:getPriceIconPath(reward[1][1],6))
+image2:loadTexture(g.priceIconFactory:getPriceIconPath(reward[2][1],6))label1:setText(g.util.dealNumToWanStr(reward[1][3]))
+label2:setText(g.util.dealNumToWanStr(reward[2][3]))end
+function createEventTable(self)local t={}t["Button_close"]=function()self:back()end t["Button_create"]=function()self:onButtonCreate()end
+t["Button_match"]=function()self:onButtonMatch()end t["Button_rankList"]=function()self:onButtonRankList()end
+t["Button_team_message"]=function()self:onButtonTeamMessage()end t["Button_plus"]=function()self:onButtonPlus()end
+t["Button_formation"]=function()self:onButtonIntroduction()end t["Button_shop"]=function()self:onButtonShop()end
+t["Button_danmu"]=function()self:onButtonDanmu()end return t end
+function createTabSound(self)local t={}t["Button_close"]=4 t["Button_create"]=2 t["Button_match"]=2 t["Button_rankList"]=48
+t["Button_team_message"]=2 t["Button_plus"]=58 t["Button_formation"]=2 t["Button_shop"]=37 t["Button_danmu"]=2
+return t end function onButtonDanmu(self)g.moduleManager.open(g.panelNameConst.barragePanel)end
+function onButtonShop(self)g.shopManager:openShopById(g.shopConst.SHOP_TYPE_HONOUR)end
+function onButtonIntroduction(self)g.moduleManager.open(g.panelNameConst.imageIntroductionPanel,6)end
+function onButtonPlus(self)local restBuyNum=self.proxy.worldTeamInfo:getRestBuyNum()if(restBuyNum<=0)then
+local cb=function()g.moduleManager.open(g.panelNameConst.vipPanel)end local tb={cancelCb=nil,sureCb=cb,
+tip1=nil,tip2=lang("world_team_31"),}g.moduleManager.open(g.panelNameConst.vipNotEnoughPanel,tb)return
+end g.moduleManager.open(g.panelNameConst.worldTeamBuyRewardNumPanel)end
+function onButtonTeamMessage(self)self.image_team_red:setVisible(false)g.moduleManager.open(g.panelNameConst.worldTeamInfoPanel)
+end function onButtonRankList(self)self.proxy:sendGetRankList(function()self:onGetRankListOk()end)end
+function onGetRankListOk(self)g.moduleManager.open(g.panelNameConst.worldTeamRankPanel)end
+function onButtonCreate(self)self.proxy:sendCreateTeam(function()self:onCreatOk()end)end
+function onCreatOk(self)g.moduleManager.open(g.panelNameConst.worldTeamRoomPanel)end
+function onButtonMatch(self)if(not self.proxy:isInDoubleRewardTime())then g.alertSuspend:showAlert(lang("translate_1838"))
+return end self.proxy:sendMatchTeam(nil,function(ret)self:onMatchOk(ret)end)end
+function onMatchOk(self,ret)if(ret=="ok")then g.moduleManager.open(g.panelNameConst.worldTeamRoomPanel)
+end end function regNote(self)regNotification(g.noteConst.WORLD_TEAM_UPDATE_REWARD_NUM,self.onUpdateRewardNum,self)
+regNotification(g.noteConst.WORLD_TEAM_PUSH_INVITE,self.onPushInvite,self)regNotification(g.noteConst.WORLD_TEAM_PUSH_DONE_BATTLE,self.onPushDoneBattle,self)
+end function removeNote(self)removeNotification(g.noteConst.WORLD_TEAM_UPDATE_REWARD_NUM,self)
+removeNotification(g.noteConst.WORLD_TEAM_PUSH_INVITE,self)removeNotification(g.noteConst.WORLD_TEAM_PUSH_DONE_BATTLE,self)
+end function onPushDoneBattle(self)self.label_team_point:setText(self.proxy.worldTeamInfo["point"])self.label_team_coin:setText(g.mainData.userdata.world_team_coin)
+self.label_leftTimes:setText(self.proxy.worldTeamInfo:getCurrentRewardNum())end
+function onPushInvite(self)self.image_team_red:setVisible(true)end
+function onUpdateRewardNum(self)self.label_leftTimes:setText(self.proxy.worldTeamInfo:getCurrentRewardNum())
+end function back(self)g.moduleManager.backScene()end
+end end,true)
 _R("game/modules/worldTeam/WorldTeamStartMatchPanel",function(...) module(...,_SU"BasePanel",_PS)
 WorldTeamProxy=_RM"worldTeam.WorldTeamProxy"
 function ctor(a,b,c)
@@ -1691,108 +1602,43 @@ removeNotification(g.noteConst.WORLD_TEAM_PUSH_STOP_MATCH,a)
 removeNotification(g.noteConst.WORLD_TEAM_PUSH_DONE_BATTLE,a)
 end
 _B(_M,"onPushStopMatch",143) end)
-_R("game/modules/worldTeam/component/TeamMemberItemView",function(...) module(...,_SU"BaseUI",_PS)
-LihuiSprite=_RU"lihui.LihuiSprite"
-armature=nil
-index=nil
-member=nil
-function ctor(a,b,c)
-super.ctor(a,b,c)
-a:setSize(CCSize(200,200))
-a.armature=nil
-a.member=nil
-a:initLayout()
-end
-function initLayout(a)
-a.ui=g.baseJsonUI:new("UI_world_team_roomItem")
-a:addChild(a.ui)
-a.ui:addEvent(a:createEventTable())
-a.panel_hero=a.ui:getUIByName("Panel_hero")
-a.image_bg=a.ui:getUIByName("Image_bg")
-a.label_name=a.ui:getUIByName("Label_name")
-a.label_title=a.ui:getUIByName("Label_title")
-a.label_zhanli=a.ui:getUIByName("Label_zhanli")
-a.image_ready=a.ui:getUIByName("Image_ready")
-a.image_captain=a.ui:getUIByName("Image_captain")
-a.image_chat=a.ui:getUIByName("Image_chat")
-a.label_chat=a.ui:getUIByName("Label_chat")
-a.image_ready:setVisible(false)
-a.image_captain:setVisible(false)
-a.image_chat:setVisible(false)
-g.util.addLabelStrokeHex(a.label_name,"000000")
-g.util.addLabelStrokeHex(a.label_title,"000000")
-end
-_B(_M,"createEventTable",533)
-function showChat(a,b,c)
-if(a.member and(a.member["index"]==b))then
-a.image_chat:stopAllActions()
-a.image_chat:setVisible(true)
-a.label_chat:setText(c)
-local d=function()
-a.image_chat:setVisible(false)
-end
-local e=CCArray:create()
-e:addObject(CCDelayTime:create(3))
-e:addObject(CCCallFunc:create(d))
-a.image_chat:runAction(CCSequence:create(e))
-end
-end
-function updateReady(a)
-if(a.member)then
-a:updateImageCaptainAndReady()
-end
-end
-function onTouchPanel(a)
-if(a.member)then
-local b=a.member["extra"]["server_id"]
-local c=a.member["extra"]["uid"]
-if(g.mainData.userdata.uid==c and(g.mainData.userdata.server_id==b))then
-g.alertSuspend:showAlert(lang("world_team_6"))
-return
-else
-g.moduleManager.open(g.panelNameConst.worldTeamMemberPopPanel,{["index"]=a.index,["member"]=a.member})
-end
-end
-end
-function setMemberInfo(a,b)
-a.member=b
-if(b)then
-local c=g.databaseManager.fashionReader:getRowById(b["extra"]["dress_id"])
-local d=g.databaseManager.heroReader:getRowById(b["extra"]["utid"])["sex"]
-local e=c["lihui_id"][d]
-a:addLihui(e)
-a:setVisible(true)
-a.label_name:setText(b["extra"]["uname"])
-a.label_zhanli:setText(string.format(lang("world_team_7"),b["fight_force"]))
-local f=g.databaseManager.worldTeamTitleReader:getRowById(b["extra"]["team_title"])
-a.label_title:setText(f["title_name"])
-a.label_title:setColor(ccc3(g.qualityColourConst.getColourByQualityId(f["title_quality"])))
-a:updateImageCaptainAndReady()
-else
-a:clearLihui()
-a:setVisible(false)
-end
-end
-function updateImageCaptainAndReady(a)
-a.image_captain:setVisible(a.member["isLeader"]==1)
-if(a.member["isLeader"]==1)then
-a.image_ready:setVisible(false)
-else
-a.image_ready:setVisible(a.member["isReady"]==1)
-end
-end
-function addLihui(a,b)
-a:clearLihui()
-if(b)then
-a.armature=LihuiSprite:new()
-a.armature:setScale(0.55)
-a.armature:setId(b)
-a.panel_hero:addChild(a.armature)
-end
-end
-_B(_M,"clearLihui",4491)
-function dispose(a)a:clearLihui()end
-_B(_M,"createInstance",239) end)
+_R("game/modules/worldTeam/component/TeamMemberItemView",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)LihuiSprite=require("ui.lihui.LihuiSprite")armature=nil
+index=nil member=nil function ctor(self,options,args)super.ctor(self,options,args)self:setSize(CCSize(200,200))
+self.armature=nil self.member=nil self:initLayout()end
+function initLayout(self)self.ui=g.baseJsonUI:new("UI_world_team_roomItem")self:addChild(self.ui)self.ui:addEvent(self:createEventTable())
+self.panel_hero=self.ui:getUIByName("Panel_hero")self.image_bg=self.ui:getUIByName("Image_bg")self.label_name=self.ui:getUIByName("Label_name")
+self.label_title=self.ui:getUIByName("Label_title")self.label_zhanli=self.ui:getUIByName("Label_zhanli")
+self.image_ready=self.ui:getUIByName("Image_ready")self.image_captain=self.ui:getUIByName("Image_captain")
+self.image_chat=self.ui:getUIByName("Image_chat")self.label_chat=self.ui:getUIByName("Label_chat")self.image_ready:setVisible(false)
+self.image_captain:setVisible(false)self.image_chat:setVisible(false)g.util.addLabelStrokeHex(self.label_name,"000000")
+g.util.addLabelStrokeHex(self.label_title,"000000")end
+function createEventTable(self)local t={}return t end
+function showChat(self,index,msg)if(self.member and(self.member["index"]==index))then self.image_chat:stopAllActions()
+self.image_chat:setVisible(true)self.label_chat:setText(msg)local callback=function()self.image_chat:setVisible(false)
+end local arr=CCArray:create()arr:addObject(CCDelayTime:create(3))arr:addObject(CCCallFunc:create(callback))
+self.image_chat:runAction(CCSequence:create(arr))end end
+function updateReady(self)if(self.member)then self:updateImageCaptainAndReady()end end
+function onTouchPanel(self)if(self.member)then local server_id=self.member["extra"]["server_id"]local uid=self.member["extra"]["uid"]
+if(g.mainData.userdata.uid==uid and(g.mainData.userdata.server_id==server_id))then g.alertSuspend:showAlert(lang("world_team_6"))
+return else g.moduleManager.open(g.panelNameConst.worldTeamMemberPopPanel,{["index"]=self.index,["member"]=self.member})
+end end end function setMemberInfo(self,member)self.member=member if(member)then local dress_id=tonumber(member["extra"]["dress_id"])
+local record=(dress_id and dress_id>0)and g.databaseManager.fashionReader:getRowById(dress_id)or nil
+local heroRow=g.databaseManager.heroReader:getRowById(member["extra"]["utid"])local sex=heroRow["sex"]
+local id=(record and record["lihui_id"]and record["lihui_id"][sex])or heroRow["lh_id"]if id then self:addLihui(id)
+end self:setVisible(true)self.label_name:setText(member["extra"]["uname"])self.label_zhanli:setText(string.format(lang("world_team_7"),member["fight_force"]))
+local record=g.databaseManager.worldTeamTitleReader:getRowById(member["extra"]["team_title"])self.label_title:setText(record["title_name"])
+self.label_title:setColor(ccc3(g.qualityColourConst.getColourByQualityId(record["title_quality"])))self:updateImageCaptainAndReady()
+else self:clearLihui()self:setVisible(false)end end
+function updateImageCaptainAndReady(self)self.image_captain:setVisible(self.member["isLeader"]==1)if(self.member["isLeader"]==1)then
+self.image_ready:setVisible(false)else self.image_ready:setVisible(self.member["isReady"]==1)end end
+function addLihui(self,id)self:clearLihui()if(id)then self.armature=LihuiSprite:new()self.armature:setScale(0.55)
+self.armature:setId(id)self.panel_hero:addChild(self.armature)end end
+function clearLihui(self)if(self.armature)then self.armature:dispose()if self.armature:getParent()then
+self.armature:removeFromParentAndCleanup(true)end self.armature=nil end end
+function dispose(self)self:clearLihui()end
+function createInstance(options)return Layout:create()end
+end end,true)
 _R("game/modules/worldTeam/component/WorldTeamInfoItem",function(...) module(...,_SU"BaseListViewCell",_PS)
 WorldTeamProxy=_RM"worldTeam.WorldTeamProxy"
 matchCallback=nil

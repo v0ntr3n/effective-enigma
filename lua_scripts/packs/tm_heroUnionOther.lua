@@ -101,33 +101,37 @@ _BT(_M,"getName",431)
 _B(_M,"clear",3595,"refreshUnionList",2195,"onUnlockGrade",3428,"regNote",2,"removeNote",2,"loadRes",1882,"removeRes",1884)
 _BT(_M,"initItem",7494,"onTouchExpSlot",4017,"onBagChange",7970)
 _B(_M,"initHeroInfo",1276) end)
-_R("game/game_TM/modules_TM/heroUnionOther/HeroUnionView",function(...) module(...,seeall("game.game_TM.modules_TM.heroUnion.HeroUnionView"),_PS)
-_B(_M,"ctor",1408,"initLayout",3686)
-_BT(_M,"createEventTable",3494)
-_B(_M,"getHeroInfo",3406,"getPartnerHeroInfo",3405,"onTouchPos",36)
-function _creatHeroUnionItem(a)
-local b=require("game.game_TM.modules_TM.heroUnionOther.component.HeroUnionItem")
-return b:new()
-end
-function _creatHeroSlot(a)
-local b=require("game.game_TM.modules_TM.heroUnionOther.component.HeroSlot")
-return b:new()
-end
-function refreshencourageRedP(a)a.encourageRedP:setVisible(false)end
-_B(_M,"dispose",1274) end)
-_R("game/game_TM/modules_TM/heroUnionOther/component/HeroUnionItem",function(...) module(...,seeall("game.game_TM.modules_TM.heroUnion.component.HeroUnionItem"),_PS)
-function updateUnion(a)
-local b=require("game.game_TM.modules_TM.formation.FormationProxy"):ins()
-local c=true
-for d,e in pairs(a.icon_list)do
-local f=b.heroFormationInfo.unionMap[d]
-if(f==nil)then
-e:setOpacity(150)
-c=false
-else
-e:setOpacity(255)
-end
-end
-a:setState(c)
-end
-_B(_M,"setAttrs",36) end)
+_R("game/game_TM/modules_TM/heroUnionOther/HeroUnionView",function()return function(...)
+module(...,seeall("game.game_TM.modules_TM.heroUnion.HeroUnionView"),package.seeall)
+function ctor(self)self.proxy=FormationProxy:ins()self:initLayout()end
+function initLayout(self)super.initLayout(self)self.button_union:setVisible(false)self.encourageRedP:setVisible(false)
+self._btn_auto_down:setVisible(false)end
+function createEventTable(self)local t={}t["Button_encourage"]=function()g.moduleManager.open(g.panelNameConst_TM.heroUnionOtherEncouragePanel)end
+return t end function getHeroInfo(self,index)local info=self.proxy and self.proxy.heroFormationInfo local hid=info and info["position"]and info["position"][index]
+return hid and info:getHeroInfo(hid)or nil end
+function getPartnerHeroInfo(self,index)local info=self.proxy and self.proxy.heroFormationInfo local hid=info and info["partner"]and info["partner"][index]
+return hid and info:getHeroInfo(hid)or nil end
+function onTouchPos(self,index)end
+function _creatHeroUnionItem(self)local HeroUnionItem=require("game.game_TM.modules_TM.heroUnionOther.component.HeroUnionItem")
+return HeroUnionItem:new()end
+function _creatHeroSlot(self)local HeroSlot=require("game.game_TM.modules_TM.heroUnionOther.component.HeroSlot")
+return HeroSlot:new()end function refreshencourageRedP(self)self.encourageRedP:setVisible(false)end
+function dispose(self)self.formationScene=nil self.ui:removeFromParentAndCleanup(true)end
+end end,true)
+_R("game/game_TM/modules_TM/heroUnionOther/component/HeroUnionItem",function()return function(...)
+module(...,seeall("game.game_TM.modules_TM.heroUnion.component.HeroUnionItem"),package.seeall)
+function updateUnion(self)local proxy=require("game.game_TM.modules_TM.formation.FormationProxy"):ins()
+local unionMap=proxy and proxy.heroFormationInfo and proxy.heroFormationInfo.unionMap local state=true
+for htid,icon in pairs(self.icon_list)do local b=unionMap and unionMap[htid]or nil if(b==nil)then icon:setOpacity(150)
+state=false else icon:setOpacity(255)end end self:setState(state)end
+function setAttrs(self,list)end
+end end,true)
+_R("game/game_TM/modules_TM/heroUnionOther/component/HeroSlot",function()return function(...)
+module(...,seeall("game.game_TM.modules_TM.heroUnion.component.HeroSlot"),package.seeall)
+function isOpen(self)local info=self.proxy and self.proxy.heroFormationInfo local userInfo=info and info["userInfo"]
+local level_user=(userInfo and tonumber(userInfo["level"]))or 0 local gold=g.mainData_TM.userdata.hero_partner_gold[self.index]
+if(gold==nil)then return level_user>=(self.openLevel or 0)else return(info and info.partner and info.partner[self.index])or false
+end end function _addIconPlus(self)end
+function setIndex(self,index)self.index=index self.openLevel=g.mainData_TM.userdata.hero_partner_map[index]
+if(self:isOpen()==false)then self:_addLock()else self:_addIconPlus()self.heroSlotView:hideGold()end end
+end end,true)

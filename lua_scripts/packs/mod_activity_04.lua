@@ -2527,160 +2527,58 @@ g.mainData.configData:setConfig("actRechargeDoubleEndStamp",g.timeManager:getSer
 return true
 end
 end end)
-_R("game/modules/activity/actRechargeFund/ActRechargeFundPanel",function(...) module(...,_SU"BaseUI",_PS)
-ActRechargeFundProxy=_RM"activity.actRechargeFund.ActRechargeFundProxy"
-LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"
-ActRechargeFundUnit=_RM"activity.actRechargeFund.ActRechargeFundUnit"
-_B(_M,"removeRes",2,"loadRes",2)
-function addNoter(a)a.proxy:bindSetter("info",a.infoChanged,a)end
-function removeNoter(a)a.proxy:unbindSetter("info",a)end
-function ctor(a)
-super.ctor(a)
-a.proxy=ActRechargeFundProxy:ins()
-a:loadRes()
-a.proxy:checkDataAvialable(function()
-a:dataReady()
-end)
+_R("game/modules/activity/actRechargeFund/ActRechargeFundPanel",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)ActRechargeFundProxy=require("game.modules.activity.actRechargeFund.ActRechargeFundProxy")
+LessTimeLabelAdapter=require("ui.LessTimeLabelAdapter")ActRechargeFundUnit=require("game.modules.activity.actRechargeFund.ActRechargeFundUnit")
+function removeRes(self)end function loadRes(self)end
+function addNoter(self)self.proxy:bindSetter("info",self.infoChanged,self)end
+function removeNoter(self)self.proxy:unbindSetter("info",self)end
+function ctor(self)super.ctor(self)self.proxy=ActRechargeFundProxy:ins()self:loadRes()self.proxy:checkDataAvialable(function()
+self:dataReady()end)end function dataReady(self)self.dbdata=self.proxy:getDbData()self.act_stage=self.proxy:getActStage()
+self:refreshRedpoint()self:initlayout()self:addNoter()end
+function initlayout(self)self.layout=g.baseJsonUI:new("UI_activity_recharge_fund_main")self:addChild(self.layout)
+self:buyTimePerformWithDelay()self:initTop()self:initMiddle()self:initBottom()end
+function buyTimePerformWithDelay(self)if self.act_stage==g.actRechargeFundConst.BUY_STAGE then local time=self.proxy:getActStageForLeftTime()
+g.util:performWithDelay(self,function(...)self:removeTime()self:initTimer()self:refreshRedpoint()
+sendNotification(g.actRechargeFundConst.BUY_STAGE_OVER)end,time)end end
+function initTop(self)self.ui_num_1=g.baseNumberImage:new(g.numberImageConst.LV_BIG_TYPE,0)self.ui_num_1:setScale(0.6)
+self.ui_num_1:setAnchorPoint(0,0)self.layout:getUIByName("Panel_num1"):addChild(self.ui_num_1)self.ui_num_2=g.baseNumberImage:new(g.numberImageConst.LV_BIG_TYPE,0)
+self.ui_num_2:setScale(0.6)self.ui_num_2:setAnchorPoint(0,0)self.layout:getUIByName("Panel_num2"):addChild(self.ui_num_2)
+self.ui_num_3=g.baseNumberImage:new(g.numberImageConst.LV_BIG_TYPE,0)self.ui_num_3:setScale(0.6)self.ui_num_3:setAnchorPoint(0,0)
+self.layout:getUIByName("Panel_num3"):addChild(self.ui_num_3)self.ui_num_1:setText(self.dbdata[1].price*10)
+self.ui_num_2:setText(self.dbdata[2].price*10)self.ui_num_3:setText(self.dbdata[3].price*10)self.totalGoldTab={}
+local init_pos_x=self.layout:getUIByName("Panel_totalGold"):getPositionX()for i=1,7 do self.totalGoldTab[i]=g.baseNumberImage:new(g.numberImageConst.LV_BIG_TYPE,8)
+self.totalGoldTab[i]:setScale(0.65)self.totalGoldTab[i]:setAnchorPoint(0.5,0.5)self.totalGoldTab[i]:setPositionX(0-(7-i)*33)
+self.layout:getUIByName("Panel_totalGold"):addChild(self.totalGoldTab[i])end g.util.addLabelStroke(self.layout:getUIByName("Label_des1"),ccc3(0,0,0))
+g.util.addLabelStroke(self.layout:getUIByName("Label_des2"),ccc3(0,0,0))g.util.addLabelStroke(self.layout:getUIByName("Label_des3"),ccc3(0,0,0))
+g.util.addLabelStroke(self.layout:getUIByName("Label_des4"),ccc3(0,0,0))g.util.addLabelStroke(self.layout:getUIByName("Label_6"),ccc3(0x45,0x03,0x0d))
+g.util.addLabelStroke(self.layout:getUIByName("Label_time"),ccc3(0,0,0))self:setTotalGold()self:initTimer()
+end function infoChanged(self)self:setTotalGold()self:refreshRedpoint()self:setBottomLabel()end
+function setTotalGold(self)local va_buy=self.proxy:getInfo().va_buy or{}local totalGold=0 for k,times in pairs(va_buy)do
+local gold=0 for _,gold_per in ipairs(self.dbdata[tonumber(k)].way)do gold=gold+gold_per[3]end totalGold=totalGold+times*gold
+end local len=#g.stringUtil.utfStrToTable(totalGold)local left_len=7-len local s=""if left_len>=1 then
+for i=1,left_len do s=s.."0"end end local str=s..totalGold local tab=g.stringUtil.utfStrToTable(str)for i,v in ipairs(self.totalGoldTab)do
+v:setText(tab[i])end end function initTimer(self)local time=self.proxy:getActStageForLeftTime()self.Label_time=self.layout:getUIByName("Label_time")
+self.Label_time:setText(g.timeUtil:getTimeString(time))self._timeLblAdapter=LessTimeLabelAdapter:new()
+self._timeLblAdapter:regInfo(self.Label_time,self._lessTimerChangeFunc,self,self._lessTimerComplete,self)
+self._timeLblAdapter:setLessTime(time)end
+function _lessTimerChangeFunc(self,sec)local str=lang("translate_2386")if self.proxy:getActStage()==g.actRechargeFundConst.GET_REWARD_STAGE then
+str=lang("translate_2387")end return(str..g.timeUtil:getDayTimeStringBySecond(sec))end
+function _lessTimerComplete(self)self:removeTime()end
+function removeTime(self)if self._timeLblAdapter then self._timeLblAdapter:dispose()self._timeLblAdapter=nil
+end end function initMiddle(self)self.units={}for i,v in ipairs(self.dbdata)do self["unit_node"..i]=self.layout:getUIByName("Panel_cell"..i)
+local unit=ActRechargeFundUnit:new(v)self["unit_node"..i]:addChild(unit)self.units[i]=unit end end
+function initBottom(self)self.Label_bottom=self.layout:getUIByName("Label_1")g.util.addLabelStroke(self.Label_bottom,ccc3(0,0,0))
+self:setBottomLabel()end function setBottomLabel(self)local data=self.proxy:getDbData()local recive_day=#data[1].way
+self.Label_bottom:setText(string.format(lang("translate_2388"),recive_day))end
+function refreshRedpoint(self)g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_57]:clearState()g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_57)
+end function createTabEvent(self)end
+function createTabSound(self)end
+function createInstance(self)return Layout:create()end
+function dispose(self)if type(self.units)=="table"then for k,v in ipairs(self.units)do if v and v.dispose then
+v:dispose()end end end self.units=nil self:removeTime()self:removeNoter()self:removeRes()super.dispose(self)
 end
-function dataReady(a)
-a.dbdata=a.proxy:getDbData()
-a.act_stage=a.proxy:getActStage()
-a:refreshRedpoint()
-a:initlayout()
-a:addNoter()
-end
-function initlayout(a)
-a.layout=g.baseJsonUI:new("UI_activity_recharge_fund_main")
-a:addChild(a.layout)
-a:buyTimePerformWithDelay()
-a:initTop()
-a:initMiddle()
-a:initBottom()
-end
-function buyTimePerformWithDelay(a)
-if a.act_stage==g.actRechargeFundConst.BUY_STAGE then
-local b=a.proxy:getActStageForLeftTime()
-g.util:performWithDelay(a,function(...)
-a:removeTime()
-a:initTimer()
-a:refreshRedpoint()
-sendNotification(g.actRechargeFundConst.BUY_STAGE_OVER)
-end,b)
-end
-end
-function initTop(a)
-a.ui_num_1=g.baseNumberImage:new(g.numberImageConst.LV_BIG_TYPE,0)
-a.ui_num_1:setScale(0.6)
-a.ui_num_1:setAnchorPoint(0,0)
-a.layout:getUIByName("Panel_num1"):addChild(a.ui_num_1)
-a.ui_num_2=g.baseNumberImage:new(g.numberImageConst.LV_BIG_TYPE,0)
-a.ui_num_2:setScale(0.6)
-a.ui_num_2:setAnchorPoint(0,0)
-a.layout:getUIByName("Panel_num2"):addChild(a.ui_num_2)
-a.ui_num_3=g.baseNumberImage:new(g.numberImageConst.LV_BIG_TYPE,0)
-a.ui_num_3:setScale(0.6)
-a.ui_num_3:setAnchorPoint(0,0)
-a.layout:getUIByName("Panel_num3"):addChild(a.ui_num_3)
-a.ui_num_1:setText(a.dbdata[1].price*10)
-a.ui_num_2:setText(a.dbdata[2].price*10)
-a.ui_num_3:setText(a.dbdata[3].price*10)
-a.totalGoldTab={}
-local b=a.layout:getUIByName("Panel_totalGold"):getPositionX()
-for c=1,7 do
-a.totalGoldTab[c]=g.baseNumberImage:new(g.numberImageConst.LV_BIG_TYPE,8)
-a.totalGoldTab[c]:setScale(0.65)
-a.totalGoldTab[c]:setAnchorPoint(0.5,0.5)
-a.totalGoldTab[c]:setPositionX(0-(7-c)*33)
-a.layout:getUIByName("Panel_totalGold"):addChild(a.totalGoldTab[c])
-end
-g.util.addLabelStroke(a.layout:getUIByName("Label_des1"),ccc3(0,0,0))
-g.util.addLabelStroke(a.layout:getUIByName("Label_des2"),ccc3(0,0,0))
-g.util.addLabelStroke(a.layout:getUIByName("Label_des3"),ccc3(0,0,0))
-g.util.addLabelStroke(a.layout:getUIByName("Label_des4"),ccc3(0,0,0))
-g.util.addLabelStroke(a.layout:getUIByName("Label_6"),ccc3(0x45,0x03,0x0d))
-g.util.addLabelStroke(a.layout:getUIByName("Label_time"),ccc3(0,0,0))
-a:setTotalGold()
-a:initTimer()
-end
-function infoChanged(a)
-a:setTotalGold()
-a:refreshRedpoint()
-a:setBottomLabel()
-end
-function setTotalGold(a)
-local b=a.proxy:getInfo().va_buy or{}
-local c=0
-for d,e in pairs(b)do
-local f=0
-for h,i in ipairs(a.dbdata[tonumber(d)].way)do
-f=f+i[3]
-end
-c=c+e*f
-end
-local j=#g.stringUtil.utfStrToTable(c)
-local k=7-j
-local l=""
-if k>=1 then
-for m=1,k do
-l=l.."0"
-end
-end
-local n=l..c
-local o=g.stringUtil.utfStrToTable(n)
-for p,q in ipairs(a.totalGoldTab)do
-q:setText(o[p])
-end
-end
-function initTimer(a)
-local b=a.proxy:getActStageForLeftTime()
-a.Label_time=a.layout:getUIByName("Label_time")
-a.Label_time:setText(g.timeUtil:getTimeString(b))
-a._timeLblAdapter=LessTimeLabelAdapter:new()
-a._timeLblAdapter:regInfo(a.Label_time,a._lessTimerChangeFunc,a,a._lessTimerComplete,a)
-a._timeLblAdapter:setLessTime(b)
-end
-function _lessTimerChangeFunc(a,b)
-local c=lang("translate_2386")
-if a.proxy:getActStage()==g.actRechargeFundConst.GET_REWARD_STAGE then
-c=lang("translate_2387")
-end
-return(c..g.timeUtil:getDayTimeStringBySecond(b))
-end
-_B(_M,"_lessTimerComplete",168,"removeTime",2120)
-function initMiddle(a)
-a.units={}
-for b,c in ipairs(a.dbdata)do
-a["unit_node"..b]=a.layout:getUIByName("Panel_cell"..b)
-local d=ActRechargeFundUnit:new(c)
-a["unit_node"..b]:addChild(d)
-a.units[b]=d
-end
-end
-function initBottom(a)
-a.Label_bottom=a.layout:getUIByName("Label_1")
-g.util.addLabelStroke(a.Label_bottom,ccc3(0,0,0))
-a:setBottomLabel()
-end
-function setBottomLabel(a)
-local b=a.proxy:getDbData()
-local c=#b[1].way
-a.Label_bottom:setText(string.format(lang("translate_2388"),c))
-end
-function refreshRedpoint(a)
-g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_57]:clearState()
-g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_57)
-end
-_B(_M,"createTabEvent",2,"createTabSound",2,"createInstance",239)
-function dispose(a)
-for b,c in ipairs(a.units)do
-c:dispose()
-end
-a.units=nil
-a:removeTime()
-a:removeNoter()
-a:removeRes()
-super.dispose(a)
-end end)
+end end,true)
 _R("game/modules/activity/actRechargeFund/ActRechargeFundProxy",function(...) module(...,_SC"BaseProxy",_PS)_ins=nil
 _B(_M,"ins",951,"ctor",223)
 function essentialData(a)return{g.mainData.actRechargeFundData}end

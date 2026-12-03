@@ -196,222 +196,74 @@ a.panel=nil
 a.proxy=nil
 super.dispose(a)
 end end)
-_R("game/modules/mail/components/MailItemUI",function(...) module(...,_SU"BaseListViewCell",_PS)
-MailProxy=_RM"mail.MailProxy"
+_R("game/modules/mail/components/MailItemUI",function()return function(...)
+module(...,seeall("ui.BaseListViewCell"),package.seeall)MailProxy=require("game.modules.mail.MailProxy")
 FightProxy=require("game.battle.fight.FightProxy"):ins()
-function ctor(a)
-a.linkFuchouId={}
-a.linkFuchouId[60]=1
-a.linkFuchouId[121]=2
-a.proxy=MailProxy:ins()
-a.mineProxy=require("game.modules.mine.EnMineProxy"):ins()
-a.mineCsProxy=require("game.modules.mineCs.EnMineCsProxy"):ins()
-a:initLayout()
-super.ctor(a)
-end
-function initLayout(a)
-a.tmplate=g.baseJsonUI:new("UI_MailContent")
-a.pl_sendName=a.tmplate:getUIByName("Panel_sendName")
-a.lb_title=a.tmplate:getUIByName("Label_title")
-a.lb_date=a.tmplate:getUIByName("Label_date")
-a.btn_skip=a.tmplate:getUIByName("Button_skip")
-a.btn_fuchou=a.tmplate:getUIByName("Button_fuchou")
-a.btn_zhanbao=a.tmplate:getUIByName("Button_zhanbao")
-a.btn_huifu=a.tmplate:getUIByName("Button_huifu")
-a.lb_fromName=a.tmplate:getUIByName("Label_fromName")
-a.Image_mail_icon=a.tmplate:getUIByName("Image_mail_icon")
-a.Label_content=a.tmplate:getUIByName("Label_content")
-a.pl_vip=a.tmplate:getUIByName("Panel_vip")
-a.pl_vipNum=a.tmplate:getUIByName("Panel_vipNum")
-a.vipImg=g.baseNumberImage:new(g.numberImageConst.BIG_VIP,0)
-a.vipImg:setPosition(ccp(0,3))
-a.vipImg:setAnchorPoint(CCPoint(0,0.5));
-a.vipImg:setScale(0.6)
-a.pl_vipNum:addChild(a.vipImg)
-a:addChild(a.tmplate)
-a.tmplate:addEvent(a:createTabEvent())
-a.tmplate:addTouchBeginSoundMap(a:createTabSound())
-a:setSize(CCSize(490,95))
-end
-function createTabEvent(a)
-local b={}
-b["Button_skip"]=function()a:clickHandler()end
-b["Button_fuchou"]=function()a:fuchouHandler()end
-b["Button_zhanbao"]=function()a:zhanbaoHandler()end
-b["Button_huifu"]=function()a:clickHandler()end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Button_skip"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_fuchou"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_zhanbao"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_huifu"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-return b
-end
-function setData(a,b,c)
-a.data=b
-a.brid=nil
-a.mail_type=b["mail_type"]
-a.mid=b["mid"]
-a.sender_uid=b["sender_uid"]
-a.sender_uname=b["sender_uname"]
-a.va_extra=b["va_extra"]
-a.subject=b["subject"]
-a.template_id=b["template_id"]
-a.recv_time=b["recv_time"]
-a.content=b["content"]
-local d=g.timeManager:getServerTime()
-a.lb_date:setText(g.timeUtil:getFormatPassTime(d-a.recv_time))
-a.pl_sendName:setVisible(g.mailConst.MAIL_PLAYER==a.mail_type)
-if g.mailConst.MAIL_PLAYER==a.mail_type then
-a.pl_sendName:setVisible(g.mailConst.MAIL_PLAYER==a.mail_type)
-a.Label_content:setText(a.content)
-a.lb_fromName:setText(a.sender_uname)
-local e=a.lb_fromName:getSize()
-local f=a.lb_fromName:getPositionX()
-local h=a.pl_vip:getPositionY()
-a.pl_vip:setPosition(ccp(f+e.width,h))
-a.lb_title:setText(lang("translate_342"))
-local i=string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_mail_friend")
-a.Image_mail_icon:loadTexture(i)
-a.btn_zhanbao:setVisible(false)
-a.btn_skip:setVisible(false)
-a.btn_fuchou:setVisible(false)
-a.btn_huifu:setVisible(true)
-a.pl_vip:setVisible(true)
-a.vipImg:setText(b["vip"]or 0)
-else
-a.btn_huifu:setVisible(false)
-a.pl_vip:setVisible(false)
-a.mailTepData=g.databaseManager.mailReader:getRowById(a.template_id)
-local j=string.format("%s%s.png",g.resPathConst.PublicSourceIcon,a.mailTepData["mail_icon"])
-a.Image_mail_icon:loadTexture(j)
-a.lb_title:setText(a.mailTepData["mail_title"])
-if a.mailTepData["title_color"]then
-local k=a.mailTepData["title_color"]
-local l,m,n=tonumber(string.sub(k,1,2),16),tonumber(string.sub(k,3,4),16),tonumber(string.sub(k,5,6),16)
-a.lb_title:setColor(ccc3(l,m,n))
-else
-a.lb_title:setColor(ccc3(0xff,0xfa,0x37))
-end
-if a.mailTepData["icon_text"]then
-a.btn_skip:setVisible(true)
-else
-a.btn_skip:setVisible(false)
-end
-a.Label_content:setText(a:fillContent())
-a.btn_zhanbao:setVisible(a.brid~=nil)
-local o=a.mailTepData["link_target_id"]
-if a:checkIsShowFuChouBtnByLinkId(o)then
-a.btn_fuchou:setVisible(true)
-a.btn_skip:setVisible(false)
-else
-a.btn_fuchou:setVisible(false)
-end
-end
-end
-function checkIsShowFuChouBtnByLinkId(a,b)
-if b==nil then return false end
-return a.linkFuchouId[b]
-end
-function zhanbaoHandler(a)
-if a.brid then
-local b={}
-b.fightReportId=a.brid
-a:playFightReport(b)
-end
-end
-function fuchouHandler(a)
-local b=function(a)
-if a then
-g.moduleManager.close(g.panelNameConst.mailPanel)
-end
-end
-if a.linkFuchouId[a.mailTepData["link_target_id"]]==1 and a.robber then
-a.mineProxy:jumpToMineByUid(a.robber)
-b(true)
-else
-a.mineCsProxy:jumpToMineByServerIdAndPid(a.robber_server_id,a.pid,b)
-end
-end
-function clickHandler(a)
-if g.mailConst.MAIL_PLAYER==a.mail_type then
-g.moduleManager.open(g.panelNameConst.mailSendPanel,{name=a.sender_uname,uid=a.sender_uid,quality=3})
-else
-local b=a.mailTepData["link_target_id"]
-if b then
-local c=a.mailTepData["link_target_data"]
-g.moduleManager.close(g.panelNameConst.mailPanel)
-g.linkTargetManager:linkById(b,c)
-end
-end
-end
-function playFightReport(a,b)
-local c=function(a)
-if a==""then
-g.alertSuspend:showAlert(lang("translate_664"))
-return
-end
-local b={}
-b.battleRecord=a
-FightProxy:decodeFightReport(a)
-FightProxy:setFightOperateType({1})
-g.battleManager:creatFight(g.fightConst.NORMAL_REPORT,b)
-end
-g.network:sendMsg(g.netConst.CS_BATTLE_GETRECORD,function(a)c(a,b)end,{b.fightReportId})
-end
-function setLabel(a,b)
-a:removeText()
-local c,d=g.richTextUtil:hypertextToTable(b)
-a.label=g.richTextUtil:createRichTextFromTable(c,CCSize(430,50),d)
-a.label:setAnchorPoint(CCPoint(0,0))
-a:addChild(a.label)
-a.label:setPosition(ccp(150,15))
-end
-function removeText(a)
-if a.label then
-a.label:removeFromParentAndCleanup(true)
-a.label=nil
-end
-end
-function fillContent(a)
-a.content=a.mailTepData.mail_detail
-if a.content==nil or a.content==""then return""end
-for b,c in ipairs(a.va_extra.data)do
-for d,e in pairs(c)do
-local f="%["..d.."%]"
-if d=="items_tpl"then e=g.priceIconFactory:getNameByTable({g.priceTypeConst.ITEM,e})end
-if d=="mine_time_tpl"then e=g.timeUtil:getTimeString(e)end
-if d=="brid"then a.brid=e end
-if d=="robber"then a.robber=e end
-if d=="pid"then a.pid=e end
-if d=="robber_server_id"then
-a.robber_server_id=e
-e=e%10000 end
-a.content=string.gsub(a.content,f,e)
-end
-for h,i in ipairs(a.va_extra.color)do
-a.content=string.format(a.content,a:getColorStrByQid(i,h))
-end
-end
-return a.content
-end
-function getColorStrByQid(a,b,c)
-if b==false then
-b=a.mailTepData["mail_color"][c]
-end
-return g.qualityColourConst.getColorStrByQid(b)
-end
-function clearData(a)super.clearData(a)a.mailTepData=nil end
-function setStatu(a)
-if a.isOpen then
-else
-end
-end
-function dispose(a)
-a.mineProxy=nil
-a.mineCsProxy=nil
-super.dispose(a)
-end
-_B(_M,"setSelected",2,"createInstance",239) end)
+function ctor(self)self.linkFuchouId={}self.linkFuchouId[60]=1 self.linkFuchouId[121]=2 self.proxy=MailProxy:ins()
+self.mineProxy=require("game.modules.mine.EnMineProxy"):ins()self.mineCsProxy=require("game.modules.mineCs.EnMineCsProxy"):ins()
+self:initLayout()super.ctor(self)end
+function initLayout(self)self.tmplate=g.baseJsonUI:new("UI_MailContent")self.pl_sendName=self.tmplate:getUIByName("Panel_sendName")
+self.lb_title=self.tmplate:getUIByName("Label_title")self.lb_date=self.tmplate:getUIByName("Label_date")
+self.btn_skip=self.tmplate:getUIByName("Button_skip")self.btn_fuchou=self.tmplate:getUIByName("Button_fuchou")
+self.btn_zhanbao=self.tmplate:getUIByName("Button_zhanbao")self.btn_huifu=self.tmplate:getUIByName("Button_huifu")
+self.lb_fromName=self.tmplate:getUIByName("Label_fromName")self.Image_mail_icon=self.tmplate:getUIByName("Image_mail_icon")
+self.Label_content=self.tmplate:getUIByName("Label_content")self.pl_vip=self.tmplate:getUIByName("Panel_vip")
+self.pl_vipNum=self.tmplate:getUIByName("Panel_vipNum")self.vipImg=g.baseNumberImage:new(g.numberImageConst.BIG_VIP,0)
+self.vipImg:setPosition(ccp(0,3))self.vipImg:setAnchorPoint(CCPoint(0,0.5));self.vipImg:setScale(0.6)self.pl_vipNum:addChild(self.vipImg)
+self:addChild(self.tmplate)self.tmplate:addEvent(self:createTabEvent())self.tmplate:addTouchBeginSoundMap(self:createTabSound())
+self:setSize(CCSize(490,95))end
+function createTabEvent(self)local tab={}tab["Button_skip"]=function()self:clickHandler()end tab["Button_fuchou"]=function()self:fuchouHandler()end
+tab["Button_zhanbao"]=function()self:zhanbaoHandler()end tab["Button_huifu"]=function()self:clickHandler()end
+return tab end function createTabSound(self)local tab={}tab["Button_skip"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_fuchou"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_zhanbao"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_huifu"]=g.soundConst.SOUND_UI_NORMAL_CLICK return tab end
+function setData(self,data,index)self.data=data self.brid=nil self.mail_type=data["mail_type"]self.mid=data["mid"]
+self.sender_uid=data["sender_uid"]self.sender_uname=data["sender_uname"]self.va_extra=data["va_extra"]
+self.subject=data["subject"]self.template_id=data["template_id"]self.recv_time=data["recv_time"]self.content=data["content"]
+local cur=g.timeManager:getServerTime()self.lb_date:setText(g.timeUtil:getFormatPassTime(cur-self.recv_time))
+self.pl_sendName:setVisible(g.mailConst.MAIL_PLAYER==self.mail_type)if g.mailConst.MAIL_PLAYER==self.mail_type then
+self.pl_sendName:setVisible(g.mailConst.MAIL_PLAYER==self.mail_type)self.Label_content:setText(self.content)
+self.lb_fromName:setText(self.sender_uname)local size=self.lb_fromName:getSize()local x=self.lb_fromName:getPositionX()
+local posy=self.pl_vip:getPositionY()self.pl_vip:setPosition(ccp(x+size.width,posy))self.lb_title:setText(lang("translate_342"))
+local iconTexturePath=string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_mail_friend")
+self.Image_mail_icon:loadTexture(iconTexturePath)self.btn_zhanbao:setVisible(false)self.btn_skip:setVisible(false)
+self.btn_fuchou:setVisible(false)self.btn_huifu:setVisible(true)self.pl_vip:setVisible(true)self.vipImg:setText(data["vip"]or 0)
+else self.btn_huifu:setVisible(false)self.pl_vip:setVisible(false)local tid=tonumber(self.template_id)
+self.mailTepData=(tid and tid>0)and g.databaseManager.mailReader:getRowById(tid)or nil if self.mailTepData then
+local iconTexturePath=string.format("%s%s.png",g.resPathConst.PublicSourceIcon,self.mailTepData["mail_icon"])
+self.Image_mail_icon:loadTexture(iconTexturePath)self.lb_title:setText(self.mailTepData["mail_title"])if self.mailTepData["title_color"]then
+local c=self.mailTepData["title_color"]local r,g,b=tonumber(string.sub(c,1,2),16),tonumber(string.sub(c,3,4),16),tonumber(string.sub(c,5,6),16)
+self.lb_title:setColor(ccc3(r,g,b))else self.lb_title:setColor(ccc3(0xff,0xfa,0x37))end if self.mailTepData["icon_text"]then
+self.btn_skip:setVisible(true)else self.btn_skip:setVisible(false)end self.Label_content:setText(self:fillContent())
+self.btn_zhanbao:setVisible(self.brid~=nil)local linkId=self.mailTepData["link_target_id"]if self:checkIsShowFuChouBtnByLinkId(linkId)then
+self.btn_fuchou:setVisible(true)self.btn_skip:setVisible(false)else self.btn_fuchou:setVisible(false)end
+else self.btn_skip:setVisible(false)self.btn_fuchou:setVisible(false)self.btn_zhanbao:setVisible(self.brid~=nil)
+end end end function checkIsShowFuChouBtnByLinkId(self,linkId)if linkId==nil then return false end return self.linkFuchouId[linkId]
+end function zhanbaoHandler(self)if self.brid then local battleData={}battleData.fightReportId=self.brid
+self:playFightReport(battleData)end end
+function fuchouHandler(self)local cbFn=function(bool)if bool then g.moduleManager.close(g.panelNameConst.mailPanel)
+end end if self.linkFuchouId[self.mailTepData["link_target_id"]]==1 and self.robber then self.mineProxy:jumpToMineByUid(self.robber)
+cbFn(true)else self.mineCsProxy:jumpToMineByServerIdAndPid(self.robber_server_id,self.pid,cbFn)end end
+function clickHandler(self)if g.mailConst.MAIL_PLAYER==self.mail_type then g.moduleManager.open(g.panelNameConst.mailSendPanel,{name=self.sender_uname,uid=self.sender_uid,quality=3})
+else local linkId=self.mailTepData["link_target_id"]if linkId then local linkData=self.mailTepData["link_target_data"]
+g.moduleManager.close(g.panelNameConst.mailPanel)g.linkTargetManager:linkById(linkId,linkData)end end end
+function playFightReport(self,battleData)local callback=function(ret)if ret==""then g.alertSuspend:showAlert(lang("translate_664"))
+return end local t_data={}t_data.battleRecord=ret FightProxy:decodeFightReport(ret)FightProxy:setFightOperateType({1})
+g.battleManager:creatFight(g.fightConst.NORMAL_REPORT,t_data)end g.network:sendMsg(g.netConst.CS_BATTLE_GETRECORD,function(ret)callback(ret,battleData)end,{battleData.fightReportId})
+end function setLabel(self,text)self:removeText()local tab,tab2=g.richTextUtil:hypertextToTable(text)self.label=g.richTextUtil:createRichTextFromTable(tab,CCSize(430,50),tab2)
+self.label:setAnchorPoint(CCPoint(0,0))self:addChild(self.label)self.label:setPosition(ccp(150,15))end
+function removeText(self)if self.label then self.label:removeFromParentAndCleanup(true)self.label=nil end
+end function fillContent(self)self.content=self.mailTepData.mail_detail if self.content==nil or self.content==""then return""end
+for k,v in ipairs(self.va_extra.data)do for k2,v2 in pairs(v)do local exp="%["..k2 .."%]"if k2=="items_tpl"then v2=g.priceIconFactory:getNameByTable({g.priceTypeConst.ITEM,v2})end
+if k2=="mine_time_tpl"then v2=g.timeUtil:getTimeString(v2)end if k2=="brid"then self.brid=v2 end if k2=="robber"then self.robber=v2 end
+if k2=="pid"then self.pid=v2 end if k2=="robber_server_id"then self.robber_server_id=v2 v2=v2%10000 end
+self.content=string.gsub(self.content,exp,v2)end for index,color in ipairs(self.va_extra.color)do self.content=string.format(self.content,self:getColorStrByQid(color,index))
+end end return self.content end
+function getColorStrByQid(self,qid,index)if qid==false then qid=self.mailTepData["mail_color"][index]end
+return g.qualityColourConst.getColorStrByQid(qid)end
+function clearData(self)super.clearData(self)self.mailTepData=nil end
+function setStatu(self)if self.isOpen then else end end
+function dispose(self)self.mineProxy=nil self.mineCsProxy=nil super.dispose(self)end
+function setSelected(self)end
+function createInstance(options)return Layout:create()end
+end end,true)

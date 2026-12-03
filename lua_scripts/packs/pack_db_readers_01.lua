@@ -222,18 +222,14 @@ end
 function getDBNameConfig(a)return{databaseName="affix",tableName="affix"}end end)
 _R("game/dbReader/AllDbDataBaseReader",function(...) module(...,seeall("game.dbReader.BaseDBReader"),_PS)
 _B(_M,"ctor",1617,"initData",148,"initAllDbData",4845,"getAllDbData",1785) end)
-_R("game/dbReader/ArenaConfigReader",function(...) module(...,seeall("game.dbReader.BaseDBReader"),_PS)
-_B(_M,"isCacheData",8)
-function getDBNameConfig(a)return{databaseName="arena",tableName="arena_config"}end
-function getOffsetPicture(a,b)
-local c=a:getRowById(1).arena_offset
-for d,e in ipairs(c)do
-if b==e[1]then
-return e[2]
+_R("game/dbReader/ArenaConfigReader",function()return function(...)
+module(...,seeall("game.dbReader.BaseDBReader"),package.seeall)
+function isCacheData(self)return true end
+function getDBNameConfig(self)return{databaseName="arena",tableName="arena_config"}end
+function getOffsetPicture(self,htid)local offset=self:getRowById(1).arena_offset for i,v in ipairs(offset)do
+if tonumber(htid)==tonumber(v[1])then return v[2]end end return offset and offset[1]and offset[1][2]or nil
 end
-end
-Logger.showError("竞技场战斗任务offset配错")
-end end)
+end end,true)
 _R("game/dbReader/ArenaDialogReader",function(...) module(...,seeall("game.dbReader.BaseDBReader"),_PS)
 RANGE_CONST={3,21}
 _dialogData=nil
@@ -1260,282 +1256,149 @@ function getDBNameConfig(a)return{databaseName="cross_clan",tableName="cross_cla
 _B(_M,"getConfig",729)
 function getNeedLegionLevel(a)return a:getConfig()["need_level"]end
 function getNeedMemberNum(a)return a:getConfig()["need_number"]end end)
-_R("game/dbReader/CurrentConfigReader",function(...) module(...,seeall("game.dbReader.BaseDBReader"),_PS)_config=nil _protagonistMap=nil
-function getDBNameConfig(a)return{databaseName="current_config",tableName="current_config"}end
-function getConfig(a)
-if(a._config==nil)then
-a._config=a:getRowById(1)
-a:_initProtagonistMap()
+_R("game/dbReader/CurrentConfigReader",function()return function(...)
+module(...,seeall("game.dbReader.BaseDBReader"),package.seeall)_config=nil _protagonistMap=nil
+function getDBNameConfig(self)return{databaseName="current_config",tableName="current_config"}end
+function getConfig(self)if(self._config==nil)then self._config=self:getRowById(1)or{}self:_initProtagonistMap()
+end return self._config end function getDbByKey(self,key)local config=self:getConfig()return config[key]
+end function _initProtagonistMap(self)self._protagonistMap={}local hero_protagonist=self:getConfig()["hero_protagonist"]or{}
+for k,v in ipairs(hero_protagonist)do self._protagonistMap[v]=true end end
+function getSweepNotEffectLevel(self)local config=self:getConfig()return config["sweep_no_effect_level"]or 0
+end function getCopyFightCd(self)local config=self:getConfig()return config["shrongh_click_cd"]or{{10,0}}
+end function getNormalCopyResetAtkNumPriceConfig(self)local config=self:getConfig()return config["buy_normal_price"]
+end function getEliteCopyResetAtkNumPriceConfig(self)local config=self:getConfig()return config["buy_elite_price"]
+end function getSweepItemId(self)local config=self:getConfig()return config["sweep_item"]end
+function getDialogPlotSkip(self)local config=self:getConfig()return config["plot_skip"]end
+function getLimitRaffleOpenKey(self)local config=self:getConfig()return config["limit_raffle_open"]end
+function getCopyGuideLead(self)local config=self:getConfig()return config["copy_lead_fresh"]end
+function getNormalCopyChapterPriority(self,chapterId)local config=self:getConfig()local tb=config["current_version_copy"]
+for index,var in ipairs(tb)do if var==chapterId then return index end end Logger.showFatal("打弘博，current_config表中的current_version_copy字段没有找到副本章节"..chapterId)
+return 9999999 end function isProtagonist(self,heroId)heroId=tonumber(heroId)if(self._protagonistMap[heroId])then
+return true else return false end end
+function getExpItem(self)local config=self:getConfig()return config["exp_item"]end
+function getLvUpCost(self)local config=self:getConfig()return config["lv_up_cost"]end
+function isCacheData(self)return false end
+function getCelebrityCopyBuyAtkNumPriceConfig(self)local config=self:getConfig()return config["buy_challenge_cost"]
+end function getFirstPayReward(self)local config=self:getConfig()return config["first_pay_reward"]end
+function getMaxDailyTaskScore(self)local config=self:getConfig()return config["mission_daily_limit"]end
+function getCurrentVersionLvLimit(self)local config=self:getConfig()return config["mission_daily_limit"]
+end function getNameChangeCost(self)local config=self:getConfig()return config["name_change_cost"]end
+function getEnergyGiftNum(self)local config=self:getConfig()return config["energy_gift_num"]end
+function getFriendEnergyLimit(self)local config=self:getConfig()return config["friend_energy_limit"]end
+function friendLimit(self)local config=self:getConfig()return config["friend_limit"]end
+function currentVersionlvLimit(self)local config=self:getConfig()return config["current_version_lv_limit"]
+end function getUserHeadByUtid(self,utid)local config=self:getConfig()for k,v in pairs(config["default_hero_head"])do
+if v[1]==utid then return v[2]end end Logger.showFatal("，current_config表中的default_hero_head字段没有找到utid:"..utid)
+return nil end function getHeroTypeByUtid(self,utid)local config=self:getConfig()local tb=config.male_hero_protagonist
+for key,id in ipairs(tb)do if id==utid then return 1 end end return 2 end
+function getHeroUtidMap(self)local config=self:getConfig()local map1={}local map2={}local tb={}for index,uitd in ipairs(config.male_hero_protagonist)do
+map1[uitd]=config.female_hero_protagonist[index]end for index,uitd in ipairs(config.female_hero_protagonist)do
+map2[uitd]=config.male_hero_protagonist[index]end table.insert(tb,map1)table.insert(tb,map2)return tb end
+function getBuyTowerPrice(self)local config=self:getConfig()return config["buy_tower_attack_price"]end
+function getWorldBossEliteLimit(self)local config=self:getConfig()return config["world_boss_elite_limit"]
+end function getWorldBossEliteBuy(self)local config=self:getConfig()return config["world_boss_elite_buy"]
+end function activityOpenOnlineTime(self)local config=self:getConfig()return config["activity_open_online_time"]
+end function activityStarPlayTime(self)local config=self:getConfig()return config["starPlay_exist_time"]
+end function mainHeroLocation(self)local config=self:getConfig()return config["main_hero_location"]end
+function mainDialogLocation(self)local config=self:getConfig()return config["main_dialog_location"]end
+function sweep10LevelLimit(self)local config=self:getConfig()return config["sweep_ten_level"]end
+function sweep1LevelLimit(self)local config=self:getConfig()return config["sweep_one_level"]end
+function getCopyJumpLevelGuide(self)local config=self:getConfig()return config["guide_copy_jump_level"]
+end function getSevenRewardHero(self)local config=self:getConfig()return config["seven_reward_hero"]end
+function getCreateUserManSound(self)local config=self:getConfig()return config["man_sound"]end
+function getCreateUserWoMenSound(self)local config=self:getConfig()return config["women_sound"]end
+function getComposeLimit(self)local config=self:getConfig()return config["compose_limit"]end
+function getRecycleLevelLimit(self)local config=self:getConfig()return config["recycle_level_limit"]end
+function getArmAdvanceOnce(self)local config=self:getConfig()return config["open_refine_one"]end
+function getShopBuyLimit(self)local config=self:getConfig()return config["shop_buy_limit"]end
+function getGoldShopBuyLimit(self)local config=self:getConfig()return config["shop_gold_buy_limit"]end
+function getDiscoverFightJump(self)local config=self:getConfig()return config["explore_jump"]end
+function getRaffleLimitShow(self)local config=self:getConfig()return config["limit_recuit_view"]end
+function getRebirthItemLimit(self)local config=self:getConfig()return config["rebirth_item_limit"]end
+function getShopRewardTipsLevel(self)local config=self:getConfig()return config["shop_reward_tips_level"]
+end function getMainBtnFormationLv(self)local config=self:getConfig()return config["formation_lv"]end
+function getVipRaffleRefreshLv(self)local config=self:getConfig()return config["limit_recuit_refresh_level"]
+end function getAddUpSignInJoyPrice(self)local config=self:getConfig()return config["sign_in_joy_price"]
+end function getAutoPreySpiritLevelLimit(self)local config=self:getConfig()return config["auto_spirit"]
+end function getPreySpiritCallSpend(self)local config=self:getConfig()return config["spirit_call_expend"]
+end function getPreySpiritCallSpendGold(self)local config=self:getConfig()return config["spirit_call_gold_expend"]
+end function getFastPreySpiritLimitConfigByNum(self,num)local config=self:getConfig()return config[string.format("spirit_%d_openLv",num)]or{6,90}
+end function getFastPreySpiritCopperLimitByNum(self,num)local config=self:getConfig()return config[string.format("fast_spirit_%d",num)]or 5000000
+end function getFastPreySpiritLvLimit(self)local config=self:getConfig()return config["fast_spirit_openLV"]or 80
+end function getPreySpiritMulCopperLimit(self)local config=self:getConfig()return config["spirit_copper_limit"]or 500000
+end function getPreySpiritCallLevelLimit(self)local config=self:getConfig()return config["level_call_limit"]
+end function getPreySpiritMulNumLevelLimit(self)local config=self:getConfig()return config["spirit10_lv"]or 50
+end function getPreySpiritMulNumVipLimit(self)local config=self:getConfig()return config["spirit10_vip_lv"]or 3
+end function getPreySpiritCallVipLimit(self)local config=self:getConfig()return config["vip_call_limit"]
+end function getPreySpiritFreeNum(self)local config=self:getConfig()return config["spirit_free_num"]end
+function getVipVisitantVipLimit(self)local config=self:getConfig()return config["vip_guest"]end
+function getClanBattleNoTips(self)local config=self:getConfig()return config["clan_battle_no_tips"]end
+function getTowerOpenMaxId(self)local config=self:getConfig()return config["tower_open"]or 110 end
+function getTowerSpeedUp(self)local config=self:getConfig()return config["tower_speed_up"]end
+function getPassCitySpeedUp(self)local config=self:getConfig()return config["speed_up_lv"]end
+function getOneKeySweepLevelLimit(self)local config=self:getConfig()return config["cleanUp_lv_limit"]or 70
+end function getBuyGodArmCopyNumCost(self,boughtNum,num)local config=self:getConfig()["godarm_attack_times_cost"]or{{1,23},{2,50},{7,100}}
+local totalCost=0 local cost=0 for i=1,num do for _,tb in ipairs(config)do cost=tb[2]if boughtNum<tb[1]then
+totalCost=totalCost+cost break end end boughtNum=boughtNum+1 end return totalCost end
+function getOneKeyGodVipLimit(self)local config=self:getConfig()return config["wash_vip_limit"]or 6 end
+function getRefieryLimitLv(self)local config=self:getConfig()return config["recover_ten_limit_lv"]end
+function getBuddyLevelLimit(self)local config=self:getConfig()return config["buddy_level_limit"]end
+function getJossFragmentNum(self)local config=self:getConfig()return config["joss_fragment_num"]end
+function getJossQualityLimit(self)local config=self:getConfig()return config["joss_quality_limit"]end
+function getJossArmNum(self)local config=self:getConfig()return config["joss_arm_num"]end
+function getJossItemsNum(self)local config=self:getConfig()return config["joss_item_num"]end
+function getJossExpItems(self)local config=self:getConfig()return config["joss_exp_item"]end
+function getJossItemClassLimit(self)local config=self:getConfig()return config["joss_item_class_limit"]
+end function getBuyTokenCost(self)local config=self:getConfig()local cost=config["buy_token_cost"]return cost[1],cost[2]
+end function getSwapRedHeroAwakeLimit(self)local config=self:getConfig()local awake_info=config["awake_redHero_swap"]
+return awake_info[1],awake_info[2]end
+function getCopyJumpCondition(self)local config=self:getConfig()return config["copy_jump2"]or{2,80,3}end
+function getCopyDircetJumpVipLimit(self)local config=self:getConfig()return config["copy_jump1"]or{1,999,9}
+end function getCopyShowJumpBtnLimit(self)local config=self:getConfig()return config["copy_jump_lv"]or{9999,28,0}
+end function getKingRoadDailyNum(self)local config=self:getConfig()return config["kingRoad_daily_num"]end
+function getHeroLegendCopyAttackTimes(self)local config=self:getConfig()return config["heroLegend_attack_times_free"]
+end function getShopMultiRefresh(self)local config=self:getConfig()return config["shop_multi_refresh"]end
+function getShopMultiRefreshLevel(self)local config=self:getConfig()return config["shop_multi_refresh_level"]
+end function getSlowSpeed(self)local config=self:getConfig()return config["slow_speed"]end
+function getPeiShiMultiSwapCondition(self)local config=self:getConfig()return config["peishi_swap_limit"]
+end function getPeiShiMultiSwapLimit(self)local config=self:getConfig()return config["swap_limit_num"]end
+function getPeiShiMultiSwapCostLimit(self)local config=self:getConfig()return config["swap_limit_cost"]
+end function getGemOpenLevel(self)local config=self:getConfig()return config["gem_open_level"]end
+function getShopShortCutBuyVip(self)local config=self:getConfig()return config["shop_shortcutBuy_vip"]end
+function getShopShortCutBuyLevel(self)local config=self:getConfig()return config["shop_shortcutBuy_lv"]
+end function getShopLowerLimit(self)local config=self:getConfig()return config["shop_lower_limit"]end
+function getShopDefaultNum(self)local config=self:getConfig()return config["shop_default_num"]end
+function getShowEarly(self)local config=self:getConfig()return config["show_early"]end
+function getGodAnimalTowerSweepLimit(self)local config=self:getConfig()return config["godAnimalTower_sweep"]
+end function getBabelTowerNumCost(self)local config=self:getConfig()return config["babel_tower_number_cost"]
+end function getBabelTowerNum(self)local config=self:getConfig()return config["babel_tower_number"]end
+function getYanWuSoulComposeMultiOpenLv(self)local config=self:getConfig()return config["yanwu_soul_compose_multi_openLv"]
+end function getYanWuSoulLimit(self)local config=self:getConfig()return config["yanwu_soul_limit"]end
+function getGemComposeMultiOpenLv(self)local config=self:getConfig()return config["gem_compose_multi_openLv"]
+end function getHalidomGemLimit(self)local config=self:getConfig()return config["halidom_gem_limit"]end
+function getAllRankLevel(self)local config=self:getConfig()return config["all_rank_level"]end
+function getAllRankNum(self)local config=self:getConfig()return config["all_rank_num"]end
+function getAllRankShowLimit(self)local config=self:getConfig()return config["all_rank_rankingNum"]end
+function getReplacePillNumByTid(self,tid)local pill_replace_number=self:getConfig()["pill_replace_number"]
+for _,info in ipairs(pill_replace_number)do if tid==info[1]then return info[2],info[3]end end end
+function getPillOpenLevel(self)local config=self:getConfig()return config["pill_open_level"]end
+function getBingFuSelectData(self)local config=self:getConfig()return config["bingfu_select"]end
+function getActTimeLimitGiftDays(self)local config=self:getConfig()return config["time_limit_gift_limit"]
+end function getActTimeLimitGiftOpen(self)local config=self:getConfig()return config["activity_time_limit_gift_open"]
+end function getActSingleRechargeNewDays(self)local config=self:getConfig()return config["activity_recharge_reward_new_time"]
+end function getActSingleRechargeNewOpen(self)local config=self:getConfig()return config["activity_recharge_reward_new_open"]
+end function getQuickenMultipleMax(self)local config=self:getConfig()return math.max(tonumber(config and config["quicken_multiple_max"])or 0,10)
+end function getQuickenGearNum(self)local config=self:getConfig()return math.max(tonumber(config and config["quicken_gear_num"])or 0,10)
+end function getQuickenLevelLimit(self)return 1 end
+function getSellItemLimit(self)local config=self:getConfig()return config["sell_item_limit"]end
+function getFirstRechargeTime(self)local config=self:getConfig()return config["first_deposit_Reset_begin_time"]
+end function getCrossRankLevel(self)local config=self:getConfig()return config["cross_rank_level"]end
+function getCompatGuideTimeStamp(self)local config=self:getConfig()return config["new_guide_time"]end
+function getRaffleEvaluate(self)local config=self:getConfig()return config["raffle_evaluate"]end
+function getBoxEvaluate(self)local config=self:getConfig()return config["box_evaluate"]end
+function getActDailyFundCost(self)local config=self:getConfig()return config.dailyFundDraw_buyCost,config.dailyFundDraw_dailyBuyLimit
 end
-return a._config
-end
-function getDbByKey(a,b)local c=a:getConfig()return c[b]end
-function _initProtagonistMap(a)
-a._protagonistMap={}
-local b=a:getConfig()["hero_protagonist"]
-for c,d in ipairs(b)do
-a._protagonistMap[d]=true
-end
-end
-function getSweepNotEffectLevel(a)
-local b=a:getConfig()
-return b["sweep_no_effect_level"]or 0
-end
-function getCopyFightCd(a)local b=a:getConfig()return b["shrongh_click_cd"]or{{10,0}}end
-function getNormalCopyResetAtkNumPriceConfig(a)
-local b=a:getConfig()
-return b["buy_normal_price"]
-end
-function getEliteCopyResetAtkNumPriceConfig(a)
-local b=a:getConfig()
-return b["buy_elite_price"]
-end
-function getSweepItemId(a)local b=a:getConfig()return b["sweep_item"]end
-function getDialogPlotSkip(a)local b=a:getConfig()return b["plot_skip"]end
-function getLimitRaffleOpenKey(a)local b=a:getConfig()return b["limit_raffle_open"]end
-function getCopyGuideLead(a)local b=a:getConfig()return b["copy_lead_fresh"]end
-function getNormalCopyChapterPriority(a,b)
-local c=a:getConfig()
-local d=c["current_version_copy"]
-for e,f in ipairs(d)do
-if f==b then
-return e
-end
-end
-Logger.showFatal("打弘博，current_config表中的current_version_copy字段没有找到副本章节"..b)
-return 9999999
-end
-function isProtagonist(a,b)
-b=tonumber(b)
-if(a._protagonistMap[b])then
-return true
-else
-return false
-end
-end
-function getExpItem(a)local b=a:getConfig()return b["exp_item"]end
-function getLvUpCost(a)local b=a:getConfig()return b["lv_up_cost"]end
-_B(_M,"isCacheData",6)
-function getCelebrityCopyBuyAtkNumPriceConfig(a)
-local b=a:getConfig()
-return b["buy_challenge_cost"]
-end
-function getFirstPayReward(a)local b=a:getConfig()return b["first_pay_reward"]end
-_B(_M,"getMaxDailyTaskScore",1312,"getCurrentVersionLvLimit",1312)
-function getNameChangeCost(a)local b=a:getConfig()return b["name_change_cost"]end
-function getEnergyGiftNum(a)local b=a:getConfig()return b["energy_gift_num"]end
-function getFriendEnergyLimit(a)local b=a:getConfig()return b["friend_energy_limit"]end
-function friendLimit(a)local b=a:getConfig()return b["friend_limit"]end
-function currentVersionlvLimit(a)local b=a:getConfig()return b["current_version_lv_limit"]end
-function getUserHeadByUtid(a,b)
-local c=a:getConfig()
-for d,e in pairs(c["default_hero_head"])do
-if e[1]==b then
-return e[2]
-end
-end
-Logger.showFatal("，current_config表中的default_hero_head字段没有找到utid:"..b)
-return nil
-end
-function getHeroTypeByUtid(a,b)
-local c=a:getConfig()
-local d=c.male_hero_protagonist
-for e,f in ipairs(d)do
-if f==b then
-return 1
-end
-end
-return 2
-end
-function getHeroUtidMap(a)
-local b=a:getConfig()
-local c={}
-local d={}
-local e={}
-for f,g in ipairs(b.male_hero_protagonist)do
-c[g]=b.female_hero_protagonist[f]
-end
-for h,i in ipairs(b.female_hero_protagonist)do
-d[i]=b.male_hero_protagonist[h]
-end
-table.insert(e,c)
-table.insert(e,d)
-return e
-end
-function getBuyTowerPrice(a)local b=a:getConfig()return b["buy_tower_attack_price"]end
-function getWorldBossEliteLimit(a)local b=a:getConfig()return b["world_boss_elite_limit"]end
-function getWorldBossEliteBuy(a)local b=a:getConfig()return b["world_boss_elite_buy"]end
-function activityOpenOnlineTime(a)local b=a:getConfig()return b["activity_open_online_time"]end
-function activityStarPlayTime(a)local b=a:getConfig()return b["starPlay_exist_time"]end
-function mainHeroLocation(a)local b=a:getConfig()return b["main_hero_location"]end
-function mainDialogLocation(a)local b=a:getConfig()return b["main_dialog_location"]end
-function sweep10LevelLimit(a)local b=a:getConfig()return b["sweep_ten_level"]end
-function sweep1LevelLimit(a)local b=a:getConfig()return b["sweep_one_level"]end
-function getCopyJumpLevelGuide(a)local b=a:getConfig()return b["guide_copy_jump_level"]end
-function getSevenRewardHero(a)local b=a:getConfig()return b["seven_reward_hero"]end
-function getCreateUserManSound(a)local b=a:getConfig()return b["man_sound"]end
-function getCreateUserWoMenSound(a)local b=a:getConfig()return b["women_sound"]end
-function getComposeLimit(a)local b=a:getConfig()return b["compose_limit"]end
-function getRecycleLevelLimit(a)local b=a:getConfig()return b["recycle_level_limit"]end
-function getArmAdvanceOnce(a)local b=a:getConfig()return b["open_refine_one"]end
-function getShopBuyLimit(a)local b=a:getConfig()return b["shop_buy_limit"]end
-function getGoldShopBuyLimit(a)local b=a:getConfig()return b["shop_gold_buy_limit"]end
-function getDiscoverFightJump(a)local b=a:getConfig()return b["explore_jump"]end
-function getRaffleLimitShow(a)local b=a:getConfig()return b["limit_recuit_view"]end
-function getRebirthItemLimit(a)local b=a:getConfig()return b["rebirth_item_limit"]end
-function getShopRewardTipsLevel(a)local b=a:getConfig()return b["shop_reward_tips_level"]end
-function getMainBtnFormationLv(a)local b=a:getConfig()return b["formation_lv"]end
-function getVipRaffleRefreshLv(a)local b=a:getConfig()return b["limit_recuit_refresh_level"]end
-function getAddUpSignInJoyPrice(a)local b=a:getConfig()return b["sign_in_joy_price"]end
-function getAutoPreySpiritLevelLimit(a)local b=a:getConfig()return b["auto_spirit"]end
-function getPreySpiritCallSpend(a)local b=a:getConfig()return b["spirit_call_expend"]end
-function getPreySpiritCallSpendGold(a)
-local b=a:getConfig()
-return b["spirit_call_gold_expend"]
-end
-function getFastPreySpiritLimitConfigByNum(a,b)
-local c=a:getConfig()
-return c[string.format("spirit_%d_openLv",b)]or{6,90}
-end
-function getFastPreySpiritCopperLimitByNum(a,b)
-local c=a:getConfig()
-return c[string.format("fast_spirit_%d",b)]or 5000000
-end
-function getFastPreySpiritLvLimit(a)
-local b=a:getConfig()
-return b["fast_spirit_openLV"]or 80
-end
-function getPreySpiritMulCopperLimit(a)
-local b=a:getConfig()
-return b["spirit_copper_limit"]or 500000
-end
-function getPreySpiritCallLevelLimit(a)local b=a:getConfig()return b["level_call_limit"]end
-function getPreySpiritMulNumLevelLimit(a)local b=a:getConfig()return b["spirit10_lv"]or 50 end
-function getPreySpiritMulNumVipLimit(a)local b=a:getConfig()return b["spirit10_vip_lv"]or 3 end
-function getPreySpiritCallVipLimit(a)local b=a:getConfig()return b["vip_call_limit"]end
-function getPreySpiritFreeNum(a)local b=a:getConfig()return b["spirit_free_num"]end
-function getVipVisitantVipLimit(a)local b=a:getConfig()return b["vip_guest"]end
-function getClanBattleNoTips(a)local b=a:getConfig()return b["clan_battle_no_tips"]end
-function getTowerOpenMaxId(a)local b=a:getConfig()return b["tower_open"]or 110 end
-function getTowerSpeedUp(a)local b=a:getConfig()return b["tower_speed_up"]end
-function getPassCitySpeedUp(a)local b=a:getConfig()return b["speed_up_lv"]end
-function getOneKeySweepLevelLimit(a)local b=a:getConfig()return b["cleanUp_lv_limit"]or 70 end
-function getBuyGodArmCopyNumCost(a,b,c)
-local d=a:getConfig()["godarm_attack_times_cost"]or{{1,23},{2,50},{7,100}}
-local e=0
-local f=0
-for g=1,c do
-for h,i in ipairs(d)do
-f=i[2]
-if b<i[1]then
-e=e+f
-break
-end
-end
-b=b+1
-end
-return e
-end
-function getOneKeyGodVipLimit(a)local b=a:getConfig()return b["wash_vip_limit"]or 6 end
-function getRefieryLimitLv(a)local b=a:getConfig()return b["recover_ten_limit_lv"]end
-function getBuddyLevelLimit(a)local b=a:getConfig()return b["buddy_level_limit"]end
-function getJossFragmentNum(a)local b=a:getConfig()return b["joss_fragment_num"]end
-function getJossQualityLimit(a)local b=a:getConfig()return b["joss_quality_limit"]end
-function getJossArmNum(a)local b=a:getConfig()return b["joss_arm_num"]end
-function getJossItemsNum(a)local b=a:getConfig()return b["joss_item_num"]end
-function getJossExpItems(a)local b=a:getConfig()return b["joss_exp_item"]end
-function getJossItemClassLimit(a)local b=a:getConfig()return b["joss_item_class_limit"]end
-function getBuyTokenCost(a)
-local b=a:getConfig()
-local c=b["buy_token_cost"]
-return c[1],c[2]
-end
-function getSwapRedHeroAwakeLimit(a)
-local b=a:getConfig()
-local c=b["awake_redHero_swap"]
-return c[1],c[2]
-end
-function getCopyJumpCondition(a)local b=a:getConfig()return b["copy_jump2"]or{2,80,3}end
-function getCopyDircetJumpVipLimit(a)local b=a:getConfig()return b["copy_jump1"]or{1,999,9}end
-function getCopyShowJumpBtnLimit(a)
-local b=a:getConfig()
-return b["copy_jump_lv"]or{9999,28,0}
-end
-function getKingRoadDailyNum(a)local b=a:getConfig()return b["kingRoad_daily_num"]end
-function getHeroLegendCopyAttackTimes(a)
-local b=a:getConfig()
-return b["heroLegend_attack_times_free"]
-end
-function getShopMultiRefresh(a)local b=a:getConfig()return b["shop_multi_refresh"]end
-function getShopMultiRefreshLevel(a)
-local b=a:getConfig()
-return b["shop_multi_refresh_level"]
-end
-function getSlowSpeed(a)local b=a:getConfig()return b["slow_speed"]end
-function getPeiShiMultiSwapCondition(a)local b=a:getConfig()return b["peishi_swap_limit"]end
-function getPeiShiMultiSwapLimit(a)local b=a:getConfig()return b["swap_limit_num"]end
-function getPeiShiMultiSwapCostLimit(a)local b=a:getConfig()return b["swap_limit_cost"]end
-function getGemOpenLevel(a)local b=a:getConfig()return b["gem_open_level"]end
-function getShopShortCutBuyVip(a)local b=a:getConfig()return b["shop_shortcutBuy_vip"]end
-function getShopShortCutBuyLevel(a)local b=a:getConfig()return b["shop_shortcutBuy_lv"]end
-function getShopLowerLimit(a)local b=a:getConfig()return b["shop_lower_limit"]end
-function getShopDefaultNum(a)local b=a:getConfig()return b["shop_default_num"]end
-function getShowEarly(a)local b=a:getConfig()return b["show_early"]end
-function getGodAnimalTowerSweepLimit(a)local b=a:getConfig()return b["godAnimalTower_sweep"]end
-function getBabelTowerNumCost(a)local b=a:getConfig()return b["babel_tower_number_cost"]end
-function getBabelTowerNum(a)local b=a:getConfig()return b["babel_tower_number"]end
-function getYanWuSoulComposeMultiOpenLv(a)
-local b=a:getConfig()
-return b["yanwu_soul_compose_multi_openLv"]
-end
-function getYanWuSoulLimit(a)local b=a:getConfig()return b["yanwu_soul_limit"]end
-function getGemComposeMultiOpenLv(a)
-local b=a:getConfig()
-return b["gem_compose_multi_openLv"]
-end
-function getHalidomGemLimit(a)local b=a:getConfig()return b["halidom_gem_limit"]end
-function getAllRankLevel(a)local b=a:getConfig()return b["all_rank_level"]end
-function getAllRankNum(a)local b=a:getConfig()return b["all_rank_num"]end
-function getAllRankShowLimit(a)local b=a:getConfig()return b["all_rank_rankingNum"]end
-function getReplacePillNumByTid(a,b)
-local c=a:getConfig()["pill_replace_number"]
-for d,e in ipairs(c)do
-if b==e[1]then
-return e[2],e[3]
-end
-end
-end
-function getPillOpenLevel(a)local b=a:getConfig()return b["pill_open_level"]end
-function getBingFuSelectData(a)local b=a:getConfig()return b["bingfu_select"]end
-function getActTimeLimitGiftDays(a)local b=a:getConfig()return b["time_limit_gift_limit"]end
-function getActTimeLimitGiftOpen(a)
-local b=a:getConfig()
-return b["activity_time_limit_gift_open"]
-end
-function getActSingleRechargeNewDays(a)
-local b=a:getConfig()
-return b["activity_recharge_reward_new_time"]
-end
-function getActSingleRechargeNewOpen(a)
-local b=a:getConfig()
-return b["activity_recharge_reward_new_open"]
-end
-function getQuickenMultipleMax(a)local b=a:getConfig()return b["quicken_multiple_max"]end
-function getQuickenGearNum(a)local b=a:getConfig()return b["quicken_gear_num"]end
-function getQuickenLevelLimit(a)local b=a:getConfig()return b["quicken_begin_level"]end
-function getSellItemLimit(a)local b=a:getConfig()return b["sell_item_limit"]end
-function getFirstRechargeTime(a)
-local b=a:getConfig()
-return b["first_deposit_Reset_begin_time"]
-end
-function getCrossRankLevel(a)local b=a:getConfig()return b["cross_rank_level"]end
-function getCompatGuideTimeStamp(a)local b=a:getConfig()return b["new_guide_time"]end
-function getRaffleEvaluate(a)local b=a:getConfig()return b["raffle_evaluate"]end
-function getBoxEvaluate(a)local b=a:getConfig()return b["box_evaluate"]end
-function getActDailyFundCost(a)
-local b=a:getConfig()
-return b.dailyFundDraw_buyCost,b.dailyFundDraw_dailyBuyLimit
-end end)
+end end,true)
 _R("game/dbReader/DailyCopyReader",function(...) module(...,seeall("game.dbReader.BaseDBReader"),_PS)
 dailyCopyPointReader=require("game.dbReader.CommonDbReader"):new("copy_small","daily_strongh",true)
 DailyCopyDto=_RS"copy.DailyCopyDto"

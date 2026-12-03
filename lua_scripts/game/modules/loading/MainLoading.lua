@@ -1,273 +1,106 @@
-module(...,seeall("game.modules.loading.BaseLoading"),package.seeall)
-CustomProgressBar=require("ui.progressBar.CustomProgressBar")
-RaffleNewHeroItem=require("game.modules.raffle.RaffleNewHeroItem")
-BaseSkillIcon=require("game.struct.icon.BaseSkillIcon")
-BaseCountryIcon=require("game.struct.icon.BaseCountryIcon")
-LabelTyperDecorate=require("ui.LabelTyperDecorate")
-ARM_PATH="common/"
-PROGRESS_BAR_ARM="loadingjindutiaoTX"
-PROGRESS_LIGHT_ARM="loadingjindutiaoTX_guangbiao"
+module(...,seeall("game.modules.loading.BaseLoading"),package.seeall)CustomProgressBar=require("ui.progressBar.CustomProgressBar")
+RaffleNewHeroItem=require("game.modules.raffle.RaffleNewHeroItem")BaseSkillIcon=require("game.struct.icon.BaseSkillIcon")
+BaseCountryIcon=require("game.struct.icon.BaseCountryIcon")LabelTyperDecorate=require("ui.LabelTyperDecorate")
+ARM_PATH="common/"PROGRESS_BAR_ARM="loadingjindutiaoTX"PROGRESS_LIGHT_ARM="loadingjindutiaoTX_guangbiao"
 LOADING_ARMATURE_URL="loading"
-function hide(a)
-a._bar:setPercent(100)
-local b=CCDelayTime:create(1/60)
-local c=CCCallFunc:create(function()
-super.hide(a)
-end)
-a:runAction(CCSequence:createWithTwoActions(b,c))
-end
-function initContent(a)
-super.initContent(a)
-a:loadRes()
-a:_initBg()
-a._allLoadingIds=g.databaseManager.loadingReader:getAllIds()
-a:_resetHero(a:_randomByTable(a._allLoadingIds))
-a._scheduler=CCDirector:sharedDirector():getScheduler()
-a._layout=g.baseJsonUI:new("UI_login_loading")
-a:addChild(a._layout)
-a._progressLbl=a._layout:getUIByName("Label_rate")
-a._progressImg=a._layout:getUIByName("Image_progressBg")
-g.util.addLabelStroke(a._progressLbl,ccc3(0,0,0))
-a:addProgressArm()
-a._schedulerId=g.timerManager:addTimer(1/30,function(...)a:_refreshProgress()end)
-a._allTipIds=g.databaseManager.tipsReader:getAllIds()
-a._tipsLbl=a._layout:getUIByName("Label_hint")
-a._tipsLbl:setText("")
-a:_resetTips(a:_randomByTable(a._allTipIds))
-g.util.addLabelStrokeHex(a._progressLbl,"000000")
-local b=g.resPathConst.PublicSource.."icon/public_icon_loadinglogo.png"
-if g.isGreenPack then
-b=g.resPathConst.PublicSource.."icon/public_icon_loadinglogo_green.png"
-end
-a.logo=ImageView:create()
-a.logo:setAnchorPoint(CCPoint(1,1));
-a.logo:loadTexture(b)
-a.logo:setPosition(ccp(g.config.fixSize.width,g.config.fixSize.height+30))
-a.logo:setVisible(not g.SDKUtil.getAppleReviewState()or g.isGreenPack)
-a.logo:setScale(0.8)
-a:addChild(a.logo)
-g.util:adapterNodePosition(a.logo,true)
-end
-function _randomByTable(a,b)
-local c=nil
-local d=math.random(1,#b)
-c=b[d]
-return c,d
-end
-function _resetHero(a,b)
-g.assetManager:addSpriteFrame("jsonUI/uiSourcePkg/recuit")
-a._panel=g.baseJsonUI:new("UI_recruit_goodHero")
-a:addWidget(a._panel)
-a._panel:setPosition(ccp(0,30))
-a._bg=a._panel:getUIByName("Image_bg")
-a._bg:setVisible(false)
-a._panel_hero=a._panel:getUIByName("Panel_hero")
-a._tfd_des=a._panel:getUIByName("Label_heroDes")
-a._img_skill=a._panel:getUIByName("Image_icon")
-a._icon_size_w=a._img_skill:getSize().width
-a._tfd_skillname=a._panel:getUIByName("Label_skillName")
-a._tfd_skill_des=a._panel:getUIByName("Label_skillDes")
-a._tfd_hero_name=a._panel:getUIByName("Label_name")
-a._panel_country=a._panel:getUIByName("Panel_country")
-a._panel_quality=a._panel:getUIByName("Label_qualificationNum")
-a.img_lineL=a._panel:getUIByName("Image_pointL")
-a.img_lineR=a._panel:getUIByName("Image_pointR")
-a.img_line=a._panel:getUIByName("Image_line")
-a._tfd_des2=a._panel:getUIByName("Label_heroDes2")
-a._panel:getUIByName("Image_bg"):setZOrder(0)
-a._panel:getUIByName("Panel_2"):setZOrder(30)
-a.scaleFlag=1
-if a._type==true then
-a.scaleFlag=-1
-end
-a._template_id=b
-a._loadingReader=g.databaseManager.loadingReader:getRowById(b)
-a:showHeroInfo()
-a:playHero()
-end
-function _initLoadingArmature(a)
-if true then return end
-g.uiEffectUtil:playArmature(LOADING_ARMATURE_URL,LOADING_ARMATURE_URL,ccp(568,67),1,a._layout:getUIByName("Panel_bottom"))
-end
-function showHeroInfo(a)
-a.hero_reader=g.databaseManager.heroReader:getInfoById(a._template_id)
-local b=tonumber(a.hero_reader.country)
-a._hero_motion_id=a.hero_reader.motion_id
-local c=a.hero_reader.name
-local d=a.hero_reader.init_quality
-local e=a.hero_reader.brief
-local f=ccc3(g.qualityColourConst.getColourByQualityId(d))
-local h=g.qualityColourConst.getColorNameById(d)
-a._panel_quality:setText(a.hero_reader.qualification)
-a.img_lineL:setPosition(ccp(a.img_lineL:getPositionX(),a.img_lineL:getPositionY()))
-a._tfd_des2:setPosition(ccp(a._tfd_des2:getPositionX(),a._tfd_des2:getPositionY()))
-a._tfd_des2:setText(a.hero_reader.des)
-a.img_line:setPosition(ccp(a.img_line:getPositionX(),a.img_line:getPositionY()))
-a._tfd_des:setText(a.hero_reader.brief)
-a.img_lineR:setPosition(ccp(a.img_lineR:getPositionX(),a.img_lineR:getPositionY()))
-a._tfd_hero_name:setText(a.hero_reader.name)
-a._tfd_hero_name:setColor(f)
-a._tfd_hero_name:setPosition(ccp(a._tfd_hero_name:getPositionX(),a._tfd_hero_name:getPositionY()))
-local i=a._tfd_hero_name:getContentSize().width
-if not a.hero_reader.angry_atk then
-Logger.showFatal("英雄数据中angry_atk的值为空，Id是"..a.hero_reader.id.."，名字是："..a.hero_reader.name)
-end
-a.Icon_skill=a:_creatSkillIcon(a.hero_reader.angry_atk)
-a._img_skill:addChild(a.Icon_skill)
-a._tfd_skillname:setText(a.Icon_skill.record.name)
-a._tfd_skillname:setPosition(ccp(a._tfd_skillname:getPositionX(),a._tfd_skillname:getPositionY()))
-a._tfd_skill_des:setText(a:getSkillDes(a.Icon_skill.record))
-a.countryIcon=BaseCountryIcon:new()
-a.countryIcon:setAnchorPoint(ccp(0,0))
-a.countryIcon:setScale(0.6)
-a._panel_country:addChild(a.countryIcon)
-a.countryIcon:setIdOf3Icon(a.hero_reader.country)
-a.career_icon=g.util:createBigCareerImg(a.hero_reader.career)
-a.career_icon:setPosition(ccp(0,15))
-a.career_icon:setAnchorPoint(ccp(0,0))
-g.util.addLabelStrokeHex(a._tfd_hero_name,"000000")
-g.util.addLabelStrokeHex(a._tfd_des,"000000")
-g.util.addLabelStrokeHex(a._tfd_skillname,"000000")
-g.util.addLabelStrokeHex(a._tfd_des2,"000000")
-g.util.addLabelStrokeHex(a._panel_quality,"000000")
-g.util.addLabelStrokeHex(a._tfd_skill_des,"000000")
-end
-function getSkillDes(a,b)
-local c=#b["des_replace"]
-local d=b["short_des"]
-for e,f in ipairs(b["des_replace"])do
-local g=a:getSkillValue(f,b["id"])
-local h="%[data"..e.."%]"
-if d~=nil then
-d=string.gsub(d,h,g)
-end
-end
-return d
-end
-function getSkillValue(a,b,c)
-local d="function fun(level,hero_level,hero_progress_level) local data %s return data end return fun"
-d=string.format(d,b)
-local e=loadstring(d)()
-if(a.heroInfo)then
-return e(a.heroInfo:getSkillLevel(c),a.heroInfo["level"],a.heroInfo["evolve_level"])
-else
-return e(1,1,0)
-end
-end
-function playHero(a)
-local function b()
-local b=string.format("%s%s.png",g.resPathConst.GameImage,a._loadingReader["body"])
-a.heroIcon=ImageView:create()
-a.heroIcon:setAnchorPoint(CCPoint(0.5,0))
-a.heroIcon:loadTexture(b)
-a.heroIcon:setScale(a._loadingReader["scale"])
-a.heroIcon:setPosition(CCPoint(a._loadingReader["pic_offset"][1],a._loadingReader["pic_offset"][2]))
-a._panel_hero:addChild(a.heroIcon)
-end
-if a._loadingReader["hero_id"]then
-local c=g.databaseManager.heroReader:getRowById(a._loadingReader["hero_id"])
-if c.lh_id then
-a.heroIcon=g.spineSpriteManager:getLihuiSprite(c.lh_id)
-a._panel_hero:addChild(a.heroIcon)
-a.heroIcon:setScale(a._loadingReader["scale"])
-a.heroIcon:setPosition(CCPoint(a._loadingReader["pic_offset"][1],a._loadingReader["pic_offset"][2]))
-a.heroIcon:getSprite():pause()
-else
-b()
-end
-else
-b()
-end
-end
-function _creatSkillIcon(a,b)
-local c=BaseSkillIcon:new()
-c:setSkillId(b,a._icon_size_w)
-return c
-end
-function _resetTips(a,b)
-a:_clearRichText()
-local c=g.databaseManager.tipsReader:getRowById(b)
-local d=g.richTextUtil
-local e,f=d:hypertextToTable(c.tips)
-f=f or{}
-if f.fontSize==nil then f.fontSize=22 end
-if f.color==nil then f.color=ccc3(0xFF,0xFF,0xFF)end
-a._tipsRT=d:createRichTextFromTable(e,nil,f)
-a._tipsRT:setAnchorPoint(ccp(0.5,0.5))
-a._tipsLbl:getParent():addChild(a._tipsRT)
-a._tipsRT:setPosition(ccp(a._tipsLbl:getPosition()))
-end
-function _clearRichText(a)
-if a and a._tipsRT then
-a._tipsRT:removeFromParentAndCleanup(true)
-a._tipsRT=nil
-end
-end
-function _refreshProgress(a)
-a._progressLbl:setText(string.format("%d%%",a._bar:getPercent()))
-end
-function _clearScheduler(a)
-if a._schedulerId and a._schedulerId~=-1 then g.timerManager:removeTimer(a._schedulerId)end
-a._schedulerId=nil
-end
-function dispose(a)
-if a.heroIcon.class_name=="LihuiSprite"then
-a.heroIcon:dispose()
-a.heroIcon=nil
-end
-a._bar:dispose()
-a:_clearScheduler()
-a:_clearBg()
-a:_clearRichText()
-a:removeRes()
-g.assetManager:removeSpriteFrame("jsonUI/uiSourcePkg/recuit")
-a.logo=nil
-super.dispose(a)
-end
-function _initBg(a)
-if a._rootLayout then Logger.showTrace("这里重复添加了。。。。。。。");return end
-a._rootLayout=Layout:create()
-a._rootLayout:setSize(g.config.designSize);
-a._rootLayout:setBackGroundColorType(LAYOUT_COLOR_SOLID)
-a._rootLayout:setBackGroundColor(ccc3(0,0,0))
-a._rootLayout:setTouchEnabled(true)
-a._rootLayout:setBackGroundColorOpacity(230)
-a:addWidget(a._rootLayout);
-a._rootLayout:setZOrder(-1);
-g.util:adapterNodePosition(a._rootLayout,false)
-g.selfAdaptationBgUtil.setLayoutScaleX(a._rootLayout)
-end
-function _clearBg(a)
-if a._rootLayout then
-a._rootLayout=nil
-end
-end
-function addProgressArm(a)
-local b
-a._progressBarArm=CCArmature:create(PROGRESS_BAR_ARM)
-b=a._progressBarArm:getAnimation()
-b:play(PROGRESS_BAR_ARM)
-a._progressBar=Layout:create()
-a._progressBar:setTouchEnabled(false)
-a._progressBar:addNode(a._progressBarArm)
-a._lightImgArm=CCArmature:create(PROGRESS_LIGHT_ARM)
-b=a._lightImgArm:getAnimation()
-b:play(PROGRESS_LIGHT_ARM)
-a._lightImg=Layout:create()
-a._lightImg:setTouchEnabled(false)
-a._lightImg:addNode(a._lightImgArm)
-a._lightImgArm:setPosition(ccp(-10,0))
-a._bar=CustomProgressBar:new(a._progressBar,a._lightImg,700,25)
-a._bar:setPosition(ccp(-350,-13))
-a._progressImg:addChild(a._bar)
-a._bar:motionProgress(4,0,99)
-a:_initLoadingArmature()
-end
-function loadRes(a)
-g.assetManager:loadRes(string.format("%s%s",ARM_PATH,PROGRESS_BAR_ARM))
-g.assetManager:loadRes(string.format("%s%s",ARM_PATH,PROGRESS_LIGHT_ARM))
-end
-function removeRes(a)
-g.assetManager:removeRes(string.format("%s%s",ARM_PATH,PROGRESS_BAR_ARM))
-g.assetManager:removeRes(string.format("%s%s",ARM_PATH,PROGRESS_LIGHT_ARM))
+function hide(self)self._bar:setPercent(100)if self._rootLayout and not tolua.isnull(self._rootLayout)then
+self._rootLayout:setTouchEnabled(false)end if not tolua.isnull(self)and self.setTouchEnabled then self:setTouchEnabled(false)
+end local delay=CCDelayTime:create(1/60)local cb=CCCallFunc:create(function()super.hide(self)end)self:runAction(CCSequence:createWithTwoActions(delay,cb))
+end function initContent(self)super.initContent(self)self:loadRes()self:_initBg()self._allLoadingIds=g.databaseManager.loadingReader:getAllIds()
+self:_resetHero(self:_randomByTable(self._allLoadingIds))self._scheduler=CCDirector:sharedDirector():getScheduler()
+self._layout=g.baseJsonUI:new("UI_login_loading")self:addChild(self._layout)self._progressLbl=self._layout:getUIByName("Label_rate")
+self._progressImg=self._layout:getUIByName("Image_progressBg")g.util.addLabelStroke(self._progressLbl,ccc3(0,0,0))
+self:addProgressArm()self._schedulerId=g.timerManager:addTimer(1/30,function(...)self:_refreshProgress()end)
+self._allTipIds=g.databaseManager.tipsReader:getAllIds()self._tipsLbl=self._layout:getUIByName("Label_hint")
+self._tipsLbl:setText("")self:_resetTips(self:_randomByTable(self._allTipIds))g.util.addLabelStrokeHex(self._progressLbl,"000000")
+local logoPath=g.resPathConst.PublicSource.."icon/public_icon_loadinglogo.png"if g.isGreenPack then
+logoPath=g.resPathConst.PublicSource.."icon/public_icon_loadinglogo_green.png"end self.logo=ImageView:create()
+self.logo:setAnchorPoint(CCPoint(1,1));self.logo:loadTexture(logoPath)self.logo:setPosition(ccp(g.config.fixSize.width,g.config.fixSize.height+30))
+self.logo:setVisible(not g.SDKUtil.getAppleReviewState()or g.isGreenPack)self.logo:setScale(0.8)self:addChild(self.logo)
+g.util:adapterNodePosition(self.logo,true)end
+function _randomByTable(self,tb)local id=nil local index=math.random(1,#tb)id=tb[index]return id,index
+end function _resetHero(self,id)g.assetManager:addSpriteFrame("jsonUI/uiSourcePkg/recuit")self._panel=g.baseJsonUI:new("UI_recruit_goodHero")
+self:addWidget(self._panel)self._panel:setPosition(ccp(0,30))self._bg=self._panel:getUIByName("Image_bg")
+self._bg:setVisible(false)self._panel_hero=self._panel:getUIByName("Panel_hero")self._tfd_des=self._panel:getUIByName("Label_heroDes")
+self._img_skill=self._panel:getUIByName("Image_icon")self._icon_size_w=self._img_skill:getSize().width
+self._tfd_skillname=self._panel:getUIByName("Label_skillName")self._tfd_skill_des=self._panel:getUIByName("Label_skillDes")
+self._tfd_hero_name=self._panel:getUIByName("Label_name")self._panel_country=self._panel:getUIByName("Panel_country")
+self._panel_quality=self._panel:getUIByName("Label_qualificationNum")self.img_lineL=self._panel:getUIByName("Image_pointL")
+self.img_lineR=self._panel:getUIByName("Image_pointR")self.img_line=self._panel:getUIByName("Image_line")
+self._tfd_des2=self._panel:getUIByName("Label_heroDes2")self._panel:getUIByName("Image_bg"):setZOrder(0)
+self._panel:getUIByName("Panel_2"):setZOrder(30)self.scaleFlag=1 if self._type==true then self.scaleFlag=-1
+end self._template_id=id self._loadingReader=g.databaseManager.loadingReader:getRowById(id)self:showHeroInfo()
+self:playHero()end function _initLoadingArmature(self)if true then return end g.uiEffectUtil:playArmature(LOADING_ARMATURE_URL,LOADING_ARMATURE_URL,ccp(568,67),1,self._layout:getUIByName("Panel_bottom"))
+end local function _getMainHeroReader()local okTm,tmCtx=pcall(require,"core.TMContext")if okTm and type(tmCtx)=="table"and type(tmCtx.getMain)=="function"then
+local mainDb=tmCtx.getMain("databaseManager")if type(mainDb)=="table"and mainDb.heroReader~=nil then
+return mainDb.heroReader end end local ok,mainCls=pcall(require,"game.manager.DatabaseManager")if ok and type(mainCls)=="table"and type(mainCls.ins)=="function"then
+local okIns,mainDb=pcall(mainCls.ins,mainCls)if okIns and type(mainDb)=="table"and mainDb.heroReader~=nil then
+return mainDb.heroReader end end return nil end local function _readerHasId(reader,id)if type(reader.getAllIds)=="function"then
+local okIds,ids=pcall(reader.getAllIds,reader)if okIds and type(ids)=="table"then local numId=tonumber(id)
+for i=1,#ids do local v=ids[i]if v==id or(numId~=nil and tonumber(v)==numId)then return true end end
+return false end end if type(reader.checkHasId)=="function"then local okHas,has=pcall(reader.checkHasId,reader,id)
+return okHas and has==true end return true end local function _lookupHeroInfo(id,useRowById)if id==nil then
+return nil end local reader=g.databaseManager and g.databaseManager.heroReader or nil if reader~=nil and _readerHasId(reader,id)then
+local fn=useRowById and reader.getRowById or reader.getInfoById if type(fn)=="function"then local ok,row=pcall(fn,reader,id)
+if ok and type(row)=="table"then return row end end end local mainReader=_getMainHeroReader()if mainReader~=nil and mainReader~=reader then
+local fn=useRowById and mainReader.getRowById or mainReader.getInfoById if type(fn)=="function"then local ok,row=pcall(fn,mainReader,id)
+if ok and type(row)=="table"then return row end end end return nil end
+function showHeroInfo(self)self.hero_reader=_lookupHeroInfo(self._template_id,false)if type(self.hero_reader)~="table"then
+return end local country=tonumber(self.hero_reader.country)self._hero_motion_id=self.hero_reader.motion_id
+local name=self.hero_reader.name local quality=self.hero_reader.init_quality local brief=self.hero_reader.brief
+local color=ccc3(g.qualityColourConst.getColourByQualityId(quality))local color_name=g.qualityColourConst.getColorNameById(quality)
+self._panel_quality:setText(self.hero_reader.qualification)self.img_lineL:setPosition(ccp(self.img_lineL:getPositionX(),self.img_lineL:getPositionY()))
+self._tfd_des2:setPosition(ccp(self._tfd_des2:getPositionX(),self._tfd_des2:getPositionY()))self._tfd_des2:setText(self.hero_reader.des)
+self.img_line:setPosition(ccp(self.img_line:getPositionX(),self.img_line:getPositionY()))self._tfd_des:setText(self.hero_reader.brief)
+self.img_lineR:setPosition(ccp(self.img_lineR:getPositionX(),self.img_lineR:getPositionY()))self._tfd_hero_name:setText(self.hero_reader.name)
+self._tfd_hero_name:setColor(color)self._tfd_hero_name:setPosition(ccp(self._tfd_hero_name:getPositionX(),self._tfd_hero_name:getPositionY()))
+local len=self._tfd_hero_name:getContentSize().width if not self.hero_reader.angry_atk then Logger.showFatal("英雄数据中angry_atk的值为空，Id是"..self.hero_reader.id.."，名字是："..self.hero_reader.name)
+end self.Icon_skill=self:_creatSkillIcon(self.hero_reader.angry_atk)self._img_skill:addChild(self.Icon_skill)
+self._tfd_skillname:setText(self.Icon_skill.record.name)self._tfd_skillname:setPosition(ccp(self._tfd_skillname:getPositionX(),self._tfd_skillname:getPositionY()))
+self._tfd_skill_des:setText(self:getSkillDes(self.Icon_skill.record))self.countryIcon=BaseCountryIcon:new()
+self.countryIcon:setAnchorPoint(ccp(0,0))self.countryIcon:setScale(0.6)self._panel_country:addChild(self.countryIcon)
+self.countryIcon:setIdOf3Icon(self.hero_reader.country)self.career_icon=g.util:createBigCareerImg(self.hero_reader.career)
+self.career_icon:setPosition(ccp(0,15))self.career_icon:setAnchorPoint(ccp(0,0))g.util.addLabelStrokeHex(self._tfd_hero_name,"000000")
+g.util.addLabelStrokeHex(self._tfd_des,"000000")g.util.addLabelStrokeHex(self._tfd_skillname,"000000")g.util.addLabelStrokeHex(self._tfd_des2,"000000")
+g.util.addLabelStrokeHex(self._panel_quality,"000000")g.util.addLabelStrokeHex(self._tfd_skill_des,"000000")
+end function getSkillDes(self,record)local lenth=#record["des_replace"]local des=record["short_des"]for index,str in ipairs(record["des_replace"])do
+local value=self:getSkillValue(str,record["id"])local pattern="%[data"..index.."%]"if des~=nil then des=string.gsub(des,pattern,value)
+end end return des end function getSkillValue(self,str,skill_id)local s="function fun(level,hero_level,hero_progress_level) local data %s return data end return fun"
+s=string.format(s,str)local fun=loadstring(s)()if(self.heroInfo)then return fun(self.heroInfo:getSkillLevel(skill_id),self.heroInfo["level"],self.heroInfo["evolve_level"])
+else return fun(1,1,0)end end
+function playHero(self)local function addImg()local heroIconPath=string.format("%s%s.png",g.resPathConst.GameImage,self._loadingReader["body"])
+self.heroIcon=ImageView:create()self.heroIcon:setAnchorPoint(CCPoint(0.5,0))self.heroIcon:loadTexture(heroIconPath)
+self.heroIcon:setScale(self._loadingReader["scale"])self.heroIcon:setPosition(CCPoint(self._loadingReader["pic_offset"][1],self._loadingReader["pic_offset"][2]))
+self._panel_hero:addChild(self.heroIcon)end if self._loadingReader and self._loadingReader["hero_id"]then
+local heroInfo=_lookupHeroInfo(self._loadingReader["hero_id"],true)if type(heroInfo)=="table"and heroInfo.lh_id then
+self.heroIcon=g.spineSpriteManager:getLihuiSprite(heroInfo.lh_id)self._panel_hero:addChild(self.heroIcon)
+self.heroIcon:setScale(self._loadingReader["scale"])self.heroIcon:setPosition(CCPoint(self._loadingReader["pic_offset"][1],self._loadingReader["pic_offset"][2]))
+self.heroIcon:getSprite():pause()else addImg()end else addImg()end end
+function _creatSkillIcon(self,id)local icon=BaseSkillIcon:new()icon:setSkillId(id,self._icon_size_w)
+return icon end function _resetTips(self,id)self:_clearRichText()local temp=g.databaseManager.tipsReader:getRowById(id)
+local richTextUtil=g.richTextUtil local tb,tipsTb=richTextUtil:hypertextToTable(temp.tips)tipsTb=tipsTb or{}
+if tipsTb.fontSize==nil then tipsTb.fontSize=22 end if tipsTb.color==nil then tipsTb.color=ccc3(0xFF,0xFF,0xFF)end
+self._tipsRT=richTextUtil:createRichTextFromTable(tb,nil,tipsTb)self._tipsRT:setAnchorPoint(ccp(0.5,0.5))
+self._tipsLbl:getParent():addChild(self._tipsRT)self._tipsRT:setPosition(ccp(self._tipsLbl:getPosition()))
+end function _clearRichText(self)if self and self._tipsRT then self._tipsRT:removeFromParentAndCleanup(true)
+self._tipsRT=nil end end function _refreshProgress(self)self._progressLbl:setText(string.format("%d%%",self._bar:getPercent()))
+end function _clearScheduler(self)if self._schedulerId and self._schedulerId~=-1 then g.timerManager:removeTimer(self._schedulerId)end
+self._schedulerId=nil end function dispose(self)if self.heroIcon.class_name=="LihuiSprite"then self.heroIcon:dispose()
+self.heroIcon=nil end self._bar:dispose()self:_clearScheduler()self:_clearBg()self:_clearRichText()self:removeRes()
+g.assetManager:removeSpriteFrame("jsonUI/uiSourcePkg/recuit")self.logo=nil super.dispose(self)end
+function _initBg(self)if self._rootLayout then Logger.showTrace("这里重复添加了。。。。。。。");return end self._rootLayout=Layout:create()
+self._rootLayout:setSize(g.config.designSize);self._rootLayout:setBackGroundColorType(LAYOUT_COLOR_SOLID)
+self._rootLayout:setBackGroundColor(ccc3(0,0,0))self._rootLayout:setTouchEnabled(true)self._rootLayout:setBackGroundColorOpacity(230)
+self:addWidget(self._rootLayout);self._rootLayout:setZOrder(-1);g.util:adapterNodePosition(self._rootLayout,false)
+g.selfAdaptationBgUtil.setLayoutScaleX(self._rootLayout)end
+function _clearBg(self)if self._rootLayout then self._rootLayout=nil end end
+function addProgressArm(self)local temp self._progressBarArm=CCArmature:create(PROGRESS_BAR_ARM)temp=self._progressBarArm:getAnimation()
+temp:play(PROGRESS_BAR_ARM)self._progressBar=Layout:create()self._progressBar:setTouchEnabled(false)self._progressBar:addNode(self._progressBarArm)
+self._lightImgArm=CCArmature:create(PROGRESS_LIGHT_ARM)temp=self._lightImgArm:getAnimation()temp:play(PROGRESS_LIGHT_ARM)
+self._lightImg=Layout:create()self._lightImg:setTouchEnabled(false)self._lightImg:addNode(self._lightImgArm)
+self._lightImgArm:setPosition(ccp(-10,0))self._bar=CustomProgressBar:new(self._progressBar,self._lightImg,700,25)
+self._bar:setPosition(ccp(-350,-13))self._progressImg:addChild(self._bar)self._bar:motionProgress(4,0,99)
+self:_initLoadingArmature()end
+function loadRes(self)g.assetManager:loadRes(string.format("%s%s",ARM_PATH,PROGRESS_BAR_ARM))g.assetManager:loadRes(string.format("%s%s",ARM_PATH,PROGRESS_LIGHT_ARM))
+end function removeRes(self)g.assetManager:removeRes(string.format("%s%s",ARM_PATH,PROGRESS_BAR_ARM))g.assetManager:removeRes(string.format("%s%s",ARM_PATH,PROGRESS_LIGHT_ARM))
 end

@@ -2732,30 +2732,20 @@ b["Button_right"]=function()a:onButtonRight()end
 return b
 end
 _B(_M,"onButtonHero",2,"updateRed",2) end)
-_R("game/modules/counsellor/CounsellorViewOtherItem",function(...) module(...,_SM"counsellor.CounsellorViewItem",_PS)
-INDEXES={2,1,4,3}
-_B(_M,"regNote",2,"removeNote",2)
-function initLayout(a)
-super.initLayout(a)
-a.buttonChange=a.panel:getUIByName("Button_change")
-a.buttonChange:setVisible(false)
-end
-_B(_M,"showSlot",2772)
-function updateRed(a)
-for b=1,#INDEXES do
-a["red"..b]:setVisible(false)
-end
-end
-function getItemData(a)
-a.counsellorInfo=require("game.modules.formation.FormationProxy"):ins().heroFormationInfo.counsellor[a.index]
-return a.counsellorInfo and a.counsellorInfo:getCounsellorItem()
-end
-function createEventTable(a)
-local b={}
-b["Panel_heroTouch"]=function()g.moduleManager.open(g.panelNameConst.counsellorDetailPanel,{a.item,4})end
-return b
-end
-_B(_M,"createTabSound",533) end)
+_R("game/modules/counsellor/CounsellorViewOtherItem",function()return function(...)
+module(...,seeall("game.modules.counsellor.CounsellorViewItem"),package.seeall)INDEXES={2,1,4,3}
+function regNote(self)end function removeNote(self)end
+function initLayout(self)super.initLayout(self)self.buttonChange=self.panel:getUIByName("Button_change")
+self.buttonChange:setVisible(false)end
+function showSlot(self,flag)for i=1,#INDEXES do self["imgSlot"..i]:setVisible(flag)end end
+function updateRed(self)for i=1,#INDEXES do self["red"..i]:setVisible(false)end end
+function getItemData(self)local ok,TMContext=pcall(require,"core.TMContext")local proxyMod=(ok and type(TMContext)=="table"and type(TMContext.isActive)=="function"and TMContext.isActive())
+and"game.game_TM.modules_TM.formation.FormationProxy"or"game.modules.formation.FormationProxy"local proxy=require(proxyMod):ins()
+local info=proxy and proxy.heroFormationInfo self.counsellorInfo=info and info.counsellor and info.counsellor[self.index]or nil
+return self.counsellorInfo and self.counsellorInfo:getCounsellorItem()end
+function createEventTable(self)local t={}t["Panel_heroTouch"]=function()g.moduleManager.open(g.panelNameConst.counsellorDetailPanel,{self.item,4})end
+return t end function createTabSound(self)local t={}return t end
+end end,true)
 _R("game/modules/counsellor/awake/CounsellorAwakeAttrPanel",function(...) module(...,_SU"BasePanel",_PS)
 CounsellorAwakeAttrItemGift=_RM"counsellor.awake.component.CounsellorAwakeAttrItemGift"
 CounsellorAwakeAttrItemAttr=_RM"counsellor.awake.component.CounsellorAwakeAttrItemAttr"

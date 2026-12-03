@@ -2903,360 +2903,152 @@ sendNotification(g.superMapCopyConst.CC_HIDE_MAP_ITEMS,true)
 a:removeNoter()
 super.dispose(a)
 end end)
-_R("game/modules/superMapCopy/mapView/panels/SuperMapClickBuildingPanel",function(...) module(...,_SU"BasePanel",_PS)
-LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"
-SuperMapMapProxy=_RM"superMapCopy.mapView.mapProxy.SuperMapMapProxy"
-ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-SuperMapClickBuildingCell_1=_RM"superMapCopy.mapView.cells.SuperMapClickBuildingCell_1"
-SuperMapClickBuildingCell_2=_RM"superMapCopy.mapView.cells.SuperMapClickBuildingCell_2"
-_B(_M,"ctor",5716)
-function addNoter(a)
-regNotification(g.superMapCopyConst.CC_PUSH_BUILD_GUILD_CHANGE,a.refreshAllQuene,a)
-regNotification(g.superMapCopyConst.CC_PUSH_USER_STATE_CHANGE,a.refreshAllQuene,a)
-regNotification(g.superMapCopyConst.CC_PUSH_BUILD_BATTLE_BEGIN,a.battleBegin,a)
-regNotification(g.superMapCopyConst.CC_PUSH_BUILD_BATTLE_END,a.refreshAllQuene,a)
-regNotification(g.superMapCopyConst.CC_PUSH_ENTER_MAP,a.refreshAllQuene,a)
-regNotification(g.superMapCopyConst.CC_PUSH_USER_POS_CHANGE,a.setButtonState,a)
-regNotification(g.superMapCopyConst.CC_PUSH_MARCH_CHANGE,a.updateTime,a)
-regNotification(g.superMapCopyConst.CC_PUSH_BUILD_HP_CHANGE,a.updateBlood,a)
-regNotification(g.superMapCopyConst.CC_PUSH_BUILD_RECERVE_REWARD,a.updateRed,a)
-regNotification(g.superMapCopyConst.CC_PUSH_BUILD_MONSTER_CHANGE,a.refreshAllQuene,a)
-end
-function removeNoter(a)
-if hasNotification(g.superMapCopyConst.CC_PUSH_BUILD_MONSTER_CHANGE,a)then
-removeNotification(g.superMapCopyConst.CC_PUSH_BUILD_MONSTER_CHANGE,a)
-end
-if hasNotification(g.superMapCopyConst.CC_PUSH_BUILD_RECERVE_REWARD,a)then
-removeNotification(g.superMapCopyConst.CC_PUSH_BUILD_RECERVE_REWARD,a)
-end
-if hasNotification(g.superMapCopyConst.CC_PUSH_BUILD_GUILD_CHANGE,a)then
-removeNotification(g.superMapCopyConst.CC_PUSH_BUILD_GUILD_CHANGE,a)
-end
-if hasNotification(g.superMapCopyConst.CC_PUSH_USER_STATE_CHANGE,a)then
-removeNotification(g.superMapCopyConst.CC_PUSH_USER_STATE_CHANGE,a)
-end
-if hasNotification(g.superMapCopyConst.CC_PUSH_BUILD_BATTLE_BEGIN,a)then
-removeNotification(g.superMapCopyConst.CC_PUSH_BUILD_BATTLE_BEGIN,a)
-end
-if hasNotification(g.superMapCopyConst.CC_PUSH_BUILD_BATTLE_END,a)then
-removeNotification(g.superMapCopyConst.CC_PUSH_BUILD_BATTLE_END,a)
-end
-if hasNotification(g.superMapCopyConst.CC_PUSH_ENTER_MAP,a)then
-removeNotification(g.superMapCopyConst.CC_PUSH_ENTER_MAP,a)
-end
-if hasNotification(g.superMapCopyConst.CC_PUSH_USER_POS_CHANGE,a)then
-removeNotification(g.superMapCopyConst.CC_PUSH_USER_POS_CHANGE,a)
-end
-if hasNotification(g.superMapCopyConst.CC_PUSH_MARCH_CHANGE,a)then
-removeNotification(g.superMapCopyConst.CC_PUSH_MARCH_CHANGE,a)
-end
-if hasNotification(g.superMapCopyConst.CC_PUSH_BUILD_HP_CHANGE,a)then
-removeNotification(g.superMapCopyConst.CC_PUSH_BUILD_HP_CHANGE,a)
-end
-end
-function getName(a)return g.panelNameConst.superMapCopyClickBuildingPanel end
-function initData(a,b)
-a.data=b
-a.userData=g.mainData.superMapCopyMapData.userData
-a.selfInfo=a.userData:getSelfInfo()
-a.tileObjectDto=b.tileObjectDto
-a.itemData=b.itemData
-a.isConnect=b.isConnect
-a.baseUserWarInfo=a._proxy.userData:getSelfBaseUserWarInfo()
-a.configReader=g.databaseManager.clanContendCopyReader:getRowById(1)
-end
-function initLayout(a)
-a.panel=g.baseJsonUI:new("UI_crossServerCopy_click_build")
-a:addWidget(a.panel)
-a.panel:addEvent(a:createTabEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-a.Panel_touch=a.panel:getUIByName("Panel_touch")
-a.Panel_attack=a.panel:getUIByName("Panel_attack")
-a.Panel_defense=a.panel:getUIByName("Panel_defense")
-a.Panel_fight=a.panel:getUIByName("Panel_fight")
-a.Panel_button=a.panel:getUIByName("Panel_button")
-a.Button_reward=a.panel:getUIByName("Button_reward")
-a.Label_time=a.panel:getUIByName("Label_time")
-a.Label_xue=a.panel:getUIByName("Label_xue")
-a.ProgressBar_xue=a.panel:getUIByName("ProgressBar_xue")
-a.Label_fen=a.panel:getUIByName("Label_fen")
-a.Image_tipsBg=a.panel:getUIByName("Image_tipsBg")
-a.Image_open=a.panel:getUIByName("Image_open")
-a.Button_jiasu=a.panel:getUIByName("Button_jiasu")
-a.Button_attack=a.panel:getUIByName("Button_attack")
-a.Button_cd=a.panel:getUIByName("Button_cd")
-a.Button_xingjun=a.panel:getUIByName("Button_xingjun")
-a.ListView_attack=a.panel:getUIByName("ListView_attack")
-a.ListView_defense=a.panel:getUIByName("ListView_defense")
-a.ListView_fight=a.panel:getUIByName("ListView_fight")
-a.Image_jiangli_red=a.panel:getUIByName("Image_reward_red")
-a:initTime()
-a:updateTime()
-a:updateScore()
-a:updateBlood()
-a:attackList()
-a:defenseList()
-a:fightList()
-a:setListData()
-a:setButtonState()
-a:setSelectBtnState()
-a:updateRed()
-end
-function updateRed(a)
-a.Image_jiangli_red:setVisible(a._proxy:getRewardInfoState(a.itemData)==1)
-end
-function initTime(a)
-local b=a._proxy.userData:getSelfBaseUserWarInfo().BaseMarch.CurrentBuildId
-local c=a.itemData.BuildId
-if a.isConnect~=0 and b~=a.itemData.BuildId then
-local d,e=a._proxy:getSelfIsFight()
-if a.baseUserWarInfo.State==g.superMapCopyConst.EGuildWarUserState.GWUS_DEF_ATK and not d then
-local f=function(b)
-if b.MarchNeedSec and b.MarchNeedSec~=0 then
-a.Label_time:setText(g.timeUtil:getTimeString(b.MarchNeedSec))
-end
-end
-a._proxy:sendGetMarchTime(c,f)
-end
-end
-end
-function updateTime(a)
-local b=a._proxy.userData:getSelfBaseUserWarInfo().BaseMarch.TargetBuildId
-local c=a._proxy.userData:getSelfBaseUserWarInfo().BaseMarch.CurrentBuildId
-if b==a.itemData.BuildId and a.baseUserWarInfo.State==g.superMapCopyConst.EGuildWarUserState.GWUS_MARCH then
-local d=g.timeManager:getServerTime()
-local e=a.baseUserWarInfo.BaseMarch:getMarchResidue()
-a:addTime(e)
-elseif c==a.itemData.BuildId and a.baseUserWarInfo.State==g.superMapCopyConst.EGuildWarUserState.GWUS_DEF_ATK then
-local f,h=a._proxy:getSelfIsFight()
-if f then
-local i=g.timeManager:getServerTime()
-local j=h+a.configReader.attackBuild_time-i
-a:addTime(j)
-end
-end
-end
-_B(_M,"addTime",5067,"_lessTimerChangeFunc",6290,"_lessTimerComplete",168,"removeTime",2120,"updateScore",2435,"updateBlood",5208,"battleBegin",4952)
-function refreshAllQuene(a)
-a:setListData()
-a:setButtonState()
-a:updateTime()
-end
-_B(_M,"setListData",6386,"attackList",4848,"defenseList",4851,"fightList",4853,"attackListCellBenefitCreater",4100,"defenseListCellBenefitCreater",4101,"fightListCellBenefitCreater",4102)
-function openBuildingInfo(a,b)
-a._proxy:getMonsterFightForce(a.itemData,function()
-a:close()
-g.moduleManager.open(g.panelNameConst.superMapCopyClickBuildingInfoPanel,{data=a.data,tabId=b})
-end)
-end
-function createTabEvent(a)
-local b={}
-b["Button_reward"]=function(...)
-a:close()
-g.moduleManager.open(g.panelNameConst.superMapCopyPassRewardPanel,{a.itemData})
-end
-b["Panel_attack"]=function(...)
-a:openBuildingInfo(1)
-end
-b["Panel_defense"]=function(...)
-a:openBuildingInfo(2)
-end
-b["Panel_fight"]=function(...)
-a:openBuildingInfo(3)
-end
-b["Button_xingjun"]=function(...)
-if a.isConnect==0 then
-g.alertSuspend:showAlert(lang("translate_3662"))
-return
-end
-local b=a._proxy:getSelfIsFight()
-local c=a._proxy.userData:getSelfBaseUserWarInfo().BaseMarch.TargetBuildId
-if a.baseUserWarInfo.State==g.superMapCopyConst.EGuildWarUserState.GWUS_MARCH then
-if c==a.itemData.BuildId then
-g.alertSuspend:showAlert(lang("translate_3662"))
-return
-end
-end
-if not(a.baseUserWarInfo.State==g.superMapCopyConst.EGuildWarUserState.GWUS_DEF_ATK and not b)then
-g.alertSuspend:showAlert(lang("translate_3662"))
-return
-end
-local d=function()
-a:updateTime()
-end
-a._proxy:sendMarch(a.itemData.BuildId,d)
-end
-b["Panel_touch"]=function(...)
-a._proxy:setAutoBattle(not a._proxy.isAutoBattle)
-a:setSelectBtnState()
-end
-b["Button_jiasu"]=function(...)
-if a.baseUserWarInfo.BaseMarch:isLimitMarch()then
-local b=g.databaseManager.clanContendCopyReader:getRowById(1)
-local c=string.format(lang("translate_3663"),b.minTime_walk)
-g.alertSuspend:showAlert(c)
-return
-end
-if not a.baseUserWarInfo.BaseMarch:isMarchCD()then
-local d=g.databaseManager.clanContendCopyReader:getRowById(1)
-local e=#g.mainData.heroFormationData:getSoulJadePowGift()
-local f=0
-if e>0 then
-f=g.databaseManager.hunyuSoulGiftReader:getRowById(e).hunli_money/10000
-end
-local h=a.baseUserWarInfo.BaseMarch.NeedGold or 0
-local i=string.format(lang("translate_3664"),h)
-local j=function()
-if a.baseUserWarInfo.BaseMarch:isLimitMarch()then
-local b=g.databaseManager.clanContendCopyReader:getRowById(1)
-local c=string.format(lang("translate_3663"),b.minTime_walk)
-g.alertSuspend:showAlert(c)
-return
-end
-if not a:checkGoldNumFull(h)then
-return
-end
-g.util:shader(a.Button_jiasu,1,true)
-local d=function()
-g.mainData.userdata:delGoldRecharge(h)
-a:updateTime()
-g.alertSuspend:showAlert(lang("translate_3665"))
-AudioEngine.playEffectByID(787)
-end
-a._proxy:sendMarchSpeedUp(d)
-end
-local k=function()
-end
-local l=lang("ui_4218")
-local m=a.baseUserWarInfo.BaseMarch:getMarchResidue()
-g.alertManager:showTimeAlerTips("functionKey_superMap_marchAcc_timeTips",i,j,k,l,m)
-else
-g.alertSuspend:showAlert(lang("translate_3642"))
-end
-end
-b["Button_attack"]=function(...)
-if not a._proxy:checkIsAttack(a.itemData,a.attQuene,true)then return end
-if a._proxy:getAutoCombat()then return end
-if a._proxy.isAutoBattle then
-a._proxy:setAutoAttackItemData(a.itemData,a.attQuene)
-a:autoAttackHandler()
-else
-a:attackHandler()
-end
-end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Panel_touch"]=g.soundConst.SOUND_CHAT_SEND_BTN
-b["Panel_attack"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Panel_defense"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Panel_fight"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_jiasu"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_xingjun"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_attack"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_reward"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-return b
-end
-function autoAttackHandler(a)
-a.Button_attack:setVisible(true)
-g.util:shader(a.Button_attack,1,true)
-a._proxy:autoAttackHandler(a.itemData.BuildId)
-end
-function attackHandler(a)
-local b=function()
-AudioEngine.playEffectByID(785)
-a.Button_attack:setVisible(true)
-g.util:shader(a.Button_attack,1,true)
-end
-a._proxy:sendChallenge(a.itemData.BuildId,0,b)
-end
-_B(_M,"checkGoldNumFull",5121,"isSameGuildForAttackQuene",5976)
-function setButtonState(a)
-a.Button_xingjun:setVisible(false)
-a.Button_jiasu:setVisible(false)
-a.Button_attack:setVisible(false)
-a.Button_cd:setVisible(false)
-a.Image_tipsBg:setVisible(false)
-local b=a._proxy.userData:getSelfBaseUserWarInfo().BaseMarch.CurrentBuildId
-local c=a._proxy.userData:getSelfBaseUserWarInfo().BaseMarch.TargetBuildId
-if a.isConnect==0 then
-a.Image_tipsBg:setVisible(true)
-a.Button_xingjun:setVisible(true)
-g.util:shader(a.Button_xingjun,1,true)
-else
-local d=a._proxy:getSelfIsFight()
-if a.baseUserWarInfo.State==g.superMapCopyConst.EGuildWarUserState.GWUS_MARCH then
-if c==a.itemData.BuildId then
-if not a.baseUserWarInfo.BaseMarch:isMarchCD()and not a.baseUserWarInfo.BaseMarch:isLimitMarch()then
-a.Button_jiasu:setVisible(true)
-a.Button_jiasu:setTouchEnabled(true)
-g.util:shader(a.Button_jiasu,0,true)
-else
-a.Button_jiasu:setVisible(true)
-g.util:shader(a.Button_jiasu,1,true)
-end
-else
-a.Button_xingjun:setVisible(true)
-g.util:shader(a.Button_xingjun,1,true)
-end
-elseif b==a.itemData.BuildId then
-local e=a.userData.userSelfInfo.BaseUserInfo.GuildId
-if e~=a.itemData.GuildId then
-if not a.itemData:isOccupied()then
-if not a._proxy:getAutoCombat()and not d and a:isSameGuildForAttackQuene(e)and a.baseUserWarInfo.State==g.superMapCopyConst.EGuildWarUserState.GWUS_DEF_ATK and a.itemData:getMonsterDead()then
-a.Button_attack:setVisible(true)
-a.Button_attack:setTouchEnabled(true)
-g.util:shader(a.Button_attack,0,true)
-else
-a.Button_attack:setVisible(true)
-g.util:shader(a.Button_attack,1,true)
-end
-else
-local f=a.itemData.BuildId
-local h=a.itemData.GuildId
-local i=a.userData:isEmptyForDefendQuene(f,h)
-if i and not d and not a._proxy:getAutoCombat()then
-a.Button_attack:setVisible(true)
-a.Button_attack:setTouchEnabled(true)
-g.util:shader(a.Button_attack,0,true)
-else
-a.Button_attack:setVisible(true)
-g.util:shader(a.Button_attack,1,true)
-end
-end
-else
-a.Button_attack:setVisible(true)
-g.util:shader(a.Button_attack,1,true)
-end
-else
-if a.baseUserWarInfo.State==g.superMapCopyConst.EGuildWarUserState.GWUS_DEF_ATK and not d then
-a.Button_xingjun:setVisible(true)
-a.Button_xingjun:setTouchEnabled(true)
-g.util:shader(a.Button_xingjun,0,true)
-else
-a.Button_xingjun:setVisible(true)
-g.util:shader(a.Button_xingjun,1,true)
-end
-end
-end
-if a.itemData:isHomeBuild()then
-a.Button_attack:setVisible(false)
-a.Panel_button:setVisible(false)
-a.Button_reward:setVisible(false)
-end
-end
-_B(_M,"setSelectBtnState",3072)
-function dispose(a)
-a:removeNoter()
-a.attack_listViewAdapter:dispose()
-a.defense_listViewAdapter:dispose()
-a.fight_listViewAdapter:dispose()
-sendNotification(g.superMapCopyConst.CC_HIDE_MAP_ITEMS,true)
-a._proxy=nil
-a:removeTime()
-super.dispose(a)
-end end)
+_R("game/modules/superMapCopy/mapView/panels/SuperMapClickBuildingPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)LessTimeLabelAdapter=require("ui.LessTimeLabelAdapter")
+SuperMapMapProxy=require("game.modules.superMapCopy.mapView.mapProxy.SuperMapMapProxy")
+ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")SuperMapClickBuildingCell_1=require("game.modules.superMapCopy.mapView.cells.SuperMapClickBuildingCell_1")
+SuperMapClickBuildingCell_2=require("game.modules.superMapCopy.mapView.cells.SuperMapClickBuildingCell_2")
+function ctor(self,options,data)super.ctor(self,options,data)self._proxy=SuperMapMapProxy:ins()self:initData(data)
+self:initLayout()self:addNoter()self:setOutSideClose(true,true,true)sendNotification(g.superMapCopyConst.CC_HIDE_MAP_ITEMS,false)
+end function addNoter(self)regNotification(g.superMapCopyConst.CC_PUSH_BUILD_GUILD_CHANGE,self.refreshAllQuene,self)
+regNotification(g.superMapCopyConst.CC_PUSH_USER_STATE_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapCopyConst.CC_PUSH_BUILD_BATTLE_BEGIN,self.battleBegin,self)
+regNotification(g.superMapCopyConst.CC_PUSH_BUILD_BATTLE_END,self.refreshAllQuene,self)regNotification(g.superMapCopyConst.CC_PUSH_ENTER_MAP,self.refreshAllQuene,self)
+regNotification(g.superMapCopyConst.CC_PUSH_USER_POS_CHANGE,self.setButtonState,self)regNotification(g.superMapCopyConst.CC_PUSH_MARCH_CHANGE,self.updateTime,self)
+regNotification(g.superMapCopyConst.CC_PUSH_BUILD_HP_CHANGE,self.updateBlood,self)regNotification(g.superMapCopyConst.CC_PUSH_BUILD_RECERVE_REWARD,self.updateRed,self)
+regNotification(g.superMapCopyConst.CC_PUSH_BUILD_MONSTER_CHANGE,self.refreshAllQuene,self)end
+function removeNoter(self)if hasNotification(g.superMapCopyConst.CC_PUSH_BUILD_MONSTER_CHANGE,self)then
+removeNotification(g.superMapCopyConst.CC_PUSH_BUILD_MONSTER_CHANGE,self)end if hasNotification(g.superMapCopyConst.CC_PUSH_BUILD_RECERVE_REWARD,self)then
+removeNotification(g.superMapCopyConst.CC_PUSH_BUILD_RECERVE_REWARD,self)end if hasNotification(g.superMapCopyConst.CC_PUSH_BUILD_GUILD_CHANGE,self)then
+removeNotification(g.superMapCopyConst.CC_PUSH_BUILD_GUILD_CHANGE,self)end if hasNotification(g.superMapCopyConst.CC_PUSH_USER_STATE_CHANGE,self)then
+removeNotification(g.superMapCopyConst.CC_PUSH_USER_STATE_CHANGE,self)end if hasNotification(g.superMapCopyConst.CC_PUSH_BUILD_BATTLE_BEGIN,self)then
+removeNotification(g.superMapCopyConst.CC_PUSH_BUILD_BATTLE_BEGIN,self)end if hasNotification(g.superMapCopyConst.CC_PUSH_BUILD_BATTLE_END,self)then
+removeNotification(g.superMapCopyConst.CC_PUSH_BUILD_BATTLE_END,self)end if hasNotification(g.superMapCopyConst.CC_PUSH_ENTER_MAP,self)then
+removeNotification(g.superMapCopyConst.CC_PUSH_ENTER_MAP,self)end if hasNotification(g.superMapCopyConst.CC_PUSH_USER_POS_CHANGE,self)then
+removeNotification(g.superMapCopyConst.CC_PUSH_USER_POS_CHANGE,self)end if hasNotification(g.superMapCopyConst.CC_PUSH_MARCH_CHANGE,self)then
+removeNotification(g.superMapCopyConst.CC_PUSH_MARCH_CHANGE,self)end if hasNotification(g.superMapCopyConst.CC_PUSH_BUILD_HP_CHANGE,self)then
+removeNotification(g.superMapCopyConst.CC_PUSH_BUILD_HP_CHANGE,self)end end
+function getName(self)return g.panelNameConst.superMapCopyClickBuildingPanel end
+function initData(self,data)self.data=data self.userData=g.mainData.superMapCopyMapData.userData self.selfInfo=self.userData:getSelfInfo()
+self.tileObjectDto=data.tileObjectDto self.itemData=data.itemData self.isConnect=data.isConnect self.baseUserWarInfo=self._proxy.userData:getSelfBaseUserWarInfo()
+self.configReader=g.databaseManager.clanContendCopyReader:getRowById(1)end
+function initLayout(self)self.panel=g.baseJsonUI:new("UI_crossServerCopy_click_build")self:addWidget(self.panel)
+self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())self.Panel_touch=self.panel:getUIByName("Panel_touch")
+self.Panel_attack=self.panel:getUIByName("Panel_attack")self.Panel_defense=self.panel:getUIByName("Panel_defense")
+self.Panel_fight=self.panel:getUIByName("Panel_fight")self.Panel_button=self.panel:getUIByName("Panel_button")
+self.Button_reward=self.panel:getUIByName("Button_reward")self.Label_time=self.panel:getUIByName("Label_time")
+self.Label_xue=self.panel:getUIByName("Label_xue")self.ProgressBar_xue=self.panel:getUIByName("ProgressBar_xue")
+self.Label_fen=self.panel:getUIByName("Label_fen")self.Image_tipsBg=self.panel:getUIByName("Image_tipsBg")
+self.Image_open=self.panel:getUIByName("Image_open")self.Button_jiasu=self.panel:getUIByName("Button_jiasu")
+self.Button_attack=self.panel:getUIByName("Button_attack")self.Button_cd=self.panel:getUIByName("Button_cd")
+self.Button_xingjun=self.panel:getUIByName("Button_xingjun")self.ListView_attack=self.panel:getUIByName("ListView_attack")
+self.ListView_defense=self.panel:getUIByName("ListView_defense")self.ListView_fight=self.panel:getUIByName("ListView_fight")
+self.Image_jiangli_red=self.panel:getUIByName("Image_reward_red")self:initTime()self:updateTime()self:updateScore()
+self:updateBlood()self:attackList()self:defenseList()self:fightList()self:setListData()self:setButtonState()
+self:setSelectBtnState()self:updateRed()end
+function updateRed(self)self.Image_jiangli_red:setVisible(self._proxy:getRewardInfoState(self.itemData)==1)
+end function initTime(self)local curBuildId=self._proxy.userData:getSelfBaseUserWarInfo().BaseMarch.CurrentBuildId
+local targetBuildId=self.itemData.BuildId if self.isConnect~=0 and curBuildId~=self.itemData.BuildId then
+local isFight,BeginTime=self._proxy:getSelfIsFight()if self.baseUserWarInfo.State==g.superMapCopyConst.EGuildWarUserState.GWUS_DEF_ATK and not isFight then
+local cb=function(ret)if ret.MarchNeedSec and ret.MarchNeedSec~=0 then self.Label_time:setText(g.timeUtil:getTimeString(ret.MarchNeedSec))
+end end self._proxy:sendGetMarchTime(targetBuildId,cb)end end end
+function updateTime(self)local targetBuildId=self._proxy.userData:getSelfBaseUserWarInfo().BaseMarch.TargetBuildId
+local currentBuildId=self._proxy.userData:getSelfBaseUserWarInfo().BaseMarch.CurrentBuildId if targetBuildId==self.itemData.BuildId and self.baseUserWarInfo.State==g.superMapCopyConst.EGuildWarUserState.GWUS_MARCH then
+local nowTime=g.timeManager:getServerTime()local residue_time=self.baseUserWarInfo.BaseMarch:getMarchResidue()
+self:addTime(residue_time)elseif currentBuildId==self.itemData.BuildId and self.baseUserWarInfo.State==g.superMapCopyConst.EGuildWarUserState.GWUS_DEF_ATK then
+local isFight,BeginTime=self._proxy:getSelfIsFight()if isFight then local nowTime=g.timeManager:getServerTime()
+local residue_time=BeginTime+self.configReader.attackBuild_time-nowTime self:addTime(residue_time)end end
+end function addTime(self,residue_time)self:removeTime()self._timeLblAdapter=LessTimeLabelAdapter:new()
+self._timeLblAdapter:regInfo(self.Label_time,self._lessTimerChangeFunc,self,self._lessTimerComplete,self)
+self._timeLblAdapter:setLessTime(residue_time)end
+function _lessTimerChangeFunc(self,sec)if not self.baseUserWarInfo.BaseMarch:isMarchCD()and not self.baseUserWarInfo.BaseMarch:isLimitMarch()then
+self.Button_jiasu:setTouchEnabled(true)g.util:shader(self.Button_jiasu,0,true)else g.util:shader(self.Button_jiasu,1,true)
+end return g.timeUtil:getTimeString(sec)end
+function _lessTimerComplete(self)self:removeTime()end
+function removeTime(self)if self._timeLblAdapter then self._timeLblAdapter:dispose()self._timeLblAdapter=nil
+end end function updateScore(self)local db=self.itemData:getDb()self.Label_fen:setText(db.build_integral)
+end function updateBlood(self)local curBlood=self.itemData.BuildHP local totalBlood=self.itemData:getDb().build_blood
+self.Label_xue:setText(string.format("%s/%s",curBlood,totalBlood))self.ProgressBar_xue:setPercent(curBlood/totalBlood*100)
+end function battleBegin(self,noter)local BattleArmy=noter.data if BattleArmy.DefUid==self.selfInfo.BaseUserInfo.Uid or BattleArmy.AtkUid==self.selfInfo.BaseUserInfo.Uid then
+self:updateTime()end self:refreshAllQuene()end
+function refreshAllQuene(self)self:setListData()self:setButtonState()self:updateTime()end
+function setListData(self)self.attQuene,self.defQuene=self._proxy:getAttackerAndDefanceQueneForThree(self.itemData)
+self.fightQuene=self._proxy:getBuildFightQueneForTwo(self.itemData)self._proxy:setAutoAttackItemData(self.itemData,self.attQuene)
+self.attack_listViewAdapter:resetData(self.attQuene)self.defense_listViewAdapter:resetData(self.defQuene)
+self.fight_listViewAdapter:resetData(self.fightQuene)end
+function attackList(self)self.attack_listViewAdapter=ListViewWithBaseCellAdapter:new()self.attack_listViewAdapter:regUI(self.ListView_attack,nil,84,5,4,84,0)
+self.attack_listViewAdapter:regCellCreater(self.attackListCellBenefitCreater,self)end
+function defenseList(self)self.defense_listViewAdapter=ListViewWithBaseCellAdapter:new()self.defense_listViewAdapter:regUI(self.ListView_defense,nil,84,5,4,84,0)
+self.defense_listViewAdapter:regCellCreater(self.defenseListCellBenefitCreater,self)end
+function fightList(self)self.fight_listViewAdapter=ListViewWithBaseCellAdapter:new()self.fight_listViewAdapter:regUI(self.ListView_fight,nil,84,0,1,84,0)
+self.fight_listViewAdapter:regCellCreater(self.fightListCellBenefitCreater,self)end
+function attackListCellBenefitCreater(self)local cell=self.attack_listViewAdapter:getCellByCellTypeFromPool("attackList")
+if cell~=nil then return cell end cell=SuperMapClickBuildingCell_2:new()cell:setCellType("attackList")
+return cell end function defenseListCellBenefitCreater(self)local cell=self.defense_listViewAdapter:getCellByCellTypeFromPool("defenseList")
+if cell~=nil then return cell end cell=SuperMapClickBuildingCell_2:new()cell:setCellType("defenseList")
+return cell end function fightListCellBenefitCreater(self)local cell=self.fight_listViewAdapter:getCellByCellTypeFromPool("fightList")
+if cell~=nil then return cell end cell=SuperMapClickBuildingCell_1:new()cell:setCellType("fightList")
+return cell end function openBuildingInfo(self,tag)local data=self.data self._proxy:getMonsterFightForce(self.itemData,function()
+self:close()g.moduleManager.open(g.panelNameConst.superMapCopyClickBuildingInfoPanel,{data=data,tabId=tag})
+end)end function createTabEvent(self)local tab={}tab["Button_reward"]=function(...)local itemData=self.itemData
+self:close()g.moduleManager.open(g.panelNameConst.superMapCopyPassRewardPanel,{itemData})end tab["Panel_attack"]=function(...)
+self:openBuildingInfo(1)end tab["Panel_defense"]=function(...)self:openBuildingInfo(2)end tab["Panel_fight"]=function(...)
+self:openBuildingInfo(3)end tab["Button_xingjun"]=function(...)if self.isConnect==0 then g.alertSuspend:showAlert(lang("translate_3662"))
+return end local isFight=self._proxy:getSelfIsFight()local targetBuildId=self._proxy.userData:getSelfBaseUserWarInfo().BaseMarch.TargetBuildId
+if self.baseUserWarInfo.State==g.superMapCopyConst.EGuildWarUserState.GWUS_MARCH then if targetBuildId==self.itemData.BuildId then
+g.alertSuspend:showAlert(lang("translate_3662"))return end end if not(self.baseUserWarInfo.State==g.superMapCopyConst.EGuildWarUserState.GWUS_DEF_ATK and not isFight)then
+g.alertSuspend:showAlert(lang("translate_3662"))return end local cnFun=function()self:updateTime()end
+self._proxy:sendMarch(self.itemData.BuildId,cnFun)end tab["Panel_touch"]=function(...)self._proxy:setAutoBattle(not self._proxy.isAutoBattle)
+self:setSelectBtnState()end tab["Button_jiasu"]=function(...)if self.baseUserWarInfo.BaseMarch:isLimitMarch()then
+local configReader=g.databaseManager.clanContendCopyReader:getRowById(1)local text=string.format(lang("translate_3663"),configReader.minTime_walk)
+g.alertSuspend:showAlert(text)return end if not self.baseUserWarInfo.BaseMarch:isMarchCD()then local configReader=g.databaseManager.clanContendCopyReader:getRowById(1)
+local jadeGiftLevel=#g.mainData.heroFormationData:getSoulJadePowGift()local consumeNum=0 if jadeGiftLevel>0 then
+consumeNum=g.databaseManager.hunyuSoulGiftReader:getRowById(jadeGiftLevel).hunli_money/10000 end local goldNum=self.baseUserWarInfo.BaseMarch.NeedGold or 0
+local text=string.format(lang("translate_3664"),goldNum)local confirmCallback=function()if self.baseUserWarInfo.BaseMarch:isLimitMarch()then
+local configReader=g.databaseManager.clanContendCopyReader:getRowById(1)local text=string.format(lang("translate_3663"),configReader.minTime_walk)
+g.alertSuspend:showAlert(text)return end if not self:checkGoldNumFull(goldNum)then return end g.util:shader(self.Button_jiasu,1,true)
+local cbFun=function()g.mainData.userdata:delGoldRecharge(goldNum)self:updateTime()g.alertSuspend:showAlert(lang("translate_3665"))
+AudioEngine.playEffectByID(787)end self._proxy:sendMarchSpeedUp(cbFun)end local cancleCallback=function()
+end local timeDes=lang("ui_4218")local time=self.baseUserWarInfo.BaseMarch:getMarchResidue()g.alertManager:showTimeAlerTips("functionKey_superMap_marchAcc_timeTips",text,confirmCallback,cancleCallback,timeDes,time)
+else g.alertSuspend:showAlert(lang("translate_3642"))end end tab["Button_attack"]=function(...)if not self._proxy:checkIsAttack(self.itemData,self.attQuene,true)then return end
+if self._proxy:getAutoCombat()then return end if self._proxy.isAutoBattle then self._proxy:setAutoAttackItemData(self.itemData,self.attQuene)
+self:autoAttackHandler()else self:attackHandler()end end return tab end
+function createTabSound(self)local tab={}tab["Panel_touch"]=g.soundConst.SOUND_CHAT_SEND_BTN tab["Panel_attack"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Panel_defense"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Panel_fight"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_jiasu"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_xingjun"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_attack"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_reward"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+return tab end function autoAttackHandler(self)self.Button_attack:setVisible(true)g.util:shader(self.Button_attack,1,true)
+self._proxy:autoAttackHandler(self.itemData.BuildId)end
+function attackHandler(self)local cbFun=function()AudioEngine.playEffectByID(785)self.Button_attack:setVisible(true)
+g.util:shader(self.Button_attack,1,true)end self._proxy:sendChallenge(self.itemData.BuildId,0,cbFun)end
+function checkGoldNumFull(self,gold)if g.mainData.userdata.gold>=gold then return true else g.moduleManager.open(g.panelNameConst.vipNotEnoughPanel,{tip1=lang("buyCoin_4"),tip2=lang("buyCoin_5")})
+return false end end function isSameGuildForAttackQuene(self,guildId)local guildId=self.userData.userSelfInfo.BaseUserInfo.GuildId
+for i,data in ipairs(self.attQuene)do local userOtherInfo=data.user if userOtherInfo then if guildId~=userOtherInfo.BaseUserInfo.GuildId and userOtherInfo.BaseUserWarInfo.State==g.superMapCopyConst.EGuildWarUserState.GWUS_DEF_ATK then
+return false end end end return true end
+function setButtonState(self)self.Button_xingjun:setVisible(false)self.Button_jiasu:setVisible(false)self.Button_attack:setVisible(false)
+self.Button_cd:setVisible(false)self.Image_tipsBg:setVisible(false)local curBuildId=self._proxy.userData:getSelfBaseUserWarInfo().BaseMarch.CurrentBuildId
+local targetBuildId=self._proxy.userData:getSelfBaseUserWarInfo().BaseMarch.TargetBuildId if self.isConnect==0 then
+self.Image_tipsBg:setVisible(true)self.Button_xingjun:setVisible(true)g.util:shader(self.Button_xingjun,1,true)
+else local isFight=self._proxy:getSelfIsFight()if self.baseUserWarInfo.State==g.superMapCopyConst.EGuildWarUserState.GWUS_MARCH then
+if targetBuildId==self.itemData.BuildId then if not self.baseUserWarInfo.BaseMarch:isMarchCD()and not self.baseUserWarInfo.BaseMarch:isLimitMarch()then
+self.Button_jiasu:setVisible(true)self.Button_jiasu:setTouchEnabled(true)g.util:shader(self.Button_jiasu,0,true)
+else self.Button_jiasu:setVisible(true)g.util:shader(self.Button_jiasu,1,true)end else self.Button_xingjun:setVisible(true)
+g.util:shader(self.Button_xingjun,1,true)end elseif curBuildId==self.itemData.BuildId then local selfGuild=self.userData.userSelfInfo.BaseUserInfo.GuildId
+if selfGuild~=self.itemData.GuildId then if not self.itemData:isOccupied()then if not self._proxy:getAutoCombat()and not isFight and self:isSameGuildForAttackQuene(selfGuild)and self.baseUserWarInfo.State==g.superMapCopyConst.EGuildWarUserState.GWUS_DEF_ATK and self.itemData:getMonsterDead()then
+self.Button_attack:setVisible(true)self.Button_attack:setTouchEnabled(true)g.util:shader(self.Button_attack,0,true)
+else self.Button_attack:setVisible(true)g.util:shader(self.Button_attack,1,true)end else local buildid=self.itemData.BuildId
+local guildId=self.itemData.GuildId local isEmpty=self.userData:isEmptyForDefendQuene(buildid,guildId)if isEmpty and not isFight and not self._proxy:getAutoCombat()then
+self.Button_attack:setVisible(true)self.Button_attack:setTouchEnabled(true)g.util:shader(self.Button_attack,0,true)
+else self.Button_attack:setVisible(true)g.util:shader(self.Button_attack,1,true)end end else self.Button_attack:setVisible(true)
+g.util:shader(self.Button_attack,1,true)end else if self.baseUserWarInfo.State==g.superMapCopyConst.EGuildWarUserState.GWUS_DEF_ATK and not isFight then
+self.Button_xingjun:setVisible(true)self.Button_xingjun:setTouchEnabled(true)g.util:shader(self.Button_xingjun,0,true)
+else self.Button_xingjun:setVisible(true)g.util:shader(self.Button_xingjun,1,true)end end end if self.itemData:isHomeBuild()then
+self.Button_attack:setVisible(false)self.Panel_button:setVisible(false)self.Button_reward:setVisible(false)
+end end function setSelectBtnState(self)if self._proxy.isAutoBattle then self.Image_open:setVisible(true)
+else self.Image_open:setVisible(false)end end
+function dispose(self)self:removeNoter()self.attack_listViewAdapter:dispose()self.defense_listViewAdapter:dispose()
+self.fight_listViewAdapter:dispose()sendNotification(g.superMapCopyConst.CC_HIDE_MAP_ITEMS,true)self._proxy=nil
+self:removeTime()super.dispose(self)end
+end end,true)
 _R("game/modules/superMapCopy/mapView/panels/SuperMapCopyFightReportTeamPanel",function(...) module(...,_SU"BasePanel",_PS)
 SuperMapMapProxy=_RM"superMapCopy.mapView.mapProxy.SuperMapMapProxy"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"

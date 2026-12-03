@@ -564,222 +564,80 @@ a["image_bgRight"]:setPosition(ccp(b+280,c))
 UIEffectUtil:playMoveTo(a["image_bgRight"],21,28,ccp(b,c))
 UIEffectUtil:playFadeIn(a["panel_touch"],11,16)
 end end)
-_R("game/game_TM/modules_TM/heroFormation/FormationScene",function(...) module(...,_SM"heroFormation.FormationScene",_PS)
-FormationDetailView=_RT"heroFormation.FormationDetailView"
-HeroUnionView=_RT"heroUnion.HeroUnionView"
-FormationProxy=_RT"formation.FormationProxy"
-FormationSlotItem=_RT"heroFormation.component.FormationSlotItem"
-FormationView=_RT"formation.FormationView"
-ResourcesUI=_RT"uiModule.ResourcesFreeCombineUI"
-function regNote(a)
-regNotification(g.noteConst_TM.FORMATION_HERO_ON,a.sendHeroOn,a)
-regNotification(g.noteConst_TM.FORMATION_HERO_ON_OK,a.onHeroOnOK,a)
-regNotification(g.noteConst_TM.FORMATION_GODANIMAL_CHG_OK,a.updateFormationGodAnimal,a)
-regNotification(g.noteConst_TM.FORMATION_COUNSELLOR_CHG_OK,a.refreshCounsellorRedPDelay,a)
-regNotification(g.noteConst_TM.COUNSELLOR_PANEL_CLOSE,a.refreshCounsellorRedP,a)
-regNotification(g.noteConst_TM.HERO_DETAIL_CLOSE,a.onHeroDetailClose,a)
-regNotification(g.noteConst_TM.ARM_ATTR_CHANGE,a.onHeroDetailClose,a)
-regNotification(g.noteConst_TM.HERO_PILL_CLOSE,a.onUpdatePillIcon,a)
-regNotification(g.noteConst_TM.HERO_SELECT_HERO_BY_INDEX,a.onHeroSelectByIndex,a)
-regNotification(g.noteConst_TM.NOTE_FC_AND_ATTR_ADD,a.onFcAndAttrAdd,a)
-regNotification(g.noteConst_TM.ARM_EXT_MAIN_PANEL_CLOSE,a.onHeroDetailClose,a)
-regNotification(g.noteConst_TM.NOTE_FASHION_CHANGE,a.onFashionChange,a)
-regNotification(g.noteConst_TM.NOTE_FASHION_STRENGTH_OK,a.onFashionStrengthOk,a)
-regNotification(g.noteConst_TM.HERO_UPGRADE_PANEL_CLOSE,a.onHeroDetailClose,a)
-regNotification(g.noteConst_TM.HERO_AWAKE_PANEL_CLOSE,a.onHeroAwakeClose,a)
-regNotification(g.noteConst_TM.NOTE_HEROSKIN_UP_SECCESS,a.onSkinStrengthOk,a)
-regNotification(g.noteConst_TM.NOTE_HEROSKIN_SET_SKIN,a.onSkinStrengthOk,a)
-regNotification(g.noteConst_TM.NOTE_HEROSKIN_REBORN_SECCESS,a.onSkinStrengthOk,a)
-end
-function removeNote(a)
-removeNotification(g.noteConst_TM.FORMATION_HERO_ON,a)
-removeNotification(g.noteConst_TM.FORMATION_HERO_ON_OK,a)
-removeNotification(g.noteConst_TM.FORMATION_GODANIMAL_CHG_OK,a)
-removeNotification(g.noteConst_TM.FORMATION_COUNSELLOR_CHG_OK,a)
-removeNotification(g.noteConst_TM.COUNSELLOR_PANEL_CLOSE,a)
-removeNotification(g.noteConst_TM.HERO_DETAIL_CLOSE,a)
-removeNotification(g.noteConst_TM.ARM_ATTR_CHANGE,a)
-removeNotification(g.noteConst_TM.HERO_PILL_CLOSE,a)
-removeNotification(g.noteConst_TM.HERO_SELECT_HERO_BY_INDEX,a)
-removeNotification(g.noteConst_TM.NOTE_FC_AND_ATTR_ADD,a)
-removeNotification(g.noteConst_TM.ARM_EXT_MAIN_PANEL_CLOSE,a)
-removeNotification(g.noteConst_TM.NOTE_FASHION_CHANGE,a)
-removeNotification(g.noteConst_TM.NOTE_FASHION_STRENGTH_OK,a)
-removeNotification(g.noteConst_TM.HERO_UPGRADE_PANEL_CLOSE,a)
-removeNotification(g.noteConst_TM.HERO_AWAKE_PANEL_CLOSE,a)
-removeNotification(g.noteConst_TM.NOTE_HEROSKIN_UP_SECCESS,a)
-removeNotification(g.noteConst_TM.NOTE_HEROSKIN_SET_SKIN,a)
-removeNotification(g.noteConst_TM.NOTE_HEROSKIN_REBORN_SECCESS,a)
-end
-function initLayout(a)
-a._scene=g.baseJsonUI:new("UI_heroFormation_main")
-a:addWidget(a._scene)
-a._scene:addEvent(a:createEventTable())
-a._scene:addTouchBeginSoundMap(a:createTabSound())
-a.button_back=a._scene:getUIByName("Button_exit")
-a.image_bg=a._scene:getUIByName("Image_heroFormation_l2")
-a.listView=a._scene:getUIByName("ListView_hero")
-local b=a:_creatFormationSlotItem()
-a.formationSlotItem=b
-b.onTouchPosition=function(b)if a._resourcesUI then a._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER,})end a:setIndex(b)end
-b.onTouchUnion=function()if a._resourcesUI then a._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER})end a:showUnionView()a.formationSlotItem:setSelect(7)end
-b.onTouchBuddy=function()
-local b=g.databaseManager_TM.currentConfigReader:getBuddyLevelLimit()
-if g.mainData_TM.userdata.level>=b then
-a:showBuddyView()
-a.formationSlotItem:setSelect(8)
-if a._resourcesUI then
-a._resourcesUI:regInfo({{g.priceTypeConst.ITEM,19010},g.priceTypeConst.FC,g.priceTypeConst.COPPER})
-end
-else
-g.alertSuspend:showAlert(string.format(lang("translate_1026"),b))
-end
-end
-b.onTouchGodAnimal=function()
-if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_102,true)then
-a:showGodAnimalView()
-a.formationSlotItem:setSelect(9)
-if a._resourcesUI then
-a._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER})
-end
-end
-end
-b.onTouchCounsellor=function()
-if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_204,true)then
-a:showCounsellorView()
-a.formationSlotItem:setSelect(10)
-if a._resourcesUI then
-a._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER})
-end
-end
-end
-a.listView:pushBackCustomItem(b)
-a:showDetailView()
-a:addResourceUI()
-a:partnerShowUiPoint()
-a:refreshGodAnimalRedP()
-a:refreshCounsellorRedP()
-a.playSkillMap={}
-a.broadcastView=BroadcastView:new({scene=g.sceneNameConst_TM.formationScene})
-a.broadcastView:setPosition(ccp(218,475))
-a:addWidget(a.broadcastView)
-UIEffectUtil:playFadeIn(a["image_bg"],1,6)
-UIEffectUtil:playFadeIn(a["button_back"],1,6)
-UIEffectUtil:playFadeInAndMoveTo(a.formationSlotItem.panel,21,28,-164,0)
-if(a._resourcesUI)then
-UIEffectUtil:playFadeInAndMoveTo(a._resourcesUI._container,21,28,0,210)
-end
-end
-function addResourceUI(a)
-a._resourcesUI=ResourcesUI:new()
-a:addChild(a._resourcesUI)
-a._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER})
-end
-function showDetailView(a)
-a:hideUnionView()
-a:hideBuddyView()
-a:hideGodAnimalView()
-a:hideCounsellorView()
-a:clearFormationView()
-a:updateBg(bg2_path)
-if(a.detailView==nil)then
-a.detailView=a:_creatFormationDetailView()
-a.ui_effect_flag=true
-a:addWidget(a.detailView.ui)
-else
-a.detailView.ui:setVisible(true)
-end
-end
-function showUnionView(a)
-a.currentPosition=nil
-a:hideDetailView()
-a:hideBuddyView()
-a:hideGodAnimalView()
-a:hideCounsellorView()
-a:clearFormationView()
-a:updateBg(bg2_path)
-if(a.unionView==nil)then
-a.unionView=a:_creatHeroUnionView()
-a.unionView.formationScene=a
-a:addWidget(a.unionView.ui)
-elseif(a.unionView.ui:isVisible()==false)then
-a.unionView:update()
-a.unionView.ui:setVisible(true)
-end
-end
-function showBuddyView(a)
-a.currentPosition=nil
-a:hideDetailView()
-a:hideUnionView()
-a:hideGodAnimalView()
-a:hideCounsellorView()
-a:clearFormationView()
-a:updateBg(bg2_path)
-if(a.buddyView==nil)then
-a.buddyView=a:_creatHeroBuddyView()
-a.buddyView.formationScene=a
-a:addWidget(a.buddyView.ui)
-elseif(a.buddyView.ui:isVisible()==false)then
-a.buddyView:update()
-a.buddyView.ui:setVisible(true)
-end
-end
-function showGodAnimalView(a)
-a.currentPosition=nil
-a:hideDetailView()
-a:hideUnionView()
-a:hideBuddyView()
-a:hideCounsellorView()
-a:clearFormationView()
-a:updateBg(bg2_path)
-if(a.godAnimalView==nil)then
-a.godAnimalView=a:_creatGodAnimalView()
-a.godAnimalView.formationScene=a
-a:addWidget(a.godAnimalView.ui)
-elseif(a.godAnimalView.ui:isVisible()==false)then
-a.godAnimalView:update()
-a.godAnimalView.ui:setVisible(true)
-end
-a.godAnimalView:playChooseSound()
-end
-function showCounsellorView(a)
-a.currentPosition=nil
-a:hideGodAnimalView()
-a:hideDetailView()
-a:hideUnionView()
-a:hideBuddyView()
-a:clearFormationView()
-a:updateBg(bg2_path)
-if(a.counsellorView==nil)then
-a.counsellorView=a:_creatCounsellorView()
-a.counsellorView.formationScene=a
-a:addWidget(a.counsellorView.ui)
-elseif(a.counsellorView.ui:isVisible()==false)then
-a.counsellorView:update()
-a.counsellorView.ui:setVisible(true)
-end
-a.counsellorView:playChooseSound()
-end
-function clear(a)
-g.fcChangeMotionItem_TM:remove()
-g.tipsManager:removeAttributeChangeTips()
-g.guideManager:unregister(a)
-a:removeRes()
-g.assetManager:removeSpriteFrame("jsonUI/uiSourcePkg/heroFormation")
-a.currentPosition=nil
-a:clearResourcesUI()
-a:removeNote()
-a:clearDetailView()
-a:clearUnionView()
-a:clearFormationView()
-a:clearFormationSlotItem()
-a:clearBuddyView()
-a:clearGodAnimalView()
-a:clearCounsellorView()
-if(a.broadcastView)then
-a.broadcastView:dispose()
-end
-end end)
+_R("game/game_TM/modules_TM/heroFormation/FormationScene",function()return function(...)
+module(...,seeall("game.modules.heroFormation.FormationScene"),package.seeall)FormationDetailView=require("game.game_TM.modules_TM.heroFormation.FormationDetailView")
+HeroUnionView=require("game.game_TM.modules_TM.heroUnion.HeroUnionView")FormationProxy=require("game.game_TM.modules_TM.formation.FormationProxy")
+FormationSlotItem=require("game.game_TM.modules_TM.heroFormation.component.FormationSlotItem")
+FormationView=require("game.game_TM.modules_TM.formation.FormationView")ResourcesUI=require("game.game_TM.modules_TM.uiModule.ResourcesFreeCombineUI")
+function regNote(self)regNotification(g.noteConst_TM.FORMATION_HERO_ON,self.sendHeroOn,self)
+regNotification(g.noteConst_TM.FORMATION_HERO_ON_OK,self.onHeroOnOK,self)regNotification(g.noteConst_TM.FORMATION_GODANIMAL_CHG_OK,self.updateFormationGodAnimal,self)
+regNotification(g.noteConst_TM.FORMATION_COUNSELLOR_CHG_OK,self.refreshCounsellorRedPDelay,self)
+regNotification(g.noteConst_TM.COUNSELLOR_PANEL_CLOSE,self.refreshCounsellorRedP,self)regNotification(g.noteConst_TM.HERO_DETAIL_CLOSE,self.onHeroDetailClose,self)
+regNotification(g.noteConst_TM.ARM_ATTR_CHANGE,self.onHeroDetailClose,self)regNotification(g.noteConst_TM.HERO_PILL_CLOSE,self.onUpdatePillIcon,self)
+regNotification(g.noteConst_TM.HERO_SELECT_HERO_BY_INDEX,self.onHeroSelectByIndex,self)regNotification(g.noteConst_TM.NOTE_FC_AND_ATTR_ADD,self.onFcAndAttrAdd,self)
+regNotification(g.noteConst_TM.ARM_EXT_MAIN_PANEL_CLOSE,self.onHeroDetailClose,self)regNotification(g.noteConst_TM.NOTE_FASHION_CHANGE,self.onFashionChange,self)
+regNotification(g.noteConst_TM.NOTE_FASHION_STRENGTH_OK,self.onFashionStrengthOk,self)regNotification(g.noteConst_TM.HERO_UPGRADE_PANEL_CLOSE,self.onHeroDetailClose,self)
+regNotification(g.noteConst_TM.HERO_AWAKE_PANEL_CLOSE,self.onHeroAwakeClose,self)regNotification(g.noteConst_TM.NOTE_HEROSKIN_UP_SECCESS,self.onSkinStrengthOk,self)
+regNotification(g.noteConst_TM.NOTE_HEROSKIN_SET_SKIN,self.onSkinStrengthOk,self)regNotification(g.noteConst_TM.NOTE_HEROSKIN_REBORN_SECCESS,self.onSkinStrengthOk,self)
+end function removeNote(self)removeNotification(g.noteConst_TM.FORMATION_HERO_ON,self)removeNotification(g.noteConst_TM.FORMATION_HERO_ON_OK,self)
+removeNotification(g.noteConst_TM.FORMATION_GODANIMAL_CHG_OK,self)removeNotification(g.noteConst_TM.FORMATION_COUNSELLOR_CHG_OK,self)
+removeNotification(g.noteConst_TM.COUNSELLOR_PANEL_CLOSE,self)removeNotification(g.noteConst_TM.HERO_DETAIL_CLOSE,self)
+removeNotification(g.noteConst_TM.ARM_ATTR_CHANGE,self)removeNotification(g.noteConst_TM.HERO_PILL_CLOSE,self)
+removeNotification(g.noteConst_TM.HERO_SELECT_HERO_BY_INDEX,self)removeNotification(g.noteConst_TM.NOTE_FC_AND_ATTR_ADD,self)
+removeNotification(g.noteConst_TM.ARM_EXT_MAIN_PANEL_CLOSE,self)removeNotification(g.noteConst_TM.NOTE_FASHION_CHANGE,self)
+removeNotification(g.noteConst_TM.NOTE_FASHION_STRENGTH_OK,self)removeNotification(g.noteConst_TM.HERO_UPGRADE_PANEL_CLOSE,self)
+removeNotification(g.noteConst_TM.HERO_AWAKE_PANEL_CLOSE,self)removeNotification(g.noteConst_TM.NOTE_HEROSKIN_UP_SECCESS,self)
+removeNotification(g.noteConst_TM.NOTE_HEROSKIN_SET_SKIN,self)removeNotification(g.noteConst_TM.NOTE_HEROSKIN_REBORN_SECCESS,self)
+end function initLayout(self)local cell=self:_creatFormationSlotItem()self.ui_effect_flag=true self.detailView=self:_creatFormationDetailView()
+self._resourcesUI=ResourcesUI:new()self.broadcastView=BroadcastView:new({scene=g.sceneNameConst_TM.formationScene})
+self._scene=g.baseJsonUI:new("UI_heroFormation_main")self:addWidget(self._scene)self._scene:addEvent(self:createEventTable())
+self._scene:addTouchBeginSoundMap(self:createTabSound())self.button_back=self._scene:getUIByName("Button_exit")
+self.image_bg=self._scene:getUIByName("Image_heroFormation_l2")self.listView=self._scene:getUIByName("ListView_hero")
+self.formationSlotItem=cell cell.onTouchPosition=function(index)if self._resourcesUI then self._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER,})end self:setIndex(index)end
+cell.onTouchUnion=function()if self._resourcesUI then self._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER})end self:showUnionView()self.formationSlotItem:setSelect(7)end
+cell.onTouchBuddy=function()local require_level=g.databaseManager_TM.currentConfigReader:getBuddyLevelLimit()
+if g.mainData_TM.userdata.level>=require_level then self:showBuddyView()self.formationSlotItem:setSelect(8)
+if self._resourcesUI then self._resourcesUI:regInfo({{g.priceTypeConst.ITEM,19010},g.priceTypeConst.FC,g.priceTypeConst.COPPER})
+end else g.alertSuspend:showAlert(string.format(lang("translate_1026"),require_level))end end cell.onTouchGodAnimal=function()
+if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_102,true)then self:showGodAnimalView()
+self.formationSlotItem:setSelect(9)if self._resourcesUI then self._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER})
+end end end cell.onTouchCounsellor=function()if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_204,true)then
+self:showCounsellorView()self.formationSlotItem:setSelect(10)if self._resourcesUI then self._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER})
+end end end self.listView:pushBackCustomItem(cell)if self.detailView and self.detailView.ui then self:addWidget(self.detailView.ui)
+end self:showDetailView()if self._resourcesUI then self:addChild(self._resourcesUI)self._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER})
+else self:addResourceUI()end self:partnerShowUiPoint()self:refreshGodAnimalRedP()self:refreshCounsellorRedP()
+self.playSkillMap={}self.broadcastView=self.broadcastView or BroadcastView:new({scene=g.sceneNameConst_TM.formationScene})
+self.broadcastView:setPosition(ccp(218,475))self:addWidget(self.broadcastView)UIEffectUtil:playFadeIn(self["image_bg"],1,6)
+if self["button_back"]then self["button_back"]:setVisible(true)end UIEffectUtil:playFadeInAndMoveTo(self.formationSlotItem.panel,21,28,-164,0)
+if(self._resourcesUI)then UIEffectUtil:playFadeInAndMoveTo(self._resourcesUI._container,21,28,0,210)end
+end function addResourceUI(self)self._resourcesUI=ResourcesUI:new()self:addChild(self._resourcesUI)self._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER})
+end function showDetailView(self)self:hideUnionView()self:hideBuddyView()self:hideGodAnimalView()self:hideCounsellorView()
+self:clearFormationView()self:updateBg(bg2_path)if(self.detailView==nil)then self.detailView=self:_creatFormationDetailView()
+self.ui_effect_flag=true self:addWidget(self.detailView.ui)else self.detailView.ui:setVisible(true)end
+end function showUnionView(self)self.currentPosition=nil self:hideDetailView()self:hideBuddyView()self:hideGodAnimalView()
+self:hideCounsellorView()self:clearFormationView()self:updateBg(bg2_path)if(self.unionView==nil)then self.unionView=self:_creatHeroUnionView()
+self.unionView.formationScene=self self:addWidget(self.unionView.ui)elseif(self.unionView.ui:isVisible()==false)then
+self.unionView:update()self.unionView.ui:setVisible(true)end end
+function showBuddyView(self)self.currentPosition=nil self:hideDetailView()self:hideUnionView()self:hideGodAnimalView()
+self:hideCounsellorView()self:clearFormationView()self:updateBg(bg2_path)if(self.buddyView==nil)then self.buddyView=self:_creatHeroBuddyView()
+self.buddyView.formationScene=self self:addWidget(self.buddyView.ui)elseif(self.buddyView.ui:isVisible()==false)then
+self.buddyView:update()self.buddyView.ui:setVisible(true)end end
+function showGodAnimalView(self)self.currentPosition=nil self:hideDetailView()self:hideUnionView()self:hideBuddyView()
+self:hideCounsellorView()self:clearFormationView()self:updateBg(bg2_path)if(self.godAnimalView==nil)then
+self.godAnimalView=self:_creatGodAnimalView()self.godAnimalView.formationScene=self self:addWidget(self.godAnimalView.ui)
+elseif(self.godAnimalView.ui:isVisible()==false)then self.godAnimalView:update()self.godAnimalView.ui:setVisible(true)
+end self.godAnimalView:playChooseSound()end
+function showCounsellorView(self)self.currentPosition=nil self:hideGodAnimalView()self:hideDetailView()
+self:hideUnionView()self:hideBuddyView()self:clearFormationView()self:updateBg(bg2_path)if(self.counsellorView==nil)then
+self.counsellorView=self:_creatCounsellorView()self.counsellorView.formationScene=self self:addWidget(self.counsellorView.ui)
+elseif(self.counsellorView.ui:isVisible()==false)then self.counsellorView:update()self.counsellorView.ui:setVisible(true)
+end self.counsellorView:playChooseSound()end
+function clear(self)g.fcChangeMotionItem_TM:remove()g.tipsManager:removeAttributeChangeTips()g.guideManager:unregister(self)
+self:removeRes()g.assetManager:removeSpriteFrame("jsonUI/uiSourcePkg/heroFormation")self.currentPosition=nil
+self:clearResourcesUI()self:removeNote()self:clearDetailView()self:clearUnionView()self:clearFormationView()
+self:clearFormationSlotItem()self:clearBuddyView()self:clearGodAnimalView()self:clearCounsellorView()if(self.broadcastView)then
+self.broadcastView:dispose()end end
+end end,true)
 _R("game/game_TM/modules_TM/heroFormation/FormationTipUtil",function(...) module(...,seeall("lib.Class"),_PS)
 AttrCalculateUtil=_RT"heroFormation.AttrCalculateUtil"
 function showFcTip(a)g.mainData_TM.userdata:updateFc()g.fcChangeMotionItem_TM:show()end
@@ -954,421 +812,147 @@ end
 return false
 end
 _B(_M,"_compareOldBingFuWithNewBingFus",3763,"isArmCanEvolve",5708) end)
-_R("game/game_TM/modules_TM/heroFormation/HeroDetailPanel",function(...) module(...,_SM"heroFormation.HeroDetailPanel",_PS)
-HeroAttrUIAdapter=_RT"heroFormation.component.attr.HeroAttrUIAdapter"
-HeroLvUpUIAdapter=_RT"heroFormation.component.HeroLvUpUIAdapter"
-HeroProgressUIAdapter=_RT"heroFormation.component.HeroProgressUIAdapter"
-HeroStarUpUIAdapter=_RT"heroFormation.component.HeroStarUpUIAdapter"
-HeroGuideUIAdapter=_RT"heroFormation.component.HeroGuideUIAdapter"
-HeroEvaluateUIAdapter=_RT"heroFormation.component.HeroEvaluateUIAdapter"
-HeroWashUIAdapter=_RT"heroFormation.component.HeroWashUIAdapter"
-ResourcesUI=_RT"uiModule.ResourcesFreeCombineUI"
-ArmSucessEffectUtil=_RT"arm.ArmSucessEffectUtil"
-HeroProxy=_RT"hero.HeroProxy"
-FormationProxy=_RT"formation.FormationProxy"
-FormationTipUtil=_RT"heroFormation.FormationTipUtil"
-AttrCalculateUtil=_RT"heroFormation.AttrCalculateUtil"
-adapterMap={
-[PAGE_INFO]=HeroAttrUIAdapter,
-[PAGE_LEVELUP]=HeroLvUpUIAdapter,
-[PAGE_PROGRESS]=HeroProgressUIAdapter,
-[PAGE_DENSITY]=HeroStarUpUIAdapter,
-[PAGE_GUIDE]=HeroGuideUIAdapter,
-[PAGE_EVALUATE]=HeroEvaluateUIAdapter,
-[PAGE_WASH]=HeroWashUIAdapter,
-}
-resourcesUIMap={
-[PAGE_INFO]={g.priceTypeConst.FC,g.priceTypeConst.COPPER},
-[PAGE_LEVELUP]={g.priceTypeConst.FC,g.priceTypeConst.COPPER},
-[PAGE_PROGRESS]={g.priceTypeConst.COPPER,{g.priceTypeConst.ITEM,10010}},
-[PAGE_DENSITY]={g.priceTypeConst.COPPER,{g.priceTypeConst.ITEM,g.priceTypeConst.ITEM_STAR_ID}},
-[PAGE_GUIDE]={g.priceTypeConst.FC,g.priceTypeConst.COPPER},
-[PAGE_EVALUATE]={g.priceTypeConst.FC,g.priceTypeConst.COPPE},
-[PAGE_WASH]={15,{g.priceTypeConst.ITEM,10030},{g.priceTypeConst.ITEM,19070}},
-}
-function updateButtonJointSkill(a)
-a.button_jointSkill:setVisible(false)
-a.image_jointSkillRed:setVisible(false)
-if not a.heroInfo then return end
-if a.currentAdapterPage==PAGE_WASH then return end
-local b=g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_131)
-if b and a.heroInfo.quality>=7 and a.heroInfo.record["jointskill_open"]then
-a.button_jointSkill:setVisible(false)
-local c=g.mainData.jointSkillData:getJointSkillItem(a.heroInfo.htid)
-if c then
-a.image_jointSkillRed:setVisible(false)
-end
-end
-end
-function updateButtonDarkGold(a)
-a.button_darkGold:setVisible(false)
-a.image_darkGoldRed:setVisible(false)
-if not a.heroInfo then return end
-if not g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_139)then return end
-if a.currentAdapterPage==PAGE_WASH then return end
-if a.heroInfo:isCanUpDarkGold()then
-a.button_darkGold:setVisible(true)
-else
-a.button_darkGold:setVisible(false)
-end
-if a.heroInfo:isCanUpDarkGold()then
-local b=HeroProxy:ins():isCanUpDarkGold(a.heroInfo)
-a.image_darkGoldRed:setVisible(b)
-end
-end
-function updateButtonPurpleGold(a)
-a.button_purpleGold:setVisible(false)
-a.image_purpleGoldRed:setVisible(false)
-if not a.heroInfo then return end
-if not g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_156)then return end
-if a.currentAdapterPage==PAGE_WASH then return end
-if a.heroInfo:isCanUpPurpleGold()then
-a.button_purpleGold:setVisible(true)
-else
-a.button_purpleGold:setVisible(false)
-end
-if a.heroInfo:isCanUpPurpleGold()then
-local b=HeroProxy:ins():isCanUpPurpleGold(a.heroInfo)
-a.image_purpleGoldRed:setVisible(b)
-end
-end
-function updateButtonColorGold(a)
-a.button_colorGold:setVisible(false)
-a.image_colorGoldRed:setVisible(false)
-if not a.heroInfo then return end
-if not g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_187)then return end
-if a.currentAdapterPage==PAGE_WASH then return end
-if a.heroInfo:isCanUpColorGold()then
-a.button_colorGold:setVisible(true)
-else
-a.button_colorGold:setVisible(false)
-end
-if a.heroInfo:isCanUpColorGold()then
-local b=HeroProxy:ins():isCanToColorGold(a.heroInfo)or HeroProxy:ins():isColorGoldGiftRedPoint(a.heroInfo)
-a.image_colorGoldRed:setVisible(b)
-end
-end
-function updateButtonTrayGold(a)
-a.button_trayGold:setVisible(false)
-a.image_trayGoldRed:setVisible(false)
-if not a.heroInfo then return end
-if not g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_217)then return end
-if a.currentAdapterPage==PAGE_WASH then return end
-if a.heroInfo:isCanUpTrayGold()then
-a.button_trayGold:setVisible(true)
-else
-a.button_trayGold:setVisible(false)
-end
-if a.heroInfo:isCanUpTrayGold()then
-local b=HeroProxy:ins():isCanToTrayGold(a.heroInfo)or HeroProxy:ins():isTrayGoldGiftRedPoint(a.heroInfo)
-a.image_trayGoldRed:setVisible(b)
-end
-end
-function updateButtonGildGold(a)
-a.button_gildGold:setVisible(false)
-a.image_gildGoldRed:setVisible(false)
-if not a.heroInfo then return end
-if not g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_245)then return end
-if a.currentAdapterPage==PAGE_WASH then return end
-if a.heroInfo:isCanUpGildGold()then
-a.button_gildGold:setVisible(true)
-else
-a.button_gildGold:setVisible(false)
-end
-if a.heroInfo:isCanUpGildGold()then
-local b=HeroProxy:ins():isCanToGildGold(a.heroInfo)or HeroProxy:ins():isGildGoldGiftRedPoint(a.heroInfo)
-a.image_gildGoldRed:setVisible(b)
-end
-end
-function setHid(a,b)
-local c=a:_getHeroInfo(b)
-if(c==nil)then return end
-a.heroInfo=a:_getHeroInfo(b)
-a:updateSomeButtons()
-a:updateButtonDarkGold()
-a:updateButtonPurpleGold()
-a:updateButtonColorGold()
-a:updateButtonBreach()
-if(a.type==TYPE_DEFAULT)then
-a.button_change:setVisible(false)
-a.button_takeOff:setVisible(false)
-else
-if(a.heroInfo["isProtagonist"])then
-a.button_change:setVisible(false)
-a.button_takeOff:setVisible(false)
-else
-a.button_change:setVisible(true)
-a.button_takeOff:setVisible(true)
-end
-end
-a.label_name:setText(a.heroInfo:getNameWitheEvolveLevel())
-a.label_ziZhi:setText(a.heroInfo["record"]["qualification"])
-a.label_level:setText(a.heroInfo["level"])
-local d,e,f=g.qualityColourConst.getColourByQualityId(a.heroInfo:getQuality())
-a.label_name:setColor(ccc3(d,e,f))
-a:addHeroView()
-a:setCareerIcon()
-a:setCountryIcon()
-a:setRedPoint()
-a:setFc()
-a.button_evaluate:setVisible(false)
-end
-function updateSomeButtons(a)
-if a.currentAdapterPage==PAGE_WASH then
-a.button_awake:setVisible(false)
-a.button_gold:setVisible(false)
-a.button_pill:setVisible(false)
-a.button_dress:setVisible(false)
-a.button_story_dress:setVisible(false)
-else
-if(g.mainData_TM.userdata:isOpenHeroAwake()and a.heroInfo["record"]["hero_awake_open"]==1)then
-a.button_awake:setVisible(true)
-else
-a.button_awake:setVisible(false)
-end
-if a.heroInfo:isCanUpGold()then
-a.button_gold:setVisible(true)
-else
-a.button_gold:setVisible(false)
-end
-if a.heroInfo:isCanUpPill()then
-a.button_pill:setVisible(true)
-else
-a.button_pill:setVisible(false)
-end
-a.button_story_dress:setVisible(a.heroInfo["record"]["heroStory_dress_open"]==1)
-local b=false
-a.button_dress:setVisible(b)
-local c=false
-for d,e in ipairs(a.heroInfo["record"]["dress_id"])do
-c=c or g.mainData_TM.heroDressData.dress_new[e]
-end
-a.image_dressRed:setVisible(c)
-end
-end
-function setTabBtnListVisible(a)
-a.tabButtons:resetBtnVisible()
-local b=true
-local c={}
-c[PAGE_DENSITY]=true
-c[PAGE_WASH]=true
-if(a.is_show_only_page_info)then
-c[PAGE_LEVELUP]=true
-c[PAGE_DENSITY]=true
-c[PAGE_PROGRESS]=true
-c[PAGE_GUIDE]=true
-c[PAGE_WASH]=true
-b=true
-else
-if(a.heroInfo["isProtagonist"])then
-c[PAGE_LEVELUP]=true
-c[PAGE_GUIDE]=true
-end
-local d=g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_29)
-if(not d or a.heroInfo["record"]["hero_destiny_ids"]==nil)then
-c[PAGE_DENSITY]=true
-end
-if(a.heroInfo:isCanProgress()==false)then
-c[PAGE_PROGRESS]=true
-end
-if(a.heroInfo["isProtagonist"]or a.heroInfo["quality"]<5)then
-b=true
-end
-if(HeroProxy:ins():checkOpenWash(a.heroInfo)==false)then
-c[PAGE_WASH]=true
-end
-end
-if(next(c))then
-a.tabButtons:setBtnVisible(c)
-end
-a.button_evaluate:setVisible(not b)
-end
-function setRedPoint(a)
-a.image_level_redpoint:setVisible(false)
-a.image_jinjie_redpoint:setVisible(false)
-a.image_star_redpoint:setVisible(false)
-if(a.heroInfo["isProtagonist"]==false)then
-local b=HeroProxy:ins():isHeroCanLevelUp(a.heroInfo)
-a.image_level_redpoint:setVisible(b)
-end
-if(a.heroInfo:isCanProgress())then
-local c=HeroProxy:ins():isHeroCanProgress(a.heroInfo)
-a.image_jinjie_redpoint:setVisible(c)
-end
-local d=g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_29)
-if(d and a.heroInfo["record"]["hero_destiny_ids"])then
-local e=HeroProxy:ins():isHeroCanUpStar(a.heroInfo)
-a.image_star_redpoint:setVisible(e)
-end
-a.image_awakeRed:setVisible(false)
-if(g.mainData_TM.userdata:isOpenHeroAwake()and a.heroInfo["record"]["hero_awake_open"]==1)then
-local f=HeroProxy:ins():isCanAwake(a.heroInfo)
-a.image_awakeRed:setVisible(f)
-end
-a.image_goldRed:setVisible(false)
-if a.heroInfo:isCanUpGold()then
-local h=HeroProxy:ins():isCanUpGold(a.heroInfo)
-a.image_goldRed:setVisible(h)
-end
-a.image_pillRed:setVisible(false)
-if a.heroInfo:isCanUpPill()then
-local i=HeroPillProxy:ins():checkRedPoint(a.heroInfo)
-a.image_pillRed:setVisible(i)
-end
-a:updateButtonBreach()
-a:updateButtonDarkGold()
-a:updateButtonPurpleGold()
-a:updateButtonColorGold()
-end
-function initLayout(a)
-a.panel=g.baseJsonUI:new("UI_timeMachine_heroDetail_main")
-a:addWidget(a.panel)
-a.panel:addEvent(a:createEventTable())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-a.label_name=a.panel:getUIByName("Label_name")
-a.label_ziZhi=a.panel:getUIByName("Label_ziZhiValue")
-a.label_level=a.panel:getUIByName("Label_levelValue")
-a.button_change=a.panel:getUIByName("Button_change")
-a.button_takeOff=a.panel:getUIByName("Button_takeOff")
-a.panel_hero=a.panel:getUIByName("Panel_hero")
-a.panel_career=a.panel:getUIByName("Panel_career")
-a.button_back=a.panel:getUIByName("Button_back")
-a.button_hero=a.panel:getUIByName("Button_hero")
-a.button_left=a.panel:getUIByName("Button_left")
-a.button_right=a.panel:getUIByName("Button_right")
-a.image_level_redpoint=a.panel:getUIByName("Image_level_redpoint")
-a.image_jinjie_redpoint=a.panel:getUIByName("Image_jinjie_redpoint")
-a.image_star_redpoint=a.panel:getUIByName("Image_jiangxing_redpoint")
-a.img_star_gift=a.panel:getUIByName("Image_bg_star")
-a.label_star_gift_level=a.panel:getUIByName("Label_star_level")
-a.label_star_gift_des=a.panel:getUIByName("Label_star_attr")
-a.image_bg=a.panel:getUIByName("Image_bg")
-a.image_country=a.panel:getUIByName("Image_country")
-a.image_career=a.panel:getUIByName("Image_career")
-a.image_zhanli=a.panel:getUIByName("Image_zhanli")
-a.panel_zhanli=a.panel:getUIByName("Panel_zhanli")
-a.image_num_fc=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,0)
-a.panel_zhanli:addChild(a.image_num_fc)
-a.button_evaluate=a.panel:getUIByName("Button_evaluate")
-a.button_evaluate:setVisible(false)
-a.button_awake=a.panel:getUIByName("Button_awake")
-a.button_awake:setVisible(false)
-a.image_awakeRed=a.panel:getUIByName("Image_awakeRed")
-a.button_dress=a.panel:getUIByName("Button_dress")
-a.button_dress:setVisible(false)
-a.image_dressRed=a.panel:getUIByName("Image_dressRed")
-a.button_story_dress=a.panel:getUIByName("Button_storyDress")
-a.button_story_dress:setVisible(false)
-a.image_story_dress_red=a.panel:getUIByName("Image_storyDressRed")
-a.image_story_dress_red:setVisible(false)
-a.button_gold=a.panel:getUIByName("Button_gold")
-a.button_gold:setVisible(false)
-a.button_darkGold=a.panel:getUIByName("Button_darkGold")
-a.button_darkGold:setVisible(false)
-a.button_purpleGold=a.panel:getUIByName("Button_purpleGold")
-a.button_purpleGold:setVisible(false)
-a.button_colorGold=a.panel:getUIByName("Button_colorGold")
-a.button_colorGold:setVisible(false)
-a.button_trayGold=a.panel:getUIByName("Button_trayGold")
-a.button_trayGold:setVisible(false)
-a.button_gildGold=a.panel:getUIByName("Button_gilding")
-a.button_gildGold:setVisible(false)
-a.image_goldRed=a.panel:getUIByName("Image_goldRed")
-a.image_goldRed:setVisible(false)
-a.image_darkGoldRed=a.panel:getUIByName("Image_darkGoldRed")
-a.image_darkGoldRed:setVisible(false)
-a.image_purpleGoldRed=a.panel:getUIByName("Image_purpleGoldRed")
-a.image_purpleGoldRed:setVisible(false)
-a.image_colorGoldRed=a.panel:getUIByName("Image_colorGoldRed")
-a.image_colorGoldRed:setVisible(false)
-a.image_trayGoldRed=a.panel:getUIByName("Image_trayGoldRed")
-a.image_trayGoldRed:setVisible(false)
-a.image_gildGoldRed=a.panel:getUIByName("Image_gildingRed")
-a.image_gildGoldRed:setVisible(false)
-a.button_herobreach=a.panel:getUIByName("Button_herobreach")
-a.button_herobreach:setVisible(false)
-a.image_breachRed=a.panel:getUIByName("Image_breachRed")
-a.image_breachRed:setVisible(false)
-a.button_pill=a.panel:getUIByName("Button_pill")
-a.button_pill:setVisible(false)
-a.image_pillRed=a.panel:getUIByName("Image_pillRed")
-a.image_pillRed:setVisible(false)
-a.button_jointSkill=a.panel:getUIByName("Button_jointskill")
-a.button_jointSkill:setVisible(false)
-a.image_jointSkillRed=a.panel:getUIByName("Image_jointskillRed")
-a.image_jointSkillRed:setVisible(false)
-if(a.bg_path)then
-a.image_bg:loadTexture(a.bg_path)
-end
-if(a.queue==nil)then
-a.button_left:setVisible(false)
-a.button_right:setVisible(false)
-end
-if(a.type==TYPE_DEFAULT)then
-end
-a:setStroke()
-a._effect_util=ArmSucessEffectUtil:new()
-a._effect_util:regPanel(a.panel)
-end
-function createEventTable(a)
-local b={}
-b["Button_back"]=function()g.guideManager:nextStep(a._guideDto);a:close()
-if a.guideToMainScene==true then
-g.moduleManager.open(g.sceneNameConst_TM.mainScene)
-end
-end
-b["Button_change"]=function()a:onButtonChange()end
-b["Button_takeOff"]=function()a:onButtonTakeOff()end
-b["Button_left"]=function()a:onTouchLeft()end
-b["Button_right"]=function()a:onTouchRight()end
-b["Button_hero"]=function()a:onButtonHero()end
-b["Button_awake"]=function()a:onButtonAwake()end
-b["Button_dress"]=function()a:onButtonDress()end
-b["Button_storyDress"]=function()a:onButtonStoryDress()end
-b["Button_gold"]=function()a:onButtonGold()end
-b["Button_darkGold"]=function()a:onButtonDarkGold()end
-b["Button_purpleGold"]=function()a:onButtonPurpleGold()end
-b["Button_colorGold"]=function()a:onButtonColorGold()end
-b["Button_trayGold"]=function()a:onButtonTrayGold()end
-b["Button_gilding"]=function()a:onButtonGildGold()end
-b["Button_pill"]=function()a:onButtonPill()end
-b["Button_jointskill"]=function()a:onButtonJointSkill()end
-b["Button_herobreach"]=function()a:onButtonBreach()end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK
-b["Button_change"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_takeOff"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_left"]=72
-b["Button_right"]=72
-b["Button_awake"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_dress"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_storyDress"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_gold"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_darkGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_purpleGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_colorGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_trayGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_gilding"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_pill"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_jointskill"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_herobreach"]=2
-return b
-end
-function _tabBtnsHandler(a,b)
-a:showUIAdapter(b)
-a:addResourceUI(b)
-a:updateSomeButtons()
-a:updateButtonBreach()
-a:updateButtonJointSkill()
-a:updateButtonDarkGold()
-a:updateButtonPurpleGold()
-a:updateButtonColorGold()
-a:updateButtonTrayGold()
-a:updateButtonGildGold()
-end end)
+_R("game/game_TM/modules_TM/heroFormation/HeroDetailPanel",function()return function(...)
+module(...,seeall("game.modules.heroFormation.HeroDetailPanel"),package.seeall)HeroAttrUIAdapter=require("game.game_TM.modules_TM.heroFormation.component.attr.HeroAttrUIAdapter")
+HeroLvUpUIAdapter=require("game.game_TM.modules_TM.heroFormation.component.HeroLvUpUIAdapter")
+HeroProgressUIAdapter=require("game.game_TM.modules_TM.heroFormation.component.HeroProgressUIAdapter")
+HeroStarUpUIAdapter=require("game.game_TM.modules_TM.heroFormation.component.HeroStarUpUIAdapter")
+HeroGuideUIAdapter=require("game.game_TM.modules_TM.heroFormation.component.HeroGuideUIAdapter")
+HeroEvaluateUIAdapter=require("game.game_TM.modules_TM.heroFormation.component.HeroEvaluateUIAdapter")
+HeroWashUIAdapter=require("game.game_TM.modules_TM.heroFormation.component.HeroWashUIAdapter")ResourcesUI=require("game.game_TM.modules_TM.uiModule.ResourcesFreeCombineUI")
+ArmSucessEffectUtil=require("game.game_TM.modules_TM.arm.ArmSucessEffectUtil")HeroProxy=require("game.game_TM.modules_TM.hero.HeroProxy")
+FormationProxy=require("game.game_TM.modules_TM.formation.FormationProxy")FormationTipUtil=require("game.game_TM.modules_TM.heroFormation.FormationTipUtil")
+AttrCalculateUtil=require("game.game_TM.modules_TM.heroFormation.AttrCalculateUtil")adapterMap={[PAGE_INFO]=HeroAttrUIAdapter,
+[PAGE_LEVELUP]=HeroLvUpUIAdapter,[PAGE_PROGRESS]=HeroProgressUIAdapter,[PAGE_DENSITY]=HeroStarUpUIAdapter,
+[PAGE_GUIDE]=HeroGuideUIAdapter,[PAGE_EVALUATE]=HeroEvaluateUIAdapter,[PAGE_WASH]=HeroWashUIAdapter,}
+resourcesUIMap={[PAGE_INFO]={g.priceTypeConst.FC,g.priceTypeConst.COPPER},[PAGE_LEVELUP]={g.priceTypeConst.FC,g.priceTypeConst.COPPER},
+[PAGE_PROGRESS]={g.priceTypeConst.COPPER,{g.priceTypeConst.ITEM,10010}},[PAGE_DENSITY]={g.priceTypeConst.COPPER,{g.priceTypeConst.ITEM,g.priceTypeConst.ITEM_STAR_ID}},
+[PAGE_GUIDE]={g.priceTypeConst.FC,g.priceTypeConst.COPPER},[PAGE_EVALUATE]={g.priceTypeConst.FC,g.priceTypeConst.COPPER},
+[PAGE_WASH]={15,{g.priceTypeConst.ITEM,10030},{g.priceTypeConst.ITEM,19070}},}
+function updateButtonJointSkill(self)self.button_jointSkill:setVisible(false)self.image_jointSkillRed:setVisible(false)
+if not self.heroInfo then return end if self.currentAdapterPage==PAGE_WASH then return end local jointSkill_open=g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_131)
+if jointSkill_open and self.heroInfo.quality>=7 and self.heroInfo.record["jointskill_open"]then self.button_jointSkill:setVisible(false)
+local jointSkillMgr=g.mainData and g.mainData.jointSkillData if jointSkillMgr then local jointSkillItem=jointSkillMgr:getJointSkillItem(self.heroInfo.htid)
+if jointSkillItem then self.image_jointSkillRed:setVisible(false)end end end end
+function updateButtonDarkGold(self)self.button_darkGold:setVisible(false)self.image_darkGoldRed:setVisible(false)
+if not self.heroInfo then return end if not g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_139)then return end
+if self.currentAdapterPage==PAGE_WASH then return end if self.heroInfo:isCanUpDarkGold()then self.button_darkGold:setVisible(true)
+else self.button_darkGold:setVisible(false)end if self.heroInfo:isCanUpDarkGold()then local b=HeroProxy:ins():isCanUpDarkGold(self.heroInfo)
+self.image_darkGoldRed:setVisible(b)end end
+function updateButtonPurpleGold(self)self.button_purpleGold:setVisible(false)self.image_purpleGoldRed:setVisible(false)
+if not self.heroInfo then return end if not g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_156)then return end
+if self.currentAdapterPage==PAGE_WASH then return end if self.heroInfo:isCanUpPurpleGold()then self.button_purpleGold:setVisible(true)
+else self.button_purpleGold:setVisible(false)end if self.heroInfo:isCanUpPurpleGold()then local b=HeroProxy:ins():isCanUpPurpleGold(self.heroInfo)
+self.image_purpleGoldRed:setVisible(b)end end
+function updateButtonColorGold(self)self.button_colorGold:setVisible(false)self.image_colorGoldRed:setVisible(false)
+if not self.heroInfo then return end if not g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_187)then return end
+if self.currentAdapterPage==PAGE_WASH then return end if self.heroInfo:isCanUpColorGold()then self.button_colorGold:setVisible(true)
+else self.button_colorGold:setVisible(false)end if self.heroInfo:isCanUpColorGold()then local b=HeroProxy:ins():isCanToColorGold(self.heroInfo)or HeroProxy:ins():isColorGoldGiftRedPoint(self.heroInfo)
+self.image_colorGoldRed:setVisible(b)end end
+function updateButtonTrayGold(self)self.button_trayGold:setVisible(false)self.image_trayGoldRed:setVisible(false)
+if not self.heroInfo then return end if not g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_217)then return end
+if self.currentAdapterPage==PAGE_WASH then return end if self.heroInfo:isCanUpTrayGold()then self.button_trayGold:setVisible(true)
+else self.button_trayGold:setVisible(false)end if self.heroInfo:isCanUpTrayGold()then local b=HeroProxy:ins():isCanToTrayGold(self.heroInfo)or HeroProxy:ins():isTrayGoldGiftRedPoint(self.heroInfo)
+self.image_trayGoldRed:setVisible(b)end end
+function updateButtonGildGold(self)self.button_gildGold:setVisible(false)self.image_gildGoldRed:setVisible(false)
+if not self.heroInfo then return end if not g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_245)then return end
+if self.currentAdapterPage==PAGE_WASH then return end if self.heroInfo:isCanUpGildGold()then self.button_gildGold:setVisible(true)
+else self.button_gildGold:setVisible(false)end if self.heroInfo:isCanUpGildGold()then local b=HeroProxy:ins():isCanToGildGold(self.heroInfo)or HeroProxy:ins():isGildGoldGiftRedPoint(self.heroInfo)
+self.image_gildGoldRed:setVisible(b)end end
+function setHid(self,hid)local heroInfo=self:_getHeroInfo(hid)if(heroInfo==nil)then return end self.heroInfo=self:_getHeroInfo(hid)
+self:updateSomeButtons()self:updateButtonDarkGold()self:updateButtonPurpleGold()self:updateButtonColorGold()
+self:updateButtonBreach()if(self.type==TYPE_DEFAULT)then self.button_change:setVisible(false)self.button_takeOff:setVisible(false)
+else if(self.heroInfo["isProtagonist"])then self.button_change:setVisible(false)self.button_takeOff:setVisible(false)
+else self.button_change:setVisible(true)self.button_takeOff:setVisible(true)end end self.label_name:setText(self.heroInfo:getNameWitheEvolveLevel())
+self.label_ziZhi:setText(self.heroInfo["record"]["qualification"])self.label_level:setText(self.heroInfo["level"])
+local r,g,b=g.qualityColourConst.getColourByQualityId(self.heroInfo:getQuality())self.label_name:setColor(ccc3(r,g,b))
+self:addHeroView()self:setCareerIcon()self:setCountryIcon()self:setRedPoint()self:setFc()self.button_evaluate:setVisible(false)
+end function updateSomeButtons(self)if self.currentAdapterPage==PAGE_WASH then self.button_awake:setVisible(false)
+self.button_gold:setVisible(false)self.button_pill:setVisible(false)self.button_dress:setVisible(false)
+self.button_story_dress:setVisible(false)else if(g.mainData_TM.userdata:isOpenHeroAwake()and self.heroInfo["record"]["hero_awake_open"]==1)then
+self.button_awake:setVisible(true)else self.button_awake:setVisible(false)end if self.heroInfo:isCanUpGold()then
+self.button_gold:setVisible(true)else self.button_gold:setVisible(false)end if self.heroInfo:isCanUpPill()then
+self.button_pill:setVisible(true)else self.button_pill:setVisible(false)end self.button_story_dress:setVisible(self.heroInfo["record"]["heroStory_dress_open"]==1)
+local is_show_button_dress=false self.button_dress:setVisible(is_show_button_dress)local is_dress_red=false
+for _,id in ipairs(self.heroInfo["record"]["dress_id"])do is_dress_red=is_dress_red or g.mainData_TM.heroDressData.dress_new[id]
+end self.image_dressRed:setVisible(is_dress_red)end end
+function setTabBtnListVisible(self)self.tabButtons:resetBtnVisible()local is_hide_evaluate=true local indexMap={}
+indexMap[PAGE_DENSITY]=true indexMap[PAGE_WASH]=true if(self.is_show_only_page_info)then indexMap[PAGE_LEVELUP]=true
+indexMap[PAGE_DENSITY]=true indexMap[PAGE_PROGRESS]=true indexMap[PAGE_GUIDE]=true indexMap[PAGE_WASH]=true
+is_hide_evaluate=true else if(self.heroInfo["isProtagonist"])then indexMap[PAGE_LEVELUP]=true indexMap[PAGE_GUIDE]=true
+end local hero_star_open=g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_29)if(not hero_star_open or self.heroInfo["record"]["hero_destiny_ids"]==nil)then
+indexMap[PAGE_DENSITY]=true end if(self.heroInfo:isCanProgress()==false)then indexMap[PAGE_PROGRESS]=true
+end if(self.heroInfo["isProtagonist"]or self.heroInfo["quality"]<5)then is_hide_evaluate=true end if(HeroProxy:ins():checkOpenWash(self.heroInfo)==false)then
+indexMap[PAGE_WASH]=true end end if(next(indexMap))then self.tabButtons:setBtnVisible(indexMap)end self.button_evaluate:setVisible(not is_hide_evaluate)
+end function setRedPoint(self)self.image_level_redpoint:setVisible(false)self.image_jinjie_redpoint:setVisible(false)
+self.image_star_redpoint:setVisible(false)if(self.heroInfo["isProtagonist"]==false)then local b=HeroProxy:ins():isHeroCanLevelUp(self.heroInfo)
+self.image_level_redpoint:setVisible(b)end if(self.heroInfo:isCanProgress())then local b=HeroProxy:ins():isHeroCanProgress(self.heroInfo)
+self.image_jinjie_redpoint:setVisible(b)end local hero_star_open=g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_29)
+if(hero_star_open and self.heroInfo["record"]["hero_destiny_ids"])then local can_up_star=HeroProxy:ins():isHeroCanUpStar(self.heroInfo)
+self.image_star_redpoint:setVisible(can_up_star)end self.image_awakeRed:setVisible(false)if(g.mainData_TM.userdata:isOpenHeroAwake()and self.heroInfo["record"]["hero_awake_open"]==1)then
+local b=HeroProxy:ins():isCanAwake(self.heroInfo)self.image_awakeRed:setVisible(b)end self.image_goldRed:setVisible(false)
+if self.heroInfo:isCanUpGold()then local b=HeroProxy:ins():isCanUpGold(self.heroInfo)self.image_goldRed:setVisible(b)
+end self.image_pillRed:setVisible(false)if self.heroInfo:isCanUpPill()then local b=HeroPillProxy:ins():checkRedPoint(self.heroInfo)
+self.image_pillRed:setVisible(b)end self:updateButtonBreach()self:updateButtonDarkGold()self:updateButtonPurpleGold()
+self:updateButtonColorGold()end
+function initLayout(self)self.panel=g.baseJsonUI:new("UI_timeMachine_heroDetail_main")self:addWidget(self.panel)
+self.panel:addEvent(self:createEventTable())self.panel:addTouchBeginSoundMap(self:createTabSound())self.label_name=self.panel:getUIByName("Label_name")
+self.label_ziZhi=self.panel:getUIByName("Label_ziZhiValue")self.label_level=self.panel:getUIByName("Label_levelValue")
+self.button_change=self.panel:getUIByName("Button_change")self.button_takeOff=self.panel:getUIByName("Button_takeOff")
+self.panel_hero=self.panel:getUIByName("Panel_hero")self.panel_career=self.panel:getUIByName("Panel_career")
+self.button_back=self.panel:getUIByName("Button_back")self.button_hero=self.panel:getUIByName("Button_hero")
+self.button_left=self.panel:getUIByName("Button_left")self.button_right=self.panel:getUIByName("Button_right")
+self.image_level_redpoint=self.panel:getUIByName("Image_level_redpoint")self.image_jinjie_redpoint=self.panel:getUIByName("Image_jinjie_redpoint")
+self.image_star_redpoint=self.panel:getUIByName("Image_jiangxing_redpoint")self.img_star_gift=self.panel:getUIByName("Image_bg_star")
+self.label_star_gift_level=self.panel:getUIByName("Label_star_level")self.label_star_gift_des=self.panel:getUIByName("Label_star_attr")
+self.image_bg=self.panel:getUIByName("Image_bg")self.image_country=self.panel:getUIByName("Image_country")
+self.image_career=self.panel:getUIByName("Image_career")self.image_zhanli=self.panel:getUIByName("Image_zhanli")
+self.panel_zhanli=self.panel:getUIByName("Panel_zhanli")self.image_num_fc=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,0)
+self.panel_zhanli:addChild(self.image_num_fc)self.button_evaluate=self.panel:getUIByName("Button_evaluate")
+self.button_evaluate:setVisible(false)self.button_awake=self.panel:getUIByName("Button_awake")self.button_awake:setVisible(false)
+self.image_awakeRed=self.panel:getUIByName("Image_awakeRed")self.button_dress=self.panel:getUIByName("Button_dress")
+self.button_dress:setVisible(false)self.image_dressRed=self.panel:getUIByName("Image_dressRed")self.button_story_dress=self.panel:getUIByName("Button_storyDress")
+self.button_story_dress:setVisible(false)self.image_story_dress_red=self.panel:getUIByName("Image_storyDressRed")
+self.image_story_dress_red:setVisible(false)self.button_gold=self.panel:getUIByName("Button_gold")self.button_gold:setVisible(false)
+self.button_darkGold=self.panel:getUIByName("Button_darkGold")self.button_darkGold:setVisible(false)self.button_purpleGold=self.panel:getUIByName("Button_purpleGold")
+self.button_purpleGold:setVisible(false)self.button_colorGold=self.panel:getUIByName("Button_colorGold")
+self.button_colorGold:setVisible(false)self.button_trayGold=self.panel:getUIByName("Button_trayGold")self.button_trayGold:setVisible(false)
+self.button_gildGold=self.panel:getUIByName("Button_gilding")self.button_gildGold:setVisible(false)self.image_goldRed=self.panel:getUIByName("Image_goldRed")
+self.image_goldRed:setVisible(false)self.image_darkGoldRed=self.panel:getUIByName("Image_darkGoldRed")
+self.image_darkGoldRed:setVisible(false)self.image_purpleGoldRed=self.panel:getUIByName("Image_purpleGoldRed")
+self.image_purpleGoldRed:setVisible(false)self.image_colorGoldRed=self.panel:getUIByName("Image_colorGoldRed")
+self.image_colorGoldRed:setVisible(false)self.image_trayGoldRed=self.panel:getUIByName("Image_trayGoldRed")
+self.image_trayGoldRed:setVisible(false)self.image_gildGoldRed=self.panel:getUIByName("Image_gildingRed")
+self.image_gildGoldRed:setVisible(false)self.button_herobreach=self.panel:getUIByName("Button_herobreach")
+self.button_herobreach:setVisible(false)self.image_breachRed=self.panel:getUIByName("Image_breachRed")
+self.image_breachRed:setVisible(false)self.button_pill=self.panel:getUIByName("Button_pill")self.button_pill:setVisible(false)
+self.image_pillRed=self.panel:getUIByName("Image_pillRed")self.image_pillRed:setVisible(false)self.button_jointSkill=self.panel:getUIByName("Button_jointskill")
+self.button_jointSkill:setVisible(false)self.image_jointSkillRed=self.panel:getUIByName("Image_jointskillRed")
+self.image_jointSkillRed:setVisible(false)if(self.bg_path)then self.image_bg:loadTexture(self.bg_path)end
+if(self.queue==nil)then self.button_left:setVisible(false)self.button_right:setVisible(false)end if(self.type==TYPE_DEFAULT)then
+end self:setStroke()self._effect_util=ArmSucessEffectUtil:new()self._effect_util:regPanel(self.panel)end
+function createEventTable(self)local t={}t["Button_back"]=function()local shouldGoMain=(self.guideToMainScene==true)
+g.guideManager:nextStep(self._guideDto);self:close()if shouldGoMain then g.moduleManager.open(g.sceneNameConst_TM.mainScene)
+end end t["Button_change"]=function()self:onButtonChange()end t["Button_takeOff"]=function()self:onButtonTakeOff()end
+t["Button_left"]=function()self:onTouchLeft()end t["Button_right"]=function()self:onTouchRight()end t["Button_hero"]=function()self:onButtonHero()end
+t["Button_awake"]=function()self:onButtonAwake()end t["Button_dress"]=function()self:onButtonDress()end t["Button_storyDress"]=function()self:onButtonStoryDress()end
+t["Button_gold"]=function()self:onButtonGold()end t["Button_darkGold"]=function()self:onButtonDarkGold()end
+t["Button_purpleGold"]=function()self:onButtonPurpleGold()end t["Button_colorGold"]=function()self:onButtonColorGold()end
+t["Button_trayGold"]=function()self:onButtonTrayGold()end t["Button_gilding"]=function()self:onButtonGildGold()end
+t["Button_pill"]=function()self:onButtonPill()end t["Button_jointskill"]=function()self:onButtonJointSkill()end
+t["Button_herobreach"]=function()self:onButtonBreach()end return t end
+function createTabSound(self)local tab={}tab["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK tab["Button_change"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_takeOff"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_left"]=72 tab["Button_right"]=72 tab["Button_awake"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_dress"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_storyDress"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_gold"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_darkGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_purpleGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_colorGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_trayGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_gilding"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_pill"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_jointskill"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_herobreach"]=2 return tab end
+function _tabBtnsHandler(self,page)self:showUIAdapter(page)self:addResourceUI(page)self:updateSomeButtons()
+self:updateButtonBreach()self:updateButtonJointSkill()self:updateButtonDarkGold()self:updateButtonPurpleGold()
+self:updateButtonColorGold()self:updateButtonTrayGold()self:updateButtonGildGold()end
+end end,true)
 _R("game/game_TM/modules_TM/heroFormation/MoraleCalculateData",function(...) module(...,seeall("lib.Class"),_PS)_morale=nil _dirty=nil _ins=nil
 _B(_M,"ins",951,"ctor",7315,"setRedDirty",794)
 function setDirty(a)a._dirty=true end
@@ -1997,25 +1581,157 @@ end
 Logger.showTrace("\tCur Star Level Info")
 g.util.dump({["Next Star Id"]=a._cur_star_id,["Cur Star Level"]=a._cur_star_level})
 end end)
-_R("game/game_TM/modules_TM/heroFormation/component/HeroWashUIAdapter",function(...) module(...,seeall"lib.Class",_PS)HeroProxy=_RT"hero.HeroProxy"HeroWashNowAttrItem=_RT"heroFormation.component.HeroWashNowAttrItem"HeroWashAttrItem=_RT"heroFormation.component.HeroWashAttrItem"TabButtonList=require"ui.TabButtonList"select_attr_index=nil is_ban_button=nil select_oneKeyIndex_map=nil oneKeyIndex_quality_map={{3,4},{4,5},{5,6},{6,7}}oneKeyIndex_des_map={{lang"translate_1022",lang"translate_1023"},{lang"translate_1023",lang"ui_2098"},{lang"ui_2098",lang"translate_2812"},{lang"translate_2812",lang"translate_2813"}}_select_cost_type=nil COST_ITEM=1 COST_GOLD=2
-_B(_M,"ctor",4977,"dispose",1688,"initLayout",8321,"_initButtons",7356,"initOneKeyIndex",5693,"updateOneKeyIndex",6910)
-_BT(_M,"regNote",3456,"removeNote",2379)
-_B(_M,"onBagChange",190,"onWashTransferOk",4237,"initAttrItem",6700,"onSelectAttrItem",6248,"selectAttrItem",6607,"onButtonSelectWashCost",6032)
-_BT(_M,"createEventTable",7885)
-_B(_M,"onAutoWashBg",5124,"createTabSound",533)
-_BT(_M,"onButtonAttrShow",1153)
-_B(_M,"onButtonLock",5166)
-_BT(_M,"onButtonHeroChange",4073)
-_B(_M,"onButtonReplace",6014,"onButtonCancel",6305)
-_BT(_M,"onButtonWash",7891,"onBox",7251)
-_B(_M,"onGetBox",2516)
-function checkLastWashId(a,b,c)local d=a.heroInfo:getLastWashId(a.select_attr_index)if d then local e=g.databaseManager.heroWashReader:getRowById(d)local f if b==1 then f=a.proxy.heroWashConfig.wash_mind_level else f=a.proxy.heroWashConfig["wash_mind_level"..b]end if e.star>=f then local h={cancelCb=nil,sureCb=c,tip1=string.format(lang"zyl_11",e.star),tip2=nil,spendNum=0,title=lang"zyl_12",cancelBtnText=lang"zyl_13",sureBtnText=lang"zyl_14"}g.moduleManager.open(g.panelNameConst_TM.spendGoldPanel,h)else c()end else c()end end
-_B(_M,"onWashSaveFinish",825,"onWashFinish",5194)
-function updateUseRes(a)local b local c local d if a.select_attr_index==1 then b=a.proxy.heroWashConfig.wash_use[1]c=a.proxy.heroWashConfig.use_item[1]d=a.proxy.heroWashConfig.use_gold[1]else b=a.proxy.heroWashConfig["wash_use".. 2][1]c=a.proxy.heroWashConfig["use_item"..a.select_attr_index][1]d=a.proxy.heroWashConfig["use_gold"..a.select_attr_index][1]end local e=g.mainData_TM.bagData:getNumByTempId(c[2])local f=g.databaseManager.smallIconReader:getRowById(c[2])local h=string.format("%s%s.png",g.resPathConst.GameImage,f.path)if e>=c[3]or a.select_attr_index>2 then a.image_cost:loadTexture(h)a.label_cost:setText(c[3])a._first_cost_type="item"else a.image_cost:loadTexture(g.priceIconFactory_TM:getPriceIconPath(b[1]))a.label_cost:setText(b[3])a._first_cost_type="money"end a.img_cost2:loadTexture(g.priceIconFactory_TM:getPriceIconPath(d[1]))a.label_cost2:setText(d[3])if a._select_cost_type==COST_ITEM then a.useType=a._first_cost_type else a.useType="money"end end
-_B(_M,"updateAttrItem",6943)
-function updateBox(a)if not a.isProWash then return end local b=a.select_attr_index local c=a.proxy.heroWashConfig["lucky_reward_limit"..b]local d=g.mainData.heroWashData:getHeroWashLuckyNum(b)local e=g.mainData.heroWashData:getHeroWashBoxStatus(b)for f=1,2 do a["box"..f]:setTouchEnabled(not e[f])a["lb_box"..f]:setText(c[f])if d<c[f]then a["box"..f]:setBright(true)a["boxEffect"..f]:setVisible(false)else a["box"..f]:setBright(false)if e[f]then a["box"..f]:loadTextureDisabled(string.format("%spublic_box_%s_open.png",g.resPathConst.PublicSourceBox,f+2))a["boxEffect"..f]:setVisible(false)else a["box"..f]:loadTextureDisabled(string.format("%spublic_box_%s_full.png",g.resPathConst.PublicSourceBox,f+2))a["boxEffect"..f]:setVisible(true)end end end a.label_lucky:setText(d)local h=d/c[2]a.bar:setPercent(h*100)local i=g.mainData.heroWashData:getHeroWashWashTime(b)local j=tonumber(g.mainData_TM.userdata.vip or 0)local k=g.databaseManager.vipReader:getHeroHighWashGoldTimes(j)a.label_goldTip:setText(string.format(lang"translate_2814",k[b-2]-i))end
-_B(_M,"updateLastWashAttr",6602,"updateLockButton",5852,"update",705,"setHeroInfo",7447,"checkHeroAvailable",1352,"onBtnNormal",5950,"onBtnPro",5951,"weighProWash",1523)
-if not _patchedRecheck4LoadRes_scripts_game_game_TM_modules_TM_heroFormation_component_HeroWashUIAdapter_lua_V1 then _patchedRecheck4LoadRes_scripts_game_game_TM_modules_TM_heroFormation_component_HeroWashUIAdapter_lua_V1=true function loadRes(a)g.assetManager:loadRes"common/zhuangbeixilianTX"g.assetManager:loadRes"common/zhuangbeixilianTX_tihuan"end function removeRes(a)g.assetManager:removeRes"common/zhuangbeixilianTX"g.assetManager:removeRes"common/zhuangbeixilianTX_tihuan"end end end)
+_R("game/game_TM/modules_TM/heroFormation/component/HeroWashUIAdapter",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)HeroProxy=require("game.game_TM.modules_TM.hero.HeroProxy")
+HeroWashNowAttrItem=require("game.game_TM.modules_TM.heroFormation.component.HeroWashNowAttrItem")
+HeroWashAttrItem=require("game.game_TM.modules_TM.heroFormation.component.HeroWashAttrItem")TabButtonList=require("ui.TabButtonList")
+select_attr_index=nil is_ban_button=nil select_oneKeyIndex_map=nil oneKeyIndex_quality_map={{3,4},{4,5},{5,6},{6,7}}
+oneKeyIndex_des_map={{lang("translate_1022"),lang("translate_1023")},{lang("translate_1023"),lang("ui_2098")},{lang("ui_2098"),lang("translate_2812")},{lang("translate_2812"),lang("translate_2813")}}
+_select_cost_type=nil COST_ITEM=1 COST_GOLD=2
+function ctor(self)self.proxy=HeroProxy:ins()self.select_oneKeyIndex_map={}g.assetManager:loadRes("common/baoxiangTX_A_1")
+self:initLayout()self:loadRes()self:regNote()self.is_ban_button=nil self.select_attr_index=nil self._select_cost_type=nil
+end function dispose(self)self:removeRes()self:removeNote()g.assetManager:removeRes("common/baoxiangTX_A_1")
+super.dispose(self)end function initLayout(self)self.panel=g.baseJsonUI:new("UI_heroDetail_herowash")self.panel:addEvent(self:createEventTable())
+self.panel:addTouchBeginSoundMap(self:createTabSound())self.label_cost=self.panel:getUIByName("Label_cost1")
+self.image_cost=self.panel:getUIByName("Image_cost1")self.image_attr1=self.panel:getUIByName("Image_attr1_name")
+self.image_attr2=self.panel:getUIByName("Image_attr2_name")self.panel_attr1=self.panel:getUIByName("Panel_attr1")
+self.panel_attr2=self.panel:getUIByName("Panel_attr2")self.panel_attr3=self.panel:getUIByName("Panel_attr3")
+self.label_explain=self.panel:getUIByName("Label_explain")self.button_cancel=self.panel:getUIByName("Button_cancel")
+self.button_wash=self.panel:getUIByName("Button_wash")self.button_replace=self.panel:getUIByName("Button_replace")
+self.image_bg_attrwash=self.panel:getUIByName("Image_bg_attrwash")self.button_lock=self.panel:getUIByName("Button_lock")
+self.label_desc1=self.panel:getUIByName("Label_desc1")self.img_cost2=self.panel:getUIByName("Image_cost2")
+self.label_cost2=self.panel:getUIByName("Label_cost2")self.btnWashNormal=self.panel:getUIByName("Button_hero_wash1")
+self.btnWashPro=self.panel:getUIByName("Button_hero_wash2")self.proWashItems=self.panel:getUIByName("Image_luckyReward_bg")
+self.label_goldTip=self.panel:getUIByName("Label_useGold_tips")self.img_cost_on1=self.panel:getUIByName("Image_attr_dian1")
+self.img_cost_on2=self.panel:getUIByName("Image_attr_dian2")self.box1=self.panel:getUIByName("Button_luckyReward1")
+self.box2=self.panel:getUIByName("Button_luckyReward2")self.lb_box1=self.panel:getUIByName("Label_luckyReward1")
+self.lb_box2=self.panel:getUIByName("Label_luckyReward2")self.bar=self.panel:getUIByName("ProgressBar_luckyValue")
+self.label_lucky=self.panel:getUIByName("Label_luckyValue_num")self.img_cost_on1:setVisible(true)self.img_cost_on2:setVisible(false)
+self._select_cost_type=COST_ITEM self.boxEffect1=g.uiEffectUtil:playArmature("baoxiangTX_A_1",nil,ccp(0,5),1,self.box1,-1,nil,nil,0.8)
+self.boxEffect2=g.uiEffectUtil:playArmature("baoxiangTX_A_1",nil,ccp(0,5),1,self.box2,-1,nil,nil,0.8)self.boxEffect2:getAnimation():play("baoxiangTX_A_1",-1,-1,1)
+self:_initButtons()self:initAttrItem()self:initOneKeyIndex()end
+function _initButtons(self)self.tabButtons=TabButtonList:new()self.tabButtons:setButtonTitleColorAndStroke(ccc3(0xbf,0xa2,0x75),ccc3(0x26,0x17,0x17),ccc3(0xff,0xff,0xff),ccc3(0x5c,0x33,0x20))
+local soundMap={[self.btnWashNormal]=5,[self.btnWashPro]=5}self.tabButtons:setTouchBeginSoundMap(soundMap)
+local btnMap={}btnMap[self.btnWashNormal]=function()self:onBtnNormal()end btnMap[self.btnWashPro]=function()self:onBtnPro()end
+self.tabButtons:setButtons(btnMap)end
+function initOneKeyIndex(self)for i=1,2 do self["image_autowash_bg"..i]=self.panel:getUIByName("Image_autowash_bg"..i)
+self["image_autowash_on"..i]=self.panel:getUIByName("Image_autowash_on"..i)self["label_autowash_des"..i]=self.panel:getUIByName("Label_autowash_des"..i)
+end end function updateOneKeyIndex(self)local select_oneKeyIndex=self.select_oneKeyIndex_map[self.select_attr_index]
+for i=1,2 do self["image_autowash_on"..i]:setVisible(false)self["label_autowash_des"..i]:setText(oneKeyIndex_des_map[self.select_attr_index][i])
+local color=ccc3(g.qualityColourConst.getColourByQualityId(oneKeyIndex_quality_map[self.select_attr_index][i]))
+self["label_autowash_des"..i]:setColor(color)end if(select_oneKeyIndex)then self["image_autowash_on"..select_oneKeyIndex]:setVisible(true)
+end end function regNote(self)regNotification(g.noteConst_TM.BAG_DATA_CHANGE,self.onBagChange,self)
+regNotification(g.noteConst_TM.HERO_WASH_TRANSFER_OK,self.onWashTransferOk,self)end
+function removeNote(self)removeNotification(g.noteConst_TM.BAG_DATA_CHANGE,self)removeNotification(g.noteConst_TM.HERO_WASH_TRANSFER_OK,self)
+end function onBagChange(self)self:updateUseRes()end
+function onWashTransferOk(self)self.attr_item1:setData(self.heroInfo,self.isProWash and 3 or 1)self.attr_item2:setData(self.heroInfo,self.isProWash and 4 or 2)
+end function loadRes(self)g.assetManager:loadRes("common/zhuangbeixilianTX")g.assetManager:loadRes("common/zhuangbeixilianTX_tihuan")
+end function removeRes(self)g.assetManager:removeRes("common/zhuangbeixilianTX")g.assetManager:removeRes("common/zhuangbeixilianTX_tihuan")
+end function initAttrItem(self)self.attr_item1=HeroWashNowAttrItem:new()self.attr_item2=HeroWashNowAttrItem:new()
+self.panel_attr1:addChild(self.attr_item1)self.panel_attr2:addChild(self.attr_item2)self.attr_item1 .callback=function()
+self:onSelectAttrItem(1)end self.attr_item2 .callback=function()self:onSelectAttrItem(2)end self.attr_item_wash=HeroWashAttrItem:new()
+self.panel_attr3:addChild(self.attr_item_wash)end
+function onSelectAttrItem(self,index)index=self:weighProWash(index)if(self.heroInfo:isWashAttrOpen(index)==false)then
+return end local last_wash_id=self.heroInfo:getLastWashId(self.select_attr_index)local isInOnePage=self.select_attr_index>2==self.isProWash
+if(last_wash_id and isInOnePage)then g.alertSuspend:showAlert(lang("translate_860"))return end self:selectAttrItem(index)
+end function selectAttrItem(self,index)local t={self.attr_item1,self.attr_item2}for i,item in ipairs(t)do
+item:setSelect(i==index or i==index-2)end self.select_attr_index=index self.label_desc1:setText(string.format(lang("translate_861"),self.proxy.heroWashConfig["wash_max_star"][index]))
+self:updateOneKeyIndex()self:updateUseRes()self:updateBox()end
+function onButtonSelectWashCost(self,index)local img_array={self.img_cost_on1,self.img_cost_on2}for _,img in pairs(img_array)do
+img:setVisible(false)end self._select_cost_type=index img_array[index]:setVisible(true)if self._select_cost_type==COST_ITEM then
+self.useType=self._first_cost_type else self.useType="money"end end
+function createEventTable(self)local t={}t["Button_wash"]=function()self:onButtonWash()end t["Button_cancel"]=function()self:onButtonCancel()end
+t["Button_replace"]=function()self:onButtonReplace()end t["Button_herochange"]=function()self:onButtonHeroChange()end
+t["Button_lock"]=function()self:onButtonLock()end t["Button_attrshow"]=function()self:onButtonAttrShow()end
+t["Image_autowash_bg1"]=function()self:onAutoWashBg(1)end t["Image_autowash_bg2"]=function()self:onAutoWashBg(2)end
+t["Panel_choose1"]=function()self:onButtonSelectWashCost(1)end t["Panel_choose2"]=function()self:onButtonSelectWashCost(2)end
+t["Button_luckyReward1"]=function()self:onBox(1)end t["Button_luckyReward2"]=function()self:onBox(2)end t["Button_introduction"]=function()g.moduleManager.open(g.panelNameConst_TM.introductionPanel,80)end
+return t end function onAutoWashBg(self,index)local index_old=self.select_oneKeyIndex_map[self.select_attr_index]
+if(index_old and index_old==index)then self.select_oneKeyIndex_map[self.select_attr_index]=nil else self.select_oneKeyIndex_map[self.select_attr_index]=index
+end self:updateOneKeyIndex()end
+function createTabSound(self)local tab={}return tab end
+function onButtonAttrShow(self)g.moduleManager.open(g.panelNameConst_TM.heroWashNotePanel)end
+function onButtonLock(self)local callback=function()self:updateLockButton()end if not self.heroInfo:getIsLock()then
+self.proxy:sendLock(self.heroInfo,callback)else self.proxy:sendUnLock(self.heroInfo,callback)end end
+function onButtonHeroChange(self)if(self.proxy:isCanTransferWash(self.heroInfo,true)==false)then return
+end g.moduleManager.open(g.panelNameConst_TM.heroAttrTranslatePanel,self.heroInfo)end
+function onButtonReplace(self)local last_wash_id=nil local index=nil for i=1,2 do last_wash_id=self.heroInfo:getLastWashId(self:weighProWash(i))
+if(last_wash_id)then index=self:weighProWash(i)break end end if(last_wash_id)then self.proxy:sendWashSave(self.heroInfo,index,function()self:onWashSaveFinish()end)
+end end function onButtonCancel(self)if(self.is_ban_button)then return end local last_wash_id=nil local index=nil
+for i=1,2 do last_wash_id=self.heroInfo:getLastWashId(self:weighProWash(i))if(last_wash_id)then index=self:weighProWash(i)
+break end end if(last_wash_id)then self.proxy:sendWashCancel(self.heroInfo,index,function()self:onWashFinish()end)
+end end function onButtonWash(self)if(self.is_ban_button)then return end local can_wash=true if can_wash then
+local callback=nil local select_oneKeyIndex=self.select_oneKeyIndex_map[self.select_attr_index]if(select_oneKeyIndex)then
+local quality=self.oneKeyIndex_quality_map[self.select_attr_index][select_oneKeyIndex]callback=function()
+local fun=function()self.proxy:sendOneKeyWash(self.heroInfo,self.select_attr_index,quality,self._select_cost_type,
+function(ret)self:onWashFinish()g.moduleManager.open(g.panelNameConst_TM.heroWashAutoResultPanel,ret)end)
+end if(self.proxy.is_close_heroWashAutoAlert)then fun()else local data={}data["callback"]=fun data["cost_type"]=self._select_cost_type
+g.moduleManager.open(g.panelNameConst_TM.heroWashAutoAlertPanel,data)end end else callback=function()self.proxy:sendDoWash(self.heroInfo,self.select_attr_index,self._select_cost_type,function()self:onWashFinish()end)
+end end self:checkLastWashId(self.select_attr_index,callback)end end
+function onBox(self,boxId)local index=self.select_attr_index local need=self.proxy.heroWashConfig["lucky_reward_limit"..index]
+local star=self.proxy.heroWashConfig["lucky_reward_threshold_value"..index]local flag=self.proxy:isLuckyEnough(self.select_attr_index,boxId)
+g.moduleManager.open(g.panelNameConst_TM.heroWashLuckyRewardTipsPanel,{available=flag,lucky=need[boxId],star=star[boxId],cb=function()
+self.proxy:heroWashGetBox(self.heroInfo,self.select_attr_index,boxId,function()self:onGetBox()end)end})
+end function onGetBox(self)self.is_ban_button=true self:updateAttrItem()g.uiEffectUtil:playArmature("zhuangbeixilianTX","zhuangbeixilianTX",ccp(0,0),1,self.image_bg_attrwash)
+AudioEngine.playEffectByID(496)self.is_ban_button=nil end
+function checkLastWashId(self,index,callback)local lastWashId=self.heroInfo:getLastWashId(self.select_attr_index)
+if lastWashId then local record=g.databaseManager.heroWashReader:getRowById(lastWashId)local wash_mind_level=nil
+if(index==1)then wash_mind_level=self.proxy.heroWashConfig["wash_mind_level"]else wash_mind_level=self.proxy.heroWashConfig["wash_mind_level"..index]
+end if record["star"]>=wash_mind_level then local data={cancelCb=nil,sureCb=callback,tip1=string.format(lang("zyl_11"),record["star"]),
+tip2=nil,spendNum=0,title=lang("zyl_12"),cancelBtnText=lang("zyl_13"),sureBtnText=lang("zyl_14")}g.moduleManager.open(g.panelNameConst_TM.spendGoldPanel,data)
+else callback()end else callback()end end
+function onWashSaveFinish(self)self.is_ban_button=true local finish_callback=function()self:updateAttrItem()
+self.is_ban_button=nil end g.uiEffectUtil:playArmature("zhuangbeixilianTX_tihuan",nil,ccp(0,0),1,self.image_bg_attrwash,nil,finish_callback)
+g.uiEffectUtil:delayDoCallback(self.panel,1,function()AudioEngine.playEffectByID(497)end)g.uiEffectUtil:delayDoCallback(self.panel,40,function()AudioEngine.playEffectByID(498)end)
+g.uiEffectUtil:delayDoCallback(self.panel,70,function()AudioEngine.playEffectByID(499)end)end
+function onWashFinish(self)self.is_ban_button=true if(g.openTest==false)then g.alertSuspend:showAlert(string.format(lang("shen_63"),self.heroInfo:getWashCount(self.select_attr_index)))
+end self:updateAttrItem()g.uiEffectUtil:playArmature("zhuangbeixilianTX","zhuangbeixilianTX",ccp(0,0),1,self.image_bg_attrwash)
+AudioEngine.playEffectByID(496)self.is_ban_button=nil end
+function updateUseRes(self)local wash_use=nil local use_item=nil local use_gold=nil if(self.select_attr_index==1)then
+wash_use=self.proxy.heroWashConfig["wash_use"][1]use_item=self.proxy.heroWashConfig["use_item"][1]
+use_gold=self.proxy.heroWashConfig["use_gold"][1]else wash_use=self.proxy.heroWashConfig["wash_use".. 2][1]
+use_item=self.proxy.heroWashConfig["use_item"..self.select_attr_index][1]use_gold=self.proxy.heroWashConfig["use_gold"..self.select_attr_index][1]
+end local has_num=g.mainData_TM.bagData:getNumByTempId(use_item[2])local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(use_item[2])
+if has_num>=use_item[3]or self.select_attr_index>2 then if path then self.image_cost:loadTexture(path)end
+self.label_cost:setText(use_item[3])self._first_cost_type="item"else self.image_cost:loadTexture(g.priceIconFactory_TM:getPriceIconPath(wash_use[1]))
+self.label_cost:setText(wash_use[3])self._first_cost_type="money"end self.img_cost2:loadTexture(g.priceIconFactory_TM:getPriceIconPath(use_gold[1]))
+self.label_cost2:setText(use_gold[3])if self._select_cost_type==COST_ITEM then self.useType=self._first_cost_type
+else self.useType="money"end end
+function updateAttrItem(self)local last_wash_id=nil local index=nil for i=1,2 do last_wash_id=self.heroInfo:getLastWashId(self:weighProWash(i))
+if(last_wash_id)then index=self:weighProWash(i)break end end index=index or self.select_attr_index self:selectAttrItem(index)
+self.attr_item1:setData(self.heroInfo,self:weighProWash(1))self.attr_item2:setData(self.heroInfo,self:weighProWash(2))
+self:updateLastWashAttr(last_wash_id)self:updateBox()end
+function updateBox(self)if not self.isProWash then return end local index=self.select_attr_index local need=self.proxy.heroWashConfig["lucky_reward_limit"..index]
+local current=g.mainData.heroWashData:getHeroWashLuckyNum(index)local boxStatus=g.mainData.heroWashData:getHeroWashBoxStatus(index)
+for i=1,2 do self["box"..i]:setTouchEnabled(not boxStatus[i])self["lb_box"..i]:setText(need[i])if current<need[i]then
+self["box"..i]:setBright(true)self["boxEffect"..i]:setVisible(false)else self["box"..i]:setBright(false)
+if boxStatus[i]then self["box"..i]:loadTextureDisabled(string.format("%spublic_box_%s_open.png",g.resPathConst.PublicSourceBox,i+2))
+self["boxEffect"..i]:setVisible(false)else self["box"..i]:loadTextureDisabled(string.format("%spublic_box_%s_full.png",g.resPathConst.PublicSourceBox,i+2))
+self["boxEffect"..i]:setVisible(true)end end end self.label_lucky:setText(current)local progress=current/need[2]
+self.bar:setPercent(progress*100)local time=g.mainData.heroWashData:getHeroWashWashTime(index)local currentVipLevel=tonumber(g.mainData_TM.userdata.vip or 0)
+local limit=g.databaseManager.vipReader:getHeroHighWashGoldTimes(currentVipLevel)self.label_goldTip:setText(string.format(lang("translate_2814"),limit[index-2]-time))
+end function updateLastWashAttr(self,last_wash_id)if(last_wash_id)then self.attr_item_wash:setVisible(true)
+self.attr_item_wash:setWashId(last_wash_id)self.label_explain:setVisible(false)else self.attr_item_wash:setVisible(false)
+self.label_explain:setVisible(true)end if(last_wash_id)then self.button_cancel:setVisible(true)self.button_replace:setVisible(true)
+else self.button_cancel:setVisible(false)self.button_replace:setVisible(false)end end
+function updateLockButton(self)if(self.heroInfo["isProtagonist"])then self.button_lock:setVisible(false)
+return else self.button_lock:setVisible(true)end if not self.heroInfo:getIsLock()then self.button_lock:loadTextures("jsonUI/publicSource/button/public_button_heroxilian_lock1.png",nil,nil)
+else self.button_lock:loadTextures("jsonUI/publicSource/button/public_button_heroxilian_lock2.png",nil,nil)
+end end function update(self,heroInfo)self:setHeroInfo(heroInfo)end
+function setHeroInfo(self,heroInfo)self.heroInfo=heroInfo if not self.heroInfo:isWashAttrOpen(3)then self.tabButtons:setDefaultSelect(self.btnWashNormal)
+self:onBtnNormal()self.tabButtons:setDefaultBan({[self.btnWashPro]=function()g.alertSuspend:showAlert(lang("translate_2815"))
+end})else if self.isProWash then self.tabButtons:setDefaultSelect(self.btnWashPro)self:onBtnPro()else
+self.tabButtons:setDefaultSelect(self.btnWashNormal)self:onBtnNormal()end self.tabButtons:setDefaultBan({})
+end if not self._select_cost_type then self._select_cost_type=COST_ITEM end self:updateAttrItem()self:updateLockButton()
+end function checkHeroAvailable(self,heroInfo)return HeroProxy:ins():checkOpenWash(heroInfo)end
+function onBtnNormal(self)self.isProWash=false self.proWashItems:setVisible(false)self.image_attr1:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_heroxilian_attr1"))
+self.image_attr2:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_heroxilian_attr2"))
+self.select_attr_index=1 self:updateAttrItem()end
+function onBtnPro(self)self.isProWash=true self.proWashItems:setVisible(true)self.image_attr1:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_heroxilian_attr3"))
+self.image_attr2:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_heroxilian_attr4"))
+self.select_attr_index=3 self:updateAttrItem()end
+function weighProWash(self,index)return index+(self.isProWash and 2 or 0)end
+end end,true)
 _R("game/game_TM/modules_TM/heroFormation/component/HeroYanWuSlotGroup",function(...) module(...,seeall("lib.Class"),_PS)
 SLOT_NUM=4
 HeroConst=_RC"HeroConst"
@@ -2064,19 +1780,62 @@ _B(_M,"update",2,"createInstance",239) end)
 _R("game/game_TM/modules_TM/heroFormation/component/attr/AttrItemMoraleGift",function(...) module(...,seeall("game.game_TM.modules_TM.heroFormation.component.attr.AttrItemGift"),_PS)
 moraleCalculateData=g.mainData_TM.heroFormationData:getMoraleCalculateData()
 _B(_M,"initLayout",2419,"setHeroInfo",696,"_initGift",8372) end)
-_R("game/game_TM/modules_TM/heroFormation/component/attr/AttrItemSkill",function(...) module(...,_SU"BaseUI",_PS)_titlelabel=nil lastY_init=0 gapY_titlePanel=10
-_B(_M,"ctor",152,"initLayout",5536)
-_BT(_M,"setHtid",2684)
-_B(_M,"setHeroInfo",1834)
-_BT(_M,"getHeroDressStoryValue",6584)
-function getBrightBookValue(a,b)
-if a.heroInfo and g.mainData_TM.herosData:getHeroInfo(a.heroInfo.hid)==nil then
-return 0
-end
-if a.heroInfo and not a.heroInfo.isProtagonist then return 0 end
-return 0
-end
-_B(_M,"getSkillValue",6263,"getSkillDes",6733,"getDarkGoldHeroJointSkillDes",8155,"_initSkill",8400,"update",2,"createInstance",239) end)
+_R("game/game_TM/modules_TM/heroFormation/component/attr/AttrItemSkill",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)_titlelabel=nil lastY_init=0 gapY_titlePanel=10
+function ctor(self)self:initLayout()end
+function initLayout(self)self.panel=g.baseJsonUI:new("UI_heroDetail_skill")self:addChild(self.panel)self.titlePanel=self.panel:getUIByName("Panel_4")
+self._titlelabel=self.panel:getUIByName("Label_title")self._container=self.panel:getUIByName("Panel_container")
+end function setHtid(self,htid)local record=g.databaseManager_TM.heroReader:getRowById(htid)self:_initSkill(record)
+end function setHeroInfo(self,heroInfo)self.heroInfo=heroInfo self:_initSkill(heroInfo["record"])end
+local function _getMainData(self)local gTbl=rawget(_G,"g")if type(gTbl)~="table"then return nil end
+return gTbl.mainData_TM end local function _isOtherHero(heroInfo)if not heroInfo then return false end if type(heroInfo._NAME)=="string"and string.find(heroInfo._NAME,"heroOther",1,true)then
+return true end return heroInfo.userInfo~=nil end local function _isOwnHero(self,mainData)if not self or not self.heroInfo or _isOtherHero(self.heroInfo)then
+return false end local herosData=mainData and mainData.herosData if not(herosData and type(herosData.getHeroInfo)=="function")then
+return false end local ownHero=herosData:getHeroInfo(self.heroInfo.hid)if ownHero==nil then return false
+end if ownHero~=self.heroInfo and type(ownHero)=="table"and ownHero.hid~=nil then return false end return true
+end function getHeroDressStoryValue(self,record)local mainData=_getMainData(self)if not _isOwnHero(self,mainData)then
+return 0 end local gTbl=rawget(_G,"g")local dressStoryMgr=gTbl and gTbl.heroDressStoryManager_TM or nil
+local dressId=self.heroInfo.record and self.heroInfo.record.heroStory_dress_id if not(dressStoryMgr and dressId and record)then
+return 0 end if record.type==1 then return dressStoryMgr:getDressAngerBuff(dressId)end if record.type==2 then
+return dressStoryMgr:getDressAttackBuff(dressId)end return 0 end
+function getBrightBookValue(self,record)local mainData=_getMainData(self)local brightBookData=mainData and mainData.fashionBrightBookData
+if not brightBookData or not _isOwnHero(self,mainData)or not self.heroInfo.isProtagonist or not record then
+return 0 end if record.type==1 then return brightBookData:getBrightBookAngerBuff()end if record.type==2 then
+return brightBookData:getBrightBookAttackBuff()end return 0 end
+function getSkillValue(self,str,skill_id)local s="function fun(level,hero_level,hero_progress_level) local data %s return data end return fun"
+s=string.format(s,str)local fun=loadstring(s)()if(self.heroInfo)then return fun(self.heroInfo:getSkillLevel(skill_id),self.heroInfo["level"],self.heroInfo["evolve_level"])
+else return fun(1,1,0)end end
+function getSkillDes(self,record)local lenth=#record["des_replace"]local des=record["desc"]for index,str in ipairs(record["des_replace"])do
+local value=self:getSkillValue(str,record["id"])if index==1 then value=value+self:getHeroDressStoryValue(record)+self:getBrightBookValue(record)
+end local pattern="%[data"..index.."%]"des=string.gsub(des,pattern,value)end return des end
+function getDarkGoldHeroJointSkillDes(self,record)local mainData=_getMainData(self)local jointSkillData=_isOwnHero(self,mainData)and mainData and mainData.jointSkillData or nil
+local jointSkillItem=jointSkillData and self.heroInfo and jointSkillData:getJointSkillItem2(self.heroInfo.htid)or nil
+if jointSkillItem and jointSkillItem.isActivate and jointSkillItem.progress_rank then local increment,type=jointSkillItem:getAngryAtkUp()
+local angryAtks=record.attribute_init local angryAtk for _,v in ipairs(angryAtks)do if v[1]==type then angryAtk=v[2]break end
+end if not angryAtk then Logger.showFatal(string.format("未找到伤害类型%s",type))end angryAtk=angryAtk+increment
+local des=record["desc"]des=string.gsub(des,"%[data1%]",angryAtk/100+self:getHeroDressStoryValue(record)+self:getBrightBookValue(record))
+local perUp=jointSkillItem:getPercentageUp()local perStr=record["des_replace2"][1]local s="local data2;%s;return data2"
+if perStr then s=string.format(s,perStr)local per=loadstring(s)()if perUp and perUp>0 then per=per+perUp/100
+end des=string.gsub(des,"%[data2%]",per)end for index,str in ipairs(record["des_replace"])do local value=self:getSkillValue(str,record["id"])
+local pattern="%[data"..index.."%]"des=string.gsub(des,pattern,value)end return des else return self:getSkillDes(record)
+end end function _initSkill(self,data)self._container:removeAllChildrenWithCleanup(true)local lastY=self.lastY_init
+local DESCX=105 local NAMEX=50 local FONT_SIZE=22 local gap_right=15 local common_skill=data["com_atk"]
+local angry_skill=data["angry_atk"]if(self.heroInfo)then common_skill=self.heroInfo:getCommonSkill()
+angry_skill=self.heroInfo:getAngrySkill()end local img=ImageView:create()img:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_nu"))
+self._container:addChild(img)img:setAnchorPoint(ccp(0,0.5))local record=g.databaseManager.skillReader:getRowById(angry_skill)
+local name=string.format("[%s]",record.name)local desc if self.heroInfo and self.heroInfo:isDarkGoldMax()then
+desc=self:getDarkGoldHeroJointSkillDes(record)else desc=self:getSkillDes(record)end local str1=string.format("<tp=1,c=bfa275,fs=22,><>%s %s@|",name,desc)
+local tRich,defProp=g.richTextUtil:hypertextToTable(str1)self._desclabel=g.richTextUtil:createRichTextFromTable(tRich,CCSize(self._container:getSize().width-NAMEX-gap_right,0),defProp)
+self._desclabel:setAnchorPoint(ccp(0,0))self._container:addChild(self._desclabel)lastY=lastY+self._desclabel:getTextHeight()+10
+self._desclabel:setPosition(ccp(NAMEX,lastY))img:setPositionY(lastY-FONT_SIZE/2)img=ImageView:create()img:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_pu"))
+self._container:addChild(img)img:setAnchorPoint(ccp(0,0.5))lastY=lastY+5 if lastY<50 then lastY=50 end
+record=g.databaseManager.skillReader:getRowById(common_skill)desc=self:getSkillDes(record)str1=string.format("<tp=1,c=bfa275,fs=22,><>[%s] %s@|",record["name"],desc)
+tRich,defProp=g.richTextUtil:hypertextToTable(str1)self._desclabel=g.richTextUtil:createRichTextFromTable(tRich,CCSize(self._container:getSize().width-NAMEX-gap_right,0),defProp)
+self._desclabel:setAnchorPoint(ccp(0,0))self._container:addChild(self._desclabel)lastY=lastY+self._desclabel:getTextHeight()+5
+self._desclabel:setPosition(ccp(NAMEX,lastY))img:setPositionY(lastY-FONT_SIZE/2)lastY=lastY+self.gapY_titlePanel
+self.titlePanel:setPositionY(lastY)local dis=10 self:setSize(CCSize(self.panel:getSize().width,lastY+self.titlePanel:getSize().height+dis))
+end function update(self)end function createInstance(options)return Layout:create()end
+end end,true)
 _R("game/game_TM/modules_TM/heroFormation/component/attr/HeroAngrySkill",function(...) module(...,_SU"BaseUI",_PS)
 _titlelabel=nil
 BaseSkillIcon=_RS"icon.BaseSkillIcon"
@@ -2220,3 +1979,49 @@ _R("game/game_TM/modules_TM/heroFormation/component/attr/HeroStarGift",function(
 _B(_M,"dispose",224,"ctor",1015,"initLayout",6051)
 _BT(_M,"setHtid",2876)
 _B(_M,"setHeroInfo",2769,"initGift",8312,"createInstance",239) end)
+_R("game/game_TM/modules_TM/heroFormation/HeroEvaluateInputPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)HeroProxy=require("game.game_TM.modules_TM.hero.HeroProxy")
+EditBox=require("ui.EditBox")maxLength=40
+function ctor(self,options,args)super.ctor(self)self.htid=args["htid"]self.callback=args["callback"]self.proxy=HeroProxy:ins()
+self:initLayout()self:setOutSideClose(true)end
+function initLayout(self)self.panel=g.baseJsonUI:new("UI_heroDetail_shuru")self:addWidget(self.panel)self.panel:getUIByName("Image_bg"):setTouchEnabled(true)
+self.panel:getUIByName("Label_content"):setVisible(false)self.panel:getUIByName("Button_send"):enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,true)
+self.panel:getUIByName("Button_send"):setTitleOffsetPosition(ccp(0,2))self.panel:addEvent(self:createEventTable())
+self.panel:addTouchBeginSoundMap(self:createTabSound())self.image_head=self.panel:getUIByName("Image_head")
+local dress_id=tonumber(g.mainData_TM.userdata.dress_id)local record=(dress_id and dress_id>0)and g.databaseManager_TM.fashionReader:getRowById(dress_id)or nil
+if record and record["barrage_head"]and record["barrage_head"][g.mainData_TM.userdata.sex]then local path=string.format("%sbarrage/%s.png",g.resPathConst.Icon,record["barrage_head"][g.mainData_TM.userdata.sex])
+self.image_head:loadTexture(path)end self:createInputBox()end
+function createInputBox(self)local inputBoxBg=string.format("%sbg/public_bg_inputBg.png",g.resPathConst.PublicSource)
+self.inputBox=EditBox:new(CCSizeMake(330,120),nil,true)self.inputBox:setPosition(ccp(4,-1))self.inputBox:setAnchorPoint(ccp(0.5,0.5))
+self.inputBox:setPlaceHolder(lang("heroFormation_25"))self.inputBox:setText("")self.inputBox:setFont("FZY4JW--GB1-0.ttf",24)
+self.inputBox:setFontColor(ccc3(0xff,0xc8,0x5c))self.inputBox:setMaxLength(20)self.inputBox:setInputMode(kEditBoxInputModeSingleLine)
+self.inputBox:setReturnType(kKeyboardReturnTypeSend)self.inputBox:setTouchPriority(self:getTouchPriority())
+self.panel:getUIByName("Image_contentBg"):addNode(self.inputBox)end
+function createEventTable(self)local t={}t["Button_send"]=function()self:onButtonSend()end return t end
+function createTabSound(self)local tab={}tab["Button_send"]=2 return tab end
+function onButtonSend(self)local str=self.inputBox:getText()if(str=="")then g.alertSuspend:showAlert(lang("heroFormation_26"))
+return end if not g.stringUtil.utfStrCheck(str)then g.alertSuspend:showAlert(lang("heroFormation_27"))
+return end self.proxy:sendDoEvaluate(self.htid,str,self.callback)AudioEngine.playEffectByID(479)self:close()
+end function setTouchPriorityForSelf(self,priority)super.setTouchPriorityForSelf(self,priority)if self.inputBox then
+self.inputBox:setTouchPriority(self:getTouchPriority()-1)end end
+function getName(self)return g.panelNameConst_TM.heroEvaluateInput end
+end end,true)
+_R("game/game_TM/modules_TM/heroFormation/component/HeroWashAutoResultPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)
+function ctor(self,options,args)super.ctor(self)self.ret=args self:initLayout()self:setOutSideClose(true)
+end function initLayout(self)self.panel=g.baseJsonUI:new("UI_heroDetail_autowash_result")self:addWidget(self.panel)
+self.panel:getUIByName("Label_desc4"):setText(string.format(lang("translate_1025"),self.ret["washNum"]))
+self.panel:getUIByName("Label_name"):setText(string.format(lang("translate_1025"),self.ret["washNum"]))
+local record=g.databaseManager.heroWashReader:getRowById(self.ret["lastWashId"])self.panel:getUIByName("Label_star"):setText(record["star"])
+self.panel:getUIByName("Label_name"):setText(string.format("%s+%s",record["name"],self:getAttrValue(record)))
+local color=ccc3(g.qualityColourConst.getColourByQualityId(record["quality"]))self.panel:getUIByName("Label_star"):setColor(color)
+self.panel:getUIByName("Label_name"):setColor(color)for i=1,2 do self["panel_cost"..i]=self.panel:getUIByName("Panel_cost"..i)
+self["label_cost"..i]=self.panel:getUIByName("Label_cost"..i)self["Image_cost"..i]=self.panel:getUIByName("Image_cost"..i)
+end self.panel_cost1:setVisible(false)self.panel_cost2:setVisible(false)for index,info in pairs(self.ret["cost"])do
+self["panel_cost"..index]:setVisible(true)local type,id,num=info[1],info[2],info[3]if(type==4)then local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(id)
+if path then self["Image_cost"..index]:loadTexture(path)end self["label_cost"..index]:setText(num)else
+self["Image_cost"..index]:loadTexture(g.priceIconFactory_TM:getPriceIconPath(type))self["label_cost"..index]:setText(num)
+end end end function getAttrValue(self,washData)if#washData["attr"]>0 then return g.databaseManager.affixReader:getShowValue(washData["attr"][1][1],washData["attr"][1][2])
+end if#washData["per_attr"]>0 then return string.format("%s%%",washData["per_attr"][1][2]/100)end end
+function getName(self)return g.panelNameConst_TM.heroWashAutoResultPanel end
+end end,true)

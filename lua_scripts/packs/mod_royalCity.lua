@@ -1,105 +1,42 @@
 local _P=require("packs.init") local _R=_P.r local _B=_P.b local _PS=package.seeall local _SM=_P.sm local _SU=_P.su local _SC=_P.sc local _RM=_P.rm local _RS=_P.rs local _RU=_P.ru
-_R("game/modules/royalCity/RoyalCityBaseScene",function(...) module(...,_SU"BaseScene",_PS)
-RoyalCityProxy=_RM"royalCity.RoyalCityProxy"
-RoyalCityConst=_RM"royalCity.RoyalCityConst"
-RoyalCityUI=_RM"royalCity.menu.RoyalCityUI"
-RoyalCityUI2=_RM"royalCity.menu.RoyalCityUI2"
-RoyalCityChatMainComponent=_RM"royalCity.chat.RoyalCityChatMainComponent"
-RoyalCityMap=_RM"royalCity.city.RoyalCityMap"
-_listenTownPlayerPushes=false
-function dispose(a)
-a:removePushCallback()
-a.ui:dispose()
-a.ui2:dispose()
-if a.royalCityBg then a.royalCityBg:dispose()end
-if a.royalCityMap then a.royalCityMap:dispose()end
-a.chat:dispose()
-a.proxy.network:close()
-a.login_result=nil
-a.inviteLastTimeFlag=false
-super.dispose(a)
-end
-function ctor(a)
-super.ctor(a)
-a.proxy=a.RoyalCityProxy:ins()
-a.proxy:getImperialCityHost(function(b)
-a.proxy.network.mToken="0"
-a.login_result=a.proxy.network:connect(b.ip,b.port)
-a:login()
-end)
-end
-function login(a)
-if a.login_result then
-a.proxy:loginRoyalCity(function(b)
-a:run()
-if b["ret"]=="fail"then
-g.alertManager:showConfirmAlert(lang("friend_20"),lang("translate_2335"),lang("friend_18"),function()
-g.moduleManager.backScene()
-end)
-a:sceneReady()
-return
-end
-a.proxy:enterRoyalCity(function()a:sceneReady()end)
-end)
-else
-g.alertSuspend:showAlert(lang("login_14"))
-end
-end
-function initRoyalCityMap(a)
-a.royalCityMap=a.RoyalCityMap:new()
-a.mainLayer:addChild(a.royalCityMap)
-end
-function regPushCallback(a)
-if a._listenTownPlayerPushes then
-a.proxy.network:regPushCallback("town.addPlayer",function(b)a:onAddPlayer(b)end)
-a.proxy.network:regPushCallback("town.delPlayer",function(b)a:onDelPlayer(b)end)
-a.proxy.network:regPushCallback("town.move",function(b)a:onMove(b)end)
-end
-a.proxy.network:regPushCallback("re.imperialcity.receiveChallenge",function(b)a:onReceiveChallenge(b)end)
-regNotification(a.RoyalCityConst.NOTE_NETWORKCLOSED,a.onClosedEvent,a)
-regNotification(g.noteConst.NETWORK_CLOSE,a.onClosedEvent,a)
-end
-function removePushCallback(a)
-if a._listenTownPlayerPushes then
-a.proxy.network:removePushCallback("town.addPlayer")
-a.proxy.network:removePushCallback("town.delPlayer")
-a.proxy.network:removePushCallback("town.move")
-end
-a.proxy.network:removePushCallback("re.imperialcity.receiveChallenge")
-removeNotification(a.RoyalCityConst.NOTE_NETWORKCLOSED,a)
-removeNotification(g.noteConst.NETWORK_CLOSE,a)
-end
-_B(_M,"onClosedEvent",4704)
-function onReceiveChallenge(a,b)
-if a.proxy.challenge_heroInfo["icuid"]==b["icuid"]then
-a.proxy.challenge_time=0
-a.ui:clearChallengeTime()
-a.proxy:onTestAtk(b,a.proxy.challenge_heroInfo,true)
-end
-end
-_B(_M,"createLayer",1857)
-function initLayer(a)
-a.mainLayer=a:createLayer()
-a.uiLayer=a:createLayer()
-a.topLayer=a:createLayer()
-a:addWidget(a.mainLayer)
-a:addWidget(a.uiLayer)
-a:addWidget(a.topLayer)
-end
-function initUI(a)
-a.ui=a.RoyalCityUI:new()
-a.uiLayer:addChild(a.ui)
-a.ui:setPosition(ccp(0,550))
-a.ui2=a.RoyalCityUI2:new()
-a.uiLayer:addChild(a.ui2)
-a.ui2:setPosition(ccp(1105,40))
-a.ui2:setMoveFun(function(b)a:btnMoveFun(b)end)
-end
-function initChat(a)
-a.chat=a.RoyalCityChatMainComponent:new()
-a.uiLayer:addChild(a.chat)
-a.chat:setPosition(ccp(845,350))
-end end)
+_R("game/modules/royalCity/RoyalCityBaseScene",function()return function(...)
+module(...,seeall("ui.BaseScene"),package.seeall)RoyalCityProxy=require("game.modules.royalCity.RoyalCityProxy")
+RoyalCityConst=require("game.modules.royalCity.RoyalCityConst")RoyalCityUI=require("game.modules.royalCity.menu.RoyalCityUI")
+RoyalCityUI2=require("game.modules.royalCity.menu.RoyalCityUI2")RoyalCityChatMainComponent=require("game.modules.royalCity.chat.RoyalCityChatMainComponent")
+RoyalCityMap=require("game.modules.royalCity.city.RoyalCityMap")_listenTownPlayerPushes=false
+_pushCallbacksRegistered=false
+function dispose(self)self:removePushCallback()if self.ui then self.ui:dispose()end if self.ui2 then self.ui2:dispose()end
+if self.royalCityBg then self.royalCityBg:dispose()end if self.royalCityMap then self.royalCityMap:dispose()end
+if self.chat then self.chat:dispose()end if self.proxy and self.proxy.network then self.proxy.network:close()end
+self.login_result=nil self.inviteLastTimeFlag=false super.dispose(self)end
+function ctor(self)super.ctor(self)self.proxy=self.RoyalCityProxy:ins()self.proxy:getImperialCityHost(function(ret)
+self.proxy.network.mToken="0"self.login_result=self.proxy.network:connect(ret.ip,ret.port)self:login()end)
+end function login(self)if self.login_result then self.proxy:loginRoyalCity(function(ret)self:run()if ret["ret"]=="fail"then
+g.alertManager:showConfirmAlert(lang("friend_20"),lang("translate_2335"),lang("friend_18"),function()g.moduleManager.backScene()
+end)self:sceneReady()return end self.proxy:enterRoyalCity(function()self:sceneReady()end)end)else g.alertSuspend:showAlert(lang("login_14"))
+end end function initRoyalCityMap(self)self.royalCityMap=self.RoyalCityMap:new()self.mainLayer:addChild(self.royalCityMap)
+end function regPushCallback(self)if self._listenTownPlayerPushes then self.proxy.network:regPushCallback("town.addPlayer",function(ret)self:onAddPlayer(ret)end)
+self.proxy.network:regPushCallback("town.delPlayer",function(ret)self:onDelPlayer(ret)end)self.proxy.network:regPushCallback("town.move",function(ret)self:onMove(ret)end)
+end self.proxy.network:regPushCallback("re.imperialcity.receiveChallenge",function(ret)self:onReceiveChallenge(ret)end)
+regNotification(self.RoyalCityConst.NOTE_NETWORKCLOSED,self.onClosedEvent,self)regNotification(g.noteConst.NETWORK_CLOSE,self.onClosedEvent,self)
+self._pushCallbacksRegistered=true end
+function removePushCallback(self)if not self._pushCallbacksRegistered then return end self._pushCallbacksRegistered=false
+if self.proxy and self.proxy.network then if self._listenTownPlayerPushes then self.proxy.network:removePushCallback("town.addPlayer")
+self.proxy.network:removePushCallback("town.delPlayer")self.proxy.network:removePushCallback("town.move")
+end self.proxy.network:removePushCallback("re.imperialcity.receiveChallenge")end removeNotification(self.RoyalCityConst.NOTE_NETWORKCLOSED,self)
+removeNotification(g.noteConst.NETWORK_CLOSE,self)end
+function onClosedEvent(self)local panel=require(g.panelNameConst.reconnectPanel):new()panel:setTouchPriority(-99999)
+g.layerManager.loadingLayer:addChild(panel)self.proxy.network:close()end
+function onReceiveChallenge(self,ret)if self.proxy.challenge_heroInfo["icuid"]==ret["icuid"]then self.proxy.challenge_time=0
+self.ui:clearChallengeTime()self.proxy:onTestAtk(ret,self.proxy.challenge_heroInfo,true)end end
+function createLayer(self,class)return class and class:new()or Layout:create()end
+function initLayer(self)self.mainLayer=self:createLayer()self.uiLayer=self:createLayer()self.topLayer=self:createLayer()
+self:addWidget(self.mainLayer)self:addWidget(self.uiLayer)self:addWidget(self.topLayer)end
+function initUI(self)self.ui=self.RoyalCityUI:new()self.uiLayer:addChild(self.ui)self.ui:setPosition(ccp(0,550))
+self.ui2=self.RoyalCityUI2:new()self.uiLayer:addChild(self.ui2)self.ui2:setPosition(ccp(1105,40))self.ui2:setMoveFun(function(num)self:btnMoveFun(num)end)
+end function initChat(self)self.chat=self.RoyalCityChatMainComponent:new()self.uiLayer:addChild(self.chat)
+self.chat:setPosition(ccp(845,350))end
+end end,true)
 _R("game/modules/royalCity/RoyalCityBaseStreet",function(...) module(...,_SU"BaseUI",_PS)
 RoyalCityProxy=_RM"royalCity.RoyalCityProxy"
 _includeHeroMotionEffect=false

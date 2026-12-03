@@ -4033,92 +4033,36 @@ a._listViewAdapter:regUI(a.listview,ArmWashNoteCell,30,0,4,160,0)
 end
 _B(_M,"_setLayout",781,"dispose",2803)
 function getName(a)return g.panelNameConst.armWashNotePanel end end)
-_R("game/modules/arm/component/ArmWashResultPanel",function(...) module(...,_SU"BasePanel",_PS)
-ArmProxy=_RM"arm.ArmProxy"
-_data=nil
-function dispose(a)
-a._proxy=nil
-a._data=nil
-super.dispose(a)
-end
-function ctor(a,b,c)
-super.ctor(a)
-a._proxy=ArmProxy:ins()
-a._data=c
-a:dataReady()
-end
-_B(_M,"dataReady",1675)
-function initLayout(a)
-a._panel=g.baseJsonUI:new("UI_armAndTreasure_autowash_result")
-a:addWidget(a._panel)
-local b={"Label_desc2","Label_desc4","Label_desc5","Label_cost1","Label_cost2","Label_attr",
-"Label_name","Label_star"}
-for c,d in pairs(b)do
-local e=a._panel:getUIByName(d)
-g.util.addLabelStroke(e)
-end
-a._lb_wash_times=a._panel:getUIByName("Label_desc4")
-a._img_cost_1=a._panel:getUIByName("Image_cost1")
-a._img_cost_2=a._panel:getUIByName("Image_cost2")
-a._lb_cost_1=a._panel:getUIByName("Label_cost1")
-a._lb_cost_2=a._panel:getUIByName("Label_cost2")
-a._lb_attr=a._panel:getUIByName("Label_name")
-a._lb_star=a._panel:getUIByName("Label_star")
-end
-function updateLayout(a)
-local b=a._data.washNum
-a._lb_wash_times:setText(b..lang("translate_440"))
-local c=a._data.lastWashId
-local d=g.databaseManager.armWashReader:getRowById(c)
-local e=""
-if#d["attr"]>0 then
-e=g.databaseManager.affixReader:getShowValue(d["attr"][1][1],d["attr"][1][2])
-elseif#d["per_attr"]>0 then
-e=string.format("%s%%",d["per_attr"][1][2]/100)
-end
-local f=string.format("%s + %s",d["name"],e)
-a._lb_attr:setText(f)
-local h=d["star"]
-a._lb_star:setText(h)
-local i=ccc3(g.qualityColourConst.getColourByQualityId(d["quality"]))
-a._lb_star:setColor(i)
-a._lb_attr:setColor(i)
-local j=a._data["cost"]
-local k={a._img_cost_1,a._img_cost_2}
-local l={a._lb_cost_1,a._lb_cost_2}
-local m=2
-local n=1
-for o,p in pairs(j)do
-local q=tonumber(o)
-for r,s in pairs(p)do
-if n<=m then
-local t=l[n]
-local u=k[n]
-u:setVisible(true)
-if q==g.priceTypeConst.ITEM then
-local v=tonumber(r)
-local w=g.databaseManager.smallIconReader:getRowById(v)
-local x=string.format("%s%s.png",g.resPathConst.GameImage,w.path)
-u:loadTexture(x)
-else
-u:loadTexture(g.priceIconFactory:getPriceIconPath(q))
-end
-t:setText(s)
-n=n+1
-end
-end
-end
-if n<=m then
-for y=n,m do
-local z=l[n]
-local A=k[n]
-A:setVisible(false)
-z:setText(" ")
-end
-end
-end
-_B(_M,"clickOutSideHandler",143,"createEventTable",533,"createTabSound",533)
-function getName(a)return g.panelNameConst.armWashResultPanel end end)
+_R("game/modules/arm/component/ArmWashResultPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)ArmProxy=require("game.modules.arm.ArmProxy")_data=nil
+function dispose(self)self._proxy=nil self._data=nil super.dispose(self)end
+function ctor(self,options,args)super.ctor(self)self._proxy=ArmProxy:ins()self._data=args self:dataReady()
+end function dataReady(self)self:initLayout()self:updateLayout()self:setOutSideClose(true)end
+function initLayout(self)self._panel=g.baseJsonUI:new("UI_armAndTreasure_autowash_result")self:addWidget(self._panel)
+local array={"Label_desc2","Label_desc4","Label_desc5","Label_cost1","Label_cost2","Label_attr",
+"Label_name","Label_star"}for _,name in pairs(array)do local lb_des=self._panel:getUIByName(name)g.util.addLabelStroke(lb_des)
+end self._lb_wash_times=self._panel:getUIByName("Label_desc4")self._img_cost_1=self._panel:getUIByName("Image_cost1")
+self._img_cost_2=self._panel:getUIByName("Image_cost2")self._lb_cost_1=self._panel:getUIByName("Label_cost1")
+self._lb_cost_2=self._panel:getUIByName("Label_cost2")self._lb_attr=self._panel:getUIByName("Label_name")
+self._lb_star=self._panel:getUIByName("Label_star")end
+function updateLayout(self)local wash_num=self._data.washNum self._lb_wash_times:setText(wash_num..lang("translate_440"))
+local id=self._data.lastWashId local db_reader=g.databaseManager.armWashReader:getRowById(id)local value=""
+if#db_reader["attr"]>0 then value=g.databaseManager.affixReader:getShowValue(db_reader["attr"][1][1],db_reader["attr"][1][2])
+elseif#db_reader["per_attr"]>0 then value=string.format("%s%%",db_reader["per_attr"][1][2]/100)end local str=string.format("%s + %s",db_reader["name"],value)
+self._lb_attr:setText(str)local starNum=db_reader["star"]self._lb_star:setText(starNum)local color=ccc3(g.qualityColourConst.getColourByQualityId(db_reader["quality"]))
+self._lb_star:setColor(color)self._lb_attr:setColor(color)local cost=self._data["cost"]local img_array={self._img_cost_1,self._img_cost_2}
+local label_array={self._lb_cost_1,self._lb_cost_2}local length=2 local index=1 for type,info in pairs(cost)do
+local cost_type=tonumber(type)for key,value in pairs(info)do if index<=length then local label=label_array[index]
+local img=img_array[index]img:setVisible(true)if cost_type==g.priceTypeConst.ITEM then local item_id=tonumber(key)
+local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(item_id)if type(path)=="string"and path~=""then
+img:loadTexture(path)end else img:loadTexture(g.priceIconFactory:getPriceIconPath(cost_type))end label:setText(value)
+index=index+1 end end end if index<=length then for i=index,length do local label=label_array[index]local img=img_array[index]
+img:setVisible(false)label:setText(" ")end end end
+function clickOutSideHandler(self)self:close()end
+function createEventTable(self)local t={}return t end
+function createTabSound(self)local t={}return t end
+function getName(self)return g.panelNameConst.armWashResultPanel end
+end end,true)
 _R("game/modules/arm/component/ArmWashTipsPanel",function(...) module(...,_SU"BasePanel",_PS)
 ArmProxy=_RM"arm.ArmProxy"
 _sure_back=nil
@@ -4192,387 +4136,118 @@ b["Button_use"]=g.soundConst.SOUND_UI_NORMAL_CLICK
 return b
 end
 function getName(a)return g.panelNameConst.armWashTipsPanel end end)
-_R("game/modules/arm/component/ArmWashUIAdapter",function(...) module(...,seeall("lib.Class"),_PS)
-ArmProxy=_RM"arm.ArmProxy"
-ArmConst=_RC"ArmConst"
-PetAdvanceStarView=_RM"pet.component.PetAdvanceStarView"
-ArmWashItemCell=_RM"arm.component.ArmWashItemCell"
-COST_ITEM=1
-COST_GOLD=2
-useType=nil
-_first_cost_type=nil
-function dispose(a)
-a._arm=nil
-a._proxy=nil
-a.useType=nil
-a._first_cost_type=nil
-if hasNotification(g.noteConst.ARM_WASH_ATTR_CHANGE,a)then
-removeNotification(g.noteConst.ARM_WASH_ATTR_CHANGE,a)
-end
-a:removeNoter()
-if not tolua.isnull(a.attr1)then
-a.attr1:dispose()
-a.attr1=nil
-end
-if not tolua.isnull(a.attr2)then
-a.attr2:dispose()
-a.attr2=nil
-end
-a._select_auto_index=nil
-a._select_cost_type=nil
-end
-function addNoter(a)
-if not hasNotification(g.noteConst.BAG_DATA_CHANGE,a)then
-regNotification(g.noteConst.BAG_DATA_CHANGE,a.onBagChange,a)
-end
-end
-_B(_M,"removeNoter",2824)
-function ctor(a)
-a._proxy=ArmProxy:ins()
-a:addNoter()
-if not hasNotification(g.noteConst.ARM_WASH_ATTR_CHANGE,a)then
-regNotification(g.noteConst.ARM_WASH_ATTR_CHANGE,a._setLayout,a)
-end
-a:initLayout()
-end
-function initLayout(a)
-a.panel=g.baseJsonUI:new("UI_armAndTreasure_wash")
-a.panel:addEvent(a:createEventTable())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-a.img_cost1=a.panel:getUIByName("Image_cost1")
-a.lb_cost1=a.panel:getUIByName("Label_cost1")
-a.img_cost2=a.panel:getUIByName("Image_cost2")
-a.lb_cost2=a.panel:getUIByName("Label_cost2")
-a.bt_cancel=a.panel:getUIByName("Button_cancel")
-a.bt_wash=a.panel:getUIByName("Button_wash")
-a.bt_replace=a.panel:getUIByName("Button_replace")
-a.lb_explain=a.panel:getUIByName("Label_explain")
-a.panel_attr1=a.panel:getUIByName("Panel_attr1")
-a.panel_attr2=a.panel:getUIByName("Panel_attr2")
-a.img_bg2=a.panel:getUIByName("Image_bg2")
-a.img_wash_on1=a.panel:getUIByName("Image_autowash_on1")
-a.img_wash_on2=a.panel:getUIByName("Image_autowash_on2")
-a.img_wash_on1:setVisible(false)
-a.img_wash_on2:setVisible(false)
-a.img_cost_on1=a.panel:getUIByName("Image_dian1")
-a.img_cost_on2=a.panel:getUIByName("Image_dian2")
-a.img_cost_on1:setVisible(true)
-a.img_cost_on2:setVisible(false)
-a._select_auto_index=nil
-a._select_cost_type=COST_ITEM
-a.attr1=ArmWashItemCell:new()
-a.attr2=ArmWashItemCell:new()
-a.panel_attr1:addChild(a.attr1)
-a.panel_attr2:addChild(a.attr2)
-end
-function setArm(a,b)a._arm=b a:_setLayout()end
-function washUseRes(a)
-local b=a:getSpendRes()
-local c=a:getSpendItemRes()
-local d=g.mainData.bagData:getNumByTempId(c)
-local e=g.databaseManager.smallIconReader:getRowById(c)
-local f=string.format("%s%s.png",g.resPathConst.GameImage,e.path)
-if d>0 then
-a._first_cost_type="item"
-a.img_cost1:loadTexture(f)
-a.lb_cost1:setText(1)
-else
-a._first_cost_type="money"
-a.img_cost1:loadTexture(g.priceIconFactory:getPriceIconPath(b[1][1]))
-a.lb_cost1:setText(b[1][3])
-end
-local h=a:getSpendGold()
-a.img_cost2:loadTexture(g.priceIconFactory:getPriceIconPath(h[1][1]))
-a.lb_cost2:setText(h[1][3])
-if a._select_cost_type==COST_ITEM then
-a.useType=a._first_cost_type
-else
-a.useType="money"
-end
-end
-function onBagChange(a)a.bt_wash:setTouchEnabled(true)a:washUseRes()end
-function _setLayout(a)
-a.bt_cancel:setVisible(true)
-a.bt_replace:setVisible(true)
-a.lb_explain:setVisible(true)
-a.panel_attr1:setVisible(true)
-a.panel_attr2:setVisible(true)
-a:washUseRes()
-if a._arm.currentWashId==nil then
-a.bt_cancel:setVisible(false)
-a.bt_replace:setVisible(false)
-a.panel_attr1:setVisible(false)
-else
-a.lb_explain:setVisible(false)
-a:addAttrPanel1()
-end
-if a._arm.refreshWashId==nil then
-a.bt_cancel:setVisible(false)
-a.bt_replace:setVisible(false)
-a.panel_attr2:setVisible(false)
-else
-a.bt_cancel:setVisible(true)
-a.bt_replace:setVisible(true)
-a:addAttrPanel2()
-end
-if a:checkCanWash()then
-if a._arm.refreshWashId==nil then
-a.lb_explain:setVisible(true)
-a.lb_explain:setText(lang("zyl_9"))
-else
-a.lb_explain:setVisible(false)
-end
-a.bt_wash:setTouchEnabled(true)
-g.util:shader(a.bt_wash,0)
-else
-a.lb_explain:setText(string.format(lang("zyl_10"),g.databaseManager.armWashConfigReader:getLevelRequire()))
-a.bt_wash:setTouchEnabled(false)
-g.util:shader(a.bt_wash,1)
-end
-end
-function checkCanWash(a)
-local b=g.databaseManager.armWashConfigReader:getLevelRequire()
-local c=a._arm.progress_level
-return c>=b
-end
-function getAttrById(a,b,c)
-local d={}
-local e=a:getWashDataById(b)
-if e[c]then
-for f,g in ipairs(e[c])do
-table.insert(d,g)
-end
-end
-return d
-end
-function addAttrPanel1(a)
-a.attr1:setCellInfo(a:getWashDataById(a._arm.currentWashId),a._arm:canWash())
-end
-function addAttrPanel2(a)
-a.attr2:setCellInfo(a:getWashDataById(a._arm.refreshWashId),a._arm:canWash())
-end
-function getSpendRes(a)return g.databaseManager.armWashConfigReader:getWashUse()end
-function getSpendItemRes(a)return g.databaseManager.armWashConfigReader:getWashItemUse()end
-function getSpendGold(a)return g.databaseManager.armWashConfigReader:getWashGoldUse()end
-_B(_M,"getWashDataById",1356)
-function _setButtonsStatus(a,b)
-a.bt_cancel:setTouchEnabled(b)
-a.bt_replace:setTouchEnabled(b)
-a.bt_wash:setTouchEnabled(b)
-end
-function armWash(a)
-local b=false
-local c=nil
-if a._select_cost_type==COST_ITEM then
-local d=a:getSpendItemRes()
-local e=g.mainData.bagData:getNumByTempId(d)
-local f=a:getSpendRes()
-if e>0 or g.spendManager:checkIsEnoughByInfo(f[1][1],f[1][3],true)then
-b=true
-end
-c=f
-elseif a._select_cost_type==COST_GOLD then
-local h=a:getSpendGold()
-if g.spendManager:checkIsEnoughByInfo(h[1][1],h[1][3],true)then
-b=true
-end
-c=h
-end
-if b then
-local i=function(b)
-if a.useType=="money"then
-g.spendManager:spendByInfo(c[1][1],c[1][3])
-end
-a._arm:addRefreshWashCost()
-a._arm:setRefreshWashId(b)
-a:_setLayout()
-a.armExtMainPanel:setIsPlayEffect(true)
-a:_setButtonsStatus(false)
-a.armExtMainPanel:setWashButtons(false)
-local d="zhuangbeixilianTX"
-g.uiEffectUtil:playArmature(d,d,ccp(0,0),1,a.img_bg2,nil,function()
-a.armExtMainPanel:setIsPlayEffect()
-a:_setButtonsStatus(true)
-a.armExtMainPanel:setWashButtons(true)
-end)
-AudioEngine.playEffectByID(496)
-if g.openTest==false then
-g.alertSuspend:showAlert(string.format(lang("shen_63"),a._arm.washNum))
-end
-end
-local j=function(b)
-local c=b["cost"]or{}
-for d,e in pairs(c)do
-local f=tonumber(d)
-if f~=g.priceTypeConst.ITEM then
-for h,i in pairs(e)do
-g.spendManager:spendByInfo(f,i)
-end
-end
-end
-local j=b.washNum
-a._arm.washNum=a._arm.washNum+j
-local k=b.lastWashId
-a._arm:setRefreshWashId(k)
-a:_setLayout()
-a.armExtMainPanel:setIsPlayEffect(true)
-a:_setButtonsStatus(false)
-a.armExtMainPanel:setWashButtons(false)
-local l="zhuangbeixilianTX"
-g.uiEffectUtil:playArmature(l,l,ccp(0,0),1,a.img_bg2,nil,function()
-a.armExtMainPanel:setIsPlayEffect()
-a:_setButtonsStatus(true)
-a.armExtMainPanel:setWashButtons(true)
-end)
-AudioEngine.playEffectByID(496)
-if g.openTest==false then
-g.alertSuspend:showAlert(string.format(lang("shen_63"),a._arm.washNum))
-end
-g.moduleManager.open(g.panelNameConst.armWashResultPanel,b)
-end
-local k=function()
-if a._select_auto_index then
-local b=function()
-a._proxy:sendAutoWash(a._arm.id,a._select_auto_index,a._select_cost_type,j)
-end
-local c=function()
-a:_setButtonsStatus(true)
-end
-if a._proxy:getCloseAutoWashTipTag()then
-b()
-else
-local d={}
-d["sure_call"]=b
-d["cancel_call"]=c
-d["cost_type"]=a._select_cost_type
-g.moduleManager.open(g.panelNameConst.armWashTipsPanel,d)
-end
-else
-a._proxy:wash(a._arm.id,a._select_cost_type,i)
-end
-a:_setButtonsStatus(false)
-end
-if a._arm.refreshWashId then
-local l=g.databaseManager.armWashConfigReader:getWashMindLevel()
-local m=a:getWashDataById(a._arm.refreshWashId)["star"]
-if m>=l then
-local n={
-cancelCb=nil,
-sureCb=function()
-k()
-end,
-tip1=string.format(lang("zyl_11"),m),
-tip2=nil,
-spendNum=0,title=lang("zyl_12"),
-cancelBtnText=lang("zyl_13"),
-sureBtnText=lang("zyl_14")
-}
-g.moduleManager.open(g.panelNameConst.spendGoldPanel,n)
-else
-k()
-end
-else
-k()
-end
-end
-end
-function armWashCancel(a)
-local b=function()
-a._arm:setRefreshWashId(nil)
-a:_setLayout()
-end
-a._proxy:washCancel(a._arm.id,b)
-end
-function armWashConfirm(a)
-if a._arm.refreshWashId==nil then return end
-local b=function()
-a._arm:setCurrentWashId(a._arm.refreshWashId)
-a._arm.refreshWashId=nil
-local b=function()
-local b=function()
-a.armExtMainPanel:setIsPlayEffect()
-a.armExtMainPanel:setWashButtons(true)
-a:_setButtonsStatus(true)
-end
-local c=a:getShowAttrData(a:getWashDataById(a._arm.currentWashId))
-a.armExtMainPanel:playArmWashSucessEffect(0,c,b,true)
-end
-a.armExtMainPanel:setIsPlayEffect(true)
-a.armExtMainPanel:setWashButtons(false)
-a:_setButtonsStatus(false)
-local c="zhuangbeixilianTX_tihuan"
-g.uiEffectUtil:playArmature(c,c,ccp(0,0),1,a.img_bg2,nil,b)
-g.uiEffectUtil:delayDoCallback(a.panel,1,function()
-AudioEngine.playEffectByID(497)
-end)
-g.uiEffectUtil:delayDoCallback(a.panel,40,function()
-AudioEngine.playEffectByID(498)
-end)
-g.uiEffectUtil:delayDoCallback(a.panel,70,function()
-a:_setLayout()
-AudioEngine.playEffectByID(499)
-end)
-end
-a._proxy:washConfirm(a._arm.id,b)
-end
-function getShowAttrData(a,b)
-if#b["attr"]>0 then
-return{string.format("%s + %s",b["name"],
-g.databaseManager.affixReader:getShowValue(b["attr"][1][1],b["attr"][1][2]))}
-end
-if#b["per_attr"]>0 then
-return{string.format("%s + %s%%",b["name"],b["per_attr"][1][2]/100)}
-end
-end
-function autoWashHandler(a,b)
-local c={a.img_wash_on1,a.img_wash_on2}
-for d,e in pairs(c)do
-e:setVisible(false)
-end
-if a._select_auto_index and a._select_auto_index==b then
-a._select_auto_index=nil
-else
-a._select_auto_index=b
-c[b-3]:setVisible(true)
-end
-end
-_B(_M,"washCostHandler",6032)
-function createEventTable(a)
-local b={}
-b["Button_cancel"]=function()a:armWashCancel()end
-b["Button_wash"]=function()a:armWash()end
-b["Button_replace"]=function()a:armWashConfirm()end
-b["Image_autowash_bg1"]=function()a:autoWashHandler(4)end
-b["Image_autowash_bg2"]=function()a:autoWashHandler(5)end
-b["Panel_choose1"]=function()a:washCostHandler(1)end
-b["Panel_choose2"]=function()a:washCostHandler(2)end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Button_cancel"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_wash"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_replace"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Image_autowash_bg1"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Image_autowash_bg2"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Panel_choose1"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Panel_choose2"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-return b
-end
-function _setMinMax(a,b,c)
-for d,e in ipairs(b)do
-if c[e[1]]==nil then
-c[e[1]]={["min"]=e[2],["max"]=e[2]}
-else
-if c[e[1]]["min"]>e[2]then
-c[e[1]]["min"]=e[2]
-end
-if c[e[1]]["max"]<e[2]then
-c[e[1]]["max"]=e[2]
-end
-end
-end
-end end)
+_R("game/modules/arm/component/ArmWashUIAdapter",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)ArmProxy=require("game.modules.arm.ArmProxy")ArmConst=require("game.consts.ArmConst")
+PetAdvanceStarView=require("game.modules.pet.component.PetAdvanceStarView")ArmWashItemCell=require("game.modules.arm.component.ArmWashItemCell")
+COST_ITEM=1 COST_GOLD=2 useType=nil _first_cost_type=nil
+function dispose(self)self._arm=nil self._proxy=nil self.useType=nil self._first_cost_type=nil if hasNotification(g.noteConst.ARM_WASH_ATTR_CHANGE,self)then
+removeNotification(g.noteConst.ARM_WASH_ATTR_CHANGE,self)end self:removeNoter()if not tolua.isnull(self.attr1)then
+self.attr1:dispose()self.attr1=nil end if not tolua.isnull(self.attr2)then self.attr2:dispose()self.attr2=nil
+end self._select_auto_index=nil self._select_cost_type=nil end
+function addNoter(self)if not hasNotification(g.noteConst.BAG_DATA_CHANGE,self)then regNotification(g.noteConst.BAG_DATA_CHANGE,self.onBagChange,self)
+end end function removeNoter(self)if hasNotification(g.noteConst.BAG_DATA_CHANGE,self)then
+removeNotification(g.noteConst.BAG_DATA_CHANGE,self)end end
+function ctor(self)self._proxy=ArmProxy:ins()self:addNoter()if not hasNotification(g.noteConst.ARM_WASH_ATTR_CHANGE,self)then
+regNotification(g.noteConst.ARM_WASH_ATTR_CHANGE,self._setLayout,self)end self:initLayout()end
+function initLayout(self)self.panel=g.baseJsonUI:new("UI_armAndTreasure_wash")self.panel:addEvent(self:createEventTable())
+self.panel:addTouchBeginSoundMap(self:createTabSound())self.img_cost1=self.panel:getUIByName("Image_cost1")
+self.lb_cost1=self.panel:getUIByName("Label_cost1")self.img_cost2=self.panel:getUIByName("Image_cost2")
+self.lb_cost2=self.panel:getUIByName("Label_cost2")self.bt_cancel=self.panel:getUIByName("Button_cancel")
+self.bt_wash=self.panel:getUIByName("Button_wash")self.bt_replace=self.panel:getUIByName("Button_replace")
+self.lb_explain=self.panel:getUIByName("Label_explain")self.panel_attr1=self.panel:getUIByName("Panel_attr1")
+self.panel_attr2=self.panel:getUIByName("Panel_attr2")self.img_bg2=self.panel:getUIByName("Image_bg2")
+self.img_wash_on1=self.panel:getUIByName("Image_autowash_on1")self.img_wash_on2=self.panel:getUIByName("Image_autowash_on2")
+self.img_wash_on1:setVisible(false)self.img_wash_on2:setVisible(false)self.img_cost_on1=self.panel:getUIByName("Image_dian1")
+self.img_cost_on2=self.panel:getUIByName("Image_dian2")self.img_cost_on1:setVisible(true)self.img_cost_on2:setVisible(false)
+self._select_auto_index=nil self._select_cost_type=COST_ITEM self.attr1=ArmWashItemCell:new()self.attr2=ArmWashItemCell:new()
+self.panel_attr1:addChild(self.attr1)self.panel_attr2:addChild(self.attr2)end
+function setArm(self,arm)self._arm=arm self:_setLayout()end
+function washUseRes(self)local res=self:getSpendRes()local item_res_id=self:getSpendItemRes()local has_num=g.mainData.bagData:getNumByTempId(item_res_id)
+local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(item_res_id)if has_num>0 then
+self._first_cost_type="item"if type(path)=="string"and path~=""then self.img_cost1:loadTexture(path)end
+self.lb_cost1:setText(1)else self._first_cost_type="money"self.img_cost1:loadTexture(g.priceIconFactory:getPriceIconPath(res[1][1]))
+self.lb_cost1:setText(res[1][3])end local cost_gold=self:getSpendGold()self.img_cost2:loadTexture(g.priceIconFactory:getPriceIconPath(cost_gold[1][1]))
+self.lb_cost2:setText(cost_gold[1][3])if self._select_cost_type==COST_ITEM then self.useType=self._first_cost_type
+else self.useType="money"end end
+function onBagChange(self)self.bt_wash:setTouchEnabled(true)self:washUseRes()end
+function _setLayout(self)self.bt_cancel:setVisible(true)self.bt_replace:setVisible(true)self.lb_explain:setVisible(true)
+self.panel_attr1:setVisible(true)self.panel_attr2:setVisible(true)self:washUseRes()if self._arm.currentWashId==nil then
+self.bt_cancel:setVisible(false)self.bt_replace:setVisible(false)self.panel_attr1:setVisible(false)else
+self.lb_explain:setVisible(false)self:addAttrPanel1()end if self._arm.refreshWashId==nil then self.bt_cancel:setVisible(false)
+self.bt_replace:setVisible(false)self.panel_attr2:setVisible(false)else self.bt_cancel:setVisible(true)
+self.bt_replace:setVisible(true)self:addAttrPanel2()end if self:checkCanWash()then if self._arm.refreshWashId==nil then
+self.lb_explain:setVisible(true)self.lb_explain:setText(lang("zyl_9"))else self.lb_explain:setVisible(false)
+end self.bt_wash:setTouchEnabled(true)g.util:shader(self.bt_wash,0)else self.lb_explain:setText(string.format(lang("zyl_10"),g.databaseManager.armWashConfigReader:getLevelRequire()))
+self.bt_wash:setTouchEnabled(false)g.util:shader(self.bt_wash,1)end end
+function checkCanWash(self)local requireProgress=g.databaseManager.armWashConfigReader:getLevelRequire()
+local progress=self._arm.progress_level return progress>=requireProgress end
+function getAttrById(self,id,key)local _data={}local washData=self:getWashDataById(id)if washData[key]then
+for _,attr in ipairs(washData[key])do table.insert(_data,attr)end end return _data end
+function addAttrPanel1(self)self.attr1:setCellInfo(self:getWashDataById(self._arm.currentWashId),self._arm:canWash())
+end function addAttrPanel2(self)self.attr2:setCellInfo(self:getWashDataById(self._arm.refreshWashId),self._arm:canWash())
+end function getSpendRes(self)return g.databaseManager.armWashConfigReader:getWashUse()end
+function getSpendItemRes(self)return g.databaseManager.armWashConfigReader:getWashItemUse()end
+function getSpendGold(self)return g.databaseManager.armWashConfigReader:getWashGoldUse()end
+function getWashDataById(self,id)return g.databaseManager.armWashReader:getRowById(id)end
+function _setButtonsStatus(self,bool)self.bt_cancel:setTouchEnabled(bool)self.bt_replace:setTouchEnabled(bool)
+self.bt_wash:setTouchEnabled(bool)end
+function armWash(self)local can_wash=false local spend_res=nil if self._select_cost_type==COST_ITEM then
+local item_res_id=self:getSpendItemRes()local has_num=g.mainData.bagData:getNumByTempId(item_res_id)local res=self:getSpendRes()
+if has_num>0 or g.spendManager:checkIsEnoughByInfo(res[1][1],res[1][3],true)then can_wash=true end
+spend_res=res elseif self._select_cost_type==COST_GOLD then local gold=self:getSpendGold()if g.spendManager:checkIsEnoughByInfo(gold[1][1],gold[1][3],true)then
+can_wash=true end spend_res=gold end if can_wash then local cb=function(id)if self.useType=="money"then g.spendManager:spendByInfo(spend_res[1][1],spend_res[1][3])
+end self._arm:addRefreshWashCost()self._arm:setRefreshWashId(id)self:_setLayout()self.armExtMainPanel:setIsPlayEffect(true)
+self:_setButtonsStatus(false)self.armExtMainPanel:setWashButtons(false)local name="zhuangbeixilianTX"g.uiEffectUtil:playArmature(name,name,ccp(0,0),1,self.img_bg2,nil,function()
+self.armExtMainPanel:setIsPlayEffect()self:_setButtonsStatus(true)self.armExtMainPanel:setWashButtons(true)
+end)AudioEngine.playEffectByID(496)if g.openTest==false then g.alertSuspend:showAlert(string.format(lang("shen_63"),self._arm.washNum))
+end end local autoCb=function(ret)local cost=ret["cost"]or{}for index,info in pairs(cost)do local cost_type=tonumber(index)
+if cost_type~=g.priceTypeConst.ITEM then for key,value in pairs(info)do g.spendManager:spendByInfo(cost_type,value)
+end end end local washNum=ret.washNum self._arm.washNum=self._arm.washNum+washNum local id=ret.lastWashId
+self._arm:setRefreshWashId(id)self:_setLayout()self.armExtMainPanel:setIsPlayEffect(true)self:_setButtonsStatus(false)
+self.armExtMainPanel:setWashButtons(false)local name="zhuangbeixilianTX"g.uiEffectUtil:playArmature(name,name,ccp(0,0),1,self.img_bg2,nil,function()
+self.armExtMainPanel:setIsPlayEffect()self:_setButtonsStatus(true)self.armExtMainPanel:setWashButtons(true)
+end)AudioEngine.playEffectByID(496)if g.openTest==false then g.alertSuspend:showAlert(string.format(lang("shen_63"),self._arm.washNum))
+end g.moduleManager.open(g.panelNameConst.armWashResultPanel,ret)end local clickCall=function()if self._select_auto_index then
+local sure_call=function()self._proxy:sendAutoWash(self._arm.id,self._select_auto_index,self._select_cost_type,autoCb)
+end local cancel_call=function()self:_setButtonsStatus(true)end if self._proxy:getCloseAutoWashTipTag()then
+sure_call()else local data={}data["sure_call"]=sure_call data["cancel_call"]=cancel_call data["cost_type"]=self._select_cost_type
+g.moduleManager.open(g.panelNameConst.armWashTipsPanel,data)end else self._proxy:wash(self._arm.id,self._select_cost_type,cb)
+end self:_setButtonsStatus(false)end if self._arm.refreshWashId then local washMindLevel=g.databaseManager.armWashConfigReader:getWashMindLevel()
+local starNum=self:getWashDataById(self._arm.refreshWashId)["star"]if starNum>=washMindLevel then local data={
+cancelCb=nil,sureCb=function()clickCall()end,tip1=string.format(lang("zyl_11"),starNum),tip2=nil,spendNum=0,title=lang("zyl_12"),
+cancelBtnText=lang("zyl_13"),sureBtnText=lang("zyl_14")}g.moduleManager.open(g.panelNameConst.spendGoldPanel,data)
+else clickCall()end else clickCall()end end end
+function armWashCancel(self)local cb=function()self._arm:setRefreshWashId(nil)self:_setLayout()end self._proxy:washCancel(self._arm.id,cb)
+end function armWashConfirm(self)if self._arm.refreshWashId==nil then return end local cb=function()self._arm:setCurrentWashId(self._arm.refreshWashId)
+self._arm.refreshWashId=nil local finish_callback=function()local sucess_call_back=function()self.armExtMainPanel:setIsPlayEffect()
+self.armExtMainPanel:setWashButtons(true)self:_setButtonsStatus(true)end local tip_data=self:getShowAttrData(self:getWashDataById(self._arm.currentWashId))
+self.armExtMainPanel:playArmWashSucessEffect(0,tip_data,sucess_call_back,true)end self.armExtMainPanel:setIsPlayEffect(true)
+self.armExtMainPanel:setWashButtons(false)self:_setButtonsStatus(false)local name="zhuangbeixilianTX_tihuan"
+g.uiEffectUtil:playArmature(name,name,ccp(0,0),1,self.img_bg2,nil,finish_callback)g.uiEffectUtil:delayDoCallback(self.panel,1,function()
+AudioEngine.playEffectByID(497)end)g.uiEffectUtil:delayDoCallback(self.panel,40,function()AudioEngine.playEffectByID(498)
+end)g.uiEffectUtil:delayDoCallback(self.panel,70,function()self:_setLayout()AudioEngine.playEffectByID(499)
+end)end self._proxy:washConfirm(self._arm.id,cb)end
+function getShowAttrData(self,washData)if#washData["attr"]>0 then return{string.format("%s + %s",washData["name"],
+g.databaseManager.affixReader:getShowValue(washData["attr"][1][1],washData["attr"][1][2]))}end if#washData["per_attr"]>0 then
+return{string.format("%s + %s%%",washData["name"],washData["per_attr"][1][2]/100)}end end
+function autoWashHandler(self,index)local img_array={self.img_wash_on1,self.img_wash_on2}for _,img in pairs(img_array)do
+img:setVisible(false)end if self._select_auto_index and self._select_auto_index==index then self._select_auto_index=nil
+else self._select_auto_index=index img_array[index-3]:setVisible(true)end end
+function washCostHandler(self,index)local img_array={self.img_cost_on1,self.img_cost_on2}for _,img in pairs(img_array)do
+img:setVisible(false)end self._select_cost_type=index img_array[index]:setVisible(true)if self._select_cost_type==COST_ITEM then
+self.useType=self._first_cost_type else self.useType="money"end end
+function createEventTable(self)local t={}t["Button_cancel"]=function()self:armWashCancel()end t["Button_wash"]=function()self:armWash()end
+t["Button_replace"]=function()self:armWashConfirm()end t["Image_autowash_bg1"]=function()self:autoWashHandler(4)end
+t["Image_autowash_bg2"]=function()self:autoWashHandler(5)end t["Panel_choose1"]=function()self:washCostHandler(1)end
+t["Panel_choose2"]=function()self:washCostHandler(2)end return t end
+function createTabSound(self)local t={}t["Button_cancel"]=g.soundConst.SOUND_UI_NORMAL_CLICK t["Button_wash"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+t["Button_replace"]=g.soundConst.SOUND_UI_NORMAL_CLICK t["Image_autowash_bg1"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+t["Image_autowash_bg2"]=g.soundConst.SOUND_UI_NORMAL_CLICK t["Panel_choose1"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+t["Panel_choose2"]=g.soundConst.SOUND_UI_NORMAL_CLICK return t end
+function _setMinMax(self,data,_map)for _,attr in ipairs(data)do if _map[attr[1]]==nil then _map[attr[1]]={["min"]=attr[2],["max"]=attr[2]}
+else if _map[attr[1]]["min"]>attr[2]then _map[attr[1]]["min"]=attr[2]end if _map[attr[1]]["max"]<attr[2]then
+_map[attr[1]]["max"]=attr[2]end end end end
+end end,true)
 _R("game/modules/arm/component/AwakeAdvanceTip",function(...) module(...,_SU"BasePanel",_PS)ArmProxy=_RM"arm.ArmProxy"
 function ctor(a,b,c)
 super.ctor(a,b,c)

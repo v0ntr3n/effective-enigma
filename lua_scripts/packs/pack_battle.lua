@@ -1494,1841 +1494,499 @@ b=g.databaseManager.monsterReader:getRowById(a)
 end
 return b
 end end end,true)
-_R("game/battle/fight/FightOperateLogic",function()return function(...) module(...,seeall("lib.Class"),_PS)
-FightProxy=require("game.battle.fight.FightProxy")
-FightRole=require("game.battle.fight.FightRole")
-RandomSeed=require("lib.RandomSeed")
-UnitCalculator=require("game.battle.unit.UnitCalculator"):ins()
-config=g.databaseManager.battleConfigReader:getInfoById(1)
-fightSkillManager=require("game.battle.fight.fightManager.FightSkillManager"):ins()
-GodAnimalSkillManager=require("game.battle.fight.fightManager.GodAnimalSkillManager")
-BeautySkillManager=require("game.battle.fight.fightManager.BeautySkillManager")
-SchemeSkillManager=require("game.battle.fight.fightManager.SchemeSkillManager")
-TopAnimalManager=require("game.battle.fight.fightManager.TopAnimalManager")
-MilitarySkillManager=require("game.battle.fight.fightManager.MilitarySkillManager")
-FightTeamAttrManager=require("game.battle.fight.fightManager.FightTeamAttrManager"):ins()
-if(not IS_SERVER)then
-fightDialogReader=g.databaseManager.fightDialogReader
-fightResManager=require("game.battle.fight.fightManager.FightResManager"):ins()
-fightSituationManager=require("game.battle.fight.fightManager.FightSituationManager"):ins()
-end
-local win_w=g.config.fixSize.width
-local win_h=g.config.fixSize.height
-local function undataRandomSeed(a)
-_G.fightRandomSeed=RandomSeed:new()
-fightRandomSeed:setSeed(a)
-FightUtils:fightLog("随机数种子",a)
-FightUtils:fightTagLog("L2",a)
-end
-function ctor(a)
-a.WaitingFuncsQueu={}
-a.roleArray={}
-a.corpseArray={}
-a.militaryCounsellor={}
-a.skillFireInfo={}
-a.roleActionArray={}
-a.currentEnemyTeam=0
-a.skillIndex=0
-a.attackRoundNum=0
-a.fireRageType=0
-a.isOperateLogic=true
-a.autoAttack=true
-a.fight_over=true
-g.isEnvironmentSkill=false
-a._godAnimalSkillManager=GodAnimalSkillManager:new()
-a._beautySkillManager=BeautySkillManager:new()
-a._schemeSkillManager=SchemeSkillManager:new()
-a._topAnimalManager=TopAnimalManager:new()
-a._militarySkillManager=MilitarySkillManager:new()
-fightSkillManager:initData()
-a.angrySkillQueue={}
-a.nomalSkillQueue={}
-a.statisticalDataInfo={}
-g.buffManager.setOperateType(true)
-a.proxy=FightProxy:ins()
-if not FightUtils or not FightReportCreater then
-require("game.battle.fight.FightConfig")
-end
-FightUtils:clearData()
-FightReportCreater:clearData()
-if(not IS_SERVER)then
-a.isWaitingRes=false
-a:setTimeScale(1)
-fightResManager:initData()
-fightSituationManager:initData()
-g.ballisticManager.clearData()
-a.stepDebugTag=a.proxy:getFightTestState()
-a.changeOperateArray=a.proxy:getFightOperateType()
-a.autoAttack=false
-end
-end
-function preLoadRes(a)
-if(a.proxy._fightBaseData.bgPic and a.proxy._fightBaseData.bgPic[1])then
-local b=g.databaseManager.battleBackgroundReader:getRowById(a.proxy._fightBaseData.bgPic[1])
-sendNotification(g.fightNote.FN_UPDATABG,{bgInfo=b,teamAppearanceType=1})
-end
-local c={}
-for d,e in pairs(a.teamArrayData.extraMonster)do
-table.insert(c,e)
-end
-local f=(#c>0)and fightResManager:addRoleResAndAudio(c,nil,true)
-local h=a.teamArrayData.arrTeam1[1].arrHero
-fightResManager:addRoleResAndAudio(h,false)
-a:_addGodAnimalSkillRes(1)
-a:_addBeautySkillRes(1)
-a:_addSchemeSkillRes(1)
-a:_addTopAnimalSkillRes(1)
-a:_addMilitarySkillRes(1)
-end
-function _addGodAnimalSkillRes(a,b)
-local c={}
-local d=a.teamArrayData.arrTeam1[b]["arrGodAnimalSkill"]or{}
-for e,f in pairs(d)do
-for g,h in ipairs(f)do
-table.insert(c,h)
-end
-end
-local i=a.teamArrayData.arrTeam2[b]["arrGodAnimalSkill"]or{}
-for j,k in pairs(i)do
-for l,m in ipairs(k)do
-table.insert(c,m)
-end
-end
-fightResManager:addGodAnimalSkillRes(c)
-end
-function _addTopAnimalSkillRes(a,b)
-local c={}
-local d=a.teamArrayData.arrTeam1[b]["arrTopAnimalSkill"]or{}
-for e,f in pairs(d)do
-for g,h in ipairs(f)do
-table.insert(c,h)
-end
-end
-local i=a.teamArrayData.arrTeam2[b]["arrTopAnimalSkill"]or{}
-for j,k in pairs(i)do
-for l,m in ipairs(k)do
-table.insert(c,m)
-end
-end
-fightResManager:addTopAnimalSkillRes(c)
-end
-function _addBeautySkillRes(a,b)
-local c={}
-local d=a.teamArrayData.arrTeam1[b]["beautySkill"]or{}
-for e,f in ipairs(d)do
-table.insert(c,f)
-end
-local g=a.teamArrayData.arrTeam2[b]["beautySkill"]or{}
-for h,i in ipairs(g)do
-table.insert(c,i)
-end
-fightResManager:addBeautySkillRes(c)
-end
-function _addSchemeSkillRes(a,b)
-local c={}
-local d=a.teamArrayData.arrTeam1[b]["schemeSkill"]or{}
-for e,f in pairs(d)do
-table.insert(c,f)
-end
-local g=a.teamArrayData.arrTeam2[b]["schemeSkill"]or{}
-for h,i in pairs(g)do
-table.insert(c,i)
-end
-fightResManager:addSchemeSkillRes(c)
-end
-function _addMilitarySkillRes(a,b)
-local c={}
-local d=a.teamArrayData.arrTeam1[b]["militarySkill"]or{}
-for e,f in pairs(d)do
-table.insert(c,f)
-end
-local g=a.teamArrayData.arrTeam2[b]["militarySkill"]or{}
-for h,i in pairs(g)do
-table.insert(c,i)
-end
-fightResManager:addMilitarySkillRes(c)
-end
-function isExistHeroOnStart(a)
-if(#a.proxy._fightBaseData.appearance_type>0)then
-return true
-end
-local b=a.teamArrayData.arrTeam1[1].arrHero
-local c=a.teamArrayData.arrTeam2[1].arrHero
-local d={b,c}
-for e=1,#d do
-for f=1,#d[e]do
-local g=d[e][f]
-if(g.record.appearance==0 or not g.record.appearance_speed)then
-return true
-end
-end
-end
-return false
-end
-function start(a)
-a.teamArrayData=a.proxy:getFightData()
-a.fightDataRecord=a.proxy:getFightDataRecord()
-a.rageQueue=a.proxy:getAttackerQuene()
-a.skillRate=a.proxy:getSkillRate()
-a.round_limit=config.round_limit
-if(a.rageQueue)then
-FightUtils:fightLog("exist rageQueue")
-FightReportCreater.isReport=true
-a.autoAttack=true
-end
-local function b()
-LuaAssert(a.teamArrayData.ret.brid,"get brid fail")
-FightUtils:setFightLogKeyById(a.teamArrayData.ret.brid)
-FightUtils:fightLog("brid:",a.teamArrayData.ret.brid)
-FightUtils:fightTagLog("L4",a.teamArrayData.ret.brid)
-if(a.proxy._fightBaseData.isDialog)then
-FightUtils:fightLog("situation fight",g.util:tableToString(a.proxy._fightBaseData.dialog))
-FightUtils:fightTagLog("L5")
-end
-FightReportCreater:insertServerData(a.teamArrayData.ret)
-FightReportCreater:insertFightBaseData(a.proxy._fightBaseData)
-a:goNextBattle()
-end
-if(not IS_SERVER)then
-a:addErrorListener()
-if(a.teamArrayData)then
-a:preLoadRes()
-local c=a:isExistHeroOnStart()
-if(c)then
-b()
-return
-end
-fightPerformWithDelay(function()
-b()
-end,1/60)
-else
-LuaAssert(a.teamArrayData,"未取到战斗队伍信息")
-end
-else
-b()
-while(a.nextServerFunc)do
-local d=a.nextServerFunc
-a.nextServerFunc=nil
-d()
-end
-end
-end
-function addErrorListener(a)
-if(g.openTest)then
-return
-end
-_G.oldErrorHandler=_G.oldErrorHandler or _G.__G__TRACKBACK__
-_G.__G__TRACKBACK__=function(b)
-_G.sendNotification=a.oldSendNotification or _G.sendNotification
-_G.__G__TRACKBACK__=_G.oldErrorHandler or _G.__G__TRACKBACK__
-a.oldSendNotification=nil
-_G.IS_SERVER=false
-_G.IS_CLIENTTEST=false
-collectgarbage("restart")
-collectgarbage("collect")
-__G__TRACKBACK__("FIGHT_ERROR:"..b)
-if(g.isDebug)then
-FightUtils:upLoadErrorBR(a.isDefFight,g.timeManager:getServerTime(),b)
-end
-end
-end
-function stop(a)
-a.fight_over=true
-a.allfight_over=true
-a.isWaitingRes=false
-a.proxy:clearData()
-a.roleArray={}
-a.militaryCounsellor={}
-a.WaitingFuncsQueu={}
-if(not IS_SERVER)then fightResManager:clearData()end
-a:setTimeScale(1)
-if(not IS_SERVER)then
-_G.__G__TRACKBACK__=_G.oldErrorHandler or _G.__G__TRACKBACK__
-end
-end
-function directToEnd(a)
-FightUtils:fightLog("user click jumpButton")
-FightUtils:fightTagLog("L6")
-a.fight_over=true
-a.WaitingFuncsQueu={}
-a.roleActionArray={}
-a.isWaitingNextStep=false
-a.allfight_over=true
-a.skillRate={}
-stopFightDelay()
-if(a.isFreezeWorld)then
-FightUtils:unFreezeWorld(a)
-end
-for b,c in pairs(a.roleArray)do
-c:setPosition(c.standPosition.x,c.standPosition.y)
-g.buffManager.removeAllBuffs(c)
-c:removeEffect()
-c:stand()
-end
-g.ballisticManager.removeAllBullet()
-if(not a.fightDataRecord)then
-local d=FightReportCreater:getReport()
-if d.rageQueue and#d.rageQueue>0 then
-d.rageQueue[#d.rageQueue].isUserJump=true
-else
-local e={}
-e.attackRoundNum=a.attackRoundNum
-e.skillIndex=a.skillIndex
-e.fireRageType=a.fireRageType
-e.isUserJump=true
-FightReportCreater:insertRageQueue(e)
-d=FightReportCreater:getReport()
-end
-d.isUserJump=true
-_G.IS_SERVER=true
-_G.IS_CLIENTTEST=true
-a.oldSendNotification=sendNotification
-_G.sendNotification=function()end
-a.proxy:clearData()
-a.proxy:decodeFightReport(d,true)
-local f=FightUtils.FightLogInfo
-local h=require("game.battle.fight.FightOperateLogic"):new()
-FightUtils.FightLogInfo=f
-_G._FIGHTLOGIC=h
-collectgarbage("stop")
-h:start()
-collectgarbage("restart")
-collectgarbage("collect")
-h:stop()
-_G._FIGHTLOGIC=a
-_G.IS_SERVER=false
-_G.IS_CLIENTTEST=false
-_G.sendNotification=a.oldSendNotification
-sendNotification(g.fightNote.FN_HEALTHCHANGE,{isEnemy=true,percent=h:updataHealthPercent(true,0)})
-sendNotification(g.fightNote.FN_HEALTHCHANGE,{isEnemy=false,percent=h:updataHealthPercent(false,0)})
-a.fightDataRecord=FightReportCreater:getReport()
-a.proxy:setLoseData(amf3 .encode(FightReportCreater:getReport()))
-end
-local i=a.fightDataRecord.heroResoultInfo[a.currentEnemyTeam]
-for j=1,#i.team1 do
-local k=i.team1[j]
-local l=a.roleArray[k.hid]
-if(l and k.curHp>0)then
-l:changeHealth(k.curHp-l.health,false,false,nil,false)
-l:changeSavePower(k.curRage-l.SkillPower)
-l:victory()
-elseif(l)then
-l:deathAction()
-end
-if(l)then
-l:removeTotalDemegeLabel()
-end
-end
-local m=0
-for n=1,#i.team2 do
-local o=i.team2[n]
-local p=a.roleArray[o.hid]
-if(p and o.curHp>0)then
-p:changeHealth(o.curHp-p.health,false,false,nil,false)
-p:changeSavePower(o.curRage-p.SkillPower)
-p.barNode:stopAllActions()
-p.barNode:setOpacity(255)
-elseif(p)then
-p:deathAction()
-m=m+1
-end
-if(p)then
-p:removeTotalDemegeLabel()
-end
-end
-if(m>1)then
-AudioEngine.playEffectByID(1000033)
-end
-sendNotification(g.fightNote.FN_UPDATANUMOFBALLET,{string=a.fightDataRecord.round.."/"..a.round_limit,string2=a.currentEnemyTeam.."/"..#a.teamArrayData.arrTeam2,round=a.fightDataRecord.round})
-local q={}
-q.type=a.fightDataRecord.appraisal
-q.lastAttackerId=a.fightDataRecord.lastAttackerId
-q.heroInfo=a.fightDataRecord.heroPercentInfo
-q.statisticalDataInfo=a.fightDataRecord.statisticalDataInfo
-q.fightReport=GameUtil:zipData(amf3 .encode({info=lang("translate_16")}))
-if(not a.rageQueue)then
-local r=FightReportCreater:getReport()
-r.isUserJump=true
-q.fightReport=GameUtil:zipData(amf3 .encode(r))
-a:saveReport()
-end
-q.brid=a.teamArrayData.ret.brid
-a.proxy:setStatisticalDataInfo(q.statisticalDataInfo)
-fightPerformWithDelay(function()
-a:setTimeScale(1)
-sendNotification(g.fightNote.FN_FIGHTOVER,q)
-end,config.end_delay/1000)
-end
-function isFightOver(a)
-if(#a.heroTable==0 or not a.teamArrayData.arrTeam2[a.currentEnemyID+1]or a.round==a.round_limit)then
-return true
-end
-a:undataTeamHeroAndEnemy()
-if(a.fightConditionInfo[1]==3)then
-if(#a.heroTable<a.fightConditionInfo[2])then
-return true
-end
-end
-if(a.fightConditionInfo[1]==4)then
-local b=0
-local c=0
-for d,e in pairs(a.heroTable)do
-b=b+e.health
-b=b+e.hp_base
-end
-if(b/c*100<a.fightConditionInfo[2]/100)then
-return true
-end
-end
-return false
-end
-function isBattleOver(a,b)
-a:undataTeamHeroAndEnemy()
-local c=b and 1 or 0
-local d={}
-local e={}
-for f,g in pairs(a.enemyTable)do
-if not g.isMilitaryCounsellor then
-table.insert(d,g)
-end
-end
-for h,i in pairs(a.heroTable)do
-if not i.isMilitaryCounsellor then
-table.insert(e,i)
-end
-end
-if(#d==0 or#e==0)then
-return true
-end
-if(a.round+c==a.round_limit+1)then
-return true
-end
-return false
-end
-function getFightResultData(a)
-local b={}
-local c={}
-local d={}
-for e,f in pairs(a.heroTable)do
-if not f.isMilitaryCounsellor then
-table.insert(c,f)
-end
-end
-for g,h in pairs(a.enemyTable)do
-if not h.isMilitaryCounsellor then
-table.insert(d,h)
-end
-end
-for i,j in pairs(a.roleArray)do
-if(#c>0 and#d==0)then
-j:victory()
-end
-j:removeTotalDemegeLabel()
-local k=j.health/j.hp_base*100
-local l=j.SkillPower/j.rage_base*100
-local m={}
-m.hp_percent=k
-m.rage_percent=l
-m.hid=j.hid
-table.insert(b,m)
-end
-local n={}
-if(#c>0 and#d==0)then
-n.type=50
-FightUtils:fightLog("战斗胜利")
-FightUtils:fightTagLog("L7")
-elseif(a.round==a.round_limit and#c>0)then
-n.type=10
-if(a.proxy._isPVP and a.teamArrayData.ret.atkTurn~=2)then
-n.type=50
-end
-FightUtils:fightLog("平局")
-FightUtils:fightTagLog("L8")
-else
-n.type=10
-FightUtils:fightLog("战斗失败")
-FightUtils:fightTagLog("L9")
-end
-if(a.fightConditionInfo[1]==1 and a.round==a.round_limit)then
-if(#d>0)then
-n.type=10
-FightUtils:fightLog("战斗条件强制失败")
-FightUtils:fightTagLog("L10")
-end
-elseif(a.fightConditionInfo[1]==2 and a.round==a.round_limit)then
-if(#c>0)then
-n.type=50
-FightUtils:fightLog("战斗条件强制胜利")
-FightUtils:fightTagLog("L11")
-end
-end
-if(a.fightConditionInfo[1]==3)then
-if(#c>=a.fightConditionInfo[2])then
-n.type=50
-else
-n.type=10
-end
-end
-if(a.fightConditionInfo[1]==4)then
-local o=0
-local p=0
-for q,r in pairs(c)do
-o=o+r.health
-o=o+r.hp_base
-end
-if(o/p*100>=a.fightConditionInfo[2]/100)then
-n.type=50
-else
-n.type=10
-end
-end
-n.heroInfo=b
-n.fightReport={info=lang("translate_17")}
-n.lastAttackerId=a.lastOurAttacker and a.lastOurAttacker.hid
-n.statisticalDataInfo=a:getStatisticalDataInfo()
-a.proxy:setStatisticalDataInfo(n.statisticalDataInfo)
-n.brid=a.teamArrayData.ret.brid
-if(not FightReportCreater.isReport or IS_SERVER)then
-local s=FightReportCreater:getReport()
-s.round=a.round
-s.appraisal=n.type
-s.lastAttackerId=a.lastOurAttacker and a.lastOurAttacker.hid
-s.heroPercentInfo=b
-s.statisticalDataInfo=n.statisticalDataInfo
-n.fightReport=s
-else
-a.statisticalDataInfo=a.fightDataRecord.statisticalDataInfo
-a.proxy:setStatisticalDataInfo(a.fightDataRecord.statisticalDataInfo)
-end
-if(not IS_SERVER)then
-n.fightReport=GameUtil:zipData(amf3 .encode(n.fightReport))
-end
-return n
-end
-function getStatisticalDataInfo(a)
-local b={allCure=0,allDamage=0,info={}}
-local c={allCure=0,allDamage=0,info={}}
-for d,e in pairs(a.statisticalDataInfo)do
-if(not e.isEnemy)then
-b.allCure=b.allCure+e.numOfCure
-b.allDamage=b.allDamage+e.numOfDamage
-table.insert(b.info,e)
-else
-c.allCure=c.allCure+e.numOfCure
-c.allDamage=c.allDamage+e.numOfDamage
-table.insert(c.info,e)
-end
-end
-return{team1=b,team2=c}
-end
-function saveReport(a)
-if not FightReportCreater.isReport then
-a.proxy:setLoseData(amf3 .encode(FightReportCreater:getReport()))
-end
-if(not g.openTest and not FightReportCreater.isReport)then
-local b=io.open(CCFileUtils:sharedFileUtils():getWritablePath().."/log.json","wb")
-if(b)then
-local c=FightReportCreater:getReport()
-local d=amf3 .encode(c)
-b:write(d or"")
-b:close()
-FightUtils:fightLog("存储战报",CCFileUtils:sharedFileUtils():getWritablePath())
-else
-FightUtils:fightLog("打开文件错误")
-end
-end
-end
-function battleEnd(a)
-local b=function()
-fightSkillManager:addAngrySkillByRageQuene(a)
-a.fireRageType=0
-a.fight_over=true
-if(a:isFightOver())then
-a.allfight_over=true
-local b=a:getFightResultData()
-if(not IS_SERVER)then
-a:saveReport()
-a:setTimeScale(1)
-sendNotification(g.fightNote.FN_FIGHTOVER,b)
-elseif(IS_SERVER)then
-end
-if(g.isDebug)then
-FightUtils:fightLog("战斗技能串",table.concat(a.skillFireInfo,"\n"))
-end
-FightUtils:fightLog("一共调用多少次随机数：",fightRandomSeed:getNum())
-return
-end
-a.currentEnemyID=a.currentEnemyID+1
-if(not IS_SERVER)then
-local c=a.proxy._fightBaseData.appearance_type and a.proxy._fightBaseData.appearance_type[a.currentEnemyTeam]
-if(c==2)then
-a:goNextBattle()
-else
-if(c==3)then
-local d=a.proxy._fightBaseData.bgPic[a.currentEnemyTeam]
-if(a.proxy._fightBaseData.bgPic[a.currentEnemyTeam+1])then
-d=a.proxy._fightBaseData.bgPic[a.currentEnemyTeam+1]
-end
-local e=g.databaseManager.battleBackgroundReader:getRowById(d)
-a:removeUnavailHero(true)
-sendNotification(g.fightNote.FN_UPDATABG,{bgInfo=e,teamAppearanceType=c})
-local f=a.teamArrayData.arrTeam2[a.currentEnemyID].arrHero
-fightResManager:addRoleResAndAudio(f,true)
-end
-FightUtils:walkToEdgeOfbattle(a,c)
-end
-else
-a:goNextBattle()
-end
-end
-for c,d in pairs(a.roleArray)do
-g.buffManager.removeAllBuffs(d)
-end
-FightReportCreater:insertFightResult(a.roleArray,a.corpseArray,a.currentHeroID,a.currentEnemyID,a.statisticalDataInfo)
-a.fireRageType=7
-if(not IS_SERVER)then
-fightSituationManager:playFightSituations(a,clone(a.dialogInfo["end_events"]),function()
-FightUtils:fightLog("situation fight,timeTag:",a.fireRageType)
-FightUtils:fightTagLog("L12",a.fireRageType)
-b()
-end)
-else
-b()
-end
-end
-function goNextBattle(a)
-FightUtils:fightLog("goNextbattle")
-FightUtils:fightTagLog("L13")
-a.round=0
-a.currentSkillPosition=0
-a.heroHealthPercentInfo={{0,0},{0,0}}
-a.currentSkillAarray={}
-a.currentTriggerMotionSkill={}
-a.triggerSkillConditionMap={}
-a.currentEnemyTeam=a.currentEnemyTeam+1
-a.isReamDirty=true
-a.curTrigerSkillHid=0
-local b=a.teamArrayData and a.teamArrayData.ret and a.teamArrayData.ret.arrSeed
-undataRandomSeed((b and b[a.currentEnemyTeam])or a.currentEnemyTeam)
-if(a.proxy._fightBaseData.fightCondition)then
-a.fightConditionInfo=a.proxy:getFightCondition()[a.currentEnemyTeam]or{}
-else
-a.fightConditionInfo={}
-end
-if(a.fightConditionInfo[1]==1 or a.fightConditionInfo[1]==2)then
-a.round_limit=a.fightConditionInfo[2]
-end
-if(not IS_SERVER)then
-a.WaitingFuncsQueu={}
-sendNotification(g.fightNote.FN_UPDATANUMOFBALLET,{string=1 .."/"..a.round_limit,string2=a.currentEnemyTeam.."/"..#a.teamArrayData.arrTeam2,round=1})
-if(a.proxy._fightBaseData.bgPic and a.proxy._fightBaseData.bgPic[a.currentEnemyTeam]and a.currentEnemyTeam>1)then
-local c=g.databaseManager.battleBackgroundReader:getRowById(a.proxy._fightBaseData.bgPic[a.currentEnemyTeam])
-local d=a.proxy._fightBaseData.appearance_type and a.proxy._fightBaseData.appearance_type[a.currentEnemyTeam-1]
-if(d==3)then
-d=1
-end
-sendNotification(g.fightNote.FN_UPDATABG,{bgInfo=c,teamAppearanceType=(d or 1)})
-end
-sendNotification(g.fightNote.FN_UPDATANUMOFSOULSTONE,{a.teamArrayData.arrTeam1[a.currentHeroID or 1],a.teamArrayData.arrTeam2[a.currentEnemyID or 1]})
-sendNotification(g.fightNote.FN_UPDATANUMOFSOULJADE,{a.teamArrayData.arrTeam1[a.currentHeroID or 1],a.teamArrayData.arrTeam2[a.currentEnemyID or 1]})
-if(a.changeOperateArray and a.changeOperateArray[a.currentEnemyTeam])then
-sendNotification(g.fightNote.FN_FORCEFIGHTTYPE,{type=a.changeOperateArray[a.currentEnemyTeam]})
-end
-sendNotification(g.fightNote.FN_REFREHEROICON,{team={}})
-local e=a.proxy._fightBaseData.dialog and a.proxy._fightBaseData.dialog[a.currentEnemyTeam]or 0
-if(e>0)then
-a.dialogInfo=fightDialogReader:getInfoById(e)
-else
-a.dialogInfo={}
-end
-a.rage_dialogIndex=1
-end
-a.currentHeroID=a.currentHeroID or 1
-a.currentEnemyID=a.currentEnemyID or 1
-if(a.currentEnemyTeam==1)then
-a:addRoles(a.currentHeroID)
-elseif((a.teamArrayData.ret.battleInfo.replaceInfo[a.currentEnemyTeam]or 0)>0)then
-a.currentHeroID=a.currentHeroID+1
-a:removeUnavailHero(false)
-a:addRoles(a.currentHeroID)
-end
-a:removeUnavailHero(true)
-a:removeUnavailHeroFromSkillQueue()
-a:addEnemyRoles(a.currentEnemyID)
-a.pvpCondition=(a.proxy._isPVP and a.autoAttack)
-FightTeamAttrManager:resetHeroAllAttrs(a,a.currentHeroID,a.currentEnemyID)
-a:resetHeroTags()
-a:undataTeamHeroAndEnemy()
-for f=1,#a.heroTable do
-FightUtils:fightLog("init hero passiveSkill and triggerMap",a.heroTable[f].hid)
-FightUtils:fightTagLog("L14",a.heroTable[f].hid)
-local h=a.heroTable[f]
-a.heroHealthPercentInfo[1][1]=a.heroHealthPercentInfo[1][1]+h.hp_base
-a.heroHealthPercentInfo[1][2]=a.heroHealthPercentInfo[1][2]+h.health
-fightSkillManager:firePassiveSkills(a,h)
-h.heroUnit:setTriggerRange(function(b)
-local c=b.trigger_target_range
-a.triggerSkillConditionMap[(b.trigger_condition or-1)]=true
-return FightTargetsSelecter:getTargets(h,c or 101,a.roleArray,a.corpseArray)
-end)
-end
-for i=1,#a.enemyTable do
-FightUtils:fightLog("init enemy passiveSkill and triggerMap",a.enemyTable[i].hid)
-FightUtils:fightTagLog("L15",a.enemyTable[i].hid)
-local j=a.enemyTable[i]
-a.heroHealthPercentInfo[2][1]=a.heroHealthPercentInfo[2][1]+j.hp_base
-a.heroHealthPercentInfo[2][2]=a.heroHealthPercentInfo[2][2]+j.health
-fightSkillManager:firePassiveSkills(a,j)
-j.heroUnit:setTriggerRange(function(b)
-local c=b.trigger_target_range
-a.triggerSkillConditionMap[(b.trigger_condition or-1)]=true
-return FightTargetsSelecter:getTargets(j,c or 101,a.roleArray,a.corpseArray)
-end)
-end
-a.maxHeroNum=0
-a.maxEnemyNum=0
-for k,l in pairs(a.roleArray)do
-if(l.isEnemy)then
-a.maxEnemyNum=a.maxEnemyNum+1
-else
-a.maxHeroNum=a.maxHeroNum+1
-end
-end
-if(not IS_SERVER)then
-local m=function()
-FightUtils:resetHeroPosition(a)
-FightUtils:Admission(a)
-local b={}
-b.team=clone(a.heroTable)
-b.callback=function()
-end
-sendNotification(g.fightNote.FN_REFREHEROICON,b)
-end
-fightSituationManager:playFightSituations(a,clone(a.dialogInfo["begin_events"]),m)
-else
-for n=1,#a.heroTable do
-fightSkillManager:sendTriggerEvent(a,g.buffConst.BUFFFIRE_ROLEADMISSION_TIME,a.heroTable[n])
-end
-for o=1,#a.enemyTable do
-fightSkillManager:sendTriggerEvent(a,g.buffConst.BUFFFIRE_ROLEADMISSION_TIME,a.enemyTable[o])
-end
-a.fight_over=false
-if(a.teamArrayData.ret.battleInfo.environmentSkill)then
-fightSkillManager:fireEnvironmentSkill(a,a.heroTable[1],a.teamArrayData.ret.battleInfo.environmentSkill)
-end
-fightSkillManager:sendTriggerEvent(a,g.buffConst.BUFFFIRE_TIME_FIGHTBEGIN,nil)
-a:fightRound()
-end
-end
-function resetHeroTags(a)
-for b,c in pairs(a.roleArray)do
-c:resetTags()
-c.fireNumOfAngerSkill=0
-c.fireNumOfNomalSkill=0
-end
-sendNotification(g.fightNote.FN_UPDATAHEROTAG)
-a.nomalSkillQueue={}
-end
-function removeUnavailHeroFromSkillQueue(a)
-for b=#a.angrySkillQueue,1,-1 do
-if(a.angrySkillQueue[b].unavail)then
-table.remove(a.angrySkillQueue,b)
-end
-end
-for c=#a.nomalSkillQueue,1,-1 do
-if(a.nomalSkillQueue[c].unavail)then
-table.remove(a.nomalSkillQueue,c)
-end
-end
-end
-function setVisibleForEnemy(a,b)
-for c,d in pairs(a.enemyTable)do
-d:setVisible(b)
-if(d.showTotalDemegeLabel)then
-d.showTotalDemegeLabel:setVisible(b)
-end
-end
-end
-function removeUnavailHero(a,b)
-if(not b)then
-for c,d in pairs(a.roleArray)do
-if(not d.isEnemy)then
-FightUtils:fightLog("remove hero",d.htid)
-g.buffManager.removeAllBuffs(d)
-d:removeEffect()
-d:weakRemove()
-d.unavail=true
-a.roleArray[c]=nil
-end
-end
-for e,f in pairs(a.corpseArray)do
-if(not f.isEnemy)then
-FightUtils:fightLog("remove hero corpse",f.htid)
-g.buffManager.removeAllBuffs(f)
-f:removeEffect()
-f:weakRemove()
-f.unavail=true
-a.corpseArray[e]=nil
-end
-end
-else
-for h,i in pairs(a.roleArray)do
-if(i.isEnemy)then
-FightUtils:fightLog("remove enemy",i.htid)
-g.buffManager.removeAllBuffs(i)
-i:removeEffect()
-i:weakRemove()
-i.unavail=true
-a.roleArray[h]=nil
-end
-end
-for j,k in pairs(a.corpseArray)do
-if(k.isEnemy)then
-FightUtils:fightLog("remove enemy corpse",k.htid)
-g.buffManager.removeAllBuffs(k)
-k:removeEffect()
-k:weakRemove()
-k.unavail=true
-a.corpseArray[j]=nil
-end
-end
-end
-end
-function AdmissionComplete(a,b)
-if(b)then
-FightUtils:fightLog("admissionComplete",b.hid,type(b.hid))
-FightUtils:fightTagLog("L16",b.hid,type(b.hid))
-end
-a.AdmissionCompleteNum=a.AdmissionCompleteNum+1
-if(a.AdmissionCompleteNum==a.AdmissionNum)then
-local c=a:updataHealthPercent(true,0)
-sendNotification(g.fightNote.FN_HEALTHCHANGE,{isEnemy=true,percent=c})
-c=a:updataHealthPercent(false,0)
-sendNotification(g.fightNote.FN_HEALTHCHANGE,{isEnemy=false,percent=c})
-a.AdmissionNum=0
-a.AdmissionCompleteNum=0
-local d=function()
-a:undataTeamHeroAndEnemy()
-for b=1,#a.heroTable do
-fightSkillManager:sendTriggerEvent(a,g.buffConst.BUFFFIRE_ROLEADMISSION_TIME,a.heroTable[b])
-end
-for c=1,#a.enemyTable do
-fightSkillManager:sendTriggerEvent(a,g.buffConst.BUFFFIRE_ROLEADMISSION_TIME,a.enemyTable[c])
-end
-a.fight_over=false
-if(a.teamArrayData.ret.battleInfo.environmentSkill)then
-fightSkillManager:fireEnvironmentSkill(a,a.heroTable[1],a.teamArrayData.ret.battleInfo.environmentSkill)
-end
-fightSkillManager:sendTriggerEvent(a,g.buffConst.BUFFFIRE_TIME_FIGHTBEGIN,nil)
-a:fightRound()
-end
-if(a.currentEnemyTeam==1 and not a.proxy._fightBaseData.hideFightEffect)then
-CCDirector:sharedDirector():getScheduler():setTimeScale(1)
-a.fightScene:showFightBeginIcon(function()
-if(a.allfight_over)then
-return
-end
-a:setTimeScale()
-d()
-end)
-else
-d()
-end
-end
-end
-function addRoles(a,b)
-local c=a.teamArrayData.arrTeam1[b].arrHero
-if(not IS_SERVER and b~=1)then
-fightResManager:addRoleResAndAudio(c,false)
-a:_addGodAnimalSkillRes(b)
-end
-for d=1,#c do
-c[d].isHero=g.heroConst.isHero(c[d].htid)
-local e=c[d].position+1
-local f=fightPoint(config.position[e][1]-win_w*0.5,config.position[e][2])
-local h=fightPoint(config.position[e][1],config.position[e][2])
-local i=FightUtils:addSingleRole(a,c[d],g.fightConst.FTT_SELF,f,h)
-end
-end
-function addEnemyRoles(a,b)
-local c=a.teamArrayData.arrTeam2[b].arrHero
-if(not IS_SERVER)then
-local d=a.proxy._fightBaseData.appearance_type and a.proxy._fightBaseData.appearance_type[a.currentEnemyTeam]
-if(d~=3)then
-fightResManager:addRoleResAndAudio(c,true)
-end
-end
-for e=1,#c do
-c[e].isHero=g.heroConst.isHero(c[e].htid)
-local f=c[e].position+1
-local h=fightPoint(-config.position[f][1]+win_w*1.5,config.position[f][2])
-FightUtils:addSingleRole(a,c[e],g.fightConst.FTT_ENEMY,h,h-fightPoint(win_w*0.5,0))
-end
-end
-function createSingleRole(a,b,c)
-b.isHero=g.heroConst.isHero(b.htid)
-local d=b.position+1
-local e=nil
-if(not c)then
-local f=fightPoint(config.position[d][1]-win_w*0.5,config.position[d][2])
-local h=fightPoint(config.position[d][1],config.position[d][2])
-e=FightUtils:addSingleRole(a,b,g.fightConst.FTT_SELF,f,h)
-else
-local i=fightPoint(-config.position[d][1]+win_w*1.5,config.position[d][2])
-e=FightUtils:addSingleRole(a,b,g.fightConst.FTT_ENEMY,i,i-fightPoint(win_w*0.5,0))
-end
-return e
-end
-function undataTeamHeroAndEnemy(a)
-if(not a.isReamDirty)then
-return
-end
-a.heroTable={}
-a.enemyTable={}
-a.hasGildTable={}
-a.hasGildTable[1]={}
-a.hasGildTable[2]={}
-a.heroNum=0
-a.enemyNum=0
-for b,c in pairs(a.roleArray)do
-if(c.isEnemy)then
-if not c.isMilitaryCounsellor then
-a.enemyNum=a.enemyNum+1
-end
-if c.maxGildedEnergy>0 then
-table.insert(a.hasGildTable[2],c)
-end
-table.insert(a.enemyTable,c)
-else
-if not c.isMilitaryCounsellor then
-a.heroNum=a.heroNum+1
-end
-if c.maxGildedEnergy>0 then
-table.insert(a.hasGildTable[1],c)
-end
-table.insert(a.heroTable,c)
-end
-end
-table.sort(a.heroTable,function(a,b)return a.position<b.position end)
-table.sort(a.enemyTable,function(a,b)return a.position<b.position end)
-a.isReamDirty=false
-end
-function getHeroByID(a,b,c)return a.roleArray[b]or a.corpseArray[b]end
-function getheroByPosition(a,b,c)
-for d,e in pairs(a.roleArray)do
-if(e.position==b and e.isEnemy==c)then
-return e
-end
-end
-for f,g in pairs(a.corpseArray)do
-if(g.position==b and g.isEnemy==c)then
-return g
-end
-end
-return nil
-end
-function getMilitaryCounsellor(a)
-local b={}
-local c=0
-for d,e in pairs(a.militaryCounsellor)do
-table.insert(b,e)
-c=c+1
-end
-return b
-end
-function updataRoundData(a)
-local b={}
-for c,d in pairs(a.roleArray)do
-local e={}
-e.hid=d.hid
-e.curHp=d.health
-table.insert(b,e)
-end
-return b
-end
-function _checkGodAnimalSkill(a,b,c)
-if(a.round~=0 and a:isBattleOver(false))then
-a:battleEnd()
-return
-end
-a._beautySkillManager:checkBeautySkill(a,b,function()
-a._schemeSkillManager:checkSchemeSkill(a,b,function()
-a._militarySkillManager:checkMilitarySkill(a,b,function()
-a._topAnimalManager:checkTopAnimalSkill(a,b,function()
-a._godAnimalSkillManager:checkGodAnimalSkill(a,b,c)
-end)
-end)
-end)
-end)
-end
-function beforAllAttackRound(a)
-local b=a:getNextSkillFromArray()
-if(b)then
-FightUtils:fightLog("fire triggerSkill:befor all attack round")
-FightUtils:fightTagLog("L17")
-a:sentSkill(b[1],b[2],function()a:beforAllAttackRound()end)
-return
-else
-a:goNextRound()
-end
-end
-function fightRound(a)
-a:checkCollec()
-if(a.round~=0 and a:isBattleOver(true))then
-a:battleEnd()
-return
-end
-a._godAnimalSkillManager:nextFightRound()
-a._topAnimalManager:nextFightRound()
-local b=a:getNextSkillFromArray()
-if(b)then
-FightUtils:fightLog("fire triggerSkill:fightRound")
-FightUtils:fightTagLog("L17")
-a:sentSkill(b[1],b[2],function()a:fightRound()end)
-return
-end
-local c=function()
-a:beforAllAttackRound()
-end
-local d=function()
-if(a.round>0 and a.round<11 and a.proxy._fightBaseData.isNeedRoundData)then
-local b=a:updataRoundData()
-FightReportCreater:insertRoundData(b)
-end
-fightSkillManager:addAngrySkillByRageQuene(a)
-a.fireRageType=0
-FightUtils:fightLog("fightRound,timeTag:",a.fireRageType)
-a:undataTeamHeroAndEnemy()
-a:resetHeroTrigerCurRound()
-a.round=a.round+1
-sendNotification(g.fightNote.FN_UPDATANUMOFBALLET,{string=a.round.."/"..a.round_limit,round=a.round})
-if a.proxy._fightBaseData.jumpRound and(a.round>a.proxy._fightBaseData.jumpRound)then
-a.proxy._fightBaseData.isJumpRound=true
-sendNotification(g.fightNote.FN_JUMP_ROUND)
-end
-local d=math.max(#a.heroTable,#a.enemyTable)
-local e=0
-local f=a.heroTable
-local h=a.enemyTable
-if(a.teamArrayData.ret.atkTurn==2)then
-local i=f
-f=h
-h=i
-end
-for j=1,d do
-if(f[j]and f[j].realCom_atk)then
-local k=f[j]
-table.insert(a.nomalSkillQueue,k)
-e=e+1
-k.attackIndex=e
-k.numOfAngerSkill=k.record.rage_skill_limit or 1
-end
-if(h[j]and h[j].realCom_atk)then
-local l=h[j]
-table.insert(a.nomalSkillQueue,l)
-e=e+1
-l.attackIndex=e
-l.numOfAngerSkill=l.record.rage_skill_limit or 1
-end
-end
-a.currentSkillRole=nil
-a.currentSkillPosition=0
-fightSkillManager:sendTriggerEvent(a,g.buffConst.BUFFFIRE_BEFORALLATTACKROUND_TIME,nil)
-fightSkillManager.fireTeam=nil
-a:_checkGodAnimalSkill(g.buffConst.BUFFFIRE_BEFORALLATTACKROUND_TIME,c)
-end
-local e=function()
-if(a.allfight_over)then
-return
-end
-local b=a.proxy._fightBaseData.showHero[a.currentEnemyTeam]
-if not b then
-d()
-return
-end
-local c=b[1]or 0
-local e=b[2]and a:getheroByPosition(b[2],true)
-if(a.round==0 and c>0 and e)then
-local f=e:getBodyPositionByType(0,true)
-sendNotification(g.fightNote.FN_SHOWBOSSINFO,{c,d,f})
-else
-d()
-end
-end
-a.fireRageType=1
-if(not IS_SERVER)then
-fightSituationManager:roundDialogFunc(a,e)
-else
-d()
-end
-end
-function addAngrySkillToQueue(a,b)
-local c={}
-c.atk=b.hid
-c.attackRoundNum=a.attackRoundNum
-c.skillIndex=a.skillIndex
-c.fireRageType=a.fireRageType
-b.isWaiting=true
-b.angrySkillInfo=c
-FightReportCreater:insertRageQueue(c)
-table.insert(a.angrySkillQueue,b)
-if(not b.isFakeShowFireEffect)then
-b:changeRageEffectType(true)
-sendNotification(g.fightNote.FN_UNDATAROLEEFFECT,b)
-end
-FightUtils:fightLog("insertAngrySkillToQueue",b.hid,a.attackRoundNum,a.skillIndex,a.fireRageType)
-FightUtils:fightTagLog("L18",b.hid,a.attackRoundNum,a.skillIndex,a.fireRageType)
-end
-function removeFromAngrySkillToQueue(a)
-for b=#a.angrySkillQueue,1,-1 do
-local c=a.angrySkillQueue[b]
-if(not a:checkBuffStates(c,c.realAngry_atk)or c.SkillPower<100)then
-sendNotification(g.fightNote.FN_BEGINCOOLDOWN,{c.hid})
-c.isWaiting=false
-c:changeRageEffectType(false)
-table.remove(a.angrySkillQueue,b)
-end
-end
-if(a.pvpCondition and not IS_SERVER)then
-for d,e in pairs(a.roleArray)do
-local f=e
-if(not a:checkBuffStates(f,f.realAngry_atk)or f.SkillPower<100)then
-sendNotification(g.fightNote.FN_BEGINCOOLDOWN,{f.hid})
-f:changeRageEffectType(false)
-f.isFakeShowFireEffect=false
-end
-end
-end
-end
-function getNextSkillRole(a,b)
-local c=nil
-if(#a.angrySkillQueue>0)then
-c=a.angrySkillQueue[1]
-if(not b)then
-table.remove(a.angrySkillQueue,1)
-c.prepareSkill=c.realAngry_atk
-end
-end
-if(#a.nomalSkillQueue>0 and c==nil)then
-c=a.nomalSkillQueue[1]
-if(not b)then
-table.remove(a.nomalSkillQueue,1)
-c.prepareSkill=c.realCom_atk
-end
-end
-return c
-end
-function reSortnomalSkillQueue(a,b)
-if(#a.nomalSkillQueue<2 or a.nomalSkillQueue[1].isEnemy==a.nomalSkillQueue[2].isEnemy or a.nomalSkillQueue[1].isEnemy==b)then
-return
-end
-local c=math.modf(#a.nomalSkillQueue/2)
-for d=1,c do
-if(a.nomalSkillQueue[2*d-1].isEnemy~=a.nomalSkillQueue[2*d].isEnemy)then
-local e=a.nomalSkillQueue[2*d-1]
-a.nomalSkillQueue[2*d-1]=a.nomalSkillQueue[2*d]
-a.nomalSkillQueue[2*d]=e
-local f=a.nomalSkillQueue[2*d-1].attackIndex
-a.nomalSkillQueue[2*d-1].attackIndex=a.nomalSkillQueue[2*d].attackIndex
-a.nomalSkillQueue[2*d].attackIndex=e.attackIndex
-else
-break
-end
-end
-end
-function getSkillDialogID(a,b,c,d)
-if(not a.dialogInfo or not a.dialogInfo[d])then
-return nil
-end
-for e,f in pairs(a.dialogInfo[d])do
-local g=a:getHeroByID(f[1])
-if(g==b and f[2]==c.record.type)then
-local h=f[2]==1 and b.fireNumOfAngerSkill or b.fireNumOfNomalSkill
-if(h==f[3])then
-local i=clone(f)
-table.remove(i,1)
-table.remove(i,1)
-table.remove(i,1)
-return i
-end
-end
-end
-return nil
-end
-function attackRound(a)
-if(a:isBattleOver())then
-a:battleEnd()
-return
-end
-FightUtils:fightLog("attackRound,timeTag:",a.fireRageType)
-FightUtils:fightTagLog("L19",a.fireRageType)
-local b=function()
-a.attackRoundNum=a.attackRoundNum+1
-a.isAttacking=false
-if a.triggerBeforeSkillRole then
-a.currentSkillRole=a.triggerBeforeSkillRole
-a.triggerBeforeSkillRole=nil
-else
-a.currentSkillRole=a:getNextSkillRole()
-end
-if(a.currentSkillRole)then
-FightUtils:fightLog("attackRound hero",a.currentSkillRole.hid)
-FightUtils:fightTagLog("L20",a.currentSkillRole.hid)
-if(a.currentSkillRole.prepareSkill==a.currentSkillRole.realCom_atk)then
-a.currentSkillPosition=a.currentSkillRole.attackIndex
-end
-if(a.currentSkillRole:isDeath()or not a:checkBuffStates(a.currentSkillRole,a.currentSkillRole.prepareSkill)or(a.currentSkillRole.prepareSkill==a.currentSkillRole.realAngry_atk and a.currentSkillRole.SkillPower<100))then
-if(a.currentSkillRole.prepareSkill==a.currentSkillRole.realAngry_atk)then
-sendNotification(g.fightNote.FN_BEGINCOOLDOWN,{a.currentSkillRole.hid})
-if a.currentSkillRole.angrySkillInfo and a.currentSkillRole:isDeath()then
-FightReportCreater:deleteRageQueue(a.currentSkillRole.angrySkillInfo,true)
-a.currentSkillRole.angrySkillInfo=nil
-end
-a.currentSkillRole.isWaiting=false
-end
-if(a.currentSkillRole.prepareSkill==a.currentSkillRole.realCom_atk)then
-a:undataTeamHeroAndEnemy()
-g.buffManager.undateRoundNum(a.heroTable,a.round,a.currentSkillPosition)
-g.buffManager.undateRoundNum(a.enemyTable,a.round,a.currentSkillPosition)
-if(a.currentSkillRole:isDeath())then
-a:reSortnomalSkillQueue(a.currentSkillRole.isEnemy)
-end
-end
-a.currentSkillRole:changeRageEffectType(false)
-a.currentSkillRole.isFireFail=true
-FightUtils:fightLog("attackRound fail,goNext")
-FightUtils:fightTagLog("L21")
-a.skillIndex=a.skillIndex+1
-FightUtils:fightLog("skillIndex",a.skillIndex)
-FightUtils:fightTagLog("L100",a.skillIndex)
-if(a.currentSkillRole.prepareSkill==a.currentSkillRole.realAngry_atk
-or a.currentSkillRole.prepareSkill==a.currentSkillRole.realCom_atk)then
-a.currentSkillRole.isWaiting=false
-a:goNextRound()
-else
-a:attackRound()
-end
-return
-end
-if(a.currentSkillRole.prepareSkill==a.currentSkillRole.realAngry_atk)then
-a.currentSkillRole.numOfAngerSkill=a.currentSkillRole.numOfAngerSkill-1
-a.currentSkillRole.fireNumOfAngerSkill=a.currentSkillRole.fireNumOfAngerSkill+1
-else
-a.currentSkillRole.fireNumOfNomalSkill=a.currentSkillRole.fireNumOfNomalSkill+1
-end
-a.isAttacking=true
-a.currentSkillRole.isFireFail=false
-local b=a:getSkillDialogID(a.currentSkillRole,a.currentSkillRole.prepareSkill,"pre_skill_events")
-a.fireRageType=4
-if(b and(not IS_SERVER))then
-fightSituationManager:playFightSituations(a,clone(b),function()
-fightSkillManager:addAngrySkillByRageQuene(a)
-a.fireRageType=0
-FightUtils:fightLog("befor skill dialog,timeTag:",a.fireRageType)
-a:sentSkill(a.currentSkillRole,a.currentSkillRole.prepareSkill)
-end)
-else
-fightSkillManager:addAngrySkillByRageQuene(a)
-a.fireRageType=0
-a:sentSkill(a.currentSkillRole,a.currentSkillRole.prepareSkill)
-end
-else
-fightSkillManager:sendTriggerEvent(a,g.buffConst.BUFFFIRE_ALLATTACKROUND_TIME,nil)
-g.buffManager.undateBuffCount(a.previousSkillRole,g.buffConst.BUFFFCOUNTTYPE_ROUND)
-a:_checkGodAnimalSkill(g.buffConst.BUFFFIRE_ALLATTACKROUND_TIME,function()a:fightRound()end)
-end
-end
-local c=function()
-if a._isNeedCheckGodAnimalSkill then
-a._topAnimalManager:checkTriggerAllAngerInRoundSkill(a,function()
-a._godAnimalSkillManager:checkTriggerAllAngerInRoundSkill(a,function()
-b()
-end)
-end)
-a._isNeedCheckGodAnimalSkill=false
-else
-b()
-end
-end
-local d=function()
-a.fireRageType=3
-if(IS_SERVER)then
-fightSkillManager:addAngrySkillByRageQuene(a)
-a.fireRageType=0
-c()
-else
-fightSituationManager:rageDialogFunc(a,function()
-fightSkillManager:addAngrySkillByRageQuene(a)
-a.fireRageType=0
-FightUtils:fightLog("rageDialogFunc,timeTag:",a.fireRageType)
-c()
-end)
-end
-end
-a.previousSkillRole=a.currentSkillRole
-if(a.previousSkillRole)then
-a.previousSkillRole.isWaiting=false
-fightSkillManager:sendTriggerEvent(a,g.buffConst.BUFFFIRE_ATTCKROUND_TIME,a.currentSkillRole)
-if(a.currentSkillRole.prepareSkill==a.currentSkillRole.realCom_atk)then
-if a.currentSkillRole.isFireFail~=true then
-fightSkillManager:sendTriggerEvent(a,g.buffConst.BUFFFIRE_NORMALATTCKROUND_TIME,a.currentSkillRole)
-end
-else
-if a.currentSkillRole.isFireFail~=true then
-fightSkillManager:sendTriggerEvent(a,g.buffConst.BUFFFIRE_ANGERSKILLROUND_TIME,a.currentSkillRole)
-end
-end
-if(not a.currentSkillRole.isFireFail)then
-if(a.currentSkillRole.prepareSkill.record.channel==1 or a.currentSkillRole.prepareSkill.record.channel==2)then
-g.buffManager.undateBuffCount(a.currentSkillRole,g.buffConst.BUFFFCOUNTTYPE_ATTACK)
-end
-end
-local e=function()
-a.fireRageType=6
-if(not IS_SERVER)then
-local b=a:getSkillDialogID(a.currentSkillRole,a.currentSkillRole.prepareSkill,"after_skill_events")
-if(b)then
-fightSituationManager:playFightSituations(a,clone(b),function()
-fightSkillManager:addAngrySkillByRageQuene(a)
-a.fireRageType=0
-FightUtils:fightLog("after skill dialog,timeTag:",a.fireRageType)
-d()
-end)
-else
-d()
-end
-else
-fightSkillManager:addAngrySkillByRageQuene(a)
-a.fireRageType=0
-d()
-end
-end
-local f=a:getNextSkillFromArray()
-if(f)then
-a.triggerBeforeSkillRole=a:getNextSkillRole()
-FightUtils:fightLog("fire triggerSkill:attackRound")
-FightUtils:fightTagLog("L22")
-a:sentSkill(f[1],f[2],e)
-else
-e()
-end
-else
-d()
-end
-end
-function goNextRound(a)
-FightUtils:fightLog("goNextRound")
-local b=function()
-a._isNeedCheckGodAnimalSkill=#a.angrySkillQueue==0
-a:attackRound()
-end
-local c=function()
-local c=a.nomalSkillQueue[1]
-if(c)then
-a:undataTeamHeroAndEnemy()
-local d=c.attackIndex-1
-g.buffManager.undateRoundNum(a.heroTable,a.round,d)
-g.buffManager.undateRoundNum(a.enemyTable,a.round,d)
-end
-FightUtils:fightLog("addAngrySkill")
-fightSkillManager:addAngrySkill(a)
-a.fireRageType=0
-b()
-end
-a.fireRageType=2
-if(not IS_SERVER)then
-if(a.currentSkillRole and a.roleArray[a.currentSkillRole.hid]and not a.currentSkillRole:isDeath())then
-local d=function()
-a.currentSkillRole:walk(a.currentSkillRole.attkMoveSpeed,a.currentSkillRole.standPosition,function()
-a.currentSkillRole:stand()
-a.currentSkillRole:updataZOrder()
-table.insert(a.WaitingFuncsQueu,{c})
-FightUtils:checkIsSkillNeedCompleteHurt(a)
-end,nil,nil,true)
-end
-if(a.roleActionArray[a.currentSkillRole.hid])then
-table.insert(a.WaitingFuncsQueu,{d})
-FightUtils:checkIsSkillNeedCompleteHurt(a)
-else
-d()
-end
-else
-table.insert(a.WaitingFuncsQueu,{c})
-FightUtils:checkIsSkillNeedCompleteHurt(a)
-end
-else
-c()
-end
-end
-function getSkillData(a,b,c,d)
-local e={}
-for f=1,#c do
-a.currentTarget=c[f]
-c[f].attacker=b
-b.target=c[f]
-fightSkillManager:addBuff(a.round,a.currentSkillPosition,d.pre_add_buffers,b,b,d)
-fightSkillManager:beforeBuffsEvents(a,b,c[f],d)
-local h=0
-local i=0
-if d.record["channel"]==1 or d.record["channel"]==2 then
-h,i=a:addDamageFinalAttr(b.heroUnit,c[f].heroUnit)
-end
-local j=UnitCalculator:determineAttack(b.heroUnit,c[f].heroUnit,d,a.proxy._isPVP,#c)
-if d.record["channel"]==1 or d.record["channel"]==2 then
-a:reduceDamageFinalAttr(b.heroUnit,c[f].heroUnit,h,i)
-end
-FightUtils:fightTagLog("L23",b.hid,c[f].hid,j.damage,j.cure_value,j.attackerPower,j.targetPower,j.killPower)
-if(j.targetPower and d.record.is_special_atk and f~=1)then
-j.targetPower=0
-end
-j.targetPower=(j.targetPower~=0 and j.targetPower*(c[f].angryFactor or 1)or nil)
-FightReportCreater:createSkillData(e,j,b,c[f],d)
-fightSkillManager:sendTriggerEvent(a,g.buffConst.BUFFFIRE_EACHDAMAGE_TIME,b,b,c[f])
-c[f].attacker=nil
-b.target=nil
-c[f].angryFactor=nil
-end
-a.currentTarget=nil
-sendNotification(g.fightNote.FN_REFREHESKILLPOWER)
-if(g.isDebug)then
-local k=g.util:tableToString(e,true)
-FightUtils:fightLog("UnitCalculator:",k)
-end
-return e
-end
-function addChildSkills(a,b,c)
-FightUtils:fightLog("addChildSkills",#c.child_skills)
-FightUtils:fightTagLog("L24",#c.child_skills)
-for d=1,#c.child_skills do
-local e=true
-local f=c.child_skills[d]
-if f and
-f.record.child_trigger_condition and
-f.record.child_trigger_condition~=0 and
-f.record.child_trigger_condition_lua and
-f.record.child_trigger_condition_lua~=""
-then
-e=a:checkChildSkillsAvailibel(b,f)
-end
-if e and f and f.record and f.record.is_childskill_judge then
-e=f:getChildSkillSuccess()
-end
-if e then
-local g=c.child_skills[d]
-table.insert(a.currentSkillAarray,{b,g})
-end
-end
-end
-function checkChildSkillsAvailibel(a,b,c)
-local d=b:getAttrs()
-local e,f,g,h,i=a.roleArray,a.corpseArray,a.currentHeroID,a.currentEnemyID,a.statisticalDataInfo
-if c.record.child_trigger_condition and c.record.child_trigger_condition~=0 and c.record.child_trigger_condition_lua then
-local j="function fun(skill,hero,roleArray,corpseArray,currentHeroID,currentEnemyID,statisticalDataInfo) local data = true %s return data end return fun"
-j=string.format(j,c.record.child_trigger_condition_lua)
-local k=loadstring(j)()
-return k(c,d,e,f,g,h,i)
-end
-end
-function getNextSkillFromArray(a)
-local b=#a.currentTriggerMotionSkill
-for c=1,b do
-table.insert(a.currentSkillAarray,table.remove(a.currentTriggerMotionSkill,1))
-end
-local d=table.remove(a.currentSkillAarray,1)
-while(d~=nil and d[1]:isDeath()and not d[2].record.is_dead_spell)do
-d=table.remove(a.currentSkillAarray,1)
-end
-if(d)then
-FightUtils:fightLog("getNextSkillFromArray",d[2].record.id,#d[2].pre_add_buffers,#d[2].final_add_buffers)
-FightUtils:fightTagLog("L25",d[2].record.id,#d[2].pre_add_buffers,#d[2].final_add_buffers)
-end
-return d
-end
-function getDeathSkillFromArray(a)
-local b=#a.currentTriggerMotionSkill
-for c=1,b do
-table.insert(a.currentSkillAarray,table.remove(a.currentTriggerMotionSkill,1))
-end
-local d=#a.currentSkillAarray
-for e=d,1,-1 do
-local f=a.currentSkillAarray[e]
-if(not f[2].record.is_dead_spell)then
-table.remove(a.currentSkillAarray,e)
-end
-end
-return a.currentSkillAarray[1]
-end
-function sentSkill(a,b,c,d,e)
-if(a:isBattleOver()and not a:getDeathSkillFromArray()and not c.record.is_dead_spell)then
-if(not IS_SERVER and a.currentSkillRole and not a.currentSkillRole:isDeath())then
-a.currentSkillRole:walk(a.currentSkillRole.attkMoveSpeed,a.currentSkillRole.standPosition,function()
-a.currentSkillRole:stand()
-a.currentSkillRole:updataZOrder()
-a:battleEnd()
-end)
-return
-end
-a:battleEnd()
-return
-end
-a.skillNeedCompleteHurtCountTable={}
-a.roleActionArray={}
-if(c==b.realAngry_atk)then
-sendNotification(g.fightNote.FN_BEGINCOOLDOWN,{b.hid})
-end
-a.lastSkill=c
-a.lastAttacker=b
-if(not b.isEnemy)then
-a.lastOurAttacker=b
-end
-local f=a:checkBuffStates(b,c)
-local h,i=FightTargetsSelecter:getTargets(b,(c.target_id or c.record.target_id),a.roleArray,a.corpseArray,c)
-if(#h>0 and f)then
-if(fightSkillManager:isAddChild(c))then
-a:addChildSkills(b,c)
-end
-if c.record.type==1 or c.record.type==2 then
-b.numOfHurt=#h
-end
-c.skillData=a:getSkillData(b,h,c)
-if(c==b.realAngry_atk)then
-local j=b.realAngry_atk.record.rage_cost
-if b["rage_cost"]and b["rage_cost"]<j then
-j=b["rage_cost"]
-end
-b:changeRageEffectType(false)
-b:changeSavePower(-1*j)
-sendNotification(g.fightNote.FN_REFREHESKILLPOWER)
-a:resetHeroTrigerCurSkill(b)
-elseif(c==b.realCom_atk)then
-a:resetHeroTrigerCurSkill(b)
-end
-if(not IS_SERVER)then
-a.skillNeedCompleteHurtCountTable[c]=#c.skillData.arrReaction*(#c.record.phase_coef>0 and#c.record.phase_coef or 1)
-if(#c.record.phase_coef>0)then
-local k=table.concat({c.record.id,"mult_Phase_Skill",a.skillNeedCompleteHurtCountTable[c],#c.record.phase_coef}," ")
-FightUtils:fightLog(k)
-FightUtils:fightTagLog("L26",k)
-end
-else
-a.skillNeedCompleteHurtCountTable[c]=#c.skillData.arrReaction
-end
-if(not IS_SERVER or IS_CLIENTTEST)then
-local l=table.concat({"**hero fire skill**:","heroID:",b.hid,"skillID:",c.record.id,"skillType:",(c.record.type or 0),"heroName:",(b.record.motion_id or""),(c.record.motion_id or lang("translate_18")),"effectNum:",#c.record.EFFECT+#c.record.PROCESS}," ")
-FightUtils:fightLog(l)
-FightUtils:fightTagLog("L27",l)
-if(g.isDebug)then
-table.insert(a.skillFireInfo,l)
-end
-end
-a.fireRageType=5
-if(c.record.motion_id)then
-LuaAssert(g.fightConst.armatureAction[c.record.motion_id],"技能动作ID不合法:"..c.record.motion_id)
-end
-if(not IS_SERVER and(g.fightConst.armatureAction[c.record.motion_id]or#c.record.EFFECT+#c.record.PROCESS>0))then
-if(a.lastAttacker~=a.currentSkillRole or d)then
-b.WaitingFunc=function()
-if(b:isDeath())then
-FightUtils:checkIsSkillNeedCompleteHurt(a)
-return
-end
-b:walk(b.attkMoveSpeed,b.standPosition,function()
-b:stand()
-b:updataZOrder()
-FightUtils:checkIsSkillNeedCompleteHurt(a)
-end)
-end
-end
-FightUtils:sentMotionSkill(a,c)
-else
-FightUtils:endAttck(a,c,1)
-end
-end
-local m=function()
-if(a.isFreezeWorld)then
-FightUtils:unFreezeWorld(a)
-end
-end
-local n=function()
-if(c==b.realAngry_atk)then
-b.isWaiting=false
-end
-fightSkillManager:addAngrySkillByRageQuene(a)
-a.fireRageType=0
-FightUtils:fightLog("try getNextSkill,timeTag:",a.fireRageType)
-FightUtils:fightTagLog("L28")
-a.skillIndex=a.skillIndex+1
-FightUtils:fightTagLog("L100",a.skillIndex)
-FightUtils:fightLog("skillIndex",a.skillIndex)
-local f=a:getNextSkillFromArray()
-FightUtils:fightLog("try getNextSkill over")
-FightUtils:fightTagLog("L29")
-if(f)then
-FightUtils:fightLog("fire nextSkill")
-FightUtils:fightTagLog("L30")
-if(not IS_SERVER)then
-table.insert(a.WaitingFuncsQueu,{function()
-m()
-a:sentSkill(f[1],f[2],d,e)
-end})
-FightUtils:checkIsSkillNeedCompleteHurt(a)
-else
-a:sentSkill(f[1],f[2],d,e)
-end
-else
-if(d)then
-if(not IS_SERVER)then
-table.insert(a.WaitingFuncsQueu,{function()
-m()
-d(e)
-end})
-FightUtils:checkIsSkillNeedCompleteHurt(a)
-else
-d(e)
-end
-else
-FightUtils:fightLog("no skill goNextRound")
-FightUtils:fightTagLog("L31")
-m()
-a:goNextRound()
-end
-end
-end
-if(not IS_SERVER)then
-local o=function()
-table.insert(a.WaitingFuncsQueu,{n,true})
-FightUtils:checkIsSkillNeedCompleteHurt(a)
-end
-if(c.record.type==3 and c.record.name and f)then
-local p={}
-p.isEnemy=b.isEnemy
-p.type=1
-p.skillName=c.record.name
-p.htid=b.htid
-p.bingfu_tid=b.bingfu_tid
-p.isBingFuSkill=c["is_bingfu_skill"]
-b:addChildSkillName(p)
-fightPerformWithDelay(o,1)
-else
-o()
-end
-else
-a.nextServerFunc=n
-end
-end
-function heroBeAttcked(a,b,c,d,e)
-if(not a.skillNeedCompleteHurtCountTable[d]and g.openTest)then
-return
-end
-if(not IS_SERVER and not b.currentHurtNum)then
-b:removeTotalDemegeLabel()
-end
-local f=andBit(c.reType,1)==0 and true or false
-if(f)then
-b:showDeclareCharacter("dodge")
-FightUtils:heroBeAttckedComplete(a,d,function()fightSkillManager:handleFinalBuffer(a,d)end)
-return
-end
-local h=andBit(c.reType,8)==8 and true or false
-if(h)then
-b:showDeclareCharacter("immune")
-FightUtils:heroBeAttckedComplete(a,d,function()fightSkillManager:handleFinalBuffer(a,d)end)
-return
-end
-if(not IS_SERVER)then
-if(isAllowByEffectType(g.fightConst.effectType_hit)and not g.isLoadRes and not b.isPetDefend)then
-FightUtils:addHitEffect(a,b,d,e)
-end
-if(d.record.hit_sound)then
-if d.record.hunshi_display then
-if(d.record.hit_sound and not b.hasPlaySoulStone)then
-b.hasPlaySoulStone=true
-AudioEngine.playEffectByID(d.record.hit_sound)
-end
-else
-AudioEngine.playEffectByID(d.record.hit_sound)
-end
-end
-local i=andBit(c.reType,2)==2 and true or false
-if(i)then
-local j=g.databaseManager.effectReader:getRowById(359)
-b:addEffect(j)
-end
-local k=a:getHeroByID(d.skillData.atk)
-if(not b:checkBuffStates("is_freezing")and not i and k~=b and not b.isPetDefend)then
-FightUtils:beAttackAction(a,b,d,e)
-end
-end
-if(a.corpseArray[b.hid])then
-b:revive()
-fightSkillManager:firePassiveSkills(a,b)
-end
-b.currentHurtNum=b.currentHurtNum or(#d.record.phase_coef>0 and#d.record.phase_coef or 1)
-b.currentHurtNum=b.currentHurtNum-1
-b.currentHurtNum=b.currentHurtNum>0 and b.currentHurtNum or nil
-local l=not b.currentHurtNum
-b.isLastHurtNum=l
-FightUtils:damageCalculate(a,b,d,c,e)
-if(not IS_SERVER)then
-if(l)then
-b.hasPlaySoulStone=nil
-if b:isDeath()then
-else
-fightSkillManager:removeBuff(b,d)
-end
-end
-else
-if not b:isDeath()then
-fightSkillManager:removeBuff(b,d)
-end
-end
-FightUtils:fightLog("英雄伤害结算完成",b.hid,d.id)
-FightUtils:heroBeAttckedComplete(a,d,function()fightSkillManager:handleFinalBuffer(a,d)end)
-end
-function checkBuffStates(a,b,c)
-if(c==b.realAngry_atk)then
-local d=b:checkBuffStates("is_ban_rage_atk")
-return not d
-elseif(c==b.realCom_atk)then
-local e=b:checkBuffStates("is_ban_com_atk")
-return not e
-elseif(c.record.type==3)then
-if(c.record.is_oppose_debuff)then
-return true
-end
-local f=b:checkBuffStates("is_ban_trig_atk")
-return not f
-end
-return true
-end
-function updataHealthPercent(a,b,c)
-local d=b and 2 or 1
-c=c or 0
-local e=a.heroHealthPercentInfo[d]
-e[2]=e[2]+c
-return e[2]/e[1]*100,{e[1],e[2]}
-end
-function setTimeScale(a,b,c)
-a.timeScale=b or a.timeScale
-if not IS_SERVER then
-local d=g.databaseManager.currentConfigReader:getQuickenMultipleMax()
-local e=(d-1)/g.databaseManager.currentConfigReader:getQuickenGearNum()
-local f=g.localDataManager:getNumber(g.pid..g.noteConst.NOTE_TIME_SCALE)or 0
-f=f<=0 and(1+e)or f
-local h=CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN)
-if not h then
-f=0
-end
-if(c==2)then
-a.timeScaleForce=false
-end
-if(a.timeScaleForce)then
-return
-end
-if(c==1)then
-a.timeScaleForce=true
-CCDirector:sharedDirector():getScheduler():setTimeScale(f+1)
-return
-end
-CCDirector:sharedDirector():getScheduler():setTimeScale(f+a.timeScale)
-end
-end
-function regBattleGuide(a,b)
-a._battleGuideManager=b
-if a._battleGuideManager then
-a.autoAttack=false
-a:setTimeScale(1)
-end
-end
-function addDamageFinalAttr(a,b,c)
-local d=b:getAbilityType()
-local e=c:getAbilityType()
-local f=nil
-if d==1 then
-f=7
-elseif d==2 then
-f=8
-end
-local g=0
-if f then
-if b:getAttr(f)>c:getAttr(f)then
-local h=b:getAbilityAttrs()
-if h and h[51]then
-g=g+h[51]
-end
-end
-end
-local i=nil
-if e==1 then
-i=7
-elseif e==2 then
-i=8
-end
-local j=0
-if i then
-if c:getAttr(i)>b:getAttr(i)then
-local k=c:getAbilityAttrs()
-if k and k[52]then
-j=j+k[52]
-end
-end
-end
-b:changeAttr(51,g)
-c:changeAttr(52,j)
-return g,j
-end
-function reduceDamageFinalAttr(a,b,c,d,e)b:changeAttr(51,-1*d)c:changeAttr(52,-1*e)end
-function getSkillRateByTeamId(a,b)
-if b and a.skillRate and a.skillRate[b..""]then
-return a.skillRate[b..""]
-end
-return 10000
-end
-function checkCollec(a)
-local b=false
-if IS_SERVER then
-if a.round>1 then
-b=true
-end
-end
-if b and not IS_CLIENTTEST then
-local c=collectgarbage("count")
-if c/1024>=300 then
-collectgarbage("collect")
-local d=collectgarbage("count")
-end
-end
-end
-function resetHeroTrigerCurSkill(a,b)
-local c=b.hid
-if a.curTrigerSkillHid==c then
-return
-end
-a.curTrigerSkillHid=c
-if#a.hasGildTable[1]>0 then
-for d=1,#a.hasGildTable[1]do
-a.hasGildTable[1][d].hasTrigergildCurSkill=false
-end
-end
-if#a.hasGildTable[2]>0 then
-for e=1,#a.hasGildTable[2]do
-a.hasGildTable[2][e].hasTrigergildCurSkill=false
-end
-end
-end
-function resetHeroTrigerCurRound(a)
-a.curTrigerSkillHid=0
-if#a.hasGildTable[1]>0 then
-for b=1,#a.hasGildTable[1]do
-a.hasGildTable[1][b].hasTrigergildCurSkill=false
-end
-end
-if#a.hasGildTable[2]>0 then
-for c=1,#a.hasGildTable[2]do
-a.hasGildTable[2][c].hasTrigergildCurSkill=false
-end
-end
-end end end,true)
+_R("game/battle/fight/FightOperateLogic",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)FightProxy=require("game.battle.fight.FightProxy")FightRole=require("game.battle.fight.FightRole")
+RandomSeed=require("lib.RandomSeed")UnitCalculator=require("game.battle.unit.UnitCalculator"):ins()config=g.databaseManager.battleConfigReader:getInfoById(1)
+fightSkillManager=require("game.battle.fight.fightManager.FightSkillManager"):ins()GodAnimalSkillManager=require("game.battle.fight.fightManager.GodAnimalSkillManager")
+BeautySkillManager=require("game.battle.fight.fightManager.BeautySkillManager")SchemeSkillManager=require("game.battle.fight.fightManager.SchemeSkillManager")
+TopAnimalManager=require("game.battle.fight.fightManager.TopAnimalManager")MilitarySkillManager=require("game.battle.fight.fightManager.MilitarySkillManager")
+FightTeamAttrManager=require("game.battle.fight.fightManager.FightTeamAttrManager"):ins()if(not IS_SERVER)then
+fightDialogReader=g.databaseManager.fightDialogReader fightResManager=require("game.battle.fight.fightManager.FightResManager"):ins()
+fightSituationManager=require("game.battle.fight.fightManager.FightSituationManager"):ins()end local win_w=g.config.fixSize.width
+local win_h=g.config.fixSize.height local function undataRandomSeed(seed)_G.fightRandomSeed=RandomSeed:new()
+fightRandomSeed:setSeed(seed)FightUtils:fightLog("随机数种子",seed)FightUtils:fightTagLog("L2",seed)end
+function ctor(self)self.WaitingFuncsQueu={}self.roleArray={}self.corpseArray={}self.militaryCounsellor={}
+self.skillFireInfo={}self.roleActionArray={}self.currentEnemyTeam=0 self.skillIndex=0 self.attackRoundNum=0
+self.fireRageType=0 self.isOperateLogic=true self.autoAttack=true self.fight_over=true g.isEnvironmentSkill=false
+self._godAnimalSkillManager=GodAnimalSkillManager:new()self._beautySkillManager=BeautySkillManager:new()
+self._schemeSkillManager=SchemeSkillManager:new()self._topAnimalManager=TopAnimalManager:new()self._militarySkillManager=MilitarySkillManager:new()
+fightSkillManager:initData()self.angrySkillQueue={}self.nomalSkillQueue={}self.statisticalDataInfo={}g.buffManager.setOperateType(true)
+self.proxy=FightProxy:ins()if not FightUtils or not FightReportCreater then require("game.battle.fight.FightConfig")
+end FightUtils:clearData()FightReportCreater:clearData()if(not IS_SERVER)then self.isWaitingRes=false
+self:setTimeScale(1)fightResManager:initData()fightSituationManager:initData()g.ballisticManager.clearData()
+self.stepDebugTag=self.proxy:getFightTestState()self.changeOperateArray=self.proxy:getFightOperateType()
+self.autoAttack=false end end
+function preLoadRes(self)if(self.proxy._fightBaseData.bgPic and self.proxy._fightBaseData.bgPic[1])then
+local bgData=g.databaseManager.battleBackgroundReader:getRowById(self.proxy._fightBaseData.bgPic[1])
+sendNotification(g.fightNote.FN_UPDATABG,{bgInfo=bgData,teamAppearanceType=1})end local extraMonsterArray={}
+for k,v in pairs(self.teamArrayData.extraMonster)do table.insert(extraMonsterArray,v)end local temp=(#extraMonsterArray>0)and fightResManager:addRoleResAndAudio(extraMonsterArray,nil,true)
+local teamArray=self.teamArrayData.arrTeam1[1].arrHero fightResManager:addRoleResAndAudio(teamArray,false)
+self:_addGodAnimalSkillRes(1)self:_addBeautySkillRes(1)self:_addSchemeSkillRes(1)self:_addTopAnimalSkillRes(1)
+self:_addMilitarySkillRes(1)end
+function _addGodAnimalSkillRes(self,key)local skills={}local temp=self.teamArrayData.arrTeam1[key]["arrGodAnimalSkill"]or{}
+for _,arrSkill in pairs(temp)do for _,skill in ipairs(arrSkill)do table.insert(skills,skill)end end local temp=self.teamArrayData.arrTeam2[key]["arrGodAnimalSkill"]or{}
+for _,arrSkill in pairs(temp)do for _,skill in ipairs(arrSkill)do table.insert(skills,skill)end end
+fightResManager:addGodAnimalSkillRes(skills)end
+function _addTopAnimalSkillRes(self,key)local skills={}local temp=self.teamArrayData.arrTeam1[key]["arrTopAnimalSkill"]or{}
+for _,arrSkill in pairs(temp)do for _,skill in ipairs(arrSkill)do table.insert(skills,skill)end end local temp=self.teamArrayData.arrTeam2[key]["arrTopAnimalSkill"]or{}
+for _,arrSkill in pairs(temp)do for _,skill in ipairs(arrSkill)do table.insert(skills,skill)end end
+fightResManager:addTopAnimalSkillRes(skills)end
+function _addBeautySkillRes(self,key)local skills={}local temp=self.teamArrayData.arrTeam1[key]["beautySkill"]or{}
+for _,skill in ipairs(temp)do table.insert(skills,skill)end local temp=self.teamArrayData.arrTeam2[key]["beautySkill"]or{}
+for _,skill in ipairs(temp)do table.insert(skills,skill)end fightResManager:addBeautySkillRes(skills)end
+function _addSchemeSkillRes(self,key)local skills={}local temp=self.teamArrayData.arrTeam1[key]["schemeSkill"]or{}
+for _,skill in pairs(temp)do table.insert(skills,skill)end local temp=self.teamArrayData.arrTeam2[key]["schemeSkill"]or{}
+for _,skill in pairs(temp)do table.insert(skills,skill)end fightResManager:addSchemeSkillRes(skills)end
+function _addMilitarySkillRes(self,key)local skills={}local temp=self.teamArrayData.arrTeam1[key]["militarySkill"]or{}
+for _,skill in pairs(temp)do table.insert(skills,skill)end local temp=self.teamArrayData.arrTeam2[key]["militarySkill"]or{}
+for _,skill in pairs(temp)do table.insert(skills,skill)end fightResManager:addMilitarySkillRes(skills)end
+function isExistHeroOnStart(self)if(#self.proxy._fightBaseData.appearance_type>0)then return true end
+local heroArray=self.teamArrayData.arrTeam1[1].arrHero local enemyArray=self.teamArrayData.arrTeam2[1].arrHero
+local roleArray={heroArray,enemyArray}for i=1,#roleArray do for j=1,#roleArray[i]do local hero=roleArray[i][j]
+if(hero.record.appearance==0 or not hero.record.appearance_speed)then return true end end end return false
+end function start(self)self.teamArrayData=self.proxy:getFightData()self.fightDataRecord=self.proxy:getFightDataRecord()
+self.rageQueue=self.proxy:getAttackerQuene()self.skillRate=self.proxy:getSkillRate()self.round_limit=config.round_limit
+if(self.rageQueue)then FightUtils:fightLog("exist rageQueue")FightReportCreater.isReport=true self.autoAttack=true
+end local function startFight()LuaAssert(self.teamArrayData.ret.brid,"get brid fail")FightUtils:setFightLogKeyById(self.teamArrayData.ret.brid)
+FightUtils:fightLog("brid:",self.teamArrayData.ret.brid)FightUtils:fightTagLog("L4",self.teamArrayData.ret.brid)
+if(self.proxy._fightBaseData.isDialog)then FightUtils:fightLog("situation fight",g.util:tableToString(self.proxy._fightBaseData.dialog))
+FightUtils:fightTagLog("L5")end FightReportCreater:insertServerData(self.teamArrayData.ret)
+FightReportCreater:insertFightBaseData(self.proxy._fightBaseData)self:goNextBattle()end if(not IS_SERVER)then
+self:addErrorListener()if(self.teamArrayData)then self:preLoadRes()local isNoDelay=self:isExistHeroOnStart()
+if(isNoDelay)then startFight()return end fightPerformWithDelay(function()startFight()end,1/60)else
+LuaAssert(self.teamArrayData,"未取到战斗队伍信息")end else startFight()while(self.nextServerFunc)do local func=self.nextServerFunc
+self.nextServerFunc=nil func()end end end
+function addErrorListener(self)if(g.openTest)then return end _G.oldErrorHandler=_G.oldErrorHandler or _G.__G__TRACKBACK__
+_G.__G__TRACKBACK__=function(msg)_G.sendNotification=self.oldSendNotification or _G.sendNotification _G.__G__TRACKBACK__=_G.oldErrorHandler or _G.__G__TRACKBACK__
+self.oldSendNotification=nil _G.IS_SERVER=false _G.IS_CLIENTTEST=false collectgarbage("restart")
+collectgarbage("collect")__G__TRACKBACK__("FIGHT_ERROR:"..msg)if(g.isDebug)then FightUtils:upLoadErrorBR(self.isDefFight,g.timeManager:getServerTime(),msg)
+end end end function stop(self)self.fight_over=true self.allfight_over=true self.isWaitingRes=false self.proxy:clearData()
+self.roleArray={}self.militaryCounsellor={}self.WaitingFuncsQueu={}if(not IS_SERVER)then fightResManager:clearData()end
+self:setTimeScale(1)if(not IS_SERVER)then _G.__G__TRACKBACK__=_G.oldErrorHandler or _G.__G__TRACKBACK__
+end end function directToEnd(self)FightUtils:fightLog("user click jumpButton")FightUtils:fightTagLog("L6")
+self.fight_over=true self.WaitingFuncsQueu={}self.roleActionArray={}self.isWaitingNextStep=false self.allfight_over=true
+self.skillRate={}stopFightDelay()if(self.isFreezeWorld)then FightUtils:unFreezeWorld(self)end for k,v in pairs(self.roleArray)do
+v:setPosition(v.standPosition.x,v.standPosition.y)g.buffManager.removeAllBuffs(v)v:removeEffect()v:stand()
+end g.ballisticManager.removeAllBullet()if(not self.fightDataRecord)then local fightReport=FightReportCreater:getReport()
+if fightReport.rageQueue and#fightReport.rageQueue>0 then fightReport.rageQueue[#fightReport.rageQueue].isUserJump=true
+else local skillInfo={}skillInfo.attackRoundNum=self.attackRoundNum skillInfo.skillIndex=self.skillIndex
+skillInfo.fireRageType=self.fireRageType skillInfo.isUserJump=true FightReportCreater:insertRageQueue(skillInfo)
+fightReport=FightReportCreater:getReport()end fightReport.isUserJump=true _G.IS_SERVER=true _G.IS_CLIENTTEST=true
+self.oldSendNotification=sendNotification _G.sendNotification=function()end self.proxy:clearData()self.proxy:decodeFightReport(fightReport,true)
+local oldLog=FightUtils.FightLogInfo local fightlogic=require("game.battle.fight.FightOperateLogic"):new()
+FightUtils.FightLogInfo=oldLog _G._FIGHTLOGIC=fightlogic collectgarbage("stop")fightlogic:start()
+collectgarbage("restart")collectgarbage("collect")fightlogic:stop()_G._FIGHTLOGIC=self _G.IS_SERVER=false
+_G.IS_CLIENTTEST=false _G.sendNotification=self.oldSendNotification sendNotification(g.fightNote.FN_HEALTHCHANGE,{isEnemy=true,percent=fightlogic:updataHealthPercent(true,0)})
+sendNotification(g.fightNote.FN_HEALTHCHANGE,{isEnemy=false,percent=fightlogic:updataHealthPercent(false,0)})
+self.fightDataRecord=FightReportCreater:getReport()self.proxy:setLoseData(amf3 .encode(FightReportCreater:getReport()))
+end local heroResoultInfo=self.fightDataRecord.heroResoultInfo[self.currentEnemyTeam]for i=1,#heroResoultInfo.team1 do
+local heroInfo=heroResoultInfo.team1[i]local hero=self.roleArray[heroInfo.hid]if(hero and heroInfo.curHp>0)then
+hero:changeHealth(heroInfo.curHp-hero.health,false,false,nil,false)hero:changeSavePower(heroInfo.curRage-hero.SkillPower)
+hero:victory()elseif(hero)then hero:deathAction()end if(hero)then hero:removeTotalDemegeLabel()end end
+local deathNum=0 for i=1,#heroResoultInfo.team2 do local heroInfo=heroResoultInfo.team2[i]local hero=self.roleArray[heroInfo.hid]
+if(hero and heroInfo.curHp>0)then hero:changeHealth(heroInfo.curHp-hero.health,false,false,nil,false)hero:changeSavePower(heroInfo.curRage-hero.SkillPower)
+hero.barNode:stopAllActions()hero.barNode:setOpacity(255)elseif(hero)then hero:deathAction()deathNum=deathNum+1
+end if(hero)then hero:removeTotalDemegeLabel()end end if(deathNum>1)then AudioEngine.playEffectByID(1000033)
+end sendNotification(g.fightNote.FN_UPDATANUMOFBALLET,{string=self.fightDataRecord.round.."/"..self.round_limit,string2=self.currentEnemyTeam.."/"..#self.teamArrayData.arrTeam2,round=self.fightDataRecord.round})
+local data={}data.type=self.fightDataRecord.appraisal data.lastAttackerId=self.fightDataRecord.lastAttackerId
+data.heroInfo=self.fightDataRecord.heroPercentInfo data.statisticalDataInfo=self.fightDataRecord.statisticalDataInfo
+data.fightReport=GameUtil:zipData(amf3 .encode({info=lang("translate_16")}))if(not self.rageQueue)then
+local fightReport=FightReportCreater:getReport()fightReport.isUserJump=true data.fightReport=GameUtil:zipData(amf3 .encode(fightReport))
+self:saveReport()end data.brid=self.teamArrayData.ret.brid self.proxy:setStatisticalDataInfo(data.statisticalDataInfo)
+fightPerformWithDelay(function()self:setTimeScale(1)sendNotification(g.fightNote.FN_FIGHTOVER,data)end,config.end_delay/1000)
+end function isFightOver(self)if(#self.heroTable==0 or not self.teamArrayData.arrTeam2[self.currentEnemyID+1]or self.round==self.round_limit)then
+return true end self:undataTeamHeroAndEnemy()if(self.fightConditionInfo[1]==3)then if(#self.heroTable<self.fightConditionInfo[2])then
+return true end end if(self.fightConditionInfo[1]==4)then local currentHP=0 local allHP=0 for k,v in pairs(self.heroTable)do
+currentHP=currentHP+v.health currentHP=currentHP+v.hp_base end if(currentHP/allHP*100<self.fightConditionInfo[2]/100)then
+return true end end return false end
+function isBattleOver(self,isNewRound)self:undataTeamHeroAndEnemy()local diff=isNewRound and 1 or 0 local realEnemyTable={}
+local realHeroTable={}for k,v in pairs(self.enemyTable)do if not v.isMilitaryCounsellor then table.insert(realEnemyTable,v)
+end end for k,v in pairs(self.heroTable)do if not v.isMilitaryCounsellor then table.insert(realHeroTable,v)
+end end if(#realEnemyTable==0 or#realHeroTable==0)then return true end if(self.round+diff==self.round_limit+1)then
+return true end return false end
+function getFightResultData(self)local heroInfo={}local realHero={}local realEnemy={}for k,v in pairs(self.heroTable)do
+if not v.isMilitaryCounsellor then table.insert(realHero,v)end end for k,v in pairs(self.enemyTable)do if not v.isMilitaryCounsellor then
+table.insert(realEnemy,v)end end for k,v in pairs(self.roleArray)do if(#realHero>0 and#realEnemy==0)then
+v:victory()end v:removeTotalDemegeLabel()local hp_percent=v.health/v.hp_base*100 local rage_percent=v.SkillPower/v.rage_base*100
+local info={}info.hp_percent=hp_percent info.rage_percent=rage_percent info.hid=v.hid table.insert(heroInfo,info)
+end local data={}if(#realHero>0 and#realEnemy==0)then data.type=50 FightUtils:fightLog("战斗胜利")FightUtils:fightTagLog("L7")
+elseif(self.round==self.round_limit and#realHero>0)then data.type=10 if(self.proxy._isPVP and self.teamArrayData.ret.atkTurn~=2)then
+data.type=50 end FightUtils:fightLog("平局")FightUtils:fightTagLog("L8")else data.type=10 FightUtils:fightLog("战斗失败")
+FightUtils:fightTagLog("L9")end if(self.fightConditionInfo[1]==1 and self.round==self.round_limit)then if(#realEnemy>0)then
+data.type=10 FightUtils:fightLog("战斗条件强制失败")FightUtils:fightTagLog("L10")end elseif(self.fightConditionInfo[1]==2 and self.round==self.round_limit)then
+if(#realHero>0)then data.type=50 FightUtils:fightLog("战斗条件强制胜利")FightUtils:fightTagLog("L11")end end if(self.fightConditionInfo[1]==3)then
+if(#realHero>=self.fightConditionInfo[2])then data.type=50 else data.type=10 end end if(self.fightConditionInfo[1]==4)then
+local currentHP=0 local allHP=0 for k,v in pairs(realHero)do currentHP=currentHP+v.health currentHP=currentHP+v.hp_base
+end if(currentHP/allHP*100>=self.fightConditionInfo[2]/100)then data.type=50 else data.type=10 end end
+data.heroInfo=heroInfo data.fightReport={info=lang("translate_17")}data.lastAttackerId=self.lastOurAttacker and self.lastOurAttacker.hid
+data.statisticalDataInfo=self:getStatisticalDataInfo()self.proxy:setStatisticalDataInfo(data.statisticalDataInfo)
+data.brid=self.teamArrayData.ret.brid if(not FightReportCreater.isReport or IS_SERVER)then local fightReport=FightReportCreater:getReport()
+fightReport.round=self.round fightReport.appraisal=data.type fightReport.lastAttackerId=self.lastOurAttacker and self.lastOurAttacker.hid
+fightReport.heroPercentInfo=heroInfo fightReport.statisticalDataInfo=data.statisticalDataInfo data.fightReport=fightReport
+else self.statisticalDataInfo=self.fightDataRecord.statisticalDataInfo self.proxy:setStatisticalDataInfo(self.fightDataRecord.statisticalDataInfo)
+end if(not IS_SERVER)then data.fightReport=GameUtil:zipData(amf3 .encode(data.fightReport))end return data
+end function getStatisticalDataInfo(self)local team1={allCure=0,allDamage=0,info={}}local team2={allCure=0,allDamage=0,info={}}
+for k,v in pairs(self.statisticalDataInfo)do if(not v.isEnemy)then team1 .allCure=team1 .allCure+v.numOfCure
+team1 .allDamage=team1 .allDamage+v.numOfDamage table.insert(team1 .info,v)else team2 .allCure=team2 .allCure+v.numOfCure
+team2 .allDamage=team2 .allDamage+v.numOfDamage table.insert(team2 .info,v)end end return{team1=team1,team2=team2}
+end function saveReport(self)if not FightReportCreater.isReport then self.proxy:setLoseData(amf3 .encode(FightReportCreater:getReport()))
+end if(not g.openTest and not FightReportCreater.isReport)then local file=io.open(CCFileUtils:sharedFileUtils():getWritablePath().."/log.json","wb")
+if(file)then local fightReport=FightReportCreater:getReport()local fightamf3Data=amf3 .encode(fightReport)
+file:write(fightamf3Data or"")file:close()FightUtils:fightLog("存储战报",CCFileUtils:sharedFileUtils():getWritablePath())
+else FightUtils:fightLog("打开文件错误")end end end
+function battleEnd(self)local delayFunc=function()fightSkillManager:addAngrySkillByRageQuene(self)self.fireRageType=0
+self.fight_over=true if(self:isFightOver())then self.allfight_over=true local data=self:getFightResultData()
+if(not IS_SERVER)then self:saveReport()self:setTimeScale(1)sendNotification(g.fightNote.FN_FIGHTOVER,data)
+elseif(IS_SERVER)then end if(g.isDebug)then FightUtils:fightLog("战斗技能串",table.concat(self.skillFireInfo,"\n"))
+end FightUtils:fightLog("一共调用多少次随机数：",fightRandomSeed:getNum())return end self.currentEnemyID=self.currentEnemyID+1
+if(not IS_SERVER)then local teamAppearanceType=self.proxy._fightBaseData.appearance_type and self.proxy._fightBaseData.appearance_type[self.currentEnemyTeam]
+if(teamAppearanceType==2)then self:goNextBattle()else if(teamAppearanceType==3)then local picData=self.proxy._fightBaseData.bgPic[self.currentEnemyTeam]
+if(self.proxy._fightBaseData.bgPic[self.currentEnemyTeam+1])then picData=self.proxy._fightBaseData.bgPic[self.currentEnemyTeam+1]
+end local bgData=g.databaseManager.battleBackgroundReader:getRowById(picData)self:removeUnavailHero(true)
+sendNotification(g.fightNote.FN_UPDATABG,{bgInfo=bgData,teamAppearanceType=teamAppearanceType})local teamArray=self.teamArrayData.arrTeam2[self.currentEnemyID].arrHero
+fightResManager:addRoleResAndAudio(teamArray,true)end FightUtils:walkToEdgeOfbattle(self,teamAppearanceType)
+end else self:goNextBattle()end end for k,v in pairs(self.roleArray)do g.buffManager.removeAllBuffs(v)end
+FightReportCreater:insertFightResult(self.roleArray,self.corpseArray,self.currentHeroID,self.currentEnemyID,self.statisticalDataInfo)
+self.fireRageType=7 if(not IS_SERVER)then fightSituationManager:playFightSituations(self,clone(self.dialogInfo["end_events"]),function()
+FightUtils:fightLog("situation fight,timeTag:",self.fireRageType)FightUtils:fightTagLog("L12",self.fireRageType)
+delayFunc()end)else delayFunc()end end
+function goNextBattle(self)FightUtils:fightLog("goNextbattle")FightUtils:fightTagLog("L13")self.round=0
+self.currentSkillPosition=0 self.heroHealthPercentInfo={{0,0},{0,0}}self.currentSkillAarray={}self.currentTriggerMotionSkill={}
+self.triggerSkillConditionMap={}self.currentEnemyTeam=self.currentEnemyTeam+1 self.isReamDirty=true self.curTrigerSkillHid=0
+local _arrSeed=self.teamArrayData and self.teamArrayData.ret and self.teamArrayData.ret.arrSeed
+undataRandomSeed((_arrSeed and _arrSeed[self.currentEnemyTeam])or self.currentEnemyTeam)if(self.proxy._fightBaseData.fightCondition)then
+self.fightConditionInfo=self.proxy:getFightCondition()[self.currentEnemyTeam]or{}else self.fightConditionInfo={}
+end if(self.fightConditionInfo[1]==1 or self.fightConditionInfo[1]==2)then self.round_limit=self.fightConditionInfo[2]
+end if(not IS_SERVER)then self.WaitingFuncsQueu={}sendNotification(g.fightNote.FN_UPDATANUMOFBALLET,{string=1 .."/"..self.round_limit,string2=self.currentEnemyTeam.."/"..#self.teamArrayData.arrTeam2,round=1})
+if(self.proxy._fightBaseData.bgPic and self.proxy._fightBaseData.bgPic[self.currentEnemyTeam]and self.currentEnemyTeam>1)then
+local bgData=g.databaseManager.battleBackgroundReader:getRowById(self.proxy._fightBaseData.bgPic[self.currentEnemyTeam])
+local teamAppearanceType=self.proxy._fightBaseData.appearance_type and self.proxy._fightBaseData.appearance_type[self.currentEnemyTeam-1]
+if(teamAppearanceType==3)then teamAppearanceType=1 end sendNotification(g.fightNote.FN_UPDATABG,{bgInfo=bgData,teamAppearanceType=(teamAppearanceType or 1)})
+end sendNotification(g.fightNote.FN_UPDATANUMOFSOULSTONE,{self.teamArrayData.arrTeam1[self.currentHeroID or 1],self.teamArrayData.arrTeam2[self.currentEnemyID or 1]})
+sendNotification(g.fightNote.FN_UPDATANUMOFSOULJADE,{self.teamArrayData.arrTeam1[self.currentHeroID or 1],self.teamArrayData.arrTeam2[self.currentEnemyID or 1]})
+if(self.changeOperateArray and self.changeOperateArray[self.currentEnemyTeam])then sendNotification(g.fightNote.FN_FORCEFIGHTTYPE,{type=self.changeOperateArray[self.currentEnemyTeam]})
+end sendNotification(g.fightNote.FN_REFREHEROICON,{team={}})local dialogID=self.proxy._fightBaseData.dialog and self.proxy._fightBaseData.dialog[self.currentEnemyTeam]or 0
+if(dialogID>0)then self.dialogInfo=fightDialogReader:getInfoById(dialogID)else self.dialogInfo={}end self.rage_dialogIndex=1
+end self.currentHeroID=self.currentHeroID or 1 self.currentEnemyID=self.currentEnemyID or 1 if(self.currentEnemyTeam==1)then
+self:addRoles(self.currentHeroID)elseif((self.teamArrayData.ret.battleInfo.replaceInfo[self.currentEnemyTeam]or 0)>0)then
+self.currentHeroID=self.currentHeroID+1 self:removeUnavailHero(false)self:addRoles(self.currentHeroID)end
+self:removeUnavailHero(true)self:removeUnavailHeroFromSkillQueue()self:addEnemyRoles(self.currentEnemyID)
+self.pvpCondition=(self.proxy._isPVP and self.autoAttack)FightTeamAttrManager:resetHeroAllAttrs(self,self.currentHeroID,self.currentEnemyID)
+self:resetHeroTags()self:undataTeamHeroAndEnemy()for i=1,#self.heroTable do FightUtils:fightLog("init hero passiveSkill and triggerMap",self.heroTable[i].hid)
+FightUtils:fightTagLog("L14",self.heroTable[i].hid)local hero=self.heroTable[i]self.heroHealthPercentInfo[1][1]=self.heroHealthPercentInfo[1][1]+hero.hp_base
+self.heroHealthPercentInfo[1][2]=self.heroHealthPercentInfo[1][2]+hero.health fightSkillManager:firePassiveSkills(self,hero)
+hero.heroUnit:setTriggerRange(function(record)local rangeID=record.trigger_target_range self.triggerSkillConditionMap[(record.trigger_condition or-1)]=true
+return FightTargetsSelecter:getTargets(hero,rangeID or 101,self.roleArray,self.corpseArray)end)end for i=1,#self.enemyTable do
+FightUtils:fightLog("init enemy passiveSkill and triggerMap",self.enemyTable[i].hid)FightUtils:fightTagLog("L15",self.enemyTable[i].hid)
+local hero=self.enemyTable[i]self.heroHealthPercentInfo[2][1]=self.heroHealthPercentInfo[2][1]+hero.hp_base
+self.heroHealthPercentInfo[2][2]=self.heroHealthPercentInfo[2][2]+hero.health fightSkillManager:firePassiveSkills(self,hero)
+hero.heroUnit:setTriggerRange(function(record)local rangeID=record.trigger_target_range self.triggerSkillConditionMap[(record.trigger_condition or-1)]=true
+return FightTargetsSelecter:getTargets(hero,rangeID or 101,self.roleArray,self.corpseArray)end)end self.maxHeroNum=0
+self.maxEnemyNum=0 for k,v in pairs(self.roleArray)do if(v.isEnemy)then self.maxEnemyNum=self.maxEnemyNum+1
+else self.maxHeroNum=self.maxHeroNum+1 end end if(not IS_SERVER)then local delayFunc=function()FightUtils:resetHeroPosition(self)
+FightUtils:Admission(self)local heroDataInfo={}heroDataInfo.team=clone(self.heroTable)heroDataInfo.callback=function()
+end sendNotification(g.fightNote.FN_REFREHEROICON,heroDataInfo)end fightSituationManager:playFightSituations(self,clone(self.dialogInfo["begin_events"]),delayFunc)
+else for i=1,#self.heroTable do fightSkillManager:sendTriggerEvent(self,g.buffConst.BUFFFIRE_ROLEADMISSION_TIME,self.heroTable[i])
+end for i=1,#self.enemyTable do fightSkillManager:sendTriggerEvent(self,g.buffConst.BUFFFIRE_ROLEADMISSION_TIME,self.enemyTable[i])
+end self.fight_over=false if(self.teamArrayData.ret.battleInfo.environmentSkill)then fightSkillManager:fireEnvironmentSkill(self,self.heroTable[1],self.teamArrayData.ret.battleInfo.environmentSkill)
+end fightSkillManager:sendTriggerEvent(self,g.buffConst.BUFFFIRE_TIME_FIGHTBEGIN,nil)self:fightRound()end
+end function resetHeroTags(self)for k,v in pairs(self.roleArray)do v:resetTags()v.fireNumOfAngerSkill=0 v.fireNumOfNomalSkill=0
+end sendNotification(g.fightNote.FN_UPDATAHEROTAG)self.nomalSkillQueue={}end
+function removeUnavailHeroFromSkillQueue(self)for i=#self.angrySkillQueue,1,-1 do if(self.angrySkillQueue[i].unavail)then
+table.remove(self.angrySkillQueue,i)end end for i=#self.nomalSkillQueue,1,-1 do if(self.nomalSkillQueue[i].unavail)then
+table.remove(self.nomalSkillQueue,i)end end end
+function setVisibleForEnemy(self,isVisible)for k,v in pairs(self.enemyTable)do v:setVisible(isVisible)if(v.showTotalDemegeLabel)then
+v.showTotalDemegeLabel:setVisible(isVisible)end end end
+function removeUnavailHero(self,isEnemy)if(not isEnemy)then for k,v in pairs(self.roleArray)do if(not v.isEnemy)then
+FightUtils:fightLog("remove hero",v.htid)g.buffManager.removeAllBuffs(v)v:removeEffect()v:weakRemove()v.unavail=true
+self.roleArray[k]=nil end end for k,v in pairs(self.corpseArray)do if(not v.isEnemy)then FightUtils:fightLog("remove hero corpse",v.htid)
+g.buffManager.removeAllBuffs(v)v:removeEffect()v:weakRemove()v.unavail=true self.corpseArray[k]=nil end
+end else for k,v in pairs(self.roleArray)do if(v.isEnemy)then FightUtils:fightLog("remove enemy",v.htid)g.buffManager.removeAllBuffs(v)
+v:removeEffect()v:weakRemove()v.unavail=true self.roleArray[k]=nil end end for k,v in pairs(self.corpseArray)do
+if(v.isEnemy)then FightUtils:fightLog("remove enemy corpse",v.htid)g.buffManager.removeAllBuffs(v)v:removeEffect()
+v:weakRemove()v.unavail=true self.corpseArray[k]=nil end end end end
+function AdmissionComplete(self,hero)if(hero)then FightUtils:fightLog("admissionComplete",hero.hid,type(hero.hid))
+FightUtils:fightTagLog("L16",hero.hid,type(hero.hid))end self.AdmissionCompleteNum=self.AdmissionCompleteNum+1
+if(self.AdmissionCompleteNum==self.AdmissionNum)then local percent=self:updataHealthPercent(true,0)
+sendNotification(g.fightNote.FN_HEALTHCHANGE,{isEnemy=true,percent=percent})percent=self:updataHealthPercent(false,0)
+sendNotification(g.fightNote.FN_HEALTHCHANGE,{isEnemy=false,percent=percent})self.AdmissionNum=0 self.AdmissionCompleteNum=0
+local delayFunc=function()self:undataTeamHeroAndEnemy()for i=1,#self.heroTable do fightSkillManager:sendTriggerEvent(self,g.buffConst.BUFFFIRE_ROLEADMISSION_TIME,self.heroTable[i])
+end for i=1,#self.enemyTable do fightSkillManager:sendTriggerEvent(self,g.buffConst.BUFFFIRE_ROLEADMISSION_TIME,self.enemyTable[i])
+end self.fight_over=false if(self.teamArrayData.ret.battleInfo.environmentSkill)then fightSkillManager:fireEnvironmentSkill(self,self.heroTable[1],self.teamArrayData.ret.battleInfo.environmentSkill)
+end fightSkillManager:sendTriggerEvent(self,g.buffConst.BUFFFIRE_TIME_FIGHTBEGIN,nil)self:fightRound()end
+if(self.currentEnemyTeam==1 and not self.proxy._fightBaseData.hideFightEffect)then CCDirector:sharedDirector():getScheduler():setTimeScale(1)
+self.fightScene:showFightBeginIcon(function()if(self.allfight_over)then return end self:setTimeScale()
+delayFunc()end)else delayFunc()end end end local _BATTLE_SLOT_TO_GRID={[0]=6,[1]=7,[2]=8,[3]=11,[4]=12,[5]=13}
+local _BATTLE_GRID_SLOTS={6,7,8,11,12,13}local function _resolveBattleGridIndex(self,heroData,isEnemy)
+local rawPos=tonumber(heroData and heroData.position)or 0 if not(heroData and heroData.isMilitaryCounsellor)and _BATTLE_SLOT_TO_GRID[rawPos]then
+rawPos=_BATTLE_SLOT_TO_GRID[rawPos]end local idx=rawPos+1 if not(heroData and heroData.isMilitaryCounsellor)and self and self.roleArray and config and config.position and config.position[idx]then
+local targetTeam=isEnemy and g.fightConst.FTT_ENEMY or g.fightConst.FTT_SELF local function _isOccupied(gridIdx)
+local cp=config.position[gridIdx]if not cp then return true end local sx=isEnemy and(-cp[1]+win_w)or cp[1]
+local sy=cp[2]for _,r in pairs(self.roleArray)do if r and r.teamId==targetTeam and r.standPosition and not r.isDead then
+if math.abs(r.standPosition.x-sx)<15 and math.abs(r.standPosition.y-sy)<15 then return true end end end
+return false end if _isOccupied(idx)then for _,gSlot in ipairs(_BATTLE_GRID_SLOTS)do if not _isOccupied(gSlot+1)then
+return gSlot+1 end end end end return idx end
+function addRoles(self,key)local teamArray=self.teamArrayData.arrTeam1[key].arrHero if(not IS_SERVER and key~=1)then
+fightResManager:addRoleResAndAudio(teamArray,false)self:_addGodAnimalSkillRes(key)end for i=1,#teamArray do
+teamArray[i].isHero=g.heroConst.isHero(teamArray[i].htid)local postionIndex=_resolveBattleGridIndex(self,teamArray[i],false)
+local po=fightPoint(config.position[postionIndex][1]-win_w*0.5,config.position[postionIndex][2])local po2=fightPoint(config.position[postionIndex][1],config.position[postionIndex][2])
+local hero=FightUtils:addSingleRole(self,teamArray[i],g.fightConst.FTT_SELF,po,po2)end end
+function addEnemyRoles(self,key)local teamArray=self.teamArrayData.arrTeam2[key].arrHero if(not IS_SERVER)then
+local teamAppearanceType=self.proxy._fightBaseData.appearance_type and self.proxy._fightBaseData.appearance_type[self.currentEnemyTeam]
+if(teamAppearanceType~=3)then fightResManager:addRoleResAndAudio(teamArray,true)end end for i=1,#teamArray do
+teamArray[i].isHero=g.heroConst.isHero(teamArray[i].htid)local postionIndex=_resolveBattleGridIndex(self,teamArray[i],true)
+local po=fightPoint(-config.position[postionIndex][1]+win_w*1.5,config.position[postionIndex][2])
+FightUtils:addSingleRole(self,teamArray[i],g.fightConst.FTT_ENEMY,po,po-fightPoint(win_w*0.5,0))end end
+function createSingleRole(self,heroData,isEnemy)heroData.isHero=g.heroConst.isHero(heroData.htid)local postionIndex=_resolveBattleGridIndex(self,heroData,isEnemy)
+local role=nil if(not isEnemy)then local po=fightPoint(config.position[postionIndex][1]-win_w*0.5,config.position[postionIndex][2])
+local po2=fightPoint(config.position[postionIndex][1],config.position[postionIndex][2])role=FightUtils:addSingleRole(self,heroData,g.fightConst.FTT_SELF,po,po2)
+else local po=fightPoint(-config.position[postionIndex][1]+win_w*1.5,config.position[postionIndex][2])
+role=FightUtils:addSingleRole(self,heroData,g.fightConst.FTT_ENEMY,po,po-fightPoint(win_w*0.5,0))end
+return role end function undataTeamHeroAndEnemy(self)if(not self.isReamDirty)then return end self.heroTable={}
+self.enemyTable={}self.hasGildTable={}self.hasGildTable[1]={}self.hasGildTable[2]={}self.heroNum=0 self.enemyNum=0
+for k,v in pairs(self.roleArray)do if(v.isEnemy)then if not v.isMilitaryCounsellor then self.enemyNum=self.enemyNum+1
+end if v.maxGildedEnergy>0 then table.insert(self.hasGildTable[2],v)end table.insert(self.enemyTable,v)
+else if not v.isMilitaryCounsellor then self.heroNum=self.heroNum+1 end if v.maxGildedEnergy>0 then table.insert(self.hasGildTable[1],v)
+end table.insert(self.heroTable,v)end end table.sort(self.heroTable,function(t1,t2)return t1 .position<t2 .position end)
+table.sort(self.enemyTable,function(t1,t2)return t1 .position<t2 .position end)self.isReamDirty=false end
+function getHeroByID(self,id,isContainCorpse)return self.roleArray[id]or self.corpseArray[id]end
+function getheroByPosition(self,pos,isEnemy)for k,v in pairs(self.roleArray)do if(v.position==pos and v.isEnemy==isEnemy)then
+return v end end for k,v in pairs(self.corpseArray)do if(v.position==pos and v.isEnemy==isEnemy)then
+return v end end return nil end
+function getMilitaryCounsellor(self)local heros={}local num=0 for k,v in pairs(self.militaryCounsellor)do
+table.insert(heros,v)num=num+1 end return heros end
+function updataRoundData(self)local roundData={}for k,v in pairs(self.roleArray)do local info={}info.hid=v.hid
+info.curHp=v.health table.insert(roundData,info)end return roundData end
+function _checkGodAnimalSkill(self,triggerTime,cb)if(self.round~=0 and self:isBattleOver(false))then self:battleEnd()
+return end self._beautySkillManager:checkBeautySkill(self,triggerTime,function()self._schemeSkillManager:checkSchemeSkill(self,triggerTime,function()
+self._militarySkillManager:checkMilitarySkill(self,triggerTime,function()self._topAnimalManager:checkTopAnimalSkill(self,triggerTime,function()
+self._godAnimalSkillManager:checkGodAnimalSkill(self,triggerTime,cb)end)end)end)end)end
+function beforAllAttackRound(self)local skillInfo=self:getNextSkillFromArray()if(skillInfo)then
+FightUtils:fightLog("fire triggerSkill:befor all attack round")FightUtils:fightTagLog("L17")self:sentSkill(skillInfo[1],skillInfo[2],function()self:beforAllAttackRound()end)
+return else self:goNextRound()end end
+function fightRound(self)self:checkCollec()if(self.round~=0 and self:isBattleOver(true))then self:battleEnd()
+return end self._godAnimalSkillManager:nextFightRound()self._topAnimalManager:nextFightRound()local skillInfo=self:getNextSkillFromArray()
+if(skillInfo)then FightUtils:fightLog("fire triggerSkill:fightRound")FightUtils:fightTagLog("L17")self:sentSkill(skillInfo[1],skillInfo[2],function()self:fightRound()end)
+return end local delayFuncNextRound=function()self:beforAllAttackRound()end local delayFunc=function()if(self.round>0 and self.round<11 and self.proxy._fightBaseData.isNeedRoundData)then
+local roundData=self:updataRoundData()FightReportCreater:insertRoundData(roundData)end fightSkillManager:addAngrySkillByRageQuene(self)
+self.fireRageType=0 FightUtils:fightLog("fightRound,timeTag:",self.fireRageType)self:undataTeamHeroAndEnemy()
+self:resetHeroTrigerCurRound()self.round=self.round+1 sendNotification(g.fightNote.FN_UPDATANUMOFBALLET,{string=self.round.."/"..self.round_limit,round=self.round})
+if self.proxy._fightBaseData.jumpRound and(self.round>self.proxy._fightBaseData.jumpRound)then self.proxy._fightBaseData.isJumpRound=true
+sendNotification(g.fightNote.FN_JUMP_ROUND)end local mixnum=math.max(#self.heroTable,#self.enemyTable)
+local num=0 local heroTable=self.heroTable local enemyTable=self.enemyTable if(self.teamArrayData.ret.atkTurn==2)then
+local temp=heroTable heroTable=enemyTable enemyTable=temp end for i=1,mixnum do if(heroTable[i]and heroTable[i].realCom_atk)then
+local hero=heroTable[i]table.insert(self.nomalSkillQueue,hero)num=num+1 hero.attackIndex=num hero.numOfAngerSkill=hero.record.rage_skill_limit or 1
+end if(enemyTable[i]and enemyTable[i].realCom_atk)then local enemy=enemyTable[i]table.insert(self.nomalSkillQueue,enemy)
+num=num+1 enemy.attackIndex=num enemy.numOfAngerSkill=enemy.record.rage_skill_limit or 1 end end self.currentSkillRole=nil
+self.currentSkillPosition=0 fightSkillManager:sendTriggerEvent(self,g.buffConst.BUFFFIRE_BEFORALLATTACKROUND_TIME,nil)
+fightSkillManager.fireTeam=nil self:_checkGodAnimalSkill(g.buffConst.BUFFFIRE_BEFORALLATTACKROUND_TIME,delayFuncNextRound)
+end local delayFunc2=function()if(self.allfight_over)then return end local info=self.proxy._fightBaseData.showHero[self.currentEnemyTeam]
+if not info then delayFunc()return end local heroID=info[1]or 0 local hero=info[2]and self:getheroByPosition(info[2],true)
+if(self.round==0 and heroID>0 and hero)then local pos=hero:getBodyPositionByType(0,true)sendNotification(g.fightNote.FN_SHOWBOSSINFO,{heroID,delayFunc,pos})
+else delayFunc()end end self.fireRageType=1 if(not IS_SERVER)then fightSituationManager:roundDialogFunc(self,delayFunc2)
+else delayFunc()end end function addAngrySkillToQueue(self,role)local skillInfo={}skillInfo.atk=role.hid
+skillInfo.attackRoundNum=self.attackRoundNum skillInfo.skillIndex=self.skillIndex skillInfo.fireRageType=self.fireRageType
+role.isWaiting=true role.angrySkillInfo=skillInfo FightReportCreater:insertRageQueue(skillInfo)table.insert(self.angrySkillQueue,role)
+if(not role.isFakeShowFireEffect)then role:changeRageEffectType(true)sendNotification(g.fightNote.FN_UNDATAROLEEFFECT,role)
+end FightUtils:fightLog("insertAngrySkillToQueue",role.hid,self.attackRoundNum,self.skillIndex,self.fireRageType)
+FightUtils:fightTagLog("L18",role.hid,self.attackRoundNum,self.skillIndex,self.fireRageType)end
+function removeFromAngrySkillToQueue(self)for i=#self.angrySkillQueue,1,-1 do local hero=self.angrySkillQueue[i]
+if(not self:checkBuffStates(hero,hero.realAngry_atk)or hero.SkillPower<100)then sendNotification(g.fightNote.FN_BEGINCOOLDOWN,{hero.hid})
+hero.isWaiting=false hero:changeRageEffectType(false)table.remove(self.angrySkillQueue,i)end end if(self.pvpCondition and not IS_SERVER)then
+for k,v in pairs(self.roleArray)do local hero=v if(not self:checkBuffStates(hero,hero.realAngry_atk)or hero.SkillPower<100)then
+sendNotification(g.fightNote.FN_BEGINCOOLDOWN,{hero.hid})hero:changeRageEffectType(false)hero.isFakeShowFireEffect=false
+end end end end function getNextSkillRole(self,NoPop)local role=nil if(#self.angrySkillQueue>0)then role=self.angrySkillQueue[1]
+if(not NoPop)then table.remove(self.angrySkillQueue,1)role.prepareSkill=role.realAngry_atk end end if(#self.nomalSkillQueue>0 and role==nil)then
+role=self.nomalSkillQueue[1]if(not NoPop)then table.remove(self.nomalSkillQueue,1)role.prepareSkill=role.realCom_atk
+end end return role end function reSortnomalSkillQueue(self,isEnemy)if(#self.nomalSkillQueue<2 or self.nomalSkillQueue[1].isEnemy==self.nomalSkillQueue[2].isEnemy or self.nomalSkillQueue[1].isEnemy==isEnemy)then
+return end local num=math.modf(#self.nomalSkillQueue/2)for i=1,num do if(self.nomalSkillQueue[2*i-1].isEnemy~=self.nomalSkillQueue[2*i].isEnemy)then
+local tempHero=self.nomalSkillQueue[2*i-1]self.nomalSkillQueue[2*i-1]=self.nomalSkillQueue[2*i]self.nomalSkillQueue[2*i]=tempHero
+local tempIndex=self.nomalSkillQueue[2*i-1].attackIndex self.nomalSkillQueue[2*i-1].attackIndex=self.nomalSkillQueue[2*i].attackIndex
+self.nomalSkillQueue[2*i].attackIndex=tempHero.attackIndex else break end end end
+function getSkillDialogID(self,hero,skill,dialogKey)if(not self.dialogInfo or not self.dialogInfo[dialogKey])then
+return nil end for k,v in pairs(self.dialogInfo[dialogKey])do local target=self:getHeroByID(v[1])if(target==hero and v[2]==skill.record.type)then
+local num=v[2]==1 and hero.fireNumOfAngerSkill or hero.fireNumOfNomalSkill if(num==v[3])then local skillSituations=clone(v)
+table.remove(skillSituations,1)table.remove(skillSituations,1)table.remove(skillSituations,1)return skillSituations
+end end end return nil end function attackRound(self)if(self:isBattleOver())then self:battleEnd()return
+end FightUtils:fightLog("attackRound,timeTag:",self.fireRageType)FightUtils:fightTagLog("L19",self.fireRageType)
+local delayFunc3=function()self.attackRoundNum=self.attackRoundNum+1 self.isAttacking=false if self.triggerBeforeSkillRole then
+self.currentSkillRole=self.triggerBeforeSkillRole self.triggerBeforeSkillRole=nil else self.currentSkillRole=self:getNextSkillRole()
+end if(self.currentSkillRole)then FightUtils:fightLog("attackRound hero",self.currentSkillRole.hid)
+FightUtils:fightTagLog("L20",self.currentSkillRole.hid)if(self.currentSkillRole.prepareSkill==self.currentSkillRole.realCom_atk)then
+self.currentSkillPosition=self.currentSkillRole.attackIndex end if(self.currentSkillRole:isDeath()or not self:checkBuffStates(self.currentSkillRole,self.currentSkillRole.prepareSkill)or(self.currentSkillRole.prepareSkill==self.currentSkillRole.realAngry_atk and self.currentSkillRole.SkillPower<100))then
+if(self.currentSkillRole.prepareSkill==self.currentSkillRole.realAngry_atk)then sendNotification(g.fightNote.FN_BEGINCOOLDOWN,{self.currentSkillRole.hid})
+if self.currentSkillRole.angrySkillInfo and self.currentSkillRole:isDeath()then FightReportCreater:deleteRageQueue(self.currentSkillRole.angrySkillInfo,true)
+self.currentSkillRole.angrySkillInfo=nil end self.currentSkillRole.isWaiting=false end if(self.currentSkillRole.prepareSkill==self.currentSkillRole.realCom_atk)then
+self:undataTeamHeroAndEnemy()g.buffManager.undateRoundNum(self.heroTable,self.round,self.currentSkillPosition)
+g.buffManager.undateRoundNum(self.enemyTable,self.round,self.currentSkillPosition)if(self.currentSkillRole:isDeath())then
+self:reSortnomalSkillQueue(self.currentSkillRole.isEnemy)end end self.currentSkillRole:changeRageEffectType(false)
+self.currentSkillRole.isFireFail=true FightUtils:fightLog("attackRound fail,goNext")FightUtils:fightTagLog("L21")
+self.skillIndex=self.skillIndex+1 FightUtils:fightLog("skillIndex",self.skillIndex)FightUtils:fightTagLog("L100",self.skillIndex)
+if(self.currentSkillRole.prepareSkill==self.currentSkillRole.realAngry_atk or self.currentSkillRole.prepareSkill==self.currentSkillRole.realCom_atk)then
+self.currentSkillRole.isWaiting=false self:goNextRound()else self:attackRound()end return end if(self.currentSkillRole.prepareSkill==self.currentSkillRole.realAngry_atk)then
+self.currentSkillRole.numOfAngerSkill=self.currentSkillRole.numOfAngerSkill-1 self.currentSkillRole.fireNumOfAngerSkill=self.currentSkillRole.fireNumOfAngerSkill+1
+else self.currentSkillRole.fireNumOfNomalSkill=self.currentSkillRole.fireNumOfNomalSkill+1 end self.isAttacking=true
+self.currentSkillRole.isFireFail=false local skillSituations=self:getSkillDialogID(self.currentSkillRole,self.currentSkillRole.prepareSkill,"pre_skill_events")
+self.fireRageType=4 if(skillSituations and(not IS_SERVER))then fightSituationManager:playFightSituations(self,clone(skillSituations),function()
+fightSkillManager:addAngrySkillByRageQuene(self)self.fireRageType=0 FightUtils:fightLog("befor skill dialog,timeTag:",self.fireRageType)
+self:sentSkill(self.currentSkillRole,self.currentSkillRole.prepareSkill)end)else fightSkillManager:addAngrySkillByRageQuene(self)
+self.fireRageType=0 self:sentSkill(self.currentSkillRole,self.currentSkillRole.prepareSkill)end else
+fightSkillManager:sendTriggerEvent(self,g.buffConst.BUFFFIRE_ALLATTACKROUND_TIME,nil)g.buffManager.undateBuffCount(self.previousSkillRole,g.buffConst.BUFFFCOUNTTYPE_ROUND)
+self:_checkGodAnimalSkill(g.buffConst.BUFFFIRE_ALLATTACKROUND_TIME,function()self:fightRound()end)end end
+local delayFunc=function()if self._isNeedCheckGodAnimalSkill then self._topAnimalManager:checkTriggerAllAngerInRoundSkill(self,function()
+self._godAnimalSkillManager:checkTriggerAllAngerInRoundSkill(self,function()delayFunc3()end)end)self._isNeedCheckGodAnimalSkill=false
+else delayFunc3()end end local delayFunc2=function()self.fireRageType=3 if(IS_SERVER)then
+fightSkillManager:addAngrySkillByRageQuene(self)self.fireRageType=0 delayFunc()else fightSituationManager:rageDialogFunc(self,function()
+fightSkillManager:addAngrySkillByRageQuene(self)self.fireRageType=0 FightUtils:fightLog("rageDialogFunc,timeTag:",self.fireRageType)
+delayFunc()end)end end self.previousSkillRole=self.currentSkillRole if(self.previousSkillRole)then self.previousSkillRole.isWaiting=false
+fightSkillManager:sendTriggerEvent(self,g.buffConst.BUFFFIRE_ATTCKROUND_TIME,self.currentSkillRole)if(self.currentSkillRole.prepareSkill==self.currentSkillRole.realCom_atk)then
+if self.currentSkillRole.isFireFail~=true then fightSkillManager:sendTriggerEvent(self,g.buffConst.BUFFFIRE_NORMALATTCKROUND_TIME,self.currentSkillRole)
+end else if self.currentSkillRole.isFireFail~=true then fightSkillManager:sendTriggerEvent(self,g.buffConst.BUFFFIRE_ANGERSKILLROUND_TIME,self.currentSkillRole)
+end end if(not self.currentSkillRole.isFireFail)then if(self.currentSkillRole.prepareSkill.record.channel==1 or self.currentSkillRole.prepareSkill.record.channel==2)then
+g.buffManager.undateBuffCount(self.currentSkillRole,g.buffConst.BUFFFCOUNTTYPE_ATTACK)end end local tempDelayFunc=function()
+self.fireRageType=6 if(not IS_SERVER)then local skillSituations=self:getSkillDialogID(self.currentSkillRole,self.currentSkillRole.prepareSkill,"after_skill_events")
+if(skillSituations)then fightSituationManager:playFightSituations(self,clone(skillSituations),function()
+fightSkillManager:addAngrySkillByRageQuene(self)self.fireRageType=0 FightUtils:fightLog("after skill dialog,timeTag:",self.fireRageType)
+delayFunc2()end)else delayFunc2()end else fightSkillManager:addAngrySkillByRageQuene(self)self.fireRageType=0
+delayFunc2()end end local skillInfo=self:getNextSkillFromArray()if(skillInfo)then self.triggerBeforeSkillRole=self:getNextSkillRole()
+FightUtils:fightLog("fire triggerSkill:attackRound")FightUtils:fightTagLog("L22")self:sentSkill(skillInfo[1],skillInfo[2],tempDelayFunc)
+else tempDelayFunc()end else delayFunc2()end end
+function goNextRound(self)FightUtils:fightLog("goNextRound")local delayFunc2=function()self._isNeedCheckGodAnimalSkill=#self.angrySkillQueue==0
+self:attackRound()end local delayFunc=function()local nomalSkillNextHero=self.nomalSkillQueue[1]if(nomalSkillNextHero)then
+self:undataTeamHeroAndEnemy()local currentSkillPosition=nomalSkillNextHero.attackIndex-1 g.buffManager.undateRoundNum(self.heroTable,self.round,currentSkillPosition)
+g.buffManager.undateRoundNum(self.enemyTable,self.round,currentSkillPosition)end FightUtils:fightLog("addAngrySkill")
+fightSkillManager:addAngrySkill(self)self.fireRageType=0 delayFunc2()end self.fireRageType=2 if(not IS_SERVER)then
+if(self.currentSkillRole and self.roleArray[self.currentSkillRole.hid]and not self.currentSkillRole:isDeath())then
+local func=function()self.currentSkillRole:walk(self.currentSkillRole.attkMoveSpeed,self.currentSkillRole.standPosition,function()
+self.currentSkillRole:stand()self.currentSkillRole:updataZOrder()table.insert(self.WaitingFuncsQueu,{delayFunc})
+FightUtils:checkIsSkillNeedCompleteHurt(self)end,nil,nil,true)end if(self.roleActionArray[self.currentSkillRole.hid])then
+table.insert(self.WaitingFuncsQueu,{func})FightUtils:checkIsSkillNeedCompleteHurt(self)else func()end
+else table.insert(self.WaitingFuncsQueu,{delayFunc})FightUtils:checkIsSkillNeedCompleteHurt(self)end else
+delayFunc()end end function getSkillData(self,attacker,targetsTable,skill)local skillData={}for i=1,#targetsTable do
+self.currentTarget=targetsTable[i]targetsTable[i].attacker=attacker attacker.target=targetsTable[i]
+fightSkillManager:addBuff(self.round,self.currentSkillPosition,skill.pre_add_buffers,attacker,attacker,skill)
+fightSkillManager:beforeBuffsEvents(self,attacker,targetsTable[i],skill)local finalDamageAddNum=0 local finalUndamageAdd=0
+if skill.record["channel"]==1 or skill.record["channel"]==2 then finalDamageAddNum,finalUndamageAdd=self:addDamageFinalAttr(attacker.heroUnit,targetsTable[i].heroUnit)
+end local result=UnitCalculator:determineAttack(attacker.heroUnit,targetsTable[i].heroUnit,skill,self.proxy._isPVP,#targetsTable)
+if skill.record["channel"]==1 or skill.record["channel"]==2 then self:reduceDamageFinalAttr(attacker.heroUnit,targetsTable[i].heroUnit,finalDamageAddNum,finalUndamageAdd)
+end FightUtils:fightTagLog("L23",attacker.hid,targetsTable[i].hid,result.damage,result.cure_value,result.attackerPower,result.targetPower,result.killPower)
+if(result.targetPower and skill.record.is_special_atk and i~=1)then result.targetPower=0 end result.targetPower=(result.targetPower~=0 and result.targetPower*(targetsTable[i].angryFactor or 1)or nil)
+FightReportCreater:createSkillData(skillData,result,attacker,targetsTable[i],skill)fightSkillManager:sendTriggerEvent(self,g.buffConst.BUFFFIRE_EACHDAMAGE_TIME,attacker,attacker,targetsTable[i])
+targetsTable[i].attacker=nil attacker.target=nil targetsTable[i].angryFactor=nil end self.currentTarget=nil
+sendNotification(g.fightNote.FN_REFREHESKILLPOWER)if(g.isDebug)then local str=g.util:tableToString(skillData,true)
+FightUtils:fightLog("UnitCalculator:",str)end return skillData end
+function addChildSkills(self,hero,skill)FightUtils:fightLog("addChildSkills",#skill.child_skills)
+FightUtils:fightTagLog("L24",#skill.child_skills)for i=1,#skill.child_skills do local isCanAdd=true local childSkill=skill.child_skills[i]
+if childSkill and childSkill.record.child_trigger_condition and childSkill.record.child_trigger_condition~=0 and
+childSkill.record.child_trigger_condition_lua and childSkill.record.child_trigger_condition_lua~=""then
+isCanAdd=self:checkChildSkillsAvailibel(hero,childSkill)end if isCanAdd and childSkill and childSkill.record and childSkill.record.is_childskill_judge then
+isCanAdd=childSkill:getChildSkillSuccess()end if isCanAdd then local child_skill=skill.child_skills[i]
+table.insert(self.currentSkillAarray,{hero,child_skill})end end end
+function checkChildSkillsAvailibel(self,_hero,skill)local hero=_hero:getAttrs()local roleArray,corpseArray,currentHeroID,currentEnemyID,statisticalDataInfo=self.roleArray,self.corpseArray,self.currentHeroID,self.currentEnemyID,self.statisticalDataInfo
+if skill.record.child_trigger_condition and skill.record.child_trigger_condition~=0 and skill.record.child_trigger_condition_lua then
+local s="function fun(skill,hero,roleArray,corpseArray,currentHeroID,currentEnemyID,statisticalDataInfo) local data = true %s return data end return fun"
+s=string.format(s,skill.record.child_trigger_condition_lua)local func=loadstring(s)()return func(skill,hero,roleArray,corpseArray,currentHeroID,currentEnemyID,statisticalDataInfo)
+end end function getNextSkillFromArray(self)local num=#self.currentTriggerMotionSkill for i=1,num do
+table.insert(self.currentSkillAarray,table.remove(self.currentTriggerMotionSkill,1))end local skillInfo=table.remove(self.currentSkillAarray,1)
+while(skillInfo~=nil and skillInfo[1]:isDeath()and not skillInfo[2].record.is_dead_spell)do skillInfo=table.remove(self.currentSkillAarray,1)
+end if(skillInfo)then FightUtils:fightLog("getNextSkillFromArray",skillInfo[2].record.id,#skillInfo[2].pre_add_buffers,#skillInfo[2].final_add_buffers)
+FightUtils:fightTagLog("L25",skillInfo[2].record.id,#skillInfo[2].pre_add_buffers,#skillInfo[2].final_add_buffers)
+end return skillInfo end function getDeathSkillFromArray(self)local num=#self.currentTriggerMotionSkill
+for i=1,num do table.insert(self.currentSkillAarray,table.remove(self.currentTriggerMotionSkill,1))end
+local num=#self.currentSkillAarray for i=num,1,-1 do local skillInfo=self.currentSkillAarray[i]if(not skillInfo[2].record.is_dead_spell)then
+table.remove(self.currentSkillAarray,i)end end return self.currentSkillAarray[1]end
+function sentSkill(self,hero,skill,nextFunc,nextFuncData)if(self:isBattleOver()and not self:getDeathSkillFromArray()and not skill.record.is_dead_spell)then
+if(not IS_SERVER and self.currentSkillRole and not self.currentSkillRole:isDeath())then self.currentSkillRole:walk(self.currentSkillRole.attkMoveSpeed,self.currentSkillRole.standPosition,function()
+self.currentSkillRole:stand()self.currentSkillRole:updataZOrder()self:battleEnd()end)return end self:battleEnd()
+return end self.skillNeedCompleteHurtCountTable={}self.roleActionArray={}if(skill==hero.realAngry_atk)then
+sendNotification(g.fightNote.FN_BEGINCOOLDOWN,{hero.hid})end self.lastSkill=skill self.lastAttacker=hero
+if(not hero.isEnemy)then self.lastOurAttacker=hero end local can_fire=self:checkBuffStates(hero,skill)
+local targetsTable,randomInfo=FightTargetsSelecter:getTargets(hero,(skill.target_id or skill.record.target_id),self.roleArray,self.corpseArray,skill)
+if(#targetsTable>0 and can_fire)then if(fightSkillManager:isAddChild(skill))then self:addChildSkills(hero,skill)
+end if skill.record.type==1 or skill.record.type==2 then hero.numOfHurt=#targetsTable end skill.skillData=self:getSkillData(hero,targetsTable,skill)
+if(skill==hero.realAngry_atk)then local rage_cost=hero.realAngry_atk.record.rage_cost if hero["rage_cost"]and hero["rage_cost"]<rage_cost then
+rage_cost=hero["rage_cost"]end hero:changeRageEffectType(false)hero:changeSavePower(-1*rage_cost)
+sendNotification(g.fightNote.FN_REFREHESKILLPOWER)self:resetHeroTrigerCurSkill(hero)elseif(skill==hero.realCom_atk)then
+self:resetHeroTrigerCurSkill(hero)end if(not IS_SERVER)then self.skillNeedCompleteHurtCountTable[skill]=#skill.skillData.arrReaction*(#skill.record.phase_coef>0 and#skill.record.phase_coef or 1)
+if(#skill.record.phase_coef>0)then local str=table.concat({skill.record.id,"mult_Phase_Skill",self.skillNeedCompleteHurtCountTable[skill],#skill.record.phase_coef}," ")
+FightUtils:fightLog(str)FightUtils:fightTagLog("L26",str)end else self.skillNeedCompleteHurtCountTable[skill]=#skill.skillData.arrReaction
+end if(not IS_SERVER or IS_CLIENTTEST)then local skillstr=table.concat({"**hero fire skill**:","heroID:",hero.hid,"skillID:",skill.record.id,"skillType:",(skill.record.type or 0),"heroName:",(hero.record.motion_id or""),(skill.record.motion_id or lang("translate_18")),"effectNum:",#skill.record.EFFECT+#skill.record.PROCESS}," ")
+FightUtils:fightLog(skillstr)FightUtils:fightTagLog("L27",skillstr)if(g.isDebug)then table.insert(self.skillFireInfo,skillstr)
+end end self.fireRageType=5 if(skill.record.motion_id)then LuaAssert(g.fightConst.armatureAction[skill.record.motion_id],"技能动作ID不合法:"..skill.record.motion_id)
+end if(not IS_SERVER and(g.fightConst.armatureAction[skill.record.motion_id]or#skill.record.EFFECT+#skill.record.PROCESS>0))then
+if(self.lastAttacker~=self.currentSkillRole or nextFunc)then hero.WaitingFunc=function()if(hero:isDeath())then
+FightUtils:checkIsSkillNeedCompleteHurt(self)return end hero:walk(hero.attkMoveSpeed,hero.standPosition,function()
+hero:stand()hero:updataZOrder()FightUtils:checkIsSkillNeedCompleteHurt(self)end)end end FightUtils:sentMotionSkill(self,skill)
+else FightUtils:endAttck(self,skill,1)end end local unFreezeWorld=function()if(self.isFreezeWorld)then
+FightUtils:unFreezeWorld(self)end end local getNextSkill=function()if(skill==hero.realAngry_atk)then hero.isWaiting=false
+end fightSkillManager:addAngrySkillByRageQuene(self)self.fireRageType=0 FightUtils:fightLog("try getNextSkill,timeTag:",self.fireRageType)
+FightUtils:fightTagLog("L28")self.skillIndex=self.skillIndex+1 FightUtils:fightTagLog("L100",self.skillIndex)
+FightUtils:fightLog("skillIndex",self.skillIndex)local skillInfo=self:getNextSkillFromArray()FightUtils:fightLog("try getNextSkill over")
+FightUtils:fightTagLog("L29")if(skillInfo)then FightUtils:fightLog("fire nextSkill")FightUtils:fightTagLog("L30")
+if(not IS_SERVER)then table.insert(self.WaitingFuncsQueu,{function()unFreezeWorld()self:sentSkill(skillInfo[1],skillInfo[2],nextFunc,nextFuncData)
+end})FightUtils:checkIsSkillNeedCompleteHurt(self)else self:sentSkill(skillInfo[1],skillInfo[2],nextFunc,nextFuncData)
+end else if(nextFunc)then if(not IS_SERVER)then table.insert(self.WaitingFuncsQueu,{function()
+unFreezeWorld()nextFunc(nextFuncData)end})FightUtils:checkIsSkillNeedCompleteHurt(self)else nextFunc(nextFuncData)
+end else FightUtils:fightLog("no skill goNextRound")FightUtils:fightTagLog("L31")unFreezeWorld()self:goNextRound()
+end end end if(not IS_SERVER)then local delayFunc=function()table.insert(self.WaitingFuncsQueu,{getNextSkill,true})
+FightUtils:checkIsSkillNeedCompleteHurt(self)end if(skill.record.type==3 and skill.record.name and can_fire)then
+local dataInfo={}dataInfo.isEnemy=hero.isEnemy dataInfo.type=1 dataInfo.skillName=skill.record.name
+dataInfo.htid=hero.htid dataInfo.bingfu_tid=hero.bingfu_tid dataInfo.isBingFuSkill=skill["is_bingfu_skill"]
+hero:addChildSkillName(dataInfo)fightPerformWithDelay(delayFunc,1)else delayFunc()end else self.nextServerFunc=getNextSkill
+end end function heroBeAttcked(self,hero,info,skill,hurtNum)if(not self.skillNeedCompleteHurtCountTable[skill]and g.openTest)then
+return end if(not IS_SERVER and not hero.currentHurtNum)then hero:removeTotalDemegeLabel()end local isDuck=andBit(info.reType,1)==0 and true or false
+if(isDuck)then hero:showDeclareCharacter("dodge")FightUtils:heroBeAttckedComplete(self,skill,function()fightSkillManager:handleFinalBuffer(self,skill)end)
+return end local isImmune=andBit(info.reType,8)==8 and true or false if(isImmune)then hero:showDeclareCharacter("immune")
+FightUtils:heroBeAttckedComplete(self,skill,function()fightSkillManager:handleFinalBuffer(self,skill)end)
+return end if(not IS_SERVER)then if(isAllowByEffectType(g.fightConst.effectType_hit)and not g.isLoadRes and not hero.isPetDefend)then
+FightUtils:addHitEffect(self,hero,skill,hurtNum)end if(skill.record.hit_sound)then if skill.record.hunshi_display then
+if(skill.record.hit_sound and not hero.hasPlaySoulStone)then hero.hasPlaySoulStone=true AudioEngine.playEffectByID(skill.record.hit_sound)
+end else AudioEngine.playEffectByID(skill.record.hit_sound)end end local isParry=andBit(info.reType,2)==2 and true or false
+if(isParry)then local effectInfo=g.databaseManager.effectReader:getRowById(359)hero:addEffect(effectInfo)
+end local target=self:getHeroByID(skill.skillData.atk)if(not hero:checkBuffStates("is_freezing")and not isParry and target~=hero and not hero.isPetDefend)then
+FightUtils:beAttackAction(self,hero,skill,hurtNum)end end if(self.corpseArray[hero.hid])then hero:revive()
+fightSkillManager:firePassiveSkills(self,hero)end hero.currentHurtNum=hero.currentHurtNum or(#skill.record.phase_coef>0 and#skill.record.phase_coef or 1)
+hero.currentHurtNum=hero.currentHurtNum-1 hero.currentHurtNum=hero.currentHurtNum>0 and hero.currentHurtNum or nil
+local isLastHurtNum=not hero.currentHurtNum hero.isLastHurtNum=isLastHurtNum FightUtils:damageCalculate(self,hero,skill,info,hurtNum)
+if(not IS_SERVER)then if(isLastHurtNum)then hero.hasPlaySoulStone=nil if hero:isDeath()then else
+fightSkillManager:removeBuff(hero,skill)end end else if not hero:isDeath()then fightSkillManager:removeBuff(hero,skill)
+end end FightUtils:fightLog("英雄伤害结算完成",hero.hid,skill.id)FightUtils:heroBeAttckedComplete(self,skill,function()fightSkillManager:handleFinalBuffer(self,skill)end)
+end function checkBuffStates(self,hero,skill)if(skill==hero.realAngry_atk)then local state=hero:checkBuffStates("is_ban_rage_atk")
+return not state elseif(skill==hero.realCom_atk)then local state=hero:checkBuffStates("is_ban_com_atk")
+return not state elseif(skill.record.type==3)then if(skill.record.is_oppose_debuff)then return true end
+local state=hero:checkBuffStates("is_ban_trig_atk")return not state end return true end
+function updataHealthPercent(self,isEnemy,num)local index=isEnemy and 2 or 1 num=num or 0 local info=self.heroHealthPercentInfo[index]
+info[2]=info[2]+num return info[2]/info[1]*100,{info[1],info[2]}end
+function setTimeScale(self,scale,force)self.timeScale=scale or self.timeScale if not IS_SERVER then local max=g.databaseManager.currentConfigReader:getQuickenMultipleMax()
+local diff=(max-1)/g.databaseManager.currentConfigReader:getQuickenGearNum()local speedNum=g.localDataManager:getNumber(g.pid..g.noteConst.NOTE_TIME_SCALE)or 0
+speedNum=speedNum<=0 and(1+diff)or speedNum local speed_open=CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN)
+if not speed_open then speedNum=0 end if(force==2)then self.timeScaleForce=false end if(self.timeScaleForce)then
+return end if(force==1)then self.timeScaleForce=true CCDirector:sharedDirector():getScheduler():setTimeScale(speedNum+1)
+return end CCDirector:sharedDirector():getScheduler():setTimeScale(speedNum+self.timeScale)end end
+function regBattleGuide(self,battleGuideManager)self._battleGuideManager=battleGuideManager if self._battleGuideManager then
+self.autoAttack=false self:setTimeScale(1)end end
+function addDamageFinalAttr(self,attacker,targets)local attackAbilityType=attacker:getAbilityType()local targetsAbilityType=targets:getAbilityType()
+local attackDamage=nil if attackAbilityType==1 then attackDamage=7 elseif attackAbilityType==2 then
+attackDamage=8 end local finalDamageAddNum=0 if attackDamage then if attacker:getAttr(attackDamage)>targets:getAttr(attackDamage)then
+local addAttrs=attacker:getAbilityAttrs()if addAttrs and addAttrs[51]then finalDamageAddNum=finalDamageAddNum+addAttrs[51]
+end end end local targetsDamage=nil if targetsAbilityType==1 then targetsDamage=7 elseif targetsAbilityType==2 then
+targetsDamage=8 end local finalUndamageAdd=0 if targetsDamage then if targets:getAttr(targetsDamage)>attacker:getAttr(targetsDamage)then
+local addAttrs=targets:getAbilityAttrs()if addAttrs and addAttrs[52]then finalUndamageAdd=finalUndamageAdd+addAttrs[52]
+end end end attacker:changeAttr(51,finalDamageAddNum)targets:changeAttr(52,finalUndamageAdd)return finalDamageAddNum,finalUndamageAdd
+end function reduceDamageFinalAttr(self,attacker,targets,finalDamageAddNum,finalUndamageAdd)attacker:changeAttr(51,-1*finalDamageAddNum)
+targets:changeAttr(52,-1*finalUndamageAdd)end
+function getSkillRateByTeamId(self,id)if id and self.skillRate and self.skillRate[id..""]then return self.skillRate[id..""]
+end return 10000 end function checkCollec(self)local roundCheck=false if IS_SERVER then if self.round>1 then
+roundCheck=true end end if roundCheck and not IS_CLIENTTEST then local memeryCount=collectgarbage("count")
+if memeryCount/1024>=300 then collectgarbage("collect")local memeryCountNew=collectgarbage("count")end
+end end function resetHeroTrigerCurSkill(self,attacker)local curSkillHid=attacker.hid if self.curTrigerSkillHid==curSkillHid then
+return end self.curTrigerSkillHid=curSkillHid if#self.hasGildTable[1]>0 then for i=1,#self.hasGildTable[1]do
+self.hasGildTable[1][i].hasTrigergildCurSkill=false end end if#self.hasGildTable[2]>0 then for i=1,#self.hasGildTable[2]do
+self.hasGildTable[2][i].hasTrigergildCurSkill=false end end end
+function resetHeroTrigerCurRound(self)self.curTrigerSkillHid=0 if#self.hasGildTable[1]>0 then for i=1,#self.hasGildTable[1]do
+self.hasGildTable[1][i].hasTrigergildCurSkill=false end end if#self.hasGildTable[2]>0 then for i=1,#self.hasGildTable[2]do
+self.hasGildTable[2][i].hasTrigergildCurSkill=false end end end
+end end,true)
 _R("game/battle/fight/FightProxy",function()return function(...) module(...,_SC"BaseProxy",_PS)
 HeroUnit=require("game.battle.unit.HeroUnit")
 SkillFactory=require("game.battle.skill.SkillFactory")
@@ -6247,957 +4905,263 @@ return c
 end
 return g
 end end)
-_R("game/battle/fight/FightUtils",function()return function(...) module(...,seeall("lib.Class"),_PS)
-FightTeamAttrManager=require("game.battle.fight.fightManager.FightTeamAttrManager"):ins()
-config=g.databaseManager.battleConfigReader:getInfoById(1)
-local win_w=g.config.fixSize.width
-local win_h=g.config.fixSize.height
-if(not IS_SERVER)then
-win_w=g.config.designSize.width
-win_h=g.config.designSize.height
-end
-_ins=nil
+_R("game/battle/fight/FightUtils",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)FightTeamAttrManager=require("game.battle.fight.fightManager.FightTeamAttrManager"):ins()
+config=g.databaseManager.battleConfigReader:getInfoById(1)local win_w=g.config.fixSize.width local win_h=g.config.fixSize.height
+if(not IS_SERVER)then win_w=g.config.designSize.width win_h=g.config.designSize.height end _ins=nil
 Amf3Util=require("utils.Amf3Util")
-function ins(a)
-if(not _ins)then
-_ins=a:new()
-if(not IS_SERVER or IS_CLIENTTEST)then
-_ins:regPushCallback()
-end
-end
-return _ins
-end
-function clearData(a)a.FightLogInfo={}a.fightLogKey=nil end
-function setFightLogKeyById(a,b)
-if(IS_SERVER and not IS_CLIENTTEST)then
-return
-end
-a.fightLogKey=(g.mainData.userdata.server_id or g.server.groupid or"1111").."_"..b
-end
-function regPushCallback(a)
-g.network:regPushCallback("re.battleCheckError",function(b)
-local c=b[2].."_"..b[1]
-if(a.fightLogKey==c)then
-local d=Amf3Util:amf2hex(GameUtil:zipData(amf3 .encode(a.FightLogInfo)))
-a:fightLog("发送错误日志")
-g.SDKUtil.sendLog({name=c,trace=d,env="fightLog",pid=g.pid.."_"..c})
-end
-a:clearData()
-end)
-end
-function fightTagLog(a,...)
-if(IS_SERVER and not IS_CLIENTTEST)then
-return
-end
-local b=table.concat({...}," ")
-table.insert(a.FightLogInfo,b)
-end
-function fightLog(a,...)
-if((IS_SERVER and not IS_CLIENTTEST)or(g.openTest and g.loginHash.isFightLog~=1))and not IS_FORCELOG then
-return
-end
-local b=table.concat({...}," ")
-if(IS_SERVER and not IS_CLIENTTEST)then
-log(2,lang("translate_807")..b)
-else
-if(g.isDebug)then
-Logger.showTrace("战斗log:"..b)
-end
-end
-end
-function upLoadErrorBR(a,b,c,d)
-if(b)then
-return
-end
-Logger.showTrace("上传战报")
-local e=lang("translate_808")
-local f=table.concat({"brID=",c,"_",g.host,"_",g.pid,"&content=",e,"&error=",tostring(d),"\n",debug.traceback(),"\n",table.concat(a.FightLogInfo,"\n")})
-local h=LuaHttpRequest:newRequest()
-h:setRequestType(CCHttpRequest.kHttpPost)
-h:setUrl("192.168.52.80/log/saveErrors.php")
-h:setRequestData(f,string.len(f))
-h:setResponseScriptFunc(function(a,b)
-Logger.showTrace(b:getResponseData())
-end)
-CCHttpClient:getInstance():send(h)
-h:release()
-end
-function getAttckPostion(a,b,c,d)
-local e=b.roleArray
-local f=b.corpseArray
-local h=fightPoint(0,0)
-local i=e[c.skillData.atk]or f[c.skillData.atk]
-LuaAssert(d,"何歆未填技能的tps接口")
-if(d[2]==0)then
-h.x=i.standPosition.x
-elseif(d[2]==1)then
-local j=0
-for k=1,#c.skillData.arrReaction do
-local l=c.skillData.arrReaction[k].def
-local m=e[l]or f[l]
-j=j+m:getPositionX()
-end
-h.x=j/#c.skillData.arrReaction
-elseif(d[2]==2)then
-h.x=568
-elseif(d[2]==3)then
-h.x=i.teamId==g.fightConst.FTT_SELF and 210 or win_w-210
-elseif(d[2]==4)then
-h.x=i.teamId==g.fightConst.FTT_SELF and 926 or win_w-926
-end
-if(d[3])then
-h.x=i.teamId==g.fightConst.FTT_SELF and h.x+d[3]or h.x-d[3]
-end
-if(d[4]==0)then
-h.y=i.standPosition.y
-elseif(d[4]==1)then
-local n=0
-for o=1,#c.skillData.arrReaction do
-local p=c.skillData.arrReaction[o].def
-local q=e[p]or f[p]
-n=n+q:getPositionY()
-end
-h.y=n/#c.skillData.arrReaction
-elseif(d[4]==2)then
-h.y=185
-end
-if(d[5])then
-h.y=h.y+d[5]
-end
-h.y=h.y-1
-return h
-end
-function getGoastPosition(a)return fightPoint(568,205)end
-function getGlobalPostion(a,b,c,d,e,f)
-local g=fightPoint(d[2]or 0,d[3]or 0)
-local h=fightPoint(1136*0.5,640*0.5)
-g.x=c.isEnemy and-1*g.x or g.x
-if(d[1]==0)then
-g=g+h
-elseif(d[1]==1)then
-g=g+fightPoint(c:getPosition())
-elseif(d[1]==2)then
-local i=0
-local j=0
-local k=#e.skillData.arrReaction
-for l=1,k do
-local m=e.skillData.arrReaction[l].def
-local n=b:getHeroByID(m)
-i=i+n:getPositionY()
-j=j+n:getPositionX()
-end
-j=j/k
-i=i/k
-g=g+fightPoint(j,i)
-elseif(d[1]==3)then
-return a:getAttckPostion(b,e,d)
-else
-local o=e.skillData.arrReaction[f].def
-local p=b:getHeroByID(o)
-g=g+fightPoint(p:getPosition())
-end
-return g
-end
-function getOffsetSpeed(a,b,c,d)
-local e=b.teamId==g.fightConst.FTT_SELF and-1 or 1
-local f=0
-local h=0
-if(c.record.target_move[d])then
-f=c.record.target_move[d][1]*e/(b.record.mass or 100)
-h=c.record.target_move[d][2]/(b.record.mass or 100)
-end
-return fightPoint(f,h)
-end
-function addSkillActionListener(a,b,c,d)
-local e=0
-local f=0
-local h=0
-local i=0
-local j=0
-local k=g.databaseManager.effectReader
-local l=function()
-f=f+1
-a:fightLog("hurtEvent,hurtNum:",f)
-if((c.record.zoom_type or 0)==1 and f==1)then
-a:moveAcmeraAction(d,c,b,true)
-end
-local e=c.record.target_move[f]and c.record.target_move[f][3]
-if(e)then
-if(type==1)then
-d:sleepTime(e/30)
-else
-d:sleepGlobalEffect(e/30)
-end
-end
-a:endAttck(b,c,f)
-end
-d:setFrameEventCallFunc(function(m,n)
-a:fightLog("get effect Key:",m)
-if(n==1 or n==2)then
-local o=0
-if(n==1)then
-o=tonumber(string.sub(m,string.len("EFFECT")+1,string.len(m)))
-m="EFFECT"
-else
-o=tonumber(string.sub(m,string.len("PROCESS")+1,string.len(m)))
-m="PROCESS"
-end
-a:fightLog("effect index",o,c.record.id,g.util:tableToString(c.record[m]))
-o=tonumber(o)
-local p=c.record[m][o]
-if(not p and c.record.alternatively)then
-return
-end
-LuaAssert(p,string.format("未找到特效标签%s对应数据,请何歆检查，技能id:%d",m..o,c.record.id),d.htid,d.record.motion_id)
-for q=1,#p do
-if(p[q]~=0)then
-local r=k:getRowById(p[q])
-if(n==1)then
-if(isAllowByEffectType(g.fightConst.effectType_effect)and not g.isLoadRes)then
-d:addEffect(r)
-end
-elseif(isAllowByEffectType(g.fightConst.effectType_process)and not g.isLoadRes)then
-local s=r.reference==4 and#c.skillData.arrReaction or 1
-for t=1,s do
-local u={}
-local v={r.reference,r.offset[1],r.offset[2],r.offset[3],r.offset[4]}
-local w=a:getGlobalPostion(b,d,v,c,t)
-u.isEnemy=d.isEnemy
-u.position=w
-u.effectData=r
-u.hero=d
-sendNotification(g.fightNote.FN_ADDGLOBALEFFECT,u)
-end
-end
-if(r.effect_tag)then
-a:fightLog("set effect_tag _mFile",r.effect_tag)
-d:setHurtFrameEventCallFunc(function(a,b)
-l(n)
-end,r.effect_tag,r.effect)
-end
-end
-end
-elseif(n==3)then
-if(not c.record.missile_ids[j+1]and c.record.alternatively)then
-return
-end
-LuaAssert(c.record.missile_ids[j+1],string.format("未发现对应的第%d段弹道数据,请何歆检查，技能id:%d",j+1,c.record.id),d.htid,d.record.motion_id)
-f=f+1
-j=j+1
-if((c.record.zoom_type or 0)==1 and f==1)then
-a:moveAcmeraAction(d,c,b,true)
-end
-a:fightLog("addBullet，hurtNum:",f)
-g.ballisticManager.addBullet(c,f,j)
-elseif(n==4)then
-LuaAssert(c.record[m],"音效标签错误:",m)
-local x=c.record[m]
-local y=#x
-if(y>0)then
-local z=x[getDZJRandom(1,y)]
-AudioEngine.playEffectByID(z)
-end
-elseif(n==5)then
-h=h+1
-if(not c.record.tps[h])then
-return
-end
-if h>1 then
-local A=a:getAttckPostion(b,c,c.record.tps[h-1])
-d:setPosition(ccp(A.x,A.y))
-end
-local B=a:getAttckPostion(b,c,c.record.tps[h])
-d:moveToPostion(B,c.record.attack_speed,function()
-local e=b:getHeroByID(c.skillData.arrReaction[1].def)
-if(c.record.type==1)then
-d:updataZOrder(g.fightConst.MAXZORDER)
-else
-d:updataZOrder()
-end
-if((c.record.zoom_type or 0)<3 and h==1)then
-a:moveAcmeraAction(d,c,b)
-end
-end,false,c.record.tps[h][1]/60,true)
-elseif(n==6)then
-l(n)
-elseif(n==7)then
-if(c.record.jump_time)then
-if c.record["change_bg"]then
-sendNotification(g.fightNote.FN_MOVESKILLBG,{c.record,(m=="DOWN"),d})
-else
-sendNotification(g.fightNote.FN_MOVEBG,{c.record,(m=="DOWN")})
-end
-end
-elseif(n==8)then
-if(m=="ZOOMS")then
-i=i+1
-end
-if((c.record.zoom_type or 0)==3)then
-a:moveAcmeraAction(d,c,b,m=="ZOOME",i)
-end
-elseif(n==9)then
-if m=="WHITE"then
-sendNotification(g.fightNote.FN_SKILL_WHITE_BLINK)
-elseif m=="BLACK"then
-sendNotification(g.fightNote.FN_SKILL_BLACK_BLINK)
-end
-elseif(n==10)then
-elseif(n==11)then
-local C=CCDirector:sharedDirector():getScheduler():getTimeScale()
-local D=g.databaseManager.currentConfigReader:getSlowSpeed()
-if m=="SLOWJIN"then
-CCDirector:sharedDirector():getScheduler():setTimeScale(C/D)
-elseif m=="SLOWCHU"then
-CCDirector:sharedDirector():getScheduler():setTimeScale(C*D)
-end
-elseif n==12 then
-sendNotification(g.fightNote.FN_MOVESECONDBG,{c,(m=="CGIN"),d})
-elseif n==13 then
-sendNotification(g.fightNote.FN_ROLECHANGE,{c,(m=="ROLEIN"),d})
-elseif n==14 then
-e=e+1
-sendNotification(g.fightNote.FN_SHAKESCREEN,{type=c.record.shake[e]})
-elseif n==15 then
-d:setPosition(d.standPosition.x,d.standPosition.y)
-elseif n==16 then
-local E=tonumber(string.sub(m,string.len("ANJINTX_TEXIE")+1,string.len(m)))
-sendNotification(g.fightNote.FN_TX_SKILL,{index=E,darkGold_display=c.record.darkGold_display,flip=d.teamId==g.fightConst.FTT_SELF})
-elseif n==17 then
-local F=tonumber(string.sub(m,string.len("TEXIE_JINGTOU")+1,string.len(m)))
-sendNotification(g.fightNote.FN_TX_SKILL_JINGTOU,{index=F,darkGold_display=c.record.darkGold_display,flip=d.teamId==g.fightConst.FTT_SELF})
-elseif n==18 then
-sendNotification(g.fightNote.FN_TX_SKILL_OUT)
-end
-end,g.fightConst.armatureAction[c.record.motion_id])
-end
-function heroBeAttckedComplete(a,b,c,d)
-LuaAssert(b.skillNeedCompleteHurtCountTable[c],string.format("技能%d出错了,策划所配段数少于美术设计段数,找策划查表",c.record.id),tostring(g.openTest))
-if(not b.skillNeedCompleteHurtCountTable[c])then
-return
-end
-b.skillNeedCompleteHurtCountTable[c]=b.skillNeedCompleteHurtCountTable[c]-1
-a:fightLog("skillNoComplete,id,num:",c.record.id,b.skillNeedCompleteHurtCountTable[c])
-a:fightTagLog("L48",c.record.id,b.skillNeedCompleteHurtCountTable[c])
-if(b.skillNeedCompleteHurtCountTable[c]==0)then
-b.skillNeedCompleteHurtCountTable[c]=nil
-a:fightLog("skill_Complete,id:",c.record.id)
-b.fightSkillManager:addAngrySkillByRageQuene(b)
-local e=b:getHeroByID(c.skillData.atk)
-sendNotification(g.fightNote.FN_ANGERSKILLROLECHANGE,{c,false,e})
-if(not IS_SERVER and not e.isEnemy and(c.record.channel==1 or c.record.channel==2))then
-if((c.skillData.realHp or 0)<=-1)then
-local f=#c.record.phase_coef==0 and 2 or#c.record.phase_coef+1
-sendNotification(g.fightNote.FN_SHOWDEMAGERESOULT,{c.skillData.realHp,f})
-end
-end
-if((c.record.zoom_type or 0)==2 and(not IS_SERVER))then
-a:moveAcmeraAction(e,c,b,true)
-end
-if((c.skillData.suckBlood or 0)~=0)then
-c.skillData.suckBlood=e:changeHealth(c.skillData.suckBlood,false,e,false)
-end
-if(c.skillData.totalVampirism or 0)~=0 then
-c.skillData.totalVampirism=e:changeHealth(c.skillData.totalVampirism,false,false,nil,false)
-end
-if(d)then
-d()
-end
-b:undataTeamHeroAndEnemy()
-for h=1,#b.heroTable do
-g.buffManager.undateBuffCount(b.heroTable[h],g.buffConst.BUFFFCOUNTTYPE_SKILLOVER)
-end
-for i=1,#b.enemyTable do
-g.buffManager.undateBuffCount(b.enemyTable[i],g.buffConst.BUFFFCOUNTTYPE_SKILLOVER)
-end
-b.fireRageType=8
-if(not IS_SERVER)then
-if(c.record.type==6 or c.record.type==7)then
-fightPerformWithDelay(function()a:checkIsSkillNeedCompleteHurt(b)end,0.5)
-else
-a:checkIsSkillNeedCompleteHurt(b)
-end
-end
-end
-end
-function beAttackAction(a,b,c,d,e)
-if(#d.record.target_motion_id>=e)then
-local f=g.fightConst.armatureAction[d.record.target_motion_id[e]]
-c:beAttack(f)
-end
-if((c.record.mass or 100)>900)then
-return
-end
-if(#d.record.target_move>0)then
-local h=a:getOffsetSpeed(c,d,e)
-local i=function()
-c:walk(c.moveSpeed*4,c.standPosition,function()
-c:stand()
-c:updataZOrder()
-b.roleActionArray[c.hid]=nil
-c:showDelayDeclareCharacter()
-a:checkIsSkillNeedCompleteHurt(b)
-end)
-end
-local j=function()
-if(b.roleActionArray[c.hid]<=0)then
-c:updataZOrder()
-if((c.currentMoveName or"")=="FALL")then
-c:DelayTime(function()
-c:playArmature("RISE")
-c:DelayTime(i,0.1)
-end,0.2)
-else
-i()
-end
-end
-end
-b.roleActionArray[c.hid]=b.roleActionArray[c.hid]or#d.record.phase_coef
-b.roleActionArray[c.hid]=b.roleActionArray[c.hid]-1
-if(b.roleActionArray[c.hid]+1==#d.record.phase_coef)then
-c.currentPosition=c:getPositionY()
-end
-c:moveWithGravity(h,{minX=80,maxX=win_w-80,minY=c.currentPosition},j,d.record.gravity[e])
-end
-if(d.record.target_move[e]and d.record.target_move[e][3])then
-c:sleepTime(d.record.target_move[e][3]/30)
-end
-end
-function damageCalculate(a,b,c,d,e,f)
-local h=e.hp
-if(h and(not IS_SERVER))then
-if(#d.record.phase_coef>0)then
-e.allHp=e.allHp or e.hp
-if(e.phaseNum>1)then
-h=math.modf(d.record.phase_coef[f]/d["phase_coef_sum"]*e.allHp)
-h=h or 0
-e.hp=e.hp-h
-else
-e.hp=0
-end
-e.phaseNum=e.phaseNum-1
-end
-end
-local i=andBit(e.reType,2)==2 and true or false
-local j=andBit(e.reType,4)==4 and true or false
-local k=(d.record.shock[f]or 0)
-if((k==1 and j)or k==2)then
-sendNotification(g.fightNote.FN_SHAKESCREEN,{type=d.record.shock_type[f]})
-end
-if(h~=nil)then
-local l=b:getHeroByID(d.skillData.atk)
-local m=c:changeHealth(h,j,i,l,nil,nil,nil,d)
-e.realHp=(e.realHp or 0)+m
-d.skillData.realHp=(d.skillData.realHp or 0)+m
-if(not IS_SERVER and not l.isEnemy and(d.record.channel==1 or d.record.channel==2))then
-if(d.skillData.realHp<=-1)then
-sendNotification(g.fightNote.FN_SHOWDEMAGERESOULT,{d.skillData.realHp,f})
-end
-end
-end
-end
-function endAttck(a,b,c,d)
-if(not b.skillNeedCompleteHurtCountTable[c]and g.openTest)then
-return
-end
-if c.record and(c.record.channel==1 or c.record.channel==2)and c.skillData.arrReaction then
-local e=b:getHeroByID(c.skillData.atk)
-if e then
-e.heroUnit:setLastSkillDamage(0)
-local f=0
-for h=1,#c.skillData.arrReaction do
-local i=b:getHeroByID(c.skillData.arrReaction[h].def)
-local j=c.skillData.arrReaction[h]
-local k=j.realHp or(j.hp or 0)
-if not IS_SERVER then
-k=j.allHp or(j.hp or 0)
-end
-f=f+k
-end
-e.heroUnit:setLastSkillDamage(math.abs(f))
-end
-end
-for l=1,#c.skillData.arrReaction do
-local m=b:getHeroByID(c.skillData.arrReaction[l].def)
-local n=c.skillData.arrReaction[l]
-b:heroBeAttcked(m,n,c,d)
-end
-end
-function addHitEffect(a,b,c,d,e)
-if(g.buffManager.fireBuffBeAttckEffect(c))then
-return
-end
-if(not d.record.hit_effect[e]or(d.record.hit_effect[e][1]or 0)==0)then
-return
-end
-if(c)then
-local f=d.record.hit_effect
-local h=g.databaseManager.effectReader
-local i=b:getHeroByID(d.skillData.atk)
-local j=d.record.hit_effect_follow_hero
-for k=1,#f[e]do
-if(f[e][k]>0)then
-local l=h:getRowById(f[e][k])
-local m=0
-if(not j)then
-if(l.layer<0)then
-m=math.min(i:getZOrder(),c:getZOrder())+l.layer
-else
-m=math.max(i:getZOrder(),c:getZOrder())+l.layer
-end
-end
-l.layer=m
-c:addEffect(l,not j)
-end
-end
-end
-end
-function freezeWorld(a,b,c)
-sendNotification(g.fightNote.FN_SETBLACKVISIBLE,{bool=true,skill=c})
-local d=b:getHeroByID(c.skillData.atk)
-d.isFreezeWorld=false
-d:updataZOrder(g.fightConst.MAXZORDER)
-for e,f in pairs(b.roleArray)do
-if(d~=f and not f.isFreezeWorld)then
-f.isFreezeWorld=true
-end
-end
-local h=c.skillData.arrReaction
-for i=1,#h do
-local j=b:getHeroByID(h[i].def)
-if(j.isFreezeWorld)then
-j:updataZOrder(g.fightConst.MAXZORDER)
-j.isFreezeWorld=false
-end
-end
-b.isFreezeWorld=true
-end
-function unFreezeWorld(a,b,c)
-sendNotification(g.fightNote.FN_SETBLACKVISIBLE,{bool=false,skill=c})
-for d,e in pairs(b.roleArray)do
-if(e.isFreezeWorld)then
-e.isFreezeWorld=false
-end
-e:updataZOrder()
-end
-b.isFreezeWorld=false
-end
-function isExistShowDeclareHero(a)
-for b,c in pairs(_FIGHTLOGIC.roleArray)do
-if c.delayDeclareCharacter then
-if(next(c.delayDeclareCharacter)~=nil)then
-return true
-end
-end
-end
-return false
-end
-function isContinueNextAction(a,b)
-for c,d in pairs(b.skillNeedCompleteHurtCountTable or{})do
-a:fightLog("skill no complete",c.id,d)
-return false
-end
-if(b.lastAttacker and b.lastAttacker.isPlayAction)then
-a:fightLog("playAction no complete")
-return false
-end
-if(b.WaitingFuncsQueu[1]and b.WaitingFuncsQueu[1][2])then
-if(#(b.currentTriggerMotionSkill or{})+#(b.currentSkillAarray or{})==0)then
-return true
-end
-end
-for e,f in pairs(b.roleActionArray or{})do
-a:fightLog("roleAction no complete",e)
-return false
-end
-if(a:isExistShowDeclareHero())then
-a:fightLog("ShowDeclare no complete")
-return false
-end
-return true
-end
-function checkIsSkillNeedCompleteHurt(a,b)
-if(not a:isContinueNextAction(b))then
-return
-end
-if(not b.stepDebugTag)then
-local c=table.remove(b.WaitingFuncsQueu,1)
-if(c and not b.fight_over)then
-c[1]()
-end
-end
-end
-function stepDebug(a,b)
-if(not a:isContinueNextAction(b))then
-return
-end
-local c=table.remove(b.WaitingFuncsQueu,1)
-if(c)then
-c[1]()
-end
-end
-function addSingleRole(a,b,c,d,e,f)
-LuaAssert(b:getHeroByID(c.hid)==nil,string.format("人物唯一ID重复,此ID英雄已经存在%d",c.hid))
-c.startPosition=e
-c.standPosition=f
-c.teamId=d
-c.record.teamId=d
-c.type=g.modelConst.MT_ROLE
-local h=460/720
-if c.record then
-if c.record.is_scale then
-h=400/720
-end
-end
-c.roleScale=h
-local i=b.FightRole:new(c)
-if(not IS_SERVER)then
-i:changeMotionArmatureSC()
-end
-b.roleArray[c.hid]=i
-if c.isMilitaryCounsellor then
-b.militaryCounsellor[c.hid]=i
-end
-_FIGHTLOGIC.isReamDirty=true
-sendNotification(g.fightNote.FN_CREATEROLE,i)
-i:setPosition(e.x,e.y)
-return i
-end
-function Admission(a,b)
-b.AdmissionNum=1
-b.AdmissionCompleteNum=0
-for c,d in pairs(b.roleArray)do
-b.AdmissionNum=b.AdmissionNum+1
-end
-for e,f in pairs(b.roleArray)do
-local g=f.Admission
-local h=b.proxy._fightBaseData.appearance_type and b.proxy._fightBaseData.appearance_type[b.currentEnemyTeam-1]
-if(h and h>1)then
-g=f.Admission2
-end
-if(f.record.appear_delay)then
-fightPerformWithDelay(function()
-g(f,function()b:AdmissionComplete(f)end,h)
-end,f.record.appear_delay/1000)
-else
-g(f,function()b:AdmissionComplete(f)end,h)
-end
-end
-b:AdmissionComplete(nil)
-end
-function resetHeroPosition(a,b)
-for c,d in pairs(b.roleArray)do
-d:setVisible(false)
-local e=b.proxy._fightBaseData.appearance_type and b.proxy._fightBaseData.appearance_type[b.currentEnemyTeam-1]
-if(e and e==0 and not d.isEnemy)then
-d:setPosition(d.standPosition.x,d.standPosition.y)
-elseif(e and e>1)then
-if(d.isEnemy)then
-d:setPosition(d.startPosition.x,d.startPosition.y)
-elseif(e==2)then
-d:setPosition(d.standPosition.x,d.standPosition.y)
-end
-else
-if(d.record.appearance==0)then
-d:setPosition(d.standPosition.x,d.standPosition.y)
-else
-d:setPosition(d.startPosition.x,d.startPosition.y)
-end
-end
-end
-end
-function walkToEdgeOfbattle(a,b,c)
-local d=0
-local e=win_w
-if(c==3)then
-e=-568
-end
-for f,h in pairs(b.roleArray)do
-d=d+1
-h:walk(h.moveSpeed,fightPoint(e+h:getPositionX(),h:getPositionY()),function()
-h:stand()
-d=d-1
-if(d==0)then
-b:goNextBattle()
-end
-end)
-if(c==3)then
-h:setScaleX(1)
-h:playArmature(g.fightConst.STAND_)
-end
-end
-end
-function directPlayEffectSkill(a,b,c,d)
-a:fightLog("directPlayEffectSkill")
-local e=0
-local f=g.databaseManager.effectReader
-local h=function()
-e=e+1
-a:fightLog("hurtEvent,hurtNum:",e)
-if((c.record.zoom_type or 0)==1 and e==1)then
-a:moveAcmeraAction(d,c,b,true)
-end
-local f=c.record.target_move[e]and c.record.target_move[e][3]
-if(f)then
-if(type==1)then
-d:sleepTime(f/30)
-else
-d:sleepGlobalEffect(f/30)
-end
-end
-a:endAttck(b,c,e)
-end
-local i={"EFFECT","PROCESS"}
-for j=1,#i do
-local k=c.record[i[j]]
-for l=1,#k do
-local m=k[l]
-for n=1,#m do
-if(m[n]~=0)then
-local o=f:getRowById(m[n])
-if(j==1)then
-if(isAllowByEffectType(g.fightConst.effectType_effect)and not g.isLoadRes)then
-d:addEffect(o)
-end
-elseif(isAllowByEffectType(g.fightConst.effectType_process)and not g.isLoadRes)then
-local p=o.reference==4 and#c.skillData.arrReaction or 1
-for q=1,p do
-local r={}
-local s={o.reference,o.offset[1],o.offset[2]}
-local t=a:getGlobalPostion(b,d,s,c,q)
-r.isEnemy=d.isEnemy
-r.position=t
-r.effectData=o
-r.hero=d
-if(c.record.jump_time)then
-r.frameEventCb=function(a)
-if a=="DOWN"or a=="UP"then
-sendNotification(g.fightNote.FN_MOVEBG,{c.record,(a=="DOWN")})
-end
-end
-end
-sendNotification(g.fightNote.FN_ADDGLOBALEFFECT,r)
-end
-end
-if(o.effect_tag)then
-local u=function()
-d:setHurtFrameEventCallFunc(function(a,b)
-h(j)
-end,o.effect_tag,o.effect)
-end
-a:fightLog("set effect_tag _mFile",o.effect_tag)
-if o.delay_play and o.delay_play>0 then
-g.util:performWithDelay(d,function()
-u()
-end,o.delay_play/60)
-else
-u()
-end
-end
-end
-end
-end
-end
-for v=1,#c.record.missile_ids do
-e=e+1
-a:fightLog("addBullet，hurtNum:",e)
-g.ballisticManager.addBullet(c,e,v,d)
-end
-end
-function sentMotionSkill(a,b,c)
-local d=b:getHeroByID(c.skillData.atk)
-if not d then
-Logger.showFatal("动作技能没有找到对应的英雄，ID是："..c.skillData.atk)
-end
-if(g.fightConst.armatureAction[c.record.motion_id])then
-d.isPlayAction=true
-d.playActionOverFunc=function()
-d.isPlayAction=false
-d.playActionOverFunc=nil
-g.buffManager.setBuffVisible(d,true)
-FightTeamAttrManager:setTeamBuffVisible(d,true)
-a:fightLog("playAction over")
-if(b.isFreezeWorld)then
-a:unFreezeWorld(b,c)
-end
-if(d.WaitingFunc)then
-local e=d.WaitingFunc
-d.WaitingFunc=nil
-e()
-else
-a:checkIsSkillNeedCompleteHurt(b)
-end
-end
-d:setMovementEventCallFunc(d.playActionOverFunc,1 ..g.fightConst.armatureAction[c.record.motion_id])
-end
-d:stand()
-local e=a:getAttckPostion(b,c,c.record.fore_cast_move)
-d.attkMoveSpeed=c.record.attack_speed or config.attack_speed
-local function f()
-if c.record.change_bg_type==1 then
-sendNotification(g.fightNote.FN_MOVESECONDBG,{c,true,d})
-end
-if c.record.anger_skill_role_show==1 then
-sendNotification(g.fightNote.FN_ANGERSKILLROLECHANGE,{c,true,d})
-end
-local f=function()
-d:stand()
-if c.record.change_bg_type==2 then
-sendNotification(g.fightNote.FN_MOVESECONDBG,{c,true,d})
-end
-if d.heroUnit:checkNH()then
-sendNotification(g.fightNote.FN_MOVESKILLBG,{c.record,true,d})
-end
-if(c.record.type~=1 and c.record.type~=7)then
-d:updataZOrder()
-else
-if c.record.type==7 then
-d:updataZOrder()
-local e=c.skillData.arrReaction
-for f=1,#e do
-local h=b:getHeroByID(e[f].def)
-if(h==d)then
-d:updataZOrder(g.fightConst.MAXZORDER)
-break
-end
-end
-else
-d:updataZOrder(g.fightConst.MAXZORDER)
-end
-end
-if(#c.record.tps==0 and(c.record.zoom_type or 0)<3)then
-a:moveAcmeraAction(d,c,b)
-end
-if(c.record.skill_begin_sound)then
-AudioEngine.playEffectByID(c.record.skill_begin_sound)
-end
-if(g.fightConst.armatureAction[c.record.motion_id])then
-a:addSkillActionListener(b,c,d)
-g.buffManager.setBuffVisible(d,false)
-FightTeamAttrManager:setTeamBuffVisible(d,false)
-d:playArmature(g.fightConst.armatureAction[c.record.motion_id])
-else
-a:directPlayEffectSkill(b,c,d)
-end
-end
-if c.record.jointskill_display and#c.record.jointskill_display>0 then
-d:setPosition(ccp(e.x,e.y))
-f()
-else
-if c.record.hunshi_display and d.record.hunshi_lihui then
-local h=a:getGoastPosition()
-d:walkAndPlayGoast(d.attkMoveSpeed,h,function()
-f()
-d:changeGoastEffectType(false)
-end,nil,nil,true,c.record.ani_sound)
-else
-d:walk(d.attkMoveSpeed,e,function()
-f()
-end,nil,nil,true)
-end
-end
-end
-if(c.record.type==1 or c.record.type==7)then
-a:freezeWorld(b,c)
-end
-if(c.record.jointskill_display and#c.record.jointskill_display>0)then
-local h={}
-h.type=1
-h.display_id=c.record.jointskill_display
-h.hero=d
-h.attackPosition=a:getAttckPostion(b,c,{0,2,-50,2,66})
-h.cb=function()f()end
-sendNotification(g.fightNote.FN_JOINTSKILL,h)
-sendNotification(g.fightNote.FN_MOVESKILLBG,{c.record,false,d})
-return
-end
-if(c.record.rage_pic_id and(d.isHero or d.record.is_show_rage_pic)and isAllowByEffectType(g.fightConst.effectType_rage_pic)and not g.isLoadRes)then
-local i=g.databaseManager.ragePicReader:getInfoById(c.record.rage_pic_id)
-local j=g.databaseManager.pictureOffsetReader:getPictureInfoById(i.pic_id)
-local k={}
-k.picInfo=j
-k.ragePicInfo=i
-k.isEnemy=d.isEnemy
-k.type=1
-sendNotification(g.fightNote.FN_SKILLICONADD,k)
-for l=1,#i.rage_sound do
-AudioEngine.playEffectByID(i.rage_sound[l])
-end
-fightPerformWithDelay(f,i.play_time/1000)
-else
-f()
-end
-end
-function moveAcmeraAction(a,b,c,d,e,f)
-f=f or 1
-local h=c.record.is_awake
-local i
-if h then
-i={scale2=c.record.zoom_scale_2,scale3=c.record.zoom_scale_2}
-end
-if(e)then
-sendNotification(g.fightNote.FN_CAMERAADJUST,{awake=i,recover=true,time=c.record.zoom_delay[f][2]or 0})
-return
-end
-if(not c.record.zoom_type)then
-return
-end
-local j=c.record.zoom_scale[f]or 1
-local k,l=0,0
-local m=c.record.zoom_focus[f][1]
-local n=c.record.zoom_focus[f][3]
-if(m==0)then
-k=b:getconvertPosition("mode_body",true).x
-end
-if(n==0)then
-l=b:getconvertPosition("mode_body",true).y
-end
-local o,p=0,0
-if(m==1 or n==1)then
-local q=#c.skillData.arrReaction
-for r=1,q do
-local s=c.skillData.arrReaction[r].def
-local t=d:getHeroByID(s)
-p=p+t:getconvertPosition("mode_body",true).y
-o=o+t:getconvertPosition("mode_body",true).x
-end
-o=o/q
-p=p/q
-end
-if(m==1)then
-k=o
-end
-if(n==1)then
-l=p
-end
-if(m==2)then
-k=568
-end
-if(n==2)then
-l=320
-end
-k=k+(c.record.zoom_focus[f][2]or 0)
-l=l+(c.record.zoom_focus[f][4]or 0)
-local u=math.abs(win_w*(j-1)*0.5)
-local v=math.abs(768*(j-1)*0.5)
-local w=k-568
-local x=l-320
-local y=c.record["zoom_no_limit"]and c.record["zoom_no_limit"]>0
-if not y then
-if(math.abs(w)>u)then
-w=w>0 and u or-1*u
-end
-if(math.abs(x)>v)then
-x=x>0 and v or-1*v
-end
-else
-w=(b.isEnemy and-1 or 1)*w
-end
-if h then
-sendNotification(g.fightNote.FN_CAMERAADJUST,{awake=i,recover=false,x=(b.isEnemy and-1 or 1)*w/j,y=(b.isEnemy and-1 or 1)*x/j,scale=j,time=c.record.zoom_delay[f][1]or 0,easeType=c.record.zoom_action_type})
-else
-sendNotification(g.fightNote.FN_CAMERAADJUST,{recover=false,x=w/j,y=x/j,scale=j,time=c.record.zoom_delay[f][1]or 0,easeType=c.record.zoom_action_type})
-end
-end end end,true)
+function ins(self)if(not _ins)then _ins=self:new()if(not IS_SERVER or IS_CLIENTTEST)then _ins:regPushCallback()
+end end return _ins end function clearData(self)self.FightLogInfo={}self.fightLogKey=nil end
+function setFightLogKeyById(self,id)if(IS_SERVER and not IS_CLIENTTEST)then return end self.fightLogKey=(g.mainData.userdata.server_id or g.server.groupid or"1111").."_"..id
+end function regPushCallback(self)g.network:regPushCallback("re.battleCheckError",function(data)local key=data[2].."_"..data[1]
+if(self.fightLogKey==key)then local fightlog=Amf3Util:amf2hex(GameUtil:zipData(amf3 .encode(self.FightLogInfo)))
+self:fightLog("发送错误日志")g.SDKUtil.sendLog({name=key,trace=fightlog,env="fightLog",pid=g.pid.."_"..key})end
+self:clearData()end)end function fightTagLog(self,...)if(IS_SERVER and not IS_CLIENTTEST)then return end
+local logstr=table.concat({...}," ")table.insert(self.FightLogInfo,logstr)end
+function fightLog(self,...)if((IS_SERVER and not IS_CLIENTTEST)or(g.openTest and g.loginHash.isFightLog~=1))and not IS_FORCELOG then
+return end local logstr=table.concat({...}," ")if(IS_SERVER and not IS_CLIENTTEST)then log(2,lang("translate_807")..logstr)
+else if(g.isDebug)then Logger.showTrace("战斗log:"..logstr)end end end
+function upLoadErrorBR(self,isDefFight,brid,msg)if(isDefFight)then return end Logger.showTrace("上传战报")
+local s=lang("translate_808")local updataData=table.concat({"brID=",brid,"_",g.host,"_",g.pid,"&content=",s,"&error=",tostring(msg),"\n",debug.traceback(),"\n",table.concat(self.FightLogInfo,"\n")})
+local request=LuaHttpRequest:newRequest()request:setRequestType(CCHttpRequest.kHttpPost)request:setUrl("192.168.52.80/log/saveErrors.php")
+request:setRequestData(updataData,string.len(updataData))request:setResponseScriptFunc(function(client,response)
+Logger.showTrace(response:getResponseData())end)CCHttpClient:getInstance():send(request)request:release()
+end function getAttckPostion(self,fightlogic,skill,argArray)local roleArray=fightlogic.roleArray local corpseArray=fightlogic.corpseArray
+local position=fightPoint(0,0)local hero=roleArray[skill.skillData.atk]or corpseArray[skill.skillData.atk]
+LuaAssert(argArray,"何歆未填技能的tps接口")if(argArray[2]==0)then position.x=hero.standPosition.x elseif(argArray[2]==1)then
+local x=0 for i=1,#skill.skillData.arrReaction do local index=skill.skillData.arrReaction[i].def local target=roleArray[index]or corpseArray[index]
+x=x+target:getPositionX()end position.x=x/#skill.skillData.arrReaction elseif(argArray[2]==2)then
+position.x=568 elseif(argArray[2]==3)then position.x=hero.teamId==g.fightConst.FTT_SELF and 210 or win_w-210
+elseif(argArray[2]==4)then position.x=hero.teamId==g.fightConst.FTT_SELF and 926 or win_w-926 end if(argArray[3])then
+position.x=hero.teamId==g.fightConst.FTT_SELF and position.x+argArray[3]or position.x-argArray[3]end if(argArray[4]==0)then
+position.y=hero.standPosition.y elseif(argArray[4]==1)then local y=0 for i=1,#skill.skillData.arrReaction do
+local index=skill.skillData.arrReaction[i].def local target=roleArray[index]or corpseArray[index]y=y+target:getPositionY()
+end position.y=y/#skill.skillData.arrReaction elseif(argArray[4]==2)then position.y=185 end if(argArray[5])then
+position.y=position.y+argArray[5]end position.y=position.y-1 return position end
+function getGoastPosition(self)return fightPoint(568,205)end
+function getGlobalPostion(self,fightlogic,hero,posData,skill,index)local position=fightPoint(posData[2]or 0,posData[3]or 0)
+local fixPosition=fightPoint(1136*0.5,640*0.5)position.x=hero.isEnemy and-1*position.x or position.x if(posData[1]==0)then
+position=position+fixPosition elseif(posData[1]==1)then position=position+fightPoint(hero:getPosition())
+elseif(posData[1]==2)then local y=0 local x=0 local num=#skill.skillData.arrReaction for i=1,num do local index=skill.skillData.arrReaction[i].def
+local target=fightlogic:getHeroByID(index)y=y+target:getPositionY()x=x+target:getPositionX()end x=x/num y=y/num
+position=position+fightPoint(x,y)elseif(posData[1]==3)then return self:getAttckPostion(fightlogic,skill,posData)
+else local targetIndex=skill.skillData.arrReaction[index].def local target=fightlogic:getHeroByID(targetIndex)
+position=position+fightPoint(target:getPosition())end return position end
+function getOffsetSpeed(self,hero,skill,hurtNum)local scale=hero.teamId==g.fightConst.FTT_SELF and-1 or 1
+local x=0 local y=0 if(skill.record.target_move[hurtNum])then x=skill.record.target_move[hurtNum][1]*scale/(hero.record.mass or 100)
+y=skill.record.target_move[hurtNum][2]/(hero.record.mass or 100)end return fightPoint(x,y)end
+function addSkillActionListener(self,fightlogic,skill,hero)local shakeNum=0 local hurtNum=0 local tps=0
+local zoomNum=0 local missileNum=0 local effectReader=g.databaseManager.effectReader local hurtFunction=function()
+hurtNum=hurtNum+1 self:fightLog("hurtEvent,hurtNum:",hurtNum)if((skill.record.zoom_type or 0)==1 and hurtNum==1)then
+self:moveAcmeraAction(hero,skill,fightlogic,true)end local DelayTime=skill.record.target_move[hurtNum]and skill.record.target_move[hurtNum][3]
+if(DelayTime)then if(type==1)then hero:sleepTime(DelayTime/30)else hero:sleepGlobalEffect(DelayTime/30)
+end end self:endAttck(fightlogic,skill,hurtNum)end hero:setFrameEventCallFunc(function(key,type)self:fightLog("get effect Key:",key)
+if(type==1 or type==2)then local index=0 if(type==1)then index=tonumber(string.sub(key,string.len("EFFECT")+1,string.len(key)))
+key="EFFECT"else index=tonumber(string.sub(key,string.len("PROCESS")+1,string.len(key)))key="PROCESS"end
+self:fightLog("effect index",index,skill.record.id,g.util:tableToString(skill.record[key]))index=tonumber(index)
+local effectArray=skill.record[key][index]if(not effectArray and skill.record.alternatively)then return
+end LuaAssert(effectArray,string.format("未找到特效标签%s对应数据,请何歆检查，技能id:%d",key..index,skill.record.id),hero.htid,hero.record.motion_id)
+for i=1,#effectArray do if(effectArray[i]~=0)then local effectInfo=effectReader:getRowById(effectArray[i])
+if(type==1)then if(isAllowByEffectType(g.fightConst.effectType_effect)and not g.isLoadRes)then hero:addEffect(effectInfo)
+end elseif(isAllowByEffectType(g.fightConst.effectType_process)and not g.isLoadRes)then local num=effectInfo.reference==4 and#skill.skillData.arrReaction or 1
+for i=1,num do local data={}local posData={effectInfo.reference,effectInfo.offset[1],effectInfo.offset[2],effectInfo.offset[3],effectInfo.offset[4]}
+local position=self:getGlobalPostion(fightlogic,hero,posData,skill,i)data.isEnemy=hero.isEnemy data.position=position
+data.effectData=effectInfo data.hero=hero sendNotification(g.fightNote.FN_ADDGLOBALEFFECT,data)end end if(effectInfo.effect_tag)then
+self:fightLog("set effect_tag _mFile",effectInfo.effect_tag)hero:setHurtFrameEventCallFunc(function(hurtArmature,effectName)
+hurtFunction(type)end,effectInfo.effect_tag,effectInfo.effect)end end end elseif(type==3)then if(not skill.record.missile_ids[missileNum+1]and skill.record.alternatively)then
+return end LuaAssert(skill.record.missile_ids[missileNum+1],string.format("未发现对应的第%d段弹道数据,请何歆检查，技能id:%d",missileNum+1,skill.record.id),hero.htid,hero.record.motion_id)
+hurtNum=hurtNum+1 missileNum=missileNum+1 if((skill.record.zoom_type or 0)==1 and hurtNum==1)then self:moveAcmeraAction(hero,skill,fightlogic,true)
+end self:fightLog("addBullet，hurtNum:",hurtNum)g.ballisticManager.addBullet(skill,hurtNum,missileNum)
+elseif(type==4)then LuaAssert(skill.record[key],"音效标签错误:",key)local audioArray=skill.record[key]local audioNumber=#audioArray
+if(audioNumber>0)then local audio=audioArray[getDZJRandom(1,audioNumber)]AudioEngine.playEffectByID(audio)
+end elseif(type==5)then tps=tps+1 if(not skill.record.tps[tps])then return end if tps>1 then local fix=self:getAttckPostion(fightlogic,skill,skill.record.tps[tps-1])
+hero:setPosition(ccp(fix.x,fix.y))end local attackPosition=self:getAttckPostion(fightlogic,skill,skill.record.tps[tps])
+hero:moveToPostion(attackPosition,skill.record.attack_speed,function()local targetHero=fightlogic:getHeroByID(skill.skillData.arrReaction[1].def)
+if(skill.record.type==1)then hero:updataZOrder(g.fightConst.MAXZORDER)else hero:updataZOrder()end if((skill.record.zoom_type or 0)<3 and tps==1)then
+self:moveAcmeraAction(hero,skill,fightlogic)end end,false,skill.record.tps[tps][1]/60,true)elseif(type==6)then
+hurtFunction(type)elseif(type==7)then if(skill.record.jump_time)then if skill.record["change_bg"]then
+sendNotification(g.fightNote.FN_MOVESKILLBG,{skill.record,(key=="DOWN"),hero})else sendNotification(g.fightNote.FN_MOVEBG,{skill.record,(key=="DOWN")})
+end end elseif(type==8)then if(key=="ZOOMS")then zoomNum=zoomNum+1 end if((skill.record.zoom_type or 0)==3)then
+self:moveAcmeraAction(hero,skill,fightlogic,key=="ZOOME",zoomNum)end elseif(type==9)then if key=="WHITE"then
+sendNotification(g.fightNote.FN_SKILL_WHITE_BLINK)elseif key=="BLACK"then sendNotification(g.fightNote.FN_SKILL_BLACK_BLINK)
+end elseif(type==10)then elseif(type==11)then local sys_scale=CCDirector:sharedDirector():getScheduler():getTimeScale()
+local slow_speed=g.databaseManager.currentConfigReader:getSlowSpeed()if key=="SLOWJIN"then CCDirector:sharedDirector():getScheduler():setTimeScale(sys_scale/slow_speed)
+elseif key=="SLOWCHU"then CCDirector:sharedDirector():getScheduler():setTimeScale(sys_scale*slow_speed)
+end elseif type==12 then sendNotification(g.fightNote.FN_MOVESECONDBG,{skill,(key=="CGIN"),hero})elseif type==13 then
+sendNotification(g.fightNote.FN_ROLECHANGE,{skill,(key=="ROLEIN"),hero})elseif type==14 then shakeNum=shakeNum+1
+sendNotification(g.fightNote.FN_SHAKESCREEN,{type=skill.record.shake[shakeNum]})elseif type==15 then hero:setPosition(hero.standPosition.x,hero.standPosition.y)
+elseif type==16 then local index=tonumber(string.sub(key,string.len("ANJINTX_TEXIE")+1,string.len(key)))
+sendNotification(g.fightNote.FN_TX_SKILL,{index=index,darkGold_display=skill.record.darkGold_display,flip=hero.teamId==g.fightConst.FTT_SELF})
+elseif type==17 then local index=tonumber(string.sub(key,string.len("TEXIE_JINGTOU")+1,string.len(key)))
+sendNotification(g.fightNote.FN_TX_SKILL_JINGTOU,{index=index,darkGold_display=skill.record.darkGold_display,flip=hero.teamId==g.fightConst.FTT_SELF})
+elseif type==18 then sendNotification(g.fightNote.FN_TX_SKILL_OUT)end end,g.fightConst.armatureAction[skill.record.motion_id])
+end function heroBeAttckedComplete(self,fightlogic,skill,extraFunc)LuaAssert(fightlogic.skillNeedCompleteHurtCountTable[skill],string.format("技能%d出错了,策划所配段数少于美术设计段数,找策划查表",skill.record.id),tostring(g.openTest))
+if(not fightlogic.skillNeedCompleteHurtCountTable[skill])then return end fightlogic.skillNeedCompleteHurtCountTable[skill]=fightlogic.skillNeedCompleteHurtCountTable[skill]-1
+self:fightLog("skillNoComplete,id,num:",skill.record.id,fightlogic.skillNeedCompleteHurtCountTable[skill])
+self:fightTagLog("L48",skill.record.id,fightlogic.skillNeedCompleteHurtCountTable[skill])if(fightlogic.skillNeedCompleteHurtCountTable[skill]==0)then
+fightlogic.skillNeedCompleteHurtCountTable[skill]=nil self:fightLog("skill_Complete,id:",skill.record.id)
+fightlogic.fightSkillManager:addAngrySkillByRageQuene(fightlogic)local hero=fightlogic:getHeroByID(skill.skillData.atk)
+sendNotification(g.fightNote.FN_ANGERSKILLROLECHANGE,{skill,false,hero})if(not IS_SERVER and not hero.isEnemy and(skill.record.channel==1 or skill.record.channel==2))then
+if((skill.skillData.realHp or 0)<=-1)then local hurtNum=#skill.record.phase_coef==0 and 2 or#skill.record.phase_coef+1
+sendNotification(g.fightNote.FN_SHOWDEMAGERESOULT,{skill.skillData.realHp,hurtNum})end end if((skill.record.zoom_type or 0)==2 and(not IS_SERVER))then
+self:moveAcmeraAction(hero,skill,fightlogic,true)end if((skill.skillData.suckBlood or 0)~=0)then skill.skillData.suckBlood=hero:changeHealth(skill.skillData.suckBlood,false,hero,false)
+end if(skill.skillData.totalVampirism or 0)~=0 then skill.skillData.totalVampirism=hero:changeHealth(skill.skillData.totalVampirism,false,false,nil,false)
+end if(extraFunc)then extraFunc()end fightlogic:undataTeamHeroAndEnemy()for i=1,#fightlogic.heroTable do
+g.buffManager.undateBuffCount(fightlogic.heroTable[i],g.buffConst.BUFFFCOUNTTYPE_SKILLOVER)end for i=1,#fightlogic.enemyTable do
+g.buffManager.undateBuffCount(fightlogic.enemyTable[i],g.buffConst.BUFFFCOUNTTYPE_SKILLOVER)end
+fightlogic.fireRageType=8 if(not IS_SERVER)then if(skill.record.type==6 or skill.record.type==7)then
+fightPerformWithDelay(function()self:checkIsSkillNeedCompleteHurt(fightlogic)end,0.5)else self:checkIsSkillNeedCompleteHurt(fightlogic)
+end end end end function beAttackAction(self,fightlogic,hero,skill,hurtNum)if(#skill.record.target_motion_id>=hurtNum)then
+local action=g.fightConst.armatureAction[skill.record.target_motion_id[hurtNum]]hero:beAttack(action)end
+if((hero.record.mass or 100)>900)then return end if(#skill.record.target_move>0)then local speed=self:getOffsetSpeed(hero,skill,hurtNum)
+local lastDownFun=function()hero:walk(hero.moveSpeed*4,hero.standPosition,function()hero:stand()hero:updataZOrder()
+fightlogic.roleActionArray[hero.hid]=nil hero:showDelayDeclareCharacter()self:checkIsSkillNeedCompleteHurt(fightlogic)
+end)end local moveFuncCall=function()if(fightlogic.roleActionArray[hero.hid]<=0)then hero:updataZOrder()
+if((hero.currentMoveName or"")=="FALL")then hero:DelayTime(function()hero:playArmature("RISE")hero:DelayTime(lastDownFun,0.1)
+end,0.2)else lastDownFun()end end end fightlogic.roleActionArray[hero.hid]=fightlogic.roleActionArray[hero.hid]or#skill.record.phase_coef
+fightlogic.roleActionArray[hero.hid]=fightlogic.roleActionArray[hero.hid]-1 if(fightlogic.roleActionArray[hero.hid]+1==#skill.record.phase_coef)then
+hero.currentPosition=hero:getPositionY()end hero:moveWithGravity(speed,{minX=80,maxX=win_w-80,minY=hero.currentPosition},moveFuncCall,skill.record.gravity[hurtNum])
+end if(skill.record.target_move[hurtNum]and skill.record.target_move[hurtNum][3])then hero:sleepTime(skill.record.target_move[hurtNum][3]/30)
+end end function damageCalculate(self,fightlogic,hero,skill,info,hurtNum)local hp=info.hp if(hp and(not IS_SERVER))then
+if(#skill.record.phase_coef>0)then info.allHp=info.allHp or info.hp if(info.phaseNum>1)then hp=math.modf(skill.record.phase_coef[hurtNum]/skill["phase_coef_sum"]*info.allHp)
+hp=hp or 0 info.hp=info.hp-hp else info.hp=0 end info.phaseNum=info.phaseNum-1 end end local isParry=andBit(info.reType,2)==2 and true or false
+local isCritical=andBit(info.reType,4)==4 and true or false local shock=(skill.record.shock[hurtNum]or 0)
+if((shock==1 and isCritical)or shock==2)then sendNotification(g.fightNote.FN_SHAKESCREEN,{type=skill.record.shock_type[hurtNum]})
+end if(hp~=nil)then local attker=fightlogic:getHeroByID(skill.skillData.atk)local realHp=hero:changeHealth(hp,isCritical,isParry,attker,nil,nil,nil,skill)
+info.realHp=(info.realHp or 0)+realHp skill.skillData.realHp=(skill.skillData.realHp or 0)+realHp if(not IS_SERVER and not attker.isEnemy and(skill.record.channel==1 or skill.record.channel==2))then
+if(skill.skillData.realHp<=-1)then sendNotification(g.fightNote.FN_SHOWDEMAGERESOULT,{skill.skillData.realHp,hurtNum})
+end end end end function endAttck(self,fightlogic,skill,hurtNum)if(not fightlogic.skillNeedCompleteHurtCountTable[skill]and g.openTest)then
+return end if skill.record and(skill.record.channel==1 or skill.record.channel==2)and skill.skillData.arrReaction then
+local attker=fightlogic:getHeroByID(skill.skillData.atk)if attker then attker.heroUnit:setLastSkillDamage(0)
+local damage=0 for i=1,#skill.skillData.arrReaction do local hero=fightlogic:getHeroByID(skill.skillData.arrReaction[i].def)
+local info=skill.skillData.arrReaction[i]local curatkHp=info.realHp or(info.hp or 0)if not IS_SERVER then
+curatkHp=info.allHp or(info.hp or 0)end damage=damage+curatkHp end attker.heroUnit:setLastSkillDamage(math.abs(damage))
+end end for i=1,#skill.skillData.arrReaction do local hero=fightlogic:getHeroByID(skill.skillData.arrReaction[i].def)
+local info=skill.skillData.arrReaction[i]fightlogic:heroBeAttcked(hero,info,skill,hurtNum)end end
+function addHitEffect(self,fightlogic,hero,skill,hurtNum)if(g.buffManager.fireBuffBeAttckEffect(hero))then
+return end if(not skill.record.hit_effect[hurtNum]or(skill.record.hit_effect[hurtNum][1]or 0)==0)then
+return end if(hero)then local hit_effect=skill.record.hit_effect local effectReader=g.databaseManager.effectReader
+local attker=fightlogic:getHeroByID(skill.skillData.atk)local isFollowHero=skill.record.hit_effect_follow_hero
+for i=1,#hit_effect[hurtNum]do if(hit_effect[hurtNum][i]>0)then local effectInfo=effectReader:getRowById(hit_effect[hurtNum][i])
+local zorder=0 if(not isFollowHero)then if(effectInfo.layer<0)then zorder=math.min(attker:getZOrder(),hero:getZOrder())+effectInfo.layer
+else zorder=math.max(attker:getZOrder(),hero:getZOrder())+effectInfo.layer end end effectInfo.layer=zorder
+hero:addEffect(effectInfo,not isFollowHero)end end end end
+function freezeWorld(self,fightlogic,skill)sendNotification(g.fightNote.FN_SETBLACKVISIBLE,{bool=true,skill=skill})
+local attker=fightlogic:getHeroByID(skill.skillData.atk)attker.isFreezeWorld=false attker:updataZOrder(g.fightConst.MAXZORDER)
+for k,v in pairs(fightlogic.roleArray)do if(attker~=v and not v.isFreezeWorld)then v.isFreezeWorld=true
+end end local targetArray=skill.skillData.arrReaction for i=1,#targetArray do local target=fightlogic:getHeroByID(targetArray[i].def)
+if(target.isFreezeWorld)then target:updataZOrder(g.fightConst.MAXZORDER)target.isFreezeWorld=false end
+end fightlogic.isFreezeWorld=true end
+function unFreezeWorld(self,fightlogic,skill)sendNotification(g.fightNote.FN_SETBLACKVISIBLE,{bool=false,skill=skill})
+for k,v in pairs(fightlogic.roleArray)do if(v.isFreezeWorld)then v.isFreezeWorld=false end v:updataZOrder()
+end fightlogic.isFreezeWorld=false end
+function isExistShowDeclareHero(self)for k,v in pairs(_FIGHTLOGIC.roleArray)do if v.delayDeclareCharacter then
+if(next(v.delayDeclareCharacter)~=nil)then return true end end end return false end
+function isContinueNextAction(self,fightlogic)for k,v in pairs(fightlogic.skillNeedCompleteHurtCountTable or{})do
+self:fightLog("skill no complete",k.id,v)return false end if(fightlogic.lastAttacker and fightlogic.lastAttacker.isPlayAction)then
+self:fightLog("playAction no complete")return false end if(fightlogic.WaitingFuncsQueu[1]and fightlogic.WaitingFuncsQueu[1][2])then
+if(#(fightlogic.currentTriggerMotionSkill or{})+#(fightlogic.currentSkillAarray or{})==0)then return true
+end end for k,v in pairs(fightlogic.roleActionArray or{})do self:fightLog("roleAction no complete",k)
+return false end if(self:isExistShowDeclareHero())then self:fightLog("ShowDeclare no complete")return false
+end return true end function checkIsSkillNeedCompleteHurt(self,fightlogic)if(not self:isContinueNextAction(fightlogic))then
+return end if(not fightlogic.stepDebugTag)then local delayFunc=table.remove(fightlogic.WaitingFuncsQueu,1)
+if(delayFunc and not fightlogic.fight_over)then delayFunc[1]()end end end
+function stepDebug(self,fightlogic)if(not self:isContinueNextAction(fightlogic))then return end local delayFunc=table.remove(fightlogic.WaitingFuncsQueu,1)
+if(delayFunc)then delayFunc[1]()end end
+function addSingleRole(self,fightlogic,heroData,teamId,startPosition,standPosition)LuaAssert(fightlogic:getHeroByID(heroData.hid)==nil,string.format("人物唯一ID重复,此ID英雄已经存在%d",heroData.hid))
+heroData.startPosition=startPosition heroData.standPosition=standPosition heroData.teamId=teamId heroData.record.teamId=teamId
+heroData.type=g.modelConst.MT_ROLE local scale=460/720 if heroData.record then if heroData.record.is_scale then
+scale=400/720 end end heroData.roleScale=scale local role=fightlogic.FightRole:new(heroData)if(not IS_SERVER)then
+role:changeMotionArmatureSC()end fightlogic.roleArray[heroData.hid]=role if heroData.isMilitaryCounsellor then
+fightlogic.militaryCounsellor[heroData.hid]=role end _FIGHTLOGIC.isReamDirty=true sendNotification(g.fightNote.FN_CREATEROLE,role)
+role:setPosition(startPosition.x,startPosition.y)return role end
+function Admission(self,fightlogic)fightlogic.AdmissionNum=1 fightlogic.AdmissionCompleteNum=0 for k,v in pairs(fightlogic.roleArray)do
+fightlogic.AdmissionNum=fightlogic.AdmissionNum+1 end for k,v in pairs(fightlogic.roleArray)do local AdmissionFun=v.Admission
+local teamAppearanceType=fightlogic.proxy._fightBaseData.appearance_type and fightlogic.proxy._fightBaseData.appearance_type[fightlogic.currentEnemyTeam-1]
+if(teamAppearanceType and teamAppearanceType>1)then AdmissionFun=v.Admission2 end if(v.record.appear_delay)then
+fightPerformWithDelay(function()AdmissionFun(v,function()fightlogic:AdmissionComplete(v)end,teamAppearanceType)
+end,v.record.appear_delay/1000)else AdmissionFun(v,function()fightlogic:AdmissionComplete(v)end,teamAppearanceType)
+end end fightlogic:AdmissionComplete(nil)end
+function resetHeroPosition(self,fightlogic)for k,v in pairs(fightlogic.roleArray)do v:setVisible(false)
+local teamAppearanceType=fightlogic.proxy._fightBaseData.appearance_type and fightlogic.proxy._fightBaseData.appearance_type[fightlogic.currentEnemyTeam-1]
+if(teamAppearanceType and teamAppearanceType==0 and not v.isEnemy)then v:setPosition(v.standPosition.x,v.standPosition.y)
+elseif(teamAppearanceType and teamAppearanceType>1)then if(v.isEnemy)then v:setPosition(v.startPosition.x,v.startPosition.y)
+elseif(teamAppearanceType==2)then v:setPosition(v.standPosition.x,v.standPosition.y)end else if(v.record.appearance==0)then
+v:setPosition(v.standPosition.x,v.standPosition.y)else v:setPosition(v.startPosition.x,v.startPosition.y)
+end end end end function walkToEdgeOfbattle(self,fightlogic,teamAppearanceType)local num=0 local distance=win_w
+if(teamAppearanceType==3)then distance=-568 end for k,v in pairs(fightlogic.roleArray)do num=num+1 v:walk(v.moveSpeed,fightPoint(distance+v:getPositionX(),v:getPositionY()),function()
+v:stand()num=num-1 if(num==0)then fightlogic:goNextBattle()end end)if(teamAppearanceType==3)then v:setScaleX(1)
+v:playArmature(g.fightConst.STAND_)end end end
+function directPlayEffectSkill(self,fightlogic,skill,hero)self:fightLog("directPlayEffectSkill")local hurtNum=0
+local effectReader=g.databaseManager.effectReader local hurtFunction=function()hurtNum=hurtNum+1 self:fightLog("hurtEvent,hurtNum:",hurtNum)
+if((skill.record.zoom_type or 0)==1 and hurtNum==1)then self:moveAcmeraAction(hero,skill,fightlogic,true)
+end local DelayTime=skill.record.target_move[hurtNum]and skill.record.target_move[hurtNum][3]if(DelayTime)then
+if(type==1)then hero:sleepTime(DelayTime/30)else hero:sleepGlobalEffect(DelayTime/30)end end self:endAttck(fightlogic,skill,hurtNum)
+end local typeArray={"EFFECT","PROCESS"}for type=1,#typeArray do local effectArray1=skill.record[typeArray[type]]
+for j=1,#effectArray1 do local effectArray=effectArray1[j]for i=1,#effectArray do if(effectArray[i]~=0)then
+local effectInfo=effectReader:getRowById(effectArray[i])if(type==1)then if(isAllowByEffectType(g.fightConst.effectType_effect)and not g.isLoadRes)then
+hero:addEffect(effectInfo)end elseif(isAllowByEffectType(g.fightConst.effectType_process)and not g.isLoadRes)then
+local num=effectInfo.reference==4 and#skill.skillData.arrReaction or 1 for i=1,num do local data={}local posData={effectInfo.reference,effectInfo.offset[1],effectInfo.offset[2]}
+local position=self:getGlobalPostion(fightlogic,hero,posData,skill,i)data.isEnemy=hero.isEnemy data.position=position
+data.effectData=effectInfo data.hero=hero if(skill.record.jump_time)then data.frameEventCb=function(key)
+if key=="DOWN"or key=="UP"then sendNotification(g.fightNote.FN_MOVEBG,{skill.record,(key=="DOWN")})end
+end end sendNotification(g.fightNote.FN_ADDGLOBALEFFECT,data)end end if(effectInfo.effect_tag)then local temp=function()
+hero:setHurtFrameEventCallFunc(function(hurtArmature,effectName)hurtFunction(type)end,effectInfo.effect_tag,effectInfo.effect)
+end self:fightLog("set effect_tag _mFile",effectInfo.effect_tag)if effectInfo.delay_play and effectInfo.delay_play>0 then
+g.util:performWithDelay(hero,function()temp()end,effectInfo.delay_play/60)else temp()end end end end end
+end for missileNum=1,#skill.record.missile_ids do hurtNum=hurtNum+1 self:fightLog("addBullet，hurtNum:",hurtNum)
+g.ballisticManager.addBullet(skill,hurtNum,missileNum,hero)end end
+function sentMotionSkill(self,fightlogic,skill)local hero=fightlogic:getHeroByID(skill.skillData.atk)if not hero then
+Logger.showFatal("动作技能没有找到对应的英雄，ID是："..skill.skillData.atk)end if(g.fightConst.armatureAction[skill.record.motion_id])then
+hero.isPlayAction=true hero.playActionOverFunc=function()hero.isPlayAction=false hero.playActionOverFunc=nil
+g.buffManager.setBuffVisible(hero,true)FightTeamAttrManager:setTeamBuffVisible(hero,true)self:fightLog("playAction over")
+if(fightlogic.isFreezeWorld)then self:unFreezeWorld(fightlogic,skill)end if(hero.WaitingFunc)then local func=hero.WaitingFunc
+hero.WaitingFunc=nil func()else self:checkIsSkillNeedCompleteHurt(fightlogic)end end hero:setMovementEventCallFunc(hero.playActionOverFunc,1 ..g.fightConst.armatureAction[skill.record.motion_id])
+end hero:stand()local attackPosition=self:getAttckPostion(fightlogic,skill,skill.record.fore_cast_move)
+hero.attkMoveSpeed=skill.record.attack_speed or config.attack_speed local function moveToAttack()if skill.record.change_bg_type==1 then
+sendNotification(g.fightNote.FN_MOVESECONDBG,{skill,true,hero})end if skill.record.anger_skill_role_show==1 then
+sendNotification(g.fightNote.FN_ANGERSKILLROLECHANGE,{skill,true,hero})end local _cb=function()hero:stand()
+if skill.record.change_bg_type==2 then sendNotification(g.fightNote.FN_MOVESECONDBG,{skill,true,hero})end
+if hero.heroUnit:checkNH()then sendNotification(g.fightNote.FN_MOVESKILLBG,{skill.record,true,hero})end
+if(skill.record.type~=1 and skill.record.type~=7)then hero:updataZOrder()else if skill.record.type==7 then
+hero:updataZOrder()local targetArray=skill.skillData.arrReaction for i=1,#targetArray do local target=fightlogic:getHeroByID(targetArray[i].def)
+if(target==hero)then hero:updataZOrder(g.fightConst.MAXZORDER)break end end else hero:updataZOrder(g.fightConst.MAXZORDER)
+end end if(#skill.record.tps==0 and(skill.record.zoom_type or 0)<3)then self:moveAcmeraAction(hero,skill,fightlogic)
+end if(skill.record.skill_begin_sound)then AudioEngine.playEffectByID(skill.record.skill_begin_sound)end
+if(g.fightConst.armatureAction[skill.record.motion_id])then self:addSkillActionListener(fightlogic,skill,hero)
+g.buffManager.setBuffVisible(hero,false)FightTeamAttrManager:setTeamBuffVisible(hero,false)hero:playArmature(g.fightConst.armatureAction[skill.record.motion_id])
+else self:directPlayEffectSkill(fightlogic,skill,hero)end end if skill.record.jointskill_display and#skill.record.jointskill_display>0 then
+hero:setPosition(ccp(attackPosition.x,attackPosition.y))_cb()else if skill.record.hunshi_display and hero.record.hunshi_lihui then
+local centerPos=self:getGoastPosition()hero:walkAndPlayGoast(hero.attkMoveSpeed,centerPos,function()_cb()
+hero:changeGoastEffectType(false)end,nil,nil,true,skill.record.ani_sound)else hero:walk(hero.attkMoveSpeed,attackPosition,function()
+_cb()end,nil,nil,true)end end end if(skill.record.type==1 or skill.record.type==7)then self:freezeWorld(fightlogic,skill)
+end if(skill.record.jointskill_display and#skill.record.jointskill_display>0)then local dataInfo={}
+dataInfo.type=1 dataInfo.display_id=skill.record.jointskill_display dataInfo.hero=hero dataInfo.attackPosition=self:getAttckPostion(fightlogic,skill,{0,2,-50,2,66})
+dataInfo.cb=function()moveToAttack()end sendNotification(g.fightNote.FN_JOINTSKILL,dataInfo)
+sendNotification(g.fightNote.FN_MOVESKILLBG,{skill.record,false,hero})return end if(tonumber(skill.record.rage_pic_id)and tonumber(skill.record.rage_pic_id)>0 and(hero.isHero or hero.record.is_show_rage_pic)and isAllowByEffectType(g.fightConst.effectType_rage_pic)and not g.isLoadRes)then
+local ragePicInfo=g.databaseManager.ragePicReader:getInfoById(skill.record.rage_pic_id)if ragePicInfo and ragePicInfo.pic_id then
+local picInfo=g.databaseManager.pictureOffsetReader:getPictureInfoById(ragePicInfo.pic_id)local dataInfo={}
+dataInfo.picInfo=picInfo dataInfo.ragePicInfo=ragePicInfo dataInfo.isEnemy=hero.isEnemy dataInfo.type=1
+sendNotification(g.fightNote.FN_SKILLICONADD,dataInfo)for i=1,#ragePicInfo.rage_sound do AudioEngine.playEffectByID(ragePicInfo.rage_sound[i])
+end fightPerformWithDelay(moveToAttack,ragePicInfo.play_time/1000)else moveToAttack()end else
+moveToAttack()end end function moveAcmeraAction(self,hero,skill,fightlogic,isRecover,zoomNum)zoomNum=zoomNum or 1
+local is_awake=skill.record.is_awake local awake_info if is_awake then awake_info={scale2=skill.record.zoom_scale_2,scale3=skill.record.zoom_scale_2}
+end if(isRecover)then sendNotification(g.fightNote.FN_CAMERAADJUST,{awake=awake_info,recover=true,time=skill.record.zoom_delay[zoomNum][2]or 0})
+return end if(not skill.record.zoom_type)then return end local scale=skill.record.zoom_scale[zoomNum]or 1
+local x,y=0,0 local xType=skill.record.zoom_focus[zoomNum][1]local yType=skill.record.zoom_focus[zoomNum][3]
+if(xType==0)then x=hero:getconvertPosition("mode_body",true).x end if(yType==0)then y=hero:getconvertPosition("mode_body",true).y
+end local averageX,averageY=0,0 if(xType==1 or yType==1)then local num=#skill.skillData.arrReaction for i=1,num do
+local index=skill.skillData.arrReaction[i].def local target=fightlogic:getHeroByID(index)averageY=averageY+target:getconvertPosition("mode_body",true).y
+averageX=averageX+target:getconvertPosition("mode_body",true).x end averageX=averageX/num averageY=averageY/num
+end if(xType==1)then x=averageX end if(yType==1)then y=averageY end if(xType==2)then x=568 end if(yType==2)then
+y=320 end x=x+(skill.record.zoom_focus[zoomNum][2]or 0)y=y+(skill.record.zoom_focus[zoomNum][4]or 0)local diffWidth=math.abs(win_w*(scale-1)*0.5)
+local diffHeight=math.abs(768*(scale-1)*0.5)local xdiff=x-568 local ydiff=y-320 local is_not_limit=skill.record["zoom_no_limit"]and skill.record["zoom_no_limit"]>0
+if not is_not_limit then if(math.abs(xdiff)>diffWidth)then xdiff=xdiff>0 and diffWidth or-1*diffWidth end
+if(math.abs(ydiff)>diffHeight)then ydiff=ydiff>0 and diffHeight or-1*diffHeight end else xdiff=(hero.isEnemy and-1 or 1)*xdiff
+end if is_awake then sendNotification(g.fightNote.FN_CAMERAADJUST,{awake=awake_info,recover=false,x=(hero.isEnemy and-1 or 1)*xdiff/scale,y=(hero.isEnemy and-1 or 1)*ydiff/scale,scale=scale,time=skill.record.zoom_delay[zoomNum][1]or 0,easeType=skill.record.zoom_action_type})
+else sendNotification(g.fightNote.FN_CAMERAADJUST,{recover=false,x=xdiff/scale,y=ydiff/scale,scale=scale,time=skill.record.zoom_delay[zoomNum][1]or 0,easeType=skill.record.zoom_action_type})
+end end
+end end,true)
 _R("game/battle/fight/components/FightBg",function(...) module(...,seeall("lib.Class"),_PS)
 config=g.databaseManager.battleConfigReader:getInfoById(1)
 layer3=nil

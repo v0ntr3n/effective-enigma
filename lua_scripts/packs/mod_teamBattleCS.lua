@@ -765,399 +765,72 @@ removeNotification(g.noteConst.NOTE_TEAM_BATTLE_CS_TIME_STATE_CHG,a)
 removeNotification(g.noteConst.NOTE_TEAM_BATTLE_CS_REFRESH_TEAM_LIST,a)
 removeNotification(g.noteConst.NOTE_TEAM_BATTLE_CS_REFRESH_MATCH_NUM,a)
 end end)
-_R("game/modules/teamBattleCS/TeamBattleCSPreFightPanel",function(...) module(...,_SU"BasePanel",_PS)
-teamBattleCSProxy=_RM("teamBattleCS.TeamBattleCSProxy"):ins()
-teamBattleCSData=g.mainData.teamBattleCSData
-ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-TeamBattleCSZhuWeiItem=_RM"teamBattleCS.component.TeamBattleCSZhuWeiItem"
-TabButtonList=_RU"TabButtonList"
-HeadIcon=_RU"headIcon.headIcon"
-FAKE_TEAM={}
-FAKE_TEAM[1]={
-name="239",
-server_id=90030001,
-fight_force=1800,
-team_icon=2,
-va_member={
-{
-name=lang("translate_1926"),
-utid=14,
-dress_id=6,
-quality=6,
-},
-{
-name=lang("translate_1927"),
-utid=13,
-dress_id=6,
-quality=6,
-},
-{
-name=lang("translate_1928"),
-utid=13,
-dress_id=2,
-quality=6,
-},
-}
-}
-FAKE_TEAM[2]={
-name=lang("translate_1929"),
-server_id=90030001,
-fight_force=1800,
-team_icon=1,
-va_member={
-{
-name=lang("translate_1930"),
-utid=14,
-dress_id=11,
-quality=6,
-},
-{
-name=lang("translate_1931"),
-utid=14,
-dress_id=7,
-quality=6,
-},
-{
-name=lang("translate_1932"),
-utid=13,
-dress_id=6,
-quality=6,
-},
-}
-}
-FAKE_TEAM[3]={
-name=lang("translate_1933"),
-server_id=90030001,
-fight_force=1800,
-team_icon=7,
-va_member={
-{
-name=lang("translate_1934"),
-utid=14,
-dress_id=2,
-quality=6,
-},
-{
-name=lang("translate_1935"),
-utid=11,
-dress_id=2,
-quality=6,
-},
-{
-name=lang("translate_1936"),
-utid=11,
-dress_id=7,
-quality=6,
-},
-}
-}
-FAKE_TEAM[4]={
-name=lang("translate_1937"),
-server_id=90030001,
-fight_force=1800,
-team_icon=6,
-va_member={
-{
-name=lang("translate_1938"),
-utid=14,
-dress_id=11,
-quality=6,
-},
-{
-name=lang("translate_1939"),
-utid=14,
-dress_id=7,
-quality=6,
-},
-{
-name=lang("translate_1940"),
-utid=14,
-dress_id=2,
-quality=6,
-},
-}
-}
-FAKE_TEAM[5]={
-name=lang("translate_1927"),
-server_id=90030001,
-fight_force=1800,
-team_icon=4,
-va_member={
-{
-name=lang("translate_1941"),
-utid=13,
-dress_id=2,
-quality=6,
-},
-{
-name=lang("translate_1942"),
-utid=13,
-dress_id=7,
-quality=6,
-},
-{
-name=lang("translate_1943"),
-utid=13,
-dress_id=11,
-quality=6,
-},
-}
-}
-FAKE_TEAM[6]={
-name=lang("translate_1944"),
-server_id=90030001,
-fight_force=1800,
-team_icon=3,
-va_member={
-{
-name=lang("translate_1945"),
-utid=11,
-dress_id=7,
-quality=6,
-},
-{
-name=lang("translate_1946"),
-utid=14,
-dress_id=2,
-quality=6,
-},
-{
-name=lang("translate_1947"),
-utid=13,
-dress_id=2,
-quality=6,
-},
-}
-}
-FAKE_TEAM[7]={
-name=lang("translate_1948"),
-server_id=90030001,
-fight_force=1800,
-team_icon=8,
-va_member={
-{
-name=lang("translate_1949"),
-utid=14,
-dress_id=2,
-quality=6,
-},
-{
-name=lang("translate_1950"),
-utid=14,
-dress_id=7,
-quality=6,
-},
-{
-name=lang("translate_1951"),
-utid=13,
-dress_id=2,
-quality=6,
-},
-}
-}
-FAKE_TEAM[8]={
-name=lang("translate_1952"),
-server_id=90030001,
-fight_force=1800,
-team_icon=3,
-va_member={
-{
-name=lang("translate_1952"),
-utid=14,
-dress_id=2,
-quality=6,
-},
-{
-name=lang("translate_1953"),
-utid=14,
-dress_id=2,
-quality=6,
-},
-{
-name=lang("translate_1954"),
-utid=13,
-dress_id=7,
-quality=6,
-},
-}
-}
-FAKE_TEAM[9]={
-name=lang("translate_1955"),
-server_id=90030001,
-fight_force=1800,
-team_icon=2,
-va_member={
-{
-name=lang("translate_1955"),
-utid=13,
-dress_id=23,
-quality=6,
-},
-{
-name=lang("translate_1956"),
-utid=14,
-dress_id=6,
-quality=6,
-},
-{
-name=lang("translate_1957"),
-utid=13,
-dress_id=5,
-quality=6,
-},
-}
-}
-FAKE_TEAM[10]={
-name=lang("translate_1958"),
-server_id=90030001,
-fight_force=1800,
-team_icon=6,
-va_member={
-{
-name=lang("translate_1959"),
-utid=13,
-dress_id=11,
-quality=6,
-},
-{
-name=lang("translate_1960"),
-utid=14,
-dress_id=7,
-quality=6,
-},
-{
-name=lang("translate_1961"),
-utid=13,
-dress_id=2,
-quality=6,
-},
-}
-}
-_B(_M,"ctor",2790)
-function initPanel(a)
-a.panel=g.baseJsonUI:new("UI_CSTeamBattle_mate")
-a:addWidget(a.panel)
-a:initComp()
-a:setDataToUI()
-end
-function initComp(a)
-a.cancelBtn=a.panel:getUIByName("Button_cancel")
-a.timeLab=a.panel:getUIByName("Label_time")
-local b={}
-local c={}
-local d={}
-local e={}
-for f=1,3 do
-d[f]=a.panel:getUIByName("Image_headMy"..f)
-e[f]=HeadIcon:new()
-d[f]:addChild(e[f])
-end
-b.headIcons=e
-b.heads=d
-b.name=a.panel:getUIByName("Label_name1")
-b.fcLab=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,-2)
-a.panel:getUIByName("Panel_zhanli1"):addChild(b.fcLab)
-b.teamIconImg=a.panel:getUIByName("Image_teamIcon1")
-a.teamComp1=b
-local h={}
-local i={}
-for j=1,3 do
-h[j]=a.panel:getUIByName("Image_headMate"..j)
-i[j]=HeadIcon:new()
-h[j]:addChild(i[j])
-end
-c.headIcons=i
-c.heads=h
-c.name=a.panel:getUIByName("Label_name2")
-c.fcLab=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,-2)
-a.panel:getUIByName("Panel_zhanli2"):addChild(c.fcLab)
-c.teamIconImg=a.panel:getUIByName("Image_teamIcon2")
-a.teamComp2=c
-g.util.addLabelStroke(b.name,ccc3(0x4d,0x00,0x00))
-g.util.addLabelStroke(c.name,ccc3(0x4d,0x00,0x00))
-a.panel:addEvent(a:createEventTab())
-a.panel:addTouchBeginSoundMap(a:createSoundTab())
-end
-function setDataToUI(a)
-if teamBattleCSProxy.isAutoMatch then
-a.cancelBtn:setVisible(true)
-else
-a.cancelBtn:setVisible(false)
-end
-local b=a.initData
-a.myFC=teamBattleCSProxy.team.fight_force
-a.time=b.time
-a.count=0
-a.timer1=g.timerManager:addTimer(1,a.timerHandler,nil,a.time,a)
-a:setDataToComp(a.teamComp1,teamBattleCSProxy.team)
-a.timeLab:setText(string.format("%ds",a.count))
-a:refreshFakeTeam2()
-end
-function timerHandler(a)
-a.count=a.count+1
-a.timeLab:setText(string.format("%ds",a.count))
-if a.count>=a.time then
-a:setDataToComp(a.teamComp2,teamBattleCSProxy.tmpData.team)
-g.alertSuspend:showAlert(lang("translate_1962"))
-AudioEngine.playEffectByID(428)
-local b=function(...)
-a:close()
-a.initData.cb()
-end
-a.timer2=g.timerManager:addTimer(3,nil,b,1,nil)
-else
-a:refreshFakeTeam2()
-end
-end
-function refreshFakeTeam2(a)
-local b=FAKE_TEAM[math.random(10)]
-b.fight_force=math.ceil(a.myFC*(1+(math.random(40)-20)/100))
-for c=1,3 do
-b.va_member[c].quality=4+math.random(2)
-end
-a:setDataToComp(a.teamComp2,b)
-end
-function setDataToComp(a,b,c)
-local d=c.va_member
-for e=1,3 do
-local f=d[e]
-local g={
-utid=f.utid,
-size=80,
-quality=f.quality,
-fashionId=f.dress_id,
-}
-b.headIcons[e]:setData(g)
-end
-b.name:setText(string.format("%s.S%d",c.name,c.server_id%10000))
-b.fcLab:setText(c.fight_force)
-b.teamIconImg:loadTexture(teamBattleCSProxy:getTeamIconById(c.team_icon))
-end
-function createEventTab(a)
-local b={}
-b["Button_cancel"]=function()
-teamBattleCSProxy.isAutoMatch=false
-a.cancelBtn:setVisible(false)
-end
-return b
-end
-function createSoundTab(a)
-local b={}
-b["Button_cancel"]=g.soundConst.SOUND_UI_NORMAL_BACK
-return b
-end
-function getName(a)return g.panelNameConst.teamBattleCSPreFightPanel end
-function clear(a)
-for b=1,3 do
-a.teamComp1 .headIcons[b]:dispose()
-a.teamComp2 .headIcons[b]:dispose()
-end
-g.timerManager:removeTimer(a.timer1)
-a.timer1=nil
-g.timerManager:removeTimer(a.timer2)
-a.timer2=nil
-super.clear(a)
-end end)
+_R("game/modules/teamBattleCS/TeamBattleCSPreFightPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)teamBattleCSProxy=require("game.modules.teamBattleCS.TeamBattleCSProxy"):ins()
+teamBattleCSData=g.mainData.teamBattleCSData ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")
+TeamBattleCSZhuWeiItem=require("game.modules.teamBattleCS.component.TeamBattleCSZhuWeiItem")TabButtonList=require("ui.TabButtonList")
+HeadIcon=require("ui.headIcon.headIcon")FAKE_TEAM={}FAKE_TEAM[1]={name="239",server_id=90030001,
+fight_force=1800,team_icon=2,va_member={{name=lang("translate_1926"),utid=14,dress_id=6,quality=6,},{name=lang("translate_1927"),
+utid=13,dress_id=6,quality=6,},{name=lang("translate_1928"),utid=13,dress_id=2,quality=6,},}}FAKE_TEAM[2]={
+name=lang("translate_1929"),server_id=90030001,fight_force=1800,team_icon=1,va_member={{name=lang("translate_1930"),
+utid=14,dress_id=11,quality=6,},{name=lang("translate_1931"),utid=14,dress_id=7,quality=6,},{name=lang("translate_1932"),
+utid=13,dress_id=6,quality=6,},}}FAKE_TEAM[3]={name=lang("translate_1933"),server_id=90030001,fight_force=1800,
+team_icon=7,va_member={{name=lang("translate_1934"),utid=14,dress_id=2,quality=6,},{name=lang("translate_1935"),
+utid=11,dress_id=2,quality=6,},{name=lang("translate_1936"),utid=11,dress_id=7,quality=6,},}}FAKE_TEAM[4]={
+name=lang("translate_1937"),server_id=90030001,fight_force=1800,team_icon=6,va_member={{name=lang("translate_1938"),
+utid=14,dress_id=11,quality=6,},{name=lang("translate_1939"),utid=14,dress_id=7,quality=6,},{name=lang("translate_1940"),
+utid=14,dress_id=2,quality=6,},}}FAKE_TEAM[5]={name=lang("translate_1927"),server_id=90030001,fight_force=1800,
+team_icon=4,va_member={{name=lang("translate_1941"),utid=13,dress_id=2,quality=6,},{name=lang("translate_1942"),
+utid=13,dress_id=7,quality=6,},{name=lang("translate_1943"),utid=13,dress_id=11,quality=6,},}}FAKE_TEAM[6]={
+name=lang("translate_1944"),server_id=90030001,fight_force=1800,team_icon=3,va_member={{name=lang("translate_1945"),
+utid=11,dress_id=7,quality=6,},{name=lang("translate_1946"),utid=14,dress_id=2,quality=6,},{name=lang("translate_1947"),
+utid=13,dress_id=2,quality=6,},}}FAKE_TEAM[7]={name=lang("translate_1948"),server_id=90030001,fight_force=1800,
+team_icon=8,va_member={{name=lang("translate_1949"),utid=14,dress_id=2,quality=6,},{name=lang("translate_1950"),
+utid=14,dress_id=7,quality=6,},{name=lang("translate_1951"),utid=13,dress_id=2,quality=6,},}}FAKE_TEAM[8]={
+name=lang("translate_1952"),server_id=90030001,fight_force=1800,team_icon=3,va_member={{name=lang("translate_1952"),
+utid=14,dress_id=2,quality=6,},{name=lang("translate_1953"),utid=14,dress_id=2,quality=6,},{name=lang("translate_1954"),
+utid=13,dress_id=7,quality=6,},}}FAKE_TEAM[9]={name=lang("translate_1955"),server_id=90030001,fight_force=1800,
+team_icon=2,va_member={{name=lang("translate_1955"),utid=13,dress_id=23,quality=6,},{name=lang("translate_1956"),
+utid=14,dress_id=6,quality=6,},{name=lang("translate_1957"),utid=13,dress_id=5,quality=6,},}}FAKE_TEAM[10]={
+name=lang("translate_1958"),server_id=90030001,fight_force=1800,team_icon=6,va_member={{name=lang("translate_1959"),
+utid=13,dress_id=11,quality=6,},{name=lang("translate_1960"),utid=14,dress_id=7,quality=6,},{name=lang("translate_1961"),
+utid=13,dress_id=2,quality=6,},}}
+function ctor(self,options,data)super.ctor(self,options)self.initData=data self:initPanel()end
+function initPanel(self)self.panel=g.baseJsonUI:new("UI_CSTeamBattle_mate")self:addWidget(self.panel)self:initComp()
+self:setDataToUI()end function initComp(self)self.cancelBtn=self.panel:getUIByName("Button_cancel")self.timeLab=self.panel:getUIByName("Label_time")
+local teamComp1={}local teamComp2={}local heads={}local headIcons={}for i=1,3 do heads[i]=self.panel:getUIByName("Image_headMy"..i)
+headIcons[i]=HeadIcon:new()heads[i]:addChild(headIcons[i])end teamComp1 .headIcons=headIcons teamComp1 .heads=heads
+teamComp1 .name=self.panel:getUIByName("Label_name1")teamComp1 .fcLab=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,-2)
+self.panel:getUIByName("Panel_zhanli1"):addChild(teamComp1 .fcLab)teamComp1 .teamIconImg=self.panel:getUIByName("Image_teamIcon1")
+self.teamComp1=teamComp1 local heads={}local headIcons={}for i=1,3 do heads[i]=self.panel:getUIByName("Image_headMate"..i)
+headIcons[i]=HeadIcon:new()heads[i]:addChild(headIcons[i])end teamComp2 .headIcons=headIcons teamComp2 .heads=heads
+teamComp2 .name=self.panel:getUIByName("Label_name2")teamComp2 .fcLab=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,-2)
+self.panel:getUIByName("Panel_zhanli2"):addChild(teamComp2 .fcLab)teamComp2 .teamIconImg=self.panel:getUIByName("Image_teamIcon2")
+self.teamComp2=teamComp2 g.util.addLabelStroke(teamComp1 .name,ccc3(0x4d,0x00,0x00))g.util.addLabelStroke(teamComp2 .name,ccc3(0x4d,0x00,0x00))
+self.panel:addEvent(self:createEventTab())self.panel:addTouchBeginSoundMap(self:createSoundTab())end
+function setDataToUI(self)if teamBattleCSProxy.isAutoMatch then self.cancelBtn:setVisible(true)else self.cancelBtn:setVisible(false)
+end local data=self.initData self.myFC=teamBattleCSProxy.team.fight_force self.time=data.time self.count=0
+self.timer1=g.timerManager:addTimer(1,self.timerHandler,nil,self.time,self)self:setDataToComp(self.teamComp1,teamBattleCSProxy.team)
+self.timeLab:setText(string.format("%ds",self.count))self:refreshFakeTeam2()end
+function timerHandler(self)self.count=self.count+1 self.timeLab:setText(string.format("%ds",self.count))
+if self.count>=self.time then self:setDataToComp(self.teamComp2,teamBattleCSProxy.tmpData.team)g.alertSuspend:showAlert(lang("translate_1962"))
+AudioEngine.playEffectByID(428)local callback=function(...)local cb=self.initData and self.initData.cb
+self:close()if type(cb)=="function"then cb()end end self.timer2=g.timerManager:addTimer(3,nil,callback,1,nil)
+else self:refreshFakeTeam2()end end
+function refreshFakeTeam2(self)local fakeTeam=FAKE_TEAM[math.random(10)]fakeTeam.fight_force=math.ceil(self.myFC*(1+(math.random(40)-20)/100))
+for i=1,3 do fakeTeam.va_member[i].quality=4+math.random(2)end self:setDataToComp(self.teamComp2,fakeTeam)
+end function setDataToComp(self,comp,data)local memData=data.va_member for i=1,3 do local tData=memData[i]
+local data={utid=tData.utid,size=80,quality=tData.quality,fashionId=tData.dress_id,}comp.headIcons[i]:setData(data)
+end comp.name:setText(string.format("%s.S%d",data.name,data.server_id%10000))comp.fcLab:setText(data.fight_force)
+comp.teamIconImg:loadTexture(teamBattleCSProxy:getTeamIconById(data.team_icon))end
+function createEventTab(self)local tab={}tab["Button_cancel"]=function()teamBattleCSProxy.isAutoMatch=false
+self.cancelBtn:setVisible(false)end return tab end
+function createSoundTab(self)local tab={}tab["Button_cancel"]=g.soundConst.SOUND_UI_NORMAL_BACK return tab
+end function getName(self)return g.panelNameConst.teamBattleCSPreFightPanel end
+function clear(self)for i=1,3 do self.teamComp1 .headIcons[i]:dispose()self.teamComp2 .headIcons[i]:dispose()
+end g.timerManager:removeTimer(self.timer1)self.timer1=nil g.timerManager:removeTimer(self.timer2)self.timer2=nil
+super.clear(self)end
+end end,true)
 _R("game/modules/teamBattleCS/TeamBattleCSPromotionPanel",function(...) module(...,_SU"BasePanel",_PS)
 teamBattleCSData=g.mainData.teamBattleCSData
 teamBattleCSProxy=_RM("teamBattleCS.TeamBattleCSProxy"):ins()

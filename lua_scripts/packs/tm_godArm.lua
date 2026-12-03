@@ -990,16 +990,122 @@ removeNotification(g.noteConst_TM.COLOR_GOLD_GIFT_CHANGE,a)
 super.dispose(a)
 end
 _B(_M,"bagUpdate",615) end)
-_R("game/game_TM/modules_TM/godArm/component/GodArmRealWashUIAdapter",function(...) module(...,seeall"lib.Class",_PS)GodArmProxy=_RT"godArm.GodArmProxy"TabButtonList=require"ui.TabButtonList"GodArmRealWashAttrItem=_RT"godArm.component.GodArmRealWashAttrItem"BaseItemBigIcon=require"game.game_TM.struct_TM.itemIcon.BaseItemBigIcon"FormationTipUtil=_RT"heroFormation.FormationTipUtil"UIEffectUtil=require"ui.UIEffectUtil"attr_index=nil oneKeyIndex_quality_map={4,4,4,4}oneKeyIndex_des_map={lang"translate_1023",lang"translate_1023",lang"translate_1023",lang"translate_1023"}
-_B(_M,"ctor",4150,"dispose",4623,"loadRes",1082,"removeRes",1085,"initLayout",8275,"initOneKeyIndex",3659,"updateOneKeyIndex",5787)
-_BT(_M,"regNote",3454,"removeNote",2377)
-function onRealWashSwapOk(a)a:updateAttrItem()end
-_B(_M,"onBagChange",190,"createEventTable",6946,"createTabSound",3935,"onAutoWashBg",4701,"initAttrItem",4420,"initTabButtons",7907,"setTabBtnListVisible",5498,"_tabBtnsHandler",7303,"checkLastWashId",7383)
-_BT(_M,"onButtonAttrchange",5319,"onButtonAttrShow",1150)
-_B(_M,"onButtonLock",5099,"updateLockButton",4283)
-_BT(_M,"onButtonWash",7782)
-_B(_M,"onWashFinish",5195,"onButtonCancel",5154,"onButtonReplace",4700,"onWashSaveFinish",1540,"updateAttrItem",7953,"update",5462,"getFirstAttrIndex",3313,"setItem",708,"addArmBg",8075)
-function updateUseRes(a)local b=a.proxy.godArm_realwash_config.godarm_wash_money[a.attr_index]local c=a.proxy.godArm_realwash_config.godarm_wash_item[a.attr_index]local d=g.mainData_TM.bagData:getNumByTempId(c[2])local e=g.databaseManager.smallIconReader:getRowById(c[2])local f=string.format("%s%s.png",g.resPathConst.GameImage,e.path)if d>=c[3]then a.useType="item"a.image_cost:loadTexture(f)a.label_cost:setText(c[3])else a.useType="money"a.image_cost:loadTexture(g.priceIconFactory_TM:getPriceIconPath(b[1]))a.label_cost:setText(b[3])end end end)
+_R("game/game_TM/modules_TM/godArm/component/GodArmRealWashUIAdapter",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)GodArmProxy=require("game.game_TM.modules_TM.godArm.GodArmProxy")
+TabButtonList=require("ui.TabButtonList")GodArmRealWashAttrItem=require("game.game_TM.modules_TM.godArm.component.GodArmRealWashAttrItem")
+BaseItemBigIcon=require("game.game_TM.struct_TM.itemIcon.BaseItemBigIcon")FormationTipUtil=require("game.game_TM.modules_TM.heroFormation.FormationTipUtil")
+UIEffectUtil=require("ui.UIEffectUtil")attr_index=nil oneKeyIndex_quality_map={4,4,4,4}
+oneKeyIndex_des_map={lang("translate_1023"),lang("translate_1023"),lang("translate_1023"),lang("translate_1023")}
+function ctor(self)self.proxy=GodArmProxy:ins()self.select_oneKeyIndex_map={}self:loadRes()self:regNote()
+self:initLayout()end function dispose(self)if self.red_gold_effect_bg then self.red_gold_effect_bg:removeFromParentAndCleanup(true)
+self.red_gold_effect_bg=nil end self.armBg=nil self:removeRes()self:removeNote()super.dispose(self)end
+function loadRes(self)g.assetManager:loadRes("common/zhuangbeixilianTX")g.assetManager:loadRes("common/zhuangbeixilianTX_tihuan")
+end function removeRes(self)g.assetManager:removeRes("common/zhuangbeixilianTX")g.assetManager:removeRes("common/zhuangbeixilianTX_tihuan")
+end function initLayout(self)self.panel=g.baseJsonUI:new("UI_godarm_grow_realwash")self.panel_attr1=self.panel:getUIByName("Panel_attr1")
+self.panel_attr3=self.panel:getUIByName("Panel_attr3")self.label_condition=self.panel:getUIByName("Label_condition")
+self.label_explain=self.panel:getUIByName("Label_explain")self.button_cancel=self.panel:getUIByName("Button_cancel")
+self.button_wash=self.panel:getUIByName("Button_wash")self.button_replace=self.panel:getUIByName("Button_replace")
+self.button_lock=self.panel:getUIByName("Button_lock")self.panel_shenbing_xianshi=self.panel:getUIByName("Panel_shenbing_xianshi")
+self.label_name=self.panel:getUIByName("Label_name")self.label_equip=self.panel:getUIByName("Label_equip")
+self.label_class=self.panel:getUIByName("Label_class")self.label_type=self.panel:getUIByName("Label_type")
+self.label_class_name=self.panel:getUIByName("Label_class_name")self.image_bg_attrwash=self.panel:getUIByName("Image_bg_attrwash")
+self.label_cost=self.panel:getUIByName("Label_cost1")self.image_cost=self.panel:getUIByName("Image_cost1")
+self.label_desc1=self.panel:getUIByName("Label_desc1")self.panel_red_gold_effect=self.panel:getUIByName("Panel_red_gold_effect")
+g.util.addLabelStroke(self.label_name,ccc3(0,0,0))g.util.addLabelStroke(self.label_equip,ccc3(0,0,0))g.util.addLabelStroke(self.label_class,ccc3(0,0,0))
+g.util.addLabelStroke(self.label_type,ccc3(0,0,0))g.util.addLabelStroke(self.label_class_name,ccc3(0,0,0))
+self.panel:addEvent(self:createEventTable())self.panel:addTouchBeginSoundMap(self:createTabSound())self:initTabButtons(1)
+self:initAttrItem()self:initOneKeyIndex()end
+function initOneKeyIndex(self)self["image_autowash_bg"]=self.panel:getUIByName("Image_autorewash_bg")self["image_autowash_on"]=self.panel:getUIByName("Image_autorewash_on")
+self["label_autowash_des"]=self.panel:getUIByName("Label_autorewash")end
+function updateOneKeyIndex(self)self["label_autowash_des"]:setText(oneKeyIndex_des_map[self.attr_index])
+local color=ccc3(g.qualityColourConst.getColourByQualityId(oneKeyIndex_quality_map[self.attr_index]))self["label_autowash_des"]:setColor(color)
+local b=self.select_oneKeyIndex_map[self.attr_index]self["image_autowash_on"]:setVisible(b or false)end
+function regNote(self)regNotification(g.noteConst_TM.BAG_DATA_CHANGE,self.onBagChange,self)
+regNotification(g.noteConst_TM.GODARM_REALWASH_SWAP_OK,self.onRealWashSwapOk,self)end
+function removeNote(self)removeNotification(g.noteConst_TM.BAG_DATA_CHANGE,self)removeNotification(g.noteConst_TM.GODARM_REALWASH_SWAP_OK,self)
+end function onRealWashSwapOk(self)self:updateAttrItem()end
+function onBagChange(self)self:updateUseRes()end
+function createEventTable(self)local t={}t["Button_wash"]=function()self:onButtonWash()end t["Button_cancel"]=function()self:onButtonCancel()end
+t["Button_replace"]=function()self:onButtonReplace()end t["Button_lock"]=function()self:onButtonLock()end
+t["Button_attrshow"]=function()self:onButtonAttrShow()end t["Button_attrchange"]=function()self:onButtonAttrchange()end
+t["Image_autorewash_bg"]=function()self:onAutoWashBg()end return t end
+function createTabSound(self)local tab={}tab["Button_wash"]=58 tab["Button_cancel"]=58 tab["Button_replace"]=58
+tab["Button_lock"]=58 tab["Button_attrchange"]=58 return tab end
+function onAutoWashBg(self)local b=self.select_oneKeyIndex_map[self.attr_index]if(b)then self.select_oneKeyIndex_map[self.attr_index]=nil
+else self.select_oneKeyIndex_map[self.attr_index]=true end self:updateOneKeyIndex()end
+function initAttrItem(self)self.attr_item1=GodArmRealWashAttrItem:new()self.attr_item2=GodArmRealWashAttrItem:new()
+self.panel_attr1:addChild(self.attr_item1)self.panel_attr3:addChild(self.attr_item2)end
+function initTabButtons(self,index)local btn1=self.panel:getUIByName("Button_realwash_attr1")local btn2=self.panel:getUIByName("Button_realwash_attr2")
+local btn3=self.panel:getUIByName("Button_realwash_attr3")local btn4=self.panel:getUIByName("Button_realwash_attr4")
+self.tabButtons=TabButtonList:new()self.tabButtons:setButtonTitleColorAndStroke(ccc3(0xbf,0xa2,0x75),ccc3(0x26,0x17,0x17),ccc3(0xff,0xff,0xff),ccc3(0x5c,0x33,0x20))
+self.tabButtons:setAllDefaultSound()local btnList={btn1,btn2,btn3,btn4}self.btnList=btnList local btnMap={}
+btnMap[btn1]=function()self:_tabBtnsHandler(1)end btnMap[btn2]=function()self:_tabBtnsHandler(2)end
+btnMap[btn3]=function()self:_tabBtnsHandler(3)end btnMap[btn4]=function()self:_tabBtnsHandler(4)end self.tabButtons:setButtons(btnMap)
+self.tabButtons:setBtnList(btnList)end
+function setTabBtnListVisible(self)self.tabButtons:resetBtnVisible()local indexMap={}local wash_attr_num=self.item["realwash_attr_num"]
+for index=1,4 do if(index>wash_attr_num)then indexMap[index]=true end end if(next(indexMap))then self.tabButtons:setBtnVisible(indexMap)
+end end function _tabBtnsHandler(self,index)self.attr_index=index self:updateAttrItem()self:updateUseRes()
+local des=string.format(lang("ui_2074"),self.proxy.godArm_realwash_config["wash_max_star"][self.attr_index],self.proxy.godArm_realwash_config["godarm_attr_name"][self.attr_index])
+self.label_desc1:setText(des)local is_can_wash=self.item:isOpenRealWashAttr(index)self.button_wash:setTouchEnabled(is_can_wash)
+if(is_can_wash)then g.util:shader(self.button_wash,0,true)else g.util:shader(self.button_wash,1,true)end
+self:updateOneKeyIndex()end function checkLastWashId(self,callback)local last_wash_id=self.item:getLastRealWashId(self.attr_index)
+if last_wash_id then local record=g.databaseManager_TM.godArmRealwashReader:getRowById(last_wash_id)local wash_mind_level=self.proxy.godArm_realwash_config["wash_mind_level"][self.attr_index]
+if record["star"]>=wash_mind_level then local data={cancelCb=nil,sureCb=callback,tip1=string.format(lang("zyl_11"),record["star"]),
+tip2=nil,spendNum=0,title=lang("zyl_12"),cancelBtnText=lang("zyl_13"),sureBtnText=lang("zyl_14")}g.moduleManager.open(g.panelNameConst.spendGoldPanel,data)
+else callback()end else callback()end end
+function onButtonAttrchange(self)local wash_id=nil for i=1,4 do local last_wash_id=self.item:getLastRealWashId(i)
+if(last_wash_id)then g.alertSuspend:showAlert(lang("translate_1086"))return end end g.moduleManager.open(g.panelNameConst_TM.godArmAttrTranslatePanel,self.item)
+end function onButtonAttrShow(self)g.moduleManager.open(g.panelNameConst_TM.godArmWashNotePanel)end
+function onButtonLock(self)local callback=function()self:updateLockButton()end if self.item:getIsLock()then
+self.proxy:sendGodArmUnLock(self.item,callback)else self.proxy:sendGodArmLock(self.item,callback)end end
+function updateLockButton(self)if not self.item:getIsLock()then self.button_lock:loadTextures("jsonUI/publicSource/button/public_button_realwash_lock1.png",nil,nil)
+else self.button_lock:loadTextures("jsonUI/publicSource/button/public_button_realwash_lock2.png",nil,nil)
+end end function onButtonWash(self)if(self.is_ban_button)then return end local callback=nil local b=self.select_oneKeyIndex_map[self.attr_index]
+if(b)then local quality=self.oneKeyIndex_quality_map[self.attr_index]callback=function()local fun=function()
+self.proxy:sendGodArmOneKeyRealWash(self.item,self.attr_index,quality,
+function(ret)self:onWashFinish()g.moduleManager.open(g.panelNameConst_TM.godArmRealWashAutoResultPanel,ret)
+end)end if(self.useType=="item"and self.proxy.is_close_heroWashAutoAlert)then fun()else local data={}data["callback"]=fun
+data["cost_type"]=self.useType g.moduleManager.open(g.panelNameConst_TM.godArmRealWashAutoAlertPanel,data)
+end end else callback=function()self.proxy:sendGodArmRealWash(self.item,self.attr_index,function()self:onWashFinish()end)
+end end self:checkLastWashId(callback)end
+function onWashFinish(self)self.is_ban_button=true if(g.openTest==false)then g.alertSuspend:showAlert(string.format(lang("shen_63"),self.item:getRealWashCount(self.attr_index)))
+end self:updateAttrItem()g.uiEffectUtil:playArmature("zhuangbeixilianTX","zhuangbeixilianTX",ccp(0,0),1,self.image_bg_attrwash)
+AudioEngine.playEffectByID(496)self.is_ban_button=nil end
+function onButtonCancel(self)if(self.is_ban_button)then return end local last_wash_id=self.item:getLastRealWashId(self.attr_index)
+if(last_wash_id)then self.proxy:sendGodArmRealWashCancel(self.item,self.attr_index,function()self:onWashFinish()end)
+end end function onButtonReplace(self)local last_wash_id=self.item:getLastRealWashId(self.attr_index)if(last_wash_id)then
+self.proxy:sendGodArmRealWashSave(self.item,self.attr_index,function()self:onWashSaveFinish()end)end end
+function onWashSaveFinish(self)self.is_ban_button=true local finish_callback=function()FormationTipUtil:showFcTip()
+self:updateAttrItem()self.is_ban_button=nil end g.uiEffectUtil:playArmature("zhuangbeixilianTX_tihuan",nil,ccp(0,0),1,self.image_bg_attrwash,nil,finish_callback)
+g.uiEffectUtil:delayDoCallback(self.panel,1,function()AudioEngine.playEffectByID(497)end)g.uiEffectUtil:delayDoCallback(self.panel,40,function()AudioEngine.playEffectByID(498)end)
+g.uiEffectUtil:delayDoCallback(self.panel,70,function()AudioEngine.playEffectByID(499)end)end
+function updateAttrItem(self)local real_washId=self.item:getRealWashId(self.attr_index)local last_real_washId=self.item:getLastRealWashId(self.attr_index)
+local open_wash_level=self.proxy.realwash_map[self.item["origin_quality"]][self.attr_index]local is_open_wash=self.item:isOpenRealWashAttr(self.attr_index)
+self.attr_item1:setVisible(real_washId~=nil)self.attr_item1:setWashId(real_washId,is_open_wash)if(not is_open_wash and not real_washId)then
+self.label_condition:setVisible(true)self.label_condition:setText(string.format(lang("ui_2075"),open_wash_level))
+else self.label_condition:setVisible(false)end if(last_real_washId)then self.attr_item2:setVisible(true)
+self.label_explain:setVisible(false)self.attr_item2:setWashId(last_real_washId,true)else self.attr_item2:setVisible(false)
+self.label_explain:setVisible(true)end if(last_real_washId)then self.button_cancel:setVisible(true)self.button_replace:setVisible(true)
+else self.button_cancel:setVisible(false)self.button_replace:setVisible(false)end end
+function update(self,item)self.item=item local index=self:getFirstAttrIndex()self.tabButtons:setDefaultSelect(self.btnList[index])
+self:_tabBtnsHandler(index)self:setTabBtnListVisible()self:updateLockButton()self:addArmBg()end
+function getFirstAttrIndex(self)for index=1,4 do local id=self.item:getLastRealWashId(index)if(id)then return index end
+end return 1 end function setItem(self,item)self:update(item)end
+function addArmBg(self)if self.red_gold_effect_bg then self.red_gold_effect_bg:removeFromParentAndCleanup(true)
+self.red_gold_effect_bg=nil end local effect_name=self.item["dbItem"]["red_gold_effect"]if effect_name then
+self.red_gold_effect_bg=UIEffectUtil:playArmature(effect_name,nil,ccp(0,0),0,self.panel_red_gold_effect)
+end if self.armBg then self.armBg:removeFromParentAndCleanup(true)self.armBg=nil end self.armBg=BaseItemBigIcon:new()
+self.armBg:setPosition(ccp(100,100))self.armBg:setItemInfo(self.item)self.armBg:playFloat()self.panel_shenbing_xianshi:addChild(self.armBg)
+self.label_name:setText(self.item:getNameWithUpgradeLevel())self.label_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(self.item.dbItem.quality)))
+local heroInfo=self.item:getHeroInfo()if(heroInfo)then self.label_equip:setText(string.format(lang("pet_8"),heroInfo:getName()))
+else self.label_equip:setText(" ")end self.label_class:setText(self.item["dbItem"]["item_class"])self.label_type:setText(g.armConst.getGodArmNameByType(self.item.dbItem.godarm_class))
+end function updateUseRes(self)local wash_use=self.proxy.godArm_realwash_config["godarm_wash_money"][self.attr_index]
+local use_item=self.proxy.godArm_realwash_config["godarm_wash_item"][self.attr_index]local has_num=g.mainData_TM.bagData:getNumByTempId(use_item[2])
+local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(use_item[2],nil,g.databaseManager_TM and g.databaseManager_TM.smallIconReader)
+if has_num>=use_item[3]then self.useType="item"if path then self.image_cost:loadTexture(path)end self.label_cost:setText(use_item[3])
+else self.useType="money"self.image_cost:loadTexture(g.priceIconFactory_TM:getPriceIconPath(wash_use[1]))
+self.label_cost:setText(wash_use[3])end end
+end end,true)
 _R("game/game_TM/modules_TM/godArm/component/GodArmUpgradeUIAdapter",function(...) module(...,seeall("lib.Class"),_PS)
 GodArmProxy=_RT"godArm.GodArmProxy"
 TemplateItem=require("game.game_TM.struct_TM.item.TemplateItem")
@@ -1277,3 +1383,21 @@ x:setPositionY(x:getPositionY()-(h-5)*30)
 end
 end
 _B(_M,"createInstance",239) end)
+_R("game/game_TM/modules_TM/godArm/component/GodArmRealWashAutoResultPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)
+function ctor(self,options,args)super.ctor(self)self.ret=args self:initLayout()self:setOutSideClose(true)
+end function initLayout(self)self.panel=g.baseJsonUI:new("UI_heroDetail_autowash_result")self:addWidget(self.panel)
+self.panel:getUIByName("Label_desc4"):setText(string.format(lang("translate_1025"),self.ret["refreshNum"]))
+self.panel:getUIByName("Label_name"):setText(string.format(lang("translate_1025"),self.ret["refreshNum"]))
+local record=g.databaseManager_TM.godArmRealwashReader:getRowById(self.ret["washId"])self.panel:getUIByName("Label_star"):setText(record["star"])
+self.panel:getUIByName("Label_name"):setText(record["des"])local color=ccc3(g.qualityColourConst.getColourByQualityId(record["quality"]))
+self.panel:getUIByName("Label_star"):setColor(color)self.panel:getUIByName("Label_name"):setColor(color)
+self.panel:getUIByName("Label_star"):setPosition(ccp(80,-20))self.panel:getUIByName("Image_star"):setPosition(ccp(93,-20))
+for i=1,2 do self["panel_cost"..i]=self.panel:getUIByName("Panel_cost"..i)self["label_cost"..i]=self.panel:getUIByName("Label_cost"..i)
+self["Image_cost"..i]=self.panel:getUIByName("Image_cost"..i)end self.panel_cost1:setVisible(false)self.panel_cost2:setVisible(false)
+local index=1 local info=self.ret["cost"]self["panel_cost"..index]:setVisible(true)local type,id,num=info[1],info[2],info[3]
+if(type==4)then local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(id,nil,g.databaseManager_TM and g.databaseManager_TM.smallIconReader)
+if path then self["Image_cost"..index]:loadTexture(path)end self["label_cost"..index]:setText(num)else
+self["Image_cost"..index]:loadTexture(g.priceIconFactory_TM:getPriceIconPath(type))self["label_cost"..index]:setText(num)
+end end function getName(self)return g.panelNameConst_TM.godArmRealWashAutoResultPanel end
+end end,true)

@@ -1,168 +1,63 @@
 local _P=require("packs.init") local _R=_P.r local _A=_P.a local _B=_P.b local _PS=package.seeall local _SU=_P.su local _RM=_P.rm local _RS=_P.rs local _RC=_P.rc local _RU=_P.ru
-_R("ui/fightStartUI/PVPFightStartUI",function(...) module(...,_SU"BaseUI",_PS)
-UIEffectUtil=_RU"UIEffectUtil"
-XIANSHOU_ARMA="arena/jingjichangzdks_xianshou"
-HUAGUANG_ARMA="arena/jingjichangzdks_huaguang"
-VS_ARMA="arena/jingjichangzdks_vs"
-JIANGJUNLINGUP="common/generalBook_battle_effect_win"
-JIANGJUNLINGDOWN="common/generalBook_battle_effect_fail"
-JIANGJUNLINGPING="common/generalBook_battle_effect_ping"
-_B(_M,"ctor",3102)
-function initComp(a)
-a.panel=g.baseJsonUI:new("UI_arena_fightStart")
-a:addChild(a.panel)
-a.bg1=a.panel:getUIByName("Image_bg1")
-a.hero1=a.panel:getUIByName("Panel_hero1")
-a.name1=a.panel:getUIByName("Label_name1")
-a.FCPnl1=a.panel:getUIByName("Panel_FC1")
-a.hightFC1=a.panel:getUIByName("Image_highFC1")
-a.firstAttack1=a.panel:getUIByName("Image_firstAttack1")
-a.bg2=a.panel:getUIByName("Image_bg2")
-a.hero2=a.panel:getUIByName("Panel_hero2")
-a.name2=a.panel:getUIByName("Label_name2")
-a.FCPnl2=a.panel:getUIByName("Panel_FC2")
-a.hightFC2=a.panel:getUIByName("Image_highFC2")
-a.firstAttack2=a.panel:getUIByName("Image_firstAttack2")
-a.leftEffect=a.panel:getUIByName("Panel_left_effect")
-a.rightEffect=a.panel:getUIByName("Panel_right_effect")
-a.hightFC1:setVisible(false)
-a.firstAttack1:setVisible(false)
-a.hightFC2:setVisible(false)
-a.firstAttack2:setVisible(false)
-local b=a.data.myInfo
-local c=a.data.oppoInfo
-a.name1:setText(b.name)
-a.name1:setColor(ccc3(g.qualityColourConst.getColourByQualityId(b.quality)))
-a.Image_lFC1=a.panel:getUIByName("Image_lFC1")
-a.Image_lFC2=a.panel:getUIByName("Image_lFC2")
-a.Image_lFC1:setAnchorPoint(ccp(0,0.5))
-a.Image_lFC2:setAnchorPoint(ccp(0,0.5))
-local d=a.Image_lFC1:getSize()
-a.Image_lFC1:setPosition(ccp(a.Image_lFC1:getPositionX(),a.Image_lFC1:getPositionY()+d.height/2))
-local e,f=a.Image_lFC1:getPosition()
-a.FC1=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,0)
-a.FC1:setAnchorPoint(ccp(0,0.5))
-a.FC1:setPosition(ccp(e+d.width+10,f))
-a.Image_lFC1:getParent():addChild(a.FC1)
-a.FC1:setText(b.fc)
-a.name2:setText(c.name)
-a.name2:setColor(ccc3(g.qualityColourConst.getColourByQualityId(c.quality)))
-d=a.Image_lFC2:getSize()
-a.Image_lFC2:setPosition(ccp(a.Image_lFC2:getPositionX(),a.Image_lFC2:getPositionY()+d.height/2))
-e,f=a.Image_lFC2:getPosition()
-a.FC2=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,0)
-a.FC2:setAnchorPoint(ccp(0,0.5))
-a.FC2:setPosition(ccp(e+d.width+10,f))
-a.Image_lFC2:getParent():addChild(a.FC2)
-a.FC2:setText(c.fc)
-if b.fc<c.fc then
-a.hightFC=a.hightFC2
-a.firstAttack=a.firstAttack2
-else
-a.hightFC=a.hightFC1
-a.firstAttack=a.firstAttack1
-end
-a:addHeroPicture(1,b.htid)
-a:addHeroPicture(2,c.htid)
-end
-function startMotions(a)
-a:loadRes()
-UIEffectUtil:playArmature("jingjichangzdks_huaguang",nil,ccp(568,320),87,a.panel)
-UIEffectUtil:playArmature("jingjichangzdks_xianshou",nil,ccp(0,0),48,a.firstAttack)
-UIEffectUtil:playArmature("jingjichangzdks_vs",nil,ccp(582,339),17,a.panel)
-UIEffectUtil:delayPlaySound(a.panel,78,g.soundConst.SOUND_FIGHT_BLADE_LIGHT)
-UIEffectUtil:playFadeInAndMoveBy(a.bg1,2,8,426)
-UIEffectUtil:playFadeInAndMoveBy(a.bg2,2,8,-426)
-UIEffectUtil:playFadeOutAndMoveBy(a.bg1,88,112,62,40)
-UIEffectUtil:playFadeOutAndMoveBy(a.bg2,88,112,-62,-40)
-UIEffectUtil:playFadeIn(a.hightFC,28,37)
-UIEffectUtil:playFadeIn(a.firstAttack,45,49)
-AudioEngine.playEffectByID(g.soundConst.SOUND_FIGHT_START_UI)
-local b=function()
-AudioEngine.playEffectByID(g.soundConst.SOUND_FIGHT_SHAKE)
-end
-UIEffectUtil:delayDoCallback(a.panel,21,b)
-local c=CCArray:create()
-local d,e
-e=CCDelayTime:create(2)
-c:addObject(e)
-local f=(a.data.myInfo and a.data.myInfo.generalBookAttrFightForce or 0)or 0
-local h=(a.data.oppoInfo and a.data.oppoInfo.generalBookAttrFightForce or 0)or 0
-if f>0 or h>0 then
-local i=function()
-a.bg1:setVisible(false)
-a.bg2:setVisible(false)
-end
-local j=CCCallFunc:create(i)
-c:addObject(j)
-local k=CCDelayTime:create(0.5)
-c:addObject(k)
-local l=function()
-a.leftEffect:setVisible(true)
-a.rightEffect:setVisible(true)
-local b,c="generalBook_battle_effect_win","generalBook_battle_effect_fail"
-if f<h then
-b,c="generalBook_battle_effect_fail","generalBook_battle_effect_win"
-elseif f==h then
-b,c="generalBook_battle_effect_ping","generalBook_battle_effect_ping"
-end
-UIEffectUtil:playArmature(b,b,ccp(0,0),1,a.leftEffect)
-UIEffectUtil:playArmature(c,c,ccp(0,0),1,a.rightEffect)
-end
-local m=CCCallFunc:create(l)
-c:addObject(m)
-local n=CCDelayTime:create(1)
-c:addObject(n)
-end
-d=function()
-a.data.cb()
-end
-e=CCCallFunc:create(d)
-c:addObject(e)
-a:runAction(CCSequence:create(c))
-end
-function addHeroPicture(a,b,c)
-local d=g.databaseManager.arenaConfigReader:getOffsetPicture(c)
-local e=g.databaseManager.pictureOffsetReader:getPictureInfoById(d)
-heroPicture=ImageView:create()
-heroPicture:loadTexture(e.url)
-heroPicture:setAnchorPoint(CCPoint(0.5,0));
-heroPicture:setScaleX(e.scaleX)
-heroPicture:setScaleY(e.scaleY)
-heroPicture:setPosition(ccp(e.x,e.y))
-if b==1 then
-if e.flip==2 then
-heroPicture:setFlipX(true)
-else
-heroPicture:setFlipX(false)
-end
-a.hero1:addChild(heroPicture)
-else
-if e.flip==1 then
-heroPicture:setFlipX(true)
-else
-heroPicture:setFlipX(false)
-end
-a.hero2:addChild(heroPicture)
-end
-end
-function loadRes(a)
-g.assetManager:loadRes(XIANSHOU_ARMA)
-g.assetManager:loadRes(HUAGUANG_ARMA)
-g.assetManager:loadRes(VS_ARMA)
-g.assetManager:loadRes(JIANGJUNLINGUP)
-g.assetManager:loadRes(JIANGJUNLINGDOWN)
-g.assetManager:loadRes(JIANGJUNLINGPING)
-end
-function removeRes(a)
-g.assetManager:removeRes(XIANSHOU_ARMA)
-g.assetManager:removeRes(HUAGUANG_ARMA)
-g.assetManager:removeRes(VS_ARMA)
-g.assetManager:removeRes(JIANGJUNLINGUP)
-g.assetManager:removeRes(JIANGJUNLINGDOWN)
-g.assetManager:removeRes(JIANGJUNLINGPING)
-end
-_B(_M,"createInstance",239,"dispose",996) end)
+_R("ui/fightStartUI/PVPFightStartUI",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)UIEffectUtil=require("ui.UIEffectUtil")XIANSHOU_ARMA="arena/jingjichangzdks_xianshou"
+HUAGUANG_ARMA="arena/jingjichangzdks_huaguang"VS_ARMA="arena/jingjichangzdks_vs"JIANGJUNLINGUP="common/generalBook_battle_effect_win"
+JIANGJUNLINGDOWN="common/generalBook_battle_effect_fail"JIANGJUNLINGPING="common/generalBook_battle_effect_ping"
+function ctor(self,data)super.ctor(self,data)self.data=data self:initComp()self:startMotions()end
+function initComp(self)self.panel=g.baseJsonUI:new("UI_arena_fightStart")self:addChild(self.panel)self.bg1=self.panel:getUIByName("Image_bg1")
+self.hero1=self.panel:getUIByName("Panel_hero1")self.name1=self.panel:getUIByName("Label_name1")self.FCPnl1=self.panel:getUIByName("Panel_FC1")
+self.hightFC1=self.panel:getUIByName("Image_highFC1")self.firstAttack1=self.panel:getUIByName("Image_firstAttack1")
+self.bg2=self.panel:getUIByName("Image_bg2")self.hero2=self.panel:getUIByName("Panel_hero2")self.name2=self.panel:getUIByName("Label_name2")
+self.FCPnl2=self.panel:getUIByName("Panel_FC2")self.hightFC2=self.panel:getUIByName("Image_highFC2")self.firstAttack2=self.panel:getUIByName("Image_firstAttack2")
+self.leftEffect=self.panel:getUIByName("Panel_left_effect")self.rightEffect=self.panel:getUIByName("Panel_right_effect")
+self.hightFC1:setVisible(false)self.firstAttack1:setVisible(false)self.hightFC2:setVisible(false)self.firstAttack2:setVisible(false)
+local myInfo=self.data.myInfo local oppoInfo=self.data.oppoInfo local myQuality=myInfo.quality or 1 local oppoQuality=oppoInfo.quality or 1
+local myFc=tonumber(myInfo.fc)or 0 local oppoFc=tonumber(oppoInfo.fc)or 0 self.name1:setText(myInfo.name or"")
+self.name1:setColor(ccc3(g.qualityColourConst.getColourByQualityId(myQuality)))self.Image_lFC1=self.panel:getUIByName("Image_lFC1")
+self.Image_lFC2=self.panel:getUIByName("Image_lFC2")self.Image_lFC1:setAnchorPoint(ccp(0,0.5))self.Image_lFC2:setAnchorPoint(ccp(0,0.5))
+local tempSize=self.Image_lFC1:getSize()self.Image_lFC1:setPosition(ccp(self.Image_lFC1:getPositionX(),self.Image_lFC1:getPositionY()+tempSize.height/2))
+local tempPosX,tempPosY=self.Image_lFC1:getPosition()self.FC1=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,0)
+self.FC1:setAnchorPoint(ccp(0,0.5))self.FC1:setPosition(ccp(tempPosX+tempSize.width+10,tempPosY))self.Image_lFC1:getParent():addChild(self.FC1)
+self.FC1:setText(myFc)self.name2:setText(oppoInfo.name or"")self.name2:setColor(ccc3(g.qualityColourConst.getColourByQualityId(oppoQuality)))
+tempSize=self.Image_lFC2:getSize()self.Image_lFC2:setPosition(ccp(self.Image_lFC2:getPositionX(),self.Image_lFC2:getPositionY()+tempSize.height/2))
+tempPosX,tempPosY=self.Image_lFC2:getPosition()self.FC2=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,0)
+self.FC2:setAnchorPoint(ccp(0,0.5))self.FC2:setPosition(ccp(tempPosX+tempSize.width+10,tempPosY))self.Image_lFC2:getParent():addChild(self.FC2)
+self.FC2:setText(oppoFc)if myFc<oppoFc then self.hightFC=self.hightFC2 self.firstAttack=self.firstAttack2
+else self.hightFC=self.hightFC1 self.firstAttack=self.firstAttack1 end self:addHeroPicture(1,myInfo.htid)
+self:addHeroPicture(2,oppoInfo.htid)end
+function startMotions(self)self:loadRes()UIEffectUtil:playArmature("jingjichangzdks_huaguang",nil,ccp(568,320),87,self.panel)
+UIEffectUtil:playArmature("jingjichangzdks_xianshou",nil,ccp(0,0),48,self.firstAttack)UIEffectUtil:playArmature("jingjichangzdks_vs",nil,ccp(582,339),17,self.panel)
+UIEffectUtil:delayPlaySound(self.panel,78,g.soundConst.SOUND_FIGHT_BLADE_LIGHT)UIEffectUtil:playFadeInAndMoveBy(self.bg1,2,8,426)
+UIEffectUtil:playFadeInAndMoveBy(self.bg2,2,8,-426)UIEffectUtil:playFadeOutAndMoveBy(self.bg1,88,112,62,40)
+UIEffectUtil:playFadeOutAndMoveBy(self.bg2,88,112,-62,-40)UIEffectUtil:playFadeIn(self.hightFC,28,37)
+UIEffectUtil:playFadeIn(self.firstAttack,45,49)AudioEngine.playEffectByID(g.soundConst.SOUND_FIGHT_START_UI)
+local callback=function()AudioEngine.playEffectByID(g.soundConst.SOUND_FIGHT_SHAKE)end UIEffectUtil:delayDoCallback(self.panel,21,callback)
+local arr=CCArray:create()local MotionFunc,t_motion t_motion=CCDelayTime:create(2)arr:addObject(t_motion)
+local myInfoGBFForce=(self.data.myInfo and self.data.myInfo.generalBookAttrFightForce or 0)or 0 local oppoInfoGBFForce=(self.data.oppoInfo and self.data.oppoInfo.generalBookAttrFightForce or 0)or 0
+if myInfoGBFForce>0 or oppoInfoGBFForce>0 then local hideCb=function()self.bg1:setVisible(false)self.bg2:setVisible(false)
+end local hideFunc=CCCallFunc:create(hideCb)arr:addObject(hideFunc)local delayTwo=CCDelayTime:create(0.5)
+arr:addObject(delayTwo)local playFunc=function()self.leftEffect:setVisible(true)self.rightEffect:setVisible(true)
+local effectName1,effectName2="generalBook_battle_effect_win","generalBook_battle_effect_fail"if myInfoGBFForce<oppoInfoGBFForce then
+effectName1,effectName2="generalBook_battle_effect_fail","generalBook_battle_effect_win"elseif myInfoGBFForce==oppoInfoGBFForce then
+effectName1,effectName2="generalBook_battle_effect_ping","generalBook_battle_effect_ping"end UIEffectUtil:playArmature(effectName1,effectName1,ccp(0,0),1,self.leftEffect)
+UIEffectUtil:playArmature(effectName2,effectName2,ccp(0,0),1,self.rightEffect)end local playEff=CCCallFunc:create(playFunc)
+arr:addObject(playEff)local delayThree=CCDelayTime:create(1)arr:addObject(delayThree)end MotionFunc=function()
+self.data.cb()end t_motion=CCCallFunc:create(MotionFunc)arr:addObject(t_motion)self:runAction(CCSequence:create(arr))
+end function addHeroPicture(self,pos,htid)local pictureId=g.databaseManager.arenaConfigReader:getOffsetPicture(htid)
+local pictureData=g.databaseManager.pictureOffsetReader:getPictureInfoById(pictureId)if not pictureData or not pictureData.url then
+return end heroPicture=ImageView:create()heroPicture:loadTexture(pictureData.url)heroPicture:setAnchorPoint(CCPoint(0.5,0));
+heroPicture:setScaleX(pictureData.scaleX)heroPicture:setScaleY(pictureData.scaleY)heroPicture:setPosition(ccp(pictureData.x,pictureData.y))
+if pos==1 then if pictureData.flip==2 then heroPicture:setFlipX(true)else heroPicture:setFlipX(false)end
+self.hero1:addChild(heroPicture)else if pictureData.flip==1 then heroPicture:setFlipX(true)else
+heroPicture:setFlipX(false)end self.hero2:addChild(heroPicture)end end
+function loadRes(self)g.assetManager:loadRes(XIANSHOU_ARMA)g.assetManager:loadRes(HUAGUANG_ARMA)g.assetManager:loadRes(VS_ARMA)
+g.assetManager:loadRes(JIANGJUNLINGUP)g.assetManager:loadRes(JIANGJUNLINGDOWN)g.assetManager:loadRes(JIANGJUNLINGPING)
+end function removeRes(self)g.assetManager:removeRes(XIANSHOU_ARMA)g.assetManager:removeRes(HUAGUANG_ARMA)
+g.assetManager:removeRes(VS_ARMA)g.assetManager:removeRes(JIANGJUNLINGUP)g.assetManager:removeRes(JIANGJUNLINGDOWN)
+g.assetManager:removeRes(JIANGJUNLINGPING)end
+function createInstance(options)return Layout:create()end
+function dispose(self)self:removeRes()super.dispose(self)end
+end end,true)
 _R("ui/floatTips/NormalFloatTip",function(...) module(...,_SU"BaseUI",_PS)
 function ctor(a,b,c,...)
 a:initLayout(b.label)
@@ -239,67 +134,24 @@ _R("ui/floatTips/TemplateSkillFloatTip",function(...) module(...,_SU"BaseUI",_PS
 TemplateSkillTipsUI=_RU"commonTipsUI.TemplateSkillTipsUI"
 _B(_M,"ctor",7620)
 function initLayout(a,b)a._ui=TemplateSkillTipsUI:new(b)a:addChild(a._ui)end end)
-_R("ui/fullScreenTips/BaseFullScreenTips",function(...) module(...,_SU"BaseUI",_PS)
-function ctor(a,b)
-super.ctor(a)
-a:setOutSideClose(true)
-a:_initLayout(b)
-end
-function _initLayout(a,b)
-a._ui=b
-b.closeCb=a.close
-b.closeCbParam=a
-a:addWidget(a._ui)
-local c=a._ui:getSize()
-a._ui:setPosition(ccp((g.config.fixSize.width-c.width)*0.5,(g.config.fixSize.height-c.height)*0.5))
-end
-function setOutSideClose(a,b,c)
-if b then
-if a._rootLayout then Logger.showTrace("这里重复添加了。。。。。。。");return end
-a._rootLayout=Layout:create()
-a._rootLayout:setSize(g.config.designSize);
-g.selfAdaptationBgUtil.setLayoutScaleX(a._rootLayout)
-a._rootLayout:setBackGroundColorType(LAYOUT_COLOR_SOLID)
-a._rootLayout:setBackGroundColor(ccc3(0,0,0))
-a._rootLayout:setTouchEnabled(true)
-a._rootLayout:setBackGroundColorOpacity(0.6*255)
-a._rootLayout:addTouchEventListener(function(b,c)
-if c==TOUCH_EVENT_ENDED then
-a:close()
-end
-end)
-a:addWidget(a._rootLayout);
-a._rootLayout:setZOrder(-1);
-if not c then
-local d=ImageView:create()
-d:setAnchorPoint(ccp(0.5,0))
-d:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSource,"word/public_word_kongbai"))
-d:setPosition(ccp(g.config.designSize.width*.5,5))
-a._rootLayout:addChild(d)
-end
-g.util:adapterNodePosition(a._rootLayout,false)
-else
-a:clearRootLayout()
-end
-end
-function close(a)
-if a._ui then
-a._ui:dispose()
-end
-if a._ui and a._ui:getParent()then
-a._ui:removeFromParentAndCleanup(true)
-end
-a._ui=nil
-if a:getParent()then
-a:removeFromParentAndCleanup(true)
-end
-a:dispose()
-end
-function createInstance(a)
-local b=TouchGroup:create()
-b:setTouchPriority(g.touchPriorityManager:getPriorityByType(g.touchPriorityManager.TIPSLAYER))
-return b
-end end)
+_R("ui/fullScreenTips/BaseFullScreenTips",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)
+function ctor(self,ui)super.ctor(self)self:setOutSideClose(true)self:_initLayout(ui)end
+function _initLayout(self,ui)self._ui=ui ui.closeCb=self.close ui.closeCbParam=self self:addWidget(self._ui)
+local size=self._ui:getSize()self._ui:setPosition(ccp((g.config.fixSize.width-size.width)*0.5,(g.config.fixSize.height-size.height)*0.5))
+end function setOutSideClose(self,isClose,notShowTipImg)if isClose then if self._rootLayout then Logger.showTrace("这里重复添加了。。。。。。。");return end
+self._rootLayout=Layout:create()self._rootLayout:setSize(g.config.designSize);g.selfAdaptationBgUtil.setLayoutScaleX(self._rootLayout)
+self._rootLayout:setBackGroundColorType(LAYOUT_COLOR_SOLID)self._rootLayout:setBackGroundColor(ccc3(0,0,0))
+self._rootLayout:setTouchEnabled(true)self._rootLayout:setBackGroundColorOpacity(0.6*255)self._rootLayout:addTouchEventListener(function(sender,eventType)
+if eventType==TOUCH_EVENT_ENDED then self:close()end end)self:addWidget(self._rootLayout);self._rootLayout:setZOrder(-1);
+if not notShowTipImg then local tipImg=ImageView:create()tipImg:setAnchorPoint(ccp(0.5,0))tipImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSource,"word/public_word_kongbai"))
+tipImg:setPosition(ccp(g.config.designSize.width*.5,5))self._rootLayout:addChild(tipImg)end g.util:adapterNodePosition(self._rootLayout,false)
+else self:clearRootLayout()end end
+function close(self)if self._ui then self._ui:dispose()end if self._ui and self._ui:getParent()then self._ui:removeFromParentAndCleanup(true)
+end self._ui=nil if self:getParent()then self:removeFromParentAndCleanup(true)end if self.dispose then
+self:dispose()end end function createInstance(options)local tg=TouchGroup:create()tg:setTouchPriority(g.touchPriorityManager:getPriorityByType(g.touchPriorityManager.TIPSLAYER))
+return tg end
+end end,true)
 _R("ui/fullScreenTips/TemplateHeroFullScreenTips",function(...) module(...,_SU"fullScreenTips.BaseFullScreenTips",_PS)
 TemplateHeroTipsUI=_RU"commonTipsUI.TemplateHeroTipsUI"
 function ctor(a,b,...)

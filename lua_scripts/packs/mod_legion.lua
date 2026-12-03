@@ -5313,96 +5313,45 @@ _B(_M,"resetList",2136,"resetSearchList",2138,"searchHandler",6596,"closeHandler
 function foundHandler(a)g.moduleManager.open(g.panelNameConst.legionCreatePanel)end
 _B(_M,"createEventTable",4204,"createTabSound",3373)
 function getName(a)return g.panelNameConst.legionJoinPanel end end)
-_R("game/modules/legion/join/LegionJoinProxy",function(...) module(...,_SC"BaseProxy",_PS)
-LegionConst=_RC"LegionConst"
-_ins=nil
-_all_list=nil
-_search_list=nil
-_list_Offset=0
-_search_Offset=0
-_all_list_num=0
-_all_search_num=0
-_B(_M,"ins",951,"ctor",223)
-function _moduleRequestMethodName(a)return g.netConst.CS_LEGION_GETGUILDLIST end
-function _moduleRequestArgs(a)return{0,LegionConst.PGGE_REQUEST_NUM}end
-_B(_M,"essentialData",685)
-function parseData(a,b)
-a._all_list={}
-a._search_list={}
-a:addDataToList(a._all_list,b.data)
-a._all_list_num=tonumber(b.count)
-a._list_Offset=tonumber(b.offset)+LegionConst.PGGE_REQUEST_NUM
-end
-function listServeParse(a,b)
-if not a._all_list then
-a._all_list={}
-end
-a:addDataToList(a._all_list,b.data)
-a._all_list_num=tonumber(b.count)
-a._list_Offset=tonumber(b.offset)+LegionConst.PGGE_REQUEST_NUM
-sendNotification(g.netConst.CS_LEGION_GETGUILDLIST)
-end
-function sendListServer(a)
-if a._list_Offset<a._all_list_num then
-g.network:sendMsg(g.netConst.CS_LEGION_GETGUILDLIST,
-function(b,c)
-a:listServeParse(b)
-end,
-{a._list_Offset,LegionConst.PGGE_REQUEST_NUM})
-end
-end
-function doApply(a,b,c,d)
-if g.mainData.legionData:getGuildID()then
-g.alertSuspend:showAlert(lang("legion_have_legion"))
-return
-end
-local e=g.mainData.legionData:getGuildJoinCD()
-local f=g.timeManager:getServerTime()
-if f>e then
-g.network:sendMsg(g.netConst.CS_LEGION_APPLY,
-function(a,b)
-d(c,a,b)
-end,
-{b.guild_id})
-else
-local h=e-f
-local i=math.ceil(h/3600)
-g.alertSuspend:showAlert(string.format(lang("legion_quit_cdtime_tips"),i))
-end
-end
-function doSearch(a,b)
-g.network:sendMsg(g.netConst.CS_LEGION_SEARCHGUILD,
-function(b,c)
-a:seachResponse(b,c)
-end,
-{0,LegionConst.PGGE_REQUEST_NUM,b})
-end
-function seachResponse(a,b,c)
-if b=="sensitive_word"then
-g.alertSuspend:showAlert(lang("translate_2427"))
-return
-end
-a._search_list=b.data
-a._all_search_num=tonumber(b.count)
-a._search_Offset=tonumber(b.offset)+LegionConst.PGGE_REQUEST_NUM
-sendNotification(g.netConst.CS_LEGION_SEARCHGUILD)
-end
-function newPageSearch(a,b)
-if a._search_Offset<a._all_search_num then
-g.network:sendMsg(g.netConst.CS_LEGION_SEARCHGUILD,
-function(b,c)
-a:newPageSearchResponse(b,c)
-end,
-{a._search_Offset,LegionConst.PGGE_REQUEST_NUM,b})
-end
-end
-function newPageSearchResponse(a,b,c)
-a:addDataToList(a._search_list,b.data)
-a._all_search_num=tonumber(b.count)
-a._search_Offset=tonumber(b.offset)+LegionConst.PGGE_REQUEST_NUM
-sendNotification(g.netConst.CS_LEGION_SEARCHGUILD)
-end
-_B(_M,"getAllList",41,"getSearchList",70,"getListOffSet",59,"getSearchOffSet",69,"getIndexByGuildId",4892,"addDataToList",6088) end)
+_R("game/modules/legion/join/LegionJoinProxy",function()return function(...)
+module(...,seeall("core.BaseProxy"),package.seeall)LegionConst=require("game.consts.LegionConst")_ins=nil
+_all_list=nil _search_list=nil _list_Offset=0 _search_Offset=0 _all_list_num=0 _all_search_num=0
+function ins(self)_ins=_ins or self:new()return _ins end
+function ctor(self)super.ctor(self)end
+function _moduleRequestMethodName(self)return g.netConst.CS_LEGION_GETGUILDLIST end
+function _moduleRequestArgs(self)return{0,LegionConst.PGGE_REQUEST_NUM}end
+function essentialData(self)return{g.mainData.userdata}end
+function parseData(self,data)self._all_list={}self._search_list={}self:addDataToList(self._all_list,data.data)
+self._all_list_num=tonumber(data and data.count)or 0 self._list_Offset=(tonumber(data and data.offset)or 0)+LegionConst.PGGE_REQUEST_NUM
+end function listServeParse(self,data)if not self._all_list then self._all_list={}end self:addDataToList(self._all_list,data.data)
+self._all_list_num=tonumber(data and data.count)or 0 self._list_Offset=(tonumber(data and data.offset)or 0)+LegionConst.PGGE_REQUEST_NUM
+sendNotification(g.netConst.CS_LEGION_GETGUILDLIST)end
+function sendListServer(self)if self._list_Offset<self._all_list_num then g.network:sendMsg(g.netConst.CS_LEGION_GETGUILDLIST,
+function(ret,args)self:listServeParse(ret)end,{self._list_Offset,LegionConst.PGGE_REQUEST_NUM})end end
+function doApply(self,data,instance,callback)if g.mainData.legionData:getGuildID()then g.alertSuspend:showAlert(lang("legion_have_legion"))
+return end local joincd=g.mainData.legionData:getGuildJoinCD()local cur_time=g.timeManager:getServerTime()
+if cur_time>joincd then g.network:sendMsg(g.netConst.CS_LEGION_APPLY,
+function(ret,args)callback(instance,ret,args)end,{data.guild_id})else local left_time=joincd-cur_time
+local hour=math.ceil(left_time/3600)g.alertSuspend:showAlert(string.format(lang("legion_quit_cdtime_tips"),hour))
+end end function doSearch(self,data)g.network:sendMsg(g.netConst.CS_LEGION_SEARCHGUILD,
+function(ret,args)self:seachResponse(ret,args)end,{0,LegionConst.PGGE_REQUEST_NUM,data})end
+function seachResponse(self,ret,args)if ret=="sensitive_word"then g.alertSuspend:showAlert(lang("translate_2427"))
+return end self._search_list=ret.data self._all_search_num=tonumber(ret.count)self._search_Offset=tonumber(ret.offset)+LegionConst.PGGE_REQUEST_NUM
+sendNotification(g.netConst.CS_LEGION_SEARCHGUILD)end
+function newPageSearch(self,data)if self._search_Offset<self._all_search_num then g.network:sendMsg(g.netConst.CS_LEGION_SEARCHGUILD,
+function(ret,args)self:newPageSearchResponse(ret,args)end,{self._search_Offset,LegionConst.PGGE_REQUEST_NUM,data})
+end end function newPageSearchResponse(self,ret,args)self:addDataToList(self._search_list,ret.data)self._all_search_num=tonumber(ret.count)
+self._search_Offset=tonumber(ret.offset)+LegionConst.PGGE_REQUEST_NUM sendNotification(g.netConst.CS_LEGION_SEARCHGUILD)
+end function getAllList(self)return self._all_list end
+function getSearchList(self)return self._search_list end
+function getListOffSet(self)return self._list_Offset end
+function getSearchOffSet(self)return self._search_Offset end
+function getIndexByGuildId(self,list_data,guildid)if list_data and guildid then for k,v in pairs(list_data)do
+if v["guild_id"]and tonumber(v["guild_id"])==tonumber(guildid)then return k end end end end
+function addDataToList(self,list_data,data)if list_data and data then local per_data={}for k,v in pairs(list_data)do
+per_data[k]=v end for k,v in pairs(data)do if not self:getIndexByGuildId(per_data,v["guild_id"])then
+list_data[#list_data+1]=v end end end end
+end end,true)
 _R("game/modules/legion/setting/LegionIconChooseCell",function(...) module(...,_SU"BaseListViewCell",_PS)
 LegionProxy=_RM"legion.LegionProxy"
 _isSelect=nil

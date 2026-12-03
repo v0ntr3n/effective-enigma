@@ -1597,17 +1597,39 @@ a:_guideLogic(a.Button_jump)
 end
 end
 _B(_M,"_guideLogic",7382,"guideClear",108) end)
-_R("game/modules/uiModule/getReward/SweepGetRewardPanel",function()return function(...) module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=require"ui.ListViewWithBaseCellAdapter"GainItemCell=_RM"uiModule.GainItemCell"UIEffectUtil=require"ui.UIEffectUtil"
-function getName(a)return g.panelNameConst.sweepGetRewardPanel end
-function ctor(a,b,c)super.ctor(a,b,c)a:_loade()a._rewards=c.rewards or{}a.score=c.score a._suerCb=c.sureCB a._title=c.title a:_initLayout()a:_setReward()end
-function _initLayout(a)a._panel=g.baseJsonUI:new"UI_babelTower_sweep"a:addWidget(a._panel)a._panel:addEvent(a:createTabEvent())a._panel:addTouchBeginSoundMap(a:createTabSound())a.Button_confirm=a._panel:getUIByName"Button_confirm"a.Label_title=a._panel:getUIByName"Label_title"a.Label_des_number=a._panel:getUIByName"Label_des_number"a.Button_confirm:enableTitleStroke(ccc3(0,0,0),1,true)a.Button_confirm:setVisible(true)a:setOutSideClose(true,true)a.ListView_main=a._panel:getUIByName"ListView_main"a._listAdapter=ListViewWithBaseCellAdapter:new()a._listAdapter:regUI(a.ListView_main,GainItemCell,130,10,4,130,20)if a._title then a.Label_title:setText(a._title)end end
-function _moveMotion(a,b)if a._listAdapter then a._listAdapter:setTouchMovedEnabled(true)end a:_showItemsByStep(b,function()if a.Button_confirm then a.Button_confirm:setVisible(true)end end,0)if a.Button_confirm then a.Button_confirm:setVisible(true)end a:setOutSideClose(true,true)end
-function _showItemsByStep(a,b,c,d)for e=1,#(b or{})do local f=b[e]if f and not tolua.isnull(f)then f:stopAllActions()f:setScale(1)if f.setOpacity then f:setOpacity(255)end f:setVisible(true)end end if a._rewards and#a._rewards>10 and a._listAdapter then a._listAdapter:jumpToPercent(100)elseif a.ListView_main then a.ListView_main:setTouchEnabled(false)end if a.Button_confirm then a.Button_confirm:setVisible(true)end a:setOutSideClose(true,true)if c then c()end end
-function createTabEvent(a)local b={}b.Button_confirm=function()a:_btnConfirmHandler()end return b end
-_B(_M,"createTabSound",1820)
-function closeHandler(a)if a._closing then return end a._closing=true if a.Image_bg and not tolua.isnull(a.Image_bg)then a.Image_bg:stopAllActions()end a:close()local b=a.callback a.callback=nil if b~=nil then pcall(b)end end
-function onBeforeClose(a)local b=a.callback a.callback=nil if b~=nil then pcall(b)end end
-if not _patchedDeepAudit3V1_scripts_game_modules_uiModule_getReward_SweepGetRewardPanel_lua then _patchedDeepAudit3V1_scripts_game_modules_uiModule_getReward_SweepGetRewardPanel_lua=true function _setReward(a)if not a._origListViewX and a.ListView_main and not tolua.isnull(a.ListView_main)then a._origListViewX=a.ListView_main:getPositionX()end local b=#(a._rewards or{})if a.ListView_main and not tolua.isnull(a.ListView_main)and a._origListViewX then if b>0 and b<4 then local c=a._origListViewX+(a.ListView_main:getSize().width-130*b-30*(b-1))/2 a.ListView_main:setPositionX(c)else a.ListView_main:setPositionX(a._origListViewX)end end a._listAdapter:resetData(a._rewards or{})if b>0 then local d=a._listAdapter:getShowAllCell()a:_moveMotion(d)elseif a.Button_confirm then a.Button_confirm:setVisible(true)end if a.score and a.Label_des_number then a.Label_des_number:setText(a.score)end end function _btnConfirmHandler(a)local b=a._suerCb a._suerCb=nil a:close()if b then pcall(b)end end function reOpen(a,b)if type(b)~="table"then return end a._closing=false a._rewards=b.rewards or{}a.score=b.score a._suerCb=b.sureCB a._title=b.title if a._title and a.Label_title then a.Label_title:setText(a._title)end a:_setReward()end end if not _patchedRecheck4LoadRes_scripts_game_modules_uiModule_getReward_SweepGetRewardPanel_lua_V1 then _patchedRecheck4LoadRes_scripts_game_modules_uiModule_getReward_SweepGetRewardPanel_lua_V1=true function _loade(a)g.assetManager:loadRes"gainItem/dangewupinhuode"end function _unloade(a)g.assetManager:removeRes"gainItem/dangewupinhuode"end end if not _patchedRecheck5SweepGetRewardV1 then _patchedRecheck5SweepGetRewardV1=true local b=ctor function ctor(a,c,d)d=type(d)=="table"and d or{}return b(a,c,d)end function dispose(a)if a._listAdapter then pcall(a._listAdapter.dispose,a._listAdapter)a._listAdapter=nil end pcall(a._unloade,a)super.dispose(a)end end if not _patchedV1192_6_SweepGetRewardPanel then _patchedV1192_6_SweepGetRewardPanel=true local c,f,h,i,j,k,d=_G.type,_G.tonumber,_G.tostring,_G.pairs,_G.ipairs,_G.next,_G.pcall local e=dispose function dispose(a)local b=a._suerCb a._suerCb=nil e(a)if c(b)=="function"then d(b)end end end end end,true)
+_R("game/modules/uiModule/getReward/SweepGetRewardPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")
+GainItemCell=require("game.modules.uiModule.GainItemCell")UIEffectUtil=require("ui.UIEffectUtil")
+function getName(self)return g.panelNameConst.sweepGetRewardPanel end
+function dispose(self)self._listAdapter:dispose()self:_unloade()super.dispose(self)end
+function _loade(self)g.assetManager:loadRes("gainItem/dangewupinhuode")end
+function _unloade(self)g.assetManager:removeRes("gainItem/dangewupinhuode")end
+function ctor(self,options,args)super.ctor(self,options,args)Logger.showTrace("=========%s",args)self:_loade()
+self._rewards=args.rewards or{}self.score=args.score self._suerCb=args.sureCB self._title=args.title self:_initLayout()
+self:_setReward()end function _initLayout(self)self._panel=g.baseJsonUI:new("UI_babelTower_sweep")self:addWidget(self._panel)
+self._panel:addEvent(self:createTabEvent())self._panel:addTouchBeginSoundMap(self:createTabSound())self.Button_confirm=self._panel:getUIByName("Button_confirm")
+self.Label_title=self._panel:getUIByName("Label_title")self.Label_des_number=self._panel:getUIByName("Label_des_number")
+self.Button_confirm:enableTitleStroke(ccc3(0,0,0),1,true)self.Button_confirm:setVisible(false)self.ListView_main=self._panel:getUIByName("ListView_main")
+self._listAdapter=ListViewWithBaseCellAdapter:new()self._listAdapter:regUI(self.ListView_main,GainItemCell,130,10,4,130,20)
+if self._title then self.Label_title:setText(self._title)end end
+function _setReward(self)local num=#self._rewards if num>0 and num<4 then local posx=self.ListView_main:getPositionX()+(self.ListView_main:getSize().width-130*num-30*(num-1))/2
+self.ListView_main:setPositionX(posx)end self._listAdapter:resetData(self._rewards)if num>0 then local items=self._listAdapter:getShowAllCell()
+self:_moveMotion(items)else self.Button_confirm:setVisible(true)end if self.score then self.Label_des_number:setText(self.score)
+end end function _moveMotion(self,items)self._listAdapter:setTouchMovedEnabled(false)local endCbFn=function()
+self._listAdapter:setTouchMovedEnabled(true)g.util:performWithDelay(self,function()self.Button_confirm:setVisible(true)end,0.15)
+end self:_showItemsByStep(items,endCbFn,0.15)end
+function _showItemsByStep(self,items,endCbFunc,delay)local endCb=function()if#self._rewards>10 then self._listAdapter:scrollToPercent(100,1)
+else self.ListView_main:setTouchEnabled(false)end if endCbFunc then endCbFunc()end end local leng=#items
+for i=1,leng do local item=items[i]item:setVisible(false)end local show=function(item,continueFn)item:setVisible(true)
+local fn=function()local armature=UIEffectUtil:playArmatureOnce("dangewupinhuode",nil,ccp(90,72),1,item)
+AudioEngine.playEffectByID(400)armature:setScale(1.2)end UIEffectUtil:playFadeIn(item,1,15,fn)g.util:performWithDelay(item,function()continueFn()end,delay)
+end local index=1 local continueFn=nil continueFn=function()if leng<index then endCb()else show(items[index],continueFn)
+index=index+1 end end g.util:performWithDelay(items[index],continueFn,delay)end
+function _btnConfirmHandler(self)local suerCb=self._suerCb self:close()if suerCb then suerCb()end end
+function createTabEvent(self)local t={}t["Button_confirm"]=function()self:_btnConfirmHandler()end return t
+end function createTabSound(self)local t={}t["Button_confirm"]=g.soundConst.SOUND_UI_NORMAL_CLICK return t
+end
+end end,true)
 _R("game/modules/uiModule/resourcesUI/ResourcesCell",function()return function(...) module(...,_SU"BaseUI",_PS)LinkTargetTypeConst=_RC"LinkTargetTypeConst"
 _B(_M,"createInstance",239,"ctor",129)
 function _initLayout(a)a._layout=g.baseJsonUI:new"UI_current_source"a:addChild(a._layout)a._iconContainer=a._layout:getUIByName"Panel_icon"a._numLbl=a._layout:getUIByName"Label_source"a._imgPuls=a._layout:getUIByName"Image_plus"a._bgImg=a._layout:getUIByName"Image_bg"g.util.addLabelStroke(a._numLbl,ccc3(0x26,0x17,0x17),1)a._layout:addEvent(a:createTabEvent())a._layout:addTouchBeginSoundMap(a:createTabSound())end

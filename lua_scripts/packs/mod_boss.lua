@@ -122,60 +122,120 @@ UIEffectUtil:playArmatureOnce("molongTX_xuetiao",nil,ccp(0,0),16,a.image_hpBg,0)
 end
 function notOpenBoss(a)local b=a.proxy:get_fiend()if not b then return end end
 _B(_M,"createInstance",239) end)
-_R("game/modules/boss/BossProxy",function()return function(...) module(...,_SC"BaseProxy",_PS)_ins=nil
-_B(_M,"ins",951)
-function essentialData(a)return{g.mainData.bossData}end
-function ctor(a)super.ctor(a)a.buyMax=0 a.isSpendTips=true a.dbConfigData=g.databaseManager.fiendConfigReader:getRowById(1)end
-function get_isOpenBox(a)local b=g.mainData.bossData:checkIsOpenBoxTime()return b end
-function getAutoAttackAndHint(a)return a.dbConfigData.auto_attack,a.dbConfigData.auto_attack_lv,a.dbConfigData.autoAttack_hint end
-function getOpenBoxLimitNumByRank(a)return g.mainData.bossData:getOpenBoxLimitNumByRank()end
-_B(_M,"_moduleRequestMethodName",292)
-function parseData(a,b)a:set_fiend(b.boss)a:set_atker(b.atker)a.box_record=b.boss.va_box_record or{}a:set_kid(b.boss.va_kill_uid)a.yesterday_list=b.yesterday_list a.open_envelope=b.atker.va_open_envelope a.isNotRank=false a.is_out_line=b.atker.is_out_line a.envelope_close=b.envelope_close a.open_gold_list=b.open_gold_list a.open_gold_min=b.open_gold_min a:initKillInfoData()end
-function setIsOutLine(a,b,c)local d=function(d,e)a:onSetIsOutLine(d,e,b,c)end g.network:sendMsg(g.netConst.CS_BOSS_SET_OFFLINE,d,{b})end
-function onSetIsOutLine(a,b,c,d,e)a.is_out_line=d local f=a:get_atker()f.rank=b if e then e()end end
-function getOffLineState(a)return a.is_out_line==1 end
-function checkSelectedOffLineByTimeAndLV(a,b)if a.dbConfigData.off_line_lv>g.mainData.userdata.level then if b then g.tipsManager:showAlertSuspend(a.dbConfigData.off_line_des)end return false end local c=a.dbConfigData if not c then return false end local d=g.timeUtil:getToday0AmTimeStamp(g.timeManager:getServerTime())local e=g.timeUtil:getSecondByStr(c.show_off_line[1])local f=g.timeUtil:getSecondByStr(c.show_off_line[2])local h=d+e local i=d+e+f if h<=g.timeManager:getServerTime()and i>g.timeManager:getServerTime()then return true else g.tipsManager:showAlertSuspend(lang"boss_7")return false end end
-function initKillInfoData(a)a.killInfoTads={}for b,c in pairs(a:get_kid())do local d={}if c.is_send==0 then d[1]=c.uname d[2]=c.kill_time d[3]=c.quality table.insert(a.killInfoTads,d)end end if#a.killInfoTads>1 then a:sortByGet(a.killInfoTads)end end
-function sortByGet(a,b)table.sort(b,function(a,b)if tonumber(a[2])~=tonumber(b[2])then return tonumber(a[2])<tonumber(b[2])end end)end
-function enter(a,b)local c=function(c,d)a:onEnter(c,d,b)end g.network:sendMsg(g.netConst.CS_BOSS_ENTER,c)end
-_B(_M,"onEnter",1385)
-function leave(a,b)local c=function(c,d)a:onLeave(c,d,b)end g.network:sendMsg(g.netConst.CS_BOSS_LEAVE,c)end
-_B(_M,"onLeave",1385)
-function attack(a,b,c)local d=c or a:isSkipFightScene()local e=function(c,e)a:onAttack(c,e,b,d)end local f=(not c)or(not a:_isRawAutoAttackUnlocked())g.network:sendMsg(g.netConst.CS_BOSS_ATTACK,e,{f})end
-function onAttack(a,b,c,d,e)if type(b)~="table"then if d then d(0)end return end local f=b if f.ret==0 then g.tipsManager:showAlertSuspend(lang"boss_8")if d then d(0)end return end if f.ret==3 then g.tipsManager:showAlertSuspend(lang"boss_9")if d then d(3)end return end local h=a:get_fiend()local i=a:get_atker()if f.ret==2 then local j={}j.kill_uid=g.mainData.userdata.uid j.is_send=0 j.bossId=h.boss_id table.insert(a:get_kid(),j)sendNotification(g.noteConst.NOTE_BOSS_SEND_ENVELOPE_BTN_STATE)end i.attack_time=f.attack_time g.mainData.bossData:startTime(a.dbConfigData.challenge_cd)local k=e or a:isSkipFightScene()if k then a:addFrindReward(f,h,i,f.ret,true)f.addRewardCbFun=function()a:addFrindReward(f,h,i,f.ret,true)end else f.battle_bg=a.dbConfigData.battle_background f.addRewardCbFun=function()a:addFrindReward(f,h,i,f.ret)end end i.attack_num=i.attack_num+1 if d then d(f,h,i)end end
-function addFrindReward(a,b,c,d,e,f)if type(b)=="table"then if b._rewardAdded then return end b._rewardAdded=true end local h=math.max(0,(c and tonumber(c.level)or 1)-1)a.coef={level=h}if a.dbConfigData.attack_grow_reward and next(a.dbConfigData.attack_grow_reward)then for i,j in pairs(a.dbConfigData.attack_grow_reward)do a.coef[j[1]]=(a.coef.level or 0)*j[3]end end local k=0 if a.coef[a.dbConfigData.attack_reward[1][1]]then k=a.coef[a.dbConfigData.attack_reward[1][1]]end b.rebel_coin=a.dbConfigData.attack_reward[1][3]+k local l={}local m=0 for n=2,#a.dbConfigData.attack_reward do local o=a.dbConfigData.attack_reward[n]if a.coef[o[1]]then m=a.coef[o[1]]end table.insert(l,{o[1],o[2],o[3]+m})end g.rewardManager:addRewardsByFixTb(a.dbConfigData.attack_reward,false)if e==2 then g.rewardManager:addRewardsByFixTb(a.dbConfigData.kill_reward,false)for p,q in ipairs(a.dbConfigData.kill_reward)do table.insert(l,q)end end if b.drop then local r=g.util:parseDropsToTable(b.drop)for s,t in pairs(r)do table.insert(l,t)if f and t[1]==g.priceTypeConst.ITEM then if g.itemFactory:getItemTypeByTid(t[2])==g.itemConsts.ITEM_TYPE_PET then local u={type=g.priceTypeConst.ITEM,id=t[2],call_back=function()end}g.moduleManager.open(g.panelNameConst.gainSignalItemShowPanel,u)end end end end b.drop=l b.atk_hp=tonumber(b.atk_hp)or 0 d.total_atk_hp=(tonumber(d.total_atk_hp)or 0)+b.atk_hp if c and c.hp then c.hp=math.max(0,(tonumber(c.hp)or 0)-b.atk_hp)end d.rank=b.rank g.mainData.bossData:updateMaxDamage(b.atk_hp)end
-function resetCdTime(a,b)local c=function(c,d)a:onResetCdTime(c,d,b)end g.network:sendMsg(g.netConst.CS_BOSS_RESETCDTIME,c)end
-function onResetCdTime(a,b,c,d)if b=="ok"then local e=a:get_atker()e.cd_num=e.cd_num+1 g.mainData.bossData:stopTime()g.mainData.bossData.isAtkCd=false g.mainData.bossData.atker.attack_time=0 if d then d()end end end
-function resetCdAndAttack(a,b)if not a:_isRawAutoAttackUnlocked()then a:resetCdTime(function()g.network:sendMsg(g.netConst.CS_BOSS_ATTACK,function(c,d)a:onResetCdAndAttack(c,d,b)end,{true})end)return end local c=function(c,d)if type(c)~="table"then a:resetCdTime(function()g.network:sendMsg(g.netConst.CS_BOSS_ATTACK,function(c,d)a:onResetCdAndAttack(c,d,b)end,{true})end)return end a:onResetCdAndAttack(c,d,b)end g.network:sendMsg(g.netConst.CS_BOSS_ATTACK_AND_RESETCD,c)end
-function onResetCdAndAttack(a,b,c,d)if type(b)~="table"then if d then d(0)end return end local e=b if e.ret==0 then g.tipsManager:showAlertSuspend(lang"boss_8")if d then d(0)end return end if e.ret==3 then g.tipsManager:showAlertSuspend(lang"boss_9")if d then d(3)end return end local f=a:get_atker()local h=a:get_fiend()if e.ret==2 then local i={}i.kill_uid=g.mainData.userdata.uid i.is_send=0 i.bossId=h.boss_id table.insert(a:get_kid(),i)sendNotification(g.noteConst.NOTE_BOSS_SEND_ENVELOPE_BTN_STATE)end f.cd_num=f.cd_num+1 f.attack_time=e.attack_time g.mainData.bossData:startTime(a.dbConfigData.challenge_cd)a:addFrindReward(e,h,f,e.ret,true)f.attack_num=f.attack_num+1 if d then d(e,h,f)end end
-function sendKillEnvelope(a,b)local c=function(c,d)a:onSendKillEnvelope(c,d,b)end g.network:sendMsg(g.netConst.CS_BOSS_SEND_KILL_ENVELOPE,c)end
-function onSendKillEnvelope(a,b,c,d)if b=="auto"then g.tipsManager:showAlertSuspend(lang"boss_10")return end a:sendEnvelopeByBossId()sendNotification(g.noteConst.NOTE_BOSS_SEND_ENVELOPE_BTN_STATE)if d then d()end if a:checkOpenEnvelopelimit()then g.tipsManager:showAlertSuspend(lang"boss_11")else g.tipsManager:showAlertSuspend(lang"boss_12")end end
-function sendEnvelopeByBossId(a)local b=false for c,d in ipairs(a:get_kid())do if d.kill_uid and tonumber(d.kill_uid)==g.mainData.userdata.uid then if d.is_send==0 and not b then d.is_send=1 b=true end end end end
-function openKillEnvelope(a,b,c)local d=function(d,e)a:onOpenKillEnvelope(d,e,c,b)end g.network:sendMsg(g.netConst.CS_BOSS_OPEN_KILL_ENVELOPE,d,{b})end
-function onOpenKillEnvelope(a,b,c,d,e)if b~="empty"and b~="time_over"then table.insert(a.open_envelope,e)end if d then d(b)end end
-function checkSelfSendKillEnvelope(a)if a.envelope_close then return false end for b,c in pairs(a:get_kid())do if c.kill_uid and tonumber(c.kill_uid)==g.mainData.userdata.uid then if c.is_send==0 then return true end end end return false end
-function getSelfOpenEnvelopeData(a)local b={}for c,d in pairs(a:get_kid())do if d.is_send==1 and d.open_num<d.envelope_sum then local e=a:getOpenEnvelopeBuyBossId(d.bossId)if not e then local f={}f.uname=d.uname f.bossId=d.bossId table.insert(b,f)end end end return b end
-function checkOpenEnvelopelimit(a)local b=a.dbConfigData.receive_red_packet_num local c=0 for d,e in pairs(a.open_envelope)do c=c+1 end return b<=c end
-function getOpenEnvelopeBuyBossId(a,b)for c,d in pairs(a.open_envelope)do if d==b then return true end end return false end
-function openBox(a,b,c)local d=function(d,e)a:onOpenBox(d,e,b,c)end g.network:sendMsg(g.netConst.CS_BOSS_OPENBOX,d,{b})end
-function onOpenBox(a,b,c,d,e)if type(b)=="string"and b=="time_over"then if e then e(0)end return end local f=a:get_atker()if f==nil then f={}a:set_atker(f)end f.rank=b.rank if b and b.ret=="notRank"then local h=b.rank f.rank=h g.tipsManager:showAlertSuspend(lang"boss_13")sendNotification(g.noteConst.NOTE_FIEND_RESET_RANK)a.isNotRank=true if e then e(0)end return end if d then f.open_box_num=a:getOpenBoxLimitNumByRank()else f.open_box_num=f.open_box_num+1 end local i={}for j,k in ipairs(b.reward)do local l=g.util:parseDropsToTable(k)i=g.util:mergeTable(i,l)end g.rewardManager:addRewardsByFixTb(i,false)local m=function()g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,i)end for n,o in ipairs(i)do a:checkSpecialItem(o,m)end if e then e(i)end end
-function checkSpecialItem(a,b,c)a.specialID=5 local d=g.databaseManager.specialReader:getRowById(a.specialID)for e,f in ipairs(d.id_array)do if b[2]==f then local h={}h.type=g.priceTypeConst.ITEM h.id=f g.moduleManager.open(g.panelNameConst.gainSignalItemShowPanel,h)return end end c()end
-function resetCdpriceByNum(a)local b=a:get_atker()return g.util.getCostByTimes(a.dbConfigData.price_cd,b.cd_num)end
-function getAttackNumCdByUserLv(a)return g.util.getCostByTimes(a.dbConfigData.attack_num,g.mainData.userdata.level)end
-_B(_M,"getRewardPreviewListData",6010)
-function set_kid(a,b)g.mainData.bossData.kill_uid=b end
-function get_kid(a)return g.mainData.bossData.kill_uid end
-function set_atker(a,b)b.total_atk_hp=tonumber(b.total_atk_hp)g.mainData.bossData.atker=b end
-function get_atker(a)return g.mainData.bossData.atker end
-function set_fiend(a,b)b.hp=tonumber(b.hp)b.max_hp=tonumber(b.max_hp)g.mainData.bossData.boss=b end
-function get_fiend(a)return g.mainData.bossData.boss end
-function set_magic(a,b)g.mainData.bossData.magic=b end
-function get_magic(a)return g.mainData.bossData.magic end
-local c=ctor
-function ctor(a,...)if c then c(a,...)end if a._skipFightScene==nil then a._skipFightScene=(_G.__GLOBAL_ZERO_SCENE_SKIP~=false)end end
-_B(_M,"isSkipFightScene",2730)
-function setSkipFightScene(a,b)a._skipFightScene=(b~=false)if a._skipFightScene then _G.__GLOBAL_ZERO_SCENE_SKIP=true end pcall(function()local a=g.moduleManager and g.moduleManager.moduleManagerController and(g.moduleManager.moduleManagerController.curScene or(g.moduleManager.moduleManagerController.sceneManager and g.moduleManager.moduleManagerController.sceneManager:getCurrentScene()))if a and a._updateAutoBossBtn then a:_updateAutoBossBtn()end end)end
-if not _patchedV1192_6_BossProxy then _patchedV1192_6_BossProxy=true local h,d,i,j,k,l,m=_G.type,_G.tonumber,_G.tostring,_G.pairs,_G.ipairs,_G.next,_G.pcall function _isRawAutoAttackUnlocked(a)local b=a.dbConfigData if not b and g and g.databaseManager then local c=g.databaseManager.fiendConfigReader or g.databaseManager.bossConfigReader if c and c.getRowById then b=c:getRowById(1)end end local e=(b and d(b.auto_attack))or 4 local f=(b and d(b.auto_attack_lv))or 42 return g.mainData.userdata.vip>=e or g.mainData.userdata.level>=f end end end end,true)
+_R("game/modules/boss/BossProxy",function()return function(...)
+module(...,seeall("core.BaseProxy"),package.seeall)_ins=nil
+function ins(self)_ins=_ins or self:new()return _ins end
+function essentialData(self)return{g.mainData.bossData}end
+function ctor(self)super.ctor(self)self.buyMax=0 self.isSpendTips=true self.dbConfigData=g.databaseManager.fiendConfigReader:getRowById(1)
+end function get_isOpenBox(self)local isopen=g.mainData.bossData:checkIsOpenBoxTime()return isopen end
+function getAutoAttackAndHint(self)return self.dbConfigData["auto_attack"],self.dbConfigData["auto_attack_lv"],self.dbConfigData["autoAttack_hint"]
+end function getOpenBoxLimitNumByRank(self)return g.mainData.bossData:getOpenBoxLimitNumByRank()end
+function _moduleRequestMethodName(self)return g.netConst.CS_BOSS_GET_FIEND_INFO end
+function parseData(self,ret)local boss=ret["boss"]or{}local atker=ret["atker"]or{}self:set_fiend(boss)
+self:set_atker(atker)self.box_record=boss["va_box_record"]or{}self:set_kid(boss["va_kill_uid"])self.yesterday_list=ret["yesterday_list"]
+self.open_envelope=atker["va_open_envelope"]self.isNotRank=false self.is_out_line=atker["is_out_line"]
+self.envelope_close=ret["envelope_close"]self.open_gold_list=ret["open_gold_list"]self.open_gold_min=ret["open_gold_min"]
+self:initKillInfoData()end function setIsOutLine(self,state,fn)local callBackFun=function(ret,args)self:onSetIsOutLine(ret,args,state,fn)end
+g.network:sendMsg(g.netConst.CS_BOSS_SET_OFFLINE,callBackFun,{state})end
+function onSetIsOutLine(self,ret,args,state,fn)self.is_out_line=state local atker=self:get_atker()atker["rank"]=ret
+if fn then fn()end end function getOffLineState(self)return self.is_out_line==1 end
+function checkSelectedOffLineByTimeAndLV(self,isTips)if self.dbConfigData["off_line_lv"]>g.mainData.userdata.level then
+if isTips then g.tipsManager:showAlertSuspend(self.dbConfigData["off_line_des"])end return false end
+local dbdata=self.dbConfigData if not dbdata then return false end local today0AmTimeStamp=g.timeUtil:getToday0AmTimeStamp(g.timeManager:getServerTime())
+local num1=g.timeUtil:getSecondByStr(dbdata["show_off_line"][1])local num2=g.timeUtil:getSecondByStr(dbdata["show_off_line"][2])
+local openTime=today0AmTimeStamp+num1 local endTime=today0AmTimeStamp+num1+num2 if openTime<=g.timeManager:getServerTime()and endTime>g.timeManager:getServerTime()then
+return true else g.tipsManager:showAlertSuspend(lang("boss_7"))return false end end
+function initKillInfoData(self)self.killInfoTads={}for k,data in pairs(self:get_kid())do local temp={}if data["is_send"]==0 then
+temp[1]=data["uname"]temp[2]=data["kill_time"]temp[3]=data["quality"]table.insert(self.killInfoTads,temp)
+end end if#self.killInfoTads>1 then self:sortByGet(self.killInfoTads)end end
+function sortByGet(self,tab)table.sort(tab,function(target1,target2)if tonumber(target1[2])~=tonumber(target2[2])then
+return tonumber(target1[2])<tonumber(target2[2])end end)end
+function enter(self,fn)local callBackFun=function(ret,args)self:onEnter(ret,args,fn)end g.network:sendMsg(g.netConst.CS_BOSS_ENTER,callBackFun)
+end function onEnter(self,ret,args,fn)if fn then fn()end end
+function leave(self,fn)local callBackFun=function(ret,args)self:onLeave(ret,args,fn)end g.network:sendMsg(g.netConst.CS_BOSS_LEAVE,callBackFun)
+end function onLeave(self,ret,args,fn)if fn then fn()end end
+function attack(self,fn,isAuto)local callBackFun=function(ret,args)self:onAttack(ret,args,fn,isAuto)end
+local boss=self:get_fiend()g.network:sendMsg(g.netConst.CS_BOSS_ATTACK,callBackFun,{not isAuto})end
+function onAttack(self,ret,args,cbfn,isAuto)local data=ret if data["ret"]==0 then g.tipsManager:showAlertSuspend(lang("boss_8"))
+if cbfn then cbfn(0)end return end if data["ret"]==3 then g.tipsManager:showAlertSuspend(lang("boss_9"))
+if cbfn then cbfn(3)end return end local fiend=self:get_fiend()local atker=self:get_atker()if data["ret"]==2 then
+local tab={}tab["kill_uid"]=g.mainData.userdata.uid tab["is_send"]=0 tab["bossId"]=fiend["boss_id"]table.insert(self:get_kid(),tab)
+sendNotification(g.noteConst.NOTE_BOSS_SEND_ENVELOPE_BTN_STATE)end atker["attack_time"]=data["attack_time"]
+g.mainData.bossData:startTime(self.dbConfigData["challenge_cd"])if isAuto then self:addFrindReward(data,fiend,atker,data["ret"],isAuto)
+else data["battle_bg"]=self.dbConfigData["battle_background"]data["addRewardCbFun"]=function()self:addFrindReward(data,fiend,atker,data["ret"])end
+end atker["attack_num"]=atker["attack_num"]+1 if cbfn then cbfn(data,fiend,atker)end end
+function addFrindReward(self,data,fiend,atker,kill,isAuto)self.coef={}if next(self.dbConfigData["attack_grow_reward"])then
+for k,v in pairs(self.dbConfigData["attack_grow_reward"])do self.coef[v[1]]=self.coef["level"]*v[3]end
+end local num1=0 if self.coef[self.dbConfigData["attack_reward"][1][1]]then num1=self.coef[self.dbConfigData["attack_reward"][1][1]]
+end data["rebel_coin"]=self.dbConfigData["attack_reward"][1][3]+num1 local itemreward={}local num=0 for i=2,#self.dbConfigData["attack_reward"]do
+local data=self.dbConfigData["attack_reward"][i]if self.coef[data[1]]then num=self.coef[data[1]]end table.insert(itemreward,{data[1],data[2],data[3]+num})
+end g.rewardManager:addRewardsByFixTb(self.dbConfigData["attack_reward"],false)if kill==2 then g.rewardManager:addRewardsByFixTb(self.dbConfigData["kill_reward"],false)
+for k,v in ipairs(self.dbConfigData["kill_reward"])do table.insert(itemreward,v)end end if data["drop"]then
+local petDrop=g.util:parseDropsToTable(data["drop"])for k,v in pairs(petDrop)do table.insert(itemreward,v)
+if isAuto and v[1]==g.priceTypeConst.ITEM then if g.itemFactory:getItemTypeByTid(v[2])==g.itemConsts.ITEM_TYPE_PET then
+local data={}data["type"]=g.priceTypeConst.ITEM data["id"]=v[2]data["call_back"]=function()end g.moduleManager.open(g.panelNameConst.gainSignalItemShowPanel,data)
+end end end end data["drop"]=itemreward data["atk_hp"]=tonumber(data["atk_hp"])atker["total_atk_hp"]=tonumber(atker["total_atk_hp"])
+atker["total_atk_hp"]=atker["total_atk_hp"]+data["atk_hp"]if fiend and fiend["hp"]then fiend["hp"]=fiend["hp"]-data["atk_hp"]
+end atker["rank"]=data["rank"]g.mainData.bossData:updateMaxDamage(data["atk_hp"])end
+function resetCdTime(self,fn)local callBackFun=function(ret,args)self:onResetCdTime(ret,args,fn)end g.network:sendMsg(g.netConst.CS_BOSS_RESETCDTIME,callBackFun)
+end function onResetCdTime(self,ret,args,fn)if ret=="ok"then local atker=self:get_atker()atker["cd_num"]=atker["cd_num"]+1
+g.mainData.bossData:stopTime()g.mainData.bossData.isAtkCd=false g.mainData.bossData.atker["attack_time"]=0
+if fn then fn()end end end function resetCdAndAttack(self,fn)local callBackFun=function(ret,args)self:onResetCdAndAttack(ret,args,fn)end
+g.network:sendMsg(g.netConst.CS_BOSS_ATTACK_AND_RESETCD,callBackFun)end
+function onResetCdAndAttack(self,ret,args,fn)local data=ret if data["ret"]==0 then g.tipsManager:showAlertSuspend(lang("boss_8"))
+if fn then fn(0)end return end if data["ret"]==3 then g.tipsManager:showAlertSuspend(lang("boss_9"))if fn then fn(3)end
+return end local atker=self:get_atker()local fiend=self:get_fiend()if data["ret"]==2 then local tab={}tab["kill_uid"]=g.mainData.userdata.uid
+tab["is_send"]=0 tab["bossId"]=fiend["boss_id"]table.insert(self:get_kid(),tab)sendNotification(g.noteConst.NOTE_BOSS_SEND_ENVELOPE_BTN_STATE)
+end atker["cd_num"]=atker["cd_num"]+1 atker["attack_time"]=data["attack_time"]g.mainData.bossData:startTime(self.dbConfigData["challenge_cd"])
+self:addFrindReward(data,fiend,atker,data["ret"],true)atker["attack_num"]=atker["attack_num"]+1 if fn then fn(data,fiend,atker)end
+end function sendKillEnvelope(self,fn)local callBackFun=function(ret,args)self:onSendKillEnvelope(ret,args,fn)end
+g.network:sendMsg(g.netConst.CS_BOSS_SEND_KILL_ENVELOPE,callBackFun)end
+function onSendKillEnvelope(self,ret,args,fn)if ret=="auto"then g.tipsManager:showAlertSuspend(lang("boss_10"))
+return end self:sendEnvelopeByBossId()sendNotification(g.noteConst.NOTE_BOSS_SEND_ENVELOPE_BTN_STATE)if fn then fn()end
+if self:checkOpenEnvelopelimit()then g.tipsManager:showAlertSuspend(lang("boss_11"))else g.tipsManager:showAlertSuspend(lang("boss_12"))
+end end function sendEnvelopeByBossId(self)local isSelfSend=false for k,data in ipairs(self:get_kid())do
+if data["kill_uid"]and tonumber(data["kill_uid"])==g.mainData.userdata.uid then if data["is_send"]==0 and not isSelfSend then
+data["is_send"]=1 isSelfSend=true end end end end
+function openKillEnvelope(self,bossId,fn)local callBackFun=function(ret,args)self:onOpenKillEnvelope(ret,args,fn,bossId)end
+g.network:sendMsg(g.netConst.CS_BOSS_OPEN_KILL_ENVELOPE,callBackFun,{bossId})end
+function onOpenKillEnvelope(self,ret,args,fn,bossId)if ret~="empty"and ret~="time_over"then table.insert(self.open_envelope,bossId)
+end if fn then fn(ret)end end
+function checkSelfSendKillEnvelope(self)if self.envelope_close then return false end for k,data in pairs(self:get_kid())do
+if data["kill_uid"]and tonumber(data["kill_uid"])==g.mainData.userdata.uid then if data["is_send"]==0 then
+return true end end end return false end
+function getSelfOpenEnvelopeData(self)local bossIds={}for k,data in pairs(self:get_kid())do if data["is_send"]==1 and data["open_num"]<data["envelope_sum"]then
+local isopen=self:getOpenEnvelopeBuyBossId(data["bossId"])if not isopen then local temp={}temp["uname"]=data["uname"]
+temp["bossId"]=data["bossId"]table.insert(bossIds,temp)end end end return bossIds end
+function checkOpenEnvelopelimit(self)local limit=self.dbConfigData["receive_red_packet_num"]local num=0
+for k,data in pairs(self.open_envelope)do num=num+1 end return limit<=num end
+function getOpenEnvelopeBuyBossId(self,bossId)for k,data in pairs(self.open_envelope)do if data==bossId then
+return true end end return false end
+function openBox(self,isAll,fn)local callBackFun=function(ret,args)self:onOpenBox(ret,args,isAll,fn)end g.network:sendMsg(g.netConst.CS_BOSS_OPENBOX,callBackFun,{isAll})
+end function onOpenBox(self,ret,args,isAll,fn)if type(ret)=="string"and ret=="time_over"then if fn then fn(0)end
+return end local atker=self:get_atker()if atker==nil then atker={}self:set_atker(atker)end atker["rank"]=ret["rank"]
+if ret and ret["ret"]=="notRank"then local rank=ret["rank"]atker["rank"]=rank g.tipsManager:showAlertSuspend(lang("boss_13"))
+sendNotification(g.noteConst.NOTE_FIEND_RESET_RANK)self.isNotRank=true if fn then fn(0)end return end if isAll then
+atker["open_box_num"]=self:getOpenBoxLimitNumByRank()else atker["open_box_num"]=atker["open_box_num"]+1
+end local rewards={}for k,v in ipairs(ret["reward"])do local temp=g.util:parseDropsToTable(v)rewards=g.util:mergeTable(rewards,temp)
+end g.rewardManager:addRewardsByFixTb(rewards,false)local cbFun=function()g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,rewards)
+end for k,v in ipairs(rewards)do self:checkSpecialItem(v,cbFun)end if fn then fn(rewards)end end
+function checkSpecialItem(self,itemData,cb)self.specialID=5 local specialData=g.databaseManager.specialReader:getRowById(self.specialID)
+for k,v in ipairs(specialData["id_array"])do if itemData[2]==v then local data={}data["type"]=g.priceTypeConst.ITEM
+data["id"]=v g.moduleManager.open(g.panelNameConst.gainSignalItemShowPanel,data)return end end cb()end
+function resetCdpriceByNum(self)local atker=self:get_atker()return g.util.getCostByTimes(self.dbConfigData["price_cd"],atker["cd_num"])
+end function getAttackNumCdByUserLv(self)return g.util.getCostByTimes(self.dbConfigData["attack_num"],g.mainData.userdata.level)
+end function getRewardPreviewListData(self)if self.rListData then return self.rListData end local ids=g.databaseManager.fiendRewardReader:getAllIds()
+self.rListData={}for k,v in ipairs(ids)do local data=g.databaseManager.fiendRewardReader:getRowById(v)
+table.insert(self.rListData,data)end return self.rListData end
+function set_kid(self,kid)g.mainData.bossData.kill_uid=kid end
+function get_kid(self)return g.mainData.bossData.kill_uid end
+function set_atker(self,atker)atker["total_atk_hp"]=tonumber(atker["total_atk_hp"])g.mainData.bossData.atker=atker
+end function get_atker(self)return g.mainData.bossData.atker end
+function set_fiend(self,fiend)fiend["hp"]=tonumber(fiend["hp"])fiend["max_hp"]=tonumber(fiend["max_hp"])g.mainData.bossData.boss=fiend
+end function get_fiend(self)return g.mainData.bossData.boss end
+function set_magic(self,magic)g.mainData.bossData.magic=magic end
+function get_magic(self)return g.mainData.bossData.magic end
+end end,true)
 _R("game/modules/boss/BossRankingMessage",function(...) module(...,_SU"BaseListViewCell",_PS)
 _B(_M,"dispose",964,"ctor",1019)
 function initlayout(a)
@@ -691,3 +751,60 @@ d:addObject(b)
 return d
 end
 _B(_M,"actionFadeArray",3083,"createInstance",239,"dispose",3081) end)
+_R("game/modules/boss/panel/BossOverRankPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")
+BossOverRankCell=require("game.modules.boss.panel.BossOverRankCell")UIEffectUtil=require("ui.UIEffectUtil")
+juntianzhanTX_gerenjiesuan="common/juntianzhanTX_gerenjiesuan"
+function ctor(self,options,data)super.ctor(self)self:loadRes()self:initlayout()self.closeFunc=data["cbFun"]
+self:setData(data)self:setBlackBg()end
+function loadRes(self)g.assetManager:loadRes(juntianzhanTX_gerenjiesuan)end
+function removeRes(self)g.assetManager:removeRes(juntianzhanTX_gerenjiesuan)end
+function initlayout(self)self.panel=g.baseJsonUI:new("UI_boss_account")self:addWidget(self.panel)self.label_name=self.panel:getUIByName("Label_name")
+self.panel_position=self.panel:getUIByName("Panel_position")self.Label_des=self.panel:getUIByName("Label_des")
+self.Label_des_2=self.panel:getUIByName("Label_des_2")self.panel_hero=self.panel:getUIByName("Panel_hero")
+self.image_bg=self.panel:getUIByName("Image_bg")self.image_des3=self.panel:getUIByName("Image_des3")self.Image_title1=self.panel:getUIByName("Image_title1")
+self.Image_title2=self.panel:getUIByName("Image_title2")self.Image_title=self.panel:getUIByName("Image_title")
+self.panel_hurt=self.panel:getUIByName("Panel_hurt")self.panel_rank=self.panel:getUIByName("Panel_rank")
+self.panel_hurtPosition=self.panel:getUIByName("Panel_hurtPosition")self.panel_rankingPosition=self.panel:getUIByName("Panel_rankingPosition")
+self.listView_show=self.panel:getUIByName("ListView_show")self.hurtImg=g.baseNumberImage:new(g.numberImageConst.STRENGTH_LEVEL,-10)
+self.hurtImg:setPosition(ccp(0,0))self.hurtImg:setAnchorPoint(CCPoint(1,0))self.panel_hurtPosition:addChild(self.hurtImg)
+self.rankImg=g.baseNumberImage:new(g.numberImageConst.LV_BIG_TYPE,0)self.rankImg:setPosition(ccp(0,0))
+self.rankImg:setAnchorPoint(CCPoint(1,0))self.panel_rankingPosition:addChild(self.rankImg)self.rankImg:setScale(0.6)
+self.listAdapter=ListViewWithBaseCellAdapter:new()self.listAdapter:regUI(self.listView_show,BossOverRankCell,65,10,1,518,0)
+end function setData(self,data)local dress_id=tonumber(g.mainData.userdata.dress_id)local record=(dress_id and dress_id>0)and g.databaseManager.fashionReader:getRowById(dress_id)or nil
+if record and record["bossAccount_fashion"]and record["bossAccount_fashion"][g.mainData.userdata.sex]then
+local iconPath=string.format("%s%s.png",g.resPathConst.Icon,record["bossAccount_fashion"][g.mainData.userdata.sex])
+self.heroIcon=ImageView:create()self.heroIcon:loadTexture(iconPath)self.panel_position:addChild(self.heroIcon)
+end local heroInfo=g.mainData.herosData:getMajorHeroInfo()local quality=heroInfo:getQuality()self.label_name:setText(g.mainData.userdata.uname)
+self.label_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(quality)))self.hurtNum=math.floor(data["selfdata"]["atk_hp"])
+self.rankImg:setText(data["selfdata"]["rank"])self.listAdapter:resetData(data["list"])local items=self.listAdapter:getShowAllCell()
+for k,v in ipairs(items)do v:setVisible(false)end self:moveMotion(items)end
+function moveMotion(self,items)UIEffectUtil:playFadeInAndMoveToThenBack(self.image_bg,17,25,772,0,1,55,0)
+UIEffectUtil:delayPlaySound(self.panel_hero,17,80)UIEffectUtil:playFadeInAndMoveToThenBack(self.panel_hero,17,25,-463,0,1,-41,0)
+local callback=function()if g.mainData.userdata.sex==1 then AudioEngine.playEffectByID(1008)else
+AudioEngine.playEffectByID(1010)end end UIEffectUtil:delayDoCallback(self.Image_title,25,callback)local cb=function()
+self:moveListMotion(items)end UIEffectUtil:playFadeIn(self.Image_title,24,26,cb)UIEffectUtil:playFadeIn(self.Image_title1,24,26)
+UIEffectUtil:playFadeIn(self.Image_title2,24,26)local cb1=function()self:playNumberRollAction()end
+UIEffectUtil:delayPlaySound(self.panel_hurt,36,476)UIEffectUtil:playFadeIn(self.panel_hurt,32,36,cb1)
+UIEffectUtil:playFadeInAndMoveToThenBack(self.panel_rank,64,74,200,0,1,20,0)local armature=UIEffectUtil:playArmatureOnce("juntianzhanTX_gerenjiesuan",nil,ccp(50,432),31,self.image_bg)
+armature:getAnimation():setSpeedScale(0.5)end
+function playNumberRollAction(self)local cur_value=0 local end_value=tonumber(math.floor(self.hurtNum/10000))
+local data={label=self.hurtImg,startNumber=cur_value,endNumber=end_value,motionTime=0.5,motionSection=3,
+maxScale=1,strfmt=nil,callback=function()self.hurtImg:setText(string.format("%s",math.floor(self.hurtNum/10000)))
+g.util:performWithDelay(self,function()self:setOutSideClose(true,true)end,0.15)end}g.numberUtil:numberMotion(data)
+end function moveListMotion(self,items)self.listAdapter:setTouchMovedEnabled(false)local endCbFn=function()
+self.listAdapter:setTouchMovedEnabled(true)end self:showItemsByStep(items,endCbFn,0.15)end
+function showItemsByStep(self,items,endCbFn,delay)local leng=#items if leng==0 then endCbFn()end local show=function(item,index)
+if index==leng then endCbFn()end item:setVisible(true)local armature=UIEffectUtil:playFadeInAndMoveToThenBack(item,1,8,630,0,2,48,0)
+end for i=1,leng do local item=items[i]g.util:performWithDelay(item,function()show(item,i)end,(delay*(i-1))+0.1)
+end end function clickOutSideHandler(self)self:fadeOutMoveMotion()AudioEngine.playEffectByID(417)end
+function fadeOutMoveMotion(self)UIEffectUtil:playFadeOutAndMoveBy(self.panel_hurt,0,9,200,0)UIEffectUtil:playFadeOutAndMoveBy(self.panel_rank,0,5,200,0)
+UIEffectUtil:playFadeOutAndMoveBy(self.image_bg,1,10,772,0)local finish_callback=function()self:close()
+end UIEffectUtil:playFadeOutAndMoveTo(self.panel_hero,10,13,-463,0,nil,finish_callback)local items=self.listAdapter:getShowAllCell()
+local endCbFn=function()end self:fadeOutMoveList(items,endCbFn,1/60)end
+function fadeOutMoveList(self,items,endCbFn,delay)local leng=#items if leng==0 then endCbFn()end local show=function(item,index)
+if index==1 then endCbFn()end local armature=UIEffectUtil:playFadeOutAndMoveBy(item,1,5,630,0)end for i=1,leng do
+local item=items[i]g.util:performWithDelay(item,function()show(item,i)end,(delay*(i-1))+0.01)end end
+function getName(self)return g.panelNameConst.bossOverRankPanel end
+function dispose(self)self:removeRes()if self.closeFunc then self.closeFunc()end super.dispose(self)end
+end end,true)

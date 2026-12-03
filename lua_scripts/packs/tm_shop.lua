@@ -586,412 +586,230 @@ function setCellInfo(a)a:addIcon()a:_updateHasNum()end
 _BT(_M,"_updateHasNum",8244)
 _B(_M,"setSelected",2,"cancelSelected",2,"clearData",778,"dispose",2345)
 if not _patchedDeepAudit3V1_scripts_game_game_TM_modules_TM_shop_components_commonQuick_ShopCommonQuickChooseCell_lua then _patchedDeepAudit3V1_scripts_game_game_TM_modules_TM_shop_components_commonQuick_ShopCommonQuickChooseCell_lua=true function updatePage(a)local b=a:getMaxPage()a._pageNavigator:regPageInfo((b and b>0)and b or 1,1)if a._info and a._info.selecte_num and a._info.selecte_num>0 then a._pageNavigator:setCurrentPage(a._info.selecte_num)else a._pageNavigator:setCurrentPage(1)end if a._info then a._info.selecte_num=a._pageNavigator:getCurrentPage()end a.lb_cost:setText(a._pageNavigator:getCurrentPage())end function initSelected(a)local b=a._data and(a._data.gid or a._data.dbShopItemId)local c=(a.proxy and a.proxy.selectedCommonItemsMap)or{}if b~=nil and(c[b]~=nil or(tonumber(b)and c[tonumber(b)]~=nil)or c[tostring(b)]~=nil)then a._isSelect=true else a._isSelect=false end a.img_select:setVisible(a._isSelect)end local b=setData function setData(a,c,d)if c and c.shop_item then if c.shop_item.gid==nil then c.shop_item.gid=c.shop_item.dbShopItemId end if c.gid==nil then c.gid=c.shop_item.gid or c.dbShopItemId end end return b(a,c,d)end end end end,true)
-_R("game/game_TM/modules_TM/shop/components/commonQuick/ShopCommonQuickPanel",function(...) module(...,_SU"BasePanel",_PS)
-ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-TabButtonList=_RU"TabButtonList"
-PageNavigator=_RU"PageNavigatorUI"
-ShopCommonQuickChooseCell=_RT"shop.components.commonQuick.ShopCommonQuickChooseCell"
-BagConsts=_RM"bag.BagConst.BagConsts"
-ShopCommonQuickResultCostCell=_RT"shop.components.commonQuick.ShopCommonQuickResultCostCell"
-_BT(_M,"ctor",5288)
-_B(_M,"_init",4246)
-function intButtonNameConfig(a)
-a.buttonNameConfig={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_GOLD]={lang("ui_239")}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_TOWER]={lang("ui_4814"),lang("ui_4815"),lang("ui_205"),lang("ui_4816"),lang("ui_244"),lang("ui_1794")}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_ARENA]={lang("ui_769")}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_CLAN]={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_RENOWN]={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_HONOUR]={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_SOLO]={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_CROSSBATTLE]={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_GOD]={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_HERO_LEGEND]={lang("ui_1081"),lang("ui_2358"),lang("ui_2940")}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_CLASSICSWAR]={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_DEVILCOPY]={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_NATIONALWAR]={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_SOARINGCOPY]={}
-a.buttonNameConfig[g.shopConst_TM.SHOP_TYPE_TREASURE]={lang("ui_4814"),lang("translate_4342"),lang("translate_4343")}
-end
-function initGetItemsFunMap(a)
-a.getItemsFunMap={}
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_GOLD]=function()return a._proxy:getShopItemsByType(g.shopConst.BT_SHOP)end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_TOWER]=function(b)
-if b==1 then
-return a._proxy:getGoodItemsByType(g.shopConst_TM.GOODSITEM)
-elseif b==2 then
-return a._proxy:getGoodItemsByType(g.shopConst_TM.BTN_SHENGPIN)
-elseif b==3 then
-return a._proxy:getGoodItemsByType(g.shopConst_TM.BTN_EQUIP)
-elseif b==4 then
-return a._proxy:getGoodItemsByType(g.shopConst_TM.BTN_PEISHI)
-elseif b==5 then
-return a._proxy:getGoodItemsByType(g.shopConst_TM.BTN_BAOWU)
-elseif b==6 then
-return a._proxy:getGoodItemsByType(g.shopConst_TM.BTN_SHENBIN)
-end
-end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_ARENA]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_CLAN]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_RENOWN]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_HONOUR]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_SOLO]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_CROSSBATTLE]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_GOD]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_HERO_LEGEND]=function(b)
-if b==1 then
-return a._proxy:getGoodItemsByType(g.shopConst.PURPLEITEM)
-elseif b==2 then
-return a._proxy:getGoodItemsByType(g.shopConst.ORANGEITEM)
-elseif b==3 then
-return a._proxy:getGoodItemsByType(g.shopConst.REDITEM)
-end
-end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_CLASSICSWAR]=function()return a._proxy:getQuikShopItems()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_DEVILCOPY]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_SOARINGCOPY]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_NATIONALWAR]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst_TM.SHOP_TYPE_TREASURE]=function(b)
-if b==1 then
-return a._proxy:getGoodItemsByType(g.shopConst_TM.GOODSITEM)
-elseif b==2 then
-return a._proxy:getGoodItemsByType(g.shopConst_TM.BTN_SHIZHUANG)
-elseif b==3 then
-return a._proxy:getGoodItemsByType(g.shopConst_TM.BTN_GAOJI)
-end
-end
-end
-function _initlayout(a)
-a.panel=g.baseJsonUI:new("UI_timeMachine_Shop_common_shortcutBuy_choose")
-a.bt_tag1=a.panel:getUIByName("Button_tag1")
-a.bt_tag2=a.panel:getUIByName("Button_tag2")
-a.bt_tag3=a.panel:getUIByName("Button_tag3")
-a.bt_tag4=a.panel:getUIByName("Button_tag4")
-a.bt_tag5=a.panel:getUIByName("Button_tag5")
-a.bt_tag6=a.panel:getUIByName("Button_tag6")
-a.listview=a.panel:getUIByName("ListView_show")
-a.lb_cost=a.panel:getUIByName("Label_costNum")
-a.img_bg=a.panel:getUIByName("Image_bg3")
-a.listView_price=a.panel:getUIByName("ListView_price")
-a:setOutSideClose(true)
-a:addWidget(a.panel)
-a.bt_buy=a.panel:getUIByName("Button_buy")
-a.bt_buy:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
-a.panel:addEvent(a:createTabEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-a:setButtonNames()
-end
-function setButtonNames(a)
-local b=a.buttonNameConfig[a._shopType]
-if(b)then
-for c=1,6 do
-local d=b[c]
-local e=a["bt_tag"..c]
-if(d)then
-e:setTitleText(d)
-else
-e:setVisible(false)
-end
-end
-end
-end
-_B(_M,"checkBagIsFull",7709,"_initListView",4843)
-_BT(_M,"_initNavigator",6413)
-function cellCreater(a,b,c)
-local d=a._listViewAdapter:getCellByCellTypeFromPool("ShopCommonQuickChooseCell")
-if d~=nil then
-return d
-end
-d=ShopCommonQuickChooseCell:new()
-d:setCellType("ShopCommonQuickChooseCell")
-d:setProxy(a._proxy)
-d.onCellNumChangeCallback=function()a:onCellNumChange()end
-if a._shopType==g.shopConst_TM.SHOP_TYPE_TREASURE then
-d.lb_des:setPositionX(333)
-d.lb_own:setPositionX(383)
-else
-d.lb_des:setPositionX(308)
-d.lb_own:setPositionX(358)
-end
-return d
-end
-_B(_M,"onCellNumChange",186)
-function updateListViewPrice(a)
-a.listView_price:removeAllItems()
-local b=a._proxy:getCommomQuickCost()
-local c={}
-local d=b["costItem"]
-for e,f in ipairs(b["costRes"])do
-for h,i in pairs(f)do
-c[h]=(c[h]or 0)+i
-end
-end
-for j,k in pairs(c)do
-local l=ShopCommonQuickResultCostCell:new()
-local m=g.priceIconFactory_TM:getPriceIconPath(j)
-l:setData(k,m)
-a.listView_price:pushBackCustomItem(l.panel)
-end
-for n,o in pairs(d)do
-local p=ShopCommonQuickResultCostCell:new()
-local q=g.databaseManager.smallIconReader:getRowById(n)
-local r=string.format("%s%s.png",g.resPathConst.GameImage,q.path)
-p:setData(o,r)
-a.listView_price:pushBackCustomItem(p.panel)
-end
-end
-function _setTagButtons(a)
-a.tabButtons=TabButtonList:new()
-local b={}
-b[a.bt_tag1]=function()a:onBtnCallback(1)end
-b[a.bt_tag2]=function()a:onBtnCallback(2)end
-b[a.bt_tag3]=function()a:onBtnCallback(3)end
-b[a.bt_tag4]=function()a:onBtnCallback(4)end
-b[a.bt_tag5]=function()a:onBtnCallback(5)end
-b[a.bt_tag6]=function()a:onBtnCallback(6)end
-a.tabButtons:setButtonTitleColorAndStroke(ccc3(0xbf,0xa2,0x75),ccc3(0x26,0x17,0x17),ccc3(0xff,0xff,0xff),ccc3(0x5c,0x33,0x20))
-a.tabButtons:setAllDefaultSound()
-a.tabButtons:setButtons(b)
-a.tabButtons:setDefaultSelect(a.bt_tag1)
-end
-_B(_M,"onBtnCallback",6670,"isItemsCostGold",5906,"createTabEvent",5219,"createTabSound",3608,"add500",4902,"reduce500",6577,"quickBuy",5640,"onQuickBuy",2838,"resetCommonQuickPanel",211)
-_BT(_M,"dispose",2551,"getName",468) end)
-_R("game/game_TM/modules_TM/shop/components/commonQuick/ShopCommonQuickResultPanel",function(...) module(...,_SU"BasePanel",_PS)
-ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-ShopQuickResultCell=_RT"shop.components.quick.ShopQuickResultCell"
-TemplateItem=_RS"item.TemplateItem"
-ShopCommonQuickResultCostCell=_RT"shop.components.commonQuick.ShopCommonQuickResultCostCell"
-_B(_M,"ctor",4135,"clear",2255)
-function initPanel(a)
-a:setBlackBg()
-a.panel=g.baseJsonUI:new("UI_timeMachine_shortcutBuy_show")
-a:addWidget(a.panel)
-a:initComp()
-end
-_B(_M,"initComp",7621,"createTabEvent",2613,"createTabSound",1933)
-function showCost(a,b)
-local c={}
-local d=b["costItem"]
-for e,f in ipairs(b["costRes"])do
-for h,i in pairs(f)do
-c[h]=(c[h]or 0)+i
-end
-end
-for j,k in pairs(c)do
-local l=ShopCommonQuickResultCostCell:new()
-local m=g.priceIconFactory_TM:getPriceIconPath(j)
-l:setData(k,m)
-a.listView_price:pushBackCustomItem(l.panel)
-end
-for n,o in pairs(d)do
-local p=ShopCommonQuickResultCostCell:new()
-local q=g.databaseManager.smallIconReader:getRowById(n)
-local r=string.format("%s%s.png",g.resPathConst.GameImage,q.path)
-p:setData(o,r)
-a.listView_price:pushBackCustomItem(p.panel)
-end
-end
-_B(_M,"showItems",4947)
-_BT(_M,"getName",469) end)
-_R("game/game_TM/modules_TM/shop/components/item/ShopItem",function(...) module(...,seeall("lib.Class"),_PS)
-TemplateItem=require("game.game_TM.struct_TM.item.TemplateItem")
-dbShopItem=nil
-dbShopId=0
-dbShopItemId=0
-gid=nil
-buyNum=nil
-price=nil
-priceType=nil
-goldTypeIconPath=nil
-canBuyNum=nil
-item_type=nil
-itemData=nil
-fragmentCount=nil
-rewardFormat=nil
-basePrice=nil
-ignoreRed=nil
-is_multi=nil
-_B(_M,"ctor",3773)
-function initShopData(a,b,c)
-a.ignoreRed=false
-if type(c)=="number"or type(c)=="string"then
-local d=tonumber(c)or 0
-c={id=d,idx=d,num=0}
-elseif type(c)~="table"then
-return false
-end
-a.dbShopId=b
-a.gid=c["idx"]or c["id"]
-a.dbShopItemId=tonumber(c["id"]or c["idx"])or c["id"]
-a.buyNum=tonumber(c["num"])or 0
-local e=g.shopManager_TM or g.shopManager
-a.dbShopItem=e and e:findDBShopItem(a.dbShopId,a.dbShopItemId)or nil
-if not a.dbShopItem then
-return false
-end
-a.rewardFormat=a.dbShopItem.item_id_num[1]
-for f,h in ipairs(a.dbShopItem.item_price)do
-a["priceType"..f]=h[1]
-a["price"..f]=h[2]
-a["goldTypeIconPath"..f]=g.priceIconFactory_TM:getPriceIconPath(h[1])
-end
-if a.dbShopItem.need_item and#a.dbShopItem.need_item>0 then
-a["priceType2"]=a.dbShopItem.need_item[1][1]
-a["price2"]=a.dbShopItem.need_item[1][3]
-a["price2Id"]=a.dbShopItem.need_item[1][2]
-local i=g.databaseManager.smallIconReader:getRowById(a["price2Id"])
-a["goldTypeIconPath2"]=string.format("%s%s.png",g.resPathConst.GameImage,i.path)
-end
-a.basePrice=a.dbShopItem.item_price[1][2]
-a:updateVipPrice()
-a.item_type=a.rewardFormat[1]
-if a.item_type==g.priceTypeConst.ITEM then
-a.itemData=TemplateItem:new(a.rewardFormat[2],a.rewardFormat[3])
-if a.itemData.tempItemType==g.itemConsts.ITEM_TYPE_FRAGMENT or a.itemData.tempItemType==g.itemConsts.ITEM_TYPE_TREASUREFRAGMENT or a.itemData.tempItemType==g.itemConsts.ITEM_TYPE_AWAKE_FRAGMENT or
-a.itemData.tempItemType==g.itemConsts.ITEM_TYPE_HERO_LEGEND_FRAGMENT then
-a.fragmentCount=a.itemData.dbItem.frag_count
-elseif a.itemData.tempItemType==g.itemConsts.ITEM_TYPE_HEROFRAGMENT then
-if a.itemData.dbItem.composit_hero_id==nil then Logger.showFatal(string.format("英雄碎片没有对应合成的英雄 碎片id %s",a.itemData.dbItem.id))end
-a.fragmentCount=g.databaseManager.heroReader:getRowById(a.itemData.dbItem.composit_hero_id).frag_count
-end
-elseif a.item_type==g.priceTypeConst.HERO then
-a.itemData=g.databaseManager.heroReader:getRowById(a.rewardFormat[2])
-a.itemData.num=a.rewardFormat[3]
-elseif a.item_type==g.priceTypeConst.FASHION then
-a.itemData=g.databaseManager.fashionReader:getRowById(a.rewardFormat[2])
-a.itemData.num=a.rewardFormat[3]
-else
-print("其他资源")
-end
-end
-_B(_M,"getCostItemMap",4005,"hasIncreaseGold",1787,"hasTwoPrice",1788)
-function getCanBuyNum(a)
-local b=a.dbShopItem.ware_buy_limit
-if a.is_multi then
-local c=g.databaseManager_TM.currentConfigReader:getShopMultiRefresh()
-b=b*c
-end
-if a.dbShopItem.ware_buy_limit==-1 then
-return-1
-else
-local d=b-a.buyNum
-if d<0 then d=0 end
-return d
-end
-end
-_B(_M,"getCurrentBuyNum",3642,"updateVipPrice",3700,"getCurrentIncreaseGold",3641,"updateStatus",3409,"getDiscount",1590,"getCurrentDiscount",3641,"getCostMoney",7134)
-_BT(_M,"spendMoney",7491)
-function checkMoney(a,b)
-if a["priceType2"]and a["priceType2"]==g.priceTypeConst.ITEM then
-local c=0
-if g.itemFactory_TM:getItemTypeByTid(a["price2Id"])==g.itemConsts.ITEM_TYPE_ARM then
-c=g.mainData_TM.bagData:getArmNumByTempId(a["price2Id"])
-elseif g.itemFactory_TM:getItemTypeByTid(a["price2Id"])==g.itemConsts.ITEM_TYPE_GOD_ANIMAL then
-c=g.mainData_TM.bagData:getGodAnimalNumByTempId(a["price2Id"])
-else
-c=g.mainData_TM.bagData:getNumByTempId(a["price2Id"])
-end
-if c<b*a["price2"]then
-g.moduleManager.open(g.panelNameConst_TM.bagGuidePanel,{type="item",data=a["price2Id"]})
-return false end
-elseif a["priceType2"]and a["priceType2"]==g.priceTypeConst.HERO then
-local d=g.mainData_TM.herosData:getProgressHeroNum(a["price2Id"])
-if d<b*a["price2"]then
-g.moduleManager.open(g.panelNameConst_TM.bagGuidePanel,{type="hero",data=a["price2Id"]})
-return false end
-end
-if a:hasIncreaseGold()then
-local e=0
-for f=a.buyNum,a.buyNum+b-1 do
-e=e+a:getCurrentIncreaseGold(a.dbShopItem.increase_array,f)+a.basePrice
-end
-if not g.spendManager_TM:checkIsEnoughByInfo(a.priceType1,e,true)then return false end
-else
-local h=true
-if a.dbShopId==g.shopConst.SHOP_TYPE_QUSHUIYAN then
-h=false
-end
-for i,j in ipairs(a.dbShopItem.item_price)do
-if not g.spendManager_TM:checkIsEnoughByInfo(j[1],b*j[2],h)then return false end
-end
-end
-return true
-end
-_B(_M,"isActivate",2134)
-function isNeed(a)
-local b=a.item_type
-if b==g.priceTypeConst.ITEM then
-local c=a.rewardFormat[2]
-if g.itemFactory_TM:getItemTypeByTid(c)==g.itemConsts.ITEM_TYPE_HERO_LEGEND then
-return g.mainData.heroLegendBookData:isDireNeedHeroLegend(c)
-elseif g.itemFactory_TM:getItemTypeByTid(c)==g.itemConsts.ITEM_TYPE_HERO_LEGEND_FRAGMENT then
-local d=g.itemFactory_TM:getRecord(c).composit_id
-return g.mainData.heroLegendBookData:isDireNeedHeroLegend(d)
-end
-end
-return false
-end
-_B(_M,"IsCanBuy",2966,"isCanReward",1899)
-function getRewardByTb(a,b)
-if b==nil or#b==0 then return lang("shop_item_reward_tip8"),true end
-local c=b[1][1]
-local d=b[1][2]
-local e=b[1][3]
-if c==g.shopConst.SHOP_REWARD_PLAYER_LEVEL then
-return lang("shop_item_reward_tip1"),d<=g.mainData_TM.userdata.level
-elseif c==g.shopConst.SHOP_REWARD_ARENA_RANKING then
-return lang("shop_item_reward_tip2"),g.mainData.arenaData:getBestPosition()<=d
-elseif c==g.shopConst.SHOP_REWARD_LEGION_LEVEL then
-return lang("shop_item_reward_tip3"),d<=g.mainData.legionData:getGuildLevel()
-elseif c==g.shopConst.SHOP_REWARD_ITEM_USE_NUM then
-return lang("shop_item_reward_tip4"),d<=g.mainData.rebelData:getItemUsedNum()
-elseif c==g.shopConst.SHOP_REWARD_REBEL_SINGLE_DAMAGE then
-return lang("shop_item_reward_tip5"),d<=(g.mainData.rebelData.max_damage or 0),true
-elseif c==g.shopConst.SHOP_REWARD_TOWER_LEVEL then
-return lang("shop_item_reward_tip6"),d<=(g.mainData_TM.dotaData.normal_max_layer or 0)
-elseif c==g.shopConst.SHOP_REWARD_VIP_LEVEL then
-return lang("shop_item_reward_tip7"),d<=g.mainData_TM.userdata.vip
-elseif c==g.shopConst.SHOP_REWARD_GOD_ATTACK_NUM then
-return lang("translate_898"),d<=(g.mainData.godArmCopyData:getTotalAttackCount()or 0)
-elseif c==g.shopConst.SHOP_REWARD_GOD_DRAW_NUM then
-return lang("translate_899"),d<=(g.mainData.godArmRaffleData:getRealRaffleNumById()or 0)
-elseif c==g.shopConst.SHOP_REWARD_GOD_ATTACK_LAYER then
-return lang("translate_900"),d<=(g.mainData.godArmCopyData:getMaxLayer()or 0)
-elseif c==g.shopConst.SHOP_UNIFYWORLD_MYCOUNTRYRANK then
-local f=(g.mainData.unifyWorldData:getUnifyWorldMyCountryRank()or 0)
-return lang("translate_3005"),(d>=f and f~=0)and g.mainData.unifyWorldData:checkShopIsOpen()
-elseif c==g.shopConst.SHOP_UNIFYWORLD_MYSCORERANK then
-local h=(g.mainData.unifyWorldData:getUnifyWorldMyScoreRank()or 0)
-return lang("translate_3006"),(d>=h and h~=0)and g.mainData.unifyWorldData:checkShopIsOpen()
-elseif c==g.shopConst.SHOP_UNIFYWORLD_MYSCORE then
-return lang("translate_3007"),(d<=(g.mainData.unifyWorldData:getUnifyWorldMyScore()or 0))and g.mainData.unifyWorldData:checkShopIsOpen()
-elseif c==g.shopConst.SHOP_UNIFYWORLD_MYSCORE_AND_MYSCORERANK then
-local i=(g.mainData.unifyWorldData:getUnifyWorldMyScoreRank()or 0)
-return lang("translate_3050"),((d>=i and i~=0)and e<=(g.mainData.unifyWorldData:getUnifyWorldMyScore()or 0))and g.mainData.unifyWorldData:checkShopIsOpen()
-elseif c==g.shopConst.SHOP_UNIFYWORLD_SHOP_OPEN then
-return" ",g.mainData.unifyWorldData:checkShopIsOpen()
-elseif c==g.shopConst.SHOP_FIRSTRIDE_CAMPRANK then
-local j=g.mainData.firstRideData:getInfo()
-local k=j.my_camp_rank or 0
-return lang("translate_3005"),(d>=k and k~=0)and g.mainData.shopFirstRideData:checkShopIsOpen()
-elseif c==g.shopConst.SHOP_FIRSTRIDE_SELFRANK then
-local l=g.mainData.firstRideData:getInfo()
-local m=(l.my_final_all_rank or 0)
-return lang("translate_3006"),(d>=m and m~=0)and g.mainData.shopFirstRideData:checkShopIsOpen()
-elseif c==g.shopConst.SHOP_FIRSTRIDE_SELFSCORE then
-local n=g.mainData.firstRideData:getInfo()
-return lang("translate_3007"),(d<=(n.my_final_score or 0))and g.mainData.shopFirstRideData:checkShopIsOpen()
-elseif c==g.shopConst.SHOP_FIRSTRIDE_SELFRANK_SELFSCORE then
-local o=g.mainData.firstRideData:getInfo()
-local p=(o.my_final_all_rank or 0)
-return lang("translate_3050"),((d>=p and p~=0)and e<=(o.my_final_score or 0))and g.mainData.shopFirstRideData:checkShopIsOpen()
-elseif c==g.shopConst.SHOP_FIRSTRIDE_TIME then
-return" ",g.mainData.shopFirstRideData:checkShopIsOpen()
-else
-return lang("shop_item_reward_tip8"),true
-end
-end
-_BT(_M,"checkMoneyEnoughtToBuy",8208) end)
+_R("game/game_TM/modules_TM/shop/components/commonQuick/ShopCommonQuickPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")
+TabButtonList=require("ui.TabButtonList")PageNavigator=require("ui.PageNavigatorUI")
+ShopCommonQuickChooseCell=require("game.game_TM.modules_TM.shop.components.commonQuick.ShopCommonQuickChooseCell")
+BagConsts=require("game.modules.bag.BagConst.BagConsts")ShopCommonQuickResultCostCell=require("game.game_TM.modules_TM.shop.components.commonQuick.ShopCommonQuickResultCostCell")
+function ctor(self,options,args)super.ctor(self)self._shopType=args.type self._proxy=args.proxy self._callback=args.callback
+self:_init()regNotification(g.noteConst_TM.NOYR_CLEAR_CHECK_DATA,self.resetCommonQuickPanel,self)end
+function _init(self)self:intButtonNameConfig()self:initGetItemsFunMap()self:_initlayout()self:_initNavigator()
+self:_initListView()self:_setTagButtons()self:onBtnCallback(1)end
+function intButtonNameConfig(self)self.buttonNameConfig={}self.buttonNameConfig[g.shopConst.SHOP_TYPE_GOLD]={lang("ui_239")}
+self.buttonNameConfig[g.shopConst.SHOP_TYPE_TOWER]={lang("ui_4814"),lang("ui_4815"),lang("ui_205"),lang("ui_4816"),lang("ui_244"),lang("ui_1794")}
+self.buttonNameConfig[g.shopConst.SHOP_TYPE_ARENA]={lang("ui_769")}self.buttonNameConfig[g.shopConst.SHOP_TYPE_CLAN]={}
+self.buttonNameConfig[g.shopConst.SHOP_TYPE_RENOWN]={}self.buttonNameConfig[g.shopConst.SHOP_TYPE_HONOUR]={}
+self.buttonNameConfig[g.shopConst.SHOP_TYPE_SOLO]={}self.buttonNameConfig[g.shopConst.SHOP_TYPE_CROSSBATTLE]={}
+self.buttonNameConfig[g.shopConst.SHOP_TYPE_GOD]={}self.buttonNameConfig[g.shopConst.SHOP_TYPE_HERO_LEGEND]={lang("ui_1081"),lang("ui_2358"),lang("ui_2940")}
+self.buttonNameConfig[g.shopConst.SHOP_TYPE_CLASSICSWAR]={}self.buttonNameConfig[g.shopConst.SHOP_TYPE_DEVILCOPY]={}
+self.buttonNameConfig[g.shopConst.SHOP_TYPE_NATIONALWAR]={}self.buttonNameConfig[g.shopConst.SHOP_TYPE_SOARINGCOPY]={}
+self.buttonNameConfig[g.shopConst_TM.SHOP_TYPE_TREASURE]={lang("ui_4814"),lang("translate_4342"),lang("translate_4343")}
+end function initGetItemsFunMap(self)self.getItemsFunMap={}self.getItemsFunMap[g.shopConst.SHOP_TYPE_GOLD]=function()return self._proxy:getShopItemsByType(g.shopConst.BT_SHOP)end
+self.getItemsFunMap[g.shopConst.SHOP_TYPE_TOWER]=function(index)if index==1 then return self._proxy:getGoodItemsByType(g.shopConst_TM.GOODSITEM)
+elseif index==2 then return self._proxy:getGoodItemsByType(g.shopConst_TM.BTN_SHENGPIN)elseif index==3 then
+return self._proxy:getGoodItemsByType(g.shopConst_TM.BTN_EQUIP)elseif index==4 then return self._proxy:getGoodItemsByType(g.shopConst_TM.BTN_PEISHI)
+elseif index==5 then return self._proxy:getGoodItemsByType(g.shopConst_TM.BTN_BAOWU)elseif index==6 then
+return self._proxy:getGoodItemsByType(g.shopConst_TM.BTN_SHENBIN)end end self.getItemsFunMap[g.shopConst.SHOP_TYPE_ARENA]=function()return self._proxy:getItemsData()end
+self.getItemsFunMap[g.shopConst.SHOP_TYPE_CLAN]=function()return self._proxy:getItemsData()end self.getItemsFunMap[g.shopConst.SHOP_TYPE_RENOWN]=function()return self._proxy:getItemsData()end
+self.getItemsFunMap[g.shopConst.SHOP_TYPE_HONOUR]=function()return self._proxy:getItemsData()end self.getItemsFunMap[g.shopConst.SHOP_TYPE_SOLO]=function()return self._proxy:getItemsData()end
+self.getItemsFunMap[g.shopConst.SHOP_TYPE_CROSSBATTLE]=function()return self._proxy:getItemsData()end
+self.getItemsFunMap[g.shopConst.SHOP_TYPE_GOD]=function()return self._proxy:getItemsData()end self.getItemsFunMap[g.shopConst.SHOP_TYPE_HERO_LEGEND]=function(index)
+if index==1 then return self._proxy:getGoodItemsByType(g.shopConst.PURPLEITEM)elseif index==2 then return self._proxy:getGoodItemsByType(g.shopConst.ORANGEITEM)
+elseif index==3 then return self._proxy:getGoodItemsByType(g.shopConst.REDITEM)end end self.getItemsFunMap[g.shopConst.SHOP_TYPE_CLASSICSWAR]=function()return self._proxy:getQuikShopItems()end
+self.getItemsFunMap[g.shopConst.SHOP_TYPE_DEVILCOPY]=function()return self._proxy:getItemsData()end self.getItemsFunMap[g.shopConst.SHOP_TYPE_SOARINGCOPY]=function()return self._proxy:getItemsData()end
+self.getItemsFunMap[g.shopConst.SHOP_TYPE_NATIONALWAR]=function()return self._proxy:getItemsData()end
+self.getItemsFunMap[g.shopConst_TM.SHOP_TYPE_TREASURE]=function(index)if index==1 then return self._proxy:getGoodItemsByType(g.shopConst_TM.GOODSITEM)
+elseif index==2 then return self._proxy:getGoodItemsByType(g.shopConst_TM.BTN_SHIZHUANG)elseif index==3 then
+return self._proxy:getGoodItemsByType(g.shopConst_TM.BTN_GAOJI)end end end
+function _initlayout(self)self.panel=g.baseJsonUI:new("UI_timeMachine_Shop_common_shortcutBuy_choose")
+self.bt_tag1=self.panel:getUIByName("Button_tag1")self.bt_tag2=self.panel:getUIByName("Button_tag2")self.bt_tag3=self.panel:getUIByName("Button_tag3")
+self.bt_tag4=self.panel:getUIByName("Button_tag4")self.bt_tag5=self.panel:getUIByName("Button_tag5")self.bt_tag6=self.panel:getUIByName("Button_tag6")
+self.listview=self.panel:getUIByName("ListView_show")self.lb_cost=self.panel:getUIByName("Label_costNum")
+self.img_bg=self.panel:getUIByName("Image_bg3")self.listView_price=self.panel:getUIByName("ListView_price")
+self:setOutSideClose(true)self:addWidget(self.panel)self.bt_buy=self.panel:getUIByName("Button_buy")self.bt_buy:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
+self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())self:setButtonNames()
+end function setButtonNames(self)local config=self.buttonNameConfig[self._shopType]if(config)then for index=1,6 do
+local name=config[index]local button=self["bt_tag"..index]if(name)then button:setTitleText(name)else
+button:setVisible(false)end end end end
+function checkBagIsFull(self)if self._shopType==g.shopConst.SHOP_TYPE_SOUL then if g.mainData_TM.bagData:bagIsFullByBagType(BagConsts.BAG_SOUL)then return true end
+if g.mainData_TM.bagData:bagIsFullByBagType(BagConsts.BAG_TREASURE)then return true end elseif self._shopType==g.shopConst.SHOP_TYPE_AWAKE then
+if g.mainData_TM.bagData:bagIsFullByBagType(BagConsts.BAG_AWAKE)then return true end elseif self._shopType==g.shopConst.SHOP_TYPE_PET then
+if g.mainData_TM.bagData:bagIsFullByBagType(BagConsts.BAG_PET)then return true end elseif self._shopType==g.shopConst.SHOP_TYPE_GOD_ANIMAL then
+if g.mainData_TM.bagData:bagIsFullByBagType(BagConsts.BAG_GOD_ANIMAL)then return true end elseif self._shopType==g.shopConst.SHOP_TYPE_GEM then
+if g.mainData_TM.bagData:bagIsFullByBagType(BagConsts.BAG_GEM)then return true end end return false end
+function _initListView(self)self._listViewAdapter=ListViewWithBaseCellAdapter:new()self._listViewAdapter:regUI(self.listview,nil,122,5,2,466,10)
+self._listViewAdapter:regCellCreater(self.cellCreater,self)end
+function _initNavigator(self)self._pageNavigator=PageNavigator:new()self._pageNavigator:regUI(nil,nil,nil,true,g.soundConst.SOUND_BAG_OPEN_GRID_BTN)
+local has_gold=g.mainData_TM.userdata.gold self._pageNavigator:regPageInfo(has_gold,1)self._pageNavigator:setCurrentPage(self._proxy:getNormalAutoBuyGoldLimit())
+self.lb_cost:setText(self._pageNavigator:getCurrentPage())end
+function cellCreater(self,index,data)local cell=self._listViewAdapter:getCellByCellTypeFromPool("ShopCommonQuickChooseCell")
+if cell~=nil then return cell end cell=ShopCommonQuickChooseCell:new()cell:setCellType("ShopCommonQuickChooseCell")
+cell:setProxy(self._proxy)cell.onCellNumChangeCallback=function()self:onCellNumChange()end if self._shopType==g.shopConst_TM.SHOP_TYPE_TREASURE then
+cell.lb_des:setPositionX(333)cell.lb_own:setPositionX(383)else cell.lb_des:setPositionX(308)cell.lb_own:setPositionX(358)
+end return cell end function onCellNumChange(self)self:updateListViewPrice()end
+function updateListViewPrice(self)self.listView_price:removeAllItems()local data=self._proxy:getCommomQuickCost()
+local resMap={}local itemMap=data["costItem"]for _,res in ipairs(data["costRes"])do for type,num in pairs(res)do
+resMap[type]=(resMap[type]or 0)+num end end for id,num in pairs(resMap)do local cell=ShopCommonQuickResultCostCell:new()
+local path=g.priceIconFactory_TM:getPriceIconPath(id)cell:setData(num,path)self.listView_price:pushBackCustomItem(cell.panel)
+end for id,num in pairs(itemMap)do local cell=ShopCommonQuickResultCostCell:new()local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(id)or""
+cell:setData(num,path)self.listView_price:pushBackCustomItem(cell.panel)end end
+function _setTagButtons(self)self.tabButtons=TabButtonList:new()local btnMap={}btnMap[self.bt_tag1]=function()self:onBtnCallback(1)end
+btnMap[self.bt_tag2]=function()self:onBtnCallback(2)end btnMap[self.bt_tag3]=function()self:onBtnCallback(3)end
+btnMap[self.bt_tag4]=function()self:onBtnCallback(4)end btnMap[self.bt_tag5]=function()self:onBtnCallback(5)end
+btnMap[self.bt_tag6]=function()self:onBtnCallback(6)end self.tabButtons:setButtonTitleColorAndStroke(ccc3(0xbf,0xa2,0x75),ccc3(0x26,0x17,0x17),ccc3(0xff,0xff,0xff),ccc3(0x5c,0x33,0x20))
+self.tabButtons:setAllDefaultSound()self.tabButtons:setButtons(btnMap)self.tabButtons:setDefaultSelect(self.bt_tag1)
+end function onBtnCallback(self,index)local data={}local getItemsFun=self.getItemsFunMap[self._shopType]
+if(getItemsFun)then data=getItemsFun(index)end local list={}for _,shopItem in ipairs(data)do table.insert(list,shopItem)
+end self._listViewAdapter:resetData(self._proxy:getCommonData(list))self.img_bg:setVisible(self:isItemsCostGold(list))
+self:updateListViewPrice()end
+function isItemsCostGold(self,items)for _,shopItem in ipairs(items)do if(shopItem["priceType1"]==g.priceTypeConst.GOLD and shopItem["price1"]>0)then
+return true end if(shopItem["priceType2"]==g.priceTypeConst.GOLD and shopItem["price2"]>0)then return true
+end end return false end function createTabEvent(self)local tab={}tab["Button_reduce500"]=function()self:reduce500()end
+tab["Button_add500"]=function()self:add500()end tab["Button_buy"]=function()self:quickBuy()end return tab
+end function createTabSound(self)local tab={}tab["Button_reduce500"]=64 tab["Button_add500"]=64 tab["Button_buy"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+return tab end function add500(self)self._pageNavigator:setCurrentPage(self._pageNavigator:getCurrentPage()+500)
+self.lb_cost:setText(self._pageNavigator:getCurrentPage())self._proxy:setNormalAutoBuyGoldLimit(self._pageNavigator:getCurrentPage())
+end function reduce500(self)local current_num=self._pageNavigator:getCurrentPage()local lower=100 if current_num-500>=lower then
+self._pageNavigator:setCurrentPage(self._pageNavigator:getCurrentPage()-500)self.lb_cost:setText(self._pageNavigator:getCurrentPage())
+else self._pageNavigator:setCurrentPage(lower)self.lb_cost:setText(lower)end self._proxy:setNormalAutoBuyGoldLimit(self._pageNavigator:getCurrentPage())
+end function quickBuy(self)if self:checkBagIsFull()then return end if next(self._proxy.selectedCommonItemsMap)then
+local cost=self._pageNavigator:getCurrentPage()self._proxy:quickCommonBuy(function()self:onQuickBuy()end)
+else g.alertSuspend:showAlert(lang("ui_2664"))end end
+function onQuickBuy(self)if(self._callback)then self._callback()end self._callback=nil self:close()end
+function resetCommonQuickPanel(self)self:onBtnCallback(1)end
+function dispose(self)super.dispose(self)removeNotification(g.noteConst_TM.NOYR_CLEAR_CHECK_DATA,self)
+self.panel=nil end function getName(self)return g.panelNameConst_TM.shopCommonQuickPanel end
+end end,true)
+_R("game/game_TM/modules_TM/shop/components/commonQuick/ShopCommonQuickResultPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")
+ShopQuickResultCell=require("game.game_TM.modules_TM.shop.components.quick.ShopQuickResultCell")
+TemplateItem=require("game.struct.item.TemplateItem")ShopCommonQuickResultCostCell=require("game.game_TM.modules_TM.shop.components.commonQuick.ShopCommonQuickResultCostCell")
+function ctor(self,options,args)super.ctor(self,options)self.data=args self:initPanel()self:showItems(args)
+self:showCost(args)end function clear(self)if self.showLVA then self.showLVA:dispose()end super.clear(self)
+end function initPanel(self)self:setBlackBg()self.panel=g.baseJsonUI:new("UI_timeMachine_shortcutBuy_show")
+self:addWidget(self.panel)self:initComp()end
+function initComp(self)self.panel_no=self.panel:getUIByName("Panel_no")self.panel_no:setVisible(false)
+local showLV=self.panel:getUIByName("ListView_show")self.showLV=showLV showLV:setDirection(1)showLV:setTouchEnabled(true)
+showLV:setBounceEnabled(true)self.showLVA=ListViewWithBaseCellAdapter:new()self.showLVA:regUI(showLV,ShopQuickResultCell,120,5,6,90,5)
+self.listView_price=self.panel:getUIByName("ListView_price")self.panel:addEvent(self:createTabEvent())
+self.panel:addTouchBeginSoundMap(self:createTabSound())self.bt_confirm=self.panel:getUIByName("Button_confirm")
+self.bt_confirm:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)end
+function createTabEvent(self)local tab={}tab["Button_confirm"]=function()self:close()end return tab end
+function createTabSound(self)local tab={}tab["Button_confirm"]=g.soundConst.SOUND_UI_NORMAL_CLICK return tab
+end function showCost(self,data)local resMap={}local itemMap=data["costItem"]for _,res in ipairs(data["costRes"])do
+for type,num in pairs(res)do resMap[type]=(resMap[type]or 0)+num end end for id,num in pairs(resMap)do
+local cell=ShopCommonQuickResultCostCell:new()local path=g.priceIconFactory_TM:getPriceIconPath(id)cell:setData(num,path)
+self.listView_price:pushBackCustomItem(cell.panel)end for id,num in pairs(itemMap)do local cell=ShopCommonQuickResultCostCell:new()
+local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(id)or""cell:setData(num,path)
+self.listView_price:pushBackCustomItem(cell.panel)end end
+function showItems(self,data)if#data.reward>0 then self.showLVA:resetData(data.reward)else self.showLV:setVisible(false)
+self.panel_no:setVisible(true)end AudioEngine.playEffectByID(426)end
+function getName(self)return g.panelNameConst_TM.shopCommonQuickResultPanel end
+end end,true)
+_R("game/game_TM/modules_TM/shop/components/item/ShopItem",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)TemplateItem=require("game.game_TM.struct_TM.item.TemplateItem")
+dbShopItem=nil dbShopId=0 dbShopItemId=0 gid=nil buyNum=nil price=nil priceType=nil goldTypeIconPath=nil
+canBuyNum=nil item_type=nil itemData=nil fragmentCount=nil rewardFormat=nil basePrice=nil ignoreRed=nil
+is_multi=nil function ctor(self,...)self.dbShopItem=nil self.dbShopId=0 self.dbShopItemId=0 self.is_multi=false
+super.ctor(self,...)end function initShopData(self,dbShopId,item)self.ignoreRed=false if type(item)=="number"or type(item)=="string"then
+local n=tonumber(item)or 0 item={id=n,idx=n,num=0}elseif type(item)~="table"then return false end self.dbShopId=dbShopId
+self.gid=item["idx"]or item["id"]self.dbShopItemId=tonumber(item["id"]or item["idx"])or item["id"]self.buyNum=tonumber(item["num"])or 0
+local sm=g.shopManager_TM or g.shopManager self.dbShopItem=sm and sm:findDBShopItem(self.dbShopId,self.dbShopItemId)or nil
+if not self.dbShopItem then return false end self.rewardFormat=self.dbShopItem.item_id_num[1]for index,item in ipairs(self.dbShopItem.item_price)do
+self["priceType"..index]=item[1]self["price"..index]=item[2]self["goldTypeIconPath"..index]=g.priceIconFactory_TM:getPriceIconPath(item[1])
+end if self.dbShopItem.need_item and#self.dbShopItem.need_item>0 then self["priceType2"]=self.dbShopItem.need_item[1][1]
+self["price2"]=self.dbShopItem.need_item[1][3]self["price2Id"]=self.dbShopItem.need_item[1][2]self["goldTypeIconPath2"]=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(self["price2Id"])
+end self.basePrice=self.dbShopItem.item_price[1][2]self:updateVipPrice()self.item_type=self.rewardFormat[1]
+if self.item_type==g.priceTypeConst.ITEM then self.itemData=TemplateItem:new(self.rewardFormat[2],self.rewardFormat[3])
+if self.itemData.tempItemType==g.itemConsts.ITEM_TYPE_FRAGMENT or self.itemData.tempItemType==g.itemConsts.ITEM_TYPE_TREASUREFRAGMENT or self.itemData.tempItemType==g.itemConsts.ITEM_TYPE_AWAKE_FRAGMENT or
+self.itemData.tempItemType==g.itemConsts.ITEM_TYPE_HERO_LEGEND_FRAGMENT then self.fragmentCount=self.itemData.dbItem.frag_count
+elseif self.itemData.tempItemType==g.itemConsts.ITEM_TYPE_HEROFRAGMENT then if self.itemData.dbItem.composit_hero_id==nil then Logger.showFatal(string.format("英雄碎片没有对应合成的英雄 碎片id %s",self.itemData.dbItem.id))end
+self.fragmentCount=g.databaseManager.heroReader:getRowById(self.itemData.dbItem.composit_hero_id).frag_count
+end elseif self.item_type==g.priceTypeConst.HERO then self.itemData=g.databaseManager.heroReader:getRowById(self.rewardFormat[2])
+self.itemData.num=self.rewardFormat[3]elseif self.item_type==g.priceTypeConst.FASHION then self.itemData=g.databaseManager.fashionReader:getRowById(self.rewardFormat[2])
+self.itemData.num=self.rewardFormat[3]else print("其他资源")end end
+function getCostItemMap(self)local itemMap={}if(self["price2"]and self["price2Id"])then itemMap[self["price2Id"]]=self["price2"]
+end return itemMap end function hasIncreaseGold(self)if#self.dbShopItem.increase_array>0 then return true
+else return false end end function hasTwoPrice(self)if#self.dbShopItem.item_price>1 then return true else
+return false end end function getCanBuyNum(self)local limit=self.dbShopItem.ware_buy_limit if self.is_multi then
+local refresh_multi=g.databaseManager_TM.currentConfigReader:getShopMultiRefresh()limit=limit*refresh_multi
+end if self.dbShopItem.ware_buy_limit==-1 then return-1 else local num=limit-self.buyNum if num<0 then num=0 end
+return num end end function getCurrentBuyNum(self,tb,vip)for k,v in ipairs(tb)do if vip<=v[1]then return v[2]
+end end end function updateVipPrice(self)if self:hasIncreaseGold()then self.price1=self:getCurrentIncreaseGold(self.dbShopItem.increase_array,self.buyNum)+self.basePrice
+end end function getCurrentIncreaseGold(self,tb,buyNum)for k,v in ipairs(tb)do if buyNum<v[1]then return v[2]
+end end end function updateStatus(self,buyNum)local resultMap=self:spendMoney(buyNum)self.buyNum=self.buyNum+buyNum
+self:updateVipPrice()return resultMap end
+function getDiscount(self)return self:getCurrentDiscount(self.dbShopItem.sale_array,self.buyNum)end
+function getCurrentDiscount(self,tb,buyNum)for k,v in ipairs(tb)do if buyNum<v[1]then return v[2]end end
+end function getCostMoney(self,buyNum)local resultMap={}if self:hasIncreaseGold()then local totlePrice=0
+for var=self.buyNum,self.buyNum+buyNum-1 do totlePrice=totlePrice+self:getCurrentIncreaseGold(self.dbShopItem.increase_array,var)+self.basePrice
+end resultMap[self.priceType1]=totlePrice else for key,var in ipairs(self.dbShopItem.item_price)do
+resultMap[var[1]]=(resultMap[var[1]]or 0)+buyNum*var[2]end end return resultMap end
+function spendMoney(self,buyNum)local resultMap={}if self:hasIncreaseGold()then local totlePrice=0 for var=self.buyNum,self.buyNum+buyNum-1 do
+totlePrice=totlePrice+self:getCurrentIncreaseGold(self.dbShopItem.increase_array,var)+self.basePrice end
+g.spendManager_TM:spendByInfo(self.priceType1,totlePrice)resultMap[self.priceType1]=totlePrice else for key,var in ipairs(self.dbShopItem.item_price)do
+g.spendManager_TM:spendByInfo(var[1],buyNum*var[2])resultMap[var[1]]=(resultMap[var[1]]or 0)+buyNum*var[2]
+end end return resultMap end function checkMoney(self,num)if self["priceType2"]and self["priceType2"]==g.priceTypeConst.ITEM then
+local itemNum=0 if g.itemFactory_TM:getItemTypeByTid(self["price2Id"])==g.itemConsts.ITEM_TYPE_ARM then
+itemNum=g.mainData_TM.bagData:getArmNumByTempId(self["price2Id"])elseif g.itemFactory_TM:getItemTypeByTid(self["price2Id"])==g.itemConsts.ITEM_TYPE_GOD_ANIMAL then
+itemNum=g.mainData_TM.bagData:getGodAnimalNumByTempId(self["price2Id"])else itemNum=g.mainData_TM.bagData:getNumByTempId(self["price2Id"])
+end if itemNum<num*self["price2"]then g.moduleManager.open(g.panelNameConst_TM.bagGuidePanel,{type="item",data=self["price2Id"]})
+return false end elseif self["priceType2"]and self["priceType2"]==g.priceTypeConst.HERO then local heroNum=g.mainData_TM.herosData:getProgressHeroNum(self["price2Id"])
+if heroNum<num*self["price2"]then g.moduleManager.open(g.panelNameConst_TM.bagGuidePanel,{type="hero",data=self["price2Id"]})
+return false end end if self:hasIncreaseGold()then local totlePrice=0 for var=self.buyNum,self.buyNum+num-1 do
+totlePrice=totlePrice+self:getCurrentIncreaseGold(self.dbShopItem.increase_array,var)+self.basePrice end
+if not g.spendManager_TM:checkIsEnoughByInfo(self.priceType1,totlePrice,true)then return false end else
+local isNeedAlert=true if self.dbShopId==g.shopConst.SHOP_TYPE_QUSHUIYAN then isNeedAlert=false end for key,var in ipairs(self.dbShopItem.item_price)do
+if not g.spendManager_TM:checkIsEnoughByInfo(var[1],num*var[2],isNeedAlert)then return false end end end
+return true end function isActivate(self)local isActivate _,isActivate=self:getRewardByTb(self.dbShopItem.ware_limit)
+return isActivate end function isNeed(self)local type=self.item_type if type==g.priceTypeConst.ITEM then
+local tid=self.rewardFormat[2]if g.itemFactory_TM:getItemTypeByTid(tid)==g.itemConsts.ITEM_TYPE_HERO_LEGEND then
+return g.mainData.heroLegendBookData:isDireNeedHeroLegend(tid)elseif g.itemFactory_TM:getItemTypeByTid(tid)==g.itemConsts.ITEM_TYPE_HERO_LEGEND_FRAGMENT then
+local id=g.itemFactory_TM:getRecord(tid).composit_id return g.mainData.heroLegendBookData:isDireNeedHeroLegend(id)
+end end return false end function IsCanBuy(self)if self:getCanBuyNum()==-1 or self:getCanBuyNum()>0 then
+return true else return false end end
+function isCanReward(self)local _,canReward=self:getRewardByTb(self.dbShopItem.ware_limit)return canReward
+end function getRewardByTb(self,tb)if tb==nil or#tb==0 then return lang("shop_item_reward_tip8"),true end
+local type=tb[1][1]local value=tb[1][2]local value2=tb[1][3]if type==g.shopConst.SHOP_REWARD_PLAYER_LEVEL then
+return lang("shop_item_reward_tip1"),value<=g.mainData_TM.userdata.level elseif type==g.shopConst.SHOP_REWARD_ARENA_RANKING then
+return lang("shop_item_reward_tip2"),g.mainData.arenaData:getBestPosition()<=value elseif type==g.shopConst.SHOP_REWARD_LEGION_LEVEL then
+return lang("shop_item_reward_tip3"),value<=g.mainData.legionData:getGuildLevel()elseif type==g.shopConst.SHOP_REWARD_ITEM_USE_NUM then
+return lang("shop_item_reward_tip4"),value<=g.mainData.rebelData:getItemUsedNum()elseif type==g.shopConst.SHOP_REWARD_REBEL_SINGLE_DAMAGE then
+return lang("shop_item_reward_tip5"),value<=(g.mainData.rebelData.max_damage or 0),true elseif type==g.shopConst.SHOP_REWARD_TOWER_LEVEL then
+return lang("shop_item_reward_tip6"),value<=(g.mainData_TM.dotaData.normal_max_layer or 0)elseif type==g.shopConst.SHOP_REWARD_VIP_LEVEL then
+return lang("shop_item_reward_tip7"),value<=g.mainData_TM.userdata.vip elseif type==g.shopConst.SHOP_REWARD_GOD_ATTACK_NUM then
+return lang("translate_898"),value<=(g.mainData.godArmCopyData:getTotalAttackCount()or 0)elseif type==g.shopConst.SHOP_REWARD_GOD_DRAW_NUM then
+return lang("translate_899"),value<=(g.mainData.godArmRaffleData:getRealRaffleNumById()or 0)elseif type==g.shopConst.SHOP_REWARD_GOD_ATTACK_LAYER then
+return lang("translate_900"),value<=(g.mainData.godArmCopyData:getMaxLayer()or 0)elseif type==g.shopConst.SHOP_UNIFYWORLD_MYCOUNTRYRANK then
+local rank=(g.mainData.unifyWorldData:getUnifyWorldMyCountryRank()or 0)return lang("translate_3005"),(value>=rank and rank~=0)and g.mainData.unifyWorldData:checkShopIsOpen()
+elseif type==g.shopConst.SHOP_UNIFYWORLD_MYSCORERANK then local rank=(g.mainData.unifyWorldData:getUnifyWorldMyScoreRank()or 0)
+return lang("translate_3006"),(value>=rank and rank~=0)and g.mainData.unifyWorldData:checkShopIsOpen()
+elseif type==g.shopConst.SHOP_UNIFYWORLD_MYSCORE then return lang("translate_3007"),(value<=(g.mainData.unifyWorldData:getUnifyWorldMyScore()or 0))and g.mainData.unifyWorldData:checkShopIsOpen()
+elseif type==g.shopConst.SHOP_UNIFYWORLD_MYSCORE_AND_MYSCORERANK then local rank=(g.mainData.unifyWorldData:getUnifyWorldMyScoreRank()or 0)
+return lang("translate_3050"),((value>=rank and rank~=0)and value2<=(g.mainData.unifyWorldData:getUnifyWorldMyScore()or 0))and g.mainData.unifyWorldData:checkShopIsOpen()
+elseif type==g.shopConst.SHOP_UNIFYWORLD_SHOP_OPEN then return" ",g.mainData.unifyWorldData:checkShopIsOpen()
+elseif type==g.shopConst.SHOP_FIRSTRIDE_CAMPRANK then local info=g.mainData.firstRideData:getInfo()local rank=info.my_camp_rank or 0
+return lang("translate_3005"),(value>=rank and rank~=0)and g.mainData.shopFirstRideData:checkShopIsOpen()
+elseif type==g.shopConst.SHOP_FIRSTRIDE_SELFRANK then local info=g.mainData.firstRideData:getInfo()local rank=(info.my_final_all_rank or 0)
+return lang("translate_3006"),(value>=rank and rank~=0)and g.mainData.shopFirstRideData:checkShopIsOpen()
+elseif type==g.shopConst.SHOP_FIRSTRIDE_SELFSCORE then local info=g.mainData.firstRideData:getInfo()
+return lang("translate_3007"),(value<=(info.my_final_score or 0))and g.mainData.shopFirstRideData:checkShopIsOpen()
+elseif type==g.shopConst.SHOP_FIRSTRIDE_SELFRANK_SELFSCORE then local info=g.mainData.firstRideData:getInfo()
+local rank=(info.my_final_all_rank or 0)return lang("translate_3050"),((value>=rank and rank~=0)and value2<=(info.my_final_score or 0))and g.mainData.shopFirstRideData:checkShopIsOpen()
+elseif type==g.shopConst.SHOP_FIRSTRIDE_TIME then return" ",g.mainData.shopFirstRideData:checkShopIsOpen()
+else return lang("shop_item_reward_tip8"),true end end
+function checkMoneyEnoughtToBuy(self,buyNum)local num=buyNum or 1 if self["priceType2"]and self["priceType2"]==g.priceTypeConst.ITEM then
+local itemNum=0 if g.itemFactory_TM:getItemTypeByTid(self["price2Id"])==g.itemConsts.ITEM_TYPE_ARM then
+itemNum=g.mainData_TM.bagData:getArmNumByTempId(self["price2Id"])elseif g.itemFactory_TM:getItemTypeByTid(self["price2Id"])==g.itemConsts.ITEM_TYPE_GOD_ANIMAL then
+itemNum=g.mainData_TM.bagData:getGodAnimalNumByTempId(self["price2Id"])else itemNum=g.mainData_TM.bagData:getNumByTempId(self["price2Id"])
+end if itemNum<num*self["price2"]then return false end elseif self["priceType2"]and self["priceType2"]==g.priceTypeConst.HERO then
+local heroNum=g.mainData_TM.herosData:getProgressHeroNum(self["price2Id"])if heroNum<num*self["price2"]then
+return false end end if self:hasIncreaseGold()then local totlePrice=0 for var=self.buyNum,self.buyNum+num-1 do
+totlePrice=totlePrice+self:getCurrentIncreaseGold(self.dbShopItem.increase_array,var)+self.basePrice end
+if not g.spendManager_TM:checkIsEnoughByInfo(self.priceType1,totlePrice,false)then return false end else
+for key,var in ipairs(self.dbShopItem.item_price)do if not g.spendManager_TM:checkIsEnoughByInfo(var[1],num*var[2],false)then
+return false end end end return true end
+end end,true)
 _R("game/game_TM/modules_TM/shop/components/quick/ShopQuickChooseCell",function(...) module(...,_SU"BaseListViewCell",_PS)
 BaseItemIcon=_RS"itemIcon.BaseItemIcon"
 BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"
@@ -2031,3 +1849,32 @@ elseif b==g.shopConst_TM.BTN_GAOJI then
 a._listViewAdapterEquip:resetData(a.proxy:getGoodItemsByType(g.shopConst_TM.BTN_GAOJI))
 end
 end end)
+_R("game/game_TM/modules_TM/shop/components/commonQuick/ShopCommonQuickResultCostCell",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)
+function ctor(self)super.ctor(self)self:initPanel()end
+function initPanel(self)self.panel=g.baseJsonUI:new("UI_Shop_common_shortcutBuy_show_cell")self.label_use1=self.panel:getUIByName("Label_use1")
+self.image_use_icon1=self.panel:getUIByName("Image_use_icon1")end
+function setData(self,num,path)self.label_use1:setText(num)if type(path)=="string"and path~=""then self.image_use_icon1:loadTexture(path)
+end end
+end end,true)
+_R("game/game_TM/modules_TM/shop/components/quick/ShopQuickConfirmPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)
+function ctor(self,options,data)super.ctor(self,options)self.cost=data.cost self.coin_type=data.coin_type
+self.consume=data.consume self.proxy=data.proxy self.isQuickBuyConfirm=true self:initPanel()self.chooseImg:setVisible(false)
+end function initPanel(self)self:setBlackBg()self.panel=g.baseJsonUI:new("UI_Shop_BuyTips")self:addWidget(self.panel)
+self:initComp()end function initComp(self)local textLab=self.panel:getUIByName("Label_tips1")self.chooseImg=self.panel:getUIByName("Image_choose")
+textLab:setText(lang("translate_1620"))self.bt_cancel=self.panel:getUIByName("Button_back")self.bt_cancel:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
+self.bt_use=self.panel:getUIByName("Button_use")self.bt_use:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
+self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())end
+function createTabEvent(self)local tab={}tab["Image_bg_choose"]=
+function()self:chooseHandler()end tab["Button_back"]=
+function()self:close()end tab["Button_use"]=
+function()g.shopManager_TM.isQuickBuyConfirm=self.isQuickBuyConfirm local proxy=self.proxy local coin_type=self.coin_type
+local cost=self.cost local consume=self.consume self:close()g.moduleManager.open(g.panelNameConst_TM.shopQuickResultPanel)
+proxy:quickBuy(coin_type,cost,consume)end return tab end
+function createTabSound(self)local tab={}tab["Image_bg_choose"]=65 tab["Button_back"]=2 tab["Button_use"]=2
+return tab end function chooseHandler(self)if self.isQuickBuyConfirm then self.isQuickBuyConfirm=false
+self.chooseImg:setVisible(true)else self.isQuickBuyConfirm=true self.chooseImg:setVisible(false)end end
+function getName(self)return g.panelNameConst_TM.shopQuickConfirmPanel end
+function clear(self)super.clear(self)end
+end end,true)

@@ -1,53 +1,16 @@
 module(...,seeall("ui.progressBar.BaseProgressBar"),package.seeall)
-function ctor(a,b,c)
-local d,e,f,g,h=a:_groupImgInfo(b)
-super.ctor(a,d,e,f,g,h)
-a:setDotWidget(c)
-local i=b:getParent()
-local j=b:getZOrder()
-if i then
-local k,l=b:getPosition()
-k=k-b:getSize().width/2
-l=l-b:getSize().height/2
-a:setBarWidthAndHeight(b:getSize().width,b:getSize().height)
-a:setPercent(0)
-a:setPosition(ccp(k,l))
-b:removeFromParentAndCleanup(true)
-i:addChild(a,j)
-end
-end
-function _groupImgInfo(a,b)
-local c=b:getTexture()
-local d=b:getCapInsets()
-return c,d.origin.x,d.origin.y,d.size.width,d.size.height
-end
-function _splitScale9(a,b)
-local c="x%d+y%d+w%d+h%d+"
-local d=string.match(b,c)
-if d==nil then
-Logger.showTrace("ProgressBar中的参数pathName中没有找到九宫格，pathName为"..b)
-return 1,1,1,1
-end
-d=string.gsub(d,"x","")
-d=string.gsub(d,"[%a.]","/")
-local e=a:_split(d,"/")
-return e[1],e[2],e[3],e[4]
-end
-function _split(a,b,c)
-local d={}
-local e=1
-local f=string.len(c)
-while(true)do
-local g=string.find(b,c,e)
-if(not g)then
-local h=table.getn(d)
-table.insert(d,h+1,string.sub(b,e))
-break
-end
-local i=string.sub(b,e,g-1)
-local j=table.getn(d)
-table.insert(d,j+1,i)
-e=g+f
-end
-return d
-end
+function ctor(self,barWidget,dotWidget)local path,insertX,insertY,insertWidth,insertHeight=self:_groupImgInfo(barWidget)
+super.ctor(self,path,insertX,insertY,insertWidth,insertHeight)self:setDotWidget(dotWidget)local parent=barWidget:getParent()
+local zorder=barWidget:getZOrder()if parent then local x,y=barWidget:getPosition()x=x-barWidget:getSize().width/2
+y=y-barWidget:getSize().height/2 local pType=tolua.type(parent)if pType~="Layout"and pType~="ScrollView"and pType~="ListView"and pType~="PageView"
+and parent.getAnchorPoint and parent.getContentSize then local pap=parent:getAnchorPoint()local psz=parent:getContentSize()
+x=x-psz.width*pap.x y=y-psz.height*pap.y end self:setBarWidthAndHeight(barWidget:getSize().width,barWidget:getSize().height)
+self:setPercent(0)self:setPosition(ccp(x,y))barWidget:removeFromParentAndCleanup(true)parent:addChild(self,zorder)
+end end function _groupImgInfo(self,bar)local path=bar:getTexture()local rect=bar:getCapInsets()return path,rect.origin.x,rect.origin.y,rect.size.width,rect.size.height
+end function _splitScale9(self,pathName)local pattern="x%d+y%d+w%d+h%d+"local str=string.match(pathName,pattern)
+if str==nil then Logger.showTrace("ProgressBar中的参数pathName中没有找到九宫格，pathName为"..pathName)return 1,1,1,1
+end str=string.gsub(str,"x","")str=string.gsub(str,"[%a.]","/")local tb=self:_split(str,"/")return tb[1],tb[2],tb[3],tb[4]
+end function _split(self,str,split_char)local tb={}local index=1 local splitLeng=string.len(split_char)
+while(true)do local pos=string.find(str,split_char,index)if(not pos)then local size_t=table.getn(tb)table.insert(tb,size_t+1,string.sub(str,index))
+break end local sub_str=string.sub(str,index,pos-1)local size_t=table.getn(tb)table.insert(tb,size_t+1,sub_str)
+index=pos+splitLeng end return tb end

@@ -660,12 +660,23 @@ impl HeroInstance {
         let pdef = 110 * q_mult + lv * 28 * q_mult;
         let mdef = 110 * q_mult + lv * 28 * q_mult;
         let speed = 100 + q_mult * 15 + lv * 2;
+        let lv_clamped = level.max(1);
+        let curve_id = if htid <= 36 {
+            1
+        } else {
+            gserver_data::hero_by_htid(htid)
+                .map(|h| h.exp_curve_id)
+                .unwrap_or(2)
+        };
+        let init_exp = gserver_data::exp_curve_by_id(curve_id)
+            .map(|c| c.total_exp_for_level(lv_clamped))
+            .unwrap_or(0);
         let resolved_skills = gserver_data::resolve_hero_battle_skills_with_awake(htid, awake_rank);
         Self {
             hid,
             htid,
-            level: level.max(1),
-            exp: 0,
+            level: lv_clamped,
+            exp: init_exp,
             evolve_level: 0,
             upgrade_level: 0,
             awake_rank,
@@ -1016,7 +1027,12 @@ pub struct PlayerState {
     pub title_id: u32,
     pub avatar_id: u32,
     pub quality: u32,
+    pub guild_id: u64,
     pub guild_name: String,
+    pub cross_guild_id: u64,
+    pub cross_guild_name: String,
+    pub cross_guild_level: u32,
+    pub cross_guild_icon: u32,
     pub server_id: String,
     /// Must be 14-digit `"YYYYMMDDHHMMSS"` so `UserData:parseData` & `MainProxy:ctor` never crash!
     pub server_open_time: String,
@@ -1029,6 +1045,55 @@ pub struct PlayerState {
 
 impl PlayerState {
     pub const COPPER_CAP: i64 = 2_000_000_000;
+
+    /// Recover natural `execution` (+1 per 360s up to cap) and `energy` (+1 per 900s up to cap)
+    /// to stay in sync with client timers (`UserData:initExecutionTime` / `initEnergyTime`).
+    pub fn tick_stamina_recovery(&mut self, now_ts: u64) {
+        const EXEC_INTERVAL: u64 = 360;
+        const ENERGY_INTERVAL: u64 = 900;
+
+        let exec_cap = self.execution_max.max(150);
+        if now_ts > self.execution_time && self.execution_time > 0 {
+            if self.execution < exec_cap {
+                let ticks = (now_ts - self.execution_time) / EXEC_INTERVAL;
+                if ticks > 0 {
+                    let next_exec = self
+                        .execution
+                        .saturating_add(ticks.min(u32::MAX as u64) as u32)
+                        .min(exec_cap);
+                    self.execution = next_exec;
+                    self.execution_time = if next_exec >= exec_cap {
+                        now_ts
+                    } else {
+                        self.execution_time + ticks * EXEC_INTERVAL
+                    };
+                }
+            } else {
+                self.execution_time = now_ts;
+            }
+        }
+
+        let energy_cap = self.energy_max.max(50);
+        if now_ts > self.energy_time && self.energy_time > 0 {
+            if self.energy < energy_cap {
+                let ticks = (now_ts - self.energy_time) / ENERGY_INTERVAL;
+                if ticks > 0 {
+                    let next_energy = self
+                        .energy
+                        .saturating_add(ticks.min(u32::MAX as u64) as u32)
+                        .min(energy_cap);
+                    self.energy = next_energy;
+                    self.energy_time = if next_energy >= energy_cap {
+                        now_ts
+                    } else {
+                        self.energy_time + ticks * ENERGY_INTERVAL
+                    };
+                }
+            } else {
+                self.energy_time = now_ts;
+            }
+        }
+    }
 
     /// Exact `vip.db` (`1000..=1016`) cumulative NB (`vip_exp`) thresholds for VIP `0..=16`.
     pub const VIP_RECHARGE_REQUIRE: [u64; 17] = [
@@ -1052,7 +1117,7 @@ impl PlayerState {
         if nb == 0 {
             return;
         }
-        self.gold = self.gold.saturating_add(nb as i64);
+        self.gold = self.gold.saturating_add(i64::try_from(nb).unwrap_or(i64::MAX));
         self.gold_recharge_accum_all = self.gold_recharge_accum_all.saturating_add(nb);
         self.vip_exp = self.vip_exp.saturating_add(nb);
         let computed = Self::vip_level_from_exp(self.vip_exp);
@@ -1080,10 +1145,10 @@ impl PlayerState {
             copper: 100_000,
             execution: 120,
             execution_max: 120,
-            execution_time: 1_795_500_000,
+            execution_time: 0,
             energy: 30,
             energy_max: 30,
-            energy_time: 1_795_500_000,
+            energy_time: 0,
             prestige: 0,
             arena_coin: 0,
             hero_soul: 0,
@@ -1131,7 +1196,12 @@ impl PlayerState {
             title_id: 0,
             avatar_id: utid,
             quality: 4,
+            guild_id: 0,
             guild_name: String::new(),
+            cross_guild_id: 0,
+            cross_guild_name: String::new(),
+            cross_guild_level: 1,
+            cross_guild_icon: 1,
             server_id: "game2900161".to_owned(),
             server_open_time: "20260101090000".to_owned(),
             gm_enabled: true,
@@ -1444,16 +1514,20 @@ impl PlayerState {
             1 => {
                 self.copper = self
                     .copper
-                    .saturating_add(amount as i64)
+                    .saturating_add(i64::try_from(amount).unwrap_or(i64::MAX))
                     .min(Self::COPPER_CAP);
                 ("copper", DtoValue::from(self.copper))
             }
             2 => {
-                self.gold = self.gold.saturating_add(amount as i64);
+                self.gold = self
+                    .gold
+                    .saturating_add(i64::try_from(amount).unwrap_or(i64::MAX));
                 ("gold", DtoValue::from(self.gold))
             }
             3 => {
-                self.gold_bind = self.gold_bind.saturating_add(amount as i64);
+                self.gold_bind = self
+                    .gold_bind
+                    .saturating_add(i64::try_from(amount).unwrap_or(i64::MAX));
                 ("gold_bind", DtoValue::from(self.gold_bind))
             }
             7 => {
@@ -1469,7 +1543,9 @@ impl PlayerState {
                 ("tower_coin", DtoValue::from(self.tower_num))
             }
             14 => {
-                self.execution = self.execution.saturating_add(amount as u32);
+                self.execution = self
+                    .execution
+                    .saturating_add(u32::try_from(amount).unwrap_or(u32::MAX));
                 ("execution", DtoValue::from(self.execution))
             }
             15 => {
@@ -1481,8 +1557,14 @@ impl PlayerState {
                 ("guild_point", DtoValue::from(self.clan_contri))
             }
             18 => {
-                self.energy = self.energy.saturating_add(amount as u32);
+                self.energy = self
+                    .energy
+                    .saturating_add(u32::try_from(amount).unwrap_or(u32::MAX));
                 ("energy", DtoValue::from(self.energy))
+            }
+            19 => {
+                self.boss_coin = self.boss_coin.saturating_add(amount);
+                ("boss_coin", DtoValue::from(self.boss_coin))
             }
             20 => {
                 self.awake_coin = self.awake_coin.saturating_add(amount);

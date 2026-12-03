@@ -1,209 +1,58 @@
-module(...,seeall("game.gamedata.UserData"),package.seeall)
-_isTM=true
-tm_treasure_shop_coin=nil
-function initConfig(a)
-a.levelMax=g.databaseManager_TM.currentConfigReader:currentVersionlvLimit()
-local b=g.databaseManager_TM.currentConfigReader:getConfig()
-a.currentConfig=b
-a.hero_partner_map={}
-a.hero_position_map={}
-a.hero_partner_num=0
-a.hero_position_num=0
-a.hero_partner_num_max=#b["union_open_lv"]
-a.union_open_num=b["union_open_num"]or 10
-for c,d in ipairs(b["union_open_lv"])do
-a.hero_partner_map[d[2]]=d[1]
-end
-for e,f in ipairs(b["battle_number_limit"])do
-a.hero_position_map[f[2]]=f[1]
-end
-a.hero_spirit_map={}
-if(b["spirit_open_lv"])then
-for h,i in ipairs(b["spirit_open_lv"])do
-a.hero_spirit_map[i[2]]=i[1]
-end
-end
-a.hero_yanWu_map={}
-if(b["yanwu_open_lv"])then
-for j,k in ipairs(b["yanwu_open_lv"])do
-a.hero_yanWu_map[k[2]]=k[1]
-end
-end
-a.slot2Spirit={}
-for l,m in ipairs(g.databaseManager_TM.currentConfigReader:getConfig()["spirit_equip"])do
-a.slot2Spirit[l]={}
-for n,o in ipairs(m)do
-if(o>0)then
-a.slot2Spirit[l][o]=true
-end
-end
-end
-a.hero_partner_gold={}
-if(b["union_open_gold"])then
-for p,q in ipairs(b["union_open_gold"])do
-a.hero_partner_gold[q[2]]=q[1]
-end
-end
-a.default_fashion_map={}
-for r,s in ipairs(b["default_fashion_map"])do
-a.default_fashion_map[s[1]]=s[2]
-end
-a.default_fashion_ids={}
-for t,u in ipairs(b["default_fashion_ids"])do
-a.default_fashion_ids[u]=true
-end
-a.hero_wash_open=b["hero_wash_open"]
-end
-function _setLevelLimit(a)
-local b=g.databaseManager.levelLimitReader:getConfig()
-a.hero_levelMax=a:getLevelLimit(b["hero_lv_factor"])
-a.hero_destiny_levelMax=a:getLevelLimit(b["hero_destiny_lv_factor"])
-a.reinforceMax_arm=a:getLevelLimit(b["item_enhance_lv_factor"])
-a.reinforceMax_treasure=a:getLevelLimit(b["treasure_enhance_lv_factor"])
-a.progressMax_arm=a:getLevelLimit(b["item_progress_lv_factor"])
-a.progressMax_treasure=a:getLevelLimit(b["treasure_progress_lv_factor"])
-a.progressMax_awake=a:getLevelLimit(b["jewel_progress_lv_factor"])
-if(b["spirit_enhance_lv_factor"])then
-a.reinforceMax_spirit=a:getLevelLimit(b["spirit_enhance_lv_factor"])
-end
-a.reinforceMax_pet=a:getLevelLimit(b["pet_enhance_lv_factor"])
-a.reinforceMax_fashion=a:getLevelLimit(b["fashion_enhance_lv_factor"])
-a.reinforceMax_godAnimal=a:getLevelLimit(b["godAnimal_enhance_lv_factor"])
-a.progressMax_arm_red=a:getProgressMaxArmRed(b["red_arm_progress_lv"])
-a.reinforceMax_treasure_red=b["red_treasure_enhance_lv"]
-a.progressMax_treasure_red=a:getProgressMaxArmRed(b["red_treasure_progress_lv"])
-a.progressMax_awake_red=a:getProgressMaxArmRed(b["red_jewel_progress_lv"])
-a.progressMax_godAnimal=b["godAnimal_progress_lv"]
-a.starMax_godAnimal=b["godAnimal_star_lv"]
-a.reinforceMax_brochure=a:getLevelLimit(b["brochure_enhance_lv_factor"])
-a.progressMax_brochure=b["brochure_progress_lv_factor"]
-a.counsellor_levelMax=a:getLevelLimit(b["counsellor_enhance_lv_factor"])
-a.counsellor_starMax=b["counsellor_star_lv"]
-a.counsellor_arm_levelMax=a:getLevelLimit(b["equip_enhance_lv_factor"])
-a.counsellor_arm_starMax=b["equip_star_lv"]
-end
-function delTimeMachineTreasureCoin(a,b)
-a.tm_treasure_shop_coin=a.tm_treasure_shop_coin or 0
-a.tm_treasure_shop_coin=a.tm_treasure_shop_coin-b
-end
-function getRecommendChargeById(a,b)
-if b and a.va_recharge and a.va_recharge["recommend_recharge"]then
-local c=a.va_recharge["recommend_recharge"][tostring(b)]
-local d=a.currentConfig["recharge_double_begin_time"]
-if d then
-local e=g.timeManager:getServerTime()
-local f=0
-local h=0
-for i,j in ipairs(d)do
-local k=tonumber(string.sub(j,1,4))
-local l=tonumber(string.sub(j,5,6))
-local m=tonumber(string.sub(j,7,8))
-local n=tonumber(string.sub(j,9,10))
-local o=tonumber(string.sub(j,11,12))
-local p=tonumber(string.sub(j,13,14))
-local q=g.timeUtil:getTimeByDate({year=k,month=l,day=m,hour=n,min=o,sec=p})
-if i==1 then
-h=j
-end
-if e>=q then
-f=q
-else
-break
-end
-end
-if f==0 then
-f=h
-end
-if c and tonumber(c)and tonumber(c)>0 then
-if e<f then
-return true
-else
-if tonumber(c)>=f then
-return true
-else
-return false
-end
-end
-else
-if e>f then
-return false
-else
-return c
-end
-end
-else
-return c
-end
-end
-end
-function methodName(a)
-return g.netConst_TM.CS_USER_ENTER
-end
-function parseData(a,b)
-a.pid=g.mainData.userdata.pid
-a.server_id=g.mainData.userdata.server_id
-a:initConfig()
-if b~=nil then
-for c,d in pairs(b)do
-a[c]=d
-end
-a:setLevel(a.level)
-a:setDestiny(a.destiny)
-end
-a.copper=tonumber(a.copper)
-g.mainData_TM.openSwitchData:addBindable()
-a:regScUpdateUser()
-a:initExecutionTime()
-a:initEnergyTime()
-a.dress_info=toarray(a.dress_info)
-g.mainData_TM.fashionData:init()
-a:setDressId(a.dress_id)
-a:setAttrDressId(a.attr_dress_id)
-a:regDressAddDress()
-a:setUtid(a.utid)
-g.mainData_TM.heroDressData:parseData(b["dress_hero_info"]or{})
-end
-function regDressAddDress(a)
-a.dress_new={}
-a.dress_new_fashionBook=false
-local b=function(b)
-if(a.dress_info[tonumber(b[1])])then
-g.alertSuspend:showAlert(lang("translate_49"))
-else
-a.dress_info[tonumber(b[1])]=1
-a.dress_new[tonumber(b[1])]=true
-g.mainData_TM.heroFormationData.rpNode_arm:clearState()
-g.mainData_TM.fashionData:setCalculateFlag()
-a.dress_new_fashionBook=true
-AudioEngine.playEffectByID(428)
-end
-end
-if g.network:ins().mContext["re.tmDress.addDress"]then
-g.network:ins():removePushCallback("re.tmDress.addDress")
-end
-g.network:ins():regPushCallback("re.tmDress.addDress",b)
-end
-function regScUpdateUser(a)
-local b=function(b)a:onUpdateUser(b)end
-if g.network:ins().mContext[g.netConst_TM.SC_USER_UPDATEUSER]then
-g.network:ins():removePushCallback(g.netConst_TM.SC_USER_UPDATEUSER)
-end
-g.network:ins():regPushCallback(g.netConst_TM.SC_USER_UPDATEUSER,b,true)
-end
-function onUpdateUser(a,b)
-if b~=nil then
-local c=b["gold_recharge_accum_all"]
-local d
-if c then
-d=a["gold_recharge_accum_all"]
-sendNotification(g.noteConst_TM.USER_DATA_RECHARGE,{old=d,add=c-d})
-end
-for e,f in pairs(b)do
-a[e]=f
-end
-if b["energy_time"]then
-a:initExecutionTime()
-end
-end
-sendNotification(g.noteConst_TM.USER_DATA_CHANGE)
+module(...,seeall("game.gamedata.UserData"),package.seeall)_isTM=true tm_treasure_shop_coin=nil
+function initConfig(self)self.levelMax=g.databaseManager_TM.currentConfigReader:currentVersionlvLimit()
+local config=g.databaseManager_TM.currentConfigReader:getConfig()self.currentConfig=config self.hero_partner_map={}
+self.hero_position_map={}self.hero_partner_num=0 self.hero_position_num=0 self.hero_partner_num_max=#config["union_open_lv"]
+self.union_open_num=config["union_open_num"]or 10 for _,v in ipairs(config["union_open_lv"])do self.hero_partner_map[v[2]]=v[1]
+end for _,v in ipairs(config["battle_number_limit"])do self.hero_position_map[v[2]]=v[1]end self.hero_spirit_map={}
+if(config["spirit_open_lv"])then for _,v in ipairs(config["spirit_open_lv"])do self.hero_spirit_map[v[2]]=v[1]
+end end self.hero_yanWu_map={}if(config["yanwu_open_lv"])then for _,v in ipairs(config["yanwu_open_lv"])do
+self.hero_yanWu_map[v[2]]=v[1]end end self.slot2Spirit={}for index,type_list in ipairs(g.databaseManager_TM.currentConfigReader:getConfig()["spirit_equip"])do
+self.slot2Spirit[index]={}for _,type in ipairs(type_list)do if(type>0)then self.slot2Spirit[index][type]=true
+end end end self.hero_partner_gold={}if(config["union_open_gold"])then for _,v in ipairs(config["union_open_gold"])do
+self.hero_partner_gold[v[2]]=v[1]end end self.default_fashion_map={}for _,v in ipairs(config["default_fashion_map"])do
+self.default_fashion_map[v[1]]=v[2]end self.default_fashion_ids={}for _,id in ipairs(config["default_fashion_ids"])do
+self.default_fashion_ids[id]=true end self.hero_wash_open=config["hero_wash_open"]end
+function _setLevelLimit(self)local config=g.databaseManager.levelLimitReader:getConfig()self.hero_levelMax=self:getLevelLimit(config["hero_lv_factor"])
+self.hero_destiny_levelMax=self:getLevelLimit(config["hero_destiny_lv_factor"])self.reinforceMax_arm=self:getLevelLimit(config["item_enhance_lv_factor"])
+self.reinforceMax_treasure=self:getLevelLimit(config["treasure_enhance_lv_factor"])self.progressMax_arm=self:getLevelLimit(config["item_progress_lv_factor"])
+self.progressMax_treasure=self:getLevelLimit(config["treasure_progress_lv_factor"])self.progressMax_awake=self:getLevelLimit(config["jewel_progress_lv_factor"])
+if(config["spirit_enhance_lv_factor"])then self.reinforceMax_spirit=self:getLevelLimit(config["spirit_enhance_lv_factor"])
+end self.reinforceMax_pet=self:getLevelLimit(config["pet_enhance_lv_factor"])self.reinforceMax_fashion=self:getLevelLimit(config["fashion_enhance_lv_factor"])
+self.reinforceMax_godAnimal=self:getLevelLimit(config["godAnimal_enhance_lv_factor"])self.progressMax_arm_red=self:getProgressMaxArmRed(config["red_arm_progress_lv"])
+self.reinforceMax_treasure_red=config["red_treasure_enhance_lv"]self.progressMax_treasure_red=self:getProgressMaxArmRed(config["red_treasure_progress_lv"])
+self.progressMax_awake_red=self:getProgressMaxArmRed(config["red_jewel_progress_lv"])self.progressMax_godAnimal=config["godAnimal_progress_lv"]
+self.starMax_godAnimal=config["godAnimal_star_lv"]self.reinforceMax_brochure=self:getLevelLimit(config["brochure_enhance_lv_factor"])
+self.progressMax_brochure=config["brochure_progress_lv_factor"]self.counsellor_levelMax=self:getLevelLimit(config["counsellor_enhance_lv_factor"])
+self.counsellor_starMax=config["counsellor_star_lv"]self.counsellor_arm_levelMax=self:getLevelLimit(config["equip_enhance_lv_factor"])
+self.counsellor_arm_starMax=config["equip_star_lv"]end
+function delTimeMachineTreasureCoin(self,num)self.tm_treasure_shop_coin=self.tm_treasure_shop_coin or 0
+self.tm_treasure_shop_coin=self.tm_treasure_shop_coin-num end
+function getRecommendChargeById(self,id)if id and self.va_recharge and self.va_recharge["recommend_recharge"]then
+local value=self.va_recharge["recommend_recharge"][tostring(id)]local recharge_double_begin_time=self.currentConfig["recharge_double_begin_time"]
+if recharge_double_begin_time then local cur_time=g.timeManager:getServerTime()local cur_reset_time=0
+local first_time=0 for _,time in ipairs(recharge_double_begin_time)do local year=tonumber(string.sub(time,1,4))
+local mon=tonumber(string.sub(time,5,6))local day=tonumber(string.sub(time,7,8))local hour=tonumber(string.sub(time,9,10))
+local min=tonumber(string.sub(time,11,12))local sec=tonumber(string.sub(time,13,14))local reset_time=g.timeUtil:getTimeByDate({year=year,month=mon,day=day,hour=hour,min=min,sec=sec})
+if _==1 then first_time=time end if cur_time>=reset_time then cur_reset_time=reset_time else break end
+end if cur_reset_time==0 then cur_reset_time=first_time end if value and tonumber(value)and tonumber(value)>0 then
+if cur_time<cur_reset_time then return true else if tonumber(value)>=cur_reset_time then return true else
+return false end end else if cur_time>cur_reset_time then return false else return value end end else
+return value end end end function methodName(self)return g.netConst_TM.CS_USER_ENTER end
+function parseData(self,data)self.pid=g.mainData.userdata.pid self.server_id=g.mainData.userdata.server_id
+self:initConfig()if data~=nil then for k,v in pairs(data)do self[k]=v end self:setLevel(self.level)self:setDestiny(self.destiny)
+end self.copper=tonumber(self.copper)g.mainData_TM.openSwitchData:addBindable()self:regScUpdateUser()self:initExecutionTime()
+self:initEnergyTime()self.dress_info=toarray(self.dress_info)g.mainData_TM.fashionData:init()self:setDressId(self.dress_id)
+self:setAttrDressId(self.attr_dress_id)self:regDressAddDress()self:setUtid(self.utid)g.mainData_TM.heroDressData:parseData(data["dress_hero_info"]or{})
+end function regDressAddDress(self)self.dress_new={}self.dress_new_fashionBook=false local fun=function(ret)
+if(self.dress_info[tonumber(ret[1])])then g.alertSuspend:showAlert(lang("translate_49"))else self.dress_info[tonumber(ret[1])]=1
+self.dress_new[tonumber(ret[1])]=true g.mainData_TM.heroFormationData.rpNode_arm:clearState()g.mainData_TM.fashionData:setCalculateFlag()
+self.dress_new_fashionBook=true AudioEngine.playEffectByID(428)end end if g.network:ins().mContext["re.tmDress.addDress"]then
+g.network:ins():removePushCallback("re.tmDress.addDress")end g.network:ins():regPushCallback("re.tmDress.addDress",fun)
+end function regScUpdateUser(self)local fun=function(ret)self:onUpdateUser(ret)end if g.network:ins().mContext[g.netConst_TM.SC_USER_UPDATEUSER]then
+g.network:ins():removePushCallback(g.netConst_TM.SC_USER_UPDATEUSER)end g.network:ins():regPushCallback(g.netConst_TM.SC_USER_UPDATEUSER,fun,true)
+end function onUpdateUser(self,ret)if ret~=nil then local newRecharge=ret["gold_recharge_accum_all"]local oldRecharge
+if newRecharge then oldRecharge=self["gold_recharge_accum_all"]sendNotification(g.noteConst_TM.USER_DATA_RECHARGE,{old=oldRecharge,add=newRecharge-oldRecharge})
+end for k,v in pairs(ret)do if k=="fc"then elseif k=="fight_force_max"then local curMax=tonumber(self.fight_force_max)or 0
+local newMax=tonumber(v)or 0 if newMax>curMax then self.fight_force_max=newMax end else self[k]=v end end
+if ret["energy_time"]then self:initExecutionTime()end end sendNotification(g.noteConst_TM.USER_DATA_CHANGE)
 end

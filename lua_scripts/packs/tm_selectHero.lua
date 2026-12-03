@@ -146,105 +146,39 @@ _B(_M,"addArmature",2,"clearArmatureRes",2556,"newHero",7463,"removeHeroView",51
 function startMove_RotateList(a)a.isMove=true end
 function moveEnd_RotateList(a)a.isMove=false end
 _B(_M,"stopEffectSound",2225,"dispose",224) end)
-_R("game/game_TM/modules_TM/selectHero/SelectHeroPanel",function(...) module(...,_SU"BasePanel",_PS)
-SelectHeroProxy=_RT"selectHero.SelectHeroProxy"
-BaseRotateList=_RU"rotateList.BaseRotateList"
-selectHeroItem=_RT"selectHero.SelectHeroItem"
-LinkTargetTypeConst=_RC"LinkTargetTypeConst"
-function ctor(a,b)
-super.ctor(a,b)
-a.proxy=SelectHeroProxy:ins()
-a.heroTable={}
-a.selectedIndex=1
-a.dbdata=g.festivalManager:getDb(g.festivalConst.ACTIVITY_TIME_MACHINE):getRowById(1)
-a:dataReady()
-end
-function dataReady(a)
-a.uname=nil
-a.panel=g.baseJsonUI:new("UI_timeMachine_selectHero")
-a:addWidget(a.panel)
-a.Button_left=a.panel:getUIByName("Button_left")
-a.Button_right=a.panel:getUIByName("Button_right")
-a.Panel_lh=a.panel:getUIByName("Panel_lh")
-a.panel:addEvent(a:createHeadEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-a:initRotateList()
-end
-function createTabSound(a)
-local b={}
-b["Button_left"]=g.soundConst.SOUND_CREATEUSER_GENDER
-b["Button_right"]=g.soundConst.SOUND_CREATEUSER_GENDER
-b["Button_select"]=g.soundConst.SOUND_LOGIN_LOGIN
-b["Button_exit"]=g.soundConst.SOUND_LOGIN_LOGIN
-return b
-end
-function createHeadEvent(a)
-local b={}
-b["Button_left"]=function()a:clickHero1()end
-b["Button_right"]=function()a:clickHero2()end
-b["Button_exit"]=function()a:close()end
-b["Button_select"]=function()
-a:selectHero()
-end
-return b
-end
-function selectHero(a)
-local b=function()
-g.linkTargetManager:linkById(260)
-a:close()
-end
-a.selectedIndex=a._listItemAdapter:getSelectedIndex()
-local c=a.dbdata["Choose_hero"][a.selectedIndex]
-a.proxy:createUser(c,b)
-end
-function clickHero1(a)
-a.selectedIndex=a.selectedIndex+1
-if a.selectedIndex>4 then
-a.selectedIndex=1
-end
-local b=function()print("结束",a.selectedIndex)end
-a._listItemAdapter:jumpToIndex(a.selectedIndex,b)
-end
-function clickHero2(a)
-a.selectedIndex=a.selectedIndex-1
-if a.selectedIndex<1 then
-a.selectedIndex=4
-end
-local b=function()print("结束",a.selectedIndex)end
-a._listItemAdapter:jumpToIndex(a.selectedIndex,b)
-end
-function initRotateList(a)
-local b=4
-a._listItemAdapter=BaseRotateList:new(a:getTouchPriority()-100,{200,120,500,500})
-a._listItemAdapter:setPerspective(35)
-a.Panel_lh:addChild(a._listItemAdapter)
-local c={568,220}
-a._listItemAdapter:setPosition(ccp(c[1],c[2]))
-local d={0.25,1.1}
-a._listItemAdapter:setScrollingScale(d[1],d[2])
-a._listItemAdapter:setScrollingReSpeed(10)
-a._listItemAdapter:setScrollingMoveMultipleAngle(true)
-a._listItemAdapter:setIsCirculation(true)
-a._listItemAdapter:setVisibleAngle(0,0,180,180)
-local e={0.7,1}
-a._listItemAdapter:setMinAndMaxAlpha(e[1],e[2])
-a._listItemAdapter:regCb(a._moveCb,a,a._moveEndCb,a)
-local f={400,95}
-a._listItemAdapter:regUI(selectHeroItem,360/b,f[1],f[2])
-a:initAllHeroInfo()
-end
-function initAllHeroInfo(a)
-local b=4
-local c=a.dbdata["Choose_hero"]
-for d=1,b do
-local e=g.databaseManager_TM.heroReader:getInfoById(c[d])
-local f={index=c[d],heroInfo=e}
-a.heroTable[d]=f
-end
-a._listItemAdapter:resetData(a.heroTable)
-a._listItemAdapter:jumpToIndex(a.selectedIndex or 3)
-end
-function getName(a)return g.panelNameConst_TM.selectHeroPanel end end)
+_R("game/game_TM/modules_TM/selectHero/SelectHeroPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)local TMContext=require("core.TMContext")SelectHeroProxy=require("game.game_TM.modules_TM.selectHero.SelectHeroProxy")
+BaseRotateList=require("ui.rotateList.BaseRotateList")selectHeroItem=require("game.game_TM.modules_TM.selectHero.SelectHeroItem")
+LinkTargetTypeConst=require("game.consts.LinkTargetTypeConst")
+function ctor(self,options)super.ctor(self,options)self.proxy=SelectHeroProxy:ins()self.heroTable={}self.selectedIndex=1
+self.dbdata=g.festivalManager:getDb(g.festivalConst.ACTIVITY_TIME_MACHINE):getRowById(1)self:dataReady()
+end function dataReady(self)self.uname=nil self.panel=g.baseJsonUI:new("UI_timeMachine_selectHero")self:addWidget(self.panel)
+self.Button_left=self.panel:getUIByName("Button_left")self.Button_right=self.panel:getUIByName("Button_right")
+self.Panel_lh=self.panel:getUIByName("Panel_lh")self.panel:addEvent(self:createHeadEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())
+self:initRotateList()end function createTabSound(self)local tab={}tab["Button_left"]=g.soundConst.SOUND_CREATEUSER_GENDER
+tab["Button_right"]=g.soundConst.SOUND_CREATEUSER_GENDER tab["Button_select"]=g.soundConst.SOUND_LOGIN_LOGIN
+tab["Button_exit"]=g.soundConst.SOUND_LOGIN_LOGIN return tab end
+function createHeadEvent(self)local tab={}tab["Button_left"]=function()self:clickHero1()end tab["Button_right"]=function()self:clickHero2()end
+tab["Button_exit"]=function()TMContext.exit()self:close()end tab["Button_select"]=function()self:selectHero()
+end return tab end function selectHero(self)local cbFun=function()g.linkTargetManager:linkById(260)self:close()
+end self.selectedIndex=self._listItemAdapter:getSelectedIndex()local htid=self.dbdata["Choose_hero"][self.selectedIndex]
+self.proxy:createUser(htid,cbFun)end
+function clickHero1(self)self.selectedIndex=self.selectedIndex+1 if self.selectedIndex>4 then self.selectedIndex=1
+end local scrollToIndexEndCb=function()print("结束",self.selectedIndex)end self._listItemAdapter:jumpToIndex(self.selectedIndex,scrollToIndexEndCb)
+end function clickHero2(self)self.selectedIndex=self.selectedIndex-1 if self.selectedIndex<1 then self.selectedIndex=4
+end local scrollToIndexEndCb=function()print("结束",self.selectedIndex)end self._listItemAdapter:jumpToIndex(self.selectedIndex,scrollToIndexEndCb)
+end function initRotateList(self)local leng=4 self._listItemAdapter=BaseRotateList:new(self:getTouchPriority()-100,{200,120,500,500})
+self._listItemAdapter:setPerspective(35)self.Panel_lh:addChild(self._listItemAdapter)local round={568,220}
+self._listItemAdapter:setPosition(ccp(round[1],round[2]))local scale={0.25,1.1}self._listItemAdapter:setScrollingScale(scale[1],scale[2])
+self._listItemAdapter:setScrollingReSpeed(10)self._listItemAdapter:setScrollingMoveMultipleAngle(true)
+self._listItemAdapter:setIsCirculation(true)self._listItemAdapter:setVisibleAngle(0,0,180,180)local touming={0.7,1}
+self._listItemAdapter:setMinAndMaxAlpha(touming[1],touming[2])self._listItemAdapter:regCb(self._moveCb,self,self._moveEndCb,self)
+local round_leng={400,95}self._listItemAdapter:regUI(selectHeroItem,360/leng,round_leng[1],round_leng[2])
+self:initAllHeroInfo()end function initAllHeroInfo(self)local len=4 local sort=self.dbdata["Choose_hero"]
+for i=1,len do local heroInfo=g.databaseManager_TM.heroReader:getInfoById(sort[i])local data={index=sort[i],heroInfo=heroInfo}
+self.heroTable[i]=data end self._listItemAdapter:resetData(self.heroTable)self._listItemAdapter:jumpToIndex(self.selectedIndex or 3)
+end function getName(self)return g.panelNameConst_TM.selectHeroPanel end
+end end,true)
 _R("game/game_TM/modules_TM/selectHero/SelectHeroProxy",function(...) module(...,_SC"BaseProxy",_PS)_ins=nil
 _B(_M,"ins",951)
 function ctor(a)a.selectedIndex=nil end

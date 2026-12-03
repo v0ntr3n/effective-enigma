@@ -434,27 +434,17 @@ function getDBNameConfig(a)return{databaseName="passCity",tableName="pass_city"}
 _B(_M,"getInfoById",1351)
 function getTotalPointsNum(a)local b=a:getAllIds()return#b end
 function getStartPointById(a,b)local c=a:getInfoById(b)return c.start_id end end)
-_R("game/dbReader/PictureOffsetReader",function(...) module(...,seeall("game.dbReader.BaseDBReader"),_PS)
-_B(_M,"isCacheData",8)
-function getPictureInfoById(a,b)
-local c=a:getRowById(b)
-local d=string.format("%s%s%s",g.resPathConst.GameImage,c.pic_id,g.fileTypeConst.PNG)
-local e=c.pic_flip
-local f=c.pic_offset
-if f[1]==nil or f[2]==nil then
-Logger.showFatal("picture_offset表配置错误，pic_offset没有填对, id："..b)
-end
-local h=c.scale
-if#h==0 then
-h={1,1}
-end
-local i=c.centre_offset
-if#i==0 then
-i=nil
-end
-return{id=b,url=d,flip=e,x=f[1],y=f[2],scaleX=h[1],scaleY=h[2],anchorOffset=i}
-end
-function getDBNameConfig(a)return{databaseName="picture_offset",tableName="picture_offset"}end end)
+_R("game/dbReader/PictureOffsetReader",function()return function(...)
+module(...,seeall("game.dbReader.BaseDBReader"),package.seeall)
+function isCacheData(self)return true end
+function getPictureInfoById(self,id)if not id or tonumber(id)==0 then return nil end local dbTable=self:getRowById(id)
+if not dbTable then return nil end local url=string.format("%s%s%s",g.resPathConst.GameImage,dbTable.pic_id,g.fileTypeConst.PNG)
+local flip=dbTable.pic_flip local offset=dbTable.pic_offset if offset[1]==nil or offset[2]==nil then
+Logger.showFatal("picture_offset表配置错误，pic_offset没有填对, id："..id)end local scale=dbTable.scale if#scale==0 then
+scale={1,1}end local anchorOffset=dbTable.centre_offset if#anchorOffset==0 then anchorOffset=nil end
+return{id=id,url=url,flip=flip,x=offset[1],y=offset[2],scaleX=scale[1],scaleY=scale[2],anchorOffset=anchorOffset}
+end function getDBNameConfig(self)return{databaseName="picture_offset",tableName="picture_offset"}end
+end end,true)
 _R("game/dbReader/PlayerTitleReader",function(...) module(...,seeall("game.dbReader.BaseDBReader"),_PS)
 _B(_M,"isCacheData",8)
 function getDBNameConfig(a)return{databaseName="player_title",tableName="player_title"}end
@@ -793,14 +783,12 @@ Logger.showFatal("钻石商店没有此物品 id为%s",b)
 end
 end
 function getDBNameConfig(a)return{databaseName="shop",tableName="gold_ware"}end end)
-_R("game/dbReader/SingletonConfigBaseReader",function(...) module(...,seeall("game.dbReader.BaseDBReader"),_PS)
-function getConfig(a)
-if a._config==nil then
-a._config=a:getRowById(1)
+_R("game/dbReader/SingletonConfigBaseReader",function()return function(...)
+module(...,seeall("game.dbReader.BaseDBReader"),package.seeall)
+function getConfig(self)if self._config==nil then self._config=self:getRowById(1)end return self._config
+end function _getDbByKeyImpl(self,name)local config=self:getConfig()return config and config[name]or nil
 end
-return a._config
-end
-function _getDbByKeyImpl(a,b)local c=a:getConfig()return c[b]end end)
+end end,true)
 _R("game/dbReader/SkillReader",function(...) module(...,seeall("game.dbReader.BaseDBReader"),_PS)
 _B(_M,"getRecord",764)
 function getDBNameConfig(a)return{databaseName="skill",tableName="skill"}end
@@ -2606,11 +2594,13 @@ _B(_M,"getCopyInfoById",5330)
 function getDBNameConfig(a)
 return{databaseName="timeMachine_copy",tableName="timeMachine_strongh"}
 end end)
-_R("game/game_TM/dbReader_TM/CopyStarConditionReader",function(...) module(...,seeall("game.dbReader.BaseDBReader"),_PS)
-_B(_M,"getConditionDesById",1606,"getConditionInfoById",4886,"isCacheData",8)
-function getDBNameConfig(a)
-return{databaseName="timeMachine_copy_small",tableName="timeMachine_get_star"}
-end end)
+_R("game/game_TM/dbReader_TM/CopyStarConditionReader",function()return function(...)
+module(...,seeall("game.dbReader.BaseDBReader"),package.seeall)
+function getConditionDesById(self,id)local t=self:getRowById(id)return t.des end
+function getConditionInfoById(self,id)local t=self:getRowById(id)return{id=t.id,type=t.type,data1=t.data_1,data2=t.data_2,rewardTips=t.reward_word}
+end function isCacheData(self)return true end
+function getDBNameConfig(self)return{databaseName="copy_small",tableName="get_star"}end
+end end,true)
 _R("game/game_TM/dbReader_TM/CurrentConfigReader",function(...) module(...,seeall("game.dbReader.CurrentConfigReader"),_PS)
 function getDBNameConfig(a)
 return{databaseName="timeMachine_current_config",tableName="timeMachine_current_config"}

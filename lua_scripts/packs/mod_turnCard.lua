@@ -1,191 +1,69 @@
 local _P=require("packs.init") local _R=_P.r local _B=_P.b local _PS=package.seeall local _SU=_P.su local _SC=_P.sc local _RM=_P.rm local _RS=_P.rs
-_R("game/modules/turnCard/TurnCardPanel",function(...) module(...,_SU"BasePanel",_PS)
-ARM_PATH="turnCard/"
-TURNCARD_UP_ARM="fanpaiTX_up"
-TURNCARD_DOWN_ARM="fanpaiTX_down"
-TURNCARD_DOWN_CIRCLE_ARM="fanpaiTX_down_xunhuan"
-CARDCONST={x=266,y=330,xdiff=293,w=190,h=262}
-ICONCONST={x=0,y=38,w=80,h=80}
-TurnCardProxy=_RM("turnCard.TurnCardProxy"):ins()
-TemplateItem=_RS"item.TemplateItem"
-FrameRate=60
-function ctor(a,b,c)
-super.ctor(a,b)
-a.initData=c
-print(g.util:tableToString(c))
-a:initPanel()
-end
-function initPanel(a)
-a:loadRes()
-a.panel=g.baseJsonUI:new("UI_turnCard_main")
-a:addWidget(a.panel)
-a:initComp()
-end
-function initComp(a)
-a.lChooseLab=a.panel:getUIByName("Label_lChoose")
-a.itemNameLab=a.panel:getUIByName("Label_itemName")
-a.continuePan=a.panel:getUIByName("Panel_continue")
-a.bgPnl=a.panel:getUIByName("Panel_bg")
-a.continuePan:setVisible(false)
-g.util.addLabelStrokeHex(a.itemNameLab,"000000",1)
-a.cards={{},{},{}}
-for b=1,3 do
-a.cards[b].card=g.baseJsonUI:new("UI_turnCard_card")
-a.cards[b].cardImg=a.cards[b].card:getUIByName("Image_card")
-a.cards[b].cardBackPnl=a.cards[b].card:getUIByName("Panel_cardBack")
-a.cards[b].nameBg=a.cards[b].card:getUIByName("Image_nameBg")
-a.cards[b].cardItemInfo=a.cards[b].card:getUIByName("Label_info")
-a.cards[b].nameBg:setVisible(false)
-g.util.addLabelStrokeHex(a.cards[b].cardItemInfo,"000000",1)
-a.panel:addChild(a.cards[b].card)
-a.cards[b].card:setPosition(ccp(CARDCONST.x-CARDCONST.w/2+(b-1)*CARDCONST.xdiff,CARDCONST.y-CARDCONST.h/2))
-a.cards[b].card:addTouchEventListener(
-function(c,d)
-a:cardTouchHandler(c,d,b)
-end
-)
-end
-TurnCardProxy.gainState=false
-a.bgPnl:addTouchEventListener(
-function(a,b)
-end
-)
-end
-function cardTouchHandler(a,b,c,d)
-if c==TOUCH_EVENT_ENDED then
-for e=1,3 do
-a.cards[e].card:setTouchEnabled(false)
-end
-a.cardOrder=1
-a:turnCard(d,true)
-local f=CCArray:create()
-local h,i
-i=CCDelayTime:create(60/FrameRate)
-f:addObject(i)
-h=function()
-for b=1,3 do
-if b~=d then
-a:turnCard(b)
-end
-end
-end
-i=CCCallFunc:create(h)
-f:addObject(i)
-i=CCDelayTime:create(30/FrameRate)
-f:addObject(i)
-h=function()
-AudioEngine.playEffectByID(g.soundConst.SOUND_TURN_CARD_SHOW_INFO)
-a.lChooseLab:setVisible(false)
-a.continuePan:setVisible(true)
-a.bgPnl:addTouchEventListener(
-function(b,c)
-if c==TOUCH_EVENT_ENDED then
-g.guideManager:register(a)
-a.initData.cb()
-end
-end
-)
-end
-i=CCCallFunc:create(h)
-f:addObject(i)
-a:runAction(CCSequence:create(f))
-end
-end
-function turnCard(a,b,c)
-AudioEngine.playEffectByID(g.soundConst.SOUND_TURN_CARD)
-local d=CCArray:create()
-local e,f
-f=CCOrbitCamera:create(15/FrameRate,1,0,0,90,0,0)
-d:addObject(f)
-e=function()
-if c then
-AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)
-a:addCardUpArm(b)
-a:addCardDownArm(b)
-end
-a.cards[b].cardImg:loadTexture(g.resPathConst.UI_TURNCARD.."turnCard_front.png")
-local d=a.initData.draw
-if a.cardOrder==1 then
-a:addItem(d.real,b)
-a.itemNameLab:setText(a.t_itemName)
-a.itemNameLab:setColor(a.t_itemColor)
-elseif a.cardOrder==2 then
-a:addItem(d.show1,b)
-else
-a:addItem(d.show2,b)
-end
-a.cardOrder=a.cardOrder+1
-end
-f=CCCallFunc:create(e)
-d:addObject(f)
-f=CCOrbitCamera:create(15/FrameRate,1,0,-90,90,0,0)
-d:addObject(f)
-if c then
-e=function()
-a:addCardDownCircleArm(b)
-end
-f=CCCallFunc:create(e)
-d:addObject(f)
-end
-a.cards[b].cardBackPnl:runAction(CCSequence:create(d))
-end
-function addItem(a,b,c)
-local d,e,f
-local h=g.util:parseDropsToTable(b)[1]
-a.cards[c].icon=g.priceIconFactory:createIconByTable(h,g.priceTypeConst.TYPE_5,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true)
-a.t_itemName=g.priceIconFactory:getNameByTable(h)
-local i=g.priceIconFactory:getPriceQualityByTypeAndID(h[1],h[2])
-a.t_itemColor=ccc3(g.qualityColourConst.getColourByQualityId(i))
-a.cards[c].cardImg:addChild(a.cards[c].icon)
-a.cards[c].icon:setAnchorPoint(ccp(0.5,0.5))
-a.cards[c].icon:setPosition(ccp(ICONCONST.x,ICONCONST.y))
-a.cards[c].nameBg:setVisible(true)
-a.cards[c].cardItemInfo:setText(a.t_itemName)
-a.cards[c].cardItemInfo:setColor(a.t_itemColor)
-end
-function addCardUpArm(a,b)
-a.cards[b].cardUpArm=CCArmature:create(TURNCARD_UP_ARM)
-local c=a.cards[b].cardUpArm:getAnimation()
-c:setMovementEventCallFunc(
-function(c,d)
-if tonumber(d)==1 then
-a.cards[b].cardUpArm:removeFromParentAndCleanup(true)
-end
-end
-)
-c:play(TURNCARD_UP_ARM)
-a.cards[b].cardImg:addNode(a.cards[b].cardUpArm)
-a.cards[b].cardUpArm:setPosition(ccp(0,0))
-end
-function addCardDownArm(a,b)
-a.cards[b].cardDownArm=CCArmature:create(TURNCARD_DOWN_ARM)
-local c=a.cards[b].cardDownArm:getAnimation()
-c:setMovementEventCallFunc(
-function(c,d)
-if tonumber(d)==1 then
-a.cards[b].cardDownArm:removeFromParentAndCleanup(true)
-end
-end
-)
-c:play(TURNCARD_DOWN_ARM)
-a.cards[b].cardBackPnl:addNode(a.cards[b].cardDownArm)
-a.cards[b].cardDownArm:setPosition(ccp(0,0))
-end
-function addCardDownCircleArm(a,b)
-a.cards[b].cardDownCircleArm=CCArmature:create(TURNCARD_DOWN_CIRCLE_ARM)
-local c=a.cards[b].cardDownCircleArm:getAnimation()
-c:play(TURNCARD_DOWN_CIRCLE_ARM)
-a.cards[b].cardBackPnl:addNode(a.cards[b].cardDownCircleArm)
-a.cards[b].cardDownCircleArm:setPosition(ccp(0,0))
-end
-_B(_M,"loadRes",5303,"removeRes",5305)
-function getName(a)return g.panelNameConst.turnCardPanel end
-function clear(a)
-a:removeRes()
-g.guideManager:unregister(a)
-super.clear(a)
-end
-function getGuideName(a)return"TurnCardPanel"end
-_B(_M,"guideProcess",1592,"guideClear",2226) end)
+_R("game/modules/turnCard/TurnCardPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)ARM_PATH="turnCard/"TURNCARD_UP_ARM="fanpaiTX_up"
+TURNCARD_DOWN_ARM="fanpaiTX_down"TURNCARD_DOWN_CIRCLE_ARM="fanpaiTX_down_xunhuan"CARDCONST={x=266,y=330,xdiff=293,w=190,h=262}
+ICONCONST={x=0,y=38,w=80,h=80}TurnCardProxy=require("game.modules.turnCard.TurnCardProxy"):ins()
+TemplateItem=require("game.struct.item.TemplateItem")FrameRate=60
+function ctor(self,options,data)super.ctor(self,options)self.initData=data print(g.util:tableToString(data))
+self:initPanel()end function initPanel(self)self:loadRes()self.panel=g.baseJsonUI:new("UI_turnCard_main")
+self:addWidget(self.panel)self:initComp()end
+function initComp(self)self.lChooseLab=self.panel:getUIByName("Label_lChoose")self.itemNameLab=self.panel:getUIByName("Label_itemName")
+self.continuePan=self.panel:getUIByName("Panel_continue")self.bgPnl=self.panel:getUIByName("Panel_bg")
+self.continuePan:setVisible(false)g.util.addLabelStrokeHex(self.itemNameLab,"000000",1)self.cards={{},{},{}}
+for i=1,3 do self.cards[i].card=g.baseJsonUI:new("UI_turnCard_card")self.cards[i].cardImg=self.cards[i].card:getUIByName("Image_card")
+self.cards[i].cardBackPnl=self.cards[i].card:getUIByName("Panel_cardBack")self.cards[i].nameBg=self.cards[i].card:getUIByName("Image_nameBg")
+self.cards[i].cardItemInfo=self.cards[i].card:getUIByName("Label_info")self.cards[i].nameBg:setVisible(false)
+g.util.addLabelStrokeHex(self.cards[i].cardItemInfo,"000000",1)self.panel:addChild(self.cards[i].card)
+self.cards[i].card:setPosition(ccp(CARDCONST.x-CARDCONST.w/2+(i-1)*CARDCONST.xdiff,CARDCONST.y-CARDCONST.h/2))
+self.cards[i].card:addTouchEventListener(
+function(sender,eventType)self:cardTouchHandler(sender,eventType,i)end)end TurnCardProxy.gainState=false
+self.bgPnl:addTouchEventListener(
+function(sender,eventType)end)end
+function cardTouchHandler(self,sender,eventType,cardId)if eventType==TOUCH_EVENT_ENDED then for i=1,3 do
+self.cards[i].card:setTouchEnabled(false)end self.cardOrder=1 self:turnCard(cardId,true)local arr=CCArray:create()
+local MotionFunc,t_motion t_motion=CCDelayTime:create(60/FrameRate)arr:addObject(t_motion)MotionFunc=function()
+for j=1,3 do if j~=cardId then self:turnCard(j)end end end t_motion=CCCallFunc:create(MotionFunc)arr:addObject(t_motion)
+t_motion=CCDelayTime:create(30/FrameRate)arr:addObject(t_motion)MotionFunc=function()AudioEngine.playEffectByID(g.soundConst.SOUND_TURN_CARD_SHOW_INFO)
+self.lChooseLab:setVisible(false)self.continuePan:setVisible(true)self.bgPnl:addTouchEventListener(
+function(sender,eventType)if eventType==TOUCH_EVENT_ENDED then g.guideManager:register(self)self.initData.cb()
+end end)end t_motion=CCCallFunc:create(MotionFunc)arr:addObject(t_motion)self:runAction(CCSequence:create(arr))
+end end function turnCard(self,cardId,showTX)AudioEngine.playEffectByID(g.soundConst.SOUND_TURN_CARD)
+local arr=CCArray:create()local MotionFunc,t_motion t_motion=CCOrbitCamera:create(15/FrameRate,1,0,0,90,0,0)
+arr:addObject(t_motion)MotionFunc=function()if showTX then AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)
+self:addCardUpArm(cardId)self:addCardDownArm(cardId)end self.cards[cardId].cardImg:loadTexture(g.resPathConst.UI_TURNCARD.."turnCard_front.png")
+local data=self.initData.draw if self.cardOrder==1 then self:addItem(data.real,cardId)self.itemNameLab:setText(self.t_itemName)
+self.itemNameLab:setColor(self.t_itemColor)elseif self.cardOrder==2 then self:addItem(data.show1,cardId)
+else self:addItem(data.show2,cardId)end self.cardOrder=self.cardOrder+1 end t_motion=CCCallFunc:create(MotionFunc)
+arr:addObject(t_motion)t_motion=CCOrbitCamera:create(15/FrameRate,1,0,-90,90,0,0)arr:addObject(t_motion)
+if showTX then MotionFunc=function()self:addCardDownCircleArm(cardId)end t_motion=CCCallFunc:create(MotionFunc)
+arr:addObject(t_motion)end self.cards[cardId].cardBackPnl:runAction(CCSequence:create(arr))end
+function addItem(self,tb,cardId)local id,type,num local parsed=tb and g.util:parseDropsToTable(tb)or{}
+local t_reward=parsed[1]or{g.priceTypeConst.COPPER,0,500}self.cards[cardId].icon=g.priceIconFactory:createIconByTable(t_reward,g.priceTypeConst.TYPE_5,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true)
+self.t_itemName=g.priceIconFactory:getNameByTable(t_reward)local quality=g.priceIconFactory:getPriceQualityByTypeAndID(t_reward[1],t_reward[2])
+self.t_itemColor=ccc3(g.qualityColourConst.getColourByQualityId(quality))self.cards[cardId].cardImg:addChild(self.cards[cardId].icon)
+self.cards[cardId].icon:setAnchorPoint(ccp(0.5,0.5))self.cards[cardId].icon:setPosition(ccp(ICONCONST.x,ICONCONST.y))
+self.cards[cardId].nameBg:setVisible(true)self.cards[cardId].cardItemInfo:setText(self.t_itemName)self.cards[cardId].cardItemInfo:setColor(self.t_itemColor)
+end function addCardUpArm(self,cardId)self.cards[cardId].cardUpArm=CCArmature:create(TURNCARD_UP_ARM)
+local temp=self.cards[cardId].cardUpArm:getAnimation()temp:setMovementEventCallFunc(
+function(key,type)if tonumber(type)==1 then self.cards[cardId].cardUpArm:removeFromParentAndCleanup(true)
+end end)temp:play(TURNCARD_UP_ARM)self.cards[cardId].cardImg:addNode(self.cards[cardId].cardUpArm)self.cards[cardId].cardUpArm:setPosition(ccp(0,0))
+end function addCardDownArm(self,cardId)self.cards[cardId].cardDownArm=CCArmature:create(TURNCARD_DOWN_ARM)
+local temp=self.cards[cardId].cardDownArm:getAnimation()temp:setMovementEventCallFunc(
+function(key,type)if tonumber(type)==1 then self.cards[cardId].cardDownArm:removeFromParentAndCleanup(true)
+end end)temp:play(TURNCARD_DOWN_ARM)self.cards[cardId].cardBackPnl:addNode(self.cards[cardId].cardDownArm)
+self.cards[cardId].cardDownArm:setPosition(ccp(0,0))end
+function addCardDownCircleArm(self,cardId)self.cards[cardId].cardDownCircleArm=CCArmature:create(TURNCARD_DOWN_CIRCLE_ARM)
+local temp=self.cards[cardId].cardDownCircleArm:getAnimation()temp:play(TURNCARD_DOWN_CIRCLE_ARM)self.cards[cardId].cardBackPnl:addNode(self.cards[cardId].cardDownCircleArm)
+self.cards[cardId].cardDownCircleArm:setPosition(ccp(0,0))end
+function loadRes(self)g.assetManager:loadRes(string.format("%s%s",ARM_PATH,TURNCARD_UP_ARM))g.assetManager:loadRes(string.format("%s%s",ARM_PATH,TURNCARD_DOWN_ARM))
+g.assetManager:loadRes(string.format("%s%s",ARM_PATH,TURNCARD_DOWN_CIRCLE_ARM))end
+function removeRes(self)g.assetManager:removeRes(string.format("%s%s",ARM_PATH,TURNCARD_UP_ARM))g.assetManager:removeRes(string.format("%s%s",ARM_PATH,TURNCARD_DOWN_ARM))
+g.assetManager:removeRes(string.format("%s%s",ARM_PATH,TURNCARD_DOWN_CIRCLE_ARM))end
+function getName(self)return g.panelNameConst.turnCardPanel end
+function clear(self)self:removeRes()g.guideManager:unregister(self)super.clear(self)end
+function getGuideName(self)return"TurnCardPanel"end
+function guideProcess(self,guideDto)self._guideDto=guideDto g.guideManager:nextStep(guideDto)end
+function guideClear(self)if self._guideDto then self._guideDto=nil g.guideManager:unregister(self)end end
+end end,true)
 _R("game/modules/turnCard/TurnCardProxy",function(...) module(...,_SC"BaseProxy",_PS)_ins=nil;
 _B(_M,"ins",1057,"essentialData",685,"initData",36,"dispose",2) end)

@@ -14,8 +14,9 @@ use gserver_protocol::{RpcRequest, S2cEnvelope, Value};
 
 use crate::bridge::{dto_to_amf3, player_json_to_amf3, u64_to_amf3};
 use crate::player_rpcs::{
-    arg_i64, build_bag_delta_env, build_new_heroes_env, build_user_update_env, map_player_err,
-    parse_positive_u32_arg, resync_gameplay_with_store, val_as_i64_loose, PlayerRpcSuccess,
+    arg_val, build_bag_delta_env, build_new_heroes_env, build_user_update_env,
+    map_player_err, parse_optional_nonneg_u32, parse_optional_positive_u32,
+    parse_optional_positive_u64, resync_gameplay_with_store, val_as_i64_loose, PlayerRpcSuccess,
 };
 
 type Triplet = (u32, u32, u64);
@@ -283,18 +284,21 @@ const DIANQUAN_ROWS: &[(u32, u64, u32, u32)] = &[
     (7, 4_180, 2707, 2607),
     (8, 6_480, 2708, 2608),
     (9, 20_000, 2709, 2609),
+    (10, 200_000, 2710, 2610),
 ];
 
 const RECHARGE_CURRENT_ROWS: &[(u32, u64, &[Triplet])] = &[
     (1, 240, &[(4, 19_133, 1), (4, 19_135, 3_000), (2, 0, 240)]),
     (2, 1_500, &[(4, 19_133, 3), (4, 19_135, 15_000), (2, 0, 1_500)]),
     (3, 5_800, &[(4, 19_133, 3), (4, 19_136, 50), (2, 0, 5_800)]),
+    (4, 58_000, &[(4, 19_133, 30), (4, 19_136, 500), (2, 0, 58_000)]),
 ];
 
 const TM_RECHARGE_CURRENT_ROWS: &[(u32, u64, &[Triplet])] = &[
     (1, 240, &[(4, 19_133, 1), (4, 5_209_005, 2)]),
     (2, 600, &[(4, 19_133, 3), (4, 5_209_005, 3)]),
     (3, 2_500, &[(4, 19_133, 3), (4, 5_209_005, 10)]),
+    (4, 25_000, &[(4, 19_133, 30), (4, 5_209_005, 100)]),
 ];
 
 /// `(ware_id, out_tid, out_qty, ticket_19903_cost, buy_limit)`
@@ -1435,7 +1439,7 @@ fn build_eight_years_info(profile: &PlayerProfile, now_ts: u64) -> Value {
     let lucky_num = obj_u64(&m, "lucky_num", 3) as i32;
     let lucky_daily_rw = obj_bool(&m, "lucky_daily_reward", false);
     let lucky_total = obj_u64(&m, "lucky_ticket_total", 5) as i32;
-    let lucky_rw_map = player_json_to_amf3(&PlayerJson::Object(obj_nested(&m, "lucky_reawrd")));
+    let lucky_rw_map = player_json_to_amf3(&PlayerJson::Object(obj_nested(&m, "lucky_reward")));
     let year_score = obj_u64(&m, "year_score", 100) as i32;
     let year_ex = player_json_to_amf3(&PlayerJson::Object(obj_nested(&m, "year_exchange_info")));
     let dinner_score = obj_u64(&m, "dinner_score", 50) as i32;
@@ -1468,10 +1472,10 @@ fn build_eight_years_info(profile: &PlayerProfile, now_ts: u64) -> Value {
     }
 
     Value::map([
-        ("act_day", Value::Int(7)),
+        ("act_day", Value::Int(1)),
         (
             "sign",
-            Value::map([("act_day", Value::Int(7)), ("sign_info", sign_info)]),
+            Value::map([("act_day", Value::Int(1)), ("sign_info", sign_info)]),
         ),
         (
             "edict",
@@ -1494,7 +1498,7 @@ fn build_eight_years_info(profile: &PlayerProfile, now_ts: u64) -> Value {
             "lucky_reward",
             Value::map([
                 ("lucky_ticket_total", Value::Int(lucky_total)),
-                ("lucky_reawrd", lucky_rw_map),
+                ("lucky_reward", lucky_rw_map),
             ]),
         ),
         (
@@ -1550,6 +1554,11 @@ fn parse_u64_field(v: Option<&Value>) -> Option<u64> {
         .map(|n| n as u64)
 }
 
+fn parse_u32_field(v: Option<&Value>) -> Option<u32> {
+    v.and_then(val_as_i64_loose)
+        .and_then(|n| u32::try_from(n).ok())
+}
+
 fn parse_triplets_from_value(v: Option<&Value>) -> Vec<Triplet> {
     let Some(Value::Array { dense, .. }) = v else {
         return Vec::new();
@@ -1562,7 +1571,9 @@ fn parse_triplets_from_value(v: Option<&Value>) -> Vec<Triplet> {
                 let tid = val_as_i64_loose(&tr[1]).unwrap_or(0);
                 let qty = val_as_i64_loose(&tr[2]).unwrap_or(0);
                 if pt > 0 && qty > 0 && tid >= 0 {
-                    out.push((pt as u32, tid as u32, qty as u64));
+                    if let (Ok(pt_u32), Ok(tid_u32)) = (u32::try_from(pt), u32::try_from(tid)) {
+                        out.push((pt_u32, tid_u32, qty as u64));
+                    }
                 }
             }
         }
@@ -1574,7 +1585,7 @@ fn parse_instant_buy_params(req: &RpcRequest) -> InstantBuyParams {
     let map_opt = req.args.first().or_else(|| req.arg_zero()).or(req.raw_args.as_ref());
     let get_f = |k: &str| map_opt.and_then(|m| m.get_field(k));
 
-    let mut pay_id = parse_u64_field(get_f("pay_id")).unwrap_or(0) as u32;
+    let mut pay_id = parse_u32_field(get_f("pay_id")).unwrap_or(0);
     let pay_price = parse_u64_field(get_f("pay_price"))
         .or_else(|| parse_u64_field(get_f("consume_money")))
         .unwrap_or(0);
@@ -1587,54 +1598,34 @@ fn parse_instant_buy_params(req: &RpcRequest) -> InstantBuyParams {
         })
         .unwrap_or_else(|| "00".to_string());
 
-    let mut buy_type = parse_u64_field(get_f("buy_type")).unwrap_or(0) as u32;
-    let mut item_id = parse_u64_field(get_f("item_id")).unwrap_or(0) as u32;
+    let mut buy_type = parse_u32_field(get_f("buy_type")).unwrap_or(0);
+    let mut item_id = parse_u32_field(get_f("item_id")).unwrap_or(0);
 
     if let Some(extra) = get_f("extra_data") {
         match extra {
             Value::Array { dense, .. } => {
                 if pay_type == "05" {
                     if item_id == 0 {
-                        item_id = dense
-                            .first()
-                            .and_then(val_as_i64_loose)
-                            .unwrap_or(0)
-                            .max(0) as u32;
+                        item_id = parse_u32_field(dense.first()).unwrap_or(0);
                     }
                     if pay_id == 0 {
-                        pay_id = dense
-                            .get(1)
-                            .and_then(val_as_i64_loose)
-                            .unwrap_or(0)
-                            .max(0) as u32;
+                        pay_id = parse_u32_field(dense.get(1)).unwrap_or(0);
                     }
                 } else {
                     if buy_type == 0 {
-                        buy_type = dense
-                            .first()
-                            .and_then(val_as_i64_loose)
-                            .unwrap_or(0)
-                            .max(0) as u32;
+                        buy_type = parse_u32_field(dense.first()).unwrap_or(0);
                     }
                     if item_id == 0 {
-                        item_id = dense
-                            .get(1)
-                            .and_then(val_as_i64_loose)
-                            .unwrap_or(0)
-                            .max(0) as u32;
+                        item_id = parse_u32_field(dense.get(1)).unwrap_or(0);
                     }
                     if pay_id == 0 {
-                        pay_id = dense
-                            .get(2)
-                            .and_then(val_as_i64_loose)
-                            .unwrap_or(0)
-                            .max(0) as u32;
+                        pay_id = parse_u32_field(dense.get(2)).unwrap_or(0);
                     }
                 }
             }
             _ => {
                 if item_id == 0 {
-                    item_id = val_as_i64_loose(extra).unwrap_or(0).max(0) as u32;
+                    item_id = parse_u32_field(Some(extra)).unwrap_or(0);
                 }
             }
         }
@@ -1643,7 +1634,7 @@ fn parse_instant_buy_params(req: &RpcRequest) -> InstantBuyParams {
     let pay_row = get_f("pay_row");
     let row_f = |k: &str| pay_row.and_then(|r| r.get_field(k));
     if pay_id == 0 {
-        pay_id = parse_u64_field(row_f("id")).unwrap_or(0) as u32;
+        pay_id = parse_u32_field(row_f("id")).unwrap_or(0);
     }
 
     let row_vip_exp = parse_u64_field(row_f("vip_exp"))
@@ -2275,7 +2266,10 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "dailyDiscount.receive" => {
-            let id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_daily_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
             let Some(row) = ACT_DAILY_ROWS.iter().find(|r| r.id == id && (1..=4).contains(&r.id)) else {
                 return Some(Err("invalid_daily_id".into()));
             };
@@ -2369,8 +2363,17 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "dailyDiscount.redeem" => {
-            let shop_id = arg_i64(req, 0).unwrap_or(0).max(0) as u32;
-            let num = arg_i64(req, 1).unwrap_or(1).clamp(1, 99) as u32;
+            let shop_id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_shop_id") {
+                Ok(Some(id)) => id,
+                Ok(None) | Err(_) => return Some(Err("invalid_shop_id".into())),
+            };
+            let num = match parse_optional_positive_u32(arg_val(req, 1), "invalid_buy_num") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if num > 99 {
+                return Some(Err("invalid_buy_num".into()));
+            }
             let Some(&(_, out_tid, out_unit_qty, ticket_cost, degree_limit)) =
                 ACT_DAILY_SHOP_ROWS.iter().find(|&&(id, _, _, _, _)| id == shop_id)
             else {
@@ -2381,10 +2384,16 @@ pub fn try_handle_event_or_pay_rpc(
                 let mut st = NormalizedDailyState::load(p, now_ts);
                 let k = shop_id.to_string();
                 let used = st.redeem.get(&k).and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
-                if used + num > degree_limit {
+                let next_used = used.checked_add(num).ok_or_else(|| {
+                    PlayerError::InvalidParameter("redeem_limit_exceeded".into())
+                })?;
+                if next_used > degree_limit {
                     return Err(PlayerError::InvalidParameter("redeem_limit_exceeded".into()));
                 }
-                let (_, d_sub) = p.remove_item_by_template_with_delta(14_374, ticket_cost * num)?;
+                let total_tickets = ticket_cost.checked_mul(num).ok_or_else(|| {
+                    PlayerError::InvalidParameter("invalid_buy_num".into())
+                })?;
+                let (_, d_sub) = p.remove_item_by_template_with_delta(14_374, total_tickets)?;
                 delta.merge(d_sub);
                 let (d_add, _) = grant_triplets(
                     p,
@@ -2392,7 +2401,7 @@ pub fn try_handle_event_or_pay_rpc(
                     now_ts,
                 )?;
                 delta.merge(d_add);
-                st.redeem.insert(k, PlayerJson::from(used + num));
+                st.redeem.insert(k, PlayerJson::from(next_used));
                 st.save(p);
                 Ok(())
             });
@@ -2415,7 +2424,10 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "dailyDiscount.recRechargeReward" => {
-            let mid = arg_i64(req, 0).unwrap_or(0).max(0) as u32;
+            let mid = match parse_optional_nonneg_u32(arg_val(req, 0), "invalid_point_id") {
+                Ok(opt) => opt.unwrap_or(0),
+                Err(code) => return Some(Err(code)),
+            };
             let Some(&(_, req_pt, reward_tid)) =
                 ACT_DAILY_POINT_ROWS.iter().find(|&&(id, _, _)| id == mid)
             else {
@@ -2456,7 +2468,13 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "dailyDiscount.useVoucher" => {
-            let id = arg_i64(req, 0).unwrap_or(2).clamp(2, 12) as u32;
+            let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_daily_id") {
+                Ok(opt) => opt.unwrap_or(2),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(2..=12).contains(&id) {
+                return Some(Err("invalid_daily_id".into()));
+            }
             let vip_exp = ACT_DAILY_ROWS
                 .iter()
                 .find(|r| r.id == id)
@@ -2521,7 +2539,13 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "activityDailyRecharge2.useVoucher" => {
-            let id = arg_i64(req, 0).unwrap_or(1).clamp(1, 5) as u32;
+            let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_daily_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=5).contains(&id) {
+                return Some(Err("invalid_daily_id".into()));
+            }
             let row = DAILY_RECHARGE2_ROWS
                 .iter()
                 .find(|r| r.id == id)
@@ -2610,7 +2634,10 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "activityWeekGift.buyGift" | "activityWeekGift.receiveReward" => {
-            let id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_week_gift_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
             let Some(row) = ACT_WEEK_GIFT_ROWS.iter().find(|r| r.id == id) else {
                 return Some(Err("invalid_week_gift_id".into()));
             };
@@ -2690,11 +2717,13 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "activityQuarter.recReward" => {
-            let index = arg_i64(req, 0).unwrap_or(1);
-            if !(1..=4).contains(&index) {
+            let idx_u32 = match parse_optional_positive_u32(arg_val(req, 0), "invalid_quarter_index") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=4).contains(&idx_u32) {
                 return Some(Err("invalid_quarter_index".into()));
             }
-            let idx_u32 = index as u32;
             let mut delta = BagDelta::new();
             let mut info_opt = None;
             let res = store.mutate_player(uid, now_ts, |p| {
@@ -2810,8 +2839,11 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "firstGift.receiveReward" => {
-            let tier = arg_i64(req, 0).unwrap_or(1);
-            let Some(&(_, req_nb, rw)) = FIRST_GIFT_TIERS.iter().find(|&&(t, _, _)| i64::from(t) == tier) else {
+            let tier = match parse_optional_positive_u32(arg_val(req, 0), "invalid_first_gift_tier") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            let Some(&(_, req_nb, rw)) = FIRST_GIFT_TIERS.iter().find(|&&(t, _, _)| t == tier) else {
                 return Some(Err("invalid_first_gift_tier".into()));
             };
             let mut delta = BagDelta::new();
@@ -2915,7 +2947,10 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "sign.gainVipSignReward" => {
-            let req_vip = arg_i64(req, 0).unwrap_or(1).max(0) as u32;
+            let req_vip = match parse_optional_nonneg_u32(arg_val(req, 0), "invalid_vip_level") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
             let res = store.mutate_player(uid, now_ts, |p| {
                 if p.vip < req_vip {
                     return Err(PlayerError::InvalidParameter("vip_too_low".into()));
@@ -2943,12 +2978,16 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "sign.gainAccSignReward" => {
-            let req_days = arg_i64(req, 0).unwrap_or(1).max(1) as u64;
+            let req_days = match parse_optional_positive_u32(arg_val(req, 0), "invalid_sign_days") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 let mut sign = get_sub_obj(p, "sign");
                 let sign_num = obj_u64(&sign, "sign_num", 1);
-                if sign_num < req_days {
+                let req_days_u64 = u64::from(req_days);
+                if sign_num < req_days_u64 {
                     return Err(PlayerError::InvalidParameter("sign_days_not_enough".into()));
                 }
                 let mut acc = sign
@@ -2956,10 +2995,10 @@ pub fn try_handle_event_or_pay_rpc(
                     .and_then(PlayerJson::as_array)
                     .map(<[PlayerJson]>::to_vec)
                     .unwrap_or_default();
-                if acc.iter().any(|v| v.as_u64() == Some(req_days)) {
+                if acc.iter().any(|v| v.as_u64() == Some(req_days_u64)) {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
-                acc.push(PlayerJson::from(req_days));
+                acc.push(PlayerJson::from(req_days_u64));
                 sign.insert("acc_got".into(), PlayerJson::Array(acc));
                 set_sub_obj(p, "sign", sign);
                 let (d, _) = grant_triplets(p, &[(2, 0, 150), (4, 16_012, 1)], now_ts)?;
@@ -2985,13 +3024,15 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "sign.gainRechargeSignReward" => {
-            let raw_tier = arg_i64(req, 0).unwrap_or(8);
+            let raw_tier = match parse_optional_positive_u64(arg_val(req, 0), "invalid_recharge_sign_tier") {
+                Ok(opt) => opt.unwrap_or(8),
+                Err(code) => return Some(Err(code)),
+            };
             let req_nb: u64 = match raw_tier {
                 1 | 8 => 8,
                 2 | 40 => 40,
                 3 | 100 => 100,
-                other if other > 0 => other as u64,
-                _ => return Some(Err("invalid_recharge_sign_tier".into())),
+                other => other,
             };
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
@@ -3088,7 +3129,13 @@ pub fn try_handle_event_or_pay_rpc(
 
         "superSign.sign" | "superCheckin.sign" => {
             let default_day = (((now_ts / 86_400) % 30) + 1) as u32;
-            let day = arg_i64(req, 0).unwrap_or(i64::from(default_day)).clamp(1, 31) as u32;
+            let day = match parse_optional_positive_u32(arg_val(req, 0), "invalid_day") {
+                Ok(opt) => opt.unwrap_or(default_day),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=31).contains(&day) {
+                return Some(Err("invalid_day".into()));
+            }
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 let mut ss = get_sub_obj(p, "super_sign");
@@ -3125,7 +3172,10 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "superSign.receiveAccReward" | "superCheckin.fetchReward" => {
-            let acc_id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            let acc_id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_acc_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 let mut ss = get_sub_obj(p, "super_sign");
@@ -3175,7 +3225,10 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "monthCard.receiveReward" => {
-            let req_card_id = arg_i64(req, 0).unwrap_or(1).max(1) as u64;
+            let req_card_id = match parse_optional_positive_u64(arg_val(req, 0), "invalid_card_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
             let res = store.mutate_player(uid, now_ts, |p| {
                 let day_bucket = now_ts / 86_400;
                 let mut mc = get_sub_obj(p, "month_cards");
@@ -3260,7 +3313,13 @@ pub fn try_handle_event_or_pay_rpc(
         "activityWeekly.recTaskReward"
         | "activityMonthly.recTaskReward"
         | "activityBeauty.recTaskReward" => {
-            let id = arg_i64(req, 0).unwrap_or(1).clamp(1, 3) as u32;
+            let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_task_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=3).contains(&id) {
+                return Some(Err("invalid_task_id".into()));
+            }
             let (sk, coin_pt, pill_tid) = match m {
                 "activityWeekly.recTaskReward" => ("act_weekly", 73u32, 22_102u32),
                 "activityMonthly.recTaskReward" => ("act_monthly", 74u32, 22_202u32),
@@ -3302,7 +3361,13 @@ pub fn try_handle_event_or_pay_rpc(
         "activityWeekly.recScoreReward"
         | "activityMonthly.recScoreReward"
         | "activityBeauty.recScoreReward" => {
-            let id = arg_i64(req, 0).unwrap_or(1).clamp(1, 3) as u32;
+            let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_score_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=3).contains(&id) {
+                return Some(Err("invalid_score_id".into()));
+            }
             let sk = match m {
                 "activityWeekly.recScoreReward" => "act_weekly",
                 "activityMonthly.recScoreReward" => "act_monthly",
@@ -3524,7 +3589,13 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "vipBenefit.makeDailyBenefit" | "vipBenefit.makeWeeklyBenefit" => {
-            let vip_req = arg_i64(req, 0).unwrap_or(0).clamp(0, 16) as u32;
+            let vip_req = match parse_optional_nonneg_u32(arg_val(req, 0), "invalid_vip_level") {
+                Ok(opt) => opt.unwrap_or(0),
+                Err(code) => return Some(Err(code)),
+            };
+            if vip_req > 16 {
+                return Some(Err("invalid_vip_level".into()));
+            }
             let is_daily = m == "vipBenefit.makeDailyBenefit";
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
@@ -3580,7 +3651,13 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "weekGift.buy" => {
-            let id = arg_i64(req, 0).unwrap_or(1).clamp(1, 13) as u32;
+            let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_gift_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=13).contains(&id) {
+                return Some(Err("invalid_gift_id".into()));
+            }
             let (cost_gold, rw): (u64, &[Triplet]) = match id {
                 1 => (100, &[(1, 0, 200_000)]),
                 2 => (125, &[(4, 22_202, 5)]),
@@ -3649,7 +3726,10 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "growUp.make" => {
-            let req_lv = arg_i64(req, 0).unwrap_or(7).max(1) as u32;
+            let req_lv = match parse_optional_positive_u32(arg_val(req, 0), "invalid_level") {
+                Ok(opt) => opt.unwrap_or(7),
+                Err(code) => return Some(Err(code)),
+            };
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 if p.level < req_lv {
@@ -3753,8 +3833,17 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "growth.receiveReward" => {
-            let rtype = arg_i64(req, 0).unwrap_or(1);
-            let id = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
+            let rtype = match parse_optional_nonneg_u32(arg_val(req, 0), "invalid_reward_type") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if rtype > 2 {
+                return Some(Err("invalid_reward_type".into()));
+            }
+            let id = match parse_optional_positive_u32(arg_val(req, 1), "invalid_reward_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 let mut gr = get_sub_obj(p, "growth_fund");
@@ -3827,7 +3916,13 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "firstWeek.recReward" => {
-            let day = arg_i64(req, 0).unwrap_or(1).clamp(1, 7) as u32;
+            let day = match parse_optional_positive_u32(arg_val(req, 0), "invalid_day") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=7).contains(&day) {
+                return Some(Err("invalid_day".into()));
+            }
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 let mut fw = get_sub_obj(p, "first_week");
@@ -3874,8 +3969,17 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "activityMonthFund.recReward" => {
-            let day = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
-            let reward_id = arg_i64(req, 1).unwrap_or(1).clamp(1, 2) as u32;
+            let day = match parse_optional_positive_u32(arg_val(req, 0), "invalid_day") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            let reward_id = match parse_optional_positive_u32(arg_val(req, 1), "invalid_reward_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=2).contains(&reward_id) {
+                return Some(Err("invalid_reward_id".into()));
+            }
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 let mut mf = get_sub_obj(p, "month_fund");
@@ -3930,8 +4034,20 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "activityWeekFund.fetchReward" | "activityWeekFund.fetchAllReward" => {
-            let ftype = arg_i64(req, 0).unwrap_or(1).clamp(1, 2) as u32;
-            let day = arg_i64(req, 1).unwrap_or(1).clamp(1, 7) as u32;
+            let ftype = match parse_optional_positive_u32(arg_val(req, 0), "invalid_fund_type") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=2).contains(&ftype) {
+                return Some(Err("invalid_fund_type".into()));
+            }
+            let day = match parse_optional_positive_u32(arg_val(req, 1), "invalid_day") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=7).contains(&day) {
+                return Some(Err("invalid_day".into()));
+            }
             let is_box = m == "activityWeekFund.fetchAllReward";
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
@@ -3992,7 +4108,13 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "activityRechargeFund.recieveReward" => {
-            let id = arg_i64(req, 0).unwrap_or(1).clamp(1, 3) as u32;
+            let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_reward_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=3).contains(&id) {
+                return Some(Err("invalid_reward_id".into()));
+            }
             let res = store.mutate_player(uid, now_ts, |p| {
                 let mut rf = get_sub_obj(p, "recharge_fund");
                 let mut vr = obj_nested(&rf, "va_receive");
@@ -4041,7 +4163,13 @@ pub fn try_handle_event_or_pay_rpc(
             let Some(profile) = store.get_player(uid) else {
                 return Some(Err("player_missing".into()));
             };
-            let fund_type = arg_i64(req, 0).unwrap_or(1).clamp(1, 4) as u32;
+            let fund_type = match parse_optional_positive_u32(arg_val(req, 0), "invalid_fund_type") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=4).contains(&fund_type) {
+                return Some(Err("invalid_fund_type".into()));
+            }
             let mf = get_sub_obj(profile, "multiple_funds");
             let mut stage_entries = Vec::new();
             for stage in 1..=6u32 {
@@ -4072,8 +4200,17 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "multipleFunds.receiveReward" | "multipleFunds.receiveAllReward" => {
-            let fund_type = arg_i64(req, 0).unwrap_or(1).clamp(1, 4) as u32;
-            let id = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
+            let fund_type = match parse_optional_positive_u32(arg_val(req, 0), "invalid_fund_type") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=4).contains(&fund_type) {
+                return Some(Err("invalid_fund_type".into()));
+            }
+            let id = match parse_optional_positive_u32(arg_val(req, 1), "invalid_reward_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
             let res = store.mutate_player(uid, now_ts, |p| {
                 let mut mf = get_sub_obj(p, "multiple_funds");
                 let fk = format!("{fund_type}_1_free");
@@ -4098,8 +4235,20 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "multipleFunds.useVoucher" => {
-            let fund_type = arg_i64(req, 0).unwrap_or(1).clamp(1, 4) as u32;
-            let stage = arg_i64(req, 1).unwrap_or(1).clamp(1, 6) as u32;
+            let fund_type = match parse_optional_positive_u32(arg_val(req, 0), "invalid_fund_type") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=4).contains(&fund_type) {
+                return Some(Err("invalid_fund_type".into()));
+            }
+            let stage = match parse_optional_positive_u32(arg_val(req, 1), "invalid_stage") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=6).contains(&stage) {
+                return Some(Err("invalid_stage".into()));
+            }
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 delta.merge(try_consume_any_voucher_ticket(p, &[19_901, 19_902], now_ts));
@@ -4164,11 +4313,20 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "discount.buy" | "mergeDiscount.buy" => {
-            let id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
-            let num = arg_i64(req, 2)
-                .or_else(|| arg_i64(req, 1))
-                .unwrap_or(1)
-                .clamp(1, 10) as u32;
+            let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_discount_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            let raw_num = arg_val(req, 2)
+                .filter(|v| !matches!(v, Value::Null | Value::Undefined))
+                .or_else(|| arg_val(req, 1));
+            let num = match parse_optional_positive_u32(raw_num, "invalid_buy_num") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if num > 10 {
+                return Some(Err("discount_limit_reached".into()));
+            }
             let (unit_gold, rw_tid, rw_qty, limit): (u64, u32, u32, u32) = match id {
                 1 | 4 | 7 | 9 | 10 => (88, 16_012, 2, 5),
                 2 | 5 => (188, 22_102, 5, 5),
@@ -4225,7 +4383,13 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "loginReward.make" | "loginReward_1.make" | "mergeLoginReward.make" => {
-            let day = arg_i64(req, 0).unwrap_or(1).clamp(1, 7) as u32;
+            let day = match parse_optional_positive_u32(arg_val(req, 0), "invalid_day") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=7).contains(&day) {
+                return Some(Err("invalid_day".into()));
+            }
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 let mut lr = get_sub_obj(p, "login_reward");
@@ -4286,7 +4450,10 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "consume.recieveReward" => {
-            let req_consume = arg_i64(req, 0).unwrap_or(200).max(1) as u64;
+            let req_consume = match parse_optional_positive_u64(arg_val(req, 0), "invalid_consume_tier") {
+                Ok(opt) => opt.unwrap_or(200),
+                Err(code) => return Some(Err(code)),
+            };
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 let spent = p
@@ -4346,7 +4513,10 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "recharge.recieveReward" | "activityRecharge2.recieveReward" => {
-            let req_rmb = arg_i64(req, 0).unwrap_or(6).max(1) as u64;
+            let req_rmb = match parse_optional_positive_u64(arg_val(req, 0), "invalid_recharge_tier") {
+                Ok(opt) => opt.unwrap_or(6),
+                Err(code) => return Some(Err(code)),
+            };
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 let rmb = p
@@ -4410,7 +4580,10 @@ pub fn try_handle_event_or_pay_rpc(
         "activityRechargeReward.recieveReward"
         | "activityRechargeReward2.recieveReward"
         | "activityRechargeRewardNew.recieveReward" => {
-            let raw_arg = arg_i64(req, 0).unwrap_or(6).max(1) as u64;
+            let raw_arg = match parse_optional_positive_u64(arg_val(req, 0), "invalid_recharge_tier") {
+                Ok(opt) => opt.unwrap_or(6),
+                Err(code) => return Some(Err(code)),
+            };
             let req_rmb = match raw_arg {
                 1 => 6,
                 2 => 30,
@@ -4474,7 +4647,7 @@ pub fn try_handle_event_or_pay_rpc(
             }))
         }
 
-        "activityActiveTaskShop.getShopInfo" => {
+        "activityActiveTaskShop.getShopInfo" | "activityActiveTaskShop.getInfo" => {
             let Some(profile) = store.get_player(uid) else {
                 return Some(Err("player_missing".into()));
             };
@@ -4487,8 +4660,17 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "activityActiveTaskShop.receiveTaskReward" => {
-            let p_type = arg_i64(req, 0).unwrap_or(1);
-            let p_id = arg_i64(req, 1).unwrap_or(101).max(1) as u32;
+            let p_type = match parse_optional_positive_u32(arg_val(req, 0), "invalid_task_type") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=2).contains(&p_type) {
+                return Some(Err("invalid_task_type".into()));
+            }
+            let p_id = match parse_optional_positive_u32(arg_val(req, 1), "invalid_task_id") {
+                Ok(opt) => opt.unwrap_or(101),
+                Err(code) => return Some(Err(code)),
+            };
             let ticket_qty: u64 = match p_id {
                 101 | 102 => 1,
                 105 | 203 | 204 => 3,
@@ -4536,8 +4718,17 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "activityActiveTaskShop.exchange" => {
-            let ware_id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
-            let num = arg_i64(req, 1).unwrap_or(1).clamp(1, 50) as u32;
+            let ware_id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_ware_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            let num = match parse_optional_positive_u32(arg_val(req, 1), "invalid_buy_num") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if num > 50 {
+                return Some(Err("ware_limit_exceeded".into()));
+            }
             let Some(&(_, out_tid, out_qty, ticket_cost, limit)) =
                 ACTIVE_TASK_SHOP_WARES.iter().find(|&&(id, _, _, _, _)| id == ware_id)
             else {
@@ -4594,7 +4785,10 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "activityActiveTaskShop.buy" => {
-            let gift_id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            let gift_id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_gift_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
             let Some(&(_, gold_opt, _, limit, rw)) =
                 ACTIVE_TASK_SHOP_GIFTS.iter().find(|&&(id, _, _, _, _)| id == gift_id)
             else {
@@ -4656,7 +4850,13 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "activityActiveTaskShop.useVoucher" => {
-            let gid = arg_i64(req, 0).unwrap_or(2).clamp(2, 5) as u32;
+            let gid = match parse_optional_positive_u32(arg_val(req, 0), "invalid_gift_id") {
+                Ok(opt) => opt.unwrap_or(2),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(2..=5).contains(&gid) {
+                return Some(Err("invalid_gift_id".into()));
+            }
             let &(_, _, vip_exp, _, rw) = ACTIVE_TASK_SHOP_GIFTS
                 .iter()
                 .find(|&&(id, _, _, _, _)| id == gid)
@@ -4765,7 +4965,13 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "activity8Years.useVoucher" => {
-            let cid = arg_i64(req, 0).unwrap_or(5).clamp(1, 12) as u32;
+            let cid = match parse_optional_positive_u32(arg_val(req, 0), "invalid_charge_id") {
+                Ok(opt) => opt.unwrap_or(5),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=12).contains(&cid) {
+                return Some(Err("invalid_charge_id".into()));
+            }
             let &(_, vip_exp, rw) = EIGHT_YEARS_CHARGES
                 .iter()
                 .find(|&&(id, _, _)| id == cid)
@@ -4833,7 +5039,10 @@ pub fn try_handle_event_or_pay_rpc(
         | "activity8Years.recvLuckyReward"
         | "activity8Years.recvWheelReward"
         | "activity8Years.recvTaskReward" => {
-            let arg_id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            let arg_id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_arg_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 let mut ey = get_sub_obj(p, "eight_years");
@@ -4877,14 +5086,20 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "activity8Years.getDinnerTotalScore" => Some(Ok(PlayerRpcSuccess {
-            ret: Value::Int(10_050),
+            ret: Value::map([("total_score", Value::Int(10_050))]),
             caller_pushes: Vec::new(),
             peer_pushes: Vec::new(),
             refresh_roles_pid: None,
         })),
 
         "activity8Years.luckyBuyTicket" => {
-            let num = arg_i64(req, 0).unwrap_or(1).clamp(1, 10) as u64;
+            let num = match parse_optional_positive_u32(arg_val(req, 0), "invalid_buy_num") {
+                Ok(opt) => u64::from(opt.unwrap_or(1)),
+                Err(code) => return Some(Err(code)),
+            };
+            if num > 10 {
+                return Some(Err("invalid_buy_num".into()));
+            }
             let res = store.mutate_player(uid, now_ts, |p| {
                 p.consume_currency(CurrencyType::Gold, 100 * num, now_ts)?;
                 add_eight_years_currency(p, "lucky_ticket", num);
@@ -4920,11 +5135,21 @@ pub fn try_handle_event_or_pay_rpc(
                 pushes.push(bp);
             }
             pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
+            let ret = if m == "activity8Years.luckyLottery" {
+                Value::dense_array(vec![Value::dense_array(vec![
+                    Value::Int(1),
+                    Value::Int(2),
+                    Value::Int(3),
+                ])])
+            } else {
+                Value::map([
                     ("ret", Value::String("ok".into())),
+                    ("pos_id", Value::map([("1", Value::Int(1))])),
                     ("reward", triplets_to_amf3(&[(4, 16_012, 1), (4, 22_102, 2)])),
-                ]),
+                ])
+            };
+            Some(Ok(PlayerRpcSuccess {
+                ret,
                 caller_pushes: pushes,
                 peer_pushes: Vec::new(),
                 refresh_roles_pid: None,
@@ -4955,7 +5180,13 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "activityBattlePass.recvReward" => {
-            let id = parse_positive_u32_arg(req.args.first()).unwrap_or(1).clamp(1, 5);
+            let id = match parse_optional_positive_u32(req.args.first(), "invalid_reward_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=5).contains(&id) {
+                return Some(Err("invalid_reward_id".into()));
+            }
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 let mut bp = get_sub_obj(p, "battle_pass");
@@ -5013,7 +5244,10 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "activityBattlePass.useVoucher" => {
-            let prod_id = parse_positive_u32_arg(req.args.first()).unwrap_or(1);
+            let prod_id = match parse_optional_positive_u32(req.args.first(), "invalid_product_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 delta.merge(try_consume_any_voucher_ticket(p, &[19_901, 19_902], now_ts));
@@ -5087,7 +5321,13 @@ pub fn try_handle_event_or_pay_rpc(
         })),
 
         "crossGuildWar.useVoucher" => {
-            let buy_id = arg_i64(req, 0).unwrap_or(1).clamp(1, 3) as u32;
+            let buy_id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_buy_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            if !(1..=3).contains(&buy_id) {
+                return Some(Err("invalid_buy_id".into()));
+            }
             let rows = if is_tm {
                 TM_RECHARGE_CURRENT_ROWS
             } else {
@@ -5143,6 +5383,315 @@ pub fn try_handle_event_or_pay_rpc(
                 caller_pushes: pushes,
                 peer_pushes: Vec::new(),
                 refresh_roles_pid: Some(pid),
+            }))
+        }
+
+        "onlineFestival.getInfo" | "onlineFestivalReset.getInfo" => {
+            let Some(profile) = store.get_player(uid) else {
+                return Some(Err("player_missing".into()));
+            };
+            let key = if m.starts_with("onlineFestivalReset") {
+                "online_festival_reset"
+            } else {
+                "online_festival"
+            };
+            let st = get_sub_obj(profile, key);
+            let recv_obj = obj_nested(&st, "received");
+            let recv_arr: Vec<Value> = recv_obj
+                .iter()
+                .filter_map(|(k, v)| {
+                    if v.as_bool() == Some(true) {
+                        k.parse::<i32>().ok().map(Value::Int)
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::map([
+                    ("online_time", u64_to_amf3(profile.online_accum_time)),
+                    ("received", Value::dense_array(recv_arr)),
+                ]),
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "onlineFestival.receive" | "onlineFestivalReset.receive" => {
+            let tier_id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_tier_id") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return Some(Err(code)),
+            };
+            let key = if m.starts_with("onlineFestivalReset") {
+                "online_festival_reset"
+            } else {
+                "online_festival"
+            };
+            let mut delta = BagDelta::new();
+            let res = store.mutate_player(uid, now_ts, |p| {
+                let mut st = get_sub_obj(p, key);
+                let mut recv = obj_nested(&st, "received");
+                let k = tier_id.to_string();
+                if recv.get(&k).and_then(PlayerJson::as_bool) == Some(true) {
+                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                }
+                recv.insert(k, PlayerJson::Bool(true));
+                st.insert("received".into(), PlayerJson::Object(recv));
+                set_sub_obj(p, key, st);
+                let (d, _) = grant_triplets(
+                    p,
+                    &[(1, 0, 50_000), (2, 0, 50), (4, 17_002, 2)],
+                    now_ts,
+                )?;
+                delta.merge(d);
+                Ok(())
+            });
+            if let Err(e) = res {
+                return Some(Err(map_player_err(e)));
+            }
+            resync_gameplay_with_store(store, gameplay, data_store, uid);
+            let updated = store.get_player(uid).expect("exists");
+            let mut pushes = Vec::new();
+            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
+                pushes.push(bp);
+            }
+            pushes.push(build_user_update_env(updated, is_tm, now_i64));
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::map([
+                    ("ret", Value::String("ok".into())),
+                    ("id", Value::Int(tier_id as i32)),
+                ]),
+                caller_pushes: pushes,
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "activityLimit.getInfo" => {
+            let Some(profile) = store.get_player(uid) else {
+                return Some(Err("player_missing".into()));
+            };
+            let st = get_sub_obj(profile, "act_limit");
+            let recv = player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "received")));
+            let prog = player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "progress")));
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::map([
+                    ("ret", Value::String("ok".into())),
+                    ("received", recv),
+                    ("progress", prog),
+                ]),
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "activityRechargeDouble.getInfo" => {
+            let Some(profile) = store.get_player(uid) else {
+                return Some(Err("player_missing".into()));
+            };
+            let st = get_sub_obj(profile, "act_recharge_double");
+            let recv = player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "received")));
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::map([
+                    ("ret", Value::String("ok".into())),
+                    (
+                        "recharge_num",
+                        u64_to_amf3(profile.gold_recharge_accum_all / 10),
+                    ),
+                    ("received", recv),
+                ]),
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "activityRechargeGift.getInfo" => {
+            let Some(profile) = store.get_player(uid) else {
+                return Some(Err("player_missing".into()));
+            };
+            let st = get_sub_obj(profile, "act_recharge_gift");
+            let recv = player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "received")));
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::map([
+                    ("ret", Value::String("ok".into())),
+                    (
+                        "recharge_num",
+                        u64_to_amf3(profile.gold_recharge_accum_all / 10),
+                    ),
+                    ("received", recv),
+                ]),
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "activityDailyFundDraw.getInfo" => {
+            let Some(profile) = store.get_player(uid) else {
+                return Some(Err("player_missing".into()));
+            };
+            let st = get_sub_obj(profile, "act_daily_fund_draw");
+            let ticket_num = obj_u64(&st, "lottery_ticket_num", 0) as i32;
+            let cur_round = obj_u64(&st, "cur_round", 1).max(1) as i32;
+            let cur_floor = obj_u64(&st, "cur_floor", 1).max(1) as i32;
+            let total_num = obj_u64(&st, "lottery_total_num", 0) as i32;
+            let reward_list =
+                player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "reward_list")));
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::map([
+                    ("lottery_ticket_num", Value::Int(ticket_num)),
+                    ("cur_round", Value::Int(cur_round)),
+                    ("cur_floor", Value::Int(cur_floor)),
+                    ("lottery_total_num", Value::Int(total_num)),
+                    ("reward_list", reward_list),
+                ]),
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "activity9Years.getInfo" => {
+            let Some(profile) = store.get_player(uid) else {
+                return Some(Err("player_missing".into()));
+            };
+            let st = get_sub_obj(profile, "act_nine_years");
+            let act_day = obj_u64(&st, "act_day", 1).max(1) as i32;
+            let login_dto = Value::map([
+                ("act_day", Value::Int(act_day)),
+                ("high_status", Value::Int(obj_u64(&st, "login_high", 0) as i32)),
+                ("rare_status", Value::Int(obj_u64(&st, "login_rare", 0) as i32)),
+                ("login_info", Value::empty_array()),
+                ("all_status", Value::Int(obj_u64(&st, "login_all", 0) as i32)),
+            ]);
+            let edict_dto = Value::map([
+                ("edict_score", Value::Int(obj_u64(&st, "edict_score", 0) as i32)),
+                ("edict_info", Value::empty_array()),
+                ("box_open_num", Value::Int(0)),
+                ("high_status", Value::Int(0)),
+                ("rare_status", Value::Int(0)),
+                ("all_status", Value::Int(0)),
+            ]);
+            let total_rec_dto = Value::map([
+                (
+                    "total_recharge_num",
+                    u64_to_amf3(profile.gold_recharge_accum_all / 10),
+                ),
+                ("recharge_reward", Value::empty_array()),
+            ]);
+            let lucky_dto = Value::map([
+                ("lucky_ticket", Value::Int(0)),
+                ("lucky_item", Value::Int(0)),
+                ("lucky_score", Value::Int(0)),
+                ("lucky_score_reward", Value::empty_array()),
+            ]);
+            let cake_dto = Value::map([
+                ("personal_score", Value::Int(0)),
+                ("cross_guild_score", Value::Int(0)),
+                ("target_reward", Value::empty_array()),
+                ("cake_exchange_info", Value::empty_array()),
+            ]);
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::map([
+                    ("login", login_dto),
+                    ("memory", Value::empty_array()),
+                    ("edict", edict_dto),
+                    ("task", Value::empty_array()),
+                    ("total_recharge", total_rec_dto),
+                    ("lucky", lucky_dto),
+                    ("cake", cake_dto),
+                    ("exchange", Value::empty_array()),
+                    ("gift_info", Value::empty_array()),
+                ]),
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "activityHeroesTreasure.getInfo" => {
+            let Some(profile) = store.get_player(uid) else {
+                return Some(Err("player_missing".into()));
+            };
+            let st = get_sub_obj(profile, "act_heroes_treasure");
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::map([
+                    ("buy_num", Value::Int(obj_u64(&st, "buy_num", 0) as i32)),
+                    ("layer_id", Value::Int(obj_u64(&st, "layer_id", 1).max(1) as i32)),
+                    (
+                        "ultimate_prize_idx",
+                        Value::Int(obj_u64(&st, "ultimate_prize_idx", 0) as i32),
+                    ),
+                    ("prize_info", Value::empty_array()),
+                    (
+                        "golds_num",
+                        u64_to_amf3(profile.gold_recharge_accum_all),
+                    ),
+                    ("recharge", Value::empty_array()),
+                    ("task", Value::empty_array()),
+                ]),
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "activityPowerWheel.getInfo" => {
+            let Some(profile) = store.get_player(uid) else {
+                return Some(Err("player_missing".into()));
+            };
+            let st = get_sub_obj(profile, "act_power_wheel");
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::map([
+                    (
+                        "integral_total",
+                        Value::Int(obj_u64(&st, "integral_total", 0) as i32),
+                    ),
+                    (
+                        "integral_today",
+                        Value::Int(obj_u64(&st, "integral_today", 0) as i32),
+                    ),
+                    ("va_box", Value::empty_array()),
+                    (
+                        "va_free_num",
+                        Value::map([("1", Value::Int(1)), ("2", Value::Int(1))]),
+                    ),
+                    (
+                        "va_num",
+                        Value::map([("1", Value::Int(0)), ("2", Value::Int(0))]),
+                    ),
+                ]),
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "activitySecretEdict.getInfo" => {
+            let Some(profile) = store.get_player(uid) else {
+                return Some(Err("player_missing".into()));
+            };
+            let st = get_sub_obj(profile, "act_secret_edict");
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::map([
+                    ("score", Value::Int(obj_u64(&st, "score", 0) as i32)),
+                    ("act_day", Value::Int(obj_u64(&st, "act_day", 1).max(1) as i32)),
+                    ("edict_info", Value::empty_array()),
+                    ("sign_info", Value::empty_array()),
+                    ("task_info", Value::empty_array()),
+                    ("gift_info", Value::empty_array()),
+                    ("gift_recv_reward", Value::empty_array()),
+                    (
+                        "gift_buy_count",
+                        Value::Int(obj_u64(&st, "gift_buy_count", 0) as i32),
+                    ),
+                ]),
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
             }))
         }
 

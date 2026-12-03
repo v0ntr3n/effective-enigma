@@ -26,54 +26,87 @@ function getName(a)return g.panelNameConst.babelTowerMainPanel end end)
 _R("game/modules/babelTower/BabelTowerMainProxy",function(...) module(...,_SM"babelTower.BabelTowerProxy",_PS)_ins=nil
 _B(_M,"ins",951,"ctor",223)
 function essentialData(a)return{g.mainData.userdata,g.mainData.babelTowerData}end end)
-_R("game/modules/babelTower/BabelTowerProxy",function()return function(...) module(...,_SC"BaseProxy",_PS)BabelTowerConst=_RC"BabelTowerConst"npc_layer_info=nil _ins=nil
-_B(_M,"ins",951)
-function ctor(a)super.ctor(a)if a._skipBattleScene==nil then a._skipBattleScene=true end if a._autoClimbBabel==nil then a._autoClimbBabel=false end a._autoBusy=false a._autoBusySince=0 end
-_B(_M,"essentialData",2457,"getPassTag",667,"getCurrentLayer",666)
-function getNpcData(a)return g.mainData.babelTowerData.layer_npc_data end
-function getNpcNum(a)return#a:getNpcData()end
-function isOpen(a)return g.mainData.babelTowerData:isOpen()end
-_B(_M,"getAllScore",890,"getAllLayerNum",1586)
-function checkIsMaxLayer(a)return a:getCurrentLayer()>=a:getAllLayerNum()and g.mainData.babelTowerData.pass_tag==1 end
-function isMaxLayerOver(a)return g.mainData.babelTowerData.is_over==1 end
-function getCanAttackTimes(a)return g.mainData.babelTowerData:getCanAttackTimes()end
-function getLeftBuyTimes(a)local b=g.databaseManager.vipReader:getBabelTowerAttackTimes(g.mainData.userdata.vip)local c=a:getHaveBuyTimes()return b-c end
-function getHaveBuyTimes(a)return g.mainData.babelTowerData.buy_attack_num end
-function getCostBuyTimes(a,b)local c=g.databaseManager.currentConfigReader:getBabelTowerNumCost()for d,e in ipairs(c)do if b<=e[1]then return e[2]end end end
-function getBuffData(a)local b={}local c=g.mainData.babelTowerData.buff_map for d,e in pairs(c.attr or{})do table.insert(b,e)end for f,h in pairs(c.gift or{})do for i,j in pairs(h)do for k,l in pairs(j)do table.insert(b,l)end end end return b end
-function getMyBuffData(a)local b=a:getBuffData()local c={}for d,e in ipairs(b)do if e.dbItem.target==1 then table.insert(c,e)end end return c end
-function getEnemyBuffData(a)local b=a:getBuffData()local c={}for d,e in ipairs(b)do if e.dbItem.target==2 then table.insert(c,e)end end return c end
-function getEnemyBuffNames(a)local b=a:getEnemyBuffData()local c=""if#b>0 then for d,e in ipairs(b)do c=c.."  "..e.dbItem.name end else c=lang"translate_1849"end return c end
-function specialEvent(a,b,c)if not g.mainData.babelTowerData:checkInAct()then g.alertSuspend:showAlert(lang"solo_not_begin")return end g.network:sendMsg("babeltower.specialEvent",function(d,e)a:OnSpecialEvent(d,e,b,c)end,{a:getCurrentLayer(),b.index})end
-function OnSpecialEvent(a,b,c,d,e)if type(b)=="table"and b.result=="success"then if d.type_id==BabelTowerConst.TYPE_NPC5 then local f=g.util:parseDropsToTable(b.reward)g.rewardManager:addRewardsByFixTb(f,false)if a._skipBattleScene~=false or a._autoClimbBabel then if f and#f>0 and g.rewardListInfoManager then pcall(function()g.rewardListInfoManager:showInfo(f)end)end else g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,{items=f,isBabelTowerItem=true})end elseif d.type_id==BabelTowerConst.TYPE_NPC7 or d.type_id==BabelTowerConst.TYPE_NPC8 or d.type_id==BabelTowerConst.TYPE_NPC9 then g.mainData.babelTowerData:updateBuff(d.addBuffInfo)AudioEngine.playEffectByID(428)g.alertSuspend:showAlert(string.format(lang"translate_1842",d.addBuffInfo.dbItem.name))end local h=d.type_dbItem.pass local i=(h and h==1)and true or false if i then g.mainData.babelTowerData.pass_tag=1 else a:clearIndex()end d:setPass(true)sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE)elseif type(b)=="table"and b.result=="fail"then g.mainData.babelTowerData:addAttackTimes(1)g.mainData.babelTowerData:clearAllBuff()a:clearIndex()sendNotification(g.noteConst.NOTE_BABEL_TOWER_FIGHT_END)sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE)end a:_unlockAutoBusy()if e then e()end end
-function attack(a,b)if not g.mainData.babelTowerData:checkInAct()then g.alertSuspend:showAlert(lang"solo_not_begin")return end g.network:sendMsg("babeltower.attack",function(c,d)a:onAttack(c,d,b)end,{a:getCurrentLayer(),b.index})end
-function onAttack(a,b,c,d)if a._skipBattleScene~=false then if type(b)=="table"and b.result=="success"then d.is_pass=true if d.setPass then d:setPass(true)end g.mainData.babelTowerData.pass_tag=1 g.mainData.babelTowerData:updateBuffNum()local e=g.util:parseDropsToTable(b.reward)if e and#e>0 then g.rewardManager:addRewardsByFixTb(e,false)if g.rewardListInfoManager then pcall(function()g.rewardListInfoManager:showInfo(e)end)end end g.timerManager:addTimer(.01,nil,function()a:_unlockAutoBusy()sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE_BUFF)sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE)end,1)else g.mainData.babelTowerData:addAttackTimes(1)g.mainData.babelTowerData:clearAllBuff()a:clearIndex()a:_unlockAutoBusy()a:setAutoClimb(false)g.timerManager:addTimer(.01,nil,function()g.alertSuspend:showAlert"Khiêu chiến Thông Thiên Tháp thất bại"sendNotification(g.noteConst.NOTE_BABEL_TOWER_FIGHT_END)sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE_BUFF)sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE)end,1)end return end a:_unlockAutoBusy()g.battleManager:creatFight(g.fightConst.COPY_BABEL_TOWER,{ret=b,npc=d})if b.result=="success"then d.is_pass=true g.mainData.babelTowerData.pass_tag=1 g.mainData.babelTowerData:updateBuffNum()elseif b.result=="fail"then g.mainData.babelTowerData:addAttackTimes(1)g.mainData.babelTowerData:clearAllBuff()a:clearIndex()end end
-function answer(a,b,c,d)if not g.mainData.babelTowerData:checkInAct()then g.alertSuspend:showAlert(lang"solo_not_begin")return end g.network:sendMsg("babeltower.answer",function(c,e)a:onAnswer(c,e,b,d)end,{a:getCurrentLayer(),b.index,c})end
-function onAnswer(a,b,c,d,e)if b.result=="success"then d.is_pass=true g.mainData.babelTowerData.pass_tag=1 sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE)elseif b.result=="fail"then g.mainData.babelTowerData:addAttackTimes(1)g.mainData.babelTowerData:clearAllBuff()a:clearIndex()end if e then e(b.result=="success",b.reward)end end
-function setIndex(a,b,c)if not g.mainData.babelTowerData:checkInAct()then g.alertSuspend:showAlert(lang"solo_not_begin")return end g.network:sendMsg("babeltower.setIdx",function(d,e)a:onSetIndex(d,e,b,c)end,{a:getCurrentLayer(),b.index})end
-function onSetIndex(a,b,c,d,e)g.mainData.babelTowerData.idx=d.index sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE)if e then e()end end
-function clearIndex(a)g.mainData.babelTowerData.idx=0 end
-function getSelectNpcIndex(a)return g.mainData.babelTowerData.idx end
-function getSelectNpc(a)local b=a:getSelectNpcIndex()local c=g.mainData.babelTowerData.layer_npc_data for d,e in ipairs(c)do if e.index==b then return e end end end
-function sendBuyAttackTimes(a,b,c,d)if not g.mainData.babelTowerData:checkInAct()then g.alertSuspend:showAlert(lang"solo_not_begin")return end if not g.spendManager:checkIsEnoughByInfo(g.priceTypeConst.GOLD,c,true)then return end g.network:sendMsg("babeltower.buyAtkNum",function(e,f)a:onSendBuyAttackTimes(e,f,b,c,d)end,{b})end
-function onSendBuyAttackTimes(a,b,c,d,e,f)if b=="ok"then g.spendManager:spendByInfo(g.priceTypeConst.GOLD,e)g.mainData.babelTowerData:addBuyAttackNum(d)if f then f()end end end
-function passLayer(a,b)if not g.mainData.babelTowerData:checkInAct()then g.alertSuspend:showAlert(lang"solo_not_begin")return end g.network:sendMsg("babeltower.passFloor",function(c,d)a:onPassLayer(c,d,b)end,{a:getCurrentLayer()})end
-function onPassLayer(a,b,c,d)if next(b)then g.mainData.babelTowerData:updateNpcData(b)a:clearIndex()g.mainData.babelTowerData.pass_tag=0 if d then d()end else g.mainData.babelTowerData.is_over=1 g.mainData.babelTowerData:updateNpcData(b)g.moduleManager.open(g.panelNameConst.babelTowerEnd)end end
-function isHasSweepCruLayer(a)local b=a:getCurrentLayer()local c=g.mainData.babelTowerData:getSweepFloor()if b==c and a:getPassTag()==1 and g.mainData.babelTowerData.isSweep==1 then return true end return false end
-function _sortReward(a,b)table.sort(b,function(a,b)local c=g.databaseManager.babelTowerItemReader:getRowById(a[2])local d=g.databaseManager.babelTowerItemReader:getRowById(b[2])if c.quality>d.quality then return true end if c.quality<d.quality then return false end return c.sort>d.sort end)return b end
-function csSweep(a,b)local c=string.format(lang"translate_2360",g.mainData.babelTowerData:getSweepFloor())local d=function()g.network:sendMsg(g.netConst.CS_BABELTOWER_SWEEP,function(c,d)local e={}e.rewards=g.util:parseDropsToTable{babel_tower=c.babel_tower}or{}e.rewards=a:_sortReward(e.rewards)if c.copper then table.insert(e.rewards,{g.priceTypeConst.COPPER,0,tonumber(c.copper)})end e.score=c.score e.sureCB=function()a:csGetInfo(b)end g.moduleManager.open(g.panelNameConst.sweepGetRewardPanel,e,true)end,{})end g.alertManager:showRichTextAlert(c,d,lang"ui_524")end
-function csGetInfo(a,b)g.network:sendMsg(g.netConst.CS_BABELTOWER_GETINFO,function(a,c)g.mainData.babelTowerData:parseData(a)if b then b()end end,{})end
-local function k()if not g or not g.timerManager or g.timerManager._fastRepeatingTimerShimmed then return end g.timerManager._fastRepeatingTimerShimmed=true local a=g.timerManager.addTimer g.timerManager.addTimer=function(b,c,d,e,f,g,h,i)if(f==nil or f==0)and d==nil and e~=nil then d=e if g==nil then g=h end end return a(b,c,d,e,f,g,h,i)end end
-_B(_M,"_getNowSec",2424,"_lockAutoBusy",1386,"_unlockAutoBusy",777,"_checkAutoBusyWatchdog",4620)
-function setSkipBattleScene(a,b)a._skipBattleScene=(b~=false)end
-_B(_M,"getSkipBattleScene",1895)
-function setAutoClimb(a,b)k()a._autoClimbBabel=(b==true)a:_unlockAutoBusy()if a._autoClimbTimerId then g.timerManager:removeTimer(a._autoClimbTimerId)a._autoClimbTimerId=nil end if a._autoClimbBabel then a:setSkipBattleScene(true)a._autoClimbTimerId=g.timerManager:addTimer(.12,nil,a._onAutoClimbTick,0,nil,a)a:_onAutoClimbTick()end end
-function getAutoClimb(a)return a._autoClimbBabel==true end
-function _onAutoClimbTick(a)if not a._autoClimbBabel then if a._autoClimbTimerId then g.timerManager:removeTimer(a._autoClimbTimerId)a._autoClimbTimerId=nil end a:_unlockAutoBusy()return end a:_checkAutoBusyWatchdog()if a._autoBusy then return end pcall(function()a:stepAutoClimb()end)end
-function autoClaimFloorAndScoreBoxes(a)pcall(function()local a=require"game.modules.babelTower.main.score.BabelTowerScoreProxy":ins()local b={1,2}local function c(d)if d>#b then return end local e=b[d]if not a:checkCanGainAllByType(e)then c(d+1)return end local f=false local h=g.timerManager and g.timerManager:addTimer(2.5,function()if f then return end f=true c(d+1)end,nil,1)g.network:sendMsg("babeltower.autoReceiveReward",function(a)if h and g.timerManager then pcall(function()g.timerManager:removeTimer(h)end)end if f then return end f=true if type(a)=="table"and a.receive then local b=(e==1)and g.mainData.babelTowerData.layer_reward_map or g.mainData.babelTowerData.score_map local i={}for j,k in pairs(a.receive)do local l=b[tonumber(k)]if l then l:setState(true)local m=(e==1)and l.reward or l:getReward()for n,o in ipairs(m or{})do table.insert(i,o)end end end if#i>0 then g.rewardManager:addRewardsByFixTb(i,false)if g.rewardListInfoManager then pcall(function()g.rewardListInfoManager:showInfo(g.util:mergeRewards(i))end)end end sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE_RED_POINT)end c(d+1)end,{e},true)end c(1)end)end
-function _chooseBestNpcForAuto(a)local b=a:getSelectNpcIndex()if b and b>0 then local c=a:getSelectNpc()if c and not c.is_pass then return c end end local d=a:getNpcData()or{}local e={[BabelTowerConst.TYPE_NPC5]=1,[BabelTowerConst.TYPE_NPC7]=2,[BabelTowerConst.TYPE_NPC8]=3,[BabelTowerConst.TYPE_NPC9]=4,[BabelTowerConst.TYPE_NPC2]=5,[BabelTowerConst.TYPE_NPC1]=6,[BabelTowerConst.TYPE_NPC10]=7,[BabelTowerConst.TYPE_NPC4]=8}local f local g=999 for h,i in ipairs(d)do if i and not i.is_pass and i.type_id~=BabelTowerConst.TYPE_NPC3 and i.type_id~=BabelTowerConst.TYPE_NPC6 then local j=e[i.type_id]or 50 if j<g then g=j f=i end end end return f end
-function _executeNpcDirect(a,b)if not b then a:_unlockAutoBusy()return end a:_lockAutoBusy()local function c()a:_lockAutoBusy()local c=b.type_id if c==BabelTowerConst.TYPE_NPC5 or c==BabelTowerConst.TYPE_NPC7 or c==BabelTowerConst.TYPE_NPC8 or c==BabelTowerConst.TYPE_NPC9 or c==BabelTowerConst.TYPE_NPC6 then a:specialEvent(b,function()a:_unlockAutoBusy()end)elseif c==BabelTowerConst.TYPE_NPC1 or c==BabelTowerConst.TYPE_NPC2 or c==BabelTowerConst.TYPE_NPC10 then a:attack(b)elseif c==BabelTowerConst.TYPE_NPC4 then local d=(b.answer and tonumber(b.answer.right))or 1 a:answer(b,d,function(b,c)if b and c then local d=g.util:parseDropsToTable(c)if d and#d>0 then g.rewardManager:addRewardsByFixTb(d,false)if g.rewardListInfoManager then pcall(function()g.rewardListInfoManager:showInfo(d)end)end end end a:_unlockAutoBusy()sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE)end)else a:_unlockAutoBusy()end end if a:getSelectNpcIndex()==0 then a:setIndex(b,c)else c()end end
-function stepAutoClimb(a)if not a._autoClimbBabel then return end a:_checkAutoBusyWatchdog()if a._autoBusy then return end if not g.mainData.babelTowerData:checkInAct()then a:setAutoClimb(false)g.alertSuspend:showAlert(lang"solo_not_begin")sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE)return end if a:isMaxLayerOver()or a:checkIsMaxLayer()then a:autoClaimFloorAndScoreBoxes()a:setAutoClimb(false)g.alertSuspend:showAlert"Đã vượt tầng cao nhất Thông Thiên Tháp!"sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE)return end if a:getCanAttackTimes()<=0 then a:setAutoClimb(false)g.alertSuspend:showAlert(lang"translate_1841")sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE)return end a._skipBattleScene=true a:autoClaimFloorAndScoreBoxes()if a:getPassTag()==1 then a:_lockAutoBusy()a:passLayer(function()a:_unlockAutoBusy()sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE)end)return end local b=a:_chooseBestNpcForAuto()if not b then a:setAutoClimb(false)sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE)return end a:_executeNpcDirect(b)end end end,true)
+_R("game/modules/babelTower/BabelTowerProxy",function()return function(...)
+module(...,seeall("core.BaseProxy"),package.seeall)BabelTowerConst=require("game.consts.BabelTowerConst")
+npc_layer_info=nil _ins=nil function ins(self)_ins=_ins or self:new()return _ins end
+function ctor(self)super.ctor(self)end
+function essentialData(self)return{g.mainData.userdata,g.mainData.babelTowerData,g.mainData.babelTowerBagData}
+end function getPassTag(self)return g.mainData.babelTowerData.pass_tag end
+function getCurrentLayer(self)return g.mainData.babelTowerData.layer end
+function getNpcData(self)return g.mainData.babelTowerData.layer_npc_data end
+function getNpcNum(self)local npcs=self:getNpcData()return npcs and#npcs or 0 end
+function isOpen(self)return g.mainData.babelTowerData:isOpen()end
+function getAllScore(self)return g.mainData.babelTowerData:getScore()end
+function getAllLayerNum(self)local ids_tb=g.databaseManager.babelTowerConfigReader:getAllIds()return#ids_tb
+end function checkIsMaxLayer(self)return self:getCurrentLayer()>=self:getAllLayerNum()and g.mainData.babelTowerData.pass_tag==1
+end function isMaxLayerOver(self)return g.mainData.babelTowerData.is_over==1 end
+function getCanAttackTimes(self)return g.mainData.babelTowerData:getCanAttackTimes()end
+function getLeftBuyTimes(self)local vip_times=g.databaseManager.vipReader:getBabelTowerAttackTimes(g.mainData.userdata.vip)
+local have_buy_times=self:getHaveBuyTimes()return vip_times-have_buy_times end
+function getHaveBuyTimes(self)return g.mainData.babelTowerData.buy_attack_num end
+function getCostBuyTimes(self,index)local cost_arr=g.databaseManager.currentConfigReader:getBabelTowerNumCost()
+for k,v in ipairs(cost_arr)do if index<=v[1]then return v[2]end end end
+function getBuffData(self)local buff_data={}local buff_map=g.mainData.babelTowerData.buff_map for buffId,buff in pairs(buff_map["attr"]or{})do
+table.insert(buff_data,buff)end for buff_type,buffData in pairs(buff_map["gift"]or{})do for buffTarget,buffInfo in pairs(buffData)do
+for buffId,buff in pairs(buffInfo)do table.insert(buff_data,buff)end end end return buff_data end
+function getMyBuffData(self)local buffs=self:getBuffData()local enemyBuffs={}for _,buff in ipairs(buffs)do
+if buff.dbItem.target==1 then table.insert(enemyBuffs,buff)end end return enemyBuffs end
+function getEnemyBuffData(self)local buffs=self:getBuffData()local enemyBuffs={}for _,buff in ipairs(buffs)do
+if buff.dbItem.target==2 then table.insert(enemyBuffs,buff)end end return enemyBuffs end
+function getEnemyBuffNames(self)local enemyBuffs=self:getEnemyBuffData()local buff_str=""if#enemyBuffs>0 then
+for _,buff in ipairs(enemyBuffs)do buff_str=buff_str.."  "..buff.dbItem.name end else buff_str=lang("translate_1849")
+end return buff_str end function specialEvent(self,npc,cb)if not g.mainData.babelTowerData:checkInAct()then
+g.alertSuspend:showAlert(lang("solo_not_begin"))return end g.network:sendMsg("babeltower.specialEvent",function(ret,args)self:OnSpecialEvent(ret,args,npc,cb)end,{self:getCurrentLayer(),npc.index})
+end function OnSpecialEvent(self,ret,args,npc,cb)if ret["result"]=="success"then if npc.type_id==BabelTowerConst.TYPE_NPC5 then
+local tab=g.util:parseDropsToTable(ret["reward"])g.rewardManager:addRewardsByFixTb(tab,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,{items=tab,isBabelTowerItem=true})
+elseif npc.type_id==BabelTowerConst.TYPE_NPC7 or npc.type_id==BabelTowerConst.TYPE_NPC8 or npc.type_id==BabelTowerConst.TYPE_NPC9 then
+g.mainData.babelTowerData:updateBuff(npc.addBuffInfo)AudioEngine.playEffectByID(428)g.alertSuspend:showAlert(string.format(lang("translate_1842"),npc.addBuffInfo.dbItem.name))
+end local has_pass=npc.type_dbItem.pass local can_pass=false if has_pass and has_pass==1 then can_pass=true
+end if can_pass then g.mainData.babelTowerData.pass_tag=1 else self:clearIndex()end npc:setPass(true)
+sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE)elseif ret["result"]=="fail"then g.mainData.babelTowerData:addAttackTimes(1)
+g.mainData.babelTowerData:clearAllBuff()self:clearIndex()end if cb then cb()end end
+function attack(self,npc)if not g.mainData.babelTowerData:checkInAct()then g.alertSuspend:showAlert(lang("solo_not_begin"))
+return end g.network:sendMsg("babeltower.attack",function(ret,args)self:onAttack(ret,args,npc)end,{self:getCurrentLayer(),npc.index})
+end function onAttack(self,ret,args,npc)g.battleManager:creatFight(g.fightConst.COPY_BABEL_TOWER,{ret=ret,npc=npc})
+if ret["result"]=="success"then npc.is_pass=true g.mainData.babelTowerData.pass_tag=1 g.mainData.babelTowerData:updateBuffNum()
+elseif ret["result"]=="fail"then g.mainData.babelTowerData:addAttackTimes(1)g.mainData.babelTowerData:clearAllBuff()
+self:clearIndex()end end function answer(self,npc,choose,cb)if not g.mainData.babelTowerData:checkInAct()then
+g.alertSuspend:showAlert(lang("solo_not_begin"))return end g.network:sendMsg("babeltower.answer",function(ret,args)self:onAnswer(ret,args,npc,cb)end,{self:getCurrentLayer(),npc.index,choose})
+end function onAnswer(self,ret,args,npc,cb)if ret["result"]=="success"then npc.is_pass=true g.mainData.babelTowerData.pass_tag=1
+sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE)elseif ret["result"]=="fail"then g.mainData.babelTowerData:addAttackTimes(1)
+g.mainData.babelTowerData:clearAllBuff()self:clearIndex()end if cb then cb(ret["result"]=="success",ret["reward"])
+end end function setIndex(self,npc,cb)if not g.mainData.babelTowerData:checkInAct()then g.alertSuspend:showAlert(lang("solo_not_begin"))
+return end g.network:sendMsg("babeltower.setIdx",function(ret,args)self:onSetIndex(ret,args,npc,cb)end,{self:getCurrentLayer(),npc.index})
+end function onSetIndex(self,ret,args,npc,cb)g.mainData.babelTowerData.idx=npc.index sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE)
+if cb then cb()end end function clearIndex(self)g.mainData.babelTowerData.idx=0 end
+function getSelectNpcIndex(self)return g.mainData.babelTowerData.idx end
+function getSelectNpc(self)local npc_id=self:getSelectNpcIndex()local layer_npc_data=g.mainData.babelTowerData.layer_npc_data
+for _,npc in ipairs(layer_npc_data)do if npc.index==npc_id then return npc end end end
+function sendBuyAttackTimes(self,buy_num,all_cost,callback)if not g.mainData.babelTowerData:checkInAct()then
+g.alertSuspend:showAlert(lang("solo_not_begin"))return end if not g.spendManager:checkIsEnoughByInfo(g.priceTypeConst.GOLD,all_cost,true)then
+return end g.network:sendMsg("babeltower.buyAtkNum",function(ret,args)self:onSendBuyAttackTimes(ret,args,buy_num,all_cost,callback)end,{buy_num})
+end function onSendBuyAttackTimes(self,ret,args,buy_num,all_cost,callback)if ret=="ok"then g.spendManager:spendByInfo(g.priceTypeConst.GOLD,all_cost)
+g.mainData.babelTowerData:addBuyAttackNum(buy_num)if callback then callback()end end end
+function passLayer(self,cb)if not g.mainData.babelTowerData:checkInAct()then g.alertSuspend:showAlert(lang("solo_not_begin"))
+return end g.network:sendMsg("babeltower.passFloor",function(ret,args)self:onPassLayer(ret,args,cb)end,{self:getCurrentLayer()})
+end function onPassLayer(self,ret,args,cb)if next(ret)then g.mainData.babelTowerData:updateNpcData(ret)
+self:clearIndex()g.mainData.babelTowerData.pass_tag=0 if cb then cb()end else g.mainData.babelTowerData.is_over=1
+g.mainData.babelTowerData:updateNpcData(ret)g.moduleManager.open(g.panelNameConst.babelTowerEnd)end end
+function isHasSweepCruLayer(self)local layer=self:getCurrentLayer()local sweepFloor=g.mainData.babelTowerData:getSweepFloor()
+if layer==sweepFloor and self:getPassTag()==1 and g.mainData.babelTowerData.isSweep==1 then return true
+end return false end function _sortReward(self,tb)table.sort(tb,function(a,b)local a_db=g.databaseManager.babelTowerItemReader:getRowById(a[2])
+local b_db=g.databaseManager.babelTowerItemReader:getRowById(b[2])if a_db.quality>b_db.quality then return true end
+if a_db.quality<b_db.quality then return false end return a_db.sort>b_db.sort end)return tb end
+function csSweep(self,endCallBack)local str=string.format(lang("translate_2360"),g.mainData.babelTowerData:getSweepFloor())
+local confimCb=function()g.network:sendMsg(g.netConst.CS_BABELTOWER_SWEEP,function(ret,args)Logger.showTrace("========扫荡 = %s",ret)
+local args={}args.rewards=g.util:parseDropsToTable({babel_tower=ret.babel_tower})or{}args.rewards=self:_sortReward(args.rewards)
+if ret.copper then table.insert(args.rewards,{g.priceTypeConst.COPPER,0,tonumber(ret.copper)})end args.score=ret.score
+args.sureCB=function()self:csGetInfo(endCallBack)end g.moduleManager.open(g.panelNameConst.sweepGetRewardPanel,args,true)
+end,{})end g.alertManager:showRichTextAlert(str,confimCb,lang("ui_524"))end
+function csGetInfo(self,endCallBack)g.network:sendMsg(g.netConst.CS_BABELTOWER_GETINFO,function(ret,args)
+Logger.showTrace("========csGetInfo = %s",ret)g.mainData.babelTowerData:parseData(ret)if endCallBack then endCallBack()end
+end,{})end
+end end,true)
 _R("game/modules/babelTower/BabelTowerRankCell",function(...) module(...,_SM"babelTower.rank.BabelTowerRankUserCell",_PS)
 function getContentPanel(a)return g.baseJsonUI:new("UI_babelTower_main_out_cell")end end)
 _R("game/modules/babelTower/BabelTowerScene",function()return function(...) module(...,_SU"BaseScene",_PS)BabelTowerProxy=_RM"babelTower.BabelTowerProxy"BabelTowerConst=_RC"BabelTowerConst"BabelTowerNpcCell=_RM"babelTower.main.BabelTowerNpcCell"BabelTowerBuffStatusCell=_RM"babelTower.main.BabelTowerBuffStatusCell"ResourcesFreeCombineUI=_RM"uiModule.ResourcesFreeCombineUI"BG_NEXT="common/tongtiantaTX_jiemain"NPC_EFFECT1="MagicEffect/xiaobingchuxianA_1"NPC_EFFECT2="MagicEffect/xiaobingchuxianA_2"talk_pos=nil

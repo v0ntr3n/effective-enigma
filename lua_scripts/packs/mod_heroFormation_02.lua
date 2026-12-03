@@ -444,22 +444,69 @@ a.titlePanel:setPositionY(e)
 local C=10
 a:setSize(CCSize(a.panel:getSize().width,e+a.titlePanel:getSize().height+C))
 end end)
-_R("game/modules/heroFormation/component/attr/AttrItemSkill",function(...) module(...,_SU"BaseUI",_PS)_titlelabel=nil lastY_init=0 gapY_titlePanel=10
-_B(_M,"ctor",152,"initLayout",5536,"setHtid",2684,"setHeroInfo",1834,"getHeroDressStoryValue",6584)
-function getBrightBookValue(a,b)
-if a.heroInfo and g.mainData.herosData:getHeroInfo(a.heroInfo.hid)==nil then
-return 0
-end
-if a.heroInfo and not a.heroInfo.isProtagonist then return 0 end
-if b.type==1 and a.heroInfo then
-return g.mainData.fashionBrightBookData:getBrightBookAngerBuff()
-end
-if b.type==2 and a.heroInfo then
-return g.mainData.fashionBrightBookData:getBrightBookAttackBuff()
-end
-return 0
-end
-_B(_M,"getSkillValue",6263,"getSkillDes",6733,"getDarkGoldHeroJointSkillDes",8155,"_initSkill",8400,"update",2,"createInstance",239) end)
+_R("game/modules/heroFormation/component/attr/AttrItemSkill",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)_titlelabel=nil lastY_init=0 gapY_titlePanel=10
+function ctor(self)self:initLayout()end
+function initLayout(self)self.panel=g.baseJsonUI:new("UI_heroDetail_skill")self:addChild(self.panel)self.titlePanel=self.panel:getUIByName("Panel_4")
+self._titlelabel=self.panel:getUIByName("Label_title")self._container=self.panel:getUIByName("Panel_container")
+end function setHtid(self,htid)local dbMgr=(type(self.getDbManager)=="function"and self:getDbManager())or g.databaseManager
+local record=dbMgr.heroReader:getRowById(htid)self:_initSkill(record)end
+function setHeroInfo(self,heroInfo)self.heroInfo=heroInfo self:_initSkill(heroInfo["record"])end local function _isTMMode(self)
+if type(self)=="table"or type(self)=="userdata"then if self._isTM~=nil then return self._isTM==true end
+end local ok,tmCtx=pcall(require,"core.TMContext")if ok and type(tmCtx)=="table"and type(tmCtx.isActive)=="function"then
+return tmCtx.isActive()end local gTbl=rawget(_G,"g")return(type(gTbl)=="table"and gTbl.isTM==true)or rawget(_G,"IS_IN_TM")==true
+end local function _getMainData(self)if type(self)=="table"or type(self)=="userdata"then if type(self.getMainData)=="function"then
+return self:getMainData()end end local gTbl=rawget(_G,"g")if type(gTbl)~="table"then return nil end if _isTMMode(self)and gTbl.mainData_TM~=nil then
+return gTbl.mainData_TM end return gTbl.mainData end local function _isOtherHero(heroInfo)if not heroInfo then
+return false end if type(heroInfo._NAME)=="string"and string.find(heroInfo._NAME,"heroOther",1,true)then
+return true end return heroInfo.userInfo~=nil end local function _isOwnHero(self,mainData)if not self or not self.heroInfo or _isOtherHero(self.heroInfo)then
+return false end local herosData=mainData and mainData.herosData if not(herosData and type(herosData.getHeroInfo)=="function")then
+return false end local ownHero=herosData:getHeroInfo(self.heroInfo.hid)if ownHero==nil then return false
+end if ownHero~=self.heroInfo and type(ownHero)=="table"and ownHero.hid~=nil then return false end return true
+end function getHeroDressStoryValue(self,record)local mainData=_getMainData(self)if not _isOwnHero(self,mainData)then
+return 0 end local gTbl=rawget(_G,"g")local dressStoryMgr=nil if _isTMMode(self)then dressStoryMgr=gTbl and gTbl.heroDressStoryManager_TM or nil
+else dressStoryMgr=gTbl and gTbl.heroDressStoryManager or nil end local dressId=self.heroInfo.record and self.heroInfo.record.heroStory_dress_id
+if not(dressStoryMgr and dressId and record)then return 0 end if record.type==1 then return dressStoryMgr:getDressAngerBuff(dressId)
+end if record.type==2 then return dressStoryMgr:getDressAttackBuff(dressId)end return 0 end
+function getBrightBookValue(self,record)if _isTMMode(self)then return 0 end local mainData=_getMainData(self)
+local brightBookData=mainData and mainData.fashionBrightBookData if not brightBookData or not _isOwnHero(self,mainData)or not self.heroInfo.isProtagonist then
+return 0 end if record and record.type==1 then return brightBookData:getBrightBookAngerBuff()end if record and record.type==2 then
+return brightBookData:getBrightBookAttackBuff()end return 0 end
+function getSkillValue(self,str,skill_id)local s="function fun(level,hero_level,hero_progress_level) local data %s return data end return fun"
+s=string.format(s,str)local fun=loadstring(s)()if(self.heroInfo)then return fun(self.heroInfo:getSkillLevel(skill_id),self.heroInfo["level"],self.heroInfo["evolve_level"])
+else return fun(1,1,0)end end
+function getSkillDes(self,record)local lenth=#record["des_replace"]local des=record["desc"]for index,str in ipairs(record["des_replace"])do
+local value=self:getSkillValue(str,record["id"])if index==1 then value=value+self:getHeroDressStoryValue(record)+self:getBrightBookValue(record)
+end local pattern="%[data"..index.."%]"des=string.gsub(des,pattern,value)end return des end
+function getDarkGoldHeroJointSkillDes(self,record)local mainData=_getMainData(self)local jointSkillData=(not _isTMMode(self))and _isOwnHero(self,mainData)and mainData and mainData.jointSkillData or nil
+local jointSkillItem=jointSkillData and self.heroInfo and jointSkillData:getJointSkillItem2(self.heroInfo.htid)or nil
+if jointSkillItem and jointSkillItem.isActivate and jointSkillItem.progress_rank then local increment,type=jointSkillItem:getAngryAtkUp()
+local angryAtks=record.attribute_init local angryAtk for _,v in ipairs(angryAtks)do if v[1]==type then angryAtk=v[2]break end
+end if not angryAtk then Logger.showFatal(string.format("未找到伤害类型%s",type))end angryAtk=angryAtk+increment
+local des=record["desc"]des=string.gsub(des,"%[data1%]",angryAtk/100+self:getHeroDressStoryValue(record)+self:getBrightBookValue(record))
+local perUp=jointSkillItem:getPercentageUp()local perStr=record["des_replace2"][1]local s="local data2;%s;return data2"
+if perStr then s=string.format(s,perStr)local per=loadstring(s)()if perUp and perUp>0 then per=per+perUp/100
+end des=string.gsub(des,"%[data2%]",per)end for index,str in ipairs(record["des_replace"])do local value=self:getSkillValue(str,record["id"])
+local pattern="%[data"..index.."%]"des=string.gsub(des,pattern,value)end return des else return self:getSkillDes(record)
+end end function _initSkill(self,data)self._container:removeAllChildrenWithCleanup(true)local lastY=self.lastY_init
+local DESCX=105 local NAMEX=50 local FONT_SIZE=22 local gap_right=15 local common_skill=data["com_atk"]
+local angry_skill=data["angry_atk"]if(self.heroInfo)then common_skill=self.heroInfo:getCommonSkill()
+angry_skill=self.heroInfo:getAngrySkill()end local img=ImageView:create()img:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_nu"))
+self._container:addChild(img)img:setAnchorPoint(ccp(0,0.5))local dbMgr=(type(self.getDbManager)=="function"and self:getDbManager())or g.databaseManager
+local record=dbMgr.skillReader:getRowById(angry_skill)local name=string.format("[%s]",record.name)local desc
+if self.heroInfo and self.heroInfo:isDarkGoldMax()then desc=self:getDarkGoldHeroJointSkillDes(record)else
+desc=self:getSkillDes(record)end local str1=string.format("<tp=1,c=bfa275,fs=22,><>%s %s@|",name,desc)
+local tRich,defProp=g.richTextUtil:hypertextToTable(str1)self._desclabel=g.richTextUtil:createRichTextFromTable(tRich,CCSize(self._container:getSize().width-NAMEX-gap_right,0),defProp)
+self._desclabel:setAnchorPoint(ccp(0,0))self._container:addChild(self._desclabel)lastY=lastY+self._desclabel:getTextHeight()+10
+self._desclabel:setPosition(ccp(NAMEX,lastY))img:setPositionY(lastY-FONT_SIZE/2)img=ImageView:create()img:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_pu"))
+self._container:addChild(img)img:setAnchorPoint(ccp(0,0.5))lastY=lastY+5 if lastY<50 then lastY=50 end
+record=dbMgr.skillReader:getRowById(common_skill)desc=self:getSkillDes(record)str1=string.format("<tp=1,c=bfa275,fs=22,><>[%s] %s@|",record["name"],desc)
+tRich,defProp=g.richTextUtil:hypertextToTable(str1)self._desclabel=g.richTextUtil:createRichTextFromTable(tRich,CCSize(self._container:getSize().width-NAMEX-gap_right,0),defProp)
+self._desclabel:setAnchorPoint(ccp(0,0))self._container:addChild(self._desclabel)lastY=lastY+self._desclabel:getTextHeight()+5
+self._desclabel:setPosition(ccp(NAMEX,lastY))img:setPositionY(lastY-FONT_SIZE/2)lastY=lastY+self.gapY_titlePanel
+self.titlePanel:setPositionY(lastY)local dis=10 self:setSize(CCSize(self.panel:getSize().width,lastY+self.titlePanel:getSize().height+dis))
+end function update(self)end function createInstance(options)return Layout:create()end
+end end,true)
 _R("game/modules/heroFormation/component/attr/AttrItemUnion",function(...) module(...,_SU"BaseUI",_PS)
 AttrItemUnionItem=_RM"heroFormation.component.attr.AttrItemUnionItem"
 HeroUtil=_RM"hero.HeroUtil"

@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use gserver_gameplay::engine::GameplayEngine;
 use gserver_gameplay::player::{
     BagCategory, BagItem as GameplayBagItem, HeroInstance as GameplayHero,
     PlayerState as GameplayPlayer,
@@ -261,7 +262,10 @@ pub fn profile_to_gameplay_state_with_store(
     let mut gp = GameplayPlayer::new(profile.uid, profile.uname.clone(), profile.utid);
     gp.pid = profile.pid.clone();
     gp.level = profile.level.max(1);
-    gp.exp = profile.exp;
+    let min_player_exp = gserver_data::exp_curve_by_id(1)
+        .map(|c| c.total_exp_for_level(gp.level))
+        .unwrap_or(0);
+    gp.exp = profile.exp.max(min_player_exp);
     gp.vip = profile.vip;
     gp.vip_exp = profile.vip_exp;
     gp.is_recharge = profile.is_recharge;
@@ -333,9 +337,15 @@ pub fn profile_to_gameplay_state_with_store(
 
     gp.dress_id = profile.dress_id;
     gp.avatar_id = profile.avatar_id;
+    gp.guild_id = profile.guild_id;
+    gp.cross_guild_id = profile.cross_guild_id;
     gp.online_accum_secs = profile.online_accum_time.max(gp.online_accum_secs);
     gp.chat_ban_until = profile.ban_chat_time;
-    gp.server_id = format!("game{}", profile.group_id);
+    let clean_gid = profile
+        .group_id
+        .strip_prefix("game")
+        .unwrap_or(&profile.group_id);
+    gp.server_id = format!("game{clean_gid}");
     gp.server_open_time = profile.server_open_time.clone();
     gp.gm_enabled = true;
 
@@ -351,7 +361,17 @@ pub fn profile_to_gameplay_state_with_store(
         if let Some(tpl) = gserver_data::hero_by_htid(hero.htid) {
             gh.quality = u32::from(tpl.init_quality);
         }
-        gh.exp = hero.exp;
+        let hero_curve_id = if hero.htid <= 36 {
+            1
+        } else {
+            gserver_data::hero_by_htid(hero.htid)
+                .map(|h| h.exp_curve_id)
+                .unwrap_or(2)
+        };
+        let min_hero_exp = gserver_data::exp_curve_by_id(hero_curve_id)
+            .map(|c| c.total_exp_for_level(gh.level))
+            .unwrap_or(0);
+        gh.exp = hero.exp.max(min_hero_exp);
         gh.evolve_level = hero.evolve_level;
         gh.upgrade_level = hero.upgrade_level;
         gh.awake_rank = hero.awake_rank;
@@ -603,9 +623,18 @@ pub fn sync_gameplay_back_to_profile(
         gp.tm_treasure_shop_coin,
     );
 
-    profile.execution_time = gp.execution_time.max(now_ts);
-    profile.energy_time = gp.energy_time.max(now_ts);
+    profile.execution_time = if gp.execution_time > 0 {
+        gp.execution_time
+    } else {
+        now_ts
+    };
+    profile.energy_time = if gp.energy_time > 0 {
+        gp.energy_time
+    } else {
+        now_ts
+    };
     profile.ban_chat_time = gp.chat_ban_until;
+    profile.cross_guild_id = gp.cross_guild_id;
 
     // Sync removed/sacrificed heroes as well as newly summoned or leveled heroes
     profile
@@ -946,6 +975,160 @@ pub fn player_json_to_dto(val: &PlayerJson) -> DtoValue {
                 m.insert(k.clone(), player_json_to_dto(v));
             }
             DtoValue::Map(m)
+        }
+    }
+}
+
+/// Persists all non-empty per-player `GameplayEngine` subsystem snapshots (`Arena`, `Mail/Reward`,
+/// `Shop` + `trader_shop`/`babel_shop`/`activity_shop`, `Sign/Online`, `DailyTask`, `Achievements`,
+/// `EatChicken`) into `profile.raffle_state` for CRC32 WAL + JSON cold-restart durability.
+pub fn export_gameplay_engines_to_profile(
+    gameplay: &GameplayEngine,
+    uid: u64,
+    profile: &mut PlayerProfile,
+) {
+    let entries: [(&str, Option<DtoValue>); 18] = [
+        ("gp_arena", gameplay.arena.export_player_state(uid)),
+        ("gp_mail", gameplay.mail_center.export_player_state(uid)),
+        ("gp_shop", gameplay.shop.export_player_state(uid)),
+        ("gp_trader_shop", gameplay.trader_shop.export_player_state(uid)),
+        ("gp_babel_shop", gameplay.babel_shop.export_player_state(uid)),
+        ("gp_activity_shop", gameplay.activity_shop.export_player_state(uid)),
+        ("gp_sign_online", gameplay.sign_online.export_player_state(uid)),
+        ("gp_daily_task", gameplay.daily_task.export_player_state(uid)),
+        ("gp_achievements", gameplay.achievements.export_player_state(uid)),
+        ("gp_eat_chicken", gameplay.eat_chicken.export_player_state(uid)),
+        ("gp_find_back", gameplay.find_back.export_player_state(uid)),
+        ("gp_dota", gameplay.dota_tower.export_player_state(uid)),
+        ("gp_tm_progress", gameplay.tm_progress.export_player_state(uid)),
+        (
+            "gp_tm_treasure_box",
+            gameplay.tm_treasure_box.export_player_state(uid),
+        ),
+        ("gp_hero_book", gameplay.hero_book.export_player_state(uid)),
+        (
+            "gp_super_map_tasks",
+            gameplay.super_map_tasks.export_player_state(uid),
+        ),
+        ("gp_super_map", gameplay.super_map.export_player_state(uid)),
+        ("gp_cross_guild", gameplay.cross_guild.export_player_state(uid)),
+    ];
+    for (key, val_opt) in entries {
+        if let Some(val) = val_opt {
+            profile
+                .raffle_state
+                .insert(key.to_owned(), dto_to_player_json(&val));
+        } else {
+            profile.raffle_state.remove(key);
+        }
+    }
+}
+
+/// Restores all persisted per-player `GameplayEngine` subsystem snapshots from `profile.raffle_state`
+/// during `ServerWorld::open`, `user.createUser`, or `user.userLogin`.
+pub fn import_gameplay_engines_from_profile(
+    gameplay: &mut GameplayEngine,
+    profile: &PlayerProfile,
+) {
+    import_gameplay_engines_from_profile_with_options(gameplay, profile, true);
+}
+
+/// Restores persisted per-player `GameplayEngine` subsystem snapshots from `profile.raffle_state`,
+/// optionally skipping `gp_cross_guild` when the authoritative world-level `cross_guilds.json` / WAL
+/// snapshot is present.
+pub fn import_gameplay_engines_from_profile_with_options(
+    gameplay: &mut GameplayEngine,
+    profile: &PlayerProfile,
+    import_cross_guild: bool,
+) {
+    let uid = profile.uid;
+    if let Some(v) = profile.raffle_state.get("gp_arena") {
+        gameplay.arena.import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_mail") {
+        gameplay
+            .mail_center
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_shop") {
+        gameplay.shop.import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_trader_shop") {
+        gameplay
+            .trader_shop
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_babel_shop") {
+        gameplay
+            .babel_shop
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_activity_shop") {
+        gameplay
+            .activity_shop
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_sign_online") {
+        gameplay
+            .sign_online
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_daily_task") {
+        gameplay
+            .daily_task
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_achievements") {
+        gameplay
+            .achievements
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_eat_chicken") {
+        gameplay
+            .eat_chicken
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_find_back") {
+        gameplay
+            .find_back
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_dota") {
+        gameplay
+            .dota_tower
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_tm_progress") {
+        gameplay
+            .tm_progress
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_tm_treasure_box") {
+        gameplay
+            .tm_treasure_box
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_hero_book") {
+        gameplay
+            .hero_book
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_super_map_tasks") {
+        gameplay
+            .super_map_tasks
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_super_map") {
+        gameplay
+            .super_map
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if import_cross_guild {
+        if let Some(v) = profile.raffle_state.get("gp_cross_guild") {
+            gameplay
+                .cross_guild
+                .import_player_state(uid, &player_json_to_dto(v));
+            gameplay.cross_guild.sync_players(&mut gameplay.players);
         }
     }
 }

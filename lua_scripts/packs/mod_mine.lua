@@ -371,57 +371,209 @@ end
 super.clear(a)
 end
 function getName(a)return g.panelNameConst.minePropPanel end end)
-_R("game/modules/mine/MineProxy",function(...) module(...,_SC"BaseProxy",_PS)FightProxy=require"game.battle.fight.FightProxy":ins()TemplateItem=_RS"item.TemplateItem"CopyAccountDto=_RS"copy.CopyAccountDto"BarrageProxy=_RM("barrage.BarrageProxy"):ins()MineData=g.mainData.mineData RES_CONST={ARM_PATH="mine/",HBS_MINE_ARM="hongbaoshiTX",HJ_MINE_ARM="huangjinkuangTX",ZS_MINE_ARM="zuanshikuangTX",LANTERN_ARM="ziyuankuangTX_denglong",AURA_ARM="ziyuankuangTX_tishi"}FIELDNUMCONST=2 CAPTURENUMCONST=2 MAX_REPORT=50 MINESTATE_CAPTURE=1 MINESTATE_SETTLE=2 MINESTATE_NONE=3 _ins=nil
-_B(_M,"ins",951)
-function essentialData(a)return{g.mainData.userdata,g.mainData.mineData}end
-function ctor(a,...)super.ctor(a)a.reportFull=true a.b_inMine=false a._notReady=3 a._tmpData={}a._tmpData.guildMine={}a._tmpData.isQuickFindShow=false a._pageData={}a._mainData={}a._techData={}a.guild_add={}for b,c in ipairs(g.databaseManager.mineConfigReader:getRowById(1).guild_add)do a.guild_add[c[1]]=c[2]end a._propConfigData={}a._pageConfigData={}a._timerManager={page={},my={}}for d=1,FIELDNUMCONST do a._pageConfigData[d]={}a._pageData[d]={}a._pageConfigData[d].possibleMine={}end for e,f in ipairs(g.databaseManager.minePropReader:getAllIds())do a._propConfigData[f]=g.databaseManager.minePropReader:getRowById(f)local h=a._propConfigData[f].be_area for i,j in ipairs(h)do table.insert(a._pageConfigData[j].possibleMine,f)end end for k,l in pairs(g.databaseManager.mineTechReader:getAllIds())do local m=g.databaseManager.mineTechReader:getRowById(l)a._techData[l]=clone(m,true)end end
-function _myGetData(a,b,c,d)if a._notReady==0 then b()else if d==0 then local e=g.databaseManager.minePageReader:getIdsByConditionStr(string.format('field = "%d" and page_order = "%d"',c,1))g.network:sendMsg(g.netConst.CS_MINE_GET_MY_PAGE_INFO,function(c)a:onGetPageInfo(c)for d,e in pairs(c)do local f=g.databaseManager.minePageReader:getRowById(d)a._tmpData.pos={f.field,f.page_order,nil}end a:_myCheckDataAvailable(b)end,{c,e[1]})else local f=g.databaseManager.minePageReader:getIdsByConditionStr(string.format('field = "%d" and page_order = "%d"',c,d))g.network:sendMsg(g.netConst.CS_MINE_GET_PAGE_INFO,function(e)a:onGetPageInfo(e)a._tmpData.pos={c,d,nil}a:_myCheckDataAvailable(b)end,{{f[1]}})end g.network:sendMsg(g.netConst.CS_MINE_GET_SELF_INFO,function(c)for d,e in pairs(c)do a._mainData[d]=e end local f={}for h,i in ipairs(a._mainData.selfInfo)do i.templateId=g.databaseManager.minePageReader:getRowById(i.page).mine_ids[i.position]local j=a._propConfigData[i.templateId]i.uid=g.mainData.userdata.uid f[j.capture_type]=i end for k=1,CAPTURENUMCONST do if f[k]==nil then f[k]={uid=0,page=0,position=0,begin_time=0,extend_num=0}end end a._mainData.selfInfo=f a:_myCheckDataAvailable(b)end,{})g.network:sendMsg(g.netConst.CS_MINE_GET_TECHINFO,function(c)a:onGetTechInfo(c,function()a:_myCheckDataAvailable(b)end)end,{})end end
-_B(_M,"_myCheckDataAvailable",3389)
-function addData(a)g.network:regPushCallback(g.netConst.SC_MINE_REFRESH_MINE,function(b)a:onRefreshMine(b)end)end
-function getTechInfo(a,b)g.network:sendMsg(g.netConst.CS_MINE_GET_TECHINFO,function(c)a:onGetTechInfo(c,b)end,{})end
-function openTech(a,b,c)local d=g.databaseManager.mineTechReader:getRowById(b)local e=d.cost if not g.spendManager:checkIsEnoughByFixTb(e,true)then else g.network:sendMsg(g.netConst.CS_MINE_OPEN_TECH,function(d)a:onOpenTech(d,b,e,c)end,{b})end end
-function getEnemyInfo(a,b)g.network:sendMsg(g.netConst.CS_MINE_GET_ENEMY_INFO,function(c)a:onGetEnemyInfo(c,b)end,{})end
-function quickFind(a,b)g.network:sendMsg(g.netConst.CS_MINE_QUICK_SEARCH,function(b)a:onQuickFind(b)end,{a._tmpData.pos[1],b})end
-function leaveMine(a)g.network:sendMsg(g.netConst.CS_MINE_LEAVE_MINE,function(b)a:onLeaveMine(b)end,{})end
-function attack(a,b)local c=g.databaseManager.minePropReader:getRowById(b.templateId)local d=false if b.uid~=0 then local e,f=a:handleLessTime(b.begin_time,c.default_time,c.final_protect_time,b.extend_num)if e==MINESTATE_NONE then d=true end else d=true end if not g.spendManager:checkIsEnoughByFixTb(c.win_execution_cost,true)then return elseif c.capture_type==2 and(not g.spendManager:checkIsEnoughByFixTb(c.capture_cost,true))then return else local h=a._mainData.selfInfo[c.capture_type]local i,j,k if h.templateId then i=g.databaseManager.minePropReader:getRowById(h.templateId)j,k=a:handleLessTime(h.begin_time,i.default_time,i.final_protect_time,h.extend_num)else j=MINESTATE_NONE end if h.uid==g.mainData.userdata.uid and j~=MINESTATE_NONE then if c.capture_type==1 then g.alertSuspend:showAlert(lang"mine_7")return else g.alertSuspend:showAlert(lang"mine_8")return end elseif d~=true then if c.pvp_protect==1 then g.alertSuspend:showAlert(lang"mine_9")return end if a:checkInProtectTime()then g.alertSuspend:showAlert(lang"translate_1125")return end end end local l=clone(b)g.network:sendMsg(g.netConst.CS_MINE_ATTACK,function(b)a:onAttack(b,l,d)end,{b.page,b.position,b.uid})end
-function endCapture(a,b)g.network:sendMsg(g.netConst.CS_MINE_END_CAPTURE,function(b)a:onEndCapture(b)end,{b.page,b.position})end
-function extend(a,b)local c=g.databaseManager.minePropReader:getRowById(b.templateId)local d={}local e=g.util.getCostByTimes(c.longer_cost,b.extend_num)table.insert(d,{2,e})table.insert(d,c.win_execution_cost[1])if b.extend_num==c.longer_limit then g.alertSuspend:showAlert(lang"mine_10")elseif not g.spendManager:checkIsEnoughByFixTb(d,true)then else g.network:sendMsg(g.netConst.CS_MINE_EXTEND,function(b)a:onExtend(b,d,c.default_time)end,{b.page,b.position})end end
-function getGuildMine(a,b,c)if a._tmpData.guildMine[b]then c()else g.network:sendMsg(g.netConst.CS_MINE_GET_GUILDMINE,function(d)a:onGetGuildMine(d,b,c)end,{b})end end
-function getMineByUid(a,b,c)g.network:sendMsg(g.netConst.CS_MINE_GET_MINE_BY_UID,function(b)a:onGetMineByUid(b,c)end,{b})end
-function onGetTechInfo(a,b,c)if type(b)~="table"then return end for d,e in pairs(b)do a._mainData[d]=e end for f,h in ipairs(a._techData)do h.open=nil end for i,j in ipairs(a._mainData.opened_tech)do a._techData[j].open=1 end a._mainData.opened_tech=nil a._tmpData.captureTime=a:getTotleCaptureTime()sendNotification(g.noteConst.MINE_REFRESH_TECH_PANEL)if c then c()end end
-function onOpenTech(a,b,c,d,e)g.spendManager:spendByFixTb(d)a._techData[c].open=1 sendNotification(g.noteConst.MINE_REFRESH_TECH_PANEL)e()local f={}f.name=lang"mine_11"f.value=string.format("+%d%%",a._techData[c].bonus/100)g.moduleManager.open(g.panelNameConst.mineTechPopPanel,f)end
-function onGetEnemyInfo(a,b,c)if type(b)~="table"then return end for d,e in pairs(b)do e.templateId=g.databaseManager.minePageReader:getRowById(e.page).mine_ids[e.position]end local f=function(a,b)if a.attack_num>b.attack_num then return true elseif a.attack_num==b.attack_num then return a.update_time>b.update_time else return false end end table.sort(b,f)a._mainData.enemyData=b if c then c()end end
-function onQuickFind(a,b)if b.ret=="ok"then local c for d,e in pairs(b.pageInfo)do c=d end local f=g.databaseManager.minePageReader:getRowById(c)local h=f.field local i=f.page_order a:onJumpToPage(b.pageInfo,h,i)else g.alertSuspend:showAlert(lang"mine_12")end end
-function onLeaveMine(a,b)a:refreshFinishTime()g.network:removePushCallback(g.netConst.SC_MINE_REFRESH_MINE)a:checkRedPointAndNotice()a._notReady=3 a._tmpData={}a._tmpData.guildMine={}a._tmpData.isQuickFindShow=false a._pageData={}a._mainData={}a._timerManager={page={},my={}}for c=1,FIELDNUMCONST do a._pageData[c]={}end AudioEngine.stopEffectByID(g.soundConst.SOUND_MINE_BACKGROUND)g.moduleManager.backScene()end
-function onAttack(a,b,c,d)if b.ret=="ok"then c.fight_force=b.fight_force local e=g.mainData.userdata local f={}f.isEmpty=d if d then a._tmpData.oppoInfo={name=lang"mine_13"}else a._tmpData.oppoInfo={uid=c.uid,name=c.uname}f.myInfo={name=e.uname,quality=g.mainData.herosData:getMajorHeroInfo():getQuality(),fc=g.mainData.heroFormationData:getFc(),htid=e.utid}f.oppoInfo={name=c.uname,quality=c.quality,fc=b.fight_force,htid=c.utid}if not c.quality then end end a._tmpData.oppoInfo.fc=b.fight_force BarrageProxy:showBarrageLayer(false)FightProxy:decodeFightReport(b.battleRecord)local h=g.databaseManager.minePropReader:getRowById(c.templateId)local i=g.databaseManager.currentConfigReader:getRowById(1).mine_jump local j={}j.isJump=true FightProxy:setFightBaseData(j)a._tmpData.battleCB=function(d)a:battleCB(d,c,b)end g.moduleManager.close(g.panelNameConst.minePropPanel)g.battleManager:creatFight(g.fightConst.COPY_MINE,f)else if b.ret=="pvp_protect"then g.alertSuspend:showAlert(lang"mine_15")elseif b.ret=="fighting"then g.alertSuspend:showAlert(lang"mine_16")elseif b.ret=="defenderChg"then g.alertSuspend:showAlert(lang"mine_17")elseif b.ret=="lock"then g.alertSuspend:showAlert(lang"mine_18")elseif b.ret=="protected"then g.alertSuspend:showAlert(lang"mine_19")elseif b.ret=="time_protect"then g.alertSuspend:showAlert(lang"translate_1125")end end end
-function battleCB(a,b,c,d)local e=b.result local f=CopyAccountDto:new()local h=g.mainData.userdata.uname local i=g.mainData.heroFormationData:getFc()f.myInfo={name=h,fc=i}f.friendInfo=a._tmpData.oppoInfo f.fightReportId=b.data.brid f.fightReport=d.battleRecord if f.friendInfo.uid then f.isRobot=false f.otherUid=f.friendInfo.uid else f.isRobot=true end local j={}local k=g.databaseManager.minePropReader:getRowById(c.templateId)local l if e==1 then l=k.win_execution_cost[1]else l=k.lose_execution_cost[1]end table.insert(j,l)if k.capture_type==2 then if e==1 then l=k.capture_cost[1]else l=k.lost_gold_cost[1]end table.insert(j,l)end g.spendManager:spendByFixTb(j)local m=k.exp_reward[1]+k.exp_reward[2]*g.mainData.userdata.level g.mainData.heroFormationData:addExp2MajorHero(m)f.type=CopyAccountDto.TYPE_MINE f.resource={{999,0,m}}f.htid=g.mainData.userdata.utid if e==1 then f.backCb=function()AudioEngine.playEffectByID(g.soundConst.SOUND_ENVELOPE_OPEN_FLASH)g.moduleManager.backScene()end g.moduleManager.open(g.panelNameConst.copySuccessPanel,{dto=f})elseif e==0 then f.backCb=function()g.moduleManager.backScene()end g.moduleManager.open(g.panelNameConst.copyFailPanel,{dto=f})end end
-function onSendResult(a,b,c)if b.ret=="ok"then elseif b.ret=="lock"then g.alertSuspend:showAlert(lang"mine_18")elseif b.ret=="timeout"then g.alertSuspend:showAlert(lang"mine_20")end end
-function onEndCapture(a,b)if b.ret=="ok"then g.alertSuspend:showAlert(lang"mine_21",nil,1)elseif b.ret=="lock"then g.alertSuspend:showAlert(lang"mine_18")else g.alertSuspend:showAlert(lang"mine_22")end end
-function onExtend(a,b,c,d)if b.ret=="ok"then g.alertSuspend:showAlert(string.format(lang"mine_23",d/3600),nil,1)g.spendManager:spendByFixTb(c)elseif b.ret=="lock"then g.alertSuspend:showAlert(lang"mine_18")else g.alertSuspend:showAlert(lang"mine_22")end end
-_B(_M,"onGetGuildMine",7178)
-function onGetMineByUid(a,b,c)local d=b[1]local e if not d then e=false g.alertSuspend:showAlert(lang"mine_24")else e=true local f=g.databaseManager.minePageReader:getRowById(d.page)if a.b_inMine then a:jumpToPage(f.field,f.page_order)else g.moduleManager.open(g.sceneNameConst.mineScene,{field=f.field,page=f.page_order},true)end end if c then c(e)end end
-function onRefreshMine(a,b)local c=b c.page=tonumber(c.page)local d=g.databaseManager.minePageReader:getRowById(b.page)local e=d.field local f=d.page_order local h=a._pageData[e][f]if h~=nil then for i,j in pairs(b)do h[b.position][i]=j end if a._tmpData.pos[1]==e and a._tmpData.pos[2]==f then a._tmpData.isTouchJump=true sendNotification(g.noteConst.MINE_REFRESH_PAGE,{notChgField=false,data=h})a._tmpData.isTouchJump=false if b.position==a._tmpData.pos[3]then sendNotification(g.noteConst.MINE_REFRESH_PROP_PANEL)end end end local k=g.databaseManager.minePageReader:getRowById(c.page).mine_ids[c.position]local l=g.databaseManager.minePropReader:getRowById(k)if c.uid==g.mainData.userdata.uid then local m=a._mainData.selfInfo[l.capture_type]for n,o in pairs(c)do m[n]=o end m.templateId=k sendNotification(g.noteConst.MINE_REFRESH_MY_MINE,l.capture_type)else for p,q in ipairs(a._mainData.selfInfo)do if q.page==c.page and q.position==c.position then for r,s in pairs(c)do q[r]=s end q.templateId=k sendNotification(g.noteConst.MINE_REFRESH_MY_MINE,p)break end end end end
-function sendGetAllReport(a,b)g.network:sendMsg(g.netConst.CS_MINE_GET_ALL_REPORT,function(c)a:onGetAllReport(c,b)end,{})end
-_B(_M,"onGetAllReport",3769)
-function refreshReport(a)if a.isRefreshLock or a.reportFull then return end a.isRefreshLock=true local b=a._reportData[#a._reportData].id g.network:sendMsg(g.netConst.CS_MINE_GET_ALL_REPORT,function(b)a:onRefreshReport(b)end,{b})end
-function onRefreshReport(a,b)if#b<MAX_REPORT then a.reportFull=true end for c,d in ipairs(b)do table.insert(a._reportData,d)end sendNotification(g.noteConst.MINE_REFRESH_REPORT_PANEL)a.isRefreshLock=false end
-function searchEnemy(a,b)if b==""then g.alertSuspend:showAlert(lang"mine_25")return false end for c,d in ipairs(a._mainData.enemyData)do if b==d.uname then local e={}e[1]=d return e end end g.alertSuspend:showAlert(lang"mine_26")return false end
-function onGetPageInfo(a,b)if type(b)~="table"then return end for c,d in pairs(b)do local e=g.databaseManager.minePageReader:getRowById(c)local f=e.field local h=e.page_order if a._pageConfigData[f][h]==nil then local i=g.databaseManager.minePageReader:getIdsByConditionStr(string.format('field = "%d" and page_order = "%d"',f,h))a._pageConfigData[f][h]=g.databaseManager.minePageReader:getRowById(i[1])end local j=a._pageConfigData[f][h]local k={}for l,m in pairs(j)do k[l]=m end for n,o in ipairs(d)do k[o.position]=o k[o.position].templateId=j.mine_ids[o.position]end for p=1,#(j.mine_ids)do if k[p]==nil then local q={page=tonumber(c),position=p,uid=0,guild_id=0,guild="",extend_num=0,bonus=0,begin_time=0,templateId=j.mine_ids[p]}k[p]=q end end a._pageData[f][h]=k end end
-function jumpToPage(a,b,c,d,e)if e==true then a._tmpData.isTouchJump=true else a._tmpData.isTouchJump=false end local f=a._tmpData.pos if b==f[1]and c==f[2]then if d then d()end return end local h=g.databaseManager.minePageReader:getIdsByConditionStr(string.format('field = "%d" and page_order = "%d"',b,c))if a._pageData[b][c]==nil then g.network:sendMsg(g.netConst.CS_MINE_GET_PAGE_INFO,function(e)a:onJumpToPage(e,b,c,d)end,{{h[1]}})else a:moveToPage(b,c,d)end end
-_B(_M,"onJumpToPage",3015)
-function moveToPage(a,b,c,d)local e=true if b~=a._tmpData.pos[1]then e=false end a._tmpData.pos={b,c,nil}local f=a._pageData[b][c]sendNotification(g.noteConst.MINE_REMOVE_FIND_COMP)sendNotification(g.noteConst.MINE_REFRESH_PAGE,{notChgField=e,data=f})a._tmpData.isTouchJump=false if d then d()end end
-function jumpToAndOpenMine(a,b)local c=g.databaseManager.minePageReader:getRowById(b.page)local d,e=c.field,c.page_order local f=function()g.moduleManager.open(g.panelNameConst.minePropPanel,a._pageData[d][e][b.position])end jumpToPage(a,d,e,f)end
-_B(_M,"handleLessTime",6299)
-function getTotleCaptureTime(a)local b=a._mainData.capture_time for c,d in ipairs(a._mainData.selfInfo)do if d.uid==g.mainData.userdata.uid then b=b+g.timeManager:getServerTime()-d.begin_time end end return b end
-function checkRedPointAndNotice(a)local b=a._mainData.selfInfo[1]local c=1 if b.uid==g.mainData.userdata.uid then local d=a._propConfigData[b.templateId]local e,f=a:handleLessTime(b.begin_time,d.default_time,d.final_protect_time,b.extend_num)if e==MINESTATE_NONE then c=true else c=false end else c=true end MineData:setRedPoint(c)MineData:setMineNotice(c)end
-function getPageGuildInfo(a,b)local c={}local d={}for e=1,#b do local f=b[e]local g=a._propConfigData[f.templateId]local h,i=a:handleLessTime(f.begin_time,g.default_time,g.final_protect_time,f.extend_num)if h~=MINESTATE_NONE then if f.guild_id~=0 then if c[f.guild_id]then c[f.guild_id].num=c[f.guild_id].num+1 else c[f.guild_id]={num=1,guild_icon=f.guild_icon,guild=f.guild}end end end end for j,k in pairs(c)do if k.num>2 then k.guild_id=j table.insert(d,k)end end local l=function(a,b)return a.num>b.num end table.sort(d,l)return d end
-function calcuRewardPerHour(a,b,c)local d,e=a:getActMultiple()return b*1000/24*d,e or""end
-function getActMultiple(a)local b=1 local c=0 local d=0 local e=1 local f if g.mainData.activityBackData:isBackOpen()then b=g.mainData.activityBackData:getBackPrivilegeById(g.activityBackConst.ACTIVITY_BACK_3)d=d+1 f=string.format(lang"translate_1331",b)end if g.festivalManager:isOpen(g.festivalConst.ACTIVITY_MINE)then if b<2 then b=2 end d=d+1 f=string.format(lang"translate_1334",b)end e=e+b-1 if g.mainData.activityData:isOpenByActId(g.activityConst.ACTIVITY_204)then c=g.databaseManager.activityMergeReader:getRowById(g.activityConst.ACTIVITY_204).rate/10000 e=e+c d=d+1 f=string.format(lang"translate_1335",c+1)end e=e+g.mainData.halidomData:getSystemAttr(1)/10000 if d==1 then return e,f else return e end end
-function getGuildBonusData(a,b)for c,d in ipairs(a._tmpData.bonusGuild)do if d.guild_id==b then return d end end end
-_B(_M,"getMyPageByField",7133)
-function checkInProtectTime(a)local b=g.timeManager:getServerTime()local c=b-g.timeUtil:getToday0AmTimeStamp(b)local d=g.databaseManager.mineConfigReader:getRowById(1).protect_time local e=false for f,h in ipairs(d)do if g.timeUtil:getSecondByStr(tostring(h[1]))<=c and c<=g.timeUtil:getSecondByStr(tostring(h[2]))then e=true break end end return e end
-function refreshFinishTime(a)local b=a._mainData.selfInfo[1]if b and b.uid==g.mainData.userdata.uid then local c=a._propConfigData[b.templateId]MineData.finishTime[1]=MineData:calMineFinishTime(b.begin_time,b.extend_num,c.default_time,c.final_protect_time)else MineData.finishTime[1]=0 end local d=a._mainData.selfInfo[2]if d and d.uid==g.mainData.userdata.uid then local e=a._propConfigData[d.templateId]MineData.finishTime[2]=MineData:calMineFinishTime(d.begin_time,d.extend_num,e.default_time,e.final_protect_time)else MineData.finishTime[2]=0 end end
-function getMineFinishTime(a)if a.b_inMine then a:refreshFinishTime()end return MineData:getMineFinishTime()end end)
+_R("game/modules/mine/MineProxy",function()return function(...)
+module(...,seeall("core.BaseProxy"),package.seeall)FightProxy=require("game.battle.fight.FightProxy"):ins()
+TemplateItem=require("game.struct.item.TemplateItem")CopyAccountDto=require("game.struct.copy.CopyAccountDto")
+BarrageProxy=require("game.modules.barrage.BarrageProxy"):ins()MineData=g.mainData.mineData RES_CONST={
+ARM_PATH="mine/",HBS_MINE_ARM="hongbaoshiTX",HJ_MINE_ARM="huangjinkuangTX",ZS_MINE_ARM="zuanshikuangTX",
+LANTERN_ARM="ziyuankuangTX_denglong",AURA_ARM="ziyuankuangTX_tishi"}FIELDNUMCONST=2 CAPTURENUMCONST=2
+MAX_REPORT=50 MINESTATE_CAPTURE=1 MINESTATE_SETTLE=2 MINESTATE_NONE=3 _ins=nil;
+function ins(self)_ins=_ins or self:new()return _ins;end
+function essentialData(self)return{g.mainData.userdata,g.mainData.mineData}end
+function ctor(self,...)super.ctor(self)self.reportFull=true self.b_inMine=false self._notReady=3 self._tmpData={}
+self._tmpData.guildMine={}self._tmpData.isQuickFindShow=false self._pageData={}self._mainData={}self._techData={}
+self.guild_add={}for i,v in ipairs(g.databaseManager.mineConfigReader:getRowById(1).guild_add)do self.guild_add[v[1]]=v[2]
+end self._propConfigData={}self._pageConfigData={}self._timerManager={page={},my={}}for i=1,FIELDNUMCONST do
+self._pageConfigData[i]={}self._pageData[i]={}self._pageConfigData[i].possibleMine={}end for allIds__,allIds_v in ipairs(g.databaseManager.minePropReader:getAllIds())do
+self._propConfigData[allIds_v]=g.databaseManager.minePropReader:getRowById(allIds_v)local tmpPropConfigData=self._propConfigData[allIds_v].be_area
+for area__,area_v in ipairs(tmpPropConfigData)do table.insert(self._pageConfigData[area_v].possibleMine,allIds_v)
+end end for _,v in pairs(g.databaseManager.mineTechReader:getAllIds())do local tmpData=g.databaseManager.mineTechReader:getRowById(v)
+self._techData[v]=clone(tmpData,true)end end
+function _myGetData(self,callback,field,page)if self._notReady==0 then callback()else if page==0 then
+local ids=g.databaseManager.minePageReader:getIdsByConditionStr(string.format('field = "%d" and page_order = "%d"',field,1))
+g.network:sendMsg(g.netConst.CS_MINE_GET_MY_PAGE_INFO,
+function(ret)self:onGetPageInfo(ret)for k,v in pairs(ret)do local tmpData=g.databaseManager.minePageReader:getRowById(k)
+self._tmpData.pos={tmpData.field,tmpData.page_order,nil}end self:_myCheckDataAvailable(callback)end,{field,ids[1]}
+)else local ids=g.databaseManager.minePageReader:getIdsByConditionStr(string.format('field = "%d" and page_order = "%d"',field,page))
+g.network:sendMsg(g.netConst.CS_MINE_GET_PAGE_INFO,
+function(ret)self:onGetPageInfo(ret)self._tmpData.pos={field,page,nil}self:_myCheckDataAvailable(callback)
+end,{{ids[1]}})end g.network:sendMsg(g.netConst.CS_MINE_GET_SELF_INFO,
+function(ret)for k,v in pairs(ret)do self._mainData[k]=v end local tmpTb={}for k,v in ipairs(self._mainData.selfInfo)do
+v.templateId=g.databaseManager.minePageReader:getRowById(v.page).mine_ids[v.position]local tData=self._propConfigData[v.templateId]
+v.uid=g.mainData.userdata.uid tmpTb[tData.capture_type]=v end for i=1,CAPTURENUMCONST do if tmpTb[i]==nil then
+tmpTb[i]={uid=0,page=0,position=0,begin_time=0,extend_num=0}end end self._mainData.selfInfo=tmpTb self:_myCheckDataAvailable(callback)
+end,{})g.network:sendMsg(g.netConst.CS_MINE_GET_TECHINFO,
+function(ret)self:onGetTechInfo(ret,
+function()self:_myCheckDataAvailable(callback)end)end,{})end end
+function _myCheckDataAvailable(self,callback)self._notReady=self._notReady-1 if self._notReady==0 then
+self:addData()callback()end end
+function addData(self)g.network:regPushCallback(g.netConst.SC_MINE_REFRESH_MINE,function(ret)self:onRefreshMine(ret)end)
+end function getTechInfo(self,cb)g.network:sendMsg(g.netConst.CS_MINE_GET_TECHINFO,function(ret)self:onGetTechInfo(ret,cb)end,{})
+end function openTech(self,techId,cb)local tData=g.databaseManager.mineTechReader:getRowById(techId)local cost=tData.cost
+if not g.spendManager:checkIsEnoughByFixTb(cost,true)then else g.network:sendMsg(g.netConst.CS_MINE_OPEN_TECH,function(ret)self:onOpenTech(ret,techId,cost,cb)end,{techId})
+end end function getEnemyInfo(self,cb)g.network:sendMsg(g.netConst.CS_MINE_GET_ENEMY_INFO,function(ret)self:onGetEnemyInfo(ret,cb)end,{})
+end function quickFind(self,mineTid)g.network:sendMsg(g.netConst.CS_MINE_QUICK_SEARCH,function(ret)self:onQuickFind(ret)end,{self._tmpData.pos[1],mineTid})
+end function leaveMine(self)g.network:sendMsg(g.netConst.CS_MINE_LEAVE_MINE,function(ret)self:onLeaveMine(ret)end,{})
+end function attack(self,data)local tData=g.databaseManager.minePropReader:getRowById(data.templateId)
+local isEmpty=false if data.uid~=0 then local state,lessTime=self:handleLessTime(data.begin_time,tData.default_time,tData.final_protect_time,data.extend_num)
+if state==MINESTATE_NONE then isEmpty=true end else isEmpty=true end if not g.spendManager:checkIsEnoughByFixTb(tData.win_execution_cost,true)then
+return elseif tData.capture_type==2 and(not g.spendManager:checkIsEnoughByFixTb(tData.capture_cost,true))then
+return else local myData=self._mainData.selfInfo[tData.capture_type]local tMyData,myState,myLessTime if myData.templateId then
+tMyData=g.databaseManager.minePropReader:getRowById(myData.templateId)myState,myLessTime=self:handleLessTime(myData.begin_time,tMyData.default_time,tMyData.final_protect_time,myData.extend_num)
+else myState=MINESTATE_NONE end if myData.uid==g.mainData.userdata.uid and myState~=MINESTATE_NONE then
+if tData.capture_type==1 then g.alertSuspend:showAlert(lang("mine_7"))return else g.alertSuspend:showAlert(lang("mine_8"))
+return end elseif isEmpty~=true then print(tData.pvp_protect)if tData.pvp_protect==1 then g.alertSuspend:showAlert(lang("mine_9"))
+return end if self:checkInProtectTime()then g.alertSuspend:showAlert(lang("translate_1125"))return end
+end end local oldData=clone(data)g.network:sendMsg(g.netConst.CS_MINE_ATTACK,function(ret)self:onAttack(ret,oldData,isEmpty)end,{data.page,data.position,data.uid})
+end function endCapture(self,data)g.network:sendMsg(g.netConst.CS_MINE_END_CAPTURE,function(ret)self:onEndCapture(ret)end,{data.page,data.position})
+end function extend(self,data)local tData=g.databaseManager.minePropReader:getRowById(data.templateId)
+local cost={}local t_goldCost=g.util.getCostByTimes(tData.longer_cost,data.extend_num)table.insert(cost,{2,t_goldCost})
+table.insert(cost,tData.win_execution_cost[1])if data.extend_num==tData.longer_limit then g.alertSuspend:showAlert(lang("mine_10"))
+elseif not g.spendManager:checkIsEnoughByFixTb(cost,true)then else g.network:sendMsg(g.netConst.CS_MINE_EXTEND,function(ret)self:onExtend(ret,cost,tData.default_time)end,{data.page,data.position})
+end end function getGuildMine(self,field,callback)if self._tmpData.guildMine[field]then callback()else g.network:sendMsg(g.netConst.CS_MINE_GET_GUILDMINE,function(ret)self:onGetGuildMine(ret,field,callback)end,{field})
+end end function getMineByUid(self,uid,cb)g.network:sendMsg(g.netConst.CS_MINE_GET_MINE_BY_UID,function(ret)self:onGetMineByUid(ret,cb)end,{uid})
+end function onGetTechInfo(self,ret,cb)for k,v in pairs(ret)do self._mainData[k]=v end for k,v in ipairs(self._techData)do
+v.open=nil end for k,v in ipairs(self._mainData.opened_tech)do self._techData[v].open=1 end self._mainData.opened_tech=nil
+self._tmpData.captureTime=self:getTotleCaptureTime()sendNotification(g.noteConst.MINE_REFRESH_TECH_PANEL)
+if cb then cb()end end function onOpenTech(self,ret,techId,cost,cb)g.spendManager:spendByFixTb(cost)self._techData[techId].open=1
+sendNotification(g.noteConst.MINE_REFRESH_TECH_PANEL)cb()local pop_info={}pop_info["name"]=lang("mine_11")
+pop_info["value"]=string.format("+%d%%",self._techData[techId].bonus/100)g.moduleManager.open(g.panelNameConst.mineTechPopPanel,pop_info)
+end function onGetEnemyInfo(self,ret,cb)for k,v in pairs(ret)do v.templateId=g.databaseManager.minePageReader:getRowById(v.page).mine_ids[v.position]
+end local sortFunc=function(a,b)if a.attack_num>b.attack_num then return true elseif a.attack_num==b.attack_num then
+return a.update_time>b.update_time else return false end end table.sort(ret,sortFunc)self._mainData.enemyData=ret
+if cb then cb()end end function onQuickFind(self,ret)if ret.ret=="ok"then local pageId for k,v in pairs(ret.pageInfo)do
+pageId=k end local tmpData=g.databaseManager.minePageReader:getRowById(pageId)local fieldId=tmpData.field
+local pageOrder=tmpData.page_order self:onJumpToPage(ret.pageInfo,fieldId,pageOrder)else g.alertSuspend:showAlert(lang("mine_12"))
+end end function onLeaveMine(self,ret)self:refreshFinishTime()g.network:removePushCallback(g.netConst.SC_MINE_REFRESH_MINE)
+self:checkRedPointAndNotice()self._notReady=3 self._tmpData={}self._tmpData.guildMine={}self._tmpData.isQuickFindShow=false
+self._pageData={}self._mainData={}self._timerManager={page={},my={}}for i=1,FIELDNUMCONST do self._pageData[i]={}
+end AudioEngine.stopEffectByID(g.soundConst.SOUND_MINE_BACKGROUND)g.moduleManager.backScene()end
+function onAttack(self,ret,data,isEmpty)if ret.ret=="ok"then data.fight_force=ret.fight_force local myData=g.mainData.userdata
+local startData={}startData.isEmpty=isEmpty if isEmpty then self._tmpData.oppoInfo={name=lang("mine_13")}
+else self._tmpData.oppoInfo={uid=data.uid,name=data.uname}startData.myInfo={name=myData.uname,quality=g.mainData.herosData:getMajorHeroInfo():getQuality(),
+fc=g.mainData.heroFormationData:getFc(),htid=myData.utid}data.quality=data.quality or 1 startData.oppoInfo={
+name=data.uname,quality=data.quality,fc=ret.fight_force,htid=data.utid}end self._tmpData.oppoInfo.fc=ret.fight_force
+BarrageProxy:showBarrageLayer(false)FightProxy:decodeFightReport(ret.battleRecord)local tData=g.databaseManager.minePropReader:getRowById(data.templateId)
+local jumpCondition=g.databaseManager.currentConfigReader:getRowById(1).mine_jump local fightBaseData={}
+if myData.vip>=jumpCondition[3]or myData.level>=jumpCondition[2]then fightBaseData.isJump=true elseif myData.level<jumpCondition[1]then
+fightBaseData.isJump=false else fightBaseData.isJump=true fightBaseData.jumpConditionStr=string.format(lang("mine_14"),jumpCondition[2],jumpCondition[3])
+end FightProxy:setFightBaseData(fightBaseData)self._tmpData.battleCB=
+function(battleRes)self:battleCB(battleRes,data,ret)end g.battleManager:creatFight(g.fightConst.COPY_MINE,startData)
+else if ret.ret=="pvp_protect"then g.alertSuspend:showAlert(lang("mine_15"))elseif ret.ret=="fighting"then
+g.alertSuspend:showAlert(lang("mine_16"))elseif ret.ret=="defenderChg"then g.alertSuspend:showAlert(lang("mine_17"))
+elseif ret.ret=="lock"then g.alertSuspend:showAlert(lang("mine_18"))elseif ret.ret=="protected"then g.alertSuspend:showAlert(lang("mine_19"))
+elseif ret.ret=="time_protect"then g.alertSuspend:showAlert(lang("translate_1125"))end end end
+function battleCB(self,battleData,data,ret)local battleRes=battleData.result local dto=CopyAccountDto:new()
+local myName=g.mainData.userdata.uname local myFC=g.mainData.heroFormationData:getFc()dto.myInfo={name=myName,fc=myFC}
+dto.friendInfo=self._tmpData.oppoInfo dto.fightReportId=battleData.data.brid dto.fightReport=ret.battleRecord
+if dto.friendInfo.uid then dto.isRobot=false dto.otherUid=dto.friendInfo.uid else dto.isRobot=true end
+local cost={}local tData=g.databaseManager.minePropReader:getRowById(data.templateId)local tmp_cost if battleRes==1 then
+tmp_cost=tData.win_execution_cost[1]else tmp_cost=tData.lose_execution_cost[1]end table.insert(cost,tmp_cost)
+if tData.capture_type==2 then if battleRes==1 then tmp_cost=tData.capture_cost[1]else tmp_cost=tData.lost_gold_cost[1]
+end table.insert(cost,tmp_cost)end g.spendManager:spendByFixTb(cost)local exp=tData.exp_reward[1]+tData.exp_reward[2]*g.mainData.userdata.level
+g.mainData.heroFormationData:addExp2MajorHero(exp)dto.type=CopyAccountDto.TYPE_MINE dto.resource={{999,0,exp}}
+dto.htid=g.mainData.userdata.utid if battleRes==1 then dto.backCb=function()AudioEngine.playEffectByID(g.soundConst.SOUND_ENVELOPE_OPEN_FLASH)
+g.moduleManager.backScene()end g.moduleManager.open(g.panelNameConst.copySuccessPanel,{dto=dto})elseif battleRes==0 then
+g.moduleManager.open(g.panelNameConst.copyFailPanel,{dto=dto})end end
+function onSendResult(self,ret,data)if ret.ret=="ok"then elseif ret.ret=="lock"then g.alertSuspend:showAlert(lang("mine_18"))
+elseif ret.ret=="timeout"then g.alertSuspend:showAlert(lang("mine_20"))end end
+function onEndCapture(self,ret)if ret.ret=="ok"then g.alertSuspend:showAlert(lang("mine_21"),nil,1)elseif ret.ret=="lock"then
+g.alertSuspend:showAlert(lang("mine_18"))else g.alertSuspend:showAlert(lang("mine_22"))end end
+function onExtend(self,ret,cost,extendTime)if ret.ret=="ok"then g.alertSuspend:showAlert(string.format(lang("mine_23"),extendTime/3600),nil,1)
+g.spendManager:spendByFixTb(cost)elseif ret.ret=="lock"then g.alertSuspend:showAlert(lang("mine_18"))else
+g.alertSuspend:showAlert(lang("mine_22"))end end
+function onGetGuildMine(self,ret,field,callback)local guildData={}for k,v in pairs(ret)do table.insert(guildData,{page=tonumber(k),num=v})
+end table.sort(guildData,function(var1,var2)if var1 .num>var2 .num then return true elseif var1 .num<var2 .num then
+return false else return var1 .page<var2 .page end end)self._tmpData.guildMine[field]=guildData callback()
+end function onGetMineByUid(self,ret,cb)local pageData=ret[1]local isJump if not pageData then isJump=false
+g.alertSuspend:showAlert(lang("mine_24"))else isJump=true local tData=g.databaseManager.minePageReader:getRowById(pageData.page)
+if self.b_inMine then self:jumpToPage(tData.field,tData.page_order)else g.moduleManager.open(g.sceneNameConst.mineScene,{field=tData.field,page=tData.page_order},true)
+end end if cb then cb(isJump)end end
+function onRefreshMine(self,ret)local myMineRet=ret myMineRet.page=tonumber(myMineRet.page)local tmpData=g.databaseManager.minePageReader:getRowById(ret.page)
+local fieldId=tmpData.field local pageOrder=tmpData.page_order local tmpPageData=self._pageData[fieldId][pageOrder]
+if tmpPageData~=nil then for k,v in pairs(ret)do tmpPageData[ret.position][k]=v end if self._tmpData.pos[1]==fieldId and self._tmpData.pos[2]==pageOrder then
+self._tmpData.isTouchJump=true sendNotification(g.noteConst.MINE_REFRESH_PAGE,{notChgField=false,data=tmpPageData})
+self._tmpData.isTouchJump=false if ret.position==self._tmpData.pos[3]then sendNotification(g.noteConst.MINE_REFRESH_PROP_PANEL)
+end end end local templateId=g.databaseManager.minePageReader:getRowById(myMineRet.page).mine_ids[myMineRet.position]
+local tData=g.databaseManager.minePropReader:getRowById(templateId)if myMineRet.uid==g.mainData.userdata.uid then
+local tmp_info=self._mainData.selfInfo[tData.capture_type]for k,v in pairs(myMineRet)do tmp_info[k]=v end
+tmp_info.templateId=templateId sendNotification(g.noteConst.MINE_REFRESH_MY_MINE,tData.capture_type)else
+for selfInfo_k,selfInfo_v in ipairs(self._mainData.selfInfo)do if selfInfo_v.page==myMineRet.page and selfInfo_v.position==myMineRet.position then
+for k,v in pairs(myMineRet)do selfInfo_v[k]=v end selfInfo_v.templateId=templateId sendNotification(g.noteConst.MINE_REFRESH_MY_MINE,selfInfo_k)
+break end end end end function sendGetAllReport(self,cb)g.network:sendMsg(g.netConst.CS_MINE_GET_ALL_REPORT,function(ret)self:onGetAllReport(ret,cb)end,{})
+end function onGetAllReport(self,ret,cb)if#ret<MAX_REPORT then self.reportFull=true else self.reportFull=false
+end self._reportData=ret cb()end
+function refreshReport(self)if self.isRefreshLock or self.reportFull then return end self.isRefreshLock=true
+local id=self._reportData[#self._reportData].id g.network:sendMsg(g.netConst.CS_MINE_GET_ALL_REPORT,function(ret)self:onRefreshReport(ret)end,{id})
+end function onRefreshReport(self,ret)if#ret<MAX_REPORT then self.reportFull=true end for k,v in ipairs(ret)do
+table.insert(self._reportData,v)end sendNotification(g.noteConst.MINE_REFRESH_REPORT_PANEL)self.isRefreshLock=false
+end function searchEnemy(self,text)if text==""then g.alertSuspend:showAlert(lang("mine_25"))return false
+end for k,v in ipairs(self._mainData.enemyData)do if text==v.uname then local tb={}tb[1]=v return tb end
+end g.alertSuspend:showAlert(lang("mine_26"))return false end
+function onGetPageInfo(self,ret)for retK,retV in pairs(ret)do local tmpData=g.databaseManager.minePageReader:getRowById(retK)
+local fieldId=tmpData.field local pageId=tmpData.page_order if self._pageConfigData[fieldId][pageId]==nil then
+local ids=g.databaseManager.minePageReader:getIdsByConditionStr(string.format('field = "%d" and page_order = "%d"',fieldId,pageId))
+self._pageConfigData[fieldId][pageId]=g.databaseManager.minePageReader:getRowById(ids[1])end local tmpConfigData=self._pageConfigData[fieldId][pageId]
+local tmpPageData={}for k,v in pairs(tmpConfigData)do tmpPageData[k]=v end for retV__,retV_v in ipairs(retV)do
+tmpPageData[retV_v.position]=retV_v tmpPageData[retV_v.position].templateId=tmpConfigData.mine_ids[retV_v.position]
+end for i=1,#(tmpConfigData.mine_ids)do if tmpPageData[i]==nil then local tmpMineData={page=tonumber(retK),
+position=i,uid=0,guild_id=0,guild="",extend_num=0,bonus=0,begin_time=0,templateId=tmpConfigData.mine_ids[i]
+}tmpPageData[i]=tmpMineData end end self._pageData[fieldId][pageId]=tmpPageData end end
+function jumpToPage(self,fieldId,pageId,cb,isTouchJump)if isTouchJump==true then self._tmpData.isTouchJump=true
+else self._tmpData.isTouchJump=false end local pos=self._tmpData.pos if fieldId==pos[1]and pageId==pos[2]then
+if cb then cb()end return end local ids=g.databaseManager.minePageReader:getIdsByConditionStr(string.format('field = "%d" and page_order = "%d"',fieldId,pageId))
+if self._pageData[fieldId][pageId]==nil then g.network:sendMsg(g.netConst.CS_MINE_GET_PAGE_INFO,function(ret)self:onJumpToPage(ret,fieldId,pageId,cb)end,{{ids[1]}})
+else self:moveToPage(fieldId,pageId,cb)end end
+function onJumpToPage(self,ret,fieldId,pageId,cb)self:onGetPageInfo(ret)self:moveToPage(fieldId,pageId,cb)
+end function moveToPage(self,fieldId,pageId,cb)local notChgField=true if fieldId~=self._tmpData.pos[1]then
+notChgField=false end self._tmpData.pos={fieldId,pageId,nil}local pageData=self._pageData[fieldId][pageId]
+sendNotification(g.noteConst.MINE_REMOVE_FIND_COMP)sendNotification(g.noteConst.MINE_REFRESH_PAGE,{notChgField=notChgField,data=pageData})
+self._tmpData.isTouchJump=false if cb then cb()end end
+function jumpToAndOpenMine(self,data)local configData=g.databaseManager.minePageReader:getRowById(data.page)
+local fieldId,pageId=configData.field,configData.page_order local cb=function()g.moduleManager.open(g.panelNameConst.minePropPanel,self._pageData[fieldId][pageId][data.position])
+end jumpToPage(self,fieldId,pageId,cb)end
+function handleLessTime(self,time,default_time,final_protect_time,extend_num)local endTime1=time+default_time*(extend_num+1)
+local endTime2=endTime1+final_protect_time local nowTime=g.timeManager:getServerTime()if nowTime<endTime1 then
+return MINESTATE_CAPTURE,(endTime1-nowTime)elseif nowTime>=endTime1 and nowTime<endTime2 then return MINESTATE_SETTLE,(endTime2-nowTime)
+else return MINESTATE_NONE,0 end end
+function getTotleCaptureTime(self)local time=self._mainData.capture_time for k,v in ipairs(self._mainData.selfInfo)do
+if v.uid==g.mainData.userdata.uid then time=time+g.timeManager:getServerTime()-v.begin_time end end
+return time end function checkRedPointAndNotice(self)local t_data=self._mainData.selfInfo[1]local t_b=1
+if t_data.uid==g.mainData.userdata.uid then local tData=self._propConfigData[t_data.templateId]local state,lessTime=self:handleLessTime(t_data.begin_time,tData.default_time,tData.final_protect_time,t_data.extend_num)
+if state==MINESTATE_NONE then t_b=true else t_b=false end else t_b=true end MineData:setRedPoint(t_b)
+MineData:setMineNotice(t_b)end
+function getPageGuildInfo(self,pageInfo)local guildCount={}local bonusGuild={}for i=1,#pageInfo do local data=pageInfo[i]
+local tData=self._propConfigData[data.templateId]local state,lessTime=self:handleLessTime(data.begin_time,tData.default_time,tData.final_protect_time,data.extend_num)
+if state~=MINESTATE_NONE then if data.guild_id~=0 then if guildCount[data.guild_id]then guildCount[data.guild_id].num=guildCount[data.guild_id].num+1
+else guildCount[data.guild_id]={num=1,guild_icon=data.guild_icon,guild=data.guild}end end end end for k,v in pairs(guildCount)do
+if v.num>2 then v.guild_id=k table.insert(bonusGuild,v)end end local sortFunc=function(a,b)return a.num>b.num
+end table.sort(bonusGuild,sortFunc)return bonusGuild end
+function calcuRewardPerHour(self,reward,level)local multi,str=self:getActMultiple()return reward*1000/24*multi,str or""
+end function getActMultiple(self)local tMulti=1 local tBonus=0 local actNum=0 local multi=1 local str if g.mainData.activityBackData:isBackOpen()then
+tMulti=g.mainData.activityBackData:getBackPrivilegeById(g.activityBackConst.ACTIVITY_BACK_3)actNum=actNum+1
+str=string.format(lang("translate_1331"),tMulti)end if g.festivalManager:isOpen(g.festivalConst.ACTIVITY_MINE)then
+if tMulti<2 then tMulti=2 end actNum=actNum+1 str=string.format(lang("translate_1334"),tMulti)end multi=multi+tMulti-1
+if g.mainData.activityData:isOpenByActId(g.activityConst.ACTIVITY_204)then tBonus=g.databaseManager.activityMergeReader:getRowById(g.activityConst.ACTIVITY_204).rate/10000
+multi=multi+tBonus actNum=actNum+1 str=string.format(lang("translate_1335"),tBonus+1)end multi=multi+g.mainData.halidomData:getSystemAttr(1)/10000
+if actNum==1 then return multi,str else return multi end end
+function getGuildBonusData(self,guild_id)for k,v in ipairs(self._tmpData.bonusGuild)do if v.guild_id==guild_id then
+return v end end end function getMyPageByField(self,field)local myData=self._mainData.selfInfo[field]
+local tMyData,myState,myLessTime if myData.templateId then tMyData=g.databaseManager.minePropReader:getRowById(myData.templateId)
+myState,myLessTime=self:handleLessTime(myData.begin_time,tMyData.default_time,tMyData.final_protect_time,myData.extend_num)
+else myState=MINESTATE_NONE end if myData.uid==g.mainData.userdata.uid and myState~=MINESTATE_NONE then
+local tmpData=g.databaseManager.minePageReader:getRowById(myData.page)return tmpData.page_order else
+return 0 end end function checkInProtectTime(self)local now=g.timeManager:getServerTime()local passSec=now-g.timeUtil:getToday0AmTimeStamp(now)
+local protectTime=g.databaseManager.mineConfigReader:getRowById(1).protect_time local isProtect=false for k,v in ipairs(protectTime)do
+if g.timeUtil:getSecondByStr(tostring(v[1]))<=passSec and passSec<=g.timeUtil:getSecondByStr(tostring(v[2]))then
+isProtect=true break end end return isProtect end
+function refreshFinishTime(self)local data=self._mainData.selfInfo[1]if data and data.uid==g.mainData.userdata.uid then
+local tData=self._propConfigData[data.templateId]MineData.finishTime[1]=MineData:calMineFinishTime(data.begin_time,data.extend_num,tData.default_time,tData.final_protect_time)
+else MineData.finishTime[1]=0 end local data=self._mainData.selfInfo[2]if data and data.uid==g.mainData.userdata.uid then
+local tData=self._propConfigData[data.templateId]MineData.finishTime[2]=MineData:calMineFinishTime(data.begin_time,data.extend_num,tData.default_time,tData.final_protect_time)
+else MineData.finishTime[2]=0 end end
+function getMineFinishTime(self)if self.b_inMine then self:refreshFinishTime()end return MineData:getMineFinishTime()
+end
+end end,true)
 _R("game/modules/mine/MineReportPanel",function(...) module(...,_SU"BasePanel",_PS)
 MineProxy=_RM("mine.MineProxy"):ins()
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"

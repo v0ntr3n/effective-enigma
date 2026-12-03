@@ -1,61 +1,20 @@
 local _P=require("packs.init") local _R=_P.r local _A=_P.a local _B=_P.b local _PS=package.seeall local _SM=_P.sm local _SU=_P.su local _SC=_P.sc local _RM=_P.rm local _RS=_P.rs local _RC=_P.rc local _RU=_P.ru
-_R("game/modules/copy/CopyChangeSceneEffectPanel",function(...) module(...,_SU"BasePanel",_PS)
-function ctor(a,b,c)
-super.ctor(a,b)
-a._backCb=c.backCb
-local d=c.effects
-a:_loadSceneArmature(d[1],d[2],d[3])
-if c.soundEffects then
-for e,f in ipairs(c.soundEffects)do
-AudioEngine.playEffectByID(f)
-end
-end
-end
-function _loadSceneArmature(a,b,c,d)
-if not b then
-a:_clearSceneArmature()
-a._lastArmatureName=b
-return
-end
-if a._lastArmatureName==b then
-return
-end
-a._lastArmatureName=b
-a:_clearSceneArmature()
-g.assetManager:loadRes(string.format("copy/%s",b))
-local e=ccp(c or 0,d or 0)
-a._sceneArmature=CCArmature:create(b)
-a:addChild(a._sceneArmature,-999)
-local f=a._sceneArmature:getAnimation()
-f:play(b)
-f:setMovementEventCallFunc(
-function(b,c)
-if tonumber(c)==1 then
-a:close()
-end
-end
-)
-a._sceneArmature:setPosition(e)
-end
-function close(a)
-if a._backCb then
-local b=a._backCb
-a._backCb=nil
-b()
-end
-super.close(a)
-end
-function _clearSceneArmature(a)
-if a._sceneArmature and a._sceneArmature:getParent()then
-a._sceneArmature:removeFromParentAndCleanup(true)
-end
-a._sceneArmature=nil
-if a._lastArmatureName then
-g.assetManager:removeRes(string.format("copy/%s",a._lastArmatureName))
-end
-end
-function clear(a)a:_clearSceneArmature()super.clear(a)end
-function getName(a)return g.panelNameConst.copyChangeSceneEffectPanel end end)
+_R("game/modules/copy/CopyChangeSceneEffectPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)
+function ctor(self,options,args)super.ctor(self,options)self._backCb=args.backCb local sceneEffect=args.effects
+self:_loadSceneArmature(sceneEffect[1],sceneEffect[2],sceneEffect[3])if args.soundEffects then for key,soundId in ipairs(args.soundEffects)do
+AudioEngine.playEffectByID(soundId)end end end
+function _loadSceneArmature(self,name,x,y)if not name then self:_clearSceneArmature()self._lastArmatureName=name
+return end if self._lastArmatureName==name then return end self._lastArmatureName=name self:_clearSceneArmature()
+g.assetManager:loadRes(string.format("copy/%s",name))local pos=ccp(x or 0,y or 0)self._sceneArmature=CCArmature:create(name)
+self:addChild(self._sceneArmature,-999)local temp=self._sceneArmature:getAnimation()temp:play(name)temp:setMovementEventCallFunc(
+function(key,type)if tonumber(type)==1 then self:close()end end)self._sceneArmature:setPosition(pos)end
+function close(self)local temp=self._backCb self._backCb=nil super.close(self)if temp then temp()end end
+function _clearSceneArmature(self)if self._sceneArmature and self._sceneArmature:getParent()then self._sceneArmature:removeFromParentAndCleanup(true)
+end self._sceneArmature=nil if self._lastArmatureName then g.assetManager:removeRes(string.format("copy/%s",self._lastArmatureName))
+end end function clear(self)self:_clearSceneArmature()super.clear(self)end
+function getName(self)return g.panelNameConst.copyChangeSceneEffectPanel end
+end end,true)
 _R("game/modules/copy/CopyConsts",function(...) module(...,const)
 COPY_KIND_NORMAL=2
 COPY_KIND_ELITE=1
@@ -170,130 +129,53 @@ end
 function getName(a)return g.panelNameConst.copyEndGetFragmentPanel end
 function getGuideName(a)return"CopyEndGetFragmentPanel"end
 _B(_M,"unregGuide",635,"nextGuide",833,"regGuide",634,"guideProcess",2288,"_guideLogic",7382,"guideClear",108) end)
-_R("game/modules/copy/CopyEndGetStarPanel",function(...) module(...,_SU"BasePanel",_PS)
-CopyConsts=_RM"copy.CopyConsts"
-LabelTyperDecorate=_RU"LabelTyperDecorate"
-MOTION_URL="copy/fubentongguanTX_lan"
-MOTION_URL_1="copy/fubentongguanTX_huang"
-function ctor(a,b,c)
-super.ctor(a,b)
-g.assetManager:loadRes(MOTION_URL)
-g.assetManager:loadRes(MOTION_URL_1)
-a._cb=c["cb"]
-a._chapterId=c["id"]
-a:_initLayout()
-g.guideManager:register(a)
-end
-function _initLayout(a)
-a._layout=g.baseJsonUI:new("UI_cuplicate_Clearance")
-a:addWidget(a._layout)
-a._chapterDto=g.databaseManager.copyChapterReader:getCopyChapterInfoById(a._chapterId)
-local b=a._layout:getUIByName("Label_chapter")
-b:setText(a._chapterDto.chapterName)
-b=a._layout:getUIByName("Label_title")
-b:setText(a._chapterDto.name)
-a._titleImg=a._layout:getUIByName("Image_title")
-a._passImg=a._layout:getUIByName("Image_tag")
-a._motionPanel=a._layout:getUIByName("Panel_motion")
-a._layout:getUIByName("Label_chapterDes"):setText("")
-a._typerLbl=LabelTyperDecorate:new()
-a._typerLbl:regLabel(a._layout:getUIByName("Label_chapterDes"),function()a:_typerEndCb()end,3)
-a._destinyDesLbl=a._layout:getUIByName("Label_destinyDes")
-a:_playMotion()
-a:panelReady()
-end
-function _typerEndCb(a)
-g.uiEffectUtil:playFadeIn(a._destinyDesLbl,10,15)
-g.uiEffectUtil:playScaleToAndFadeInThenScaleTo(a._passImg,40,48,5.8,0.8,51,1,function()
-AudioEngine.playEffectByID(g.soundConst.SOUND_ARENA_DEFEATED)
-end)
-local b=a._chapterDto.fightEndFragmentMotionInfo
-if b then
-local c="fubentongguanTX_huang"
-if b[1]==2 then
-c="fubentongguanTX_lan"
-end
-a:_addAnimation(a._motionPanel,c,c.."_dongtai",c.."_changtai")
-end
-a:_initFragmantLayout()
-AudioEngine.playEffectByID(g.soundConst.SOUND_TX_COPY_END_GET_STAR)
-local d=CCArray:create()
-d:addObject(CCDelayTime:create(8/60))
-d:addObject(CCCallFunc:create(function()
-if a._fragmentLayout then
-a._fragmentLayout:setVisible(true)
-end
-end))
-d:addObject(CCDelayTime:create(42/60))
-d:addObject(CCCallFunc:create(function()
-a:setOutSideClose(true,true)
-end))
-a:runAction(CCSequence:create(d))
-end
-function _playMotion(a)
-a._titleImg:setOpacity(0.2)
-g.uiEffectUtil:playFadeInAndMoveTo(a._titleImg,1,8,0,-150)
-a._passImg:setOpacity(0.2)
-a._destinyDesLbl:setOpacity(0)
-local b=CCArray:create()
-b:addObject(CCDelayTime:create(9/60))
-b:addObject(CCCallFunc:create(function()
-a._typerLbl:setText(a._chapterDto.passCopyDes)
-end))
-a:runAction(CCSequence:create(b))
-end
-_B(_M,"_addAnimation",7225)
-function close(a)
-if a._cb~=nil then
-a._cb()
-a._cb=nil
-end
-super.close(a)
-end
-function clear(a)
-g.guideManager:nextStep(a._guideDto)
-g.guideManager:unregister(a)
-g.assetManager:removeRes(MOTION_URL)
-g.assetManager:removeRes(MOTION_URL_1)
-a:_clearFragmentRes()
-end
-function getName(a)return g.panelNameConst.copyEndGetStarPanel end
-function _initFragmantLayout(a)
-a:_clearFragmentRes()
-local b=a._chapterDto.fightEndFragmentMotionInfo
-if not b or#b<2 then return end
-a._fragmentLayout=Layout:create()
-a._motionPanel:addChild(a._fragmentLayout)
-a._fragmentLayout:setVisible(false)
-a._fragmentResMap={}
-local c=ImageView:create()
-c:setAnchorPoint(ccp(0.5,0.5))
-a._fragmentLayout:addChild(c)
-c:loadTexture(string.format("%s%s.png",g.resPathConst.Icon,b[2]))
-for d=3,#b do
-local e=b[d]
-local f=e[1]
-local h=string.format("astrolabe/%s",f)
-a._fragmentResMap[#a._fragmentResMap+1]=h
-g.assetManager:loadRes(h)
-local i=CCArmature:create(f)
-local j=i:getAnimation()
-j:play(f)
-local k=e[2]
-if k>1 then k=k+1 end
-a._fragmentLayout:addNode(i,k)
-end
-local l=6
-local m=0.6
-local n=a._fragmentLayout
-local o,p=n:getPosition()
-local q=CCMoveTo:create(m,ccp(o,p-l))
-local r=CCMoveTo:create(m,ccp(o,p))
-n:runAction(CCRepeatForever:create(CCSequence:createWithTwoActions(q,r)))
-end
-_B(_M,"_clearFragmentRes",5793)
-function getGuideName(a)return"CopyEndGetStarPanel"end
-_B(_M,"guideProcess",556,"guideClear",108) end)
+_R("game/modules/copy/CopyEndGetStarPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)CopyConsts=require("game.modules.copy.CopyConsts")
+LabelTyperDecorate=require("ui.LabelTyperDecorate")MOTION_URL="copy/fubentongguanTX_lan"MOTION_URL_1="copy/fubentongguanTX_huang"
+function ctor(self,options,args)super.ctor(self,options)g.assetManager:loadRes(MOTION_URL)g.assetManager:loadRes(MOTION_URL_1)
+self._cb=args["cb"]self._chapterId=args["id"]self:_initLayout()g.guideManager:register(self)end
+function _initLayout(self)self._layout=g.baseJsonUI:new("UI_cuplicate_Clearance")self:addWidget(self._layout)
+self._chapterDto=g.databaseManager.copyChapterReader:getCopyChapterInfoById(self._chapterId)local temp=self._layout:getUIByName("Label_chapter")
+temp:setText(self._chapterDto.chapterName)temp=self._layout:getUIByName("Label_title")temp:setText(self._chapterDto.name)
+self._titleImg=self._layout:getUIByName("Image_title")self._passImg=self._layout:getUIByName("Image_tag")
+self._motionPanel=self._layout:getUIByName("Panel_motion")self._layout:getUIByName("Label_chapterDes"):setText("")
+self._typerLbl=LabelTyperDecorate:new()self._typerLbl:regLabel(self._layout:getUIByName("Label_chapterDes"),function()self:_typerEndCb()end,3)
+self._destinyDesLbl=self._layout:getUIByName("Label_destinyDes")self:_playMotion()self:panelReady()end
+function _typerEndCb(self)g.uiEffectUtil:playFadeIn(self._destinyDesLbl,10,15)g.uiEffectUtil:playScaleToAndFadeInThenScaleTo(self._passImg,40,48,5.8,0.8,51,1,function()
+AudioEngine.playEffectByID(g.soundConst.SOUND_ARENA_DEFEATED)end)local info=self._chapterDto.fightEndFragmentMotionInfo
+if info then local name="fubentongguanTX_huang"if info[1]==2 then name="fubentongguanTX_lan"end self:_addAnimation(self._motionPanel,name,name.."_dongtai",name.."_changtai")
+end self:_initFragmantLayout()AudioEngine.playEffectByID(g.soundConst.SOUND_TX_COPY_END_GET_STAR)local arr=CCArray:create()
+arr:addObject(CCDelayTime:create(8/60))arr:addObject(CCCallFunc:create(function()if self._fragmentLayout then
+self._fragmentLayout:setVisible(true)end end))arr:addObject(CCDelayTime:create(42/60))arr:addObject(CCCallFunc:create(function()
+self:setOutSideClose(true,true)if g._autoCopyEnabled then g.util:performWithDelay(self,function()if g._autoCopyEnabled and self and(not(tolua and tolua.isnull and tolua.isnull(self)))then
+self:close()end end,0.6)end end))self:runAction(CCSequence:create(arr))end
+function _playMotion(self)self._titleImg:setOpacity(0.2)g.uiEffectUtil:playFadeInAndMoveTo(self._titleImg,1,8,0,-150)
+self._passImg:setOpacity(0.2)self._destinyDesLbl:setOpacity(0)local arr=CCArray:create()arr:addObject(CCDelayTime:create(9/60))
+arr:addObject(CCCallFunc:create(function()self._typerLbl:setText(self._chapterDto.passCopyDes)end))self:runAction(CCSequence:create(arr))
+end function _addAnimation(self,node,name,motionName1,motionName2,cb)local armature=CCArmature:create(name)
+local animation=armature:getAnimation()local isDongtaiEnd=false animation:setMovementEventCallFunc(function(key,type)
+if tonumber(type)==1 and(not isDongtaiEnd)then animation:play(motionName2,-1,-1,1)isDongtaiEnd=true if cb then
+cb()end end end)animation:play(motionName1,-1,-1,0)armature:setPosition(ccp(0,0))node:addNode(armature)
+end function close(self)local cb=self._cb self._cb=nil super.close(self)if cb~=nil then cb()end end
+function clear(self)g.guideManager:nextStep(self._guideDto)g.guideManager:unregister(self)g.assetManager:removeRes(MOTION_URL)
+g.assetManager:removeRes(MOTION_URL_1)self:_clearFragmentRes()end
+function getName(self)return g.panelNameConst.copyEndGetStarPanel end
+function _initFragmantLayout(self)self:_clearFragmentRes()local info=self._chapterDto.fightEndFragmentMotionInfo
+if not info or#info<2 then return end self._fragmentLayout=Layout:create()self._motionPanel:addChild(self._fragmentLayout)
+self._fragmentLayout:setVisible(false)self._fragmentResMap={}local img=ImageView:create()img:setAnchorPoint(ccp(0.5,0.5))
+self._fragmentLayout:addChild(img)img:loadTexture(string.format("%s%s.png",g.resPathConst.Icon,info[2]))
+for i=3,#info do local tb=info[i]local name=tb[1]local url=string.format("astrolabe/%s",name)self._fragmentResMap[#self._fragmentResMap+1]=url
+g.assetManager:loadRes(url)local armature=CCArmature:create(name)local temp=armature:getAnimation()temp:play(name)
+local layer=tb[2]if layer>1 then layer=layer+1 end self._fragmentLayout:addNode(armature,layer)end local GAP=6
+local TIME=0.6 local img=self._fragmentLayout local x,y=img:getPosition()local action=CCMoveTo:create(TIME,ccp(x,y-GAP))
+local actionBack=CCMoveTo:create(TIME,ccp(x,y))img:runAction(CCRepeatForever:create(CCSequence:createWithTwoActions(action,actionBack)))
+end function _clearFragmentRes(self)if self._fragmentLayout then if self._fragmentLayout:getParent()then
+self._fragmentLayout:removeFromParentAndCleanup(true)end self._fragmentLayout=nil end if self._fragmentResMap then
+for _,url in pairs(self._fragmentResMap)do g.assetManager:removeRes(url)end self._fragmentResMap=nil end
+end function getGuideName(self)return"CopyEndGetStarPanel"end
+function guideProcess(self,guideDto)self._guideDto=guideDto end
+function guideClear(self)self._guideDto=nil end
+end end,true)
 _R("game/modules/copy/CopyEnterPanel",function(...) module(...,_SU"BasePanel",_PS)
 CopyConsts=_RM"copy.CopyConsts"
 function ctor(a,b,c)
@@ -2657,304 +2539,111 @@ AudioEngine.playEffectByID(g.soundConst.SOUND_CHAT_SEND_BTN)
 proxy:linkById(a._info.linkId)
 end
 _B(_M,"dispose",224) end)
-_R("game/modules/copy/copyEnd/CopyFailPanel",function()return function(...) module(...,_SU"BasePanel",_PS)
-BaseCopyResultSprite=_RM"copy.copyEnd.BaseCopyResultSprite"
-ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-CopyFailCell=_RM"copy.copyEnd.CopyFailCell"
-ArenaFailSprite=_RM"copy.copyEnd.fail.ArenaFailSprite"
-UnifyWorldFailSprite=_RM"copy.copyEnd.fail.UnifyWorldFailSprite"
-FirstRideFailSprite=_RM"copy.copyEnd.fail.FirstRideFailSprite"
-ArenaCsFailSprite=_RM"copy.copyEnd.fail.ArenaCsFailSprite"
-RobTreasureFailSprite=_RM"copy.copyEnd.fail.RobTreasureFailSprite"
-FriendFailSprite=_RM"copy.copyEnd.fail.FriendFailSprite"
-FightReportFailSprite=_RM"copy.copyEnd.fail.FightReportFailSprite"
-LegionManFailSprite=_RM"copy.copyEnd.fail.LegionManFailSprite"
-CrossBattleFailSprite=_RM"copy.copyEnd.fail.CrossBattleFailSprite"
-CopyAccountDto=_RS"copy.CopyAccountDto"
-DropItemCell=_RM"copy.common.DropItemCell_CopyEnd"
-WorldTeamSuccessPanel=_RM"copy.copyEnd.success.WorldTeamSuccessPanel"
-NationalWarSuccessPanel=_RM"copy.copyEnd.success.NationalWarSuccessPanel"
-TeamBattleCSSuccessSprite=_RM"copy.copyEnd.success.TeamBattleCSSuccessSprite"
-TopKingFailSprite=_RM"copy.copyEnd.fail.TopKingFailSprite"
-DiscoverEliteFailSprite=_RM"copy.copyEnd.fail.DiscoverEliteFailSprite"
-TwinsBattleFailSprite=_RM"copy.copyEnd.fail.TwinsBattleFailSprite"
-ActSixYearFailSprite=_RM"copy.copyEnd.fail.ActSixYearFailSprite"
-CSFreightRobFailSprite=_RM"copy.copyEnd.fail.CSFreightRobFailSprite"
-CopyEndButton=_RM"copy.copyEnd.CopyEndButton"
-proxy=_RM("copy.copyEnd.CopyFailProxy"):ins()
-COPY_FAIL_1="copy/zhandoushibaiTX"
-COPY_FAIL_2="copy/zhandoushibaiTX_fazhen"
-COPY_FAIL_3="copy/zhandoushibaiTX_shuxian"
-COPY_SUCCESS_WIN_ITEM="copy/diaoluowupinTX"
-local FAIL_RES_LIST={COPY_FAIL_1,COPY_FAIL_2,COPY_FAIL_3,COPY_SUCCESS_WIN_ITEM}
-local HIDE_END_BTN_KEYS={
-"TYPE_WORLD_BOSS","TYPE_WORLD_TEAM","TYPE_NATIOINAL_WAR","TYPE_CLASSICS_WAR",
-"TYPE_TEAM_BATTLE_CS","TYPE_AWAKE_COPY","TYPE_LEGION_CROSS_FREIGHT_ROB",
-}
-local DROP_FLOW_KEYS={
-"TYPE_FRIEND","TYPE_ARENA","TYPE_TM_ARENA_COPY","TYPE_WORLD_TEAM",
-"TYPE_NATIOINAL_WAR","TYPE_CLASSICS_WAR","TYPE_TEAM_BATTLE_CS","TYPE_FIGHT_REPORT",
-"TYPE_ARENACS","TYPE_WORLD_CROSS_BATTLE","TYPE_TWINS_BATTLE","TYPE_LEGION_MAN",
-"TYPE_UNIFY_WORLD","TYPE_SIXYEARBOSS_COPY_PVE",
-}
-local FAIL_SPRITE_KEYS={
-TYPE_ARENA="ArenaFailSprite",
-TYPE_UNIFY_WORLD="UnifyWorldFailSprite",
-TYPE_FIRST_RIDE_COPY="FirstRideFailSprite",
-TYPE_ARENACS="ArenaCsFailSprite",
-TYPE_LEGION_MAN="LegionManFailSprite",
-TYPE_WORLD_CROSS_BATTLE="CrossBattleFailSprite",
-TYPE_FRIEND="FriendFailSprite",
-TYPE_FIGHT_REPORT="FightReportFailSprite",
-TYPE_WORLD_TEAM="WorldTeamSuccessPanel",
-TYPE_NATIOINAL_WAR="NationalWarSuccessPanel",
-TYPE_CLASSICS_WAR="WorldTeamSuccessPanel",
-TYPE_TEAM_BATTLE_CS="TeamBattleCSSuccessSprite",
-TYPE_TOP_KING="TopKingFailSprite",
-TYPE_DISCOVER_ELITE="DiscoverEliteFailSprite",
-TYPE_TWINS_BATTLE="TwinsBattleFailSprite",
-TYPE_SIXYEARBOSS_COPY_PVE="ActSixYearFailSprite",
-TYPE_LEGION_CROSS_FREIGHT_ROB="CSFreightRobFailSprite",
-}
-local function _matchesDtoKeyList(a,b,c)
-for d,e in ipairs(c)do
-local f=a[e]
-if f~=nil and b==f then
-return true
-end
-end
-return false
-end
-function ctor(a,b,c)
-g.assetManager:addSpriteFrameByName("UI_cuplicate")
-super.ctor(a)
-a._dto=c.dto
-a.proxy:resetLinkCb(a._dto.failLinkedCb)
-end
-_B(_M,"showFinished",129)
-function _initLayout(a)
-BaseCopyResultSprite.applyBattleSpeedScale()
-for b,c in ipairs(FAIL_RES_LIST)do
-g.assetManager:loadRes(c)
-end
-a._panel=g.baseJsonUI:new("UI_cuplicate_Fail")
-a:addWidget(a._panel)
-local d=a._panel:getUIByName("ListView_link")
-local e,f=d:getPositionX(),d:getPositionY()
-if a._dto.type==a._dto.TYPE_TM_ARENA_COPY or a._dto.type==a._dto.TYPE_ARENA or a._dto.type==a._dto.TYPE_UNIFY_WORLD then
-f=80
-elseif a._dto.type==a._dto.TYPE_DISCOVER_ELITE then
-f=150
-end
-d:setPosition(ccp(e,f))
-a._listViewAdapter=ListViewWithBaseCellAdapter:new()
-a._listViewAdapter:regUI(d,a.CopyFailCell,103,42)
-local h=a._panel:getUIByName("ListView_itemList")
-if a._dto.drop and#a._dto.drop>0 then
-a._listViewAdapter_item=ListViewWithBaseCellAdapter:new()
-a._listViewAdapter_item:regUI(h,a.DropItemCell,80,15)
-else
-h:setVisible(false)
-end
-a._failSpritePanel=a._panel:getUIByName("Panel_cell")
-a._blackBg=a._panel:getUIByName("Image_bgBlack")
-a._blackBg:setVisible(false)
-a._heroIconPanel=a._panel:getUIByName("Panel_hero")
-a._heroIconPanel:removeAllChildrenWithCleanup(true)
-a._heroIconPanel:setVisible(false)
-a._titleImg=a._panel:getUIByName("Image_titleBg")
-a._titleImg:setVisible(false)
-a._titlePanel=a._panel:getUIByName("Panel_title")
-a._failImg=a._panel:getUIByName("Image_wordFail")
-a._failImg:setVisible(true)
-a._desPanel=a._panel:getUIByName("Image_fenGe")
-a._desPanel:setVisible(false)
-a._listViewAdapter:resetData({})
-if a:isShowEndButton()then
-a._statisticalCell=a.CopyEndButton:new()
-a:addWidget(a._statisticalCell)
-a._statisticalCell:setTouchEnabled(true)
-a._statisticalCell:setPosition(ccp(100,100))
-a._statisticalCell:setData(3,a._dto)
-end
-if a:isShowReplayEndButton()then
-a._replayCell=a.CopyEndButton:new()
-a:addWidget(a._replayCell)
-a._replayCell:setTouchEnabled(true)
-a._replayCell:setPosition(ccp(200,100))
-a._replayCell:setData(5,a._dto)
-end
-a:_startMotion()
-if a._dto.type==a._dto.TYPE_NATIOINAL_WAR then
-a:setOutSideClose(true,true)
-end
-end
-function isShowEndButton(a)
-if a._dto.isHideShowData==true then
-return false
-end
-return not _matchesDtoKeyList(CopyAccountDto,a._dto.type,HIDE_END_BTN_KEYS)
-end
-function isShowReplayEndButton(a)
-if a._dto.isHideReplay==true or a._dto.type==CopyAccountDto.TYPE_FIGHT_REPORT then
-return false
-end
-return not _matchesDtoKeyList(CopyAccountDto,a._dto.type,HIDE_END_BTN_KEYS)
-end
-function _startMotion(a)
-a:_blackBgMotion()
-a:_heroIconMotion()
-a:_titleMotion()
-if a._dto.auto_close then
-g.uiEffectUtil:delayDoCallback(a._panel,4*60,function()
-a:_backHandler()
-end)
-end
-end
-_B(_M,"_blackBgMotion",1420)
-function _heroIconMotion(a)
-a._heroIconPanel:setVisible(true)
-if a._dto.htid==nil then
-a._dto.htid=g.mainData.userdata.utid
-end
-local b=CCArmature:create("zhandoushibaiTX")
-local c=b:getAnimation()
-local d=false
-c:setMovementEventCallFunc(function(a,b)
-if tonumber(b)==1 and not d then
-c:play("zhandoushibaiTX_changtai",-1,-1,1)
-d=true
-end
-end)
-c:play("zhandoushibaiTX_dongtai",-1,-1,0)
-b:setPosition(ccp(-50,95))
-a._heroIconPanel:addNode(b)
-local e=CCArray:create()
-e:addObject(CCDelayTime:create(1/60))
-e:addObject(CCCallFunc:create(function()AudioEngine.playEffectByID(93)end))
-e:addObject(CCDelayTime:create(34/60))
-e:addObject(CCCallFunc:create(function()a:_createHero()end))
-a._heroIconPanel:runAction(CCSequence:create(e))
-g.uiEffectUtil:playArmature("zhandoushibaiTX_fazhen","zhandoushibaiTX_fazhen",ccp(-50,120),35,a._heroIconPanel,-2)
-end
-function _createHero(a)
-local b=BaseCopyResultSprite.createHeroActionSprite(a._dto.htid,a._dto.dressId,a._dto.htid)
-a._heroIconPanel:addNode(b,-1)
-a._npcSp=b
-a._npcSp:playArmature("STAND")
-end
-function _titleMotion(a)
-g.uiEffectUtil:playFadeInAndMoveTo(a._titleImg,41,49,0,-80)
-a:_failTitleMotion()
-local b=CCArray:create()
-b:addObject(CCDelayTime:create(41/60))
-b:addObject(CCCallFunc:create(function()AudioEngine.playEffectByID(94)end))
-b:addObject(CCDelayTime:create(12/60))
-b:addObject(CCCallFunc:create(function()a:_startSpriteMotion()end))
-a:runAction(CCSequence:create(b))
-end
-function _failTitleMotion(a)
-local b="zhandoushibaiTX_shuxian"
-g.uiEffectUtil:playArmatureOnce(b,b,ccp(a._titlePanel:getSize().width*.5,0),41,a._titlePanel)
-end
-function _startSpriteMotion(a)
-a._failSprite=a:_createFailSprite(a._dto.type)
-if a._failSprite then
-a._failSpritePanel:addChild(a._failSprite)
-if _matchesDtoKeyList(a._dto,a._dto.type,DROP_FLOW_KEYS)then
-a._panel:getUIByName("ListView_link"):setTouchEnabled(false)
-a._failSprite:setMotionEndCb(a._dropsMotion,a)
-elseif a._dto.type==a._dto.TYPE_TOP_KING then
-a._failSprite:setMotionEndCb(a._nextSpriteMotion,a)
-else
-a._failSprite:setMotionEndCb(a._desMotion,a)
-end
-a._failSprite:setData(a._dto)
-else
-a:_desMotion()
-end
-end
-local function _slidePanelIn(a,b,c,d)
-a:setPositionX(b-155)
-a:setPositionY(c)
-a:setOpacity(0)
-a:setVisible(true)
-local e=CCArray:create()
-if d and d>0 then
-e:addObject(CCDelayTime:create(d/60))
-end
-e:addObject(CCSpawn:createWithTwoActions(CCFadeIn:create(8/60),CCMoveTo:create(8/60,ccp(b+20,c))))
-e:addObject(CCMoveTo:create(2/60,ccp(b,c)))
-a:runAction(CCSequence:create(e))
-end
-function _desMotion(a)
-local b,c=a._desPanel:getPositionX(),a._desPanel:getPositionY()
-if a._dto.type==a._dto.TYPE_TM_ARENA_COPY or a._dto.type==a._dto.TYPE_ARENA or a._dto.type==a._dto.TYPE_UNIFY_WORLD then
-c=215
-elseif a._dto.type==a._dto.TYPE_DISCOVER_ELITE then
-c=280
-elseif a._dto.type==a._dto.TYPE_LEGION_CROSS_FREIGHT_ROB then
-a:_nextSpriteMotion()
-return
-end
-_slidePanelIn(a._desPanel,b,c,0)
-a:_linkListMotion()
-end
-function _linkListMotion(a)
-local b=g.databaseManager.copyDefeatLinkReader:getAllIds()
-a._listViewAdapter:resetData(a._dto.isHideLinkListMotion and{}or b)
-local c=a._panel:getUIByName("ListView_link")
-if#b<5 then
-c:setTouchEnabled(false)
-end
-_slidePanelIn(c,c:getPositionX(),c:getPositionY(),5)
-a:_nextSpriteMotion()
-end
-function _nextSpriteMotion(a)
-local b=function()
-g.util:performWithDelay(a,function()a:_showClickBlankMotion()end,10/60)
-end
-if a._dto.type==a._dto.TYPE_TOP_KING then
-a._failSpritePanel:setZOrder(4)
-a._failSprite:setMotionEndCb(b,nil)
-a._failSprite:playRefightMotion()
-else
-b()
-end
-end
-function _dropsMotion(a)BaseCopyResultSprite.playDropItemsSequence(a,false)end
-function _dropsMotionEnd(a)a:_showClickBlankMotion()end
-_B(_M,"_showClickBlankMotion",3806,"_doCb",1266,"clickOutSideHandler",120)
-function _backHandler(a)
-g.guideManager:nextStep(a._guideDto)
-if a._dto.backCb then
-a:_doCb(a._dto.backCb,a._dto.backCbInstance)
-else
-g.moduleManager.backScene()
-end
-end
-function getName(a)return g.panelNameConst.copyFailPanel end
-function _createFailSprite(a,b)
-for c,d in pairs(FAIL_SPRITE_KEYS)do
-local e=CopyAccountDto[c]
-if e~=nil and b==e then
-local f=a[d]
-return f and f:new()or nil
-end
-end
-return nil
-end
-function dispose(a)
-g.mainData.actTimeLimitGiftData.battle_failed=true
-g.assetManager:removeSpriteFrameByName("UI_cuplicate")
-for b,c in ipairs(FAIL_RES_LIST)do
-g.assetManager:removeRes(c)
-end
-g.guideManager:unregister(a)
-super.dispose(a)
-end
-function getGuideName(a)return"CopyFailPanel"end
-_B(_M,"guideProcess",556,"guideClear",108) end end,true)
+_R("game/modules/copy/copyEnd/CopyFailPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)BaseCopyResultSprite=require("game.modules.copy.copyEnd.BaseCopyResultSprite")
+ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")CopyFailCell=require("game.modules.copy.copyEnd.CopyFailCell")
+ArenaFailSprite=require("game.modules.copy.copyEnd.fail.ArenaFailSprite")UnifyWorldFailSprite=require("game.modules.copy.copyEnd.fail.UnifyWorldFailSprite")
+FirstRideFailSprite=require("game.modules.copy.copyEnd.fail.FirstRideFailSprite")ArenaCsFailSprite=require("game.modules.copy.copyEnd.fail.ArenaCsFailSprite")
+RobTreasureFailSprite=require("game.modules.copy.copyEnd.fail.RobTreasureFailSprite")FriendFailSprite=require("game.modules.copy.copyEnd.fail.FriendFailSprite")
+FightReportFailSprite=require("game.modules.copy.copyEnd.fail.FightReportFailSprite")LegionManFailSprite=require("game.modules.copy.copyEnd.fail.LegionManFailSprite")
+CrossBattleFailSprite=require("game.modules.copy.copyEnd.fail.CrossBattleFailSprite")CopyAccountDto=require("game.struct.copy.CopyAccountDto")
+DropItemCell=require("game.modules.copy.common.DropItemCell_CopyEnd")WorldTeamSuccessPanel=require("game.modules.copy.copyEnd.success.WorldTeamSuccessPanel")
+NationalWarSuccessPanel=require("game.modules.copy.copyEnd.success.NationalWarSuccessPanel")
+TeamBattleCSSuccessSprite=require("game.modules.copy.copyEnd.success.TeamBattleCSSuccessSprite")
+TopKingFailSprite=require("game.modules.copy.copyEnd.fail.TopKingFailSprite")DiscoverEliteFailSprite=require("game.modules.copy.copyEnd.fail.DiscoverEliteFailSprite")
+TwinsBattleFailSprite=require("game.modules.copy.copyEnd.fail.TwinsBattleFailSprite")ActSixYearFailSprite=require("game.modules.copy.copyEnd.fail.ActSixYearFailSprite")
+CSFreightRobFailSprite=require("game.modules.copy.copyEnd.fail.CSFreightRobFailSprite")CopyEndButton=require("game.modules.copy.copyEnd.CopyEndButton")
+proxy=require("game.modules.copy.copyEnd.CopyFailProxy"):ins()COPY_FAIL_1="copy/zhandoushibaiTX"
+COPY_FAIL_2="copy/zhandoushibaiTX_fazhen"COPY_FAIL_3="copy/zhandoushibaiTX_shuxian"COPY_SUCCESS_WIN_ITEM="copy/diaoluowupinTX"
+local FAIL_RES_LIST={COPY_FAIL_1,COPY_FAIL_2,COPY_FAIL_3,COPY_SUCCESS_WIN_ITEM}local HIDE_END_BTN_KEYS={
+"TYPE_WORLD_BOSS","TYPE_WORLD_TEAM","TYPE_NATIOINAL_WAR","TYPE_CLASSICS_WAR","TYPE_TEAM_BATTLE_CS","TYPE_AWAKE_COPY","TYPE_LEGION_CROSS_FREIGHT_ROB",
+}local DROP_FLOW_KEYS={"TYPE_FRIEND","TYPE_ARENA","TYPE_TM_ARENA_COPY","TYPE_WORLD_TEAM",
+"TYPE_NATIOINAL_WAR","TYPE_CLASSICS_WAR","TYPE_TEAM_BATTLE_CS","TYPE_FIGHT_REPORT","TYPE_ARENACS","TYPE_WORLD_CROSS_BATTLE","TYPE_TWINS_BATTLE","TYPE_LEGION_MAN",
+"TYPE_UNIFY_WORLD","TYPE_SIXYEARBOSS_COPY_PVE",}local FAIL_SPRITE_KEYS={TYPE_ARENA="ArenaFailSprite",
+TYPE_UNIFY_WORLD="UnifyWorldFailSprite",TYPE_FIRST_RIDE_COPY="FirstRideFailSprite",TYPE_ARENACS="ArenaCsFailSprite",
+TYPE_LEGION_MAN="LegionManFailSprite",TYPE_WORLD_CROSS_BATTLE="CrossBattleFailSprite",TYPE_FRIEND="FriendFailSprite",
+TYPE_FIGHT_REPORT="FightReportFailSprite",TYPE_WORLD_TEAM="WorldTeamSuccessPanel",TYPE_NATIOINAL_WAR="NationalWarSuccessPanel",
+TYPE_CLASSICS_WAR="WorldTeamSuccessPanel",TYPE_TEAM_BATTLE_CS="TeamBattleCSSuccessSprite",TYPE_TOP_KING="TopKingFailSprite",
+TYPE_DISCOVER_ELITE="DiscoverEliteFailSprite",TYPE_TWINS_BATTLE="TwinsBattleFailSprite",
+TYPE_SIXYEARBOSS_COPY_PVE="ActSixYearFailSprite",TYPE_LEGION_CROSS_FREIGHT_ROB="CSFreightRobFailSprite",}
+local function _matchesDtoKeyList(dto,t,keys)for _,k in ipairs(keys)do local v=dto[k]if v~=nil and t==v then
+return true end end return false end
+function ctor(self,options,args)g._autoCopyEnabled=false g.assetManager:addSpriteFrameByName("UI_cuplicate")
+super.ctor(self)self._dto=args.dto self.proxy:resetLinkCb(self._dto.failLinkedCb)end
+function showFinished(self)self:_initLayout()end
+function _initLayout(self)BaseCopyResultSprite.applyBattleSpeedScale()for _,res in ipairs(FAIL_RES_LIST)do
+g.assetManager:loadRes(res)end self._panel=g.baseJsonUI:new("UI_cuplicate_Fail")self:addWidget(self._panel)
+local listView=self._panel:getUIByName("ListView_link")local posX,posY=listView:getPositionX(),listView:getPositionY()
+if self._dto.type==self._dto.TYPE_TM_ARENA_COPY or self._dto.type==self._dto.TYPE_ARENA or self._dto.type==self._dto.TYPE_UNIFY_WORLD then
+posY=80 elseif self._dto.type==self._dto.TYPE_DISCOVER_ELITE then posY=150 end listView:setPosition(ccp(posX,posY))
+self._listViewAdapter=ListViewWithBaseCellAdapter:new()self._listViewAdapter:regUI(listView,self.CopyFailCell,103,42)
+local list=self._panel:getUIByName("ListView_itemList")if self._dto.drop and#self._dto.drop>0 then self._listViewAdapter_item=ListViewWithBaseCellAdapter:new()
+self._listViewAdapter_item:regUI(list,self.DropItemCell,80,15)else list:setVisible(false)end self._failSpritePanel=self._panel:getUIByName("Panel_cell")
+self._blackBg=self._panel:getUIByName("Image_bgBlack")self._blackBg:setVisible(false)self._heroIconPanel=self._panel:getUIByName("Panel_hero")
+self._heroIconPanel:removeAllChildrenWithCleanup(true)self._heroIconPanel:setVisible(false)self._titleImg=self._panel:getUIByName("Image_titleBg")
+self._titleImg:setVisible(false)self._titlePanel=self._panel:getUIByName("Panel_title")self._failImg=self._panel:getUIByName("Image_wordFail")
+self._failImg:setVisible(true)self._desPanel=self._panel:getUIByName("Image_fenGe")self._desPanel:setVisible(false)
+self._listViewAdapter:resetData({})if self:isShowEndButton()then self._statisticalCell=self.CopyEndButton:new()
+self:addWidget(self._statisticalCell)self._statisticalCell:setTouchEnabled(true)self._statisticalCell:setPosition(ccp(100,100))
+self._statisticalCell:setData(3,self._dto)end if self:isShowReplayEndButton()then self._replayCell=self.CopyEndButton:new()
+self:addWidget(self._replayCell)self._replayCell:setTouchEnabled(true)self._replayCell:setPosition(ccp(200,100))
+self._replayCell:setData(5,self._dto)end self:_startMotion()if self._dto.type==self._dto.TYPE_NATIOINAL_WAR then
+self:setOutSideClose(true,true)end end
+function isShowEndButton(self)if self._dto.isHideShowData==true then return false end return not _matchesDtoKeyList(CopyAccountDto,self._dto.type,HIDE_END_BTN_KEYS)
+end function isShowReplayEndButton(self)if self._dto.isHideReplay==true or self._dto.type==CopyAccountDto.TYPE_FIGHT_REPORT then
+return false end return not _matchesDtoKeyList(CopyAccountDto,self._dto.type,HIDE_END_BTN_KEYS)end
+function _startMotion(self)self:_blackBgMotion()self:_heroIconMotion()self:_titleMotion()if self._dto.auto_close then
+g.uiEffectUtil:delayDoCallback(self._panel,4*60,function()self:_backHandler()end)end end
+function _blackBgMotion(self)g.uiEffectUtil:playFadeIn(self._blackBg,0,20)end
+function _heroIconMotion(self)self._heroIconPanel:setVisible(true)if self._dto.htid==nil then self._dto.htid=g.mainData.userdata.utid
+end local armature=CCArmature:create("zhandoushibaiTX")local temp=armature:getAnimation()local isDongtaiEnd=false
+temp:setMovementEventCallFunc(function(_,evtType)if tonumber(evtType)==1 and not isDongtaiEnd then temp:play("zhandoushibaiTX_changtai",-1,-1,1)
+isDongtaiEnd=true end end)temp:play("zhandoushibaiTX_dongtai",-1,-1,0)armature:setPosition(ccp(-50,95))
+self._heroIconPanel:addNode(armature)local arr=CCArray:create()arr:addObject(CCDelayTime:create(1/60))arr:addObject(CCCallFunc:create(function()AudioEngine.playEffectByID(93)end))
+arr:addObject(CCDelayTime:create(34/60))arr:addObject(CCCallFunc:create(function()self:_createHero()end))
+self._heroIconPanel:runAction(CCSequence:create(arr))g.uiEffectUtil:playArmature("zhandoushibaiTX_fazhen","zhandoushibaiTX_fazhen",ccp(-50,120),35,self._heroIconPanel,-2)
+end function _createHero(self)local hero=BaseCopyResultSprite.createHeroActionSprite(self._dto.htid,self._dto.dressId,self._dto.htid)
+self._heroIconPanel:addNode(hero,-1)self._npcSp=hero self._npcSp:playArmature("STAND")end
+function _titleMotion(self)g.uiEffectUtil:playFadeInAndMoveTo(self._titleImg,41,49,0,-80)self:_failTitleMotion()
+local arr=CCArray:create()arr:addObject(CCDelayTime:create(41/60))arr:addObject(CCCallFunc:create(function()AudioEngine.playEffectByID(94)end))
+arr:addObject(CCDelayTime:create(12/60))arr:addObject(CCCallFunc:create(function()self:_startSpriteMotion()end))
+self:runAction(CCSequence:create(arr))end
+function _failTitleMotion(self)local name="zhandoushibaiTX_shuxian"g.uiEffectUtil:playArmatureOnce(name,name,ccp(self._titlePanel:getSize().width*.5,0),41,self._titlePanel)
+end function _startSpriteMotion(self)self._failSprite=self:_createFailSprite(self._dto.type)if self._failSprite then
+self._failSpritePanel:addChild(self._failSprite)if _matchesDtoKeyList(self._dto,self._dto.type,DROP_FLOW_KEYS)then
+self._panel:getUIByName("ListView_link"):setTouchEnabled(false)self._failSprite:setMotionEndCb(self._dropsMotion,self)
+elseif self._dto.type==self._dto.TYPE_TOP_KING then self._failSprite:setMotionEndCb(self._nextSpriteMotion,self)
+else self._failSprite:setMotionEndCb(self._desMotion,self)end self._failSprite:setData(self._dto)else
+self:_desMotion()end end local function _slidePanelIn(node,posX,posY,delayFrames)node:setPositionX(posX-155)
+node:setPositionY(posY)node:setOpacity(0)node:setVisible(true)local arr=CCArray:create()if delayFrames and delayFrames>0 then
+arr:addObject(CCDelayTime:create(delayFrames/60))end arr:addObject(CCSpawn:createWithTwoActions(CCFadeIn:create(8/60),CCMoveTo:create(8/60,ccp(posX+20,posY))))
+arr:addObject(CCMoveTo:create(2/60,ccp(posX,posY)))node:runAction(CCSequence:create(arr))end
+function _desMotion(self)local posX,posY=self._desPanel:getPositionX(),self._desPanel:getPositionY()if self._dto.type==self._dto.TYPE_TM_ARENA_COPY or self._dto.type==self._dto.TYPE_ARENA or self._dto.type==self._dto.TYPE_UNIFY_WORLD then
+posY=215 elseif self._dto.type==self._dto.TYPE_DISCOVER_ELITE then posY=280 elseif self._dto.type==self._dto.TYPE_LEGION_CROSS_FREIGHT_ROB then
+self:_nextSpriteMotion()return end _slidePanelIn(self._desPanel,posX,posY,0)self:_linkListMotion()end
+function _linkListMotion(self)local ids=g.databaseManager.copyDefeatLinkReader:getAllIds()self._listViewAdapter:resetData(self._dto.isHideLinkListMotion and{}or ids)
+local temp=self._panel:getUIByName("ListView_link")if#ids<5 then temp:setTouchEnabled(false)end
+_slidePanelIn(temp,temp:getPositionX(),temp:getPositionY(),5)self:_nextSpriteMotion()end
+function _nextSpriteMotion(self)local motionEnd=function()g.util:performWithDelay(self,function()self:_showClickBlankMotion()end,10/60)
+end if self._dto.type==self._dto.TYPE_TOP_KING then self._failSpritePanel:setZOrder(4)self._failSprite:setMotionEndCb(motionEnd,nil)
+self._failSprite:playRefightMotion()else motionEnd()end end
+function _dropsMotion(self)BaseCopyResultSprite.playDropItemsSequence(self,false)end
+function _dropsMotionEnd(self)self:_showClickBlankMotion()end
+function _showClickBlankMotion(self)self:setOutSideClose(true,true)if self._dto.motionEndCb then self._dto.motionEndCb()
+end g.guideManager:register(self)end
+function _doCb(self,cb,cbInstance)if cb then cb(cbInstance)end end
+function clickOutSideHandler(self)self:_backHandler()end
+function _backHandler(self)g.guideManager:nextStep(self._guideDto)if self._dto.backCb then self:_doCb(self._dto.backCb,self._dto.backCbInstance)
+else g.moduleManager.backScene()end end
+function getName(self)return g.panelNameConst.copyFailPanel end
+function _createFailSprite(self,copyType)for dtoKey,fieldName in pairs(FAIL_SPRITE_KEYS)do local dtoVal=CopyAccountDto[dtoKey]
+if dtoVal~=nil and copyType==dtoVal then local cls=self[fieldName]return cls and cls:new()or nil end end
+return nil end function dispose(self)g.mainData.actTimeLimitGiftData.battle_failed=true g.assetManager:removeSpriteFrameByName("UI_cuplicate")
+for _,res in ipairs(FAIL_RES_LIST)do g.assetManager:removeRes(res)end g.guideManager:unregister(self)
+super.dispose(self)end function getGuideName(self)return"CopyFailPanel"end
+function guideProcess(self,guideDto)self._guideDto=guideDto end
+function guideClear(self)self._guideDto=nil end
+end end,true)
 _R("game/modules/copy/copyEnd/CopyFailProxy",function(...) module(...,seeall("lib.Class"),_PS)
 function linkById(a,b)
 g.moduleManager.backScene()
@@ -2968,430 +2657,180 @@ end
 function resetLinkCb(a,b)a._linkCb=b end
 _ins=nil
 _B(_M,"ins",951) end)
-_R("game/modules/copy/copyEnd/CopySuccessPanel",function()return function(...) module(...,_SU"BasePanel",_PS)
-BaseCopyResultSprite=_RM"copy.copyEnd.BaseCopyResultSprite"
-ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-DropItemCell=_RM"copy.common.DropItemCell_CopyEnd"
-HeroHeadCell=_RM"copy.common.HeroHeadCell"
-CopyConsts=_RM"copy.CopyConsts"
-NormalFightSuccessSprite=_RM"copy.copyEnd.success.NormalFightSuccessSprite"
-ArenaSuccessSprite=_RM"copy.copyEnd.success.ArenaSuccessSprite"
-ArenaCsSuccessSprite=_RM"copy.copyEnd.success.ArenaCsSuccessSprite"
-MineSuccessSprite=_RM"copy.copyEnd.success.MineSuccessSprite"
-MineCsSuccessSprite=_RM"copy.copyEnd.success.MineCsSuccessSprite"
-RobTreasureSuccessSprite=_RM"copy.copyEnd.success.RobTreasureSuccessSprite"
-DailyCopySuccessSprite=_RM"copy.copyEnd.success.DailyCopySuccessSprite"
-TowerSuccessPanel=_RM"copy.copyEnd.success.TowerSuccessPanel"
-WorldBossSuccessSprite=_RM"copy.copyEnd.success.WorldBossSuccessSprite"
-RebelSuccessSprite=_RM"copy.copyEnd.success.RebelSuccessSprite"
-GuildFightSuccessSprite=_RM"copy.copyEnd.success.GuildFightSuccessSprite"
-FriendSuccessSprite=_RM"copy.copyEnd.success.FriendSuccessSprite"
-TowerEliteSuccessSprite=_RM"copy.copyEnd.success.TowerEliteSuccessSprite"
-FightReportSuccessSprite=_RM"copy.copyEnd.success.FightReportSuccessSprite"
-FirstRideSuccessSprite=_RM"copy.copyEnd.success.FirstRideSuccessSprite"
-LegionManSuccessSprite=_RM"copy.copyEnd.success.LegionManSuccessSprite"
-PassCitySuccessPanel=_RM"copy.copyEnd.success.PassCitySuccessPanel"
-WorldTeamSuccessPanel=_RM"copy.copyEnd.success.WorldTeamSuccessPanel"
-NationalWarSuccessPanel=_RM"copy.copyEnd.success.NationalWarSuccessPanel"
-TeamBattleCSSuccessSprite=_RM"copy.copyEnd.success.TeamBattleCSSuccessSprite"
-CrossBattleSuccessSprite=_RM"copy.copyEnd.success.CrossBattleSuccessSprite"
-AwakeCopySuccessSprite=_RM"copy.copyEnd.success.AwakeCopySuccessSprite"
-TopKingSuccessSprite=_RM"copy.copyEnd.success.TopKingSuccessSprite"
-GodAnimalTowerSuccessSprite=_RM"copy.copyEnd.success.GodAnimalTowerSuccessSprite"
-KingRoadFightSuccessSprite=_RM"copy.copyEnd.success.KingRoadFightSuccessSprite"
-RobGrainSuccessSprite=_RM"copy.copyEnd.success.RobGrainSuccessSprite"
-LegionCrossBattleReportSuccessSprite=_RM"copy.copyEnd.success.LegionCrossBattleReportSuccessSprite"
-BrochureSuccessSprite=_RM"copy.copyEnd.success.BrochureSuccessSprite"
-HuntDeerSuccessSprite=_RM"copy.copyEnd.success.HuntDeerSuccessSprite"
-SoulGeneralSuccessSprite=_RM"copy.copyEnd.success.SoulGeneralSuccessSprite"
-BabelTowerSuccessSprite=_RM"copy.copyEnd.success.BabelTowerSuccessSprite"
-BabelTowerSuccessPVE=_RM"copy.copyEnd.success.BabelTowerSuccessPVE"
-DiscoverEliteSuccessSprite=_RM"copy.copyEnd.success.DiscoverEliteSuccessSprite"
-TwinsBattleSuccessSprite=_RM"copy.copyEnd.success.TwinsBattleSuccessSprite"
-ChickenCitySuccessSprite=_RM"copy.copyEnd.success.ChickenCitySuccessSprite"
-RoyalCitySuccessSprite=_RM"copy.copyEnd.success.RoyalCitySuccessSprite"
-DevilCopyPVESuccessSprite=_RM"copy.copyEnd.success.DevilCopyPVESuccessSprite"
-DevilCopyPVPSuccessSprite=_RM"copy.copyEnd.success.DevilCopyPVPSuccessSprite"
-SoaringCopyPVESuccessSprite=_RM"copy.copyEnd.success.SoaringCopyPVESuccessSprite"
-SoaringCopyPVPSuccessSprite=_RM"copy.copyEnd.success.SoaringCopyPVPSuccessSprite"
-SixYearBossPVESuccessSprite=_RM"copy.copyEnd.success.SixYearBossCopyPVESuccessSprite"
-CSFreightRobPersonalSuccessSprite=_RM"copy.copyEnd.success.CSFreightRobPersonalSuccessSprite"
-UnifyWorldSuccessSprite=_RM"copy.copyEnd.success.UnifyWorldSuccessSprite"
-ClanBattleBossSuccessSprite=_RM"copy.copyEnd.success.ClanBattleBossSuccessSprite"
-CopyAccountDto=_RS"copy.CopyAccountDto"
-CopyEndButton=_RM"copy.copyEnd.CopyEndButton"
-_panel=nil
-_listViewAdapter_hero=nil
-_listViewAdapter_item=nil
-COPY_SUCCESS_WIN_TITLE="copy/zhandoushengliTX_hengfu_guang"
-COPY_SUCCESS_WIN_STAR="copy/zhandoushengliTX_xingluo"
-COPY_SUCCESS_WIN_HERO="copy/zhandoushengliTX"
-COPY_SUCCESS_WIN_HERO_BACK="copy/zhandoushengliTX_fazhen"
-COPY_SUCCESS_WIN_HERO_STAR="copy/zhandoushengliTX_hengfu_star"
-COPY_SUCCESS_WIN_LVUP_STAR="copy/zhandoushengliTX_shengji"
-COPY_SUCCESS_WIN_LVUP_EXP="copy/zhandoushengliTX_shengji_jingyantiao"
-COPY_SUCCESS_WIN_LVUP_EXP_UP="copy/jingyanshengjiTX_up"
-COPY_SUCCESS_WIN_LVUP_EXP_DOWN="copy/jingyanshengjiTX_down"
-COPY_SUCCESS_WIN_ITEM="copy/diaoluowupinTX"
-local SUCCESS_RES_LIST={
-COPY_SUCCESS_WIN_TITLE,COPY_SUCCESS_WIN_STAR,COPY_SUCCESS_WIN_HERO,
+_R("game/modules/copy/copyEnd/CopySuccessPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)BaseCopyResultSprite=require("game.modules.copy.copyEnd.BaseCopyResultSprite")
+ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")DropItemCell=require("game.modules.copy.common.DropItemCell_CopyEnd")
+HeroHeadCell=require("game.modules.copy.common.HeroHeadCell")CopyConsts=require("game.modules.copy.CopyConsts")
+NormalFightSuccessSprite=require("game.modules.copy.copyEnd.success.NormalFightSuccessSprite")
+ArenaSuccessSprite=require("game.modules.copy.copyEnd.success.ArenaSuccessSprite")ArenaCsSuccessSprite=require("game.modules.copy.copyEnd.success.ArenaCsSuccessSprite")
+MineSuccessSprite=require("game.modules.copy.copyEnd.success.MineSuccessSprite")MineCsSuccessSprite=require("game.modules.copy.copyEnd.success.MineCsSuccessSprite")
+RobTreasureSuccessSprite=require("game.modules.copy.copyEnd.success.RobTreasureSuccessSprite")
+DailyCopySuccessSprite=require("game.modules.copy.copyEnd.success.DailyCopySuccessSprite")
+TowerSuccessPanel=require("game.modules.copy.copyEnd.success.TowerSuccessPanel")WorldBossSuccessSprite=require("game.modules.copy.copyEnd.success.WorldBossSuccessSprite")
+RebelSuccessSprite=require("game.modules.copy.copyEnd.success.RebelSuccessSprite")GuildFightSuccessSprite=require("game.modules.copy.copyEnd.success.GuildFightSuccessSprite")
+FriendSuccessSprite=require("game.modules.copy.copyEnd.success.FriendSuccessSprite")
+TowerEliteSuccessSprite=require("game.modules.copy.copyEnd.success.TowerEliteSuccessSprite")
+FightReportSuccessSprite=require("game.modules.copy.copyEnd.success.FightReportSuccessSprite")
+FirstRideSuccessSprite=require("game.modules.copy.copyEnd.success.FirstRideSuccessSprite")
+LegionManSuccessSprite=require("game.modules.copy.copyEnd.success.LegionManSuccessSprite")
+PassCitySuccessPanel=require("game.modules.copy.copyEnd.success.PassCitySuccessPanel")
+WorldTeamSuccessPanel=require("game.modules.copy.copyEnd.success.WorldTeamSuccessPanel")
+NationalWarSuccessPanel=require("game.modules.copy.copyEnd.success.NationalWarSuccessPanel")
+TeamBattleCSSuccessSprite=require("game.modules.copy.copyEnd.success.TeamBattleCSSuccessSprite")
+CrossBattleSuccessSprite=require("game.modules.copy.copyEnd.success.CrossBattleSuccessSprite")
+AwakeCopySuccessSprite=require("game.modules.copy.copyEnd.success.AwakeCopySuccessSprite")
+TopKingSuccessSprite=require("game.modules.copy.copyEnd.success.TopKingSuccessSprite")
+GodAnimalTowerSuccessSprite=require("game.modules.copy.copyEnd.success.GodAnimalTowerSuccessSprite")
+KingRoadFightSuccessSprite=require("game.modules.copy.copyEnd.success.KingRoadFightSuccessSprite")
+RobGrainSuccessSprite=require("game.modules.copy.copyEnd.success.RobGrainSuccessSprite")
+LegionCrossBattleReportSuccessSprite=require("game.modules.copy.copyEnd.success.LegionCrossBattleReportSuccessSprite")
+BrochureSuccessSprite=require("game.modules.copy.copyEnd.success.BrochureSuccessSprite")
+HuntDeerSuccessSprite=require("game.modules.copy.copyEnd.success.HuntDeerSuccessSprite")
+SoulGeneralSuccessSprite=require("game.modules.copy.copyEnd.success.SoulGeneralSuccessSprite")
+BabelTowerSuccessSprite=require("game.modules.copy.copyEnd.success.BabelTowerSuccessSprite")
+BabelTowerSuccessPVE=require("game.modules.copy.copyEnd.success.BabelTowerSuccessPVE")
+DiscoverEliteSuccessSprite=require("game.modules.copy.copyEnd.success.DiscoverEliteSuccessSprite")
+TwinsBattleSuccessSprite=require("game.modules.copy.copyEnd.success.TwinsBattleSuccessSprite")
+ChickenCitySuccessSprite=require("game.modules.copy.copyEnd.success.ChickenCitySuccessSprite")
+RoyalCitySuccessSprite=require("game.modules.copy.copyEnd.success.RoyalCitySuccessSprite")
+DevilCopyPVESuccessSprite=require("game.modules.copy.copyEnd.success.DevilCopyPVESuccessSprite")
+DevilCopyPVPSuccessSprite=require("game.modules.copy.copyEnd.success.DevilCopyPVPSuccessSprite")
+SoaringCopyPVESuccessSprite=require("game.modules.copy.copyEnd.success.SoaringCopyPVESuccessSprite")
+SoaringCopyPVPSuccessSprite=require("game.modules.copy.copyEnd.success.SoaringCopyPVPSuccessSprite")
+SixYearBossPVESuccessSprite=require("game.modules.copy.copyEnd.success.SixYearBossCopyPVESuccessSprite")
+CSFreightRobPersonalSuccessSprite=require("game.modules.copy.copyEnd.success.CSFreightRobPersonalSuccessSprite")
+UnifyWorldSuccessSprite=require("game.modules.copy.copyEnd.success.UnifyWorldSuccessSprite")
+ClanBattleBossSuccessSprite=require("game.modules.copy.copyEnd.success.ClanBattleBossSuccessSprite")
+CopyAccountDto=require("game.struct.copy.CopyAccountDto")CopyEndButton=require("game.modules.copy.copyEnd.CopyEndButton")
+_panel=nil _listViewAdapter_hero=nil _listViewAdapter_item=nil COPY_SUCCESS_WIN_TITLE="copy/zhandoushengliTX_hengfu_guang"
+COPY_SUCCESS_WIN_STAR="copy/zhandoushengliTX_xingluo"COPY_SUCCESS_WIN_HERO="copy/zhandoushengliTX"
+COPY_SUCCESS_WIN_HERO_BACK="copy/zhandoushengliTX_fazhen"COPY_SUCCESS_WIN_HERO_STAR="copy/zhandoushengliTX_hengfu_star"
+COPY_SUCCESS_WIN_LVUP_STAR="copy/zhandoushengliTX_shengji"COPY_SUCCESS_WIN_LVUP_EXP="copy/zhandoushengliTX_shengji_jingyantiao"
+COPY_SUCCESS_WIN_LVUP_EXP_UP="copy/jingyanshengjiTX_up"COPY_SUCCESS_WIN_LVUP_EXP_DOWN="copy/jingyanshengjiTX_down"
+COPY_SUCCESS_WIN_ITEM="copy/diaoluowupinTX"local SUCCESS_RES_LIST={COPY_SUCCESS_WIN_TITLE,COPY_SUCCESS_WIN_STAR,COPY_SUCCESS_WIN_HERO,
 COPY_SUCCESS_WIN_HERO_BACK,COPY_SUCCESS_WIN_HERO_STAR,COPY_SUCCESS_WIN_LVUP_STAR,
 COPY_SUCCESS_WIN_LVUP_EXP,COPY_SUCCESS_WIN_LVUP_EXP_DOWN,COPY_SUCCESS_WIN_LVUP_EXP_UP,
-COPY_SUCCESS_WIN_ITEM,
-}
-local HIDE_END_BTN_KEYS={
-"TYPE_WORLD_BOSS","TYPE_WORLD_TEAM","TYPE_NATIOINAL_WAR","TYPE_CLASSICS_WAR",
-"TYPE_TEAM_BATTLE_CS","TYPE_AWAKE_COPY","TYPE_LEGION_CROSS_FREIGHT_ROB","TYPE_CLAN_BATTLE_BOSS",
-}
-local SUCCESS_SPRITE_KEYS={
-TYPE_COPY="NormalFightSuccessSprite",
-TYPE_COPY_ELITE="NormalFightSuccessSprite",
-TYPE_ARENA="ArenaSuccessSprite",
-TYPE_UNIFY_WORLD="UnifyWorldSuccessSprite",
-TYPE_ROBTREASURE="RobTreasureSuccessSprite",
-TYPE_MINE="MineSuccessSprite",
-TYPE_MINE_CS="MineCsSuccessSprite",
-TYPE_DAILY_COPY="DailyCopySuccessSprite",
-TYPE_WORLD_BOSS="WorldBossSuccessSprite",
-TYPE_COPY_REBEL="RebelSuccessSprite",
-TYPE_GUILD_FIGHT="GuildFightSuccessSprite",
-TYPE_TOWER="TowerSuccessPanel",
-TYPE_TOWER_ELITE="TowerEliteSuccessSprite",
-TYPE_FRIEND="FriendSuccessSprite",
-TYPE_FIGHT_REPORT="FightReportSuccessSprite",
-TYPE_FIRST_RIDE_COPY="FirstRideSuccessSprite",
-TYPE_TM_ARENA_COPY="TmArenaSuccessSprite",
-TYPE_TM_FRIEND="TmFriendSuccessSprite",
-TYPE_ARENACS="ArenaCsSuccessSprite",
-TYPE_LEGION_MAN="LegionManSuccessSprite",
-TYPE_PASS_CITY="PassCitySuccessPanel",
-TYPE_WORLD_TEAM="WorldTeamSuccessPanel",
-TYPE_NATIOINAL_WAR="NationalWarSuccessPanel",
-TYPE_CLASSICS_WAR="WorldTeamSuccessPanel",
-TYPE_TEAM_BATTLE_CS="TeamBattleCSSuccessSprite",
-TYPE_WORLD_CROSS_BATTLE="CrossBattleSuccessSprite",
-TYPE_AWAKE_COPY="AwakeCopySuccessSprite",
-TYPE_TOP_KING="TopKingSuccessSprite",
-TYPE_GOD_ANIMAL_TOWER="GodAnimalTowerSuccessSprite",
-TYPE_KING_ROAD="KingRoadFightSuccessSprite",
-TYPE_ROB_GRAIN="RobGrainSuccessSprite",
-TYPE_LEGION_CROSS_REPORT="LegionCrossBattleReportSuccessSprite",
-TYPE_BROCHURE_COPY="BrochureSuccessSprite",
-TYPE_HUNT_DEER="HuntDeerSuccessSprite",
-TYPE_SOUL_GENERAL="SoulGeneralSuccessSprite",
-TYPE_BABEL_TOWER_PVP="BabelTowerSuccessSprite",
-TYPE_BABEL_TOWER_PVE="BabelTowerSuccessPVE",
-TYPE_DISCOVER_ELITE="DiscoverEliteSuccessSprite",
-TYPE_TWINS_BATTLE="TwinsBattleSuccessSprite",
-TYPE_CHICKENCITY_BATTLE="ChickenCitySuccessSprite",
-TYPE_ROYALCITY="RoyalCitySuccessSprite",
-TYPE_DEVILD_COPY_PVE="DevilCopyPVESuccessSprite",
-TYPE_DEVILD_COPY_PVP="DevilCopyPVPSuccessSprite",
-TYPE_SOARING_COPY_PVE="SoaringCopyPVESuccessSprite",
-TYPE_SOARING_COPY_PVP="SoaringCopyPVPSuccessSprite",
-TYPE_SIXYEARBOSS_COPY_PVE="SixYearBossPVESuccessSprite",
-TYPE_LEGION_CROSS_FREIGHT_ROB="CSFreightRobPersonalSuccessSprite",
-TYPE_CLAN_BATTLE_BOSS="ClanBattleBossSuccessSprite",
-}
-function ctor(a,b,c)
-g.assetManager:addSpriteFrameByName("UI_cuplicate")
-super.ctor(a)
-a._dto=c.dto
-end
-_B(_M,"showFinished",129)
-function _initLayout(a)
-BaseCopyResultSprite.applyBattleSpeedScale()
-for b,c in ipairs(SUCCESS_RES_LIST)do
-g.assetManager:loadRes(c)
-end
-a._panel=g.baseJsonUI:new("UI_cuplicate_JieSuan")
-a:addWidget(a._panel)
-a._successSpritePanel=a._panel:getUIByName("Panel_cell")
-a._list=a._panel:getUIByName("ListView_itemList")
-local d=a._list:getPositionY()
-local e=a._dto.type
-if e==a._dto.TYPE_DAILY_COPY then
-d=d+80
-elseif e==a._dto.TYPE_TOWER_ELITE or e==a._dto.TYPE_TOWER or e==a._dto.TYPE_SOUL_GENERAL then
-d=d+60
-if not a._dto.resource or#a._dto.resource==0 then
-d=d+100
-end
-elseif e==a._dto.TYPE_COPY_ELITE or e==a._dto.TYPE_PASS_CITY then
-d=d+40
-elseif e==a._dto.TYPE_AWAKE_COPY then
-d=d+90
-elseif e==a._dto.TYPE_BABEL_TOWER_PVE then
-d=d+110
-elseif e==a._dto.TYPE_DISCOVER_ELITE then
-d=d+220
-end
-a._list:setPositionY(d)
-a._listViewAdapter_item=ListViewWithBaseCellAdapter:new()
-a._listViewAdapter_item:regUI(a._list,a.DropItemCell,80,15)
-a._blackBg=a._panel:getUIByName("Image_bgBlack")
-a._heroIconPanel=a._panel:getUIByName("Panel_hero")
-a._heroIconPanel:removeAllChildrenWithCleanup(true)
-a._titlePanel=a._panel:getUIByName("Panel_title")
-a._titleMask=a._panel:getUIByName("ScrollView_titleMask")
-a._titleImg=a._panel:getUIByName("Image_titleBg")
-a._winImg=a._panel:getUIByName("Image_wordWin")
-a._starBg=a._panel:getUIByName("Image_star_bg")
-for f=1,3 do
-local h=a._panel:getUIByName("Panel_star"..f)
-h:removeAllChildrenWithCleanup(true)
-a["_starPanel"..f]=h
-end
-if a:isShowEndButton()then
-a._statisticalCell=a.CopyEndButton:new()
-a:addWidget(a._statisticalCell)
-a._statisticalCell:setTouchEnabled(true)
-a._statisticalCell:setPosition(ccp(100,100))
-a._statisticalCell:setData(3,a._dto)
-end
-if a._initEndNextButton then a:_initEndNextButton()end
-a._listViewAdapter_item:resetData({})
-a._itemIndex=0
-a._starIndex=0
-if e==a._dto.TYPE_COPY_REBEL or e==a._dto.TYPE_GUILD_FIGHT or e==a._dto.TYPE_LEGION_CROSS_REPORT then
-a._winImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_zhandoujieshu"))
-elseif e==a._dto.TYPE_WORLD_BOSS then
-local i=a._dto.isLastShot and"public_word_ko"or"public_word_zhandoujieshu"
-a._winImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,i))
-end
-if not a._dto.drop or#a._dto.drop<6 then
-a._list:setTouchEnabled(false)
-end
-a:_clearSuccessSprite()
-a:_startMotion()
-if e==a._dto.TYPE_LEGION_CROSS_REPORT then
-a._heroIconPanel:setVisible(false)
-end
-if e==a._dto.TYPE_NATIOINAL_WAR then
-a:setOutSideClose(true,true)
-end
-end
-function isShowEndButton(a)
-if a._dto.isHideShowData==true then
-return false
-end
-for b,c in ipairs(HIDE_END_BTN_KEYS)do
-local d=CopyAccountDto[c]
-if d~=nil and a._dto.type==d then
-return false
-end
-end
-return true
-end
-_B(_M,"_clearSuccessSprite",3825)
-function _startMotion(a)
-a:_blackBgMotion()
-a:_heroIconMotion()
-a:_titleMotion()
-a:_initStarBg()
-if a._dto.auto_close then
-local b=a._dto.delay_close_time or 4
-g.uiEffectUtil:delayDoCallback(a._panel,b*60,function()
-a:_backHandler()
-end)
-end
-end
-_B(_M,"_blackBgMotion",1420)
-function _heroIconMotion(a)
-a._heroIconPanel:setVisible(true)
-if a._dto.htid==nil and not a._dto.htids then
-a._dto.htid=g.mainData.userdata.utid
-end
-local b=CCArmature:create("zhandoushengliTX")
-local c=b:getAnimation()
-local d=false
-c:setMovementEventCallFunc(function(a,b)
-if tonumber(b)==1 and not d then
-c:play("zhandoushengliTX_changtai",-1,-1,1)
-d=true
-end
-end)
-c:play("zhandoushengliTX_dongtai",-1,-1,0)
-b:setPosition(ccp(-50,120))
-a._heroIconPanel:addNode(b)
-local e=CCArray:create()
-e:addObject(CCDelayTime:create(1/60))
-e:addObject(CCCallFunc:create(function()AudioEngine.playEffectByID(87)end))
-e:addObject(CCDelayTime:create(34/60))
-e:addObject(CCCallFunc:create(function()a:_createHero()end))
-a._heroIconPanel:runAction(CCSequence:create(e))
-g.uiEffectUtil:playArmature("zhandoushengliTX_fazhen","zhandoushengliTX_fazhen",ccp(-50,120),35,a._heroIconPanel,-2)
-g.uiEffectUtil:playArmatureOnce("zhandoushengliTX_hengfu_star","zhandoushengliTX_hengfu_star",ccp(-50,120),46,a._heroIconPanel)
-end
-function _createHero(a)
-local function b(b,c)
-local d=BaseCopyResultSprite.createHeroActionSprite(b,c,a._dto.htid)
-d:setPositionY(5)
-a:_replayVictory(d)
-return d
-end
-a._npcSpArr={}
-if a._dto.htids then
-for c,d in ipairs(a._dto.htids)do
-local e=b(d)
-a._npcSpArr[c]=e
-if c==2 then
-e:setDirection(-1)
-e:setPositionX(-160)
-elseif c==3 then
-e:setPositionX(60)
-end
-a._heroIconPanel:addNode(e,-c)
-end
-else
-local f=b(a._dto.htid,a._dto.dressId)
-a._npcSpArr[1]=f
-a._heroIconPanel:addNode(f,-1)
-end
-end
-_B(_M,"_replayVictory",3617,"_titleMotion",2812)
-function _winTitleMotion(a)
-local b="zhandoushengliTX_hengfu_guang"
-local c=CCArray:create()
-c:addObject(CCDelayTime:create(48/60))
-c:addObject(CCCallFunc:create(function()AudioEngine.playEffectByID(88)end))
-a:runAction(CCSequence:create(c))
-g.uiEffectUtil:playArmature(b,b,ccp(a._titleMask:getSize().width*.5,0),48,a._titleMask)
-end
-function _initStarBg(a)
-a._starBg:setVisible(false)
-local b=CCArray:create()
-b:addObject(CCDelayTime:create(49/60))
-b:addObject(CCCallFunc:create(function()
-if a._dto.type~=CopyAccountDto.TYPE_COPY and a._dto.type~=CopyAccountDto.TYPE_BROCHURE_COPY then
-a:_startSpriteMotion()
-else
-a._starBg:setVisible(true)
-end
-end))
-b:addObject(CCDelayTime:create(12/60))
-b:addObject(CCCallFunc:create(function()
-if a._dto.type==CopyAccountDto.TYPE_COPY or a._dto.type==CopyAccountDto.TYPE_BROCHURE_COPY or a._dto.type==CopyAccountDto.TYPE_KING_ROAD then
-a:_starMotion()
-end
-end))
-a._starBg:runAction(CCSequence:create(b))
-end
-function _starMotion(a)
-if a._dto.type~=CopyAccountDto.TYPE_COPY and a._dto.type~=CopyAccountDto.TYPE_KING_ROAD and a._dto.type~=CopyAccountDto.TYPE_BROCHURE_COPY then
-a:_startSpriteMotion()
-return
-end
-a._starIndex=(a._starIndex or 0)+1
-local b=3
-if a._starIndex>b then
-a:_startSpriteMotion()
-return
-end
-if a._starIndex>a._dto.starNum then
-local c=CCArray:create()
-c:addObject(CCDelayTime:create((b-a._starIndex+1)*12/60))
-c:addObject(CCCallFunc:create(function()a:_starMotion()end))
-a:runAction(CCSequence:create(c))
-a._starIndex=b
-return
-end
-local d=a[string.format("_starPanel%d",a._starIndex)]
-local e=ImageView:create()
-e:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_zhandouxing"))
-d:addChild(e)
-local f=73/81
-e:setScale(5*f)
-e:setOpacity(0)
-local h=CCArray:create()
-h:addObject(CCSpawn:createWithTwoActions(CCFadeIn:create(5/60),CCScaleTo:create(5/60,0.88*f)))
-h:addObject(CCCallFunc:create(function()
-AudioEngine.playEffectByID(17)
-a:_shakeScreen()
-g.uiEffectUtil:playArmatureOnce("zhandoushengliTX_xingluo","zhandoushengliTX_xingluo",ccp(0,0),0,d)
-local b=CCArray:create()
-b:addObject(CCDelayTime:create(10/60))
-b:addObject(CCCallFunc:create(function()a:_starMotion()end))
-d:runAction(CCSequence:create(b))
-end))
-h:addObject(CCScaleTo:create(2/60,1*f))
-e:runAction(CCSequence:create(h))
-end
-function _shakeScreen(a)g.motionManager:shakeScreen(a._panel,5,1,2/60,0.5,nil)end
-function _startSpriteMotion(a)
-a._successSprite=a:_createSuccessSprite(a._dto.type)
-a._successSpritePanel:addChild(a._successSprite)
-a._successSprite:setMotionEndCb(a._dropsMotion,a)
-a._successSprite:setData(a._dto)
-end
-function _dropsMotion(a)BaseCopyResultSprite.playDropItemsSequence(a,true)end
-function _dropsMotionEnd(a)
-if a._dto.type==a._dto.TYPE_COPY or a._dto.type==a._dto.TYPE_COPY_ELITE then
-a._successSprite:setMotionEndCb(a._showClickBlankMotion,a)
-a._successSprite:playExpProgressMotion(a._dto.exp)
-elseif a._dto.type==a._dto.TYPE_AWAKE_COPY then
-a._successSprite:setMotionEndCb(a._showClickBlankMotion,a)
-a._successSprite:playTipsMotion()
-else
-a:_showClickBlankMotion()
-end
-end
-_B(_M,"_showClickBlankMotion",3806)
-function _replayHandler(a)
-local b=a._dto
-local c={fightReport=b.fightReport,battle_bg=b.battle_bg,dto=b,isSuccess=true}
-g.moduleManager.backScene()
-g.battleManager:creatFight(g.fightConst.COPY_REPORT,c)
-end
-_B(_M,"clickOutSideHandler",120,"_doCb",1266)
-function _backHandler(a)
-Logger.showTrace("关闭")
-g.guideManager:nextStep(a._guideDto)
-if a._dto.backCb then
-a:_doCb(a._dto.backCb,a._dto.backCbInstance)
-else
-g.moduleManager.backScene()
-end
-end
-function getName(a)return g.panelNameConst.copySuccessPanel end
-function dispose(a)
-g.assetManager:removeSpriteFrameByName("UI_cuplicate")
-g.guideManager:unregister(a)
-for b,c in ipairs(SUCCESS_RES_LIST)do
-g.assetManager:removeRes(c)
-end
-if a._npcSpArr then
-for d,e in ipairs(a._npcSpArr)do
-e:dispose()
-end
-a._npcSpArr=nil
-end
-a:_clearSuccessSprite()
-if a._listViewAdapter_item then
-a._listViewAdapter_item:dispose()
-a._listViewAdapter_item=nil
-end
-if a._listViewAdapter_hero then
-a._listViewAdapter_hero:dispose()
-a._listViewAdapter_hero=nil
-end
-end
-function _createSuccessSprite(a,b)
-local c=nil
-for d,e in pairs(SUCCESS_SPRITE_KEYS)do
-local f=CopyAccountDto[d]
-if f~=nil and b==f then
-c=a[e]
-break
-end
-end
-if not c then
-Logger.showFatal("CopySuccessPanel:_createSuccessSprite没有实现的类型："..b)
-end
-return c:new()
-end
-function getGuideName(a)return"CopySuccessPanel"end
-_B(_M,"guideProcess",556,"guideClear",108) end end,true)
+COPY_SUCCESS_WIN_ITEM,}local HIDE_END_BTN_KEYS={"TYPE_WORLD_BOSS","TYPE_WORLD_TEAM","TYPE_NATIOINAL_WAR","TYPE_CLASSICS_WAR",
+"TYPE_TEAM_BATTLE_CS","TYPE_AWAKE_COPY","TYPE_LEGION_CROSS_FREIGHT_ROB","TYPE_CLAN_BATTLE_BOSS",}local SUCCESS_SPRITE_KEYS={
+TYPE_COPY="NormalFightSuccessSprite",TYPE_COPY_ELITE="NormalFightSuccessSprite",TYPE_ARENA="ArenaSuccessSprite",
+TYPE_UNIFY_WORLD="UnifyWorldSuccessSprite",TYPE_ROBTREASURE="RobTreasureSuccessSprite",TYPE_MINE="MineSuccessSprite",
+TYPE_MINE_CS="MineCsSuccessSprite",TYPE_DAILY_COPY="DailyCopySuccessSprite",TYPE_WORLD_BOSS="WorldBossSuccessSprite",
+TYPE_COPY_REBEL="RebelSuccessSprite",TYPE_GUILD_FIGHT="GuildFightSuccessSprite",TYPE_TOWER="TowerSuccessPanel",
+TYPE_TOWER_ELITE="TowerEliteSuccessSprite",TYPE_FRIEND="FriendSuccessSprite",TYPE_FIGHT_REPORT="FightReportSuccessSprite",
+TYPE_FIRST_RIDE_COPY="FirstRideSuccessSprite",TYPE_TM_ARENA_COPY="TmArenaSuccessSprite",TYPE_TM_FRIEND="TmFriendSuccessSprite",
+TYPE_ARENACS="ArenaCsSuccessSprite",TYPE_LEGION_MAN="LegionManSuccessSprite",TYPE_PASS_CITY="PassCitySuccessPanel",
+TYPE_WORLD_TEAM="WorldTeamSuccessPanel",TYPE_NATIOINAL_WAR="NationalWarSuccessPanel",TYPE_CLASSICS_WAR="WorldTeamSuccessPanel",
+TYPE_TEAM_BATTLE_CS="TeamBattleCSSuccessSprite",TYPE_WORLD_CROSS_BATTLE="CrossBattleSuccessSprite",
+TYPE_AWAKE_COPY="AwakeCopySuccessSprite",TYPE_TOP_KING="TopKingSuccessSprite",TYPE_GOD_ANIMAL_TOWER="GodAnimalTowerSuccessSprite",
+TYPE_KING_ROAD="KingRoadFightSuccessSprite",TYPE_ROB_GRAIN="RobGrainSuccessSprite",
+TYPE_LEGION_CROSS_REPORT="LegionCrossBattleReportSuccessSprite",TYPE_BROCHURE_COPY="BrochureSuccessSprite",
+TYPE_HUNT_DEER="HuntDeerSuccessSprite",TYPE_SOUL_GENERAL="SoulGeneralSuccessSprite",TYPE_BABEL_TOWER_PVP="BabelTowerSuccessSprite",
+TYPE_BABEL_TOWER_PVE="BabelTowerSuccessPVE",TYPE_DISCOVER_ELITE="DiscoverEliteSuccessSprite",
+TYPE_TWINS_BATTLE="TwinsBattleSuccessSprite",TYPE_CHICKENCITY_BATTLE="ChickenCitySuccessSprite",
+TYPE_ROYALCITY="RoyalCitySuccessSprite",TYPE_DEVILD_COPY_PVE="DevilCopyPVESuccessSprite",
+TYPE_DEVILD_COPY_PVP="DevilCopyPVPSuccessSprite",TYPE_SOARING_COPY_PVE="SoaringCopyPVESuccessSprite",
+TYPE_SOARING_COPY_PVP="SoaringCopyPVPSuccessSprite",TYPE_SIXYEARBOSS_COPY_PVE="SixYearBossPVESuccessSprite",
+TYPE_LEGION_CROSS_FREIGHT_ROB="CSFreightRobPersonalSuccessSprite",TYPE_CLAN_BATTLE_BOSS="ClanBattleBossSuccessSprite",
+}function ctor(self,options,args)g.assetManager:addSpriteFrameByName("UI_cuplicate")super.ctor(self)self._dto=args.dto
+end function showFinished(self)self:_initLayout()end
+function _initLayout(self)BaseCopyResultSprite.applyBattleSpeedScale()for _,res in ipairs(SUCCESS_RES_LIST)do
+g.assetManager:loadRes(res)end self._panel=g.baseJsonUI:new("UI_cuplicate_JieSuan")self:addWidget(self._panel)
+self._successSpritePanel=self._panel:getUIByName("Panel_cell")self._list=self._panel:getUIByName("ListView_itemList")
+local posY=self._list:getPositionY()local t=self._dto.type if t==self._dto.TYPE_DAILY_COPY then posY=posY+80
+elseif t==self._dto.TYPE_TOWER_ELITE or t==self._dto.TYPE_TOWER or t==self._dto.TYPE_SOUL_GENERAL then
+posY=posY+60 if not self._dto.resource or#self._dto.resource==0 then posY=posY+100 end elseif t==self._dto.TYPE_COPY_ELITE or t==self._dto.TYPE_PASS_CITY then
+posY=posY+40 elseif t==self._dto.TYPE_AWAKE_COPY then posY=posY+90 elseif t==self._dto.TYPE_BABEL_TOWER_PVE then
+posY=posY+110 elseif t==self._dto.TYPE_DISCOVER_ELITE then posY=posY+220 end self._list:setPositionY(posY)
+self._listViewAdapter_item=ListViewWithBaseCellAdapter:new()self._listViewAdapter_item:regUI(self._list,self.DropItemCell,80,15)
+self._blackBg=self._panel:getUIByName("Image_bgBlack")self._heroIconPanel=self._panel:getUIByName("Panel_hero")
+self._heroIconPanel:removeAllChildrenWithCleanup(true)self._titlePanel=self._panel:getUIByName("Panel_title")
+self._titleMask=self._panel:getUIByName("ScrollView_titleMask")self._titleImg=self._panel:getUIByName("Image_titleBg")
+self._winImg=self._panel:getUIByName("Image_wordWin")self._starBg=self._panel:getUIByName("Image_star_bg")
+for i=1,3 do local sp=self._panel:getUIByName("Panel_star"..i)sp:removeAllChildrenWithCleanup(true)self["_starPanel"..i]=sp
+end if self:isShowEndButton()then self._statisticalCell=self.CopyEndButton:new()self:addWidget(self._statisticalCell)
+self._statisticalCell:setTouchEnabled(true)self._statisticalCell:setPosition(ccp(100,100))self._statisticalCell:setData(3,self._dto)
+end if self._initEndNextButton then self:_initEndNextButton()end self._listViewAdapter_item:resetData({})
+self._itemIndex=0 self._starIndex=0 if t==self._dto.TYPE_COPY_REBEL or t==self._dto.TYPE_GUILD_FIGHT or t==self._dto.TYPE_LEGION_CROSS_REPORT then
+self._winImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_zhandoujieshu"))
+elseif t==self._dto.TYPE_WORLD_BOSS then local word=self._dto.isLastShot and"public_word_ko"or"public_word_zhandoujieshu"
+self._winImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,word))end if not self._dto.drop or#self._dto.drop<6 then
+self._list:setTouchEnabled(false)end self:_clearSuccessSprite()self:_startMotion()if t==self._dto.TYPE_LEGION_CROSS_REPORT then
+self._heroIconPanel:setVisible(false)end if t==self._dto.TYPE_NATIOINAL_WAR then self:setOutSideClose(true,true)
+end end function isShowEndButton(self)if self._dto.isHideShowData==true then return false end for _,k in ipairs(HIDE_END_BTN_KEYS)do
+local v=CopyAccountDto[k]if v~=nil and self._dto.type==v then return false end end return true end
+function _clearSuccessSprite(self)if self._successSprite then self._successSprite:dispose()if self._successSprite:getParent()then
+self._successSprite:removeFromParentAndCleanup(true)end end end
+function _startMotion(self)self:_blackBgMotion()self:_heroIconMotion()self:_titleMotion()self:_initStarBg()
+if self._dto.auto_close then local delay_time=self._dto.delay_close_time or 4 g.uiEffectUtil:delayDoCallback(self._panel,delay_time*60,function()
+self:_backHandler()end)end end
+function _blackBgMotion(self)g.uiEffectUtil:playFadeIn(self._blackBg,0,20)end
+function _heroIconMotion(self)self._heroIconPanel:setVisible(true)if self._dto.htid==nil and not self._dto.htids then
+self._dto.htid=g.mainData.userdata.utid end local armature=CCArmature:create("zhandoushengliTX")local temp=armature:getAnimation()
+local isDongtaiEnd=false temp:setMovementEventCallFunc(function(_,evtType)if tonumber(evtType)==1 and not isDongtaiEnd then
+temp:play("zhandoushengliTX_changtai",-1,-1,1)isDongtaiEnd=true end end)temp:play("zhandoushengliTX_dongtai",-1,-1,0)
+armature:setPosition(ccp(-50,120))self._heroIconPanel:addNode(armature)local arr=CCArray:create()arr:addObject(CCDelayTime:create(1/60))
+arr:addObject(CCCallFunc:create(function()AudioEngine.playEffectByID(87)end))arr:addObject(CCDelayTime:create(34/60))
+arr:addObject(CCCallFunc:create(function()self:_createHero()end))self._heroIconPanel:runAction(CCSequence:create(arr))
+g.uiEffectUtil:playArmature("zhandoushengliTX_fazhen","zhandoushengliTX_fazhen",ccp(-50,120),35,self._heroIconPanel,-2)
+g.uiEffectUtil:playArmatureOnce("zhandoushengliTX_hengfu_star","zhandoushengliTX_hengfu_star",ccp(-50,120),46,self._heroIconPanel)
+end function _createHero(self)local function createHeroById(id,dressId)local hero=BaseCopyResultSprite.createHeroActionSprite(id,dressId,self._dto.htid)
+hero:setPositionY(5)self:_replayVictory(hero)return hero end self._npcSpArr={}if self._dto.htids then for index,htid in ipairs(self._dto.htids)do
+local hero=createHeroById(htid)self._npcSpArr[index]=hero if index==2 then hero:setDirection(-1)hero:setPositionX(-160)
+elseif index==3 then hero:setPositionX(60)end self._heroIconPanel:addNode(hero,-index)end else local hero=createHeroById(self._dto.htid,self._dto.dressId)
+self._npcSpArr[1]=hero self._heroIconPanel:addNode(hero,-1)end end
+function _replayVictory(self,hero)hero:setCallBack(function()hero:playArmature("STAND")hero:setCallBack(nil)
+end)hero:playArmature("VICTORY")end
+function _titleMotion(self)g.uiEffectUtil:playScaleTo(self._titleImg,3,0.9,41,49)self:_winTitleMotion()
+end function _winTitleMotion(self)local name="zhandoushengliTX_hengfu_guang"local arr=CCArray:create()arr:addObject(CCDelayTime:create(48/60))
+arr:addObject(CCCallFunc:create(function()AudioEngine.playEffectByID(88)end))self:runAction(CCSequence:create(arr))
+g.uiEffectUtil:playArmature(name,name,ccp(self._titleMask:getSize().width*.5,0),48,self._titleMask)end
+function _initStarBg(self)self._starBg:setVisible(false)local arr=CCArray:create()arr:addObject(CCDelayTime:create(49/60))
+arr:addObject(CCCallFunc:create(function()if self._dto.type~=CopyAccountDto.TYPE_COPY and self._dto.type~=CopyAccountDto.TYPE_BROCHURE_COPY then
+self:_startSpriteMotion()else self._starBg:setVisible(true)end end))arr:addObject(CCDelayTime:create(12/60))
+arr:addObject(CCCallFunc:create(function()if self._dto.type==CopyAccountDto.TYPE_COPY or self._dto.type==CopyAccountDto.TYPE_BROCHURE_COPY or self._dto.type==CopyAccountDto.TYPE_KING_ROAD then
+self:_starMotion()end end))self._starBg:runAction(CCSequence:create(arr))end
+function _starMotion(self)if self._dto.type~=CopyAccountDto.TYPE_COPY and self._dto.type~=CopyAccountDto.TYPE_KING_ROAD and self._dto.type~=CopyAccountDto.TYPE_BROCHURE_COPY then
+self:_startSpriteMotion()return end self._starIndex=(self._starIndex or 0)+1 local totalStar=3 if self._starIndex>totalStar then
+self:_startSpriteMotion()return end if self._starIndex>self._dto.starNum then local arr=CCArray:create()
+arr:addObject(CCDelayTime:create((totalStar-self._starIndex+1)*12/60))arr:addObject(CCCallFunc:create(function()self:_starMotion()end))
+self:runAction(CCSequence:create(arr))self._starIndex=totalStar return end local tempPanel=self[string.format("_starPanel%d",self._starIndex)]
+local img=ImageView:create()img:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_zhandouxing"))
+tempPanel:addChild(img)local baseScale=73/81 img:setScale(5*baseScale)img:setOpacity(0)local arr=CCArray:create()
+arr:addObject(CCSpawn:createWithTwoActions(CCFadeIn:create(5/60),CCScaleTo:create(5/60,0.88*baseScale)))
+arr:addObject(CCCallFunc:create(function()AudioEngine.playEffectByID(17)self:_shakeScreen()g.uiEffectUtil:playArmatureOnce("zhandoushengliTX_xingluo","zhandoushengliTX_xingluo",ccp(0,0),0,tempPanel)
+local nextArr=CCArray:create()nextArr:addObject(CCDelayTime:create(10/60))nextArr:addObject(CCCallFunc:create(function()self:_starMotion()end))
+tempPanel:runAction(CCSequence:create(nextArr))end))arr:addObject(CCScaleTo:create(2/60,1*baseScale))img:runAction(CCSequence:create(arr))
+end function _shakeScreen(self)g.motionManager:shakeScreen(self._panel,5,1,2/60,0.5,nil)end
+function _startSpriteMotion(self)self._successSprite=self:_createSuccessSprite(self._dto.type)self._successSpritePanel:addChild(self._successSprite)
+self._successSprite:setMotionEndCb(self._dropsMotion,self)self._successSprite:setData(self._dto)end
+function _dropsMotion(self)BaseCopyResultSprite.playDropItemsSequence(self,true)end
+function _dropsMotionEnd(self)if self._dto.type==self._dto.TYPE_COPY or self._dto.type==self._dto.TYPE_COPY_ELITE then
+self._successSprite:setMotionEndCb(self._showClickBlankMotion,self)self._successSprite:playExpProgressMotion(self._dto.exp)
+elseif self._dto.type==self._dto.TYPE_AWAKE_COPY then self._successSprite:setMotionEndCb(self._showClickBlankMotion,self)
+self._successSprite:playTipsMotion()else self:_showClickBlankMotion()end end
+function _showClickBlankMotion(self)self:setOutSideClose(true,true)if self._dto.motionEndCb then self._dto.motionEndCb()
+end g.guideManager:register(self)if g._autoCopyEnabled and self._dto and(self._dto.type==self._dto.TYPE_COPY or self._dto.type==self._dto.TYPE_COPY_ELITE)then
+g.util:performWithDelay(self,function()if g._autoCopyEnabled and self and(not(tolua and tolua.isnull and tolua.isnull(self)))then
+self:_backHandler()end end,0.5)end end
+function _replayHandler(self)local dto=self._dto local data={fightReport=dto.fightReport,battle_bg=dto.battle_bg,dto=dto,isSuccess=true}
+g.moduleManager.backScene()g.battleManager:creatFight(g.fightConst.COPY_REPORT,data)end
+function clickOutSideHandler(self)self:_backHandler()end
+function _doCb(self,cb,cbInstance)if cb then cb(cbInstance)end end
+function _backHandler(self)Logger.showTrace("关闭")g.guideManager:nextStep(self._guideDto)if self._dto.backCb then
+self:_doCb(self._dto.backCb,self._dto.backCbInstance)else g.moduleManager.backScene()end end
+function getName(self)return g.panelNameConst.copySuccessPanel end
+function dispose(self)g.assetManager:removeSpriteFrameByName("UI_cuplicate")g.guideManager:unregister(self)
+for _,res in ipairs(SUCCESS_RES_LIST)do g.assetManager:removeRes(res)end if self._npcSpArr then for _,hero in ipairs(self._npcSpArr)do
+hero:dispose()end self._npcSpArr=nil end self:_clearSuccessSprite()if self._listViewAdapter_item then
+self._listViewAdapter_item:dispose()self._listViewAdapter_item=nil end if self._listViewAdapter_hero then
+self._listViewAdapter_hero:dispose()self._listViewAdapter_hero=nil end end
+function _createSuccessSprite(self,copyType)local obj=nil for dtoKey,fieldName in pairs(SUCCESS_SPRITE_KEYS)do
+local dtoVal=CopyAccountDto[dtoKey]if dtoVal~=nil and copyType==dtoVal then obj=self[fieldName]break end
+end if not obj then Logger.showFatal("CopySuccessPanel:_createSuccessSprite没有实现的类型："..copyType)end return obj:new()
+end function getGuideName(self)return"CopySuccessPanel"end
+function guideProcess(self,guideDto)self._guideDto=guideDto end
+function guideClear(self)self._guideDto=nil end
+end end,true)
 _R("game/modules/copy/copyEnd/FriendCommonCell",function(...) module(...,_SU"BaseUI",_PS)
 function ctor(a)
 a._layout=g.baseJsonUI:new("UI_cuplicate_FriendFight")
@@ -3835,45 +3274,63 @@ a.progress_bar:dispose()
 a.progress_bar=nil
 end
 end end)
-_R("game/modules/copy/copyEnd/statistics/StatisticsCell2",function(...) BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"
-BaseMonsterIcon=_RS"monsterIcon.BaseMonsterIcon"
-ProgressBarWithUI=_RU"progressBar.ProgressBarWithUI"
-module(...,_SU"BaseUI",_PS)
-_B(_M,"createInstance",199,"ctor",6965,"setData",8134,"addHeroIcon",7435,"getDressPic",5164,"dispose",2074) end)
-_R("game/modules/copy/copyEnd/statistics/StatisticsPanel",function(...) StatisticsCell1=_RM"copy.copyEnd.statistics.StatisticsCell1"
-StatisticsCell2=_RM"copy.copyEnd.statistics.StatisticsCell2"
-module(...,_SU"BasePanel",_PS)
-cell_tb=nil
-_B(_M,"ctor",6898,"getDataByType",7039,"sortData",4127)
-function getDressPic(a,b,c,d,e,f)
-if not g.heroConst.isHero(b)then return end
-local h=g.databaseManager.heroReader:getRowById(b)
-if h["isProtagonist"]==1 then
-if#a._userInfo>0 and a._userInfo[f]and a._userInfo[f]["dress_id"]and a._userInfo[f]["dress_id"]~=0 then
-c=a._userInfo[f]["dress_id"]
-else
-if f==1 then
-c=g.mainData.userdata.dress_id
-else
-return
-end
-end
-local i=g.databaseManager.fashionReader:getRowById(c)
-return i["head_pic"][h.sex]
-else
-if(c and c>0)then
-local j=g.databaseManager.heroDressReader:getRowById(c)
-return j["head_pic"]
-end
-if(d and e)then
-local k=(d>=g.mainData.userdata.currentConfig["awake_change_level"])
-if(k)then
-return h["awake_head_pic"]
-end
-end
-end
-end
-_B(_M,"getDamage",6823,"initData",7261,"clearCells",3702,"dispose",1765,"getName",474) end)
+_R("game/modules/copy/copyEnd/statistics/StatisticsCell2",function()return function(...)
+BaseHeroIcon=require("game.struct.heroIcon.BaseHeroIcon")BaseMonsterIcon=require("game.struct.monsterIcon.BaseMonsterIcon")
+ProgressBarWithUI=require("ui.progressBar.ProgressBarWithUI")module(...,seeall("ui.BaseUI"),package.seeall)
+function createInstance()return Layout:create()end
+function ctor(self)super.ctor(self)self._panel=g.baseJsonUI:new("UI_battleOutput_cell1")self.lb_attack=self._panel:getUIByName("Label_attack")
+self.lb_pre=self._panel:getUIByName("Label_percent")self.progress_bar=ProgressBarWithUI:new(self._panel:getUIByName("ProgressBar"))
+self.panel_right=self._panel:getUIByName("Panel_right")self.progress_bar:setDirection(1)self:addChild(self._panel)
+self:setSize(self._panel:getSize())end
+function setData(self,data)self._data=data self:addHeroIcon()local pre=0 if self._data["allDamage"]>0 then
+pre=tonumber(string.format("%.4f",self._data["damage"]/self._data["allDamage"]))end if self._data["damage"]==0 or pre==0 then
+self.lb_attack:setText(self._data["damage"])self.progress_bar:setPercent(0)self.lb_pre:setText("(0%)")
+else self.lb_pre:setVisible(false)local fack_pre=pre if pre>0 and pre<0.03 then fack_pre=0.03 end local time=tonumber(string.format("%.3f",1.5*fack_pre))
+self.progress_bar:motionProgress(time,0,math.floor(fack_pre*100))local lable_data={["label"]=self.lb_attack,["startNumber"]=0,["endNumber"]=self._data["damage"],["motionTime"]=time
+,["motionSection"]=10,["maxScale"]=1.3,callback=function()if not tolua.isnull(self.lb_pre)then self.lb_pre:setVisible(true)
+self.lb_pre:setText(string.format("(%s%%)",pre*100))end end}g.numberUtil:numberMotion(lable_data)end end
+function addHeroIcon(self)if self.heroIcon then self.heroIcon:removeFromParentAndCleanup(true)self.heroIcon=nil
+end if g.heroConst.isHero(self._data["htid"])then self.heroIcon=BaseHeroIcon:new()self.heroIcon:setHtid(self._data["htid"],56)
+if self._data["head_pic"]then self.heroIcon.icon:loadTexture(string.format("%s%s.png",g.resPathConst.Icon,self._data["head_pic"]))
+end else self.heroIcon=BaseMonsterIcon:new()self.heroIcon:setTid(self._data["htid"],56)end self.panel_right:addChild(self.heroIcon)
+end function getDressPic(self)local dress_id=tonumber(self._data["dress_id"])if not dress_id or dress_id<=0 then
+return nil end local hero_record=g.databaseManager.heroReader:getRowById(self._data["htid"])local dress_record=g.databaseManager.fashionReader:getRowById(dress_id)
+local sex=(self.record and self.record.sex)or(hero_record and hero_record.sex)return dress_record and dress_record["head_pic"]and sex and dress_record["head_pic"][sex]or nil
+end function dispose(self)self.heroIcon=nil if self.progress_bar then self.progress_bar:dispose()end end
+end end,true)
+_R("game/modules/copy/copyEnd/statistics/StatisticsPanel",function()return function(...)
+StatisticsCell1=require("game.modules.copy.copyEnd.statistics.StatisticsCell1")StatisticsCell2=require("game.modules.copy.copyEnd.statistics.StatisticsCell2")
+module(...,seeall("ui.BasePanel"),package.seeall)cell_tb=nil
+function ctor(self,options,args)super.ctor(self,options,args)self.cell_tb={}self._statisticalInfo=args and args.statisticalInfo
+self._userInfo=args and toarray(args.userInfo)self._panel=g.baseJsonUI:new("UI_battleOutput_main")self._listview_left=self._panel:getUIByName("ListView_left")
+self._listview_right=self._panel:getUIByName("ListView_right")self:addWidget(self._panel)self:setOutSideClose(true)
+self:initData()end function getDataByType(self,index)local _data={}local team=self._statisticalInfo["team"..index]
+local allDamage=team["allDamage"]for _,info in ipairs(team["info"])do table.insert(_data,{damage=info["numOfDamage"],allDamage=allDamage,htid=info["htid"],
+head_pic=self:getDressPic(info["htid"],info["dress_id"],info["awake_rank"],info["awake_level"],index)})
+end self:sortData(_data)return _data end
+function sortData(self,arr)table.sort(arr,function(target1,target2)if target1 .damage~=target2 .damage then
+return target1 .damage>target2 .damage end end)end
+function getDressPic(self,htid,dress_id,awake_rank,awake_level,index)if not g.heroConst.isHero(htid)then return end
+local hero_record=g.databaseManager.heroReader:getRowById(htid)if hero_record["isProtagonist"]==1 then if#self._userInfo>0 and self._userInfo[index]and self._userInfo[index]["dress_id"]and self._userInfo[index]["dress_id"]~=0 then
+dress_id=self._userInfo[index]["dress_id"]else if index==1 then dress_id=g.mainData.userdata.dress_id
+else return end end if tonumber(dress_id)and tonumber(dress_id)>0 then local dress_record=g.databaseManager.fashionReader:getRowById(dress_id)
+if dress_record and dress_record["head_pic"]then return dress_record["head_pic"][hero_record.sex]end end
+else if(dress_id and dress_id>0)then local record_dress=g.databaseManager.heroDressReader:getRowById(dress_id)
+return record_dress["head_pic"]end if(awake_rank and awake_level)then local is_awakeChange=(awake_rank>=g.mainData.userdata.currentConfig["awake_change_level"])
+if(is_awakeChange)then return hero_record["awake_head_pic"]end end end end
+function getDamage(self)local allDamage for _,info in ipairs(self._statisticalInfo["team1"]["info"])do if allDamage then
+if allDamage<info["numOfDamage"]then allDamage=info["numOfDamage"]end else allDamage=info["numOfDamage"]
+end end for _,info in ipairs(self._statisticalInfo["team2"]["info"])do if allDamage then if allDamage<info["numOfDamage"]then
+allDamage=info["numOfDamage"]end else allDamage=info["numOfDamage"]end end return allDamage end
+function initData(self)self:clearCells()self._listview_left:removeAllItems()self._listview_right:removeAllItems()
+for _,left_data in ipairs(self:getDataByType(1))do local statisticsCell1=StatisticsCell1:new()
+statisticsCell1:setData(left_data)table.insert(self.cell_tb,statisticsCell1)self._listview_left:pushBackCustomItem(statisticsCell1)
+end for _,right_data in ipairs(self:getDataByType(2))do local statisticsCell2=StatisticsCell2:new()
+statisticsCell2:setData(right_data)table.insert(self.cell_tb,statisticsCell2)self._listview_right:pushBackCustomItem(statisticsCell2)
+end end function clearCells(self)if#self.cell_tb>0 then for _,cell in ipairs(self.cell_tb)do cell:dispose()
+cell=nil end end end function dispose(self)super.dispose(self)self:clearCells()self._panel=nil end
+function getName(self)return g.panelNameConst.statisticsPanel end
+end end,true)
 _R("game/modules/copy/copyEnd/success/ArenaCsSuccessSprite",function(...) module(...,_SM"copy.copyEnd.BaseCopyResultSprite",_PS)
 _entryMode="friend"
 _friendPosX=300

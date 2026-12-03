@@ -1981,170 +1981,61 @@ return b
 end
 return{0,0}
 end end)
-_R("game/gamedata/MonthCardData",function(...) module(...,_SC"BindableData",_PS)
-RpNode=_RS"redPoint.RpNode"
-function addBindable(a)g.mainData.userdata:bindSetter("va_recharge",a.updateCardData,a)end
-function methodName(a)return g.netConst.CS_ACTIVITY_MONTH_CARD end
-_B(_M,"methodArgs",37)
-function toString(a)return"MonthCardData"end
-_B(_M,"ctor",1021)
-function parseData(a,b)a:initMonthCardData(b)end
-function regScUpdateUser(a)
-local b=function(b)a:updateCardData(b)end
-g.network:ins():regPushCallback(g.netConst.SC_ACTIVITY_MONTH_CARD_UPDATE,b)
-end
-function initMonthCardData(a,b)
-local c=g.databaseManager.activityReader:getInfoById(g.activityConst.ACTIVITY_20)
-if g.mainData.openSwitchData:isAlreadyOpen(c["function_node_id"])~=true then
-return
-end
-a.monthCardInfo={}
-if type(b)~="table"then return end
-for d,e in pairs(b)do
-local f={}
-f.id=a:getCardType(tonumber(d))
-f.card_id=e.card_id
-f.end_time=e.end_time
-local h=f.end_time-g.timeManager:getServerTime()
-f.less_day=g.timeUtil:getFormatPassDay(h)
-f.is_bought=true
-f.receive_time=e.receive_time
-f.isreceived=g.timeUtil:checkTimeIsToday(f.receive_time)
-f.dailyReward=g.databaseManager.payReader:getDailyReward(f.card_id)
-f.days=g.databaseManager.payReader:getRewardDays(f.card_id)
-f.stall=g.databaseManager.payReader:getStallById(f.card_id)
-f.canbuy_repeat=false
-if a:getIsExaMain()==true then
-f.canbuy_repeat=true
-end
-a.monthCardInfo[f.id]=f
-end
-for i=1,2 do
-if a.monthCardInfo[i]==nil then
-a.monthCardInfo[i]={}
-a.monthCardInfo[i].is_bought=false
-local j=a:getCardIdByType(i)
-a.monthCardInfo[i].canbuy_repeat=false
-if a:getIsExaMain()==true then
-a.monthCardInfo[i].canbuy_repeat=true
-end
-if j then
-a.monthCardInfo[i].days=g.databaseManager.payReader:getRewardDays(j)
-end
-end
-end
-sendNotification(g.noteConst.NOTE_BUY_CARD_SUCCESS)
-Logger.showInfo("self.monthCardIn--fo  %s",a.monthCardInfo)
-a:push2FixedTimeRefreshData()
-end
-function fixedTimeRefreshData(a)a:resetState()a:updateRedState()end
-function updateCardData(a,b)
-Logger.showInfo("updateCardDataret--%s",b)
-local c={}
-c.id=a:getCardType(tonumber(b.card_id))
-c.card_id=b.card_id
-c.end_time=b.end_time
-local d=c.end_time-g.timeManager:getServerTime()
-c.less_day=g.timeUtil:getFormatPassDay(d)
-c.is_bought=true
-c.receive_time=b.receive_time
-c.isreceived=g.timeUtil:checkTimeIsToday(c.receive_time)
-c.dailyReward=g.databaseManager.payReader:getDailyReward(c.card_id)
-c.stall=g.databaseManager.payReader:getStallById(c.card_id)
-local e=0
-if c.stall==9 then
-e=200
-elseif c.stall==12 then
-e=400
-end
-g.mainData.userdata.gold_recharge_monthCard=g.mainData.userdata.gold_recharge_monthCard+e
-c.canbuy_repeat=false
-if a:getIsExaMain()==true then
-c.canbuy_repeat=true
-end
-a.monthCardInfo[c.id]=c
-sendNotification(g.noteConst.NOTE_BUY_CARD_SUCCESS)
-sendNotification("MonthCardData.updateCardData")
-end
-function resetReceived(a)a:updateRedState()end
-function getCardDataByCardId(a,b)
-if a.monthCardInfo~=nil then
-for c,d in pairs(a.monthCardInfo)do
-if d.card_id==tonumber(b)then
-return d
-end
-end
-end
-return nil
-end
-function setReceived(a,b)
-Logger.showInfo("setReceived--%s",b)
-if a.monthCardInfo~=nil then
-a.monthCardInfo[b.id].isreceived=true
-a.monthCardInfo[b.id].receive_time=g.timeManager:getServerTime()
-end
-Logger.showInfo("self.monthCardInfo[data.id]--%s",a.monthCardInfo)
-a:updateRedState()
-end
-function getCardDataByStall(a,b)
-if a.monthCardInfo~=nil then
-for c,d in pairs(a.monthCardInfo)do
-if d.stall==tonumber(b)then
-return d
-end
-end
-end
-return nil
-end
-function updateRedState(a)
-Logger.showInfo("cccself.monthCardInfoddd--%s",a.monthCardInfo)
-local b=false
-for c,d in pairs(a.monthCardInfo)do
-if d.isreceive==false and d.is_bought==true then
-b=true
-end
-end
-if b==false then
-g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_20]:clearState()
-g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_20)
-end
-end
-function checkRedPointOfCard(a)
-local b=g.databaseManager.activityReader:getNodeIdById(g.activityConst.ACTIVITY_20)
-if not g.mainData.openSwitchData:isAlreadyOpen(b)then
-return false
-end
-if a.monthCardInfo~=nil then
-for c,d in ipairs(a.monthCardInfo)do
-if d.isreceived==false and d.is_bought==true then
-return true
-end
-end
-else
-return false
-end
-end
-function getOpenSwitchEnums(a)
-return{g.databaseManager.activityReader:getNodeIdById(g.activityConst.ACTIVITY_20)}
-end
-function getCardType(a,b,c)
-if g.databaseManager.payReader:getCurIdIsLongCard(b)==true then
-return g.activityConst.CARD_TYPE_LONG
-end
-if g.databaseManager.payReader:getCurIdIsMonthCard(b)==true then
-return g.activityConst.CARD_TYPE_MONTH
-end
-end
-function getCardIdByType(a,b)
-if b==g.activityConst.CARD_TYPE_MONTH then
-return g.databaseManager.payReader:getMonthCardId(g.SDKUtil.getPL())
-elseif b==g.activityConst.CARD_TYPE_LONG then
-return g.databaseManager.payReader:getLongCardId(g.SDKUtil.getPL())
-end
-end
-_B(_M,"getCardIdByPlatform",2)
-function getIsExaMain(a)return g.SDKUtil.getAppleReviewState()end
-function getIsOpenBigCard(a)return a.monthCardInfo[2].is_bought end end)
+_R("game/gamedata/MonthCardData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)RpNode=require("game.struct.redPoint.RpNode")
+function addBindable(self)g.mainData.userdata:bindSetter("va_recharge",self.updateCardData,self)end
+function methodName(self)return g.netConst.CS_ACTIVITY_MONTH_CARD end
+function methodArgs(self)return{}end
+function toString(self)return"MonthCardData"end
+function ctor(self)super.ctor(self)self:regScUpdateUser()end
+function parseData(self,data)self:initMonthCardData(data)end
+function regScUpdateUser(self)local fun=function(ret)self:updateCardData(ret)end g.network:ins():regPushCallback(g.netConst.SC_ACTIVITY_MONTH_CARD_UPDATE,fun)
+end function initMonthCardData(self,data)local data2=g.databaseManager.activityReader:getInfoById(g.activityConst.ACTIVITY_20)
+if g.mainData.openSwitchData:isAlreadyOpen(data2["function_node_id"])~=true then return end self.monthCardInfo={}
+if type(data)~="table"then return end for k,v in pairs(data)do local temp={}temp.id=self:getCardType(tonumber(k))
+temp.card_id=v.card_id temp.end_time=v.end_time local time=temp.end_time-g.timeManager:getServerTime()
+temp.less_day=g.timeUtil:getFormatPassDay(time)temp.is_bought=true temp.receive_time=v.receive_time temp.isreceived=g.timeUtil:checkTimeIsToday(temp.receive_time)
+temp.dailyReward=g.databaseManager.payReader:getDailyReward(temp.card_id)temp.days=g.databaseManager.payReader:getRewardDays(temp.card_id)
+temp.stall=g.databaseManager.payReader:getStallById(temp.card_id)temp.canbuy_repeat=false if self:getIsExaMain()==true then
+temp.canbuy_repeat=true end if temp.id~=nil then self.monthCardInfo[temp.id]=temp end end for i=1,2 do if self.monthCardInfo[i]==nil then
+self.monthCardInfo[i]={}self.monthCardInfo[i].is_bought=false local card_id=self:getCardIdByType(i)self.monthCardInfo[i].canbuy_repeat=false
+if self:getIsExaMain()==true then self.monthCardInfo[i].canbuy_repeat=true end if card_id then self.monthCardInfo[i].days=g.databaseManager.payReader:getRewardDays(card_id)
+end end end sendNotification(g.noteConst.NOTE_BUY_CARD_SUCCESS)Logger.showInfo("self.monthCardIn--fo  %s",self.monthCardInfo)
+self:push2FixedTimeRefreshData()end
+function fixedTimeRefreshData(self)self:resetState()self:updateRedState()end
+function updateCardData(self,ret)Logger.showInfo("updateCardDataret--%s",ret)local temp={}temp.id=self:getCardType(tonumber(ret.card_id))
+temp.card_id=ret.card_id temp.end_time=ret.end_time local time=temp.end_time-g.timeManager:getServerTime()
+temp.less_day=g.timeUtil:getFormatPassDay(time)temp.is_bought=true temp.receive_time=ret.receive_time
+temp.isreceived=g.timeUtil:checkTimeIsToday(temp.receive_time)temp.dailyReward=g.databaseManager.payReader:getDailyReward(temp.card_id)
+temp.stall=g.databaseManager.payReader:getStallById(temp.card_id)local addRechargeNum=0 if temp.stall==9 then
+addRechargeNum=200 elseif temp.stall==12 then addRechargeNum=400 end g.mainData.userdata.gold_recharge_monthCard=g.mainData.userdata.gold_recharge_monthCard+addRechargeNum
+temp.canbuy_repeat=false if self:getIsExaMain()==true then temp.canbuy_repeat=true end self.monthCardInfo[temp.id]=temp
+sendNotification(g.noteConst.NOTE_BUY_CARD_SUCCESS)sendNotification("MonthCardData.updateCardData")end
+function resetReceived(self)self:updateRedState()end
+function getCardDataByCardId(self,cardId)if self.monthCardInfo~=nil then for k,v in pairs(self.monthCardInfo)do
+if v.card_id==tonumber(cardId)then return v end end end return nil end
+function setReceived(self,data)Logger.showInfo("setReceived--%s",data)if self.monthCardInfo~=nil then
+self.monthCardInfo[data.id].isreceived=true self.monthCardInfo[data.id].receive_time=g.timeManager:getServerTime()
+end Logger.showInfo("self.monthCardInfo[data.id]--%s",self.monthCardInfo)self:updateRedState()end
+function getCardDataByStall(self,stall)if self.monthCardInfo~=nil then for k,v in pairs(self.monthCardInfo)do
+if v.stall==tonumber(stall)then return v end end end return nil end
+function updateRedState(self)Logger.showInfo("cccself.monthCardInfoddd--%s",self.monthCardInfo)local red=false
+for k,v in pairs(self.monthCardInfo)do if v.isreceive==false and v.is_bought==true then red=true end end
+if red==false then g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_20]:clearState()g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_20)
+end end function checkRedPointOfCard(self)local nodeId=g.databaseManager.activityReader:getNodeIdById(g.activityConst.ACTIVITY_20)
+if not g.mainData.openSwitchData:isAlreadyOpen(nodeId)then return false end if self.monthCardInfo~=nil then
+for i,v in ipairs(self.monthCardInfo)do if v.isreceived==false and v.is_bought==true then return true end
+end else return false end end
+function getOpenSwitchEnums(self)return{g.databaseManager.activityReader:getNodeIdById(g.activityConst.ACTIVITY_20)}
+end function getCardType(self,id,flag)if g.databaseManager.payReader:getCurIdIsLongCard(id)==true then
+return g.activityConst.CARD_TYPE_LONG end if g.databaseManager.payReader:getCurIdIsMonthCard(id)==true then
+return g.activityConst.CARD_TYPE_MONTH end end
+function getCardIdByType(self,type)if type==g.activityConst.CARD_TYPE_MONTH then return g.databaseManager.payReader:getMonthCardId(g.SDKUtil.getPL())
+elseif type==g.activityConst.CARD_TYPE_LONG then return g.databaseManager.payReader:getLongCardId(g.SDKUtil.getPL())
+end end function getCardIdByPlatform(self)end
+function getIsExaMain(self)return g.SDKUtil.getAppleReviewState()end
+function getIsOpenBigCard(self)return self.monthCardInfo[2].is_bought end
+end end,true)
 _R("game/gamedata/MsgBoardData",function(...) module(...,_SC"BindableData",_PS)
 RpNode=_RS"redPoint.RpNode"
 MsgBoardConst=g.msgBoardConst
@@ -2161,187 +2052,67 @@ table.insert(a._personMsgData,b)
 sendNotification(g.noteConst.MSGBOARD_MSG_CHANGE,CS_PERSON_CHANNEL)
 sendNotification(g.noteConst.MSGBOARD_GET_PERSON_RP)
 end end)
-_R("game/gamedata/NationalWarData",function(...) module(...,_SC"BindableData",_PS)
-function ctor(a)
-a.info={}
-a.info_changed=false
-a.city_state_changed=false
-a.national_end=false
-a.national_not_open=false
-a.national_no_team=false
-a.national_exchange_first_info=nil
-a.national_exchange_sec_info=nil
-a.national_city_id=nil
-a:regPush()
-end
-function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_161}end
-_B(_M,"methodName",319)
-function nationalWarIsOpen(a)
-if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_161)then
-return false
-end
-if g.mainData.userdata.country_war_close then
-return false
-end
-if a.national_not_open or a.national_no_team then
-return false
-end
-return true
-end
-function parseData(a,b)
-if b=="not open"then
-a.national_not_open=true
-Logger.showWarning("国战未开启！")
-return
-end
-if b=="end"then
-a.national_end=true
-Logger.showWarning("国战未开启！")
-return
-end
-if b=="no team"then
-a.national_no_team=true
-Logger.showWarning("国战未开启！")
-return
-end
-a:push2FixedTimeRefreshData()
-if not a:nationalWarIsOpen()then
-Logger.showWarning("国战未开启！")
-return
-end
-a.info_changed=false
-a.city_state_changed=false
-a.info=b
-a.info.flag_for_client=true
-a.gold_recharge_accum_all=g.mainData.userdata.gold_recharge_accum_all
-g.mainData.userdata:bindSetter("gold_recharge_accum_all",a._rechargeChange,a)
-if not hasNotification(g.noteConst.NOTE_RECHARGE_ACCUM,a)then
-regNotification(g.noteConst.NOTE_RECHARGE_ACCUM,a.onRechargeAccum,a)
-end
-sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,
-{key=g.menuConst.MAIN_MENU_NATIONAL_WAR,isOpen=true})
-end
-function _rechargeChange(a)
-if not a:nationalWarIsOpen()then
-Logger.showWarning("国战未开启！")
-return
-end
-end
-function onRechargeAccum(a,b)
-if not a:nationalWarIsOpen()then
-Logger.showWarning("国战未开启！")
-return
-end
-end
-function fixedTimeRefreshData(a)
-if not a:nationalWarIsOpen()then
-Logger.showWarning("国战未开启！")
-return
-end
-a:resetState()
-local b=a.info
-a:setInfo(b)
-a.info_changed=true
-end
-_B(_M,"getInfoChanged",87,"getInfo",86,"setInfo",579)
-function regPush(a)
-g.network:regPushCallback("re.countrywar.city",function(b)a:onCityStateChange(b)end)
-g.network:regPushCallback("re.countrywar.reward",function(b)a:onCityReward(b)end)
-end
-function onCityReward(a,b)
-if not a:nationalWarIsOpen()then
-Logger.showWarning("国战未开启！")
-return
-end
-g.rewardManager:addRewardsByFixTb(b,true)
-end
-function onCityStateChange(a,b)
-if not a:nationalWarIsOpen()then
-Logger.showWarning("国战未开启！")
-return
-end
-if b.my_country_id~=a.info.user.country_id then
-return
-end
-local c=b.info
-local d=g.mainData.userdata.pid..g.mainData.userdata.server_id
-if tostring(d)==tostring(c[1].sign)then
-return
-end
-for e,f in ipairs(c)do
-a.info.allCity[tonumber(f.city_id)].defend_member_num=f.defend_member_num
-a.info.allCity[tonumber(f.city_id)].declare_member_num=f.declare_member_num
-a.info.allCity[tonumber(f.city_id)].city_id=f.city_id
-a.info.allCity[tonumber(f.city_id)].country_id=f.country_id
-sendNotification(g.nationalWarConst.NATIONAL_WAR_CITY_STATE_CHANGE,{city_id=f.city_id})
-end
-end
-function getDbCityData(a)
-if a.dbCityData then return a.dbCityData end
-local b=g.databaseManager.nationalWarCityReader
-local c=b:getAllIds()
-local d={}
-for e,f in ipairs(c)do
-local h=b:getRowById(f)
-table.insert(d,h)
-end
-a.dbCityData=d
-return d
-end
-function getDbConfigData(a)
-if a.dbConfigData then return a.dbConfigData end
-a.dbConfigData=g.databaseManager.nationalWarCityConfigReader:getRowById(1)
-return a.dbConfigData
-end
-_B(_M,"getNationalWarOpenTime",7784)
-function getNationalWarEndTime(a)
-local b=a:getDbConfigData()
-local c=b["last_time"]
-local d=g.timeManager:getServerTime()
-local e=a:getNationalWarOpenTime()
-local f=d-e
-local h=math.ceil(f/c)
-return a:getNationalWarOpenTime()+c*h
-end
-function getNationalWarOpenCycle(a)
-local b=a:getDbConfigData()
-local c=b["last_time"]
-local d=g.timeManager:getServerTime()
-local e=a:getNationalWarOpenTime()
-local f=d-e
-return math.ceil(f/c)
-end
-function getNationalWarLeftTime(a)
-return a:getNationalWarEndTime()-g.timeManager:getServerTime()
-end
-function getExchangeFirstInfo(a)return a.national_exchange_first_info end
-function getExchangeSecInfo(a)return a.national_exchange_sec_info end
-function setExchangeFirstInfo(a,b)a.national_exchange_first_info=b end
-function setExchangeSecInfo(a,b)a.national_exchange_sec_info=b end
-function setNationalWarCityId(a,b)a.national_city_id=b end
-function getNationalWarCityId(a)return a.national_city_id end
-function checkNationalWarRP(a)
-if not a:nationalWarIsOpen()then
-Logger.showWarning("国战未开启！")
-return false
-end
-return false
-end
-function canDelacreOrDefend(a)
-if not a:nationalWarIsOpen()then
-Logger.showWarning("国战未开启！")
-return false
-end
-if a.national_end then
-return false
-end
-for b,c in pairs(a.info.allCity)do
-if c.can_declare==1 or c.can_defend==1 then
-return true
-end
-end
-return false
-end end)
+_R("game/gamedata/NationalWarData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)
+function ctor(self)self.info={}self.info_changed=false self.city_state_changed=false self.national_end=false
+self.national_not_open=false self.national_no_team=false self.national_exchange_first_info=nil self.national_exchange_sec_info=nil
+self.national_city_id=nil self:regPush()end
+function getOpenSwitchEnums(self)return{g.openSwitchConst.NODE_161}end
+function methodName(self)return g.netConst.CS_NATIONAL_WAR_GETINFO end
+function nationalWarIsOpen(self)if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_161)then
+return false end if g.mainData.userdata.country_war_close then return false end if self.national_not_open or self.national_no_team then
+return false end return true end
+function parseData(self,data)if data=="not open"then self.national_not_open=true Logger.showWarning("国战未开启！")
+return end if data=="end"then self.national_end=true Logger.showWarning("国战未开启！")return end if data=="no team"then
+self.national_no_team=true Logger.showWarning("国战未开启！")return end self:push2FixedTimeRefreshData()if not self:nationalWarIsOpen()then
+Logger.showWarning("国战未开启！")return end self.info_changed=false self.city_state_changed=false self.info=data
+self.info.flag_for_client=true self.gold_recharge_accum_all=g.mainData.userdata.gold_recharge_accum_all g.mainData.userdata:bindSetter("gold_recharge_accum_all",self._rechargeChange,self)
+if not hasNotification(g.noteConst.NOTE_RECHARGE_ACCUM,self)then regNotification(g.noteConst.NOTE_RECHARGE_ACCUM,self.onRechargeAccum,self)
+end sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_NATIONAL_WAR,isOpen=true})
+end function _rechargeChange(self)if not self:nationalWarIsOpen()then Logger.showWarning("国战未开启！")return
+end end function onRechargeAccum(self,data)if not self:nationalWarIsOpen()then Logger.showWarning("国战未开启！")
+return end end function fixedTimeRefreshData(self)if not self:nationalWarIsOpen()then Logger.showWarning("国战未开启！")
+return end self:resetState()local info=self.info self:setInfo(info)self.info_changed=true end
+function getInfoChanged(self)return self.info_changed end
+function getInfo(self)return self.info end
+function setInfo(self,info)self.info=info end
+function regPush(self)g.network:regPushCallback("re.countrywar.city",function(ret)self:onCityStateChange(ret)end)
+g.network:regPushCallback("re.countrywar.reward",function(ret)self:onCityReward(ret)end)end
+function onCityReward(self,ret)if not self:nationalWarIsOpen()then Logger.showWarning("国战未开启！")return end
+g.rewardManager:addRewardsByFixTb(ret,true)end
+function onCityStateChange(self,ret)if not self:nationalWarIsOpen()then Logger.showWarning("国战未开启！")
+return end if ret.my_country_id~=self.info.user.country_id then return end local info=ret.info local my_sign=g.mainData.userdata.pid..g.mainData.userdata.server_id
+if tostring(my_sign)==tostring(info[1].sign)then return end for i,v in ipairs(info)do self.info.allCity[tonumber(v.city_id)].defend_member_num=v.defend_member_num
+self.info.allCity[tonumber(v.city_id)].declare_member_num=v.declare_member_num self.info.allCity[tonumber(v.city_id)].city_id=v.city_id
+self.info.allCity[tonumber(v.city_id)].country_id=v.country_id sendNotification(g.nationalWarConst.NATIONAL_WAR_CITY_STATE_CHANGE,{city_id=v.city_id})
+end end function getDbCityData(self)if self.dbCityData then return self.dbCityData end local db=g.databaseManager.nationalWarCityReader
+local ids=db:getAllIds()local datas={}for k,v in ipairs(ids)do local data=db:getRowById(v)table.insert(datas,data)
+end self.dbCityData=datas return datas end
+function getDbConfigData(self)if self.dbConfigData then return self.dbConfigData end self.dbConfigData=g.databaseManager.nationalWarCityConfigReader:getRowById(1)
+return self.dbConfigData end function getNationalWarOpenTime(self)local config=self:getDbConfigData()
+local exist_time=config["exist_time"]local date=exist_time[1][1]local time=string.format("%06d",exist_time[1][2])
+local year=tonumber(string.sub(date,1,4))local mon=tonumber(string.sub(date,5,6))local day=tonumber(string.sub(date,7,8))
+local hour=tonumber(string.sub(time,1,2))local min=tonumber(string.sub(time,3,4))local sec=tonumber(string.sub(time,5,6))
+return g.timeUtil:getTimeByDate({year=year,month=mon,day=day,hour=hour,min=min,sec=sec})end
+function getNationalWarEndTime(self)local config=self:getDbConfigData()local last_time=config["last_time"]
+local now_time=g.timeManager:getServerTime()local open_time=self:getNationalWarOpenTime()local time_diff=now_time-open_time
+local cycle=math.ceil(time_diff/last_time)return self:getNationalWarOpenTime()+last_time*cycle end
+function getNationalWarOpenCycle(self)local config=self:getDbConfigData()local last_time=config["last_time"]
+local now_time=g.timeManager:getServerTime()local open_time=self:getNationalWarOpenTime()local time_diff=now_time-open_time
+return math.ceil(time_diff/last_time)end
+function getNationalWarLeftTime(self)return self:getNationalWarEndTime()-g.timeManager:getServerTime()end
+function getExchangeFirstInfo(self)return self.national_exchange_first_info end
+function getExchangeSecInfo(self)return self.national_exchange_sec_info end
+function setExchangeFirstInfo(self,data)self.national_exchange_first_info=data end
+function setExchangeSecInfo(self,data)self.national_exchange_sec_info=data end
+function setNationalWarCityId(self,city_id)self.national_city_id=city_id end
+function getNationalWarCityId(self)return self.national_city_id end
+function checkNationalWarRP(self)if not self:nationalWarIsOpen()then Logger.showWarning("国战未开启！")return false
+end return false end function canDelacreOrDefend(self)if not self:nationalWarIsOpen()then Logger.showWarning("国战未开启！")
+return false end if self.national_end then return false end if type(self.info)~="table"or type(self.info.allCity)~="table"then
+return false end for k,v in pairs(self.info.allCity)do if type(v)=="table"and(v.can_declare==1 or v.can_defend==1)then
+return true end end return false end
+end end,true)
 _R("game/gamedata/NationalWarTaskData",function(...) module(...,_SC"BindableData",_PS)
 function ctor(a)
 a.info={}
@@ -4518,245 +4289,87 @@ end
 _B(_M,"getOpenSwitchEnums",37)
 function methodName(a)return g.netConst.CS_RANKLIST_OWNINFO end
 function toString(a)return"RanklistData"end end)
-_R("game/gamedata/RebelData",function(...) module(...,_SC"BindableData",_PS)
-RpNode=_RS"redPoint.RpNode"
-CONFIG={maxNum=10,atkNumItem=15007,specialTime={0,2,12,14,18,22}}
-share_times=nil
-attack_other_times=nil
-function toString(a)return"rebelData"end
-function ctor(a)super.ctor(a)a.maxNum=10 end
-function methodName(a)return g.netConst.CS_REBEL_GET_INFO end
-function parseData(a,b)
-if type(b)~="table"then return end
-g.databaseManager.rebelRewardReader:initRewardData()
-local c=g.databaseManager.rebelConfigReader:getRowById(1)
-a.level_record=tonumber(b.level_record)or(tonumber(g.mainData.userdata and g.mainData.userdata.level)or 1)
-a.levelIndex=a:getDRewardLevel()
-a.maxID=g.databaseManager.rebelConfigReader:getMaxRewardID(a.level_record)
-a.have_reward=b.have_reward
-a.max_damage=tonumber(b.max_damage)
-a.damage=tonumber(b.damage)
-a.use_count=tonumber(b.use_count)or 0
-a.atk_count=tonumber(b.atk_count)or 0
-a.last_recovery_time=tonumber(b.last_recovery_time)or g.timeManager:getServerTime()
-a.share_times=b["share_count"]or 0
-a.attack_other_times=b["attack_share_count"]or 0
-if b.is_have_rebel and a:checkCanAttackOther()then
-a.rebel_notice=true
-end
-a:onLevelChange()
-g.mainData.userdata:bindSetter("level",a.onLevelChange,a)
-if type(b.self_rebel)=="table"and next(b.self_rebel)~=nil then
-local d=a:processMyRebel(b.self_rebel)
-a:setSelfRebel(d)
-else
-a:setSelfRebel(nil)
-end
-a.damageRewardData={}
-for e=1,(tonumber(a.maxID)or 0)do
-a.damageRewardData[e]={e,0}
-end
-for f,h in ipairs(type(b.damage_reward)=="table"and b.damage_reward or{})do
-if a.damageRewardData[h]then a.damageRewardData[h][2]=1 end
-end
-a:rewardDataSort()
-local i=tonumber(c and c.recover_time)or 3600
-local j=g.timeManager:getServerTime()-a.last_recovery_time
-if j>=i then
-j=j-c.recover_time
-if a.atk_count<a.maxNum then
-a.last_recovery_time=a.last_recovery_time+c.recover_time
-a:setAtkCount(a.atk_count+1)
-end
-end
-a._attackNumTimer=g.timerManager:addTimer(c.recover_time-j,nil,function()a:normalTimerHandler()end,1,nil,nil,0)
-a:initRedPStructure()
-regNotification(g.shopConst.NOTE_SHOP_RED_POINT,a.onShopRedPointChg,a)
-a:push2FixedTimeRefreshData()
-a:push2FixedTimeRefreshNoDelay()
-g.network:regPushCallback(g.netConst.SC_REBEL_SHARE_REBEL,function(b)a:onShareRebelNotice(b)end)
-g.network:regPushCallback(g.netConst.SC_REBEL_KILLED,function(b)a:setSelfRebel({})end)
-end
-function fixedTimeRefreshNoDelay(a)a.share_times=0 a.attack_other_times=0 end
-function fixedTimeRefreshData(a)
-a.level_record=g.mainData.userdata.level
-a.levelIndex=a:getDRewardLevel()
-a.maxID=g.databaseManager.rebelConfigReader:getMaxRewardID(a.level_record)
-a.max_damage=0
-a.damage=0
-sendNotification(g.noteConst.REBEL_SELF_INFO_CHG)
-for b=1,a.maxID do
-a.damageRewardData[b]={b,0}
-end
-sendNotification(g.noteConst.REBEL_REFRESH_REWARD_PANEL)
-sendNotification(g.noteConst.REBEL_DAMAGE_REWARD_RP)
-end
-function getRebelNotice(a)
-if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_53,false)then
-return a.rebel_notice
-else
-return false
-end
-end
-function getRedPoint(a)
-if a.isok then
-return a._redPoint.rebel:getState()
-else
-return false
-end
-end
-function getAttackNumLimit(a)return a.maxNum end
-function getTotalRecoveryTime(a)
-if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_53,false)then
-return(a.maxNum-a.atk_count)*g.databaseManager.rebelConfigReader:getRowById(1).recover_time-(g.timeManager:getServerTime()-a.last_recovery_time)
-else
-return 0
-end
-end
-function initRedPStructure(a)
-a._redPoint={}
-local b=a._redPoint
-b.shop=RpNode:new()
-b.shop:setLeafCheckCallback(function()return false end)
-b.damageReward=RpNode:new()
-b.damageReward:setLeafCheckCallback(function()return a:checkHaveDamageReward()end)
-b.FKReward=RpNode:new()
-b.FKReward:setLeafCheckCallback(function()return a.have_reward end)
-b.rebel=RpNode:new()
-b.rebel:addChild(b.shop)
-b.rebel:addChild(b.damageReward)
-b.rebel:addChild(b.FKReward)
-b.rebel:setRootChangeCallback(
-function(a)
-sendNotification(g.menuConst.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.CAMPAIGN_PANJUN})
-end
-)
-end
-function onShareRebelNotice(a,b)
-if a:checkCanAttackOther()then
-a:setRebelNotice(true)
-end
-end
-function checkCanAttackOther(a)
-local b=g.databaseManager.rebelConfigReader:getRowById(1)["attack_share_times"]
-if a.attack_other_times<b then
-return true
-else
-return false
-end
-end
-function setRebelNotice(a,b)
-a.rebel_notice=b
-sendNotification(g.menuConst.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.CAMPAIGN_PANJUN})
-end
-function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_53}end
-function rewardDataSort(a)
-local b=function(a,b)
-if a[2]==b[2]then
-return a[1]<b[1]
-else
-return a[2]<b[2]
-end
-end
-table.sort(a.damageRewardData,b)
-end
-function checkHaveDamageReward(a)
-if a:canGetDamageReward(a.damageRewardData[1][1])and a.damageRewardData[1][2]==0 then
-return true
-else
-return false
-end
-end
-function canGetDamageReward(a,b)
-local c=g.databaseManager.rebelRewardReader:getRowById(b)
-if a.damage<c.condition_number[a.levelIndex]then
-return false
-else
-return true
-end
-end
-function getEnableDamageRewardOrders(a)
-local b={}
-local c
-for d=1,a.maxID do
-c=a.damageRewardData[d]
-if c[2]==1 then
-break
-end
-if a:canGetDamageReward(c[1])then
-table.insert(b,d)
-end
-end
-return b
-end
-function getItemUsedNum(a)return a.use_count or 0 end
-function onShopRedPointChg(a)
-a._redPoint.shop:clearState()
-sendNotification(g.noteConst.REBEL_SHOP_RED_POINT)
-end
-function setAtkCount(a,b)a.atk_count=b sendNotification(g.noteConst.REBEL_ATTACK_NUM_CHG)end
-function normalTimerHandler(a)
-a.last_recovery_time=g.timeManager:getServerTime()
-a._attackNumTimer=g.timerManager:addTimer(g.databaseManager.rebelConfigReader:getRowById(1).recover_time,nil,function()a:normalTimerHandler()end,1,nil,nil,0)
-if a.atk_count<a.maxNum then
-a:setAtkCount(a.atk_count+1)
-end
-end
-function setSelfRebel(a,b)a.self_rebel=b sendNotification(g.noteConst.REBEL_MY_REBEL_CHG)end
-function getSelfRebelInfo(a)
-if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_53,false)then
-return{}
-end
-local b=a.self_rebel
-if b.tid then
-tData=g.databaseManager.rebelReader:getRowById(b.tid)
-local c=(g.timeManager:getServerTime()>(tData.time+b.begin_time))
-if c then
-return{}
-else
-return{name=tData.name,htid=tData.htid,quality=tData.quality}
-end
-else
-return{}
-end
-end
-function getDRewardLevel(a)
-local b=tonumber(a.level_record)or(tonumber(g.mainData.userdata and g.mainData.userdata.level)or 1)
-local c=g.databaseManager.rebelConfigReader:getRowById(1).level_range
-local d
-for e=1,#c do
-if b<=c[e]then
-d=e
-break
-end
-end
-if d==nil then
-d=#c+1
-end
-return d
-end
-function onLevelChange(a)
-local b=tonumber(g.mainData.userdata and g.mainData.userdata.level)or 1
-local c=g.databaseManager.rebelConfigReader and g.databaseManager.rebelConfigReader:getRowById(1)or nil
-local d=c and c.attack_limit or nil
-local e=(type(d)=="table")and g.util.getYByX(d,b)or nil
-a.maxNum=(type(e)=="table"and tonumber(e[2]))or 0
-end
-function processMyRebel(a,b)
-b.finder_uid=g.mainData.userdata.uid
-b.finder_uname=g.mainData.userdata.uname
-b.finder_utid=g.mainData.userdata.utid
-b.finder_dress_id=g.mainData.userdata.dress_id
-b.finder_guild_name=g.mainData.legionData:getGuildName()
-b.killer_uid=b.killer
-local c=b.va_reward
-if c then
-b.find_drop=g.util:parseDropsToTable(c.find_drop)
-b.kill_drop=g.util:parseDropsToTable(c.kill_drop)
-b.va_reward=nil
-end
-return b
-end end)
+_R("game/gamedata/RebelData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)RpNode=require("game.struct.redPoint.RpNode")CONFIG={maxNum=10,atkNumItem=15007,specialTime={0,2,12,14,18,22}}
+share_times=nil attack_other_times=nil
+function toString(self)return"rebelData"end
+function ctor(self)super.ctor(self)self.maxNum=10 end
+function methodName(self)return g.netConst.CS_REBEL_GET_INFO end
+function parseData(self,data)if type(data)~="table"then return end g.databaseManager.rebelRewardReader:initRewardData()
+local configReader=g.databaseManager.rebelConfigReader:getRowById(1)self.level_record=tonumber(data.level_record)or(tonumber(g.mainData.userdata and g.mainData.userdata.level)or 1)
+self.levelIndex=self:getDRewardLevel()self.maxID=g.databaseManager.rebelConfigReader:getMaxRewardID(self.level_record)
+self.have_reward=data.have_reward self.max_damage=tonumber(data.max_damage)self.damage=tonumber(data.damage)
+self.use_count=tonumber(data.use_count)or 0 self.atk_count=tonumber(data.atk_count)or 0 self.last_recovery_time=tonumber(data.last_recovery_time)or g.timeManager:getServerTime()
+self.share_times=data["share_count"]or 0 self.attack_other_times=data["attack_share_count"]or 0 if data.is_have_rebel and self:checkCanAttackOther()then
+self.rebel_notice=true end self:onLevelChange()g.mainData.userdata:bindSetter("level",self.onLevelChange,self)
+if type(data.self_rebel)=="table"and next(data.self_rebel)~=nil then local t_data=self:processMyRebel(data.self_rebel)
+self:setSelfRebel(t_data)else self:setSelfRebel(nil)end self.damageRewardData={}for i=1,(tonumber(self.maxID)or 0)do
+self.damageRewardData[i]={i,0}end for k,v in ipairs(type(data.damage_reward)=="table"and data.damage_reward or{})do
+if self.damageRewardData[v]then self.damageRewardData[v][2]=1 end end self:rewardDataSort()local recTime=tonumber(configReader and configReader.recover_time)or 3600
+if recTime<=0 then recTime=3600 end local nowTime=g.timeManager:getServerTime()local gap=nowTime-self.last_recovery_time
+if gap<0 then gap=0 self.last_recovery_time=nowTime end if gap>=recTime*1000 then local skipTicks=math.floor(gap/recTime)-1
+gap=gap-skipTicks*recTime self.last_recovery_time=self.last_recovery_time+skipTicks*recTime if self.atk_count<self.maxNum then
+self:setAtkCount(math.min(self.maxNum,self.atk_count+skipTicks))end end while gap>=recTime do gap=gap-recTime
+self.last_recovery_time=self.last_recovery_time+recTime if self.atk_count<self.maxNum then self:setAtkCount(self.atk_count+1)
+end end local timerInterval=recTime-gap if timerInterval<=0 then timerInterval=recTime end self._attackNumTimer=g.timerManager:addTimer(timerInterval,nil,function()self:normalTimerHandler()end,1,nil,nil,0)
+self:initRedPStructure()regNotification(g.shopConst.NOTE_SHOP_RED_POINT,self.onShopRedPointChg,self)self:push2FixedTimeRefreshData()
+self:push2FixedTimeRefreshNoDelay()g.network:regPushCallback(g.netConst.SC_REBEL_SHARE_REBEL,function(ret)self:onShareRebelNotice(ret)end)
+g.network:regPushCallback(g.netConst.SC_REBEL_KILLED,function(ret)self:setSelfRebel({})end)end
+function fixedTimeRefreshNoDelay(self)self.share_times=0 self.attack_other_times=0 end
+function fixedTimeRefreshData(self)self.level_record=g.mainData.userdata.level self.levelIndex=self:getDRewardLevel()
+self.maxID=g.databaseManager.rebelConfigReader:getMaxRewardID(self.level_record)self.max_damage=0 self.damage=0
+sendNotification(g.noteConst.REBEL_SELF_INFO_CHG)for i=1,self.maxID do self.damageRewardData[i]={i,0}end
+sendNotification(g.noteConst.REBEL_REFRESH_REWARD_PANEL)sendNotification(g.noteConst.REBEL_DAMAGE_REWARD_RP)
+end function getRebelNotice(self)if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_53,false)then
+return self.rebel_notice else return false end end
+function getRedPoint(self)if self.isok then return self._redPoint.rebel:getState()else return false end
+end function getAttackNumLimit(self)return self.maxNum end
+function getTotalRecoveryTime(self)if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_53,false)then
+return(self.maxNum-self.atk_count)*g.databaseManager.rebelConfigReader:getRowById(1).recover_time-(g.timeManager:getServerTime()-self.last_recovery_time)
+else return 0 end end function initRedPStructure(self)self._redPoint={}local redPoint=self._redPoint
+redPoint.shop=RpNode:new()redPoint.shop:setLeafCheckCallback(function()return false end)redPoint.damageReward=RpNode:new()
+redPoint.damageReward:setLeafCheckCallback(function()return self:checkHaveDamageReward()end)redPoint.FKReward=RpNode:new()
+redPoint.FKReward:setLeafCheckCallback(function()return self.have_reward end)redPoint.rebel=RpNode:new()
+redPoint.rebel:addChild(redPoint.shop)redPoint.rebel:addChild(redPoint.damageReward)redPoint.rebel:addChild(redPoint.FKReward)
+redPoint.rebel:setRootChangeCallback(
+function(b)sendNotification(g.menuConst.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.CAMPAIGN_PANJUN})end)
+end function onShareRebelNotice(self,ret)if self:checkCanAttackOther()then self:setRebelNotice(true)end
+end function checkCanAttackOther(self)local max_attack_other_times=g.databaseManager.rebelConfigReader:getRowById(1)["attack_share_times"]
+if self.attack_other_times<max_attack_other_times then return true else return false end end
+function setRebelNotice(self,b)self.rebel_notice=b sendNotification(g.menuConst.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.CAMPAIGN_PANJUN})
+end function getOpenSwitchEnums(self)return{g.openSwitchConst.NODE_53}end
+function rewardDataSort(self)local sortFunc=function(a,b)if a[2]==b[2]then return a[1]<b[1]else return a[2]<b[2]
+end end table.sort(self.damageRewardData,sortFunc)end
+function checkHaveDamageReward(self)if self:canGetDamageReward(self.damageRewardData[1][1])and self.damageRewardData[1][2]==0 then
+return true else return false end end
+function canGetDamageReward(self,damageRewardId)local rewardData=g.databaseManager.rebelRewardReader:getRowById(damageRewardId)
+if self.damage<rewardData.condition_number[self.levelIndex]then return false else return true end end
+function getEnableDamageRewardOrders(self)local orders={}local t_data for i=1,self.maxID do t_data=self.damageRewardData[i]
+if t_data[2]==1 then break end if self:canGetDamageReward(t_data[1])then table.insert(orders,i)end end
+return orders end function getItemUsedNum(self)return self.use_count or 0 end
+function onShopRedPointChg(self)self._redPoint.shop:clearState()sendNotification(g.noteConst.REBEL_SHOP_RED_POINT)
+end function setAtkCount(self,num)self.atk_count=num sendNotification(g.noteConst.REBEL_ATTACK_NUM_CHG)
+end function normalTimerHandler(self)self.last_recovery_time=g.timeManager:getServerTime()local row=g.databaseManager.rebelConfigReader and g.databaseManager.rebelConfigReader:getRowById(1)or nil
+local recTime=tonumber(row and row.recover_time)or 3600 if recTime<=0 then recTime=3600 end self._attackNumTimer=g.timerManager:addTimer(recTime,nil,function()self:normalTimerHandler()end,1,nil,nil,0)
+if self.atk_count<self.maxNum then self:setAtkCount(self.atk_count+1)end end
+function setSelfRebel(self,data)self.self_rebel=data sendNotification(g.noteConst.REBEL_MY_REBEL_CHG)end
+function getSelfRebelInfo(self)if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_53,false)then
+return{}end local rebelData=self.self_rebel if rebelData.tid then tData=g.databaseManager.rebelReader:getRowById(rebelData.tid)
+local isTimeOut=(g.timeManager:getServerTime()>(tData.time+rebelData.begin_time))if isTimeOut then return{}
+else return{name=tData.name,htid=tData.htid,quality=tData.quality}end else return{}end end
+function getDRewardLevel(self)local level=tonumber(self.level_record)or(tonumber(g.mainData.userdata and g.mainData.userdata.level)or 1)
+local row=g.databaseManager.rebelConfigReader and g.databaseManager.rebelConfigReader:getRowById(1)or nil
+local levelRange=(row and type(row.level_range)=="table")and row.level_range or{}local damageLevel for i=1,#levelRange do
+if level<=levelRange[i]then damageLevel=i break end end if damageLevel==nil then damageLevel=#levelRange+1
+end return damageLevel end function onLevelChange(self)local level=tonumber(g.mainData.userdata and g.mainData.userdata.level)or 1
+local row=g.databaseManager.rebelConfigReader and g.databaseManager.rebelConfigReader:getRowById(1)or nil
+local limitTb=row and row.attack_limit or nil local y=(type(limitTb)=="table")and g.util.getYByX(limitTb,level)or nil
+self.maxNum=(type(y)=="table"and tonumber(y[2]))or 0 end
+function processMyRebel(self,data)data.finder_uid=g.mainData.userdata.uid data.finder_uname=g.mainData.userdata.uname
+data.finder_utid=g.mainData.userdata.utid data.finder_dress_id=g.mainData.userdata.dress_id data.finder_guild_name=g.mainData.legionData:getGuildName()
+data.killer_uid=data.killer local va_reward=data.va_reward if va_reward then data.find_drop=g.util:parseDropsToTable(va_reward.find_drop)
+data.kill_drop=g.util:parseDropsToTable(va_reward.kill_drop)data.va_reward=nil end return data end
+end end,true)
 _R("game/gamedata/RedPointData",function(...) module(...,_SC"BindableData",_PS)
 function ctor(a,...)end end)
 _R("game/gamedata/RewardData",function(...) module(...,_SC"BindableData",_PS)
@@ -4990,94 +4603,31 @@ end
 end
 return false
 end end)
-_R("game/gamedata/ShopActSixYearData",function(...) module(...,seeall("game.gamedata.base.BaseSixYearActivityData"),_PS)
-ShopItemDto=_RM"activity.actSixyear.actSixYearShop.dto.ShopItemDto"
-RpNode=_RS"redPoint.RpNode"
-_className="ShopActSixYearData"
-_csMethodConst="CS_SIXYEAR_SHOP_GETINFO"
-_festivalConst="ACTIVITY_SIXYEAR_SHOP"
-_skipTimeWindowInCheckShow=true
-function ctor(a)
-super.ctor(a)
-a.itemData={}
-a.isNotShowRed=false
-regNotification(g.noteConst.BAG_DATA_CHANGE,a.regBagDataChange,a)
-end
-function getAllCostItem(a)
-local b={}
-local c=g.databaseManager.activitySixYearConfigReader:getRowById(1)
-for d,e in ipairs(c.item_show)do
-local f=g.databaseManager.smallIconReader:getRowById(e[2])
-local h
-if e[1]==g.priceTypeConst.ITEM then
-h=g.mainData.bagData:getNumByTempId(e[2])
-elseif e[1]==g.priceTypeConst.HERO then
-h=g.mainData.herosData:getHtidNum(e[2])
-elseif e[1]==g.priceTypeConst.FASHION then
-h=g.mainData.userdata.dress_info[iteminfo.itemData.id]and 1 or 0
-else
-a.label_name:setText(g.priceIconFactory:getPriceNameByTypeAndID(e[1],0))
-local i,j=g.spendManager:checkIsEnoughByInfo(e[1],0,false)
-h=j
-end
-table.insert(b,{
-goldTypeIconPath=string.format("%s%s.png",g.resPathConst.GameImage,f.path),
-priceType=e[1],
-price=h,
-priceId=e[2],
-})
-end
-return b
-end
-function parseData(a,b)
-if type(b)~="table"or b=="not open"or not a:isOpen(true)then
-return
-end
-a.shopConfig=a:getWebDbData()
-a.open_time=a.shopConfig.startTime
-a.end_time=a.shopConfig.endTime
-a.data=b
-a.buyInfo=b.buyInfo
-a.itemData={}
-a:initShopItems()
-if not a.rpNode_root then
-a:creatRpNode()
-end
-a:push2FixedTimeRefreshData()
-end
-function fixedTimeRefreshData(a)
-a:resetState()
-g.network:sendMsg(a:methodName(),function(b)
-if data=="not open"then
-return
-end
-a:parseData(b)
-sendNotification(g.noteConst.ACT_SIX_YEAR_SHOP_REFRESH)
-end,{})
-end
-function initShopItems(a)
-for b,c in ipairs(a:getAllDbData())do
-local d=a.ShopItemDto:new()
-d:initData({
-item_id=c.id,
-buy_num=a.buyInfo[tostring(c.id)]or 0,
-itemDb=c,
-})
-table.insert(a.itemData,d)
-end
-end
-function showRedPoint(a)
-if not a:checkIsShow()or a.isNotShowRed then
-return false
-end
-for b,c in pairs(a.itemData)do
-if c:isShowRedPoint()then
-return true
-end
-end
-return false
-end
-function regBagDataChange(a)a:refreshStage()end end)
+_R("game/gamedata/ShopActSixYearData",function()return function(...)
+module(...,seeall("game.gamedata.base.BaseSixYearActivityData"),package.seeall)ShopItemDto=require("game.modules.activity.actSixyear.actSixYearShop.dto.ShopItemDto")
+RpNode=require("game.struct.redPoint.RpNode")_className="ShopActSixYearData"_csMethodConst="CS_SIXYEAR_SHOP_GETINFO"
+_festivalConst="ACTIVITY_SIXYEAR_SHOP"_skipTimeWindowInCheckShow=true
+function ctor(self)super.ctor(self)self.itemData={}self.isNotShowRed=false regNotification(g.noteConst.BAG_DATA_CHANGE,self.regBagDataChange,self)
+end function getAllCostItem(self)local allCostItem={}local sixconfig=g.databaseManager.activitySixYearConfigReader:getRowById(1)
+for _,item in ipairs(sixconfig.item_show)do local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(item[2])
+if(type(path)~="string"or path=="")and item[1]~=g.priceTypeConst.ITEM and g.priceIconFactory then path=g.priceIconFactory:getPriceIconPath(item[1])
+end local item_num if item[1]==g.priceTypeConst.ITEM then item_num=g.mainData.bagData:getNumByTempId(item[2])
+elseif item[1]==g.priceTypeConst.HERO then item_num=g.mainData.herosData:getHtidNum(item[2])elseif item[1]==g.priceTypeConst.FASHION then
+item_num=g.mainData.userdata.dress_info[iteminfo.itemData.id]and 1 or 0 else self.label_name:setText(g.priceIconFactory:getPriceNameByTypeAndID(item[1],0))
+local _,curNum=g.spendManager:checkIsEnoughByInfo(item[1],0,false)item_num=curNum end table.insert(allCostItem,{
+goldTypeIconPath=path or"",priceType=item[1],price=item_num,priceId=item[2],})end return allCostItem end
+function parseData(self,data)if type(data)~="table"or data=="not open"or not self:isOpen(true)then return
+end self.shopConfig=self:getWebDbData()self.open_time=self.shopConfig.startTime self.end_time=self.shopConfig.endTime
+self.data=data self.buyInfo=data.buyInfo self.itemData={}self:initShopItems()if not self.rpNode_root then
+self:creatRpNode()end self:push2FixedTimeRefreshData()end
+function fixedTimeRefreshData(self)self:resetState()g.network:sendMsg(self:methodName(),function(ret)if data=="not open"then
+return end self:parseData(ret)sendNotification(g.noteConst.ACT_SIX_YEAR_SHOP_REFRESH)end,{})end
+function initShopItems(self)for _,v in ipairs(self:getAllDbData())do local itemDto=self.ShopItemDto:new()
+itemDto:initData({item_id=v.id,buy_num=self.buyInfo[tostring(v.id)]or 0,itemDb=v,})table.insert(self.itemData,itemDto)
+end end function showRedPoint(self)if not self:checkIsShow()or self.isNotShowRed then return false end
+for _,v in pairs(self.itemData)do if v:isShowRedPoint()then return true end end return false end
+function regBagDataChange(self)self:refreshStage()end
+end end,true)
 _R("game/gamedata/SignInData",function(...) module(...,_SC"BindableData",_PS)
 last_sign_time=nil
 last_sign_vip_multi=nil
@@ -6132,112 +5682,45 @@ end
 function getTaskById(a,b)return a.taskList[b]end
 function taskCompleted(a,b)a._lastCompletedId=b a.taskList[b]=nil end
 _B(_M,"getOpenSwitchEnums",37) end)
-_R("game/gamedata/TeamBattleCSData",function(...) module(...,_SC"BindableData",_PS)
-AdRpNode=_RS"redPoint.AdRpNode"
-TIME_BEFORE=0
-TIME_START=1
-TIME_SIGNUP=2
-TIME_SIGNUP_END=3
-TIME_SCORE=4
-TIME_SCORE_END=5
-TIME_PREPROMOTION=6
-TIME_32TO16=7
-TIME_16TO8=8
-TIME_8TO4=9
-TIME_4TO2=10
-TIME_2TO1=11
-TIME_PROMOTION_END=12
-TIME_END=13
-PROMOTION_TIME=1
-function ctor(a)a.isInit=false end
-function initData(a)
-if g.mainData.userdata.worldtrinity_close then
-a:setSignInNotice(false)
-a.invitedTb={}
-return
-end
-if a.isInit then
-return
-end
-local b=g.databaseManager.teamBattleCSConfigRD:getRowById(1)
-PROMOTION_TIME=b.promotion_time
-a.timeTb={}
-local c
-c=b.exist_time[1]
-a.timeTb[TIME_START]=g.timeUtil:getSecondByString(string.sub(c[1],3,8)..g.timeUtil:expandTimeStr(c[2]))
-c=b.exist_time[2]
-a.timeTb[TIME_END]=g.timeUtil:getSecondByString(string.sub(c[1],3,8)..g.timeUtil:expandTimeStr(c[2]))
-local d=b.lastTimeArr
-local e=string.sub(b.time_offset_standard,3,8)
-for f=1,8 do
-a.timeTb[f+1]=g.timeUtil:getSecondByString(e..g.timeUtil:expandTimeStr(d[f][3]))+d[f][2]*24*3600
-end
-local h=a.timeTb[TIME_SIGNUP]
-table.insert(a.timeTb,TIME_SIGNUP_END,h+b.apply_last_time)
-local i=a.timeTb[TIME_SCORE]
-table.insert(a.timeTb,TIME_SCORE_END,i+b.score_last_time)
-local j=a.timeTb[TIME_32TO16]
-table.insert(a.timeTb,TIME_PROMOTION_END,j+b.promotion_last_time)
-a:refreshState()
-a.invitedTb={}
-g.network:regPushCallback(g.netConst.SC_TEAMBATTLE_CS_INVITED,function(b)a:onInvited(b)end)
-a.isInit=true
-end
-function calculateState(a,b)
-local c=TIME_END
-for d=1,TIME_END do
-if b<a.timeTb[d]then
-c=d-1
-break
-end
-end
-return c
-end
-function onInvited(a,b)
-for c,d in ipairs(a.invitedTb)do
-if b.uid==d.uid and b.room_id==d.room_id then
-table.remove(a.invitedTb,c)
-break
-end
-end
-table.insert(a.invitedTb,1,b)
-sendNotification(g.noteConst.NOTE_TEAM_BATTLE_CS_REFRESH_TEAM_LIST)
+_R("game/gamedata/TeamBattleCSData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)AdRpNode=require("game.struct.redPoint.AdRpNode")
+TIME_BEFORE=0 TIME_START=1 TIME_SIGNUP=2 TIME_SIGNUP_END=3 TIME_SCORE=4 TIME_SCORE_END=5
+TIME_PREPROMOTION=6 TIME_32TO16=7 TIME_16TO8=8 TIME_8TO4=9 TIME_4TO2=10 TIME_2TO1=11 TIME_PROMOTION_END=12
+TIME_END=13 PROMOTION_TIME=1 function ctor(self)self.isInit=false self.invitedTb={}end
+function initData(self)if g.mainData.userdata.worldtrinity_close then self:setSignInNotice(false)self.invitedTb={}
+return end if self.isInit then return end local teamBattleCSConfigRD=g.databaseManager.teamBattleCSConfigRD:getRowById(1)
+PROMOTION_TIME=teamBattleCSConfigRD.promotion_time self.timeTb={}local t_timeStr t_timeStr=teamBattleCSConfigRD.exist_time[1]
+self.timeTb[TIME_START]=g.timeUtil:getSecondByString(string.sub(t_timeStr[1],3,8)..g.timeUtil:expandTimeStr(t_timeStr[2]))
+t_timeStr=teamBattleCSConfigRD.exist_time[2]self.timeTb[TIME_END]=g.timeUtil:getSecondByString(string.sub(t_timeStr[1],3,8)..g.timeUtil:expandTimeStr(t_timeStr[2]))
+local lastTimeArr=teamBattleCSConfigRD.lastTimeArr local t_pre=string.sub(teamBattleCSConfigRD.time_offset_standard,3,8)
+for i=1,8 do self.timeTb[i+1]=g.timeUtil:getSecondByString(t_pre..g.timeUtil:expandTimeStr(lastTimeArr[i][3]))+lastTimeArr[i][2]*24*3600
+end local time=self.timeTb[TIME_SIGNUP]table.insert(self.timeTb,TIME_SIGNUP_END,time+teamBattleCSConfigRD.apply_last_time)
+local time=self.timeTb[TIME_SCORE]table.insert(self.timeTb,TIME_SCORE_END,time+teamBattleCSConfigRD.score_last_time)
+local time=self.timeTb[TIME_32TO16]table.insert(self.timeTb,TIME_PROMOTION_END,time+teamBattleCSConfigRD.promotion_last_time)
+self:refreshState()self.invitedTb={}g.network:regPushCallback(g.netConst.SC_TEAMBATTLE_CS_INVITED,function(ret)self:onInvited(ret)end)
+self.isInit=true end function calculateState(self,time)local timeState=TIME_END for i=1,TIME_END do if time<self.timeTb[i]then
+timeState=i-1 break end end return timeState end
+function onInvited(self,data)if type(self.invitedTb)~="table"then self.invitedTb={}end for k,v in ipairs(self.invitedTb)do
+if data.uid==v.uid and data.room_id==v.room_id then table.remove(self.invitedTb,k)break end end table.insert(self.invitedTb,1,data)
+sendNotification(g.noteConst.NOTE_TEAM_BATTLE_CS_REFRESH_TEAM_LIST)sendNotification(g.menuConst.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.MAIN_TIPS_MENU_TEAMBATTLECS_INVITE})
+end function clearInvitedTb(self)self.invitedTb={}sendNotification(g.noteConst.NOTE_TEAM_BATTLE_CS_REFRESH_TEAM_LIST)
 sendNotification(g.menuConst.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.MAIN_TIPS_MENU_TEAMBATTLECS_INVITE})
-end
-function clearInvitedTb(a)
-a.invitedTb={}
-sendNotification(g.noteConst.NOTE_TEAM_BATTLE_CS_REFRESH_TEAM_LIST)
-sendNotification(g.menuConst.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.MAIN_TIPS_MENU_TEAMBATTLECS_INVITE})
-end
-function refreshState(a)
-a.timeState=a:calculateState(g.timeManager:getServerTime())
-if g.mainData.userdata:checkIsFirstLogin()and a.timeState==TIME_SIGNUP then
-a:setSignInNotice(true)
-else
-a:setSignInNotice(false)
-end
-if a.timeState<TIME_START or a.timeState>=TIME_END then
+end function refreshState(self)self.timeState=self:calculateState(g.timeManager:getServerTime())if g.mainData.userdata:checkIsFirstLogin()and self.timeState==TIME_SIGNUP then
+self:setSignInNotice(true)else self:setSignInNotice(false)end if self.timeState<TIME_START or self.timeState>=TIME_END then
 sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_TEAM_BATTLE_CS,isShow=false,isAct=true,isOpen=false})
-else
-sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_TEAM_BATTLE_CS,isShow=false,isAct=true,isOpen=true})
-end
-local b=g.timeManager:getServerTime()
-if a.timeState<TIME_END then
-a.stateTimer=g.timerManager:addTimer(a.timeTb[a.timeState+1]-b,nil,function(...)
-a:refreshState()
-end,1,nil,a)
-end
-end
-function toString(a)return"teamBattleCSData"end
-function methodName(a)return g.netConst.CS_TEAMBATTLE_CS_NOTICE_INFO end
-function parseData(a,b)if type(b)~="table"then return end a.haveTeam=b.haveTeam end
-function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_125}end
-function setSignInNotice(a,b)
-a.signInNotice=b
-sendNotification(g.menuConst.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.MAIN_TIPS_MENU_TEAMBATTLECS_SIGNIN})
-end
-function getTeamBattleSignInNotice(a)return a.signInNotice and(not a.haveTeam)end
-_B(_M,"getTeamBattleInviteNotice",1482,"getRedPoint",2248,"initRedPData",2) end)
+else sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_TEAM_BATTLE_CS,isShow=false,isAct=true,isOpen=true})
+end local now=g.timeManager:getServerTime()if self.timeState<TIME_END then self.stateTimer=g.timerManager:addTimer(self.timeTb[self.timeState+1]-now,nil,function(...)
+self:refreshState()end,1,nil,self)end end
+function toString(self)return"teamBattleCSData"end
+function methodName(self)return g.netConst.CS_TEAMBATTLE_CS_NOTICE_INFO end
+function parseData(self,data)if type(data)~="table"then return end self.haveTeam=data.haveTeam end
+function getOpenSwitchEnums(self)return{g.openSwitchConst.NODE_125}end
+function setSignInNotice(self,b)self.signInNotice=b sendNotification(g.menuConst.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.MAIN_TIPS_MENU_TEAMBATTLECS_SIGNIN})
+end function getTeamBattleSignInNotice(self)return self.signInNotice and(not self.haveTeam)end
+function getTeamBattleInviteNotice(self)if type(self.invitedTb)=="table"and#self.invitedTb>0 then return true
+else return false end end function getRedPoint(self)if self.isok then return self.redPoint.allRedP:getState()
+else return false end end function initRedPData(self)end
+end end,true)
 _R("game/gamedata/TopKingData",function(...) module(...,_SC"BindableData",_PS)
 TopKingConst=_RC"TopKingConst"
 _is_in_fight=nil
@@ -8813,442 +8296,139 @@ a.rpNode_root:addChild(a.rpNode_gift)
 a.rpNode_root:getState()
 end
 end end)
-_R("game/gamedata/WorldChampionData",function(...) module(...,seeall("game.gamedata.base.BaseContestData"),_PS)
-WorldChampionConst=_RC"WorldChampionConst"
-WorldChampionStateDto=_RS"worldChampion.WorldChampionStateDto"
-WorldChampionHeroDto=_RS"worldChampion.WorldChampionHeroDto"
-WorldChampionPromotionHeroDto=_RS"worldChampion.WorldChampionPromotionHeroDto"
-_isTM=false
-_constField="WorldChampionConst"
-_stateDtoField="WorldChampionStateDto"
-_heroDtoField="WorldChampionHeroDto"
-_promotionDtoField="WorldChampionPromotionHeroDto"
-_openConfigKey="open_worldchampion_time"
-function toString(a)return"WorldChampionData"end
-function setCurGrade(a,b)a.curGrade=b end
-function methodName(a)return"worldChampion.getInfo"end
-function _getPromotionFinishNote(a)
-return a._isTM and"tm_note_worldchampion_finish"or"note_worldchampion_finish"
-end
-function _getDelayFinishNote(a)
-return a._isTM and"tm_note_worldChampion_delay_finish"or"note_worldChampion_delay_finish"
-end
-function parseData(a,b)
-a:push2FixedTimeRefreshData()
-if type(b)~="table"or b.ret=="data_empty"then a._isok=false return end
-if b.ret=="not_open"and not b["begin_time"]then return end
-a.begin_time=b["begin_time"]
-a.grade=b["grade"]
-a.myPos=b["pos"]
-a.round=b["round"]
-a.status=b["status"]
-a.support_pos=b["support_pos"]
-a.power=b.fight_force or 0
-a.updatePowerTime=b.update_fmt_time or 0
-a._fight32Time=b.challenge_time or 0
-a.praise_use_num=b["praise_use_num"]
-a.va_praise=b["va_praise"]
-a._supportMap={}
-if b.support_pos~=0 then
-a._supportMap[a.WorldChampionConst.CONTEST_TIME_STATE_GET1]=b.support_pos
-end
-if b.begin_time==0 then
-local c=g.databaseManager.worldChampionConfigReader:getDbByKey("first_startTime")
-a._begainTime=g.timeUtil:getSecondByString2(c)
-else
-a._begainTime=b.begin_time
-end
-a:_initContestState(a._begainTime)
-if not a:_resolveCurrentStateDto(nil)then return end
-a:_addTrigerTimer()
-a._isok=true
-end
-function fixedTimeRefreshData(a)
-a.praise_use_num=0
-a.va_praise={}
-a:resetState()
-end
-function getPraiseNumber(a)return a.praise_use_num or 0 end
-function setPraiseNumber(a,b,c)
-a.va_praise=a.va_praise or{}
-a.praise_use_num=a.praise_use_num+1
-table.insert(a.va_praise,{b,c})
-end
-function getPraiseMaxNumber(a)
-return a:_db().worldChampionConfigReader:getDbByKey("favour_limit")
-end
-function _csPromotionInfo(a,b)
-if not a.curGrade then return end
-g.network:sendMsg(
-a._isTM and a:_netConst().CS_TM_WORLD_CHAMPION_GETPROMOTIONINFO or"worldChampion.getPromotionInfo",
-function(c,d)
-a:resetPromotionHeroData(c,a.curGrade)
-if b then b()end
-end,
-{a._isTM and 1 or a.curGrade}
-)
-end
-function sendNoteToRoyalCity(a)
-sendNotification(g.noteConst.NOTE_ROYAL_BUILDS_STAGE_CHANGE)
+_R("game/gamedata/WorldChampionData",function()return function(...)
+module(...,seeall("game.gamedata.base.BaseContestData"),package.seeall)WorldChampionConst=require("game.consts.WorldChampionConst")
+WorldChampionStateDto=require("game.struct.worldChampion.WorldChampionStateDto")WorldChampionHeroDto=require("game.struct.worldChampion.WorldChampionHeroDto")
+WorldChampionPromotionHeroDto=require("game.struct.worldChampion.WorldChampionPromotionHeroDto")_isTM=false
+_constField="WorldChampionConst"_stateDtoField="WorldChampionStateDto"_heroDtoField="WorldChampionHeroDto"
+_promotionDtoField="WorldChampionPromotionHeroDto"_openConfigKey="open_worldchampion_time"
+function toString(self)return"WorldChampionData"end
+function setCurGrade(self,grade)self.curGrade=grade end
+function methodName(self)return"worldChampion.getInfo"end
+function _getPromotionFinishNote(self)return self._isTM and"tm_note_worldchampion_finish"or"note_worldchampion_finish"
+end function _getDelayFinishNote(self)return self._isTM and"tm_note_worldChampion_delay_finish"or"note_worldChampion_delay_finish"
+end function parseData(self,data)self:push2FixedTimeRefreshData()if type(data)~="table"or data.ret=="data_empty"then self._isok=false return end
+if data.ret=="not_open"and not data["begin_time"]then return end self.begin_time=data["begin_time"]self.grade=data["grade"]
+self.myPos=data["pos"]self.round=data["round"]self.status=data["status"]self.support_pos=data["support_pos"]
+self.power=data.fight_force or 0 self.updatePowerTime=data.update_fmt_time or 0 self._fight32Time=data.challenge_time or 0
+self.praise_use_num=data["praise_use_num"]self.va_praise=data["va_praise"]self._supportMap={}if data.support_pos~=0 then
+self._supportMap[self.WorldChampionConst.CONTEST_TIME_STATE_GET1]=data.support_pos end if data.begin_time==0 then
+local startTime=g.databaseManager.worldChampionConfigReader:getDbByKey("first_startTime")self._begainTime=g.timeUtil:getSecondByString2(startTime)
+else self._begainTime=data.begin_time end self:_initContestState(self._begainTime)if not self:_resolveCurrentStateDto(nil)then return end
+self:_addTrigerTimer()self._isok=true end
+function fixedTimeRefreshData(self)self.praise_use_num=0 self.va_praise={}self:resetState()end
+function getPraiseNumber(self)return self.praise_use_num or 0 end
+function setPraiseNumber(self,server_id,pid)self.va_praise=self.va_praise or{}self.praise_use_num=self.praise_use_num+1
+table.insert(self.va_praise,{server_id,pid})end
+function getPraiseMaxNumber(self)return self:_db().worldChampionConfigReader:getDbByKey("favour_limit")
+end function _csPromotionInfo(self,endCallback)if not self.curGrade then return end g.network:sendMsg(
+self._isTM and self:_netConst().CS_TM_WORLD_CHAMPION_GETPROMOTIONINFO or"worldChampion.getPromotionInfo",
+function(ret,args)self:resetPromotionHeroData(ret,self.curGrade)if endCallback then endCallback()end end,
+{self._isTM and 1 or self.curGrade})end
+function sendNoteToRoyalCity(self)sendNotification(g.noteConst.NOTE_ROYAL_BUILDS_STAGE_CHANGE)
 sendNotification(g.menuConst.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.MAIN_TIPS_MENU_WENDINGTIANXIA_CHALLENGE})
 sendNotification(g.menuConst.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.MAIN_TIPS_MENU_WENDINGTIANXIA_CHEER})
-end
-function cruHasSupportSign(a)
-return a:isInSupportTime()and not a:isHasSupportByState(nil,a.curGrade or 1)
-end
-function contestIsOpen(a)
-if g.timeManager:getServerTime()<1629684000 then
-return false
-end
-if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_133,false)then
-return false
-end
-if not a._isok then return false end
-local b=g.databaseManager.worldChampionConfigReader:getDbByKey("first_startTime")
-b=g.timeUtil:getSecondByString2(b)
-if g.timeManager:getServerTime()<b then
-return false
-end
-return true
-end
-function getGameStartTimeAndNextTime(a)
-local b=g.timeUtil:getDateByTime(g.timeManager:getServerTime())
-local c=string.format("%08d",g.databaseManager.worldChampionConfigReader:getDbByKey("startTime"))
-local d=tonumber(string.sub(c,1,2))
-local e=tonumber(string.sub(c,3,4))
-local f=tonumber(string.sub(c,5,6))
-local h=tonumber(string.sub(c,7,8))
-local i=g.timeUtil:getTimeByDate({year=b.year,month=b.month,day=d,hour=e,min=f,sec=h})
-local j=g.timeUtil:getTimeByDate({year=b.year,month=b.month+1,day=d,hour=e,min=f,sec=h})
-return i,j
-end
-function resetPromotionHeroData(a,b,c)
-a._heroPromotionData=a._heroPromotionData or{}
-if not a._heroPromotionData[c]then
-a._heroPromotionData[c]={}
-for d=1,a.WorldChampionConst.CONTEST_TOTAL_NUM do
-a._heroPromotionData[c][d]=a.WorldChampionPromotionHeroDto:new()
-end
-end
-if b==nil then return end
-for e,f in pairs(b.playerLists or{})do
-local g=(a._isTM and 9 or 8)-tonumber(e)
-local h=a._contestStateMap[g]:isFinish()
-for i,j in pairs(f.playerLists or{})do
-local k=a._heroPromotionData[c][tonumber(i)]
-k:setPromotionData(j,g,h and true or false)
-end
-end
-end
-function getPromotionHeroData(a,b)return a._heroPromotionData[b]end
-function getSupportHerosBySatate(a,b,c)
-a._heroSupportData={}
-for d,e in pairs(a._heroPromotionData[c])do
-if e:isEnterState(b)then
-table.insert(a._heroSupportData,e)
-end
-end
-table.sort(a._heroSupportData,function(a,b)return a.power>b.power end)
-return a._heroSupportData
-end
-function getMySupportDataByState(a,b,c)
-local d={}
-if not a._supportMap[b]then return d end
-for e,f in pairs(a._supportMap[b])do
-if e==tostring(c)then
-table.insert(d,a._heroPromotionData[c][f])
-end
-end
-table.sort(d,function(a,b)return a.power>b.power end)
-return d
-end
-function supportSuccess(a,b,c,d)
-d=tostring(d)
-a._supportMap[b]=a._supportMap[b]or{}
-a._supportMap[b][d]=c
-end
-function isHasSupportByStatePos(a,b,c,d)
-d=tostring(d)
-return a._supportMap[b]~=nil and a._supportMap[b][d]~=nil
-end
-function isHasSupportByState(a,b,c)
-b=b or a.WorldChampionConst.CONTEST_TIME_STATE_GET1
-c=tostring(c)
-return a._supportMap[b]~=nil and a._supportMap[b][c]~=nil
-end
-function getMyHeroDtoOfPromotion(a,b)
-if a._heroPromotionData[b]then
-for c,d in pairs(a._heroPromotionData[b])do
-if d:isMe()then
-return d
-end
-end
-end
-end
-function isEnterState(a,b,c)
-if b==a.WorldChampionConst.CONTEST_TIME_STATE_GET32 then
-return a.myPos~=-1
-end
-if a:_isPromotionStateVal(b)and a._heroPromotionData then
-for d,e in pairs(a._heroPromotionData[c])do
-if e:isMe()then
-return e:isEnterState(b)
-end
-end
-end
-return false
-end
-function updataPowerSuccess(a,b)a.updatePowerTime=g.timeManager:getServerTime()end
-function canCheer(a)
-if a:isInSupportTime()then
-for b=1,6 do
-if not a:isHasSupportByState(nil,b)then
-return true
-end
-end
-end
-return false
-end
-function canChallenge(a)
-if not a:contestIsOpen()then return false end
-if a.cruStateDto and a.cruStateDto.state then
-return a.cruStateDto.state==a.WorldChampionConst.CONTEST_TIME_STATE_GET32
-end
-return false
-end end)
-_R("game/gamedata/WorldMainBattleData",function(...) module(...,_SC"BindableData",_PS)
-SoloUserItem=_RM"worldSolo.item.SoloUserItem"
-SoloConst=_RC"SoloConst"
-groupWin=nil
-groupLose=nil
-groupWinMap=nil
-groupLoseMap=nil
-groupHistoryMap=nil
-merged=nil
-function ctor(a,...)
-super.ctor(a,...)
-a.groupWin={}
-a.groupLose={}
-a.groupWinMap={}
-a.groupLoseMap={}
-a.groupHistoryMap={}
-a.statusTimeMap={}
-a.existTb={}
-a.round=0
-a.winSubround=0
-a.loseSubround=0
-a.status=0
-end
-_B(_M,"getOpenSwitchEnums",37)
-function methodName(a)return g.netConst.CS_LORDWAR_GETPROMOTIONINFO end
-function toString(a)return"WorldMainBattleData"end
-function parseData(a,b)
-if type(b)~="table"then return end
-a._config=g.databaseManager.soloConfigReader:getConfig()
-a.round=tonumber(b["round"])or 0
-a.winSubround=tonumber(b["winSubround"])or 0
-a.loseSubround=tonumber(b["loseSubround"])or 0
-a.status=tonumber(b["status"])or 0
-a.loseLord=type(b["loseLord"])=="table"and b["loseLord"]or nil
-a.winLord=type(b["winLord"])=="table"and b["winLord"]or nil
-a:_initGroup()
-a.statusTimeMap=g.databaseManager.soloConfigReader:getStatusTimeMap()
-a.existTb=g.databaseManager.soloConfigReader:getExistTb()
-a:addTimer()
-if a._isReg==nil then
-a:regPushRankBack()
-a._isReg=true
-end
-if g.mainData.worldSoloData.status then
-g.mainData.worldSoloData:setRound(a.round)
-g.mainData.worldSoloData.status=a.status
-g.mainData.worldSoloData.subRound=a.winSubround
-g.mainData.worldSoloData:updateRedState()
-end
-end
-function _initGroup(a)
-if a.winLord then
-for b,c in ipairs(a.winLord)do
-local d=SoloUserItem:new()
-d:setData(c,b,SoloConst.WIN)
-a.groupWin[b]=d
-a.groupWinMap[d.serverId..d.pid]=d
-end
-end
-if a.loseLord then
-for e,f in ipairs(a.loseLord)do
-local g=SoloUserItem:new()
-g:setData(f,e,SoloConst.LOSE)
-a.groupLose[e]=g
-a.groupLoseMap[g.serverId..g.pid]=g
-end
-end
-end
-function addTimer(a)
-local b=tonumber(a.round)or 0
-if b>0 and b<SoloConst.SOLO_STATUS_15 then
-a:_removeTimer()
-if a:getLessTime()>0 then
-a._cd_timer=g.timerManager:addTimer(a:getLessTime(),nil,
-function()a:_timeFinished()end,1,nil,nil,0)
-end
-end
-end
-function _timeFinished(a)
-a.round=a.round+1
-if a.round>15 then
-a.round=0
-end
-a.winSubround=0
-a.loseSubround=0
-a.status=10
-if a.round==9 then
-a.groupWin={}
-a.groupLose={}
-a.groupWinMap={}
-a.groupLoseMap={}
-a:resetState()
-end
-sendNotification(g.noteConst.SOLO_STATUS_BATTLE_CHANGE)
-a:addTimer()
-end
-_B(_M,"_removeTimer",2561)
-function getLessTime(a)
-local b=tonumber(a.round)or 0
-local c=(a.statusTimeMap and a.statusTimeMap[b+1])or(a.existTb and a.existTb[2])or 0
-return c-g.timeManager:getServerTime()
-end
-function getPromotionHistory(a,b,c)
-g.network:sendMsg("lordwar.getPromotionHistory",function(b,d)a:onGetPromotionHistory(b,d,c)end,{b})
-end
-function onGetPromotionHistory(a,b,c,d)
-if b=="merged"then
-a.merged=true
-local e={}
-e.groupHistoryWin={}
-e.groupHistoryLose={}
-e.groupWin={}
-e.groupLose={}
-a.groupHistoryMap[c[1]]=e
-else
-a.groupHistoryMap[c[1]]=a:_initHistoryGroup(b)
-end
-if d then
-d()
-end
-end
-function _initHistoryGroup(a,b)
-local c={}
-c.loseLord=b["loseLord"]
-c.winLord=b["winLord"]
-local d={}
-local e={}
-local f={}
-local g={}
-for h,i in ipairs(c.winLord)do
-local j=SoloUserItem:new()
-j:setData(i,h,SoloConst.WIN)
-d[h]=j
-if j.serverId and j.serverId>0 then
-f[j.serverId..j.pid]=j
-end
-end
-for k,l in ipairs(c.loseLord)do
-local m=SoloUserItem:new()
-m:setData(l,k,SoloConst.LOSE)
-e[k]=m
-if m.serverId and m.serverId>0 then
-g[m.serverId..m.pid]=m
-end
-end
-c.groupHistoryWin=d
-c.groupHistoryLose=e
-c.groupWin=f
-c.groupLose=g
-return c
-end
-function checkMeIsInTeam(a,b)
-local c=g.mainData.userdata.server_id
-local d=g.mainData.userdata.pid
-local e=c..d
-if a.groupWinMap and a.groupWinMap[e]then
-local f=a.groupWinMap[e]
-if f and f["rank"]<=b then
-return true
-end
-end
-if a.groupLoseMap and a.groupLoseMap[e]then
-local h=a.groupLoseMap[e]
-if h and h["rank"]<=b then
-return true
-end
-end
-end
-function getStepByRound(a,b)
-if b==SoloConst.SOLO_STATUS_3 or b==SoloConst.SOLO_STATUS_9 then
-return 32
-elseif b==SoloConst.SOLO_STATUS_4 or b==SoloConst.SOLO_STATUS_10 then
-return 16
-elseif b==SoloConst.SOLO_STATUS_5 or b==SoloConst.SOLO_STATUS_11 then
-return 8
-elseif b==SoloConst.SOLO_STATUS_6 or b==SoloConst.SOLO_STATUS_12 then
-return 4
-elseif b==SoloConst.SOLO_STATUS_7 or b==SoloConst.SOLO_STATUS_13 then
-return 2
-elseif b==SoloConst.SOLO_STATUS_8 or b==SoloConst.SOLO_STATUS_14 then
-return 1
-end
-end
-function checkCanOpenAds(a)
-local b=a._config["advertisement_openLv"]
-if g.mainData.userdata.level<b then
-return
-end
-if g.mainData.worldSoloData:getTeamId()<=0 then
-return
-end
-local c=a.round
-if a.status<SoloConst.FIGHTEND then
-c=c-1
-end
-local d=g.mainData.worldSoloData:getAdInfoByRound(c)
-if a.winLord and#a.winLord>0 then
-return not d
-elseif a.loseLord and#a.loseLord>0 then
-return not d
-end
-end
-function regPushRankBack(a)
-g.network:regPushCallback(a:pushRankMethodName(),function(b,c)a:onPushRank(b,c)end,{})
-end
-function onPushRank(a,b,c)
-if not(#a.groupWin>0 and#a.groupLose>0)then return end
-for d,e in pairs(b)do
-if d=="winLord"then
-for f,h in ipairs(e)do
-a.groupWinMap[h.server_id..h.pid]["rank"]=h.rank
-local i={}
-local j=h["winRate"]or{}
-for k,l in pairs(j)do
-i[tonumber(k)]=l
-end
-a.groupWinMap[h.server_id..h.pid]["winRate"]=i
-end
-elseif d=="loseLord"then
-for m,n in ipairs(e)do
-a.groupLoseMap[n.server_id..n.pid]["rank"]=n.rank
-local o={}
-local p=n["winRate"]or{}
-for q,r in pairs(p)do
-o[tonumber(q)]=r
-end
-a.groupLoseMap[n.server_id..n.pid]["winRate"]=o
-end
-end
-end
-sendNotification(g.noteConst.SOLO_RANK_PUSH)
-end
-function pushRankMethodName(a)return g.netConst.CS_LORDWAR_UPDATERANK end end)
+end function cruHasSupportSign(self)return self:isInSupportTime()and not self:isHasSupportByState(nil,self.curGrade or 1)
+end function contestIsOpen(self)if g.timeManager:getServerTime()<1629684000 then return false end if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_133,false)then
+return false end if not self._isok then return false end local startTime=g.databaseManager.worldChampionConfigReader:getDbByKey("first_startTime")
+startTime=g.timeUtil:getSecondByString2(startTime)if g.timeManager:getServerTime()<startTime then return false
+end return true end function getGameStartTimeAndNextTime(self)local date=g.timeUtil:getDateByTime(g.timeManager:getServerTime())
+local startTime=string.format("%08d",g.databaseManager.worldChampionConfigReader:getDbByKey("startTime"))
+local day=tonumber(string.sub(startTime,1,2))local hour=tonumber(string.sub(startTime,3,4))local min=tonumber(string.sub(startTime,5,6))
+local sec=tonumber(string.sub(startTime,7,8))local time1=g.timeUtil:getTimeByDate({year=date.year,month=date.month,day=day,hour=hour,min=min,sec=sec})
+local time2=g.timeUtil:getTimeByDate({year=date.year,month=date.month+1,day=day,hour=hour,min=min,sec=sec})
+return time1,time2 end function resetPromotionHeroData(self,ret,grade)self._heroPromotionData=self._heroPromotionData or{}
+if not self._heroPromotionData[grade]then self._heroPromotionData[grade]={}for i=1,self.WorldChampionConst.CONTEST_TOTAL_NUM do
+self._heroPromotionData[grade][i]=self.WorldChampionPromotionHeroDto:new()end end if ret==nil then return end
+for k,info in pairs(ret.playerLists or{})do local state=(self._isTM and 9 or 8)-tonumber(k)local stateIsFinish=self._contestStateMap[state]:isFinish()
+for key,v in pairs(info.playerLists or{})do local herodto=self._heroPromotionData[grade][tonumber(key)]
+herodto:setPromotionData(v,state,stateIsFinish and true or false)end end end
+function getPromotionHeroData(self,grade)return self._heroPromotionData[grade]end
+function getSupportHerosBySatate(self,state,grade)self._heroSupportData={}for _,v in pairs(self._heroPromotionData[grade])do
+if v:isEnterState(state)then table.insert(self._heroSupportData,v)end end table.sort(self._heroSupportData,function(a,b)return a.power>b.power end)
+return self._heroSupportData end
+function getMySupportDataByState(self,state,grade)local tb={}if type(self._supportMap)~="table"or not self._supportMap[state]then return tb end
+for k,pos in pairs(self._supportMap[state])do if k==tostring(grade)then table.insert(tb,self._heroPromotionData[grade][pos])
+end end table.sort(tb,function(a,b)return a.power>b.power end)return tb end
+function supportSuccess(self,state,pos,grade)grade=tostring(grade)self._supportMap=self._supportMap or{}
+self._supportMap[state]=self._supportMap[state]or{}self._supportMap[state][grade]=pos end
+function isHasSupportByStatePos(self,state,pos,grade)grade=tostring(grade)return type(self._supportMap)=="table"and self._supportMap[state]~=nil and self._supportMap[state][grade]~=nil
+end function isHasSupportByState(self,state,grade)state=state or self.WorldChampionConst.CONTEST_TIME_STATE_GET1
+grade=tostring(grade)return type(self._supportMap)=="table"and self._supportMap[state]~=nil and self._supportMap[state][grade]~=nil
+end function getMyHeroDtoOfPromotion(self,grade)if self._heroPromotionData[grade]then for _,v in pairs(self._heroPromotionData[grade])do
+if v:isMe()then return v end end end end
+function isEnterState(self,state,grade)if state==self.WorldChampionConst.CONTEST_TIME_STATE_GET32 then
+return self.myPos~=-1 end if self:_isPromotionStateVal(state)and self._heroPromotionData then for _,v in pairs(self._heroPromotionData[grade])do
+if v:isMe()then return v:isEnterState(state)end end end return false end
+function updataPowerSuccess(self,ret)self.updatePowerTime=g.timeManager:getServerTime()end
+function canCheer(self)if self:isInSupportTime()then for i=1,6 do if not self:isHasSupportByState(nil,i)then
+return true end end end return false end
+function canChallenge(self)if not self:contestIsOpen()then return false end if self.cruStateDto and self.cruStateDto.state then
+return self.cruStateDto.state==self.WorldChampionConst.CONTEST_TIME_STATE_GET32 end return false end
+end end,true)
+_R("game/gamedata/WorldMainBattleData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)SoloUserItem=require("game.modules.worldSolo.item.SoloUserItem")
+SoloConst=require("game.consts.SoloConst")groupWin=nil groupLose=nil groupWinMap=nil groupLoseMap=nil
+groupHistoryMap=nil merged=nil
+function ctor(self,...)super.ctor(self,...)self.groupWin={}self.groupLose={}self.groupWinMap={}self.groupLoseMap={}
+self.groupHistoryMap={}self.statusTimeMap={}self.existTb={}self.round=0 self.winSubround=0 self.loseSubround=0
+self.status=0 end function getOpenSwitchEnums(self)return{}end
+function methodName(self)return g.netConst.CS_LORDWAR_GETPROMOTIONINFO end
+function toString(self)return"WorldMainBattleData"end
+function parseData(self,data)if type(data)~="table"then return end self._config=g.databaseManager.soloConfigReader:getConfig()
+self.round=tonumber(data["round"])or 0 self.winSubround=tonumber(data["winSubround"])or 0 self.loseSubround=tonumber(data["loseSubround"])or 0
+self.status=tonumber(data["status"])or 0 self.loseLord=type(data["loseLord"])=="table"and data["loseLord"]or nil
+self.winLord=type(data["winLord"])=="table"and data["winLord"]or nil self:_initGroup()self.statusTimeMap=g.databaseManager.soloConfigReader:getStatusTimeMap()
+self.existTb=g.databaseManager.soloConfigReader:getExistTb()self:addTimer()if self._isReg==nil then self:regPushRankBack()
+self._isReg=true end if g.mainData.worldSoloData.status then g.mainData.worldSoloData:setRound(self.round)
+g.mainData.worldSoloData.status=self.status g.mainData.worldSoloData.subRound=self.winSubround g.mainData.worldSoloData:updateRedState()
+end end function _initGroup(self)if self.winLord then for index,win_data in ipairs(self.winLord)do local soloUserItem=SoloUserItem:new()
+soloUserItem:setData(win_data,index,SoloConst.WIN)self.groupWin[index]=soloUserItem self.groupWinMap[soloUserItem.serverId..soloUserItem.pid]=soloUserItem
+end end if self.loseLord then for index,lose_data in ipairs(self.loseLord)do local soloUserItem=SoloUserItem:new()
+soloUserItem:setData(lose_data,index,SoloConst.LOSE)self.groupLose[index]=soloUserItem self.groupLoseMap[soloUserItem.serverId..soloUserItem.pid]=soloUserItem
+end end end function addTimer(self)local round=tonumber(self.round)or 0 if round>0 and round<SoloConst.SOLO_STATUS_15 then
+self:_removeTimer()if self:getLessTime()>0 then self._cd_timer=g.timerManager:addTimer(self:getLessTime(),nil,
+function()self:_timeFinished()end,1,nil,nil,0)end end end
+function _timeFinished(self)self.round=self.round+1 if self.round>15 then self.round=0 end self.winSubround=0
+self.loseSubround=0 self.status=10 if self.round==9 then self.groupWin={}self.groupLose={}self.groupWinMap={}
+self.groupLoseMap={}self:resetState()end sendNotification(g.noteConst.SOLO_STATUS_BATTLE_CHANGE)self:addTimer()
+end function _removeTimer(self)if self._cd_timer then g.timerManager:removeTimer(self._cd_timer)self._cd_timer=nil
+end end function getLessTime(self)local round=tonumber(self.round)or 0 local targetTime=(self.statusTimeMap and self.statusTimeMap[round+1])or(self.existTb and self.existTb[2])or 0
+return targetTime-g.timeManager:getServerTime()end
+function getPromotionHistory(self,round,callBack)g.network:sendMsg("lordwar.getPromotionHistory",function(ret,args)self:onGetPromotionHistory(ret,args,callBack)end,{round})
+end function onGetPromotionHistory(self,ret,args,callBack)if ret=="merged"then self.merged=true local _data={}
+_data.groupHistoryWin={}_data.groupHistoryLose={}_data.groupWin={}_data.groupLose={}self.groupHistoryMap[args[1]]=_data
+else self.groupHistoryMap[args[1]]=self:_initHistoryGroup(ret)end if callBack then callBack()end end
+function _initHistoryGroup(self,data)local _data={}_data.loseLord=data["loseLord"]_data.winLord=data["winLord"]
+local groupHistoryWin={}local groupHistoryLose={}local groupWin={}local groupLose={}for index,win_data in ipairs(_data.winLord)do
+local soloUserItem=SoloUserItem:new()soloUserItem:setData(win_data,index,SoloConst.WIN)groupHistoryWin[index]=soloUserItem
+if soloUserItem.serverId and soloUserItem.serverId>0 then groupWin[soloUserItem.serverId..soloUserItem.pid]=soloUserItem
+end end for index,lose_data in ipairs(_data.loseLord)do local soloUserItem=SoloUserItem:new()soloUserItem:setData(lose_data,index,SoloConst.LOSE)
+groupHistoryLose[index]=soloUserItem if soloUserItem.serverId and soloUserItem.serverId>0 then groupLose[soloUserItem.serverId..soloUserItem.pid]=soloUserItem
+end end _data.groupHistoryWin=groupHistoryWin _data.groupHistoryLose=groupHistoryLose _data.groupWin=groupWin
+_data.groupLose=groupLose return _data end
+function checkMeIsInTeam(self,rank)local my_server_id=g.mainData.userdata.server_id local my_pid=g.mainData.userdata.pid
+local key=my_server_id..my_pid if self.groupWinMap and self.groupWinMap[key]then local soloUserItem=self.groupWinMap[key]
+if soloUserItem and soloUserItem["rank"]<=rank then return true end end if self.groupLoseMap and self.groupLoseMap[key]then
+local soloUserItem=self.groupLoseMap[key]if soloUserItem and soloUserItem["rank"]<=rank then return true
+end end end function getStepByRound(self,round)if round==SoloConst.SOLO_STATUS_3 or round==SoloConst.SOLO_STATUS_9 then
+return 32 elseif round==SoloConst.SOLO_STATUS_4 or round==SoloConst.SOLO_STATUS_10 then return 16 elseif round==SoloConst.SOLO_STATUS_5 or round==SoloConst.SOLO_STATUS_11 then
+return 8 elseif round==SoloConst.SOLO_STATUS_6 or round==SoloConst.SOLO_STATUS_12 then return 4 elseif round==SoloConst.SOLO_STATUS_7 or round==SoloConst.SOLO_STATUS_13 then
+return 2 elseif round==SoloConst.SOLO_STATUS_8 or round==SoloConst.SOLO_STATUS_14 then return 1 end end
+function checkCanOpenAds(self)local cfg=self._config or(g.databaseManager and g.databaseManager.soloConfigReader and g.databaseManager.soloConfigReader:getConfig())
+if type(cfg)~="table"then return end local open_level=tonumber(cfg["advertisement_openLv"])if not open_level or(tonumber(g.mainData.userdata and g.mainData.userdata.level)or 0)<open_level then
+return end if g.mainData.worldSoloData:getTeamId()<=0 then return end local show_round=self.round if self.status<SoloConst.FIGHTEND then
+show_round=show_round-1 end local is_open=g.mainData.worldSoloData:getAdInfoByRound(show_round)if self.winLord and#self.winLord>0 then
+return not is_open elseif self.loseLord and#self.loseLord>0 then return not is_open end end
+function regPushRankBack(self)g.network:regPushCallback(self:pushRankMethodName(),function(ret,args)self:onPushRank(ret,args)end,{})
+end function onPushRank(self,ret,args)if not(#self.groupWin>0 and#self.groupLose>0)then return end for key,data in pairs(ret)do
+if key=="winLord"then for index,info in ipairs(data)do self.groupWinMap[info.server_id..info.pid]["rank"]=info.rank
+local rate={}local winRate=info["winRate"]or{}for k,v in pairs(winRate)do rate[tonumber(k)]=v end self.groupWinMap[info.server_id..info.pid]["winRate"]=rate
+end elseif key=="loseLord"then for index,info in ipairs(data)do self.groupLoseMap[info.server_id..info.pid]["rank"]=info.rank
+local rate={}local winRate=info["winRate"]or{}for k,v in pairs(winRate)do rate[tonumber(k)]=v end self.groupLoseMap[info.server_id..info.pid]["winRate"]=rate
+end end end sendNotification(g.noteConst.SOLO_RANK_PUSH)end
+function pushRankMethodName(self)return g.netConst.CS_LORDWAR_UPDATERANK end
+end end,true)
 _R("game/gamedata/WorldSoloData",function(...) module(...,seeall("game.gamedata.base.BaseCrossTournamentData"),_PS)
 SoloConst=_RC"SoloConst"
 _csMethodConst="CS_LORDWAR_GETLORDINFO"
@@ -11009,237 +10189,79 @@ c:clearState()
 end
 end
 end end)
-_R("game/gamedata/base/BaseContestData",function(...) module(...,_SC"BindableData",_PS)
-_begainTime=nil
-_contestStateMap=nil
-cruStateDto=nil
-_herosMap=nil
-myPos=nil
-sess=nil
-power=nil
-updatePowerTime=nil
-_supportMap=nil
-_get32RecordData=nil
-_fight32Time=nil
-_heroPromotionData=nil
-_heroSupportData=nil
-_B(_M,"_db",2140,"_netConst",2142,"_noteConst",2143,"_getConst",541)
-function _getStateDtoClass(a)return a[a._stateDtoField]end
-function _getHeroDtoClass(a)return a[a._heroDtoField]end
-function _getPromotionDtoClass(a)return a[a._promotionDtoField]end
-function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_133}end
-_B(_M,"ctor",223)
-function _initContestState(a,b)
-a._contestStateMap=a._contestStateMap or{}
-local c={begainTime=b}
-local d=a:_getConst()
-local e=a:_getStateDtoClass()
-for f,g in pairs(d.CONTEST_TIME_GETSTATES)do
-local h=a._contestStateMap[g]
-if not h then
-h=e:new()
-a._contestStateMap[g]=h
+_R("game/gamedata/base/BaseContestData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)_begainTime=nil _contestStateMap=nil cruStateDto=nil
+_herosMap=nil myPos=nil sess=nil power=nil updatePowerTime=nil _supportMap=nil _get32RecordData=nil
+_fight32Time=nil _heroPromotionData=nil _heroSupportData=nil
+function _db(self)return self._isTM and(g.databaseManager_TM or g.databaseManager)or g.databaseManager
+end function _netConst(self)return self._isTM and(g.netConst_TM or g.netConst)or g.netConst end
+function _noteConst(self)return self._isTM and(g.noteConst_TM or g.noteConst)or g.noteConst end
+function _getConst(self)return self[self._constField]end
+function _getStateDtoClass(self)return self[self._stateDtoField]end
+function _getHeroDtoClass(self)return self[self._heroDtoField]end
+function _getPromotionDtoClass(self)return self[self._promotionDtoField]end
+function getOpenSwitchEnums(self)return{g.openSwitchConst.NODE_133}end
+function ctor(self)super.ctor(self)self._supportMap=self._supportMap or{}end
+function _initContestState(self,begianTime)self._contestStateMap=self._contestStateMap or{}local arsg={begainTime=begianTime}
+local constTbl=self:_getConst()local stateCls=self:_getStateDtoClass()for _,v in pairs(constTbl.CONTEST_TIME_GETSTATES)do
+local dto=self._contestStateMap[v]if not dto then dto=stateCls:new()self._contestStateMap[v]=dto end arsg.state=v
+dto:setData(arsg)end end function _resolveCurrentStateDto(self,rawData)self.cruStateDto=nil for _,v in pairs(self._contestStateMap)do
+v:printString()if v:isInStateTime()then self.cruStateDto=v break end end if not self.cruStateDto then
+LuaAssert(rawData,"擂台赛开始时间有误")return false end return true end
+function _addTrigerTimer(self)if self._trigerTimer then return end local leastTime,timeState=self.cruStateDto:getLeastTime()
+if leastTime==nil then self:csGetInfo()else self._leastTime=leastTime+(self._isTM and 0 or 5)self._timeState=timeState
+local perSecCb=function()self._leastTime=self._leastTime-1 end local endCB=function()self:_trigerTimerEndCb()end
+self._trigerTimer=g.timerManager:addTimer(1,perSecCb,endCB,self._leastTime,nil,nil,0)end end
+function _isPromotionStateVal(self,st)local c=self:_getConst()return(c.CONTEST_TIME_STATE_GET32_1~=nil and st==c.CONTEST_TIME_STATE_GET32_1)
+or st==c.CONTEST_TIME_STATE_GET16 or st==c.CONTEST_TIME_STATE_GET8 or st==c.CONTEST_TIME_STATE_GET4 or st==c.CONTEST_TIME_STATE_GET2
+or st==c.CONTEST_TIME_STATE_GET1 end
+function _trigerTimerEndCb(self)self:_removeTrigerTimer()local c=self:_getConst()if self._timeState==c.CONTEST_STATE_TIME1 then
+Logger.showTrace("=====预开始时间阶段结束")self:_addTrigerTimer()self:sendNoteToRoyalCity()elseif self._timeState==c.CONTEST_STATE_TIME2 then
+if self.cruStateDto.state==c.CONTEST_TIME_STATE_GET32 then Logger.showTrace("=====海选赛结束")self:_addTrigerTimer()
+sendNotification(self:_noteConst().NOTE_CONTEST_FINISH)self:sendNoteToRoyalCity()elseif self.cruStateDto.state==c.CONTEST_TIME_STATE_END then
+if self.cruStateDto:isDeLayFinish()then self:_addTrigerTimer()self:sendNoteToRoyalCity()else self:_toNextSate()
+end else Logger.showTrace("=====晋级赛结束")self:_csPromotionInfo(function()if self.cruStateDto:isDeLayFinish()then
+self:_addTrigerTimer()sendNotification(self:_getPromotionFinishNote())self:sendNoteToRoyalCity()else self:_toNextSate()
+end end)end elseif self._timeState==c.CONTEST_STATE_TIME3 then self:_toNextSate()end end
+function _toNextSate(self)local nextState=self.cruStateDto.linkNextState local c=self:_getConst()if nextState==c.CONTEST_TIME_STATE_GET32 then
+self:_cleanData()self:csGetInfo(function()sendNotification(self:_getDelayFinishNote())self:sendNoteToRoyalCity()
+end)else self.cruStateDto=self._contestStateMap[nextState]self:_addTrigerTimer()sendNotification(self:_getDelayFinishNote())
+self:sendNoteToRoyalCity()end end
+function _cleanData(self)self._heroPromotionData=nil self._herosMap=nil self._heroSupportData=nil end
+function _removeTrigerTimer(self)if self._trigerTimer then g.timerManager:removeTimer(self._trigerTimer)
+self._trigerTimer=nil end end
+function csGetInfo(self,endCallback)if self._csGetInfoTag then return end self._csGetInfoTag=true g.network:sendMsg(self:methodName(),function(ret,args)
+self:parseData(ret)if endCallback then endCallback()end self._csGetInfoTag=false end,{})end
+function getCruStateDto(self)return self.cruStateDto end
+function isPromotioning(self)if self.cruStateDto~=nil and self:_isPromotionStateVal(self.cruStateDto.state)then
+return self.cruStateDto:isPromoting()end return false end
+function getTimerDesc(self)if self.cruStateDto==nil then return self._leastTime,nil end local itemdata=self.cruStateDto:getStateTimeDataByState(self._timeState)
+return self._leastTime,itemdata end
+function getTimeState(self)return self._timeState end
+function chllenge32Success(self,pos,challenge_time)if self.myPos==-1 then self.myPos=pos end self._fight32Time=challenge_time or self._fight32Time
+end function getMyPos(self)return self.myPos end
+function getFight32Time(self)return self._fight32Time end
+function setHeroData(self,ret)self._herosMap=self._herosMap or{}local heroCls=self:_getHeroDtoClass()
+local st32=self:_getConst().CONTEST_TIME_STATE_GET32 for index,v in pairs(ret)do local pos=tonumber(index)
+if not self._herosMap[pos]then self._herosMap[pos]=heroCls:new()end self._herosMap[pos]:setData(v,pos,st32)
+end end function getHeroData(self)return self._herosMap end
+function getMyHeroDto(self)if self._herosMap and self._herosMap[self.myPos]then return self._herosMap[self.myPos]
+end end function setGet32RecordData(self,ret)self._get32RecordData={}local heroCls=self:_getHeroDtoClass()
+for _,v in pairs(ret)do local dto=heroCls:new()dto:setDataForRecord(v)table.insert(self._get32RecordData,dto)
+end end function get32RecordData(self)return self._get32RecordData end
+function isCanSupport(self,state)local dto=self._contestStateMap[state]if not dto then return true end
+return dto:isCanSupport()end function cruIsCanSupportState(self)if self.cruStateDto==nil then return false end
+local tb=self:_getConst().CONTEST_CAN_ZHUWEI for _,v in pairs(tb)do if v==self.cruStateDto.state then
+return true end end return false end
+function isInSupportTime(self)if not self:contestIsOpen()or self.cruStateDto==nil then return false end
+if self:cruIsCanSupportState()and self:isCanSupport(self.cruStateDto.state)then return true end return false
+end function isInGoingTime(self)if not self:contestIsOpen()or self.cruStateDto==nil then return false end
+return self.cruStateDto.state~=self:_getConst().CONTEST_TIME_STATE_END end
+function checkRedPoint(self)if not self:contestIsOpen()then return false end local lastOpenTime=g.mainData.configData:getConfig(self._openConfigKey)
+if not lastOpenTime then return true end if g.timeUtil:checkTimeIsToday(lastOpenTime)then return false
+end return true end function sendNoteToRoyalCity(self)sendNotification(g.noteConst.NOTE_ROYAL_BUILDS_STAGE_CHANGE)
 end
-c.state=g
-h:setData(c)
-end
-end
-function _resolveCurrentStateDto(a,b)
-a.cruStateDto=nil
-for c,d in pairs(a._contestStateMap)do
-d:printString()
-if d:isInStateTime()then
-a.cruStateDto=d
-break
-end
-end
-if not a.cruStateDto then
-LuaAssert(b,"擂台赛开始时间有误")
-return false
-end
-return true
-end
-function _addTrigerTimer(a)
-if a._trigerTimer then return end
-local b,c=a.cruStateDto:getLeastTime()
-if b==nil then
-a:csGetInfo()
-else
-a._leastTime=b+(a._isTM and 0 or 5)
-a._timeState=c
-local d=function()a._leastTime=a._leastTime-1 end
-local e=function()a:_trigerTimerEndCb()end
-a._trigerTimer=g.timerManager:addTimer(1,d,e,a._leastTime,nil,nil,0)
-end
-end
-function _isPromotionStateVal(a,b)
-local c=a:_getConst()
-return(c.CONTEST_TIME_STATE_GET32_1~=nil and b==c.CONTEST_TIME_STATE_GET32_1)
-or b==c.CONTEST_TIME_STATE_GET16
-or b==c.CONTEST_TIME_STATE_GET8
-or b==c.CONTEST_TIME_STATE_GET4
-or b==c.CONTEST_TIME_STATE_GET2
-or b==c.CONTEST_TIME_STATE_GET1
-end
-function _trigerTimerEndCb(a)
-a:_removeTrigerTimer()
-local b=a:_getConst()
-if a._timeState==b.CONTEST_STATE_TIME1 then
-Logger.showTrace("=====预开始时间阶段结束")
-a:_addTrigerTimer()
-a:sendNoteToRoyalCity()
-elseif a._timeState==b.CONTEST_STATE_TIME2 then
-if a.cruStateDto.state==b.CONTEST_TIME_STATE_GET32 then
-Logger.showTrace("=====海选赛结束")
-a:_addTrigerTimer()
-sendNotification(a:_noteConst().NOTE_CONTEST_FINISH)
-a:sendNoteToRoyalCity()
-elseif a.cruStateDto.state==b.CONTEST_TIME_STATE_END then
-if a.cruStateDto:isDeLayFinish()then
-a:_addTrigerTimer()
-a:sendNoteToRoyalCity()
-else
-a:_toNextSate()
-end
-else
-Logger.showTrace("=====晋级赛结束")
-a:_csPromotionInfo(function()
-if a.cruStateDto:isDeLayFinish()then
-a:_addTrigerTimer()
-sendNotification(a:_getPromotionFinishNote())
-a:sendNoteToRoyalCity()
-else
-a:_toNextSate()
-end
-end)
-end
-elseif a._timeState==b.CONTEST_STATE_TIME3 then
-a:_toNextSate()
-end
-end
-function _toNextSate(a)
-local b=a.cruStateDto.linkNextState
-local c=a:_getConst()
-if b==c.CONTEST_TIME_STATE_GET32 then
-a:_cleanData()
-a:csGetInfo(function()
-sendNotification(a:_getDelayFinishNote())
-a:sendNoteToRoyalCity()
-end)
-else
-a.cruStateDto=a._contestStateMap[b]
-a:_addTrigerTimer()
-sendNotification(a:_getDelayFinishNote())
-a:sendNoteToRoyalCity()
-end
-end
-function _cleanData(a)
-a._heroPromotionData=nil
-a._herosMap=nil
-a._heroSupportData=nil
-end
-function _removeTrigerTimer(a)
-if a._trigerTimer then
-g.timerManager:removeTimer(a._trigerTimer)
-a._trigerTimer=nil
-end
-end
-function csGetInfo(a,b)
-if a._csGetInfoTag then return end
-a._csGetInfoTag=true
-g.network:sendMsg(a:methodName(),function(c,d)
-a:parseData(c)
-if b then b()end
-a._csGetInfoTag=false
-end,{})
-end
-function getCruStateDto(a)return a.cruStateDto end
-function isPromotioning(a)
-if a:_isPromotionStateVal(a.cruStateDto.state)then
-return a.cruStateDto:isPromoting()
-end
-return false
-end
-function getTimerDesc(a)
-local b=a.cruStateDto:getStateTimeDataByState(a._timeState)
-return a._leastTime,b
-end
-function getTimeState(a)return a._timeState end
-function chllenge32Success(a,b,c)
-if a.myPos==-1 then
-a.myPos=b
-end
-a._fight32Time=c or a._fight32Time
-end
-function getMyPos(a)return a.myPos end
-function getFight32Time(a)return a._fight32Time end
-function setHeroData(a,b)
-a._herosMap=a._herosMap or{}
-local c=a:_getHeroDtoClass()
-local d=a:_getConst().CONTEST_TIME_STATE_GET32
-for e,f in pairs(b)do
-local g=tonumber(e)
-if not a._herosMap[g]then
-a._herosMap[g]=c:new()
-end
-a._herosMap[g]:setData(f,g,d)
-end
-end
-function getHeroData(a)return a._herosMap end
-function getMyHeroDto(a)
-if a._herosMap and a._herosMap[a.myPos]then
-return a._herosMap[a.myPos]
-end
-end
-function setGet32RecordData(a,b)
-a._get32RecordData={}
-local c=a:_getHeroDtoClass()
-for d,e in pairs(b)do
-local f=c:new()
-f:setDataForRecord(e)
-table.insert(a._get32RecordData,f)
-end
-end
-function get32RecordData(a)return a._get32RecordData end
-function isCanSupport(a,b)
-local c=a._contestStateMap[b]
-if not c then return true end
-return c:isCanSupport()
-end
-function cruIsCanSupportState(a)
-local b=a:_getConst().CONTEST_CAN_ZHUWEI
-for c,d in pairs(b)do
-if d==a.cruStateDto.state then
-return true
-end
-end
-return false
-end
-function isInSupportTime(a)
-if not a:contestIsOpen()then
-return false
-end
-if a:cruIsCanSupportState()and a:isCanSupport(a.cruStateDto.state)then
-return true
-end
-return false
-end
-function isInGoingTime(a)
-if not a:contestIsOpen()then
-return false
-end
-return a.cruStateDto.state~=a:_getConst().CONTEST_TIME_STATE_END
-end
-function checkRedPoint(a)
-if not a:contestIsOpen()then return false end
-local b=g.mainData.configData:getConfig(a._openConfigKey)
-if not b then return true end
-if g.timeUtil:checkTimeIsToday(b)then
-return false
-end
-return true
-end
-function sendNoteToRoyalCity(a)sendNotification(g.noteConst.NOTE_ROYAL_BUILDS_STAGE_CHANGE)end end)
+end end,true)
 _R("game/gamedata/base/BaseCrossTournamentData",function(...) module(...,_SC"BindableData",_PS)
 statusTimeMap={}
 existTb={}

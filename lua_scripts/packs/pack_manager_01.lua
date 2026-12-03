@@ -1246,498 +1246,369 @@ g.mainData_TM.ployData:checkRedPoint()
 g.mainData_TM.collectionData:checkRedPoint()
 g.mainData_TM.greatSealData:checkRedPoint(true)
 end end)
-_R("game/game_TM/manager_TM/ModuleManagerProxy",function()return function(...) module(...,seeall("lib.Class"),_PS)local TMContext=require("core.TMContext")_ins=nil
-_B(_M,"ins",951)
-function ctor(a)
-a.moduleManager=g.moduleManager
-a._moduleMap={}
-a._conflicMap={}
-a:_initTMConfig()
-end
-function _initTMConfig(a)
-local b=a._moduleMap
-b[g.sceneNameConst_TM.mainScene]={openMode=a.moduleManager.openScene,isNotShowSwitchLoading=true}
-b[g.sceneNameConst_TM.formationScene]={openMode=a.moduleManager.openScene,isNotShowSwitchLoading=true}
-b[g.sceneNameConst_TM.formationSceneOther]={openMode=a.moduleManager.openScene,isNotShowSwitchLoading=true}
-b[g.panelNameConst_TM.userInfoPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.userChangeNamePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.selectHeroPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.traderShopPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.traderShopBuyTipsPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.treasureBoxPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.campaignPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.tmArenaPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.tmArenaExitPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.tmArenaChallengePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.tmArenaPracticePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.tmArenaRankPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.worldChampionGetMainPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.worldChampionFightBasePanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.worldChampionGet32Panel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.worldChampionEndPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.worldChampionEndPanel_Show]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.worldChampionHuiGuPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.worldChampionZhuWeiPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.worldChampionZhanjiPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.worldChampionPreRewardTMViewPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.worldChampionZhuWeiPreRewardPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.worldChampionPreViewFashionPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.worldChampionPreViewFashionBeforePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.worldChampionPlayerInfoPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.contestReportPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.astrolabePanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.astrolabeHelpPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.astrolabeAllStarLightenPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.astrolabeOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.astrolabeHeroAdvanceOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.playerTitlePanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.playerTitleGetPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.playerTitleFilterPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroTitleGetPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroTitleFilterPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroTitleInfoPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.userInfoPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.bagWareHousePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.bagAwakePanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.bagItemPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.bagArmPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.bagTreasurePanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.bagSoulPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.bagSoulFragmentSweepPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.bagSoulFragmentSweepConfirmPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.bagItemChoosePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.bagItemBatchUsePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.bagArmTipPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.bagAwakeTipPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroFragmentTips]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.heroInfoTips]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.armInfoPopPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.itemInfoPopPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.awakePopPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.bagFragmentSellPanel]={openMode=a.moduleManager.openPanel,switchNode=g.openSwitchConst.NODE_32}
-b[g.panelNameConst_TM.bagSellChoosePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.bagSellChoosePanel2]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.bagFullTip]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.itemChooseTips]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.itemChooseTips2]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.itemPreviewTips]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.bagFragmentCompose]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.bagSpiritPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.spiritPopPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true,switchNode=g.openSwitchConst.NODE_68}
-b[g.panelNameConst_TM.bagPetPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.petInfoTips]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.petFragmentTips]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.godAnimalPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.godAnimalFragmentPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.bagGodPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.godPopPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.godFragmentPopPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.bagGodAnimalPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.bagHeroLegendPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.bagBrochurePanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.brochureExtMainPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.brochureFragmentTips]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.brochureInfoTips]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.brochureMaterialPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.brochureQuickStrengthPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.brochureAdvanceOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.brochureStrengthOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.brochureColorGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.brochureColorGoldAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.brochureColorGoldGiftPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.brochureColorGoldGiftDetailPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.brochureColorGoldRoutePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.brochureColorGoldNewArmPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.brochureTrayGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.brochureTrayGoldAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.brochureTrayGoldGiftPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.brochureTrayGoldGiftDetailPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.brochureTrayGoldRoutePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.brochureTrayGoldNewArmPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.brochureTrayGoldChangeRoutePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.brochureGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.brochureDarkGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.brochureGoldShowPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.brochureGoldAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.brochureGoldOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.brochureDarkGoldAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.godAnimalBookAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroDressBookAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroDressBookGiftPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.petBookPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.petBookAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.petBookStarUpPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.petBookStarPreviewPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.petBookStarUpSuccessPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.petBookUnlockGiftPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.petBookResetPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.petGoldPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.petGoldAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.godArmBookAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.godArmBookStarUpPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.godArmBookStarPreviewPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.godArmBookStarUpSuccessPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.godArmBookUnlockGiftPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.godArmBookResetPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.spiritBookPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.spiritBookAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.spiritBookStarUpPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.spiritBookStarPreviewPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.spiritBookStarUpSuccessPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.spiritBookUnlockGiftPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.spiritBookResetPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.bagGuidePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.collectionAttrDetailPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.collectionMainPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.collectionMainOtherPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.collectionFashionPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.collectionGodAnimalPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.collectionGodArmPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.collectionFashionExPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.collectionHalidomPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.collectionDetailPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.collectionDetail2]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.collectionPierrePanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.collectionPloyPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.formationHeroDetail]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.formationDetailViewEquipPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.formationDetailViewTrainPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.formationHeroDetailAttr]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.formationHeroChoose]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.formationPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroProgressOk]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.formationOtherHeroDetail]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.formationHeroCareer]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.formationHeroUnion]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroUnionEncouragePanel]={openMode=a.moduleManager.openPanel,switchNode=g.openSwitchConst.NODE_99}
-b[g.panelNameConst_TM.heroUnionOtherEncouragePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroConditionUnionPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroStarAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroEvaluate]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroEvaluateInput]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.godAnimalChoosePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armSelect]={openMode=a.moduleManager.openPanel,switchNode=g.openSwitchConst.NODE_3}
-b[g.panelNameConst_TM.armDetail]={openMode=a.moduleManager.openPanel,switchNode=g.openSwitchConst.NODE_3}
-b[g.panelNameConst_TM.armExtMain]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.armOpenMasterOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.baoWuMaterial]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.baoWuQuickStrengthPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armMaster]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armMasterOk]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.awakeArmAdvance]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.awakeArmAdvanceOk]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armUnlockGiftOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.awakeExchange]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.awakeAdvanceTip]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.godArmMainPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.godArmWashAttrResultPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.godArmUpgradeOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.sceneNameConst_TM.normalFightScene]={openMode=a.moduleManager.openScene,isNotShowSwitchLoading=true,notLeaveBarrage=true}
-b[g.panelNameConst_TM.copySelectPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true,notLeaveBarrage=true}
-b[g.panelNameConst_TM.dailyCopyPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.dailyCopyUnlockPanel]={openMode=a.moduleManager.openPanel}
-b[g.sceneNameConst_TM.copyDailyFightScene]={openMode=a.moduleManager.openScene,isNotShowSwitchLoading=true,notLeaveBarrage=true}
-b[g.panelNameConst_TM.dailyCopySelectPanel]={openMode=a.moduleManager.openPanel,switchNode=g.openSwitchConst.NODE_27}
-b[g.panelNameConst_TM.copyEnterPanel]={openMode=a.moduleManager.openPanel,notLeaveBarrage=true}
-b[g.panelNameConst_TM.copyEndGetStarPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.copyPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true,notLeaveBarrage=true}
-b[g.panelNameConst_TM.copyStarRewardPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.copyChapterFirstInPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.copyChangeSceneEffectPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.copyInfo]={openMode=a.moduleManager.openPanel,isFullScreen=true,notLeaveBarrage=true}
-b[g.panelNameConst_TM.copyEndGetFragmentPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.copyBoxRewardPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.copyPointBoxRewardPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.copySweepPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.copyOneKeySweepPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.copyOneKeySweepConfigPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.copySuccessPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.copyFailPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.copyPassPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.dailyCopySweepPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.copyFresherRewardPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.statisticsPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.copyOneKeyPassPanel]={openMode=a.moduleManager.openPanel}
-b[g.sceneNameConst_TM.dotaScene]={openMode=a.moduleManager.openScene,isNotShowSwitchLoading=true}
-b[g.sceneNameConst_TM.dotaFightScene]={openMode=a.moduleManager.openScene,isNotShowSwitchLoading=true}
-b[g.panelNameConst_TM.dotaElitePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.dotaEliteQuickBuyPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.dotaRegroupTips]={openMode=a.moduleManager.openPanel}
-b[g.sceneNameConst_TM.dotaEliteFightScene]={openMode=a.moduleManager.openScene,isNotShowSwitchLoading=true}
-b[g.panelNameConst_TM.dotaBoxRewardPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.dotaSweepPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.dotaBoxPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.dotaSweepTestPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.dotaEliteFirstRewardPanel]={openMode=a.moduleManager.popupPanel}
-b[g.panelNameConst_TM.dotaEliteSweepChooseNumPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.dotaEliteSweepPanel]={openMode=a.moduleManager.popupPanel}
-b[g.panelNameConst_TM.dotaQuickSweepPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.dotaPurgatoryPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.dotaPurgatoryQuickBuyPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.dotaPurgatorySweepChooseNumPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.dotaPurgatorySweepPanel]={openMode=a.moduleManager.openPanel}
-b[g.sceneNameConst_TM.dotaPurgatoryFightScene]={openMode=a.moduleManager.openScene,isNotShowSwitchLoading=true}
-b[g.panelNameConst_TM.dotaRankPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.towerShopPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.towerShopBuyPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.ranklistPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.shopQuickPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.shopCommonQuickResultPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.buyItemBatchUsePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.shopCommonQuickPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.shopRewardTip]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.shopBuyTip]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.shopRefreshTip]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.shopAutoSellPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.shopLinkPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.buyItemPopupPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.shopQuickConfirmPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.shopQuickResultPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.buyItemUsePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.goldShopPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.goldShopBuyPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.fashionInfoPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.fashionGiftPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.fashionUnlockGiftOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.fashionPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.fashionBookPointGiftPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.fashionStrengthPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.baseItemBatchUsePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.baseItemBatchUsePanel2]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.introductionPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armToRedPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armRedUpgradeStarPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armRedUpgradeStarUnlockGiftPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armToRedOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.treasureToRedPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.treasureRedUpgradeStarPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.awakeToRedPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.awakeRedUpgradeStarPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.awakeToRedRecoveryPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armEvolvePanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.armEvolveOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armEvolveUseItemTip]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.awakeGoldPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.treasureGoldPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armGoldAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armGoldNewArmPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armGoldOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armDarkGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.awakeDarkGoldPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.treasureDarkGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.petDarkGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.godArmDarkGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.armDarkGoldAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armDarkGoldNewArmPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armDarkGoldOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armPurpleGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.awakePurpleGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.awakePurpleGoldRoutePanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.awakePurpleGoldChangeRoutePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.treasurePurpleGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.treasurePurpleGoldRoutePanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.treasurePurpleGoldChangeRoutePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.godArmPurpleGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.armPurpleGoldAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armPurpleGoldNewArmPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armPurpleGoldOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.awakePurpleGoldGiftDesPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.treasurePurpleGoldGiftDesPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armPurpleGoldSuitTipsPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armPurpleGoldSuitPreviewPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.godArmGoldPreviewPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.godArmGoldStonePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.godArmGoldStoneComposePanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.godArmGoldOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroUpgradePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroUpgradeOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroUpgradeAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroAwakePanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.heroAwakeAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroAwakeOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroAwakeNewHeroPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.heroGoldAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroGoldNewHeroPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroGoldOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroDarkGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.heroDarkGoldAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroDarkGoldNewHeroPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroDarkGoldOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroPurpleGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.heroPurpleGoldAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroPurpleGoldNewHeroPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroPurpleGoldOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroStoryDressPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.gainItemListInfoPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.gainSignalItemShowPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.gainItemListInfoSpecialPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.playerTitleGuidePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroStoryGuidePanel]={openMode=a.moduleManager.openPanel}
-b[g.sceneNameConst_TM.fightReportScene]={openMode=a.moduleManager.openScene}
-b[g.panelNameConst_TM.friendMorePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.ranklistFiendInfoPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.selectHeroInfoTips]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.getRewardTip]={openMode=a.moduleManager.openPanel}
-b[g.sceneNameConst_TM.friendFightScene]={openMode=a.moduleManager.openScene}
-b[g.sceneNameConst_TM.normalFightReportScene]={openMode=a.moduleManager.openScene}
-b[g.panelNameConst_TM.halidomAndGemTip]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.decomposePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.refinerySelectPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.rebornSelectPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.getHalidomRewardTip]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.refineryCollectPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerCreatePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerJoinPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerBasePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerJiTianPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerBuildPopPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerMemberPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerCheckMemberPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerAppointPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerBoxRewardPanel]={openMode=a.moduleManager.openPanel}
-b[g.sceneNameConst_TM.legionCrossServerScene]={openMode=a.moduleManager.openScene,isNotShowSwitchLoading=true}
-b[g.panelNameConst_TM.inputPanelCrossServer]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerSettingPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerRenamePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerPasswordPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerResetPasswordPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerSettingQQPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerAnnouncementPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerIconChoosePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.crossServerFriendInfoPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerSignPopPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerBuildPopPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.treasurePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.treasureShopPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.treasureShopBuyPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.superMapMapViewPanel]={openMode=a.moduleManager.openPanel}
-b[g.sceneNameConst_TM.superMapScene]={openMode=a.moduleManager.openScene,isNotShowSwitchLoading=true}
-b[g.panelNameConst_TM.superMapClickBuildingPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.superMapRankPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.superMapEnterPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.superMapSchedulePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.superMapFightReportTeamPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.superMapFightReportPersonPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.superMapLegionInfoPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.superMapRewardViewPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.superMapEnemyAttackPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.superMapClickBuildingInfoPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.superMapGameOverPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.superMapRanklistInfoPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.superMapTaskPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.superMapDirectRechargePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.superMapOnHookPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.superMapClickBuildingPanel_2]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.spendGoldPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.superMapPreviewPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.cleanBattleBossPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.sceneNameConst_TM.clanBattleBossFightScene]={openMode=a.moduleManager.openScene,isNotShowSwitchLoading=true}
-b[g.panelNameConst_TM.cleanBattleBossBuyTipPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.cleanBattleBossRechargePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.cleanBattleBossBagPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.cleanBattleBossUseGiftPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.cleanBattleBossGiftInfoPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.cleanBattleGainGiftRewardPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.cleanBattleBossRankListPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.cleanBattleBossRankRewardPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.cleanBattleBossRobListPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.cleanBattleBossRobRecordPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.cleanBattleBossPVPResultPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.timeMachineAdPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.ployGiftRechargePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.ployMainPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.ployBookPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.ployDetailPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.ployDetailAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.ployProgressPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.ploySelectPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.bagPloyPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.ployProgressOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroColorGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.heroColorGoldAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroColorGoldNewHeroPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroColorGoldOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroColorGoldGiftPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.heroColorGoldGiftDetailPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.heroColorGoldChangeRoutePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armColorGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.armColorGoldAttrPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armColorGoldNewArmPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armColorGoldOkPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armColorGoldGiftPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.armColorGoldGiftDetailPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armColorGoldRoutePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armColorGoldChangeRoutePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.armColorGoldSuitTipsPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.awakeColorGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.awakeColorGoldGiftPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.awakeColorGoldGiftDetailPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.awakeColorGoldRoutePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.treasureColorGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.treasureColorGoldGiftPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.treasureColorGoldGiftDetailPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.treasureColorGoldRoutePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.godArmColorGoldPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.godArmColorGoldGiftPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true,isFullScreen=true}
-b[g.panelNameConst_TM.godArmColorGoldGiftDetailPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.godArmColorGoldRoutePanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.sceneNameConst_TM.legionCrossFreightScene]={openMode=a.moduleManager.openScene,isNotShowSwitchLoading=true}
-b[g.panelNameConst_TM.legionCrossFreightSuccessPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossFreightCartFilterPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossFreightBuyPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossFreightInvitePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossFreightChooseCartPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossFreightTestTipPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossFreightWeeklyCardPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossFreightRefreshBuyTip]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossFreightPersonalCartPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossFreightLegionCartPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossFreightMyCartPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossFreightTreasureCartPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossFreightTreasureCartInvitePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossFreightCartDetailPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossFreightRobDetailPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossFreightRobFormationPanel]={openMode=a.moduleManager.openPanel}
-b[g.sceneNameConst_TM.legionCrossFreightPersonalRobFightScene]={openMode=a.moduleManager.openScene,isNotShowSwitchLoading=true}
-b[g.sceneNameConst_TM.legionCrossFreightTeamRobReportScene]={openMode=a.moduleManager.openScene,isNotShowSwitchLoading=true}
-b[g.panelNameConst_TM.legionCrossFreightRobResultPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossFreightReportPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossFreightRobChoosePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.hunshiAltarPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.hunshiAltarRewardPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.hunshiAltarPopPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.hunshiAltarTreasuryMemberPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.hunshiTechUpgradePanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.legionCrossServerRenameActPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.greatSealPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.greatSealMainPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.greatSealEquipPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.greatSealAdvanceOkPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-b[g.panelNameConst_TM.greatSealRebornRewardPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.greatSealSlotTipPanel]={openMode=a.moduleManager.openPanel}
-b[g.panelNameConst_TM.bagGreatSealPanel]={openMode=a.moduleManager.openPanel,isFullScreen=true}
-local c=a._conflicMap
-end
-function getTMConfig(a)return a._moduleMap,a._conflicMap end
-function addTMConfig(a)
-TMContext.installAllAliases()
-local b,c=a:getTMConfig()
-if a.moduleManager and type(a.moduleManager.initTMData)=="function"then
-a.moduleManager:initTMData(b,c)
-end
-end
-function uninstallTMConfig(a)
-local b=(type(a)=="table"and a)or _ins
-if b then
-local c,d=b:getTMConfig()
-if b.moduleManager and type(b.moduleManager.uninstallTMData)=="function"then
-b.moduleManager:uninstallTMData(c,d)
-end
-end
-TMContext.exit()
-end end end,true)
+_R("game/game_TM/manager_TM/ModuleManagerProxy",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)local TMContext=require("core.TMContext")_ins=nil
+function ins(self)_ins=_ins or self:new()return _ins end
+function ctor(self)self.moduleManager=g.moduleManager self._moduleMap={}self._conflicMap={}self:_initTMConfig()
+end function _initTMConfig(self)local moduleMap=self._moduleMap moduleMap[g.sceneNameConst_TM.mainScene]={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}
+moduleMap[g.sceneNameConst_TM.formationScene]={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}
+moduleMap[g.sceneNameConst_TM.formationSceneOther]={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}
+moduleMap[g.panelNameConst_TM.userInfoPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.userChangeNamePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.selectHeroPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.traderShopPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.traderShopBuyTipsPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.treasureBoxPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.campaignPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.tmArenaPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.tmArenaExitPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.tmArenaChallengePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.tmArenaPracticePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.tmArenaRankPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.worldChampionGetMainPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.worldChampionFightBasePanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.worldChampionGet32Panel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.worldChampionEndPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.worldChampionEndPanel_Show]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.worldChampionHuiGuPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.worldChampionZhuWeiPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.worldChampionZhanjiPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.worldChampionPreRewardTMViewPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.worldChampionZhuWeiPreRewardPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.worldChampionPreViewFashionPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.worldChampionPreViewFashionBeforePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.worldChampionPlayerInfoPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.contestReportPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.astrolabePanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.astrolabeHelpPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.astrolabeAllStarLightenPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.astrolabeOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.astrolabeHeroAdvanceOkPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.playerTitlePanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.playerTitleGetPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.playerTitleFilterPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroTitleGetPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroTitleFilterPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroTitleInfoPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.userInfoPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.bagWareHousePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.bagAwakePanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.bagItemPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.bagArmPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.bagTreasurePanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.bagSoulPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.bagSoulFragmentSweepPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.bagSoulFragmentSweepConfirmPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.bagItemChoosePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.bagItemBatchUsePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.bagArmTipPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.bagAwakeTipPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroFragmentTips]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.heroInfoTips]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.armInfoPopPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.itemInfoPopPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.awakePopPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.bagFragmentSellPanel]={openMode=self.moduleManager.openPanel,switchNode=g.openSwitchConst.NODE_32}
+moduleMap[g.panelNameConst_TM.bagSellChoosePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.bagSellChoosePanel2]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.bagFullTip]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.itemChooseTips]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.itemChooseTips2]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.itemPreviewTips]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.bagFragmentCompose]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.bagSpiritPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.spiritPopPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true,switchNode=g.openSwitchConst.NODE_68}
+moduleMap[g.panelNameConst_TM.bagPetPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.petInfoTips]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.petFragmentTips]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.godAnimalPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.godAnimalFragmentPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.bagGodPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.godPopPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.godFragmentPopPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.bagGodAnimalPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.bagHeroLegendPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.bagBrochurePanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.brochureExtMainPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.brochureFragmentTips]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.brochureInfoTips]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.brochureMaterialPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.brochureQuickStrengthPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.brochureAdvanceOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.brochureStrengthOkPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.brochureColorGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.brochureColorGoldAttrPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.brochureColorGoldGiftPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.brochureColorGoldGiftDetailPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.brochureColorGoldRoutePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.brochureColorGoldNewArmPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.brochureTrayGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.brochureTrayGoldAttrPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.brochureTrayGoldGiftPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.brochureTrayGoldGiftDetailPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.brochureTrayGoldRoutePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.brochureTrayGoldNewArmPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.brochureTrayGoldChangeRoutePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.brochureGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.brochureDarkGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.brochureGoldShowPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.brochureGoldAttrPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.brochureGoldOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.brochureDarkGoldAttrPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.godAnimalBookAttrPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroDressBookAttrPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroDressBookGiftPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.petBookPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.petBookAttrPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.petBookStarUpPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.petBookStarPreviewPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.petBookStarUpSuccessPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.petBookUnlockGiftPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.petBookResetPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.petGoldPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.petGoldAttrPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.godArmBookAttrPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.godArmBookStarUpPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.godArmBookStarPreviewPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.godArmBookStarUpSuccessPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.godArmBookUnlockGiftPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.godArmBookResetPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.spiritBookPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.spiritBookAttrPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.spiritBookStarUpPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.spiritBookStarPreviewPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.spiritBookStarUpSuccessPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.spiritBookUnlockGiftPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.spiritBookResetPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.bagGuidePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.collectionAttrDetailPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.collectionMainPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.collectionMainOtherPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.collectionFashionPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.collectionGodAnimalPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.collectionGodArmPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.collectionFashionExPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.collectionHalidomPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.collectionDetailPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.collectionDetail2]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.collectionPierrePanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.collectionPloyPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.formationHeroDetail]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.formationDetailViewEquipPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.formationDetailViewTrainPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.formationHeroDetailAttr]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.formationHeroChoose]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.formationPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroProgressOk]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.formationOtherHeroDetail]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.formationHeroCareer]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.formationHeroUnion]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroUnionEncouragePanel]={openMode=self.moduleManager.openPanel,switchNode=g.openSwitchConst.NODE_99}
+moduleMap[g.panelNameConst_TM.heroUnionOtherEncouragePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroConditionUnionPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroStarAttrPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroEvaluate]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroEvaluateInput]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.godAnimalChoosePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.armSelect]={openMode=self.moduleManager.openPanel,switchNode=g.openSwitchConst.NODE_3}
+moduleMap[g.panelNameConst_TM.armDetail]={openMode=self.moduleManager.openPanel,switchNode=g.openSwitchConst.NODE_3}
+moduleMap[g.panelNameConst_TM.armExtMain]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.armOpenMasterOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.baoWuMaterial]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.baoWuQuickStrengthPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.armMaster]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.armMasterOk]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.awakeArmAdvance]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.awakeArmAdvanceOk]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.armUnlockGiftOkPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.awakeExchange]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.awakeAdvanceTip]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.godArmMainPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.godArmWashAttrResultPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.godArmUpgradeOkPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.sceneNameConst_TM.normalFightScene]={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true,notLeaveBarrage=true}
+moduleMap[g.panelNameConst_TM.copySelectPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true,notLeaveBarrage=true}
+moduleMap[g.panelNameConst_TM.dailyCopyPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.dailyCopyUnlockPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.sceneNameConst_TM.copyDailyFightScene]={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true,notLeaveBarrage=true}
+moduleMap[g.panelNameConst_TM.dailyCopySelectPanel]={openMode=self.moduleManager.openPanel,switchNode=g.openSwitchConst.NODE_27}
+moduleMap[g.panelNameConst_TM.copyEnterPanel]={openMode=self.moduleManager.openPanel,notLeaveBarrage=true}
+moduleMap[g.panelNameConst_TM.copyEndGetStarPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.copyPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true,notLeaveBarrage=true}
+moduleMap[g.panelNameConst_TM.copyStarRewardPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.copyChapterFirstInPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.copyChangeSceneEffectPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.copyInfo]={openMode=self.moduleManager.openPanel,isFullScreen=true,notLeaveBarrage=true}
+moduleMap[g.panelNameConst_TM.copyEndGetFragmentPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.copyBoxRewardPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.copyPointBoxRewardPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.copySweepPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.copyOneKeySweepPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.copyOneKeySweepConfigPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.copySuccessPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.copyFailPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.copyPassPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.dailyCopySweepPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.copyFresherRewardPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.statisticsPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.copyOneKeyPassPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.sceneNameConst_TM.dotaScene]={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}
+moduleMap[g.sceneNameConst_TM.dotaFightScene]={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}
+moduleMap[g.panelNameConst_TM.dotaElitePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.dotaEliteQuickBuyPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.dotaRegroupTips]={openMode=self.moduleManager.openPanel}moduleMap[g.sceneNameConst_TM.dotaEliteFightScene]={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}
+moduleMap[g.panelNameConst_TM.dotaBoxRewardPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.dotaSweepPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.dotaBoxPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.dotaSweepTestPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.dotaEliteFirstRewardPanel]={openMode=self.moduleManager.popupPanel}
+moduleMap[g.panelNameConst_TM.dotaEliteSweepChooseNumPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.dotaEliteSweepPanel]={openMode=self.moduleManager.popupPanel}moduleMap[g.panelNameConst_TM.dotaQuickSweepPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.dotaPurgatoryPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.dotaPurgatoryQuickBuyPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.dotaPurgatorySweepChooseNumPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.dotaPurgatorySweepPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.sceneNameConst_TM.dotaPurgatoryFightScene]={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}
+moduleMap[g.panelNameConst_TM.dotaRankPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.towerShopPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.towerShopBuyPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.ranklistPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.shopQuickPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.shopCommonQuickResultPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.buyItemBatchUsePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.shopCommonQuickPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.shopRewardTip]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.shopBuyTip]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.shopRefreshTip]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.shopAutoSellPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.shopLinkPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.buyItemPopupPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.shopQuickConfirmPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.shopQuickResultPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.buyItemUsePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.goldShopPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.goldShopBuyPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.fashionInfoPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.fashionGiftPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.fashionUnlockGiftOkPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.fashionPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.fashionBookPointGiftPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.fashionStrengthPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.baseItemBatchUsePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.baseItemBatchUsePanel2]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.introductionPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.armToRedPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.armRedUpgradeStarPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.armRedUpgradeStarUnlockGiftPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.armToRedOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.treasureToRedPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.treasureRedUpgradeStarPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.awakeToRedPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.awakeRedUpgradeStarPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.awakeToRedRecoveryPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.armEvolvePanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.armEvolveOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.armEvolveUseItemTip]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.armGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.awakeGoldPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.treasureGoldPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.armGoldAttrPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.armGoldNewArmPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.armGoldOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.armDarkGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.awakeDarkGoldPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.treasureDarkGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.petDarkGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.godArmDarkGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.armDarkGoldAttrPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.armDarkGoldNewArmPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.armDarkGoldOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.armPurpleGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.awakePurpleGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.awakePurpleGoldRoutePanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.awakePurpleGoldChangeRoutePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.treasurePurpleGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.treasurePurpleGoldRoutePanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.treasurePurpleGoldChangeRoutePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.godArmPurpleGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.armPurpleGoldAttrPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.armPurpleGoldNewArmPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.armPurpleGoldOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.awakePurpleGoldGiftDesPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.treasurePurpleGoldGiftDesPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.armPurpleGoldSuitTipsPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.armPurpleGoldSuitPreviewPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.godArmGoldPreviewPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.godArmGoldStonePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.godArmGoldStoneComposePanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.godArmGoldOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroUpgradePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroUpgradeOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroUpgradeAttrPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroAwakePanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.heroAwakeAttrPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroAwakeOkPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroAwakeNewHeroPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.heroGoldAttrPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroGoldNewHeroPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroGoldOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroDarkGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.heroDarkGoldAttrPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroDarkGoldNewHeroPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroDarkGoldOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroPurpleGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.heroPurpleGoldAttrPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroPurpleGoldNewHeroPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroPurpleGoldOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroStoryDressPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.gainItemListInfoPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.gainSignalItemShowPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.gainItemListInfoSpecialPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.playerTitleGuidePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroStoryGuidePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.sceneNameConst_TM.fightReportScene]={openMode=self.moduleManager.openScene}moduleMap[g.panelNameConst_TM.friendMorePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.ranklistFiendInfoPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.selectHeroInfoTips]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.getRewardTip]={openMode=self.moduleManager.openPanel}moduleMap[g.sceneNameConst_TM.friendFightScene]={openMode=self.moduleManager.openScene}
+moduleMap[g.sceneNameConst_TM.normalFightReportScene]={openMode=self.moduleManager.openScene}moduleMap[g.panelNameConst_TM.halidomAndGemTip]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.decomposePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.refinerySelectPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.rebornSelectPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.getHalidomRewardTip]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.refineryCollectPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.legionCrossServerCreatePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossServerJoinPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossServerBasePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossServerBuildPopPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossServerMemberPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossServerCheckMemberPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossServerAppointPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.sceneNameConst_TM.legionCrossServerScene]={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}
+moduleMap[g.panelNameConst_TM.inputPanelCrossServer]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.legionCrossServerSettingPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossServerRenamePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossServerPasswordPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossServerResetPasswordPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossServerSettingQQPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossServerAnnouncementPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossServerIconChoosePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.crossServerFriendInfoPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossServerSignPopPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossServerBuildPopPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.treasurePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.treasureShopPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.treasureShopBuyPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.superMapMapViewPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.sceneNameConst_TM.superMapScene]={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}
+moduleMap[g.panelNameConst_TM.superMapClickBuildingPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.superMapRankPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.superMapEnterPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.superMapSchedulePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.superMapFightReportTeamPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.superMapFightReportPersonPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.superMapLegionInfoPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.superMapRewardViewPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.superMapEnemyAttackPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.superMapClickBuildingInfoPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.superMapGameOverPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.superMapRanklistInfoPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.superMapTaskPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.superMapDirectRechargePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.superMapOnHookPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.superMapClickBuildingPanel_2]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.spendGoldPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.superMapPreviewPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.cleanBattleBossPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.sceneNameConst_TM.clanBattleBossFightScene]={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}
+moduleMap[g.panelNameConst_TM.cleanBattleBossBuyTipPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.cleanBattleBossRechargePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.cleanBattleBossBagPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.cleanBattleBossUseGiftPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.cleanBattleBossGiftInfoPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.cleanBattleGainGiftRewardPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.cleanBattleBossRankListPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.cleanBattleBossRankRewardPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.cleanBattleBossRobListPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.cleanBattleBossRobRecordPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.cleanBattleBossPVPResultPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.timeMachineAdPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.ployGiftRechargePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.ployMainPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.ployBookPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.ployDetailPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.ployDetailAttrPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.ployProgressPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.ploySelectPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.bagPloyPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.ployProgressOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroColorGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.heroColorGoldAttrPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroColorGoldNewHeroPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroColorGoldOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroColorGoldGiftPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.heroColorGoldGiftDetailPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroColorGoldChangeRoutePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.armColorGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.armColorGoldAttrPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.armColorGoldNewArmPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.armColorGoldOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.armColorGoldGiftPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.armColorGoldGiftDetailPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.armColorGoldRoutePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.armColorGoldChangeRoutePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.armColorGoldSuitTipsPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.awakeColorGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.awakeColorGoldGiftPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.awakeColorGoldGiftDetailPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.awakeColorGoldRoutePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.treasureColorGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.treasureColorGoldGiftPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.treasureColorGoldGiftDetailPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.treasureColorGoldRoutePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.godArmColorGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.godArmColorGoldGiftPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.godArmColorGoldGiftDetailPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.godArmColorGoldRoutePanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.sceneNameConst_TM.legionCrossFreightScene]={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}
+moduleMap[g.panelNameConst_TM.legionCrossFreightSuccessPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossFreightCartFilterPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossFreightBuyPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossFreightInvitePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossFreightChooseCartPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossFreightTestTipPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossFreightWeeklyCardPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossFreightRefreshBuyTip]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossFreightPersonalCartPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossFreightLegionCartPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossFreightMyCartPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossFreightTreasureCartPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossFreightTreasureCartInvitePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossFreightCartDetailPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossFreightRobDetailPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossFreightRobFormationPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.sceneNameConst_TM.legionCrossFreightPersonalRobFightScene]={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}
+moduleMap[g.sceneNameConst_TM.legionCrossFreightTeamRobReportScene]={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}
+moduleMap[g.panelNameConst_TM.legionCrossFreightRobResultPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossFreightReportPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionCrossFreightRobChoosePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.hunshiAltarPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.hunshiAltarRewardPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.hunshiAltarPopPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.hunshiAltarTreasuryMemberPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.hunshiTechUpgradePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.legionCrossServerRenameActPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.greatSealPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.greatSealMainPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.greatSealEquipPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.greatSealAdvanceOkPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.greatSealRebornRewardPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.greatSealSlotTipPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.bagGreatSealPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.sceneNameConst_TM.createUserScene]={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}
+moduleMap[g.sceneNameConst_TM.legionBattleReportScene]={openMode=self.moduleManager.openScene,isNotShowSwitchLoading=true}
+moduleMap[g.panelNameConst_TM.armTranslateAttrPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.armTranslateSelectPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.armWashNotePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.armWashResultPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.armWashTipsPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.awakeAdvanceTip2]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.copyEndTest]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.fashionBookAttrPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.fashionBookPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.formationBookLevelUpPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.formationBookMasterPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.formationBookOneKeyLevelUpPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.formationBookResetPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.friendMessagePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.friendPanel]={openMode=self.moduleManager.openPanel,switchNode=g.openSwitchConst.NODE_16,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.friendRecommendItem]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.friendSeekPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.godArmAttrTranslateChoosePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.godArmAttrTranslatePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.godArmRealWashAutoAlertPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.godArmRealWashAutoResultPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.godArmTrayGoldGiftDetailPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.godArmTrayGoldGiftPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.godArmTrayGoldPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.godArmTrayGoldRoutePanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}
+moduleMap[g.panelNameConst_TM.godArmWashNotePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroAttrTranslateChoosePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroAttrTranslatePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroDressInfoPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroDressPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroStoryDressInfoPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroWashAutoAlertPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroWashAutoResultPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroWashLuckyRewardTipsPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.heroWashNotePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.legionBattleBoxRewardPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionBattleCountryInfoPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionBattleEndPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.legionBattleGuwuPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionBattleInvitePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.legionBattleKillPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionBattleLogPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.legionBattleSelectCityPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.legionBattleSignConfirm]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.legionBattleSignedLegionsPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.manPVPEnemyListPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.manPVPPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.manPVPScorePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.manPVPTrucePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.manQuickSweepPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.manSweepPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.spendGoldNewPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.superMapEnterSelectPanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.testShopPanel]={openMode=self.moduleManager.openPanel}local conflicMap=self._conflicMap
+end function getTMConfig(self)return self._moduleMap,self._conflicMap end
+function addTMConfig(self)TMContext.installAllAliases()local moduleMap,conflicMap=self:getTMConfig()if self.moduleManager and type(self.moduleManager.initTMData)=="function"then
+self.moduleManager:initTMData(moduleMap,conflicMap)end end
+function uninstallTMConfig(self)local target=(type(self)=="table"and self)or _ins if target then local moduleMap,conflicMap=target:getTMConfig()
+if target.moduleManager and type(target.moduleManager.uninstallTMData)=="function"then target.moduleManager:uninstallTMData(moduleMap,conflicMap)
+end end TMContext.exit()end
+end end,true)
 _R("game/game_TM/manager_TM/PriceCurrencySpec_TM",function()return function(...) module(...,_PS)
 local function _resolveTarget(a)
 local b=g.mainData_TM
@@ -6957,189 +6828,56 @@ c.imagePath=CCFileUtils:sharedFileUtils():fullPathForFilename("platformRes/share
 c.eventType=102
 return c
 end end)
-_R("game/manager/LevelRewardManager",function(...) module(...,seeall("lib.Class"),_PS)
-copyProxy=_RM("copy.CopyProxy"):ins()
-heroLegendStronghProxy=_RM("heroLegend.copy.strongh.HeroLegendStronghProxy"):ins()
-_ins=nil
-_B(_M,"ins",951)
-function new(a,...)
-if _ins~=nil then Logger.showFatal("TipsManager 是一个单例，不能手动初始化")end
-return super.new(a,...)
-end
-function ctor(a)
-a.switchArray={}
-a.sceneNotShowTab={}
-a.sceneNotShowTab[g.sceneNameConst.normalFightScene]=true
-a.sceneNotShowTab[g.sceneNameConst.arenaFightScene]=true
-a.sceneNotShowTab[g.sceneNameConst.unifyWorldFightScene]=true
-a.sceneNotShowTab[g.sceneNameConst.robTreasureFightScene]=true
-a.sceneNotShowTab[g.sceneNameConst.plunderFightScene]=true
-a.sceneNotShowTab[g.sceneNameConst.tradeFightScene]=true
-a.sceneNotShowTab[g.sceneNameConst.mineFightScene]=true
-end
-function run(a)
-a.curLv=g.mainData.userdata.level
-a.newLv=a.curLv
-a:addBindable()
-a:addNoter()
-end
-_B(_M,"addBindable",1717)
-function addNoter(a)
-if not hasNotification(g.noteConst.OPENSWITCH_OPEN_NOTE,a)then
-regNotification(g.noteConst.OPENSWITCH_OPEN_NOTE,a._openSwitchHandler,a)
-end
-if not hasNotification(g.noteConst.SCENE_CHANGE_NOTE,a)then
-regNotification(g.noteConst.SCENE_CHANGE_NOTE,a.sceneChange,a)
-end
-if not hasNotification(g.noteConst.OPENSWITCH_TASK_OPEN_NOTE,a)then
-regNotification(g.noteConst.OPENSWITCH_TASK_OPEN_NOTE,a._taskOpenSwitchHandler,a)
-end
-end
-function _openSwitchHandler(a,b)
-a.switchArray=g.util:mergeTable(a.switchArray,b.data)
-if#a.switchArray>0 then
-a.switchOpen=true
-end
-if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_93,false)then
+_R("game/manager/LevelRewardManager",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)copyProxy=require("game.modules.copy.CopyProxy"):ins()
+heroLegendStronghProxy=require("game.modules.heroLegend.copy.strongh.HeroLegendStronghProxy"):ins()_ins=nil
+function ins(self)_ins=_ins or self:new()return _ins end
+function new(self,...)if _ins~=nil then Logger.showFatal("TipsManager 是一个单例，不能手动初始化")end return super.new(self,...)
+end function ctor(self)self.switchArray={}self.sceneNotShowTab={}self.sceneNotShowTab[g.sceneNameConst.normalFightScene]=true
+self.sceneNotShowTab[g.sceneNameConst.arenaFightScene]=true self.sceneNotShowTab[g.sceneNameConst.unifyWorldFightScene]=true
+self.sceneNotShowTab[g.sceneNameConst.robTreasureFightScene]=true self.sceneNotShowTab[g.sceneNameConst.plunderFightScene]=true
+self.sceneNotShowTab[g.sceneNameConst.tradeFightScene]=true self.sceneNotShowTab[g.sceneNameConst.mineFightScene]=true
+end function run(self)self.curLv=g.mainData.userdata.level self.newLv=self.curLv self:addBindable()self:addNoter()
+end function addBindable(self)g.mainData.userdata:bindSetter("level",self._levelChange,self)end
+function addNoter(self)if not hasNotification(g.noteConst.OPENSWITCH_OPEN_NOTE,self)then regNotification(g.noteConst.OPENSWITCH_OPEN_NOTE,self._openSwitchHandler,self)
+end if not hasNotification(g.noteConst.SCENE_CHANGE_NOTE,self)then regNotification(g.noteConst.SCENE_CHANGE_NOTE,self.sceneChange,self)
+end if not hasNotification(g.noteConst.OPENSWITCH_TASK_OPEN_NOTE,self)then regNotification(g.noteConst.OPENSWITCH_TASK_OPEN_NOTE,self._taskOpenSwitchHandler,self)
+end end function _openSwitchHandler(self,note)self.switchArray=g.util:mergeTable(self.switchArray,note.data)
+if#self.switchArray>0 then self.switchOpen=true end if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_93,false)then
 sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_KUAFUZIYUANKUANG,isShow=false,isAct=true,isOpen=true})
-end
-end
-function _taskOpenSwitchHandler(a)
-if a.switchOpen then
-a:functionOpenPanel()
-end
-end
-function sceneChange(a,b)
-if a.switchOpen then
-a:functionOpenPanel()
-else
-if a.sceneNotShowTab[g.moduleManager:getCurrentSceneName()]then
-return
-end
-if a.curLv~=g.mainData.userdata.level or#a.switchArray==0 then
-a:_checkCopyDialog(function()a:_checkOpenNewCopyChapter()end)
-return
-end
-end
-end
-function _checkCopyDialog(a,b)
-Logger.showInfo("_checkCopyDialog1--")
-if a.sceneNotShowTab[g.moduleManager:getCurrentSceneName()]then
-return
-end
-Logger.showInfo("_checkCopyDialog--")
-copyProxy:checkFightBackToCopyEndDialog(b)
-heroLegendStronghProxy:checkFightBackToCopyEndDialog()
-end
-function _checkRebel(a,b)copyProxy:checkRebel(b)end
-function _checkOpenNewCopyChapter(a)
-local function b()
-if not copyProxy:checkOpenNewCopy()then
-a:_checkRebel()
-else
-copyProxy:clearRebel()
-end
-end
-copyProxy:checkHasPassChapterMotion(b)
-end
-function _levelChange(a)
-if a.curLv==g.mainData.userdata.level then
-a:_checkCopyDialog(function()a:_checkOpenNewCopyChapter()end)
-return
-end
-copyProxy:clearRebel()
-a._guideNodeId=nil
-a.newLv=g.mainData.userdata.level
-a:levelRewardOpenPanel()
-sendNotification(g.noteConst.LEVEL_CHANGE_NOTE,{lv=a.newLv})
-end
-function levelRewardOpenPanel(a)
-if a.newLv>a.curLv then
-if a.newLv==6 then
-g.SDKUtil.trackEvent("level_6",{uid=g.loginHash.qid,
-role_id=g.mainData.userdata.pid,
-server_id=g.mainData.userdata.server_id})
-end
-local b=g.databaseManager.levelRewardReader:getIdsByConditionStr(string.format('id == "%s"',a.newLv))
-if#b>0 then
-g.moduleManager.open(g.panelNameConst.levelRewardPanel,a.newLv)
-else
-Logger.showFatal("=.=策划大神，level_reward表中木有找到等级："..a.newLv)
-end
-end
-end
-function _levelRewardEnd(a)
-local function b()
-local b=function()
-sendNotification(g.noteConst.LEVELREWARD_CLOSE_PANEL)
-end
-a:_checkRebel(b)
-end
-copyProxy:checkHasPassChapterMotion(b)
-end
-function functionOpenPanel(a)
-if a.sceneNotShowTab[g.moduleManager:getCurrentSceneName()]then
-return
-end
-a.switchOpen=false
-if a.curLv==g.mainData.userdata.level and#a.switchArray==0 then
-a:_checkCopyDialog(function()a:_checkOpenNewCopyChapter()end)
-return
-end
-a.curLv=a.newLv
-local function b()
-if g.mainData.limitLvGiftData:getDbDataByLv(g.mainData.userdata.level)then
-copyProxy:clearRebel()
-copyProxy:fightForceClose()
-g.moduleManager.open(g.sceneNameConst.mainScene)
-g.moduleManager.open(g.panelNameConst.limitLvGiftFunOpenPanel,{id=g.mainData.userdata.level})
-return
-end
-if#a.switchArray==0 then
-a:_levelRewardEnd()
-return
-end
-a._guideNodeId=nil
-local b=a.switchArray[1]
-local c=false
-for d,e in ipairs(a.switchArray)do
-if(not c)and g.databaseManager.openSwitchReader:isHintById(e)then
-b=e
-c=true
-end
-if g.databaseManager.openSwitchReader:isTurnMainById(e)then
-a._guideNodeId=e
-copyProxy:fightForceClose()
-copyProxy:clearRebel()
-g.moduleManager.open(g.sceneNameConst.mainScene)
-break
-end
-end
-a.switchArray={}
-if a._guideNodeId==nil then
-if g.databaseManager.openSwitchReader:isHintById(b)then
-copyProxy:clearRebel()
-a._guideNodeId=b
-g.guideManager:register(a)
-g.moduleManager.open(g.panelNameConst.functionOpenPanel,{id=b})
-else
-a:_levelRewardEnd()
-end
-end
-end
-a:_checkCopyDialog(b)
-end
-function getGuideName(a)return"LevelRewardManager"end
-function guideProcess(a,b)
-if b.subFlag==a._guideNodeId then
-a._guideDto=b
-g.guideManager:nextStep(b)
-a._guideNodeId=nil
-else
-g.guideManager:unregister(a)
-end
-end
-_B(_M,"guideClear",2226) end)
+end end function _taskOpenSwitchHandler(self)if self.switchOpen then self:functionOpenPanel()end end
+function sceneChange(self,note)if self.switchOpen then self:functionOpenPanel()else if self.sceneNotShowTab[g.moduleManager:getCurrentSceneName()]then
+return end if self.curLv~=g.mainData.userdata.level or#self.switchArray==0 then self:_checkCopyDialog(function()self:_checkOpenNewCopyChapter()end)
+return end end end function _checkCopyDialog(self,cb)Logger.showInfo("_checkCopyDialog1--")if self.sceneNotShowTab[g.moduleManager:getCurrentSceneName()]then
+return end Logger.showInfo("_checkCopyDialog--")copyProxy:checkFightBackToCopyEndDialog(cb)
+heroLegendStronghProxy:checkFightBackToCopyEndDialog()end
+function _checkRebel(self,cb)copyProxy:checkRebel(cb)end
+function _checkOpenNewCopyChapter(self)local function cb()if not copyProxy:checkOpenNewCopy()then self:_checkRebel()
+else copyProxy:clearRebel()end end copyProxy:checkHasPassChapterMotion(cb)end
+function _levelChange(self)if self.curLv==g.mainData.userdata.level then self:_checkCopyDialog(function()self:_checkOpenNewCopyChapter()end)
+return end copyProxy:clearRebel()self._guideNodeId=nil self.newLv=g.mainData.userdata.level self:levelRewardOpenPanel()
+sendNotification(g.noteConst.LEVEL_CHANGE_NOTE,{lv=self.newLv})end
+function levelRewardOpenPanel(self)if self.newLv>self.curLv then if self.newLv==6 then g.SDKUtil.trackEvent("level_6",{uid=g.loginHash.qid,
+role_id=g.mainData.userdata.pid,server_id=g.mainData.userdata.server_id})end local tab=g.databaseManager.levelRewardReader:getIdsByConditionStr(string.format('id == "%s"',self.newLv))
+if#tab>0 then g.moduleManager.open(g.panelNameConst.levelRewardPanel,self.newLv)else Logger.showFatal("=.=策划大神，level_reward表中木有找到等级："..self.newLv)
+end end end function _levelRewardEnd(self)local function cb()local endCb=function()sendNotification(g.noteConst.LEVELREWARD_CLOSE_PANEL)
+end self:_checkRebel(endCb)end copyProxy:checkHasPassChapterMotion(cb)end
+function functionOpenPanel(self)if self.sceneNotShowTab[g.moduleManager:getCurrentSceneName()]then return
+end self.switchOpen=false if self.curLv==g.mainData.userdata.level and#self.switchArray==0 then self:_checkCopyDialog(function()self:_checkOpenNewCopyChapter()end)
+self:_levelRewardEnd()return end self.curLv=self.newLv local function cb()if g.mainData.limitLvGiftData:getDbDataByLv(g.mainData.userdata.level)then
+copyProxy:clearRebel()copyProxy:fightForceClose()g.moduleManager.open(g.sceneNameConst.mainScene)g.moduleManager.open(g.panelNameConst.limitLvGiftFunOpenPanel,{id=g.mainData.userdata.level})
+return end if#self.switchArray==0 then self:_levelRewardEnd()return end self._guideNodeId=nil local nodeId=self.switchArray[1]
+local isHint=false for k,v in ipairs(self.switchArray)do if(not isHint)and g.databaseManager.openSwitchReader:isHintById(v)then
+nodeId=v isHint=true end if g.databaseManager.openSwitchReader:isTurnMainById(v)then self._guideNodeId=v
+copyProxy:fightForceClose()copyProxy:clearRebel()g.moduleManager.open(g.sceneNameConst.mainScene)break
+end end self.switchArray={}if self._guideNodeId==nil then if g.databaseManager.openSwitchReader:isHintById(nodeId)then
+copyProxy:clearRebel()self._guideNodeId=nodeId g.guideManager:register(self)g.moduleManager.open(g.panelNameConst.functionOpenPanel,{id=nodeId})
+else self:_levelRewardEnd()end end end self:_checkCopyDialog(cb)end
+function getGuideName(self)return"LevelRewardManager"end
+function guideProcess(self,guideDto)if guideDto.subFlag==self._guideNodeId then self._guideDto=guideDto g.guideManager:nextStep(guideDto)
+self._guideNodeId=nil else g.guideManager:unregister(self)end end
+function guideClear(self)if self._guideDto then self._guideDto=nil g.guideManager:unregister(self)end end
+end end,true)
 _R("game/manager/LinkTargetManager",function(...) module(...,seeall("lib.Class"),_PS)
 TownConst=_RC"TownConst"
 CopyConsts=_RM"copy.CopyConsts"

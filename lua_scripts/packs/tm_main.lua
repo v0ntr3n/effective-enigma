@@ -1,163 +1,78 @@
 local _P=require("packs.init") local _R=_P.r local _B=_P.b local _BT=_P.bt local _PS=package.seeall local _SM=_P.sm local _SU=_P.su local _SC=_P.sc local _RM=_P.rm local _RT=_P.rt local _RU=_P.ru
-_R("game/game_TM/modules_TM/main/MainProxy",function(...) module(...,_SC"BaseProxy_TM",_PS)_ins=nil
-_B(_M,"ins",951)
-function toString(a)return"MainProxy"end
-function ctor(a)
-super.ctor(a)
-a.switchArray={}
-a.second=g.timeUtil:getSecondByString(g.openServerTime)
-a:addNoter()
-end
-function addNoter(a)
-regNotification(g.noteConst_TM.OPENSWITCH_OPEN_NOTE,a._openSwitchHandler,a)
-g.mainData.userdata:bindSetter("uname",a._unameChange,a)
-end
-function _unameChange(a,b)g.mainData_TM.userdata:setUname(b)end
-_B(_M,"_openSwitchHandler",3502)
-function essentialData(a)
-return{
-g.mainData_TM.userdata,
-g.mainData_TM.configData,
-g.mainData_TM.openSwitchData,
-g.mainData_TM.herosData,
-g.mainData_TM.bagData,
-g.mainData_TM.heroFormationData,
-g.mainData_TM.formationData,
-g.mainData_TM.playerTitleData,
-g.mainData_TM.heroTitleData,
-g.mainData_TM.treasureBoxData,
-g.mainData_TM.ployData,
-g.mainData_TM.collectionData,
-g.mainData_TM.timeMachineTraderShopData,
-g.mainData_TM.tmArenaData,
-g.mainData_TM.heroUnlockData,
-g.mainData_TM.worldChampionData,
-g.mainData_TM.legionCrossServerAdapterData,
-g.mainData_TM.legionCrossServerData,
-g.mainData_TM.treasureData,
-g.mainData_TM.superMapTaskData,
-g.mainData_TM.cleanBattleBossData,
-g.mainData_TM.legionCrossFreightData,
-g.mainData_TM.hunshiTechData,
-g.mainData_TM.legionCrossServerRenameData,
-g.mainData_TM.greatSealData,
-}
-end
-function parseData(a,b)
-if g.mainData_TM and g.mainData_TM.userdata then
-pcall(function()g.mainData_TM.userdata:updateFc()end)
-end
-end
-_B(_M,"exitTimeMachine",2) end)
-_R("game/game_TM/modules_TM/main/MainScene",function(...) module(...,_SU"BaseScene",_PS)
-MainTown=_RT"main.town.MainTown"
-MainMenu=_RT"main.menu.MainMenu"
-ActivityMenu=_RT"main.activityMenu.ActivityMenu"
-FuncMenu=_RT"main.menu.FuncMenu"
-MainUserInfo=_RT"main.userInfo.MainUserInfo"
-MainMoneyInfoItem=_RT"main.mainMoneyInfo.MainMoneyInfoItem"
-MainProxy=_RT"main.MainProxy"
-EnChatProxy=_RM"chat.EnChatProxy"
-EnCampaignProxy=_RT"campaign.EnCampaignProxy"
-_B(_M,"ctor",944,"enterShow",176)
-function run(a)a:checkDataAvialable()end
-function checkDataAvialable(a)
-a.visiTime=0
-a.proxy=MainProxy:ins()
-sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_TIME_MACHINE,isShow=false,isAct=true})
-a.enCampaignProxy=EnCampaignProxy:ins()
-a.proxy:checkDataAvialable(function(...)
-a.enCampaignProxy:checkDataAvialable(function()
-a.enCampaignProxy:updateState()
-a.enCampaignProxy:addNoter()
-a:addNoter()
-a:addNote()
-a:addBindable()
-a:initRedPTree()
-a:init()
-end)
-end)
-regNotification(g.noteConst_TM.MAIN_UI_VISIBLE,a.uiVisible,a)
-end
-_BT(_M,"addNoter",1422)
-function addNote(a)
-regNotification(g.noteConst_TM.NOTE_MAIN_BACKGROUND_REFRESH,a.mainBackgroundRefresh,a)
-regNotification(g.noteConst_TM.NOTE_MAIN_ACTIVITY_NOTIFY_REFRESH,a.activityNotifyRefresh,a)
-end
-_BT(_M,"addBindable",1717,"removeNoter",836)
-function removeNote(a)
-removeNotification(g.noteConst_TM.NOTE_MAIN_BACKGROUND_REFRESH,a)
-removeNotification(g.noteConst_TM.NOTE_MAIN_ACTIVITY_NOTIFY_REFRESH,a)
-end
-function _levelChange(a)a:activityNotifyRefresh()end
-_B(_M,"initTown",3158,"initUserInfo",3556)
-function initManeyItem(a)
-a.maney=MainMoneyInfoItem:new()
-a.maney:setPosition(ccp(790,595))
-a:addWidget(a.maney)
-g.util:adapterNodePosition(a.maney,true)
-end
-_B(_M,"initMenu",3550,"initFuncMenu",3549,"initActivityMenu",3547)
-function init(a)
-g.assetManager:addSpriteFrameByName("UI_main")
-g.mainData_TM.astrolabeData:checkRedPoint()
-a:initTown()
-a:initActivityMenu()
-a:initMenu()
-a:initUserInfo()
-a:initManeyItem()
-a:initFuncMenu()
-a:sceneReady()
-a:showAdPanel()
-g.loadingManager:hideMainLoading()
-end
-_B(_M,"uiVisible",36)
-function showAdPanel(a)
-local b=g.localDataManager:getNumber("TimeMachineAdPanel"..g.pid)or 0
-if not g.timeUtil:checkTimeIsToday(b)then
-g.moduleManager.open(g.panelNameConst_TM.timeMachineAdPanel)
-end
-end
-_B(_M,"activityNotifyRefresh",2)
-function mainBackgroundRefresh(a)a.town:refreshScene()end
-_B(_M,"checkNewBtnIsOpen",5284)
-function backScene(a)
-super.backScene(a)
-a.town:backScene()
-a.userinfo:backUI()
-a.visiTime=0
-g.mainData_TM.userdata:updateFc()
-end
-function hideScene(a)
-super.hideScene(a)
-a.town:hideScene()
-a.userinfo:hideUI()
-end
-function initRedPTree(a)a:checkPlayerTitleRedP()end
-function checkPlayerTitleRedP(a)
-local b=g.mainData_TM.playerTitleData.redPoints.playerTitle
-b:refreshState()
-b:getState()
-end
-function upToTop(a)g.mainData_TM.treasureData:refreshStage()end
-function dispose(a)
-removeNotification(g.noteConst_TM.MAIN_UI_VISIBLE,a)
-g.mainData_TM.userdata:unbindSetter("level",a)
-a:removeNoter()
-a:removeNote()
-if a.menu then a.menu:dispose()end
-if a.activityMenu then a.activityMenu:dispose()end
-a.town:dispose()
-a.userinfo:dispose()
-a.maney:dispose()
-a.funcMenu:dispose()
-a.enChatProxy=nil
-a.enCampaignProxy=nil
-a.proxy=nil
-a.visiTime=nil
-a.initer=nil
-super.dispose(a)
-end end)
+_R("game/game_TM/modules_TM/main/MainProxy",function()return function(...)
+module(...,seeall("core.BaseProxy_TM"),package.seeall)_ins=nil
+function ins(self)_ins=_ins or self:new()return _ins end
+function toString(self)return"MainProxy"end
+function ctor(self)super.ctor(self)self.switchArray={}self.second=g.timeUtil:getSecondByString(g.openServerTime)
+self:addNoter()end function addNoter(self)regNotification(g.noteConst_TM.OPENSWITCH_OPEN_NOTE,self._openSwitchHandler,self)
+local TMContext=require("core.TMContext")local mainData=TMContext.getMain("mainData")local mainUser=mainData and mainData.userdata or nil
+if mainUser and mainUser~=g.mainData_TM.userdata and type(mainUser.bindSetter)=="function"then mainUser:bindSetter("uname",self._unameChange,self)
+end end function _unameChange(self,uname)if g.mainData_TM and g.mainData_TM.userdata and g.mainData_TM.userdata.uname~=uname then
+g.mainData_TM.userdata:setUname(uname)end end
+function _openSwitchHandler(self,note)self.switchArray=g.util:mergeTable(self.switchArray,note.data)
+sendNotification(g.menuConst.NOTE_MAIN_MENU_OPEN)end
+function essentialData(self)return{g.mainData_TM.userdata,g.mainData_TM.configData,g.mainData_TM.openSwitchData,
+g.mainData_TM.herosData,g.mainData_TM.bagData,g.mainData_TM.heroFormationData,g.mainData_TM.formationData,
+g.mainData_TM.playerTitleData,g.mainData_TM.heroTitleData,g.mainData_TM.treasureBoxData,g.mainData_TM.ployData,
+g.mainData_TM.collectionData,g.mainData_TM.timeMachineTraderShopData,g.mainData_TM.tmArenaData,g.mainData_TM.heroUnlockData,
+g.mainData_TM.worldChampionData,g.mainData_TM.legionCrossServerAdapterData,g.mainData_TM.legionCrossServerData,
+g.mainData_TM.treasureData,g.mainData_TM.superMapTaskData,g.mainData_TM.cleanBattleBossData,g.mainData_TM.legionCrossFreightData,
+g.mainData_TM.hunshiTechData,g.mainData_TM.legionCrossServerRenameData,g.mainData_TM.greatSealData,}end
+function parseData(self,ret)if g.mainData_TM and g.mainData_TM.userdata then pcall(function()g.mainData_TM.userdata:updateFc()end)
+end end function exitTimeMachine(self)end
+end end,true)
+_R("game/game_TM/modules_TM/main/MainScene",function()return function(...)
+module(...,seeall("ui.BaseScene"),package.seeall)local TMContext=require("core.TMContext")MainTown=require("game.game_TM.modules_TM.main.town.MainTown")
+MainMenu=require("game.game_TM.modules_TM.main.menu.MainMenu")ActivityMenu=require("game.game_TM.modules_TM.main.activityMenu.ActivityMenu")
+FuncMenu=require("game.game_TM.modules_TM.main.menu.FuncMenu")MainUserInfo=require("game.game_TM.modules_TM.main.userInfo.MainUserInfo")
+MainMoneyInfoItem=require("game.game_TM.modules_TM.main.mainMoneyInfo.MainMoneyInfoItem")MainProxy=require("game.game_TM.modules_TM.main.MainProxy")
+EnChatProxy=require("game.modules.chat.EnChatProxy")EnCampaignProxy=require("game.game_TM.modules_TM.campaign.EnCampaignProxy")
+function ctor(self,options)super.ctor(self,options)end
+function enterShow(self)self:run()end
+function run(self)self:checkDataAvialable()end
+function checkDataAvialable(self)self.visiTime=0 self.proxy=MainProxy:ins()sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_TIME_MACHINE,isShow=false,isAct=true})
+self.enCampaignProxy=EnCampaignProxy:ins()self.proxy:checkDataAvialable(function(...)self.enCampaignProxy:checkDataAvialable(function()
+self.enCampaignProxy:updateState()self.enCampaignProxy:addNoter()self:addNoter()self:addNote()self:addBindable()
+self:initRedPTree()self:init()end)end)regNotification(g.noteConst_TM.MAIN_UI_VISIBLE,self.uiVisible,self)
+end function addNoter(self)regNotification(g.menuConst_TM.NOTE_MAIN_MENU_OPEN,self.checkNewBtnIsOpen,self)
+end function addNote(self)regNotification(g.noteConst_TM.NOTE_MAIN_BACKGROUND_REFRESH,self.mainBackgroundRefresh,self)
+regNotification(g.noteConst_TM.NOTE_MAIN_ACTIVITY_NOTIFY_REFRESH,self.activityNotifyRefresh,self)end
+function addBindable(self)g.mainData_TM.userdata:bindSetter("level",self._levelChange,self)end
+function removeNoter(self)removeNotification(g.menuConst_TM.NOTE_MAIN_MENU_OPEN,self)end
+function removeNote(self)removeNotification(g.noteConst_TM.NOTE_MAIN_BACKGROUND_REFRESH,self)
+removeNotification(g.noteConst_TM.NOTE_MAIN_ACTIVITY_NOTIFY_REFRESH,self)end
+function _levelChange(self)self:activityNotifyRefresh()end
+function initTown(self)self.town=MainTown:new({touchPriority=self:getTouchPriority()})self:addWidget(self.town)
+end function initUserInfo(self)self.userinfo=MainUserInfo:new()self:addWidget(self.userinfo)g.util:adapterNodePosition(self.userinfo,true)
+end function initManeyItem(self)self.maney=MainMoneyInfoItem:new()self.maney:setPosition(ccp(790,595))
+self:addWidget(self.maney)g.util:adapterNodePosition(self.maney,true)end
+function initMenu(self)self.menu=MainMenu:new()self:addWidget(self.menu)g.util:adapterNodePosition(self.menu,false)
+end function initFuncMenu(self)self.funcMenu=FuncMenu:new()self:addWidget(self.funcMenu)g.util:adapterNodePosition(self.funcMenu,true)
+end function initActivityMenu(self)self.activityMenu=ActivityMenu:new()self:addWidget(self.activityMenu)g.util:adapterNodePosition(self.activityMenu,true)
+end function init(self)g.assetManager:addSpriteFrameByName("UI_main")g.mainData_TM.astrolabeData:checkRedPoint()
+self:initTown()self:initActivityMenu()self:initMenu()self:initUserInfo()self:initManeyItem()self:initFuncMenu()
+self:sceneReady()self:showAdPanel()g.loadingManager:hideMainLoading()end
+function uiVisible(self,noter)end
+function showAdPanel(self)local timeStamp=g.localDataManager:getNumber("TimeMachineAdPanel"..g.pid)or 0
+if not g.timeUtil:checkTimeIsToday(timeStamp)then g.moduleManager.open(g.panelNameConst_TM.timeMachineAdPanel)
+end end function activityNotifyRefresh(self)end
+function mainBackgroundRefresh(self)self.town:refreshScene()end
+function checkNewBtnIsOpen(self,noter)local switchArray=self.proxy.switchArray if#switchArray<1 then return end
+self.menu:setOpenSwitchData(switchArray)self.funcMenu:setOpenSwitchData(switchArray)self.activityMenu:setOpenSwitchData(switchArray)
+self.proxy.switchArray={}end function backScene(self)super.backScene(self)self.town:backScene()self.userinfo:backUI()
+self.visiTime=0 g.mainData_TM.userdata:updateFc()end
+function hideScene(self)super.hideScene(self)self.town:hideScene()self.userinfo:hideUI()end
+function initRedPTree(self)self:checkPlayerTitleRedP()end
+function checkPlayerTitleRedP(self)local playerTitle=g.mainData_TM.playerTitleData.redPoints.playerTitle
+playerTitle:refreshState()playerTitle:getState()end
+function upToTop(self)g.mainData_TM.treasureData:refreshStage()end
+function dispose(self)removeNotification(g.noteConst_TM.MAIN_UI_VISIBLE,self)if g.mainData_TM and g.mainData_TM.userdata then
+g.mainData_TM.userdata:unbindSetter("level",self)end self:removeNoter()self:removeNote()if self.menu then self.menu:dispose()end
+if self.activityMenu then self.activityMenu:dispose()end if self.town then self.town:dispose()end if self.userinfo then self.userinfo:dispose()end
+if self.maney then self.maney:dispose()end if self.funcMenu then self.funcMenu:dispose()end self.enChatProxy=nil
+self.enCampaignProxy=nil self.proxy=nil self.visiTime=nil self.initer=nil super.dispose(self)if type(exitTimeMachine)=="function"then
+exitTimeMachine()elseif TMContext.isActive()then TMContext.exit()end end
+end end,true)
 _R("game/game_TM/modules_TM/main/TimeMachineAdPanel",function(...) module(...,_SU"BasePanel",_PS)
 LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"
 SuperMapConst=require("game.game_TM.consts_TM.SuperMapConst")
@@ -792,136 +707,110 @@ _getOpenSwitchData=_BaseProxy_TM._getOpenSwitchData
 _M=getfenv(1)
 _ins=nil
 _B(_M,"ins",3539) end end,true)
-_R("game/game_TM/modules_TM/main/userInfo/MainUserInfo",function(...) module(...,_SM"main.userinfo.MainUserInfo",_PS)
-LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"
-function ctor(a)
-super.ctor(a)
-a:init()
-g.mainData.userdata:bindSetter("dress_id",a._fashionChange,a)
-end
-function init(a)
-a:initLayout()
-a:addBindable()
-a:addNoter()
-a:refreshUserHead()
-end
-function addNoter(a)
-regNotification(g.noteConst.USER_HEAD_CHANGE,a.refreshUserHead,a)
-regNotification(g.noteConst.USER_HEADFRAME_CHANGE,a.refreshUserHeadFrame,a)
-end
-function removeNoter(a)
-removeNotification(g.noteConst.USER_HEAD_CHANGE,a)
-removeNotification(g.noteConst.USER_HEADFRAME_CHANGE,a)
-end
-_B(_M,"refreshUserHead",5910)
-function initLayout(a)
-a.panel=g.baseJsonUI:new("UI_main_head_tm")
-a.panel:setPosition(ccp(0,515))
-a.panel:addEvent(a:createTabEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-a:addChild(a.panel)
-a.panel_head=a.panel:getUIByName("Panel_head")
-a.useravatarbox=g.priceIconFactory:createIconById(g.priceTypeConst.HEAD_FRAME,g.mainData.userdata:getHeadFrameId(),nil,g.priceTypeConst.TYPE_5)
-a.useravatarbox:setPosition(ccp(45,45))
-a.panel_head:addChild(a.useravatarbox,1)
-a.panel_battle=a.panel:getUIByName("Panel_battle")
-a.label_level=a.panel:getUIByName("Label_level")
-a.label_name=a.panel:getUIByName("Label_name")
-a.Label_time2=a.panel:getUIByName("Label_time2")
-a.button_change=a.panel:getUIByName("Button_change")
-a:updateButtonChangeHero()
-g.util.addLabelStroke(a.label_level,ccc3(0x52,0X42,0x42))
-g.util.addLabelStroke(a.label_name,ccc3(0,0,0))
-a._scorePro=ProgressBarWithUI:new(a.panel:getUIByName("ProgressBar_exp"))
-a.label_exp=a.panel:getUIByName("Label_exp_number")
-g.util.addLabelStroke(a.label_exp,ccc3(0,0,0))
-g.util.addLabelStroke(a.label_level,ccc3(0,0,0))
-local b=0
-a.zhandouliNumber=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,b)
-a.zhandouliNumber:setPosition(ccp(1,0))
-a.panel_battle:addChild(a.zhandouliNumber)
-a:upData()
-a:addTime()
-end
-function addBindable(a)
-g.mainData.userdata:bindSetter("level",a._levelChange,a)
-g.mainData.userdata:bindSetter("uname",a._unameChange,a)
-g.mainData.userdata:bindSetter("utid",a._utidChange,a)
-g.mainData.userdata:bindSetter("exp",a._expChange,a)
-g.mainData.userdata:bindSetter("fc",a._fcChange,a)
-end
-function removeBindable(a)
-g.mainData.userdata:unbindSetter("level",a)
-g.mainData.userdata:unbindSetter("uname",a)
-g.mainData.userdata:unbindSetter("utid",a)
-g.mainData.userdata:unbindSetter("exp",a)
-g.mainData.userdata:unbindSetter("fc",a)
-end
-function createTabEvent(a)
-local b={}
-b["Panel_touch"]=function()
-if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_106,true)then
-g.moduleManager.open(g.panelNameConst.userInfoPanel)
-end
-end
-b["Button_change"]=function()a:onButtonChangeHero()end
-b["Button_fanhui"]=function()g.moduleManager.backScene()end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Panel_touch"]=g.soundConst.SOUND_TX_HEROINFO_BTN
-b["Button_change"]=g.soundConst.SOUND_TX_HEROINFO_BTN
-b["Button_fanhui"]=g.soundConst.SOUND_TX_HEROINFO_BTN
-return b
-end
-_B(_M,"_vipChange",2)
-function upData(a)
-a.label_name:setText(g.mainData.userdata.uname)
-a.label_level:setText(string.format(lang("boss_14"),g.mainData.userdata.level))
-a:_expChange()
-a:_fcChange()
-end
-function addTime(a,b)
-a:removeTime()
-local c=g.timeManager:getServerTime()
-local d=g.mainData.timeMachineData:getTmEndTime()
-local e=g.mainData.timeMachineData:getTmWorldChampionShowTime()
-local f=d-e
-local h=f-c
-a.Label_time2:setText(g.timeUtil:getTimeString(h))
-a._timeLblAdapter=LessTimeLabelAdapter:new()
-a._timeLblAdapter:regInfo(a.Label_time2,a._lessTimerChangeFunc,a,a._lessTimerComplete,a)
-a._timeLblAdapter:setLessTime(h)
-end
-_B(_M,"_lessTimerChangeFunc",1052)
-function _lessTimerComplete(a)
-if a.removeTime then
-a:removeTime()
-end
-while true do
-if g.moduleManager.getCurrentSceneName()==g.sceneNameConst.mainScene then
-g.moduleManager.forceCloseAllPanel()
-break
-else
-g.moduleManager.backScene()
-end
-end
-local b=g.databaseManager.currentConfigReader:getConfig()
-g.alertManager:showConfirmAlert(lang("friend_20"),b.tm_exit_des,lang("friend_18"),nil)
-exitTimeMachine()
-end
-_B(_M,"removeTime",2120)
-function dispose(a)
-if a.removeTime then
-a:removeTime()
-end
-g.mainData.userdata:unbindSetter("dress_id",a)
-a:removeUserHead()
-a:removeNoter()
-a:removeBindable()
-a._scorePro:dispose()
-a.useravatarbox:dispose()
-a.panel=nil
-super.dispose(a)
-end end)
+_R("game/game_TM/modules_TM/main/userInfo/MainUserInfo",function()return function(...)
+module(...,seeall("game.modules.main.userinfo.MainUserInfo"),package.seeall)local TMContext=require("core.TMContext")
+LessTimeLabelAdapter=require("ui.LessTimeLabelAdapter")
+function ctor(self)super.ctor(self)self:init()g.mainData.userdata:bindSetter("dress_id",self._fashionChange,self)
+end function init(self)self:initLayout()self:addBindable()self:addNoter()self:refreshUserHead()end
+function addNoter(self)regNotification(g.noteConst.USER_HEAD_CHANGE,self.refreshUserHead,self)
+regNotification(g.noteConst.USER_HEADFRAME_CHANGE,self.refreshUserHeadFrame,self)end
+function removeNoter(self)removeNotification(g.noteConst.USER_HEAD_CHANGE,self)removeNotification(g.noteConst.USER_HEADFRAME_CHANGE,self)
+end function refreshUserHead(self,note)local heroInfo=g.mainData.herosData:getMajorHeroInfo()local image=g.userHeadManager:getUserHead(g.pid,nil,99,99,g.mainData.userdata.utid,NOTE_USERHEAD,heroInfo:getQuality(),g.mainData.userdata.dress_id)
+self:addHead(image)end function initLayout(self)self.panel=g.baseJsonUI:new("UI_main_head_tm")self.panel:setPosition(ccp(0,515))
+self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())self:addChild(self.panel)
+self.panel_head=self.panel:getUIByName("Panel_head")self.useravatarbox=g.priceIconFactory:createIconById(g.priceTypeConst.HEAD_FRAME,g.mainData.userdata:getHeadFrameId(),nil,g.priceTypeConst.TYPE_5)
+self.useravatarbox:setPosition(ccp(45,45))self.panel_head:addChild(self.useravatarbox,1)self.panel_battle=self.panel:getUIByName("Panel_battle")
+self.label_level=self.panel:getUIByName("Label_level")self.label_name=self.panel:getUIByName("Label_name")
+self.Label_time2=self.panel:getUIByName("Label_time2")self.button_change=self.panel:getUIByName("Button_change")
+self:updateButtonChangeHero()g.util.addLabelStroke(self.label_level,ccc3(0x52,0X42,0x42))g.util.addLabelStroke(self.label_name,ccc3(0,0,0))
+self._scorePro=ProgressBarWithUI:new(self.panel:getUIByName("ProgressBar_exp"))self.label_exp=self.panel:getUIByName("Label_exp_number")
+g.util.addLabelStroke(self.label_exp,ccc3(0,0,0))g.util.addLabelStroke(self.label_level,ccc3(0,0,0))local gap=0
+self.zhandouliNumber=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,gap)self.zhandouliNumber:setPosition(ccp(1,0))
+self.panel_battle:addChild(self.zhandouliNumber)self:upData()self:addTime()end
+function addBindable(self)g.mainData.userdata:bindSetter("level",self._levelChange,self)g.mainData.userdata:bindSetter("uname",self._unameChange,self)
+g.mainData.userdata:bindSetter("utid",self._utidChange,self)g.mainData.userdata:bindSetter("exp",self._expChange,self)
+g.mainData.userdata:bindSetter("fc",self._fcChange,self)end
+function removeBindable(self)g.mainData.userdata:unbindSetter("level",self)g.mainData.userdata:unbindSetter("uname",self)
+g.mainData.userdata:unbindSetter("utid",self)g.mainData.userdata:unbindSetter("exp",self)g.mainData.userdata:unbindSetter("fc",self)
+end function createTabEvent(self)local tab={}tab["Panel_touch"]=function()if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_106,true)then
+g.moduleManager.open(g.panelNameConst.userInfoPanel)end end tab["Button_change"]=function()self:onButtonChangeHero()end
+tab["Button_fanhui"]=function()g.moduleManager.backScene()if TMContext.isActive()then if type(exitTimeMachine)=="function"then
+exitTimeMachine()else TMContext.exit()end end end return tab end
+function createTabSound(self)local tab={}tab["Panel_touch"]=g.soundConst.SOUND_TX_HEROINFO_BTN tab["Button_change"]=g.soundConst.SOUND_TX_HEROINFO_BTN
+tab["Button_fanhui"]=g.soundConst.SOUND_TX_HEROINFO_BTN return tab end
+function _vipChange(self)end function upData(self)self.label_name:setText(g.mainData.userdata.uname)self.label_level:setText(string.format(lang("boss_14"),g.mainData.userdata.level))
+self:_expChange()self:_fcChange()end
+function addTime(self,time)self:removeTime()local curTime=g.timeManager:getServerTime()local actEndTime=g.mainData.timeMachineData:getTmEndTime()
+local showTime=g.mainData.timeMachineData:getTmWorldChampionShowTime()local readEndTime=actEndTime-showTime
+local lessTime=readEndTime-curTime self.Label_time2:setText(g.timeUtil:getTimeString(lessTime))self._timeLblAdapter=LessTimeLabelAdapter:new()
+self._timeLblAdapter:regInfo(self.Label_time2,self._lessTimerChangeFunc,self,self._lessTimerComplete,self)
+self._timeLblAdapter:setLessTime(lessTime)end
+function _lessTimerChangeFunc(self,sec)return g.timeUtil:getTimeStringLongTime(sec)end
+function _lessTimerComplete(self)if self.removeTime then self:removeTime()end for _=1,32 do local curScene=g.moduleManager.getCurrentSceneName()
+if curScene==g.sceneNameConst.mainScene then g.moduleManager.forceCloseAllPanel()break end g.moduleManager.backScene()
+if g.moduleManager.getCurrentSceneName()==curScene then break end end local config=g.databaseManager and g.databaseManager.currentConfigReader and g.databaseManager.currentConfigReader:getConfig()or nil
+local exitDes=config and config.tm_exit_des or nil if exitDes==nil then local mainDb=TMContext.getMain("databaseManager")
+if mainDb==nil then local ok,mainCls=pcall(require,"game.manager.DatabaseManager")if ok and type(mainCls)=="table"and type(mainCls.ins)=="function"then
+local okIns,insObj=pcall(mainCls.ins,mainCls)if okIns then mainDb=insObj end end end local mainConfig=mainDb and mainDb.currentConfigReader and mainDb.currentConfigReader:getConfig()or nil
+exitDes=mainConfig and mainConfig.tm_exit_des or nil end if exitDes~=nil then g.alertManager:showConfirmAlert(lang("friend_20"),exitDes,lang("friend_18"),nil)
+end if type(exitTimeMachine)=="function"then exitTimeMachine()else TMContext.exit()end end
+function removeTime(self)if self._timeLblAdapter then self._timeLblAdapter:dispose()self._timeLblAdapter=nil
+end end function dispose(self)if self.removeTime then self:removeTime()end g.mainData.userdata:unbindSetter("dress_id",self)
+self:removeUserHead()self:removeNoter()self:removeBindable()self._scorePro:dispose()self.useravatarbox:dispose()
+self.panel=nil super.dispose(self)end
+end end,true)
+_R("game/game_TM/modules_TM/heroSkin/HeroSkinProxy",function()return function(...)
+module(...,seeall("core.BaseProxy"),package.seeall)FormationTipUtil=require("game.game_TM.modules_TM.heroFormation.FormationTipUtil")
+AttrCalculateUtil=require("game.game_TM.modules_TM.heroFormation.AttrCalculateUtil")dress_info=nil
+selectMatrialMap={}_ins=nil function ins(self)_ins=_ins or self:new()return _ins end
+function ctor(self)super.ctor(self)end
+function getHeroSkinUpQuicklyList(self)local all_items={}local dbItem=g.databaseManager_TM.heroSkinConfigReader:getRowById(1)
+local bag_items=dbItem.item_order for _,info in ipairs(bag_items)do local haveItem=g.mainData_TM.bagData:getItemByTempId(info[1])
+local haveNum=g.mainData_TM.bagData:getNumByTempId(info[1])table.insert(all_items,{id=info[1],num=haveNum,exp=info[2],item=haveItem[1]})
+end return all_items end function getHeroSkinUpMatrialsItems(self,item,is_auto_add)local all_items={}
+local dbItem=g.databaseManager_TM.heroSkinConfigReader:getRowById(1)local bag_items=dbItem.item_order
+local exp=0 for _,info in ipairs(bag_items)do local haveItem=g.mainData_TM.bagData:getItemByTempId(info[1])
+local haveNum=g.mainData_TM.bagData:getNumByTempId(info[1])for i=1,haveNum do if is_auto_add then if#all_items<5 and exp<item:calOnceExpLimit()then
+table.insert(all_items,{item=haveItem[1],exp=info[2]})exp=exp+info[2]end else table.insert(all_items,{item=haveItem[1],exp=info[2]})
+end end end return all_items end
+function init(self)end function sendRemoveSkinAll(self,heroInfo,skinId,callback)if not g.mainData_TM.heroSkinData:isOpen()then
+return end local cmd=g.netConst_TM and g.netConst_TM.CS_HEROSKIN_REMOVE_ALL if not cmd then return end g.network:sendMsg(cmd,
+function(ret,args)heroInfo:setDressId(0)local attrMap_before=AttrCalculateUtil:getShowAttrMap(heroInfo)
+local skinInfo=g.mainData_TM.heroFormationData:getSkinInfo(heroInfo.formationPos)if skinInfo and skinInfo:getItem()and skinInfo:getItem().formationPos then
+skinInfo:removeAllItem()end local attr=FormationTipUtil:getHeroAttrChange(attrMap_before,heroInfo)g.tipsManager:showAttributeChangeTips({["attr"]=attr,["gap"]=-50})
+FormationTipUtil:showFcTip()if callback then callback()end sendNotification(g.noteConst_TM.NOTE_FASHION_CHANGE,heroInfo.formationPos)
+g.mainData_TM.heroSkinData:checkRedPoint()end,{heroInfo.hid})end
+function sendSetSkinAttr(self,heroInfo,skinId,wearType,callback)if not g.mainData_TM.heroSkinData:isOpen()then
+return end local cmd=g.netConst_TM and g.netConst_TM.CS_HEROSKIN_SETHEROSKIN if not cmd then return end g.network:sendMsg(cmd,
+function(ret,args)local attrMap_before=AttrCalculateUtil:getShowAttrMap(heroInfo)local skinInfo=g.mainData_TM.heroFormationData:getSkinInfo(heroInfo.formationPos)
+local item=g.mainData_TM.heroSkinData:getSkinById(skinId)skinInfo:addItem(item)local attr=FormationTipUtil:getHeroAttrChange(attrMap_before,heroInfo)
+g.tipsManager:showAttributeChangeTips({["attr"]=attr,["gap"]=-50})FormationTipUtil:showFcTip()if callback then
+callback()end sendNotification(g.noteConst_TM.NOTE_HEROSKIN_SET_SKIN)g.mainData_TM.heroSkinData:checkRedPoint()
+end,{heroInfo.hid,skinId,wearType})end
+function sendSetSkinLooks(self,heroInfo,skinId,wearType,callback)if not g.mainData_TM.heroSkinData:isOpen()then
+return end local cmd=g.netConst_TM and g.netConst_TM.CS_HEROSKIN_SETHEROSKIN if not cmd then return end g.network:sendMsg(cmd,
+function(ret,args)heroInfo:setDressId(skinId)if(callback)then callback()end sendNotification(g.noteConst_TM.NOTE_FASHION_CHANGE,heroInfo.formationPos)
+FormationTipUtil:showFcTip()end,{heroInfo.hid,skinId,wearType})end
+function sendSkinReinforceRequest(self,item,add_level)if not g.mainData_TM.heroSkinData:isOpen()then
+return end local msgArry={}local exp=0 for i,v in ipairs(self.selectMatrialMap)do local tempId=v.item.templateId
+if not msgArry[tostring(tempId)]then msgArry[tostring(tempId)]=0 end if msgArry[tostring(tempId)]then
+msgArry[tostring(tempId)]=msgArry[tostring(tempId)]+1 end exp=exp+v.exp end
+function fun()local cmd=g.netConst_TM and g.netConst_TM.CS_HEROSKIN_UPGRADE if not cmd then return end g.network:sendMsg(cmd,
+function(ret,args)item:setReinforceLevel(ret.lv,ret.cur_exp)self.selectMatrialMap={}sendNotification(g.noteConst_TM.NOTE_HEROSKIN_UP_SECCESS,add_level)
+end,{item.dbItem.id,msgArry})end if exp>item:calOnceExpLimit()then g.alertManager:showAlert(lang("translate_4265"),function(...)
+fun()end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)else fun()end end
+function sendRebornSkinPreview(self,skinId,callback)if not g.mainData_TM.heroSkinData:isOpen()then return
+end local cost=g.databaseManager_TM.heroSkinConfigReader:getRowById(1).reborn_cost if(g.spendManager_TM:checkIsEnoughByInfo(cost[1][1],cost[1][2],true)==false)then
+return end local cmd=g.netConst_TM and g.netConst_TM.CS_HEROSKIN_REBORN_SHOW if not cmd then return end g.network:sendMsg(cmd,
+function(ret,args)if callback then callback(ret)end end,{skinId})end
+function sendRebornSkin(self,skinId,items)if not g.mainData_TM.heroSkinData:isOpen()then return end local cost=g.databaseManager_TM.heroSkinConfigReader:getRowById(1).reborn_cost
+if(g.spendManager_TM:checkIsEnoughByInfo(cost[1][1],cost[1][3],true)==false)then return end if g.util:checkBagsFullByRewards(items)then
+return end local cmd=g.netConst_TM and g.netConst_TM.CS_HEROSKIN_REBORN if not cmd then return end g.network:sendMsg(cmd,
+function(ret,args)g.spendManager_TM:spendByInfo(cost[1][1],cost[1][3])g.rewardManager_TM:addRewardsByFixTb(items,false)
+local item=g.mainData_TM.heroSkinData:getSkinById(skinId)item:reborn()FormationTipUtil:showFcTip()g.moduleManager.open(g.panelNameConst_TM.gainItemListInfoPanel,items)
+sendNotification(g.noteConst_TM.NOTE_HEROSKIN_REBORN_SECCESS,add_level)end,{skinId})end
+function sortHeroSkin(a,b)local quality_a=a["item"]["dbItem"]["quality"]local quality_b=b["item"]["dbItem"]["quality"]
+if quality_a==quality_b then local base_exp_a=a["exp"]local base_exp_b=b["exp"]if base_exp_a==base_exp_b then
+local id_a=a["item"]["id"]local id_b=b["item"]["id"]if id_a~=id_b then return id_a<id_b end else return exp_a<exp_b
+end else return quality_a<quality_b end end
+end end,true)

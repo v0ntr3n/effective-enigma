@@ -11,394 +11,117 @@ SWEEP_NO=0
 SWEEP_ING=1
 SWEEP_OK=2
 RESET_MAX_TIMES=3 end)
-_R("game/game_TM/modules_TM/dota/DotaProxy",function()return function(...) module(...,_SM"dota.DotaProxy",_PS)
-_M=getfenv(1)
-local _BaseProxy_TM=require("core.BaseProxy_TM")
-_getMainData=_BaseProxy_TM._getMainData
-_getDatabaseManager=_BaseProxy_TM._getDatabaseManager
-_getNetwork=_BaseProxy_TM._getNetwork
-_getOpenSwitchData=_BaseProxy_TM._getOpenSwitchData
-_ins=nil
-_B(_M,"ins",3539)
-DotaConst=_RT"dota.DotaConst.DotaConst"
-function essentialData(a)
-return{g.mainData_TM.userdata,g.mainData_TM.dotaData,g.mainData_TM.shopTowerData}
-end
-function getLives(a)
-return g.mainData_TM.dotaData.normal_now_attack_num>0 and g.mainData_TM.dotaData.normal_now_attack_num or 0
-end
-function getAddReward(a,b)
-local c={}
-c=b
-return c
-end
-function getAddBackReward(a,b)
-local c={}
-c=b
-return c
-end
-function normalAttack(a)
-g.network:sendMsg(a:normalAttackMethodName(),function(b,c)
-if b=="regroup"then
-g.moduleManager.open(g.panelNameConst_TM.dotaRegroupTips)
-elseif b=="current_notopen"then
-g.mainData_TM.dotaData._autoAtk=false
-g.alertSuspend:showAlert(lang("zyl_dota_1"))
-else
-a:onNormalAttack(b,c)
-end
-end,{a:getCurrentData().data.id})
-end
-function onNormalAttack(a,b,c)
-local d=g.databaseManager_TM.copyReader:getCopyInfoById(a:getCurrentData().data.strongh_id)
-FightProxy:clearData()
-local e=true
-FightProxy:setFightBaseData({bgPic=d.pic,isHidePauseBtn=a:checkIsFirst(),isShowBarrage=false,isJump=e,isTimeMachineAtt=true,isJumpRound=true})
-b["isJump"]=e
-g.battleManager_TM:creatFight(g.fightConst.COPY_DOTA,b)
-if c[1]>g.mainData_TM.dotaData.normal_max_attack_layer then
-g.mainData_TM.dotaData.normal_max_attack_layer=c[1]
-end
-end
-function normalAttackResult(a,b,c,d)
-g.network:sendMsg(a:normalAttackResultMethodName(),function(c,d)a:onNormalAttackResult(c,d,b)end,{a:getCurrentData().data.id,c,d})
-end
-function getResetTimes(a)
-if g.databaseManager_TM.dotaConfigReader:getResetTimesLevel()<=g.mainData_TM.userdata.level then
-local b=1
-if b>DotaConst.RESET_MAX_TIMES then return DotaConst.RESET_MAX_TIMES end
-return b
-else
-return 1
-end
-end
-function resetDota(a,b)
-g.network:sendMsg(a:resetDotaMethodName(),function(c,d)
-if c=="regroup"then
-g.moduleManager.open(g.panelNameConst_TM.dotaRegroupTips)
-else
-a:onResetDota(c,d,b)
-end
-end,{})
-end
-function sweep(a,b)
-a._breakSweepCb=false
-g.network:sendMsg(a:sweepMethodName(),function(c,d)
-if c=="regroup"then
-g.moduleManager.open(g.panelNameConst_TM.dotaRegroupTips)
-else
-a:onSweep(c,d,b)
-end
-end,{})
-end
-function sendQuickSweep(a,b)
-g.network:sendMsg(g.netConst_TM.CS_DOTA_QUICK_SWEEP,function(c,d)
-if c=="regroup"then
-g.moduleManager.open(g.panelNameConst_TM.dotaRegroupTips)
-else
-a:onQuickSweep(c,b)
-end
-end,{})
-end
-function getEliteDotaDataIndex(a)
-local b=a:getEliteDotaData()[a.index]
-local c=b.dbItem.reward
-if b.isPass==false then
-return c,b.dbItem.first_reward
-end
-return c
-end
-function eliteDotaStatusUpdate(a)
-local b=a:getEliteDotaData()[a.index]
-local c=b.dbItem.reward
-g.rewardManager_TM:addRewardsByFixTb(c,false)
-if b.isPass==false then
-g.rewardManager_TM:addRewardsByFixTb(b.dbItem.first_reward,false)
-b:setPass()
-g.mainData_TM.dotaData:eliteDotaUp()
-local d=a:getEliteNextData()
-if d and not(d==-1)then
-d:setCurrent()
-end
-end
-g.mainData_TM.dotaData:addEliteAttackNum()
-g.mainData_TM.dotaData:setEliteLayer(a.index)
-end
-function eliteSweep(a)
-g.network:sendMsg(g.netConst_TM.CS_DOTA_SWEEP_ELITE,function(b,c)
-a:onEliteSweep(b,allNum,buyNum,cost)
-end,{a.tmpData.eliteData.dbItem.id,1})
-end
-function onEliteSweep(a)
-local b=a.tmpData
-local c={}
-local d=a.tmpData.eliteData
-local e=d.dbItem.reward
-g.rewardManager_TM:addRewardsByFixTb(e,false)
-g.mainData_TM.dotaData:addEliteAttackNum()
-g.mainData_TM.dotaData:setEliteLayer(d.dbItem.id)
-c.id=b.index
-c.type=1
-c.reward=e
-sendNotification(g.noteConst_TM.DOTA_ELITE_SWEEP_STATE,c)
-sendNotification(g.noteConst_TM.DOTA_ELITE_ATTACK_TIMES_CHG)
-b.index=b.index+1
-if not b.canEliteSweep then
-sendNotification(g.noteConst_TM.DOTA_ELITE_SWEEP_STATE,{type=3})
-elseif b.index>b.allNum then
-sendNotification(g.noteConst_TM.DOTA_ELITE_SWEEP_STATE,{type=3})
-else
-a:eliteSweep(a)
-end
-end
-function onEliteAttack(a,b,c)
-local d
-local e=g.databaseManager_TM.copyReader:getCopyInfoById(a:getEliteDotaData()[a.index].dbItem.strongh_id)
-FightProxy:clearData()
-local f=a:getEliteDotaData()[a.index].dbItem.id<a:getEliteMaxLayer()
-FightProxy:setFightBaseData({bgPic=e.pic,isShowBarrage=false,isJump=f,isTimeMachineAtt=true})
-b["isJump"]=f
-g.battleManager_TM:creatFight(g.fightConst.COPY_DOTA_ELITE,b)
-end
-function onPurgatoryAttack(a,b,c)
-if b=="not_open"then
-g.alertSuspend:showAlert(lang("translate_2876"))
-return
-end
-local d=g.mainData_TM.dotaData.purgatoryData[a.index]
-local e=g.databaseManager_TM.copyReader:getCopyInfoById(d.dbItem.strongh_id)
-FightProxy:clearData()
-local f=e._fightInfo
-local h=d.dbItem.id<a:getPurgatoryMaxLayer()
-FightProxy:setFightBaseData({bgPic=e.pic,isShowBarrage=false,isJump=h,fightCondition=f.judge,isTimeMachineAtt=true})
-b["isJump"]=h
-g.battleManager_TM:creatFight(g.fightConst.COPY_DOTA_PURGATORY,b)
-end
-function purgatoryAttackMethodName(a)return"tmPurgatory.attackPurgatory"end
-function purgatoryAttackResultMethodName(a)return"tmPurgatory.passPurgatory"end
-function purgatorySweep(a)
-g.network:sendMsg("tmPurgatory.sweepPurgatory",function(b,c)a:onPurgatorySweep(b)end,{a.tmpData.purgatoryData.dbItem.id,1})
-end
-function getFormation(a,b)
-local c,d=b["server_id"],b["pid"]
-g.network:sendMsg(g.netConst_TM.CS_TM_DOTA_GETFORMATION,
-function(b,c)
-a:onGetFormation(b,c)
-end,
-{c,d}
-)
-end
-_BT(_M,"onGetFormation",5489)
-_B(_M,"getRankListData",3962,"getRewardListData",2695)
-function getRankUserData(a,b)
-local c=function(a)
-table.sort(a,function(a,b)
-return a.rank<b.rank
-end)
-if b then b(a)end
-end
-a:sendRankUser(c)
-end
-function getRankResultData(a,b)
-local c=function(c)
-local d=c
-table.sort(d,function(a,b)
-if a.isRewardRec==true and b.isRewardRec==false then
-return false
-elseif a.isRewardRec==false and b.isRewardRec==true then
-return true
-else
-return a.activityDay>b.activityDay
-end
-end)
-for e,f in ipairs(d)do
-local g=a:getResultReward(f.teamType,f.rank,f.isRewardRec)
-d.reward=g
-end
-if b then b(d)end
-end
-a:sendResultUser(c)
-end
-function getRankRewradData(a,b)
-a.rewardData=a.rewardData or{}
-if a.rewardData[b]then return a.rewardData[b]end
-local c=g.databaseManager_TM.dotaRankReader:getAllIds()
-a.rewardData[b]={}
-for d,e in ipairs(c)do
-local f=g.databaseManager_TM.dotaRankReader:getRowById(e)
-if f.rank_type==b then
-table.insert(a.rewardData[b],f)
-end
-end
-return a.rewardData[b]
-end
-function getResultReward(a,b,c,d)
-local e=a:getRankRewradData(b)
-local f={}
-for g,h in ipairs(e)do
-if#h.rank==1 then
-if c==h.rank[1]then
-for i,j in ipairs(h.reward)do
-local k={}
-k.isRewardRec=d
-k.reward=j
-table.insert(f,k)
-end
-end
-else
-if c>=h.rank[1]and c<=h.rank[2]then
-for l,m in ipairs(h.reward)do
-local n={}
-n.isRewardRec=d
-n.reward=m
-table.insert(f,n)
-end
-end
-end
-end
-return f
-end
-function sendRankUser(a,b)
-g.network:sendMsg(
-g.netConst_TM.CS_TIME_MACHINE_TOWER_GETLAYERRANK,
-function(a,c)
-if a.err=="ok"then
-if b then b(a)end
-elseif a.err=="close"then
-elseif a.err=="regroup"then
-g.alertSuspend:showAlert(lang("translate_4286"))
-end
-end,
-{}
-)
-end
-function sendResultUser(a,b)
-g.network:sendMsg(
-g.netConst_TM.CS_TIME_MACHINE_TOWER_GETHISTORYRANK,
-function(a,c)
-if a.err=="ok"then
-g.mainData_TM.dotaData._rank_reward=false
-g.mainData_TM.dotaData.rankInfo=a.rankInfo
-if b then b(a.rankInfo)end
-elseif a.err=="close"then
-elseif a.err=="regroup"then
-g.alertSuspend:showAlert(lang("translate_4286"))
-end
-end,
-{}
-)
-end
-function sendFreeReward(a,b)
-g.network:sendMsg(
-g.netConst_TM.CS_TIME_MACHINE_TOWER_GETTDREWARD,
-function(a,c)
-if a=="ok"then
-g.mainData_TM.dotaData.isRecDay=1
-local d=g.databaseManager_TM.dotaConfigReader:getRowById(1).freeGift_reward
-g.rewardManager_TM:addRewardsByFixTb(d,false)
-AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)
-g.rewardListInfoManager_TM:showInfo(d)
-sendNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESHFREE)
-if b then b()end
-elseif a=="received"then
-g.alertSuspend:showAlert(lang("activity_binding_reward"))
-end
-end,
-{}
-)
-end
-function sendRankReward(a,b,c,d)
-g.network:sendMsg(
-g.netConst_TM.CS_TIME_MACHINE_TOWER_RECRANKREWARD,
-function(a,e)
-if a=="ok"then
-local f={}
-g.mainData_TM.dotaData:recRankReward(b)
-for h,i in pairs(c)do
-table.insert(f,i.reward)
-end
-g.rewardManager_TM:addRewardsByFixTb(f,false)
-AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)
-g.rewardListInfoManager_TM:showInfo(f)
-sendNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESH_RANKREWARD)
-if d then d()end
-end
-end,
-{b}
-)
-end
-function sendRankInfo(a,b)
-g.network:sendMsg(
-g.netConst_TM.CS_TM_DOTA_GETRANKINFO,
-function(a,c)
-if a.err=="ok"then
-g.mainData_TM.dotaData:setRankData(a)
-if b then b(a)end
-elseif a.err=="close"then
-elseif a.err=="no team"then
-elseif a.err=="time out"then
-elseif a.err=="regroup"then
-end
-end
-)
-end
-function autoAttack(a,b)
-if a:getLives()>0 then
-a:addRewards()
-a:dotaUp()
-a:checkElite()
-a:checkPurgatory()
-sendNotification(g.shopConst.NOTE_SHOP_RED_POINT)
-local c=g.mainData_TM.dotaData:getCurrentData()
-if c and c:getType()==DotaConst.CELLTYPE_BOX then
-a:getBoxReward(function()
-c.status=DotaConst.BOX_OPEN
-c.isCurrent=false
-a:openBox()
-a:normalAttack()
-end)
-else
-a:normalAttack()
-end
-else
-g.alertSuspend:showAlert(lang("translate_4344"))
-g.mainData_TM.dotaData._autoAtk=false
-end
-end
-function oneKeyPass(a,b)
-g.network:sendMsg(g.netConst_TM.CS_DOTA_ONEKEY_PASS,function(c)a:onOneKeyPass(c,b)end,{})
-end
-function onOneKeyPass(a,b)
-if b=="regroup"then
-g.moduleManager.open(g.panelNameConst_TM.dotaRegroupTips)
-return
-end
-local c=g.util:mergeRewards(b.dota_reward)
-local d=g.util:mergeRewards(b.dota_reward)
-local e=g.util:mergeRewards(b.box_reward)
-for f,h in pairs(e)do
-table.insert(c,h)
-end
-c=g.util:mergeRewards(c)
-g.rewardManager_TM:addRewardsByFixTb(c,false)
-local i=b.layer-a:getNormalDota()
-local j={
-type=2,
-starNum=0,
-backCb=function()
-g.mainData_TM.dotaData:dotaUpToLayer(b.layer)
-a:checkElite()
-a:checkPurgatory()
-sendNotification(g.shopConst_TM.NOTE_SHOP_RED_POINT)
-end,
-motionEndCb=function()
-end,
-resource=d,
-drop=e,
-strongh_num=i,
-}
-g.moduleManager.open(g.panelNameConst_TM.copyOneKeyPassPanel,j)
-end end end,true)
+_R("game/game_TM/modules_TM/dota/DotaProxy",function()return function(...)
+module(...,seeall("game.modules.dota.DotaProxy"),package.seeall)_M=getfenv(1)local _BaseProxy_TM=require("core.BaseProxy_TM")
+_getMainData=_BaseProxy_TM._getMainData _getDatabaseManager=_BaseProxy_TM._getDatabaseManager _getNetwork=_BaseProxy_TM._getNetwork
+_getOpenSwitchData=_BaseProxy_TM._getOpenSwitchData _ins=nil
+function ins()if not rawget(_M,"_ins")then rawset(_M,"_ins",_M:new())end return rawget(_M,"_ins")end
+DotaConst=require("game.game_TM.modules_TM.dota.DotaConst.DotaConst")HeroFormationInfo=require("game.game_TM.struct_TM.heroOther.HeroFormationInfo")
+FormationProxy=require("game.game_TM.modules_TM.formation.FormationProxy")
+function essentialData(self)return{g.mainData_TM.userdata,g.mainData_TM.dotaData,g.mainData_TM.shopTowerData}
+end function getLives(self)return g.mainData_TM.dotaData.normal_now_attack_num>0 and g.mainData_TM.dotaData.normal_now_attack_num or 0
+end function getAddReward(self,data)local newRewardData={}newRewardData=data return newRewardData end
+function getAddBackReward(self,rewardData)local newRewardData={}newRewardData=rewardData return newRewardData
+end function normalAttack(self)g.network:sendMsg(self:normalAttackMethodName(),function(ret,args)if ret=="regroup"then
+g.moduleManager.open(g.panelNameConst_TM.dotaRegroupTips)elseif ret=="current_notopen"then g.mainData_TM.dotaData._autoAtk=false
+g.alertSuspend:showAlert(lang("zyl_dota_1"))else self:onNormalAttack(ret,args)end end,{self:getCurrentData().data.id})
+end function onNormalAttack(self,ret,args)local copy=g.databaseManager_TM.copyReader:getCopyInfoById(self:getCurrentData().data.strongh_id)
+FightProxy:clearData()local isJump=true FightProxy:setFightBaseData({bgPic=copy.pic,isHidePauseBtn=self:checkIsFirst(),isShowBarrage=false,isJump=isJump,isTimeMachineAtt=true,isJumpRound=true})
+ret["isJump"]=isJump g.battleManager_TM:creatFight(g.fightConst.COPY_DOTA,ret)if args[1]>g.mainData_TM.dotaData.normal_max_attack_layer then
+g.mainData_TM.dotaData.normal_max_attack_layer=args[1]end end
+function normalAttackResult(self,callback,battleInfo,isWin)g.network:sendMsg(self:normalAttackResultMethodName(),function(ret,args)self:onNormalAttackResult(ret,args,callback)end,{self:getCurrentData().data.id,battleInfo,isWin})
+end function getResetTimes(self)if g.databaseManager_TM.dotaConfigReader:getResetTimesLevel()<=g.mainData_TM.userdata.level then
+local times=1 if times>DotaConst.RESET_MAX_TIMES then return DotaConst.RESET_MAX_TIMES end return times
+else return 1 end end function resetDota(self,callback)g.network:sendMsg(self:resetDotaMethodName(),function(ret,args)
+if ret=="regroup"then g.moduleManager.open(g.panelNameConst_TM.dotaRegroupTips)else self:onResetDota(ret,args,callback)
+end end,{})end function sweep(self,callback)self._breakSweepCb=false g.network:sendMsg(self:sweepMethodName(),function(ret,args)
+if ret=="regroup"then g.moduleManager.open(g.panelNameConst_TM.dotaRegroupTips)else self:onSweep(ret,args,callback)
+end end,{})end function sendQuickSweep(self,callback)g.network:sendMsg(g.netConst_TM.CS_DOTA_QUICK_SWEEP,function(ret,args)
+if ret=="regroup"then g.moduleManager.open(g.panelNameConst_TM.dotaRegroupTips)else self:onQuickSweep(ret,callback)
+end end,{})end function getEliteDotaDataIndex(self)local data=self:getEliteDotaData()[self.index]local reward=data.dbItem.reward
+if data.isPass==false then return reward,data.dbItem.first_reward end return reward end
+function eliteDotaStatusUpdate(self)local data=self:getEliteDotaData()[self.index]local reward=data.dbItem.reward
+g.rewardManager_TM:addRewardsByFixTb(reward,false)if data.isPass==false then g.rewardManager_TM:addRewardsByFixTb(data.dbItem.first_reward,false)
+data:setPass()g.mainData_TM.dotaData:eliteDotaUp()local next_data=self:getEliteNextData()if next_data and not(next_data==-1)then
+next_data:setCurrent()end end g.mainData_TM.dotaData:addEliteAttackNum()g.mainData_TM.dotaData:setEliteLayer(self.index)
+end function eliteSweep(self)g.network:sendMsg(g.netConst_TM.CS_DOTA_SWEEP_ELITE,function(ret,args)self:onEliteSweep(ret,allNum,buyNum,cost)
+end,{self.tmpData.eliteData.dbItem.id,1})end
+function onEliteSweep(self)local tmpData=self.tmpData local noteData={}local data=self.tmpData.eliteData
+local reward=data.dbItem.reward g.rewardManager_TM:addRewardsByFixTb(reward,false)g.mainData_TM.dotaData:addEliteAttackNum()
+g.mainData_TM.dotaData:setEliteLayer(data.dbItem.id)noteData.id=tmpData.index noteData.type=1 noteData.reward=reward
+sendNotification(g.noteConst_TM.DOTA_ELITE_SWEEP_STATE,noteData)sendNotification(g.noteConst_TM.DOTA_ELITE_ATTACK_TIMES_CHG)
+tmpData.index=tmpData.index+1 if not tmpData.canEliteSweep then sendNotification(g.noteConst_TM.DOTA_ELITE_SWEEP_STATE,{type=3})
+elseif tmpData.index>tmpData.allNum then sendNotification(g.noteConst_TM.DOTA_ELITE_SWEEP_STATE,{type=3})
+else self:eliteSweep(self)end end
+function onEliteAttack(self,ret,args)local elite local copy=g.databaseManager_TM.copyReader:getCopyInfoById(self:getEliteDotaData()[self.index].dbItem.strongh_id)
+FightProxy:clearData()local isJump=self:getEliteDotaData()[self.index].dbItem.id<self:getEliteMaxLayer()
+FightProxy:setFightBaseData({bgPic=copy.pic,isShowBarrage=false,isJump=isJump,isTimeMachineAtt=true})ret["isJump"]=isJump
+g.battleManager_TM:creatFight(g.fightConst.COPY_DOTA_ELITE,ret)end
+function onPurgatoryAttack(self,ret,args)if ret=="not_open"then g.alertSuspend:showAlert(lang("translate_2876"))
+return end local purgatory=g.mainData_TM.dotaData.purgatoryData[self.index]local copy=g.databaseManager_TM.copyReader:getCopyInfoById(purgatory.dbItem.strongh_id)
+FightProxy:clearData()local battleInfo=copy._fightInfo local isJump=purgatory.dbItem.id<self:getPurgatoryMaxLayer()
+FightProxy:setFightBaseData({bgPic=copy.pic,isShowBarrage=false,isJump=isJump,fightCondition=battleInfo.judge,isTimeMachineAtt=true})
+ret["isJump"]=isJump g.battleManager_TM:creatFight(g.fightConst.COPY_DOTA_PURGATORY,ret)end
+function purgatoryAttackMethodName(self)return"tmPurgatory.attackPurgatory"end
+function purgatoryAttackResultMethodName(self)return"tmPurgatory.passPurgatory"end
+function purgatorySweep(self)g.network:sendMsg("tmPurgatory.sweepPurgatory",function(ret,args)self:onPurgatorySweep(ret)end,{self.tmpData.purgatoryData.dbItem.id,1})
+end function getFormation(self,data)local serverId,pid=data["server_id"],data["pid"]g.network:sendMsg(g.netConst_TM.CS_TM_DOTA_GETFORMATION,
+function(ret,args)self:onGetFormation(ret,args)end,{serverId,pid})end
+function onGetFormation(self,ret,args,callback)local heroFormationInfo=HeroFormationInfo:new()
+heroFormationInfo:init(ret)FormationProxy:ins().heroFormationInfo=heroFormationInfo g.moduleManager.open(g.sceneNameConst_TM.formationSceneOther,nil,true)
+if(callback)then callback()end end
+function getRankListData(self,rank_type,callback)if rank_type==1 then self:getRankUserData(callback)
+elseif rank_type==2 then self:getRankResultData(callback)elseif rank_type==3 then end end
+function getRewardListData(self,reward_type,callback)local listData=self:getRankRewradData(reward_type)if callback then callback(listData)end
+end function getRankUserData(self,callback)local cb=function(ret)table.sort(ret,function(a,b)return a.rank<b.rank
+end)if callback then callback(ret)end end self:sendRankUser(cb)end
+function getRankResultData(self,callback)local cb=function(ret)local tb=ret table.sort(tb,function(a,b)if a.isRewardRec==true and b.isRewardRec==false then
+return false elseif a.isRewardRec==false and b.isRewardRec==true then return true else return a.activityDay>b.activityDay
+end end)for i,v in ipairs(tb)do local rewards=self:getResultReward(v.teamType,v.rank,v.isRewardRec)tb.reward=rewards
+end if callback then callback(tb)end end self:sendResultUser(cb)end
+function getRankRewradData(self,type)self.rewardData=self.rewardData or{}if self.rewardData[type]then return self.rewardData[type]end
+local ids=g.databaseManager_TM.dotaRankReader:getAllIds()self.rewardData[type]={}for i,v in ipairs(ids)do
+local db=g.databaseManager_TM.dotaRankReader:getRowById(v)if db.rank_type==type then table.insert(self.rewardData[type],db)
+end end return self.rewardData[type]end
+function getResultReward(self,stage,rank,isRewardRec)local rewardData=self:getRankRewradData(stage)local curStageReward={}
+for i,v in ipairs(rewardData)do if#v.rank==1 then if rank==v.rank[1]then for j,k in ipairs(v.reward)do
+local tb={}tb.isRewardRec=isRewardRec tb.reward=k table.insert(curStageReward,tb)end end else if rank>=v.rank[1]and rank<=v.rank[2]then
+for j,k in ipairs(v.reward)do local tb={}tb.isRewardRec=isRewardRec tb.reward=k table.insert(curStageReward,tb)
+end end end end return curStageReward end
+function sendRankUser(self,cb)g.network:sendMsg(g.netConst_TM.CS_TIME_MACHINE_TOWER_GETLAYERRANK,
+function(ret,args)if ret.err=="ok"then if cb then cb(ret)end elseif ret.err=="close"then elseif ret.err=="regroup"then
+g.alertSuspend:showAlert(lang("translate_4286"))end end,{})end
+function sendResultUser(self,cb)g.network:sendMsg(g.netConst_TM.CS_TIME_MACHINE_TOWER_GETHISTORYRANK,
+function(ret,args)if ret.err=="ok"then g.mainData_TM.dotaData._rank_reward=false g.mainData_TM.dotaData.rankInfo=ret.rankInfo
+if cb then cb(ret.rankInfo)end elseif ret.err=="close"then elseif ret.err=="regroup"then g.alertSuspend:showAlert(lang("translate_4286"))
+end end,{})end function sendFreeReward(self,cb)g.network:sendMsg(g.netConst_TM.CS_TIME_MACHINE_TOWER_GETTDREWARD,
+function(ret,args)if ret=="ok"then g.mainData_TM.dotaData.isRecDay=1 local get_reward=g.databaseManager_TM.dotaConfigReader:getRowById(1).freeGift_reward
+g.rewardManager_TM:addRewardsByFixTb(get_reward,false)AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)
+g.rewardListInfoManager_TM:showInfo(get_reward)sendNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESHFREE)
+if cb then cb()end elseif ret=="received"then g.alertSuspend:showAlert(lang("activity_binding_reward"))
+end end,{})end function sendRankReward(self,activityDay,get_reward,cb)g.network:sendMsg(g.netConst_TM.CS_TIME_MACHINE_TOWER_RECRANKREWARD,
+function(ret,args)if ret=="ok"then local reward={}g.mainData_TM.dotaData:recRankReward(activityDay)for k,v in pairs(get_reward)do
+table.insert(reward,v.reward)end g.rewardManager_TM:addRewardsByFixTb(reward,false)AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)
+g.rewardListInfoManager_TM:showInfo(reward)sendNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESH_RANKREWARD)
+if cb then cb()end end end,{activityDay})end
+function sendRankInfo(self,cb)g.network:sendMsg(g.netConst_TM.CS_TM_DOTA_GETRANKINFO,
+function(ret,args)if ret.err=="ok"then g.mainData_TM.dotaData:setRankData(ret)if cb then cb(ret)end
+elseif ret.err=="close"then elseif ret.err=="no team"then elseif ret.err=="time out"then elseif ret.err=="regroup"then
+end end)end function autoAttack(self,callback)if self:getLives()>0 then self:addRewards()self:dotaUp()
+self:checkElite()self:checkPurgatory()sendNotification(g.shopConst.NOTE_SHOP_RED_POINT)local curData=g.mainData_TM.dotaData:getCurrentData()
+if curData and curData:getType()==DotaConst.CELLTYPE_BOX then self:getBoxReward(function()curData.status=DotaConst.BOX_OPEN
+curData.isCurrent=false self:openBox()self:normalAttack()end)else self:normalAttack()end else g.alertSuspend:showAlert(lang("translate_4344"))
+g.mainData_TM.dotaData._autoAtk=false end end
+function oneKeyPass(self,cb)g.network:sendMsg(g.netConst_TM.CS_DOTA_ONEKEY_PASS,function(ret)self:onOneKeyPass(ret,cb)end,{})
+end function onOneKeyPass(self,ret)if ret=="regroup"then g.moduleManager.open(g.panelNameConst_TM.dotaRegroupTips)
+return end local allReward=g.util:mergeRewards(ret.dota_reward)local dotaReward=g.util:mergeRewards(ret.dota_reward)
+local boxReward=g.util:mergeRewards(ret.box_reward)for k,v in pairs(boxReward)do table.insert(allReward,v)
+end allReward=g.util:mergeRewards(allReward)g.rewardManager_TM:addRewardsByFixTb(allReward,false)local sweepLayer=ret.layer-self:getNormalDota()
+local _data={type=2,starNum=0,backCb=function()g.mainData_TM.dotaData:dotaUpToLayer(ret.layer)self:checkElite()
+self:checkPurgatory()sendNotification(g.shopConst_TM.NOTE_SHOP_RED_POINT)end,motionEndCb=function()end,
+resource=dotaReward,drop=boxReward,strongh_num=sweepLayer,}g.moduleManager.open(g.panelNameConst_TM.copyOneKeyPassPanel,_data)
+end
+end end,true)
 _R("game/game_TM/modules_TM/dota/DotaRegroupTips",function(...) module(...,_SU"BasePanel",_PS)
 function getName(a)return g.panelNameConst_TM.dotaRegroupTips end
 _B(_M,"addNoter",2,"removeNoter",2,"ctor",1613,"dataReady",2357,"loadRes",2,"removeRes",2)
@@ -411,329 +134,101 @@ a.panel:addTouchBeginSoundMap(a:createTabSound())
 a:initPanel()
 end
 _B(_M,"createTabEvent",2613,"createTabSound",1933,"initPanel",2,"dispose",1684) end)
-_R("game/game_TM/modules_TM/dota/DotaScene",function(...) module(...,_SM"dota.DotaScene",_PS)
-_M=getfenv(1)
-DotaProxy=_RT"dota.DotaProxy"
-DotaStronghCell=_RT"dota.components.DotaStronghCell"
-DotaBoxItemCell=_RT"dota.components.DotaBoxItemCell"
-DotaConst=_RT"dota.DotaConst.DotaConst"
-ResourcesFreeCombineUI=_RT"uiModule.ResourcesFreeCombineUI"
-function ctor(a,b,c)
-super.ctor(a,b,c)
-a.stronghTb={}
-a.proxy=DotaProxy:ins()
-a.proxy:checkDataAvialable(function(...)
-a:dataReady()
-end)
-end
-function addNoter(a)
-regNotification(g.noteConst_TM.DOTA_BOX_OPEN,a.updateBoxInfo,a)
-regNotification(g.noteConst_TM.DOTA_SWEEP_UPDATE,a.update,a)
-regNotification(g.noteConst_TM.DOTA_CHANGE_CHAPTER,a.chapterChange,a)
-regNotification(g.shopConst.NOTE_SHOP_RED_POINT,a.updateRedPoint,a)
-regNotification(g.noteConst_TM.DOTA_ELITE_RED_POINT,a.checkEliteTimesPoint,a)
-regNotification(g.noteConst_TM.NOTE_DOTA_PURGATORY_RED_POINT,a.checkPurgatoryTimesPoint,a)
-regNotification(g.noteConst_TM.NOTE_DOTA_TIME_UPDATE_STATE,a.updateChangeTime,a)
-regNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESHFREE,a.updateRankRedPoint,a)
-regNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESH_RANKREWARD,a.updateRankRedPoint,a)
-end
-function removeNoter(a)
-if hasNotification(g.noteConst_TM.DOTA_BOX_OPEN,a)then
-removeNotification(g.noteConst_TM.DOTA_BOX_OPEN,a)
-end
-if hasNotification(g.noteConst_TM.DOTA_SWEEP_UPDATE,a)then
-removeNotification(g.noteConst_TM.DOTA_SWEEP_UPDATE,a)
-end
-if hasNotification(g.noteConst_TM.DOTA_CHANGE_CHAPTER,a)then
-removeNotification(g.noteConst_TM.DOTA_CHANGE_CHAPTER,a)
-end
-if hasNotification(g.shopConst.NOTE_SHOP_RED_POINT,a)then
-removeNotification(g.shopConst.NOTE_SHOP_RED_POINT,a)
-end
-if hasNotification(g.noteConst_TM.DOTA_ELITE_RED_POINT,a)then
-removeNotification(g.noteConst_TM.DOTA_ELITE_RED_POINT,a)
-end
-if hasNotification(g.noteConst_TM.NOTE_DOTA_PURGATORY_RED_POINT,a)then
-removeNotification(g.noteConst_TM.NOTE_DOTA_PURGATORY_RED_POINT,a)
-end
-if hasNotification(g.noteConst_TM.NOTE_DOTA_TIME_UPDATE_STATE,a)then
-removeNotification(g.noteConst_TM.NOTE_DOTA_TIME_UPDATE_STATE,a)
-end
-if hasNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESHFREE,a)then
-removeNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESHFREE,a)
-end
-if hasNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESH_RANKREWARD,a)then
-removeNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESH_RANKREWARD,a)
-end
-end
-function dataReady(a)
-a:addNoter()
-a:setBind()
-a:loadEffect()
-a:_initLayout()
-a:update()
-a:initResourcesUI()
-a:_addBgEffect()
-a:sceneReady()
-a:getRankInfo()
-a:setStarItems()
-a:updateRankRedPoint()
-end
-function getRankInfo(a)
-a.proxy:sendRankInfo(function()
-a:updateRankRedPoint()
-end)
-end
-function _initLayout(a)
-g.assetManager:addSpriteFrameByName("dota")
-a.panel=g.baseJsonUI:new("UI_timeMachine_dota_main")
-a.lb_word1=a.panel:getUIByName("Label_word1")
-a.lb_word2=a.panel:getUIByName("Label_word2")
-a.lb_resetPrice=a.panel:getUIByName("Label_resetPrice")
-a.lb_silver=a.panel:getUIByName("Label_silver")
-a.lb_dotaCoin=a.panel:getUIByName("Label_xuanTie")
-a.lb_box=a.panel:getUIByName("Label_box")
-a.lb_resetWord=a.panel:getUIByName("Label_resetWord")
-a.lb_resetTimes=a.panel:getUIByName("Label_resetTimes")
-a.img_gold=a.panel:getUIByName("Image_gold")
-a.lb_hasDotaCoin=a.panel:getUIByName("Label_xuanTie2")
-a.lb_resetLabel=a.panel:getUIByName("Label_resetLabel")
-a.lb_xuanTieName=a.panel:getUIByName("Label_xuanTieName")
-a.bt_joss=a.panel:getUIByName("Button_joss")
-a.lb_attackNum=a.panel:getUIByName("Label_fight_num")
-a.bt_reset=a.panel:getUIByName("Button_reset")
-a.bt_sweep=a.panel:getUIByName("Button_sweep")
-a.bt_elite=a.panel:getUIByName("Button_elite")
-a.bt_purgatory=a.panel:getUIByName("Button_purgatory")
-a.panel1=a.panel:getUIByName("Panel_1")
-a.panel2=a.panel:getUIByName("Panel_2")
-a.panel3=a.panel:getUIByName("Panel_3")
-a.panel_reward=a.panel:getUIByName("Panel_reward")
-a.panel_reset=a.panel:getUIByName("Panel_reset")
-a.bt_shop=a.panel:getUIByName("Button_shop")
-a.panel_bgEffect=a.panel:getUIByName("Panel_bgEffect")
-a.bt_rank=a.panel:getUIByName("Button_rank")
-a._redRank=a.panel:getUIByName("Image_rank_red")
-a:addWidget(a.panel)
-a.bt_reset:enableTitleStroke(ccc3(0x9a,0x32,0x1e),1,true)
-a.bt_sweep:enableTitleStroke(ccc3(0x9a,0x32,0x1e),1,true)
-g.util.addLabelStroke(a.lb_resetWord,ccc3(0,0,0))
-g.util.addLabelStroke(a.lb_resetTimes,ccc3(0,0,0))
-g.util.addLabelStroke(a.lb_resetLabel,ccc3(0,0,0))
-g.util.addLabelStroke(a.lb_resetPrice,ccc3(0,0,0))
-a.panel:addEvent(a:createTabEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-a.lb_xuanTieName:setText(lang("dota_source_tower_coin"))
-a:checkRewardPoint()
-a:checkEliteTimesPoint()
-a:checkPurgatoryTimesPoint()
-end
-function createTabEvent(a)
-local b={}
-b["Button_back"]=function()g.moduleManager.backScene()end
-b["Button_reset"]=function()a:reset()end
-b["Button_sweep"]=function()a:sweeping()end
-b["Button_add"]=function()a:addAttackTimes()end
-b["Button_joss"]=function()g.linkTargetManager:linkById(138)end
-b["Button_purgatory"]=function()a:purgatory()end
-b["Button_elite"]=function()a:elite()end
-b["Button_formation"]=function()g.moduleManager.open(g.panelNameConst_TM.formationPanel)end
-b["Button_shop"]=function()g.shopManager_TM:openShopById(g.shopConst.SHOP_TYPE_TOWER)end
-b["Button_rank"]=function()
-if g.mainData_TM.dotaData._isRegroup then
-g.alertSuspend:showAlert(lang("translate_4303"))
-else
-g.moduleManager.open(g.panelNameConst_TM.dotaRankPanel)
-end
-end
-b["Button_help"]=function()g.moduleManager.open(g.panelNameConst.introductionPanel,135)end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK
-b["Button_sweep"]=g.soundConst.SOUND_TX_UI_FUBEN
-b["Button_reset"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_joss"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_purgatory"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_shop"]=g.soundConst.SOUND_UI_DIANJIBAOXIANG
-b["Button_elite"]=g.soundConst.SOUND_JIAOFEI
-b["Button_rank"]=g.soundConst.SOUND_UI_PAIHANGBANG
-b["Button_formation"]=g.soundConst.SOUND_TX_UI_BUZHEN
-b["Button_add"]=g.soundConst.SOUND_CHAT_SEND_BTN
-b["Button_help"]=g.soundConst.SOUND_CHAT_SEND_BTN
-return b
-end
-_B(_M,"initResourcesUI",4326)
-function chapterChange(a)
-local b="chuchangyunTX"
-local c=CCArmature:create(b)
-c.name=b
-c:setPosition(ccp(568,320))
-a:addChild(c)
-local d=function()
-a.proxy.isAction=false
-a:update()
-end
-a:_clearStrongh()
-g.util:armatureNamesPlayBackCall(c,{{"chuchangyunTX_he",1000008},{"chuchangyunTX_kai",1000007}},d)
-end
-function updateResetTimes(a)
-if tolua.isnull(a.panel)then
-return
-end
-a.panel_reset:setVisible(true)
-a.lb_resetPrice:setText("")
-a.lb_resetTimes:setText(a.proxy:getCanResetTimes())
-if a.proxy:getCanResetTimes()>0 then
-if a.proxy:getResetGold()==0 then
-a.panel_reset:setVisible(false)
-a.bt_reset:setTitleText(lang("dota_free_reset"))
-else
-a.bt_reset:setTitleText("")
-a.lb_resetLabel:setText(lang("dota_reset"))
-end
-else
-a.panel_reset:setVisible(false)
-a.bt_reset:setTitleText(lang("dota_no_reset"))
-end
-end
-function addAttackTimes(a)
-local b=a.proxy:getNormalCanBuyTimes()
-if b>0 then
-local c=a.proxy:getNormalCurrentBuyPrice()
-local d=function()
-a.proxy:buyNormalDotaTimes(function()a:setAttackTimes()end)
-end
-local e={
-cancelCb=nil,
-sureCb=d,
-tip1=string.format(lang("dota_buy_attack_tip1"),c),
-tip2=string.format(lang("dota_buy_attack_tip2"),b),
-spendNum=c,title=lang("dota_tip"),
-cancelBtnText=lang("dota_cancel"),
-sureBtnText=lang("dota_confirm")}
-g.moduleManager.open(g.panelNameConst.spendGoldPanel,e)
-else
-local f=function()g.moduleManager.open(g.panelNameConst.vipPanel)end
-local h={
-cancelCb=nil,
-sureCb=f,
-tip1=lang("dota_buy_attack_tip4"),
-tip2=string.format(lang("dota_buy_vip")),
-cancelBtnText=lang("dota_buy_vip_think"),
-sureBtnText=lang("dota_buy_vip_recharge")
-}
-g.moduleManager.open(g.panelNameConst.vipNotEnoughPanel,h)
-end
-end
-function reset(a)
-local b=a.proxy:getCanResetTimes()
-if b>0 then
-if a.proxy:checkReset()then g.alertSuspend:showAlert(lang("dota_no_reset_tip"))return end
-if not a.proxy:checkBoxIsOpen()then
-g.alertSuspend:showAlert(lang("dota_has_box_tip"))
-return
-else
-a:resetTip()
-end
-else
-g.alertSuspend:showAlert(lang(lang("dota_no_reset")))
-end
-end
-function sweeping(a)
-local b=a.proxy:getLives()
-if b<=0 then
-g.alertSuspend:showAlert(lang("dota_attack_times_no_enough"))
-return
-end
-local c=g.mainData_TM.userdata.level
-local d=g.mainData_TM.userdata.vip
-local e=g.databaseManager_TM.dotaConfigReader:getSweepOpenLevel()
-local f=g.databaseManager_TM.dotaConfigReader:getQuickSweepOpenLevel()
-if c>=e then
-local h=a.proxy:getNormalDotaMax()
-local i=a.proxy:getNormalDota()
-if h<1 then
-g.alertSuspend:showAlert(lang("dota_no_sweep_layer"))
-elseif i==h then
-g.alertSuspend:showAlert(lang("dota_no_sweep"))
-else
-local j=function()
-g.moduleManager.open(g.panelNameConst_TM.dotaSweepPanel)
-end
-local k=function()
-if c>=f then
-g.moduleManager.open(g.panelNameConst_TM.dotaQuickSweepPanel)
-else
-g.moduleManager.open(g.panelNameConst_TM.dotaSweepPanel)
-end
-end
-local l=string.format(lang("dota_sweep_tip"),h)
-g.alertManager:showRichTextAlert(l,k)
-end
-end
-end
-function backScene(a)
-a:_setLives()
-a:update_coin()
-super.backScene(a)
-end
-function dispose(a)
-g.assetManager:removeSpriteFrameByName("dota")
-a:_clearStrongh()
-a:_clearScheduler()
-a.proxy.isAction=false
-a:unloadEffect()
-a:removeNoter()
-a:unBind()
-a.stronghTb=nil
-a.currentData=nil
-a.proxy=nil
-a.panel=nil
-if(not tolua.isnull(a.redRewardIcon))then
-a.redRewardIcon:removeFromParentAndCleanup(true)
-a.redRewardIcon=nil
-end
-if a.redEliteTimesIcon then
-a.redEliteTimesIcon:removeFromParentAndCleanup(true)
-a.redEliteTimesIcon=nil
-end
-sendNotification(g.menuConst_TM.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.CAMPAIGN_TOWER})
-super.dispose(a)
-end
-function _clearScheduler(a)
-if a._schedulerId and a._schedulerId~=-1 then g.timerManager:removeTimer(a._schedulerId)end
-a._schedulerId=nil
-end
-function setStarItems(a,b)
-a:_clearScheduler()
-a._schedulerId=g.timerManager:addTimer(1,function(...)
-a:updateTimeNum()
-end)
-end
-function updateChangeTime(a,b)a:setAttackTimes()end
-function updateTimeNum(a)
-if g.mainData_TM.dotaData.normal_now_attack_num~=0 then
-return
-end
-local b=g.timeManager:getServerTime()
-local c=g.mainData_TM.dotaData.normal_now_attack_recover_time
-local d=c+g.mainData_TM.dotaData._normaleCDTime-b
-a.lb_attackNum:setText(g.timeUtil:getTimeString(d))
-end
-function updateRankRedPoint(a)
-local b=false
-if g.mainData_TM.dotaData._isRegroup then
-b=false
-else
-b=g.mainData_TM.dotaData:checkRankRedPoint()
-if not b then
-b=g.mainData_TM.dotaData:checkDayRedPoint()
-end
-end
-a._redRank:setVisible(b)
-end end)
+_R("game/game_TM/modules_TM/dota/DotaScene",function()return function(...)
+module(...,seeall("game.modules.dota.DotaScene"),package.seeall)_M=getfenv(1)DotaProxy=require("game.game_TM.modules_TM.dota.DotaProxy")
+DotaStronghCell=require("game.game_TM.modules_TM.dota.components.DotaStronghCell")DotaBoxItemCell=require("game.game_TM.modules_TM.dota.components.DotaBoxItemCell")
+DotaConst=require("game.game_TM.modules_TM.dota.DotaConst.DotaConst")ResourcesFreeCombineUI=require("game.game_TM.modules_TM.uiModule.ResourcesFreeCombineUI")
+function ctor(self,options,args)super.ctor(self,options,args)end
+function addNoter(self)regNotification(g.noteConst_TM.DOTA_BOX_OPEN,self.updateBoxInfo,self)
+regNotification(g.noteConst_TM.DOTA_SWEEP_UPDATE,self.update,self)regNotification(g.noteConst_TM.DOTA_CHANGE_CHAPTER,self.chapterChange,self)
+regNotification(g.shopConst.NOTE_SHOP_RED_POINT,self.updateRedPoint,self)regNotification(g.noteConst_TM.DOTA_ELITE_RED_POINT,self.checkEliteTimesPoint,self)
+regNotification(g.noteConst_TM.NOTE_DOTA_PURGATORY_RED_POINT,self.checkPurgatoryTimesPoint,self)
+regNotification(g.noteConst_TM.NOTE_DOTA_TIME_UPDATE_STATE,self.updateChangeTime,self)regNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESHFREE,self.updateRankRedPoint,self)
+regNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESH_RANKREWARD,self.updateRankRedPoint,self)end
+function removeNoter(self)if hasNotification(g.noteConst_TM.DOTA_BOX_OPEN,self)then removeNotification(g.noteConst_TM.DOTA_BOX_OPEN,self)
+end if hasNotification(g.noteConst_TM.DOTA_SWEEP_UPDATE,self)then removeNotification(g.noteConst_TM.DOTA_SWEEP_UPDATE,self)
+end if hasNotification(g.noteConst_TM.DOTA_CHANGE_CHAPTER,self)then removeNotification(g.noteConst_TM.DOTA_CHANGE_CHAPTER,self)
+end if hasNotification(g.shopConst.NOTE_SHOP_RED_POINT,self)then removeNotification(g.shopConst.NOTE_SHOP_RED_POINT,self)
+end if hasNotification(g.noteConst_TM.DOTA_ELITE_RED_POINT,self)then removeNotification(g.noteConst_TM.DOTA_ELITE_RED_POINT,self)
+end if hasNotification(g.noteConst_TM.NOTE_DOTA_PURGATORY_RED_POINT,self)then removeNotification(g.noteConst_TM.NOTE_DOTA_PURGATORY_RED_POINT,self)
+end if hasNotification(g.noteConst_TM.NOTE_DOTA_TIME_UPDATE_STATE,self)then removeNotification(g.noteConst_TM.NOTE_DOTA_TIME_UPDATE_STATE,self)
+end if hasNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESHFREE,self)then removeNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESHFREE,self)
+end if hasNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESH_RANKREWARD,self)then removeNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESH_RANKREWARD,self)
+end end function dataReady(self)self:addNoter()self:setBind()self:loadEffect()self:_initLayout()self:update()
+self:initResourcesUI()self:_addBgEffect()self:sceneReady()self:getRankInfo()self:setStarItems()self:updateRankRedPoint()
+end function getRankInfo(self)self.proxy:sendRankInfo(function()self:updateRankRedPoint()end)end
+function _initLayout(self)g.assetManager:addSpriteFrameByName("dota")self.panel=g.baseJsonUI:new("UI_timeMachine_dota_main")
+self.lb_word1=self.panel:getUIByName("Label_word1")self.lb_word2=self.panel:getUIByName("Label_word2")
+self.lb_resetPrice=self.panel:getUIByName("Label_resetPrice")self.lb_silver=self.panel:getUIByName("Label_silver")
+self.lb_dotaCoin=self.panel:getUIByName("Label_xuanTie")self.lb_box=self.panel:getUIByName("Label_box")
+self.lb_resetWord=self.panel:getUIByName("Label_resetWord")self.lb_resetTimes=self.panel:getUIByName("Label_resetTimes")
+self.img_gold=self.panel:getUIByName("Image_gold")self.lb_hasDotaCoin=self.panel:getUIByName("Label_xuanTie2")
+self.lb_resetLabel=self.panel:getUIByName("Label_resetLabel")self.lb_xuanTieName=self.panel:getUIByName("Label_xuanTieName")
+self.bt_joss=self.panel:getUIByName("Button_joss")self.lb_attackNum=self.panel:getUIByName("Label_fight_num")
+self.bt_reset=self.panel:getUIByName("Button_reset")self.bt_sweep=self.panel:getUIByName("Button_sweep")
+self.bt_elite=self.panel:getUIByName("Button_elite")self.bt_purgatory=self.panel:getUIByName("Button_purgatory")
+self.panel1=self.panel:getUIByName("Panel_1")self.panel2=self.panel:getUIByName("Panel_2")self.panel3=self.panel:getUIByName("Panel_3")
+self.panel_reward=self.panel:getUIByName("Panel_reward")self.panel_reset=self.panel:getUIByName("Panel_reset")
+self.bt_shop=self.panel:getUIByName("Button_shop")self.panel_bgEffect=self.panel:getUIByName("Panel_bgEffect")
+self.bt_rank=self.panel:getUIByName("Button_rank")self._redRank=self.panel:getUIByName("Image_rank_red")
+self:addWidget(self.panel)self.bt_reset:enableTitleStroke(ccc3(0x9a,0x32,0x1e),1,true)self.bt_sweep:enableTitleStroke(ccc3(0x9a,0x32,0x1e),1,true)
+g.util.addLabelStroke(self.lb_resetWord,ccc3(0,0,0))g.util.addLabelStroke(self.lb_resetTimes,ccc3(0,0,0))
+g.util.addLabelStroke(self.lb_resetLabel,ccc3(0,0,0))g.util.addLabelStroke(self.lb_resetPrice,ccc3(0,0,0))
+self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())self.lb_xuanTieName:setText(lang("dota_source_tower_coin"))
+self:checkRewardPoint()self:checkEliteTimesPoint()self:checkPurgatoryTimesPoint()end
+function createTabEvent(self)local tab={}tab["Button_back"]=function()g.moduleManager.backScene()end tab["Button_reset"]=function()self:reset()end
+tab["Button_sweep"]=function()self:sweeping()end tab["Button_add"]=function()self:addAttackTimes()end tab["Button_joss"]=function()g.linkTargetManager:linkById(138)end
+tab["Button_purgatory"]=function()self:purgatory()end tab["Button_elite"]=function()self:elite()end tab["Button_formation"]=function()g.moduleManager.open(g.panelNameConst_TM.formationPanel)end
+tab["Button_shop"]=function()g.shopManager_TM:openShopById(g.shopConst.SHOP_TYPE_TOWER)end tab["Button_rank"]=function()
+if g.mainData_TM.dotaData._isRegroup then g.alertSuspend:showAlert(lang("translate_4303"))else g.moduleManager.open(g.panelNameConst_TM.dotaRankPanel)
+end end tab["Button_help"]=function()g.moduleManager.open(g.panelNameConst.introductionPanel,135)end
+return tab end function createTabSound(self)local tab={}tab["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK
+tab["Button_sweep"]=g.soundConst.SOUND_TX_UI_FUBEN tab["Button_reset"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_joss"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_purgatory"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_shop"]=g.soundConst.SOUND_UI_DIANJIBAOXIANG tab["Button_elite"]=g.soundConst.SOUND_JIAOFEI
+tab["Button_rank"]=g.soundConst.SOUND_UI_PAIHANGBANG tab["Button_formation"]=g.soundConst.SOUND_TX_UI_BUZHEN
+tab["Button_add"]=g.soundConst.SOUND_CHAT_SEND_BTN tab["Button_help"]=g.soundConst.SOUND_CHAT_SEND_BTN
+return tab end function initResourcesUI(self)self._resourcesUI=ResourcesFreeCombineUI:new()self:addChild(self._resourcesUI)
+self._resourcesUI:regInfo({g.priceTypeConst.EXECUTION,g.priceTypeConst.COPPER})end
+function chapterChange(self)local name="chuchangyunTX"local armature=CCArmature:create(name)armature.name=name
+armature:setPosition(ccp(568,320))self:addChild(armature)local callback=function()self.proxy.isAction=false
+self:update()end self:_clearStrongh()g.util:armatureNamesPlayBackCall(armature,{{"chuchangyunTX_he",1000008},{"chuchangyunTX_kai",1000007}},callback)
+end function updateResetTimes(self)if tolua.isnull(self.panel)then return end self.panel_reset:setVisible(true)
+self.lb_resetPrice:setText("")self.lb_resetTimes:setText(self.proxy:getCanResetTimes())if self.proxy:getCanResetTimes()>0 then
+if self.proxy:getResetGold()==0 then self.panel_reset:setVisible(false)self.bt_reset:setTitleText(lang("dota_free_reset"))
+else self.bt_reset:setTitleText("")self.lb_resetLabel:setText(lang("dota_reset"))end else self.panel_reset:setVisible(false)
+self.bt_reset:setTitleText(lang("dota_no_reset"))end end
+function addAttackTimes(self)local canBuyTimes=self.proxy:getNormalCanBuyTimes()if canBuyTimes>0 then
+local spendGold=self.proxy:getNormalCurrentBuyPrice()local callback=function()self.proxy:buyNormalDotaTimes(function()self:setAttackTimes()end)
+end local data={cancelCb=nil,sureCb=callback,tip1=string.format(lang("dota_buy_attack_tip1"),spendGold),
+tip2=string.format(lang("dota_buy_attack_tip2"),canBuyTimes),spendNum=spendGold,title=lang("dota_tip"),
+cancelBtnText=lang("dota_cancel"),sureBtnText=lang("dota_confirm")}g.moduleManager.open(g.panelNameConst.spendGoldPanel,data)
+else local cb=function()g.moduleManager.open(g.panelNameConst.vipPanel)end local tb={cancelCb=nil,sureCb=cb,
+tip1=lang("dota_buy_attack_tip4"),tip2=string.format(lang("dota_buy_vip")),cancelBtnText=lang("dota_buy_vip_think"),
+sureBtnText=lang("dota_buy_vip_recharge")}g.moduleManager.open(g.panelNameConst.vipNotEnoughPanel,tb)end
+end function reset(self)local canResetTimes=self.proxy:getCanResetTimes()if canResetTimes>0 then if self.proxy:checkReset()then g.alertSuspend:showAlert(lang("dota_no_reset_tip"))return end
+if not self.proxy:checkBoxIsOpen()then g.alertSuspend:showAlert(lang("dota_has_box_tip"))return else self:resetTip()
+end else g.alertSuspend:showAlert(lang(lang("dota_no_reset")))end end
+function sweeping(self)local canResetTimes=self.proxy:getLives()if canResetTimes<=0 then g.alertSuspend:showAlert(lang("dota_attack_times_no_enough"))
+return end local level=g.mainData_TM.userdata.level local vip=g.mainData_TM.userdata.vip local openLevel=g.databaseManager_TM.dotaConfigReader:getSweepOpenLevel()
+local quick_sweep=g.databaseManager_TM.dotaConfigReader:getQuickSweepOpenLevel()if level>=openLevel then
+local normal_dota_max=self.proxy:getNormalDotaMax()local normal_dota=self.proxy:getNormalDota()if normal_dota_max<1 then
+g.alertSuspend:showAlert(lang("dota_no_sweep_layer"))elseif normal_dota==normal_dota_max then g.alertSuspend:showAlert(lang("dota_no_sweep"))
+else local callback=function()g.moduleManager.open(g.panelNameConst_TM.dotaSweepPanel)end local confirmCbFun=function()
+if level>=quick_sweep then g.moduleManager.open(g.panelNameConst_TM.dotaQuickSweepPanel)else g.moduleManager.open(g.panelNameConst_TM.dotaSweepPanel)
+end end local text=string.format(lang("dota_sweep_tip"),normal_dota_max)g.alertManager:showRichTextAlert(text,confirmCbFun)
+end end end function backScene(self)self:_setLives()self:update_coin()super.backScene(self)end
+function dispose(self)self:_clearScheduler()sendNotification(g.menuConst_TM.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.CAMPAIGN_TOWER})
+super.dispose(self)end function _clearScheduler(self)if self._schedulerId and self._schedulerId~=-1 then g.timerManager:removeTimer(self._schedulerId)end
+self._schedulerId=nil end function setStarItems(self,items)self:_clearScheduler()self._schedulerId=g.timerManager:addTimer(1,function(...)
+self:updateTimeNum()end)end function updateChangeTime(self,note)self:setAttackTimes()end
+function updateTimeNum(self)if g.mainData_TM.dotaData.normal_now_attack_num~=0 then return end local curTime=g.timeManager:getServerTime()
+local normalTime=g.mainData_TM.dotaData.normal_now_attack_recover_time local nextTime=normalTime+g.mainData_TM.dotaData._normaleCDTime-curTime
+self.lb_attackNum:setText(g.timeUtil:getTimeString(nextTime))end
+function updateRankRedPoint(self)local isShow=false if g.mainData_TM.dotaData._isRegroup then isShow=false
+else isShow=g.mainData_TM.dotaData:checkRankRedPoint()if not isShow then isShow=g.mainData_TM.dotaData:checkDayRedPoint()
+end end self._redRank:setVisible(isShow)end
+end end,true)
 _R("game/game_TM/modules_TM/dota/box/DotaBoxRewardPanel",function(...) module(...,_SM"dota.box.DotaBoxRewardPanel",_PS)
 DotaProxy=_RT"dota.DotaProxy"
 DotaConst=_RT"dota.DotaConst.DotaConst"

@@ -1909,3 +1909,270 @@ _BT(_M,"showFightEndPanel",6824)
 function recieveReportDataNoter(a,b)a:startNewFight()end
 _B(_M,"receiveNewFightNoter",36,"receiveFightEnd",36,"closeHandler",531)
 _BT(_M,"getName",507) end)
+_R("game/game_TM/modules_TM/legionBattle/fight/LegionBattleReadyScene",function()return function(...)
+module(...,seeall("ui.BaseScene"),package.seeall)LegionBattleFightProxy=require("game.modules.legionBattle.fight.LegionBattleFightProxy")
+LegionBattleUserHeadCell=require("game.modules.legionBattle.fight.LegionBattleUserHeadCell")
+ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")BarrageProxy=require("game.modules.barrage.BarrageProxy"):ins()
+UIEffectUtil=require("ui.UIEffectUtil")FormationProxy=require("game.game_TM.modules_TM.formation.FormationProxy")
+ChatConst=require("game.consts.ChatConst")LegionConst=require("game.consts.LegionConst")ChatConst=require("game.consts.ChatConst")
+_proxy=nil _is_auto_battle=nil _road_number=nil _can_battle=nil _my_team=nil _enemy_team=nil _city_id=nil
+_round=nil _my_select_index=nil _enemy_select_index=nil _start_time_end=nil _cur_my_info=nil
+_cur_enemy_info=nil function dispose(self)self._proxy=nil self._is_auto_battle=nil self._city_id=nil self._round=nil
+self._my_team=nil self._enemy_team=nil self._my_select_index=nil self._enemy_select_index=nil self._end_info=nil
+self._start_time_end=nil self._cur_my_info=nil self._cur_enemy_info=nil self:removePrepareTimer()self:removeJijieTimer()
+self:removeStartTimer()self:removeInspireTimer()self._my_hero_sprite=self:removeHeroSprite(self._my_hero_sprite)
+self._enemy_hero_sprite=self:removeHeroSprite(self._enemy_hero_sprite)if self._list_adapter_my then self._list_adapter_my:dispose()
+end self._list_adapter_my=nil if self._list_adapter_enemy then self._list_adapter_enemy:dispose()end self._list_adapter_enemy=nil
+self:removeNoter()self:removeRes()if self._fireSound then AudioEngine.stopEffect(self._fireSound)end
+super.dispose(self)end function removeNoter(self)removeNotification(g.noteConst.NOTE_LEGION_BATTLE_UPDATE_TEAM,self)
+removeNotification(g.noteConst.NOTE_LEGION_BATTLE_SELECT_HEAD,self)removeNotification(g.noteConst.NOTE_LEGION_BATTLE_FIGHT_END,self)
+removeNotification(g.noteConst.NOTE_LEGION_BATTLE_RESET_TEAM,self)removeNotification(g.noteConst.CHAT_MSG_CHANGE,self)
+end function addNoter(self)regNotification(g.noteConst.NOTE_LEGION_BATTLE_UPDATE_TEAM,self.receiveUpdateTeamList,self)
+regNotification(g.noteConst.NOTE_LEGION_BATTLE_SELECT_HEAD,self.receiveSelectHead,self)regNotification(g.noteConst.NOTE_LEGION_BATTLE_FIGHT_END,self.receiveFightEnd,self)
+regNotification(g.noteConst.NOTE_LEGION_BATTLE_RESET_TEAM,self.resetTeamList,self)regNotification(g.noteConst.CHAT_MSG_CHANGE,self.updateChatRed,self)
+end function removePrepareTimer(self)if self._prepare_timer then g.timerManager:removeTimer(self._prepare_timer)
+end self._prepare_timer=nil end
+function removeStartTimer(self)if self._start_timer then g.timerManager:removeTimer(self._start_timer)end
+self._start_timer=nil end function removeJijieTimer(self)if self._jijie_timer then g.timerManager:removeTimer(self._jijie_timer)
+end self._jijie_timer=nil end
+function removeInspireTimer(self)if self._inspire_cd_timer then g.timerManager:removeTimer(self._inspire_cd_timer)
+end self._inspire_cd_timer=nil end
+function removeHeroSprite(self,hero_sprite)if hero_sprite then hero_sprite:dispose()hero_sprite:removeFromParentAndCleanup(true)
+end return nil end function removeRes(self)g.assetManager:removeRes("formation/zhuangbeiTX_cheng_taozhuang")
+g.assetManager:removeRes("common/jubtuanzhanVSTX")g.assetManager:removeRes("common/juntuanzhandouTX_VS_lizi")
+g.assetManager:removeRes("common/juntuanzhandouTX_guwu")end
+function loadRes(self)g.assetManager:loadRes("formation/zhuangbeiTX_cheng_taozhuang")g.assetManager:loadRes("common/jubtuanzhanVSTX")
+g.assetManager:loadRes("common/juntuanzhandouTX_VS_lizi")g.assetManager:loadRes("common/juntuanzhandouTX_guwu")
+end function ctor(self,options,showCb)super.ctor(self)local args=options or{}self._city_id=args["city_id"]
+self._round=args["round"]self._proxy=LegionBattleFightProxy:ins()self._proxy:setCityId(self._city_id)self._proxy:setRound(self._round)
+self:dataReady()end function dataReady(self)self:loadRes()self:initLayout()self:addNoter()self:updateLayout()
+self:sceneReady()BarrageProxy:enterRoom(1,function()end)end
+function enterShow(self)local hide_introduce=g.mainData.legionBattleFightData:getHideIntroduceTag()if not hide_introduce then
+local data={}data["id"]=3 data["show_check"]=true data["call_back"]=function(is_hide)g.mainData.legionBattleFightData:setHideIntroduceTag(is_hide)
+end g.moduleManager.open(g.panelNameConst.imageIntroductionTagPanel,data)end super.enterShow(self)end
+function initLayout(self)self._panel=g.baseJsonUI:new("UI_clanBattle_main")self._panel:addEvent(self:createEventTable())
+self._panel:addTouchBeginSoundMap(self:createTabSound())self:addWidget(self._panel)local lb_daojishi=self._panel:getUIByName("Label_daojishi")
+lb_daojishi:setText(string.format("%s:",lang("cd_time")))g.util.addLabelStroke(lb_daojishi)self._lb_my_num=self._panel:getUIByName("Label_num1")
+self._lb_enemy_num=self._panel:getUIByName("Label_num2")g.util.addLabelStroke(self._lb_my_num)g.util.addLabelStroke(self._lb_enemy_num)
+self._lb_my_name=self._panel:getUIByName("Label_name1")self._lb_enemy_name=self._panel:getUIByName("Label_name2")
+self._lb_my_legion=self._panel:getUIByName("Label_title1")self._lb_enemy_legion=self._panel:getUIByName("Label_title2")
+g.util.addLabelStroke(self._lb_my_name)g.util.addLabelStroke(self._lb_enemy_name)g.util.addLabelStroke(self._lb_my_legion)
+g.util.addLabelStroke(self._lb_enemy_legion)self._lb_my_name:setText("")self._lb_enemy_name:setText("")
+self._img_my_info=self._panel:getUIByName("Image_nameBg1")self._img_enemy_info=self._panel:getUIByName("Image_nameBg2")
+self._lb_my_force=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE)self._panel:getUIByName("Panel_zhanli1"):addChild(self._lb_my_force)
+self._lb_my_force:setPosition(ccp(0,0))self._lb_enemy_force=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE)
+self._panel:getUIByName("Panel_zhanli2"):addChild(self._lb_enemy_force)self._lb_enemy_force:setPosition(ccp(0,0))
+self._img_my_info:setVisible(false)self._img_enemy_info:setVisible(false)self._img_prepare=self._panel:getUIByName("Image_time")
+self._lb_prepare_cd=self._panel:getUIByName("Label_time")self._lb_prepare_cd:setText("")self._img_prepare:setVisible(false)
+g.util.addLabelStroke(self._lb_prepare_cd)self._lb_inspire_cd=self._panel:getUIByName("Label_inspireCD")
+self._lb_inspire_cd:setText("")local listview_my=self._panel:getUIByName("ListView_1")self._list_adapter_my=ListViewWithBaseCellAdapter:new()
+self._list_adapter_my:regUI(listview_my,LegionBattleUserHeadCell,70,5,6,70)local listview_enemy=self._panel:getUIByName("ListView_2")
+self._list_adapter_enemy=ListViewWithBaseCellAdapter:new()self._list_adapter_enemy:regUI(listview_enemy,LegionBattleUserHeadCell,70,5,6,70)
+self._panel_lihui_my=self._panel:getUIByName("Panel_lihui1")self._panel_lihui_enemy=self._panel:getUIByName("Panel_lihui2")
+local war_info=g.mainData.legionBattleData:getWarInfoByCityId(self._city_id)if war_info and war_info[self._round]then
+local cur_info=war_info[self._round]local attack_guildname=cur_info["attack_guildname"]local defend_guildname=cur_info["defend_guildname"]
+local my_guild_id=g.mainData.legionData:getGuildID()local is_attack=g.mainData.legionBattleData:getIsAttackTeam(self._city_id,self._round,my_guild_id)
+local my_guild=""local enemy_guild=""if is_attack then my_guild=attack_guildname enemy_guild=defend_guildname
+else my_guild=defend_guildname enemy_guild=attack_guildname end self._lb_my_legion:setText(my_guild)self._lb_enemy_legion:setText(enemy_guild)
+end local panel_effect=self._panel:getUIByName("Panel_effect")UIEffectUtil:playArmature("jubtuanzhanVSTX",nil,ccp(0,0),0,panel_effect)
+UIEffectUtil:playArmature("juntuanzhandouTX_VS_lizi",nil,ccp(568,500),0,self._panel)AudioEngine.playEffectByID(g.soundConst.SOUND_LEGION_BATTLE_VS)
+g.util:performWithDelay(self._panel,function()self._fireSound=AudioEngine.playEffectByID(g.soundConst.SOUND_LEGION_BATTLE_VSFIRE)
+end,0.5)self._panel_start=self._panel:getUIByName("Panel_6")self._lb_start_time=self._panel:getUIByName("Label_time2")
+self._lb_time_des=self._panel:getUIByName("Label_time2_0")local lb_time3=self._panel:getUIByName("Label_daojishi2")
+lb_time3:setText(string.format("%s:",lang("cd_time")))self._panel_start:setVisible(false)self._lb_start_time:setText("")
+g.util.addLabelStroke(self._lb_time_des)g.util.addLabelStroke(lb_time3)self._lb_add_attack=self._panel:getUIByName("Label_attack")
+self._lb_add_defence=self._panel:getUIByName("Label_defence")self._lb_add_streak=self._panel:getUIByName("Label_qizi")
+self._btn_buy_guwu=self._panel:getUIByName("Button_add1")self._btn_buy_streak=self._panel:getUIByName("Button_add2")
+self._img_city=self._panel:getUIByName("Image_city")self._lb_city=self._panel:getUIByName("Label_cityName")
+local db_reader=g.databaseManager.clanBattleCityReader:getRowById(self._city_id)local icon_path=string.format("jsonUI/uiSource/clanBattleBuilding/%s.png",db_reader.pic)
+self._img_city:loadTexture(icon_path)self._img_city:setScale(0.5)local city_name=db_reader["city_name"]
+self._lb_city:setText(city_name)self._img_chat_red=self._panel:getUIByName("Image_redPoint")self._img_chat_red:setVisible(false)
+self._btn_buzhen=self._panel:getUIByName("Button_buzhen")self._btn_buzhen:setVisible(false)self._btn_jijie=self._panel:getUIByName("Button_jijie")
+self._btn_jijie:setVisible(false)local lb_canyu_name=self._panel:getUIByName("Label_canyu")lb_canyu_name:setText(string.format("%s:",lang("legion_battle_join_reward_tip")))
+self._lb_can_reward=self._panel:getUIByName("Label_rewardJoin")g.util.addLabelStroke(lb_canyu_name)g.util.addLabelStroke(self._lb_can_reward)
+local db_reader=g.databaseManager.clanBattleConfigReader:getClanBattleConfig()local join_reward=db_reader["join_reward"]
+local show_reward=join_reward[1]if show_reward then local num=show_reward[2]self._lb_can_reward:setText(num)
+end end function updateLayout(self)self:removePrepareTimer()self._left_prepare_time=self._proxy:getLeftPrepareTime(self._round)
+if self._left_prepare_time>0 then self:initPrepareTimer()else self._left_jijie_time=self._proxy:getLeftJijieTime(self._round)
+if self._left_jijie_time>0 then self:initJijieCdTimer(false)else self:initStartTimer(false)end end self:updateMyTeamList()
+self:updateEnemyTeamList()self:updateGuwuLayer()self:updateStreakLayer()end
+function initPrepareTimer(self)self:removePrepareTimer()local timeFinished=function()self:removePrepareTimer()
+self._img_prepare:setVisible(false)self:initJijieCdTimer(true)end if self._left_prepare_time>0 then if self._left_prepare_time and self._left_prepare_time>0 then
+self._img_prepare:setVisible(true)local timeUpdate=function()self._left_prepare_time=self._left_prepare_time-1
+local time_str=g.timeUtil:getTimeMinuteString(self._left_prepare_time,true)self._lb_prepare_cd:setText(time_str)
+end self._prepare_timer=g.timerManager:addTimer(1,timeUpdate,timeFinished,self._left_prepare_time)local time_str=g.timeUtil:getTimeMinuteString(self._left_prepare_time,true)
+self._lb_prepare_cd:setText(time_str)end end end
+function initJijieCdTimer(self,is_play_sound)self:removeJijieTimer()self._lb_time_des:setText(lang("legion_battle_start_des3"))
+self._btn_buy_guwu:setVisible(false)self._btn_buy_streak:setVisible(false)self._lb_inspire_cd:setText("")
+self._panel_start:setVisible(true)if is_play_sound then AudioEngine.playEffectByID(g.soundConst.SOUND_LEGION_BATTLE_LOCK)
+end local timeFinished=function()self:removeJijieTimer()self._btn_jijie:setVisible(false)self:initStartTimer()
+end if not self._left_jijie_time then self._left_jijie_time=self._proxy:getLeftJijieTime(self._round)end
+if self._left_jijie_time and self._left_jijie_time>0 then self._btn_jijie:setVisible(true)local timeUpdate=function()
+self._left_jijie_time=self._left_jijie_time-1 local time_str=g.timeUtil:getTimeMinuteString(self._left_jijie_time,true)
+self._lb_start_time:setText(time_str)end self._jijie_timer=g.timerManager:addTimer(1,timeUpdate,timeFinished,self._left_jijie_time)
+local time_str=g.timeUtil:getTimeMinuteString(self._left_jijie_time,true)self._lb_start_time:setText(time_str)
+end end function initStartTimer(self)self:removeStartTimer()self._btn_buy_guwu:setVisible(false)self._btn_buy_streak:setVisible(false)
+self._lb_inspire_cd:setText("")self._panel_start:setVisible(true)local timeFinished=function()self:removeStartTimer()
+local enemy_team_num=self._proxy:getTeamNumber(true)if enemy_team_num and enemy_team_num>0 then local args={}
+args["city_id"]=self._city_id args["round"]=self._round g.moduleManager.backScene()g.moduleManager.open(g.sceneNameConst.legionBattleFightScene,args,true)
+else if self._end_info then self:showFightEndPanel()end end self._start_time_end=true end self._lb_time_des:setText(lang("legion_battle_start_des2"))
+local cur_time=g.timeManager:getServerTime()local battle_proxy=require("game.modules.legionBattle.LegionBattleProxy"):ins()
+local sign_begin,sign_end,first_battle_begin,battle_end,isIn,week,Offset,second_begin_time=battle_proxy:getAllBattleFightTimer()
+local prepare_time=g.databaseManager.clanBattleConfigReader:getClanBattlePrepareTime()local jijie_time=g.databaseManager.clanBattleConfigReader:getClanBattleJijieTime()
+local left_start_time=0 local compute_time=60 if cur_time>=second_begin_time then left_start_time=compute_time+prepare_time+second_begin_time+jijie_time-cur_time
+elseif cur_time>=first_battle_begin then left_start_time=compute_time+prepare_time+first_battle_begin+jijie_time-cur_time
+end self._left_start_time=left_start_time if self._left_start_time>0 then local timeUpdate=function()self._left_start_time=self._left_start_time-1
+local time_str=g.timeUtil:getTimeMinuteString(self._left_start_time,true)self._lb_start_time:setText(time_str)
+end self._start_timer=g.timerManager:addTimer(1,timeUpdate,timeFinished,self._left_start_time)local time_str=g.timeUtil:getTimeMinuteString(self._left_start_time,true)
+self._lb_start_time:setText(time_str)else timeFinished()end end
+function initInspireCdTimer(self)self:removeInspireTimer()self._lb_inspire_cd:setText("")local buy_info=self._proxy:getBuyInfo()
+local lst_inspire_time=0 local buy_guwu=0 if buy_info then lst_inspire_time=buy_info["lst_inspire_time"]or 0
+buy_guwu=buy_info["inspirate"]or 0 end self._left_inpire_time=0 if lst_inspire_time>0 then local cur_time=g.timeManager:getServerTime()
+local lst_time=self._proxy:getInspiereCd(buy_guwu+1)if lst_inspire_time+lst_time>cur_time then self._left_inpire_time=lst_inspire_time+lst_time-cur_time
+end end if self._left_inpire_time>0 then local timeFinished=function()self._lb_inspire_cd:setText("")self._left_inpire_time=0
+self:removeInspireTimer()end local timeUpdate=function()self._left_inpire_time=self._left_inpire_time-1
+local time_str=g.timeUtil:getTimeMinuteString(self._left_inpire_time,true)local str=string.format("%s:%s",lang("legion_battle_guwu_cd"),time_str)
+self._lb_inspire_cd:setText(str)end self._inspire_cd_timer=g.timerManager:addTimer(1,timeUpdate,timeFinished,self._left_inpire_time)
+end end function updateMyTeamList(self)local key_data=self._proxy:getTeamKey()local my_show_data=self._proxy:getListShowData(key_data)
+self._list_adapter_my:resetData(my_show_data)self._my_team=my_show_data if my_show_data and#my_show_data>0 then
+local select_index=1 if self._my_select_index and self._my_select_index>0 then select_index=self._my_select_index
+end self:handlerSelectIndex(select_index,my_show_data[select_index])end self:updateTeamNumber()end
+function updateEnemyTeamList(self)local enemy_key_data=self._proxy:getTeamKey(true)local enemy_show_data=self._proxy:getListShowData(enemy_key_data,true)
+self._list_adapter_enemy:resetData(enemy_show_data)self._enemy_team=enemy_show_data if enemy_show_data and#enemy_show_data>0 then
+local select_index=1 if self._enemy_select_index and self._enemy_select_index>0 then select_index=self._enemy_select_index
+end self:handlerSelectIndex(select_index,enemy_show_data[select_index],true)end self:updateTeamNumber(true)
+end function resetTeamList(self)self:updateMyTeamList()self:updateEnemyTeamList()end
+function updateGuwuLayer(self)local db_reader=g.databaseManager.clanBattleConfigReader:getClanBattleConfig()
+local inspire_attr=db_reader["inspire_attr"]local buy_guwu=0 local buy_info=self._proxy:getBuyInfo()if buy_info then
+buy_guwu=buy_info["inspirate"]or 0 end cur_guwu_times=buy_guwu+1 local add_attack=inspire_attr[1][2]self._lb_add_attack:setText(string.format("+%s%%",add_attack*buy_guwu*100/10000))
+local add_defnce=inspire_attr[2][2]self._lb_add_defence:setText(string.format("+%s%%",add_defnce*buy_guwu*100/10000))
+self:initInspireCdTimer()end function updateStreakLayer(self)local db_reader=g.databaseManager.clanBattleConfigReader:getClanBattleConfig()
+local streak_price=db_reader["continue_price"]local streak_limit=db_reader["continue_limit"]local continue_add=db_reader["continue_add"]
+local buy_streak=0 local buy_info=self._proxy:getBuyInfo()if buy_info then buy_streak=buy_info["buyStreak"]or 0
+end local base_limit=db_reader["kill_limit"]local have_streak=base_limit for i=1,buy_streak do
+have_streak=continue_add[i]+have_streak end self._lb_add_streak:setText(have_streak)end
+function receiveUpdateTeamList(self,noter)if not noter or not noter["data"]then return end local data=noter["data"]
+local rank=data["index"]local is_enemy=data["is_enemy"]local is_add=data["is_add"]local is_remove=data["is_remove"]
+local need_reset=data["need_reset"]print("--------------- rank = ",rank,"is_add = ",is_add,"is_remove = ",is_remove,
+"need_reset  = ",need_reset,"is_enemy = ",is_enemy)if not rank then return end local max_num=g.databaseManager.clanBattleCityReader:getMaxBattlePeople(self._city_id)
+if rank>max_num then return end if need_reset then if is_enemy then self:updateEnemyTeamList()else self:updateMyTeamList()
+end else if is_add then self:handlerAddTeam(rank,is_enemy)elseif is_remove then self:handlerRemoveTeam(rank,is_enemy)
+end end end function updateChatRed(self,noter)local channel=noter.data.redChannel if channel==ChatConst.CHAT_TAB_GUILD then
+self._img_chat_red:setVisible(true)end end
+function handlerAddTeam(self,rank,is_enemy)if not rank then return end local cur_info=nil local need_select=false
+local cur_info=self._proxy:getUserInfoByIndex(rank,is_enemy)if cur_info then local cur_team=self._my_team
+local cur_adapter=self._list_adapter_my local cur_select_index=self._my_select_index if is_enemy then
+cur_team=self._enemy_team cur_adapter=self._list_adapter_enemy cur_select_index=self._enemy_select_index
+end cur_team[rank]=cur_info cur_adapter:addDataAt(cur_info,rank)if not cur_select_index then need_select=true
+end end if need_select then self:handlerSelectIndex(rank,cur_info,is_enemy)else if is_enemy then self:playEnemySound(cur_info)
+end end self:updateTeamNumber(is_enemy)end
+function playEnemySound(self,data)if not data then return end if self._enemySound then AudioEngine.stopEffect(self._enemySound)
+self._enemySound=nil end local sound_id=nil local sex=g.databaseManager.currentConfigReader:getHeroTypeByUtid(data.utid)
+if data.dress_id>=3 then if sex==1 then sound_id=g.soundConst.SOUND_LEGION_BATTLE_USER_5 else sound_id=g.soundConst.SOUND_LEGION_BATTLE_USER_6
+end else local sound_array={}if sex==1 then sound_array={g.soundConst.SOUND_LEGION_BATTLE_USER_1,g.soundConst.SOUND_LEGION_BATTLE_USER_2,
+g.soundConst.SOUND_LEGION_BATTLE_USER_7}else sound_array={g.soundConst.SOUND_LEGION_BATTLE_USER_3,g.soundConst.SOUND_LEGION_BATTLE_USER_4,
+g.soundConst.SOUND_LEGION_BATTLE_USER_8}end math.randomseed(os.clock())local index=math.random(3)sound_id=sound_array[index]
+end if sound_id then self._enemySound=AudioEngine.playEffectByID(sound_id)end end
+function handlerRemoveTeam(self,rank,is_enemy)if not rank then return end local max_num=g.databaseManager.clanBattleCityReader:getMaxBattlePeople(self._city_id)
+local cur_team=self._my_team local cur_adapter=self._list_adapter_my local cur_select_index=self._my_select_index
+if is_enemy then cur_team=self._enemy_team cur_adapter=self._list_adapter_enemy cur_select_index=self._enemy_select_index
+end table.remove(cur_team,rank)cur_adapter:removeDataAt(rank)if not cur_select_index then
+cur_select_index=0 end cur_select_index=cur_select_index-1 local cur_num=#cur_team if cur_num>0 then
+cur_select_index=math.max(cur_select_index,1)local team_num=self._proxy:getTeamNumber(is_enemy)if cur_num<max_num and team_num>=max_num then
+local start_num=cur_num+1 local end_num=math.min(team_num,max_num)for index=start_num,end_num do local cur=self._proxy:getUserInfoByIndex(index,is_enemy)
+if cur then cur_team[index]=cur cur_adapter:addDataAt(cur,index)end end end end local cur_info=self._proxy:getUserInfoByIndex(cur_select_index,is_enemy)
+self:handlerSelectIndex(cur_select_index,cur_info,is_enemy)self:updateTeamNumber(is_enemy)end
+function updateTeamNumber(self,is_enemy)local cur_label=nil local cur_num=nil if is_enemy then cur_label=self._lb_enemy_num
+cur_num=#self._enemy_team else cur_label=self._lb_my_num cur_num=#self._my_team local max_jijie_num=g.databaseManager.clanBattleConfigReader:getClanBattleJijieLimit()
+if cur_num>=max_jijie_num then g.util:shader(self._btn_jijie,1,true)else g.util:shader(self._btn_jijie,0,true)
+end end local max_num=g.databaseManager.clanBattleCityReader:getMaxBattlePeople(self._city_id)cur_label:setText(string.format("%d/%d",cur_num,max_num))
+end function receiveSelectHead(self,noter)if not noter or not noter["data"]then return end local data=noter["data"]
+local uname=data["uname"]local dress_id=data["dress_id"]local guild_id=data["guild_id"]local htid=data["utid"]
+local quality=data["quality"]local cur_label=nil local cur_hero_sprite=nil local cur_hero_panel=nil local cur_fight_label=nil
+local is_enemy=true local fight_force=data["fight_force"]if g.mainData.legionData:getGuildID()==guild_id then
+cur_label=self._lb_my_name cur_hero_sprite=self._my_hero_sprite cur_hero_panel=self._panel_lihui_my
+cur_fight_label=self._lb_my_force is_enemy=false self._cur_my_info=data else cur_label=self._lb_enemy_name
+cur_hero_sprite=self._enemy_hero_sprite cur_hero_panel=self._panel_lihui_enemy cur_fight_label=self._lb_enemy_force
+self._cur_enemy_info=data self:playEnemySound(data)end local name_color=ccc3(g.qualityColourConst.getColourByQualityId(quality))
+cur_label:setText(uname)cur_label:setColor(name_color)self:removeHeroSprite(cur_hero_sprite)
+cur_fight_label:setText(fight_force)local hero_reader=g.databaseManager.heroReader:getInfoById(htid)local lh_id=nil
+if dress_id then local sex=hero_reader["sex"]local record=g.databaseManager.fashionReader:getRowById(dress_id)
+lh_id=record["lihui_id"][sex]else lh_id=hero_reader["lh_id"]end cur_hero_sprite=g.spineSpriteManager:getLihuiSprite(lh_id)
+cur_hero_panel:addChild(cur_hero_sprite)if is_enemy then self._enemy_hero_sprite=cur_hero_sprite self._img_enemy_info:setVisible(true)
+else self._my_hero_sprite=cur_hero_sprite self._img_my_info:setVisible(true)end end
+function handlerSelectIndex(self,select_index,data,is_enemy)if not select_index then return end print("-------------- select_index = ",select_index)
+local cur_adapter=nil if is_enemy then cur_adapter=self._list_adapter_enemy self._enemy_select_index=select_index
+else cur_adapter=self._list_adapter_my self._my_select_index=select_index end if cur_adapter then
+cur_adapter:selectedIndex(select_index)end if data then local noter={}noter["data"]=data self:receiveSelectHead(noter)
+if is_enemy then self:playEnemySound(data)end else if is_enemy then self._enemy_hero_sprite=self:removeHeroSprite(self._enemy_hero_sprite)
+self._lb_enemy_name:setText("")self._img_enemy_info:setVisible(false)else self._my_hero_sprite=self:removeHeroSprite(self._my_hero_sprite)
+self._lb_my_name:setText("")self._img_my_info:setVisible(false)end end end
+function receiveFightEnd(self,noter)if not noter or not noter["data"]then return end local end_info=noter["data"]
+local city_id=end_info["city_id"]local round=end_info["round"]if city_id==self._city_id and round==self._round then
+self._end_info=end_info if self._start_time_end then self:showFightEndPanel()end end end
+function showFightEndPanel(self)if self._end_info then local end_data=self._end_info["end_data"]local call_back=function()
+self:closeHandler()g.moduleManager.close(g.panelNameConst.legionBattleEndPanel)end local dto=end_data dto.backCb=call_back
+g.moduleManager.open(g.panelNameConst.legionBattleEndPanel,{dto=dto})end end
+function playGuwuEffect(self)local buy_info=self._proxy:getBuyInfo()local buy_guwu=0 if buy_info then
+buy_guwu=buy_info["inspirate"]or 0 end local db_reader=g.databaseManager.clanBattleConfigReader:getClanBattleConfig()
+local inspire_attr=db_reader["inspire_attr"]local add_attack=inspire_attr[1][2]local attack_str=string.format("+%s%%",add_attack*100/10000)
+local add_defnce=inspire_attr[2][2]local defend_str=string.format("+%s%%",add_defnce*100/10000)
+UIEffectUtil:playArmatureOnce("juntuanzhandouTX_guwu",nil,ccp(0,0),1,self._lb_add_attack)UIEffectUtil:playArmatureOnce("juntuanzhandouTX_guwu",nil,ccp(0,0),1,self._lb_add_defence)
+AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)
+local label_att=Label:create()label_att:setAnchorPoint(CCPoint(0,0.5))label_att:setFontSize(22)label_att:setColor(ccc3(0,0xff,0))
+label_att:setPosition(ccp(0,10))label_att:setText(attack_str)self._lb_add_attack:addChild(label_att)local label_defend=Label:create()
+label_defend:setAnchorPoint(CCPoint(0,0.5))label_defend:setFontSize(22)label_defend:setColor(ccc3(0,0xff,0))
+label_defend:setText(defend_str)label_defend:setPosition(ccp(0,10))self._lb_add_defence:addChild(label_defend)
+local attack_call_back=function()label_att:removeFromParentAndCleanup(true)end local attack_action=self:getAddLabelAction(attack_call_back)
+label_att:runAction(attack_action)local defence_call_back=function()label_defend:removeFromParentAndCleanup(true)
+end local defend_action=self:getAddLabelAction(defence_call_back)label_defend:runAction(defend_action)end
+function playStreakEffect(self)local db_reader=g.databaseManager.clanBattleConfigReader:getClanBattleConfig()
+local continue_add=db_reader["continue_add"]local buy_streak=0 local buy_info=self._proxy:getBuyInfo()if buy_info then
+buy_streak=buy_info["buyStreak"]or 0 end local add_streak=continue_add[buy_streak]UIEffectUtil:playArmatureOnce("juntuanzhandouTX_guwu",nil,ccp(0,0),1,self._lb_add_streak)
+AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)local str=string.format("+%s",add_streak)local label_streak=Label:create()
+label_streak:setAnchorPoint(CCPoint(0,0.5))label_streak:setPosition(ccp(0,10))label_streak:setFontSize(22)
+label_streak:setColor(ccc3(0,0xff,0))label_streak:setText(str)self._lb_add_streak:addChild(label_streak)
+local call_back=function()label_streak:removeFromParentAndCleanup(true)end local action=self:getAddLabelAction(call_back)
+label_streak:runAction(action)end
+function getAddLabelAction(self,call_back)local array=CCArray:create()local spawn_array=CCArray:create()
+spawn_array:addObject(CCMoveBy:create(1,ccp(0,20)))spawn_array:addObject(CCFadeTo:create(1,0))array:addObject(CCSpawn:create(spawn_array))
+array:addObject(CCCallFunc:create(function()if call_back then call_back()end end))return CCSequence:create(array)
+end function settingHandler(self)g.moduleManager.open(g.panelNameConst.legionBattleGuwuPanel)end
+function barrageHandler(self)g.moduleManager.open(g.panelNameConst.barragePanel)end
+function guwuHandler(self)g.alertSuspend:showAlert(lang("hero_formation_alert_3"))end
+function streakHandler(self)local db_reader=g.databaseManager.clanBattleConfigReader:getClanBattleConfig()
+local streak_limit=db_reader["continue_limit"]local buy_streak=0 local buy_info=self._proxy:getBuyInfo()
+if buy_info then buy_streak=buy_info["buyStreak"]or 0 end if buy_streak>=streak_limit then g.alertSuspend:showAlert(lang("legion_battle_sreak_buy_limit"))
+return end local sure_callback=function()self._proxy:sendBuyStreak(function()self:playStreakEffect()self:updateStreakLayer()
+end)end local streak_price=db_reader["continue_price"]local continue_add=db_reader["continue_add"]local buy_streak=0
+local buy_info=self._proxy:getBuyInfo()if buy_info then buy_streak=buy_info["buyStreak"]or 0 end local cur_streak=math.min(buy_streak+1,streak_limit)
+local cur_price=streak_price[cur_streak]local cost_str=string.format("%s%s",cur_price[2],g.priceIconFactory:getPriceNameByTypeAndID(cur_price[1]))
+local add_streak=continue_add[cur_streak]local data={cancelCb=nil,sureCb=sure_callback,tip1=string.format(lang("legion_battle_buy_streak_tip1"),cost_str,add_streak),
+tip2=string.format(lang("legion_battle_buy_streak_tip2"),streak_limit-buy_streak),spendNum=0,title=lang("prompt"),
+cancelBtnText=lang("cancel"),sureBtnText=lang("ok")}g.moduleManager.open(g.panelNameConst.spendGoldPanel,data)
+end function formationHandler(self,tag)local uid=nil if 1==tag then if self._cur_my_info then uid=self._cur_my_info["uid"]
+end elseif 2==tag then if self._cur_enemy_info then uid=self._cur_enemy_info["uid"]end end if uid and uid~=g.mainData.userdata.uid then
+FormationProxy:ins():sendGetOtherPositionInfo(uid)end end
+function chatHandler(self)g.moduleManager.open(g.panelNameConst.chatPanel,{channel=ChatConst.CHAT_TAB_GUILD})
+self._img_chat_red:setVisible(false)end
+function closeHandler(self)if self._left_prepare_time and self._left_prepare_time>0 then local data={
+cancelCb=nil,sureCb=function()self._proxy:sendLeaveFight()end,tip1=lang("legion_battle_quit_tip"),tip2="",
+spendNum=0,title=lang("prompt"),cancelBtnText=lang("cancel"),sureBtnText=lang("ok")}g.moduleManager.open(g.panelNameConst.spendGoldPanel,data)
+else self._proxy:sendLeaveFight()end end
+function jijieHandler(self)local member_type=g.mainData.legionData:getGuildMemberType()local convoke=g.databaseManager.clanPrivilegeReader:getConvokeNumber(member_type)
+if convoke and convoke>0 then local max_jijie_num=g.databaseManager.clanBattleConfigReader:getClanBattleJijieLimit()
+local my_team_num=self._proxy:getTeamNumber()if my_team_num>=max_jijie_num then g.alertSuspend:showAlert(lang("legion_battle_jijie_max_number"))
+else local args={}args["city_id"]=self._city_id args["round"]=self._round g.moduleManager.open(g.panelNameConst.legionBattleInvitePanel,args)
+end else g.alertSuspend:showAlert(lang("legion_no_privilege"))end end
+function buzhenHandler(self)g.moduleManager.open(g.sceneNameConst.formationScene,nil,true)end
+function createEventTable(self)local t={}t["Button_back"]=function()self:closeHandler()end t["Button_danmu"]=function()self:barrageHandler()end
+t["Button_add1"]=function()self:guwuHandler()end t["Button_add2"]=function()self:streakHandler()end t["Panel_touch1"]=function()self:formationHandler(1)end
+t["Panel_touch2"]=function()self:formationHandler(2)end t["Button_chat"]=function()self:chatHandler()end
+t["Button_jijie"]=function()self:jijieHandler()end t["Button_buzhen"]=function()self:buzhenHandler()end
+return t end function createTabSound(self)local t={}t["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK t["Button_danmu"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+t["Button_add1"]=g.soundConst.SOUND_UI_NORMAL_CLICK t["Button_add2"]=g.soundConst.SOUND_UI_NORMAL_CLICK t["Button_chat"]=g.soundConst.SOUND_CHAT
+t["Button_jijie"]=g.soundConst.SOUND_UI_NORMAL_CLICK t["Button_buzhen"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+return t end function backScene(self)super.backScene(self)local war_info=g.mainData.legionBattleData:getWarInfoByCityId(self._city_id)
+if self._start_time_end and war_info then g.moduleManager.backScene()end end
+function getName(self)return g.sceneNameConst.legionBattleReadyScene end
+end end,true)

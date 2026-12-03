@@ -461,920 +461,273 @@ a.rewardLVA:dispose()
 end
 super.clear(a)
 end end)
-_R("game/modules/arena/ArenaPlayerItem",function(...) module(...,_SU"BaseListViewCell",_PS)
-ActivityArenaRankProxy=_RM"activity.actArenaRank.ActivityArenaRankProxy"
-ArenaProxy=_RM("arena.ArenaProxy"):ins()
-ArenaData=g.mainData.arenaData
-UIEffectUtil=_RU"UIEffectUtil"
-FRAME_RATE=UIEffectUtil.FrameRate
-TX_SCALE=0.4
-WOMAN_ENTRY_UP_ARM="nvzhuchuchangTX_up"
-WOMAN_ENTRY_DOWN_ARM="nvzhuchuchangTX_down"
-MAN_ENTRY_UP_ARM="nanzhuchuchangTX_up"
-MAN_ENTRY_DOWN_ARM="nanzhuchuchangTX_down"
-POSCONST={
-nameLab={
-{x=-68,y=14},
-{x=-34,y=14}
-},
-ZDLLab={
-{x=-18,y=-14},
-{x=16,y=-14}
-},
-playerComp={
-{x=543,y=13},
-{x=918,y=13}
-},
-dialogLab={
-{x=110,y=40},
-{x=-110,y=40}
-},
-dialogImg={
-{x=-110,y=-40},
-{x=110,y=-40}
-},
-dialogPnl={
-{x=297,y=183},
-{x=-110,y=183}
-}
-}
-CONFIG={dialogTime=2}
-function ctor(a,b)
-super.ctor(a,b)
-g.assetManager:loadRes("common/xingyun_xingTX")
-g.assetManager:loadRes("common/xingyun_xingTX")
-local c=1
-if(g.layerManager.is_need_selfAdaptation_bg)then
-local d=g.config.designSize
-local e=d.width*g.layerManager.selfAdaptation_scaleX
-a:setSize(CCSize(e,138))
-c=g.layerManager.selfAdaptation_scaleX
-else
-a:setSize(CCSize(g.config.fixSize.width,138))
-end
-a.actProxy=ActivityArenaRankProxy:ins()
-a.playerPanel=g.baseJsonUI:new("UI_arena_playerItem")
-a.playerPanel:setScaleX(c)
-a:addChild(a.playerPanel)
-a.name=a.playerPanel:getUIByName("Label_name")
-a.rank=a.playerPanel:getUIByName("Label_rank")
-a.rank2=a.playerPanel:getUIByName("Label_rank2")
-a.ZDL=a.playerPanel:getUIByName("Label_ZDL")
-a.flag=a.playerPanel:getUIByName("Image_flag")
-a.myselfBgImg=a.playerPanel:getUIByName("Image_myselfBg")
-a.rank2Image=a.playerPanel:getUIByName("Image_rank2")
-a.bg1=a.playerPanel:getUIByName("Image_bg1")
-a.bg2=a.playerPanel:getUIByName("Image_bg2")
-a.playerComp=a.playerPanel:getUIByName("Panel_playerComp")
-a.playerArmaComp=a.playerPanel:getUIByName("Panel_playerArma")
-a.challenge5Btn=a.playerPanel:getUIByName("Button_challenge5")
-a.qChallengeBtn=a.playerPanel:getUIByName("Button_quickChallenge")
-a.dialogLab=a.playerPanel:getUIByName("Label_dialog")
-a.dialogImg=a.playerPanel:getUIByName("Image_dialogBg")
-a.dialogPnl=a.playerPanel:getUIByName("Panel_dialog")
-a.dialogPnl:setVisible(false)
-a.actSpecialTag=a.playerPanel:getUIByName("Image_mark")
-a.actSpecialTag:setVisible(false)
-a.tx=g.uiEffectUtil:playArmature("xingyun_xingTX","xingyun_xingTX",ccp(-2,0),1,a.actSpecialTag)
-g.util.addLabelStrokeHex(a.rank,"611b02",1)
-g.util.addLabelStrokeHex(a.ZDL,"611b02",1)
-g.util.addLabelStrokeHex(a.name,"611b02",1)
-a.challenge5Btn:addTouchEventListener(
-function(b,c)
-if c==TOUCH_EVENT_BEGAN then
-AudioEngine.playEffectByID(g.soundConst.SOUND_TX_UI_FUBEN)
-elseif c==TOUCH_EVENT_ENDED then
-ArenaProxy:startQuickChallenge(a.index,5,false)
-end
-end
-)
-a.qChallengeBtn:addTouchEventListener(
-function(b,c)
-if c==TOUCH_EVENT_BEGAN then
-AudioEngine.playEffectByID(g.soundConst.SOUND_TX_UI_FUBEN)
-elseif c==TOUCH_EVENT_ENDED then
-g.moduleManager.open(g.panelNameConst.arenaQuickChallengePanel,a.index)
-end
-end
-)
-end
-function setData(a,b,c)
-super.setData(a,b,c)
-a.index=c
-a.isShow=true
-local d=g.mainData.userdata
-if a.armature then
-a.armature:dispose()
-if a.armature:getParent()then
-a.armature:removeFromParentAndCleanup(true)
-end
-a.armature=nil
-end
-a:setZOrder(c)
-local e=POSCONST.playerComp[c%2+1]
-a.playerComp:setPosition(ccp(e.x,e.y))
-local f=b.position
-if f<=10 then
-a.name:setPosition(ccp(POSCONST.nameLab[1].x,POSCONST.nameLab[1].y))
-a.ZDL:setPosition(ccp(POSCONST.ZDLLab[1].x,POSCONST.ZDLLab[1].y))
-if f<=3 then
-a.rank2:setVisible(false)
-else
-a.rank2:setVisible(true)
-a.rank2:setText(f)
-end
-a.rank:setVisible(false)
-a.rank2Image:setVisible(true)
-if f==1 then
-a.rank2Image:loadTexture(string.format("%sicon/public_icon_rank1.png",g.resPathConst.PublicSource))
-elseif f==2 then
-a.rank2Image:loadTexture(string.format("%sicon/public_icon_rank2.png",g.resPathConst.PublicSource))
-elseif f==3 then
-a.rank2Image:loadTexture(string.format("%sicon/public_icon_rank3.png",g.resPathConst.PublicSource))
-else
-a.rank2Image:loadTexture(string.format("%sicon/public_icon_rank_common.png",g.resPathConst.PublicSource))
-end
-if b.uid==d.uid then
-a.flag:loadTexture(string.format("%sarena/arena_myTopFlag.png",g.resPathConst.UiSource))
-else
-a.flag:loadTexture(string.format("%sarena/arena_topFlag.png",g.resPathConst.UiSource))
-end
-else
-a.name:setPosition(ccp(POSCONST.nameLab[2].x,POSCONST.nameLab[2].y))
-a.ZDL:setPosition(ccp(POSCONST.ZDLLab[2].x,POSCONST.ZDLLab[2].y))
-a.rank:setVisible(true)
-a.rank2Image:setVisible(false)
-a.rank:setText(f)
-if b.uid==d.uid then
-a.flag:loadTexture(string.format("%sarena/arena_myFlag.png",g.resPathConst.UiSource))
-else
-a.flag:loadTexture(string.format("%sarena/arena_normalFlag.png",g.resPathConst.UiSource))
-end
-end
-if b.uid==d.uid then
-a.myselfBgImg:setVisible(true)
-else
-a.myselfBgImg:setVisible(false)
-end
-if c<5 then
-a.bg2:setVisible(false)
-a.bg1:loadTexture(string.format("%sarena/arena_mountainBg%d.jpg",g.resPathConst.UiSource,c))
-else
-a.bg2:setVisible(true)
-if c<9 then
-a.bg2:loadTexture(string.format("%sarena/arena_wallBg%d.png",g.resPathConst.UiSource,c))
-else
-a.bg2:loadTexture(string.format("%sarena/arena_wallBg%d.png",g.resPathConst.UiSource,(c+1)%2+9))
-end
-a.bg1:loadTexture(string.format("%sarena/arena_mountainBg%d.jpg",g.resPathConst.UiSource,(c+3)%4+5))
-end
-a.name:setText(b.uname)
-a.ZDL:setText(g.util.dealNumToWanStr(tonumber(b.fight_force)))
-local h=g.databaseManager.heroReader:getInfoById(b.utid)
-local i=b.dress_id
-local j=(tonumber(b.dress_id)and tonumber(b.dress_id)>0)and g.databaseManager.fashionReader:getRowById(b.dress_id)or nil
-local k=(j and j["model"]and h and j["model"][h.sex])or(h and h.model)or 10001
-a:addArmature(k,h)
-a.playerComp:addTouchEventListener(
-function(b,d)
-if d==TOUCH_EVENT_BEGAN then
-a.playerArmaComp:setScale(1.1)
-AudioEngine.playEffectByID(g.soundConst.SOUND_CHAT_SEND_BTN)
-elseif d==TOUCH_EVENT_ENDED then
-a.playerArmaComp:setScale(1)
-a:_nextGuide()
-ArenaProxy:challenge(c)
-elseif d==TOUCH_EVENT_CANCELED then
-a.playerArmaComp:setScale(1)
-end
-end
-)
-if f>ArenaData.position then
-if d.level>=g.databaseManager.arenaConfigReader:getRowById(1).arena_quickChallenge_open then
-a.challenge5Btn:setVisible(false)
-a.qChallengeBtn:setVisible(true)
-else
-a.challenge5Btn:setVisible(true)
-a.qChallengeBtn:setVisible(false)
-end
-else
-a.challenge5Btn:setVisible(false)
-a.qChallengeBtn:setVisible(false)
-end
-g.mainData.activityData:checkDataAvialableByFid(g.festivalConst.ACTIVITY_ARENA_RANK,function()
-a:setActSpecialTag(f)
-end)
-end
-function setActSpecialTag(a,b)
-local c=g.festivalManager:getDb(g.festivalConst.ACTIVITY_ARENA_RANK)
-local d=b or 999999999
-local e=c:getAllIds()
-local f=#e
-local h=false
-local i=string.format("rank%s",a.actProxy:getCurDay()or 1)
-for j=#e,1,-1 do
-local k=c:getRowById(j)[i]
-if d<=k[2]and d>=k[1]then
-f=j
-if c:getRowById(f).is_specify~=1 then
-h=false
-else
-h=true
-end
-break
-end
-end
-a.actSpecialTag:setVisible(h)
-end
-function playDialog(a,b)
-data=a.data
-index=a.index
-local c=POSCONST.dialogLab[index%2+1]
-local d=POSCONST.dialogImg[index%2+1]
-local e=POSCONST.dialogPnl[index%2+1]
-a.dialogLab:setPosition(ccp(c.x,c.y))
-a.dialogImg:setPosition(ccp(d.x,d.y))
-a.dialogPnl:setPosition(ccp(e.x,e.y))
-if index%2==0 then
-a.dialogImg:setFlipX(false)
-a.dialogImg:setAnchorPoint(ccp(0,0))
-else
-a.dialogImg:setFlipX(true)
-a.dialogImg:setAnchorPoint(ccp(1,0))
-end
-a.dialogLab:setText(b)
-a.dialogPnl:setVisible(true)
-a.dialogPnl:setScale(0.7)
-local f=CCArray:create()
-local g,h
-h=CCScaleTo:create(12/FRAME_RATE,1.1)
-f:addObject(h)
-h=CCScaleTo:create(8/FRAME_RATE,1)
-f:addObject(h)
-h=CCDelayTime:create(CONFIG.dialogTime)
-f:addObject(h)
-g=function()
-a.dialogPnl:setVisible(false)
-end
-h=CCCallFunc:create(g)
-f:addObject(h)
-a.dialogPnl:runAction(CCSequence:create(f))
-end
-function stopDialog(a)
-if a.dialogPnl then
-a.dialogPnl:setScale(1)
-a.dialogPnl:setVisible(false)
-a.dialogPnl:stopAllActions()
-end
-end
-function addArmature(a,b,c)
-local d={type=g.modelConst.MT_NPC,motion_id=b,npcData={},is_scale=c.is_scale}
-a.armature=g.actionDisplayManager:getActionSprite(d)
-a.playerArmaComp:addNode(a.armature,1)
-end
-function playPlayerChangeTX(a,b)
-a.armature:setVisible(false)
-local c=g.databaseManager.heroReader:getInfoById(a.data.utid)
-t_oldData=g.databaseManager.heroReader:getInfoById(b)
-a.oldArmature=g.spineSpriteManager:getHeroSprite(t_oldData.spine_id)
-a.oldArmature:setScale(0.9)
-a.playerArmaComp:addChild(a.oldArmature)
-local d=ImageView:create()
-d:loadTexture(string.format("%sicon/public_icon_defeated.png",g.resPathConst.PublicSource))
-d:setPosition(ccp(0,50))
-a.oldArmature:addChild(d)
-d:setScale(4)
-d:runAction(CCScaleTo:create(6/FRAME_RATE,1))
-AudioEngine.playEffectByID(g.soundConst.SOUND_ARENA_DEFEATED)
-local e=1
-if c.spine_id==1 then
-e=g.soundConst.SOUND_ARENA_MAN_POSUP
-UIEffectUtil:playArmatureOnce(MAN_ENTRY_UP_ARM,nil,ccp(0,0),25,a.playerArmaComp,2,nil,nil,TX_SCALE)
-UIEffectUtil:playArmatureOnce(MAN_ENTRY_DOWN_ARM,nil,ccp(0,0),25,a.playerArmaComp,0,nil,nil,TX_SCALE)
-else
-e=g.soundConst.SOUND_ARENA_WOMAN_POSUP
-UIEffectUtil:playArmatureOnce(WOMAN_ENTRY_UP_ARM,nil,ccp(0,0),25,a.playerArmaComp,2,nil,nil,TX_SCALE)
-UIEffectUtil:playArmatureOnce(WOMAN_ENTRY_DOWN_ARM,nil,ccp(0,0),25,a.playerArmaComp,0,nil,nil,TX_SCALE)
-end
-local f
-f=function()
-AudioEngine.playEffectByID(e)
-end
-UIEffectUtil:delayDoCallback(a.playerPanel,25,f)
-f=function()
-a.oldArmature:setGray()
-a.oldArmature:stop()
-end
-UIEffectUtil:delayDoCallback(a.playerPanel,8,f)
-f=function()
-local b=ccBezierConfig()
-b.controlPoint_1=ccp(-250,500)
-b.controlPoint_2=ccp(-750,500)
-b.endPosition=ccp(-1000,0)
-local c=CCBezierBy:create(28/FRAME_RATE,b)
-local d=CCRotateBy:create(28/FRAME_RATE,-360)
-a.oldArmature:runAction(CCSpawn:createWithTwoActions(c,d))
-end
-UIEffectUtil:delayDoCallback(a.playerPanel,29,f)
-f=function()
-if a.oldArmature then
-a.oldArmature:dispose()
-if a.oldArmature:getParent()then a.oldArmature:removeFromParentAndCleanup(true)end
-a.oldArmature=nil
-end
-end
-UIEffectUtil:delayDoCallback(a.playerPanel,58,f)
-f=function()
-a.armature:setVisible(true)
-a.armature:setCallBack(
-function()
-a.armature:setCallBack()
-a.armature:playArmature(g.fightConst.STAND_)
-end
-)
-a.armature:playArmature(g.fightConst.ENTRY_)
-end
-UIEffectUtil:delayDoCallback(a.playerPanel,25,f)
-end
-function clearData(a)
-a.isShow=false
-a:stopDialog()
-super.clearData(a)
-end
-function dispose(a)
-if a.oldArmature then
-a.oldArmature:dispose()
-a.oldArmature=nil
-end
-if a.armature then
-a.armature:dispose()
-a.armature=nil
-end
-g.assetManager:removeRes("common/xingyun_xingTX")
-g.assetManager:removeRes("common/xingyun_xingTX")
-super.dispose(a)
-end
-function getGuideBtn(a)return a.playerComp end
-_B(_M,"_nextGuide",2426,"regNextGuideCb",561) end)
-_R("game/modules/arena/ArenaProxy",function(...) module(...,_SC"BaseProxy",_PS)
-FightProxy=require("game.battle.fight.FightProxy"):ins()
-CopyAccountDto=_RS"copy.CopyAccountDto"
-BarrageProxy=_RM("barrage.BarrageProxy"):ins()
-ArenaData=g.mainData.arenaData
-CONFIG={talkInter=10}
-_ins=nil;
-_B(_M,"ins",1057)
-function ctor(a)
-super.ctor(a)
-g.databaseManager.arenaNPCReader:readAndCache()
-g.databaseManager.arenaDialogReader:readAndCache()
-end
-function essentialData(a)
-return{g.mainData.userdata,g.mainData.arenaData,g.mainData.heroFormationData,g.mainData.openSwitchData,g.mainData.configData,g.mainData.shopArenaData}
-end
-_B(_M,"initData",36,"_isModuleRequestRepeat",8)
-function _moduleRequestMethodName(a)return g.netConst.CS_ARENA_ENTARN_ARENA end
-function parseData(a,b)
-if b==nil then
-return
-end
-if b.ret=="ok"then
-a._mainData=b.res
-a._tmpData={}
-ArenaData.position=a._mainData.position
-local c=g.databaseManager.arenaRewardReader:getAllIds()
-for d,e in ipairs(c)do
-if ArenaData.position<=g.databaseManager.arenaRewardReader:getValueByIdAndKey(e,"rank")[2]then
-a._mainData.positionRewardId=e
-break
-end
-end
-a:refreshPlayerListView(a._mainData.top10,a._mainData.opponents)
-a._dialogTimer=g.timerManager:addTimer(CONFIG.talkInter,a.playerTalk,nil,0,a,nil)
-if not g.network.mContext[g.netConst.SC_ARENA_DATA_REFRESH]then
-g.network:regPushCallback(g.netConst.SC_ARENA_DATA_REFRESH,function(b)a:onReceiveDataRefresh(b)end)
-end
-else
-g.tipsManager:showTextTips(lang("arena_9"))
-end
-end
-function challenge(a,b)
-local c=a._mainData.playerData[b]
-local d
-if c.uid<=20000 then
-d=c.teamId
-else
-d=0
-end
-if g.mainData.bagData:bagIsFullByBagTb(ArenaData._configData.use_bag_ids)then
-g.alertSuspend:showAlert(lang("arena_10"))
-elseif ArenaData:getTimesLeft()<1 then
-g.alertSuspend:showAlert(lang("arena_11"))
-a:openBuyTimesPanel()
-elseif c.position<11 and ArenaData.position>20 then
-g.alertSuspend:showAlert(lang("arena_12"))
-elseif c.position==ArenaData.position then
-g.alertSuspend:showAlert(lang("arena_13"))
-else
-g.network:sendMsg(g.netConst.CS_ARENA_CHALLENGE,function(c,d)a:onChallenge(c,b)end,{ArenaData.position,c.position,d,c.uname})
-end
-end
-function startQuickChallenge(a,b,c,d)
-local e=g.databaseManager.arenaConfigReader:getRowById(1)
-if g.mainData.bagData:bagIsFullByBagTb(ArenaData._configData.use_bag_ids)then
-g.alertSuspend:showAlert(lang("arena_10"))
-elseif g.mainData.userdata.level<g.databaseManager.currentConfigReader:getRowById(1).arena_battle_five_level and(not a:checkChallenge5VIP())then
-g.alertSuspend:showAlert(string.format(lang("arena_14"),e.mChallenge_open_lv,e.mChallenge_open_vip))
-elseif ArenaData:getTimesLeft()<1 then
-g.alertSuspend:showAlert(lang("arena_11"))
-a:openBuyTimesPanel()
-else
-a._tmpData.order=b
-a._tmpData.chaNum=c
-a._tmpData.quickChallengeNum=0
-a._tmpData.canQuickChallenge=true
-a._tmpData.bPassFight=d
-a._tmpData.quickReport={}
-g.moduleManager.open(g.panelNameConst.arenaMChallengePanel)
-a:quickChallenge()
-end
-end
-function quickChallenge(a)
-a:_clearQuickCTimer()
-local b=a._tmpData.order
-local c=a._mainData.playerData[b]
-local d=(a._tmpData.quickChallengeNum~=0)
-g.network:sendMsg(g.netConst.CS_ARENA_QUICK_CHALLENGE,function(c,d)a:onQuickChallenge(c,b)end,{ArenaData.position,c.position,c.uid,a._tmpData.bPassFight},d)
-end
-function onQuickChallenge(a,b,c)
-if b.ret=="ok"then
-local d=ArenaData._configData
-local e=b.res
-local f=g.mainData.userdata.level
-if e.result==1 then
-ArenaData.win_num=ArenaData.win_num+1
-end
-e.rewards={}
-if f>=d.win_reward_condition_lv or e.result==1 then
-e.rewards.exp=d.base_exp+d.lv_exp*f
-e.rewards.copper=d.copper_reward*f
-e.rewards.arenaToken=d.win_reward[1][3]
-e.rewards.JXSNum=d.win_reward[2][3]
-else
-e.rewards.exp=0
-e.rewards.copper=0
-e.rewards.arenaToken=d.lose_reward[1][3]
-e.rewards.JXSNum=d.lose_reward[2][3]
-end
-g.mainData.userdata:addArenaCoin(e.rewards.arenaToken)
-g.mainData.userdata:addCopper(e.rewards.copper)
-g.mainData.heroFormationData:addExp2MajorHero(e.rewards.exp)
-ArenaData.attack_num=ArenaData.attack_num+1
-ArenaData._redPoint.numReward:clearState()
-ArenaData._redPoint.timesLeft:clearState()
-sendNotification(g.noteConst.ARENA_CHALLENGENUM_CHANGED)
-local h={}
-local i
-if e.draw then
-i=g.util:parseDropsToTable(e.draw.real)
-g.rewardManager:addRewardsByFixTb(i,false)
-h=g.util:mergeTable(h,i)
-end
-if e.festivalDrop then
-i=g.util:parseDropsToTable(e.festivalDrop)
-h=g.util:mergeTable(h,i)
-end
-if e.eggDrop then
-i=g.util:parseDropsToTable(e.eggDrop)
-h=g.util:mergeTable(h,i)
-end
-e.drop=h
-table.insert(a._tmpData.quickReport,e)
-sendNotification(g.noteConst.ARENA_ADD_QUICK_REPORT,{report=e})
-a._tmpData.quickChallengeNum=a._tmpData.quickChallengeNum+1
-if a._tmpData.quickChallengeNum==a._tmpData.chaNum or not a._tmpData.canQuickChallenge then
-a:stopQuickChallenge()
-elseif g.mainData.bagData:bagIsFullByBagTb(d.use_bag_ids)then
-g.alertSuspend:showAlert(lang("arena_10"))
-a:stopQuickChallenge()
-elseif ArenaData:getTimesLeft()<1 then
-a:stopQuickChallenge()
-else
-a:quickChallenge()
-end
-elseif b.ret=="lock"then
-g.tipsManager:showTextTips(lang("arena_19"))
-elseif b.ret=="position_err"then
-elseif b.ret=="opponents_err"then
-end
-end
-function stopQuickChallenge(a)
-a:_clearQuickCTimer()
-a._tmpData.canQuickChallenge=false
-sendNotification(g.noteConst.ARENA_STOP_QUICK_CHALLENGE)
-end
-function buyChallengeTimes(a,b,c)
-g.network:sendMsg(g.netConst.CS_ARENA_BUY_CHALLENGE_TIMES,function(d,e)a:onBuyChallengeTimes(d,b,c)end,{b})
-end
-function fetchNumReward(a,b,c)
-tData=ArenaData._configData
-if not ArenaData:canGetNumReward(b)then
-g.alertSuspend:showAlert(lang("arena_15"))
-elseif g.util:checkBagsFullByRewards({tData.challenge_reward[b]})then
-return
-else
-g.network:sendMsg(g.netConst.CS_ARENA_FETCH_NUM_REWARD,function(d,e)a:onFetchNumReward(d,b,c)end,{b})
-end
-end
-function fetchReward(a)
-local b=g.timeUtil:getDateByTime(a._mainData.reward_time)
-local c=g.timeUtil:getDateByTime(g.timeManager:getServerTime())
-local d
-if b.hour>21 then
-d=(45-b.hour)*3600-b.min*60-b.sec
-else
-d=(21-b.hour)*3600-b.min*60-b.sec
-end
-local e=g.timeManager:getServerTime()-a._mainData.reward_time
-if d>e then
-g.tipsManager:showTextTips(lang("arena_16"))
-else
-g.network:sendMsg(g.netConst.CS_ARENA_FETCH_REWARD,function(b)a:onFetchReward(b)end,nil)
-end
-end
-function refreshPlayerList(a)
-local b=a:getPlayerRefreshPrice()
-if b==0 then
-g.network:sendMsg(g.netConst.CS_ARENA_REFRESH_PLAYER_LIST,function(c)a:onRefreshPlayerList(c,b)end,nil)
-elseif not g.spendManager:checkIsEnoughByInfo(g.priceTypeConst.GOLD,b,true)then
-g.alertSuspend:showAlert(lang("arena_17"))
-else
-g.alertManager:showAlert(g.alertConst.ALERT_TYPE_QUERY,b,g.priceTypeConst.GOLD,lang("arena_18"),
-function(c)
-if c then
-g.network:sendMsg(g.netConst.CS_ARENA_REFRESH_PLAYER_LIST,function(c)a:onRefreshPlayerList(c,b)end,nil)
-end
-end
-)
-end
-end
-function replay(a,b)
-g.network:sendMsg(g.netConst.CS_BATTLE_GETRECORD,function(c)a:onReplay(c,b)end,{b})
-end
-function getTopReports(a,b)
-g.network:sendMsg(g.netConst.CS_ARENA_GET_TOP_REPORTS,function(c)a:onGetTopReports(c,b)end,{})
-end
-function leaveArena(a)
-g.network:sendMsg(g.netConst.CS_ARENA_LEAVE_ARENA,function(b)a:onLeaveArena(b)end,{})
-end
-function onReceiveDataRefresh(a,b)
-ArenaData.position=b.position
-a:refreshPlayerListView(b.top10,b.opponents)
-sendNotification(g.noteConst.ARENA_POSITION_CHANGED)
-sendNotification(g.noteConst.ARENA_CHALLENGEDPLAYER_CHANGED)
-end
-function onChallenge(a,b,c)
-if b.ret=="ok"then
-local d=a._mainData.playerData[c]
-local e=g.mainData.userdata
-local f=b.oppo_fight_force
-d.fight_force=f
-BarrageProxy:showBarrageLayer(false)
-FightProxy:decodeFightReport(b.battleRecord)
-FightProxy:setFightOperateType({1})
-FightProxy:setFightBaseData({bgPic=ArenaData._configData.arena_pic,isJump=true})
-local h={
-myInfo={
-name=e.uname,
-quality=g.mainData.herosData:getMajorHeroInfo():getQuality(),
-fc=g.mainData.heroFormationData:getFc(),
-htid=e.utid
-},
-oppoInfo={
-name=d.uname,
-quality=d.quality,
-fc=d.fight_force,
-htid=d.utid
-},
-}
-a._mainData.battleCB=
-function()
-a:fightEndProcess(b,c,h)
-end
-g.battleManager:creatFight(g.fightConst.COPY_ARENA,h)
-else
-if b.ret=="lock"then
-g.tipsManager:showTextTips(lang("arena_19"))
-elseif b.ret=="position_err"then
-g.alertSuspend:showAlert(lang("arena_20"))
-ArenaData.position=b.position
-a:refreshPlayerListView(b.top10,b.opponents)
-sendNotification(g.noteConst.ARENA_POSITION_CHANGED)
-sendNotification(g.noteConst.ARENA_CHALLENGEDPLAYER_CHANGED)
-end
-end
-end
-function fightEndProcess(a,b,c,d)
-a._isGuideNextStep2=(tonumber(b.result)~=1)
-local e=ArenaData._configData
-local f=a._mainData.playerData[c]
-local h=g.mainData.userdata
-g.guideManager:register(a)
-local i=CopyAccountDto:new()
-local j=f.uname
-local k=f.utid
-i.myInfo=d.myInfo
-i.friendInfo=d.oppoInfo
-i.fightReportId=b.brid
-local l=false
-i.beChallengePlayerName=j
-i.oldRank=ArenaData.position
-i.newRank=f.position
-local m
-if b.result==1 and ArenaData.position>f.position then
-ArenaData.position=f.position
-local n=g.databaseManager.arenaRewardReader:getAllIds()
-for o,p in ipairs(n)do
-if ArenaData.position<=g.databaseManager.arenaRewardReader:getValueByIdAndKey(p,"rank")[2]then
-a._mainData.positionRewardId=p
-break
-end
-end
-a:refreshPlayerListView(b.top10,b.opponents)
-sendNotification(g.noteConst.ARENA_POSITION_CHANGED)
-sendNotification(g.noteConst.ARENA_CHALLENGEDPLAYER_CHANGED)
-if ArenaData.position<ArenaData.history_min_position then
-local q
-for r,s in ipairs(n)do
-if ArenaData.history_min_position<=g.databaseManager.arenaRewardReader:getValueByIdAndKey(s,"rank")[2]then
-q=s
-break
-end
-end
-local t=ArenaData.history_min_position
-local u=ArenaData.position
-local v=g.databaseManager.arenaRewardReader:getRowById(q)
-local w=g.databaseManager.arenaRewardReader:getRowById(a._mainData.positionRewardId)
-local x=v.rank_total_gold-w.rank_total_gold+((t-v.rank[1])*v.rank_disposable_countreward-(u-w.rank[1])*w.rank_disposable_countreward)/10000
-x=math.floor(x)
-m={oldHistoryPos=ArenaData.history_min_position,newHistoryPos=ArenaData.position,reward=x}
-g.mainData.userdata:addGoldRecharge(x)
-l=true
-ArenaData.history_min_position=ArenaData.position
-end
-end
-if b.result==1 then
-ArenaData.win_num=ArenaData.win_num+1
-if not ArenaData.is_have_challeged then
-ArenaData.is_have_challeged=true
-end
-end
-local y=h.level
-local z,A,B,C
-if h.level>=e.win_reward_condition_lv or b.result==1 then
-z=e.win_reward[1][3]
-C=e.win_reward[2]
-A=e.copper_reward*y
-B=e.base_exp+e.lv_exp*y
-else
-z=e.lose_reward[1][3]
-C=e.lose_reward[2]
-A=0
-B=0
-end
-g.mainData.userdata:addArenaCoin(z)
-g.mainData.userdata:addCopper(A)
-g.mainData.heroFormationData:addExp2MajorHero(B)
-ArenaData.attack_num=ArenaData.attack_num+1
-ArenaData._redPoint.timesLeft:clearState()
-ArenaData._redPoint.numReward:clearState()
-sendNotification(g.noteConst.ARENA_CHALLENGENUM_CHANGED)
-local D
-if b.festivalDrop then
-D=g.util:parseDropsToTable(b.festivalDrop)
-else
-D={}
-end
-table.insert(D,C)
-if b.eggDrop then
-local E=g.util:parseDropsToTable(b.eggDrop)
-table.insert(D,E[1])
-end
-i.drop=D
-if b.draw then
-local F=b.draw.real
-g.rewardManager:addRewardsByFixTb(g.util:parseDropsToTable(F),false)
-end
-i.type=CopyAccountDto.TYPE_ARENA
-i.copper=A
-i.exp=B
-i.arena_coin=z
-i.htid=h.utid
-i.fightReport=b.battleRecord
-i.battle_bg=e.arena_pic
-i.backCbInstance=a
-if b.result==1 then
-if l==true then
-i.backCb=
-function()
-g.moduleManager.open(
-g.panelNameConst.turnCardPanel,
-{
-draw=b.draw,
-cb=
-function()
-local a=function()
-g.moduleManager.open(g.panelNameConst.arenaHighPositionPanel,m,true)
-end
-g.moduleManager.backScene()
-sendNotification(g.noteConst.ARENA_EXCHANGE_PLAYER_MOTION,{utid=k,cb=a})
-end
-}
-)
-end
-else
-i.backCb=
-function()
-g.moduleManager.open(
-g.panelNameConst.turnCardPanel,
-{
-draw=b.draw,
-cb=
-function()
-g.moduleManager.backScene()
-end
-}
-)
-end
-end
-g.moduleManager.open(g.panelNameConst.copySuccessPanel,{dto=i})
-else
-i.backCb=function()
-g.moduleManager.backScene()
-end
-g.moduleManager.open(g.panelNameConst.copyFailPanel,{dto=i})
-end
-end
-function onClearFightCd(a,b,c)
-if b.ret=="ok"then
-a._mainData.my_fightCD=0
-g.timerManager:removeTimer(a.FCDtimer)
-sendNotification(g.noteConst.ARENA_FCDTIMER_CHANGED)
-sendNotification(g.noteConst.ARENA_REFRESHBTN_STATE_CHANGED)
-g.spendManager:spendByInfo(g.priceTypeConst.GOLD,c)
-a._mainData.reset_cdnum=a._mainData.reset_cdnum+1
-end
-end
-function onBuyChallengeTimes(a,b,c,d)
-if b.ret=="ok"then
-g.spendManager:spendByInfo(g.priceTypeConst.GOLD,ArenaData:getCostByNum(c))
-ArenaData.buy_num=ArenaData.buy_num+c
-ArenaData._redPoint.timesLeft:clearState()
-sendNotification(g.noteConst.ARENA_CHALLENGENUM_CHANGED)
-if d then
-d()
-end
-end
-end
-function onFetchNumReward(a,b,c,d)
-tData=ArenaData._configData
-g.rewardListInfoManager:showInfo({tData.challenge_reward[c]})
-g.rewardManager:addRewardsByFixTb({tData.challenge_reward[c]},false)
-ArenaData.numRewardData[d][2]=1
-ArenaData:rewardDataSort()
-ArenaData._redPoint.numReward:clearState()
-sendNotification(g.noteConst.ARENA_FETCH_NUM_REWARD,c)
-sendNotification(g.noteConst.ARENA_NUM_REWARD_RP)
-end
-function onFetchReward(a,b)
-if b.ret=="ok"then
-a._mainData.rewardData=b.rewards
-g.moduleManager.open(g.panelNameConst.arenaRewardPanel)
-else
-g.tipsManager:showTextTips(lang("arena_16"))
-end
-end
-function onRefreshPlayerList(a,b,c)
-if b.ret=="ok"then
-for d,e in ipairs(b.opponents)do
-a._mainData.playerData[d]=e
-end
-sendNotification(g.noteConst.ARENA_CHALLENGEDPLAYER_CHANGED)
-g.spendManager:spendByInfo(g.priceTypeConst.GOLD,c)
-a._mainData.refresh_num=a._mainData.refresh_num+1
-end
-end
-function onReplay(a,b,c)
-FightProxy:decodeFightReport(b)
-FightProxy:setFightBaseData({bgPic=ArenaData._configData.arena_pic})
-g.battleManager:creatFight(g.fightConst.COPY_ARENA)
-end
-function onGetTopReports(a,b,c)a._mainData.topReports=b c()end
-function onLeaveArena(a,b)
-g.network:removePushCallback(g.netConst.SC_ARENA_DATA_REFRESH)
-g.timerManager:removeTimer(a._dialogTimer)
-a._dialogTimer=nil
-g.moduleManager.backScene()
-end
-function buyAndChallenge(a,b,c,d)
-if d>0 then
-local e=function(...)
-a:startQuickChallenge(b,c,true)
-end
-a:buyChallengeTimes(d,e)
-else
-a:startQuickChallenge(b,c,true)
-end
-end
-function checkChallenge5VIP(a)
-local b=g.mainData.userdata
-local c=g.databaseManager.arenaConfigReader:getRowById(1)
-if b.level>=c.mChallenge_open_lv or b.vip>=c.mChallenge_open_vip then
-return true
-else
-return false
-end
-end
-function refreshPlayerListView(a,b,c)
-local d
-local e=ArenaData.position
-local f=g.mainData.userdata
-if b then
-a._mainData.top10=b
-else
-b=a._mainData.top10
-end
-a._mainData.playerData={}
-for h,i in ipairs(b)do
-table.insert(a._mainData.playerData,i)
-end
-if e>3 then
-local j={
-utid=f.utid,
-uid=f.uid,
-dress_id=f.dress_id,
-quality=g.mainData.herosData:getMajorHeroInfo():getQuality(),
-position=e,
-uname=f.uname,
-level=f.level,
-fight_force=g.mainData.heroFormationData:getFc(),
-}
-for k=1,#c do
-if e<c[k].position then
-table.insert(c,k,j)
-d=3+k
-break
-end
-end
-if not d then
-table.insert(c,j)
-d=3+#c+1
-end
-for l,m in ipairs(c)do
-table.insert(a._mainData.playerData,m)
-end
-else
-d=e
-for n,o in ipairs(c)do
-table.insert(a._mainData.playerData,o)
-end
-end
-a._mainData.myTablePos=d
-end
-function getGuideName(a)return"ArenaProxy"end
-function guideProcess(a,b)a._guideDto=b g.guideManager:nextStep(b,a._isGuideNextStep2)end
-function guideClear(a)
-if a._guideDto then
-a._guideDto=nil
-a._isGuideNextStep2=false
-g.guideManager:unregister(a)
-end
-end
-function openBuyTimesPanel(a)
-local b=ArenaData.buy_num
-local c=g.mainData.userdata.vip
-local d=g.databaseManager.vipReader:getValueByVipAndKey(c,"buy_arena_times")-b
-local e=g.util.getCostByTimes(ArenaData._configData.buy_price,b)
-if d>0 then
-local f=
-function()
-a:buyChallengeTimes(1)
-end
-local h={sureCb=f,tip1=string.format(lang("arena_21"),e),tip2=string.format(lang("arena_22"),d),spendNum=e}
-g.moduleManager.open(g.panelNameConst.spendGoldPanel,h)
-elseif c<g.databaseManager.vipReader:getMaxVipLevel()then
-g.moduleManager.open(g.panelNameConst.vipNotEnoughPanel,{tip1=lang("arena_23"),tip2=string.format(lang("arena_24"),c+1,g.databaseManager.vipReader:getValueByVipAndKey(c+1,"buy_arena_times"))})
-else
-g.alertSuspend:showAlert(lang("arena_25"))
-end
-end
-function playerTalk(a)sendNotification(g.noteConst.ARENA_PLAYER_TALK)end
-function _clearQuickCTimer(a)
-if a._quickCTimer then
-g.timerManager:removeTimer(a._quickCTimer)
-a._quickCTimer=nil
-end
-end end)
+_R("game/modules/arena/ArenaPlayerItem",function()return function(...)
+module(...,seeall("ui.BaseListViewCell"),package.seeall)ActivityArenaRankProxy=require("game.modules.activity.actArenaRank.ActivityArenaRankProxy")
+ArenaProxy=require("game.modules.arena.ArenaProxy"):ins()ArenaData=g.mainData.arenaData UIEffectUtil=require("ui.UIEffectUtil")
+FRAME_RATE=UIEffectUtil.FrameRate TX_SCALE=0.4 WOMAN_ENTRY_UP_ARM="nvzhuchuchangTX_up"
+WOMAN_ENTRY_DOWN_ARM="nvzhuchuchangTX_down"MAN_ENTRY_UP_ARM="nanzhuchuchangTX_up"MAN_ENTRY_DOWN_ARM="nanzhuchuchangTX_down"
+POSCONST={nameLab={{x=-68,y=14},{x=-34,y=14}},ZDLLab={{x=-18,y=-14},{x=16,y=-14}},playerComp={{x=543,y=13},
+{x=918,y=13}},dialogLab={{x=110,y=40},{x=-110,y=40}},dialogImg={{x=-110,y=-40},{x=110,y=-40}},dialogPnl={
+{x=297,y=183},{x=-110,y=183}}}CONFIG={dialogTime=2}
+function ctor(self,options)super.ctor(self,options)g.assetManager:loadRes("common/xingyun_xingTX")g.assetManager:loadRes("common/xingyun_xingTX")
+local scalex=1 if(g.layerManager.is_need_selfAdaptation_bg)then local size=g.config.designSize local width=size.width*g.layerManager.selfAdaptation_scaleX
+self:setSize(CCSize(width,138))scalex=g.layerManager.selfAdaptation_scaleX else self:setSize(CCSize(g.config.fixSize.width,138))
+end self.actProxy=ActivityArenaRankProxy:ins()self.playerPanel=g.baseJsonUI:new("UI_arena_playerItem")
+self.playerPanel:setScaleX(scalex)self:addChild(self.playerPanel)self.name=self.playerPanel:getUIByName("Label_name")
+self.rank=self.playerPanel:getUIByName("Label_rank")self.rank2=self.playerPanel:getUIByName("Label_rank2")
+self.ZDL=self.playerPanel:getUIByName("Label_ZDL")self.flag=self.playerPanel:getUIByName("Image_flag")
+self.myselfBgImg=self.playerPanel:getUIByName("Image_myselfBg")self.rank2Image=self.playerPanel:getUIByName("Image_rank2")
+self.bg1=self.playerPanel:getUIByName("Image_bg1")self.bg2=self.playerPanel:getUIByName("Image_bg2")self.playerComp=self.playerPanel:getUIByName("Panel_playerComp")
+self.playerArmaComp=self.playerPanel:getUIByName("Panel_playerArma")self.challenge5Btn=self.playerPanel:getUIByName("Button_challenge5")
+self.qChallengeBtn=self.playerPanel:getUIByName("Button_quickChallenge")self.dialogLab=self.playerPanel:getUIByName("Label_dialog")
+self.dialogImg=self.playerPanel:getUIByName("Image_dialogBg")self.dialogPnl=self.playerPanel:getUIByName("Panel_dialog")
+self.dialogPnl:setVisible(false)self.actSpecialTag=self.playerPanel:getUIByName("Image_mark")self.actSpecialTag:setVisible(false)
+self.tx=g.uiEffectUtil:playArmature("xingyun_xingTX","xingyun_xingTX",ccp(-2,0),1,self.actSpecialTag)g.util.addLabelStrokeHex(self.rank,"611b02",1)
+g.util.addLabelStrokeHex(self.ZDL,"611b02",1)g.util.addLabelStrokeHex(self.name,"611b02",1)self.challenge5Btn:addTouchEventListener(
+function(sender,eventType)if eventType==TOUCH_EVENT_BEGAN then AudioEngine.playEffectByID(g.soundConst.SOUND_TX_UI_FUBEN)
+elseif eventType==TOUCH_EVENT_ENDED then ArenaProxy:startQuickChallenge(self.index,5,false)end end)self.qChallengeBtn:addTouchEventListener(
+function(sender,eventType)if eventType==TOUCH_EVENT_BEGAN then AudioEngine.playEffectByID(g.soundConst.SOUND_TX_UI_FUBEN)
+elseif eventType==TOUCH_EVENT_ENDED then g.moduleManager.open(g.panelNameConst.arenaQuickChallengePanel,self.index)
+end end)end function setData(self,data,index)super.setData(self,data,index)self.index=index self.isShow=true
+local userData=g.mainData.userdata if self.armature then self.armature:dispose()if self.armature:getParent()then
+self.armature:removeFromParentAndCleanup(true)end self.armature=nil end self:setZOrder(index)local pos=POSCONST.playerComp[index%2+1]
+self.playerComp:setPosition(ccp(pos.x,pos.y))local position=data.position if position<=10 then if position<=3 then
+self.rank2:setVisible(false)else self.rank2:setVisible(true)self.rank2:setText(position)end self.rank:setVisible(false)
+self.rank2Image:setVisible(true)if position==1 then self.rank2Image:loadTexture(string.format("%sicon/public_icon_rank1.png",g.resPathConst.PublicSource))
+elseif position==2 then self.rank2Image:loadTexture(string.format("%sicon/public_icon_rank2.png",g.resPathConst.PublicSource))
+elseif position==3 then self.rank2Image:loadTexture(string.format("%sicon/public_icon_rank3.png",g.resPathConst.PublicSource))
+else self.rank2Image:loadTexture(string.format("%sicon/public_icon_rank_common.png",g.resPathConst.PublicSource))
+end if data.uid==userData.uid then self.flag:loadTexture(string.format("%sarena/arena_myTopFlag.png",g.resPathConst.UiSource))
+else self.flag:loadTexture(string.format("%sarena/arena_topFlag.png",g.resPathConst.UiSource))end local flagSz=self.flag:getContentSize()
+local fx,fy=flagSz.width*0.5,flagSz.height*0.5 self.name:setPosition(ccp(fx+POSCONST.nameLab[1].x,fy+POSCONST.nameLab[1].y))
+self.ZDL:setPosition(ccp(fx+POSCONST.ZDLLab[1].x,fy+POSCONST.ZDLLab[1].y))else self.rank:setVisible(true)
+self.rank2Image:setVisible(false)self.rank:setText(position)if data.uid==userData.uid then self.flag:loadTexture(string.format("%sarena/arena_myFlag.png",g.resPathConst.UiSource))
+else self.flag:loadTexture(string.format("%sarena/arena_normalFlag.png",g.resPathConst.UiSource))end
+local flagSz=self.flag:getContentSize()local fx,fy=flagSz.width*0.5,flagSz.height*0.5 self.name:setPosition(ccp(fx+POSCONST.nameLab[2].x,fy+POSCONST.nameLab[2].y))
+self.ZDL:setPosition(ccp(fx+POSCONST.ZDLLab[2].x,fy+POSCONST.ZDLLab[2].y))end if data.uid==userData.uid then
+self.myselfBgImg:setVisible(true)else self.myselfBgImg:setVisible(false)end if index<5 then self.bg2:setVisible(false)
+self.bg1:loadTexture(string.format("%sarena/arena_mountainBg%d.jpg",g.resPathConst.UiSource,index))else
+self.bg2:setVisible(true)if index<9 then self.bg2:loadTexture(string.format("%sarena/arena_wallBg%d.png",g.resPathConst.UiSource,index))
+else self.bg2:loadTexture(string.format("%sarena/arena_wallBg%d.png",g.resPathConst.UiSource,(index+1)%2+9))
+end self.bg1:loadTexture(string.format("%sarena/arena_mountainBg%d.jpg",g.resPathConst.UiSource,(index+3)%4+5))
+end self.name:setText(data.uname)self.ZDL:setText(g.util.dealNumToWanStr(tonumber(data.fight_force)))
+local t_data=g.databaseManager.heroReader:getInfoById(data.utid)local dress_id=data.dress_id local record=(tonumber(data.dress_id)and tonumber(data.dress_id)>0)and g.databaseManager.fashionReader:getRowById(data.dress_id)or nil
+local motion_id=(record and record["model"]and t_data and record["model"][t_data.sex])or(t_data and(t_data.motion_id or t_data.model))or"nanzhujue"
+self:addArmature(motion_id,t_data)self.playerComp:addTouchEventListener(
+function(sender,eventType)if eventType==TOUCH_EVENT_BEGAN then self.playerArmaComp:setScale(1.1)
+AudioEngine.playEffectByID(g.soundConst.SOUND_CHAT_SEND_BTN)elseif eventType==TOUCH_EVENT_ENDED then self.playerArmaComp:setScale(1)
+self:_nextGuide()ArenaProxy:challenge(index)elseif eventType==TOUCH_EVENT_CANCELED then self.playerArmaComp:setScale(1)
+end end)if position>ArenaData.position then if userData.level>=g.databaseManager.arenaConfigReader:getRowById(1).arena_quickChallenge_open then
+self.challenge5Btn:setVisible(false)self.qChallengeBtn:setVisible(true)else self.challenge5Btn:setVisible(true)
+self.qChallengeBtn:setVisible(false)end else self.challenge5Btn:setVisible(false)self.qChallengeBtn:setVisible(false)
+end g.mainData.activityData:checkDataAvialableByFid(g.festivalConst.ACTIVITY_ARENA_RANK,function()self:setActSpecialTag(position)
+end)end function setActSpecialTag(self,position)local actDb=g.festivalManager:getDb(g.festivalConst.ACTIVITY_ARENA_RANK)
+local pos=position or 999999999 local ids=actDb:getAllIds()local lv=#ids local isShow=false local curDay=string.format("rank%s",self.actProxy:getCurDay()or 1)
+for i=#ids,1,-1 do local data=actDb:getRowById(i)[curDay]if pos<=data[2]and pos>=data[1]then lv=i if actDb:getRowById(lv).is_specify~=1 then
+isShow=false else isShow=true end break end end self.actSpecialTag:setVisible(isShow)end
+function playDialog(self,text)data=self.data index=self.index local LabPos=POSCONST.dialogLab[index%2+1]
+local ImgPos=POSCONST.dialogImg[index%2+1]local pnlPos=POSCONST.dialogPnl[index%2+1]self.dialogLab:setPosition(ccp(LabPos.x,LabPos.y))
+self.dialogImg:setPosition(ccp(ImgPos.x,ImgPos.y))self.dialogPnl:setPosition(ccp(pnlPos.x,pnlPos.y))if index%2==0 then
+self.dialogImg:setFlipX(false)self.dialogImg:setAnchorPoint(ccp(0,0))else self.dialogImg:setFlipX(true)
+self.dialogImg:setAnchorPoint(ccp(1,0))end self.dialogLab:setText(text)self.dialogPnl:setVisible(true)
+self.dialogPnl:setScale(0.7)local arr=CCArray:create()local MotionFunc,t_motion t_motion=CCScaleTo:create(12/FRAME_RATE,1.1)
+arr:addObject(t_motion)t_motion=CCScaleTo:create(8/FRAME_RATE,1)arr:addObject(t_motion)t_motion=CCDelayTime:create(CONFIG.dialogTime)
+arr:addObject(t_motion)MotionFunc=function()self.dialogPnl:setVisible(false)end t_motion=CCCallFunc:create(MotionFunc)
+arr:addObject(t_motion)self.dialogPnl:runAction(CCSequence:create(arr))end
+function stopDialog(self)if self.dialogPnl then self.dialogPnl:setScale(1)self.dialogPnl:setVisible(false)
+self.dialogPnl:stopAllActions()end end
+function addArmature(self,motion_id,heroData)local data={type=g.modelConst.MT_NPC,motion_id=motion_id,npcData={},is_scale=heroData and heroData.is_scale or nil}
+self.armature=g.actionDisplayManager:getActionSprite(data)self.playerArmaComp:addNode(self.armature,1)end
+function playPlayerChangeTX(self,oldHeroUtid)self.armature:setVisible(false)local t_data=g.databaseManager.heroReader:getInfoById(self.data.utid)
+t_oldData=g.databaseManager.heroReader:getInfoById(oldHeroUtid)self.oldArmature=g.spineSpriteManager:getHeroSprite(t_oldData.spine_id)
+self.oldArmature:setScale(0.9)self.playerArmaComp:addChild(self.oldArmature)local defeatedImg=ImageView:create()
+defeatedImg:loadTexture(string.format("%sicon/public_icon_defeated.png",g.resPathConst.PublicSource))
+defeatedImg:setPosition(ccp(0,50))self.oldArmature:addChild(defeatedImg)defeatedImg:setScale(4)
+defeatedImg:runAction(CCScaleTo:create(6/FRAME_RATE,1))AudioEngine.playEffectByID(g.soundConst.SOUND_ARENA_DEFEATED)
+local showSound=1 if t_data.spine_id==1 then showSound=g.soundConst.SOUND_ARENA_MAN_POSUP UIEffectUtil:playArmatureOnce(MAN_ENTRY_UP_ARM,nil,ccp(0,0),25,self.playerArmaComp,2,nil,nil,TX_SCALE)
+UIEffectUtil:playArmatureOnce(MAN_ENTRY_DOWN_ARM,nil,ccp(0,0),25,self.playerArmaComp,0,nil,nil,TX_SCALE)
+else showSound=g.soundConst.SOUND_ARENA_WOMAN_POSUP UIEffectUtil:playArmatureOnce(WOMAN_ENTRY_UP_ARM,nil,ccp(0,0),25,self.playerArmaComp,2,nil,nil,TX_SCALE)
+UIEffectUtil:playArmatureOnce(WOMAN_ENTRY_DOWN_ARM,nil,ccp(0,0),25,self.playerArmaComp,0,nil,nil,TX_SCALE)
+end local callback callback=function()AudioEngine.playEffectByID(showSound)end UIEffectUtil:delayDoCallback(self.playerPanel,25,callback)
+callback=function()self.oldArmature:setGray()self.oldArmature:stop()end UIEffectUtil:delayDoCallback(self.playerPanel,8,callback)
+callback=function()local bezier=ccBezierConfig()bezier.controlPoint_1=ccp(-250,500)bezier.controlPoint_2=ccp(-750,500)
+bezier.endPosition=ccp(-1000,0)local action1=CCBezierBy:create(28/FRAME_RATE,bezier)local action2=CCRotateBy:create(28/FRAME_RATE,-360)
+self.oldArmature:runAction(CCSpawn:createWithTwoActions(action1,action2))end UIEffectUtil:delayDoCallback(self.playerPanel,29,callback)
+callback=function()if self.oldArmature then self.oldArmature:dispose()if self.oldArmature:getParent()then self.oldArmature:removeFromParentAndCleanup(true)end
+self.oldArmature=nil end end UIEffectUtil:delayDoCallback(self.playerPanel,58,callback)callback=function()
+self.armature:setVisible(true)self.armature:setCallBack(
+function()self.armature:setCallBack()self.armature:playArmature(g.fightConst.STAND_)end)self.armature:playArmature(g.fightConst.ENTRY_)
+end UIEffectUtil:delayDoCallback(self.playerPanel,25,callback)end
+function clearData(self)self.isShow=false self:stopDialog()super.clearData(self)end
+function dispose(self)if self.oldArmature then self.oldArmature:dispose()self.oldArmature=nil end if self.armature then
+self.armature:dispose()self.armature=nil end g.assetManager:removeRes("common/xingyun_xingTX")g.assetManager:removeRes("common/xingyun_xingTX")
+super.dispose(self)end function getGuideBtn(self)return self.playerComp end
+function _nextGuide(self)if self._nextGuideCb then local cb=self._nextGuideCb self._nextGuideCb=nil cb()
+end end function regNextGuideCb(self,nextGuideCb)self._nextGuideCb=nextGuideCb end
+end end,true)
+_R("game/modules/arena/ArenaProxy",function()return function(...)
+module(...,seeall("core.BaseProxy"),package.seeall)FightProxy=require("game.battle.fight.FightProxy"):ins()
+CopyAccountDto=require("game.struct.copy.CopyAccountDto")BarrageProxy=require("game.modules.barrage.BarrageProxy"):ins()
+ArenaData=g.mainData.arenaData CONFIG={talkInter=10}_ins=nil;
+function ins(self)_ins=_ins or self:new()return _ins;end
+function ctor(self)super.ctor(self)g.databaseManager.arenaNPCReader:readAndCache()g.databaseManager.arenaDialogReader:readAndCache()
+end function essentialData(self)return{g.mainData.userdata,g.mainData.arenaData,g.mainData.heroFormationData,g.mainData.openSwitchData,g.mainData.configData,g.mainData.shopArenaData}
+end function initData(self,callback)end
+function _isModuleRequestRepeat(self)return true end
+function _moduleRequestMethodName(self)return g.netConst.CS_ARENA_ENTARN_ARENA end
+function parseData(self,ret)if ret==nil then return end if ret.ret=="ok"then self._mainData=ret.res self._tmpData={}
+ArenaData.position=self._mainData.position local rewardIds=g.databaseManager.arenaRewardReader:getAllIds()
+for k,v in ipairs(rewardIds)do if ArenaData.position<=g.databaseManager.arenaRewardReader:getValueByIdAndKey(v,"rank")[2]then
+self._mainData.positionRewardId=v break end end self:refreshPlayerListView(self._mainData.top10,self._mainData.opponents)
+self._dialogTimer=g.timerManager:addTimer(CONFIG.talkInter,self.playerTalk,nil,0,self,nil)if not g.network.mContext[g.netConst.SC_ARENA_DATA_REFRESH]then
+g.network:regPushCallback(g.netConst.SC_ARENA_DATA_REFRESH,function(ret)self:onReceiveDataRefresh(ret)end)
+end else g.tipsManager:showTextTips(lang("arena_9"))end end
+function challenge(self,order)local data=self._mainData.playerData[order]local teamId if data.uid<=20000 then
+teamId=data.teamId else teamId=0 end if g.mainData.bagData:bagIsFullByBagTb(ArenaData._configData.use_bag_ids)then
+g.alertSuspend:showAlert(lang("arena_10"))elseif ArenaData:getTimesLeft()<1 then g.alertSuspend:showAlert(lang("arena_11"))
+self:openBuyTimesPanel()elseif data.position<11 and ArenaData.position>20 then g.alertSuspend:showAlert(lang("arena_12"))
+elseif data.position==ArenaData.position then g.alertSuspend:showAlert(lang("arena_13"))else g.network:sendMsg(g.netConst.CS_ARENA_CHALLENGE,function(ret,args)self:onChallenge(ret,order)end,{ArenaData.position,data.position,teamId,data.uname})
+end end function startQuickChallenge(self,order,challengeNum,bPass)local configData=g.databaseManager.arenaConfigReader:getRowById(1)
+if g.mainData.bagData:bagIsFullByBagTb(ArenaData._configData.use_bag_ids)then g.alertSuspend:showAlert(lang("arena_10"))
+elseif g.mainData.userdata.level<g.databaseManager.currentConfigReader:getRowById(1).arena_battle_five_level and(not self:checkChallenge5VIP())then
+g.alertSuspend:showAlert(string.format(lang("arena_14"),configData.mChallenge_open_lv,configData.mChallenge_open_vip))
+elseif ArenaData:getTimesLeft()<1 then g.alertSuspend:showAlert(lang("arena_11"))self:openBuyTimesPanel()
+else self._tmpData.order=order self._tmpData.chaNum=challengeNum self._tmpData.quickChallengeNum=0 self._tmpData.canQuickChallenge=true
+self._tmpData.bPassFight=bPass self._tmpData.quickReport={}g.moduleManager.open(g.panelNameConst.arenaMChallengePanel)
+self:quickChallenge()end end function quickChallenge(self)self:_clearQuickCTimer()local order=self._tmpData.order
+local data=self._mainData.playerData[order]local bShowLoading=(self._tmpData.quickChallengeNum~=0)g.network:sendMsg(g.netConst.CS_ARENA_QUICK_CHALLENGE,function(ret,args)self:onQuickChallenge(ret,order)end,{ArenaData.position,data.position,data.uid,self._tmpData.bPassFight},bShowLoading)
+end function onQuickChallenge(self,ret,order)if ret.ret=="ok"then local arenaConfig=ArenaData._configData
+local tmpRes=ret.res local level=g.mainData.userdata.level if tmpRes.result==1 then ArenaData.win_num=ArenaData.win_num+1
+end tmpRes.rewards={}if level>=arenaConfig.win_reward_condition_lv or tmpRes.result==1 then tmpRes.rewards.exp=arenaConfig.base_exp+arenaConfig.lv_exp*level
+tmpRes.rewards.copper=arenaConfig.copper_reward*level tmpRes.rewards.arenaToken=arenaConfig.win_reward[1][3]
+tmpRes.rewards.JXSNum=arenaConfig.win_reward[2][3]else tmpRes.rewards.exp=0 tmpRes.rewards.copper=0
+tmpRes.rewards.arenaToken=arenaConfig.lose_reward[1][3]tmpRes.rewards.JXSNum=arenaConfig.lose_reward[2][3]
+end g.mainData.userdata:addArenaCoin(tmpRes.rewards.arenaToken)g.mainData.userdata:addCopper(tmpRes.rewards.copper)
+g.mainData.heroFormationData:addExp2MajorHero(tmpRes.rewards.exp)ArenaData.attack_num=ArenaData.attack_num+1
+ArenaData._redPoint.numReward:clearState()ArenaData._redPoint.timesLeft:clearState()sendNotification(g.noteConst.ARENA_CHALLENGENUM_CHANGED)
+local drop={}local t_tb if tmpRes.draw then t_tb=g.util:parseDropsToTable(tmpRes.draw.real)g.rewardManager:addRewardsByFixTb(t_tb,false)
+drop=g.util:mergeTable(drop,t_tb)end if tmpRes.festivalDrop then t_tb=g.util:parseDropsToTable(tmpRes.festivalDrop)
+drop=g.util:mergeTable(drop,t_tb)end if tmpRes.eggDrop then t_tb=g.util:parseDropsToTable(tmpRes.eggDrop)
+drop=g.util:mergeTable(drop,t_tb)end tmpRes.drop=drop table.insert(self._tmpData.quickReport,tmpRes)
+sendNotification(g.noteConst.ARENA_ADD_QUICK_REPORT,{report=tmpRes})self._tmpData.quickChallengeNum=self._tmpData.quickChallengeNum+1
+if self._tmpData.quickChallengeNum==self._tmpData.chaNum or not self._tmpData.canQuickChallenge then self:stopQuickChallenge()
+elseif g.mainData.bagData:bagIsFullByBagTb(arenaConfig.use_bag_ids)then g.alertSuspend:showAlert(lang("arena_10"))
+self:stopQuickChallenge()elseif ArenaData:getTimesLeft()<1 then self:stopQuickChallenge()else self:quickChallenge()
+end elseif ret.ret=="lock"then g.tipsManager:showTextTips(lang("arena_19"))elseif ret.ret=="position_err"then
+elseif ret.ret=="opponents_err"then end end
+function stopQuickChallenge(self)self:_clearQuickCTimer()self._tmpData.canQuickChallenge=false
+sendNotification(g.noteConst.ARENA_STOP_QUICK_CHALLENGE)end
+function buyChallengeTimes(self,NumOfBought,callback)g.network:sendMsg(g.netConst.CS_ARENA_BUY_CHALLENGE_TIMES,function(ret,args)self:onBuyChallengeTimes(ret,NumOfBought,callback)end,{NumOfBought})
+end function fetchNumReward(self,numRewardId,order)tData=ArenaData._configData if not ArenaData:canGetNumReward(numRewardId)then
+g.alertSuspend:showAlert(lang("arena_15"))elseif g.util:checkBagsFullByRewards({tData.challenge_reward[numRewardId]})then
+return else g.network:sendMsg(g.netConst.CS_ARENA_FETCH_NUM_REWARD,function(ret,args)self:onFetchNumReward(ret,numRewardId,order)end,{numRewardId})
+end end function fetchReward(self)local lastTimeTb=g.timeUtil:getDateByTime(self._mainData.reward_time)
+local nowTimeTb=g.timeUtil:getDateByTime(g.timeManager:getServerTime())local next if lastTimeTb.hour>21 then
+next=(45-lastTimeTb.hour)*3600-lastTimeTb.min*60-lastTimeTb.sec else next=(21-lastTimeTb.hour)*3600-lastTimeTb.min*60-lastTimeTb.sec
+end local diff=g.timeManager:getServerTime()-self._mainData.reward_time if next>diff then g.tipsManager:showTextTips(lang("arena_16"))
+else g.network:sendMsg(g.netConst.CS_ARENA_FETCH_REWARD,function(ret)self:onFetchReward(ret)end,nil)end
+end function refreshPlayerList(self)local cost=self:getPlayerRefreshPrice()if cost==0 then g.network:sendMsg(g.netConst.CS_ARENA_REFRESH_PLAYER_LIST,function(ret)self:onRefreshPlayerList(ret,cost)end,nil)
+elseif not g.spendManager:checkIsEnoughByInfo(g.priceTypeConst.GOLD,cost,true)then g.alertSuspend:showAlert(lang("arena_17"))
+else g.alertManager:showAlert(g.alertConst.ALERT_TYPE_QUERY,cost,g.priceTypeConst.GOLD,lang("arena_18"),
+function(clickYes)if clickYes then g.network:sendMsg(g.netConst.CS_ARENA_REFRESH_PLAYER_LIST,function(ret)self:onRefreshPlayerList(ret,cost)end,nil)
+end end)end end function replay(self,brid)g.network:sendMsg(g.netConst.CS_BATTLE_GETRECORD,function(ret)self:onReplay(ret,brid)end,{brid})
+end function getTopReports(self,cb)g.network:sendMsg(g.netConst.CS_ARENA_GET_TOP_REPORTS,function(ret)self:onGetTopReports(ret,cb)end,{})
+end function leaveArena(self)g.network:sendMsg(g.netConst.CS_ARENA_LEAVE_ARENA,function(ret)self:onLeaveArena(ret)end,{})
+end function onReceiveDataRefresh(self,ret)ArenaData.position=ret.position self:refreshPlayerListView(ret.top10,ret.opponents)
+sendNotification(g.noteConst.ARENA_POSITION_CHANGED)sendNotification(g.noteConst.ARENA_CHALLENGEDPLAYER_CHANGED)
+end function onChallenge(self,ret,order)if ret.ret=="ok"then local oppoData=self._mainData.playerData[order]
+local myData=g.mainData.userdata local oppoFC=ret.oppo_fight_force oppoData.fight_force=oppoFC
+BarrageProxy:showBarrageLayer(false)FightProxy:decodeFightReport(ret.battleRecord)FightProxy:setFightOperateType({1})
+FightProxy:setFightBaseData({bgPic=ArenaData._configData.arena_pic,isJump=true})local myFightData={myInfo={
+name=myData.uname,quality=g.mainData.herosData:getMajorHeroInfo():getQuality(),fc=g.mainData.heroFormationData:getFc(),
+htid=myData.utid},oppoInfo={name=oppoData.uname,quality=oppoData.quality,fc=oppoData.fight_force,htid=oppoData.utid
+},}self._mainData.battleCB=function()self:fightEndProcess(ret,order,myFightData)end g.battleManager:creatFight(g.fightConst.COPY_ARENA,myFightData)
+else if ret.ret=="lock"then g.tipsManager:showTextTips(lang("arena_19"))elseif ret.ret=="position_err"then
+g.alertSuspend:showAlert(lang("arena_20"))ArenaData.position=ret.position self:refreshPlayerListView(ret.top10,ret.opponents)
+sendNotification(g.noteConst.ARENA_POSITION_CHANGED)sendNotification(g.noteConst.ARENA_CHALLENGEDPLAYER_CHANGED)
+end end end function fightEndProcess(self,ret,order,fightData)self._isGuideNextStep2=(tonumber(ret.result)~=1)
+local arenaConfig=ArenaData._configData local oppoData=self._mainData.playerData[order]local myData=g.mainData.userdata
+g.guideManager:register(self)local dto=CopyAccountDto:new()local oppoName=oppoData.uname local oppoUtid=oppoData.utid
+dto.myInfo=fightData.myInfo dto.friendInfo=fightData.oppoInfo dto.fightReportId=ret.brid local isShowBreak=false
+dto.beChallengePlayerName=oppoName dto.oldRank=ArenaData.position dto.newRank=oppoData.position local rewardInitData
+if ret.result==1 and ArenaData.position>oppoData.position then ArenaData.position=oppoData.position local rewardIds=g.databaseManager.arenaRewardReader:getAllIds()
+for k,v in ipairs(rewardIds)do if ArenaData.position<=g.databaseManager.arenaRewardReader:getValueByIdAndKey(v,"rank")[2]then
+self._mainData.positionRewardId=v break end end self:refreshPlayerListView(ret.top10,ret.opponents)
+sendNotification(g.noteConst.ARENA_POSITION_CHANGED)sendNotification(g.noteConst.ARENA_CHALLENGEDPLAYER_CHANGED)
+if ArenaData.position<ArenaData.history_min_position then local oldPositionRewardId for k,v in ipairs(rewardIds)do
+if ArenaData.history_min_position<=g.databaseManager.arenaRewardReader:getValueByIdAndKey(v,"rank")[2]then
+oldPositionRewardId=v break end end local oldHistoryPos=ArenaData.history_min_position local newHistoryPos=ArenaData.position
+local oldData=g.databaseManager.arenaRewardReader:getRowById(oldPositionRewardId)local newData=g.databaseManager.arenaRewardReader:getRowById(self._mainData.positionRewardId)
+local tmpReward=oldData.rank_total_gold-newData.rank_total_gold+((oldHistoryPos-oldData.rank[1])*oldData.rank_disposable_countreward-(newHistoryPos-newData.rank[1])*newData.rank_disposable_countreward)/10000
+tmpReward=math.floor(tmpReward)rewardInitData={oldHistoryPos=ArenaData.history_min_position,newHistoryPos=ArenaData.position,reward=tmpReward}
+g.mainData.userdata:addGoldRecharge(tmpReward)isShowBreak=true ArenaData.history_min_position=ArenaData.position
+end end if ret.result==1 then ArenaData.win_num=ArenaData.win_num+1 if not ArenaData.is_have_challeged then
+ArenaData.is_have_challeged=true end end local level=myData.level local t_token,t_copper,t_exp,t_item if myData.level>=arenaConfig.win_reward_condition_lv or ret.result==1 then
+t_token=arenaConfig.win_reward[1][3]t_item=arenaConfig.win_reward[2]t_copper=arenaConfig.copper_reward*level
+t_exp=arenaConfig.base_exp+arenaConfig.lv_exp*level else t_token=arenaConfig.lose_reward[1][3]t_item=arenaConfig.lose_reward[2]
+t_copper=0 t_exp=0 end g.mainData.userdata:addArenaCoin(t_token)g.mainData.userdata:addCopper(t_copper)g.mainData.heroFormationData:addExp2MajorHero(t_exp)
+ArenaData.attack_num=ArenaData.attack_num+1 ArenaData._redPoint.timesLeft:clearState()ArenaData._redPoint.numReward:clearState()
+sendNotification(g.noteConst.ARENA_CHALLENGENUM_CHANGED)local t_drop if ret.festivalDrop then t_drop=g.util:parseDropsToTable(ret.festivalDrop)
+else t_drop={}end table.insert(t_drop,t_item)if ret.eggDrop then local egg_drop=g.util:parseDropsToTable(ret.eggDrop)
+table.insert(t_drop,egg_drop[1])end dto.drop=t_drop if ret.draw then local t_tb=ret.draw.real g.rewardManager:addRewardsByFixTb(g.util:parseDropsToTable(t_tb),false)
+end dto.type=CopyAccountDto.TYPE_ARENA dto.copper=t_copper dto.exp=t_exp dto.arena_coin=t_token dto.htid=myData.utid
+dto.fightReport=ret.battleRecord dto.battle_bg=arenaConfig.arena_pic dto.backCbInstance=self if ret.result==1 then
+if isShowBreak==true then dto.backCb=
+function()g.moduleManager.open(g.panelNameConst.turnCardPanel,{draw=ret.draw,cb=
+function()local cb=function()g.moduleManager.open(g.panelNameConst.arenaHighPositionPanel,rewardInitData,true)
+end g.moduleManager.backScene()sendNotification(g.noteConst.ARENA_EXCHANGE_PLAYER_MOTION,{utid=oppoUtid,cb=cb})
+end})end else dto.backCb=function()g.moduleManager.open(g.panelNameConst.turnCardPanel,{draw=ret.draw,cb=
+function()g.moduleManager.backScene()end})end end g.moduleManager.open(g.panelNameConst.copySuccessPanel,{dto=dto})
+else dto.backCb=function()g.moduleManager.backScene()end g.moduleManager.open(g.panelNameConst.copyFailPanel,{dto=dto})
+end end function onClearFightCd(self,ret,cost)if ret.ret=="ok"then self._mainData.my_fightCD=0 g.timerManager:removeTimer(self.FCDtimer)
+sendNotification(g.noteConst.ARENA_FCDTIMER_CHANGED)sendNotification(g.noteConst.ARENA_REFRESHBTN_STATE_CHANGED)
+g.spendManager:spendByInfo(g.priceTypeConst.GOLD,cost)self._mainData.reset_cdnum=self._mainData.reset_cdnum+1
+end end function onBuyChallengeTimes(self,ret,NumOfBought,callback)if ret.ret=="ok"then g.spendManager:spendByInfo(g.priceTypeConst.GOLD,ArenaData:getCostByNum(NumOfBought))
+ArenaData.buy_num=ArenaData.buy_num+NumOfBought ArenaData._redPoint.timesLeft:clearState()
+sendNotification(g.noteConst.ARENA_CHALLENGENUM_CHANGED)if callback then callback()end end end
+function onFetchNumReward(self,ret,numRewardId,order)tData=ArenaData._configData g.rewardListInfoManager:showInfo({tData.challenge_reward[numRewardId]})
+g.rewardManager:addRewardsByFixTb({tData.challenge_reward[numRewardId]},false)ArenaData.numRewardData[order][2]=1
+ArenaData:rewardDataSort()ArenaData._redPoint.numReward:clearState()sendNotification(g.noteConst.ARENA_FETCH_NUM_REWARD,numRewardId)
+sendNotification(g.noteConst.ARENA_NUM_REWARD_RP)end
+function onFetchReward(self,ret)if ret.ret=="ok"then self._mainData.rewardData=ret.rewards g.moduleManager.open(g.panelNameConst.arenaRewardPanel)
+else g.tipsManager:showTextTips(lang("arena_16"))end end
+function onRefreshPlayerList(self,ret,cost)if ret.ret=="ok"then for k,v in ipairs(ret.opponents)do self._mainData.playerData[k]=v
+end sendNotification(g.noteConst.ARENA_CHALLENGEDPLAYER_CHANGED)g.spendManager:spendByInfo(g.priceTypeConst.GOLD,cost)
+self._mainData.refresh_num=self._mainData.refresh_num+1 end end
+function onReplay(self,ret,brid)FightProxy:decodeFightReport(ret)FightProxy:setFightBaseData({bgPic=ArenaData._configData.arena_pic})
+g.battleManager:creatFight(g.fightConst.COPY_ARENA)end
+function onGetTopReports(self,ret,cb)self._mainData.topReports=ret cb()end
+function onLeaveArena(self,ret)g.network:removePushCallback(g.netConst.SC_ARENA_DATA_REFRESH)g.timerManager:removeTimer(self._dialogTimer)
+self._dialogTimer=nil g.moduleManager.backScene()end
+function buyAndChallenge(self,order,num,buyNum)if buyNum>0 then local callback=function(...)self:startQuickChallenge(order,num,true)
+end self:buyChallengeTimes(buyNum,callback)else self:startQuickChallenge(order,num,true)end end
+function checkChallenge5VIP(self)local myData=g.mainData.userdata local configData=g.databaseManager.arenaConfigReader:getRowById(1)
+if myData.level>=configData.mChallenge_open_lv or myData.vip>=configData.mChallenge_open_vip then return true
+else return false end end function refreshPlayerListView(self,top10,opponents)local tmpTbPos local myPos=ArenaData.position
+local userdata=g.mainData.userdata if top10 then self._mainData.top10=top10 else top10=self._mainData.top10 or{}
+end top10=top10 or{}opponents=opponents or{}self._mainData.playerData={}for _,v in ipairs(top10)do table.insert(self._mainData.playerData,v)
+end if myPos>3 then local tmpPlayer={utid=userdata.utid,uid=userdata.uid,dress_id=userdata.dress_id,
+quality=g.mainData.herosData:getMajorHeroInfo():getQuality(),position=myPos,uname=userdata.uname,level=userdata.level,
+fight_force=g.mainData.heroFormationData:getFc(),}for i=1,#opponents do if myPos<opponents[i].position then
+table.insert(opponents,i,tmpPlayer)tmpTbPos=#top10+i break end end if not tmpTbPos then table.insert(opponents,tmpPlayer)
+tmpTbPos=#top10+#opponents end for _,v in ipairs(opponents)do table.insert(self._mainData.playerData,v)
+end else tmpTbPos=myPos for _,v in ipairs(opponents)do table.insert(self._mainData.playerData,v)end end
+if#self._mainData.playerData>0 then tmpTbPos=math.max(1,math.min(tmpTbPos or 1,#self._mainData.playerData))
+else tmpTbPos=1 end self._mainData.myTablePos=tmpTbPos end
+function getGuideName(self)return"ArenaProxy"end
+function guideProcess(self,guideDto)self._guideDto=guideDto g.guideManager:nextStep(guideDto,self._isGuideNextStep2)
+end function guideClear(self)if self._guideDto then self._guideDto=nil self._isGuideNextStep2=false g.guideManager:unregister(self)
+end end function openBuyTimesPanel(self)local buyNum=ArenaData.buy_num local vip=g.mainData.userdata.vip
+local buyTimes=g.databaseManager.vipReader:getValueByVipAndKey(vip,"buy_arena_times")-buyNum local buyCost=g.util.getCostByTimes(ArenaData._configData.buy_price,buyNum)
+if buyTimes>0 then local sureCb=
+function()self:buyChallengeTimes(1)end local data={sureCb=sureCb,tip1=string.format(lang("arena_21"),buyCost),tip2=string.format(lang("arena_22"),buyTimes),spendNum=buyCost}
+g.moduleManager.open(g.panelNameConst.spendGoldPanel,data)elseif vip<g.databaseManager.vipReader:getMaxVipLevel()then
+g.moduleManager.open(g.panelNameConst.vipNotEnoughPanel,{tip1=lang("arena_23"),tip2=string.format(lang("arena_24"),vip+1,g.databaseManager.vipReader:getValueByVipAndKey(vip+1,"buy_arena_times"))})
+else g.alertSuspend:showAlert(lang("arena_25"))end end
+function playerTalk(self)sendNotification(g.noteConst.ARENA_PLAYER_TALK)end
+function _clearQuickCTimer(self)if self._quickCTimer then g.timerManager:removeTimer(self._quickCTimer)
+self._quickCTimer=nil end end
+end end,true)
 _R("game/modules/arena/ArenaQuickChallengePanel",function(...) module(...,_SU"BasePanel",_PS)
 ArenaData=g.mainData.arenaData
 ArenaProxy=_RM("arena.ArenaProxy"):ins()
@@ -1520,435 +873,137 @@ end
 a:removeNote()
 super.clear(a)
 end end)
-_R("game/modules/arena/ArenaScene",function(...) module(...,_SU"BaseScene",_PS)
-ArenaData=g.mainData.arenaData
-ArenaProxy=_RM("arena.ArenaProxy"):ins()
-BarrageProxy=_RM("barrage.BarrageProxy"):ins()
-ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-ArenaPlayerItem=_RM"arena.ArenaPlayerItem"
-ResourcesFreeCombineUI=_RM"uiModule.ResourcesFreeCombineUI"
-TemplateItem=_RS"item.TemplateItem"
-Counter=_RS"counter.Counter"
-UIEffectUtil=_RU"UIEffectUtil"
-ARM_PATH="MagicEffect/"
-WOMAN_ENTRY_UP_ARM="nvzhuchuchangTX_up"
-WOMAN_ENTRY_DOWN_ARM="nvzhuchuchangTX_down"
-MAN_ENTRY_UP_ARM="nanzhuchuchangTX_up"
-MAN_ENTRY_DOWN_ARM="nanzhuchuchangTX_down"
-c_HERORES={
-}
-CONFIG={cellNum=4}
-function initc_HERORES()
-local a={1,2}
-local b
-for c,d in ipairs(a)do
-b=g.databaseManager.heroReader:getInfoById(d)
-table.insert(c_HERORES,b.motion_id)
-end
-end
-initc_HERORES()
-function ctor(a)
-super.ctor(a,options)
-a.soundId=g.soundConst.SOUND_ARENA_MAN_FIRST
-a.counter=Counter:new()
-a.counter:init(2,function()a:setDataToUI()end)
-ArenaProxy:checkDataAvialable(function(...)a.counter:getReady()end)
-a:initUI()
-end
-function initUI(a)
-g.assetManager:addSpriteFrame("jsonUI/uiSourcePkg/arena")
-a:loadRes()
-a.panel=g.baseJsonUI:new("UI_arena_main")
-a:addWidget(a.panel)
-a:initComp()
-a.counter:getReady()
-end
-function initComp(a)
-a._resourcesUI=ResourcesFreeCombineUI:new()
-a._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})
-a:addChild(a._resourcesUI)
-a.rank=a.panel:getUIByName("Label_rank")
-a.myArenaTokenLab=a.panel:getUIByName("Label_myArenaToken")
-a.copper=a.panel:getUIByName("Label_copper")
-a.arenaToken=a.panel:getUIByName("Label_arenaToken")
-a.leftTimesLab=a.panel:getUIByName("Label_leftTimes")
-a.targetRank=a.panel:getUIByName("Label_targetRank")
-a.targetCopper=a.panel:getUIByName("Label_targetCopper")
-a.targetArenaToken=a.panel:getUIByName("Label_targetArenaToken")
-a.motionTouchPanel1=a.panel:getUIByName("Panel_motionTouch1")
-a.motionTouchPanel2=a.panel:getUIByName("Panel_motionTouch2")
-a.shopBtn=a.panel:getUIByName("Button_shop")
-a.barrageBtn=a.panel:getUIByName("Button_barrage")
-a.barrageBtn:setTouchEnabled(false)
-a.numRewardRP=a.panel:getUIByName("Image_numRewardRedP")
-a.shopRP=a.panel:getUIByName("Image_shopRedP")
-a.playerLV=a.panel:getUIByName("ListView_bg")
-local b=g.config.visibleSize
-if(g.layerManager.is_need_selfAdaptation_bg)then
-local c=g.config.fixSize.width
-local d=c*g.layerManager.selfAdaptation_scaleX
-a.playerLV:setSize(CCSize(d,g.config.fixSize.height))
-a.playerLV:setPositionX((c-d)*0.5)
-else
-a.playerLV:setSize(CCSize(g.config.fixSize.width,b.height))
-end
-g.util.addLabelStrokeHex(a.myArenaTokenLab,"261717",1)
-a.playerLV:setDirection(SCROLLVIEW_DIR_VERTICAL)
-a.playerLV:setTouchEnabled(true)
-a.playerLV:setBounceEnabled(false)
-a.label_benifit1=a.panel:getUIByName("Label_benifit1")
-a.label_benifit2=a.panel:getUIByName("Label_benifit2")
-a.button_gotoAct=a.panel:getUIByName("Button_activity")
-a.label_benifit1:setVisible(false)
-a.label_benifit2:setVisible(false)
-a.button_gotoAct:setVisible(false)
-g.mainData.activityData:checkDataAvialableByFid(g.festivalConst.ACTIVITY_ARENA_RANK,function()
-a:checkActAvabile()
-end)
-a.panel:addEvent(a:createTabEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-end
-function setDataToUI(a)
-local b=function()
-if not tolua.isnull(a.barrageBtn)then
-a.barrageBtn:setTouchEnabled(true)
-end
-end
-BarrageProxy:enterRoom(1,b)
-local c=g.config.fixSize.width
-if(g.layerManager.is_need_selfAdaptation_bg)then
-c=g.config.fixSize.width*g.layerManager.selfAdaptation_scaleX
-end
-a.playerLVA=ListViewWithBaseCellAdapter:new()
-a.playerLVA:regUI(a.playerLV,ArenaPlayerItem,138,0,1,c,0)
-a.playerLVA:setCellExtraRect(200)
-a.playerLVA:setBoundariesGap(172,0)
-a:onArenaCoinChange()
-a:onChallengeNumChg()
-a:onNumRewardRp()
-a:onShopRedPointChg()
-a:onPositionChg()
-a.counter=nil
-local d=ArenaProxy._mainData.playerData
-local e=a.playerLV:getSize()
-local f=#d*138+172-e.height
-local h=function(b,c)
-if c==SCROLLVIEW_EVENT_SCROLL_TO_TOP then
-a:playFirstVoice()
-end
-end
-local i=function(...)
-a.playerLVA:regScorllViewEventCb(h)
-a:regNote()
-a:sceneReady()
-a:regGuide()
-end
-a.playerLVA:setDataAndJumpToPercent(d,(ArenaProxy._mainData.myTablePos*138-400)/f*100,i)
-end
-function checkActAvabile(a)
-a.label_benifit1:setVisible(true)
-a.label_benifit2:setVisible(true)
-a.button_gotoAct:setVisible(true)
-a.button_gotoAct:setTouchEnabled(true)
-local b=tonumber(g.mainData.userdata.currentConfig.arena_reward_factor)/10000 or 0
-a.label_benifit1:setText(lang("translate_1313")..b..")")
-a.label_benifit2:setText(lang("translate_1313")..b..")")
-end
-function createTabEvent(a)
-local b={}
-b["Button_close"]=
-function()
-g.network:sendMsg(g.netConst.CS_ARENA_LEAVE_ARENA,function(a,b)ArenaProxy:leaveArena()end,nil)
-end
-b["Button_duel"]=
-function()
-g.moduleManager.open(g.panelNameConst.arenaDuelPanel)
-end
-b["Button_numReward"]=
-function()
-g.moduleManager.open(g.panelNameConst.arenaNumRewardPanel)
-end
-b["Button_barrage"]=
-function()
-g.moduleManager.open(g.panelNameConst.barragePanel)
-end
-b["Button_rankList"]=
-function()
-g.moduleManager.open(g.panelNameConst.ranklistPanel,{g.ranklistConst.NORMAL,g.ranklistConst.ARENA})
-end
-b["Button_formation"]=
-function()
-g.moduleManager.open(g.panelNameConst.formationPanel)
-end
-b["Button_shop"]=
-function()
-a:nextGuide()
-AudioEngine.stopEffectByID(a.soundId)
-g.shopManager:openShopById(g.shopConst.SHOP_TYPE_ARENA)
-end
-b["Button_plus"]=
-function()
-ArenaProxy:openBuyTimesPanel()
-end
-b["Button_activity"]=
-function()
-g.moduleManager.open(g.panelNameConst.activityPanel,g.activityConst.ACTIVITY_52)
-end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Button_close"]=g.soundConst.SOUND_UI_NORMAL_BACK
-b["Button_duel"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_numReward"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_barrage"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_rankList"]=g.soundConst.SOUND_UI_PAIHANGBANG
-b["Button_formation"]=g.soundConst.SOUND_TX_UI_BUZHEN
-b["Button_shop"]=g.soundConst.SOUND_SHOP
-b["Button_plus"]=g.soundConst.SOUND_BAG_OPEN_GRID_BTN
-b["Button_activity"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-return b
-end
-function addArmature(a,b)
-local c={type=g.modelConst.MT_NPC,motion_id=b,npcData={}}
-a.armature=g.actionDisplayManager:creatActionSprite(c)
-a.armature:setPosition(ccp(0,-53))
-a:addNode(a.armature)
-end
-function getName(a)return g.sceneNameConst.arenaScene end
-function clear(a)
-a:unregGuide()
-BarrageProxy:leaveRoom()
-a:removeNote()
-a._resourcesUI:dispose()
-if a.playerLVA then
-a.playerLVA:dispose()
-end
-a:removeRes()
-g.assetManager:removeSpriteFrame("jsonUI/uiSourcePkg/arena")
-super.clear(a)
-end
-function onChallengedPlayerChg(a)
-a.motionTouchPanel1:setTouchEnabled(true)
-a.motionTouchPanel2:setTouchEnabled(true)
-AudioEngine.playEffectByID(g.soundConst.SOUND_ARENA_REFRESH_PLAYER)
-local b=CCArray:create()
-t_motion=CCDelayTime:create(90/60)
-b:addObject(t_motion)
-t_motion=CCCallFunc:create(
-function()
-a.motionTouchPanel1:setTouchEnabled(false)
-a.motionTouchPanel2:setTouchEnabled(false)
-end
-)
-b:addObject(t_motion)
-a:runAction(CCSequence:create(b))
-local c=ArenaProxy._mainData.playerData
-local d=a.playerLV:getSize()
-local e=#c*138+172-d.height
-a.playerLVA:setDataAndJumpToPercent(c,(ArenaProxy._mainData.myTablePos*138-400)/e*100)
-end
-function onPositionChg(a)
-local b=ArenaProxy._mainData.positionRewardId
-if b==1 then
-targetRewardId=1
-else
-targetRewardId=b-1
-end
-local c=g.databaseManager.arenaRewardReader:getRowById(b)
-a.rank:setText(ArenaData.position)
-a.copper:setText(g.rewardManager:getNumByTable(c.rank_daily_reward[1]))
-a.arenaToken:setText(g.rewardManager:getNumByTable(c.rank_daily_reward[2]))
-local d=g.databaseManager.arenaRewardReader:getRowById(targetRewardId)
-a.targetRank:setText(d.rank[2])
-a.targetCopper:setText(g.rewardManager:getNumByTable(d.rank_daily_reward[1]))
-a.targetArenaToken:setText(g.rewardManager:getNumByTable(d.rank_daily_reward[2]))
-end
-function onChallengeNumChg(a)
-local b=ArenaData:getTimesLeft()
-a.leftTimesLab:setText(string.format("%d",b))
-a:onNumRewardRp()
-end
-function playerTalk(a)
-local b=a.playerLV:getScrollToPercentVertical()
-local c=#ArenaProxy._mainData.playerData-CONFIG.cellNum
-local d=100/(c+1)
-local e=math.floor(b/d)+math.random(4)
-local f=g.databaseManager.arenaDialogReader
-local h,i
-if e==1 then
-h=1
-i=math.random(h,h+f.RANGE_CONST[1]-1)
-else
-h=101
-i=math.random(h,h+f.RANGE_CONST[2]-1)
-end
-local j=f:getDialog(i)
-local k=a.playerLVA:getCellByIndex(e)
-if k then
-k:playDialog(j)
-end
-end
-function onNumRewardRp(a)
-local b=ArenaData._redPoint.numReward:getState()
-a.numRewardRP:setVisible(b)
-end
-function onShopRedPointChg(a)
-local b=ArenaData._redPoint.shop:getState()
-a.shopRP:setVisible(b)
-end
-function playExchangePlayerMotion(a,b)
-a.motionTouchPanel1:setTouchEnabled(true)
-a.motionTouchPanel2:setTouchEnabled(true)
-oldUtid=b.data.utid
-a.playerLVA:getCellByIndex(ArenaProxy._mainData.myTablePos):playPlayerChangeTX(oldUtid)
-UIEffectUtil:delayDoCallback(a.panel,120,
-function()
-b.data.cb()
-a.motionTouchPanel1:setTouchEnabled(false)
-a.motionTouchPanel2:setTouchEnabled(false)
-end
-)
-end
-function _onFormationChange(a)a.ZDLNum:setText("666")end
-function onArenaCoinChange(a)
-local b=g.mainData.userdata.arena_coin
-a.myArenaTokenLab:setText(g.util.dealNumToWanStr(b))
-end
-function playFirstVoice(a)
-local b=ArenaProxy._mainData.playerData[1]
-local c=g.databaseManager.heroReader:getRowById(b.utid)
-if c.sex==1 then
-a.soundId=g.soundConst.SOUND_ARENA_MAN_FIRST
-else
-a.soundId=g.soundConst.SOUND_ARENA_WOMAN_FIRST
-end
-AudioEngine.playEffectByID(a.soundId)
-end
-function getForePlayerIndex(a)return(ArenaProxy._mainData.myTablePos-1)end
-function isHaveChalleged(a)return(ArenaData.is_have_challeged)end
-function getGuideName(a)return"ArenaScene"end
-_B(_M,"unregGuide",635)
-function nextGuide(a)
-if a._guideAction then
-a:stopAction(a._guideAction)
-end
-g.guideManager:nextStep(a._guideDto)
-end
-_B(_M,"regGuide",634)
-function guideProcess(a,b)
-a._guideDto=b
-if b.subFlag==2 then
-local function c()
-a:nextGuide()
-end
-g.guideUIManager:lockScreen(ccp(0,0),0,0,c)
-return
-elseif b.subFlag==3 then
-print(a:isHaveChalleged(),"=-------self:isHaveChalleged()")
-if a:isHaveChalleged()then
-g.guideManager:jump(a._guideDto)
-return
-end
-g.guideUIManager:lockScreen(ccp(0,0),0,0)
-local d=CCDelayTime:create(1/60)
-local e=CCCallFunc:create(function()
-a.playerLVA:setTouchMovedEnabled(false)
-g.guideUIManager:hideBlack()
-g.guideUIManager:unlockScreen()
-local b=a.playerLVA:getCellByIndex(a:getForePlayerIndex())
-b:regNextGuideCb(function()a:nextGuide()end)
-a:_guideLogic(b:getGuideBtn(),true)
-end)
-a:runAction(CCSequence:createWithTwoActions(d,e))
-elseif b.subFlag==4 then
-local f=a.shopBtn
-a:_guideLogic(f,true)
-elseif b.subFlag==5 then
-a:nextGuide()
-elseif b.subFlag==6 then
-g.guideUIManager:lockScreen(ccp(0,0),0,0)
-UIEffectUtil:delayDoCallback(a,10,function()
-g.guideUIManager:unlockScreen()
-a:nextGuide()
-end)
-end
-end
-function _guideLogic(a,b,c)
-local d,e=b:getPosition()
-local f=b:getSize()
-local h=b:getParent():convertToWorldSpace(ccp(d,e))
-if c then
-h=b:getParent():convertToWorldSpace(ccp(d+f.width/2,e+f.height/2))
-end
-h=g.util:adapterPosition(h,false)
-if a._guideDto.isLock then
-g.guideUIManager:lockScreen(h,f.width/2,f.height/2)
-if a._guideDto.isBlackBg then
-g.guideUIManager:setBlack(h,f.width/2,f.height/2)
-end
-end
-g.guideUIManager:showGuideFrame(h,f.width/2,f.height/2)
-end
-function addGuideTimer(a)
-local b=3
-local function c()
-a:nextGuide()
-end
-local d=CCSequence:createWithTwoActions(
-CCDelayTime:create(b),
-CCCallFunc:create(c)
-)
-a._guideAction=a:runAction(d)
-end
-function guideClear(a)
-if a._guideDto and a._guideDto.subFlag==3 then
-a.playerLVA:setTouchMovedEnabled(true)
-end
-a._guideDto=nil
-end
-_B(_M,"backScene",1203)
-function loadRes(a)
-g.assetManager:loadRes(string.format("%s%s",ARM_PATH,WOMAN_ENTRY_UP_ARM))
-g.assetManager:loadRes(string.format("%s%s",ARM_PATH,WOMAN_ENTRY_DOWN_ARM))
-g.assetManager:loadRes(string.format("%s%s",ARM_PATH,MAN_ENTRY_UP_ARM))
-g.assetManager:loadRes(string.format("%s%s",ARM_PATH,MAN_ENTRY_DOWN_ARM))
-a:loadHeroRes()
-end
-function removeRes(a)
-g.assetManager:removeRes(string.format("%s%s",ARM_PATH,WOMAN_ENTRY_UP_ARM))
-g.assetManager:removeRes(string.format("%s%s",ARM_PATH,WOMAN_ENTRY_DOWN_ARM))
-g.assetManager:removeRes(string.format("%s%s",ARM_PATH,MAN_ENTRY_UP_ARM))
-g.assetManager:removeRes(string.format("%s%s",ARM_PATH,MAN_ENTRY_DOWN_ARM))
-a:removeHeroRes()
-end
-function loadHeroRes(a)
-for b,c in ipairs(c_HERORES)do
-g.assetManager:loadRoleRes(c)
-end
-end
-function removeHeroRes(a)
-for b,c in ipairs(c_HERORES)do
-g.assetManager:removeHeroRes(c)
-end
-end
-function regNote(a)
-regNotification(g.noteConst.ARENA_CHALLENGEDPLAYER_CHANGED,a.onChallengedPlayerChg,a)
-regNotification(g.noteConst.ARENA_POSITION_CHANGED,a.onPositionChg,a)
-regNotification(g.noteConst.ARENA_CHALLENGENUM_CHANGED,a.onChallengeNumChg,a)
-regNotification(g.noteConst.ARENA_PLAYER_TALK,a.playerTalk,a)
-regNotification(g.noteConst.ARENA_NUM_REWARD_RP,a.onNumRewardRp,a)
-regNotification(g.noteConst.ARENA_SHOP_RED_POINT,a.onShopRedPointChg,a)
-regNotification(g.noteConst.ARENA_EXCHANGE_PLAYER_MOTION,a.playExchangePlayerMotion,a)
-g.mainData.userdata:bindSetter("arena_coin",a.onArenaCoinChange,a)
-end
-function removeNote(a)
-removeNotification(g.noteConst.ARENA_CHALLENGEDPLAYER_CHANGED,a)
-removeNotification(g.noteConst.ARENA_POSITION_CHANGED,a)
-removeNotification(g.noteConst.ARENA_CHALLENGENUM_CHANGED,a)
-removeNotification(g.noteConst.ARENA_PLAYER_TALK,a)
-removeNotification(g.noteConst.ARENA_NUM_REWARD_RP,a)
-removeNotification(g.noteConst.ARENA_SHOP_RED_POINT,a)
-removeNotification(g.noteConst.ARENA_EXCHANGE_PLAYER_MOTION,a)
-g.mainData.userdata:unbindSetter("arena_coin",a)
-end end)
+_R("game/modules/arena/ArenaScene",function()return function(...)
+module(...,seeall("ui.BaseScene"),package.seeall)ArenaData=g.mainData.arenaData ArenaProxy=require("game.modules.arena.ArenaProxy"):ins()
+BarrageProxy=require("game.modules.barrage.BarrageProxy"):ins()ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")
+ArenaPlayerItem=require("game.modules.arena.ArenaPlayerItem")ResourcesFreeCombineUI=require("game.modules.uiModule.ResourcesFreeCombineUI")
+TemplateItem=require("game.struct.item.TemplateItem")Counter=require("game.struct.counter.Counter")
+UIEffectUtil=require("ui.UIEffectUtil")ARM_PATH="MagicEffect/"WOMAN_ENTRY_UP_ARM="nvzhuchuchangTX_up"
+WOMAN_ENTRY_DOWN_ARM="nvzhuchuchangTX_down"MAN_ENTRY_UP_ARM="nanzhuchuchangTX_up"MAN_ENTRY_DOWN_ARM="nanzhuchuchangTX_down"
+c_HERORES={}CONFIG={cellNum=4}
+function initc_HERORES()local idTb={1,2}local t_data for _,v in ipairs(idTb)do t_data=g.databaseManager.heroReader:getInfoById(v)
+table.insert(c_HERORES,t_data.motion_id)end end initc_HERORES()
+function ctor(self)super.ctor(self,options)self.soundId=g.soundConst.SOUND_ARENA_MAN_FIRST self.counter=Counter:new()
+self.counter:init(2,function()self:setDataToUI()end)ArenaProxy:checkDataAvialable(function(...)self.counter:getReady()end)
+self:initUI()end function initUI(self)g.assetManager:addSpriteFrame("jsonUI/uiSourcePkg/arena")self:loadRes()
+self.panel=g.baseJsonUI:new("UI_arena_main")self:addWidget(self.panel)self:initComp()self.counter:getReady()
+end function initComp(self)self._resourcesUI=ResourcesFreeCombineUI:new()self._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})
+self:addChild(self._resourcesUI)self.rank=self.panel:getUIByName("Label_rank")self.myArenaTokenLab=self.panel:getUIByName("Label_myArenaToken")
+self.copper=self.panel:getUIByName("Label_copper")self.arenaToken=self.panel:getUIByName("Label_arenaToken")
+self.leftTimesLab=self.panel:getUIByName("Label_leftTimes")self.targetRank=self.panel:getUIByName("Label_targetRank")
+self.targetCopper=self.panel:getUIByName("Label_targetCopper")self.targetArenaToken=self.panel:getUIByName("Label_targetArenaToken")
+self.motionTouchPanel1=self.panel:getUIByName("Panel_motionTouch1")self.motionTouchPanel2=self.panel:getUIByName("Panel_motionTouch2")
+self.shopBtn=self.panel:getUIByName("Button_shop")self.barrageBtn=self.panel:getUIByName("Button_barrage")
+self.barrageBtn:setTouchEnabled(false)self.numRewardRP=self.panel:getUIByName("Image_numRewardRedP")self.shopRP=self.panel:getUIByName("Image_shopRedP")
+self.playerLV=self.panel:getUIByName("ListView_bg")local vSize=g.config.visibleSize if(g.layerManager.is_need_selfAdaptation_bg)then
+local width=g.config.fixSize.width local width_new=width*g.layerManager.selfAdaptation_scaleX self.playerLV:setSize(CCSize(width_new,g.config.fixSize.height))
+self.playerLV:setPositionX((width-width_new)*0.5)else self.playerLV:setSize(CCSize(g.config.fixSize.width,vSize.height))
+end g.util.addLabelStrokeHex(self.myArenaTokenLab,"261717",1)self.playerLV:setDirection(SCROLLVIEW_DIR_VERTICAL)
+self.playerLV:setTouchEnabled(true)self.playerLV:setBounceEnabled(false)self.label_benifit1=self.panel:getUIByName("Label_benifit1")
+self.label_benifit2=self.panel:getUIByName("Label_benifit2")self.button_gotoAct=self.panel:getUIByName("Button_activity")
+self.label_benifit1:setVisible(false)self.label_benifit2:setVisible(false)self.button_gotoAct:setVisible(false)
+g.mainData.activityData:checkDataAvialableByFid(g.festivalConst.ACTIVITY_ARENA_RANK,function()self:checkActAvabile()
+end)self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())end
+function setDataToUI(self)local callback=function()if not tolua.isnull(self.barrageBtn)then self.barrageBtn:setTouchEnabled(true)
+end end BarrageProxy:enterRoom(1,callback)local width=g.config.fixSize.width if(g.layerManager.is_need_selfAdaptation_bg)then
+width=g.config.fixSize.width*g.layerManager.selfAdaptation_scaleX end self.playerLVA=ListViewWithBaseCellAdapter:new()
+self.playerLVA:regUI(self.playerLV,ArenaPlayerItem,138,0,1,width,0)self.playerLVA:setCellExtraRect(200)
+self.playerLVA:setBoundariesGap(172,0)self:onArenaCoinChange()self:onChallengeNumChg()self:onNumRewardRp()
+self:onShopRedPointChg()self:onPositionChg()self.counter=nil local playerData=ArenaProxy._mainData.playerData
+local LVSize=self.playerLV:getSize()local scrollHeight=#playerData*138+172-LVSize.height local SVEnentCB=function(sender,eventType)
+if eventType==SCROLLVIEW_EVENT_SCROLL_TO_TOP then self:playFirstVoice()end end local cb=function(...)self.playerLVA:regScorllViewEventCb(SVEnentCB)
+self:regNote()self:sceneReady()self:regGuide()end self.playerLVA:setDataAndJumpToPercent(playerData,(ArenaProxy._mainData.myTablePos*138-400)/scrollHeight*100,cb)
+end function checkActAvabile(self)self.label_benifit1:setVisible(true)self.label_benifit2:setVisible(true)
+self.button_gotoAct:setVisible(true)self.button_gotoAct:setTouchEnabled(true)local times=tonumber(g.mainData.userdata.currentConfig.arena_reward_factor)/10000 or 0
+self.label_benifit1:setText(lang("translate_1313")..times..")")self.label_benifit2:setText(lang("translate_1313")..times..")")
+end function createTabEvent(self)local tab={}tab["Button_close"]=
+function()g.network:sendMsg(g.netConst.CS_ARENA_LEAVE_ARENA,function(ret,args)ArenaProxy:leaveArena()end,nil)
+end tab["Button_duel"]=function()g.moduleManager.open(g.panelNameConst.arenaDuelPanel)end tab["Button_numReward"]=
+function()g.moduleManager.open(g.panelNameConst.arenaNumRewardPanel)end tab["Button_barrage"]=
+function()g.moduleManager.open(g.panelNameConst.barragePanel)end tab["Button_rankList"]=
+function()g.moduleManager.open(g.panelNameConst.ranklistPanel,{g.ranklistConst.NORMAL,g.ranklistConst.ARENA})
+end tab["Button_formation"]=function()g.moduleManager.open(g.panelNameConst.formationPanel)end tab["Button_shop"]=
+function()self:nextGuide()AudioEngine.stopEffectByID(self.soundId)g.shopManager:openShopById(g.shopConst.SHOP_TYPE_ARENA)
+end tab["Button_plus"]=function()ArenaProxy:openBuyTimesPanel()end tab["Button_activity"]=
+function()g.moduleManager.open(g.panelNameConst.activityPanel,g.activityConst.ACTIVITY_52)end return tab
+end function createTabSound(self)local tab={}tab["Button_close"]=g.soundConst.SOUND_UI_NORMAL_BACK tab["Button_duel"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_numReward"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_barrage"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_rankList"]=g.soundConst.SOUND_UI_PAIHANGBANG tab["Button_formation"]=g.soundConst.SOUND_TX_UI_BUZHEN
+tab["Button_shop"]=g.soundConst.SOUND_SHOP tab["Button_plus"]=g.soundConst.SOUND_BAG_OPEN_GRID_BTN tab["Button_activity"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+return tab end function addArmature(self,name)local data={type=g.modelConst.MT_NPC,motion_id=name,npcData={}}
+self.armature=g.actionDisplayManager:creatActionSprite(data)self.armature:setPosition(ccp(0,-53))self:addNode(self.armature)
+end function getName(self)return g.sceneNameConst.arenaScene end
+function clear(self)self:unregGuide()BarrageProxy:leaveRoom()self:removeNote()self._resourcesUI:dispose()
+if self.playerLVA then self.playerLVA:dispose()end self:removeRes()g.assetManager:removeSpriteFrame("jsonUI/uiSourcePkg/arena")
+super.clear(self)end function onChallengedPlayerChg(self)self.motionTouchPanel1:setTouchEnabled(true)self.motionTouchPanel2:setTouchEnabled(true)
+AudioEngine.playEffectByID(g.soundConst.SOUND_ARENA_REFRESH_PLAYER)local arr=CCArray:create()t_motion=CCDelayTime:create(90/60)
+arr:addObject(t_motion)t_motion=CCCallFunc:create(
+function()self.motionTouchPanel1:setTouchEnabled(false)self.motionTouchPanel2:setTouchEnabled(false)end)
+arr:addObject(t_motion)self:runAction(CCSequence:create(arr))local playerData=ArenaProxy._mainData.playerData
+local LVSize=self.playerLV:getSize()local scrollHeight=#playerData*138+172-LVSize.height self.playerLVA:setDataAndJumpToPercent(playerData,(ArenaProxy._mainData.myTablePos*138-400)/scrollHeight*100)
+end function onPositionChg(self)local positionRewardId=ArenaProxy._mainData.positionRewardId if not positionRewardId then
+return end if positionRewardId==1 then targetRewardId=1 else targetRewardId=positionRewardId-1 end local rewardData=g.databaseManager.arenaRewardReader:getRowById(positionRewardId)
+self.rank:setText(ArenaData.position)if rewardData and rewardData.rank_daily_reward then self.copper:setText(g.rewardManager:getNumByTable(rewardData.rank_daily_reward[1]))
+self.arenaToken:setText(g.rewardManager:getNumByTable(rewardData.rank_daily_reward[2]))end local tRewardData=g.databaseManager.arenaRewardReader:getRowById(targetRewardId)
+if tRewardData and tRewardData.rank and tRewardData.rank_daily_reward then self.targetRank:setText(tRewardData.rank[2])
+self.targetCopper:setText(g.rewardManager:getNumByTable(tRewardData.rank_daily_reward[1]))self.targetArenaToken:setText(g.rewardManager:getNumByTable(tRewardData.rank_daily_reward[2]))
+end end function onChallengeNumChg(self)local times=ArenaData:getTimesLeft()self.leftTimesLab:setText(string.format("%d",times))
+self:onNumRewardRp()end function playerTalk(self)local percent=self.playerLV:getScrollToPercentVertical()
+local extendNum=#ArenaProxy._mainData.playerData-CONFIG.cellNum local step=100/(extendNum+1)local talkIndex=math.floor(percent/step)+math.random(4)
+local dbReader=g.databaseManager.arenaDialogReader local startID,id if talkIndex==1 then startID=1 id=math.random(startID,startID+dbReader.RANGE_CONST[1]-1)
+else startID=101 id=math.random(startID,startID+dbReader.RANGE_CONST[2]-1)end local text=dbReader:getDialog(id)
+local cell=self.playerLVA:getCellByIndex(talkIndex)if cell then cell:playDialog(text)end end
+function onNumRewardRp(self)local b=ArenaData._redPoint.numReward:getState()self.numRewardRP:setVisible(b)
+end function onShopRedPointChg(self)local b=ArenaData._redPoint.shop:getState()self.shopRP:setVisible(b)
+end function playExchangePlayerMotion(self,note)self.motionTouchPanel1:setTouchEnabled(true)self.motionTouchPanel2:setTouchEnabled(true)
+oldUtid=note.data.utid self.playerLVA:getCellByIndex(ArenaProxy._mainData.myTablePos):playPlayerChangeTX(oldUtid)
+UIEffectUtil:delayDoCallback(self.panel,120,
+function()note.data.cb()self.motionTouchPanel1:setTouchEnabled(false)self.motionTouchPanel2:setTouchEnabled(false)
+end)end function _onFormationChange(self)self.ZDLNum:setText("666")end
+function onArenaCoinChange(self)local arenaCoin=g.mainData.userdata.arena_coin self.myArenaTokenLab:setText(g.util.dealNumToWanStr(arenaCoin))
+end function playFirstVoice(self)local data=ArenaProxy._mainData.playerData and ArenaProxy._mainData.playerData[1]
+if not data or not data.utid then return end local majorHeroData=g.databaseManager.heroReader:getRowById(data.utid)
+if not majorHeroData then return end if majorHeroData.sex==1 then self.soundId=g.soundConst.SOUND_ARENA_MAN_FIRST
+else self.soundId=g.soundConst.SOUND_ARENA_WOMAN_FIRST end AudioEngine.playEffectByID(self.soundId)end
+function getForePlayerIndex(self)return(ArenaProxy._mainData.myTablePos-1)end
+function isHaveChalleged(self)return(ArenaData.is_have_challeged)end
+function getGuideName(self)return"ArenaScene"end
+function unregGuide(self)g.guideManager:unregister(self)end
+function nextGuide(self)if self._guideAction then self:stopAction(self._guideAction)end g.guideManager:nextStep(self._guideDto)
+end function regGuide(self)g.guideManager:register(self)end
+function guideProcess(self,guideDto)self._guideDto=guideDto if guideDto.subFlag==2 then local function touchCb()
+self:nextGuide()end g.guideUIManager:lockScreen(ccp(0,0),0,0,touchCb)return elseif guideDto.subFlag==3 then
+print(self:isHaveChalleged(),"=-------self:isHaveChalleged()")if self:isHaveChalleged()then g.guideManager:jump(self._guideDto)
+return end g.guideUIManager:lockScreen(ccp(0,0),0,0)local delay=CCDelayTime:create(1/60)local cb=CCCallFunc:create(function()
+self.playerLVA:setTouchMovedEnabled(false)g.guideUIManager:hideBlack()g.guideUIManager:unlockScreen()
+local cell=self.playerLVA:getCellByIndex(self:getForePlayerIndex())cell:regNextGuideCb(function()self:nextGuide()end)
+self:_guideLogic(cell:getGuideBtn(),true)end)self:runAction(CCSequence:createWithTwoActions(delay,cb))
+elseif guideDto.subFlag==4 then local btn=self.shopBtn self:_guideLogic(btn,true)elseif guideDto.subFlag==5 then
+self:nextGuide()elseif guideDto.subFlag==6 then g.guideUIManager:lockScreen(ccp(0,0),0,0)UIEffectUtil:delayDoCallback(self,10,function()
+g.guideUIManager:unlockScreen()self:nextGuide()end)end end
+function _guideLogic(self,btn,isCenter)local _x,_y=btn:getPosition()local _size=btn:getSize()local pos=btn:getParent():convertToWorldSpace(ccp(_x,_y))
+if isCenter then pos=btn:getParent():convertToWorldSpace(ccp(_x+_size.width/2,_y+_size.height/2))end pos=g.util:adapterPosition(pos,false)
+if self._guideDto.isLock then g.guideUIManager:lockScreen(pos,_size.width/2,_size.height/2)if self._guideDto.isBlackBg then
+g.guideUIManager:setBlack(pos,_size.width/2,_size.height/2)end end g.guideUIManager:showGuideFrame(pos,_size.width/2,_size.height/2)
+end function addGuideTimer(self)local time=3 local function delayTimeCb()self:nextGuide()end local guideAction=CCSequence:createWithTwoActions(
+CCDelayTime:create(time),CCCallFunc:create(delayTimeCb))self._guideAction=self:runAction(guideAction)end
+function guideClear(self)if self._guideDto and self._guideDto.subFlag==3 then self.playerLVA:setTouchMovedEnabled(true)
+end self._guideDto=nil end function backScene(self)super.backScene(self)BarrageProxy:showBarrageLayer(true)
+end function loadRes(self)g.assetManager:loadRes(string.format("%s%s",ARM_PATH,WOMAN_ENTRY_UP_ARM))g.assetManager:loadRes(string.format("%s%s",ARM_PATH,WOMAN_ENTRY_DOWN_ARM))
+g.assetManager:loadRes(string.format("%s%s",ARM_PATH,MAN_ENTRY_UP_ARM))g.assetManager:loadRes(string.format("%s%s",ARM_PATH,MAN_ENTRY_DOWN_ARM))
+self:loadHeroRes()end function removeRes(self)g.assetManager:removeRes(string.format("%s%s",ARM_PATH,WOMAN_ENTRY_UP_ARM))
+g.assetManager:removeRes(string.format("%s%s",ARM_PATH,WOMAN_ENTRY_DOWN_ARM))g.assetManager:removeRes(string.format("%s%s",ARM_PATH,MAN_ENTRY_UP_ARM))
+g.assetManager:removeRes(string.format("%s%s",ARM_PATH,MAN_ENTRY_DOWN_ARM))self:removeHeroRes()end
+function loadHeroRes(self)for k,v in ipairs(c_HERORES)do g.assetManager:loadRoleRes(v)end end
+function removeHeroRes(self)for k,v in ipairs(c_HERORES)do g.assetManager:removeHeroRes(v)end end
+function regNote(self)regNotification(g.noteConst.ARENA_CHALLENGEDPLAYER_CHANGED,self.onChallengedPlayerChg,self)
+regNotification(g.noteConst.ARENA_POSITION_CHANGED,self.onPositionChg,self)regNotification(g.noteConst.ARENA_CHALLENGENUM_CHANGED,self.onChallengeNumChg,self)
+regNotification(g.noteConst.ARENA_PLAYER_TALK,self.playerTalk,self)regNotification(g.noteConst.ARENA_NUM_REWARD_RP,self.onNumRewardRp,self)
+regNotification(g.noteConst.ARENA_SHOP_RED_POINT,self.onShopRedPointChg,self)regNotification(g.noteConst.ARENA_EXCHANGE_PLAYER_MOTION,self.playExchangePlayerMotion,self)
+g.mainData.userdata:bindSetter("arena_coin",self.onArenaCoinChange,self)end
+function removeNote(self)removeNotification(g.noteConst.ARENA_CHALLENGEDPLAYER_CHANGED,self)
+removeNotification(g.noteConst.ARENA_POSITION_CHANGED,self)removeNotification(g.noteConst.ARENA_CHALLENGENUM_CHANGED,self)
+removeNotification(g.noteConst.ARENA_PLAYER_TALK,self)removeNotification(g.noteConst.ARENA_NUM_REWARD_RP,self)
+removeNotification(g.noteConst.ARENA_SHOP_RED_POINT,self)removeNotification(g.noteConst.ARENA_EXCHANGE_PLAYER_MOTION,self)
+g.mainData.userdata:unbindSetter("arena_coin",self)end
+end end,true)

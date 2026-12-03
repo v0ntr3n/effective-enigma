@@ -150,146 +150,54 @@ g.util:shader(a.Button_recieve,0,true)
 end
 end
 _B(_M,"dispose",965) end)
-_R("game/modules/activity/actGrowth/ActivityGrowthItem",function(...) module(...,_SM"activity.item.ActivityCommonItem",_PS)
-ActivityGrowthProxy=_RM"activity.actGrowth.ActivityGrowthProxy"
-ActivityGrowthGoldCell=_RM"activity.actGrowth.ActivityGrowthGoldCell"
-function ctor(a,b)
-super.ctor(a,b)
-a.tabIndex=1
-a.item=nil
-a.goldListDatas=nil
-a.benefitListDatas=nil
-a.proxy=ActivityGrowthProxy:ins()
-a.proxy:checkDataAvialable(function(...)a:dataReady()end)
-end
-function dataReady(a)
-a:initlayout()
-a:initList()
-a:setData()
-a:addNoter()
-end
-function addNoter(a)
-regNotification(g.netConst.CS_ACTIVITY_GROWTH_RECEIVE_REWARD,a.refreshList,a)
-end
-function removeNoter(a)removeNotification(g.netConst.CS_ACTIVITY_GROWTH_RECEIVE_REWARD,a)end
-function initlayout(a)
-a.panel=g.baseJsonUI:new("UI_activity_grow")
-a:addChild(a.panel)
-a.panel:addEvent(a:createTabEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-a.ListView_rewardList=a.panel:getUIByName("ListView_reward")
-a.button_buy=a.panel:getUIByName("Button_buy")
-a.listView_reward=a.panel:getUIByName("ListView_reward")
-a.label_13=a.panel:getUIByName("Label_13")
-a.label_18=a.panel:getUIByName("Label_18")
-a.panel_vip2=a.panel:getUIByName("Panel_vip2")
-g.util.addLabelStroke(a.label_13,ccc3(0x5c,0x33,0x20))
-g.util.addLabelStroke(a.label_18,ccc3(0x5c,0x33,0x20))
-a.button_buy:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
-a.vipImg2=g.baseNumberImage:new(g.numberImageConst.VIP_TYPE,0)
-a.vipImg2:setPosition(ccp(1,0))
-a.vipImg2:setAnchorPoint(CCPoint(0,0));
-a.panel_vip2:addChild(a.vipImg2)
-a.vipImg2:setText(g.mainData.userdata.vip)
-a.label_13:setText(string.format(lang("activity_actGrowth_2"),a.proxy:getNeedVipLevel()))
-a.dbdata=a.dbdata or g.databaseManager.activityGrowthConfigReader:getRowById(1)
-if not a.proxy:isBuy()and a.dbdata["vip_level"]<=g.mainData.userdata.vip then
-g.mainData.actGrowthData.initPoint=false
-end
-a:setRedPointTips()
-a:setButtonState()
-end
-_B(_M,"createTabEvent",2749)
-function buy(a)
-if not a.proxy:isBuy()then
-if a.proxy:getNeedVipLevel()<=g.mainData.userdata.vip then
-local b=a.proxy:buyPrice()
-if not g.spendManager:checkIsEnoughByInfo(g.priceTypeConst.GOLD,b,false)then
-g.alertSuspend:showAlert(string.format(lang("activity_actGrowth_3"),a.proxy:buyPrice()-g.mainData.userdata.gold))
-return
-end
-local c=function()
-g.mainData.userdata:delGoldRecharge(b)
-g.tipsManager:showTextTips(lang("activity_actGrowth_4"))
-a:setButtonState()
-a:setRedPointTips()
-local c=a:getGoldListData()
-a._listViewAdapter:resetData(c)
-end
-a.proxy:buy(c)
-else
-g.moduleManager.open(g.panelNameConst.vipNotEnoughPanel,{tip1=lang("activity_actGrowth_5"),tip2=lang("activity_actGrowth_6")})
-end
-end
-end
-function setButtonState(a)
-if a.proxy:isBuy()then
-a.button_buy:setTouchEnabled(false)
-g.util:shader(a.button_buy,1,true)
-else
-a.button_buy:setTouchEnabled(true)
-g.util:shader(a.button_buy,0,true)
-end
-end
-_B(_M,"createTabSound",1924)
-function initList(a)
-a._listViewAdapter=ListViewWithBaseCellAdapter:new()
-a._listViewAdapter:regUI(a.ListView_rewardList,nil,166,5,1,740,0)
-end
-_B(_M,"setRedPointTips",3443)
-function setData(a)
-a._listViewAdapter:regCellCreater(a.cellGoldCreater,a)
-local b=a:getGoldListData()
-a._listViewAdapter:resetData(b)
-end
-function refreshList(a,b)
-local c=b.data
-local d=a:getGoldListData()
-for e,f in ipairs(d)do
-if f.id==c then
-f["isGet"]=true
-end
-end
-a:sortByGet(d)
-a._listViewAdapter:resetData(d)
-a:setRedPointTips()
-end
-_B(_M,"sortByGet",6286)
-function cellGoldCreater(a)
-local b=a._listViewAdapter:getCellByCellTypeFromPool("gold")
-if b~=nil then
-return b
-end
-b=ActivityGrowthGoldCell:new()
-b:setCellType("gold")
-return b
-end
-function cellBenefitCreater(a)
-local b=a._listViewAdapter:getCellByCellTypeFromPool("benefit")
-if b~=nil then
-return b
-end
-b=ActivityGrowthBenefitCell:new()
-b:setCellType("benefit")
-return b
-end
-function getGoldListData(a)
-if a.goldListDatas then return a.goldListDatas end
-local b=g.databaseManager.activityGrowthGoldReader:getAllIds()
-local c={}
-local d=a.proxy:getGoldList()
-for e,f in ipairs(b)do
-local h=g.databaseManager.activityGrowthGoldReader:getRowById(f)
-if d[tostring(e)]==1 then
-h["isGet"]=true
-end
-table.insert(c,h)
-end
-a:sortByGet(c)
-a.goldListDatas=c
-return c
-end
-_B(_M,"dispose",2809) end)
+_R("game/modules/activity/actGrowth/ActivityGrowthItem",function()return function(...)
+module(...,seeall("game.modules.activity.item.ActivityCommonItem"),package.seeall)ActivityGrowthProxy=require("game.modules.activity.actGrowth.ActivityGrowthProxy")
+ActivityGrowthGoldCell=require("game.modules.activity.actGrowth.ActivityGrowthGoldCell")
+function ctor(self,actId)super.ctor(self,actId)self.tabIndex=1 self.item=nil self.goldListDatas=nil self.benefitListDatas=nil
+self.proxy=ActivityGrowthProxy:ins()self.proxy:checkDataAvialable(function(...)self:dataReady()end)end
+function dataReady(self)if self._disposed or tolua.isnull(self)then return end self:initlayout()self:initList()
+self:setData()self:addNoter()end
+function addNoter(self)regNotification(g.netConst.CS_ACTIVITY_GROWTH_RECEIVE_REWARD,self.refreshList,self)
+end function removeNoter(self)removeNotification(g.netConst.CS_ACTIVITY_GROWTH_RECEIVE_REWARD,self)end
+function initlayout(self)self.panel=g.baseJsonUI:new("UI_activity_grow")self:addChild(self.panel)self.panel:addEvent(self:createTabEvent())
+self.panel:addTouchBeginSoundMap(self:createTabSound())self.ListView_rewardList=self.panel:getUIByName("ListView_reward")
+self.button_buy=self.panel:getUIByName("Button_buy")self.listView_reward=self.panel:getUIByName("ListView_reward")
+self.label_13=self.panel:getUIByName("Label_13")self.label_18=self.panel:getUIByName("Label_18")self.panel_vip2=self.panel:getUIByName("Panel_vip2")
+g.util.addLabelStroke(self.label_13,ccc3(0x5c,0x33,0x20))g.util.addLabelStroke(self.label_18,ccc3(0x5c,0x33,0x20))
+self.button_buy:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)self.vipImg2=g.baseNumberImage:new(g.numberImageConst.VIP_TYPE,0)
+self.vipImg2:setPosition(ccp(1,0))self.vipImg2:setAnchorPoint(CCPoint(0,0));self.panel_vip2:addChild(self.vipImg2)
+self.vipImg2:setText(g.mainData.userdata.vip)self.label_13:setText(string.format(lang("activity_actGrowth_2"),self.proxy:getNeedVipLevel()))
+self.dbdata=self.dbdata or g.databaseManager.activityGrowthConfigReader:getRowById(1)if not self.proxy:isBuy()and self.dbdata["vip_level"]<=g.mainData.userdata.vip then
+g.mainData.actGrowthData.initPoint=false end self:setRedPointTips()self:setButtonState()end
+function createTabEvent(self)local tab={}tab["Button_buy"]=function(...)self:buy()end return tab end
+function buy(self)if not self.proxy:isBuy()then if self.proxy:getNeedVipLevel()<=g.mainData.userdata.vip then
+local price=self.proxy:buyPrice()if not g.spendManager:checkIsEnoughByInfo(g.priceTypeConst.GOLD,price,false)then
+g.alertSuspend:showAlert(string.format(lang("activity_actGrowth_3"),self.proxy:buyPrice()-g.mainData.userdata.gold))
+return end local cbFun=function()g.mainData.userdata:delGoldRecharge(price)g.tipsManager:showTextTips(lang("activity_actGrowth_4"))
+self:setButtonState()self:setRedPointTips()local datas=self:getGoldListData()self._listViewAdapter:resetData(datas)
+end self.proxy:buy(cbFun)else g.moduleManager.open(g.panelNameConst.vipNotEnoughPanel,{tip1=lang("activity_actGrowth_5"),tip2=lang("activity_actGrowth_6")})
+end end end function setButtonState(self)if self.proxy:isBuy()then self.button_buy:setTouchEnabled(false)
+g.util:shader(self.button_buy,1,true)else self.button_buy:setTouchEnabled(true)g.util:shader(self.button_buy,0,true)
+end end function createTabSound(self)local tab={}tab["Button_buy"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+return tab end function initList(self)self._listViewAdapter=ListViewWithBaseCellAdapter:new()self._listViewAdapter:regUI(self.ListView_rewardList,nil,166,5,1,740,0)
+end function setRedPointTips(self)g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_6]:clearState()g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_6)
+end function setData(self)self._listViewAdapter:regCellCreater(self.cellGoldCreater,self)local datas=self:getGoldListData()
+self._listViewAdapter:resetData(datas)end
+function refreshList(self,note)local id=note.data local datas=self:getGoldListData()for k,v in ipairs(datas)do
+if v.id==id then v["isGet"]=true end end self:sortByGet(datas)self._listViewAdapter:resetData(datas)self:setRedPointTips()
+end function sortByGet(self,tab)table.sort(tab,function(target1,target2)if target1 .isGet~=target2 .isGet then
+if target2 .isGet then return true end if target1 .isGet then return false end end if tonumber(target1 .id)~=tonumber(target2 .id)then
+return tonumber(target1 .id)<tonumber(target2 .id)end end)end
+function cellGoldCreater(self)local cell=self._listViewAdapter:getCellByCellTypeFromPool("gold")if cell~=nil then
+return cell end cell=ActivityGrowthGoldCell:new()cell:setCellType("gold")return cell end
+function cellBenefitCreater(self)local cell=self._listViewAdapter:getCellByCellTypeFromPool("benefit")if cell~=nil then
+return cell end cell=ActivityGrowthBenefitCell:new()cell:setCellType("benefit")return cell end
+function getGoldListData(self)if self.goldListDatas then return self.goldListDatas end local ids=g.databaseManager.activityGrowthGoldReader:getAllIds()
+local datas={}local d=self.proxy:getGoldList()for k,v in ipairs(ids)do local data=g.databaseManager.activityGrowthGoldReader:getRowById(v)
+if d[tostring(k)]==1 then data["isGet"]=true end table.insert(datas,data)end self:sortByGet(datas)self.goldListDatas=datas
+return datas end function dispose(self)self._disposed=true self:removeNoter()if self._listViewAdapter then
+self._listViewAdapter:dispose()self._listViewAdapter=nil end super.dispose(self)end
+end end,true)
 _R("game/modules/activity/actGrowth/ActivityGrowthProxy",function(...) module(...,_SC"BaseProxy",_PS)_ins=nil
 _B(_M,"ins",951,"ctor",223)
 function getGoldList(a)

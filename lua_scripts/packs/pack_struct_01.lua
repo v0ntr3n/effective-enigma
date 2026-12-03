@@ -949,43 +949,140 @@ function showDeleteBleedAndPowerAction(a,b,c)if b==0 then return end local d if 
 _B(_M,"showDeclareCharacter",598,"playDialogForever",192,"playDialogOnce",192)
 function stopDialogActions(a)if not a._talk_panel then return end a._talk_panel:stopAllActions()a._talk_panel:setScale(1)end
 function setDialogVisible(a,b)if a._talk_panel then a:stopDialogActions()a._talk_panel:setVisible(b)end end end)
-_R("game/sprite/EffectSprite",function()return function(...) module(...,seeall"game.sprite.BaseClass",_PS)local c=require"game.battle.fight.shaders"BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"PetItemIcon=_RS"itemIcon.PetItemIcon"BingFuItemIcon=_RS"itemIcon.BingFuItemIcon"data=nil id=0 type=0 motionArmature=nil MovementEventType={START=0,COMPLETE=1,LOOP_COMPLETE=2}local i={"DZJ_StoneShader_frag","DZJ_IceShader_frag","DZJ_VanishShader_frag","DZJ_Invisible_frag","DZJ_BanishShader_frag","DZJ_PoisonShader_frag","DZJ_ChangeColorShader_frag"}
-function createInstance()if IS_SERVER then return{}end return CCLayer:create()end
-function ctor(a,b)a.data=b a:ignoreAnchorPointForPosition(false)if b.motion_id then a.motion_id=b.motion_id a:createMotionArmature()a:bindingFrameEvent()else a:createNomalSprite()end end
-function createNomalSprite(a)if a.data.path then a.sprite=CCSprite:create(a.data.path..".png")a:setContentSize(a.sprite:getContentSize())a.sprite:setPosition(ccp(a:getContentSize().width/2,a:getContentSize().height/2))a:addChild(a.sprite)local b=a.sprite:getContentSize()a:setContentSize(b)elseif a.data.text then local c=CCLabelTTF:create(a.data.text,"",25)c:setColor(ccc3(255,0,0))a:setContentSize(c:getContentSize())c:ignoreAnchorPointForPosition(false)c:setAnchorPoint(ccp(.5,.5))c:setPosition(ccp(a:getContentSize().width/2,a:getContentSize().height/2))local d=c:getContentSize()a:setContentSize(d)a:addChild(c)end end
-function createMotionArmature(a)local b=a.motion_id a.motionArmature=a:createArmatureByName(b)if a.isRoleModel then a.scale=640/720 if a.data.is_scale then a.scale=640/720/1.38 end a.motionArmature:setScale(a.scale)end local c=a.motionArmature:getContentSize()c.height=c.height*a.motionArmature:getScale()c.width=c.width*a.motionArmature:getScale()a:setContentSize(c)a.anchorPoint=a.motionArmature:getAnchorPoint()a:ignoreAnchorPointForPosition(false)a:setAnchorPoint(a.anchorPoint)a.motionArmaturePosition=ccp(c.width*a.anchorPoint.x,c.height*a.anchorPoint.y)a.motionArmature:setPosition(a.motionArmaturePosition)a.motionArmature:setZOrder(1)a:addChild(a.motionArmature)if a.isRoleModel then if a.data.scale_factor then a:setScale(a.data.scale_factor)end if false and a.data.boss_effect and a.data.boss_effect==1 then local d=a:createArmatureByName"yuanquanTX"d:getAnimation():play"yuanquanTX"a:addChild(d)local e=a:getBodyPositionByType(-1)d:setPosition(e)d:setZOrder(-1)end end end
-function adjustArmaturePosition(a,b)if b==1 then a.isPetDefend=true a.motionArmature:setPosition(ccp(a.motionArmaturePosition.x-90,a.motionArmaturePosition.y))else a.isPetDefend=false a.motionArmature:setPosition(a.motionArmaturePosition)end end
-function setFrameEventCallFunc(a,b)a.frameEventCallFunc=b end
-function bindingFrameEvent(a)a.motionArmature:getAnimation():setFrameEventCallFunc(function(b,c,d,e)if c=="showSkillName"then end if a.frameEventCallFunc then a.frameEventCallFunc(c)end end)end
-function getNomalScaleX(a)local b=a:getScaleX()local c=a for d=1,10 do local e=c:getParent()if e then b=b*e:getScaleX()c=e else break end end return b>0 and 1 or-1 end
-function addPetSkillName(a,b)local c=a:getconvertPosition"mode_head"c.y=c.y local d=Label:create()d:setFontSize(26)d:setColor(ccc3(255,255,255))d:setPosition(ccp(135,30))d:setAnchorPoint(ccp(.5,.5))a:addChild(d)d:setPosition(c)d:setText(b.pet_name)d:setOpacity(0)d:runAction(CCFadeIn:create(.15/(b.timeScale or 1)))d:setScale(1/a:getScaleY())d:setZOrder(99)d:setColor(ccc3(g.qualityColourConst.getColourByQualityId(b.pet_quality)))g.util.addLabelStroke(d,ccc3(0,0,0))g.util:performWithDelay(a,function()d:setScaleX(a:getNomalScaleX()*d:getScaleX())end,.01)g.util:performWithDelay(a,function()d:runAction(CCFadeOut:create(.2/(b.timeScale or 1)))d:runAction(CCMoveBy:create(.2/(b.timeScale or 1),ccp(-200,0)))end,1/(b.timeScale or 1))end
-function addChildSkillName(a,b)a.childSkillName=a.childSkillName or g.util:createScale9Sprite("roundbg.png",42,16,2,1,2.6,60/35)local c=a:getconvertPosition"mode_head"c.y=c.y if a.childSkillName.roleIcon then a.childSkillName.roleIcon:removeFromParentAndCleanup(true)a.childSkillName.roleIcon=nil end if not a.childSkillName.roleIcon then local d=a:getRoleIcon(b.htid,2,b.isPet,b)a.childSkillName:addChild(d)a.childSkillName.roleIcon=d end a.childSkillName:setPosition(c)if not a.childSkillName:getParent()then a:addChild(a.childSkillName)a.childSkillName:setZOrder(99)a.childSkillName.nameLabel=Label:create()a.childSkillName.nameLabel:setFontSize(26)a.childSkillName.nameLabel:setColor(ccc3(255,255,255))a.childSkillName.nameLabel:setPosition(ccp(135,30))a.childSkillName.nameLabel:setAnchorPoint(ccp(0,.5))a.childSkillName:addChild(a.childSkillName.nameLabel)if b.type==1 then local e=Label:create()if b.isBingFuSkill then e:setText(lang"translate_2102")else e:setText(lang"dzj_str_4")end e:setFontSize(26)e:setColor(ccc3(255,218,34))e:setPosition(ccp(70,30))e:setAnchorPoint(ccp(0,.5))a.childSkillName:addChild(e)a.childSkillName.labelTemp=e else a.childSkillName:setScale(1/a:getScaleY())a.childSkillName.nameLabel:setPosition(ccp(80,30))end local f=g.databaseManager.effectReader local h=f:getRowById(346)local i=h.layer or 0 local j={}j.type=g.modelConst.MT_EFFECT j.motion_id=h.effect local k=g.actionDisplayManager:creatActionSprite(j)k:playArmatureWithIndex(0)k:setEffectInfo(346)a:addChild(k)a.childSkillName.effectSprite=k k:setPosition(c)k:setAnchorPoint(0,.5)if b.isEnemy then a.childSkillName:setScaleX(-1*a.childSkillName:getScaleX())else a.childSkillName:setScaleX(1*a.childSkillName:getScaleX())end else if a.childSkillName.labelTemp then if b.isBingFuSkill then a.childSkillName.labelTemp:setText(lang"translate_2102")else a.childSkillName.labelTemp:setText(lang"dzj_str_4")end end end a.childSkillName.nameLabel:setText(b.skillName)local l=a.childSkillName.nameLabel:getContentSize()a.childSkillName:setContentSize(CCSizeMake(l.width+160,60))a.childSkillName.effectSprite:play()a.childSkillName.effectSprite:setTimeScale((b.timeScale or 1))a.childSkillName:stopAllActions()a.childSkillName:setVisible(true)a.childSkillName:setOpacity(0)a.childSkillName:runAction(CCFadeIn:create(.15/(b.timeScale or 1)))g.util:performWithDelay(a.childSkillName,function()a.childSkillName:runAction(CCFadeOut:create(.2/(b.timeScale or 1)))a.childSkillName:runAction(CCMoveBy:create(.2/(b.timeScale or 1),ccp(-200,0)))end,1.4/(b.timeScale or 1))end
-function getRoleIcon(a,b,c,d,e)if d then local f=PetItemIcon:new()f:setTemplateId(b,60)return f end if e.isBingFuSkill then local h=BingFuItemIcon:new()h:setTempId(e.bingfu_tid,60)return h end local i local j=g.heroConst.isHero(b)if j then i=BaseHeroIcon:new()i:setRecord(a.record)i:setType(60)else i=g.priceIconFactory:createIconById(g.priceTypeConst.MONSTER,b,nil,c)end return i end
-function setEffectInfo(a,b)local c=g.databaseManager.effectReader:getRowById(b)a.effectInfo=a.effectInfo or c local d=c.layer or 0 local e=c.hanging_point local f=c.rand_offset local h=c.offset or{}local i=c.is_not_flip local j=c.zoom or{}local k=c.rotate local l=c.skew or{}local m=c.shader_type if#c.sound>0 then a.soundHandle=AudioEngine.playEffectByID(c.sound[1])for n=1,#c.sound do a.soundHandle=AudioEngine.playEffectByID(c.sound[n])end end for o,p in ipairs(c.bone_change)do a:changeDisplayWithIndex(p[1],string.format("gameImage/%s",p[2]),false,p[3])end a:setZOrder(d)if j[1]then a:setScaleX(a:getScaleX()*j[1])end if j[2]then a:setScaleY(a:getScaleY()*j[2])end if k then a:setRotation(k)end if l[1]then a:setSkewX(l[1])a:setSkewY(l[2])end a:setEffectShader(m)if c.shader_color and#c.shader_color>0 then local q=c.shader_color a:setColor(ccc3(q[1],q[2],q[3]))end if c.isClip then a:setClippEnable()end if c.pet_name and c.pet_id then local r={}r.isEnemy=a.isEnemy r.type=2 r.pet_name=c.pet_name r.htid=c.pet_id r.pet_quality=c.pet_quality r.isPet=true a:addPetSkillName(r)end end
-function setClippEnable(a)if not a.motionArmature then return end local b=a:getContentSize()local c=CCScrollView:create()a.motionArmature:retain()a.motionArmature:removeFromParentAndCleanup(true)c:addChild(a.motionArmature)a.motionArmature:release()c:ignoreAnchorPointForPosition(false)c:setAnchorPoint(ccp(0,0))c:setPosition(ccp(0,0))c:setContentSize(b)c:setViewSize(b)c:setContentOffset(ccp(0,0))c:setDirection(kCCScrollViewDirectionHorizontal)c:setBounceable(false)c:setTouchEnabled(false)a:addChild(c)end
-function getconvertPosition(a,b,c)local d=a.motionArmature:getBone(b)if not d then end local e=ccp(d:getPosition())e=a.motionArmature:convertToWorldSpace(e)if c then e=a:getParent():convertToNodeSpace(e)else e=a:convertToNodeSpace(e)end return e end
-function createArmatureByName(a,b)return CCArmature:create(b)end
-function pauseSchedulerAndAction(a)a:pauseSchedulerAndActions()a:freezeActions()end
-function resumeSchedulerAndAction(a)a:resumeSchedulerAndActions()a:unFreezeActions()end
-function freezeActions(a)if a.motionArmature then a.motionArmature:pauseSchedulerAndActions()end end
-function unFreezeActions(a)if a.motionArmature then a.motionArmature:resumeSchedulerAndActions()end end
-function dispose(a)g.assetManager:removeHeroRes(a.motion_id)end
-function playArmature(a,b)a.currentMoveName=b local c=a.pause and a.motionArmature:resumeSchedulerAndActions()a.pause=false a.motionArmature:getAnimation():play(b)if a.soulArmature then a.soulArmature:getAnimation():play(b)end end
-function playArmatureWithIndex(a,b)local c=a.pause and a.motionArmature:resumeSchedulerAndActions()a.pause=false a.motionArmature:getAnimation():playWithIndex(b)end
-function play(a)local b=a.pause and a.motionArmature:resumeSchedulerAndActions()a.pause=false a.motionArmature:getAnimation():playWithIndex(0)end
-function stop(a)a.motionArmature:getAnimation():stop()a.motionArmature:pauseSchedulerAndActions()a.pause=true end
-function setColor(a,b)(a.motionArmature or a.sprite):setColor(b)end
-function setShader(a,...)if a.normalBones then for b,d in pairs(a.normalBones)do if not tolua.isnull(d)then d:setShaderWithVertexShaderByteArray(c.DZJ_Shader_vert,c.DZJ_ShaderNormal_frag)d:setColor(ccc3(255,255,255))end end end(a.motionArmature or a.sprite):setShaderWithVertexShaderByteArray(...)end
-function setGray(a,b)if b then(a.motionArmature or a.sprite):setShaderWithVertexShaderByteArray(c.DZJ_Shader_vert,c.DZJ_ShaderNormal_frag)else(a.motionArmature or a.sprite):setShaderWithVertexShaderByteArray(c.DZJ_Shader_vert,c.DZJ_GrayShader_frag)end end
-_B(_M,"setTimeScale",1500)
-function setCallBack(a,b)a.callBack=b a.motionArmature:getAnimation():setMovementEventCallFunc(function(b,c,d)if a.callBack and c>0 then a.callBack()end end)end
-function setEffectShader(a,b)if b then a:setShader(c.DZJ_Shader_vert,c[i[b]])end end
-_B(_M,"setMovementLoopByName",2184)
-function changeDisplay(a,b)local c=g.databaseManager.changeClothReader for d=1,#b do local e=b[d]local f=c:getRowById(e)a:changeDisplayWithIndex(f.bone_name,f.resource,f.is_normal_shader,f.type,f.index)end end
-function changeDisplayWithIndex(a,b,d,e,f,g)local h=a.motionArmature:getBone(b)if not h then return end g=g or 0 local i if f==1 then i=CCSprite:create(d)else i=CCArmature:create(d)end h:removeDisplay(g)h:addDisplay(i,g)if e then a.normalBones=a.normalBones or{}table.insert(a.normalBones,h)h:setShaderWithVertexShaderByteArray(c.DZJ_Shader_vert,c.DZJ_ShaderNormal_frag)h:setColor(ccc3(255,255,255))end end
-function weakRemove(a)a.motionArmature=nil a:setVisible(false)a:stopAllActions()a:removeAllChildrenWithCleanup(true)end
-function setAnchorPointToBodyPoint(a,b)if b then a:setAnchorPoint(a.anchorPoint)return end local c=a:getconvertPosition"mode_body"local d=a:getContentSize()a:setAnchorPoint(ccp(c.x/d.width,c.y/d.height))end
-_B(_M,"addParticle",598) end end,true)
+_R("game/sprite/EffectSprite",function()return function(...)
+module(...,seeall("game.sprite.BaseClass"),package.seeall)local DZJShader=require("game.battle.fight.shaders")
+BaseHeroIcon=require("game.struct.heroIcon.BaseHeroIcon")PetItemIcon=require("game.struct.itemIcon.PetItemIcon")
+BingFuItemIcon=require("game.struct.itemIcon.BingFuItemIcon")data=nil id=0 type=0 motionArmature=nil
+MovementEventType={START=0,COMPLETE=1,LOOP_COMPLETE=2}local shaderMap={"DZJ_StoneShader_frag","DZJ_IceShader_frag","DZJ_VanishShader_frag","DZJ_Invisible_frag","DZJ_BanishShader_frag","DZJ_PoisonShader_frag","DZJ_ChangeColorShader_frag"}
+function createInstance()if(IS_SERVER)then return{}end return CCLayer:create()end
+function ctor(self,data)self.data=data self:ignoreAnchorPointForPosition(false)if(data.motion_id)then
+self.motion_id=data.motion_id self:createMotionArmature()self:bindingFrameEvent()else self:createNomalSprite()
+end end function createNomalSprite(self)if(self.data.path)then self.sprite=CCSprite:create(self.data.path..".png")
+self:setContentSize(self.sprite:getContentSize())self.sprite:setPosition(ccp(self:getContentSize().width/2,self:getContentSize().height/2))
+self:addChild(self.sprite)local size=self.sprite:getContentSize()self:setContentSize(size)elseif(self.data.text)then
+local label=CCLabelTTF:create(self.data.text,"",25)label:setColor(ccc3(255,0,0));self:setContentSize(label:getContentSize())
+label:ignoreAnchorPointForPosition(false)label:setAnchorPoint(ccp(0.5,0.5))label:setPosition(ccp(self:getContentSize().width/2,self:getContentSize().height/2))
+local size=label:getContentSize()self:setContentSize(size)self:addChild(label)end end
+function createMotionArmature(self)local armatureName=self.motion_id self.motionArmature=self:createArmatureByName(armatureName)
+if(self.isRoleModel)then self.scale=640/720 if(self.data.is_scale)then self.scale=640/720/1.38 end self.motionArmature:setScale(self.scale)
+end local size=self.motionArmature:getContentSize()size.height=size.height*self.motionArmature:getScale()
+size.width=size.width*self.motionArmature:getScale()self:setContentSize(size)self.anchorPoint=self.motionArmature:getAnchorPoint()
+self:ignoreAnchorPointForPosition(false)self:setAnchorPoint(self.anchorPoint)self.motionArmaturePosition=ccp(size.width*self.anchorPoint.x,size.height*self.anchorPoint.y)
+self.motionArmature:setPosition(self.motionArmaturePosition)self.motionArmature:setZOrder(1)self:addChild(self.motionArmature)
+if(self.isRoleModel)then if(self.data.scale_factor)then self:setScale(self.data.scale_factor)end if self.data.boss_effect and self.data.boss_effect==1 then
+local boos_effect=self:createArmatureByName("yuanquanTX")boos_effect:getAnimation():play("yuanquanTX")
+self:addChild(boos_effect)local pos=self:getBodyPositionByType(-1)boos_effect:setPosition(pos)boos_effect:setZOrder(-1)
+end end end function adjustArmaturePosition(self,type)if(type==1)then self.isPetDefend=true self.motionArmature:setPosition(ccp(self.motionArmaturePosition.x-90,self.motionArmaturePosition.y))
+else self.isPetDefend=false self.motionArmature:setPosition(self.motionArmaturePosition)end end
+function setFrameEventCallFunc(self,func)self.frameEventCallFunc=func end
+function bindingFrameEvent(self)self.motionArmature:getAnimation():setFrameEventCallFunc(function(bone,frameEventName,orginFrameIndex,currentFrameIndex)
+if(frameEventName=="showSkillName")then end if self.frameEventCallFunc then self.frameEventCallFunc(frameEventName)
+end end)end function getNomalScaleX(self)local scale=self:getScaleX()local node=self for i=1,10 do local temp=node:getParent()
+if(temp)then scale=scale*temp:getScaleX()node=temp else break end end return scale>0 and 1 or-1 end
+function addPetSkillName(self,data)local pos=self:getconvertPosition("mode_head");pos.y=pos.y local skillNameLabel=Label:create()
+skillNameLabel:setFontSize(26)skillNameLabel:setColor(ccc3(255,255,255))skillNameLabel:setPosition(ccp(135,30))
+skillNameLabel:setAnchorPoint(ccp(0.5,0.5))self:addChild(skillNameLabel)skillNameLabel:setPosition(pos)
+skillNameLabel:setText(data.pet_name)skillNameLabel:setOpacity(0)skillNameLabel:runAction(CCFadeIn:create(0.15/(data.timeScale or 1)))
+skillNameLabel:setScale(1/self:getScaleY())skillNameLabel:setZOrder(99)skillNameLabel:setColor(ccc3(g.qualityColourConst.getColourByQualityId(data.pet_quality)))
+g.util.addLabelStroke(skillNameLabel,ccc3(0,0,0))g.util:performWithDelay(self,function()skillNameLabel:setScaleX(self:getNomalScaleX()*skillNameLabel:getScaleX())
+end,0.01)g.util:performWithDelay(self,function()skillNameLabel:runAction(CCFadeOut:create(0.2/(data.timeScale or 1)))
+skillNameLabel:runAction(CCMoveBy:create(0.2/(data.timeScale or 1),ccp(-200,0)))end,1/(data.timeScale or 1))
+end function addChildSkillName(self,data)self.childSkillName=self.childSkillName or g.util:createScale9Sprite("roundbg.png",42,16,2,1,2.6,60/35)
+local pos=self:getconvertPosition("mode_head");pos.y=pos.y if self.childSkillName.roleIcon then self.childSkillName.roleIcon:removeFromParentAndCleanup(true)
+self.childSkillName.roleIcon=nil end if(not self.childSkillName.roleIcon)then local roleIcon=self:getRoleIcon(data.htid,2,data.isPet,data)
+self.childSkillName:addChild(roleIcon)self.childSkillName.roleIcon=roleIcon end self.childSkillName:setPosition(pos)
+if(not self.childSkillName:getParent())then self:addChild(self.childSkillName)self.childSkillName:setZOrder(99)
+self.childSkillName.nameLabel=Label:create()self.childSkillName.nameLabel:setFontSize(26)self.childSkillName.nameLabel:setColor(ccc3(255,255,255))
+self.childSkillName.nameLabel:setPosition(ccp(135,30))self.childSkillName.nameLabel:setAnchorPoint(ccp(0,0.5))
+self.childSkillName:addChild(self.childSkillName.nameLabel)if(data.type==1)then local labelTemp=Label:create()
+if data.isBingFuSkill then labelTemp:setText(lang("translate_2102"))else labelTemp:setText(lang("dzj_str_4"))
+end labelTemp:setFontSize(26)labelTemp:setColor(ccc3(255,218,34))labelTemp:setPosition(ccp(70,30))
+labelTemp:setAnchorPoint(ccp(0,0.5))self.childSkillName:addChild(labelTemp)self.childSkillName.labelTemp=labelTemp
+else self.childSkillName:setScale(1/self:getScaleY())self.childSkillName.nameLabel:setPosition(ccp(80,30))
+end local effectReader=g.databaseManager.effectReader local effectInfo=effectReader:getRowById(346)local zorder=effectInfo.layer or 0
+local effectdata={}effectdata.type=g.modelConst.MT_EFFECT effectdata.motion_id=effectInfo.effect local effectSprite=g.actionDisplayManager:creatActionSprite(effectdata)
+effectSprite:playArmatureWithIndex(0)effectSprite:setEffectInfo(346)self:addChild(effectSprite)self.childSkillName.effectSprite=effectSprite
+effectSprite:setPosition(pos)effectSprite:setAnchorPoint(0,0.5)if(data.isEnemy)then self.childSkillName:setScaleX(-1*self.childSkillName:getScaleX())
+else self.childSkillName:setScaleX(1*self.childSkillName:getScaleX())end else if self.childSkillName.labelTemp then
+if data.isBingFuSkill then self.childSkillName.labelTemp:setText(lang("translate_2102"))else self.childSkillName.labelTemp:setText(lang("dzj_str_4"))
+end end end self.childSkillName.nameLabel:setText(data.skillName)local size=self.childSkillName.nameLabel:getContentSize()
+self.childSkillName:setContentSize(CCSizeMake(size.width+160,60))self.childSkillName.effectSprite:play()
+self.childSkillName.effectSprite:setTimeScale((data.timeScale or 1))self.childSkillName:stopAllActions()
+self.childSkillName:setVisible(true)self.childSkillName:setOpacity(0)self.childSkillName:runAction(CCFadeIn:create(0.15/(data.timeScale or 1)))
+g.util:performWithDelay(self.childSkillName,function()self.childSkillName:runAction(CCFadeOut:create(0.2/(data.timeScale or 1)))
+self.childSkillName:runAction(CCMoveBy:create(0.2/(data.timeScale or 1),ccp(-200,0)))end,1.4/(data.timeScale or 1))
+end function getRoleIcon(self,htid,sizeType,isPet,data)if(isPet)then local itemIcon=PetItemIcon:new()
+itemIcon:setTemplateId(htid,60)return itemIcon end if data["isBingFuSkill"]then local bingfuIcon=BingFuItemIcon:new()
+bingfuIcon:setTempId(data.bingfu_tid,60)return bingfuIcon end local heroIcon=nil local isHero=g.heroConst.isHero(htid)
+if(isHero)then heroIcon=BaseHeroIcon:new()heroIcon:setRecord(self.record)heroIcon:setType(60)else
+heroIcon=g.priceIconFactory:createIconById(g.priceTypeConst.MONSTER,htid,nil,sizeType)end return heroIcon
+end function setEffectInfo(self,id)local effectInfo=g.databaseManager.effectReader:getRowById(id)self.effectInfo=self.effectInfo or effectInfo
+local Zorder=effectInfo.layer or 0 local position=effectInfo.hanging_point local posOffset=effectInfo.rand_offset
+local xyPosition=effectInfo.offset or{}local isNoFlip=effectInfo.is_not_flip local zoomInfo=effectInfo.zoom or{}
+local rotate=effectInfo.rotate local skew=effectInfo.skew or{}local shader_type=effectInfo.shader_type if(#effectInfo.sound>0)then
+self.soundHandle=AudioEngine.playEffectByID(effectInfo.sound[1])for i=1,#effectInfo.sound do self.soundHandle=AudioEngine.playEffectByID(effectInfo.sound[i])
+end end for _,info in ipairs(effectInfo.bone_change)do self:changeDisplayWithIndex(info[1],string.format("gameImage/%s",info[2]),false,info[3])
+end self:setZOrder(Zorder)if(zoomInfo[1])then self:setScaleX(self:getScaleX()*zoomInfo[1])end if(zoomInfo[2])then
+self:setScaleY(self:getScaleY()*zoomInfo[2])end if(rotate)then self:setRotation(rotate)end if(skew[1])then
+self:setSkewX(skew[1])self:setSkewY(skew[2])end self:setEffectShader(shader_type)if(effectInfo.shader_color and#effectInfo.shader_color>0)then
+local color=effectInfo.shader_color self:setColor(ccc3(color[1],color[2],color[3]))end if(effectInfo.isClip)then
+self:setClippEnable()end if(effectInfo.pet_name and effectInfo.pet_id)then local dataInfo={}dataInfo.isEnemy=self.isEnemy
+dataInfo.type=2 dataInfo.pet_name=effectInfo.pet_name dataInfo.htid=effectInfo.pet_id dataInfo.pet_quality=effectInfo.pet_quality
+dataInfo.isPet=true self:addPetSkillName(dataInfo)end end
+function setClippEnable(self)if(not self.motionArmature)then return end local size=self:getContentSize()
+local clipNode=CCScrollView:create();self.motionArmature:retain()self.motionArmature:removeFromParentAndCleanup(true)
+clipNode:addChild(self.motionArmature)self.motionArmature:release()clipNode:ignoreAnchorPointForPosition(false)
+clipNode:setAnchorPoint(ccp(0,0))clipNode:setPosition(ccp(0,0))clipNode:setContentSize(size)clipNode:setViewSize(size)
+clipNode:setContentOffset(ccp(0,0))clipNode:setDirection(kCCScrollViewDirectionHorizontal);clipNode:setBounceable(false)
+clipNode:setTouchEnabled(false)self:addChild(clipNode)end
+function getconvertPosition(self,bodyName,isWordSpace)local bone=self.motionArmature:getBone(bodyName)if(not bone)then
+Logger.showFatal(string.format("人物唯%s没有这个骨骼点%s",self.motion_id,bodyName));end local pos=ccp(bone:getPosition())
+pos=self.motionArmature:convertToWorldSpace(pos);if(isWordSpace)then pos=self:getParent():convertToNodeSpace(pos)
+else pos=self:convertToNodeSpace(pos)end return pos;end
+function createArmatureByName(self,aName)return CCArmature:create(aName)end
+function pauseSchedulerAndAction(self)self:pauseSchedulerAndActions()self:freezeActions()end
+function resumeSchedulerAndAction(self)self:resumeSchedulerAndActions()self:unFreezeActions()end
+function freezeActions(self)if(self.motionArmature)then self.motionArmature:pauseSchedulerAndActions()end
+end function unFreezeActions(self)if(self.motionArmature)then self.motionArmature:resumeSchedulerAndActions()
+end end function dispose(self)g.assetManager:removeHeroRes(self.motion_id)end
+function playArmature(self,name)self.currentMoveName=name local temp=self.pause and self.motionArmature:resumeSchedulerAndActions()
+self.pause=false self.motionArmature:getAnimation():play(name)if(self.soulArmature)then self.soulArmature:getAnimation():play(name)
+end end function playArmatureWithIndex(self,index)local temp=self.pause and self.motionArmature:resumeSchedulerAndActions()
+self.pause=false self.motionArmature:getAnimation():playWithIndex(index)end
+function play(self)local temp=self.pause and self.motionArmature:resumeSchedulerAndActions()self.pause=false
+self.motionArmature:getAnimation():playWithIndex(0)end
+function stop(self)local anim=self.motionArmature and self.motionArmature:getAnimation()if anim then if anim.stop then
+anim:stop()elseif anim.gotoAndPause and anim.getCurrentMovementID then local ok,movId=pcall(anim.getCurrentMovementID,anim)
+if ok and _G.type(movId)=="string"and movId~=""then pcall(anim.gotoAndPause,anim,0)end end end if self.motionArmature then
+self.motionArmature:pauseSchedulerAndActions()end self.pause=true end
+function setColor(self,c3color)(self.motionArmature or self.sprite):setColor(c3color)end
+function setShader(self,...)if(self.normalBones)then for k,v in pairs(self.normalBones)do if(not tolua.isnull(v))then
+v:setShaderWithVertexShaderByteArray(DZJShader.DZJ_Shader_vert,DZJShader.DZJ_ShaderNormal_frag)v:setColor(ccc3(255,255,255))
+end end end(self.motionArmature or self.sprite):setShaderWithVertexShaderByteArray(...)end
+function setGray(self,isRecover)if(isRecover)then(self.motionArmature or self.sprite):setShaderWithVertexShaderByteArray(DZJShader.DZJ_Shader_vert,DZJShader.DZJ_ShaderNormal_frag)
+else(self.motionArmature or self.sprite):setShaderWithVertexShaderByteArray(DZJShader.DZJ_Shader_vert,DZJShader.DZJ_GrayShader_frag)
+end end function setTimeScale(self,scale)self.motionArmature:getAnimation():setSpeedScale(scale)end
+function setCallBack(self,func)self.callBack=func self.motionArmature:getAnimation():setMovementEventCallFunc(function(armature,movementType,movementID)
+if(self.callBack and movementType>0)then self.callBack()end end)end
+function setEffectShader(self,shader_type)if(shader_type)then self:setShader(DZJShader.DZJ_Shader_vert,DZJShader[shaderMap[shader_type]])
+end end function setMovementLoopByName(self,name,loop)self.motionArmature:getAnimation():setMovementLoopByName(name,loop)
+end function changeDisplay(self,displayArray)local changeClothReader=g.databaseManager.changeClothReader
+for i=1,#displayArray do local changeDisplayID=displayArray[i]local info=changeClothReader:getRowById(changeDisplayID)
+self:changeDisplayWithIndex(info.bone_name,info.resource,info.is_normal_shader,info.type,info.index)end
+end function changeDisplayWithIndex(self,boneName,skinName,isNormal,type,index)local bone=self.motionArmature:getBone(boneName);
+if(not bone)then Logger.showInfo("bone not exist")return end index=index or 0 local skin=nil if(type==1)then
+skin=CCSprite:create(skinName)else skin=CCArmature:create(skinName)end bone:removeDisplay(index)bone:addDisplay(skin,index);
+if(isNormal)then self.normalBones=self.normalBones or{}table.insert(self.normalBones,bone)bone:setShaderWithVertexShaderByteArray(DZJShader.DZJ_Shader_vert,DZJShader.DZJ_ShaderNormal_frag)
+bone:setColor(ccc3(255,255,255))end end
+function weakRemove(self)self.motionArmature=nil self:setVisible(false)self:stopAllActions()self:removeAllChildrenWithCleanup(true)
+end function setAnchorPointToBodyPoint(self,isRecover)if(isRecover)then self:setAnchorPoint(self.anchorPoint)
+return end local pos=self:getconvertPosition("mode_body")local size=self:getContentSize()self:setAnchorPoint(ccp(pos.x/size.width,pos.y/size.height))
+end function addParticle(self,plistFile)local path=g.util:getArmatureResPath(table.concat({"particle/",plistFile,".plist"}))
+local particle=CCParticleSystemQuad:create(path)self:runAction(CCRepeatForever:create(CCSequence:createWithTwoActions(CCCallFunc:create(function()
+particle:setPosition(self:getconvertPosition("particle",true))end),CCDelayTime:create(1/30))))self:getParent():addChild(particle)
+particle:setZOrder(self:getZOrder())self:registerScriptHandler(function(event)if event=="cleanup"then
+particle:removeFromParentAndCleanup(true)end end)end
+end end,true)
 _R("game/sprite/LegionBattleSprite",function(...) module(...,seeall("game.sprite.EffectSprite"),_PS)
 UIEffectUtil=_RU"UIEffectUtil"
 config=g.databaseManager.battleConfigReader:getInfoById(1)
@@ -1393,56 +1490,34 @@ end
 return c
 end
 _B(_M,"playSoundEffect",2172) end)
-_R("game/sprite/NormalEffectSprite",function()return function(...) module(...,seeall("lib.Class"),_PS)
-local DZJShader=require("game.battle.fight.shaders")
-_B(_M,"createInstance",198)
-function ctor(a,b)
-a.data=b
-if(b.motion_id)then
-a:createMotionArmature()
-end
-end
-function createMotionArmature(a)
-local b=a.data.motion_id
-a.motionArmature=CCArmature:create(b)
-a:setContentSize(a.motionArmature:getContentSize())
-a.anchorPoint=a.motionArmature:getAnchorPoint()
-a:ignoreAnchorPointForPosition(false)
-a:setAnchorPoint(a.anchorPoint)
-a.motionArmature:setPosition(ccp(a:getContentSize().width*a.anchorPoint.x,a:getContentSize().height*a.anchorPoint.y))
-a.motionArmature:setZOrder(1)
-a:addChild(a.motionArmature)
-a.motionArmature:getAnimation():setMovementEventCallFunc(function(b,c,d)
-if(a.callBack and c>0)then
-a.callBack()
-end
-end)
-end
-_B(_M,"setCallBack",573)
-function dispose(a)g.assetManager:removeRes(a.data.path..a.data.motion_id)end
-function playArmature(a,b)
-a.motionArmature:getAnimation():play(b)
-if(a.soulArmature)then
-a.soulArmature:getAnimation():play(b)
-end
-end
-function playArmatureWithIndex(a,b)a.motionArmature:getAnimation():playWithIndex(b)end
-function play(a)a.motionArmature:getAnimation():playWithIndex(0)end
-_B(_M,"setTimeScale",1500)
-function stop(a)a.motionArmature:getAnimation():stop()end
-function resumeSchedulerAndAction(a)a.motionArmature:resumeSchedulerAndActions()end
-function pauseSchedulerAndAction(a)a.motionArmature:pauseSchedulerAndActions()end
-function setColor(a,b)a.motionArmature:setColor(b)end
-function setGray(a,b)
-if(b)then
-a.motionArmature:setShaderWithVertexShaderByteArray(DZJShader.DZJ_Shader_vert,DZJShader.DZJ_ShaderNormal_frag)
-else
-a.motionArmature:setShaderWithVertexShaderByteArray(DZJShader.DZJ_Shader_vert,DZJShader.DZJ_GrayShader_frag)
-end
-end
-function setShader(a,...)a.motionArmature:setShaderWithVertexShaderByteArray(...)end
-_B(_M,"setMovementLoopByName",2184)
-function delayTime(a,b,c)g.util:performWithDelay(a,b,c)end end end,true)
+_R("game/sprite/NormalEffectSprite",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)local DZJShader=require("game.battle.fight.shaders")
+function createInstance()return CCLayer:create()end
+function ctor(self,data)self.data=data if(data.motion_id)then self:createMotionArmature()end end
+function createMotionArmature(self)local armatureName=self.data.motion_id self.motionArmature=CCArmature:create(armatureName)
+self:setContentSize(self.motionArmature:getContentSize())self.anchorPoint=self.motionArmature:getAnchorPoint()
+self:ignoreAnchorPointForPosition(false)self:setAnchorPoint(self.anchorPoint)self.motionArmature:setPosition(ccp(self:getContentSize().width*self.anchorPoint.x,self:getContentSize().height*self.anchorPoint.y))
+self.motionArmature:setZOrder(1)self:addChild(self.motionArmature)self.motionArmature:getAnimation():setMovementEventCallFunc(function(armature,movementType,movementID)
+if(self.callBack and movementType>0)then self.callBack()end end)end
+function setCallBack(self,func)self.callBack=func end
+function dispose(self)g.assetManager:removeRes(self.data.path..self.data.motion_id)end
+function playArmature(self,name)self.motionArmature:getAnimation():play(name)if(self.soulArmature)then
+self.soulArmature:getAnimation():play(name)end end
+function playArmatureWithIndex(self,index)self.motionArmature:getAnimation():playWithIndex(index)end
+function play(self)self.motionArmature:getAnimation():playWithIndex(0)end
+function setTimeScale(self,scale)self.motionArmature:getAnimation():setSpeedScale(scale)end
+function stop(self)local anim=self.motionArmature and self.motionArmature:getAnimation()if not anim then return end
+if anim.stop then anim:stop()elseif anim.gotoAndPause and anim.getCurrentMovementID then local ok,movId=pcall(anim.getCurrentMovementID,anim)
+if ok and type(movId)=="string"and movId~=""then pcall(anim.gotoAndPause,anim,0)end end end
+function resumeSchedulerAndAction(self)self.motionArmature:resumeSchedulerAndActions()end
+function pauseSchedulerAndAction(self)self.motionArmature:pauseSchedulerAndActions()end
+function setColor(self,c3color)self.motionArmature:setColor(c3color)end
+function setGray(self,isRecover)if(isRecover)then self.motionArmature:setShaderWithVertexShaderByteArray(DZJShader.DZJ_Shader_vert,DZJShader.DZJ_ShaderNormal_frag)
+else self.motionArmature:setShaderWithVertexShaderByteArray(DZJShader.DZJ_Shader_vert,DZJShader.DZJ_GrayShader_frag)
+end end function setShader(self,...)self.motionArmature:setShaderWithVertexShaderByteArray(...)end
+function setMovementLoopByName(self,name,loop)self.motionArmature:getAnimation():setMovementLoopByName(name,loop)
+end function delayTime(self,callback,delay)g.util:performWithDelay(self,callback,delay)end
+end end,true)
 _R("game/sprite/NpcSprite",function(...) module(...,seeall("game.sprite.EffectSprite"),_PS)isRoleModel=true
 function ctor(a,b)
 super.ctor(a,b)
@@ -3171,100 +3246,36 @@ a._info.json=string.format("%seffect/%s.json",g.resPathConst.SpineRes,b)
 a._info.atlas=string.format("%seffect/%s.atlas",g.resPathConst.SpineRes,c)
 super.ctor(a,a._info.json,a._info.atlas,d or 1)
 end end)
-_R("game/sprite/spineSprite/HeroEffectSpineSprite",function(...) module(...,_SU"BaseUI",_PS)
-function setData(a,b,c,d)
-a._loadResFunc=d
-a._motionEndCb=c
-local e=g.databaseManager.spineEffectReader:getRowById(b)
-if e.effect_id then
-a:_addArmatureEffect(e.effect_id)
-return false
-end
-a:_addSpineEffect(e)
-return true
-end
-function _addSpineEffect(a,b)
-a._spine=g.spineSpriteManager:getEffectSprite(b["json_name"],b["atlas_name"])
-local c=b["scale"]
-a:setScaleX(c[1]or 1)
-a:setScaleY(c[2]or 1)
-a._spine:playAnimation(b["effect_name"])
-if#b["anchor_offset"]==2 then
-a._spine:setAnchorPoint(ccp(b["anchor_offset"][1],b["anchor_offset"][2]))
-end
-local d=1
-if b["flip"]~=1 then
-a._spine:setFlipX(true)
-d=-1
-end
-local e=ccp((b["offset"][1]or 0)*d,b["offset"][2]or 0)
-a._spine:setPosition(e)
-local f=b["opacity"]or 1
-a:setOpacity(f)
-a:addChild(a._spine,b["layer"]or 1)
-a.layer=b["layer"]or 1
-a._spine:addEventListener(g.spineEventConst.END_EVENT,function(b)
-if a._motionEndCb then
-a._motionEndCb()
-end
-end)
-end
-function setFlipX(a,b)
-local c=1
-if b then
-c=-1
-end
-if a._effectSprite then
-if a._eScale then
-c=a._eScale*c
-end
-a._effectSprite:setScaleX(c)
-else
-if a._spine then a._spine:setFlipX(b)end
-end
-end
-function _addArmatureEffect(a,b)
-local c=g.databaseManager.effectReader:getRowById(b)
-local d=c.effect
-local e={}
-e.type=g.modelConst.MT_NORMALEFFECT
-e.path="MagicEffect/"
-e.motion_id=d
-a._loadResFunc(e.path..e.motion_id)
-local f=g.actionDisplayManager:creatActionSprite(e)
-a._effectSprite=f
-f:setTag(10)
-f.motionArmature:getAnimation():setMovementEventCallFunc(function(b,c,d)
-if(c>0)then
-a:_clearEffectSprite()
-if a._motionEndCb then
-a._motionEndCb()
-end
-end
-end)
-if a._eScale then
-f:setScale(a._eScale)
-end
-a:addNode(f)
-local h=ccp(c.offset[1]or 0,c.offset[2]or 0)
-f:setPosition(h)
-f:playArmatureWithIndex(0)
-a.layer=c.layer or 1
-end
-_B(_M,"createInstance",239,"_clearSpine",4261)
-function _clearEffectSprite(a)
-if a._effectSprite then
-if a._effectSprite:getParent()then
-a._effectSprite:removeFromParentAndCleanup(true)
-end
-a._effectSprite=nil
-end
-end
-function dispose(a)
-a:_clearEffectSprite()
-a:_clearSpine()
-super.dispose(a)
-end end)
+_R("game/sprite/spineSprite/HeroEffectSpineSprite",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)
+function setData(self,id,motionEndCb,loadResFunc)self._loadResFunc=loadResFunc self._motionEndCb=motionEndCb
+local reader=g.databaseManager and g.databaseManager.spineEffectReader local info=reader and reader:getRowById(id)or nil
+if type(info)~="table"then if self._motionEndCb then self._motionEndCb()end return false end if info.effect_id then
+self:_addArmatureEffect(info.effect_id)return false end self:_addSpineEffect(info)return true end
+function _addSpineEffect(self,info)self._spine=g.spineSpriteManager:getEffectSprite(info["json_name"],info["atlas_name"])
+local scale=info["scale"]self:setScaleX(scale[1]or 1)self:setScaleY(scale[2]or 1)self._spine:playAnimation(info["effect_name"])
+if#info["anchor_offset"]==2 then self._spine:setAnchorPoint(ccp(info["anchor_offset"][1],info["anchor_offset"][2]))
+end local f=1 if info["flip"]~=1 then self._spine:setFlipX(true)f=-1 end local pos=ccp((info["offset"][1]or 0)*f,info["offset"][2]or 0)
+self._spine:setPosition(pos)local alpha=info["opacity"]or 1 self:setOpacity(alpha)self:addChild(self._spine,info["layer"]or 1)
+self.layer=info["layer"]or 1 self._spine:addEventListener(g.spineEventConst.END_EVENT,function(index)if self._motionEndCb then
+self._motionEndCb()end end)end
+function setFlipX(self,bool)local scale=1 if bool then scale=-1 end if self._effectSprite then if self._eScale then
+scale=self._eScale*scale end self._effectSprite:setScaleX(scale)else if self._spine then self._spine:setFlipX(bool)end
+end end function _addArmatureEffect(self,id)local effectReader=g.databaseManager and g.databaseManager.effectReader
+local effectInfo=effectReader and effectReader:getRowById(id)or nil if type(effectInfo)~="table"then if self._motionEndCb then
+self._motionEndCb()end return end local name=effectInfo.effect local data={}data.type=g.modelConst.MT_NORMALEFFECT
+data.path="MagicEffect/"data.motion_id=name self._loadResFunc(data.path..data.motion_id)local effectSprite=g.actionDisplayManager:creatActionSprite(data)
+self._effectSprite=effectSprite effectSprite:setTag(10)effectSprite.motionArmature:getAnimation():setMovementEventCallFunc(function(armature,movementType,movementID)
+if(movementType>0)then self:_clearEffectSprite()if self._motionEndCb then self._motionEndCb()end end end)
+if self._eScale then effectSprite:setScale(self._eScale)end self:addNode(effectSprite)local offset=type(effectInfo.offset)=="table"and effectInfo.offset or{}
+local pos=ccp(offset[1]or 0,offset[2]or 0)effectSprite:setPosition(pos)effectSprite:playArmatureWithIndex(0)
+self.layer=effectInfo.layer or 1 end
+function createInstance(self)return Layout:create()end
+function _clearSpine(self)if self._spine then self._spine:dispose()if self._spine:getParent()then self._spine:removeFromParentAndCleanup(true)
+end self._spine=nil end end function _clearEffectSprite(self)if self._effectSprite then if self._effectSprite:getParent()then
+self._effectSprite:removeFromParentAndCleanup(true)end self._effectSprite=nil end end
+function dispose(self)self:_clearEffectSprite()self:_clearSpine()super.dispose(self)end
+end end,true)
 _R("game/sprite/spineSprite/HeroLihuiSpineSprite",function()return function(...) module(...,seeall"game.sprite.spineSprite.HeroSpineSprite",_PS)
 function _setSpineOrder(a,b)if a:getAnimationName()then a:getAnimationName():setZOrder(b or 100)end end
 function _setEffectOrder(a,b,c)if a.EffectSprite and a.EffectSprite[b]then a.EffectSprite[b]:setZOrder(c)end end

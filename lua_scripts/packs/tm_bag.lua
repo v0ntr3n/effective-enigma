@@ -1239,20 +1239,69 @@ _BT(_M,"getName",364) end)
 _R("game/game_TM/modules_TM/bag/bagPet/BagPetProxy",function(...) module(...,seeall("game.game_TM.modules_TM.bag.BaseBagProxy"),_PS)_ins=nil
 _B(_M,"ins",951,"ctor",223,"composePet",4824)
 _BT(_M,"onComposePet",5586,"composePetMethodName",289) end)
-_R("game/game_TM/modules_TM/bag/bagSoul/BagSoulCell",function(...) module(...,_SU"BaseListViewCell",_PS)BaseHeroIcon=require"game.game_TM.struct_TM.heroIcon.BaseHeroIcon"BagSoulProxy=_RT"bag.bagSoul.BagSoulProxy"BagHeroStatusBar=_RT"bag.components.bagHeroStatusBar.BagHeroStatusBar"UIEffectUtil=require"ui.UIEffectUtil"_data=nil selected=nil
-function ctor(a)super.ctor(a)a.proxy=BagSoulProxy:ins()a.panel=g.baseJsonUI:new"UI_timeMachine_Bag_heroCell"a.panel_attr=a.panel:getUIByName"Panel_talent"a.lb_attr=a.panel:getUIByName"Label_talentNum"a.lb_level=a.panel:getUIByName"Label_level"a.lb_name=a.panel:getUIByName"Label_name"a.img_icon=a.panel:getUIByName"Image_icon"a.img_status=a.panel:getUIByName"Image_inTeam"a.img_unlockBg=a.panel:getUIByName"Image_unlockBg"a.img_activation=a.panel:getUIByName"Image_activation"a.panel_unlock=a.panel:getUIByName"Panel_unlock"a.img_lock=a.panel:getUIByName"Image_lock"a.lb_condition=a.panel:getUIByName"Label_condition"a.panel_unlock:setVisible(false)g.util.addLabelStroke(a.lb_name,ccc3(0,0,0))a:addChild(a.panel)a.panel:addEvent(a:createTabEvent())a:setSize(a.panel:getSize())a.selected=false end
-function createTabEvent(a)local b={}b.Panel_activation=function()local b=a._data.record.prototype if g.mainData_TM.heroUnlockData:getHeroStatus(b)==1 then g.mainData_TM.heroUnlockData:unlockHero(b,function()g.moduleManager.open(g.panelNameConst_TM.gainSignalItemShowPanel,{type=g.priceTypeConst.HERO,id=b,number=1})end)end end return b end
-_B(_M,"changeBtn",6819,"resetSelectedCell",4332,"resetCell",4044)
-function setData(a,b,c)super.setData(a,b,c)a._data=b if b.hid then a.lb_name:setText(string.format("%s%s",b:getName(),(b.evolve_level>0)and"+"..b.evolve_level or""))a.lb_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(b:getQuality())))a.lb_attr:setText(string.format("%s",b.record.qualification))a.lb_level:setText(string.format("%s",b.level))if b:isOnFormation()then a.img_status:setVisible(true)if b.formationPos then a.img_status:loadTexture(g.resPathConst.UI_BAG_HERO.."yishangzhen.png")elseif b.partnerPos then a.img_status:loadTexture(g.resPathConst.UI_BAG_HERO.."xiaohuoban.png")elseif b.buddyPos then a.img_status:loadTexture(g.resPathConst.UI_BAG_HERO.."zhuzhenjun.png")end else if g.mainData_TM.heroFormationData:isUnionNeedHero(b.record.id)then a.img_status:loadTexture(g.resPathConst.UI_BAG_HERO.."jiban.png")a.img_status:setVisible(true)if b.isNew then a.img_status:setVisible(false)end else a.img_status:setVisible(false)end end a.panel_unlock:setVisible(false)a:addItemIcon(b)else a.lb_name:setText(b.record.name)a.lb_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(b.record.init_quality)))a.lb_attr:setText(b.record.qualification)a.lb_level:setText"1"a:addItemIcon2(b)a.img_status:setVisible(false)local d=b.record.prototype local e=g.mainData_TM.heroUnlockData:getHeroStatus(d)a.panel_unlock:setVisible(true)a.img_lock:setVisible(e==0)a.img_activation:setVisible(e==1)a.img_unlockBg:setVisible(true)local f=""for h,i in ipairs(b.record.achievement_id)do local j=g.databaseManager_TM.heroUnlockReader:getRowById(i)if h>1 then f=f.."\n"end f=f..j.name end a.lb_condition:setText(f)end end
-_B(_M,"addItemIcon",6846)
-function addItemIcon2(a,b)if a.itemIcon==nil then a.itemIcon=g.priceIconFactory_TM:createIconById(g.priceTypeConst.HERO,b.record.prototype,1,g.priceTypeConst.TYPE_5,false,g.priceTypeConst.TIPS_TYPE_CLICK,false,true,a._data.hid)a.img_icon:addChild(a.itemIcon)a.itemIcon:setTouchEnabled(true)else a.itemIcon:removeFromParentAndCleanup(true)a.itemIcon=nil a:addItemIcon2(b)end end
-function addHeroStatusBar(a,b)if a.heroStatusBar==nil then a.heroStatusBar=BagHeroStatusBar:new{data=b}a.panel_grow:addChild(a.heroStatusBar)a.heroStatusBar:regGuide()end end
-_B(_M,"clearHeroStatusBar",4264)
-_BT(_M,"iconSelected",5405)
-_B(_M,"setSelected",2,"cancelSelected",3551,"getHeroInfo",48)
-function getGuideBtn(a)return a.img_arrow end
-_B(_M,"regGuideNextStepCb",562,"guideNextStep",1773)
-function dispose(a)super.dispose(a)if a.effect_activation then if not tolua.isnull(a.effect_activation)and a.effect_activation.removeFromParentAndCleanup then a.effect_activation:removeFromParentAndCleanup(true)end a.effect_activation=nil end a:clearHeroStatusBar()end end)
+_R("game/game_TM/modules_TM/bag/bagSoul/BagSoulCell",function()return function(...)
+module(...,seeall("ui.BaseListViewCell"),package.seeall)BaseHeroIcon=require("game.game_TM.struct_TM.heroIcon.BaseHeroIcon")
+BagSoulProxy=require("game.game_TM.modules_TM.bag.bagSoul.BagSoulProxy")BagHeroStatusBar=require("game.game_TM.modules_TM.bag.components.bagHeroStatusBar.BagHeroStatusBar")
+UIEffectUtil=require("ui.UIEffectUtil")_data=nil selected=nil
+function ctor(self)super.ctor(self)self.proxy=BagSoulProxy:ins()self.panel=g.baseJsonUI:new("UI_timeMachine_Bag_heroCell")
+self.panel_attr=self.panel:getUIByName("Panel_talent")self.lb_attr=self.panel:getUIByName("Label_talentNum")
+self.lb_level=self.panel:getUIByName("Label_level")self.lb_name=self.panel:getUIByName("Label_name")self.img_icon=self.panel:getUIByName("Image_icon")
+self.img_status=self.panel:getUIByName("Image_inTeam")self.img_unlockBg=self.panel:getUIByName("Image_unlockBg")
+self.img_activation=self.panel:getUIByName("Image_activation")self.panel_unlock=self.panel:getUIByName("Panel_unlock")
+self.img_lock=self.panel:getUIByName("Image_lock")self.lb_condition=self.panel:getUIByName("Label_condition")
+self.panel_unlock:setVisible(false)g.util.addLabelStroke(self.lb_name,ccc3(0,0,0))self:addChild(self.panel)
+self.panel:addEvent(self:createTabEvent())self:setSize(self.panel:getSize())self.selected=false g.assetManager:loadRes("common/UI_effcet_jihuo")
+end function createTabEvent(self)local tab={}tab["Panel_activation"]=function()local htid=self._data.record.prototype
+if g.mainData_TM.heroUnlockData:getHeroStatus(htid)==1 then g.mainData_TM.heroUnlockData:unlockHero(htid,function()
+g.moduleManager.open(g.panelNameConst_TM.gainSignalItemShowPanel,{type=g.priceTypeConst.HERO,id=htid,number=1})
+end)end end return tab end function changeBtn(self)if self.proxy.currentSelectedCell and self.proxy.currentSelectedCellId~=self._data.hid then
+self.proxy.currentSelectedCell:resetCell()self.proxy.currentSelectedCellId=nil self.proxy.currentSelectedCell=nil
+end if self.selected==false then self:resetSelectedCell()self.proxy.currentSelectedCellId=self._data.hid
+self.proxy.currentSelectedCell=self else self:resetCell()self.proxy.currentSelectedCellId=nil self.proxy.currentSelectedCell=nil
+end end function resetSelectedCell(self)self.panel_grow:setVisible(true)self:addHeroStatusBar(self._data)
+self.panel_attr:setVisible(false)self.selected=true self.img_arrow:setRotation(180)end
+function resetCell(self)self.panel_grow:setVisible(false)self:clearHeroStatusBar()self.panel_attr:setVisible(true)
+self.selected=false self.img_arrow:setRotation(0)end
+function setData(self,data,index)super.setData(self,data,index)self._data=data if data.hid then self.lb_name:setText(string.format("%s%s",data:getName(),(data.evolve_level>0)and"+"..data.evolve_level or""))
+self.lb_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(data:getQuality())))self.lb_attr:setText(string.format("%s",data.record.qualification))
+self.lb_level:setText(string.format("%s",data.level))if data:isOnFormation()then self.img_status:setVisible(true)
+if data.formationPos then self.img_status:loadTexture(g.resPathConst.UI_BAG_HERO.."yishangzhen.png")
+elseif data.partnerPos then self.img_status:loadTexture(g.resPathConst.UI_BAG_HERO.."xiaohuoban.png")
+elseif data.buddyPos then self.img_status:loadTexture(g.resPathConst.UI_BAG_HERO.."zhuzhenjun.png")end
+else if g.mainData_TM.heroFormationData:isUnionNeedHero(data.record.id)then self.img_status:loadTexture(g.resPathConst.UI_BAG_HERO.."jiban.png")
+self.img_status:setVisible(true)if data.isNew then self.img_status:setVisible(false)end else self.img_status:setVisible(false)
+end end self.panel_unlock:setVisible(false)self:addItemIcon(data)else self.lb_name:setText(data.record.name)
+self.lb_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(data.record.init_quality)))self.lb_attr:setText(data.record.qualification)
+self.lb_level:setText("1")self:addItemIcon2(data)self.img_status:setVisible(false)local htid=data.record.prototype
+local status=g.mainData_TM.heroUnlockData:getHeroStatus(htid)self.panel_unlock:setVisible(true)self.img_lock:setVisible(status==0)
+self.effect_activation=self.effect_activation or UIEffectUtil:playArmature("UI_effcet_jihuo",nil,ccp(0,0),1,self.img_activation,0,nil,nil,1)
+self.img_activation:setVisible(status==1)self.effect_activation:setVisible(status==1)self.img_unlockBg:setVisible(true)
+local des=""if type(data.record.achievement_id)=="table"then for k,v in ipairs(data.record.achievement_id)do
+local unlockRecord=g.databaseManager_TM.heroUnlockReader:getRowById(v)if unlockRecord then if des~=""then
+des=des.."\n"end des=des..tostring(unlockRecord.name or"")end end end self.lb_condition:setText(des)end
+end function addItemIcon(self,itemInfo)if self.itemIcon==nil then self.itemIcon=BaseHeroIcon:new()self.itemIcon:setHeroInfo(itemInfo)
+self.itemIcon:showNewTip()self.img_icon:addChild(self.itemIcon)self.itemIcon:setTouchEnabled(true)self.itemIcon:addTouchEventListener(function(sender,eventType)self:iconSelected(sender,eventType)end)
+else self.itemIcon:removeFromParentAndCleanup(true)self.itemIcon=nil self:addItemIcon(itemInfo)end end
+function addItemIcon2(self,itemInfo)if self.itemIcon==nil then self.itemIcon=g.priceIconFactory_TM:createIconById(g.priceTypeConst.HERO,itemInfo.record.prototype,1,g.priceTypeConst.TYPE_5,false,g.priceTypeConst.TIPS_TYPE_CLICK,false,true,self._data.hid)
+self.img_icon:addChild(self.itemIcon)self.itemIcon:setTouchEnabled(true)else self.itemIcon:removeFromParentAndCleanup(true)
+self.itemIcon=nil self:addItemIcon2(itemInfo)end end
+function addHeroStatusBar(self,heroData)if self.heroStatusBar==nil then self.heroStatusBar=BagHeroStatusBar:new({data=heroData})
+self.panel_grow:addChild(self.heroStatusBar)self.heroStatusBar:regGuide()end end
+function clearHeroStatusBar(self)if self.heroStatusBar then self.heroStatusBar:dispose()if self.heroStatusBar:getParent()then
+self.heroStatusBar:removeFromParentAndCleanup(true)end self.heroStatusBar=nil end end
+function iconSelected(self,sender,eventType)if eventType==TOUCH_EVENT_ENDED then AudioEngine.playEffectByID(g.soundConst.SOUND_CHAT_SEND_BTN)
+g.moduleManager.open(g.panelNameConst_TM.formationHeroDetail,{self._data.hid,nil,nil,self.proxy:getAllHeroIds()})
+end end function setSelected(self)end
+function cancelSelected(self)self.panel_grow:setVisible(false)self.panel_attr:setVisible(true)self.selected=false
+self.img_arrow:setRotation(0)end
+function getHeroInfo(self)return self._data end
+function getGuideBtn(self)return self.img_arrow end
+function regGuideNextStepCb(self,cb)self._nextStepGuideCb=cb end
+function guideNextStep(self)if self._nextStepGuideCb then self._nextStepGuideCb()self._nextStepGuideCb=nil
+end end function dispose(self)super.dispose(self)if self.effect_activation then self.effect_activation:dispose()
+self.effect_activation=nil end g.assetManager:removeRes("common/UI_effcet_jihuo")self:clearHeroStatusBar()
+end
+end end,true)
 _R("game/game_TM/modules_TM/bag/bagSoul/BagSoulFragmentCell",function(...) module(...,_SM"bag.bagSoul.BagSoulFragmentCell",_PS)
 BagSoulProxy=_RT"bag.bagSoul.BagSoulProxy"
 function composeStatus(a)
@@ -1275,26 +1324,106 @@ a:go()
 end
 return b
 end end)
-_R("game/game_TM/modules_TM/bag/bagSoul/BagSoulPanel",function(...) module(...,seeall"game.game_TM.modules_TM.bag.BaseBagPanel",_PS)BagSoulProxy=_RT"bag.bagSoul.BagSoulProxy"BagSoulCell=_RT"bag.bagSoul.BagSoulCell"BagSoulFragmentCell=_RT"bag.bagSoul.BagSoulFragmentCell"soulFlag=nil soulFragmentFlag=nil
-_BT(_M,"ctor",6734)
-_B(_M,"showFinished",1411,"initLayout",8199,"createTabEvent",6545,"createTabSound",5387)
-_BT(_M,"onButtonSweep",1117)
-function regNote(a)super.regNote(a)regNotification(g.noteConst_TM.HERO_NEW,a.update_Items,a)regNotification(g.noteConst_TM.HERO_DEL,a.update_Items,a)regNotification(g.noteConst_TM.FORMATION_HERO_ON_OK,a.update_Items,a)regNotification(g.noteConst_TM.NOTE_TM_HERO_BAG_UNLOCK,a.refreshHero,a)end
-function removeNote(a)super.removeNote(a)removeNotification(g.noteConst_TM.HERO_NEW,a)removeNotification(g.noteConst_TM.HERO_DEL,a)removeNotification(g.noteConst_TM.FORMATION_HERO_ON_OK,a)removeNotification(g.noteConst_TM.NOTE_TM_HERO_BAG_UNLOCK,a)end
-_B(_M,"upToTopLayer",3571,"downToSecondLayer",1026,"initListView",5989,"initBtnInfo",7666,"changeSelectedBt",4168)
-_BT(_M,"setBind",4441,"unBind",3690)
-_B(_M,"update_Items",6699)
-function refreshHero(a)a:update_Items()a._listViewAdapter:jumpToIndex(1)end
-_B(_M,"updateGridStatus",6859,"updateRedPoint",2)
-function onBtnCallback(a)local b=a.tabButtons.currentBtn:getTag()if b==BagConsts.BUTTONSOULFRAGMENT then a.panel_openGrid:setVisible(false)a.bt_refinery:setVisible(false)a.bt_cell:setVisible(false)a.bt_add:setVisible(false)a.listview:setVisible(false)a.listview2:setVisible(true)local c=g.mainData_TM.userdata.level>=g.mainData_TM.userdata.currentConfig.hero_sweep_all_openLv a.bt_sweep:setVisible(false)g.guideManager:nextStep(a._guideDto)else a.panel_openGrid:setVisible(false)a.bt_cell:setVisible(false)a.bt_refinery:setVisible(true)a.bt_add:setVisible(false)a:updateGridStatus()a.listview:setVisible(true)a.listview2:setVisible(false)a.bt_sweep:setVisible(false)end a.proxy.currentSelectedCellId=nil a.proxy.currentSelectedCell=nil a:updateData()a:updateRedPoint()if b==BagConsts.BUTTONSOUL and a.soulFlag then a._listViewAdapter:resetData(a:updateData())a.soulFlag=false a:_startMotion()elseif b==BagConsts.BUTTONSOULFRAGMENT and a.soulFragmentFlag then a._listViewAdapter2:resetData(a:updateData())a.soulFragmentFlag=false a:_startMotion()end end
-_B(_M,"dispose",6335)
-_BT(_M,"getName",365)
-function getGuideName(a)return"BagSoulPanel"end
-_BT(_M,"checkOnceGuide",4624)
-_B(_M,"guideProcess",8294,"_guideLogic",7382,"guideClear",3316)
-function updateData(a)data=super.updateData(a)if a.tabButtons.currentBtn:getTag()==BagConsts.BUTTONSOUL then a:addUnlockHero(data)end return data end
-function addUnlockHero(a,b)local c=g.mainData_TM.heroUnlockData.herosData for d,e in pairs(b)do local f=e.record.prototype c[f]=2 end local h={}local i={}local j=#b for k,l in pairs(c)do if l<2 then local m=g.databaseManager_TM.heroReader:getRowById(k)local n=g.databaseManager_TM.heroUnlockReader:getRowById(m.achievement_id[1])if n.type==202 then table.insert(h,{record=m,unlockRecord=n})else table.insert(i,{record=m,unlockRecord=n})end end end local o=function(a,b)return a.unlockRecord.target_num<b.unlockRecord.target_num end table.sort(h,o)table.sort(i,o)if j%2==1 then h,i=i,h end for p=1,math.max(#h,#i)do if h[p]then table.insert(b,{record=h[p].record})end if i[p]then table.insert(b,{record=i[p].record})end end end
-if not _patchedDeepAudit3V1_scripts_game_game_TM_modules_TM_bag_bagSoul_BagSoulPanel_lua then _patchedDeepAudit3V1_scripts_game_game_TM_modules_TM_bag_bagSoul_BagSoulPanel_lua=true pcall(function()local a,b=pcall(require,"game.game_TM.modules_TM.bag.bagSoul.BagSoulProxy")if a and type(b)=="table"and not b._patchedAudit3BagSoulProxy then b._patchedAudit3BagSoulProxy=true function b:onComposeHero(a,b,c)if a==nil or a==false or a=="err"or a=="fail"then return end if type(a)=="table"and(a.err=="err"or a.err=="fail"or a.ret=="err"or a.ret=="fail")then return end local d={type=g.priceTypeConst.HERO,id=c,number=(type(b)=="table"and tonumber(b[2]))or 1}g.moduleManager.open(g.panelNameConst_TM.gainSignalItemShowPanel,d)end end end)end end)
+_R("game/game_TM/modules_TM/bag/bagSoul/BagSoulPanel",function()return function(...)
+module(...,seeall("game.game_TM.modules_TM.bag.BaseBagPanel"),package.seeall)BagSoulProxy=require("game.game_TM.modules_TM.bag.bagSoul.BagSoulProxy")
+BagSoulCell=require("game.game_TM.modules_TM.bag.bagSoul.BagSoulCell")BagSoulFragmentCell=require("game.game_TM.modules_TM.bag.bagSoul.BagSoulFragmentCell")
+soulFlag=nil soulFragmentFlag=nil
+function ctor(self,options,args)super.ctor(self,options,args)self._index=args and args.index or 1 self.proxy=BagSoulProxy:ins()
+self.soulFlag=true self.soulFragmentFlag=true self._heroIsChange=false self._stopHeroNoter=false self:initLayout()
+self.proxy:checkDataAvialable(function(...)self:dataReady();end)sendNotification(g.noteConst_TM.NOTE_GUIDE_COMPOSE,{isShow=false})
+end function showFinished(self)g.guideManager:register(self)super.showFinished(self)end
+function initLayout(self)self.panel=g.baseJsonUI:new("UI_Bag_heroPanel")self.listview=self.panel:getUIByName("ListView_show")
+self.listview2=self.panel:getUIByName("ListView_show2")self.btnSoul=self.panel:getUIByName("Button_hero")
+self.btnSoulFragment=self.panel:getUIByName("Button_heroFragment")self.panel_openGrid=self.panel:getUIByName("Panel_openGrid")
+self.lb_limit_has=self.panel:getUIByName("Label_limitNum1")self.lb_limit_max=self.panel:getUIByName("Label_limitNum2")
+self.bt_refinery=self.panel:getUIByName("Button_refinery")self.bt_back=self.panel:getUIByName("Button_back")
+self.lb_limit=self.panel:getUIByName("Label_limit")self.bt_cell=self.panel:getUIByName("Button_sell")self.bt_add=self.panel:getUIByName("Button_addLimit")
+self.bt_sweep=self.panel:getUIByName("Button_sweep")self:addWidget(self.panel);self.bt_refinery:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
+g.util.addLabelStroke(self.lb_limit,ccc3(0,0,0))g.util.addLabelStroke(self.lb_limit_has,ccc3(0,0,0))g.util.addLabelStroke(self.lb_limit_max,ccc3(0,0,0))
+self:setBlackBg()self.bt_refinery:setTitleOffsetPosition(ccp(20,0))self.panel:addEvent(self:createTabEvent())
+self.panel:addTouchBeginSoundMap(self:createTabSound())self:panelReady()g.stat.sendStat(g.pointConst.POINT_BAG_HERO)
+end function createTabEvent(self)local tab={}tab["Button_back"]=function()g.guideManager:nextStep(self._guideDto);self:close()end
+tab["Button_refinery"]=function()self:refinery()end tab["Button_addLimit"]=function()self:openGrid()end
+tab["Button_sell"]=function()self:refinery()end tab["Button_sweep"]=function()self:onButtonSweep()end
+return tab end function createTabSound(self)local tab={}tab["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK
+tab["Button_refinery"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_addLimit"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_sell"]=g.soundConst.SOUND_REFINERY_BTN tab["Button_sweep"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+return tab end function onButtonSweep(self)g.moduleManager.open(g.panelNameConst_TM.bagSoulFragmentSweepPanel)
+end function regNote(self)super.regNote(self)regNotification(g.noteConst_TM.HERO_NEW,self.update_Items,self)
+regNotification(g.noteConst_TM.HERO_DEL,self.update_Items,self)regNotification(g.noteConst_TM.FORMATION_HERO_ON_OK,self.update_Items,self)
+regNotification(g.noteConst_TM.NOTE_TM_HERO_BAG_UNLOCK,self.refreshHero,self)end
+function removeNote(self)super.removeNote(self)removeNotification(g.noteConst_TM.HERO_NEW,self)
+removeNotification(g.noteConst_TM.HERO_DEL,self)removeNotification(g.noteConst_TM.FORMATION_HERO_ON_OK,self)
+removeNotification(g.noteConst_TM.NOTE_TM_HERO_BAG_UNLOCK,self)end
+function upToTopLayer(self)super.upToTopLayer(self)self._stopHeroNoter=false if self._heroIsChange==true then
+self:update_Items()self._heroIsChange=false end end
+function downToSecondLayer(self)super.downToSecondLayer(self)self._stopHeroNoter=true end
+function initListView(self)self._listViewAdapter=ListViewWithBaseCellAdapter:new()self._listViewAdapter:regUI(self.listview,BagSoulCell,133,5,BagConsts.ROW_HAS_NUM,460,8)
+self._listViewAdapter2=ListViewWithBaseCellAdapter:new()self._listViewAdapter2:regUI(self.listview2,BagSoulFragmentCell,133,5,BagConsts.ROW_HAS_NUM,460,8)
+end function initBtnInfo(self)self.btnSoul:setTitleText(lang("bag_hero"))self.btnSoul:setTag(BagConsts.BUTTONSOUL)
+self.btnSoulFragment:setTitleText(lang("bag_hero_fragment"))self.btnSoulFragment:setTag(BagConsts.BUTTONSOULFRAGMENT)
+self.tabButtons=TabButtonList:new()self.tabButtons:setButtonTitleColorAndStroke(ccc3(0xbf,0xa2,0x75),ccc3(0x26,0x17,0x17),ccc3(0xff,0xff,0xff),ccc3(0x5c,0x33,0x20))
+self.tabButtons:setAllDefaultSound()local btnMap={}btnMap[self.btnSoul]=function()self:onBtnCallback()end
+btnMap[self.btnSoulFragment]=function()self:onBtnCallback()end self.tabButtons:setButtons(btnMap)self.tabButtons:setDefaultSelect(self.btnSoul)
+self:updateGridStatus()end function changeSelectedBt(self)if self._index==1 then self.tabButtons:setDefaultSelect(self.btnSoul)
+elseif self._index==2 then self.tabButtons:setDefaultSelect(self.btnSoulFragment)end end
+function setBind(self)super.setBind(self)g.mainData_TM.herosData:bindSetter("dataChangeFlag",self.update_Items,self)
+g.mainData_TM.herosData:bindSetter("num",self.update_Items,self)end
+function unBind(self)super.unBind(self)g.mainData_TM.herosData:unbindSetter("dataChangeFlag",self)g.mainData_TM.herosData:unbindSetter("num",self)
+end function update_Items(self)self._heroIsChange=true if self._stopHeroNoter==false then local tag=self.tabButtons.currentBtn:getTag()
+if tag==BagConsts.BUTTONSOULFRAGMENT then self._listViewAdapter2:resetData(self:updateData())self._listViewAdapter:resetData(self.proxy:getItemTbByBagType("heros"))
+else self._listViewAdapter:resetData(self:updateData())self._listViewAdapter2:resetData(self.proxy:getItemTbByBagType("soul"))
+end end self:updateGridStatus()end
+function refreshHero(self)self:update_Items()self._listViewAdapter:jumpToIndex(1)end
+function updateGridStatus(self)local tag=self.tabButtons.currentBtn:getTag()if tag==BagConsts.BUTTONSOUL then
+local currentNum=self.proxy:getCurrentHeroNum()local maxNum=self.proxy:getHeroMaxNum()self.lb_limit_has:setText(currentNum)
+self.lb_limit_max:setText("/"..maxNum)if currentNum<maxNum then self.lb_limit_has:setColor(ccc3(0x42,0xcd,0x46))
+else self.lb_limit_has:setColor(ccc3(0xdc,0x37,0x37))end end end
+function updateRedPoint(self)end
+function onBtnCallback(self)local tag=self.tabButtons.currentBtn:getTag()if tag==BagConsts.BUTTONSOULFRAGMENT then
+self.panel_openGrid:setVisible(false)self.bt_refinery:setVisible(false)self.bt_cell:setVisible(false)self.bt_add:setVisible(false)
+self.listview:setVisible(false)self.listview2:setVisible(true)local isOpen_sweep=g.mainData_TM.userdata.level>=g.mainData_TM.userdata.currentConfig["hero_sweep_all_openLv"]
+self.bt_sweep:setVisible(false)g.guideManager:nextStep(self._guideDto)else self.panel_openGrid:setVisible(false)
+self.bt_cell:setVisible(false)self.bt_refinery:setVisible(true)self.bt_add:setVisible(false)self:updateGridStatus()
+self.listview:setVisible(true)self.listview2:setVisible(false)self.bt_sweep:setVisible(false)end self.proxy.currentSelectedCellId=nil
+self.proxy.currentSelectedCell=nil self:updateData()self:updateRedPoint()if tag==BagConsts.BUTTONSOUL and self.soulFlag then
+self._listViewAdapter:resetData(self:updateData())self.soulFlag=false self:_startMotion()elseif tag==BagConsts.BUTTONSOULFRAGMENT and self.soulFragmentFlag then
+self._listViewAdapter2:resetData(self:updateData())self.soulFragmentFlag=false self:_startMotion()end end
+function dispose(self)g.guideManager:unregister(self)self.proxy.currentSelectedCellId=nil self.proxy.currentSelectedCell=nil
+self.proxy:clearIsNew(1)self.soulFlag=nil self.soulFragmentFlag=nil if self._listViewAdapter2 then self._listViewAdapter2:dispose()
+self._listViewAdapter2=nil end self._stopHeroNoter=nil self._heroIsChange=nil super.dispose(self)end
+function getName(self)return g.panelNameConst_TM.bagSoulPanel end
+function getGuideName(self)return"BagSoulPanel"end
+function checkOnceGuide(self)if g.mainData_TM.userdata.level>=8 and g.mainData_TM.userdata.level<=9 then
+if g.mainData_TM.bagData:checkSoulPoint()==true then return true end end return false end
+function guideProcess(self,guideDto)self._guideDto=guideDto local nextStep=function()g.guideManager:nextStep(guideDto)
+end if guideDto.subFlag==2 or guideDto.subFlag==4 then local listViewAdapter=self._listViewAdapter if guideDto.subFlag==2 then
+local info=listViewAdapter:getCellByIndex(1):getHeroInfo()if info.evolve_level and info.evolve_level>0 then
+g.guideManager:jump(self._guideDto)return end else listViewAdapter=self._listViewAdapter2 end g.guideUIManager:lockScreen(ccp(0,0),0,0)
+g.guideUIManager:setBlack(ccp(0,0),0,0)local delay=CCDelayTime:create(1/60)local cb=CCCallFunc:create(function()
+self.listview:setTouchMovedEnabled(false)local cell=listViewAdapter:getCellByIndex(1)local btn=cell:getGuideBtn()
+cell:regGuideNextStepCb(nextStep)local _x,_y=btn:getPosition()local _size=btn:getSize()local pos=btn:getParent():convertToWorldSpace(ccp(_x,_y))
+pos=g.util:adapterPosition(pos,false)if guideDto.isLock then g.guideUIManager:lockScreen(pos,_size.width/2,_size.height/2)
+if guideDto.isBlackBg then g.guideUIManager:setBlack(pos,_size.width/2,_size.height/2)else g.guideUIManager:hideBlack()
+end else g.guideUIManager:unlockScreen()end g.guideUIManager:showGuideFrame(pos,_size.width/2,_size.height/2)
+end)self:runAction(CCSequence:createWithTwoActions(delay,cb))elseif guideDto.subFlag==3 then self:_guideLogic(self.btnSoulFragment)
+elseif guideDto.subFlag==1 then self:_guideLogic(self.bt_back)end end
+function _guideLogic(self,btn)local _x,_y=btn:getPosition()local _size=btn:getSize()local pos=btn:getParent():convertToWorldSpace(ccp(_x,_y))
+pos=g.util:adapterPosition(pos,false)if self._guideDto.isLock then g.guideUIManager:lockScreen(pos,_size.width/2,_size.height/2)
+if self._guideDto.isBlackBg then g.guideUIManager:setBlack(pos,_size.width/2,_size.height/2)end end g.guideUIManager:showGuideFrame(pos,_size.width/2,_size.height/2)
+end function guideClear(self)if self._guideDto and self._guideDto.subFlag==2 then self.listview:setTouchMovedEnabled(true)
+end self._guideDto=nil end function updateData(self)data=super.updateData(self)if self.tabButtons.currentBtn:getTag()==BagConsts.BUTTONSOUL then
+self:addUnlockHero(data)end return data end
+function addUnlockHero(self,data)local unlockHerosData=g.mainData_TM.heroUnlockData.herosData for k,v in pairs(data)do
+local htid=v.record.prototype unlockHerosData[htid]=2 end local tab1={}local tab2={}local bagNum=#data
+for k,v in pairs(unlockHerosData)do if v<2 then local record=g.databaseManager_TM.heroReader:getRowById(k)
+local achId=record and type(record.achievement_id)=="table"and record.achievement_id[1]or nil local unlockRecord=achId and g.databaseManager_TM.heroUnlockReader:getRowById(achId)or nil
+if record and unlockRecord then if unlockRecord.type==202 then table.insert(tab1,{record=record,unlockRecord=unlockRecord})
+else table.insert(tab2,{record=record,unlockRecord=unlockRecord})end end end end local fun=function(a,b)return a.unlockRecord.target_num<b.unlockRecord.target_num end
+table.sort(tab1,fun)table.sort(tab2,fun)if bagNum%2==1 then tab1,tab2=tab2,tab1 end for i=1,math.max(#tab1,#tab2)do
+if tab1[i]then table.insert(data,{record=tab1[i].record})end if tab2[i]then table.insert(data,{record=tab2[i].record})end
+end end
+end end,true)
 _R("game/game_TM/modules_TM/bag/bagSoul/BagSoulProxy",function(...) module(...,seeall("game.game_TM.modules_TM.bag.BaseBagProxy"),_PS)
 RaffleConst=_RC"RaffleConst"
 currentSelectedCellId=nil

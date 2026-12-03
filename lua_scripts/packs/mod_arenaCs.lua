@@ -36,61 +36,30 @@ a.headPnl:addNode(a.userHead)
 end
 end
 _B(_M,"removeUserHead",2258,"clearData",1000,"dispose",1001) end)
-_R("game/modules/arenaCs/ArenaCsAccountPanel",function(...) module(...,_SU"BasePanel",_PS)
-ArenaCsProxy=_RM("arenaCs.ArenaCsProxy"):ins()
-ArenaCsData=g.mainData.arenaCsData
-ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-ArenaCsAccountItem=_RM"arenaCs.ArenaCsAccountItem"
-TabButtonList=_RU"TabButtonList"
-_B(_M,"ctor",2787)
-function initPanel(a)
-a.panel=g.baseJsonUI:new("UI_world_arena_account")
-a:addWidget(a.panel)
-a:initComp()
-a:setOutSideClose(true)
-end
-function initComp(a)
-a.heroPnl=a.panel:getUIByName("Panel_hero")
-a.nameLab=a.panel:getUIByName("Label_name")
-a.rankPnl=a.panel:getUIByName("Panel_rank")
-a.killLab=a.panel:getUIByName("Label_killNum")
-a.killDes=a.panel:getUIByName("Label_killDes")
-a.continkillLab=a.panel:getUIByName("Label_maxContinKillNum")
-a.continkillDes=a.panel:getUIByName("Label_maxContinKillDes")
-g.util.addLabelStrokeHex(a.killLab,"421f1b",1)
-g.util.addLabelStrokeHex(a.killDes,"421f1b",1)
-g.util.addLabelStrokeHex(a.continkillLab,"421f1b",1)
-g.util.addLabelStrokeHex(a.continkillDes,"421f1b",1)
-local b=a.data.self
-a.nameLab:setText(b.uname)
-a.killLab:setText(b.kill_num)
-a.continkillLab:setText(b.max_conti_num)
-local c=g.databaseManager.fashionReader:getRowById(b.dress)
-local d=g.databaseManager.currentConfigReader:getHeroTypeByUtid(b.utid)
-local e=string.format("%s%s.png",g.resPathConst.Icon,c.bossAccount_fashion[d])
-a.heroIcon=ImageView:create()
-a.heroIcon:loadTexture(e)
-a.heroPnl:addChild(a.heroIcon)
-local f=g.baseNumberImage:new(g.numberImageConst.LV_BIG_TYPE,0)
-f:setPosition(ccp(0,0))
-f:setAnchorPoint(CCPoint(0.5,0))
-a.rankPnl:addChild(f)
-f:setText(b.rank)
-local h=a.panel:getUIByName("ListView_player")
-h:setDirection(SCROLLVIEW_DIR_VERTICAL)
-h:setTouchEnabled(true)
-h:setBounceEnabled(true)
-a.playerLVA=ListViewWithBaseCellAdapter:new()
-a.playerLVA:regUI(h,ArenaCsAccountItem,78,0,1,518,0)
-a.playerLVA:resetData(a.data.topList)
-end
-function getName(a)return g.panelNameConst.arenaCsAccountPanel end
-function clear(a)
-if a.playerLVA then
-a.playerLVA:dispose()
-end
-super.clear(a)
-end end)
+_R("game/modules/arenaCs/ArenaCsAccountPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)ArenaCsProxy=require("game.modules.arenaCs.ArenaCsProxy"):ins()
+ArenaCsData=g.mainData.arenaCsData ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")
+ArenaCsAccountItem=require("game.modules.arenaCs.ArenaCsAccountItem")TabButtonList=require("ui.TabButtonList")
+function ctor(self,options,data)super.ctor(self,options)self.data=data self:initPanel()end
+function initPanel(self)self.panel=g.baseJsonUI:new("UI_world_arena_account")self:addWidget(self.panel)
+self:initComp()self:setOutSideClose(true)end
+function initComp(self)self.heroPnl=self.panel:getUIByName("Panel_hero")self.nameLab=self.panel:getUIByName("Label_name")
+self.rankPnl=self.panel:getUIByName("Panel_rank")self.killLab=self.panel:getUIByName("Label_killNum")self.killDes=self.panel:getUIByName("Label_killDes")
+self.continkillLab=self.panel:getUIByName("Label_maxContinKillNum")self.continkillDes=self.panel:getUIByName("Label_maxContinKillDes")
+g.util.addLabelStrokeHex(self.killLab,"421f1b",1)g.util.addLabelStrokeHex(self.killDes,"421f1b",1)g.util.addLabelStrokeHex(self.continkillLab,"421f1b",1)
+g.util.addLabelStrokeHex(self.continkillDes,"421f1b",1)local selfData=self.data.self self.nameLab:setText(selfData.uname)
+self.killLab:setText(selfData.kill_num)self.continkillLab:setText(selfData.max_conti_num)local dressId=tonumber(selfData.dress)
+local record=(dressId and dressId>0)and g.databaseManager.fashionReader:getRowById(dressId)or nil local sex=g.databaseManager.currentConfigReader:getHeroTypeByUtid(selfData.utid)
+if record and record.bossAccount_fashion and record.bossAccount_fashion[sex]then local iconPath=string.format("%s%s.png",g.resPathConst.Icon,record.bossAccount_fashion[sex])
+self.heroIcon=ImageView:create()self.heroIcon:loadTexture(iconPath)self.heroPnl:addChild(self.heroIcon)
+end local rankNum=g.baseNumberImage:new(g.numberImageConst.LV_BIG_TYPE,0)rankNum:setPosition(ccp(0,0))
+rankNum:setAnchorPoint(CCPoint(0.5,0))self.rankPnl:addChild(rankNum)rankNum:setText(selfData.rank)local playerLV=self.panel:getUIByName("ListView_player")
+playerLV:setDirection(SCROLLVIEW_DIR_VERTICAL)playerLV:setTouchEnabled(true)playerLV:setBounceEnabled(true)
+self.playerLVA=ListViewWithBaseCellAdapter:new()self.playerLVA:regUI(playerLV,ArenaCsAccountItem,78,0,1,518,0)
+self.playerLVA:resetData(self.data.topList)end
+function getName(self)return g.panelNameConst.arenaCsAccountPanel end
+function clear(self)if self.playerLVA then self.playerLVA:dispose()end super.clear(self)end
+end end,true)
 _R("game/modules/arenaCs/ArenaCsApplyScene",function(...) module(...,_SU"BaseScene",_PS)LessTimeLabelAdapter=require"ui.LessTimeLabelAdapter"ArenaCsData=g.mainData.arenaCsData ArenaCsProxy=_RM("arenaCs.ArenaCsProxy"):ins()UIEffectUtil=require"ui.UIEffectUtil"arenaCsPanel=nil panel=nil ARM_PATH2="arenaCs/"EXCHANGE_ARM="dianfengduijueTX_jinruzhanchang_bao"BG_ARM="dianfengduijueTX_jinruzhanchang_huolizi"LOGO_ARM="dianfengduijueTX_jinruzhanchang_zi"
 _B(_M,"ctor",152)
 function initLayout(a)a:loadRes()a.panel=g.baseJsonUI:new"UI_world_arena_apply"a:addWidget(a.panel)a:initComp()a:setDataToUI()a:sceneReady()end
@@ -500,65 +469,292 @@ end
 super.clearData(a)
 end
 _B(_M,"dispose",224) end)
-_R("game/modules/arenaCs/ArenaCsPlayerItem",function(...) module(...,_SU"BaseListViewCell",_PS)UIEffectUtil=require"ui.UIEffectUtil"ArenaCsProxy=_RM("arenaCs.ArenaCsProxy"):ins()EffectSpineSprite=require"game.sprite.spineSprite.EffectSpineSprite"FRAME_RATE=UIEffectUtil.FrameRate TX_SCALE=.4 WOMAN_ENTRY_UP_ARM="nvzhuchuchangTX_up"WOMAN_ENTRY_DOWN_ARM="nvzhuchuchangTX_down"MAN_ENTRY_UP_ARM="nanzhuchuchangTX_up"MAN_ENTRY_DOWN_ARM="nanzhuchuchangTX_down"EFFECT_TB={TAI_ARM1="dianfengduijueTX_longBG",TAI_ARM2="dianfengduijueTX_tai1",TAI_ARM3="dianfengduijueTX_tai2",TAI_ARM4="dianfengduijueTX_tai4",TAI_ARM5="dianfengduijueTX_tai3"}POSCONST={playerComp={{x=543,y=48},{x=898,y=48},{x=740,y=180}},flagComp={{x=550,y=60},{x=905,y=60}},effectComp={{x=568,y=304},{x=568,y=87}},dialogLab={{x=110,y=40},{x=-110,y=40}},dialogImg={{x=-110,y=-40},{x=110,y=-40}},dialogPnl={{x=297,y=183},{x=-110,y=183}}}CONFIG={dialogTime=2}
-function ctor(a,b)super.ctor(a,b)a:initPanel()a:addChild(a.panel)local c=1 if g.layerManager.is_need_selfAdaptation_bg then local d=g.config.designSize local e=d.width*g.layerManager.selfAdaptation_scaleX a:setSize(CCSize(e,174))c=g.layerManager.selfAdaptation_scaleX else a:setSize(CCSize(g.config.fixSize.width,174))end a.panel:setScaleX(c)a.nameLab=a.panel:getUIByName"Label_name"a.ZDLPnl=a.panel:getUIByName"Panel_ZDL"a.hpProBar=a.panel:getUIByName"ProgressBar_hp"a.serverNameLab=a.panel:getUIByName"Label_serverName"a.myselfImg=a.panel:getUIByName"Image_myself"a.bg1=a.panel:getUIByName"Image_bg1"a.bg2=a.panel:getUIByName"Image_bg2"a.playerComp=a.panel:getUIByName"Panel_playerComp"a.playerArmaComp=a.panel:getUIByName"Panel_playerArma"a.dialogLab=a.panel:getUIByName"Label_dialog"a.dialogImg=a.panel:getUIByName"Image_dialogBg"a.dialogPnl=a.panel:getUIByName"Panel_dialog"a.dialogPnl:setVisible(false)a.checkBtn=a.panel:getUIByName"Button_check"a:initRankLab()a:addFlag()a.ZDLLab=g.baseNumberImage:new(g.numberImageConst.VIP_TYPE,-2)a.ZDLPnl:addChild(a.ZDLLab)g.util.addLabelStrokeHex(a.nameLab,"000000",1)g.util.addLabelStrokeHex(a.serverNameLab,"000000",1)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())end
-function createTabEvent(a)local b={}b.Button_check=function()ArenaCsProxy:sendGetOtherPositionInfo(a.data.server_id,a.data.pid)end return b end
-_B(_M,"createTabSound",1818)
-function initPanel(a)a.panel=g.baseJsonUI:new"UI_world_arena_playerItem"end
-function initRankLab(a)a.rankLab=a.panel:getUIByName"Label_rank"end
-function setRankData(a,b)a.rankLab:setText(b)end
-function setData(a,b,c)super.setData(a,b,c)a.index=c a.isShow=true local d a.bg2:setVisible(false)a.bg1:loadTexture(string.format("%sarenaCs/arenaCs_bg%d.jpg",g.resPathConst.UiSource,c))if a.armature then a.armature:dispose()if a.armature:getParent()then a.armature:removeFromParentAndCleanup(true)end a.armature=nil end a:setZOrder(c)if c>1 then d=POSCONST.flagComp[c%2+1]if c%4<=1 then a.hongFlag:setVisible(true)a.huangFlag:setVisible(false)a.hongFlag:setPosition(ccp(d.x,d.y))else a.hongFlag:setVisible(false)a.huangFlag:setVisible(true)a.huangFlag:setPosition(ccp(d.x,d.y))end else a.hongFlag:setVisible(false)a.huangFlag:setVisible(false)end local e={}e.type=g.modelConst.MT_NORMALEFFECT if c<4 then e.motion_id=EFFECT_TB["TAI_ARM"..c]else local f=(c-4)%2+4 e.motion_id=EFFECT_TB["TAI_ARM"..f]end a.EffectArm=g.actionDisplayManager:creatActionSprite(e)if c==1 then d=POSCONST.effectComp[1]else d=POSCONST.effectComp[2]end a.EffectArm:setPosition(ccp(d.x,d.y))a.bg1:addNode(a.EffectArm)a.EffectArm:play()if b.isEmpty==true then a.playerComp:setVisible(false)else a.playerComp:setVisible(true)local h=g.databaseManager.heroReader:getRowById(b.utid).init_quality a:setRankData(b.pos)a.hpProBar:setPercent(b.hp_percent/100)a.nameLab:setText(b.uname)a.nameLab:setColor(ccc3(g.qualityColourConst.getColourByQualityId(h)))a.serverNameLab:setText(b.server_name)a.ZDLLab:setText(b.fight_force)if c==1 then d=POSCONST.playerComp[3]else d=POSCONST.playerComp[c%2+1]end a.playerComp:setPosition(ccp(d.x,d.y))if b.self==1 then a.myselfImg:setVisible(true)a.checkBtn:setVisible(false)else a.myselfImg:setVisible(false)a.checkBtn:setVisible(true)end local i=g.databaseManager.heroReader:getInfoById(b.utid)local j=b.dress local k=g.databaseManager.fashionReader:getRowById(b.dress)local l=k.model[i.sex]a:addArmature(l,i)a.playerComp:addTouchEventListener(function(c,d)if d==TOUCH_EVENT_BEGAN then a.playerArmaComp:setScale(1.1)AudioEngine.playEffectByID(g.soundConst.SOUND_CHAT_SEND_BTN)elseif d==TOUCH_EVENT_ENDED then a.playerArmaComp:setScale(1)ArenaCsProxy:sendAttack(b)elseif d==TOUCH_EVENT_CANCELED then a.playerArmaComp:setScale(1)end end)end end
-function playDialog(a,b)data=a.data index=a.index local c=POSCONST.dialogLab[index%2+1]local d=POSCONST.dialogImg[index%2+1]local e=POSCONST.dialogPnl[index%2+1]a.dialogLab:setPosition(ccp(c.x,c.y))a.dialogImg:setPosition(ccp(d.x,d.y))a.dialogPnl:setPosition(ccp(e.x,e.y))if index%2==0 then a.dialogImg:setFlipX(false)a.dialogImg:setAnchorPoint(ccp(0,0))else a.dialogImg:setFlipX(true)a.dialogImg:setAnchorPoint(ccp(1,0))end a.dialogLab:setText(b)a.dialogPnl:setVisible(true)a.dialogPnl:setScale(.7)local f=CCArray:create()local g,h h=CCScaleTo:create(12/FRAME_RATE,1.1)f:addObject(h)h=CCScaleTo:create(8/FRAME_RATE,1)f:addObject(h)h=CCDelayTime:create(CONFIG.dialogTime)f:addObject(h)g=function()a.dialogPnl:setVisible(false)end h=CCCallFunc:create(g)f:addObject(h)a.dialogPnl:runAction(CCSequence:create(f))end
-function addArmature(a,b,c)local d={type=g.modelConst.MT_NPC,motion_id=b,npcData={},is_scale=c.is_scale}a.armature=g.actionDisplayManager:getActionSprite(d)a.armature:setScaleX(-1)a.playerArmaComp:addNode(a.armature,1)end
-function playPlayerChangeTX(a,b)a.armature:setVisible(false)a.oldArmaComp=Layout:create()a.playerArmaComp:addChild(a.oldArmaComp)local c=g.databaseManager.heroReader:getInfoById(a.data.utid)t_oldData=g.databaseManager.heroReader:getInfoById(b)local d=1 local e=g.databaseManager.fashionReader:getRowById(d)local f=e.model[t_oldData.sex]local h={type=g.modelConst.MT_NPC,motion_id=f,npcData={},is_scale=t_oldData.is_scale}a.oldArmature=g.actionDisplayManager:getActionSprite(h)a.oldArmature:setScaleX(-1)a.oldArmaComp:addNode(a.oldArmature)local i=ImageView:create()i:loadTexture(string.format("%sicon/public_icon_defeated.png",g.resPathConst.PublicSource))i:setPosition(ccp(0,50))a.oldArmaComp:addChild(i)i:setScale(4)i:runAction(CCScaleTo:create(6/FRAME_RATE,1))AudioEngine.playEffectByID(g.soundConst.SOUND_ARENA_DEFEATED)local j=1 if c.spine_id==1 then j=g.soundConst.SOUND_ARENA_MAN_POSUP UIEffectUtil:playArmatureOnce(MAN_ENTRY_UP_ARM,nil,ccp(0,0),25,a.playerArmaComp,2,nil,nil,nil,-TX_SCALE,TX_SCALE)UIEffectUtil:playArmatureOnce(MAN_ENTRY_DOWN_ARM,nil,ccp(0,0),25,a.playerArmaComp,0,nil,nil,nil,-TX_SCALE,TX_SCALE)else j=g.soundConst.SOUND_ARENA_WOMAN_POSUP UIEffectUtil:playArmatureOnce(WOMAN_ENTRY_UP_ARM,nil,ccp(0,0),25,a.playerArmaComp,2,nil,nil,nil,-TX_SCALE,TX_SCALE)UIEffectUtil:playArmatureOnce(WOMAN_ENTRY_DOWN_ARM,nil,ccp(0,0),25,a.playerArmaComp,0,nil,nil,nil,-TX_SCALE,TX_SCALE)end local k k=function()AudioEngine.playEffectByID(j)end if a.oldArmaComp then if a.oldArmature then a.oldArmature:dispose()end if a.oldArmaComp:getParent()then a.oldArmaComp:removeFromParentAndCleanup(true)end a.oldArmaComp=nil a.oldArmature=nil end if a.armature then a.armature:setVisible(true)a.armature:setCallBack()a.armature:playArmature(g.fightConst.STAND_)end end
-function addFlag(a)a.hongFlag=EffectSpineSprite:new("qizi_hong","qizi_hong")a.bg1:addChild(a.hongFlag)a.hongFlag:playAnimation("NORMAL",true)a.huangFlag=EffectSpineSprite:new("qizi_huang","qizi_huang")a.bg1:addChild(a.huangFlag)a.huangFlag:playAnimation("NORMAL",true)end
-function clearData(a)a.isShow=false if a.oldArmaComp then a.oldArmature:dispose()if a.oldArmaComp:getParent()then a.oldArmaComp:removeFromParentAndCleanup(true)end a.oldArmaComp=nil a.oldArmature=nil end if a.EffectArm then a.EffectArm:removeFromParentAndCleanup(true)a.EffectArm=nil end super.clearData(a)end
-function dispose(a)if a.oldArmature then a.oldArmature:dispose()a.oldArmature=nil end if a.armature then a.armature:dispose()a.armature=nil end if a.hongFlag then a.hongFlag:dispose()a.hongFlag=nil end if a.huangFlag then a.huangFlag:dispose()a.huangFlag=nil end super.dispose(a)end end)
-_R("game/modules/arenaCs/ArenaCsProxy",function(...) module(...,_SC"BaseProxy",_PS)ArenaCsData=g.mainData.arenaCsData CopyAccountDto=_RS"copy.CopyAccountDto"BarrageProxy=_RM("barrage.BarrageProxy"):ins()FightProxy=require"game.battle.fight.FightProxy":ins()FormationProxy=_RM("formation.FormationProxy"):ins()HeroFormationInfo=_RS"heroOther.HeroFormationInfo"STATE_TO_UI={signup=g.sceneNameConst.arenaCsApplyScene,range_room=g.sceneNameConst.arenaCsApplyScene,attack=g.sceneNameConst.arenaCsMainScene,before_reward=g.sceneNameConst.arenaCsCheckScene,reward=g.sceneNameConst.arenaCsCheckScene}MAX_MSG=50
-_B(_M,"ins",951)
-function ctor(a)super.ctor(a)a.openTwo=false a._msgData={}a._tmpData={}a.bPassFight=0 end
-_B(_M,"essentialData",37,"_isModuleRequestRepeat",8)
-function _moduleRequestMethodName(a)return g.netConst.CS_ARENACS_GET_BASE_INFO end
-function enterArenaCs(a,b)if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_73,true)then if false then g.alertSuspend:showAlert(lang"arenaCs_12")else local c=function(...)local b=a._mainData if b.ret=="not_enough"then g.alertSuspend:showAlert(lang"arenaCs_13")elseif b.stage=="before_signup"then g.alertSuspend:showAlert(lang"arenaCs_14")elseif b.stage=="stage_error"then g.alertSuspend:showAlert(lang"arenaCs_15")elseif b.stage~="signup"and ArenaCsData.signup_time==0 then g.alertSuspend:showAlert(lang"arenaCs_16")elseif g.mainData.userdata.level<ArenaCsData._configData.need_level then g.alertSuspend:showAlert(lang"arenaCs_17")else local c=STATE_TO_UI[a._mainData.stage]if c then g.moduleManager.open(c,nil,true)else g.alertSuspend:showAlert(lang"arenaCs_18")end end end a:checkDataAvialable(c)end end end
-function setFake(a,b)local c=g.timeManager:getServerTime()a.fakeRet=b or{ret="ok",stage="attack",team_id=10,room_id=10,pid=123456,signup_time=c,signup_num=100,period_bgn_time=c-10,period_end_time=c+3*60,signup_bgn_time=c,auto_signup_bgn_time=c+1*60,fetch_reward_time=0,signup_end_time=c+1*60+10,attack_bgn_time=c+1.5*60,attack_end_time=c+2*60,reward_bgn_time=c+2.5*60,reward_end_time=c+3*60,cd_duration_before_end=0,extra={last_recover_time=c-10,last_silver_reset_time=c-10,update_fmt_time=1477540072,atk_num=6,buy_atk_num=6,silver_reset_num=1,gold_reset_num=1,chat_room_id=10,kill_num=10,cur_conti_num=10,max_conti_num=10,last_attack_time=1479716013,topPlayer={},player={["1"]={server_id=10,server_name="haha",pid=123,utid=1,dress=2,uname="123",htid=1,level=10,vip=1,fight_force=123,hp_percent=10000,protect_time=10,self=1},["2"]={server_id=10,server_name="haha",pid=123,utid=1,dress=2,uname="123",htid=1,level=10,vip=1,fight_force=123,hp_percent=10000,protect_time=10,self=0},["103"]={server_id=10,server_name="haha",pid=123,utid=1,dress=2,uname="123",htid=1,level=10,vip=1,fight_force=123,hp_percent=10000,protect_time=10,self=0},["104"]={server_id=10,server_name="haha",pid=123,utid=1,dress=2,uname="123",htid=1,level=10,vip=1,fight_force=123,hp_percent=10000,protect_time=10,self=0},["105"]={server_id=10,server_name="haha",pid=123,utid=1,dress=2,uname="123",htid=1,level=10,vip=1,fight_force=123,hp_percent=10000,protect_time=10,self=0},["106"]={server_id=10,server_name="haha",pid=123,utid=1,dress=2,uname="123",htid=1,level=10,vip=1,fight_force=123,hp_percent=10000,protect_time=10,self=0}},topPlayer={["1"]={server_id=10,server_name="haha",pid=123,utid=1,dress=2,uname="123",htid=1,level=10,vip=1,fight_force=123,hp_percent=10000,protect_time=10,self=0},["2"]={server_id=10,server_name="haha",pid=123,utid=1,dress=2,uname="123",htid=1,level=10,vip=1,fight_force=123,hp_percent=10000,protect_time=10,self=0},["3"]={server_id=10,server_name="haha",pid=123,utid=1,dress=2,uname="123",htid=1,level=10,vip=1,fight_force=123,hp_percent=10000,protect_time=10,self=0}}}}end
-function parseData(a,b)if a.fakeRet then b=a.fakeRet end a.fakeRet=nil if b.stage=="auto_signup"then b.stage="range_room"elseif b.stage=="reward"or b.stage=="before_reward"then if b.extra.player==nil then b.stage="stage_error"end end local c=ArenaCsData._configData ArenaCsData:setBaseData(b)a._mainData=b local d=a._mainData.extra a._mainData.extra=nil local e=d.player d.player=nil local f=d.topPlayer d.topPlayer=nil for h,i in pairs(d)do a._mainData[h]=i end if e then a:processPlayerList(e,f)end if a._mainData.stage=="attack"and ArenaCsData.signup_time~=0 then local j=g.timeManager:getServerTime()if a._mainData.atk_num<c.upper_limit then local k=a:getAtkRecoveryTime(a._mainData.last_recover_time)local l=j-a._mainData.last_recover_time if k-l<0 then end a._attackNumTimer=g.timerManager:addTimer(k-l,nil,function()a:normalAtkTimerFunc()end,1,nil,nil,0)a._tmpData.recoverTime=k-l else a._tmpData.recoverTime=0 end if a._mainData.silver_reset_num>0 then local m=c.silver_reset_recover local n=j-a._mainData.last_silver_reset_time a._sResetNumTimer=g.timerManager:addTimer(m-n,nil,function()a:normalSResetTimerFunc()end,1,nil,nil,0)end g.network:regPushCallback(g.netConst.SC_ARENACS_SEND_MSG,function(b)a:onGetMsg(b)end)end end
-function sendSignUp(a)if ArenaCsData.signup_time~=0 then g.alertSuspend:showAlert(lang"arenaCs_19")elseif ArenaCsData:getNowStage()~="signup"then g.alertSuspend:showAlert(lang"arenaCs_20")else g.network:sendMsg(g.netConst.CS_ARENACS_SIGN_UP,function(b,c)a:onSignUp(b)end,{})end end
-function onSignUp(a,b)a._mainData.signup_num=a._mainData.signup_num+1 ArenaCsData:setSignupTime(b)g.alertSuspend:showAlert(lang"arenaCs_21")AudioEngine.playEffectByID(g.soundConst.SOUND_ARENACS_SIGNUP)sendNotification(g.noteConst.ARENACS_APPLY_STATE_CHANGED)end
-function sendUpdateFmt(a)if a:getRefreshFMTCD()>0 then g.alertSuspend:showAlert(lang"arenaCs_22")elseif ArenaCsData:getNowStage()~="signup"then g.alertSuspend:showAlert(lang"arenaCs_23")else g.network:sendMsg(g.netConst.CS_ARENACS_UPDATE_FMT,function(b,c)a:onUpdateFmt(b)end,{})end end
-function onUpdateFmt(a,b)a._mainData.update_fmt_time=b g.alertSuspend:showAlert(lang"arenaCs_24")sendNotification(g.noteConst.ARENACS_APPLY_STATE_CHANGED)end
-function sendAttack(a,b)if ArenaCsData:getNowStage()~="attack"then g.alertSuspend:showAlert(lang"arenaCs_25")elseif g.timeManager:getServerTime()<b.protect_time then g.alertSuspend:showAlert(lang"arenaCs_26")elseif b.b_canAttack~=true then g.alertSuspend:showAlert(lang"arenaCs_27")elseif b.self==1 then g.alertSuspend:showAlert(lang"arenaCs_28")elseif a:getAttackCD()~=0 then g.alertSuspend:showAlert(lang"arenaCs_29")elseif a._mainData.atk_num==0 then g.alertSuspend:showAlert(lang"arenaCs_30")else g.network:sendMsg(g.netConst.CS_ARENACS_ATTACK,function(c,d)a:onAttack(c,b)end,{b.server_id,b.pid,a.bPassFight})end end
-function onAttack(a,b,c)if b.ret=="ok"then local d=a._mainData local e=a._mainData.playerData[a._mainData.myTablePos]local f={pos=e.pos,cur_conti_num=a._mainData.cur_conti_num}d.last_recover_time=b.last_recover_time a:setAtkCount(b.atk_num)FightProxy:decodeFightReport(b.fightRet)FightProxy:setFightOperateType{1}FightProxy:setFightBaseData{isJump=true}local h=FightProxy:getUserInfo()local i=h["1"]local j=h["2"]local k={myInfo={name=i.uname,quality=i.quality,fc=i.fight_force,htid=g.mainData.userdata.utid,dress_id=i.dress_id},oppoInfo={name=j.uname,quality=j.quality,fc=j.fight_force,htid=c.utid,dress_id=j.dress_id}}if a.bPassFight==1 then local l=(b.reward and b.reward.win_reward)and 1 or 0 a:fightEndProcess(l,b,k,f)else BarrageProxy:showBarrageLayer(false)a._mainData.battleCB=function(c)a:fightEndProcess(c,b,k,f)end g.battleManager:creatFight(g.fightConst.ARENA_CS_FIGHT,k)end elseif b.ret=="out_range"then g.alertSuspend:showAlert(lang"arenaCs_31")a:processPlayerList(b.player,b.topPlayer)sendNotification(g.noteConst.ARENACS_PLAYERLIST_CHANGED)elseif b.ret=="protect"then g.alertSuspend:showAlert(lang"arenaCs_32")end end
-function fightEndProcess(a,b,c,d,e)local f=a._mainData f.kill_num=c.kill_num f.cur_conti_num=c.cur_conti_num f.max_conti_num=c.max_conti_num f.last_attack_time=c.last_attack_time a:processPlayerList(c.player,c.topPlayer)local h=a._mainData.playerData[a._mainData.myTablePos]local i=c.reward if i.lose_reward then g.rewardManager:addRewardsByFixTb(i.lose_reward,false)end if i.win_reward then g.rewardManager:addRewardsByFixTb(i.win_reward,false)end if i.conti_reward then g.rewardManager:addRewardsByFixTb(i.conti_reward,false)end if i.terminal_conti_reward then g.rewardManager:addRewardsByFixTb(i.terminal_conti_reward,false)end sendNotification(g.noteConst.ARENACS_MYINFO_CHANGED)sendNotification(g.noteConst.ARENACS_PLAYERLIST_CHANGED)local j=CopyAccountDto:new()j.type=CopyAccountDto.TYPE_ARENACS local k="oppoName"local l=1 j.myInfo=d.myInfo j.friendInfo=d.oppoInfo j.fightReportId=c.brid j.fightReport=c.fightRet j.fightResultHtmlArr={}local m={}m.oldRank=e.pos m.rank=h.pos if b==1 then j.resource=i.win_reward m.continNum=a._mainData.cur_conti_num m.reward=i.conti_reward m.recover_rate=c.recover_rate local n=(a.bPassFight==1)j.backCb=function()if n then g.moduleManager.close(g.panelNameConst.copySuccessPanel)else g.moduleManager.backScene()end if(m.oldRank-m.rank)>0 then sendNotification(g.noteConst.ARENACS_EXCHANGE_PLAYER_MOTION,{utid=l})end if m.reward then require"game.modules.arenaCs.ArenaCsRankUpUI":new(m)end end j.fightResultHtmlArr[1]=string.format(lang"arenaCs_33",m.oldRank-m.rank)j.fightResultHtmlArr[2]=string.format(lang"arenaCs_34",m.continNum)if m.recover_rate~=0 then j.fightResultHtmlArr[3]=string.format(lang"arenaCs_35",m.recover_rate)end g.moduleManager.open(g.panelNameConst.copySuccessPanel,{dto=j})else local o=(a.bPassFight==1)j.backCb=function()if o then g.moduleManager.close(g.panelNameConst.copyFailPanel)else g.moduleManager.backScene()end end j.resource=i.lose_reward j.fightResultHtmlArr[1]=string.format(lang"arenaCs_36",m.rank)j.fightResultHtmlArr[2]=string.format(lang"arenaCs_37",e.cur_conti_num)g.moduleManager.open(g.panelNameConst.copyFailPanel,{dto=j})end end
-_B(_M,"fightDataProcess",36)
-function sendBuyAtkNum(a,b)if ArenaCsData:getNowStage()~="attack"then g.alertSuspend:showAlert(lang"arenaCs_38")else local c,d=a:getPriceStatus(b)if not d then g.alertSuspend:showAlert(lang"arenaCs_39")elseif b+a._mainData.buy_atk_num>ArenaCsData._configData.buy_num[1][1]then g.alertSuspend:showAlert(lang"arenaCs_40")else g.network:sendMsg(g.netConst.CS_ARENACS_BUY_ATK_NUM,function(c,d)a:onBuyAtkNum(c,b)end,{b})end end end
-function onBuyAtkNum(a,b,c)local d=ArenaCsData._configData.buy_num[1][2]*c a:setAtkCount(a._mainData.atk_num+c)a._mainData.buy_atk_num=a._mainData.buy_atk_num+c g.spendManager:spendByInfo(g.priceTypeConst.GOLD,d)g.alertSuspend:showAlert(lang"arenaCs_41")AudioEngine.playEffectByID(g.soundConst.SOUND_BUY_SUCCESS)sendNotification(g.noteConst.ARENACS_ATTACK_NUM_CHANGED)end
-function sendReset(a,b)local c=g.mainData.userdata if ArenaCsData:getNowStage()~="attack"then g.alertSuspend:showAlert(lang"arenaCs_42")return end if b=="copper"then local d=ArenaCsData._configData.silver_reset_cost if a._mainData.silver_reset_num>=d[1][1]then g.alertSuspend:showAlert(lang"arenaCs_43")return elseif c.copper<d[1][2]then g.alertSuspend:showAlert(lang"arenaCs_44")return end else local e=ArenaCsData._configData.gold_reset_cost if a._mainData.gold_reset_num>=e[1][1]then g.alertSuspend:showAlert(lang"arenaCs_45")return elseif c.gold<e[1][2]then g.alertSuspend:showAlert(lang"arenaCs_46")return end end g.network:sendMsg(g.netConst.CS_ARENACS_RESET,function(c,d)a:onReset(c,b)end,{b})end
-function onReset(a,b,c)local d=a._mainData local e=g.mainData.userdata if c=="copper"then local f=ArenaCsData._configData.silver_reset_cost local h=f[1][2]e.copper=e.copper-h if d.silver_reset_num==0 then a._mainData.last_silver_reset_time=g.timeManager:getServerTime()local i=ArenaCsData._configData.silver_reset_recover a._sResetNumTimer=g.timerManager:addTimer(i,nil,function()a:normalSResetTimerFunc()end,1,nil,nil,0)end d.silver_reset_num=d.silver_reset_num+1 else local j=ArenaCsData._configData.gold_reset_cost local k=j[1][2]e.gold=e.gold-k d.gold_reset_num=d.gold_reset_num+1 end local l=d.playerData[d.myTablePos]l.hp_percent=10000 l.fight_force=g.mainData.heroFormationData:getFc()g.alertSuspend:showAlert(lang"arenaCs_47")sendNotification(g.noteConst.ARENACS_ON_RESET,l)end
-function sendGetRecordList(a,b)g.network:sendMsg(g.netConst.CS_ARENACS_GET_RECORD_LIST,function(c,d)a:onGetRecordList(c,b)end,{})end
-function onGetRecordList(a,b,c)a._reportData=b c()end
-function sendGetAccountData(a)g.network:sendMsg(g.netConst.CS_ARENACS_GET_ACCOUNT_DATA,function(b,c)a:onGetAccountData(b)end,{})end
-function onGetAccountData(a,b)local c={}for d,e in pairs(b.topList)do c[tonumber(d)]=e end b.topList=c local f=g.mainData.userdata selfData=b.self selfData.uname=f.uname selfData.dress=f.dress_id selfData.utid=f.utid selfData.kill_num=a._mainData.kill_num selfData.max_conti_num=a._mainData.max_conti_num g.moduleManager.open(g.panelNameConst.arenaCsAccountPanel,b)end
-function sendLeaveWorldArena(a)g.network:sendMsg(g.netConst.CS_ARENACS_LEAVE_WORLD_ARENA,function(b,c)a:onLeaveWorldArena(b)end,{})end
-function onLeaveWorldArena(a)g.network:removePushCallback(g.netConst.SC_ARENACS_SEND_MSG)g.timerManager:removeTimer(a._attackNumTimer)a._attackNumTimer=nil g.timerManager:removeTimer(a._sResetNumTimer)a._sResetNumTimer=nil g.moduleManager.backScene()if a.openTwo then g.moduleManager.backScene()a.openTwo=false end end
-function openFetchRewardPanel(a)local b=ArenaCsData:getNowStage()if b=="before_reward"then g.alertSuspend:showAlert(lang"arenaCs_48")else if b~="reward"then g.alertSuspend:showAlert(lang"arenaCs_49")else g.moduleManager.open(g.panelNameConst.arenaCsFetchRewardPanel)end end end
-function sendGetAllRank(a,b)g.network:sendMsg(g.netConst.CS_ARENACS_GET_ALL_RANK,function(c,d)a:onGetAllRank(c,b)end,{})end
-function onGetAllRank(a,b,c)a._mainData.rankData=b a:processRankRewardData(c)end
-function processRankRewardData(a,b)local c=a._mainData.rankData local d=ArenaCsData._configData local e={}local f local g,h,i g={}h={}g.des=string.format(lang"arenaCs_50",c.pos_rank)f,i=a:getRewardByRank(c.pos_rank,d.pos_rank_reward)for j=2,#i do table.insert(h,i[j])end g.reward=h e[1]=g g={}h={}g.des=string.format(lang"arenaCs_51",c.kill_rank)f,i=a:getRewardByRank(c.kill_rank,d.kill_rank_reward)for k=2,#i do table.insert(h,i[k])end g.reward=h e[2]=g g={}h={}g.des=string.format(lang"arenaCs_52",c.conti_rank)f,i=a:getRewardByRank(c.conti_rank,d.conti_rank_reward)for l=2,#i do table.insert(h,i[l])end g.reward=h e[3]=g a._tmpData.allRewardData=e b()end
-function sendFetchReward(a)g.network:sendMsg(g.netConst.CS_ARENACS_FETCH_REWARD,function(b,c)a:onFetchReward(b)end,{})end
-function onFetchReward(a,b)ArenaCsData.fetch_reward_time=b sendNotification(g.noteConst.ARENACS_FETCH_REWARD)sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_DIANFENGDUIJUE,isShow=false,isAct=true})local c=a._tmpData.allRewardData local d={}for e=1,3 do for f,h in ipairs(c[e].reward)do table.insert(d,h)end end local i=g.util:mergeRewards(d)g.rewardManager:addRewardsByFixTb(i,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,i)end
-function sendGetOtherPositionInfo(a,b,c)g.network:sendMsg(g.netConst.CS_ARENACS_GET_FORMATION,function(b,c)a:onGetOtherPositionInfo(b,c)end,{b,c})end
-_B(_M,"onGetOtherPositionInfo",4587)
-function onGetMsg(a,b)local c=a._msgData if#c>=MAX_MSG then table.remove(c,1)end table.insert(c,b)sendNotification(g.noteConst.ARENACS_GET_MSG)end
-function getRefreshFMTCD(a)local b=a._mainData.update_fmt_time+ArenaCsData._configData.update_cold_time-g.timeManager:getServerTime()if b<0 then b=0 end return b end
-function getAttackCD(a)local b=a._mainData.last_attack_time+ArenaCsData._configData.attack_cd-g.timeManager:getServerTime()if b<0 then b=0 end return b end
-function processPlayerList(a,b,c)local d for e,f in pairs(b)do f.b_canAttack=true end for h,i in pairs(c)do i.b_canAttack=false end if not c["3"]then g.alertSuspend:showAlert(lang"arenaCs_53")end for j=1,3 do d=c[tostring(j)]or{}d.hp_percent=10000 d.protect_time=0 d.self=0 end for k,l in pairs(b)do c[k]=l end local m={}for n,o in pairs(c)do o.pos=tonumber(n)table.insert(m,o)end table.sort(m,function(a,b)return a.pos<b.pos end)for p=1,#m do if m[p].self==1 then a._mainData.myTablePos=p end end table.insert(m,{isEmpty=true})a._mainData.playerData=m end
-function getPriceStatus(a,b)local c=ArenaCsData._configData.buy_num[1][2]*b local d if g.mainData.userdata.gold<c then d=false else d=true end return c,d end
-function normalAtkTimerFunc(a)a._mainData.last_recover_time=g.timeManager:getServerTime()a._mainData.atk_num=a._mainData.atk_num+1 if a._mainData.atk_num<ArenaCsData._configData.upper_limit then local b=a:getAtkRecoveryTime(a._mainData.last_recover_time)a._attackNumTimer=g.timerManager:addTimer(b,nil,function()a:normalAtkTimerFunc()end,1,nil,nil,0)sendNotification(g.noteConst.ARENACS_SET_RECOVER_TIMER,b)else a._attackNumTimer=nil end sendNotification(g.noteConst.ARENACS_ATTACK_NUM_CHANGED)end
-function normalSResetTimerFunc(a)a._mainData.last_silver_reset_time=g.timeManager:getServerTime()a._mainData.silver_reset_num=a._mainData.silver_reset_num-1 if a._mainData.silver_reset_num>0 then local b=ArenaCsData._configData.silver_reset_recover a._sResetNumTimer=g.timerManager:addTimer(b,nil,function()a:normalSResetTimerFunc()end,1,nil,nil,0)else a._sResetNumTimer=nil end sendNotification(g.noteConst.ARENACS_SRESET_NUM_CHANGED)end
-function setAtkCount(a,b)local c=ArenaCsData._configData.upper_limit local d=a._mainData.atk_num a._mainData.atk_num=b if d<c and b>=c then g.timerManager:removeTimer(a._attackNumTimer)a._attackNumTimer=nil sendNotification(g.noteConst.ARENACS_SET_RECOVER_TIMER,0)elseif d>=c and b<c then local e=a:getAtkRecoveryTime(g.timeManager:getServerTime())a._attackNumTimer=g.timerManager:addTimer(e,nil,function()a:normalAtkTimerFunc()end,1,nil,nil,0)sendNotification(g.noteConst.ARENACS_SET_RECOVER_TIMER,e)end end
-function getAtkRecoveryTime(a,b)local c local d=ArenaCsData._configData local e={ArenaCsData.attack_end_time-3600,ArenaCsData.attack_end_time}if b>=e[1]and b<e[2]then c=b+d.recover_time2 if c>=e[1]and c<e[2]then return d.recover_time2 else return d.recover_time2+math.ceil((c-e[2])/d.recover_time2*(d.recover_time-d.recover_time2))end else c=b+d.recover_time if c>=e[1]and c<e[2]then return d.recover_time+math.ceil((c-e[1])/d.recover_time*(d.recover_time2-d.recover_time))else return d.recover_time end end end
-function getRewardByContiNum(a,b,c)for d,e in ipairs(c)do if b==e[1]then return e end end return c[#c]end
-function getRewardByRank(a,b,c)for d,e in ipairs(c)do if b<=e[1]then return d,e end end return c[#c]end end)
+_R("game/modules/arenaCs/ArenaCsPlayerItem",function()return function(...)
+module(...,seeall("ui.BaseListViewCell"),package.seeall)UIEffectUtil=require("ui.UIEffectUtil")
+ArenaCsProxy=require("game.modules.arenaCs.ArenaCsProxy"):ins()EffectSpineSprite=require("game.sprite.spineSprite.EffectSpineSprite")
+FRAME_RATE=UIEffectUtil.FrameRate TX_SCALE=0.4 WOMAN_ENTRY_UP_ARM="nvzhuchuchangTX_up"
+WOMAN_ENTRY_DOWN_ARM="nvzhuchuchangTX_down"MAN_ENTRY_UP_ARM="nanzhuchuchangTX_up"MAN_ENTRY_DOWN_ARM="nanzhuchuchangTX_down"
+EFFECT_TB={TAI_ARM1="dianfengduijueTX_longBG",TAI_ARM2="dianfengduijueTX_tai1",TAI_ARM3="dianfengduijueTX_tai2",
+TAI_ARM4="dianfengduijueTX_tai4",TAI_ARM5="dianfengduijueTX_tai3",}POSCONST={playerComp={{x=543,y=48},{x=898,y=48},
+{x=740,y=180},},flagComp={{x=550,y=60},{x=905,y=60}},effectComp={{x=568,y=304},{x=568,y=87}},dialogLab={{x=110,y=40},
+{x=-110,y=40}},dialogImg={{x=-110,y=-40},{x=110,y=-40}},dialogPnl={{x=297,y=183},{x=-110,y=183}}}CONFIG={dialogTime=2}
+function ctor(self,options)super.ctor(self,options)self:initPanel()self:addChild(self.panel)local scalex=1
+if(g.layerManager.is_need_selfAdaptation_bg)then local size=g.config.designSize local width=size.width*g.layerManager.selfAdaptation_scaleX
+self:setSize(CCSize(width,174))scalex=g.layerManager.selfAdaptation_scaleX else self:setSize(CCSize(g.config.fixSize.width,174))
+end self.panel:setScaleX(scalex)self.nameLab=self.panel:getUIByName("Label_name")self.ZDLPnl=self.panel:getUIByName("Panel_ZDL")
+self.hpProBar=self.panel:getUIByName("ProgressBar_hp")self.serverNameLab=self.panel:getUIByName("Label_serverName")
+self.myselfImg=self.panel:getUIByName("Image_myself")self.bg1=self.panel:getUIByName("Image_bg1")self.bg2=self.panel:getUIByName("Image_bg2")
+self.playerComp=self.panel:getUIByName("Panel_playerComp")self.playerArmaComp=self.panel:getUIByName("Panel_playerArma")
+self.dialogLab=self.panel:getUIByName("Label_dialog")self.dialogImg=self.panel:getUIByName("Image_dialogBg")
+self.dialogPnl=self.panel:getUIByName("Panel_dialog")self.dialogPnl:setVisible(false)self.checkBtn=self.panel:getUIByName("Button_check")
+self:initRankLab()self:addFlag()self.ZDLLab=g.baseNumberImage:new(g.numberImageConst.VIP_TYPE,-2)self.ZDLPnl:addChild(self.ZDLLab)
+g.util.addLabelStrokeHex(self.nameLab,"000000",1)g.util.addLabelStrokeHex(self.serverNameLab,"000000",1)
+self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())end
+function createTabEvent(self)local tb={}tb["Button_check"]=
+function()ArenaCsProxy:sendGetOtherPositionInfo(self.data.server_id,self.data.pid)end return tb end
+function createTabSound(self)local tb={}tb["Button_check"]=g.soundConst.SOUND_UI_NORMAL_CLICK return tb
+end function initPanel(self)self.panel=g.baseJsonUI:new("UI_world_arena_playerItem")end
+function initRankLab(self)self.rankLab=self.panel:getUIByName("Label_rank")end
+function setRankData(self,pos)self.rankLab:setText(pos)end
+function setData(self,data,index)super.setData(self,data,index)self.index=index self.isShow=true local pos
+self.bg2:setVisible(false)self.bg1:loadTexture(string.format("%sarenaCs/arenaCs_bg%d.jpg",g.resPathConst.UiSource,index))
+if self.armature then self.armature:dispose()if self.armature:getParent()then self.armature:removeFromParentAndCleanup(true)
+end self.armature=nil end self:setZOrder(index)if index>1 then pos=POSCONST.flagComp[index%2+1]if index%4<=1 then
+self.hongFlag:setVisible(true)self.huangFlag:setVisible(false)self.hongFlag:setPosition(ccp(pos.x,pos.y))
+else self.hongFlag:setVisible(false)self.huangFlag:setVisible(true)self.huangFlag:setPosition(ccp(pos.x,pos.y))
+end else self.hongFlag:setVisible(false)self.huangFlag:setVisible(false)end local eData={}eData.type=g.modelConst.MT_NORMALEFFECT
+if index<4 then eData.motion_id=EFFECT_TB["TAI_ARM"..index]else local t_num=(index-4)%2+4 eData.motion_id=EFFECT_TB["TAI_ARM"..t_num]
+end self.EffectArm=g.actionDisplayManager:creatActionSprite(eData)if index==1 then pos=POSCONST.effectComp[1]
+else pos=POSCONST.effectComp[2]end self.EffectArm:setPosition(ccp(pos.x,pos.y))self.bg1:addNode(self.EffectArm)
+self.EffectArm:play()if data.isEmpty==true then self.playerComp:setVisible(false)else self.playerComp:setVisible(true)
+local quality=g.databaseManager.heroReader:getRowById(data.utid).init_quality self:setRankData(data.pos)
+self.hpProBar:setPercent(data.hp_percent/100)self.nameLab:setText(data.uname)self.nameLab:setColor(ccc3(g.qualityColourConst.getColourByQualityId(quality)))
+self.serverNameLab:setText(data.server_name)self.ZDLLab:setText(data.fight_force)if index==1 then pos=POSCONST.playerComp[3]
+else pos=POSCONST.playerComp[index%2+1]end self.playerComp:setPosition(ccp(pos.x,pos.y))if data.self==1 then
+self.myselfImg:setVisible(true)self.checkBtn:setVisible(false)else self.myselfImg:setVisible(false)self.checkBtn:setVisible(true)
+end local t_data=g.databaseManager.heroReader:getInfoById(data.utid)local dress=tonumber(data.dress)local record=(dress and dress>0)and g.databaseManager.fashionReader:getRowById(dress)or nil
+local motion_id=(record and record["model"]and record["model"][t_data.sex])or t_data.motion_id self:addArmature(motion_id,t_data)
+self.playerComp:addTouchEventListener(
+function(sender,eventType)if eventType==TOUCH_EVENT_BEGAN then self.playerArmaComp:setScale(1.1)
+AudioEngine.playEffectByID(g.soundConst.SOUND_CHAT_SEND_BTN)elseif eventType==TOUCH_EVENT_ENDED then self.playerArmaComp:setScale(1)
+ArenaCsProxy:sendAttack(data)elseif eventType==TOUCH_EVENT_CANCELED then self.playerArmaComp:setScale(1)
+end end)end end function playDialog(self,text)data=self.data index=self.index local LabPos=POSCONST.dialogLab[index%2+1]
+local ImgPos=POSCONST.dialogImg[index%2+1]local pnlPos=POSCONST.dialogPnl[index%2+1]self.dialogLab:setPosition(ccp(LabPos.x,LabPos.y))
+self.dialogImg:setPosition(ccp(ImgPos.x,ImgPos.y))self.dialogPnl:setPosition(ccp(pnlPos.x,pnlPos.y))if index%2==0 then
+self.dialogImg:setFlipX(false)self.dialogImg:setAnchorPoint(ccp(0,0))else self.dialogImg:setFlipX(true)
+self.dialogImg:setAnchorPoint(ccp(1,0))end self.dialogLab:setText(text)self.dialogPnl:setVisible(true)
+self.dialogPnl:setScale(0.7)local arr=CCArray:create()local MotionFunc,t_motion t_motion=CCScaleTo:create(12/FRAME_RATE,1.1)
+arr:addObject(t_motion)t_motion=CCScaleTo:create(8/FRAME_RATE,1)arr:addObject(t_motion)t_motion=CCDelayTime:create(CONFIG.dialogTime)
+arr:addObject(t_motion)MotionFunc=function()self.dialogPnl:setVisible(false)end t_motion=CCCallFunc:create(MotionFunc)
+arr:addObject(t_motion)self.dialogPnl:runAction(CCSequence:create(arr))end
+function addArmature(self,motion_id,heroData)local data={type=g.modelConst.MT_NPC,motion_id=motion_id,npcData={},is_scale=heroData.is_scale}
+self.armature=g.actionDisplayManager:getActionSprite(data)self.armature:setScaleX(-1)self.playerArmaComp:addNode(self.armature,1)
+end function playPlayerChangeTX(self,oldHeroUtid)self.armature:setVisible(false)self.oldArmaComp=Layout:create()
+self.playerArmaComp:addChild(self.oldArmaComp)local t_data=g.databaseManager.heroReader:getInfoById(self.data.utid)
+t_oldData=g.databaseManager.heroReader:getInfoById(oldHeroUtid)local dress=1 local record=g.databaseManager.fashionReader:getRowById(dress)
+local motion_id=(record and record["model"]and record["model"][t_oldData.sex])or t_oldData.motion_id
+local spriteData={type=g.modelConst.MT_NPC,motion_id=motion_id,npcData={},is_scale=t_oldData.is_scale}
+self.oldArmature=g.actionDisplayManager:getActionSprite(spriteData)self.oldArmature:setScaleX(-1)self.oldArmaComp:addNode(self.oldArmature)
+local defeatedImg=ImageView:create()defeatedImg:loadTexture(string.format("%sicon/public_icon_defeated.png",g.resPathConst.PublicSource))
+defeatedImg:setPosition(ccp(0,50))self.oldArmaComp:addChild(defeatedImg)defeatedImg:setScale(4)
+defeatedImg:runAction(CCScaleTo:create(6/FRAME_RATE,1))AudioEngine.playEffectByID(g.soundConst.SOUND_ARENA_DEFEATED)
+local showSound=1 if t_data.spine_id==1 then showSound=g.soundConst.SOUND_ARENA_MAN_POSUP UIEffectUtil:playArmatureOnce(MAN_ENTRY_UP_ARM,nil,ccp(0,0),25,self.playerArmaComp,2,nil,nil,nil,-TX_SCALE,TX_SCALE)
+UIEffectUtil:playArmatureOnce(MAN_ENTRY_DOWN_ARM,nil,ccp(0,0),25,self.playerArmaComp,0,nil,nil,nil,-TX_SCALE,TX_SCALE)
+else showSound=g.soundConst.SOUND_ARENA_WOMAN_POSUP UIEffectUtil:playArmatureOnce(WOMAN_ENTRY_UP_ARM,nil,ccp(0,0),25,self.playerArmaComp,2,nil,nil,nil,-TX_SCALE,TX_SCALE)
+UIEffectUtil:playArmatureOnce(WOMAN_ENTRY_DOWN_ARM,nil,ccp(0,0),25,self.playerArmaComp,0,nil,nil,nil,-TX_SCALE,TX_SCALE)
+end local callback callback=function()AudioEngine.playEffectByID(showSound)end UIEffectUtil:delayDoCallback(self.panel,25,callback)
+callback=function()self.oldArmature:setGray()self.oldArmature:stop()end UIEffectUtil:delayDoCallback(self.panel,8,callback)
+callback=function()if self.oldArmaComp then local bezier=ccBezierConfig()bezier.controlPoint_1=ccp(-250,500)
+bezier.controlPoint_2=ccp(-750,500)bezier.endPosition=ccp(-1000,0)local action1=CCBezierBy:create(28/FRAME_RATE,bezier)
+local action2=CCRotateBy:create(28/FRAME_RATE,-360)self.oldArmaComp:runAction(CCSpawn:createWithTwoActions(action1,action2))
+end end UIEffectUtil:delayDoCallback(self.panel,29,callback)callback=function()if self.oldArmaComp then
+self.oldArmature:dispose()if self.oldArmaComp:getParent()then self.oldArmaComp:removeFromParentAndCleanup(true)end
+self.oldArmaComp=nil self.oldArmature=nil end end UIEffectUtil:delayDoCallback(self.panel,58,callback)
+callback=function()self.armature:setVisible(true)self.armature:setCallBack(
+function()self.armature:setCallBack()self.armature:playArmature(g.fightConst.STAND_)end)self.armature:playArmature(g.fightConst.ENTRY_)
+end UIEffectUtil:delayDoCallback(self.panel,25,callback)end
+function addFlag(self)self.hongFlag=EffectSpineSprite:new("qizi_hong","qizi_hong")self.bg1:addChild(self.hongFlag)
+self.hongFlag:playAnimation("NORMAL",true)self.huangFlag=EffectSpineSprite:new("qizi_huang","qizi_huang")
+self.bg1:addChild(self.huangFlag)self.huangFlag:playAnimation("NORMAL",true)end
+function clearData(self)self.isShow=false if self.oldArmaComp then self.oldArmature:dispose()if self.oldArmaComp:getParent()then self.oldArmaComp:removeFromParentAndCleanup(true)end
+self.oldArmaComp=nil self.oldArmature=nil end if self.EffectArm then self.EffectArm:removeFromParentAndCleanup(true)
+self.EffectArm=nil end super.clearData(self)end
+function dispose(self)if self.oldArmature then self.oldArmature:dispose()self.oldArmature=nil end if self.armature then
+self.armature:dispose()self.armature=nil end if self.hongFlag then self.hongFlag:dispose()self.hongFlag=nil
+end if self.huangFlag then self.huangFlag:dispose()self.huangFlag=nil end super.dispose(self)end
+end end,true)
+_R("game/modules/arenaCs/ArenaCsProxy",function()return function(...)
+module(...,seeall("core.BaseProxy"),package.seeall)ArenaCsData=g.mainData.arenaCsData CopyAccountDto=require("game.struct.copy.CopyAccountDto")
+BarrageProxy=require("game.modules.barrage.BarrageProxy"):ins()FightProxy=require("game.battle.fight.FightProxy"):ins()
+FormationProxy=require("game.modules.formation.FormationProxy"):ins()HeroFormationInfo=require("game.struct.heroOther.HeroFormationInfo")
+STATE_TO_UI={signup=g.sceneNameConst.arenaCsApplyScene,range_room=g.sceneNameConst.arenaCsApplyScene,
+attack=g.sceneNameConst.arenaCsMainScene,before_reward=g.sceneNameConst.arenaCsCheckScene,reward=g.sceneNameConst.arenaCsCheckScene,
+}MAX_MSG=50 function ins(self)_ins=_ins or self:new()return _ins;end
+function ctor(self)super.ctor(self)self.openTwo=false self._msgData={}self._tmpData={}self.bPassFight=0
+end function essentialData(self)return{}end
+function _isModuleRequestRepeat(self)return true end
+function _moduleRequestMethodName(self)return g.netConst.CS_ARENACS_GET_BASE_INFO end
+function enterArenaCs(self,bEnter)if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_73,true)then
+if false then g.alertSuspend:showAlert(lang("arenaCs_12"))else local callback=function(...)local mainData=self._mainData
+if mainData.ret=="not_enough"then g.alertSuspend:showAlert(lang("arenaCs_13"))elseif mainData.stage=="before_signup"then
+g.alertSuspend:showAlert(lang("arenaCs_14"))elseif mainData.stage=="stage_error"then g.alertSuspend:showAlert(lang("arenaCs_15"))
+elseif mainData.stage~="signup"and ArenaCsData.signup_time==0 then g.alertSuspend:showAlert(lang("arenaCs_16"))
+elseif g.mainData.userdata.level<ArenaCsData._configData.need_level then g.alertSuspend:showAlert(lang("arenaCs_17"))
+else local sceneName=STATE_TO_UI[self._mainData.stage]if sceneName then g.moduleManager.open(sceneName,nil,true)
+else g.alertSuspend:showAlert(lang("arenaCs_18"))end end end self:checkDataAvialable(callback)end end end
+function setFake(self,ret)local unRealTime=g.timeManager:getServerTime()self.fakeRet=ret or{ret="ok",
+stage="attack",team_id=10,room_id=10,pid=123456,signup_time=unRealTime,signup_num=100,period_bgn_time=unRealTime-10,
+period_end_time=unRealTime+3*60,signup_bgn_time=unRealTime,auto_signup_bgn_time=unRealTime+1*60,
+fetch_reward_time=0,signup_end_time=unRealTime+1*60+10,attack_bgn_time=unRealTime+1.5*60,attack_end_time=unRealTime+2*60,
+reward_bgn_time=unRealTime+2.5*60,reward_end_time=unRealTime+3*60,cd_duration_before_end=0,extra={
+last_recover_time=unRealTime-10,last_silver_reset_time=unRealTime-10,update_fmt_time=1477540072,atk_num=6,
+buy_atk_num=6,silver_reset_num=1,gold_reset_num=1,chat_room_id=10,kill_num=10,cur_conti_num=10,
+max_conti_num=10,last_attack_time=1479716013,topPlayer={},player={["1"]={server_id=10,server_name="haha",
+pid=123,utid=1,dress=2,uname="123",htid=1,level=10,vip=1,fight_force=123,hp_percent=10000,protect_time=10,
+self=1,},["2"]={server_id=10,server_name="haha",pid=123,utid=1,dress=2,uname="123",htid=1,level=10,vip=1,
+fight_force=123,hp_percent=10000,protect_time=10,self=0,},["103"]={server_id=10,server_name="haha",pid=123,
+utid=1,dress=2,uname="123",htid=1,level=10,vip=1,fight_force=123,hp_percent=10000,protect_time=10,self=0,
+},["104"]={server_id=10,server_name="haha",pid=123,utid=1,dress=2,uname="123",htid=1,level=10,vip=1,
+fight_force=123,hp_percent=10000,protect_time=10,self=0,},["105"]={server_id=10,server_name="haha",pid=123,
+utid=1,dress=2,uname="123",htid=1,level=10,vip=1,fight_force=123,hp_percent=10000,protect_time=10,self=0,
+},["106"]={server_id=10,server_name="haha",pid=123,utid=1,dress=2,uname="123",htid=1,level=10,vip=1,
+fight_force=123,hp_percent=10000,protect_time=10,self=0,},},topPlayer={["1"]={server_id=10,server_name="haha",
+pid=123,utid=1,dress=2,uname="123",htid=1,level=10,vip=1,fight_force=123,hp_percent=10000,protect_time=10,
+self=0,},["2"]={server_id=10,server_name="haha",pid=123,utid=1,dress=2,uname="123",htid=1,level=10,vip=1,
+fight_force=123,hp_percent=10000,protect_time=10,self=0,},["3"]={server_id=10,server_name="haha",pid=123,
+utid=1,dress=2,uname="123",htid=1,level=10,vip=1,fight_force=123,hp_percent=10000,protect_time=10,self=0,
+}}}}end function parseData(self,ret)if self.fakeRet then ret=self.fakeRet end self.fakeRet=nil if ret.stage=="auto_signup"then
+ret.stage="range_room"elseif ret.stage=="reward"or ret.stage=="before_reward"then if ret.extra.player==nil then
+ret.stage="stage_error"end end local configData=ArenaCsData._configData ArenaCsData:setBaseData(ret)self._mainData=ret
+local extraData=self._mainData.extra self._mainData.extra=nil local player=extraData.player extraData.player=nil
+local topPlayer=extraData.topPlayer extraData.topPlayer=nil for k,v in pairs(extraData)do self._mainData[k]=v
+end if player then self:processPlayerList(player,topPlayer)end if self._mainData.stage=="attack"and ArenaCsData.signup_time~=0 then
+local now=g.timeManager:getServerTime()if self._mainData.atk_num<configData.upper_limit then local recoverTime=self:getAtkRecoveryTime(self._mainData.last_recover_time)
+local gap=now-self._mainData.last_recover_time local leftTime=math.max(0,recoverTime-gap)self._attackNumTimer=g.timerManager:addTimer(leftTime,nil,function()self:normalAtkTimerFunc()end,1,nil,nil,0)
+self._tmpData.recoverTime=leftTime else self._tmpData.recoverTime=0 end if self._mainData.silver_reset_num>0 then
+local recoverTime=configData.silver_reset_recover local gap=now-self._mainData.last_silver_reset_time
+self._sResetNumTimer=g.timerManager:addTimer(recoverTime-gap,nil,function()self:normalSResetTimerFunc()end,1,nil,nil,0)
+end g.network:regPushCallback(g.netConst.SC_ARENACS_SEND_MSG,function(ret)self:onGetMsg(ret)end)end end
+function sendSignUp(self)if ArenaCsData.signup_time~=0 then g.alertSuspend:showAlert(lang("arenaCs_19"))
+elseif ArenaCsData:getNowStage()~="signup"then g.alertSuspend:showAlert(lang("arenaCs_20"))else g.network:sendMsg(g.netConst.CS_ARENACS_SIGN_UP,function(ret,args)self:onSignUp(ret)end,{})
+end end function onSignUp(self,ret)self._mainData.signup_num=self._mainData.signup_num+1 ArenaCsData:setSignupTime(ret)
+g.alertSuspend:showAlert(lang("arenaCs_21"))AudioEngine.playEffectByID(g.soundConst.SOUND_ARENACS_SIGNUP)
+sendNotification(g.noteConst.ARENACS_APPLY_STATE_CHANGED)end
+function sendUpdateFmt(self)if self:getRefreshFMTCD()>0 then g.alertSuspend:showAlert(lang("arenaCs_22"))
+elseif ArenaCsData:getNowStage()~="signup"then g.alertSuspend:showAlert(lang("arenaCs_23"))else g.network:sendMsg(g.netConst.CS_ARENACS_UPDATE_FMT,function(ret,args)self:onUpdateFmt(ret)end,{})
+end end function onUpdateFmt(self,ret)self._mainData.update_fmt_time=ret g.alertSuspend:showAlert(lang("arenaCs_24"))
+sendNotification(g.noteConst.ARENACS_APPLY_STATE_CHANGED)end
+function sendAttack(self,data)if ArenaCsData:getNowStage()~="attack"then g.alertSuspend:showAlert(lang("arenaCs_25"))
+elseif g.timeManager:getServerTime()<data.protect_time then g.alertSuspend:showAlert(lang("arenaCs_26"))
+elseif data.b_canAttack~=true then g.alertSuspend:showAlert(lang("arenaCs_27"))elseif data.self==1 then g.alertSuspend:showAlert(lang("arenaCs_28"))
+elseif self:getAttackCD()~=0 then g.alertSuspend:showAlert(lang("arenaCs_29"))elseif self._mainData.atk_num==0 then
+g.alertSuspend:showAlert(lang("arenaCs_30"))else g.network:sendMsg(g.netConst.CS_ARENACS_ATTACK,function(ret,args)self:onAttack(ret,data)end,{data.server_id,data.pid,self.bPassFight})
+end end function onAttack(self,ret,data)if ret.ret=="ok"then local mainData=self._mainData local myData=self._mainData.playerData[self._mainData.myTablePos]
+local oldData={pos=myData.pos,cur_conti_num=self._mainData.cur_conti_num,}mainData.last_recover_time=ret.last_recover_time
+self:setAtkCount(ret.atk_num)if self.bPassFight==1 then self:fightEndProcess()else BarrageProxy:showBarrageLayer(false)
+FightProxy:decodeFightReport(ret.fightRet)FightProxy:setFightOperateType({1})local fightInfo=FightProxy:getUserInfo()
+local myInfo=fightInfo["1"]local oppoInfo=fightInfo["2"]local myFightData={myInfo={name=myInfo.uname,
+quality=myInfo.quality,fc=myInfo.fight_force,htid=g.mainData.userdata.utid,dress_id=myInfo.dress_id,},
+oppoInfo={name=oppoInfo.uname,quality=oppoInfo.quality,fc=oppoInfo.fight_force,htid=data.utid,dress_id=oppoInfo.dress_id,
+},}self._mainData.battleCB=function(battleRes)self:fightEndProcess(battleRes,ret,myFightData,oldData)end
+g.battleManager:creatFight(g.fightConst.ARENA_CS_FIGHT,myFightData)end elseif ret.ret=="out_range"then g.alertSuspend:showAlert(lang("arenaCs_31"))
+self:processPlayerList(ret.player,ret.topPlayer)sendNotification(g.noteConst.ARENACS_PLAYERLIST_CHANGED)
+elseif ret.ret=="protect"then g.alertSuspend:showAlert(lang("arenaCs_32"))end end
+function fightEndProcess(self,battleRes,ret,fightData,oldData)local mainData=self._mainData mainData.kill_num=ret.kill_num
+mainData.cur_conti_num=ret.cur_conti_num mainData.max_conti_num=ret.max_conti_num mainData.last_attack_time=ret.last_attack_time
+self:processPlayerList(ret.player,ret.topPlayer)local myData=self._mainData.playerData[self._mainData.myTablePos]
+local rewardData=ret.reward if rewardData.lose_reward then g.rewardManager:addRewardsByFixTb(rewardData.lose_reward,false)
+end if rewardData.win_reward then g.rewardManager:addRewardsByFixTb(rewardData.win_reward,false)end if rewardData.conti_reward then
+g.rewardManager:addRewardsByFixTb(rewardData.conti_reward,false)end if rewardData.terminal_conti_reward then
+g.rewardManager:addRewardsByFixTb(rewardData.terminal_conti_reward,false)end sendNotification(g.noteConst.ARENACS_MYINFO_CHANGED)
+sendNotification(g.noteConst.ARENACS_PLAYERLIST_CHANGED)local dto=CopyAccountDto:new()dto.type=CopyAccountDto.TYPE_ARENACS
+local oppoName="oppoName"local oppoUtid=1 dto.myInfo=fightData.myInfo dto.friendInfo=fightData.oppoInfo
+dto.fightReportId=ret.brid dto.fightReport=ret.fightRet dto.fightResultHtmlArr={}local t_CBData={}
+t_CBData.oldRank=oldData.pos t_CBData.rank=myData.pos if battleRes==1 then dto.resource=rewardData.win_reward
+t_CBData.continNum=self._mainData.cur_conti_num t_CBData.reward=rewardData.conti_reward t_CBData.recover_rate=ret.recover_rate
+dto.backCb=function()g.moduleManager.backScene()if(t_CBData.oldRank-t_CBData.rank)>0 then
+sendNotification(g.noteConst.ARENACS_EXCHANGE_PLAYER_MOTION,{utid=oppoUtid})end if t_CBData.reward then
+require("game.modules.arenaCs.ArenaCsRankUpUI"):new(t_CBData)end end dto.fightResultHtmlArr[1]=string.format(lang("arenaCs_33"),t_CBData.oldRank-t_CBData.rank)
+dto.fightResultHtmlArr[2]=string.format(lang("arenaCs_34"),t_CBData.continNum)if t_CBData.recover_rate~=0 then
+dto.fightResultHtmlArr[3]=string.format(lang("arenaCs_35"),t_CBData.recover_rate)end g.moduleManager.open(g.panelNameConst.copySuccessPanel,{dto=dto})
+else dto.resource=rewardData.lose_reward dto.fightResultHtmlArr[1]=string.format(lang("arenaCs_36"),t_CBData.rank)
+dto.fightResultHtmlArr[2]=string.format(lang("arenaCs_37"),oldData.cur_conti_num)g.moduleManager.open(g.panelNameConst.copyFailPanel,{dto=dto})
+end end function fightDataProcess(self,ret)end
+function sendBuyAtkNum(self,num)if ArenaCsData:getNowStage()~="attack"then g.alertSuspend:showAlert(lang("arenaCs_38"))
+else local price_totle,bEnough=self:getPriceStatus(num)if not bEnough then g.alertSuspend:showAlert(lang("arenaCs_39"))
+elseif num+self._mainData.buy_atk_num>ArenaCsData._configData.buy_num[1][1]then g.alertSuspend:showAlert(lang("arenaCs_40"))
+else g.network:sendMsg(g.netConst.CS_ARENACS_BUY_ATK_NUM,function(ret,args)self:onBuyAtkNum(ret,num)end,{num})
+end end end function onBuyAtkNum(self,ret,num)local buyCost=ArenaCsData._configData.buy_num[1][2]*num
+self:setAtkCount(self._mainData.atk_num+num)self._mainData.buy_atk_num=self._mainData.buy_atk_num+num g.spendManager:spendByInfo(g.priceTypeConst.GOLD,buyCost)
+g.alertSuspend:showAlert(lang("arenaCs_41"))AudioEngine.playEffectByID(g.soundConst.SOUND_BUY_SUCCESS)
+sendNotification(g.noteConst.ARENACS_ATTACK_NUM_CHANGED)end
+function sendReset(self,type)local userData=g.mainData.userdata if ArenaCsData:getNowStage()~="attack"then
+g.alertSuspend:showAlert(lang("arenaCs_42"))return end if type=="copper"then local silverCostConfig=ArenaCsData._configData.silver_reset_cost
+if self._mainData.silver_reset_num>=silverCostConfig[1][1]then g.alertSuspend:showAlert(lang("arenaCs_43"))
+return elseif userData.copper<silverCostConfig[1][2]then g.alertSuspend:showAlert(lang("arenaCs_44"))
+return end else local goldCostConfig=ArenaCsData._configData.gold_reset_cost if self._mainData.gold_reset_num>=goldCostConfig[1][1]then
+g.alertSuspend:showAlert(lang("arenaCs_45"))return elseif userData.gold<goldCostConfig[1][2]then g.alertSuspend:showAlert(lang("arenaCs_46"))
+return end end g.network:sendMsg(g.netConst.CS_ARENACS_RESET,function(ret,args)self:onReset(ret,type)end,{type})
+end function onReset(self,ret,type)local mainData=self._mainData local userData=g.mainData.userdata if type=="copper"then
+local silverCostConfig=ArenaCsData._configData.silver_reset_cost local silverCost=silverCostConfig[1][2]
+userData.copper=userData.copper-silverCost if mainData.silver_reset_num==0 then self._mainData.last_silver_reset_time=g.timeManager:getServerTime()
+local recoverTime=ArenaCsData._configData.silver_reset_recover self._sResetNumTimer=g.timerManager:addTimer(recoverTime,nil,function()self:normalSResetTimerFunc()end,1,nil,nil,0)
+end mainData.silver_reset_num=mainData.silver_reset_num+1 else local goldCostConfig=ArenaCsData._configData.gold_reset_cost
+local goldCost=goldCostConfig[1][2]userData.gold=userData.gold-goldCost mainData.gold_reset_num=mainData.gold_reset_num+1
+end local myData=mainData.playerData[mainData.myTablePos]myData.hp_percent=10000 myData.fight_force=g.mainData.heroFormationData:getFc()
+g.alertSuspend:showAlert(lang("arenaCs_47"))sendNotification(g.noteConst.ARENACS_ON_RESET,myData)end
+function sendGetRecordList(self,cb)g.network:sendMsg(g.netConst.CS_ARENACS_GET_RECORD_LIST,function(ret,args)self:onGetRecordList(ret,cb)end,{})
+end function onGetRecordList(self,ret,cb)self._reportData=ret cb()end
+function sendGetAccountData(self)g.network:sendMsg(g.netConst.CS_ARENACS_GET_ACCOUNT_DATA,function(ret,args)self:onGetAccountData(ret)end,{})
+end function onGetAccountData(self,ret)local topList={}for k,v in pairs(ret.topList)do topList[tonumber(k)]=v
+end ret.topList=topList local userData=g.mainData.userdata selfData=ret.self selfData.uname=userData.uname
+selfData.dress=userData.dress_id selfData.utid=userData.utid selfData.kill_num=self._mainData.kill_num
+selfData.max_conti_num=self._mainData.max_conti_num g.moduleManager.open(g.panelNameConst.arenaCsAccountPanel,ret)
+end function sendLeaveWorldArena(self)g.network:sendMsg(g.netConst.CS_ARENACS_LEAVE_WORLD_ARENA,function(ret,args)self:onLeaveWorldArena(ret)end,{})
+end function onLeaveWorldArena(self)g.network:removePushCallback(g.netConst.SC_ARENACS_SEND_MSG)g.timerManager:removeTimer(self._attackNumTimer)
+self._attackNumTimer=nil g.timerManager:removeTimer(self._sResetNumTimer)self._sResetNumTimer=nil g.moduleManager.backScene()
+if self.openTwo then g.moduleManager.backScene()self.openTwo=false end end
+function openFetchRewardPanel(self)local stage=ArenaCsData:getNowStage()if stage=="before_reward"then g.alertSuspend:showAlert(lang("arenaCs_48"))
+else if stage~="reward"then g.alertSuspend:showAlert(lang("arenaCs_49"))else g.moduleManager.open(g.panelNameConst.arenaCsFetchRewardPanel)
+end end end function sendGetAllRank(self,cb)g.network:sendMsg(g.netConst.CS_ARENACS_GET_ALL_RANK,function(ret,args)self:onGetAllRank(ret,cb)end,{})
+end function onGetAllRank(self,ret,cb)self._mainData.rankData=ret self:processRankRewardData(cb)end
+function processRankRewardData(self,cb)local rankData=self._mainData.rankData local configData=ArenaCsData._configData
+local allRewardData={}local k local tab,tReward,rewardConfig tab={}tReward={}tab.des=string.format(lang("arenaCs_50"),rankData.pos_rank)
+k,rewardConfig=self:getRewardByRank(rankData.pos_rank,configData.pos_rank_reward)for i=2,#rewardConfig do
+table.insert(tReward,rewardConfig[i])end tab.reward=tReward allRewardData[1]=tab tab={}tReward={}tab.des=string.format(lang("arenaCs_51"),rankData.kill_rank)
+k,rewardConfig=self:getRewardByRank(rankData.kill_rank,configData.kill_rank_reward)for i=2,#rewardConfig do
+table.insert(tReward,rewardConfig[i])end tab.reward=tReward allRewardData[2]=tab tab={}tReward={}tab.des=string.format(lang("arenaCs_52"),rankData.conti_rank)
+k,rewardConfig=self:getRewardByRank(rankData.conti_rank,configData.conti_rank_reward)for i=2,#rewardConfig do
+table.insert(tReward,rewardConfig[i])end tab.reward=tReward allRewardData[3]=tab self._tmpData.allRewardData=allRewardData
+cb()end function sendFetchReward(self)g.network:sendMsg(g.netConst.CS_ARENACS_FETCH_REWARD,function(ret,args)self:onFetchReward(ret)end,{})
+end function onFetchReward(self,ret)ArenaCsData.fetch_reward_time=ret sendNotification(g.noteConst.ARENACS_FETCH_REWARD)
+sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_DIANFENGDUIJUE,isShow=false,isAct=true})
+local allRewardData=self._tmpData.allRewardData local allReward={}for i=1,3 do for k,v in ipairs(allRewardData[i].reward)do
+table.insert(allReward,v)end end local reward=g.util:mergeRewards(allReward)g.rewardManager:addRewardsByFixTb(reward,false)
+g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,reward)end
+function sendGetOtherPositionInfo(self,serverId,pid)g.network:sendMsg(g.netConst.CS_ARENACS_GET_FORMATION,
+function(ret,args)self:onGetOtherPositionInfo(ret,args)end,{serverId,pid})end
+function onGetOtherPositionInfo(self,ret,args)local heroFormationInfo=HeroFormationInfo:new()
+heroFormationInfo:init(ret)FormationProxy.heroFormationInfo=heroFormationInfo g.moduleManager.open(g.sceneNameConst.formationSceneOther,nil,true)
+end function onGetMsg(self,ret)local msgTb=self._msgData if#msgTb>=MAX_MSG then table.remove(msgTb,1)end
+table.insert(msgTb,ret)sendNotification(g.noteConst.ARENACS_GET_MSG)end
+function getRefreshFMTCD(self)local cd=self._mainData.update_fmt_time+ArenaCsData._configData.update_cold_time-g.timeManager:getServerTime()
+if cd<0 then cd=0 end return cd end
+function getAttackCD(self)local cd=self._mainData.last_attack_time+ArenaCsData._configData.attack_cd-g.timeManager:getServerTime()
+if cd<0 then cd=0 end return cd end
+function processPlayerList(self,player,topPlayer)local tData for k,v in pairs(player)do v.b_canAttack=true
+end for k,v in pairs(topPlayer)do v.b_canAttack=false end if not topPlayer["3"]then g.alertSuspend:showAlert(lang("arenaCs_53"))
+end for i=1,3 do tData=topPlayer[tostring(i)]or{}tData.hp_percent=10000 tData.protect_time=0 tData.self=0
+end for k,v in pairs(player)do topPlayer[k]=v end local playerData={}for k,v in pairs(topPlayer)do v.pos=tonumber(k)
+table.insert(playerData,v)end table.sort(playerData,function(a,b)return a.pos<b.pos end)for i=1,#playerData do
+if playerData[i].self==1 then self._mainData.myTablePos=i end end table.insert(playerData,{isEmpty=true})
+self._mainData.playerData=playerData end
+function getPriceStatus(self,num)local buyCost=ArenaCsData._configData.buy_num[1][2]*num local bEnough if g.mainData.userdata.gold<buyCost then
+bEnough=false else bEnough=true end return buyCost,bEnough end
+function normalAtkTimerFunc(self)self._mainData.last_recover_time=g.timeManager:getServerTime()self._mainData.atk_num=self._mainData.atk_num+1
+if self._mainData.atk_num<ArenaCsData._configData.upper_limit then local recoverTime=self:getAtkRecoveryTime(self._mainData.last_recover_time)
+self._attackNumTimer=g.timerManager:addTimer(recoverTime,nil,function()self:normalAtkTimerFunc()end,1,nil,nil,0)
+sendNotification(g.noteConst.ARENACS_SET_RECOVER_TIMER,recoverTime)else self._attackNumTimer=nil end
+sendNotification(g.noteConst.ARENACS_ATTACK_NUM_CHANGED)end
+function normalSResetTimerFunc(self)self._mainData.last_silver_reset_time=g.timeManager:getServerTime()
+self._mainData.silver_reset_num=self._mainData.silver_reset_num-1 if self._mainData.silver_reset_num>0 then
+local recoverTime=ArenaCsData._configData.silver_reset_recover self._sResetNumTimer=g.timerManager:addTimer(recoverTime,nil,function()self:normalSResetTimerFunc()end,1,nil,nil,0)
+else self._sResetNumTimer=nil end sendNotification(g.noteConst.ARENACS_SRESET_NUM_CHANGED)end
+function setAtkCount(self,num)local limit=ArenaCsData._configData.upper_limit local oldNum=self._mainData.atk_num
+self._mainData.atk_num=num if oldNum<limit and num>=limit then g.timerManager:removeTimer(self._attackNumTimer)
+self._attackNumTimer=nil sendNotification(g.noteConst.ARENACS_SET_RECOVER_TIMER,0)elseif oldNum>=limit and num<limit then
+local recoverTime=self:getAtkRecoveryTime(g.timeManager:getServerTime())self._attackNumTimer=g.timerManager:addTimer(recoverTime,nil,function()self:normalAtkTimerFunc()end,1,nil,nil,0)
+sendNotification(g.noteConst.ARENACS_SET_RECOVER_TIMER,recoverTime)end end
+function getAtkRecoveryTime(self,startTime)local endTime local config=ArenaCsData._configData local specialTime={ArenaCsData.attack_end_time-3600,ArenaCsData.attack_end_time}
+if startTime>=specialTime[1]and startTime<specialTime[2]then endTime=startTime+config.recover_time2 if endTime>=specialTime[1]and endTime<specialTime[2]then
+return config.recover_time2 else return config.recover_time2+math.ceil((endTime-specialTime[2])/config.recover_time2*(config.recover_time-config.recover_time2))
+end else endTime=startTime+config.recover_time if endTime>=specialTime[1]and endTime<specialTime[2]then
+return config.recover_time+math.ceil((endTime-specialTime[1])/config.recover_time*(config.recover_time2-config.recover_time))
+else return config.recover_time end end end
+function getRewardByContiNum(self,num,list)for k,v in ipairs(list)do if num==v[1]then return v end end
+return list[#list]end function getRewardByRank(self,rank,list)for k,v in ipairs(list)do if rank<=v[1]then
+return k,v end end return list[#list]end
+end end,true)
 _R("game/modules/arenaCs/ArenaCsRankUpUI",function(...) module(...,seeall"lib.Class",_PS)POS_CONST={x=0,y=0,diff=80}UIEffectUtil=require"ui.UIEffectUtil"
 function ctor(a,b)super.ctor(a,options)a.data=b a:initPanel()end
 function initPanel(a)a.panel=g.baseJsonUI:new"UI_world_arena_rankUp"g.layerManager.alertLayer:addChild(a.panel,99)a:initComp()end

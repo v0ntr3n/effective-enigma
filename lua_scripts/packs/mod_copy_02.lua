@@ -1007,741 +1007,283 @@ function _saveRecord(a,b,c)a._recordMap[c]=b end
 function getRecordByCopyId(a,b)return a._recordMap[b]end
 function clearRecordInfo(a)a._recordMap={}end
 pcall(function()local a=require"game.gamedata.CopyData"if type(a)=="table"and not a._patchedCopyDataAuditV3 then a._patchedCopyDataAuditV3=true function a.getCopyInfoDto(b,c)c=tonumber(c)or c if not c then return nil end b._copyList=b._copyList or{}if not b._copyList[c]then local d=a.CopyInfoDto or _RS"copy.CopyInfoDto"local e=d:new()e.id=tonumber(c)local f=g.databaseManager and g.databaseManager.copyReader and g.databaseManager.copyReader:getCopyInfoById(c)local h=(f and tonumber(f.chanllengeTimesLimit)and tonumber(f.chanllengeTimesLimit)>0)and tonumber(f.chanllengeTimesLimit)or 99 e.canDefeatNum=h e.resetNum=0 e.starNum=0 b._copyList[c]=e end return b._copyList[c]end function a.getCopyCanDefeatNum(a,b)local c=a:getCopyInfoDto(b)if c then local d=tonumber(c.canDefeatNum)if(not d or d<1)and(tonumber(c.starNum)or 0)==0 then local e=g.databaseManager and g.databaseManager.copyReader and g.databaseManager.copyReader:getCopyInfoById(b)return(e and tonumber(e.chanllengeTimesLimit)and tonumber(e.chanllengeTimesLimit)>0)and tonumber(e.chanllengeTimesLimit)or 99 end return d or 0 end return 0 end function a:checkCopyChapterLevelLimit(a)a=tonumber(a)local b=a and g.databaseManager and g.databaseManager.copyChapterReader and g.databaseManager.copyChapterReader:getCopyChapterInfoById(a)if not b then return false end return(tonumber(b.level_limit)or 0)<=(tonumber(g.mainData and g.mainData.userdata and g.mainData.userdata.level)or 0)end function a:checkCopyChapterFcLimit(a)a=tonumber(a)local b=a and g.databaseManager and g.databaseManager.copyChapterReader and g.databaseManager.copyChapterReader:getCopyChapterInfoById(a)if not b or b.fc_require==nil or b.fc_require==0 then return false end return(tonumber(b.fc_require)or 0)<=(tonumber(g.mainData and g.mainData.userdata and g.mainData.userdata.fight_force_max)or 0)end function a.checkCopyChapterHasOpen(a,b)b=tonumber(b)if not b then return false end local c=g.databaseManager and g.databaseManager.copyChapterReader and g.databaseManager.copyChapterReader:getCopyChapterInfoById(b)if not c then return false end if c.requireChapters and#c.requireChapters>0 then for d,e in ipairs(c.requireChapters)do if not a:checkCopyChapterIsFinished(e)then return false end end end if not a.normalChapterList and not a.eliteChapterList then return true end if(a.normalChapterList and a.normalChapterList[b])or(a.eliteChapterList and a.eliteChapterList[b])then return a:checkCopyChapterLevelLimit(b)or a:checkCopyChapterFcLimit(b)else return false end end function a.openChapter(a,b)if b==nil then return end b=tonumber(b)local c=g.databaseManager and g.databaseManager.copyChapterReader and g.databaseManager.copyChapterReader:getCopyChapterInfoById(b)if not c then return end if c.requireChapters and#c.requireChapters>0 then for d,e in ipairs(c.requireChapters)do if not a:checkCopyChapterIsFinished(e)then return end end end local f=a:_getOrCreateChapterInfo(b)local h=tonumber(c.copyIds and c.copyIds[1])if h and not f.copyIdMap[h]then local i=a:getCopyInfoDto(h)table.insert(f.copyIds,i.id)f.copyIdMap[i.id]=true end end function a.getPassCopyNum(a)local b=0 if not a.normalChapterList then return 0 end for c,d in pairs(a.normalChapterList)do if a:checkCopyChapterIsFinished(c)then b=b+1 end end return b end function a.rebuildChapterCopyIds(a,b)b=tonumber(b)if not b then return nil end local c=a:getChapterInfoDtoById(b)if not c then return nil end local d=g.databaseManager and g.databaseManager.copyChapterReader and g.databaseManager.copyChapterReader:getCopyChapterInfoById(b)if not d or not d.copyIds then return c.copyIds end local e=false for f,h in ipairs(d.copyIds)do local i=a:getCopyInfoDto(tonumber(h))if i and(tonumber(i.starNum)or 0)>0 then e=true break end end if not c._hasServerChapterInfo and not e then return c.copyIds end local j={}local k={}local l=0 local m=0 local n=false for o,p in ipairs(d.copyIds)do local q=tonumber(p)local r=a:getCopyInfoDto(q)local s=(r and tonumber(r.starNum))or 0 if s>0 then l=l+s m=m+1 if not k[q]then table.insert(j,q)k[q]=true end elseif not n then n=true if not k[q]then table.insert(j,q)k[q]=true end if(tonumber(r.canDefeatNum)or 0)<1 then local t=g.databaseManager and g.databaseManager.copyReader and g.databaseManager.copyReader:getCopyInfoById(q)r.canDefeatNum=(t and tonumber(t.chanllengeTimesLimit)and tonumber(t.chanllengeTimesLimit)>0)and tonumber(t.chanllengeTimesLimit)or 99 end end end c.copyIds=j c.copyIdMap=k c.starNum=l c.passStronghNum=m if m>=#d.copyIds and#d.copyIds>0 then local u=tonumber(d.copyIds[#d.copyIds])local v=g.databaseManager and g.databaseManager.copyReader and g.databaseManager.copyReader:getCopyInfoById(u)if v and a._checkOpenNextChapter then a:_checkOpenNextChapter(v)end end return c.copyIds end end end) end)
-_R("game/modules/copy/copyPanel/CopyPanel",function(...) module(...,_SU"BasePanel",_PS)
-CopyConsts=_RM"copy.CopyConsts"
-PriceDataInfoItem=_RM"copy.common.PriceDataInfoItem"
-enDialogProxy=_RM("dialog.EnDialogProxy"):ins()
-CopyRoadSprite=_RM"copy.copyPanel.CopyRoadSprite"
-CopyPointBoxesSprite=_RM"copy.copyPanel.CopyPointBoxesSprite"
-CopyBgSprite=_RM"copy.copyPanel.CopyBgSprite"
-CopyStarInfo=_RM"copy.copyPanel.CopyStarInfo"
-copyProxy=_RM("copy.CopyProxy"):ins()
-RanklistConst=_RC"RanklistConst"
-CopyNote=_RC"CopyNote"
-UIEffectUtil=_RU"UIEffectUtil"
-FormationUtil=_RM"heroFormation.FormationUtil"
-CopyPanelBtnAdapter=_RM"copy.copyPanel.CopyPanelBtnAdapter"
-copyInfoDataController=_RM("copy.copyPanel.CopyInfoDataController"):ins()
-PageNavigator=_RU"PageNavigatorUI"
-TabButtonList=_RU"TabButtonList"
-BarrageProxy=_RM"barrage.BarrageProxy"
-ResourcesFreeCombineUI=_RM"uiModule.ResourcesFreeCombineUI"
-baoxiangTX_A="common/baoxiangTX_A"
-baoxiangTX="common/baoxiangTX"
-baoxiangTX_A_1="common/baoxiangTX_A_1"
-baoxiangTX_A_2="common/baoxiangTX_A_2"
-LabelTyperDecorate=_RU"LabelTyperDecorate"
-_panel=nil
-_road=nil
-_copyChapterDto=nil
-_priceInfoItem=nil
-_starInfo=nil
-_normalBtnMask=nil
-_eliteBtnMask=nil
-_bg=nil
-_motionContainer=nil
-_pageNavigator=nil
-_chapters=nil
-_backBtnCb=nil
-function ctor(a,b,c)
-g.assetManager:addSpriteFrameByName("UI_cuplicate")
-super.ctor(a,b)
-a._openCopyId=nil
-if c then
-a._openCopyId=c.copyId
-a._backBtnCb=c.backBtnCb
-end
-a._tb=c
-a._panel=nil
-a._road=nil
-a._priceInfoItem=nil
-a._starInfo=nil
-a._bg=nil
-a._motionContainer=nil
-a._pageNavigator=nil
-a._chapters=nil
-a._barrageProxy=BarrageProxy:ins()
-regNotification(CopyNote.COPY_LOCK_ROAD_MOVE,a._lockRoadMove,a)
-regNotification(CopyNote.COPY_UNLOCK_ROAD_MOVE,a._unlockRoadMove,a)
-end
-_B(_M,"addNoter",3480,"removeNoter",2823)
-function _groupOpenInfoTb(a,b)
-local c=nil
-if not b then
-c=a:groupDefaultCopyArgs()
-elseif not b.copyChapterId then
-if b.copyId then
-local d=g.databaseManager.copyReader:getCopyInfoById(b.copyId)
-if g.mainData.copyData:checkCopyHasOpen(b.copyId)then
-c={copyChapterId=d.chapterId,copyId=b.copyId}
-else
-local e=g.databaseManager.copyChapterReader:getCopyChapterInfoById(d.chapterId)
-c=a:groupDefaultCopyArgs(e.copyType)
-end
-else
-c=a:groupDefaultCopyArgs()
-end
-else
-if g.mainData.copyData:checkCopyChapterHasOpen(b.copyChapterId)then
-c=b
-else
-local f=g.databaseManager.copyChapterReader:getCopyChapterInfoById(b.copyChapterId)
-c=a:groupDefaultCopyArgs(f.copyType)
-end
-end
-return c
-end
-function _lockRoadMove(a,b)
-if b.data then
-b=b.data
-if b.isPointBox then
-if b.copyId then
-local c=g.databaseManager.copyReader:getCopyInfoById(b.copyId)
-local d=100
-if c.pos[1]+200<g.config.visibleSize.width then d=0
-else d=(c.pos[1]+200)/a._motionContainer:getInnerContainerSize().width*100
-end
-if d>100 then d=100 end
-a._motionContainer:jumpToPercentHorizontal(d)
-d=100
-if c.pos[2]+a._bgHeightGap+300<g.config.visibleSize.height then d=0
-else d=(c.pos[2]+a._bgHeightGap+300)/a._motionContainer:getInnerContainerSize().height*100
-end
-if d>100 then d=100 end
-a._motionContainer:jumpToPercentVertical(100-d)
-end
-end
-end
-a._isLockRoad=true
-a._motionContainer:setTouchMovedEnabled(false)
-end
-function _unlockRoadMove(a)a._isLockRoad=false a._motionContainer:setTouchMovedEnabled(true)end
-function groupDefaultCopyArgs(a,b)
-b=b or a.CopyConsts.COPY_TYPE_1
-if b==a.CopyConsts.COPY_TYPE_2 then
-if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_21,false)then
-b=a.CopyConsts.COPY_TYPE_1
-end
-end
-local c=a.copyProxy:getChapterIds(b,false)
-local d=a.copyProxy:getCopyIDs(c[#c])
-return{copyChapterId=c[#c],copyId=d[#d]}
-end
-function _resetBtnStatus(a)
-if a._panelBtnAdapter then
-a._panelBtnAdapter:refreshBtnStaus(a._copyChapterDto)
-end
-end
-function _initLayout(a)
-a._dataIsReady=true
-a._panel=g.baseJsonUI:new("UI_cuplicate_main")
-a:addWidget(a._panel)
-a._panel:addEvent(a:createTabEvent())
-a._panel:addTouchBeginSoundMap(a:_createTabSound())
-a._panelBtnAdapter=CopyPanelBtnAdapter:new()
-a._panelBtnAdapter:regLayout(a._panel)
-a._backBtn=a._panel:getUIByName("Button_back")
-a._systemNameImg=a._panel:getUIByName("Image_systemName")
-a._bgPanel=a._panel:getUIByName("Panel_bg")
-a._motionContainer=a._panel:getUIByName("ScrollView_4")
-a._nameLbl=a._panel:getUIByName("Label_name")
-a._formationTipImg=a._panel:getUIByName("Image_tag")
-a._formationTipImg:setScaleX(1)
-a._formationTipImg:setScaleY(1)
-local b=CCScaleBy:create(1.1,1.05,1.05)
-local c=b:reverse()
-a._formationTipImg:stopAllActions()
-a._formationTipImg:runAction(CCRepeatForever:create(CCSequence:createWithTwoActions(b,c)))
-a._formationTipLbl=a._panel:getUIByName("Label_tag")
-a:_initRedPoint()
-a.btn_formation=a._panel:getUIByName("Button_formation")
-g.util.addLabelStroke(a._formationTipLbl,ccc3(00,00,00))
-g.assetManager:loadRes(baoxiangTX_A)
-g.assetManager:loadRes(baoxiangTX)
-g.assetManager:loadRes(baoxiangTX_A_1)
-g.assetManager:loadRes(baoxiangTX_A_2)
-a._bgSprite=CopyBgSprite:new()
-a._bgPanel:addChild(a._bgSprite)
-a._road=CopyRoadSprite:new()
-a._road:setPositionY(-g.config.fixSize.height/2)
-a._bgPanel:addChild(a._road)
-a._boxes=CopyPointBoxesSprite:new()
-a._boxes:setPositionY(-g.config.fixSize.height/2)
-a._bgPanel:addChild(a._boxes)
-a:_initStarInfo()
-a:_jump2DesCopy()
-regNotification(g.noteConst.OPENSWITCH_OPEN_NOTE,a._openSwitchHandler,a)
-a:_checkFormationStatus()
-a:panelReady()
-a:addNoter()
-a.button_next=a._panel:getUIByName("Button_next")
-a.button_last=a._panel:getUIByName("Button_last")
-a.button_next_x=a.button_next:getPositionX()
-a.button_last_x=a.button_last:getPositionX()
-a:updateButtonNext()
-a:updateButtonLast()
-end
-function updateButtonNext(a)
-a.button_next=a._panel:getUIByName("Button_next")
-a.button_next:stopAllActions()
-a.button_next:setPositionX(a.button_next_x)
-local b=g.databaseManager.copyChapterReader:getCopyChapterInfoById(copyProxy.curCopyChapterId)
-local c=true
-if g.guideManager:getMainGuideRunningState()and g.guideManager:getOnceGuideRunningState()then
-c=false
-end
-if(b.nextChapterId and g.mainData.copyData:checkCopyChapterHasOpen(b.nextChapterId)and c)then
-a.button_next:setVisible(true)
-g.uiEffectUtil:playFloat(a.button_next,ccp(-10,0),ccp(10,0),0.5)
-else
-a.button_next:setVisible(false)
-end
-end
-function updateButtonLast(a)
-a.button_last=a._panel:getUIByName("Button_last")
-a.button_last:stopAllActions()
-a.button_last:setPositionX(a.button_last_x)
-local b=g.databaseManager.copyChapterReader:getCopyChapterInfoById(copyProxy.curCopyChapterId)
-local c=true
-if g.guideManager:getMainGuideRunningState()and g.guideManager:getOnceGuideRunningState()then
-c=false
-end
-if(b.preChapterId and g.mainData.copyData:checkCopyChapterHasOpen(b.preChapterId)and c)then
-a.button_last:setVisible(true)
-g.uiEffectUtil:playFloat(a.button_last,ccp(-10,0),ccp(10,0),0.5)
-else
-a.button_last:setVisible(false)
-end
-end
-_B(_M,"_refreshRedPoint",3521,"_checkFormationStatus",7313)
-function _initRedPoint(a)
-a._redPointFormation=a:_creatRedPoint(a._panel:getUIByName("Button_formation"))
-end
-_B(_M,"_creatRedPoint",5972)
-function _jump2DesCopy(a)
-if a._tb and a._tb.copyChapterId then
-local b=g.databaseManager.copyChapterReader:getCopyChapterInfoById(a._tb.copyChapterId)
-if b.copyType==a.CopyConsts.COPY_TYPE_2 then
-a:_eliteBtnHandler()
-else
-a:_nomalBtnHandler()
-end
-else
-a:_nomalBtnHandler()
-end
-a._tb=nil
-a._openCopyId=nil
-end
-function _resetRedPoint(a,b)
-local c=a._copyChapterDto
-local d=c.preChapterId
-local e=false
-while true do
-if d then
-c=g.databaseManager.copyChapterReader:getCopyChapterInfoById(d)
-if g.mainData.copyData:checkCopyChapterHasNotGetBoxReward(d)then
-e=true
-break
-end
-d=c.preChapterId
-else
-break
-end
-end
-a._leftRedPoint:setVisible(e)
-c=a._copyChapterDto
-d=c.nextChapterId
-e=false
-while true do
-if d then
-if a.copyProxy:checkHasOpenedByChapterId(d)then
-c=g.databaseManager.copyChapterReader:getCopyChapterInfoById(d)
-if g.mainData.copyData:checkCopyChapterHasNotGetBoxReward(d)then
-e=true
-break
-end
-d=c.nextChapterId
-else
-break
-end
-else
-break
-end
-end
-a._rightRedPoint:setVisible(e)
-end
-function _openSwitchHandler(a)
-if a._isHide then return end
-a:_refreshData(copyProxy.curCopyChapterId)
-end
-function _initResourcesUI(a)
-a._resourcesUI=a.ResourcesFreeCombineUI:new()
-a:addChild(a._resourcesUI)
-a._resourcesUI:regInfo({g.priceTypeConst.HERO_SOUL,g.priceTypeConst.TOWER_COIN,g.priceTypeConst.PRESTIGE,g.priceTypeConst.GUILD_CONTRIBUTION})
-end
-function _pageChangeHandle(a,b)
-local c=a._chapters[b]
-local function d()
-a:_refreshData(c)
-local b,d=a:_getRoadJumpPercent()
-a:_jumpToPercentBothDirection(b,d)
-end
-a.copyInfoDataController:checkChapterDataReady(c,d)
-end
-function _initStarInfo(a)a._starInfo=a.CopyStarInfo:new()a._starInfo:regInfo(a._panel)end
-function _refreshData(a,b)
-copyProxy.curCopyChapterId=b
-a._copyChapterDto=g.databaseManager.copyChapterReader:getCopyChapterInfoById(copyProxy.curCopyChapterId)
-g.bindableDataChecker:checkDataAvialable(function()a:_resetBtnStatus()end,{g.mainData.rebelData,g.mainData.shopWorldBossData,g.mainData.fiendData})
-local c=""
-if a._copyChapterDto.copyType==CopyConsts.COPY_TYPE_2 then
-c=string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_title_jingyingfuben")
-else
-c=string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_title_putongfuben")
-end
-a._systemNameImg:loadTexture(c)
-local d=a._copyChapterDto.background_pic or"sceneBg1.jpg"
-a._nameLbl:setText(a._copyChapterDto.name)
-local e=a._copyChapterDto.id
-a._bgSprite:resetData(e)
-a._bgHeightGap=a._bgSprite:getHeight()-768
-a._road:setBgHeightGap(a._bgHeightGap)
-a._road:refreshData(e)
-a._road:showLinkGuideHand(a._openCopyId)
-a._boxes:setBgHeightGap(a._bgHeightGap)
-a._boxes:resetData(e)
-a._starInfo:resetData(a._copyChapterDto)
-a:_checkFormationStatus()
-local f=a._road:getMaxSize()
-local h=a._boxes:getMaxSize()
-local i=copyProxy:getCopyIDs(e)
-local j=a._copyChapterDto.copyIds
-if#i==#j then
-a._motionContainer:setInnerContainerSize(CCSize(a._bgSprite:getWidth(),a._bgSprite:getHeight()))
-else
-local k=a:_caleMaxNum(f[1]+250,h[1]+250,g.config.visibleSize.width)
-if k>a._bgSprite:getWidth()then k=a._bgSprite:getWidth()end
-local l=a:_caleMaxNum(f[2]+400,h[2]+400,g.config.visibleSize.height)
-if l>a._bgSprite:getHeight()then l=a._bgSprite:getHeight()end
-a._motionContainer:setInnerContainerSize(CCSize(k,l))
-end
-a._starInfo:regGuide()
-if g.guideManager:checkIsGuide()and e==1002 then
-local m=copyProxy:getChapterGotRewards(1001)
-if m:getBitValueByIndex(1)~=1 then
-return
-end
-end
-if e~=1001 then
-if(not copyProxy:checkHasOpenedByChapterId(e))then
-local function n()
-copyProxy:saveOpenedCopyChapter(e)
-a._road:reloadSceneArmature()
-if a._copyChapterDto.firstDialogId then
-enDialogProxy:showDialog(a._copyChapterDto.firstDialogId)
-end
-end
-local function o()
-if#a._copyChapterDto.transferEffects>1 then
-g.moduleManager.open(g.panelNameConst.copyChangeSceneEffectPanel,{effects=a._copyChapterDto.transferEffects,backCb=n,soundEffects={701}})
-else
-n()
-end
-end
-local function p()
-if a._copyChapterDto.hasTransferEffect==1 then
-if a._copyChapterDto.transferDialogId then
-enDialogProxy:showDialog(a._copyChapterDto.transferDialogId,o)
-else
-o()
-end
-else
-n()
-end
-end
-if a._copyChapterDto.copyType==CopyConsts.COPY_TYPE_1 then
-g.moduleManager.open(g.panelNameConst.copyChapterFirstInPanel,{id=e,backCb=p})
-else
-p()
-end
-elseif copyProxy:checkIsFirstInNormalCopy(e)then
-local function q()
-copyProxy:changeIsFirstInNormalCopy()
-end
-if a._copyChapterDto.copyType==CopyConsts.COPY_TYPE_1 then
-g.moduleManager.open(g.panelNameConst.copyChapterFirstInPanel,{id=e,backCb=q})
-end
-end
-end
-a:_playBgMusic()
-a:_playBgEffectSound()
-end
-_B(_M,"_playBgEffectSound",4244,"_pauseEffect",1477,"_playBgMusic",157,"getBgMusicId",1582,"_caleMaxNum",4737)
-function _initPriceInfo(a)
-a._priceInfoItem=a.PriceDataInfoItem:new()
-a._priceInfoItem:regUI(a._panel:getUIByName("Label_strength"),a._panel:getUIByName("Label_silver"),a._panel:getUIByName("Label_gold"),a._panel:getUIByName("Label_bGold"))
-end
-function showCopyInfo(a)g.moduleManager.open(g.panelNameConst.copyInfo)end
-function createTabEvent(a)
-local b={}
-b["Button_back"]=function(...)a:_backBtnHandler()end
-b["Button_formation"]=function(...)a:_formationBtnHandler()g.guideManager:nextStep(a.guideDto)end
-b["Button_rank"]=function(...)a:_rankBtnHandler()end
-b["Image_bossBg"]=function(...)a:_bossBtnHandler()end
-b["Image_jiaofeiBg"]=function(...)a:_discoverBtnHandler()end
-b["Image_panjunBg"]=function(...)a:_rebelBtnHandler()end
-b["Button_chat"]=function(...)a:_chatBtnHandler()end
-b["Button_danmu"]=function()g.moduleManager.open(g.panelNameConst.barragePanel)end
-b["Button_next"]=function()a:onButtonNext()end
-b["Button_last"]=function()a:onButtonLast()end
-return b
-end
-function _createTabSound(a)
-local b={}
-b["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK
-b["Button_formation"]=g.soundConst.SOUND_TX_UI_BUZHEN
-b["Button_rank"]=g.soundConst.SOUND_UI_PAIHANGBANG
-b["Image_bossBg"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Image_jiaofeiBg"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Image_panjunBg"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_chat"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_danmu"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_next"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_last"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-return b
-end
-function onButtonLast(a)
-local b=g.databaseManager.copyChapterReader:getCopyChapterInfoById(a.copyProxy.curCopyChapterId)
-if(b.preChapterId)then
-if not g.mainData.copyData:checkCopyChapterHasOpen(b.preChapterId)then
-return
-end
-g.moduleManager.open(g.panelNameConst.copyPanel,{copyChapterId=b.preChapterId})
-end
-end
-function onButtonNext(a)
-local b=g.databaseManager.copyChapterReader:getCopyChapterInfoById(a.copyProxy.curCopyChapterId)
-if(b.nextChapterId)then
-if not g.mainData.copyData:checkCopyChapterHasOpen(b.nextChapterId)then
-return
-end
-g.moduleManager.open(g.panelNameConst.copyPanel,{copyChapterId=b.nextChapterId})
-end
-end
-_B(_M,"_chatBtnHandler",1126)
-function _rebelBtnHandler(a)
-a:_pauseEffect()
-local b=g.mainData.rebelData:getSelfRebelInfo()
-if b.htid then
-g.moduleManager.open(g.sceneNameConst.rebelScene,nil,true)
-else
-g.alertSuspend:showAlert(lang("shen_58"))
-if a._panjunBgImg then a._panjunBgImg:setVisible(false)end
-if a._positionJumpIcon then a:_positionJumpIcon()end
-end
-end
-function _discoverBtnHandler(a)
-a:_pauseEffect()
-g.moduleManager.open(g.sceneNameConst.discoverScene,nil,true)
-end
-function _backBtnHandler(a)
-if a._backBtnCb then
-a._backBtnCb()
-end
-if g.moduleManager:checkHasOpenPanel(g.panelNameConst.copySelectPanel)==true then
-Logger.showInfo("self._guideDtoback--%s",a.guideDto)
-g.guideManager:nextStep(a.guideDto)
-else
-g.guideManager:jump(a.guideDto)
-end
-sendNotification(CopyNote.COPY_PANEL_CLOSE)
-a:close()
-end
-function _bossBtnHandler(a)a:_pauseEffect()g.moduleManager.open(g.panelNameConst.fiendPanel)end
-function _rankBtnHandler(a)
-g.moduleManager.open(g.panelNameConst.ranklistPanel,{g.ranklistConst.NORMAL,RanklistConst.COPY})
-end
-_B(_M,"_formationBtnHandler",1728)
-function _nomalBtnHandler(a)
-a._copyType=a.CopyConsts.COPY_TYPE_1
-a._chapters=a.copyProxy:getChapterIds(a._copyType,false)
-local b=a:_getTargetPage()
-a:_refreshData(a._chapters[b])
-local c,d=a:_getRoadJumpPercent()
-a:_jumpToPercentBothDirection(c,d)
-end
-function _eliteBtnHandler(a)
-if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_21,true)then
-return
-end
-a._copyType=a.CopyConsts.COPY_TYPE_2
-a.copyProxy:checkDataAvialable(function(...)
-a._chapters=a.copyProxy:getChapterIds(a._copyType,false)
-local b=a:_getTargetPage()
-local function c()
-a:_refreshData(a._chapters[b])
-local c,d=a:_getRoadJumpPercent()
-a:_jumpToPercentBothDirection(c,d)
-end
-a.copyInfoDataController:checkChapterDataReady(a._chapters[b],c)
-end)
-end
-_B(_M,"_jumpToPercentBothDirection",2046,"_getMotionContainerX",1218)
-function _getRoadJumpPercent(a)
-local function b(b)
-local c,d=0,0
-if b.pos[1]+200<g.config.visibleSize.width then
-c=0
-else
-c=(b.pos[1]+200)/a._motionContainer:getInnerContainerSize().width*100
-if c>100 then c=100 end
-end
-if b.pos[2]+a._bgHeightGap+300<g.config.visibleSize.height then
-d=0
-else
-d=(b.pos[2]+a._bgHeightGap-200)/(a._motionContainer:getInnerContainerSize().height-640)*100
-if d>100 then d=100 end
-end
-d=100-d
-return c,d
-end
-local c,d=0,0
-if a._tb and(not a._tb.copyId)then
-local e=a.copyProxy:getCopyIDs(a._tb.copyChapterId)
-if e and(#e>0)then
-a._tb.copyId=e[#e]
-end
-end
-if a._tb and a._tb.copyId then
-local f=g.databaseManager.copyReader:getCopyInfoById(a._tb.copyId)
-if f.chapterId==a._tb.copyChapterId then
-return b(f)
-end
-else
-local h=a.copyProxy:getCopyIDs(a._copyChapterDto.id)
-if h and(#h>0)then
-local i=h[#h]
-local j=g.databaseManager.copyReader:getCopyInfoById(i)
-return b(j)
-end
-end
-local k=a._road:getMaxSize()[1]+200
-if k<g.config.visibleSize.width then k=0 end
-c=k/a._motionContainer:getInnerContainerSize().width*100
-k=a._road:getMaxSize()[2]+300
-if k<g.config.visibleSize.height then k=0 end
-d=k/a._motionContainer:getInnerContainerSize().height*100
-d=100-d
-return c,d
-end
-function _getTargetPage(a)
-if a.copyProxy.curCopyChapterId then
-local b=a.copyProxy.curCopyChapterId
-for c,d in ipairs(a._chapters)do
-if d==b then
-return c
-end
-end
-end
-return#a._chapters
-end
-function clear(a)
-if not g.moduleManager:checkHasOpenPanel(g.panelNameConst.copySelectPanel)then
-a:_leaveBarrageRoom()
-end
-a._dataIsReady=nil
-if a._panelBtnAdapter then
-a._panelBtnAdapter:dispose()
-a._panelBtnAdapter=nil
-end
-g.assetManager:removeSpriteFrameByName("UI_cuplicate")
-a:_pauseEffect()
-if a._resourcesUI and a._resourcesUI.dispose then
-a._resourcesUI:dispose()
-end
-a._resourcesUI=nil
-g.guideManager:unregister(a)
-removeNotification(CopyNote.COPY_LOCK_ROAD_MOVE,a)
-removeNotification(CopyNote.COPY_UNLOCK_ROAD_MOVE,a)
-a:removeNoter()
-a._copyType=nil
-if a._bgSprite~=nil then a._bgSprite:dispose()end
-a._bgSprite=nil
-if a._road~=nil then a._road:dispose()end
-a._road=nil
-if a._boxes~=nil then a._boxes:dispose()end
-a._boxes=nil
-if a._priceInfoItem~=nil then a._priceInfoItem:dispose()end
-a._priceInfoItem=nil
-if a._starInfo then
-a._starInfo:dispose()
-end
-a._starInfo=nil
-if a._panel:getParent()then
-a._panel:removeFromParentAndCleanup(true)
-end
-a._panel=nil
-removeNotification(g.noteConst.OPENSWITCH_OPEN_NOTE,a)
-g.assetManager:removeRes(baoxiangTX_A)
-g.assetManager:removeRes(baoxiangTX)
-g.assetManager:removeRes(baoxiangTX_A_1)
-g.assetManager:removeRes(baoxiangTX_A_2)
-super.clear(a)
-end
-function getName(a)return g.panelNameConst.copyPanel end
-function backPanel(a)
-super.backPanel(a)
-a:_enterBarrageRoom()
-a:_checkFormationStatus()
-a._isHide=false
-a._chapters=copyProxy:getChapterIds(a._copyType,false)
-a:_refreshData(copyProxy.curCopyChapterId)
-if a._road:checkHasMotionItem()then
-local b,c=a:_getRoadJumpPercent()
-a:_jumpToPercentBothDirection(b,c)
-a._road:changeHasMotionShowItem()
-end
-end
-function reOpen(a,b)
-a._tb=a:_groupOpenInfoTb(b)
-if a._tb and a._tb.copyChapterId then
-a.copyProxy.curCopyChapterId=a._tb.copyChapterId
-end
-local function c()
-a:_jump2DesCopy()
-a._tb=nil
-end
-a.copyInfoDataController:checkChapterDataReady(a._tb.copyChapterId,c)
-a:updateButtonNext()
-a:updateButtonLast()
-end
-_B(_M,"resetVisibleStatus",1041,"_enterBarrageRoom",3561,"_leaveBarrageRoom",520)
-function showFinished(a)
-local function b()
-a:_initLayout()
-if a._openCopyId and a._openCopyId==a._tb.copyId and not copyProxy:isFirstFight(a._openCopyId)then
-g.moduleManager.open(g.panelNameConst.copyInfo,{copyId=a._openCopyId})
-end
-g.guideManager:register(a)
-a:_enterBarrageRoom()
-end
-copyProxy:setMotionContainerXFunc(function()return a:_getMotionContainerX()end)
-copyProxy:checkDataAvialable(function(...)
-a._tb=a:_groupOpenInfoTb(a._tb)
-if a._tb and a._tb.copyChapterId then
-copyProxy.curCopyChapterId=a._tb.copyChapterId
-end
-copyInfoDataController:checkChapterDataReady(a._tb.copyChapterId,b,a)
-end)
-end
-function hidePanel(a)
-a._motionContainer:stopAllActions()
-a:_pauseEffect()
-super.hidePanel(a)
-a._isHide=true
-end
-function getGuideName(a)return"CopyPanel"end
-function guideProcess(a,b)
-a.guideDto=b
-Logger.showInfo("self.guideDtobackguideProcess--%s--%s",b,a.guideDto)
-local c=nil
-if b.subFlag==1 then
-c=a._backBtn
-elseif b.subFlag==2 then
-if copyProxy.curCopyChapterId==1001 then
-g.guideManager:nextStep(b)
-return
-end
-c=a._leftPageBtn
-elseif b.subFlag==3 then
-c=a._rightPageBtn
-elseif b.subFlag==4 then
-if copyProxy.curCopyChapterId==1001 then
-g.guideManager:nextStep(b)
-return
-else
-g.guideManager:jump(b)
-return
-end
-elseif b.subFlag==5 then
-a:playTheSameTime()
-return
-elseif b.subFlag==6 then
-elseif b.subFlag==7 then
-UIEffectUtil:delayDoCallback(a,1,function()
-g.guideManager:nextStep(a.guideDto)
-Logger.showInfo("guideDto.subFlag == 7--%s",a.guideDto)
-end)
-return
-elseif b.subFlag==8 then
-if a._copyChapterDto.firstDialogId then
-g.guideManager:nextStep(a.guideDto)
-else
-g.guideManager:jump(b)
-end
-return
-elseif b.subFlag==9 then
-c=a.btn_formation
-else
-return
-end
-local d,e=c:getPosition()
-local f=c:getSize()
-local h=nil
-if b.subFlag==1 then
-h=c:getParent():convertToWorldSpace(ccp(d+f.width/2,e-f.height/2))
-else
-h=c:getParent():convertToWorldSpace(ccp(d,e))
-end
-h=g.util:adapterPosition(h,false)
-if b.isLock then
-g.guideUIManager:lockScreen(h,f.width/2,f.height/2)
-if b.isBlackBg then
-g.guideUIManager:setBlack(h,f.width/2,f.height/2)
-end
-end
-g.guideUIManager:showGuideFrame(h,f.width/2,f.height/2)
-end
-function playTheSameTime(a)
-local b=TouchGroup:create()
-local c=a:createLayer1()
-a.lay_bg=CCLayerColor:create(ccc4(0,0,0,1*255),g.config.designSize.width+500,g.config.designSize.height+1500)
-a.lay_bg:setPosition(ccp(-100,-500))
-a.lay_bg:setAnchorPoint(ccp(0,0))
-a.lay_bg:setColor(ccc3(0,0,0))
-c:addNode(a.lay_bg)
-b:addWidget(c)
-g.layerManager.guideLayer:addChild(b)
-b:setTouchPriority(-9999)
-local d=a:createLable()
-d:setPosition(ccp(250,350))
-d:setAnchorPoint(ccp(0,0))
-c:addChild(d)
-local function e()
-end
-a._lbl_dingwei_des=LabelTyperDecorate:new()
-a._lbl_dingwei_des:regLabel(d,e,3)
-a._lbl_dingwei_des:setText(lang("the_same_time"))
-UIEffectUtil:delayDoCallback(c,20,function()
-g.guideManager:nextStep(a.guideDto)
-copyProxy:fightById(100101,nil,true,true)
-end)
-UIEffectUtil:delayDoCallback(c,80,function()
-c:removeFromParentAndCleanup(true)
-b:removeFromParentAndCleanup(true)
-end)
-end
-_B(_M,"createLayer1",5378)
-function createLable(a,b)
-local c=Label:create()
-c:setFontSize(40)
-c:setColor(ccc3(0xff,0xff,0xff))
-c:setAnchorPoint(CCPoint(0.5,.5))
-c:setTextHorizontalAlignment(2)
-c:setPosition(ccp(0,0))
-return c
-end
-function guideClear(a)a.guideDto=nil end end)
+_R("game/modules/copy/copyPanel/CopyPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)CopyConsts=require("game.modules.copy.CopyConsts")
+PriceDataInfoItem=require("game.modules.copy.common.PriceDataInfoItem")enDialogProxy=require("game.modules.dialog.EnDialogProxy"):ins()
+CopyRoadSprite=require("game.modules.copy.copyPanel.CopyRoadSprite")CopyPointBoxesSprite=require("game.modules.copy.copyPanel.CopyPointBoxesSprite")
+CopyBgSprite=require("game.modules.copy.copyPanel.CopyBgSprite")CopyStarInfo=require("game.modules.copy.copyPanel.CopyStarInfo")
+copyProxy=require("game.modules.copy.CopyProxy"):ins()RanklistConst=require("game.consts.RanklistConst")
+CopyNote=require("game.consts.CopyNote")UIEffectUtil=require("ui.UIEffectUtil")FormationUtil=require("game.modules.heroFormation.FormationUtil")
+CopyPanelBtnAdapter=require("game.modules.copy.copyPanel.CopyPanelBtnAdapter")copyInfoDataController=require("game.modules.copy.copyPanel.CopyInfoDataController"):ins()
+PageNavigator=require("ui.PageNavigatorUI")TabButtonList=require("ui.TabButtonList")BarrageProxy=require("game.modules.barrage.BarrageProxy")
+ResourcesFreeCombineUI=require("game.modules.uiModule.ResourcesFreeCombineUI")baoxiangTX_A="common/baoxiangTX_A"
+baoxiangTX="common/baoxiangTX"baoxiangTX_A_1="common/baoxiangTX_A_1"baoxiangTX_A_2="common/baoxiangTX_A_2"
+LabelTyperDecorate=require("ui.LabelTyperDecorate")_panel=nil _road=nil _copyChapterDto=nil
+_priceInfoItem=nil _starInfo=nil _normalBtnMask=nil _eliteBtnMask=nil _bg=nil _motionContainer=nil
+_pageNavigator=nil _chapters=nil _backBtnCb=nil
+function ctor(self,args,tb)g.assetManager:addSpriteFrameByName("UI_cuplicate")super.ctor(self,args)self._openCopyId=nil
+if tb then self._openCopyId=tb.copyId self._backBtnCb=tb.backBtnCb end self._tb=tb self._panel=nil self._road=nil
+self._priceInfoItem=nil self._starInfo=nil self._bg=nil self._motionContainer=nil self._pageNavigator=nil
+self._chapters=nil self._barrageProxy=BarrageProxy:ins()regNotification(CopyNote.COPY_LOCK_ROAD_MOVE,self._lockRoadMove,self)
+regNotification(CopyNote.COPY_UNLOCK_ROAD_MOVE,self._unlockRoadMove,self)end
+function addNoter(self)if not hasNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,self)then
+regNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,self._refreshRedPoint,self)end end
+function removeNoter(self)if hasNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,self)then
+removeNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,self)end end
+function _groupOpenInfoTb(self,tb)local temp=nil if not tb then temp=self:groupDefaultCopyArgs()elseif not tb.copyChapterId then
+if tb.copyId then local copyDto=g.databaseManager.copyReader:getCopyInfoById(tb.copyId)if g.mainData.copyData:checkCopyHasOpen(tb.copyId)then
+temp={copyChapterId=copyDto.chapterId,copyId=tb.copyId}else local chapterDto=g.databaseManager.copyChapterReader:getCopyChapterInfoById(copyDto.chapterId)
+temp=self:groupDefaultCopyArgs(chapterDto.copyType)end else temp=self:groupDefaultCopyArgs()end else if g.mainData.copyData:checkCopyChapterHasOpen(tb.copyChapterId)then
+temp=tb else local chapterDto=g.databaseManager.copyChapterReader:getCopyChapterInfoById(tb.copyChapterId)
+temp=self:groupDefaultCopyArgs(chapterDto.copyType)end end return temp end
+function _lockRoadMove(self,data)if data.data then data=data.data if data.isPointBox then if data.copyId then
+local dto=g.databaseManager.copyReader:getCopyInfoById(data.copyId)local per=100 if dto.pos[1]+200<g.config.visibleSize.width then per=0
+else per=(dto.pos[1]+200)/self._motionContainer:getInnerContainerSize().width*100 end if per>100 then per=100 end
+self._motionContainer:jumpToPercentHorizontal(per)per=100 if dto.pos[2]+self._bgHeightGap+300<g.config.visibleSize.height then per=0
+else per=(dto.pos[2]+self._bgHeightGap+300)/self._motionContainer:getInnerContainerSize().height*100 end
+if per>100 then per=100 end self._motionContainer:jumpToPercentVertical(100-per)end end end self._isLockRoad=true
+self._motionContainer:setTouchMovedEnabled(false)end
+function _unlockRoadMove(self)self._isLockRoad=false self._motionContainer:setTouchMovedEnabled(true)end
+function groupDefaultCopyArgs(self,type)type=type or self.CopyConsts.COPY_TYPE_1 if type==self.CopyConsts.COPY_TYPE_2 then
+if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_21,false)then type=self.CopyConsts.COPY_TYPE_1
+end end local temp=self.copyProxy:getChapterIds(type,false)local copys=self.copyProxy:getCopyIDs(temp[#temp])
+return{copyChapterId=temp[#temp],copyId=copys[#copys]}end
+function _resetBtnStatus(self)if self._panelBtnAdapter then self._panelBtnAdapter:refreshBtnStaus(self._copyChapterDto)
+end end function _initLayout(self)self._dataIsReady=true self._panel=g.baseJsonUI:new("UI_cuplicate_main")
+self:addWidget(self._panel)self._panel:addEvent(self:createTabEvent())self._panel:addTouchBeginSoundMap(self:_createTabSound())
+self._panelBtnAdapter=CopyPanelBtnAdapter:new()self._panelBtnAdapter:regLayout(self._panel)self._backBtn=self._panel:getUIByName("Button_back")
+self._systemNameImg=self._panel:getUIByName("Image_systemName")self._bgPanel=self._panel:getUIByName("Panel_bg")
+self._motionContainer=self._panel:getUIByName("ScrollView_4")self._nameLbl=self._panel:getUIByName("Label_name")
+self._formationTipImg=self._panel:getUIByName("Image_tag")self._formationTipImg:setScaleX(1)self._formationTipImg:setScaleY(1)
+local action=CCScaleBy:create(1.1,1.05,1.05)local actionBack=action:reverse()self._formationTipImg:stopAllActions()
+self._formationTipImg:runAction(CCRepeatForever:create(CCSequence:createWithTwoActions(action,actionBack)))
+self._formationTipLbl=self._panel:getUIByName("Label_tag")self:_initRedPoint()self.btn_formation=self._panel:getUIByName("Button_formation")
+g.util.addLabelStroke(self._formationTipLbl,ccc3(00,00,00))self:_initAutoCopyBtn()g.assetManager:loadRes(baoxiangTX_A)
+g.assetManager:loadRes(baoxiangTX)g.assetManager:loadRes(baoxiangTX_A_1)g.assetManager:loadRes(baoxiangTX_A_2)
+self._bgSprite=CopyBgSprite:new()self._bgPanel:addChild(self._bgSprite)self._road=CopyRoadSprite:new()
+self._road:setPositionY(-g.config.fixSize.height/2)self._bgPanel:addChild(self._road)self._boxes=CopyPointBoxesSprite:new()
+self._boxes:setPositionY(-g.config.fixSize.height/2)self._bgPanel:addChild(self._boxes)self:_initStarInfo()
+self:_jump2DesCopy()regNotification(g.noteConst.OPENSWITCH_OPEN_NOTE,self._openSwitchHandler,self)self:_checkFormationStatus()
+self:panelReady()self:addNoter()self.button_next=self._panel:getUIByName("Button_next")self.button_last=self._panel:getUIByName("Button_last")
+self.button_next_x=self.button_next:getPositionX()self.button_last_x=self.button_last:getPositionX()self:updateButtonNext()
+self:updateButtonLast()end function updateButtonNext(self)self.button_next=self._panel:getUIByName("Button_next")
+self.button_next:stopAllActions()self.button_next:setPositionX(self.button_next_x)local dto=g.databaseManager.copyChapterReader:getCopyChapterInfoById(copyProxy.curCopyChapterId)
+local t=true if g.guideManager:getMainGuideRunningState()and g.guideManager:getOnceGuideRunningState()then
+t=false end if(dto.nextChapterId and g.mainData.copyData:checkCopyChapterHasOpen(dto.nextChapterId)and t)then
+self.button_next:setVisible(true)g.uiEffectUtil:playFloat(self.button_next,ccp(-10,0),ccp(10,0),0.5)else
+self.button_next:setVisible(false)end end
+function updateButtonLast(self)self.button_last=self._panel:getUIByName("Button_last")self.button_last:stopAllActions()
+self.button_last:setPositionX(self.button_last_x)local dto=g.databaseManager.copyChapterReader:getCopyChapterInfoById(copyProxy.curCopyChapterId)
+local t=true if g.guideManager:getMainGuideRunningState()and g.guideManager:getOnceGuideRunningState()then
+t=false end if(dto.preChapterId and g.mainData.copyData:checkCopyChapterHasOpen(dto.preChapterId)and t)then
+self.button_last:setVisible(true)g.uiEffectUtil:playFloat(self.button_last,ccp(-10,0),ccp(10,0),0.5)else
+self.button_last:setVisible(false)end end
+function _refreshRedPoint(self,note)local data=note.data if data.key==g.menuConst.MAIN_MENU_ZHENRONG then
+self:_checkFormationStatus(data.isShow)end end
+function _checkFormationStatus(self,isShowRed)local showTag=true if FormationUtil:isFormationHaveArmToFit()then
+self._formationTipLbl:setText(lang("shen_56"))elseif g.mainData.heroFormationData:isHavePartnerToOn()or g.mainData.heroFormationData:isHavePositionToOn()then
+self._formationTipLbl:setText(lang("shen_57"))else showTag=false end self._formationTipImg:setVisible(showTag)
+if not showTag then if isShowRed==nil then local tb=g.mainRedPointManager:checkRedPointTypeById(g.menuConst.MAIN_MENU_ZHENRONG)
+isShowRed=tb.isShow or false end self._redPointFormation:setVisible(isShowRed)else self._redPointFormation:setVisible(false)
+end end function _initRedPoint(self)self._redPointFormation=self:_creatRedPoint(self._panel:getUIByName("Button_formation"))
+end function _creatRedPoint(self,btn)local image=ImageView:create()image:loadTexture(g.resPathConst.PublicSource.."icon/public_icon_redPoint.png")
+local size=btn:getSize()local pos=ccp(size.width*.5-12,size.height*.5-12)image:setPosition(pos)btn:addChild(image)
+return image end function _jump2DesCopy(self)if self._tb and self._tb.copyChapterId then local dto=g.databaseManager.copyChapterReader:getCopyChapterInfoById(self._tb.copyChapterId)
+if dto.copyType==self.CopyConsts.COPY_TYPE_2 then self:_eliteBtnHandler()else self:_nomalBtnHandler()end
+else self:_nomalBtnHandler()end self._tb=nil self._openCopyId=nil end
+function _resetRedPoint(self,page)local dto=self._copyChapterDto local id=dto.preChapterId local isShow=false
+while true do if id then dto=g.databaseManager.copyChapterReader:getCopyChapterInfoById(id)if g.mainData.copyData:checkCopyChapterHasNotGetBoxReward(id)then
+isShow=true break end id=dto.preChapterId else break end end self._leftRedPoint:setVisible(isShow)dto=self._copyChapterDto
+id=dto.nextChapterId isShow=false while true do if id then if self.copyProxy:checkHasOpenedByChapterId(id)then
+dto=g.databaseManager.copyChapterReader:getCopyChapterInfoById(id)if g.mainData.copyData:checkCopyChapterHasNotGetBoxReward(id)then
+isShow=true break end id=dto.nextChapterId else break end else break end end self._rightRedPoint:setVisible(isShow)
+end function _openSwitchHandler(self)if self._isHide then return end self:_refreshData(copyProxy.curCopyChapterId)
+end function _initResourcesUI(self)self._resourcesUI=self.ResourcesFreeCombineUI:new()self:addChild(self._resourcesUI)
+self._resourcesUI:regInfo({g.priceTypeConst.HERO_SOUL,g.priceTypeConst.TOWER_COIN,g.priceTypeConst.PRESTIGE,g.priceTypeConst.GUILD_CONTRIBUTION})
+end function _pageChangeHandle(self,page)local chapterId=self._chapters[page]local function cb()self:_refreshData(chapterId)
+local h,v=self:_getRoadJumpPercent()self:_jumpToPercentBothDirection(h,v)end self.copyInfoDataController:checkChapterDataReady(chapterId,cb)
+end function _initStarInfo(self)self._starInfo=self.CopyStarInfo:new()self._starInfo:regInfo(self._panel)
+end function _refreshData(self,chapterId)copyProxy.curCopyChapterId=chapterId self._copyChapterDto=g.databaseManager.copyChapterReader:getCopyChapterInfoById(copyProxy.curCopyChapterId)
+g.bindableDataChecker:checkDataAvialable(function()self:_resetBtnStatus()end,{g.mainData.rebelData,g.mainData.shopWorldBossData,g.mainData.fiendData})
+local systemNameUrl=""if self._copyChapterDto.copyType==CopyConsts.COPY_TYPE_2 then systemNameUrl=string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_title_jingyingfuben")
+else systemNameUrl=string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_title_putongfuben")
+end self._systemNameImg:loadTexture(systemNameUrl)local bgPic=self._copyChapterDto.background_pic or"sceneBg1.jpg"
+self._nameLbl:setText(self._copyChapterDto.name)local chapterId=self._copyChapterDto.id self._bgSprite:resetData(chapterId)
+self._bgHeightGap=self._bgSprite:getHeight()-768 self._road:setBgHeightGap(self._bgHeightGap)self._road:refreshData(chapterId)
+self._road:showLinkGuideHand(self._openCopyId)self._boxes:setBgHeightGap(self._bgHeightGap)self._boxes:resetData(chapterId)
+self._starInfo:resetData(self._copyChapterDto)self:_checkFormationStatus()self:_refreshAutoCopyBtn()self:_scheduleAutoCopy()
+local maxSize=self._road:getMaxSize()local maxSize2=self._boxes:getMaxSize()local tb1=copyProxy:getCopyIDs(chapterId)
+local tb2=self._copyChapterDto.copyIds if#tb1==#tb2 then self._motionContainer:setInnerContainerSize(CCSize(self._bgSprite:getWidth(),self._bgSprite:getHeight()))
+else local maxX=self:_caleMaxNum(maxSize[1]+250,maxSize2[1]+250,g.config.visibleSize.width)if maxX>self._bgSprite:getWidth()then maxX=self._bgSprite:getWidth()end
+local maxY=self:_caleMaxNum(maxSize[2]+400,maxSize2[2]+400,g.config.visibleSize.height)if maxY>self._bgSprite:getHeight()then maxY=self._bgSprite:getHeight()end
+self._motionContainer:setInnerContainerSize(CCSize(maxX,maxY))end self._starInfo:regGuide()if g.guideManager:checkIsGuide()and chapterId==1002 then
+local bitArray=copyProxy:getChapterGotRewards(1001)if bitArray:getBitValueByIndex(1)~=1 then return end
+end if chapterId~=1001 then if(not copyProxy:checkHasOpenedByChapterId(chapterId))then local function openChapterPanelCb()
+copyProxy:saveOpenedCopyChapter(chapterId)self._road:reloadSceneArmature()if self._copyChapterDto.firstDialogId then
+enDialogProxy:showDialog(self._copyChapterDto.firstDialogId)end end local function playTransferEffect()if#self._copyChapterDto.transferEffects>1 then
+g.moduleManager.open(g.panelNameConst.copyChangeSceneEffectPanel,{effects=self._copyChapterDto.transferEffects,backCb=openChapterPanelCb,soundEffects={701}})
+else openChapterPanelCb()end end local function beforeTransferEffect()if self._copyChapterDto.hasTransferEffect==1 then
+if self._copyChapterDto.transferDialogId then enDialogProxy:showDialog(self._copyChapterDto.transferDialogId,playTransferEffect)
+else playTransferEffect()end else openChapterPanelCb()end end if self._copyChapterDto.copyType==CopyConsts.COPY_TYPE_1 then
+g.moduleManager.open(g.panelNameConst.copyChapterFirstInPanel,{id=chapterId,backCb=beforeTransferEffect})
+else beforeTransferEffect()end elseif copyProxy:checkIsFirstInNormalCopy(chapterId)then local function openChapterPanelCb1()
+copyProxy:changeIsFirstInNormalCopy()end if self._copyChapterDto.copyType==CopyConsts.COPY_TYPE_1 then g.moduleManager.open(g.panelNameConst.copyChapterFirstInPanel,{id=chapterId,backCb=openChapterPanelCb1})
+end end end self:_playBgMusic()self:_playBgEffectSound()end
+function _playBgEffectSound(self)self:_pauseEffect()if not self._copyChapterDto then return nil end local sound=self._copyChapterDto.background_EffectSound
+if sound then self._effectSoundId=AudioEngine.playEffectByID(sound)end end
+function _pauseEffect(self)if self._effectSoundId then AudioEngine.stopEffect(self._effectSoundId)end end
+function _playBgMusic(self)self:playBgMusic()end
+function getBgMusicId(self)if not self._copyChapterDto then return nil end return self._copyChapterDto.background_music
+end function _caleMaxNum(self,...)local tb={...}local max=tb[1]for i=2,#tb do if tb[i]>max then max=tb[i]
+end end return max end function _initPriceInfo(self)self._priceInfoItem=self.PriceDataInfoItem:new()self._priceInfoItem:regUI(self._panel:getUIByName("Label_strength"),self._panel:getUIByName("Label_silver"),self._panel:getUIByName("Label_gold"),self._panel:getUIByName("Label_bGold"))
+end function showCopyInfo(self)g.moduleManager.open(g.panelNameConst.copyInfo)end
+function createTabEvent(self)local tab={}tab["Button_back"]=function(...)self:_backBtnHandler()end tab["Button_formation"]=function(...)self:_formationBtnHandler()g.guideManager:nextStep(self.guideDto)end
+tab["Button_rank"]=function(...)self:_rankBtnHandler()end tab["Image_bossBg"]=function(...)self:_bossBtnHandler()end
+tab["Image_jiaofeiBg"]=function(...)self:_discoverBtnHandler()end tab["Image_panjunBg"]=function(...)self:_rebelBtnHandler()end
+tab["Button_chat"]=function(...)self:_chatBtnHandler()end tab["Button_danmu"]=function()g.moduleManager.open(g.panelNameConst.barragePanel)end
+tab["Button_next"]=function()self:onButtonNext()end tab["Button_last"]=function()self:onButtonLast()end
+return tab end function _createTabSound(self)local tab={}tab["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK
+tab["Button_formation"]=g.soundConst.SOUND_TX_UI_BUZHEN tab["Button_rank"]=g.soundConst.SOUND_UI_PAIHANGBANG
+tab["Image_bossBg"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Image_jiaofeiBg"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Image_panjunBg"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_chat"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_danmu"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_next"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_last"]=g.soundConst.SOUND_UI_NORMAL_CLICK return tab end
+function onButtonLast(self)local dto=g.databaseManager.copyChapterReader:getCopyChapterInfoById(self.copyProxy.curCopyChapterId)
+if(dto.preChapterId)then if not g.mainData.copyData:checkCopyChapterHasOpen(dto.preChapterId)then return
+end g.moduleManager.open(g.panelNameConst.copyPanel,{copyChapterId=dto.preChapterId})end end
+function onButtonNext(self)local dto=g.databaseManager.copyChapterReader:getCopyChapterInfoById(self.copyProxy.curCopyChapterId)
+if(dto.nextChapterId)then if not g.mainData.copyData:checkCopyChapterHasOpen(dto.nextChapterId)then
+return end g.moduleManager.open(g.panelNameConst.copyPanel,{copyChapterId=dto.nextChapterId})end end
+function _chatBtnHandler(self)g.moduleManager.open(g.panelNameConst.chatPanel)end
+function _rebelBtnHandler(self)self:_pauseEffect()local rebelData=g.mainData.rebelData:getSelfRebelInfo()
+if rebelData.htid then g.moduleManager.open(g.sceneNameConst.rebelScene,nil,true)else g.alertSuspend:showAlert(lang("shen_58"))
+if self._panjunBgImg then self._panjunBgImg:setVisible(false)end if self._positionJumpIcon then self:_positionJumpIcon()end
+end end function _discoverBtnHandler(self)self:_pauseEffect()g.moduleManager.open(g.sceneNameConst.discoverScene,nil,true)
+end function _backBtnHandler(self)if self._backBtnCb then self._backBtnCb()end if g.moduleManager:checkHasOpenPanel(g.panelNameConst.copySelectPanel)==true then
+Logger.showInfo("self._guideDtoback--%s",self.guideDto)g.guideManager:nextStep(self.guideDto)else g.guideManager:jump(self.guideDto)
+end sendNotification(CopyNote.COPY_PANEL_CLOSE)self:close()end
+function _bossBtnHandler(self)self:_pauseEffect()g.moduleManager.open(g.panelNameConst.fiendPanel)end
+function _rankBtnHandler(self)g.moduleManager.open(g.panelNameConst.ranklistPanel,{g.ranklistConst.NORMAL,RanklistConst.COPY})
+end function _formationBtnHandler(self)g.moduleManager.open(g.sceneNameConst.formationScene,nil,true)end
+function _nomalBtnHandler(self)self._copyType=self.CopyConsts.COPY_TYPE_1 self._chapters=self.copyProxy:getChapterIds(self._copyType,false)
+local page=self:_getTargetPage()self:_refreshData(self._chapters[page])local h,v=self:_getRoadJumpPercent()
+self:_jumpToPercentBothDirection(h,v)end
+function _eliteBtnHandler(self)if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_21,true)then
+return end self._copyType=self.CopyConsts.COPY_TYPE_2 self.copyProxy:checkDataAvialable(function(...)self._chapters=self.copyProxy:getChapterIds(self._copyType,false)
+local page=self:_getTargetPage()local function refreshEliteLayout()self:_refreshData(self._chapters[page])
+local h,v=self:_getRoadJumpPercent()self:_jumpToPercentBothDirection(h,v)end self.copyInfoDataController:checkChapterDataReady(self._chapters[page],refreshEliteLayout)
+end)end function _jumpToPercentBothDirection(self,h,v)self._motionContainer:jumpToPercentBothDirection(ccp(h,v))
+end function _getMotionContainerX(self)return self._motionContainer:getInnerContainer():getPositionX()end
+function _getRoadJumpPercent(self)local function calePercent(dto)local h,v=0,0 if dto.pos[1]+200<g.config.visibleSize.width then
+h=0 else h=(dto.pos[1]+200)/self._motionContainer:getInnerContainerSize().width*100 if h>100 then h=100 end
+end if dto.pos[2]+self._bgHeightGap+300<g.config.visibleSize.height then v=0 else v=(dto.pos[2]+self._bgHeightGap-200)/(self._motionContainer:getInnerContainerSize().height-640)*100
+if v>100 then v=100 end end v=100-v return h,v end local h,v=0,0 if self._tb and(not self._tb.copyId)then
+local ids=self.copyProxy:getCopyIDs(self._tb.copyChapterId)if ids and(#ids>0)then self._tb.copyId=ids[#ids]
+end end if self._tb and self._tb.copyId then local dto=g.databaseManager.copyReader:getCopyInfoById(self._tb.copyId)
+if dto.chapterId==self._tb.copyChapterId then return calePercent(dto)end else local ids=self.copyProxy:getCopyIDs(self._copyChapterDto.id)
+if ids and(#ids>0)then local copyId=ids[#ids]local dto=g.databaseManager.copyReader:getCopyInfoById(copyId)
+return calePercent(dto)end end local min=self._road:getMaxSize()[1]+200 if min<g.config.visibleSize.width then min=0 end
+h=min/self._motionContainer:getInnerContainerSize().width*100 min=self._road:getMaxSize()[2]+300 if min<g.config.visibleSize.height then min=0 end
+v=min/self._motionContainer:getInnerContainerSize().height*100 v=100-v return h,v end
+function _getTargetPage(self)if self.copyProxy.curCopyChapterId then local cid=self.copyProxy.curCopyChapterId
+for index,id in ipairs(self._chapters)do if id==cid then return index end end end return#self._chapters
+end function clear(self)if not g.moduleManager:checkHasOpenPanel(g.panelNameConst.copySelectPanel)then
+self:_leaveBarrageRoom()end self._dataIsReady=nil if self._panelBtnAdapter then self._panelBtnAdapter:dispose()
+self._panelBtnAdapter=nil end g.assetManager:removeSpriteFrameByName("UI_cuplicate")self:_pauseEffect()if self._resourcesUI and self._resourcesUI.dispose then
+self._resourcesUI:dispose()end self._resourcesUI=nil g.guideManager:unregister(self)removeNotification(CopyNote.COPY_LOCK_ROAD_MOVE,self)
+removeNotification(CopyNote.COPY_UNLOCK_ROAD_MOVE,self)self:removeNoter()self._copyType=nil if self._bgSprite~=nil then self._bgSprite:dispose()end
+self._bgSprite=nil if self._road~=nil then self._road:dispose()end self._road=nil if self._boxes~=nil then self._boxes:dispose()end
+self._boxes=nil if self._priceInfoItem~=nil then self._priceInfoItem:dispose()end self._priceInfoItem=nil
+if self._starInfo then self._starInfo:dispose()end self._starInfo=nil if self._panel:getParent()then self._panel:removeFromParentAndCleanup(true)
+end self._panel=nil removeNotification(g.noteConst.OPENSWITCH_OPEN_NOTE,self)g.assetManager:removeRes(baoxiangTX_A)
+g.assetManager:removeRes(baoxiangTX)g.assetManager:removeRes(baoxiangTX_A_1)g.assetManager:removeRes(baoxiangTX_A_2)
+super.clear(self)end function getName(self)return g.panelNameConst.copyPanel end
+function backPanel(self)super.backPanel(self)self:_enterBarrageRoom()self:_checkFormationStatus()self._isHide=false
+self._chapters=copyProxy:getChapterIds(self._copyType,false)self:_refreshData(copyProxy.curCopyChapterId)
+if self._road:checkHasMotionItem()then local h,v=self:_getRoadJumpPercent()self:_jumpToPercentBothDirection(h,v)
+self._road:changeHasMotionShowItem()end end
+function reOpen(self,args)self._tb=self:_groupOpenInfoTb(args)if self._tb and self._tb.copyChapterId then
+self.copyProxy.curCopyChapterId=self._tb.copyChapterId end local function cb()self:_jump2DesCopy()self._tb=nil
+end self.copyInfoDataController:checkChapterDataReady(self._tb.copyChapterId,cb)self:updateButtonNext()
+self:updateButtonLast()end function resetVisibleStatus(self,b)if b then self:_enterBarrageRoom()end end
+function _enterBarrageRoom(self)g.loadingManager:showDataLoading()self._barrageProxy:enterRoom(1,function()g.loadingManager:hideDataLoading()end,true)
+end function _leaveBarrageRoom(self)self._barrageProxy:leaveRoom()end
+function showFinished(self)local function ready()self:_initLayout()if self._openCopyId and self._openCopyId==self._tb.copyId and not copyProxy:isFirstFight(self._openCopyId)then
+g.moduleManager.open(g.panelNameConst.copyInfo,{copyId=self._openCopyId})end g.guideManager:register(self)
+self:_enterBarrageRoom()self:_scheduleAutoCopy()end copyProxy:setMotionContainerXFunc(function()return self:_getMotionContainerX()end)
+copyProxy:checkDataAvialable(function(...)self._tb=self:_groupOpenInfoTb(self._tb)if self._tb and self._tb.copyChapterId then
+copyProxy.curCopyChapterId=self._tb.copyChapterId end copyInfoDataController:checkChapterDataReady(self._tb.copyChapterId,ready,self)
+end)end function showPanel(self)super.showPanel(self)self:_refreshAutoCopyBtn()self:_scheduleAutoCopy()
+end function _initAutoCopyBtn(self)if self._autoCopyBtn and(not(tolua and tolua.isnull and tolua.isnull(self._autoCopyBtn)))then
+self:_refreshAutoCopyBtn()return end local btn=Layout:create()btn:setSize(CCSize(156,40))btn:setAnchorPoint(ccp(0.5,0.5))
+btn:setBackGroundColorType(LAYOUT_COLOR_SOLID)btn:setBackGroundColorOpacity(220)btn:setTouchEnabled(true)
+local vis=g.config and g.config.visibleSize or CCDirector:sharedDirector():getVisibleSize()btn:setPosition(ccp(320,(vis.height or 640)-34))
+btn:setZOrder(99)local lbl=Label:create()lbl:setFontName(g.fontConst and g.fontConst.DEFAULT_FONT or"Arial")
+lbl:setFontSize(20)lbl:setPosition(ccp(78,20))lbl:setAnchorPoint(ccp(0.5,0.5))btn:addChild(lbl)self._autoCopyBtn=btn
+self._autoCopyLbl=lbl self._panel:addChild(btn)self:_refreshAutoCopyBtn()btn:addTouchEventListener(function(sender,eventType)
+if eventType==TOUCH_EVENT_ENDED then g._autoCopyEnabled=not g._autoCopyEnabled self:_refreshAutoCopyBtn()
+if g._autoCopyEnabled then g.alertSuspend:showAlert("Đã BẬT Auto Phó Bản")self:_scheduleAutoCopy()else g.alertSuspend:showAlert("Đã TẮT Auto Phó Bản")
+end end end)end function _refreshAutoCopyBtn(self)if not self._autoCopyBtn or(tolua and tolua.isnull and tolua.isnull(self._autoCopyBtn))then
+return end if g._autoCopyEnabled then self._autoCopyBtn:setBackGroundColor(ccc3(30,140,55))if self._autoCopyLbl then
+self._autoCopyLbl:setText("Auto PB: BẬT")self._autoCopyLbl:setColor(ccc3(255,255,255))end else self._autoCopyBtn:setBackGroundColor(ccc3(120,72,24))
+if self._autoCopyLbl then self._autoCopyLbl:setText("Auto PB: TẮT")self._autoCopyLbl:setColor(ccc3(255,235,190))
+end end end function _scheduleAutoCopy(self)if not g._autoCopyEnabled then return end if not self._panel or(tolua and tolua.isnull and tolua.isnull(self._panel))then return end
+if self._autoCopyScheduled then return end self._autoCopyScheduled=true g.util:performWithDelay(self._panel,function()
+self._autoCopyScheduled=false if not g._autoCopyEnabled then return end if not self._panel or(tolua and tolua.isnull and tolua.isnull(self._panel))then return end
+if not self:isVisible()then return end self:_runAutoCopyStep()end,0.6)end
+function _autoClaimChapterBoxes(self,chapterId,copys)if copys then for _,cid in ipairs(copys)do local cDto=g.databaseManager.copyReader:getCopyInfoById(cid)
+local cInfo=g.mainData.copyData:getCopyInfoDto(cid)if cDto and cDto.boxReward and#cDto.boxReward>0 and g.mainData.copyData:checkCopyIsFighted(cid)
+and cInfo and(not cInfo.boxRewardIsGot)then if not g.mainData.bagData:bagIsFullByBagReward(cDto.boxReward)then
+copyProxy:getCopyPointBoxReward(cid,function()if self and(not(tolua and tolua.isnull and tolua.isnull(self)))then
+if self._boxes then self._boxes:resetData(chapterId)end g.moduleManager.close(g.panelNameConst.gainItemListInfoPanel)
+self:_scheduleAutoCopy()end end)return true end end end end local chapterInfo=g.mainData.copyData:getChapterInfoDtoById(chapterId)
+if chapterInfo and chapterInfo.gotRewards and self._copyChapterDto then local starNum=chapterInfo.starNum or 0
+for boxIdx=1,3 do local reqScore=self._copyChapterDto:getScoreByBoxIndex(boxIdx)if reqScore and reqScore>0 and reqScore<=starNum and chapterInfo.gotRewards:getBitValueByIndex(boxIdx)==0 then
+copyProxy:getChapterStarReward(chapterId,boxIdx,function()if self and(not(tolua and tolua.isnull and tolua.isnull(self)))then
+if self._starInfo then self._starInfo:resetData(self._copyChapterDto)end g.moduleManager.close(g.panelNameConst.gainItemListInfoPanel)
+self:_scheduleAutoCopy()end end)return true end end end return false end
+function _runAutoCopyStep(self)if not g._autoCopyEnabled or not self._copyChapterDto then return end
+local chapterId=self._copyChapterDto.id local copys=copyProxy:getCopyIDs(chapterId)if self:_autoClaimChapterBoxes(chapterId,copys)then
+return end local targetId=nil if copys then for _,cid in ipairs(copys)do if g.mainData.copyData:checkCopyHasOpen(cid)and(not g.mainData.copyData:checkCopyIsFighted(cid))then
+targetId=cid break end end end if not targetId then local nextChap=self._copyChapterDto.nextChapterId if nextChap and g.mainData.copyData:checkCopyChapterHasOpen(nextChap)then
+g.moduleManager.open(g.panelNameConst.copyPanel,{copyChapterId=nextChap})return end g._autoCopyEnabled=false
+self:_refreshAutoCopyBtn()g.alertSuspend:showAlert("Auto PB: Đã hoàn thành các ải đã mở!")return end
+local dto=g.databaseManager.copyReader:getCopyInfoById(targetId)if dto and dto.levelLimit and dto.levelLimit>g.mainData.userdata.level then
+g._autoCopyEnabled=false self:_refreshAutoCopyBtn()g.alertSuspend:showAlert(string.format("Auto PB dừng: Cần đạt cấp %d",dto.levelLimit))
+return end local needExec=(dto and tonumber(dto.executionSpendSuccess))or 5 local curExec=tonumber(g.mainData.userdata.execution)or 0
+if curExec<needExec then g._autoCopyEnabled=false self:_refreshAutoCopyBtn()g.alertSuspend:showAlert("Auto PB dừng: Hết thể lực!")
+return end if not copyProxy:checkFightByIdCondition(targetId)then g._autoCopyEnabled=false self:_refreshAutoCopyBtn()
+return end copyProxy:fightById(targetId,nil,true,true)end
+function hidePanel(self)self._motionContainer:stopAllActions()self:_pauseEffect()super.hidePanel(self)
+self._isHide=true end function getGuideName(self)return"CopyPanel"end
+function guideProcess(self,guideDto)self.guideDto=guideDto Logger.showInfo("self.guideDtobackguideProcess--%s--%s",guideDto,self.guideDto)
+local btn=nil if guideDto.subFlag==1 then btn=self._backBtn elseif guideDto.subFlag==2 then if copyProxy.curCopyChapterId==1001 then
+g.guideManager:nextStep(guideDto)return end btn=self._leftPageBtn elseif guideDto.subFlag==3 then btn=self._rightPageBtn
+elseif guideDto.subFlag==4 then if copyProxy.curCopyChapterId==1001 then g.guideManager:nextStep(guideDto)
+return else g.guideManager:jump(guideDto)return end elseif guideDto.subFlag==5 then self:playTheSameTime()
+return elseif guideDto.subFlag==6 then elseif guideDto.subFlag==7 then UIEffectUtil:delayDoCallback(self,1,function()
+g.guideManager:nextStep(self.guideDto)Logger.showInfo("guideDto.subFlag == 7--%s",self.guideDto)end)
+return elseif guideDto.subFlag==8 then if self._copyChapterDto.firstDialogId then g.guideManager:nextStep(self.guideDto)
+else g.guideManager:jump(guideDto)end return elseif guideDto.subFlag==9 then btn=self.btn_formation else
+return end local _x,_y=btn:getPosition()local _size=btn:getSize()local pos=nil if guideDto.subFlag==1 then
+pos=btn:getParent():convertToWorldSpace(ccp(_x+_size.width/2,_y-_size.height/2))else pos=btn:getParent():convertToWorldSpace(ccp(_x,_y))
+end pos=g.util:adapterPosition(pos,false)if guideDto.isLock then g.guideUIManager:lockScreen(pos,_size.width/2,_size.height/2)
+if guideDto.isBlackBg then g.guideUIManager:setBlack(pos,_size.width/2,_size.height/2)end end g.guideUIManager:showGuideFrame(pos,_size.width/2,_size.height/2)
+end function playTheSameTime(self)local touchGroup=TouchGroup:create()local layer=self:createLayer1()self.lay_bg=CCLayerColor:create(ccc4(0,0,0,1*255),g.config.designSize.width+500,g.config.designSize.height+1500)
+self.lay_bg:setPosition(ccp(-100,-500))self.lay_bg:setAnchorPoint(ccp(0,0))self.lay_bg:setColor(ccc3(0,0,0))
+layer:addNode(self.lay_bg)touchGroup:addWidget(layer)g.layerManager.guideLayer:addChild(touchGroup)
+touchGroup:setTouchPriority(-9999)local label1=self:createLable()label1:setPosition(ccp(250,350))label1:setAnchorPoint(ccp(0,0))
+layer:addChild(label1)local function cb()end self._lbl_dingwei_des=LabelTyperDecorate:new()self._lbl_dingwei_des:regLabel(label1,cb,3)
+self._lbl_dingwei_des:setText(lang("the_same_time"))UIEffectUtil:delayDoCallback(layer,20,function()g.guideManager:nextStep(self.guideDto)
+copyProxy:fightById(100101,nil,true,true)end)UIEffectUtil:delayDoCallback(layer,80,function()layer:removeFromParentAndCleanup(true)
+touchGroup:removeFromParentAndCleanup(true)end)end
+function createLayer1(self)local _rootLayout=Layout:create()_rootLayout:setSize(g.config.designSize);
+_rootLayout:setBackGroundColorType(LAYOUT_COLOR_SOLID)_rootLayout:setBackGroundColor(ccc3(0,0,0))
+_rootLayout:setTouchEnabled(true)_rootLayout:setBackGroundColorOpacity(0)return _rootLayout end
+function createLable(self,str)local label=Label:create()label:setFontSize(40)label:setColor(ccc3(0xff,0xff,0xff))
+label:setAnchorPoint(CCPoint(0.5,.5))label:setTextHorizontalAlignment(2)label:setPosition(ccp(0,0))return label
+end function guideClear(self)self.guideDto=nil end
+end end,true)
 _R("game/modules/copy/copyPanel/CopyPanelBtnAdapter",function(...) module(...,seeall("lib.Class"),_PS)
 CopyConsts=_RM"copy.CopyConsts"
 ActGrowUpCopyBtn=_RM"activity.actGrowUp.ActGrowUpCopyBtn"
@@ -2526,556 +2068,179 @@ end
 g.guideUIManager:showGuideFrame(f,e.width/2,e.height/2)
 end
 _B(_M,"guideClear",108) end end,true)
-_R("game/modules/copy/copySelectPanel/CopySelectPanel",function(...) module(...,_SU"BasePanel",_PS)
-TabButtonList=_RU"TabButtonList"
-CopyConsts=_RM"copy.CopyConsts"
-NormalCopySelectSprite=_RM"copy.copySelectPanel.NormalCopySelectSprite"
-DailyCopySelectSprite=_RM"copy.copySelectPanel.DailyCopySelectSprite"
-CopyNote=_RC"CopyNote"
-_copyProxy=_RM("copy.CopyProxy"):ins()
-BarrageProxy=_RM"barrage.BarrageProxy"
-_tabButtons=nil
-_lastTab=nil
-_btn1=nil
-_btn2=nil
-_btn3=nil
-_selectSp=nil
-_selectSpContainer=nil
-LINE_ARMATURE_1="copy/fbdituzoulu_1"
-LINE_ARMATURE_2="copy/fbdituzoulu_2"
-LINE_ARMATURE_3="copy/fbdituzoulu_3"
-LINE_ARMATURE_4="copy/fbdituzoulu_4"
-LINE_ARMATURE_5="copy/fbdituzoulu_5"
-POINT_ARMATURE="copy/fbchengzhentubiao_xing"
-CHAPTER_ARMATURE_1="copy/fubenjianzhu_huangjinjun"
-CHAPTER_ARMATURE_2="copy/fubenjianzhu_hulaoguan"
-CHAPTER_ARMATURE_3="copy/fubenjianzhu_huoshaoluoyang"
-CHAPTER_ARMATURE_4="copy/fubenjianzhu_shuiyanxiapi"
-CHAPTER_ARMATURE_5="copy/fubenjianzhu_sunjianzhisi"
-CHAPTER_ARMATURE_6="copy/fubenjianzhu_taoyuancun"
-CHAPTER_ARMATURE_7="copy/fubenjianzhu_yuanshuchengdi"
-CHAPTER_TX_PATH="copy/"
-CHAPTER_FRESHER_REWARD_UP_TX="fubensuipianTX_1"
-CHAPTER_FRESHER_REWARD_DOWN_TX="fubensuipianTX_2"
-COPY_SWORD_ARMATURE_URL="copy/fubenjian"
-function ctor(a,b,c)
-g.assetManager:loadRes(LINE_ARMATURE_1)
-g.assetManager:loadRes(LINE_ARMATURE_2)
-g.assetManager:loadRes(LINE_ARMATURE_3)
-g.assetManager:loadRes(LINE_ARMATURE_4)
-g.assetManager:loadRes(LINE_ARMATURE_5)
-g.assetManager:loadRes(CHAPTER_ARMATURE_1)
-g.assetManager:loadRes(CHAPTER_ARMATURE_2)
-g.assetManager:loadRes(CHAPTER_ARMATURE_3)
-g.assetManager:loadRes(CHAPTER_ARMATURE_4)
-g.assetManager:loadRes(CHAPTER_ARMATURE_5)
-g.assetManager:loadRes(CHAPTER_ARMATURE_6)
-g.assetManager:loadRes(CHAPTER_ARMATURE_7)
-g.assetManager:loadRes(COPY_SWORD_ARMATURE_URL)
-g.assetManager:loadRes(string.format("%s%s",CHAPTER_TX_PATH,CHAPTER_FRESHER_REWARD_UP_TX))
-g.assetManager:loadRes(string.format("%s%s",CHAPTER_TX_PATH,CHAPTER_FRESHER_REWARD_DOWN_TX))
-g.assetManager:loadRes(POINT_ARMATURE)
-g.assetManager:addSpriteFrameByName("UI_cuplicate")
-a._args=c
-a._tabButtons=nil
-a._lastTabIndex=nil
-a._lastBtn=nil
-a._selectSp=nil
-a._selectSpContainer=nil
-a._barrageProxy=BarrageProxy:ins()
-super.ctor(a)
-g.mainData.userdata:bindSetter("level",a._levelChange,a)
-end
-function upToTopLayer(a)
-if a._selectSp and a._selectSp.upToTopLayer then
-a._selectSp:upToTopLayer()
-end
-end
-function _levelChange(a)
-if a._selectSp then
-a._selectSp:recheckData()
-end
-end
-function showFinished(a)
-_copyProxy:checkDataAvialable(function()
-g.mainData.dailyCopyData:checkAllDailyCopyData(function()
-a:_initLayout()
-a:_jumpToShow()
-g.guideManager:register(a)
-a:_enterBarrageRoom()
-end)
-end)
-end
-function _jumpToShow(a)
-a._openChapterInfo=nil
-if a._args and a._args.openChapter then
-a._openChapterInfo=a._args.openChapter
-end
-local b=nil
-local c=nil
-if a._args and a._args.copyKind then
-b=a._args.copyKind
-if b==a.CopyConsts.COPY_KIND_NORMAL then
-c=a._btnNormal
-elseif b==a.CopyConsts.COPY_KIND_ELITE then
-c=a._btnElite
-elseif b==a.CopyConsts.COPY_KIND_DAILY then
-c=a._btnDaily
-else
-Logger.showTrace("CopySelectPanel._copyTabsHandler没有找到的类型"..b)
-return
-end
-else
-c=a._btnNormal
-b=a.CopyConsts.COPY_KIND_NORMAL
-end
-a._tabButtons:setDefaultSelect(c)
-a:_copyTabsHandler(b)
-end
-function reOpen(a,b)
-a._args=b
-g.loadingManager:showDataLoading()
-a._copyProxy:checkDataAvialable(function()
-g.loadingManager:hideDataLoading()
-a:_jumpToShow()
-end)
-end
-function _initLayout(a)
-g.stat.sendStat(g.pointConst.POINT_COPYSELECT)
-sendNotification(g.noteConst.MAIN_UI_VISIBLE,false)
-a._panel=g.baseJsonUI:new("UI_cuplicate_choose")
-a:addWidget(a._panel)
-a._selectSpContainer=a._panel:getUIByName("Panel_bg")
-a.pillCopyBtn=a._panel:getUIByName("Button_pillCopy")
-a.pillCopyRedP=a._panel:getUIByName("Image_redPoint")
-a.darkGoldCopyBtn=a._panel:getUIByName("Button_darkGoldCopy")
-a.darkGoldCopyRedP=a._panel:getUIByName("Image_darkGoldCopyRedP")
-a.jointSkillCopyBtn=a._panel:getUIByName("Button_jointSkillCopy")
-a.jointSkillCopyRedP=a._panel:getUIByName("Image_jointSkillCopyRP")
-a.Button_statueCopy=a._panel:getUIByName("Button_statueCopy")
-a.Image_statueCopyRedP=a._panel:getUIByName("Image_statueCopyRedP")
-a._btnElite=a._panel:getUIByName("Button_elite")
-a._btnNormal=a._panel:getUIByName("Button_normal")
-a._btnDaily=a._panel:getUIByName("Button_daily")
-a._btnBack=a._panel:getUIByName("Button_back")
-a._btnRelax=a._panel:getUIByName("Button_relax")
-a._titleImg=a._panel:getUIByName("Image_titleWord")
-a._fresherRewardBgImg=a._panel:getUIByName("Image_boxBg")
-a._boxBtn=a._panel:getUIByName("Button_box")
-a._jinduLab=a._panel:getUIByName("Label_jindu")
-a._jinduProg=a._panel:getUIByName("ProgressBar_jindu")
-local b=a._panel:getUIByName("Image_titleWord")
-local c,d=b:getPosition()
-b:setPosition(ccp(c+30,d))
-a:addFresherRewardTX()
-a._tabButtons=TabButtonList:new()
-local e={}
-e[a._btnElite]=function()a:_copyTabsHandler(CopyConsts.COPY_KIND_ELITE)end
-e[a._btnNormal]=function()a:_copyTabsHandler(CopyConsts.COPY_KIND_NORMAL)end
-e[a._btnDaily]=function()a:_copyTabsHandler(CopyConsts.COPY_KIND_DAILY)end
-a._tabButtons:setButtons(e)
-a._tabButtons:setAllDefaultSound(g.soundConst.SOUND_UI_NORMAL_CLICK)
-a._panel:addEvent(a:_createEventTab())
-a._panel:addTouchBeginSoundMap(a:_createSoundTab())
-if not hasNotification(CopyConsts.COPY_PROCESS_CHANGE,a)then
-regNotification(CopyConsts.COPY_PROCESS_CHANGE,a.addData2RewardImg,a)
-end
-if not hasNotification(CopyConsts.COPY_GET_FRESHER_REWARD,a)then
-regNotification(CopyConsts.COPY_GET_FRESHER_REWARD,a.addData2RewardImg,a)
-end
-if not hasNotification(CopyNote.DAILY_COPY_RED_POINT_CHANGE,a)then
-regNotification(CopyNote.DAILY_COPY_RED_POINT_CHANGE,a._resetRedPointDaily,a)
-end
-a:addNoter()
-a:_initRedPoint()
-a:_resetRedPoint()
-a:panelReady()
-end
-function _copyTabsHandler(a,b)
-local c=true
-if b~=a._lastTabIndex then
-c=false
-a:refreshPillCopyEntry(b)
-a:refreshDarkGoldCopyEntry(b)
-a:refreshJointSkillCopyEntry(b)
-a:refreshStatueCopyEntry(b)
-if b==CopyConsts.COPY_KIND_NORMAL then
-a._lastBtn=a._btnNormal
-a:_initNormalSelectSp({type=CopyConsts.COPY_TYPE_1})
-a._titleImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_title_putongfuben"))
-a._fresherRewardBgImg:setVisible(true)
-a:addData2RewardImg()
-elseif b==CopyConsts.COPY_KIND_ELITE then
-if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_21,true)then
-if a._lastBtn==nil then
-a._lastBtn=a._btnNormal
-a:_copyTabsHandler(CopyConsts.COPY_KIND_NORMAL)
-end
-a._tabButtons:setDefaultSelect(a._lastBtn)
-return
-else
-a:_initNormalSelectSp({type=CopyConsts.COPY_TYPE_2})
-a._lastBtn=a._btnElite
-a._titleImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_title_jingyingfuben"))
-end
-a._fresherRewardBgImg:setVisible(false)
-elseif b==CopyConsts.COPY_KIND_DAILY then
-if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_27,true)then
-if a._lastBtn==nil then
-a._lastBtn=a._btnNormal
-a:_copyTabsHandler(CopyConsts.COPY_KIND_NORMAL)
-end
-a._tabButtons:setDefaultSelect(a._lastBtn)
-return
-else
-a:_initDailySelectSp()
-a._lastBtn=a._btnDaily
-a._titleImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_title_richangfuben"))
-end
-a._fresherRewardBgImg:setVisible(false)
-else
-Logger.showTrace("CopySelectPanel._copyTabsHandler没有找到的类型"..b)
-return
-end
-a._lastTabIndex=b
-end
-local d=function()
-sendNotification(g.noteConst.NOTE_ENTER_COPY_SELECT_ARM)
-end
-if a._openChapterInfo then
-local e=a._openChapterInfo
-a._openChapterInfo=nil
-a._normalSp:runOpenChapterMotion(e,d)
-else
-if c then
-d()
-else
-g.moduleManager.open(g.panelNameConst.copyEnterPanel,{kind=a._lastTabIndex,cb=d})
-end
-end
-end
-function refreshPillCopyEntry(a,b)
-if b==CopyConsts.COPY_KIND_NORMAL or b==CopyConsts.COPY_KIND_ELITE then
-local c=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_126).require_lv
-if g.mainData.userdata.level>=c-5 then
-a.pillCopyBtn:setVisible(true)
-else
-a.pillCopyBtn:setVisible(false)
-end
-elseif b==CopyConsts.COPY_KIND_DAILY then
-a.pillCopyBtn:setVisible(false)
-end
-end
-function refreshDarkGoldCopyEntry(a,b)
-if b==CopyConsts.COPY_KIND_NORMAL or b==CopyConsts.COPY_KIND_ELITE then
-local c=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_136).require_lv
-if g.mainData.userdata.level>=c-5 then
-a.darkGoldCopyBtn:setVisible(true)
-else
-a.darkGoldCopyBtn:setVisible(false)
-end
-elseif b==CopyConsts.COPY_KIND_DAILY then
-a.darkGoldCopyBtn:setVisible(false)
-end
-end
-function refreshStatueCopyEntry(a,b)
-if b==CopyConsts.COPY_KIND_NORMAL or b==CopyConsts.COPY_KIND_ELITE then
-local c=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_154).require_lv
-if g.mainData.userdata.level>=c-5 then
-a.Button_statueCopy:setVisible(true)
-else
-a.Button_statueCopy:setVisible(false)
-end
-elseif b==CopyConsts.COPY_KIND_DAILY then
-a.Button_statueCopy:setVisible(false)
-end
-end
-function refreshPillCopyRedP(a)
-a.pillCopyRedP:setVisible(g.mainData.pillCopyData:getShowRed())
-end
-function refreshDarkGoldCopyRedP(a)
-a.darkGoldCopyRedP:setVisible(g.mainData.darkGoldCopyData:getShowRed())
-end
-function refreshJointSkillCopyEntry(a,b)
-if b==CopyConsts.COPY_KIND_NORMAL or b==CopyConsts.COPY_KIND_ELITE then
-local c=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_130).require_lv
-if g.mainData.userdata.level>=c-5 then
-a.jointSkillCopyBtn:setVisible(true)
-else
-a.jointSkillCopyBtn:setVisible(false)
-end
-elseif b==CopyConsts.COPY_KIND_DAILY then
-a.jointSkillCopyBtn:setVisible(false)
-end
-end
-function refreshJointSkillCopyRedP(a)
-a.jointSkillCopyRedP:setVisible(g.mainData.jointSkillCopyData:getShowRed())
-end
-function refreshStatueCopyRedP(a)
-a.Image_statueCopyRedP:setVisible(g.mainData.statueCopyData:getShowRed())
-end
-function _initRedPoint(a)
-a._redPointDaily=a:_creatRedPoint(a._btnDaily)
-a._redPointNormal=a:_creatRedPoint(a._btnNormal)
-a._redPointElite=a:_creatRedPoint(a._btnElite)
-end
-_B(_M,"_creatRedPoint",5973)
-function _resetRedPoint(a)
-a:_resetRedPointDaily()
-a:_resetRedPointNormal()
-a:_resetRedPointElite()
-a:refreshPillCopyRedP()
-a:refreshDarkGoldCopyRedP()
-a:refreshJointSkillCopyRedP()
-a:refreshStatueCopyRedP()
-end
-function _resetRedPointNormal(a)
-a._redPointNormal:setVisible(_copyProxy:checkCopyHaveBox(CopyConsts.COPY_TYPE_1))
-end
-function _resetRedPointElite(a)
-a._redPointElite:setVisible(_copyProxy:checkCopyHaveBox(CopyConsts.COPY_TYPE_2))
-end
-function _initNormalSelectSp(a,b)
-if not a._normalSp then
-a._normalSp=a.NormalCopySelectSprite:new()
-a._selectSpContainer:addChild(a._normalSp)
-end
-a._normalSp:setData(b)
-a:_changeSelectSp(a._normalSp)
-end
-function _resetRedPointDaily(a)
-if a._redPointDaily then
-a._redPointDaily:setVisible(g.mainData.dailyCopyData:hasDailyCopyRedPoint())
-end
-end
-function _changeSelectSp(a,b)
-if a._selectSp then
-a._selectSp:setVisible(false)
-a._selectSp:setPositionY(2000)
-end
-a._selectSp=b
-a._selectSp:setVisible(true)
-a._selectSp:setPositionY(0)
-end
-function _initDailySelectSp(a)
-if not a._dailySp then
-a._dailySp=a.DailyCopySelectSprite:new({priority=a:getTouchPriority()-1})
-a._selectSpContainer:addChild(a._dailySp)
-end
-a._dailySp:setData()
-a:_changeSelectSp(a._dailySp)
-end
-function _clearSp(a)
-if a._normalSp then
-a._normalSp:dispose()
-if a._normalSp:getParent()then
-a._normalSp:removeFromParentAndCleanup(true)
-end
-a._normalSp=nil
-end
-if a._dailySp then
-a._dailySp:dispose()
-if a._dailySp:getParent()then
-a._dailySp:removeFromParentAndCleanup(true)
-end
-a._dailySp=nil
-end
-end
-function _createSoundTab(a)
-local b={}
-b["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK
-b["Button_relax"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Image_boxBg"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_danmu"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_pillCopy"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_darkGoldCopy"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_jointSkillCopy"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_statueCopy"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_statueCopy"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-return b
-end
-function _createEventTab(a)
-local b={}
-b["Button_back"]=function()
-if a._guideDto then
-g.guideManager:nextStep(a._guideDto)
-end
-a:close()
-end
-b["Button_relax"]=function()
-if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_200,true)then
-g.moduleManager.open(g.panelNameConst.enterViewMainPanel)
-end
-end
-b["Image_boxBg"]=function(...)
-if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_62,true)then
-g.moduleManager.open(g.panelNameConst.copyFresherRewardPanel)
-end
-end
-b["Button_danmu"]=function()g.moduleManager.open(g.panelNameConst.barragePanel)end
-b["Button_pillCopy"]=
-function()
-g.linkTargetManager:linkById(175)
-end
-b["Button_darkGoldCopy"]=
-function()
-g.linkTargetManager:linkById(188)
-end
-b["Button_jointSkillCopy"]=
-function()
-g.linkTargetManager:linkById(181)
-end
-b["Button_statueCopy"]=
-function()
-g.linkTargetManager:linkById(201)
-end
-return b
-end
-function getName(a)return g.panelNameConst.copySelectPanel end
-function backPanel(a)
-super.backPanel(a)
-if a._selectSp then
-a._selectSp:recheckData()
-a:refreshPillCopyRedP()
-a:refreshDarkGoldCopyRedP()
-a:refreshJointSkillCopyRedP()
-a:refreshStatueCopyRedP()
-end
-end
-function hidePanel(a)
-if a._lastTabIndex==CopyConsts.COPY_KIND_DAILY and a._selectSp then
-a._selectSp:hide()
-end
-super.hidePanel(a)
-end
-function clear(a)
-a:_leaveBarrageRoom()
-g.mainData.userdata:unbindSetter("level",a)
-sendNotification(g.noteConst.MAIN_UI_VISIBLE,true)
-g.assetManager:removeRes(LINE_ARMATURE_1)
-g.assetManager:removeRes(LINE_ARMATURE_2)
-g.assetManager:removeRes(LINE_ARMATURE_3)
-g.assetManager:removeRes(LINE_ARMATURE_4)
-g.assetManager:removeRes(LINE_ARMATURE_5)
-g.assetManager:removeRes(CHAPTER_ARMATURE_1)
-g.assetManager:removeRes(CHAPTER_ARMATURE_2)
-g.assetManager:removeRes(CHAPTER_ARMATURE_3)
-g.assetManager:removeRes(CHAPTER_ARMATURE_4)
-g.assetManager:removeRes(CHAPTER_ARMATURE_5)
-g.assetManager:removeRes(CHAPTER_ARMATURE_6)
-g.assetManager:removeRes(CHAPTER_ARMATURE_7)
-g.assetManager:removeRes(COPY_SWORD_ARMATURE_URL)
-g.assetManager:removeRes(string.format("%s%s",CHAPTER_TX_PATH,CHAPTER_FRESHER_REWARD_UP_TX))
-g.assetManager:removeRes(string.format("%s%s",CHAPTER_TX_PATH,CHAPTER_FRESHER_REWARD_DOWN_TX))
-g.assetManager:removeRes(POINT_ARMATURE)
-g.assetManager:removeSpriteFrameByName("UI_cuplicate")
-a:_clearSp()
-if hasNotification(CopyConsts.COPY_PROCESS_CHANGE,a)then
-removeNotification(CopyConsts.COPY_PROCESS_CHANGE,a)
-end
-if hasNotification(CopyConsts.COPY_GET_FRESHER_REWARD,a)then
-removeNotification(CopyConsts.COPY_GET_FRESHER_REWARD,a)
-end
-if hasNotification(CopyNote.DAILY_COPY_RED_POINT_CHANGE,a)then
-removeNotification(CopyNote.DAILY_COPY_RED_POINT_CHANGE,a)
-end
-a:removeNoter()
-g.guideManager:unregister(a)
-end
-function addNoter(a)
-if not hasNotification(g.noteConst.NOTE_COPY_SELECT_MOVE_ENABLE,a)then
-regNotification(g.noteConst.NOTE_COPY_SELECT_MOVE_ENABLE,a.setListViewMoveEnable,a)
-end
-if not hasNotification(CopyNote.COPY_PANEL_CLOSE,a)then
-local b=function()a:_resetRedPointNormal()a:_resetRedPointElite()end
-regNotification(CopyNote.COPY_PANEL_CLOSE,b,a)
-end
-end
-function removeNoter(a)
-if hasNotification(g.noteConst.NOTE_COPY_SELECT_MOVE_ENABLE,a)then
-removeNotification(g.noteConst.NOTE_COPY_SELECT_MOVE_ENABLE,a)
-end
-if hasNotification(CopyNote.COPY_PANEL_CLOSE,a)then
-removeNotification(CopyNote.COPY_PANEL_CLOSE,a)
-end
-end
-function setListViewMoveEnable(a,b)a._selectSp:setMoveEnable(b.data.flag)end
-function addData2RewardImg(a)
-local b=g.mainData.copyData
-local c=b:getPassCopyNum()
-local d=b.fresherRewardIndex
-local e=g.databaseManager.currentConfigReader:getRowById(1).copy_fresher_reward
-if d>#e then
-a._fresherRewardBgImg:setVisible(false)
-else
-nextRewardData=e[d]
-local f=e[d]
-a._boxBtn:loadTextureNormal(string.format("%sfresherReward/fresherReward_%d.png",g.resPathConst.GameImage,f[3]))
-local h,i
-i=f[1]
-if c>i then
-h=i
-else
-h=c
-end
-h=h-2
-if h<0 then
-h=0
-end
-i=i-2
-if h==i then
-a.fresherRewardUpArm:setVisible(true)
-a.fresherRewardDownArm:setVisible(true)
-else
-a.fresherRewardUpArm:setVisible(false)
-a.fresherRewardDownArm:setVisible(false)
-end
-a._jinduLab:setText(string.format("%d/%d",h,i))
-a._jinduProg:setPercent(h/i*100)
-end
-end
-function addFresherRewardTX(a)
-a.fresherRewardUpArm=CCArmature:create(CHAPTER_FRESHER_REWARD_UP_TX)
-local b=a.fresherRewardUpArm:getAnimation()
-b:play(CHAPTER_FRESHER_REWARD_UP_TX)
-a._boxBtn:addNode(a.fresherRewardUpArm)
-a.fresherRewardUpArm:setPosition(ccp(70,-10))
-a.fresherRewardDownArm=CCArmature:create(CHAPTER_FRESHER_REWARD_DOWN_TX)
-local c=a.fresherRewardDownArm:getAnimation()
-c:play(CHAPTER_FRESHER_REWARD_DOWN_TX)
-a._fresherRewardBgImg:addNode(a.fresherRewardDownArm)
-a.fresherRewardDownArm:setPosition(ccp(2,-15))
-end
-_B(_M,"resetVisibleStatus",1041,"_enterBarrageRoom",3561,"_leaveBarrageRoom",520)
-function getGuideName(a)return"copySelectPanel"end
-function guideProcess(a,b)
-a._guideDto=b
-if b.subFlag==1 then
-local c=a._btnBack
-local d,e=c:getPosition()
-local f=c:getContentSize()
-local h=c:getParent():convertToWorldSpace(ccp(d+f.width/2,e-f.height/2))
-h=g.util:adapterPosition(h,false)
-if b.isLock then
-g.guideUIManager:lockScreen(h,f.width/2,f.height/2)
-if b.isBlackBg then
-g.guideUIManager:setBlack(h,f.width/2,f.height/2)
-else
-g.guideUIManager:hideBlack()
-end
-else
-g.guideUIManager:unlockScreen()
-end
-g.guideUIManager:showGuideFrame(h,f.width/2,f.height/2)
-elseif a._guideDto.subFlag==1001 or a._guideDto.subFlag==1002 then
-local i=g.mainData.copyData:checkCopyChapterIsFinished(a._guideDto.subFlag)
-if i then
-a._normalSp:forceJumpIndex(a._guideDto.subFlag-1000)
-end
-g.guideManager:nextStep(a._guideDto)
-end
-end
-_B(_M,"guideClear",108) end)
+_R("game/modules/copy/copySelectPanel/CopySelectPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)TabButtonList=require("ui.TabButtonList")CopyConsts=require("game.modules.copy.CopyConsts")
+NormalCopySelectSprite=require("game.modules.copy.copySelectPanel.NormalCopySelectSprite")
+DailyCopySelectSprite=require("game.modules.copy.copySelectPanel.DailyCopySelectSprite")CopyNote=require("game.consts.CopyNote")
+_copyProxy=require("game.modules.copy.CopyProxy"):ins()BarrageProxy=require("game.modules.barrage.BarrageProxy")
+_tabButtons=nil _lastTab=nil _btn1=nil _btn2=nil _btn3=nil _selectSp=nil _selectSpContainer=nil
+LINE_ARMATURE_1="copy/fbdituzoulu_1"LINE_ARMATURE_2="copy/fbdituzoulu_2"LINE_ARMATURE_3="copy/fbdituzoulu_3"
+LINE_ARMATURE_4="copy/fbdituzoulu_4"LINE_ARMATURE_5="copy/fbdituzoulu_5"POINT_ARMATURE="copy/fbchengzhentubiao_xing"
+CHAPTER_ARMATURE_1="copy/fubenjianzhu_huangjinjun"CHAPTER_ARMATURE_2="copy/fubenjianzhu_hulaoguan"
+CHAPTER_ARMATURE_3="copy/fubenjianzhu_huoshaoluoyang"CHAPTER_ARMATURE_4="copy/fubenjianzhu_shuiyanxiapi"
+CHAPTER_ARMATURE_5="copy/fubenjianzhu_sunjianzhisi"CHAPTER_ARMATURE_6="copy/fubenjianzhu_taoyuancun"
+CHAPTER_ARMATURE_7="copy/fubenjianzhu_yuanshuchengdi"CHAPTER_TX_PATH="copy/"CHAPTER_FRESHER_REWARD_UP_TX="fubensuipianTX_1"
+CHAPTER_FRESHER_REWARD_DOWN_TX="fubensuipianTX_2"COPY_SWORD_ARMATURE_URL="copy/fubenjian"
+function ctor(self,args,tb)g.assetManager:loadRes(LINE_ARMATURE_1)g.assetManager:loadRes(LINE_ARMATURE_2)
+g.assetManager:loadRes(LINE_ARMATURE_3)g.assetManager:loadRes(LINE_ARMATURE_4)g.assetManager:loadRes(LINE_ARMATURE_5)
+g.assetManager:loadRes(CHAPTER_ARMATURE_1)g.assetManager:loadRes(CHAPTER_ARMATURE_2)g.assetManager:loadRes(CHAPTER_ARMATURE_3)
+g.assetManager:loadRes(CHAPTER_ARMATURE_4)g.assetManager:loadRes(CHAPTER_ARMATURE_5)g.assetManager:loadRes(CHAPTER_ARMATURE_6)
+g.assetManager:loadRes(CHAPTER_ARMATURE_7)g.assetManager:loadRes(COPY_SWORD_ARMATURE_URL)g.assetManager:loadRes(string.format("%s%s",CHAPTER_TX_PATH,CHAPTER_FRESHER_REWARD_UP_TX))
+g.assetManager:loadRes(string.format("%s%s",CHAPTER_TX_PATH,CHAPTER_FRESHER_REWARD_DOWN_TX))g.assetManager:loadRes(POINT_ARMATURE)
+g.assetManager:addSpriteFrameByName("UI_cuplicate")self._args=tb self._tabButtons=nil self._lastTabIndex=nil
+self._lastBtn=nil self._selectSp=nil self._selectSpContainer=nil self._barrageProxy=BarrageProxy:ins()
+super.ctor(self)g.mainData.userdata:bindSetter("level",self._levelChange,self)end
+function upToTopLayer(self)if self._selectSp and self._selectSp.upToTopLayer then self._selectSp:upToTopLayer()
+end end function _levelChange(self)if self._selectSp then self._selectSp:recheckData()end end
+function showFinished(self)_copyProxy:checkDataAvialable(function()g.mainData.dailyCopyData:checkAllDailyCopyData(function()
+self:_initLayout()self:_jumpToShow()g.guideManager:register(self)self:_enterBarrageRoom()end)end)end
+function _jumpToShow(self)self._openChapterInfo=nil if self._args and self._args.openChapter then self._openChapterInfo=self._args.openChapter
+if g._autoCopyEnabled and self._openChapterInfo[2]then local nextChap=self._openChapterInfo[2]g.util:performWithDelay(self,function()
+if g._autoCopyEnabled and self and(not(tolua and tolua.isnull and tolua.isnull(self)))then g.moduleManager.open(g.panelNameConst.copyPanel,{copyChapterId=nextChap})
+end end,0.8)end end local kind=nil local btn=nil if self._args and self._args.copyKind then kind=self._args.copyKind
+if kind==self.CopyConsts.COPY_KIND_NORMAL then btn=self._btnNormal elseif kind==self.CopyConsts.COPY_KIND_ELITE then
+btn=self._btnElite elseif kind==self.CopyConsts.COPY_KIND_DAILY then btn=self._btnDaily else Logger.showTrace("CopySelectPanel._copyTabsHandler没有找到的类型"..kind)
+return end else btn=self._btnNormal kind=self.CopyConsts.COPY_KIND_NORMAL end self._tabButtons:setDefaultSelect(btn)
+self:_copyTabsHandler(kind)end
+function reOpen(self,args)self._args=args g.loadingManager:showDataLoading()self._copyProxy:checkDataAvialable(function()
+g.loadingManager:hideDataLoading()self:_jumpToShow()end)end
+function _initLayout(self)g.stat.sendStat(g.pointConst.POINT_COPYSELECT)sendNotification(g.noteConst.MAIN_UI_VISIBLE,false)
+self._panel=g.baseJsonUI:new("UI_cuplicate_choose")self:addWidget(self._panel)self._selectSpContainer=self._panel:getUIByName("Panel_bg")
+self.pillCopyBtn=self._panel:getUIByName("Button_pillCopy")self.pillCopyRedP=self._panel:getUIByName("Image_redPoint")
+self.darkGoldCopyBtn=self._panel:getUIByName("Button_darkGoldCopy")self.darkGoldCopyRedP=self._panel:getUIByName("Image_darkGoldCopyRedP")
+self.jointSkillCopyBtn=self._panel:getUIByName("Button_jointSkillCopy")self.jointSkillCopyRedP=self._panel:getUIByName("Image_jointSkillCopyRP")
+self.Button_statueCopy=self._panel:getUIByName("Button_statueCopy")self.Image_statueCopyRedP=self._panel:getUIByName("Image_statueCopyRedP")
+self._btnElite=self._panel:getUIByName("Button_elite")self._btnNormal=self._panel:getUIByName("Button_normal")
+self._btnDaily=self._panel:getUIByName("Button_daily")self._btnBack=self._panel:getUIByName("Button_back")
+self._btnRelax=self._panel:getUIByName("Button_relax")self._titleImg=self._panel:getUIByName("Image_titleWord")
+self._fresherRewardBgImg=self._panel:getUIByName("Image_boxBg")self._boxBtn=self._panel:getUIByName("Button_box")
+self._jinduLab=self._panel:getUIByName("Label_jindu")self._jinduProg=self._panel:getUIByName("ProgressBar_jindu")
+local image_title=self._panel:getUIByName("Image_titleWord")local tempPosX,tempPosY=image_title:getPosition()
+image_title:setPosition(ccp(tempPosX+30,tempPosY))self:addFresherRewardTX()self._tabButtons=TabButtonList:new()
+local btnMap={}btnMap[self._btnElite]=function()self:_copyTabsHandler(CopyConsts.COPY_KIND_ELITE)end
+btnMap[self._btnNormal]=function()self:_copyTabsHandler(CopyConsts.COPY_KIND_NORMAL)end btnMap[self._btnDaily]=function()self:_copyTabsHandler(CopyConsts.COPY_KIND_DAILY)end
+self._tabButtons:setButtons(btnMap)self._tabButtons:setAllDefaultSound(g.soundConst.SOUND_UI_NORMAL_CLICK)
+self._panel:addEvent(self:_createEventTab())self._panel:addTouchBeginSoundMap(self:_createSoundTab())if not hasNotification(CopyConsts.COPY_PROCESS_CHANGE,self)then
+regNotification(CopyConsts.COPY_PROCESS_CHANGE,self.addData2RewardImg,self)end if not hasNotification(CopyConsts.COPY_GET_FRESHER_REWARD,self)then
+regNotification(CopyConsts.COPY_GET_FRESHER_REWARD,self.addData2RewardImg,self)end if not hasNotification(CopyNote.DAILY_COPY_RED_POINT_CHANGE,self)then
+regNotification(CopyNote.DAILY_COPY_RED_POINT_CHANGE,self._resetRedPointDaily,self)end self:addNoter()
+self:_initRedPoint()self:_resetRedPoint()self:panelReady()end
+function _copyTabsHandler(self,kind)local isSame=true if kind~=self._lastTabIndex then isSame=false self:refreshPillCopyEntry(kind)
+self:refreshDarkGoldCopyEntry(kind)self:refreshJointSkillCopyEntry(kind)self:refreshStatueCopyEntry(kind)
+if kind==CopyConsts.COPY_KIND_NORMAL then self._lastBtn=self._btnNormal self:_initNormalSelectSp({type=CopyConsts.COPY_TYPE_1})
+self._titleImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_title_putongfuben"))
+self._fresherRewardBgImg:setVisible(true)self:addData2RewardImg()elseif kind==CopyConsts.COPY_KIND_ELITE then
+if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_21,true)then if self._lastBtn==nil then
+self._lastBtn=self._btnNormal self:_copyTabsHandler(CopyConsts.COPY_KIND_NORMAL)end self._tabButtons:setDefaultSelect(self._lastBtn)
+return else self:_initNormalSelectSp({type=CopyConsts.COPY_TYPE_2})self._lastBtn=self._btnElite self._titleImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_title_jingyingfuben"))
+end self._fresherRewardBgImg:setVisible(false)elseif kind==CopyConsts.COPY_KIND_DAILY then if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_27,true)then
+if self._lastBtn==nil then self._lastBtn=self._btnNormal self:_copyTabsHandler(CopyConsts.COPY_KIND_NORMAL)
+end self._tabButtons:setDefaultSelect(self._lastBtn)return else self:_initDailySelectSp()self._lastBtn=self._btnDaily
+self._titleImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_title_richangfuben"))
+end self._fresherRewardBgImg:setVisible(false)else Logger.showTrace("CopySelectPanel._copyTabsHandler没有找到的类型"..kind)
+return end self._lastTabIndex=kind end local callback=function()sendNotification(g.noteConst.NOTE_ENTER_COPY_SELECT_ARM)
+end if self._openChapterInfo then local temp=self._openChapterInfo self._openChapterInfo=nil self._normalSp:runOpenChapterMotion(temp,callback)
+else if isSame then callback()else g.moduleManager.open(g.panelNameConst.copyEnterPanel,{kind=self._lastTabIndex,cb=callback})
+end end end function refreshPillCopyEntry(self,kind)if kind==CopyConsts.COPY_KIND_NORMAL or kind==CopyConsts.COPY_KIND_ELITE then
+local requireLV=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_126).require_lv if g.mainData.userdata.level>=requireLV-5 then
+self.pillCopyBtn:setVisible(true)else self.pillCopyBtn:setVisible(false)end elseif kind==CopyConsts.COPY_KIND_DAILY then
+self.pillCopyBtn:setVisible(false)end end
+function refreshDarkGoldCopyEntry(self,kind)if kind==CopyConsts.COPY_KIND_NORMAL or kind==CopyConsts.COPY_KIND_ELITE then
+local requireLV=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_136).require_lv if g.mainData.userdata.level>=requireLV-5 then
+self.darkGoldCopyBtn:setVisible(true)else self.darkGoldCopyBtn:setVisible(false)end elseif kind==CopyConsts.COPY_KIND_DAILY then
+self.darkGoldCopyBtn:setVisible(false)end end
+function refreshStatueCopyEntry(self,kind)if kind==CopyConsts.COPY_KIND_NORMAL or kind==CopyConsts.COPY_KIND_ELITE then
+local requireLV=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_154).require_lv if g.mainData.userdata.level>=requireLV-5 then
+self.Button_statueCopy:setVisible(true)else self.Button_statueCopy:setVisible(false)end elseif kind==CopyConsts.COPY_KIND_DAILY then
+self.Button_statueCopy:setVisible(false)end end
+function refreshPillCopyRedP(self)self.pillCopyRedP:setVisible(g.mainData.pillCopyData:getShowRed())end
+function refreshDarkGoldCopyRedP(self)self.darkGoldCopyRedP:setVisible(g.mainData.darkGoldCopyData:getShowRed())
+end function refreshJointSkillCopyEntry(self,kind)if kind==CopyConsts.COPY_KIND_NORMAL or kind==CopyConsts.COPY_KIND_ELITE then
+local requireLV=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_130).require_lv if g.mainData.userdata.level>=requireLV-5 then
+self.jointSkillCopyBtn:setVisible(true)else self.jointSkillCopyBtn:setVisible(false)end elseif kind==CopyConsts.COPY_KIND_DAILY then
+self.jointSkillCopyBtn:setVisible(false)end end
+function refreshJointSkillCopyRedP(self)self.jointSkillCopyRedP:setVisible(g.mainData.jointSkillCopyData:getShowRed())
+end function refreshStatueCopyRedP(self)self.Image_statueCopyRedP:setVisible(g.mainData.statueCopyData:getShowRed())
+end function _initRedPoint(self)self._redPointDaily=self:_creatRedPoint(self._btnDaily)self._redPointNormal=self:_creatRedPoint(self._btnNormal)
+self._redPointElite=self:_creatRedPoint(self._btnElite)end
+function _creatRedPoint(self,btn)local image=ImageView:create()image:loadTexture(g.resPathConst.PublicSource.."icon/public_icon_redPoint.png")
+local size=btn:getSize()local pos=ccp(size.width*.5-12,size.height*.5-20)image:setPosition(pos)btn:addChild(image)
+return image end function _resetRedPoint(self)self:_resetRedPointDaily()self:_resetRedPointNormal()self:_resetRedPointElite()
+self:refreshPillCopyRedP()self:refreshDarkGoldCopyRedP()self:refreshJointSkillCopyRedP()self:refreshStatueCopyRedP()
+end function _resetRedPointNormal(self)self._redPointNormal:setVisible(_copyProxy:checkCopyHaveBox(CopyConsts.COPY_TYPE_1))
+end function _resetRedPointElite(self)self._redPointElite:setVisible(_copyProxy:checkCopyHaveBox(CopyConsts.COPY_TYPE_2))
+end function _initNormalSelectSp(self,obj)if not self._normalSp then self._normalSp=self.NormalCopySelectSprite:new()
+self._selectSpContainer:addChild(self._normalSp)end self._normalSp:setData(obj)self:_changeSelectSp(self._normalSp)
+end function _resetRedPointDaily(self)if self._redPointDaily then self._redPointDaily:setVisible(g.mainData.dailyCopyData:hasDailyCopyRedPoint())
+end end function _changeSelectSp(self,sp)if self._selectSp then self._selectSp:setVisible(false)self._selectSp:setPositionY(2000)
+end self._selectSp=sp self._selectSp:setVisible(true)self._selectSp:setPositionY(0)end
+function _initDailySelectSp(self)if not self._dailySp then self._dailySp=self.DailyCopySelectSprite:new({priority=self:getTouchPriority()-1})
+self._selectSpContainer:addChild(self._dailySp)end self._dailySp:setData()self:_changeSelectSp(self._dailySp)
+end function _clearSp(self)if self._normalSp then self._normalSp:dispose()if self._normalSp:getParent()then
+self._normalSp:removeFromParentAndCleanup(true)end self._normalSp=nil end if self._dailySp then self._dailySp:dispose()
+if self._dailySp:getParent()then self._dailySp:removeFromParentAndCleanup(true)end self._dailySp=nil end
+end function _createSoundTab(self)local tb={}tb["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK tb["Button_relax"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tb["Image_boxBg"]=g.soundConst.SOUND_UI_NORMAL_CLICK tb["Button_danmu"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tb["Button_pillCopy"]=g.soundConst.SOUND_UI_NORMAL_CLICK tb["Button_darkGoldCopy"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tb["Button_jointSkillCopy"]=g.soundConst.SOUND_UI_NORMAL_CLICK tb["Button_statueCopy"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tb["Button_statueCopy"]=g.soundConst.SOUND_UI_NORMAL_CLICK return tb end
+function _createEventTab(self)local tb={}tb["Button_back"]=function()if self._guideDto then g.guideManager:nextStep(self._guideDto)
+end self:close()end tb["Button_relax"]=function()if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_200,true)then
+g.moduleManager.open(g.panelNameConst.enterViewMainPanel)end end tb["Image_boxBg"]=function(...)if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_62,true)then
+g.moduleManager.open(g.panelNameConst.copyFresherRewardPanel)end end tb["Button_danmu"]=function()g.moduleManager.open(g.panelNameConst.barragePanel)end
+tb["Button_pillCopy"]=function()g.linkTargetManager:linkById(175)end tb["Button_darkGoldCopy"]=
+function()g.linkTargetManager:linkById(188)end tb["Button_jointSkillCopy"]=
+function()g.linkTargetManager:linkById(181)end tb["Button_statueCopy"]=
+function()g.linkTargetManager:linkById(201)end return tb end
+function getName(self)return g.panelNameConst.copySelectPanel end
+function backPanel(self)super.backPanel(self)if self._selectSp then self._selectSp:recheckData()self:refreshPillCopyRedP()
+self:refreshDarkGoldCopyRedP()self:refreshJointSkillCopyRedP()self:refreshStatueCopyRedP()end end
+function hidePanel(self)if self._lastTabIndex==CopyConsts.COPY_KIND_DAILY and self._selectSp then self._selectSp:hide()
+end super.hidePanel(self)end function clear(self)self:_leaveBarrageRoom()g.mainData.userdata:unbindSetter("level",self)
+sendNotification(g.noteConst.MAIN_UI_VISIBLE,true)g.assetManager:removeRes(LINE_ARMATURE_1)g.assetManager:removeRes(LINE_ARMATURE_2)
+g.assetManager:removeRes(LINE_ARMATURE_3)g.assetManager:removeRes(LINE_ARMATURE_4)g.assetManager:removeRes(LINE_ARMATURE_5)
+g.assetManager:removeRes(CHAPTER_ARMATURE_1)g.assetManager:removeRes(CHAPTER_ARMATURE_2)g.assetManager:removeRes(CHAPTER_ARMATURE_3)
+g.assetManager:removeRes(CHAPTER_ARMATURE_4)g.assetManager:removeRes(CHAPTER_ARMATURE_5)g.assetManager:removeRes(CHAPTER_ARMATURE_6)
+g.assetManager:removeRes(CHAPTER_ARMATURE_7)g.assetManager:removeRes(COPY_SWORD_ARMATURE_URL)g.assetManager:removeRes(string.format("%s%s",CHAPTER_TX_PATH,CHAPTER_FRESHER_REWARD_UP_TX))
+g.assetManager:removeRes(string.format("%s%s",CHAPTER_TX_PATH,CHAPTER_FRESHER_REWARD_DOWN_TX))g.assetManager:removeRes(POINT_ARMATURE)
+g.assetManager:removeSpriteFrameByName("UI_cuplicate")self:_clearSp()if hasNotification(CopyConsts.COPY_PROCESS_CHANGE,self)then
+removeNotification(CopyConsts.COPY_PROCESS_CHANGE,self)end if hasNotification(CopyConsts.COPY_GET_FRESHER_REWARD,self)then
+removeNotification(CopyConsts.COPY_GET_FRESHER_REWARD,self)end if hasNotification(CopyNote.DAILY_COPY_RED_POINT_CHANGE,self)then
+removeNotification(CopyNote.DAILY_COPY_RED_POINT_CHANGE,self)end self:removeNoter()g.guideManager:unregister(self)
+end function addNoter(self)if not hasNotification(g.noteConst.NOTE_COPY_SELECT_MOVE_ENABLE,self)then
+regNotification(g.noteConst.NOTE_COPY_SELECT_MOVE_ENABLE,self.setListViewMoveEnable,self)end if not hasNotification(CopyNote.COPY_PANEL_CLOSE,self)then
+local fun=function()self:_resetRedPointNormal()self:_resetRedPointElite()end regNotification(CopyNote.COPY_PANEL_CLOSE,fun,self)
+end end function removeNoter(self)if hasNotification(g.noteConst.NOTE_COPY_SELECT_MOVE_ENABLE,self)then
+removeNotification(g.noteConst.NOTE_COPY_SELECT_MOVE_ENABLE,self)end if hasNotification(CopyNote.COPY_PANEL_CLOSE,self)then
+removeNotification(CopyNote.COPY_PANEL_CLOSE,self)end end
+function setListViewMoveEnable(self,noter)self._selectSp:setMoveEnable(noter.data.flag)end
+function addData2RewardImg(self)local copyData=g.mainData.copyData local copyProcess=copyData:getPassCopyNum()
+local fresherRewardIndex=copyData.fresherRewardIndex local readerData=g.databaseManager.currentConfigReader:getRowById(1).copy_fresher_reward
+if fresherRewardIndex>#readerData then self._fresherRewardBgImg:setVisible(false)else nextRewardData=readerData[fresherRewardIndex]
+local nextRewardData=readerData[fresherRewardIndex]self._boxBtn:loadTextureNormal(string.format("%sfresherReward/fresherReward_%d.png",g.resPathConst.GameImage,nextRewardData[3]))
+local showCopyProcess,nextCopyNum nextCopyNum=nextRewardData[1]if copyProcess>nextCopyNum then
+showCopyProcess=nextCopyNum else showCopyProcess=copyProcess end showCopyProcess=showCopyProcess-2 if showCopyProcess<0 then
+showCopyProcess=0 end nextCopyNum=nextCopyNum-2 if showCopyProcess==nextCopyNum then self.fresherRewardUpArm:setVisible(true)
+self.fresherRewardDownArm:setVisible(true)else self.fresherRewardUpArm:setVisible(false)self.fresherRewardDownArm:setVisible(false)
+end self._jinduLab:setText(string.format("%d/%d",showCopyProcess,nextCopyNum))self._jinduProg:setPercent(showCopyProcess/nextCopyNum*100)
+end end function addFresherRewardTX(self)self.fresherRewardUpArm=CCArmature:create(CHAPTER_FRESHER_REWARD_UP_TX)
+local temp=self.fresherRewardUpArm:getAnimation()temp:play(CHAPTER_FRESHER_REWARD_UP_TX)self._boxBtn:addNode(self.fresherRewardUpArm)
+self.fresherRewardUpArm:setPosition(ccp(70,-10))self.fresherRewardDownArm=CCArmature:create(CHAPTER_FRESHER_REWARD_DOWN_TX)
+local temp=self.fresherRewardDownArm:getAnimation()temp:play(CHAPTER_FRESHER_REWARD_DOWN_TX)self._fresherRewardBgImg:addNode(self.fresherRewardDownArm)
+self.fresherRewardDownArm:setPosition(ccp(2,-15))end
+function resetVisibleStatus(self,b)if b then self:_enterBarrageRoom()end end
+function _enterBarrageRoom(self)g.loadingManager:showDataLoading()self._barrageProxy:enterRoom(1,function()g.loadingManager:hideDataLoading()end,true)
+end function _leaveBarrageRoom(self)self._barrageProxy:leaveRoom()end
+function getGuideName(self)return"copySelectPanel"end
+function guideProcess(self,guideDto)self._guideDto=guideDto if guideDto.subFlag==1 then local btn=self._btnBack
+local _x,_y=btn:getPosition()local _size=btn:getContentSize()local pos=btn:getParent():convertToWorldSpace(ccp(_x+_size.width/2,_y-_size.height/2))
+pos=g.util:adapterPosition(pos,false)if guideDto.isLock then g.guideUIManager:lockScreen(pos,_size.width/2,_size.height/2)
+if guideDto.isBlackBg then g.guideUIManager:setBlack(pos,_size.width/2,_size.height/2)else g.guideUIManager:hideBlack()
+end else g.guideUIManager:unlockScreen()end g.guideUIManager:showGuideFrame(pos,_size.width/2,_size.height/2)
+elseif self._guideDto.subFlag==1001 or self._guideDto.subFlag==1002 then local isFinished=g.mainData.copyData:checkCopyChapterIsFinished(self._guideDto.subFlag)
+if isFinished then self._normalSp:forceJumpIndex(self._guideDto.subFlag-1000)end g.guideManager:nextStep(self._guideDto)
+end end function guideClear(self)self._guideDto=nil end
+end end,true)
 _R("game/modules/copy/copySelectPanel/DailyCopySelectSprite",function(...) module(...,_SU"BaseUI",_PS)
 ListViewWithPageNavigatorAdapter=_RU"listViewAdapter.listViewWithPageNavigatorAdapter.ListViewWithPageNavigatorAdapter"
 ListItem=_RM"copy.dailyCopy.DailyCopySelectListItem"
@@ -3849,267 +3014,86 @@ _B(_M,"clearData",2342) end)
 _R("game/modules/copy/copySweep/CopySweepItem_total",function(...) module(...,_SU"BaseListViewCell",_PS)proxy=_RM("copy.CopyProxy"):ins()ListViewWithBaseCellAdapter=require"ui.ListViewWithBaseCellAdapter"DropItemCell_sweep=_RM"copy.common.DropItemCell_sweep"_nameLbl=nil _timesLbl=nil _expNumLbl=nil _copperNumLbl=nil _listViewAdapter=nil _noDropLbl=nil
 _B(_M,"ctor",7282,"showMotion",558,"dispose",224,"clearData",2337)
 if not _patchedRecheck5CopySweepTotalV1 then _patchedRecheck5CopySweepTotalV1=true function setData(a,b,c)if a._lastDataRef==b and b~=nil then return end a._lastDataRef=b super.setData(a,b,c)local d=(type(b)=="table"and b.data)or b or{}local e=string.find(_NAME or"","game_TM",1,true)~=nil local f=e and(g.databaseManager_TM or g.databaseManager)or g.databaseManager local h=d.copyId or(proxy and proxy.curCopyId)local i=(h and f and f.copyReader and f.copyReader:getCopyInfoById(h))or nil local j=tonumber(i and i.exp_1_hero)or 0 local k=e and 1 or(tonumber(g.mainData and g.mainData.userdata and g.mainData.userdata.level)or 1)local l=j*k*(tonumber(d.totalNum)or 0)a._expNumLbl:setText(tostring(l))local m,n=proxy:groupDrops(d)m=type(m)=="table"and m or{}a._noDropLbl:setVisible(#m==0)a._listViewAdapter:resetData(m)a._copperNumLbl:setText(tostring(n or 0))if a._bgImg then a._bgImg:stopAllActions()a._bgImg:setOpacity(255)a._bgImg:setVisible(true)end local o=a._listViewAdapter:getShowAllCell()for p,q in ipairs(o or{})do local r=q and q:getItemContainer()if r then r:setVisible(true)r:stopAllActions()end end end end end)
-_R("game/modules/copy/copySweep/CopySweepPanel",function(...) module(...,_SU"BasePanel",_PS)
-ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-CopySweepItem=_RM"copy.copySweep.CopySweepItem"
-CopySweepItem_total=_RM"copy.copySweep.CopySweepItem_total"
-CopyProxy=_RM"copy.CopyProxy"
-TX_URL1="copy/saodangtubiaoTX"
-wupinhuode_huodejiangli_down1="gainItem/wupinhuode_huodejiangli_down1"
-TemplateItem=_RS"item.TemplateItem"
-_panel=nil
-_data=nil
-_listViewAdapter=nil
-_needAddNum=nil
-function ctor(a,b,c)
-g.assetManager:loadRes(TX_URL1)
-g.assetManager:loadRes(wupinhuode_huodejiangli_down1)
-a._proxy=a.CopyProxy:ins()
-super.ctor(a,b)
-a._panel=nil
-a._needAddNum=c.needAddNum
-a._isSweepAll=c.isSweepAll
-a._data=c.data
-a._copyId=c.copyId
-a:_initLayout()
-a:setBlackBg()
-g.mainData.userdata:bindSetter("level",a._levelChange,a)
-a:addNoter()
-end
-function _levelChange(a)a._pauseSweep=true end
-_B(_M,"_lvupPanelClose",786,"addNoter",1441,"removeNoter",846)
-function _initLayout(a)
-a._panel=g.baseJsonUI:new("UI_cuplicate_saoDang")
-a:addWidget(a._panel)
-a._panel:addEvent(a:_createTabEvent())
-a._panel:addTouchBeginSoundMap(a:_createTabSound())
-a._completeBtn=a._panel:getUIByName("Button_done")
-a._completeBtn:enableTitleStroke(ccc3(0,0,0),1,true)
-a._completeBtn:setTitleText(lang("shen_64"))
-a._isComplete=false
-a._titleLbl=a._panel:getUIByName("Label_title")
-a._titleLbl:setText(lang("shen_65"))
-g.util.addLabelStroke(a._titleLbl,ccc3(0x2d,0x1a,0x08))
-a:_initDropItems()
-a:_initListView()
-a:_updateDropItems()
-end
-function _initDropItems(a)
-local b=a._panel:getUIByName("Panel_location1")
-local c=a._panel:getUIByName("Panel_location2")
-a._dto=g.databaseManager.copyReader:getCopyInfoById(a._copyId)
-local d=a._dto.heroOrEquipDrop
-local e=#d
-b:setVisible(e>0)
-c:setVisible(e>1)
-if e==1 then
-b:setPositionY((b:getPositionY()+c:getPositionY())/2)
-end
-for f,h in ipairs(d)do
-local i={g.priceTypeConst.ITEM,h,0}
-local j=g.priceIconFactory:createIconByTable(i,g.priceTypeConst.TYPE_6,
-false,g.priceTypeConst.TIPS_TYPE_CLICK,false,true,nil,g.soundConst.SOUND_CHAT_SEND_BTN)
-local k=a._panel:getUIByName(string.format("Panel_item%d",f))
-k:addChild(j)
-end
-end
-function _updateDropItems(a)
-local b=a._dto.heroOrEquipDrop
-for c,d in ipairs(b)do
-local e=a._panel:getUIByName(string.format("Label_item%d",c))
-local f=g.mainData.bagData:getNumByTempId(d)or 0
-local h=TemplateItem:new(d)
-local i=0
-if h.tempItemType==g.itemConsts.ITEM_TYPE_HEROFRAGMENT then
-local j=g.databaseManager.heroReader:getRowById(h.dbItem.composit_hero_id)
-i=j.frag_count
-else
-i=h.dbItem.frag_count or 0
-end
-e:setText(string.format("%d/%d",f,i))
-if f>=i then
-e:setColor(ccc3(0xFF,0xC8,0x5C))
-else
-e:setColor(ccc3(0xFF,0,0))
-end
-end
-end
-_B(_M,"showFinished",1029)
-function _startSweepingLblAction(a)
-local b=0
-local c=lang("shen_66")
-a._sweepingLbl:setText(c)
-local d=CCDelayTime:create(0.6)
-local e=CCCallFunc:create(function()
-b=b+1
-if b>=4 then b=0 end
-local d=c
-for e=1,b do
-d=d.."."
-end
-a._sweepingLbl:setText(d)
-end)
-a._sweepingLbl:runAction(CCRepeatForever:create(CCSequence:createWithTwoActions(d,e)))
-end
-function _recircleTimer(a)
-a:_clearTimer()
-if a._pauseSweep then return end
-local b=function()
-if a._needAddNum==nil then a._needAddNum=0 end
-if a._needAddNum>0 then
-local b=0.1
-if a._isSweepAll then
-b=0.1
-end
-a:_reSweep()
-else
-if a._sweepEnd then a:_sweepEnd()end
-end
-if not(a and a.setVisible)then return end
-a:setVisible(true)
-end
-a:setVisible(false)
-a._proxy:checkRebel(b)
-end
-function _sweepEnd(a)
-if a._isComplete then return end
-a._isComplete=true
-g.util:performWithDelay(a,function()
-a._completeBtn:setTitleText(lang("shen_67"))
-a:_addData({isTotal=true,data=a:_overlapTotalRewards()})
-a:_updateDropItems()
-end,0.1)
-end
-function _overlapTotalRewards(a,b)
-local c=a._totalData
-local d={}
-local e=0
-for f,g in ipairs(c)do
-e=e+g.copper
-g.item=g.item or{}
-for h,i in pairs(g.item)do
-local j=true
-for k,l in pairs(d)do
-if tonumber(h)==tonumber(k)then
-j=false
-d[h]=l+i
-end
-end
-if j then
-d[h]=i
-end
-end
-end
-local m={}
-m.copper=e
-m.totalNum=#c
-m.item=d
-return m
-end
-_B(_M,"_clearTimer",3074)
-function _reSweep(a)
-a:_clearTimer()
-if a._proxy:getCopyLessTimes(a._copyId)<1 then Logger.showTrace("理论上是不会走到这里的，出错了");a:_sweepEnd();return end
-local b=g.databaseManager.currentConfigReader:getSweepItemId()
-if b then
-local c=g.mainData.bagData:getNumByTempId(b)
-if c<1 then g.alertSuspend:showAlert(lang("shen_113"));return end
-end
-local function d(b)
-if not a._addHistoryData then return end
-a:_addHistoryData(b)
-a:_addData(b[1])
-a._needAddNum=a._needAddNum-1
-a:_recircleTimer()
-end
-if a._proxy:fightSweep(1,d,true)==false then
-a:_sweepEnd()
-end
-a:_updateDropItems()
-end
-function _addData(a,b)
-a._dataLen=a._dataLen+1
-a._listViewAdapter:addData(b)
-if a._dataLen>2 then
-a._listViewAdapter:scrollToPercent(100,0.2)
-end
-end
-function _initListView(a)
-a._listViewAdapter=ListViewWithBaseCellAdapter:new()
-a._listViewAdapter:regUI(a._panel:getUIByName("ListView_saoDang"),a.CopySweepItem,150,3)
-a._listViewAdapter:regCellCreater(a._createListViewCell,a)
-a._listViewAdapter:setBoundariesGap(0,50)
-a:_addHistoryData(a._data)
-a._dataLen=#a._data
-a._listViewAdapter:resetData(a._data)
-end
-function _addHistoryData(a,b)
-a._totalData=a._totalData or{}
-for c,d in ipairs(b)do
-a._totalData[#a._totalData+1]=d
-end
-end
-function _createListViewCell(a,b,c)
-local d=1
-local e=a.CopySweepItem
-if c.isTotal then
-e=a.CopySweepItem_total
-d=2
-end
-local f=a._listViewAdapter:getCellByCellTypeFromPool("CopySweepCellType_"..d)
-if f~=nil then
-a:checkCellMotion(b,f)
-return f
-end
-f=e:new()
-f:setCellType("CopySweepCellType_"..d)
-a:checkCellMotion(b,f)
-return f
-end
-_B(_M,"checkCellMotion",1527)
-function _createTabEvent(a)
-local b={}
-b["Button_done"]=function(...)a:_completeHandler()end
-return b
-end
-_B(_M,"_completeHandler",2734,"_createTabSound",1937)
-function clear(a)
-g.assetManager:removeRes(TX_URL1)
-g.assetManager:removeRes(wupinhuode_huodejiangli_down1)
-g.mainData.userdata:unbindSetter("level",a)
-a:removeNoter()
-a._proxy:breakSweepCb()
-a:_clearTimer()
-if a._listViewAdapter then a._listViewAdapter:dispose()end
-a._listViewAdapter=nil
-a._panel=nil
-super.clear(a)
-end
-function getName(a)return g.panelNameConst.copySweepPanel end end)
-_R("game/modules/copy/dailyCopy/DailyCopyItemListItem",function(...) module(...,_SU"BaseListViewCell",_PS)
-function setData(a,b)
-a:initLayout()
-local c=1
-if b[1]==g.priceTypeConst.COPPER then
-c=1+g.mainData.petBookData:getOutput(3)/10000
-end
-local d=0
-local e=0
-if g.mainData.activityBackData:isBackOpen()then
-e=g.mainData.activityBackData:getBackPrivilegeById(g.activityBackConst.ACTIVITY_BACK_1)
-end
-local f=g.mainData.userdata.vip
-local h=g.databaseManager.vipReader:getDailyCopyAddPercent(f)/10000
-if e>0 then
-d=e+h
-else
-d=h+1
-end
-local i=g.priceIconFactory:createIconById(b[1],b[2],math.floor(math.floor(b[3]*c)*d),g.priceTypeConst.TYPE_4,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true,nil,g.soundConst.SOUND_CHAT_SEND_BTN)
-a:addChild(i)
-super.setData(a,b)
-end
-_B(_M,"initLayout",212) end)
+_R("game/modules/copy/copySweep/CopySweepPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")
+CopySweepItem=require("game.modules.copy.copySweep.CopySweepItem")CopySweepItem_total=require("game.modules.copy.copySweep.CopySweepItem_total")
+CopyProxy=require("game.modules.copy.CopyProxy")TX_URL1="copy/saodangtubiaoTX"
+wupinhuode_huodejiangli_down1="gainItem/wupinhuode_huodejiangli_down1"TemplateItem=require("game.struct.item.TemplateItem")
+_panel=nil _data=nil _listViewAdapter=nil _needAddNum=nil
+function ctor(self,args,tb)g.assetManager:loadRes(TX_URL1)g.assetManager:loadRes(wupinhuode_huodejiangli_down1)
+self._proxy=self.CopyProxy:ins()super.ctor(self,args)self._panel=nil self._needAddNum=tb.needAddNum self._isSweepAll=tb.isSweepAll
+self._data=tb.data self._copyId=tb.copyId self:_initLayout()self:setBlackBg()g.mainData.userdata:bindSetter("level",self._levelChange,self)
+self:addNoter()end function _levelChange(self)self._pauseSweep=true end
+function _lvupPanelClose(self)if not self._pauseSweep then return end self._pauseSweep=false self:_recircleTimer()
+end function addNoter(self)regNotification(g.noteConst.LEVELREWARD_CLOSE_PANEL,self._lvupPanelClose,self)
+regNotification(g.noteConst.LEVEL_UP_PANEL_CLOSE,self._lvupPanelClose,self)end
+function removeNoter(self)removeNotification(g.noteConst.LEVELREWARD_CLOSE_PANEL,self)removeNotification(g.noteConst.LEVEL_UP_PANEL_CLOSE,self)
+end function _initLayout(self)self._panel=g.baseJsonUI:new("UI_cuplicate_saoDang")self:addWidget(self._panel)
+self._panel:addEvent(self:_createTabEvent())self._panel:addTouchBeginSoundMap(self:_createTabSound())self._completeBtn=self._panel:getUIByName("Button_done")
+self._completeBtn:enableTitleStroke(ccc3(0,0,0),1,true)self._completeBtn:setTitleText(lang("shen_64"))
+self._isComplete=false self._titleLbl=self._panel:getUIByName("Label_title")self._titleLbl:setText(lang("shen_65"))
+g.util.addLabelStroke(self._titleLbl,ccc3(0x2d,0x1a,0x08))self:_initDropItems()self:_initListView()self:_updateDropItems()
+end function _initDropItems(self)local container1=self._panel:getUIByName("Panel_location1")local container2=self._panel:getUIByName("Panel_location2")
+self._dto=g.databaseManager.copyReader:getCopyInfoById(self._copyId)local tb=self._dto.heroOrEquipDrop
+local leng=#tb container1:setVisible(leng>0)container2:setVisible(leng>1)if leng==1 then container1:setPositionY((container1:getPositionY()+container2:getPositionY())/2)
+end for index,id in ipairs(tb)do local info={g.priceTypeConst.ITEM,id,0}local item=g.priceIconFactory:createIconByTable(info,g.priceTypeConst.TYPE_6,
+false,g.priceTypeConst.TIPS_TYPE_CLICK,false,true,nil,g.soundConst.SOUND_CHAT_SEND_BTN)local temp=self._panel:getUIByName(string.format("Panel_item%d",index))
+temp:addChild(item)end end function _updateDropItems(self)local tb=self._dto.heroOrEquipDrop for index,id in ipairs(tb)do
+local temp=self._panel:getUIByName(string.format("Label_item%d",index))local curNum=g.mainData.bagData:getNumByTempId(id)or 0
+local templateItem=TemplateItem:new(id)local maxNum=0 if templateItem.tempItemType==g.itemConsts.ITEM_TYPE_HEROFRAGMENT then
+local heroDbItem=g.databaseManager.heroReader:getRowById(templateItem.dbItem.composit_hero_id)maxNum=heroDbItem.frag_count
+else maxNum=templateItem.dbItem.frag_count or 0 end temp:setText(string.format("%d/%d",curNum,maxNum))if curNum>=maxNum then
+temp:setColor(ccc3(0xFF,0xC8,0x5C))else temp:setColor(ccc3(0xFF,0,0))end end end
+function showFinished(self)super.showFinished(self)self:_recircleTimer()end
+function _startSweepingLblAction(self)local index=0 local str=lang("shen_66")self._sweepingLbl:setText(str)
+local delay=CCDelayTime:create(0.6)local cb=CCCallFunc:create(function()index=index+1 if index>=4 then index=0 end
+local temp=str for i=1,index do temp=temp.."."end self._sweepingLbl:setText(temp)end)self._sweepingLbl:runAction(CCRepeatForever:create(CCSequence:createWithTwoActions(delay,cb)))
+end function _recircleTimer(self)self:_clearTimer()if self._pauseSweep then return end local cb=function()
+if self._needAddNum==nil then self._needAddNum=0 end if self._needAddNum>0 then local gap=0.1 if self._isSweepAll then
+gap=0.1 end self:_reSweep()else if self._sweepEnd then self:_sweepEnd()end end if not(self and self.setVisible)then return end
+self:setVisible(true)end self:setVisible(false)self._proxy:checkRebel(cb)end
+function _sweepEnd(self)if self._isComplete then return end self._isComplete=true g.util:performWithDelay(self,function()
+self._completeBtn:setTitleText(lang("shen_67"))self:_addData({isTotal=true,data=self:_overlapTotalRewards()})
+self:_updateDropItems()end,0.1)end
+function _overlapTotalRewards(self,rewards)local rewards=self._totalData local tb={}local copper=0 for index,var in ipairs(rewards)do
+copper=copper+var.copper var.item=var.item or{}for itemId,num in pairs(var.item)do local isNew=true for itemId1,num1 in pairs(tb)do
+if tonumber(itemId)==tonumber(itemId1)then isNew=false tb[itemId]=num1+num end end if isNew then tb[itemId]=num
+end end end local temp={}temp.copper=copper temp.totalNum=#rewards temp.item=tb return temp end
+function _clearTimer(self)if self._timerId~=-1 then g.timerManager:removeTimer(self._timerId)self._timerId=-1
+end end function _reSweep(self)self:_clearTimer()if self._proxy:getCopyLessTimes(self._copyId)<1 then Logger.showTrace("理论上是不会走到这里的，出错了");self:_sweepEnd();return end
+local itemId=g.databaseManager.currentConfigReader:getSweepItemId()if itemId then local itemNum=g.mainData.bagData:getNumByTempId(itemId)
+if itemNum<1 then g.alertSuspend:showAlert(lang("shen_113"));self:_sweepEnd();return end end local function sweepCb(data)
+if not self._addHistoryData then return end self:_addHistoryData(data)self:_addData(data[1])self._needAddNum=self._needAddNum-1
+self:_recircleTimer()end if self._proxy:fightSweep(1,sweepCb,true)==false then self:_sweepEnd()end self:_updateDropItems()
+end function _addData(self,data)self._dataLen=self._dataLen+1 self._listViewAdapter:addData(data)if self._dataLen>2 then
+self._listViewAdapter:scrollToPercent(100,0.2)end end
+function _initListView(self)self._listViewAdapter=ListViewWithBaseCellAdapter:new()self._listViewAdapter:regUI(self._panel:getUIByName("ListView_saoDang"),self.CopySweepItem,150,3)
+self._listViewAdapter:regCellCreater(self._createListViewCell,self)self._listViewAdapter:setBoundariesGap(0,50)
+self:_addHistoryData(self._data)self._dataLen=#self._data self._listViewAdapter:resetData(self._data)end
+function _addHistoryData(self,data)self._totalData=self._totalData or{}for _,tb in ipairs(data)do self._totalData[#self._totalData+1]=tb
+end end function _createListViewCell(self,index,data)local type=1 local cellClass=self.CopySweepItem if data.isTotal then
+cellClass=self.CopySweepItem_total type=2 end local cell=self._listViewAdapter:getCellByCellTypeFromPool("CopySweepCellType_"..type)
+if cell~=nil then self:checkCellMotion(index,cell)return cell end cell=cellClass:new()cell:setCellType("CopySweepCellType_"..type)
+self:checkCellMotion(index,cell)return cell end
+function checkCellMotion(self,index,cell)cell:showMotion(index==self._dataLen)end
+function _createTabEvent(self)local tab={}tab["Button_done"]=function(...)self:_completeHandler()end
+return tab end function _completeHandler(self)if not self._isComplete then self._pauseSweep=true self:_sweepEnd()
+end self:close()end function _createTabSound(self)local tab={}tab["Button_done"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+return tab end function clear(self)g.assetManager:removeRes(TX_URL1)g.assetManager:removeRes(wupinhuode_huodejiangli_down1)
+g.mainData.userdata:unbindSetter("level",self)self:removeNoter()self._proxy:breakSweepCb()self:_clearTimer()
+if self._listViewAdapter then self._listViewAdapter:dispose()end self._listViewAdapter=nil self._panel=nil
+super.clear(self)end function getName(self)return g.panelNameConst.copySweepPanel end
+end end,true)
+_R("game/modules/copy/dailyCopy/DailyCopyItemListItem",function()return function(...)
+module(...,seeall("ui.BaseListViewCell"),package.seeall)
+function setData(self,data)self:initLayout()local rate=1 if data[1]==g.priceTypeConst.COPPER and g.mainData and g.mainData.petBookData then
+rate=1+g.mainData.petBookData:getOutput(3)/10000 end local all_add=0 local back_add=0 if g.mainData and g.mainData.activityBackData and g.mainData.activityBackData:isBackOpen()then
+back_add=g.mainData.activityBackData:getBackPrivilegeById(g.activityBackConst.ACTIVITY_BACK_1)end local cur_vip=g.mainData.userdata.vip
+local value=g.databaseManager.vipReader:getDailyCopyAddPercent(cur_vip)/10000 if back_add>0 then all_add=back_add+value
+else all_add=value+1 end local temp=g.priceIconFactory:createIconById(data[1],data[2],math.floor(math.floor(data[3]*rate)*all_add),g.priceTypeConst.TYPE_4,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true,nil,g.soundConst.SOUND_CHAT_SEND_BTN)
+self:addChild(temp)super.setData(self,data)end
+function initLayout(self)self:removeAllChildrenWithCleanup(true)end
+end end,true)
 _R("game/modules/copy/dailyCopy/DailyCopyListItem",function(...) module(...,_SU"BaseListViewCell",_PS)
 proxy=_RM("copy.dailyCopy.DailyCopyProxy"):ins()
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
@@ -4973,3 +3957,21 @@ end
 super.clear(a)
 end
 function getName(a)return g.panelNameConst.dailyCopyUnlockPanel end end)
+_R("game/modules/copy/copyPass/CopyPassPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)CopyStarInfo=require("game.modules.copy.copyPanel.CopyStarInfo")
+CopyProxy=require("game.modules.copy.CopyProxy")
+function ctor(self,options,args)super.ctor(self,options)self._copyProxy=CopyProxy:ins()self._chapterDto=g.databaseManager.copyChapterReader:getCopyChapterInfoById(args.chapterId)
+self:_initLayout()self:setOutSideClose(true)end
+function _initLayout(self)self._layout=g.baseJsonUI:new("UI_cuplicate_copyFinish")self:addWidget(self._layout)
+self._starInfo=CopyStarInfo:new()self._starInfo:regInfo(self._layout)self._layout:addEvent(self:_createEvents())
+self._starInfo:resetData(self._chapterDto)if g._autoCopyEnabled then g.util:performWithDelay(self,function()
+if g._autoCopyEnabled and self and(not(tolua and tolua.isnull and tolua.isnull(self)))then self:_continueBtnHandler()
+end end,0.5)end end function _createEvents(self)local tb={}tb["Button_allStar"]=function()self:close()end
+tb["Button_continue"]=function()self:_continueBtnHandler()end return tb end
+function _continueBtnHandler(self)self._copyProxy:clearRebel()local nextChapterId=self._chapterDto.nextChapterId
+if nextChapterId and self._copyProxy:checkChapterIsOpen(nextChapterId)then g.moduleManager.open(g.panelNameConst.copyPanel,{copyChapterId=nextChapterId})
+else self:close()end end function addNoter(self)end
+function removeNoter(self)end
+function clear(self)self._starInfo:dispose()end
+function getName(self)return g.panelNameConst.copyPassPanel end
+end end,true)

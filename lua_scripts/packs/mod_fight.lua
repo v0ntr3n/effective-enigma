@@ -347,10 +347,27 @@ _R("game/modules/fight/scene/DotaEliteFightTimeScene",function(...) module(...,s
 _B(_M,"ctor",1022,"closeHandler",1568,"fightSuccess",4888,"fightFailed",590)
 function win(a)local b=CopyAccountDto:new()b.type=CopyAccountDto.TYPE_TOWER_ELITE local c,d=a.proxy:getEliteDotaDataIndex()if d then b.resource=d b.isFirstReward=true end b.drop=c local e=function()a.proxy:eliteDotaStatusUpdate()b.backCb=function()g.moduleManager.close(g.panelNameConst_TM.copySuccessPanel)a:closeHandler()end g.moduleManager.open(g.panelNameConst_TM.copySuccessPanel,{dto=b})end if d then g.moduleManager.open(g.panelNameConst_TM.dotaEliteFirstRewardPanel,{data=b.resource[1],cb=function()e()end})else e()end end
 _B(_M,"fail",5646,"fightDraw",702,"fightTimeout",701) end)
-_R("game/modules/fight/scene/DotaFightScene",function(...) module(...,seeall"game.battle.fight.FightScene_h",_PS)proxy=_RM("dota.DotaProxy"):ins()CopyAccountDto=_RS"copy.CopyAccountDto"
-_B(_M,"ctor",1022,"closeHandler",1405,"fightSuccess",5012,"fightFailed",4134)
-function win(a)local b=CopyAccountDto:new()b.type=CopyAccountDto.TYPE_TOWER b.resource=a.proxy:getAddReward(a.proxy:getCurrentData().data.reward)b.backCb=function()g.moduleManager.close(g.panelNameConst.copySuccessPanel)a.proxy:addLives()a:closeHandler()a.proxy:addRewards()a.proxy:dotaUp()a.proxy:checkElite()a.proxy:checkPurgatory()sendNotification(g.shopConst.NOTE_SHOP_RED_POINT)end g.moduleManager.open(g.panelNameConst.copySuccessPanel,{dto=b})end
-_B(_M,"fail",5645,"enterFight",6941,"fightDraw",702,"fightTimeout",701) end)
+_R("game/modules/fight/scene/DotaFightScene",function()return function(...)
+module(...,seeall("game.battle.fight.FightScene_h"),package.seeall)proxy=require("game.modules.dota.DotaProxy"):ins()
+CopyAccountDto=require("game.struct.copy.CopyAccountDto")
+function ctor(self)super.ctor(self)self:sceneReady()end
+function closeHandler(self)self.proxy:delLives()g.moduleManager.backScene()end
+function fightSuccess(self,data)local callback=function(ret)if ret=="fail"then self:fail()elseif ret=="ok"then
+self:win()end end self.proxy:normalAttackResult(callback,data.fightReport,true)end
+function fightFailed(self,data)local callback=function(ret)if ret=="fail"then self:fail()end end self.proxy:normalAttackResult(callback,{},false)
+end function win(self)local dto=CopyAccountDto:new()dto.type=CopyAccountDto.TYPE_TOWER dto.resource=self.proxy:getAddReward(self.proxy:getCurrentData().data.reward)
+g.moduleManager.open(g.panelNameConst.copySuccessPanel,{dto=dto})local proxy=self.proxy dto.backCb=function()
+g.moduleManager.close(g.panelNameConst.copySuccessPanel)if proxy then proxy:addLives()end self:closeHandler()
+if proxy then proxy:addRewards()proxy:dotaUp()proxy:checkElite()proxy:checkPurgatory()end
+sendNotification(g.shopConst.NOTE_SHOP_RED_POINT)end end
+function fail(self)local dto=CopyAccountDto:new()dto.type=CopyAccountDto.TYPE_COPY g.moduleManager.open(g.panelNameConst.copyFailPanel,{dto=dto})
+self.proxy:delLives()end function enterFight(self)if not self.proxy.currentTower.isCurrent then if self.proxy:getCanAttackTimes()<=0 then g.alertSuspend:showAlert(lang("dota_strongh_cell_no_attack_times"))return end
+end local pre_id=self.proxy.currentTower.dbItem.pre_id if pre_id then local pre_tower=self.proxy:getTowerDataById(pre_id)
+if pre_tower.isPass then self.proxy:normalAttack()else g.alertSuspend:showAlert(string.format(lang("translate_821"),pre_id))
+end else self.proxy:normalAttack()end end
+function fightDraw(self,data)self:fightFailed(data)end
+function fightTimeout(self,data)self:fightDraw(data)end
+end end,true)
 _R("game/modules/fight/scene/DotaFightTimeScene",function(...) module(...,seeall"game.battle.fight.FightScene_h",_PS)proxy=_RT("dota.DotaProxy"):ins()CopyAccountDto=_RS"copy.CopyAccountDto"
 _B(_M,"ctor",1022,"closeHandler",1405,"fightSuccess",5012,"fightFailed",4134)
 function win(a)local b=CopyAccountDto:new()b.type=CopyAccountDto.TYPE_TOWER b.resource=a.proxy:getAddReward(a.proxy:getCurrentData().data.reward)b.backCb=function()g.moduleManager.close(g.panelNameConst_TM.copySuccessPanel)a.proxy:addLives()a:closeHandler()a.proxy:addRewards()a.proxy:dotaUp()a.proxy:checkElite()a.proxy:checkPurgatory()sendNotification(g.shopConst.NOTE_SHOP_RED_POINT)end g.moduleManager.open(g.panelNameConst_TM.copySuccessPanel,{dto=b})end

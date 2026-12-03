@@ -406,6 +406,13 @@ pub struct Account {
     pub last_login_at: u64,
     pub banned_until: u64,
     pub ban_reason: Option<String>,
+    /// Optional salted credential fields persisted for MAPI `/api/login/*` across cold restarts.
+    pub password_salt: Option<String>,
+    pub password_hash: Option<String>,
+    pub is_guest: Option<bool>,
+    pub device_id: Option<String>,
+    pub reg_plosgn: Option<u32>,
+    pub login_count: Option<u64>,
 }
 
 impl Account {
@@ -434,6 +441,24 @@ impl Account {
             Some(r) => m.insert("ban_reason".into(), JsonValue::from(r.clone())),
             None => m.insert("ban_reason".into(), JsonValue::Null),
         };
+        if let Some(ref salt) = self.password_salt {
+            m.insert("password_salt".into(), JsonValue::from(salt.clone()));
+        }
+        if let Some(ref hash) = self.password_hash {
+            m.insert("password_hash".into(), JsonValue::from(hash.clone()));
+        }
+        if let Some(is_guest) = self.is_guest {
+            m.insert("is_guest".into(), JsonValue::from(is_guest));
+        }
+        if let Some(ref dev) = self.device_id {
+            m.insert("device_id".into(), JsonValue::from(dev.clone()));
+        }
+        if let Some(plosgn) = self.reg_plosgn {
+            m.insert("reg_plosgn".into(), JsonValue::from(plosgn));
+        }
+        if let Some(cnt) = self.login_count {
+            m.insert("login_count".into(), JsonValue::from(cnt));
+        }
         JsonValue::Object(m)
     }
 
@@ -448,6 +473,12 @@ impl Account {
                 characters.insert(k.clone(), uid);
             }
         }
+        let is_guest = match r.raw().get("is_guest") {
+            None | Some(JsonValue::Null) => None,
+            Some(_) => Some(r.opt_bool("is_guest", false)?),
+        };
+        let reg_plosgn = r.opt_u64_nullable("reg_plosgn")?.map(|v| v as u32);
+        let login_count = r.opt_u64_nullable("login_count")?;
         Ok(Self {
             pid: r.req_str("pid")?,
             qid: r.opt_str("qid")?.unwrap_or_default(),
@@ -458,6 +489,12 @@ impl Account {
             last_login_at: r.opt_u64("last_login_at", 0)?,
             banned_until: r.opt_u64("banned_until", 0)?,
             ban_reason: r.opt_str("ban_reason")?,
+            password_salt: r.opt_str("password_salt")?,
+            password_hash: r.opt_str("password_hash")?,
+            is_guest,
+            device_id: r.opt_str("device_id")?,
+            reg_plosgn,
+            login_count,
         })
     }
 }
@@ -506,14 +543,29 @@ pub struct HeroInstance {
 }
 
 impl HeroInstance {
+    pub fn min_total_exp_for_level(htid: u32, level: u32) -> u64 {
+        let curve_id = if htid <= 36 {
+            1
+        } else {
+            gserver_data::hero_by_htid(htid)
+                .map(|h| h.exp_curve_id)
+                .unwrap_or(2)
+        };
+        gserver_data::exp_curve_by_id(curve_id)
+            .map(|c| c.total_exp_for_level(level.max(1)))
+            .unwrap_or(0)
+    }
+
     pub fn new(hid: u64, htid: u32, level: u32) -> Self {
+        let level = level.max(1);
+        let exp = Self::min_total_exp_for_level(htid, level);
         Self {
             hid,
             htid,
             dress_id: 0,
             skin_id: 0,
-            level: level.max(1),
-            exp: 0,
+            level,
+            exp,
             evolve_level: 0,
             upgrade_level: 0,
             destiny: 0,
@@ -576,9 +628,12 @@ impl HeroInstance {
         m.insert("htid".into(), JsonValue::from(self.htid));
         m.insert("dress_id".into(), JsonValue::from(self.dress_id));
         m.insert("skin_id".into(), JsonValue::from(self.skin_id));
+        let exp = self
+            .exp
+            .max(Self::min_total_exp_for_level(self.htid, self.level));
         m.insert("level".into(), JsonValue::from(self.level));
-        m.insert("exp".into(), JsonValue::from(self.exp));
-        m.insert("soul".into(), JsonValue::from(self.exp));
+        m.insert("exp".into(), JsonValue::from(exp));
+        m.insert("soul".into(), JsonValue::from(exp));
         m.insert("evolve_level".into(), JsonValue::from(self.evolve_level));
         m.insert("upgrade_level".into(), JsonValue::from(self.upgrade_level));
         m.insert("destiny".into(), JsonValue::from(self.destiny));
@@ -787,6 +842,13 @@ pub const VIP_RECHARGE_REQUIRE: [u64; 17] = [
     300_000, 500_000, 700_000, 1_000_000,
 ];
 
+/// Parses numeric server ID from `group_id` (e.g. `"2900162"` or `"game2900162"` -> `2900162`),
+/// returning `fallback` if `group_id` is non-numeric.
+pub fn parse_server_id_from_group(group_id: &str, fallback: u32) -> u32 {
+    let digits = group_id.strip_prefix("game").unwrap_or(group_id).trim();
+    digits.parse::<u32>().unwrap_or(fallback)
+}
+
 /// Computes VIP level `0..=16` from cumulative `vip_exp` per `vip.db`.
 pub fn vip_level_from_exp(vip_exp: u64) -> u32 {
     let mut lv = 0u32;
@@ -838,9 +900,12 @@ pub struct PlayerProfile {
     pub country: u8,
     pub post: u32,
     pub guild_id: u64,
+    pub cross_guild_id: u64,
     pub town_id: u32,
     pub hero_bag_buy_times: u32,
     pub uname_change_num: u32,
+    pub transfer_sex_count: u32,
+    pub transfer_sex_buy_time: u64,
     pub create_time: u64,
     pub login_time: u64,
     pub last_login_time: u64,
@@ -913,22 +978,28 @@ impl PlayerProfile {
         dress_info.insert(fashion_id, 1);
 
         let group_str = group_id.into();
-        let resolved_group = if group_str.is_empty() {
+        let trimmed_group = group_str.strip_prefix("game").unwrap_or(&group_str).trim();
+        let resolved_group = if trimmed_group.is_empty() {
             starter.default_group_id.clone()
         } else {
-            group_str
+            trimmed_group.to_string()
         };
+        let resolved_server_id = parse_server_id_from_group(&resolved_group, starter.server_id);
 
+        let init_lv = starter.initial_level.max(1);
+        let init_exp = gserver_data::exp_curve_by_id(1)
+            .map(|c| c.total_exp_for_level(init_lv))
+            .unwrap_or(0);
         let mut profile = Self {
             uid,
             pid: pid.into(),
-            server_id: starter.server_id,
+            server_id: resolved_server_id,
             group_id: resolved_group,
             uname: trimmed.to_string(),
             utid,
             protagonist_hid,
-            level: starter.initial_level.max(1),
-            exp: 0,
+            level: init_lv,
+            exp: init_exp,
             vip: starter.initial_vip,
             vip_exp: starter.initial_vip_exp,
             fc: 0,
@@ -955,9 +1026,12 @@ impl PlayerProfile {
             country: 1,
             post: 0,
             guild_id: 0,
+            cross_guild_id: 0,
             town_id: 1,
             hero_bag_buy_times: 0,
             uname_change_num: 0,
+            transfer_sex_count: 0,
+            transfer_sex_buy_time: 0,
             create_time: now_ts,
             login_time: now_ts,
             last_login_time: now_ts,
@@ -1289,6 +1363,8 @@ impl PlayerProfile {
     pub fn to_vnsg2_user_update(&self) -> JsonValue {
         let mut m = BTreeMap::new();
         m.insert("uname".into(), JsonValue::from(self.uname.clone()));
+        m.insert("utid".into(), JsonValue::from(self.utid));
+        m.insert("htid".into(), JsonValue::from(self.utid));
         m.insert("level".into(), JsonValue::from(self.level));
         m.insert("exp".into(), JsonValue::from(self.exp));
         m.insert("vip".into(), JsonValue::from(self.vip));
@@ -1302,15 +1378,19 @@ impl PlayerProfile {
         self.insert_currency_wire_fields(&mut m);
         m.insert("execution_time".into(), JsonValue::from(self.execution_time));
         m.insert("energy_time".into(), JsonValue::from(self.energy_time));
-        m.insert("fc".into(), JsonValue::from(self.fc));
+        // Note: do NOT emit `fc` or `fight_force_max` in incremental `user.updateUser` pushes.
+        // The client computes authoritative `userdata.fc` locally via `AttrCalculateUtil:getTotalFc()`;
+        // sending the server's simplified `self.fc` here overwrites `userdata.fc` in `UserData:onUpdateUser`,
+        // causing bogus LC jumps (e.g. during hero decompose `showFcTip()`) and corrupting displayed LC.
         m.insert("fight_force".into(), JsonValue::from(self.fc));
-        m.insert(
-            "fight_force_max".into(),
-            JsonValue::from(self.fight_force_max.min(MAX_LUA_SAFE_INT)),
-        );
         m.insert(
             "hero_bag_buy_times".into(),
             JsonValue::from(self.hero_bag_buy_times),
+        );
+        m.insert("cross_guild_id".into(), JsonValue::from(self.cross_guild_id));
+        m.insert(
+            "tm_cross_guild_id".into(),
+            JsonValue::from(self.cross_guild_id),
         );
         JsonValue::Object(m)
     }
@@ -1327,9 +1407,13 @@ impl PlayerProfile {
         m.insert("uname".into(), JsonValue::from(self.uname.clone()));
         m.insert("utid".into(), JsonValue::from(self.utid));
         m.insert("htid".into(), JsonValue::from(self.utid));
+        let min_exp = gserver_data::exp_curve_by_id(1)
+            .map(|c| c.total_exp_for_level(self.level.max(1)))
+            .unwrap_or(0);
+        let exp = self.exp.max(min_exp);
         m.insert("level".into(), JsonValue::from(self.level));
-        m.insert("exp".into(), JsonValue::from(self.exp));
-        m.insert("exp_num".into(), JsonValue::from(self.exp));
+        m.insert("exp".into(), JsonValue::from(exp));
+        m.insert("exp_num".into(), JsonValue::from(exp));
         m.insert("vip".into(), JsonValue::from(self.vip));
         m.insert("vip_exp".into(), JsonValue::from(self.vip_exp));
 
@@ -1438,6 +1522,11 @@ impl PlayerProfile {
         m.insert("country".into(), JsonValue::from(self.country));
         m.insert("post".into(), JsonValue::from(self.post));
         m.insert("guild_id".into(), JsonValue::from(self.guild_id));
+        m.insert("cross_guild_id".into(), JsonValue::from(self.cross_guild_id));
+        m.insert(
+            "tm_cross_guild_id".into(),
+            JsonValue::from(self.cross_guild_id),
+        );
         m.insert("town_id".into(), JsonValue::from(self.town_id));
         m.insert("create_time".into(), JsonValue::from(self.create_time));
         m.insert("login_time".into(), JsonValue::from(self.login_time));
@@ -1655,6 +1744,11 @@ impl PlayerProfile {
         m.insert("country".into(), JsonValue::from(self.country));
         m.insert("post".into(), JsonValue::from(self.post));
         m.insert("guild_id".into(), JsonValue::from(self.guild_id));
+        m.insert("cross_guild_id".into(), JsonValue::from(self.cross_guild_id));
+        m.insert(
+            "tm_cross_guild_id".into(),
+            JsonValue::from(self.cross_guild_id),
+        );
         m.insert("town_id".into(), JsonValue::from(self.town_id));
         m.insert(
             "hero_bag_buy_times".into(),
@@ -1663,6 +1757,14 @@ impl PlayerProfile {
         m.insert(
             "uname_change_num".into(),
             JsonValue::from(self.uname_change_num),
+        );
+        m.insert(
+            "transfer_sex_count".into(),
+            JsonValue::from(self.transfer_sex_count),
+        );
+        m.insert(
+            "transfer_sex_buy_time".into(),
+            JsonValue::from(self.transfer_sex_buy_time),
         );
         m.insert("create_time".into(), JsonValue::from(self.create_time));
         m.insert("login_time".into(), JsonValue::from(self.login_time));
@@ -1871,11 +1973,15 @@ impl PlayerProfile {
         }
         act_star_sign_claimed.sort_unstable();
 
+        let group_id = r.opt_str("group_id")?.unwrap_or_else(|| "2900161".into());
+        let stored_server_id = r.opt_u32("server_id", 2_900_161)?;
+        let server_id = parse_server_id_from_group(&group_id, stored_server_id);
+
         Ok(Self {
             uid: r.req_u64("uid")?,
             pid: r.req_str("pid")?,
-            server_id: r.opt_u32("server_id", 2_900_161)?,
-            group_id: r.opt_str("group_id")?.unwrap_or_else(|| "2900161".into()),
+            server_id,
+            group_id,
             uname: r.req_str("uname")?,
             utid: r.req_u32("utid")?,
             protagonist_hid: r.req_u64("protagonist_hid")?,
@@ -1907,9 +2013,12 @@ impl PlayerProfile {
             country: r.opt_u8("country", 1)?,
             post: r.opt_u32("post", 0)?,
             guild_id: r.opt_u64("guild_id", 0)?,
+            cross_guild_id: r.opt_u64("cross_guild_id", 0)?,
             town_id: r.opt_u32("town_id", 1)?,
             hero_bag_buy_times: r.opt_u32("hero_bag_buy_times", 0)?,
             uname_change_num: r.opt_u32("uname_change_num", 0)?,
+            transfer_sex_count: r.opt_u32("transfer_sex_count", 0)?,
+            transfer_sex_buy_time: r.opt_u64("transfer_sex_buy_time", 0)?,
             create_time: r.opt_u64("create_time", 0)?,
             login_time: r.opt_u64("login_time", 0)?,
             last_login_time: r.opt_u64("last_login_time", 0)?,

@@ -3256,56 +3256,37 @@ end
 _B(_M,"_initItemContainer",2289,"_createEventTab",2610,"_createTabSound",1933,"_getReward",1574)
 function getName(a)return g.panelNameConst.bigWheelRewardPanel end
 _B(_M,"dispose",2944) end)
-_R("game/modules/activity/btn/ActivityListBtnCell",function(...) module(...,_SU"BaseListViewCell",_PS)
-ActivityProxy=_RM"activity.ActivityProxy"
-function ctor(a)
-super.ctor(a)
-a.data=nil
-a.proxy=ActivityProxy:ins()
-a:initlayout()
-a.isSelect=false
-end
-function initlayout(a)
-a.panel=g.baseJsonUI:new("UI_activity_activityCell")
-a:addChild(a.panel)
-a.button_activity=a.panel:getUIByName("Button_activity")
-a.image=a.panel:getUIByName("Image_19")
-a.image_red=a.panel:getUIByName("Image_red")
-a.label_name=a.panel:getUIByName("Label_name")
-a.image_red:setVisible(false)
-a.button_activity:setTitleOffsetPosition(ccp(15,0))
-a.button_activity:setTitleColor(ccc3(0xd3,0xbd,0x90))
-a.button_activity:enableTitleStroke(ccc3(0x42,0x1f,0x1b),1,true)
-a.panel:addEvent(a:createTabEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-end
-_B(_M,"setRedPointVisible",2019,"setNewIconVisible",4400,"addNewTips",6238,"removeNewTips",3197,"setData",6371)
-function createTabEvent(a)
-local b={}
-b["Button_activity"]=function()
-a:cellSelectedBySelf()
-end
-return b
-end
-_B(_M,"createTabSound",1916)
-function setSelected(a)
-if a.isSelect then return end
-a.isSelect=true
-a.button_activity:setBright(false)
-sendNotification(g.noteConst.ACTIVITY_REFRESH_ITEM,a.data)
-a.proxy:setShowNewByActId(a.data["id"])
-a:setNewIconVisible(false)
-end
-function cancelSelected(a)a.isSelect=false a.button_activity:setBright(true)end
-function dispose(a)
-a:removeNewTips()
-if a.panel then
-a.panel:removeFromParentAndCleanup(true)
-a.panel=nil
-end
-a.proxy=nil
-super.dispose(a)
-end end)
+_R("game/modules/activity/btn/ActivityListBtnCell",function()return function(...)
+module(...,seeall("ui.BaseListViewCell"),package.seeall)ActivityProxy=require("game.modules.activity.ActivityProxy")
+function ctor(self)super.ctor(self)self.data=nil self.proxy=ActivityProxy:ins()self:initlayout()self.isSelect=false
+end function initlayout(self)self.panel=g.baseJsonUI:new("UI_activity_activityCell")self:addChild(self.panel)
+self.button_activity=self.panel:getUIByName("Button_activity")self.image=self.panel:getUIByName("Image_19")
+self.image_red=self.panel:getUIByName("Image_red")self.label_name=self.panel:getUIByName("Label_name")if self.label_name then
+self.label_name:setAnchorPoint(CCPoint(0,0.5))self.label_name:setPositionX(86)end self.image_red:setVisible(false)
+self.button_activity:setTitleOffsetPosition(ccp(15,0))self.button_activity:setTitleColor(ccc3(0xd3,0xbd,0x90))
+self.button_activity:enableTitleStroke(ccc3(0x42,0x1f,0x1b),1,true)self.panel:addEvent(self:createTabEvent())
+self.panel:addTouchBeginSoundMap(self:createTabSound())end
+function setRedPointVisible(self,visi)self.data.isRedShow=visi self.image_red:setVisible(visi)end
+function setNewIconVisible(self,visi)if visi then self.image_red:setVisible(false)self:addNewTips()else
+self.image_red:setVisible(self.data.isRedShow)self:removeNewTips()end end
+function addNewTips(self)if self.effectSprite then return end local data={}data.type=g.modelConst.MT_NORMALEFFECT
+data.motion_id="newziUI"data.path="common/"self.effectSprite=g.actionDisplayManager:getActionSprite(data)
+self.effectSprite:setPosition(ccp(165,62))self:addNode(self.effectSprite)self.effectSprite:play()end
+function removeNewTips(self)if self.effectSprite then self.effectSprite:dispose()self.effectSprite:removeFromParentAndCleanup(true)
+self.effectSprite=nil end end
+function setData(self,data)self.data=data self.label_name:setScale(1)self.label_name:setText(self.data["name"])
+local lblW=self.label_name:getContentSize().width if lblW>125 then self.label_name:setScale(125/lblW)end
+self:setRedPointVisible(data.isRedShow)self:setNewIconVisible(self.proxy:isNotShowNewByActId(self.data["id"]))
+iconTexturePath=string.format("%s%s.png",g.resPathConst.Icon,self.data["icon"])self.image:loadTexture(iconTexturePath)
+end function createTabEvent(self)local tab={}tab["Button_activity"]=function()self:cellSelectedBySelf()
+end return tab end function createTabSound(self)local tab={}tab["Button_activity"]=g.soundConst.SOUND_UI_NORMAL_TABBUTTON
+return tab end function setSelected(self)if self.isSelect then return end self.isSelect=true self.button_activity:setBright(false)
+sendNotification(g.noteConst.ACTIVITY_REFRESH_ITEM,self.data)self.proxy:setShowNewByActId(self.data["id"])
+self:setNewIconVisible(false)end
+function cancelSelected(self)self.isSelect=false self.button_activity:setBright(true)end
+function dispose(self)self:removeNewTips()if self.panel then self.panel:removeFromParentAndCleanup(true)
+self.panel=nil end self.proxy=nil super.dispose(self)end
+end end,true)
 _R("game/modules/activity/cell/ActivityItemCell",function(...) module(...,_SU"BaseListViewCell",_PS)
 _B(_M,"ctor",6817,"setData",5875)
 function createIcon(a,b,c)

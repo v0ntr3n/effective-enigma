@@ -348,39 +348,99 @@ end
 return b
 end
 _B(_M,"_clonData",3261) end)
-_R("game/modules/trialRoad/TrialRoadScene",function(...) module(...,_SU"BaseScene",_PS)TrialRoadMapCompnent=_RM"trialRoad.compnent.TrialRoadMapCompnent"TrialRoadFunctionCompnent=_RM"trialRoad.compnent.TrialRoadFunctionCompnent"TrialRoadProxy=_RM"trialRoad.TrialRoadProxy"
-function getName(a)return g.sceneNameConst.trialRoadScene end
-function getBgMusicId(a)return 120039 end
-function addNote(a)g.mainData.trialRoadData:bindSetter("score",a._freshPoint,a)g.mainData.trialRoadData:bindSetter("isAutoFight",a._freshAutoFightView,a)regNotification(g.noteConst.NOTE_TRIALRAOS_FRESHENEMY_SUCCESS,a._noteFreshEnemySuccessHandler,a)regNotification(g.noteConst.NOTE_TRIALRAOS_REPELENEMY_SUCCESS,a._noteRepelEnemySuccessHandler,a)regNotification(g.noteConst.NOTE_TRIALROAD_DAN_CHANGE,a._noteDanChangeHandler,a)regNotification(g.noteConst.NOTE_TRIALROAD_RED_CHANGE,a._freshRed,a)regNotification(g.noteConst.NOTE_TRIALROAD_DAY0_FRESH,a._notefay0FreshHandler,a)regNotification(g.noteConst.NOE_TRIALROAD_DAYO,a._noteDay0Tips,a)end
-function removeNote(a)g.mainData.trialRoadData:unbindSetter("score",a)g.mainData.trialRoadData:unbindSetter("isAutoFight",a)removeNotification(g.noteConst.NOTE_TRIALRAOS_FRESHENEMY_SUCCESS,a)removeNotification(g.noteConst.NOTE_TRIALRAOS_REPELENEMY_SUCCESS,a)removeNotification(g.noteConst.NOTE_TRIALROAD_DAN_CHANGE,a)removeNotification(g.noteConst.NOTE_TRIALROAD_RED_CHANGE,a)removeNotification(g.noteConst.NOTE_TRIALROAD_DAY0_FRESH,a)removeNotification(g.noteConst.NOE_TRIALROAD_DAYO,a)end
-function _loadRes(a)g.assetManager:loadRes"trialRoad/shilianTX_duanweitisheng"g.assetManager:loadRes"trialRoad/shilianTX_guang"g.assetManager:loadRes"trialRoad/shilianTX_wujiangsiwang"g.assetManager:loadRes"trialRoad/shilianTX_duanweijiangji"g.assetManager:loadRes"trialRoad/shilianTX_wujiangchuxian"g.assetManager:loadRes"trialRoad/shilianTX_jizhong"end
-function _unloadRes(a)g.assetManager:removeRes"trialRoad/shilianTX_duanweitisheng"g.assetManager:removeRes"trialRoad/shilianTX_guang"g.assetManager:removeRes"trialRoad/shilianTX_wujiangsiwang"g.assetManager:removeRes"trialRoad/shilianTX_duanweijiangji"g.assetManager:removeRes"trialRoad/shilianTX_wujiangchuxian"g.assetManager:removeRes"trialRoad/shilianTX_jizhong"end
-function dispose(a)a:removeNote()a:_unloadRes()if a._trrigeTimer then g.timerManager:removeTimer(a._trrigeTimer)a._trrigeTimer=nil end a._mapCompnent:dispose()a._mapCompnent=nil g.mainData.trialRoadData.isAutoFight=false super.dispose(a)end
-function ctor(a)super.ctor(a)a._proxy=TrialRoadProxy:ins()end
-function enterShow(a)a:_initLayout()a:_loadRes()a:_initScene()a:addNote()a:sceneReady()end
-function _initLayout(a)a.panel=g.baseJsonUI:new"UI_TrialRoad_main"a:addWidget(a.panel)a.panel:addEvent(a:_creatEventTb())a.panel:addTouchBeginSoundMap(a:_creatEventSoundTb())a.Label_jifen=a.panel:getUIByName"Label_jifen"a.Label_dan_grading=a.panel:getUIByName"Label_dan_grading"a.Image_dan_grading=a.panel:getUIByName"Image_dan_grading"a.Label_time=a.panel:getUIByName"Label_time"a.Label_freshNum=a.panel:getUIByName"Label_hetuiNum_2"a.Label_hetuiNum=a.panel:getUIByName"Label_shuaxinNum"a.Panel_map=a.panel:getUIByName"Panel_map"a.Panel_function=a.panel:getUIByName"Panel_gognneng_pos"a.Image_tsak_red=a.panel:getUIByName"Image_tsak_red"a.Label_next_integral=a.panel:getUIByName"Label_next_integral"a.Label_dan_gradDes=a.panel:getUIByName"Label_dan_gradDes"a.Label_dan_gradingDes=a.panel:getUIByName"Label_dan_gradingDes"a.Label_auto=a.panel:getUIByName"Label_auto"local b=g.mainData.configData:getConfig(g.trialRoadConst.TRIALROAD_PASS_FIGHT)if b==nil then b=false g.mainData.configData:setConfig(g.trialRoadConst.TRIALROAD_PASS_FIGHT,false)end a.CheckBox_4=a.panel:getUIByName"CheckBox_4"local function c(a,b)if b==TOUCH_EVENT_BEGAN then AudioEngine.playEffectByID(g.soundConst.SOUND_SELECTED)end if b==CHECKBOX_STATE_EVENT_SELECTED then g.mainData.configData:setConfig(g.trialRoadConst.TRIALROAD_PASS_FIGHT,true)elseif b==CHECKBOX_STATE_EVENT_UNSELECTED then g.mainData.configData:setConfig(g.trialRoadConst.TRIALROAD_PASS_FIGHT,false)end end a.CheckBox_4:setSelectedState(b)a.CheckBox_4:addEventListenerCheckBox(c)end
-function _initScene(a)a:_freshMapCompnent()a:_freshPoint()a:_freshTimes()a:_addTrrigerTimer()a:_freshRed()a:_checkFistEnter()a:_freshAutoFightView()end
-function _freshMapCompnent(a)if a._mapCompnent==nil then a._mapCompnent=TrialRoadMapCompnent:new()a.Panel_map:addChild(a._mapCompnent)end a._mapCompnent:freshCompnent()end
-function _freshTimes(a)local b=g.mainData.trialRoadData:getTotalFreshNum()-g.mainData.trialRoadData:getUsedFreshNum()if b<0 then b=0 end a.Label_freshNum:setText(b.."/"..g.mainData.trialRoadData:getTotalFreshNum())b=g.mainData.trialRoadData:getTotalDrinkBackNum()-g.mainData.trialRoadData:getUsedDrinkBackNum()if b<0 then b=0 end a.Label_hetuiNum:setText(b.."/"..g.mainData.trialRoadData:getTotalDrinkBackNum())end
-function _freshPoint(a)a.Label_jifen:setText(g.mainData.trialRoadData:getPointCount())local b=g.mainData.trialRoadData:getCurDanRecord()a.Label_dan_grading:setText(b.dan_grading)a.Image_dan_grading:loadTexture(string.format("%s%s.png",g.resPathConst.trialRoad,b.resource_di))if g.databaseManager.trialRoadIntegralReader:isMaxDanById(b.id)then a.Label_next_integral:setVisible(false)a.Label_dan_gradingDes:setText(lang"translate_2511")else a.Label_next_integral:setVisible(true)a.Label_dan_gradingDes:setText(lang"ui_3258")local c=g.databaseManager.trialRoadIntegralReader:getRowById(b.id+1)a.Label_next_integral:setText(c.integral-g.mainData.trialRoadData:getPointCount())end local d=g.databaseManager.trialRoadConfigReader:getDbByKey"protect_dan_grading"a.Label_dan_gradDes:setVisible(false)for e,f in pairs(d)do if b.dan_grading_type==f then a.Label_dan_gradDes:setVisible(true)break end end end
-function _freshAutoFightView(a)if g.mainData.trialRoadData.isAutoFight then a.Label_auto:setText(lang"boss_15")else a.Label_auto:setText(lang"ui_3338")end end
-function _addTrrigerTimer(a)if a._trrigeTimer then return end local b=g.timeManager:getServerTime()local c=g.mainData.trialRoadData:getFinishTime()local d=c-b if d<=0 then return end a.Label_time:setText(g.timeUtil:getTimeStringLongTime(d))local e=function()d=d-1 a.Label_time:setText(g.timeUtil:getTimeStringLongTime(d))end local f=function()a:_trrigeTimeFinshHandler()end a._trrigeTimer=g.timerManager:addTimer(1,e,f,d)end
-function _trrigeTimeFinshHandler(a)g.timerManager:removeTimer(a._trrigeTimer)a._trrigeTimer=nil if not a._proxy:isFight()then g.trialRoadRedTree:freshNodeState(g.redDotNodeConst.RED_TRIALROAD_REWARD)g.trialRoadRedTree:freshNodeState(g.redDotNodeConst.RED_TRIALROAD_DAY_REWARD)g.trialRoadRedTree:freshNodeState(g.redDotNodeConst.RED_TRIALROAD_SAIJI_REWARD)g.trialRoadRedTree:freshNodeState(g.redDotNodeConst.RED_TRIALROAD_DAN_REWARD)a:_btnbackHandler()g.moduleManager.open(g.panelNameConst.trialRoadEndPanel)end end
-function _checkFistEnter(a)local b=g.mainData.configData:getConfig(g.trialRoadConst.TRIALROAD_ENTER_TIME)local c=g.timeManager:getServerTime()if b==nil then g.mainData.configData:setConfig(g.trialRoadConst.TRIALROAD_ENTER_TIME,c)return end g.mainData.configData:setConfig(g.trialRoadConst.TRIALROAD_ENTER_TIME,c)g.trialRoadRedTree:freshNodeState(g.redDotNodeConst.RED_TRIALROAD_SAIJI_DAYFIRST)end
-function _playDanChangeAct(a,b)g.moduleManager.open(g.panelNameConst.trialRoadDanChangePanel,b)end
-function _freshRed(a)g.trialRoadRedTree:freshUIState(a.Image_tsak_red,g.redDotNodeConst.RED_TRIALROAD_REWARD,g.redDotNodeConst.REDDOT_TYPE_NORMAL)end
-function _noteDanChangeHandler(a,b)local c=b.data a:_playDanChangeAct(c)end
-function _noteFreshEnemySuccessHandler(a)a._mapCompnent:freshCompnent(true)a:_freshTimes()end
-function _noteRepelEnemySuccessHandler(a)a:_freshMapCompnent()a:_freshTimes()end
-function _notefay0FreshHandler(a)a:_freshMapCompnent()a:_freshPoint()a:_freshTimes()a:_freshRed()end
-function _noteDay0Tips(a)a._proxy:day0Tips()end
-function _btnFreshHandler(a)if g.mainData.trialRoadData.hp<=0 then g.alertSuspend:showAlert(lang"translate_2513")return end a._proxy:csFresh()end
-function _btnDrinkBackHandler(a)if g.mainData.trialRoadData.hp<=0 then g.alertSuspend:showAlert(lang"translate_2513")return end a._proxy:csDrinkBack()end
-function _btnTaskHandler(a)g.moduleManager.open(g.panelNameConst.trialRoadTaskPanel)end
-_B(_M,"_btnFunctionHandler",1184,"_btnbackHandler",531)
-function _btnAutoFightHandler(a)if g.mainData.trialRoadData.isAutoFight then g.mainData.trialRoadData.isAutoFight=false else g.mainData.trialRoadData.isAutoFight=true a._proxy:checkEnterAutoFight()end end
-function _creatEventTb(a)local b={}b.Button_return=function()a:_btnbackHandler()end b.Button_shuaxin=function()a:_btnFreshHandler()end b.Button_task=function()a:_btnTaskHandler()end b.Button_hetui=function()a:_btnDrinkBackHandler()end b.Button_function=function()a:_btnFunctionHandler()end b.Button_formation=function()g.moduleManager.open(g.panelNameConst.formationPanel)end b.Button_auto=function()a:_btnAutoFightHandler()end return b end
-function _creatEventSoundTb(a)local b={}b.Button_return=4 b.Button_shuaxin=2 b.Button_task=2 b.Button_hetui=2 b.Button_function=2 b.Button_formation=2 return b end end)
+_R("game/modules/trialRoad/TrialRoadScene",function()return function(...)
+module(...,seeall("ui.BaseScene"),package.seeall)TrialRoadMapCompnent=require("game.modules.trialRoad.compnent.TrialRoadMapCompnent")
+TrialRoadFunctionCompnent=require("game.modules.trialRoad.compnent.TrialRoadFunctionCompnent")
+TrialRoadProxy=require("game.modules.trialRoad.TrialRoadProxy")
+function getName(self)return g.sceneNameConst.trialRoadScene end
+function getBgMusicId(self)return 120039 end
+function addNote(self)g.mainData.trialRoadData:bindSetter("score",self._freshPoint,self)g.mainData.trialRoadData:bindSetter("isAutoFight",self._freshAutoFightView,self)
+regNotification(g.noteConst.NOTE_TRIALRAOS_FRESHENEMY_SUCCESS,self._noteFreshEnemySuccessHandler,self)
+regNotification(g.noteConst.NOTE_TRIALRAOS_REPELENEMY_SUCCESS,self._noteRepelEnemySuccessHandler,self)
+regNotification(g.noteConst.NOTE_TRIALROAD_DAN_CHANGE,self._noteDanChangeHandler,self)regNotification(g.noteConst.NOTE_TRIALROAD_RED_CHANGE,self._freshRed,self)
+regNotification(g.noteConst.NOTE_TRIALROAD_DAY0_FRESH,self._notefay0FreshHandler,self)regNotification(g.noteConst.NOE_TRIALROAD_DAYO,self._noteDay0Tips,self)
+end function removeNote(self)g.mainData.trialRoadData:unbindSetter("score",self)g.mainData.trialRoadData:unbindSetter("isAutoFight",self)
+removeNotification(g.noteConst.NOTE_TRIALRAOS_FRESHENEMY_SUCCESS,self)removeNotification(g.noteConst.NOTE_TRIALRAOS_REPELENEMY_SUCCESS,self)
+removeNotification(g.noteConst.NOTE_TRIALROAD_DAN_CHANGE,self)removeNotification(g.noteConst.NOTE_TRIALROAD_RED_CHANGE,self)
+removeNotification(g.noteConst.NOTE_TRIALROAD_DAY0_FRESH,self)removeNotification(g.noteConst.NOE_TRIALROAD_DAYO,self)
+end function _loadRes(self)g.assetManager:loadRes("trialRoad/shilianTX_duanweitisheng")g.assetManager:loadRes("trialRoad/shilianTX_guang")
+g.assetManager:loadRes("trialRoad/shilianTX_wujiangsiwang")g.assetManager:loadRes("trialRoad/shilianTX_duanweijiangji")
+g.assetManager:loadRes("trialRoad/shilianTX_wujiangchuxian")g.assetManager:loadRes("trialRoad/shilianTX_jizhong")
+end function _unloadRes(self)g.assetManager:loadRes("trialRoad/shilianTX_duanweitisheng")g.assetManager:loadRes("trialRoad/shilianTX_guang")
+g.assetManager:loadRes("trialRoad/shilianTX_wujiangsiwang")g.assetManager:loadRes("trialRoad/shilianTX_duanweijiangji")
+g.assetManager:loadRes("trialRoad/shilianTX_wujiangchuxian")g.assetManager:loadRes("trialRoad/shilianTX_jizhong")
+end function dispose(self)self:removeNote()self._unloadRes()if self._trrigeTimer then g.timerManager:removeTimer(self._trrigeTimer)
+self._trrigeTimer=nil end self._mapCompnent:dispose()self._mapCompnent=nil g.mainData.trialRoadData.isAutoFight=false
+super.dispose(self)end function ctor(self)super.ctor(self)self._proxy=TrialRoadProxy:ins()end
+function enterShow(self)self:_initLayout()self:_loadRes()self:_initScene()self:addNote()self:sceneReady()
+end function _initLayout(self)self.panel=g.baseJsonUI:new("UI_TrialRoad_main")self:addWidget(self.panel)
+self.panel:addEvent(self:_creatEventTb())self.panel:addTouchBeginSoundMap(self:_creatEventSoundTb())self.Label_jifen=self.panel:getUIByName("Label_jifen")
+self.Label_dan_grading=self.panel:getUIByName("Label_dan_grading")self.Image_dan_grading=self.panel:getUIByName("Image_dan_grading")
+self.Label_time=self.panel:getUIByName("Label_time")self.Label_freshNum=self.panel:getUIByName("Label_hetuiNum_2")
+self.Label_hetuiNum=self.panel:getUIByName("Label_shuaxinNum")self.Panel_map=self.panel:getUIByName("Panel_map")
+self.Panel_function=self.panel:getUIByName("Panel_gognneng_pos")self.Image_tsak_red=self.panel:getUIByName("Image_tsak_red")
+self.Label_next_integral=self.panel:getUIByName("Label_next_integral")self.Label_dan_gradDes=self.panel:getUIByName("Label_dan_gradDes")
+self.Label_dan_gradingDes=self.panel:getUIByName("Label_dan_gradingDes")self.Label_auto=self.panel:getUIByName("Label_auto")
+local state=g.mainData.configData:getConfig(g.trialRoadConst.TRIALROAD_PASS_FIGHT)if state==nil then
+state=false g.mainData.configData:setConfig(g.trialRoadConst.TRIALROAD_PASS_FIGHT,false)end self.CheckBox_4=self.panel:getUIByName("CheckBox_4")
+local function callCheckBox(sender,eventType)if eventType==TOUCH_EVENT_BEGAN then AudioEngine.playEffectByID(g.soundConst.SOUND_SELECTED)
+end if eventType==CHECKBOX_STATE_EVENT_SELECTED then g.mainData.configData:setConfig(g.trialRoadConst.TRIALROAD_PASS_FIGHT,true)
+elseif eventType==CHECKBOX_STATE_EVENT_UNSELECTED then g.mainData.configData:setConfig(g.trialRoadConst.TRIALROAD_PASS_FIGHT,false)
+end end self.CheckBox_4:setSelectedState(state)self.CheckBox_4:addEventListenerCheckBox(callCheckBox)end
+function _initScene(self)self:_freshMapCompnent()self:_freshPoint()self:_freshTimes()self:_addTrrigerTimer()
+self:_freshRed()self:_checkFistEnter()self:_freshAutoFightView()end
+function _freshMapCompnent(self)if self._mapCompnent==nil then self._mapCompnent=TrialRoadMapCompnent:new()
+self.Panel_map:addChild(self._mapCompnent)end self._mapCompnent:freshCompnent()end
+function _freshTimes(self)local temp=g.mainData.trialRoadData:getTotalFreshNum()-g.mainData.trialRoadData:getUsedFreshNum()
+if temp<0 then temp=0 end self.Label_freshNum:setText(temp.."/"..g.mainData.trialRoadData:getTotalFreshNum())
+temp=g.mainData.trialRoadData:getTotalDrinkBackNum()-g.mainData.trialRoadData:getUsedDrinkBackNum()if temp<0 then
+temp=0 end self.Label_hetuiNum:setText(temp.."/"..g.mainData.trialRoadData:getTotalDrinkBackNum())end
+function _freshPoint(self)self.Label_jifen:setText(g.mainData.trialRoadData:getPointCount())local danRecord=g.mainData.trialRoadData:getCurDanRecord()
+self.Label_dan_grading:setText(danRecord.dan_grading)self.Image_dan_grading:loadTexture(string.format("%s%s.png",g.resPathConst.trialRoad,danRecord.resource_di))
+local nextId=nil local ids=g.databaseManager.trialRoadIntegralReader:getAllIds()for i,v in ipairs(ids)do
+if v==danRecord.id and ids[i+1]then nextId=ids[i+1]break end end if g.databaseManager.trialRoadIntegralReader:isMaxDanById(danRecord.id)or not nextId then
+self.Label_next_integral:setVisible(false)self.Label_dan_gradingDes:setText(lang("translate_2511"))else
+self.Label_next_integral:setVisible(true)self.Label_dan_gradingDes:setText(lang("ui_3258"))local record=g.databaseManager.trialRoadIntegralReader:getRowById(nextId)
+self.Label_next_integral:setText(record.integral-g.mainData.trialRoadData:getPointCount())end local protectDanTypes=g.databaseManager.trialRoadConfigReader:getDbByKey("protect_dan_grading")
+self.Label_dan_gradDes:setVisible(false)for k,v in pairs(protectDanTypes)do if danRecord.dan_grading_type==v then
+self.Label_dan_gradDes:setVisible(true)break end end end
+function _freshAutoFightView(self)if g.mainData.trialRoadData.isAutoFight then self.Label_auto:setText(lang("boss_15"))
+else self.Label_auto:setText(lang("ui_3338"))end end
+function _addTrrigerTimer(self)if self._trrigeTimer then return end local cruTime=g.timeManager:getServerTime()
+local finishTime=g.mainData.trialRoadData:getFinishTime()local leastTime=finishTime-cruTime if leastTime<=0 then return end
+self.Label_time:setText(g.timeUtil:getTimeStringLongTime(leastTime))local perSecCb=function()leastTime=leastTime-1
+self.Label_time:setText(g.timeUtil:getTimeStringLongTime(leastTime))end local finishCb=function()self:_trrigeTimeFinshHandler()end
+self._trrigeTimer=g.timerManager:addTimer(1,perSecCb,finishCb,leastTime)end
+function _trrigeTimeFinshHandler(self)g.timerManager:removeTimer(self._trrigeTimer)self._trrigeTimer=nil
+if not self._proxy:isFight()then g.trialRoadRedTree:freshNodeState(g.redDotNodeConst.RED_TRIALROAD_REWARD)
+g.trialRoadRedTree:freshNodeState(g.redDotNodeConst.RED_TRIALROAD_DAY_REWARD)g.trialRoadRedTree:freshNodeState(g.redDotNodeConst.RED_TRIALROAD_SAIJI_REWARD)
+g.trialRoadRedTree:freshNodeState(g.redDotNodeConst.RED_TRIALROAD_DAN_REWARD)self:_btnbackHandler()g.moduleManager.open(g.panelNameConst.trialRoadEndPanel)
+end end function _checkFistEnter(self)local lastEnterTime=g.mainData.configData:getConfig(g.trialRoadConst.TRIALROAD_ENTER_TIME)
+local ctuTime=g.timeManager:getServerTime()if lastEnterTime==nil then g.mainData.configData:setConfig(g.trialRoadConst.TRIALROAD_ENTER_TIME,ctuTime)
+return end g.mainData.configData:setConfig(g.trialRoadConst.TRIALROAD_ENTER_TIME,ctuTime)g.trialRoadRedTree:freshNodeState(g.redDotNodeConst.RED_TRIALROAD_SAIJI_DAYFIRST)
+end function _playDanChangeAct(self,danChangeInfo)g.moduleManager.open(g.panelNameConst.trialRoadDanChangePanel,danChangeInfo)
+end function _freshRed(self)g.trialRoadRedTree:freshUIState(self.Image_tsak_red,g.redDotNodeConst.RED_TRIALROAD_REWARD,g.redDotNodeConst.REDDOT_TYPE_NORMAL)
+end function _noteDanChangeHandler(self,data)local danChangeInfo=data.data self:_playDanChangeAct(danChangeInfo)
+end function _noteFreshEnemySuccessHandler(self)self._mapCompnent:freshCompnent(true)self:_freshTimes()
+end function _noteRepelEnemySuccessHandler(self)self:_freshMapCompnent()self:_freshTimes()end
+function _notefay0FreshHandler(self)self:_freshMapCompnent()self:_freshPoint()self:_freshTimes()self:_freshRed()
+end function _noteDay0Tips(self)self._proxy:day0Tips()end
+function _btnFreshHandler(self)if g.mainData.trialRoadData.hp<=0 then g.alertSuspend:showAlert(lang("translate_2513"))return end
+self._proxy:csFresh()end function _btnDrinkBackHandler(self)if g.mainData.trialRoadData.hp<=0 then g.alertSuspend:showAlert(lang("translate_2513"))return end
+self._proxy:csDrinkBack()end function _btnTaskHandler(self)g.moduleManager.open(g.panelNameConst.trialRoadTaskPanel)
+end function _btnFunctionHandler(self)g.moduleManager.open(g.panelNameConst.trialRoadFunctionCompnent)end
+function _btnbackHandler(self)g.moduleManager.backScene()end
+function _btnAutoFightHandler(self)if g.mainData.userdata.vip<g.databaseManager.trialRoadConfigReader:getDbByKey("auto_vip")then
+g.alertSuspend:showAlert(string.format(lang("translate_2599"),g.databaseManager.trialRoadConfigReader:getDbByKey("auto_vip")))
+return end if g.mainData.trialRoadData.isAutoFight then g.mainData.trialRoadData.isAutoFight=false else g.mainData.trialRoadData.isAutoFight=true
+self._proxy:checkEnterAutoFight()end end
+function _creatEventTb(self)local t={}t.Button_return=function()self:_btnbackHandler()end t.Button_shuaxin=function()self:_btnFreshHandler()end
+t.Button_task=function()self:_btnTaskHandler()end t.Button_hetui=function()self:_btnDrinkBackHandler()end
+t.Button_function=function()self:_btnFunctionHandler()end t.Button_formation=function()g.moduleManager.open(g.panelNameConst.formationPanel)end
+t.Button_auto=function()self:_btnAutoFightHandler()end return t end
+function _creatEventSoundTb(self)local t={}t.Button_return=4 t.Button_shuaxin=2 t.Button_task=2 t.Button_hetui=2
+t.Button_function=2 t.Button_formation=2 return t end
+end end,true)
 _R("game/modules/trialRoad/compnent/TrialRoadDanDownSprite",function(...) module(...,_SU"BaseUI",_PS)
 _B(_M,"createInstance",239,"dispose",1667,"ctor",3506)
 function _initLayout(a)
@@ -787,161 +847,61 @@ function _enemySpriteTouchDead(a,b)b:showDisappera(function()b:removeFromParentA
 function _removeTargetSprite(a,b,c)local d=a._heroSprites[b][c]if d then d:removeFromParentAndCleanup(true)a._heroSprites[b][c]=nil end end
 function _noteFightOverHandler(a,b)local c=b.data local d=c.enemyDto local e=d.roadId local f=d.pos local g=a._heroSprites[e][f]local h=function()a._proxy:checkEnterAutoFight()end if g then g:showDisappera(function()g:removeFromParentAndCleanup(true)a._heroSprites[e][f]=nil a:freshAndCheckAct(h)end)else a:freshAndCheckAct(h)end end
 function test(a)a._playerSprite:_heroSpritePlayLoseHpAct()end end)
-_R("game/modules/trialRoad/compnent/TrialRoadPlayerSprite",function(...) module(...,_SU"BaseUI",_PS)
-_B(_M,"createInstance",239)
-function dispose(a)
-g.mainData.userdata:unbindSetter("fc",a)
-a:_removeHeroView()
-a:_clearHeroRes()
-super.dispose(a)
-end
-function ctor(a)
-super.ctor(a)
-a:_initLayout()
-a:setData()
-g.mainData.userdata:bindSetter("fc",a._fcChange,a)
-end
-function _initLayout(a)
-a.panel=g.baseJsonUI:new("UI_TrialRoad_main_player_cell")
-a:addChild(a.panel)
-a.panel:addEvent(a:_creatEventTb())
-a.panel:addTouchBeginSoundMap(a:_creatEventSoundTb())
-a.Label_name=a.panel:getUIByName("Label_name")
-a.Label_power=a.panel:getUIByName("Label_zhanli")
-a.Panel_hero=a.panel:getUIByName("Panel_position")
-end
-function setData(a)
-a.Label_name:setText(g.mainData.userdata.uname.."."..g.util:getServerNameById(g.mainData.userdata.server_id))
-local b=g.databaseManager.heroReader:getRowById(g.mainData.userdata.utid)
-a.Label_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(b.init_quality)))
-a.Label_power:setText(g.mainData.userdata.fc)
-a:_addHeroView()
-a:freshLife()
-end
-function _fcChange(a)a.Label_power:setText(g.mainData.userdata.fc)end
-function freshLife(a)
-a._lifeHpTb={}
-local b=g.databaseManager.trialRoadConfigReader:getDbByKey("life")
-for c=1,b do
-local d=a.panel:getUIByName("Image_life"..c)
-if c<=g.mainData.trialRoadData.hp then
-g.util:shader(d,0)
-table.insert(a._lifeHpTb,{hpNode=d,actTag=false})
-else
-g.util:shader(d,1)
-end
-end
-end
-function _addHeroView(a)
-local b=g.databaseManager.heroReader:getInfoById(g.mainData.userdata.utid)
-local c=g.databaseManager.fashionReader:getRowById(g.mainData.userdata.dress_id)
-local d=c["model"][b.sex]
-if a._showMontionId and a._showMontionId==d then return end
-a:_removeHeroView()
-a:_loadHeroRes(d)
-local e={type=g.modelConst.MT_NPC,motion_id=d,npcData={}}
-a.armature=g.actionDisplayManager:creatActionSprite(e)
-a.armature:setScale(0.6)
-a.Panel_hero:addNode(a.armature)
-end
-_B(_M,"_removeHeroView",5156,"_loadHeroRes",4710,"_clearHeroRes",3784)
-function playLoseHpAct(a,b)
-if next(a._lifeHpTb)==nil then
-if b then b()end
-return
-end
-local c=#a._lifeHpTb
-local d=nil
-for e=c,1,-1 do
-local f=a._lifeHpTb[e]
-if not f.actTag then
-d=f.hpNode
-f.actTag=true
-break
-end
-end
-if d then
-d:setOpacity(0)
-local h=CCArray:create()
-h:addObject(CCFadeTo:create(30/60,255))
-h:addObject(CCFadeTo:create(30/60,0))
-h:addObject(CCFadeTo:create(30/60,255))
-h:addObject(CCFadeTo:create(30/60,0))
-h:addObject(CCCallFunc:create(function()
-g.util:shader(d,1)
-d:setOpacity(255)
-if b then b()end
-end))
-d:runAction(CCSequence:create(h))
-a:_heroSpritePlayLoseHpAct()
-else
-if b then b()end
-end
-end
-function _heroSpritePlayLoseHpAct(a)
-if a._heroSpriteActTag then return end
-a._heroSpriteActTag=true
-a.armature:setColor(ccc3(255,165,178))
-local b=CCArray:create()
-local c=10
-b:addObject(CCCallFunc:create(function()
-a.armature:setColor(ccc3(255,65,90))
-Logger.showTrace("=================1")
-end))
-b:addObject(CCDelayTime:create(c/60))
-b:addObject(CCCallFunc:create(function()
-a.armature:setColor(ccc3(255,0,35))
-Logger.showTrace("=================2")
-end))
-b:addObject(CCDelayTime:create(c/60))
-b:addObject(CCCallFunc:create(function()
-a.armature:setColor(ccc3(255,65,90))
-Logger.showTrace("=================3")
-end))
-b:addObject(CCDelayTime:create(c/60))
-b:addObject(CCCallFunc:create(function()
-a.armature:setColor(ccc3(255,165,178))
-Logger.showTrace("=================4")
-end))
-b:addObject(CCDelayTime:create(c/60))
-b:addObject(CCCallFunc:create(function()
-a.armature:setColor(ccc3(255,255,255))
-Logger.showTrace("=================5")
-end))
-b:addObject(CCDelayTime:create(c/60))
-b:addObject(CCCallFunc:create(function()
-a.armature:setColor(ccc3(255,165,178))
-Logger.showTrace("=================6")
-end))
-b:addObject(CCDelayTime:create(c/60))
-b:addObject(CCCallFunc:create(function()
-a.armature:setColor(ccc3(255,65,90))
-Logger.showTrace("=================7")
-end))
-b:addObject(CCDelayTime:create(c/60))
-b:addObject(CCCallFunc:create(function()
-a.armature:setColor(ccc3(255,0,35))
-Logger.showTrace("=================8")
-end))
-b:addObject(CCDelayTime:create(c/60))
-b:addObject(CCCallFunc:create(function()
-a.armature:setColor(ccc3(255,65,90))
-Logger.showTrace("=================9")
-end))
-b:addObject(CCDelayTime:create(c/60))
-b:addObject(CCCallFunc:create(function()
-a.armature:setColor(ccc3(255,165,178))
-Logger.showTrace("=================10")
-end))
-b:addObject(CCDelayTime:create(c/60))
-b:addObject(CCCallFunc:create(function()
-a.armature:setColor(ccc3(255,255,255))
-a._heroSpriteActTag=false
-Logger.showTrace("=================11")
-end))
-a.armature:runAction(CCSequence:create(b))
-end
-_B(_M,"_btnClinckHeroHandler",2,"_creatEventTb",533,"_creatEventSoundTb",533) end)
+_R("game/modules/trialRoad/compnent/TrialRoadPlayerSprite",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)
+function createInstance(self)return Layout:create()end
+function dispose(self)g.mainData.userdata:unbindSetter("fc",self)self:_removeHeroView()self:_clearHeroRes()
+super.dispose(self)end function ctor(self)super.ctor(self)self:_initLayout()self:setData()g.mainData.userdata:bindSetter("fc",self._fcChange,self)
+end function _initLayout(self)self.panel=g.baseJsonUI:new("UI_TrialRoad_main_player_cell")self:addChild(self.panel)
+self.panel:addEvent(self:_creatEventTb())self.panel:addTouchBeginSoundMap(self:_creatEventSoundTb())self.Label_name=self.panel:getUIByName("Label_name")
+self.Label_power=self.panel:getUIByName("Label_zhanli")self.Panel_hero=self.panel:getUIByName("Panel_position")
+end function setData(self)self.Label_name:setText(g.mainData.userdata.uname.."."..g.util:getServerNameById(g.mainData.userdata.server_id))
+local record=g.databaseManager.heroReader:getRowById(g.mainData.userdata.utid)self.Label_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(record.init_quality)))
+self.Label_power:setText(g.mainData.userdata.fc)self:_addHeroView()self:freshLife()end
+function _fcChange(self)self.Label_power:setText(g.mainData.userdata.fc)end
+function freshLife(self)self._lifeHpTb={}local maxNum=g.databaseManager.trialRoadConfigReader:getDbByKey("life")
+for i=1,maxNum do local node=self.panel:getUIByName("Image_life"..i)if i<=g.mainData.trialRoadData.hp then
+g.util:shader(node,0)table.insert(self._lifeHpTb,{hpNode=node,actTag=false})else g.util:shader(node,1)end
+end end function _addHeroView(self)local t_data=g.databaseManager.heroReader:getInfoById(g.mainData.userdata.utid)
+local dress_id=tonumber(g.mainData.userdata.dress_id)local record=(dress_id and dress_id>0)and g.databaseManager.fashionReader:getRowById(dress_id)or nil
+local montionId=(record and record["model"]and record["model"][t_data.sex])or t_data.motion_id if self._showMontionId and self._showMontionId==montionId then return end
+self:_removeHeroView()self:_loadHeroRes(montionId)local data={type=g.modelConst.MT_NPC,motion_id=montionId,npcData={}}
+self.armature=g.actionDisplayManager:creatActionSprite(data)self.armature:setScale(0.6)self.Panel_hero:addNode(self.armature)
+end function _removeHeroView(self)if(self.armature)then if self.armature.class_name=="LihuiSprite"then
+self.armature:dispose()end if self.armature:getParent()then self.armature:removeFromParentAndCleanup(true)
+end self.armature=nil end end
+function _loadHeroRes(self,id)self._loadMotionMap=self._loadMotionMap or{}if(self._loadMotionMap[id]==nil)then
+g.assetManager:loadRoleRes(id)self._loadMotionMap[id]=true end end
+function _clearHeroRes(self)self._loadMotionMap=self._loadMotionMap or{}for id,_ in pairs(self._loadMotionMap)do
+g.assetManager:removeHeroRes(id)end end
+function playLoseHpAct(self,endCallBack)if next(self._lifeHpTb)==nil then if endCallBack then endCallBack()end
+return end local leng=#self._lifeHpTb local targetHpNode=nil for i=leng,1,-1 do local temp=self._lifeHpTb[i]
+if not temp.actTag then targetHpNode=temp.hpNode temp.actTag=true break end end if targetHpNode then
+targetHpNode:setOpacity(0)local arr=CCArray:create()arr:addObject(CCFadeTo:create(30/60,255))arr:addObject(CCFadeTo:create(30/60,0))
+arr:addObject(CCFadeTo:create(30/60,255))arr:addObject(CCFadeTo:create(30/60,0))arr:addObject(CCCallFunc:create(function()
+g.util:shader(targetHpNode,1)targetHpNode:setOpacity(255)if endCallBack then endCallBack()end end))
+targetHpNode:runAction(CCSequence:create(arr))self:_heroSpritePlayLoseHpAct()else if endCallBack then endCallBack()end
+end end function _heroSpritePlayLoseHpAct(self)if self._heroSpriteActTag then return end self._heroSpriteActTag=true
+self.armature:setColor(ccc3(255,165,178))local arr=CCArray:create()local time=10 arr:addObject(CCCallFunc:create(function()
+self.armature:setColor(ccc3(255,65,90))Logger.showTrace("=================1")end))arr:addObject(CCDelayTime:create(time/60))
+arr:addObject(CCCallFunc:create(function()self.armature:setColor(ccc3(255,0,35))Logger.showTrace("=================2")
+end))arr:addObject(CCDelayTime:create(time/60))arr:addObject(CCCallFunc:create(function()self.armature:setColor(ccc3(255,65,90))
+Logger.showTrace("=================3")end))arr:addObject(CCDelayTime:create(time/60))arr:addObject(CCCallFunc:create(function()
+self.armature:setColor(ccc3(255,165,178))Logger.showTrace("=================4")end))arr:addObject(CCDelayTime:create(time/60))
+arr:addObject(CCCallFunc:create(function()self.armature:setColor(ccc3(255,255,255))Logger.showTrace("=================5")
+end))arr:addObject(CCDelayTime:create(time/60))arr:addObject(CCCallFunc:create(function()self.armature:setColor(ccc3(255,165,178))
+Logger.showTrace("=================6")end))arr:addObject(CCDelayTime:create(time/60))arr:addObject(CCCallFunc:create(function()
+self.armature:setColor(ccc3(255,65,90))Logger.showTrace("=================7")end))arr:addObject(CCDelayTime:create(time/60))
+arr:addObject(CCCallFunc:create(function()self.armature:setColor(ccc3(255,0,35))Logger.showTrace("=================8")
+end))arr:addObject(CCDelayTime:create(time/60))arr:addObject(CCCallFunc:create(function()self.armature:setColor(ccc3(255,65,90))
+Logger.showTrace("=================9")end))arr:addObject(CCDelayTime:create(time/60))arr:addObject(CCCallFunc:create(function()
+self.armature:setColor(ccc3(255,165,178))Logger.showTrace("=================10")end))arr:addObject(CCDelayTime:create(time/60))
+arr:addObject(CCCallFunc:create(function()self.armature:setColor(ccc3(255,255,255))self._heroSpriteActTag=false
+Logger.showTrace("=================11")end))self.armature:runAction(CCSequence:create(arr))end
+function _btnClinckHeroHandler(self)end
+function _creatEventTb(self)local t={}return t end
+function _creatEventSoundTb(self)local t={}return t end
+end end,true)
 _R("game/modules/trialRoad/compnent/TrialRoadRankCell",function(...) module(...,_SU"BaseListViewCell",_PS)
 HeadIcon=_RU"headIcon.headIcon"
 TrialRoadProxy=_RM"trialRoad.TrialRoadProxy"

@@ -958,94 +958,53 @@ end
 function getCurAtkState(a)return a._autoAtk end
 _B(_M,"changeAutoAtk",1059)
 function resetAutoAtk(a)a._autoAtk=false end end)
-_R("game/game_TM/gamedata_TM/FashionData",function(...) module(...,_SC"BindableData",_PS)
-FormationTipUtil=_RT"heroFormation.FormationTipUtil"
-fashionBook_records=nil
-attrMap=nil
-calculateFlag=nil
-_B(_M,"init",6337)
-function _calculateAttr(a)
-if(a.calculateFlag==true)then
-a.attrMap={}
-for b,c in ipairs(type(a.fashionBook_records)=="table"and a.fashionBook_records or{})do
-local d=0
-local e=type(c["fashion_id"])=="table"and c["fashion_id"]or{}
-local f=(g.mainData_TM and g.mainData_TM.userdata and g.mainData_TM.userdata.dress_info)or{}
-for h,i in ipairs(e)do
-local j=f[i]
-if(j)then
-d=d+1
-a:_addAttrs(c["attr"..h],a.attrMap)
-end
-end
-if(#e>0 and d==#e)then
-a:_addAttrs(c["suit_attr"],a.attrMap)
-end
-end
-a.calculateFlag=false
-end
-end
-_B(_M,"setCalculateFlag",114,"_addAttrs",4582,"_addAttr",2891,"getAttr",2767)
-function showAddAttr(a,b)
-local c=g.databaseManager.fashionReader:getRowById(b)["fashion_book_id"]
-local d=g.databaseManager.fashionBookReader:getRowById(c)
-local e=0
-local f={}
-for h,i in ipairs(d["fashion_id"])do
-local j=g.mainData_TM.userdata.dress_info[i]
-if(j)then
-e=e+1
-end
-if(b==i)then
-a:_addAttrs(d["attr"..h],f)
-end
-end
-if(e==#d["fashion_id"])then
-a:_addAttrs(d["suit_attr"],f)
-end
-local k={}
-for l,m in pairs(f)do
-table.insert(k,{l,m})
-end
-local n=#a.giftMap
-a:upDateGiftAttr()
-local o
-local p
-if#a.giftMap>n then
-local q=a.giftMap[#a.giftMap]
-local r=g.databaseManager.herogiftReader:getRowById(q)
-local s=g.databaseManager.fashionBookPointReader:getRowById(#a.giftMap)
-p=string.format(lang("translate_2462"),s.point_need)
-o=r.attri_ids
-end
-local t={fashionBook=k,fashionBookName=d["name"],bookList2=o,bookName2=p}
-g.tipsManager:showAttributeChangeTips(t)
-FormationTipUtil:showFcTip()
-end
-function getHavePoint(a)
-local b=g.mainData_TM.userdata.dress_info or{}
-local c=g.databaseManager.fashionBookReader:getAllIds()
-local d=0
-for e,f in pairs(c)do
-local h=g.databaseManager.fashionBookReader:getRowById(tonumber(f))
-if a:checkIsActiveByBookId(h.id)then
-d=d+h.point
-end
-end
-return d
-end
-function checkIsActiveByBookId(a,b)
-local c=(g.mainData_TM and g.mainData_TM.userdata and g.mainData_TM.userdata.dress_info)or{}
-local d=g.databaseManager.fashionBookReader:getRowById(tonumber(b))
-if not d or type(d.fashion_id)~="table"then return false end
-for e,f in pairs(d.fashion_id)do
-if c[f]then
-return true
-end
-end
-return false
-end
-_B(_M,"upDateGiftAttr",7839) end)
+_R("game/game_TM/gamedata_TM/FashionData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)FormationTipUtil=require("game.game_TM.modules_TM.heroFormation.FormationTipUtil")
+fashionBook_records=nil attrMap=nil calculateFlag=nil
+function init(self)if(self.fashionBook_records==nil)then local t={}local reader=g.databaseManager and g.databaseManager.fashionBookReader
+local ids=(reader and reader:getAllIds())or{}for _,id in ipairs(ids)do local record=reader:getRowById(id)
+if type(record)=="table"then table.insert(t,record)end end self.fashionBook_records=t end self:setCalculateFlag()
+self:upDateGiftAttr()end function _calculateAttr(self)if(self.calculateFlag==true)then self.attrMap={}for _,record in ipairs(type(self.fashionBook_records)=="table"and self.fashionBook_records or{})do
+local suit_have_num=0 local fids=type(record["fashion_id"])=="table"and record["fashion_id"]or{}local dressInfo=(g.mainData_TM and g.mainData_TM.userdata and g.mainData_TM.userdata.dress_info)or{}
+for index,id in ipairs(fids)do local is_have=dressInfo[id]if(is_have)then suit_have_num=suit_have_num+1
+self:_addAttrs(record["attr"..index],self.attrMap)end end if(#fids>0 and suit_have_num==#fids)then self:_addAttrs(record["suit_attr"],self.attrMap)
+end end self.calculateFlag=false end end
+function setCalculateFlag(self)self.calculateFlag=true end
+function _addAttrs(self,list,map)if type(list)~="table"or type(map)~="table"then return end for index,attr in ipairs(list)do
+local key,value=attr[1],attr[2]self:_addAttr(key,value,map)end end
+function _addAttr(self,key,value,map)if key==nil or value==nil or type(map)~="table"then return end local value_old=map[key]or 0
+map[key]=value_old+value end function getAttr(self,key)self:_calculateAttr()return(self.attrMap and self.attrMap[key])or 0
+end function showAddAttr(self,id)if not id then return end local fashionReader=g.databaseManager and g.databaseManager.fashionReader
+local bookReader=g.databaseManager and g.databaseManager.fashionBookReader local fashionRow=fashionReader and fashionReader:getRowById(id)or nil
+if type(fashionRow)~="table"then return end local fashion_book_id=fashionRow["fashion_book_id"]local record=(bookReader and fashion_book_id)and bookReader:getRowById(fashion_book_id)or nil
+if type(record)~="table"then return end local suit_have_num=0 local fids=type(record["fashion_id"])=="table"and record["fashion_id"]or{}
+local dressInfo=(g.mainData_TM and g.mainData_TM.userdata and g.mainData_TM.userdata.dress_info)or{}local map={}
+for index,_id in ipairs(fids)do local is_have=dressInfo[_id]if(is_have)then suit_have_num=suit_have_num+1
+end if(id==_id)then self:_addAttrs(record["attr"..index],map)end end if(#fids>0 and suit_have_num==#fids)then
+self:_addAttrs(record["suit_attr"],map)end local list={}for k,v in pairs(map)do table.insert(list,{k,v})
+end self.giftMap=type(self.giftMap)=="table"and self.giftMap or{}local giftNum=#self.giftMap self:upDateGiftAttr()
+local bookList2 local bookName2 if#self.giftMap>giftNum then local giftId=self.giftMap[#self.giftMap]
+local giftReader=g.databaseManager and g.databaseManager.herogiftReader local pointReader=g.databaseManager and g.databaseManager.fashionBookPointReader
+local gift=giftReader and giftReader:getRowById(giftId)or nil local pointRecord=pointReader and pointReader:getRowById(#self.giftMap)or nil
+if type(pointRecord)=="table"and pointRecord.point_need then bookName2=string.format(lang("translate_2462"),pointRecord.point_need)
+end if type(gift)=="table"then bookList2=gift.attri_ids end end local tab={fashionBook=list,fashionBookName=record["name"],bookList2=bookList2,bookName2=bookName2}
+g.tipsManager:showAttributeChangeTips(tab)FormationTipUtil:showFcTip()end
+function getHavePoint(self)local reader=g.databaseManager and g.databaseManager.fashionBookReader local ids=(reader and reader:getAllIds())or{}
+local havePoint=0 for i,id in pairs(ids)do local record=reader:getRowById(tonumber(id))if type(record)=="table"and record.id and self:checkIsActiveByBookId(record.id)then
+havePoint=havePoint+(tonumber(record.point)or 0)end end return havePoint end
+function checkIsActiveByBookId(self,bookId)local tb=(g.mainData_TM and g.mainData_TM.userdata and g.mainData_TM.userdata.dress_info)or{}
+local reader=g.databaseManager and g.databaseManager.fashionBookReader local record=(reader and bookId)and reader:getRowById(tonumber(bookId))or nil
+if type(record)~="table"or type(record.fashion_id)~="table"then return false end for k,fashionId in pairs(record.fashion_id)do
+if tb[fashionId]then return true end end return false end
+function upDateGiftAttr(self)self.giftMap={}local point=self:getHavePoint()local pointReader=g.databaseManager and g.databaseManager.fashionBookPointReader
+local ids=(pointReader and pointReader:getAllIds())or{}for _,id in ipairs(ids)do local record=pointReader:getRowById(id)
+if type(record)=="table"and record.point_need and point>=record.point_need and record.hero_gift_id then
+table.insert(self.giftMap,record.hero_gift_id)end end self.attrList_giftAddAll={}local giftReader=g.databaseManager and g.databaseManager.herogiftReader
+if not giftReader then return end for _,giftId in ipairs(self.giftMap)do local gift=giftReader:getRowById(giftId)
+if(type(gift)=="table"and gift["gift_type"]and type(gift["attri_ids"])=="table")then local attrs={}for _,v in ipairs(gift["attri_ids"])do
+attrs[v[1]]=v[2]end local t={["type"]=gift["gift_type"],["attrs"]=attrs}table.insert(self.attrList_giftAddAll,t)
+end end end
+end end,true)
 _R("game/game_TM/gamedata_TM/FormationData",function(...) module(...,_SC"BindableData",_PS)attack_sep_list={3,6,9,2,5,8}
 function toString(a)return"FormationData"end
 _BT(_M,"methodName",307)
@@ -1214,1128 +1173,627 @@ FormationTipUtil:showFcTip()
 end
 end
 _B(_M,"updateGiftMap",7845) end)
-_R("game/game_TM/gamedata_TM/HeroFormationData",function(...) module(...,_SC"BindableData",_PS)
-FormationTipUtil=_RT"heroFormation.FormationTipUtil"
-ArmInfo=require("game.game_TM.struct_TM.hero.ArmInfo")
-BingFuInfo=_RS"hero.BingFuInfo"
-BingShuInfo=_RS"hero.BingShuInfo"
-JobSkillInfo=_RS"hero.JobSkillInfo"
-SpiritInfo=_RS"hero.SpiritInfo"
-YanWuInfo=_RS"hero.YanWuInfo"
-CounsellorInfo=_RS"hero.CounsellorInfo"
-BrochureInfo=_RS"hero.BrochureInfo"
-SoulSkillInfo=_RS"hero.SoulSkillInfo"
-MasterInfo=require("game.game_TM.struct_TM.hero.MasterInfo")
-HeroConst=_RC"HeroConst"
-RpNode=_RS"redPoint.RpNode"
-AttrCalculateUtil=_RT"heroFormation.AttrCalculateUtil"
-HeroUtil=_RT"hero.HeroUtil"
-FormationUtil=_RT"heroFormation.FormationUtil"
-AttrConst=_RC"AttrConst"
-HeroUnionEncourageInfo=_RT"heroUnion.HeroUnionEncourageInfo"
-FormationBookInfo=require("game.game_TM.struct_TM.hero.FormationBookInfo")
-MoraleCalculateData=_RT"heroFormation.MoraleCalculateData"
-SoulStoneInfo=_RS"hero.SoulStoneInfo"
-SoulJadeInfo=_RS"hero.SoulJadeInfo"
-arming=nil
-spirit=nil
-yanWu=nil
-soulSkill=nil
-position=nil
-partner=nil
-unionMap=nil
-armUnionMap=nil
-htidMap_pos=nil
-htidMap_partner=nil
-union_need_hero_map=nil
-union_need_arm_map=nil
-need_awake_map=nil
-attrList_giftAddAll=nil
-function toString(a)return"HeroFormationData"end
-_BT(_M,"methodName",308,"ctor",2418)
-function _bagChangeHandler(a,b)
-b=b.data.send_data or{}
-local c=nil
-for d,e in pairs(b.changeBagTypes)do
-if d==g.bagConsts.BAG_GOD_ANIMAL then
-c=e
-break
-end
-end
-if a.godAnimalData and next(a.godAnimalData)and c then
-local f={}
-for h,i in pairs(a.godAnimalData)do
-if c.add then
-local j=i.unionInfo:updateUnionState()
-i:_calculateUnionAttr()
-g.util:mergeTable(f,j)
-elseif c.remove then
-i.unionInfo:updateUnionState()
-i:_calculateUnionAttr()
-elseif c.change then
-local k=i.unionInfo:updateUnionState()
-i:_calculateUnionAttr()
-end
-end
-if next(f)then
-g.tipsManager:showAttributeChangeTips({["union"]=union,["gap"]=-50})
-end
-FormationTipUtil:showFcTip()
-end
-end
-function parseData(a,b)
-a["arming"]={}
-a["spirit"]={}
-a["yanWu"]={}
-a["counsellor"]={}
-a["brochure"]={}
-a["soulSkill"]={}
-a["soulStone"]={}
-a["position"]=toarray(b["position"])
-a["partner"]=toarray(b["partner"])
-a["buddy"]=toarray(b["buddy"]or{})
-a["buddyLevelInfo"]=toarray(b["buddyLevelInfo"]or{})
-a["godAnimal"]=toarray(b["godanimal"])
-a["bingfu"]={}
-a["bingShu"]={}
-a["jobSkill"]={}
-a["soulPowerGift"]=toarray(b["soulPowerGift"]or{})
-a["soulPower"]=b["soulPower"]or 0
-a["soulJadeQi"]=b["soulJadeQi"]or 0
-a["soulJade"]={}
-a["soulJadeQiGift"]=toarray(b["soulJadeQiGift"]or{})
-a["soulJadeQi"]=b["soulJadeQi"]or 0
-local c={}
-for d=1,6 do
-c[d]={{},{},{},{},{},{}}
-end
-b["spirit"]=b["spirit"]or c
-local e={}
-for f=1,6 do
-e[f]={{},{},{},{}}
-end
-g.mainData_TM.herosData:parseData(b["allHeros"])
-a:initMasterInfo()
-a:initArming(toarray(b["arming"]))
-a:initSpirit(toarray(b["spirit"]))
-a:initYanWu(toarray(b["yanWu"]))
-a:initBrochure(b["brochure"])
-a:initSoulSkill(b["soulSkill"])
-a:initBingFu(b["bingfu"]or{})
-a:initBingShu(b["bingshu"])
-a:initJobSkill(b["jobSkill"])
-a:initCounsellor(toarray(b["arrCounsellor"]))
-a:initSoulStone(b["soulStone"])
-a:initSoulJade(b["soulJade"])
-a:updateUnionMap()
-for h,i in pairs(a["position"])do
-local j=g.mainData_TM.herosData:getHeroInfo(i)
-j:bindFormationPos(h)
-end
-a["protection"]={}
-a["protection_godanimal"]={}
-a["protection_unionMap"]={}
-a:initProtectionData(toarray(b["protection"]or{}))
-a.heroUnionEncourageInfo=HeroUnionEncourageInfo:new()
-a.heroUnionEncourageInfo:init(b["morePowerOpenCount"])
-a.formationBookInfo=FormationBookInfo:new()
-a.formationBookInfo:init(b["formationBook"])
-a:calculateAttrGiftAddAll()
-a:calculateArmAttrGiftAddAll()
-a:calculateSpiritAttrGiftAddAll()
-a:calculateYanWuAttrGiftAddAll()
-a:initGodAnimalData()
-a:creatRpNode()
-g.mainData_TM.herosData:checkRedPoint()
-a:push2FixedTimeRefreshData()
-end
-_B(_M,"fixedTimeRefreshData",2489,"initBrochure",6687,"initSoulSkill",6763,"initBingShu",5572,"initJobSkill",5573)
-function initBingFu(a,b)
-for c=1,6 do
-local d=BingFuInfo:new()
-d:init(0,c)
-a["bingfu"][c]=d
-end
-for e,f in pairs(b)do
-local g=tonumber(e)
-local h=tonumber(f)
-a["bingfu"][g]:init(h,g)
-end
-end
-_B(_M,"initMasterInfo",1877,"initCounsellor",4716,"initYanWu",4510,"initSpirit",4509,"initSoulJade",6688,"initSoulStone",6689,"spiritBookSetCalculateFlag",2222,"initArming",4945,"setEncourageInfoCalculateFlag",526,"getEncourageAttr",1047,"initBuddyRecordList",5022)
-_BT(_M,"initGodAnimalData",7583)
-function getBuddyLevel(a,b)return a.buddyLevelInfo[b]or 0 end
-_B(_M,"setBuddyLevel",2047,"getHaveDownProtecionChange",7413,"getGodAnimalData",82)
-_BT(_M,"setGodAnimalData",8308)
-function clearGodAnimalRedP(a)a.rpNode_godAnimal:clearState()end
-function clearCounsellorRedP(a)a.rpNode_counsellor:clearState()end
-function getAllGodAnimals(a)
-local b={}
-for c,d in pairs(type(a.godAnimalData)=="table"and a.godAnimalData or{})do
-table.insert(b,d)
-end
-for e,f in pairs(type(a["protection_godanimal"])=="table"and a["protection_godanimal"]or{})do
-table.insert(b,f)
-end
-return b
-end
-function getGodAnimalAddAttr(a,b)
-if a.godAnimalData and next(a.godAnimalData)then
-local c=0
-for d,e in pairs(a.godAnimalData)do
-assert(false)
-local f=e
-local h=f.real_progressAttrMap
-local i=f.giftAttrMap
-local j=f.attrRate
-local k=1+g.mainData_TM.halidomData:getSystemAttr(10)/10000
-local l=a:getRedGoldAttrProtectionAddall(f,b)
-c=c+l+(h[b]or 0)*k+(i[b]or 0)+f:getAttr(b)*j*k
-end
-return c
-else
-return 0
-end
-end
-_B(_M,"getCounsellorInfoAddAttr",5120)
-function getCounsellorInfo(a,b)return a.counsellor[b]end
-_B(_M,"setCounsellor",5876)
-function clearAllArmInfoHalidomAddAttr(a)
-for b,c in ipairs(a["spirit"])do
-c:setCalculateFlag()
-end
-for d,e in ipairs(a["arming"])do
-e:setCalculateFlag()
-end
-a.formationBookInfo:clearHalidomAddAttr()
-for f,h in ipairs(a["brochure"])do
-h:setCalculateFlag()
-end
-for i,j in pairs(a["position"])do
-local k=g.mainData_TM.herosData:getHeroInfo(j)
-if(k)then
-if(k.starInfo)then
-k.starInfo:setCalculateFlag()
-end
-if(k.heroAttrInfo)then
-k.heroAttrInfo:setCalculateFlag()
-end
-end
-end
-for l,m in pairs(a["buddy"])do
-local n=g.mainData_TM.herosData:getHeroInfo(m)
-if(n)then
-if(n.starInfo)then
-n.starInfo:setCalculateFlag()
-end
-if(n.heroAttrInfo)then
-n.heroAttrInfo:setCalculateFlag()
-end
-end
-end
-end
-function calculateAttrPetGiftAddAll(a)
-a.attr_petGiftAddAll={}
-for b,c in ipairs(a["arming"])do
-local d=c["armingDetail"][tostring(8)]
-if(d)then
-for e,f in pairs(d["all_attrMap"])do
-local g=a.attr_petGiftAddAll[e]or 0
-a.attr_petGiftAddAll[e]=g+f
-end
-end
-end
-end
-_B(_M,"getAttrPetGiftAddAll",3250)
-function setAttrPetGiftAddAllCalculateFlag(a)a.attr_petGiftAddAll=nil end
-_B(_M,"calculateAttrBrochureGiftAddAll",5686)
-function setAttrBrochureGiftAddAllCalculateFlag(a)a.attr_brochureGiftAddAll=nil end
-_B(_M,"getAttrBrochureGiftAddAll",2265)
-function calculateAttrBuddyAddAll(a)
-a.attrList_buddyAddAll={}
-a.buddy_attr_map={}
-for b,c in ipairs(a.buddyRecordList)do
-local d=c["id"]
-local e=a.buddy[d]
-local f=a:getBuddyLevel(d)
-local h={}
-g.attrUtil:addAttrs(h,c["attr_plus_pencent"])
-for i=1,f do
-local j=g.databaseManager.buddyUpgradeReader:getRowById(c["buddy_upgrade_consume"][i])
-g.attrUtil:addAttrs(h,j["attr_plus_pencent"])
-end
-a.buddy_attr_map[d]={}
-local k=function(a,b)
-return a.heroAttrInfo.gold_attrs_map[b]or 0
-end
-local l=function(a,b)
-return a.heroAttrInfo.darkGold_attrs_map[b]or 0
-end
-local m=function(a,b)
-return a.heroAttrInfo.purpleGold_attrs_map[b]or 0
-end
-local n=function(a,b)
-return a.heroAttrInfo.colorGold_attrs_map[b]or 0
-end
-if(e and e~=0)then
-local o=g.mainData_TM.herosData:getHeroInfo(e)
-local p=g.mainData_TM.heroTitleData:getEquipAttrTb(o.record.prototype)
-for q,r in pairs(h)do
-r=r/10000
-local s=a:getHeroBaseAttr(q,o,p)
-local t=AttrConst.per_add_map[q]
-local u=1
-if(t)then
-u=a:getHeroBaseAttr(t,o,p)/10000+1
-end
-local v=AttrConst.per_final_map[q]
-local w=0
-local x=0
-local y=0
-local z=0
-if(v)then
-w=k(o,v)
-x=l(o,v)
-y=m(o,v)
-z=0
-end
-local A=(s*u+w+x+y+z)*r
-a.attrList_buddyAddAll[q]=(a.attrList_buddyAddAll[q]or 0)+A
-a.buddy_attr_map[d][q]=(a.buddy_attr_map[d][q]or 0)+A
-local B=AttrConst.percent_final_map[q]
-if(v)then
-local C=(a:getHeroBaseAttr(v,o,p)-w-x-y-z)*r
-if B then
-local D=o.heroAttrInfo.attrMap[B]or 0
-D=0
-C=C*(1+D/10000)
-end
-a.attrList_buddyAddAll[v]=(a.attrList_buddyAddAll[v]or 0)+C
-a.buddy_attr_map[d][v]=(a.buddy_attr_map[d][v]or 0)+C
-end
-end
-end
-end
-end
-_B(_M,"getHeroBaseAttr",2799,"getBuddyAttrMap",2267,"getAttrBuddyAddAll",2264,"setAttrBuddyAddAllCalculateFlag",797)
-function setAttrProtectionCalculateFlag(a)a.attr_protection_addall=nil end
-_B(_M,"getAttrProtectionAddall",3251,"getAttrProtectionAddallMap",2266,"calculateAttrProtectionAddall",8179,"getRedGoldAttrProtectionAddall",8300,"getGoldAttrProtectionAddall",5440,"getDarkGoldAttrProtectionAddAll",4412,"getPurpleGoldAttrProtectionAddAll",4413,"getColorGoldAttrProtectionAddAll",3140,"getTrayGoldAttrProtectionAddAll",3141,"_addAttrGiftAddAll",6712)
-function calculateAttrGiftAddAll(a)
-a.attrList_giftAddAll={}
-local b=a:getAllHeroInfo()
-for c,d in ipairs(b)do
-for e,f in ipairsByKey(d["heroAttrInfo"]["giftMap"])do
-if(d["evolve_level"]>=e)then
-a:_addAttrGiftAddAll(f)
-end
-end
-for h,i in ipairsByKey(d["heroAttrInfo"]["awake_giftMap"])do
-if(d["awake_rank"]>=h)then
-a:_addAttrGiftAddAll(i)
-end
-end
-for j,k in ipairsByKey(d["heroAttrInfo"]["gold_giftMap"])do
-if(d["gold_rank"]>=j)then
-a:_addAttrGiftAddAll(k)
-end
-end
-for l,m in ipairsByKey(d["heroAttrInfo"]["darkGold_giftMap"])do
-local n=g.databaseManager.herogiftReader:getRowById(m)
-if(d["darkGold_rank"]>=l and n.replace_gift==nil)then
-a:_addAttrGiftAddAll(m)
-end
-end
-for o,p in ipairsByKey(d["heroAttrInfo"]["purpleGold_giftMap"])do
-local q=g.databaseManager.herogiftReader:getRowById(p)
-if(d["purpleGold_rank"]>=o and q.replace_gift==nil)then
-a:_addAttrGiftAddAll(p)
-end
-end
-for r,s in ipairsByKey(d["heroAttrInfo"]["colorGold_giftMap"])do
-local t=g.databaseManager.herogiftReader:getRowById(s)
-a:_addAttrGiftAddAll(s)
-end
-for u,v in ipairsByKey(d["heroAttrInfo"]["trayGold_giftMap"])do
-local w=g.databaseManager.herogiftReader:getRowById(v)
-a:_addAttrGiftAddAll(v)
-end
-for x,y in ipairsByKey(d["heroAttrInfo"]["gildGold_giftMap"])do
-local z=g.databaseManager.herogiftReader:getRowById(y)
-a:_addAttrGiftAddAll(y)
-end
-for A,B in ipairsByKey(d["heroAttrInfo"]["upgrade_giftMap"])do
-if(d["upgrade_level"]>=A)then
-a:_addAttrGiftAddAll(B)
-end
-end
-for C,D in ipairsByKey(d["heroAttrInfo"]["pill_giftMap"])do
-if(d["pill_rank"]>=C)then
-a:_addAttrGiftAddAll(D)
-end
-end
-end
-end
-function calculateSpiritAttrGiftAddAll(a)
-a.spirit_attrList_giftAddAll={}
-local function b(b)
-local c=g.databaseManager.herogiftReader:getRowById(b)
-if(c["add_all_attri_type"]and c["add_all_attri"])then
-local d={}
-for e,f in ipairs(c["add_all_attri"])do
-d[f[1]]=f[2]
-end
-local h={["type"]=c["add_all_attri_type"],["attrs"]=d}
-table.insert(a.spirit_attrList_giftAddAll,h)
-end
-end
-local c=a:getAllSpirits()
-for d,e in ipairs(c)do
-if e.gold_rank>=g.mainData_TM.userdata.currentConfig["spirit_gold_num"]then
-b(e.dbItem.gold_gift)
-end
-if e.darkGold_rank>=g.mainData_TM.userdata.currentConfig["spirit_darkgold_num"]then
-b(e.dbItem.darkgold_gift)
-end
-end
-end
-_B(_M,"calculateYanWuAttrGiftAddAll",7793)
-function calculateArmAttrGiftAddAll(a)
-a.arm_attrList_giftAddAll={}
-local b=function(b,c,d)
-for e,f in ipairs(b)do
-for h,i in ipairsByKey(f[c])do
-if(f[d]>=h)then
-local j=g.databaseManager.herogiftReader:getRowById(i)
-if(j["add_all_attri_type"]and j["add_all_attri"])then
-local k={}
-for l,m in ipairs(j["add_all_attri"])do
-k[m[1]]=m[2]
-end
-local n={["type"]=j["add_all_attri_type"],["attrs"]=k}
-table.insert(a.arm_attrList_giftAddAll,n)
-end
-end
-end
-end
-end
-local c=function(b)
-for c,d in ipairs(b)do
-for e,f in ipairsByKey(d.giftMap_gold)do
-if(d.gold_rank>=e)then
-local h=g.databaseManager.herogiftReader:getRowById(f)
-if(h["add_all_attri_type"]and h["add_all_attri"])then
-local i={}
-for j,k in ipairs(h["add_all_attri"])do
-i[k[1]]=k[2]
-end
-local l={["type"]=h["add_all_attri_type"],["attrs"]=i}
-table.insert(a.arm_attrList_giftAddAll,l)
-end
-end
-end
-end
-end
-local d=function(b)
-for c,d in ipairs(b)do
-for e,f in ipairsByKey(d.giftMap_darkGold)do
-if(d.darkGold_rank>=e)then
-local h=g.databaseManager.herogiftReader:getRowById(f)
-if(h["add_all_attri_type"]and h["add_all_attri"])then
-local i={}
-for j,k in ipairs(h["add_all_attri"])do
-i[k[1]]=k[2]
-end
-local l={["type"]=h["add_all_attri_type"],["attrs"]=i}
-table.insert(a.arm_attrList_giftAddAll,l)
-end
-end
-end
-end
-end
-local e=a:getAllAwakes()
-for f,h in ipairs(e)do
-for i,j in ipairsByKey(h.giftMap_advanced)do
-if(h.progress_level>=i)then
-local k=g.databaseManager.herogiftReader:getRowById(j)
-if(k["add_all_attri_type"]and k["add_all_attri"])then
-local l={}
-for m,n in ipairs(k["add_all_attri"])do
-l[n[1]]=n[2]
-end
-local o={["type"]=k["add_all_attri_type"],["attrs"]=l}
-table.insert(a.arm_attrList_giftAddAll,o)
-end
-end
-end
-end
-local p=function(b)
-for c,d in ipairs(b)do
-for e,f in ipairsByKey(d.giftMap_purpleGold)do
-if(d.purpleGold_rank>=e)then
-local h=g.databaseManager.herogiftReader:getRowById(f)
-if(h["add_all_attri_type"]and h["add_all_attri"])then
-local i={}
-for j,k in ipairs(h["add_all_attri"])do
-i[k[1]]=k[2]
-end
-local l={["type"]=h["add_all_attri_type"],["attrs"]=i}
-table.insert(a.arm_attrList_giftAddAll,l)
-end
-end
-end
-end
-end
-local q=function(b)
-for c,d in ipairs(b)do
-for e,f in ipairsByKey(d.giftMap_colorGold)do
-local h=g.databaseManager.herogiftReader:getRowById(f)
-if(h["add_all_attri_type"]and h["add_all_attri"])then
-local i={}
-for j,k in ipairs(h["add_all_attri"])do
-i[k[1]]=k[2]
-end
-local l={["type"]=h["add_all_attri_type"],["attrs"]=i}
-table.insert(a.arm_attrList_giftAddAll,l)
-end
-end
-end
-end
-local r=function(b)
-for c,d in ipairs(b)do
-for e,f in ipairsByKey(d.giftMap_trayGold)do
-local h=g.databaseManager.herogiftReader:getRowById(f)
-if(h["add_all_attri_type"]and h["add_all_attri"])then
-local i={}
-for j,k in ipairs(h["add_all_attri"])do
-i[k[1]]=k[2]
-end
-local l={["type"]=h["add_all_attri_type"],["attrs"]=i}
-table.insert(a.arm_attrList_giftAddAll,l)
-end
-end
-end
-end
-c(e)
-d(e)
-p(e)
-q(e)
-r(e)
-local s=a:getAllTreasures()
-c(s)
-d(s)
-p(s)
-q(s)
-r(s)
-local t=a:getAllArms()
-c(t)
-d(t)
-p(t)
-q(t)
-r(t)
-b(t,"giftMap_star","star_rank")
-local u=a:getAllGodArms()
-b(u,"giftMap_red","godArm_red_rank")
-b(u,"giftMap_gold","godArm_gold_rank")
-d(u)
-p(u)
-q(u)
-r(u)
-local v=a:getAllPets()
-c(v)
-d(v)
-p(v)
-q(v)
-r(v)
-local w=a:getAllBingFus()
-b(w,"giftMap_progress","progress_level")
-local x=function(b,c,d)
-for e,f in pairs(b)do
-local h=-1
-for i,j in ipairsByKey(f[c])do
-if(f[d]>=i and i>h)then
-h=i
-end
-end
-local k=f[c][h]
-if k then
-local l=g.databaseManager.herogiftReader:getRowById(k)
-if(l["add_all_attri_type"]and l["add_all_attri"])then
-local m={}
-for n,o in ipairs(l["add_all_attri"])do
-m[o[1]]=o[2]
-end
-local p={["type"]=l["add_all_attri_type"],["attrs"]=m}
-table.insert(a.arm_attrList_giftAddAll,p)
-end
-end
-end
-end
-local y=a:getAllBingShus()
-b(y,"giftMap_progress2","progress_rank")
-local z=a:getAllJobSkills()
-b(z,"giftMap_reinforce","reinforce_level")
-end
-_B(_M,"getArmGoldAttrAddAll",3237,"getArmDarkGoldAttrAddAll",3236,"getArmPurpleGoldAttrAddAll",3239,"getArmPurpleGoldSuitAttrAddAll",3238,"getArmColorGoldAttrAddAll",3235,"getArmTrayGoldAttrAddAll",3240,"getBingShuProgressAttrAddAll",3241,"getFurnaceAttrAddAll",3242,"getSoulStoneAttrAddAll",3253,"getSoulJadeAttrAddAll",3252)
-function calculateArmGoldAttrAddAll(a)
-a.attr_ArmGold_addall={}
-for b,c in ipairs(a["arming"])do
-local d=c:getGoldAttrAllMap()
-for e,f in pairs(d)do
-a.attr_ArmGold_addall[e]=(a.attr_ArmGold_addall[e]or 0)+f
-end
-end
-end
-function calculateArmDarkGoldAttrAddAll(a)
-a.attr_ArmDarkGold_addall={}
-for b,c in ipairs(a["arming"])do
-local d=c:getDarkGoldAttrAllMap()
-for e,f in pairs(d)do
-a.attr_ArmDarkGold_addall[e]=(a.attr_ArmDarkGold_addall[e]or 0)+f
-end
-end
-end
-function calculateArmPurpleGoldAttrAddAll(a)
-a.attr_ArmPurpleGold_addall={}
-for b,c in ipairs(a["arming"])do
-local d=c:getPurpleGoldAttrAllMap()
-for e,f in pairs(d)do
-a.attr_ArmPurpleGold_addall[e]=(a.attr_ArmPurpleGold_addall[e]or 0)+f
-end
-end
-end
-function calculateArmPurpleGoldSuitAttrAddAll(a)
-a.attr_ArmPurpleGoldSuit_addall={}
-for b,c in ipairs(a["arming"])do
-local d=c:getPurpleGoldSuitAttrAllMap()
-for e,f in pairs(d)do
-a.attr_ArmPurpleGoldSuit_addall[e]=(a.attr_ArmPurpleGoldSuit_addall[e]or 0)+f
-end
-end
-end
-function calculateArmColorGoldAttrAddAll(a)
-a.attr_ArmColorGold_addall={}
-for b,c in ipairs(a["arming"])do
-local d=c:getColorGoldAttrAllMap()
-for e,f in pairs(d)do
-a.attr_ArmColorGold_addall[e]=(a.attr_ArmColorGold_addall[e]or 0)+f
-end
-end
-end
-function calculateArmTrayGoldAttrAddAll(a)
-a.attr_ArmTrayGold_addall={}
-for b,c in ipairs(a["arming"])do
-local d=c:getTrayGoldAttrAllMap()
-for e,f in pairs(d)do
-a.attr_ArmTrayGold_addall[e]=(a.attr_ArmTrayGold_addall[e]or 0)+f
-end
-end
-end
-_B(_M,"calculateBingShuProgressAttrAddAll",6052)
-function calculateFurnaceAttrAddAll(a)
-a.attr_Furnace_addall={}
-for b,c in pairs(g.mainData_TM.furnaceData.furnaceMap)do
-assert(false)
-for d,e in pairs(c.attrMap)do
-a.attr_Furnace_addall[d]=(a.attr_Furnace_addall[d]or 0)+e
-end
-for f,h in pairs(c.attrSuperMap)do
-a.attr_Furnace_addall[f]=(a.attr_Furnace_addall[f]or 0)+h
-end
-end
-end
-_B(_M,"calculateSoulStoneAttrAddAll",6743,"_getCalculateAttrSoulPowGift",7407,"calculateSoulJadeAttrAddAll",6742,"_getCalculateAttrSoulJadePowGift",7406)
-function clearBingShuProgressAttrAddAll(a)a.attr_BingShuProgress_addall=nil end
-function clearArmGoldAttrAddAll(a)a.attr_ArmGold_addall=nil end
-function clearArmDarkGoldAttrAddAll(a)a.attr_ArmDarkGold_addall=nil end
-function clearArmPurpleGoldAttrAddAll(a)a.attr_ArmPurpleGold_addall=nil end
-function clearArmColorGoldAttrAddAll(a)a.attr_ArmColorGold_addall=nil end
-function clearArmTrayGoldAttrAddAll(a)a.attr_ArmTrayGold_addall=nil end
-_B(_M,"clearArmPurpleGoldSuitAttrAddAll",113,"clearArmColorGoldSuitAttrAddAll",112)
-function clearArmTrayGoldSuitAttrAddAll(a)a.attr_ArmTrayGoldSuit_addall=nil end
-function clearFurnaceAttrAddAll(a)a.attr_Furnace_addall=nil end
-function clearSoulStoneAttrAddAll(a)a.attr_soulStone_addall=nil end
-function clearSoulJadeAttrAddAll(a)a.attr_soulJade_addall=nil end
-_B(_M,"getHeroGoldAttrAddAll",3247,"getHeroDarkGoldAttrAddAll",3245,"getHeroAuraAttrAddAll",3243,"getHeroPurpleGoldAttrAddAll",3248,"getHeroColorGoldAttrAddAll",3244,"getHeroTrayGoldAttrAddAll",3249,"getHeroGildGoldAttrAddAll",3246,"calculateHeroGoldAttrAddAll",5839,"calculateHeroDarkGoldAttrAddAll",5837,"calculateHeroAuraAttrAddAll",5835,"calculateHeroPurpleGoldAttrAddAll",5840,"calculateHeroColorGoldAttrAddAll",5836,"calculateHeroTrayGoldAttrAddAll",5841,"calculateHeroGildGoldAttrAddAll",5838)
-function clearHeroGoldAttrAddAll(a)a.attr_heroGold_addall=nil end
-function clearHeroDarkGoldAttrAddAll(a)a.attr_heroDarkGold_addall=nil end
-function clearHeroAuraAttrAddAll(a)a.attr_heroAura_addall=nil end
-function clearHeroPurpleGoldAttrAddAll(a)a.attr_heroPurpleGold_addall=nil end
-function clearHeroColorGoldAttrAddAll(a)a.attr_heroColorGold_addall=nil end
-function clearHeroTrayGoldAttrAddAll(a)a.attr_heroTrayGold_addall=nil end
-function clearHeroGildGoldAttrAddAll(a)a.attr_heroGildGold_addall=nil end
-_BT(_M,"updateUnionMap",8286)
-_B(_M,"updateArmUnionMap",4651)
-function updateUnionState(a)
-local b={}
-for c,d in pairs(a["position"])do
-local e=g.mainData_TM.herosData:getHeroInfo(d)
-local f=e.unionInfo:updateHeroUnionState()
-e.heroAttrInfo:setCalculateFlag()
-for h,i in ipairs(f)do
-table.insert(b,i)
-end
-end
-for j,k in pairs(a["buddy"])do
-local l=g.mainData_TM.herosData:getHeroInfo(k)
-if(l)then
-local m=l.unionInfo:updateHeroUnionState()
-l.heroAttrInfo:setCalculateFlag()
-end
-end
-return b
-end
-function updateAuraState(a)
-local b={}
-for c,d in pairs(a["position"])do
-local e=g.mainData_TM.herosData:getHeroInfo(d)
-local f=e:getAuraInfo()
-e.heroAttrInfo:setCalculateFlag()
-for h,i in ipairs(f)do
-table.insert(b,i)
-end
-end
-return b
-end
-function updateState(a)
-for b,c in pairs(a["position"])do
-local d=g.mainData_TM.herosData:getHeroInfo(c)
-d.heroAttrInfo:setCalculateFlag()
-end
-end
-_B(_M,"updateArmUnionState",4301)
-function getHtidList(a)
-local b={}
-local c={}
-local d={}
-for e,f in pairs(a["position"])do
-local h=g.mainData_TM.herosData:getHeroInfo(f)
-b[e]=h["record"]["prototype"]
-d[e]=h["record"]["id"]
-end
-for i,j in pairs(a["partner"])do
-local k=g.mainData_TM.herosData:getHeroInfo(j)
-if(k)then
-c[i]=k["record"]["prototype"]
-end
-end
-return b,c,d
-end
-function getHeroInfoByPrototype(a,b)
-for c,d in pairs(a["position"])do
-local e=g.mainData_TM.herosData:getHeroInfo(d)
-if(e and e["record"]["prototype"]==b)then
-return e
-end
-end
-end
-function getPrototypeMap(a)
-local b={}
-for c,d in pairs(a["position"])do
-local e=g.mainData_TM.herosData:getHeroInfo(d)
-if e then
-local f=e["record"]["prototype"]
-b[f]=true
-end
-end
-return b
-end
-_B(_M,"getAllHeroInfo",4642,"getCountryByFormation",7485)
-_BT(_M,"getAllPartnerHeroInfo",5169)
-function getAllBuddyHeroInfo(a)
-local b={}
-for c,d in pairs(a["buddy"])do
-local e=g.mainData_TM.herosData:getHeroInfo(d)
-if(e)then
-table.insert(b,e)
-end
-end
-return b
-end
-_BT(_M,"onHeroTitleChange",6079,"getHeroInfo",4308)
-_B(_M,"getHeroNum",3934,"getPartnerNum",3933)
-_BT(_M,"getPartnerHeroInfo",4307,"getBuddyHeroInfo",4306)
-function getArmInfo(a,b)local c=a.arming[b]return c end
-function getSpiritInfo(a,b)local c=a.spirit[b]return c end
-function getYanWuInfo(a,b)local c=a.yanWu[b]return c end
-function getBrochureInfo(a,b)local c=a.brochure[b]return c end
-_B(_M,"getBingFuInfo",757,"getBingShuInfo",756,"getJobSkillInfo",761)
-function getSoulSkillInfo(a,b)local c=a.soulSkill[b]return c end
-function getSoulStoneInfo(a,b)local c=a.soulStone[b]return c end
-function getSoulJadeInfo(a,b)local c=a.soulJade[b]return c end
-function swapHeroPosition(a,b,c)
-local d=a:getHeroInfo(b)
-local e=a:getHeroInfo(c)
-a:checkSwapSoulStone(d,e)
-d:unbindFormationPos()
-e:unbindFormationPos()
-local f,g=d["hid"],e["hid"]
-a.position[b]=g
-a.position[c]=f
-d:bindFormationPos(c)
-e:bindFormationPos(b)
-a:updateUnionMap()
-local h=a:updateUnionState()
-a:calculateAttrGiftAddAll()
-a:clearHeroGoldAttrAddAll()
-a:clearHeroDarkGoldAttrAddAll()
-a:clearHeroPurpleGoldAttrAddAll()
-a:clearHeroColorGoldAttrAddAll()
-a:clearHeroTrayGoldAttrAddAll()
-a:clearHeroGildGoldAttrAddAll()
-a:clearHeroAuraAttrAddAll()
-return h
-end
-_B(_M,"checkSwapSoulStone",7355)
-function setHero2Position(a,b,c)
-local d=a:getHeroInfo(b)
-if(d)then
-d:unbindFormationPos()
-end
-a.position[b]=c
-if(c)then
-local e=g.mainData_TM.herosData:getHeroInfo(c)
-e:bindFormationPos(b)
-end
-g.mainData_TM.heroFormationData:getMoraleCalculateData():setRedDirty()
-a:updateUnionMap()
-local f=a:updateUnionState()
-a:calculateAttrGiftAddAll()
-a:clearHeroGoldAttrAddAll()
-a:clearHeroDarkGoldAttrAddAll()
-a:clearHeroPurpleGoldAttrAddAll()
-a:clearHeroColorGoldAttrAddAll()
-a:clearHeroTrayGoldAttrAddAll()
-a:clearHeroGildGoldAttrAddAll()
-a:clearHeroAuraAttrAddAll()
-return f
-end
-function setPartner2Position(a,b,c)
-local d=a:getPartnerHeroInfo(b)
-if(d)then
-d:unbindPartnerPos()
-end
-a.partner[b]=c
-local e=g.mainData_TM.herosData:getHeroInfo(c)
-if(e)then
-e:bindPartnerPos(b)
-end
-a:updateUnionMap()
-a:setEncourageInfoCalculateFlag()
-local f=a:updateUnionState()
-return f
-end
-function clearAllPareters(a)
-local b={}
-for c,d in pairs(a.partner)do
-local e=g.mainData_TM.herosData:getHeroInfo(d)
-if e then
-e:unbindPartnerPos()
-end
-b[c]=0
-end
-a.partner=b
-a:updateUnionMap()
-a:setEncourageInfoCalculateFlag()
-local f=a:updateUnionState()
-return f
-end
-function setBuddy2Position(a,b,c)
-local d=a:getBuddyHeroInfo(b)
-if(d)then
-d:unbindBuddyPos()
-d.heroAttrInfo:setCalculateFlag()
-end
-a.buddy[b]=c
-local e=g.mainData_TM.herosData:getHeroInfo(c)
-if(e)then
-e:bindBuddyPos(b)
-end
-a:updateUnionMap()
-a:calculateAttrBuddyAddAll()
-local f=a:updateUnionState()
-return f
-end
-function isFormationHaveArm(a)
-for b,c in ipairs(a["arming"])do
-for d=1,7 do
-local e=c["armingDetail"][tostring(d)]
-if(e)then
-return true
-end
-end
-end
-return false
-end
-function getArms(a,b)
-local c={}
-for d,e in ipairs(a["arming"])do
-local f=e["armingDetail"][tostring(b)]
-if(f)then
-table.insert(c,f)
-end
-end
-return c
-end
-function getAllArms(a)
-local b={}
-for c,d in ipairs(a["arming"])do
-for e=1,4 do
-local f=d["armingDetail"][tostring(e)]
-if(f)then
-table.insert(b,f)
-end
-end
-end
-return b
-end
-function getAllTreasures(a)
-local b={}
-for c,d in ipairs(a["arming"])do
-for e=5,6 do
-local f=d["armingDetail"][tostring(e)]
-if(f)then
-table.insert(b,f)
-end
-end
-end
-return b
-end
-function getAllAwakes(a)
-local b={}
-for c,d in ipairs(a["arming"])do
-local e=d["armingDetail"][tostring(7)]
-if(e)then
-table.insert(b,e)
-end
-end
-return b
-end
-function getAllPets(a)
-local b={}
-for c,d in ipairs(a["arming"])do
-local e=d["armingDetail"][tostring(8)]
-if(e)then
-table.insert(b,e)
-end
-end
-return b
-end
-function getAllGodArms(a)
-local b={}
-for c,d in ipairs(a["arming"])do
-local e=d["armingDetail"][tostring(9)]
-if(e)then
-table.insert(b,e)
-end
-end
-return b
-end
-function getAllYanWu(a)
-local b={}
-for c,d in ipairs(a["yanWu"])do
-for e=1,g.mainData_TM.userdata.currentConfig["yanwu_num"]do
-local f=d:getItem(e)
-if(f)then
-table.insert(b,f)
-end
-end
-end
-return b
-end
-function getAllYanWuSoul(a)
-local b={}
-for c,d in ipairs(a["yanWu"])do
-for e=1,g.mainData_TM.userdata.currentConfig["yanwu_num"]do
-local f=d:getItem(e)
-if(f)then
-for h,i in pairs(f.yanwu_soul_slot_map or{})do
-table.insert(b,i)
-end
-end
-end
-end
-return b
-end
-function getAllSoulJade(a)
-local b={}
-for c,d in ipairs(a["soulJade"])do
-local e=d:getItem(1)
-if(e)then
-table.insert(b,e)
-end
-end
-return b
-end
-function getAllSoulStone(a)
-local b={}
-for c,d in ipairs(a["soulStone"])do
-local e=d:getItem(1)
-if(e)then
-table.insert(b,e)
-end
-end
-return b
-end
-function getAllSoulStoneSoulPow(a)return a["soulPower"]end
-function getAllSoulJadeSoulPow(a)return a["soulJadeQi"]end
-function getSoulPowGift(a)return a["soulPowerGift"]or{}end
-function getSoulJadePowGift(a)return a["soulJadeQiGift"]or{}end
-_B(_M,"addSoulJadePowGift",2028,"calSoulPow",3533,"calSoulJadePow",3532,"addSoulPowGift",2029)
-function getAllSpirits(a)
-local b={}
-for c,d in ipairs(a["spirit"])do
-for e=1,g.mainData_TM.userdata.currentConfig["spirit_open_num"]do
-local f=d:getItem(e)
-if(f)then
-table.insert(b,f)
-end
-end
-end
-return b
-end
-function getAllBingFus(a)
-local b={}
-for c,d in ipairs(a["bingfu"])do
-table.insert(b,d:getItem(c))
-end
-return b
-end
-function getAllBingShus(a)
-local b={}
-for c,d in ipairs(a["bingShu"])do
-if d:getItem()then
-table.insert(b,d:getItem(c))
-end
-end
-return b
-end
-function getAllJobSkills(a)
-local b={}
-for c,d in ipairs(a["jobSkill"])do
-if d:getItem()then
-table.insert(b,d:getItem(c))
-end
-end
-return b
-end
-_B(_M,"getAllBrochures",4777,"getAllSoulSkills",4778)
-function isformationHaveHtid(a,b)return a.unionMap[b]or false end
-_BT(_M,"addExp2Heros",5981,"addExp2MajorHero",2498,"getHeroListExceptMajor",5212,"getCountryMap",6210)
-_B(_M,"isHtidOnFormation",760)
-function isHtidOnPartner(a,b)return a.htidMap_partner[b]end
-function isHtidOnBuddy(a,b)return a.htidMap_buddy[b]end
-_B(_M,"getFc",236)
-_BT(_M,"isHaveBuddyToOn",5377)
-_B(_M,"isBuddyFull",3064,"isHaveBuddyToOpen",6726)
-_BT(_M,"isHavePartnerToOn",5930,"isPartnerFull",5371,"getPartnerOpenNum",672)
-_B(_M,"isHavePositionToOn",2430)
-_BT(_M,"getPositionOpenNum",673,"getTalkUnionMap",7655)
-_B(_M,"isHaveHero",760,"isHaveBrochure",3848,"isHaveBingFu",3847,"isHaveItem",3510,"isHaveGodAnimal",1262)
-function isUnionNeedHero(a,b)return a.union_need_hero_map[b]end
-function isUnionNeedArm(a,b)return a.union_need_arm_map[b]end
-function isNeedAwake(a,b)return a.need_awake_map[b]end
-_BT(_M,"isFormationPosHaveArm",4231)
-function getMinMasterLevelArmProgress(a)
-local b=nil
-for c,d in ipairs(a["arming"])do
-if(b==nil)then
-b=d:getMasterLevelAPForJoss()
-else
-b=math.min(b,d:getMasterLevelAPForJoss())
-end
-end
-return b
-end
-function jossSetAllArmInfoCalculateFlag(a)
-for b,c in ipairs(a["arming"])do
-c:setCalculateFlag()
-end
-end
-function getAllOrangePetStarLevelSum(a)
-local b=0
-for c,d in ipairs(a["arming"])do
-local e=d:getArm(8)
-if(e and e["dbItem"]["quality"]>=5)then
-b=b+e["progress_level"]
-end
-end
-return b
-end
-_B(_M,"getAllOrangeSpiritProgressLevelSum",5561)
-function getAllOrangeGodItemUpgradeLevelSum(a)
-local b=0
-for c,d in ipairs(a["arming"])do
-local e=d:getArm(9)
-if(e and e["dbItem"]["quality"]>=5)then
-b=b+e["upgrade_level"]
-end
-end
-return b
-end
-_B(_M,"getPositionRpState",3829)
-function refreshGodAnimalRedP(a)
-local b=a.godAnimalData
-local c=require("game.modules.godAnimal.GodAnimalProxy"):ins()
-GodAnimalRedAndGoldUtil=require("game.modules.godAnimal.upRedAndGold.GodAnimalRedAndGoldUtil")
-for d,e in ipairs(b)do
-if c:getCanLevelUp(e)or c:getCanStarUp(e)or c:getCanProgress(e)then
-return true
-end
-end
-return false
-end
-function refreshCounsellorRedP(a)
-if not g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_204)then
-return false
-end
-local b=a.counsellor
-local c=require("game.modules.counsellor.CounsellorProxy"):ins()
-local d=g.mainData_TM.userdata.currentConfig.counsellor_hero_limit
-for e=1,d do
-if not b[e]or not b[e]:getCounsellorItem()then
-if next(g.mainData_TM.bagData.bagItemsData[g.bagConsts.BAG_COUNSELLOR])then
-return true
-end
-end
-end
-for f,h in ipairs(b)do
-local i=h:getCounsellorItem()
-if i then
-if c:isCounsellorCanLevelUp(i)or i:isCanUpStar()then
-return true
-end
-if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_207)then
-local j=h.arms
-for k=1,4 do
-local l=j[k]
-if l then
-if l:isCanUpLevel()or l:isCanUpStar()then
-return true
-end
-else
-if next(g.mainData_TM.bagData:getCounsellorArmsByType(k))then
-return true
-end
-end
-end
-end
-end
-end
-return false
-end
-_BT(_M,"initProtectionData",6666)
-function getProtection(a)return a["protection"]or{}end
-_B(_M,"getProtectionGodAnimal",664,"getProtectionUnionMap",665,"setProtectionById",3139,"setProtectionGodAnimalById",8031,"checkHasProtectionUnion",7109)
-_BT(_M,"onRpNodeRootChange",2985)
-function creatRpNode(a)
-a.rpNode_root=RpNode:new()
-a.rpNode_root:setRootChangeCallback(function(b)a:onRpNodeRootChange(b)end)
-a.rpNode_arm=RpNode:new()
-a.rpNode_arm:setLeafCheckCallback(function()return a:getPositionRpState()end)
-a.rpNode_root:addChild(a.rpNode_arm)
-a.rpNode_root:getState()
-end
-function getMoraleCalculateData(a)return MoraleCalculateData:ins()end end)
+_R("game/game_TM/gamedata_TM/HeroFormationData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)FormationTipUtil=require("game.game_TM.modules_TM.heroFormation.FormationTipUtil")
+ArmInfo=require("game.game_TM.struct_TM.hero.ArmInfo")BingFuInfo=require("game.struct.hero.BingFuInfo")
+BingShuInfo=require("game.struct.hero.BingShuInfo")JobSkillInfo=require("game.struct.hero.JobSkillInfo")
+SpiritInfo=require("game.struct.hero.SpiritInfo")YanWuInfo=require("game.struct.hero.YanWuInfo")
+CounsellorInfo=require("game.struct.hero.CounsellorInfo")BrochureInfo=require("game.struct.hero.BrochureInfo")
+SoulSkillInfo=require("game.struct.hero.SoulSkillInfo")MasterInfo=require("game.game_TM.struct_TM.hero.MasterInfo")
+HeroConst=require("game.consts.HeroConst")RpNode=require("game.struct.redPoint.RpNode")AttrCalculateUtil=require("game.game_TM.modules_TM.heroFormation.AttrCalculateUtil")
+HeroUtil=require("game.game_TM.modules_TM.hero.HeroUtil")FormationUtil=require("game.game_TM.modules_TM.heroFormation.FormationUtil")
+AttrConst=require("game.consts.AttrConst")HeroUnionEncourageInfo=require("game.game_TM.modules_TM.heroUnion.HeroUnionEncourageInfo")
+FormationBookInfo=require("game.game_TM.struct_TM.hero.FormationBookInfo")MoraleCalculateData=require("game.game_TM.modules_TM.heroFormation.MoraleCalculateData")
+SoulStoneInfo=require("game.struct.hero.SoulStoneInfo")SoulJadeInfo=require("game.struct.hero.SoulJadeInfo")
+arming=nil spirit=nil yanWu=nil soulSkill=nil position=nil partner=nil unionMap=nil armUnionMap=nil
+htidMap_pos=nil htidMap_partner=nil union_need_hero_map=nil union_need_arm_map=nil need_awake_map=nil
+attrList_giftAddAll=nil function toString(self)return"HeroFormationData"end
+function methodName(self)return g.netConst_TM.CS_FORMATION_GET_POSITION_INFO end
+function ctor(self)super.ctor(self)regNotification(g.noteConst_TM.BAG_DATA_CHANGE,self._bagChangeHandler,self)
+end function _bagChangeHandler(self,data)data=data.data.send_data or{}local changeTypeMap=nil for bagType,v in pairs(data.changeBagTypes)do
+if bagType==g.bagConsts.BAG_GOD_ANIMAL then changeTypeMap=v break end end if self.godAnimalData and next(self.godAnimalData)and changeTypeMap then
+local unions={}for k,v in pairs(self.godAnimalData)do if changeTypeMap.add then local union=v.unionInfo:updateUnionState()
+v:_calculateUnionAttr()g.util:mergeTable(unions,union)elseif changeTypeMap.remove then v.unionInfo:updateUnionState()
+v:_calculateUnionAttr()elseif changeTypeMap.change then local union=v.unionInfo:updateUnionState()v:_calculateUnionAttr()
+end end if next(unions)then g.tipsManager:showAttributeChangeTips({["union"]=union,["gap"]=-50})end
+FormationTipUtil:showFcTip()end end
+function parseData(self,data)self["arming"]={}self["spirit"]={}self["yanWu"]={}self["counsellor"]={}self["brochure"]={}
+self["soulSkill"]={}self["soulStone"]={}self["position"]=toarray(data["position"])self["partner"]=toarray(data["partner"])
+self["buddy"]=toarray(data["buddy"]or{})self["buddyLevelInfo"]=toarray(data["buddyLevelInfo"]or{})self["godAnimal"]=toarray(data["godanimal"])
+self["bingfu"]={}self["bingShu"]={}self["jobSkill"]={}self["soulPowerGift"]=toarray(data["soulPowerGift"]or{})
+self["soulPower"]=data["soulPower"]or 0 self["soulJadeQi"]=data["soulJadeQi"]or 0 self["soulJade"]={}self["soulJadeQiGift"]=toarray(data["soulJadeQiGift"]or{})
+self["soulJadeQi"]=data["soulJadeQi"]or 0 local spirit={}for i=1,6 do spirit[i]={{},{},{},{},{},{}}end
+data["spirit"]=data["spirit"]or spirit local yanWu={}for i=1,6 do yanWu[i]={{},{},{},{}}end g.mainData_TM.herosData:parseData(data["allHeros"])
+self:initMasterInfo()self:initArming(toarray(data["arming"]))self:initSpirit(toarray(data["spirit"]))self:initYanWu(toarray(data["yanWu"]))
+self:initBrochure(data["brochure"])self:initSoulSkill(data["soulSkill"])self:initBingFu(data["bingfu"]or{})
+self:initBingShu(data["bingshu"])self:initJobSkill(data["jobSkill"])self:initCounsellor(toarray(data["arrCounsellor"]))
+self:initSoulStone(data["soulStone"])self:initSoulJade(data["soulJade"])self:updateUnionMap()for pos,hid in pairs(self["position"])do
+local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)heroInfo:bindFormationPos(pos)end self["protection"]={}
+self["protection_godanimal"]={}self["protection_unionMap"]={}self:initProtectionData(toarray(data["protection"]or{}))
+self.heroUnionEncourageInfo=HeroUnionEncourageInfo:new()self.heroUnionEncourageInfo:init(data["morePowerOpenCount"])
+self.formationBookInfo=FormationBookInfo:new()self.formationBookInfo:init(data["formationBook"])self:calculateAttrGiftAddAll()
+self:calculateArmAttrGiftAddAll()self:calculateSpiritAttrGiftAddAll()self:calculateYanWuAttrGiftAddAll()
+self:initGodAnimalData()self:creatRpNode()g.mainData_TM.herosData:checkRedPoint()self:push2FixedTimeRefreshData()
+end function fixedTimeRefreshData(self,date)if(date["wday"]==1)then self.formationBookInfo:resetResetNum()
+end end function initBrochure(self,data)if(data==nil)then data={}for i=1,6 do data[i]={{},{},{},{},{},{}}
+end end data=toarray(data)for index,item in ipairs(data)do local brochureInfo=BrochureInfo:new()
+brochureInfo:init(item,index)self["brochure"][index]=brochureInfo end end
+function initSoulSkill(self,data)if(data==nil)then data={}for i=1,6 do data[i]={{},{},{},{},{},{}}end end
+data=toarray(data)for index=1,6 do local soulSkillInfo=SoulSkillInfo:new()soulSkillInfo:init(data[index]or{},index)
+self["soulSkill"][index]=soulSkillInfo end end
+function initBingShu(self,data)if(data==nil)then data={}end data=toarray(data)for index=1,6 do local bingShuInfo=BingShuInfo:new()
+bingShuInfo:init(data[index],index)self["bingShu"][index]=bingShuInfo end end
+function initJobSkill(self,data)if(data==nil)then data={}end data=toarray(data)for index=1,6 do local jobSkillInfo=JobSkillInfo:new()
+jobSkillInfo:init(data[index],index)self["jobSkill"][index]=jobSkillInfo end end
+function initBingFu(self,data)for i=1,6 do local bingfuInfo=BingFuInfo:new()bingfuInfo:init(0,i)self["bingfu"][i]=bingfuInfo
+end for pos,tid in pairs(data)do local _pos=tonumber(pos)local _tid=tonumber(tid)self["bingfu"][_pos]:init(_tid,_pos)
+end end function initMasterInfo(self)self.masterInfo=MasterInfo:new()self.masterInfo:init(self)end
+function initCounsellor(self,data)for index,item in pairs(data)do local counsellorInfo=CounsellorInfo:new()
+counsellorInfo:init(item,tonumber(index))self["counsellor"][index]=counsellorInfo end end
+function initYanWu(self,data)for index,item in ipairs(data)do local yanWuInfo=YanWuInfo:new()yanWuInfo:init(item,index)
+self["yanWu"][index]=yanWuInfo end end
+function initSpirit(self,data)for index,item in ipairs(data)do local spiritInfo=SpiritInfo:new()
+spiritInfo:init(item,index)self["spirit"][index]=spiritInfo end end
+function initSoulJade(self,data)if(data==nil)then data={}for i=1,6 do data[i]={{},{},{},{},{},{}}end end
+data=toarray(data)for index=1,6 do local soulJadeInfo=SoulJadeInfo:new()self["soulJade"][index]=soulJadeInfo
+soulJadeInfo:init(data[index],index)end end
+function initSoulStone(self,data)if(data==nil)then data={}for i=1,6 do data[i]={{},{},{},{},{},{}}end end
+data=toarray(data)for index=1,6 do local soulStoneInfo=SoulStoneInfo:new()self["soulStone"][index]=soulStoneInfo
+soulStoneInfo:init(data[index],index)end end
+function spiritBookSetCalculateFlag(self)for _,spiritInfo in ipairs(self["spirit"])do spiritInfo:setCalculateFlag()
+end end function initArming(self,data)for index,arms in ipairs(data)do local armInfo=ArmInfo:new()armInfo:init(arms,index)
+self["arming"][index]=armInfo self:updateArmUnionMap(index)end end
+function setEncourageInfoCalculateFlag(self)self.heroUnionEncourageInfo:setDirty()end
+function getEncourageAttr(self,key)return self.heroUnionEncourageInfo:getAttr(key)end
+function initBuddyRecordList(self)self.buddyRecordList={}local ids=g.databaseManager.buddyReader:getAllIds()
+for index,id in ipairs(ids)do self.buddyRecordList[index]=g.databaseManager.buddyReader:getRowById(id)end
+end function initGodAnimalData(self)if self["godAnimal"]then self.godAnimalData={}for k,v in pairs(self["godAnimal"])do
+self.godAnimalData[k]=g.itemFactory_TM:creatItem(v)self.godAnimalData[k].isNew=false self["protection_unionMap"][self.godAnimalData[k]:getPrototypeTid()]=true
+self.godAnimalData[k]:bindFormation(true)self.godAnimalData[k]:unbindFormation()self.godAnimalData[k]:bindFormation()
+self.godAnimalData[k]:setIndex(k)end for k,v in pairs(self["godAnimal"])do self.godAnimalData[k]:unionInfoInitState()
+self.godAnimalData[k]:_calculateUnionAttr()end end end
+function getBuddyLevel(self,id)return self.buddyLevelInfo[id]or 0 end
+function setBuddyLevel(self,id,level)self.buddyLevelInfo[id]=level self:setAttrBuddyAddAllCalculateFlag()
+end function getHaveDownProtecionChange(self,old_items,new_item,index)if old_items and next(old_items)then
+if self["protection_godanimal"]then local have_protecion_down=false local down_id_array={}for id,cur_item in pairs(self["protection_godanimal"])do
+local db_reader=g.databaseManager.godAnimalProtectionReader:getRowById(id)local open_level=db_reader["open_level"]
+local maxLevel=0 if new_item then maxLevel=new_item["progress_level"]end for k,v in ipairs(old_items)do
+if k~=index and v.progress_level>maxLevel then maxLevel=v.progress_level end end if open_level>maxLevel then
+have_protecion_down=true table.insert(down_id_array,id)end end return have_protecion_down,down_id_array
+end end end function getGodAnimalData(self)return self.godAnimalData end
+function setGodAnimalData(self,item,index)local old_item=self.godAnimalData if not item then if not self["protection"]then
+self["protection"]={}end if self["protection_godanimal"]then for index,item in pairs(self["protection_godanimal"])do
+self["protection"][index]=0 end end if index==1 then self["protection_godanimal"]={}self["protection_unionMap"]={}
+else if old_item and old_item[index]then local old_id=old_item[index]:getPrototypeTid()local is_same=false
+for id,cur_item in pairs(self["protection_godanimal"])do if old_id==cur_item:getPrototypeTid()then
+is_same=true break end end if not is_same then self["protection_unionMap"][old_id]=false end end end self:setAttrProtectionCalculateFlag()
+else if old_item and old_item[index]then local old_id=old_item[index]:getPrototypeTid()local is_same=false
+for id,cur_item in pairs(self["protection_godanimal"])do if old_id==cur_item:getPrototypeTid()then
+is_same=true break end end if not is_same then self["protection_unionMap"][old_id]=false end end self["protection_unionMap"][item:getPrototypeTid()]=true
+end self.godAnimalData[index]=item local have_protecion_down,down_id_array=self:getHaveDownProtecionChange(old_item,item,index)
+if have_protecion_down then for _,id in pairs(down_id_array)do local cur_item=self["protection_godanimal"][id]
+self["protection_unionMap"][cur_item:getPrototypeTid()]=false self["protection"][id]=0 self["protection_godanimal"][id]=nil
+end for k,v in pairs(self.godAnimalData)do v.unionInfo:updateUnionState()v:_calculateUnionAttr()end self:setAttrProtectionCalculateFlag()
+end self.rpNode_godAnimal:clearState()g.mainData_TM.heroFormationData:getMoraleCalculateData():setDirty()
+g.mainData_TM.heroFormationData:getMoraleCalculateData():setRedDirty()return have_protecion_down end
+function clearGodAnimalRedP(self)self.rpNode_godAnimal:clearState()end
+function clearCounsellorRedP(self)self.rpNode_counsellor:clearState()end
+function getAllGodAnimals(self)local data={}for _,item in pairs(type(self.godAnimalData)=="table"and self.godAnimalData or{})do
+table.insert(data,item)end for _,item in pairs(type(self["protection_godanimal"])=="table"and self["protection_godanimal"]or{})do
+table.insert(data,item)end return data end
+function getGodAnimalAddAttr(self,key)if self.godAnimalData and next(self.godAnimalData)then local result=0
+for k,v in pairs(self.godAnimalData)do assert(false)local godAnimalData=v local progressAttrMap=godAnimalData.real_progressAttrMap
+local giftAttrMap=godAnimalData.giftAttrMap local attrRate=godAnimalData.attrRate local per=1+g.mainData_TM.halidomData:getSystemAttr(10)/10000
+local red_gold_add_attr_value=self:getRedGoldAttrProtectionAddall(godAnimalData,key)result=result+red_gold_add_attr_value+(progressAttrMap[key]or 0)*per+(giftAttrMap[key]or 0)+godAnimalData:getAttr(key)*attrRate*per
+end return result else return 0 end end
+function getCounsellorInfoAddAttr(self,key)if self.counsellor and next(self.counsellor)then local result=0
+for k,v in pairs(self.counsellor)do result=result+v:getAttr(key)end return result else return 0 end end
+function getCounsellorInfo(self,index)return self.counsellor[index]end
+function setCounsellor(self,item,index)if not self.counsellor[index]then self.counsellor[index]=CounsellorInfo:new()
+self.counsellor[index].position=index end if item then self.counsellor[index]:addCounsellor(item)else
+self.counsellor[index]:removeCounsellor()end end
+function clearAllArmInfoHalidomAddAttr(self)for index,spiritInfo in ipairs(self["spirit"])do spiritInfo:setCalculateFlag()
+end for index,armInfo in ipairs(self["arming"])do armInfo:setCalculateFlag()end self.formationBookInfo:clearHalidomAddAttr()
+for index,info in ipairs(self["brochure"])do info:setCalculateFlag()end for pos,hid in pairs(self["position"])do
+local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)if(heroInfo)then if(heroInfo.starInfo)then
+heroInfo.starInfo:setCalculateFlag()end if(heroInfo.heroAttrInfo)then heroInfo.heroAttrInfo:setCalculateFlag()
+end end end for pos,hid in pairs(self["buddy"])do local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
+if(heroInfo)then if(heroInfo.starInfo)then heroInfo.starInfo:setCalculateFlag()end if(heroInfo.heroAttrInfo)then
+heroInfo.heroAttrInfo:setCalculateFlag()end end end end
+function calculateAttrPetGiftAddAll(self)self.attr_petGiftAddAll={}for index,armInfo in ipairs(self["arming"])do
+local arm=armInfo["armingDetail"][tostring(8)]if(arm)then for key,value in pairs(arm["all_attrMap"])do
+local value_old=self.attr_petGiftAddAll[key]or 0 self.attr_petGiftAddAll[key]=value_old+value end end end
+end function getAttrPetGiftAddAll(self,key)if(self.attr_petGiftAddAll==nil)then self:calculateAttrPetGiftAddAll()
+end return self.attr_petGiftAddAll[key]or 0 end
+function setAttrPetGiftAddAllCalculateFlag(self)self.attr_petGiftAddAll=nil end
+function calculateAttrBrochureGiftAddAll(self)self.attr_brochureGiftAddAll={}for index,brochureInfo in pairs(self.brochure)do
+if brochureInfo then for key,value in pairs(brochureInfo:getAttrAllMap())do local value_old=self.attr_brochureGiftAddAll[key]or 0
+self.attr_brochureGiftAddAll[key]=value_old+value end end end end
+function setAttrBrochureGiftAddAllCalculateFlag(self)self.attr_brochureGiftAddAll=nil end
+function getAttrBrochureGiftAddAll(self)if(self.attr_brochureGiftAddAll==nil)then self:calculateAttrBrochureGiftAddAll()
+end return self.attr_brochureGiftAddAll end
+function calculateAttrBuddyAddAll(self)self.attrList_buddyAddAll={}self.buddy_attr_map={}for index,record in ipairs(self.buddyRecordList)do
+local buddy_id=record["id"]local hid=self.buddy[buddy_id]local level=self:getBuddyLevel(buddy_id)local attr_plus_pencent={}
+g.attrUtil:addAttrs(attr_plus_pencent,record["attr_plus_pencent"])for i=1,level do local record_upgrade=g.databaseManager.buddyUpgradeReader:getRowById(record["buddy_upgrade_consume"][i])
+g.attrUtil:addAttrs(attr_plus_pencent,record_upgrade["attr_plus_pencent"])end self.buddy_attr_map[buddy_id]={}
+local getGoldAtrr=function(heroInfo,key)return heroInfo.heroAttrInfo.gold_attrs_map[key]or 0 end local getDarkGoldAtrr=function(heroInfo,key)
+return heroInfo.heroAttrInfo.darkGold_attrs_map[key]or 0 end local getPurpleGoldAtrr=function(heroInfo,key)
+return heroInfo.heroAttrInfo.purpleGold_attrs_map[key]or 0 end local getColorGoldAtrr=function(heroInfo,key)
+return heroInfo.heroAttrInfo.colorGold_attrs_map[key]or 0 end if(hid and hid~=0)then local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
+local titleInfo=g.mainData_TM.heroTitleData:getEquipAttrTb(heroInfo.record.prototype)for k,v in pairs(attr_plus_pencent)do
+v=v/10000 local value_base=self:getHeroBaseAttr(k,heroInfo,titleInfo)local key_per=AttrConst.per_add_map[k]
+local value_per=1 if(key_per)then value_per=self:getHeroBaseAttr(key_per,heroInfo,titleInfo)/10000+1 end
+local key_final=AttrConst.per_final_map[k]local value_final_gold=0 local value_final_darkGold=0 local value_final_purpleGold=0
+local value_final_colorGold=0 if(key_final)then value_final_gold=getGoldAtrr(heroInfo,key_final)
+value_final_darkGold=getDarkGoldAtrr(heroInfo,key_final)value_final_purpleGold=getPurpleGoldAtrr(heroInfo,key_final)
+value_final_colorGold=0 end local value_add_all=(value_base*value_per+value_final_gold+value_final_darkGold+value_final_purpleGold+value_final_colorGold)*v
+self.attrList_buddyAddAll[k]=(self.attrList_buddyAddAll[k]or 0)+value_add_all self.buddy_attr_map[buddy_id][k]=(self.buddy_attr_map[buddy_id][k]or 0)+value_add_all
+local key_final_final=AttrConst.percent_final_map[k]if(key_final)then local value_final=(self:getHeroBaseAttr(key_final,heroInfo,titleInfo)-value_final_gold-value_final_darkGold-value_final_purpleGold-value_final_colorGold)*v
+if key_final_final then local final_percent=heroInfo.heroAttrInfo.attrMap[key_final_final]or 0
+final_percent=0 value_final=value_final*(1+final_percent/10000)end self.attrList_buddyAddAll[key_final]=(self.attrList_buddyAddAll[key_final]or 0)+value_final
+self.buddy_attr_map[buddy_id][key_final]=(self.buddy_attr_map[buddy_id][key_final]or 0)+value_final end
+end end end end function getHeroBaseAttr(self,key,heroInfo,titleInfo)return heroInfo:getAttr(key)+(titleInfo[key]or 0)
+end function getBuddyAttrMap(self)if(self.buddy_attr_map==nil)then self:calculateAttrBuddyAddAll()end
+return self.buddy_attr_map end
+function getAttrBuddyAddAll(self)if(self.attrList_buddyAddAll==nil)then self:calculateAttrBuddyAddAll()
+end return self.attrList_buddyAddAll end
+function setAttrBuddyAddAllCalculateFlag(self)self.attrList_buddyAddAll=nil self.buddy_attr_map=nil end
+function setAttrProtectionCalculateFlag(self)self.attr_protection_addall=nil end
+function getAttrProtectionAddall(self,key)if(self.attr_protection_addall==nil)then self:calculateAttrProtectionAddall()
+end return self.attr_protection_addall[key]or 0 end
+function getAttrProtectionAddallMap(self)if(self.attr_protection_addall==nil)then self:calculateAttrProtectionAddall()
+end return self.attr_protection_addall end
+function calculateAttrProtectionAddall(self)self.attr_protection_addall={}if not self["protection_godanimal"]then
+return end for id,item in pairs(self.protection_godanimal)do local record=g.databaseManager.godAnimalProtectionReader:getRowById(id)
+local attr_plus_pencent=record["attr_plus_pencent"]local grow_star=record["grow_star"]local gold_add=record["gold_add"]
+local dark_add=record["darkGold_add"]local purple_add=record["purpleGold_add"]local colorGold_add=record["colorGold_add"]
+local trayGold_add=record["trayGold_add"]for _,info in pairs(attr_plus_pencent)do local id=info[1]local add_value=grow_star[item["star_level"]]or 0
+local att_num=info[2]+add_value local base_attr=item.attrGetMap[id]or 0 local real_value=base_attr*att_num/10000
+local lst_value=self.attr_protection_addall[id]or 0 local red_gold_add_attr_value=self:getGoldAttrProtectionAddall(item,id)
+local real_red_gold_add_attr_value=red_gold_add_attr_value*gold_add/10000 local dark_gold_add_attr_value=self:getDarkGoldAttrProtectionAddAll(item,id)
+local real_dark_gold_add_attr_value=dark_gold_add_attr_value*dark_add/10000 local purple_gold_add_attr_value=self:getPurpleGoldAttrProtectionAddAll(item,id)
+local real_purple_gold_add_attr_value=purple_gold_add_attr_value*purple_add/10000 local color_gold_add_attr_value=self:getColorGoldAttrProtectionAddAll(item,id)
+local real_color_gold_add_attr_value=color_gold_add_attr_value*colorGold_add/10000 local tray_gold_add_attr_value=self:getTrayGoldAttrProtectionAddAll(item,id)
+local real_tray_gold_add_attr_value=tray_gold_add_attr_value*trayGold_add/10000 self.attr_protection_addall[id]=lst_value+real_value+real_red_gold_add_attr_value+real_dark_gold_add_attr_value+real_purple_gold_add_attr_value+real_color_gold_add_attr_value+real_tray_gold_add_attr_value
+end end end function getRedGoldAttrProtectionAddall(self,item,key)local red_attrMap=item.red_get_attr_Map
+local red_attrAllMap=item.red_get_attr_allMap local gold_attrMap=item.gold_get_attr_Map local gold_attrAllMap=item.gold_get_attr_allMap
+local darkGold_attrMap=item.darkGold_get_attr_Map or{}local darkGold_attrAllMap=item.darkGold_get_attr_allMap or{}
+local purpleGold_attrMap=item.purpleGold_get_attr_Map or{}local purpleGold_attrAllMap=item.purpleGold_get_attr_allMap or{}
+local colorGold_attrMap=item.colorGold_get_attr_Map or{}local colorGold_attrAllMap=item.colorGold_get_attr_allMap or{}
+local trayGold_attrMap=item.trayGold_get_attr_Map or{}local trayGold_attrAllMap=item.trayGold_get_attr_allMap or{}
+local redGiftAttrMap=item.redGiftAttrMap local goldGiftAttrMap=item.goldGiftAttrMap local darkGoldGiftAttrMap=item.darkGoldGiftAttrMap or{}
+local purpleGoldGiftAttrMap=item.purpleGoldGiftAttrMap or{}local purpleGoldGiftAttrAllMap=item.purpleGoldGiftAllAttrMap or{}
+local colorGoldGiftAttrMap=item.colorGoldGiftAttrMap or{}local colorGoldGiftAllAttrMap=item.colorGoldGiftAllAttrMap or{}
+local trayGoldGiftAttrMap=item.trayGoldGiftAttrMap or{}local trayGoldGiftAllAttrMap=item.trayGoldGiftAllAttrMap or{}
+local red_gold_add_attr_value=(red_attrMap[key]or 0)+(red_attrAllMap[key]or 0)+(gold_attrMap[key]or 0)+(gold_attrAllMap[key]or 0)+(redGiftAttrMap[key]or 0)+(goldGiftAttrMap[key]or 0)
++(darkGold_attrMap[key]or 0)+(darkGold_attrAllMap[key]or 0)+(darkGoldGiftAttrMap[key]or 0)+(purpleGold_attrMap[key]or 0)+(purpleGold_attrAllMap[key]or 0)+(purpleGoldGiftAttrMap[key]or 0)+(purpleGoldGiftAttrAllMap[key]or 0)
++(colorGold_attrMap[key]or 0)+(colorGold_attrAllMap[key]or 0)+(colorGoldGiftAttrMap[key]or 0)+(colorGoldGiftAllAttrMap[key]or 0)
++(trayGold_attrMap[key]or 0)+(trayGold_attrAllMap[key]or 0)+(trayGoldGiftAttrMap[key]or 0)+(trayGoldGiftAllAttrMap[key]or 0)
+return red_gold_add_attr_value end
+function getGoldAttrProtectionAddall(self,item,key)local gold_attrMap=item.gold_get_attr_Map local gold_attrAllMap=item.gold_get_attr_allMap
+local goldGiftAttrMap=item.goldGiftAttrMap local gold_add_attr_value=(gold_attrMap[key]or 0)+(gold_attrAllMap[key]or 0)+(goldGiftAttrMap[key]or 0)
+return gold_add_attr_value end
+function getDarkGoldAttrProtectionAddAll(self,item,key)local darkGold_attr_Map=item.darkGold_get_attr_Map
+local dark_attrAllMap=item.darkGold_get_attr_allMap local dark_gold_attr=item:getDarkGoldAllAttr()local dark_gold_add_attr_value=(dark_gold_attr[key]or 0)
+return dark_gold_add_attr_value end
+function getPurpleGoldAttrProtectionAddAll(self,item,key)local purpleGold_attr_Map=item.darkGold_get_attr_Map
+local purple_attrAllMap=item.darkGold_get_attr_allMap local purple_gold_attr=item:getPurpleGoldAllAttr()
+local purple_gold_add_attr_value=(purple_gold_attr[key]or 0)return purple_gold_add_attr_value end
+function getColorGoldAttrProtectionAddAll(self,item,key)local color_gold_attr=item:getColorGoldAllAttr()
+local color_gold_add_attr_value=(color_gold_attr[key]or 0)return color_gold_add_attr_value end
+function getTrayGoldAttrProtectionAddAll(self,item,key)local tray_gold_attr=item:getTrayGoldAllAttr()
+local tray_gold_add_attr_value=(tray_gold_attr[key]or 0)return tray_gold_add_attr_value end
+function _addAttrGiftAddAll(self,id)local gift=g.databaseManager.herogiftReader:getRowById(id)if(gift["add_all_attri_type"]and gift["add_all_attri"])then
+local attrs={}for _,v in ipairs(gift["add_all_attri"])do attrs[v[1]]=v[2]end local t={["type"]=gift["add_all_attri_type"],["attrs"]=attrs}
+table.insert(self.attrList_giftAddAll,t)end end
+function calculateAttrGiftAddAll(self)self.attrList_giftAddAll={}local list_heroInfo=self:getAllHeroInfo()
+for _,heroInfo in ipairs(list_heroInfo)do for level,id in ipairsByKey(heroInfo["heroAttrInfo"]["giftMap"])do
+if(heroInfo["evolve_level"]>=level)then self:_addAttrGiftAddAll(id)end end for level,id in ipairsByKey(heroInfo["heroAttrInfo"]["awake_giftMap"])do
+if(heroInfo["awake_rank"]>=level)then self:_addAttrGiftAddAll(id)end end for level,id in ipairsByKey(heroInfo["heroAttrInfo"]["gold_giftMap"])do
+if(heroInfo["gold_rank"]>=level)then self:_addAttrGiftAddAll(id)end end for level,id in ipairsByKey(heroInfo["heroAttrInfo"]["darkGold_giftMap"])do
+local gift=g.databaseManager.herogiftReader:getRowById(id)if(heroInfo["darkGold_rank"]>=level and gift.replace_gift==nil)then
+self:_addAttrGiftAddAll(id)end end for level,id in ipairsByKey(heroInfo["heroAttrInfo"]["purpleGold_giftMap"])do
+local gift=g.databaseManager.herogiftReader:getRowById(id)if(heroInfo["purpleGold_rank"]>=level and gift.replace_gift==nil)then
+self:_addAttrGiftAddAll(id)end end for level,id in ipairsByKey(heroInfo["heroAttrInfo"]["colorGold_giftMap"])do
+local gift=g.databaseManager.herogiftReader:getRowById(id)self:_addAttrGiftAddAll(id)end for level,id in ipairsByKey(heroInfo["heroAttrInfo"]["trayGold_giftMap"])do
+local gift=g.databaseManager.herogiftReader:getRowById(id)self:_addAttrGiftAddAll(id)end for level,id in ipairsByKey(heroInfo["heroAttrInfo"]["gildGold_giftMap"])do
+local gift=g.databaseManager.herogiftReader:getRowById(id)self:_addAttrGiftAddAll(id)end for level,id in ipairsByKey(heroInfo["heroAttrInfo"]["upgrade_giftMap"])do
+if(heroInfo["upgrade_level"]>=level)then self:_addAttrGiftAddAll(id)end end for level,id in ipairsByKey(heroInfo["heroAttrInfo"]["pill_giftMap"])do
+if(heroInfo["pill_rank"]>=level)then self:_addAttrGiftAddAll(id)end end end end
+function calculateSpiritAttrGiftAddAll(self)self.spirit_attrList_giftAddAll={}local function _addSpiritAttrGiftAddAll(id)
+local gift=g.databaseManager.herogiftReader:getRowById(id)if(gift["add_all_attri_type"]and gift["add_all_attri"])then
+local attrs={}for _,v in ipairs(gift["add_all_attri"])do attrs[v[1]]=v[2]end local t={["type"]=gift["add_all_attri_type"],["attrs"]=attrs}
+table.insert(self.spirit_attrList_giftAddAll,t)end end local spirits=self:getAllSpirits()for _,spirit in ipairs(spirits)do
+if spirit.gold_rank>=g.mainData_TM.userdata.currentConfig["spirit_gold_num"]then _addSpiritAttrGiftAddAll(spirit.dbItem.gold_gift)
+end if spirit.darkGold_rank>=g.mainData_TM.userdata.currentConfig["spirit_darkgold_num"]then
+_addSpiritAttrGiftAddAll(spirit.dbItem.darkgold_gift)end end end
+function calculateYanWuAttrGiftAddAll(self)self.yanWu_attrList_giftAddAll={}local function _addYanWuAttrGiftAddAll(id)
+if id==0 then return end local gift=g.databaseManager.herogiftReader:getRowById(id)if(gift["add_all_attri_type"]and gift["add_all_attri"])then
+local attrs={}for _,v in ipairs(gift["add_all_attri"])do attrs[v[1]]=v[2]end local t={["type"]=gift["add_all_attri_type"],["attrs"]=attrs}
+table.insert(self.yanWu_attrList_giftAddAll,t)end end local all_yanWu=self:getAllYanWu()for _,yanWu in ipairs(all_yanWu)do
+local gift_tab=yanWu.dbItem.quality_gift[yanWu.progress_level]if type(gift_tab)=="table"then for i,gift_id in ipairs(gift_tab)do
+_addYanWuAttrGiftAddAll(gift_id)end else local gift_id=gift_tab _addYanWuAttrGiftAddAll(gift_id)end end
+end function calculateArmAttrGiftAddAll(self)self.arm_attrList_giftAddAll={}local calculateGift=function(items,giftMap_key,level_key)
+for _,item in ipairs(items)do for level,id in ipairsByKey(item[giftMap_key])do if(item[level_key]>=level)then
+local gift=g.databaseManager.herogiftReader:getRowById(id)if(gift["add_all_attri_type"]and gift["add_all_attri"])then
+local attrs={}for _,v in ipairs(gift["add_all_attri"])do attrs[v[1]]=v[2]end local t={["type"]=gift["add_all_attri_type"],["attrs"]=attrs}
+table.insert(self.arm_attrList_giftAddAll,t)end end end end end local calculateGoldGift=function(items)
+for _,item in ipairs(items)do for level,id in ipairsByKey(item.giftMap_gold)do if(item.gold_rank>=level)then
+local gift=g.databaseManager.herogiftReader:getRowById(id)if(gift["add_all_attri_type"]and gift["add_all_attri"])then
+local attrs={}for _,v in ipairs(gift["add_all_attri"])do attrs[v[1]]=v[2]end local t={["type"]=gift["add_all_attri_type"],["attrs"]=attrs}
+table.insert(self.arm_attrList_giftAddAll,t)end end end end end local calculateDarkGoldGift=function(items)
+for _,item in ipairs(items)do for level,id in ipairsByKey(item.giftMap_darkGold)do if(item.darkGold_rank>=level)then
+local gift=g.databaseManager.herogiftReader:getRowById(id)if(gift["add_all_attri_type"]and gift["add_all_attri"])then
+local attrs={}for _,v in ipairs(gift["add_all_attri"])do attrs[v[1]]=v[2]end local t={["type"]=gift["add_all_attri_type"],["attrs"]=attrs}
+table.insert(self.arm_attrList_giftAddAll,t)end end end end end local awakes=self:getAllAwakes()for _,awake in ipairs(awakes)do
+for level,id in ipairsByKey(awake.giftMap_advanced)do if(awake.progress_level>=level)then local gift=g.databaseManager.herogiftReader:getRowById(id)
+if(gift["add_all_attri_type"]and gift["add_all_attri"])then local attrs={}for _,v in ipairs(gift["add_all_attri"])do
+attrs[v[1]]=v[2]end local t={["type"]=gift["add_all_attri_type"],["attrs"]=attrs}table.insert(self.arm_attrList_giftAddAll,t)
+end end end end local calculatePurpleGoldGift=function(items)for _,item in ipairs(items)do for level,id in ipairsByKey(item.giftMap_purpleGold)do
+if(item.purpleGold_rank>=level)then local gift=g.databaseManager.herogiftReader:getRowById(id)if(gift["add_all_attri_type"]and gift["add_all_attri"])then
+local attrs={}for _,v in ipairs(gift["add_all_attri"])do attrs[v[1]]=v[2]end local t={["type"]=gift["add_all_attri_type"],["attrs"]=attrs}
+table.insert(self.arm_attrList_giftAddAll,t)end end end end end local calculateColorGoldGift=function(items)
+for _,item in ipairs(items)do for level,id in ipairsByKey(item.giftMap_colorGold)do local gift=g.databaseManager.herogiftReader:getRowById(id)
+if(gift["add_all_attri_type"]and gift["add_all_attri"])then local attrs={}for _,v in ipairs(gift["add_all_attri"])do
+attrs[v[1]]=v[2]end local t={["type"]=gift["add_all_attri_type"],["attrs"]=attrs}table.insert(self.arm_attrList_giftAddAll,t)
+end end end end local calculateTrayGoldGift=function(items)for _,item in ipairs(items)do for level,id in ipairsByKey(item.giftMap_trayGold)do
+local gift=g.databaseManager.herogiftReader:getRowById(id)if(gift["add_all_attri_type"]and gift["add_all_attri"])then
+local attrs={}for _,v in ipairs(gift["add_all_attri"])do attrs[v[1]]=v[2]end local t={["type"]=gift["add_all_attri_type"],["attrs"]=attrs}
+table.insert(self.arm_attrList_giftAddAll,t)end end end end calculateGoldGift(awakes)
+calculateDarkGoldGift(awakes)calculatePurpleGoldGift(awakes)calculateColorGoldGift(awakes)
+calculateTrayGoldGift(awakes)local treasures=self:getAllTreasures()calculateGoldGift(treasures)
+calculateDarkGoldGift(treasures)calculatePurpleGoldGift(treasures)calculateColorGoldGift(treasures)
+calculateTrayGoldGift(treasures)local arms=self:getAllArms()calculateGoldGift(arms)calculateDarkGoldGift(arms)
+calculatePurpleGoldGift(arms)calculateColorGoldGift(arms)calculateTrayGoldGift(arms)calculateGift(arms,"giftMap_star","star_rank")
+local godArms=self:getAllGodArms()calculateGift(godArms,"giftMap_red","godArm_red_rank")calculateGift(godArms,"giftMap_gold","godArm_gold_rank")
+calculateDarkGoldGift(godArms)calculatePurpleGoldGift(godArms)calculateColorGoldGift(godArms)
+calculateTrayGoldGift(godArms)local pets=self:getAllPets()calculateGoldGift(pets)calculateDarkGoldGift(pets)
+calculatePurpleGoldGift(pets)calculateColorGoldGift(pets)calculateTrayGoldGift(pets)local bingFus=self:getAllBingFus()
+calculateGift(bingFus,"giftMap_progress","progress_level")local calculateGiftBiggest=function(items,giftMap_key,level_key)
+for _,item in pairs(items)do local max=-1 for level,id in ipairsByKey(item[giftMap_key])do if(item[level_key]>=level and level>max)then
+max=level end end local id=item[giftMap_key][max]if id then local gift=g.databaseManager.herogiftReader:getRowById(id)
+if(gift["add_all_attri_type"]and gift["add_all_attri"])then local attrs={}for _,v in ipairs(gift["add_all_attri"])do
+attrs[v[1]]=v[2]end local t={["type"]=gift["add_all_attri_type"],["attrs"]=attrs}table.insert(self.arm_attrList_giftAddAll,t)
+end end end end local bingShus=self:getAllBingShus()calculateGift(bingShus,"giftMap_progress2","progress_rank")
+local jobSkills=self:getAllJobSkills()calculateGift(jobSkills,"giftMap_reinforce","reinforce_level")end
+function getArmGoldAttrAddAll(self,key)if(self.attr_ArmGold_addall==nil)then self:calculateArmGoldAttrAddAll()
+end return self.attr_ArmGold_addall[key]or 0 end
+function getArmDarkGoldAttrAddAll(self,key)if(self.attr_ArmDarkGold_addall==nil)then self:calculateArmDarkGoldAttrAddAll()
+end return self.attr_ArmDarkGold_addall[key]or 0 end
+function getArmPurpleGoldAttrAddAll(self,key)if(self.attr_ArmPurpleGold_addall==nil)then self:calculateArmPurpleGoldAttrAddAll()
+end return self.attr_ArmPurpleGold_addall[key]or 0 end
+function getArmPurpleGoldSuitAttrAddAll(self,key)if(self.attr_ArmPurpleGoldSuit_addall==nil)then self:calculateArmPurpleGoldSuitAttrAddAll()
+end return self.attr_ArmPurpleGoldSuit_addall[key]or 0 end
+function getArmColorGoldAttrAddAll(self,key)if(self.attr_ArmColorGold_addall==nil)then self:calculateArmColorGoldAttrAddAll()
+end return self.attr_ArmColorGold_addall[key]or 0 end
+function getArmTrayGoldAttrAddAll(self,key)if(self.attr_ArmTrayGold_addall==nil)then self:calculateArmTrayGoldAttrAddAll()
+end return self.attr_ArmTrayGold_addall[key]or 0 end
+function getBingShuProgressAttrAddAll(self,key)if(self.attr_BingShuProgress_addall==nil)then self:calculateBingShuProgressAttrAddAll()
+end return self.attr_BingShuProgress_addall[key]or 0 end
+function getFurnaceAttrAddAll(self,key)if(self.attr_Furnace_addall==nil)then self:calculateFurnaceAttrAddAll()
+end return self.attr_Furnace_addall[key]or 0 end
+function getSoulStoneAttrAddAll(self,key)if(self.attr_soulStone_addall==nil)then self:calculateSoulStoneAttrAddAll()
+end return self.attr_soulStone_addall[key]or 0 end
+function getSoulJadeAttrAddAll(self,key)if(self.attr_soulJade_addall==nil)then self:calculateSoulJadeAttrAddAll()
+end return self.attr_soulJade_addall[key]or 0 end
+function calculateArmGoldAttrAddAll(self)self.attr_ArmGold_addall={}for index,armInfo in ipairs(self["arming"])do
+local map=armInfo:getGoldAttrAllMap()for k,v in pairs(map)do self.attr_ArmGold_addall[k]=(self.attr_ArmGold_addall[k]or 0)+v
+end end end function calculateArmDarkGoldAttrAddAll(self)self.attr_ArmDarkGold_addall={}for index,armInfo in ipairs(self["arming"])do
+local map=armInfo:getDarkGoldAttrAllMap()for k,v in pairs(map)do self.attr_ArmDarkGold_addall[k]=(self.attr_ArmDarkGold_addall[k]or 0)+v
+end end end function calculateArmPurpleGoldAttrAddAll(self)self.attr_ArmPurpleGold_addall={}for index,armInfo in ipairs(self["arming"])do
+local map=armInfo:getPurpleGoldAttrAllMap()for k,v in pairs(map)do self.attr_ArmPurpleGold_addall[k]=(self.attr_ArmPurpleGold_addall[k]or 0)+v
+end end end function calculateArmPurpleGoldSuitAttrAddAll(self)self.attr_ArmPurpleGoldSuit_addall={}for index,armInfo in ipairs(self["arming"])do
+local map=armInfo:getPurpleGoldSuitAttrAllMap()for k,v in pairs(map)do self.attr_ArmPurpleGoldSuit_addall[k]=(self.attr_ArmPurpleGoldSuit_addall[k]or 0)+v
+end end end function calculateArmColorGoldAttrAddAll(self)self.attr_ArmColorGold_addall={}for index,armInfo in ipairs(self["arming"])do
+local map=armInfo:getColorGoldAttrAllMap()for k,v in pairs(map)do self.attr_ArmColorGold_addall[k]=(self.attr_ArmColorGold_addall[k]or 0)+v
+end end end function calculateArmTrayGoldAttrAddAll(self)self.attr_ArmTrayGold_addall={}for index,armInfo in ipairs(self["arming"])do
+local map=armInfo:getTrayGoldAttrAllMap()for k,v in pairs(map)do self.attr_ArmTrayGold_addall[k]=(self.attr_ArmTrayGold_addall[k]or 0)+v
+end end end function calculateBingShuProgressAttrAddAll(self)self.attr_BingShuProgress_addall={}for index,info in ipairs(self["bingShu"])do
+local map=info:getProgressAttrAllMap()for k,v in pairs(map)do self.attr_BingShuProgress_addall[v[1]]=(self.attr_BingShuProgress_addall[v[1]]or 0)+v[2]
+end end end function calculateFurnaceAttrAddAll(self)self.attr_Furnace_addall={}for _,furnace in pairs(g.mainData_TM.furnaceData.furnaceMap)do
+assert(false)for k,v in pairs(furnace.attrMap)do self.attr_Furnace_addall[k]=(self.attr_Furnace_addall[k]or 0)+v
+end for k,v in pairs(furnace.attrSuperMap)do self.attr_Furnace_addall[k]=(self.attr_Furnace_addall[k]or 0)+v
+end end end function calculateSoulStoneAttrAddAll(self)self.attr_soulStone_addall={}for _,soulStoneItem in pairs(self:getAllSoulStone())do
+for k,v in pairs(soulStoneItem.attrAllMap)do self.attr_soulStone_addall[k]=(self.attr_soulStone_addall[k]or 0)+v
+end end local attrAllMap=self:_getCalculateAttrSoulPowGift()for k,v in pairs(attrAllMap)do self.attr_soulStone_addall[k]=(self.attr_soulStone_addall[k]or 0)+v
+end end function _getCalculateAttrSoulPowGift(self)local attrAllMap={}local _soulgiftAll=self:getSoulPowGift()
+local _curSoulPow=self:getAllSoulStoneSoulPow()for i,v in ipairs(_soulgiftAll)do local giftDb=g.databaseManager.hunshiSoulGiftReader:getRowById(v)
+local giftId=giftDb.gift local record=g.databaseManager.herogiftReader:getRowById(giftId)if(_curSoulPow>=giftDb["hunli_num"]and record["attri_ids"]and#record["attri_ids"]>0)then
+for _,v in ipairs(record["attri_ids"])do attrAllMap[v[1]]=(attrAllMap[v[1]]or 0)+v[2]end end end return attrAllMap
+end function calculateSoulJadeAttrAddAll(self)self.attr_soulJade_addall={}for _,soulStoneItem in pairs(self:getAllSoulJade())do
+for k,v in pairs(soulStoneItem.attrAllMap)do self.attr_soulJade_addall[k]=(self.attr_soulJade_addall[k]or 0)+v
+end end local attrAllMap=self:_getCalculateAttrSoulJadePowGift()for k,v in pairs(attrAllMap)do self.attr_soulJade_addall[k]=(self.attr_soulJade_addall[k]or 0)+v
+end end function _getCalculateAttrSoulJadePowGift(self)local attrAllMap={}local _soulgiftAll=self:getSoulJadePowGift()
+local _curSoulPow=self:getAllSoulJadeSoulPow()for i,v in ipairs(_soulgiftAll)do local giftDb=g.databaseManager.hunyuSoulGiftReader:getRowById(v)
+local giftId=giftDb.gift local record=g.databaseManager.herogiftReader:getRowById(giftId)if(_curSoulPow>=giftDb["hunli_num"]and record["attri_ids"]and#record["attri_ids"]>0)then
+for _,v in ipairs(record["attri_ids"])do attrAllMap[v[1]]=(attrAllMap[v[1]]or 0)+v[2]end end end return attrAllMap
+end function clearBingShuProgressAttrAddAll(self)self.attr_BingShuProgress_addall=nil end
+function clearArmGoldAttrAddAll(self)self.attr_ArmGold_addall=nil end
+function clearArmDarkGoldAttrAddAll(self)self.attr_ArmDarkGold_addall=nil end
+function clearArmPurpleGoldAttrAddAll(self)self.attr_ArmPurpleGold_addall=nil end
+function clearArmColorGoldAttrAddAll(self)self.attr_ArmColorGold_addall=nil end
+function clearArmTrayGoldAttrAddAll(self)self.attr_ArmTrayGold_addall=nil end
+function clearArmPurpleGoldSuitAttrAddAll(self)self.attr_ArmPurpleGoldSuit_addall=nil end
+function clearArmColorGoldSuitAttrAddAll(self)self.attr_ArmColorGoldSuit_addall=nil end
+function clearArmTrayGoldSuitAttrAddAll(self)self.attr_ArmTrayGoldSuit_addall=nil end
+function clearFurnaceAttrAddAll(self)self.attr_Furnace_addall=nil end
+function clearSoulStoneAttrAddAll(self)self.attr_soulStone_addall=nil end
+function clearSoulJadeAttrAddAll(self)self.attr_soulJade_addall=nil end
+function getHeroGoldAttrAddAll(self,key)if(self.attr_heroGold_addall==nil)then self:calculateHeroGoldAttrAddAll()
+end return self.attr_heroGold_addall[key]or 0 end
+function getHeroDarkGoldAttrAddAll(self,key)if(self.attr_heroDarkGold_addall==nil)then self:calculateHeroDarkGoldAttrAddAll()
+end return self.attr_heroDarkGold_addall[key]or 0 end
+function getHeroAuraAttrAddAll(self,key)if(self.attr_heroAura_addall==nil)then self:calculateHeroAuraAttrAddAll()
+end return self.attr_heroAura_addall[key]or 0 end
+function getHeroPurpleGoldAttrAddAll(self,key)if(self.attr_heroPurpleGold_addall==nil)then self:calculateHeroPurpleGoldAttrAddAll()
+end return self.attr_heroPurpleGold_addall[key]or 0 end
+function getHeroColorGoldAttrAddAll(self,key)if(self.attr_heroColorGold_addall==nil)then self:calculateHeroColorGoldAttrAddAll()
+end return self.attr_heroColorGold_addall[key]or 0 end
+function getHeroTrayGoldAttrAddAll(self,key)if(self.attr_heroTrayGold_addall==nil)then self:calculateHeroTrayGoldAttrAddAll()
+end return self.attr_heroTrayGold_addall[key]or 0 end
+function getHeroGildGoldAttrAddAll(self,key)if(self.attr_heroGildGold_addall==nil)then self:calculateHeroGildGoldAttrAddAll()
+end return self.attr_heroGildGold_addall[key]or 0 end
+function calculateHeroGoldAttrAddAll(self)self.attr_heroGold_addall={}local list_heroInfo=self:getAllHeroInfo()
+for _,heroInfo in ipairs(list_heroInfo)do for k,v in pairs(heroInfo["heroAttrInfo"]:getGoldAttrAllMap())do
+self.attr_heroGold_addall[k]=(self.attr_heroGold_addall[k]or 0)+v end end end
+function calculateHeroDarkGoldAttrAddAll(self)self.attr_heroDarkGold_addall={}local list_heroInfo=self:getAllHeroInfo()
+for _,heroInfo in ipairs(list_heroInfo)do for k,v in pairs(heroInfo["heroAttrInfo"]:getDarkGoldAttrAllMap())do
+self.attr_heroDarkGold_addall[k]=(self.attr_heroDarkGold_addall[k]or 0)+v end end end
+function calculateHeroAuraAttrAddAll(self)self.attr_heroAura_addall={}local list_heroInfo=self:getAllHeroInfo()
+for _,heroInfo in ipairs(list_heroInfo)do for k,v in pairs(heroInfo["heroAttrInfo"]:getAuraAttrAllMap())do
+self.attr_heroAura_addall[k]=(self.attr_heroAura_addall[k]or 0)+v end end end
+function calculateHeroPurpleGoldAttrAddAll(self)self.attr_heroPurpleGold_addall={}local list_heroInfo=self:getAllHeroInfo()
+for _,heroInfo in ipairs(list_heroInfo)do for k,v in pairs(heroInfo["heroAttrInfo"]:getPurpleGoldAttrAllMap())do
+self.attr_heroPurpleGold_addall[k]=(self.attr_heroPurpleGold_addall[k]or 0)+v end end end
+function calculateHeroColorGoldAttrAddAll(self)self.attr_heroColorGold_addall={}local list_heroInfo=self:getAllHeroInfo()
+for _,heroInfo in ipairs(list_heroInfo)do for k,v in pairs(heroInfo["heroAttrInfo"]:getColorGoldAttrAllMap())do
+self.attr_heroColorGold_addall[k]=(self.attr_heroColorGold_addall[k]or 0)+v end end end
+function calculateHeroTrayGoldAttrAddAll(self)self.attr_heroTrayGold_addall={}local list_heroInfo=self:getAllHeroInfo()
+for _,heroInfo in ipairs(list_heroInfo)do for k,v in pairs(heroInfo["heroAttrInfo"]:getTrayGoldAttrAllMap())do
+self.attr_heroTrayGold_addall[k]=(self.attr_heroTrayGold_addall[k]or 0)+v end end end
+function calculateHeroGildGoldAttrAddAll(self)self.attr_heroGildGold_addall={}local list_heroInfo=self:getAllHeroInfo()
+for _,heroInfo in ipairs(list_heroInfo)do for k,v in pairs(heroInfo["heroAttrInfo"]:getGildGoldAttrAllMap())do
+self.attr_heroGildGold_addall[k]=(self.attr_heroGildGold_addall[k]or 0)+v end end end
+function clearHeroGoldAttrAddAll(self)self.attr_heroGold_addall=nil end
+function clearHeroDarkGoldAttrAddAll(self)self.attr_heroDarkGold_addall=nil end
+function clearHeroAuraAttrAddAll(self)self.attr_heroAura_addall=nil end
+function clearHeroPurpleGoldAttrAddAll(self)self.attr_heroPurpleGold_addall=nil end
+function clearHeroColorGoldAttrAddAll(self)self.attr_heroColorGold_addall=nil end
+function clearHeroTrayGoldAttrAddAll(self)self.attr_heroTrayGold_addall=nil end
+function clearHeroGildGoldAttrAddAll(self)self.attr_heroGildGold_addall=nil end
+function updateUnionMap(self)self.unionMap={}self.htidMap_pos={}self.htidMap_partner={}self.htidMap_buddy={}
+self.union_need_hero_map={}self.union_need_arm_map={}self.need_awake_map={}local heroInfo=nil for _,hid in pairs(self.position)do
+heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)if(heroInfo)then self.unionMap[heroInfo["htid"]]=true
+self.unionMap[heroInfo["record"]["prototype"]]=true self.htidMap_pos[heroInfo["htid"]]=true self.htidMap_pos[heroInfo["record"]["prototype"]]=true
+for id,_ in pairs(heroInfo["unionInfo"]["union_hero_map"])do if(id~=heroInfo["htid"])then self.union_need_hero_map[id]=true
+end end for id,_ in pairs(heroInfo["unionInfo"]["union_arm_map"])do self.union_need_arm_map[id]=true end
+for _,id in pairs(heroInfo["record"]["awake_arm"])do self.need_awake_map[id]=true end end end for _,hid in pairs(self.partner)do
+heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)if(heroInfo)then self.unionMap[heroInfo["htid"]]=true
+self.unionMap[heroInfo["record"]["prototype"]]=true self.htidMap_partner[heroInfo["htid"]]=true end end
+for _,hid in pairs(self.buddy)do heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)if(heroInfo)then self.unionMap[heroInfo["htid"]]=true
+self.unionMap[heroInfo["record"]["prototype"]]=true self.htidMap_buddy[heroInfo["htid"]]=true end end end
+function updateArmUnionMap(self,index)if(self.armUnionMap==nil)then self.armUnionMap={}end local armInfo=self["arming"][index]
+self.armUnionMap[index]=armInfo:getTidArmMap()end
+function updateUnionState(self)local list={}for pos,hid in pairs(self["position"])do local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
+local t=heroInfo.unionInfo:updateHeroUnionState()heroInfo.heroAttrInfo:setCalculateFlag()for _,info in ipairs(t)do
+table.insert(list,info)end end for pos,hid in pairs(self["buddy"])do local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
+if(heroInfo)then local t=heroInfo.unionInfo:updateHeroUnionState()heroInfo.heroAttrInfo:setCalculateFlag()
+end end return list end function updateAuraState(self)local list={}for pos,hid in pairs(self["position"])do
+local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)local t=heroInfo:getAuraInfo()heroInfo.heroAttrInfo:setCalculateFlag()
+for _,auraId in ipairs(t)do table.insert(list,auraId)end end return list end
+function updateState(self)for pos,hid in pairs(self["position"])do local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
+heroInfo.heroAttrInfo:setCalculateFlag()end end
+function updateArmUnionState(self,pos)self:updateArmUnionMap(pos)local heroInfo=self:getHeroInfo(pos)
+local list=heroInfo.unionInfo:updateArmUnionState()heroInfo.heroAttrInfo:setCalculateFlag()return list
+end function getHtidList(self)local prototype_list_formation={}local prototype_list_partner={}local htid_list={}
+for pos,hid in pairs(self["position"])do local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
+prototype_list_formation[pos]=heroInfo["record"]["prototype"]htid_list[pos]=heroInfo["record"]["id"]end
+for pos,hid in pairs(self["partner"])do local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)if(heroInfo)then
+prototype_list_partner[pos]=heroInfo["record"]["prototype"]end end return prototype_list_formation,prototype_list_partner,htid_list
+end function getHeroInfoByPrototype(self,prototype)for pos,hid in pairs(self["position"])do local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
+if(heroInfo and heroInfo["record"]["prototype"]==prototype)then return heroInfo end end end
+function getPrototypeMap(self)local tb={}for pos,hid in pairs(self["position"])do local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
+if heroInfo then local prototype=heroInfo["record"]["prototype"]tb[prototype]=true end end return tb end
+function getAllHeroInfo(self)local temp={}for index=1,HeroConst.FORMATION_HERO_MAX do local heroInfo=self:getHeroInfo(index)
+if(heroInfo)then table.insert(temp,heroInfo)end end return temp end
+function getCountryByFormation(self)local countryMap=self:getCountryMap()local _map={}for countryId,num in pairs(countryMap)do
+if _map[num]==nil then _map[num]=countryId else if _map[num]>countryId then _map[num]=countryId end end
+end local _data={}for num,id in pairs(_map)do table.insert(_data,{id=id,num=num})end table.sort(_data,function(target1,target2)
+if target1 .num~=target2 .num then return target1 .num>target2 .num end end)if _data[1]then return _data[1].id
+else return-1 end end function getAllPartnerHeroInfo(self)local temp={}for pos,hid in pairs(self["partner"])do
+local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)if(heroInfo)then table.insert(temp,heroInfo)end
+end return temp end function getAllBuddyHeroInfo(self)local temp={}for pos,hid in pairs(self["buddy"])do
+local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)if(heroInfo)then table.insert(temp,heroInfo)end
+end return temp end function onHeroTitleChange(self,prototype)local bChange=false for i=1,3 do local hid=self.buddy[i]
+if hid and hid~=0 then local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)if prototype==heroInfo.record.prototype then
+bChange=true break end end end if bChange then self:setAttrBuddyAddAllCalculateFlag()end end
+function getHeroInfo(self,pos)local hid=self.position[pos]if(hid==nil)then return nil end local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
+return heroInfo end function getHeroNum(self)local num=0 for _,hid in pairs(self.position)do if(hid~=0)then
+num=num+1 end end return num end
+function getPartnerNum(self)local num=0 for _,hid in pairs(self.partner)do if(hid~=0)then num=num+1 end
+end return num end function getPartnerHeroInfo(self,pos)local hid=self.partner[pos]if(hid==0)then return nil end
+local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)return heroInfo end
+function getBuddyHeroInfo(self,pos)local hid=self.buddy[pos]if(hid==0)then return nil end local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
+return heroInfo end function getArmInfo(self,index)local armInfo=self.arming[index]return armInfo end
+function getSpiritInfo(self,index)local spiritInfo=self.spirit[index]return spiritInfo end
+function getYanWuInfo(self,index)local yanWuInfo=self.yanWu[index]return yanWuInfo end
+function getBrochureInfo(self,index)local brochureInfo=self.brochure[index]return brochureInfo end
+function getBingFuInfo(self,index)return self.bingfu[index]end
+function getBingShuInfo(self,index)return self.bingShu[index]end
+function getJobSkillInfo(self,index)return self.jobSkill[index]end
+function getSoulSkillInfo(self,index)local soulSkillInfo=self.soulSkill[index]return soulSkillInfo end
+function getSoulStoneInfo(self,index)local soulStoneInfo=self.soulStone[index]return soulStoneInfo end
+function getSoulJadeInfo(self,index)local soulJadeInfo=self.soulJade[index]return soulJadeInfo end
+function swapHeroPosition(self,pos1,pos2)local heroInfo1=self:getHeroInfo(pos1)local heroInfo2=self:getHeroInfo(pos2)
+self:checkSwapSoulStone(heroInfo1,heroInfo2)heroInfo1:unbindFormationPos()heroInfo2:unbindFormationPos()
+local hid1,hid2=heroInfo1["hid"],heroInfo2["hid"]self.position[pos1]=hid2 self.position[pos2]=hid1
+heroInfo1:bindFormationPos(pos2)heroInfo2:bindFormationPos(pos1)self:updateUnionMap()local union_list=self:updateUnionState()
+self:calculateAttrGiftAddAll()self:clearHeroGoldAttrAddAll()self:clearHeroDarkGoldAttrAddAll()self:clearHeroPurpleGoldAttrAddAll()
+self:clearHeroColorGoldAttrAddAll()self:clearHeroTrayGoldAttrAddAll()self:clearHeroGildGoldAttrAddAll()
+self:clearHeroAuraAttrAddAll()return union_list end
+function checkSwapSoulStone(self,heroInfo1,heroInfo2)local soulStone1=heroInfo1:getSoulStoneInfo()local soulStone2=heroInfo2:getSoulStoneInfo()
+local soulItem1=soulStone1:getItem(1)local soulItem2=soulStone2:getItem(1)if(not soulItem1 and not soulItem2)or(soulItem1 and soulItem2)then
+return end if soulStone1 then local canAdd=require("game.modules.heroSoulStone.SoulStoneProxy"):ins():checkCanAddSoulStone(heroInfo2 .htid)or false
+if not canAdd then soulStone1:removeAllItem()end end if soulStone2 then local canAdd=require("game.modules.heroSoulStone.SoulStoneProxy"):ins():checkCanAddSoulStone(heroInfo1 .htid)or false
+if not canAdd then soulStone2:removeAllItem()end end end
+function setHero2Position(self,pos,hid)local heroInfo_old=self:getHeroInfo(pos)if(heroInfo_old)then
+heroInfo_old:unbindFormationPos()end self.position[pos]=hid if(hid)then local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
+heroInfo:bindFormationPos(pos)end g.mainData_TM.heroFormationData:getMoraleCalculateData():setRedDirty()
+self:updateUnionMap()local union_list=self:updateUnionState()self:calculateAttrGiftAddAll()self:clearHeroGoldAttrAddAll()
+self:clearHeroDarkGoldAttrAddAll()self:clearHeroPurpleGoldAttrAddAll()self:clearHeroColorGoldAttrAddAll()
+self:clearHeroTrayGoldAttrAddAll()self:clearHeroGildGoldAttrAddAll()self:clearHeroAuraAttrAddAll()return union_list
+end function setPartner2Position(self,pos,hid)local heroInfo_old=self:getPartnerHeroInfo(pos)if(heroInfo_old)then
+heroInfo_old:unbindPartnerPos()end self.partner[pos]=hid local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
+if(heroInfo)then heroInfo:bindPartnerPos(pos)end self:updateUnionMap()self:setEncourageInfoCalculateFlag()
+local union_list=self:updateUnionState()return union_list end
+function clearAllPareters(self)local new_partner={}for pos,hid in pairs(self.partner)do local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
+if heroInfo then heroInfo:unbindPartnerPos()end new_partner[pos]=0 end self.partner=new_partner self:updateUnionMap()
+self:setEncourageInfoCalculateFlag()local union_list=self:updateUnionState()return union_list end
+function setBuddy2Position(self,pos,hid)local heroInfo_old=self:getBuddyHeroInfo(pos)if(heroInfo_old)then
+heroInfo_old:unbindBuddyPos()heroInfo_old.heroAttrInfo:setCalculateFlag()end self.buddy[pos]=hid local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
+if(heroInfo)then heroInfo:bindBuddyPos(pos)end self:updateUnionMap()self:calculateAttrBuddyAddAll()local union_list=self:updateUnionState()
+return union_list end function isFormationHaveArm(self)for index,armInfo in ipairs(self["arming"])do for type=1,7 do
+local arm=armInfo["armingDetail"][tostring(type)]if(arm)then return true end end end return false end
+function getArms(self,type)local t={}for index,armInfo in ipairs(self["arming"])do local arm=armInfo["armingDetail"][tostring(type)]
+if(arm)then table.insert(t,arm)end end return t end
+function getAllArms(self)local t={}for index,armInfo in ipairs(self["arming"])do for type=1,4 do local arm=armInfo["armingDetail"][tostring(type)]
+if(arm)then table.insert(t,arm)end end end return t end
+function getAllTreasures(self)local t={}for index,armInfo in ipairs(self["arming"])do for type=5,6 do
+local arm=armInfo["armingDetail"][tostring(type)]if(arm)then table.insert(t,arm)end end end return t end
+function getAllAwakes(self)local t={}for index,armInfo in ipairs(self["arming"])do local arm=armInfo["armingDetail"][tostring(7)]
+if(arm)then table.insert(t,arm)end end return t end
+function getAllPets(self)local t={}for index,armInfo in ipairs(self["arming"])do local arm=armInfo["armingDetail"][tostring(8)]
+if(arm)then table.insert(t,arm)end end return t end
+function getAllGodArms(self)local t={}for index,armInfo in ipairs(self["arming"])do local arm=armInfo["armingDetail"][tostring(9)]
+if(arm)then table.insert(t,arm)end end return t end
+function getAllYanWu(self)local t={}for index,yanWuInfo in ipairs(self["yanWu"])do for pos=1,g.mainData_TM.userdata.currentConfig["yanwu_num"]do
+local item=yanWuInfo:getItem(pos)if(item)then table.insert(t,item)end end end return t end
+function getAllYanWuSoul(self)local t={}for index,yanWuInfo in ipairs(self["yanWu"])do for pos=1,g.mainData_TM.userdata.currentConfig["yanwu_num"]do
+local item=yanWuInfo:getItem(pos)if(item)then for pos,yanWuSoulItem in pairs(item.yanwu_soul_slot_map or{})do
+table.insert(t,yanWuSoulItem)end end end end return t end
+function getAllSoulJade(self)local t={}for index,soulJadeInfo in ipairs(self["soulJade"])do local item=soulJadeInfo:getItem(1)
+if(item)then table.insert(t,item)end end return t end
+function getAllSoulStone(self)local t={}for index,soulStoneInfo in ipairs(self["soulStone"])do local item=soulStoneInfo:getItem(1)
+if(item)then table.insert(t,item)end end return t end
+function getAllSoulStoneSoulPow(self)return self["soulPower"]end
+function getAllSoulJadeSoulPow(self)return self["soulJadeQi"]end
+function getSoulPowGift(self)return self["soulPowerGift"]or{}end
+function getSoulJadePowGift(self)return self["soulJadeQiGift"]or{}end
+function addSoulJadePowGift(self,giftId)self["soulJadeQiGift"][#self["soulJadeQiGift"]+1]=giftId end
+function calSoulPow(self,soulPow,newSoulPow)local socre=self["soulPower"]-soulPow+newSoulPow self["soulPower"]=math.max(socre,0)
+end function calSoulJadePow(self,soulPow,newSoulPow)local socre=self["soulJadeQi"]-soulPow+newSoulPow
+self["soulJadeQi"]=math.max(socre,0)end
+function addSoulPowGift(self,giftId)self["soulPowerGift"][#self["soulPowerGift"]+1]=giftId end
+function getAllSpirits(self)local t={}for index,spiritInfo in ipairs(self["spirit"])do for pos=1,g.mainData_TM.userdata.currentConfig["spirit_open_num"]do
+local item=spiritInfo:getItem(pos)if(item)then table.insert(t,item)end end end return t end
+function getAllBingFus(self)local t={}for pos,info in ipairs(self["bingfu"])do table.insert(t,info:getItem(pos))
+end return t end function getAllBingShus(self)local t={}for pos,info in ipairs(self["bingShu"])do if info:getItem()then
+table.insert(t,info:getItem(pos))end end return t end
+function getAllJobSkills(self)local t={}for pos,info in ipairs(self["jobSkill"])do if info:getItem()then
+table.insert(t,info:getItem(pos))end end return t end
+function getAllBrochures(self)local t={}for index,info in ipairs(self["brochure"])do for _,item in pairs(info.brochureDetail)do
+table.insert(t,item)end end return t end
+function getAllSoulSkills(self)local t={}for index,info in ipairs(self["soulSkill"])do for _,item in pairs(info.soulSkillDetail)do
+table.insert(t,item)end end return t end
+function isformationHaveHtid(self,htid)return self.unionMap[htid]or false end
+function addExp2Heros(self,exp,isExceptMajorHero)local major=nil if isExceptMajorHero==true then major=g.mainData_TM.herosData:getMajorHeroInfo()
+end for index,_ in pairs(self.position)do local heroInfo=self:getHeroInfo(index)if(heroInfo)then if heroInfo~=major then
+heroInfo:addExp(exp)end end end end
+function addExp2MajorHero(self,exp)local heroInfo=g.mainData_TM.herosData:getMajorHeroInfo()heroInfo:addExp(exp)
+end function getHeroListExceptMajor(self)local major=g.mainData_TM.herosData:getMajorHeroInfo()local temp={}
+for index,hid in pairs(self.position)do if hid and hid~=major["hid"]then temp[index]=hid end end return temp
+end function getCountryMap(self)local temp={}for index,hid in pairs(self.position)do if hid then local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
+local country_id=heroInfo["record"]["country"]if(country_id)then local num=temp[country_id]or 0 temp[country_id]=num+1
+end end end return temp end function isHtidOnFormation(self,htid)return self.htidMap_pos[htid]end
+function isHtidOnPartner(self,htid)return self.htidMap_partner[htid]end
+function isHtidOnBuddy(self,htid)return self.htidMap_buddy[htid]end
+function getFc(self)return AttrCalculateUtil:getTotalFc()end
+function isHaveBuddyToOn(self)if(self:isBuddyFull()==false)then for hid,heroInfo in pairs(g.mainData_TM.herosData.heroInfoMap)do
+if(self.unionMap[heroInfo["record"]["prototype"]]==nil)then return true end end end return false end
+function isBuddyFull(self)for index,hid in ipairs(self.buddy)do if(hid==0)then return false end end
+return true end function isHaveBuddyToOpen(self)local reader=g.databaseManager.buddyReader local ids=reader:getAllIds()
+local proxy=require("game.game_TM.modules_TM.formation.FormationProxy"):ins()for k,v in ipairs(ids)do
+local record=reader:getRowById(v)local pre=record.pre_id and self.buddy[record.pre_id]or not record.pre_id
+if not self.buddy[v]and pre then return proxy:checkCanOpenBuddy(v,true)end end return false end
+function isHavePartnerToOn(self)if(self:isPartnerFull()==false)then for hid,heroInfo in pairs(g.mainData_TM.herosData.heroInfoMap)do
+if(self.unionMap[heroInfo["record"]["prototype"]]==nil)then return true end end end if(FormationUtil:isCanOpenUnion())then
+return true end return false end
+function isPartnerFull(self)for index,hid in ipairs(self.partner)do if(hid==0)then local openLevel=g.mainData_TM.userdata.hero_partner_map[index]
+if(g.mainData_TM.userdata.level>=openLevel)then return false end end end return true end
+function getPartnerOpenNum(self)return g.mainData_TM.userdata.hero_partner_num end
+function isHavePositionToOn(self)if(self:getHeroNum()>=self:getPositionOpenNum())then return false end
+return true end function getPositionOpenNum(self)return g.mainData_TM.userdata.hero_position_num end
+function getTalkUnionMap(self)local temp={}local posMap={}local htidMap={}for pos,hid in pairs(self.position)do
+local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)if(heroInfo)then htidMap[heroInfo["htid"]]=true
+posMap[heroInfo["htid"]]=pos end end for _,hid in pairs(self.position)do local heroInfo=g.mainData_TM.herosData:getHeroInfo(hid)
+if(heroInfo)then local unionInfo=heroInfo:getUnionInfo()for index,data in ipairs(unionInfo.union_hero_list)do
+local state=HeroUtil:getHeroUnionState(data["record"],htidMap)if(state)then temp[data["record"]["id"]]=true
+end end end end return temp,posMap end
+function isHaveHero(self,htid)return self.htidMap_pos[htid]end
+function isHaveBrochure(self,tid)for _,info in ipairs(self["brochure"])do if(info:isHaveTid(tid))then
+return true end end return false end
+function isHaveBingFu(self,tid)for _,info in ipairs(self["bingfu"])do if(info:isHaveTid(tid))then return true
+end end return false end function isHaveItem(self,tid)for index,map in pairs(self.armUnionMap)do if(map[tid])then
+return true end end return false end
+function isHaveGodAnimal(self,tid)return self["protection_unionMap"][tid]or false end
+function isUnionNeedHero(self,htid)return self.union_need_hero_map[htid]end
+function isUnionNeedArm(self,tid)return self.union_need_arm_map[tid]end
+function isNeedAwake(self,tid)return self.need_awake_map[tid]end
+function isFormationPosHaveArm(self,formationPos,tid)local map=g.mainData_TM.heroFormationData.armUnionMap[formationPos]
+if(map[tid])then return true,map[tid]end return false end
+function getMinMasterLevelArmProgress(self)local level=nil for index,armInfo in ipairs(self["arming"])do
+if(level==nil)then level=armInfo:getMasterLevelAPForJoss()else level=math.min(level,armInfo:getMasterLevelAPForJoss())
+end end return level end function jossSetAllArmInfoCalculateFlag(self)for index,armInfo in ipairs(self["arming"])do
+armInfo:setCalculateFlag()end end
+function getAllOrangePetStarLevelSum(self)local num=0 for index,armInfo in ipairs(self["arming"])do local pet=armInfo:getArm(8)
+if(pet and pet["dbItem"]["quality"]>=5)then num=num+pet["progress_level"]end end return num end
+function getAllOrangeSpiritProgressLevelSum(self)local num=0 for index,info in ipairs(self["spirit"])do
+for pos,item in pairs(info["spiritDetail"])do if(item["dbItem"]["quality"]>=5)then num=num+item["progress_level"]
+end end end return num end function getAllOrangeGodItemUpgradeLevelSum(self)local num=0 for index,armInfo in ipairs(self["arming"])do
+local item=armInfo:getArm(9)if(item and item["dbItem"]["quality"]>=5)then num=num+item["upgrade_level"]
+end end return num end function getPositionRpState(self)local t=FormationUtil:getPositionRpState()for _,state in ipairs(t)do
+if(state==true)then return state end end return false end
+function refreshGodAnimalRedP(self)local items=self.godAnimalData local godAnimalProxy=require("game.modules.godAnimal.GodAnimalProxy"):ins()
+GodAnimalRedAndGoldUtil=require("game.modules.godAnimal.upRedAndGold.GodAnimalRedAndGoldUtil")for _,item in ipairs(items)do
+if godAnimalProxy:getCanLevelUp(item)or godAnimalProxy:getCanStarUp(item)or godAnimalProxy:getCanProgress(item)then
+return true end end return false end
+function refreshCounsellorRedP(self)if not g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_204)then
+return false end local counsellorInfos=self.counsellor local CounsellorProxy=require("game.modules.counsellor.CounsellorProxy"):ins()
+local counsellorNumMax=g.mainData_TM.userdata.currentConfig.counsellor_hero_limit for i=1,counsellorNumMax do
+if not counsellorInfos[i]or not counsellorInfos[i]:getCounsellorItem()then if next(g.mainData_TM.bagData.bagItemsData[g.bagConsts.BAG_COUNSELLOR])then
+return true end end end for _,counsellorInfo in ipairs(counsellorInfos)do local counsellorItem=counsellorInfo:getCounsellorItem()
+if counsellorItem then if CounsellorProxy:isCounsellorCanLevelUp(counsellorItem)or counsellorItem:isCanUpStar()then
+return true end if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_207)then local arms=counsellorInfo.arms
+for i=1,4 do local arm=arms[i]if arm then if arm:isCanUpLevel()or arm:isCanUpStar()then return true end
+else if next(g.mainData_TM.bagData:getCounsellorArmsByType(i))then return true end end end end end end
+return false end function initProtectionData(self,data)for index,info in ipairs(data)do if type(info)=="table"then
+local item=g.itemFactory_TM:creatItem(info)item:setProtectionPos(index)self["protection_godanimal"][index]=item
+self["protection"][index]=0 self["protection_unionMap"][item:getPrototypeTid()]=true elseif type(info)=="number"then
+self["protection"][index]=info end end end
+function getProtection(self)return self["protection"]or{}end
+function getProtectionGodAnimal(self)return self["protection_godanimal"]or{}end
+function getProtectionUnionMap(self)return self["protection_unionMap"]or{}end
+function setProtectionById(self,pos,id)if not self.protection then self.protection={}end self.protection[pos]=id
+end function setProtectionGodAnimalById(self,pos,item)if not self["protection_godanimal"]then self["protection_godanimal"]={}
+end local old_item=self["protection_godanimal"][pos]if old_item then local same=false old_item:setProtectionPos(nil)
+local old_id=old_item:getPrototypeTid()for k,v in ipairs(self.godAnimalData)do local up_id=v:getPrototypeTid()
+if old_id==up_id then same=true end end for cur_pos,cur_item in pairs(self["protection_godanimal"])do if cur_pos~=pos then
+if cur_item:getPrototypeTid()==old_id then same=true end end end if not same then self["protection_unionMap"][old_id]=false
+end end self["protection_godanimal"][pos]=item local union_list={}if item then self["protection_unionMap"][item:getPrototypeTid()]=true
+item:setProtectionPos(pos)for k,v in ipairs(self.godAnimalData)do local temp=v.unionInfo:updateUnionState()
+g.util:mergeTable(union_list,temp)end else end for k,v in ipairs(self.godAnimalData)do v:_calculateUnionAttr()
+end self:setAttrProtectionCalculateFlag()return union_list end
+function checkHasProtectionUnion(self,id)if not self.godAnimalData or not next(self.godAnimalData)then
+return end local map=self:getProtectionUnionMap()if map[id]then return true end local lock_data=self:getProtection()
+local has_lock=false for id,info in pairs(lock_data)do has_lock=true break end if not has_lock then
+return end for k,v in pairs(self.godAnimalData)do if v.unionInfo then local map=v.unionInfo.union_map if map[id]then
+return true end end end return false end
+function onRpNodeRootChange(self,isShow)sendNotification(g.menuConst_TM.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst_TM.MAIN_MENU_ZHENRONG,isShow=isShow})
+end function creatRpNode(self)self.rpNode_root=RpNode:new()self.rpNode_root:setRootChangeCallback(function(b)self:onRpNodeRootChange(b)end)
+self.rpNode_arm=RpNode:new()self.rpNode_arm:setLeafCheckCallback(function()return self:getPositionRpState()end)
+self.rpNode_root:addChild(self.rpNode_arm)self.rpNode_root:getState()end
+function getMoraleCalculateData(self)return MoraleCalculateData:ins()end
+end end,true)
 _R("game/game_TM/gamedata_TM/HeroSkinData",function(...) module(...,_SC"BindableData",_PS)
 HeroSkinItem=_RS"item.HeroSkinItem"
 AttrConst=_RC"AttrConst"
@@ -2800,792 +2258,288 @@ a.delay_timer=g.timerManager:addTimer(1,nil,i,1)
 end
 _BT(_M,"freightSuccessCallback",6713,"autoDepartTreasureCart",6473)
 _B(_M,"enterScene",4748,"leaveScene",3900,"checkErrorStr",6685,"getTimeStrBySec",5337,"_onTimerHandler",2,"_onTimerComplete",1744,"dataTip",6899) end)
-_R("game/game_TM/gamedata_TM/LegionCrossServerData",function(...) module(...,_SC"BindableData",_PS)
-LegionCrossServerConst=require("game.game_TM.consts_TM.LegionCrossServerConst")
-FormationTipUtil=_RT"heroFormation.FormationTipUtil"
-RpNode=_RS"redPoint.RpNode"
-_member_info=nil
-_info_data=nil
-_guild_id=nil
-_guild_name=nil
-_guild_member_type=nil
-_guild_rejoin_cd=nil
-_guild_contribute=0
-_guild_level=nil
-_guild_icon=nil
-_first_set=nil
-_is_first_login=nil
-_legion_is_changed=nil
-_guild_remove_number=nil
-_guild_fight_force=nil
-_guild_build_change=nil
-_guild_level_change=nil
-_guild_post_change=nil
-_guild_qq_change=nil
-_guild_icon_change=nil
-_guild_progress_change=nil
-_guild_sign_change=nil
-function methodName(a)return g.netConst_TM.CS_LEGION_CROSS_SERVER_MEMBERINFO end
-_BT(_M,"methodArgs",2149)
-function toString(a)return"LegionCrossServerData"end
-_B(_M,"ctor",1021)
-function parseData(a,b)
-a:onUpdateGuild(b)
-a._first_set=true
-if not a._timerRp and g.mainData_TM.cleanBattleBossData:isFunctionOpen()then
-local c=g.mainData_TM.cleanBattleBossData:getRefreshRpInterval()
-if c>0 then
-a._timerRp=g.timerManager:addTimer(1,a._onTimerBossRpHandler,a._onTimerBossRpComplete,c,a,a)
-end
-end
-a:push2FixedTimeRefreshData()
-end
-function onUpdateGuild(a,b)
-if"not_In_Guild"==b then
-return
-end
-if b then
-local c=b.pid
-local d=b.server_id
-local e=b.guild_id
-if c and tonumber(c)==tonumber(g.mainData_TM.userdata.pid)and
-(d and tonumber(d)==tonumber(g.mainData_TM.userdata.server_id))then
-a:initMemberInfo(b)
-end
-a.box_progress=b.box_progress or 0
-a.box_task=b.box_task or{}
-a.box_status=b.box_status or{}
-a.join_cross_guild_war=b.join_cross_guild_war or false
-a:updateRedState()
-a:updateBossRed()
-a:updateSignRed()
-a:updateRenameRed()
-end
-end
-_B(_M,"fixedTimeRefreshData",5552)
-function regScUpdateUser(a)
-local b=function(b)a:pushUpdateGuild(b)end
-g.network:regPushCallback(g.netConst_TM.CS_LEGION_CROSS_SERVER_REFUSH_GUILD,b)
-local c=function(b)a:pushGuildProgress(b)end
-g.network:regPushCallback(g.netConst_TM.CS_LEGION_CROSS_SERVER_REFUSH_PROGRESS,c)
-local d=function(b)a:pushGuildImpeach(b)end
-g.network:regPushCallback(g.netConst_TM.CS_LEGION_CROSS_SERVER_REFUSH_GUILD_IMPEACH,d)
-local e=function(b)a:pushGuildSign(b)end
-g.network:regPushCallback(g.netConst_TM.SC_LEGION_CROSS_SERVER_SIGN,e)
-local f=function(b)a:pushBoxprogress(b)end
-g.network:regPushCallback(g.netConst_TM.SC_CROSSGUILD_BOXPROGRESS,f)
-local h=function(b)a:pushCGWScoreEnough(b)end
-g.network:regPushCallback(g.netConst_TM.SC_CROSSGUILD_CGWSCOREENOUGH,h)
-end
-function pushBoxprogress(a,b)a.box_progress=b.progress a:updateRedState()end
-function pushCGWScoreEnough(a,b)
-if b=="ok"then
-a.join_cross_guild_war=true
-end
-end
-function pushUpdateGuild(a,b)
-if b then
-local c=b.pid
-local d=b.server_id
-local e=b.guild_id
-if c and tonumber(c)==tonumber(g.mainData_TM.userdata.pid)and
-(d and tonumber(d)==tonumber(g.mainData_TM.userdata.server_id))then
-if e and tonumber(e)>0 then
-if a._first_set then
-if not a:getGuildID()then
-local f=string.format(lang("legion_joined_user_leigon"),b.guild_name)
-g.alertSuspend:showAlert(f)
-g.mainData_TM.userdata.cross_guild_id=e
-g.mainData.userdata.tm_cross_guild_id=e
-g.mainData_TM.legionCrossServerAdapterData.isok=false
-g.mainData_TM.legionCrossServerRenameData.isok=false
+_R("game/game_TM/gamedata_TM/LegionCrossServerData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)LegionCrossServerConst=require("game.game_TM.consts_TM.LegionCrossServerConst")
+FormationTipUtil=require("game.game_TM.modules_TM.heroFormation.FormationTipUtil")RpNode=require("game.struct.redPoint.RpNode")
+_member_info=nil _info_data=nil _guild_id=nil _guild_name=nil _guild_member_type=nil _guild_rejoin_cd=nil
+_guild_contribute=0 _guild_level=nil _guild_icon=nil _first_set=nil _is_first_login=nil
+_legion_is_changed=nil _guild_remove_number=nil _guild_fight_force=nil _guild_build_change=nil
+_guild_level_change=nil _guild_post_change=nil _guild_qq_change=nil _guild_icon_change=nil
+_guild_progress_change=nil _guild_sign_change=nil
+function methodName(self)return g.netConst_TM.CS_LEGION_CROSS_SERVER_MEMBERINFO end
+function methodArgs(self)return{g.mainData_TM.userdata.server_id,g.mainData_TM.userdata.pid}end
+function toString(self)return"LegionCrossServerData"end
+function ctor(self)super.ctor(self)self:regScUpdateUser()end
+function parseData(self,data)self:onUpdateGuild(data)self._first_set=true if not self._timerRp and g.mainData_TM.cleanBattleBossData:isFunctionOpen()then
+local lessTime=g.mainData_TM.cleanBattleBossData:getRefreshRpInterval()if lessTime>0 then self._timerRp=g.timerManager:addTimer(1,self._onTimerBossRpHandler,self._onTimerBossRpComplete,lessTime,self,self)
+end end self:push2FixedTimeRefreshData()end
+function onUpdateGuild(self,ret)if"not_In_Guild"==ret then return end if ret then local pid=ret.pid local server_id=ret.server_id
+local guild_id=ret.guild_id if pid~=nil and g.mainData_TM.userdata.pid~=nil and tostring(pid)==tostring(g.mainData_TM.userdata.pid)and
+server_id~=nil and g.mainData_TM.userdata.server_id~=nil and(tonumber(server_id)or tostring(server_id))==(tonumber(g.mainData_TM.userdata.server_id)or tostring(g.mainData_TM.userdata.server_id))then
+self:initMemberInfo(ret)end self.box_progress=ret.box_progress or 0 self.box_task=ret.box_task or{}self.box_status=ret.box_status or{}
+self.join_cross_guild_war=ret.join_cross_guild_war or false self:updateRedState()self:updateBossRed()self:updateSignRed()
+self:updateRenameRed()end end
+function fixedTimeRefreshData(self)if self._member_info then self._member_info["contri_type"]=0 self._member_info["va_reward_type"]={}
+self._guild_remove_number=0 end if self._info_data then self._info_data["contri_num"]=0 end if self._member_info then
+self._member_info["contri_num"]=0 end end
+function regScUpdateUser(self)local guildfun=function(ret)self:pushUpdateGuild(ret)end g.network:regPushCallback(g.netConst_TM.CS_LEGION_CROSS_SERVER_REFUSH_GUILD,guildfun)
+local progressfun=function(ret)self:pushGuildProgress(ret)end g.network:regPushCallback(g.netConst_TM.CS_LEGION_CROSS_SERVER_REFUSH_PROGRESS,progressfun)
+local impeachfun=function(ret)self:pushGuildImpeach(ret)end g.network:regPushCallback(g.netConst_TM.CS_LEGION_CROSS_SERVER_REFUSH_GUILD_IMPEACH,impeachfun)
+local signfun=function(ret)self:pushGuildSign(ret)end g.network:regPushCallback(g.netConst_TM.SC_LEGION_CROSS_SERVER_SIGN,signfun)
+local boxprogressfun=function(ret)self:pushBoxprogress(ret)end g.network:regPushCallback(g.netConst_TM.SC_CROSSGUILD_BOXPROGRESS,boxprogressfun)
+local boxprogressfun=function(ret)self:pushCGWScoreEnough(ret)end g.network:regPushCallback(g.netConst_TM.SC_CROSSGUILD_CGWSCOREENOUGH,boxprogressfun)
+end function pushBoxprogress(self,ret)self.box_progress=ret.progress self:updateRedState()end
+function pushCGWScoreEnough(self,ret)if ret=="ok"then self.join_cross_guild_war=true end end
+function pushUpdateGuild(self,ret)if ret then local pid=ret.pid local server_id=ret.server_id local guild_id=ret.guild_id
+if pid~=nil and g.mainData_TM.userdata.pid~=nil and tostring(pid)==tostring(g.mainData_TM.userdata.pid)and
+server_id~=nil and g.mainData_TM.userdata.server_id~=nil and(tonumber(server_id)or tostring(server_id))==(tonumber(g.mainData_TM.userdata.server_id)or tostring(g.mainData_TM.userdata.server_id))then
+if guild_id and tonumber(guild_id)>0 then if self._first_set then if not self:getGuildID()then local str=string.format(lang("legion_joined_user_leigon"),ret.guild_name)
+g.alertSuspend:showAlert(str)g.mainData_TM.userdata.cross_guild_id=guild_id g.mainData.userdata.tm_cross_guild_id=guild_id
+g.mainData_TM.legionCrossServerAdapterData.isok=false g.mainData_TM.legionCrossServerRenameData.isok=false
 g.bindableDataChecker:checkDataAvialable(function()end,{g.mainData_TM.legionCrossServerAdapterData,g.mainData_TM.legionCrossServerRenameData})
-end
-a._first_set=false
-end
-else
-a._first_set=true
-a:setLegionIsChanged(true)
-end
-a:initMemberInfo(b)
-if not a:getGuildID()then
-a:quitLegion()
-end
-end
-end
-end
-function pushGuildSign(a,b)
-a._guild_sign_change=true
-if b.newLv then
-a:setGuildLevel(b.newLv)
-end
-end
-function newGuild(a,b)
-if b then
-a:initMemberInfo(b,true)
-g.mainData_TM.userdata.cross_guild_id=b.guild_id
-g.mainData.userdata.tm_cross_guild_id=b.guild_id
-g.mainData_TM.legionCrossServerRenameData.createTime=b.create_time
-a._member_info.can_sign=b.is_first_login
-a:updateBossRed()
-a:updateSignRed()
-a:updateRenameRed()
-end
-end
-function initMemberInfo(a,b,c)
-a._member_info={}
-a._member_info["guild_id"]=b.guild_id
-a._member_info["guild_name"]=b.guild_name
-a._member_info["guild_level"]=b.guild_level
-a._member_info["join_time"]=b.join_time
-a._member_info["contri_total"]=b.contri_total or 0
-a._member_info["contri_type"]=b.contri_type or 0
-a._member_info["guild_progress"]=tonumber(b.guild_progress or 0)
-a._member_info["va_reward_type"]=a:initBuildBoxReward(b.va_reward_type)or{}
-a._member_info["contri_num"]=b.contri_num or 0
-a._member_info["member_limit"]=b.member_limit or 0
-a._member_info["can_sign"]=b.can_sign or false
-if c then
-a._member_info["member_type"]=LegionCrossServerConst.LEADER
-a._member_info["rejoin_cd"]=0
-a._member_info["guild_number"]=1
-a:setGuildIsFirstLogin(true)
-else
-a._member_info["member_type"]=b.member_type
-a._member_info["rejoin_cd"]=b.rejoin_cd
-a._member_info["contri_total"]=b.contri_total
-a._member_info["guild_number"]=b.member_num
-end
-a._guild_contribute=tonumber(a._member_info.contri_total or 0)
-a:setGuildMemberType(a._member_info.member_type)
-a:setGuildId(a._member_info.guild_id)
-a:setGuildJoinCD(a._member_info.rejoin_cd)
-a:setGuildJoinTime(a._member_info.join_time)
-a:setGuildName(a._member_info.guild_name)
-a:setGuildLevel(a._member_info.guild_level)
-a:setGuildNumber(a._member_info.guild_number)
-a:modifyGuildIcon(b.guild_icon)
-if a:getGuildID()then
-a._member_info["guild_level"]=a._guild_level or 1
-end
-a._guild_fight_force=b.fight_force
-a:updateBossRed()
-a:updateSignRed()
-a:updateRenameRed()
-end
-function quitLegion(a)
-g.mainData_TM.userdata.cross_guild_id=0
-g.mainData.userdata.tm_cross_guild_id=0
-a:setGuildId(0)
-a:setGuildLevel(0)
-a:setGuildMemberType(0)
-a:setGuildName(nil)
-a:setGuildNumber(0)
-g.mainData_TM.hunshiTechData:setCalculateFlag()
-FormationTipUtil:showFcTip()
-g.mainData_TM.legionCrossServerMemberData:resetData()
-a:updateRedState()
-a:updateBossRed()
-a:updateSignRed()
-a:updateRenameRed()
-local b={g.sceneNameConst_TM.awakeCopyScene,g.sceneNameConst_TM.legionCrossServerScene}
-local c=1
-while(b[c])do
-local d=g.moduleManager.getCurrentSceneName()
-if d==b[c]then
-g.moduleManager.backScene()
-g.alertSuspend:showAlert(lang("legion_have_quit_legion"))
-end
-c=c+1
-end
-end
-_B(_M,"initBuildBoxReward",3739,"checkBuildBoxIsGeted",3738)
-function setGuildId(a,b)a._guild_id=b end
-_B(_M,"getGuildID",2227)
-function setGuildLevel(a,b)a._guild_level=b end
-function getGuildLevel(a)return a._guild_level or 0 end
-function setGuildMemberType(a,b)a._guild_member_type=b end
-_B(_M,"getGuildMemberType",741)
-function setGuildNumber(a,b)a._guild_number=b end
-_B(_M,"getGuildNumber",742)
-function setGuildJoinCD(a,b)a._guild_rejoin_cd=b end
-_B(_M,"getGuildJoinCD",743)
-function setGuildJoinTime(a,b)a.join_time=b end
-function getGuildJoinTime(a)return tonumber(a.join_time or 0)end
-function setGuildName(a,b)a._guild_name=b end
-function setGuildRemoveNumber(a,b)a._guild_remove_number=b end
-function getGuildRemoveNumber(a)return a._guild_remove_number end
-function addGuildRemoveNumber(a,b)
-if not a._guild_remove_number then
-a._guild_remove_number=0
-end
-if not b then
-return
-end
-a._guild_remove_number=a._guild_remove_number+b
-end
-function getGuildName(a)return a._guild_name end
-function setGuildIsFirstLogin(a,b)a._is_first_login=b end
-function getGuildFightForce(a)return a._guild_fight_force or 0 end
-function getGuildIsFirstLogin(a)return a._is_first_login end
-function getGuildIconId(a)return a._guild_icon end
-_B(_M,"getImpeachNumber",1578,"setImpeachNumber",2170)
-function addImpeachNum(a,b)
-if a._info_data and b then
-local c=a:getImpeachNumber()
-a._info_data["impeach_num"]=c+b
-end
-end
-function getMemberInfo(a)return a._member_info end
-function pushGuildProgress(a,b)
-if not a._member_info then
-a._member_info={}
-end
-if b and b[1]then
-a._member_info["guild_progress"]=b[1]
-a._guild_progress_change=true
-a:updateRedState()
-end
-end
-function pushGuildImpeach(a,b)
-if a._info_data then
-g.mainData_TM.legionCrossServerData:addImpeachNum(1)
-local c=g.databaseManager_TM.clanCrossServerReader:getRowById(1).impeach
-local d=g.mainData_TM.legionCrossServerData:getImpeachNumber()
-if d>=c then
-g.mainData_TM.legionCrossServerData:setImpeachNumber(0)
-g.mainData_TM.legionCrossServerMemberData:impeachUpdateMemList(b.data)
-g.alertSuspend:showAlert(lang("translate_4418"))
-end
-sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_IMPEACH)
-end
-end
-_B(_M,"getGuildProgress",1579)
-function addGuildProgress(a,b)
-if a._member_info and b then
-local c=a:getGuildProgress()
-a._member_info["guild_progress"]=c+b
-a._guild_progress_change=true
-a:updateRedState()
-end
-end
-function setInfoData(a,b)
-if type(b)~="table"then b={}end
-a._info_data={}
-a._info_data.guild_level=tonumber(b.guild_level or 0)
-a._info_data.guild_name=b.guild_name
-a._info_data.guild_id=tonumber(b.guild_id)
-a._info_data.post=b.post or""
-a._info_data.slogan=b.slogan or""
-a._info_data.curr_exp=tonumber(b.curr_exp or 0)
-a._info_data.member_num=tonumber(b.member_num or 0)
-a._info_data.member_limit=tonumber(b.member_limit or 0)
-a._info_data.contri_num=tonumber(b.contri_num or 0)
-a._info_data.impeach_num=tonumber(b.impeach_num or 0)
-a._info_data.leader_name=b.leader_name
-a:setGuildIsFirstLogin(b["is_first_login"])
-if b.qq and tonumber(b.qq)and tonumber(b.qq)>0 then
-a._info_data.qq=b.qq
-end
-a._guild_level=a._info_data.guild_level
-a._guild_name=a._info_data.guild_name
-a._guild_id=a._info_data.guild_id
-a._guild_fight_force=b.fight_force
-a._guild_icon=b.guild_icon
-a._guild_number=b.member_num
-a.box_progress=b.box_progress or 0
-a.box_task=b.box_task or{}
-a.box_status=b.box_status or{}
-a.join_cross_guild_war=b.join_cross_guild_war or false
-a._info_data.create_serverid=b.create_serverid
-a._info_data.create_pid=b.create_pid
-a._info_data.leader_serverid=b.leader_serverid
-a._info_data.leader_pid=b.leader_pid
-a._info_data.leader_utid=b.leader_utid
-a._info_data.leader_level=b.leader_level
-a._info_data.create_time=b.create_time
-a._info_data.status=b.status
-a._info_data.contri_time=b.contri_time
-a._info_data.fight_force_time=b.fight_force_time
-a.clan_uname_change_num=tonumber(b.clan_uname_change_num or 0)
-a.create_time=b.create_time
-g.mainData_TM.hunshiTechData:setCalculateFlag()
-FormationTipUtil:showFcTip()
-a:updateRedState()
-end
-function setLegionIsChanged(a,b)a._legion_is_changed=b end
-function getLegionIsChanged(a)return a._legion_is_changed end
-_B(_M,"getInfoData",55,"getMemberLimit",1299,"setBuildInfoData",2794,"getBuildInfoData",3624,"getGuildContribute",9)
-function addGuildContribute(a,b)
-if not a._guild_contribute then
-a._guild_contribute=0
-end
-a._guild_contribute=a._guild_contribute+b
-if a._member_info then
-a._member_info["contri_total"]=a._guild_contribute
-end
-g.mainData_TM.userdata:addGuildPoint(b)
-end
-function delGuildContributel(a,b)
-if not a._guild_contribute then
-a._guild_contribute=0
-end
-a._guild_contribute=a._guild_contribute-b
-if a._member_info then
-a._member_info["contri_total"]=a._guild_contribute
-end
-g.mainData.userdata:delGuildPoint(b)
-end
-function updateLeader(a,b)
-if b and a._info_data then
-local c=b.pid
-if c then
-a._info_data["leader_name"]=b.uname
-a._info_data["leader_pid"]=c
-a._info_data["leader_serverid"]=b.serverid
-a._info_data["level"]=b.level
-end
-end
-end
-_B(_M,"modifyPost",1496)
-function modifySlogan(a,b)a._info_data.slogan=b end
-_B(_M,"modifyQQ",1497,"modifyGuildIcon",1233)
-function onBuild(a,b,c)
-local d=c[1]
-if a._member_info then
-a._member_info.contri_type=d
-end
-local e=0
-local f=0
-local h=0
-if a._member_info then
-a:addGuildContribute(tonumber(f))
-end
-a:addGuildProgress(tonumber(h))
-a._guild_build_change=true
-a._info_data["contri_num"]=a._info_data["contri_num"]+1
-local i=g.databaseManager_TM.clanReader:getAllBuildCost()
-local j=i[d]
-g.spendManager_TM:spendByFixSingleData(j)
-a:addCurrExp(tonumber(e))
-a:updateRedState()
-end
-function addCurrExp(a,b)
-if not b then
-return
-end
-a._info_data["curr_exp"]=a._info_data["curr_exp"]+b
-a:onUpgradeBuild(LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_HALL_ID)
-end
-_B(_M,"delCurrExp",3743)
-_BT(_M,"checkCanUpgarde",6529)
-function onUpgradeBuild(a,b)
-local c=a:checkCanUpgarde(b)
-while(c)do
-local d=a:getBuildInfoData(b)
-local e=tonumber(d.level)
-d["level"]=e+1
-if LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_HALL_ID==tonumber(b)then
-a._info_data["guild_level"]=e+1
-a:setGuildLevel(e+1)
-a._guild_level_change=true
-end
-local f=tonumber(g.databaseManager_TM.clanBuildReader:getUpScore(b,e)or 0)
-local h=tonumber(a._info_data["curr_exp"]or 0)
-a:delCurrExp(f)
-a._guild_build_change=true
-c=a:checkCanUpgarde(b)
-end
-end
-function onGetBoxReward(a,b)
-if a._member_info then
-if not a._member_info["va_reward_type"]then
-a._member_info["va_reward_type"]={}
-end
-a._member_info["va_reward_type"][b]=true
-a:updateRedState()
-end
-end
-_BT(_M,"getOpenSwitchEnums",689,"onRpNodeRootChange",2983)
-_B(_M,"updateRedState",2)
-function updateBossRed(a)
-local b=a:checkBossRp()
-local c=b
-sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_BUILD_RED,{key=LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_BOSS_ID,isShow=c})
-end
-function updateSignRed(a)
-sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_BUILD_RED,{key=LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_SIGN_ID,
-isShow=a:getGuildID()and a._member_info and a._member_info.can_sign})
-end
-function updateRenameRed(a)
-local b=g.mainData_TM.legionCrossServerRenameData:getFuncRedPoint()
+end self._first_set=false end else self._first_set=true self:setLegionIsChanged(true)end self:initMemberInfo(ret)
+if not self:getGuildID()then self:quitLegion()end end end end
+function pushGuildSign(self,ret)self._guild_sign_change=true if ret.newLv then self:setGuildLevel(ret.newLv)
+end end function newGuild(self,info)if info then self:initMemberInfo(info,true)g.mainData_TM.userdata.cross_guild_id=info.guild_id
+g.mainData.userdata.tm_cross_guild_id=info.guild_id g.mainData_TM.legionCrossServerRenameData.createTime=info.create_time
+self._member_info.can_sign=info.is_first_login self:updateBossRed()self:updateSignRed()self:updateRenameRed()
+end end function initMemberInfo(self,info,is_new)self._member_info={}self._member_info["guild_id"]=info.guild_id
+self._member_info["guild_name"]=info.guild_name self._member_info["guild_level"]=info.guild_level self._member_info["join_time"]=info.join_time
+self._member_info["contri_total"]=info.contri_total or 0 self._member_info["contri_type"]=info.contri_type or 0
+self._member_info["guild_progress"]=tonumber(info.guild_progress or 0)self._member_info["va_reward_type"]=self:initBuildBoxReward(info.va_reward_type)or{}
+self._member_info["contri_num"]=info.contri_num or 0 self._member_info["member_limit"]=info.member_limit or 0
+self._member_info["can_sign"]=info.can_sign or false if is_new then self._member_info["member_type"]=LegionCrossServerConst.LEADER
+self._member_info["rejoin_cd"]=0 self._member_info["guild_number"]=1 self:setGuildIsFirstLogin(true)else
+self._member_info["member_type"]=info.member_type self._member_info["rejoin_cd"]=info.rejoin_cd self._member_info["contri_total"]=info.contri_total
+self._member_info["guild_number"]=info.member_num end self._guild_contribute=tonumber(self._member_info.contri_total or 0)
+self:setGuildMemberType(self._member_info.member_type)self:setGuildId(self._member_info.guild_id)self:setGuildJoinCD(self._member_info.rejoin_cd)
+self:setGuildJoinTime(self._member_info.join_time)self:setGuildName(self._member_info.guild_name)self:setGuildLevel(self._member_info.guild_level)
+self:setGuildNumber(self._member_info.guild_number)self:modifyGuildIcon(info.guild_icon)if self:getGuildID()then
+self._member_info["guild_level"]=self._guild_level or 1 end self._guild_fight_force=info.fight_force self:updateBossRed()
+self:updateSignRed()self:updateRenameRed()end
+function quitLegion(self)g.mainData_TM.userdata.cross_guild_id=0 g.mainData.userdata.tm_cross_guild_id=0
+self:setGuildId(0)self:setGuildLevel(0)self:setGuildMemberType(0)self:setGuildName(nil)self:setGuildNumber(0)
+g.mainData_TM.hunshiTechData:setCalculateFlag()FormationTipUtil:showFcTip()g.mainData_TM.legionCrossServerMemberData:resetData()
+self:updateRedState()self:updateBossRed()self:updateSignRed()self:updateRenameRed()local scene_table={g.sceneNameConst_TM.awakeCopyScene,g.sceneNameConst_TM.legionCrossServerScene}
+local index=1 while(scene_table[index])do local sceneName=g.moduleManager.getCurrentSceneName()if sceneName==scene_table[index]then
+g.moduleManager.backScene()g.alertSuspend:showAlert(lang("legion_have_quit_legion"))end index=index+1 end
+end function initBuildBoxReward(self,info)if info then local data={}for k,type in pairs(info)do data[type]=true
+end return data end end function checkBuildBoxIsGeted(self,type)if self._member_info and type then local reward_data=self._member_info["va_reward_type"]
+if reward_data and reward_data[type]then return true end end end
+function setGuildId(self,id)self._guild_id=id end
+function getGuildID(self)if self._guild_id and tonumber(self._guild_id)>0 then return self._guild_id end
+end function setGuildLevel(self,level)self._guild_level=level end
+function getGuildLevel(self)return self._guild_level or 0 end
+function setGuildMemberType(self,type)self._guild_member_type=type end
+function getGuildMemberType(self)return tonumber(self._guild_member_type or 0)end
+function setGuildNumber(self,number)self._guild_number=number end
+function getGuildNumber(self)return tonumber(self._guild_number or 0)end
+function setGuildJoinCD(self,cd)self._guild_rejoin_cd=cd end
+function getGuildJoinCD(self)return tonumber(self._guild_rejoin_cd or 0)end
+function setGuildJoinTime(self,time)self.join_time=time end
+function getGuildJoinTime(self)return tonumber(self.join_time or 0)end
+function setGuildName(self,name)self._guild_name=name end
+function setGuildRemoveNumber(self,number)self._guild_remove_number=number end
+function getGuildRemoveNumber(self)return self._guild_remove_number end
+function addGuildRemoveNumber(self,number)if not self._guild_remove_number then self._guild_remove_number=0
+end if not number then return end self._guild_remove_number=self._guild_remove_number+number end
+function getGuildName(self)return self._guild_name end
+function setGuildIsFirstLogin(self,is_login)self._is_first_login=is_login end
+function getGuildFightForce(self)return self._guild_fight_force or 0 end
+function getGuildIsFirstLogin(self)return self._is_first_login end
+function getGuildIconId(self)return self._guild_icon end
+function getImpeachNumber(self)if self._info_data then return self._info_data["impeach_num"]end return 0
+end function setImpeachNumber(self,number)if self._info_data and number then self._info_data["impeach_num"]=number
+end end function addImpeachNum(self,add_value)if self._info_data and add_value then local lst_impeah=self:getImpeachNumber()
+self._info_data["impeach_num"]=lst_impeah+add_value end end
+function getMemberInfo(self)return self._member_info end
+function pushGuildProgress(self,data)if not self._member_info then self._member_info={}end if data and data[1]then
+self._member_info["guild_progress"]=data[1]self._guild_progress_change=true self:updateRedState()end end
+function pushGuildImpeach(self,ret)if self._info_data then g.mainData_TM.legionCrossServerData:addImpeachNum(1)
+local impeach_num=g.databaseManager_TM.clanCrossServerReader:getRowById(1).impeach local cur_num=g.mainData_TM.legionCrossServerData:getImpeachNumber()
+if cur_num>=impeach_num then g.mainData_TM.legionCrossServerData:setImpeachNumber(0)g.mainData_TM.legionCrossServerMemberData:impeachUpdateMemList(ret.data)
+g.alertSuspend:showAlert(lang("translate_4418"))end sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_IMPEACH)
+end end function getGuildProgress(self)if self._member_info then return self._member_info["guild_progress"]or 0
+end end function addGuildProgress(self,add_value)if self._member_info and add_value then local lst_prgress=self:getGuildProgress()
+self._member_info["guild_progress"]=lst_prgress+add_value self._guild_progress_change=true self:updateRedState()
+end end function setInfoData(self,data)if type(data)~="table"then data={}end self._info_data={}self._info_data.guild_level=tonumber(data.guild_level or 0)
+self._info_data.guild_name=data.guild_name self._info_data.guild_id=tonumber(data.guild_id)self._info_data.post=data.post or""
+self._info_data.slogan=data.slogan or""self._info_data.curr_exp=tonumber(data.curr_exp or 0)self._info_data.member_num=tonumber(data.member_num or 0)
+self._info_data.member_limit=tonumber(data.member_limit or 0)self._info_data.contri_num=tonumber(data.contri_num or 0)
+self._info_data.impeach_num=tonumber(data.impeach_num or 0)self._info_data.leader_name=data.leader_name
+self:setGuildIsFirstLogin(data["is_first_login"])if data.qq and tonumber(data.qq)and tonumber(data.qq)>0 then
+self._info_data.qq=data.qq end self._guild_level=self._info_data.guild_level self._guild_name=self._info_data.guild_name
+self._guild_id=self._info_data.guild_id self._guild_fight_force=data.fight_force self._guild_icon=data.guild_icon
+self._guild_number=data.member_num self.box_progress=data.box_progress or 0 self.box_task=data.box_task or{}
+self.box_status=data.box_status or{}self.join_cross_guild_war=data.join_cross_guild_war or false self._info_data.create_serverid=data.create_serverid
+self._info_data.create_pid=data.create_pid self._info_data.leader_serverid=data.leader_serverid self._info_data.leader_pid=data.leader_pid
+self._info_data.leader_utid=data.leader_utid self._info_data.leader_level=data.leader_level self._info_data.create_time=data.create_time
+self._info_data.status=data.status self._info_data.contri_time=data.contri_time self._info_data.fight_force_time=data.fight_force_time
+self.clan_uname_change_num=tonumber(data.clan_uname_change_num or 0)self.create_time=data.create_time g.mainData_TM.hunshiTechData:setCalculateFlag()
+FormationTipUtil:showFcTip()self:updateRedState()end
+function setLegionIsChanged(self,is_change)self._legion_is_changed=is_change end
+function getLegionIsChanged(self)return self._legion_is_changed end
+function getInfoData(self)return self._info_data end
+function getMemberLimit(self)if self._info_data then return self._info_data["member_limit"]end end
+function setBuildInfoData(self,build_id,info_data)if build_id and info_data then local build_info=self:getBuildInfoData(build_id)
+build_info=info_data end end function getBuildInfoData(self,build_id)if build_id then local info_data=self:getInfoData()
+if info_data then return info_data["va_info"][tonumber(build_id)]end end end
+function getGuildContribute(self)return 0 end
+function addGuildContribute(self,value)if not self._guild_contribute then self._guild_contribute=0 end
+self._guild_contribute=self._guild_contribute+value if self._member_info then self._member_info["contri_total"]=self._guild_contribute
+end g.mainData_TM.userdata:addGuildPoint(value)end
+function delGuildContributel(self,value)if not self._guild_contribute then self._guild_contribute=0 end
+self._guild_contribute=self._guild_contribute-value if self._member_info then self._member_info["contri_total"]=self._guild_contribute
+end g.mainData.userdata:delGuildPoint(value)end
+function updateLeader(self,data)if data and self._info_data then local pid=data.pid if pid then self._info_data["leader_name"]=data.uname
+self._info_data["leader_pid"]=pid self._info_data["leader_serverid"]=data.serverid self._info_data["level"]=data.level
+end end end function modifyPost(self,data)self._info_data.post=data self._guild_post_change=true end
+function modifySlogan(self,data)self._info_data.slogan=data end
+function modifyQQ(self,qq)self._info_data.qq=qq self._guild_qq_change=true end
+function modifyGuildIcon(self,id)self._guild_icon=id self._guild_icon_change=true end
+function onBuild(self,ret,args)local type=args[1]if self._member_info then self._member_info.contri_type=type
+end local add_build=0 local add_contri=0 local add_progress=0 if self._member_info then self:addGuildContribute(tonumber(add_contri))
+end self:addGuildProgress(tonumber(add_progress))self._guild_build_change=true self._info_data["contri_num"]=self._info_data["contri_num"]+1
+local all_cost=g.databaseManager_TM.clanReader:getAllBuildCost()local cost_data=all_cost[type]g.spendManager_TM:spendByFixSingleData(cost_data)
+self:addCurrExp(tonumber(add_build))self:updateRedState()end
+function addCurrExp(self,value)if not value then return end self._info_data["curr_exp"]=self._info_data["curr_exp"]+value
+self:onUpgradeBuild(LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_HALL_ID)end
+function delCurrExp(self,value)if not value then return end self._info_data["curr_exp"]=math.max(self._info_data["curr_exp"]-value,0)
+end function checkCanUpgarde(self,type)local build_data=self:getBuildInfoData(type)local level=build_data["level"]or 0
+local maxLevel=g.databaseManager_TM.clanBuildReader:getMaxLevel(type)or 0 if tonumber(level)>=maxLevel then
+return end local cur_build_num=self._info_data["curr_exp"]or 0 local need_build_num=g.databaseManager_TM.clanBuildReader:getUpScore(type,level)or 0
+if cur_build_num>=need_build_num then return true end end
+function onUpgradeBuild(self,type)local can_up_level=self:checkCanUpgarde(type)while(can_up_level)do
+local cur_info=self:getBuildInfoData(type)local level=tonumber(cur_info.level)cur_info["level"]=level+1
+if LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_HALL_ID==tonumber(type)then self._info_data["guild_level"]=level+1
+self:setGuildLevel(level+1)self._guild_level_change=true end local level_need=tonumber(g.databaseManager_TM.clanBuildReader:getUpScore(type,level)or 0)
+local build_num=tonumber(self._info_data["curr_exp"]or 0)self:delCurrExp(level_need)self._guild_build_change=true
+can_up_level=self:checkCanUpgarde(type)end end
+function onGetBoxReward(self,type)if self._member_info then if not self._member_info["va_reward_type"]then
+self._member_info["va_reward_type"]={}end self._member_info["va_reward_type"][type]=true self:updateRedState()
+end end function getOpenSwitchEnums(self)return{g.openSwitchConst_TM.NODE_210}end
+function onRpNodeRootChange(self,isShow)sendNotification(g.menuConst_TM.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst_TM.MAIN_MENU_LEGION_CROSS_SERVER,isShow=isShow})
+end function updateRedState(self)end
+function updateBossRed(self)local bossRp=self:checkBossRp()local state=bossRp sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_BUILD_RED,{key=LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_BOSS_ID,isShow=state})
+end function updateSignRed(self)sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_BUILD_RED,{key=LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_SIGN_ID,
+isShow=self:getGuildID()and self._member_info and self._member_info.can_sign})end
+function updateRenameRed(self)local isShow=g.mainData_TM.legionCrossServerRenameData:getFuncRedPoint()
 sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_BUILD_RED,{key=LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_RENAME_ID,
-isShow=b})
-end
-function checkCanBuildContri(a)
-if a:getGuildID()then
-if a._info_data then
-local b=a._info_data["contri_num"]
-local c=a._info_data["member_limit"]
-if b>=c+LegionCrossServerConst.UP_BUILD_LIMIT then
-return false
-end
-end
-local d=0
-if a._member_info then
-d=a._member_info["contri_type"]
-end
-if d and tonumber(d)>0 then
-return false
-else
-if a._member_info then
-local e=a._member_info["contri_num"]
-local f=a._member_info["member_limit"]
-if e>=f+LegionCrossServerConst.UP_BUILD_LIMIT then
-return false
-end
-end
-return true
-end
-else
-return false
-end
-end
-_BT(_M,"checkCanGetBuildBox",5642)
-function checkBossRp(a)
-if not g.mainData_TM.cleanBattleBossData:isOpen()then
-return false
-end
-return g.mainData_TM.cleanBattleBossData:getRedPoint()
-end
-function checkHunshiAltarRp(a)
-if not a:getGuildID()then
-return false
-end
-local b=g.databaseManager_TM.hunshiAltarTaskReader:getAllIds()
-local c={}
-for d,e in ipairs(b)do
-local f=g.databaseManager_TM.hunshiAltarTaskReader:getRowById(e)
-if not a.box_task[tostring(f["id"])]then
-if f["id"]==1 then
-if not a._member_info.can_sign then return true end
-end
-if f["id"]==2 then
-local h=g.mainData_TM.dayTaskData:getScore()
-if h>=f["num"]then
-return true
-end
-end
-end
-end
-return false
-end
-_B(_M,"_onTimerBossRpHandler",2)
-function _onTimerBossRpComplete(a)
-g.timerManager:removeTimer(a._timerRp)
-a._timerRp=nil
+isShow=isShow})end function checkCanBuildContri(self)if self:getGuildID()then if self._info_data then
+local cur_contri_num=self._info_data["contri_num"]local member_limit=self._info_data["member_limit"]if cur_contri_num>=member_limit+LegionCrossServerConst.UP_BUILD_LIMIT then
+return false end end local contri_type=0 if self._member_info then contri_type=self._member_info["contri_type"]
+end if contri_type and tonumber(contri_type)>0 then return false else if self._member_info then local cur_contri_num=self._member_info["contri_num"]
+local member_limit=self._member_info["member_limit"]if cur_contri_num>=member_limit+LegionCrossServerConst.UP_BUILD_LIMIT then
+return false end end return true end else return false end end
+function checkCanGetBuildBox(self)if not self:getGuildID()then return end local dbConfigData=g.databaseManager_TM.hunshiAltarConfigReader:getRowById(1)
+for k,v in ipairs(dbConfigData["box_active"])do if v<=self.box_progress and not self.box_status[tostring(k)]then
+return true end end end function checkBossRp(self)if not g.mainData_TM.cleanBattleBossData:isOpen()then
+return false end return g.mainData_TM.cleanBattleBossData:getRedPoint()end
+function checkHunshiAltarRp(self)if not self:getGuildID()then return false end local ids=g.databaseManager_TM.hunshiAltarTaskReader:getAllIds()
+local listDatas={}for k,v in ipairs(ids)do local data=g.databaseManager_TM.hunshiAltarTaskReader:getRowById(v)
+if not self.box_task[tostring(data["id"])]then if data["id"]==1 then if self._member_info and not self._member_info.can_sign then return true end
+end if data["id"]==2 then local score=g.mainData_TM.dayTaskData:getScore()if score>=data["num"]then
+return true end end end end return false end
+function _onTimerBossRpHandler(self)end
+function _onTimerBossRpComplete(self)g.timerManager:removeTimer(self._timerRp)self._timerRp=nil
 sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_BUILD_RED,{key=LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_BOSS_ID,isShow=not g.mainData_TM.cleanBattleBossData:isSettlement()})
-end end)
-_R("game/game_TM/gamedata_TM/LegionCrossServerMemberData",function(...) module(...,_SC"BindableData",_PS)
-RpNode=_RS"redPoint.RpNode"
-LegionCrossServerConst=require("game.game_TM.consts_TM.LegionCrossServerConst")
-_member_list=nil
-_all_member_num=nil
-_apply_list=nil
-_all_apply_num=nil
-_member_num_change=nil
-_apply_num_change=nil
-_member_online_num=nil
-_apply_online_num=nil
-_B(_M,"ctor",1021)
-function regScUpdateUser(a)
-local b=function(b)a:setAllApplyNum(b.count)end
-g.network:regPushCallback(g.netConst_TM.SC_LEGION_CROSS_SERVER_APPLY,b)
 end
-function unRegScUpdateUser(a)
-g.network:removePushCallback(g.netConst_TM.SC_LEGION_CROSS_SERVER_APPLY)
-end
-function methodName(a)return g.netConst_TM.CS_LEGION_CROSS_SERVER_GETAPPLYLIST end
-_B(_M,"methodArgs",691)
-function toString(a)return"LegionCrossServerMemberData"end
-function parseData(a,b)
-if not a._apply_list then
-a._apply_list={}
-end
-if type(b)~="table"then return end
-a:addDataToList(a._apply_list,b.data)
-a._all_apply_num=#a._apply_list
-a:updateRedState()
-end
-function resetData(a)
-a._member_list={}
-a._apply_list={}
-a._all_member_num=0
-a._member_online_num=0
-a._apply_online_num=0
-if not g.mainData_TM.legionCrossServerData:getGuildID()then
-a._all_apply_num=0
-a:updateRedState()
-end
-end
-function getApplyList(a)return a._apply_list end
-function getMemberList(a)return a._member_list end
-_B(_M,"setAllMemberNum",1226)
-function getAllMemberNum(a)return a._all_member_num end
-function getAllApplyNum(a)return a._all_apply_num end
-_B(_M,"setAllApplyNum",2012)
-function getMemberOnlineNum(a)return a._member_online_num end
-function getApplyOnlineNum(a)return a._apply_online_num end
-function sortMemberList(a,b)
-local c=function(a,b)
-local c=function(a,b)
-if a<b then
-return 1
-elseif a>b then
-return 2
-end
-end
-if a==b then
-return 0
-end
-if LegionCrossServerConst.ELDERS==a or LegionCrossServerConst.ELDERS==b then
-if LegionCrossServerConst.ELDERS==a then
-if LegionCrossServerConst.ORDINARY_MEMBER==b then
-return 1
-else
-return c(a,b)
-end
-elseif LegionCrossServerConst.ELDERS==b then
-if LegionCrossServerConst.ORDINARY_MEMBER==a then
-return 2
-else
-return c(a,b)
-end
-end
-else
-return c(a,b)
-end
-end
-local d=a["member_type"]
-local e=b["member_type"]
-local f=c(d,e)
-if 1==f then
-return true
-elseif 0==f then
-local g=tonumber(a["status"]or 0)
-local h=tonumber(b["status"]or 0)
-if g==h then
-local i=a["fight_force"]
-local j=b["fight_force"]
-return i>j
-else
-return g<h
-end
-elseif 2==f then
-return false
-end
-end
-function sortApplyList(a,b)
-local c=a["fight_force"]
-local d=b["fight_force"]
-return c>d
-end
-function updateMemberList(a,b)
-if not a._member_list then
-a._member_list={}
-end
-if not a._member_online_num then
-a._member_online_num=0
-end
-local c=a:addDataToList(a._member_list,b)
-table.sort(a._member_list,a.sortMemberList)
-a._member_online_num=a._member_online_num+c
-end
-function impeachUpdateMemList(a,b)
-if not a._member_list then
-a._member_list={}
-return
-end
-if not a._member_online_num then
-a._member_online_num=0
-end
-local c=a:updateDataToList(a._member_list,b)
-table.sort(a._member_list,a.sortMemberList)
-a._member_online_num=a._member_online_num+c
-end
-function updateApplyList(a,b)
-if not a._apply_list then
-a._apply_list={}
-end
-if not a._apply_online_num then
-a._apply_online_num=0
-end
-local c=a:addDataToList(a._apply_list,b)
-table.sort(a._apply_list,a.sortApplyList)
-a._apply_online_num=a._apply_online_num+c
-end
-function removeMemberList(a,b,c)
-local d=0
-local e,f=a:getIndexByServerIdAndPid(a._member_list,b,c)
-if e and e>0 then
-local g=tonumber(f["status"]or 0)
-if LegionCrossServerConst.ON_LINE==g then
-a._member_online_num=math.max(a._member_online_num-1,0)
-end
-table.remove(a._member_list,e)
-a._all_member_num=a._all_member_num-1
-a._member_num_change=true
-d=e
-end
-return e
-end
-function addMemberList(a,b,c)
-local d=0
-local e=a:getIndexByServerIdAndPid(a._apply_list,b,c)
-if e and e>0 then
-local f={}
-for g,h in pairs(a._apply_list[e])do
-f[g]=h
-end
-f.member_type=LegionCrossServerConst.ORDINARY_MEMBER
-f.contri_point=0
-f.contri_total=0
-f.can_sign=true
-f.status=LegionCrossServerConst.OFF_LINE
-table.insert(a._member_list,f)
-a._all_member_num=a._all_member_num+1
-table.remove(a._apply_list,e)
-a._all_apply_num=a._all_apply_num-1
-d=e
-a:updateRedState()
-a._member_num_change=true
-a._apply_num_change=true
-end
-return d
-end
-function removeApplyList(a,b,c)
-local d=0
-local e,f=a:getIndexByServerIdAndPid(a._apply_list,b,c)
-if e and e>0 then
-local g=tonumber(f["status"]or 0)
-if LegionCrossServerConst.ON_LINE==g then
-a._apply_online_num=math.max(a._apply_online_num-1,0)
-end
-table.remove(a._apply_list,e)
-a._all_apply_num=a._all_apply_num-1
-d=e
-a._apply_num_change=true
-end
-a:updateRedState()
-return d
-end
-_B(_M,"clearApplyList",1632)
-function getIndexByServerIdAndPid(a,b,c,d)
-if d and c and b then
-for e,f in pairs(b)do
-if f["pid"]and tonumber(f["pid"])==tonumber(d)and
-(f["server_id"]and tonumber(f["server_id"])==tonumber(c))then
-return e,f
-end
-end
-end
-end
-function addDataToList(a,b,c)
-local d=0
-if b and c then
-local e={}
-for f,g in pairs(b)do
-e[f]=g
-end
-for h,i in pairs(c)do
-if not a:getIndexByServerIdAndPid(e,h)then
-b[#b+1]=i
-i.qid=h
-end
-local j=tonumber(i["status"]or 0)
-if LegionCrossServerConst.ON_LINE==j then
-d=d+1
-end
-end
-end
-return d
-end
-function updateDataToList(a,b,c)
-local d=0
-if b and c then
-local e={}
-for f,h in pairs(b)do
-e[f]=h
-end
-for i,j in pairs(c)do
-local k,l=a:getIndexByServerIdAndPid(e,j["server_id"],j["pid"])
-if k and l then
-local m=tonumber(l["status"]or 0)
-local n=tonumber(j["status"]or 0)
-if m==LegionCrossServerConst.OFF_LINE and n==LegionCrossServerConst.ON_LINE then
-d=d+1
-end
-local o=g.mainData_TM.userdata.pid
-local p=g.mainData_TM.userdata.server_id
-if j["pid"]and tonumber(j["pid"])==tonumber(o)and
-(j["server_id"]and tonumber(j["server_id"])==tonumber(p))then
-g.mainData_TM.legionCrossServerData._member_info["member_type"]=j.member_type
-g.mainData_TM.legionCrossServerData:setGuildMemberType(j.member_type)
-end
-b[k]=j
-end
-end
-end
-return d
-end
-function resetLeader(a,b,c)
-local d=a:getIndexByServerIdAndPid(a._member_list,b,c)
-local e={}
-if d and d>0 then
-a._member_list[d].member_type=LegionCrossServerConst.LEADER
-table.insert(e,d)
-end
-local f=g.mainData_TM.userdata.pid
-local h=g.mainData_TM.userdata.server_id
-local i=a:getIndexByServerIdAndPid(a._member_list,h,f)
-if i and i>0 then
-a._member_list[i].member_type=LegionCrossServerConst.ORDINARY_MEMBER
-g.mainData_TM.legionCrossServerData:setGuildMemberType(LegionCrossServerConst.ORDINARY_MEMBER)
-table.insert(e,i)
-end
-return e
-end
-function appointMemberType(a,b,c,d)
-local e={}
-local f=a:getIndexByServerIdAndPid(a._member_list,c,d)
-if f and f>0 then
-a._member_list[f].member_type=b
-table.insert(e,f)
-end
-return e
-end
-function updateRedState(a)
-local b=a:checkHasApply()
-local c=b
+end end,true)
+_R("game/game_TM/gamedata_TM/LegionCrossServerMemberData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)RpNode=require("game.struct.redPoint.RpNode")
+LegionCrossServerConst=require("game.game_TM.consts_TM.LegionCrossServerConst")_member_list=nil
+_all_member_num=nil _apply_list=nil _all_apply_num=nil _member_num_change=nil _apply_num_change=nil
+_member_online_num=nil _apply_online_num=nil
+function ctor(self)super.ctor(self)self:regScUpdateUser()end
+function regScUpdateUser(self)local guildfun=function(ret)self:setAllApplyNum(ret.count)end g.network:regPushCallback(g.netConst_TM.SC_LEGION_CROSS_SERVER_APPLY,guildfun)
+end function unRegScUpdateUser(self)g.network:removePushCallback(g.netConst_TM.SC_LEGION_CROSS_SERVER_APPLY)
+end function methodName(self)return g.netConst_TM.CS_LEGION_CROSS_SERVER_GETAPPLYLIST end
+function methodArgs(self)return{0,LegionCrossServerConst.PGGE_REQUEST_NUM}end
+function toString(self)return"LegionCrossServerMemberData"end
+function parseData(self,ret)if not self._apply_list then self._apply_list={}end if type(ret)~="table"then return end
+self:addDataToList(self._apply_list,ret.data)self._all_apply_num=#self._apply_list self:updateRedState()
+end function resetData(self)self._member_list={}self._apply_list={}self._all_member_num=0 self._member_online_num=0
+self._apply_online_num=0 if not g.mainData_TM.legionCrossServerData:getGuildID()then self._all_apply_num=0
+self:updateRedState()end end function getApplyList(self)return self._apply_list end
+function getMemberList(self)return self._member_list end
+function setAllMemberNum(self,num)self._all_member_num=tonumber(num or 0)end
+function getAllMemberNum(self)return self._all_member_num end
+function getAllApplyNum(self)return self._all_apply_num end
+function setAllApplyNum(self,num)self._all_apply_num=tonumber(num or 0)self:updateRedState()end
+function getMemberOnlineNum(self)return self._member_online_num end
+function getApplyOnlineNum(self)return self._apply_online_num end
+function sortMemberList(data_a,data_b)local sortMemberType=function(type_a,type_b)local getResult=function(type_a,type_b)
+if type_a<type_b then return 1 elseif type_a>type_b then return 2 end end if type_a==type_b then return 0
+end if LegionCrossServerConst.ELDERS==type_a or LegionCrossServerConst.ELDERS==type_b then if LegionCrossServerConst.ELDERS==type_a then
+if LegionCrossServerConst.ORDINARY_MEMBER==type_b then return 1 else return getResult(type_a,type_b)end
+elseif LegionCrossServerConst.ELDERS==type_b then if LegionCrossServerConst.ORDINARY_MEMBER==type_a then
+return 2 else return getResult(type_a,type_b)end end else return getResult(type_a,type_b)end end local member_type_a=data_a["member_type"]
+local member_type_b=data_b["member_type"]local result=sortMemberType(member_type_a,member_type_b)if 1==result then
+return true elseif 0==result then local online_a=tonumber(data_a["status"]or 0)local online_b=tonumber(data_b["status"]or 0)
+if online_a==online_b then local fight_force_a=data_a["fight_force"]local fight_force_b=data_b["fight_force"]
+return fight_force_a>fight_force_b else return online_a<online_b end elseif 2==result then return false
+end end function sortApplyList(data_a,data_b)local fight_force_a=data_a["fight_force"]local fight_force_b=data_b["fight_force"]
+return fight_force_a>fight_force_b end
+function updateMemberList(self,data)if not self._member_list then self._member_list={}end if not self._member_online_num then
+self._member_online_num=0 end local online_num=self:addDataToList(self._member_list,data)table.sort(self._member_list,self.sortMemberList)
+self._member_online_num=self._member_online_num+online_num end
+function impeachUpdateMemList(self,data)if not self._member_list then self._member_list={}return end if not self._member_online_num then
+self._member_online_num=0 end local online_num=self:updateDataToList(self._member_list,data)table.sort(self._member_list,self.sortMemberList)
+self._member_online_num=self._member_online_num+online_num end
+function updateApplyList(self,data)if not self._apply_list then self._apply_list={}end if not self._apply_online_num then
+self._apply_online_num=0 end local online_num=self:addDataToList(self._apply_list,data)table.sort(self._apply_list,self.sortApplyList)
+self._apply_online_num=self._apply_online_num+online_num end
+function removeMemberList(self,server_id,pid)local removeIndex=0 local index,info=self:getIndexByServerIdAndPid(self._member_list,server_id,pid)
+if index and index>0 then local online=tonumber(info["status"]or 0)if LegionCrossServerConst.ON_LINE==online then
+self._member_online_num=math.max(self._member_online_num-1,0)end table.remove(self._member_list,index)
+self._all_member_num=self._all_member_num-1 self._member_num_change=true removeIndex=index end return index
+end function addMemberList(self,server_id,pid)local removeIndex=0 local index=self:getIndexByServerIdAndPid(self._apply_list,server_id,pid)
+if index and index>0 then local data={}for k,v in pairs(self._apply_list[index])do data[k]=v end data.member_type=LegionCrossServerConst.ORDINARY_MEMBER
+data.contri_point=0 data.contri_total=0 data.can_sign=true data.status=LegionCrossServerConst.OFF_LINE
+table.insert(self._member_list,data)self._all_member_num=self._all_member_num+1 table.remove(self._apply_list,index)
+self._all_apply_num=self._all_apply_num-1 removeIndex=index self:updateRedState()self._member_num_change=true
+self._apply_num_change=true end return removeIndex end
+function removeApplyList(self,server_id,pid)local removeIndex=0 local index,info=self:getIndexByServerIdAndPid(self._apply_list,server_id,pid)
+if index and index>0 then local online=tonumber(info["status"]or 0)if LegionCrossServerConst.ON_LINE==online then
+self._apply_online_num=math.max(self._apply_online_num-1,0)end table.remove(self._apply_list,index)self._all_apply_num=self._all_apply_num-1
+removeIndex=index self._apply_num_change=true end self:updateRedState()return removeIndex end
+function clearApplyList(self)self._all_apply_num=0 self._apply_list={}self:updateRedState()end
+function getIndexByServerIdAndPid(self,data,server_id,pid)if pid~=nil and server_id~=nil and data then
+for k,v in pairs(data)do if v["pid"]~=nil and tostring(v["pid"])==tostring(pid)and v["server_id"]~=nil and
+(tonumber(v["server_id"])or tostring(v["server_id"]))==(tonumber(server_id)or tostring(server_id))then
+return k,v end end end end function addDataToList(self,list_data,data)local online_num=0 if list_data and data then
+local per_data={}for k,v in pairs(list_data)do per_data[k]=v end for k,v in pairs(data)do if not self:getIndexByServerIdAndPid(per_data,k)then
+list_data[#list_data+1]=v v.qid=k end local online=tonumber(v["status"]or 0)if LegionCrossServerConst.ON_LINE==online then
+online_num=online_num+1 end end end return online_num end
+function updateDataToList(self,list_data,data)local online_num=0 if list_data and data then local per_data={}
+for k,v in pairs(list_data)do per_data[k]=v end for k,new_mem_data in pairs(data)do local index,old_mem_data=self:getIndexByServerIdAndPid(per_data,new_mem_data["server_id"],new_mem_data["pid"])
+if index and old_mem_data then local old_online=tonumber(old_mem_data["status"]or 0)local new_online=tonumber(new_mem_data["status"]or 0)
+if old_online==LegionCrossServerConst.OFF_LINE and new_online==LegionCrossServerConst.ON_LINE then
+online_num=online_num+1 end local mypid=g.mainData_TM.userdata.pid local my_server_id=g.mainData_TM.userdata.server_id
+if new_mem_data["pid"]~=nil and mypid~=nil and tostring(new_mem_data["pid"])==tostring(mypid)and
+new_mem_data["server_id"]~=nil and my_server_id~=nil and(tonumber(new_mem_data["server_id"])or tostring(new_mem_data["server_id"]))==(tonumber(my_server_id)or tostring(my_server_id))then
+if g.mainData_TM.legionCrossServerData._member_info then g.mainData_TM.legionCrossServerData._member_info["member_type"]=new_mem_data.member_type
+end g.mainData_TM.legionCrossServerData:setGuildMemberType(new_mem_data.member_type)end list_data[index]=new_mem_data
+end end end return online_num end
+function resetLeader(self,server_id,pid)local index=self:getIndexByServerIdAndPid(self._member_list,server_id,pid)
+local noter={}if index and index>0 then self._member_list[index].member_type=LegionCrossServerConst.LEADER
+table.insert(noter,index)end local mypid=g.mainData_TM.userdata.pid local my_server_id=g.mainData_TM.userdata.server_id
+local myindex=self:getIndexByServerIdAndPid(self._member_list,my_server_id,mypid)if myindex and myindex>0 then
+self._member_list[myindex].member_type=LegionCrossServerConst.ORDINARY_MEMBER g.mainData_TM.legionCrossServerData:setGuildMemberType(LegionCrossServerConst.ORDINARY_MEMBER)
+table.insert(noter,myindex)end return noter end
+function appointMemberType(self,member_type,server_id,pid)local noter={}local index=self:getIndexByServerIdAndPid(self._member_list,server_id,pid)
+if index and index>0 then self._member_list[index].member_type=member_type table.insert(noter,index)end
+return noter end function updateRedState(self)local apply_state=self:checkHasApply()local state=apply_state
 sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_MEMBER_RED,{key=g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_MEMBER_RED,
-isShow=c})
-end
-function checkHasApply(a)
-if not g.mainData_TM.legionCrossServerData:getGuildID()then
-return
-end
-if a._all_apply_num then
-if a._all_apply_num>0 then
-local b=g.mainData_TM.legionCrossServerData:getGuildMemberType()
-local c=g.databaseManager_TM.clanCrossServerPrivilegeReader:canAddmember(b)
-if c then
-return true
-end
-end
-end
-end
-_BT(_M,"onRpNodeRootChange",2983)
-_B(_M,"creatRpNode",6180) end)
+isShow=state})end function checkHasApply(self)if not g.mainData_TM.legionCrossServerData:getGuildID()then
+return end if self._all_apply_num then if self._all_apply_num>0 then local mypost=g.mainData_TM.legionCrossServerData:getGuildMemberType()
+local canadd=g.databaseManager_TM.clanCrossServerPrivilegeReader:canAddmember(mypost)if canadd then
+return true end end end end function onRpNodeRootChange(self,isShow)sendNotification(g.menuConst_TM.NOTE_MAIN_MENU_SHOW_RED_POINT,
+{key=g.menuConst_TM.MAIN_MENU_LEGION_CROSS_SERVER,isShow=isShow})end
+function creatRpNode(self)self.rpNode_root=RpNode:new()self.rpNode_root:setRootChangeCallback(function(b)self:onRpNodeRootChange(b)end)
+self.rpNode_apply=RpNode:new()self.rpNode_apply:setLeafCheckCallback(function()return self:checkHasApply()end)
+self.rpNode_root:addChild(self.rpNode_apply)self.rpNode_root:getState()end
+end end,true)
 _R("game/game_TM/gamedata_TM/LegionCrossServerRenameData/LegionCrossServerRenameData",function(...) module(...,_SC"BindableData",_PS)
 RenameDto=require("game.game_TM.gamedata_TM.LegionCrossServerRenameData.dto.RenameDto")
 LegionCrossServerConst=require("game.game_TM.consts_TM.LegionCrossServerConst")
@@ -4889,17 +3843,14 @@ local d=tonumber(type(c)=="table"and c[TreasureConst.TREASURE_TYPE_FC])or 0
 return d>=b
 end
 _B(_M,"dispos",224) end)
-_R("game/game_TM/gamedata_TM/treasureData/TreasureMHTDto",function(...) module(...,seeall("game.game_TM.gamedata_TM.treasureData.TreasureBaseDto"),_PS)
-TreasureConst=_RT"treasure.const.TreasureConst"
-_B(_M,"ctor",950)
-function canRec(a)
-if a.isRec then
-return false
-end
-local b=a.dbData.taskGoal
-return g.mainData_TM.treasureData.taskData[TreasureConst.TREASURE_TYPE_MHT]>=b
-end
-_B(_M,"dispos",224) end)
+_R("game/game_TM/gamedata_TM/treasureData/TreasureMHTDto",function()return function(...)
+module(...,seeall("game.game_TM.gamedata_TM.treasureData.TreasureBaseDto"),package.seeall)TreasureConst=require("game.game_TM.modules_TM.treasure.const.TreasureConst")
+function ctor(self,...)super.ctor(self,...)end
+function canRec(self)if self.isRec then return false end local need_layer=tonumber(self.dbData and self.dbData.taskGoal)or 0
+local td=g.mainData_TM and g.mainData_TM.treasureData and g.mainData_TM.treasureData.taskData or nil
+local cur_layer=tonumber(type(td)=="table"and td[TreasureConst.TREASURE_TYPE_MHT])or 0 return cur_layer>=need_layer
+end function dispos(self)super.dispose(self)end
+end end,true)
 _R("game/gamedata/AchievementData",function(...) module(...,_SC"BindableData",_PS)
 TaskNote=_RC"TaskNote"
 AchievementDto=_RS"achievement.AchievementDto"
@@ -5717,184 +4668,61 @@ else
 return true
 end
 end end)
-_R("game/gamedata/ActBingoData",function(...) module(...,_SC"BindableData",_PS)
-_B(_M,"ctor",2)
-function methodName(a)return g.netConst.CS_BINGO_GET_INFO end
-function parseData(a,b)
-if type(b)~="table"or not a:getDbData()then return end
-a:push2FixedTimeRefreshData()
-g.util.dump(b,"CS_BINGO_GET_INFO==========")
-a.star1_num=b.star1_num
-a.star2_num=b.star2_num
-a.gridLight=b.grid_light
-a.gridReward=b.grid_reward
-a.taskReward=b.task_reward
-a.task=b.task
-a.bingoList=a:_buildBingoList()
-a.taskList=a:_buildTaskList()
-a.bingoRewardList=a:_buildBingoRewardList()
-a.wheelReward=a:_buildWheelReward()
-sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_BINGO,isShow=g.mainData.actBingoData:getRedPoint(),isAct=true})
-end
-function getWheelReward(a)return a.wheelReward end
-function getTask(a)return a.task end
-function setTask(a,b)a.task=b end
-function addBingoTask(a)local b=a.task["1"]or 0 a.task["1"]=b+1 end
-function getGridLight(a)return a.gridLight end
-function setBingoState(a,b)a.gridLight[tostring(b)]=1 end
-function getBingoState(a,b)
-if a.gridLight[tostring(b)]then
-return 3
-end
-local c,d=a:changeId(b)
-local e=a.bingoList[c][d].reward
-local f=a.star1_num
-if e[1]==g.priceTypeConst.BINGO_DOUBLESTAR then
-f=a.star2_num
-end
-if f>=e[3]then
-return 1
-end
-return 2
-end
-function changeId(a,b)
-local c=math.ceil(b/4)
-local d=math.floor((b-1)%4)+1
-return c,d
-end
-function getBingoList(a)return a.bingoList end
-function getBingoListByType(a,b)
-local c={}
-for d=1,4 do
-for e=1,4 do
-if a.bingoList[d][e].reward[1]==b then
-c[#c+1]=a.bingoList[d][e]
-end
-end
-end
-return c
-end
-function _buildBingoList(a)
-local b={}
-local c=a:getData().cost
-for d=1,4 do
-b[d]={}
-for e=1,4 do
-local f=(d-1)*4+e
-local g={}
-g.reward=c[f]
-g.id=f
-b[d][e]=g
-end
-end
-return b
-end
-function _buildTaskList(a)
-local b={}
-local c=g.databaseManager.actBingoTaskRD:getAllIds()
-for d,e in ipairs(c)do
-local f={}
-f.db=g.databaseManager.actBingoTaskRD:getRowById(e)
-b[#b+1]=f
-end
-return b
-end
-function getLocalDbData(a)
-table.sort(a.taskList,function(b,c)
-if a:getTaskState(b.db.id)~=a:getTaskState(c.db.id)then
-return a:getTaskState(b.db.id)<a:getTaskState(c.db.id)
-end
-return b.db.id<c.db.id
-end)
-return a.taskList
-end
-function setVaTask(a,b)a.taskReward[tostring(b)]=1 end
-function getTaskState(a,b)
-if a.taskReward[tostring(b)]then
-return 3
-end
-local c=g.databaseManager.actBingoTaskRD:getRowById(b)
-local d=a.task[tostring(b)]or 0
-if d>=c.num then
-return 1
-end
-return 2
-end
-function setBingoReward(a,b)a.gridReward[tostring(b)]=1 end
-function getBingoRewardState(a,b)
-if a.gridReward[tostring(b)]then
-return 3
-end
-local c={}
-local d=true
-local e=1
-for f=1,4 do
-if b>4 then
-e=a.bingoList[f][b-4].id
-else
-e=a.bingoList[b][f].id
-end
-if a:getBingoState(e)~=3 then
-d=false
-end
-end
-if d then
-return 1
-end
-return 2
-end
-function getBingoReward(a)return a.bingoRewardList end
-function _buildBingoRewardList(a)
-local b={}
-local c={"s_%d","l_%d"}
-local d=a:getData()
-for e=1,2 do
-for f=1,4 do
-b[#b+1]=d[string.format(c[e],f)]
-end
-end
-return b
-end
-function getStarNum(a)return a.star1_num end
-function getDoubleStarNum(a)return a.star2_num end
-function addStarNum(a,b)a.star1_num=a.star1_num+b end
-function addDoubleStarNum(a,b)a.star2_num=a.star2_num+b end
-function _buildWheelReward(a)
-local b={}
-local c=a:getData()
-for d=1,10 do
-b[#b+1]=c[string.format("reward%d",d)]
-end
-return b
-end
-function fixedTimeRefreshData(a)
-for b,c in ipairs(a.taskList)do
-if c.db.refresh and c.db.refresh==1 then
-a.task[tostring(c.db.id)]=0
-end
-end
-a:resetState()
-sendNotification(g.noteConst.NOTE_BINGO_REFRESH)
-end
-_B(_M,"isFunctionOpen",540,"isOpen",4513,"getDbData",1338)
-function getActivityName(a)return g.festivalConst.ACTIVITY_BINGO end
-_B(_M,"getData",2272)
-function getRedPoint(a)
-if not a:isOpen(true)then
-return false
-end
-for b,c in ipairs(a.taskList)do
-if a:getTaskState(c.db.id)==1 then
-return true
-end
-end
-for d,e in ipairs(a.bingoRewardList)do
-if a:getBingoRewardState(d)==1 then
-return true
-end
-end
-return false
-end end)
+_R("game/gamedata/ActBingoData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)
+function ctor(self)super.ctor(self)self.taskList={}self.bingoRewardList={}end
+function methodName(self)return g.netConst.CS_BINGO_GET_INFO end
+function parseData(self,data)if type(data)~="table"or not self:getDbData()then return end self:push2FixedTimeRefreshData()
+g.util.dump(data,"CS_BINGO_GET_INFO==========")self.star1_num=data.star1_num self.star2_num=data.star2_num
+self.gridLight=data.grid_light self.gridReward=data.grid_reward self.taskReward=data.task_reward self.task=data.task
+self.bingoList=self:_buildBingoList()self.taskList=self:_buildTaskList()self.bingoRewardList=self:_buildBingoRewardList()
+self.wheelReward=self:_buildWheelReward()sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_BINGO,isShow=g.mainData.actBingoData:getRedPoint(),isAct=true})
+end function getWheelReward(self)return self.wheelReward end
+function getTask(self)return self.task end
+function setTask(self,task)self.task=task end
+function addBingoTask(self)local num=self.task["1"]or 0 self.task["1"]=num+1 end
+function getGridLight(self)return self.gridLight end
+function setBingoState(self,id)self.gridLight[tostring(id)]=1 end
+function getBingoState(self,id)if self.gridLight[tostring(id)]then return 3 end local i,j=self:changeId(id)
+local cellData=self.bingoList[i][j].reward local num=self.star1_num if cellData[1]==g.priceTypeConst.BINGO_DOUBLESTAR then
+num=self.star2_num end if num>=cellData[3]then return 1 end return 2 end
+function changeId(self,id)local x=math.ceil(id/4)local y=math.floor((id-1)%4)+1 return x,y end
+function getBingoList(self)return self.bingoList end
+function getBingoListByType(self,priceType)local bingoTypeList={}for i=1,4 do for j=1,4 do if self.bingoList[i][j].reward[1]==priceType then
+bingoTypeList[#bingoTypeList+1]=self.bingoList[i][j]end end end return bingoTypeList end
+function _buildBingoList(self)local bingoList={}local bingoDB=self:getData().cost for i=1,4 do bingoList[i]={}
+for j=1,4 do local index=(i-1)*4+j local tmp={}tmp.reward=bingoDB[index]tmp.id=index bingoList[i][j]=tmp
+end end return bingoList end function _buildTaskList(self)local taskList={}local ids=g.databaseManager.actBingoTaskRD:getAllIds()
+for index,id in ipairs(ids)do local tmp={}tmp.db=g.databaseManager.actBingoTaskRD:getRowById(id)taskList[#taskList+1]=tmp
+end return taskList end function getLocalDbData(self)table.sort(self.taskList,function(a,b)if self:getTaskState(a.db.id)~=self:getTaskState(b.db.id)then
+return self:getTaskState(a.db.id)<self:getTaskState(b.db.id)end return a.db.id<b.db.id end)return self.taskList
+end function setVaTask(self,id)self.taskReward[tostring(id)]=1 end
+function getTaskState(self,id)if self.taskReward[tostring(id)]then return 3 end local db=g.databaseManager.actBingoTaskRD:getRowById(id)
+local haveNum=self.task[tostring(id)]or 0 if haveNum>=db.num then return 1 end return 2 end
+function setBingoReward(self,id)self.gridReward[tostring(id)]=1 end
+function getBingoRewardState(self,id)if self.gridReward[tostring(id)]then return 3 end local bingo={}
+local flag=true local b_id=1 for i=1,4 do if id>4 then b_id=self.bingoList[i][id-4].id else b_id=self.bingoList[id][i].id
+end if self:getBingoState(b_id)~=3 then flag=false end end if flag then return 1 end return 2 end
+function getBingoReward(self)return self.bingoRewardList end
+function _buildBingoRewardList(self)local rewardList={}local strList={"s_%d","l_%d"}local bingoDB=self:getData()
+for i=1,2 do for j=1,4 do rewardList[#rewardList+1]=bingoDB[string.format(strList[i],j)]end end return rewardList
+end function getStarNum(self)return self.star1_num end
+function getDoubleStarNum(self)return self.star2_num end
+function addStarNum(self,num)self.star1_num=self.star1_num+num end
+function addDoubleStarNum(self,num)self.star2_num=self.star2_num+num end
+function _buildWheelReward(self)local wheelList={}local bingoDB=self:getData()for i=1,10 do wheelList[#wheelList+1]=bingoDB[string.format("reward%d",i)]
+end return wheelList end function fixedTimeRefreshData(self)for i,v in ipairs(self.taskList)do if v.db.refresh and v.db.refresh==1 then
+self.task[tostring(v.db.id)]=0 end end self:resetState()sendNotification(g.noteConst.NOTE_BINGO_REFRESH)
+end function isFunctionOpen(self)return self:isOpen(true)end
+function isOpen(self,isShow)if not g.festivalManager:isOpen(self:getActivityName())then if not isShow then
+g.alertSuspend:showAlert(lang("translate_2934"))end return false end return true end
+function getDbData(self)return g.festivalManager:getDb(self:getActivityName())end
+function getActivityName(self)return g.festivalConst.ACTIVITY_BINGO end
+function getData(self)local db=self:getDbData()return db and db:getRowById(1)or nil end
+function getRedPoint(self)if not self:isOpen(true)then return false end for i,v in ipairs(self.taskList or{})do
+if self:getTaskState(v.db.id)==1 then return true end end for i,v in ipairs(self.bingoRewardList or{})do
+if self:getBingoRewardState(i)==1 then return true end end return false end
+end end,true)
 _R("game/gamedata/ActChickenData",function(...) module(...,_SC"BindableData",_PS)
 function toString(a)return"ActChickenData"end
 function methodName(a)return g.netConst.CS_ACTIVITY_EATCHICKEN_GETINFO end
@@ -6837,99 +5665,43 @@ return false
 end
 return false
 end end)
-_R("game/gamedata/ActEightYearsData",function(...) module(...,_SC"BindableData",_PS)
-ActEightYearsBaseData=_RM"activity.actEightYears.actEightYearsInfo.ActEightYearsBaseData"
-ActEightYearsLuckEggData=_RM"activity.actEightYears.actEightYearsInfo.ActEightYearsLuckEggData"
-ActEightYearsShopData=_RM"activity.actEightYears.actEightYearsInfo.ActEightYearsShopData"
-ActEightYearsTurnTableData=_RM"activity.actEightYears.actEightYearsInfo.ActEightYearsTurnTableData"
-function ctor(a)
-a.baseData=nil
-a.luckEggData=nil
-a.shopData=nil
-a.turnTableData=nil
-end
-function methodName(a)return g.netConst.CS_ACT8YEARS_GETINFO end
-function toString(a)return"actEightYearsData"end
-function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_239}end
-function parseData(a,b)
-a:push2FixedTimeRefreshData()
-g.util.dump(b,"ActEightYearsData==========")
-if type(b)~="table"then return end
-a.act_day=b.act_day or 2
-a:_parseBaseData(b.sign,b.edict,b.gift_info,b.task_info,b.dinner)
-a:_parseBuildLuckEggData(b.lucky)
-a:_parseBuildTurnTableData(b.wheel)
-a:_parseShopData(b.year,b.lucky_reward)
-a:updataRedPoint()
-if not a.isInitPush then
-a:regPush()
-end
-end
-function regPush(a)
-local b=function(b)
-if b.lucky_ticket then
-a.luckEggData:addTicket(tonumber(b.lucky_ticket))
-end
-if b.wheel_ticket then
-a.turnTableData:addWheelTicket(tonumber(b.wheel_ticket))
-end
-a:updataRedPoint()
-end
-g.network:ins():regPushCallback(g.netConst.SC_ACT8YEARS_TICKET_REFRESH,b)
-a.isInitPush=true
-end
-function _parseBuildTurnTableData(a,b)
-if a.turnTableData==nil then
-a.turnTableData=ActEightYearsTurnTableData:new()
-end
-a.turnTableData:parseData(b or{})
-end
-function _parseBuildLuckEggData(a,b)
-if a.luckEggData==nil then
-a.luckEggData=ActEightYearsLuckEggData:new()
-end
-a.luckEggData:parseData(b or{})
-end
-function _parseBaseData(a,b,c,d,e,f)
-if a.baseData==nil then
-a.baseData=ActEightYearsBaseData:new()
-end
-a.baseData:parseData({sign=b,edict=c,gift_info=d,task_info=e,dinner=f})
-end
-function _parseShopData(a,b,c)
-if a.shopData==nil then
-a.shopData=ActEightYearsShopData:new()
-end
-a.shopData:parseData({year=b,lucky_reward=c})
-end
-function fixedTimeRefreshData(a)end
-_B(_M,"isFunctionOpen",540)
-function isOpen(a,b)
-if not g.festivalManager:isOpen(a:getActivityName())or g.SDKUtil.getAppleReviewState()then
-if not b then
-g.alertSuspend:showAlert(lang("translate_2934"))
-end
-return false
-end
-local c=g.databaseManager.openSwitchReader:getInfoById(g.openSwitchConst.NODE_239).require_lv
-if g.mainData.userdata.level<c then
-return false
-end
-return true
-end
-_B(_M,"getDbData",1338)
-function getActivityName(a)return g.festivalConst.ACTIVITY_8YEARS end
-function getData(a)return a:getDbData():getRowById(1)end
-function getCurActDay(a)return a.act_day end
-function fixedTimeRefreshData(a)
-if a.act_day<a:getData().open_day then
-a.act_day=a.act_day+1
-end
-a.baseData:fixedTimeRefreshData()
-sendNotification(g.noteConst.NOTE_EIGHT_YERAS_ZERO_REFRESH)
-a:updataRedPoint()
-end
-function updataRedPoint(a)g.actEightYearsRedManager:updateRedPoint()end end)
+_R("game/gamedata/ActEightYearsData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)ActEightYearsBaseData=require("game.modules.activity.actEightYears.actEightYearsInfo.ActEightYearsBaseData")
+ActEightYearsLuckEggData=require("game.modules.activity.actEightYears.actEightYearsInfo.ActEightYearsLuckEggData")
+ActEightYearsShopData=require("game.modules.activity.actEightYears.actEightYearsInfo.ActEightYearsShopData")
+ActEightYearsTurnTableData=require("game.modules.activity.actEightYears.actEightYearsInfo.ActEightYearsTurnTableData")
+function ctor(self)self.baseData=nil self.luckEggData=nil self.shopData=nil self.turnTableData=nil end
+function methodName(self)return g.netConst.CS_ACT8YEARS_GETINFO end
+function toString(self)return"actEightYearsData"end
+function getOpenSwitchEnums(self)return{g.openSwitchConst.NODE_239}end
+function parseData(self,data)self:push2FixedTimeRefreshData()g.util.dump(data,"ActEightYearsData==========")
+if type(data)~="table"then return end self.act_day=data.act_day or 2 self:_parseBaseData(data.sign,data.edict,data.gift_info,data.task_info,data.dinner)
+self:_parseBuildLuckEggData(data.lucky)self:_parseBuildTurnTableData(data.wheel)self:_parseShopData(data.year,data.lucky_reward)
+self:updataRedPoint()if not self.isInitPush then self:regPush()end end
+function regPush(self)local fun=function(ret)if ret.lucky_ticket then self.luckEggData:addTicket(tonumber(ret.lucky_ticket))
+end if ret.wheel_ticket then self.turnTableData:addWheelTicket(tonumber(ret.wheel_ticket))end self:updataRedPoint()
+end g.network:ins():regPushCallback(g.netConst.SC_ACT8YEARS_TICKET_REFRESH,fun)self.isInitPush=true end
+function _parseBuildTurnTableData(self,data)if self.turnTableData==nil then self.turnTableData=ActEightYearsTurnTableData:new()
+end self.turnTableData:parseData(data or{})end
+function _parseBuildLuckEggData(self,data)if self.luckEggData==nil then self.luckEggData=ActEightYearsLuckEggData:new()
+end self.luckEggData:parseData(data or{})end
+function _parseBaseData(self,signData,passData,giftData,taskData,dinnerData)if self.baseData==nil then
+self.baseData=ActEightYearsBaseData:new()end self.baseData:parseData({sign=signData,edict=passData,gift_info=giftData,task_info=taskData,dinner=dinnerData})
+end function _parseShopData(self,exchangeShopData,luckGiftData)if self.shopData==nil then self.shopData=ActEightYearsShopData:new()
+end self.shopData:parseData({year=exchangeShopData,lucky_reward=luckGiftData})end
+function fixedTimeRefreshData(self)end
+function isFunctionOpen(self)return self:isOpen(true)end
+function isOpen(self,isShow)if not g.festivalManager:isOpen(self:getActivityName())or g.SDKUtil.getAppleReviewState()then
+if not isShow then g.alertSuspend:showAlert(lang("translate_2934"))end return false end local require_lv=g.databaseManager.openSwitchReader:getInfoById(g.openSwitchConst.NODE_239).require_lv
+if g.mainData.userdata.level<require_lv then return false end return true end
+function getDbData(self)return g.festivalManager:getDb(self:getActivityName())end
+function getActivityName(self)return g.festivalConst.ACTIVITY_8YEARS end
+function getData(self)return self:getDbData():getRowById(1)end
+function getCurActDay(self)return self.act_day end
+function fixedTimeRefreshData(self)local row=self:getData()if self.act_day and row and row.open_day and self.act_day<row.open_day then
+self.act_day=self.act_day+1 end self.baseData:fixedTimeRefreshData()sendNotification(g.noteConst.NOTE_EIGHT_YERAS_ZERO_REFRESH)
+self:updataRedPoint()end function updataRedPoint(self)g.actEightYearsRedManager:updateRedPoint()end
+end end,true)
 _R("game/gamedata/ActFirstGiftData",function(...) module(...,_SC"BindableData",_PS)
 function ctor(a)
 a._gold_recharge=0

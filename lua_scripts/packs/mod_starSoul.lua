@@ -648,178 +648,52 @@ function getPointNum(a)return 14 end end)
 _R("game/modules/starSoul/component/StarSoulCell5",function(...) module(...,_SM"starSoul.component.StarSoulCell1",_PS)
 function getJsonName(a)return"UI_starSoul_page5"end
 function getPointNum(a)return 4 end end)
-_R("game/modules/starSoul/component/StarSoulLevelUpPanel",function(...) module(...,_SU"BasePanel",_PS)
-UIEffectUtil=_RU"UIEffectUtil"
-StarSoulProxy=_RM"starSoul.StarSoulProxy"
-StarSoulPointIcon=require("scripts.game.modules.starSoul.component.StarSoulPointIcon")
-ArmSucessEffectUtil=_RM"arm.ArmSucessEffectUtil"
-function dispose(a)
-a:removeNoter()
-a._proxy=nil
-super.dispose(a)
-end
-function ctor(a,b,c)
-super.ctor(a)
-if type(c)=="table"then
-a._info=c
-a._id=a._info["dbItem"]["id"]
-else
-a._id=c
-end
-a._proxy=StarSoulProxy:ins()
-a:dataReady()
-end
-function dataReady(a)
-a:addNoter()
-a:initLayout()
-a:setOutSideClose(true)
-a:updateLayout()
-end
-function addNoter(a)regNotification(g.noteConst.NOTE_STAR_SKILL_ACTIVATE_CLOSE,a.close,a)end
-function removeNoter(a)
-if hasNotification(g.noteConst.NOTE_STAR_SKILL_ACTIVATE_CLOSE,a)then
-removeNotification(g.noteConst.NOTE_STAR_SKILL_ACTIVATE_CLOSE,a)
-end
-end
-function initLayout(a)
-a._panel=g.baseJsonUI:new("UI_starSoul_attr")
-a:addWidget(a._panel)
-a._panel:addTouchBeginSoundMap(a:createTabSound())
-a._panel:addEvent(a:createTabEvent())
-a._lb_name=a._panel:getUIByName("Label_skillName")
-g.util.addLabelStroke(a._lb_name,ccc3(0,0,0))
-a._lb_des=a._panel:getUIByName("Label_state")
-g.util.addLabelStroke(a._lb_des,ccc3(0,0,0))
-a._btn_level=a._panel:getUIByName("Button_levelUp")
-a._btn_level:enableTitleStroke(ccc3(0x82,0x3d,0x0f),2,true)
-a._img_cost_1=a._panel:getUIByName("Image_copper")
-a._lb_cost_1=a._panel:getUIByName("Label_copper")
-a._img_cost_2=a._panel:getUIByName("Image_starSoul")
-a._lb_cost_2=a._panel:getUIByName("Label_starSoul")
-a._lb_open=a._panel:getUIByName("Label_openCondition")
-a._lb_open:setText(" ")
-a._panel_icon=a._panel:getUIByName("Panel_skill_icon")
-local b=a._panel:getUIByName("Label_levelUp")
-g.util.addLabelStroke(b,ccc3(0,0,0))
-a.lb_nextAttr_num=a._panel:getUIByName("Label_nextAttr_num")
-a._effect_util=ArmSucessEffectUtil:new()
-a._effect_util:regPanel(a._panel)
-end
-function updateLayout(a)
-local b=a._id
-local c=g.databaseManager.starSoulInfoReader:getRowById(b)
-a._lb_name:setText(c["attr_name"])
-a._lb_des:setText(c["attr_des"])
-a.lb_nextAttr_num:setText(string.format(lang("ui_2293"),c["level_next"]))
-local d={a._img_cost_1,a._img_cost_2}
-local e={a._lb_cost_1,a._lb_cost_2}
-local f=a._proxy:getUpgradeCost(b,a._info["level"])
-if f then
-for h,i in pairs(f)do
-local j=d[h]
-local k=e[h]
-if j and k then
-if i[1]==g.priceTypeConst.ITEM then
-local l=g.databaseManager.smallIconReader:getRowById(i[2])
-local m=string.format("%s%s.png",g.resPathConst.GameImage,l.path)
-j:loadTexture(l)
-else
-j:loadTexture(g.priceIconFactory:getPriceIconPath(i[1]))
-end
-k:setText(i[3])
-end
-j:setVisible(true)
-k:setVisible(true)
-end
-else
-for n,o in pairs(d)do
-o:setVisible(false)
-e[n]:setVisible(false)
-end
-end
-if a._icon then
-a._icon:dispose()
-a._icon:removeFromParentAndCleanup(true)
-end
-a._icon=StarSoulPointIcon:new()
-if a._info then
-a._icon:setInfo(a._info)
-else
-a._icon:setId(b)
-end
-a._panel_icon:addChild(a._icon)
-if a._info["status"]==1 then
-a._lb_open:setVisible(false)
-if a._info["level"]>c["level_max"]then
-a._btn_level:setVisible(false)
-elseif a._info["level"]==c["level_max"]then
-a._btn_level:setVisible(false)
-a._lb_open:setVisible(true)
-a._lb_open:setText(lang("translate_1242"))
-else
-a._btn_level:setVisible(true)
-end
-else
-a._btn_level:setVisible(false)
-a._lb_open:setVisible(true)
-local p=a._proxy:getUnlockDes(b,true)
-a._lb_open:setText(p)
-end
-end
-function checkCanUp(a,b)
-if not b then
-return
-end
-local c=b["dbItem"]["id"]
-if b["status"]~=1 then
-g.alertSuspend:showAlert(lang("translate_1169"))
-return
-end
-local d=b["level"]or 0
-local e=b["dbItem"]["level_max"]
-if d>=e then
-g.alertSuspend:showAlert(lang("translate_1170"))
-return
-end
-local f=a._proxy:getUpgradeCost(c,b["level"])
-for h,i in pairs(f)do
-if i[1]==g.priceTypeConst.ITEM then
-local j=i[2]
-local k=g.mainData.bagData:getNumByTempId(j)
-if i[3]>k then
-g.alertSuspend:showAlert(lang("translate_1171"))
-return
-end
-else
-if not g.spendManager:checkIsEnoughByInfo(i[1],i[3],true)then
-return
-end
-end
-end
-return true
-end
-function levelUpHandler(a)
-local b=function()
-local b=a._id
-local c=g.databaseManager.starSoulInfoReader:getRowById(b)
-g.tipsManager:showTextTips(string.format("%s",c.attr_des),nil,nil,nil,nil,24)
-a:updateLayout()
-end
-if a:checkCanUp(a._info)then
-a._proxy:upgrade(a._info,b)
-end
-end
-function createTabEvent(a)
-local b={}
-b["Button_levelUp"]=function()a:levelUpHandler()end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Button_levelUp"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-return b
-end
-function getName(a)return g.panelNameConst.starSoulLevelUpPanel end end)
+_R("game/modules/starSoul/component/StarSoulLevelUpPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)UIEffectUtil=require("ui.UIEffectUtil")StarSoulProxy=require("game.modules.starSoul.StarSoulProxy")
+StarSoulPointIcon=require("scripts.game.modules.starSoul.component.StarSoulPointIcon")ArmSucessEffectUtil=require("game.modules.arm.ArmSucessEffectUtil")
+function dispose(self)self:removeNoter()self._proxy=nil super.dispose(self)end
+function ctor(self,options,args)super.ctor(self)if type(args)=="table"then self._info=args self._id=self._info["dbItem"]["id"]
+else self._id=args end self._proxy=StarSoulProxy:ins()self:dataReady()end
+function dataReady(self)self:addNoter()self:initLayout()self:setOutSideClose(true)self:updateLayout()end
+function addNoter(self)regNotification(g.noteConst.NOTE_STAR_SKILL_ACTIVATE_CLOSE,self.close,self)end
+function removeNoter(self)if hasNotification(g.noteConst.NOTE_STAR_SKILL_ACTIVATE_CLOSE,self)then
+removeNotification(g.noteConst.NOTE_STAR_SKILL_ACTIVATE_CLOSE,self)end end
+function initLayout(self)self._panel=g.baseJsonUI:new("UI_starSoul_attr")self:addWidget(self._panel)self._panel:addTouchBeginSoundMap(self:createTabSound())
+self._panel:addEvent(self:createTabEvent())self._lb_name=self._panel:getUIByName("Label_skillName")g.util.addLabelStroke(self._lb_name,ccc3(0,0,0))
+self._lb_des=self._panel:getUIByName("Label_state")g.util.addLabelStroke(self._lb_des,ccc3(0,0,0))self._btn_level=self._panel:getUIByName("Button_levelUp")
+self._btn_level:enableTitleStroke(ccc3(0x82,0x3d,0x0f),2,true)self._img_cost_1=self._panel:getUIByName("Image_copper")
+self._lb_cost_1=self._panel:getUIByName("Label_copper")self._img_cost_2=self._panel:getUIByName("Image_starSoul")
+self._lb_cost_2=self._panel:getUIByName("Label_starSoul")self._lb_open=self._panel:getUIByName("Label_openCondition")
+self._lb_open:setText(" ")self._panel_icon=self._panel:getUIByName("Panel_skill_icon")local lb_level=self._panel:getUIByName("Label_levelUp")
+g.util.addLabelStroke(lb_level,ccc3(0,0,0))self.lb_nextAttr_num=self._panel:getUIByName("Label_nextAttr_num")
+self._effect_util=ArmSucessEffectUtil:new()self._effect_util:regPanel(self._panel)end
+function updateLayout(self)local id=self._id local db_reader=g.databaseManager.starSoulInfoReader:getRowById(id)
+self._lb_name:setText(db_reader["attr_name"])self._lb_des:setText(db_reader["attr_des"])self.lb_nextAttr_num:setText(string.format(lang("ui_2293"),db_reader["level_next"]))
+local img_array={self._img_cost_1,self._img_cost_2}local lb_array={self._lb_cost_1,self._lb_cost_2}local cost=self._proxy:getUpgradeCost(id,self._info["level"])
+if cost then for index,info in pairs(cost)do local img=img_array[index]local lb_cost=lb_array[index]if img and lb_cost then
+if info[1]==g.priceTypeConst.ITEM then local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(info[2])
+if type(path)=="string"and path~=""then img:loadTexture(path)end else img:loadTexture(g.priceIconFactory:getPriceIconPath(info[1]))
+end lb_cost:setText(info[3])end img:setVisible(true)lb_cost:setVisible(true)end else for index,img in pairs(img_array)do
+img:setVisible(false)lb_array[index]:setVisible(false)end end if self._icon then self._icon:dispose()self._icon:removeFromParentAndCleanup(true)
+end self._icon=StarSoulPointIcon:new()if self._info then self._icon:setInfo(self._info)else self._icon:setId(id)
+end self._panel_icon:addChild(self._icon)if self._info["status"]==1 then self._lb_open:setVisible(false)
+if self._info["level"]>db_reader["level_max"]then self._btn_level:setVisible(false)elseif self._info["level"]==db_reader["level_max"]then
+self._btn_level:setVisible(false)self._lb_open:setVisible(true)self._lb_open:setText(lang("translate_1242"))
+else self._btn_level:setVisible(true)end else self._btn_level:setVisible(false)self._lb_open:setVisible(true)
+local des=self._proxy:getUnlockDes(id,true)self._lb_open:setText(des)end end
+function checkCanUp(self,info)if not info then return end local id=info["dbItem"]["id"]if info["status"]~=1 then
+g.alertSuspend:showAlert(lang("translate_1169"))return end local level=info["level"]or 0 local max_level=info["dbItem"]["level_max"]
+if level>=max_level then g.alertSuspend:showAlert(lang("translate_1170"))return end local cost=self._proxy:getUpgradeCost(id,info["level"])
+for _,cur_cost in pairs(cost)do if cur_cost[1]==g.priceTypeConst.ITEM then local item_id=cur_cost[2]local num=g.mainData.bagData:getNumByTempId(item_id)
+if cur_cost[3]>num then g.alertSuspend:showAlert(lang("translate_1171"))return end else if not g.spendManager:checkIsEnoughByInfo(cur_cost[1],cur_cost[3],true)then
+return end end end return true end
+function levelUpHandler(self)local callback=function()local id=self._id local db_reader=g.databaseManager.starSoulInfoReader:getRowById(id)
+g.tipsManager:showTextTips(string.format("%s",db_reader.attr_des),nil,nil,nil,nil,24)self:updateLayout()
+end if self:checkCanUp(self._info)then self._proxy:upgrade(self._info,callback)end end
+function createTabEvent(self)local t={}t["Button_levelUp"]=function()self:levelUpHandler()end return t
+end function createTabSound(self)local t={}t["Button_levelUp"]=g.soundConst.SOUND_UI_NORMAL_CLICK return t
+end function getName(self)return g.panelNameConst.starSoulLevelUpPanel end
+end end,true)
 _R("game/modules/starSoul/component/StarSoulPageCell",function(...) module(...,_SU"BaseListViewCell",_PS)
 StarSoulProxy=_RM"starSoul.StarSoulProxy"
 StarSoulSkillIcon=_RM"starSoul.component.StarSoulSkillIcon"

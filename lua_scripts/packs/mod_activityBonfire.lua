@@ -153,49 +153,24 @@ b["Button_box"]=g.soundConst.SOUND_UI_NORMAL_CLICK
 return b
 end
 _B(_M,"createInstance",199) end)
-_R("game/modules/activityBonfire/ActivityBonfireDrumPanel",function(...) module(...,_SU"BasePanel",_PS)UIEffectUtil=_RU"UIEffectUtil"
-function ctor(a,b,c)
-super.ctor(a)
-a.index=1
-a.dbdata=g.festivalManager:getDb(g.festivalConst.ACTIVITY_4YEAR_BONFIRE):getRowById(1)
-a.num=c.num
-a.closeCb=c.closeCb
-a:initLayout()
-a:animation()
-a:setBlackBg()
-end
-function initLayout(a)
-a.panel=g.baseJsonUI:new("UI_activity_4year_bonfire_process")
-a:addWidget(a.panel)
-a.panel_playDrum=a.panel:getUIByName("Panel_playDrum")
-a.panel_playDrum_num=a.panel:getUIByName("Panel_playDrum_num")
-a.bonfireNumber=g.baseNumberImage:new(g.numberImageConst.BONFIRE)
-a.bonfireNumber:setPosition(ccp(-40,-60))
-a.panel_playDrum_num:addChild(a.bonfireNumber)
-a.armature=UIEffectUtil:playArmature("jierigouhuoTX_jigu","jierigouhuoTX_jigu",ccp(0,0),1,a.panel_playDrum,nil)
-AudioEngine.playEffectByID(560)
-end
-function animation(a)
-a._timerId=g.timerManager:addTimer(0.03,a._onTimerHandler,a._onTimerComplete,25,a,a)
-end
-function _onTimerHandler(a)
-if#a.dbdata["roll_number"]<a.index then
-a.index=0
-end
-a.bonfireNumber:setText(a.dbdata["roll_number"][a.index])
-a.index=a.index+1
-end
-function _onTimerComplete(a)
-a.bonfireNumber:setText(a.num)
-local b=a.armature:getAnimation()
-b:play("jierigouhuoTX_jigu_2")
-g.uiEffectUtil:delayDoCallback(a.panel,60,function()
-a:close()
-if a.closeCb then a.closeCb(a.num)end end)
-end
-_B(_M,"_clearTimer",3075)
-function getName(a)return g.panelNameConst.activityBonfireDrumPanel end
-function dispose(a)a:_clearTimer()super.dispose(a)end end)
+_R("game/modules/activityBonfire/ActivityBonfireDrumPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)UIEffectUtil=require("ui.UIEffectUtil")
+function ctor(self,options,args)super.ctor(self)self.index=1 self.dbdata=g.festivalManager:getDb(g.festivalConst.ACTIVITY_4YEAR_BONFIRE):getRowById(1)
+self.num=args.num self.closeCb=args.closeCb self:initLayout()self:animation()self:setBlackBg()end
+function initLayout(self)self.panel=g.baseJsonUI:new("UI_activity_4year_bonfire_process")self:addWidget(self.panel)
+self.panel_playDrum=self.panel:getUIByName("Panel_playDrum")self.panel_playDrum_num=self.panel:getUIByName("Panel_playDrum_num")
+self.bonfireNumber=g.baseNumberImage:new(g.numberImageConst.BONFIRE)self.bonfireNumber:setPosition(ccp(-40,-60))
+self.panel_playDrum_num:addChild(self.bonfireNumber)self.armature=UIEffectUtil:playArmature("jierigouhuoTX_jigu","jierigouhuoTX_jigu",ccp(0,0),1,self.panel_playDrum,nil)
+AudioEngine.playEffectByID(560)end
+function animation(self)self._timerId=g.timerManager:addTimer(0.03,self._onTimerHandler,self._onTimerComplete,25,self,self)
+end function _onTimerHandler(self)if#self.dbdata["roll_number"]<self.index then self.index=0 end self.bonfireNumber:setText(self.dbdata["roll_number"][self.index])
+self.index=self.index+1 end function _onTimerComplete(self)self.bonfireNumber:setText(self.num)local temp=self.armature:getAnimation()
+temp:play("jierigouhuoTX_jigu_2")g.uiEffectUtil:delayDoCallback(self.panel,60,function()local closeCb=self.closeCb
+local num=self.num self:close()if closeCb then closeCb(num)end end)end
+function _clearTimer(self)if self._timerId~=-1 then g.timerManager:removeTimer(self._timerId)end self._timerId=-1
+end function getName(self)return g.panelNameConst.activityBonfireDrumPanel end
+function dispose(self)self:_clearTimer()super.dispose(self)end
+end end,true)
 _R("game/modules/activityBonfire/ActivityBonfireHero",function(...) module(...,_SU"BaseUI",_PS)
 function ctor(a)
 a.m_checkRect=CCRect(50,0,1360,720)

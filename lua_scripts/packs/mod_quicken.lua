@@ -1,107 +1,46 @@
 local _P=require("packs.init") local _R=_P.r local _B=_P.b local _PS=package.seeall local _SU=_P.su
-_R("game/modules/quicken/QuickWindow",function(...) module(...,seeall("lib.Class"),_PS)WINSIZE=CCDirector:sharedDirector():getWinSize()
-function createWindow(a)
-local b=g.resPathConst.PublicSource.."bg/public_bg_quickenwindow_bg.png"
-a.new_more_icon=CCSprite:create(b)
-g.layerManager.touchEffectLayer.quicken=a.new_more_icon
-a.new_more_icon:setAnchorPoint(CCPoint(0.5,0.5))
-a.new_more_icon:setVisible(false)
-a.new_more_icon:setOpacity(255*0.8)
-a.new_more_icon:setPosition(ccp(g.config.designSize.width*.5-100,WINSIZE.height))
-local c=g.resPathConst.GameImage.."icon/item/quicken_window_off.png"
-a.new_more_icon_inner=CCSprite:create(c)
-a.new_more_icon_inner:setAnchorPoint(CCPoint(0.5,0.5))
-a.new_more_icon_inner:setPosition(ccp(a.new_more_icon:getContentSize().width*.5,a.new_more_icon:getContentSize().height*.5))
-g.layerManager.touchEffectLayer.quicken_inner=a.new_more_icon_inner
-a.new_more_icon:addChild(a.new_more_icon_inner)
-a.max=g.databaseManager.currentConfigReader:getQuickenMultipleMax()
-a.diff=(a.max-1)/g.databaseManager.currentConfigReader:getQuickenGearNum()
-local d=g.localDataManager:getNumber(g.pid..g.noteConst.NOTE_TIME_SCALE)or 0
-d=d<=0 and(1+a.diff)or d
-local e=(d-1)/a.diff
-a.lb_num=require("ui.BaseNumberImage"):new(g.numberImageConst.QUICKEN_WINDOW_NUM,0)
-g.layerManager.touchEffectLayer.quicken_lb_num=a.lb_num
-a.lb_num:setText(math.ceil(e<=0 and 0 or e))
-a.lb_num:setGap(-10)
-a.lb_num:setAnchorPoint(CCPoint(0.5,0.5))
-a.lb_num:setPosition(ccp(a.new_more_icon:getContentSize().width*.5-6,a.new_more_icon:getContentSize().height*.5-3))
-a.new_more_icon:addChild(a.lb_num)
-local f=CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN)
-if f then
-a.new_more_icon_inner:setVisible(false)
-a.lb_num:setVisible(true)
-else
-a.new_more_icon_inner:setVisible(true)
-a.lb_num:setVisible(false)
-end
-return a.new_more_icon
-end
-function addTouchEvent(a,b)
-local c=g.touchPriorityManager:getPriorityByType(g.touchPriorityManager.TIPSLAYER)
-a._rootLayout=CCLayerColor:create(ccc4(0,0,0,0))
-a._rootLayout:setTouchEnabled(true)
-local function d(b,c,d)
-if b=="began"then
-a.began_point={_x=c,_y=d}
-local e=a.new_more_icon:getParent():convertToNodeSpace(ccp(c,d))
-local f=a.new_more_icon:boundingBox()
-if f:containsPoint(e)and g.layerManager.touchEffectLayer.quicken:isVisible()then
-a.new_more_icon.isContainsPoint=false
-a.new_more_icon.move=false
-local h=a.new_more_icon:getParent():convertToNodeSpace(ccp(c,d))
-local i=a.new_more_icon:boundingBox()
-a.new_more_icon.isContainsPoint=true
-return true
-end
-return false
-elseif b=="moved"then
-a.move_point={_x=c,_y=d}
-if a.new_more_icon.isContainsPoint and a:getDistance(a.began_point,a.move_point)>=20 then
-a.new_more_icon:stopAllActions()
-a.new_more_icon:setPosition(ccp(c,d))
-a.new_more_icon.move=true
-a.new_more_icon:setOpacity(255)
-end
-elseif b=="ended"then
-if a.new_more_icon.move then
-if a.timeId~=-1 then
-a.timeId=g.timerManager:removeTimer(a.timeId)
-a.timeId=-1
-end
-local j=function()
-local b=CCArray:create()
-b:addObject(CCMoveTo:create(0.1,ccp(g.config.designSize.width*.5-100,WINSIZE.height)))
-b:addObject(CCCallFunc:create(function()a.new_more_icon:setOpacity(255*0.8)end))
-a.new_more_icon:runAction(CCSequence:create(b))
-end
-a.timeId=g.timerManager:addTimer(3,j,nil,1)
-else
-if a.new_more_icon.isContainsPoint and(not g.moduleManager:checkHasOpenPanel(g.panelNameConst.quickenPanel))then
-g.moduleManager.open(g.panelNameConst.quickenPanel)
-end
-end
-a.new_more_icon.isContainsPoint=false
-a.new_more_icon.move=false
-end
-end
-a._rootLayout:registerScriptTouchHandler(d,false,c,true)
-a._rootLayout:setTouchMode(kCCTouchesOneByOne)
-a._rootLayout:setTouchPriority(c)
-b:addChild(a._rootLayout)
-end
-_B(_M,"getDistance",5248)
-function isShow(a)
-local b=g.mainData.userdata.level>=g.databaseManager.currentConfigReader:getQuickenLevelLimit()
-local c=not CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.NOTE_TIME_SCALE_QUICK)
-return b and c
-end
-function show(a)
-if g.layerManager.touchEffectLayer.quicken then
-g.layerManager.touchEffectLayer.quicken:setVisible(a:isShow())
-end
-end
-function addBindable(a)g.mainData.userdata:bindSetter("level",a.show,a)end
-_B(_M,"dispose",224) end)
+_R("game/modules/quicken/QuickWindow",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)WINSIZE=CCDirector:sharedDirector():getWinSize()
+function createWindow(self)local iconPath=g.resPathConst.PublicSource.."bg/public_bg_quickenwindow_bg.png"
+self.new_more_icon=CCSprite:create(iconPath)g.layerManager.touchEffectLayer.quicken=self.new_more_icon
+self.new_more_icon:setAnchorPoint(CCPoint(0.5,0.5))self.new_more_icon:setVisible(false)self.new_more_icon:setOpacity(255*0.8)
+self.new_more_icon:setPosition(ccp(g.config.designSize.width*.5-100,WINSIZE.height-self.new_more_icon:getContentSize().height*0.5-8))
+local iconPath=g.resPathConst.GameImage.."icon/item/quicken_window_off.png"self.new_more_icon_inner=CCSprite:create(iconPath)
+self.new_more_icon_inner:setAnchorPoint(CCPoint(0.5,0.5))self.new_more_icon_inner:setPosition(ccp(self.new_more_icon:getContentSize().width*.5,self.new_more_icon:getContentSize().height*.5))
+g.layerManager.touchEffectLayer.quicken_inner=self.new_more_icon_inner self.new_more_icon:addChild(self.new_more_icon_inner)
+self.max=g.databaseManager.currentConfigReader:getQuickenMultipleMax()self.diff=(self.max-1)/g.databaseManager.currentConfigReader:getQuickenGearNum()
+local speedNum=g.localDataManager:getNumber(g.pid..g.noteConst.NOTE_TIME_SCALE)or 0 speedNum=speedNum<=0 and(1+self.diff)or speedNum
+local count=(speedNum-1)/self.diff self.lb_num=require("ui.BaseNumberImage"):new(g.numberImageConst.QUICKEN_WINDOW_NUM,0)
+g.layerManager.touchEffectLayer.quicken_lb_num=self.lb_num self.lb_num:setText(math.ceil(count<=0 and 0 or count))
+self.lb_num:setGap(-10)self.lb_num:setAnchorPoint(CCPoint(0.5,0.5))self.lb_num:setPosition(ccp(self.new_more_icon:getContentSize().width*.5-6,self.new_more_icon:getContentSize().height*.5-3))
+self.new_more_icon:addChild(self.lb_num)local speed_open=CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN)
+if speed_open then self.new_more_icon_inner:setVisible(false)self.lb_num:setVisible(true)else self.new_more_icon_inner:setVisible(true)
+self.lb_num:setVisible(false)end return self.new_more_icon end
+function addTouchEvent(self,layer)local priority_layout=g.touchPriorityManager:getPriorityByType(g.touchPriorityManager.TIPSLAYER)
+self._rootLayout=CCLayerColor:create(ccc4(0,0,0,0))self._rootLayout:setTouchEnabled(true)local function onTouchTest(eventType,x,y)
+if eventType=="began"then self.began_point={_x=x,_y=y}local localPoint=self.new_more_icon:getParent():convertToNodeSpace(ccp(x,y))
+local rect=self.new_more_icon:boundingBox()if rect:containsPoint(localPoint)and g.layerManager.touchEffectLayer.quicken:isVisible()then
+self.new_more_icon.isContainsPoint=false self.new_more_icon.move=false local localPoint=self.new_more_icon:getParent():convertToNodeSpace(ccp(x,y))
+local rect=self.new_more_icon:boundingBox()self.new_more_icon.isContainsPoint=true return true end return false
+elseif eventType=="moved"then self.move_point={_x=x,_y=y}if self.new_more_icon.isContainsPoint and self:getDistance(self.began_point,self.move_point)>=20 then
+self.new_more_icon:stopAllActions()self.new_more_icon:setPosition(ccp(x,y))self.new_more_icon.move=true
+self.new_more_icon:setOpacity(255)end elseif eventType=="ended"then if self.new_more_icon.move then if self.timeId~=-1 then
+self.timeId=g.timerManager:removeTimer(self.timeId)self.timeId=-1 end local onTime=function()local array=CCArray:create()
+array:addObject(CCMoveTo:create(0.1,ccp(g.config.designSize.width*.5-100,WINSIZE.height-self.new_more_icon:getContentSize().height*0.5-8)))
+array:addObject(CCCallFunc:create(function()self.new_more_icon:setOpacity(255*0.8)end))self.new_more_icon:runAction(CCSequence:create(array))
+end self.timeId=g.timerManager:addTimer(3,onTime,nil,1)else if self.new_more_icon.isContainsPoint and(not g.moduleManager:checkHasOpenPanel(g.panelNameConst.quickenPanel))then
+g.moduleManager.open(g.panelNameConst.quickenPanel)end end self.new_more_icon.isContainsPoint=false self.new_more_icon.move=false
+end end self._rootLayout:registerScriptTouchHandler(onTouchTest,false,priority_layout,true)self._rootLayout:setTouchMode(kCCTouchesOneByOne)
+self._rootLayout:setTouchPriority(priority_layout)layer:addChild(self._rootLayout)end
+function getDistance(self,point1,point2)local point={x=point1 ._x-point2 ._x,y=point1 ._y-point2 ._y}
+return math.sqrt(point.x*point.x+point.y*point.y)end
+function isShow(self)local level_limit=g.mainData.userdata.level>=g.databaseManager.currentConfigReader:getQuickenLevelLimit()
+local speed_open=CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN)local setting_visble=not CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.NOTE_TIME_SCALE_QUICK)
+return level_limit and speed_open and setting_visble end
+function show(self)if g.layerManager.touchEffectLayer.quicken then g.layerManager.touchEffectLayer.quicken:setVisible(self:isShow())
+end end function addBindable(self)g.mainData.userdata:bindSetter("level",self.show,self)end
+function dispose(self)super.dispose(self)end
+end end,true)
 _R("game/modules/quicken/QuickenPanel",function(...) module(...,_SU"BasePanel",_PS)
 function ctor(a,b,c)
 super.ctor(a)

@@ -1560,162 +1560,62 @@ function getYListByXid(a,b)return a.baseXList[b]end
 function getXListByYid(a,b)return a.baseYList[b]end
 function getElementByXY(a,b,c)return a.baseXList[b][c]end
 function getElementByTid(a,b)return a.baseList[b]end end)
-_R("game/gamedata/ClassicsWarData",function(...) module(...,_SC"BindableData",_PS)
-fightRecord=nil
-rewardTimes=nil
-buyRewardTimes=nil
-rank=nil
-historyTopRank=nil
-inviteTeamData=nil
-rewardFightNum=nil
-noRewardFightNum=nil
-function methodName(a)return g.netConst.CS_CLASSICSWAR_GETINFO end
-function toString(a)return"ClassicsWarData"end
-function getOpenSwitchEnums(a)return{g.openSwitchConst.NOTE_149}end
-_B(_M,"isFunctionOpen",1479,"isOpen",1479)
-function ctor(a)
-super.ctor(a)
-a.fightRecord=0
-a.rewardTimes=0
-a.buyRewardTimes=0
-a.rank=0
-a.historyTopRank=10000000
-a.inviteTeamData={}
-g.network:regPushCallback(g.netConst.SC_CLASSICSWAR_INVITE,function(b)a:_newInvitePushHandler(b)end)
-end
-function parseData(a,b)
-if type(b)~="table"or b.ret~="ok"then return end
-a.buyRewardTimes=b.buy_num or 0
-local c=g.databaseManager.classicsWarConfigReader:getDbByKey("rewardNum")
-local d=b.reward_num or 0
-a.rewardTimes=c+a.buyRewardTimes-d
-a.noRewardFightNum=b.no_reward_num or 0
-a.fightRecord=b.point or 0
-a.historyTopRank=b.top_rank
-a.rank=b.rank
-if b.myTeamInfo.ret=="ok"then
-g.mainData.classicsFormationData:freFreshTeamInfo(b.myTeamInfo.team_info)
-end
-if not a._oneTag then
-a._oneTag=true
-a:push2FixedTimeRefreshNoDelay()
-end
-g.classicsWarRedTree:dataReady()
-end
-function fixedTimeRefreshNoDelay(a)
-Logger.showTrace("=================跨天刷新--------------")
-sendNotification(g.noteConst.NOTE_CLASSICSWARD_DAYO)
-end
-function getLeastNoRewardFightNum(a)
-return g.databaseManager.vipReader:getClassicsWarNoRewardFightTimes(g.mainData.userdata.vip)-a.noRewardFightNum
-end
-function alertRewardTimes(a,b)a.rewardTimes=a.rewardTimes+b end
-function buyRewardTimesSuccess(a,b)a:alertRewardTimes(b)a.buyRewardTimes=a.buyRewardTimes+b end
-function getTitleRecord(a)return a:getTitleRecordByPointAndRank(a.fightRecord,a.rank)end
-function getTitleRecordByPointAndRank(a,b,c)
-local d=b or 0
-local e=c or 0
-local f=g.databaseManager.classicsWarTitleReader:getAllIds()
-for h=#f,1,-1 do
-local i=g.databaseManager.classicsWarTitleReader:getRowById(f[h])
-local j=i.title_need_rank
-if(j==nil and d>=i.title_need_point)or(j~=nil and e~=0 and e<=j and d>=i.title_need_point)then
-return i
-end
-end
-end
-function alerFightRecord(a,b)if not b then return end a.fightRecord=a.fightRecord+b end
-function getFightPoint(a)return a.fightRecord end
-function getFightType(a)
-local b=g.timeManager:getServerTime()
-local c=g.timeUtil:getDateByTime(b+24*60*60)
-return g.classicsWarConst.WEEKDAY_ROAD_MAP[c.wday]
-end
-function cruIsDoubleRewardTime(a)
-local b=g.databaseManager.classicsWarConfigReader:getDbByKey("doubleRewardTime")
-local c=g.timeManager:getServerTime()
-local d=g.timeUtil:getToday0AmTimeStamp(c)
-for e,f in pairs(b)do
-if c>d+a:_getTime(f[1])and c<d+a:_getTime(f[2])then
-return true
-end
-end
-return false
-end
-function _getTime(a,b)
-local c=tonumber(string.sub(b,1,2))
-local d=tonumber(string.sub(b,3,4))
-local e=tonumber(string.sub(b,5,6))
-return c*60*60+d*60+e
-end
-function getInviteData(a)return a.inviteTeamData end
-function getStartAndFinishTime(a)
-local b=g.timeManager:getServerTime()
-local c=g.timeUtil:getToday0AmTimeStamp(b)
-local d=g.databaseManager.classicsWarConfigReader:getDbByKey("open_time")
-local e=c
-if d[1]~=0 then
-e=c+a:_getTime(d[1])
-end
-local f=c+a:_getTime(d[2])
-return e,f
-end
-function isInAccountTime(a)
-local b=g.timeManager:getServerTime()
-local c=g.timeUtil:getToday0AmTimeStamp(b)
-local d=g.timeUtil:getDateByTime(b)
-if d.wday==1 then return true end
-local e,f=a:getStartAndFinishTime()
-if not(b>e and b<f)then
-return true
-end
-end
-function setRankList(a,b)
-a.rank=b.my_rank or 0
-a._rankData={}
-local c=b.rank_list or{}
-for d,e in pairs(c)do
-local f={}
-f.name=e.uname
-f.pid=e.pid
-f.serverId=e.server_id
-f.level=e.level
-f.rank=e.rank
-f.power=e.fight_force
-f.guildId=e.guild_id
-f.guildName=e.guild_name
-f.htid=e.htid
-f.dressId=e.dress_id
-f.utid=e.utid
-f.point=e.point
-local h=g.databaseManager.heroReader:getRowById(e.htid)
-f.quality=h["init_quality"]
-table.insert(a._rankData,f)
-end
-end
-function getRankList(a)return a._rankData end
-function _newInvitePushHandler(a,b)
-local c={}
-c.time=g.timeManager:getServerTime()
-c.teamId=b.team_id
-c.leaderName=b.uname
-c.guildName=b.guildName
-c.leaderTitleId=b.team_title
-c.quality=b.quality
-a.inviteTeamData[c.teamId]=c
-a:setNewInviteTag(true)
-sendNotification(g.noteConst.NOTE_CLASSICSWAR_INVITE_FRESH)
-end
-function setNewInviteTag(a,b)
-a.newInviteTeam=b
-g.classicsWarRedTree:freshNodeState(g.redDotNodeConst.RED_CLASSICSWAR_NEW_INVITE)
+_R("game/gamedata/ClassicsWarData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)fightRecord=nil rewardTimes=nil buyRewardTimes=nil
+rank=nil historyTopRank=nil inviteTeamData=nil rewardFightNum=nil noRewardFightNum=nil
+function methodName(self)return g.netConst.CS_CLASSICSWAR_GETINFO end
+function toString(self)return"ClassicsWarData"end
+function getOpenSwitchEnums(self)return{g.openSwitchConst.NODE_149}end
+function isFunctionOpen(self)if g.mainData.userdata.classic_war_close then return false end return true
+end function isOpen(self)if g.mainData.userdata.classic_war_close then return false end return true end
+function ctor(self)super.ctor(self)self.fightRecord=0 self.rewardTimes=0 self.buyRewardTimes=0 self.rank=0
+self.historyTopRank=10000000 self.inviteTeamData={}g.network:regPushCallback(g.netConst.SC_CLASSICSWAR_INVITE,function(ret)self:_newInvitePushHandler(ret)end)
+end function parseData(self,sData)if type(sData)~="table"or sData.ret~="ok"then return end self.buyRewardTimes=sData.buy_num or 0
+local defaultTimes=g.databaseManager.classicsWarConfigReader:getDbByKey("rewardNum")local userNum=sData.reward_num or 0
+self.rewardTimes=defaultTimes+self.buyRewardTimes-userNum self.noRewardFightNum=sData.no_reward_num or 0
+self.fightRecord=sData.point or 0 self.historyTopRank=sData.top_rank self.rank=sData.rank if sData.myTeamInfo.ret=="ok"then
+g.mainData.classicsFormationData:freFreshTeamInfo(sData.myTeamInfo.team_info)end if not self._oneTag then
+self._oneTag=true self:push2FixedTimeRefreshNoDelay()end g.classicsWarRedTree:dataReady()end
+function fixedTimeRefreshNoDelay(self)Logger.showTrace("=================跨天刷新--------------")
+sendNotification(g.noteConst.NOTE_CLASSICSWARD_DAYO)end
+function getLeastNoRewardFightNum(self)return g.databaseManager.vipReader:getClassicsWarNoRewardFightTimes(g.mainData.userdata.vip)-self.noRewardFightNum
+end function alertRewardTimes(self,num)self.rewardTimes=self.rewardTimes+num end
+function buyRewardTimesSuccess(self,buyNum)self:alertRewardTimes(buyNum)self.buyRewardTimes=self.buyRewardTimes+buyNum
+end function getTitleRecord(self)return self:getTitleRecordByPointAndRank(self.fightRecord,self.rank)end
+function getTitleRecordByPointAndRank(self,point,rank)local argPoint=point or 0 local argRank=rank or 0
+local ids=g.databaseManager.classicsWarTitleReader:getAllIds()for i=#ids,1,-1 do local record=g.databaseManager.classicsWarTitleReader:getRowById(ids[i])
+local rank=record.title_need_rank if(rank==nil and argPoint>=record.title_need_point)or(rank~=nil and argRank~=0 and argRank<=rank and argPoint>=record.title_need_point)then
+return record end end end function alerFightRecord(self,num)if not num then return end self.fightRecord=self.fightRecord+num
+end function getFightPoint(self)return self.fightRecord end
+function getFightType(self)local cruTime=g.timeManager:getServerTime()local cruTimedata=g.timeUtil:getDateByTime(cruTime+24*60*60)
+return g.classicsWarConst.WEEKDAY_ROAD_MAP[cruTimedata.wday]end
+function cruIsDoubleRewardTime(self)local times=g.databaseManager.classicsWarConfigReader:getDbByKey("doubleRewardTime")
+local cruTime=g.timeManager:getServerTime()local day0=g.timeUtil:getToday0AmTimeStamp(cruTime)for k,v in pairs(times)do
+if cruTime>day0+self:_getTime(v[1])and cruTime<day0+self:_getTime(v[2])then return true end end return false
+end function _getTime(self,str)local hour=tonumber(string.sub(str,1,2))local min=tonumber(string.sub(str,3,4))
+local sec=tonumber(string.sub(str,5,6))return hour*60*60+min*60+sec end
+function getInviteData(self)return self.inviteTeamData end
+function getStartAndFinishTime(self)local cruTime=g.timeManager:getServerTime()local day0=g.timeUtil:getToday0AmTimeStamp(cruTime)
+local opentimes=g.databaseManager.classicsWarConfigReader:getDbByKey("open_time")local startTime=day0 if opentimes[1]~=0 then
+startTime=day0+self:_getTime(opentimes[1])end local endTime=day0+self:_getTime(opentimes[2])return startTime,endTime
+end function isInAccountTime(self)local cruTime=g.timeManager:getServerTime()local day0=g.timeUtil:getToday0AmTimeStamp(cruTime)
+local cruTimedata=g.timeUtil:getDateByTime(cruTime)if cruTimedata.wday==1 then return true end local startTime,endTime=self:getStartAndFinishTime()
+if not(cruTime>startTime and cruTime<endTime)then return true end end
+function setRankList(self,ret)self.rank=ret.my_rank or 0 self._rankData={}local data=ret.rank_list or{}
+for k,v in pairs(data)do local dto={}dto.name=v.uname dto.pid=v.pid dto.serverId=v.server_id dto.level=v.level
+dto.rank=v.rank dto.power=v.fight_force dto.guildId=v.guild_id dto.guildName=v.guild_name dto.htid=v.htid
+dto.dressId=v.dress_id dto.utid=v.utid dto.point=v.point local record=g.databaseManager.heroReader:getRowById(v.htid)
+dto.quality=record["init_quality"]table.insert(self._rankData,dto)end end
+function getRankList(self)return self._rankData end
+function _newInvitePushHandler(self,ret)local dto={}dto.time=g.timeManager:getServerTime()dto.teamId=ret.team_id
+dto.leaderName=ret.uname dto.guildName=ret.guildName dto.leaderTitleId=ret.team_title dto.quality=ret.quality
+self.inviteTeamData[dto.teamId]=dto self:setNewInviteTag(true)sendNotification(g.noteConst.NOTE_CLASSICSWAR_INVITE_FRESH)
+end function setNewInviteTag(self,b)self.newInviteTeam=b g.classicsWarRedTree:freshNodeState(g.redDotNodeConst.RED_CLASSICSWAR_NEW_INVITE)
 sendNotification(g.menuConst.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.MAIN_TIPS_MENU_CLASSICS_WAR_MATCHTEAM})
+end function removeInviteByTeamId(self,teamId)if teamId==nil then return end self.inviteTeamData[teamId]=nil
+end function checkShowmainMenuMatchTips(self)if not self.newInviteTeam then return false end return true
 end
-function removeInviteByTeamId(a,b)if b==nil then return end a.inviteTeamData[b]=nil end
-function checkShowmainMenuMatchTips(a)
-if not a.newInviteTeam then return false end
-return true
-end end)
+end end,true)
 _R("game/gamedata/CleanBattleBossData",function(...) module(...,_SC"BindableData",_PS)_isTM=false
 _B(_M,"_db",2140,"_mainData",2141,"_netConst",2142,"_noteConst",2143)
 function _rewardMgr(a)
@@ -2204,334 +2104,104 @@ end
 return true
 end
 _B(_M,"getTimeStrBySec",5337,"_onTimerHandler",2,"_onTimerComplete",1744,"dataTip",103) end)
-_R("game/gamedata/CleanBattleData",function(...) module(...,_SC"BindableData",_PS)
-SuperMapTimeUtil=_RM"superMapEmper.enterView.SuperMapTimeUtil"
-SuperMapEmperConst=_RC"SuperMapEmperConst"
-function ctor(a,...)
-super.ctor(a,...)
-g.network:regPushCallback(g.netConst.SC_CLEANBATTLE_BUYUPDATA,
-function(b)
-a:_pushBuySuccessHandler(b)
-end
-)
-g.network:regPushCallback(g.netConst.SC_CLEANBATTLE_UPDATASCORE,
-function(b)
-a:addCleanScore(b.score)
-for c,d in pairs(b.achiInfo)do
-a:setAchProgress(c,d.recvdScore)
-end
-sendNotification(g.noteConst.NOTE_CLEANBATTLE_SCORE_CHANGE)
-end
-)
-end
-function toString(a)return"CleanBattleData"end
-function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_230}end
-_B(_M,"isFunctionOpen",267)
-function isOpen(a,b)
-if g.SDKUtil.getAppleReviewState()then
-return false
-end
-if SuperMapTimeUtil:cleanBattleIsOpen()and not g.mainData.userdata.cg_clan_battle_close and
-g.mainData.userdata.cross_guild_id>0 and
-g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_230)
-and g.festivalManager:isOpen(g.festivalConst.ACTIVITY_CLAN_BATTLE)then
-return true
-end
-if b then
-g.alertSuspend:showAlert(lang("translate_2732"))
-end
-return false
-end
-function methodName(a)return g.netConst.CS_CLEANBATTLE_GETBASEINFO end
-_B(_M,"methodArgs",2)
-function parseData(a,b)
-a:push2FixedTimeRefreshData()
-g.util.dump(b,"CleanBattleDataCleanBattleData==========")
-a.themeData=a:_buildThemeData()
-g.util.dump(a.themeData,"themeDatathemeData==========")
-a.pageArray=a:_buildPageList()
-a.allThemeScore=b.allThemeScore or{}
-a.cleanInfo=b or{}
-a.score=b.selfScoreTheme
-a.getBoxId=b.scoreReward or{}
-a.buyNum=b.rechargeInfo or{}
-a.matchGuildId=b.matchGuildId or 0
-a.mvpInfoList=b.mvpInfo or{}
-a.achiInfo=b.achiInfo or{}
-a.mvpInfo={}
-a.rankList={}
-a.rank=nil
-a.curScore=0
-a.curPageID=SuperMapEmperConst.PAGEID.DETAIL
-a:getRankReward()
-if not a.timeId then
-a.timeId=g.timerManager:addTimer(1,function()
-a:initTime()
-end)
-end
-end
-function getMvpInfoById(a,b)return a.mvpInfoList[tostring(b)]end
-function setAchProgress(a,b,c)
-if not a.achiInfo[tostring(b)]then
-a.achiInfo[tostring(b)]={}
-end
-a.achiInfo[tostring(b)].recvdScore=c
-end
-function getAchProgress(a,b)
-if a.achiInfo[tostring(b)]then
-return a.achiInfo[tostring(b)].recvdScore
-end
-return 0
-end
-function setCurPageID(a,b)a.curPageID=b end
-function getCurPageID(a)
-if not a:isMatch()and a.phase>SuperMapEmperConst.CLANBATTLE_PHASE.MATCHING_PHASE
-and a.phase<SuperMapEmperConst.CLANBATTLE_PHASE.COMPETITION_DISPLAY_PHASE then
-a.curPageID=SuperMapEmperConst.PAGEID.DAILY
-end
-return a.curPageID
-end
-function getPageArray(a)return a.pageArray end
-function _buildPageList(a)
-local b={}
-local c=g.databaseManager.clanBattleTabReader
-local d=c:getAllIds()
-for e,f in ipairs(d)do
-local h=c:getRowById(f)
-if h.if_open==1 then
-b[#b+1]=h
-end
-end
-table.sort(b,function(a,b)
-return a.tab_id<b.tab_id
-end)
-return b
-end
-function initTime(a)
-local b,c,d,e=SuperMapTimeUtil:getcountDown()
-a.day=e
-if a.phase~=b then
-a.phase=b
-sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ACTIVITY_CLANBATTLE,isShow=a:updateRedPoint(),isAct=true})
-end
-end
-function getCurPhase(a)return a.phase end
-_B(_M,"closeTimer",3594)
-function getRankScore(a)return a.curScore end
-function getRank(a)return a.rank end
-function setRankInfo(a,b)a.rankList=b end
-function getRankList(a,b,c)
-local d={}
-local e=a.rankList.weekly
-if b then
-e=a.rankList.daily
-end
-local f=a.cleanInfo.crossGuildId
-if c then
-for h,i in ipairs(e or{})do
-if f==i.userInfo.crossGuildId then
-d[#d+1]=i
-end
-end
-table.sort(d,function(a,b)
-return tonumber(a.score)>tonumber(b.score)
-end)
-else
-d=e
-end
-local j=g.mainData.userdata
-a.curScore=0
-for k,l in ipairs(d or{})do
-local m=l.userInfo
-if m.pid==j.pid and m.server_id==j.server_id then
-a.rank=k
-a.curScore=l.score
-end
-end
-return d
-end
-function setMvpInfo(a,b)a.mvpInfo=b end
-function getMvpInfo(a)return a.mvpInfo end
-function getBattleResult(a)return a.mvpInfo.isWarWin end
-function getCleanInfo(a)return a.cleanInfo end
-function getThemeScore(a,b)return a.allThemeScore[tostring(b)]end
-function isMatch(a)return tonumber(a.matchGuildId)>0 end
-_B(_M,"getCleanScore",95)
-function addCleanScore(a,b)
-a.score=b
-sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ACTIVITY_CLANBATTLE,isShow=a:updateRedPoint(),isAct=true})
-end
-function getBuyNumById(a,b)
-if a.buyNum[tostring(b)]then
-return a.buyNum[tostring(b)]
-end
-return 0
-end
-function setGetBoxId(a,b,c)a.getBoxId[tostring(c)]=1 end
-function getThemeData(a)return a.themeData end
-function getBoxState(a,b,c,d,e)
-local f=a:getThemeData()[b]["stepRewardLimit"][c][d]
-if a.getBoxId[tostring(e)]then
-return 3
-end
-if a.score>=f then
-return 1
-end
-return 2
-end
-function getGiftData(a,b)
-local c=a:getThemeData()[b].db.dailyGift
-local d={}
-for e,f in ipairs(c)do
-d[#d+1]=g.databaseManager.clanBattleChargeReader:getRowById(f)
-end
-return d
-end
-function getMatchConfigDB(a)
-local b=g.festivalManager and g.festivalManager:getDb(g.festivalConst.ACTIVITY_CLAN_BATTLE)or nil
-return b and b:getRowById(1)or nil
-end
-function _buildThemeData(a)
-local b={}
-local c=a:getMatchConfigDB()
-if not c then return b end
-local d=c.stepBoxCount
-local e=g.databaseManager.clanBattleThemeReader:getAllIds()
-function insetData(a,b,c)
-local d=math.floor((a-1)/3)+1
-if not b[d]then
-b[d]={}
-end
-table.insert(b[d],c)
-end
-for f,h in ipairs(e)do
-local i={}
-local j=g.databaseManager.clanBattleThemeReader:getRowById(h)
-i.db=j
-i.stepRewardLimit={}
-i.stepRewardValue={}
-for k,l in ipairs(j.stepRewardLimit)do
-insetData(k,i.stepRewardLimit,l)
-end
-for m,n in ipairs(j.stepRewardValue)do
-insetData(m,i.stepRewardValue,n)
-end
-i.stepReward={}
-for o=1,d do
-local p=math.floor((o-1)/3)+1
-if not i.stepReward[p]then
-i.stepReward[p]={}
-end
-table.insert(i.stepReward[p],{j[string.format("stepReward%d",o)],o})
-end
-b[#b+1]=i
-end
-return b
-end
-function _pushBuySuccessHandler(a,b)
-local c=function()
-if a.delay_timer then
-g.timerManager:removeTimer(a.delay_timer)
-end
-a.delay_timer=nil
-if b.buy_num then
-if not a.buyNum[tostring(b.id)]then a.buyNum[tostring(b.id)]=0 end
-a.buyNum[tostring(b.id)]=a.buyNum[tostring(b.id)]+1
-end
-if b.voucher_num>0 then
-g.alertManager:showAlert(lang("translate_2672"),function(...)
-end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)
-return
-end
-local c=a:getRechargeReward(tonumber(b.id))
-g.rewardManager:addRewardsByFixTb(c,false)
-g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,c)
-g.mainData.userdata:addVipExp(b.exp)
-sendNotification(g.noteConst.NOTE_CLEANBATTLE_CHARGE_CHANGE)
-end
-a.delay_timer=g.timerManager:addTimer(1,nil,c,1)
-end
-function getRechargeReward(a,b)
-return g.databaseManager.clanBattleChargeReader:getRowById(b).charge_reward_content
-end
-function getRankReward(a,b)
-if a.reward and a.reward[b]then
-table.sort(a.reward[b],function(a,b)
-return tonumber(a.id)<tonumber(b.id)
-end)
-return a.reward[b]
-end
-a.reward={}
-local c=g.databaseManager.clanBattleRankReader:getAllIds()
-for d,e in ipairs(c)do
-local f=g.databaseManager.clanBattleRankReader:getRowById(e)
-if f and f.rankType~=nil then
-if not a.reward[f.rankType]then
-a.reward[f.rankType]={}
-end
-table.insert(a.reward[f.rankType],f)
-end
-end
-end
-function getThemeGift(a,b)
-local c={}
-local d={}
-local e=a:getMatchConfigDB().stepBoxCount
-local f=g.databaseManager.clanBattleThemeReader:getRowById(b)
-for h=1,e do
-for i,j in ipairs(f[string.format("stepReward%d",h)])do
-local k=j[1]*1000000+j[2]
-if not d[k]then
-c[#c+1]={j[1],j[2],-1}
-d[k]=1
-end
-end
-end
-return c
-end
-function getTaskIcon(a,b)
-local c={}
-local d=g.databaseManager.clanBattleThemeReader:getRowById(b)
-for e,f in ipairs(d.openAch)do
-local h=g.databaseManager.clanBattleAchievementReader:getRowById(f)
-if h.icon then
-c[#c+1]=h.icon
-end
-end
-return c
-end
-function isBoxRed(a)
-if a.day>0 then
-local b=g.databaseManager.clanBattleThemeReader:getRowById(a.day)
-for c,d in ipairs(b.stepRewardLimit or{})do
-if a.score>=d and not a.getBoxId[tostring(c)]then
-return true
-end
-end
-end
-return false
-end
-function isBattle(a)
-if not a.phase then
-return false
-end
-return a.phase>SuperMapEmperConst.CLANBATTLE_PHASE.ACTIVITY6_PHASE and
-a.phase<SuperMapEmperConst.CLANBATTLE_PHASE.COMPETITION_BRAWL_DISPLAY_PHASE
-end
-function updateRedPoint(a)
-if a:isBoxRed()or a:isBattle()then
-return true
-end
-return false
-end
-function fixedTimeRefreshData(a)
-a.score=0
-a.getBoxId={}
-a.buyNum={}
-a.achiInfo={}
-sendNotification(g.noteConst.NOTE_CLEANBATTLE_SCORE_CHANGE)
-sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ACTIVITY_CLANBATTLE,isShow=a:updateRedPoint(),isAct=true})
-end end)
+_R("game/gamedata/CleanBattleData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)SuperMapTimeUtil=require("game.modules.superMapEmper.enterView.SuperMapTimeUtil")
+SuperMapEmperConst=require("game.consts.SuperMapEmperConst")
+function ctor(self,...)super.ctor(self,...)g.network:regPushCallback(g.netConst.SC_CLEANBATTLE_BUYUPDATA,
+function(ret)self:_pushBuySuccessHandler(ret)end)g.network:regPushCallback(g.netConst.SC_CLEANBATTLE_UPDATASCORE,
+function(ret)self:addCleanScore(ret.score)for k,v in pairs(ret.achiInfo)do self:setAchProgress(k,v.recvdScore)
+end sendNotification(g.noteConst.NOTE_CLEANBATTLE_SCORE_CHANGE)end)end
+function toString(self)return"CleanBattleData"end
+function getOpenSwitchEnums(self)return{g.openSwitchConst.NODE_230}end
+function isFunctionOpen(self)return self:isOpen()end
+function isOpen(self,isShow)if g.SDKUtil.getAppleReviewState()then return false end if SuperMapTimeUtil:cleanBattleIsOpen()and not g.mainData.userdata.cg_clan_battle_close and
+g.mainData.userdata.cross_guild_id>0 and g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_230)
+and g.festivalManager:isOpen(g.festivalConst.ACTIVITY_CLAN_BATTLE)then return true end if isShow then g.alertSuspend:showAlert(lang("translate_2732"))
+end return false end function methodName(self)return g.netConst.CS_CLEANBATTLE_GETBASEINFO end
+function methodArgs(self)end function parseData(self,data)self:push2FixedTimeRefreshData()g.util.dump(data,"CleanBattleDataCleanBattleData==========")
+self.themeData=self:_buildThemeData()g.util.dump(self.themeData,"themeDatathemeData==========")self.pageArray=self:_buildPageList()
+self.allThemeScore=data.allThemeScore or{}self.cleanInfo=data or{}self.score=data.selfScoreTheme self.getBoxId=data.scoreReward or{}
+self.buyNum=data.rechargeInfo or{}self.matchGuildId=data.matchGuildId or 0 self.mvpInfoList=data.mvpInfo or{}
+self.achiInfo=data.achiInfo or{}self.mvpInfo={}self.rankList={}self.rank=nil self.curScore=0 self.curPageID=SuperMapEmperConst.PAGEID.DETAIL
+self:getRankReward()if not self.timeId then self.timeId=g.timerManager:addTimer(1,function()self:initTime()
+end)end end function getMvpInfoById(self,id)return self.mvpInfoList[tostring(id)]end
+function setAchProgress(self,id,progress)if not self.achiInfo[tostring(id)]then self.achiInfo[tostring(id)]={}
+end self.achiInfo[tostring(id)].recvdScore=progress end
+function getAchProgress(self,id)if self.achiInfo[tostring(id)]then return self.achiInfo[tostring(id)].recvdScore
+end return 0 end function setCurPageID(self,page)self.curPageID=page end
+function getCurPageID(self)if not self:isMatch()and self.phase>SuperMapEmperConst.CLANBATTLE_PHASE.MATCHING_PHASE
+and self.phase<SuperMapEmperConst.CLANBATTLE_PHASE.COMPETITION_DISPLAY_PHASE then self.curPageID=SuperMapEmperConst.PAGEID.DAILY
+end return self.curPageID end
+function getPageArray(self)return self.pageArray end
+function _buildPageList(self)local pageArray={}local db=g.databaseManager.clanBattleTabReader local ids=db:getAllIds()
+for index,id in ipairs(ids)do local d=db:getRowById(id)if d.if_open==1 then pageArray[#pageArray+1]=d end
+end table.sort(pageArray,function(a,b)return a.tab_id<b.tab_id end)return pageArray end
+function initTime(self)local phase,startTime,countTime,day=SuperMapTimeUtil:getcountDown()self.day=day if self.phase~=phase then
+self.phase=phase sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ACTIVITY_CLANBATTLE,isShow=self:updateRedPoint(),isAct=true})
+end end function getCurPhase(self)return self.phase end
+function closeTimer(self)if self.timeId~=-1 then self.timeId=g.timerManager:removeTimer(self.timeId)self.timeId=-1
+end end function getRankScore(self)return self.curScore end
+function getRank(self)return self.rank end
+function setRankInfo(self,info)self.rankList=info end
+function getRankList(self,daily,isSelf)local rankList={}local info=self.rankList.weekly if daily then
+info=self.rankList.daily end local guildID=self.cleanInfo.crossGuildId if isSelf then for i,v in ipairs(info or{})do
+if guildID==v.userInfo.crossGuildId then rankList[#rankList+1]=v end end table.sort(rankList,function(a,b)
+return tonumber(a.score)>tonumber(b.score)end)else rankList=info end local userData=g.mainData.userdata
+self.curScore=0 for i,v in ipairs(rankList or{})do local user=v.userInfo if user.pid==userData.pid and user.server_id==userData.server_id then
+self.rank=i self.curScore=v.score end end return rankList end
+function setMvpInfo(self,info)self.mvpInfo=info end
+function getMvpInfo(self)return self.mvpInfo end
+function getBattleResult(self)return self.mvpInfo.isWarWin end
+function getCleanInfo(self)return self.cleanInfo end
+function getThemeScore(self,day)return self.allThemeScore[tostring(day)]end
+function isMatch(self)return(tonumber(self.matchGuildId)or 0)>0 end
+function getCleanScore(self)return self.score end
+function addCleanScore(self,num)self.score=num sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ACTIVITY_CLANBATTLE,isShow=self:updateRedPoint(),isAct=true})
+end function getBuyNumById(self,id)if self.buyNum[tostring(id)]then return self.buyNum[tostring(id)]end
+return 0 end function setGetBoxId(self,day,id)self.getBoxId[tostring(id)]=1 end
+function getThemeData(self)return self.themeData end
+function getBoxState(self,day,page,index,id)local limit=self:getThemeData()[day]["stepRewardLimit"][page][index]
+if self.getBoxId[tostring(id)]then return 3 end if self.score>=limit then return 1 end return 2 end
+function getGiftData(self,day)local dailyGift=self:getThemeData()[day].db.dailyGift local chargeData={}
+for i,v in ipairs(dailyGift)do chargeData[#chargeData+1]=g.databaseManager.clanBattleChargeReader:getRowById(v)
+end return chargeData end function getMatchConfigDB(self)local db=g.festivalManager and g.festivalManager:getDb(g.festivalConst.ACTIVITY_CLAN_BATTLE)or nil
+return db and db:getRowById(1)or nil end
+function _buildThemeData(self)local themeList={}local mcfg=self:getMatchConfigDB()if not mcfg then return themeList end
+local maxId=mcfg.stepBoxCount local ids=g.databaseManager.clanBattleThemeReader:getAllIds()
+function insetData(id,d,v)local index=math.floor((id-1)/3)+1 if not d[index]then d[index]={}end table.insert(d[index],v)
+end for index,id in ipairs(ids)do local tmp={}local db=g.databaseManager.clanBattleThemeReader:getRowById(id)
+tmp.db=db tmp.stepRewardLimit={}tmp.stepRewardValue={}for i,v in ipairs(db.stepRewardLimit)do insetData(i,tmp.stepRewardLimit,v)
+end for i,v in ipairs(db.stepRewardValue)do insetData(i,tmp.stepRewardValue,v)end tmp.stepReward={}for i=1,maxId do
+local index=math.floor((i-1)/3)+1 if not tmp.stepReward[index]then tmp.stepReward[index]={}end table.insert(tmp.stepReward[index],{db[string.format("stepReward%d",i)],i})
+end themeList[#themeList+1]=tmp end return themeList end
+function _pushBuySuccessHandler(self,ret)local timeFinished=function()if self.delay_timer then g.timerManager:removeTimer(self.delay_timer)
+end self.delay_timer=nil if ret.buy_num then if not self.buyNum[tostring(ret.id)]then self.buyNum[tostring(ret.id)]=0 end
+self.buyNum[tostring(ret.id)]=self.buyNum[tostring(ret.id)]+1 end if ret.voucher_num>0 then g.alertManager:showAlert(lang("translate_2672"),function(...)
+end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end local reward=self:getRechargeReward(tonumber(ret.id))
+g.rewardManager:addRewardsByFixTb(reward,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,reward)
+g.mainData.userdata:addVipExp(ret.exp)sendNotification(g.noteConst.NOTE_CLEANBATTLE_CHARGE_CHANGE)end
+self.delay_timer=g.timerManager:addTimer(1,nil,timeFinished,1)end
+function getRechargeReward(self,id)return g.databaseManager.clanBattleChargeReader:getRowById(id).charge_reward_content
+end function getRankReward(self,index)if self.reward and self.reward[index]then table.sort(self.reward[index],function(a,b)
+return tonumber(a.id)<tonumber(b.id)end)return self.reward[index]end self.reward={}local ids=g.databaseManager.clanBattleRankReader:getAllIds()
+for i,id in ipairs(ids)do local db=g.databaseManager.clanBattleRankReader:getRowById(id)if db and db.rankType~=nil then
+if not self.reward[db.rankType]then self.reward[db.rankType]={}end table.insert(self.reward[db.rankType],db)
+end end end function getThemeGift(self,day)local reward={}local tmp={}local maxId=self:getMatchConfigDB().stepBoxCount
+local db=g.databaseManager.clanBattleThemeReader:getRowById(day)for i=1,maxId do for k,v in ipairs(db[string.format("stepReward%d",i)])do
+local index=v[1]*1000000+v[2]if not tmp[index]then reward[#reward+1]={v[1],v[2],-1}tmp[index]=1 end end
+end return reward end function getTaskIcon(self,day)local iconList={}local db=g.databaseManager.clanBattleThemeReader:getRowById(day)
+for i,v in ipairs(db.openAch)do local taskTmp=g.databaseManager.clanBattleAchievementReader:getRowById(v)
+if taskTmp.icon then iconList[#iconList+1]=taskTmp.icon end end return iconList end
+function isBoxRed(self)if self.day>0 then local db=g.databaseManager.clanBattleThemeReader:getRowById(self.day)
+for i,limit in ipairs(db.stepRewardLimit or{})do if self.score>=limit and not self.getBoxId[tostring(i)]then
+return true end end end return false end
+function isBattle(self)if not self.phase then return false end return self.phase>SuperMapEmperConst.CLANBATTLE_PHASE.ACTIVITY6_PHASE and
+self.phase<SuperMapEmperConst.CLANBATTLE_PHASE.COMPETITION_BRAWL_DISPLAY_PHASE end
+function updateRedPoint(self)if self:isBoxRed()or self:isBattle()then return true end return false end
+function fixedTimeRefreshData(self)self.score=0 self.getBoxId={}self.buyNum={}self.achiInfo={}
+sendNotification(g.noteConst.NOTE_CLEANBATTLE_SCORE_CHANGE)sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ACTIVITY_CLANBATTLE,isShow=self:updateRedPoint(),isAct=true})
+end
+end end,true)
 _R("game/gamedata/CollectionData",function()return function(...) module(...,_SC"BindableData",_PS)
 local function _ensureCollectionInfo(a)
 if type(a)~="table"then
@@ -3086,180 +2756,63 @@ local d=function(b,c)a:onSetVaConfig(b,c)end
 g.network:sendMsg(g.netConst.CS_USER_SET_VA_CONFIG,d,{b,c})
 end
 _B(_M,"onSetVaConfig",5577) end)
-_R("game/gamedata/ContestData",function(...) module(...,seeall("game.gamedata.base.BaseContestData"),_PS)
-ContestConst=_RC"ContestConst"
-ContestStateDto=_RS"contest.ContestStateDto"
-ContestHeroDto=_RS"contest.ContestHeroDto"
-ContestPromotionHeroDto=_RS"contest.ContestPromotionHeroDto"
-_constField="ContestConst"
-_stateDtoField="ContestStateDto"
-_heroDtoField="ContestHeroDto"
-_promotionDtoField="ContestPromotionHeroDto"
-_openConfigKey="open_contest_time"
-_heroRankTb=nil
-csChangePosData=nil
-function methodName(a)return g.netConst.CS_CONTEST_GETINFO end
-function _switchNodeOpen(a,b)
-if a:contestIsOpen()and not a._isok then
-a:csGetInfo()
-end
-end
-function ctor(a)
-super.ctor(a)
-regNotification(g.noteConst.OPENSWITCH_OPEN_NOTE,a._switchNodeOpen,a)
-end
-function _getPromotionFinishNote(a)return g.noteConst.NOTE_CONTEST_FINISH end
-function _getDelayFinishNote(a)return g.noteConst.NOTE_CONTEST_DELAY_FINISH end
-function parseData(a,b)
-if type(b)~="table"or b.ret=="data_empty"then a._isok=false return end
-a.myPos=b.pos
-a.power=b.fight_force or 0
-a.updatePowerTime=b.update_fmt_time or 0
-a._supportMap={}
-if b.support_pos~=nil and b.support_pos~=0 then
-a._supportMap[ContestConst.CONTEST_TIME_STATE_GET1]={[b.support_pos]=b.support_pos}
-end
-if b.begin_time==0 then
-local c=g.databaseManager.contestConfigReader:getDbByKey("startTime")
-a._begainTime=g.timeUtil:getSecondByString2(c)
-else
-a._begainTime=b.begin_time
-end
-a:_initContestState(a._begainTime)
-if not a:_resolveCurrentStateDto(b)then return end
-a._fight32Time=b.challenge_time or 0
-a:_addTrigerTimer()
-if not a._isSc then
-a._isSc=true
-g.network:regPushCallback(g.netConst.SC_CONTEST_CHANGE_POS_OF32,function(b)a:_posOf32ChangeHandler(b)end)
-end
-a:sendNoteToRoyalCity()
-a._isok=true
-end
-function _posOf32ChangeHandler(a,b)
-a.csChangePosData={atkName=b.name,atkServerId=b.server_id}
-a.myPos=b.pos
-sendNotification(g.noteConst.NOTE_CONTEST_CHANGE_POS_SC)
-end
-function _csPromotionInfo(a,b)
-g.network:sendMsg(g.netConst.CS_CONTEST_GETPROMOTIONiNFO,function(c,d)
-a:resetPromotionHeroData(c)
-if b then b()end
-end,{})
-end
-function contestIsOpen(a)
-if g.mainData.userdata.contest_close then
-return false
-end
-if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_133,false)then
-return false
-end
-local b=g.databaseManager.contestConfigReader:getDbByKey("startTime")
-b=g.timeUtil:getSecondByString2(b)
-if g.timeManager:getServerTime()<b then
-return false
-end
-if not a._isok then return false end
-return true
-end
-function isEnterState(a,b)
-if b==ContestConst.CONTEST_TIME_STATE_GET32 then
-return a.myPos~=-1
-end
-if a:_isPromotionStateVal(b)and a._heroPromotionData then
-for c,d in pairs(a._heroPromotionData)do
-if d:isMe()then
-return d:isEnterState(b)
-end
-end
-end
-return false
-end
-function updataPowerSuccess(a,b)
-a.updatePowerTime=g.timeManager:getServerTime()
-if a._herosMap and a._herosMap[a.myPos]then
-a._herosMap[a.myPos].power=b.fight_force or a.power
-end
-if a._heroPromotionData then
-for c,d in pairs(a._heroPromotionData)do
-if d:isMe()then
-d.power=b.fight_force or a.power
-break
-end
-end
-end
-a.power=b.fight_force or a.power
-end
-function getMyHeroDtoOfPromotion(a)
-if a._heroPromotionData then
-for b,c in pairs(a._heroPromotionData)do
-if c:isMe()then
-return c
-end
-end
-end
-end
-function getUpdatePowerTime(a)return a.updatePowerTime end
-function resetPromotionHeroData(a,b)
-if not a._heroPromotionData then
-a._heroPromotionData={}
-for c=1,ContestConst.CONTEST_TOTAL_NUM do
-a._heroPromotionData[c]=ContestPromotionHeroDto:new()
-end
-end
-if b==nil then return end
-local d=b.playerLists or{}
-for e,f in pairs(d)do
-local g=8-tonumber(e)
-local h=a._contestStateMap[g]:isFinish()
-for i,j in pairs(f.playerLists or{})do
-local k=a._heroPromotionData[tonumber(i)]
-k:setPromotionData(j,g,h and true or false)
-end
-end
-end
-function getPromotionHeroData(a)return a._heroPromotionData end
-function getSupportHerosBySatate(a,b)
-if a._heroSupportData then return a._heroSupportData end
-a._heroSupportData={}
-for c,d in pairs(a._heroPromotionData)do
-if d:isEnterState(b)then
-table.insert(a._heroSupportData,d)
-end
-end
-table.sort(a._heroSupportData,function(a,b)return a.power>b.power end)
-return a._heroSupportData
-end
-function getMySupportDataByState(a,b)
-local c={}
-if not a._supportMap[b]then return c end
-for d,e in pairs(a._supportMap[b])do
-table.insert(c,a._heroPromotionData[e])
-end
-table.sort(c,function(a,b)return a.power>b.power end)
-return c
-end
-function supportSuccess(a,b,c)a._supportMap[b]=a._supportMap[b]or{}a._supportMap[b][c]=c end
-function isHasSupportByStatePos(a,b,c)
-if not a._supportMap[b]then return false end
-if next(a._supportMap[b])then return true end
-if not a._supportMap[b][c]then return false end
-return true
-end
-function isHasSupportByState(a,b)
-b=b or ContestConst.CONTEST_TIME_STATE_GET1
-return a._supportMap[b]~=nil
-end
-function setRankData(a,b)
-a._heroRankTb={}
-for c,d in pairs(b)do
-local e=ContestHeroDto:new()
-e:setDataForRank(d)
-table.insert(a._heroRankTb,e)
-end
-end
-function getHeroRankDatas(a)return a._heroRankTb end
-function cruHasSupportSign(a)return a:isInSupportTime()and not a:isHasSupportByState()end end)
+_R("game/gamedata/ContestData",function()return function(...)
+module(...,seeall("game.gamedata.base.BaseContestData"),package.seeall)ContestConst=require("game.consts.ContestConst")
+ContestStateDto=require("game.struct.contest.ContestStateDto")ContestHeroDto=require("game.struct.contest.ContestHeroDto")
+ContestPromotionHeroDto=require("game.struct.contest.ContestPromotionHeroDto")_constField="ContestConst"
+_stateDtoField="ContestStateDto"_heroDtoField="ContestHeroDto"_promotionDtoField="ContestPromotionHeroDto"
+_openConfigKey="open_contest_time"_heroRankTb=nil csChangePosData=nil
+function methodName(self)return g.netConst.CS_CONTEST_GETINFO end
+function _switchNodeOpen(self,data)if self:contestIsOpen()and not self._isok then self:csGetInfo()end end
+function ctor(self)super.ctor(self)regNotification(g.noteConst.OPENSWITCH_OPEN_NOTE,self._switchNodeOpen,self)
+end function _getPromotionFinishNote(self)return g.noteConst.NOTE_CONTEST_FINISH end
+function _getDelayFinishNote(self)return g.noteConst.NOTE_CONTEST_DELAY_FINISH end
+function parseData(self,sData)if type(sData)~="table"or sData.ret=="data_empty"then self._isok=false return end
+self.myPos=sData.pos self.power=sData.fight_force or 0 self.updatePowerTime=sData.update_fmt_time or 0
+self._supportMap={}if sData.support_pos~=nil and sData.support_pos~=0 then self._supportMap[ContestConst.CONTEST_TIME_STATE_GET1]={[sData.support_pos]=sData.support_pos}
+end if sData.begin_time==0 then local startTime=g.databaseManager.contestConfigReader:getDbByKey("startTime")
+self._begainTime=g.timeUtil:getSecondByString2(startTime)else self._begainTime=sData.begin_time end self:_initContestState(self._begainTime)
+if not self:_resolveCurrentStateDto(sData)then return end self._fight32Time=sData.challenge_time or 0
+self:_addTrigerTimer()if not self._isSc then self._isSc=true g.network:regPushCallback(g.netConst.SC_CONTEST_CHANGE_POS_OF32,function(ret)self:_posOf32ChangeHandler(ret)end)
+end self:sendNoteToRoyalCity()self._isok=true end
+function _posOf32ChangeHandler(self,ret)self.csChangePosData={atkName=ret.name,atkServerId=ret.server_id}
+self.myPos=ret.pos sendNotification(g.noteConst.NOTE_CONTEST_CHANGE_POS_SC)end
+function _csPromotionInfo(self,endCallback)g.network:sendMsg(g.netConst.CS_CONTEST_GETPROMOTIONiNFO,function(ret,args)
+self:resetPromotionHeroData(ret)if endCallback then endCallback()end end,{})end
+function contestIsOpen(self)if g.mainData.userdata.contest_close then return false end if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_133,false)then
+return false end local startTime=g.databaseManager.contestConfigReader:getDbByKey("startTime")startTime=g.timeUtil:getSecondByString2(startTime)
+if g.timeManager:getServerTime()<startTime then return false end if not self._isok then return false end
+return true end function isEnterState(self,state)if state==ContestConst.CONTEST_TIME_STATE_GET32 then
+return self.myPos~=-1 end if self:_isPromotionStateVal(state)and self._heroPromotionData then for _,v in pairs(self._heroPromotionData)do
+if v:isMe()then return v:isEnterState(state)end end end return false end
+function updataPowerSuccess(self,ret)self.updatePowerTime=g.timeManager:getServerTime()if self._herosMap and self._herosMap[self.myPos]then
+self._herosMap[self.myPos].power=ret.fight_force or self.power end if self._heroPromotionData then for _,v in pairs(self._heroPromotionData)do
+if v:isMe()then v.power=ret.fight_force or self.power break end end end self.power=ret.fight_force or self.power
+end function getMyHeroDtoOfPromotion(self)if self._heroPromotionData then for _,v in pairs(self._heroPromotionData)do
+if v:isMe()then return v end end end end
+function getUpdatePowerTime(self)return self.updatePowerTime end
+function resetPromotionHeroData(self,ret)if not self._heroPromotionData then self._heroPromotionData={}
+for i=1,ContestConst.CONTEST_TOTAL_NUM do self._heroPromotionData[i]=ContestPromotionHeroDto:new()end end
+if ret==nil then return end local playerLists=ret.playerLists or{}for k,info in pairs(playerLists)do
+local state=8-tonumber(k)local stateIsFinish=self._contestStateMap[state]:isFinish()for key,v in pairs(info.playerLists or{})do
+local herodto=self._heroPromotionData[tonumber(key)]herodto:setPromotionData(v,state,stateIsFinish and true or false)
+end end end function getPromotionHeroData(self)return self._heroPromotionData end
+function getSupportHerosBySatate(self,state)if self._heroSupportData then return self._heroSupportData end
+self._heroSupportData={}for _,v in pairs(self._heroPromotionData)do if v:isEnterState(state)then table.insert(self._heroSupportData,v)
+end end table.sort(self._heroSupportData,function(a,b)return a.power>b.power end)return self._heroSupportData
+end function getMySupportDataByState(self,state)local tb={}if type(self._supportMap)~="table"or not self._supportMap[state]then return tb end
+for _,pos in pairs(self._supportMap[state])do table.insert(tb,self._heroPromotionData[pos])end table.sort(tb,function(a,b)return a.power>b.power end)
+return tb end function supportSuccess(self,state,pos)self._supportMap=self._supportMap or{}self._supportMap[state]=self._supportMap[state]or{}
+self._supportMap[state][pos]=pos end
+function isHasSupportByStatePos(self,state,pos)if type(self._supportMap)~="table"or not self._supportMap[state]then return false end
+if next(self._supportMap[state])then return true end if not self._supportMap[state][pos]then return false end
+return true end function isHasSupportByState(self,state)state=state or ContestConst.CONTEST_TIME_STATE_GET1
+return type(self._supportMap)=="table"and self._supportMap[state]~=nil end
+function setRankData(self,ret)self._heroRankTb={}for _,v in pairs(ret)do local dto=ContestHeroDto:new()
+dto:setDataForRank(v)table.insert(self._heroRankTb,dto)end end
+function getHeroRankDatas(self)return self._heroRankTb end
+function cruHasSupportSign(self)return self:isInSupportTime()and not self:isHasSupportByState()end
+end end,true)
 _R("game/gamedata/CopyData",function(...) module(...,_SC"BindableData",_PS)
 CopyChapterInfoDto=_RS"copy.CopyChapterInfoDto"
 CopyInfoDto=_RS"copy.CopyInfoDto"
@@ -5716,95 +5269,54 @@ end
 _B(_M,"getTabList",6000)
 function getAttrRecordById(a,b)return a.attrRecord[b]end
 function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_186}end end)
-_R("game/gamedata/FashionData",function(...) module(...,_SC"BindableData",_PS)
-FormationTipUtil=_RM"heroFormation.FormationTipUtil"
-fashionBook_records=nil
-attrMap=nil
-calculateFlag=nil
-_B(_M,"init",6337)
-function _calculateAttr(a)
-if(a.calculateFlag==true)then
-a.attrMap={}
-for b,c in ipairs(a.fashionBook_records)do
-local d=0
-for e,f in ipairs(c["fashion_id"])do
-local h=g.mainData.userdata.dress_info[f]
-if(h)then
-d=d+1
-a:_addAttrs(c["attr"..e],a.attrMap)
-end
-end
-if(d==#c["fashion_id"])then
-a:_addAttrs(c["suit_attr"],a.attrMap)
-end
-end
-a.calculateFlag=false
-end
-end
-_B(_M,"setCalculateFlag",114,"_addAttrs",4582,"_addAttr",2891,"getAttr",2767)
-function showAddAttr(a,b)
-local c=g.databaseManager.fashionReader:getRowById(b)["fashion_book_id"]
-if g.databaseManager.fashionReader:getRowById(b).is_infinite==0 then
-return
-end
-local d=g.databaseManager.fashionBookReader:getRowById(c)
-local e=0
-local f={}
-for h,i in ipairs(d["fashion_id"])do
-local j=g.mainData.userdata.dress_info[i]
-if(j)then
-e=e+1
-end
-if(b==i)then
-a:_addAttrs(d["attr"..h],f)
-end
-end
-if(e==#d["fashion_id"])then
-a:_addAttrs(d["suit_attr"],f)
-end
-local k={}
-for l,m in pairs(f)do
-table.insert(k,{l,m})
-end
-local n=#a.giftMap
-a:upDateGiftAttr()
-local o
-local p
-if#a.giftMap>n then
-local q=a.giftMap[#a.giftMap]
-local r=g.databaseManager.herogiftReader:getRowById(q)
-local s=g.databaseManager.fashionBookPointReader:getRowById(#a.giftMap)
-p=string.format(lang("translate_2462"),s.point_need)
-o=r.attri_ids
-end
-local t={fashionBook=k,fashionBookName=d["name"],bookList2=o,bookName2=p}
-g.tipsManager:showAttributeChangeTips(t)
-FormationTipUtil:showFcTip()
-end
-function getHavePoint(a)
-local b=g.mainData.userdata.dress_info or{}
-local c=g.databaseManager.fashionBookReader:getAllIds()
-local d=0
-for e,f in pairs(c)do
-local h=g.databaseManager.fashionBookReader:getRowById(tonumber(f))
-if a:checkIsActiveByBookId(h.id)then
-d=d+h.point
-end
-end
-return d
-end
-function checkIsActiveByBookId(a,b)
-local c=(g.mainData and g.mainData.userdata and g.mainData.userdata.dress_info)or{}
-local d=g.databaseManager.fashionBookReader:getRowById(tonumber(b))
-if not d or type(d.fashion_id)~="table"then return false end
-for e,f in pairs(d.fashion_id)do
-if c[f]then
-return true
-end
-end
-return false
-end
-_B(_M,"upDateGiftAttr",7839) end)
+_R("game/gamedata/FashionData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)FormationTipUtil=require("game.modules.heroFormation.FormationTipUtil")
+fashionBook_records=nil attrMap=nil calculateFlag=nil
+function init(self)if(self.fashionBook_records==nil)then local t={}local reader=g.databaseManager and g.databaseManager.fashionBookReader
+local ids=(reader and reader:getAllIds())or{}for _,id in ipairs(ids)do local record=reader:getRowById(id)
+if type(record)=="table"then table.insert(t,record)end end self.fashionBook_records=t end self:setCalculateFlag()
+self:upDateGiftAttr()end function _calculateAttr(self)if(self.calculateFlag==true)then self.attrMap={}for _,record in ipairs(type(self.fashionBook_records)=="table"and self.fashionBook_records or{})do
+local suit_have_num=0 local fids=type(record["fashion_id"])=="table"and record["fashion_id"]or{}local dressInfo=(g.mainData and g.mainData.userdata and g.mainData.userdata.dress_info)or{}
+for index,id in ipairs(fids)do local is_have=dressInfo[id]if(is_have)then suit_have_num=suit_have_num+1
+self:_addAttrs(record["attr"..index],self.attrMap)end end if(#fids>0 and suit_have_num==#fids)then self:_addAttrs(record["suit_attr"],self.attrMap)
+end end self.calculateFlag=false end end
+function setCalculateFlag(self)self.calculateFlag=true end
+function _addAttrs(self,list,map)if type(list)~="table"or type(map)~="table"then return end for index,attr in ipairs(list)do
+local key,value=attr[1],attr[2]self:_addAttr(key,value,map)end end
+function _addAttr(self,key,value,map)if key==nil or value==nil or type(map)~="table"then return end local value_old=map[key]or 0
+map[key]=value_old+value end function getAttr(self,key)self:_calculateAttr()return(self.attrMap and self.attrMap[key])or 0
+end function showAddAttr(self,id)if not id then return end local fashionReader=g.databaseManager and g.databaseManager.fashionReader
+local bookReader=g.databaseManager and g.databaseManager.fashionBookReader local fashionRow=fashionReader and fashionReader:getRowById(id)or nil
+if type(fashionRow)~="table"then return end if fashionRow.is_infinite==0 then return end local fashion_book_id=fashionRow["fashion_book_id"]
+local record=(bookReader and fashion_book_id)and bookReader:getRowById(fashion_book_id)or nil if type(record)~="table"then
+return end local suit_have_num=0 local fids=type(record["fashion_id"])=="table"and record["fashion_id"]or{}
+local dressInfo=(g.mainData and g.mainData.userdata and g.mainData.userdata.dress_info)or{}local map={}
+for index,_id in ipairs(fids)do local is_have=dressInfo[_id]if(is_have)then suit_have_num=suit_have_num+1
+end if(id==_id)then self:_addAttrs(record["attr"..index],map)end end if(#fids>0 and suit_have_num==#fids)then
+self:_addAttrs(record["suit_attr"],map)end local list={}for k,v in pairs(map)do table.insert(list,{k,v})
+end self.giftMap=type(self.giftMap)=="table"and self.giftMap or{}local giftNum=#self.giftMap self:upDateGiftAttr()
+local bookList2 local bookName2 if#self.giftMap>giftNum then local giftId=self.giftMap[#self.giftMap]
+local giftReader=g.databaseManager and g.databaseManager.herogiftReader local pointReader=g.databaseManager and g.databaseManager.fashionBookPointReader
+local gift=giftReader and giftReader:getRowById(giftId)or nil local pointRecord=pointReader and pointReader:getRowById(#self.giftMap)or nil
+if type(pointRecord)=="table"and pointRecord.point_need then bookName2=string.format(lang("translate_2462"),pointRecord.point_need)
+end if type(gift)=="table"then bookList2=gift.attri_ids end end local tab={fashionBook=list,fashionBookName=record["name"],bookList2=bookList2,bookName2=bookName2}
+g.tipsManager:showAttributeChangeTips(tab)FormationTipUtil:showFcTip()end
+function getHavePoint(self)local reader=g.databaseManager and g.databaseManager.fashionBookReader local ids=(reader and reader:getAllIds())or{}
+local havePoint=0 for i,id in pairs(ids)do local record=reader:getRowById(tonumber(id))if type(record)=="table"and record.id and self:checkIsActiveByBookId(record.id)then
+havePoint=havePoint+(tonumber(record.point)or 0)end end return havePoint end
+function checkIsActiveByBookId(self,bookId)local tb=(g.mainData and g.mainData.userdata and g.mainData.userdata.dress_info)or{}
+local reader=g.databaseManager and g.databaseManager.fashionBookReader local record=(reader and bookId)and reader:getRowById(tonumber(bookId))or nil
+if type(record)~="table"or type(record.fashion_id)~="table"then return false end for k,fashionId in pairs(record.fashion_id)do
+if tb[fashionId]then return true end end return false end
+function upDateGiftAttr(self)self.giftMap={}local point=self:getHavePoint()local pointReader=g.databaseManager and g.databaseManager.fashionBookPointReader
+local ids=(pointReader and pointReader:getAllIds())or{}for _,id in ipairs(ids)do local record=pointReader:getRowById(id)
+if type(record)=="table"and record.point_need and point>=record.point_need and record.hero_gift_id then
+table.insert(self.giftMap,record.hero_gift_id)end end self.attrList_giftAddAll={}local giftReader=g.databaseManager and g.databaseManager.herogiftReader
+if not giftReader then return end for _,giftId in ipairs(self.giftMap)do local gift=giftReader:getRowById(giftId)
+if(type(gift)=="table"and gift["gift_type"]and type(gift["attri_ids"])=="table")then local attrs={}for _,v in ipairs(gift["attri_ids"])do
+attrs[v[1]]=v[2]end local t={["type"]=gift["gift_type"],["attrs"]=attrs}table.insert(self.attrList_giftAddAll,t)
+end end end
+end end,true)
 _R("game/gamedata/FiendData",function(...) module(...,_SC"BindableData",_PS)fiendMaxDamage=1
 function toString(a)return"FiendData"end
 function ctor(a)
@@ -5932,17 +5444,17 @@ end
 return c
 end
 _B(_M,"getRewardPreviewListData",6010) end)
-_R("game/gamedata/FindBackData",function(...) module(...,_SC"BindableData",_PS)
-function ctor(a)super.ctor(a)a.isShowBtn=true end
-function toString(a)return"FindBackData"end
-function methodName(a)return"recoverReward.getInfo"end
-function _checkSwitchOpen(a)
-return g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_84)
-end
-function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_84}end
-function isShow(a)return#a.data>0 and a.isShowBtn end
-function setShow(a,b)a.isShowBtn=b end
-_B(_M,"parseData",575) end)
+_R("game/gamedata/FindBackData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)
+function ctor(self)super.ctor(self)self.data={}self.isShowBtn=true end
+function toString(self)return"FindBackData"end
+function methodName(self)return"recoverReward.getInfo"end
+function _checkSwitchOpen(self)return g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_84)
+end function getOpenSwitchEnums(self)return{g.openSwitchConst.NODE_84}end
+function isShow(self)return type(self.data)=="table"and#self.data>0 and self.isShowBtn==true end
+function setShow(self,isShow)self.isShowBtn=isShow end
+function parseData(self,data)self.data=(type(data)=="table")and data or{}end
+end end,true)
 _R("game/gamedata/FirstRideBaseData",function(...) module(...,_SC"BindableData",_PS)
 FirstRideNetwork=_RM"firstRide.FirstRideNetwork"
 _csMethodConst="CS_FIRST_RIDE_GET_BASE_INFO"
@@ -7447,130 +6959,45 @@ local c=b.data.send_data
 a:_handleNewItemsMap(c["add"][ItemConsts.ITEM_TYPE_GOD_ANIMAL])
 end
 _B(_M,"_addGodAnimalBookBonus",695) end)
-_R("game/gamedata/GodAnimalExploreData",function(...) module(...,_SC"BindableData",_PS)
-function ctor(a)
-a.info={}
-a.info_changed=false
-a.map_fresh=false
-a.info_changed_by_explore_times=false
-a.map_fresh_choose=false
-a.map_inspire=false
-end
-_B(_M,"methodName",310)
-function godAnimalExploreIsOpen(a)
-local b=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_160)
-local c=tonumber(b and b["require_lv"])or 0
-if(tonumber(g.mainData.userdata and g.mainData.userdata.level)or 0)<c then
-return false
-end
-return true
-end
-function parseData(a,b)
-if b=="not open"then
-Logger.showWarning("神兽探险未开启！")
-return
-end
-a:push2FixedTimeRefreshData()
-if not a:godAnimalExploreIsOpen()then
-Logger.showWarning("神兽探险未开启！")
-return
-end
-a.info_changed=false
-a.info_changed_by_explore_times=false
-a.map_fresh=false
-a.map_inspire=false
-a.info=b
-a.info.flag_for_client=true
-a.gold_recharge_accum_all=g.mainData.userdata.gold_recharge_accum_all
-g.mainData.userdata:bindSetter("gold_recharge_accum_all",a._rechargeChange,a)
-if not hasNotification(g.noteConst.NOTE_RECHARGE_ACCUM,a)then
-regNotification(g.noteConst.NOTE_RECHARGE_ACCUM,a.onRechargeAccum,a)
-end
-end
-function _rechargeChange(a)
-if not a:godAnimalExploreIsOpen()then
-Logger.showWarning("神兽探险未开启！")
-return
-end
-end
-function onRechargeAccum(a,b)
-if not a:godAnimalExploreIsOpen()then
-Logger.showWarning("神兽探险未开启！")
-return
-end
-end
-function fixedTimeRefreshData(a)
-if not a:godAnimalExploreIsOpen()then
-Logger.showWarning("神兽探险未开启！")
-return
-end
-a:resetState()
-local b=a.info
-b.va_adventure_buy[1]=0
-b.va_adventure_buy[3]=0
-b.va_map_buy[1]=0
-a:setInfo(b)
-a.info_changed=true
-end
-_B(_M,"getInfoChanged",87,"getInfo",86,"setInfo",579)
-function getMapInfo(a)
-local b={}
-for c,d in pairs(a.info.va_map)do
-b[tonumber(c)]=d
-end
-return b
-end
-function getLastExploreTimes(a)
-if not a:godAnimalExploreIsOpen()then
-Logger.showWarning("神兽探险未开启！")
-return
-end
-local b=a.info.va_adventure_buy[3]
-local c=g.databaseManager.godAnimalExploreReader:getRowById(1).explore_times
-local d=a.info.va_adventure_buy[1]
-local e=d+c-b
-return e
-end
-function getLastExploreBuyTimes(a)
-if not a:godAnimalExploreIsOpen()then
-Logger.showWarning("神兽探险未开启！")
-return
-end
-local b=a.info.va_adventure_buy[1]
-local c=g.databaseManager.vipReader:getGodAnimalExploreBuyMax(g.mainData.userdata.vip)
-local d=c-b
-return d
-end
-function hasFreeExploreTimes(a)
-if not a:godAnimalExploreIsOpen()then
-Logger.showWarning("神兽探险未开启！")
-return false
-end
-local b=a.info.va_adventure_buy[3]
-local c=g.databaseManager.godAnimalExploreReader:getRowById(1).explore_times
-if b<c then
-return true
-end
-return false
-end
-function checkGodAnimalExploreRP(a)
-if not a:godAnimalExploreIsOpen()then
-Logger.showWarning("神兽探险未开启！")
-return false
-end
-if g.util:getTblLen(a.info)<=0 then
-Logger.showWarning("神兽探险未开启！")
-return false
-end
-for b,c in pairs(a.info.va_map)do
-for d,e in pairs(c.godAnimal)do
-if e.finished==true and e.rewareded==false then
-return true
-end
-end
-end
-return false
-end end)
+_R("game/gamedata/GodAnimalExploreData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)
+function ctor(self)self.info={}self.info_changed=false self.map_fresh=false self.info_changed_by_explore_times=false
+self.map_fresh_choose=false self.map_inspire=false end
+function methodName(self)return g.netConst.CS_GOD_ANIMAL_ADVENTURE_GETINFO end
+function godAnimalExploreIsOpen(self)local row=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_160)
+local require_lv=tonumber(row and row["require_lv"])or 0 if(tonumber(g.mainData.userdata and g.mainData.userdata.level)or 0)<require_lv then
+return false end return true end
+function parseData(self,data)if data=="not open"then Logger.showWarning("神兽探险未开启！")return end self:push2FixedTimeRefreshData()
+if not self:godAnimalExploreIsOpen()then Logger.showWarning("神兽探险未开启！")return end self.info_changed=false
+self.info_changed_by_explore_times=false self.map_fresh=false self.map_inspire=false self.info=data self.info.flag_for_client=true
+self.gold_recharge_accum_all=g.mainData.userdata.gold_recharge_accum_all g.mainData.userdata:bindSetter("gold_recharge_accum_all",self._rechargeChange,self)
+if not hasNotification(g.noteConst.NOTE_RECHARGE_ACCUM,self)then regNotification(g.noteConst.NOTE_RECHARGE_ACCUM,self.onRechargeAccum,self)
+end end function _rechargeChange(self)if not self:godAnimalExploreIsOpen()then Logger.showWarning("神兽探险未开启！")
+return end end function onRechargeAccum(self,data)if not self:godAnimalExploreIsOpen()then Logger.showWarning("神兽探险未开启！")
+return end end function fixedTimeRefreshData(self)if not self:godAnimalExploreIsOpen()then Logger.showWarning("神兽探险未开启！")
+return end self:resetState()local info=self.info info.va_adventure_buy[1]=0 info.va_adventure_buy[3]=0
+info.va_map_buy[1]=0 self:setInfo(info)self.info_changed=true end
+function getInfoChanged(self)return self.info_changed end
+function getInfo(self)return self.info end
+function setInfo(self,info)self.info=info end
+function getMapInfo(self)local map_tab={}for k,v in pairs(self.info.va_map)do map_tab[tonumber(k)]=v end
+return map_tab end function getLastExploreTimes(self)if not self:godAnimalExploreIsOpen()then Logger.showWarning("神兽探险未开启！")
+return end local already_buy_explore_times=self.info.va_adventure_buy[3]local free_explore_times=g.databaseManager.godAnimalExploreReader:getRowById(1).explore_times
+local buy_explore_times=self.info.va_adventure_buy[1]local last_explore_times=buy_explore_times+free_explore_times-already_buy_explore_times
+return last_explore_times end
+function getLastExploreBuyTimes(self)if not self:godAnimalExploreIsOpen()then Logger.showWarning("神兽探险未开启！")
+return end local buy_explore_times=self.info.va_adventure_buy[1]local buy_limit=g.databaseManager.vipReader:getGodAnimalExploreBuyMax(g.mainData.userdata.vip)
+local last_explore_buy_times=buy_limit-buy_explore_times return last_explore_buy_times end
+function hasFreeExploreTimes(self)if not self:godAnimalExploreIsOpen()then Logger.showWarning("神兽探险未开启！")
+return false end if type(self.info)~="table"or type(self.info.va_adventure_buy)~="table"then return false
+end local already_explore_times=tonumber(self.info.va_adventure_buy[3])or 0 local row=g.databaseManager.godAnimalExploreReader:getRowById(1)
+local free_explore_times=tonumber(row and row.explore_times)or 0 if already_explore_times<free_explore_times then
+return true end return false end
+function checkGodAnimalExploreRP(self)if not self:godAnimalExploreIsOpen()then Logger.showWarning("神兽探险未开启！")
+return false end if g.util:getTblLen(self.info)<=0 then Logger.showWarning("神兽探险未开启！")return false end
+for k,map_data in pairs(self.info.va_map)do for k,pos_data in pairs(map_data.godAnimal)do if pos_data.finished==true and pos_data.rewareded==false then
+return true end end end return false end
+end end,true)
 _R("game/gamedata/GodAnimalTowerData",function(...) module(...,_SC"BindableData",_PS)layer_map=nil
 function ctor(a,...)super.ctor(a,...)a.layer_map={}end
 function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_102}end

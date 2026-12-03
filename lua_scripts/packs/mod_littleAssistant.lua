@@ -1,87 +1,84 @@
 local _P=require("packs.init") local _R=_P.r local _A=_P.a local _B=_P.b local _PS=package.seeall local _SM=_P.sm local _SU=_P.su local _SC=_P.sc local _RM=_P.rm local _RS=_P.rs local _RC=_P.rc local _RU=_P.ru
-_R("game/modules/littleAssistant/AssistantShopCommonQuickPanel",function(...) module(...,_SU"BasePanel",_PS)
-ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-TabButtonList=_RU"TabButtonList"
-PageNavigator=_RU"PageNavigatorUI"
-ShopCommonQuickChooseCell=_RM"shop.components.commonQuick.ShopCommonQuickChooseCell"
-BagConsts=_RM"bag.BagConst.BagConsts"
-ShopCommonQuickResultCostCell=_RM"shop.components.commonQuick.ShopCommonQuickResultCostCell"
-_B(_M,"ctor",5288,"_init",4246)
-function intButtonNameConfig(a)
-a.buttonNameConfig={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_GOLD]={lang("ui_239")}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_TOWER]={lang("ui_239"),lang("ui_179"),lang("ui_1154")}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_ARENA]={lang("ui_769")}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_CLAN]={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_RENOWN]={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_HONOUR]={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_SOLO]={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_CROSSBATTLE]={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_GOD]={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_HERO_LEGEND]={lang("ui_1081"),lang("ui_2358"),lang("ui_2940")}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_CLASSICSWAR]={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_DEVILCOPY]={}
-a.buttonNameConfig[g.shopConst.SHOP_TYPE_NATIONALWAR]={}
-end
-function initGetItemsFunMap(a)
-a.getItemsFunMap={}
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_GOLD]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_TOWER]=function(b)
-if b==1 then
-return a._proxy:getGoodItemsByType(g.shopConst.GOODSITEM)
-elseif b==2 then
-return a._proxy:getGoodItemsByType(g.shopConst.PURPLEITEM)
-elseif b==3 then
-return a._proxy:getGoodItemsByType(g.shopConst.ORANGEITEM)
-end
-end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_ARENA]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_CLAN]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_RENOWN]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_HONOUR]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_SOLO]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_CROSSBATTLE]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_GOD]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_HERO_LEGEND]=function(b)
-if b==1 then
-return a._proxy:getGoodItemsByType(g.shopConst.PURPLEITEM)
-elseif b==2 then
-return a._proxy:getGoodItemsByType(g.shopConst.ORANGEITEM)
-elseif b==3 then
-return a._proxy:getGoodItemsByType(g.shopConst.REDITEM)
-end
-end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_CLASSICSWAR]=function()return a._proxy:getQuikShopItems()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_DEVILCOPY]=function()return a._proxy:getItemsData()end
-a.getItemsFunMap[g.shopConst.SHOP_TYPE_NATIONALWAR]=function()return a._proxy:getItemsData()end
-end
-function _initlayout(a)
-a.panel=g.baseJsonUI:new("UI_Shop_common_shortcutBuy_choose")
-a.bt_tag1=a.panel:getUIByName("Button_tag1")
-a.bt_tag2=a.panel:getUIByName("Button_tag2")
-a.bt_tag3=a.panel:getUIByName("Button_tag3")
-a.listview=a.panel:getUIByName("ListView_show")
-a.lb_cost=a.panel:getUIByName("Label_costNum")
-a.img_bg=a.panel:getUIByName("Image_bg3")
-a.listView_price=a.panel:getUIByName("ListView_price")
-a:setOutSideClose(true)
-a:addWidget(a.panel)
-a.bt_buy=a.panel:getUIByName("Button_buy")
-a.bt_buy:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
-a.bt_buy:setTitleText(lang("friend_18"))
-a.panel:addEvent(a:createTabEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-a:setButtonNames()
-end
-_B(_M,"setButtonNames",5745,"checkBagIsFull",7708,"_initListView",4843,"_initNavigator",6413,"cellCreater",5719,"onCellNumChange",186,"updateListViewPrice",7864,"_setTagButtons",7443,"onBtnCallback",6670,"isItemsCostGold",5906,"createTabEvent",5219,"createTabSound",3608,"add500",4902,"reduce500",6577)
-function quickBuy(a)
-if(a._callback)then
-a._callback()
-end
-a:close()
-end
-_B(_M,"resetCommonQuickPanel",211,"dispose",2551)
-function getName(a)return g.panelNameConst.assistantShopCommonQuickPanel end end)
+_R("game/modules/littleAssistant/AssistantShopCommonQuickPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")
+TabButtonList=require("ui.TabButtonList")PageNavigator=require("ui.PageNavigatorUI")
+ShopCommonQuickChooseCell=require("game.modules.shop.components.commonQuick.ShopCommonQuickChooseCell")
+BagConsts=require("game.modules.bag.BagConst.BagConsts")ShopCommonQuickResultCostCell=require("game.modules.shop.components.commonQuick.ShopCommonQuickResultCostCell")
+function ctor(self,options,args)super.ctor(self)self._shopType=args.type self._proxy=args.proxy self._callback=args.callback
+self:_init()regNotification(g.noteConst.NOYR_CLEAR_CHECK_DATA,self.resetCommonQuickPanel,self)end
+function _init(self)self:intButtonNameConfig()self:initGetItemsFunMap()self:_initlayout()self:_initNavigator()
+self:_initListView()self:_setTagButtons()self:onBtnCallback(1)end
+function intButtonNameConfig(self)self.buttonNameConfig={}self.buttonNameConfig[g.shopConst.SHOP_TYPE_GOLD]={lang("ui_239")}
+self.buttonNameConfig[g.shopConst.SHOP_TYPE_TOWER]={lang("ui_239"),lang("ui_179"),lang("ui_1154")}self.buttonNameConfig[g.shopConst.SHOP_TYPE_ARENA]={lang("ui_769")}
+self.buttonNameConfig[g.shopConst.SHOP_TYPE_CLAN]={}self.buttonNameConfig[g.shopConst.SHOP_TYPE_RENOWN]={}
+self.buttonNameConfig[g.shopConst.SHOP_TYPE_HONOUR]={}self.buttonNameConfig[g.shopConst.SHOP_TYPE_SOLO]={}
+self.buttonNameConfig[g.shopConst.SHOP_TYPE_CROSSBATTLE]={}self.buttonNameConfig[g.shopConst.SHOP_TYPE_GOD]={}
+self.buttonNameConfig[g.shopConst.SHOP_TYPE_HERO_LEGEND]={lang("ui_1081"),lang("ui_2358"),lang("ui_2940")}
+self.buttonNameConfig[g.shopConst.SHOP_TYPE_CLASSICSWAR]={}self.buttonNameConfig[g.shopConst.SHOP_TYPE_DEVILCOPY]={}
+self.buttonNameConfig[g.shopConst.SHOP_TYPE_NATIONALWAR]={}end
+function initGetItemsFunMap(self)self.getItemsFunMap={}self.getItemsFunMap[g.shopConst.SHOP_TYPE_GOLD]=function()return self._proxy:getItemsData()end
+self.getItemsFunMap[g.shopConst.SHOP_TYPE_TOWER]=function(index)if index==1 then return self._proxy:getGoodItemsByType(g.shopConst.GOODSITEM)
+elseif index==2 then return self._proxy:getGoodItemsByType(g.shopConst.PURPLEITEM)elseif index==3 then
+return self._proxy:getGoodItemsByType(g.shopConst.ORANGEITEM)end end self.getItemsFunMap[g.shopConst.SHOP_TYPE_ARENA]=function()return self._proxy:getItemsData()end
+self.getItemsFunMap[g.shopConst.SHOP_TYPE_CLAN]=function()return self._proxy:getItemsData()end self.getItemsFunMap[g.shopConst.SHOP_TYPE_RENOWN]=function()return self._proxy:getItemsData()end
+self.getItemsFunMap[g.shopConst.SHOP_TYPE_HONOUR]=function()return self._proxy:getItemsData()end self.getItemsFunMap[g.shopConst.SHOP_TYPE_SOLO]=function()return self._proxy:getItemsData()end
+self.getItemsFunMap[g.shopConst.SHOP_TYPE_CROSSBATTLE]=function()return self._proxy:getItemsData()end
+self.getItemsFunMap[g.shopConst.SHOP_TYPE_GOD]=function()return self._proxy:getItemsData()end self.getItemsFunMap[g.shopConst.SHOP_TYPE_HERO_LEGEND]=function(index)
+if index==1 then return self._proxy:getGoodItemsByType(g.shopConst.PURPLEITEM)elseif index==2 then return self._proxy:getGoodItemsByType(g.shopConst.ORANGEITEM)
+elseif index==3 then return self._proxy:getGoodItemsByType(g.shopConst.REDITEM)end end self.getItemsFunMap[g.shopConst.SHOP_TYPE_CLASSICSWAR]=function()return self._proxy:getQuikShopItems()end
+self.getItemsFunMap[g.shopConst.SHOP_TYPE_DEVILCOPY]=function()return self._proxy:getItemsData()end self.getItemsFunMap[g.shopConst.SHOP_TYPE_NATIONALWAR]=function()return self._proxy:getItemsData()end
+end function _initlayout(self)self.panel=g.baseJsonUI:new("UI_Shop_common_shortcutBuy_choose")self.bt_tag1=self.panel:getUIByName("Button_tag1")
+self.bt_tag2=self.panel:getUIByName("Button_tag2")self.bt_tag3=self.panel:getUIByName("Button_tag3")self.listview=self.panel:getUIByName("ListView_show")
+self.lb_cost=self.panel:getUIByName("Label_costNum")self.img_bg=self.panel:getUIByName("Image_bg3")self.listView_price=self.panel:getUIByName("ListView_price")
+self:setOutSideClose(true)self:addWidget(self.panel)self.bt_buy=self.panel:getUIByName("Button_buy")self.bt_buy:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
+self.bt_buy:setTitleText(lang("friend_18"))self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())
+self:setButtonNames()end function setButtonNames(self)local config=self.buttonNameConfig[self._shopType]
+if(config)then for index=1,3 do local name=config[index]local button=self["bt_tag"..index]if(name)then
+button:setTitleText(name)else button:setVisible(false)end end end end
+function checkBagIsFull(self)if self._shopType==g.shopConst.SHOP_TYPE_SOUL then if g.mainData.bagData:bagIsFullByBagType(BagConsts.BAG_SOUL)then return true end
+if g.mainData.bagData:bagIsFullByBagType(BagConsts.BAG_TREASURE)then return true end elseif self._shopType==g.shopConst.SHOP_TYPE_AWAKE then
+if g.mainData.bagData:bagIsFullByBagType(BagConsts.BAG_AWAKE)then return true end elseif self._shopType==g.shopConst.SHOP_TYPE_PET then
+if g.mainData.bagData:bagIsFullByBagType(BagConsts.BAG_PET)then return true end elseif self._shopType==g.shopConst.SHOP_TYPE_GOD_ANIMAL then
+if g.mainData.bagData:bagIsFullByBagType(BagConsts.BAG_GOD_ANIMAL)then return true end elseif self._shopType==g.shopConst.SHOP_TYPE_GEM then
+if g.mainData.bagData:bagIsFullByBagType(BagConsts.BAG_GEM)then return true end end return false end
+function _initListView(self)self._listViewAdapter=ListViewWithBaseCellAdapter:new()self._listViewAdapter:regUI(self.listview,nil,122,5,2,466,10)
+self._listViewAdapter:regCellCreater(self.cellCreater,self)end
+function _initNavigator(self)self._pageNavigator=PageNavigator:new()self._pageNavigator:regUI(nil,nil,nil,true,g.soundConst.SOUND_BAG_OPEN_GRID_BTN)
+local has_gold=g.mainData.userdata.gold self._pageNavigator:regPageInfo(has_gold,1)self._pageNavigator:setCurrentPage(self._proxy:getNormalAutoBuyGoldLimit())
+self.lb_cost:setText(self._pageNavigator:getCurrentPage())end
+function cellCreater(self,index,data)local cell=self._listViewAdapter:getCellByCellTypeFromPool("ShopCommonQuickChooseCell")
+if cell~=nil then return cell end cell=ShopCommonQuickChooseCell:new()cell:setCellType("ShopCommonQuickChooseCell")
+cell:setProxy(self._proxy)cell.onCellNumChangeCallback=function()self:onCellNumChange()end return cell
+end function onCellNumChange(self)self:updateListViewPrice()end
+function updateListViewPrice(self)self.listView_price:removeAllItems()local data=self._proxy:getCommomQuickCost()
+local resMap={}local itemMap=data["costItem"]for _,res in ipairs(data["costRes"])do for type,num in pairs(res)do
+resMap[type]=(resMap[type]or 0)+num end end for id,num in pairs(resMap)do local cell=ShopCommonQuickResultCostCell:new()
+local path=g.priceIconFactory:getPriceIconPath(id)cell:setData(num,path)self.listView_price:pushBackCustomItem(cell.panel)
+end for id,num in pairs(itemMap)do local cell=ShopCommonQuickResultCostCell:new()local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(id)or""
+cell:setData(num,path)self.listView_price:pushBackCustomItem(cell.panel)end end
+function _setTagButtons(self)self.tabButtons=TabButtonList:new()local btnMap={}btnMap[self.bt_tag1]=function()self:onBtnCallback(1)end
+btnMap[self.bt_tag2]=function()self:onBtnCallback(2)end btnMap[self.bt_tag3]=function()self:onBtnCallback(3)end
+self.tabButtons:setButtonTitleColorAndStroke(ccc3(0xbf,0xa2,0x75),ccc3(0x26,0x17,0x17),ccc3(0xff,0xff,0xff),ccc3(0x5c,0x33,0x20))
+self.tabButtons:setAllDefaultSound()self.tabButtons:setButtons(btnMap)self.tabButtons:setDefaultSelect(self.bt_tag1)
+end function onBtnCallback(self,index)local data={}local getItemsFun=self.getItemsFunMap[self._shopType]
+if(getItemsFun)then data=getItemsFun(index)end local list={}for _,shopItem in ipairs(data)do table.insert(list,shopItem)
+end self._listViewAdapter:resetData(self._proxy:getCommonData(list))self.img_bg:setVisible(self:isItemsCostGold(list))
+self:updateListViewPrice()end
+function isItemsCostGold(self,items)for _,shopItem in ipairs(items)do if(shopItem["priceType1"]==g.priceTypeConst.GOLD and shopItem["price1"]>0)then
+return true end if(shopItem["priceType2"]==g.priceTypeConst.GOLD and shopItem["price2"]>0)then return true
+end end return false end function createTabEvent(self)local tab={}tab["Button_reduce500"]=function()self:reduce500()end
+tab["Button_add500"]=function()self:add500()end tab["Button_buy"]=function()self:quickBuy()end return tab
+end function createTabSound(self)local tab={}tab["Button_reduce500"]=64 tab["Button_add500"]=64 tab["Button_buy"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+return tab end function add500(self)self._pageNavigator:setCurrentPage(self._pageNavigator:getCurrentPage()+500)
+self.lb_cost:setText(self._pageNavigator:getCurrentPage())self._proxy:setNormalAutoBuyGoldLimit(self._pageNavigator:getCurrentPage())
+end function reduce500(self)local current_num=self._pageNavigator:getCurrentPage()local lower=100 if current_num-500>=lower then
+self._pageNavigator:setCurrentPage(self._pageNavigator:getCurrentPage()-500)self.lb_cost:setText(self._pageNavigator:getCurrentPage())
+else self._pageNavigator:setCurrentPage(lower)self.lb_cost:setText(lower)end self._proxy:setNormalAutoBuyGoldLimit(self._pageNavigator:getCurrentPage())
+end function quickBuy(self)if(self._callback)then self._callback()end self:close()end
+function resetCommonQuickPanel(self)self:onBtnCallback(1)end
+function dispose(self)super.dispose(self)removeNotification(g.noteConst.NOYR_CLEAR_CHECK_DATA,self)self.panel=nil
+end function getName(self)return g.panelNameConst.assistantShopCommonQuickPanel end
+end end,true)
 _R("game/modules/littleAssistant/AssistantShopQuickPanel",function(...) module(...,_SM"shop.components.quick.ShopQuickPanel",_PS)
 function ctor(a,b,c)
 super.super.ctor(a,b,c)
@@ -534,65 +531,48 @@ function decNum(a)a.eliteSweepTimes=a.eliteSweepTimes-1 if a.eliteSweepTimes<0 t
 function incNum(a)a.eliteSweepTimes=a.eliteSweepTimes+1 if a.eliteMaxTimes and a.eliteSweepTimes>a.eliteMaxTimes then a.eliteSweepTimes=a.eliteMaxTimes g.alertSuspend:showAlert(lang"translate_2078")end if a.eliteSweepTimes>99 then a.eliteSweepTimes=99 end a:refreshUI()end
 function createTabSound(a)local b={}b.Button_subtract_1=g.soundConst.SOUND_UI_NORMAL_CLICK b.Button_add_1=g.soundConst.SOUND_UI_NORMAL_CLICK b.Image_open=g.soundConst.SOUND_UI_NORMAL_CLICK b.Image_open_1=g.soundConst.SOUND_UI_NORMAL_CLICK return b end
 _B(_M,"createInstance",239,"run",746) end)
-_R("game/modules/littleAssistant/component/LittleAssistantLogCell",function(...) module(...,_SU"BaseListViewCell",_PS)
-LittleAssistantConst=_RM"littleAssistant.LittleAssistantConst"
-ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-LittleAssistantSweepCellItem=_RM"littleAssistant.component.LittleAssistantSweepCellItem"
-ShopCommonQuickResultCostCell=_RM"shop.components.commonQuick.ShopCommonQuickResultCostCell"
-TemplateItem=_RS"item.TemplateItem"
-_B(_M,"ctor",152)
-function initLayout(a)
-a.panel=g.baseJsonUI:new("UI_little_assistant_logcontent")
-a:addChild(a.panel)
-a:setSize(a.panel:getUIByName("Image_bg"):getSize())
-a.labelTitle=a.panel:getUIByName("Label_title")
-a.labelCishuTitle=a.panel:getUIByName("Label_tiaozhan")
-a.labelCishu=a.panel:getUIByName("Label_cishu")
-a.labelYuanbao=a.panel:getUIByName("Label_yuanbao")
-a.labelTilidan=a.panel:getUIByName("Label_tilidan")
-a.labelTili=a.panel:getUIByName("Label_tili")
-a.listView=a.panel:getUIByName("ListView_show")
-a.imgItemFrame=a.panel:getUIByName("Image_itemframe")
-a.imgItemFrame:setVisible(false)
-a.listViewAdapter=ListViewWithBaseCellAdapter:new()
-a.listViewAdapter:regUI(a.listView,nil,90,0,1,90,0)
-a.listViewAdapter:regCellCreater(a.cellCreater,a)
-end
-_B(_M,"cellCreater",4528)
-function setData(a,b)
-local c=b.va_log.reward or{}
-a:setItem(c)
-local d=LittleAssistantConst.ItemNames[b.type]
-a.labelTitle:setText(d)
-if b.va_log.num then
-if b.type==22 then
-a.labelCishuTitle:setText(lang("translate_3406"))
-a.labelCishu:setText(string.format("%s/%s",b.va_log.num,#g.mainData.arenaData._configData.challenge_reward))
-elseif b.type==5 then
-a.labelCishuTitle:setText(lang("translate_3421"))
-a.labelCishu:setText(b.va_log.num)
-else
-a.labelCishuTitle:setText(lang("ui_3816"))
-a.labelCishu:setText(b.va_log.num)
-end
-end
-a.labelYuanbao:setText(0)
-a.labelTilidan:setText(0)
-a.labelTili:setText(0)
-if b.va_log.cost then
-for e,f in ipairs(b.va_log.cost)do
-if f[1]==14 then
-a.labelTili:setText(f[3])
-elseif f[1]==2 then
-a.labelYuanbao:setText(f[3])
-elseif f[1]==4 then
-a.labelTilidan:setText(f[3])
-end
-end
-end
-end
-function setItem(a,b)a.listViewAdapter:resetData(b)end
-_B(_M,"setDataShop",8211,"setDataShopCommon",8238) end)
+_R("game/modules/littleAssistant/component/LittleAssistantLogCell",function()return function(...)
+module(...,seeall("ui.BaseListViewCell"),package.seeall)LittleAssistantConst=require("game.modules.littleAssistant.LittleAssistantConst")
+ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")LittleAssistantSweepCellItem=require("game.modules.littleAssistant.component.LittleAssistantSweepCellItem")
+ShopCommonQuickResultCostCell=require("game.modules.shop.components.commonQuick.ShopCommonQuickResultCostCell")
+TemplateItem=require("game.struct.item.TemplateItem")
+function ctor(self)self:initLayout()end
+function initLayout(self)self.panel=g.baseJsonUI:new("UI_little_assistant_logcontent")self:addChild(self.panel)
+self:setSize(self.panel:getUIByName("Image_bg"):getSize())self.labelTitle=self.panel:getUIByName("Label_title")
+self.labelCishuTitle=self.panel:getUIByName("Label_tiaozhan")self.labelCishu=self.panel:getUIByName("Label_cishu")
+self.labelYuanbao=self.panel:getUIByName("Label_yuanbao")self.labelTilidan=self.panel:getUIByName("Label_tilidan")
+self.labelTili=self.panel:getUIByName("Label_tili")self.listView=self.panel:getUIByName("ListView_show")
+self.imgItemFrame=self.panel:getUIByName("Image_itemframe")self.imgItemFrame:setVisible(false)self.listViewAdapter=ListViewWithBaseCellAdapter:new()
+self.listViewAdapter:regUI(self.listView,nil,90,0,1,90,0)self.listViewAdapter:regCellCreater(self.cellCreater,self)
+end function cellCreater(self,index,data)local cell=self.listViewAdapter:getCellByCellTypeFromPool("LittleAssistantSweepCellItem")
+if cell~=nil then return cell end cell=LittleAssistantSweepCellItem:new()cell:setCellType("LittleAssistantSweepCellItem")
+return cell end function setData(self,data)local items=data.va_log.reward or{}self:setItem(items)local title=LittleAssistantConst.ItemNames[data.type]
+self.labelTitle:setText(title)if data.va_log.num then if data.type==22 then self.labelCishuTitle:setText(lang("translate_3406"))
+self.labelCishu:setText(string.format("%s/%s",data.va_log.num,#g.mainData.arenaData._configData.challenge_reward))
+elseif data.type==5 then self.labelCishuTitle:setText(lang("translate_3421"))self.labelCishu:setText(data.va_log.num)
+else self.labelCishuTitle:setText(lang("ui_3816"))self.labelCishu:setText(data.va_log.num)end end self.labelYuanbao:setText(0)
+self.labelTilidan:setText(0)self.labelTili:setText(0)if data.va_log.cost then for k,v in ipairs(data.va_log.cost)do
+if v[1]==14 then self.labelTili:setText(v[3])elseif v[1]==2 then self.labelYuanbao:setText(v[3])elseif v[1]==4 then
+self.labelTilidan:setText(v[3])end end end end
+function setItem(self,items)self.listViewAdapter:resetData(items)end
+function setDataShop(self,data)local items=data.reward or{}self:setItem(items)local shopConfig=g.shopManager:findDBShopConfigById(data.shop)
+self.labelTitle:setText(shopConfig.name)if data.refreshNum then self.labelTopRight:setText(string.format(lang("translate_3368"),data.refreshNum))
+end local cost=data.costTb self.resCells={}for k,v in ipairs(cost)do local tCost=v local cell=ShopCommonQuickResultCostCell:new()
+if tCost[1]==g.priceTypeConst.ITEM then local itemInfo=TemplateItem:new(tCost[2])local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(itemInfo.templateId,itemInfo.small_pic)or""
+cell:setData(tCost[3],path)self.panelXiaohao:addChild(cell.panel)table.insert(self.resCells,cell)else
+local path=g.priceIconFactory:getPriceIconPath(tCost[1])cell:setData(tCost[3],path)self.panelXiaohao:addChild(cell.panel)
+table.insert(self.resCells,cell)end end local x=100 for k,v in ipairs(self.resCells)do v.panel:setPositionX(x)
+v.panel:setPositionY(-23)x=x+v.panel:getSize().width*1+30 end end
+function setDataShopCommon(self,data)local items=data.reward or{}self:setItem(items)local shopConfig=g.shopManager:findDBShopConfigById(data.shop)
+self.labelTitle:setText(shopConfig.name)local resMap={}local itemMap=data.costItem self.resCells={}local itemMap=data["costItem"]
+for _,res in ipairs(data["costRes"])do for type,num in pairs(res)do resMap[type]=(resMap[type]or 0)+num
+end end for id,num in pairs(resMap)do local cell=ShopCommonQuickResultCostCell:new()local path=g.priceIconFactory:getPriceIconPath(id)
+cell:setData(num,path)self.panelXiaohao:addChild(cell.panel)table.insert(self.resCells,cell)end for id,num in pairs(itemMap)do
+local cell=ShopCommonQuickResultCostCell:new()local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(id)or""
+cell:setData(num,path)self.panelXiaohao:addChild(cell.panel)table.insert(self.resCells,cell)end local x=100
+for k,v in ipairs(self.resCells)do v.panel:setPositionX(x)v.panel:setPositionY(-8)v.panel:setScale(1.2)x=x+v.panel:getSize().width*1+10
+end end
+end end,true)
 _R("game/modules/littleAssistant/component/LittleAssistantPageItem",function(...) module(...,_SU"BaseUI",_PS)
 function ctor(a,b)a:initLayout()end
 function initLayout(a)
@@ -605,55 +585,48 @@ if c then
 c()
 end
 end end)
-_R("game/modules/littleAssistant/component/LittleAssistantSweepCell",function(...) module(...,_SU"BaseUI",_PS)
-ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-LittleAssistantSweepCellItem=_RM"littleAssistant.component.LittleAssistantSweepCellItem"
-ShopCommonQuickResultCostCell=_RM"shop.components.commonQuick.ShopCommonQuickResultCostCell"
-TemplateItem=_RS"item.TemplateItem"
-_B(_M,"ctor",152)
-function initLayout(a)
-a.panel=g.baseJsonUI:new("UI_little_assistant_mopuplog")
-a:addChild(a.panel)
-a:setSize(a.panel:getUIByName("Image_bg"):getSize())
-a.imgBattleResult=a.panel:getUIByName("Image_fail")
-a.imgBattleResult:setVisible(false)
-a.labelTopRight=a.panel:getUIByName("Label_timedes")
-a.labelTopRight:setText("")
-a.labelTitle=a.panel:getUIByName("Label_title")
-a.listView=a.panel:getUIByName("ListView_show")
-a.panelXiaohao=a.panel:getUIByName("Panel_xiaohao")
-a.imgItemFrame=a.panel:getUIByName("Image_itemframe")
-a.imgItemFrame:setVisible(false)
-a.labelBackPlayer=a.panel:getUIByName("Label_backplayer")
-a.labelBackPlayer:setVisible(false)
-a.listViewAdapter=ListViewWithBaseCellAdapter:new()
-a.listViewAdapter:regUI(a.listView,nil,90,0,1,90,0)
-a.listViewAdapter:regCellCreater(a.cellCreater,a)
-end
-_B(_M,"cellCreater",4528,"createInstance",239)
-function setData(a,b)
-local c=b.drop or{}
-a:setItem(c)
-a.labelTitle:setText(b.title)
-if b.times then
-a.labelTopRight:setText(string.format(lang("translate_3371"),b.times))
-elseif b.timesInfo then
-a.labelTopRight:setText(b.timesInfo)
-end
-if b.backPlayer==7 then
-a.labelBackPlayer:setVisible(true)
-local d=g.databaseManager.activityBackActivityReader:getRowById(7).clearing_interface_show
-a.labelBackPlayer:setText(d)
-elseif b.backPlayer then
-a.labelBackPlayer:setVisible(true)
-local e=g.databaseManager.activityBackActivityReader:getRowById(1).clearing_interface_show
-a.labelBackPlayer:setText(e)
-else
-a.labelBackPlayer:setVisible(false)
-end
-end
-function setItem(a,b)a.listViewAdapter:resetData(b)end
-_B(_M,"setDataShop",8211,"setDataShopCommon",8238) end)
+_R("game/modules/littleAssistant/component/LittleAssistantSweepCell",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")
+LittleAssistantSweepCellItem=require("game.modules.littleAssistant.component.LittleAssistantSweepCellItem")
+ShopCommonQuickResultCostCell=require("game.modules.shop.components.commonQuick.ShopCommonQuickResultCostCell")
+TemplateItem=require("game.struct.item.TemplateItem")
+function ctor(self)self:initLayout()end
+function initLayout(self)self.panel=g.baseJsonUI:new("UI_little_assistant_mopuplog")self:addChild(self.panel)
+self:setSize(self.panel:getUIByName("Image_bg"):getSize())self.imgBattleResult=self.panel:getUIByName("Image_fail")
+self.imgBattleResult:setVisible(false)self.labelTopRight=self.panel:getUIByName("Label_timedes")self.labelTopRight:setText("")
+self.labelTitle=self.panel:getUIByName("Label_title")self.listView=self.panel:getUIByName("ListView_show")
+self.panelXiaohao=self.panel:getUIByName("Panel_xiaohao")self.imgItemFrame=self.panel:getUIByName("Image_itemframe")
+self.imgItemFrame:setVisible(false)self.labelBackPlayer=self.panel:getUIByName("Label_backplayer")self.labelBackPlayer:setVisible(false)
+self.listViewAdapter=ListViewWithBaseCellAdapter:new()self.listViewAdapter:regUI(self.listView,nil,90,0,1,90,0)
+self.listViewAdapter:regCellCreater(self.cellCreater,self)end
+function cellCreater(self,index,data)local cell=self.listViewAdapter:getCellByCellTypeFromPool("LittleAssistantSweepCellItem")
+if cell~=nil then return cell end cell=LittleAssistantSweepCellItem:new()cell:setCellType("LittleAssistantSweepCellItem")
+return cell end function createInstance(options)return Layout:create()end
+function setData(self,data)local items=data.drop or{}self:setItem(items)self.labelTitle:setText(data.title)
+if data.times then self.labelTopRight:setText(string.format(lang("translate_3371"),data.times))elseif data.timesInfo then
+self.labelTopRight:setText(data.timesInfo)end if data.backPlayer==7 then self.labelBackPlayer:setVisible(true)
+local text=g.databaseManager.activityBackActivityReader:getRowById(7).clearing_interface_show self.labelBackPlayer:setText(text)
+elseif data.backPlayer then self.labelBackPlayer:setVisible(true)local text=g.databaseManager.activityBackActivityReader:getRowById(1).clearing_interface_show
+self.labelBackPlayer:setText(text)else self.labelBackPlayer:setVisible(false)end end
+function setItem(self,items)self.listViewAdapter:resetData(items)end
+function setDataShop(self,data)local items=data.reward or{}self:setItem(items)local shopConfig=g.shopManager:findDBShopConfigById(data.shop)
+self.labelTitle:setText(shopConfig.name)if data.refreshNum then self.labelTopRight:setText(string.format(lang("translate_3368"),data.refreshNum))
+end local cost=data.costTb self.resCells={}for k,v in ipairs(cost)do local tCost=v local cell=ShopCommonQuickResultCostCell:new()
+if tCost[1]==g.priceTypeConst.ITEM then local itemInfo=TemplateItem:new(tCost[2])local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(itemInfo.templateId,itemInfo.small_pic)or""
+cell:setData(tCost[3],path)self.panelXiaohao:addChild(cell.panel)table.insert(self.resCells,cell)else
+local path=g.priceIconFactory:getPriceIconPath(tCost[1])cell:setData(tCost[3],path)self.panelXiaohao:addChild(cell.panel)
+table.insert(self.resCells,cell)end end local x=100 for k,v in ipairs(self.resCells)do v.panel:setPositionX(x)
+v.panel:setPositionY(-23)x=x+v.panel:getSize().width*1+30 end end
+function setDataShopCommon(self,data)local items=data.reward or{}self:setItem(items)local shopConfig=g.shopManager:findDBShopConfigById(data.shop)
+self.labelTitle:setText(shopConfig.name)local resMap={}local itemMap=data.costItem self.resCells={}local itemMap=data["costItem"]
+for _,res in ipairs(data["costRes"])do for type,num in pairs(res)do resMap[type]=(resMap[type]or 0)+num
+end end for id,num in pairs(resMap)do local cell=ShopCommonQuickResultCostCell:new()local path=g.priceIconFactory:getPriceIconPath(id)
+cell:setData(num,path)self.panelXiaohao:addChild(cell.panel)table.insert(self.resCells,cell)end for id,num in pairs(itemMap)do
+local cell=ShopCommonQuickResultCostCell:new()local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(id)or""
+cell:setData(num,path)self.panelXiaohao:addChild(cell.panel)table.insert(self.resCells,cell)end local x=100
+for k,v in ipairs(self.resCells)do v.panel:setPositionX(x)v.panel:setPositionY(-8)v.panel:setScale(1.2)x=x+v.panel:getSize().width*1+10
+end end
+end end,true)
 _A("game/modules/littleAssistant/component/LittleAssistantSweepCellItem","game/modules/activityFirework/ActivityFireworkRewardItemCell")
 _R("game/modules/littleAssistant/component/ShangdianPageItem",function(...) module(...,_SM"littleAssistant.component.LittleAssistantPageItem",_PS)
 ShopEnterProxy=_RM"shop.shopEnter.ShopEnterProxy"
@@ -702,22 +675,91 @@ end
 end
 d(b)
 end end)
-_R("game/modules/littleAssistant/component/ShangdianPageItemCell",function(...) module(...,_SU"BaseUI",_PS)LittleAssistantProxy=_RM"littleAssistant.LittleAssistantProxy"ListViewWithBaseCellAdapter=require"ui.ListViewWithBaseCellAdapter"LittleAssistantSweepCellItem=_RM"littleAssistant.component.LittleAssistantSweepCellItem"ShopCommonQuickResultCostCell=_RM"shop.components.commonQuick.ShopCommonQuickResultCostCell"
-function ctor(a,b)super.ctor(a)a.proxy=LittleAssistantProxy:ins()a.type=b a:initLayout()end
-function initLayout(a,b)if a.type==1 then a.panel=g.baseJsonUI:new"UI_little_assistant_shop_xiaohaoshangxian"a.imgGoldCost=a.panel:getUIByName"Image_xiaohao"a.lblGoldCost=a.panel:getUIByName"Label_xiaohao"elseif a.type==2 then a.panel=g.baseJsonUI:new"UI_little_assistant_shop_shuaxin"a.imgGoldCost=a.panel:getUIByName"Image_xiaohao"a.lblGoldCost=a.panel:getUIByName"Label_xiaohao"for c=1,3 do a["imgSelect"..c]=a.panel:getUIByName("Image_select_"..c)a["imgSelect"..c]:setTouchEnabled(true)a["imgGou"..c]=a.panel:getUIByName("Image_gou_"..c)end a.imgRes1=a.panel:getUIByName"Image_resourceicon"a.lblRes1=a.panel:getUIByName"Label_resourceicon"a.imgRes2=a.panel:getUIByName"Image_resourceicon_2"a.lblRes2=a.panel:getUIByName"Label_resourceicon_2"elseif a.type==3 then a.panel=g.baseJsonUI:new"UI_little_assistant_shop"end a:addChild(a.panel)a.labelTitle=a.panel:getUIByName"Label"a.btn1=a.panel:getUIByName"Button_open"a.btn2=a.panel:getUIByName"Button_close"a.imgOpen=a.panel:getUIByName"Image_open"a.btn1:setTouchEnabled(false)a.btn2:setTouchEnabled(false)a.imgOpen:setTouchEnabled(true)a.imgResBar=a.panel:getUIByName"Image"a.listView=a.panel:getUIByName"ListView"a.listViewAdapter=ListViewWithBaseCellAdapter:new()a.listViewAdapter:regUI(a.listView,nil,90,0,1,90,0)a.listViewAdapter:regCellCreater(a.cellCreater,a)a.panel:addEvent(a:createEventTab())a.panel:addTouchBeginSoundMap(a:createTabSound())a:setSize(a.panel:getSize())end
-function setData(a,b)a.id=b.id local c=g.mainData.userdata.level>=g.databaseManager.currentConfigReader:getShopShortCutBuyLevel()or g.mainData.userdata.vip>=g.databaseManager.currentConfigReader:getShopShortCutBuyVip()a.isOpen=b.isCanQuick and c a.btn1:setVisible(a.isOpen)a.btn2:setVisible(not a.isOpen)a.shopData=a.proxy:getShopDataById(a.id)a.shopProxy=a.proxy:getShopProxyById(a.id)a.shopConfig=g.shopManager:findDBShopConfigById(a.id)a.ifRefresh=a.shopConfig.if_refresh==1 a.labelTitle:setText(a.shopConfig.name)if a.type==1 then a.costGold=a.shopProxy:getNormalAutoBuyGoldLimit()a.minCost=100 elseif a.type==2 then a.useRes1=true a.minCost=g.databaseManager.currentConfigReader:getShopLowerLimit()a.costGold=a.minCost local d=a.shopConfig.consume_res_id if next(d)then local e=g.priceIconFactory:getPriceNameByTypeAndID(d[1])a.lblRes1:setText(e)a.imgRes1:loadTexture(g.priceIconFactory:getPriceIconPath(d[1],6))if d[2]then local f=g.priceIconFactory:getPriceNameByTypeAndID(d[2])a.lblRes2:setText(f)a.imgRes2:loadTexture(g.priceIconFactory:getPriceIconPath(d[2],6))a.imgSelect3:setVisible(true)a.imgResBar:setSize(CCSize(800,a.imgResBar:getSize().height))a.imgGoldCost:setPositionX(958)a.imgSelect2:setPositionX(700)else a.imgGoldCost:setPositionX(958-180)a.imgSelect2:setPositionX(700-180)a.imgSelect3:setVisible(false)a.imgResBar:setSize(CCSize(800-180,a.imgResBar:getSize().height))end end end a:refreshUI()a:addCostList()end
-function refreshUI(a)local b={}if a.type==2 then local c={}for d,e in ipairsByKey(a.shopProxy.selectedHerosMap)do table.insert(c,{5,d,1})end local f={}for h,i in ipairsByKey(a.shopProxy.selectedItemsMap)do table.insert(f,{4,h,1})end b=g.util:mergeTable(c,f)else local j=a.shopProxy.selectedCommonItemsMap for k,l in ipairsByKey(j)do local m=l.shop_item table.insert(b,{m.rewardFormat[1],m.rewardFormat[2],m.rewardFormat[3]*l.selecte_num})end end a.needBuy=next(b)a.listViewAdapter:resetData(b)a.btn1:setVisible(not a.isOpen)a.btn2:setVisible(a.isOpen)if a.type==1 then a.lblGoldCost:setText(a.costGold)elseif a.type==2 then for n=1,3 do a["imgGou"..n]:setVisible(a["useRes"..n])end a.imgGoldCost:setVisible(a.useRes2)a.lblGoldCost:setText(a.costGold)elseif a.type==3 then end end
-function cellCreater(a,b,c)local d=a.listViewAdapter:getCellByCellTypeFromPool"LittleAssistantShangdianCellItem"if d~=nil then return d end d=LittleAssistantSweepCellItem:new()d:setCellType"LittleAssistantShangdianCellItem"return d end
-function run(a,b)if not a.isOpen or not a.needBuy then if b then return b()else return end end if a.ifRefresh then local c=a.costGold local d=3 if a.useRes2 and not a.useRes1 and not a.useRes3 then d=1 elseif(a.useRes1 or a.useRes3)and not a.useRes2 then d=2 c=0 end local e={}local f={a.useRes1,a.useRes3}if d>1 then for g,h in ipairs(f)do if h then e[#e+1]=a.shopConfig.consume_res_id[g]end end end a.shopProxy:quickBuy(d,c,e,b)else a.shopProxy:quickCommonBuyAssistant(b)end end
-function onGoto(a)if a.ifRefresh then g.moduleManager.open(g.panelNameConst.assistantShopQuickPanel,{type=a.id,proxy=a.shopProxy,consume=a.shopConfig.consume_res_id,resConfig={costGold=a.costGold,switch={a.useRes1,a.useRes2,a.useRes3},cb=function(b)if b.useRes[1]or b.useRes[2]or b.useRes[3]then a.costGold=b.gold a.useRes1=b.useRes[1]a.useRes2=b.useRes[2]a.useRes3=b.useRes[3]end a:refreshUI()end}})else g.moduleManager.open(g.panelNameConst.assistantShopCommonQuickPanel,{type=a.id,proxy=a.shopProxy,callback=function()a:refreshUI()end})end end
-function onSwitch(a)local b=g.mainData.userdata.level>=g.databaseManager.currentConfigReader:getShopShortCutBuyLevel()or g.mainData.userdata.vip>=g.databaseManager.currentConfigReader:getShopShortCutBuyVip()if not a.isOpen and not b then g.alertSuspend:showAlert(string.format(lang"translate_3369",g.databaseManager.currentConfigReader:getShopShortCutBuyLevel(),g.databaseManager.currentConfigReader:getShopShortCutBuyVip()))return end a.isOpen=not a.isOpen a.btn1:setVisible(not a.isOpen)a.btn2:setVisible(a.isOpen)end
-function createEventTab(a)local b={}b.Image_open=function()a:onSwitch()end b.Button_chakan=function()a:onGoto()end b.Button=function()a:onGoto()end if a.type==1 then b.Button_shangxian_1=function()a:decCost(500)end b.Button_shangxian_2=function()a:incCost(500)end elseif a.type==2 then b.Image_select_1=function()a:onSelectRes(1)end b.Image_select_2=function()a:onSelectRes(2)end b.Image_select_3=function()a:onSelectRes(3)end b.Button_shangxian_1=function()a:decCost(500)end b.Button_shangxian_2=function()a:incCost(500)end elseif a.type==3 then end return b end
-function incCost(a,b)a.costGold=a.costGold+b local c=g.mainData.userdata:getAllGold()if a.costGold>c then a.costGold=c end if a.type==1 then a.shopProxy:setNormalAutoBuyGoldLimit(a.costGold)end a:refreshUI()end
-function decCost(a,b)a.costGold=a.costGold-b local c=a.minCost or 0 if a.costGold<c then a.costGold=c end if a.type==1 then a.shopProxy:setNormalAutoBuyGoldLimit(a.costGold)end a:refreshUI()end
-function onSelectRes(a,b)local c=a.shopConfig.consume_res_id if a["useRes"..b]==true then local d=false for e=1,#c+1 do if e~=b then d=d or a["useRes"..e]end end if not d then g.alertSuspend:showAlert(lang"translate_3370")return end end a["useRes"..b]=not a["useRes"..b]a:refreshUI()end
-function createTabSound(a)local b={}b.Image_open=g.soundConst.SOUND_UI_NORMAL_CLICK b.Button_chakan=g.soundConst.SOUND_UI_NORMAL_CLICK b.Button=g.soundConst.SOUND_UI_NORMAL_CLICK if a.type==1 then elseif a.type==2 then b.Image_select_1=g.soundConst.SOUND_UI_NORMAL_CLICK b.Image_select_2=g.soundConst.SOUND_UI_NORMAL_CLICK b.Image_select_3=g.soundConst.SOUND_UI_NORMAL_CLICK b.Button_shangxian_1=g.soundConst.SOUND_UI_NORMAL_CLICK b.Button_shangxian_2=g.soundConst.SOUND_UI_NORMAL_CLICK elseif a.type==3 then end return b end
-function addCostList(a)if a.type==2 then return end if a.resCells and next(a.resCells)then for b,c in ipairs(a.resCells)do c:dispose()end end a.resCells={}local d=a.shopProxy:getCommomQuickCost()local e={}local f=d.costItem for h,i in ipairs(d.costRes)do for j,k in pairs(i)do e[j]=(e[j]or 0)+k end end for l,m in pairs(e)do local n=ShopCommonQuickResultCostCell:new()local o=g.priceIconFactory:getPriceIconPath(l)n:setData(m,o)a.imgResBar:addChild(n.panel)table.insert(a.resCells,n)end for p,q in pairs(f)do local r=ShopCommonQuickResultCostCell:new()local s=g.databaseManager.smallIconReader:getRowById(p)local t=string.format("%s%s.png",g.resPathConst.GameImage,s.path)r:setData(q,t)a.imgResBar:addChild(r.panel)table.insert(a.resCells,r)end local u=-200 for v,w in ipairs(a.resCells)do w.panel:setPositionX(u)w.panel:setPositionY(-23)w.panel:setScale(1.2)u=u+w.panel:getSize().width*1.2+30 end end
-_B(_M,"createInstance",239) end)
+_R("game/modules/littleAssistant/component/ShangdianPageItemCell",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)LittleAssistantProxy=require("game.modules.littleAssistant.LittleAssistantProxy")
+ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")LittleAssistantSweepCellItem=require("game.modules.littleAssistant.component.LittleAssistantSweepCellItem")
+ShopCommonQuickResultCostCell=require("game.modules.shop.components.commonQuick.ShopCommonQuickResultCostCell")
+function ctor(self,type)super.ctor(self)self.proxy=LittleAssistantProxy:ins()self.type=type self:initLayout()
+end function initLayout(self,type)if self.type==1 then self.panel=g.baseJsonUI:new("UI_little_assistant_shop_xiaohaoshangxian")
+self.imgGoldCost=self.panel:getUIByName("Image_xiaohao")self.lblGoldCost=self.panel:getUIByName("Label_xiaohao")
+elseif self.type==2 then self.panel=g.baseJsonUI:new("UI_little_assistant_shop_shuaxin")self.imgGoldCost=self.panel:getUIByName("Image_xiaohao")
+self.lblGoldCost=self.panel:getUIByName("Label_xiaohao")for i=1,3 do self["imgSelect"..i]=self.panel:getUIByName("Image_select_"..i)
+self["imgSelect"..i]:setTouchEnabled(true)self["imgGou"..i]=self.panel:getUIByName("Image_gou_"..i)end
+self["imgRes1"]=self.panel:getUIByName("Image_resourceicon")self["lblRes1"]=self.panel:getUIByName("Label_resourceicon")
+self["imgRes2"]=self.panel:getUIByName("Image_resourceicon_2")self["lblRes2"]=self.panel:getUIByName("Label_resourceicon_2")
+elseif self.type==3 then self.panel=g.baseJsonUI:new("UI_little_assistant_shop")end self:addChild(self.panel)
+self.labelTitle=self.panel:getUIByName("Label")self.btn1=self.panel:getUIByName("Button_open")self.btn2=self.panel:getUIByName("Button_close")
+self.imgOpen=self.panel:getUIByName("Image_open")self.btn1:setTouchEnabled(false)self.btn2:setTouchEnabled(false)
+self.imgOpen:setTouchEnabled(true)self.imgResBar=self.panel:getUIByName("Image")self.listView=self.panel:getUIByName("ListView")
+self.listViewAdapter=ListViewWithBaseCellAdapter:new()self.listViewAdapter:regUI(self.listView,nil,90,0,1,90,0)
+self.listViewAdapter:regCellCreater(self.cellCreater,self)self.panel:addEvent(self:createEventTab())self.panel:addTouchBeginSoundMap(self:createTabSound())
+self:setSize(self.panel:getSize())end
+function setData(self,data)self.id=data.id local canOpen=g.mainData.userdata.vip>=g.databaseManager.currentConfigReader:getShopShortCutBuyVip()
+and g.mainData.userdata.level>=g.databaseManager.currentConfigReader:getShopShortCutBuyLevel()self.isOpen=data.isCanQuick and canOpen
+self.btn1:setVisible(self.isOpen)self.btn2:setVisible(not self.isOpen)self.shopData=self.proxy:getShopDataById(self.id)
+self.shopProxy=self.proxy:getShopProxyById(self.id)self.shopConfig=g.shopManager:findDBShopConfigById(self.id)
+self.ifRefresh=self.shopConfig.if_refresh==1 self.labelTitle:setText(self.shopConfig.name)if self.type==1 then
+self.costGold=self.shopProxy:getNormalAutoBuyGoldLimit()self.minCost=100 elseif self.type==2 then self.useRes1=true
+self.minCost=g.databaseManager.currentConfigReader:getShopLowerLimit()self.costGold=self.minCost local resConfig=self.shopConfig.consume_res_id
+if next(resConfig)then local res_name=g.priceIconFactory:getPriceNameByTypeAndID(resConfig[1])self.lblRes1:setText(res_name)
+self.imgRes1:loadTexture(g.priceIconFactory:getPriceIconPath(resConfig[1],6))if resConfig[2]then self.lblRes1:setText(res_name)
+self.imgRes1:loadTexture(g.priceIconFactory:getPriceIconPath(resConfig[1],6))self.imgSelect3:setVisible(true)
+self.imgResBar:setSize(CCSize(800,self.imgResBar:getSize().height))self.imgGoldCost:setPositionX(958)self.imgSelect2:setPositionX(700)
+else self.imgGoldCost:setPositionX(958-180)self.imgSelect2:setPositionX(700-180)self.imgSelect3:setVisible(false)
+self.imgResBar:setSize(CCSize(800-180,self.imgResBar:getSize().height))end end end self:refreshUI()self:addCostList()
+end function refreshUI(self)local tab={}if self.type==2 then local heros={}for k,v in ipairsByKey(self.shopProxy.selectedHerosMap)do
+table.insert(heros,{5,k,1})end local items={}for k,v in ipairsByKey(self.shopProxy.selectedItemsMap)do
+table.insert(items,{4,k,1})end tab=g.util:mergeTable(heros,items)else local items=self.shopProxy.selectedCommonItemsMap
+for k,v in ipairsByKey(items)do local item=v.shop_item table.insert(tab,{item.rewardFormat[1],item.rewardFormat[2],item.rewardFormat[3]*v.selecte_num})
+end end self.needBuy=next(tab)self.listViewAdapter:resetData(tab)self.btn1:setVisible(not self.isOpen)
+self.btn2:setVisible(self.isOpen)if self.type==1 then self.lblGoldCost:setText(self.costGold)elseif self.type==2 then
+for i=1,3 do self["imgGou"..i]:setVisible(self["useRes"..i])end self.imgGoldCost:setVisible(self.useRes2)
+self.lblGoldCost:setText(self.costGold)elseif self.type==3 then end end
+function cellCreater(self,index,data)local cell=self.listViewAdapter:getCellByCellTypeFromPool("LittleAssistantShangdianCellItem")
+if cell~=nil then return cell end cell=LittleAssistantSweepCellItem:new()cell:setCellType("LittleAssistantShangdianCellItem")
+return cell end function run(self,cb)if not self.isOpen or not self.needBuy then if cb then return cb()
+else return end end if self.ifRefresh then local cost=self.costGold local coin_type=3 if self.useRes2 and not self.useRes1 and not self.useRes3 then
+coin_type=1 elseif(self.useRes1 or self.useRes3)and not self.useRes2 then coin_type=2 cost=0 end local consume={}
+local selectList={self._isSelect1,self._isSelect3}if coin_type>1 then for i,v in ipairs(selectList)do if v then
+consume[#consume+1]=self.shopConfig.consume_res_id[i]end end end self.shopProxy:quickBuy(coin_type,cost,consume,cb)
+else self.shopProxy:quickCommonBuyAssistant(cb)end end
+function onGoto(self)if self.ifRefresh then g.moduleManager.open(g.panelNameConst.assistantShopQuickPanel,{type=self.id,proxy=self.shopProxy,consume=self.shopConfig.consume_res_id,resConfig={costGold=self.costGold,switch={self.useRes1,self.useRes2,self.useRes3},cb=function(config)
+if config.useRes[1]or config.useRes[2]or config.useRes[3]then self.costGold=config.gold self.useRes1=config.useRes[1]
+self.useRes2=config.useRes[2]self.useRes3=config.useRes[3]end self:refreshUI()end}})else g.moduleManager.open(g.panelNameConst.assistantShopCommonQuickPanel,{type=self.id,proxy=self.shopProxy,callback=function()
+self:refreshUI()end})end end function onSwitch(self)local canOpen=g.mainData.userdata.vip>=g.databaseManager.currentConfigReader:getShopShortCutBuyVip()
+and g.mainData.userdata.level>=g.databaseManager.currentConfigReader:getShopShortCutBuyLevel()if not self.isOpen and not canOpen then
+g.alertSuspend:showAlert(string.format(lang("translate_3369"),g.databaseManager.currentConfigReader:getShopShortCutBuyLevel(),g.databaseManager.currentConfigReader:getShopShortCutBuyVip()))
+return end self.isOpen=not self.isOpen self.btn1:setVisible(not self.isOpen)self.btn2:setVisible(self.isOpen)
+end function createEventTab(self)local tab={}tab["Image_open"]=function()self:onSwitch()end tab["Button_chakan"]=function()self:onGoto()end
+tab["Button"]=function()self:onGoto()end if self.type==1 then tab["Button_shangxian_1"]=function()self:decCost(500)
+end tab["Button_shangxian_2"]=function()self:incCost(500)end elseif self.type==2 then tab["Image_select_1"]=function()self:onSelectRes(1)end
+tab["Image_select_2"]=function()self:onSelectRes(2)end tab["Image_select_3"]=function()self:onSelectRes(3)end
+tab["Button_shangxian_1"]=function()self:decCost(500)end tab["Button_shangxian_2"]=function()self:incCost(500)
+end elseif self.type==3 then end return tab end
+function incCost(self,num)self.costGold=self.costGold+num local ownGold=g.mainData.userdata:getAllGold()
+if self.costGold>ownGold then self.costGold=ownGold end if self.type==1 then self.shopProxy:setNormalAutoBuyGoldLimit(self.costGold)
+end self:refreshUI()end function decCost(self,num)self.costGold=self.costGold-num local minGold=self.minCost or 0
+if self.costGold<minGold then self.costGold=minGold end if self.type==1 then self.shopProxy:setNormalAutoBuyGoldLimit(self.costGold)
+end self:refreshUI()end function onSelectRes(self,resIndex)local resConfig=self.shopConfig.consume_res_id
+if self["useRes"..resIndex]==true then local flag=false for i=1,#resConfig+1 do if i~=resIndex then flag=flag or self["useRes"..i]
+end end if not flag then g.alertSuspend:showAlert(lang("translate_3370"))return end end self["useRes"..resIndex]=not self["useRes"..resIndex]
+self:refreshUI()end function createTabSound(self)local tab={}tab["Image_open"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_chakan"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+if self.type==1 then elseif self.type==2 then tab["Image_select_1"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Image_select_2"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Image_select_3"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_shangxian_1"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_shangxian_2"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+elseif self.type==3 then end return tab end
+function addCostList(self)if self.type==2 then return end if self.resCells and next(self.resCells)then
+for k,v in ipairs(self.resCells)do v:dispose()end end self.resCells={}local data=self.shopProxy:getCommomQuickCost()
+local resMap={}local itemMap=data["costItem"]for _,res in ipairs(data["costRes"])do for type,num in pairs(res)do
+resMap[type]=(resMap[type]or 0)+num end end for id,num in pairs(resMap)do local cell=ShopCommonQuickResultCostCell:new()
+local path=g.priceIconFactory:getPriceIconPath(id)cell:setData(num,path)self.imgResBar:addChild(cell.panel)
+table.insert(self.resCells,cell)end for id,num in pairs(itemMap)do local cell=ShopCommonQuickResultCostCell:new()
+local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(id)or""cell:setData(num,path)
+self.imgResBar:addChild(cell.panel)table.insert(self.resCells,cell)end local x=-200 for k,v in ipairs(self.resCells)do
+v.panel:setPositionX(x)v.panel:setPositionY(-23)v.panel:setScale(1.2)x=x+v.panel:getSize().width*1.2+30
+end end function createInstance(options)return Layout:create()end
+end end,true)
 _R("game/modules/littleAssistant/devilCopy/LittleAssistantDevilCopyItem",function(...) module(...,_SM"littleAssistant.LittleAssistantPageBaseItem",_PS)
 LittleAssistantDevilCopyProxy=_RM"littleAssistant.devilCopy.LittleAssistantDevilCopyProxy"
 function ctor(a)

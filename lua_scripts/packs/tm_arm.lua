@@ -889,3 +889,33 @@ _BT(_M,"quickLevelup",7751,"autoAddMaterial",7943,"mSlotHandler",7265)
 _B(_M,"createEventTable",7275,"createTabSound",6468)
 _BT(_M,"stopAnimation",6140,"startAnimation",3914)
 _B(_M,"getAddAnimation",5457,"playPlusAction",36,"playMaterialEffect",2,"playAdvanceCostFlyEffect",746,"refreshStrengthButton",5100) end)
+_R("game/game_TM/modules_TM/arm/component/ArmWashResultPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)ArmProxy=require("game.game_TM.modules_TM.arm.ArmProxy")
+_data=nil function dispose(self)self._proxy=nil self._data=nil super.dispose(self)end
+function ctor(self,options,args)super.ctor(self)self._proxy=ArmProxy:ins()self._data=args self:dataReady()
+end function dataReady(self)self:initLayout()self:updateLayout()self:setOutSideClose(true)end
+function initLayout(self)self._panel=g.baseJsonUI:new("UI_armAndTreasure_autowash_result")self:addWidget(self._panel)
+local array={"Label_desc2","Label_desc4","Label_desc5","Label_cost1","Label_cost2","Label_attr",
+"Label_name","Label_star"}for _,name in pairs(array)do local lb_des=self._panel:getUIByName(name)g.util.addLabelStroke(lb_des)
+end self._lb_wash_times=self._panel:getUIByName("Label_desc4")self._img_cost_1=self._panel:getUIByName("Image_cost1")
+self._img_cost_2=self._panel:getUIByName("Image_cost2")self._lb_cost_1=self._panel:getUIByName("Label_cost1")
+self._lb_cost_2=self._panel:getUIByName("Label_cost2")self._lb_attr=self._panel:getUIByName("Label_name")
+self._lb_star=self._panel:getUIByName("Label_star")end
+function updateLayout(self)local wash_num=self._data.washNum self._lb_wash_times:setText(wash_num..lang("translate_440"))
+local id=self._data.lastWashId local db_reader=g.databaseManager.armWashReader:getRowById(id)local value=""
+if#db_reader["attr"]>0 then value=g.databaseManager.affixReader:getShowValue(db_reader["attr"][1][1],db_reader["attr"][1][2])
+elseif#db_reader["per_attr"]>0 then value=string.format("%s%%",db_reader["per_attr"][1][2]/100)end local str=string.format("%s + %s",db_reader["name"],value)
+self._lb_attr:setText(str)local starNum=db_reader["star"]self._lb_star:setText(starNum)local color=ccc3(g.qualityColourConst.getColourByQualityId(db_reader["quality"]))
+self._lb_star:setColor(color)self._lb_attr:setColor(color)local cost=self._data["cost"]local img_array={self._img_cost_1,self._img_cost_2}
+local label_array={self._lb_cost_1,self._lb_cost_2}local length=2 local index=1 for type,info in pairs(cost)do
+local cost_type=tonumber(type)for key,value in pairs(info)do if index<=length then local label=label_array[index]
+local img=img_array[index]img:setVisible(true)if cost_type==g.priceTypeConst.ITEM then local item_id=tonumber(key)
+local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(item_id)if path then img:loadTexture(path)
+end else img:loadTexture(g.priceIconFactory:getPriceIconPath(cost_type))end label:setText(value)index=index+1
+end end end if index<=length then for i=index,length do local label=label_array[index]local img=img_array[index]
+img:setVisible(false)label:setText(" ")end end end
+function clickOutSideHandler(self)self:close()end
+function createEventTable(self)local t={}return t end
+function createTabSound(self)local t={}return t end
+function getName(self)return g.panelNameConst_TM.armWashResultPanel end
+end end,true)

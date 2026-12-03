@@ -1276,59 +1276,38 @@ a:_fcChange()
 end
 _B(_M,"_fcChange",2710,"setHeadImage",7045,"_removeHeadImage",2243,"updateCell",2,"dispose",970) end)
 _A("game/game_TM/modules_TM/tmArena/cell/RewardCell","game/game_TM/modules_TM/dota/dotaRank/RewardCell")
-_R("game/game_TM/modules_TM/tmArena/cell/WinnerCell",function(...) module(...,_SU"BaseListViewCell",_PS)
-TmArenaProxy=_RT"tmArena.TmArenaProxy"
-LihuiSprite=_RU"lihui.LihuiSprite"
-_B(_M,"ctor",2417,"getProxy",246,"createEventTable",533,"createTabSound",533)
-function initLayout(a)
-a.panel=g.baseJsonUI:new("UI_challenge_main_cell")
-a:initWidgetVariables(a.panel)
-a:addChild(a.panel)
-a.panel:addEvent(a:createEventTable())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-end
-_B(_M,"setData",1238)
-function initCell(a)
-a:refreshName()
-a:initFightForce()
-a:addHeroView()
-end
-function updateCell(a,b)
-a.data=b
-a:refreshName()
-a:_fcChange()
-a:addHeroView()
-end
-function refreshName(a)
-a.Label_name:setText(string.format("%s.s%s",a.data.uname,a.data.server_id%10000))
-end
-function addHeroView(a)
-local b=g.databaseManager_TM.heroReader:getRowById(a.data.utid)
-a:removeHeroArmature()
-if(b["lh_id"])then
-a:addLihuiSprite()
-else
-end
-end
-function addLihuiSprite(a)
-local b=g.databaseManager.heroReader:getInfoById(a.data.utid)
-local c=nil
-local d=b["sex"]
-if a.data.dress_id then
-local e=g.databaseManager.fashionReader:getRowById(a.data.dress_id)
-c=e["lihui_id"][d]
-else
-c=b["lh_id"]
-end
-if c then
-a._lihui_sprite=g.spineSpriteManager:getLihuiSprite(c)
-a._lihui_sprite:setScale(0.7)
-a.Panel_hero_position:addChild(a._lihui_sprite)
-end
-end
-_B(_M,"removeHeroView",5156,"addArmature",7730,"initFightForce",5445,"_fcChange",2710,"removeHeroArmature",3191)
-function dispose(a)
-a:removeHeroArmature()
-a.zhandouliNumber:dispose()
-super.dispose(a)
-end end)
+_R("game/game_TM/modules_TM/tmArena/cell/WinnerCell",function()return function(...)
+module(...,seeall("ui.BaseListViewCell"),package.seeall)TmArenaProxy=require("game.game_TM.modules_TM.tmArena.TmArenaProxy")
+LihuiSprite=require("ui.lihui.LihuiSprite")
+function ctor(self)super.ctor(self)self.proxy=self:getProxy()self:initLayout()end
+function getProxy(self)return TmArenaProxy:ins()end
+function createEventTable(self)local tab={}return tab end
+function createTabSound(self)local tab={}return tab end
+function initLayout(self)self.panel=g.baseJsonUI:new("UI_challenge_main_cell")self:initWidgetVariables(self.panel)
+self:addChild(self.panel)self.panel:addEvent(self:createEventTable())self.panel:addTouchBeginSoundMap(self:createTabSound())
+end function setData(self,data)self.data=data self:initCell()end
+function initCell(self)self:refreshName()self:initFightForce()self:addHeroView()end
+function updateCell(self,data)self.data=data self:refreshName()self:_fcChange()self:addHeroView()end
+function refreshName(self)self.Label_name:setText(string.format("%s.s%s",self.data.uname,self.data.server_id%10000))
+end function addHeroView(self)local heroDb=g.databaseManager_TM.heroReader:getRowById(self.data.utid)self:removeHeroArmature()
+if(heroDb["lh_id"])then self:addLihuiSprite()else end end
+function addLihuiSprite(self)local hero_reader=g.databaseManager.heroReader:getInfoById(self.data.utid)
+local lh_id=nil local sex=hero_reader["sex"]if tonumber(self.data.dress_id)and tonumber(self.data.dress_id)>0 then
+local record=g.databaseManager.fashionReader:getRowById(self.data.dress_id)lh_id=(record and record["lihui_id"]and record["lihui_id"][sex])or hero_reader["lh_id"]
+else lh_id=hero_reader["lh_id"]end if lh_id then self._lihui_sprite=g.spineSpriteManager:getLihuiSprite(lh_id)
+self._lihui_sprite:setScale(0.7)self.Panel_hero_position:addChild(self._lihui_sprite)end end
+function removeHeroView(self)if(self.armature)then if self.armature.class_name=="LihuiSprite"then self.armature:dispose()
+end if self.armature:getParent()then self.armature:removeFromParentAndCleanup(true)end self.armature=nil
+end end function addArmature(self)local name=self.heroInfo:getMotionId()self:loadHeroRes(name)local is_dress=self.heroInfo:getIsDress()
+local body_effect_list=self.heroInfo["record"]["spine_effect"]local motion_effect=self.heroInfo:getMotionEffect()
+if self.heroInfo.isProtagonist then motion_effect=g.databaseManager.heroModelReader:getRowById(name)["motion_effect"]
+end if is_dress then body_effect_list=nil end local data={type=g.modelConst.MT_NPC,motion_id=name,npcData={},is_scale=self.heroInfo["record"]["is_scale"],body_effect=body_effect_list,motion_effect=motion_effect}
+self.armature=g.actionDisplayManager:creatActionSprite(data)self.armature:setPosition(ccp(165,12))self.armature:setScale(1.25)
+self.panel_hero:addNode(self.armature)end
+function initFightForce(self)self.zhandouliNumber=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,0)
+self.zhandouliNumber:setPosition(ccp(1,0))self.Panel_ZDL:addChild(self.zhandouliNumber)self.zhandouliNumber:setScale(1.2)
+self:_fcChange()end function _fcChange(self)self.zhandouliNumber:setText(g.util.convertNumToShortStr(tonumber(self.data.fight_force)))
+end function removeHeroArmature(self)if self._lihui_sprite then self._lihui_sprite:dispose()self._lihui_sprite:removeFromParentAndCleanup(true)
+end self._lihui_sprite=nil end
+function dispose(self)self:removeHeroArmature()self.zhandouliNumber:dispose()super.dispose(self)end
+end end,true)

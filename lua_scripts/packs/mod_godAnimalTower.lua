@@ -550,29 +550,17 @@ a:_clearStrongh()
 a:_clearArrows()
 super.dispose(a)
 end end)
-_R("game/modules/godAnimalTower/item/GodAnimalNPCItem",function(...) module(...,seeall("lib.Class"),_PS)
-_B(_M,"ctor",950)
-function createNPC(a,b,c,d)
-a.pos=b["pos"]or c
-a.layer=b["layer"]or d
-a.is_pass=b["is_pass"]
-a.max_hp=b["max_hp"]
-a.cur_hp=b["cur_hp"]
-a.va_extra=b["va_extra"]
-a.id=g.databaseManager.godAnimalTowerLayerReader:getIdByLayerAndPos(a.layer,a.pos)
-a.dbItem=g.databaseManager.godAnimalTowerLayerReader:getRowById(a.id)
-a.record=g.databaseManager.heroReader:getRowById(a.va_extra.utid)
-if(a.va_extra.dress_id)then
-local e=(a.record["isProtagonist"]==1)
-if(e)then
-local f=g.databaseManager.fashionReader:getRowById(a.va_extra.dress_id)
-a.motion_id=f["model"][a.record.sex]
-end
-end
-a.activate=false
-a.server_name=string.format("s.%s",a.va_extra["server_id"]%10000)
-end
-function setActivate(a,b)a.activate=b end end)
+_R("game/modules/godAnimalTower/item/GodAnimalNPCItem",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)
+function ctor(self,...)super.ctor(self,...)end
+function createNPC(self,data,pos,layer)self.pos=data["pos"]or pos self.layer=data["layer"]or layer self.is_pass=data["is_pass"]
+self.max_hp=data["max_hp"]self.cur_hp=data["cur_hp"]self.va_extra=data["va_extra"]self.id=g.databaseManager.godAnimalTowerLayerReader:getIdByLayerAndPos(self.layer,self.pos)
+self.dbItem=g.databaseManager.godAnimalTowerLayerReader:getRowById(self.id)self.record=g.databaseManager.heroReader:getRowById(self.va_extra.utid)
+if tonumber(self.va_extra.dress_id)and tonumber(self.va_extra.dress_id)>0 then local isProtagonist=(self.record["isProtagonist"]==1)
+if(isProtagonist)then local record=g.databaseManager.fashionReader:getRowById(self.va_extra.dress_id)if record and record["model"]then
+self.motion_id=record["model"][self.record.sex]end end end self.activate=false self.server_name=string.format("s.%s",self.va_extra["server_id"]%10000)
+end function setActivate(self,bool)self.activate=bool end
+end end,true)
 _R("game/modules/godAnimalTower/sweep/GodAnimalSweepItemCell1",function(...) module(...,_SU"BaseListViewCell",_PS)
 function ctor(a)super.ctor(a)a._item=g.baseJsonUI:new"UI_godAnimal_tower_saodangItem1"a:addChild(a._item)a.lb_times=a._item:getUIByName"Label_saoDangItemCiShu"a.lb_name=a._item:getUIByName"Label_enemy"a.img_fc=a._item:getUIByName"Image_bg4"a.lb_level=a._item:getUIByName"Label_level"a.lb_server=a._item:getUIByName"Label_server"a.panel_res1=a._item:getUIByName"Panel_hunjingshi"a.lb_res_name1=a._item:getUIByName"Label_hunjingshi"a.img_icon1=a._item:getUIByName"Image_exp"a.lb_res1=a._item:getUIByName"Label_saoDangItemExpValue"a.panel_res2=a._item:getUIByName"Panel_yinbi"a.lb_res_name2=a._item:getUIByName"Label_yinbi"a.img_icon2=a._item:getUIByName"Image_saoDangItemGold"a.lb_res2=a._item:getUIByName"Label_saoDangItemGold"a.img_lose=a._item:getUIByName"Image_result"a:setSize(a._item:getSize())a.lb_name:setText" "a.panel_res1:setVisible(false)a.panel_res2:setVisible(false)a.img_lose:setVisible(false)a.fc_text=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,0)a.img_fc:addChild(a.fc_text)a.fc_text:setPositionY(a.fc_text:getPositionY()-12)end
 _B(_M,"createTipText",7323)

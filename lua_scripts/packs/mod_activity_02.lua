@@ -754,71 +754,45 @@ _B(_M,"createScrollAction",7096,"createUpdataBright",4516,"checkBagsFullByReward
 function whellBegin(a)if not a.proxy:checkIsAct()then g.alertSuspend:showAlert(lang"solo_not_begin")return end if not a.proxy:canLottery()then g.alertSuspend:showAlert(lang"boss_33")return end if a:checkBagsFullByRewards()then return end if a.isScrolling then return end local b=function(b,c)a:scroll(b,function()a.lb_num:setText(a.proxy:getLotteryNum())local d={a.dataInfoArray[b].rewards[c]}g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,d)end)end a.proxy:lottery(b)end
 function getName(a)return g.panelNameConst.simpleWheelPanel end
 if not _patchedDeepAudit3V1_scripts_game_modules_activity_actDayRebate_simpleWheel_SimpleWheelPanel_lua then _patchedDeepAudit3V1_scripts_game_modules_activity_actDayRebate_simpleWheel_SimpleWheelPanel_lua=true pcall(function()if ActDayRebateProxy and not ActDayRebateProxy._patchedAudit3DayRebate then ActDayRebateProxy._patchedAudit3DayRebate=true function ActDayRebateProxy.lottery(a,b,c)g.network:sendMsg(a:lotteryMethodName(),function(d,e)a:onLottery(d,e,b,c)end,{})end function ActDayRebateProxy.onLottery(a,b,c,d,e)if type(b)~="table"or not b[1]or not b[2]then if e then e()end return end local f=a:getWheelItems()if not f or not f[b[1]]or not f[b[1]].rewards or not f[b[1]].rewards[b[2]]then if e then e()end return end g.mainData.activityDayRebateData.lottery_times=math.max(0,(g.mainData.activityDayRebateData.lottery_times or 0)-1)local h=b[1]local i=b[2]local j={f[h].rewards[i]}g.rewardManager:addRewardsByFixTb(j,false)if d then d(h,i)end end end end)function whellBegin(a)if not a.proxy:checkIsAct()then g.alertSuspend:showAlert(lang"solo_not_begin")return end if not a.proxy:canLottery()then g.alertSuspend:showAlert(lang"boss_33")return end if a:checkBagsFullByRewards()then return end if a.isScrolling then return end a.isScrolling=true local b=function(b,c)a:scroll(b,function()a.lb_num:setText(a.proxy:getLotteryNum())local d={a.dataInfoArray[b].rewards[c]}g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,d)end)end local c=function()a.isScrolling=false end a.proxy:lottery(b,c)end end end)
-_R("game/modules/activity/actDiscount/ActivityDiscountCell",function(...) module(...,_SU"BaseListViewCell",_PS)
-ActivityDiscountProxy=_RM"activity.actDiscount.ActivityDiscountProxy"
-ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-DisCountItemCell=_RM"activity.actDiscount.components.DisCountItemCell"
-function ctor(a)
-super.ctor(a)
-a.proxy=ActivityDiscountProxy:ins()
-a.panel=g.baseJsonUI:new("UI_activity_discountCell")
-a:addChild(a.panel)
-a.img_icon=a.panel:getUIByName("Panel_icon")
-a.img_tabBg=a.panel:getUIByName("Image_tabBg")
-a.lb_discount=a.panel:getUIByName("Label_discount")
-a.lb_num=a.panel:getUIByName("Label_number")
-a.listview=a.panel:getUIByName("ListView_discount")
-a.bt_get=a.panel:getUIByName("Button_get")
-a.panel:addEvent(a:createTabEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-a._listViewAdapter=ListViewWithBaseCellAdapter:new()
-a._listViewAdapter:regUI(a.listview,nil,100,10,1,105,0)
-a._listViewAdapter:regCellCreater(a.cellCreater,a)
-end
-_B(_M,"cellCreater",4526,"createTabEvent",2626,"createTabSound",1945)
-function reward(a)
-if g.mainData.userdata.level<a.level_limit[1]or g.mainData.userdata.level>a.level_limit[2]then
-local b=string.format(lang("activity_discount_can_buy_tip"),a.level_limit[1].."~"..a.level_limit[2])
-g.alertSuspend:showAlert(b)
-return
-end
-local c=function()
-if not g.festivalManager:isOpen(g.festivalConst.DISCOUNT)then
-g.alertSuspend:showAlert(lang("activity_discount_over"))
-return
-end
-if not g.spendManager:checkIsEnoughByInfo(a._data.item_price[1][1],a._data.item_price[1][2],true)then return end
-if g.mainData.bagData:bagIsFullByBagReward({a._data.item_id_num[1]})then return end
-if a._data.ware_buy_type==1 then
-if a._data.canBuyNum>1 or a._data.canBuyNum==-1 then
-g.moduleManager.open(g.panelNameConst.batchBuyPanel,{id=a._data.id,rewardData=a._data.item_id_num[1],flag="ActivityDiscountCell",canBuyNum=a._data.canBuyNum,priceType=a._data.item_price[1][1],priceNum=a._data.item_price[1][2]})
-else
-a.proxy:shopBuy(a._data.id,0)
-end
-elseif a._data.ware_buy_type==2 then
-local b=a._data.canBuyNum
-if b==-1 then b=50 end
-g.moduleManager.open(g.panelNameConst.bagItemChoosePanel,{data=a._data.item_id_num,id=a._data.id,num=b,flag="ActivityDiscountCell"})
-end
-end
-g.festivalManager:updateRemoteCsv(c)
-end
-_B(_M,"setData",7540,"setListView",1062,"getRealData",5227)
-function setBtStatus(a)
-if(g.mainData.userdata.level<a.level_limit[1]or g.mainData.userdata.level>a.level_limit[2])then
-a.bt_get:setTouchEnabled(true)
-g.util:shader(a.bt_get,1,true)
-return
-end
-if a._data.canBuyNum>0 or a._data.canBuyNum==-1 then
-a.bt_get:setTouchEnabled(true)
-g.util:shader(a.bt_get,0,true)
-else
-a.bt_get:setTouchEnabled(false)
-g.util:shader(a.bt_get,1,true)
-end
-end
-_B(_M,"addMoneyIcon",6790,"dispose",3553) end)
+_R("game/modules/activity/actDiscount/ActivityDiscountCell",function()return function(...)
+module(...,seeall("ui.BaseListViewCell"),package.seeall)ActivityDiscountProxy=require("game.modules.activity.actDiscount.ActivityDiscountProxy")
+ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")DisCountItemCell=require("game.modules.activity.actDiscount.components.DisCountItemCell")
+function ctor(self)super.ctor(self)self.proxy=ActivityDiscountProxy:ins()self.panel=g.baseJsonUI:new("UI_activity_discountCell")
+self:addChild(self.panel)self.img_icon=self.panel:getUIByName("Panel_icon")self.img_tabBg=self.panel:getUIByName("Image_tabBg")
+self.lb_discount=self.panel:getUIByName("Label_discount")self.lb_num=self.panel:getUIByName("Label_number")
+self.listview=self.panel:getUIByName("ListView_discount")self.bt_get=self.panel:getUIByName("Button_get")
+self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())self._listViewAdapter=ListViewWithBaseCellAdapter:new()
+self._listViewAdapter:regUI(self.listview,nil,100,10,1,105,0)self._listViewAdapter:setBoundariesGap(0,0,20,0)
+self._listViewAdapter:regCellCreater(self.cellCreater,self)end
+function cellCreater(self,index,data)local cell=self._listViewAdapter:getCellByCellTypeFromPool("DisCountItemCell")
+if cell~=nil then return cell end cell=DisCountItemCell:new()cell:setCellType("DisCountItemCell")return cell
+end function createTabEvent(self)local tab={}tab["Button_get"]=function()self:reward()end return tab end
+function createTabSound(self)local tab={}tab["Button_get"]=g.soundConst.SOUND_UI_NORMAL_CLICK return tab
+end function reward(self)if g.mainData.userdata.level<self.level_limit[1]or g.mainData.userdata.level>self.level_limit[2]then
+local text=string.format(lang("activity_discount_can_buy_tip"),self.level_limit[1].."~"..self.level_limit[2])
+g.alertSuspend:showAlert(text)return end local fn=function()if not g.festivalManager:isOpen(g.festivalConst.DISCOUNT)then
+g.alertSuspend:showAlert(lang("activity_discount_over"))return end if not g.spendManager:checkIsEnoughByInfo(self._data.item_price[1][1],self._data.item_price[1][2],true)then return end
+if g.mainData.bagData:bagIsFullByBagReward({self._data.item_id_num[1]})then return end if self._data.ware_buy_type==1 then
+if self._data.canBuyNum>1 or self._data.canBuyNum==-1 then g.moduleManager.open(g.panelNameConst.batchBuyPanel,{id=self._data.id,rewardData=self._data.item_id_num[1],flag="ActivityDiscountCell",canBuyNum=self._data.canBuyNum,priceType=self._data.item_price[1][1],priceNum=self._data.item_price[1][2]})
+else self.proxy:shopBuy(self._data.id,0)end elseif self._data.ware_buy_type==2 then local num=self._data.canBuyNum
+if num==-1 then num=50 end g.moduleManager.open(g.panelNameConst.bagItemChoosePanel,{data=self._data.item_id_num,id=self._data.id,num=num,flag="ActivityDiscountCell"})
+end end g.festivalManager:updateRemoteCsv(fn)end
+function setData(self,data,index)super.setData(self,data,index)self._data=data self.level_limit=self._data["level_limit"]
+if data.canBuyNum==-1 then self.lb_num:setVisible(false)else self.lb_num:setVisible(true)self.lb_num:setText(string.format("%s/%s",data.canBuyNum,data.ware_buy_limit))
+end if data.item_discount then self.lb_discount:setVisible(true)self.img_tabBg:setVisible(true)self.lb_discount:setText(data.item_discount)
+else self.lb_discount:setVisible(false)self.img_tabBg:setVisible(false)end self:addMoneyIcon(data)self:setListView()
+self:setBtStatus()end function setListView(self)self._listViewAdapter:resetData(self:getRealData())end
+function getRealData(self)local _data={}for index,reward in ipairs(self._data.item_id_num)do _data[index]={reward=reward,type=self._data.ware_buy_type,max=#self._data.item_id_num}
+end return _data end function setBtStatus(self)if(g.mainData.userdata.level<self.level_limit[1]or g.mainData.userdata.level>self.level_limit[2])then
+self.bt_get:setTouchEnabled(true)g.util:shader(self.bt_get,1,true)return end if self._data.canBuyNum>0 or self._data.canBuyNum==-1 then
+self.bt_get:setTouchEnabled(true)g.util:shader(self.bt_get,0,true)else self.bt_get:setTouchEnabled(false)
+g.util:shader(self.bt_get,1,true)end end
+function addMoneyIcon(self,data)local _type=data.item_price[1][1]local _num=data.item_price[1][2]if self._moneyIcon==nil then
+self._moneyIcon=g.priceIconFactory:createIconById(_type,0,_num,g.priceTypeConst.TYPE_4,true,nil,true)self.img_icon:addChild(self._moneyIcon)
+else self._moneyIcon:removeFromParentAndCleanup(true)self._moneyIcon=nil self:addMoneyIcon(data)end end
+function dispose(self)self.proxy=nil if self._listViewAdapter then self._listViewAdapter:dispose()self._listViewAdapter=nil
+end super.dispose(self)end
+end end,true)
 _R("game/modules/activity/actDiscount/ActivityDiscountItem",function(...) module(...,_SU"BaseUI",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
 ActivityDiscountCell=_RM"activity.actDiscount.ActivityDiscountCell"
@@ -954,52 +928,35 @@ a._icon=nil
 a:createIcon(b)
 end
 end end)
-_R("game/modules/activity/actEightYears/ActEightYearsPageCell",function(...) module(...,_SU"BaseListViewCell",_PS)
-ActEightYearsProxy=_RM"activity.actEightYears.ActEightYearsProxy"
-function ctor(a)
-super.ctor(a)
-a.proxy=ActEightYearsProxy:ins()
-a:initlayout()
-a.isSelect=false
-end
-function initlayout(a)
-a.panel=g.baseJsonUI:new("UI_activity_8years_mainbuttonCell")
-a:addChild(a.panel)
-a.button_activity=a.panel:getUIByName("Button1")
-a.image_red=a.panel:getUIByName("Image_red")
-a.label_name=a.panel:getUIByName("Label_zhanlingname")
-a.label_normal=a.panel:getUIByName("Label_zhanlingdi")
-a.image_red:setVisible(false)
-a.button_activity:setTitleOffsetPosition(ccp(15,0))
-a.button_activity:setTitleColor(ccc3(0xd3,0xbd,0x90))
-a.button_activity:enableTitleStroke(ccc3(0x42,0x1f,0x1b),1,true)
-a.panel:addEvent(a:createTabEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-end
-_B(_M,"setRedPointVisible",2019,"setNewIconVisible",4400,"addNewTips",6238,"removeNewTips",3197)
-function setData(a,b,c)
-super.setData(a,b)
-a.index=c
-a.label_name:setText(a.data.activity_name)
-a.label_normal:setText(a.data.activity_name)
-local d=a.proxy:festivalActIsRedByAid(a.data.id)
-a.image_red:setVisible(d)
-local e=a.proxy:getCurPageID()
-a.button_activity:setTouchEnabled(a.index~=e)
-a.button_activity:setBright(a.index~=e)
-a.label_name:setVisible(false)
-a.label_normal:setVisible(true)
-end
-_B(_M,"createTabEvent",2593,"createTabSound",1911)
-function setSelected(a)
-if a.proxy:getCurPageID()==a.index then
-return
-end
-a.proxy:setCurPageID(a.index)
-a.proxy:setActivityID(a.data.id)
-sendNotification(g.noteConst.NOTE_EIGHT_YERAS_PAGE_CHANGE,{id=a.data.id,index=a.index})
-end
-function dispose(a)a:removeNewTips()super.dispose(a)end end)
+_R("game/modules/activity/actEightYears/ActEightYearsPageCell",function()return function(...)
+module(...,seeall("ui.BaseListViewCell"),package.seeall)ActEightYearsProxy=require("game.modules.activity.actEightYears.ActEightYearsProxy")
+function ctor(self)super.ctor(self)self.proxy=ActEightYearsProxy:ins()self:initlayout()self.isSelect=false
+end function initlayout(self)self.panel=g.baseJsonUI:new("UI_activity_8years_mainbuttonCell")self:addChild(self.panel)
+self.button_activity=self.panel:getUIByName("Button1")self.image_red=self.panel:getUIByName("Image_red")
+self.label_name=self.panel:getUIByName("Label_zhanlingname")self.label_normal=self.panel:getUIByName("Label_zhanlingdi")
+self.image_red:setVisible(false)self.button_activity:setTitleOffsetPosition(ccp(15,0))self.button_activity:setTitleColor(ccc3(0xd3,0xbd,0x90))
+self.button_activity:enableTitleStroke(ccc3(0x42,0x1f,0x1b),1,true)self.panel:addEvent(self:createTabEvent())
+self.panel:addTouchBeginSoundMap(self:createTabSound())end
+function setRedPointVisible(self,visi)self.data.isRedShow=visi self.image_red:setVisible(visi)end
+function setNewIconVisible(self,visi)if visi then self.image_red:setVisible(false)self:addNewTips()else
+self.image_red:setVisible(self.data.isRedShow)self:removeNewTips()end end
+function addNewTips(self)if self.effectSprite then return end local data={}data.type=g.modelConst.MT_NORMALEFFECT
+data.motion_id="newziUI"data.path="common/"self.effectSprite=g.actionDisplayManager:getActionSprite(data)
+self.effectSprite:setPosition(ccp(180,70))self:addNode(self.effectSprite)self.effectSprite:play()end
+function removeNewTips(self)if self.effectSprite then self.effectSprite:dispose()self.effectSprite:removeFromParentAndCleanup(true)
+self.effectSprite=nil end end
+function setData(self,data,index)super.setData(self,data)self.index=index self.label_name:setText(self.data.activity_name)
+self.label_normal:setText(self.data.activity_name)for _,lbl in ipairs({self.label_name,self.label_normal})do
+if lbl and lbl.getContentSize then local w=lbl:getContentSize().width if w>112 then lbl:setScale(112/w)
+else lbl:setScale(1)end end end local isRed=self.proxy:festivalActIsRedByAid(self.data.id)self.image_red:setVisible(isRed)
+local curPage=self.proxy:getCurPageID()self.button_activity:setTouchEnabled(self.index~=curPage)self.button_activity:setBright(self.index~=curPage)
+self.label_name:setVisible(false)self.label_normal:setVisible(true)end
+function createTabEvent(self)local tab={}tab["Button1"]=function()self:cellSelectedBySelf()end return tab
+end function createTabSound(self)local tab={}tab["Button1"]=g.soundConst.SOUND_UI_NORMAL_TABBUTTON return tab
+end function setSelected(self)if self.proxy:getCurPageID()==self.index then return end self.proxy:setCurPageID(self.index)
+self.proxy:setActivityID(self.data.id)sendNotification(g.noteConst.NOTE_EIGHT_YERAS_PAGE_CHANGE,{id=self.data.id,index=self.index})
+end function dispose(self)self:removeNewTips()super.dispose(self)end
+end end,true)
 _R("game/modules/activity/actEightYears/ActEightYearsPanel",function(...) module(...,_SU"BasePanel",_PS)
 ActEightYearsProxy=_RM"activity.actEightYears.ActEightYearsProxy"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
@@ -1599,686 +1556,251 @@ end
 end
 g.network:sendMsg(g.netConst.CS_ACT8YEARS_RECHARGE_FREE,d,{b})
 end end)
-_R("game/modules/activity/actEightYears/actEightYearsInfo/ActEightYearsBaseData",function(...) module(...,_SC"BindableData",_PS)
-UNAVAILABLE=1
-AVAILABLE=2
-RECEIVED=3
-PAGE_PASS=1
-PAGE_SIGN=2
-PAGE_TASK=3
-PAGE_GIFT=4
-_B(_M,"ctor",2168)
-function initData(a)
-a._hasInitConfigDBReader=false
-a._hasRegFixedTimeRefresh=false
-a._today=1
-a._score=0
-a._maxUnlockedPassRewardId=0
-a._minAvailablePassRewardId=0
-a._passRewardRecord={}
-a._signRewardRecord={}
-a._taskRecord={}
-a._giftRecord={}
-a._totalPartyScore=0
-a._curPartyLevel=0
-a._partyRewardRecord={}
-end
-function regPush(a)
-g.network:regPushCallback(g.netConst.SC_ACT8YEARS_RECHARGE_PUSH_PAY,function(b)a:payCallback(b)end)
-g.network:regPushCallback(g.netConst.SC_ACT8YEARS_TASK_REFRESH,function(b)
-for c,d in pairs(b[1])do
-a._taskRecord[c].rate=d
-local e=a._taskDbReader:getRowById(c)
-if d>=e.taskGoal then
-a._taskRecord[c].status=2
-end
-end
-sendNotification(g.noteConst.NOTE_EIGHT_YERAS_ZERO_REFRESH)
-g.actEightYearsRedManager:updateRedPoint()
-end)
-end
-function unRegPush(a)g.network:removePushCallback(g.netConst.SC_ACT8YEARS_TASK_REFRESH)end
-function parseData(a,b)
-a:initDataDBReader()
-a:initConfigDBReader()
-if type(b)~="table"or type(b.edict)~="table"or type(b.sign)~="table"then return end
-a._data=b
-g.mainData.userdata.activity_8years_score=a._data.edict.edict_score
-for c,d in ipairs(a:getAllPassRewardId())do
-a._passRewardRecord[d]=a._data.edict.edict_info[tostring(d)]
-end
-a._today=g.mainData.actEightYearsData.act_day
-for e,f in ipairs(a._signRewardDbReader:getAllIds())do
-a._signRewardRecord[f]=a._data.sign.sign_info[tostring(f)]
-end
-a._taskRecord=a._data.task_info
-a._giftRecord=a._data.gift_info
-a._totalPartyScore=a._data.dinner.world_score
-a._partyRewardRecord=a._data.dinner.dinner_info
-a:removeNoter()
-a:addNoter()
-end
-function initTestData(a)
-a._totalPartyScore=2600
-a._partyRewardRecord={}
-for b,c in ipairs(a._partyDbReader.allPartyRewardId)do
-a._partyRewardRecord[tostring(c)]=false
-end
-end
-function fixedTimeRefreshData(a)
-a._today=g.mainData.actEightYearsData.act_day
-for b,c in ipairs(a._rechargeDbReader:getAllIds())do
-local d=a._rechargeDbReader:getRowById(c)
-if d.gift_type==1 then
-a._giftRecord[tostring(c)]=0
-end
-end
-for e,f in pairs(a._taskRecord)do
-f.rate=0
-f.status=1
-end
-end
-_B(_M,"methodName",281,"dispose",1003)
-function toString(a)return"ActEightYearsBaseData"end
-_B(_M,"getOpenSwitchEnums",37)
-function initDataDBReader(a)
-if a._hasInitConfigDBReader then
-Logger.showTrace("已初始化db")
-return
-end
-a._passDbReader=g.databaseManager.activityEightYearsWarReader
-a._signRewardDbReader=g.databaseManager.activityEightYearsSignReader
-a._taskDbReader=g.databaseManager.activityEightYearsTaskReader
-a._rechargeDbReader=g.databaseManager.activityEightYearsChargeReader
-a:initPartyDbData()
-a._hasInitConfigDBReader=true
-end
-_B(_M,"initConfigDBReader",6156,"isOpenOnLastDay",3856)
-function isVip(a,b)return a._giftRecord[tostring(b)]>0 end
-function refreshMaxUnlockedPassRewardId(a)
-local b=a:getAllPassRewardId()
-if a._maxUnlockedPassRewardId<1 then
-a._maxUnlockedPassRewardId=1
-end
-for c=a._maxUnlockedPassRewardId,b[#b]do
-local d=a:getPassRewardInfoById(c)
-if d.score>(g.mainData.userdata:getActivity_8years_score()or 0)then
-a._maxUnlockedPassRewardId=d.id-1
-return
-end
-end
-a._maxUnlockedPassRewardId=b[#b]
-end
-function getAllPassRewardId(a)
-local b=a._passDbReader:getAllIds()
-local c={}
-for d,e in ipairs(b)do
-c[d]=e
-end
-return c
-end
-function getPassRewardInfoById(a,b)
-local c
-local d=a._passDbReader:getAllIds()
-local e=d[#d]
-if b<=e then
-c=a._passDbReader:getRowById(b)
-else
-end
-return c
-end
-function getPassRewardStateById(a,b)
-local c={UNAVAILABLE,UNAVAILABLE,UNAVAILABLE}
-local d=a:getPassRewardInfoById(b)
-if g.mainData.userdata:getActivity_8years_score()<d.score then
-return c
-else
-c={AVAILABLE,UNAVAILABLE,UNAVAILABLE}
-if a._passRewardRecord[b].normal then
-c[1]=RECEIVED
-end
-if a:isVip(2)and a._passRewardRecord[b].rare then
-c[2]=RECEIVED
-elseif a:isVip(2)then
-c[2]=AVAILABLE
-end
-if a:isVip(3)and a._passRewardRecord[b].super then
-c[3]=RECEIVED
-elseif a:isVip(3)then
-c[3]=AVAILABLE
-end
-end
-return c
-end
-function getPassRewardRequireById(a,b)
-if b==0 then
-local c=a:getPassRewardInfoById(1).score
-return-c
-end
-local d=a:getAllPassRewardId()
-if b>d[#d]then
-return-1
-end
-return a:getPassRewardInfoById(b).score
-end
-_B(_M,"getPassRewardRecvProgress",2,"getSignedDayNum",3720)
-function getTaskStateById(a,b)
-local c=a._taskRecord[tostring(b)]or{rate=0,status=1}
-return c.status,c.rate
-end
-_B(_M,"getTaskIds",7511,"getFinishedTaskNum",3932)
-function getAllRechargeGiftDataByType(a,b)
-local c={}
-local d=a._rechargeDbReader:getAllIds()
-if b==1 then
-for e,f in ipairs(d)do
-if f>3 then
-local g=a._rechargeDbReader:getRowById(f)
-c[#c+1]=g
-end
-end
-elseif b==2 then
-for h=1,3 do
-local i=a._rechargeDbReader:getRowById(h)
-c[#c+1]=i
-end
-end
-return c
-end
-function getGiftRemainNum(a,b)
-local c=a._rechargeDbReader:getRowById(b)
-local d=a._giftRecord[tostring(b)]
-local e=math.max(0,c.charge_buy_times-d)
-return e
-end
-function initPartyDbData(a)
-local b=g.databaseManager.activityEightYearsPartyReader:getRowById(1)
-a._partyDbReader={}
-a._partyDbReader.allPartyRewardId={}
-for c=1,b.banquet_grade do
-a._partyDbReader.allPartyRewardId[c]=c
-end
-a._partyDbReader.requireItemInfo=b.item[1]
-a._partyDbReader.score=b.score
-local d={}
-for e=1,b.banquet_grade do
-d[e]=b["banquet"..e]
-end
-a._partyDbReader.partyRewardTab=d
-end
-function getPartyItemNum(a,b)
-if b or a._partyItemNum==nil then
-local c=a._partyDbReader.requireItemInfo
-a._partyItemNum=g.mainData.bagData:getNumByTempId(c[2])
-end
-return a._partyItemNum
-end
-function getPartyProgress(a)
-local b=0
-local c=a._totalPartyScore
-local d=a._partyDbReader.score
-local e=0
-for f,g in ipairs(d)do
-e=g
-if c<g then
-break
-end
-if f<#d then
-c=c-g
-end
-b=f
-end
-a._curPartyLevel=b
-return c,e,b
-end
-function getPartyLevelScoreTotalRequire(a,b)
-local c=0
-local d=a._partyDbReader.score
-for e,f in ipairs(d)do
-if e>b then break end
-c=c+f
-end
-return c
-end
-function getSortedPartyRewardIds(a)
-local b=a._partyDbReader.allPartyRewardId
-table.sort(b,function(b,c)
-local d=2
-local e=2
-if a._partyRewardRecord[tostring(b)]then
-d=3
-elseif b<=a._curPartyLevel then
-d=1
-end
-if a._partyRewardRecord[tostring(c)]then
-e=3
-elseif c<=a._curPartyLevel then
-e=1
-end
-if d==e then
-return b<c
-else
-return d<e
-end
-end)
-return b
-end
-function hasPassRewardCanRecv(a)
-for b,c in ipairs(a:getAllPassRewardId())do
-local d=a:getPassRewardInfoById(c)
-if d.score>g.mainData.userdata:getActivity_8years_score()then
-break
-else
-if a._passRewardRecord[c].normal==false then
-Logger.showTrace(">>>>>>>>>>>>红点判断 密诏奖励未领取："..c)
-return true
-elseif a:isVip(2)and a._passRewardRecord[c].rare==false then
-Logger.showTrace(">>>>>>>>>>>>红点判断 密诏奖励-高级 未领取："..c)
-return true
-elseif a:isVip(3)and a._passRewardRecord[c].super==false then
-Logger.showTrace(">>>>>>>>>>>>红点判断 密诏奖励-特级 未领取："..c)
-return true
-end
-end
-end
-return false
-end
-_B(_M,"hasSignRewardCanRecv",7207)
-function hasFreeGiftCanRecv(a)
-for b,c in ipairs(a._rechargeDbReader:getAllIds())do
-local d=a._rechargeDbReader:getRowById(c)
-if d.pay_type==1 and d.price==0 then
-return a._giftRecord[tostring(c)]==0
-end
-end
-return false
-end
-_B(_M,"hasTaskRewardCanRecv",3981)
-function hasPartyRewardCanRecv(a)
-local b,c,d=a:getPartyProgress()
-for e=1,d do
-if not a._partyRewardRecord[tostring(e)]then
-return true
-end
-end
-return false
-end
-_B(_M,"addNoter",2,"removeNoter",2)
-function getPassRewardSetData(a,b)
-local c={}
-for d,e in ipairs(b)do
-local f=a:getPassRewardInfoById(e.id)
-for h,i in ipairs(e.type)do
-local j={}
-if i==1 then
-j=f.common_reward
-a._passRewardRecord[e.id].normal=true
-elseif i==2 then
-j=f.advanced_reward
-a._passRewardRecord[e.id].rare=true
-elseif i==3 then
-j=f.super_reward
-a._passRewardRecord[e.id].super=true
-end
-for k,l in ipairs(j)do
-table.insert(c,l)
-end
-end
-end
-g.rewardManager:addRewardsByFixTb(c,false)
-g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,c)
-end
-function getSignRewardSetData(a,b)
-if b~=a._today then
-local c=a._webConfigData.sign_spend[1]
-g.spendManager:spendByInfo(g.priceTypeConst.GOLD,c[3])
-end
-local d=a._signRewardRecord[b]
-local e=a._signRewardDbReader:getRowById(b)
-local f={}
-if not d.sign then
-for h,i in ipairs(e.sign_in_reward)do
-f[#f+1]=i
-end
-end
-if a:isVip(1)and(not d.rare)then
-g.util.dump(e.advanced_sign_reward)
-for j,k in ipairs(e.advanced_sign_reward)do
-f[#f+1]=k
-end
-end
-g.rewardManager:addRewardsByFixTb(f,false)
-g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,f)
-a._signRewardRecord[b].sign=true
-if a:isVip(1)then
-a._signRewardRecord[b].rare=true
-end
-end
-function submitPartyItemSetData(a,b,c,d)
-Logger.showTrace("缤纷宴会提交道具："..b.." "..c)
-a._totalPartyScore=a._totalPartyScore+c
-a._partyItemNum=a._partyItemNum-b
-if d and#d>0 then
-g.rewardManager:addRewardsByFixTb(d,false)
-g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,d)
-end
-end
-function getPartyRewardRequest(a,b)
-a._partyRewardRecord[tostring(b)]=true
-local c=a._partyDbReader.partyRewardTab[b]
-g.rewardManager:addRewardsByFixTb(c,false)
-g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,c)
-end
-function getTotalPartyScoreSetData(a,b)a._totalPartyScore=b end
-_B(_M,"getTaskRewardSetData",5389)
-function payCallback(a,b)
-local c=tonumber(b.id)
-local d=a._rechargeDbReader:getRowById(c)
-local e=d.charge_reward_content
-if b.voucherNum and b.voucherNum>0 then
-else
-a._giftRecord[tostring(c)]=a._giftRecord[tostring(c)]+1
-g.rewardManager:addRewardsByFixTb(e,false)
-g.mainData.userdata:addVipExp(b.vipExp)
-end
-local f=function()
-if a.delay_timer then
-g.timerManager:removeTimer(a.delay_timer)
-a.delay_timer=nil
-end
-if b.voucherNum and b.voucherNum>0 then
-g.alertManager:showAlert(lang("translate_2672"),function(...)
-end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)
-return
-end
-if#e>0 then
-g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,e)
-else
-g.alertSuspend:showAlert(lang("qw_33"))
-end
-sendNotification(g.noteConst.NOTE_EIGHT_YERAS_PAGE_CHANGE)
-g.actEightYearsRedManager:updateRedPoint()
-end
-a.delay_timer=g.timerManager:addTimer(1,nil,f,1)
-end
-_B(_M,"getTimeStrBySec",5337)
-function dataTip(a,b,c)
-if g.openTest then return end
-local d="\n\t"..string.trim(string.split(debug.traceback("",2),"\n")[3]).."\n"
-line=d..line:gsub("replace",tostring(b))
-Logger.showTrace(line)
-if c and type(c)=="table"then
-print(g.util:tableToString(c))
-Logger.showTrace("\t====================================================\n\n")
-end
-end
-_B(_M,"mergeTable",7625) end)
-_R("game/modules/activity/actEightYears/actEightYearsInfo/ActEightYearsLuckEggData",function(...) module(...,_SC"BindableData",_PS)
-_B(_M,"ctor",2,"methodName",13)
-function toString(a)return"actEightYearsLuckEggData"end
-function parseData(a,b)
-a:push2FixedTimeRefreshData()
-g.util.dump(b,"actEightYearsLuckEggData==========")
-a.lucky_ticket=b.lucky_ticket or 10
-a.lucky_draw_times=b.lucky_draw_times or 1
-a.lucky_num=b.lucky_num or 0
-a.lucky_daily_reward=b.lucky_daily_reward
-a.lucky_ticket_buy=b.lucky_ticket_buy or 0
-local c=g.festivalManager:getDb(g.festivalConst.ACTIVITY_8YEARS)
-if not c then return end
-a.fdb=c:getRowById(1)
-if not a.fdb then return end
-a.dbItem=a:_initDbItem()
-a.giftItem=a:_initDbGiftItem()
-end
-function getBuyTicket(a)return a.lucky_ticket_buy end
-function addBuyTicket(a,b)a.lucky_ticket_buy=a.lucky_ticket_buy+b end
-function getRewardRec(a)return a.lucky_daily_reward end
-function setRewardRec(a,b)a.lucky_daily_reward=b end
-function getLuckGift(a)return a.lucky_num end
-function setLuckGift(a,b)a.lucky_num=a.lucky_num+1 end
-function getDrawTimes(a)return a.lucky_draw_times end
-function setDrawTimes(a,b)a.lucky_draw_times=b end
-function getTicket(a)return a.lucky_ticket end
-function addTicket(a,b)a.lucky_ticket=a.lucky_ticket+b end
-_B(_M,"getItemData",79)
-function getGiftItemByDay(a,b)return a.giftItem[b]end
-function _initDbItem(a)
-local b=g.databaseManager.activityEightYearsLuckdrawReader
-local c={}
-local d=b:getAllIds()
-for e,f in ipairs(d)do
-c[#c+1]=b:getRowById(f)
-end
-return c
-end
-function _initDbGiftItem(a)
-local b={}
-for c,d in ipairs(a.fdb.luckdraw_common)do
-local e={}
-e.item=d
-e.limitNum=tonumber(a.fdb.luckdraw_num[1][2])
-table.insert(b,e)
-end
-return b
-end
-function eggUseTicket(a)return a.fdb.egg_use[1]end
-function getbuyTicketCost(a)return a.fdb.yuanbao_price end
-function getCollectItemTime(a)
-local b=g.timeManager:getServerTime()
-local c=g.timeUtil:getToday0AmTimeStamp(b+24*3600)
-return c-b
-end
-function canLottery(a)
-local b=a.giftItem[g.mainData.actEightYearsData:getCurActDay()]
-if a.lucky_num>=b.limitNum and not a.lucky_daily_reward then
-return true
-end
-return a.lucky_ticket>=a.fdb.egg_use[1][3]
-end
-function fixedTimeRefreshData(a)
-a.lucky_ticket_buy=0
-a.lucky_num=0
-a.lucky_daily_reward=false
-sendNotification(g.noteConst.NOTE_EIGHT_YERAS_ZERO_REFRESH)
-end end)
-_R("game/modules/activity/actEightYears/actEightYearsInfo/ActEightYearsShopData",function(...) module(...,_SC"BindableData",_PS)
-_B(_M,"ctor",2168)
-function initData(a)
-a._hasInitConfigDBReader=false
-a._hasRegFixedTimeRefresh=false
-a._exchangeRecord={}
-a._luckyGiftRecord={}
-a._ticketUsedNum=0
-end
-_B(_M,"regPush",2,"unRegPush",2)
-function parseData(a,b)
-a:initDataDBReader()
-a:initConfigDBReader()
-if type(b)~="table"or type(b.year)~="table"or type(b.lucky_reward)~="table"then return end
-a._data=b
-g.mainData.userdata.activity_8years_exchange=a._data.year.year_score
-a._exchangeRecord=a._data.year.year_exchange_info
-a._ticketUsedNum=a._data.lucky_reward.lucky_ticket_total
-a._luckyGiftRecord=a._data.lucky_reward.lucky_reward
-a:removeNoter()
-a:addNoter()
-if not a._hasRegFixedTimeRefresh then
-a:push2FixedTimeRefreshData()
-a._hasRegFixedTimeRefresh=true
-end
-end
-function initTestData(a)
-g.mainData.userdata.activity_8years_exchange=103
-a._exchangeRecord={}
-for b,c in ipairs(a._exchangeShopDbReader:getAllIds())do
-a._exchangeRecord[tostring(c)]=0
-end
-a._exchangeRecord["2"]=9
-a._ticketUsedNum=400
-a._luckyGiftRecord={}
-for d,e in ipairs(a._luckyGiftDbReader:getAllIds())do
-a._luckyGiftRecord[tostring(e)]=false
-end
-end
-_B(_M,"fixedTimeRefreshData",2,"methodName",281,"dispose",1003)
-function toString(a)return"ActEightYearsShopData"end
-_B(_M,"getOpenSwitchEnums",37)
-function initDataDBReader(a)
-if a._hasInitConfigDBReader then
-Logger.showTrace("已初始化db")
-return
-end
-a._exchangeShopDbReader=g.databaseManager.activityEightYearsExchangeShopReader
-a._luckyGiftDbReader=g.databaseManager.activityEightYearsLuckyGiftReader
-a._hasInitConfigDBReader=true
-end
-_B(_M,"initConfigDBReader",6156,"isOpenOnLastDay",3856)
-function getSortedExchangeShopRewardIds(a)
-local b=a._exchangeShopDbReader:getAllIds()
-local c=g.mainData.userdata:getActivity_8years_exchange()
-table.sort(b,function(b,d)
-local e=1
-local f=1
-local g=a._exchangeShopDbReader:getRowById(b)
-local h=a._exchangeShopDbReader:getRowById(d)
-local i=a._exchangeRecord[tostring(b)]
-local j=a._exchangeRecord[tostring(d)]
-if i==nil then
-Logger.showTrace("兑换商店记录缺失 id="..b)
-elseif j==nil then
-Logger.showTrace("兑换商店记录缺失 id="..d)
-end
-if i>=g.exchange_num then
-e=3
-elseif c<g.exchange_currency[1][3]then
-e=2
-end
-if j>=h.exchange_num then
-f=3
-elseif c<h.exchange_currency[1][3]then
-f=2
-end
-if e==f then
-return b<d
-else
-return e<f
-end
-end)
-return b
-end
-function getExchangeRewardRemainNumById(a,b)
-local c=a._exchangeShopDbReader:getRowById(b)
-local d=c.exchange_num-a._exchangeRecord[tostring(b)]
-return d
-end
-function getAllLuckRewardDbData(a)
-local b=a._luckyGiftDbReader:getAllIds()
-local c={}
-for d,e in ipairs(b)do
-c[d]=a._luckyGiftDbReader:getRowById(e)
-end
-return c
-end
-function getLuckGiftRequireById(a,b)
-if b==0 then
-local c=a._luckyGiftDbReader:getRowById(1).score
-return-c
-end
-local d=a._luckyGiftDbReader:getAllIds()
-if b>d[#d]then
-return-1
-end
-return a._luckyGiftDbReader:getRowById(b).score
-end
-function hasExchangeRewardCanRecv(a)
-local b=g.mainData.userdata:getActivity_8years_exchange()
-for c,d in ipairs(a._exchangeShopDbReader:getAllIds())do
-local e=a._exchangeShopDbReader:getRowById(d)
-if b>=e.exchange_currency[1][3]then
-if a:getExchangeRewardRemainNumById(d)>0 then
-return true
-end
-end
-end
-return false
-end
-function hasLuckGiftCanRecv(a)
-for b,c in ipairs(a:getAllLuckRewardDbData())do
-if a._ticketUsedNum>=c.score then
-if not a._luckyGiftRecord[tostring(c.id)]then
-return true
-end
-else
-break
-end
-end
-return false
-end
-_B(_M,"addNoter",2,"removeNoter",2)
-function getExchangeShopRewardSetData(a,b,c)
-local d=c or 1
-local e=a._exchangeRecord[tostring(b)]
-a._exchangeRecord[tostring(b)]=e+d
-local f=a._exchangeShopDbReader:getRowById(b)
-local h={}
-for i=1,d do
-h[i]=f.exchange_item[1]
-end
-g.rewardManager:addRewardsByFixTb(h,false)
-g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,h)
-g.spendManager:spendByInfo(g.priceTypeConst.EIGHT_YEARS_EXCHANGE,f.exchange_currency[1][3]*d)
-end
-function getLuckyGiftRewardSetData(a,b)
-a._luckyGiftRecord[tostring(b)]=true
-local c=a._luckyGiftDbReader:getRowById(b)
-local d=c.reward
-g.rewardManager:addRewardsByFixTb(d,false)
-g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,d)
-end
-_B(_M,"getTimeStrBySec",5337)
-function dataTip(a,b,c)
-if g.openTest then return end
-local d="\t========================== 三国密诏 > replace ==========================\n"
-local e="\n\t"..string.trim(string.split(debug.traceback("",2),"\n")[3]).."\n"
-d=e..d:gsub("replace",tostring(b))
-Logger.showTrace(d)
-if c and type(c)=="table"then
-print(g.util:tableToString(c))
-Logger.showTrace("\t====================================================\n\n")
-end
-end
-function mergeTable(a,b,c)
-if type(c)~="function"or type(a)~="table"then
-return a
-end
-if b==nil then
-b=function(a,b,c)
-for d,e in ipairs(c)do
-if e==b then return d end
-end
-end
-end
-local d={}
-for e,f in ipairs(a)do
-local h=b(e,f,d)
-if h then
-c(f,d,h)
-else
-if type(f)=="table"then
-local i={}
-for j,k in pairs(f)do
-i[j]=k
-end
-d[#d+1]=i
-else
-d[#d+1]=f
-end
-end
-g.util.dump({f,d},lang("translate_4154"))
-end
-return d
-end end)
+_R("game/modules/activity/actEightYears/actEightYearsInfo/ActEightYearsBaseData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)UNAVAILABLE=1 AVAILABLE=2 RECEIVED=3 PAGE_PASS=1
+PAGE_SIGN=2 PAGE_TASK=3 PAGE_GIFT=4
+function ctor(self,data)super.ctor(self)self:initData()self:regPush()end
+function initData(self)self._hasInitConfigDBReader=false self._hasRegFixedTimeRefresh=false self._today=1
+self._score=0 self._maxUnlockedPassRewardId=0 self._minAvailablePassRewardId=0 self._passRewardRecord={}
+self._signRewardRecord={}self._taskRecord={}self._giftRecord={}self._totalPartyScore=0 self._curPartyLevel=0
+self._partyRewardRecord={}end
+function regPush(self)g.network:regPushCallback(g.netConst.SC_ACT8YEARS_RECHARGE_PUSH_PAY,function(ret)self:payCallback(ret)end)
+g.network:regPushCallback(g.netConst.SC_ACT8YEARS_TASK_REFRESH,function(ret)for id,rate in pairs(ret[1])do
+self._taskRecord[id].rate=rate local data=self._taskDbReader:getRowById(id)if rate>=data.taskGoal then
+self._taskRecord[id].status=2 end end sendNotification(g.noteConst.NOTE_EIGHT_YERAS_ZERO_REFRESH)g.actEightYearsRedManager:updateRedPoint()
+end)end function unRegPush(self)g.network:removePushCallback(g.netConst.SC_ACT8YEARS_TASK_REFRESH)end
+function parseData(self,data)self:initDataDBReader()self:initConfigDBReader()if type(data)~="table"or type(data.edict)~="table"or type(data.sign)~="table"then return end
+self._data=data g.mainData.userdata.activity_8years_score=self._data.edict.edict_score for i,id in ipairs(self:getAllPassRewardId())do
+self._passRewardRecord[id]=self._data.edict.edict_info[tostring(id)]end self._today=g.mainData.actEightYearsData.act_day
+for i,id in ipairs(self._signRewardDbReader:getAllIds())do self._signRewardRecord[id]=self._data.sign.sign_info[tostring(id)]
+end self._taskRecord=self._data.task_info or{}self._giftRecord=self._data.gift_info or{}self._totalPartyScore=self._data.dinner.world_score
+self._partyRewardRecord=self._data.dinner.dinner_info self:removeNoter()self:addNoter()end
+function initTestData(self)self._totalPartyScore=2600 self._partyRewardRecord={}for i,id in ipairs(self._partyDbReader.allPartyRewardId)do
+self._partyRewardRecord[tostring(id)]=false end end
+function fixedTimeRefreshData(self)self._today=g.mainData.actEightYearsData.act_day for i,id in ipairs(self._rechargeDbReader:getAllIds())do
+local config=self._rechargeDbReader:getRowById(id)if config.gift_type==1 then self._giftRecord[tostring(id)]=0
+end end for id,record in pairs(self._taskRecord)do record.rate=0 record.status=1 end end
+function methodName(self)return g.netConst.CS_ACTIVITYSECRETPASS_GETINFO end
+function dispose(self)self:unRegPush()super.dispose(self)end
+function toString(self)return"ActEightYearsBaseData"end
+function getOpenSwitchEnums(self)return{}end
+function initDataDBReader(self)if self._hasInitConfigDBReader then Logger.showTrace("已初始化db")return end
+self._passDbReader=g.databaseManager.activityEightYearsWarReader self._signRewardDbReader=g.databaseManager.activityEightYearsSignReader
+self._taskDbReader=g.databaseManager.activityEightYearsTaskReader self._rechargeDbReader=g.databaseManager.activityEightYearsChargeReader
+self:initPartyDbData()self._hasInitConfigDBReader=true end
+function initConfigDBReader(self)local webConfigReader=g.festivalManager:getDb(g.festivalConst.ACTIVITY_8YEARS)
+if webConfigReader~=nil then self._timeConfig={}self._timeConfig.startTime=webConfigReader.startTime self._timeConfig.endTime=webConfigReader.endTime
+self._timeConfig.needOpenTime=webConfigReader.needOpenTime self._webConfigData=webConfigReader:getRowById(1)
+self._hasInitConfigDBReader=true end end
+function isOpenOnLastDay(self,pId)local openTab=self._webConfigData.seven_open for i,id in ipairs(openTab)do
+if id==pId then return true end end return false end
+function isVip(self,pType)return(self._giftRecord and self._giftRecord[tostring(pType)]or 0)>0 end
+function refreshMaxUnlockedPassRewardId(self)local ids=self:getAllPassRewardId()if self._maxUnlockedPassRewardId<1 then
+self._maxUnlockedPassRewardId=1 end for id=self._maxUnlockedPassRewardId,ids[#ids]do local config=self:getPassRewardInfoById(id)
+if config.score>(g.mainData.userdata:getActivity_8years_score()or 0)then self._maxUnlockedPassRewardId=config.id-1
+return end end self._maxUnlockedPassRewardId=ids[#ids]end
+function getAllPassRewardId(self)local ids=self._passDbReader:getAllIds()local ret={}for i,id in ipairs(ids)do
+ret[i]=id end return ret end function getPassRewardInfoById(self,pId)local info local ids=self._passDbReader:getAllIds()
+local lastId=ids[#ids]if pId<=lastId then info=self._passDbReader:getRowById(pId)else end return info end
+function getPassRewardStateById(self,pId)local stateTab={UNAVAILABLE,UNAVAILABLE,UNAVAILABLE}local data=self:getPassRewardInfoById(pId)
+if(g.mainData.userdata:getActivity_8years_score()or 0)<data.score then return stateTab else stateTab={AVAILABLE,UNAVAILABLE,UNAVAILABLE}
+local rec=self._passRewardRecord and self._passRewardRecord[pId]if rec and rec.normal then stateTab[1]=RECEIVED
+end if self:isVip(2)and rec and rec.rare then stateTab[2]=RECEIVED elseif self:isVip(2)then stateTab[2]=AVAILABLE
+end if self:isVip(3)and rec and rec.super then stateTab[3]=RECEIVED elseif self:isVip(3)then stateTab[3]=AVAILABLE
+end end return stateTab end function getPassRewardRequireById(self,pId)if pId==0 then local first=self:getPassRewardInfoById(1).score
+return-first end local ids=self:getAllPassRewardId()if pId>ids[#ids]then return-1 end return self:getPassRewardInfoById(pId).score
+end function getPassRewardRecvProgress(self)end
+function getSignedDayNum(self)local dayNum=0 for day,record in ipairs(self._signRewardRecord)do if record.sign then
+dayNum=dayNum+1 end end return dayNum end
+function getTaskStateById(self,pId)local record=(self._taskRecord and self._taskRecord[tostring(pId)])or{rate=0,status=1}
+return record.status,record.rate end
+function getTaskIds(self)local ids=self._taskDbReader:getAllIds()table.sort(ids,function(a,b)local idA=a
+local idB=b local recA=self._taskRecord and self._taskRecord[tostring(idA)]local recB=self._taskRecord and self._taskRecord[tostring(idB)]
+local sA=(recA and recA.status)or 1 local sB=(recB and recB.status)or 1 local sortId_a=self._taskDbReader:getRowById(idA).order
+local sortId_b=self._taskDbReader:getRowById(idB).order if sA==3 then sA=10 elseif sA==2 then sA=-1 end
+if sB==3 then sB=10 elseif sB==2 then sB=-1 end if sA~=sB then return sA<sB else return sortId_a<sortId_b
+end end)return ids end function getFinishedTaskNum(self)local finishedNum=0 for id,record in pairs(self._taskRecord)do
+if record.status>1 then finishedNum=finishedNum+1 end end return finishedNum end
+function getAllRechargeGiftDataByType(self,pType)local ret={}local ids=self._rechargeDbReader:getAllIds()
+if pType==1 then for i,id in ipairs(ids)do if id>3 then local config=self._rechargeDbReader:getRowById(id)
+ret[#ret+1]=config end end elseif pType==2 then for id=1,3 do local config=self._rechargeDbReader:getRowById(id)
+ret[#ret+1]=config end end return ret end
+function getGiftRemainNum(self,pId)local dbData=self._rechargeDbReader:getRowById(pId)local recordBuyNum=(self._giftRecord and self._giftRecord[tostring(pId)])or 0
+local remainNum=math.max(0,dbData.charge_buy_times-recordBuyNum)return remainNum end
+function initPartyDbData(self)local dbData=g.databaseManager.activityEightYearsPartyReader:getRowById(1)
+self._partyDbReader={}self._partyDbReader.allPartyRewardId={}for i=1,dbData.banquet_grade do self._partyDbReader.allPartyRewardId[i]=i
+end self._partyDbReader.requireItemInfo=dbData.item[1]self._partyDbReader.score=dbData.score local temp={}
+for i=1,dbData.banquet_grade do temp[i]=dbData["banquet"..i]end self._partyDbReader.partyRewardTab=temp
+end function getPartyItemNum(self,needRefresh)if needRefresh or self._partyItemNum==nil then local requireItemInfo=self._partyDbReader.requireItemInfo
+self._partyItemNum=g.mainData.bagData:getNumByTempId(requireItemInfo[2])end return self._partyItemNum end
+function getPartyProgress(self)local curLevel=0 local curScore=self._totalPartyScore local scoreRequire=self._partyDbReader.score
+local curRequire=0 for i,score in ipairs(scoreRequire)do curRequire=score if curScore<score then break
+end if i<#scoreRequire then curScore=curScore-score end curLevel=i end self._curPartyLevel=curLevel
+return curScore,curRequire,curLevel end
+function getPartyLevelScoreTotalRequire(self,pLevel)local ret=0 local scoreRequire=self._partyDbReader.score
+for level,score in ipairs(scoreRequire)do if level>pLevel then break end ret=ret+score end return ret end
+function getSortedPartyRewardIds(self)local ids=self._partyDbReader.allPartyRewardId table.sort(ids,function(idA,idB)
+local sA=2 local sB=2 if self._partyRewardRecord[tostring(idA)]then sA=3 elseif idA<=self._curPartyLevel then
+sA=1 end if self._partyRewardRecord[tostring(idB)]then sB=3 elseif idB<=self._curPartyLevel then sB=1 end
+if sA==sB then return idA<idB else return sA<sB end end)return ids end
+function hasPassRewardCanRecv(self)if not self._passRewardRecord then return false end local score=g.mainData.userdata:getActivity_8years_score()or 0
+for i,id in ipairs(self:getAllPassRewardId())do local dbData=self:getPassRewardInfoById(id)if not dbData or(dbData.score or 0)>score then
+break else local rec=self._passRewardRecord[id]if rec then if rec.normal==false then Logger.showTrace(">>>>>>>>>>>>红点判断 密诏奖励未领取："..id)
+return true elseif self:isVip(2)and rec.rare==false then Logger.showTrace(">>>>>>>>>>>>红点判断 密诏奖励-高级 未领取："..id)
+return true elseif self:isVip(3)and rec.super==false then Logger.showTrace(">>>>>>>>>>>>红点判断 密诏奖励-特级 未领取："..id)
+return true end end end end return false end
+function hasSignRewardCanRecv(self)if not self._signRewardRecord or not self._today then return false end
+for day=1,self._today do local rec=self._signRewardRecord[day]if rec then if day==self._today then if rec.sign==false then
+Logger.showTrace(">>>>>>>>>>>>红点判断 签到奖励未领取："..day)return true elseif rec.sign and self:isVip(1)and rec.rare==false then
+Logger.showTrace(">>>>>>>>>>>>红点判断 签到奖励-高级 未领取："..day)return true end else if self:isVip(1)and rec.rare==false then
+Logger.showTrace(">>>>>>>>>>>>红点判断 签到奖励-高级 未领取："..day)return true end end end end return false end
+function hasFreeGiftCanRecv(self)for i,id in ipairs(self._rechargeDbReader:getAllIds())do local config=self._rechargeDbReader:getRowById(id)
+if config.pay_type==1 and config.price==0 then return self._giftRecord[tostring(id)]==0 end end return false
+end function hasTaskRewardCanRecv(self)for id,record in pairs(self._taskRecord)do if record.status==2 then
+Logger.showTrace(">>>>>>>>>>>>红点判断 任务奖励未领取："..id)return true end end return false end
+function hasPartyRewardCanRecv(self)local curScore,curRequire,curLevel=self:getPartyProgress()for i=1,curLevel do
+if not self._partyRewardRecord[tostring(i)]then return true end end return false end
+function addNoter(self)end function removeNoter(self)end
+function getPassRewardSetData(self,pRewardInfoTab)local rewardTable={}for i,info in ipairs(pRewardInfoTab)do
+local config=self:getPassRewardInfoById(info.id)for _,rewardType in ipairs(info.type)do local reward={}if rewardType==1 then
+reward=config.common_reward self._passRewardRecord[info.id].normal=true elseif rewardType==2 then reward=config.advanced_reward
+self._passRewardRecord[info.id].rare=true elseif rewardType==3 then reward=config.super_reward self._passRewardRecord[info.id].super=true
+end for index,data in ipairs(reward)do table.insert(rewardTable,data)end end end g.rewardManager:addRewardsByFixTb(rewardTable,false)
+g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,rewardTable)end
+function getSignRewardSetData(self,pId)if pId~=self._today then local costData=self._webConfigData.sign_spend[1]
+g.spendManager:spendByInfo(g.priceTypeConst.GOLD,costData[3])end local record=self._signRewardRecord[pId]
+local configData=self._signRewardDbReader:getRowById(pId)local rewardTab={}if not record.sign then for i,reward in ipairs(configData.sign_in_reward)do
+rewardTab[#rewardTab+1]=reward end end if self:isVip(1)and(not record.rare)then g.util.dump(configData.advanced_sign_reward)
+for i,reward in ipairs(configData.advanced_sign_reward)do rewardTab[#rewardTab+1]=reward end end g.rewardManager:addRewardsByFixTb(rewardTab,false)
+g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,rewardTab)self._signRewardRecord[pId].sign=true
+if self:isVip(1)then self._signRewardRecord[pId].rare=true end end
+function submitPartyItemSetData(self,pNum,pAddScore,pReward)Logger.showTrace("缤纷宴会提交道具："..pNum.." "..pAddScore)
+self._totalPartyScore=self._totalPartyScore+pAddScore self._partyItemNum=self._partyItemNum-pNum if pReward and#pReward>0 then
+g.rewardManager:addRewardsByFixTb(pReward,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,pReward)
+end end function getPartyRewardRequest(self,pId)self._partyRewardRecord[tostring(pId)]=true local rewardTab=self._partyDbReader.partyRewardTab[pId]
+g.rewardManager:addRewardsByFixTb(rewardTab,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,rewardTab)
+end function getTotalPartyScoreSetData(self,pScore)self._totalPartyScore=pScore end
+function getTaskRewardSetData(self,pId)self._taskRecord[tostring(pId)].status=3 local rewardTab=self._taskDbReader:getRowById(pId).reward
+g.rewardManager:addRewardsByFixTb(rewardTab,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,rewardTab)
+end function payCallback(self,ret)local id=tonumber(ret.id)local rechargeConfigData=self._rechargeDbReader:getRowById(id)
+local rewardDataTable=rechargeConfigData.charge_reward_content if ret.voucherNum and ret.voucherNum>0 then
+else self._giftRecord[tostring(id)]=self._giftRecord[tostring(id)]+1 g.rewardManager:addRewardsByFixTb(rewardDataTable,false)
+g.mainData.userdata:addVipExp(ret.vipExp)end local timeFinished=function()if self.delay_timer then g.timerManager:removeTimer(self.delay_timer)
+self.delay_timer=nil end if ret.voucherNum and ret.voucherNum>0 then g.alertManager:showAlert(lang("translate_2672"),function(...)
+end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end if#rewardDataTable>0 then g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,rewardDataTable)
+else g.alertSuspend:showAlert(lang("qw_33"))end sendNotification(g.noteConst.NOTE_EIGHT_YERAS_PAGE_CHANGE)
+g.actEightYearsRedManager:updateRedPoint()end self.delay_timer=g.timerManager:addTimer(1,nil,timeFinished,1)
+end function getTimeStrBySec(self,pSec)local timeTable=g.timeUtil:getDateByTime(pSec)local str=string.format(lang("translate_3757"),
+timeTable.year,timeTable.month,timeTable.day,timeTable.hour,timeTable.min,timeTable.sec)return str end
+function dataTip(self,pStr,pData)if g.openTest then return end local stackInfo="\n\t"..string.trim(string.split(debug.traceback("",2),"\n")[3]).."\n"
+line=stackInfo..line:gsub("replace",tostring(pStr))Logger.showTrace(line)if pData and type(pData)=="table"then
+print(g.util:tableToString(pData))Logger.showTrace("\t====================================================\n\n")
+end end function mergeTable(pTable,judgeFunc,mergeFunc)if type(mergeFunc)~="function"or type(pTable)~="table"then
+return pTable end if judgeFunc==nil then judgeFunc=function(k,v,tab)for index,data in ipairs(tab)do if data==v then return index end
+end end end local ret={}for index,v in ipairs(pTable)do local targetKey=judgeFunc(index,v,ret)if targetKey then
+mergeFunc(v,ret,targetKey)else if type(v)=="table"then local temp={}for key,value in pairs(v)do temp[key]=value
+end ret[#ret+1]=temp else ret[#ret+1]=v end end end return ret end
+end end,true)
+_R("game/modules/activity/actEightYears/actEightYearsInfo/ActEightYearsLuckEggData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)
+function ctor(self)end function methodName(self)return""end
+function toString(self)return"actEightYearsLuckEggData"end
+function parseData(self,data)self:push2FixedTimeRefreshData()g.util.dump(data,"actEightYearsLuckEggData==========")
+self.lucky_ticket=data.lucky_ticket or 10 self.lucky_draw_times=data.lucky_draw_times or 1 self.lucky_num=data.lucky_num or 0
+self.lucky_daily_reward=data.lucky_daily_reward self.lucky_ticket_buy=data.lucky_ticket_buy or 0 local fdbReader=g.festivalManager:getDb(g.festivalConst.ACTIVITY_8YEARS)
+if not fdbReader then return end self.fdb=fdbReader:getRowById(1)if not self.fdb then return end self.dbItem=self:_initDbItem()
+self.giftItem=self:_initDbGiftItem()end
+function getBuyTicket(self)return self.lucky_ticket_buy end
+function addBuyTicket(self,num)self.lucky_ticket_buy=self.lucky_ticket_buy+num end
+function getRewardRec(self)return self.lucky_daily_reward end
+function setRewardRec(self,isRec)self.lucky_daily_reward=isRec end
+function getLuckGift(self)return self.lucky_num end
+function setLuckGift(self,num)self.lucky_num=self.lucky_num+1 end
+function getDrawTimes(self)return self.lucky_draw_times end
+function setDrawTimes(self,num)self.lucky_draw_times=num end
+function getTicket(self)return self.lucky_ticket end
+function addTicket(self,num)self.lucky_ticket=self.lucky_ticket+num end
+function getItemData(self)return self.dbItem end
+function getGiftItemByDay(self,day)return self.giftItem and self.giftItem[day]end
+function _initDbItem(self)local db=g.databaseManager.activityEightYearsLuckdrawReader local dbList={}
+local ids=db:getAllIds()for index,id in ipairs(ids)do dbList[#dbList+1]=db:getRowById(id)end return dbList
+end function _initDbGiftItem(self)local dbList={}for i,v in ipairs(self.fdb.luckdraw_common)do local tmp={}
+tmp.item=v tmp.limitNum=tonumber(self.fdb.luckdraw_num[1][2])table.insert(dbList,tmp)end return dbList
+end function eggUseTicket(self)return self.fdb.egg_use[1]end
+function getbuyTicketCost(self)return self.fdb.yuanbao_price end
+function getCollectItemTime(self)local now_time=g.timeManager:getServerTime()local endTime=g.timeUtil:getToday0AmTimeStamp(now_time+24*3600)
+return endTime-now_time end function canLottery(self)local item=self.giftItem and self.giftItem[g.mainData.actEightYearsData:getCurActDay()]
+if item and self.lucky_num>=item.limitNum and not self.lucky_daily_reward then return true end return self.lucky_ticket>=self.fdb.egg_use[1][3]
+end function fixedTimeRefreshData(self)self.lucky_ticket_buy=0 self.lucky_num=0 self.lucky_daily_reward=false
+sendNotification(g.noteConst.NOTE_EIGHT_YERAS_ZERO_REFRESH)end
+end end,true)
+_R("game/modules/activity/actEightYears/actEightYearsInfo/ActEightYearsShopData",function()return function(...)
+module(...,seeall("core.BindableData"),package.seeall)
+function ctor(self,data)super.ctor(self)self:initData()self:regPush()end
+function initData(self)self._hasInitConfigDBReader=false self._hasRegFixedTimeRefresh=false self._exchangeRecord={}
+self._luckyGiftRecord={}self._ticketUsedNum=0 end
+function regPush(self)end function unRegPush(self)end
+function parseData(self,data)self:initDataDBReader()self:initConfigDBReader()if type(data)~="table"or type(data.year)~="table"or type(data.lucky_reward)~="table"then return end
+self._data=data g.mainData.userdata.activity_8years_exchange=self._data.year.year_score self._exchangeRecord=self._data.year.year_exchange_info or{}
+self._ticketUsedNum=self._data.lucky_reward.lucky_ticket_total self._luckyGiftRecord=(self._data.lucky_reward and(self._data.lucky_reward.lucky_reward or self._data.lucky_reward.lucky_reawrd))or{}
+self:removeNoter()self:addNoter()if not self._hasRegFixedTimeRefresh then self:push2FixedTimeRefreshData()
+self._hasRegFixedTimeRefresh=true end end
+function initTestData(self)g.mainData.userdata.activity_8years_exchange=103 self._exchangeRecord={}for i,id in ipairs(self._exchangeShopDbReader:getAllIds())do
+self._exchangeRecord[tostring(id)]=0 end self._exchangeRecord["2"]=9 self._ticketUsedNum=400 self._luckyGiftRecord={}
+for i,id in ipairs(self._luckyGiftDbReader:getAllIds())do self._luckyGiftRecord[tostring(id)]=false end
+end function fixedTimeRefreshData(self)end
+function methodName(self)return g.netConst.CS_ACTIVITYSECRETPASS_GETINFO end
+function dispose(self)self:unRegPush()super.dispose(self)end
+function toString(self)return"ActEightYearsShopData"end
+function getOpenSwitchEnums(self)return{}end
+function initDataDBReader(self)if self._hasInitConfigDBReader then Logger.showTrace("已初始化db")return end
+self._exchangeShopDbReader=g.databaseManager.activityEightYearsExchangeShopReader self._luckyGiftDbReader=g.databaseManager.activityEightYearsLuckyGiftReader
+self._hasInitConfigDBReader=true end
+function initConfigDBReader(self)local webConfigReader=g.festivalManager:getDb(g.festivalConst.ACTIVITY_8YEARS)
+if webConfigReader~=nil then self._timeConfig={}self._timeConfig.startTime=webConfigReader.startTime self._timeConfig.endTime=webConfigReader.endTime
+self._timeConfig.needOpenTime=webConfigReader.needOpenTime self._webConfigData=webConfigReader:getRowById(1)
+self._hasInitConfigDBReader=true end end
+function isOpenOnLastDay(self,pId)local openTab=self._webConfigData.seven_open for i,id in ipairs(openTab)do
+if id==pId then return true end end return false end
+function getSortedExchangeShopRewardIds(self)local ids=self._exchangeShopDbReader:getAllIds()local curMoney=g.mainData.userdata:getActivity_8years_exchange()
+table.sort(ids,function(idA,idB)local sA=1 local sB=1 local configA=self._exchangeShopDbReader:getRowById(idA)
+local configB=self._exchangeShopDbReader:getRowById(idB)local recordA=(self._exchangeRecord and self._exchangeRecord[tostring(idA)])or 0
+local recordB=(self._exchangeRecord and self._exchangeRecord[tostring(idB)])or 0 if recordA==nil then
+Logger.showTrace("兑换商店记录缺失 id="..idA)elseif recordB==nil then Logger.showTrace("兑换商店记录缺失 id="..idB)end if recordA>=configA.exchange_num then
+sA=3 elseif curMoney<configA.exchange_currency[1][3]then sA=2 end if recordB>=configB.exchange_num then
+sB=3 elseif curMoney<configB.exchange_currency[1][3]then sB=2 end if sA==sB then return idA<idB else
+return sA<sB end end)return ids end
+function getExchangeRewardRemainNumById(self,pId)local config=self._exchangeShopDbReader:getRowById(pId)
+local remainNum=config.exchange_num-((self._exchangeRecord and self._exchangeRecord[tostring(pId)])or 0)
+return remainNum end function getAllLuckRewardDbData(self)local ids=self._luckyGiftDbReader:getAllIds()
+local ret={}for i,id in ipairs(ids)do ret[i]=self._luckyGiftDbReader:getRowById(id)end return ret end
+function getLuckGiftRequireById(self,pId)if pId==0 then local first=self._luckyGiftDbReader:getRowById(1).score
+return-first end local ids=self._luckyGiftDbReader:getAllIds()if pId>ids[#ids]then return-1 end return self._luckyGiftDbReader:getRowById(pId).score
+end function hasExchangeRewardCanRecv(self)local curMoney=g.mainData.userdata:getActivity_8years_exchange()
+for i,id in ipairs(self._exchangeShopDbReader:getAllIds())do local config=self._exchangeShopDbReader:getRowById(id)
+if curMoney>=config.exchange_currency[1][3]then if self:getExchangeRewardRemainNumById(id)>0 then return true
+end end end return false end function hasLuckGiftCanRecv(self)for i,data in ipairs(self:getAllLuckRewardDbData())do
+if self._ticketUsedNum>=data.score then if not(self._luckyGiftRecord and self._luckyGiftRecord[tostring(data.id)])then
+return true end else break end end return false end
+function addNoter(self)end function removeNoter(self)end
+function getExchangeShopRewardSetData(self,pId,pNum)local pNum=pNum or 1 local oldNum=self._exchangeRecord[tostring(pId)]
+self._exchangeRecord[tostring(pId)]=oldNum+pNum local dbData=self._exchangeShopDbReader:getRowById(pId)
+local rewardTable={}for i=1,pNum do rewardTable[i]=dbData.exchange_item[1]end g.rewardManager:addRewardsByFixTb(rewardTable,false)
+g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,rewardTable)g.spendManager:spendByInfo(g.priceTypeConst.EIGHT_YEARS_EXCHANGE,dbData.exchange_currency[1][3]*pNum)
+end function getLuckyGiftRewardSetData(self,pId)self._luckyGiftRecord[tostring(pId)]=true local dbData=self._luckyGiftDbReader:getRowById(pId)
+local rewardTable=dbData.reward g.rewardManager:addRewardsByFixTb(rewardTable,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,rewardTable)
+end function getTimeStrBySec(self,pSec)local timeTable=g.timeUtil:getDateByTime(pSec)local str=string.format(lang("translate_3757"),
+timeTable.year,timeTable.month,timeTable.day,timeTable.hour,timeTable.min,timeTable.sec)return str end
+function dataTip(self,pStr,pData)if g.openTest then return end local line="\t========================== 三国密诏 > replace ==========================\n"
+local stackInfo="\n\t"..string.trim(string.split(debug.traceback("",2),"\n")[3]).."\n"line=stackInfo..line:gsub("replace",tostring(pStr))
+Logger.showTrace(line)if pData and type(pData)=="table"then print(g.util:tableToString(pData))Logger.showTrace("\t====================================================\n\n")
+end end function mergeTable(pTable,judgeFunc,mergeFunc)if type(mergeFunc)~="function"or type(pTable)~="table"then
+return pTable end if judgeFunc==nil then judgeFunc=function(k,v,tab)for index,data in ipairs(tab)do if data==v then return index end
+end end end local ret={}for index,v in ipairs(pTable)do local targetKey=judgeFunc(index,v,ret)if targetKey then
+mergeFunc(v,ret,targetKey)else if type(v)=="table"then local temp={}for key,value in pairs(v)do temp[key]=value
+end ret[#ret+1]=temp else ret[#ret+1]=v end end g.util.dump({v,ret},lang("translate_4154"))end return ret
+end
+end end,true)
 _R("game/modules/activity/actEightYears/actEightYearsInfo/ActEightYearsTurnTableData",function(...) module(...,_SC"BindableData",_PS)
 _B(_M,"ctor",2,"methodName",13)
 function toString(a)return"actEightYearsTurnTableData"end
@@ -2891,226 +2413,84 @@ local c=a:getCostByNums(b)
 a.label_costNum:setText(c)
 end
 function getName(a)return g.panelNameConst.actEightYearsLuckEggBatchBuyPanel end end)
-_R("game/modules/activity/actEightYears/luckyEgg/ActEightYearsLuckEggItem",function(...) module(...,_SU"BaseUI",_PS)
-numberLabel=_RU"BaseNumberImage"
-ActEightYearsProxy=_RM"activity.actEightYears.ActEightYearsProxy"
-LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"
-function ctor(a,b,c)
-super.ctor(a,b)
-a.parent=c.parent
-a.proxy=ActEightYearsProxy:ins()
-a:dataReady()
-end
-function dataReady(a)
-a:initData()
-a:initLayout()
-a:initCheckBox()
-a:initTimer()
-a:refreshUI()
-a:addNoter()
-end
-function initData(a)
-a.winNums={1,4,1}
-a.playNums=g.mainData.actEightYearsData.luckEggData:getDrawTimes()
-a.itemList=g.mainData.actEightYearsData.luckEggData:getItemData()
-end
-function initLayout(a)
-a.panel=g.baseJsonUI:new("UI_activity_8years_luck")
-a:addChild(a.panel)
-a.Label_scorenum=a.panel:getUIByName("Label_scorenum")
-a.Label_luckdrawnum=a.panel:getUIByName("Label_luckdrawnum")
-a.Label_time=a.panel:getUIByName("Label_goaltime")
-a.Button_luckdraw=a.panel:getUIByName("Button_luckdraw")
-a.CheckBox_tiaoguo=a.panel:getUIByName("CheckBox_gou")
-a.CheckBox_onoff=a.panel:getUIByName("CheckBox_onoff")
-a.Panel_goalcion=a.panel:getUIByName("Panel_goalcion")
-a.Label_goalMS=a.panel:getUIByName("Label_goalMS")
-a.Panel_lingqu=a.panel:getUIByName("Panel_lingqu")
-a.Image_ylingqu=a.panel:getUIByName("Image_yiling")
-a.ProgressBar_goal=a.panel:getUIByName("ProgressBar_goal")
-a.Label_JDnum=a.panel:getUIByName("Label_JDnum")
-a.Image_score=a.panel:getUIByName("Image_score")
-a.Image_luckdraw=a.panel:getUIByName("Image_luckdraw")
-local b=g.mainData.actEightYearsData.luckEggData:eggUseTicket()
-a.Image_score:loadTexture(g.priceIconFactory:getPriceIconPath(b[1]))
-a.Image_luckdraw:loadTexture(g.priceIconFactory:getPriceIconPath(b[1]))
-a.Label_onnum=a.panel:getUIByName("Label_onnum")
-a.Label_animation=a.panel:getUIByName("Label_animation")
-a.Panel_crop=a.panel:getUIByName("Panel_crop")
-a.scrollCells={}
-for c=1,#a.itemList do
-local d=a:createCell(c)
-a.scrollCells[c]=d
-d:setPosition(ccp(165*(c-1)+180,0))
-a.Panel_crop:addChild(d)
-end
-local e={
-{a.Label_goalMS,"ec5e00"},
-{a.Label_onnum,"ec5e00"},
-{a.Label_animation,"812611"},
-{a.Label_luckdrawnum,"812611"}
-}
-for f,h in ipairs(e)do
-g.util.addLabelStrokeHex(h[1],h[2])
-end
-a.panel:addEvent(a:createTabEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-end
-function initTimer(a)
-local b=g.mainData.actEightYearsData.luckEggData:getCollectItemTime()
-a.Label_time:setText(g.timeUtil:getTimeString(b))
-a:removeTime()
-a._timeLblAdapter=LessTimeLabelAdapter:new()
-a._timeLblAdapter:regInfo(a.Label_time,a._lessTimerChangeFunc,a,a._lessTimerComplete,a)
-a._timeLblAdapter:setLessTime(b)
-end
-function _lessTimerChangeFunc(a,b)
-local c=""
-if not g.mainData.actEightYearsData:isOpen(true)then
-return"00:00:00"
-end
-return(c..g.timeUtil:getTimeString(b))
-end
-_B(_M,"_lessTimerComplete",2,"removeTime",2120)
-function initCheckBox(a)
-local function b(b,c)
-if c==CHECKBOX_STATE_EVENT_SELECTED then
-a.proxy.passAction=true
-elseif c==CHECKBOX_STATE_EVENT_UNSELECTED then
-a.proxy.passAction=false
-end
-a.CheckBox_tiaoguo:setSelectedState(a.proxy.passAction)
-end
-a.CheckBox_tiaoguo:setSelectedState(a.proxy.passAction)
-a.CheckBox_tiaoguo:addEventListenerCheckBox(b)
-local function c(b,c)
-if c==CHECKBOX_STATE_EVENT_SELECTED then
-a.playNums=10
-elseif c==CHECKBOX_STATE_EVENT_UNSELECTED then
-a.playNums=1
-end
-local d=g.mainData.actEightYearsData.luckEggData:eggUseTicket()[3]
-a.Label_luckdrawnum:setText(string.format("X%d",d*a.playNums))
-a.Label_onnum:setText(string.format(lang("translate_1304"),a.playNums))
-a.CheckBox_onoff:setSelectedState(a.playNums>1)
-end
-a.CheckBox_onoff:setSelectedState(a.playNums>1)
-a.CheckBox_onoff:addEventListenerCheckBox(c)
-end
-function createCell(a,b)
-local c=Widget:create()
-local d=3
-local e=a.itemList[b].prize_rewards
-local f=#e
-for h=1,#e*4 do
-local i=math.floor((h-math.floor((h-1)/f)*f)%(f+1))
-local j=g.priceIconFactory:createIconByTable(e[i],g.priceTypeConst.TYPE_4,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true)
-j:setAnchorPoint(ccp(0.5,0.5))
-j:setPosition(ccp(0,(h-1)*105))
-c:addChild(j)
-end
-return c
-end
-function startScroll(a,b)
-a.Button_luckdraw:setTouchEnabled(false)
-a.parent.Panel_zhezhao:setTouchEnabled(true)
-changeFruitCallBack=function(c)
-g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,b)
-a.Button_luckdraw:setTouchEnabled(true)
-a.parent.Panel_zhezhao:setTouchEnabled(false)
-end
-for c=1,#a.scrollCells do
-a.scrollCells[c]:stopAllActions()
-a.scrollCells[c]:setPositionY(0)
-local d=2+(c-1)*0.3
-local e=a.itemList[c].prize_rewards
-local f=#e
-local h=(a.winNums[c]-2+2*f)*105
-local i=CCMoveBy:create(d,ccp(0,-h))
-if a.proxy.passAction then
-a.scrollCells[c]:setPositionY(-h)
-else
-a.scrollCells[c]:runAction(CCEaseExponentialInOut:create(i))
-end
-end
-local j=3
-if a.proxy.passAction then
-j=0.5
-end
-local k=CCArray:create()
-local l=CCDelayTime:create(j)
-local m=CCCallFuncN:create(changeFruitCallBack)
-k:addObject(l)
-k:addObject(m)
-local n=CCSequence:create(k)
-a.panel:runAction(n)
-end
-function drawEggCallBack(a)
-local b=function(b,c)
-a.winNums=b
-a.scrollSoundHandle=AudioEngine.playEffectByID(456)
-a:startScroll(c)
-end
-a.proxy:sendLuckDraw(a.playNums,b)
-end
-function refreshUI(a)
-local b=g.mainData.actEightYearsData:getCurActDay()
-local c=g.mainData.actEightYearsData.luckEggData:getGiftItemByDay(b)
-local d=g.mainData.actEightYearsData.luckEggData:getLuckGift()
-local e=g.mainData.actEightYearsData.luckEggData:getTicket()
-local f=g.mainData.actEightYearsData.luckEggData:eggUseTicket()[3]
-a.Panel_goalcion:removeAllChildren()
-local h=a.Panel_goalcion:getContentSize()
-local i=g.priceIconFactory:createIconByTable(c.item,g.priceTypeConst.TYPE_9,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true)
-i:setAnchorPoint(ccp(0.5,0.5))
-i:setPosition(ccp(h.width/2,h.height/2))
-a.Panel_goalcion:addChild(i)
-a.Label_goalMS:setText(string.format(lang("translate_4194"),c.limitNum))
-a.Label_JDnum:setText(string.format("%d/%d",d,c.limitNum))
-a.ProgressBar_goal:setPercent(d/c.limitNum*100)
-a.Label_scorenum:setText(e)
-a.Label_luckdrawnum:setText(string.format("X%d",f*a.playNums))
-a.Label_onnum:setText(string.format(lang("translate_1304"),a.playNums))
-local j=g.mainData.actEightYearsData.luckEggData:getRewardRec()
-a.Panel_lingqu:setVisible(d>=c.limitNum and not j)
-a.Image_ylingqu:setVisible(j)
-local k=g.mainData.actEightYearsData.luckEggData:getCollectItemTime()
-if a._timeLblAdapter then
-a._timeLblAdapter:setLessTime(k)
-end
-end
-_B(_M,"addNoter",2,"removeNoter",2)
-function linkChangeShop(a)
-local b=a.proxy:getIndexActivityById(g.actEightYearsConst.ACTIVITY_EIGHT_SHOP)
-a.proxy:setCurPageID(b)
-a.proxy:setActivityID(g.actEightYearsConst.ACTIVITY_EIGHT_SHOP)
-sendNotification(g.noteConst.NOTE_EIGHT_YERAS_PAGE_CHANGE,{id=g.actEightYearsConst.ACTIVITY_EIGHT_SHOP,index=b})
-end
-function createTabEvent(a)
-local b={}
-b["Button_score"]=function()
-a.proxy:buyTicket()
-end
-b["Button_exchange"]=function()
-a:linkChangeShop()
-end
-b["Button_luckdraw"]=function()
-a:drawEggCallBack()
-end
-b["Panel_lingqu"]=function()
-a.proxy:sendRecReward()
-end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Button_score"]=g.soundConst.SOUND_UI_NORMAL_BACK
-b["Button_exchange"]=g.soundConst.SOUND_UI_NORMAL_BACK
-b["Button_luckdraw"]=g.soundConst.SOUND_UI_NORMAL_BACK
-b["Panel_lingqu"]=g.soundConst.SOUND_UI_NORMAL_BACK
-return b
-end
-_B(_M,"dispose",1685,"createInstance",239) end)
+_R("game/modules/activity/actEightYears/luckyEgg/ActEightYearsLuckEggItem",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)numberLabel=require("ui.BaseNumberImage")ActEightYearsProxy=require("game.modules.activity.actEightYears.ActEightYearsProxy")
+LessTimeLabelAdapter=require("ui.LessTimeLabelAdapter")
+function ctor(self,options,data)super.ctor(self,options)self.parent=data.parent self.proxy=ActEightYearsProxy:ins()
+self:dataReady()end function dataReady(self)self:initData()self:initLayout()self:initCheckBox()self:initTimer()
+self:refreshUI()self:addNoter()end
+function initData(self)self.winNums={1,4,1}self.playNums=g.mainData.actEightYearsData.luckEggData:getDrawTimes()
+self.itemList=g.mainData.actEightYearsData.luckEggData:getItemData()end
+function initLayout(self)self.panel=g.baseJsonUI:new("UI_activity_8years_luck")self:addChild(self.panel)
+self.Label_scorenum=self.panel:getUIByName("Label_scorenum")self.Label_luckdrawnum=self.panel:getUIByName("Label_luckdrawnum")
+self.Label_time=self.panel:getUIByName("Label_goaltime")self.Button_luckdraw=self.panel:getUIByName("Button_luckdraw")
+self.CheckBox_tiaoguo=self.panel:getUIByName("CheckBox_gou")self.CheckBox_onoff=self.panel:getUIByName("CheckBox_onoff")
+self.Panel_goalcion=self.panel:getUIByName("Panel_goalcion")self.Label_goalMS=self.panel:getUIByName("Label_goalMS")
+self.Panel_lingqu=self.panel:getUIByName("Panel_lingqu")self.Image_ylingqu=self.panel:getUIByName("Image_yiling")
+self.ProgressBar_goal=self.panel:getUIByName("ProgressBar_goal")self.Label_JDnum=self.panel:getUIByName("Label_JDnum")
+self.Image_score=self.panel:getUIByName("Image_score")self.Image_luckdraw=self.panel:getUIByName("Image_luckdraw")
+local eggUseTicket=g.mainData.actEightYearsData.luckEggData:eggUseTicket()local ticketIconPath=nil if eggUseTicket and eggUseTicket[1]==g.priceTypeConst.ITEM and eggUseTicket[2]then
+local tpl=g.priceIconFactory.TemplateItem:new()tpl:initData(eggUseTicket[2],1)if tpl.dbItem and tpl.dbItem.icon_small then
+ticketIconPath=string.format("%s%s.png",g.resPathConst.Icon,tpl.dbItem.icon_small)end end ticketIconPath=ticketIconPath or g.priceIconFactory:getPriceIconPath(eggUseTicket and eggUseTicket[1]or g.priceTypeConst.GOLD)
+self.Image_score:loadTexture(ticketIconPath)self.Image_luckdraw:loadTexture(ticketIconPath)self.Label_onnum=self.panel:getUIByName("Label_onnum")
+self.Label_animation=self.panel:getUIByName("Label_animation")self.Panel_crop=self.panel:getUIByName("Panel_crop")
+self.scrollCells={}for i=1,#self.itemList do local cell=self:createCell(i)self.scrollCells[i]=cell cell:setPosition(ccp(165*(i-1)+180,0))
+self.Panel_crop:addChild(cell)end local strokeList={{self.Label_goalMS,"ec5e00"},{self.Label_onnum,"ec5e00"},
+{self.Label_animation,"812611"},{self.Label_luckdrawnum,"812611"}}for i,v in ipairs(strokeList)do g.util.addLabelStrokeHex(v[1],v[2])
+end self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())end
+function initTimer(self)local time=g.mainData.actEightYearsData.luckEggData:getCollectItemTime()self.Label_time:setText(g.timeUtil:getTimeString(time))
+self:removeTime()self._timeLblAdapter=LessTimeLabelAdapter:new()self._timeLblAdapter:regInfo(self.Label_time,self._lessTimerChangeFunc,self,self._lessTimerComplete,self)
+self._timeLblAdapter:setLessTime(time)end
+function _lessTimerChangeFunc(self,sec)local str=""if not g.mainData.actEightYearsData:isOpen(true)then
+return"00:00:00"end return(str..g.timeUtil:getTimeString(sec))end
+function _lessTimerComplete(self)end
+function removeTime(self)if self._timeLblAdapter then self._timeLblAdapter:dispose()self._timeLblAdapter=nil
+end end function initCheckBox(self)local function callCheckBox(sender,eventType)if eventType==CHECKBOX_STATE_EVENT_SELECTED then
+self.proxy.passAction=true elseif eventType==CHECKBOX_STATE_EVENT_UNSELECTED then self.proxy.passAction=false
+end self.CheckBox_tiaoguo:setSelectedState(self.proxy.passAction)end self.CheckBox_tiaoguo:setSelectedState(self.proxy.passAction)
+self.CheckBox_tiaoguo:addEventListenerCheckBox(callCheckBox)local function callCheckOffBox(sender,eventType)
+if eventType==CHECKBOX_STATE_EVENT_SELECTED then self.playNums=10 elseif eventType==CHECKBOX_STATE_EVENT_UNSELECTED then
+self.playNums=1 end local eggUseTicket=g.mainData.actEightYearsData.luckEggData:eggUseTicket()[3]self.Label_luckdrawnum:setText(string.format("X%d",eggUseTicket*self.playNums))
+self.Label_onnum:setText(string.format(lang("translate_1304"),self.playNums))self.CheckBox_onoff:setSelectedState(self.playNums>1)
+end self.CheckBox_onoff:setSelectedState(self.playNums>1)self.CheckBox_onoff:addEventListenerCheckBox(callCheckOffBox)
+end function createCell(self,index)local cell=Widget:create()local mul=3 local rewardList=self.itemList[index].prize_rewards
+local listNum=#rewardList for i=1,#rewardList*4 do local realIndex=math.floor((i-math.floor((i-1)/listNum)*listNum)%(listNum+1))
+local icon=g.priceIconFactory:createIconByTable(rewardList[realIndex],g.priceTypeConst.TYPE_4,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true)
+icon:setAnchorPoint(ccp(0.5,0.5))icon:setPosition(ccp(0,(i-1)*105))cell:addChild(icon)end return cell end
+function startScroll(self,reward)self.Button_luckdraw:setTouchEnabled(false)self.parent.Panel_zhezhao:setTouchEnabled(true)
+changeFruitCallBack=function(senter)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,reward)
+self.Button_luckdraw:setTouchEnabled(true)self.parent.Panel_zhezhao:setTouchEnabled(false)end for i=1,#self.scrollCells do
+self.scrollCells[i]:stopAllActions()self.scrollCells[i]:setPositionY(0)local time=2+(i-1)*0.3 local rewardList=self.itemList[i].prize_rewards
+local listNum=#rewardList local moveDistance=(self.winNums[i]-2+2*listNum)*105 local moveby=CCMoveBy:create(time,ccp(0,-moveDistance))
+if self.proxy.passAction then self.scrollCells[i]:setPositionY(-moveDistance)else self.scrollCells[i]:runAction(CCEaseExponentialInOut:create(moveby))
+end end local delayTime=3 if self.proxy.passAction then delayTime=0.5 end local array=CCArray:create()
+local delay=CCDelayTime:create(delayTime)local callfun=CCCallFuncN:create(changeFruitCallBack)array:addObject(delay)
+array:addObject(callfun)local seq=CCSequence:create(array)self.panel:runAction(seq)end
+function drawEggCallBack(self)local delay=function(winNums,reward)self.winNums=winNums self.scrollSoundHandle=AudioEngine.playEffectByID(456)
+self:startScroll(reward)end self.proxy:sendLuckDraw(self.playNums,delay)end
+function refreshUI(self)local curDay=g.mainData.actEightYearsData:getCurActDay()local item=g.mainData.actEightYearsData.luckEggData:getGiftItemByDay(curDay)
+local curItemNum=g.mainData.actEightYearsData.luckEggData:getLuckGift()local ticket=g.mainData.actEightYearsData.luckEggData:getTicket()
+local eggUseTicket=g.mainData.actEightYearsData.luckEggData:eggUseTicket()[3]self.Panel_goalcion:removeAllChildren()
+local size=self.Panel_goalcion:getContentSize()local icon=g.priceIconFactory:createIconByTable(item.item,g.priceTypeConst.TYPE_9,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true)
+icon:setAnchorPoint(ccp(0.5,0.5))icon:setPosition(ccp(size.width/2,size.height/2))self.Panel_goalcion:addChild(icon)
+self.Label_goalMS:setText(string.format(lang("translate_4194"),item.limitNum))self.Label_JDnum:setText(string.format("%d/%d",curItemNum,item.limitNum))
+self.ProgressBar_goal:setPercent(curItemNum/item.limitNum*100)self.Label_scorenum:setText(ticket)self.Label_luckdrawnum:setText(string.format("X%d",eggUseTicket*self.playNums))
+self.Label_onnum:setText(string.format(lang("translate_1304"),self.playNums))local isRec=g.mainData.actEightYearsData.luckEggData:getRewardRec()
+self.Panel_lingqu:setVisible(curItemNum>=item.limitNum and not isRec)self.Image_ylingqu:setVisible(isRec)
+local time=g.mainData.actEightYearsData.luckEggData:getCollectItemTime()if self._timeLblAdapter then self._timeLblAdapter:setLessTime(time)
+end end function addNoter(self)end
+function removeNoter(self)end
+function linkChangeShop(self)local index=self.proxy:getIndexActivityById(g.actEightYearsConst.ACTIVITY_EIGHT_SHOP)
+self.proxy:setCurPageID(index)self.proxy:setActivityID(g.actEightYearsConst.ACTIVITY_EIGHT_SHOP)
+sendNotification(g.noteConst.NOTE_EIGHT_YERAS_PAGE_CHANGE,{id=g.actEightYearsConst.ACTIVITY_EIGHT_SHOP,index=index})
+end function createTabEvent(self)local tab={}tab["Button_score"]=function()self.proxy:buyTicket()end tab["Button_exchange"]=function()
+self:linkChangeShop()end tab["Button_luckdraw"]=function()self:drawEggCallBack()end tab["Panel_lingqu"]=function()
+self.proxy:sendRecReward()end return tab end
+function createTabSound(self)local tab={}tab["Button_score"]=g.soundConst.SOUND_UI_NORMAL_BACK tab["Button_exchange"]=g.soundConst.SOUND_UI_NORMAL_BACK
+tab["Button_luckdraw"]=g.soundConst.SOUND_UI_NORMAL_BACK tab["Panel_lingqu"]=g.soundConst.SOUND_UI_NORMAL_BACK
+return tab end function dispose(self)self:removeNoter()self:removeTime()super.dispose(self)end
+function createInstance(self)return Layout:create()end
+end end,true)
 _R("game/modules/activity/actEightYears/party/ActEightYearsPartyItem",function(...) module(...,_SU"BaseUI",_PS)
 ActEightYearsProxy=_RM"activity.actEightYears.ActEightYearsProxy"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
@@ -3293,131 +2673,55 @@ a.btn_recv:setVisible(not f)
 a.img_finish:setVisible(f)
 end
 _B(_M,"addNoter",1,"removeNoter",2,"dispose",1880) end)
-_R("game/modules/activity/actEightYears/pass/ActEightYearsPassItem",function(...) module(...,_SU"BaseUI",_PS)
-ActEightYearsProxy=_RM"activity.actEightYears.ActEightYearsProxy"
-ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"
-PassRewardCell=_RM"activity.actEightYears.pass.PassRewardCell"
-ActEightYearsBaseData=_RM"activity.actEightYears.actEightYearsInfo.ActEightYearsBaseData"
-function ctor(a,b,c)
-super.ctor(a)
-a._proxy=ActEightYearsProxy:ins()
-a._dataClass=g.mainData.actEightYearsData.baseData
-a._listView=nil
-a._curAvailableRewardTab={}
-a:dataReady()
-end
-_B(_M,"dataReady",814)
-function initUI(a)
-a.panel=g.baseJsonUI:new("UI_activity_8years_maintap")
-a:addChild(a.panel)
-a.lb_priceRare=a.panel:getUIByName("Label_buy")
-a.btn_buyRare=a.panel:getUIByName("Button_buy")
-a.lb_finishedRare=a.panel:getUIByName("Label_YGM")
-a.lb_priceSuper=a.panel:getUIByName("Label_buy1")
-a.btn_buySuper=a.panel:getUIByName("Button_buy1")
-a.lb_finishedSuper=a.panel:getUIByName("Label_YGM1")
-a._listView=ListViewWithBaseCellAdapter:new()
-a._listView:regUI(a.panel:getUIByName("ListView_22"),PassRewardCell,120,0,1,680)
-a.lb_time=a.panel:getUIByName("Label_activityTime")
-a._timeAdapter=LessTimeLabelAdapter:new()
-a._timeAdapter:regInfo(a.lb_time,a.timeChangeCallback,a,a.timeEndCallback,a)
-a.panel:addEvent(a:_creatEventTb())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-a:refreshUI()
-end
-function _creatEventTb(a)
-local b={}
-b["Button_buy"]=function()
-if a._dataClass:isVip(2)then
-g.alertSuspend:showAlert(lang("translate_4156"))
-return
-end
-g.moduleManager.open(g.panelNameConst.actEightYearsRechargeConfirmPanel,2)
-end
-b["Button_buy1"]=function()
-if a._dataClass:isVip(3)then
-g.alertSuspend:showAlert(lang("translate_4156"))
-return
-end
-g.moduleManager.open(g.panelNameConst.actEightYearsRechargeConfirmPanel,3)
-end
-b["Button_score"]=function()
-local b=a._proxy:getIndexActivityById(g.actEightYearsConst.ACTIVITY_EIGHT_GIFTTASK)
-a._proxy:setCurPageID(b)
-a._proxy:setActivityID(g.actEightYearsConst.ACTIVITY_EIGHT_GIFTTASK)
-sendNotification(g.noteConst.NOTE_EIGHT_YERAS_PAGE_CHANGE,{id=g.actEightYearsConst.ACTIVITY_EIGHT_GIFTTASK,index=b})
-end
-b["Button_receive"]=function()
-if#a._curAvailableRewardTab<1 then
-g.alertSuspend:showAlert(lang("translate_1853"))
-return
-end
-a._proxy:getPassRewardRequest(a._curAvailableRewardTab,function()a:refreshUI()end)
-end
-return b
-end
-_B(_M,"createTabSound",4372,"addNoter",2,"removeNoter",2,"createInstance",239,"dispose",2918,"timeChangeCallback",1610,"timeEndCallback",162)
-function refreshUI(a,b)
-a._dataClass:refreshMaxUnlockedPassRewardId()
-a:refreshAllAvailableReward()
-local c=a._dataClass._rechargeDbReader:getRowById(2)
-local d=a._dataClass:isVip(2)
-a.lb_priceRare:setText(string.format(lang("translate_3118"),c.price))
-a.lb_priceRare:setVisible(not d)
-a.lb_finishedRare:setVisible(d)
-if d then
-g.util:shader(a.btn_buyRare,1)
-else
-g.util:shader(a.btn_buyRare,0)
-end
-c=a._dataClass._rechargeDbReader:getRowById(3)
-d=a._dataClass:isVip(3)
-a.lb_priceSuper:setText(string.format(lang("translate_3118"),c.price))
-a.lb_priceSuper:setVisible(not d)
-a.lb_finishedSuper:setVisible(d)
-if d then
-g.util:shader(a.btn_buySuper,1)
-else
-g.util:shader(a.btn_buySuper,0)
-end
-local e=a._dataClass:getAllPassRewardId()
-a._listView:resetData(e)
-if b==true then
-local f=e[#e]
-local h=1/f
-local i=a._dataClass._maxUnlockedPassRewardId/f-h/2
-if i<h then i=0 end
-a._listView:jumpToPercent(math.max(0,i*100))
-end
-a.panel:getUIByName("Button_receive"):setVisible(#a._curAvailableRewardTab>0)
-local j=g.timeManager:getServerTime()
-local k=a._dataClass._timeConfig.endTime
-if not a._dataClass:isOpenOnLastDay(g.actEightYearsConst.ACTIVITY_EIGHT_WARWAND)then
-k=k-86400
-end
-a._timeAdapter:setLessTime(k-j)
-end
-function refreshAllAvailableReward(a)
-local b=a._dataClass:getAllPassRewardId()
-a._curAvailableRewardTab={}
-for c,d in ipairs(b)do
-if d>a._dataClass._maxUnlockedPassRewardId then
-break
-else
-local e=a._dataClass._passRewardRecord[d]
-if(not e.normal)or(not e.rare and a._dataClass:isVip(2))or(not e.super and a._dataClass:isVip(3))then
-local f={}
-f.id=d
-f.type={}
-if not e.normal then table.insert(f.type,1)end
-if not e.rare and a._dataClass:isVip(2)then table.insert(f.type,2)end
-if not e.super and a._dataClass:isVip(3)then table.insert(f.type,3)end
-table.insert(a._curAvailableRewardTab,f)
-end
-end
-end
-end end)
+_R("game/modules/activity/actEightYears/pass/ActEightYearsPassItem",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)ActEightYearsProxy=require("game.modules.activity.actEightYears.ActEightYearsProxy")
+ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")LessTimeLabelAdapter=require("ui.LessTimeLabelAdapter")
+PassRewardCell=require("game.modules.activity.actEightYears.pass.PassRewardCell")ActEightYearsBaseData=require("game.modules.activity.actEightYears.actEightYearsInfo.ActEightYearsBaseData")
+function ctor(self,options,arg)super.ctor(self)self._proxy=ActEightYearsProxy:ins()self._dataClass=g.mainData.actEightYearsData.baseData
+self._listView=nil self._curAvailableRewardTab={}self:dataReady()end
+function dataReady(self)self:initUI()self:addNoter()end
+function initUI(self)self.panel=g.baseJsonUI:new("UI_activity_8years_maintap")self:addChild(self.panel)
+self.lb_priceRare=self.panel:getUIByName("Label_buy")self.btn_buyRare=self.panel:getUIByName("Button_buy")
+self.lb_finishedRare=self.panel:getUIByName("Label_YGM")self.lb_priceSuper=self.panel:getUIByName("Label_buy1")
+self.btn_buySuper=self.panel:getUIByName("Button_buy1")self.lb_finishedSuper=self.panel:getUIByName("Label_YGM1")
+self._listView=ListViewWithBaseCellAdapter:new()self._listView:regUI(self.panel:getUIByName("ListView_22"),PassRewardCell,120,0,1,680)
+self.lb_time=self.panel:getUIByName("Label_activityTime")if self.lb_time then self.lb_time:setPositionX(self.lb_time:getPositionX()+24)
+end self._timeAdapter=LessTimeLabelAdapter:new()self._timeAdapter:regInfo(self.lb_time,self.timeChangeCallback,self,self.timeEndCallback,self)
+self.panel:addEvent(self:_creatEventTb())self.panel:addTouchBeginSoundMap(self:createTabSound())self:refreshUI()
+end function _creatEventTb(self)local eventInfoTable={}eventInfoTable["Button_buy"]=function()if self._dataClass:isVip(2)then
+g.alertSuspend:showAlert(lang("translate_4156"))return end g.moduleManager.open(g.panelNameConst.actEightYearsRechargeConfirmPanel,2)
+end eventInfoTable["Button_buy1"]=function()if self._dataClass:isVip(3)then g.alertSuspend:showAlert(lang("translate_4156"))
+return end g.moduleManager.open(g.panelNameConst.actEightYearsRechargeConfirmPanel,3)end eventInfoTable["Button_score"]=function()
+local index=self._proxy:getIndexActivityById(g.actEightYearsConst.ACTIVITY_EIGHT_GIFTTASK)self._proxy:setCurPageID(index)
+self._proxy:setActivityID(g.actEightYearsConst.ACTIVITY_EIGHT_GIFTTASK)sendNotification(g.noteConst.NOTE_EIGHT_YERAS_PAGE_CHANGE,{id=g.actEightYearsConst.ACTIVITY_EIGHT_GIFTTASK,index=index})
+end eventInfoTable["Button_receive"]=function()if#self._curAvailableRewardTab<1 then g.alertSuspend:showAlert(lang("translate_1853"))
+return end self._proxy:getPassRewardRequest(self._curAvailableRewardTab,function()self:refreshUI()end)end
+return eventInfoTable end function createTabSound(self)local tab={}tab["Button_buy"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_score"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_receive"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+return tab end function addNoter(self)end
+function removeNoter(self)end
+function createInstance(self)return Layout:create()end
+function dispose(self)self:removeNoter()self._listView:dispose()self._timeAdapter:dispose()super:dispose()
+end function timeChangeCallback(self,sec)local timeStr=g.timeUtil:getDayTimeStringBySecond(sec)return timeStr
+end function timeEndCallback(self)self:refreshUI()end
+function refreshUI(self,pIsChangePage)self._dataClass:refreshMaxUnlockedPassRewardId()self:refreshAllAvailableReward()
+local rechargeData=self._dataClass._rechargeDbReader:getRowById(2)local isVip=self._dataClass:isVip(2)
+self.lb_priceRare:setText(string.format(lang("translate_3118"),rechargeData.price))self.lb_priceRare:setVisible(not isVip)
+self.lb_finishedRare:setVisible(isVip)if isVip then g.util:shader(self.btn_buyRare,1)else g.util:shader(self.btn_buyRare,0)
+end rechargeData=self._dataClass._rechargeDbReader:getRowById(3)isVip=self._dataClass:isVip(3)self.lb_priceSuper:setText(string.format(lang("translate_3118"),rechargeData.price))
+self.lb_priceSuper:setVisible(not isVip)self.lb_finishedSuper:setVisible(isVip)if isVip then g.util:shader(self.btn_buySuper,1)
+else g.util:shader(self.btn_buySuper,0)end local ids=self._dataClass:getAllPassRewardId()self._listView:resetData(ids)
+if pIsChangePage==true then local lastId=ids[#ids]local temp=1/lastId local percent=self._dataClass._maxUnlockedPassRewardId/lastId-temp/2
+if percent<temp then percent=0 end self._listView:jumpToPercent(math.max(0,percent*100))end self.panel:getUIByName("Button_receive"):setVisible(#self._curAvailableRewardTab>0)
+local now=g.timeManager:getServerTime()local endTime=self._dataClass._timeConfig.endTime if not self._dataClass:isOpenOnLastDay(g.actEightYearsConst.ACTIVITY_EIGHT_WARWAND)then
+endTime=endTime-86400 end self._timeAdapter:setLessTime(endTime-now)end
+function refreshAllAvailableReward(self)local ids=self._dataClass:getAllPassRewardId()self._curAvailableRewardTab={}
+for i,id in ipairs(ids)do if id>self._dataClass._maxUnlockedPassRewardId then break else local record=(self._dataClass._passRewardRecord and self._dataClass._passRewardRecord[id])or{}
+if(not record.normal)or(not record.rare and self._dataClass:isVip(2))or(not record.super and self._dataClass:isVip(3))then
+local temp={}temp.id=id temp.type={}if not record.normal then table.insert(temp.type,1)end if not record.rare and self._dataClass:isVip(2)then table.insert(temp.type,2)end
+if not record.super and self._dataClass:isVip(3)then table.insert(temp.type,3)end table.insert(self._curAvailableRewardTab,temp)
+end end end end
+end end,true)
 _R("game/modules/activity/actEightYears/pass/PassRewardCell",function(...) module(...,_SU"BaseListViewCell",_PS)
 ActEightYearsProxy=_RM"activity.actEightYears.ActEightYearsProxy"
 function ctor(a)
@@ -4807,56 +4111,29 @@ a._listViewAdapter=ListViewWithBaseCellAdapter:new()
 a._listViewAdapter:regUI(a.listView_list,ItemCell,100,5,1,100,0)
 end
 _B(_M,"dispose",1271) end)
-_R("game/modules/activity/actFightForce/ActFightForceHeroItem",function(...) module(...,_SU"BaseUI",_PS)
-_B(_M,"ctor",155)
-function initlayout(a)
-a.panel=g.baseJsonUI:new("UI_activity_battle_item2")
-a:addChild(a.panel)
-a.img_huangguan=a.panel:getUIByName("Image_huangguan")
-a.Panel_hero=a.panel:getUIByName("Panel_hero")
-a.Label_name=a.panel:getUIByName("Label_name")
-g.util.addLabelStroke(a.Label_name,ccc3(0,0,0))
-a.Panel_battle=a.panel:getUIByName("Panel_battle")
-a.zhandouliNumber=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,-3)
-a.zhandouliNumber:setPosition(ccp(1,0))
-a.Panel_battle:addChild(a.zhandouliNumber)
-end
-function setData(a,b)
-a.Label_name:setText(b["uname"])
-local c=ccc3(g.qualityColourConst.getColourByQualityId(b["quality"]))
-a.Label_name:setColor(c)
-a.zhandouliNumber:setText(b["fight_force"])
-a.htid=b["htid"]
-a.utid=b["utid"]
-a.dress_id=b["dress_id"]
-iconTexturePath=a:getTexturePath(b["rank"])
-a.img_huangguan:loadTexture(iconTexturePath)
-a:removeHeroArmature()
-a:addHeroArmature()
-end
-function getTexturePath(a,b)
-return string.format("%sactivity/activity_battle_rank%s.png",g.resPathConst.UiSource,b)
-end
-function addHeroArmature(a)
-if a.htid then
-local b=g.databaseManager.fashionReader:getRowById(tonumber(a.dress_id))
-local c=g.databaseManager.currentConfigReader:getHeroTypeByUtid(a.utid)
-local d=b["model"][c]
-local e={type=g.modelConst.MT_NPC,motion_id=d,npcData={}}
-a._hero_armature=g.actionDisplayManager:getActionSprite(e)
-a._hero_armature:setScale(0.8)
-a.Panel_hero:addNode(a._hero_armature)
-end
-end
-_B(_M,"removeHeroArmature",2243,"createInstance",239)
-function dispose(a)
-a:removeHeroArmature()
-if a.panel then
-a.panel:removeFromParentAndCleanup(true)
-a.panel=nil
-end
-super.dispose(a)
-end end)
+_R("game/modules/activity/actFightForce/ActFightForceHeroItem",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)
+function ctor(self)self:initlayout()end
+function initlayout(self)self.panel=g.baseJsonUI:new("UI_activity_battle_item2")self:addChild(self.panel)
+self.img_huangguan=self.panel:getUIByName("Image_huangguan")self.Panel_hero=self.panel:getUIByName("Panel_hero")
+self.Label_name=self.panel:getUIByName("Label_name")g.util.addLabelStroke(self.Label_name,ccc3(0,0,0))
+self.Panel_battle=self.panel:getUIByName("Panel_battle")self.zhandouliNumber=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,-3)
+self.zhandouliNumber:setPosition(ccp(1,0))self.Panel_battle:addChild(self.zhandouliNumber)end
+function setData(self,data)self.Label_name:setText(data["uname"])local name_color=ccc3(g.qualityColourConst.getColourByQualityId(data["quality"]))
+self.Label_name:setColor(name_color)self.zhandouliNumber:setText(data["fight_force"])self.htid=data["htid"]
+self.utid=data["utid"]self.dress_id=data["dress_id"]iconTexturePath=self:getTexturePath(data["rank"])self.img_huangguan:loadTexture(iconTexturePath)
+self:removeHeroArmature()self:addHeroArmature()end
+function getTexturePath(self,rank)return string.format("%sactivity/activity_battle_rank%s.png",g.resPathConst.UiSource,rank)
+end function addHeroArmature(self)if self.htid then local dress_id=tonumber(self.dress_id)local record=(dress_id and dress_id>0)and g.databaseManager.fashionReader:getRowById(dress_id)or nil
+local sex=g.databaseManager.currentConfigReader:getHeroTypeByUtid(self.utid)local motion_id=record and record["model"]and record["model"][sex]
+if not motion_id then local hero_reader=g.databaseManager.heroReader:getInfoById(self.htid)motion_id=hero_reader and hero_reader["motion_id"]
+end local hero_data={type=g.modelConst.MT_NPC,motion_id=motion_id,npcData={}}self._hero_armature=g.actionDisplayManager:getActionSprite(hero_data)
+self._hero_armature:setScale(0.8)self.Panel_hero:addNode(self._hero_armature)end end
+function removeHeroArmature(self)if self.headImage then self.headImage:removeFromParentAndCleanup(true)
+self.headImage=nil end end function createInstance(self)return Layout:create()end
+function dispose(self)self:removeHeroArmature()if self.panel then self.panel:removeFromParentAndCleanup(true)
+self.panel=nil end super.dispose(self)end
+end end,true)
 _R("game/modules/activity/actFightForce/ActFightForceItem",function(...) module(...,_SU"BaseUI",_PS)
 TabButtonList=_RU"TabButtonList"
 TYPE_SELECT_ONE="TYPE_SELECT_ONE"
@@ -5562,130 +4839,45 @@ if a._timeLblAdapter1 then a._timeLblAdapter1:dispose()end
 a:removeRes()
 super.dispose(a)
 end end)
-_R("game/modules/activity/actFund/ActFundProxy",function(...) module(...,_SC"BaseProxy",_PS)_ins=nil
-_B(_M,"ins",951)
-function recReward(a,b,c,d)
-local e=function(e,f)a:onRecReward(e,f,b,c,d)end
-g.network:sendMsg("activityMonthFund.recReward",e,{c,b})
+_R("game/modules/activity/actFund/ActFundProxy",function()return function(...)
+module(...,seeall("core.BaseProxy"),package.seeall)_ins=nil
+function ins(self)_ins=_ins or self:new()return _ins end
+function recReward(self,rewardId,day,cbFun)local callBackFun=function(ret,args)self:onRecReward(ret,args,rewardId,day,cbFun)end
+g.network:sendMsg("activityMonthFund.recReward",callBackFun,{day,rewardId})end
+function onRecReward(self,ret,args,rewardId,day,cbFun)local tab=g.mainData.activityData:getMonthFundData()
+tab["va_rec_info"][tostring(rewardId)]=tab["va_rec_info"][tostring(rewardId)]or{}tab["va_rec_info"][tostring(rewardId)][day]=day
+if cbFun then cbFun()end g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_43]:clearState()g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_43)
+end function checkGetRewardByTypeAndDay(self,type,day)local tab=g.mainData.activityData:getMonthFundData()
+tab["va_rec_info"][tostring(type)]=tab["va_rec_info"][tostring(type)]or{}local sub=tab["va_rec_info"][tostring(type)]
+local state1=sub[day]or sub[tostring(day)]return state1 end
+function getRewardDayNumByType(self,type)local num=self:getRewardDayByType(type)local tab=g.mainData.activityData:getMonthFundData()
+for i=1,num do tab["va_rec_info"][tostring(type)]=tab["va_rec_info"][tostring(type)]or{}local sub=tab["va_rec_info"][tostring(type)]
+local state1=sub[i]or sub[tostring(i)]if not state1 then return i end end if num==0 then return 1 end
+return num end function getRewardDayByType(self,type)local db=g.festivalManager:getDb(g.festivalConst.ACTIVITY_MONTH_FUND)
+local fundData=g.mainData.activityData:getMonthFundData()local rechargeTime=fundData["va_recharge_time"][tostring(type)]
+if rechargeTime and rechargeTime==3 then local recharge1=g.timeUtil:getToday0AmTimeStamp(db.startTime)
+local time=g.timeManager:getServerTime()-recharge1 return math.ceil(time/86400)end if not rechargeTime then
+return 0 end if db.startTime==1504713600 and rechargeTime>0 then local recharge1=g.timeUtil:getToday0AmTimeStamp(db.startTime)
+local time=g.timeManager:getServerTime()-recharge1 return math.ceil(time/86400)end return 0 end
+function getDbData(self)if self.dbDatas then return self.dbDatas end local db=g.festivalManager:getDb(g.festivalConst.ACTIVITY_MONTH_FUND)
+local ids=db:getAllIds()local datas={}for k,v in ipairs(ids)do local data=db:getRowById(v)table.insert(datas,data)
+end self.dbDatas=datas return datas end
+function isBoughtByType(self,type)local fundData=g.mainData.activityData:getMonthFundData()local rechargeTime=fundData["va_recharge_time"][tostring(type)]
+if rechargeTime==2 or rechargeTime==3 then return true end return false end
+function isRechargeByType(self,type)local fundData=g.mainData.activityData:getMonthFundData()local rechargeTime=fundData["va_recharge_time"][tostring(type)]
+if rechargeTime==1 or rechargeTime==3 then return true end return false end
+function getBoxRewardIsGet(self)local fundData=g.mainData.activityData:getMonthFundData()local get_reward=fundData["all_rechage_reward"]
+if get_reward and get_reward>0 then return true end return false end
+function checkCanGetBoxReward(self,show_tips)if self:getBoxRewardIsGet()then if show_tips then g.alertSuspend:showAlert(lang("activity_binding_reward"))
+end return false end local is_bought=self:isBoughtByType(1)and self:isBoughtByType(2)if not is_bought then
+if show_tips then g.alertSuspend:showAlert(lang("translate_1826"))end return false end local is_recharge=self:isRechargeByType(1)and self:isRechargeByType(2)
+if not is_recharge then if show_tips then g.alertSuspend:showAlert(lang("translate_1826"))end return false
+end return true end function sendGetBoxReward(self,cbFun)if not self:checkCanGetBoxReward(true)then
+return end g.network:sendMsg("activityMonthFund.recAllReward",function(ret,args)local fundData=g.mainData.activityData:getMonthFundData()
+fundData["all_rechage_reward"]=g.timeManager:getServerTime()g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_43]:clearState()
+g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_43)if cbFun then cbFun()end end,{})return true
 end
-function onRecReward(a,b,c,d,e,f)
-local h=g.mainData.activityData:getMonthFundData()
-h["va_rec_info"][tostring(d)]=h["va_rec_info"][tostring(d)]or{}
-h["va_rec_info"][tostring(d)][e]=e
-if f then f()end
-g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_43]:clearState()
-g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_43)
-end
-function checkGetRewardByTypeAndDay(a,b,c)
-local d=g.mainData.activityData:getMonthFundData()
-d["va_rec_info"][tostring(b)]=d["va_rec_info"][tostring(b)]or{}
-local e=d["va_rec_info"][tostring(b)][c]
-return e
-end
-function getRewardDayNumByType(a,b)
-local c=a:getRewardDayByType(b)
-local d=g.mainData.activityData:getMonthFundData()
-for e=1,c do
-d["va_rec_info"][tostring(b)]=d["va_rec_info"][tostring(b)]or{}
-local f=d["va_rec_info"][tostring(b)][e]
-if not f then return e end
-end
-if c==0 then return 1 end
-return c
-end
-function getRewardDayByType(a,b)
-local c=g.festivalManager:getDb(g.festivalConst.ACTIVITY_MONTH_FUND)
-local d=g.mainData.activityData:getMonthFundData()
-local e=d["va_recharge_time"][tostring(b)]
-if e and e==3 then
-local f=g.timeUtil:getToday0AmTimeStamp(c.startTime)
-local h=g.timeManager:getServerTime()-f
-return math.ceil(h/86400)
-end
-if not e then
-return 0
-end
-if c.startTime==1504713600 and e>0 then
-local i=g.timeUtil:getToday0AmTimeStamp(c.startTime)
-local j=g.timeManager:getServerTime()-i
-return math.ceil(j/86400)
-end
-return 0
-end
-function getDbData(a)
-if a.dbDatas then return a.dbDatas end
-local b=g.festivalManager:getDb(g.festivalConst.ACTIVITY_MONTH_FUND)
-local c=b:getAllIds()
-local d={}
-for e,f in ipairs(c)do
-local h=b:getRowById(f)
-table.insert(d,h)
-end
-a.dbDatas=d
-return d
-end
-function isBoughtByType(a,b)
-local c=g.mainData.activityData:getMonthFundData()
-local d=c["va_recharge_time"][tostring(b)]
-if d==2 or d==3 then
-return true
-end
-return false
-end
-function isRechargeByType(a,b)
-local c=g.mainData.activityData:getMonthFundData()
-local d=c["va_recharge_time"][tostring(b)]
-if d==1 or d==3 then
-return true
-end
-return false
-end
-function getBoxRewardIsGet(a)
-local b=g.mainData.activityData:getMonthFundData()
-local c=b["all_rechage_reward"]
-if c and c>0 then
-return true
-end
-return false
-end
-function checkCanGetBoxReward(a,b)
-if a:getBoxRewardIsGet()then
-if b then
-g.alertSuspend:showAlert(lang("activity_binding_reward"))
-end
-return false
-end
-local c=a:isBoughtByType(1)and a:isBoughtByType(2)
-if not c then
-if b then
-g.alertSuspend:showAlert(lang("translate_1826"))
-end
-return false
-end
-local d=a:isRechargeByType(1)and a:isRechargeByType(2)
-if not d then
-if b then
-g.alertSuspend:showAlert(lang("translate_1826"))
-end
-return false
-end
-return true
-end
-function sendGetBoxReward(a,b)
-if not a:checkCanGetBoxReward(true)then
-return
-end
-g.network:sendMsg("activityMonthFund.recAllReward",function(a,c)
-local d=g.mainData.activityData:getMonthFundData()
-d["all_rechage_reward"]=g.timeManager:getServerTime()
-g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_43]:clearState()
-g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_43)
-if b then
-b()
-end
-end,{})
-return true
-end end)
+end end,true)
 _R("game/modules/activity/actFund/cell/ActFundGetItem",function(...) module(...,_SU"BaseUI",_PS)
 ActFundProxy=_RM"activity.actFund.ActFundProxy"
 ActFundRewardCell=_RM"activity.actFund.cell.ActFundRewardCell"

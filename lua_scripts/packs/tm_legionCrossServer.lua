@@ -153,375 +153,174 @@ b:ins():enterLegion()
 end
 _B(_M,"createHandler",2740,"createEventTable",2622,"createTabSound",1942)
 _BT(_M,"getName",446) end)
-_R("game/game_TM/modules_TM/legionCrossServer/LegionCrossServerProxy",function(...) module(...,_SC"BaseProxy_TM",_PS)
-LegionCrossServerConst=require("game.game_TM.consts_TM.LegionCrossServerConst")
-FormationTipUtil=_RT"heroFormation.FormationTipUtil"
-_ins=nil
-_member_info=nil
-_cur_upgrade_build_id=nil
-_new_legion_name=nil
-_is_opened_notice=nil
-itemChoose=nil
-_B(_M,"ins",951,"ctor",1205)
-_BT(_M,"_moduleRequestMethodName",313)
-function essentialData(a)
-local b=g.mainData_TM.userdata.guildwar_close
-local c=false
-if not b then
-end
-if c then
-return{
-g.mainData_TM.legionCrossServerAdapterData,
-g.mainData_TM.legionCrossServerData,
-g.mainData_TM.shopClanData,
-g.mainData_TM.legionCrossServerCopyData,
-g.mainData_TM.legionCrossServerMemberData,
-g.mainData_TM.legionCrossServerBattleSignData,
-g.mainData_TM.legionCrossServerBattleFightData,
-g.mainData_TM.hunshiTechData,
-}
-else
-return{
-g.mainData_TM.legionCrossServerAdapterData,
-g.mainData_TM.legionCrossServerData,
-g.mainData_TM.legionCrossServerMemberData,
-g.mainData_TM.legionCrossServerRenameData,
-g.mainData_TM.cleanBattleBossData,
-g.mainData_TM.hunshiTechData,
-}
-end
-end
-_BT(_M,"parseData",4720)
-function getLegionChangeData(a)
-local b=g.mainData_TM.legionCrossServerData:getLegionIsChanged()
-g.mainData_TM.legionCrossServerData:getLegionIsChanged(false)
-end
-_BT(_M,"getInfoData",911,"getBuildInfoData",2033,"getMaxMember",3490,"getMemberInfo",2967)
-_B(_M,"getCurBuildId",47,"setNewLegionName",560,"getNewLegionName",64,"setIsOpenedNotice",559,"getIsOpenNotice",56)
-_BT(_M,"checkCanCreateLegion",7962)
-function signIn(a,b)
-if not g.mainData_TM.legionCrossServerData._member_info.can_sign then
-g.alertSuspend:showAlert(lang("translate_3580"))
-return
-end
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_SIGN,
-function(a,c)
-if a=="ok"then
-g.moduleManager.open(g.panelNameConst_TM.legionCrossServerSignPopPanel)
-local d=g.databaseManager_TM.clanCrossServerReader:getRowById(1).sign_reward
-g.rewardManager_TM:addRewardByFixSingleData(d[1],false)
-g.mainData_TM.legionCrossServerData._member_info.can_sign=false
-g.mainData_TM.legionCrossServerData:updateSignRed()
-if b then b()end
-elseif a=="signed"then
-g.alertSuspend:showAlert(lang("translate_3580"))
-end
-end)
-end
-function sendCreateLegion(a,b)
-local c=g.databaseManager_TM.clanCrossServerReader:getBuildCost()
-if not g.spendManager_TM:checkIsEnoughByFixTb(c,true)then
-return
-end
-if not a:checkCanCreateLegion(b)then
-return
-end
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_CREATE,
-function(b,c)
-a:onResponseCreateLegion(b,c)
-end,
-{b})
-end
-function onResponseCreateLegion(a,b,c)
-if not b then
-g.alertSuspend:showAlert(lang("create_failed"))
-return
-end
-local d=b.ret
-if"ok"==d then
-local e=b.info
-g.mainData_TM.legionCrossServerAdapterData:resetState()
-g.mainData_TM.legionCrossServerData:newGuild(e)
-local f=g.databaseManager_TM.clanCrossServerReader:getBuildCost()
-g.spendManager_TM:spendByFixTb(f)
-sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_CREATE)
-g.mainData_TM.hunshiTechData:setCalculateFlag()
-FormationTipUtil:showFcTip()
-elseif"input_length_over"==d then
+_R("game/game_TM/modules_TM/legionCrossServer/LegionCrossServerProxy",function()return function(...)
+module(...,seeall("core.BaseProxy_TM"),package.seeall)LegionCrossServerConst=require("game.game_TM.consts_TM.LegionCrossServerConst")
+FormationTipUtil=require("game.game_TM.modules_TM.heroFormation.FormationTipUtil")_ins=nil _member_info=nil
+_cur_upgrade_build_id=nil _new_legion_name=nil _is_opened_notice=nil itemChoose=nil
+function ins(self)_ins=_ins or self:new()return _ins end
+function ctor(self)super.ctor(self)self.itemChoose={}end
+function _moduleRequestMethodName(self)return g.netConst_TM.CS_LEGION_CROSS_SERVER_GETGUILDINFO end
+function essentialData(self)local is_close=g.mainData_TM.userdata.guildwar_close local battle_is_open=false
+if not is_close then end if battle_is_open then return{g.mainData_TM.legionCrossServerAdapterData,g.mainData_TM.legionCrossServerData,
+g.mainData_TM.shopClanData,g.mainData_TM.legionCrossServerCopyData,g.mainData_TM.legionCrossServerMemberData,
+g.mainData_TM.legionCrossServerBattleSignData,g.mainData_TM.legionCrossServerBattleFightData,g.mainData_TM.hunshiTechData,
+}else return{g.mainData_TM.legionCrossServerAdapterData,g.mainData_TM.legionCrossServerData,g.mainData_TM.legionCrossServerMemberData,
+g.mainData_TM.legionCrossServerRenameData,g.mainData_TM.cleanBattleBossData,g.mainData_TM.hunshiTechData,
+}end end function parseData(self,data)if"not_In_Guild"==data then g.mainData_TM.legionCrossServerData:quitLegion()
+else self._member_info=nil g.mainData_TM.legionCrossServerData:setInfoData(data)sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_INFO_UPDATE)
+end end function getLegionChangeData(self)local is_change=g.mainData_TM.legionCrossServerData:getLegionIsChanged()
+g.mainData_TM.legionCrossServerData:getLegionIsChanged(false)end
+function getInfoData(self)return g.mainData_TM.legionCrossServerData:getInfoData()end
+function getBuildInfoData(self,build_id)if build_id then return g.mainData_TM.legionCrossServerData:getBuildInfoData(build_id)
+end end function getMaxMember(self)local info_data=g.mainData_TM.legionCrossServerData:getInfoData()if info_data then
+return tonumber(info_data["member_limit"]or 0)end return 0 end
+function getMemberInfo(self)if not self._member_info then self._member_info=g.mainData_TM.legionCrossServerData:getMemberInfo()
+end return self._member_info end
+function getCurBuildId(self)return self._cur_upgrade_build_id end
+function setNewLegionName(self,name_str)self._new_legion_name=name_str end
+function getNewLegionName(self)return self._new_legion_name end
+function setIsOpenedNotice(self,is_open)self._is_opened_notice=is_open end
+function getIsOpenNotice(self)return self._is_opened_notice end
+function checkCanCreateLegion(self,legion_name)local guild_id=g.mainData_TM.legionCrossServerData:getGuildID()
+if guild_id then g.alertSuspend:showAlert(lang("legion_have_legion"))return end local joincd=g.mainData_TM.legionCrossServerData:getGuildJoinCD()
+local cur_time=g.timeManager:getServerTime()if cur_time<joincd then local left_time=joincd-cur_time local hour=math.ceil(left_time/3600)
+g.tipsManager:showTextTips(string.format(lang("legion_quit_cdtime_tips"),hour))return end local name=legion_name
+if not name or string.len(name)<=0 then g.alertSuspend:showAlert(lang("legion_input_name"))return end if name and g.stringUtil.utfStrLen(name)>LegionCrossServerConst.LEGION_CROSS_SERVER_NAME_LENGTH then
 g.alertSuspend:showAlert(string.format(lang("legion_name_max_legngth"),LegionCrossServerConst.LEGION_CROSS_SERVER_NAME_LENGTH))
-elseif"used"==d then
-g.alertSuspend:showAlert(lang("legion_name_is_used"))
-elseif"blank"==d then
-g.alertSuspend:showAlert(lang("legion_name_has_blank"))
-elseif"exceed"==d then
-g.alertSuspend:showAlert(lang("legion_name_has_exceed"))
-elseif"harmony"==d then
-g.alertSuspend:showAlert(lang("legion_name_has_harmony"))
-elseif"joincd"==d then
-local h=g.mainData_TM.legionCrossServerData:getGuildJoinCD()
-local i=g.timeManager:getServerTime()
-local j=h-i
-local k=math.ceil(j/3600)
-g.tipsManager:showTextTips(string.format(lang("legion_quit_cdtime_tips"),k))
-end
-end
-_BT(_M,"updateLeader",1254)
-function modifyPost(a,b)
-if not g.mainData_TM.legionCrossServerData:getGuildID()then
-g.tipsManager:showTextTips(lang("legion_have_quit_legion"))
-return
-end
-local c=g.mainData_TM.legionCrossServerData:getGuildMemberType()
-local d=g.databaseManager_TM.clanCrossServerPrivilegeReader:canEditPost(c)
-if not d then
-g.alertSuspend:showAlert(lang("legion_no_privilege"))
-return
-end
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_MODIFYPOST,
-function(a,b)
-if"not_In_Guild"==a then
-g.mainData_TM.legionCrossServerData:quitLegion()
-else
-g.alertSuspend:showAlert(lang("legion_set_success"))
-g.mainData_TM.legionCrossServerData:modifyPost(b[1])
-end
-end,
-{b})
-return true
-end
-function modifySlogan(a,b)
-if not g.mainData_TM.legionCrossServerData:getGuildID()then
-g.tipsManager:showTextTips(lang("legion_have_quit_legion"))
-return
-end
-local c=g.mainData_TM.legionCrossServerData:getGuildMemberType()
-local d=g.databaseManager_TM.clanCrossServerPrivilegeReader:canEditSlogan(c)
-if not d then
-g.alertSuspend:showAlert(lang("legion_no_privilege"))
-return
-end
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_MODIFYSLOGAN,
-function(a,b)
-if"not_In_Guild"==a then
-g.mainData_TM.legionCrossServerData:quitLegion()
-else
-g.alertSuspend:showAlert(lang("legion_set_success"))
-g.mainData_TM.legionCrossServerData:modifySlogan(b[1])
-end
-end,
-{b})
-return true
-end
-function memberInfo(a,b,c)
-if not g.mainData_TM.legionCrossServerData:getGuildID()then
-g.tipsManager:showTextTips(lang("legion_have_quit_legion"))
-return
-end
-if b and c then
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_MEMBERINFO,
-function(a,b)
-if"not_In_Guild"==a then
-g.mainData_TM.legionCrossServerData:quitLegion()
-else
-g.mainData_TM.legionCrossServerData:onUpdateGuild(a)
-sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_GET_MEMBER_INFO,a)
-end
-end,
-{b,c})
-end
-end
-function checkCanBuild(a,b)
-if not b then
-return
-end
-if not g.mainData_TM.legionCrossServerData:getGuildID()then
-g.tipsManager:showTextTips(lang("legion_have_quit_legion"))
-return
-end
-local c=a:getMemberInfo()
-local d=nil
-if c then
-d=tonumber(c["contri_type"]or 0)
-end
-if d and d>0 then
-g.alertSuspend:showAlert(lang("legion_has_build_tips"))
-return
-end
-local e=a:getInfoData()
-local f=e["contri_num"]
-local h=e["member_limit"]
-if f>=h+LegionCrossServerConst.UP_BUILD_LIMIT then
-g.alertSuspend:showAlert(lang("translate_915"))
-return
-end
-local i=g.databaseManager_TM.clanCrossServerReader:getAllBuildCost()
-local j=i[b]
-local k=tonumber(j[1]or 0)
-local l=tonumber(j[2]or 0)
-local m=g.spendManager:checkIsEnoughByInfo(k,l,true)
-if not m then
-return
-end
-return true
-end
-function build(a,b)
-if not a:checkCanBuild(b)then
-return
-end
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_CONTRIBUTE,
-function(c,d)
-a:buildResponse(c,d,b)
-end,
-{b})
-end
-_BT(_M,"buildResponse",4826,"checkCanGetProgressReward",7236)
-function getProgressReward(a,b)
-if not a:checkCanGetProgressReward(b)then
-return
-end
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_PROGRESS_REWARD,
-function(b,c)
-a:rewardResponse(b,c)
-end,
-{b})
-end
-_BT(_M,"rewardResponse",6737,"getBuildData",7487,"getAllBuildIds",883)
-function getBuildItemPosition(a,b)
-local c=g.databaseManager_TM.clanCrossServerBuildReader:getClanBuildById(b)
-if c and c["build_position"]then
-return ccp(c["build_position"][1],c["build_position"][2])
-end
-end
-_BT(_M,"checkCanRename",6376,"checkCanSetPassword",6375,"checkCanChangeIcon",6374,"checkCanSetQQ",6377)
-_B(_M,"checkCanOpenSetPanel",5270)
-function checkCanSendRename(a,b)
-if not a:checkCanRename(true)then
-return
-end
-local c=b
-if not c or string.len(c)<=0 then
-g.alertSuspend:showAlert(lang("legion_input_name"))
-return
-end
-if c and g.stringUtil.utfStrLen(c)>LegionCrossServerConst.LEGION_CROSS_SERVER_NAME_LENGTH then
+return end local my_copper=g.mainData_TM.userdata:getCopper()local need_cost=g.databaseManager_TM.clanCrossServerReader:getBuildCost()
+local is_enouth=g.spendManager_TM:checkIsEnoughByFixTb(need_cost,true)if not is_enouth then return end
+return true end function signIn(self,cb)local member_info=g.mainData_TM.legionCrossServerData:getMemberInfo()
+if not member_info or not member_info.can_sign then g.alertSuspend:showAlert(lang("translate_3580"))
+return end g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_SIGN,
+function(ret,args)if ret=="ok"then g.moduleManager.open(g.panelNameConst_TM.legionCrossServerSignPopPanel)
+local gold=g.databaseManager_TM.clanCrossServerReader:getRowById(1).sign_reward g.rewardManager_TM:addRewardByFixSingleData(gold[1],false)
+local info=g.mainData_TM.legionCrossServerData:getMemberInfo()if info then info.can_sign=false end g.mainData_TM.legionCrossServerData:updateSignRed()
+if cb then cb()end elseif ret=="signed"then g.alertSuspend:showAlert(lang("translate_3580"))end end)end
+function sendCreateLegion(self,legion_name)local need_cost=g.databaseManager_TM.clanCrossServerReader:getBuildCost()
+if not g.spendManager_TM:checkIsEnoughByFixTb(need_cost,true)then return end if not self:checkCanCreateLegion(legion_name)then
+return end g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_CREATE,
+function(ret,args)self:onResponseCreateLegion(ret,args)end,{legion_name})end
+function onResponseCreateLegion(self,ret,args)if not ret then g.alertSuspend:showAlert(lang("create_failed"))
+return end local back=ret.ret if"ok"==back then local info=ret.info g.mainData_TM.legionCrossServerAdapterData:resetState()
+g.mainData_TM.legionCrossServerData:newGuild(info)local need_cost=g.databaseManager_TM.clanCrossServerReader:getBuildCost()
+g.spendManager_TM:spendByFixTb(need_cost)sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_CREATE)
+g.mainData_TM.hunshiTechData:setCalculateFlag()FormationTipUtil:showFcTip()elseif"input_length_over"==back then
 g.alertSuspend:showAlert(string.format(lang("legion_name_max_legngth"),LegionCrossServerConst.LEGION_CROSS_SERVER_NAME_LENGTH))
-return
-end
-local d=a:getGoldNum()
-if not g.spendManager_TM:checkIsEnoughByInfo(g.priceTypeConst.COPPER,d,true)then
-return
-end
-return true
-end
-_BT(_M,"getGoldNum",4179)
-function sendRename(a,b,c)
-local d=a._new_legion_name
-if not a:checkCanSendRename(d)then
-return
-end
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_MODIFY_NAME,
-function(b,d)
-a:onResponseRename(b,d,c)
-end,
-{d,b})
-end
-function onResponseRename(a,b,c,d)
-if"not_In_Guild"==b then
-g.mainData_TM.legionCrossServerData:quitLegion()
-return
-end
-local e=c[1]
-local f=b
-local h=true
-local i=false
-if"ok"==f then
-g.mainData_TM.legionCrossServerData:setGuildName(e)
-g.mainData_TM.userdata:delCopper(d)
-g.mainData_TM.legionCrossServerData.clan_uname_change_num=g.mainData_TM.legionCrossServerData.clan_uname_change_num+1
-g.alertSuspend:showAlert(lang("legion_rename_sucess_tip"))
-a._new_legion_name=nil
-i=true
-elseif"input_length_over"==f then
+elseif"used"==back then g.alertSuspend:showAlert(lang("legion_name_is_used"))elseif"blank"==back then g.alertSuspend:showAlert(lang("legion_name_has_blank"))
+elseif"exceed"==back then g.alertSuspend:showAlert(lang("legion_name_has_exceed"))elseif"harmony"==back then
+g.alertSuspend:showAlert(lang("legion_name_has_harmony"))elseif"joincd"==back then local joincd=g.mainData_TM.legionCrossServerData:getGuildJoinCD()
+local cur_time=g.timeManager:getServerTime()local left_time=joincd-cur_time local hour=math.ceil(left_time/3600)
+g.tipsManager:showTextTips(string.format(lang("legion_quit_cdtime_tips"),hour))end end
+function updateLeader(self,data)g.mainData_TM.legionCrossServerData:updateLeader(data)end
+function modifyPost(self,data)if not g.mainData_TM.legionCrossServerData:getGuildID()then g.tipsManager:showTextTips(lang("legion_have_quit_legion"))
+return end local member_type=g.mainData_TM.legionCrossServerData:getGuildMemberType()local can=g.databaseManager_TM.clanCrossServerPrivilegeReader:canEditPost(member_type)
+if not can then g.alertSuspend:showAlert(lang("legion_no_privilege"))return end g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_MODIFYPOST,
+function(ret,args)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()else g.alertSuspend:showAlert(lang("legion_set_success"))
+g.mainData_TM.legionCrossServerData:modifyPost(args[1])end end,{data})return true end
+function modifySlogan(self,data)if not g.mainData_TM.legionCrossServerData:getGuildID()then g.tipsManager:showTextTips(lang("legion_have_quit_legion"))
+return end local member_type=g.mainData_TM.legionCrossServerData:getGuildMemberType()local can=g.databaseManager_TM.clanCrossServerPrivilegeReader:canEditSlogan(member_type)
+if not can then g.alertSuspend:showAlert(lang("legion_no_privilege"))return end g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_MODIFYSLOGAN,
+function(ret,args)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()else g.alertSuspend:showAlert(lang("legion_set_success"))
+g.mainData_TM.legionCrossServerData:modifySlogan(args[1])end end,{data})return true end
+function memberInfo(self,sid,pid)if not g.mainData_TM.legionCrossServerData:getGuildID()then g.tipsManager:showTextTips(lang("legion_have_quit_legion"))
+return end if sid and pid then g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_MEMBERINFO,
+function(ret,args)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()else g.mainData_TM.legionCrossServerData:onUpdateGuild(ret)
+sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_GET_MEMBER_INFO,ret)end end,{sid,pid})end end
+function checkCanBuild(self,type)if not type then return end if not g.mainData_TM.legionCrossServerData:getGuildID()then
+g.tipsManager:showTextTips(lang("legion_have_quit_legion"))return end local member_info=self:getMemberInfo()
+local contri_type=nil if member_info then contri_type=tonumber(member_info["contri_type"]or 0)end if contri_type and contri_type>0 then
+g.alertSuspend:showAlert(lang("legion_has_build_tips"))return end local info_data=self:getInfoData()local cur_contri_num=info_data["contri_num"]
+local member_limit=info_data["member_limit"]if cur_contri_num>=member_limit+LegionCrossServerConst.UP_BUILD_LIMIT then
+g.alertSuspend:showAlert(lang("translate_915"))return end local all_cost=g.databaseManager_TM.clanCrossServerReader:getAllBuildCost()
+local cost_data=all_cost[type]local cost_type=tonumber(cost_data[1]or 0)local cost=tonumber(cost_data[2]or 0)
+local is_enough=g.spendManager:checkIsEnoughByInfo(cost_type,cost,true)if not is_enough then return end
+return true end function build(self,type)if not self:checkCanBuild(type)then return end g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_CONTRIBUTE,
+function(ret,args)self:buildResponse(ret,args,type)end,{type})end
+function buildResponse(self,ret,args,type)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()
+return end g.mainData_TM.legionCrossServerData:onBuild(ret,args)sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_HALL_BUILD)
+end function checkCanGetProgressReward(self,type)if not type then return end if not g.mainData_TM.legionCrossServerData:getGuildID()then
+g.tipsManager:showTextTips(lang("legion_have_quit_legion"))return end local schedule_data=g.databaseManager_TM.clanCrossServerReader:getAllSchedule()
+local my_progress=g.mainData_TM.legionCrossServerData:getGuildProgress()local need_progress=schedule_data[type]
+local have_get=g.mainData_TM.legionCrossServerData:checkBuildBoxIsGeted(type)if have_get then g.alertSuspend:showAlert(lang("legion_get_progress_boxreward"))
+return elseif my_progress>=need_progress then return true else g.alertSuspend:showAlert(lang("legion_less_progress"))
+return end end function getProgressReward(self,type)if not self:checkCanGetProgressReward(type)then
+return end g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_PROGRESS_REWARD,
+function(ret,args)self:rewardResponse(ret,args)end,{type})end
+function rewardResponse(self,ret,args)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()
+return end local type=args[1]g.mainData_TM.legionCrossServerData:onGetBoxReward(type)local get_reward=g.databaseManager_TM.clanCrossServerReader:getRewardBySchedule(type,g.mainData_TM.userdata.level)
+g.rewardManager_TM:addRewardsByFixTb(get_reward,false)g.moduleManager.open(g.panelNameConst_TM.gainItemListInfoPanel,get_reward)
+sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_HALL_BOX_REWARD)end
+function getBuildData(self)local all_cost=g.databaseManager_TM.clanCrossServerReader:getAllBuildCost()
+local all_gain_build=g.databaseManager_TM.clanCrossServerReader:getGainAllBuild()local all_gain_contri=g.databaseManager_TM.clanCrossServerReader:getAllGainContribute()
+local all_gain_schedule=g.databaseManager_TM.clanCrossServerReader:getAllGainSchedule()local back_data={}
+local max_num=0 max_num=#all_cost for k,v in ipairs(all_cost)do back_data[k]={}back_data[k]["build_type"]=k
+back_data[k]["build_cost"]=v back_data[k]["build_num"]=all_gain_build[k]back_data[k]["build_contribute"]=all_gain_contri[k]
+back_data[k]["build_schedule"]=all_gain_schedule[k]end return back_data,max_num end
+function getAllBuildIds(self)return g.databaseManager_TM.clanCrossServerBuildReader:getAllIds()end
+function getBuildItemPosition(self,build_id)local db_reader=g.databaseManager_TM.clanCrossServerBuildReader:getClanBuildById(build_id)
+if db_reader and db_reader["build_position"]then return ccp(db_reader["build_position"][1],db_reader["build_position"][2])
+end end function checkCanRename(self,showtips)if not g.mainData_TM.legionCrossServerData:getGuildID()then
+g.tipsManager:showTextTips(lang("legion_have_quit_legion"))return end local member_type=g.mainData_TM.legionCrossServerData:getGuildMemberType()
+local can=g.databaseManager_TM.clanCrossServerPrivilegeReader:canRename(member_type)if not can then if showtips then
+g.alertSuspend:showAlert(lang("legion_appoint_tips"))end return end return true end
+function checkCanSetPassword(self,showtips)if not g.mainData_TM.legionCrossServerData:getGuildID()then g.tipsManager:showTextTips(lang("legion_have_quit_legion"))
+return end local member_type=g.mainData_TM.legionCrossServerData:getGuildMemberType()local can=g.databaseManager_TM.clanCrossServerPrivilegeReader:canChangePassword(member_type)
+if not can then if showtips then g.alertSuspend:showAlert(lang("legion_appoint_tips"))end return end
+return true end function checkCanChangeIcon(self,showtips)if not g.mainData_TM.legionCrossServerData:getGuildID()then
+g.tipsManager:showTextTips(lang("legion_have_quit_legion"))return end local member_type=g.mainData_TM.legionCrossServerData:getGuildMemberType()
+local can=g.databaseManager_TM.clanCrossServerPrivilegeReader:canChangeIcon(member_type)if not can then
+if showtips then g.alertSuspend:showAlert(lang("legion_appoint_tips"))end return end return true end
+function checkCanSetQQ(self,showtips)if not g.mainData_TM.legionCrossServerData:getGuildID()then g.tipsManager:showTextTips(lang("legion_have_quit_legion"))
+return end local member_type=g.mainData_TM.legionCrossServerData:getGuildMemberType()local can=g.databaseManager_TM.clanCrossServerPrivilegeReader:canSetQQ(member_type)
+if not can then if showtips then g.alertSuspend:showAlert(lang("legion_appoint_tips"))end return end
+return true end function checkCanOpenSetPanel(self)if self:checkCanRename()then return true end if self:checkCanChangeIcon()then
+return true end if self:checkCanSetPassword()then return true end if self:checkCanSetQQ()then return end
+g.alertSuspend:showAlert(lang("legion_setting_tip"))end
+function checkCanSendRename(self,legion_name)if not self:checkCanRename(true)then return end local name=legion_name
+if not name or string.len(name)<=0 then g.alertSuspend:showAlert(lang("legion_input_name"))return end if name and g.stringUtil.utfStrLen(name)>LegionCrossServerConst.LEGION_CROSS_SERVER_NAME_LENGTH then
 g.alertSuspend:showAlert(string.format(lang("legion_name_max_legngth"),LegionCrossServerConst.LEGION_CROSS_SERVER_NAME_LENGTH))
-elseif"used"==f then
-g.alertSuspend:showAlert(lang("legion_name_is_used"))
-elseif"blank"==f then
-g.alertSuspend:showAlert(lang("legion_name_has_blank"))
-elseif"exceed"==f then
-g.alertSuspend:showAlert(lang("legion_name_has_exceed"))
-elseif"harmony"==f then
-g.alertSuspend:showAlert(lang("legion_name_has_harmony"))
-elseif"passWdError"==f then
-h=false
-g.alertSuspend:showAlert(string.format("%s%s",lang("legion_password"),lang("legion_password_error")))
-end
-if i then
-g.moduleManager.close(g.panelNameConst_TM.legionCrossServerRenamePanel)
-end
-if h then
-g.moduleManager.close(g.panelNameConst_TM.legionCrossServerPasswordPanel)
-end
-end
-_B(_M,"checkPassword",7111)
-function sendResetPassword(a,b,c,d,e)
-if b and c and d then
-if not a:checkPassword(b)then
+return end local gold=self:getGoldNum()if not g.spendManager_TM:checkIsEnoughByInfo(g.priceTypeConst.COPPER,gold,true)then
+return end return true end function getGoldNum(self)local cost=g.databaseManager_TM.clanCrossServerReader:getRenameCost()
+local goldNum=g.util.getCostByTimes(cost,g.mainData_TM.legionCrossServerData.clan_uname_change_num or 1)
+return goldNum end function sendRename(self,password,cost_num)local new_name=self._new_legion_name if not self:checkCanSendRename(new_name)then
+return end g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_MODIFY_NAME,
+function(ret,args)self:onResponseRename(ret,args,cost_num)end,{new_name,password})end
+function onResponseRename(self,ret,args,cost_num)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()
+return end local legion_name=args[1]local back=ret local password_close=true local rename_close=false if"ok"==back then
+g.mainData_TM.legionCrossServerData:setGuildName(legion_name)g.mainData_TM.userdata:delCopper(cost_num)g.mainData_TM.legionCrossServerData.clan_uname_change_num=g.mainData_TM.legionCrossServerData.clan_uname_change_num+1
+g.alertSuspend:showAlert(lang("legion_rename_sucess_tip"))self._new_legion_name=nil rename_close=true
+elseif"input_length_over"==back then g.alertSuspend:showAlert(string.format(lang("legion_name_max_legngth"),LegionCrossServerConst.LEGION_CROSS_SERVER_NAME_LENGTH))
+elseif"used"==back then g.alertSuspend:showAlert(lang("legion_name_is_used"))elseif"blank"==back then g.alertSuspend:showAlert(lang("legion_name_has_blank"))
+elseif"exceed"==back then g.alertSuspend:showAlert(lang("legion_name_has_exceed"))elseif"harmony"==back then
+g.alertSuspend:showAlert(lang("legion_name_has_harmony"))elseif"passWdError"==back then password_close=false
+g.alertSuspend:showAlert(string.format("%s%s",lang("legion_password"),lang("legion_password_error")))end
+if rename_close then g.moduleManager.close(g.panelNameConst_TM.legionCrossServerRenamePanel)end if password_close then
+g.moduleManager.close(g.panelNameConst_TM.legionCrossServerPasswordPanel)end end
+function checkPassword(self,password,show_tip)local name=password if not name or string.len(name)<=0 then
+if show_tip then g.alertSuspend:showAlert(lang("legion_passwrod_input_empty"))end return end if string.len(name)~=LegionCrossServerConst.LEGION_CROSS_SERVER_PASSWORD_LENGTH then
+if show_tip then g.alertSuspend:showAlert(lang("legion_password_length_tip"))end return end if name=="000000"or(tonumber(name)and tonumber(name)>0)then
+return true else if show_tip then g.alertSuspend:showAlert(lang("legion_password_length_tip"))end return
+end end function sendResetPassword(self,old,new,new_again,call_back)if old and new and new_again then if not self:checkPassword(old)then
 g.alertSuspend:showAlert(string.format("%s%s",lang("legion_old_password"),lang("legion_password_error")))
-return
-end
-if not a:checkPassword(c,true)or not a:checkPassword(d,true)then
-return
-end
-if c~=d then
-g.alertSuspend:showAlert(lang("legion_again_error"))
-return
-end
-if b==c then
-g.alertSuspend:showAlert(lang("legion_password_the_same_tip"))
-return
-end
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_MODIFY_PASSWORD,
-function(b,c)
-a:onResponseResetPassword(b,e)
-end,
-{b,c})
-end
-end
-_BT(_M,"onResponseResetPassword",6410)
-_B(_M,"checkQQ",6793)
-function sendSetQQ(a,b,c)
-if not a:checkQQ(b,true)then
-return
-end
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_SET_QQ,
-function(a,d)
-if"not_In_Guild"==a then
-g.mainData_TM.legionCrossServerData:quitLegion()
-elseif"ok"==a then
-g.mainData_TM.legionCrossServerData:modifyQQ(b)
-if c then
-c()
-end
-elseif"input_error"==a then
-g.alertSuspend:showAlert(lang("legion_qq_input_error"))
-end
-end,
-{b})
-end
-function sendChangeGuildIcon(a,b)
-if not a:checkCanChangeIcon(true)then
-return
-end
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_SET_ICON,
-function(a,c)
-if"not_In_Guild"==a then
-g.mainData_TM.legionCrossServerData:quitLegion()
-elseif"ok"==a then
-g.mainData_TM.legionCrossServerData:modifyGuildIcon(b)
-end
-end,
-{b})
-end end)
+return end if not self:checkPassword(new,true)or not self:checkPassword(new_again,true)then return end if new~=new_again then
+g.alertSuspend:showAlert(lang("legion_again_error"))return end if old==new then g.alertSuspend:showAlert(lang("legion_password_the_same_tip"))
+return end g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_MODIFY_PASSWORD,
+function(ret,args)self:onResponseResetPassword(ret,call_back)end,{old,new})end end
+function onResponseResetPassword(self,ret,call_back)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()
+return end local back=ret if"ok"==back then if call_back then call_back()end g.alertSuspend:showAlert(lang("legion_sucess_set_password"))
+elseif"passWdError"==ret then g.alertSuspend:showAlert(string.format("%s%s",lang("legion_old_password"),lang("legion_password_error")))
+end end function checkQQ(self,qq,show_tip)if not qq or string.len(qq)<=0 then if show_tip then g.alertSuspend:showAlert(lang("legion_set_qq_empty"))
+end return end if string.len(qq)>LegionCrossServerConst.LEGION_CROSS_SERVER_QQ_LENGTH then if show_tip then
+g.alertSuspend:showAlert(lang("legion_qq_pass_length"))end return end if tonumber(qq)and tonumber(qq)>0 then
+return true else g.alertSuspend:showAlert(lang("legion_input_number"))return end end
+function sendSetQQ(self,qq,call_back)if not self:checkQQ(qq,true)then return end g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_SET_QQ,
+function(ret,args)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()elseif"ok"==ret then
+g.mainData_TM.legionCrossServerData:modifyQQ(qq)if call_back then call_back()end elseif"input_error"==ret then
+g.alertSuspend:showAlert(lang("legion_qq_input_error"))end end,{qq})end
+function sendChangeGuildIcon(self,icon_id)if not self:checkCanChangeIcon(true)then return end g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_SET_ICON,
+function(ret,args)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()elseif"ok"==ret then
+g.mainData_TM.legionCrossServerData:modifyGuildIcon(icon_id)end end,{icon_id})end
+end end,true)
 _R("game/game_TM/modules_TM/legionCrossServer/LegionCrossServerRedManager",function(...) module(...,seeall("game.game_TM.modules_TM.legionBattle.BaseLegionRedManager"),_PS)
 _ins=nil
 _ignoreNilKey=true
@@ -541,305 +340,148 @@ end
 function _getMenuTarget(a)
 return g.menuConst_TM.NOTE_MAIN_MENU_SHOW_RED_POINT,g.menuConst_TM.MAIN_MENU_LEGION_CROSS_SERVER
 end end)
-_R("game/game_TM/modules_TM/legionCrossServer/LegionCrossServerScene",function(...) module(...,_SU"BaseScene",_PS)
-LegionCrossServerProxy=_RT"legionCrossServer.LegionCrossServerProxy"
-UIEffectUtil=_RU"UIEffectUtil"
-LegionCrossServerBuildItem=_RT"legionCrossServer.LegionCrossServerBuildItem"
-ChatConst=_RC"ChatConst"
-LegionCrossServerConst=require("game.game_TM.consts_TM.LegionCrossServerConst")
-Image=_RU"Image"
-_proxy=nil
-_battle_proxy=nil
-_show_build_id=nil
-_build_items=nil
-_timer=nil
-function dispose(a)
-g.assetManager:removeSpriteFrameByName("UI_clan_cross_server")
-g.assetManager:removeSpriteFrameByName("clanBuilding")
-a._proxy=nil
-a._show_build_id=nil
-a._build_items=nil
-a:removeRes()
-a:removeNoter()
-a:removeBindable()
-a:removeTimer()
-super.dispose(a)
-end
-function removeNoter(a)
-removeNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_INFO_UPDATE,a)
-removeNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_BUILD_RED,a)
-removeNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_MEMBER_RED,a)
-removeNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_RENAME_RED,a)
-removeNotification(g.noteConst_TM.CHAT_MSG_CHANGE,a)
-removeNotification(g.superMapConst_TM.CC_NOTE_MAP_TASK_RP,a)
-end
-function addNoter(a)
-regNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_INFO_UPDATE,a.updateAllInfo,a)
-regNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_BUILD_RED,a.onUpdateBuildRp,a)
-regNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_MEMBER_RED,a.updateMemberRed,a)
-regNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_RENAME_RED,a.updateRenameRed,a)
-regNotification(g.noteConst_TM.CHAT_MSG_CHANGE,a.updateChatRed,a)
-regNotification(g.superMapConst_TM.CC_NOTE_MAP_TASK_RP,a.updateLegionBattleTip,a)
-end
-_BT(_M,"addBindable",7204,"removeBindable",6592)
-function loadRes(a)g.assetManager:loadRes("common/UI_effcet_tongmingyouli")end
-function removeRes(a)g.assetManager:removeRes("common/UI_effcet_tongmingyouli")end
-function ctor(a,b)
-super.ctor(a,b)
-g.assetManager:addSpriteFrameByName("UI_clan")
-g.assetManager:addSpriteFrameByName("clanBuilding")
-a:loadRes()
-a._proxy=LegionCrossServerProxy:ins()
-a._proxy:getLegionChangeData()
-a._proxy:checkDataAvialable(function()a:dataReady()end)
-end
-function dataReady(a)
-a:initLayout()
-a:initBuildItems()
-a:addNoter()
-a:addBindable()
-a:sceneReady()
-a:updateSignRed()
-a:updateRenameRed()
-a:updateMemberRed()
-a:updateBuildRp()
-end
-_BT(_M,"sceneReady",6236)
-function initLayout(a)
-a._panel=g.baseJsonUI:new("UI_clan_cross_server_main_tm")
-a._panel:addEvent(a:createEventTable())
-a._panel:addTouchBeginSoundMap(a:createTabSound())
-a:addWidget(a._panel)
-a._img_bg=a._panel:getUIByName("Image_bg")
-g.selfAdaptationBgUtil.setLayoutScaleX(a._img_bg)
-a._lb_legion_name=a._panel:getUIByName("Label_clanName")
-local b=a._panel:getUIByName("Label_lv")
-b:setText("LV.")
-a._lb_level=a._panel:getUIByName("Label_level")
-a._progress_level=a._panel:getUIByName("ProgressBar_buildValue")
-a._lb_progress_level=a._panel:getUIByName("Label_buildValue")
-local c=a._panel:getUIByName("Label_qq")
-c:setText(string.format("%s:",lang("legion_qq_qun")))
-a._lb_qq=a._panel:getUIByName("Label_qq_number")
-a._lb_qq:setText(" ")
-a._layer_top=a._panel:getUIByName("Panel_top")
-a._layer_top:setZOrder(20)
-a._layer_bottom=a._panel:getUIByName("Panel_bottom")
-a._img_post_dialog=a._panel:getUIByName("Image_notice")
-a._lb_notice=a._panel:getUIByName("Label_notice")
-a._img_post_dialog:setVisible(false)
-a._img_post_dialog:setZOrder(30)
-a._lb_notice:setZOrder(31)
-a._layer_bottom:setZOrder(32)
-a._img_member_red=a._panel:getUIByName("Image_red")
-a._img_member_red:setVisible(false)
-a._btn_sign=a._panel:getUIByName("Button_sign_in")
-a._label_sign=a._panel:getUIByName("Label_sign_in")
-a._img_sign_red=a._panel:getUIByName("Image_SignInRed")
-a._img_sign_red:setVisible(false)
-a.Image_red_clanRename=a._panel:getUIByName("Image_red_clanRename")
-a.Image_red_clanRename:setVisible(false)
-a.Panel_clanRename_effect=a._panel:getUIByName("Panel_clanRename_effect")
-a.effect_clanRename=a.effect_clanRename or UIEffectUtil:playArmature("UI_effcet_tongmingyouli",nil,ccp(0,0),1,a.Panel_clanRename_effect,0,nil,nil,1)
-a.effect_clanRename:setScale(0.8)
-if g.mainData_TM.legionCrossServerRenameData:isGainAll()then
-a.effect_clanRename:setVisible(false)
-else
-a.effect_clanRename:setVisible(true)
-end
-a._img_chat_red=a._panel:getUIByName("Image_red_chat")
-a._img_chat_red:setVisible(false)
-a._img_legion_icon=a._panel:getUIByName("Image_clan_icon")
-g.util.addLabelStroke(a._lb_legion_name)
-g.util.addLabelStroke(b)
-g.util.addLabelStroke(a._lb_level)
-g.util.addLabelStroke(c)
-g.util.addLabelStroke(a._lb_qq)
-g.util.addLabelStroke(a._lb_progress_level)
-g.util.addLabelStroke(a._label_sign,ccc3(255,248,208))
-a:updateLegionInfo()
-a:initTimer()
-end
-_B(_M,"updateLegionInfo",3043)
-_BT(_M,"updateGuildName",2438)
-_B(_M,"onRecvSign",1648)
-_BT(_M,"updateGuildLevel",7488)
-_B(_M,"updateGuildPost",3831,"updateGuildQQ",5097)
-function updateGuildIcon(a)
-local b=g.mainData_TM.legionCrossServerData:getGuildIconId()
-if b then
-local c=g.databaseManager.clanIconReader:getIconPathById(b)
-if c then
-a._img_legion_icon:setScale(0.8)
-a._img_legion_icon:loadTexture(c)
-end
-end
-end
-function initBuildItems(a)
-a._build_items={}
-local b=1
-local c=a._proxy:getAllBuildIds()
-if c then
-for d,e in pairs(c)do
-local f=LegionCrossServerBuildItem:new()
-f:setBuildId(e)
-local h=a._proxy:getBuildItemPosition(e)
-local i=CCEGLView:sharedOpenGLView():getDesignResolutionSize().height
-if g.layerManager.selfAdaptation_scaleX>1.05 then
-h.x=(h.x-370)*g.layerManager.selfAdaptation_scaleX+370
-end
-f:setPosition(h)
-local j=20
-if e==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_JITAN_ID then
-b=j
-elseif e==LegionCrossServerConst.LEGION_CROSS_SERVER_FREIGHT then
-b=j
-elseif e==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_BOSS_ID then
-b=j-1
-elseif e==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_HALL_ID then
-b=j-1
-elseif e==LegionCrossServerConst.LEGION_CROSS_SERVER_BATTLE_ID then
-b=j-2
-end
-a._panel:addChild(f,b)
-a._build_items[e]=f
-end
-end
-end
-_B(_M,"removeTimer",2567,"initTimer",3297,"onTimer",6497,"updateAllInfo",184,"updateShopRed",2)
-function updateBuildRp(a)
-if not a._build_items then
-return
-end
-for b,c in pairs(a._build_items)do
-local d=c
-if d then
-if b==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_BOSS_ID then
-local e=g.mainData_TM.legionCrossServerData:checkBossRp()
-d:setRedState(e)
-elseif b==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_SIGN_ID then
-a:updateSignRed()
-elseif b==LegionCrossServerConst.LEGION_CROSS_SERVER_BATTLE_ID then
-a:updateLegionBattleTip()
-elseif b==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_JITAN_ID then
-a:updateJitanRed()
-end
-end
-end
-end
-function onUpdateBuildRp(a,b)
-if not a._build_items then
-return
-end
-local c=b.data.key
-local d=a._build_items[c]
-if d then
-if c==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_BOSS_ID then
-local e=g.mainData_TM.legionCrossServerData:checkBossRp()
-d:setRedState(e)
-elseif c==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_SIGN_ID then
-a:updateSignRed()
-elseif c==LegionCrossServerConst.LEGION_CROSS_SERVER_BATTLE_ID then
-a:updateLegionBattleTip()
-elseif c==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_JITAN_ID then
-a:updateJitanRed()
-end
-end
-end
-function updateJitanRed(a)
-if not a._build_items then
-return
-end
-local b=false
-local c=LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_JITAN_ID
-local d=a._build_items[c]
-local e=g.mainData_TM.hunshiTechData:getTechRedPoint()
-d:setRedState(e)
-end
-function updateRenameRed(a)
-local b=g.mainData_TM.legionCrossServerRenameData:getFuncRedPoint()
-a.Image_red_clanRename:setVisible(b)
-end
-_BT(_M,"updateSignRed",2437,"updateLegionCopyRed",6821,"updateAwakeCopyRed",4989,"updateMemberRed",2440)
-function updateLegionBattleTip(a)
-local b=g.mainData_TM.userdata.guildwar_close
-local c=false
-if not b then
-local d=g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_1006)
-if d then
-c=true
-end
-end
-if not a._build_items then
-return
-end
-local e=LegionCrossServerConst.LEGION_CROSS_SERVER_BATTLE_ID
-local f=a._build_items[e]
-if f then
-local h=c and g.mainData_TM.superMapTaskData:getSuperMapTaskRpState()
-f:setAnotherRedState(h)
-f:setRedState(false)
-end
-end
-_B(_M,"updateChatRed",3257)
-_BT(_M,"updateGrainRed",4988)
-function updateFreightRed(a)
-if not a._build_items then
-return
-end
-local b=LegionCrossServerConst.LEGION_CROSS_SERVER_FREIGHT
-local c=a._build_items[b]
-if c then
-local d=g.mainData_TM.legionCrossFreightData:checkQuickEntry()
-c:setRedState(d)
-end
-end
-_BT(_M,"memberHandler",1159)
-function signHandler(a)
-a._proxy:signIn(function()
-a:updateSignRed()
-end)
-end
-function onClickRename(a)
-if not g.mainData_TM.legionCrossServerRenameData:isActOpen()then
-g.alertSuspend:showAlert(lang("translate_4479"))
-return
-end
-g.moduleManager.open(g.panelNameConst_TM.legionCrossServerRenameActPanel)
-end
-function chatHandler(a)
-g.moduleManager.open(g.panelNameConst.chatPanel,{channel=ChatConst.CHAT_TAB_TIMEMACHINE})
-a._img_chat_red:setVisible(false)
-end
-_BT(_M,"otherLegionHandler",1158)
-_B(_M,"closeHandler",531)
-_BT(_M,"battleHandler",1734)
-function backScene(a)
-super.backScene(a)
-if g.mainData_TM.legionCrossServerData:getGuildID()then
-end
-a:updateLegionBattleTip()
-end
-function createEventTable(a)
-local b={}
-b["Button_member"]=function()a:memberHandler()end
-b["Button_chat"]=function()a:chatHandler()end
-b["Button_other"]=function()a:otherLegionHandler()end
-b["Button_back"]=function()a:closeHandler()end
-b["Button_sign_in"]=function()a:signHandler()end
-b["Button_clanRename"]=function()a:onClickRename()end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK
-b["Button_member"]=g.soundConst.SOUND_MEMBER
-b["Button_chat"]=g.soundConst.SOUND_CHAT
-b["Button_other"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_sign_in"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_clanRename"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-return b
-end end)
+_R("game/game_TM/modules_TM/legionCrossServer/LegionCrossServerScene",function()return function(...)
+module(...,seeall("ui.BaseScene"),package.seeall)LegionCrossServerProxy=require("game.game_TM.modules_TM.legionCrossServer.LegionCrossServerProxy")
+UIEffectUtil=require("ui.UIEffectUtil")LegionCrossServerBuildItem=require("game.game_TM.modules_TM.legionCrossServer.LegionCrossServerBuildItem")
+ChatConst=require("game.consts.ChatConst")LegionCrossServerConst=require("game.game_TM.consts_TM.LegionCrossServerConst")
+Image=require("ui.Image")_proxy=nil _battle_proxy=nil _show_build_id=nil _build_items=nil _timer=nil
+function dispose(self)g.assetManager:removeSpriteFrameByName("UI_clan_cross_server")g.assetManager:removeSpriteFrameByName("clanBuilding")
+self._proxy=nil self._show_build_id=nil self._build_items=nil self:removeRes()self:removeNoter()self:removeBindable()
+self:removeTimer()super.dispose(self)end
+function removeNoter(self)removeNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_INFO_UPDATE,self)
+removeNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_BUILD_RED,self)removeNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_MEMBER_RED,self)
+removeNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_RENAME_RED,self)removeNotification(g.noteConst_TM.CHAT_MSG_CHANGE,self)
+removeNotification(g.superMapConst_TM.CC_NOTE_MAP_TASK_RP,self)end
+function addNoter(self)regNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_INFO_UPDATE,self.updateAllInfo,self)
+regNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_BUILD_RED,self.onUpdateBuildRp,self)
+regNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_MEMBER_RED,self.updateMemberRed,self)
+regNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_RENAME_RED,self.updateRenameRed,self)
+regNotification(g.noteConst_TM.CHAT_MSG_CHANGE,self.updateChatRed,self)regNotification(g.superMapConst_TM.CC_NOTE_MAP_TASK_RP,self.updateLegionBattleTip,self)
+end function addBindable(self)g.mainData_TM.legionCrossServerData:bindSetter("_guild_level_change",self.updateGuildLevel,self)
+g.mainData_TM.legionCrossServerData:bindSetter("_guild_post_change",self.updateGuildPost,self)g.mainData_TM.legionCrossServerData:bindSetter("_guild_qq_change",self.updateGuildQQ,self)
+g.mainData_TM.legionCrossServerData:bindSetter("_guild_name",self.updateGuildName,self)g.mainData_TM.legionCrossServerData:bindSetter("_guild_build_change",self.updateGuildLevel,self)
+g.mainData_TM.legionCrossServerData:bindSetter("_guild_icon_change",self.updateGuildIcon,self)g.mainData_TM.legionCrossServerData:bindSetter("_guild_sign_change",self.onRecvSign,self)
+end function removeBindable(self)g.mainData_TM.legionCrossServerData:unbindSetter("_guild_level_change",self)
+g.mainData_TM.legionCrossServerData:unbindSetter("_guild_post_change",self)g.mainData_TM.legionCrossServerData:unbindSetter("_guild_name",self)
+g.mainData_TM.legionCrossServerData:unbindSetter("_guild_qq_change",self)g.mainData_TM.legionCrossServerData:unbindSetter("_guild_build_change",self)
+g.mainData_TM.legionCrossServerData:unbindSetter("_guild_icon_change",self)g.mainData_TM.legionCrossServerData:unbindSetter("_guild_sign_change",self)
+end function loadRes(self)g.assetManager:loadRes("common/UI_effcet_tongmingyouli")end
+function removeRes(self)g.assetManager:removeRes("common/UI_effcet_tongmingyouli")end
+function ctor(self,options)super.ctor(self,options)g.assetManager:addSpriteFrameByName("UI_clan")g.assetManager:addSpriteFrameByName("clanBuilding")
+self:loadRes()self._proxy=LegionCrossServerProxy:ins()self._proxy:getLegionChangeData()self._proxy:checkDataAvialable(function()self:dataReady()end)
+end function dataReady(self)self:initLayout()self:initBuildItems()self:addNoter()self:addBindable()self:sceneReady()
+self:updateSignRed()self:updateRenameRed()self:updateMemberRed()self:updateBuildRp()end
+function sceneReady(self)super.sceneReady(self)local is_open=self._proxy:getIsOpenNotice()if not is_open then
+local info_data=self._proxy:getInfoData()local post=info_data["post"]if post and string.len(post)>0 then
+g.moduleManager.open(g.panelNameConst_TM.legionCrossServerAnnouncementPanel)self._proxy:setIsOpenedNotice(true)
+end end end function initLayout(self)self._panel=g.baseJsonUI:new("UI_clan_cross_server_main_tm")self._panel:addEvent(self:createEventTable())
+self._panel:addTouchBeginSoundMap(self:createTabSound())self:addWidget(self._panel)self._img_bg=self._panel:getUIByName("Image_bg")
+g.selfAdaptationBgUtil.setLayoutScaleX(self._img_bg)self._lb_legion_name=self._panel:getUIByName("Label_clanName")
+local lb_level_name=self._panel:getUIByName("Label_lv")lb_level_name:setText("LV.")self._lb_level=self._panel:getUIByName("Label_level")
+self._progress_level=self._panel:getUIByName("ProgressBar_buildValue")self._lb_progress_level=self._panel:getUIByName("Label_buildValue")
+local lb_qq_name=self._panel:getUIByName("Label_qq")lb_qq_name:setText(string.format("%s:",lang("legion_qq_qun")))
+self._lb_qq=self._panel:getUIByName("Label_qq_number")self._lb_qq:setText(" ")self._layer_top=self._panel:getUIByName("Panel_top")
+self._layer_top:setZOrder(20)self._layer_bottom=self._panel:getUIByName("Panel_bottom")self._img_post_dialog=self._panel:getUIByName("Image_notice")
+self._lb_notice=self._panel:getUIByName("Label_notice")self._img_post_dialog:setVisible(false)self._img_post_dialog:setZOrder(30)
+self._lb_notice:setZOrder(31)self._layer_bottom:setZOrder(32)self._img_member_red=self._panel:getUIByName("Image_red")
+self._img_member_red:setVisible(false)self._btn_sign=self._panel:getUIByName("Button_sign_in")self._label_sign=self._panel:getUIByName("Label_sign_in")
+self._img_sign_red=self._panel:getUIByName("Image_SignInRed")self._img_sign_red:setVisible(false)self.Image_red_clanRename=self._panel:getUIByName("Image_red_clanRename")
+self.Image_red_clanRename:setVisible(false)self.Panel_clanRename_effect=self._panel:getUIByName("Panel_clanRename_effect")
+self.effect_clanRename=self.effect_clanRename or UIEffectUtil:playArmature("UI_effcet_tongmingyouli",nil,ccp(0,0),1,self.Panel_clanRename_effect,0,nil,nil,1)
+self.effect_clanRename:setScale(0.8)if g.mainData_TM.legionCrossServerRenameData:isGainAll()then self.effect_clanRename:setVisible(false)
+else self.effect_clanRename:setVisible(true)end self._img_chat_red=self._panel:getUIByName("Image_red_chat")
+self._img_chat_red:setVisible(false)self._img_legion_icon=self._panel:getUIByName("Image_clan_icon")g.util.addLabelStroke(self._lb_legion_name)
+g.util.addLabelStroke(lb_level_name)g.util.addLabelStroke(self._lb_level)g.util.addLabelStroke(lb_qq_name)
+g.util.addLabelStroke(self._lb_qq)g.util.addLabelStroke(self._lb_progress_level)g.util.addLabelStroke(self._label_sign,ccc3(255,248,208))
+self:updateLegionInfo()self:initTimer()end
+function updateLegionInfo(self)self:updateGuildName()self:updateGuildLevel()self:updateGuildPost()self:updateGuildQQ()
+self:updateGuildIcon()end function updateGuildName(self)local legion_name=g.mainData_TM.legionCrossServerData:getGuildName()
+self._lb_legion_name:setText(legion_name)end
+function onRecvSign(self)self._proxy:checkDataAvialable(function()self:updateGuildLevel()end)end
+function updateGuildLevel(self)local level=g.mainData_TM.legionCrossServerData:getGuildLevel()self._lb_level:setText(tostring(level))
+local max_level=g.databaseManager_TM.clanCrossServerBuildReader:getMaxLevel(LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_HALL_ID)
+local percent=0 local percent_txt=""if level>=max_level then percent=100 percent_txt="LV.MAX"else local info_data=self._proxy:getInfoData()
+local build=info_data["curr_exp"]or""local need_build_num=g.databaseManager_TM.clanCrossServerBuildReader:getUpScore(LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_HALL_ID,level)or 0
+percent=build*100/need_build_num percent_txt=string.format("%d/%d",build,need_build_num)end self._progress_level:setPercent(percent)
+self._lb_progress_level:setText(percent_txt)self:updateLegionBattleTip()end
+function updateGuildPost(self)local info_data=self._proxy:getInfoData()local post=info_data["post"]if self._lb_notice then
+self._lb_notice:setText(post)end end
+function updateGuildQQ(self)local info_data=self._proxy:getInfoData()local qq=info_data["qq"]if self._lb_qq then
+if qq then self._lb_qq:setText(qq)else self._lb_qq:setText(lang("legion_not_set"))end end end
+function updateGuildIcon(self)local icon_id=g.mainData_TM.legionCrossServerData:getGuildIconId()if icon_id then
+local path=g.databaseManager.clanIconReader:getIconPathById(icon_id)if path then self._img_legion_icon:setScale(0.8)
+self._img_legion_icon:loadTexture(path)end end end
+function initBuildItems(self)self._build_items={}local zorder=1 local all_build_ids=self._proxy:getAllBuildIds()
+if all_build_ids then for k,id in pairs(all_build_ids)do local item=LegionCrossServerBuildItem:new()item:setBuildId(id)
+local pos=self._proxy:getBuildItemPosition(id)local height=CCEGLView:sharedOpenGLView():getDesignResolutionSize().height
+if g.layerManager.selfAdaptation_scaleX>1.05 then pos.x=(pos.x-370)*g.layerManager.selfAdaptation_scaleX+370
+end item:setPosition(pos)local topZorder=20 if id==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_JITAN_ID then
+zorder=topZorder elseif id==LegionCrossServerConst.LEGION_CROSS_SERVER_FREIGHT then zorder=topZorder
+elseif id==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_BOSS_ID then zorder=topZorder-1 elseif id==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_HALL_ID then
+zorder=topZorder-1 elseif id==LegionCrossServerConst.LEGION_CROSS_SERVER_BATTLE_ID then zorder=topZorder-2
+end self._panel:addChild(item,zorder)self._build_items[id]=item end end end
+function removeTimer(self)if self._timer then g.timerManager:removeTimer(self._timer)self._timer=nil end
+end function initTimer(self)self:removeTimer()self._timer=g.timerManager:addTimer(6,function()self:onTimer()end)
+end function onTimer(self)if self._img_post_dialog then local info_data=self._proxy:getInfoData()local post=info_data["post"]
+if post and string.len(post)>0 then self._img_post_dialog:setVisible(true)else self._img_post_dialog:setVisible(false)
+end local cbFn=function()self._img_post_dialog:setVisible(false)end g.util:performWithDelay(self,cbFn,3)
+end end function updateAllInfo(self)self:updateLegionInfo()end
+function updateShopRed(self)end
+function updateBuildRp(self)if not self._build_items then return end for id,v in pairs(self._build_items)do
+local item=v if item then if id==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_BOSS_ID then local isShow=g.mainData_TM.legionCrossServerData:checkBossRp()
+item:setRedState(isShow)elseif id==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_SIGN_ID then self:updateSignRed()
+elseif id==LegionCrossServerConst.LEGION_CROSS_SERVER_BATTLE_ID then self:updateLegionBattleTip()elseif id==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_JITAN_ID then
+self:updateJitanRed()end end end end
+function onUpdateBuildRp(self,noter)if not self._build_items then return end local id=noter.data.key
+local item=self._build_items[id]if item then if id==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_BOSS_ID then
+local isShow=g.mainData_TM.legionCrossServerData:checkBossRp()item:setRedState(isShow)elseif id==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_SIGN_ID then
+self:updateSignRed()elseif id==LegionCrossServerConst.LEGION_CROSS_SERVER_BATTLE_ID then self:updateLegionBattleTip()
+elseif id==LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_JITAN_ID then self:updateJitanRed()end end
+end function updateJitanRed(self)if not self._build_items then return end local isShowRed=false local id=LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_JITAN_ID
+local item=self._build_items[id]local techRed=g.mainData_TM.hunshiTechData:getTechRedPoint()item:setRedState(techRed)
+end function updateRenameRed(self)local isShow=g.mainData_TM.legionCrossServerRenameData:getFuncRedPoint()
+self.Image_red_clanRename:setVisible(isShow)end
+function updateSignRed(self)local member_info=g.mainData_TM.legionCrossServerData:getMemberInfo()if not member_info then
+self._img_sign_red:setVisible(false)return end local can_sign=member_info.can_sign and true or false self._img_sign_red:setVisible(can_sign)
+end function updateLegionCopyRed(self)if not self._build_items then return end local id=LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_COPY_ID
+local item=self._build_items[id]if item then local state=g.mainData_TM.superMapCopyData:getCanReceive()and g.mainData_TM.superMapCopyData:isOpen()
+item:setAnotherRedState(state)if state then item:setRedState(false)else local attack_state=g.mainData_TM.superMapCopyData:getCanChallenge()and g.mainData_TM.superMapCopyData:isOpen()
+item:setRedState(attack_state)end end end
+function updateAwakeCopyRed(self)if not self._build_items then return end local id=LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_TOWER_ID
+local item=self._build_items[id]if item then local state=g.mainData_TM.awakeCopyData:checkOnlyHaveAttackTimes()
+item:setRedState(state)end end
+function updateMemberRed(self)local state=g.mainData_TM.legionCrossServerMemberData:checkHasApply()self._img_member_red:setVisible(state)
+end function updateLegionBattleTip(self)local is_close=g.mainData_TM.userdata.guildwar_close local battle_is_open=false
+if not is_close then local fun_is_open=g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_1006)
+if fun_is_open then battle_is_open=true end end if not self._build_items then return end local id=LegionCrossServerConst.LEGION_CROSS_SERVER_BATTLE_ID
+local item=self._build_items[id]if item then local state=battle_is_open and g.mainData_TM.superMapTaskData:getSuperMapTaskRpState()
+item:setAnotherRedState(state)item:setRedState(false)end end
+function updateChatRed(self,noter)local channel=noter.data.redChannel if channel==ChatConst.CHAT_TAB_GUILD then
+self._img_chat_red:setVisible(true)end end
+function updateGrainRed(self)if not self._build_items then return end local id=LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_CANBAOGE_ID
+local item=self._build_items[id]if item then local state=g.mainData_TM.robGrainData:checkQuickEntry()item:setRedState(state)
+end end function updateFreightRed(self)if not self._build_items then return end local id=LegionCrossServerConst.LEGION_CROSS_SERVER_FREIGHT
+local item=self._build_items[id]if item then local state=g.mainData_TM.legionCrossFreightData:checkQuickEntry()
+item:setRedState(state)end end
+function memberHandler(self)g.moduleManager.open(g.panelNameConst_TM.legionCrossServerMemberPanel)end
+function signHandler(self)self._proxy:signIn(function()self:updateSignRed()end)end
+function onClickRename(self)if not g.mainData_TM.legionCrossServerRenameData:isActOpen()then g.alertSuspend:showAlert(lang("translate_4479"))
+return end g.moduleManager.open(g.panelNameConst_TM.legionCrossServerRenameActPanel)end
+function chatHandler(self)g.moduleManager.open(g.panelNameConst.chatPanel,{channel=ChatConst.CHAT_TAB_TIMEMACHINE})
+self._img_chat_red:setVisible(false)end
+function otherLegionHandler(self)g.moduleManager.open(g.panelNameConst_TM.legionCrossServerJoinPanel)end
+function closeHandler(self)g.moduleManager.backScene()end
+function battleHandler(self)g.moduleManager.open(g.sceneNameConst_TM.legionCrossServerBattleMapScene,nil,true)
+end function backScene(self)super.backScene(self)if g.mainData_TM.legionCrossServerData:getGuildID()then
+end self:updateLegionBattleTip()end
+function createEventTable(self)local t={}t["Button_member"]=function()self:memberHandler()end t["Button_chat"]=function()self:chatHandler()end
+t["Button_other"]=function()self:otherLegionHandler()end t["Button_back"]=function()self:closeHandler()end
+t["Button_sign_in"]=function()self:signHandler()end t["Button_clanRename"]=function()self:onClickRename()end
+return t end function createTabSound(self)local tab={}tab["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK
+tab["Button_member"]=g.soundConst.SOUND_MEMBER tab["Button_chat"]=g.soundConst.SOUND_CHAT tab["Button_other"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_sign_in"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_clanRename"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+return tab end
+end end,true)
 _R("game/game_TM/modules_TM/legionCrossServer/building/LegionCrossServerAnnouncementPanel",function(...) module(...,_SU"BasePanel",_PS)
 LegionCrossServerProxy=_RT"legionCrossServer.LegionCrossServerProxy"
 _proxy=nil
@@ -1122,103 +764,92 @@ _B(_M,"setUserHead",7380,"removeUserHead",2231,"updateViewByInfo",36,"friendHand
 _BT(_M,"chatHandler",4435)
 _B(_M,"appointHandler",788,"checkFormationHandler",790,"fightHandler",791,"flowersHandler",2,"createEventTable",6424,"createTabSound",5612)
 _BT(_M,"getName",445) end)
-_R("game/game_TM/modules_TM/legionCrossServer/info/LegionCrossServerMemberCell",function(...) module(...,_SU"BaseListViewCell",_PS)
-LegionCrossServerMemberProxy=_RT"legionCrossServer.info.LegionCrossServerMemberProxy"
-LegionCrossServerConst=require("game.game_TM.consts_TM.LegionCrossServerConst")
-_panel=nil
-_proxy=nil
-_B(_M,"dispose",3786,"clearData",3977)
-_BT(_M,"removeNoter",862)
-function ctor(a)
-super.ctor(a)
-a._proxy=LegionCrossServerMemberProxy:ins()
-a._panel=g.baseJsonUI:new("UI_clan_cross_server_member_tm")
-a._panel:addEvent(a:createEventTable())
-a:setSize(a._panel:getSize())
-a:addChild(a._panel)
-local b=a._panel:getUIByName("Label_10")
-a._lb_contri_1=a._panel:getUIByName("Label_9")
-a._lb_level=a._panel:getUIByName("Label_level")
-a._lb_name=a._panel:getUIByName("Label_name")
-g.util.addLabelStroke(a._lb_name,ccc3(0,0,0))
-a._lb_ability=a._panel:getUIByName("Label_ability")
-a._lb_line=a._panel:getUIByName("Label_leave")
-a._lb_his_contri=a._panel:getUIByName("Label_contribution_add")
-a._img_icon_bg=a._panel:getUIByName("Image_icon_bg")
-a._btn_check=a._panel:getUIByName("Button_check")
-a._btn_remove=a._panel:getUIByName("Button_remove")
-a._btn_impeach=a._panel:getUIByName("Button_impeachment")
-a._btn_quit=a._panel:getUIByName("Button_quit")
-a._img_gold_icon=a._panel:getUIByName("Image_icon")
-a._img_post_position=a._panel:getUIByName("Image_position")
-a._btn_check:setTitleText(lang("PlunderNoticePanel_checkBtn"))
-a._btn_remove:setTitleText(lang("legion_remove"))
-a._btn_impeach:setTitleText(lang("legion_impeachment"))
-a._btn_quit:setTitleText(lang("legion_quit"))
-a._btn_check:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
-a._btn_remove:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
-a._btn_impeach:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
-a._btn_quit:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
-a._panel:addTouchBeginSoundMap(a:createTabSound())
-a:addNoter()
-end
-_BT(_M,"addNoter",1456)
-function getCostStrByContributeType(a,b)
-local c=nil
-if b then
-local d=g.databaseManager_TM.clanCrossServerReader:getBuildCostByType(b)
-if d then
-local e=d[1]
-local f=d[2]
-if e and f then
-local h=g.util.dealNumToWanStr(f)
-c=h..g.priceIconFactory:getPriceNameByTypeAndID(e)
-end
-end
-end
-return c
-end
-_B(_M,"setData",3638)
-_BT(_M,"updateCell",8427)
-_B(_M,"setAllBtnNotEnabled",5918)
-function setUserHead(a)
-local b=a._data.pid
-local c=a._data.server_id
-local d=a._data.utid
-if a and b and d then
-a._note_head_icon=string.format("%s_%s_%s",
-g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_MEMBER_ICON,b,d)
-if not hasNotification(a._note_head_icon,a)then
-regNotification(a._note_head_icon,a.addHeadHandler,a)
-end
-local e=a._data["quality"]
-local f=a._data["dress_id"]
-local h=g.userHeadManager_TM:getUserHead(b,c,100,100,d,a._note_head_icon,e,f)
-a:addUserHead(h)
-local i=a._data.avatar_id or 0
-a._head_frame=g.priceIconFactory:createIconById(g.priceTypeConst.HEAD_FRAME,i,
-nil,g.priceTypeConst.TYPE_2)
-a._head_frame:setHeadFrameId(i,100)
-a._head_frame:setAnchorPoint(ccp(0.5,0.5))
-a._img_icon_bg:addChild(a._head_frame)
-end
-end
-_B(_M,"addHeadHandler",941,"addUserHead",5331,"removeUserHead",4981,"setSelected",2,"cancelSelected",2,"checkHandler",789,"impeachmentHandler",521)
-function quitHandler(a)
-local b=lang("legion_user_quit_legion")
-local c=function()a._proxy:doQuit(a._data)end
-local d={
-cancelCb=nil,
-sureCb=c,
-tip1=b,
-tip2="",
-spendNum=0,title=lang("prompt"),
-cancelBtnText=lang("cancel"),
-sureBtnText=lang("ok")}
-g.moduleManager.open(g.panelNameConst_TM.spendGoldPanel,d)
-end
-_BT(_M,"removeHandler",6970)
-_B(_M,"createEventTable",5892,"createTabSound",5105) end)
+_R("game/game_TM/modules_TM/legionCrossServer/info/LegionCrossServerMemberCell",function()return function(...)
+module(...,seeall("ui.BaseListViewCell"),package.seeall)LegionCrossServerMemberProxy=require("game.game_TM.modules_TM.legionCrossServer.info.LegionCrossServerMemberProxy")
+LegionCrossServerConst=require("game.game_TM.consts_TM.LegionCrossServerConst")_panel=nil _proxy=nil
+function dispose(self)self._panel=nil self._data=nil self._proxy=nil self:clearData()self:removeNoter()
+super.dispose(self)end function clearData(self)self:removeUserHead()if self._note_head_icon and hasNotification(self._note_head_icon,self)then
+removeNotification(self._note_head_icon,self)end self._note_head_icon=nil end
+function removeNoter(self)removeNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_LEADER_UPDATE,self)
+end function ctor(self)super.ctor(self)self._proxy=LegionCrossServerMemberProxy:ins()self._panel=g.baseJsonUI:new("UI_clan_cross_server_member_tm")
+self._panel:addEvent(self:createEventTable())self:setSize(self._panel:getSize())self:addChild(self._panel)
+local lb_force_name=self._panel:getUIByName("Label_10")self._lb_contri_1=self._panel:getUIByName("Label_9")
+self._lb_level=self._panel:getUIByName("Label_level")self._lb_name=self._panel:getUIByName("Label_name")g.util.addLabelStroke(self._lb_name,ccc3(0,0,0))
+self._lb_ability=self._panel:getUIByName("Label_ability")self._lb_line=self._panel:getUIByName("Label_leave")
+self._lb_his_contri=self._panel:getUIByName("Label_contribution_add")self._img_icon_bg=self._panel:getUIByName("Image_icon_bg")
+self._btn_check=self._panel:getUIByName("Button_check")self._btn_remove=self._panel:getUIByName("Button_remove")
+self._btn_impeach=self._panel:getUIByName("Button_impeachment")self._btn_quit=self._panel:getUIByName("Button_quit")
+self._img_gold_icon=self._panel:getUIByName("Image_icon")self._img_post_position=self._panel:getUIByName("Image_position")
+self._btn_check:setTitleText(lang("PlunderNoticePanel_checkBtn"))self._btn_remove:setTitleText(lang("legion_remove"))
+self._btn_impeach:setTitleText(lang("legion_impeachment"))self._btn_quit:setTitleText(lang("legion_quit"))
+self._btn_check:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)self._btn_remove:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
+self._btn_impeach:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)self._btn_quit:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
+self._panel:addTouchBeginSoundMap(self:createTabSound())self:addNoter()end
+function addNoter(self)regNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_LEADER_UPDATE,self.updateCell,self)
+end function getCostStrByContributeType(self,type)local cost_str=nil if type then local cost_data=g.databaseManager_TM.clanCrossServerReader:getBuildCostByType(type)
+if cost_data then local cost_type=cost_data[1]local cost_num=cost_data[2]if cost_type and cost_num then
+local cost_num_str=g.util.dealNumToWanStr(cost_num)cost_str=cost_num_str..g.priceIconFactory:getPriceNameByTypeAndID(cost_type)
+end end end return cost_str end
+function setData(self,data,index)super.setData(self,data,index)self._data=data self:updateCell()self:setUserHead()
+end function updateCell(self)self:setAllBtnNotEnabled()if not self._data then return end local name=self._data["uname"]or" "
+local server_id=self._data.server_id local serverName=string.format(".s%s",server_id%10000)self._lb_name:setText(name..serverName)
+local level=self._data["level"]or" "self._lb_level:setText(tostring(level))local power=self._data["fight_force"]or 0
+self._lb_ability:setText(tostring(power))local total=self._data["sign_num"]or 0 self._lb_his_contri:setText(total)
+local contri_type=self._data["contri_type"]or 0 local contri_str=not self._data["can_sign"]local contri_posy=41
+local contri_start_posx=340 if contri_str then self._lb_contri_1:setVisible(true)else self._lb_contri_1:setVisible(false)
+end local online=tonumber(self._data["status"]or 0)local linestr=" "if LegionCrossServerConst.ON_LINE==online then
+linestr=lang("legion_online")self._lb_line:setColor(ccc3(30,249,82))elseif LegionCrossServerConst.OFF_LINE==online then
+local off_time=self._data["logoff_time"]local cur_time=g.timeManager:getServerTime()linestr=g.timeUtil:getFormatPassTime(cur_time-off_time)
+self._lb_line:setColor(ccc3(0xbe,0xbe,0xbe))end self._lb_line:setText(linestr)local position=self._data["member_type"]
+local db_reader=g.databaseManager_TM.clanCrossServerPrivilegeReader:getInfoByPost(position)local head_bg_paths={}
+head_bg_paths[LegionCrossServerConst.LEADER]=string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_juexingjin")
+head_bg_paths[LegionCrossServerConst.VICE_LEADER]=string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_juexingyin")
+if LegionCrossServerConst.LEADER==tonumber(position)or LegionCrossServerConst.VICE_LEADER==tonumber(position)then
+local path=head_bg_paths[tonumber(position)]self._img_gold_icon:loadTexture(path)self._img_gold_icon:setVisible(true)
+else self._img_gold_icon:setVisible(false)end local post_path=db_reader["position_icon"]if post_path then
+local post_path=string.format("%s%s",g.resPathConst.GameImage,post_path)self._img_post_position:loadTexture(post_path)
+end local ismyself=false local pid=self._data["pid"]local server_id=self._data["server_id"]local onepos=ccp(680,70)
+local twopos=ccp(680,95)local threepos=ccp(680,40)if pid~=nil and g.mainData_TM.userdata.pid~=nil and tostring(g.mainData_TM.userdata.pid)==tostring(pid)and
+server_id~=nil and g.mainData_TM.userdata.server_id~=nil and(tonumber(server_id)or tostring(server_id))==(tonumber(g.mainData_TM.userdata.server_id)or tostring(g.mainData_TM.userdata.server_id))then
+ismyself=true self._btn_quit:setTouchEnabled(true)self._btn_quit:setVisible(true)self._btn_quit:setPosition(onepos)
+end local my_member_type=g.mainData_TM.legionCrossServerData:getGuildMemberType()if not ismyself then if LegionCrossServerConst.LEADER==tonumber(position)then
+self._btn_check:setTouchEnabled(true)self._btn_check:setVisible(true)self._btn_check:setPosition(twopos)
+self._btn_impeach:setTouchEnabled(true)self._btn_impeach:setVisible(true)self._btn_impeach:setPosition(threepos)
+else local cansubmemer=g.databaseManager_TM.clanCrossServerPrivilegeReader:canSubmember(my_member_type)if cansubmemer then
+self._btn_check:setTouchEnabled(true)self._btn_check:setVisible(true)self._btn_check:setPosition(twopos)
+self._btn_remove:setTouchEnabled(true)self._btn_remove:setVisible(true)self._btn_remove:setPosition(threepos)
+else self._btn_check:setTouchEnabled(true)self._btn_check:setVisible(true)self._btn_check:setPosition(onepos)
+end end end end function setAllBtnNotEnabled(self)self._btn_check:setTouchEnabled(false)self._btn_check:setVisible(false)
+self._btn_remove:setTouchEnabled(false)self._btn_remove:setVisible(false)self._btn_impeach:setTouchEnabled(false)
+self._btn_impeach:setVisible(false)self._btn_quit:setTouchEnabled(false)self._btn_quit:setVisible(false)
+end function setUserHead(self)local pid=self._data.pid local server_id=self._data.server_id local utid=self._data.utid
+if self and pid and utid then self._note_head_icon=string.format("%s_%s_%s",g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_MEMBER_ICON,pid,utid)
+if not hasNotification(self._note_head_icon,self)then regNotification(self._note_head_icon,self.addHeadHandler,self)
+end local quality=self._data["quality"]local dress_id=self._data["dress_id"]local image=g.userHeadManager_TM:getUserHead(pid,server_id,100,100,utid,self._note_head_icon,quality,dress_id)
+self:addUserHead(image)local avatar_id=self._data.avatar_id or 0 self._head_frame=g.priceIconFactory:createIconById(g.priceTypeConst.HEAD_FRAME,avatar_id,
+nil,g.priceTypeConst.TYPE_2)self._head_frame:setHeadFrameId(avatar_id,100)self._head_frame:setAnchorPoint(ccp(0.5,0.5))
+self._img_icon_bg:addChild(self._head_frame)end end
+function addHeadHandler(self,noter)self:addUserHead(noter.data)end
+function addUserHead(self,image)if image and self._img_icon_bg then self:removeUserHead()self._img_icon=image
+self._img_icon:ignoreAnchorPointForPosition(false)self._img_icon:setAnchorPoint(ccp(0.5,0.5))self._img_icon_bg:addNode(self._img_icon)
+end end function removeUserHead(self)if self._img_icon then self._img_icon:removeFromParentAndCleanup(true)
+self._img_icon=nil end if self._head_frame then self._head_frame:dispose()self._head_frame:removeFromParentAndCleanup(true)
+end self._head_frame=nil end function setSelected(self)end
+function cancelSelected(self)end
+function checkHandler(self)self._proxy:doCheck(self._data)end
+function impeachmentHandler(self)self._proxy:doImpeachment()end
+function quitHandler(self)local tip=lang("legion_user_quit_legion")local sure_callback=function()self._proxy:doQuit(self._data)end
+local data={cancelCb=nil,sureCb=sure_callback,tip1=tip,tip2="",spendNum=0,title=lang("prompt"),
+cancelBtnText=lang("cancel"),sureBtnText=lang("ok")}g.moduleManager.open(g.panelNameConst_TM.spendGoldPanel,data)
+end function removeHandler(self)local sure_callback=function()self._proxy:doRemove(self._data.server_id,self._data.pid)end
+local data={cancelCb=nil,sureCb=sure_callback,tip1=string.format(lang("legion_remove_member_tip"),self._data["uname"]),
+tip2="",spendNum=0,title=lang("prompt"),cancelBtnText=lang("cancel"),sureBtnText=lang("ok")}g.moduleManager.open(g.panelNameConst_TM.spendGoldPanel,data)
+end function createEventTable(self)local t={}t["Button_check"]=function()self:checkHandler()end t["Button_impeachment"]=function()self:impeachmentHandler()end
+t["Button_quit"]=function()self:quitHandler()end t["Button_remove"]=function()self:removeHandler()end
+return t end function createTabSound(self)local t={}t["Button_check"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+t["Button_impeachment"]=g.soundConst.SOUND_UI_NORMAL_CLICK t["Button_quit"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+t["Button_remove"]=g.soundConst.SOUND_UI_NORMAL_CLICK return t end
+end end,true)
 _R("game/game_TM/modules_TM/legionCrossServer/info/LegionCrossServerMemberPanel",function(...) module(...,_SU"BasePanel",_PS)
 LegionCrossServerMemberProxy=_RT"legionCrossServer.info.LegionCrossServerMemberProxy"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
@@ -1298,300 +929,177 @@ _B(_M,"scrollingEvent",7423,"removeMemberList",4631,"agreeApplyList",5324,"refus
 _BT(_M,"updateRedState",2439)
 _B(_M,"memberHandler",2728,"applyHandler",4347,"refuseHandler",522,"createEventTable",2633,"createTabSound",1964)
 _BT(_M,"getName",449) end)
-_R("game/game_TM/modules_TM/legionCrossServer/info/LegionCrossServerMemberProxy",function(...) module(...,_SC"BaseProxy",_PS)
-LegionCrossServerConst=require("game.game_TM.consts_TM.LegionCrossServerConst")
-HeroFormationInfo=require("game.game_TM.struct_TM.heroOther.HeroFormationInfo")
-FormationProxy=_RT"formation.FormationProxy"
-network=require("system.Network")
-_removeIndex=nil
-_member_offSet=0
-_apply_Offset=0
-_all_member_num=nil
-_cur_server_member_num=nil
-_all_apply_num=nil
-PGGE_REQUEST_NUM=g.databaseManager_TM.clanCrossServerReader:getMaxClanMember()
-_B(_M,"ins",951,"cotr",223)
-_BT(_M,"_moduleRequestMethodName",315,"essentialData",680)
-_B(_M,"_moduleRequestArgs",516)
-_BT(_M,"parseData",6691)
-_B(_M,"showReturnMessage",7855)
-function newPageMember(a)
-if not g.mainData_TM.legionCrossServerData:getGuildID()then
-g.alertSuspend:showAlert(lang("legion_have_quit_legion"))
-return
-end
-if a._member_offSet<a._all_member_num then
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_GETMEMBERLIST,
-function(b,c)
-if"not_In_Guild"==b then
-g.mainData_TM.legionCrossServerData:quitLegion()
-return
-end
-a:newPageMemberParse(b)
-end,
-{a._member_offSet,PGGE_REQUEST_NUM})
-end
-end
-_BT(_M,"newPageMemberParse",5569)
-function doApplyList(a)
-if not g.mainData_TM.legionCrossServerData:getGuildID()then
-g.alertSuspend:showAlert(lang("legion_have_quit_legion"))
-return
-end
-local b=false
-if not a._all_apply_num then
-b=true
-elseif a._apply_Offset<a._all_apply_num then
-b=true
-end
-if b then
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_GETAPPLYLIST,
-function(b,c)
-a:applyListResponse(b,c)
-end,
-{a._apply_Offset,PGGE_REQUEST_NUM})
-end
-end
-_BT(_M,"applyListResponse",6352,"getMemberList",913,"getApplyList",912)
-_B(_M,"getRemoveIndex",67,"getMemberOffSet",62,"getApplyOffSet",42)
-_BT(_M,"doCheck",2484)
-function doImpeachment(a)
-if not g.mainData_TM.legionCrossServerData:getGuildID()then
-g.alertSuspend:showAlert(lang("legion_have_quit_legion"))
-return
-end
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_IMPEACH,
-function(b,c)
-if"not_In_Guild"==b then
-g.mainData_TM.legionCrossServerData:quitLegion()
-elseif"ok"==b then
-g.alertSuspend:showAlert(lang("legion_impeachment_tips"))
-elseif"impeachSelf"==b then
-g.alertSuspend:showAlert(lang("legion_cannot_impeach_self"))
-elseif"haveImpeached"==b then
-g.alertSuspend:showAlert(lang("legion_have_impeached"))
-elseif"timeNotArrive"==b then
-g.alertSuspend:showAlert(lang("legion_cannot_impeach"))
-else
-a:showReturnMessage(b)
-end
-end)
-end
-function doQuit(a)
-if not g.mainData_TM.legionCrossServerData:getGuildID()then
-g.alertSuspend:showAlert(lang("legion_have_quit_legion"))
-return
-end
-if a:checkIsBattleTime()then
-g.alertSuspend:showAlert(lang("legion_cannot_quit_while_battle"))
-return
-end
-if a:checkIsCrossBattleTime()then
-g.alertSuspend:showAlert(lang("translate_1554"))
-return
-end
-local b=g.mainData_TM.legionCrossServerData:getGuildMemberType()
-local c=g.netConst_TM.CS_LEGION_CROSS_SERVER_QUIT
-if LegionCrossServerConst.LEADER==b then
-if a._all_member_num>1 then
-g.alertSuspend:showAlert(lang("legion_leader_quit_tips"))
-return
-end
-c=g.netConst_TM.CS_LEGION_CROSS_SERVER_DISMISS
-end
-g.network:sendMsg(c,function(b,c)
-a:quitResponse(b,c)
-end)
-end
-function quitResponse(a,b,c)
-if"not_In_Guild"==b then
-g.mainData_TM.legionCrossServerData:quitLegion()
-return
-elseif"guildWarTime"==b then
-g.alertSuspend:showAlert(lang("legion_cannot_quit_while_battle"))
-return
-elseif"warOn"==b then
-g.alertSuspend:showAlert(lang("translate_4405"))
-return
-elseif"crazyWarOn"==b then
-g.alertSuspend:showAlert(lang("translate_4406"))
-return
-elseif"inMonthWar"==b then
-g.alertSuspend:showAlert(lang("translate_4407"))
-return
-elseif"inWeekWar"==b then
-g.alertSuspend:showAlert(lang("translate_3672"))
-return
-elseif"inMonthCrazyWar"==b then
-g.alertSuspend:showAlert(lang("translate_3904"))
-return
-elseif"inWeekCrazyWar"==b then
-g.alertSuspend:showAlert(lang("translate_3672"))
-return
-elseif"inClanBattle"==b then
-g.alertSuspend:showAlert(lang("translate_4042"))
-return
-elseif"bossMatched"==b then
-g.alertSuspend:showAlert(lang("translate_4408"))
-return
-elseif"inWar"==b then
-g.alertSuspend:showAlert(lang("translate_4409"))
-return
-elseif"ok"==b then
-local d=g.timeManager:getServerTime()
-local e=g.databaseManager_TM.clanCrossServerReader:getCD()
-local f=d+tonumber(e)
-g.mainData_TM.legionCrossServerData:setGuildJoinCD(f)
-g.mainData_TM.legionCrossServerData:quitLegion()
-else
-a:showReturnMessage(b)
-return
-end
-end
-function doRemove(a,b,c)
-if not g.mainData_TM.legionCrossServerData:getGuildID()then
-g.alertSuspend:showAlert(lang("legion_have_quit_legion"))
-return
-end
-if a:checkIsBattleTime()then
-g.alertSuspend:showAlert(lang("legion_cannot_remove_while_battle"))
-return
-end
-if a:checkIsCrossBattleTime()then
-g.alertSuspend:showAlert(lang("translate_1555"))
-return
-end
-local d=g.databaseManager_TM.clanCrossServerReader:getMaxRemoveMember()
-local e=g.mainData_TM.legionCrossServerData:getGuildRemoveNumber()
-if e and e>=d then
-g.alertSuspend:showAlert(lang("legion_remove_member_max_tip"))
-return
-end
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_KICKMEMBER,
-function(d)
-a:doRemoveResponse(d,{b,c})
-end,
-{b,c})
-end
-function doRemoveResponse(a,b,c)
-if"not_In_Guild"==b then
-g.mainData_TM.legionCrossServerData:quitLegion()
-return
-end
-if"guildWarTime"==b then
-g.alertSuspend:showAlert(lang("legion_cannot_remove_while_battle"))
-return
-end
-if"warOn"==b then
-g.alertSuspend:showAlert(lang("translate_3673"))
-return
-end
-if"crazyWarOn"==b then
-g.alertSuspend:showAlert(lang("translate_3905"))
-return
-end
-if a:showReturnMessage(b)then
-return
-end
-if"kick_num_limit"==b then
-local d=g.databaseManager_TM.clanCrossServerReader:getMaxRemoveMember()
-g.mainData_TM.legionCrossServerData:setGuildRemoveNumber(d)
-g.alertSuspend:showAlert(lang("legion_remove_member_max_tip"))
-return
-end
-if"ok"==b or"other_not_In_Guild"==b then
-if"ok"==b then
-g.mainData_TM.legionCrossServerData:addGuildRemoveNumber(1)
-end
-local e=c[1]
-local f=c[2]
-a:handleRemoveMember(e,f)
-end
-end
-_BT(_M,"checkCanAgreeApply",6703)
-function doAgreeApply(a,b)
-if a:checkCanAgreeApply()then
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_AGREEAPPLY,
-function(c)
-if"not_In_Guild"==c then
-g.mainData_TM.legionCrossServerData:quitLegion()
-return
-end
-a:agreeApplyResponse(c,b)
-end,
-{b.qid})
-end
-end
-_BT(_M,"agreeApplyResponse",7986,"checkCanRefuseApply",6151)
-function dorefuseApply(a,b)
-if a:checkCanRefuseApply()and b then
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_REFUSEAPPLY,
-function(c)
-a:refuseApplyResponse(c,b)
-end,
-{b.qid})
-end
-end
-_BT(_M,"refuseApplyResponse",6850)
-function dorefuseAllApply(a)
-if a:checkCanRefuseApply()then
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_REFUSEALLAPPLY,
-function(b,c)
-a:refuseAllApplyResponse(b,c)
-end,
-{})
-end
-end
-_BT(_M,"refuseAllApplyResponse",6459,"getAppointPrivilege",7679)
-_B(_M,"addFriend",36)
-_BT(_M,"appointPanel",5871)
-function doFight(a,b,c,d)
-require("game.game_TM.modules_TM.friend.FriendProxy"):ins():onTestAllPlatformPk(b.server_id,b.pid,b,function()
-if c then c(d)end
-end)
-end
-function doCheckFormation(a,b)
-local c,d,e=b["server_id"],b["pid"],b["uid"]
-g.network:sendMsg(g.netConst_TM.CS_RANKLIST_FULL_FORMATION,function(a,b)
-local c=HeroFormationInfo:new()
-c:init(a)
-local d=FormationProxy:ins()
-d.heroFormationInfo=c
-g.moduleManager.open(g.sceneNameConst_TM.formationSceneOther,{["ban_touch_all"]=true},true)
-end,{c,d,e})
-end
-_BT(_M,"checkCanApoint",8212)
-function resetLeader(a,b,c)
-if b and c then
-if not a:checkCanApoint(b,c)then
-return
-end
-if c and c.server_id and c.pid then
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_TRANSPRESIDENT,
-function(b,d)
-a:resetLeaderResponse(b,c)
-end,
-{c.server_id,c.pid})
-end
-end
-end
-_BT(_M,"resetLeaderResponse",7481)
-function appointMemberType(a,b,c)
-if c and c.pid and c.server_id and b then
-local d=c.pid
-local e=c.server_id
-if not a:checkCanApoint(b,c)then
-return
-end
-g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_SET_MEMBERTYPE,
-function(d,e)
-a:appointResponse(d,c,b)
-end,
-{e,d,b})
-end
-end
-_BT(_M,"appointResponse",7995,"handleRemoveMember",5437,"checkIsBattleTime",1213)
-_B(_M,"checkIsCrossBattleTime",6) end)
+_R("game/game_TM/modules_TM/legionCrossServer/info/LegionCrossServerMemberProxy",function()return function(...)
+module(...,seeall("core.BaseProxy"),package.seeall)LegionCrossServerConst=require("game.game_TM.consts_TM.LegionCrossServerConst")
+HeroFormationInfo=require("game.game_TM.struct_TM.heroOther.HeroFormationInfo")FormationProxy=require("game.game_TM.modules_TM.formation.FormationProxy")
+network=require("system.Network")_removeIndex=nil _member_offSet=0 _apply_Offset=0 _all_member_num=nil
+_cur_server_member_num=nil _all_apply_num=nil PGGE_REQUEST_NUM=g.databaseManager_TM.clanCrossServerReader:getMaxClanMember()
+function ins(self)_ins=_ins or self:new()return _ins end
+function cotr(self)super.ctor(self)end
+function _moduleRequestMethodName(self)return g.netConst_TM.CS_LEGION_CROSS_SERVER_GETMEMBERLIST end
+function essentialData(self)return g.mainData_TM.friendData and{g.mainData_TM.friendData}or{}end
+function _moduleRequestArgs(self)return{0,PGGE_REQUEST_NUM}end
+function parseData(self,data)if"not_In_Guild"==data then g.mainData_TM.legionCrossServerData:quitLegion()
+else g.mainData_TM.legionCrossServerMemberData:resetData()g.mainData_TM.legionCrossServerMemberData:updateMemberList(data.data)
+g.mainData_TM.legionCrossServerMemberData:setAllMemberNum(data.count)self._apply_Offset=0 self._all_apply_num=nil
+self._all_member_num=tonumber(data.count)self._member_offSet=tonumber(data.offset)+PGGE_REQUEST_NUM self._cur_server_member_num=0
+end end function showReturnMessage(self,ret)if ret=="processed"then g.alertSuspend:showAlert(lang("translate_3581"))
+elseif ret=="no privilege"then g.alertSuspend:showAlert(lang("translate_3582"))elseif ret=="try again"then
+g.alertSuspend:showAlert(lang("translate_3583"))elseif ret=="joined"then g.alertSuspend:showAlert(lang("translate_3584"))
+elseif ret=="wrongId"then g.alertSuspend:showAlert(lang("translate_3585"))elseif ret=="joincd"then g.alertSuspend:showAlert(lang("translate_3586"))
+elseif ret=="leader"then g.alertSuspend:showAlert(lang("translate_3587"))elseif ret=="kick leader"then g.alertSuspend:showAlert(lang("translate_3588"))
+elseif ret=="vice_kick_vice"then g.alertSuspend:showAlert(lang("translate_3589"))elseif ret=="no_guild"then
+g.alertSuspend:showAlert(lang("translate_3590"))elseif ret=="rob grain"then g.alertSuspend:showAlert(lang("translate_4041"))
+else return false end return true end
+function newPageMember(self)if not g.mainData_TM.legionCrossServerData:getGuildID()then g.alertSuspend:showAlert(lang("legion_have_quit_legion"))
+return end if self._member_offSet<self._all_member_num then g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_GETMEMBERLIST,
+function(ret,args)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()return end
+self:newPageMemberParse(ret)end,{self._member_offSet,PGGE_REQUEST_NUM})end end
+function newPageMemberParse(self,data)g.mainData_TM.legionCrossServerMemberData:updateMemberList(data.data)
+g.mainData_TM.legionCrossServerMemberData:setAllMemberNum(data.count)self._all_member_num=tonumber(data.count)
+self._member_offSet=tonumber(data.offset)+PGGE_REQUEST_NUM sendNotification(g.netConst_TM.CS_LEGION_CROSS_SERVER_GETMEMBERLIST)
+end function doApplyList(self)if not g.mainData_TM.legionCrossServerData:getGuildID()then g.alertSuspend:showAlert(lang("legion_have_quit_legion"))
+return end local send=false if not self._all_apply_num then send=true elseif self._apply_Offset<self._all_apply_num then
+send=true end if send then g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_GETAPPLYLIST,
+function(ret,args)self:applyListResponse(ret,args)end,{self._apply_Offset,PGGE_REQUEST_NUM})end end
+function applyListResponse(self,ret,args)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()
+return end g.mainData_TM.legionCrossServerMemberData:updateApplyList(ret.data)g.mainData_TM.legionCrossServerMemberData:setAllApplyNum(ret.count)
+self._all_apply_num=tonumber(ret.count)self._apply_Offset=tonumber(ret.offset)+PGGE_REQUEST_NUM
+sendNotification(g.netConst_TM.CS_LEGION_CROSS_SERVER_GETAPPLYLIST)end
+function getMemberList(self)return g.mainData_TM.legionCrossServerMemberData:getMemberList()end
+function getApplyList(self)return g.mainData_TM.legionCrossServerMemberData:getApplyList()end
+function getRemoveIndex(self)return self._removeIndex end
+function getMemberOffSet(self)return self._member_offSet end
+function getApplyOffSet(self)return self._apply_Offset end
+function doCheck(self,data)if data then g.moduleManager.open(g.panelNameConst_TM.legionCrossServerCheckMemberPanel,data)
+end end function doImpeachment(self)if not g.mainData_TM.legionCrossServerData:getGuildID()then g.alertSuspend:showAlert(lang("legion_have_quit_legion"))
+return end g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_IMPEACH,
+function(ret,args)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()elseif"ok"==ret then
+g.alertSuspend:showAlert(lang("legion_impeachment_tips"))elseif"impeachSelf"==ret then g.alertSuspend:showAlert(lang("legion_cannot_impeach_self"))
+elseif"haveImpeached"==ret then g.alertSuspend:showAlert(lang("legion_have_impeached"))elseif"timeNotArrive"==ret then
+g.alertSuspend:showAlert(lang("legion_cannot_impeach"))else self:showReturnMessage(ret)end end)end
+function doQuit(self)if not g.mainData_TM.legionCrossServerData:getGuildID()then g.alertSuspend:showAlert(lang("legion_have_quit_legion"))
+return end if self:checkIsBattleTime()then g.alertSuspend:showAlert(lang("legion_cannot_quit_while_battle"))
+return end if self:checkIsCrossBattleTime()then g.alertSuspend:showAlert(lang("translate_1554"))return
+end local my_member_type=g.mainData_TM.legionCrossServerData:getGuildMemberType()local send_server=g.netConst_TM.CS_LEGION_CROSS_SERVER_QUIT
+if LegionCrossServerConst.LEADER==my_member_type then if self._all_member_num>1 then g.alertSuspend:showAlert(lang("legion_leader_quit_tips"))
+return end send_server=g.netConst_TM.CS_LEGION_CROSS_SERVER_DISMISS end g.network:sendMsg(send_server,function(ret,args)
+self:quitResponse(ret,args)end)end
+function quitResponse(self,ret,args)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()
+return elseif"guildWarTime"==ret then g.alertSuspend:showAlert(lang("legion_cannot_quit_while_battle"))
+return elseif"warOn"==ret then g.alertSuspend:showAlert(lang("translate_4405"))return elseif"crazyWarOn"==ret then
+g.alertSuspend:showAlert(lang("translate_4406"))return elseif"inMonthWar"==ret then g.alertSuspend:showAlert(lang("translate_4407"))
+return elseif"inWeekWar"==ret then g.alertSuspend:showAlert(lang("translate_3672"))return elseif"inMonthCrazyWar"==ret then
+g.alertSuspend:showAlert(lang("translate_3904"))return elseif"inWeekCrazyWar"==ret then g.alertSuspend:showAlert(lang("translate_3672"))
+return elseif"inClanBattle"==ret then g.alertSuspend:showAlert(lang("translate_4042"))return elseif"bossMatched"==ret then
+g.alertSuspend:showAlert(lang("translate_4408"))return elseif"inWar"==ret then g.alertSuspend:showAlert(lang("translate_4409"))
+return elseif"ok"==ret then local quittime=g.timeManager:getServerTime()local cdtime=g.databaseManager_TM.clanCrossServerReader:getCD()
+local rejointiem=quittime+tonumber(cdtime)g.mainData_TM.legionCrossServerData:setGuildJoinCD(rejointiem)g.mainData_TM.legionCrossServerData:quitLegion()
+else self:showReturnMessage(ret)return end end
+function doRemove(self,server_id,pid)if not g.mainData_TM.legionCrossServerData:getGuildID()then g.alertSuspend:showAlert(lang("legion_have_quit_legion"))
+return end if self:checkIsBattleTime()then g.alertSuspend:showAlert(lang("legion_cannot_remove_while_battle"))
+return end if self:checkIsCrossBattleTime()then g.alertSuspend:showAlert(lang("translate_1555"))return
+end local max_remove_number=g.databaseManager_TM.clanCrossServerReader:getMaxRemoveMember()local cur_remvoe_number=g.mainData_TM.legionCrossServerData:getGuildRemoveNumber()
+if cur_remvoe_number and cur_remvoe_number>=max_remove_number then g.alertSuspend:showAlert(lang("legion_remove_member_max_tip"))
+return end g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_KICKMEMBER,
+function(ret)self:doRemoveResponse(ret,{server_id,pid})end,{server_id,pid})end
+function doRemoveResponse(self,ret,args)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()
+return end if"guildWarTime"==ret then g.alertSuspend:showAlert(lang("legion_cannot_remove_while_battle"))
+return end if"warOn"==ret then g.alertSuspend:showAlert(lang("translate_3673"))return end if"crazyWarOn"==ret then
+g.alertSuspend:showAlert(lang("translate_3905"))return end if self:showReturnMessage(ret)then return end
+if"kick_num_limit"==ret then local max_remove_number=g.databaseManager_TM.clanCrossServerReader:getMaxRemoveMember()
+g.mainData_TM.legionCrossServerData:setGuildRemoveNumber(max_remove_number)g.alertSuspend:showAlert(lang("legion_remove_member_max_tip"))
+return end if"ok"==ret or"other_not_In_Guild"==ret then if"ok"==ret then g.mainData_TM.legionCrossServerData:addGuildRemoveNumber(1)
+end local server_id=args[1]local pid=args[2]self:handleRemoveMember(server_id,pid)end end
+function checkCanAgreeApply(self)if not g.mainData_TM.legionCrossServerData:getGuildID()then g.alertSuspend:showAlert(lang("legion_have_quit_legion"))
+return end if self:checkIsBattleTime()then g.alertSuspend:showAlert(lang("legion_cannot_add_while_battle"))
+return end local my_member_type=g.mainData_TM.legionCrossServerData:getGuildMemberType()local canadd=g.databaseManager_TM.clanCrossServerPrivilegeReader:canAddmember(my_member_type)
+if canadd then return true else g.alertSuspend:showAlert(lang("legion_agree_apply_tips"))return end end
+function doAgreeApply(self,data)if self:checkCanAgreeApply()then g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_AGREEAPPLY,
+function(ret)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()return end self:agreeApplyResponse(ret,data)
+end,{data.qid})end end function agreeApplyResponse(self,ret,data)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()
+return end local pid=data.pid local server_id=data.server_id local need_update=true if"userHaveJoined"==ret then
+local removeIndex=g.mainData_TM.legionCrossServerMemberData:removeApplyList(server_id,pid)self._removeIndex=removeIndex
+g.alertSuspend:showAlert(lang("legion_user_have_legion"))elseif"exceed"==ret then need_update=false g.alertSuspend:showAlert(lang("legion_member_limit"))
+elseif"guildWarTime"==ret then need_update=false g.alertSuspend:showAlert(lang("legion_cannot_add_while_battle"))
+elseif"ok"==ret then local removeIndex=g.mainData_TM.legionCrossServerMemberData:addMemberList(server_id,pid)
+self._all_member_num=self._all_member_num+1 self._removeIndex=removeIndex elseif"try again"==ret then
+need_update=false g.alertSuspend:showAlert(lang("translate_3583"))else self:showReturnMessage(ret)local removeIndex=g.mainData_TM.legionCrossServerMemberData:removeApplyList(server_id,pid)
+self._removeIndex=removeIndex end if need_update then self._all_apply_num=self._all_apply_num-1
+sendNotification(g.netConst_TM.CS_LEGION_CROSS_SERVER_AGREEAPPLY)end end
+function checkCanRefuseApply(self)if not g.mainData_TM.legionCrossServerData:getGuildID()then g.alertSuspend:showAlert(lang("legion_have_quit_legion"))
+return end local my_member_type=g.mainData_TM.legionCrossServerData:getGuildMemberType()local canadd=g.databaseManager_TM.clanCrossServerPrivilegeReader:refuseMember(my_member_type)
+if canadd then return true else g.alertSuspend:showAlert(lang("legion_refuse_apply_tips"))return end end
+function dorefuseApply(self,data)if self:checkCanRefuseApply()and data then g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_REFUSEAPPLY,
+function(ret)self:refuseApplyResponse(ret,data)end,{data.qid})end end
+function refuseApplyResponse(self,ret,data)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()
+return end if"try again"==ret then g.alertSuspend:showAlert(lang("translate_3583"))return else self:showReturnMessage(ret)
+end local server_id=data.server_id local pid=data.pid local removeIndex=g.mainData_TM.legionCrossServerMemberData:removeApplyList(server_id,pid)
+self._all_apply_num=self._all_apply_num-1 self._removeIndex=removeIndex sendNotification(g.netConst_TM.CS_LEGION_CROSS_SERVER_REFUSEAPPLY)
+end function dorefuseAllApply(self)if self:checkCanRefuseApply()then g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_REFUSEALLAPPLY,
+function(ret,args)self:refuseAllApplyResponse(ret,args)end,{})end end
+function refuseAllApplyResponse(self,ret,args)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()
+return elseif"ok"==ret then self._apply_Offset=0 g.mainData_TM.legionCrossServerMemberData:clearApplyList()
+sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_CLEAR_APPLY)elseif"failed"==ret then g.mainData_TM.legionCrossServerMemberData:clearApplyList()
+self._apply_Offset=0 self:doApplyList()else self:showReturnMessage(ret)end end
+function getAppointPrivilege(self,mypost,topost)if mypost and topost then local iscan=false local fun1=function(post)
+if LegionCrossServerConst.LEADER==post then return LegionCrossServerConst.LEADER end end local fun2=function(post)
+if g.databaseManager_TM.clanCrossServerPrivilegeReader:canAppointViceLeader(post)then return LegionCrossServerConst.VICE_LEADER
+end end local fun3=function(post)if g.databaseManager_TM.clanCrossServerPrivilegeReader:canAppointElders(post)then
+return LegionCrossServerConst.ELDERS end end local fun4=function(post)if g.databaseManager_TM.clanCrossServerPrivilegeReader:canAppointMember(post)then
+return LegionCrossServerConst.ORDINARY_MEMBER end end local can_apoint_post={fun1(mypost),fun2(mypost),fun3(mypost),fun4(mypost)}
+for k,cur_post in pairs(can_apoint_post)do if cur_post and topost==cur_post then iscan=true end end
+return iscan end end function addFriend(self,uid)end
+function appointPanel(self,data)local mypost=g.mainData_TM.legionCrossServerData:getGuildMemberType()
+local topost=data["member_type"]local canopen=self:getAppointPrivilege(mypost,topost)if canopen then g.moduleManager.open(g.panelNameConst_TM.legionCrossServerAppointPanel,data)
+else g.alertSuspend:showAlert(lang("legion_appoint_tips"))end end
+function doFight(self,data,callback,callinstance)require("game.game_TM.modules_TM.friend.FriendProxy"):ins():onTestAllPlatformPk(data.server_id,data.pid,data,function()
+if callback then callback(callinstance)end end)end
+function doCheckFormation(self,data)local serverId,pid,uid=data["server_id"],data["pid"],data["uid"]g.network:sendMsg(g.netConst_TM.CS_RANKLIST_FULL_FORMATION,function(ret,args)
+local heroFormationInfo=HeroFormationInfo:new()heroFormationInfo:init(ret)local a=FormationProxy:ins()a.heroFormationInfo=heroFormationInfo
+g.moduleManager.open(g.sceneNameConst_TM.formationSceneOther,{["ban_touch_all"]=true},true)end,{serverId,pid,uid})
+end function checkCanApoint(self,topost,data)if not g.mainData_TM.legionCrossServerData:getGuildID()then
+g.alertSuspend:showAlert(lang("legion_have_quit_legion"))return end if self:checkIsBattleTime()then g.alertSuspend:showAlert(lang("legion_cannot_appoint_while_battle"))
+return end if self:checkIsCrossBattleTime()then if data.member_type==LegionCrossServerConst.VICE_LEADER then
+g.alertSuspend:showAlert(lang("translate_1556"))return end end local mypost=g.mainData_TM.legionCrossServerData:getGuildMemberType()
+local his_pos=tonumber(data.member_type or 0)if his_pos==topost then g.alertSuspend:showAlert(lang("legion_the_same_post"))
+return end if LegionCrossServerConst.LEADER==topost then if LegionCrossServerConst.LEADER==mypost then if self:checkIsCrossBattleTime()then
+g.alertSuspend:showAlert(lang("translate_1557"))return end return true else g.alertSuspend:showAlert(lang("legion_reset_leader_tips"))
+return end elseif LegionCrossServerConst.VICE_LEADER==topost then local allow=g.databaseManager_TM.clanCrossServerPrivilegeReader:canAppointViceLeader(mypost)
+if allow then return true else g.alertSuspend:showAlert(lang("legion_appoint_vice_leader_tips"))return
+end elseif LegionCrossServerConst.ELDERS==topost then local allow=g.databaseManager_TM.clanCrossServerPrivilegeReader:canAppointElders(mypost)
+if allow then return true else g.alertSuspend:showAlert(lang("legion_appoint_elders_tips"))return end
+elseif LegionCrossServerConst.ORDINARY_MEMBER==topost then local allow=g.databaseManager_TM.clanCrossServerPrivilegeReader:canAppointViceLeader(mypost)
+if allow then return true else g.alertSuspend:showAlert(lang("legion_demote_member_tips"))return end end
+end function resetLeader(self,topost,data)if topost and data then if not self:checkCanApoint(topost,data)then
+return end if data and data.server_id and data.pid then g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_TRANSPRESIDENT,
+function(ret,args)self:resetLeaderResponse(ret,data)end,{data.server_id,data.pid})end end end
+function resetLeaderResponse(self,ret,data)local server_id=data.server_id local pid=data.pid local sucess=false
+if"ok"==ret then sucess=true elseif"other_not_In_Guild"==ret then self:handleRemoveMember(server_id,pid)
+elseif"guildWarTime"==ret then g.alertSuspend:showAlert(lang("legion_cannot_appoint_while_battle"))end if sucess then
+local str=string.format("%s%s",lang("legion_reset_leader"),lang("success"))g.alertSuspend:showAlert(str)
+local noter=g.mainData_TM.legionCrossServerMemberData:resetLeader(server_id,pid)g.moduleManager.close(g.panelNameConst_TM.legionCrossServerAppointPanel)
+g.moduleManager.close(g.panelNameConst_TM.legionCrossServerCheckMemberPanel)sendNotification(g.noteConst_TM.NOTE_LEGION_CROSS_SERVER_LEADER_UPDATE)
+end end function appointMemberType(self,member_type,data)if data and data.pid and data.server_id and member_type then
+local pid=data.pid local server_id=data.server_id if not self:checkCanApoint(member_type,data)then return
+end g.network:sendMsg(g.netConst_TM.CS_LEGION_CROSS_SERVER_SET_MEMBERTYPE,
+function(ret,args)self:appointResponse(ret,data,member_type)end,{server_id,pid,member_type})end end
+function appointResponse(self,ret,data,member_type)if"not_In_Guild"==ret then g.mainData_TM.legionCrossServerData:quitLegion()
+return end local update=true local noter={}local pid=data.pid local server_id=data.server_id if"ok"==ret then
+noter=g.mainData_TM.legionCrossServerMemberData:appointMemberType(member_type,server_id,pid)elseif"type_same"==ret then
+noter=g.mainData_TM.legionCrossServerMemberData:appointMemberType(member_type,server_id,pid)elseif"type_max"==ret then
+g.alertSuspend:showAlert(lang("legion_member_type_is_max"))update=false elseif"other_not_In_Guild"==ret then
+g.alertSuspend:showAlert(lang("legion_user_exit_legion"))self:handleRemoveMember(server_id,pid)update=false
+elseif"guildWarTime"==ret then g.alertSuspend:showAlert(lang("legion_cannot_appoint_while_battle"))update=false
+else self:showReturnMessage(ret)update=false end if update then g.alertSuspend:showAlert(lang("legion_appoint_success"))
+g.moduleManager.close(g.panelNameConst_TM.legionCrossServerAppointPanel)g.moduleManager.close(g.panelNameConst_TM.legionCrossServerCheckMemberPanel)
+sendNotification(g.netConst_TM.CS_LEGION_CROSS_SERVER_SET_MEMBERTYPE,{noter,data})end end
+function handleRemoveMember(self,server_id,pid)if server_id and pid then local removeIndex=g.mainData_TM.legionCrossServerMemberData:removeMemberList(server_id,pid)
+if removeIndex>0 then self._all_member_num=self._all_member_num-1 end self._removeIndex=removeIndex
+sendNotification(g.netConst_TM.CS_LEGION_CROSS_SERVER_KICKMEMBER)end end
+function checkIsBattleTime(self)local is_close=g.mainData_TM.userdata.guildwar_close return false end
+function checkIsCrossBattleTime(self)return false end
+end end,true)
 _R("game/game_TM/modules_TM/legionCrossServer/info/LegionCrossServerPositionCell",function(...) module(...,_SU"BaseListViewCell",_PS)
 LegionCrossServerConst=require("game.game_TM.consts_TM.LegionCrossServerConst")
 _B(_M,"dispose",224)

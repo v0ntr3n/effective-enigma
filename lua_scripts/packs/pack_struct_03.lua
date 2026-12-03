@@ -1596,88 +1596,71 @@ a.lblIconName:setText(b.dbItem.name)
 a.lblIconNums:setText("X"..b.num)
 a:setSize(CCSize(180,80))
 end end)
-_R("game/struct/itemIcon/BaseItemIcon",function(...) module(...,_SU"BaseUI",_PS)
-TemplateItem=_RS"item.TemplateItem"
-ColorMap={
-[g.itemQualityConst.ITEN_QUALITY_WHITE]="gameImage/frame/frame_1.png",
-[g.itemQualityConst.ITEN_QUALITY_GREEN]="gameImage/frame/frame_2.png",
-[g.itemQualityConst.ITEN_QUALITY_BLUE]="gameImage/frame/frame_3.png",
-[g.itemQualityConst.ITEN_QUALITY_PURPLE]="gameImage/frame/frame_4.png",
-[g.itemQualityConst.ITEN_QUALITY_ORANGE]="gameImage/frame/frame_5.png",
-[g.itemQualityConst.ITEN_QUALITY_RED]="gameImage/frame/frame_6.png",
-[g.itemQualityConst.ITEN_QUALITY_GOLD]="gameImage/frame/frame_7.png",
-[g.itemQualityConst.ITEN_QUALITY_DARK_GOLD]="gameImage/frame/frame_8.png",
-[g.itemQualityConst.ITEN_QUALITY_PURPLE_GOLD]="gameImage/frame/frame_9.png",
-[g.itemQualityConst.ITEN_QUALITY_COLOR_GOLD]="gameImage/frame/frame_10.png",
-[g.itemQualityConst.ITEN_QUALITY_TRAY_GOLD]="gameImage/frame/frame_11.png",
-[g.itemQualityConst.ITEN_QUALITY_GILD_GOLD]="gameImage/frame/frame_12.png",
-[g.itemQualityConst.ITEN_QUALITY_IRON_GOLD]="gameImage/frame/frame_13.png",
-}
-DISCOUNT_ICON="jsonUI/publicSource/icon/public_icon_tehui.png"
-itemInfo=nil
-_iconSize=nil
-_B(_M,"createInstance",199)
-function ctor(a,b,...)
-super.ctor(a,b,...)
-a.iconQuality=ImageView:create()
-a.iconQuality:ignoreContentAdaptWithSize(false)
-a:addChild(a.iconQuality)
-a.icon=ImageView:create()
-a.icon:ignoreContentAdaptWithSize(false)
-a:addChild(a.icon)
-a.lblIconNum=Label:create()
-a.lblIconNum:setFontSize(20)
-a.lblIconNum:setColor(ccc3(0xff,0xff,0xff))
-a.lblIconNum:setAnchorPoint(CCPoint(1,0))
-a.lblIconNum:setTextHorizontalAlignment(1)
-a.lblIconNum:setText(" ")
-a:addChild(a.lblIconNum)
-a.discount_icon=ImageView:create()
-a.discount_icon:ignoreContentAdaptWithSize(false)
-a:addChild(a.discount_icon)
-g.util.addLabelStroke(a.lblIconNum,ccc3(0,0,0))
-a._iconSize=g.itemIconSizeTypeConst.ITEM_ICON_TYPE_80
-end
-function setTemplateId(a,b,c,d)
-local e=(a.TemplateItem or TemplateItem):new()
-e:initData(b,d)
-a:setItemInfo(e,c)
-end
-function setItemInfo(a,b,c)
-a.itemInfo=b
-a.iconQuality:loadTexture(ColorMap[a.itemInfo.dbItem.quality])
-a:updateNums(a.itemInfo.num)
-if c==nil then
-c=a._iconSize
-else
-a._iconSize=c
-end
-if c==g.itemIconSizeTypeConst.SMALL_ICON then
-local d=g.databaseManager.smallIconReader:checkHasId(a.itemInfo.templateId)
-if d then
-local e=g.databaseManager.smallIconReader:getRowById(a.itemInfo.templateId)
-a.icon:loadTexture(string.format("%s%s.png",g.resPathConst.GameImage,e.path))
-else
-a.icon:loadTexture(a.itemInfo.small_pic)
-end
-else
-a.icon:loadTexture(a.itemInfo.small_pic)
-end
-if a.itemInfo.dbItem.discount_show then
-a.discount_icon:loadTexture(DISCOUNT_ICON)
-a.discount_icon:setSize(CCSize(a._iconSize-2,a._iconSize-2))
-a.discount_icon:setPosition(ccp(a._iconSize/2,a._iconSize/2))
-end
-a:setSize(CCSize(a._iconSize,a._iconSize))
-a.iconQuality:setSize(CCSize(a._iconSize,a._iconSize))
-a.icon:setSize(CCSize(a._iconSize-2,a._iconSize-2))
-a.icon:setPosition(ccp(a._iconSize/2,a._iconSize/2))
-a.iconQuality:setPosition(ccp(a._iconSize/2,a._iconSize/2))
-a.lblIconNum:setPosition(ccp(a._iconSize-5,5))
-end
-_B(_M,"showNewTip",1304,"addNewTip",6104,"newTip",4284,"clearNewTip",1285,"setBgVisible",2303,"getItemInfo",90,"changeLabelNumColorAndStroke",2999,"updateNums",4015)
-function setNumFontSize(a,b)a.lblIconNum:setFontSize(b)end
-_B(_M,"setOpacity",2154,"getColor",2147,"getIconQuality",84,"dispose",2) end)
+_R("game/struct/itemIcon/BaseItemIcon",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)TemplateItem=require("game.struct.item.TemplateItem")
+ColorMap={[g.itemQualityConst.ITEN_QUALITY_WHITE]="gameImage/frame/frame_1.png",[g.itemQualityConst.ITEN_QUALITY_GREEN]="gameImage/frame/frame_2.png",
+[g.itemQualityConst.ITEN_QUALITY_BLUE]="gameImage/frame/frame_3.png",[g.itemQualityConst.ITEN_QUALITY_PURPLE]="gameImage/frame/frame_4.png",
+[g.itemQualityConst.ITEN_QUALITY_ORANGE]="gameImage/frame/frame_5.png",[g.itemQualityConst.ITEN_QUALITY_RED]="gameImage/frame/frame_6.png",
+[g.itemQualityConst.ITEN_QUALITY_GOLD]="gameImage/frame/frame_7.png",[g.itemQualityConst.ITEN_QUALITY_DARK_GOLD]="gameImage/frame/frame_8.png",
+[g.itemQualityConst.ITEN_QUALITY_PURPLE_GOLD]="gameImage/frame/frame_9.png",[g.itemQualityConst.ITEN_QUALITY_COLOR_GOLD]="gameImage/frame/frame_10.png",
+[g.itemQualityConst.ITEN_QUALITY_TRAY_GOLD]="gameImage/frame/frame_11.png",[g.itemQualityConst.ITEN_QUALITY_GILD_GOLD]="gameImage/frame/frame_12.png",
+[g.itemQualityConst.ITEN_QUALITY_IRON_GOLD]="gameImage/frame/frame_13.png",}DISCOUNT_ICON="jsonUI/publicSource/icon/public_icon_tehui.png"
+itemInfo=nil _iconSize=nil function createInstance()return Layout:create()end
+function ctor(self,options,...)super.ctor(self,options,...)self.iconQuality=ImageView:create()self.iconQuality:ignoreContentAdaptWithSize(false)
+self:addChild(self.iconQuality)self.icon=ImageView:create()self.icon:ignoreContentAdaptWithSize(false)
+self:addChild(self.icon)self.lblIconNum=Label:create()self.lblIconNum:setFontSize(20)self.lblIconNum:setColor(ccc3(0xff,0xff,0xff))
+self.lblIconNum:setAnchorPoint(CCPoint(1,0))self.lblIconNum:setTextHorizontalAlignment(1)self.lblIconNum:setText(" ")
+self:addChild(self.lblIconNum)self.discount_icon=ImageView:create()self.discount_icon:ignoreContentAdaptWithSize(false)
+self:addChild(self.discount_icon)g.util.addLabelStroke(self.lblIconNum,ccc3(0,0,0))self._iconSize=g.itemIconSizeTypeConst.ITEM_ICON_TYPE_80
+end function setTemplateId(self,id,type,num)local item=(self.TemplateItem or TemplateItem):new()item:initData(id,num)
+self:setItemInfo(item,type)end local function _isTMActive()local okTm,tmCtx=pcall(require,"core.TMContext")
+if okTm and type(tmCtx)=="table"and type(tmCtx.isActive)=="function"and tmCtx.isActive()then return true
+end local gTbl=rawget(_G,"g")if type(gTbl)=="table"and gTbl.isTM==true then return true end return rawget(_G,"IS_IN_TM")==true
+end local function _getSmallIconReader(readerOverride)if readerOverride~=nil then return readerOverride
+end local gTbl=rawget(_G,"g")local dbMgr=type(gTbl)=="table"and(gTbl.databaseManager or gTbl.databaseManager_TM)or nil
+return type(dbMgr)=="table"and dbMgr.smallIconReader or nil end local function _hasSmallIconId(reader,tid,fallbackSmallPic)
+if type(reader)~="table"or tid==nil or tonumber(tid)==0 then return false end if type(reader.getAllIds)=="function"then
+local idSet=reader._smallIconIdSet if idSet==nil then local ok,allIds=pcall(reader.getAllIds,reader)if ok and type(allIds)=="table"then
+idSet={}for i=1,#allIds do local v=allIds[i]idSet[v]=true local nv=tonumber(v)if nv~=nil then idSet[nv]=true
+end end reader._smallIconIdSet=idSet end end if type(idSet)=="table"then local nTid=tonumber(tid)return idSet[tid]==true or(nTid~=nil and idSet[nTid]==true)
+end end if _isTMActive()and type(fallbackSmallPic)=="string"and fallbackSmallPic~=""and type(reader.checkHasId)=="function"then
+return false end if type(reader.checkHasId)=="function"then local ok,has=pcall(reader.checkHasId,reader,tid)
+return ok and has==true end return nil end
+function resolveSmallIconPath(itemId,fallbackSmallPic,readerOverride)local gTbl=rawget(_G,"g")local gameImage=type(gTbl)=="table"and type(gTbl.resPathConst)=="table"and gTbl.resPathConst.GameImage or""
+local reader=_getSmallIconReader(readerOverride)local hasId=_hasSmallIconId(reader,itemId,fallbackSmallPic)
+if(hasId==true or(hasId==nil and type(reader)=="table"and type(reader.getRowById)=="function"))and itemId~=nil and tonumber(itemId)~=0 then
+local ok,smallIcon=pcall(reader.getRowById,reader,itemId)if ok and type(smallIcon)=="table"and type(smallIcon.path)=="string"and smallIcon.path~=""then
+return string.format("%s%s.png",gameImage,smallIcon.path)end end if type(fallbackSmallPic)=="string"and fallbackSmallPic~=""then
+return fallbackSmallPic end if itemId~=nil and tonumber(itemId)~=0 then local ok,item=pcall(function()
+local tItem=(TemplateItem or require("game.struct.item.TemplateItem")):new()tItem:initData(itemId,1)
+return tItem end)if ok and type(item)=="table"and type(item.small_pic)=="string"and item.small_pic~=""then
+return item.small_pic end end return nil end
+function setItemInfo(self,itemInfo,type)self.itemInfo=itemInfo self.iconQuality:loadTexture(ColorMap[self.itemInfo.dbItem.quality])
+self:updateNums(self.itemInfo.num)if type==nil then type=self._iconSize else self._iconSize=type end if type==g.itemIconSizeTypeConst.SMALL_ICON then
+local path=resolveSmallIconPath(self.itemInfo.templateId,self.itemInfo.small_pic)if path then self.icon:loadTexture(path)
+end else self.icon:loadTexture(self.itemInfo.small_pic)end if self.itemInfo.dbItem.discount_show then
+self.discount_icon:loadTexture(DISCOUNT_ICON)self.discount_icon:setSize(CCSize(self._iconSize-2,self._iconSize-2))
+self.discount_icon:setPosition(ccp(self._iconSize/2,self._iconSize/2))end self:setSize(CCSize(self._iconSize,self._iconSize))
+self.iconQuality:setSize(CCSize(self._iconSize,self._iconSize))self.icon:setSize(CCSize(self._iconSize-2,self._iconSize-2))
+self.icon:setPosition(ccp(self._iconSize/2,self._iconSize/2))self.iconQuality:setPosition(ccp(self._iconSize/2,self._iconSize/2))
+self.lblIconNum:setPosition(ccp(self._iconSize-5,5))end
+function showNewTip(self)if self.itemInfo.isNew then self:addNewTip()end end
+function addNewTip(self)if self.tip==nil then self.tip=self:newTip()self:addNode(self.tip)self.tip:setPosition(ccp(-5,self:getSize().height-self.tip:getContentSize().height+5))
+else self:clearNewTip()self:addNewTip()end end
+function newTip(self)local tmpa=CCArmature:create("newziUI")local anima=tmpa:getAnimation()anima:play("newziUI")
+tmpa:setAnchorPoint(ccp(0,0))return tmpa end
+function clearNewTip(self)self.tip:removeFromParentAndCleanup(true)self.tip=nil end
+function setBgVisible(self,bool)if bool==nil then bool=false end self.iconQuality:setVisible(bool)end
+function getItemInfo(self)return self.itemInfo end
+function changeLabelNumColorAndStroke(self,color,stroke)self.lblIconNum:setColor(color)g.util.addLabelStroke(self.lblIconNum,stroke)
+end function updateNums(self,num)if num>1 then self.lblIconNum:setText(num)self.lblIconNum:setVisible(true)
+else self.lblIconNum:setVisible(false)end end
+function setNumFontSize(self,size)self.lblIconNum:setFontSize(size)end
+function setOpacity(self,value)self.iconQuality:setOpacity(value)self.icon:setOpacity(value)end
+function getColor(self)return ccc3(g.qualityColourConst.getColourByQualityId(self.itemInfo.dbItem.quality))
+end function getIconQuality(self)return self.iconQuality end
+function dispose(self)end
+end end,true)
 _R("game/struct/itemIcon/BaseItemWithNameIcon",function(...) module(...,seeall("game.struct.itemIcon.BaseItemIcon"),_PS)_M=getfenv(1)
 function _initNameLabel(a)
 a.lbName=Label:create()

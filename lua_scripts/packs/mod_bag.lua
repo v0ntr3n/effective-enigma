@@ -1472,247 +1472,85 @@ end
 end
 return b
 end end)
-_R("game/modules/bag/bagItem/BagItemCell",function(...) module(...,_SU"BaseListViewCell",_PS)
-BagItemProxy=_RM"bag.bagItem.BagItemProxy"
-LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"
-bagData=g.mainData.bagData
-_data=nil
-function ctor(a)
-super.ctor(a)
-a.proxy=BagItemProxy:ins()
-a.panel=g.baseJsonUI:new("UI_Bag_ItemCell")
-a.bt=a.panel:getUIByName("Button_use")
-a.lb_name=a.panel:getUIByName("Label_name")
-a.lb_info=a.panel:getUIByName("Label_describe")
-a.img_icon=a.panel:getUIByName("Image_icon")
-a.lb_time=a.panel:getUIByName("Label_time")
-a.lb_time_num=a.panel:getUIByName("Label_time_num")
-a.time_LblAdapter=LessTimeLabelAdapter:new()
-a.time_LblAdapter:regInfo(a.lb_time_num,a._lessTimerChangeFunc1,a,a._lessTimerComplete1,a)
-a.bt:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
-g.util.addLabelStroke(a.lb_name,ccc3(0,0,0))
-g.util.addLabelStroke(a.lb_time,ccc3(0,0,0))
-g.util.addLabelStroke(a.lb_time_num,ccc3(0,0,0))
-a:addChild(a.panel)
-a:setSize(a.panel:getSize())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-a.panel:addEvent(a:createTabEvent())
-a.bt:setTitleOffsetY(1)
-end
-_B(_M,"createTabEvent",2648,"createTabSound",1980)
-function selected(a)
-if a._data.dbItem.link_target_id then
-g.linkTargetManager:linkById(a._data.dbItem.link_target_id,a._data.dbItem.link_target_data)
-sendNotification(g.noteConst.BAG_CLOSE)
-return
-end
-if a._data.tempItemType==g.itemConsts.ITEM_TYPE_DIRECT then
-if a:checkBagIsFullByTable(a._data.dbItem.use_bag_ids)then return end
-if a._data.dbItem.level and a._data.dbItem.user_level_max then
-if g.mainData.userdata.level<a._data.dbItem.level or g.mainData.userdata.level>=a._data.dbItem.user_level_max then
-if a._data.dbItem.use_max_type==g.bagConsts.USEMAXTYPE.EXP then
-g.alertSuspend:showAlert(string.format(lang("translate_3146"),a._data.dbItem.level,(a._data.dbItem.user_level_max-1)))return
-end
-end
-end
-if a._data.dbItem.level then
-if g.mainData.userdata.level<a._data.dbItem.level then g.alertSuspend:showAlert(string.format(lang("zyl_bag_11"),a._data.dbItem.level))return end
-end
-if a._data.dbItem.user_level_max then
-if g.mainData.userdata.level>=a._data.dbItem.user_level_max then g.alertSuspend:showAlert(string.format(lang("translate_3147"),a._data.dbItem.user_level_max))return end
-end
-local b=a._data.dbItem.daily_limit
-if b and(bagData.daily_use[a._data.templateId]or 0)>=b then
-g.alertSuspend:showAlert(string.format(lang("translate_2204"),b))
-return
-end
-if a:checkIsDelay(a._data)then return end
-if a.proxy:checkIsExpire(a._data)then
-g.alertSuspend:showAlert(lang("translate_2713"))
-return
-end
-if#a._data.dbItem.choose<1 then
-if a._data.num>1 and(not a._data.dbItem.limit_use)then
-g.moduleManager.open(g.panelNameConst.baseItemBatchUsePanel,{
-data=a._data,
-cb=function(b)
-local c=function()g.moduleManager.close(g.panelNameConst.baseItemBatchUsePanel)end
-a.proxy:useGoods(a._data.id,b,{},true,c,a._data.dbItem.new_year_id)
-end,
-calcuUseMax=function()
-return a.proxy:calcuUseMax(a._data.dbItem)
-end
-})
-else
-local c=a._data.dbItem.daily_limit
-local d=nil
-local e=bagData.daily_use
-local f=a._data.templateId
-if c then
-d=function()
-e[f]=(e[f]or 0)+1
-end
-end
-a.proxy:useGoods(a._data.id,1,{},nil,d,a._data.dbItem.new_year_id)
-end
-else
-g.moduleManager.open(g.panelNameConst.bagItemChoosePanel,{data=a._data.dbItem.choose,id=a._data.id,num=a._data.num,select_max_num=a._data.dbItem.select_max_num})
-end
-elseif a._data.tempItemType==g.itemConsts.ITEM_TYPE_RANDGIFT then
-if a:checkIsDelay(a._data)then return end
-if a:checkBagIsFullByTable(a._data.dbItem.use_bag_ids)==false and a:randGiftUseLevel(a._data.dbItem.use_level_min,a._data.dbItem.use_level_max)and a:checkRequireIds(a._data.dbItem.require_ids)then
-if a._data.num>1 then
-g.moduleManager.open(g.panelNameConst.baseItemBatchUsePanel,{data=a._data,use_max=100,cb=function(b)
-local c=function()g.moduleManager.close(g.panelNameConst.baseItemBatchUsePanel)end
-a.proxy:useGoods(a._data.id,b,{},true,c)
-end})
-else
-a.proxy:useGoods(a._data.id,1,{})
-end
-end
-elseif a._data.tempItemType==g.itemConsts.ITEM_TYPE_NORMAL then
-if a._data.dbItem.type==g.itemConsts.NORMAL_ENVELOPE then
-g.moduleManager.open(g.panelNameConst.envelopeSendPanel,a._data)
-else
-g.linkTargetManager:linkById(a._data.dbItem.link_target_id,a._data.dbItem.link_target_data)
-end
-elseif a._data.tempItemType==g.itemConsts.ITEM_TYPE_GODARM_GEM then
-if not g.mainData.userdata.godArm_close then
-g.moduleManager.open(g.panelNameConst.godArmGoldStoneComposePanel,{a._data.dbItem["id"]})
-end
-elseif a._data.tempItemType==g.itemConsts.ITEM_TYPE_PILL then
-end
-end
-function checkIsDelay(a,b)
-local c=false
-if b.dbItem["delay_day"]and b.dbItem["delay_day"]>0 then
-local d=g.timeManager:getServerTime()
-if(math.floor((d+3600*8)/(60*60*24))-math.floor((b.time+3600*8)/(60*60*24)))>=b.dbItem["delay_day"]then
-c=false
-else
-c=true
-g.alertSuspend:showAlert(string.format(lang("translate_975"),a:getDelayStr(b.time,b.dbItem["delay_day"])))
-end
-end
-return c
-end
-function getDelayStr(a,b,c)
-local d=(math.floor((b+3600*8)/(60*60*24))+c)*60*60*24
-return string.format("%s",os.date(lang("translate_976"),d))
-end
-function randGiftUseLevel(a,b,c)
-local d=g.mainData.userdata.level
-if d<b then
-g.alertSuspend:showAlert(string.format(lang("zyl_bag_11"),b))
-return false
-elseif d>c then
-g.alertSuspend:showAlert(string.format(lang("zyl_bag_12"),c))
-return false
-else
-return true
-end
-end
-function checkBagIsFullByTable(a,b)
-if#b then
-return g.mainData.bagData:bagIsFullByBagTb(b)
-else
-return false
-end
-end
-function checkRequireIds(a,b)
-if#b<=0 then
-return true
-end
-for c,d in ipairs(b)do
-local e=d[1]
-local f=d[2]
-local h=g.mainData.bagData:getNumByTempId(e)
-if h>=f then
-return true
-else
-local i=g.itemFactory:getRecord(e).name
-g.alertSuspend:showAlert(string.format(lang("zyl_bag_13"),i,f))
-return false
-end
-end
-end
-function setData(a,b,c)
-super.setData(a,b,c)
-a._data=b
-a.lb_name:setText(b.dbItem.name)
-a.lb_info:setText(b.dbItem.function_des)
-a.lb_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(b.dbItem.quality)))
-if a._data.dbItem.link_target_id or a._data.tempItemType==g.itemConsts.ITEM_TYPE_DIRECT or a._data.tempItemType==g.itemConsts.ITEM_TYPE_RANDGIFT or a._data.tempItemType==g.itemConsts.ITEM_TYPE_GODARM_GEM then
-a.bt:setVisible(true)
-else
-a.bt:setVisible(false)
-end
-if a._data.tempItemType==g.itemConsts.ITEM_TYPE_NORMAL then
-if a._data.dbItem.type==g.itemConsts.NORMAL_ENVELOPE then
-a.bt:setVisible(true)
-end
-end
-if a._data.dbItem.use_icon_text==nil then
-a.bt:setTitleText(lang("zyl_bag_14"))
-else
-a.bt:setTitleText(a._data.dbItem.use_icon_text)
-end
-a:addItemIcon(b)
-if b["text"]["expire_time"]then
-a.lb_time:setVisible(true)
-a.lb_time_num:setVisible(true)
-local d=b["text"]["expire_time"]-g.timeManager:getServerTime()
-if d>0 then
-a.time_LblAdapter:setLessTime(d)
-else
-a.lb_time_num:setText(lang("translate_2714"))
-end
-else
-a.lb_time:setVisible(false)
-a.lb_time_num:setVisible(false)
-end
-if b.time and b.dbItem.time then
-a.lb_time:setVisible(true)
-a.lb_time_num:setVisible(true)
-local e=b.time+b.dbItem.time-g.timeManager:getServerTime()
-if e>0 then
-a.time_LblAdapter:setLessTime(e)
-else
-a.lb_time_num:setText(lang("translate_2714"))
-end
-else
-a.lb_time:setVisible(false)
-a.lb_time_num:setVisible(false)
-end
-end
-function addItemIcon(a,b)
-if a.itemIcon==nil then
-a.itemIcon=g.priceIconFactory:createIconById(g.priceTypeConst.ITEM,b.templateId,1,g.priceTypeConst.TYPE_5,false,g.priceTypeConst.TIPS_TYPE_CLICK,false,true,false,g.soundConst.SOUND_CHAT_SEND_BTN)
-a.itemIcon:setItemInfo(b,g.itemIconSizeTypeConst.ITEM_ICON_TYPE_100)
-a.itemIcon:showNewTip()
-a.img_icon:addChild(a.itemIcon)
-else
-a.itemIcon:removeFromParentAndCleanup(true)
-a.itemIcon=nil
-a:addItemIcon(b)
-end
-end
-_B(_M,"setSelected",2,"cancelSelected",2)
-function _lessTimerChangeFunc1(a,b)
-if b>0 then
-return string.format("%s",g.timeUtil:getDayTimeStringBySecond(b))
-else
-return lang("translate_2714")
-end
-end
-_B(_M,"_lessTimerComplete1",2131)
-function dispose(a)
-if a.time_LblAdapter then
-a.time_LblAdapter:dispose()
-a.time_LblAdapter=nil
-end
-super.dispose(a)
-end end)
+_R("game/modules/bag/bagItem/BagItemCell",function()return function(...)
+module(...,seeall("ui.BaseListViewCell"),package.seeall)BagItemProxy=require("game.modules.bag.bagItem.BagItemProxy")
+LessTimeLabelAdapter=require("ui.LessTimeLabelAdapter")bagData=g.mainData.bagData _data=nil
+function ctor(self)super.ctor(self)self.proxy=BagItemProxy:ins()self.panel=g.baseJsonUI:new("UI_Bag_ItemCell")
+self.bt=self.panel:getUIByName("Button_use")self.lb_name=self.panel:getUIByName("Label_name")self.lb_info=self.panel:getUIByName("Label_describe")
+self.img_icon=self.panel:getUIByName("Image_icon")self.lb_time=self.panel:getUIByName("Label_time")self.lb_time_num=self.panel:getUIByName("Label_time_num")
+self.time_LblAdapter=LessTimeLabelAdapter:new()self.time_LblAdapter:regInfo(self.lb_time_num,self._lessTimerChangeFunc1,self,self._lessTimerComplete1,self)
+self.bt:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)g.util.addLabelStroke(self.lb_name,ccc3(0,0,0))g.util.addLabelStroke(self.lb_time,ccc3(0,0,0))
+g.util.addLabelStroke(self.lb_time_num,ccc3(0,0,0))self:addChild(self.panel)self:setSize(self.panel:getSize())
+self.panel:addTouchBeginSoundMap(self:createTabSound())self.panel:addEvent(self:createTabEvent())self.bt:setTitleOffsetY(1)
+end function createTabEvent(self)local tab={}tab["Button_use"]=function()self:selected()end return tab
+end function createTabSound(self)local tab={}tab["Button_use"]=g.soundConst.SOUND_UI_NORMAL_CLICK return tab
+end function selected(self)if self._data.dbItem.link_target_id then g.linkTargetManager:linkById(self._data.dbItem.link_target_id,self._data.dbItem.link_target_data)
+sendNotification(g.noteConst.BAG_CLOSE)return end if self._data.tempItemType==g.itemConsts.ITEM_TYPE_DIRECT then
+if self:checkBagIsFullByTable(self._data.dbItem.use_bag_ids)then return end if self._data.dbItem.level and self._data.dbItem.user_level_max then
+if g.mainData.userdata.level<self._data.dbItem.level or g.mainData.userdata.level>=self._data.dbItem.user_level_max then
+if self._data.dbItem.use_max_type==g.bagConsts.USEMAXTYPE.EXP then g.alertSuspend:showAlert(string.format(lang("translate_3146"),self._data.dbItem.level,(self._data.dbItem.user_level_max-1)))return
+end end end if self._data.dbItem.level then if g.mainData.userdata.level<self._data.dbItem.level then g.alertSuspend:showAlert(string.format(lang("zyl_bag_11"),self._data.dbItem.level))return end
+end if self._data.dbItem.user_level_max then if g.mainData.userdata.level>=self._data.dbItem.user_level_max then g.alertSuspend:showAlert(string.format(lang("translate_3147"),self._data.dbItem.user_level_max))return end
+end local daily_limit=self._data.dbItem.daily_limit if daily_limit and(bagData.daily_use[self._data.templateId]or 0)>=daily_limit then
+g.alertSuspend:showAlert(string.format(lang("translate_2204"),daily_limit))return end if self:checkIsDelay(self._data)then return end
+if self.proxy:checkIsExpire(self._data)then g.alertSuspend:showAlert(lang("translate_2713"))return end if#self._data.dbItem.choose<1 then
+if self._data.num>1 and(not self._data.dbItem.limit_use)then g.moduleManager.open(g.panelNameConst.baseItemBatchUsePanel,{
+data=self._data,cb=function(currentNum)local callback=function()g.moduleManager.close(g.panelNameConst.baseItemBatchUsePanel)end
+self.proxy:useGoods(self._data.id,currentNum,{},true,callback,self._data.dbItem.new_year_id)end,
+calcuUseMax=function()return self.proxy:calcuUseMax(self._data.dbItem)end})else local daily_limit=self._data.dbItem.daily_limit
+local callback=nil local daily_use=bagData.daily_use local tid=self._data.templateId if daily_limit then
+callback=function()daily_use[tid]=(daily_use[tid]or 0)+1 end end self.proxy:useGoods(self._data.id,1,{},nil,callback,self._data.dbItem.new_year_id)
+end else g.moduleManager.open(g.panelNameConst.bagItemChoosePanel,{data=self._data.dbItem.choose,id=self._data.id,num=self._data.num,select_max_num=self._data.dbItem.select_max_num})
+end elseif self._data.tempItemType==g.itemConsts.ITEM_TYPE_RANDGIFT then if self:checkIsDelay(self._data)then return end
+if self:checkBagIsFullByTable(self._data.dbItem.use_bag_ids)==false and self:randGiftUseLevel(self._data.dbItem.use_level_min,self._data.dbItem.use_level_max)and self:checkRequireIds(self._data.dbItem.require_ids)then
+if self._data.num>1 then g.moduleManager.open(g.panelNameConst.baseItemBatchUsePanel,{data=self._data,use_max=100,cb=function(currentNum)
+local callback=function()g.moduleManager.close(g.panelNameConst.baseItemBatchUsePanel)end self.proxy:useGoods(self._data.id,currentNum,{},true,callback)
+end})else self.proxy:useGoods(self._data.id,1,{})end end elseif self._data.tempItemType==g.itemConsts.ITEM_TYPE_NORMAL then
+if self._data.dbItem.type==g.itemConsts.NORMAL_ENVELOPE then g.moduleManager.open(g.panelNameConst.envelopeSendPanel,self._data)
+else g.linkTargetManager:linkById(self._data.dbItem.link_target_id,self._data.dbItem.link_target_data)end
+elseif self._data.tempItemType==g.itemConsts.ITEM_TYPE_GODARM_GEM then if not g.mainData.userdata.godArm_close then
+g.moduleManager.open(g.panelNameConst.godArmGoldStoneComposePanel,{self._data.dbItem["id"]})end elseif self._data.tempItemType==g.itemConsts.ITEM_TYPE_PILL then
+end end function checkIsDelay(self,data)local delay=false if data.dbItem["delay_day"]and data.dbItem["delay_day"]>0 then
+local time=g.timeManager:getServerTime()if(math.floor((time+3600*8)/(60*60*24))-math.floor((data.time+3600*8)/(60*60*24)))>=data.dbItem["delay_day"]then
+delay=false else delay=true g.alertSuspend:showAlert(string.format(lang("translate_975"),self:getDelayStr(data.time,data.dbItem["delay_day"])))
+end end return delay end function getDelayStr(self,create_time,delay_day)local time=(math.floor((create_time+3600*8)/(60*60*24))+delay_day)*60*60*24
+return string.format("%s",os.date(lang("translate_976"),time))end
+function randGiftUseLevel(self,minLevel,maxLevel)local level=g.mainData.userdata.level if level<minLevel then
+g.alertSuspend:showAlert(string.format(lang("zyl_bag_11"),minLevel))return false elseif level>maxLevel then
+g.alertSuspend:showAlert(string.format(lang("zyl_bag_12"),maxLevel))return false else return true end end
+function checkBagIsFullByTable(self,tb)if#tb then return g.mainData.bagData:bagIsFullByBagTb(tb)else
+return false end end function checkRequireIds(self,tb)if#tb<=0 then return true end for _,value in ipairs(tb)do
+local require_id=value[1]local require_num=value[2]local bag_has=g.mainData.bagData:getNumByTempId(require_id)
+if bag_has>=require_num then return true else local name=g.itemFactory:getRecord(require_id).name g.alertSuspend:showAlert(string.format(lang("zyl_bag_13"),name,require_num))
+return false end end end function setData(self,data,index)super.setData(self,data,index)self._data=data
+self.lb_name:setScale(1.0)self.lb_name:setText(data.dbItem.name or"")if self.lb_name.getContentSize then
+local nw=self.lb_name:getContentSize().width if nw>270 then self.lb_name:setScale(270/nw)end end local desc=tostring(data.dbItem.function_des or"")
+if#desc>88 then local cut=85 while cut>1 and(string.byte(desc,cut+1)or 0)>=128 and(string.byte(desc,cut+1)or 0)<192 do
+cut=cut-1 end desc=string.sub(desc,1,cut).."..."end self.lb_info:setScale(1.0)self.lb_info:setText(desc)
+if self.lb_info.getContentSize then local isz=self.lb_info:getContentSize()local sx=(isz.width>195)and(195/isz.width)or 1.0
+local sy=(isz.height>72)and(72/isz.height)or 1.0 local s=math.min(sx,sy)if s<1.0 then self.lb_info:setScale(s)
+end end self.lb_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(data.dbItem.quality)))if self._data.dbItem.link_target_id or self._data.tempItemType==g.itemConsts.ITEM_TYPE_DIRECT or self._data.tempItemType==g.itemConsts.ITEM_TYPE_RANDGIFT or self._data.tempItemType==g.itemConsts.ITEM_TYPE_GODARM_GEM then
+self.bt:setVisible(true)else self.bt:setVisible(false)end if self._data.tempItemType==g.itemConsts.ITEM_TYPE_NORMAL then
+if self._data.dbItem.type==g.itemConsts.NORMAL_ENVELOPE then self.bt:setVisible(true)end end if self._data.dbItem.use_icon_text==nil then
+self.bt:setTitleText(lang("zyl_bag_14"))else self.bt:setTitleText(self._data.dbItem.use_icon_text)end
+self:addItemIcon(data)if data["text"]["expire_time"]then self.lb_time:setVisible(true)self.lb_time_num:setVisible(true)
+local over_time=data["text"]["expire_time"]-g.timeManager:getServerTime()if over_time>0 then self.time_LblAdapter:setLessTime(over_time)
+else self.lb_time_num:setText(lang("translate_2714"))end else self.lb_time:setVisible(false)self.lb_time_num:setVisible(false)
+end if data.time and data.dbItem.time then self.lb_time:setVisible(true)self.lb_time_num:setVisible(true)
+local over_time=data.time+data.dbItem.time-g.timeManager:getServerTime()if over_time>0 then self.time_LblAdapter:setLessTime(over_time)
+else self.lb_time_num:setText(lang("translate_2714"))end else self.lb_time:setVisible(false)self.lb_time_num:setVisible(false)
+end end function addItemIcon(self,itemInfo)if self.itemIcon==nil then self.itemIcon=g.priceIconFactory:createIconById(g.priceTypeConst.ITEM,itemInfo.templateId,1,g.priceTypeConst.TYPE_5,false,g.priceTypeConst.TIPS_TYPE_CLICK,false,true,false,g.soundConst.SOUND_CHAT_SEND_BTN)
+self.itemIcon:setItemInfo(itemInfo,g.itemIconSizeTypeConst.ITEM_ICON_TYPE_100)self.itemIcon:showNewTip()
+self.img_icon:addChild(self.itemIcon)else self.itemIcon:removeFromParentAndCleanup(true)self.itemIcon=nil
+self:addItemIcon(itemInfo)end end
+function setSelected(self)end
+function cancelSelected(self)end
+function _lessTimerChangeFunc1(self,sec)if sec>0 then return string.format("%s",g.timeUtil:getDayTimeStringBySecond(sec))
+else return lang("translate_2714")end end
+function _lessTimerComplete1(self)if self.time_LblAdapter then self.time_LblAdapter:dispose()self.time_LblAdapter=nil
+end end function dispose(self)if self.time_LblAdapter then self.time_LblAdapter:dispose()self.time_LblAdapter=nil
+end super.dispose(self)end
+end end,true)
 _R("game/modules/bag/bagItem/BagItemFragmentCell",function(...) module(...,_SM"bag.BaseBagFragmentCell",_PS)
 BagItemProxy=_RM"bag.bagItem.BagItemProxy"
 _proxyField="BagItemProxy"

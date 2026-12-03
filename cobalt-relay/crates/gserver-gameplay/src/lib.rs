@@ -13,6 +13,7 @@
 
 pub mod battle_copy;
 pub mod chat_gm;
+pub mod cross_guild;
 pub mod engine;
 pub mod festival_conf;
 pub mod mail;
@@ -1186,7 +1187,7 @@ mod tests {
             assert_ne!(s1, 2001);
         }
 
-        // Copy stronghold monsters (`5002`, `5003`) retain monster default `(1001, 2001)`
+        // Copy stronghold monsters resolve authentic `monster.db` skills (`101502/101501`, `101202/101201`, etc.)
         let team2_monsters = copy_atk
             .response
             .ret
@@ -1198,9 +1199,13 @@ mod tests {
             .and_then(DtoValue::as_map)
             .expect("arrTeam2[0].arrHero");
         for m_dto in team2_monsters.values() {
+            let htid = m_dto.get("htid").and_then(DtoValue::as_u32).unwrap();
+            let (exp_n, exp_r) = gserver_data::resolve_unit_or_monster_battle_skills(htid);
             let arr_skill = m_dto.get("arrSkill").and_then(DtoValue::as_array).unwrap();
-            assert_eq!(arr_skill[0].as_array().unwrap()[0].as_u32(), Some(1001));
-            assert_eq!(arr_skill[1].as_array().unwrap()[0].as_u32(), Some(2001));
+            assert_eq!(arr_skill[0].as_array().unwrap()[0].as_u32(), Some(exp_n));
+            assert_eq!(arr_skill[1].as_array().unwrap()[0].as_u32(), Some(exp_r));
+            assert_ne!(exp_n, 1001);
+            assert_ne!(exp_r, 2001);
         }
 
         // Verify Copy AMF3 replay report preserves `appraisal == 50`
@@ -1462,5 +1467,293 @@ mod tests {
             c1001.get("pass_strongh").and_then(DtoValue::as_i64),
             Some(1)
         );
+    }
+
+    #[test]
+    fn test_33_arena_and_tower_reject_negative_zero_buy_and_sweep_counts() {
+        let mut eng = make_engine_with_two_players();
+        let gold_before = eng.players[&1001].gold;
+        for (method, args) in [
+            ("arena.buyAtkNum", vec![DtoValue::from(-1)]),
+            ("arena.buyAtkNum", vec![DtoValue::from(0)]),
+            ("arena.sweep", vec![DtoValue::from(15), DtoValue::from(-1)]),
+            ("arena.sweep", vec![DtoValue::from(16), DtoValue::from(15), DtoValue::from(0)]),
+            ("arena.quickChallenge", vec![DtoValue::from(15), DtoValue::from(0)]),
+            ("dota.buyAtkNum", vec![DtoValue::from(-5)]),
+            ("dota.buyEliteAtkNum", vec![DtoValue::from(0)]),
+            ("purgatory.buyAtkNum", vec![DtoValue::from(-1)]),
+            ("babeltower.buyAtkNum", vec![DtoValue::from(-1)]),
+        ] {
+            let out = eng.dispatch(1001, &RpcRequest::new(method, args, 10), NOW);
+            assert_ne!(out.response.err, "ok", "{method} must reject non-positive count");
+        }
+        assert_eq!(eng.players[&1001].gold, gold_before);
+    }
+
+    #[test]
+    fn cb4_engine_buy_rpcs_and_copy_ids_reject_invalid_and_overflow_inputs() {
+        let mut eng = make_engine_with_two_players();
+        let gold_before = eng.players[&1001].gold;
+        for method in [
+            "awakeCopy.buyNum",
+            "rebel.buyRebelAtkNum",
+            "devilCopy.buyAttackTimes",
+            "soaringCopy.buyAttackTimes",
+        ] {
+            for bad_val in [
+                DtoValue::from(0i32),
+                DtoValue::from(-5i32),
+                DtoValue::from("abc"),
+                DtoValue::from(1i64 << 32),
+                DtoValue::from((1i64 << 32) + 1),
+            ] {
+                let out = eng.dispatch(1001, &RpcRequest::new(method, vec![bad_val], 11), NOW);
+                assert_eq!(out.response.err, "invalid_buy_num", "{method} failed to reject");
+            }
+        }
+        assert_eq!(eng.players[&1001].gold, gold_before);
+
+        // copy.attack / copy.pass must NOT truncate (2^32 + 1001) to 1001 via `as u32`
+        let truncated_chap = DtoValue::from((1i64 << 32) + 1001);
+        let truncated_stage = DtoValue::from((1i64 << 32) + 100101);
+        for (method, args) in [
+            ("copy.attack", vec![truncated_chap.clone(), DtoValue::from(100101i32)]),
+            ("copy.attack", vec![DtoValue::from(1001i32), truncated_stage.clone()]),
+            ("copy.pass", vec![truncated_chap, DtoValue::from(100101i32)]),
+            ("copy.pass", vec![DtoValue::from(1001i32), truncated_stage]),
+        ] {
+            let out = eng.dispatch(1001, &RpcRequest::new(method, args, 12), NOW);
+            assert_eq!(
+                out.response.err, "invalid_copy_stage",
+                "{method} must reject >u32::MAX IDs without truncation"
+            );
+        }
+    }
+
+    #[test]
+    fn new2_daily_task_records_actual_clamped_sweep_count() {
+        let mut eng = GameplayEngine::new(1234);
+        eng.register_player(PlayerState::new(2001, "DailySweeper", 1));
+        if let Some(p) = eng.players.get_mut(&2001) {
+            p.execution = 5_000;
+        }
+        assert_eq!(
+            eng.dispatch(2001, &RpcRequest::new("arena.enterArena", vec![], 1), NOW)
+                .response
+                .err,
+            "ok"
+        );
+        // arena.sweep([2, 100]) clamps to 5 actual sweeps; dailytask["3"]["num"] must be 5, NOT 100!
+        let sweep_out = eng.dispatch(
+            2001,
+            &RpcRequest::new(
+                "arena.sweep",
+                vec![DtoValue::from(2i32), DtoValue::from(100i32)],
+                2,
+            ),
+            NOW,
+        );
+        assert_eq!(sweep_out.response.err, "ok");
+        let rounds_len = sweep_out
+            .response
+            .ret
+            .get("rounds")
+            .and_then(DtoValue::as_array)
+            .map_or(0, |a| a.len());
+        assert_eq!(rounds_len, 5);
+        let dt_info = eng
+            .dispatch(2001, &RpcRequest::new("dailytask.getInfo", vec![], 3), NOW)
+            .response
+            .ret;
+        let dt3_num = dt_info
+            .get("dailytask")
+            .and_then(|d| d.get("3"))
+            .and_then(|t| t.get("num"))
+            .and_then(DtoValue::as_u32);
+        assert_eq!(dt3_num, Some(5));
+
+        // copy.sweep([1001, 100101, 200]) clamps to daily_cap; after resetAtkNum, dailytask["1"]["num"]
+        // starts at 1, +1 from copy.pass, +actual_copy_rounds (daily_cap < 200), NOT +200!
+        if let Some(p) = eng.players.get_mut(&2001) {
+            p.gold = 1_000;
+        }
+        assert_eq!(
+            eng.dispatch(
+                2001,
+                &RpcRequest::new("copy.pass", vec![DtoValue::from(1001), DtoValue::from(100101)], 4),
+                NOW
+            )
+            .response
+            .err,
+            "ok"
+        );
+        assert_eq!(
+            eng.dispatch(
+                2001,
+                &RpcRequest::new("copy.resetAtkNum", vec![DtoValue::from(1001), DtoValue::from(100101)], 5),
+                NOW
+            )
+            .response
+            .err,
+            "ok"
+        );
+        let copy_sweep = eng.dispatch(
+            2001,
+            &RpcRequest::new(
+                "copy.sweep",
+                vec![DtoValue::from(1001), DtoValue::from(100101), DtoValue::from(200)],
+                6,
+            ),
+            NOW,
+        );
+        assert_eq!(copy_sweep.response.err, "ok");
+        let actual_copy_rounds = copy_sweep
+            .response
+            .ret
+            .as_array()
+            .map_or(0, |a| a.len()) as u32;
+        assert!(actual_copy_rounds < 200);
+        let dt_info2 = eng
+            .dispatch(2001, &RpcRequest::new("dailytask.getInfo", vec![], 6), NOW)
+            .response
+            .ret;
+        let dt1_num = dt_info2
+            .get("dailytask")
+            .and_then(|d| d.get("1"))
+            .and_then(|t| t.get("num"))
+            .and_then(DtoValue::as_u32);
+        assert_eq!(dt1_num, Some(1 + 1 + actual_copy_rounds));
+    }
+
+    #[test]
+    fn new3_tm_and_elite_copy_reject_overflow_and_negative_ids() {
+        let mut eng = GameplayEngine::new(5678);
+        eng.register_player(PlayerState::new(2002, "IdOverflow", 1));
+        let bad_norm = DtoValue::from((1i64 << 32) + 1001);
+        let bad_norm_stage = DtoValue::from((1i64 << 32) + 100_101);
+        let bad_elite = DtoValue::from((1i64 << 32) + 2001);
+        let bad_elite_stage = DtoValue::from((1i64 << 32) + 200_101);
+        let neg = DtoValue::from(-1001i32);
+
+        for (method, args, expected_err) in [
+            ("copy.getCopy", vec![bad_norm.clone()], "invalid_copy_stage"),
+            ("timeMachineCopy.getCopy", vec![bad_norm.clone()], "invalid_copy_stage"),
+            ("timeMachineCopy.attack", vec![bad_norm.clone(), DtoValue::from(100_101)], "invalid_copy_stage"),
+            ("timeMachineCopy.attack", vec![DtoValue::from(1001), bad_norm_stage.clone()], "invalid_copy_stage"),
+            ("timeMachineCopy.attack", vec![bad_norm_stage.clone()], "invalid_copy_stage"),
+            ("timeMachineCopy.pass", vec![bad_norm.clone(), DtoValue::from(100_101)], "invalid_copy_stage"),
+            ("timeMachineCopy.pass", vec![DtoValue::from(1001), bad_norm_stage.clone()], "invalid_copy_stage"),
+            ("timeMachineCopy.pass", vec![neg.clone()], "invalid_copy_stage"),
+            ("copy.sweep", vec![bad_norm.clone(), DtoValue::from(100_101), DtoValue::from(1)], "invalid_copy_stage"),
+            ("timeMachineCopy.sweep", vec![bad_norm.clone(), DtoValue::from(100_101), DtoValue::from(1)], "invalid_copy_stage"),
+            ("ecopy.getCopy", vec![bad_elite.clone()], "invalid_elite_chapter"),
+            ("ecopy.attack", vec![bad_elite.clone(), DtoValue::from(200_101)], "invalid_elite_chapter"),
+            ("ecopy.attack", vec![DtoValue::from(2001), bad_elite_stage.clone()], "invalid_copy_stage"),
+            ("ecopy.pass", vec![bad_elite.clone(), DtoValue::from(200_101)], "invalid_elite_chapter"),
+            ("ecopy.pass", vec![DtoValue::from(2001), bad_elite_stage.clone()], "invalid_copy_stage"),
+            ("ecopy.sweep", vec![bad_elite, DtoValue::from(200_101), DtoValue::from(1)], "invalid_elite_chapter"),
+            ("ecopy.sweep", vec![DtoValue::from(2001), bad_elite_stage, DtoValue::from(1)], "invalid_copy_stage"),
+        ] {
+            let out = eng.dispatch(2002, &RpcRequest::new(method, args, 10), NOW);
+            assert_eq!(out.response.err, expected_err, "{method} failed");
+        }
+    }
+
+    #[test]
+    fn rem8_raffle_hot_and_red_reject_invalid_count_without_spending_gold() {
+        let mut eng = make_engine_with_two_players();
+        eng.players.get_mut(&1001).unwrap().gold = 50_000;
+
+        // Exhaust initial free Hot & Red single draws
+        assert_eq!(
+            eng.dispatch(
+                1001,
+                &RpcRequest::new(rpc::RAFFLE_HOT, vec![DtoValue::from(0i32)], 1),
+                NOW
+            )
+            .response
+            .err,
+            "ok"
+        );
+        assert_eq!(
+            eng.dispatch(
+                1001,
+                &RpcRequest::new(rpc::RAFFLE_RED, vec![DtoValue::from(0i32)], 2),
+                NOW
+            )
+            .response
+            .err,
+            "ok"
+        );
+
+        let gold_before = eng.players[&1001].gold;
+        let bad_counts = [
+            DtoValue::from(-5i32),
+            DtoValue::from(999_999i32),
+            DtoValue::from(0i32),
+            DtoValue::from("abc"),
+            DtoValue::from(1.5f64),
+            DtoValue::from((1i64 << 32) + 10),
+        ];
+
+        for method in [rpc::RAFFLE_HOT, rpc::RAFFLE_MULTI_HOT, rpc::RAFFLE_RED] {
+            for (idx, bad_cnt) in bad_counts.iter().enumerate() {
+                let out = eng.dispatch(
+                    1001,
+                    &RpcRequest::new(method, vec![DtoValue::from(0i32), bad_cnt.clone()], 100 + idx as u32),
+                    NOW,
+                );
+                assert_eq!(
+                    out.response.err, "invalid_raffle_num",
+                    "{method} positional bad_cnt={bad_cnt:?} must reject"
+                );
+                assert_eq!(eng.players[&1001].gold, gold_before);
+
+                let mut lua0_req = RpcRequest::new(method, vec![bad_cnt.clone()], 200 + idx as u32);
+                lua0_req.arg_zero = Some(DtoValue::from(0i32));
+                lua0_req.raw_args = None;
+                let out_lua0 = eng.dispatch(1001, &lua0_req, NOW);
+                assert_eq!(
+                    out_lua0.response.err, "invalid_raffle_num",
+                    "{method} lua0 bad_cnt={bad_cnt:?} must reject"
+                );
+                assert_eq!(eng.players[&1001].gold, gold_before);
+            }
+        }
+
+        // Null / omitted 2nd arg still defaults cleanly to 1 / 10
+        assert_eq!(
+            eng.dispatch(
+                1001,
+                &RpcRequest::new(rpc::RAFFLE_HOT, vec![DtoValue::from(0i32), DtoValue::Null], 300),
+                NOW
+            )
+            .response
+            .err,
+            "ok"
+        );
+        assert_eq!(eng.players[&1001].gold, gold_before - 300);
+        assert_eq!(
+            eng.dispatch(
+                1001,
+                &RpcRequest::new(rpc::RAFFLE_MULTI_HOT, vec![DtoValue::from(0i32), DtoValue::Null], 301),
+                NOW
+            )
+            .response
+            .err,
+            "ok"
+        );
+        assert_eq!(eng.players[&1001].gold, gold_before - 300 - 4_000);
+        assert_eq!(
+            eng.dispatch(
+                1001,
+                &RpcRequest::new(rpc::RAFFLE_RED, vec![DtoValue::from(0i32), DtoValue::Null], 302),
+                NOW
+            )
+            .response
+            .err,
+            "ok"
+        );
+        assert_eq!(eng.players[&1001].gold, gold_before - 300 - 4_000 - 500);
     }
 }

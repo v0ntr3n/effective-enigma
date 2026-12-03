@@ -1520,99 +1520,38 @@ a.Image_huobi_icon:loadTexture(a.data.goldTypeIconPath)
 a.Label_huobi_num:setText(a.data.price)
 end
 _B(_M,"dispose",224) end)
-_R("game/modules/activity/actSixyear/actSixYearShop/dto/ShopItemDto",function(...) module(...,seeall("lib.Class"),_PS)
-TemplateItem=_RS"item.TemplateItem"
-_B(_M,"ctor",950)
-function initData(a,b)
-a.item_id=b.item_id
-a.buy_num=b.buy_num
-a.itemDb=b.itemDb
-a.rewardFormat=a.itemDb.exchange_item[1]
-a.item_type=a.rewardFormat[1]
-a:initDbData(a)
-end
-function initDbData(a)
-if a.item_type==g.priceTypeConst.ITEM then
-a.itemData=TemplateItem:new(a.rewardFormat[2],a.rewardFormat[3])
-if a.itemData.tempItemType==g.itemConsts.ITEM_TYPE_FRAGMENT or a.itemData.tempItemType==g.itemConsts.ITEM_TYPE_TREASUREFRAGMENT or a.itemData.tempItemType==g.itemConsts.ITEM_TYPE_AWAKE_FRAGMENT or
-a.itemData.tempItemType==g.itemConsts.ITEM_TYPE_HERO_LEGEND_FRAGMENT then
-a.fragmentCount=a.itemData.dbItem.frag_count
-elseif a.itemData.tempItemType==g.itemConsts.ITEM_TYPE_HEROFRAGMENT then
-if a.itemData.dbItem.composit_hero_id==nil then Logger.showFatal(string.format("英雄碎片没有对应合成的英雄 碎片id %s",a.itemData.dbItem.id))end
-a.fragmentCount=g.databaseManager.heroReader:getRowById(a.itemData.dbItem.composit_hero_id).frag_count
-end
-elseif a.item_type==g.priceTypeConst.HERO then
-a.itemData=g.databaseManager.heroReader:getRowById(a.rewardFormat[2])
-a.itemData.num=a.rewardFormat[3]
-elseif a.item_type==g.priceTypeConst.FASHION then
-a.itemData=g.databaseManager.fashionReader:getRowById(a.rewardFormat[2])
-a.itemData.num=a.rewardFormat[3]
-else
-print("其他资源")
-end
-end
-function getCostItemMap(a)
-a.cost_item={}
-for b,c in ipairs(a.itemDb.need_item)do
-local d={}
-d["priceType"]=c[1]
-d["price"]=c[3]
-d["priceId"]=c[2]
-local e=g.databaseManager.smallIconReader:getRowById(c[2])
-d["goldTypeIconPath"]=string.format("%s%s.png",g.resPathConst.GameImage,e.path)
-table.insert(a.cost_item,d)
-end
-return a.cost_item
-end
-function checkMoney(a,b,c)
-local d=a:getCostItemMap()
-for e,f in ipairs(d)do
-if f["priceType"]and f["priceType"]==g.priceTypeConst.ITEM then
-local h=0
-if g.itemFactory:getItemTypeByTid(f["priceId"])==g.itemConsts.ITEM_TYPE_ARM then
-h=g.mainData.bagData:getArmNumByTempId(f["priceId"])
-elseif g.itemFactory:getItemTypeByTid(f["priceId"])==g.itemConsts.ITEM_TYPE_GOD_ANIMAL then
-h=g.mainData.bagData:getGodAnimalNumByTempId(f["priceId"])
-else
-h=g.mainData.bagData:getNumByTempId(f["priceId"])
-end
-if h<b*f["price"]then
-if not c then
-g.moduleManager.open(g.panelNameConst.bagGuidePanel,{type="item",data=f["priceId"]})
-end
-return false
-end
-elseif f["priceType"]and f["priceType"]==g.priceTypeConst.HERO then
-local i=g.mainData.herosData:getProgressHeroNum(f["priceId"])
-if i<b*f["price"]then
-if not c then
-g.moduleManager.open(g.panelNameConst.bagGuidePanel,{type="hero",data=f["priceId"]})
-end
-return false
-end
-end
-end
-return true
-end
-function getCanExchangeNum(a)return a.itemDb.exchange_num-a.buy_num end
-_B(_M,"updateStatus",1038)
-function sortLevel(a)
-local b=0
-if a:checkMoney(1,true)and(a:getCanExchangeNum()>0)then
-b=100
-elseif not a:checkMoney(1,true)and(a:getCanExchangeNum()>0)then
-b=90
-else
-b=0
-end
-return b
-end
-function isShowRedPoint(a)
-if a:checkMoney(1,true)and(a:getCanExchangeNum()>0)then
-return true
-end
-return false
-end end)
+_R("game/modules/activity/actSixyear/actSixYearShop/dto/ShopItemDto",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)TemplateItem=require("game.struct.item.TemplateItem")
+function ctor(self,...)super.ctor(self,...)end
+function initData(self,item_data)self.item_id=item_data.item_id self.buy_num=item_data.buy_num self.itemDb=item_data.itemDb
+self.rewardFormat=self.itemDb.exchange_item[1]self.item_type=self.rewardFormat[1]self:initDbData(self)end
+function initDbData(self)if self.item_type==g.priceTypeConst.ITEM then self.itemData=TemplateItem:new(self.rewardFormat[2],self.rewardFormat[3])
+if self.itemData.tempItemType==g.itemConsts.ITEM_TYPE_FRAGMENT or self.itemData.tempItemType==g.itemConsts.ITEM_TYPE_TREASUREFRAGMENT or self.itemData.tempItemType==g.itemConsts.ITEM_TYPE_AWAKE_FRAGMENT or
+self.itemData.tempItemType==g.itemConsts.ITEM_TYPE_HERO_LEGEND_FRAGMENT then self.fragmentCount=self.itemData.dbItem.frag_count
+elseif self.itemData.tempItemType==g.itemConsts.ITEM_TYPE_HEROFRAGMENT then if self.itemData.dbItem.composit_hero_id==nil then Logger.showFatal(string.format("英雄碎片没有对应合成的英雄 碎片id %s",self.itemData.dbItem.id))end
+self.fragmentCount=g.databaseManager.heroReader:getRowById(self.itemData.dbItem.composit_hero_id).frag_count
+end elseif self.item_type==g.priceTypeConst.HERO then self.itemData=g.databaseManager.heroReader:getRowById(self.rewardFormat[2])
+self.itemData.num=self.rewardFormat[3]elseif self.item_type==g.priceTypeConst.FASHION then self.itemData=g.databaseManager.fashionReader:getRowById(self.rewardFormat[2])
+self.itemData.num=self.rewardFormat[3]else print("其他资源")end end
+function getCostItemMap(self)self.cost_item={}for index,item in ipairs(self.itemDb.need_item)do local price_arr={}
+price_arr["priceType"]=item[1]price_arr["price"]=item[3]price_arr["priceId"]=item[2]local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(item[2])
+if(type(path)~="string"or path=="")and item[1]~=g.priceTypeConst.ITEM and g.priceIconFactory then path=g.priceIconFactory:getPriceIconPath(item[1])
+end price_arr["goldTypeIconPath"]=path or""table.insert(self.cost_item,price_arr)end return self.cost_item
+end function checkMoney(self,num,notTips)local cost_item=self:getCostItemMap()for k,item in ipairs(cost_item)do
+if item["priceType"]and item["priceType"]==g.priceTypeConst.ITEM then local itemNum=0 if g.itemFactory:getItemTypeByTid(item["priceId"])==g.itemConsts.ITEM_TYPE_ARM then
+itemNum=g.mainData.bagData:getArmNumByTempId(item["priceId"])elseif g.itemFactory:getItemTypeByTid(item["priceId"])==g.itemConsts.ITEM_TYPE_GOD_ANIMAL then
+itemNum=g.mainData.bagData:getGodAnimalNumByTempId(item["priceId"])else itemNum=g.mainData.bagData:getNumByTempId(item["priceId"])
+end if itemNum<num*item["price"]then if not notTips then g.moduleManager.open(g.panelNameConst.bagGuidePanel,{type="item",data=item["priceId"]})
+end return false end elseif item["priceType"]and item["priceType"]==g.priceTypeConst.HERO then local heroNum=g.mainData.herosData:getProgressHeroNum(item["priceId"])
+if heroNum<num*item["price"]then if not notTips then g.moduleManager.open(g.panelNameConst.bagGuidePanel,{type="hero",data=item["priceId"]})
+end return false end end end return true end
+function getCanExchangeNum(self)return self.itemDb.exchange_num-self.buy_num end
+function updateStatus(self,buyNum)self.buy_num=self.buy_num+buyNum end
+function sortLevel(self)local level=0 if self:checkMoney(1,true)and(self:getCanExchangeNum()>0)then level=100
+elseif not self:checkMoney(1,true)and(self:getCanExchangeNum()>0)then level=90 else level=0 end return level
+end function isShowRedPoint(self)if self:checkMoney(1,true)and(self:getCanExchangeNum()>0)then return true
+end return false end
+end end,true)
 _R("game/modules/activity/actSixyear/actSixYearShop/shopCell/ShopItemUI",function(...) module(...,_SU"BaseListViewCell",_PS)
 ShopItemIcon=_RS"itemIcon.ShopItemIcon"
 function ctor(a)

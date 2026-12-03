@@ -528,128 +528,39 @@ a.beforeName:setColor(ccc3(g.qualityColourConst.getColourByQualityId(b.dbItem.qu
 a.afterName:setColor(ccc3(g.qualityColourConst.getColourByQualityId(d.quality)))
 end
 _B(_M,"dispose",224) end)
-_R("game/modules/swap/component/SwapMultiListPanel",function(...) module(...,_SU"BasePanel",_PS)
-SwapProxy=_RM("swap.SwapProxy"):ins()
-ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-SwapMultiListItem=_RM"swap.component.SwapMultiListItem"
-function ctor(a,b,c)
-super.ctor(a,b)
-a.parent=c.parent
-a:initPanel()
-end
-function initPanel(a)
-a:setBlackBg()
-a.panel=g.baseJsonUI:new("UI_replace_preview")
-a:addWidget(a.panel)
-a:initComp()
-a:setDataToUI()
-end
-function initComp(a)
-a.costLab=a.panel:getUIByName("Label_goldNum")
-local b=a.panel:getUIByName("Button_confirm")
-local c=a.panel:getUIByName("ListView_show")
-c:setDirection(1)
-c:setTouchEnabled(true)
-c:setBounceEnabled(true)
-a.showLVA=ListViewWithBaseCellAdapter:new()
-a.showLVA:regUI(c,SwapMultiListItem,55,10,1,770,0)
-a.panel:addEvent(a:createTabEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-end
-function setDataToUI(a)
-local b=SwapProxy:getAddInfo()
-local c={}
-local d=SwapProxy:getSwapCost(a.parent._type)
-local e=SwapProxy:getTreasureMaxSwapCost()
-local f=SwapProxy:getSelctId()
-local h={0,0,0}
-for i,j in ipairs(b)do
-local k=j.dbItem.id
-if not c[k]then
-c[k]={}
-end
-local l=j.progress_level
-if c[k][l]then
-c[k][l].num=c[k][l].num+1
-else
-c[k][l]={dbItem=j.dbItem,num=1}
-end
-if k~=f then
-local m=SwapProxy:getTreasureCostTimes(j)
-for n,o in ipairs(d)do
-h[1]=o[1]
-local p=o[2]*m
-p=math.min(p,e)
-h[3]=h[3]+p
-end
-end
-end
-local q=g.mainData.userdata.currentConfig["swap_limit_cost"]
-if h[3]>=q then
-h[3]=q
-end
-a.cost=h
-a.costLab:setText(h[3])
-local r={}
-for s,t in pairs(c)do
-for u,v in pairs(t)do
-v.progress_level=u
-table.insert(r,v)
-end
-end
-local w=function(a,b)
-if a.dbItem.id<a.dbItem.id then
-return true
-elseif a.dbItem.id>a.dbItem.id then
-return false
-else
-if a.progress_level<b.progress_level then
-return true
-else
-return false
-end
-end
-end
-table.sort(r,w)
-a.showLVA:resetData(r)
-end
-function createTabEvent(a)
-local b={}
-b["Button_exit"]=
-function()
-a:close()
-end
-b["Button_confirm"]=
-function()
-if a.cost[1]~=0 then
-if g.costManager:isCostEnoughByList({a.cost})then
-local b=SwapProxy:sendSwap(a.parent._type,a.cost)
-if b then
-a:close()
-local c=SwapProxy:getAddInfo()[1]
-local d=SwapProxy:getSelctId()
-a.parent._lst_add_info=c
-a.parent._real_scan_info=a.parent:getRealScanInfo(c,d)
-a.parent._is_update_data=nil
-a.parent._lst_send_success=nil
-end
-else
-g.alertSuspend:showAlert(lang("world_team_23"))
-end
-else
-g.alertSuspend:showAlert(lang("translate_1628"))
-end
-end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Button_exit"]=g.soundConst.SOUND_UI_NORMAL_BACK
-b["Button_confirm"]=g.soundConst.SOUND_UI_NORMAL_BACK
-return b
-end
-function getName(a)return g.panelNameConst.swapMultiListPanel end
-_B(_M,"clear",2255) end)
+_R("game/modules/swap/component/SwapMultiListPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)SwapProxy=require("game.modules.swap.SwapProxy"):ins()
+ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")SwapMultiListItem=require("game.modules.swap.component.SwapMultiListItem")
+function ctor(self,options,data)super.ctor(self,options)self.parent=data.parent self:initPanel()end
+function initPanel(self)self:setBlackBg()self.panel=g.baseJsonUI:new("UI_replace_preview")self:addWidget(self.panel)
+self:initComp()self:setDataToUI()end
+function initComp(self)self.costLab=self.panel:getUIByName("Label_goldNum")local confirmBtn=self.panel:getUIByName("Button_confirm")
+local showLV=self.panel:getUIByName("ListView_show")showLV:setDirection(1)showLV:setTouchEnabled(true)
+showLV:setBounceEnabled(true)self.showLVA=ListViewWithBaseCellAdapter:new()self.showLVA:regUI(showLV,SwapMultiListItem,55,10,1,770,0)
+self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())end
+function setDataToUI(self)local add_info=SwapProxy:getAddInfo()local showData={}local baseCost=SwapProxy:getSwapCost(self.parent._type)
+local max_num=SwapProxy:getTreasureMaxSwapCost()local toId=SwapProxy:getSelctId()local totalCost={0,0,0}
+for k,item in ipairs(add_info)do local tid=item.dbItem.id if not showData[tid]then showData[tid]={}end
+local progress_level=item.progress_level if showData[tid][progress_level]then showData[tid][progress_level].num=showData[tid][progress_level].num+1
+else showData[tid][progress_level]={dbItem=item.dbItem,num=1}end if tid~=toId then local times=SwapProxy:getTreasureCostTimes(item)
+for _,data in ipairs(baseCost)do totalCost[1]=data[1]local num=data[2]*times num=math.min(num,max_num)
+totalCost[3]=totalCost[3]+num end end end local costLimit=g.mainData.userdata.currentConfig["swap_limit_cost"]
+if totalCost[3]>=costLimit then totalCost[3]=costLimit end self.cost=totalCost self.costLab:setText(totalCost[3])
+local showList={}for k,v in pairs(showData)do for k1,v1 in pairs(v)do v1 .progress_level=k1 table.insert(showList,v1)
+end end local sortFunc=function(a,b)if a.dbItem.id<a.dbItem.id then return true elseif a.dbItem.id>a.dbItem.id then
+return false else if a.progress_level<b.progress_level then return true else return false end end end
+table.sort(showList,sortFunc)self.showLVA:resetData(showList)end
+function createTabEvent(self)local tab={}tab["Button_exit"]=
+function()self:close()end tab["Button_confirm"]=
+function()if self.cost[1]~=0 then if g.costManager:isCostEnoughByList({self.cost})then local parent=self.parent
+local is_success=SwapProxy:sendSwap(parent._type,self.cost)if is_success then self:close()local add_info=SwapProxy:getAddInfo()[1]
+local select_id=SwapProxy:getSelctId()parent._lst_add_info=add_info parent._real_scan_info=parent:getRealScanInfo(add_info,select_id)
+parent._is_update_data=nil parent._lst_send_success=nil end else g.alertSuspend:showAlert(lang("world_team_23"))
+end else g.alertSuspend:showAlert(lang("translate_1628"))end end return tab end
+function createTabSound(self)local tab={}tab["Button_exit"]=g.soundConst.SOUND_UI_NORMAL_BACK tab["Button_confirm"]=g.soundConst.SOUND_UI_NORMAL_BACK
+return tab end function getName(self)return g.panelNameConst.swapMultiListPanel end
+function clear(self)if self.showLVA then self.showLVA:dispose()end super.clear(self)end
+end end,true)
 _R("game/modules/swap/component/SwapMultiSelectAddCell",function(...) module(...,_SU"BaseListViewCell",_PS)
 SwapProxy=_RM"swap.SwapProxy"
 BaseItemIcon=_RS"itemIcon.BaseItemIcon"

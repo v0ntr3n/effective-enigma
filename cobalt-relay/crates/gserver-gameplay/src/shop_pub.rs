@@ -654,83 +654,92 @@ impl TavernRaffleEngine {
             return Err("unsupported_standard_pool");
         }
 
+        let mut staged_player = player.clone();
+        let mut staged_st = self.states.entry(staged_player.uid).or_default().clone();
+        staged_st.sync_timers(now_ts);
+
         let mut bag_deltas = Vec::new();
         let mut gold_spent = false;
 
-        {
-            let st = self.states.entry(player.uid).or_default();
-            st.sync_timers(now_ts);
-            match pool {
-                RafflePool::Warrior => {
-                    if allow_free
-                        && st.warrior_free_left_today >= count
-                        && now_ts >= st.warrior_free_ready_at
-                    {
-                        st.warrior_free_left_today -= count;
-                        if count == 1 && st.warrior_free_left_today > 0 {
-                            let cd = 300u64.saturating_sub(vip_free_raffle_cd_release(player.vip));
-                            st.warrior_free_ready_at = now_ts + cd;
-                        } else if st.warrior_free_left_today == 0 {
-                            st.warrior_free_ready_at = next_midnight_ts(now_ts);
-                        }
-                    } else if player.bag.count_by_tid(Self::TOKEN_WARRIOR) >= count {
-                        bag_deltas.extend(player.bag.consume_item(Self::TOKEN_WARRIOR, count)?);
-                    } else {
-                        return Err("not_enough_warrior_tokens");
+        match pool {
+            RafflePool::Warrior => {
+                if allow_free
+                    && staged_st.warrior_free_left_today >= count
+                    && now_ts >= staged_st.warrior_free_ready_at
+                {
+                    staged_st.warrior_free_left_today -= count;
+                    if count == 1 && staged_st.warrior_free_left_today > 0 {
+                        let cd =
+                            300u64.saturating_sub(vip_free_raffle_cd_release(staged_player.vip));
+                        staged_st.warrior_free_ready_at = now_ts + cd;
+                    } else if staged_st.warrior_free_left_today == 0 {
+                        staged_st.warrior_free_ready_at = next_midnight_ts(now_ts);
                     }
+                } else if staged_player.bag.count_by_tid(Self::TOKEN_WARRIOR) >= count {
+                    bag_deltas.extend(
+                        staged_player
+                            .bag
+                            .consume_item(Self::TOKEN_WARRIOR, count)?,
+                    );
+                } else {
+                    return Err("not_enough_warrior_tokens");
                 }
-                RafflePool::Divine => {
-                    if count == 1
-                        && allow_free
-                        && st.divine_free_used_today == 0
-                        && now_ts >= st.divine_free_ready_at
-                    {
-                        st.divine_free_used_today = 1;
-                        st.divine_free_ready_at = next_midnight_ts(now_ts);
-                    } else if player.bag.count_by_tid(Self::TOKEN_DIVINE) >= count {
-                        bag_deltas.extend(player.bag.consume_item(Self::TOKEN_DIVINE, count)?);
-                    } else {
-                        // `raffle.db` row 2: 1x = 300 `16013`, 10x = 900 `16013` (first 10x at VIP >= 5) else 2850 `16013`
-                        let is_first_ten_discount =
-                            count == 10 && !st.first_divine_ten_used && vip_open_first_pick(player.vip);
-                        let seal_cost: u32 = if count == 1 {
-                            300
-                        } else if is_first_ten_discount {
-                            900
-                        } else if count == 10 {
-                            2_850
-                        } else {
-                            300 * count
-                        };
-
-                        if player.bag.count_by_tid(Self::TOKEN_RECRUIT_SEAL) >= seal_cost {
-                            bag_deltas.extend(
-                                player
-                                    .bag
-                                    .consume_item(Self::TOKEN_RECRUIT_SEAL, seal_cost)?,
-                            );
-                            if count == 10 {
-                                st.first_divine_ten_used = true;
-                            }
-                        } else if player.gold >= i64::from(seal_cost) {
-                            player.gold -= i64::from(seal_cost);
-                            gold_spent = true;
-                            if count == 10 {
-                                st.first_divine_ten_used = true;
-                            }
-                        } else {
-                            return Err("not_enough_gold_or_tokens");
-                        }
-                    }
-                }
-                _ => unreachable!(),
             }
+            RafflePool::Divine => {
+                if count == 1
+                    && allow_free
+                    && staged_st.divine_free_used_today == 0
+                    && now_ts >= staged_st.divine_free_ready_at
+                {
+                    staged_st.divine_free_used_today = 1;
+                    staged_st.divine_free_ready_at = next_midnight_ts(now_ts);
+                } else if staged_player.bag.count_by_tid(Self::TOKEN_DIVINE) >= count {
+                    bag_deltas.extend(staged_player.bag.consume_item(Self::TOKEN_DIVINE, count)?);
+                } else {
+                    // `raffle.db` row 2: 1x = 300 `16013`, 10x = 900 `16013` (first 10x at VIP >= 5) else 2850 `16013`
+                    let is_first_ten_discount = count == 10
+                        && !staged_st.first_divine_ten_used
+                        && vip_open_first_pick(staged_player.vip);
+                    let seal_cost: u32 = if count == 1 {
+                        300
+                    } else if is_first_ten_discount {
+                        900
+                    } else if count == 10 {
+                        2_850
+                    } else {
+                        300 * count
+                    };
+
+                    if staged_player.bag.count_by_tid(Self::TOKEN_RECRUIT_SEAL) >= seal_cost {
+                        bag_deltas.extend(
+                            staged_player
+                                .bag
+                                .consume_item(Self::TOKEN_RECRUIT_SEAL, seal_cost)?,
+                        );
+                        if count == 10 {
+                            staged_st.first_divine_ten_used = true;
+                        }
+                    } else if staged_player.gold >= i64::from(seal_cost) {
+                        staged_player.gold -= i64::from(seal_cost);
+                        gold_spent = true;
+                        if count == 10 {
+                            staged_st.first_divine_ten_used = true;
+                        }
+                    } else {
+                        return Err("not_enough_gold_or_tokens");
+                    }
+                }
+            }
+            _ => unreachable!(),
         }
 
         // Grant copper bonus from `raffle.db` (`copper_one = 1000/2000`, `copper_ten = 10000/20000`)
         let unit_copper = if pool == RafflePool::Warrior { 1_000 } else { 2_000 };
         let bonus_copper = unit_copper * i64::from(count);
-        player.copper = (player.copper + bonus_copper).min(PlayerState::COPPER_CAP);
+        staged_player.copper = staged_player
+            .copper
+            .saturating_add(bonus_copper)
+            .min(PlayerState::COPPER_CAP);
 
         let mut pre_pushes = Vec::new();
         if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
@@ -743,35 +752,34 @@ impl TavernRaffleEngine {
         let mut marquee_heroes = Vec::new();
 
         for _ in 0..count {
-            let htid = {
-                let st = self.states.entry(player.uid).or_default();
-                st.recruitment_num = st.recruitment_num.saturating_add(1);
-                match pool {
-                    RafflePool::Warrior => {
-                        st.warrior_pity_counter += 1;
-                        // `base_count = 1`: `(primary_raffle_num + 1) % 10 == 0` guarantees purple!
-                        let force = (st.warrior_pity_counter + 1).is_multiple_of(10)
-                            || st.warrior_pity_counter.is_multiple_of(10);
-                        Self::roll_warrior(&mut self.rng, force)
-                    }
-                    RafflePool::Divine => {
-                        st.divine_pity_counter += 1;
-                        // `base_count = 3`: `(senior_raffle_num + 3) % 10 == 0` OR 10th pull guarantees orange!
-                        let force = (st.divine_pity_counter + 3).is_multiple_of(10)
-                            || st.divine_pity_counter.is_multiple_of(10);
-                        let (gain, mult) = Self::roll_divine_luck(&mut self.rng);
-                        st.divine_luck = (st.divine_luck + gain).min(1_500);
-                        last_boom = mult;
-                        if mult > 1 {
-                            boom_count += 1;
-                        }
-                        Self::roll_divine(&mut self.rng, force)
-                    }
-                    _ => unreachable!(),
+            staged_st.recruitment_num = staged_st.recruitment_num.saturating_add(1);
+            let htid = match pool {
+                RafflePool::Warrior => {
+                    staged_st.warrior_pity_counter += 1;
+                    // `base_count = 1`: `(primary_raffle_num + 1) % 10 == 0` guarantees purple!
+                    let force = (staged_st.warrior_pity_counter + 1).is_multiple_of(10)
+                        || staged_st.warrior_pity_counter.is_multiple_of(10);
+                    Self::roll_warrior(&mut self.rng, force)
                 }
+                RafflePool::Divine => {
+                    staged_st.divine_pity_counter += 1;
+                    // `base_count = 3`: `(senior_raffle_num + 3) % 10 == 0` OR 10th pull guarantees orange!
+                    let force = (staged_st.divine_pity_counter + 3).is_multiple_of(10)
+                        || staged_st.divine_pity_counter.is_multiple_of(10);
+                    let (gain, mult) = Self::roll_divine_luck(&mut self.rng);
+                    staged_st.divine_luck = (staged_st.divine_luck + gain).min(1_500);
+                    last_boom = mult;
+                    if mult > 1 {
+                        boom_count += 1;
+                    }
+                    Self::roll_divine(&mut self.rng, force)
+                }
+                _ => unreachable!(),
             };
 
-            let (hero, hero_push) = player.roster.recruit_hero_to_bench(htid, 1, now_ts);
+            let (hero, hero_push) = staged_player
+                .roster
+                .recruit_hero_to_bench(htid, 1, now_ts);
             if hero.quality >= 5 {
                 marquee_heroes.push(hero.htid);
             }
@@ -784,7 +792,7 @@ impl TavernRaffleEngine {
 
         let rtype = pool as u32;
         for m_htid in marquee_heroes {
-            self.record_marquee(&player.uname, now_ts, rtype, Some(m_htid), None);
+            self.record_marquee(&staged_player.uname, now_ts, rtype, Some(m_htid), None);
         }
 
         // Recruitment event counter delta push (`ActRecruitmentProxy:onAddNum`)
@@ -796,15 +804,18 @@ impl TavernRaffleEngine {
 
         // `user.updateUser` placed AFTER `re.hero.new` and `bag.update` (`B-12`)
         let mut user_fields = vec![
-            ("copper", DtoValue::from(player.copper)),
-            ("fight_force", DtoValue::from(player.fight_force())),
+            ("copper", DtoValue::from(staged_player.copper)),
+            ("fight_force", DtoValue::from(staged_player.fight_force())),
         ];
         if gold_spent {
-            user_fields.push(("gold", DtoValue::from(player.gold)));
+            user_fields.push(("gold", DtoValue::from(staged_player.gold)));
         }
         pre_pushes.push(PlayerState::build_user_update_push(user_fields, now_ts));
 
-        let cur_luck = self.states.get(&player.uid).map_or(0, |s| s.divine_luck);
+        let cur_luck = staged_st.divine_luck;
+        self.states.insert(staged_player.uid, staged_st);
+        *player = staged_player;
+
         let ret = if matches!(pool, RafflePool::Warrior) {
             // Pool 1 (Warrior) has no luck gauge in raffle.db (`getMaxLuckNum(1)` is nil);
             // omitting `senior_luck_num` lets `RaffleData:setCurLuckNumOfGod` return cleanly.
@@ -844,65 +855,68 @@ impl TavernRaffleEngine {
         let needed_seal: u32 = if count == 1 { single_cost } else { 4_000 };
         let (hot_cap, red_cap) = vip_limit_raffle_caps(player.vip);
 
+        let mut staged_player = player.clone();
+        let mut staged_st = self.states.entry(staged_player.uid).or_default().clone();
+        staged_st.sync_timers(now_ts);
+
         let mut bag_deltas = Vec::new();
         let mut spent_gold = false;
 
-        let active_entry = {
-            let st = self.states.entry(player.uid).or_default();
-            st.sync_timers(now_ts);
+        let is_free = match (pool, count) {
+            (RafflePool::HotLimit, 1) => {
+                staged_st.hot_free_used == 0 && now_ts >= staged_st.hot_free_ready_at
+            }
+            (RafflePool::RedHero, 1) => {
+                staged_st.red_free_used == 0 && now_ts >= staged_st.red_free_ready_at
+            }
+            _ => false,
+        };
 
-            let is_free = match (pool, count) {
-                (RafflePool::HotLimit, 1) => st.hot_free_used == 0 && now_ts >= st.hot_free_ready_at,
-                (RafflePool::RedHero, 1) => st.red_free_used == 0 && now_ts >= st.red_free_ready_at,
-                _ => false,
-            };
-
-            if is_free {
-                if pool == RafflePool::HotLimit {
-                    st.hot_free_used = 1;
-                    st.hot_get_free_time = now_ts;
-                    st.hot_free_ready_at = now_ts + 172_800;
-                } else {
-                    st.red_free_used = 1;
-                    st.red_get_free_time = now_ts;
-                    st.red_free_ready_at = now_ts + 172_800;
-                }
+        if is_free {
+            if pool == RafflePool::HotLimit {
+                staged_st.hot_free_used = 1;
+                staged_st.hot_get_free_time = now_ts;
+                staged_st.hot_free_ready_at = now_ts + 172_800;
             } else {
-                // Check VIP daily draw cap (`vip.db` `limit_raffle_times`)
-                if pool == RafflePool::HotLimit && st.hot_num_today + count > hot_cap {
-                    return Err("exceed_vip_hot_limit");
-                }
-                if pool == RafflePool::RedHero && st.red_num_today + count > red_cap {
-                    return Err("exceed_vip_red_limit");
-                }
+                staged_st.red_free_used = 1;
+                staged_st.red_get_free_time = now_ts;
+                staged_st.red_free_ready_at = now_ts + 172_800;
+            }
+        } else {
+            // Check VIP daily draw cap (`vip.db` `limit_raffle_times`)
+            if pool == RafflePool::HotLimit && staged_st.hot_num_today + count > hot_cap {
+                return Err("exceed_vip_hot_limit");
+            }
+            if pool == RafflePool::RedHero && staged_st.red_num_today + count > red_cap {
+                return Err("exceed_vip_red_limit");
+            }
 
-                if player.bag.count_by_tid(Self::TOKEN_RECRUIT_SEAL) >= needed_seal {
-                    bag_deltas.extend(
-                        player
-                            .bag
-                            .consume_item(Self::TOKEN_RECRUIT_SEAL, needed_seal)?,
-                    );
-                } else if player.gold >= i64::from(needed_seal) {
-                    player.gold -= i64::from(needed_seal);
-                    spent_gold = true;
-                } else {
-                    return Err("not_enough_gold_or_seal");
-                }
-
-                if pool == RafflePool::HotLimit {
-                    st.hot_num_today += count;
-                } else {
-                    st.red_num_today += count;
-                }
+            if staged_player.bag.count_by_tid(Self::TOKEN_RECRUIT_SEAL) >= needed_seal {
+                bag_deltas.extend(
+                    staged_player
+                        .bag
+                        .consume_item(Self::TOKEN_RECRUIT_SEAL, needed_seal)?,
+                );
+            } else if staged_player.gold >= i64::from(needed_seal) {
+                staged_player.gold -= i64::from(needed_seal);
+                spent_gold = true;
+            } else {
+                return Err("not_enough_gold_or_seal");
             }
 
             if pool == RafflePool::HotLimit {
-                let (hot_pos, sub_pos) = st.hot_va_hots[slot_idx];
-                (HOT_ROTATION_TABLE[(hot_pos as usize) % 12], sub_pos)
+                staged_st.hot_num_today += count;
             } else {
-                let (red_pos, sub_pos) = st.red_va_hots[slot_idx];
-                (RED_ROTATION_TABLE[(red_pos as usize) % 8], sub_pos)
+                staged_st.red_num_today += count;
             }
+        }
+
+        let active_entry = if pool == RafflePool::HotLimit {
+            let (hot_pos, sub_pos) = staged_st.hot_va_hots[slot_idx];
+            (HOT_ROTATION_TABLE[(hot_pos as usize) % 12], sub_pos)
+        } else {
+            let (red_pos, sub_pos) = staged_st.red_va_hots[slot_idx];
+            (RED_ROTATION_TABLE[(red_pos as usize) % 8], sub_pos)
         };
 
         // Grant Copper bonus (`copper_one = 3000` for Hot single, `5000` for Red single)
@@ -916,7 +930,10 @@ impl TavernRaffleEngine {
             0i64
         };
         if bonus_copper > 0 {
-            player.copper = (player.copper + bonus_copper).min(PlayerState::COPPER_CAP);
+            staged_player.copper = staged_player
+                .copper
+                .saturating_add(bonus_copper)
+                .min(PlayerState::COPPER_CAP);
         }
 
         let (rot, sub_pos) = active_entry;
@@ -929,10 +946,9 @@ impl TavernRaffleEngine {
         let mut boom_count = 0u32;
 
         for _ in 0..count {
-            let st = self.states.entry(player.uid).or_default();
             if pool == RafflePool::HotLimit {
                 let (gain, mult) = Self::roll_8500_luck(&mut self.rng);
-                st.hot_luck = (st.hot_luck + gain).min(1_000);
+                staged_st.hot_luck = (staged_st.hot_luck + gain).min(1_000);
                 last_boom = mult;
                 if mult > 1 {
                     boom_count += 1;
@@ -945,7 +961,10 @@ impl TavernRaffleEngine {
                 } else if r < 75 {
                     (sub2_frag, 3)
                 } else {
-                    (BONUS_ITEMS[self.rng.gen_below(BONUS_ITEMS.len() as u32) as usize], 2)
+                    (
+                        BONUS_ITEMS[self.rng.gen_below(BONUS_ITEMS.len() as u32) as usize],
+                        2,
+                    )
                 };
                 reward_entries.push(RewardEntry::Item { tid, qty });
                 reward_dtos.push(DtoValue::map([(
@@ -953,7 +972,7 @@ impl TavernRaffleEngine {
                     DtoValue::map([(tid.to_string(), DtoValue::from(qty))]),
                 )]));
             } else {
-                st.red_luck = (st.red_luck + 10).min(1_000);
+                staged_st.red_luck = (staged_st.red_luck + 10).min(1_000);
                 last_boom = 1;
                 let r = self.rng.gen_below(100);
                 let (tid, qty) = if r < 50 {
@@ -963,7 +982,10 @@ impl TavernRaffleEngine {
                 } else if r < 80 {
                     (sub2_frag, 3)
                 } else {
-                    (BONUS_ITEMS[self.rng.gen_below(BONUS_ITEMS.len() as u32) as usize], 2)
+                    (
+                        BONUS_ITEMS[self.rng.gen_below(BONUS_ITEMS.len() as u32) as usize],
+                        2,
+                    )
                 };
                 reward_entries.push(RewardEntry::Item { tid, qty });
                 reward_dtos.push(DtoValue::map([(
@@ -973,42 +995,43 @@ impl TavernRaffleEngine {
             }
         }
 
-        let granted_pushes = grant_rewards_to_player(player, &reward_entries, now_ts)?;
+        let granted_pushes = grant_rewards_to_player(&mut staged_player, &reward_entries, now_ts)?;
         let (mut pre_pushes, mut post_pushes) = partition_pushes_around_response(granted_pushes);
         if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
             pre_pushes.insert(0, bp);
         }
         if spent_gold || bonus_copper > 0 {
-            let mut ufields = vec![("copper", DtoValue::from(player.copper))];
+            let mut ufields = vec![("copper", DtoValue::from(staged_player.copper))];
             if spent_gold {
-                ufields.push(("gold", DtoValue::from(player.gold)));
+                ufields.push(("gold", DtoValue::from(staged_player.gold)));
             }
             post_pushes.push(PlayerState::build_user_update_push(ufields, now_ts));
         }
         pre_pushes.extend(post_pushes);
 
-        let st = self.states.get(&player.uid).unwrap();
         let ret = match (pool, count) {
             (RafflePool::HotLimit, 1) => DtoValue::map([
                 ("reward", DtoValue::Array(reward_dtos)),
-                ("hot_luck_num", DtoValue::from(st.hot_luck)),
-                ("luck_num", DtoValue::from(st.hot_luck)),
+                ("hot_luck_num", DtoValue::from(staged_st.hot_luck)),
+                ("luck_num", DtoValue::from(staged_st.hot_luck)),
                 ("luck_boom", DtoValue::from(last_boom)),
             ]),
             (RafflePool::HotLimit, _) => DtoValue::map([
                 ("reward", DtoValue::Array(reward_dtos)),
-                ("luck_num", DtoValue::from(st.hot_luck)),
-                ("hot_luck_num", DtoValue::from(st.hot_luck)),
+                ("luck_num", DtoValue::from(staged_st.hot_luck)),
+                ("hot_luck_num", DtoValue::from(staged_st.hot_luck)),
                 ("luck_boom_num", DtoValue::from(boom_count)),
             ]),
             (RafflePool::RedHero, _) => DtoValue::map([
                 ("reward", DtoValue::Array(reward_dtos)),
-                ("red_luck_num", DtoValue::from(st.red_luck)),
-                ("luck_num", DtoValue::from(st.red_luck)),
+                ("red_luck_num", DtoValue::from(staged_st.red_luck)),
+                ("luck_num", DtoValue::from(staged_st.red_luck)),
                 ("luck_boom", DtoValue::from(last_boom)),
             ]),
             _ => unreachable!(),
         };
+        self.states.insert(staged_player.uid, staged_st);
+        *player = staged_player;
         Ok((ret, pre_pushes))
     }
 
@@ -1064,8 +1087,10 @@ impl TavernRaffleEngine {
         if player.gold < cost {
             return Err("not_enough_gold");
         }
-        player.gold -= cost;
-        let deltas = player.bag.add_item(target_tid, qty, now_ts)?;
+        let mut staged_player = player.clone();
+        staged_player.gold -= cost;
+        let deltas = staged_player.bag.add_item(target_tid, qty, now_ts)?;
+        *player = staged_player;
         let mut pushes = Vec::new();
         if let Some(bp) = BagState::build_update_push(&deltas, now_ts) {
             pushes.push(bp);
@@ -1091,77 +1116,80 @@ impl TavernRaffleEngine {
         choice_or_pos: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let (threshold, tier_idx, hot_frag_and_qty) = {
-            let st = self.states.entry(player.uid).or_default();
-            st.sync_timers(now_ts);
-            match pool {
-                RafflePool::Divine => {
-                    let thresholds = [500u32, 1000, 1500];
-                    let (req, idx) = if let Some(pos) = thresholds.iter().position(|&t| t == luck_or_idx) {
-                        (luck_or_idx, pos)
-                    } else if (1..=3).contains(&luck_or_idx) {
-                        let pos = (luck_or_idx - 1) as usize;
-                        (thresholds[pos], pos)
-                    } else {
-                        return Err("invalid_box_index");
-                    };
-                    if st.divine_luck < req {
-                        return Err("luck_not_enough");
-                    }
-                    if st.claimed_divine_boxes.contains(&req) {
-                        return Err("box_already_claimed");
-                    }
-                    st.claimed_divine_boxes.insert(req);
-                    (req, idx, None)
+        let mut staged_player = player.clone();
+        let mut staged_st = self.states.entry(staged_player.uid).or_default().clone();
+        staged_st.sync_timers(now_ts);
+
+        let (threshold, tier_idx, hot_frag_and_qty) = match pool {
+            RafflePool::Divine => {
+                let thresholds = [500u32, 1000, 1500];
+                let (req, idx) = if let Some(pos) = thresholds.iter().position(|&t| t == luck_or_idx)
+                {
+                    (luck_or_idx, pos)
+                } else if (1..=3).contains(&luck_or_idx) {
+                    let pos = (luck_or_idx - 1) as usize;
+                    (thresholds[pos], pos)
+                } else {
+                    return Err("invalid_box_index");
+                };
+                if staged_st.divine_luck < req {
+                    return Err("luck_not_enough");
                 }
-                RafflePool::HotLimit => {
-                    let thresholds = [250u32, 500, 750, 1000];
-                    let qtys = [10u32, 20, 30, 40];
-                    let (req, idx) = if let Some(pos) = thresholds.iter().position(|&t| t == luck_or_idx) {
-                        (luck_or_idx, pos)
-                    } else if (1..=4).contains(&luck_or_idx) {
-                        let pos = (luck_or_idx - 1) as usize;
-                        (thresholds[pos], pos)
-                    } else {
-                        return Err("invalid_box_index");
-                    };
-                    if st.hot_luck < req {
-                        return Err("luck_not_enough");
-                    }
-                    if st.claimed_hot_boxes.contains(&req) {
-                        return Err("box_already_claimed");
-                    }
-                    st.claimed_hot_boxes.insert(req);
-                    let slot = (choice_or_pos as usize) % 2;
-                    let hot_pos = (st.hot_va_hots[slot].0 as usize) % 12;
-                    let frag_tid = HOT_ROTATION_TABLE[hot_pos].main_frag_tid;
-                    (req, idx, Some((frag_tid, qtys[idx])))
+                if staged_st.claimed_divine_boxes.contains(&req) {
+                    return Err("box_already_claimed");
                 }
-                RafflePool::RedHero => {
-                    let thresholds = [250u32, 500, 750, 1000];
-                    let qtys = [20u32, 35, 45, 60];
-                    let (req, idx) = if let Some(pos) = thresholds.iter().position(|&t| t == luck_or_idx) {
-                        (luck_or_idx, pos)
-                    } else if (1..=4).contains(&luck_or_idx) {
-                        let pos = (luck_or_idx - 1) as usize;
-                        (thresholds[pos], pos)
-                    } else {
-                        return Err("invalid_box_index");
-                    };
-                    if st.red_luck < req {
-                        return Err("luck_not_enough");
-                    }
-                    if st.claimed_red_boxes.contains(&req) {
-                        return Err("box_already_claimed");
-                    }
-                    st.claimed_red_boxes.insert(req);
-                    let slot = (choice_or_pos as usize) % 2;
-                    let red_pos = (st.red_va_hots[slot].0 as usize) % 8;
-                    let frag_tid = RED_ROTATION_TABLE[red_pos].main_frag_tid;
-                    (req, idx, Some((frag_tid, qtys[idx])))
-                }
-                RafflePool::Warrior => return Err("pool_has_no_luck_box"),
+                staged_st.claimed_divine_boxes.insert(req);
+                (req, idx, None)
             }
+            RafflePool::HotLimit => {
+                let thresholds = [250u32, 500, 750, 1000];
+                let qtys = [10u32, 20, 30, 40];
+                let (req, idx) = if let Some(pos) = thresholds.iter().position(|&t| t == luck_or_idx)
+                {
+                    (luck_or_idx, pos)
+                } else if (1..=4).contains(&luck_or_idx) {
+                    let pos = (luck_or_idx - 1) as usize;
+                    (thresholds[pos], pos)
+                } else {
+                    return Err("invalid_box_index");
+                };
+                if staged_st.hot_luck < req {
+                    return Err("luck_not_enough");
+                }
+                if staged_st.claimed_hot_boxes.contains(&req) {
+                    return Err("box_already_claimed");
+                }
+                staged_st.claimed_hot_boxes.insert(req);
+                let slot = (choice_or_pos as usize) % 2;
+                let hot_pos = (staged_st.hot_va_hots[slot].0 as usize) % 12;
+                let frag_tid = HOT_ROTATION_TABLE[hot_pos].main_frag_tid;
+                (req, idx, Some((frag_tid, qtys[idx])))
+            }
+            RafflePool::RedHero => {
+                let thresholds = [250u32, 500, 750, 1000];
+                let qtys = [20u32, 35, 45, 60];
+                let (req, idx) = if let Some(pos) = thresholds.iter().position(|&t| t == luck_or_idx)
+                {
+                    (luck_or_idx, pos)
+                } else if (1..=4).contains(&luck_or_idx) {
+                    let pos = (luck_or_idx - 1) as usize;
+                    (thresholds[pos], pos)
+                } else {
+                    return Err("invalid_box_index");
+                };
+                if staged_st.red_luck < req {
+                    return Err("luck_not_enough");
+                }
+                if staged_st.claimed_red_boxes.contains(&req) {
+                    return Err("box_already_claimed");
+                }
+                staged_st.claimed_red_boxes.insert(req);
+                let slot = (choice_or_pos as usize) % 2;
+                let red_pos = (staged_st.red_va_hots[slot].0 as usize) % 8;
+                let frag_tid = RED_ROTATION_TABLE[red_pos].main_frag_tid;
+                (req, idx, Some((frag_tid, qtys[idx])))
+            }
+            RafflePool::Warrior => return Err("pool_has_no_luck_box"),
         };
         let _ = (threshold, tier_idx);
 
@@ -1177,12 +1205,14 @@ impl TavernRaffleEngine {
                 let chosen_htid = *choice_pool
                     .get(choice_or_pos as usize)
                     .ok_or("invalid_hero_choice_index")?;
-                let (_, hero_push) = player.roster.recruit_hero_to_bench(chosen_htid, 1, now_ts);
+                let (_, hero_push) = staged_player
+                    .roster
+                    .recruit_hero_to_bench(chosen_htid, 1, now_ts);
                 pushes.push(hero_push);
             }
             RafflePool::HotLimit | RafflePool::RedHero => {
                 let (frag_tid, qty) = hot_frag_and_qty.unwrap();
-                let deltas = player.bag.add_item(frag_tid, qty, now_ts)?;
+                let deltas = staged_player.bag.add_item(frag_tid, qty, now_ts)?;
                 if let Some(bp) = BagState::build_update_push(&deltas, now_ts) {
                     pushes.push(bp);
                 }
@@ -1191,34 +1221,33 @@ impl TavernRaffleEngine {
         }
 
         // Cycle reset once all milestones in the cycle are claimed (`-1500` Divine, `-1000` Hot/Red)
-        let new_luck = {
-            let st = self.states.get_mut(&player.uid).unwrap();
-            match pool {
-                RafflePool::Divine => {
-                    if st.claimed_divine_boxes.len() >= 3 {
-                        st.divine_luck = st.divine_luck.saturating_sub(1_500);
-                        st.claimed_divine_boxes.clear();
-                    }
-                    st.divine_luck
+        let new_luck = match pool {
+            RafflePool::Divine => {
+                if staged_st.claimed_divine_boxes.len() >= 3 {
+                    staged_st.divine_luck = staged_st.divine_luck.saturating_sub(1_500);
+                    staged_st.claimed_divine_boxes.clear();
                 }
-                RafflePool::HotLimit => {
-                    if st.claimed_hot_boxes.len() >= 4 {
-                        st.hot_luck = st.hot_luck.saturating_sub(1_000);
-                        st.claimed_hot_boxes.clear();
-                    }
-                    st.hot_luck
-                }
-                RafflePool::RedHero => {
-                    if st.claimed_red_boxes.len() >= 4 {
-                        st.red_luck = st.red_luck.saturating_sub(1_000);
-                        st.claimed_red_boxes.clear();
-                    }
-                    st.red_luck
-                }
-                RafflePool::Warrior => 0,
+                staged_st.divine_luck
             }
+            RafflePool::HotLimit => {
+                if staged_st.claimed_hot_boxes.len() >= 4 {
+                    staged_st.hot_luck = staged_st.hot_luck.saturating_sub(1_000);
+                    staged_st.claimed_hot_boxes.clear();
+                }
+                staged_st.hot_luck
+            }
+            RafflePool::RedHero => {
+                if staged_st.claimed_red_boxes.len() >= 4 {
+                    staged_st.red_luck = staged_st.red_luck.saturating_sub(1_000);
+                    staged_st.claimed_red_boxes.clear();
+                }
+                staged_st.red_luck
+            }
+            RafflePool::Warrior => 0,
         };
 
+        self.states.insert(staged_player.uid, staged_st);
+        *player = staged_player;
         Ok((DtoValue::from(new_luck), pushes))
     }
 
@@ -1317,16 +1346,14 @@ impl TavernRaffleEngine {
             return Err("invalid_recruitment_tier");
         }
         let req_num = CONDITIONS[(tier_idx - 1) as usize];
-        {
-            let st = self.state_mut(player.uid);
-            if st.recruitment_num < req_num {
-                return Err("recruitment_num_not_enough");
-            }
-            if st.claimed_recruitment_tiers.contains(&tier_idx) {
-                return Err("recruitment_reward_already_claimed");
-            }
-            st.claimed_recruitment_tiers.insert(tier_idx);
+        let mut staged_st = self.state_mut(player.uid).clone();
+        if staged_st.recruitment_num < req_num {
+            return Err("recruitment_num_not_enough");
         }
+        if staged_st.claimed_recruitment_tiers.contains(&tier_idx) {
+            return Err("recruitment_reward_already_claimed");
+        }
+        staged_st.claimed_recruitment_tiers.insert(tier_idx);
 
         let rewards: Vec<RewardEntry> = match tier_idx {
             1 => vec![RewardEntry::Gold(100), RewardEntry::Item { tid: 16012, qty: 1 }],
@@ -1334,6 +1361,7 @@ impl TavernRaffleEngine {
             _ => vec![RewardEntry::Item { tid: 33006, qty: 1 }],
         };
         let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
+        self.states.insert(player.uid, staged_st);
         Ok((DtoValue::from("ok"), pushes))
     }
 
@@ -1378,6 +1406,28 @@ pub fn extract_box_id_arg(args: &[DtoValue]) -> Option<u32> {
         return Some(id);
     }
     first.get("boxId").and_then(DtoValue::as_u32)
+}
+
+fn parse_optional_box_id_arg(args: &[DtoValue]) -> Result<u32, &'static str> {
+    let Some(first) = args.first() else {
+        return Ok(1);
+    };
+    if matches!(first, DtoValue::Null) {
+        return Ok(1);
+    }
+    if let Some(inner) = first.get("boxId") {
+        return Ok(
+            crate::engine::parse_optional_positive_dto_u32(Some(inner), "invalid_box_id")?
+                .unwrap_or(1),
+        );
+    }
+    if matches!(first, DtoValue::Map(_)) {
+        return Ok(1);
+    }
+    Ok(
+        crate::engine::parse_optional_positive_dto_u32(Some(first), "invalid_box_id")?
+            .unwrap_or(1),
+    )
 }
 
 // --- 2.1 GodArm Raffle (`godarmRaffle.*` / `tmGodarmRaffle.*` — `B-22`) ---
@@ -1471,62 +1521,59 @@ impl GodArmRaffleEngine {
         let gold_cost: i64 = if is_multi { 1_400 } else { 300 };
         let vip_cap = vip_secondary_recruit_cap(player.vip);
 
+        let mut staged_player = player.clone();
+        let mut staged_st = self.sync_state(staged_player.uid, now_ts).clone();
         let mut bag_deltas = Vec::new();
         let mut spent_gold = false;
 
-        {
-            let st = self.sync_state(player.uid, now_ts);
-            if !is_multi && st.free_used == 0 {
-                st.free_used = 1;
-                st.get_free_time = now_ts;
-            } else if player.bag.count_by_tid(Self::TOKEN_GODARM) >= count {
-                bag_deltas.extend(player.bag.consume_item(Self::TOKEN_GODARM, count)?);
-            } else {
-                if st.gold_num_today + count > vip_cap {
-                    return Err("exceed_vip_godarm_limit");
-                }
-                if player.gold < gold_cost {
-                    return Err("not_enough_gold");
-                }
-                player.gold -= gold_cost;
-                st.gold_num_today += count;
-                if is_multi {
-                    st.first_multi_used = true;
-                }
-                spent_gold = true;
+        if !is_multi && staged_st.free_used == 0 {
+            staged_st.free_used = 1;
+            staged_st.get_free_time = now_ts;
+        } else if staged_player.bag.count_by_tid(Self::TOKEN_GODARM) >= count {
+            bag_deltas.extend(staged_player.bag.consume_item(Self::TOKEN_GODARM, count)?);
+        } else {
+            if staged_st.gold_num_today + count > vip_cap {
+                return Err("exceed_vip_godarm_limit");
             }
+            if staged_player.gold < gold_cost {
+                return Err("not_enough_gold");
+            }
+            staged_player.gold -= gold_cost;
+            staged_st.gold_num_today += count;
+            if is_multi {
+                staged_st.first_multi_used = true;
+            }
+            spent_gold = true;
         }
 
         let bonus_copper = if is_multi { 10_000i64 } else { 2_000i64 };
-        player.copper = (player.copper + bonus_copper).min(PlayerState::COPPER_CAP);
+        staged_player.copper = (staged_player.copper + bonus_copper).min(PlayerState::COPPER_CAP);
 
         let mut reward_dtos = Vec::with_capacity(count as usize);
         let mut last_boom = 1u32;
         let mut boom_count = 0u32;
 
         for _ in 0..count {
-            let (tid, qty) = {
-                let st = self.states.get_mut(&player.uid).unwrap();
-                st.raffle_num += 1;
-                let force_high = (st.raffle_num + 1).is_multiple_of(5) || st.raffle_num.is_multiple_of(5);
-                let (gain, mult) = TavernRaffleEngine::roll_8500_luck(&mut self.rng);
-                st.luck_num = (st.luck_num + gain).min(1_500);
-                last_boom = mult;
-                if mult > 1 {
-                    boom_count += 1;
-                }
-                if force_high {
-                    let idx = self.rng.gen_below(GODARM_ORANGE_ITEMS.len() as u32) as usize;
-                    (GODARM_ORANGE_ITEMS[idx], 1u32)
-                } else if self.rng.gen_below(100) < 40 {
-                    let idx = self.rng.gen_below(GODARM_PURPLE_ITEMS.len() as u32) as usize;
-                    (GODARM_PURPLE_ITEMS[idx], 1u32)
-                } else {
-                    let idx = self.rng.gen_below(GODARM_CHOICE_FRAGS.len() as u32) as usize;
-                    (GODARM_CHOICE_FRAGS[idx], 5u32)
-                }
+            staged_st.raffle_num += 1;
+            let force_high = (staged_st.raffle_num + 1).is_multiple_of(5)
+                || staged_st.raffle_num.is_multiple_of(5);
+            let (gain, mult) = TavernRaffleEngine::roll_8500_luck(&mut self.rng);
+            staged_st.luck_num = (staged_st.luck_num + gain).min(1_500);
+            last_boom = mult;
+            if mult > 1 {
+                boom_count += 1;
+            }
+            let (tid, qty) = if force_high {
+                let idx = self.rng.gen_below(GODARM_ORANGE_ITEMS.len() as u32) as usize;
+                (GODARM_ORANGE_ITEMS[idx], 1u32)
+            } else if self.rng.gen_below(100) < 40 {
+                let idx = self.rng.gen_below(GODARM_PURPLE_ITEMS.len() as u32) as usize;
+                (GODARM_PURPLE_ITEMS[idx], 1u32)
+            } else {
+                let idx = self.rng.gen_below(GODARM_CHOICE_FRAGS.len() as u32) as usize;
+                (GODARM_CHOICE_FRAGS[idx], 5u32)
             };
-            bag_deltas.extend(player.bag.add_item(tid, qty, now_ts)?);
+            bag_deltas.extend(staged_player.bag.add_item(tid, qty, now_ts)?);
             reward_dtos.push(DtoValue::map([(
                 "item",
                 DtoValue::map([(tid.to_string(), DtoValue::from(qty))]),
@@ -1537,13 +1584,16 @@ impl GodArmRaffleEngine {
         if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
             pushes.push(bp);
         }
-        let mut ufields = vec![("copper", DtoValue::from(player.copper))];
+        let mut ufields = vec![("copper", DtoValue::from(staged_player.copper))];
         if spent_gold {
-            ufields.push(("gold", DtoValue::from(player.gold)));
+            ufields.push(("gold", DtoValue::from(staged_player.gold)));
         }
         pushes.push(PlayerState::build_user_update_push(ufields, now_ts));
 
-        let cur_luck = self.states[&player.uid].luck_num;
+        let cur_luck = staged_st.luck_num;
+        self.states.insert(staged_player.uid, staged_st);
+        *player = staged_player;
+
         let ret = if is_multi {
             DtoValue::map([
                 ("reward", DtoValue::Array(reward_dtos)),
@@ -1579,23 +1629,24 @@ impl GodArmRaffleEngine {
             .ok_or("invalid_godarm_choice")?;
         let qty = if req == 1500 { 40u32 } else { 30u32 };
 
-        let new_luck = {
-            let st = self.sync_state(player.uid, now_ts);
-            if st.luck_num < req {
-                return Err("luck_not_enough");
-            }
-            if st.claimed_luck_scores.contains(&req) {
-                return Err("box_already_claimed");
-            }
-            st.claimed_luck_scores.insert(req);
-            if st.claimed_luck_scores.len() >= 3 {
-                st.luck_num = st.luck_num.saturating_sub(1_500);
-                st.claimed_luck_scores.clear();
-            }
-            st.luck_num
-        };
+        let mut staged_player = player.clone();
+        let mut staged_st = self.sync_state(staged_player.uid, now_ts).clone();
+        if staged_st.luck_num < req {
+            return Err("luck_not_enough");
+        }
+        if staged_st.claimed_luck_scores.contains(&req) {
+            return Err("box_already_claimed");
+        }
+        staged_st.claimed_luck_scores.insert(req);
+        if staged_st.claimed_luck_scores.len() >= 3 {
+            staged_st.luck_num = staged_st.luck_num.saturating_sub(1_500);
+            staged_st.claimed_luck_scores.clear();
+        }
+        let new_luck = staged_st.luck_num;
 
-        let deltas = player.bag.add_item(frag_tid, qty, now_ts)?;
+        let deltas = staged_player.bag.add_item(frag_tid, qty, now_ts)?;
+        self.states.insert(staged_player.uid, staged_st);
+        *player = staged_player;
         let mut pushes = Vec::new();
         if let Some(bp) = BagState::build_update_push(&deltas, now_ts) {
             pushes.push(bp);
@@ -1709,60 +1760,56 @@ impl HeroLegendRaffleEngine {
         }
         let all_cost: u64 = if times == 1 { 400 } else { 1_888 };
         let vip_cap = vip_secondary_recruit_cap(player.vip);
+        let mut staged_player = player.clone();
+        let mut staged_st = self.sync_state(staged_player.uid, now_ts).clone();
         let mut spent_currency = false;
 
-        {
-            let st = self.sync_state(player.uid, now_ts);
-            if times == 1 && st.free_remaining > 0 {
-                st.free_remaining -= 1;
-            } else {
-                if st.today_num + times > vip_cap {
-                    return Err("exceed_vip_herolegend_limit");
-                }
-                let coin_part = player.legend_book_coin.min(all_cost);
-                let gold_shortfall = (all_cost - coin_part) as i64;
-                if player.gold < gold_shortfall {
-                    return Err("not_enough_gold_or_legend_coin");
-                }
-                player.legend_book_coin -= coin_part;
-                player.gold -= gold_shortfall;
-                st.today_num += times;
-                spent_currency = true;
+        if times == 1 && staged_st.free_remaining > 0 {
+            staged_st.free_remaining -= 1;
+        } else {
+            if staged_st.today_num + times > vip_cap {
+                return Err("exceed_vip_herolegend_limit");
             }
+            let coin_part = staged_player.legend_book_coin.min(all_cost);
+            let gold_shortfall = (all_cost - coin_part) as i64;
+            if staged_player.gold < gold_shortfall {
+                return Err("not_enough_gold_or_legend_coin");
+            }
+            staged_player.legend_book_coin -= coin_part;
+            staged_player.gold -= gold_shortfall;
+            staged_st.today_num += times;
+            spent_currency = true;
         }
 
         let bonus_copper = if times == 1 { 10_000i64 } else { 50_000i64 };
-        player.copper = (player.copper + bonus_copper).min(PlayerState::COPPER_CAP);
+        staged_player.copper = (staged_player.copper + bonus_copper).min(PlayerState::COPPER_CAP);
 
         let mut bag_deltas = Vec::new();
         let mut reward_dtos = Vec::with_capacity(times as usize);
         let mut max_boom = 1u32;
 
         for _ in 0..times {
-            let tid = {
-                let st = self.states.get_mut(&player.uid).unwrap();
-                let (gain, mult) = TavernRaffleEngine::roll_8500_luck(&mut self.rng);
-                st.lucky_num = (st.lucky_num + gain).min(1_500);
-                if mult > max_boom {
-                    max_boom = mult;
-                }
-                let force_high = st.idx_to_pity == 0;
-                st.idx_to_pity = if st.idx_to_pity == 0 {
-                    9
-                } else {
-                    st.idx_to_pity - 1
-                };
-                if force_high {
-                    if self.rng.gen_below(100) < 25 {
-                        703_001 + self.rng.gen_below(8)
-                    } else {
-                        702_001 + self.rng.gen_below(61)
-                    }
-                } else {
-                    701_001 + self.rng.gen_below(24)
-                }
+            let (gain, mult) = TavernRaffleEngine::roll_8500_luck(&mut self.rng);
+            staged_st.lucky_num = (staged_st.lucky_num + gain).min(1_500);
+            if mult > max_boom {
+                max_boom = mult;
+            }
+            let force_high = staged_st.idx_to_pity == 0;
+            staged_st.idx_to_pity = if staged_st.idx_to_pity == 0 {
+                9
+            } else {
+                staged_st.idx_to_pity - 1
             };
-            bag_deltas.extend(player.bag.add_item(tid, 1, now_ts)?);
+            let tid = if force_high {
+                if self.rng.gen_below(100) < 25 {
+                    703_001 + self.rng.gen_below(8)
+                } else {
+                    702_001 + self.rng.gen_below(61)
+                }
+            } else {
+                701_001 + self.rng.gen_below(24)
+            };
+            bag_deltas.extend(staged_player.bag.add_item(tid, 1, now_ts)?);
             reward_dtos.push(DtoValue::map([(
                 "item",
                 DtoValue::map([(tid.to_string(), DtoValue::from(1u32))]),
@@ -1773,14 +1820,20 @@ impl HeroLegendRaffleEngine {
         if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
             pushes.push(bp);
         }
-        let mut ufields = vec![("copper", DtoValue::from(player.copper))];
+        let mut ufields = vec![("copper", DtoValue::from(staged_player.copper))];
         if spent_currency {
-            ufields.push(("gold", DtoValue::from(player.gold)));
-            ufields.push(("legend_book_coin", DtoValue::from(player.legend_book_coin)));
+            ufields.push(("gold", DtoValue::from(staged_player.gold)));
+            ufields.push((
+                "legend_book_coin",
+                DtoValue::from(staged_player.legend_book_coin),
+            ));
         }
         pushes.push(PlayerState::build_user_update_push(ufields, now_ts));
 
-        let lucky_num = self.states[&player.uid].lucky_num;
+        let lucky_num = staged_st.lucky_num;
+        self.states.insert(staged_player.uid, staged_st);
+        *player = staged_player;
+
         let ret = DtoValue::map([
             ("reward", DtoValue::Array(reward_dtos)),
             ("lucky_num", DtoValue::from(lucky_num)),
@@ -1818,22 +1871,23 @@ impl HeroLegendRaffleEngine {
             _ => return Err("invalid_herolegend_box"),
         };
 
-        {
-            let st = self.sync_state(player.uid, now_ts);
-            if st.lucky_num < req_luck {
-                return Err("luck_not_enough");
-            }
-            if st.claimed_boxes.contains(&reward_id) {
-                return Err("box_already_claimed");
-            }
-            st.claimed_boxes.insert(reward_id);
-            if st.claimed_boxes.len() >= 3 {
-                st.lucky_num = st.lucky_num.saturating_sub(1_500);
-                st.claimed_boxes.clear();
-            }
+        let mut staged_player = player.clone();
+        let mut staged_st = self.sync_state(staged_player.uid, now_ts).clone();
+        if staged_st.lucky_num < req_luck {
+            return Err("luck_not_enough");
+        }
+        if staged_st.claimed_boxes.contains(&reward_id) {
+            return Err("box_already_claimed");
+        }
+        staged_st.claimed_boxes.insert(reward_id);
+        if staged_st.claimed_boxes.len() >= 3 {
+            staged_st.lucky_num = staged_st.lucky_num.saturating_sub(1_500);
+            staged_st.claimed_boxes.clear();
         }
 
-        let deltas = player.bag.add_item(tid, 1, now_ts)?;
+        let deltas = staged_player.bag.add_item(tid, 1, now_ts)?;
+        self.states.insert(staged_player.uid, staged_st);
+        *player = staged_player;
         let mut pushes = Vec::new();
         if let Some(bp) = BagState::build_update_push(&deltas, now_ts) {
             pushes.push(bp);
@@ -1912,18 +1966,25 @@ impl ActivityRecruitEngine {
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let count: u32 = if is_ten { 10 } else { 1 };
-        let mut bag_deltas = if player.bag.count_by_tid(Self::TOKEN_SOUL_STONE) >= count {
-            player.bag.consume_item(Self::TOKEN_SOUL_STONE, count)?
-        } else if player.bag.count_by_tid(TavernRaffleEngine::TOKEN_RECRUIT_SEAL) >= count * 300 {
-            player
+        let mut staged_player = player.clone();
+        let mut staged_st = self.soul_stone.entry(staged_player.uid).or_default().clone();
+        let mut bag_deltas = if staged_player.bag.count_by_tid(Self::TOKEN_SOUL_STONE) >= count {
+            staged_player
+                .bag
+                .consume_item(Self::TOKEN_SOUL_STONE, count)?
+        } else if staged_player
+            .bag
+            .count_by_tid(TavernRaffleEngine::TOKEN_RECRUIT_SEAL)
+            >= count * 300
+        {
+            staged_player
                 .bag
                 .consume_item(TavernRaffleEngine::TOKEN_RECRUIT_SEAL, count * 300)?
         } else {
             return Err("not_enough_soul_stone_tokens");
         };
 
-        let st = self.soul_stone.entry(player.uid).or_default();
-        st.score = st.score.saturating_add(count);
+        staged_st.score = staged_st.score.saturating_add(count);
 
         const HUNSHI_WHOLE: &[u32] = &[4_600_101, 4_600_102, 4_600_103, 4_600_104];
         const HUNSHI_FRAGS: &[u32] = &[4_700_110, 4_700_111, 4_700_112, 4_700_113, 4_700_401];
@@ -1934,13 +1995,15 @@ impl ActivityRecruitEngine {
             } else {
                 (HUNSHI_FRAGS[self.rng.gen_below(HUNSHI_FRAGS.len() as u32) as usize], 5u32)
             };
-            bag_deltas.extend(player.bag.add_item(tid, qty, now_ts)?);
+            bag_deltas.extend(staged_player.bag.add_item(tid, qty, now_ts)?);
             drops.push(DtoValue::map([(
                 "item",
                 DtoValue::map([(tid.to_string(), DtoValue::from(qty))]),
             )]));
         }
 
+        self.soul_stone.insert(staged_player.uid, staged_st);
+        *player = staged_player;
         let mut pushes = Vec::new();
         if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
             pushes.push(bp);
@@ -1959,23 +2022,21 @@ impl ActivityRecruitEngine {
             return Err("invalid_box_id");
         }
         let req = THRESHOLDS[(box_id - 1) as usize];
-        {
-            let st = self.soul_stone.entry(player.uid).or_default();
-            if st.got_num >= 4 {
-                return Err("box_round_limit_reached");
-            }
-            if st.score < req {
-                return Err("score_not_enough");
-            }
-            if st.claimed_boxes.contains(&box_id) {
-                return Err("box_already_claimed");
-            }
-            st.claimed_boxes.insert(box_id);
-            if st.claimed_boxes.len() >= 5 {
-                st.score = st.score.saturating_sub(400);
-                st.got_num += 1;
-                st.claimed_boxes.clear();
-            }
+        let mut staged_st = self.soul_stone.entry(player.uid).or_default().clone();
+        if staged_st.got_num >= 4 {
+            return Err("box_round_limit_reached");
+        }
+        if staged_st.score < req {
+            return Err("score_not_enough");
+        }
+        if staged_st.claimed_boxes.contains(&box_id) {
+            return Err("box_already_claimed");
+        }
+        staged_st.claimed_boxes.insert(box_id);
+        if staged_st.claimed_boxes.len() >= 5 {
+            staged_st.score = staged_st.score.saturating_sub(400);
+            staged_st.got_num += 1;
+            staged_st.claimed_boxes.clear();
         }
         // Exact `activity_hunshi_recruit.json` `box_reward1..5`
         let (extra_tid, extra_qty) = match box_id {
@@ -1999,6 +2060,7 @@ impl ActivityRecruitEngine {
             ],
             now_ts,
         )?;
+        self.soul_stone.insert(player.uid, staged_st);
         Ok((DtoValue::from("ok"), pushes))
     }
 
@@ -2017,23 +2079,28 @@ impl ActivityRecruitEngine {
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let count: u32 = if is_ten { 10 } else { 1 };
+        let mut staged_player = player.clone();
+        let mut staged_st = self.famous_hero.entry(staged_player.uid).or_default().clone();
         let mut bag_deltas = if use_type == 0 {
             let seal_cost = 300 * count;
-            if player.bag.count_by_tid(TavernRaffleEngine::TOKEN_RECRUIT_SEAL) < seal_cost {
+            if staged_player
+                .bag
+                .count_by_tid(TavernRaffleEngine::TOKEN_RECRUIT_SEAL)
+                < seal_cost
+            {
                 return Err("not_enough_recruit_seal");
             }
-            player
+            staged_player
                 .bag
                 .consume_item(TavernRaffleEngine::TOKEN_RECRUIT_SEAL, seal_cost)?
         } else {
-            if player.bag.count_by_tid(Self::TOKEN_FAMOUS) < count {
+            if staged_player.bag.count_by_tid(Self::TOKEN_FAMOUS) < count {
                 return Err("not_enough_famous_tokens");
             }
-            player.bag.consume_item(Self::TOKEN_FAMOUS, count)?
+            staged_player.bag.consume_item(Self::TOKEN_FAMOUS, count)?
         };
 
-        let st = self.famous_hero.entry(player.uid).or_default();
-        st.score = st.score.saturating_add(count * 10);
+        staged_st.score = staged_st.score.saturating_add(count * 10);
 
         let featured_frag = RED_HERO_FRAGS[(pos.saturating_sub(1) as usize) % RED_HERO_FRAGS.len()];
         let mut drops = Vec::with_capacity(count as usize);
@@ -2043,13 +2110,15 @@ impl ActivityRecruitEngine {
             } else {
                 (ORANGE_HERO_FRAGS[self.rng.gen_below(ORANGE_HERO_FRAGS.len() as u32) as usize], 5)
             };
-            bag_deltas.extend(player.bag.add_item(tid, qty, now_ts)?);
+            bag_deltas.extend(staged_player.bag.add_item(tid, qty, now_ts)?);
             drops.push(DtoValue::map([(
                 "item",
                 DtoValue::map([(tid.to_string(), DtoValue::from(qty))]),
             )]));
         }
 
+        self.famous_hero.insert(staged_player.uid, staged_st);
+        *player = staged_player;
         let mut pushes = Vec::new();
         if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
             pushes.push(bp);
@@ -2068,16 +2137,14 @@ impl ActivityRecruitEngine {
             return Err("invalid_box_id");
         }
         let req = THRESHOLDS[(box_id - 1) as usize];
-        {
-            let st = self.famous_hero.entry(player.uid).or_default();
-            if st.score < req {
-                return Err("score_not_enough");
-            }
-            if st.claimed_boxes.contains(&box_id) {
-                return Err("box_already_claimed");
-            }
-            st.claimed_boxes.insert(box_id);
+        let mut staged_st = self.famous_hero.entry(player.uid).or_default().clone();
+        if staged_st.score < req {
+            return Err("score_not_enough");
         }
+        if staged_st.claimed_boxes.contains(&box_id) {
+            return Err("box_already_claimed");
+        }
+        staged_st.claimed_boxes.insert(box_id);
         let frag_tid = RED_HERO_FRAGS[(box_id as usize) % RED_HERO_FRAGS.len()];
         let pushes = grant_rewards_to_player(
             player,
@@ -2087,6 +2154,7 @@ impl ActivityRecruitEngine {
             }],
             now_ts,
         )?;
+        self.famous_hero.insert(player.uid, staged_st);
         Ok((DtoValue::from("ok"), pushes))
     }
 
@@ -2104,18 +2172,25 @@ impl ActivityRecruitEngine {
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let count: u32 = if is_ten { 10 } else { 1 };
-        let mut bag_deltas = if player.bag.count_by_tid(Self::TOKEN_TOP_ANIMAL) >= count {
-            player.bag.consume_item(Self::TOKEN_TOP_ANIMAL, count)?
-        } else if player.bag.count_by_tid(TavernRaffleEngine::TOKEN_RECRUIT_SEAL) >= count * 300 {
-            player
+        let mut staged_player = player.clone();
+        let mut staged_st = self.top_animal.entry(staged_player.uid).or_default().clone();
+        let mut bag_deltas = if staged_player.bag.count_by_tid(Self::TOKEN_TOP_ANIMAL) >= count {
+            staged_player
+                .bag
+                .consume_item(Self::TOKEN_TOP_ANIMAL, count)?
+        } else if staged_player
+            .bag
+            .count_by_tid(TavernRaffleEngine::TOKEN_RECRUIT_SEAL)
+            >= count * 300
+        {
+            staged_player
                 .bag
                 .consume_item(TavernRaffleEngine::TOKEN_RECRUIT_SEAL, count * 300)?
         } else {
             return Err("not_enough_top_animal_tokens");
         };
 
-        let st = self.top_animal.entry(player.uid).or_default();
-        st.score = st.score.saturating_add(count);
+        staged_st.score = staged_st.score.saturating_add(count);
 
         // Verified in `topAnimal/item_topAnimal.json` (`5400001` Tỳ Hưu, `5400002` Nhai Tí)
         // & `item_topAnimal_fragment.json` (`5500001`, `5500002`)
@@ -2129,13 +2204,15 @@ impl ActivityRecruitEngine {
             } else {
                 (frag_tid, 5u32)
             };
-            bag_deltas.extend(player.bag.add_item(tid, qty, now_ts)?);
+            bag_deltas.extend(staged_player.bag.add_item(tid, qty, now_ts)?);
             drops.push(DtoValue::map([(
                 "item",
                 DtoValue::map([(tid.to_string(), DtoValue::from(qty))]),
             )]));
         }
 
+        self.top_animal.insert(staged_player.uid, staged_st);
+        *player = staged_player;
         let mut pushes = Vec::new();
         if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
             pushes.push(bp);
@@ -2154,20 +2231,18 @@ impl ActivityRecruitEngine {
             return Err("invalid_box_id");
         }
         let req = THRESHOLDS[(box_id - 1) as usize];
-        {
-            let st = self.top_animal.entry(player.uid).or_default();
-            if st.score < req {
-                return Err("score_not_enough");
-            }
-            if st.claimed_boxes.contains(&box_id) {
-                return Err("box_already_claimed");
-            }
-            st.claimed_boxes.insert(box_id);
-            if st.claimed_boxes.len() >= 5 {
-                st.score = st.score.saturating_sub(400);
-                st.got_num += 1;
-                st.claimed_boxes.clear();
-            }
+        let mut staged_st = self.top_animal.entry(player.uid).or_default().clone();
+        if staged_st.score < req {
+            return Err("score_not_enough");
+        }
+        if staged_st.claimed_boxes.contains(&box_id) {
+            return Err("box_already_claimed");
+        }
+        staged_st.claimed_boxes.insert(box_id);
+        if staged_st.claimed_boxes.len() >= 5 {
+            staged_st.score = staged_st.score.saturating_sub(400);
+            staged_st.got_num += 1;
+            staged_st.claimed_boxes.clear();
         }
         let pushes = grant_rewards_to_player(
             player,
@@ -2183,6 +2258,7 @@ impl ActivityRecruitEngine {
             ],
             now_ts,
         )?;
+        self.top_animal.insert(player.uid, staged_st);
         Ok((DtoValue::from("ok"), pushes))
     }
 
@@ -2193,16 +2269,18 @@ impl ActivityRecruitEngine {
         task_id: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let map = match token_tid {
-            Self::TOKEN_SOUL_STONE => &mut self.soul_stone,
-            Self::TOKEN_TOP_ANIMAL => &mut self.top_animal,
-            _ => &mut self.famous_hero,
+        let mut staged_st = {
+            let map = match token_tid {
+                Self::TOKEN_SOUL_STONE => &mut self.soul_stone,
+                Self::TOKEN_TOP_ANIMAL => &mut self.top_animal,
+                _ => &mut self.famous_hero,
+            };
+            map.entry(player.uid).or_default().clone()
         };
-        let st = map.entry(player.uid).or_default();
-        if st.claimed_tasks.contains(&task_id) {
+        if staged_st.claimed_tasks.contains(&task_id) {
             return Err("task_already_claimed");
         }
-        st.claimed_tasks.insert(task_id);
+        staged_st.claimed_tasks.insert(task_id);
         let pushes = grant_rewards_to_player(
             player,
             &[RewardEntry::Item {
@@ -2211,6 +2289,12 @@ impl ActivityRecruitEngine {
             }],
             now_ts,
         )?;
+        let map = match token_tid {
+            Self::TOKEN_SOUL_STONE => &mut self.soul_stone,
+            Self::TOKEN_TOP_ANIMAL => &mut self.top_animal,
+            _ => &mut self.famous_hero,
+        };
+        map.insert(player.uid, staged_st);
         let fix_tb = DtoValue::array([DtoValue::array([
             DtoValue::from(4u32),
             DtoValue::from(token_tid),
@@ -2273,18 +2357,18 @@ impl LimitArmRaffleEngine {
         if player.gold < cost {
             return Err("not_enough_gold");
         }
-        player.gold -= cost;
-
-        let st = self.states.entry(player.uid).or_default();
-        st.count += num;
-        st.point += num * 10;
+        let mut staged_player = player.clone();
+        let mut staged_st = self.states.entry(staged_player.uid).or_default().clone();
+        staged_player.gold -= cost;
+        staged_st.count += num;
+        staged_st.point += num * 10;
 
         const ARM_FRAGS: &[u32] = &[3_145_001, 3_145_002, 3_145_003, 3_145_004];
         let mut item_map = BTreeMap::new();
         let mut bag_deltas = Vec::new();
         for _ in 0..num {
             let tid = ARM_FRAGS[self.rng.gen_below(ARM_FRAGS.len() as u32) as usize];
-            bag_deltas.extend(player.bag.add_item(tid, 2, now_ts)?);
+            bag_deltas.extend(staged_player.bag.add_item(tid, 2, now_ts)?);
             let prev = item_map
                 .get(&tid.to_string())
                 .and_then(DtoValue::as_u32)
@@ -2292,6 +2376,8 @@ impl LimitArmRaffleEngine {
             item_map.insert(tid.to_string(), DtoValue::from(prev + 2));
         }
 
+        self.states.insert(staged_player.uid, staged_st);
+        *player = staged_player;
         let mut pushes = Vec::new();
         if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
             pushes.push(bp);
@@ -2318,16 +2404,14 @@ impl LimitArmRaffleEngine {
         let &req = REQ_POINTS
             .get(box_idx_0based as usize)
             .ok_or("invalid_arm_box")?;
-        {
-            let st = self.states.entry(player.uid).or_default();
-            if st.point < req {
-                return Err("point_not_enough");
-            }
-            if st.claimed_boxes.contains(&box_idx_0based) {
-                return Err("box_already_claimed");
-            }
-            st.claimed_boxes.insert(box_idx_0based);
+        let mut staged_st = self.states.entry(player.uid).or_default().clone();
+        if staged_st.point < req {
+            return Err("point_not_enough");
         }
+        if staged_st.claimed_boxes.contains(&box_idx_0based) {
+            return Err("box_already_claimed");
+        }
+        staged_st.claimed_boxes.insert(box_idx_0based);
         let pushes = grant_rewards_to_player(
             player,
             &[RewardEntry::Item {
@@ -2336,6 +2420,7 @@ impl LimitArmRaffleEngine {
             }],
             now_ts,
         )?;
+        self.states.insert(player.uid, staged_st);
         Ok((DtoValue::from("ok"), pushes))
     }
 }
@@ -2379,8 +2464,20 @@ impl SecondaryRaffleHub {
                 Some(self.godarm.draw(player, true, now_ts))
             }
             "godarmRaffle.receiveLuckHeroGift" | "tmGodarmRaffle.receiveLuckHeroGift" => {
-                let score = args.first().and_then(DtoValue::as_u32).unwrap_or(500);
-                let idx = args.get(1).and_then(DtoValue::as_u32).unwrap_or(0);
+                let score = match crate::engine::parse_optional_positive_dto_u32(
+                    args.first(),
+                    "invalid_godarm_luck_score",
+                ) {
+                    Err(code) => return Some(Err(code)),
+                    Ok(opt) => opt.unwrap_or(500),
+                };
+                let idx = match crate::engine::parse_optional_nonneg_dto_u32(
+                    args.get(1),
+                    "invalid_godarm_choice",
+                ) {
+                    Err(code) => return Some(Err(code)),
+                    Ok(opt) => opt.unwrap_or(0),
+                };
                 Some(self.godarm.receive_luck_gift(player, score, idx, now_ts))
             }
 
@@ -2389,16 +2486,42 @@ impl SecondaryRaffleHub {
                 Vec::new(),
             ))),
             "heroLegendRaffle.buyToken" | "tmHeroLegendRaffle.buyToken" => {
-                let num = args.first().and_then(DtoValue::as_u32).unwrap_or(1);
-                Some(self.hero_legend.buy_token(player, num, now_ts))
+                match crate::engine::parse_optional_positive_dto_u32(
+                    args.first(),
+                    "invalid_buy_num",
+                ) {
+                    Err(code) => Some(Err(code)),
+                    Ok(num_opt) => {
+                        Some(self.hero_legend.buy_token(player, num_opt.unwrap_or(1), now_ts))
+                    }
+                }
             }
             "heroLegendRaffle.raffle" | "tmHeroLegendRaffle.raffle" => {
-                let times = args.first().and_then(DtoValue::as_u32).unwrap_or(1);
-                Some(self.hero_legend.raffle(player, times, now_ts))
+                match crate::engine::parse_optional_positive_dto_u32(
+                    args.first(),
+                    "invalid_raffle_num",
+                ) {
+                    Err(code) => Some(Err(code)),
+                    Ok(times_opt) => {
+                        Some(self.hero_legend.raffle(player, times_opt.unwrap_or(1), now_ts))
+                    }
+                }
             }
             "heroLegendRaffle.receiveReward" | "tmHeroLegendRaffle.receiveReward" => {
-                let rid = args.first().and_then(DtoValue::as_u32).unwrap_or(1);
-                let cidx = args.get(1).and_then(DtoValue::as_u32).unwrap_or(0);
+                let rid = match crate::engine::parse_optional_positive_dto_u32(
+                    args.first(),
+                    "invalid_herolegend_box",
+                ) {
+                    Err(code) => return Some(Err(code)),
+                    Ok(opt) => opt.unwrap_or(1),
+                };
+                let cidx = match crate::engine::parse_optional_nonneg_dto_u32(
+                    args.get(1),
+                    "invalid_herolegend_choice",
+                ) {
+                    Err(code) => return Some(Err(code)),
+                    Ok(opt) => opt.unwrap_or(0),
+                };
                 Some(self.hero_legend.receive_reward(player, rid, cidx, now_ts))
             }
 
@@ -2406,16 +2529,31 @@ impl SecondaryRaffleHub {
                 Some(Ok((self.festival.soul_stone_get_info(player.uid), Vec::new())))
             }
             "activitySoulStoneRecruit.raffle" | "tmActivitySoulStoneRecruit.raffle" => {
-                let pos = args.first().and_then(DtoValue::as_u32).unwrap_or(1);
+                let pos = match crate::engine::parse_optional_positive_dto_u32(
+                    args.first(),
+                    "invalid_raffle_pos",
+                ) {
+                    Err(code) => return Some(Err(code)),
+                    Ok(opt) => opt.unwrap_or(1),
+                };
                 let is_ten = args.get(1).and_then(DtoValue::as_bool).unwrap_or(false);
                 Some(self.festival.soul_stone_raffle(player, pos, is_ten, now_ts))
             }
             "activitySoulStoneRecruit.openBox" | "tmActivitySoulStoneRecruit.openBox" => {
-                let box_id = extract_box_id_arg(args).unwrap_or(1);
+                let box_id = match parse_optional_box_id_arg(args) {
+                    Err(code) => return Some(Err(code)),
+                    Ok(id) => id,
+                };
                 Some(self.festival.soul_stone_open_box(player, box_id, now_ts))
             }
             "activitySoulStoneRecruit.getTaskReward" | "tmActivitySoulStoneRecruit.getTaskReward" => {
-                let tid = args.first().and_then(DtoValue::as_u32).unwrap_or(1);
+                let tid = match crate::engine::parse_optional_positive_dto_u32(
+                    args.first(),
+                    "invalid_task_id",
+                ) {
+                    Err(code) => return Some(Err(code)),
+                    Ok(opt) => opt.unwrap_or(1),
+                };
                 Some(self.festival.claim_task_reward(
                     player,
                     ActivityRecruitEngine::TOKEN_SOUL_STONE,
@@ -2431,17 +2569,38 @@ impl SecondaryRaffleHub {
                 Some(Ok((self.festival.famous_get_info(player.uid), Vec::new())))
             }
             "activityFamousRaffle.raffle" | "tmActivityFamousRaffle.raffle" => {
-                let pos = args.first().and_then(DtoValue::as_u32).unwrap_or(1);
-                let use_type = args.get(1).and_then(DtoValue::as_u32).unwrap_or(1);
+                let pos = match crate::engine::parse_optional_positive_dto_u32(
+                    args.first(),
+                    "invalid_raffle_pos",
+                ) {
+                    Err(code) => return Some(Err(code)),
+                    Ok(opt) => opt.unwrap_or(1),
+                };
+                let use_type = match crate::engine::parse_optional_nonneg_dto_u32(
+                    args.get(1),
+                    "invalid_use_type",
+                ) {
+                    Err(code) => return Some(Err(code)),
+                    Ok(opt) => opt.unwrap_or(1),
+                };
                 let is_ten = args.get(2).and_then(DtoValue::as_bool).unwrap_or(false);
                 Some(self.festival.famous_raffle(player, pos, use_type, is_ten, now_ts))
             }
             "activityFamousRaffle.openBox" | "tmActivityFamousRaffle.openBox" => {
-                let box_id = extract_box_id_arg(args).unwrap_or(1);
+                let box_id = match parse_optional_box_id_arg(args) {
+                    Err(code) => return Some(Err(code)),
+                    Ok(id) => id,
+                };
                 Some(self.festival.famous_open_box(player, box_id, now_ts))
             }
             "activityFamousRaffle.getTaskReward" | "tmActivityFamousRaffle.getTaskReward" => {
-                let tid = args.first().and_then(DtoValue::as_u32).unwrap_or(1);
+                let tid = match crate::engine::parse_optional_positive_dto_u32(
+                    args.first(),
+                    "invalid_task_id",
+                ) {
+                    Err(code) => return Some(Err(code)),
+                    Ok(opt) => opt.unwrap_or(1),
+                };
                 Some(self.festival.claim_task_reward(
                     player,
                     ActivityRecruitEngine::TOKEN_FAMOUS,
@@ -2454,16 +2613,31 @@ impl SecondaryRaffleHub {
                 Some(Ok((self.festival.top_animal_get_info(player.uid), Vec::new())))
             }
             "activityTopAnimalRecruit.raffle" | "tmActivityTopAnimalRecruit.raffle" => {
-                let pos = args.first().and_then(DtoValue::as_u32).unwrap_or(1);
+                let pos = match crate::engine::parse_optional_positive_dto_u32(
+                    args.first(),
+                    "invalid_raffle_pos",
+                ) {
+                    Err(code) => return Some(Err(code)),
+                    Ok(opt) => opt.unwrap_or(1),
+                };
                 let is_ten = args.get(1).and_then(DtoValue::as_bool).unwrap_or(false);
                 Some(self.festival.top_animal_raffle(player, pos, is_ten, now_ts))
             }
             "activityTopAnimalRecruit.openBox" | "tmActivityTopAnimalRecruit.openBox" => {
-                let box_id = extract_box_id_arg(args).unwrap_or(1);
+                let box_id = match parse_optional_box_id_arg(args) {
+                    Err(code) => return Some(Err(code)),
+                    Ok(id) => id,
+                };
                 Some(self.festival.top_animal_open_box(player, box_id, now_ts))
             }
             "activityTopAnimalRecruit.getTaskReward" | "tmActivityTopAnimalRecruit.getTaskReward" => {
-                let tid = args.first().and_then(DtoValue::as_u32).unwrap_or(1);
+                let tid = match crate::engine::parse_optional_positive_dto_u32(
+                    args.first(),
+                    "invalid_task_id",
+                ) {
+                    Err(code) => return Some(Err(code)),
+                    Ok(opt) => opt.unwrap_or(1),
+                };
                 Some(self.festival.claim_task_reward(
                     player,
                     ActivityRecruitEngine::TOKEN_TOP_ANIMAL,
@@ -2475,11 +2649,24 @@ impl SecondaryRaffleHub {
 
             "raffleArm.getInfo" | "tmRaffleArm.getInfo" => Some(Ok((self.limit_arm.get_info(player.uid), Vec::new()))),
             "raffleArm.raffle" | "tmRaffleArm.raffle" => {
-                let num = args.first().and_then(DtoValue::as_u32).unwrap_or(1);
-                Some(self.limit_arm.raffle(player, num, now_ts))
+                match crate::engine::parse_optional_positive_dto_u32(
+                    args.first(),
+                    "invalid_arm_raffle_num",
+                ) {
+                    Err(code) => Some(Err(code)),
+                    Ok(num_opt) => {
+                        Some(self.limit_arm.raffle(player, num_opt.unwrap_or(1), now_ts))
+                    }
+                }
             }
             "raffleArm.getBoxReward" | "tmRaffleArm.getBoxReward" => {
-                let idx = args.first().and_then(DtoValue::as_u32).unwrap_or(0);
+                let idx = match crate::engine::parse_optional_nonneg_dto_u32(
+                    args.first(),
+                    "invalid_arm_box",
+                ) {
+                    Err(code) => return Some(Err(code)),
+                    Ok(opt) => opt.unwrap_or(0),
+                };
                 Some(self.limit_arm.get_box_reward(player, idx, now_ts))
             }
             "raffleArm.reciveRankReward" | "raffleArm.enter" | "raffleArm.leave" | "tmRaffleArm.reciveRankReward" | "tmRaffleArm.enter" | "tmRaffleArm.leave" => {
@@ -2590,24 +2777,42 @@ impl ShopOffer {
     }
 
     /// Computes exact total currency cost for buying `buy_num` more units starting from `self.bought`,
-    /// applying `GoldShop` stepped `increase_array` (`ShopItem:getCostMoney`).
-    pub fn total_cost_for(&self, buy_num: u32) -> u64 {
-        if self.increase_steps.is_empty() {
-            return self.unit_price.saturating_mul(u64::from(buy_num));
+    /// applying `GoldShop` stepped `increase_array` (`ShopItem:getCostMoney`) in O(`increase_steps.len()`).
+    /// Returns `None` if the total cost overflows `u64`.
+    pub fn total_cost_for(&self, buy_num: u32) -> Option<u64> {
+        if buy_num == 0 {
+            return Some(0);
         }
-        let mut sum = 0u64;
-        for k in 1..=buy_num {
-            let nth = self.bought.saturating_add(k);
-            let mut add = self.increase_steps.last().map_or(0, |s| s.1);
-            for &(up_to, step_add) in self.increase_steps {
-                if nth <= up_to {
-                    add = step_add;
+        if self.increase_steps.is_empty() {
+            let total = u128::from(self.unit_price).checked_mul(u128::from(buy_num))?;
+            return u64::try_from(total).ok();
+        }
+        let mut cursor = u64::from(self.bought);
+        let end = cursor + u64::from(buy_num);
+        let mut total = 0u128;
+        for &(up_to, step_add) in self.increase_steps {
+            let step_end = if up_to == u32::MAX {
+                end
+            } else {
+                end.min(u64::from(up_to))
+            };
+            if cursor < step_end {
+                let count = u128::from(step_end - cursor);
+                let unit = u128::from(self.unit_price).checked_add(u128::from(step_add))?;
+                total = total.checked_add(count.checked_mul(unit)?)?;
+                cursor = step_end;
+                if cursor >= end {
                     break;
                 }
             }
-            sum = sum.saturating_add(self.unit_price.saturating_add(add));
         }
-        sum
+        if cursor < end {
+            let tail_add = self.increase_steps.last().map_or(0, |s| s.1);
+            let count = u128::from(end - cursor);
+            let unit = u128::from(self.unit_price).checked_add(u128::from(tail_add))?;
+            total = total.checked_add(count.checked_mul(unit)?)?;
+        }
+        u64::try_from(total).ok()
     }
 
     /// Emits exact `ShopItem:initShopData` wire fields (`idx`, `id`, and **`num`** — NOT only `buy_num`!).
@@ -3173,6 +3378,45 @@ fn offer_from_static_row(idx: u32, row: StaticWareRow) -> ShopOffer {
     }
 }
 
+static SHOP_WARES_TABLE: std::sync::OnceLock<
+    std::collections::HashMap<(u32, bool, u32), StaticWareRow>,
+> = std::sync::OnceLock::new();
+
+fn shop_wares_table() -> &'static std::collections::HashMap<(u32, bool, u32), StaticWareRow> {
+    SHOP_WARES_TABLE.get_or_init(|| {
+        let mut map = std::collections::HashMap::with_capacity(4096);
+        for line in include_str!("data/shop_wares.tsv").lines() {
+            let mut it = line.split('\t');
+            let (
+                Some(st),
+                Some(tm),
+                Some(id),
+                Some(rt),
+                Some(tid),
+                Some(qty),
+                Some(pt),
+                Some(pr),
+                Some(lim),
+            ) = (
+                it.next().and_then(|s| s.parse::<u32>().ok()),
+                it.next().and_then(|s| s.parse::<u8>().ok()),
+                it.next().and_then(|s| s.parse::<u32>().ok()),
+                it.next().and_then(|s| s.parse::<u32>().ok()),
+                it.next().and_then(|s| s.parse::<u32>().ok()),
+                it.next().and_then(|s| s.parse::<u32>().ok()),
+                it.next().and_then(|s| s.parse::<u32>().ok()),
+                it.next().and_then(|s| s.parse::<u64>().ok()),
+                it.next().and_then(|s| s.parse::<i32>().ok()),
+            )
+            else {
+                continue;
+            };
+            map.insert((st, tm != 0, id), (id, rt, tid, qty, pt, pr, lim, 0, 0, 0));
+        }
+        map
+    })
+}
+
 fn catalog_rows_for_shop(shop_type: u32, is_time_machine: bool) -> &'static [StaticWareRow] {
     match (shop_type, is_time_machine) {
         (7, true) => WARE_TM_TOWER_7,
@@ -3344,6 +3588,39 @@ impl ShopEngine {
         }
     }
 
+    fn normalize_free_timer(sheet: &mut PlayerShopSheet, cfg: ShopTypeConfig, now_ts: u64) {
+        if cfg.free_upper_limit == 0 || cfg.free_cd_secs == 0 {
+            sheet.free_num = 0;
+            if sheet.last_free_num_time == 0 || sheet.last_free_num_time > now_ts {
+                sheet.last_free_num_time = now_ts;
+            }
+            return;
+        }
+        if sheet.last_free_num_time == 0 || sheet.last_free_num_time > now_ts {
+            sheet.last_free_num_time = now_ts;
+        }
+        if sheet.free_num >= cfg.free_upper_limit {
+            sheet.free_num = cfg.free_upper_limit;
+            sheet.last_free_num_time = now_ts;
+            return;
+        }
+        let elapsed = now_ts.saturating_sub(sheet.last_free_num_time);
+        let ticks = (elapsed / cfg.free_cd_secs) as u32;
+        if ticks > 0 {
+            sheet.free_num = sheet
+                .free_num
+                .saturating_add(ticks)
+                .min(cfg.free_upper_limit);
+            if sheet.free_num >= cfg.free_upper_limit {
+                sheet.last_free_num_time = now_ts;
+            } else {
+                sheet.last_free_num_time = sheet
+                    .last_free_num_time
+                    .saturating_add(u64::from(ticks) * cfg.free_cd_secs);
+            }
+        }
+    }
+
     fn ensure_sheet_ext(
         &mut self,
         uid: u64,
@@ -3352,11 +3629,11 @@ impl ShopEngine {
         now_ts: u64,
     ) -> &mut PlayerShopSheet {
         let key = Self::sheet_map_key(shop_type, is_time_machine);
+        let cfg = config_for_shop_type(shop_type);
         let rng = &mut self.rng;
         let seq = &mut self.seq;
-        self.sheets.entry((uid, key)).or_insert_with(|| {
+        let sheet = self.sheets.entry((uid, key)).or_insert_with(|| {
             *seq += 1;
-            let cfg = config_for_shop_type(shop_type);
             PlayerShopSheet {
                 shop_type,
                 is_time_machine,
@@ -3374,7 +3651,9 @@ impl ShopEngine {
                 quick_buy_heroes: Vec::new(),
                 offers: Self::generate_offers(rng, shop_type, is_time_machine),
             }
-        })
+        });
+        Self::normalize_free_timer(sheet, cfg, now_ts);
+        sheet
     }
 
     /// Encodes `va_shop` as the exact 1-based nested array expected by `BaseShopData:getShopData()`
@@ -3511,14 +3790,44 @@ impl ShopEngine {
             {
                 return Err("stale_goods_key");
             }
-            let found = sheet
-                .offers
-                .iter()
-                .find(|o| {
-                    (o.idx == idx && (offer_id == 0 || o.id == offer_id))
-                        || (offer_id != 0 && idx == offer_id && o.id == offer_id)
-                })
-                .ok_or("offer_not_found")?;
+            let found_pos = sheet.offers.iter().position(|o| {
+                (o.idx == idx && (offer_id == 0 || o.id == offer_id))
+                    || (offer_id != 0 && (idx == offer_id || idx == 0) && o.id == offer_id)
+                    || (offer_id != 0 && o.id == offer_id)
+            });
+            let found = if let Some(pos) = found_pos {
+                &sheet.offers[pos]
+            } else {
+                // Lazy-materialize authentic DB shop wares (e.g. Shop Vinh Dự reward tab
+                // ids 101..123, or any fixed-tab item from shop.db / timeMachine_shop.db)
+                // that weren't in the initial 8-slot preview sheet.
+                let lookup_id = if offer_id != 0 { offer_id } else { idx };
+                let table = shop_wares_table();
+                let static_row = table
+                    .get(&(shop_type, is_time_machine, lookup_id))
+                    .or_else(|| {
+                        if is_time_machine {
+                            table.get(&(shop_type, false, lookup_id))
+                        } else {
+                            None
+                        }
+                    })
+                    .copied()
+                    .ok_or("offer_not_found")?;
+                let next_idx = if idx != 0 && !sheet.offers.iter().any(|o| o.idx == idx) {
+                    idx
+                } else {
+                    sheet
+                        .offers
+                        .iter()
+                        .map(|o| o.idx)
+                        .max()
+                        .unwrap_or(0)
+                        .saturating_add(1)
+                };
+                sheet.offers.push(offer_from_static_row(next_idx, static_row));
+                sheet.offers.last().expect("just pushed offer")
+            };
             let max_buy = found.effective_max_buy(vip, sheet.is_multi);
             if max_buy != u32::MAX && found.bought.saturating_add(buy_num) > max_buy {
                 return Err("exceed_buy_limit");
@@ -3526,7 +3835,16 @@ impl ShopEngine {
             (found.idx, found.clone())
         };
 
-        let total_cost = offer_snapshot.total_cost_for(buy_num);
+        let total_qty = offer_snapshot
+            .item_qty
+            .checked_mul(buy_num)
+            .ok_or("exceed_buy_limit")?;
+        if offer_snapshot.reward_type == 5 && total_qty > 1_000 {
+            return Err("exceed_buy_limit");
+        }
+        let total_cost = offer_snapshot
+            .total_cost_for(buy_num)
+            .ok_or("price_overflow")?;
         let price_type = offer_snapshot.currency.price_type_id();
 
         // Pre-flight check currency AND `need_item` BEFORE mutating anything!
@@ -3539,8 +3857,12 @@ impl ShopEngine {
                 _ => "not_enough_currency",
             });
         }
-        if let Some(need) = offer_snapshot.need_item {
-            let req_qty = need.qty.saturating_mul(buy_num);
+        let need_req_qty = if let Some(need) = offer_snapshot.need_item {
+            let req_qty = need.qty.checked_mul(buy_num).ok_or(if need.kind == 4 {
+                "not_enough_need_items"
+            } else {
+                "not_enough_sacrifice_heroes"
+            })?;
             if need.kind == 4 && player.bag.count_by_tid(need.tid) < req_qty {
                 return Err("not_enough_need_items");
             }
@@ -3555,52 +3877,63 @@ impl ShopEngine {
                     return Err("not_enough_sacrifice_heroes");
                 }
             }
-        }
+            Some((need, req_qty))
+        } else {
+            None
+        };
 
+        let mut staged_player = player.clone();
         let mut user_delta = Vec::new();
         let mut bag_deltas = Vec::new();
         let mut pre_pushes = Vec::new();
         let mut deleted_hids = Vec::new();
 
-        if let Some(field) = player.spend_currency_by_price_type(price_type, total_cost)? {
+        if let Some(field) = staged_player.spend_currency_by_price_type(price_type, total_cost)? {
             user_delta.push(field);
         }
 
-        if let Some(need) = offer_snapshot.need_item {
-            let req_qty = need.qty.saturating_mul(buy_num);
+        if let Some((need, req_qty)) = need_req_qty {
             if need.kind == 4 {
-                bag_deltas.extend(player.bag.consume_item(need.tid, req_qty)?);
+                bag_deltas.extend(staged_player.bag.consume_item(need.tid, req_qty)?);
             } else if need.kind == 5 {
-                deleted_hids = player.roster.remove_bench_heroes_by_htid(need.tid, req_qty)?;
+                deleted_hids = staged_player
+                    .roster
+                    .remove_bench_heroes_by_htid(need.tid, req_qty)?;
             }
         }
 
-        let total_qty = offer_snapshot.item_qty.saturating_mul(buy_num);
         match offer_snapshot.reward_type {
             4 => {
-                bag_deltas.extend(player.bag.add_item(offer_snapshot.item_tid, total_qty, now_ts)?);
+                bag_deltas.extend(staged_player.bag.add_item(
+                    offer_snapshot.item_tid,
+                    total_qty,
+                    now_ts,
+                )?);
             }
             5 => {
                 for _ in 0..total_qty {
-                    let (_, hpkt) = player
-                        .roster
-                        .recruit_hero_to_bench(offer_snapshot.item_tid, 1, now_ts);
+                    let (_, hpkt) = staged_player.roster.recruit_hero_to_bench(
+                        offer_snapshot.item_tid,
+                        1,
+                        now_ts,
+                    );
                     pre_pushes.push(hpkt);
                 }
             }
             other_pt => {
                 if let Some(field) =
-                    player.add_currency_by_price_type(other_pt, u64::from(total_qty))
+                    staged_player.add_currency_by_price_type(other_pt, u64::from(total_qty))
                 {
                     user_delta.push(field);
                 }
             }
         }
 
-        let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
+        let sheet = self.ensure_sheet_ext(staged_player.uid, shop_type, is_time_machine, now_ts);
         if let Some(offer) = sheet.offers.iter_mut().find(|o| o.idx == matched_idx) {
             offer.bought = offer.bought.saturating_add(buy_num);
         }
+        *player = staged_player;
 
         if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
             pre_pushes.insert(0, bp);
@@ -3755,9 +4088,23 @@ impl ShopEngine {
         let mut counts = [0u32; 4];
         let mut all_bag_deltas = Vec::new();
         let mut user_fields: BTreeMap<&'static str, DtoValue> = BTreeMap::new();
+        let mut staged_player = player.clone();
+        let sheet_key = (staged_player.uid, Self::sheet_map_key(shop_type, false));
+        let prev_sheet = self.sheets.get(&sheet_key).cloned();
 
         for _ in 0..5 {
-            let (ct, bdeltas, ufield) = self.step_one_refresh(player, shop_type, false, now_ts)?;
+            let (ct, bdeltas, ufield) =
+                match self.step_one_refresh(&mut staged_player, shop_type, false, now_ts) {
+                    Ok(v) => v,
+                    Err(e) => {
+                        if let Some(sh) = prev_sheet {
+                            self.sheets.insert(sheet_key, sh);
+                        } else {
+                            self.sheets.remove(&sheet_key);
+                        }
+                        return Err(e);
+                    }
+                };
             if (1..=4).contains(&ct) {
                 counts[(ct - 1) as usize] += 1;
             }
@@ -3766,6 +4113,7 @@ impl ShopEngine {
                 user_fields.insert(k, v);
             }
         }
+        *player = staged_player;
 
         let (va_shop, goods_list) = {
             let sheet = self.ensure_sheet_ext(player.uid, shop_type, false, now_ts);
@@ -3977,18 +4325,37 @@ impl ShopEngine {
                     .saturating_sub(offer.bought);
                 let capped = want_num.min(rem_limit);
                 let mut allowed = 0u32;
-                for k in 1..=capped {
-                    let c = offer.total_cost_for(k);
-                    if offer.currency == ShopCurrency::Gold
-                        && gold_limit > 0
-                        && gold_spent + c > u64::from(gold_limit)
-                    {
-                        break;
+                let mut lo = 1u32;
+                let mut hi = capped;
+                while lo <= hi {
+                    let mid = lo + (hi - lo) / 2;
+                    let fits = match offer.total_cost_for(mid) {
+                        Some(c) => {
+                            let within_gold = !(offer.currency == ShopCurrency::Gold
+                                && gold_limit > 0
+                                && gold_spent.saturating_add(c) > u64::from(gold_limit));
+                            let within_bal =
+                                player.currency_by_price_type(offer.currency.price_type_id()) >= c;
+                            let qty_fits = offer
+                                .item_qty
+                                .checked_mul(mid)
+                                .is_some_and(|tq| offer.reward_type != 5 || tq <= 1_000)
+                                && offer
+                                    .need_item
+                                    .is_none_or(|n| n.qty.checked_mul(mid).is_some());
+                            within_gold && within_bal && qty_fits
+                        }
+                        None => false,
+                    };
+                    if fits {
+                        allowed = mid;
+                        if mid == u32::MAX {
+                            break;
+                        }
+                        lo = mid + 1;
+                    } else {
+                        hi = mid - 1;
                     }
-                    if player.currency_by_price_type(offer.currency.price_type_id()) < c {
-                        break;
-                    }
-                    allowed = k;
                 }
                 (offer.idx, offer.id, offer.currency == ShopCurrency::Gold, allowed)
             };
@@ -4021,6 +4388,193 @@ impl ShopEngine {
             ]),
             now_ts,
         )
+    }
+
+    pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
+        let mut sheet_arr = Vec::new();
+        for (&(u, _), sheet) in &self.sheets {
+            if u != uid {
+                continue;
+            }
+            let offers: Vec<DtoValue> = sheet
+                .offers
+                .iter()
+                .map(|o| {
+                    let need_arr = o.need_item.map_or(DtoValue::Null, |n| {
+                        DtoValue::array([
+                            DtoValue::from(n.kind),
+                            DtoValue::from(n.tid),
+                            DtoValue::from(n.qty),
+                        ])
+                    });
+                    DtoValue::map([
+                        ("idx", DtoValue::from(o.idx)),
+                        ("id", DtoValue::from(o.id)),
+                        ("reward_type", DtoValue::from(o.reward_type)),
+                        ("item_tid", DtoValue::from(o.item_tid)),
+                        ("item_qty", DtoValue::from(o.item_qty)),
+                        ("price_type", DtoValue::from(o.currency.price_type_id())),
+                        ("unit_price", DtoValue::from(o.unit_price)),
+                        ("max_buy", DtoValue::from(o.max_buy)),
+                        ("bought", DtoValue::from(o.bought)),
+                        ("need_item", need_arr),
+                    ])
+                })
+                .collect();
+            sheet_arr.push(DtoValue::map([
+                ("shop_type", DtoValue::from(sheet.shop_type)),
+                ("is_tm", DtoValue::Bool(sheet.is_time_machine)),
+                ("goods_key_int", DtoValue::from(sheet.goods_key_int)),
+                ("goods_key", DtoValue::from(sheet.goods_key.as_str())),
+                ("refresh_epoch", DtoValue::from(sheet.refresh_epoch)),
+                ("free_num", DtoValue::from(sheet.free_num)),
+                ("refresh_free_num", DtoValue::from(sheet.refresh_free_num)),
+                ("refresh_num", DtoValue::from(sheet.refresh_num)),
+                ("refresh_item_num", DtoValue::from(sheet.refresh_item_num)),
+                ("last_free_num_time", DtoValue::from(sheet.last_free_num_time)),
+                ("is_multi", DtoValue::Bool(sheet.is_multi)),
+                (
+                    "normal_auto_buy_gold_limit",
+                    DtoValue::from(sheet.normal_auto_buy_gold_limit),
+                ),
+                (
+                    "quick_buy_items",
+                    DtoValue::Array(sheet.quick_buy_items.iter().copied().map(DtoValue::from).collect()),
+                ),
+                (
+                    "quick_buy_heroes",
+                    DtoValue::Array(sheet.quick_buy_heroes.iter().copied().map(DtoValue::from).collect()),
+                ),
+                ("offers", DtoValue::Array(offers)),
+            ]));
+        }
+        if sheet_arr.is_empty() {
+            return None;
+        }
+        Some(DtoValue::Array(sheet_arr))
+    }
+
+    pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
+        let Some(arr) = data.as_array() else {
+            return;
+        };
+        for item in arr {
+            let Some(m) = item.as_map() else {
+                continue;
+            };
+            let shop_type = m.get("shop_type").and_then(DtoValue::as_u32).unwrap_or(0);
+            if shop_type == 0 {
+                continue;
+            }
+            let is_tm = m.get("is_tm").and_then(DtoValue::as_bool).unwrap_or(false);
+            let gold_defaults = if shop_type == 8 {
+                build_gold_shop_offers()
+            } else {
+                Vec::new()
+            };
+            let static_pool = catalog_rows_for_shop(shop_type, is_tm);
+
+            let mut offers = Vec::new();
+            if let Some(off_arr) = m.get("offers").and_then(DtoValue::as_array) {
+                for ov in off_arr {
+                    let Some(om) = ov.as_map() else {
+                        continue;
+                    };
+                    let idx = om.get("idx").and_then(DtoValue::as_u32).unwrap_or(1);
+                    let id = om.get("id").and_then(DtoValue::as_u32).unwrap_or(0);
+                    let bought = om.get("bought").and_then(DtoValue::as_u32).unwrap_or(0);
+
+                    if let Some(mut base) = gold_defaults.iter().find(|o| o.id == id).cloned() {
+                        base.idx = idx;
+                        base.bought = bought;
+                        offers.push(base);
+                        continue;
+                    }
+                    if let Some(&row) = static_pool.iter().find(|r| r.0 == id) {
+                        let mut base = offer_from_static_row(idx, row);
+                        base.bought = bought;
+                        offers.push(base);
+                        continue;
+                    }
+                    let need_item = om
+                        .get("need_item")
+                        .and_then(DtoValue::as_array)
+                        .filter(|a| a.len() >= 3)
+                        .map(|a| ShopNeedItem {
+                            kind: a[0].as_u32().unwrap_or(4),
+                            tid: a[1].as_u32().unwrap_or(0),
+                            qty: a[2].as_u32().unwrap_or(0),
+                        });
+                    offers.push(ShopOffer {
+                        idx,
+                        id,
+                        reward_type: om.get("reward_type").and_then(DtoValue::as_u32).unwrap_or(4),
+                        item_tid: om.get("item_tid").and_then(DtoValue::as_u32).unwrap_or(0),
+                        item_qty: om.get("item_qty").and_then(DtoValue::as_u32).unwrap_or(1),
+                        currency: ShopCurrency::from_price_type(
+                            om.get("price_type").and_then(DtoValue::as_u32).unwrap_or(2),
+                        ),
+                        unit_price: om.get("unit_price").and_then(DtoValue::as_u64).unwrap_or(0),
+                        max_buy: om.get("max_buy").and_then(DtoValue::as_u32).unwrap_or(1),
+                        bought,
+                        need_item,
+                        increase_steps: &[],
+                        vip_lv_inc: 0,
+                        vip_buy_table: &[],
+                    });
+                }
+            }
+
+            let cfg = config_for_shop_type(shop_type);
+            let key = Self::sheet_map_key(shop_type, is_tm);
+            self.sheets.insert(
+                (uid, key),
+                PlayerShopSheet {
+                    shop_type,
+                    is_time_machine: is_tm,
+                    goods_key_int: m.get("goods_key_int").and_then(DtoValue::as_u32).unwrap_or(0),
+                    goods_key: m
+                        .get("goods_key")
+                        .and_then(DtoValue::as_str)
+                        .unwrap_or("0")
+                        .to_owned(),
+                    refresh_epoch: m.get("refresh_epoch").and_then(DtoValue::as_u64).unwrap_or(0),
+                    free_num: m
+                        .get("free_num")
+                        .and_then(DtoValue::as_u32)
+                        .unwrap_or(cfg.free_upper_limit),
+                    refresh_free_num: m
+                        .get("refresh_free_num")
+                        .and_then(DtoValue::as_u32)
+                        .unwrap_or(0),
+                    refresh_num: m.get("refresh_num").and_then(DtoValue::as_u32).unwrap_or(0),
+                    refresh_item_num: m
+                        .get("refresh_item_num")
+                        .and_then(DtoValue::as_u32)
+                        .unwrap_or(0),
+                    last_free_num_time: m
+                        .get("last_free_num_time")
+                        .and_then(DtoValue::as_u64)
+                        .unwrap_or(0),
+                    is_multi: m.get("is_multi").and_then(DtoValue::as_bool).unwrap_or(false),
+                    normal_auto_buy_gold_limit: m
+                        .get("normal_auto_buy_gold_limit")
+                        .and_then(DtoValue::as_u32)
+                        .unwrap_or(0),
+                    quick_buy_items: m
+                        .get("quick_buy_items")
+                        .and_then(DtoValue::as_array)
+                        .map(|a| a.iter().filter_map(DtoValue::as_u32).collect())
+                        .unwrap_or_default(),
+                    quick_buy_heroes: m
+                        .get("quick_buy_heroes")
+                        .and_then(DtoValue::as_array)
+                        .map(|a| a.iter().filter_map(DtoValue::as_u32).collect())
+                        .unwrap_or_default(),
+                    offers,
+                },
+            );
+        }
     }
 }
 
@@ -4096,18 +4650,17 @@ impl TimeMachineTraderEngine {
         if gift_id != 1 {
             return Err("invalid_trader_gift");
         }
-        {
-            let st = self.sync_day(player.uid, now_ts);
-            if st.daily_free_bought >= 1 {
-                return Err("free_gift_already_claimed");
-            }
-            st.daily_free_bought = 1;
+        let mut staged_st = self.sync_day(player.uid, now_ts).clone();
+        if staged_st.daily_free_bought >= 1 {
+            return Err("free_gift_already_claimed");
         }
+        staged_st.daily_free_bought = 1;
         let pushes = grant_rewards_to_player(
             player,
             &[RewardEntry::Item { tid: 22102, qty: 25 }],
             now_ts,
         )?;
+        self.states.insert(player.uid, staged_st);
         Ok((DtoValue::from("ok"), pushes))
     }
 
@@ -4122,22 +4675,19 @@ impl TimeMachineTraderEngine {
             return Err("invalid_fund_id");
         }
         let req_exp = fund_id * 100;
-        let (grant_normal, grant_high) = {
-            let st = self.sync_day(player.uid, now_ts);
-            if st.fund_exp < req_exp {
-                return Err("fund_exp_not_enough");
-            }
-            let gn = !st.claimed_normal.contains(&fund_id);
-            let gh = st.fund_high && !st.claimed_high.contains(&fund_id);
-            if !gn && !gh {
-                return Err("fund_reward_already_claimed");
-            }
-            st.claimed_normal.insert(fund_id);
-            if st.fund_high {
-                st.claimed_high.insert(fund_id);
-            }
-            (gn, gh)
-        };
+        let mut staged_st = self.sync_day(player.uid, now_ts).clone();
+        if staged_st.fund_exp < req_exp {
+            return Err("fund_exp_not_enough");
+        }
+        let grant_normal = !staged_st.claimed_normal.contains(&fund_id);
+        let grant_high = staged_st.fund_high && !staged_st.claimed_high.contains(&fund_id);
+        if !grant_normal && !grant_high {
+            return Err("fund_reward_already_claimed");
+        }
+        staged_st.claimed_normal.insert(fund_id);
+        if staged_st.fund_high {
+            staged_st.claimed_high.insert(fund_id);
+        }
 
         let mut entries = Vec::new();
         if grant_normal {
@@ -4151,7 +4701,52 @@ impl TimeMachineTraderEngine {
             entries.push(RewardEntry::Item { tid: 19181, qty: 50 });
         }
         let pushes = grant_rewards_to_player(player, &entries, now_ts)?;
+        self.states.insert(player.uid, staged_st);
         Ok((DtoValue::from("ok"), pushes))
+    }
+
+    pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
+        let st = self.states.get(&uid)?;
+        Some(DtoValue::map([
+            ("day_bucket", DtoValue::from(st.day_bucket)),
+            ("fund_exp", DtoValue::from(st.fund_exp)),
+            ("fund_high", DtoValue::Bool(st.fund_high)),
+            (
+                "claimed_normal",
+                DtoValue::Array(st.claimed_normal.iter().copied().map(DtoValue::from).collect()),
+            ),
+            (
+                "claimed_high",
+                DtoValue::Array(st.claimed_high.iter().copied().map(DtoValue::from).collect()),
+            ),
+            ("daily_free_bought", DtoValue::from(st.daily_free_bought)),
+        ]))
+    }
+
+    pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
+        let Some(m) = data.as_map() else {
+            return;
+        };
+        let st = PlayerTraderShopState {
+            day_bucket: m.get("day_bucket").and_then(DtoValue::as_u64).unwrap_or(0),
+            fund_exp: m.get("fund_exp").and_then(DtoValue::as_u32).unwrap_or(100),
+            fund_high: m.get("fund_high").and_then(DtoValue::as_bool).unwrap_or(false),
+            claimed_normal: m
+                .get("claimed_normal")
+                .and_then(DtoValue::as_array)
+                .map(|a| a.iter().filter_map(DtoValue::as_u32).collect())
+                .unwrap_or_default(),
+            claimed_high: m
+                .get("claimed_high")
+                .and_then(DtoValue::as_array)
+                .map(|a| a.iter().filter_map(DtoValue::as_u32).collect())
+                .unwrap_or_default(),
+            daily_free_bought: m
+                .get("daily_free_bought")
+                .and_then(DtoValue::as_u32)
+                .unwrap_or(0),
+        };
+        self.states.insert(uid, st);
     }
 }
 
@@ -4200,18 +4795,32 @@ impl BabelTowerShopEngine {
             return Err("invalid_buy_num");
         }
         let (unit_gold, unit_score) = Self::item_price_and_score(goods_id);
-        let cost = (unit_gold * u64::from(num)) as i64;
+        let cost_u64 = unit_gold
+            .checked_mul(u64::from(num))
+            .ok_or("price_overflow")?;
+        let cost = i64::try_from(cost_u64).map_err(|_| "price_overflow")?;
+        let cur_bought = self
+            .bought
+            .get(&player.uid)
+            .and_then(|m| m.get(&goods_id))
+            .copied()
+            .unwrap_or(0);
+        let new_bought = cur_bought.checked_add(num).ok_or("buy_limit_reached")?;
+        let score_add = unit_score
+            .checked_mul(u64::from(num))
+            .ok_or("price_overflow")?;
+        let cur_score = self.scores.get(&player.uid).copied().unwrap_or(0);
+        let new_score = cur_score.checked_add(score_add).ok_or("price_overflow")?;
+
         if player.gold < cost {
             return Err("not_enough_gold");
         }
         player.gold -= cost;
-        *self
-            .bought
+        self.bought
             .entry(player.uid)
             .or_default()
-            .entry(goods_id)
-            .or_insert(0) += num;
-        *self.scores.entry(player.uid).or_insert(0) += unit_score * u64::from(num);
+            .insert(goods_id, new_bought);
+        self.scores.insert(player.uid, new_score);
         let pushes = vec![PlayerState::build_user_update_push(
             [("gold", DtoValue::from(player.gold))],
             now_ts,
@@ -4231,25 +4840,89 @@ impl BabelTowerShopEngine {
         }
         let mut total_gold = 0u64;
         let mut total_score = 0u64;
-        for &(gid, qty) in buy_tb {
-            let (ug, us) = Self::item_price_and_score(gid);
-            total_gold += ug * u64::from(qty);
-            total_score += us * u64::from(qty);
+        let mut staged_bought: BTreeMap<u32, u32> = BTreeMap::new();
+        {
+            let existing = self.bought.get(&player.uid);
+            for &(gid, qty) in buy_tb {
+                if qty == 0 {
+                    return Err("invalid_buy_num");
+                }
+                let (ug, us) = Self::item_price_and_score(gid);
+                let line_gold = ug.checked_mul(u64::from(qty)).ok_or("price_overflow")?;
+                let line_score = us.checked_mul(u64::from(qty)).ok_or("price_overflow")?;
+                total_gold = total_gold
+                    .checked_add(line_gold)
+                    .ok_or("price_overflow")?;
+                total_score = total_score
+                    .checked_add(line_score)
+                    .ok_or("price_overflow")?;
+                let cur_gid = staged_bought
+                    .get(&gid)
+                    .copied()
+                    .unwrap_or_else(|| existing.and_then(|m| m.get(&gid)).copied().unwrap_or(0));
+                let next_gid = cur_gid.checked_add(qty).ok_or("buy_limit_reached")?;
+                staged_bought.insert(gid, next_gid);
+            }
         }
-        if player.gold < total_gold as i64 {
+        let cost = i64::try_from(total_gold).map_err(|_| "price_overflow")?;
+        let cur_score = self.scores.get(&player.uid).copied().unwrap_or(0);
+        let new_score = cur_score.checked_add(total_score).ok_or("price_overflow")?;
+        if player.gold < cost {
             return Err("not_enough_gold");
         }
-        player.gold -= total_gold as i64;
+        player.gold -= cost;
         let map = self.bought.entry(player.uid).or_default();
-        for &(gid, qty) in buy_tb {
-            *map.entry(gid).or_insert(0) += qty;
+        for (gid, cnt) in staged_bought {
+            map.insert(gid, cnt);
         }
-        *self.scores.entry(player.uid).or_insert(0) += total_score;
+        self.scores.insert(player.uid, new_score);
         let pushes = vec![PlayerState::build_user_update_push(
             [("gold", DtoValue::from(player.gold))],
             now_ts,
         )];
         Ok((DtoValue::from("ok"), pushes))
+    }
+
+    pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
+        let bought_map: BTreeMap<String, DtoValue> = self
+            .bought
+            .get(&uid)
+            .map(|m| {
+                m.iter()
+                    .map(|(&gid, &cnt)| (gid.to_string(), DtoValue::from(cnt)))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let score = self.scores.get(&uid).copied().unwrap_or(0);
+        if bought_map.is_empty() && score == 0 {
+            return None;
+        }
+        Some(DtoValue::map([
+            ("bought", DtoValue::Map(bought_map)),
+            ("score", DtoValue::from(score)),
+        ]))
+    }
+
+    pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
+        let Some(m) = data.as_map() else {
+            return;
+        };
+        if let Some(bm) = m.get("bought").and_then(DtoValue::as_map) {
+            let mut map = BTreeMap::new();
+            for (k, v) in bm {
+                if let (Ok(gid), Some(cnt)) = (k.parse::<u32>(), v.as_u32()) {
+                    map.insert(gid, cnt);
+                }
+            }
+            if !map.is_empty() {
+                self.bought.insert(uid, map);
+            }
+        }
+        if let Some(v) = m.get("score").and_then(DtoValue::as_u64) {
+            if v > 0 {
+                self.scores.insert(uid, v);
+            }
+        }
     }
 }
 
@@ -4301,20 +4974,22 @@ impl ActivityDiscountShopEngine {
             .get(&(player.uid, category, pack_id))
             .copied()
             .unwrap_or(0);
-        if cur + qty > max_limit {
+        let next_cur = cur.checked_add(qty).ok_or("buy_limit_reached")?;
+        if next_cur > max_limit {
             return Err("exceed_pack_limit");
         }
-        let total_gold = (unit_gold_cost * u64::from(qty)) as i64;
+        let total_gold_u64 = unit_gold_cost
+            .checked_mul(u64::from(qty))
+            .ok_or("price_overflow")?;
+        let total_gold = i64::try_from(total_gold_u64).map_err(|_| "price_overflow")?;
         if player.gold < total_gold {
             return Err("not_enough_gold");
         }
+        let total_reward_qty = reward_qty.checked_mul(qty).ok_or("buy_limit_reached")?;
+        let deltas = player.bag.add_item(reward_tid, total_reward_qty, now_ts)?;
         player.gold -= total_gold;
         self.purchases
-            .insert((player.uid, category, pack_id), cur + qty);
-
-        let deltas = player
-            .bag
-            .add_item(reward_tid, reward_qty * qty, now_ts)?;
+            .insert((player.uid, category, pack_id), next_cur);
         let mut pushes = Vec::new();
         if let Some(bp) = BagState::build_update_push(&deltas, now_ts) {
             pushes.push(bp);
@@ -4324,6 +4999,48 @@ impl ActivityDiscountShopEngine {
             now_ts,
         ));
         Ok((DtoValue::from("ok"), pushes))
+    }
+
+    pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
+        let mut by_cat: BTreeMap<String, BTreeMap<String, DtoValue>> = BTreeMap::new();
+        for (&(u, cat, pid), &cnt) in &self.purchases {
+            if u == uid {
+                by_cat
+                    .entry(cat.to_owned())
+                    .or_default()
+                    .insert(pid.to_string(), DtoValue::from(cnt));
+            }
+        }
+        if by_cat.is_empty() {
+            return None;
+        }
+        Some(DtoValue::Map(
+            by_cat
+                .into_iter()
+                .map(|(cat, m)| (cat, DtoValue::Map(m)))
+                .collect(),
+        ))
+    }
+
+    pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
+        let Some(m) = data.as_map() else {
+            return;
+        };
+        for (cat, v) in m {
+            let cat_static: Option<&'static str> = match cat.as_str() {
+                "limit" => Some("limit"),
+                "weekend" => Some("weekend"),
+                "score" => Some("score"),
+                _ => None,
+            };
+            if let (Some(c), Some(pm)) = (cat_static, v.as_map()) {
+                for (pid_str, cnt_val) in pm {
+                    if let (Ok(pid), Some(cnt)) = (pid_str.parse::<u32>(), cnt_val.as_u32()) {
+                        self.purchases.insert((uid, c, pid), cnt);
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -4607,5 +5324,301 @@ mod tests {
             .buy_pack(&mut p, "weekend", 1, 1, 188, 2, 16012, 5, NOW)
             .unwrap();
         assert_eq!(p.bag.count_by_tid(16012), 5);
+    }
+
+    #[test]
+    fn shop_free_refresh_timer_normalization_and_import_recovery() {
+        let mut shop = ShopEngine::new();
+        let mut p = PlayerState::new(77, "TimerShopper", 1);
+        p.gold = 10_000;
+
+        // Use 1 free refresh on Shop 10 (upper=10, cd=7200) -> free_num=9, last_free_num_time=NOW
+        let _ = shop.get_info(77, 10, NOW);
+        let _ = shop.refresh(&mut p, 10, NOW).unwrap();
+        // Advance 1.5 * 7200 = 10800s -> +1 tick recovered (free_num=10 -> capped, last_free_num_time = NOW+10800)
+        // Use 2 refreshes first so after 1 tick free_num=9 (<10) and we verify exact modulo timer!
+        let _ = shop.refresh(&mut p, 10, NOW + 100).unwrap();
+        let _ = shop.refresh(&mut p, 10, NOW + 200).unwrap();
+        let after = NOW + 200 + 10_800;
+        let info = shop.get_info(77, 10, after);
+        assert_eq!(info.get("free_num").and_then(DtoValue::as_u32), Some(8));
+        let lft = info
+            .get("last_free_num_time")
+            .and_then(DtoValue::as_u64)
+            .unwrap();
+        assert_eq!(lft + 7_200 - after, 3_600, "free timer must always remain > 0");
+
+        // Import state with free_num=4 and stale/zero last_free_num_time -> normalized to now_ts!
+        let exported = shop.export_player_state(77).expect("shop export");
+        let mut shop2 = ShopEngine::new();
+        shop2.import_player_state(77, &exported);
+        if let Some(sheet) = shop2.sheets.get_mut(&(77, 10)) {
+            sheet.free_num = 4;
+            sheet.last_free_num_time = 0;
+        }
+        let info2 = shop2.get_info(77, 10, after);
+        assert_eq!(info2.get("free_num").and_then(DtoValue::as_u32), Some(4));
+        let lft2 = info2
+            .get("last_free_num_time")
+            .and_then(DtoValue::as_u64)
+            .unwrap();
+        assert_eq!(lft2, after);
+        assert!(lft2 + 7_200 > after);
+    }
+
+    #[test]
+    fn cb2_activity_shop_and_babel_shop_reject_u32_overflow_without_wrap() {
+        let mut p = PlayerState::new(88, "WrapTester", 1);
+        p.gold = i64::MAX / 2;
+
+        let mut act = ActivityDiscountShopEngine::new();
+        act.buy_pack(&mut p, "score", 1, 1, 50, 20, 17002, 5, NOW)
+            .unwrap();
+        let gold_after_one = p.gold;
+        let bag_after_one = p.bag.count_by_tid(17002);
+        assert_eq!(bag_after_one, 5);
+        assert_eq!(
+            act.buy_pack(&mut p, "score", 1, u32::MAX, 50, 20, 17002, 5, NOW)
+                .unwrap_err(),
+            "buy_limit_reached"
+        );
+        // Even with max_limit = u32::MAX, cur + qty and reward_qty * qty must reject without wrap
+        assert_eq!(
+            act.buy_pack(&mut p, "score", 1, u32::MAX, 50, u32::MAX, 17002, 5, NOW)
+                .unwrap_err(),
+            "buy_limit_reached"
+        );
+        assert_eq!(p.gold, gold_after_one);
+        assert_eq!(p.bag.count_by_tid(17002), bag_after_one);
+
+        let mut babel = BabelTowerShopEngine::new();
+        babel.buy_floor_item(&mut p, 1001, 1, NOW).unwrap();
+        let gold_after_babel = p.gold;
+        assert_eq!(
+            babel.buy_floor_item(&mut p, 1001, u32::MAX, NOW).unwrap_err(),
+            "buy_limit_reached"
+        );
+        assert_eq!(
+            babel
+                .buy_sweep_goods(&mut p, &[(1001, u32::MAX)], NOW)
+                .unwrap_err(),
+            "buy_limit_reached"
+        );
+        assert_eq!(p.gold, gold_after_babel);
+    }
+
+    #[test]
+    fn new1_total_cost_for_closed_form_matches_stepped_and_handles_u32_max() {
+        fn brute_force_cost(offer: &ShopOffer, buy_num: u32) -> u64 {
+            let mut sum = 0u64;
+            for k in 1..=buy_num {
+                let nth = offer.bought.saturating_add(k);
+                let mut add = offer.increase_steps.last().map_or(0, |s| s.1);
+                for &(up_to, step_add) in offer.increase_steps {
+                    if nth <= up_to {
+                        add = step_add;
+                        break;
+                    }
+                }
+                sum += offer.unit_price + add;
+            }
+            sum
+        }
+
+        let shadowed: &[(u32, u64)] = &[(5, 10), (3, 99), (10, 30)];
+        for steps in [
+            &[][..],
+            INC_STAMINA_PILL,
+            INC_EXP_BOOK,
+            INC_REVIVE,
+            INC_REBEL_TOKEN,
+            INC_PET_BOX,
+            shadowed,
+        ] {
+            for bought in 0..=15u32 {
+                let offer = ShopOffer {
+                    idx: 1,
+                    id: 1,
+                    reward_type: 4,
+                    item_tid: 22102,
+                    item_qty: 1,
+                    currency: ShopCurrency::Gold,
+                    unit_price: 20,
+                    max_buy: u32::MAX,
+                    bought,
+                    need_item: None,
+                    increase_steps: steps,
+                    vip_lv_inc: 0,
+                    vip_buy_table: &[],
+                };
+                for buy_num in 0..=25u32 {
+                    assert_eq!(
+                        offer.total_cost_for(buy_num),
+                        Some(brute_force_cost(&offer, buy_num)),
+                        "mismatch for bought={bought} buy_num={buy_num}"
+                    );
+                }
+            }
+        }
+
+        // Exact GoldShop offer 18 (unit_price=10, INC_REVIVE, max_buy=u32::MAX) with u32::MAX
+        let mut shop = ShopEngine::new();
+        let mut p = PlayerState::new(101, "DosTester", 1);
+        p.gold = 100_000;
+        let _ = shop.get_info(101, 8, NOW);
+        let t0 = std::time::Instant::now();
+        let res = shop.buy(&mut p, 8, "", 18, 18, u32::MAX, NOW);
+        assert_eq!(res.unwrap_err(), "not_enough_gold");
+        assert!(
+            t0.elapsed() < std::time::Duration::from_millis(50),
+            "u32::MAX shop.buy took {:?}",
+            t0.elapsed()
+        );
+        assert_eq!(p.gold, 100_000);
+
+        // u64 overflow returns None from total_cost_for and price_overflow from buy_ext
+        let overflow_offer = ShopOffer {
+            idx: 1,
+            id: 1,
+            reward_type: 4,
+            item_tid: 22102,
+            item_qty: 1,
+            currency: ShopCurrency::Gold,
+            unit_price: u64::MAX / 2,
+            max_buy: u32::MAX,
+            bought: 0,
+            need_item: None,
+            increase_steps: INC_REVIVE,
+            vip_lv_inc: 0,
+            vip_buy_table: &[],
+        };
+        assert_eq!(overflow_offer.total_cost_for(10), None);
+
+        // ExchangeShop offer 9 has item_qty=80, max_buy=u32::MAX -> checked_mul rejects u32::MAX
+        let _ = shop.get_info(101, 27, NOW);
+        assert_eq!(
+            shop.buy(&mut p, 27, "", 9, 9, u32::MAX, NOW).unwrap_err(),
+            "exceed_buy_limit"
+        );
+
+        // normal_shop_auto_buy with want_num=u32::MAX completes in <50ms via binary search
+        let t1 = std::time::Instant::now();
+        let _ = shop.normal_shop_auto_buy(&mut p, 8, &[(18, 18, u32::MAX)], 500, NOW);
+        assert!(t1.elapsed() < std::time::Duration::from_millis(50));
+    }
+
+    #[test]
+    fn new4_secondary_raffle_hub_rejects_invalid_and_negative_quantities() {
+        let mut hub = SecondaryRaffleHub::new(999);
+        let mut p = PlayerState::new(102, "RaffleTester", 1);
+        p.gold = 50_000;
+        let gold_before = p.gold;
+
+        let bad_vals = [
+            DtoValue::from(0i32),
+            DtoValue::from(-5i32),
+            DtoValue::from("abc"),
+            DtoValue::from(1i64 << 32),
+            DtoValue::from((1i64 << 32) + 1),
+        ];
+        for bad in &bad_vals {
+            for m in ["heroLegendRaffle.buyToken", "tmHeroLegendRaffle.buyToken"] {
+                assert_eq!(
+                    hub.dispatch_rpc(m, std::slice::from_ref(bad), &mut p, NOW)
+                        .unwrap()
+                        .unwrap_err(),
+                    "invalid_buy_num",
+                    "{m} failed on {bad:?}"
+                );
+            }
+            for m in ["heroLegendRaffle.raffle", "tmHeroLegendRaffle.raffle"] {
+                assert_eq!(
+                    hub.dispatch_rpc(m, std::slice::from_ref(bad), &mut p, NOW)
+                        .unwrap()
+                        .unwrap_err(),
+                    "invalid_raffle_num",
+                    "{m} failed on {bad:?}"
+                );
+            }
+            for m in ["raffleArm.raffle", "tmRaffleArm.raffle"] {
+                assert_eq!(
+                    hub.dispatch_rpc(m, std::slice::from_ref(bad), &mut p, NOW)
+                        .unwrap()
+                        .unwrap_err(),
+                    "invalid_arm_raffle_num",
+                    "{m} failed on {bad:?}"
+                );
+            }
+        }
+        assert_eq!(p.gold, gold_before);
+    }
+
+    #[test]
+    fn rem1_shop_buy_and_raffles_are_atomic_on_bag_full() {
+        let mut shop = ShopEngine::default();
+        let mut p = PlayerState::new(103, "AtomicTester", 1);
+        p.gold = 1_000_000;
+        p.vip = 10;
+        let _ = shop.get_info(p.uid, 8, NOW);
+
+        let gold_before = p.gold;
+        let bag_before = p.bag.to_bag_info_dto();
+        let err = shop.buy_ext(&mut p, 8, false, "", 10, 10, 200, NOW).unwrap_err();
+        assert_eq!(err, "bag_full");
+        assert_eq!(p.gold, gold_before, "shop.buy_ext must preserve gold on bag_full");
+        assert_eq!(p.bag.to_bag_info_dto(), bag_before, "shop.buy_ext must preserve bag on bag_full");
+
+        // Subsequent valid purchase still works cleanly and deducts exact cost only
+        assert!(shop.buy_ext(&mut p, 8, false, "", 18, 18, 1, NOW).is_ok());
+        assert_eq!(p.gold, gold_before - 10);
+
+        // Force zero capacity across all bag categories to test raffle/grant atomicity on bag_full
+        let mut p_full = PlayerState::new(104, "FullBagTester", 1);
+        p_full.gold = 500_000;
+        p_full.vip = 10;
+        for cat in crate::player::BagCategory::ALL {
+            p_full.bag.grid_max.insert(cat, 0);
+        }
+        let full_bag_before = p_full.bag.to_bag_info_dto();
+        let full_gold_before = p_full.gold;
+
+        let mut tavern = TavernRaffleEngine::new(77);
+        assert_eq!(
+            tavern.buy_token_by_tid(&mut p_full, 16_013, 10, NOW).unwrap_err(),
+            "bag_full"
+        );
+        assert_eq!(p_full.gold, full_gold_before);
+        assert_eq!(p_full.bag.to_bag_info_dto(), full_bag_before);
+
+        let mut hub = SecondaryRaffleHub::new(78);
+        assert_eq!(
+            hub.dispatch_rpc("godarmRaffle.singleRaffle", &[], &mut p_full, NOW)
+                .unwrap()
+                .unwrap_err(),
+            "bag_full"
+        );
+        assert_eq!(p_full.gold, full_gold_before);
+        assert_eq!(p_full.bag.to_bag_info_dto(), full_bag_before);
+        assert_eq!(hub.godarm.states.get(&p_full.uid).map_or(0, |s| s.raffle_num), 0);
+
+        assert_eq!(
+            hub.dispatch_rpc("heroLegendRaffle.raffle", &[DtoValue::from(1u32)], &mut p_full, NOW)
+                .unwrap()
+                .unwrap_err(),
+            "bag_full"
+        );
+        assert_eq!(p_full.gold, full_gold_before);
+        assert_eq!(p_full.bag.to_bag_info_dto(), full_bag_before);
+        assert_eq!(hub.hero_legend.states.get(&p_full.uid).map_or(0, |s| s.today_num), 0);
+
+        assert_eq!(
+            hub.dispatch_rpc("raffleArm.raffle", &[DtoValue::from(1u32)], &mut p_full, NOW)
+                .unwrap()
+                .unwrap_err(),
+            "bag_full"
+        );
+        assert_eq!(p_full.gold, full_gold_before);
+        assert_eq!(p_full.bag.to_bag_info_dto(), full_bag_before);
+        assert_eq!(hub.limit_arm.states.get(&p_full.uid).map_or(0, |s| s.count), 0);
     }
 }

@@ -1,1572 +1,505 @@
 local _P=require("packs.init") local _R=_P.r local _A=_P.a local _B=_P.b local _PS=package.seeall local _SM=_P.sm local _SU=_P.su local _RM=_P.rm local _RS=_P.rs local _RC=_P.rc local _RU=_P.ru
-_R("game/modules/heroFormation/AutoStrengthenUIEffectUtil",function(...) module(...,seeall("lib.Class"),_PS)
-UIEffectUtil=_RU"UIEffectUtil"
-FormationTipUtil=_RM"heroFormation.FormationTipUtil"
-arm2Slot=_RC"HeroConst".arm2Slot
-yijianqianghuaTX_zhuangbei="autoStrengthen/yijianqianghuaTX_zhuangbei"
-yijianqianghuaTX_shuzi="autoStrengthen/yijianqianghuaTX_shuzi"
-yijianqianghuaTX_baiping="autoStrengthen/yijianqianghuaTX_baiping"
-touxiangkuang_up="MagicEffect/touxiangkuang_up"
-callback_finish=nil
-function regUI(a,b)
-a.jsonUI=b
-a:initLayout()
-a:loadRes()
-end
-function initLayout(a)
-for b=1,4 do
-a[string.format("image_slot%s",b)]=a.jsonUI:getUIByName(string.format("Image_slot%s",b))
-a["label_attr"..b]=a.jsonUI:getUIByName(string.format("Label_%sNum",b))
-end
-end
-function loadRes(a)
-g.assetManager:loadRes(yijianqianghuaTX_zhuangbei)
-g.assetManager:loadRes(yijianqianghuaTX_shuzi)
-g.assetManager:loadRes(yijianqianghuaTX_baiping)
-g.assetManager:loadRes(touxiangkuang_up)
-end
-function removeRes(a)
-g.assetManager:removeRes(yijianqianghuaTX_zhuangbei)
-g.assetManager:removeRes(yijianqianghuaTX_shuzi)
-g.assetManager:removeRes(yijianqianghuaTX_baiping)
-g.assetManager:removeRes(touxiangkuang_up)
-end
-function setAttr(a,b)a.t=b end
-function play(a,b)
-a.callback_finish=b
-a:removeAttrPanel()
-a:setLabelOldValue()
-a:playArmSlotEffect()
-a:playAttrView()
-end
-function stop(a)
-a.callback_finish=nil
-a.data=nil
-a.attr_last=nil
-a.attr_now=nil
-g.numberUtil:killAllMotions()
-a:removeAttrPanel()
-end
-function setLabelOldValue(a)
-for b=1,4 do
-local c=a["label_attr"..b]
-c:setText(a.attr_last[b])
-end
-end
-function playLabelRoll(a)
-for b=1,4 do
-local c=a["label_attr"..b]
-if(a.attr_last[b]<a.attr_now[b])then
-local d={["label"]=c,["startNumber"]=a.attr_last[b],["endNumber"]=a.attr_now[b],["motionTime"]=0.5
-,["motionSection"]=10,["maxScale"]=1.3}
-g.numberUtil:numberMotion(d)
-end
-end
-end
-function playArmSlotEffect(a)
-local b={}
-for c,d in ipairs(a.data["type_list"])do
-table.insert(b,arm2Slot[d])
-end
-for e,f in ipairs(b)do
-local g=a["image_slot"..f]
-local h=UIEffectUtil:playArmatureOnce("yijianqianghuaTX_zhuangbei",nil,ccp(40,40),0,g,10)
-h:setScale(0.8)
-end
-AudioEngine.playEffectByID(429)
-end
-function playAttrView(a)
-a.panel=g.baseJsonUI:new("UI_heroFormation_autostrengthen_panel")
-g.layerManager.alertLayer:addChild(a.panel)
-local b=a.panel:getUIByName("Panel_full")
-b:setVisible(false)
-UIEffectUtil:delayDoCallback(a.panel,35,function()b:setVisible(true)AudioEngine.playEffectByID(24)end)
-UIEffectUtil:playFadeOut(a.panel:getUIByName("Image_bg"),122,142)
-UIEffectUtil:playFadeOut(a.panel:getUIByName("Image_des"),122,142)
-UIEffectUtil:playFadeOut(a.panel:getUIByName("Label_masterDes"),122,142)
-UIEffectUtil:playFadeOut(a.panel:getUIByName("Label_masterLv"),122,142)
-a.panel:getUIByName("Image_bg"):setVisible(true)
-a.panel:getUIByName("Image_des"):setVisible(true)
-a.panel:getUIByName("Label_masterDes"):setVisible(true)
-a.panel:getUIByName("Label_masterLv"):setVisible(true)
-UIEffectUtil:delayDoCallback(a.panel,142,function()FormationTipUtil:showFcTip()a:playLabelRoll()end)
-UIEffectUtil:delayDoCallback(a.panel,187,function()if(a.callback_finish)then a.callback_finish()end end)
-UIEffectUtil:playArmatureOnce("yijianqianghuaTX_baiping",nil,ccp(g.config.fixSize.width/2,768/2),30,a.panel,10)
-for c=1,4 do
-local d=a.data["attr"][c]
-local e=a.panel:getUIByName(string.format("Label_attr%s",c))
-if(d)then
-e:setVisible(true)
-g.util.addLabelStrokeHex(e,"000000")
-e:setText(a:getAttrStr(d[1],d[2]))
-UIEffectUtil:playArmatureOnce("yijianqianghuaTX_shuzi",nil,ccp(50,0),38,e,10)
-UIEffectUtil:playMoveTo(e,123,146,ccp(820,490),function()e:setVisible(false)end)
-else
-e:setVisible(false)
-end
-end
-local f=165
-local h=nil
-local i=a.data["level"]
-if(i and i>0)then
-h=true
-f=f+135
-a.panel:getUIByName("Label_masterLv"):setText(i)
-g.util.addLabelStrokeHex(a.panel:getUIByName("Label_masterLv"),"000000")
-g.util.addLabelStrokeHex(a.panel:getUIByName("Label_masterDes"),"000000")
-local j=g.databaseManager.lvUpMasterReader:getAttr(1,i)
-for k=1,4 do
-local l=j[k]
-local m=a.panel:getUIByName(string.format("Label_masterAttr%s",k))
-if(l)then
-m:setVisible(true)
-g.util.addLabelStrokeHex(m,"000000")
-m:setText(a:getAttrStr(l[1],l[2]))
-UIEffectUtil:playArmatureOnce("yijianqianghuaTX_shuzi",nil,ccp(50,0),38,m,10)
-UIEffectUtil:playMoveTo(m,123,146,ccp(470,310),function()m:setVisible(false)end)
-else
-m:setVisible(false)
-end
-end
-else
-a.panel:getUIByName("Panel_strengthenBg"):setVisible(false)
-end
-local n=a.data["gift_list"]
-local o=#n
-if(o>0)then
-f=f+150*o/4
-if(not h)then
-a.panel:getUIByName("Panel_gift"):setPositionY(240)
-end
-for p=1,4 do
-local q=n[p]
-if(q)then
-local r=a:_creatLabelGift(q)
-a.panel:getUIByName("Panel_giftCell"..p):addChild(r)
-UIEffectUtil:playMoveTo(r,123,146,ccp(470,310),function()r:setVisible(false)end)
-end
-end
-end
-a.panel:getUIByName("Image_bg"):setSize(CCSize(450,f))
-end
-function _creatLabelGift(a,b)
-local c,d=b["id"],b["gift_id"]
-local e=g.itemFactory:getRecord(c)
-local f=g.databaseManager.herogiftReader:getRowById(d)
-local h=string.format("<tp=2,c=%s,fs=24,>%s@|",g.qualityColourConst.colorStringTable[e["quality"]],e["name"])
-..lang("heroFormation_18")..string.format("<tp=2,c=2ff135,fs=24,>%s %s@|",f["name"],f["des"])
-local i,j=g.richTextUtil:hypertextToTable(h)
-j["isStroke"]=true
-j["StrokeColor"]=ccc3(0x00,0x00,0x00)
-j["StrokeSize"]=1
-local k=g.richTextUtil:createRichTextFromTable(i,nil,j)
-k:setAnchorPoint(ccp(0.5,0))
-return k
-end
-function getAttrStr(a,b,c)
-local d=g.databaseManager.affixReader:getAffixNameById(b)
-local e=g.databaseManager.affixReader:getShowValue(b,c)
-return string.format("%s:%s",d,e)
-end
-function removeAttrPanel(a)
-if(a.panel)then
-a.panel:removeFromParentAndCleanup(true)
-a.panel=nil
-end
-end
-function dispose(a)a:stop()a:removeRes()end end)
-_R("game/modules/heroFormation/FormationDetailUnionView",function(...) module(...,seeall("lib.Class"),_PS)UNION_NUM=14
-function ctor(a,b,c)a:initLayout()end
-function initLayout(a)
-a.panel=g.baseJsonUI:new("UI_heroFormation_hero_union")
-for b=1,UNION_NUM do
-local c=string.format("label_union%s",b)
-a[c]=a.panel:getUIByName(string.format("Label_bind%s",b))
-a[c]:setText(" ")
-end
-end
-function clearUnion(a)
-for b=1,UNION_NUM do
-local c=string.format("label_union%s",b)
-a[c]:setText(" ")
-end
-end
-function updateUnion(a,b)
-a:clearUnion()
-local c=0
-for d,e in ipairs(b["unionInfo"]["union_hero_list"])do
-c=c+1
-a:_setUnionLabel(c,e)
-end
-for f,g in ipairs(b["unionInfo"]:getShowArmUnion())do
-c=c+1
-a:_setUnionLabel(c,g)
-end
-end
-function _setUnionLabel(a,b,c)
-local d=a[string.format("label_union%s",b)]
-local e=c["record"]
-local f=ccc3(g.colorConst.getRGB(g.colorConst.color_42cd46))
-local h=ccc3(g.colorConst.getRGB(g.colorConst.color_a1938a))
-d:setText(e["name"])
-if(c["state"])then
-d:setColor(f)
-else
-d:setColor(h)
-end
-end end)
-_R("game/modules/heroFormation/FormationDetailView",function(...) module(...,seeall("lib.Class"),_PS)
-HeroArmSlotGroup=_RM"heroFormation.component.HeroArmSlotGroup"
-FormationProxy=_RM"formation.FormationProxy"
-ArmProxy=_RM"arm.ArmProxy"
-AttrCalculateUtil=_RM"heroFormation.AttrCalculateUtil"
-BaseSkillIcon=_RS"icon.BaseSkillIcon"
-BaseCountryIcon=_RS"icon.BaseCountryIcon"
-BaseCareerIcon=_RS"icon.BaseCareerIcon"
-BaseItemIcon=_RS"itemIcon.BaseItemIcon"
-HeroProxy=_RM"hero.HeroProxy"
-UIEffectUtil=_RU"UIEffectUtil"
-FormationDetailViewUIEffectUtil=_RM"heroFormation.FormationDetailViewUIEffectUtil"
-AutoStrengthenUIEffectUtil=_RM"heroFormation.AutoStrengthenUIEffectUtil"
-LihuiSprite=_RU"lihui.LihuiSprite"
-FcStrengthenUtil=_RM"fcStrengthen.FcStrengthenUtil"
-FormationUtil=_RM"heroFormation.FormationUtil"
-HeroSpiritSlotGroup=_RM"heroFormation.component.HeroSpiritSlotGroup"
-HeroYanWuSlotGroup=_RM"heroFormation.component.HeroYanWuSlotGroup"
-HeroBrochureSlotGroup=_RM"heroFormation.component.HeroBrochureSlotGroup"
-HeroBingFuSlotGroup=_RM"heroFormation.component.HeroBingFuSlotGroup"
-HeroBingShuSlotGroup=_RM"heroFormation.component.HeroBingShuSlotGroup"
-HeroJobSkillSlotGroup=_RM"heroFormation.component.HeroJobSkillSlotGroup"
-PetArmatureView=_RM"pet.component.PetArmatureView"
-PlayerTitleIcon=_RU"PlayerTitleIcon"
-FormationDetailUnionView=_RM"heroFormation.FormationDetailUnionView"
-FormationDetailViewRightCell=_RM"heroFormation.FormationDetailViewRightCell"
-HeroFormationDetailAuraItem=_RM"heroFormation.component.HeroFormationDetailAuraItem"
-HeroSoulStoneSlotGroup=_RM"heroFormation.component.HeroSoulStoneSlotGroup"
-HeroSoulJadeSlotGroup=_RM"heroFormation.component.HeroSoulJadeSlotGroup"
-ui=nil
-heroInfo=nil
-currentPosition=nil
-motion_id_map=nil
-career_icon=nil
-formationScene=nil
-can_touch_panle_hero=nil
-function ctor(a,b)
-super.ctor(a,b)
-a.motion_id_map={}
-a:initLayout()
-a:playUIEffect(b)
-a.proxy=a.FormationProxy:ins()
-a.armProxy=a.ArmProxy:ins()
-a:addPlayerTitle()
-a.can_touch_panle_hero=true
-end
-function dispose(a)
-g.guideManager:unregister(a)
-a.formationScene=nil
-a.petArmatrueView:dispose()
-a:clearArmatureRes()
-a.armSlotGroup:dispose()
-a.spiritSlotGroup:dispose()
-a.yanWuSlotGroup:dispose()
-a.brochureSlotGroup:dispose()
-a.bingFuSlotGroup:dispose()
-a.bingShuSlotGroup:dispose()
-a.jobSkillSlotGroup:dispose()
-a.hunShiSlotGroup:dispose()
-a.hunYuSlotGroup:dispose()
-a.autoStrengthenUIEffectUti:dispose()
-a:removeHeroSound()
-a.ui:removeFromParentAndCleanup(true)
-end
-function playUIEffect(a,b)
-if(b==nil)then
-a:_playEffect()
-end
-end
-function moveEndPlayUIEffect(a)a:_playEffect()end
-function _playEffect(a)
-if(a.formationDetailViewUIEffectUtil==nil)then
-a.formationDetailViewUIEffectUtil=a.FormationDetailViewUIEffectUtil:new()
-a.formationDetailViewUIEffectUtil:regUI(a.ui)
-end
-a.formationDetailViewUIEffectUtil:play()
-a.can_touch_panle_hero=false
-UIEffectUtil:delayDoCallback(a.panel_hero,55,function()a.can_touch_panle_hero=true end)
-end
-function initLayout(a)
-a.ui=g.baseJsonUI:new("UI_heroFormation_hero3")
-a.listView_right=a.ui:getUIByName("ListView_right_attrs")
-local b=FormationDetailViewRightCell:new()
-a.listView_right:pushBackCustomItem(b)
-b:setData({parent=a})
-a.ui:addEvent(a:createEventTable())
-a.ui:addTouchBeginSoundMap(a:createTabSound())
-a.panel_hero=a.ui:getUIByName("Panel_touch")
-a.label_name=a.ui:getUIByName("Label_heroName")
-a.button_equip=a.ui:getUIByName("Button_equip")
-a.button_fashion=a.ui:getUIByName("Button_fashion")
-a.button_morale=a.ui:getUIByName("Button_morale")
-a.label_job=a.ui:getUIByName("Label_jobname")
-a.image_job=a.ui:getUIByName("Image_2")
-a.button_soulSkill=a.ui:getUIByName("Button_soulSkill")
-a.button_equip_spirit=a.ui:getUIByName("Button_equip_spirit")
-a.button_hero=a.ui:getUIByName("Button_hero")
-a.image_bgRight=a.ui:getUIByName("Image_bgRight")
-a.button_heroSkin=a.ui:getUIByName("Button_heroSkin")
-a.panel_brochure=a.ui:getUIByName("Panel_brochure")
-a.panel_bingfu=a.ui:getUIByName("Panel_bingfu")
-a.panel_bingShu=a.ui:getUIByName("Panel_bingshu")
-a.panel_jobSkill=a.ui:getUIByName("Panel_jobskill")
-a.panel_hunshi=a.ui:getUIByName("Panel_hunshi")
-a.panel_hunyu=a.ui:getUIByName("Panel_hunyu")
-a.img_pill=a.ui:getUIByName("Image_pill")
-a.img_pill:setVisible(false)
-a.panel_career=a.ui:getUIByName("Panel_career")
-a.panel_country=a.ui:getUIByName("Panel_country")
-a.panel_cut=a.ui:getUIByName("Panel_cut")
-a.image_arrow_levelUp=a.ui:getUIByName("Image_arrow_levelUp")
-a.image_arrow_progress=a.ui:getUIByName("Image_arrow_progress")
-a.image_arrow_awake=a.ui:getUIByName("Image_arrow_awake")
-a.moraleBg=a.ui:getUIByName("Image_moraleBg")
-a.moraleLab=a.ui:getUIByName("Label_morale")
-a.moraleBg:setVisible(false)
-a.image_arrow_levelUp:setScale(0.8)
-a.image_arrow_progress:setScale(0.8)
-a.image_arrow_awake:setScale(0.8)
-UIEffectUtil:playFloat(a.image_arrow_levelUp,ccp(0,-10),ccp(0,10),0.5)
-UIEffectUtil:playFloat(a.image_arrow_progress,ccp(0,-10),ccp(0,10),0.5)
-UIEffectUtil:playFloat(a.image_arrow_awake,ccp(0,-10),ccp(0,10),0.5)
-a.panel_pet=a.ui:getUIByName("Panel_pet")
-a.petArmatrueView=PetArmatureView:new()
-a.panel_pet:addChild(a.petArmatrueView)
-a:setLabelStroke()
-a:addEventPanelHero()
-a.formationDetailUnionView=FormationDetailUnionView:new()
-a.listView_union:pushBackCustomItem(a.formationDetailUnionView.panel)
-a:initArmSlotGroup()
-a.autoStrengthenUIEffectUti=AutoStrengthenUIEffectUtil:new()
-a.autoStrengthenUIEffectUti:regUI(a.ui)
-a.skill_slot_armature=UIEffectUtil:playArmature("touxiangkuang_up",nil,ccp(0,0),0,a.skill_slot3,10)
-a.skill_slot_armature:setScale(0.6)
-a.skill_slot_armature:setVisible(false)
-if(g.SDKUtil.getAppleReviewState())then
-a.ui:getUIByName("Button_fashionChange"):setVisible(false)
-a.button_heroSkin:setVisible(false)
-end
-a.image_heroSkinRed=a.ui:getUIByName("Image_heroSkinRed")
-a.image_fashionRed=a.ui:getUIByName("Image_fashionRed")
-a.panel_arm=a.ui:getUIByName("Panel_arm")
-a.panel_spirit=a.ui:getUIByName("Panel_spirit")
-a.panel_yanwu=a.ui:getUIByName("Panel_yanwu")
-a.image_spiritRed=a.ui:getUIByName("Image_spiritRed")
-a.image_moraleRed=a.ui:getUIByName("Image_moraleRed")
-a.image_yanwuRed=a.ui:getUIByName("Image_yanwuRed")
-a.image_yanwuRed:setVisible(false)
-a.is_show_panel_spirit=false
-a.is_show_panel_yanwu=false
-a:initYanWuSlotGroup()
-a:initSpiritSlotGroup()
-a:initBrochureSlotGroup()
-a:initBingFuSlotGroup()
-a:initBingShuSlotGroup()
-a:initJobSkillSlotGroup()
-a:initHunShiSlotGroup()
-a:initHunYuSlotGroup()
-a.button_yanwu=a.ui:getUIByName("Button_yanwu")
-a.button_spirit=a.ui:getUIByName("Button_spirit")
-if(g.mainData.userdata.yanwu_close)then
-a.button_yanwu:setVisible(false)
-else
-local c=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_195)
-a.button_yanwu:setVisible(g.mainData.userdata:getButtonShowPreLevel()>=c["require_lv"])
-end
-if(g.mainData.userdata.spirit_close)then
-a.button_spirit:setVisible(false)
-else
-local d=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_68)
-a.button_spirit:setVisible(g.mainData.userdata:getButtonShowPreLevel()>=d["require_lv"])
-end
-a.button_morale=a.ui:getUIByName("Button_morale")
-if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_139)then
-a.button_morale:setVisible(true)
-a:updateMoraleRed()
-else
-a.button_morale:setVisible(false)
-a.ui:getUIByName("Button_fashionChange"):setPositionX(a.button_morale:getPositionX())
-end
-if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_151)then
-a.button_soulSkill:setVisible(true)
-else
-a.button_soulSkill:setVisible(false)
-end
-a:initImageFc()
-a.panel_playerTitle=a.ui:getUIByName("Panel_playerTitle")
-a.image_equip_xuanzhong=a.ui:getUIByName("Image_equip_xuanzhong")
-a.image_train_xuanzhong=a.ui:getUIByName("Image_train_xuanzhong")
-a.image_equip_xuanzhong:setVisible(false)
-a.image_train_xuanzhong:setVisible(false)
-a.button_train=a.ui:getUIByName("Button_train")
-end
-function initImageFc(a)
-a.image_fcBg=a.ui:getUIByName("Image_fcBg")
-a.ui:getUIByName("Image_fc"):loadTexture("jsonUI/publicSource/word/public_word_zhanli.png")
-a.image_fcBg_num=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,0)
-a.image_fcBg_num:setPosition(ccp(-80,-12))
-a.image_fcBg:addChild(a.image_fcBg_num)
-end
-function setLabelStroke(a)
-g.util.addLabelStrokeHex(a.label_name,"11223b")
-g.util.addLabelStrokeHex(a.label_level,"4b1313")
-g.util.addLabelStrokeHex(a.label_ziZhi,"4b1313")
-g.util.addLabelStrokeHex(a.ui:getUIByName("Label_level"),"4b1313")
-g.util.addLabelStrokeHex(a.ui:getUIByName("Label_qualification"),"4b1313")
-g.util.addLabelStrokeHex(a.ui:getUIByName("Label_upgrade_level"),"4b1313")
-g.util.addLabelStrokeHex(a.label_name1,"421f1b")
-g.util.addLabelStrokeHex(a.label_name2,"421f1b")
-g.util.addLabelStrokeHex(a.label_name3,"421f1b")
-g.util.addLabelStrokeHex(a.label_name4,"421f1b")
-g.util.addLabelStrokeHex(a.label_job,"390e01",2)
-end
-function clearRemindArrow(a)
-a.image_arrow_levelUp:setVisible(false)
-a.image_arrow_progress:setVisible(false)
-a.image_arrow_awake:setVisible(false)
-end
-function updateRemindArrow(a)
-a:clearRemindArrow()
-if(g.mainData.userdata:isOpenHeroAwake()and a.heroInfo["record"]["hero_awake_open"]==1 and a.HeroProxy:ins():isCanAwake(a.heroInfo))then
-a.image_arrow_awake:setVisible(true)
-elseif(a.heroInfo:isCanProgress()and a.HeroProxy:ins():isHeroCanProgress(a.heroInfo))then
-a.image_arrow_progress:setVisible(true)
-elseif(a.heroInfo["isProtagonist"]==false and a.HeroProxy:ins():isHeroCanLevelUp(a.heroInfo))then
-a.image_arrow_levelUp:setVisible(true)
-end
-end
-function clearUnion(a)a.formationDetailUnionView:clearUnion()end
-function updateUnion(a)a.formationDetailUnionView:updateUnion(a.heroInfo)end
-function updateAura(a)
-if#a.heroInfo["record"]["aura_id"]>0 then
-if not a.auraItem then
-a.auraItem=a.HeroFormationDetailAuraItem:new()
-a.listView_right:pushBackCustomItem(a.auraItem)
-end
-a.auraItem:setHeroInfo(a.heroInfo,a)
-else
-if a.auraItem then
-a.listView_right:removeItem(1)
-a.auraItem=nil
-end
-end
-end
-function clearAura(a)
-if a.auraItem then
-a.listView_right:removeItem(1)
-a.auraItem=nil
-end
-end
-function createEventTable(a)
-local b={}
-b["Button_heroSkin"]=function()a:onButtonSkinChange()end
-b["Button_fashion"]=function()a:onButtonChange()end
-b["Panel_career"]=function()a:onTouchCareerPanel()end
-b["Button_hero"]=function()a:onButtonHero()end
-b["Button_equip"]=function()a:onButtonEquip()end
-b["Button_fashionChange"]=function()a:onButtonFashionChange()end
-b["Button_yanwu"]=function()a:onButtonYanWu()end
-b["Button_spirit"]=function()a:onButtonSpirit()end
-b["Button_equip_spirit"]=function()a:onButtonAddSpirits()end
-b["Button_train"]=function()a:onButtonTrain()end
-b["Button_morale"]=function()a:onButtonMorale()end
-b["Button_soulSkill"]=function()g.moduleManager.open(g.panelNameConst.soulSkillPanel,a.heroInfo and a.heroInfo["formationPos"])end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Button_equip"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_fashion"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_hero"]=2
-b["Button_fashionChange"]=2
-b["Button_yanwu"]=2
-b["Button_spirit"]=2
-b["Button_equip_spirit"]=2
-b["Button_train"]=2
-b["Button_morale"]=2
-b["Button_soulSkill"]=2
-b["Button_heroSkin"]=2
-return b
-end
-function onButtonTrain(a)
-a.image_train_xuanzhong:setVisible(true)
-local b={}
-b["callback_close"]=function()a.image_train_xuanzhong:setVisible(false)end
-b["heroInfo"]=a.heroInfo
-g.moduleManager.open(g.panelNameConst.formationDetailViewTrainPanel,b)
-end
-function onButtonEquip(a)
-a.image_equip_xuanzhong:setVisible(true)
-local b={}
-b["callback_strength"]=function()a:onButtonStrength()end
-b["callback_armMaster"]=function()a:onButtonArmMaster()end
-b["callback_addArms"]=function()a:onButtonAddArms()end
-b["callback_close"]=function()a.image_equip_xuanzhong:setVisible(false)end
-b["heroInfo"]=a.heroInfo
-g.moduleManager.open(g.panelNameConst.formationDetailViewEquipPanel,b)
-end
-_B(_M,"onButtonStarSoul",1176,"onButtonBreach",4355)
-function onButtonSpirit(a)
-if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_68,true)==false)then
-return
-end
-a.is_show_panel_spirit=not a.is_show_panel_spirit
-a.panel_arm:setVisible(not a.is_show_panel_spirit)
-a.panel_spirit:setVisible(a.is_show_panel_spirit)
-a.button_equip_spirit:setVisible(a.is_show_panel_spirit)
-a.button_equip:setVisible(not a.is_show_panel_spirit)
-if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_117)==false)then
-a.panel_brochure:setVisible(false)
-else
-a.panel_brochure:setVisible(true)
-end
-if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_128)==false)then
-a.panel_bingfu:setVisible(false)
-else
-a.panel_bingfu:setVisible(true)
-end
-if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_155)==false)then
-a.panel_bingShu:setVisible(false)
-else
-a.panel_bingShu:setVisible(true)
-end
-if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_163)==false)then
-a.panel_jobSkill:setVisible(false)
-else
-a.panel_jobSkill:setVisible(true)
-end
-if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_213)==false)then
-a.panel_hunshi:setVisible(false)
-else
-a.panel_hunshi:setVisible(true)
-end
-if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_235)==false)then
-a.panel_hunyu:setVisible(false)
-else
-a.panel_hunyu:setVisible(true)
-end
-if a.is_show_panel_spirit then
-a.panel_brochure:setVisible(not a.is_show_panel_spirit)
-a.panel_bingfu:setVisible(not a.is_show_panel_spirit)
-a.panel_bingShu:setVisible(not a.is_show_panel_spirit)
-a.panel_jobSkill:setVisible(not a.is_show_panel_spirit)
-a.panel_hunshi:setVisible(not a.is_show_panel_spirit)
-a.panel_hunyu:setVisible(not a.is_show_panel_spirit)
-end
-a.ui:getUIByName("Button_train"):setVisible(not a.is_show_panel_spirit)
-if(a.is_show_panel_spirit)then
-a.button_spirit:loadTextureNormal("jsonUI/publicSource/button/public_button_zhuangbei_new.png")
-else
-a.button_spirit:loadTextureNormal("jsonUI/publicSource/button/public_button_zhanhun_new.png")
-end
-a:updateYanWuRed()
-a:updateButtonYanWu()
-a:updateSpiritRed()
-a:updateButtonFashionChange()
-a:updateButtonHero()
-a:updateButtonEquip()
-a:updateButtonTrain()
-a:updateButtonMorale()
-a:updateLabelJob()
-end
-_B(_M,"updateYanWuRed",2)
-function onButtonYanWu(a)
-if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_195,true)==false)then
-return
-end
-a.is_show_panel_yanwu=not a.is_show_panel_yanwu
-a.panel_arm:setVisible(not a.is_show_panel_yanwu)
-a.panel_yanwu:setVisible(a.is_show_panel_yanwu)
-a.button_equip:setVisible(not a.is_show_panel_yanwu)
-if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_117)==false)then
-a.panel_brochure:setVisible(false)
-else
-a.panel_brochure:setVisible(true)
-end
-if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_128)==false)then
-a.panel_bingfu:setVisible(false)
-else
-a.panel_bingfu:setVisible(true)
-end
-if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_155)==false)then
-a.panel_bingShu:setVisible(false)
-else
-a.panel_bingShu:setVisible(true)
-end
-if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_163)==false)then
-a.panel_jobSkill:setVisible(false)
-else
-a.panel_jobSkill:setVisible(true)
-end
-if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_213)==false)then
-a.panel_hunshi:setVisible(false)
-else
-a.panel_hunshi:setVisible(true)
-end
-if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_235)==false)then
-a.panel_hunyu:setVisible(false)
-else
-a.panel_hunyu:setVisible(true)
-end
-if a.is_show_panel_yanwu then
-a.panel_brochure:setVisible(not a.is_show_panel_yanwu)
-a.panel_bingfu:setVisible(not a.is_show_panel_yanwu)
-a.panel_bingShu:setVisible(not a.is_show_panel_yanwu)
-a.panel_jobSkill:setVisible(not a.is_show_panel_yanwu)
-a.panel_hunshi:setVisible(not a.is_show_panel_yanwu)
-a.panel_hunyu:setVisible(not a.is_show_panel_yanwu)
-end
-a.ui:getUIByName("Button_train"):setVisible(not a.is_show_panel_yanwu)
-if(a.is_show_panel_yanwu)then
-a.button_yanwu:loadTextureNormal("jsonUI/publicSource/button/public_button_zhuangbei_new.png")
-else
-a.button_yanwu:loadTextureNormal("jsonUI/uiSource/yanwu/yanwu_in.png")
-end
-a:updateYanWuRed()
-a:updateButtonSpirit()
-a:updateSpiritRed()
-a:updateButtonFashionChange()
-a:updateButtonHero()
-a:updateButtonEquip()
-a:updateButtonTrain()
-a:updateButtonMorale()
-a:updateLabelJob()
-end
-function updateButtonYanWu(a)
-local b=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_195)
-local c=g.mainData.userdata:getButtonShowPreLevel()>=b["require_lv"]
-if(not a.is_show_panel_spirit)and(not g.mainData.userdata.yanwu_close)and c and a.heroInfo then
-a.button_yanwu:setVisible(true)
-else
-a.button_yanwu:setVisible(false)
-end
-end
-function updateButtonSpirit(a)
-local b=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_68)
-local c=g.mainData.userdata:getButtonShowPreLevel()>=b["require_lv"]
-if(not a.is_show_panel_yanwu)and(not g.mainData.userdata.spirit_close)and c and a.heroInfo then
-a.button_spirit:setVisible(true)
-else
-a.button_spirit:setVisible(false)
-end
-end
-function onButtonHero(a)
-if(a.heroInfo==nil)then return end
-if(a.heroInfo["record"]["lh_id"]==nil)then return end
-a:removeHeroView()
-g.mainData.configData:setConfig("hero_show_lihui",not g.mainData.configData:getConfig("hero_show_lihui"))
-if(g.mainData.configData:getConfig("hero_show_lihui"))then
-a:addLihuiSprite()
-else
-a:addArmature()
-end
-a:updateButtonHero()
-end
-function updateButtonHero(a)
-if(a.heroInfo and a.heroInfo["record"]["lh_id"])then
-a.button_hero:setVisible(true)
-if(g.mainData.configData:getConfig("hero_show_lihui"))then
-a.button_hero:loadTextureNormal("jsonUI/publicSource/button/public_button_xiaoren.png")
-else
-a.button_hero:loadTextureNormal("jsonUI/publicSource/button/public_button_lihui.png")
-end
-else
-a.button_hero:setVisible(false)
-end
-end
-function onTouchUnionPanel(a)
-g.guideManager:nextStep(a._guideDto)
-if(a.heroInfo and a.heroInfo:getUnionNum()>0)then
-g.moduleManager.open(g.panelNameConst.formationHeroUnion,a.heroInfo)
-end
-end
-function onTouchAuraPanel(a)g.moduleManager.open(g.panelNameConst.heroAuraPanel,a.heroInfo)end
-function onTouchCareerPanel(a)
-if(a.heroInfo)then
-g.moduleManager.open(g.panelNameConst.formationHeroCareer)
-end
-end
-function onTouchDetailAttrPanel(a)
-if(a.heroInfo)then
-g.moduleManager.open(g.panelNameConst.formationHeroDetailAttr,a.heroInfo)
-end
-end
-function setCountryIcon(a)
-if(a.countryIcon==nil)then
-a.countryIcon=BaseCountryIcon:new()
-a.countryIcon:setPosition(ccp(10,2))
-a.countryIcon:setScale(0.65)
-a.panel_country:addChild(a.countryIcon)
-end
-a.countryIcon:setVisible(false)
-if(a.heroInfo)then
-a.countryIcon:setVisible(true)
-a.countryIcon:setId(a.heroInfo["record"]["country"])
-end
-end
-function addCareerIcon(a)
-a:clearCareerIcon()
-if(a.heroInfo and a.heroInfo.isProtagonist==false)then
-a.career_icon=BaseCareerIcon:new()
-a.career_icon:setId(a.heroInfo["record"]["career"])
-a.career_icon:setPosition(ccp(15,8))
-a.career_icon:setScale(0.9)
-a.panel_career:addChild(a.career_icon)
-end
-end
-function clearCareerIcon(a)
-if(a.career_icon)then
-a.career_icon:removeFromParentAndCleanup(true)
-end
-a.career_icon=nil
-end
-function addEventPanelHero(a)
-local b=nil
-local c=nil
-local function d(d,e)
-if(a.can_touch_panle_hero==false)then
-return
-end
-if a._guideDto then
-if e==TOUCH_EVENT_ENDED then
-a:onTouchPanelHero()
-g.guideManager:nextStep(a._guideDto)
-end
-return
-end
-if e==TOUCH_EVENT_BEGAN then
-b=TOUCH_EVENT_BEGAN
-AudioEngine.playEffectByID(58)
-elseif e==TOUCH_EVENT_ENDED then
-if(b==TOUCH_EVENT_BEGAN)then
-a:onTouchPanelHero()
-elseif(b==TOUCH_EVENT_MOVED)then
-a:onTouchMoveEnd()
-end
-b=nil
-c=nil
-elseif e==TOUCH_EVENT_MOVED then
-b=TOUCH_EVENT_MOVED
-local f=tolua.cast(d:getTouchMovePos(),"CCPoint")
-local h=0
-if(c)then
-h=f.x-c
-a:updateArmaturePos(h)
-end
-c=f.x
-else
-if(b==TOUCH_EVENT_BEGAN)then
-a:onTouchPanelHero()
-elseif(b==TOUCH_EVENT_MOVED)then
-a:onTouchMoveEnd()
-end
-b=nil
-c=nil
-end
-end
-a.panel_hero:addTouchEventListener(d)
-end
-function updateArmaturePos(a,b)
-local c=a.armature:getPosition()
-a.armature:setPositionX(c+b)
-local d=a.armature:getPosition()
-if(d-a.armature_x>150)then
-a.armature:setPositionX(150+a.armature_x)
-elseif(d-a.armature_x<-150)then
-a.armature:setPositionX(-150+a.armature_x)
-end
-end
-function onTouchMoveEnd(a)
-local b=a.armature:getPosition()
-a.armature:setPositionX(a.armature_x)
-if(b-a.armature_x>-10 and b-a.armature_x<10)then
-a:onTouchPanelHero()
-return
-end
-if(b-a.armature_x<-130)then
-local c=a.currentPosition+1
-if(c<=6 and a.proxy:isbattleNumOpen(c))then
-a.formationScene:setIndex(c)
-a.formationScene:moveListView(c)
-a:moveEndPlayUIEffect()
-end
-elseif(b-a.armature_x>130)then
-local d=a.currentPosition-1
-if(d>=1 and a.proxy:isbattleNumOpen(d))then
-a.formationScene:setIndex(d)
-a.formationScene:moveListView(d)
-a:moveEndPlayUIEffect()
-end
-end
-end
-function initArmSlotGroup(a)
-a.armSlotGroup=a:_creatHeroArmSlotGroup()
-a.armSlotGroup:regSlot(a.ui)
-a.armSlotGroup.updateCallback=function()a:updateValue()end
-end
-function _creatHeroArmSlotGroup(a)local b=a.HeroArmSlotGroup:new()return b end
-function initYanWuSlotGroup(a)
-a.yanWuSlotGroup=a.HeroYanWuSlotGroup:new()
-a.yanWuSlotGroup:regSlot(a.ui)
-a.yanWuSlotGroup.updateCallback=function()a:updateValue()end
-end
-function initSpiritSlotGroup(a)
-a.spiritSlotGroup=a:_creatHeroSpiritSlotGroup()
-a.spiritSlotGroup:regSlot(a.ui)
-a.spiritSlotGroup.updateCallback=function()a:updateValue()end
-end
-function _creatHeroSpiritSlotGroup(a)local b=a.HeroSpiritSlotGroup:new()return b end
-function initBrochureSlotGroup(a)
-a.brochureSlotGroup=a:_creatBrochureSlotGroup()
-a.brochureSlotGroup:regSlot(a.ui)
-a.brochureSlotGroup.updateCallback=function()a:updateValue()end
-end
-function _creatBrochureSlotGroup(a)local b=a.HeroBrochureSlotGroup:new()return b end
-function initBingFuSlotGroup(a)
-a.bingFuSlotGroup=a:_creatBingFuSlotGroup()
-a.bingFuSlotGroup:regSlot(a.ui)
-a.bingFuSlotGroup.updateCallback=function()a:updateValue()end
-end
-function initBingShuSlotGroup(a)
-a.bingShuSlotGroup=a:_creatBingShuSlotGroup()
-a.bingShuSlotGroup:regSlot(a.ui)
-a.bingShuSlotGroup.updateCallback=function()a:updateValue()end
-end
-function initJobSkillSlotGroup(a)
-a.jobSkillSlotGroup=a:_creatJobSkillSlotGroup()
-a.jobSkillSlotGroup:regSlot(a.ui)
-a.jobSkillSlotGroup.updateCallback=function()a:updateValue()end
-end
-function _creatBingFuSlotGroup(a)local b=a.HeroBingFuSlotGroup:new()return b end
-function _creatBingShuSlotGroup(a)local b=a.HeroBingShuSlotGroup:new()return b end
-function _creatJobSkillSlotGroup(a)local b=a.HeroJobSkillSlotGroup:new()return b end
-function initHunShiSlotGroup(a)
-a.hunShiSlotGroup=a:_creatHunShiSlotGroup()
-a.hunShiSlotGroup:regSlot(a.ui)
-a.hunShiSlotGroup.updateCallback=function()a:updateValue()end
-end
-function _creatHunShiSlotGroup(a)local b=a.HeroSoulStoneSlotGroup:new()return b end
-function initHunYuSlotGroup(a)
-a.hunYuSlotGroup=a:_creatHunYuSlotGroup()
-a.hunYuSlotGroup:regSlot(a.ui)
-a.hunYuSlotGroup.updateCallback=function()a:updateValue()end
-end
-function _creatHunYuSlotGroup(a)local b=a.HeroSoulJadeSlotGroup:new()return b end
-function onButtonSkinChange(a)
-g.moduleManager.open(g.panelNameConst.heroSkinPanel,{soundId=a.soundId,heroInfo=a.heroInfo})
-end
-function onButtonFashionChange(a)
-if(g.SDKUtil.getAppleReviewState())then
-return
-end
-if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_67,true)==false)then
-return
-end
-g.moduleManager.open(g.panelNameConst.fashionPanel,a.soundId)
-end
-function onButtonChange(a)
-if(a.heroInfo==nil)then
-g.alertSuspend:showAlert(lang("hero_formation_alert_1"))
-elseif(a.heroInfo.isProtagonist==false)then
-g.moduleManager.open(g.panelNameConst.formationHeroChoose,{1,a.currentPosition})
-else
-g.alertSuspend:showAlert(lang("hero_formation_alert_3"))
-end
-end
-function onStrengthOk(a,b)
-local c=a.heroInfo:getArmInfo():getMasterLevel(1)
-local d=nil
-if(c>a.armMaster_level)then
-d=function()
-g.moduleManager.open(g.panelNameConst.armMasterOk,{["level"]=c-1,["id"]=1})
-end
-end
-a.autoStrengthenUIEffectUti.attr_now=a.attr_last
-a.autoStrengthenUIEffectUti.data=b
-a.autoStrengthenUIEffectUti:play(d)
-end
-function onButtonStrength(a)
-a.autoStrengthenUIEffectUti.attr_last=a.attr_last
-if(a.heroInfo)then
-if(a.armProxy:checkAutoReinforce(a.heroInfo)==false)then
-return
-end
-local b=a:calculateStrengthCost()
-if(b==0)then
-g.moduleManager.open(g.panelNameConst.bagGuidePanel,{type="res",data=g.priceTypeConst.COPPER})
-return false
-end
-a.armMaster_level=a.heroInfo:getArmInfo():getMasterLevel(1)
-local c=function(b)a:onStrengthOk(b)end
-local d={sureCb=function()a.armProxy:sendAutoReinforceArmRequest(a.currentPosition,c)end,tip1="",
-title=lang("heroFormation_19"),cancelBtnText=lang("heroFormation_20"),sureBtnText=lang("heroFormation_21"),isBlackBg=false,richText=string.format(lang("heroFormation_22"),b)}
-g.moduleManager.open(g.panelNameConst.spendGoldPanel,d)
-else
-g.alertSuspend:showAlert(lang("hero_formation_alert_1"))
-end
-end
-function calculateStrengthCost(a)
-local b=0
-local c=g.mainData.userdata.copper
-local d={}
-local e=a.heroInfo:getArmInfo()
-local f=function(a,b)
-if(a["level"]<b["level"])then
-return true
-elseif(a["level"]>b["level"])then
-return false
-elseif(a["type"]<b["type"])then
-return true
-else
-return false
-end
-end
-for h=1,4 do
-local i=e["armingDetail"][tostring(h)]
-if(i)then
-table.insert(d,{type=h,id=i["dbItem"]["en_id"],level=i["reinforce_level"]})
-end
-end
-local j=g.mainData.userdata.reinforceMax_arm
-while(c>0)do
-table.sort(d,f)
-local k=d[1]
-if(k["level"]==j)then
-break
-end
-local l=g.databaseManager.equipLvUpReader:getCopper(k["id"],k["level"])
-if(c>=l)then
-b=b+l
-c=c-l
-k["level"]=k["level"]+1
-else
-break
-end
-end
-return b
-end
-function onTouchPanelHero(a)
-if(a.heroInfo)then
-local b={}
-for c,d in ipairsByKey(toarray(g.mainData.heroFormationData.position))do
-table.insert(b,d)
-end
-g.moduleManager.open(g.panelNameConst.formationHeroDetail,{a.heroInfo["hid"],2,nil,b,["source_panel"]="FormationDetailView"})
-else
-g.moduleManager.open(g.panelNameConst.formationHeroChoose,{1,a.currentPosition})
-end
-end
-function onButtonAddSpirits(a)
-if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_68,true)==false)then
-return
-end
-if(a.heroInfo)then
-local b=require("game.modules.heroSpirit.SpiritProxy")
-b:ins():sendAddMultiSpirit(a.currentPosition)
-else
-g.alertSuspend:showAlert(lang("hero_formation_alert_1"))
-end
-end
-function onButtonAddArms(a)
-if(a.heroInfo)then
-a.proxy:sendAddMultiArmingRequest(a.currentPosition)
-else
-g.alertSuspend:showAlert(lang("hero_formation_alert_1"))
-end
-end
-function onButtonArmMaster(a)
-if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_44,true)==false)then
-return
-end
-if(a.heroInfo)then
-local b=a.heroInfo:getArmInfo()
-if(b:isArmFull()or b:isTreasureFull())then
-g.moduleManager.open(g.panelNameConst.armMaster,a.heroInfo)
-else
-g.alertSuspend:showAlert(lang("hero_formation_alert_4"))
-end
-else
-g.alertSuspend:showAlert(lang("hero_formation_alert_1"))
-end
-end
-function setCurrentPosition(a,b)
-a.currentPosition=b
-a.armSlotGroup:setCurrentPosition(b)
-a.spiritSlotGroup:setCurrentPosition(b)
-a.yanWuSlotGroup:setCurrentPosition(b)
-a.brochureSlotGroup:setCurrentPosition(b)
-a.bingFuSlotGroup:setCurrentPosition(b)
-a.bingShuSlotGroup:setCurrentPosition(b)
-a.jobSkillSlotGroup:setCurrentPosition(b)
-a.hunShiSlotGroup:setCurrentPosition(b)
-a.hunYuSlotGroup:setCurrentPosition(b)
-a:setButtonChangeName(b)
-local c=g.mainData.heroFormationData["position"][b]
-a:setHid(c)
-end
-_B(_M,"setButtonChangeName",36)
-function playFcStrengthenLabel(a)
-local b=g.databaseManager.currentConfigReader:getConfig()
-if(g.mainData.userdata.level<b["formation_strength_open_level"])then
-return
-end
-a.panel_cut:removeAllChildrenWithCleanup(true)
-local c=FcStrengthenUtil:getInfoList(a.heroInfo)
-if(#c>0)then
-local d=c[1]
-local e=d["record"]["des"]
-local f=g.qualityColourConst.getColorStrByQid(a.heroInfo["record"]["init_quality"])
-e=string.format(e,f)
-e=string.gsub(e,"%[hero_name%]",a.heroInfo:getName())
-local h,i=g.richTextUtil:hypertextToTable(e)
-i.isStroke=true
-local j=g.richTextUtil:createRichTextFromTable(h,nil,i)
-j:setAnchorPoint(CCPoint(0,0))
-j:setPosition(ccp(670,7))
-local k=ImageView:create()
-k:setAnchorPoint(CCPoint(1,0))
-k:loadTexture(string.format("%smainPush/diaochan.png",g.resPathConst.GameImage))
-k:setPosition(ccp(0,-5))
-j:addChild(k)
-a.panel_cut:addChild(j)
-local l=j:getSize()
-local m,n=l.width,l.height
-local o=CCArray:create()
-o:addObject(CCMoveTo:create(10,ccp(-m,7)))
-local p=function()j:removeFromParentAndCleanup(true)end
-o:addObject(CCCallFunc:create(p))
-local q=CCSequence:create(o)
-j:runAction(q)
-end
-end
-function setHid(a,b)
-a.autoStrengthenUIEffectUti:stop()
-if(b)then
-a.heroInfo=g.mainData.herosData:getHeroInfo(b)
-a:playFcStrengthenLabel()
-a:removeHeroSound()
-local c=g.guideManager:getCurStepDto()
-local d=g.guideManager:getCurStepDtoOnce()
-if c~=nil and(c.id==140 or c.id==141 or c.id==142 or c.id==94
-or c.id==95 or c.id==96)then
-elseif d~=nil and(d.id==10315 or d.id==10314 or d.id==10311 or d.id==10310
-)then
-else
-a:playHeroSound()
-end
-a:addSkillIcon()
-a:updateValue()
-a:updateUnion()
-a:updateAura()
-a:updateRemindArrow()
-else
-a:clearAura()
-a:clearHero()
-a:clearSkillIcon()
-a:clearRemindArrow()
-a.image_spiritRed:setVisible(false)
-a:updatePetView()
-end
-a:refreshPlayerTitle()
-a:addHeroView()
-a:addCareerIcon()
-a:setCountryIcon()
-a:updateFc()
-a:updateLabelUpgradeLevel()
-a:updateAwakeLevel()
-a:updateButtonEquip()
-a:updateButtonTrain()
-a:updateMoraleRed()
-a:updateButtonMorale()
-a:updateLabelJob()
-a:updateButtonSoulSkill()
-end
-function updateButtonEquip(a)
-if((not a.is_show_panel_yanwu)and(not a.is_show_panel_spirit)and a.heroInfo)then
-a.button_equip:setVisible(true)
-else
-a.button_equip:setVisible(false)
-end
-end
-function updateButtonMorale(a)
-if(not a.is_show_panel_yanwu)and(not a.is_show_panel_spirit)and g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_139)and a.heroInfo and a.heroInfo["isProtagonist"]then
-a.button_morale:setVisible(true)
-else
-a.button_morale:setVisible(false)
-end
-end
-function updateLabelJob(a)
-if(not a.is_show_panel_yanwu)and(not a.is_show_panel_spirit)and g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_163)and a.heroInfo and a.heroInfo["isProtagonist"]then
-a.label_job:setVisible(true)
-a.image_job:setVisible(true)
-local b=g.databaseManager.jobListReader:getRowById(g.mainData.jobData.jobLevel).jobtier
-local c=g.resPathConst.UiSource..string.format("jobrelevant/jobgrademark%s.png",b)
-a.image_job:loadTexture(c)
-local d=g.mainData.jobData:getJobName()
-a.label_job:setText(d)
-local e=a.label_job:getContentSize()
-a.image_job:setPositionX(-e.width/2-50)
-a.image_job:setPositionY(20)
-else
-a.label_job:setVisible(false)
-a.image_job:setVisible(false)
-end
-end
-function updateButtonSoulSkill(a)
-if(not a.is_show_panel_yanwu)and(not a.is_show_panel_spirit)and g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_151)and a.heroInfo then
-a.button_soulSkill:setVisible(true)
-else
-a.button_soulSkill:setVisible(false)
-end
-end
-function updateButtonTrain(a)
-if((not a.is_show_panel_yanwu)and(not a.is_show_panel_spirit)and a.heroInfo)then
-a.button_train:setVisible(true)
-else
-a.button_train:setVisible(false)
-end
-end
-function updateAwakeLevel(a)
-if(a.heroInfo==nil)then
-a.panel_awake_level:setVisible(false)
-elseif(a.heroInfo:isCanAwake())then
-a.panel_awake_level:setVisible(true)
-for b=1,6 do
-a["Image_star_on"..b]:setVisible(a.heroInfo["awake_rank"]>=b)
-end
-else
-a.panel_awake_level:setVisible(false)
-end
-end
-function updateLabelUpgradeLevel(a)
-if(a.heroInfo and a.heroInfo["quality"]>=5 and(#a.heroInfo["record"]["hero_upgrade_ids"]>0))then
-if a.heroInfo:isUpIronGold()then
-a.label_upgrade_level:setVisible(true)
-a.label_upgrade_level:setText(string.format(lang("translate_4547"),a.heroInfo["ironGold_rank"],a.heroInfo["ironGold_level"]))
-return
-elseif a.heroInfo:isUpGildGold()then
-a.label_upgrade_level:setVisible(true)
-a.label_upgrade_level:setText(string.format(lang("translate_4242"),a.heroInfo["gildGold_rank"],a.heroInfo["gildGold_level"]))
-return
-elseif a.heroInfo:isUpTrayGold()then
-a.label_upgrade_level:setVisible(true)
-a.label_upgrade_level:setText(string.format(lang("translate_3722"),a.heroInfo["trayGold_rank"],a.heroInfo["trayGold_level"]))
-return
-elseif a.heroInfo:isUpColorGold()then
-a.label_upgrade_level:setVisible(true)
-a.label_upgrade_level:setText(string.format(lang("translate_3133"),a.heroInfo["colorGold_rank"],a.heroInfo["colorGold_level"]))
-return
-elseif a.heroInfo:isUpPurpleGold()then
-a.label_upgrade_level:setVisible(true)
-a.label_upgrade_level:setText(string.format(lang("translate_2704"),a.heroInfo["purpleGold_rank"],a.heroInfo["purpleGold_level"]))
-return
-elseif a.heroInfo:isUpDarkGold()then
-a.label_upgrade_level:setVisible(true)
-a.label_upgrade_level:setText(string.format(lang("translate_2307"),a.heroInfo["darkGold_rank"],a.heroInfo["darkGold_level"]))
-return
-elseif a.heroInfo:isUpGold()then
-a.label_upgrade_level:setVisible(true)
-a.label_upgrade_level:setText(string.format(lang("translate_1728"),a.heroInfo["gold_rank"],a.heroInfo["gold_level"]))
-return
-end
-local b=lang("translate_1577")
-if(a.heroInfo["quality"]==5)then
-b=lang("translate_863")
-elseif(a.heroInfo["quality"]==6)then
-b=lang("translate_864")
-end
-a.label_upgrade_level:setVisible(true)
-a.label_upgrade_level:setText(string.format(b,a.heroInfo["upgrade_level"]))
-else
-a.label_upgrade_level:setVisible(false)
-end
-end
-function updateFc(a)
-if(a.heroInfo and a.heroInfo["formationPos"])then
-a.image_fcBg:setVisible(true)
-a.image_fcBg_num:setVisible(true)
-a.image_fcBg_num:setText(a.heroInfo:getFc())
-else
-a.image_fcBg:setVisible(false)
-a.image_fcBg_num:setVisible(false)
-end
-end
-_B(_M,"playHeroSound",3213,"removeHeroSound",2585)
-function _creatSkillIcon(a,b)
-local c=BaseSkillIcon:new()
-c:setSkillId(b,60)
-g.floatTipsManager:regNode(c.icon,g.floatTipsTypeConst.SKILL_TYPE,{c.record,a.heroInfo})
-return c
-end
-function addSkillIcon(a)
-a:clearSkillIcon()
-local b=a.heroInfo.record["awake_arm"][1]
-if(b)then
-a.skill_slot3:setVisible(true)
-a.skill_slot1:setPositionX(55)
-a.skill_slot2:setPositionX(129)
-a.skill_Icon3=a.BaseItemIcon:new()
-a.skill_Icon3:setTemplateId(b,50)
-a.skill_Icon3:setPosition(ccp(-25,-25))
-a.skill_slot3:addChild(a.skill_Icon3,-1)
-a.skill_Icon3 .iconQuality:setVisible(false)
-g.floatTipsManager:regNode(a.skill_Icon3,g.floatTipsTypeConst.AWAKE_TYPE,{a.heroInfo})
-else
-a.skill_slot3:setVisible(false)
-a.skill_slot1:setPositionX(93)
-a.skill_slot2:setPositionX(165)
-end
-a.skill_Icon1=a:_creatSkillIcon(a.heroInfo:getCommonSkill())
-a.skill_slot1:addChild(a.skill_Icon1,-1)
-a.skill_Icon2=a:_creatSkillIcon(a.heroInfo:getAngrySkill())
-a.skill_slot2:addChild(a.skill_Icon2,-1)
-end
-function updateAngrySkillIcon(a)
-if(a.skill_Icon2)then
-a.skill_Icon2:removeFromParentAndCleanup(true)
-a.skill_Icon2=nil
-end
-a.skill_Icon2=a:_creatSkillIcon(a.heroInfo:getAngrySkill())
-a.skill_slot2:addChild(a.skill_Icon2,-1)
-end
-function updateArmAwakeSkillIcon(a)
-local b=a.heroInfo.record["awake_arm"][1]
-if(b and a.skill_Icon3)then
-local c,d=a.heroInfo:isEnableAwakeArm()
-if(c)then
-a.skill_Icon3:setOpacity(255)
-a.skill_slot_armature:setVisible(true)
-else
-a.skill_Icon3:setOpacity(150)
-a.skill_slot_armature:setVisible(false)
-end
-end
-end
-function updateArmMasterRp(a)
-if(a.heroInfo)then
-a.image_armMasterRed:setVisible(a.heroInfo:getArmInfo():getMasterRedPoint())
-else
-a.image_armMasterRed:setVisible(false)
-end
-end
-function clearSkillIcon(a)
-a.skill_slot3:setVisible(true)
-a.skill_slot1:setPositionX(55)
-a.skill_slot2:setPositionX(129)
-if(a.skill_Icon1)then
-a.skill_Icon1:removeFromParentAndCleanup(true)
-a.skill_Icon1=nil
-end
-if(a.skill_Icon2)then
-a.skill_Icon2:removeFromParentAndCleanup(true)
-a.skill_Icon2=nil
-end
-if(a.skill_Icon3)then
-a.skill_Icon3:removeFromParentAndCleanup(true)
-a.skill_Icon3=nil
-end
-end
-armature_x=nil
-_B(_M,"loadArmatureRes",3854,"clearArmatureRes",2556)
-function updatePetView(a)
-local b=nil
-local c=nil
-local d=nil
-if(a.heroInfo)then
-local e=a.heroInfo:getPetItem()
-if(e)then
-b=e["dbItem"]["motion_id"]
-c=e["dbItem"]["formation_direction"]
-d=ccp(e["dbItem"]["formation_off_set"][1],e["dbItem"]["formation_off_set"][2])
-end
-end
-a.petArmatrueView:addArmature(b,d)
-if(a.petArmatrueView.armature and(c==1))then
-a.petArmatrueView.armature:setScaleX(-1)
-end
-end
-function addHeroView(a)
-a:removeHeroView()
-if(a.heroInfo)then
-if(a.heroInfo["record"]["lh_id"]and g.mainData.configData:getConfig("hero_show_lihui"))then
-a:addLihuiSprite()
-else
-a:addArmature()
-end
-else
-a:_addDefaultArmature()
-end
-a:updateButtonHero()
-if(not g.SDKUtil.getAppleReviewState())then
-a:updateButtonFashionChange()
-end
-end
-function updateButtonFashionChange(a)
-if((not a.is_show_panel_yanwu)and(not a.is_show_panel_spirit)and a.heroInfo and a.heroInfo["isProtagonist"])then
-a.ui:getUIByName("Button_fashionChange"):setVisible(true)
-a:updateFashionRed()
-else
-a.ui:getUIByName("Button_fashionChange"):setVisible(false)
-end
-a.button_heroSkin:setVisible(false)
-if g.mainData.heroSkinData:isOpen()and a.heroInfo and a.heroInfo.record.heroSkin_dress_open==1 then
-a.button_heroSkin:setVisible(true)
-end
-end
-function updateSpiritRed(a)
-if(a.is_show_panel_spirit)then
-a.image_spiritRed:setVisible(false)
-else
-if(a.heroInfo)then
-a.image_spiritRed:setVisible(a.FormationUtil:getPositionSpiritRpState(a.currentPosition))
-else
-a.image_spiritRed:setVisible(false)
-end
-end
-end
-function updateHeroSkinRed(a)
-if(a.heroInfo and not a.heroInfo["isProtagonist"])then
-a.image_heroSkinRed:setVisible(a.FormationUtil:getHeroSkinState(a.heroInfo))
-end
-end
-function updateFashionRed(a)
-if(a.heroInfo and a.heroInfo["isProtagonist"])then
-a.image_fashionRed:setVisible(a.FormationUtil:getFashionState(1))
-end
-end
-function updateMoraleRed(a)
-g.mainData.heroFormationData:getMoraleCalculateData():refreshData()
-local b,c=g.mainData.heroFormationData:getMoraleCalculateData():getRed()
-b=b or g.mainData.configData:getConfig("showMoraleGiftRed")or false
-c=c or g.mainData.configData:getConfig("showPurpleGoldMoraleGiftRed")or false
-a.image_moraleRed:setVisible(b or c)
-end
-function onButtonMorale(a)
-g.mainData.heroFormationData:getMoraleCalculateData():resetRed(1)
-g.moduleManager.open(g.panelNameConst.moraleGiftPanel,function()
-a:updateMoraleRed()
-end)
-end
-function addArmature(a)
-local b=a.heroInfo:getMotionId()
-a:loadArmatureRes(b)
-local c=a.heroInfo:getIsDress()
-local d=a.heroInfo["record"]["spine_effect"]
-local e=a.heroInfo:getMotionEffect()
-if a.heroInfo.isProtagonist then
-e=g.databaseManager.heroModelReader:getRowById(b)["motion_effect"]
-end
-if c then
-d=nil
-end
-local f={type=g.modelConst.MT_NPC,motion_id=b,npcData={},is_scale=a.heroInfo["record"]["is_scale"],body_effect=d,motion_effect=e}
-a.armature=g.actionDisplayManager:creatActionSprite(f)
-a.armature_x=160
-a.armature:setPosition(ccp(a.armature_x,-80))
-a.armature:setScale(1.38)
-a.panel_hero:addNode(a.armature)
-a:playSkill()
-if(a.petArmatrueView)then
-a.petArmatrueView:setVisible(true)
-end
-end
-function playSkill(a)
-if(a.formationScene.playSkillMap[a.heroInfo["hid"]])then
-return
-end
-a.formationScene.playSkillMap[a.heroInfo["hid"]]=true
-local b=CCArray:create()
-b:addObject(CCDelayTime:create(1))
-local c=function()
-a.armature:setCallBack(function()a:onPlaySkillFinish()end)
-if a.heroInfo["record"]["skill_show"]then
-a.armature:playArmature(g.fightConst.SKILL_ZHANSHI_)
-else
-a.armature:playArmature(g.fightConst.SKILL_ANGRY_)
-end
-end
-b:addObject(CCCallFunc:create(c))
-a.armature:runAction(CCSequence:create(b))
-end
-_B(_M,"onPlaySkillFinish",2341)
-function _addDefaultArmature(a)
-a.armature=ImageView:create()
-a.armature:setAnchorPoint(CCPoint(0,0))
-a.armature_x=-35
-a.armature:setPosition(ccp(a.armature_x,-80))
-a.armature:loadTexture("jsonUI/uiSource/heroFormation/heroFormation_sketch.png")
-a.panel_hero:addChild(a.armature)
-end
-_B(_M,"removeHeroView",5156)
-function addLihuiSprite(a)
-a.armature_x=172
-a.armature=LihuiSprite:new()
-a.armature:addFazhen()
-a.armature.fazhen:setPosition(ccp(0,29))
-a.armature:setId(a.heroInfo:getLihuiId())
-a.panel_hero:addChild(a.armature)
-a.armature:setPosition(ccp(a.armature_x,-100))
-if(a.petArmatrueView)then
-a.petArmatrueView:setVisible(false)
-end
-end
-function addPlayerTitle(a)
-local b=a.PlayerTitleIcon:new()
-a.panel_playerTitle:addChild(b)
-a.playerTitle=b
-end
-function refreshPlayerTitle(a)
-local b
-if a.heroInfo then
-b={id=a.heroInfo:getTitle(),size=2}
-else
-b={}
-end
-a.playerTitle:setData(b)
-end
-function clearHero(a)
-a.heroInfo=nil
-a.label_name:setText(" ")
-a.label_level:setText(" ")
-a.label_ziZhi:setText(" ")
-a:removeHeroView()
-for b=1,4 do
-local c=a[string.format("label_name%s",b)]
-local d=a[string.format("label_attr%s",b)]
-c:setText(" ")
-d:setText(" ")
-end
-a.formationDetailUnionView:clearUnion()
-a:clearAura()
-end
-attr_last=nil
-function updateValue(a)
-if(a.heroInfo==nil)then
-return
-end
-a.label_name:setText(a.heroInfo:getNameWitheEvolveLevel())
-a.label_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(a.heroInfo:getQuality())))
-if a.heroInfo:getQuality()==12 then
-g.util.addLabelStrokeHex(a.label_name,"831c78",3)
-elseif a.heroInfo:getQuality()==13 then
-g.util.addLabelStrokeHex(a.label_name,"883432",3)
-else
-g.util.addLabelStrokeHex(a.label_name,"11223b")
-end
-a.label_level:setText(a.heroInfo["level"])
-a.label_ziZhi:setText(a.heroInfo["record"]["qualification"])
-a.attr_last={}
-local b=a.heroInfo:getShowBaseAttr()
-for c=1,4 do
-local d=a[string.format("label_name%s",c)]
-local e=a[string.format("label_attr%s",c)]
-local f=b[c]
-local h=g.databaseManager.affixReader:getName(f)
-local i=a:_getAttr(f)
-d:setText(h)
-e:setText(i)
-a.attr_last[c]=i
-end
-a:updateUnion()
-a:updateAura()
-a:updateRemindArrow()
-a:updateArmAwakeSkillIcon()
-a:updateAngrySkillIcon()
-a:updateFashionRed()
-a:updateSpiritRed()
-a:updateYanWuRed()
-a:updateFc()
-a:updatePetView()
-a:updateLabelUpgradeLevel()
-a:updateAwakeLevel()
-a:updateHeroSkinRed()
-a:updatePillIcon()
-end
-function updatePillIcon(a)
-if a.heroInfo.pill_rank>0 then
-a.img_pill:setVisible(true)
-local b=g.resPathConst.Icon..a.heroInfo:getCurrentPillImagePath()
-a.img_pill:loadTexture(b)
-else
-a.img_pill:setVisible(false)
-end
-end
-function _getAttr(a,b)return a.AttrCalculateUtil:getAttr(a.heroInfo,b)end
-function getGuideName(a)return"FormationDetailView"end
-_B(_M,"regGuide",634)
-function guideProcess(a,b)
-a._guideDto=b
-local function c()
-Logger.showInfo("guideDto.subFlag == 18--next")
-g.guideManager:nextStep(a._guideDto)
-end
-local d=nil
-if b.subFlag==2 then
-d=a.panel_hero
-elseif b.subFlag==4 then
-local e=a.heroInfo
-if e.evolve_level and e.evolve_level>0 then
-g.guideManager:jump(a._guideDto)
-return
-end
-d=a.panel_hero
-elseif b.subFlag==3 then
-d=a.panel_union
-sendNotification(g.noteConst.HERO_SELECT_HERO_BY_INDEX,{index=3})
-elseif b.subFlag==5 or b.subFlag==6 then
-local f=1;
-Logger.showInfo("g.mainData.heroFormationData:isFormationHaveArm()--%s",g.mainData.heroFormationData:isFormationHaveArm())
-if g.mainData.heroFormationData:isFormationHaveArm()==true and b.subFlag==5 then
-g.guideManager:jump(a._guideDto)
-return
-end
-Logger.showInfo("#(g.mainData.bagData:getEquipsByType(index) ) --%s",#(g.mainData.bagData:getEquipsByType(f)))
-if#(g.mainData.bagData:getEquipsByType(f))==0 and b.subFlag==5 then
-g.guideManager:jump(a._guideDto)
-return
-end
-if g.mainData.heroFormationData:getArmInfo(1):getArm(1)==nil and b.subFlag==6 then
-Logger.showInfo("位置上没装备")
-g.guideManager:jump(a._guideDto)
-return
-end
-g.guideManager:checkSave(a._guideDto)
-sendNotification(g.noteConst.HERO_SELECT_HERO_BY_INDEX,{index=2})
-a.armSlotGroup:regNextStep(c)
-d=a.armSlotGroup:getSlot(2):getUI()
-elseif b.subFlag==18 then
-a.is_show_panel_spirit=false
-Logger.showInfo("guideDto.subFlag == 18--")
-a:onButtonSpirit()
-a.spiritSlotGroup:regNextStep(c)
-d=a.armSlotGroup:getSlot(1):getUI()
-else
-return
-end
-local h,i=d:getPosition()
-local j=d:getSize()
-local k=d:getParent():convertToWorldSpace(ccp(h+j.width/2,i+j.height/2))
-if b.subFlag==2 then
-k=d:getParent():convertToWorldSpace(ccp(h+j.width/2,i+j.height/4))
-end
-k=g.util:adapterPosition(k,false)
-if b.isLock then
-g.guideUIManager:lockScreen(k,j.width/2,j.height/2)
-if b.isBlackBg then
-g.guideUIManager:setBlack(k,j.width/2,j.height/2)
-end
-end
-g.guideUIManager:showGuideFrame(k,j.width/2,j.height/2)
-end
-_B(_M,"guideClear",108) end)
+_R("game/modules/heroFormation/AutoStrengthenUIEffectUtil",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)UIEffectUtil=require("ui.UIEffectUtil")FormationTipUtil=require("game.modules.heroFormation.FormationTipUtil")
+arm2Slot=require("game.consts.HeroConst").arm2Slot yijianqianghuaTX_zhuangbei="autoStrengthen/yijianqianghuaTX_zhuangbei"
+yijianqianghuaTX_shuzi="autoStrengthen/yijianqianghuaTX_shuzi"yijianqianghuaTX_baiping="autoStrengthen/yijianqianghuaTX_baiping"
+touxiangkuang_up="MagicEffect/touxiangkuang_up"callback_finish=nil
+function regUI(self,ui)self.jsonUI=ui self:initLayout()self:loadRes()end
+function initLayout(self)for i=1,4 do self[string.format("image_slot%s",i)]=self.jsonUI:getUIByName(string.format("Image_slot%s",i))
+self["label_attr"..i]=self.jsonUI:getUIByName(string.format("Label_%sNum",i))end end
+function loadRes(self)g.assetManager:loadRes(yijianqianghuaTX_zhuangbei)g.assetManager:loadRes(yijianqianghuaTX_shuzi)
+g.assetManager:loadRes(yijianqianghuaTX_baiping)g.assetManager:loadRes(touxiangkuang_up)end
+function removeRes(self)g.assetManager:removeRes(yijianqianghuaTX_zhuangbei)g.assetManager:removeRes(yijianqianghuaTX_shuzi)
+g.assetManager:removeRes(yijianqianghuaTX_baiping)g.assetManager:removeRes(touxiangkuang_up)end
+function setAttr(self,t)self.t=t end
+function play(self,callback_finish)self.callback_finish=callback_finish self:removeAttrPanel()self:setLabelOldValue()
+self:playArmSlotEffect()self:playAttrView()end
+function stop(self)self.callback_finish=nil self.data=nil self.attr_last=nil self.attr_now=nil g.numberUtil:killAllMotions()
+self:removeAttrPanel()end function setLabelOldValue(self)for i=1,4 do local label=self["label_attr"..i]
+label:setText(self.attr_last[i])end end
+function playLabelRoll(self)for i=1,4 do local label=self["label_attr"..i]if(self.attr_last[i]<self.attr_now[i])then
+local data={["label"]=label,["startNumber"]=self.attr_last[i],["endNumber"]=self.attr_now[i],["motionTime"]=0.5
+,["motionSection"]=10,["maxScale"]=1.3}g.numberUtil:numberMotion(data)end end end
+function playArmSlotEffect(self)local list={}for _,type in ipairs(self.data["type_list"])do table.insert(list,arm2Slot[type])
+end for _,index in ipairs(list)do local node=self["image_slot"..index]local armature=UIEffectUtil:playArmatureOnce("yijianqianghuaTX_zhuangbei",nil,ccp(40,40),0,node,10)
+armature:setScale(0.8)end AudioEngine.playEffectByID(429)end
+function playAttrView(self)self.panel=g.baseJsonUI:new("UI_heroFormation_autostrengthen_panel")if self.panel.setTouchEnabled then self.panel:setTouchEnabled(false)end
+g.layerManager.alertLayer:addChild(self.panel)local panel=self.panel:getUIByName("Panel_full")if panel and panel.setTouchEnabled then panel:setTouchEnabled(false)end
+panel:setVisible(false)UIEffectUtil:delayDoCallback(self.panel,35,function()panel:setVisible(true)AudioEngine.playEffectByID(24)end)
+UIEffectUtil:playFadeOut(self.panel:getUIByName("Image_bg"),122,142)UIEffectUtil:playFadeOut(self.panel:getUIByName("Image_des"),122,142)
+UIEffectUtil:playFadeOut(self.panel:getUIByName("Label_masterDes"),122,142)UIEffectUtil:playFadeOut(self.panel:getUIByName("Label_masterLv"),122,142)
+self.panel:getUIByName("Image_bg"):setVisible(true)self.panel:getUIByName("Image_des"):setVisible(true)
+self.panel:getUIByName("Label_masterDes"):setVisible(true)self.panel:getUIByName("Label_masterLv"):setVisible(true)
+UIEffectUtil:delayDoCallback(self.panel,142,function()FormationTipUtil:showFcTip()self:playLabelRoll()end)
+UIEffectUtil:delayDoCallback(self.panel,187,function()local cb=self.callback_finish self.callback_finish=nil
+self:removeAttrPanel()if cb then cb()end end)UIEffectUtil:playArmatureOnce("yijianqianghuaTX_baiping",nil,ccp(g.config.fixSize.width/2,768/2),30,self.panel,10)
+for i=1,4 do local data=self.data["attr"][i]local label=self.panel:getUIByName(string.format("Label_attr%s",i))
+if(data)then label:setVisible(true)g.util.addLabelStrokeHex(label,"000000")label:setText(self:getAttrStr(data[1],data[2]))
+UIEffectUtil:playArmatureOnce("yijianqianghuaTX_shuzi",nil,ccp(50,0),38,label,10)UIEffectUtil:playMoveTo(label,123,146,ccp(820,490),function()label:setVisible(false)end)
+else label:setVisible(false)end end local bg_height=165 local is_show_master=nil local master_level=self.data["level"]
+if(master_level and master_level>0)then is_show_master=true bg_height=bg_height+135 self.panel:getUIByName("Label_masterLv"):setText(master_level)
+g.util.addLabelStrokeHex(self.panel:getUIByName("Label_masterLv"),"000000")g.util.addLabelStrokeHex(self.panel:getUIByName("Label_masterDes"),"000000")
+local attr_matster=g.databaseManager.lvUpMasterReader:getAttr(1,master_level)for i=1,4 do local data=attr_matster[i]
+local label=self.panel:getUIByName(string.format("Label_masterAttr%s",i))if(data)then label:setVisible(true)
+g.util.addLabelStrokeHex(label,"000000")label:setText(self:getAttrStr(data[1],data[2]))UIEffectUtil:playArmatureOnce("yijianqianghuaTX_shuzi",nil,ccp(50,0),38,label,10)
+UIEffectUtil:playMoveTo(label,123,146,ccp(470,310),function()label:setVisible(false)end)else label:setVisible(false)
+end end else self.panel:getUIByName("Panel_strengthenBg"):setVisible(false)end local gift_list=self.data["gift_list"]
+local len=#gift_list if(len>0)then bg_height=bg_height+150*len/4 if(not is_show_master)then self.panel:getUIByName("Panel_gift"):setPositionY(240)
+end for i=1,4 do local data=gift_list[i]if(data)then local label=self:_creatLabelGift(data)self.panel:getUIByName("Panel_giftCell"..i):addChild(label)
+UIEffectUtil:playMoveTo(label,123,146,ccp(470,310),function()label:setVisible(false)end)end end end self.panel:getUIByName("Image_bg"):setSize(CCSize(450,bg_height))
+end function _creatLabelGift(self,data)local id,gift_id=data["id"],data["gift_id"]local record=g.itemFactory:getRecord(id)
+local gift=g.databaseManager.herogiftReader:getRowById(gift_id)local str=string.format("<tp=2,c=%s,fs=24,>%s@|",g.qualityColourConst.colorStringTable[record["quality"]],record["name"])
+..lang("heroFormation_18")..string.format("<tp=2,c=2ff135,fs=24,>%s %s@|",gift["name"],gift["des"])local tRich,defProp=g.richTextUtil:hypertextToTable(str)
+defProp["isStroke"]=true defProp["StrokeColor"]=ccc3(0x00,0x00,0x00)defProp["StrokeSize"]=1 local label=g.richTextUtil:createRichTextFromTable(tRich,nil,defProp)
+label:setAnchorPoint(ccp(0.5,0))return label end
+function getAttrStr(self,key,value)local name=g.databaseManager.affixReader:getAffixNameById(key)local v=g.databaseManager.affixReader:getShowValue(key,value)
+return string.format("%s:%s",name,v)end
+function removeAttrPanel(self)if(self.panel)then self.panel:removeFromParentAndCleanup(true)self.panel=nil
+end end function dispose(self)self:stop()self:removeRes()end
+end end,true)
+_R("game/modules/heroFormation/FormationDetailUnionView",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)UNION_NUM=14
+function ctor(self,options,args)self:initLayout()end
+function initLayout(self)self.panel=g.baseJsonUI:new("UI_heroFormation_hero_union")for i=1,UNION_NUM do
+local name=string.format("label_union%s",i)self[name]=self.panel:getUIByName(string.format("Label_bind%s",i))
+self[name]:setText(" ")self[name]:setFontSize(16)self[name]:setPositionX((i%2==1)and 60 or 180)end end
+function clearUnion(self)for i=1,UNION_NUM do local name=string.format("label_union%s",i)self[name]:setText(" ")
+self[name]:setScale(1)end end
+function updateUnion(self,heroInfo)self:clearUnion()local index=0 for i,info in ipairs(heroInfo["unionInfo"]["union_hero_list"])do
+index=index+1 self:_setUnionLabel(index,info)end for i,info in ipairs(heroInfo["unionInfo"]:getShowArmUnion())do
+index=index+1 self:_setUnionLabel(index,info)end end
+function _setUnionLabel(self,index,info)local label=self[string.format("label_union%s",index)]if not label or not info or not info["record"]then return end
+local record=info["record"]local c1=ccc3(g.colorConst.getRGB(g.colorConst.color_42cd46))local c2=ccc3(g.colorConst.getRGB(g.colorConst.color_a1938a))
+label:setText(record["name"])label:setScale(1)local w=label:getContentSize().width if w>110 then label:setScale(110/w)
+end if(info["state"])then label:setColor(c1)else label:setColor(c2)end end
+end end,true)
+_R("game/modules/heroFormation/FormationDetailView",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)HeroArmSlotGroup=require("game.modules.heroFormation.component.HeroArmSlotGroup")
+FormationProxy=require("game.modules.formation.FormationProxy")ArmProxy=require("game.modules.arm.ArmProxy")
+AttrCalculateUtil=require("game.modules.heroFormation.AttrCalculateUtil")BaseSkillIcon=require("game.struct.icon.BaseSkillIcon")
+BaseCountryIcon=require("game.struct.icon.BaseCountryIcon")BaseCareerIcon=require("game.struct.icon.BaseCareerIcon")
+BaseItemIcon=require("game.struct.itemIcon.BaseItemIcon")HeroProxy=require("game.modules.hero.HeroProxy")
+UIEffectUtil=require("ui.UIEffectUtil")FormationDetailViewUIEffectUtil=require("game.modules.heroFormation.FormationDetailViewUIEffectUtil")
+AutoStrengthenUIEffectUtil=require("game.modules.heroFormation.AutoStrengthenUIEffectUtil")LihuiSprite=require("ui.lihui.LihuiSprite")
+FcStrengthenUtil=require("game.modules.fcStrengthen.FcStrengthenUtil")FormationUtil=require("game.modules.heroFormation.FormationUtil")
+HeroSpiritSlotGroup=require("game.modules.heroFormation.component.HeroSpiritSlotGroup")HeroYanWuSlotGroup=require("game.modules.heroFormation.component.HeroYanWuSlotGroup")
+HeroBrochureSlotGroup=require("game.modules.heroFormation.component.HeroBrochureSlotGroup")
+HeroBingFuSlotGroup=require("game.modules.heroFormation.component.HeroBingFuSlotGroup")
+HeroBingShuSlotGroup=require("game.modules.heroFormation.component.HeroBingShuSlotGroup")
+HeroJobSkillSlotGroup=require("game.modules.heroFormation.component.HeroJobSkillSlotGroup")
+PetArmatureView=require("game.modules.pet.component.PetArmatureView")PlayerTitleIcon=require("ui.PlayerTitleIcon")
+FormationDetailUnionView=require("game.modules.heroFormation.FormationDetailUnionView")
+FormationDetailViewRightCell=require("game.modules.heroFormation.FormationDetailViewRightCell")
+HeroFormationDetailAuraItem=require("game.modules.heroFormation.component.HeroFormationDetailAuraItem")
+HeroSoulStoneSlotGroup=require("game.modules.heroFormation.component.HeroSoulStoneSlotGroup")
+HeroSoulJadeSlotGroup=require("game.modules.heroFormation.component.HeroSoulJadeSlotGroup")ui=nil
+heroInfo=nil currentPosition=nil motion_id_map=nil career_icon=nil formationScene=nil
+can_touch_panle_hero=nil function ctor(self,options)super.ctor(self,options)self.motion_id_map={}self:initLayout()
+self:playUIEffect(options)self.proxy=self.FormationProxy:ins()self.armProxy=self.ArmProxy:ins()self:addPlayerTitle()
+self.can_touch_panle_hero=true end
+function dispose(self)g.guideManager:unregister(self)self.formationScene=nil self.petArmatrueView:dispose()
+self:clearArmatureRes()self.armSlotGroup:dispose()self.spiritSlotGroup:dispose()self.yanWuSlotGroup:dispose()
+self.brochureSlotGroup:dispose()self.bingFuSlotGroup:dispose()self.bingShuSlotGroup:dispose()self.jobSkillSlotGroup:dispose()
+self.hunShiSlotGroup:dispose()self.hunYuSlotGroup:dispose()self.autoStrengthenUIEffectUti:dispose()self:removeHeroSound()
+self.ui:removeFromParentAndCleanup(true)end
+function playUIEffect(self,flag)if(flag==nil)then self:_playEffect()end end
+function moveEndPlayUIEffect(self)self:_playEffect()end
+function _playEffect(self)if(self.formationDetailViewUIEffectUtil==nil)then self.formationDetailViewUIEffectUtil=self.FormationDetailViewUIEffectUtil:new()
+self.formationDetailViewUIEffectUtil:regUI(self.ui)end self.formationDetailViewUIEffectUtil:play()self.can_touch_panle_hero=false
+UIEffectUtil:delayDoCallback(self.panel_hero,55,function()self.can_touch_panle_hero=true end)end
+function initLayout(self)self.ui=g.baseJsonUI:new("UI_heroFormation_hero3")self.listView_right=self.ui:getUIByName("ListView_right_attrs")
+local formationDetailViewRightCell=FormationDetailViewRightCell:new()self.listView_right:pushBackCustomItem(formationDetailViewRightCell)
+formationDetailViewRightCell:setData({parent=self})self.ui:addEvent(self:createEventTable())self.ui:addTouchBeginSoundMap(self:createTabSound())
+self.panel_hero=self.ui:getUIByName("Panel_touch")self.label_name=self.ui:getUIByName("Label_heroName")
+self.button_equip=self.ui:getUIByName("Button_equip")self.button_fashion=self.ui:getUIByName("Button_fashion")
+self.button_morale=self.ui:getUIByName("Button_morale")self.label_job=self.ui:getUIByName("Label_jobname")
+self.image_job=self.ui:getUIByName("Image_2")self.button_soulSkill=self.ui:getUIByName("Button_soulSkill")
+self.button_equip_spirit=self.ui:getUIByName("Button_equip_spirit")self.button_hero=self.ui:getUIByName("Button_hero")
+self.image_bgRight=self.ui:getUIByName("Image_bgRight")self.button_heroSkin=self.ui:getUIByName("Button_heroSkin")
+self.panel_brochure=self.ui:getUIByName("Panel_brochure")self.panel_bingfu=self.ui:getUIByName("Panel_bingfu")
+self.panel_bingShu=self.ui:getUIByName("Panel_bingshu")self.panel_jobSkill=self.ui:getUIByName("Panel_jobskill")
+self.panel_hunshi=self.ui:getUIByName("Panel_hunshi")self.panel_hunyu=self.ui:getUIByName("Panel_hunyu")
+self.img_pill=self.ui:getUIByName("Image_pill")self.img_pill:setVisible(false)self.panel_career=self.ui:getUIByName("Panel_career")
+self.panel_country=self.ui:getUIByName("Panel_country")self.panel_cut=self.ui:getUIByName("Panel_cut")
+self.image_arrow_levelUp=self.ui:getUIByName("Image_arrow_levelUp")self.image_arrow_progress=self.ui:getUIByName("Image_arrow_progress")
+self.image_arrow_awake=self.ui:getUIByName("Image_arrow_awake")self.moraleBg=self.ui:getUIByName("Image_moraleBg")
+self.moraleLab=self.ui:getUIByName("Label_morale")self.moraleBg:setVisible(false)self.image_arrow_levelUp:setScale(0.8)
+self.image_arrow_progress:setScale(0.8)self.image_arrow_awake:setScale(0.8)UIEffectUtil:playFloat(self.image_arrow_levelUp,ccp(0,-10),ccp(0,10),0.5)
+UIEffectUtil:playFloat(self.image_arrow_progress,ccp(0,-10),ccp(0,10),0.5)UIEffectUtil:playFloat(self.image_arrow_awake,ccp(0,-10),ccp(0,10),0.5)
+self.panel_pet=self.ui:getUIByName("Panel_pet")self.petArmatrueView=PetArmatureView:new()self.panel_pet:addChild(self.petArmatrueView)
+self:setLabelStroke()self:addEventPanelHero()self.formationDetailUnionView=FormationDetailUnionView:new()
+self.listView_union:pushBackCustomItem(self.formationDetailUnionView.panel)self:initArmSlotGroup()self.autoStrengthenUIEffectUti=AutoStrengthenUIEffectUtil:new()
+self.autoStrengthenUIEffectUti:regUI(self.ui)self.skill_slot_armature=UIEffectUtil:playArmature("touxiangkuang_up",nil,ccp(0,0),0,self.skill_slot3,10)
+self.skill_slot_armature:setScale(0.6)self.skill_slot_armature:setVisible(false)if(g.SDKUtil.getAppleReviewState())then
+self.ui:getUIByName("Button_fashionChange"):setVisible(false)self.button_heroSkin:setVisible(false)end
+self.image_heroSkinRed=self.ui:getUIByName("Image_heroSkinRed")self.image_fashionRed=self.ui:getUIByName("Image_fashionRed")
+self.panel_arm=self.ui:getUIByName("Panel_arm")self.panel_spirit=self.ui:getUIByName("Panel_spirit")self.panel_yanwu=self.ui:getUIByName("Panel_yanwu")
+self.image_spiritRed=self.ui:getUIByName("Image_spiritRed")self.image_moraleRed=self.ui:getUIByName("Image_moraleRed")
+self.image_yanwuRed=self.ui:getUIByName("Image_yanwuRed")self.image_yanwuRed:setVisible(false)self.is_show_panel_spirit=false
+self.is_show_panel_yanwu=false self:initYanWuSlotGroup()self:initSpiritSlotGroup()self:initBrochureSlotGroup()
+self:initBingFuSlotGroup()self:initBingShuSlotGroup()self:initJobSkillSlotGroup()self:initHunShiSlotGroup()
+self:initHunYuSlotGroup()self.button_yanwu=self.ui:getUIByName("Button_yanwu")self.button_spirit=self.ui:getUIByName("Button_spirit")
+if(g.mainData.userdata.yanwu_close)then self.button_yanwu:setVisible(false)else local node_195=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_195)
+self.button_yanwu:setVisible(g.mainData.userdata:getButtonShowPreLevel()>=node_195["require_lv"])end if(g.mainData.userdata.spirit_close)then
+self.button_spirit:setVisible(false)else local node_68=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_68)
+self.button_spirit:setVisible(g.mainData.userdata:getButtonShowPreLevel()>=node_68["require_lv"])end self.button_morale=self.ui:getUIByName("Button_morale")
+if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_139)then self.button_morale:setVisible(true)
+self:updateMoraleRed()else self.button_morale:setVisible(false)self.ui:getUIByName("Button_fashionChange"):setPositionX(self.button_morale:getPositionX())
+end if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_151)then self.button_soulSkill:setVisible(true)
+else self.button_soulSkill:setVisible(false)end self:initImageFc()self.panel_playerTitle=self.ui:getUIByName("Panel_playerTitle")
+self.image_equip_xuanzhong=self.ui:getUIByName("Image_equip_xuanzhong")self.image_train_xuanzhong=self.ui:getUIByName("Image_train_xuanzhong")
+self.image_equip_xuanzhong:setVisible(false)self.image_train_xuanzhong:setVisible(false)self.button_train=self.ui:getUIByName("Button_train")
+end function initImageFc(self)self.image_fcBg=self.ui:getUIByName("Image_fcBg")self.ui:getUIByName("Image_fc"):loadTexture("jsonUI/publicSource/word/public_word_zhanli.png")
+self.image_fcBg_num=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,0)self.image_fcBg_num:setPosition(ccp(-80,-12))
+self.image_fcBg:addChild(self.image_fcBg_num)end
+function setLabelStroke(self)g.util.addLabelStrokeHex(self.label_name,"11223b")g.util.addLabelStrokeHex(self.label_level,"4b1313")
+g.util.addLabelStrokeHex(self.label_ziZhi,"4b1313")g.util.addLabelStrokeHex(self.ui:getUIByName("Label_level"),"4b1313")
+g.util.addLabelStrokeHex(self.ui:getUIByName("Label_qualification"),"4b1313")g.util.addLabelStrokeHex(self.ui:getUIByName("Label_upgrade_level"),"4b1313")
+g.util.addLabelStrokeHex(self.label_name1,"421f1b")g.util.addLabelStrokeHex(self.label_name2,"421f1b")g.util.addLabelStrokeHex(self.label_name3,"421f1b")
+g.util.addLabelStrokeHex(self.label_name4,"421f1b")g.util.addLabelStrokeHex(self.label_job,"390e01",2)end
+function clearRemindArrow(self)self.image_arrow_levelUp:setVisible(false)self.image_arrow_progress:setVisible(false)
+self.image_arrow_awake:setVisible(false)end
+function updateRemindArrow(self)self:clearRemindArrow()if(g.mainData.userdata:isOpenHeroAwake()and self.heroInfo["record"]["hero_awake_open"]==1 and self.HeroProxy:ins():isCanAwake(self.heroInfo))then
+self.image_arrow_awake:setVisible(true)elseif(self.heroInfo:isCanProgress()and self.HeroProxy:ins():isHeroCanProgress(self.heroInfo))then
+self.image_arrow_progress:setVisible(true)elseif(self.heroInfo["isProtagonist"]==false and self.HeroProxy:ins():isHeroCanLevelUp(self.heroInfo))then
+self.image_arrow_levelUp:setVisible(true)end end
+function clearUnion(self)self.formationDetailUnionView:clearUnion()end
+function updateUnion(self)self.formationDetailUnionView:updateUnion(self.heroInfo)end
+function updateAura(self)if#self.heroInfo["record"]["aura_id"]>0 then if not self.auraItem then self.auraItem=self.HeroFormationDetailAuraItem:new()
+self.listView_right:pushBackCustomItem(self.auraItem)end self.auraItem:setHeroInfo(self.heroInfo,self)
+else if self.auraItem then self.listView_right:removeItem(1)self.auraItem=nil end end end
+function clearAura(self)if self.auraItem then self.listView_right:removeItem(1)self.auraItem=nil end end
+function createEventTable(self)local t={}t["Button_heroSkin"]=function()self:onButtonSkinChange()end t["Button_fashion"]=function()self:onButtonChange()end
+t["Panel_career"]=function()self:onTouchCareerPanel()end t["Button_hero"]=function()self:onButtonHero()end
+t["Button_equip"]=function()self:onButtonEquip()end t["Button_fashionChange"]=function()self:onButtonFashionChange()end
+t["Button_yanwu"]=function()self:onButtonYanWu()end t["Button_spirit"]=function()self:onButtonSpirit()end
+t["Button_equip_spirit"]=function()self:onButtonAddSpirits()end t["Button_train"]=function()self:onButtonTrain()end
+t["Button_morale"]=function()self:onButtonMorale()end t["Button_soulSkill"]=function()g.moduleManager.open(g.panelNameConst.soulSkillPanel,self.heroInfo and self.heroInfo["formationPos"])end
+return t end function createTabSound(self)local tab={}tab["Button_equip"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_fashion"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_hero"]=2 tab["Button_fashionChange"]=2
+tab["Button_yanwu"]=2 tab["Button_spirit"]=2 tab["Button_equip_spirit"]=2 tab["Button_train"]=2 tab["Button_morale"]=2
+tab["Button_soulSkill"]=2 tab["Button_heroSkin"]=2 return tab end
+function onButtonTrain(self)self.image_train_xuanzhong:setVisible(true)local t={}t["callback_close"]=function()self.image_train_xuanzhong:setVisible(false)end
+t["heroInfo"]=self.heroInfo g.moduleManager.open(g.panelNameConst.formationDetailViewTrainPanel,t)end
+function onButtonEquip(self)self.image_equip_xuanzhong:setVisible(true)local t={}t["callback_strength"]=function()self:onButtonStrength()end
+t["callback_armMaster"]=function()self:onButtonArmMaster()end t["callback_addArms"]=function()self:onButtonAddArms()end
+t["callback_close"]=function()self.image_equip_xuanzhong:setVisible(false)end t["heroInfo"]=self.heroInfo
+g.moduleManager.open(g.panelNameConst.formationDetailViewEquipPanel,t)end
+function onButtonStarSoul(self)g.moduleManager.open(g.panelNameConst.starSoulFormationPanel)end
+function onButtonBreach(self)if(self.HeroProxy:ins():isCanEnterHeroUpgrade(self.heroInfo,true))then g.moduleManager.open(g.panelNameConst.heroUpgradePanel,self.heroInfo)
+end end function onButtonSpirit(self)if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_68,true)==false)then
+return end self.is_show_panel_spirit=not self.is_show_panel_spirit self.panel_arm:setVisible(not self.is_show_panel_spirit)
+self.panel_spirit:setVisible(self.is_show_panel_spirit)self.button_equip_spirit:setVisible(self.is_show_panel_spirit)
+self.button_equip:setVisible(not self.is_show_panel_spirit)if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_117)==false)then
+self.panel_brochure:setVisible(false)else self.panel_brochure:setVisible(true)end if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_128)==false)then
+self.panel_bingfu:setVisible(false)else self.panel_bingfu:setVisible(true)end if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_155)==false)then
+self.panel_bingShu:setVisible(false)else self.panel_bingShu:setVisible(true)end if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_163)==false)then
+self.panel_jobSkill:setVisible(false)else self.panel_jobSkill:setVisible(true)end if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_213)==false)then
+self.panel_hunshi:setVisible(false)else self.panel_hunshi:setVisible(true)end if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_235)==false)then
+self.panel_hunyu:setVisible(false)else self.panel_hunyu:setVisible(true)end if self.is_show_panel_spirit then
+self.panel_brochure:setVisible(not self.is_show_panel_spirit)self.panel_bingfu:setVisible(not self.is_show_panel_spirit)
+self.panel_bingShu:setVisible(not self.is_show_panel_spirit)self.panel_jobSkill:setVisible(not self.is_show_panel_spirit)
+self.panel_hunshi:setVisible(not self.is_show_panel_spirit)self.panel_hunyu:setVisible(not self.is_show_panel_spirit)
+end self.ui:getUIByName("Button_train"):setVisible(not self.is_show_panel_spirit)if(self.is_show_panel_spirit)then
+self.button_spirit:loadTextureNormal("jsonUI/publicSource/button/public_button_zhuangbei_new.png")else
+self.button_spirit:loadTextureNormal("jsonUI/publicSource/button/public_button_zhanhun_new.png")end self:updateYanWuRed()
+self:updateButtonYanWu()self:updateSpiritRed()self:updateButtonFashionChange()self:updateButtonHero()self:updateButtonEquip()
+self:updateButtonTrain()self:updateButtonMorale()self:updateLabelJob()end
+function updateYanWuRed(self)end
+function onButtonYanWu(self)if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_195,true)==false)then
+return end self.is_show_panel_yanwu=not self.is_show_panel_yanwu self.panel_arm:setVisible(not self.is_show_panel_yanwu)
+self.panel_yanwu:setVisible(self.is_show_panel_yanwu)self.button_equip:setVisible(not self.is_show_panel_yanwu)
+if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_117)==false)then self.panel_brochure:setVisible(false)
+else self.panel_brochure:setVisible(true)end if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_128)==false)then
+self.panel_bingfu:setVisible(false)else self.panel_bingfu:setVisible(true)end if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_155)==false)then
+self.panel_bingShu:setVisible(false)else self.panel_bingShu:setVisible(true)end if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_163)==false)then
+self.panel_jobSkill:setVisible(false)else self.panel_jobSkill:setVisible(true)end if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_213)==false)then
+self.panel_hunshi:setVisible(false)else self.panel_hunshi:setVisible(true)end if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_235)==false)then
+self.panel_hunyu:setVisible(false)else self.panel_hunyu:setVisible(true)end if self.is_show_panel_yanwu then
+self.panel_brochure:setVisible(not self.is_show_panel_yanwu)self.panel_bingfu:setVisible(not self.is_show_panel_yanwu)
+self.panel_bingShu:setVisible(not self.is_show_panel_yanwu)self.panel_jobSkill:setVisible(not self.is_show_panel_yanwu)
+self.panel_hunshi:setVisible(not self.is_show_panel_yanwu)self.panel_hunyu:setVisible(not self.is_show_panel_yanwu)
+end self.ui:getUIByName("Button_train"):setVisible(not self.is_show_panel_yanwu)if(self.is_show_panel_yanwu)then
+self.button_yanwu:loadTextureNormal("jsonUI/publicSource/button/public_button_zhuangbei_new.png")else
+self.button_yanwu:loadTextureNormal("jsonUI/uiSource/yanwu/yanwu_in.png")end self:updateYanWuRed()self:updateButtonSpirit()
+self:updateSpiritRed()self:updateButtonFashionChange()self:updateButtonHero()self:updateButtonEquip()self:updateButtonTrain()
+self:updateButtonMorale()self:updateLabelJob()end
+function updateButtonYanWu(self)local node_195=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_195)
+local lv_open=g.mainData.userdata:getButtonShowPreLevel()>=node_195["require_lv"]if(not self.is_show_panel_spirit)and(not g.mainData.userdata.yanwu_close)and lv_open and self.heroInfo then
+self.button_yanwu:setVisible(true)else self.button_yanwu:setVisible(false)end end
+function updateButtonSpirit(self)local node_68=g.databaseManager.openSwitchReader:getRowById(g.openSwitchConst.NODE_68)
+local lv_open=g.mainData.userdata:getButtonShowPreLevel()>=node_68["require_lv"]if(not self.is_show_panel_yanwu)and(not g.mainData.userdata.spirit_close)and lv_open and self.heroInfo then
+self.button_spirit:setVisible(true)else self.button_spirit:setVisible(false)end end
+function onButtonHero(self)if(self.heroInfo==nil)then return end if(self.heroInfo["record"]["lh_id"]==nil)then return end
+self:removeHeroView()g.mainData.configData:setConfig("hero_show_lihui",not g.mainData.configData:getConfig("hero_show_lihui"))
+if(g.mainData.configData:getConfig("hero_show_lihui"))then self:addLihuiSprite()else self:addArmature()
+end self:updateButtonHero()end
+function updateButtonHero(self)if(self.heroInfo and self.heroInfo["record"]["lh_id"])then self.button_hero:setVisible(true)
+if(g.mainData.configData:getConfig("hero_show_lihui"))then self.button_hero:loadTextureNormal("jsonUI/publicSource/button/public_button_xiaoren.png")
+else self.button_hero:loadTextureNormal("jsonUI/publicSource/button/public_button_lihui.png")end else
+self.button_hero:setVisible(false)end end
+function onTouchUnionPanel(self)g.guideManager:nextStep(self._guideDto)if(self.heroInfo and self.heroInfo:getUnionNum()>0)then
+g.moduleManager.open(g.panelNameConst.formationHeroUnion,self.heroInfo)end end
+function onTouchAuraPanel(self)g.moduleManager.open(g.panelNameConst.heroAuraPanel,self.heroInfo)end
+function onTouchCareerPanel(self)if(self.heroInfo)then g.moduleManager.open(g.panelNameConst.formationHeroCareer)
+end end function onTouchDetailAttrPanel(self)if(self.heroInfo)then g.moduleManager.open(g.panelNameConst.formationHeroDetailAttr,self.heroInfo)
+end end function setCountryIcon(self)if(self.countryIcon==nil)then self.countryIcon=BaseCountryIcon:new()
+self.countryIcon:setPosition(ccp(10,2))self.countryIcon:setScale(0.65)self.panel_country:addChild(self.countryIcon)
+end self.countryIcon:setVisible(false)if(self.heroInfo)then self.countryIcon:setVisible(true)self.countryIcon:setId(self.heroInfo["record"]["country"])
+end end function addCareerIcon(self)self:clearCareerIcon()if(self.heroInfo and self.heroInfo.isProtagonist==false)then
+self.career_icon=BaseCareerIcon:new()self.career_icon:setId(self.heroInfo["record"]["career"])self.career_icon:setPosition(ccp(15,8))
+self.career_icon:setScale(0.9)self.panel_career:addChild(self.career_icon)end end
+function clearCareerIcon(self)if(self.career_icon)then self.career_icon:removeFromParentAndCleanup(true)
+end self.career_icon=nil end function addEventPanelHero(self)local last_touch=nil local x=nil local function callback(sender,eventType)
+if(self.can_touch_panle_hero==false)then return end if self._guideDto then if eventType==TOUCH_EVENT_ENDED then
+self:onTouchPanelHero()g.guideManager:nextStep(self._guideDto)end return end if eventType==TOUCH_EVENT_BEGAN then
+last_touch=TOUCH_EVENT_BEGAN AudioEngine.playEffectByID(58)elseif eventType==TOUCH_EVENT_ENDED then if(last_touch==TOUCH_EVENT_BEGAN)then
+self:onTouchPanelHero()elseif(last_touch==TOUCH_EVENT_MOVED)then self:onTouchMoveEnd()end last_touch=nil
+x=nil elseif eventType==TOUCH_EVENT_MOVED then last_touch=TOUCH_EVENT_MOVED local touchPos=tolua.cast(sender:getTouchMovePos(),"CCPoint")
+local dis=0 if(x)then dis=touchPos.x-x self:updateArmaturePos(dis)end x=touchPos.x else if(last_touch==TOUCH_EVENT_BEGAN)then
+self:onTouchPanelHero()elseif(last_touch==TOUCH_EVENT_MOVED)then self:onTouchMoveEnd()end last_touch=nil
+x=nil end end self.panel_hero:addTouchEventListener(callback)end
+function updateArmaturePos(self,dis)local x=self.armature:getPosition()self.armature:setPositionX(x+dis)
+local x=self.armature:getPosition()if(x-self.armature_x>150)then self.armature:setPositionX(150+self.armature_x)
+elseif(x-self.armature_x<-150)then self.armature:setPositionX(-150+self.armature_x)end end
+function onTouchMoveEnd(self)local x=self.armature:getPosition()self.armature:setPositionX(self.armature_x)
+if(x-self.armature_x>-10 and x-self.armature_x<10)then self:onTouchPanelHero()return end if(x-self.armature_x<-130)then
+local index=self.currentPosition+1 if(index<=6 and self.proxy:isbattleNumOpen(index))then self.formationScene:setIndex(index)
+self.formationScene:moveListView(index)self:moveEndPlayUIEffect()end elseif(x-self.armature_x>130)then
+local index=self.currentPosition-1 if(index>=1 and self.proxy:isbattleNumOpen(index))then self.formationScene:setIndex(index)
+self.formationScene:moveListView(index)self:moveEndPlayUIEffect()end end end
+function initArmSlotGroup(self)self.armSlotGroup=self:_creatHeroArmSlotGroup()self.armSlotGroup:regSlot(self.ui)
+self.armSlotGroup.updateCallback=function()self:updateValue()end end
+function _creatHeroArmSlotGroup(self)local temp=self.HeroArmSlotGroup:new()return temp end
+function initYanWuSlotGroup(self)self.yanWuSlotGroup=self.HeroYanWuSlotGroup:new()self.yanWuSlotGroup:regSlot(self.ui)
+self.yanWuSlotGroup.updateCallback=function()self:updateValue()end end
+function initSpiritSlotGroup(self)self.spiritSlotGroup=self:_creatHeroSpiritSlotGroup()self.spiritSlotGroup:regSlot(self.ui)
+self.spiritSlotGroup.updateCallback=function()self:updateValue()end end
+function _creatHeroSpiritSlotGroup(self)local temp=self.HeroSpiritSlotGroup:new()return temp end
+function initBrochureSlotGroup(self)self.brochureSlotGroup=self:_creatBrochureSlotGroup()self.brochureSlotGroup:regSlot(self.ui)
+self.brochureSlotGroup.updateCallback=function()self:updateValue()end end
+function _creatBrochureSlotGroup(self)local temp=self.HeroBrochureSlotGroup:new()return temp end
+function initBingFuSlotGroup(self)self.bingFuSlotGroup=self:_creatBingFuSlotGroup()self.bingFuSlotGroup:regSlot(self.ui)
+self.bingFuSlotGroup.updateCallback=function()self:updateValue()end end
+function initBingShuSlotGroup(self)self.bingShuSlotGroup=self:_creatBingShuSlotGroup()self.bingShuSlotGroup:regSlot(self.ui)
+self.bingShuSlotGroup.updateCallback=function()self:updateValue()end end
+function initJobSkillSlotGroup(self)self.jobSkillSlotGroup=self:_creatJobSkillSlotGroup()self.jobSkillSlotGroup:regSlot(self.ui)
+self.jobSkillSlotGroup.updateCallback=function()self:updateValue()end end
+function _creatBingFuSlotGroup(self)local temp=self.HeroBingFuSlotGroup:new()return temp end
+function _creatBingShuSlotGroup(self)local temp=self.HeroBingShuSlotGroup:new()return temp end
+function _creatJobSkillSlotGroup(self)local temp=self.HeroJobSkillSlotGroup:new()return temp end
+function initHunShiSlotGroup(self)self.hunShiSlotGroup=self:_creatHunShiSlotGroup()self.hunShiSlotGroup:regSlot(self.ui)
+self.hunShiSlotGroup.updateCallback=function()self:updateValue()end end
+function _creatHunShiSlotGroup(self)local temp=self.HeroSoulStoneSlotGroup:new()return temp end
+function initHunYuSlotGroup(self)self.hunYuSlotGroup=self:_creatHunYuSlotGroup()self.hunYuSlotGroup:regSlot(self.ui)
+self.hunYuSlotGroup.updateCallback=function()self:updateValue()end end
+function _creatHunYuSlotGroup(self)local temp=self.HeroSoulJadeSlotGroup:new()return temp end
+function onButtonSkinChange(self)g.moduleManager.open(g.panelNameConst.heroSkinPanel,{soundId=self.soundId,heroInfo=self.heroInfo})
+end function onButtonFashionChange(self)if(g.SDKUtil.getAppleReviewState())then return end if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_67,true)==false)then
+return end g.moduleManager.open(g.panelNameConst.fashionPanel,self.soundId)end
+function onButtonChange(self)if(self.heroInfo==nil)then g.alertSuspend:showAlert(lang("hero_formation_alert_1"))
+elseif(self.heroInfo.isProtagonist==false)then g.moduleManager.open(g.panelNameConst.formationHeroChoose,{1,self.currentPosition})
+else g.alertSuspend:showAlert(lang("hero_formation_alert_3"))end end
+function onStrengthOk(self,data)local armMaster_level=self.heroInfo:getArmInfo():getMasterLevel(1)local callback=nil
+if(armMaster_level>self.armMaster_level)then callback=function()g.moduleManager.open(g.panelNameConst.armMasterOk,{["level"]=armMaster_level-1,["id"]=1})
+end end self.autoStrengthenUIEffectUti.attr_now=self.attr_last self.autoStrengthenUIEffectUti.data=data
+self.autoStrengthenUIEffectUti:play(callback)end
+function onButtonStrength(self)self.autoStrengthenUIEffectUti.attr_last=self.attr_last if(self.heroInfo)then
+if(self.armProxy:checkAutoReinforce(self.heroInfo)==false)then return end local copper=self:calculateStrengthCost()
+if(copper==0)then g.moduleManager.open(g.panelNameConst.bagGuidePanel,{type="res",data=g.priceTypeConst.COPPER})
+return false end self.armMaster_level=self.heroInfo:getArmInfo():getMasterLevel(1)local callback=function(t)self:onStrengthOk(t)end
+local data={sureCb=function()self.armProxy:sendAutoReinforceArmRequest(self.currentPosition,callback)end,tip1="",
+title=lang("heroFormation_19"),cancelBtnText=lang("heroFormation_20"),sureBtnText=lang("heroFormation_21"),isBlackBg=false,richText=string.format(lang("heroFormation_22"),copper)}
+g.moduleManager.open(g.panelNameConst.spendGoldPanel,data)else g.alertSuspend:showAlert(lang("hero_formation_alert_1"))
+end end function calculateStrengthCost(self)local cost=0 local copper=g.mainData.userdata.copper local list={}
+local armInfo=self.heroInfo:getArmInfo()local sort=function(a,b)if(a["level"]<b["level"])then return true
+elseif(a["level"]>b["level"])then return false elseif(a["type"]<b["type"])then return true else return false
+end end for type=1,4 do local arm=armInfo["armingDetail"][tostring(type)]if(arm)then table.insert(list,{type=type,id=arm["dbItem"]["en_id"],level=arm["reinforce_level"]})
+end end local level_max=g.mainData.userdata.reinforceMax_arm while(copper>0)do table.sort(list,sort)local info=list[1]
+if(info["level"]==level_max)then break end local cost_temp=g.databaseManager.equipLvUpReader:getCopper(info["id"],info["level"])
+if(copper>=cost_temp)then cost=cost+cost_temp copper=copper-cost_temp info["level"]=info["level"]+1 else
+break end end return cost end
+function onTouchPanelHero(self)if(self.heroInfo)then local temp={}for _,hid in ipairsByKey(toarray(g.mainData.heroFormationData.position))do
+table.insert(temp,hid)end g.moduleManager.open(g.panelNameConst.formationHeroDetail,{self.heroInfo["hid"],2,nil,temp,["source_panel"]="FormationDetailView"})
+else g.moduleManager.open(g.panelNameConst.formationHeroChoose,{1,self.currentPosition})end end
+function onButtonAddSpirits(self)if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_68,true)==false)then
+return end if(self.heroInfo)then local SpiritProxy=require("game.modules.heroSpirit.SpiritProxy")
+SpiritProxy:ins():sendAddMultiSpirit(self.currentPosition)else g.alertSuspend:showAlert(lang("hero_formation_alert_1"))
+end end function onButtonAddArms(self)if(self.heroInfo)then self.proxy:sendAddMultiArmingRequest(self.currentPosition)
+else g.alertSuspend:showAlert(lang("hero_formation_alert_1"))end end
+function onButtonArmMaster(self)if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_44,true)==false)then
+return end if(self.heroInfo)then local armInfo=self.heroInfo:getArmInfo()if(armInfo:isArmFull()or armInfo:isTreasureFull())then
+g.moduleManager.open(g.panelNameConst.armMaster,self.heroInfo)else g.alertSuspend:showAlert(lang("hero_formation_alert_4"))
+end else g.alertSuspend:showAlert(lang("hero_formation_alert_1"))end end
+function setCurrentPosition(self,pos)self.currentPosition=pos self.armSlotGroup:setCurrentPosition(pos)
+self.spiritSlotGroup:setCurrentPosition(pos)self.yanWuSlotGroup:setCurrentPosition(pos)self.brochureSlotGroup:setCurrentPosition(pos)
+self.bingFuSlotGroup:setCurrentPosition(pos)self.bingShuSlotGroup:setCurrentPosition(pos)self.jobSkillSlotGroup:setCurrentPosition(pos)
+self.hunShiSlotGroup:setCurrentPosition(pos)self.hunYuSlotGroup:setCurrentPosition(pos)self:setButtonChangeName(pos)
+local hid=g.mainData.heroFormationData["position"][pos]self:setHid(hid)end
+function setButtonChangeName(self,pos)end
+function playFcStrengthenLabel(self)local config=g.databaseManager.currentConfigReader:getConfig()if(g.mainData.userdata.level<config["formation_strength_open_level"])then
+return end self.panel_cut:removeAllChildrenWithCleanup(true)local list=FcStrengthenUtil:getInfoList(self.heroInfo)
+if(#list>0)then local info=list[1]local str=info["record"]["des"]local hero_color=g.qualityColourConst.getColorStrByQid(self.heroInfo["record"]["init_quality"])
+str=string.format(str,hero_color)str=string.gsub(str,"%[hero_name%]",self.heroInfo:getName())local tab,tab2=g.richTextUtil:hypertextToTable(str)
+tab2 .isStroke=true local label=g.richTextUtil:createRichTextFromTable(tab,nil,tab2)label:setAnchorPoint(CCPoint(0,0))
+label:setPosition(ccp(670,7))local icon=ImageView:create()icon:setAnchorPoint(CCPoint(1,0))icon:loadTexture(string.format("%smainPush/diaochan.png",g.resPathConst.GameImage))
+icon:setPosition(ccp(0,-5))label:addChild(icon)self.panel_cut:addChild(label)local size=label:getSize()
+local w,h=size.width,size.height local arr=CCArray:create()arr:addObject(CCMoveTo:create(10,ccp(-w,7)))
+local callback=function()label:removeFromParentAndCleanup(true)end arr:addObject(CCCallFunc:create(callback))
+local sep=CCSequence:create(arr)label:runAction(sep)end end
+function setHid(self,hid)self.autoStrengthenUIEffectUti:stop()if(hid)then self.heroInfo=g.mainData.herosData:getHeroInfo(hid)
+self:playFcStrengthenLabel()self:removeHeroSound()local curguide=g.guideManager:getCurStepDto()local curguide_once=g.guideManager:getCurStepDtoOnce()
+if curguide~=nil and(curguide.id==140 or curguide.id==141 or curguide.id==142 or curguide.id==94 or curguide.id==95 or curguide.id==96)then
+elseif curguide_once~=nil and(curguide_once.id==10315 or curguide_once.id==10314 or curguide_once.id==10311 or curguide_once.id==10310
+)then else self:playHeroSound()end self:addSkillIcon()self:updateValue()self:updateUnion()self:updateAura()
+self:updateRemindArrow()else self:clearAura()self:clearHero()self:clearSkillIcon()self:clearRemindArrow()
+self.image_spiritRed:setVisible(false)self:updatePetView()end self:refreshPlayerTitle()self:addHeroView()
+self:addCareerIcon()self:setCountryIcon()self:updateFc()self:updateLabelUpgradeLevel()self:updateAwakeLevel()
+self:updateButtonEquip()self:updateButtonTrain()self:updateMoraleRed()self:updateButtonMorale()self:updateLabelJob()
+self:updateButtonSoulSkill()end
+function updateButtonEquip(self)if((not self.is_show_panel_yanwu)and(not self.is_show_panel_spirit)and self.heroInfo)then
+self.button_equip:setVisible(true)else self.button_equip:setVisible(false)end end
+function updateButtonMorale(self)if(not self.is_show_panel_yanwu)and(not self.is_show_panel_spirit)and g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_139)and self.heroInfo and self.heroInfo["isProtagonist"]then
+self.button_morale:setVisible(true)else self.button_morale:setVisible(false)end end
+function updateLabelJob(self)local jobLevel=g.mainData.jobData and tonumber(g.mainData.jobData.jobLevel)or 0
+if(not self.is_show_panel_yanwu)and(not self.is_show_panel_spirit)and g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_163)and self.heroInfo and self.heroInfo["isProtagonist"]and jobLevel>0 then
+self.label_job:setVisible(true)self.image_job:setVisible(true)local jobRank=g.databaseManager.jobListReader:getRowById(jobLevel).jobtier
+local res=g.resPathConst.UiSource..string.format("jobrelevant/jobgrademark%s.png",jobRank)self.image_job:loadTexture(res)
+local jobName=g.mainData.jobData:getJobName()self.label_job:setText(jobName)local size=self.label_job:getContentSize()
+self.image_job:setPositionX(-size.width/2-50)self.image_job:setPositionY(20)else self.label_job:setVisible(false)
+self.image_job:setVisible(false)end end
+function updateButtonSoulSkill(self)if(not self.is_show_panel_yanwu)and(not self.is_show_panel_spirit)and g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_151)and self.heroInfo then
+self.button_soulSkill:setVisible(true)else self.button_soulSkill:setVisible(false)end end
+function updateButtonTrain(self)if((not self.is_show_panel_yanwu)and(not self.is_show_panel_spirit)and self.heroInfo)then
+self.button_train:setVisible(true)else self.button_train:setVisible(false)end end
+function updateAwakeLevel(self)if(self.heroInfo==nil)then self.panel_awake_level:setVisible(false)elseif(self.heroInfo:isCanAwake())then
+self.panel_awake_level:setVisible(true)for i=1,6 do self["Image_star_on"..i]:setVisible(self.heroInfo["awake_rank"]>=i)
+end else self.panel_awake_level:setVisible(false)end end
+function updateLabelUpgradeLevel(self)if(self.heroInfo and self.heroInfo["quality"]>=5 and(#self.heroInfo["record"]["hero_upgrade_ids"]>0))then
+if self.heroInfo:isUpIronGold()then self.label_upgrade_level:setVisible(true)self.label_upgrade_level:setText(string.format(lang("translate_4547"),self.heroInfo["ironGold_rank"],self.heroInfo["ironGold_level"]))
+return elseif self.heroInfo:isUpGildGold()then self.label_upgrade_level:setVisible(true)self.label_upgrade_level:setText(string.format(lang("translate_4242"),self.heroInfo["gildGold_rank"],self.heroInfo["gildGold_level"]))
+return elseif self.heroInfo:isUpTrayGold()then self.label_upgrade_level:setVisible(true)self.label_upgrade_level:setText(string.format(lang("translate_3722"),self.heroInfo["trayGold_rank"],self.heroInfo["trayGold_level"]))
+return elseif self.heroInfo:isUpColorGold()then self.label_upgrade_level:setVisible(true)self.label_upgrade_level:setText(string.format(lang("translate_3133"),self.heroInfo["colorGold_rank"],self.heroInfo["colorGold_level"]))
+return elseif self.heroInfo:isUpPurpleGold()then self.label_upgrade_level:setVisible(true)self.label_upgrade_level:setText(string.format(lang("translate_2704"),self.heroInfo["purpleGold_rank"],self.heroInfo["purpleGold_level"]))
+return elseif self.heroInfo:isUpDarkGold()then self.label_upgrade_level:setVisible(true)self.label_upgrade_level:setText(string.format(lang("translate_2307"),self.heroInfo["darkGold_rank"],self.heroInfo["darkGold_level"]))
+return elseif self.heroInfo:isUpGold()then self.label_upgrade_level:setVisible(true)self.label_upgrade_level:setText(string.format(lang("translate_1728"),self.heroInfo["gold_rank"],self.heroInfo["gold_level"]))
+return end local level_name=lang("translate_1577")if(self.heroInfo["quality"]==5)then level_name=lang("translate_863")
+elseif(self.heroInfo["quality"]==6)then level_name=lang("translate_864")end self.label_upgrade_level:setVisible(true)
+self.label_upgrade_level:setText(string.format(level_name,self.heroInfo["upgrade_level"]))else self.label_upgrade_level:setVisible(false)
+end end function updateFc(self)if(self.heroInfo and self.heroInfo["formationPos"])then self.image_fcBg:setVisible(true)
+self.image_fcBg_num:setVisible(true)self.image_fcBg_num:setText(self.heroInfo:getFc())else self.image_fcBg:setVisible(false)
+self.image_fcBg_num:setVisible(false)end end
+function playHeroSound(self)local sound=self.heroInfo:getDefaultSound()if(sound)then self.soundId=AudioEngine.playEffectByID(sound)
+end end function removeHeroSound(self)if(self.soundId)then AudioEngine.stopEffect(self.soundId)self.soundId=nil
+end end function _creatSkillIcon(self,id)local icon=BaseSkillIcon:new()icon:setSkillId(id,60)g.floatTipsManager:regNode(icon.icon,g.floatTipsTypeConst.SKILL_TYPE,{icon.record,self.heroInfo})
+return icon end function addSkillIcon(self)self:clearSkillIcon()local awake_arm_id=self.heroInfo.record["awake_arm"][1]
+if(awake_arm_id)then self.skill_slot3:setVisible(true)self.skill_slot1:setPositionX(55)self.skill_slot2:setPositionX(129)
+self.skill_Icon3=self.BaseItemIcon:new()self.skill_Icon3:setTemplateId(awake_arm_id,50)self.skill_Icon3:setPosition(ccp(-25,-25))
+self.skill_slot3:addChild(self.skill_Icon3,-1)self.skill_Icon3 .iconQuality:setVisible(false)g.floatTipsManager:regNode(self.skill_Icon3,g.floatTipsTypeConst.AWAKE_TYPE,{self.heroInfo})
+else self.skill_slot3:setVisible(false)self.skill_slot1:setPositionX(93)self.skill_slot2:setPositionX(165)
+end self.skill_Icon1=self:_creatSkillIcon(self.heroInfo:getCommonSkill())self.skill_slot1:addChild(self.skill_Icon1,-1)
+self.skill_Icon2=self:_creatSkillIcon(self.heroInfo:getAngrySkill())self.skill_slot2:addChild(self.skill_Icon2,-1)
+end function updateAngrySkillIcon(self)if(self.skill_Icon2)then self.skill_Icon2:removeFromParentAndCleanup(true)
+self.skill_Icon2=nil end self.skill_Icon2=self:_creatSkillIcon(self.heroInfo:getAngrySkill())self.skill_slot2:addChild(self.skill_Icon2,-1)
+end function updateArmAwakeSkillIcon(self)local awake_arm_id=self.heroInfo.record["awake_arm"][1]if(awake_arm_id and self.skill_Icon3)then
+local isEnableAwakeArm,id=self.heroInfo:isEnableAwakeArm()if(isEnableAwakeArm)then self.skill_Icon3:setOpacity(255)
+self.skill_slot_armature:setVisible(true)else self.skill_Icon3:setOpacity(150)self.skill_slot_armature:setVisible(false)
+end end end function updateArmMasterRp(self)if(self.heroInfo)then self.image_armMasterRed:setVisible(self.heroInfo:getArmInfo():getMasterRedPoint())
+else self.image_armMasterRed:setVisible(false)end end
+function clearSkillIcon(self)self.skill_slot3:setVisible(true)self.skill_slot1:setPositionX(55)self.skill_slot2:setPositionX(129)
+if(self.skill_Icon1)then self.skill_Icon1:removeFromParentAndCleanup(true)self.skill_Icon1=nil end if(self.skill_Icon2)then
+self.skill_Icon2:removeFromParentAndCleanup(true)self.skill_Icon2=nil end if(self.skill_Icon3)then self.skill_Icon3:removeFromParentAndCleanup(true)
+self.skill_Icon3=nil end end armature_x=nil
+function loadArmatureRes(self,id)if(self.motion_id_map[id]==nil)then g.assetManager:loadRoleRes(id)self.motion_id_map[id]=true
+end end function clearArmatureRes(self)for id,_ in pairs(self.motion_id_map)do g.assetManager:removeHeroRes(id)
+end end function updatePetView(self)local motion_id=nil local formation_direction=nil local pos=nil if(self.heroInfo)then
+local item=self.heroInfo:getPetItem()if(item)then motion_id=item["dbItem"]["motion_id"]
+formation_direction=item["dbItem"]["formation_direction"]pos=ccp(item["dbItem"]["formation_off_set"][1],item["dbItem"]["formation_off_set"][2])
+end end self.petArmatrueView:addArmature(motion_id,pos)if(self.petArmatrueView.armature and(formation_direction==1))then
+self.petArmatrueView.armature:setScaleX(-1)end end
+function addHeroView(self)self:removeHeroView()if(self.heroInfo)then if(self.heroInfo["record"]["lh_id"]and g.mainData.configData:getConfig("hero_show_lihui"))then
+self:addLihuiSprite()else self:addArmature()end else self:_addDefaultArmature()end self:updateButtonHero()
+if(not g.SDKUtil.getAppleReviewState())then self:updateButtonFashionChange()end end
+function updateButtonFashionChange(self)if((not self.is_show_panel_yanwu)and(not self.is_show_panel_spirit)and self.heroInfo and self.heroInfo["isProtagonist"])then
+self.ui:getUIByName("Button_fashionChange"):setVisible(true)self:updateFashionRed()else self.ui:getUIByName("Button_fashionChange"):setVisible(false)
+end self.button_heroSkin:setVisible(false)if g.mainData.heroSkinData:isOpen()and self.heroInfo and self.heroInfo.record.heroSkin_dress_open==1 then
+self.button_heroSkin:setVisible(true)end end
+function updateSpiritRed(self)if(self.is_show_panel_spirit)then self.image_spiritRed:setVisible(false)
+else if(self.heroInfo)then self.image_spiritRed:setVisible(self.FormationUtil:getPositionSpiritRpState(self.currentPosition))
+else self.image_spiritRed:setVisible(false)end end end
+function updateHeroSkinRed(self)if(self.heroInfo and not self.heroInfo["isProtagonist"])then self.image_heroSkinRed:setVisible(self.FormationUtil:getHeroSkinState(self.heroInfo))
+end end function updateFashionRed(self)if(self.heroInfo and self.heroInfo["isProtagonist"])then self.image_fashionRed:setVisible(self.FormationUtil:getFashionState(1))
+end end function updateMoraleRed(self)g.mainData.heroFormationData:getMoraleCalculateData():refreshData()
+local isRed,isRedPurpleGold=g.mainData.heroFormationData:getMoraleCalculateData():getRed()isRed=isRed or g.mainData.configData:getConfig("showMoraleGiftRed")or false
+isRedPurpleGold=isRedPurpleGold or g.mainData.configData:getConfig("showPurpleGoldMoraleGiftRed")or false
+self.image_moraleRed:setVisible(isRed or isRedPurpleGold)end
+function onButtonMorale(self)g.mainData.heroFormationData:getMoraleCalculateData():resetRed(1)g.moduleManager.open(g.panelNameConst.moraleGiftPanel,function()
+self:updateMoraleRed()end)end
+function addArmature(self)local motion_id=self.heroInfo:getMotionId()self:loadArmatureRes(motion_id)local is_dress=self.heroInfo:getIsDress()
+local body_effect_list=self.heroInfo["record"]["spine_effect"]local motion_effect=self.heroInfo:getMotionEffect()
+if self.heroInfo.isProtagonist then motion_effect=g.databaseManager.heroModelReader:getRowById(motion_id)["motion_effect"]
+end if is_dress then body_effect_list=nil end local data={type=g.modelConst.MT_NPC,motion_id=motion_id,npcData={},is_scale=self.heroInfo["record"]["is_scale"],body_effect=body_effect_list,motion_effect=motion_effect}
+self.armature=g.actionDisplayManager:creatActionSprite(data)self.armature_x=160 self.armature:setPosition(ccp(self.armature_x,-80))
+self.armature:setScale(1.38)self.panel_hero:addNode(self.armature)self:playSkill()if(self.petArmatrueView)then
+self.petArmatrueView:setVisible(true)end end
+function playSkill(self)if(self.formationScene.playSkillMap[self.heroInfo["hid"]])then return end self.formationScene.playSkillMap[self.heroInfo["hid"]]=true
+local arr=CCArray:create()arr:addObject(CCDelayTime:create(1))local callback=function()self.armature:setCallBack(function()self:onPlaySkillFinish()end)
+if self.heroInfo["record"]["skill_show"]then self.armature:playArmature(g.fightConst.SKILL_ZHANSHI_)else
+self.armature:playArmature(g.fightConst.SKILL_ANGRY_)end end arr:addObject(CCCallFunc:create(callback))
+self.armature:runAction(CCSequence:create(arr))end
+function onPlaySkillFinish(self)self.armature:setCallBack(nil)self.armature:playArmature(g.fightConst.STAND_)
+end function _addDefaultArmature(self)self.armature=ImageView:create()self.armature:setAnchorPoint(CCPoint(0,0))
+self.armature_x=-35 self.armature:setPosition(ccp(self.armature_x,-80))self.armature:loadTexture("jsonUI/uiSource/heroFormation/heroFormation_sketch.png")
+self.panel_hero:addChild(self.armature)end
+function removeHeroView(self)if(self.armature)then if self.armature.class_name=="LihuiSprite"then self.armature:dispose()
+end if self.armature:getParent()then self.armature:removeFromParentAndCleanup(true)end self.armature=nil
+end end function addLihuiSprite(self)self.armature_x=172 self.armature=LihuiSprite:new()self.armature:addFazhen()
+self.armature.fazhen:setPosition(ccp(0,29))self.armature:setId(self.heroInfo:getLihuiId())self.panel_hero:addChild(self.armature)
+self.armature:setPosition(ccp(self.armature_x,-100))if(self.petArmatrueView)then self.petArmatrueView:setVisible(false)
+end end function addPlayerTitle(self)local playerTitle=self.PlayerTitleIcon:new()self.panel_playerTitle:addChild(playerTitle)
+self.playerTitle=playerTitle end
+function refreshPlayerTitle(self)local titleData if self.heroInfo then titleData={id=self.heroInfo:getTitle(),size=2}
+else titleData={}end self.playerTitle:setData(titleData)end
+function clearHero(self)self.heroInfo=nil self.label_name:setText(" ")self.label_level:setText(" ")self.label_ziZhi:setText(" ")
+self:removeHeroView()for index=1,4 do local label1=self[string.format("label_name%s",index)]local label2=self[string.format("label_attr%s",index)]
+label1:setText(" ")label2:setText(" ")end self.formationDetailUnionView:clearUnion()self:clearAura()end
+attr_last=nil function updateValue(self)if(self.heroInfo==nil)then return end self.label_name:setText(self.heroInfo:getNameWitheEvolveLevel())
+self.label_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(self.heroInfo:getQuality())))if self.heroInfo:getQuality()==12 then
+g.util.addLabelStrokeHex(self.label_name,"831c78",3)elseif self.heroInfo:getQuality()==13 then g.util.addLabelStrokeHex(self.label_name,"883432",3)
+else g.util.addLabelStrokeHex(self.label_name,"11223b")end self.label_level:setText(self.heroInfo["level"])
+self.label_ziZhi:setText(self.heroInfo["record"]["qualification"])self.attr_last={}local show_base_attr=self.heroInfo:getShowBaseAttr()
+for index=1,4 do local label1=self[string.format("label_name%s",index)]local label2=self[string.format("label_attr%s",index)]
+local key=show_base_attr[index]local keyName=g.databaseManager.affixReader:getName(key)local value=self:_getAttr(key)
+label1:setText(keyName)label2:setText(value)self.attr_last[index]=value end self:updateUnion()self:updateAura()
+self:updateRemindArrow()self:updateArmAwakeSkillIcon()self:updateAngrySkillIcon()self:updateFashionRed()
+self:updateSpiritRed()self:updateYanWuRed()self:updateFc()self:updatePetView()self:updateLabelUpgradeLevel()
+self:updateAwakeLevel()self:updateHeroSkinRed()self:updatePillIcon()end
+function updatePillIcon(self)if self.heroInfo.pill_rank>0 then self.img_pill:setVisible(true)local path=g.resPathConst.Icon..self.heroInfo:getCurrentPillImagePath()
+self.img_pill:loadTexture(path)else self.img_pill:setVisible(false)end end
+function _getAttr(self,key)return self.AttrCalculateUtil:getAttr(self.heroInfo,key)end
+function getGuideName(self)return"FormationDetailView"end
+function regGuide(self)g.guideManager:register(self)end
+function guideProcess(self,guideDto)self._guideDto=guideDto local function nextStep()Logger.showInfo("guideDto.subFlag == 18--next")
+g.guideManager:nextStep(self._guideDto)end local btn=nil if guideDto.subFlag==2 then btn=self.panel_hero
+elseif guideDto.subFlag==4 then local info=self.heroInfo if info.evolve_level and info.evolve_level>0 then
+g.guideManager:jump(self._guideDto)return end btn=self.panel_hero elseif guideDto.subFlag==3 then btn=self.panel_union
+sendNotification(g.noteConst.HERO_SELECT_HERO_BY_INDEX,{index=3})elseif guideDto.subFlag==5 or guideDto.subFlag==6 then
+local index=1;Logger.showInfo("g.mainData.heroFormationData:isFormationHaveArm()--%s",g.mainData.heroFormationData:isFormationHaveArm())
+if g.mainData.heroFormationData:isFormationHaveArm()==true and guideDto.subFlag==5 then g.guideManager:jump(self._guideDto)
+return end Logger.showInfo("#(g.mainData.bagData:getEquipsByType(index) ) --%s",#(g.mainData.bagData:getEquipsByType(index)))
+if#(g.mainData.bagData:getEquipsByType(index))==0 and guideDto.subFlag==5 then g.guideManager:jump(self._guideDto)
+return end if g.mainData.heroFormationData:getArmInfo(1):getArm(1)==nil and guideDto.subFlag==6 then
+Logger.showInfo("位置上没装备")g.guideManager:jump(self._guideDto)return end g.guideManager:checkSave(self._guideDto)
+sendNotification(g.noteConst.HERO_SELECT_HERO_BY_INDEX,{index=2})self.armSlotGroup:regNextStep(nextStep)
+btn=self.armSlotGroup:getSlot(2):getUI()elseif guideDto.subFlag==18 then self.is_show_panel_spirit=false
+Logger.showInfo("guideDto.subFlag == 18--")self:onButtonSpirit()self.spiritSlotGroup:regNextStep(nextStep)
+btn=self.armSlotGroup:getSlot(1):getUI()else return end local _x,_y=btn:getPosition()local _size=btn:getSize()
+local pos=btn:getParent():convertToWorldSpace(ccp(_x+_size.width/2,_y+_size.height/2))if guideDto.subFlag==2 then
+pos=btn:getParent():convertToWorldSpace(ccp(_x+_size.width/2,_y+_size.height/4))end pos=g.util:adapterPosition(pos,false)
+if guideDto.isLock then g.guideUIManager:lockScreen(pos,_size.width/2,_size.height/2)if guideDto.isBlackBg then
+g.guideUIManager:setBlack(pos,_size.width/2,_size.height/2)end end g.guideUIManager:showGuideFrame(pos,_size.width/2,_size.height/2)
+end function guideClear(self)self._guideDto=nil end
+end end,true)
 _R("game/modules/heroFormation/FormationDetailViewEquipPanel",function(...) module(...,_SU"BasePanel",_PS)
 function ctor(a,b,c)
 super.ctor(a)
@@ -1605,58 +538,37 @@ function onButtonEquip(a)a.callback_addArms()end
 function onButtonArm(a)a.callback_strength()end
 _B(_M,"close",961)
 function getName(a)return g.panelNameConst.formationDetailViewEquipPanel end end)
-_R("game/modules/heroFormation/FormationDetailViewRightCell",function(...) module(...,_SU"BaseUI",_PS)
-_B(_M,"ctor",1015,"createInstance",239)
-function setData(a,b)
-a.data=b
-local c=b.parent
-a.parent=b.parent
-c.label_level=a.ui:getUIByName("Label_levelNum")
-c.label_ziZhi=a.ui:getUIByName("Label_qualificationNum")
-c.label_upgrade_level=a.ui:getUIByName("Label_upgrade_level")
-c.panel_level=a.ui:getUIByName("Panel_level")
-c.panel_awake_level=a.ui:getUIByName("Panel_awake_level")
-for d=1,6 do
-c["Image_star_on"..d]=a.ui:getUIByName(string.format("Image_star%s_on",d))
-end
-c.label_attr1=a.ui:getUIByName("Label_1Num")
-c.label_attr2=a.ui:getUIByName("Label_2Num")
-c.label_attr3=a.ui:getUIByName("Label_3Num")
-c.label_attr4=a.ui:getUIByName("Label_4Num")
-c.label_name1=a.ui:getUIByName("Label_1")
-c.label_name2=a.ui:getUIByName("Label_2")
-c.label_name3=a.ui:getUIByName("Label_3")
-c.label_name4=a.ui:getUIByName("Label_4")
-c.panel_union=a.ui:getUIByName("Panel_union")
-c.skill_slot1=a.ui:getUIByName("Image_skillBg1")
-c.skill_slot2=a.ui:getUIByName("Image_skillBg2")
-c.skill_slot3=a.ui:getUIByName("Image_skillBg3")
-c.listView_union=a.ui:getUIByName("ListView_union")
-end
-function initLayout(a)
-a.ui=g.baseJsonUI:new("UI_heroFormation_hero3_list_cell")
-a:addChild(a.ui)
-a:setSize(a.ui:getSize())
-a.ui:addEvent(a:createEventTable())
-a.ui:addTouchBeginSoundMap(a:createTabSound())
-end
-function createTabSound(a)
-local b={}
-b["Panel_detailAttr_alert"]=58
-return b
-end
-function createEventTable(a)
-local b={}
-b["Panel_union"]=function()a.parent:onTouchUnionPanel()end
-b["Panel_detailAttr_alert"]=function()a.parent:onTouchDetailAttrPanel()end
-return b
-end
-function dispose(a)
-if hasNotification(g.noteConst.NOTE_HERO_FORMATION_CLEAR_HERO,a)then
-removeNotification(g.noteConst.NOTE_HERO_FORMATION_CLEAR_HERO,a)
-end
-super.dispose(a)
-end end)
+_R("game/modules/heroFormation/FormationDetailViewRightCell",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)
+function ctor(self)super.ctor(self)self:initLayout()end
+function createInstance(options)return Layout:create()end
+function setData(self,data)self.data=data local parent=data.parent self.parent=data.parent parent.label_level=self.ui:getUIByName("Label_levelNum")
+parent.label_ziZhi=self.ui:getUIByName("Label_qualificationNum")parent.label_upgrade_level=self.ui:getUIByName("Label_upgrade_level")
+parent.panel_level=self.ui:getUIByName("Panel_level")parent.panel_awake_level=self.ui:getUIByName("Panel_awake_level")
+for i=1,6 do parent["Image_star_on"..i]=self.ui:getUIByName(string.format("Image_star%s_on",i))end parent.label_attr1=self.ui:getUIByName("Label_1Num")
+parent.label_attr2=self.ui:getUIByName("Label_2Num")parent.label_attr3=self.ui:getUIByName("Label_3Num")
+parent.label_attr4=self.ui:getUIByName("Label_4Num")parent.label_name1=self.ui:getUIByName("Label_1")
+parent.label_name2=self.ui:getUIByName("Label_2")parent.label_name3=self.ui:getUIByName("Label_3")parent.label_name4=self.ui:getUIByName("Label_4")
+parent.panel_union=self.ui:getUIByName("Panel_union")parent.skill_slot1=self.ui:getUIByName("Image_skillBg1")
+parent.skill_slot2=self.ui:getUIByName("Image_skillBg2")parent.skill_slot3=self.ui:getUIByName("Image_skillBg3")
+parent.listView_union=self.ui:getUIByName("ListView_union")end
+function initLayout(self)self.ui=g.baseJsonUI:new("UI_heroFormation_hero3_list_cell")self:addChild(self.ui)
+self:setSize(self.ui:getSize())self:_fixVietnameseLayout()self.ui:addEvent(self:createEventTable())self.ui:addTouchBeginSoundMap(self:createTabSound())
+end function _fixVietnameseLayout(self)local lvlCfg={{"Label_level",-13,18},{"Label_levelNum",28,18},{"Label_qualification",84,18},
+{"Label_qualificationNum",158,18},}for _,cfg in ipairs(lvlCfg)do local lbl=self.ui:getUIByName(cfg[1])if lbl then
+lbl:setAnchorPoint(ccp(0,0.5))lbl:setPositionX(cfg[2])lbl:setFontSize(cfg[3])end end for i=1,4 do local lbl=self.ui:getUIByName("Label_"..i)
+local num=self.ui:getUIByName("Label_"..i.."Num")if lbl then lbl:setAnchorPoint(ccp(0,0.5))lbl:setPositionX(14)
+lbl:setFontSize(18)end if num and lbl then num:setAnchorPoint(ccp(0,0.5))num:setPosition(ccp(120,lbl:getPositionY()))
+num:setFontSize(19)end end local imgSkill=self.ui:getUIByName("Image_skill")if imgSkill then imgSkill:setPositionX(120)end
+local decoCfg={{"Image_skillLeft",36,0.68},{"Image_skillRight",204,0.68},{"Image_unionLeft",40,0.75},{"Image_unionRight",190,0.75},
+{"Image_qualityLeft",42,0.80},{"Image_qualityRight",190,0.80},}for _,cfg in ipairs(decoCfg)do local img=self.ui:getUIByName(cfg[1])
+if img then img:setPositionX(cfg[2])img:setScaleX(cfg[3])end end end
+function createTabSound(self)local tab={}tab["Panel_detailAttr_alert"]=58 return tab end
+function createEventTable(self)local tab={}tab["Panel_union"]=function()self.parent:onTouchUnionPanel()end
+tab["Panel_detailAttr_alert"]=function()self.parent:onTouchDetailAttrPanel()end return tab end
+function dispose(self)if hasNotification(g.noteConst.NOTE_HERO_FORMATION_CLEAR_HERO,self)then
+removeNotification(g.noteConst.NOTE_HERO_FORMATION_CLEAR_HERO,self)end super.dispose(self)end
+end end,true)
 _R("game/modules/heroFormation/FormationDetailViewTrainPanel",function(...) module(...,_SU"BasePanel",_PS)
 HeroProxy=_RM"hero.HeroProxy"
 HeroPillProxy=_RM"heroPill.main.HeroPillProxy"
@@ -1712,586 +624,186 @@ _R("game/modules/heroFormation/FormationDetailViewUIEffectUtil",function(...) mo
 function regUI(a,b)a.jsonUI=b a:initLayout()end
 function initLayout(a)for b=1,8 do a[string.format("image_slot%s",b)]=a.jsonUI:getUIByName(string.format("Image_slot%s",b))a[string.format("image_slot_red%s",b)]=a.jsonUI:getUIByName(string.format("Image_slot_red%s",b))end for c=5,6 do a[string.format("image_frame%s",c)]=a.jsonUI:getUIByName(string.format("Image_frame%s",c))end a.panel_title=a.jsonUI:getUIByName"Panel_title"a.panel_bottom=a.jsonUI:getUIByName"Panel_bottom"a.image_bgRight=a.jsonUI:getUIByName"ListView_right_attrs"a.panel_touch=a.jsonUI:getUIByName"Panel_touch"end
 _B(_M,"play",192) end)
-_R("game/modules/heroFormation/FormationScene",function(...) module(...,_SU"BaseScene",_PS)
-FormationDetailView=_RM"heroFormation.FormationDetailView"
-HeroUnionView=_RM"heroUnion.HeroUnionView"
-GodAnimalView=_RM"godAnimal.GodAnimalView"
-TopAnimalView=_RM"topAnimal.TopAnimalView"
-CounsellorView=_RM"counsellor.CounsellorView"
-HeroBuddyView=_RM"heroBuddy.HeroBuddyView"
-FormationProxy=_RM"formation.FormationProxy"
-FormationSlotItem=_RM"heroFormation.component.FormationSlotItem"
-FormationView=_RM"formation.FormationView"
-ResourcesUI=_RM"uiModule.ResourcesFreeCombineUI"
-UIEffectUtil=_RU"UIEffectUtil"
-BroadcastView=_RM"main.broadcast.BroadcastView"
-UIEffect_total_frame=60
-detailView=nil
-unionView=nil
-formationView=nil
-currentPosition=nil
-ui_effect_flag=nil
-playSkillMap=nil
-bg1_path="jsonUI/publicSource/big/big_bg_lineUp_changjing.jpg"
-bg2_path="jsonUI/publicSource/big/big_bg_zhenrong.jpg"
-NEWEFFECT="common/newziUI"
+_R("game/modules/heroFormation/FormationScene",function()return function(...)
+module(...,seeall("ui.BaseScene"),package.seeall)FormationDetailView=require("game.modules.heroFormation.FormationDetailView")
+HeroUnionView=require("game.modules.heroUnion.HeroUnionView")GodAnimalView=require("game.modules.godAnimal.GodAnimalView")
+TopAnimalView=require("game.modules.topAnimal.TopAnimalView")CounsellorView=require("game.modules.counsellor.CounsellorView")
+HeroBuddyView=require("game.modules.heroBuddy.HeroBuddyView")FormationProxy=require("game.modules.formation.FormationProxy")
+FormationSlotItem=require("game.modules.heroFormation.component.FormationSlotItem")FormationView=require("game.modules.formation.FormationView")
+ResourcesUI=require("game.modules.uiModule.ResourcesFreeCombineUI")UIEffectUtil=require("ui.UIEffectUtil")
+BroadcastView=require("game.modules.main.broadcast.BroadcastView")UIEffect_total_frame=60 detailView=nil
+unionView=nil formationView=nil currentPosition=nil ui_effect_flag=nil playSkillMap=nil bg1_path="jsonUI/publicSource/big/big_bg_lineUp_changjing.jpg"
+bg2_path="jsonUI/publicSource/big/big_bg_zhenrong.jpg"NEWEFFECT="common/newziUI"
 effect_sence_zhucheng_shengdan_1="common/effect_sence_zhucheng_shengdan_1"
 effect_sence_zhucheng_shengdan_2="common/effect_sence_zhucheng_shengdan_2"
 effect_sence_zhucheng_shengdan_3="common/effect_sence_zhucheng_shengdan_3"
-function loadRes(a)
-g.assetManager:loadRes(NEWEFFECT)
-g.assetManager:loadRes(effect_sence_zhucheng_shengdan_1)
-g.assetManager:loadRes(effect_sence_zhucheng_shengdan_2)
-g.assetManager:loadRes(effect_sence_zhucheng_shengdan_3)
-end
-function removeRes(a)
-g.assetManager:removeRes(NEWEFFECT)
-g.assetManager:removeRes(effect_sence_zhucheng_shengdan_1)
-g.assetManager:removeRes(effect_sence_zhucheng_shengdan_2)
-g.assetManager:removeRes(effect_sence_zhucheng_shengdan_3)
-end
-function enterShow(a,b)
-a.proxy=a.FormationProxy:ins()
-a.proxy:checkDataAvialable(function()a:dataReady(b or 1)end)
-end
-function regNote(a)
-regNotification(g.noteConst.FORMATION_HERO_ON,a.sendHeroOn,a)
-regNotification(g.noteConst.FORMATION_HERO_ON_OK,a.onHeroOnOK,a)
-regNotification(g.noteConst.FORMATION_GODANIMAL_CHG_OK,a.updateFormationGodAnimal,a)
-regNotification(g.noteConst.FORMATION_TOPANIMAL_CHG_OK,a.updateFormationTopAnimal,a)
-regNotification(g.noteConst.FORMATION_COUNSELLOR_CHG_OK,a.refreshCounsellorRedPDelay,a)
-regNotification(g.noteConst.COUNSELLOR_PANEL_CLOSE,a.refreshCounsellorRedP,a)
-regNotification(g.noteConst.HERO_DETAIL_CLOSE,a.onHeroDetailClose,a)
-regNotification(g.noteConst.HERO_PILL_CLOSE,a.onUpdatePillIcon,a)
-regNotification(g.noteConst.HERO_SELECT_HERO_BY_INDEX,a.onHeroSelectByIndex,a)
-regNotification(g.noteConst.NOTE_FC_AND_ATTR_ADD,a.onFcAndAttrAdd,a)
-regNotification(g.noteConst.ARM_EXT_MAIN_PANEL_CLOSE,a.onHeroDetailClose,a)
-regNotification(g.noteConst.NOTE_FASHION_CHANGE,a.onFashionChange,a)
-regNotification(g.noteConst.NOTE_FASHION_STRENGTH_OK,a.onFashionStrengthOk,a)
-regNotification(g.noteConst.HERO_UPGRADE_PANEL_CLOSE,a.onHeroDetailClose,a)
-regNotification(g.noteConst.HERO_AWAKE_PANEL_CLOSE,a.onHeroAwakeClose,a)
-regNotification(g.noteConst.FASHIONBRIGHTBOOK_REFRESH_RP,a.onFashionStrengthOk,a)
-regNotification(g.noteConst.NOTE_HEROSKIN_UP_SECCESS,a.onSkinStrengthOk,a)
-regNotification(g.noteConst.NOTE_HEROSKIN_SET_SKIN,a.onSkinStrengthOk,a)
-regNotification(g.noteConst.NOTE_HEROSKIN_REBORN_SECCESS,a.onSkinStrengthOk,a)
-end
-function removeNote(a)
-removeNotification(g.noteConst.FORMATION_HERO_ON,a)
-removeNotification(g.noteConst.FORMATION_HERO_ON_OK,a)
-removeNotification(g.noteConst.FORMATION_GODANIMAL_CHG_OK,a)
-removeNotification(g.noteConst.FORMATION_TOPANIMAL_CHG_OK,a)
-removeNotification(g.noteConst.FORMATION_COUNSELLOR_CHG_OK,a)
-removeNotification(g.noteConst.COUNSELLOR_PANEL_CLOSE,a)
-removeNotification(g.noteConst.HERO_DETAIL_CLOSE,a)
-removeNotification(g.noteConst.HERO_PILL_CLOSE,a)
-removeNotification(g.noteConst.HERO_SELECT_HERO_BY_INDEX,a)
-removeNotification(g.noteConst.NOTE_FC_AND_ATTR_ADD,a)
-removeNotification(g.noteConst.ARM_EXT_MAIN_PANEL_CLOSE,a)
-removeNotification(g.noteConst.NOTE_FASHION_CHANGE,a)
-removeNotification(g.noteConst.NOTE_FASHION_STRENGTH_OK,a)
-removeNotification(g.noteConst.HERO_UPGRADE_PANEL_CLOSE,a)
-removeNotification(g.noteConst.HERO_AWAKE_PANEL_CLOSE,a)
-removeNotification(g.noteConst.FASHIONBRIGHTBOOK_REFRESH_RP,a)
-removeNotification(g.noteConst.NOTE_HEROSKIN_UP_SECCESS,a)
-removeNotification(g.noteConst.NOTE_HEROSKIN_SET_SKIN,a)
-removeNotification(g.noteConst.NOTE_HEROSKIN_REBORN_SECCESS,a)
-end
-function onHeroAwakeClose(a)
-if(a.detailView)then
-a.detailView:addHeroView()
-a.detailView:updateValue()
-a.formationSlotItem:addHero(a.currentPosition)
-end
-end
-_B(_M,"onSkinStrengthOk",1583,"onFashionStrengthOk",1583)
-function onFashionChange(a,b)
-if(a.detailView)then
-a.detailView:addHeroView()
-a.detailView:updateValue()
-end
-local c=b["data"]
-if(c)then
-a.formationSlotItem:addHero(c)
-a.formationSlotItem:checkHeroRedPointByPos(c)
-end
-end
-function onFcAndAttrAdd(a,b)
-local c=b["data"]
-g.fcChangeMotionItem:showFcByValue(c[2],c[1])
-g.tipsManager:showAttributeChangeTips({["attr"]=c[3],["gap"]=-50})
-end
-function onHeroSelectByIndex(a,b)
-if b.data then
-if b.data.index==3 or b.data.index==1 then
-a._guideSelectedIndex=true
-a:setIndex(b.data.index)
-end
-end
-end
-function dataReady(a,b)
-g.stat.sendStat(g.pointConst.POINT_HERO_FORMATION)
-g.assetManager:addSpriteFrame("jsonUI/uiSourcePkg/heroFormation")
-a:loadRes()
-a:regNote()
-a:initLayout()
-if not a._guideSelectedIndex then
-a:setIndex(b)
-end
-a._guideSelectedIndex=nil
-local c=CCDelayTime:create(UIEffect_total_frame/60)
-local d=CCCallFunc:create(function()
-g.guideManager:register(a)
-end)
-a:runAction(CCSequence:createWithTwoActions(c,d))
-a:sceneReady()
-end
-function setIndex(a,b)
-if(a.currentPosition==b)then
-return
-end
-a.currentPosition=b
-a:setCurrentShowHero(b)
-a.formationSlotItem:setSelect(b)
-local c=CCDelayTime:create(UIEffect_total_frame/60)
-local d=CCCallFunc:create(function()
-a.detailView:regGuide()
-end)
-a:runAction(CCSequence:createWithTwoActions(c,d))
-end
-function clearIndex(a)a.currentPosition=nil a.formationSlotItem:cancelSelect()end
-function initLayout(a)
-a._scene=g.baseJsonUI:new("UI_heroFormation_main")
-a:addWidget(a._scene)
-a._scene:addEvent(a:createEventTable())
-a._scene:addTouchBeginSoundMap(a:createTabSound())
-a.button_back=a._scene:getUIByName("Button_exit")
-a.image_bg=a._scene:getUIByName("Image_heroFormation_l2")
-a.listView=a._scene:getUIByName("ListView_hero")
-local b=a:_creatFormationSlotItem()
-a.formationSlotItem=b
-b.onTouchPosition=function(b)if a._resourcesUI then a._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})end a:setIndex(b)end
-b.onTouchUnion=function()if a._resourcesUI then a._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})end a:showUnionView()a.formationSlotItem:setSelect(7)end
-b.onTouchBuddy=function()
-local b=g.databaseManager.currentConfigReader:getBuddyLevelLimit()
-if g.mainData.userdata.level>=b then
-a:showBuddyView()
-a.formationSlotItem:setSelect(8)
-if a._resourcesUI then
-a._resourcesUI:regInfo({{g.priceTypeConst.ITEM,19010},g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})
-end
-else
-g.alertSuspend:showAlert(string.format(lang("translate_1026"),b))
-end
-end
-b.onTouchGodAnimal=function()
-if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_102,true)then
-a:showGodAnimalView()
-a.formationSlotItem:setSelect(9)
-if a._resourcesUI then
-a._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})
-end
-end
-end
-b.onTouchTopAnimal=function()
-if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_268,true)then
-a:showTopAnimalView()
-a.formationSlotItem:setSelect(11)
-if a._resourcesUI then
-a._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})
-end
-end
-end
-b.onTouchCounsellor=function()
-if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_204,true)then
-a:showCounsellorView()
-a.formationSlotItem:setSelect(10)
-if a._resourcesUI then
-a._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})
-end
-end
-end
-a.listView:pushBackCustomItem(b)
-a:showDetailView()
-a:addResourceUI()
-a:partnerShowUiPoint()
-a:refreshGodAnimalRedP()
-a:refreshTopAnimalRedP()
-a:refreshCounsellorRedP()
-a.playSkillMap={}
-a.broadcastView=BroadcastView:new({scene=g.sceneNameConst.formationScene})
-a.broadcastView:setPosition(ccp(218,475))
-a:addWidget(a.broadcastView)
-UIEffectUtil:playFadeIn(a["image_bg"],1,6)
-UIEffectUtil:playFadeIn(a["button_back"],1,6)
-UIEffectUtil:playFadeInAndMoveTo(a.formationSlotItem.panel,21,28,-164,0)
-if(a._resourcesUI)then
-UIEffectUtil:playFadeInAndMoveTo(a._resourcesUI._container,21,28,0,210)
-end
-end
-function _creatFormationSlotItem(a)local b=a.FormationSlotItem:new()return b end
-function partnerShowUiPoint(a)
-a.formationSlotItem:checkHeroRedPoint()
-a.formationSlotItem:checkPartnerRedPoint()
-a.formationSlotItem:checkBuddyRedPoint()
-end
-function refreshGodAnimalRedP(a)a.formationSlotItem:refreshGodAnimalRedP()end
-function refreshTopAnimalRedP(a)a.formationSlotItem:refreshTopAnimalRedP()end
-function refreshCounsellorRedPDelay(a)
-g.uiEffectUtil:delayDoCallback(a,30,function()
-a.formationSlotItem:refreshCounsellorRedP()
-end)
-end
-function refreshCounsellorRedP(a)a.formationSlotItem:refreshCounsellorRedP()end
-function addResourceUI(a)
-a._resourcesUI=a.ResourcesUI:new()
-a:addChild(a._resourcesUI)
-a._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})
-end
-function createEventTable(a)
-local b={}
-b["Button_exit"]=function()g.guideManager:nextStep(a._guideDto);a:back()end
-b["Button_lineUp"]=function()a:showFormationView()end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Button_exit"]=g.soundConst.SOUND_UI_NORMAL_BACK
-b["Button_lineUp"]=56
-return b
-end
-_B(_M,"showFormationPanel",1144,"updateBg",36,"showFormationView",1144)
-function showDetailView(a)
-a:hideUnionView()
-a:hideBuddyView()
-a:hideGodAnimalView()
-a:hideTopAnimalView()
-a:hideCounsellorView()
-a:clearFormationView()
-a:updateBg(bg2_path)
-if(a.detailView==nil)then
-a.detailView=a:_creatFormationDetailView()
-a.ui_effect_flag=true
-a:addWidget(a.detailView.ui)
-else
-a.detailView.ui:setVisible(true)
-end
-end
-function _creatFormationDetailView(a)
-local b=a.FormationDetailView:new(a.ui_effect_flag)
-b.formationScene=a
-return b
-end
-function showUnionView(a)
-a.currentPosition=nil
-a:hideDetailView()
-a:hideBuddyView()
-a:hideGodAnimalView()
-a:hideTopAnimalView()
-a:hideCounsellorView()
-a:clearFormationView()
-a:updateBg(bg2_path)
-if(a.unionView==nil)then
-a.unionView=a:_creatHeroUnionView()
-a.unionView.formationScene=a
-a:addWidget(a.unionView.ui)
-elseif(a.unionView.ui:isVisible()==false)then
-a.unionView:update()
-a.unionView.ui:setVisible(true)
-end
-end
-function showBuddyView(a)
-a.currentPosition=nil
-a:hideDetailView()
-a:hideUnionView()
-a:hideGodAnimalView()
-a:hideTopAnimalView()
-a:hideCounsellorView()
-a:clearFormationView()
-a:updateBg(bg2_path)
-if(a.buddyView==nil)then
-a.buddyView=a:_creatHeroBuddyView()
-a.buddyView.formationScene=a
-a:addWidget(a.buddyView.ui)
-elseif(a.buddyView.ui:isVisible()==false)then
-a.buddyView:update()
-a.buddyView.ui:setVisible(true)
-end
-end
-function showGodAnimalView(a)
-a.currentPosition=nil
-a:hideDetailView()
-a:hideUnionView()
-a:hideBuddyView()
-a:hideTopAnimalView()
-a:hideCounsellorView()
-a:clearFormationView()
-a:updateBg(bg2_path)
-if(a.godAnimalView==nil)then
-a.godAnimalView=a:_creatGodAnimalView()
-a.godAnimalView.formationScene=a
-a:addWidget(a.godAnimalView.ui)
-elseif(a.godAnimalView.ui:isVisible()==false)then
-a.godAnimalView:update()
-a.godAnimalView.ui:setVisible(true)
-end
-a.godAnimalView:playChooseSound()
-end
-function showTopAnimalView(a)
-a.currentPosition=nil
-a:hideDetailView()
-a:hideUnionView()
-a:hideBuddyView()
-a:hideGodAnimalView()
-a:hideCounsellorView()
-a:clearFormationView()
-a:updateBg(bg2_path)
-if(a.topAnimalView==nil)then
-a.topAnimalView=a:_creatTopAnimalView()
-a.topAnimalView.formationScene=a
-a:addWidget(a.topAnimalView.ui)
-elseif(a.topAnimalView.ui:isVisible()==false)then
-a.topAnimalView:update()
-a.topAnimalView.ui:setVisible(true)
-end
-a.topAnimalView:playChooseSound()
-end
-function showCounsellorView(a)
-a.currentPosition=nil
-a:hideGodAnimalView()
-a:hideTopAnimalView()
-a:hideDetailView()
-a:hideUnionView()
-a:hideBuddyView()
-a:clearFormationView()
-a:updateBg(bg2_path)
-if(a.counsellorView==nil)then
-a.counsellorView=a:_creatCounsellorView()
-a.counsellorView.formationScene=a
-a:addWidget(a.counsellorView.ui)
-elseif(a.counsellorView.ui:isVisible()==false)then
-a.counsellorView:update()
-a.counsellorView.ui:setVisible(true)
-end
-a.counsellorView:playChooseSound()
-end
-function _creatHeroBuddyView(a)return HeroBuddyView:new()end
-function _creatGodAnimalView(a)return GodAnimalView:new()end
-function _creatTopAnimalView(a)return TopAnimalView:new()end
-function _creatCounsellorView(a)return CounsellorView:new()end
-function _creatHeroUnionView(a)return a.HeroUnionView:new()end
-function hideDetailView(a)
-if(a.detailView)then
-a.detailView:removeHeroSound()
-a.detailView.ui:setVisible(false)
-end
-end
-function hideUnionView(a)
-if(a.unionView)then
-a.unionView.ui:setVisible(false)
-end
-end
-function hideBuddyView(a)
-if(a.buddyView)then
-a.buddyView.ui:setVisible(false)
-end
-end
-function hideGodAnimalView(a)
-if(a.godAnimalView)then
-a.godAnimalView.ui:setVisible(false)
-end
-end
-function hideTopAnimalView(a)
-if(a.topAnimalView)then
-a.topAnimalView.ui:setVisible(false)
-end
-end
-function hideCounsellorView(a)
-if(a.counsellorView)then
-a.counsellorView.ui:setVisible(false)
-end
-end
-function clearDetailView(a)
-if(a.detailView)then
-a.detailView:dispose()
-a.detailView=nil
-end
-end
-function clearUnionView(a)
-if(a.unionView)then
-a.unionView:dispose()
-a.unionView=nil
-end
-end
-function clearBuddyView(a)
-if(a.buddyView)then
-a.buddyView:dispose()
-a.buddyView=nil
-end
-end
-function clearGodAnimalView(a)
-if(a.godAnimalView)then
-a.godAnimalView:dispose()
-a.godAnimalView=nil
-end
-end
-function clearTopAnimalView(a)
-if(a.topAnimalView)then
-a.topAnimalView:dispose()
-a.topAnimalView=nil
-end
-end
-function clearCounsellorView(a)
-if(a.counsellorView)then
-a.counsellorView:dispose()
-a.counsellorView=nil
-end
-end
-function clearFormationView(a)
-if(a.formationView)then
-a.formationView:dispose()
-a.formationView=nil
-end
-end
-function moveListView(a,b)
-if(b>=5)then
-a.listView:jumpToBottom()
-else
-a.listView:jumpToTop()
-end
-end
-function setCurrentShowHero(a,b)a:showDetailView()a.detailView:setCurrentPosition(b)end
-function sendHeroOn(a,b)
-local c=b["data"]["heroInfo"]
-local d=b["data"]["pos"]
-a.proxy:sendSetHero2PositionRequest(d,c["hid"])
-end
-function onHeroOnOK(a,b)
-local c,d=b["data"][1],b["data"][2]
-a.formationSlotItem:addHero(c)
-a.formationSlotItem:setSelect(c)
-a:setCurrentShowHero(c)
-end
-function updateFormationGodAnimal(a)
-a.formationSlotItem:updateGodAnimal()
-a.formationSlotItem:refreshGodAnimalRedP()
-end
-function updateFormationTopAnimal(a)
-a.formationSlotItem:updateTopAnimal()
-a.formationSlotItem:refreshTopAnimalRedP()
-end
-_B(_M,"onUpdatePillIcon",1583)
-function onHeroDetailClose(a)
-if(a.detailView)then
-a.detailView:updateValue()
-end
-if a.buddyView then
-a.buddyView:update()
-end
-end
-_B(_M,"back",531)
-function clearResourcesUI(a)
-if(a._resourcesUI)then
-a._resourcesUI:dispose()
-a._resourcesUI=nil
-end
-end
-function clearFormationSlotItem(a)
-if(a.formationSlotItem)then
-a.formationSlotItem:dispose()
-a.formationSlotItem=nil
-end
-end
-function clear(a)
-g.fcChangeMotionItem:remove()
-g.tipsManager:removeAttributeChangeTips()
-g.guideManager:unregister(a)
-a:removeRes()
-g.assetManager:removeSpriteFrame("jsonUI/uiSourcePkg/heroFormation")
-a.currentPosition=nil
-a:clearResourcesUI()
-a:removeNote()
-a:clearDetailView()
-a:clearUnionView()
-a:clearFormationView()
-a:clearFormationSlotItem()
-a:clearBuddyView()
-a:clearGodAnimalView()
-a:clearTopAnimalView()
-a:clearCounsellorView()
-if(a.broadcastView)then
-a.broadcastView:dispose()
-end
-end
-function getGuideName(a)return"FormationScene"end
-function guideProcess(a,b)
-a._guideDto=b
-local c=function()
-g.guideManager:nextStep(b)
-end
-if b.subFlag==2 or b.subFlag==3 or b.subFlag==21 then
-local d=b.subFlag
-if d~=21 and g.mainData.heroFormationData:getHeroInfo(d)then
-g.guideManager:jump(a._guideDto)
-return
-end
-if d==21 then
-d=2
-local e=g.mainData.heroFormationData:getHeroInfo(d)
-if e.level>1 then
-g.guideManager:jump(a._guideDto)
-return
-end
-end
-g.guideUIManager:lockScreen(ccp(0,0),0,0)
-g.guideUIManager:setBlack(ccp(0,0),0,0)
-local f=CCDelayTime:create(1/60)
-local h=CCCallFunc:create(function()
-a.listView:setTouchMovedEnabled(false)
-local e=a.formationSlotItem:getSlotItemByIndex(d)
-a.formationSlotItem:regGuideNextStepCb(c)
-local f,h=e:getPosition()
-local i=e:getSize()
-local j=e:getParent():convertToWorldSpace(ccp(f+i.width/2,h+i.height/2))
-j=g.util:adapterPosition(j,false)
-if b.isLock then
-g.guideUIManager:lockScreen(j,i.width/2,i.height/2)
-if b.isBlackBg then
-g.guideUIManager:setBlack(j,i.width/2,i.height/2)
-else
-g.guideUIManager:hideBlack()
-end
-else
-g.guideUIManager:unlockScreen()
-end
-g.guideUIManager:showGuideFrame(j,i.width/2,i.height/2)
-end)
-a:runAction(CCSequence:createWithTwoActions(f,h))
-elseif b.subFlag==1 then
-local i=a.button_back
-local j,k=i:getPosition()
-local l=i:getSize()
-local m=i:getParent():convertToWorldSpace(ccp(j+l.width/2,k-l.height/2))
-m=g.util:adapterPosition(m,false)
-if b.isLock then
-g.guideUIManager:lockScreen(m,l.width/2,l.height/2)
-if b.isBlackBg then
-g.guideUIManager:setBlack(m,l.width/2,l.height/2)
-end
-end
-g.guideUIManager:showGuideFrame(m,l.width/2,l.height/2)
-end
-end
-function guideClear(a)
-if a._guideDto and(a._guideDto.subFlag==2 or a._guideDto.subFlag==3)then
-a.listView:setTouchMovedEnabled(true)
-end
-a._guideDto=nil
-end
-function upToTop(a)
-if a.detailView then
-a.detailView:updateMoraleRed()
-end
-end end)
+function loadRes(self)g.assetManager:loadRes(NEWEFFECT)g.assetManager:loadRes(effect_sence_zhucheng_shengdan_1)
+g.assetManager:loadRes(effect_sence_zhucheng_shengdan_2)g.assetManager:loadRes(effect_sence_zhucheng_shengdan_3)
+end function removeRes(self)g.assetManager:removeRes(NEWEFFECT)g.assetManager:removeRes(effect_sence_zhucheng_shengdan_1)
+g.assetManager:removeRes(effect_sence_zhucheng_shengdan_2)g.assetManager:removeRes(effect_sence_zhucheng_shengdan_3)
+end function enterShow(self,args)self.proxy=self.FormationProxy:ins()self.proxy:checkDataAvialable(function()self:dataReady(args or 1)end)
+end function regNote(self)regNotification(g.noteConst.FORMATION_HERO_ON,self.sendHeroOn,self)
+regNotification(g.noteConst.FORMATION_HERO_ON_OK,self.onHeroOnOK,self)regNotification(g.noteConst.FORMATION_GODANIMAL_CHG_OK,self.updateFormationGodAnimal,self)
+regNotification(g.noteConst.FORMATION_TOPANIMAL_CHG_OK,self.updateFormationTopAnimal,self)regNotification(g.noteConst.FORMATION_COUNSELLOR_CHG_OK,self.refreshCounsellorRedPDelay,self)
+regNotification(g.noteConst.COUNSELLOR_PANEL_CLOSE,self.refreshCounsellorRedP,self)regNotification(g.noteConst.HERO_DETAIL_CLOSE,self.onHeroDetailClose,self)
+regNotification(g.noteConst.HERO_PILL_CLOSE,self.onUpdatePillIcon,self)regNotification(g.noteConst.HERO_SELECT_HERO_BY_INDEX,self.onHeroSelectByIndex,self)
+regNotification(g.noteConst.NOTE_FC_AND_ATTR_ADD,self.onFcAndAttrAdd,self)regNotification(g.noteConst.ARM_EXT_MAIN_PANEL_CLOSE,self.onHeroDetailClose,self)
+regNotification(g.noteConst.NOTE_FASHION_CHANGE,self.onFashionChange,self)regNotification(g.noteConst.NOTE_FASHION_STRENGTH_OK,self.onFashionStrengthOk,self)
+regNotification(g.noteConst.HERO_UPGRADE_PANEL_CLOSE,self.onHeroDetailClose,self)regNotification(g.noteConst.HERO_AWAKE_PANEL_CLOSE,self.onHeroAwakeClose,self)
+regNotification(g.noteConst.FASHIONBRIGHTBOOK_REFRESH_RP,self.onFashionStrengthOk,self)regNotification(g.noteConst.NOTE_HEROSKIN_UP_SECCESS,self.onSkinStrengthOk,self)
+regNotification(g.noteConst.NOTE_HEROSKIN_SET_SKIN,self.onSkinStrengthOk,self)regNotification(g.noteConst.NOTE_HEROSKIN_REBORN_SECCESS,self.onSkinStrengthOk,self)
+end function removeNote(self)removeNotification(g.noteConst.FORMATION_HERO_ON,self)removeNotification(g.noteConst.FORMATION_HERO_ON_OK,self)
+removeNotification(g.noteConst.FORMATION_GODANIMAL_CHG_OK,self)removeNotification(g.noteConst.FORMATION_TOPANIMAL_CHG_OK,self)
+removeNotification(g.noteConst.FORMATION_COUNSELLOR_CHG_OK,self)removeNotification(g.noteConst.COUNSELLOR_PANEL_CLOSE,self)
+removeNotification(g.noteConst.HERO_DETAIL_CLOSE,self)removeNotification(g.noteConst.HERO_PILL_CLOSE,self)
+removeNotification(g.noteConst.HERO_SELECT_HERO_BY_INDEX,self)removeNotification(g.noteConst.NOTE_FC_AND_ATTR_ADD,self)
+removeNotification(g.noteConst.ARM_EXT_MAIN_PANEL_CLOSE,self)removeNotification(g.noteConst.NOTE_FASHION_CHANGE,self)
+removeNotification(g.noteConst.NOTE_FASHION_STRENGTH_OK,self)removeNotification(g.noteConst.HERO_UPGRADE_PANEL_CLOSE,self)
+removeNotification(g.noteConst.HERO_AWAKE_PANEL_CLOSE,self)removeNotification(g.noteConst.FASHIONBRIGHTBOOK_REFRESH_RP,self)
+removeNotification(g.noteConst.NOTE_HEROSKIN_UP_SECCESS,self)removeNotification(g.noteConst.NOTE_HEROSKIN_SET_SKIN,self)
+removeNotification(g.noteConst.NOTE_HEROSKIN_REBORN_SECCESS,self)end
+function onHeroAwakeClose(self)if(self.detailView)then self.detailView:addHeroView()self.detailView:updateValue()
+self.formationSlotItem:addHero(self.currentPosition)end end
+function onSkinStrengthOk(self)if(self.detailView)then self.detailView:updateValue()end end
+function onFashionStrengthOk(self)if(self.detailView)then self.detailView:updateValue()end end
+function onFashionChange(self,note)if(self.detailView)then self.detailView:addHeroView()self.detailView:updateValue()
+end local index=note["data"]if(index)then self.formationSlotItem:addHero(index)self.formationSlotItem:checkHeroRedPointByPos(index)
+end end function onFcAndAttrAdd(self,note)local data=note["data"]g.fcChangeMotionItem:showFcByValue(data[2],data[1])
+g.tipsManager:showAttributeChangeTips({["attr"]=data[3],["gap"]=-50})end
+function onHeroSelectByIndex(self,note)if note.data then if note.data.index==3 or note.data.index==1 then
+self._guideSelectedIndex=true self:setIndex(note.data.index)end end end
+function dataReady(self,index)g.stat.sendStat(g.pointConst.POINT_HERO_FORMATION)g.assetManager:addSpriteFrame("jsonUI/uiSourcePkg/heroFormation")
+self:loadRes()self:regNote()self:initLayout()if not self._guideSelectedIndex then self:setIndex(index)end
+self._guideSelectedIndex=nil local delay=CCDelayTime:create(UIEffect_total_frame/60)local cb=CCCallFunc:create(function()
+g.guideManager:register(self)end)self:runAction(CCSequence:createWithTwoActions(delay,cb))self:sceneReady()
+end function setIndex(self,index)if(self.currentPosition==index)then return end self.currentPosition=index
+self:setCurrentShowHero(index)self.formationSlotItem:setSelect(index)local delay=CCDelayTime:create(UIEffect_total_frame/60)
+local cb=CCCallFunc:create(function()self.detailView:regGuide()end)self:runAction(CCSequence:createWithTwoActions(delay,cb))
+end function clearIndex(self)self.currentPosition=nil self.formationSlotItem:cancelSelect()end
+function initLayout(self)local cell=self:_creatFormationSlotItem()self.ui_effect_flag=true self.detailView=self:_creatFormationDetailView()
+self._resourcesUI=self.ResourcesUI:new()self.broadcastView=BroadcastView:new({scene=g.sceneNameConst.formationScene})
+self._scene=g.baseJsonUI:new("UI_heroFormation_main")self:addWidget(self._scene)self._scene:addEvent(self:createEventTable())
+self._scene:addTouchBeginSoundMap(self:createTabSound())self.button_back=self._scene:getUIByName("Button_exit")
+self.image_bg=self._scene:getUIByName("Image_heroFormation_l2")self.listView=self._scene:getUIByName("ListView_hero")
+self.formationSlotItem=cell cell.onTouchPosition=function(index)if self._resourcesUI then self._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})end self:setIndex(index)end
+cell.onTouchUnion=function()if self._resourcesUI then self._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})end self:showUnionView()self.formationSlotItem:setSelect(7)end
+cell.onTouchBuddy=function()local require_level=g.databaseManager.currentConfigReader:getBuddyLevelLimit()
+if g.mainData.userdata.level>=require_level then self:showBuddyView()self.formationSlotItem:setSelect(8)
+if self._resourcesUI then self._resourcesUI:regInfo({{g.priceTypeConst.ITEM,19010},g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})
+end else g.alertSuspend:showAlert(string.format(lang("translate_1026"),require_level))end end cell.onTouchGodAnimal=function()
+if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_102,true)then self:showGodAnimalView()
+self.formationSlotItem:setSelect(9)if self._resourcesUI then self._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})
+end end end cell.onTouchTopAnimal=function()if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_268,true)then
+self:showTopAnimalView()self.formationSlotItem:setSelect(11)if self._resourcesUI then self._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})
+end end end cell.onTouchCounsellor=function()if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_204,true)then
+self:showCounsellorView()self.formationSlotItem:setSelect(10)if self._resourcesUI then self._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})
+end end end self.listView:pushBackCustomItem(cell)if self.detailView and self.detailView.ui then self:addWidget(self.detailView.ui)
+end self:showDetailView()if self._resourcesUI then self:addChild(self._resourcesUI)self._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})
+else self:addResourceUI()end self:partnerShowUiPoint()self:refreshGodAnimalRedP()self:refreshTopAnimalRedP()
+self:refreshCounsellorRedP()self.playSkillMap={}self.broadcastView=self.broadcastView or BroadcastView:new({scene=g.sceneNameConst.formationScene})
+self.broadcastView:setPosition(ccp(218,475))self:addWidget(self.broadcastView)UIEffectUtil:playFadeIn(self["image_bg"],1,6)
+if self["button_back"]then self["button_back"]:setVisible(true)end UIEffectUtil:playFadeInAndMoveTo(self.formationSlotItem.panel,21,28,-164,0)
+if(self._resourcesUI)then UIEffectUtil:playFadeInAndMoveTo(self._resourcesUI._container,21,28,0,210)end
+end function _creatFormationSlotItem(self)local temp=self.FormationSlotItem:new()return temp end
+function partnerShowUiPoint(self)self.formationSlotItem:checkHeroRedPoint()self.formationSlotItem:checkPartnerRedPoint()
+self.formationSlotItem:checkBuddyRedPoint()end
+function refreshGodAnimalRedP(self)self.formationSlotItem:refreshGodAnimalRedP()end
+function refreshTopAnimalRedP(self)self.formationSlotItem:refreshTopAnimalRedP()end
+function refreshCounsellorRedPDelay(self)g.uiEffectUtil:delayDoCallback(self,30,function()self.formationSlotItem:refreshCounsellorRedP()
+end)end function refreshCounsellorRedP(self)self.formationSlotItem:refreshCounsellorRedP()end
+function addResourceUI(self)self._resourcesUI=self.ResourcesUI:new()self:addChild(self._resourcesUI)self._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD})
+end function createEventTable(self)local t={}t["Button_exit"]=function()g.guideManager:nextStep(self._guideDto);self:back()end
+t["Button_lineUp"]=function()self:showFormationView()end return t end
+function createTabSound(self)local tab={}tab["Button_exit"]=g.soundConst.SOUND_UI_NORMAL_BACK tab["Button_lineUp"]=56
+return tab end function showFormationPanel(self)g.moduleManager.open(g.panelNameConst.formationPanel)end
+function updateBg(self,path)end
+function showFormationView(self)g.moduleManager.open(g.panelNameConst.formationPanel)end
+function showDetailView(self)self:hideUnionView()self:hideBuddyView()self:hideGodAnimalView()self:hideTopAnimalView()
+self:hideCounsellorView()self:clearFormationView()self:updateBg(bg2_path)if(self.detailView==nil)then
+self.detailView=self:_creatFormationDetailView()self.ui_effect_flag=true self:addWidget(self.detailView.ui)
+else self.detailView.ui:setVisible(true)end end
+function _creatFormationDetailView(self)local temp=self.FormationDetailView:new(self.ui_effect_flag)temp.formationScene=self
+return temp end function showUnionView(self)self.currentPosition=nil self:hideDetailView()self:hideBuddyView()
+self:hideGodAnimalView()self:hideTopAnimalView()self:hideCounsellorView()self:clearFormationView()self:updateBg(bg2_path)
+if(self.unionView==nil)then self.unionView=self:_creatHeroUnionView()self.unionView.formationScene=self
+self:addWidget(self.unionView.ui)elseif(self.unionView.ui:isVisible()==false)then self.unionView:update()
+self.unionView.ui:setVisible(true)end end
+function showBuddyView(self)self.currentPosition=nil self:hideDetailView()self:hideUnionView()self:hideGodAnimalView()
+self:hideTopAnimalView()self:hideCounsellorView()self:clearFormationView()self:updateBg(bg2_path)if(self.buddyView==nil)then
+self.buddyView=self:_creatHeroBuddyView()self.buddyView.formationScene=self self:addWidget(self.buddyView.ui)
+elseif(self.buddyView.ui:isVisible()==false)then self.buddyView:update()self.buddyView.ui:setVisible(true)
+end end function showGodAnimalView(self)self.currentPosition=nil self:hideDetailView()self:hideUnionView()
+self:hideBuddyView()self:hideTopAnimalView()self:hideCounsellorView()self:clearFormationView()self:updateBg(bg2_path)
+if(self.godAnimalView==nil)then self.godAnimalView=self:_creatGodAnimalView()self.godAnimalView.formationScene=self
+self:addWidget(self.godAnimalView.ui)elseif(self.godAnimalView.ui:isVisible()==false)then self.godAnimalView:update()
+self.godAnimalView.ui:setVisible(true)end self.godAnimalView:playChooseSound()end
+function showTopAnimalView(self)self.currentPosition=nil self:hideDetailView()self:hideUnionView()self:hideBuddyView()
+self:hideGodAnimalView()self:hideCounsellorView()self:clearFormationView()self:updateBg(bg2_path)if(self.topAnimalView==nil)then
+self.topAnimalView=self:_creatTopAnimalView()self.topAnimalView.formationScene=self self:addWidget(self.topAnimalView.ui)
+elseif(self.topAnimalView.ui:isVisible()==false)then self.topAnimalView:update()self.topAnimalView.ui:setVisible(true)
+end self.topAnimalView:playChooseSound()end
+function showCounsellorView(self)self.currentPosition=nil self:hideGodAnimalView()self:hideTopAnimalView()
+self:hideDetailView()self:hideUnionView()self:hideBuddyView()self:clearFormationView()self:updateBg(bg2_path)
+if(self.counsellorView==nil)then self.counsellorView=self:_creatCounsellorView()self.counsellorView.formationScene=self
+self:addWidget(self.counsellorView.ui)elseif(self.counsellorView.ui:isVisible()==false)then self.counsellorView:update()
+self.counsellorView.ui:setVisible(true)end self.counsellorView:playChooseSound()end
+function _creatHeroBuddyView(self)return HeroBuddyView:new()end
+function _creatGodAnimalView(self)return GodAnimalView:new()end
+function _creatTopAnimalView(self)return TopAnimalView:new()end
+function _creatCounsellorView(self)return CounsellorView:new()end
+function _creatHeroUnionView(self)return self.HeroUnionView:new()end
+function hideDetailView(self)if(self.detailView)then self.detailView:removeHeroSound()self.detailView.ui:setVisible(false)
+end end function hideUnionView(self)if(self.unionView)then self.unionView.ui:setVisible(false)end end
+function hideBuddyView(self)if(self.buddyView)then self.buddyView.ui:setVisible(false)end end
+function hideGodAnimalView(self)if(self.godAnimalView)then self.godAnimalView.ui:setVisible(false)end end
+function hideTopAnimalView(self)if(self.topAnimalView)then self.topAnimalView.ui:setVisible(false)end end
+function hideCounsellorView(self)if(self.counsellorView)then self.counsellorView.ui:setVisible(false)end
+end function clearDetailView(self)if(self.detailView)then self.detailView:dispose()self.detailView=nil
+end end function clearUnionView(self)if(self.unionView)then self.unionView:dispose()self.unionView=nil
+end end function clearBuddyView(self)if(self.buddyView)then self.buddyView:dispose()self.buddyView=nil
+end end function clearGodAnimalView(self)if(self.godAnimalView)then self.godAnimalView:dispose()self.godAnimalView=nil
+end end function clearTopAnimalView(self)if(self.topAnimalView)then self.topAnimalView:dispose()self.topAnimalView=nil
+end end function clearCounsellorView(self)if(self.counsellorView)then self.counsellorView:dispose()self.counsellorView=nil
+end end function clearFormationView(self)if(self.formationView)then self.formationView:dispose()self.formationView=nil
+end end function moveListView(self,index)if(index>=5)then self.listView:jumpToBottom()else self.listView:jumpToTop()
+end end function setCurrentShowHero(self,index)self:showDetailView()self.detailView:setCurrentPosition(index)
+end function sendHeroOn(self,n)local heroInfo=n["data"]["heroInfo"]local pos=n["data"]["pos"]self.proxy:sendSetHero2PositionRequest(pos,heroInfo["hid"])
+end function onHeroOnOK(self,n)local index,hid=n["data"][1],n["data"][2]self.formationSlotItem:addHero(index)
+self.formationSlotItem:setSelect(index)self:setCurrentShowHero(index)end
+function updateFormationGodAnimal(self)self.formationSlotItem:updateGodAnimal()self.formationSlotItem:refreshGodAnimalRedP()
+end function updateFormationTopAnimal(self)self.formationSlotItem:updateTopAnimal()self.formationSlotItem:refreshTopAnimalRedP()
+end function onUpdatePillIcon(self)if(self.detailView)then self.detailView:updateValue()end end
+function onHeroDetailClose(self)if(self.detailView)then self.detailView:updateValue()end if self.buddyView then
+self.buddyView:update()end end
+function back(self)g.moduleManager.backScene()end
+function clearResourcesUI(self)if(self._resourcesUI)then self._resourcesUI:dispose()self._resourcesUI=nil
+end end function clearFormationSlotItem(self)if(self.formationSlotItem)then self.formationSlotItem:dispose()
+self.formationSlotItem=nil end end
+function clear(self)g.fcChangeMotionItem:remove()g.tipsManager:removeAttributeChangeTips()g.guideManager:unregister(self)
+self:removeRes()g.assetManager:removeSpriteFrame("jsonUI/uiSourcePkg/heroFormation")self.currentPosition=nil
+self:clearResourcesUI()self:removeNote()self:clearDetailView()self:clearUnionView()self:clearFormationView()
+self:clearFormationSlotItem()self:clearBuddyView()self:clearGodAnimalView()self:clearTopAnimalView()self:clearCounsellorView()
+if(self.broadcastView)then self.broadcastView:dispose()end end
+function getGuideName(self)return"FormationScene"end
+function guideProcess(self,guideDto)self._guideDto=guideDto local nextStep=function()g.guideManager:nextStep(guideDto)
+end if guideDto.subFlag==2 or guideDto.subFlag==3 or guideDto.subFlag==21 then local index=guideDto.subFlag
+if index~=21 and g.mainData.heroFormationData:getHeroInfo(index)then g.guideManager:jump(self._guideDto)
+return end if index==21 then index=2 local info=g.mainData.heroFormationData:getHeroInfo(index)if info.level>1 then
+g.guideManager:jump(self._guideDto)return end end g.guideUIManager:lockScreen(ccp(0,0),0,0)g.guideUIManager:setBlack(ccp(0,0),0,0)
+local delay=CCDelayTime:create(1/60)local cb=CCCallFunc:create(function()self.listView:setTouchMovedEnabled(false)
+local btn=self.formationSlotItem:getSlotItemByIndex(index)self.formationSlotItem:regGuideNextStepCb(nextStep)
+local _x,_y=btn:getPosition()local _size=btn:getSize()local pos=btn:getParent():convertToWorldSpace(ccp(_x+_size.width/2,_y+_size.height/2))
+pos=g.util:adapterPosition(pos,false)if guideDto.isLock then g.guideUIManager:lockScreen(pos,_size.width/2,_size.height/2)
+if guideDto.isBlackBg then g.guideUIManager:setBlack(pos,_size.width/2,_size.height/2)else g.guideUIManager:hideBlack()
+end else g.guideUIManager:unlockScreen()end g.guideUIManager:showGuideFrame(pos,_size.width/2,_size.height/2)
+end)self:runAction(CCSequence:createWithTwoActions(delay,cb))elseif guideDto.subFlag==1 then local btn=self.button_back
+local _x,_y=btn:getPosition()local _size=btn:getSize()local pos=btn:getParent():convertToWorldSpace(ccp(_x+_size.width/2,_y-_size.height/2))
+pos=g.util:adapterPosition(pos,false)if guideDto.isLock then g.guideUIManager:lockScreen(pos,_size.width/2,_size.height/2)
+if guideDto.isBlackBg then g.guideUIManager:setBlack(pos,_size.width/2,_size.height/2)end end g.guideUIManager:showGuideFrame(pos,_size.width/2,_size.height/2)
+end end function guideClear(self)if self._guideDto and(self._guideDto.subFlag==2 or self._guideDto.subFlag==3)then
+self.listView:setTouchMovedEnabled(true)end self._guideDto=nil end
+function upToTop(self)if self.detailView then self.detailView:updateMoraleRed()end end
+end end,true)
 _R("game/modules/heroFormation/FormationUtil",function(...) module(...,seeall("lib.Class"),_PS)
 HeroConst=_RC"HeroConst"
 ArmUtil=_RM"arm.ArmUtil"
@@ -2868,50 +1380,23 @@ b:setHeroInfo(a.heroInfo)
 a.listView:pushBackCustomItem(b)
 end
 function getName(a)return g.panelNameConst.formationHeroDetailAttr end end)
-_R("game/modules/heroFormation/HeroDetailPanel",function(...) module(...,_SU"BasePanel",_PS)
-HeroAttrUIAdapter=_RM"heroFormation.component.attr.HeroAttrUIAdapter"
-HeroLvUpUIAdapter=_RM"heroFormation.component.HeroLvUpUIAdapter"
-HeroProgressUIAdapter=_RM"heroFormation.component.HeroProgressUIAdapter"
-HeroStarUpUIAdapter=_RM"heroFormation.component.HeroStarUpUIAdapter"
-HeroGuideUIAdapter=_RM"heroFormation.component.HeroGuideUIAdapter"
-HeroEvaluateUIAdapter=_RM"heroFormation.component.HeroEvaluateUIAdapter"
-HeroWashUIAdapter=_RM"heroFormation.component.HeroWashUIAdapter"
-ResourcesUI=_RM"uiModule.ResourcesFreeCombineUI"
-BaseCountryIcon=_RS"icon.BaseCountryIcon"
-BaseCareerIcon=_RS"icon.BaseCareerIcon"
-ArmSucessEffectUtil=_RM"arm.ArmSucessEffectUtil"
-HeroProxy=_RM"hero.HeroProxy"
-FormationProxy=_RM"formation.FormationProxy"
-UIEffectUtil=_RU"UIEffectUtil"
-FormationTipUtil=_RM"heroFormation.FormationTipUtil"
-AttrCalculateUtil=_RM"heroFormation.AttrCalculateUtil"
-BagConsts=_RM"bag.BagConst.BagConsts"
-LihuiSprite=_RU"lihui.LihuiSprite"
-HeroPillProxy=_RM"heroPill.main.HeroPillProxy"
-TabButtonList=_RU"TabButtonList"
-CircularQueue=require("lib.CircularQueue")
-TYPE_DEFAULT=0
-TYPE_PARTNER=1
-TYPE_FORMATION=2
-TYPE_BUDDY=3
-type=nil
-PAGE_INFO=1
-PAGE_LEVELUP=2
-PAGE_PROGRESS=3
-PAGE_DENSITY=4
-PAGE_GUIDE=6
-PAGE_EVALUATE=7
-PAGE_WASH=5
-page=nil
-adapterMap={}
-adapterMap[PAGE_INFO]=HeroAttrUIAdapter
-adapterMap[PAGE_LEVELUP]=HeroLvUpUIAdapter
-adapterMap[PAGE_PROGRESS]=HeroProgressUIAdapter
-adapterMap[PAGE_DENSITY]=HeroStarUpUIAdapter
-adapterMap[PAGE_GUIDE]=HeroGuideUIAdapter
-adapterMap[PAGE_EVALUATE]=HeroEvaluateUIAdapter
-adapterMap[PAGE_WASH]=HeroWashUIAdapter
-resourcesUIMap={}
+_R("game/modules/heroFormation/HeroDetailPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)HeroAttrUIAdapter=require("game.modules.heroFormation.component.attr.HeroAttrUIAdapter")
+HeroLvUpUIAdapter=require("game.modules.heroFormation.component.HeroLvUpUIAdapter")HeroProgressUIAdapter=require("game.modules.heroFormation.component.HeroProgressUIAdapter")
+HeroStarUpUIAdapter=require("game.modules.heroFormation.component.HeroStarUpUIAdapter")HeroGuideUIAdapter=require("game.modules.heroFormation.component.HeroGuideUIAdapter")
+HeroEvaluateUIAdapter=require("game.modules.heroFormation.component.HeroEvaluateUIAdapter")
+HeroWashUIAdapter=require("game.modules.heroFormation.component.HeroWashUIAdapter")ResourcesUI=require("game.modules.uiModule.ResourcesFreeCombineUI")
+BaseCountryIcon=require("game.struct.icon.BaseCountryIcon")BaseCareerIcon=require("game.struct.icon.BaseCareerIcon")
+ArmSucessEffectUtil=require("game.modules.arm.ArmSucessEffectUtil")HeroProxy=require("game.modules.hero.HeroProxy")
+FormationProxy=require("game.modules.formation.FormationProxy")UIEffectUtil=require("ui.UIEffectUtil")
+FormationTipUtil=require("game.modules.heroFormation.FormationTipUtil")AttrCalculateUtil=require("game.modules.heroFormation.AttrCalculateUtil")
+BagConsts=require("game.modules.bag.BagConst.BagConsts")LihuiSprite=require("ui.lihui.LihuiSprite")
+HeroPillProxy=require("game.modules.heroPill.main.HeroPillProxy")TabButtonList=require("ui.TabButtonList")
+CircularQueue=require("lib.CircularQueue")TYPE_DEFAULT=0 TYPE_PARTNER=1 TYPE_FORMATION=2 TYPE_BUDDY=3
+type=nil PAGE_INFO=1 PAGE_LEVELUP=2 PAGE_PROGRESS=3 PAGE_DENSITY=4 PAGE_GUIDE=6 PAGE_EVALUATE=7 PAGE_WASH=5
+page=nil adapterMap={}adapterMap[PAGE_INFO]=HeroAttrUIAdapter adapterMap[PAGE_LEVELUP]=HeroLvUpUIAdapter
+adapterMap[PAGE_PROGRESS]=HeroProgressUIAdapter adapterMap[PAGE_DENSITY]=HeroStarUpUIAdapter adapterMap[PAGE_GUIDE]=HeroGuideUIAdapter
+adapterMap[PAGE_EVALUATE]=HeroEvaluateUIAdapter adapterMap[PAGE_WASH]=HeroWashUIAdapter resourcesUIMap={}
 resourcesUIMap[PAGE_INFO]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}
 resourcesUIMap[PAGE_LEVELUP]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}
 resourcesUIMap[PAGE_PROGRESS]={g.priceTypeConst.COPPER,g.priceTypeConst.GOLD,{g.priceTypeConst.ITEM,10010}}
@@ -2919,925 +1404,300 @@ resourcesUIMap[PAGE_DENSITY]={g.priceTypeConst.COPPER,g.priceTypeConst.GOLD,{g.p
 resourcesUIMap[PAGE_GUIDE]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}
 resourcesUIMap[PAGE_EVALUATE]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}
 resourcesUIMap[PAGE_WASH]={g.priceTypeConst.GOLD,15,{g.priceTypeConst.ITEM,10030},{g.priceTypeConst.ITEM,19070}}
-currentAdapterClass=nil
-adapterInsMap=nil
-partnerPos=nil
-motion_id_map=nil
-is_show_only_page_info=nil
-bg_path=nil
-function ctor(a,b,c)
-super.ctor(a)
-g.bezierGrainUtil:clearAll()
-a.adapterInsMap={}
-local d=c[1]
-a.type=c[2]or TYPE_DEFAULT
-a.page=c[3]or PAGE_INFO
-a.partnerPos=c[5]
-a.is_show_only_page_info=c["is_show_only_page_info"]or false
-a.bg_path=c["bg_path"]
-a.guideToMainScene=nil
-a.motion_id_map={}
-a:loadRes()
-a:initQueue(c[4],d)
-a:regNote()
-a:initLayout()
-a:setHid(d)
-a:setPage()
-a._levelupBtn=a.panel:getUIByName("Button_levelUp")
-a._progressBtn=a.panel:getUIByName("Button_jinJie")
-a.fc,a.attrMap_total=g.mainData.heroFormationData:getFc()
-local e=g.guideManager:getCurStepDto()
-if e~=nil and(e.id==144 or e.id==143 or e.id==142
-or e.id==171 or e.id==172 or e.id==173
-)then
-else
-a:playHeroSound()
-end
-a:panelReady()
-end
-function loadRes(a)
-g.assetManager:loadRes("common/wujiangshengji_shengji_down")
-g.assetManager:loadRes("common/wujiangshengji_shengji_up")
-g.assetManager:loadRes("common/wjlihuisjTX_renwu")
-end
-function removeRes(a)
-g.assetManager:removeRes("common/wujiangshengji_shengji_down")
-g.assetManager:removeRes("common/wujiangshengji_shengji_up")
-g.assetManager:removeRes("common/wjlihuisjTX_renwu")
-end
-_B(_M,"loadHeroRes",3854,"clearHeroRes",2556,"initQueue",3648,"setPage",2913)
-function updateButtonPill(a)
-if(a.heroInfo==nil)or a.currentAdapterPage==PAGE_WASH then
-a.button_pill:setVisible(false)
-else
-if a.heroInfo:isCanUpPill()then
-local b=HeroPillProxy:ins():checkRedPoint(a.heroInfo)
-a.image_pillRed:setVisible(b)
-a.button_pill:setVisible(true)
-else
-a.button_pill:setVisible(false)
-a.image_pillRed:setVisible(false)
-end
-end
-end
-function updateButtonJointSkill(a)
-a.button_jointSkill:setVisible(false)
-a.image_jointSkillRed:setVisible(false)
-if not a.heroInfo then return end
-if a.currentAdapterPage==PAGE_WASH then return end
-local b=g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_131)
-if b and a.heroInfo.quality>=7 and a.heroInfo.record["jointskill_open"]then
-a.button_jointSkill:setVisible(true)
-local c=g.mainData.jointSkillData:getJointSkillItem(a.heroInfo.htid)
-if c then
-a.image_jointSkillRed:setVisible(c:checkRedPoint())
-end
-end
-end
-function updateButtonDarkGold(a)
-a.button_darkGold:setVisible(false)
-a.image_darkGoldRed:setVisible(false)
-if not a.heroInfo then return end
-if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_139)then return end
-if a.currentAdapterPage==PAGE_WASH then return end
-if a.heroInfo:isCanUpDarkGold()then
-a.button_darkGold:setVisible(true)
-else
-a.button_darkGold:setVisible(false)
-end
-if a.heroInfo:isCanUpDarkGold()then
-local b=HeroProxy:ins():isCanUpDarkGold(a.heroInfo)
-a.image_darkGoldRed:setVisible(b)
-return true,b
-end
-end
-function updateButtonPurpleGold(a)
-a.button_purpleGold:setVisible(false)
-a.image_purpleGoldRed:setVisible(false)
-if not a.heroInfo then return end
-if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_156)then return end
-if a.currentAdapterPage==PAGE_WASH then return end
-if a.heroInfo:isCanUpPurpleGold()then
-a.button_purpleGold:setVisible(true)
-else
-a.button_purpleGold:setVisible(false)
-end
-if a.heroInfo:isCanUpPurpleGold()then
-local b=HeroProxy:ins():isCanUpPurpleGold(a.heroInfo)
-a.image_purpleGoldRed:setVisible(b)
-return true,b
-end
-end
-function updateButtonColorGold(a)
-a.button_colorGold:setVisible(false)
-a.image_colorGoldRed:setVisible(false)
-if not a.heroInfo then return end
-if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_187)then return end
-if a.currentAdapterPage==PAGE_WASH then return end
-if a.heroInfo:isCanUpColorGold()then
-a.button_colorGold:setVisible(true)
-else
-a.button_colorGold:setVisible(false)
-end
-if a.heroInfo:isCanUpColorGold()then
-local b=HeroProxy:ins():isCanToColorGold(a.heroInfo)or HeroProxy:ins():isColorGoldGiftRedPoint(a.heroInfo)
-a.image_colorGoldRed:setVisible(b)
-return true,b
-end
-end
-function updateButtonTrayGold(a)
-a.button_trayGold:setVisible(false)
-a.image_trayGoldRed:setVisible(false)
-if not a.heroInfo then return end
-if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_217)then return end
-if a.currentAdapterPage==PAGE_WASH then return end
-if a.heroInfo:isCanUpTrayGold()then
-a.button_trayGold:setVisible(true)
-else
-a.button_trayGold:setVisible(false)
-end
-if a.heroInfo:isCanUpTrayGold()then
-local b=HeroProxy:ins():isCanToTrayGold(a.heroInfo)or HeroProxy:ins():isTrayGoldGiftRedPoint(a.heroInfo)
-a.image_trayGoldRed:setVisible(b)
-return true,b
-end
-end
-function updateButtonGildGold(a)
-a.button_gildGold:setVisible(false)
-a.image_gildGoldRed:setVisible(false)
-if not a.heroInfo then return end
-if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_245)then return end
-if a.currentAdapterPage==PAGE_WASH then return end
-if a.heroInfo:isCanUpGildGold()then
-a.button_gildGold:setVisible(true)
-else
-a.button_gildGold:setVisible(false)
-end
-if a.heroInfo:isCanUpGildGold()then
-local b=HeroProxy:ins():isCanToGildGold(a.heroInfo)or HeroProxy:ins():isGildGoldGiftRedPoint(a.heroInfo)
-a.image_gildGoldRed:setVisible(b)
-return true,b
-end
-end
-function updateButtonIronGold(a)
-a.button_ironGold:setVisible(false)
-a.image_ironGoldRed:setVisible(false)
-if not a.heroInfo then return end
-if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_275)then return end
-if a.currentAdapterPage==PAGE_WASH then return end
-if a.heroInfo:isCanUpIronGold()then
-a.button_ironGold:setVisible(true)
-else
-a.button_ironGold:setVisible(false)
-end
-if a.heroInfo:isCanUpIronGold()then
-local b=HeroProxy:ins():isCanToIronGold(a.heroInfo)or HeroProxy:ins():isIronGoldGiftRedPoint(a.heroInfo)
-a.image_ironGoldRed:setVisible(b)
-return true,b
-end
-end
-function updateButtonBreach(a)
-if(a.heroInfo==nil)then
-a.button_herobreach:setVisible(false)
-elseif a.currentAdapterPage==PAGE_WASH then
-a.button_herobreach:setVisible(false)
-else
-local b=a.HeroProxy:ins().upgrade_limit
-local c=a.heroInfo["quality"]
-if(b and b[c]and#a.heroInfo["record"]["hero_upgrade_ids"]>0)then
-a.button_herobreach:setVisible(true)
-local d=a.HeroProxy:ins():isHeroCanUpgrade(a.heroInfo)
-a.image_breachRed:setVisible(d)
-else
-a.button_herobreach:setVisible(false)
-end
-end
-end
-function setHid(a,b)
-local c=a:_getHeroInfo(b)
-if(c==nil)then return end
-a.heroInfo=a:_getHeroInfo(b)
-a:updateSomeButtons()
-a:updateButtonJointSkill()
-a:updateButtonBreach()
-a:updateButtonGroup()
-if(a.type==TYPE_DEFAULT)then
-a.button_change:setVisible(false)
-a.button_takeOff:setVisible(false)
-else
-if(a.heroInfo["isProtagonist"])then
-a.button_change:setVisible(false)
-a.button_takeOff:setVisible(false)
-else
-a.button_change:setVisible(true)
-a.button_takeOff:setVisible(true)
-end
-end
-a.label_name:setText(a.heroInfo:getNameWitheEvolveLevel())
-a.label_ziZhi:setText(a.heroInfo["record"]["qualification"])
-a.label_level:setText(a.heroInfo["level"])
-local d,e,f=g.qualityColourConst.getColourByQualityId(a.heroInfo:getQuality())
-a.label_name:setColor(ccc3(d,e,f))
-a:addHeroView()
-a:setCareerIcon()
-a:setCountryIcon()
-a:setRedPoint()
-a:setFc()
-end
-function updateSomeButtons(a)
-if a.currentAdapterPage==PAGE_WASH then
-a.button_awake:setVisible(false)
-a.button_gold:setVisible(false)
-a.button_pill:setVisible(false)
-a.button_dress:setVisible(false)
-a.button_story_dress:setVisible(false)
-else
-if(g.mainData.userdata:isOpenHeroAwake()and a.heroInfo["record"]["hero_awake_open"]==1)then
-a.button_awake:setVisible(true)
-else
-a.button_awake:setVisible(false)
-end
-if a.heroInfo:isCanUpPill()then
-a.button_pill:setVisible(true)
-else
-a.button_pill:setVisible(false)
-end
-a.button_story_dress:setVisible(a.heroInfo["record"]["heroStory_dress_open"]==1)
-local b=a.heroInfo["record"]["hero_dress_open"]==1
-a.button_dress:setVisible(b)
-local c=false
-for d,e in ipairs(a.heroInfo["record"]["dress_id"])do
-c=c or g.mainData.heroDressData.dress_new[e]
-end
-a.image_dressRed:setVisible(c)
-end
-end
-function setFc(a)
-if(a.heroInfo["formationPos"])then
-a.image_zhanli:setVisible(true)
-a.image_num_fc:setText(a.heroInfo:getFc())
-else
-a.image_zhanli:setVisible(false)
-a.image_num_fc:setVisible(false)
-end
-end
-function setCountryIcon(a)
-if(a.heroInfo["record"]["country"])then
-local b=string.format("%scountry/country_%s.png",g.resPathConst.GameImage,a.heroInfo["record"]["country"])
-a.image_country:loadTexture(b)
-a.image_country:setVisible(true)
-else
-a.image_country:setVisible(false)
-end
-end
-function setCareerIcon(a)
-if(a.heroInfo["record"]["career"])then
-local b=string.format("%scareer/career_%s.png",g.resPathConst.GameImage,a.heroInfo["record"]["career"])
-a.image_career:loadTexture(b)
-a.image_career:setVisible(true)
-else
-a.image_career:setVisible(false)
-end
-end
-_B(_M,"_getHeroInfo",1372)
-function setTabBtnListVisible(a)
-a.tabButtons:resetBtnVisible()
-local b=false
-local c={}
-if(a.is_show_only_page_info)then
-c[PAGE_LEVELUP]=true
-c[PAGE_DENSITY]=true
-c[PAGE_PROGRESS]=true
-c[PAGE_GUIDE]=true
-c[PAGE_WASH]=true
-b=true
-else
-if(a.heroInfo["isProtagonist"])then
-c[PAGE_LEVELUP]=true
-c[PAGE_GUIDE]=true
-end
-local d=g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_29)
-if(not d or a.heroInfo["record"]["hero_destiny_ids"]==nil)then
-c[PAGE_DENSITY]=true
-end
-if(a.heroInfo:isCanProgress()==false)then
-c[PAGE_PROGRESS]=true
-end
-if(a.heroInfo["isProtagonist"]or a.heroInfo["quality"]<5)then
-b=true
-end
-if(HeroProxy:ins():checkOpenWash(a.heroInfo)==false)then
-c[PAGE_WASH]=true
-end
-end
-if(next(c))then
-a.tabButtons:setBtnVisible(c)
-end
-a.button_evaluate:setVisible(false)
-end
-function bagUpdate(a)a:setRedPoint()end
-function setRedPoint(a)
-a.image_level_redpoint:setVisible(false)
-a.image_jinjie_redpoint:setVisible(false)
-a.image_star_redpoint:setVisible(false)
-if(a.heroInfo["isProtagonist"]==false)then
-local b=HeroProxy:ins():isHeroCanLevelUp(a.heroInfo)
-a.image_level_redpoint:setVisible(b)
-end
-if(a.heroInfo:isCanProgress())then
-local c=HeroProxy:ins():isHeroCanProgress(a.heroInfo)
-a.image_jinjie_redpoint:setVisible(c)
-end
-local d=g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_29)
-if(d and a.heroInfo["record"]["hero_destiny_ids"])then
-local e=HeroProxy:ins():isHeroCanUpStar(a.heroInfo)
-a.image_star_redpoint:setVisible(e)
-end
-a.image_awakeRed:setVisible(false)
-if(g.mainData.userdata:isOpenHeroAwake()and a.heroInfo["record"]["hero_awake_open"]==1)then
-local f=HeroProxy:ins():isCanAwake(a.heroInfo)
-a.image_awakeRed:setVisible(f)
-end
-a.image_pillRed:setVisible(false)
-if a.heroInfo:isCanUpPill()then
-local h=HeroPillProxy:ins():checkRedPoint(a.heroInfo)
-a.image_pillRed:setVisible(h)
-end
-a:updateButtonBreach()
-a:updateButtonPill()
-a:updateButtonJointSkill()
-a:updateButtonGroup()
-end
-function updateButtonGold(a)
-if a.heroInfo:isCanUpGold()then
-local b=HeroProxy:ins():isCanUpGold(a.heroInfo)
-a.image_goldRed:setVisible(b)
-a.button_gold:setVisible(true)
-return true,b
-end
-return false,false
-end
-function updateButtonGroup(a)
-local b={"updateButtonGold","updateButtonDarkGold","updateButtonPurpleGold","updateButtonColorGold","updateButtonTrayGold","updateButtonGildGold","updateButtonIronGold"}
-local c=0
-local d=0
-a.button_group:setVisible(false)
-a.button_zhankai:setVisible(false)
-a.button_groupRed:setVisible(false)
-a.image_zhankai:setVisible(false)
-a.button_gold:setVisible(false)
-a.image_goldRed:setVisible(false)
-if a.currentAdapterPage==PAGE_WASH then return end
-for e,f in ipairs(b)do
-if a[f]then
-local g,h=a[f](a)
-if g then
-d=d+1
-end
-if h then
-c=c+1
-end
-end
-end
-a.button_group:setVisible(d>0)
-a.button_groupRed:setVisible(c>0)
-end
-function initLayout(a)
-a.panel=g.baseJsonUI:new("UI_heroDetail_main")
-a:addWidget(a.panel)
-a.panel:addEvent(a:createEventTable())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-a.label_name=a.panel:getUIByName("Label_name")
-a.label_ziZhi=a.panel:getUIByName("Label_ziZhiValue")
-a.label_level=a.panel:getUIByName("Label_levelValue")
-a.button_change=a.panel:getUIByName("Button_change")
-a.button_takeOff=a.panel:getUIByName("Button_takeOff")
-a.panel_hero=a.panel:getUIByName("Panel_hero")
-a.panel_career=a.panel:getUIByName("Panel_career")
-a.button_back=a.panel:getUIByName("Button_back")
-a.button_hero=a.panel:getUIByName("Button_hero")
-a.button_left=a.panel:getUIByName("Button_left")
-a.button_right=a.panel:getUIByName("Button_right")
-a.image_level_redpoint=a.panel:getUIByName("Image_level_redpoint")
-a.image_jinjie_redpoint=a.panel:getUIByName("Image_jinjie_redpoint")
-a.image_star_redpoint=a.panel:getUIByName("Image_jiangxing_redpoint")
-a.img_star_gift=a.panel:getUIByName("Image_bg_star")
-a.label_star_gift_level=a.panel:getUIByName("Label_star_level")
-a.label_star_gift_des=a.panel:getUIByName("Label_star_attr")
-a.image_bg=a.panel:getUIByName("Image_bg")
-a.image_country=a.panel:getUIByName("Image_country")
-a.image_career=a.panel:getUIByName("Image_career")
-a.image_zhanli=a.panel:getUIByName("Image_zhanli")
-a.panel_zhanli=a.panel:getUIByName("Panel_zhanli")
-a.image_num_fc=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,0)
-a.panel_zhanli:addChild(a.image_num_fc)
-a.button_evaluate=a.panel:getUIByName("Button_evaluate")
-a.button_evaluate:setVisible(false)
-a.button_awake=a.panel:getUIByName("Button_awake")
-a.image_awakeRed=a.panel:getUIByName("Image_awakeRed")
-a.button_dress=a.panel:getUIByName("Button_dress")
-a.image_dressRed=a.panel:getUIByName("Image_dressRed")
-a.button_story_dress=a.panel:getUIByName("Button_storyDress")
-a.image_story_dress_red=a.panel:getUIByName("Image_storyDressRed")
-a.image_story_dress_red:setVisible(false)
-a.button_gold=a.panel:getUIByName("Button_gold")
-a.button_darkGold=a.panel:getUIByName("Button_darkGold")
-a.button_purpleGold=a.panel:getUIByName("Button_purpleGold")
-a.button_colorGold=a.panel:getUIByName("Button_colorGold")
-a.button_trayGold=a.panel:getUIByName("Button_trayGold")
-a.button_gildGold=a.panel:getUIByName("Button_gilding")
-a.button_ironGold=a.panel:getUIByName("Button_ironGold")
-a.button_group=a.panel:getUIByName("Button_group")
-a.button_zhankai=a.panel:getUIByName("Button_zhankai")
-a.button_groupRed=a.panel:getUIByName("Button_groupRed")
-a.image_zhankai=a.panel:getUIByName("Image_zhankai")
-a.image_goldRed=a.panel:getUIByName("Image_goldRed")
-a.image_darkGoldRed=a.panel:getUIByName("Image_darkGoldRed")
-a.image_purpleGoldRed=a.panel:getUIByName("Image_purpleGoldRed")
-a.image_colorGoldRed=a.panel:getUIByName("Image_colorGoldRed")
-a.image_trayGoldRed=a.panel:getUIByName("Image_trayGoldRed")
-a.image_gildGoldRed=a.panel:getUIByName("Image_gildingRed")
-a.image_ironGoldRed=a.panel:getUIByName("Image_ironGoldRed")
-a.button_herobreach=a.panel:getUIByName("Button_herobreach")
-a.image_breachRed=a.panel:getUIByName("Image_breachRed")
-a.button_pill=a.panel:getUIByName("Button_pill")
-a.image_pillRed=a.panel:getUIByName("Image_pillRed")
-a.button_jointSkill=a.panel:getUIByName("Button_jointskill")
-a.image_jointSkillRed=a.panel:getUIByName("Image_jointskillRed")
-if(a.bg_path)then
-a.image_bg:loadTexture(a.bg_path)
-end
-if(a.queue==nil)then
-a.button_left:setVisible(false)
-a.button_right:setVisible(false)
-end
-if(a.type==TYPE_DEFAULT)then
-end
-a:setStroke()
-a._effect_util=ArmSucessEffectUtil:new()
-a._effect_util:regPanel(a.panel)
-end
-function addResourceUI(a,b)
-if(a._resourcesUI==nil)then
-a._resourcesUI=a.ResourcesUI:new()
-a:addChild(a._resourcesUI)
-end
-a._resourcesUI:regInfo(a.resourcesUIMap[b])
-end
-function setStroke(a)
-g.util.addLabelStrokeHex(a.label_name,"000000")
-g.util.addLabelStrokeHex(a.label_level,"000000")
-g.util.addLabelStrokeHex(a.label_ziZhi,"000000")
-g.util.addLabelStrokeHex(a.panel:getUIByName("Label_level"),"000000")
-g.util.addLabelStrokeHex(a.panel:getUIByName("Label_ziZhi"),"000000")
-g.util.addLabelStrokeHex(a.label_star_gift_des,"000000")
-a.panel:getUIByName("Button_change"):enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
-a.panel:getUIByName("Button_takeOff"):enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
-a.panel:getUIByName("Button_change"):setTitleOffsetPosition(ccp(15,0))
-a.panel:getUIByName("Button_takeOff"):setTitleOffsetPosition(ccp(15,0))
-end
-function regNote(a)
-regNotification(g.noteConst.FORMATION_PARTNER_ON_OK,a.close,a)
-regNotification(g.noteConst.FORMATION_HERO_ON_OK,a.onHeroOnOk,a)
-regNotification(g.noteConst.BAG_DATA_CHANGE,a.bagUpdate,a)
-regNotification(g.noteConst.FORMATION_BUDDY_ON_OK,a.close,a)
-regNotification(g.noteConst.HERO_LV_UP_OK,a.setFc,a)
-end
-function removeNote(a)
-removeNotification(g.noteConst.FORMATION_PARTNER_ON_OK,a)
-removeNotification(g.noteConst.FORMATION_HERO_ON_OK,a)
-removeNotification(g.noteConst.BAG_DATA_CHANGE,a)
-removeNotification(g.noteConst.FORMATION_BUDDY_ON_OK,a)
-removeNotification(g.noteConst.HERO_LV_UP_OK,a)
-end
-function onHeroOnOk(a)a.is_not_send_attr=true a:close()end
-function addHeroView(a)
-a:removeHeroView()
-if(a.heroInfo["record"]["lh_id"]and g.mainData.configData:getConfig("hero_show_lihui"))then
-a:addLihuiSprite()
-else
-a:addArmature()
-end
-a.button_hero:setVisible(false)
-end
-function addLihuiSprite(a)
-a.armature=LihuiSprite:new()
-a.armature:setId(a.heroInfo:getLihuiId())
-a.panel_hero:addChild(a.armature)
-a.armature:setPosition(ccp(165+12,12-60))
-a.armature:setScale(0.85)
-end
-_B(_M,"addArmature",7730)
-function onProgressOk(a)a.label_name:setText(a.heroInfo:getNameWitheEvolveLevel())end
-function onLevelUp(a,b,c)
-a.label_level:setText(a.heroInfo["level"])
-a:playLvUpEffect(b,c)
-a:addLvUpSound()
-end
-_B(_M,"addLvUpSound",776)
-function playLvUpEffect(a,b,c)
-local d=function()
-if a._effect_util then
-local d=function()a.FormationTipUtil:showFcTip()end
-local e=nil
-if(a.heroInfo:isLvUpOpenProgress())then
-a._effect_util:setSpeedScale(0.5)
-local f=ccc3(g.qualityColourConst.getColourByQualityId(a.heroInfo:getQuality()))
-e={
-{["type"]=g.richTextConst.TYPE_ADV_TEXT,["text"]=string.format("[%s]",a.heroInfo:getNameWitheEvolveLevel()),
-["color"]=f,["fontSize"]=28,["isStroke"]=true},
-{["type"]=g.richTextConst.TYPE_ADV_TEXT,["text"]=lang("heroFormation_23"),
-["color"]=ccc3(0xec,0xd7,0xb7),["fontSize"]=28,["isStroke"]=true},
-{["type"]=g.richTextConst.TYPE_ADV_TEXT,["text"]=string.format("+%d",a.heroInfo["evolve_level"]+1),
-["color"]=ccc3(0x42,0xcd,0x46),["fontSize"]=28,["isStroke"]=true},
-}
-end
-a._effect_util:playSucessEffect("shengji",b,c,d,nil,nil,e)
-if(a.armature.class_name~="LihuiSprite")then
-a.armature:setCallBack(function()a:onPlayVictoryFinish()end)
-a.armature:playArmature(g.fightConst.VICTORY_)
-end
-end
-end
-if(a.armature.class_name~="LihuiSprite")then
-UIEffectUtil:playArmatureOnce("wujiangshengji_shengji_up",nil,ccp(140,0),1,a.panel_hero)
-UIEffectUtil:playArmatureOnce("wujiangshengji_shengji_down",nil,ccp(140,30),1,a.panel_hero,-1,d)
-else
-UIEffectUtil:playArmatureOnce("wjlihuisjTX_renwu",nil,ccp(170,90),1,a.panel_hero,1,d)
-end
-end
-_B(_M,"onPlayVictoryFinish",2341,"playStarUpEffect",5443,"removeHeroView",5156,"onButtonHero",2)
-function createEventTable(a)
-local b={}
-b["Button_back"]=function()g.guideManager:nextStep(a._guideDto);a:close()
-if a.guideToMainScene==true then
-g.moduleManager.open(g.sceneNameConst.mainScene)
-end
-end
-b["Button_change"]=function()a:onButtonChange()end
-b["Button_takeOff"]=function()a:onButtonTakeOff()end
-b["Button_left"]=function()a:onTouchLeft()end
-b["Button_right"]=function()a:onTouchRight()end
-b["Button_hero"]=function()a:onButtonHero()end
-b["Button_awake"]=function()a:onButtonAwake()end
-b["Button_dress"]=function()a:onButtonDress()end
-b["Button_storyDress"]=function()a:onButtonStoryDress()end
-b["Button_gold"]=function()a:onButtonGold()end
-b["Button_darkGold"]=function()a:onButtonDarkGold()end
-b["Button_purpleGold"]=function()a:onButtonPurpleGold()end
-b["Button_colorGold"]=function()a:onButtonColorGold()end
-b["Button_trayGold"]=function()a:onButtonTrayGold()end
-b["Button_gilding"]=function()a:onButtonGildGold()end
-b["Button_ironGold"]=function()a:onButtonIronGold()end
-b["Button_pill"]=function()a:onButtonPill()end
-b["Button_jointskill"]=function()a:onButtonJointSkill()end
-b["Button_herobreach"]=function()a:onButtonBreach()end
-b["Button_group"]=function()a:onButtonOpenGorup()end
-b["Button_zhankai"]=function()a:onButtonCloseGorup()end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK
-b["Button_change"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_takeOff"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_left"]=72
-b["Button_right"]=72
-b["Button_awake"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_dress"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_storyDress"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_gold"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_darkGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_purpleGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_colorGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_trayGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_gilding"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_ironGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_pill"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_jointskill"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_group"]=g.soundConst.SOUND_TX_GENGDUO_BTN
-b["Button_herobreach"]=2
-return b
-end
-function onButtonOpenGorup(a)
-a.image_zhankai:setVisible(true)
-a.button_group:setVisible(false)
-a.button_zhankai:setVisible(true)
-end
-function onButtonCloseGorup(a)
-a.image_zhankai:setVisible(false)
-a.button_group:setVisible(true)
-a.button_zhankai:setVisible(false)
-end
-function onButtonIronGold(a)
-g.moduleManager.open(g.panelNameConst.heroIronGoldPanel,{a.heroInfo})
-a:close()
-end
-_B(_M,"onButtonBreach",4355)
-function onButtonGold(a)
-g.moduleManager.open(g.panelNameConst.heroGoldPanel,a.heroInfo)
-a:close()
-end
-function onButtonDarkGold(a)
-g.moduleManager.open(g.panelNameConst.heroDarkGoldPanel,a.heroInfo)
-a:close()
-end
-function onButtonPurpleGold(a)
-g.moduleManager.open(g.panelNameConst.heroPurpleGoldPanel,a.heroInfo)
-a:close()
-end
-function onButtonColorGold(a)
-g.moduleManager.open(g.panelNameConst.heroColorGoldPanel,{a.heroInfo})
-a:close()
-end
-function onButtonTrayGold(a)
-g.moduleManager.open(g.panelNameConst.heroTrayGoldPanel,{a.heroInfo})
-a:close()
-end
-function onButtonGildGold(a)
-g.moduleManager.open(g.panelNameConst.heroGildGoldPanel,{a.heroInfo})
-a:close()
-end
-_B(_M,"onButtonPill",2546)
-function onButtonJointSkill(a)
-a:removeHeroSound()
-g.moduleManager.open(g.sceneNameConst.jointSkillScene,a.heroInfo.htid,true)
-a:close()
-end
-function onButtonDress(a)
-a:removeHeroSound()
-g.moduleManager.open(g.panelNameConst.heroDressPanel,a.heroInfo)
-a:close()
-end
-function onButtonStoryDress(a)
-a:removeHeroSound()
-g.moduleManager.open(g.panelNameConst.heroStoryDressPanel,a.heroInfo)
-a:close()
-end
-_B(_M,"onButtonAwake",4081)
-function onButtonEvaluate(a)
-if(a.heroInfo and a.heroInfo["isProtagonist"]==false)then
-g.moduleManager.open(g.panelNameConst.heroEvaluate,a.heroInfo["htid"])
-end
-end
-function onTouchLeft(a)
-if(a.queue)then
-a.queue.currentItem=a.queue.currentItem["pre"]
-a:touchChangeHero()
-end
-end
-function onTouchRight(a)
-if(a.queue)then
-a.queue.currentItem=a.queue.currentItem["next"]
-a:touchChangeHero()
-end
-end
-_B(_M,"removeHeroSound",2585)
-function playHeroSound(a)
-if(a.currentAdapterPage==PAGE_DENSITY)then
-return
-end
-local b=a.heroInfo:getDefaultSound()
-if(b)then
-a.soundId=AudioEngine.playEffectByID(b)
-end
-end
-function touchChangeHero(a)
-a:setHid(a.queue.currentItem["value"])
-if(a.currentAdapterClass:checkHeroAvailable(a.heroInfo)==false)then
-a:showUIAdapter(PAGE_INFO)
-a:addResourceUI(PAGE_INFO)
-a:changeTabButtonsDefaultSelect(1)
-else
-a.uiAdapter:update(a.heroInfo)
-a:removeHeroSound()
-a:playHeroSound()
-if(a.currentAdapterPage==PAGE_DENSITY)then
-g.alertSuspend:showAlert(string.format(lang("heroFormation_24"),a.heroInfo:getName()))
-end
-end
-a:setTabBtnListVisible()
-end
-function onButtonChange(a)
-if(a.heroInfo.isProtagonist)then
-return
-end
-if(a.type==TYPE_PARTNER)then
-g.moduleManager.open(g.panelNameConst.formationHeroChoose,{2,a.partnerPos})
-elseif(a.type==TYPE_FORMATION and a.heroInfo["formationPos"])then
-g.moduleManager.open(g.panelNameConst.formationHeroChoose,{1,a.heroInfo["formationPos"]})
-a:close()
-elseif(a.type==TYPE_BUDDY)then
-g.moduleManager.open(g.panelNameConst.formationHeroChoose,{3,a.heroInfo["buddyPos"]})
-a:close()
-end
-end
-function onButtonTakeOff(a)
-if(a.heroInfo.isProtagonist)then
-return
-end
-if g.mainData.bagData:bagIsFullByBagType(BagConsts.BAG_GOD)==true then
-Logger.showInfo("bag full god")
-return
-end
-a:removeHeroSound()
-if(a.type==TYPE_PARTNER)then
-sendNotification(g.noteConst.FORMATION_PARTNER_ON,0)
-elseif(a.type==TYPE_FORMATION and a.heroInfo["formationPos"])then
-a.FormationProxy:ins():sendUnsetHeroFromPositionRequest(a.heroInfo)
-elseif(a.type==TYPE_BUDDY)then
-a.FormationProxy:ins():sendSetBuddyRequest(a.heroInfo["buddyPos"],0)
-end
-end
-function initTabButtons(a,b)
-local c=a.panel:getUIByName("Button_information")
-local d=a.panel:getUIByName("Button_levelUp")
-local e=a.panel:getUIByName("Button_jinJie")
-local f=a.panel:getUIByName("Button_jiangXing")
-local h=a.panel:getUIByName("Button_huoqutujing")
-local i=a.panel:getUIByName("Button_evaluate")
-local j=a.panel:getUIByName("Button_xilian")
-a.tabButtons=TabButtonList:new()
-a.tabButtons:setButtonTitleColorAndStroke(ccc3(0xbf,0xa2,0x75),ccc3(0x26,0x17,0x17),ccc3(0xff,0xff,0xff),ccc3(0x5c,0x33,0x20))
-local k={}
-k[c]=5
-k[d]=5
-k[e]=5
-k[f]=5
-k[j]=5
-k[i]=2
-k[h]=5
-a.tabButtons:setTouchBeginSoundMap(k)
-local l={c,d,e,f,j,h}
-a.btnList=l
-for m,n in ipairs(l)do
-end
-local o={}
-o[c]=function()a:_tabBtnsHandler(1)end
-o[d]=function()g.guideManager:nextStep(a._guideDto);a:_tabBtnsHandler(2)end
-o[e]=function()g.guideManager:nextStep(a._guideDto);a:_tabBtnsHandler(3)end
-o[f]=function()a:_tabBtnsHandler(4)end
-o[j]=function()a:_tabBtnsHandler(5)end
-o[h]=function()a:_tabBtnsHandler(6)end
-o[i]=function()a:_tabBtnsHandler(7)end
-a.tabButtons:setButtons(o)
-a.tabButtons:setDefaultSelect(l[b])
-a.tabButtons:setBtnList(l)
-a:setTabBtnListVisible()
-end
-_B(_M,"changeTabButtonsDefaultSelect",1597)
-function _tabBtnsHandler(a,b)
-a:showUIAdapter(b)
-a:addResourceUI(b)
-a:updateSomeButtons()
-a:updateButtonBreach()
-a:updateButtonJointSkill()
-a:updateButtonGroup()
-end
-function showUIAdapter(a,b)
-local c=a.adapterMap[b]
-if(a.uiAdapter)then
-a.uiAdapter.panel:setVisible(false)
-end
-a.currentAdapterClass=c
-a.currentAdapterPage=b
-a.uiAdapter=a:getUIAdapter(b)
-a._heroProgress_guide=false
-if b==PAGE_LEVELUP then
-a.uiAdapter:regGuide()
-elseif b==PAGE_PROGRESS then
-a._heroProgress_guide=true
-a.uiAdapter:regGuide()
-end
-end
-function getUIAdapter(a,b)
-local c=a.adapterInsMap[b]
-if(c==nil)then
-local d=a.adapterMap[b]
-c=d:new()
-a.adapterInsMap[b]=c
-a.panel:addChild(c.panel)
-c:setHeroInfo(a.heroInfo)
-c.heroDetailPanel=a
-else
-c:update(a.heroInfo)
-end
-c.panel:setVisible(true)
-return c
-end
-function clear(a)
-a._heroProgress_guide=nil
-g.guideManager:unregister(a)
-sendNotification(g.noteConst.HERO_DETAIL_CLOSE)
-g.mainData.herosData.dataChangeFlag=true
-a:removeRes()
-a:clearHeroRes()
-if(a._resourcesUI)then
-a._resourcesUI:dispose()
-a._resourcesUI=nil
-end
-a:removeNote()
-a:removeHeroView()
-a.currentAdapterClass=nil
-a.uiAdapter=nil
-for b,c in pairs(a.adapterInsMap)do
-c:dispose()
-end
-a.adapterInsMap=nil
-if a._effect_util then
-a._effect_util:dispose()
-a._effect_util=nil
-end
-if(a.is_not_send_attr)then
-return
-end
-local d,e=g.mainData.heroFormationData:getFc()
-local f=a.AttrCalculateUtil:getAttrMapDis(a.attrMap_total,e,{1,9,4,5})
-sendNotification(g.noteConst.NOTE_FC_AND_ATTR_ADD,{d,a.fc,f})
-end
-function getName(a)return g.panelNameConst.formationHeroDetail end
-function showFinished(a)
-g.guideManager:register(a)
-if a._heroProgress_guide then
-if(a.uiAdapter.regGuide)then
-a.uiAdapter:regGuide()
-end
-end
-end
-function getGuideName(a)return"HeroDetailPanel"end
-function guideProcess(a,b)
-a._guideDto=b
-if b.subFlag==2 then
-if a._guideNeedSubFlag~=b.subFlag then
-a._guideDto=nil
-return
-end
-local c=a.uiAdapter:getGuideBtn()
-local d,e=c:getPosition()
-local f=c:getSize()
-local h=c:getParent():convertToWorldSpace(ccp(d+f.width/2,e+f.height/2))
-h=g.util:adapterPosition(h,false)
-if b.isLock then
-local function i()
-a:nextGuideStep()
-end
-g.guideUIManager:lockScreen(ccp(0,0),0,0,i)
-if b.isBlackBg then
-g.guideUIManager:setBlack(h,f.width/2,f.height/2)
-end
-end
-g.guideUIManager:showGuideFrame(h,f.width/2,f.height/2,true,true)
-a:addGuideTimer()
-else
-local j=nil
-if b.subFlag==1 then
-j=a.button_back
-elseif b.subFlag==11 then
-a.guideToMainScene=true
-j=a.button_back
-elseif b.subFlag==3 then
-if a.heroInfo["level"]>1 then
-g.guideManager:jump(a._guideDto)
-return
-end
-j=a._levelupBtn
-elseif b.subFlag==4 then
-j=a._progressBtn
-else
-a._guideDto=nil
-return
-end
-local k,l=j:getPosition()
-local m=j:getSize()
-local n=nil
-if b.subFlag==1 or b.subFlag==11 then
-n=j:getParent():convertToWorldSpace(ccp(k+m.width/2,l-m.height/2))
-else
-n=j:getParent():convertToWorldSpace(ccp(k,l))
-end
-n=g.util:adapterPosition(n,false)
-if b.isLock then
-g.guideUIManager:lockScreen(n,m.width/2,m.height/2)
-if b.isBlackBg then
-g.guideUIManager:setBlack(n,m.width/2,m.height/2)
-end
-end
-g.guideUIManager:showGuideFrame(n,m.width/2,m.height/2)
-end
-end
-_B(_M,"nextGuideStep",2084)
-function addGuideTimer(a)
-local b=3
-local function c()
-a:nextGuideStep()
-end
-local d=CCSequence:createWithTwoActions(
-CCDelayTime:create(b),
-CCCallFunc:create(c)
-)
-a._guideAction=a:runAction(d)
-end
-_B(_M,"guideClear",108) end)
+currentAdapterClass=nil adapterInsMap=nil partnerPos=nil motion_id_map=nil is_show_only_page_info=nil
+bg_path=nil function ctor(self,options,args)super.ctor(self)g.bezierGrainUtil:clearAll()self.adapterInsMap={}
+local hid=args[1]self.type=args[2]or TYPE_DEFAULT self.page=args[3]or PAGE_INFO self.partnerPos=args[5]
+self.is_show_only_page_info=args["is_show_only_page_info"]or false self.bg_path=args["bg_path"]self.guideToMainScene=nil
+self.motion_id_map={}self:loadRes()self:initQueue(args[4],hid)self:regNote()self:initLayout()self:setHid(hid)
+self:setPage()self._levelupBtn=self.panel:getUIByName("Button_levelUp")self._progressBtn=self.panel:getUIByName("Button_jinJie")
+self.fc,self.attrMap_total=g.mainData.heroFormationData:getFc()local curguide=g.guideManager:getCurStepDto()
+if curguide~=nil and(curguide.id==144 or curguide.id==143 or curguide.id==142 or curguide.id==171 or curguide.id==172 or curguide.id==173
+)then else self:playHeroSound()end self:panelReady()end
+function loadRes(self)g.assetManager:loadRes("common/wujiangshengji_shengji_down")g.assetManager:loadRes("common/wujiangshengji_shengji_up")
+g.assetManager:loadRes("common/wjlihuisjTX_renwu")end
+function removeRes(self)g.assetManager:removeRes("common/wujiangshengji_shengji_down")g.assetManager:removeRes("common/wujiangshengji_shengji_up")
+g.assetManager:removeRes("common/wjlihuisjTX_renwu")end
+function loadHeroRes(self,id)if(self.motion_id_map[id]==nil)then g.assetManager:loadRoleRes(id)self.motion_id_map[id]=true
+end end function clearHeroRes(self)for id,_ in pairs(self.motion_id_map)do g.assetManager:removeHeroRes(id)
+end end function initQueue(self,arr,hid)if(arr)then self.queue=CircularQueue:new()self.queue:init(arr,hid)
+end end function setPage(self)self:initTabButtons(self.page)self:showUIAdapter(self.page)self:addResourceUI(self.page)
+end function updateButtonPill(self)if(self.heroInfo==nil)or self.currentAdapterPage==PAGE_WASH then self.button_pill:setVisible(false)
+else if self.heroInfo:isCanUpPill()then local b=HeroPillProxy:ins():checkRedPoint(self.heroInfo)self.image_pillRed:setVisible(b)
+self.button_pill:setVisible(true)else self.button_pill:setVisible(false)self.image_pillRed:setVisible(false)
+end end end function updateButtonJointSkill(self)self.button_jointSkill:setVisible(false)self.image_jointSkillRed:setVisible(false)
+if not self.heroInfo then return end if self.currentAdapterPage==PAGE_WASH then return end local jointSkill_open=g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_131)
+if jointSkill_open and self.heroInfo.quality>=7 and self.heroInfo.record["jointskill_open"]then self.button_jointSkill:setVisible(true)
+local jointSkillItem=g.mainData.jointSkillData:getJointSkillItem(self.heroInfo.htid)if jointSkillItem then
+self.image_jointSkillRed:setVisible(jointSkillItem:checkRedPoint())end end end
+function updateButtonDarkGold(self)self.button_darkGold:setVisible(false)self.image_darkGoldRed:setVisible(false)
+if not self.heroInfo then return end if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_139)then return end
+if self.currentAdapterPage==PAGE_WASH then return end if self.heroInfo:isCanUpDarkGold()then self.button_darkGold:setVisible(true)
+else self.button_darkGold:setVisible(false)end if self.heroInfo:isCanUpDarkGold()then local b=HeroProxy:ins():isCanUpDarkGold(self.heroInfo)
+self.image_darkGoldRed:setVisible(b)return true,b end end
+function updateButtonPurpleGold(self)self.button_purpleGold:setVisible(false)self.image_purpleGoldRed:setVisible(false)
+if not self.heroInfo then return end if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_156)then return end
+if self.currentAdapterPage==PAGE_WASH then return end if self.heroInfo:isCanUpPurpleGold()then self.button_purpleGold:setVisible(true)
+else self.button_purpleGold:setVisible(false)end if self.heroInfo:isCanUpPurpleGold()then local b=HeroProxy:ins():isCanUpPurpleGold(self.heroInfo)
+self.image_purpleGoldRed:setVisible(b)return true,b end end
+function updateButtonColorGold(self)self.button_colorGold:setVisible(false)self.image_colorGoldRed:setVisible(false)
+if not self.heroInfo then return end if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_187)then return end
+if self.currentAdapterPage==PAGE_WASH then return end if self.heroInfo:isCanUpColorGold()then self.button_colorGold:setVisible(true)
+else self.button_colorGold:setVisible(false)end if self.heroInfo:isCanUpColorGold()then local b=HeroProxy:ins():isCanToColorGold(self.heroInfo)or HeroProxy:ins():isColorGoldGiftRedPoint(self.heroInfo)
+self.image_colorGoldRed:setVisible(b)return true,b end end
+function updateButtonTrayGold(self)self.button_trayGold:setVisible(false)self.image_trayGoldRed:setVisible(false)
+if not self.heroInfo then return end if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_217)then return end
+if self.currentAdapterPage==PAGE_WASH then return end if self.heroInfo:isCanUpTrayGold()then self.button_trayGold:setVisible(true)
+else self.button_trayGold:setVisible(false)end if self.heroInfo:isCanUpTrayGold()then local b=HeroProxy:ins():isCanToTrayGold(self.heroInfo)or HeroProxy:ins():isTrayGoldGiftRedPoint(self.heroInfo)
+self.image_trayGoldRed:setVisible(b)return true,b end end
+function updateButtonGildGold(self)self.button_gildGold:setVisible(false)self.image_gildGoldRed:setVisible(false)
+if not self.heroInfo then return end if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_245)then return end
+if self.currentAdapterPage==PAGE_WASH then return end if self.heroInfo:isCanUpGildGold()then self.button_gildGold:setVisible(true)
+else self.button_gildGold:setVisible(false)end if self.heroInfo:isCanUpGildGold()then local b=HeroProxy:ins():isCanToGildGold(self.heroInfo)or HeroProxy:ins():isGildGoldGiftRedPoint(self.heroInfo)
+self.image_gildGoldRed:setVisible(b)return true,b end end
+function updateButtonIronGold(self)self.button_ironGold:setVisible(false)self.image_ironGoldRed:setVisible(false)
+if not self.heroInfo then return end if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_275)then return end
+if self.currentAdapterPage==PAGE_WASH then return end if self.heroInfo:isCanUpIronGold()then self.button_ironGold:setVisible(true)
+else self.button_ironGold:setVisible(false)end if self.heroInfo:isCanUpIronGold()then local b=HeroProxy:ins():isCanToIronGold(self.heroInfo)or HeroProxy:ins():isIronGoldGiftRedPoint(self.heroInfo)
+self.image_ironGoldRed:setVisible(b)return true,b end end
+function updateButtonBreach(self)if(self.heroInfo==nil)then self.button_herobreach:setVisible(false)
+elseif self.currentAdapterPage==PAGE_WASH then self.button_herobreach:setVisible(false)else local map=self.HeroProxy:ins().upgrade_limit
+local quality=self.heroInfo["quality"]if(map and map[quality]and#self.heroInfo["record"]["hero_upgrade_ids"]>0)then
+self.button_herobreach:setVisible(true)local b=self.HeroProxy:ins():isHeroCanUpgrade(self.heroInfo)self.image_breachRed:setVisible(b)
+else self.button_herobreach:setVisible(false)end end end
+function setHid(self,hid)local heroInfo=self:_getHeroInfo(hid)if(heroInfo==nil)then return end self.heroInfo=self:_getHeroInfo(hid)
+self:updateSomeButtons()self:updateButtonJointSkill()self:updateButtonBreach()self:updateButtonGroup()if(self.type==TYPE_DEFAULT)then
+self.button_change:setVisible(false)self.button_takeOff:setVisible(false)else if(self.heroInfo["isProtagonist"])then
+self.button_change:setVisible(false)self.button_takeOff:setVisible(false)else self.button_change:setVisible(true)
+self.button_takeOff:setVisible(true)end end self.label_name:setText(self.heroInfo:getNameWitheEvolveLevel())
+self.label_ziZhi:setText(self.heroInfo["record"]["qualification"])self.label_level:setText(self.heroInfo["level"])
+local r,g,b=g.qualityColourConst.getColourByQualityId(self.heroInfo:getQuality())self.label_name:setColor(ccc3(r,g,b))
+self:addHeroView()self:setCareerIcon()self:setCountryIcon()self:setRedPoint()self:setFc()end
+function updateSomeButtons(self)if self.currentAdapterPage==PAGE_WASH then self.button_awake:setVisible(false)
+self.button_gold:setVisible(false)self.button_pill:setVisible(false)self.button_dress:setVisible(false)
+self.button_story_dress:setVisible(false)else if(g.mainData.userdata:isOpenHeroAwake()and self.heroInfo["record"]["hero_awake_open"]==1)then
+self.button_awake:setVisible(true)else self.button_awake:setVisible(false)end if self.heroInfo:isCanUpPill()then
+self.button_pill:setVisible(true)else self.button_pill:setVisible(false)end self.button_story_dress:setVisible(self.heroInfo["record"]["heroStory_dress_open"]==1)
+local is_show_button_dress=self.heroInfo["record"]["hero_dress_open"]==1 self.button_dress:setVisible(is_show_button_dress)
+local is_dress_red=false for _,id in ipairs(self.heroInfo["record"]["dress_id"])do is_dress_red=is_dress_red or g.mainData.heroDressData.dress_new[id]
+end self.image_dressRed:setVisible(is_dress_red)end end
+function setFc(self)if(self.heroInfo["formationPos"])then self.image_zhanli:setVisible(true)self.image_num_fc:setText(self.heroInfo:getFc())
+else self.image_zhanli:setVisible(false)self.image_num_fc:setVisible(false)end end
+function setCountryIcon(self)if(self.heroInfo["record"]["country"])then local path=string.format("%scountry/country_%s.png",g.resPathConst.GameImage,self.heroInfo["record"]["country"])
+self.image_country:loadTexture(path)self.image_country:setVisible(true)else self.image_country:setVisible(false)
+end end function setCareerIcon(self)if(self.heroInfo["record"]["career"])then local path=string.format("%scareer/career_%s.png",g.resPathConst.GameImage,self.heroInfo["record"]["career"])
+self.image_career:loadTexture(path)self.image_career:setVisible(true)else self.image_career:setVisible(false)
+end end function _getHeroInfo(self,hid)return g.mainData.herosData:getHeroInfo(hid)end
+function setTabBtnListVisible(self)self.tabButtons:resetBtnVisible()local is_hide_evaluate=false local indexMap={}
+if(self.is_show_only_page_info)then indexMap[PAGE_LEVELUP]=true indexMap[PAGE_DENSITY]=true indexMap[PAGE_PROGRESS]=true
+indexMap[PAGE_GUIDE]=true indexMap[PAGE_WASH]=true is_hide_evaluate=true else if(self.heroInfo["isProtagonist"])then
+indexMap[PAGE_LEVELUP]=true indexMap[PAGE_GUIDE]=true end local hero_star_open=g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_29)
+if(not hero_star_open or self.heroInfo["record"]["hero_destiny_ids"]==nil)then indexMap[PAGE_DENSITY]=true
+end if(self.heroInfo:isCanProgress()==false)then indexMap[PAGE_PROGRESS]=true end if(self.heroInfo["isProtagonist"]or self.heroInfo["quality"]<5)then
+is_hide_evaluate=true end if(HeroProxy:ins():checkOpenWash(self.heroInfo)==false)then indexMap[PAGE_WASH]=true
+end end if(next(indexMap))then self.tabButtons:setBtnVisible(indexMap)end self.button_evaluate:setVisible(false)
+end function bagUpdate(self)self:setRedPoint()end
+function setRedPoint(self)self.image_level_redpoint:setVisible(false)self.image_jinjie_redpoint:setVisible(false)
+self.image_star_redpoint:setVisible(false)if(self.heroInfo["isProtagonist"]==false)then local b=HeroProxy:ins():isHeroCanLevelUp(self.heroInfo)
+self.image_level_redpoint:setVisible(b)end if(self.heroInfo:isCanProgress())then local b=HeroProxy:ins():isHeroCanProgress(self.heroInfo)
+self.image_jinjie_redpoint:setVisible(b)end local hero_star_open=g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_29)
+if(hero_star_open and self.heroInfo["record"]["hero_destiny_ids"])then local can_up_star=HeroProxy:ins():isHeroCanUpStar(self.heroInfo)
+self.image_star_redpoint:setVisible(can_up_star)end self.image_awakeRed:setVisible(false)if(g.mainData.userdata:isOpenHeroAwake()and self.heroInfo["record"]["hero_awake_open"]==1)then
+local b=HeroProxy:ins():isCanAwake(self.heroInfo)self.image_awakeRed:setVisible(b)end self.image_pillRed:setVisible(false)
+if self.heroInfo:isCanUpPill()then local b=HeroPillProxy:ins():checkRedPoint(self.heroInfo)self.image_pillRed:setVisible(b)
+end self:updateButtonBreach()self:updateButtonPill()self:updateButtonJointSkill()self:updateButtonGroup()
+end function updateButtonGold(self)if self.heroInfo:isCanUpGold()then local b=HeroProxy:ins():isCanUpGold(self.heroInfo)
+self.image_goldRed:setVisible(b)self.button_gold:setVisible(true)return true,b end return false,false end
+function updateButtonGroup(self)local funArr={"updateButtonGold","updateButtonDarkGold","updateButtonPurpleGold","updateButtonColorGold","updateButtonTrayGold","updateButtonGildGold","updateButtonIronGold"}
+local redNum=0 local btnNum=0 self.button_group:setVisible(false)self.button_zhankai:setVisible(false)
+self.button_groupRed:setVisible(false)self.image_zhankai:setVisible(false)self.button_gold:setVisible(false)
+self.image_goldRed:setVisible(false)if self.currentAdapterPage==PAGE_WASH then return end for k,v in ipairs(funArr)do
+if self[v]then local btnShow,redShow=self[v](self)if btnShow then btnNum=btnNum+1 end if redShow then
+redNum=redNum+1 end end end self.button_group:setVisible(btnNum>0)self.button_groupRed:setVisible(redNum>0)
+end function initLayout(self)self.panel=g.baseJsonUI:new("UI_heroDetail_main")self:addWidget(self.panel)
+self.panel:addEvent(self:createEventTable())self.panel:addTouchBeginSoundMap(self:createTabSound())self.label_name=self.panel:getUIByName("Label_name")
+self.label_ziZhi=self.panel:getUIByName("Label_ziZhiValue")self.label_level=self.panel:getUIByName("Label_levelValue")
+self.button_change=self.panel:getUIByName("Button_change")self.button_takeOff=self.panel:getUIByName("Button_takeOff")
+self.panel_hero=self.panel:getUIByName("Panel_hero")self.panel_career=self.panel:getUIByName("Panel_career")
+self.button_back=self.panel:getUIByName("Button_back")self.button_hero=self.panel:getUIByName("Button_hero")
+self.button_left=self.panel:getUIByName("Button_left")self.button_right=self.panel:getUIByName("Button_right")
+self.image_level_redpoint=self.panel:getUIByName("Image_level_redpoint")self.image_jinjie_redpoint=self.panel:getUIByName("Image_jinjie_redpoint")
+self.image_star_redpoint=self.panel:getUIByName("Image_jiangxing_redpoint")self.img_star_gift=self.panel:getUIByName("Image_bg_star")
+self.label_star_gift_level=self.panel:getUIByName("Label_star_level")self.label_star_gift_des=self.panel:getUIByName("Label_star_attr")
+self.image_bg=self.panel:getUIByName("Image_bg")self.image_country=self.panel:getUIByName("Image_country")
+self.image_career=self.panel:getUIByName("Image_career")self.image_zhanli=self.panel:getUIByName("Image_zhanli")
+self.panel_zhanli=self.panel:getUIByName("Panel_zhanli")self.image_num_fc=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,0)
+self.panel_zhanli:addChild(self.image_num_fc)self.button_evaluate=self.panel:getUIByName("Button_evaluate")
+self.button_evaluate:setVisible(false)self.button_awake=self.panel:getUIByName("Button_awake")self.image_awakeRed=self.panel:getUIByName("Image_awakeRed")
+self.button_dress=self.panel:getUIByName("Button_dress")self.image_dressRed=self.panel:getUIByName("Image_dressRed")
+self.button_story_dress=self.panel:getUIByName("Button_storyDress")self.image_story_dress_red=self.panel:getUIByName("Image_storyDressRed")
+self.image_story_dress_red:setVisible(false)self.button_gold=self.panel:getUIByName("Button_gold")self.button_darkGold=self.panel:getUIByName("Button_darkGold")
+self.button_purpleGold=self.panel:getUIByName("Button_purpleGold")self.button_colorGold=self.panel:getUIByName("Button_colorGold")
+self.button_trayGold=self.panel:getUIByName("Button_trayGold")self.button_gildGold=self.panel:getUIByName("Button_gilding")
+self.button_ironGold=self.panel:getUIByName("Button_ironGold")self.button_group=self.panel:getUIByName("Button_group")
+self.button_zhankai=self.panel:getUIByName("Button_zhankai")self.button_groupRed=self.panel:getUIByName("Button_groupRed")
+self.image_zhankai=self.panel:getUIByName("Image_zhankai")self.image_goldRed=self.panel:getUIByName("Image_goldRed")
+self.image_darkGoldRed=self.panel:getUIByName("Image_darkGoldRed")self.image_purpleGoldRed=self.panel:getUIByName("Image_purpleGoldRed")
+self.image_colorGoldRed=self.panel:getUIByName("Image_colorGoldRed")self.image_trayGoldRed=self.panel:getUIByName("Image_trayGoldRed")
+self.image_gildGoldRed=self.panel:getUIByName("Image_gildingRed")self.image_ironGoldRed=self.panel:getUIByName("Image_ironGoldRed")
+self.button_herobreach=self.panel:getUIByName("Button_herobreach")self.image_breachRed=self.panel:getUIByName("Image_breachRed")
+self.button_pill=self.panel:getUIByName("Button_pill")self.image_pillRed=self.panel:getUIByName("Image_pillRed")
+self.button_jointSkill=self.panel:getUIByName("Button_jointskill")self.image_jointSkillRed=self.panel:getUIByName("Image_jointskillRed")
+if(self.bg_path)then self.image_bg:loadTexture(self.bg_path)end if(self.queue==nil)then self.button_left:setVisible(false)
+self.button_right:setVisible(false)end if(self.type==TYPE_DEFAULT)then end self:setStroke()self._effect_util=ArmSucessEffectUtil:new()
+self._effect_util:regPanel(self.panel)end
+function addResourceUI(self,page)if(self._resourcesUI==nil)then self._resourcesUI=self.ResourcesUI:new()
+self:addChild(self._resourcesUI)end self._resourcesUI:regInfo(self.resourcesUIMap[page])end
+function setStroke(self)g.util.addLabelStrokeHex(self.label_name,"000000")g.util.addLabelStrokeHex(self.label_level,"000000")
+g.util.addLabelStrokeHex(self.label_ziZhi,"000000")g.util.addLabelStrokeHex(self.panel:getUIByName("Label_level"),"000000")
+g.util.addLabelStrokeHex(self.panel:getUIByName("Label_ziZhi"),"000000")g.util.addLabelStrokeHex(self.label_star_gift_des,"000000")
+self.panel:getUIByName("Button_change"):enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)self.panel:getUIByName("Button_takeOff"):enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
+self.panel:getUIByName("Button_change"):setTitleOffsetPosition(ccp(15,0))self.panel:getUIByName("Button_takeOff"):setTitleOffsetPosition(ccp(15,0))
+end function regNote(self)regNotification(g.noteConst.FORMATION_PARTNER_ON_OK,self.close,self)
+regNotification(g.noteConst.FORMATION_HERO_ON_OK,self.onHeroOnOk,self)regNotification(g.noteConst.BAG_DATA_CHANGE,self.bagUpdate,self)
+regNotification(g.noteConst.FORMATION_BUDDY_ON_OK,self.close,self)regNotification(g.noteConst.HERO_LV_UP_OK,self.setFc,self)
+end function removeNote(self)removeNotification(g.noteConst.FORMATION_PARTNER_ON_OK,self)
+removeNotification(g.noteConst.FORMATION_HERO_ON_OK,self)removeNotification(g.noteConst.BAG_DATA_CHANGE,self)
+removeNotification(g.noteConst.FORMATION_BUDDY_ON_OK,self)removeNotification(g.noteConst.HERO_LV_UP_OK,self)
+end function onHeroOnOk(self)self.is_not_send_attr=true self:close()end
+function addHeroView(self)self:removeHeroView()if(self.heroInfo["record"]["lh_id"]and g.mainData.configData:getConfig("hero_show_lihui"))then
+self:addLihuiSprite()else self:addArmature()end self.button_hero:setVisible(false)end
+function addLihuiSprite(self)self.armature=LihuiSprite:new()self.armature:setId(self.heroInfo:getLihuiId())
+self.panel_hero:addChild(self.armature)self.armature:setPosition(ccp(165+12,12-60))self.armature:setScale(0.85)
+end function addArmature(self)local name=self.heroInfo:getMotionId()self:loadHeroRes(name)local is_dress=self.heroInfo:getIsDress()
+local body_effect_list=self.heroInfo["record"]["spine_effect"]local motion_effect=self.heroInfo:getMotionEffect()
+if self.heroInfo.isProtagonist then motion_effect=g.databaseManager.heroModelReader:getRowById(name)["motion_effect"]
+end if is_dress then body_effect_list=nil end local data={type=g.modelConst.MT_NPC,motion_id=name,npcData={},is_scale=self.heroInfo["record"]["is_scale"],body_effect=body_effect_list,motion_effect=motion_effect}
+self.armature=g.actionDisplayManager:creatActionSprite(data)self.armature:setPosition(ccp(165,12))self.armature:setScale(1.25)
+self.panel_hero:addNode(self.armature)end
+function onProgressOk(self)self.label_name:setText(self.heroInfo:getNameWitheEvolveLevel())end
+function onLevelUp(self,level_up,attrList)self.label_level:setText(self.heroInfo["level"])self:playLvUpEffect(level_up,attrList)
+self:addLvUpSound()end function addLvUpSound(self)AudioEngine.playEffectByID(g.soundConst.SOUND_HERO_LV_UP)
+end function playLvUpEffect(self,level_up,attrList)local fun=function()if self._effect_util then local cb=function()self.FormationTipUtil:showFcTip()end
+local tb1=nil if(self.heroInfo:isLvUpOpenProgress())then self._effect_util:setSpeedScale(0.5)local name_color=ccc3(g.qualityColourConst.getColourByQualityId(self.heroInfo:getQuality()))
+tb1={{["type"]=g.richTextConst.TYPE_ADV_TEXT,["text"]=string.format("[%s]",self.heroInfo:getNameWitheEvolveLevel()),
+["color"]=name_color,["fontSize"]=28,["isStroke"]=true},{["type"]=g.richTextConst.TYPE_ADV_TEXT,["text"]=lang("heroFormation_23"),
+["color"]=ccc3(0xec,0xd7,0xb7),["fontSize"]=28,["isStroke"]=true},{["type"]=g.richTextConst.TYPE_ADV_TEXT,["text"]=string.format("+%d",self.heroInfo["evolve_level"]+1),
+["color"]=ccc3(0x42,0xcd,0x46),["fontSize"]=28,["isStroke"]=true},}end self._effect_util:playSucessEffect("shengji",level_up,attrList,cb,nil,nil,tb1)
+if(self.armature.class_name~="LihuiSprite")then self.armature:setCallBack(function()self:onPlayVictoryFinish()end)
+self.armature:playArmature(g.fightConst.VICTORY_)end end end if(self.armature.class_name~="LihuiSprite")then
+UIEffectUtil:playArmatureOnce("wujiangshengji_shengji_up",nil,ccp(140,0),1,self.panel_hero)UIEffectUtil:playArmatureOnce("wujiangshengji_shengji_down",nil,ccp(140,30),1,self.panel_hero,-1,fun)
+else UIEffectUtil:playArmatureOnce("wjlihuisjTX_renwu",nil,ccp(170,90),1,self.panel_hero,1,fun)end end
+function onPlayVictoryFinish(self)self.armature:setCallBack(nil)self.armature:playArmature(g.fightConst.STAND_)
+end function playStarUpEffect(self,star_up_level,tip_data,call_back,mid_tab)if star_up_level and star_up_level>1 then
+self._effect_util:setSpeedScale(0.5)else self._effect_util:setSpeedScale(1)end self._effect_util:playSucessEffect("dianliang",star_up_level,tip_data,call_back,nil,nil,mid_tab)
+end function removeHeroView(self)if(self.armature)then if self.armature.class_name=="LihuiSprite"then
+self.armature:dispose()end if self.armature:getParent()then self.armature:removeFromParentAndCleanup(true)
+end self.armature=nil end end
+function onButtonHero(self)end
+function createEventTable(self)local t={}t["Button_back"]=function()local shouldGoMain=(self.guideToMainScene==true)
+g.guideManager:nextStep(self._guideDto);self:close()if shouldGoMain then g.moduleManager.open(g.sceneNameConst.mainScene)
+end end t["Button_change"]=function()self:onButtonChange()end t["Button_takeOff"]=function()self:onButtonTakeOff()end
+t["Button_left"]=function()self:onTouchLeft()end t["Button_right"]=function()self:onTouchRight()end t["Button_hero"]=function()self:onButtonHero()end
+t["Button_awake"]=function()self:onButtonAwake()end t["Button_dress"]=function()self:onButtonDress()end t["Button_storyDress"]=function()self:onButtonStoryDress()end
+t["Button_gold"]=function()self:onButtonGold()end t["Button_darkGold"]=function()self:onButtonDarkGold()end
+t["Button_purpleGold"]=function()self:onButtonPurpleGold()end t["Button_colorGold"]=function()self:onButtonColorGold()end
+t["Button_trayGold"]=function()self:onButtonTrayGold()end t["Button_gilding"]=function()self:onButtonGildGold()end
+t["Button_ironGold"]=function()self:onButtonIronGold()end t["Button_pill"]=function()self:onButtonPill()end
+t["Button_jointskill"]=function()self:onButtonJointSkill()end t["Button_herobreach"]=function()self:onButtonBreach()end
+t["Button_group"]=function()self:onButtonOpenGorup()end t["Button_zhankai"]=function()self:onButtonCloseGorup()end
+return t end function createTabSound(self)local tab={}tab["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK
+tab["Button_change"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_takeOff"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_left"]=72 tab["Button_right"]=72 tab["Button_awake"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_dress"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_storyDress"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_gold"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_darkGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_purpleGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_colorGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_trayGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_gilding"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_ironGold"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_pill"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_jointskill"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_group"]=g.soundConst.SOUND_TX_GENGDUO_BTN tab["Button_herobreach"]=2 return tab end
+function onButtonOpenGorup(self)self.image_zhankai:setVisible(true)self.button_group:setVisible(false)
+self.button_zhankai:setVisible(true)end
+function onButtonCloseGorup(self)self.image_zhankai:setVisible(false)self.button_group:setVisible(true)
+self.button_zhankai:setVisible(false)end
+function onButtonIronGold(self)g.moduleManager.open(g.panelNameConst.heroIronGoldPanel,{self.heroInfo})
+self:close()end function onButtonBreach(self)if(self.HeroProxy:ins():isCanEnterHeroUpgrade(self.heroInfo,true))then
+g.moduleManager.open(g.panelNameConst.heroUpgradePanel,self.heroInfo)end end
+function onButtonGold(self)g.moduleManager.open(g.panelNameConst.heroGoldPanel,self.heroInfo)self:close()
+end function onButtonDarkGold(self)g.moduleManager.open(g.panelNameConst.heroDarkGoldPanel,self.heroInfo)
+self:close()end function onButtonPurpleGold(self)g.moduleManager.open(g.panelNameConst.heroPurpleGoldPanel,self.heroInfo)
+self:close()end function onButtonColorGold(self)g.moduleManager.open(g.panelNameConst.heroColorGoldPanel,{self.heroInfo})
+self:close()end function onButtonTrayGold(self)g.moduleManager.open(g.panelNameConst.heroTrayGoldPanel,{self.heroInfo})
+self:close()end function onButtonGildGold(self)g.moduleManager.open(g.panelNameConst.heroGildGoldPanel,{self.heroInfo})
+self:close()end function onButtonPill(self)g.moduleManager.open(g.panelNameConst.heroPillPanel,self.heroInfo)
+self:close()end function onButtonJointSkill(self)self:removeHeroSound()g.moduleManager.open(g.sceneNameConst.jointSkillScene,self.heroInfo.htid,true)
+self:close()end function onButtonDress(self)self:removeHeroSound()g.moduleManager.open(g.panelNameConst.heroDressPanel,self.heroInfo)
+self:close()end function onButtonStoryDress(self)self:removeHeroSound()g.moduleManager.open(g.panelNameConst.heroStoryDressPanel,self.heroInfo)
+self:close()end function onButtonAwake(self)if(self.heroInfo["quality"]>=5)then g.moduleManager.open(g.panelNameConst.heroAwakePanel,self.heroInfo)
+self:close()end end function onButtonEvaluate(self)if(self.heroInfo and self.heroInfo["isProtagonist"]==false)then
+g.moduleManager.open(g.panelNameConst.heroEvaluate,self.heroInfo["htid"])end end
+function onTouchLeft(self)if(self.queue)then self.queue.currentItem=self.queue.currentItem["pre"]self:touchChangeHero()
+end end function onTouchRight(self)if(self.queue)then self.queue.currentItem=self.queue.currentItem["next"]
+self:touchChangeHero()end end
+function removeHeroSound(self)if(self.soundId)then AudioEngine.stopEffect(self.soundId)self.soundId=nil
+end end function playHeroSound(self)if(self.currentAdapterPage==PAGE_DENSITY)then return end local sound=self.heroInfo:getDefaultSound()
+if(sound)then self.soundId=AudioEngine.playEffectByID(sound)end end
+function touchChangeHero(self)self:setHid(self.queue.currentItem["value"])if(self.currentAdapterClass:checkHeroAvailable(self.heroInfo)==false)then
+self:showUIAdapter(PAGE_INFO)self:addResourceUI(PAGE_INFO)self:changeTabButtonsDefaultSelect(1)else self.uiAdapter:update(self.heroInfo)
+self:removeHeroSound()self:playHeroSound()if(self.currentAdapterPage==PAGE_DENSITY)then g.alertSuspend:showAlert(string.format(lang("heroFormation_24"),self.heroInfo:getName()))
+end end self:setTabBtnListVisible()end
+function onButtonChange(self)if(self.heroInfo.isProtagonist)then return end if(self.type==TYPE_PARTNER)then
+g.moduleManager.open(g.panelNameConst.formationHeroChoose,{2,self.partnerPos})elseif(self.type==TYPE_FORMATION and self.heroInfo["formationPos"])then
+g.moduleManager.open(g.panelNameConst.formationHeroChoose,{1,self.heroInfo["formationPos"]})self:close()
+elseif(self.type==TYPE_BUDDY)then g.moduleManager.open(g.panelNameConst.formationHeroChoose,{3,self.heroInfo["buddyPos"]})
+self:close()end end function onButtonTakeOff(self)if(self.heroInfo.isProtagonist)then return end if g.mainData.bagData:bagIsFullByBagType(BagConsts.BAG_GOD)==true then
+Logger.showInfo("bag full god")return end self:removeHeroSound()if(self.type==TYPE_PARTNER)then
+sendNotification(g.noteConst.FORMATION_PARTNER_ON,0)elseif(self.type==TYPE_FORMATION and self.heroInfo["formationPos"])then
+self.FormationProxy:ins():sendUnsetHeroFromPositionRequest(self.heroInfo)elseif(self.type==TYPE_BUDDY)then
+self.FormationProxy:ins():sendSetBuddyRequest(self.heroInfo["buddyPos"],0)end end
+function initTabButtons(self,index)local btn1=self.panel:getUIByName("Button_information")local btn2=self.panel:getUIByName("Button_levelUp")
+local btn3=self.panel:getUIByName("Button_jinJie")local btn4=self.panel:getUIByName("Button_jiangXing")
+local btn6=self.panel:getUIByName("Button_huoqutujing")local btn7=self.panel:getUIByName("Button_evaluate")
+local btn5=self.panel:getUIByName("Button_xilian")self.tabButtons=TabButtonList:new()self.tabButtons:setButtonTitleColorAndStroke(ccc3(0xbf,0xa2,0x75),ccc3(0x26,0x17,0x17),ccc3(0xff,0xff,0xff),ccc3(0x5c,0x33,0x20))
+local soundMap={}soundMap[btn1]=5 soundMap[btn2]=5 soundMap[btn3]=5 soundMap[btn4]=5 soundMap[btn5]=5
+soundMap[btn7]=2 soundMap[btn6]=5 self.tabButtons:setTouchBeginSoundMap(soundMap)local btnList={btn1,btn2,btn3,btn4,btn5,btn6}
+self.btnList=btnList for _,btn in ipairs(btnList)do end local btnMap={}btnMap[btn1]=function()self:_tabBtnsHandler(1)end
+btnMap[btn2]=function()g.guideManager:nextStep(self._guideDto);self:_tabBtnsHandler(2)end btnMap[btn3]=function()g.guideManager:nextStep(self._guideDto);self:_tabBtnsHandler(3)end
+btnMap[btn4]=function()self:_tabBtnsHandler(4)end btnMap[btn5]=function()self:_tabBtnsHandler(5)end
+btnMap[btn6]=function()self:_tabBtnsHandler(6)end btnMap[btn7]=function()self:_tabBtnsHandler(7)end self.tabButtons:setButtons(btnMap)
+self.tabButtons:setDefaultSelect(btnList[index])self.tabButtons:setBtnList(btnList)self:setTabBtnListVisible()
+end function changeTabButtonsDefaultSelect(self,index)self.tabButtons:setDefaultSelect(self.btnList[index])
+end function _tabBtnsHandler(self,page)self:showUIAdapter(page)self:addResourceUI(page)self:updateSomeButtons()
+self:updateButtonBreach()self:updateButtonJointSkill()self:updateButtonGroup()end
+function showUIAdapter(self,page)local class=self.adapterMap[page]if(self.uiAdapter)then self.uiAdapter.panel:setVisible(false)
+end self.currentAdapterClass=class self.currentAdapterPage=page self.uiAdapter=self:getUIAdapter(page)
+self._heroProgress_guide=false if page==PAGE_LEVELUP then self.uiAdapter:regGuide()elseif page==PAGE_PROGRESS then
+self._heroProgress_guide=true self.uiAdapter:regGuide()end end
+function getUIAdapter(self,page)local uiAdapter=self.adapterInsMap[page]if(uiAdapter==nil)then local class=self.adapterMap[page]
+uiAdapter=class:new()self.adapterInsMap[page]=uiAdapter self.panel:addChild(uiAdapter.panel)uiAdapter:setHeroInfo(self.heroInfo)
+uiAdapter.heroDetailPanel=self else uiAdapter:update(self.heroInfo)end uiAdapter.panel:setVisible(true)
+return uiAdapter end function clear(self)self._heroProgress_guide=nil g.guideManager:unregister(self)
+sendNotification(g.noteConst.HERO_DETAIL_CLOSE)g.mainData.herosData.dataChangeFlag=true self:removeRes()
+self:clearHeroRes()if(self._resourcesUI)then self._resourcesUI:dispose()self._resourcesUI=nil end self:removeNote()
+self:removeHeroView()self.currentAdapterClass=nil self.uiAdapter=nil for page,uiAdapter in pairs(self.adapterInsMap)do
+uiAdapter:dispose()end self.adapterInsMap=nil if self._effect_util then self._effect_util:dispose()self._effect_util=nil
+end if(self.is_not_send_attr)then return end local fc,attrMap_total=g.mainData.heroFormationData:getFc()
+local attr=self.AttrCalculateUtil:getAttrMapDis(self.attrMap_total,attrMap_total,{1,9,4,5})
+sendNotification(g.noteConst.NOTE_FC_AND_ATTR_ADD,{fc,self.fc,attr})end
+function getName(self)return g.panelNameConst.formationHeroDetail end
+function showFinished(self)g.guideManager:register(self)if self._heroProgress_guide then if(self.uiAdapter.regGuide)then
+self.uiAdapter:regGuide()end end end
+function getGuideName(self)return"HeroDetailPanel"end
+function guideProcess(self,guideDto)self._guideDto=guideDto if guideDto.subFlag==2 then if self._guideNeedSubFlag~=guideDto.subFlag then
+self._guideDto=nil return end local btn=self.uiAdapter:getGuideBtn()local _x,_y=btn:getPosition()local _size=btn:getSize()
+local pos=btn:getParent():convertToWorldSpace(ccp(_x+_size.width/2,_y+_size.height/2))pos=g.util:adapterPosition(pos,false)
+if guideDto.isLock then local function touchCb()self:nextGuideStep()end g.guideUIManager:lockScreen(ccp(0,0),0,0,touchCb)
+if guideDto.isBlackBg then g.guideUIManager:setBlack(pos,_size.width/2,_size.height/2)end end g.guideUIManager:showGuideFrame(pos,_size.width/2,_size.height/2,true,true)
+self:addGuideTimer()else local btn=nil if guideDto.subFlag==1 then btn=self.button_back elseif guideDto.subFlag==11 then
+self.guideToMainScene=true btn=self.button_back elseif guideDto.subFlag==3 then if self.heroInfo["level"]>1 then
+g.guideManager:jump(self._guideDto)return end btn=self._levelupBtn elseif guideDto.subFlag==4 then btn=self._progressBtn
+else self._guideDto=nil return end local _x,_y=btn:getPosition()local _size=btn:getSize()local pos=nil if guideDto.subFlag==1 or guideDto.subFlag==11 then
+pos=btn:getParent():convertToWorldSpace(ccp(_x+_size.width/2,_y-_size.height/2))else pos=btn:getParent():convertToWorldSpace(ccp(_x,_y))
+end pos=g.util:adapterPosition(pos,false)if guideDto.isLock then g.guideUIManager:lockScreen(pos,_size.width/2,_size.height/2)
+if guideDto.isBlackBg then g.guideUIManager:setBlack(pos,_size.width/2,_size.height/2)end end g.guideUIManager:showGuideFrame(pos,_size.width/2,_size.height/2)
+end end function nextGuideStep(self)self:stopAction(self._guideAction)g.guideManager:nextStep(self._guideDto)
+end function addGuideTimer(self)local time=3 local function delayTimeCb()self:nextGuideStep()end local guideAction=CCSequence:createWithTwoActions(
+CCDelayTime:create(time),CCCallFunc:create(delayTimeCb))self._guideAction=self:runAction(guideAction)end
+function guideClear(self)self._guideDto=nil end
+end end,true)
 _R("game/modules/heroFormation/HeroEvaluateInputPanel",function(...) module(...,_SU"BasePanel",_PS)
 HeroProxy=_RM"hero.HeroProxy"
 EditBox=_RU"EditBox"
@@ -6805,42 +4665,25 @@ a._lb_tips:setText(b)
 end
 _B(_M,"createEventTable",5222,"onImageBgChoose",3440,"onButtonUse",801,"createTabSound",533)
 function getName(a)return g.panelNameConst.heroWashAutoAlertPanel end end)
-_R("game/modules/heroFormation/component/HeroWashAutoResultPanel",function(...) module(...,_SU"BasePanel",_PS)
-_B(_M,"ctor",3267)
-function initLayout(a)
-a.panel=g.baseJsonUI:new("UI_heroDetail_autowash_result")
-a:addWidget(a.panel)
-a.panel:getUIByName("Label_desc4"):setText(string.format(lang("translate_1025"),a.ret["washNum"]))
-a.panel:getUIByName("Label_name"):setText(string.format(lang("translate_1025"),a.ret["washNum"]))
-local b=g.databaseManager.heroWashReader:getRowById(a.ret["lastWashId"])
-a.panel:getUIByName("Label_star"):setText(b["star"])
-a.panel:getUIByName("Label_name"):setText(string.format("%s+%s",b["name"],a:getAttrValue(b)))
-local c=ccc3(g.qualityColourConst.getColourByQualityId(b["quality"]))
-a.panel:getUIByName("Label_star"):setColor(c)
-a.panel:getUIByName("Label_name"):setColor(c)
-for d=1,2 do
-a["panel_cost"..d]=a.panel:getUIByName("Panel_cost"..d)
-a["label_cost"..d]=a.panel:getUIByName("Label_cost"..d)
-a["Image_cost"..d]=a.panel:getUIByName("Image_cost"..d)
-end
-a.panel_cost1:setVisible(false)
-a.panel_cost2:setVisible(false)
-for e,f in pairs(a.ret["cost"])do
-a["panel_cost"..e]:setVisible(true)
-local h,i,j=f[1],f[2],f[3]
-if(h==4)then
-local k=g.databaseManager.smallIconReader:getRowById(i)
-local l=string.format("%s%s.png",g.resPathConst.GameImage,k.path)
-a["Image_cost"..e]:loadTexture(l)
-a["label_cost"..e]:setText(j)
-else
-a["Image_cost"..e]:loadTexture(g.priceIconFactory:getPriceIconPath(h))
-a["label_cost"..e]:setText(j)
-end
-end
-end
-_B(_M,"getAttrValue",6315)
-function getName(a)return g.panelNameConst.heroWashAutoResultPanel end end)
+_R("game/modules/heroFormation/component/HeroWashAutoResultPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)
+function ctor(self,options,args)super.ctor(self)self.ret=args self:initLayout()self:setOutSideClose(true)
+end function initLayout(self)self.panel=g.baseJsonUI:new("UI_heroDetail_autowash_result")self:addWidget(self.panel)
+self.panel:getUIByName("Label_desc4"):setText(string.format(lang("translate_1025"),self.ret["washNum"]))
+self.panel:getUIByName("Label_name"):setText(string.format(lang("translate_1025"),self.ret["washNum"]))
+local record=g.databaseManager.heroWashReader:getRowById(self.ret["lastWashId"])self.panel:getUIByName("Label_star"):setText(record["star"])
+self.panel:getUIByName("Label_name"):setText(string.format("%s+%s",record["name"],self:getAttrValue(record)))
+local color=ccc3(g.qualityColourConst.getColourByQualityId(record["quality"]))self.panel:getUIByName("Label_star"):setColor(color)
+self.panel:getUIByName("Label_name"):setColor(color)for i=1,2 do self["panel_cost"..i]=self.panel:getUIByName("Panel_cost"..i)
+self["label_cost"..i]=self.panel:getUIByName("Label_cost"..i)self["Image_cost"..i]=self.panel:getUIByName("Image_cost"..i)
+end self.panel_cost1:setVisible(false)self.panel_cost2:setVisible(false)for index,info in pairs(self.ret["cost"])do
+self["panel_cost"..index]:setVisible(true)local type,id,num=info[1],info[2],info[3]if(type==4)then local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(id)
+if type(path)=="string"and path~=""then self["Image_cost"..index]:loadTexture(path)end self["label_cost"..index]:setText(num)
+else self["Image_cost"..index]:loadTexture(g.priceIconFactory:getPriceIconPath(type))self["label_cost"..index]:setText(num)
+end end end function getAttrValue(self,washData)if#washData["attr"]>0 then return g.databaseManager.affixReader:getShowValue(washData["attr"][1][1],washData["attr"][1][2])
+end if#washData["per_attr"]>0 then return string.format("%s%%",washData["per_attr"][1][2]/100)end end
+function getName(self)return g.panelNameConst.heroWashAutoResultPanel end
+end end,true)
 _R("game/modules/heroFormation/component/HeroWashLuckyRewardTipsPanel",function(...) module(...,_SU"BasePanel",_PS)
 function ctor(a,b,c)
 super.ctor(a,b)
@@ -7008,15 +4851,156 @@ end
 end
 end
 _B(_M,"createInstance",239) end)
-_R("game/modules/heroFormation/component/HeroWashUIAdapter",function(...) module(...,seeall"lib.Class",_PS)HeroProxy=_RM"hero.HeroProxy"HeroWashNowAttrItem=_RM"heroFormation.component.HeroWashNowAttrItem"HeroWashAttrItem=_RM"heroFormation.component.HeroWashAttrItem"TabButtonList=require"ui.TabButtonList"select_attr_index=nil is_ban_button=nil select_oneKeyIndex_map=nil oneKeyIndex_quality_map={{3,4},{4,5},{5,6},{6,7}}oneKeyIndex_des_map={{lang"translate_1022",lang"translate_1023"},{lang"translate_1023",lang"ui_2098"},{lang"ui_2098",lang"translate_2812"},{lang"translate_2812",lang"translate_2813"}}_select_cost_type=nil COST_ITEM=1 COST_GOLD=2
-_B(_M,"ctor",4977,"dispose",1688,"initLayout",8321,"_initButtons",7356,"initOneKeyIndex",5693,"updateOneKeyIndex",6910,"regNote",3456,"removeNote",2379,"onBagChange",190,"onWashTransferOk",4237,"initAttrItem",6700,"onSelectAttrItem",6248,"selectAttrItem",6607,"onButtonSelectWashCost",6032,"createEventTable",7885,"onAutoWashBg",5124,"createTabSound",533,"onButtonAttrShow",1153,"onButtonLock",5166,"onButtonHeroChange",4073,"onButtonReplace",6014,"onButtonCancel",6305,"onButtonWash",7891,"onBox",7251,"onGetBox",2516)
-function checkLastWashId(a,b,c)local d=a.heroInfo:getLastWashId(a.select_attr_index)if d then local e=g.databaseManager.heroWashReader:getRowById(d)local f if b==1 then f=a.proxy.heroWashConfig.wash_mind_level else f=a.proxy.heroWashConfig["wash_mind_level"..b]end if e.star>=f then local h={cancelCb=nil,sureCb=c,tip1=string.format(lang"zyl_11",e.star),tip2=nil,spendNum=0,title=lang"zyl_12",cancelBtnText=lang"zyl_13",sureBtnText=lang"zyl_14"}g.moduleManager.open(g.panelNameConst.spendGoldPanel,h)else c()end else c()end end
-_B(_M,"onWashSaveFinish",825,"onWashFinish",5194)
-function updateUseRes(a)local b local c local d if a.select_attr_index==1 then b=a.proxy.heroWashConfig.wash_use[1]c=a.proxy.heroWashConfig.use_item[1]d=a.proxy.heroWashConfig.use_gold[1]else b=a.proxy.heroWashConfig["wash_use".. 2][1]c=a.proxy.heroWashConfig["use_item"..a.select_attr_index][1]d=a.proxy.heroWashConfig["use_gold"..a.select_attr_index][1]end local e=g.mainData.bagData:getNumByTempId(c[2])local f=g.databaseManager.smallIconReader:getRowById(c[2])local h=string.format("%s%s.png",g.resPathConst.GameImage,f.path)if e>=c[3]or a.select_attr_index>2 then a.image_cost:loadTexture(h)a.label_cost:setText(c[3])a._first_cost_type="item"else a.image_cost:loadTexture(g.priceIconFactory:getPriceIconPath(b[1]))a.label_cost:setText(b[3])a._first_cost_type="money"end a.img_cost2:loadTexture(g.priceIconFactory:getPriceIconPath(d[1]))a.label_cost2:setText(d[3])if a._select_cost_type==COST_ITEM then a.useType=a._first_cost_type else a.useType="money"end end
-_B(_M,"updateAttrItem",6943)
-function updateBox(a)if not a.isProWash then return end local b=a.select_attr_index local c=a.proxy.heroWashConfig["lucky_reward_limit"..b]local d=g.mainData.heroWashData:getHeroWashLuckyNum(b)local e=g.mainData.heroWashData:getHeroWashBoxStatus(b)for f=1,2 do a["box"..f]:setTouchEnabled(not e[f])a["lb_box"..f]:setText(c[f])if d<c[f]then a["box"..f]:setBright(true)a["boxEffect"..f]:setVisible(false)else a["box"..f]:setBright(false)if e[f]then a["box"..f]:loadTextureDisabled(string.format("%spublic_box_%s_open.png",g.resPathConst.PublicSourceBox,f+2))a["boxEffect"..f]:setVisible(false)else a["box"..f]:loadTextureDisabled(string.format("%spublic_box_%s_full.png",g.resPathConst.PublicSourceBox,f+2))a["boxEffect"..f]:setVisible(true)end end end a.label_lucky:setText(d)local h=d/c[2]a.bar:setPercent(h*100)local i=g.mainData.heroWashData:getHeroWashWashTime(b)local j=tonumber(g.mainData.userdata.vip or 0)local k=g.databaseManager.vipReader:getHeroHighWashGoldTimes(j)a.label_goldTip:setText(string.format(lang"translate_2814",k[b-2]-i))end
-_B(_M,"updateLastWashAttr",6602,"updateLockButton",5852,"update",705,"setHeroInfo",7447,"checkHeroAvailable",1352,"onBtnNormal",5950,"onBtnPro",5951,"weighProWash",1523)
-if not _patchedRecheck4LoadRes_scripts_game_modules_heroFormation_component_HeroWashUIAdapter_lua_V1 then _patchedRecheck4LoadRes_scripts_game_modules_heroFormation_component_HeroWashUIAdapter_lua_V1=true function loadRes(a)g.assetManager:loadRes"common/zhuangbeixilianTX"g.assetManager:loadRes"common/zhuangbeixilianTX_tihuan"end function removeRes(a)g.assetManager:removeRes"common/zhuangbeixilianTX"g.assetManager:removeRes"common/zhuangbeixilianTX_tihuan"end end end)
+_R("game/modules/heroFormation/component/HeroWashUIAdapter",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)HeroProxy=require("game.modules.hero.HeroProxy")
+HeroWashNowAttrItem=require("game.modules.heroFormation.component.HeroWashNowAttrItem")HeroWashAttrItem=require("game.modules.heroFormation.component.HeroWashAttrItem")
+TabButtonList=require("ui.TabButtonList")select_attr_index=nil is_ban_button=nil select_oneKeyIndex_map=nil
+oneKeyIndex_quality_map={{3,4},{4,5},{5,6},{6,7}}oneKeyIndex_des_map={{lang("translate_1022"),lang("translate_1023")},{lang("translate_1023"),lang("ui_2098")},{lang("ui_2098"),lang("translate_2812")},{lang("translate_2812"),lang("translate_2813")}}
+_select_cost_type=nil COST_ITEM=1 COST_GOLD=2
+function ctor(self)self.proxy=HeroProxy:ins()self.select_oneKeyIndex_map={}g.assetManager:loadRes("common/baoxiangTX_A_1")
+self:initLayout()self:loadRes()self:regNote()self.is_ban_button=nil self.select_attr_index=nil self._select_cost_type=nil
+end function dispose(self)self:removeRes()self:removeNote()g.assetManager:removeRes("common/baoxiangTX_A_1")
+super.dispose(self)end function initLayout(self)self.panel=g.baseJsonUI:new("UI_heroDetail_herowash")self.panel:addEvent(self:createEventTable())
+self.panel:addTouchBeginSoundMap(self:createTabSound())self.label_cost=self.panel:getUIByName("Label_cost1")
+self.image_cost=self.panel:getUIByName("Image_cost1")self.image_attr1=self.panel:getUIByName("Image_attr1_name")
+self.image_attr2=self.panel:getUIByName("Image_attr2_name")self.panel_attr1=self.panel:getUIByName("Panel_attr1")
+self.panel_attr2=self.panel:getUIByName("Panel_attr2")self.panel_attr3=self.panel:getUIByName("Panel_attr3")
+self.label_explain=self.panel:getUIByName("Label_explain")self.button_cancel=self.panel:getUIByName("Button_cancel")
+self.button_wash=self.panel:getUIByName("Button_wash")self.button_replace=self.panel:getUIByName("Button_replace")
+self.image_bg_attrwash=self.panel:getUIByName("Image_bg_attrwash")self.button_lock=self.panel:getUIByName("Button_lock")
+self.label_desc1=self.panel:getUIByName("Label_desc1")self.img_cost2=self.panel:getUIByName("Image_cost2")
+self.label_cost2=self.panel:getUIByName("Label_cost2")self.btnWashNormal=self.panel:getUIByName("Button_hero_wash1")
+self.btnWashPro=self.panel:getUIByName("Button_hero_wash2")self.proWashItems=self.panel:getUIByName("Image_luckyReward_bg")
+self.label_goldTip=self.panel:getUIByName("Label_useGold_tips")self.img_cost_on1=self.panel:getUIByName("Image_attr_dian1")
+self.img_cost_on2=self.panel:getUIByName("Image_attr_dian2")self.box1=self.panel:getUIByName("Button_luckyReward1")
+self.box2=self.panel:getUIByName("Button_luckyReward2")self.lb_box1=self.panel:getUIByName("Label_luckyReward1")
+self.lb_box2=self.panel:getUIByName("Label_luckyReward2")self.bar=self.panel:getUIByName("ProgressBar_luckyValue")
+self.label_lucky=self.panel:getUIByName("Label_luckyValue_num")self.img_cost_on1:setVisible(true)self.img_cost_on2:setVisible(false)
+self._select_cost_type=COST_ITEM self.boxEffect1=g.uiEffectUtil:playArmature("baoxiangTX_A_1",nil,ccp(0,5),1,self.box1,-1,nil,nil,0.8)
+self.boxEffect2=g.uiEffectUtil:playArmature("baoxiangTX_A_1",nil,ccp(0,5),1,self.box2,-1,nil,nil,0.8)self.boxEffect2:getAnimation():play("baoxiangTX_A_1",-1,-1,1)
+self:_initButtons()self:initAttrItem()self:initOneKeyIndex()end
+function _initButtons(self)self.tabButtons=TabButtonList:new()self.tabButtons:setButtonTitleColorAndStroke(ccc3(0xbf,0xa2,0x75),ccc3(0x26,0x17,0x17),ccc3(0xff,0xff,0xff),ccc3(0x5c,0x33,0x20))
+local soundMap={[self.btnWashNormal]=5,[self.btnWashPro]=5}self.tabButtons:setTouchBeginSoundMap(soundMap)
+local btnMap={}btnMap[self.btnWashNormal]=function()self:onBtnNormal()end btnMap[self.btnWashPro]=function()self:onBtnPro()end
+self.tabButtons:setButtons(btnMap)end
+function initOneKeyIndex(self)for i=1,2 do self["image_autowash_bg"..i]=self.panel:getUIByName("Image_autowash_bg"..i)
+self["image_autowash_on"..i]=self.panel:getUIByName("Image_autowash_on"..i)self["label_autowash_des"..i]=self.panel:getUIByName("Label_autowash_des"..i)
+end end function updateOneKeyIndex(self)local select_oneKeyIndex=self.select_oneKeyIndex_map[self.select_attr_index]
+for i=1,2 do self["image_autowash_on"..i]:setVisible(false)self["label_autowash_des"..i]:setText(oneKeyIndex_des_map[self.select_attr_index][i])
+local color=ccc3(g.qualityColourConst.getColourByQualityId(oneKeyIndex_quality_map[self.select_attr_index][i]))
+self["label_autowash_des"..i]:setColor(color)end if(select_oneKeyIndex)then self["image_autowash_on"..select_oneKeyIndex]:setVisible(true)
+end end function regNote(self)regNotification(g.noteConst.BAG_DATA_CHANGE,self.onBagChange,self)
+regNotification(g.noteConst.HERO_WASH_TRANSFER_OK,self.onWashTransferOk,self)end
+function removeNote(self)removeNotification(g.noteConst.BAG_DATA_CHANGE,self)removeNotification(g.noteConst.HERO_WASH_TRANSFER_OK,self)
+end function onBagChange(self)self:updateUseRes()end
+function onWashTransferOk(self)self.attr_item1:setData(self.heroInfo,self.isProWash and 3 or 1)self.attr_item2:setData(self.heroInfo,self.isProWash and 4 or 2)
+end function loadRes(self)g.assetManager:loadRes("common/zhuangbeixilianTX")g.assetManager:loadRes("common/zhuangbeixilianTX_tihuan")
+end function removeRes(self)g.assetManager:removeRes("common/zhuangbeixilianTX")g.assetManager:removeRes("common/zhuangbeixilianTX_tihuan")
+end function initAttrItem(self)self.attr_item1=HeroWashNowAttrItem:new()self.attr_item2=HeroWashNowAttrItem:new()
+self.panel_attr1:addChild(self.attr_item1)self.panel_attr2:addChild(self.attr_item2)self.attr_item1 .callback=function()
+self:onSelectAttrItem(1)end self.attr_item2 .callback=function()self:onSelectAttrItem(2)end self.attr_item_wash=HeroWashAttrItem:new()
+self.panel_attr3:addChild(self.attr_item_wash)end
+function onSelectAttrItem(self,index)index=self:weighProWash(index)if(self.heroInfo:isWashAttrOpen(index)==false)then
+return end local last_wash_id=self.heroInfo:getLastWashId(self.select_attr_index)local isInOnePage=self.select_attr_index>2==self.isProWash
+if(last_wash_id and isInOnePage)then g.alertSuspend:showAlert(lang("translate_860"))return end self:selectAttrItem(index)
+end function selectAttrItem(self,index)local t={self.attr_item1,self.attr_item2}for i,item in ipairs(t)do
+item:setSelect(i==index or i==index-2)end self.select_attr_index=index self.label_desc1:setText(string.format(lang("translate_861"),self.proxy.heroWashConfig["wash_max_star"][index]))
+self:updateOneKeyIndex()self:updateUseRes()self:updateBox()end
+function onButtonSelectWashCost(self,index)local img_array={self.img_cost_on1,self.img_cost_on2}for _,img in pairs(img_array)do
+img:setVisible(false)end self._select_cost_type=index img_array[index]:setVisible(true)if self._select_cost_type==COST_ITEM then
+self.useType=self._first_cost_type else self.useType="money"end end
+function createEventTable(self)local t={}t["Button_wash"]=function()self:onButtonWash()end t["Button_cancel"]=function()self:onButtonCancel()end
+t["Button_replace"]=function()self:onButtonReplace()end t["Button_herochange"]=function()self:onButtonHeroChange()end
+t["Button_lock"]=function()self:onButtonLock()end t["Button_attrshow"]=function()self:onButtonAttrShow()end
+t["Image_autowash_bg1"]=function()self:onAutoWashBg(1)end t["Image_autowash_bg2"]=function()self:onAutoWashBg(2)end
+t["Panel_choose1"]=function()self:onButtonSelectWashCost(1)end t["Panel_choose2"]=function()self:onButtonSelectWashCost(2)end
+t["Button_luckyReward1"]=function()self:onBox(1)end t["Button_luckyReward2"]=function()self:onBox(2)end t["Button_introduction"]=function()g.moduleManager.open(g.panelNameConst.introductionPanel,80)end
+return t end function onAutoWashBg(self,index)local index_old=self.select_oneKeyIndex_map[self.select_attr_index]
+if(index_old and index_old==index)then self.select_oneKeyIndex_map[self.select_attr_index]=nil else self.select_oneKeyIndex_map[self.select_attr_index]=index
+end self:updateOneKeyIndex()end
+function createTabSound(self)local tab={}return tab end
+function onButtonAttrShow(self)g.moduleManager.open(g.panelNameConst.heroWashNotePanel)end
+function onButtonLock(self)local callback=function()self:updateLockButton()end if not self.heroInfo:getIsLock()then
+self.proxy:sendLock(self.heroInfo,callback)else self.proxy:sendUnLock(self.heroInfo,callback)end end
+function onButtonHeroChange(self)if(self.proxy:isCanTransferWash(self.heroInfo,true)==false)then return
+end g.moduleManager.open(g.panelNameConst.heroAttrTranslatePanel,self.heroInfo)end
+function onButtonReplace(self)local last_wash_id=nil local index=nil for i=1,2 do last_wash_id=self.heroInfo:getLastWashId(self:weighProWash(i))
+if(last_wash_id)then index=self:weighProWash(i)break end end if(last_wash_id)then self.proxy:sendWashSave(self.heroInfo,index,function()self:onWashSaveFinish()end)
+end end function onButtonCancel(self)if(self.is_ban_button)then return end local last_wash_id=nil local index=nil
+for i=1,2 do last_wash_id=self.heroInfo:getLastWashId(self:weighProWash(i))if(last_wash_id)then index=self:weighProWash(i)
+break end end if(last_wash_id)then self.proxy:sendWashCancel(self.heroInfo,index,function()self:onWashFinish()end)
+end end function onButtonWash(self)if(self.is_ban_button)then return end local can_wash=true if can_wash then
+local callback=nil local select_oneKeyIndex=self.select_oneKeyIndex_map[self.select_attr_index]if(select_oneKeyIndex)then
+local quality=self.oneKeyIndex_quality_map[self.select_attr_index][select_oneKeyIndex]callback=function()
+local fun=function()self.proxy:sendOneKeyWash(self.heroInfo,self.select_attr_index,quality,self._select_cost_type,
+function(ret)self:onWashFinish()g.moduleManager.open(g.panelNameConst.heroWashAutoResultPanel,ret)end)end
+if(self.proxy.is_close_heroWashAutoAlert)then fun()else local data={}data["callback"]=fun data["cost_type"]=self._select_cost_type
+g.moduleManager.open(g.panelNameConst.heroWashAutoAlertPanel,data)end end else callback=function()self.proxy:sendDoWash(self.heroInfo,self.select_attr_index,self._select_cost_type,function()self:onWashFinish()end)
+end end self:checkLastWashId(self.select_attr_index,callback)end end
+function onBox(self,boxId)local index=self.select_attr_index local need=self.proxy.heroWashConfig["lucky_reward_limit"..index]
+local star=self.proxy.heroWashConfig["lucky_reward_threshold_value"..index]local flag=self.proxy:isLuckyEnough(self.select_attr_index,boxId)
+g.moduleManager.open(g.panelNameConst.heroWashLuckyRewardTipsPanel,{available=flag,lucky=need[boxId],star=star[boxId],cb=function()
+self.proxy:heroWashGetBox(self.heroInfo,self.select_attr_index,boxId,function()self:onGetBox()end)end})
+end function onGetBox(self)self.is_ban_button=true self:updateAttrItem()g.uiEffectUtil:playArmature("zhuangbeixilianTX","zhuangbeixilianTX",ccp(0,0),1,self.image_bg_attrwash)
+AudioEngine.playEffectByID(496)self.is_ban_button=nil end
+function checkLastWashId(self,index,callback)local lastWashId=self.heroInfo:getLastWashId(self.select_attr_index)
+if lastWashId then local record=g.databaseManager.heroWashReader:getRowById(lastWashId)local wash_mind_level=nil
+if(index==1)then wash_mind_level=self.proxy.heroWashConfig["wash_mind_level"]else wash_mind_level=self.proxy.heroWashConfig["wash_mind_level"..index]
+end if record["star"]>=wash_mind_level then local data={cancelCb=nil,sureCb=callback,tip1=string.format(lang("zyl_11"),record["star"]),
+tip2=nil,spendNum=0,title=lang("zyl_12"),cancelBtnText=lang("zyl_13"),sureBtnText=lang("zyl_14")}g.moduleManager.open(g.panelNameConst.spendGoldPanel,data)
+else callback()end else callback()end end
+function onWashSaveFinish(self)self.is_ban_button=true local finish_callback=function()self:updateAttrItem()
+self.is_ban_button=nil end g.uiEffectUtil:playArmature("zhuangbeixilianTX_tihuan",nil,ccp(0,0),1,self.image_bg_attrwash,nil,finish_callback)
+g.uiEffectUtil:delayDoCallback(self.panel,1,function()AudioEngine.playEffectByID(497)end)g.uiEffectUtil:delayDoCallback(self.panel,40,function()AudioEngine.playEffectByID(498)end)
+g.uiEffectUtil:delayDoCallback(self.panel,70,function()AudioEngine.playEffectByID(499)end)end
+function onWashFinish(self)self.is_ban_button=true if(g.openTest==false)then g.alertSuspend:showAlert(string.format(lang("shen_63"),self.heroInfo:getWashCount(self.select_attr_index)))
+end self:updateAttrItem()g.uiEffectUtil:playArmature("zhuangbeixilianTX","zhuangbeixilianTX",ccp(0,0),1,self.image_bg_attrwash)
+AudioEngine.playEffectByID(496)self.is_ban_button=nil end
+function updateUseRes(self)local wash_use=nil local use_item=nil local use_gold=nil if(self.select_attr_index==1)then
+wash_use=self.proxy.heroWashConfig["wash_use"][1]use_item=self.proxy.heroWashConfig["use_item"][1]
+use_gold=self.proxy.heroWashConfig["use_gold"][1]else wash_use=self.proxy.heroWashConfig["wash_use".. 2][1]
+use_item=self.proxy.heroWashConfig["use_item"..self.select_attr_index][1]use_gold=self.proxy.heroWashConfig["use_gold"..self.select_attr_index][1]
+end local has_num=g.mainData.bagData:getNumByTempId(use_item[2])local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(use_item[2])
+if has_num>=use_item[3]or self.select_attr_index>2 then if type(path)=="string"and path~=""then self.image_cost:loadTexture(path)
+end self.label_cost:setText(use_item[3])self._first_cost_type="item"else self.image_cost:loadTexture(g.priceIconFactory:getPriceIconPath(wash_use[1]))
+self.label_cost:setText(wash_use[3])self._first_cost_type="money"end self.img_cost2:loadTexture(g.priceIconFactory:getPriceIconPath(use_gold[1]))
+self.label_cost2:setText(use_gold[3])if self._select_cost_type==COST_ITEM then self.useType=self._first_cost_type
+else self.useType="money"end end
+function updateAttrItem(self)local last_wash_id=nil local index=nil for i=1,2 do last_wash_id=self.heroInfo:getLastWashId(self:weighProWash(i))
+if(last_wash_id)then index=self:weighProWash(i)break end end index=index or self.select_attr_index self:selectAttrItem(index)
+self.attr_item1:setData(self.heroInfo,self:weighProWash(1))self.attr_item2:setData(self.heroInfo,self:weighProWash(2))
+self:updateLastWashAttr(last_wash_id)self:updateBox()end
+function updateBox(self)if not self.isProWash then return end local index=self.select_attr_index local need=self.proxy.heroWashConfig["lucky_reward_limit"..index]
+local current=g.mainData.heroWashData:getHeroWashLuckyNum(index)local boxStatus=g.mainData.heroWashData:getHeroWashBoxStatus(index)
+for i=1,2 do self["box"..i]:setTouchEnabled(not boxStatus[i])self["lb_box"..i]:setText(need[i])if current<need[i]then
+self["box"..i]:setBright(true)self["boxEffect"..i]:setVisible(false)else self["box"..i]:setBright(false)
+if boxStatus[i]then self["box"..i]:loadTextureDisabled(string.format("%spublic_box_%s_open.png",g.resPathConst.PublicSourceBox,i+2))
+self["boxEffect"..i]:setVisible(false)else self["box"..i]:loadTextureDisabled(string.format("%spublic_box_%s_full.png",g.resPathConst.PublicSourceBox,i+2))
+self["boxEffect"..i]:setVisible(true)end end end self.label_lucky:setText(current)local progress=current/need[2]
+self.bar:setPercent(progress*100)local time=g.mainData.heroWashData:getHeroWashWashTime(index)local currentVipLevel=tonumber(g.mainData.userdata.vip or 0)
+local limit=g.databaseManager.vipReader:getHeroHighWashGoldTimes(currentVipLevel)self.label_goldTip:setText(string.format(lang("translate_2814"),limit[index-2]-time))
+end function updateLastWashAttr(self,last_wash_id)if(last_wash_id)then self.attr_item_wash:setVisible(true)
+self.attr_item_wash:setWashId(last_wash_id)self.label_explain:setVisible(false)else self.attr_item_wash:setVisible(false)
+self.label_explain:setVisible(true)end if(last_wash_id)then self.button_cancel:setVisible(true)self.button_replace:setVisible(true)
+else self.button_cancel:setVisible(false)self.button_replace:setVisible(false)end end
+function updateLockButton(self)if(self.heroInfo["isProtagonist"])then self.button_lock:setVisible(false)
+return else self.button_lock:setVisible(true)end if not self.heroInfo:getIsLock()then self.button_lock:loadTextures("jsonUI/publicSource/button/public_button_heroxilian_lock1.png",nil,nil)
+else self.button_lock:loadTextures("jsonUI/publicSource/button/public_button_heroxilian_lock2.png",nil,nil)
+end end function update(self,heroInfo)self:setHeroInfo(heroInfo)end
+function setHeroInfo(self,heroInfo)self.heroInfo=heroInfo if not self.heroInfo:isWashAttrOpen(3)then self.tabButtons:setDefaultSelect(self.btnWashNormal)
+self:onBtnNormal()self.tabButtons:setDefaultBan({[self.btnWashPro]=function()g.alertSuspend:showAlert(lang("translate_2815"))
+end})else if self.isProWash then self.tabButtons:setDefaultSelect(self.btnWashPro)self:onBtnPro()else
+self.tabButtons:setDefaultSelect(self.btnWashNormal)self:onBtnNormal()end self.tabButtons:setDefaultBan({})
+end if not self._select_cost_type then self._select_cost_type=COST_ITEM end self:updateAttrItem()self:updateLockButton()
+end function checkHeroAvailable(self,heroInfo)return HeroProxy:ins():checkOpenWash(heroInfo)end
+function onBtnNormal(self)self.isProWash=false self.proWashItems:setVisible(false)self.image_attr1:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_heroxilian_attr1"))
+self.image_attr2:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_heroxilian_attr2"))
+self.select_attr_index=1 self:updateAttrItem()end
+function onBtnPro(self)self.isProWash=true self.proWashItems:setVisible(true)self.image_attr1:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_heroxilian_attr3"))
+self.image_attr2:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_heroxilian_attr4"))
+self.select_attr_index=3 self:updateAttrItem()end
+function weighProWash(self,index)return index+(self.isProWash and 2 or 0)end
+end end,true)
 _R("game/modules/heroFormation/component/HeroYanWuSlot",function(...) module(...,seeall("lib.Class"),_PS)
 UIEffectUtil=_RU"UIEffectUtil"
 HeroYanWuSlotLock=_RM"heroFormation.component.HeroSpiritSlotLock"

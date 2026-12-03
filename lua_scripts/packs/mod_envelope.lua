@@ -5,42 +5,19 @@ _ins=nil
 _B(_M,"ins",951)
 function ctor(a)super.ctor(a)a.envelopeProxy=EnvelopeProxy:ins()end
 function openEnvelope(a,b,c)a.envelopeProxy:openEnvelope(b,c)end end)
-_R("game/modules/envelope/EnvelopeEmptyPanel",function(...) module(...,_SU"BasePanel",_PS)
-EnvelopeProxy=_RM("envelope.EnvelopeProxy"):ins()
-_B(_M,"ctor",2790)
-function initPanel(a)
-a.panel=g.baseJsonUI:new("UI_envelope_empty")
-a:addWidget(a.panel)
-a:initComp()
-a:setBlackBg()
-end
-function initComp(a)
-a.recordBtn=a.panel:getUIByName("Button_record")
-a.confirmBtn=a.panel:getUIByName("Button_confirm")
-a.panel:addEvent(a:createTabEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-end
-function createTabEvent(a)
-local b={}
-b["Button_record"]=
-function()
-a:close()
-g.moduleManager.open(g.panelNameConst.envelopeFetchListPanel,{data=a.initData,isPlayMotion=false})
-end
-b["Button_confirm"]=
-function()
-a:close()
-end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Button_record"]=g.soundConst.SOUND_UI_NORMAL_BACK
-b["Button_confirm"]=g.soundConst.SOUND_TX_UI_BUZHEN
-return b
-end
-function getName(a)return g.panelNameConst.envelopeEmptyPanel end
-_B(_M,"clear",221) end)
+_R("game/modules/envelope/EnvelopeEmptyPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)EnvelopeProxy=require("game.modules.envelope.EnvelopeProxy"):ins()
+function ctor(self,options,data)super.ctor(self,options)self.initData=data self:initPanel()end
+function initPanel(self)self.panel=g.baseJsonUI:new("UI_envelope_empty")self:addWidget(self.panel)self:initComp()
+self:setBlackBg()end function initComp(self)self.recordBtn=self.panel:getUIByName("Button_record")self.confirmBtn=self.panel:getUIByName("Button_confirm")
+self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())end
+function createTabEvent(self)local tab={}tab["Button_record"]=
+function()local initData=self.initData self:close()g.moduleManager.open(g.panelNameConst.envelopeFetchListPanel,{data=initData,isPlayMotion=false})
+end tab["Button_confirm"]=function()self:close()end return tab end
+function createTabSound(self)local tab={}tab["Button_record"]=g.soundConst.SOUND_UI_NORMAL_BACK tab["Button_confirm"]=g.soundConst.SOUND_TX_UI_BUZHEN
+return tab end function getName(self)return g.panelNameConst.envelopeEmptyPanel end
+function clear(self)super.clear(self)end
+end end,true)
 _R("game/modules/envelope/EnvelopeFetchItem",function(...) module(...,_SU"BaseListViewCell",_PS)UIEffectUtil=_RU"UIEffectUtil"
 function ctor(a,b)
 super.ctor(a,b)
@@ -89,13 +66,35 @@ function playEnvelopeExtend(a,b)local c=0 local d=15 local function e()c=c+1 if 
 _B(_M,"createTabEvent",2445,"createTabSound",1819,"addUserHead",2859,"addOpenArm",5197)
 function getName(a)return g.panelNameConst.envelopeFetchListPanel end
 _B(_M,"clear",995,"loadRes",1881,"removeRes",1883) end)
-_R("game/modules/envelope/EnvelopeOpenPanel",function(...) module(...,_SU"BasePanel",_PS)EnvelopeProxy=_RM("envelope.EnvelopeProxy"):ins()UIEffectUtil=require"ui.UIEffectUtil"FrameRate=UIEffectUtil.FrameRate ARM_PATH1="envelope/"ENVELOPE_FLASH_ARM="qianghongbaoTX_changtai"ENVELOPE_STAR_ARM="qianghongbaoTX_changtai_xing"ARM_PATH2="copy/"ENVELOPE_LOOP_ARM="zhandoushengliTX_hengfu_guang"
-_B(_M,"ctor",2790)
-function initPanel(a)a:loadRes()a.panel=g.baseJsonUI:new"UI_envelope_get"a:addWidget(a.panel)a:initComp()a:setBlackBg()end
-function initComp(a)local b a.envelopeBackPnl=a.panel:getUIByName"Panel_envelopeBack"a.envelopeImg=a.panel:getUIByName"Image_envelope"a:addFlashArm()a:addLoopArm()a:addStarArm()AudioEngine.playEffectByID(g.soundConst.SOUND_RANKLIST_PRAISE)a.envelopeBackPnl:setScale(1)AudioEngine.playEffectByID(g.soundConst.SOUND_TX_ARM_ADVANCE_ICON)local c=function(b,c)if c==TOUCH_EVENT_ENDED then a:close()g.moduleManager.open(g.panelNameConst.envelopeFetchListPanel,{data=a.initData,isPlayMotion=false})end end a.panel:addTouchEventListener(c)end
-_B(_M,"addFlashArm",5193,"addStarArm",5200,"addLoopArm",5196,"createTabEvent",533,"createTabSound",533)
-function getName(a)return g.panelNameConst.envelopeOpenPanel end
-_B(_M,"clear",995,"loadRes",5304,"removeRes",5306) end)
+_R("game/modules/envelope/EnvelopeOpenPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)EnvelopeProxy=require("game.modules.envelope.EnvelopeProxy"):ins()
+UIEffectUtil=require("ui.UIEffectUtil")FrameRate=UIEffectUtil.FrameRate ARM_PATH1="envelope/"
+ENVELOPE_FLASH_ARM="qianghongbaoTX_changtai"ENVELOPE_STAR_ARM="qianghongbaoTX_changtai_xing"ARM_PATH2="copy/"
+ENVELOPE_LOOP_ARM="zhandoushengliTX_hengfu_guang"
+function ctor(self,options,data)super.ctor(self,options)self.initData=data self:initPanel()end
+function initPanel(self)self:loadRes()self.panel=g.baseJsonUI:new("UI_envelope_get")self:addWidget(self.panel)
+self:initComp()self:setBlackBg()end
+function initComp(self)local callback self.envelopeBackPnl=self.panel:getUIByName("Panel_envelopeBack")
+self.envelopeImg=self.panel:getUIByName("Image_envelope")self:addFlashArm()self:addLoopArm()self:addStarArm()
+AudioEngine.playEffectByID(g.soundConst.SOUND_RANKLIST_PRAISE)self.envelopeBackPnl:setScale(0.1)self.envelopeBackPnl:runAction(CCScaleTo:create(10/FrameRate,1))
+callback=function()AudioEngine.playEffectByID(g.soundConst.SOUND_TX_ARM_ADVANCE_ICON)local cb=function(sender,eventType)
+if eventType==TOUCH_EVENT_ENDED then local initData=self.initData self:close()g.moduleManager.open(g.panelNameConst.envelopeFetchListPanel,{data=initData,isPlayMotion=true})
+end end self.panel:addTouchEventListener(cb)end UIEffectUtil:delayDoCallback(self.panel,10,callback)end
+function addFlashArm(self)self.flashArm=CCArmature:create(ENVELOPE_FLASH_ARM)local temp=self.flashArm:getAnimation()
+temp:play(ENVELOPE_FLASH_ARM)self.envelopeImg:addNode(self.flashArm)self.flashArm:setPosition(ccp(0,0))
+end function addStarArm(self)self.starArm=CCArmature:create(ENVELOPE_STAR_ARM)local temp=self.starArm:getAnimation()
+temp:play(ENVELOPE_STAR_ARM)self.envelopeBackPnl:addNode(self.starArm)self.starArm:setPosition(ccp(0,0))
+end function addLoopArm(self)self.loopArm=CCArmature:create(ENVELOPE_LOOP_ARM)local temp=self.loopArm:getAnimation()
+temp:play(ENVELOPE_LOOP_ARM)self.envelopeBackPnl:addNode(self.loopArm)self.loopArm:setPosition(ccp(0,0))
+end function createTabEvent(self)local tab={}return tab end
+function createTabSound(self)local tab={}return tab end
+function getName(self)return g.panelNameConst.envelopeOpenPanel end
+function clear(self)self:removeRes()super.clear(self)end
+function loadRes(self)g.assetManager:loadRes(string.format("%s%s",ARM_PATH1,ENVELOPE_FLASH_ARM))g.assetManager:loadRes(string.format("%s%s",ARM_PATH1,ENVELOPE_STAR_ARM))
+g.assetManager:loadRes(string.format("%s%s",ARM_PATH2,ENVELOPE_LOOP_ARM))end
+function removeRes(self)g.assetManager:removeRes(string.format("%s%s",ARM_PATH1,ENVELOPE_FLASH_ARM))g.assetManager:removeRes(string.format("%s%s",ARM_PATH1,ENVELOPE_STAR_ARM))
+g.assetManager:removeRes(string.format("%s%s",ARM_PATH2,ENVELOPE_LOOP_ARM))end
+end end,true)
 _R("game/modules/envelope/EnvelopeProxy",function(...) module(...,_SC"BaseProxy",_PS)
 EnvelopeData=g.mainData.envelopeData
 POOL_LENGTH_LIMIT=20

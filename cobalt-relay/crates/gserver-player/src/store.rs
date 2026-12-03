@@ -73,9 +73,11 @@ pub struct PlayerStore {
     data_dir: PathBuf,
     players_dir: PathBuf,
     accounts_path: PathBuf,
+    cross_guild_path: PathBuf,
     starter_config: StarterPackConfig,
     accounts: BTreeMap<String, Account>,
     players: BTreeMap<u64, PlayerProfile>,
+    cross_guild_state: Option<JsonValue>,
     next_uid: u64,
     wal: WriteAheadLog,
     last_recovery: RecoveryReport,
@@ -142,16 +144,26 @@ impl PlayerStore {
         }
         report.loaded_players = players.len();
 
+        let cross_guild_path = data_dir.join("cross_guilds.json");
+        let mut cross_guild_state = if cross_guild_path.exists() {
+            let txt = fs::read_to_string(&cross_guild_path)?;
+            Some(JsonValue::parse(&txt)?)
+        } else {
+            None
+        };
+
         let (wal, wal_scan) = WriteAheadLog::open_and_recover(wal_dir.join("operations.wal"))?;
         report.truncated_corrupt_wal_bytes = wal_scan.truncated_corrupt_tail_bytes;
 
         // Replay WAL records that were durably committed before a crash prevented snapshot rename
         let mut dirty_accounts = false;
         let mut dirty_player_uids = Vec::new();
+        let mut dirty_cross_guild = false;
 
         for rec in wal_scan.records {
             match rec.op {
                 WalOp::UpsertAccount(acc) => {
+                    let acc = *acc;
                     for &uid in acc.characters.values() {
                         if uid >= next_uid {
                             next_uid = uid + 1;
@@ -184,6 +196,12 @@ impl PlayerStore {
                         report.replayed_wal_players += 1;
                     }
                 }
+                WalOp::SetCrossGuildState(state) => {
+                    if cross_guild_state.as_ref() != Some(&state) {
+                        cross_guild_state = Some(state);
+                        dirty_cross_guild = true;
+                    }
+                }
                 WalOp::Checkpoint { .. } => {}
             }
         }
@@ -192,9 +210,11 @@ impl PlayerStore {
             data_dir,
             players_dir,
             accounts_path,
+            cross_guild_path,
             starter_config,
             accounts,
             players,
+            cross_guild_state,
             next_uid,
             wal,
             last_recovery: report,
@@ -207,6 +227,9 @@ impl PlayerStore {
             if let Some(player) = store.players.get(&uid) {
                 store.write_player_snapshot(player)?;
             }
+        }
+        if dirty_cross_guild {
+            store.write_cross_guild_snapshot()?;
         }
 
         Ok(store)
@@ -232,12 +255,22 @@ impl PlayerStore {
         &self.last_recovery
     }
 
+    pub fn accounts(&self) -> &BTreeMap<String, Account> {
+        &self.accounts
+    }
+
     pub fn get_account(&self, pid: &str) -> Option<&Account> {
         self.accounts.get(pid)
     }
 
     pub fn find_account_by_username(&self, username: &str) -> Option<&Account> {
         self.accounts.values().find(|a| a.username == username)
+    }
+
+    pub fn find_account_by_username_ci(&self, username: &str) -> Option<&Account> {
+        self.accounts
+            .values()
+            .find(|a| a.username.eq_ignore_ascii_case(username))
     }
 
     pub fn get_player(&self, uid: u64) -> Option<&PlayerProfile> {
@@ -312,12 +345,72 @@ impl PlayerStore {
             last_login_at: now_ts,
             banned_until: 0,
             ban_reason: None,
+            password_salt: None,
+            password_hash: None,
+            is_guest: None,
+            device_id: None,
+            reg_plosgn: None,
+            login_count: None,
         };
 
-        self.wal.append(now_ts, WalOp::UpsertAccount(acc.clone()))?;
+        self.wal
+            .append(now_ts, WalOp::UpsertAccount(Box::new(acc.clone())))?;
         self.accounts.insert(pid, acc.clone());
         self.write_accounts_snapshot()?;
         Ok(acc)
+    }
+
+    /// Durably inserts a MAPI-registered account (with salted credentials / guest binding) or
+    /// updates login metadata (`last_login_at`, `auth_token`, `login_count`) without EVER
+    /// overwriting existing credentials or `characters`.
+    pub fn upsert_account_from_mapi(&mut self, incoming: Account, now_ts: u64) -> Result<Account> {
+        if incoming.pid.trim().is_empty() || incoming.username.trim().is_empty() {
+            return Err(PlayerError::InvalidParameter(
+                "account pid and username must be non-empty".into(),
+            ));
+        }
+
+        let updated = if let Some(existing) = self.accounts.get(&incoming.pid) {
+            let mut merged = existing.clone();
+            merged.last_login_at = incoming.last_login_at.max(merged.last_login_at);
+            if !incoming.auth_token.is_empty() {
+                merged.auth_token = incoming.auth_token;
+            }
+            if let Some(cnt) = incoming.login_count {
+                merged.login_count = Some(cnt.max(merged.login_count.unwrap_or(0)));
+            }
+            // Only populate credentials/device metadata if the existing record had none;
+            // NEVER overwrite an existing password hash or guest flag.
+            if merged.password_hash.is_none()
+                && merged.is_guest.is_none()
+                && incoming.password_hash.is_some()
+            {
+                merged.password_salt = incoming.password_salt;
+                merged.password_hash = incoming.password_hash;
+                if merged.username.starts_with("acct_") && !incoming.username.is_empty() {
+                    merged.username = incoming.username;
+                }
+                merged.is_guest = incoming.is_guest;
+                if merged.device_id.is_none() {
+                    merged.device_id = incoming.device_id;
+                }
+            }
+            if merged.reg_plosgn.is_none() {
+                merged.reg_plosgn = incoming.reg_plosgn;
+            }
+            merged
+        } else {
+            if self.find_account_by_username_ci(&incoming.username).is_some() {
+                return Err(PlayerError::AccountAlreadyExists(incoming.username));
+            }
+            incoming
+        };
+
+        self.wal
+            .append(now_ts, WalOp::UpsertAccount(Box::new(updated.clone())))?;
+        self.accounts.insert(updated.pid.clone(), updated.clone());
+        self.write_accounts_snapshot()?;
+        Ok(updated)
     }
 
     /// Create a new character (`user.createUser`) with starter gift pack, writing WAL first and then
@@ -380,7 +473,7 @@ impl PlayerStore {
         self.wal
             .append(now_ts, WalOp::UpsertPlayer(Box::new(profile.clone())))?;
         self.wal
-            .append(now_ts, WalOp::UpsertAccount(updated_acc.clone()))?;
+            .append(now_ts, WalOp::UpsertAccount(Box::new(updated_acc.clone())))?;
 
         self.next_uid = uid + 1;
         self.players.insert(uid, profile.clone());
@@ -444,13 +537,33 @@ impl PlayerStore {
         Ok(out)
     }
 
+    pub fn cross_guild_state(&self) -> Option<&JsonValue> {
+        self.cross_guild_state.as_ref()
+    }
+
+    pub fn save_cross_guild_state(&mut self, now_ts: u64, state: JsonValue) -> Result<()> {
+        self.wal
+            .append(now_ts, WalOp::SetCrossGuildState(state.clone()))?;
+        self.cross_guild_state = Some(state);
+        self.write_cross_guild_snapshot()
+    }
+
     /// Flush all snapshots and compact `operations.wal` to a single checkpoint entry.
     pub fn checkpoint(&mut self, now_ts: u64) -> Result<u64> {
         self.write_accounts_snapshot()?;
         for player in self.players.values() {
             self.write_player_snapshot(player)?;
         }
+        self.write_cross_guild_snapshot()?;
         self.wal.reset_with_checkpoint(now_ts)
+    }
+
+    fn write_cross_guild_snapshot(&self) -> Result<()> {
+        if let Some(ref state) = self.cross_guild_state {
+            let pretty = state.to_json_pretty();
+            atomic_write_bytes(&self.cross_guild_path, pretty.as_bytes())?;
+        }
+        Ok(())
     }
 
     fn write_accounts_snapshot(&self) -> Result<()> {

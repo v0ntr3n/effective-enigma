@@ -912,178 +912,57 @@ Logger.showWarning("没有找到可以匹配的cocostudio组件"..b)
 Logger.showFatal("没有找到可以匹配的cocostudio组件"..b)
 return nil
 end end)
-_R("ui/BaseJsonUI",function(...) module(...,seeall("lib.Class"),_PS)
-JsonUiCache=_RU"JsonUiCache"
-classNameMap=nil
-function new(a,b)
-local c=string.format("jsonUI/%s.json",b)
-local d=super.new(a,{uiJsonPath=c,isCache=true,name=b})
-g.selfAdaptationJsonUIUtil.fixJsonUI(b,d)
-return d
-end
-function ctor(a,b)
-a._beginCbMap={}
-a._endedCbMap={}
-a._movedCbMap={}
-a._canceledCbMap={}
-a._touchBeginSoundMap={}
-a._widgetGetHistoryMap={}
-a._fileName=b.name
-a:_dealUILang()
-a:_adapterNodePosition()
-end
-function _dealUILang(a)
-local b=a._fileName
-local c=g.uiLang[b]
-if c then
-local d=c()
-for e,f in pairs(d)do
-local h=a:getClassNameByKey(e)
-if h=="Button"then
-local i=a:getUIByName(e)
-i:setTitleText(f)
-elseif h=="Label"then
-local j=a:getUIByName(e)
-j:setText(f)
-end
-end
-end
-end
-function _adapterNodePosition(a)
-local b="Panel_top"
-local c=a:getWidgetByName(b)
-if c then
-g.util:adapterNodePosition(a:getUIByName(b),true)
-end
-b="Panel_bottom"
-c=a:getWidgetByName(b)
-if c then
-g.util:adapterNodePosition(a:getUIByName(b),false)
-end
-b="Panel_left_adapter"
-c=a:getWidgetByName(b)
-if c then
-g.util:adapterNodePosition2(a:getUIByName(b),true)
-end
-b="Panel_right_adapter"
-c=a:getWidgetByName(b)
-if c then
-g.util:adapterNodePosition2(a:getUIByName(b),false)
-end
-end
-function getData(a)
-if classNameMap then return classNameMap end
-classNameMap={}
-classNameMap["Button"]="Button"
-classNameMap["CheckBox"]="CheckBox"
-classNameMap["Image"]="ImageView"
-classNameMap["AtlasLabel"]="LabelAtlas"
-classNameMap["BitmapLabel"]="LabelBMFont"
-classNameMap["ProgressBar"]="LoadingBar"
-classNameMap["Slider"]="Slider"
-classNameMap["Label"]="Label"
-classNameMap["TextField"]="TextField"
-classNameMap["Panel"]="Layout"
-classNameMap["ScrollView"]="ScrollView"
-classNameMap["ListView"]="ListView"
-classNameMap["PagetView"]="PageView"
-return classNameMap
-end
-function getUIByName(a,b)
-local c=a._widgetGetHistoryMap[b]
-if c and not(tolua and tolua.isnull and tolua.isnull(c))then
-return c
-end
-local d=a:getWidgetByName(b)
-if d then
-local e=a:getClassNameByKey(b)
-if e==nil then
-Logger.showWarning("没有找到可以匹配的cocostudio组件类型"..b)
-Logger.showFatal("没有找到可以匹配的cocostudio组件类型"..b)
-return d
-end
-local f=tolua.cast(d,e)
-a._widgetGetHistoryMap[b]=f
-return f
-end
-Logger.showWarning("没有找到可以匹配的cocostudio组件"..b)
-Logger.showFatal("没有找到可以匹配的cocostudio组件"..b)
-return nil
-end
-function getClassNameByKey(a,b)local c=string.gmatch(b,"(%a*)_*")()return a:getData()[c]end
-function createInstance(a)return JsonUiCache:ins():createJsonFile(a.uiJsonPath,a.isCache)end
-function getJsonFile(a)
-local b=GUIReader:shareReader():widgetFromJsonFile(a);
-if b==nil then Logger.showFatal(string.format("没有找到对应的Json文件%s",a))end
-return b
-end
-function addEvent(a,b,c)
-for d,e in pairs(b)do
-a._endedCbMap[d]=e
-a:_addEventFunc(d,c)
-end
-end
-function addTouchBeginEvent(a,b,c)
-for d,e in pairs(b)do
-a._beginCbMap[d]=e
-a:_addEventFunc(d,c)
-end
-end
-function addTouchMovedEvent(a,b,c)
-for d,e in pairs(b)do
-a._movedCbMap[d]=e
-a:_addEventFunc(d,c)
-end
-end
-function addTouchCanceledEvent(a,b,c)
-for d,e in pairs(b)do
-a._canceledCbMap[d]=e
-a:_addEventFunc(d,c)
-end
-end
-function addTouchBeginSoundMap(a,b)
-a._touchBeginSoundMap=a._touchBeginSoundMap or{}
-for c,d in pairs(b)do
-a._touchBeginSoundMap[c]=d
-a:_addEventFunc(c)
-end
-end
-function _addEventFunc(a,b,c)
-a._eventMap=a._eventMap or{}
-if a._eventMap[b]then
-return
-end
-c=c or false
-local d=false
-local function e(e,f)
-if f==TOUCH_EVENT_BEGAN then
-d=true
-local g=a._touchBeginSoundMap[b]
-if g then
-AudioEngine.playEffectByID(g)
-end
-if a._beginCbMap[b]then a._beginCbMap[b](e)end
-elseif f==TOUCH_EVENT_ENDED then
-if d or c==false then
-if a._endedCbMap and a._endedCbMap[b]then a._endedCbMap[b](e)end
-end
-elseif f==TOUCH_EVENT_MOVED then
-d=false
-if a._movedCbMap and a._movedCbMap[b]then a._movedCbMap[b](e)end
-elseif f==TOUCH_EVENT_CANCELED then
-d=false
-if a._canceledCbMap and a._canceledCbMap[b]then a._canceledCbMap[b](e)end
-end
-end
-local f=a:getWidgetByName(b);
-if(f~=nil)then
-a._eventMap[b]=true
-f:addTouchEventListener(e)
-else
-Logger.showFatal("没有找到可以匹配的cocostudio组件"..b)
-end
-end
-function getWidgetByName(a,b)return UIHelper:seekWidgetByName(a,b)end end)
+_R("ui/BaseJsonUI",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)JsonUiCache=require("ui.JsonUiCache")classNameMap=nil
+function new(self,name)local path=string.format("jsonUI/%s.json",name)local ins=super.new(self,{uiJsonPath=path,isCache=true,name=name})
+g.selfAdaptationJsonUIUtil.fixJsonUI(name,ins)if name=="UI_cuplicate_JieSuan"then local rightRibbon=ins:getUIByName("Image_title2")
+if rightRibbon then local ap=rightRibbon:getAnchorPoint()local sz=rightRibbon:getContentSize()local px=rightRibbon:getPositionX()
+rightRibbon:setAnchorPoint(ccp(0.5,ap.y))rightRibbon:setPositionX(px+(0.5-ap.x)*sz.width)rightRibbon:setScaleX(-math.abs(rightRibbon:getScaleX()))
+end end return ins end function ctor(self,option)self._beginCbMap={}self._endedCbMap={}self._movedCbMap={}
+self._canceledCbMap={}self._touchBeginSoundMap={}self._widgetGetHistoryMap={}self._fileName=option.name
+self:_dealUILang()self:_adapterNodePosition()end
+function _dealUILang(self)local name=self._fileName local func=g.uiLang[name]if func then local tb=func()
+for key,var in pairs(tb)do local cn=self:getClassNameByKey(key)if cn=="Button"then local b=self:getUIByName(key)
+b:setTitleText(var)elseif cn=="Label"then local l=self:getUIByName(key)l:setText(var)end end end end
+function _adapterNodePosition(self)local name="Panel_top"local temp=self:getWidgetByName(name)if temp then
+g.util:adapterNodePosition(self:getUIByName(name),true)end name="Panel_bottom"temp=self:getWidgetByName(name)
+if temp then g.util:adapterNodePosition(self:getUIByName(name),false)end name="Panel_left_adapter"temp=self:getWidgetByName(name)
+if temp then g.util:adapterNodePosition2(self:getUIByName(name),true)end name="Panel_right_adapter"temp=self:getWidgetByName(name)
+if temp then g.util:adapterNodePosition2(self:getUIByName(name),false)end end
+function getData(self)if classNameMap then return classNameMap end classNameMap={}classNameMap["Button"]="Button"
+classNameMap["CheckBox"]="CheckBox"classNameMap["Image"]="ImageView"classNameMap["AtlasLabel"]="LabelAtlas"
+classNameMap["BitmapLabel"]="LabelBMFont"classNameMap["ProgressBar"]="LoadingBar"classNameMap["Slider"]="Slider"
+classNameMap["Label"]="Label"classNameMap["TextField"]="TextField"classNameMap["Panel"]="Layout"
+classNameMap["ScrollView"]="ScrollView"classNameMap["ListView"]="ListView"classNameMap["PagetView"]="PageView"
+return classNameMap end function getUIByName(self,name)local history=self._widgetGetHistoryMap[name]if history and not(tolua and tolua.isnull and tolua.isnull(history))then
+return history end local temp=self:getWidgetByName(name)if temp then local clName=self:getClassNameByKey(name)
+if clName==nil then Logger.showWarning("没有找到可以匹配的cocostudio组件类型"..name)Logger.showFatal("没有找到可以匹配的cocostudio组件类型"..name)
+return temp end local tempWidget=tolua.cast(temp,clName)self._widgetGetHistoryMap[name]=tempWidget return tempWidget
+end Logger.showWarning("没有找到可以匹配的cocostudio组件"..name)Logger.showFatal("没有找到可以匹配的cocostudio组件"..name)
+return nil end function getClassNameByKey(self,key)local name=string.gmatch(key,"(%a*)_*")()return self:getData()[name]
+end function createInstance(options)return JsonUiCache:ins():createJsonFile(options.uiJsonPath,options.isCache)
+end function getJsonFile(filePath)local temp=GUIReader:shareReader():widgetFromJsonFile(filePath);if temp==nil then Logger.showFatal(string.format("没有找到对应的Json文件%s",filePath))end
+return temp end function addEvent(self,tab,isMoveCancleEvent)for name,fun in pairs(tab)do self._endedCbMap[name]=fun
+self:_addEventFunc(name,isMoveCancleEvent)end end
+function addTouchBeginEvent(self,tab,isMoveCancleEvent)for name,fun in pairs(tab)do self._beginCbMap[name]=fun
+self:_addEventFunc(name,isMoveCancleEvent)end end
+function addTouchMovedEvent(self,tab,isMoveCancleEvent)for name,fun in pairs(tab)do self._movedCbMap[name]=fun
+self:_addEventFunc(name,isMoveCancleEvent)end end
+function addTouchCanceledEvent(self,tab,isMoveCancleEvent)for name,fun in pairs(tab)do self._canceledCbMap[name]=fun
+self:_addEventFunc(name,isMoveCancleEvent)end end
+function addTouchBeginSoundMap(self,tab)self._touchBeginSoundMap=self._touchBeginSoundMap or{}for name,id in pairs(tab)do
+self._touchBeginSoundMap[name]=id self:_addEventFunc(name)end end
+function _addEventFunc(self,name,isMoveCancleEvent)self._eventMap=self._eventMap or{}if self._eventMap[name]then
+return end isMoveCancleEvent=isMoveCancleEvent or false local isSelected=false local function callback(sender,eventType)
+if eventType==TOUCH_EVENT_BEGAN then isSelected=true local beginSoundId=self._touchBeginSoundMap[name]if beginSoundId then
+AudioEngine.playEffectByID(beginSoundId)end if self._beginCbMap[name]then self._beginCbMap[name](sender)end
+elseif eventType==TOUCH_EVENT_ENDED then if isSelected or isMoveCancleEvent==false then if self._endedCbMap and self._endedCbMap[name]then self._endedCbMap[name](sender)end
+end elseif eventType==TOUCH_EVENT_MOVED then isSelected=false if self._movedCbMap and self._movedCbMap[name]then self._movedCbMap[name](sender)end
+elseif eventType==TOUCH_EVENT_CANCELED then isSelected=false if self._canceledCbMap and self._canceledCbMap[name]then self._canceledCbMap[name](sender)end
+end end local widget=self:getWidgetByName(name);if(widget~=nil)then self._eventMap[name]=true widget:addTouchEventListener(callback)
+else Logger.showFatal("没有找到可以匹配的cocostudio组件"..name)end end
+function getWidgetByName(self,name)return UIHelper:seekWidgetByName(self,name)end
+end end,true)
 _R("ui/BaseListViewCell",function(...) module(...,_SU"BaseUI",_PS)IsListViewCell=true data=nil _cellType=nil
 _B(_M,"startMove_RotateList",2,"moveEnd_RotateList",2)
 function regSelectedCb(a,b)a._selectedCb=b end
@@ -1213,108 +1092,55 @@ return string.format("%s%s.png",a._basePath,c)
 end
 _B(_M,"createInstance",239)
 function dispose(a)a:_clearAllImage()super.dispose(a)end end)
-_R("ui/BasePanel",function(...) module(...,_SU"BaseUI",_PS)
-function new(a,b,c,d)a._shownCb=d return super.new(a,b,c,d)end
-function panelReady(a)
-if a._shownCb then
-a._shownCb()
-end
-end
-actionType=nil
-function ctor(a,b,...)
-a._rootLayout=nil
-a._priority=0
-super.ctor(a,b,...)
-a:setTouchEnabled(true)
-a:addTransparentBlock()
-end
-_B(_M,"upToTopLayer",2,"downToSecondLayer",2)
-function reOpen(a,b)Logger.showTrace("已经存在该面板: %s",a:getName())end
-function fixedTimeRefreshView(a)Logger.showTrace("BasePanel.fixedTimeRefreshView")end
-_B(_M,"onExit",2,"getName",207)
-function createInstance(a)return TouchGroup:create()end
-function setOutSideClose(a,b,c,d)
-if b then
-if a._rootLayout then Logger.showTrace("这里重复添加了。。。。。。。");return end
-a._rootLayout=Layout:create()
-a._rootLayout:setSize(g.config.designSize)
-g.selfAdaptationBgUtil.setLayoutScaleX(a._rootLayout)
-if not c then
-a._rootLayout:setBackGroundColorType(LAYOUT_COLOR_SOLID)
-a._rootLayout:setBackGroundColor(ccc3(0,0,0))
-a._rootLayout:setBackGroundColorOpacity(180)
-end
-a._rootLayout:setTouchEnabled(true)
-a._rootLayout:addTouchEventListener(function(b,c)
-if c==0 then
-local d=a:getClickOutSideBegainEffectId()
-if d then
-AudioEngine.playEffectByID(d)
-end
-elseif c==2 then
-a:clickOutSideHandler()
-end
-end)
-a:addWidget(a._rootLayout);
-a._rootLayout:setZOrder(-1);
-if not d then
-local e=ImageView:create()
-e:setAnchorPoint(ccp(0.5,0))
-e:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSource,"word/public_word_kongbai"))
-e:setPosition(ccp(g.config.designSize.width*.5,5))
-a:addChild(e)
-g.util:adapterNodePosition(e,false)
-local f=CCFadeOut:create(1.5)
-local h=CCFadeIn:create(1.5)
-local i=CCArray:create()
-i:addObject(f)
-i:addObject(h)
-e:runAction(CCRepeatForever:create(CCSequence:create(i)))
-a._tipImg=e
-end
-g.util:adapterNodePosition(a._rootLayout,false)
-else
-a:clearRootLayout()
-end
-end
-_B(_M,"resetVisibleStatus",36,"clickOutSideHandler",143)
-function clearRootLayout(a)
-if a._tipImg then
-if not tolua.isnull(a._tipImg)then
-if a._tipImg:getParent()then a._tipImg:removeFromParentAndCleanup(true);end
-end
-a._tipImg=nil
-end
-if a._rootLayout then
-a._rootLayout:setTouchEnabled(false)
-a._rootLayout=nil
-end
-end
-function addTransparentBlock(a)
-a._basePanelLayoutBg=Layout:create()
-a._basePanelLayoutBg:setSize(g.config.designSize);
-g.selfAdaptationBgUtil.setLayoutScaleX(a._basePanelLayoutBg)
-a._basePanelLayoutBg:setBackGroundColorType(LAYOUT_COLOR_SOLID)
-a._basePanelLayoutBg:setBackGroundColor(ccc3(0,0,0))
-a._basePanelLayoutBg:setBackGroundColorOpacity(0)
-a._basePanelLayoutBg:setTouchEnabled(true)
-g.selfAdaptationBgUtil.setLayoutScaleX(a._basePanelLayoutBg)
-a:addWidget(a._basePanelLayoutBg);
-a._basePanelLayoutBg:setZOrder(-2);
-g.util:adapterNodePosition(a._basePanelLayoutBg,false)
-end
-_B(_M,"clear",2,"setBlackBg",3647)
-function dispose(a)
-a:clearRootLayout()
-a:clear()
-a._basePanelLayoutBg=nil
-super.dispose(a)
-end
-_B(_M,"close",1098)
-_priority=nil
-_B(_M,"setTouchPriorityForSelf",1342)
-function getTouchPriority(a)return a._priority end
-_B(_M,"showFinished",2,"addNoter",2,"removeNoter",2,"hidePanel",167,"backPanel",137,"playBgMusic",817,"playBgMusicById",1513,"getBgMusicId",7,"getClickOutSideBegainEffectId",7) end)
+_R("ui/BasePanel",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)
+function new(self,options,arg,shownCb)self._shownCb=shownCb return super.new(self,options,arg,shownCb)end
+function panelReady(self)if self._shownCb then self._shownCb()end end actionType=nil
+function ctor(self,options,...)self._rootLayout=nil self._priority=0 super.ctor(self,options,...)self:setTouchEnabled(true)
+self:addTransparentBlock()end
+function upToTopLayer(self)end
+function downToSecondLayer(self)end
+function reOpen(self,arg)Logger.showTrace("已经存在该面板: %s",self:getName())end
+function fixedTimeRefreshView(self)Logger.showTrace("BasePanel.fixedTimeRefreshView")end
+function onExit(self)end function getName(self)Logger.showFatal("getName方法需要重写")end
+function createInstance(options)return TouchGroup:create()end
+function setOutSideClose(self,isClose,notBlack,notShowTipImg)if isClose then if self._rootLayout then Logger.showTrace("这里重复添加了。。。。。。。");return end
+self._rootLayout=Layout:create()self._rootLayout:setSize(g.config.designSize)g.selfAdaptationBgUtil.setLayoutScaleX(self._rootLayout)
+if not notBlack then self._rootLayout:setBackGroundColorType(LAYOUT_COLOR_SOLID)self._rootLayout:setBackGroundColor(ccc3(0,0,0))
+self._rootLayout:setBackGroundColorOpacity(180)end self._rootLayout:setTouchEnabled(true)self._rootLayout:addTouchEventListener(function(sender,eventType)
+if eventType==0 then local id=self:getClickOutSideBegainEffectId()if id then AudioEngine.playEffectByID(id)
+end elseif eventType==2 then self:clickOutSideHandler()end end)self:addWidget(self._rootLayout);self._rootLayout:setZOrder(-1);
+if not notShowTipImg then local tipImg=ImageView:create()tipImg:setAnchorPoint(ccp(0.5,0))tipImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSource,"word/public_word_kongbai"))
+tipImg:setPosition(ccp(g.config.designSize.width*.5,5))self:addChild(tipImg)g.util:adapterNodePosition(tipImg,false)
+local action1=CCFadeOut:create(1.5)local action2=CCFadeIn:create(1.5)local array=CCArray:create()array:addObject(action1)
+array:addObject(action2)tipImg:runAction(CCRepeatForever:create(CCSequence:create(array)))self._tipImg=tipImg
+end g.util:adapterNodePosition(self._rootLayout,false)else self:clearRootLayout()end end
+function resetVisibleStatus(self,b)end
+function clickOutSideHandler(self)self:close()end
+function clearRootLayout(self)if self._tipImg then if not tolua.isnull(self._tipImg)then if self._tipImg:getParent()then self._tipImg:removeFromParentAndCleanup(true);end
+end self._tipImg=nil end if self._rootLayout then self._rootLayout:setTouchEnabled(false)self._rootLayout=nil
+end end function addTransparentBlock(self)self._basePanelLayoutBg=Layout:create()self._basePanelLayoutBg:setSize(g.config.designSize);
+g.selfAdaptationBgUtil.setLayoutScaleX(self._basePanelLayoutBg)self._basePanelLayoutBg:setBackGroundColorType(LAYOUT_COLOR_SOLID)
+self._basePanelLayoutBg:setBackGroundColor(ccc3(0,0,0))self._basePanelLayoutBg:setBackGroundColorOpacity(0)
+self._basePanelLayoutBg:setTouchEnabled(true)g.selfAdaptationBgUtil.setLayoutScaleX(self._basePanelLayoutBg)
+self:addWidget(self._basePanelLayoutBg);self._basePanelLayoutBg:setZOrder(-2);g.util:adapterNodePosition(self._basePanelLayoutBg,false)
+end function clear(self)end function setBlackBg(self,isWhite,alpha)if isWhite then self._basePanelLayoutBg:setBackGroundColorOpacity(alpha or 0)
+else self._basePanelLayoutBg:setBackGroundColorOpacity(alpha or 180)end end
+function dispose(self)self._isBasePanelClosed=true self:clearRootLayout()self:clear()self._basePanelLayoutBg=nil
+super.dispose(self)end function close(self)if not self or(tolua and tolua.isnull and tolua.isnull(self))then return end
+if self._isBasePanelClosed then return end self._isBasePanelClosed=true local name=self:getName()if name and name~=""then
+g.moduleManager.close(name)end end _priority=nil
+function setTouchPriorityForSelf(self,priority)self._priority=priority self:setTouchPriority(priority)end
+function getTouchPriority(self)return self._priority end
+function showFinished(self)end
+function addNoter(self)end function removeNoter(self)end
+function hidePanel(self)self:removeNoter()end
+function backPanel(self)self:addNoter()end
+function playBgMusic(self)self:playBgMusicById(self:getBgMusicId())end
+function playBgMusicById(self,id)if id then AudioEngine.playMusicByID(id,true)end end
+function getBgMusicId(self)return nil end
+function getClickOutSideBegainEffectId(self)return nil end
+end end,true)
 _R("ui/BaseScene",function(...) module(...,seeall("lib.Class"),_PS)Image18=_RU"Image18"
 function new(a,b,c)
 local d=a.createInstance
@@ -1420,175 +1246,65 @@ a:removeContent()
 a._ui=nil
 a._createIcon_callback=nil
 end end)
-_R("ui/BatchBuyPanel",function(...) module(...,_SU"BasePanel",_PS)
-PageNavigator=_RU"PageNavigatorUI"
-_jsonName="UI_Shop_Buy"
+_R("ui/BatchBuyPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)PageNavigator=require("ui.PageNavigatorUI")_jsonName="UI_Shop_Buy"
 _hasMinMaxAndPriceWidgets=true
-function ctor(a,b,c)
-super.ctor(a)
-a._id=c.id
-a._canBuyNum=c.canBuyNum
-a._priceType=c.priceType
-a._priceNum=c.priceNum
-a._priceId=c.priceId or 0
-a._rewardData=c.rewardData
-a._sureCb=c.sureCb
-a._notLimit=c.notLimit
-a._itemType=a._rewardData[1]
-a._itemTid=a._rewardData[2]
-a._itemNum=a._rewardData[3]
-a.flag=c.flag
-a:init()
-end
-function init(a)a:initLayout()a:initPanelData()end
-function initLayout(a)
-a.panel=g.baseJsonUI:new(a._jsonName)
-a.label_title=a.panel:getUIByName("Label_title")
-a.label_name=a.panel:getUIByName("Label_name")
-a.label_ownNum=a.panel:getUIByName("Label_ownNum")
-a.label_num=a.panel:getUIByName("Label_num")
-a.image_icon=a.panel:getUIByName("Image_icon")
-a.label_today=a.panel:getUIByName("Label_todayNum")
-a.Button_reduce=a.panel:getUIByName("Button_reduce")
-a.Button_reduce10=a.panel:getUIByName("Button_reduce10")
-a.Button_add=a.panel:getUIByName("Button_add")
-a.Button_add10=a.panel:getUIByName("Button_add10")
-a.bt_confirm=a.panel:getUIByName("Button_confirm")
-a.bt_cancel=a.panel:getUIByName("Button_cancel")
-g.util.addLabelStroke(a.label_name,ccc3(0,0,0))
-if a._hasMinMaxAndPriceWidgets then
-a.img_gold=a.panel:getUIByName("Image_gold")
-a.label_costNum=a.panel:getUIByName("Label_costNum")
-a.bt_min=a.panel:getUIByName("Button_min")
-a.bt_max=a.panel:getUIByName("Button_max")
-a.bt_min:enableTitleStroke(ccc3(0x8e,0x40,0x1a),1,true)
-a.bt_max:enableTitleStroke(ccc3(0x8e,0x40,0x1a),1,true)
-end
-g.util.addLabelStroke(a.label_title,ccc3(0x12,0x0b,0x06))
-a._pageNavigator=a.PageNavigator:new()
-a._pageNavigator:regUI(a.Button_reduce,a.Button_add,nil,true,g.soundConst.SOUND_BAG_OPEN_GRID_BTN)
-a._pageNavigator:addPageChangeCb(function(b)
-a:setPriceStatus(b)
-end)
-a:setOutSideClose(true)
-a:addWidget(a.panel)
-a.panel:addEvent(a:createTabEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-end
-function initPanelData(a)
-if a.icon==nil then
-a.icon=g.priceIconFactory:createIconByTable(a._rewardData,g.priceTypeConst.TYPE_5,true)
-a.image_icon:addChild(a.icon)
-else
-a.icon:removeFromParentAndCleanup(true)
-a.icon=nil
-a:initPanelData()
-return
-end
-a:_updateHasNum()
-a._pageNavigator:regPageInfo(a:getBuyTimes(),1)
-if a._hasMinMaxAndPriceWidgets then
-a._pageNavigator:setCurrentPage(1)
-end
-a:setPriceStatus(1)
-a:setTodayBuyLabel()
-a.label_num:setText(a._pageNavigator:getCurrentPage())
-end
-function _updateHasNum(a)
-if a._itemType==g.priceTypeConst.ITEM then
-local b=g.itemFactory:getRecord(a._itemTid)
-a.label_name:setText(b.name)
-a.label_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(b.quality)))
-a.label_ownNum:setText(g.mainData.bagData:getNumByTempId(a._itemTid))
-elseif a._itemType==g.priceTypeConst.HERO then
-local c=g.databaseManager.heroReader:getRowById(a._itemTid)
-a.label_name:setText(c.name)
-a.label_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(c.init_quality)))
-a.label_ownNum:setText(g.mainData.herosData:getHtidNum(a._itemTid))
-else
-a.label_name:setText(g.priceIconFactory:getPriceNameByTypeAndID(a._itemType,0))
-local d,e=g.spendManager:checkIsEnoughByInfo(a._itemType,0,false)
-a.label_ownNum:setText(e)
-end
-end
-function setTodayBuyLabel(a)
-if a._canBuyNum==-1 then
-a.label_today:setVisible(false)
-else
-a.label_today:setVisible(true)
-a.label_today:setText(string.format(lang("zyl_18"),a._canBuyNum))
-end
-end
-function createTabEvent(a)
-local b={
-["Button_confirm"]=function()a:buy()end,
-["Button_cancel"]=function()a:close()end,
-["Button_add10"]=function(...)a:addTen()end,
-["Button_reduce10"]=function(...)a:reduceTen()end,
-}
-if a._hasMinMaxAndPriceWidgets then
-b["Button_min"]=function(...)a:min()end
-b["Button_max"]=function(...)a:max()end
-end
-return b
-end
-function createTabSound(a)
-local b={
-["Button_confirm"]=g.soundConst.SOUND_UI_NORMAL_CLICK,
-["Button_cancel"]=g.soundConst.SOUND_UI_NORMAL_CLICK,
-["Button_add10"]=g.soundConst.SOUND_BAG_OPEN_GRID_BTN,
-["Button_reduce10"]=g.soundConst.SOUND_BAG_OPEN_GRID_BTN,
-}
-if a._hasMinMaxAndPriceWidgets then
-b["Button_min"]=g.soundConst.SOUND_BAG_OPEN_GRID_BTN
-b["Button_max"]=g.soundConst.SOUND_BAG_OPEN_GRID_BTN
-end
-return b
-end
-_B(_M,"min",2338)
-function max(a)
-a._pageNavigator:setCurrentPage(a:getBuyTimes())
-a:setPriceStatus(a._pageNavigator:getCurrentPage())
-end
-_B(_M,"addTen",3432,"reduceTen",3433)
-function setPriceStatus(a,b)
-a.label_num:setText(b)
-if not a._hasMinMaxAndPriceWidgets then return end
-if a._priceType==g.priceTypeConst.ITEM then
-local c=g.databaseManager.smallIconReader:getRowById(a._priceId)
-a.img_gold:loadTexture(string.format("%s%s.png",g.resPathConst.GameImage,c.path))
-else
-a.img_gold:loadTexture(g.priceIconFactory:getPriceIconPath(a._priceType))
-end
-a.label_costNum:setText(a._priceNum*b)
-end
-function buy(a)
-local b={id=a._id,flag=a.flag,num=a._pageNavigator:getCurrentPage()}
-sendNotification(g.noteConst.BATCH_BUY,b)
-if a._sureCb then
-a._sureCb(b)
-end
-a:close()
-end
-function getBuyTimes(a)
-local b=a:getBuyNums()
-local c=a._notLimit and b or g.databaseManager.currentConfigReader:getShopBuyLimit()
-local d=a._canBuyNum
-if d==-1 then
-return math.min(b,c)
-end
-return math.min(b,math.min(d,c))
-end
-function getBuyNums(a)
-local b=a._priceNum
-if a._priceType==g.priceTypeConst.ITEM then
-return math.floor(g.mainData.bagData:getNumByTempId(a._priceId)/b)
-end
-local c,d=g.spendManager:checkIsEnoughByInfo(a._priceType,0,false)
-return math.floor(d/b)
-end
-_B(_M,"dispose",1023)
-function getName(a)return g.panelNameConst.batchBuyPanel end end)
+function ctor(self,options,args)super.ctor(self)self._id=args.id self._canBuyNum=args.canBuyNum self._priceType=args.priceType
+self._priceNum=args.priceNum self._priceId=args.priceId or 0 self._rewardData=args.rewardData self._sureCb=args.sureCb
+self._notLimit=args.notLimit self._itemType=self._rewardData[1]self._itemTid=self._rewardData[2]self._itemNum=self._rewardData[3]
+self.flag=args.flag self:init()end
+function init(self)self:initLayout()self:initPanelData()end
+function initLayout(self)self.panel=g.baseJsonUI:new(self._jsonName)self.label_title=self.panel:getUIByName("Label_title")
+self.label_name=self.panel:getUIByName("Label_name")self.label_ownNum=self.panel:getUIByName("Label_ownNum")
+self.label_num=self.panel:getUIByName("Label_num")self.image_icon=self.panel:getUIByName("Image_icon")
+self.label_today=self.panel:getUIByName("Label_todayNum")self.Button_reduce=self.panel:getUIByName("Button_reduce")
+self.Button_reduce10=self.panel:getUIByName("Button_reduce10")self.Button_add=self.panel:getUIByName("Button_add")
+self.Button_add10=self.panel:getUIByName("Button_add10")self.bt_confirm=self.panel:getUIByName("Button_confirm")
+self.bt_cancel=self.panel:getUIByName("Button_cancel")g.util.addLabelStroke(self.label_name,ccc3(0,0,0))
+if self._hasMinMaxAndPriceWidgets then self.img_gold=self.panel:getUIByName("Image_gold")self.label_costNum=self.panel:getUIByName("Label_costNum")
+self.bt_min=self.panel:getUIByName("Button_min")self.bt_max=self.panel:getUIByName("Button_max")self.bt_min:enableTitleStroke(ccc3(0x8e,0x40,0x1a),1,true)
+self.bt_max:enableTitleStroke(ccc3(0x8e,0x40,0x1a),1,true)end g.util.addLabelStroke(self.label_title,ccc3(0x12,0x0b,0x06))
+self._pageNavigator=self.PageNavigator:new()self._pageNavigator:regUI(self.Button_reduce,self.Button_add,nil,true,g.soundConst.SOUND_BAG_OPEN_GRID_BTN)
+self._pageNavigator:addPageChangeCb(function(currentnum)self:setPriceStatus(currentnum)end)self:setOutSideClose(true)
+self:addWidget(self.panel)self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())
+end function initPanelData(self)if self.icon==nil then self.icon=g.priceIconFactory:createIconByTable(self._rewardData,g.priceTypeConst.TYPE_5,true)
+self.image_icon:addChild(self.icon)else self.icon:removeFromParentAndCleanup(true)self.icon=nil self:initPanelData()
+return end self:_updateHasNum()self._pageNavigator:regPageInfo(self:getBuyTimes(),1)if self._hasMinMaxAndPriceWidgets then
+self._pageNavigator:setCurrentPage(1)end self:setPriceStatus(1)self:setTodayBuyLabel()self.label_num:setText(self._pageNavigator:getCurrentPage())
+end function _updateHasNum(self)if self._itemType==g.priceTypeConst.ITEM then local dbItem=g.itemFactory:getRecord(self._itemTid)
+self.label_name:setText(dbItem.name)self.label_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(dbItem.quality)))
+self.label_ownNum:setText(g.mainData.bagData:getNumByTempId(self._itemTid))elseif self._itemType==g.priceTypeConst.HERO then
+local heroDbItem=g.databaseManager.heroReader:getRowById(self._itemTid)self.label_name:setText(heroDbItem.name)
+self.label_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(heroDbItem.init_quality)))self.label_ownNum:setText(g.mainData.herosData:getHtidNum(self._itemTid))
+else self.label_name:setText(g.priceIconFactory:getPriceNameByTypeAndID(self._itemType,0))local _,curNum=g.spendManager:checkIsEnoughByInfo(self._itemType,0,false)
+self.label_ownNum:setText(curNum)end end
+function setTodayBuyLabel(self)if self._canBuyNum==-1 then self.label_today:setVisible(false)else self.label_today:setVisible(true)
+self.label_today:setText(string.format(lang("zyl_18"),self._canBuyNum))end end
+function createTabEvent(self)local tab={["Button_confirm"]=function()self:buy()end,["Button_cancel"]=function()self:close()end,
+["Button_add10"]=function(...)self:addTen()end,["Button_reduce10"]=function(...)self:reduceTen()end,}if self._hasMinMaxAndPriceWidgets then
+tab["Button_min"]=function(...)self:min()end tab["Button_max"]=function(...)self:max()end end return tab
+end function createTabSound(self)local tab={["Button_confirm"]=g.soundConst.SOUND_UI_NORMAL_CLICK,["Button_cancel"]=g.soundConst.SOUND_UI_NORMAL_CLICK,
+["Button_add10"]=g.soundConst.SOUND_BAG_OPEN_GRID_BTN,["Button_reduce10"]=g.soundConst.SOUND_BAG_OPEN_GRID_BTN,
+}if self._hasMinMaxAndPriceWidgets then tab["Button_min"]=g.soundConst.SOUND_BAG_OPEN_GRID_BTN tab["Button_max"]=g.soundConst.SOUND_BAG_OPEN_GRID_BTN
+end return tab end function min(self)self._pageNavigator:setCurrentPage(1)self:setPriceStatus(self._pageNavigator:getCurrentPage())
+end function max(self)self._pageNavigator:setCurrentPage(self:getBuyTimes())self:setPriceStatus(self._pageNavigator:getCurrentPage())
+end function addTen(self)self._pageNavigator:setCurrentPage(self._pageNavigator:getCurrentPage()+10)self:setPriceStatus(self._pageNavigator:getCurrentPage())
+end function reduceTen(self)self._pageNavigator:setCurrentPage(self._pageNavigator:getCurrentPage()-10)
+self:setPriceStatus(self._pageNavigator:getCurrentPage())end
+function setPriceStatus(self,currentnum)self.label_num:setText(currentnum)if not self._hasMinMaxAndPriceWidgets then return end
+if self._priceType==g.priceTypeConst.ITEM then local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(self._priceId)
+if path then self.img_gold:loadTexture(path)end else self.img_gold:loadTexture(g.priceIconFactory:getPriceIconPath(self._priceType))
+end self.label_costNum:setText(self._priceNum*currentnum)end
+function buy(self)local _data={id=self._id,flag=self.flag,num=self._pageNavigator:getCurrentPage()}
+sendNotification(g.noteConst.BATCH_BUY,_data)if self._sureCb then self._sureCb(_data)end self:close()end
+function getBuyTimes(self)local nums=self:getBuyNums()local buyMax=self._notLimit and nums or g.databaseManager.currentConfigReader:getShopBuyLimit()
+local buyLimit=self._canBuyNum if buyLimit==-1 then return math.min(nums,buyMax)end return math.min(nums,math.min(buyLimit,buyMax))
+end function getBuyNums(self)local price=self._priceNum if self._priceType==g.priceTypeConst.ITEM then
+return math.floor(g.mainData.bagData:getNumByTempId(self._priceId)/price)end local _,money=g.spendManager:checkIsEnoughByInfo(self._priceType,0,false)
+return math.floor(money/price)end
+function dispose(self)super.dispose(self)self.panel=nil end
+function getName(self)return g.panelNameConst.batchBuyPanel end
+end end,true)
 _R("ui/BatchBuyPanel2",function(...) module(...,_SU"BatchBuyPanel",_PS)
 _jsonName="UI_activity_yuanxiao_buy2"
 _hasMinMaxAndPriceWidgets=false
@@ -3389,474 +3105,187 @@ end
 end
 function setNumFontSize(a,b)a.lblIconNum:setFontSize(b)end
 _B(_M,"createInstance",239,"dispose",224) end)
-_R("ui/PriceIconFactory",function()return function(...) module(...,seeall("lib.Class"),_PS)
-BaseItemIcon=_RS"itemIcon.BaseItemIcon"
-TwinsBattleItemIcon=_RS"itemIcon.TwinsBattleItemIcon"
-TwinsBattleItemWithNameIcon=_RS"itemIcon.TwinsBattleItemWithNameIcon"
-BaseItemWithNameIcon=_RS"itemIcon.BaseItemWithNameIcon"
-FragmentItemWithNameIcon=_RS"itemIcon.FragmentItemWithNameIcon"
-FragmentItemIcon=_RS"itemIcon.FragmentItemIcon"
-TemplateItem=_RS"item.TemplateItem"
-BaseHeroIcon=_RS"heroIcon.BaseHeroWithNameIcon"
-BaseMonsterIcon=_RS"monsterIcon.BaseMonsterWithNameIcon"
-PriceIcon=_RU"PriceIcon"
-SpiritItemWithNameIcon=_RS"itemIcon.SpiritItemWithNameIcon"
-SoulSkillItemIcon=_RS"itemIcon.SoulSkillItemIcon"
-SoulSkillItemWithNameIcon=_RS"itemIcon.SoulSkillItemWithNameIcon"
-SpiritItemIcon=_RS"itemIcon.SpiritItemIcon"
-FashionIcon=_RS"fashionIcon.FashionIcon"
-HeroDressIcon=_RS"fashionIcon.HeroDressIcon"
-HeadFrameNode=_RM"headFrame.item.HeadFrameNode"
-HeroLegendIcon=_RS"itemIcon.HeroLegendIcon"
-HeroLegendFragmentIcon=_RS"itemIcon.HeroLegendFragmentIcon"
-HeroLegendIconWithNameIcon=_RS"itemIcon.HeroLegendIconWithNameIcon"
-HeroLegendFragmentWithNameIcon=_RS"itemIcon.HeroLegendFragmentWithNameIcon"
-BabelTowerItemIcon=_RM"babelTower.item.BabelTowerItemIcon"
-BabelTowerItemWithNameIcon=_RM"babelTower.item.BabelTowerItemWithNameIcon"
-HeroTitleIcon=_RS"icon.HeroTitleIcon"
-_isTM=false
-_ins=nil
-local function _dbMgr(a)
-return(a._isTM and g.databaseManager_TM)or g.databaseManager
-end
-local function _mainData(a)
-return(a._isTM and g.mainData_TM)or g.mainData
-end
-local function _fullTipsMgr(a)
-return(a._isTM and g.fullScreenTipsManager_TM)or g.fullScreenTipsManager
-end
-local function _floatTipsMgr(a)
-return(a._isTM and g.floatTipsManager_TM)or g.floatTipsManager
-end
-local function _itemFactory(a)
-return(a._isTM and g.itemFactory_TM)or g.itemFactory
-end
-_M=getfenv(1)
-_B(_M,"ins",4937)
-function createIconByTable(a,b,c,d,e,f,g,h,i,j,k,l)
-if b==nil then return nil end
-return a:createIconById(b[1],b[2],b[3],c,d,e,f,g,h,i,j,k,l)
-end
-local function _wrapNamedIcon(a)
-return function(b,c,d,e,f,g,h,i,j,k,l,m)
-local n=a(c,d,e,f,g,i,h,j,k,l,m)
-if h then n:showName(h)end
-return n
-end
-end
-function createIconById(a,b,c,d,e,f,h,i,j,k,l,m,n,o)
-if b==nil or c==nil then return nil end
-d=d or 1
-e=e or g.priceTypeConst.TYPE_1
-f=f or false
-h=h or g.priceTypeConst.TIPS_TYPE_NONE
-j=j or false
-l=l or g.soundConst.SOUND_CHAT_SEND_BTN
-if not a._createIconByIdFuncMap then
-local p=g.priceTypeConst
-local q=function(b,c,d,e,f,g,h,i,j,k,l,m)
-return a:_createItem(c,d,e,f,g,i,h,j,k,l,m)
-end
-local r={
-[p.ITEM]=q,
-[p.ITEM_11]=q,
-[p.HERO]=_wrapNamedIcon(function(b,c,d,e,f,g,h,i,j,k)
-return a:_createHero(b,f,d,g,i,j,k)
-end),
-[p.MONSTER]=_wrapNamedIcon(function(b,c,d,e,f,g,h,i,j,k)
-return a:_createMonster(b,f,d,j,k)
-end),
-[p.MONSTER_TMP]=_wrapNamedIcon(function(b,c,d,e,f,g,h,i,j,k)
-return a:_createMonsterTmp(b,f,d,j,k)
-end),
-[p.FASHION]=_wrapNamedIcon(function(b,c,d,e,f,g,h,i,j,k)
-return a:_createFashionIcon(b,c,f,d,j,k)
-end),
-[p.HEAD_FRAME]=_wrapNamedIcon(function(b,c,d)
-return a:_createHeadFrame(b,d)
-end),
-[p.ITWM_HEAD_FRAME]=_wrapNamedIcon(function(b,c,d)
-return a:_createItemHeadFrame(b,d)
-end),
-[p.HERO_DRESS]=_wrapNamedIcon(function(b,c,d,e,f,g,h,i,j,k)
-return a:createHeroDressIcon(b,c,f,d,j,k)
-end),
-[p.HERO_TITLE]=_wrapNamedIcon(function(b,c,d,e,f,g,h,i,j,k)
-return a:createHeroTitleIcon(b,c,f,d,j,k)
-end),
-[p.TWINS_BATTLE_ITEM]=function(b,c,d,e,f,g,h,i,j,k,l,m)
-return a:createTwinsBattleItemIcon(c,d,e,f,g,i,h,j,k,l,m)
-end,
-[p.BABEL_TOWER_ITEM]=function(b,c,d,e,f,g,h,i,j,k,l)
-return a:createBabelTowerItemIcon(c,d,e,f,g,i,h,j,k,l)
-end,
-}
-if not a._isTM then
-r[p.SKIN]=function(b,c,d,e,f,g,h,i,j,k,l)
-local m=a:createHeroSkinIcon(c,d,g,e,k,l)
-if h then m:showName(h)end
-if f then m:showNum(h,d)end
-return m
-end
-end
-a._createIconByIdFuncMap=r
-end
-local s=a._createIconByIdFuncMap[b]
-if s then
-return s(b,c,d,e,f,h,i,j,k,l,m,n)
-end
-return a:_createPriceIcon(b,d,e,f,h,i,l,m,o)
-end
-local function _regItemClickTip(a,b,c,d,e,f,h)
-if d==g.priceTypeConst.TIPS_TYPE_CLICK then
-local i=_fullTipsMgr(a)
-i:regNode(b,i.ITEM_TYPE,c,e,f,h)
-end
-end
-function createHeroSkinIcon(a,b,c,d,e,f,g)
-local h=a.HeroDressIcon:new()
-h:setData(b,a:_getCommonItemIconType(e),c)
-_regItemClickTip(a,h,{heroSkinId=b},d,f,g)
-return h
-end
-function createHeroDressIcon(a,b,c,d,e,f,g)
-local h=a.HeroDressIcon:new()
-h:setData(b,a:_getCommonItemIconType(e))
-_regItemClickTip(a,h,{heroDressId=b},d,f,g)
-return h
-end
-function createTwinsBattleItemIcon(a,b,c,d,e,f,g,h,i,j,k,l)
-local m=a.TemplateItem:new()
-m:initData(b,c)
-local n=h and a.TwinsBattleItemWithNameIcon or a.BaseItemIcon
-local o=n:new()
-o:setItemInfo(m,a:_getCommonItemIconType(d))
-if o.lblIconNum then
-o.lblIconNum:setVisible(e)
-end
-_regItemClickTip(a,o,{twinsBattleItem=m,isShowInfoTips=g,isNotOpenOtherModule=i},f,j,k,l)
-return o
-end
-function createHeroTitleIcon(a,b,c,d,e,f,g)
-local h=a.HeroTitleIcon:new()
-h:setData(b,a:_getCommonItemIconType(e))
-_regItemClickTip(a,h,{heroTitleId=b},d,f,g)
-return h
-end
-function createBabelTowerItemIcon(a,b,c,d,e,f,g,h,i,j,k)
-local l=h and a.BabelTowerItemWithNameIcon or a.BabelTowerItemIcon
-local m=l:new()
-m:setTemplateId(b,c,a:_getCommonItemIconType(d))
-_regItemClickTip(a,m,{babelTowerItemId=b},f,j,k,isOpenflag)
-return m
-end
-function _createPriceIcon(a,b,c,d,e,f,h,i,j,k)
-local l=a.PriceIcon:new()
-c=a:getIconNumByType(b,c)
-l:regInfo(b,c,d,e,h,k)
-if b==g.priceTypeConst.EXP or b==g.priceTypeConst.HEAD_FRAME then
-return l
-end
-if f==g.priceTypeConst.TIPS_TYPE_FLOAT and not h then
-_floatTipsMgr(a):regNode(l,g.floatTipsTypeConst.NORMAL_TYPE,{label=a:getPriceNameByTypeAndID(b,0)},i)
-elseif f==g.priceTypeConst.TIPS_TYPE_CLICK then
-local m=_fullTipsMgr(a)
-m:regNode(l,m.NORMAL_TYPE,{rewardType=b,num=c},i,j)
-end
-return l
-end
-function getIconNumByType(a,b,c)
-if b==g.priceTypeConst.COPPER_LEVEL or b==g.priceTypeConst.PRESTIGE_LEVEL then
-return c*_mainData(a).userdata.level
-end
-return c
-end
-function getPriceIconPath(a,b,c)
-local d=a:_getIconNameById(b)
-if d==nil then
-Logger.showFatal("PriceIconFactory.getPriceIconPath中没有找到对应ID的图片："..b)
-return
-end
-if c and c~=g.priceTypeConst.TYPE_6 then
-return string.format("gameImage/priceIcon/%s.png",d)
-end
-return string.format("gameImage/priceIcon/%s_%d.png",d,g.priceTypeConst.TYPE_6)
-end
-local FRAGMENT_ITEM_CONST_KEYS={
-"ITEM_TYPE_FRAGMENT",
-"ITEM_TYPE_HEROFRAGMENT",
-"ITEM_TYPE_TREASUREFRAGMENT",
-"ITEM_TYPE_AWAKE_FRAGMENT",
-"ITEM_TYPE_PET_FRAGMENT",
-"ITEM_TYPE_GOD_FRAGMENT",
-"ITEM_TYPE_GOD_ANIMAL_FRAGMENT",
-"ITEM_TYPE_BROCHURE_FRAGMENT",
-"ITEM_TYPE_HALIDOM_FRAGMENT",
-"ITEM_TYPE_BINGFU_FRAGMENT",
-"ITEM_TYPE_STATUE_FRAGMENT",
-"ITEM_TYPE_BINGSHU_FRAGMENT",
-"ITEM_TYPE_JOB_SKILL_FRAGMENT",
-"ITEM_TYPE_YANWU_FRAGMENT",
-"ITEM_TYPE_COUNSELLOR_FRAGMENT",
-"ITEM_TYPE_COUNSELLOR_ARM_FRAGMENT",
-"ITEM_TYPE_PLOY_FRAGMENT",
-"ITEM_TYPE_GREAT_SEAL_FRAGMENT",
-}
-local function _isFragmentItemType(a,b)
-local c=g.itemConsts
-for d,e in ipairs(FRAGMENT_ITEM_CONST_KEYS)do
-if b==c[e]then return true end
-end
-return(not a._isTM)and(b==c.ITEM_TYPE_TOP_ANIMAL_FRAGMENT)
-end
-function _createItem(a,b,c,d,e,f,h,i,j,k,l,m)
-local n=a.TemplateItem:new()
-n:initData(b,c)
-d=a:_getCommonItemIconType(d)
-local o=g.itemConsts
-local p=n.tempItemType
-local q
-if _isFragmentItemType(a,p)then
-q=i and a.FragmentItemWithNameIcon or a.FragmentItemIcon
-elseif p==o.ITEM_TYPE_SPIRIT then
-q=i and a.SpiritItemWithNameIcon or a.SpiritItemIcon
-elseif p==o.ITEM_TYPE_HERO_LEGEND then
-q=i and a.HeroLegendIconWithNameIcon or a.HeroLegendIcon
-elseif p==o.ITEM_TYPE_HERO_LEGEND_FRAGMENT then
-q=i and a.HeroLegendFragmentWithNameIcon or a.HeroLegendFragmentIcon
-elseif p==o.ITEM_TYPE_SOUL_SKILL then
-q=i and a.SoulSkillItemWithNameIcon or a.SoulSkillItemIcon
-else
-q=i and a.BaseItemWithNameIcon or a.BaseItemIcon
-end
-local r=q:new()
-r:setItemInfo(n,d)
-if r.lblIconNum then
-r.lblIconNum:setVisible(e)
-end
-if f==g.priceTypeConst.TIPS_TYPE_CLICK then
-local s=_fullTipsMgr(a)
-s:regNode(r,s.ITEM_TYPE,{item=n,isShowInfoTips=h,isNotOpenOtherModule=j},k,l,m)
-elseif f==g.priceTypeConst.TIPS_TYPE_FLOAT then
-_floatTipsMgr(a):regNode(r,g.floatTipsTypeConst.ITEM_TYPE,{item=n,isShowInfoTips=h},k)
-end
-return r
-end
-function _createHero(a,b,c,d,e,f,h,i)
-local j=a.BaseHeroIcon:new()
-j:setHtid(b,a:_getCommonItemIconType(d))
-if c==g.priceTypeConst.TIPS_TYPE_CLICK then
-local k=_fullTipsMgr(a)
-k:regNode(j,k.HERO_TYPE,{hid=b,isShowInfoTips=e,isNotOpenOtherModule=f},h,i)
-elseif c==g.priceTypeConst.TIPS_TYPE_FLOAT then
-_floatTipsMgr(a):regNode(j,g.floatTipsTypeConst.HERO_TYPE,{hid=b,isShowInfoTips=e},h)
-end
-return j
-end
-function _createFashionIcon(a,b,c,d,e,f,g)
-local h=a.FashionIcon:new()
-h:setData(b,a:_getCommonItemIconType(e))
-_regItemClickTip(a,h,{fashionId=b,num=c},d,f,g)
-return h
-end
-function _createHeadFrame(a,b,c)
-local d=a.HeadFrameNode:new()
-d:setData(b,c)
-return d
-end
-function _createItemHeadFrame(a,b,c)
-local d=a.HeadFrameNode:new()
-d:setData(b,c,true)
-return d
-end
-function _getCommonItemIconType(a,b)
-if not a._commonItemIconTypeMap then
-local c,d=g.priceTypeConst,g.itemIconSizeTypeConst
-a._commonItemIconTypeMap={
-[c.TYPE_1]=d.ITEM_ICON_TYPE_50,
-[c.TYPE_2]=d.ITEM_ICON_TYPE_60,
-[c.TYPE_3]=d.ITEM_ICON_TYPE_70,
-[c.TYPE_4]=d.ITEM_ICON_TYPE_80,
-[c.TYPE_6]=d.SMALL_ICON,
-[c.TYPE_7]=d.ITEM_ICON_TYPE_90,
-[c.TYPE_8]=d.ITEM_ICON_SPIRIT_TYPE_120,
-[c.TYPE_9]=d.ITEM_ICON_SPIRIT_TYPE_110,
-}
-end
-return a._commonItemIconTypeMap[b]or g.itemIconSizeTypeConst.ITEM_ICON_TYPE_100
-end
-local function _createMonsterCore(a,b,c,d,e,f,h)
-local i=a.BaseMonsterIcon:new()
-local j=a:_getCommonItemIconType(e)
-if c then
-i:setTmpTid(b,j)
-else
-i:setTid(b,j)
-end
-if d==g.priceTypeConst.TIPS_TYPE_CLICK then
-local k=_fullTipsMgr(a)
-k:regNode(i,k.MONSTER_TYPE,{id=b},f,h)
-elseif d==g.priceTypeConst.TIPS_TYPE_FLOAT then
-_floatTipsMgr(a):regNode(i,g.floatTipsTypeConst.MONSTER_TYPE,{id=b},f)
-end
-return i
-end
-function _createMonster(a,b,c,d,e,f)return _createMonsterCore(a,b,false,c,d,e,f)end
-function _createMonsterTmp(a,b,c,d,e,f)return _createMonsterCore(a,b,true,c,d,e,f)end
-local ICON_NAME_PAIRS={
-"COPPER","coppericon","COPPER_LEVEL","coppericon","GOLD","goldicon","GOLD_BIND","rmbicon",
+_R("ui/PriceIconFactory",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)BaseItemIcon=require("game.struct.itemIcon.BaseItemIcon")
+TwinsBattleItemIcon=require("game.struct.itemIcon.TwinsBattleItemIcon")TwinsBattleItemWithNameIcon=require("game.struct.itemIcon.TwinsBattleItemWithNameIcon")
+BaseItemWithNameIcon=require("game.struct.itemIcon.BaseItemWithNameIcon")FragmentItemWithNameIcon=require("game.struct.itemIcon.FragmentItemWithNameIcon")
+FragmentItemIcon=require("game.struct.itemIcon.FragmentItemIcon")TemplateItem=require("game.struct.item.TemplateItem")
+BaseHeroIcon=require("game.struct.heroIcon.BaseHeroWithNameIcon")BaseMonsterIcon=require("game.struct.monsterIcon.BaseMonsterWithNameIcon")
+PriceIcon=require("ui.PriceIcon")SpiritItemWithNameIcon=require("game.struct.itemIcon.SpiritItemWithNameIcon")
+SoulSkillItemIcon=require("game.struct.itemIcon.SoulSkillItemIcon")SoulSkillItemWithNameIcon=require("game.struct.itemIcon.SoulSkillItemWithNameIcon")
+SpiritItemIcon=require("game.struct.itemIcon.SpiritItemIcon")FashionIcon=require("game.struct.fashionIcon.FashionIcon")
+HeroDressIcon=require("game.struct.fashionIcon.HeroDressIcon")HeadFrameNode=require("game.modules.headFrame.item.HeadFrameNode")
+HeroLegendIcon=require("game.struct.itemIcon.HeroLegendIcon")HeroLegendFragmentIcon=require("game.struct.itemIcon.HeroLegendFragmentIcon")
+HeroLegendIconWithNameIcon=require("game.struct.itemIcon.HeroLegendIconWithNameIcon")
+HeroLegendFragmentWithNameIcon=require("game.struct.itemIcon.HeroLegendFragmentWithNameIcon")
+BabelTowerItemIcon=require("game.modules.babelTower.item.BabelTowerItemIcon")BabelTowerItemWithNameIcon=require("game.modules.babelTower.item.BabelTowerItemWithNameIcon")
+HeroTitleIcon=require("game.struct.icon.HeroTitleIcon")_isTM=false _ins=nil local function _dbMgr(self)
+return(self._isTM and g.databaseManager_TM)or g.databaseManager end local function _mainData(self)return(self._isTM and g.mainData_TM)or g.mainData
+end local function _fullTipsMgr(self)return(self._isTM and g.fullScreenTipsManager_TM)or g.fullScreenTipsManager
+end local function _floatTipsMgr(self)return(self._isTM and g.floatTipsManager_TM)or g.floatTipsManager
+end local function _itemFactory(self)return(self._isTM and g.itemFactory_TM)or g.itemFactory end _M=getfenv(1)
+function ins(self)local cls=(type(self)=="table"and self)or _M if not rawget(cls,"_ins")then rawset(cls,"_ins",cls:new())
+end return rawget(cls,"_ins")end
+function createIconByTable(self,tb,iconType,isShowNumLbl,tipsType,isShowNameLbl,isShowInfoTips,isNotOpenOtherModule,clickBeginEffectId,clickEndCb,isOpenflag,dealNumToQian)
+if tb==nil then return nil end return self:createIconById(tb[1],tb[2],tb[3],iconType,isShowNumLbl,tipsType,isShowNameLbl,isShowInfoTips,isNotOpenOtherModule,clickBeginEffectId,clickEndCb,isOpenflag,dealNumToQian)
+end local function _wrapNamedIcon(builder)return function(rewardType,id,num,iconType,isShowNumLbl,tipsType,isShowNameLbl,isShowInfoTips,isNotOpenOtherModule,clickBeginEffectId,clickEndCb,isOpenflag)
+local icon=builder(id,num,iconType,isShowNumLbl,tipsType,isShowInfoTips,isShowNameLbl,isNotOpenOtherModule,clickBeginEffectId,clickEndCb,isOpenflag)
+if isShowNameLbl then icon:showName(isShowNameLbl)end return icon end end
+function createIconById(self,rewardType,id,num,iconType,isShowNumLbl,tipsType,isShowNameLbl,isShowInfoTips,isNotOpenOtherModule,clickBeginEffectId,clickEndCb,isOpenflag,dealNumToQian)
+if rewardType==nil or id==nil then return nil end num=num or 1 iconType=iconType or g.priceTypeConst.TYPE_1
+isShowNumLbl=isShowNumLbl or false tipsType=tipsType or g.priceTypeConst.TIPS_TYPE_NONE isShowInfoTips=isShowInfoTips or false
+clickBeginEffectId=clickBeginEffectId or g.soundConst.SOUND_CHAT_SEND_BTN if not self._createIconByIdFuncMap then
+local pt=g.priceTypeConst local funcItem=function(_,iId,iNum,iType,showNum,tType,showName,showInfo,notOpen,snd,endCb,openFlag)
+return self:_createItem(iId,iNum,iType,showNum,tType,showInfo,showName,notOpen,snd,endCb,openFlag)end
+local m={[pt.ITEM]=funcItem,[pt.ITEM_11]=funcItem,[pt.HERO]=_wrapNamedIcon(function(iId,_,iType,_,tType,showInfo,_,notOpen,snd,endCb)
+return self:_createHero(iId,tType,iType,showInfo,notOpen,snd,endCb)end),[pt.MONSTER]=_wrapNamedIcon(function(iId,_,iType,_,tType,_,_,_,snd,endCb)
+return self:_createMonster(iId,tType,iType,snd,endCb)end),[pt.MONSTER_TMP]=_wrapNamedIcon(function(iId,_,iType,_,tType,_,_,_,snd,endCb)
+return self:_createMonsterTmp(iId,tType,iType,snd,endCb)end),[pt.FASHION]=_wrapNamedIcon(function(iId,iNum,iType,_,tType,_,_,_,snd,endCb)
+return self:_createFashionIcon(iId,iNum,tType,iType,snd,endCb)end),[pt.HEAD_FRAME]=_wrapNamedIcon(function(iId,_,iType)
+return self:_createHeadFrame(iId,iType)end),[pt.ITWM_HEAD_FRAME]=_wrapNamedIcon(function(iId,_,iType)
+return self:_createItemHeadFrame(iId,iType)end),[pt.HERO_DRESS]=_wrapNamedIcon(function(iId,iNum,iType,_,tType,_,_,_,snd,endCb)
+return self:createHeroDressIcon(iId,iNum,tType,iType,snd,endCb)end),[pt.HERO_TITLE]=_wrapNamedIcon(function(iId,iNum,iType,_,tType,_,_,_,snd,endCb)
+return self:createHeroTitleIcon(iId,iNum,tType,iType,snd,endCb)end),[pt.TWINS_BATTLE_ITEM]=function(_,iId,iNum,iType,showNum,tType,showName,showInfo,notOpen,snd,endCb,openFlag)
+return self:createTwinsBattleItemIcon(iId,iNum,iType,showNum,tType,showInfo,showName,notOpen,snd,endCb,openFlag)
+end,[pt.BABEL_TOWER_ITEM]=function(_,iId,iNum,iType,showNum,tType,showName,showInfo,notOpen,snd,endCb)
+return self:createBabelTowerItemIcon(iId,iNum,iType,showNum,tType,showInfo,showName,notOpen,snd,endCb)end,
+}if not self._isTM then m[pt.SKIN]=function(_,iId,iNum,iType,showNum,tType,showName,_,_,snd,endCb)local icon=self:createHeroSkinIcon(iId,iNum,tType,iType,snd,endCb)
+if showName then icon:showName(showName)end if showNum then icon:showNum(showName,iNum)end return icon
+end end self._createIconByIdFuncMap=m end local func=self._createIconByIdFuncMap[rewardType]if func then
+return func(rewardType,id,num,iconType,isShowNumLbl,tipsType,isShowNameLbl,isShowInfoTips,isNotOpenOtherModule,clickBeginEffectId,clickEndCb,isOpenflag)
+end return self:_createPriceIcon(rewardType,num,iconType,isShowNumLbl,tipsType,isShowNameLbl,clickBeginEffectId,clickEndCb,dealNumToQian)
+end local function _regItemClickTip(self,icon,payload,tipsType,clickBeginEffectId,clickEndCb,isOpenflag)
+if tipsType==g.priceTypeConst.TIPS_TYPE_CLICK then local fullTips=_fullTipsMgr(self)fullTips:regNode(icon,fullTips.ITEM_TYPE,payload,clickBeginEffectId,clickEndCb,isOpenflag)
+end end function createHeroSkinIcon(self,id,num,tipsType,iconType,clickBeginEffectId,clickEndCb)local icon=self.HeroDressIcon:new()
+icon:setData(id,self:_getCommonItemIconType(iconType),num)_regItemClickTip(self,icon,{heroSkinId=id},tipsType,clickBeginEffectId,clickEndCb)
+return icon end function createHeroDressIcon(self,id,num,tipsType,iconType,clickBeginEffectId,clickEndCb)
+local icon=self.HeroDressIcon:new()icon:setData(id,self:_getCommonItemIconType(iconType))_regItemClickTip(self,icon,{heroDressId=id},tipsType,clickBeginEffectId,clickEndCb)
+return icon end function createTwinsBattleItemIcon(self,id,num,iconType,isShowNumLbl,tipsType,isShowInfoTips,isShowNameLbl,isNotOpenOtherModule,clickBeginEffectId,clickEndCb,isOpenflag)
+local item=self.TemplateItem:new()item:initData(id,num)local Class=isShowNameLbl and self.TwinsBattleItemWithNameIcon or self.BaseItemIcon
+local itemIcon=Class:new()itemIcon:setItemInfo(item,self:_getCommonItemIconType(iconType))if itemIcon.lblIconNum then
+itemIcon.lblIconNum:setVisible(isShowNumLbl)end _regItemClickTip(self,itemIcon,{twinsBattleItem=item,isShowInfoTips=isShowInfoTips,isNotOpenOtherModule=isNotOpenOtherModule},tipsType,clickBeginEffectId,clickEndCb,isOpenflag)
+return itemIcon end function createHeroTitleIcon(self,id,num,tipsType,iconType,clickBeginEffectId,clickEndCb)
+local icon=self.HeroTitleIcon:new()icon:setData(id,self:_getCommonItemIconType(iconType))_regItemClickTip(self,icon,{heroTitleId=id},tipsType,clickBeginEffectId,clickEndCb)
+return icon end function createBabelTowerItemIcon(self,id,num,iconType,isShowNumLbl,tipsType,isShowInfoTips,isShowNameLbl,isNotOpenOtherModule,clickBeginEffectId,clickEndCb)
+local Class=isShowNameLbl and self.BabelTowerItemWithNameIcon or self.BabelTowerItemIcon local icon=Class:new()
+icon:setTemplateId(id,num,self:_getCommonItemIconType(iconType))_regItemClickTip(self,icon,{babelTowerItemId=id},tipsType,clickBeginEffectId,clickEndCb,isOpenflag)
+return icon end function _createPriceIcon(self,rewardType,num,iconType,isShowNumLbl,tipsType,isShowNameLbl,clickBeginEffectId,clickEndCb,dealNumToQian)
+local priceIcon=self.PriceIcon:new()num=self:getIconNumByType(rewardType,num)priceIcon:regInfo(rewardType,num,iconType,isShowNumLbl,isShowNameLbl,dealNumToQian)
+if rewardType==g.priceTypeConst.EXP or rewardType==g.priceTypeConst.HEAD_FRAME then return priceIcon end
+if tipsType==g.priceTypeConst.TIPS_TYPE_FLOAT and not isShowNameLbl then _floatTipsMgr(self):regNode(priceIcon,g.floatTipsTypeConst.NORMAL_TYPE,{label=self:getPriceNameByTypeAndID(rewardType,0)},clickBeginEffectId)
+elseif tipsType==g.priceTypeConst.TIPS_TYPE_CLICK then local fullTips=_fullTipsMgr(self)fullTips:regNode(priceIcon,fullTips.NORMAL_TYPE,{rewardType=rewardType,num=num},clickBeginEffectId,clickEndCb)
+end return priceIcon end function getIconNumByType(self,type,num)if type==g.priceTypeConst.COPPER_LEVEL or type==g.priceTypeConst.PRESTIGE_LEVEL then
+return num*_mainData(self).userdata.level end return num end
+function getPriceIconPath(self,rewardType,iconType)local name=self:_getIconNameById(rewardType)if name==nil then
+name=self:_getIconNameById(g.priceTypeConst.GOLD)or"gold"end if iconType and iconType~=g.priceTypeConst.TYPE_6 then
+return string.format("gameImage/priceIcon/%s.png",name)end return string.format("gameImage/priceIcon/%s_%d.png",name,g.priceTypeConst.TYPE_6)
+end local FRAGMENT_ITEM_CONST_KEYS={"ITEM_TYPE_FRAGMENT","ITEM_TYPE_HEROFRAGMENT",
+"ITEM_TYPE_TREASUREFRAGMENT","ITEM_TYPE_AWAKE_FRAGMENT","ITEM_TYPE_PET_FRAGMENT","ITEM_TYPE_GOD_FRAGMENT",
+"ITEM_TYPE_GOD_ANIMAL_FRAGMENT","ITEM_TYPE_BROCHURE_FRAGMENT","ITEM_TYPE_HALIDOM_FRAGMENT",
+"ITEM_TYPE_BINGFU_FRAGMENT","ITEM_TYPE_STATUE_FRAGMENT","ITEM_TYPE_BINGSHU_FRAGMENT",
+"ITEM_TYPE_JOB_SKILL_FRAGMENT","ITEM_TYPE_YANWU_FRAGMENT","ITEM_TYPE_COUNSELLOR_FRAGMENT",
+"ITEM_TYPE_COUNSELLOR_ARM_FRAGMENT","ITEM_TYPE_PLOY_FRAGMENT","ITEM_TYPE_GREAT_SEAL_FRAGMENT",}local function _isFragmentItemType(self,itemType)
+local ic=g.itemConsts for _,k in ipairs(FRAGMENT_ITEM_CONST_KEYS)do if itemType==ic[k]then return true end
+end return(not self._isTM)and(itemType==ic.ITEM_TYPE_TOP_ANIMAL_FRAGMENT)end
+function _createItem(self,id,num,iconType,isShowNumLbl,tipsType,isShowInfoTips,isShowNameLbl,isNotOpenOtherModule,clickBeginEffectId,clickEndCb,isOpenflag)
+local item=self.TemplateItem:new()item:initData(id,num)iconType=self:_getCommonItemIconType(iconType)
+local ic=g.itemConsts local t=item.tempItemType local Class if _isFragmentItemType(self,t)then Class=isShowNameLbl and self.FragmentItemWithNameIcon or self.FragmentItemIcon
+elseif t==ic.ITEM_TYPE_SPIRIT then Class=isShowNameLbl and self.SpiritItemWithNameIcon or self.SpiritItemIcon
+elseif t==ic.ITEM_TYPE_HERO_LEGEND then Class=isShowNameLbl and self.HeroLegendIconWithNameIcon or self.HeroLegendIcon
+elseif t==ic.ITEM_TYPE_HERO_LEGEND_FRAGMENT then Class=isShowNameLbl and self.HeroLegendFragmentWithNameIcon or self.HeroLegendFragmentIcon
+elseif t==ic.ITEM_TYPE_SOUL_SKILL then Class=isShowNameLbl and self.SoulSkillItemWithNameIcon or self.SoulSkillItemIcon
+else Class=isShowNameLbl and self.BaseItemWithNameIcon or self.BaseItemIcon end local itemIcon=Class:new()
+itemIcon:setItemInfo(item,iconType)if itemIcon.lblIconNum then itemIcon.lblIconNum:setVisible(isShowNumLbl)
+end if tipsType==g.priceTypeConst.TIPS_TYPE_CLICK then local fullTips=_fullTipsMgr(self)fullTips:regNode(itemIcon,fullTips.ITEM_TYPE,{item=item,isShowInfoTips=isShowInfoTips,isNotOpenOtherModule=isNotOpenOtherModule},clickBeginEffectId,clickEndCb,isOpenflag)
+elseif tipsType==g.priceTypeConst.TIPS_TYPE_FLOAT then _floatTipsMgr(self):regNode(itemIcon,g.floatTipsTypeConst.ITEM_TYPE,{item=item,isShowInfoTips=isShowInfoTips},clickBeginEffectId)
+end return itemIcon end function _createHero(self,id,tipsType,iconType,isShowInfoTips,isNotOpenOtherModule,clickBeginEffectId,clickEndCb)
+local heroIcon=self.BaseHeroIcon:new()heroIcon:setHtid(id,self:_getCommonItemIconType(iconType))if tipsType==g.priceTypeConst.TIPS_TYPE_CLICK then
+local fullTips=_fullTipsMgr(self)fullTips:regNode(heroIcon,fullTips.HERO_TYPE,{hid=id,isShowInfoTips=isShowInfoTips,isNotOpenOtherModule=isNotOpenOtherModule},clickBeginEffectId,clickEndCb)
+elseif tipsType==g.priceTypeConst.TIPS_TYPE_FLOAT then _floatTipsMgr(self):regNode(heroIcon,g.floatTipsTypeConst.HERO_TYPE,{hid=id,isShowInfoTips=isShowInfoTips},clickBeginEffectId)
+end return heroIcon end function _createFashionIcon(self,id,num,tipsType,iconType,clickBeginEffectId,clickEndCb)
+local fashionIcon=self.FashionIcon:new()fashionIcon:setData(id,self:_getCommonItemIconType(iconType))
+_regItemClickTip(self,fashionIcon,{fashionId=id,num=num},tipsType,clickBeginEffectId,clickEndCb)return fashionIcon
+end function _createHeadFrame(self,id,iconType)local node=self.HeadFrameNode:new()node:setData(id,iconType)
+return node end function _createItemHeadFrame(self,id,iconType)local node=self.HeadFrameNode:new()node:setData(id,iconType,true)
+return node end function _getCommonItemIconType(self,iconType)if not self._commonItemIconTypeMap then
+local pt,sz=g.priceTypeConst,g.itemIconSizeTypeConst self._commonItemIconTypeMap={[pt.TYPE_1]=sz.ITEM_ICON_TYPE_50,
+[pt.TYPE_2]=sz.ITEM_ICON_TYPE_60,[pt.TYPE_3]=sz.ITEM_ICON_TYPE_70,[pt.TYPE_4]=sz.ITEM_ICON_TYPE_80,[pt.TYPE_6]=sz.SMALL_ICON,
+[pt.TYPE_7]=sz.ITEM_ICON_TYPE_90,[pt.TYPE_8]=sz.ITEM_ICON_SPIRIT_TYPE_120,[pt.TYPE_9]=sz.ITEM_ICON_SPIRIT_TYPE_110,
+}end return self._commonItemIconTypeMap[iconType]or g.itemIconSizeTypeConst.ITEM_ICON_TYPE_100 end local function _createMonsterCore(self,id,isTmp,tipsType,iconType,clickBeginEffectId,clickEndCb)
+local monsterIcon=self.BaseMonsterIcon:new()local sz=self:_getCommonItemIconType(iconType)if isTmp then
+monsterIcon:setTmpTid(id,sz)else monsterIcon:setTid(id,sz)end if tipsType==g.priceTypeConst.TIPS_TYPE_CLICK then
+local fullTips=_fullTipsMgr(self)fullTips:regNode(monsterIcon,fullTips.MONSTER_TYPE,{id=id},clickBeginEffectId,clickEndCb)
+elseif tipsType==g.priceTypeConst.TIPS_TYPE_FLOAT then _floatTipsMgr(self):regNode(monsterIcon,g.floatTipsTypeConst.MONSTER_TYPE,{id=id},clickBeginEffectId)
+end return monsterIcon end function _createMonster(self,id,tipsType,iconType,clickBeginEffectId,clickEndCb)
+return _createMonsterCore(self,id,false,tipsType,iconType,clickBeginEffectId,clickEndCb)end
+function _createMonsterTmp(self,id,tipsType,iconType,clickBeginEffectId,clickEndCb)return _createMonsterCore(self,id,true,tipsType,iconType,clickBeginEffectId,clickEndCb)
+end local ICON_NAME_PAIRS={"COPPER","coppericon","COPPER_LEVEL","coppericon","GOLD","goldicon","GOLD_BIND","rmbicon",
 "ACTION","executionicon","ARENA_COIN","arenacoinicon","STONE","stoneicon","DESTINY_STAR","destinystaricon",
 "TOWER_COIN","towercoinicon","EXECUTION","execution","HERO_SOUL","herosoulicon","PRESTIGE","arenacoinicon",
 "PRESTIGE_LEVEL","arenacoinicon","TRADE_COIN","tradecoinicon","AWAKEARM_COIN","awakearmicon",
 "GUILD_CONTRIBUTION","guildcontributionicon","ENERGY","energy","WORLDBOSS","worldboss","FC","zhandouli",
 "REBEL_COIN","rebelcoin","VIP_EXP","vipexpicon","RECHARGE_ACCUM","rechargeAccum","ACHIEVEMENT","achievement",
-"INTEGRAL","integral","EXP","exp","FAME","renown","PET_COIN","pet","TEAM_COIN","teamcoin",
-"CROSS_COIN","rongyao","LORDWAR_COIN","lordwarcoin","GODARM_COIN","shenbingjingshi",
-"GODANIMAL_COIN","godAnimalcoin","STAR_SOUL_COIN","xinghunshi","GRAIN","liangcao",
-"HERO_LEGEND_COIN","zhujian","LEGEND_BOOK_COIN","xunshubi","LUCKY_COIN","dahuanlebi",
-"HAPPY_LOTTERY_COIN","dachoujiangquan","GOLDEN_CUP","dajinzhan","COPPER_COIN","dayinzun",
-"POTTERY_COIN","datongbei","BROCHURE_COIN","jinnanglingjing","BROCHURE_SCORE","integral",
+"INTEGRAL","integral","EXP","exp","FAME","renown","PET_COIN","pet","TEAM_COIN","teamcoin","CROSS_COIN","rongyao","LORDWAR_COIN","lordwarcoin","GODARM_COIN","shenbingjingshi",
+"GODANIMAL_COIN","godAnimalcoin","STAR_SOUL_COIN","xinghunshi","GRAIN","liangcao","HERO_LEGEND_COIN","zhujian","LEGEND_BOOK_COIN","xunshubi","LUCKY_COIN","dahuanlebi",
+"HAPPY_LOTTERY_COIN","dachoujiangquan","GOLDEN_CUP","dajinzhan","COPPER_COIN","dayinzun","POTTERY_COIN","datongbei","BROCHURE_COIN","jinnanglingjing","BROCHURE_SCORE","integral",
 "BROCHURE_STAR","destinystaricon","BROCHURE_POINT","jicedian","HUNT_DEER_COIN","weiming",
-"SUPER_CHECK_IN_SCORE","active","BINGFU_COIN","jianghun","TK_CEREMONY_EXP","sanguojingyan",
-"SPIRIT_COIN","spiritexp","DARK_GOLD_COIN","anjin","SAVE_GOLD_COIN","daijin",
+"SUPER_CHECK_IN_SCORE","active","BINGFU_COIN","jianghun","TK_CEREMONY_EXP","sanguojingyan","SPIRIT_COIN","spiritexp","DARK_GOLD_COIN","anjin","SAVE_GOLD_COIN","daijin",
 "SAVE_GOLD_TICKET","duihuanquan","CLASSICWAR_COIN","zhanji","CLASSICWAR_POINT","zhanji",
 "BINGSHU_YANBINGYU","yanbingyu","DEVIL_COIN","devil_coin","SOARING_COIN","soaring_coin",
-"GOD_ANIMAL_EXPLORE_COIN","godanimal_tanxianbi","NATIONALWAR_COIN","nationalwar_coin",
-"UNIFY_WORLD_COIN","unifyworld_coin","FIRST_RIDE_COIN","firstride_coin",
+"GOD_ANIMAL_EXPLORE_COIN","godanimal_tanxianbi","NATIONALWAR_COIN","nationalwar_coin","UNIFY_WORLD_COIN","unifyworld_coin","FIRST_RIDE_COIN","firstride_coin",
 "SKINCOIN_PURPLE","skincoin_purple","SKINCOIN_ORANGE","skincoin_orange","SKINCOIN_RED","skincoin_red",
-"SKINCOIN_GOLD","skincoin_gold","SKINCOIN_DARKGOLD","skincoin_darkgold",
-"WEELY_COIN","weekly_gold","MONTHLY_COIN","monthly_gold","BINGO_STAR","star1","BINGO_DOUBLESTAR","star2",
+"SKINCOIN_GOLD","skincoin_gold","SKINCOIN_DARKGOLD","skincoin_darkgold","WEELY_COIN","weekly_gold","MONTHLY_COIN","monthly_gold","BINGO_STAR","star1","BINGO_DOUBLESTAR","star2",
 "RARE_TREASURE_COIN","mibaobi_coin","KING_CONTEND_SCORE","csrank","QUSHUIYAN_SCORE","qushuiyan_score",
 "CROSS_GUILD_COIN","zhangongling_coin","VOUCHER_COIN","zhigouquan","HUNSHIXILIAN_COIN","xilianjifen",
 "BEAUTY_COIN","beauty_coin","CLEANBATTLE_COIN","cleanbattle_coin","CROSSTECH_COIN","rongyaoxunzhang",
 "SECRETPASS_SCORE","mizhaojifen","EIGHT_YEARS_SCORE","zhanlingjifen","LUCKY_EGG_TICKET","choujiangquan",
 "EIGHT_YEARS_TICKET","tejiangquan","EIGHT_YEARS_EXCHANGE","duihuanquan","TIME_MACHINE_VOUCHER_COIN","shiguangbi",
-}
-function _getIconNameById(a,b)
-if a._iconNameTb then return a._iconNameTb[b]end
-local c={}
-local d=g.priceTypeConst
-for e=1,#ICON_NAME_PAIRS,2 do
-local f=d[ICON_NAME_PAIRS[e]]
-if f~=nil then c[f]=ICON_NAME_PAIRS[e+1]end
-end
-a:_populateExtraIconNames(c)
-a._iconNameTb=c
-return c[b]
-end
-function _populateExtraIconNames(a,b)
-local c=g.priceTypeConst
-b[c.NINE_LUCKY_EGG_TICKET]="niudanbi"
-b[c.NINE_YEARS_COIN1]="qingdianbi"
-b[c.NINE_YEARS_COIN2]="qingdianquan"
-b[c.NINE_EDICT_COIN]="qingdianzhanling"
-b[c.NINE_CAKE_COIN]="cakejifen"
-b[c.IRON_GOLD_COIN]="xuanjinfu"
-end
-function getPriceDesByType(a,b)return _dbMgr(a).priceIconReader:getDes(b)end
-function getPriceNameByTypeAndID(a,b,c)
-local d=_dbMgr(a)
-if b==g.priceTypeConst.ITEM then
-local e=a.TemplateItem:new()
-e:initData(c,1)
-return e.dbItem.name
-elseif b==g.priceTypeConst.HERO then
-return d.heroReader:getRowById(c)["name"]
-elseif b==g.priceTypeConst.ITWM_HEAD_FRAME then
-return g.databaseManager.headFrameReader:getRowById(c)["avatar_box_name"]
-end
-return d.priceIconReader:getName(b)or lang("translate_799")
-end
-function getPriceQualityByTypeAndID(a,b,c)
-local d=_dbMgr(a)
-if b==g.priceTypeConst.ITEM then
-local e=a.TemplateItem:new()
-e:initData(c,1)
-return e.dbItem.quality
-elseif b==g.priceTypeConst.HERO then
-return d.heroReader:getRowById(c).init_quality
-elseif b==g.priceTypeConst.FC then
-return 1
-end
-return d.priceIconReader:getQualityById(b)
-end
-function getNameByTable(a,b)return a:getPriceNameByTypeAndID(b[1],b[2])end
-function getNumByTable(a,b)return a:getIconNumByType(b[1],b[3])end
-local USERDATA_GETTER_PAIRS={
-"ARENA_COIN","getArenaCoin","HERO_SOUL","getHeroSoul","TOWER_COIN","getTowerCoin",
-"GOLD","getGoldRecharge","COPPER","getCopper","WORLDBOSS","getBossCoin",
-"EXECUTION","getExecution","ENERGY","getEnergy","AWAKEARM_COIN","getAwakeArmCoin",
-"REBEL_COIN","getRebelCoin","VIP_EXP","getVipExp","FAME","getFame",
-"PET_COIN","getPetCoin","TEAM_COIN","getWroldTeamCoin","CROSS_COIN","getCrossBattleCoin",
+}function _getIconNameById(self,id)if self._iconNameTb then return self._iconNameTb[id]end local nameTb={}
+local pt=g.priceTypeConst for i=1,#ICON_NAME_PAIRS,2 do local k=pt[ICON_NAME_PAIRS[i]]if k~=nil then nameTb[k]=ICON_NAME_PAIRS[i+1]end
+end self:_populateExtraIconNames(nameTb)self._iconNameTb=nameTb return nameTb[id]end
+function _populateExtraIconNames(self,nameTb)local pt=g.priceTypeConst nameTb[pt.NINE_LUCKY_EGG_TICKET]="niudanbi"
+nameTb[pt.NINE_YEARS_COIN1]="qingdianbi"nameTb[pt.NINE_YEARS_COIN2]="qingdianquan"nameTb[pt.NINE_EDICT_COIN]="qingdianzhanling"
+nameTb[pt.NINE_CAKE_COIN]="cakejifen"nameTb[pt.IRON_GOLD_COIN]="xuanjinfu"end
+function getPriceDesByType(self,type)return _dbMgr(self).priceIconReader:getDes(type)end
+function getPriceNameByTypeAndID(self,type,id)local dbMgr=_dbMgr(self)if type==g.priceTypeConst.ITEM then
+local item=self.TemplateItem:new()item:initData(id,1)return item.dbItem.name elseif type==g.priceTypeConst.HERO then
+return dbMgr.heroReader:getRowById(id)["name"]elseif type==g.priceTypeConst.ITWM_HEAD_FRAME then return g.databaseManager.headFrameReader:getRowById(id)["avatar_box_name"]
+end return dbMgr.priceIconReader:getName(type)or lang("translate_799")end
+function getPriceQualityByTypeAndID(self,type,id)local dbMgr=_dbMgr(self)if type==g.priceTypeConst.ITEM then
+local item=self.TemplateItem:new()item:initData(id,1)return item.dbItem.quality elseif type==g.priceTypeConst.HERO then
+return dbMgr.heroReader:getRowById(id).init_quality elseif type==g.priceTypeConst.FC then return 1 end
+return dbMgr.priceIconReader:getQualityById(type)end
+function getNameByTable(self,tb)if not tb then return""end return self:getPriceNameByTypeAndID(tb[1],tb[2])
+end function getNumByTable(self,tb)if not tb then return 0 end return self:getIconNumByType(tb[1],tb[3])
+end local USERDATA_GETTER_PAIRS={"ARENA_COIN","getArenaCoin","HERO_SOUL","getHeroSoul","TOWER_COIN","getTowerCoin",
+"GOLD","getGoldRecharge","COPPER","getCopper","WORLDBOSS","getBossCoin","EXECUTION","getExecution","ENERGY","getEnergy","AWAKEARM_COIN","getAwakeArmCoin",
+"REBEL_COIN","getRebelCoin","VIP_EXP","getVipExp","FAME","getFame","PET_COIN","getPetCoin","TEAM_COIN","getWroldTeamCoin","CROSS_COIN","getCrossBattleCoin",
 "LORDWAR_COIN","getLordwarCoin","GODARM_COIN","getGodArmCoin","GODANIMAL_COIN","getGodAnimalCoin",
 "STAR_SOUL_COIN","getStarSoulCoin","GRAIN","getGrain","HERO_LEGEND_COIN","getHeroLegendCoin",
-"LEGEND_BOOK_COIN","getLegendBookCoin","HUNT_DEER_COIN","getHuntDeerCoin",
-"BINGFU_COIN","getBingFuCoin","DEVIL_COIN","getDevilCoin","SOARING_COIN","getSoaringCoin",
-"SKINCOIN_PURPLE","getSkincoin_purplen","SKINCOIN_ORANGE","getSkincoin_orange",
-"SKINCOIN_RED","getSkincoin_red","SKINCOIN_GOLD","getSkincoin_gold","SKINCOIN_DARKGOLD","getSkincoin_darkgold",
+"LEGEND_BOOK_COIN","getLegendBookCoin","HUNT_DEER_COIN","getHuntDeerCoin","BINGFU_COIN","getBingFuCoin","DEVIL_COIN","getDevilCoin","SOARING_COIN","getSoaringCoin",
+"SKINCOIN_PURPLE","getSkincoin_purplen","SKINCOIN_ORANGE","getSkincoin_orange","SKINCOIN_RED","getSkincoin_red","SKINCOIN_GOLD","getSkincoin_gold","SKINCOIN_DARKGOLD","getSkincoin_darkgold",
 "HUNSHIXILIAN_COIN","getHunshixilian_coin","EIGHT_YEARS_SCORE","getActivity_8years_score",
-"EIGHT_YEARS_EXCHANGE","getActivity_8years_exchange",
-}
-function getValueByType(a,b)
-local c=_mainData(a)
-local d=g.priceTypeConst
-if not a._userdataGetterMap then
-local e={}
-for f=1,#USERDATA_GETTER_PAIRS,2 do
-local h=d[USERDATA_GETTER_PAIRS[f]]
-if h~=nil then e[h]=USERDATA_GETTER_PAIRS[f+1]end
+"EIGHT_YEARS_EXCHANGE","getActivity_8years_exchange",}
+function getValueByType(self,type)local mainData=_mainData(self)local pt=g.priceTypeConst if not self._userdataGetterMap then
+local map={}for i=1,#USERDATA_GETTER_PAIRS,2 do local k=pt[USERDATA_GETTER_PAIRS[i]]if k~=nil then map[k]=USERDATA_GETTER_PAIRS[i+1]end
+end self._userdataGetterMap=map end local udMethod=self._userdataGetterMap[type]if udMethod then return mainData.userdata[udMethod](mainData.userdata)
+elseif type==pt.GUILD_CONTRIBUTION then return mainData.legionData:getGuildContribute()elseif type==pt.RECHARGE_ACCUM then
+return mainData.userdata.gold_recharge_accum_all elseif type==pt.SUPER_CHECK_IN_SCORE then return mainData.dayTaskData:getSuperCheckInScore()
+elseif type==pt.BINGO_STAR then return mainData.actBingoData:getStarNum()elseif type==pt.BINGO_DOUBLESTAR then
+return mainData.actBingoData:getDoubleStarNum()elseif not self._isTM then if type==pt.NINE_LUCKY_EGG_TICKET then
+return mainData.actNineYearsData.lucky_ticket elseif type==pt.NINE_YEARS_COIN1 then return mainData.actNineYearsData.year_coin
+elseif type==pt.NINE_YEARS_COIN2 then return mainData.actNineYearsData.year_ticket elseif type==pt.NINE_EDICT_COIN then
+return mainData.actNineYearsData.edict_score elseif type==pt.NINE_CAKE_COIN then return mainData.actNineYearsData.personal_score
+elseif type==pt.IRON_GOLD_COIN then return mainData.userdata:getIronGoldCoin()end end Logger.showFatal("没当前资源返回"..type)
+end function createIconById_revert(self,rewardType,id,num,iconType,isShowNumLbl,tipsType,isShowNameLbl,isShowInfoTips,isNotOpenOtherModule,clickBeginEffectId,clickEndCb)
+local sizeType=iconType if rewardType==g.priceTypeConst.ITEM and _itemFactory(self):getItemTypeByTid(id)==g.itemConsts.ITEM_TYPE_SPIRIT then
+if iconType==g.priceTypeConst.TYPE_4 then sizeType=g.priceTypeConst.TYPE_5 elseif iconType==g.priceTypeConst.TYPE_5 then
+sizeType=g.priceTypeConst.TYPE_8 end end local temp=self:createIconById(rewardType,id,num,sizeType,isShowNumLbl,tipsType,isShowNameLbl,isShowInfoTips,isNotOpenOtherModule,clickBeginEffectId,clickEndCb)
+if iconType==g.priceTypeConst.TYPE_4 and temp.setIconOffsetPosY then temp:setIconOffsetPosY(10)end return temp
+end function createIconByTable_revert(self,tb,iconType,isShowNumLbl,tipsType,isShowNameLbl,isShowInfoTips,isNotOpenOtherModule,clickBeginEffectId,clickEndCb)
+if tb==nil then return nil end return self:createIconById_revert(tb[1],tb[2],tb[3],iconType,isShowNumLbl,tipsType,isShowNameLbl,isShowInfoTips,isNotOpenOtherModule,clickBeginEffectId,clickEndCb)
 end
-a._userdataGetterMap=e
-end
-local i=a._userdataGetterMap[b]
-if i then
-return c.userdata[i](c.userdata)
-elseif b==d.GUILD_CONTRIBUTION then
-return c.legionData:getGuildContribute()
-elseif b==d.RECHARGE_ACCUM then
-return c.userdata.gold_recharge_accum_all
-elseif b==d.SUPER_CHECK_IN_SCORE then
-return c.dayTaskData:getSuperCheckInScore()
-elseif b==d.BINGO_STAR then
-return c.actBingoData:getStarNum()
-elseif b==d.BINGO_DOUBLESTAR then
-return c.actBingoData:getDoubleStarNum()
-elseif not a._isTM then
-if b==d.NINE_LUCKY_EGG_TICKET then
-return c.actNineYearsData.lucky_ticket
-elseif b==d.NINE_YEARS_COIN1 then
-return c.actNineYearsData.year_coin
-elseif b==d.NINE_YEARS_COIN2 then
-return c.actNineYearsData.year_ticket
-elseif b==d.NINE_EDICT_COIN then
-return c.actNineYearsData.edict_score
-elseif b==d.NINE_CAKE_COIN then
-return c.actNineYearsData.personal_score
-elseif b==d.IRON_GOLD_COIN then
-return c.userdata:getIronGoldCoin()
-end
-end
-Logger.showFatal("没当前资源返回"..b)
-end
-function createIconById_revert(a,b,c,d,e,f,h,i,j,k,l,m)
-local n=e
-if b==g.priceTypeConst.ITEM and _itemFactory(a):getItemTypeByTid(c)==g.itemConsts.ITEM_TYPE_SPIRIT then
-if e==g.priceTypeConst.TYPE_4 then
-n=g.priceTypeConst.TYPE_5
-elseif e==g.priceTypeConst.TYPE_5 then
-n=g.priceTypeConst.TYPE_8
-end
-end
-local o=a:createIconById(b,c,d,n,f,h,i,j,k,l,m)
-if e==g.priceTypeConst.TYPE_4 and o.setIconOffsetPosY then
-o:setIconOffsetPosY(10)
-end
-return o
-end
-function createIconByTable_revert(a,b,c,d,e,f,g,h,i,j)
-if b==nil then return nil end
-return a:createIconById_revert(b[1],b[2],b[3],c,d,e,f,g,h,i,j)
-end end end,true)
+end end,true)
 _R("ui/QuickOpenBoxBuyPanel",function(...) module(...,_SU"BasePanel",_PS)
 function ctor(a,b,c)
 super.ctor(a)
@@ -5198,115 +4627,53 @@ h:addChild(f)
 return h
 end
 _B(_M,"dispose",2) end)
-_R("ui/commonTipsUI/TemplateGodAnimalSkillTipsUI",function(...) module(...,_SU"commonTipsUI.BaseTemplateEquipTipsUI",_PS)_M=getfenv(1)
-function ctor(a,b)
-a.skillId=b[1]
-a.item=b[2]
-a:initLayout()
+_R("ui/commonTipsUI/TemplateGodAnimalSkillTipsUI",function()return function(...)
+module(...,seeall("ui.commonTipsUI.BaseTemplateEquipTipsUI"),package.seeall)_M=getfenv(1)
+function ctor(self,data)self.skillId=data[1]self.item=data[2]self:initLayout()end
+function initLayout(self)self:_mountJsonUI("UI_heroFormation_godAnimalSkill_tips","panel")self.name=self.panel:getUIByName("Label_name")
+self.des=self.panel:getUIByName("Label_des")self.bgImg=self.panel:getUIByName("Image_bg")local record=g.databaseManager.skillReader:getRowById(self.skillId)
+self.name:setText(record.name)self.des:ignoreContentAdaptWithSize(true)self.des:setText(self:getSkillDes(record))
+local lines=math.max(3,math.ceil(self.des:getSize().width/520))self.des:ignoreContentAdaptWithSize(false)
+local diff=(lines-3)*21 self.des:setSize(CCSizeMake(520,100+diff))self.bgImg:setSize(CCSizeMake(550,120+diff))
+self.bgImg:setPosition(ccp(0,120+diff))end
+function getSkillDes(self,record)return self:_replaceSkillDescPlaceholders(record,0,self:getDarkGoldValue()/100)
+end function getSkillValue(self,str,skill_id)if str==0 then return 0 end return loadstring(string.format("local data;%s;return data",str))()or 0
+end function getDarkGoldValue(self)if self.item and self.item.formationBind and self.item:isUpDarkGold()then
+return(self.item.darkGoldGiftAttrMap and self.item.darkGoldGiftAttrMap[146])or 0 end return 0 end
+end end,true)
+_R("ui/commonTipsUI/TemplateHeroLegendTipsUI",function()return function(...)
+module(...,seeall("ui.commonTipsUI.BaseTemplateEquipTipsUI"),package.seeall)_M=getfenv(1)HeroLegendIcon=require("game.struct.itemIcon.HeroLegendIcon")
+HeroLegendFragmentIcon=require("game.struct.itemIcon.HeroLegendFragmentIcon")
+function ctor(self,options,...)super.ctor(self,options)self.item=options.item self.is_tempalte_item=options.is_tempalte_item
+self:initLayout(self.item)end
+function initLayout(self,item)self:_mountJsonUI("UI_heroLegend_tip","panel")self.panel:addEvent(self:createTabEvent())
+self.panel:addTouchBeginSoundMap(self:createTabSound())self.label_name=self.panel:getUIByName("Label_name")
+self.label_name:setText(item.dbItem.name)self.label_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(item.dbItem.quality)))
+self.listView=self.panel:getUIByName("ListView_show")self.label_groupNum=self.panel:getUIByName("Label_groupNum")
+self.label_title=self.panel:getUIByName("Label_title")self.button_acquire=self.panel:getUIByName("Button_acquire")
+self.label_num=self.panel:getUIByName("Label_num")self.button_acquire:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
+g.util.addLabelStroke(self.label_name,ccc3(0,0,0))g.util.addLabelStroke(self.label_title,ccc3(0,0,0))
+local record if item["tempItemType"]==g.itemConsts.ITEM_TYPE_HERO_LEGEND then record=self.item["dbItem"]
+self.itemIcon=self.HeroLegendIcon:new()else record=g.databaseManager.heroLegendInfoReader:getRowById(self.item["dbItem"]["composit_id"])
+self.itemIcon=self.HeroLegendFragmentIcon:new()end self.itemIcon:setItemInfo(item,g.itemIconSizeTypeConst.ITEM_ICON_TYPE_100)
+self.itemIcon.lblIconNum:setVisible(false)self.panel:getUIByName("Panel_location"):addChild(self.itemIcon)
+self:createLayer(record["activate_heroLegend"])local bagData=g and g.mainData and g.mainData.bagData
+local count=self.is_tempalte_item and((type(bagData)=="table"and type(bagData.getNumByTempId)=="function"and bagData:getNumByTempId(self.item["templateId"]))or 0)or(self.item["num"]or 0)
+self.label_num:setText(count)end
+function createTabEvent(self)return{Button_acquire=function()local target=self.is_tempalte_item and self.item["templateId"]or self.item
+g.moduleManager.open(g.panelNameConst.bagGuidePanel,{type="item",data=target})self:close()end,}end
+function createTabSound(self)return{Button_acquire=g.soundConst.SOUND_UI_NORMAL_BACK}end
+function createLayer(self,data)local num_per_line,gap_x,gap_y=3,180,60 local len=#data local line_num=math.ceil(len/num_per_line)
+local panel=Layout:create()panel:setSize(CCSize(550,gap_y*line_num))self.listView:pushBackCustomItem(panel)
+local bookData=g and g.mainData and g.mainData.heroLegendBookData local canCheckBook=type(bookData)=="table"and type(bookData.isBookOpen)=="function"
+local book_open_num=0 for index,id in ipairs(data)do local isOpen=canCheckBook and(bookData:isBookOpen(id)==true)or false
+if isOpen then book_open_num=book_open_num+1 end local label=self:createLabel(id,isOpen)local col=(index-1)%num_per_line
+local row=line_num-math.floor((index-1)/num_per_line)-1 label:setPosition(ccp(col*gap_x+30,row*gap_y+20))
+panel:addChild(label)end self.label_groupNum:setText(string.format("%s/%s",book_open_num,len))end
+function createLabel(self,value,is_open)local record=g.databaseManager.heroLegendBookReader:getRowById(value)
+local color=is_open and ccc3(0x2f,0xf1,0x35)or ccc3(0xff,0xc8,0x5c)return self:_creatLabelName(color,record["title"],22,ccp(0,0))
 end
-function initLayout(a)
-a:_mountJsonUI("UI_heroFormation_godAnimalSkill_tips","panel")
-a.name=a.panel:getUIByName("Label_name")
-a.des=a.panel:getUIByName("Label_des")
-a.bgImg=a.panel:getUIByName("Image_bg")
-local b=g.databaseManager.skillReader:getRowById(a.skillId)
-a.name:setText(b.name)
-a.des:ignoreContentAdaptWithSize(true)
-a.des:setText(a:getSkillDes(b))
-local c=math.max(3,math.ceil(a.des:getSize().width/520))
-a.des:ignoreContentAdaptWithSize(false)
-local d=(c-3)*21
-a.des:setSize(CCSizeMake(520,100+d))
-a.bgImg:setSize(CCSizeMake(550,120+d))
-a.bgImg:setPosition(ccp(0,120+d))
-end
-function getSkillDes(a,b)
-return a:_replaceSkillDescPlaceholders(b,0,a:getDarkGoldValue()/100)
-end
-function getSkillValue(a,b,c)
-if b==0 then return 0 end
-return loadstring(string.format("local data;%s;return data",b))()or 0
-end
-function getDarkGoldValue(a)
-if a.item and a.item.formationBind and a.item:isUpDarkGold()then
-return a.item.darkGoldGiftAttrMap[146]or 0
-end
-return 0
-end end)
-_R("ui/commonTipsUI/TemplateHeroLegendTipsUI",function(...) module(...,_SU"commonTipsUI.BaseTemplateEquipTipsUI",_PS)
-_M=getfenv(1)
-HeroLegendIcon=_RS"itemIcon.HeroLegendIcon"
-HeroLegendFragmentIcon=_RS"itemIcon.HeroLegendFragmentIcon"
-function ctor(a,b,...)
-super.ctor(a,b)
-a.item=b.item
-a.is_tempalte_item=b.is_tempalte_item
-a:initLayout(a.item)
-end
-function initLayout(a,b)
-a:_mountJsonUI("UI_heroLegend_tip","panel")
-a.panel:addEvent(a:createTabEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-a.label_name=a.panel:getUIByName("Label_name")
-a.label_name:setText(b.dbItem.name)
-a.label_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(b.dbItem.quality)))
-a.listView=a.panel:getUIByName("ListView_show")
-a.label_groupNum=a.panel:getUIByName("Label_groupNum")
-a.label_title=a.panel:getUIByName("Label_title")
-a.button_acquire=a.panel:getUIByName("Button_acquire")
-a.label_num=a.panel:getUIByName("Label_num")
-a.button_acquire:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
-g.util.addLabelStroke(a.label_name,ccc3(0,0,0))
-g.util.addLabelStroke(a.label_title,ccc3(0,0,0))
-local c
-if b["tempItemType"]==g.itemConsts.ITEM_TYPE_HERO_LEGEND then
-c=a.item["dbItem"]
-a.itemIcon=a.HeroLegendIcon:new()
-else
-c=g.databaseManager.heroLegendInfoReader:getRowById(a.item["dbItem"]["composit_id"])
-a.itemIcon=a.HeroLegendFragmentIcon:new()
-end
-a.itemIcon:setItemInfo(b,g.itemIconSizeTypeConst.ITEM_ICON_TYPE_100)
-a.itemIcon.lblIconNum:setVisible(false)
-a.panel:getUIByName("Panel_location"):addChild(a.itemIcon)
-a:createLayer(c["activate_heroLegend"])
-local d=a.is_tempalte_item and g.mainData.bagData:getNumByTempId(a.item["templateId"])or a.item["num"]
-a.label_num:setText(d)
-end
-function createTabEvent(a)
-return{
-Button_acquire=function()
-local b=a.is_tempalte_item and a.item["templateId"]or a.item
-g.moduleManager.open(g.panelNameConst.bagGuidePanel,{type="item",data=b})
-a:close()
-end,
-}
-end
-function createTabSound(a)return{Button_acquire=g.soundConst.SOUND_UI_NORMAL_BACK}end
-function createLayer(a,b)
-local c,d,e=3,180,60
-local f=#b
-local h=math.ceil(f/c)
-local i=Layout:create()
-i:setSize(CCSize(550,e*h))
-a.listView:pushBackCustomItem(i)
-local j=0
-for k,l in ipairs(b)do
-local m=g.mainData.heroLegendBookData:isBookOpen(l)
-if m then j=j+1 end
-local n=a:createLabel(l,m)
-local o=(k-1)%c
-local p=h-math.floor((k-1)/c)-1
-n:setPosition(ccp(o*d+30,p*e+20))
-i:addChild(n)
-end
-a.label_groupNum:setText(string.format("%s/%s",j,f))
-end
-function createLabel(a,b,c)
-local d=g.databaseManager.heroLegendBookReader:getRowById(b)
-local e=c and ccc3(0x2f,0xf1,0x35)or ccc3(0xff,0xc8,0x5c)
-return a:_creatLabelName(e,d["title"],22,ccp(0,0))
-end end)
+end end,true)
 _R("ui/commonTipsUI/TemplateHeroTipsUI",function(...) module(...,_SU"commonTipsUI.BaseTemplateEquipTipsUI",_PS)_M=getfenv(1)
 function ctor(a,b,...)super.ctor(a,b)a:_initLayout(b.hid,b.isShowInfoTips)end
 function _initLayout(a,b,c)a:defaultShow(b)end
@@ -5326,131 +4693,47 @@ Label_intro=c.des,
 },
 })
 end end)
-_R("ui/commonTipsUI/TemplateItemTipsUI",function()return function(...) module(...,_SU"commonTipsUI.BaseTemplateEquipTipsUI",_PS)
-_M=getfenv(1)
-ItemTips=_RU"itemsTipsUI.item.ItemTips"
-ItemViewTips=_RU"itemsTipsUI.item.ItemViewTips"
-ItemChooseTips=_RU"itemsTipsUI.item.ItemChooseTips"
-ArmFragmentTips=_RU"itemsTipsUI.armFragment.ArmFragmentTips"
-HeroFragmentTips=_RU"itemsTipsUI.soul.HeroFragmentTips"
-ArmInfoTips=_RU"itemsTipsUI.arm.ArmInfoTips"
-AwakeFragmentPanel=_RU"itemsTipsUI.awakeFragment.AwakeFragmentPanel"
-AwakeInfoTips=_RU"itemsTipsUI.awake.AwakeInfoTips"
-GodFragmentPanel=_RU"itemsTipsUI.godFragment.GodFragmentPanel"
-function ctor(a,b,...)
-super.ctor(a,b)
-a:_initLayout(b.item,b.isShowInfoTips,b.isNotOpenOtherModule)
-end
-local function _resolveTipClassKey(a,b)
-local c=g.itemConsts
-local d=b.tempItemType
-if d==c.ITEM_TYPE_DIRECT then
-return(b.dbItem.is_able_preview==1)and"ItemViewTips"or"ItemTips",false
-elseif d==c.ITEM_TYPE_NORMAL
-or d==c.ITEM_TYPE_RANDGIFT
-or d==c.ITEM_TYPE_YANWU_FRAGMENT
-or d==c.ITEM_TYPE_VIRTUAL
-or d==c.ITEM_TYPE_SOUL_STONE_FRAGMENT
-or d==c.ITEM_TYPE_SOUL_JADE_FRAGMENT
-or(a._isTM and d==c.ITEM_TYPE_TIME_MACHINE_WARE_HOUSE)then
-return"ItemTips",false
-elseif d==c.ITEM_TYPE_ARM or d==c.ITEM_TYPE_TREASURE then
-if b.dbItem.if_exp==1 then
-return"ItemTips",false
-end
-return"ArmInfoTips",true
-elseif d==c.ITEM_TYPE_FRAGMENT or d==c.ITEM_TYPE_TREASUREFRAGMENT then
-return"ArmFragmentTips",true
-elseif d==c.ITEM_TYPE_AWAKE_FRAGMENT then
-return"AwakeFragmentPanel",true
-elseif d==c.ITEM_TYPE_AWAKE then
-return"AwakeInfoTips",true
-elseif d==c.ITEM_TYPE_GOD_FRAGMENT then
-return"GodFragmentPanel",true
-end
-return nil,false
-end
-function _initLayout(a,b,c,d)
-a.tip=nil
-if c==false then
-a:defaultShow(b)
-return
-end
-local e,f=_resolveTipClassKey(a,b)
-if e then
-local g={item=b,closeCb=a.close,closeCbParam=a}
-if f then
-g.isNotOpenOtherModule=d
-end
-a.tip=a[e]:new(g)
-else
-Logger.showWarning("item.tempItemType有错了，没有找到")
-end
-if a.tip then
-a:addChild(a.tip)
-a:setSize(a.tip:getSize())
-end
-end
-function defaultShow(a,b)
-a._ui=g.baseJsonUI:new("UI_itemPop")
-a:addChild(a._ui)
-local c=a._ui:getUIByName("Image_itemPopBg")
-local d=0
-local e=a._ui:getUIByName("Label_intro")
-if b.dbItem.des~=nil and b.dbItem.des~=""then
-local f=c:getSize().width-e:getPositionX()*2
-e:setText(b.dbItem.des)
-local h=e:getFontSize()
-f=math.floor(f/h)*h
-local i=e:getContentSize()
-local j=math.ceil(i.width/f)*i.height
-e:setSize(CCSize(f,j))
-e:ignoreContentAdaptWithSize(false)
-d=e:getPositionY()+e:getSize().height+10
-else
-e:setText(" ")
-d=e:getPositionY()
-end
-e=a._ui:getUIByName("Label_shuXing")
-if b.dbItem.base_ids and#b.dbItem.base_ids>0 then
-e:setText(a:_groupAttrDes(b.dbItem.base_ids))
-e:setPosition(ccp(e:getPositionX(),d))
-d=d+e:getSize().height
-else
-e:setText(" ")
-end
-local k=a:getPriceIconFactory():createIconById(g.priceTypeConst.ITEM,b.templateId,1,g.priceTypeConst.TYPE_3,false,g.priceTypeConst.TIPS_TYPE_NONE)
-c:addChild(k)
-k:setPosition(ccp(30,d))
-e=a._ui:getUIByName("Label_level")
-if b.dbItem.require_level then
-e:setText(string.format(lang("zyl_16"),b.dbItem.require_level))
-e:setPosition(ccp(e:getPositionX(),d+10))
-else
-e:setText(" ")
-end
-d=d+20+e:getSize().height
-e=a._ui:getUIByName("Label_name")
-e:setText(b.dbItem.name)
-e:setPosition(ccp(e:getPositionX(),d))
-c:setSize(CCSize(c:getSize().width,k:getPositionY()+k:getSize().height+20))
-a:setSize(c:getSize())
-end
-function _groupAttrDes(a,b)
-if b==nil then return" "end
-local c={}
-for d,e in ipairs(b)do
-local f=g.databaseManager.affixReader:getAffixNameById(e[1])
-table.insert(c,string.format("%s %d",f,e[2]))
-end
-return table.concat(c,"\n")
-end
-function dispose(a)
-if a.tip then
-a.tip:dispose()
-a.tip=nil
-end
-end end end,true)
+_R("ui/commonTipsUI/TemplateItemTipsUI",function()return function(...)
+module(...,seeall("ui.commonTipsUI.BaseTemplateEquipTipsUI"),package.seeall)_M=getfenv(1)ItemTips=require("ui.itemsTipsUI.item.ItemTips")
+ItemViewTips=require("ui.itemsTipsUI.item.ItemViewTips")ItemChooseTips=require("ui.itemsTipsUI.item.ItemChooseTips")
+ArmFragmentTips=require("ui.itemsTipsUI.armFragment.ArmFragmentTips")HeroFragmentTips=require("ui.itemsTipsUI.soul.HeroFragmentTips")
+ArmInfoTips=require("ui.itemsTipsUI.arm.ArmInfoTips")AwakeFragmentPanel=require("ui.itemsTipsUI.awakeFragment.AwakeFragmentPanel")
+AwakeInfoTips=require("ui.itemsTipsUI.awake.AwakeInfoTips")GodFragmentPanel=require("ui.itemsTipsUI.godFragment.GodFragmentPanel")
+function ctor(self,options,...)super.ctor(self,options)self:_initLayout(options.item,options.isShowInfoTips,options.isNotOpenOtherModule)
+end local function _isTMMode(self)if self._isTM~=nil then return self._isTM==true end local ok,tmCtx=pcall(require,"core.TMContext")
+if ok and type(tmCtx)=="table"and type(tmCtx.isActive)=="function"then return tmCtx.isActive()end local gTbl=rawget(_G,"g")
+return(type(gTbl)=="table"and gTbl.isTM==true)or rawget(_G,"IS_IN_TM")==true end local function _resolveTipClassKey(self,item)
+local ic=g.itemConsts local t=item.tempItemType if t==ic.ITEM_TYPE_DIRECT then return(item.dbItem.is_able_preview==1)and"ItemViewTips"or"ItemTips",false
+elseif t==ic.ITEM_TYPE_NORMAL or t==ic.ITEM_TYPE_RANDGIFT or t==ic.ITEM_TYPE_YANWU_FRAGMENT or t==ic.ITEM_TYPE_VIRTUAL
+or t==ic.ITEM_TYPE_SOUL_STONE_FRAGMENT or t==ic.ITEM_TYPE_SOUL_JADE_FRAGMENT or(_isTMMode(self)and t==ic.ITEM_TYPE_TIME_MACHINE_WARE_HOUSE)then
+return"ItemTips",false elseif t==ic.ITEM_TYPE_ARM or t==ic.ITEM_TYPE_TREASURE then if item.dbItem.if_exp==1 then
+return"ItemTips",false end return"ArmInfoTips",true elseif t==ic.ITEM_TYPE_FRAGMENT or t==ic.ITEM_TYPE_TREASUREFRAGMENT then
+return"ArmFragmentTips",true elseif t==ic.ITEM_TYPE_AWAKE_FRAGMENT then return"AwakeFragmentPanel",true
+elseif t==ic.ITEM_TYPE_AWAKE then return"AwakeInfoTips",true elseif t==ic.ITEM_TYPE_GOD_FRAGMENT then
+return"GodFragmentPanel",true end return nil,false end
+function _initLayout(self,item,isShowInfoTips,isNotOpenOtherModule)self.tip=nil if isShowInfoTips==false then
+self:defaultShow(item)return end local clsKey,passNotOpen=_resolveTipClassKey(self,item)if clsKey then
+local opts={item=item,closeCb=self.close,closeCbParam=self}if passNotOpen then opts.isNotOpenOtherModule=isNotOpenOtherModule
+end self.tip=self[clsKey]:new(opts)else Logger.showWarning("item.tempItemType有错了，没有找到")end if self.tip then
+self:addChild(self.tip)self:setSize(self.tip:getSize())end end
+function defaultShow(self,item)self._ui=g.baseJsonUI:new("UI_itemPop")self:addChild(self._ui)local _container=self._ui:getUIByName("Image_itemPopBg")
+local lastY=0 local temp=self._ui:getUIByName("Label_intro")if item.dbItem.des~=nil and item.dbItem.des~=""then
+local width=_container:getSize().width-temp:getPositionX()*2 temp:setText(item.dbItem.des)local fontSize=temp:getFontSize()
+width=math.floor(width/fontSize)*fontSize local size=temp:getContentSize()local height=math.ceil(size.width/width)*size.height
+temp:setSize(CCSize(width,height))temp:ignoreContentAdaptWithSize(false)lastY=temp:getPositionY()+temp:getSize().height+10
+else temp:setText(" ")lastY=temp:getPositionY()end temp=self._ui:getUIByName("Label_shuXing")if item.dbItem.base_ids and#item.dbItem.base_ids>0 then
+temp:setText(self:_groupAttrDes(item.dbItem.base_ids))temp:setPosition(ccp(temp:getPositionX(),lastY))
+lastY=lastY+temp:getSize().height else temp:setText(" ")end local _icon=self:getPriceIconFactory():createIconById(g.priceTypeConst.ITEM,item.templateId,1,g.priceTypeConst.TYPE_3,false,g.priceTypeConst.TIPS_TYPE_NONE)
+_container:addChild(_icon)_icon:setPosition(ccp(30,lastY))temp=self._ui:getUIByName("Label_level")if item.dbItem.require_level then
+temp:setText(string.format(lang("zyl_16"),item.dbItem.require_level))temp:setPosition(ccp(temp:getPositionX(),lastY+10))
+else temp:setText(" ")end lastY=lastY+20+temp:getSize().height temp=self._ui:getUIByName("Label_name")
+temp:setText(item.dbItem.name)temp:setPosition(ccp(temp:getPositionX(),lastY))_container:setSize(CCSize(_container:getSize().width,_icon:getPositionY()+_icon:getSize().height+20))
+self:setSize(_container:getSize())end
+function _groupAttrDes(self,tb)if tb==nil then return" "end local parts={}for _,temp in ipairs(tb)do
+local name=g.databaseManager.affixReader:getAffixNameById(temp[1])table.insert(parts,string.format("%s %d",name,temp[2]))
+end return table.concat(parts,"\n")end
+function dispose(self)if self.tip then self.tip:dispose()self.tip=nil end end
+end end,true)
 _R("ui/commonTipsUI/TemplateMonsterTipsUI",function(...) module(...,_SU"commonTipsUI.BaseTemplateEquipTipsUI",_PS)_M=getfenv(1)
 function ctor(a,b,...)super.ctor(a,b)a:_initLayout(b.id)end
 function _initLayout(a,b)
@@ -5504,107 +4787,50 @@ end
 a._itemIcon=g.priceIconFactory:createIconById(a._priceType,0,1,g.priceTypeConst.TYPE_5,false)
 a._img_icon:addChild(a._itemIcon)
 end end)
-_R("ui/commonTipsUI/TemplateSkillTipsUI",function(...) module(...,_SU"commonTipsUI.BaseTemplateEquipTipsUI",_PS)_M=getfenv(1)
-function ctor(a,b)
-a.record=b[1]
-a.heroInfo=b[2]
-a:initLayout()
-end
-function initLayout(a)
-a:_mountJsonUI("UI_heroFormation_tips","ui")
-a.bg=a.ui:getUIByName("Image_bg")
-local b,c=50,22
-local d=a.record
-local e=(d["type"]==1 and"public_icon_nu.png")or(d["type"]==2 and"public_icon_pu.png")or nil
-local f=ImageView:create()
-f:loadTexture(e and(g.resPathConst.PublicSourceIcon..e)or nil)
-a:addChild(f)
-f:setAnchorPoint(ccp(0,0.5))
-local h=a:_creatLabelName(ccc3(0xff,0xea,0),d.name,c,ccp(0,1))
-a:addChild(h)
-local i=(a.heroInfo and a.heroInfo:isDarkGoldMax()and d.type==1)
-and a:getDarkGoldHeroJointSkillDes(d)
-or a:getSkillDes(d)
-a._desclabel=a:_creatLabelDes(string.format("<tp=1,c=fee5b7,fs=22,><>%s@|",i),a:getSize().width-b-15)
-a:addChild(a._desclabel)
-local j=a._desclabel:getTextHeight()+5
-a._desclabel:setPosition(ccp(b,j))
-j=j+h:getSize().height+5
-h:setPosition(ccp(b,j))
-f:setPositionX(7)
-f:setPositionY(j-c/2)
-local k=CCSize(a:getSize().width,j+17)
-a:setSize(k)
-a.bg:setSize(k)
-end
-function getSkillValue(a,b,c)
-local d=loadstring(string.format("function fun(level,hero_level,hero_progress_level) local data %s return data end return fun",b))()
-if a.heroInfo then
-return d(a.heroInfo:getSkillLevel(c),a.heroInfo["level"],a.heroInfo["evolve_level"])
-end
-return d(1,1,0)
-end
-function getHeroDressStoryValue(a,b)
-local c=a:getMainData()
-if not a.heroInfo or c.herosData:getHeroInfo(a.heroInfo.hid)==nil then
-return 0
-end
-local d=(a._isTM and g.heroDressStoryManager_TM)or g.heroDressStoryManager
-local e=a.heroInfo.record.heroStory_dress_id
-if b.type==1 then
-return d:getDressAngerBuff(e)
-elseif b.type==2 then
-return d:getDressAttackBuff(e)
-end
-return 0
-end
-function getBrightBookValue(a,b)
-if not a.heroInfo or g.mainData.herosData:getHeroInfo(a.heroInfo.hid)==nil or not a.heroInfo.isProtagonist then
-return 0
-end
-if b.type==1 then
-return g.mainData.fashionBrightBookData:getBrightBookAngerBuff()
-elseif b.type==2 then
-return g.mainData.fashionBrightBookData:getBrightBookAttackBuff()
-end
-return 0
-end
-function getSkillDes(a,b)
-local c=a:getHeroDressStoryValue(b)+a:getBrightBookValue(b)
-return a:_replaceSkillDescPlaceholders(b,c,0)
-end
-function getDarkGoldHeroJointSkillDes(a,b)
-local c=g.mainData.jointSkillData:getJointSkillItem2(a.heroInfo.htid)
-if not(c and c.isActivate and c.progress_rank)then
-return a:getSkillDes(b)
-end
-local d,e=c:getAngryAtkUp()
-local f
-for h,i in ipairs(b.attribute_init)do
-if i[1]==e then
-f=i[2]
-break
-end
-end
-if not f then
-Logger.showFatal(string.format("未找到伤害类型%s",e))
-end
-f=f+d
-local j=string.gsub(b["desc"],"%[data1%]",f/100+a:getHeroDressStoryValue(b)+a:getBrightBookValue(b))
-local k=b["des_replace2"][1]
-if k then
-local l=loadstring(string.format("local data2;%s;return data2",k))()
-local m=c:getPercentageUp()
-if m and m>0 then
-l=l+m/100
-end
-j=string.gsub(j,"%[data2%]",l)
-end
-for n,o in ipairs(b["des_replace"])do
-j=string.gsub(j,"%[data"..n.."%]",a:getSkillValue(o,b["id"]))
-end
-return j
-end end)
+_R("ui/commonTipsUI/TemplateSkillTipsUI",function()return function(...)
+module(...,seeall("ui.commonTipsUI.BaseTemplateEquipTipsUI"),package.seeall)_M=getfenv(1)
+function ctor(self,data)self.record=data[1]self.heroInfo=data[2]self:initLayout()end
+function initLayout(self)self:_mountJsonUI("UI_heroFormation_tips","ui")self.bg=self.ui:getUIByName("Image_bg")
+local NAMEX,FONT_SIZE=50,22 local record=self.record local iconSuffix=(record["type"]==1 and"public_icon_nu.png")or(record["type"]==2 and"public_icon_pu.png")or nil
+local img=ImageView:create()img:loadTexture(iconSuffix and(g.resPathConst.PublicSourceIcon..iconSuffix)or nil)
+self:addChild(img)img:setAnchorPoint(ccp(0,0.5))local label=self:_creatLabelName(ccc3(0xff,0xea,0),record.name,FONT_SIZE,ccp(0,1))
+self:addChild(label)local desc=(self.heroInfo and self.heroInfo:isDarkGoldMax()and record.type==1)and self:getDarkGoldHeroJointSkillDes(record)
+or self:getSkillDes(record)self._desclabel=self:_creatLabelDes(string.format("<tp=1,c=fee5b7,fs=22,><>%s@|",desc),self:getSize().width-NAMEX-15)
+self:addChild(self._desclabel)local lastY=self._desclabel:getTextHeight()+5 self._desclabel:setPosition(ccp(NAMEX,lastY))
+lastY=lastY+label:getSize().height+5 label:setPosition(ccp(NAMEX,lastY))img:setPositionX(7)img:setPositionY(lastY-FONT_SIZE/2)
+local finalSize=CCSize(self:getSize().width,lastY+17)self:setSize(finalSize)self.bg:setSize(finalSize)end
+function getSkillValue(self,str,skill_id)local fun=loadstring(string.format("function fun(level,hero_level,hero_progress_level) local data %s return data end return fun",str))()
+if self.heroInfo then return fun(self.heroInfo:getSkillLevel(skill_id),self.heroInfo["level"],self.heroInfo["evolve_level"])
+end return fun(1,1,0)end local function _isTMMode(self)if self._isTM~=nil then return self._isTM==true
+end local ok,tmCtx=pcall(require,"core.TMContext")if ok and type(tmCtx)=="table"and type(tmCtx.isActive)=="function"then
+return tmCtx.isActive()end local gTbl=rawget(_G,"g")return(type(gTbl)=="table"and gTbl.isTM==true)or rawget(_G,"IS_IN_TM")==true
+end local function _isOtherHero(heroInfo)if not heroInfo then return false end if type(heroInfo._NAME)=="string"and string.find(heroInfo._NAME,"heroOther",1,true)then
+return true end return heroInfo.userInfo~=nil end local function _isOwnHero(self,mainData)if not self.heroInfo or _isOtherHero(self.heroInfo)then
+return false end local herosData=mainData and mainData.herosData if not(herosData and type(herosData.getHeroInfo)=="function")then
+return false end local ownHero=herosData:getHeroInfo(self.heroInfo.hid)if ownHero==nil then return false
+end if ownHero~=self.heroInfo and type(ownHero)=="table"and ownHero.hid~=nil then return false end return true
+end function getHeroDressStoryValue(self,record)local mainData=self:getMainData()if not _isOwnHero(self,mainData)then
+return 0 end local gTbl=rawget(_G,"g")local dressStoryMgr=nil if _isTMMode(self)then dressStoryMgr=gTbl and gTbl.heroDressStoryManager_TM or nil
+else dressStoryMgr=gTbl and gTbl.heroDressStoryManager or nil end local dressId=self.heroInfo.record and self.heroInfo.record.heroStory_dress_id
+if not(dressStoryMgr and dressId and record)then return 0 end if record.type==1 then return dressStoryMgr:getDressAngerBuff(dressId)
+elseif record.type==2 then return dressStoryMgr:getDressAttackBuff(dressId)end return 0 end
+function getBrightBookValue(self,record)if _isTMMode(self)then return 0 end local mainData=self:getMainData()
+local brightBookData=mainData and mainData.fashionBrightBookData if not brightBookData or not _isOwnHero(self,mainData)or not self.heroInfo.isProtagonist or not record then
+return 0 end if record.type==1 then return brightBookData:getBrightBookAngerBuff()elseif record.type==2 then
+return brightBookData:getBrightBookAttackBuff()end return 0 end
+function getSkillDes(self,record)local firstBonus=self:getHeroDressStoryValue(record)+self:getBrightBookValue(record)
+return self:_replaceSkillDescPlaceholders(record,firstBonus,0)end
+function getDarkGoldHeroJointSkillDes(self,record)local mainData=self:getMainData()local jointSkillData=(not _isTMMode(self))and _isOwnHero(self,mainData)and mainData and mainData.jointSkillData or nil
+local jointSkillItem=jointSkillData and self.heroInfo and jointSkillData:getJointSkillItem2(self.heroInfo.htid)or nil
+if not(jointSkillItem and jointSkillItem.isActivate and jointSkillItem.progress_rank)then return self:getSkillDes(record)
+end local increment,dmgType=jointSkillItem:getAngryAtkUp()local angryAtk for _,v in ipairs(record.attribute_init)do
+if v[1]==dmgType then angryAtk=v[2]break end end if not angryAtk then Logger.showFatal(string.format("未找到伤害类型%s",dmgType))
+end angryAtk=angryAtk+increment local des=string.gsub(record["desc"],"%[data1%]",angryAtk/100+self:getHeroDressStoryValue(record)+self:getBrightBookValue(record))
+local perStr=record["des_replace2"][1]if perStr then local per=loadstring(string.format("local data2;%s;return data2",perStr))()
+local perUp=jointSkillItem:getPercentageUp()if perUp and perUp>0 then per=per+perUp/100 end des=string.gsub(des,"%[data2%]",per)
+end for index,str in ipairs(record["des_replace"])do des=string.gsub(des,"%[data"..index.."%]",self:getSkillValue(str,record["id"]))
+end return des end
+end end,true)
 _R("ui/directRecharge/BaseDirectRechargePanel",function(...) module(...,_SU"BasePanel",_PS)
 _M=getfenv(1)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"

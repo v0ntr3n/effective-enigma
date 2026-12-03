@@ -75,18 +75,93 @@ end
 return b
 end
 _B(_M,"createTabSound",4370,"addArmature",3750,"getName",414) end)
-_R("game/modules/greatSeal/GreatSealItem",function(...) module(...,seeall("lib.Class"),_PS)
-isActivate=nil
-reinforce_exp=nil
-reinforce_level=nil
-progress_level=nil
-attrMap=nil
-gift_attrMap=nil
-attr_show_map=nil
-formationPos=nil
-_B(_M,"ctor",3427)
-function initGiftMap1(a)a.giftMap_progress1={}end
-_B(_M,"initGiftMap2",4975,"setDBItem",4398,"setActivate",1241,"setData",5705,"bindFormationPos",2994,"unbindFormationPos",2736,"getHeroInfo",7,"getReinforceExp",5649,"getReinforceMax",663,"isReinforceLimit",880,"getLevelTotalExp",3125,"getReinforceAdd",5621,"setReinforceLevel",3526,"getProgressMax",536,"setProgressLevel",2291,"getProgressAdd",5390,"getNextProgressGift",3619,"getGiftData",533,"getGiftData2",4641,"getCurrentSkill",4442,"getSkillData",5965,"getAllGiftData",7660,"_calculateAttr",7733,"_calculateAttrBase",6138,"_calculateGiftAttr",6329,"_setCalculateFlag",721,"_calculateShowAttr",7373,"getStarRecord",3517,"isCanProgressUp",7958,"checkCanActivate",4992,"checkReinforceRedPoint",3826,"checkRedPoint",4173,"reborn",3031,"isGreatSealCanLevelUpStatus",7167,"isGreatSealCanLevelUp",7327) end)
+_R("game/modules/greatSeal/GreatSealItem",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)isActivate=nil reinforce_exp=nil reinforce_level=nil
+progress_level=nil attrMap=nil gift_attrMap=nil attr_show_map=nil formationPos=nil
+function ctor(self,...)super.ctor(self,...)self.isActivate=false self.attrMap={}self.attrAllMap={}end
+function initGiftMap1(self)self.giftMap_progress1={}end
+function initGiftMap2(self)self.giftMap_progress2={}for _,info in ipairs(self["dbItem"]["greatSeal_gift_des"])do
+local level,id=info[1],info[2]self.giftMap_progress2[level]=id end end
+function setDBItem(self,data)self.dbItem=data self.reinforce_exp=0 self.reinforce_level=1 self.progress_level=0
+self:initGiftMap1()self:initGiftMap2()self:_calculateAttr()end
+function setActivate(self,bool)self.isActivate=bool self:_setCalculateFlag()end
+function setData(self,data)self.isActivate=true self.reinforce_exp=data["exp"]self.reinforce_level=data["level"]
+self.progress_level=data["star"]if data["pos"]and data["pos"]>0 then self:bindFormationPos(data["pos"])
+end self:_calculateAttr()end function bindFormationPos(self,pos)if(self.formationPos~=nil)then Logger.showFatal("bindFormationPos 装备还没有解绑")
+return end self.formationPos=pos end
+function unbindFormationPos(self)if(self.formationPos==nil)then Logger.showFatal("unFormationPos 帅印还没有上阵")
+return end self.formationPos=nil end
+function getHeroInfo(self)return nil end
+function getReinforceExp(self)local level=self.reinforce_level local currentLv_total_exp=g.databaseManager.levelUpExpReader:getNextLevelNeedExpById(self["dbItem"]["greatSeal_levelUp_id"],level)
+local currentLv_exp=self.reinforce_exp-g.databaseManager.levelUpExpReader:getTotalExpByIdAndLevel(self["dbItem"]["greatSeal_levelUp_id"],level)
+return level,currentLv_exp,currentLv_total_exp end
+function getReinforceMax(self)return self["dbItem"]["level_limit"]end
+function isReinforceLimit(self)return self.reinforce_level>=self:getReinforceMax()end
+function getLevelTotalExp(self,level)local currentLv_total_exp=g.databaseManager.levelUpExpReader:getNextLevelNeedExpById(self["dbItem"]["greatSeal_levelUp_id"],level)
+return currentLv_total_exp end
+function getReinforceAdd(self,levelAdd)local temp={}for _,v in ipairs(self.dbItem["grow_ids"])do local key=v[1]
+local value=v[2]local t={key,value*levelAdd}table.insert(temp,t)end return temp end
+function setReinforceLevel(self,level,exp)self.reinforce_level=level or 0 self.reinforce_exp=exp or 0
+self:_calculateAttr()self:_setCalculateFlag()end
+function getProgressMax(self)return self.dbItem["progress_level_limit"]end
+function setProgressLevel(self,level)self.progress_level=level or 0 self:_calculateAttr()self:_setCalculateFlag()
+end function getProgressAdd(self,levelAdd)levelAdd=levelAdd or 1 local temp={}for _,v in ipairs(self.dbItem["progress_add"])do
+local key=v[1]local value=v[2]*levelAdd temp[key]=value end return temp end
+function getNextProgressGift(self,progress_level)for _,info in ipairs(self:getAllGiftData())do if(info.level>progress_level)then
+return info end end end function getGiftData(self)local _data={}return _data end
+function getGiftData2(self)local _data={}for level,gift_id in pairs(self.giftMap_progress2)do table.insert(_data,{type=1,gift_id=gift_id,level=level})
+end return _data end function getCurrentSkill(self)for _,skill_info in ipairs(self:getSkillData())do if self.progress_level>=skill_info.require_level then
+return g.databaseManager.skillReader:getRowById(skill_info.gift_id)end end end
+function getSkillData(self)local _data={}for index,info in ipairs(self.dbItem["greatSeal_skill"])do local require_level,id=info[1],info[2]
+local skill_level=1 table.insert(_data,{type=2,gift_id=id,require_level=require_level,skill_level=skill_level})
+end return _data end function getAllGiftData(self)local _data={}for level,gift_id in pairs(self.giftMap_progress1)do
+table.insert(_data,{type=1,gift_id=gift_id,level=level})end for level,gift_id in pairs(self.giftMap_progress2)do
+table.insert(_data,{type=1,gift_id=gift_id,level=level})end for _,info in ipairs(self.dbItem["greatSeal_skill"])do
+local level,id=info[1],info[2]table.insert(_data,{type=2,gift_id=id,level=level})end table.sort(_data,function(target1,target2)
+if target1 .level~=target2 .level then return target1 .level<target2 .level end end)return _data end
+function _calculateAttr(self)self.attrMap={}self.attrAllMap={}self.attrMapShow={}local all={}for _,v in ipairs({{109},{111},{114},{115}})do
+local key=v[1]local t={key,self:_calculateAttrBase(key,self.reinforce_level,self.progress_level)}table.insert(self.attrMap,t)
+all[key]=(all[key]or 0)+t[2]end self.attrMapShow=g.attrUtil:getAttrList(all)table.sort(self.attrMapShow,function(a,b)
+return math.abs(a[1]-111)<math.abs(b[1]-111)end)self:_calculateGiftAttr()end
+function _calculateAttrBase(self,key,reinforce_level,progress_level)local base=self.dbItem["attrBaseMap"][key]or 0
+local grow=self.dbItem["attrGrowMap"][key]or 0 local grow_star=self.dbItem["attrProgressAddMap"][key]or 0
+local value=(base+(reinforce_level-1)*grow+progress_level*grow_star)return value end
+function _calculateGiftAttr(self)self.gift_attrMap={}for _,v in ipairs(self.dbItem["greatSeal_gift"])do
+local level,id=v[1],v[2]if(self.progress_level==level)then local gift=g.databaseManager.herogiftReader:getRowById(id)
+g.attrUtil:addAttrs(self.gift_attrMap,gift["attri_ids"])end end end
+function _setCalculateFlag(self)g.mainData.greatSealData:setCalculateFlag()end
+function _calculateShowAttr(self)self.attr_show_map={}local key_index_map={}for index,t in ipairs(self.attrMap)do
+local k,v=t[1],t[2]self.attr_show_map[index]={k,v}key_index_map[k]=index end for k,v in pairs(self.gift_attrMap)do
+local index=key_index_map[k]if(index)then local t=self.attr_show_map[index]t[2]=t[2]+v else table.insert(self.attr_show_map,{k,v})
+key_index_map[k]=#self.attr_show_map end end end
+function getStarRecord(self,level)local id=self.dbItem and self.dbItem.bingshu_data_id and self.dbItem.bingshu_data_id[level]
+if id then local reader=g.databaseManager and g.databaseManager.greatSealDataReader if reader then return reader:getRowById(id)
+end end return nil end function isCanProgressUp(self,isShowAlert)if(self.progress_level>=self:getProgressMax())then
+if(isShowAlert)then g.alertSuspend:showAlert(lang("translate_748"))end return false end local nextLv=self.progress_level+1
+local record=self.dbItem if record.progress_need_lv[nextLv]and self.reinforce_level<record.progress_need_lv[nextLv]then
+if(isShowAlert)then g.alertSuspend:showAlert(lang("pet_10"))end return false end if record["greatSeal_progress_cost"][nextLv]>g.mainData.userdata.copper then
+if(isShowAlert)then g.alertSuspend:showAlert(lang("pet_11"))end return false end local cost=self.dbItem.progress_item_cost[nextLv]
+local costNum=self.dbItem.progress_item_cost_number[nextLv]for k,v in ipairs(cost)do local id,num=v,costNum[k]
+if num>g.mainData.bagData:getNumByTempId(id)then if(isShowAlert)then g.alertSuspend:showAlert(lang("translate_749"))end
+return false end end return true end
+function checkCanActivate(self)local need_id=self.dbItem.fragment_id[1][1]local need_num=self.dbItem.fragment_id[1][2]
+local has_num=g.mainData.bagData:getNumByTempId(need_id)return has_num>=need_num end
+function checkReinforceRedPoint(self)if self.isActivate then if self:isGreatSealCanLevelUpStatus()then
+return true end if self:isCanProgressUp()then return true end return false else return false end end
+function checkRedPoint(self)if self.isActivate then if self:isGreatSealCanLevelUpStatus()then return true
+end if self:isCanProgressUp()then return true end return false else return self:checkCanActivate()end end
+function reborn(self)self.reinforce_exp=0 self.reinforce_level=1 self.progress_level=0 self:_calculateAttr()
+self:_setCalculateFlag()end function isGreatSealCanLevelUpStatus(self)local level,currentLv_exp,currentLv_total_exp=self:getReinforceExp()
+if(level>=self:getReinforceMax())then return false end local bNoItem=true local exp_need=currentLv_total_exp-currentLv_exp
+local exp_have=0 for i=1,#self.dbItem.goup_item do local id=self.dbItem.goup_item[i]local num=g.mainData.bagData:getNumByTempId(id)
+local record=g.itemFactory:getRecord(id)exp_have=exp_have+record["enhance_provide_exp"]*num end if(exp_need<=exp_have)then
+return true end return false end
+function isGreatSealCanLevelUp(self)local level,currentLv_exp,currentLv_total_exp=self:getReinforceExp()
+if(level>=self:getReinforceMax())then return false,"level_limit"end local bNoItem=true local exp_need=currentLv_total_exp-currentLv_exp
+local exp_have=0 for i=1,#self.dbItem.goup_item do local id=self.dbItem.goup_item[i]local num=g.mainData.bagData:getNumByTempId(id)
+local record=g.itemFactory:getRecord(id)exp_have=exp_have+record["enhance_provide_exp"]*num end if(1>exp_have)then
+if bNoItem then return false,"no_item"else return true end end return true end
+end end,true)
 _R("game/modules/greatSeal/GreatSealMainPanel",function(...) module(...,_SU"BasePanel",_PS)
 UIEffectUtil=_RU"UIEffectUtil"
 DragManager=require("game.manager.DragManager")
@@ -949,3 +1024,21 @@ local B=10
 a:setSize(CCSize(a.panel:getSize().width,h+a.titlePanel:getSize().height+B))
 end
 _B(_M,"update",2,"createInstance",239) end)
+_R("game/modules/greatSeal/component/GreatSealAdvanceRankAttrItemCost",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)
+function ctor(self)self:initLayout()end
+function initLayout(self)self.panel=g.baseJsonUI:new("UI_bingshu_check_cost")self:addChild(self.panel)
+self:setSize(self.panel:getSize())for i=1,8 do self["_lblLevel"..i]=self.panel:getUIByName("Label_attr_name"..i)
+self["_lblItemName"..i]=self.panel:getUIByName("Label_attr_before"..i)self["_lblNum"..i]=self.panel:getUIByName("Label_attr_after"..i)
+end self._lblItemName9=self.panel:getUIByName("Label_attr_before9")self._lblNum9=self.panel:getUIByName("Label_attr_afte9")
+end function setData(self,data)local size=self.panel:getSize()self.data=data self.rank=data.rank-1 self.item=data.item
+local maxRank,maxLevel=self.item:getProgressMax()local reader=g.databaseManager and g.databaseManager.greatSealDataReader
+for i=1,maxLevel do local index=self.item.dbItem.bingshu_data_id[self.rank*maxLevel+i]local record=(reader and index)and reader:getRowById(index)or nil
+local rank=self.rank if i==maxLevel then rank=rank+1 end self["_lblLevel"..i]:setText(string.format(lang("translate_2663"),rank,i%maxLevel))
+if type(record)=="table"and type(record.cost1)=="table"and type(record.cost1[1])=="table"then local itemCfg=g.itemFactory and g.itemFactory:getRecord(record.cost1[1][2])
+self["_lblItemName"..i]:setText(itemCfg and itemCfg.name or"")self["_lblNum"..i]:setText("×"..tostring(record.cost1[1][3]or 0))
+else self["_lblItemName"..i]:setText("")self["_lblNum"..i]:setText("")end end local cost2Id=self.item.dbItem.fragment_id[1][1]
+local cost2Num=self.item.dbItem.progress_item_cost_number[self.rank+1]self["_lblItemName9"]:setText(g.itemFactory:getRecord(cost2Id).name)
+self["_lblNum9"]:setText("×"..cost2Num)end
+function createInstance(options)return Layout:create()end
+end end,true)

@@ -108,22 +108,58 @@ return e
 end
 function getName(a)return g.panelNameConst.rebelAllRebelRewardPanel end
 _B(_M,"clear",2254) end)
-_R("game/modules/rebel/RebelAppearPanel",function(...) module(...,_SU"BasePanel",_PS)UIEffectUtil=require"ui.UIEffectUtil"RES_PATH="rebel/"REBEL_SHOW_DOWN_ARMA="bosschuxianTX_down"REBEL_SHOW_UP_ARMA="bosschuxianTX_up"WARNING_ARMA="panjunbossTX_weixian"FRAMERATE=UIEffectUtil.FrameRate
-_B(_M,"onMotionEnd",2)
-function setInitData(a,b)a.initData=b a.playIds={}a.rebelData=g.databaseManager.rebelReader:getRowById(b.tid)end
-function createTabEvent(a)local b={}b.Button_wait=function()a:close()if a.initData.backCb then a.initData.backCb()end end b.Button_go=function()a:close()g.moduleManager.close(g.panelNameConst.copySweepPanel)g.moduleManager.close(g.panelNameConst.copyInfo)g.moduleManager.open(g.sceneNameConst.rebelScene,nil,true)end return b end
-function _getWordResConst(a)return{path="rebel/",name="panjunbossTX_zi"}end
-function ctor(a,b,c)super.ctor(a,b)a:setInitData(c)a:run()end
-_B(_M,"run",1560)
-function initPanel(a)a.panel=g.baseJsonUI:new"UI_current_appear_panel"a:addWidget(a.panel)a:initComp()end
-function initComp(a)a.waitBtn=a.panel:getUIByName"Button_wait"a.goBtn=a.panel:getUIByName"Button_go"a.shadowImg=a.panel:getUIByName"Image_shadow"a.blackBg=a.panel:getUIByName"Image_blackBarBg"a.waitBtn:enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,true)a.goBtn:enableTitleStroke(ccc3(0x82,0x24,0x0f),1,true)a:addArmature()a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())end
-function addArmature(a)local b=g.databaseManager.heroReader:getInfoById(a.rebelData.htid)a.armature=g.spineSpriteManager:getLihuiSprite(b.lh_id)a.armature:setScaleX(-1)a.armature:setPosition(ccp(0,0))a.shadowImg:addChild(a.armature,1)end
-function createTabSound(a)local b={}b.Button_wait=g.soundConst.SOUND_UI_NORMAL_CLICK b.Button_go=g.soundConst.SOUND_UI_NORMAL_CLICK return b end
-function getName(a)return g.panelNameConst.rebelAppearPanel end
-function clear(a)for b,c in ipairs(a.playIds)do AudioEngine.stopEffect(c)end a.armature:dispose()a:removeRes()super.clear(a)end
-_B(_M,"loadRes",6492,"removeRes",6493,"initStartMotion",4333)
-function runStartMotion(a)a.shadowImg:setVisible(true)a.blackBg:setVisible(true)a.waitBtn:setVisible(true)a.goBtn:setVisible(true)a:onMotionEnd()if true then return end end
-function addWordArma(a)local b=a:_getWordResConst()a.wordArma=CCArmature:create(b.name)local c=a.wordArma:getAnimation()c:setMovementEventCallFunc(function(a,d)if tonumber(d)==1 then c:play(string.format("%s_changtai",b.name))end end)c:play(string.format("%s_dongtai",b.name))a.panel:addNode(a.wordArma)a.wordArma:setPosition(ccp(618,320))end end)
+_R("game/modules/rebel/RebelAppearPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)UIEffectUtil=require("ui.UIEffectUtil")RES_PATH="rebel/"
+REBEL_SHOW_DOWN_ARMA="bosschuxianTX_down"REBEL_SHOW_UP_ARMA="bosschuxianTX_up"WARNING_ARMA="panjunbossTX_weixian"
+FRAMERATE=UIEffectUtil.FrameRate
+function onMotionEnd(self)end
+function setInitData(self,data)self.initData=data self.playIds={}self.rebelData=g.databaseManager.rebelReader:getRowById(data.tid)
+end function createTabEvent(self)local tab={}tab["Button_wait"]=
+function()local backCb=self.initData and self.initData.backCb self:close()if backCb then backCb()end end
+tab["Button_go"]=function()self:close()g.moduleManager.close(g.panelNameConst.copySweepPanel)g.moduleManager.close(g.panelNameConst.copyInfo)
+g.moduleManager.open(g.sceneNameConst.rebelScene,nil,true)end return tab end
+function _getWordResConst(self)return{path="rebel/",name="panjunbossTX_zi"}end
+function ctor(self,options,data)super.ctor(self,options)self:setInitData(data)self:run()end
+function run(self)self:initPanel()self:initStartMotion()self:runStartMotion()end
+function initPanel(self)self.panel=g.baseJsonUI:new("UI_current_appear_panel")self:addWidget(self.panel)
+self:initComp()end function initComp(self)self.waitBtn=self.panel:getUIByName("Button_wait")self.goBtn=self.panel:getUIByName("Button_go")
+self.shadowImg=self.panel:getUIByName("Image_shadow")self.blackBg=self.panel:getUIByName("Image_blackBarBg")
+self.waitBtn:enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,true)self.goBtn:enableTitleStroke(ccc3(0x82,0x24,0x0f),1,true)
+self:addArmature()self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())
+end function addArmature(self)local heroData=g.databaseManager.heroReader:getInfoById(self.rebelData.htid)
+self.armature=g.spineSpriteManager:getLihuiSprite(heroData.lh_id)self.armature:setScaleX(-1)self.armature:setPosition(ccp(0,0))
+self.shadowImg:addChild(self.armature,1)end
+function createTabSound(self)local tab={}tab["Button_wait"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_go"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+return tab end function getName(self)return g.panelNameConst.RebelAppearPanel end
+function clear(self)for k,v in ipairs(self.playIds)do AudioEngine.stopEffect(v)end self.armature:dispose()
+self:removeRes()super.clear(self)end
+function loadRes(self)g.assetManager:loadRes(string.format("%s%s",RES_PATH,REBEL_SHOW_DOWN_ARMA))g.assetManager:loadRes(string.format("%s%s",RES_PATH,REBEL_SHOW_UP_ARMA))
+g.assetManager:loadRes(string.format("%s%s",RES_PATH,WARNING_ARMA))local resConst=self:_getWordResConst()
+g.assetManager:loadRes(string.format("%s%s",resConst.path,resConst.name))end
+function removeRes(self)g.assetManager:removeRes(string.format("%s%s",RES_PATH,REBEL_SHOW_DOWN_ARMA))g.assetManager:removeRes(string.format("%s%s",RES_PATH,REBEL_SHOW_UP_ARMA))
+g.assetManager:removeRes(string.format("%s%s",RES_PATH,WARNING_ARMA))local resConst=self:_getWordResConst()
+g.assetManager:removeRes(string.format("%s%s",resConst.path,resConst.name))end
+function initStartMotion(self)self.waitBtn:setVisible(false)self.goBtn:setVisible(false)self.shadowImg:setVisible(false)
+self.blackBg:setVisible(false)self:loadRes()end
+function runStartMotion(self)UIEffectUtil:playArmatureOnce(WARNING_ARMA,nil,ccp(568,320),1,self.panel)
+UIEffectUtil:playArmatureOnce(REBEL_SHOW_UP_ARMA,nil,ccp(0,0),68,self.shadowImg,2)UIEffectUtil:playArmatureOnce(REBEL_SHOW_DOWN_ARMA,nil,ccp(0,0),68,self.shadowImg,0)
+local callback=function()g.motionManager:shakeScreen(self,5)end UIEffectUtil:delayDoCallback(self.panel,72,callback)
+AudioEngine.playEffectByID(g.soundConst.SOUND_BOSS_WARNING)local arr=CCArray:create()local MotionFunc,t_motion
+t_motion=CCDelayTime:create(72/FRAMERATE)arr:addObject(t_motion)MotionFunc=function()table.insert(self.playIds,AudioEngine.playEffectByID(g.soundConst.SOUND_BOSS_BOSS_SHOW))
+table.insert(self.playIds,AudioEngine.playEffectByID(self.rebelData.sound_id))self.shadowImg:setVisible(true)
+end t_motion=CCCallFunc:create(MotionFunc)arr:addObject(t_motion)t_motion=CCDelayTime:create(40/FRAMERATE)
+arr:addObject(t_motion)MotionFunc=function()self.blackBg:setVisible(true)end t_motion=CCCallFunc:create(MotionFunc)
+arr:addObject(t_motion)t_motion=CCDelayTime:create(4/FRAMERATE)arr:addObject(t_motion)MotionFunc=function()
+table.insert(self.playIds,AudioEngine.playEffectByID(g.soundConst.SOUND_BOSS_WORD_SHOW))self.waitBtn:setVisible(true)
+self.goBtn:setVisible(true)self:addWordArma()end t_motion=CCCallFunc:create(MotionFunc)arr:addObject(t_motion)
+t_motion=CCDelayTime:create(120/FRAMERATE)arr:addObject(t_motion)MotionFunc=function()self:onMotionEnd()
+end t_motion=CCCallFunc:create(MotionFunc)arr:addObject(t_motion)self:runAction(CCSequence:create(arr))
+end function addWordArma(self)local resConst=self:_getWordResConst()self.wordArma=CCArmature:create(resConst.name)
+local temp=self.wordArma:getAnimation()temp:setMovementEventCallFunc(
+function(key,type)if tonumber(type)==1 then temp:play(string.format("%s_changtai",resConst.name))end end)
+temp:play(string.format("%s_dongtai",resConst.name))self.panel:addNode(self.wordArma)self.wordArma:setPosition(ccp(618,320))
+end function getName(self)return g.panelNameConst.rebelAppearPanel end
+end end,true)
 _R("game/modules/rebel/RebelCoinRewardItem",function(...) module(...,_SU"BaseListViewCell",_PS)
 RebelProxy=_RM"rebel.RebelProxy"
 RebelData=g.mainData.rebelData
@@ -573,71 +609,241 @@ a.fightCost1:setColor(ccc3(0xFF,0xFF,0xFF))
 end
 end
 end end)
-_R("game/modules/rebel/RebelProxy",function()return function(...) module(...,_SC"BaseProxy",_PS)FightProxy=require"game.battle.fight.FightProxy":ins()TemplateItem=_RS"item.TemplateItem"CopyAccountDto=_RS"copy.CopyAccountDto"RebelData=g.mainData.rebelData CONFIG=RebelData.CONFIG _ins=nil
-_B(_M,"ins",951)
-function ctor(a)super.ctor(a)a._tmpData={}a.bFirstInit=true a.canSweep=false a.first_share=false a.first_attack_other=false end
-function essentialData(a)return{g.mainData.userdata,g.mainData.rebelData,g.mainData.bagData,g.mainData.shopAwakeData,g.mainData.heroFormationData}end
-_B(_M,"_isModuleRequestRepeat",8)
-function _moduleRequestMethodName(a)return g.netConst.CS_REBEL_ENTER_REBEL end
-function parseData(a,b)a._mainData=b local c={}for d,e in pairs(a._mainData.rebel)do table.insert(c,e)e.hp=tonumber(e.hp)e.maxHp=tonumber(e.maxHp)end for f,h in ipairs(c)do h.finder_uid=h.uid h.finder_uname=a._mainData.extendInfo[tostring(h.uid)].uname h.finder_utid=a._mainData.extendInfo[tostring(h.uid)].utid h.finder_dress_id=a._mainData.extendInfo[tostring(h.uid)].dress_id h.finder_guild_name=a._mainData.extendInfo[tostring(h.uid)].guild_name h.killer_uid=h.killer if h.killer~=0 then h.killer_uname=a._mainData.extendInfo[tostring(h.killer)].uname h.killer_utid=a._mainData.extendInfo[tostring(h.killer)].utid h.killer_dress_id=a._mainData.extendInfo[tostring(h.killer)].dress_id h.killer_guild_name=a._mainData.extendInfo[tostring(h.killer)].guild_name end local i=h.va_reward h.find_drop=g.util:parseDropsToTable(i.find_drop)h.kill_drop=g.util:parseDropsToTable(i.kill_drop)h.va_reward=nil h.isReward=a:checkOneFKReward(h)end local j=function(a,b)if a.isReward==true and b.isReward==false then return true elseif a.isReward==false and b.isReward==true then return false else if a.id>b.id then return true else return false end end end table.sort(c,j)a._mainData.rebel=c local k=#a._mainData.rebel table.insert(a._mainData.rebel,1,{})if k<3 then local l=3-k for m=1,l do a._mainData.rebel[5-m]={}end end a:initSpecialCostTimeTimer()RebelData:setRebelNotice(false)a.isEntered=true if a.bFirstInit then RebelData._redPoint.FKReward:setLeafCheckCallback(function()return a:checkAllFKReward()end)a.bFirstInit=false end end
-function openUseNumItemPanel(a)local b=CONFIG.atkNumItem if g.mainData.bagData:getNumByTempId(b)>0 then local c=function(b)a:buyAtkNum(b)end g.moduleManager.open(g.panelNameConst.baseItemBatchUsePanel,{data=b,cb=c,initNum=1})else local d,e e=g.localDataManager:getNumber(g.localDataConst.rebelAutoUse)if e then if e==1 then d=true else d=false end else d=false end local f=function(b,c)if c then g.localDataManager:setNumber(g.localDataConst.rebelAutoUse,1)a:buyAtkNum(b)else g.localDataManager:setNumber(g.localDataConst.rebelAutoUse,0)end end g.moduleManager.open(g.panelNameConst.buyItemBatchUsePanel,{id=b,callback=f,isFlag=d})end end
-function sweepRebel(a,b,c,d)local e=2 if not a.canSweep then return 0 end local f=g.databaseManager.rebelConfigReader:getRowById(1)local h=true local i=RebelData.self_rebel local j=i.id local k=g.databaseManager.rebelReader:getRowById(i.tid)local l=0 if a:getSpecialTimeTableIndex()%2==0 then if RebelData.atk_count<1 then h=false end l=1 else if RebelData.atk_count<2 then h=false end l=2 end local m=g.timeManager:getServerTime()if g.mainData.bagData:bagIsFullByBagTb(f.use_bag_ids)then g.alertSuspend:showAlert(lang"rebel_1")return-1 elseif(m-i.begin_time)>k.time then i.isFlee=true g.alertSuspend:showAlert(lang"rebel_2")return-1 elseif not h then if c then local n=CONFIG.atkNumItem local o=g.mainData.bagData:getNumByTempId(n)if o<l then g.alertSuspend:showAlert(lang"translate_1503")return-1 else local p=l-RebelData.atk_count local q=a:sweepSpendItem(p,function()if d and(not a:checkCanShare())then d=false end g.network:sendMsg(g.netConst.CS_REBEL_ATTACK,function(c,d)a:onQuickAttack(c,e,b)end,{j,e,d})end)return q end else g.alertSuspend:showAlert(lang"translate_1202")return-1 end else g.network:sendMsg(g.netConst.CS_REBEL_ATTACK,function(c,d)a:onQuickAttack(c,e,b)end,{j,e,d})return 1 end end
-function sweepSpendItem(a,b,c)if not b or b<=0 then return-1 end g.network:sendMsg(g.netConst.CS_REBEL_BUY_ATK_NUM,function(a,d)RebelData:setAtkCount(RebelData.atk_count+b)RebelData.use_count=RebelData.use_count+b RebelData:onShopRedPointChg()g.tipsManager:showTextTips(string.format(lang"translate_1504",b))if c then c()end end,{b})return 1 end
-function checkRebelItem(a)local b=true if a:getSpecialTimeTableIndex()%2==0 then if RebelData.atk_count<1 then b=false end else if RebelData.atk_count<2 then b=false end end if b then return true end local c=CONFIG.atkNumItem if g.mainData.bagData:getNumByTempId(c)>0 then return true end local d,e e=g.localDataManager:getNumber(g.localDataConst.rebelAutoUse)if e then if e==1 then d=true else d=false end else d=false end local f=function(b,c)if c then g.localDataManager:setNumber(g.localDataConst.rebelAutoUse,1)a:buyAtkNum(b)else g.localDataManager:setNumber(g.localDataConst.rebelAutoUse,0)end end g.moduleManager.open(g.panelNameConst.buyItemBatchUsePanel,{id=c,callback=f,isFlag=d})end
-function onQuickAttack(a,b,c,d)local e=RebelData.self_rebel local f=g.databaseManager.rebelReader:getRowById(e.tid)local h=b.rebel e.killer_uid=h.killer e.hp=tonumber(h.hp)e.atk_count=h.atk_count e.die_time=h.die_time local i={}if e.killer_uid~=0 then a.canSweep=false e.killer_uname=g.mainData.userdata.uname e.killer_utid=g.mainData.userdata.utid e.killer_dress_id=g.mainData.userdata.dress_id e.killer_guild_name=g.mainData.legionData:getGuildName()g.rewardManager:addRewardsByFixTb(e.kill_drop,false)i=e.kill_drop end if b.festivalDrop then i=g.util:mergeTable(i,g.util:parseDropsToTable(b.festivalDrop))end if b.eggDrop then i=g.util:mergeTable(i,g.util:parseDropsToTable(b.eggDrop))end if b.cakeDrop then i=g.util:mergeTable(i,g.util:parseDropsToTable(b.cakeDrop))end RebelData:setAtkCount(RebelData.atk_count-b.cost_count)local j=1 if c==2 then j=f.reward_full end local k=j*(f.reward_base[1][3]+f.reward_growUp[1][3]*e.level)g.mainData.userdata.rebel_coin=g.mainData.userdata.rebel_coin+k if b.damage>RebelData.max_damage then RebelData.max_damage=b.damage end RebelData.damage=RebelData.damage+b.damage RebelData._redPoint.damageReward:clearState()local l=clone(f.reward_base,true)l[1][3]=k local m=g.util:mergeTable(l,i)d{rewards=m}end
-function attack(a,b,c,d)local e=g.databaseManager.rebelConfigReader:getRowById(1)local f=true local h=a._mainData.rebel[d]local i=g.databaseManager.rebelReader:getRowById(h.tid)if a._mainData.specialTimeIndex%2==0 then if RebelData.atk_count<1 then f=false end else if c==1 and RebelData.atk_count<1 then f=false elseif c==2 and RebelData.atk_count<2 then f=false end end local j=g.timeManager:getServerTime()if not f then a:openUseNumItemPanel()elseif g.mainData.bagData:bagIsFullByBagTb(e.use_bag_ids)then g.alertSuspend:showAlert(lang"rebel_1")elseif(j-h.begin_time)>i.time then h.isFlee=true g.alertSuspend:showAlert(lang"rebel_2")else local k,l=a:getEvolveLevelBuff()local m if c==1 then m=1 else m=2.5 end g.network:sendMsg(g.netConst.CS_REBEL_ATTACK,function(b,e)a:onAttack(b,c,d,{eLevelSum=k,eLevelBuff=l,sAttackBuff=m})end,{b,c})end end
-function getDamageReward(a,b,c)tData=g.databaseManager.rebelRewardReader:getRowById(b)local d=RebelData:getDRewardLevel()if g.util:checkBagsFullByRewards{tData.reward[d]}then return end if not RebelData:canGetDamageReward(b)then g.alertSuspend:showAlert(lang"rebel_3")else g.network:sendMsg(g.netConst.CS_REBEL_GET_DAMAGE_REWARD,function(d,e)a:onGetDamageReward(d,b,c)end,{b})end end
-function getFindReward(a,b,c)local d=a._mainData.rebel[c]local e=g.databaseManager.rebelReader:getRowById(d.tid)local f=g.util:mergeTable(d.find_drop,e.find_reward)if g.util:checkBagsFullByRewards(f)then return end g.network:sendMsg(g.netConst.CS_REBEL_GET_FIND_REWARD,function(b,d)a:onGetFindReward(b,c)end,{b})end
-function getKillReward(a,b,c)local d=a._mainData.rebel[c]local e=g.databaseManager.rebelReader:getRowById(d.tid)if g.util:checkBagsFullByRewards(e.kill_reward)then return end g.network:sendMsg(g.netConst.CS_REBEL_GET_KILL_REWARD,function(b,d)a:onGetKillReward(b,c)end,{b})end
-function thankFriend(a,b,c)local d=a._mainData.rebel[c]local e=g.databaseManager.rebelReader:getRowById(d.tid)if g.util:checkBagsFullByRewards(e.thanks_reward)then return end g.network:sendMsg(g.netConst.CS_REBEL_THANK_FRIEND,function(b,d)a:onThankFriend(b,c)end,{b})end
-function sendFetchBothReward(a,b,c,d)local e=a._mainData.rebel[c]local f=g.databaseManager.rebelReader:getRowById(e.tid)local h=g.util:mergeTable(g.util:mergeTable(g.util:mergeTable(e.find_drop,f.find_reward),f.kill_reward),f.thanks_reward)if g.util:checkBagsFullByRewards(h)then return end g.network:sendMsg(g.netConst.CS_REBEL_FETCH_BOTH_REWARD,function(b,e)a:onFetchBothReward(b,c,d)end,{b})end
-function share(a,b,c)g.network:sendMsg(g.netConst.CS_REBEL_SHARE,function(b,d)a:onShare(b,c)end,{b})end
-function buyAtkNum(a,b)if not b then end g.network:sendMsg(g.netConst.CS_REBEL_BUY_ATK_NUM,function(c,d)a:onBuyAtkNum(c,b)end,{b})end
-function _seqFetchAllDamageReward(a,b)local c=clone(a._tmpData.enableOrders or{},true)if#c==0 then return end a._isFetchingAllDamage=true local d={}for e,f in ipairs(c)do if RebelData.damageRewardData[f]and RebelData.damageRewardData[f][2]==0 then table.insert(d,RebelData.damageRewardData[f][1])end end local h=1 local i=false local function j()if h>#d then a._isFetchingAllDamage=false if i then a:onFetchAllDamageReward("ok",b)end return end local c=d[h]h=h+1 g.network:sendMsg(g.netConst.CS_REBEL_GET_DAMAGE_REWARD,function(a)if a=="ok"then i=true end j()end,{c},true)end j()end
-function fetchAllDamageReward(a)if a._isFetchingAllDamage then return end if not a._tmpData.enableOrders or#a._tmpData.enableOrders==0 then return end local b=RebelData:getDRewardLevel()local c={}local d for e,f in ipairs(a._tmpData.enableOrders)do d=RebelData.damageRewardData[f][1]tData=g.databaseManager.rebelRewardReader:getRowById(d)table.insert(c,tData.reward[b])end c=g.util:mergeRewards(c)if g.util:checkBagsFullByRewards(c)then g.alertSuspend:showAlert(lang"rebel_1")return end local h=g.databaseManager.rebelConfigReader:getRowById(1)local i=(h and h.quick_damage_reward_level)or 65 if g.mainData.userdata.level<i then a:_seqFetchAllDamageReward(c)return end a._isFetchingAllDamage=true g.network:sendMsg(g.netConst.CS_REBEL_GET_ALL_DAMAGE_REWARD,function(b,d)a._isFetchingAllDamage=false if b=="ok"then a:onFetchAllDamageReward(b,c)else a:_seqFetchAllDamageReward(c)end end,{})end
-function _seqFetchAllRebelReward(a,b)local c=a._tmpData.involveRebelIndex or{}if#c==0 then return end a._isFetchingAllRebel=true local d=g.mainData.userdata.uid local e={}for f,h in ipairs(c)do local i=a._mainData and a._mainData.rebel and a._mainData.rebel[h]if i and i.id then local j=(i.finder_uid==d and i.find_reward_time==0)local k=(i.killer_uid==d and i.kill_reward_time==0)local l=(i.can_thank==1 and i.thank_time==0)if j and(k or l)then table.insert(e,{cmd=g.netConst.CS_REBEL_FETCH_BOTH_REWARD,id=i.id})else if j then table.insert(e,{cmd=g.netConst.CS_REBEL_GET_FIND_REWARD,id=i.id})end if k then table.insert(e,{cmd=g.netConst.CS_REBEL_GET_KILL_REWARD,id=i.id})end end end end local m=1 local n=false local function o()if m>#e then a._isFetchingAllRebel=false if n then a:onFetchAllRebelReward("ok",b)else g.moduleManager.close(g.panelNameConst.rebelAllRebelRewardPanel)end return end local c=e[m]m=m+1 g.network:sendMsg(c.cmd,function(a)if a=="ok"then n=true end o()end,{c.id},true)end o()end
-function fetchAllRebelReward(a)if a._isFetchingAllRebel then return end local b={}for c,d in ipairs(a._tmpData.allRebelReward)do b=g.util:mergeTable(b,d.reward)end b=g.util:mergeRewards(b)if g.util:checkBagsFullByRewards(b)then g.alertSuspend:showAlert(lang"rebel_1")return end local e=a._tmpData.involveRebelIndex local f={}for h=1,#e do table.insert(f,a._mainData.rebel[e[h]].id)end local i=g.databaseManager.rebelConfigReader:getRowById(1)local j=(i and i.quick_chest_reward_level)or 65 if g.mainData.userdata.level<j then a:_seqFetchAllRebelReward(b)return end a._isFetchingAllRebel=true g.network:sendMsg(g.netConst.CS_REBEL_GET_ALL_REBEL_REWARD,function(c,d)a._isFetchingAllRebel=false if c=="ok"then a:onFetchAllRebelReward(c,b)else a:_seqFetchAllRebelReward(b)end end,{f})end
-function checkCanShare(a)local b=g.databaseManager.rebelConfigReader:getRowById(1).share_times if RebelData.share_times<b then return true else return false end end
-function onGetDamageReward(a,b,c,d)tData=g.databaseManager.rebelRewardReader:getRowById(c)local e=RebelData:getDRewardLevel()g.rewardListInfoManager:showInfo{tData.reward[e]}g.rewardManager:addRewardsByFixTb({tData.reward[e]},false)RebelData.damageRewardData[d][2]=1 RebelData:rewardDataSort()RebelData._redPoint.damageReward:clearState()sendNotification(g.noteConst.REBEL_GET_DAMAGE_REWARD,c)sendNotification(g.noteConst.REBEL_DAMAGE_REWARD_RP)end
-function onGetFindReward(a,b,c)local d=a._mainData.rebel[c]local e=g.databaseManager.rebelReader:getRowById(d.tid)local f local h=g.mainData.userdata.uid d.find_reward_time=g.timeManager:getServerTime()local i={}for j,k in ipairs(e.find_reward)do table.insert(i,k)end for l,m in ipairs(d.find_drop)do table.insert(i,m)end g.rewardManager:addRewardsByFixTb(i,false)if d.killer_uid==h and d.kill_reward_time==0 then f=false elseif d.can_thank==1 and d.thank_time==0 then f=false else f=true a:removeRebelTable(c)end g.rewardListInfoManager:showInfo(i)sendNotification(g.noteConst.REBEL_GET_FIND_REWARD,c)sendNotification(g.noteConst.REBEL_REFRESH_BOTH_REWARD_BTN)end
-function onGetKillReward(a,b,c)local d=a._mainData.rebel[c]local e=g.databaseManager.rebelReader:getRowById(d.tid)local f local h=g.mainData.userdata.uid d.kill_reward_time=g.timeManager:getServerTime()g.rewardManager:addRewardsByFixTb(e.kill_reward,false)if d.finder_uid==h and d.find_reward_time==0 then f=false else f=true a:removeRebelTable(c)end g.rewardListInfoManager:showInfo(e.kill_reward)sendNotification(g.noteConst.REBEL_GET_KILL_REWARD,c)sendNotification(g.noteConst.REBEL_REFRESH_BOTH_REWARD_BTN)end
-function onThankFriend(a,b,c)local d=a._mainData.rebel[c]local e d.thank_time=g.timeManager:getServerTime()if d.find_reward_time==0 then e=false else e=true a:removeRebelTable(c)end g.alertSuspend:showAlert(lang"rebel_9")sendNotification(g.noteConst.REBEL_THANK_FRIEND,c)sendNotification(g.noteConst.REBEL_REFRESH_BOTH_REWARD_BTN)end
-function onFetchBothReward(a,b,c,d)local e=a._mainData.rebel[c]local f=g.databaseManager.rebelReader:getRowById(e.tid)local h=g.mainData.userdata.uid local i=g.timeManager:getServerTime()local j={}if d.bFetchFind then e.find_reward_time=i for k,l in ipairs(f.find_reward)do table.insert(j,l)end for m,n in ipairs(e.find_drop)do table.insert(j,n)end end if d.bFetchKill then e.kill_reward_time=i for o,p in ipairs(f.kill_reward)do table.insert(j,p)end end if d.bThank then e.thank_time=i end g.rewardManager:addRewardsByFixTb(j,false)if d.bFetchFind or d.bFetchKill then g.rewardListInfoManager:showInfo(j)else g.alertSuspend:showAlert(lang"rebel_10")end a:removeRebelTable(c)if d.bFetchFind then sendNotification(g.noteConst.REBEL_GET_FIND_REWARD,c)end if d.bFetchKill then sendNotification(g.noteConst.REBEL_GET_KILL_REWARD,c)end if d.bThank then sendNotification(g.noteConst.REBEL_THANK_FRIEND,c)end sendNotification(g.noteConst.REBEL_REFRESH_BOTH_REWARD_BTN)end
-function onShare(a,b,c)a._mainData.rebel[c].is_share=1 RebelData.share_times=RebelData.share_times+1 g.alertSuspend:showAlert(lang"rebel_11")end
-function onBuyAtkNum(a,b,c)g.moduleManager.close(g.panelNameConst.baseItemBatchUsePanel)RebelData:setAtkCount(RebelData.atk_count+c)RebelData.use_count=RebelData.use_count+c g.alertSuspend:showAlert(lang"rebel_12",nil,1)RebelData:onShopRedPointChg()end
-function leaveRebel(a)g.timerManager:removeTimer(a._specialTimeTimer)a._specialTimeTimer=nil a.isEntered=false RebelData._redPoint.FKReward:clearState()g.moduleManager.backScene()end
-function onFindRebel(a,b,c)if b and b.id then if c==true then a.canSweep=true end local d=RebelData:processMyRebel(b)RebelData:setSelfRebel(clone(d,true))if a.isEntered then local e=a:getTrueRebelNum()if e<3 then a._mainData.rebel[e+2]=d else table.insert(a._mainData.rebel,d)end sendNotification(g.noteConst.REBEL_ADD_REBEL)end else if c==true then a.canSweep=false end end end
-function openAllRebelRewardPanel(a)local b={}local c={}local d=g.mainData.userdata.uid local e=false for f,h in ipairs(a._mainData.rebel)do if h.id then local i=g.databaseManager.rebelReader:getRowById(h.tid)if h.killer_uid~=0 then if h.finder_uid==g.mainData.userdata.uid and h.find_reward_time==0 then local j=g.util:mergeTable(h.find_drop,i.find_reward)local k={type="find",utid=h.finder_utid,dress_id=h.finder_dress_id,uname=h.finder_uname,guild_name=h.finder_guild_name,tid=h.tid,level=h.level,reward=j}table.insert(b,k)end if h.killer_uid==g.mainData.userdata.uid and h.kill_reward_time==0 then local l=g.util:mergeTable(h.find_drop,i.find_reward)local m={type="kill",utid=h.killer_utid,dress_id=h.killer_dress_id,uname=h.killer_uname,guild_name=h.killer_guild_name,tid=h.tid,level=h.level,reward=i.kill_reward or i.find_reward}table.insert(b,m)end table.insert(c,f)end end end a._tmpData.allRebelReward=b a._tmpData.involveRebelIndex=c g.moduleManager.open(g.panelNameConst.rebelAllRebelRewardPanel)end
-function getSpecialTimeTableIndex(a)local b=os.date("*t",g.timeManager:getServerTime())local c=CONFIG.specialTime for d,e in ipairs(c)do if b.hour<e then return d end end return 1 end
-function getRebelRestTime(a,b,c)local d=g.timeManager:getServerTime()local e=g.databaseManager.rebelReader:getRowById(b)return c+e.time-d end
-function initSpecialCostTimeTimer(a)local b a._mainData.specialTimeIndex=a:getSpecialTimeTableIndex()b=CONFIG.specialTime[a._mainData.specialTimeIndex]local c=g.timeManager local d=c:getServerTime()local e=os.date("*t",d)local f={year=e.year,month=e.month,day=e.day,hour=b,min=0}specialTime=os.time(f)if specialTime<=d then specialTime=specialTime+3600*24 end a._specialTimeTimer=g.timerManager:addTimer(specialTime-d,nil,onSpecialCostTime,1,nil,a)end
-function onSpecialCostTime(a)local b g.timerManager:removeTimer(a._specialTimeTimer)local c=CONFIG.specialTime local d=(a._mainData.specialTimeIndex)%(#c)+1 a._mainData.specialTimeIndex=d if d==1 then b=24+c[d]-c[#c]else b=c[d]-c[d-1]end sendNotification(g.noteConst.REBEL_SPECIAL_TIME_COST_CHG)a._specialTimeTimer=g.timerManager:addTimer(b*3600,nil,onSpecialCostTime,1,nil,a)end
-function getTrueRebelNum(a)local b=0 for c,d in ipairs(a:getRebelDatas())do if d.id then b=b+1 end end return b end
-function removeRebelTable(a,b)local c=false table.remove(a._mainData.rebel,b)if#a._mainData.rebel==3 then table.insert(a._mainData.rebel,{})c=true end sendNotification(g.noteConst.REBEL_REMOVE_REBEL,{order=b,bAdd=c})end
-function checkOneFKReward(a,b)local c=g.mainData.userdata.uid if b.killer_uid~=0 and(b.finder_uid==c or b.killer_uid==c)then return true else return false end end
-function checkAllFKReward(a)for b,c in ipairs(a._mainData.rebel)do if c.id then if a:checkOneFKReward(c)==true then return true end end end return false end
-function getEvolveLevelBuff(a)local b=g.mainData.heroFormationData:getAllHeroInfo()local c=0 for d,e in ipairs(b)do c=c+e.evolve_level end local f=g.databaseManager.rebelConfigReader:getRowById(1)local h=f.improve[1][2]/10000 return c,(1+h*c)end
-function getRankRange(a,b)local c=g.databaseManager.rebelRankRewardReader:getAllIds()if b==-1 or b==0 then return#c+1,true end local d=false local e=0 for f,h in ipairs(c)do local i=g.databaseManager.rebelRankRewardReader:getRowById(h)if b>=i.rank[1]and b<=i.rank[2]then e=f break end end if e==0 then e=#c+1 d=true end return e,d end
-function checkHaveRebelReward(a,b)local c=g.mainData.userdata.uid local d=false if b.killer_uid~=0 then if b.finder_uid==c or b.killer_uid==c then d=true end end return d end
-function getRebelDatas(a)local b={}local c=false for d,e in ipairs(a._mainData.rebel)do if a:checkCanAttackOther()or a.first_attack_other==false then table.insert(b,e)else if e.finder_uid==g.mainData.userdata.uid then table.insert(b,e)c=true end end end if c then a:sortRebel(b)end return b end
-function sortRebel(a,b)local c=#b table.insert(b,1,{})if c<3 then local d=3-c for e=1,d do b[5-e]={}end end end
-local n=ctor
-function ctor(a,...)if n then n(a,...)end if a._skipFightScene==nil then a._skipFightScene=(_G.__GLOBAL_ZERO_SCENE_SKIP~=false)end if a._autoRebel==nil then a._autoRebel=false end end
-_B(_M,"isSkipFightScene",2730)
-function setSkipFightScene(a,b)a._skipFightScene=(b~=false)if a._skipFightScene then _G.__GLOBAL_ZERO_SCENE_SKIP=true end a:syncAutoRebelBtnUI()end
-function syncAutoRebelBtnUI(a)pcall(function()local a=g.moduleManager and g.moduleManager.moduleManagerController and(g.moduleManager.moduleManagerController.curScene or(g.moduleManager.moduleManagerController.sceneManager and g.moduleManager.moduleManagerController.sceneManager:getCurrentScene()))if a and a._updateAutoRebelBtn then a:_updateAutoRebelBtn()end end)end
-function onFetchAllDamageReward(a,b,c)a._isFetchingAllDamage=false if a._tmpData and a._tmpData.enableOrders then for d,e in ipairs(a._tmpData.enableOrders)do if RebelData.damageRewardData and RebelData.damageRewardData[e]then RebelData.damageRewardData[e][2]=1 end end end if c and#c>0 then g.rewardManager:addRewardsByFixTb(c,false)if a._autoRebel or a:isSkipFightScene()then pcall(function()g.rewardListInfoManager:showInfo(c)end)else g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,c)end end RebelData:rewardDataSort()RebelData._redPoint.damageReward:clearState()sendNotification(g.noteConst.REBEL_GET_DAMAGE_REWARD)sendNotification(g.noteConst.REBEL_DAMAGE_REWARD_RP)end
-function onFetchAllRebelReward(a,b,c)a._isFetchingAllRebel=false if c and#c>0 then g.rewardManager:addRewardsByFixTb(c,false)if a._autoRebel or a:isSkipFightScene()then pcall(function()g.rewardListInfoManager:showInfo(c)end)else g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,c)end end local d=a._tmpData and a._tmpData.involveRebelIndex or{}for e=#d,1,-1 do table.remove(a._mainData.rebel,d[e])end if#a._mainData.rebel<4 then for f=1,4-#a._mainData.rebel do table.insert(a._mainData.rebel,{})end end sendNotification(g.noteConst.REBEL_ADD_REBEL)g.moduleManager.close(g.panelNameConst.rebelAllRebelRewardPanel)end
-function onFight(a,b,c,d,e)return a:onAttack(b,c,d,e)end
-function onAttack(a,b,c,d,e)if b and b.ret=="ok"then local f=a._mainData.rebel[d]local h=g.databaseManager.rebelReader:getRowById(f.tid)if not e then local i,j=0,0 pcall(function()i,j=a:getEvolveLevelBuff()end)local k=(c==1)and 1 or 2.5 e={eLevelSum=i,eLevelBuff=j,sAttackBuff=k}end a._mainData.battleCB=function()a:fightEndProcess(b,c,d,e)end FightProxy:decodeFightReport(b.battle_record)FightProxy:setFightOperateType{1}FightProxy:setFightBaseData{bgPic=h.background,isJump=true}if a:isSkipFightScene()then local l=a._mainData.battleCB a._mainData.battleCB=nil g.timerManager:addTimer(.02,nil,function()if l then l()end end,1)else a._autoRebelBusyUntil=CCDirector:getCurrentTime()+60.0 g.battleManager:creatFight(g.fightConst.REBEL,e)end else if b and b.ret=="lock"then g.alertSuspend:showAlert(lang"rebel_4")elseif b and b.ret=="dead"then g.alertSuspend:showAlert(lang"rebel_5")local m=a._mainData.rebel[d]local n=b.rebel if m and n then m.killer_uid=n.killer m.killer_uname=b.killer_name m.killer_utid=b.killer_utid m.killer_dress_id=b.killer_dress_id m.killer_guild_name=b.killer_guild_name m.hp=tonumber(n.hp)m.atk_count=n.atk_count m.die_time=n.die_time m.can_thank=n.can_thank end g.moduleManager.close(g.panelNameConst.rebelPropPanel)sendNotification(g.noteConst.REBEL_REBEL_INFO_UPDATE,d)else if a._mainData and a._mainData.rebel and a._mainData.rebel[d]then a._mainData.rebel[d].isFlee=true end end if a._autoRebel then a._autoRebelBusyUntil=0 g.timerManager:addTimer(.25,nil,function()if a._autoRebel then a:startAutoRebel()end end,1)end end end
-function fightEndProcess(a,b,c,d,e)local f=false local h=a._mainData.rebel[d]if not h or not h.tid then if a._autoRebel then a._autoRebelBusyUntil=0 g.timerManager:addTimer(.2,nil,function()if a._autoRebel then a:startAutoRebel()end end,1)end return end local i=g.databaseManager.rebelReader:getRowById(h.tid)local j=b.rebel local k=CopyAccountDto:new()k.type=CopyAccountDto.TYPE_COPY_REBEL h.killer_uid=j.killer h.hp=tonumber(j.hp)h.atk_count=j.atk_count h.die_time=j.die_time local l={}if h.killer_uid~=0 then h.killer_uname=g.mainData.userdata.uname h.killer_utid=g.mainData.userdata.utid h.killer_dress_id=g.mainData.userdata.dress_id h.killer_guild_name=g.mainData.legionData:getGuildName()if h.finder_uid~=g.mainData.userdata.uid then RebelData.attack_other_times=RebelData.attack_other_times+1 end g.rewardManager:addRewardsByFixTb(h.kill_drop,false)l=h.kill_drop else if h.finder_uid==g.mainData.userdata.uid and h.is_share==0 then f=true end end if b.festivalDrop then l=g.util:mergeTable(l,g.util:parseDropsToTable(b.festivalDrop))end if b.eggDrop then l=g.util:mergeTable(l,g.util:parseDropsToTable(b.eggDrop))end if b.cakeDrop then l=g.util:mergeTable(l,g.util:parseDropsToTable(b.cakeDrop))end k.drop=l local m={}m.oldMaxDmgRank=a._mainData.max_damage_rank m.newMaxDmgRank=b.max_damage_rank m.oldDmgRank=a._mainData.damage_rank m.newDmgRank=b.damage_rank a._mainData.max_damage_rank=b.max_damage_rank a._mainData.damage_rank=b.damage_rank RebelData:setAtkCount(RebelData.atk_count-b.cost_count)local n=1 if c==2 then n=i.reward_full end local o=n*(i.reward_base[1][3]+i.reward_growUp[1][3]*h.level)g.mainData.userdata.rebel_coin=g.mainData.userdata.rebel_coin+o if b.damage>RebelData.max_damage then RebelData.max_damage=b.damage end RebelData.damage=RebelData.damage+b.damage RebelData._redPoint.damageReward:clearState()if h.hp==0 or a._autoRebel or a:isSkipFightScene()then g.moduleManager.close(g.panelNameConst.rebelPropPanel)end sendNotification(g.noteConst.REBEL_DAMAGE_REWARD_RP)sendNotification(g.noteConst.REBEL_SELF_INFO_CHG)sendNotification(g.noteConst.REBEL_REBEL_INFO_UPDATE,d)local p=((g.moduleManager.getCurrentSceneName and g.moduleManager:getCurrentSceneName()or(g.moduleManager.moduleManagerController and g.moduleManager.moduleManagerController:getCurSceneName()))==g.sceneNameConst.rebelFightScene)if a._autoRebel or(a:isSkipFightScene()and not p)then if p then g.moduleManager.backScene()end local q={}if l and#l>0 then for r,s in ipairs(l)do table.insert(q,s)end end if#q>0 then pcall(function()g.rewardListInfoManager:showInfo(q)end)end if a._autoRebel then if f and a:checkCanShare()then pcall(function()a:share(h.id,d)end)end a._autoRebelBusyUntil=0 g.timerManager:addTimer(.2,nil,function()if a._autoRebel then a._autoRebelBusyUntil=0 a:startAutoRebel()end end,1)return else if f and not a.first_share and a:checkCanShare()then local t=lang"rebel_6"local u=function()if a:checkCanShare()then a:share(h.id,d)else a.first_share=true g.alertSuspend:showAlert(lang"translate_2061")end end g.alertManager:showAlert(t,u,lang"rebel_7",function()end,lang"rebel_8",lang"rebel_7")end return end end k.backCbInstance=a k.rebel_coin=o k.damage=g.util.dealNumToWanStr(b.damage)k.auto_close=true k.delay_close_time=.25 k.backCb=function()local b=function()end local c=false if m.newMaxDmgRank~=-1 and(m.newMaxDmgRank<m.oldMaxDmgRank)then c=true elseif m.newDmgRank~=-1 and(m.newDmgRank<m.oldDmgRank)then c=true end if c and not a._autoRebel then b=function()require"game.modules.rebel.RebelRankUpUI":new(m)end end if(g.moduleManager.getCurrentSceneName and g.moduleManager:getCurrentSceneName()or(g.moduleManager.moduleManagerController and g.moduleManager.moduleManagerController:getCurSceneName()))==g.sceneNameConst.rebelFightScene then g.moduleManager.backScene()else g.moduleManager.close(g.panelNameConst.copySuccessPanel)end if a._autoRebel then if f and a:checkCanShare()then pcall(function()a:share(h.id,d)end)end a._autoRebelBusyUntil=0 g.timerManager:addTimer(.25,nil,function()if a._autoRebel then a:startAutoRebel()end end,1)return end if f then local e=lang"rebel_6"local i=function()if a:checkCanShare()then a:share(h.id,d)b()else a.first_share=true g.alertSuspend:showAlert(lang"translate_2061")end end if not a.first_share then g.alertManager:showAlert(e,i,lang"rebel_7",b,lang"rebel_8",lang"rebel_7")else b()end else b()end end g.moduleManager.open(g.panelNameConst.copySuccessPanel,{dto=k})end
-function _stopAutoRebel(a,b)a._autoRebel=false a._autoRebelBusyUntil=0 if a._autoRebelTimerId then pcall(function()g.timerManager:removeTimer(a._autoRebelTimerId)end)a._autoRebelTimerId=nil end a:syncAutoRebelBtnUI()if b then g.alertSuspend:showAlert(b)end end
-function _ensureAutoRebelTimer(a)if a._autoRebelTimerId then return end a._autoRebelTimerId=g.timerManager:addTimer(.85,function()if not a._autoRebel then if a._autoRebelTimerId then pcall(function()g.timerManager:removeTimer(a._autoRebelTimerId)end)a._autoRebelTimerId=nil end a:syncAutoRebelBtnUI()return end local b=(g.moduleManager.getCurrentSceneName and g.moduleManager:getCurrentSceneName()or(g.moduleManager.moduleManagerController and g.moduleManager.moduleManagerController:getCurSceneName()))if b==g.sceneNameConst.rebelFightScene then return end if b~=g.sceneNameConst.rebelScene then a:_stopAutoRebel()return end local c=CCDirector:getCurrentTime()if a._autoRebelBusyUntil and c<a._autoRebelBusyUntil then return end a:startAutoRebel()end,nil,0)end
-function autoClaimAllRebelAndDamageRewards(a,b)if not a._mainData then if b then b()end return end a._tmpData=a._tmpData or{}local c={}if RebelData and RebelData.damageRewardData then for d,e in ipairs(RebelData.damageRewardData)do if e and e[2]==0 then local f=g.databaseManager.rebelRewardReader:getRowById(e[1])if f and RebelData.damage>=f.damage then table.insert(c,d)end end end end if#c>0 and not a._isFetchingAllDamage then a._tmpData.enableOrders=c pcall(function()a:fetchAllDamageReward()end)end local h=false if a._mainData.rebel then local i={}local j={}local k=g.mainData.userdata.uid for l,m in ipairs(a._mainData.rebel)do if m and m.id and a:checkHaveRebelReward(m)then h=true table.insert(j,l)local n=g.databaseManager.rebelReader:getRowById(m.tid)local o={}if m.finder_uid==k and m.find_reward_time==0 then if n and n.find_reward then for p,q in ipairs(n.find_reward)do table.insert(o,q)end end if m.find_drop then for r,s in ipairs(m.find_drop)do table.insert(o,s)end end end if m.killer_uid==k and m.kill_reward_time==0 then if n and n.kill_reward then for t,u in ipairs(n.kill_reward)do table.insert(o,u)end end end table.insert(i,{reward=o})end end if h and not a._isFetchingAllRebel then a._tmpData.allRebelReward=i a._tmpData.involveRebelIndex=j pcall(function()a:fetchAllRebelReward()end)end end if b then b()end end
-function startAutoRebel(a)if not a._autoRebel then a:syncAutoRebelBtnUI()return end local b=(g.moduleManager.getCurrentSceneName and g.moduleManager:getCurrentSceneName()or(g.moduleManager.moduleManagerController and g.moduleManager.moduleManagerController:getCurSceneName()))if b==g.sceneNameConst.rebelFightScene then return end if b~=g.sceneNameConst.rebelScene then a:_stopAutoRebel()return end a:_ensureAutoRebelTimer()local c=CCDirector:getCurrentTime()if a._autoRebelBusyUntil and c<a._autoRebelBusyUntil then return end a._autoRebelBusyUntil=c+2.5 a:autoClaimAllRebelAndDamageRewards(function()if not a._autoRebel then return end if not a._mainData or not a._mainData.rebel then a:_stopAutoRebel()return end local b=g.timeManager:getServerTime()local c local d for e,f in ipairs(a._mainData.rebel)do if f and f.id and(tonumber(f.hp)or 0)>0 and(tonumber(f.killer_uid)or 0)==0 and not f.isFlee then local h=g.databaseManager.rebelReader:getRowById(f.tid)if h then local i=tonumber(f.begin_time)or 0 if i>0 and(b-i)>h.time then f.isFlee=true sendNotification(g.noteConst.REBEL_REBEL_INFO_UPDATE,e)else c=e d=f break end end end end if not c or not d then a:_stopAutoRebel"Đã đánh hết Phiến Quân và nhận toàn bộ thưởng!"return end local j=g.databaseManager.rebelConfigReader:getRowById(1)if j and g.mainData.bagData:bagIsFullByBagTb(j.use_bag_ids)then a:_stopAutoRebel(lang"rebel_1")return end local k=(a:getSpecialTimeTableIndex()%2==0)local l=2 local m=k and 1 or 2 if RebelData.atk_count<m then local n=CONFIG and CONFIG.atkNumItem or 10202 local o=g.mainData.bagData:getNumByTempId(n)local p=m-RebelData.atk_count if o>=p then a._autoRebelBusyUntil=CCDirector:getCurrentTime()+4.0 a:sweepSpendItem(p,function()a._autoRebelBusyUntil=0 if a._autoRebel then a:startAutoRebel()end end)return elseif RebelData.atk_count>=1 then l=1 m=1 else a:_stopAutoRebel(lang"translate_1202")return end end a._autoRebelBusyUntil=CCDirector:getCurrentTime()+4.5 a._tmpData=a._tmpData or{}a._tmpData.selectRebelOrder=c local q,r=0,0 pcall(function()q,r=a:getEvolveLevelBuff()end)local s=(l==1)and 1 or 2.5 local t={eLevelSum=q,eLevelBuff=r,sAttackBuff=s}g.network:sendMsg(g.netConst.CS_REBEL_ATTACK,function(b,d)a:onFight(b,l,c,t)end,{d.id,l})end)end
-local d=leaveRebel
-function leaveRebel(a,...)if a._stopAutoRebel then a:_stopAutoRebel()end if d then return d(a,...)end end
-if not _patchedRecheck5RebelProxyV1 then _patchedRecheck5RebelProxyV1=true local h=parseData function parseData(a,b)b=type(b)=="table"and b or{}b.rebel=type(b.rebel)=="table"and b.rebel or{}b.extendInfo=type(b.extendInfo)=="table"and b.extendInfo or{}b.max_damage_rank=tonumber(b.max_damage_rank)or-1 b.damage_rank=tonumber(b.damage_rank)or-1 b.specialTimeIndex=tonumber(b.specialTimeIndex)or 1 for c,d in pairs(b.rebel)do if type(d)=="table"then local e=tostring(d.uid or 0)b.extendInfo[e]=b.extendInfo[e]or{uname="",utid=1,dress_id=1,guild_name=""}if d.killer and d.killer~=0 then local f=tostring(d.killer)b.extendInfo[f]=b.extendInfo[f]or{uname="",utid=1,dress_id=1,guild_name=""}end d.va_reward=type(d.va_reward)=="table"and d.va_reward or{find_drop={},kill_drop={}}end end if RebelData and not RebelData._redPoint then a.bFirstInit=false end local g,i=pcall(h,a,b)if not a._mainData or type(a._mainData.rebel)~="table"then a._mainData={rebel={{},{},{},{}},extendInfo={},max_damage_rank=-1,damage_rank=-1,specialTimeIndex=1}end if g then return i end end function checkCanAttackOther(a)local b=g.databaseManager and g.databaseManager.rebelConfigReader and g.databaseManager.rebelConfigReader:getRowById(1)local c=tonumber(b and b.attack_share_times)or 0 local d=tonumber(RebelData and RebelData.attack_other_times)or 0 return d<c end local b=getRebelDatas if b then function getRebelDatas(a)a._mainData=a._mainData or{rebel={{},{},{},{}},extendInfo={},max_damage_rank=-1,damage_rank=-1,specialTimeIndex=1}a._mainData.rebel=type(a._mainData.rebel)=="table"and a._mainData.rebel or{}return b(a)end end end end end,true)
+_R("game/modules/rebel/RebelProxy",function()return function(...)
+module(...,seeall("core.BaseProxy"),package.seeall)FightProxy=require("game.battle.fight.FightProxy"):ins()
+TemplateItem=require("game.struct.item.TemplateItem")CopyAccountDto=require("game.struct.copy.CopyAccountDto")
+RebelData=g.mainData.rebelData CONFIG=RebelData.CONFIG _ins=nil
+function ins(self)_ins=_ins or self:new()return _ins end
+function ctor(self)super.ctor(self)self._tmpData={}self.bFirstInit=true self.canSweep=false self.first_share=false
+self.first_attack_other=false end
+function essentialData(self)return{g.mainData.userdata,g.mainData.rebelData,g.mainData.bagData,g.mainData.shopAwakeData,g.mainData.heroFormationData}
+end function _isModuleRequestRepeat(self)return true end
+function _moduleRequestMethodName(self)return g.netConst.CS_REBEL_ENTER_REBEL end
+function parseData(self,ret)self._mainData=ret local rebelData={}if self._mainData and self._mainData.rebel then
+for k,v in pairs(self._mainData.rebel)do table.insert(rebelData,v)v.hp=tonumber(v.hp)v.maxHp=tonumber(v.maxHp)
+end end local extendInfo=(self._mainData and self._mainData.extendInfo)or{}for k,v in ipairs(rebelData)do
+v.finder_uid=v.uid local finderInfo=extendInfo[tostring(v.uid)]if finderInfo then v.finder_uname=finderInfo.uname
+v.finder_utid=finderInfo.utid v.finder_dress_id=finderInfo.dress_id v.finder_guild_name=finderInfo.guild_name
+end v.killer_uid=v.killer if v.killer and v.killer~=0 then local killerInfo=extendInfo[tostring(v.killer)]
+if killerInfo then v.killer_uname=killerInfo.uname v.killer_utid=killerInfo.utid v.killer_dress_id=killerInfo.dress_id
+v.killer_guild_name=killerInfo.guild_name end end local va_reward=v.va_reward v.find_drop=g.util:parseDropsToTable(va_reward.find_drop)
+v.kill_drop=g.util:parseDropsToTable(va_reward.kill_drop)v.va_reward=nil v.isReward=self:checkOneFKReward(v)
+end local rebelSortFunc=function(a,b)if a.isReward==true and b.isReward==false then return true elseif a.isReward==false and b.isReward==true then
+return false else if a.id>b.id then return true else return false end end end table.sort(rebelData,rebelSortFunc)
+self._mainData.rebel=rebelData local len=#self._mainData.rebel table.insert(self._mainData.rebel,1,{})if len<3 then
+local add=3-len for i=1,add do self._mainData.rebel[5-i]={}end end self:initSpecialCostTimeTimer()
+RebelData:setRebelNotice(false)self.isEntered=true if self.bFirstInit then RebelData._redPoint.FKReward:setLeafCheckCallback(function()return self:checkAllFKReward()end)
+self.bFirstInit=false end end
+function openUseNumItemPanel(self)local item=CONFIG.atkNumItem if g.mainData.bagData:getNumByTempId(item)>0 then
+local callback=function(currentNum)self:buyAtkNum(currentNum)end g.moduleManager.open(g.panelNameConst.baseItemBatchUsePanel,{data=item,cb=callback,initNum=1})
+else local bAutoUse,rebelAutoUse rebelAutoUse=g.localDataManager:getNumber(g.localDataConst.rebelAutoUse)
+if rebelAutoUse then if rebelAutoUse==1 then bAutoUse=true else bAutoUse=false end else bAutoUse=false
+end local onBoughtCB=function(num,bUse)if bUse then g.localDataManager:setNumber(g.localDataConst.rebelAutoUse,1)
+self:buyAtkNum(num)else g.localDataManager:setNumber(g.localDataConst.rebelAutoUse,0)end end g.moduleManager.open(g.panelNameConst.buyItemBatchUsePanel,{id=item,callback=onBoughtCB,isFlag=bAutoUse})
+end end function sweepRebel(self,cb,is_spend_item,is_auto_share)local type=2 if not self.canSweep then
+return 0 end local configData=g.databaseManager.rebelConfigReader:getRowById(1)local isNumEnough=true
+local data=RebelData.self_rebel local rebelId=data.id local tData=g.databaseManager.rebelReader:getRowById(data.tid)
+local cost_times=0 if self:getSpecialTimeTableIndex()%2==0 then if RebelData.atk_count<1 then isNumEnough=false
+end cost_times=1 else if RebelData.atk_count<2 then isNumEnough=false end cost_times=2 end local now=g.timeManager:getServerTime()
+if g.mainData.bagData:bagIsFullByBagTb(configData.use_bag_ids)then g.alertSuspend:showAlert(lang("rebel_1"))
+return-1 elseif(now-data.begin_time)>tData.time then data.isFlee=true g.alertSuspend:showAlert(lang("rebel_2"))
+return-1 elseif not isNumEnough then if is_spend_item then local item=CONFIG.atkNumItem local bag_num=g.mainData.bagData:getNumByTempId(item)
+if bag_num<cost_times then g.alertSuspend:showAlert(lang("translate_1503"))return-1 else local need_num=cost_times-RebelData.atk_count
+local is_send=self:sweepSpendItem(need_num,function()if is_auto_share and(not self:checkCanShare())then
+is_auto_share=false end g.network:sendMsg(g.netConst.CS_REBEL_ATTACK,function(ret,args)self:onQuickAttack(ret,type,cb)end,{rebelId,type,is_auto_share})
+end)return is_send end else g.alertSuspend:showAlert(lang("translate_1202"))return-1 end else g.network:sendMsg(g.netConst.CS_REBEL_ATTACK,function(ret,args)self:onQuickAttack(ret,type,cb)end,{rebelId,type,is_auto_share})
+return 1 end end function sweepSpendItem(self,num,cb)if not num or num<=0 then return-1 end g.network:sendMsg(g.netConst.CS_REBEL_BUY_ATK_NUM,function(ret,args)
+RebelData:setAtkCount(RebelData.atk_count+num)RebelData.use_count=RebelData.use_count+num RebelData:onShopRedPointChg()
+g.tipsManager:showTextTips(string.format(lang("translate_1504"),num))if cb then cb()end end,{num})return 1
+end function checkRebelItem(self)local isNumEnough=true if self:getSpecialTimeTableIndex()%2==0 then if RebelData.atk_count<1 then
+isNumEnough=false end else if RebelData.atk_count<2 then isNumEnough=false end end if isNumEnough then
+return true end local item=CONFIG.atkNumItem if g.mainData.bagData:getNumByTempId(item)>0 then return true
+end local bAutoUse,rebelAutoUse rebelAutoUse=g.localDataManager:getNumber(g.localDataConst.rebelAutoUse)
+if rebelAutoUse then if rebelAutoUse==1 then bAutoUse=true else bAutoUse=false end else bAutoUse=false
+end local onBoughtCB=function(num,bUse)if bUse then g.localDataManager:setNumber(g.localDataConst.rebelAutoUse,1)
+self:buyAtkNum(num)else g.localDataManager:setNumber(g.localDataConst.rebelAutoUse,0)end end g.moduleManager.open(g.panelNameConst.buyItemBatchUsePanel,{id=item,callback=onBoughtCB,isFlag=bAutoUse})
+end function onQuickAttack(self,ret,type,cb)local myRebelData=RebelData.self_rebel local tData=g.databaseManager.rebelReader:getRowById(myRebelData.tid)
+local retRebelData=ret.rebel myRebelData.killer_uid=retRebelData.killer myRebelData.hp=tonumber(retRebelData.hp)
+myRebelData.atk_count=retRebelData.atk_count myRebelData.die_time=retRebelData.die_time local t_drop={}if myRebelData.killer_uid~=0 then
+self.canSweep=false myRebelData.killer_uname=g.mainData.userdata.uname myRebelData.killer_utid=g.mainData.userdata.utid
+myRebelData.killer_dress_id=g.mainData.userdata.dress_id myRebelData.killer_guild_name=g.mainData.legionData:getGuildName()
+g.rewardManager:addRewardsByFixTb(myRebelData.kill_drop,false)t_drop=myRebelData.kill_drop end if ret.festivalDrop then
+t_drop=g.util:mergeTable(t_drop,g.util:parseDropsToTable(ret.festivalDrop))end if ret.eggDrop then t_drop=g.util:mergeTable(t_drop,g.util:parseDropsToTable(ret.eggDrop))
+end if ret.cakeDrop then t_drop=g.util:mergeTable(t_drop,g.util:parseDropsToTable(ret.cakeDrop))end
+RebelData:setAtkCount(RebelData.atk_count-ret.cost_count)local coinMDF=1 if type==2 then coinMDF=tData.reward_full
+end local rebelCoinReward=coinMDF*(tData.reward_base[1][3]+tData.reward_growUp[1][3]*myRebelData.level)g.mainData.userdata.rebel_coin=g.mainData.userdata.rebel_coin+rebelCoinReward
+if ret.damage>RebelData.max_damage then RebelData.max_damage=ret.damage end RebelData.damage=RebelData.damage+ret.damage
+RebelData._redPoint.damageReward:clearState()local sweepReward=clone(tData.reward_base,true)sweepReward[1][3]=rebelCoinReward
+local allReward=g.util:mergeTable(sweepReward,t_drop)cb({rewards=allReward})end
+function attack(self,rebelId,attackType,order)local configData=g.databaseManager.rebelConfigReader:getRowById(1)
+local isNumEnough=true local data=self._mainData.rebel[order]local tData=g.databaseManager.rebelReader:getRowById(data.tid)
+if self._mainData.specialTimeIndex%2==0 then if RebelData.atk_count<1 then isNumEnough=false end else if attackType==1 and RebelData.atk_count<1 then
+isNumEnough=false elseif attackType==2 and RebelData.atk_count<2 then isNumEnough=false end end local now=g.timeManager:getServerTime()
+if not isNumEnough then self:openUseNumItemPanel()elseif g.mainData.bagData:bagIsFullByBagTb(configData.use_bag_ids)then
+g.alertSuspend:showAlert(lang("rebel_1"))elseif(now-data.begin_time)>tData.time then data.isFlee=true g.alertSuspend:showAlert(lang("rebel_2"))
+else local eLevelSum,eLevelBuff=self:getEvolveLevelBuff()local sAttackBuff if attackType==1 then
+sAttackBuff=1 else sAttackBuff=2.5 end g.network:sendMsg(g.netConst.CS_REBEL_ATTACK,function(ret,args)self:onAttack(ret,attackType,order,{eLevelSum=eLevelSum,eLevelBuff=eLevelBuff,sAttackBuff=sAttackBuff})end,{rebelId,attackType})
+end end function getDamageReward(self,damageRewardId,order)tData=g.databaseManager.rebelRewardReader:getRowById(damageRewardId)
+local rLevel=RebelData:getDRewardLevel()if g.util:checkBagsFullByRewards({tData.reward[rLevel]})then
+return end if not RebelData:canGetDamageReward(damageRewardId)then g.alertSuspend:showAlert(lang("rebel_3"))
+else g.network:sendMsg(g.netConst.CS_REBEL_GET_DAMAGE_REWARD,function(ret,args)self:onGetDamageReward(ret,damageRewardId,order)end,{damageRewardId})
+end end function getFindReward(self,rebelId,order)local data=self._mainData.rebel[order]local tData=g.databaseManager.rebelReader:getRowById(data.tid)
+local t_reward=g.util:mergeTable(data.find_drop,tData.find_reward)if g.util:checkBagsFullByRewards(t_reward)then
+return end g.network:sendMsg(g.netConst.CS_REBEL_GET_FIND_REWARD,function(ret,args)self:onGetFindReward(ret,order)end,{rebelId})
+end function getKillReward(self,rebelId,order)local data=self._mainData.rebel[order]local tData=g.databaseManager.rebelReader:getRowById(data.tid)
+if g.util:checkBagsFullByRewards(tData.kill_reward)then return end g.network:sendMsg(g.netConst.CS_REBEL_GET_KILL_REWARD,function(ret,args)self:onGetKillReward(ret,order)end,{rebelId})
+end function thankFriend(self,rebelId,order)local data=self._mainData.rebel[order]local tData=g.databaseManager.rebelReader:getRowById(data.tid)
+if g.util:checkBagsFullByRewards(tData.thanks_reward)then return end g.network:sendMsg(g.netConst.CS_REBEL_THANK_FRIEND,function(ret,args)self:onThankFriend(ret,order)end,{rebelId})
+end function sendFetchBothReward(self,rebelId,order,funcs)local data=self._mainData.rebel[order]local tData=g.databaseManager.rebelReader:getRowById(data.tid)
+local t_reward=g.util:mergeTable(g.util:mergeTable(g.util:mergeTable(data.find_drop,tData.find_reward),tData.kill_reward),tData.thanks_reward)
+if g.util:checkBagsFullByRewards(t_reward)then return end g.network:sendMsg(g.netConst.CS_REBEL_FETCH_BOTH_REWARD,function(ret,args)self:onFetchBothReward(ret,order,funcs)end,{rebelId})
+end function share(self,rebelId,order)g.network:sendMsg(g.netConst.CS_REBEL_SHARE,function(ret,args)self:onShare(ret,order)end,{rebelId})
+end function buyAtkNum(self,num)if not num then Logger.showFatal("rebel.buyAtkNum num is nil")end g.network:sendMsg(g.netConst.CS_REBEL_BUY_ATK_NUM,function(ret,args)self:onBuyAtkNum(ret,num)end,{num})
+end function fetchAllDamageReward(self)local rLevel=RebelData:getDRewardLevel()local allReward={}local id
+for k,order in ipairs(self._tmpData.enableOrders)do id=RebelData.damageRewardData[order][1]tData=g.databaseManager.rebelRewardReader:getRowById(id)
+table.insert(allReward,tData.reward[rLevel])end allReward=g.util:mergeRewards(allReward)if g.util:checkBagsFullByRewards(allReward)then
+g.alertSuspend:showAlert(lang("rebel_1"))return end g.network:sendMsg(g.netConst.CS_REBEL_GET_ALL_DAMAGE_REWARD,function(ret,args)self:onFetchAllDamageReward(ret,allReward)end,{})
+end function onFetchAllDamageReward(self,ret,allReward)local rLevel=RebelData:getDRewardLevel()for k,order in ipairs(self._tmpData.enableOrders)do
+RebelData.damageRewardData[order][2]=1 end g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,allReward)
+g.rewardManager:addRewardsByFixTb(allReward,false)RebelData:rewardDataSort()RebelData._redPoint.damageReward:clearState()
+sendNotification(g.noteConst.REBEL_GET_DAMAGE_REWARD)sendNotification(g.noteConst.REBEL_DAMAGE_REWARD_RP)
+end function fetchAllRebelReward(self)local allReward={}for k,v in ipairs(self._tmpData.allRebelReward)do
+allReward=g.util:mergeTable(allReward,v.reward)end allReward=g.util:mergeRewards(allReward)if g.util:checkBagsFullByRewards(allReward)then
+g.alertSuspend:showAlert(lang("rebel_1"))return end local involveRebelIndex=self._tmpData.involveRebelIndex
+local involveIds={}for i=1,#involveRebelIndex do table.insert(involveIds,self._mainData.rebel[involveRebelIndex[i]].id)
+end g.network:sendMsg(g.netConst.CS_REBEL_GET_ALL_REBEL_REWARD,function(ret,args)self:onFetchAllRebelReward(ret,allReward)end,{involveIds})
+end function onFetchAllRebelReward(self,ret,allReward)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,allReward)
+g.rewardManager:addRewardsByFixTb(allReward,false)local involveRebelIndex=self._tmpData.involveRebelIndex
+for i=#involveRebelIndex,1,-1 do table.remove(self._mainData.rebel,involveRebelIndex[i])end if#self._mainData.rebel<4 then
+for i=1,4-#self._mainData.rebel do table.insert(self._mainData.rebel,{})end end sendNotification(g.noteConst.REBEL_ADD_REBEL)
+g.moduleManager.close(g.panelNameConst.rebelAllRebelRewardPanel)end
+function onAttack(self,ret,type,order,buff)if ret.ret=="ok"then local myRebelData=self._mainData.rebel[order]
+local tData=g.databaseManager.rebelReader:getRowById(myRebelData.tid)self._mainData.battleCB=
+function()self:fightEndProcess(ret,type,order,buff)end FightProxy:decodeFightReport(ret.battle_record)
+FightProxy:setFightOperateType({1})FightProxy:setFightBaseData({bgPic=tData.background,isJump=true})g.battleManager:creatFight(g.fightConst.REBEL,buff)
+else if ret.ret=="lock"then g.alertSuspend:showAlert(lang("rebel_4"))elseif ret.ret=="dead"then g.alertSuspend:showAlert(lang("rebel_5"))
+local myRebelData=self._mainData.rebel[order]local retRebelData=ret.rebel myRebelData.killer_uid=retRebelData.killer
+myRebelData.killer_uname=ret.killer_name myRebelData.killer_utid=ret.killer_utid myRebelData.killer_dress_id=ret.killer_dress_id
+myRebelData.killer_guild_name=ret.killer_guild_name myRebelData.hp=tonumber(retRebelData.hp)myRebelData.atk_count=retRebelData.atk_count
+myRebelData.die_time=retRebelData.die_time myRebelData.can_thank=retRebelData.can_thank g.moduleManager.close(g.panelNameConst.rebelPropPanel)
+sendNotification(g.noteConst.REBEL_REBEL_INFO_UPDATE,order)end end end
+function fightEndProcess(self,ret,type,order,buff)local bShowShare=false local myRebelData=self._mainData.rebel[order]
+local tData=g.databaseManager.rebelReader:getRowById(myRebelData.tid)local retRebelData=ret.rebel local dto=CopyAccountDto:new()
+dto.type=CopyAccountDto.TYPE_COPY_REBEL myRebelData.killer_uid=retRebelData.killer myRebelData.hp=tonumber(retRebelData.hp)
+myRebelData.atk_count=retRebelData.atk_count myRebelData.die_time=retRebelData.die_time local t_drop={}if myRebelData.killer_uid~=0 then
+myRebelData.killer_uname=g.mainData.userdata.uname myRebelData.killer_utid=g.mainData.userdata.utid
+myRebelData.killer_dress_id=g.mainData.userdata.dress_id myRebelData.killer_guild_name=g.mainData.legionData:getGuildName()
+if myRebelData.finder_uid~=g.mainData.userdata.uid then RebelData.attack_other_times=RebelData.attack_other_times+1
+end g.rewardManager:addRewardsByFixTb(myRebelData.kill_drop,false)t_drop=myRebelData.kill_drop else if myRebelData.finder_uid==g.mainData.userdata.uid and myRebelData.is_share==0 then
+bShowShare=true end end if ret.festivalDrop then t_drop=g.util:mergeTable(t_drop,g.util:parseDropsToTable(ret.festivalDrop))
+end if ret.eggDrop then t_drop=g.util:mergeTable(t_drop,g.util:parseDropsToTable(ret.eggDrop))end if ret.cakeDrop then
+t_drop=g.util:mergeTable(t_drop,g.util:parseDropsToTable(ret.cakeDrop))end dto.drop=t_drop local rankUp={}
+rankUp.oldMaxDmgRank=self._mainData.max_damage_rank rankUp.newMaxDmgRank=ret.max_damage_rank rankUp.oldDmgRank=self._mainData.damage_rank
+rankUp.newDmgRank=ret.damage_rank self._mainData.max_damage_rank=ret.max_damage_rank self._mainData.damage_rank=ret.damage_rank
+RebelData:setAtkCount(RebelData.atk_count-ret.cost_count)local coinMDF=1 if type==2 then coinMDF=tData.reward_full
+end local rebelCoinReward=coinMDF*(tData.reward_base[1][3]+tData.reward_growUp[1][3]*myRebelData.level)g.mainData.userdata.rebel_coin=g.mainData.userdata.rebel_coin+rebelCoinReward
+if ret.damage>RebelData.max_damage then RebelData.max_damage=ret.damage end RebelData.damage=RebelData.damage+ret.damage
+RebelData._redPoint.damageReward:clearState()if myRebelData.hp==0 then g.moduleManager.close(g.panelNameConst.rebelPropPanel)
+end sendNotification(g.noteConst.REBEL_DAMAGE_REWARD_RP)sendNotification(g.noteConst.REBEL_SELF_INFO_CHG)
+sendNotification(g.noteConst.REBEL_REBEL_INFO_UPDATE,order)dto.backCbInstance=self dto.rebel_coin=rebelCoinReward
+dto.damage=g.util.dealNumToWanStr(ret.damage)dto.backCb=function()local rankUpPanelcallback local showRankUpPanel=false
+if rankUp.newMaxDmgRank~=-1 and(rankUp.newMaxDmgRank<rankUp.oldMaxDmgRank)then showRankUpPanel=true
+elseif rankUp.newDmgRank~=-1 and(rankUp.newDmgRank<rankUp.oldDmgRank)then showRankUpPanel=true end if showRankUpPanel then
+rankUpPanelcallback=function(...)require("game.modules.rebel.RebelRankUpUI"):new(rankUp)end else
+rankUpPanelcallback=function(...)end end g.moduleManager.backScene()if bShowShare then local str=lang("rebel_6")
+local sharePanelCB=function()if self:checkCanShare()then self:share(myRebelData.id,order)
+rankUpPanelcallback()else self.first_share=true g.alertSuspend:showAlert(lang("translate_2061"))end end
+if not self.first_share then g.alertManager:showAlert(str,sharePanelCB,lang("rebel_7"),rankUpPanelcallback,lang("rebel_8"),lang("rebel_7"))
+else rankUpPanelcallback()end else rankUpPanelcallback()end end g.moduleManager.open(g.panelNameConst.copySuccessPanel,{dto=dto})
+end function checkCanShare(self)local max_share_times=g.databaseManager.rebelConfigReader:getRowById(1)["share_times"]
+if RebelData.share_times<max_share_times then return true else return false end end
+function checkCanAttackOther(self)local max_attack_other_times=g.databaseManager.rebelConfigReader:getRowById(1)["attack_share_times"]
+if RebelData.attack_other_times<max_attack_other_times then return true else return false end end
+function onGetDamageReward(self,ret,damageRewardId,order)tData=g.databaseManager.rebelRewardReader:getRowById(damageRewardId)
+local rLevel=RebelData:getDRewardLevel()g.rewardListInfoManager:showInfo({tData.reward[rLevel]})g.rewardManager:addRewardsByFixTb({tData.reward[rLevel]},false)
+RebelData.damageRewardData[order][2]=1 RebelData:rewardDataSort()RebelData._redPoint.damageReward:clearState()
+sendNotification(g.noteConst.REBEL_GET_DAMAGE_REWARD,damageRewardId)sendNotification(g.noteConst.REBEL_DAMAGE_REWARD_RP)
+end function onGetFindReward(self,ret,order)local data=self._mainData.rebel[order]local tData=g.databaseManager.rebelReader:getRowById(data.tid)
+local delete local uid=g.mainData.userdata.uid data.find_reward_time=g.timeManager:getServerTime()local allFindReward={}
+for k,v in ipairs(tData.find_reward)do table.insert(allFindReward,v)end for k,v in ipairs(data.find_drop)do
+table.insert(allFindReward,v)end g.rewardManager:addRewardsByFixTb(allFindReward,false)if data.killer_uid==uid and data.kill_reward_time==0 then
+delete=false elseif data.can_thank==1 and data.thank_time==0 then delete=false else delete=true self:removeRebelTable(order)
+end g.rewardListInfoManager:showInfo(allFindReward)sendNotification(g.noteConst.REBEL_GET_FIND_REWARD,order)
+sendNotification(g.noteConst.REBEL_REFRESH_BOTH_REWARD_BTN)end
+function onGetKillReward(self,ret,order)local data=self._mainData.rebel[order]local tData=g.databaseManager.rebelReader:getRowById(data.tid)
+local delete local uid=g.mainData.userdata.uid data.kill_reward_time=g.timeManager:getServerTime()g.rewardManager:addRewardsByFixTb(tData.kill_reward,false)
+if data.finder_uid==uid and data.find_reward_time==0 then delete=false else delete=true self:removeRebelTable(order)
+end g.rewardListInfoManager:showInfo(tData.kill_reward)sendNotification(g.noteConst.REBEL_GET_KILL_REWARD,order)
+sendNotification(g.noteConst.REBEL_REFRESH_BOTH_REWARD_BTN)end
+function onThankFriend(self,ret,order)local data=self._mainData.rebel[order]local delete data.thank_time=g.timeManager:getServerTime()
+if data.find_reward_time==0 then delete=false else delete=true self:removeRebelTable(order)end g.alertSuspend:showAlert(lang("rebel_9"))
+sendNotification(g.noteConst.REBEL_THANK_FRIEND,order)sendNotification(g.noteConst.REBEL_REFRESH_BOTH_REWARD_BTN)
+end function onFetchBothReward(self,ret,order,funcs)local data=self._mainData.rebel[order]local tData=g.databaseManager.rebelReader:getRowById(data.tid)
+local uid=g.mainData.userdata.uid local now=g.timeManager:getServerTime()local allReward={}if funcs.bFetchFind then
+data.find_reward_time=now for k,v in ipairs(tData.find_reward)do table.insert(allReward,v)end for k,v in ipairs(data.find_drop)do
+table.insert(allReward,v)end end if funcs.bFetchKill then data.kill_reward_time=now for k,v in ipairs(tData.kill_reward)do
+table.insert(allReward,v)end end if funcs.bThank then data.thank_time=now end g.rewardManager:addRewardsByFixTb(allReward,false)
+if funcs.bFetchFind or funcs.bFetchKill then g.rewardListInfoManager:showInfo(allReward)else g.alertSuspend:showAlert(lang("rebel_10"))
+end self:removeRebelTable(order)if funcs.bFetchFind then sendNotification(g.noteConst.REBEL_GET_FIND_REWARD,order)
+end if funcs.bFetchKill then sendNotification(g.noteConst.REBEL_GET_KILL_REWARD,order)end if funcs.bThank then
+sendNotification(g.noteConst.REBEL_THANK_FRIEND,order)end sendNotification(g.noteConst.REBEL_REFRESH_BOTH_REWARD_BTN)
+end function onShare(self,ret,order)self._mainData.rebel[order].is_share=1 RebelData.share_times=RebelData.share_times+1
+g.alertSuspend:showAlert(lang("rebel_11"))end
+function onBuyAtkNum(self,ret,num)g.moduleManager.close(g.panelNameConst.baseItemBatchUsePanel)RebelData:setAtkCount(RebelData.atk_count+num)
+RebelData.use_count=RebelData.use_count+num g.alertSuspend:showAlert(lang("rebel_12"),nil,1)RebelData:onShopRedPointChg()
+end function leaveRebel(self)g.timerManager:removeTimer(self._specialTimeTimer)self._specialTimeTimer=nil
+self.isEntered=false RebelData._redPoint.FKReward:clearState()g.moduleManager.backScene()end
+function onFindRebel(self,data,isSweep)if data and data.id then if isSweep==true then self.canSweep=true
+end local t_data=RebelData:processMyRebel(data)RebelData:setSelfRebel(clone(t_data,true))if self.isEntered then
+local rebelNum=self:getTrueRebelNum()if rebelNum<3 then self._mainData.rebel[rebelNum+2]=t_data else
+table.insert(self._mainData.rebel,t_data)end sendNotification(g.noteConst.REBEL_ADD_REBEL)end else if isSweep==true then
+self.canSweep=false end end end
+function openAllRebelRewardPanel(self)local allReward={}local involveRebelIndex={}local uid=g.mainData.userdata.uid
+local bFetchReward=false for index,data in ipairs(self._mainData.rebel)do if data.id then local tData=g.databaseManager.rebelReader:getRowById(data.tid)
+if data.killer_uid~=0 then if data.finder_uid==g.mainData.userdata.uid and data.find_reward_time==0 then
+local findReward=g.util:mergeTable(data.find_drop,tData.find_reward)local t_data={type="find",utid=data.finder_utid,
+dress_id=data.finder_dress_id,uname=data.finder_uname,guild_name=data.finder_guild_name,tid=data.tid,
+level=data.level,reward=findReward,}table.insert(allReward,t_data)end if data.killer_uid==g.mainData.userdata.uid and data.kill_reward_time==0 then
+local findReward=g.util:mergeTable(data.find_drop,tData.find_reward)local t_data={type="kill",utid=data.killer_utid,
+dress_id=data.killer_dress_id,uname=data.killer_uname,guild_name=data.killer_guild_name,tid=data.tid,
+level=data.level,reward=tData.find_reward,}table.insert(allReward,t_data)end table.insert(involveRebelIndex,index)
+end end end self._tmpData.allRebelReward=allReward self._tmpData.involveRebelIndex=involveRebelIndex g.moduleManager.open(g.panelNameConst.rebelAllRebelRewardPanel)
+end function getSpecialTimeTableIndex(self)local timeTb=os.date("*t",g.timeManager:getServerTime())local specialTime=CONFIG.specialTime
+for k,v in ipairs(specialTime)do if timeTb.hour<v then return k end end return 1 end
+function getRebelRestTime(self,tid,startTime)local now=g.timeManager:getServerTime()local tData=g.databaseManager.rebelReader:getRowById(tid)
+return startTime+tData.time-now end
+function initSpecialCostTimeTimer(self)local nextTimeP=nil self._mainData.specialTimeIndex=self:getSpecialTimeTableIndex()
+nextTimeP=CONFIG.specialTime[self._mainData.specialTimeIndex]local timeMana=g.timeManager local nowTime=timeMana:getServerTime()
+local date=os.date("*t",nowTime)local newDate={year=date.year,month=date.month,day=date.day,hour=nextTimeP,min=0}
+specialTime=os.time(newDate)if specialTime<=nowTime then specialTime=specialTime+3600*24 end self._specialTimeTimer=g.timerManager:addTimer(specialTime-nowTime,nil,onSpecialCostTime,1,nil,self)
+end function onSpecialCostTime(self)local timeRange=nil g.timerManager:removeTimer(self._specialTimeTimer)
+local specialTime=CONFIG.specialTime local specialTimeIndex=(self._mainData.specialTimeIndex)%(#specialTime)+1
+self._mainData.specialTimeIndex=specialTimeIndex if specialTimeIndex==1 then timeRange=24+specialTime[specialTimeIndex]-specialTime[#specialTime]
+else timeRange=specialTime[specialTimeIndex]-specialTime[specialTimeIndex-1]end sendNotification(g.noteConst.REBEL_SPECIAL_TIME_COST_CHG)
+self._specialTimeTimer=g.timerManager:addTimer(timeRange*3600,nil,onSpecialCostTime,1,nil,self)end
+function getTrueRebelNum(self)local number=0 for k,v in ipairs(self:getRebelDatas())do if v.id then
+number=number+1 end end return number end
+function removeRebelTable(self,order)local bAdd=false table.remove(self._mainData.rebel,order)if#self._mainData.rebel==3 then
+table.insert(self._mainData.rebel,{})bAdd=true end sendNotification(g.noteConst.REBEL_REMOVE_REBEL,{order=order,bAdd=bAdd})
+end function checkOneFKReward(self,data)local uid=g.mainData.userdata.uid if data.killer_uid~=0 and(data.finder_uid==uid or data.killer_uid==uid)then
+return true else return false end end
+function checkAllFKReward(self)for k,v in ipairs(self._mainData.rebel)do if v.id then if self:checkOneFKReward(v)==true then
+return true end end end return false end
+function getEvolveLevelBuff(self)local allHeroData=g.mainData.heroFormationData:getAllHeroInfo()local evolveLevelSum=0
+for k,v in ipairs(allHeroData)do evolveLevelSum=evolveLevelSum+v.evolve_level end local configData=g.databaseManager.rebelConfigReader:getRowById(1)
+local mdf=configData.improve[1][2]/10000 return evolveLevelSum,(1+mdf*evolveLevelSum)end
+function getRankRange(self,rank)local rewardIds=g.databaseManager.rebelRankRewardReader:getAllIds()if rank==-1 or rank==0 then
+return#rewardIds+1,true end local outOfRange=false local range=0 for k,v in ipairs(rewardIds)do local tData=g.databaseManager.rebelRankRewardReader:getRowById(v)
+if rank>=tData.rank[1]and rank<=tData.rank[2]then range=k break end end if range==0 then range=#rewardIds+1
+outOfRange=true end return range,outOfRange end
+function checkHaveRebelReward(self,data)local uid=g.mainData.userdata.uid local bFetchReward=false if data.killer_uid~=0 then
+if data.finder_uid==uid or data.killer_uid==uid then bFetchReward=true end end return bFetchReward end
+function getRebelDatas(self)local _data={}local sort=false for _,rebel in ipairs(self._mainData.rebel)do
+if self:checkCanAttackOther()or self.first_attack_other==false then table.insert(_data,rebel)else if rebel.finder_uid==g.mainData.userdata.uid then
+table.insert(_data,rebel)sort=true end end end if sort then self:sortRebel(_data)end return _data end
+function sortRebel(self,_data)local len=#_data table.insert(_data,1,{})if len<3 then local add=3-len for i=1,add do
+_data[5-i]={}end end end
+end end,true)
 _R("game/modules/rebel/RebelRankUpUI",function(...) module(...,seeall"lib.Class",_PS)POS_CONST={{{-174,-30}},{{-174,0},{-174,-60}}}UIEffectUtil=require"ui.UIEffectUtil"
 function ctor(a,b)super.ctor(a,options)a.initData=b a:initPanel()end
 function initPanel(a)a.panel=g.baseJsonUI:new"UI_rebel_rank_up"g.layerManager.alertLayer:addChild(a.panel,99)a:initComp()end

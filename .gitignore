@@ -11,3 +11,4 @@ __pycache__/
 *.pdb
 *.vfs
 *.pyc
+runtime_test/

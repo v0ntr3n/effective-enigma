@@ -2414,878 +2414,251 @@ local c=a:_getValue(b)
 return c
 end
 _B(_M,"_isTMMode",6) end end,true)
-_R("game/struct/hero/HeroInfo",function()return function(...) module(...,seeall("lib.Class"),_PS)
-local _TierMixin=_RS"item.TieredProgressionMixin"
-UnionInfo=_RS"hero.UnionInfo"
-StarInfo=_RS"hero.StarInfo"
-HeroAttrInfo=_RS"hero.HeroAttrInfo"
-HeroWashInfo=_RS"hero.HeroWashInfo"
-AttrCalculateUtil=_RM"heroFormation.AttrCalculateUtil"
-htid_old=nil
-record_old=nil
-record=nil
-hid=nil
-htid=nil
-level=nil
-exp=nil
-evolve_level=nil
-quality=nil
-hero_star_pos=nil
-hero_star_level=nil
-star_pos=nil
-star_level=nil
-isProtagonist=nil
-_histroyExpInfo=nil
-formationPos=nil
-partnerPos=nil
-buddyPos=nil
-isNew=nil
-attrList_add_all=nil
-va_fail_reward=nil
-upgrade_level=nil
-va_use_wash=nil
-va_last_wash=nil
-is_lock=nil
-awake_rank=nil
-awake_level=nil
-awake_level_index=nil
-awake_level_attr_index=nil
-is_awakeMax=nil
-gold_rank=nil
-gold_level=nil
-is_goldMax=nil
-gold_level_index=nil
-gold_level_attr_index=nil
-gold_status=nil
-darkGold_rank=nil
-darkGold_level=nil
-is_darkGoldMax=nil
-darkGold_level_index=nil
-darkGold_level_attr_index=nil
-purpleGold_rank=nil
-purpleGold_level=nil
-is_purpleGoldMax=nil
-purpleGold_level_index=nil
-purpleGold_level_attr_index=nil
-colorGold_rank=nil
-colorGold_level=nil
-is_colorGoldMax=nil
-colorGold_level_index=nil
-colorGold_level_attr_index=nil
-trayGold_rank=nil
-trayGold_level=nil
-is_trayGoldMax=nil
-trayGold_level_index=nil
-trayGold_level_attr_index=nil
-gildGold_rank=nil
-gildGold_level=nil
-is_gildGoldMax=nil
-gildGold_level_index=nil
-gildGold_level_attr_index=nil
-ironGold_rank=nil
-ironGold_level=nil
-is_ironGoldMax=nil
-ironGold_level_index=nil
-ironGold_level_attr_index=nil
-pill_rank=nil
-pill_level=nil
-is_pillMax=nil
-pill_level_index=nil
-addPills=nil
-function init(a,b)
-a.hid=b["hid"]
-a:_setHtid(b["htid"])
-a.dress_id=b["dress_id"]or 0
-a.level=b["level"]
-a.exp=b["exp"]
-a.evolve_level=b["evolve_level"]
-a.va_fail_reward=a:cloneTable(b["va_fail_reward"])
-a.upgrade_level=b["upgrade_level"]or 0
-a.va_use_wash=b["va_use_wash"]or{}
-a.va_last_wash=b["va_last_wash"]or{}
-a.va_wash_count=b["va_wash_count"]or{}
-a.is_lock=b["is_lock"]or 0
-a:setAwakeRankAndLevel(b["awake_rank"]or 0,b["awake_level"]or 0)
-a:setGoldRankAndLevel(b["gold_rank"]or 0,b["gold_level"]or 0)
-a.gold_status=b["gold_status"]or 0
-a:setDarkGoldRankAndLevel(b["dark_gold_rank"]or 0,b["dark_gold_level"]or 0)
-a:setPurpleGoldRankAndLevel(b["purple_gold_rank"]or 0,b["purple_gold_level"]or 0)
-a:setColorGoldRankAndLevel(b["color_gold_rank"]or 0,b["color_gold_level"]or 0)
-a:setColorGoldGifts(b["va_color_gold_gift"]or{})
-a:setTrayGoldRankAndLevel(b["nirvana_gold_rank"]or 0,b["nirvana_gold_level"]or 0)
-a:setTrayGoldGifts(b["va_nirvana_gold_gift"]or{})
-a:setGildGoldRankAndLevel(b["gild_gold_rank"]or 0,b["gild_gold_level"]or 0)
-a:setGildGoldGifts(b["va_gild_gold_gift"]or{})
-a:setIronGoldRankAndLevel(b["iron_gold_rank"]or 0,b["iron_gold_level"]or 0)
-a:setIronGoldGifts(b["va_iron_gold_gift"]or{})
-a:setPillRankAndLevel(b["hero_pill_rank"]or 0,b["hero_pill_level"]or 0)
-a.addPills=b["va_inlay"]or{}
-a._histroyExpInfo={}
-a:_initProtagonist()
-a:_saveHistroyExpInfo()
-a:initStarInfo()
-a:setStarLevel(b["hero_star_pos"]or 0,b["hero_star_level"]or 1)
-a:initHeroWashInfo()
-a:initAttrInfo()
-a:initUnionInfo()
-a:updateRecommendFc()
-end
-function cloneTable(a,b)
-local c={}
-if type(b)~="table"then return c end
-for d,e in pairs(b)do
-c[d]=e
-end
-return c
-end
-function initHeroWashInfo(a)
-a.heroWashInfo=(a.HeroWashInfo or HeroWashInfo):new()
-a.heroWashInfo:init(a)
-end
-function initAttrInfo(a)
-a.heroAttrInfo=(a.HeroAttrInfo or HeroAttrInfo):new()
-a.heroAttrInfo:init(a)
-end
-function initStarInfo(a)
-if(a.record["hero_destiny_ids"])then
-a.starInfo=(a.StarInfo or StarInfo):new()
-a.starInfo:init(a)
-end
-end
-function initUnionInfo(a)
-a.unionInfo=(a.UnionInfo or UnionInfo):new()
-a.unionInfo:init(a.record,a:getName())
-end
-function unionInfoInitState(a)a.unionInfo:initState(a.formationPos)end
-function getUnionInfo(a)return a.unionInfo end
-function getUnionNum(a)
-local b=#a.record["union_hero_id"]
-+#a.record["union_arm_id"]
-return b
-end
-function _setHtid(a,b)
-a.htid_old=a.htid
-a.record_old=a.record
-a.htid=b
-a.record=g.databaseManager.heroReader:getRowById(a.htid)
-a.quality=a.record["init_quality"]
-end
-function getQuality(a)
-local b=g.databaseManager.currentConfigReader:getConfig()["current_quality_max"]
-return math.min(a.quality,b)
-end
-function getName(a)
-if(a.isProtagonist)then
-return g.mainData.userdata.uname
-elseif(a.is_darkGoldMax)then
-return a.record["name"]
-elseif(a.is_goldMax)then
-return a.record["name"]
-elseif(a.is_awakeChange)then
-return a.record["awake_name"]
-else
-return a.record["name"]
-end
-end
-function getLihuiId(a)
-if(a.isProtagonist and g.mainData.userdata.dress_id)then
-local b=g.databaseManager.fashionReader:getRowById(g.mainData.userdata.dress_id)
-return b["lihui_id"][a.record.sex]
-elseif(a.dress_id>0)then
-local c=g.databaseManager.heroDressReader:getRowById(a.dress_id)
-return c["lh_id"]
-elseif(a.is_darkGoldMax)then
-return a.record["lh_id"]
-elseif(a.is_goldMax)then
-return a.record["lh_id"]
-elseif(a.is_awakeChange)then
-return a.record["awake_lh_id"]
-else
-return a.record["lh_id"]
-end
-end
-function getMotionId(a)
-if(a.isProtagonist and g.mainData.userdata.dress_id)then
-local b=g.databaseManager.fashionReader:getRowById(g.mainData.userdata.dress_id)
-return b["model"][a.record.sex]
-elseif(a.dress_id>0)then
-local c=g.databaseManager.heroDressReader:getRowById(a.dress_id)
-return c["motion_id"]
-elseif a.is_darkGoldMax then
-return a.record["motion_id"]
-elseif a.is_goldMax then
-return a.record["motion_id"]
-elseif(a.is_awakeChange)then
-return a.record["awake_motion_id"]
-else
-return a.record["motion_id"]
-end
-end
-function getIsDress(a)
-if(a.isProtagonist and g.mainData.userdata.dress_id)then
-return true
-elseif(a.dress_id>0)then
-return true
-end
-return false
-end
-function getPictureOffsetId(a)
-if(a.isProtagonist and g.mainData.userdata.dress_id)then
-local b=g.databaseManager.fashionReader:getRowById(g.mainData.userdata.dress_id)
-return b["picture_offset_id"][a.record.sex]
-else
-return a.record["picture_offset_id"]
-end
-end
-function getHeadPic(a)
-if(a.isProtagonist and g.mainData.userdata.dress_id)then
-local b=g.databaseManager.fashionReader:getRowById(g.mainData.userdata.dress_id)
-return b["head_pic"][a.record.sex]
-elseif(a.dress_id>0)then
-local c=g.databaseManager.heroDressReader:getRowById(a.dress_id)
-return c["head_pic"]
-elseif a.is_darkGoldMax then
-return a.record["head_pic"]
-elseif a.is_goldMax then
-return a.record["head_pic"]
-elseif(a.is_awakeChange)then
-return a.record["awake_head_pic"]
-else
-return a.record["head_pic"]
-end
-end
-function getNameWitheEvolveLevel(a)
-local b=" "
-if(a.evolve_level>0)then
-b=string.format("+%s",a.evolve_level)
-end
-return string.format("%s %s",a:getName(),b)
-end
-function _initProtagonist(a)
-a.isProtagonist=(a.record["isProtagonist"]==1)
-if(a.isProtagonist)then
-local b=g.mainData.userdata.levelMax
-g.mainData.userdata.levelMax_exp=g.databaseManager.levelUpExpReader:getTotalExpByIdAndLevel(a.record["exp_id"],b)
-end
-end
-function getSkillLevel(a,b)return 1 end
-function getCommonSkill(a)
-local b=a.record["com_atk"]
-if a.is_darkGoldMax then
-b=a.record["com_atk"]
-elseif a.is_goldMax then
-b=a.record["com_atk"]
-elseif a.is_awakeChange and a.record["awake_com_atk"]then
-b=a.record["awake_com_atk"]
-end
-local c=a.heroAttrInfo["replace_common_skill"]or b
-local d=1
-return c,d
-end
-function getAngrySkill(a)
-local b=a.record["angry_atk"]
-if a.is_darkGoldMax then
-b=a.record["angry_atk"]
-elseif a.is_goldMax then
-b=a.record["angry_atk"]
-elseif a.is_awakeChange and a.record["awake_angry_atk"]then
-b=a.record["awake_angry_atk"]
-end
-local c=a.heroAttrInfo["replace_anger_skill"]or b
-local d=1
-if(a.isProtagonist)then
-local e=g.mainData.starSoulData:getAngrySkillId()
-c=e or c
-end
-local f=g.mainData.jointSkillData:getJointSkillItem(a.htid)
-if f and not a.is_darkGoldMax then
-local h=f:getCurrentSkillId()
-if h then
-c=h
-end
-end
-return c,d
-end
-function _getValue(a,b,c)return b[c]or 0 end
-function getAttr(a,b)return a.heroAttrInfo:getAttr(b)end
-function getAttr_nextLv(a,b)
-local c=a:_getValue(a["record"]["grow_attrs_map"],b)
-return a:getAttr(b)+c
-end
-function getAttr_nextEvolve(a,b)
-local c=a:_getValue(a["record"]["progress_attrs_map"],b)
-return a:getAttr(b)+c
-end
-function getAttr_newHero(a,b,c)
-local d=a:_getValue(c["base_attrs_map"],b)
-+a:_getValue(c["grow_attrs_map"],b)*(a.level-1)
-+a:_getValue(c["progress_attrs_map"],b)*a.evolve_level
-local e=d
-local f=a:_getValue(c["grow_attrs_map"],b)
-return math.floor(e+f)
-end
-function setDressId(a,b)a.dress_id=b end
-function setStarLevel(a,b,c)
-a.hero_star_pos=b
-a.hero_star_level=c
-a.star_pos=b
-a.star_level=c-1
-if(a.star_pos==8)then
-a.star_pos=0
-a.star_level=a.star_level+1
-end
-if(a.starInfo)then
-a.starInfo:setCalculateFlag()
-end
-if(a.heroAttrInfo)then
-a.heroAttrInfo:setCalculateFlag()
-end
-end
-function astrolabeChangeHtid(a,b)
-if(a.isProtagonist==false)then
-Logger.showFatal("astrolabeChangeHtid,不是主角")
-end
-local c={}
-for d,e in ipairs(b)do
-c[e[1]]=e[2]
-end
-local f=c[a.htid]
-if(f==nil)then
-Logger.showFatal("astrolabeChangeHtid,更改id错误")
-end
-a:_setHtid(f)
-g.mainData.userdata:setUtid(f)
-a:initAttrInfo()
-a:initUnionInfo()
-a:unionInfoInitState()
-if(a.formationPos)then
-g.mainData.heroFormationData:updateUnionMap()
-end
-end
-function transferSexChangeHtid(a,b)
-if(a.isProtagonist==false)then
-Logger.showFatal("transferSexChangeHtid,不是主角")
-end
-a:_setHtid(b)
-g.mainData.userdata:setUtid(b)
-a:setColorGoldGifts({})
-a.heroAttrInfo:updateColorGoldGiftMap()
-a:setTrayGoldGifts({})
-a.heroAttrInfo:updateTrayGoldGiftMap()
-a:setGildGoldGifts({})
-a.heroAttrInfo:updateGildGoldGiftMap()
-a:setIronGoldGifts({})
-a.heroAttrInfo:updateIronGoldGiftMap()
-a.heroAttrInfo:setCalculateFlag()
-a:initUnionInfo()
-a:unionInfoInitState()
-if(a.formationPos)then
-g.mainData.heroFormationData:updateUnionMap()
-end
-a.heroAttrInfo:setCalculateFlag()
-g.mainData.userdata:updateFc()
-end
-function swapChangeHtid(a,b)
-if(a.isProtagonist)then
-Logger.showFatal("swapChangeHtid,不能为主角")
-end
-a.dress_id=0
-a:_setHtid(b)
-a:initAttrInfo()
-a:initUnionInfo()
-a:unionInfoInitState()
-end
-function setEvolveLevel(a,b,c)
-a.evolve_level=b
-if(c)then
-a:_setHtid(c)
-end
-a.heroAttrInfo:setCalculateFlag()
-if(a.formationPos)then
-g.mainData.heroFormationData:calculateAttrGiftAddAll()
-end
-end
-function updateLevel(a,b,c)
-a:_saveHistroyExpInfo()
-a.level=b
-a.exp=a.exp+c
-a.heroAttrInfo:setCalculateFlag()
-a:updateRecommendFc()
-if(a.partnerPos)then
-g.mainData.heroFormationData:setEncourageInfoCalculateFlag()
-end
-if(a.formationPos)then
-sendNotification(g.noteConst.FORMATION_HERO_LEVEL_UP)
-end
-end
-function addExp(a,b)
-if(a.level==g.mainData.userdata.levelMax)then return end
-a:_saveHistroyExpInfo()
-a.exp=a.exp+b
-a:_calculateNewLevel(a.exp)
-a.heroAttrInfo:setCalculateFlag()
-a:updateRecommendFc()
-if(a.partnerPos)then
-g.mainData.heroFormationData:setEncourageInfoCalculateFlag()
-end
-end
-function _calculateNewLevel(a,b)
-local c=g.databaseManager.levelUpExpReader:getLevelByTotalExp(b,a.level,a.record["exp_id"])
-if(c>=g.mainData.userdata.levelMax)then
-c=g.mainData.userdata.levelMax
-a.exp=g.databaseManager.levelUpExpReader:getTotalExpByIdAndLevel(a.record["exp_id"],c)
-end
-if(a.isProtagonist)then
-g.mainData.userdata:setExp(a.exp)
-end
-if(c>a.level)then
-a.level=c
-if(a.isProtagonist)then
-g.mainData.userdata:setLevel(c)
-end
-if(a.formationPos)then
-sendNotification(g.noteConst.FORMATION_HERO_LEVEL_UP)
-end
-end
-end
-function getExpInfo(a)
-local b=a.record["exp_id"]
-local c=a.level
-local d=g.databaseManager.levelUpExpReader:getNextLevelNeedExpById(b,c)
-local e=a.exp-g.databaseManager.levelUpExpReader:getTotalExpByIdAndLevel(b,c)
-return c,e,d
-end
-function getLevelTotalExp(a,b)
-return g.databaseManager.levelUpExpReader:getNextLevelNeedExpById(a.record["exp_id"],b)
-end
-function _saveHistroyExpInfo(a)local b=a._histroyExpInfo b[1],b[2],b[3]=a:getExpInfo()end
-_B(_M,"getHistoryExpInfo",2586)
-function isCanProgress(a)return#a.record["progress_id"]>0 end
-function getProgressId(a)local b=a.evolve_level+1 return a.record["progress_id"][b]end
-function getNextGift(a)return a.heroAttrInfo.giftMap[a.evolve_level+1]end
-function isLvUpOpenProgress(a)
-if(a:isProgressMax())then
-return false
-end
-local b=g.databaseManager.heroProgressReader:getRowById(a:getProgressId())
-if(a["level"]<b["require_hero_lv"])then
-return false
-end
-return true
-end
-function levelLimit(a)return g.mainData.userdata.hero_levelMax end
-function isProgressMax(a)return a["evolve_level"]>=#a.record["progress_id"]end
-function isProgressCost(a)
-if(a:isHaveStar())then return false end
-if(a:isHaveProgress())then return false end
-if(a:isHaveStrength())then return false end
-if(a.formationPos)then return false end
-if(a.partnerPos)then return false end
-if(a.buddyPos)then return false end
-if(a:isHaveWash())then return false end
-return true
-end
-function isOnFormation(a)
-if(a.formationPos)then return true end
-if(a.partnerPos)then return true end
-if(a.buddyPos)then return true end
-return false
-end
-function getShowBaseAttr(a)return a.record["show_base_attr"]end
-function bindFormationPos(a,b)
-if(a.formationPos~=nil)then
-Logger.showFatal("bindFormationPos 武将还没有解绑")
-return
-end
-g.mainData.heroFormationData:getMoraleCalculateData():setDirty()
-a.formationPos=b
-a:unionInfoInitState()
-end
-function unbindFormationPos(a)
-if(a.formationPos==nil)then
-Logger.showFatal("unFormationPos 武将还没有绑定")
-return
-end
-g.mainData.heroFormationData:getMoraleCalculateData():setDirty()
-a.formationPos=nil
-end
-function bindPartnerPos(a,b)
-if(a.partnerPos~=nil)then
-Logger.showFatal("bindPartnerPos 武将还没有解绑")
-return
-end
-a.partnerPos=b
-a:unionInfoInitState()
-end
-function unbindPartnerPos(a)
-if(a.partnerPos==nil)then
-Logger.showFatal("unbindPartnerPos 武将还没有绑定")
-return
-end
-a.partnerPos=nil
-end
-function bindBuddyPos(a,b)
-if(a.buddyPos~=nil)then
-Logger.showFatal("bindBuddyPos 武将还没有解绑")
-return
-end
-a.buddyPos=b
-a:unionInfoInitState()
-end
-function unbindBuddyPos(a)
-if(a.buddyPos==nil)then
-Logger.showFatal("unbindBuddyPos 武将还没有绑定")
-return
-end
-a.buddyPos=nil
-end
-function getArmInfo(a)
-local b=nil
-if(a.formationPos)then
-b=g.mainData.heroFormationData:getArmInfo(a.formationPos)
-end
-return b
-end
-function getSpiritInfo(a)
-local b=nil
-if(a.formationPos)then
-b=g.mainData.heroFormationData:getSpiritInfo(a.formationPos)
-end
-return b
-end
-function getYanWuInfo(a)
-local b=nil
-if(a.formationPos)then
-b=g.mainData.heroFormationData:getYanWuInfo(a.formationPos)
-end
-return b
-end
-function getSoulStoneInfo(a)
-local b=nil
-if(a.formationPos)then
-b=g.mainData.heroFormationData:getSoulStoneInfo(a.formationPos)
-end
-return b
-end
-function getSoulJadeInfo(a)
-local b=nil
-if(a.formationPos)then
-b=g.mainData.heroFormationData:getSoulJadeInfo(a.formationPos)
-end
-return b
-end
-function getSkinInfo(a)
-local b=nil
-if(a.formationPos)then
-b=g.mainData.heroFormationData:getSkinInfo(a.formationPos)
-end
-return b
-end
-function getBingFuInfo(a)
-if(a.formationPos)then
-return g.mainData.heroFormationData:getBingFuInfo(a.formationPos)
-end
-end
-function getBingShuInfo(a)
-if(a.formationPos)then
-return g.mainData.heroFormationData:getBingShuInfo(a.formationPos)
-end
-end
-function getJobSkillInfo(a)
-if(a.formationPos)then
-return g.mainData.heroFormationData:getJobSkillInfo(a.formationPos)
-end
-end
-function getBrochureInfo(a)
-if(a.formationPos)then
-return g.mainData.heroFormationData:getBrochureInfo(a.formationPos)
-end
-end
-function getSoulSkillInfo(a)
-local b=nil
-if(a.formationPos)then
-b=g.mainData.heroFormationData:getSoulSkillInfo(a.formationPos)
-end
-return b
-end
-function isEnableAwakeArm(a)
-local b=a:getArmInfo()
-if(b==nil)then
-return false
-end
-local c=b:getArm(7)
-if(c==nil)then
-return false
-end
-local d=a.record["awake_arm"][1]
-local e=a:getAwakeArmGift()
-local f,g=e[1],e[2]
-local h=false
-for i,j in ipairs(a.record["awake_arm"])do
-if j==c["dbItem"]["id"]then
-h=true
-end
-end
-return(h and c["progress_level"]>=g),f
-end
-function getAwakeArmGift(a)
-if(a.is_awakeChange and next(a.record["awake_awake_gift"]))then
-return a.record["awake_awake_gift"]
-end
-return a.record["awake_gift"]
-end
-function isHaveStrength(a)return a.level>1 or a.exp>0 end
-function isHaveProgress(a)return a.evolve_level>0 end
-function isHaveStar(a)return a.star_pos>0 or a.star_level>0 end
-function isHaveWash(a)
-for b,c in pairs(a.va_use_wash)do
-if(c>0)then
-return true
-end
-end
-return false
-end
-function reborn(a)
-a.level=1
-a.exp=0
-a.evolve_level=0
-a:setStarLevel(0,1)
-a["va_fail_reward"]={}
-end
-function getDefaultSound(a)
-if(a.isProtagonist and g.mainData.userdata.dress_id)then
-local b=g.databaseManager.fashionReader:getRowById(g.mainData.userdata.dress_id)
-local c=b["default_sound"][a.record.sex]
-if(c)then return c end
-elseif(a.dress_id>0)then
-local d=g.databaseManager.heroDressReader:getRowById(a.dress_id)
-return a:_getRandomId(d["default_sound"])
-end
-return a:_getRandomId(a.record["default_sound"])
-end
-_B(_M,"_getRandomId",3862)
-function updateRecommendFc(a)
-local b,c=nil
-for d,e in ipairs(a.record["recommend_fightNum"])do
-b,c=e[1],e[2]
-if(b>a.level)then
-break
-end
-end
-a.recommendFc=c
-end
-function getRecommendFc(a)return a.recommendFc end
-function getFc(a)
-return math.floor((a.AttrCalculateUtil or AttrCalculateUtil):getFc(a)/10000)
-end
-function addStarFailReward(a,b)
-for c,d in ipairs(b)do
-local e=nil
-for f,g in ipairs(a.va_fail_reward)do
-if(g[1]==d[1]and g[2]==d[2])then
-e=g
-break
-end
-end
-if(e)then
-e[3]=e[3]+d[3]
-else
-e={}
-for h,i in pairs(d)do
-e[h]=i
-end
-table.insert(a.va_fail_reward,e)
-end
-end
-end
-function getPetItem(a)
-local b=nil
-if(a.formationPos)then
-local c=g.mainData.heroFormationData:getArmInfo(a.formationPos)
-b=c:getArm(8)
-end
-return b
-end
-function isUpgradeMax(a)return a.upgrade_level>=#a["record"]["hero_upgrade_ids"]end
-function getNextUpgradeGift(a)
-return a.heroAttrInfo.upgrade_giftMap[a.upgrade_level+1],a.upgrade_level+1
-end
-function _markWashDirty(a)a.heroWashInfo:setCalculateFlag()end
-function _syncJointSkillState(a)g.mainData.jointSkillData:updateJointSkillState()end
-function setUpgradeLevel(a,b)
-a.upgrade_level=b
-a:_markWashDirty()
-a.heroAttrInfo:setCalculateFlag()
-if(a.formationPos)then
-g.mainData.heroFormationData:calculateAttrGiftAddAll()
-end
-end
-function upgradeChangeHtid(a,b)
-g.mainData.herosData:updateHtidMap(b,1)
-g.mainData.herosData:updateHtidMap(a.htid,-1)
-a.upgrade_level=0
-a:_setHtid(b)
-a:initAttrInfo()
-a:initUnionInfo()
-a:unionInfoInitState()
-end
-function getUnUpgradeHtid(a)return a.record["unupgrade_hero_id"]end
-function upgradeReborn(a,b,c)
-a.upgrade_level=0
-a:setAwakeRankAndLevel(0,0)
-a:setGoldRankAndLevel(0,0)
-a:setPillRankAndLevel(0,0)
-a:clearPills()
-if not b then
-a:setStarLevel(0,1)
-a["va_fail_reward"]={}
-end
-a:_markWashDirty()
-a.heroAttrInfo:setCalculateFlag()
-a:initUnionInfo()
-a:unionInfoInitState()
-if(c)then
-a.evolve_level=c
-end
-if(a.formationPos)then
-g.mainData.heroFormationData:calculateAttrGiftAddAll()
-end
-if(a.isProtagonist)then
-g.mainData.userdata:updateFc()
-end
-end
-function resetHeroPill(a)
-a:setPillRankAndLevel(0,0)
-a:clearPills()
-a:_markWashDirty()
-a.heroAttrInfo:setCalculateFlag()
-a:initUnionInfo()
-a:unionInfoInitState()
-if(a.formationPos)then
-g.mainData.heroFormationData:calculateAttrGiftAddAll()
-end
-end
-function isUpgrade(a)
-local b=false
-if a.record["unupgrade_hero_id"]then
-b=true
-end
-if a.upgrade_level>0 then
-b=true
-end
-return b
-end
-function setWashId(a,b,c)
-a.va_use_wash[b]=c
-a:_markWashDirty()
-a.heroAttrInfo:setCalculateFlag()
-end
-function getWashId(a,b)
-if(a.va_use_wash[b]and a.va_use_wash[b]>0)then
-return a.va_use_wash[b]
-end
-end
-function saveWashId(a,b)
-local c=a.va_last_wash[b]
-a.va_use_wash[b]=c
-a.va_last_wash[b]=nil
-a:_markWashDirty()
-a.heroAttrInfo:setCalculateFlag()
-end
-function getLastWashId(a,b)
-if(a.va_last_wash[b]and a.va_last_wash[b]>0)then
-return a.va_last_wash[b]
-end
-end
-function setLastWashId(a,b,c)a.va_last_wash[b]=c end
-function isWashAttrOpen(a,b)
-if b<=2 then
-return a.quality>=6 and(a.upgrade_level>=g.mainData.userdata.hero_wash_open[b])
-elseif b==3 then
-return a.quality>=8
-elseif b==4 then
-return a.quality>=9
-else
-return false
-end
-end
-function getIsLock(a)return a.is_lock==1 end
-function getWashCount(a,b)return a.va_wash_count[b]or 0 end
-function addWashCount(a,b)local c=a.va_wash_count[b]or 0 a.va_wash_count[b]=c+1 end
-function getArmUnionIndex(a,b)return a.unionInfo.union_arm_index_map[b]end
-function setAwakeRankAndLevel(a,b,c)
-b=tonumber(b)or 0
-c=tonumber(c)or 0
-a.awake_rank=b
-a.awake_level=c
-local d=(g.mainData and g.mainData.userdata and g.mainData.userdata.currentConfig)
+_R("game/struct/hero/HeroInfo",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)local _TierMixin=require("game.struct.item.TieredProgressionMixin")
+UnionInfo=require("game.struct.hero.UnionInfo")StarInfo=require("game.struct.hero.StarInfo")HeroAttrInfo=require("game.struct.hero.HeroAttrInfo")
+HeroWashInfo=require("game.struct.hero.HeroWashInfo")AttrCalculateUtil=require("game.modules.heroFormation.AttrCalculateUtil")
+htid_old=nil record_old=nil record=nil hid=nil htid=nil level=nil exp=nil evolve_level=nil quality=nil
+hero_star_pos=nil hero_star_level=nil star_pos=nil star_level=nil isProtagonist=nil _histroyExpInfo=nil
+formationPos=nil partnerPos=nil buddyPos=nil isNew=nil attrList_add_all=nil va_fail_reward=nil
+upgrade_level=nil va_use_wash=nil va_last_wash=nil is_lock=nil awake_rank=nil awake_level=nil
+awake_level_index=nil awake_level_attr_index=nil is_awakeMax=nil gold_rank=nil gold_level=nil is_goldMax=nil
+gold_level_index=nil gold_level_attr_index=nil gold_status=nil darkGold_rank=nil darkGold_level=nil
+is_darkGoldMax=nil darkGold_level_index=nil darkGold_level_attr_index=nil purpleGold_rank=nil
+purpleGold_level=nil is_purpleGoldMax=nil purpleGold_level_index=nil purpleGold_level_attr_index=nil
+colorGold_rank=nil colorGold_level=nil is_colorGoldMax=nil colorGold_level_index=nil
+colorGold_level_attr_index=nil trayGold_rank=nil trayGold_level=nil is_trayGoldMax=nil
+trayGold_level_index=nil trayGold_level_attr_index=nil gildGold_rank=nil gildGold_level=nil
+is_gildGoldMax=nil gildGold_level_index=nil gildGold_level_attr_index=nil ironGold_rank=nil
+ironGold_level=nil is_ironGoldMax=nil ironGold_level_index=nil ironGold_level_attr_index=nil pill_rank=nil
+pill_level=nil is_pillMax=nil pill_level_index=nil addPills=nil
+function init(self,data)self.hid=data["hid"]self:_setHtid(data["htid"])self.dress_id=data["dress_id"]or 0
+self.level=data["level"]self.exp=data["exp"]self.evolve_level=data["evolve_level"]self.va_fail_reward=self:cloneTable(data["va_fail_reward"])
+self.upgrade_level=data["upgrade_level"]or 0 self.va_use_wash=data["va_use_wash"]or{}self.va_last_wash=data["va_last_wash"]or{}
+self.va_wash_count=data["va_wash_count"]or{}self.is_lock=data["is_lock"]or 0 self:setAwakeRankAndLevel(data["awake_rank"]or 0,data["awake_level"]or 0)
+self:setGoldRankAndLevel(data["gold_rank"]or 0,data["gold_level"]or 0)self.gold_status=data["gold_status"]or 0
+self:setDarkGoldRankAndLevel(data["dark_gold_rank"]or 0,data["dark_gold_level"]or 0)self:setPurpleGoldRankAndLevel(data["purple_gold_rank"]or 0,data["purple_gold_level"]or 0)
+self:setColorGoldRankAndLevel(data["color_gold_rank"]or 0,data["color_gold_level"]or 0)self:setColorGoldGifts(data["va_color_gold_gift"]or{})
+self:setTrayGoldRankAndLevel(data["nirvana_gold_rank"]or 0,data["nirvana_gold_level"]or 0)self:setTrayGoldGifts(data["va_nirvana_gold_gift"]or{})
+self:setGildGoldRankAndLevel(data["gild_gold_rank"]or 0,data["gild_gold_level"]or 0)self:setGildGoldGifts(data["va_gild_gold_gift"]or{})
+self:setIronGoldRankAndLevel(data["iron_gold_rank"]or 0,data["iron_gold_level"]or 0)self:setIronGoldGifts(data["va_iron_gold_gift"]or{})
+self:setPillRankAndLevel(data["hero_pill_rank"]or 0,data["hero_pill_level"]or 0)self.addPills=data["va_inlay"]or{}
+self._histroyExpInfo={}self:_initProtagonist()self:_saveHistroyExpInfo()self:initStarInfo()self:setStarLevel(data["hero_star_pos"]or 0,data["hero_star_level"]or 1)
+self:initHeroWashInfo()self:initAttrInfo()self:initUnionInfo()self:updateRecommendFc()end
+function cloneTable(self,t)local temp={}if type(t)~="table"then return temp end for k,v in pairs(t)do
+temp[k]=v end return temp end
+function initHeroWashInfo(self)self.heroWashInfo=(self.HeroWashInfo or HeroWashInfo):new()self.heroWashInfo:init(self)
+end function initAttrInfo(self)self.heroAttrInfo=(self.HeroAttrInfo or HeroAttrInfo):new()self.heroAttrInfo:init(self)
+end function initStarInfo(self)if(self.record["hero_destiny_ids"])then self.starInfo=(self.StarInfo or StarInfo):new()
+self.starInfo:init(self)end end
+function initUnionInfo(self)self.unionInfo=(self.UnionInfo or UnionInfo):new()self.unionInfo:init(self.record,self:getName())
+end function unionInfoInitState(self)self.unionInfo:initState(self.formationPos)end
+function getUnionInfo(self)return self.unionInfo end
+function getUnionNum(self)local num=#self.record["union_hero_id"]+#self.record["union_arm_id"]return num
+end function _setHtid(self,htid)self.htid_old=self.htid self.record_old=self.record self.htid=htid self.record=g.databaseManager.heroReader:getRowById(self.htid)
+self.quality=self.record["init_quality"]end
+function getQuality(self)local max=g.databaseManager.currentConfigReader:getConfig()["current_quality_max"]
+return math.min(self.quality,max)end
+function getName(self)if(self.isProtagonist)then return g.mainData.userdata.uname elseif(self.is_darkGoldMax)then
+return self.record["name"]elseif(self.is_goldMax)then return self.record["name"]elseif(self.is_awakeChange)then
+return self.record["awake_name"]else return self.record["name"]end end
+function getLihuiId(self)if(self.isProtagonist and g.mainData.userdata.dress_id)then local record=g.databaseManager.fashionReader:getRowById(g.mainData.userdata.dress_id)
+return record["lihui_id"][self.record.sex]elseif(self.dress_id>0)then local record=g.databaseManager.heroDressReader:getRowById(self.dress_id)
+return record["lh_id"]elseif(self.is_darkGoldMax)then return self.record["lh_id"]elseif(self.is_goldMax)then
+return self.record["lh_id"]elseif(self.is_awakeChange)then return self.record["awake_lh_id"]else return self.record["lh_id"]
+end end function getMotionId(self)if(self.isProtagonist and g.mainData.userdata.dress_id)then local record=g.databaseManager.fashionReader:getRowById(g.mainData.userdata.dress_id)
+return record["model"][self.record.sex]elseif(self.dress_id>0)then local record=g.databaseManager.heroDressReader:getRowById(self.dress_id)
+return record["motion_id"]elseif self.is_darkGoldMax then return self.record["motion_id"]elseif self.is_goldMax then
+return self.record["motion_id"]elseif(self.is_awakeChange)then return self.record["awake_motion_id"]else
+return self.record["motion_id"]end end
+function getIsDress(self)if(self.isProtagonist and g.mainData.userdata.dress_id)then return true elseif(self.dress_id>0)then
+return true end return false end
+function getPictureOffsetId(self)if(self.isProtagonist and g.mainData.userdata.dress_id)then local record=g.databaseManager.fashionReader:getRowById(g.mainData.userdata.dress_id)
+return record["picture_offset_id"][self.record.sex]else return self.record["picture_offset_id"]end end
+function getHeadPic(self)if(self.isProtagonist and g.mainData.userdata.dress_id)then local record=g.databaseManager.fashionReader:getRowById(g.mainData.userdata.dress_id)
+return record["head_pic"][self.record.sex]elseif(self.dress_id>0)then local record=g.databaseManager.heroDressReader:getRowById(self.dress_id)
+return record["head_pic"]elseif self.is_darkGoldMax then return self.record["head_pic"]elseif self.is_goldMax then
+return self.record["head_pic"]elseif(self.is_awakeChange)then return self.record["awake_head_pic"]else
+return self.record["head_pic"]end end
+function getNameWitheEvolveLevel(self)local level=" "if(self.evolve_level>0)then level=string.format("+%s",self.evolve_level)
+end return string.format("%s %s",self:getName(),level)end
+function _initProtagonist(self)self.isProtagonist=(self.record["isProtagonist"]==1)if(self.isProtagonist)then
+local levelMax=g.mainData.userdata.levelMax g.mainData.userdata.levelMax_exp=g.databaseManager.levelUpExpReader:getTotalExpByIdAndLevel(self.record["exp_id"],levelMax)
+end end function getSkillLevel(self,id)return 1 end
+function getCommonSkill(self)local com_atk=self.record["com_atk"]if self.is_darkGoldMax then com_atk=self.record["com_atk"]
+elseif self.is_goldMax then com_atk=self.record["com_atk"]elseif self.is_awakeChange and self.record["awake_com_atk"]then
+com_atk=self.record["awake_com_atk"]end local id=self.heroAttrInfo["replace_common_skill"]or com_atk
+local level=1 return id,level end
+function getAngrySkill(self)local angry_atk=self.record["angry_atk"]if self.is_darkGoldMax then angry_atk=self.record["angry_atk"]
+elseif self.is_goldMax then angry_atk=self.record["angry_atk"]elseif self.is_awakeChange and self.record["awake_angry_atk"]then
+angry_atk=self.record["awake_angry_atk"]end local id=self.heroAttrInfo["replace_anger_skill"]or angry_atk
+local level=1 if(self.isProtagonist)then local angrySkill=g.mainData.starSoulData:getAngrySkillId()id=angrySkill or id
+end local jointSkillItem=g.mainData.jointSkillData:getJointSkillItem(self.htid)if jointSkillItem and not self.is_darkGoldMax then
+local skill_id=jointSkillItem:getCurrentSkillId()if skill_id then id=skill_id end end return id,level end
+function _getValue(self,map,key)return map[key]or 0 end
+function getAttr(self,key)return self.heroAttrInfo:getAttr(key)end
+function getAttr_nextLv(self,key)local add=self:_getValue(self["record"]["grow_attrs_map"],key)return self:getAttr(key)+add
+end function getAttr_nextEvolve(self,key)local add=self:_getValue(self["record"]["progress_attrs_map"],key)
+return self:getAttr(key)+add end
+function getAttr_newHero(self,key,record)local attr_hero=self:_getValue(record["base_attrs_map"],key)+self:_getValue(record["grow_attrs_map"],key)*(self.level-1)
++self:_getValue(record["progress_attrs_map"],key)*self.evolve_level local value=attr_hero local add=self:_getValue(record["grow_attrs_map"],key)
+return math.floor(value+add)end
+function setDressId(self,id)self.dress_id=id end
+function setStarLevel(self,pos,level)self.hero_star_pos=pos self.hero_star_level=level self.star_pos=pos
+self.star_level=level-1 if(self.star_pos==8)then self.star_pos=0 self.star_level=self.star_level+1 end if(self.starInfo)then
+self.starInfo:setCalculateFlag()end if(self.heroAttrInfo)then self.heroAttrInfo:setCalculateFlag()end end
+function astrolabeChangeHtid(self,data)if(self.isProtagonist==false)then Logger.showFatal("astrolabeChangeHtid,不是主角")
+end local temp={}for _,info in ipairs(data)do temp[info[1]]=info[2]end local htid=temp[self.htid]if(htid==nil)then
+Logger.showFatal("astrolabeChangeHtid,更改id错误")end self:_setHtid(htid)g.mainData.userdata:setUtid(htid)
+self:initAttrInfo()self:initUnionInfo()self:unionInfoInitState()if(self.formationPos)then g.mainData.heroFormationData:updateUnionMap()
+end end function transferSexChangeHtid(self,htid)if(self.isProtagonist==false)then Logger.showFatal("transferSexChangeHtid,不是主角")
+end self:_setHtid(htid)g.mainData.userdata:setUtid(htid)self:setColorGoldGifts({})self.heroAttrInfo:updateColorGoldGiftMap()
+self:setTrayGoldGifts({})self.heroAttrInfo:updateTrayGoldGiftMap()self:setGildGoldGifts({})self.heroAttrInfo:updateGildGoldGiftMap()
+self:setIronGoldGifts({})self.heroAttrInfo:updateIronGoldGiftMap()self.heroAttrInfo:setCalculateFlag()
+self:initUnionInfo()self:unionInfoInitState()if(self.formationPos)then g.mainData.heroFormationData:updateUnionMap()
+end self.heroAttrInfo:setCalculateFlag()g.mainData.userdata:updateFc()end
+function swapChangeHtid(self,htid)if(self.isProtagonist)then Logger.showFatal("swapChangeHtid,不能为主角")end
+self.dress_id=0 self:_setHtid(htid)self:initAttrInfo()self:initUnionInfo()self:unionInfoInitState()end
+function setEvolveLevel(self,value,htid)self.evolve_level=value if(htid)then self:_setHtid(htid)end self.heroAttrInfo:setCalculateFlag()
+if(self.formationPos)then g.mainData.heroFormationData:calculateAttrGiftAddAll()end end
+function updateLevel(self,level,exp_add)self:_saveHistroyExpInfo()self.level=level self.exp=self.exp+exp_add
+self.heroAttrInfo:setCalculateFlag()self:updateRecommendFc()if(self.partnerPos)then g.mainData.heroFormationData:setEncourageInfoCalculateFlag()
+end if(self.formationPos)then sendNotification(g.noteConst.FORMATION_HERO_LEVEL_UP)end end
+function addExp(self,exp)if(self.level==g.mainData.userdata.levelMax)then return end self:_saveHistroyExpInfo()
+self.exp=self.exp+exp self:_calculateNewLevel(self.exp)self.heroAttrInfo:setCalculateFlag()self:updateRecommendFc()
+if(self.partnerPos)then g.mainData.heroFormationData:setEncourageInfoCalculateFlag()end end
+function _calculateNewLevel(self,totalExp)local newLevel=g.databaseManager.levelUpExpReader:getLevelByTotalExp(totalExp,self.level,self.record["exp_id"])
+if(newLevel>=g.mainData.userdata.levelMax)then newLevel=g.mainData.userdata.levelMax self.exp=g.databaseManager.levelUpExpReader:getTotalExpByIdAndLevel(self.record["exp_id"],newLevel)
+end if(self.isProtagonist)then g.mainData.userdata:setExp(self.exp)end if(newLevel>self.level)then self.level=newLevel
+if(self.isProtagonist)then g.mainData.userdata:setLevel(newLevel)end if(self.formationPos)then
+sendNotification(g.noteConst.FORMATION_HERO_LEVEL_UP)end end end
+function getExpInfo(self)local id=self.record["exp_id"]local level=self.level local currentLv_total_exp=g.databaseManager.levelUpExpReader:getNextLevelNeedExpById(id,level)
+local currentLv_exp=math.max(0,(self.exp or 0)-g.databaseManager.levelUpExpReader:getTotalExpByIdAndLevel(id,level))
+return level,currentLv_exp,currentLv_total_exp end
+function getLevelTotalExp(self,level)return g.databaseManager.levelUpExpReader:getNextLevelNeedExpById(self.record["exp_id"],level)
+end function _saveHistroyExpInfo(self)local info=self._histroyExpInfo info[1],info[2],info[3]=self:getExpInfo()
+end function getHistoryExpInfo(self)local info=self._histroyExpInfo return info[1],info[2],info[3]end
+function isCanProgress(self)return#self.record["progress_id"]>0 end
+function getProgressId(self)local index=self.evolve_level+1 return self.record["progress_id"][index]end
+function getNextGift(self)return self.heroAttrInfo.giftMap[self.evolve_level+1]end
+function isLvUpOpenProgress(self)if(self:isProgressMax())then return false end local progress_record=g.databaseManager.heroProgressReader:getRowById(self:getProgressId())
+if(self["level"]<progress_record["require_hero_lv"])then return false end return true end
+function levelLimit(self)return g.mainData.userdata.hero_levelMax end
+function isProgressMax(self)return self["evolve_level"]>=#self.record["progress_id"]end
+function isProgressCost(self)if(self:isHaveStar())then return false end if(self:isHaveProgress())then return false end
+if(self:isHaveStrength())then return false end if(self.formationPos)then return false end if(self.partnerPos)then return false end
+if(self.buddyPos)then return false end if(self:isHaveWash())then return false end return true end
+function isOnFormation(self)if(self.formationPos)then return true end if(self.partnerPos)then return true end
+if(self.buddyPos)then return true end return false end
+function getShowBaseAttr(self)return self.record["show_base_attr"]end
+function bindFormationPos(self,pos)if(self.formationPos~=nil)then Logger.showFatal("bindFormationPos 武将还没有解绑")
+return end g.mainData.heroFormationData:getMoraleCalculateData():setDirty()self.formationPos=pos self:unionInfoInitState()
+end function unbindFormationPos(self)if(self.formationPos==nil)then Logger.showFatal("unFormationPos 武将还没有绑定")
+return end g.mainData.heroFormationData:getMoraleCalculateData():setDirty()self.formationPos=nil end
+function bindPartnerPos(self,pos)if(self.partnerPos~=nil)then Logger.showFatal("bindPartnerPos 武将还没有解绑")
+return end self.partnerPos=pos self:unionInfoInitState()end
+function unbindPartnerPos(self)if(self.partnerPos==nil)then Logger.showFatal("unbindPartnerPos 武将还没有绑定")
+return end self.partnerPos=nil end
+function bindBuddyPos(self,pos)if(self.buddyPos~=nil)then Logger.showFatal("bindBuddyPos 武将还没有解绑")return
+end self.buddyPos=pos self:unionInfoInitState()end
+function unbindBuddyPos(self)if(self.buddyPos==nil)then Logger.showFatal("unbindBuddyPos 武将还没有绑定")return
+end self.buddyPos=nil end function getArmInfo(self)local armInfo=nil if(self.formationPos)then armInfo=g.mainData.heroFormationData:getArmInfo(self.formationPos)
+end return armInfo end function getSpiritInfo(self)local spiritInfo=nil if(self.formationPos)then
+spiritInfo=g.mainData.heroFormationData:getSpiritInfo(self.formationPos)end return spiritInfo end
+function getYanWuInfo(self)local yanWuInfo=nil if(self.formationPos)then yanWuInfo=g.mainData.heroFormationData:getYanWuInfo(self.formationPos)
+end return yanWuInfo end function getSoulStoneInfo(self)local soulStone=nil if(self.formationPos)then
+soulStone=g.mainData.heroFormationData:getSoulStoneInfo(self.formationPos)end return soulStone end
+function getSoulJadeInfo(self)local soulJade=nil if(self.formationPos)then soulJade=g.mainData.heroFormationData:getSoulJadeInfo(self.formationPos)
+end return soulJade end function getSkinInfo(self)local skinInfo=nil if(self.formationPos)then skinInfo=g.mainData.heroFormationData:getSkinInfo(self.formationPos)
+end return skinInfo end function getBingFuInfo(self)if(self.formationPos)then return g.mainData.heroFormationData:getBingFuInfo(self.formationPos)
+end end function getBingShuInfo(self)if(self.formationPos)then return g.mainData.heroFormationData:getBingShuInfo(self.formationPos)
+end end function getJobSkillInfo(self)if(self.formationPos)then return g.mainData.heroFormationData:getJobSkillInfo(self.formationPos)
+end end function getBrochureInfo(self)if(self.formationPos)then return g.mainData.heroFormationData:getBrochureInfo(self.formationPos)
+end end function getSoulSkillInfo(self)local soulSkillInfo=nil if(self.formationPos)then soulSkillInfo=g.mainData.heroFormationData:getSoulSkillInfo(self.formationPos)
+end return soulSkillInfo end function isEnableAwakeArm(self)local armInfo=self:getArmInfo()if(armInfo==nil)then
+return false end local arm=armInfo:getArm(7)if(arm==nil)then return false end local arm_id=self.record["awake_arm"][1]
+local gift=self:getAwakeArmGift()local id,level=gift[1],gift[2]local result=false for k,v in ipairs(self.record["awake_arm"])do
+if v==arm["dbItem"]["id"]then result=true end end return(result and arm["progress_level"]>=level),id end
+function getAwakeArmGift(self)if(self.is_awakeChange and next(self.record["awake_awake_gift"]))then
+return self.record["awake_awake_gift"]end return self.record["awake_gift"]end
+function isHaveStrength(self)return self.level>1 or self.exp>0 end
+function isHaveProgress(self)return self.evolve_level>0 end
+function isHaveStar(self)return self.star_pos>0 or self.star_level>0 end
+function isHaveWash(self)for _,id in pairs(self.va_use_wash)do if(id>0)then return true end end return false
+end function reborn(self)self.level=1 self.exp=0 self.evolve_level=0 self:setStarLevel(0,1)self["va_fail_reward"]={}
+end function getDefaultSound(self)if(self.isProtagonist and g.mainData.userdata.dress_id)then local record=g.databaseManager.fashionReader:getRowById(g.mainData.userdata.dress_id)
+local id=record["default_sound"][self.record.sex]if(id)then return id end elseif(self.dress_id>0)then
+local record=g.databaseManager.heroDressReader:getRowById(self.dress_id)return self:_getRandomId(record["default_sound"])
+end return self:_getRandomId(self.record["default_sound"])end
+function _getRandomId(self,list)local len=#list if(len>0)then local index=math.random(1,len)return list[index]
+end end function updateRecommendFc(self)local level,fc=nil for _,info in ipairs(self.record["recommend_fightNum"])do
+level,fc=info[1],info[2]if(level>self.level)then break end end self.recommendFc=fc end
+function getRecommendFc(self)return self.recommendFc end
+function getFc(self)return math.floor((self.AttrCalculateUtil or AttrCalculateUtil):getFc(self)/10000)end
+function addStarFailReward(self,list)for _,data in ipairs(list)do local info=nil for _,v in ipairs(self.va_fail_reward)do
+if(v[1]==data[1]and v[2]==data[2])then info=v break end end if(info)then info[3]=info[3]+data[3]else info={}
+for k,v in pairs(data)do info[k]=v end table.insert(self.va_fail_reward,info)end end end
+function getPetItem(self)local item=nil if(self.formationPos)then local armInfo=g.mainData.heroFormationData:getArmInfo(self.formationPos)
+item=armInfo:getArm(8)end return item end
+function isUpgradeMax(self)return self.upgrade_level>=#self["record"]["hero_upgrade_ids"]end
+function getNextUpgradeGift(self)return self.heroAttrInfo.upgrade_giftMap[self.upgrade_level+1],self.upgrade_level+1
+end function _markWashDirty(self)self.heroWashInfo:setCalculateFlag()end
+function _syncJointSkillState(self)g.mainData.jointSkillData:updateJointSkillState()end
+function setUpgradeLevel(self,level)self.upgrade_level=level self:_markWashDirty()self.heroAttrInfo:setCalculateFlag()
+if(self.formationPos)then g.mainData.heroFormationData:calculateAttrGiftAddAll()end end
+function upgradeChangeHtid(self,htid)g.mainData.herosData:updateHtidMap(htid,1)g.mainData.herosData:updateHtidMap(self.htid,-1)
+self.upgrade_level=0 self:_setHtid(htid)self:initAttrInfo()self:initUnionInfo()self:unionInfoInitState()
+end function getUnUpgradeHtid(self)return self.record["unupgrade_hero_id"]end
+function upgradeReborn(self,no_hero_destiny,evolve_level)self.upgrade_level=0 self:setAwakeRankAndLevel(0,0)
+self:setGoldRankAndLevel(0,0)self:setPillRankAndLevel(0,0)self:clearPills()if not no_hero_destiny then
+self:setStarLevel(0,1)self["va_fail_reward"]={}end self:_markWashDirty()self.heroAttrInfo:setCalculateFlag()
+self:initUnionInfo()self:unionInfoInitState()if(evolve_level)then self.evolve_level=evolve_level end if(self.formationPos)then
+g.mainData.heroFormationData:calculateAttrGiftAddAll()end if(self.isProtagonist)then g.mainData.userdata:updateFc()
+end end function resetHeroPill(self)self:setPillRankAndLevel(0,0)self:clearPills()self:_markWashDirty()
+self.heroAttrInfo:setCalculateFlag()self:initUnionInfo()self:unionInfoInitState()if(self.formationPos)then
+g.mainData.heroFormationData:calculateAttrGiftAddAll()end end
+function isUpgrade(self)local isUpgradeFlag=false if self.record["unupgrade_hero_id"]then isUpgradeFlag=true
+end if self.upgrade_level>0 then isUpgradeFlag=true end return isUpgradeFlag end
+function setWashId(self,index,id)self.va_use_wash[index]=id self:_markWashDirty()self.heroAttrInfo:setCalculateFlag()
+end function getWashId(self,index)if(self.va_use_wash[index]and self.va_use_wash[index]>0)then return self.va_use_wash[index]
+end end function saveWashId(self,index)local id=self.va_last_wash[index]self.va_use_wash[index]=id self.va_last_wash[index]=nil
+self:_markWashDirty()self.heroAttrInfo:setCalculateFlag()end
+function getLastWashId(self,index)if(self.va_last_wash[index]and self.va_last_wash[index]>0)then return self.va_last_wash[index]
+end end function setLastWashId(self,index,id)self.va_last_wash[index]=id end
+function isWashAttrOpen(self,index)if index<=2 then return self.quality>=6 and(self.upgrade_level>=g.mainData.userdata.hero_wash_open[index])
+elseif index==3 then return self.quality>=8 elseif index==4 then return self.quality>=9 else return false
+end end function getIsLock(self)return self.is_lock==1 end
+function getWashCount(self,index)return self.va_wash_count[index]or 0 end
+function addWashCount(self,index)local count=self.va_wash_count[index]or 0 self.va_wash_count[index]=count+1
+end function getArmUnionIndex(self,union_id)return self.unionInfo.union_arm_index_map[union_id]end
+function setAwakeRankAndLevel(self,rank,level)rank=tonumber(rank)or 0 level=tonumber(level)or 0 self.awake_rank=rank
+self.awake_level=level local curCfg=(g.mainData and g.mainData.userdata and g.mainData.userdata.currentConfig)
 or(g.databaseManager and g.databaseManager.currentConfigReader and g.databaseManager.currentConfigReader:getConfig())
-or{}
-local e=type(d["awake_rank_level"])=="table"and d["awake_rank_level"]or{5,10}
-local f=tonumber(d["awake_change_level"])or 5
-a.awake_level_index=b*e[2]+c
-a.is_awakeMax=a.awake_rank>=e[1]
-a.awake_level_attr_index=b*(e[2]-1)+c
-a.is_awakeChange=a.awake_rank>=f
-end
-function awakeLevelUp(a)
-local b,c=a:getNextAwakeRankAndLevel()
-a:setAwakeRankAndLevel(b,c)
-a.heroAttrInfo:setCalculateFlag()
-if(a.formationPos)then
-g.mainData.heroFormationData:calculateAttrGiftAddAll()
-end
-end
-function getAwakeRankAndLevel(a)return a.awake_rank,a.awake_level end
-function getNextAwakeRankAndLevel(a)
-local b=g.mainData.userdata.currentConfig["awake_rank_level"]
-local c=a.awake_level+1
-local d=a.awake_rank
-if(c>=b[2])then
-c=0
-d=a.awake_rank+1
-end
-return d,c
-end
-function getAwakeLimit(a)local b=a.awake_level_index+1 return a.record["awake_limit"][b]end
-function isAwakeLimit(a)
-local b=a:getAwakeLimit()
-if(b)then
-return b[1]>a.evolve_level or b[2]>a.level
-end
-return false
-end
-function getNextAwakeGift(a)
-return a.heroAttrInfo.awake_giftMap[a.awake_rank+1],a.awake_rank+1
-end
-function getAwakeGift(a)return a.heroAttrInfo.awake_giftMap[a.awake_rank],a.awake_rank end
-function isAwakeMax(a)return a.is_awakeMax end
-function isAwaked(a)return a.awake_level>0 or a.awake_rank>0 end
-function isCanAwake(a)
-return g.mainData.userdata:isOpenHeroAwake()and a["record"]["hero_awake_open"]==1 and a["quality"]>=6
-end
-function getTitle(a)
-if(a.isProtagonist)then
-return g.mainData.playerTitleData:getMyTitle(1)
-else
-return g.mainData.heroTitleData:getEquipData(1,a["record"]["prototype"])
-end
-end
-function getUnGoldHtid(a)return a["record"]["awake_id"]end
-_TierMixin.defSetHeroRankAndLevel(_M,"Gold","gold","hero_gold_number")
-_TierMixin.defSetHeroRankAndLevel(_M,"DarkGold","darkGold","hero_darkGold_number")
-_TierMixin.defSetHeroRankAndLevel(_M,"PurpleGold","purpleGold","hero_purpleGold_number")
-_TierMixin.defSetHeroRankAndLevel(_M,"ColorGold","colorGold","hero_colorGold_number")
-_TierMixin.defSetHeroRankAndLevel(_M,"TrayGold","trayGold","hero_trayGold_number")
-_TierMixin.defSetHeroRankAndLevel(_M,"GildGold","gildGold","hero_gildGold_number")
-_TierMixin.defSetHeroRankAndLevel(_M,"IronGold","ironGold","hero_ironGold_number")
-function setPillRankAndLevel(a,b,c)
-a.pill_rank=b
-a.pill_level=c
-local d=g.mainData.userdata.currentConfig["pill_number"]
-a.is_pillMax=a.pill_rank>=d[1]
-a.pill_level_index=b*d[2]+c
-end
+or{}local awake_rank_level=type(curCfg["awake_rank_level"])=="table"and curCfg["awake_rank_level"]or{5,10}
+local awake_change_level=tonumber(curCfg["awake_change_level"])or 5 self.awake_level_index=rank*awake_rank_level[2]+level
+self.is_awakeMax=self.awake_rank>=awake_rank_level[1]self.awake_level_attr_index=rank*(awake_rank_level[2]-1)+level
+self.is_awakeChange=self.awake_rank>=awake_change_level end
+function awakeLevelUp(self)local rank,level=self:getNextAwakeRankAndLevel()self:setAwakeRankAndLevel(rank,level)
+self.heroAttrInfo:setCalculateFlag()if(self.formationPos)then g.mainData.heroFormationData:calculateAttrGiftAddAll()
+end end function getAwakeRankAndLevel(self)return self.awake_rank,self.awake_level end
+function getNextAwakeRankAndLevel(self)local awake_rank_level=g.mainData.userdata.currentConfig["awake_rank_level"]
+local level_new=self.awake_level+1 local rank_new=self.awake_rank if(level_new>=awake_rank_level[2])then
+level_new=0 rank_new=self.awake_rank+1 end return rank_new,level_new end
+function getAwakeLimit(self)local index=self.awake_level_index+1 return self.record["awake_limit"][index]
+end function isAwakeLimit(self)local awakeLimit=self:getAwakeLimit()if(awakeLimit)then return awakeLimit[1]>self.evolve_level or awakeLimit[2]>self.level
+end return false end function getNextAwakeGift(self)return self.heroAttrInfo.awake_giftMap[self.awake_rank+1],self.awake_rank+1
+end function getAwakeGift(self)return self.heroAttrInfo.awake_giftMap[self.awake_rank],self.awake_rank
+end function isAwakeMax(self)return self.is_awakeMax end
+function isAwaked(self)return self.awake_level>0 or self.awake_rank>0 end
+function isCanAwake(self)return g.mainData.userdata:isOpenHeroAwake()and self["record"]["hero_awake_open"]==1 and self["quality"]>=6
+end function getTitle(self)if(self.isProtagonist)then return g.mainData.playerTitleData:getMyTitle(1)else
+return g.mainData.heroTitleData:getEquipData(1,self["record"]["prototype"])end end
+function getUnGoldHtid(self)return self["record"]["awake_id"]end _TierMixin.defSetHeroRankAndLevel(_M,"Gold","gold","hero_gold_number")
+_TierMixin.defSetHeroRankAndLevel(_M,"DarkGold","darkGold","hero_darkGold_number")_TierMixin.defSetHeroRankAndLevel(_M,"PurpleGold","purpleGold","hero_purpleGold_number")
+_TierMixin.defSetHeroRankAndLevel(_M,"ColorGold","colorGold","hero_colorGold_number")_TierMixin.defSetHeroRankAndLevel(_M,"TrayGold","trayGold","hero_trayGold_number")
+_TierMixin.defSetHeroRankAndLevel(_M,"GildGold","gildGold","hero_gildGold_number")_TierMixin.defSetHeroRankAndLevel(_M,"IronGold","ironGold","hero_ironGold_number")
+function setPillRankAndLevel(self,rank,level)self.pill_rank=rank self.pill_level=level local pill_rank_level=g.mainData.userdata.currentConfig["pill_number"]
+self.is_pillMax=self.pill_rank>=pill_rank_level[1]self.pill_level_index=rank*pill_rank_level[2]+level end
 _TierMixin.defHeroReborn(_M,"Gold","gold","awake_id","clearHeroGoldAttrAddAll",{resetGoldStatus=true,notifyHeroChange=true})
 _TierMixin.defHeroReborn(_M,"DarkGold","darkGold","darkGold_beforeId","clearHeroDarkGoldAttrAddAll",{markWash=true,markMorale=true,notifyHeroChange=true,updateUnionMap=true})
 _TierMixin.defHeroReborn(_M,"PurpleGold","purpleGold","hero_purpleGold_beforeId","clearHeroPurpleGoldAttrAddAll",{markWash=true,updateUnionMap=true})
@@ -3293,220 +2666,86 @@ _TierMixin.defHeroReborn(_M,"ColorGold","colorGold","hero_colorGold_beforeId","c
 _TierMixin.defHeroReborn(_M,"TrayGold","trayGold","hero_trayGold_beforeId","clearHeroTrayGoldAttrAddAll",{clearGifts=true,markWash=true,updateGiftMap=true,updateUnionMap=true,recalcAllMap=true})
 _TierMixin.defHeroReborn(_M,"GildGold","gildGold","hero_gildGold_beforeId","clearHeroGildGoldAttrAddAll",{clearGifts=true,markWash=true,updateGiftMap=true,updateUnionMap=true,recalcAllMap=true})
 _TierMixin.defHeroReborn(_M,"IronGold","ironGold","hero_ironGold_beforeId","clearHeroIronGoldAttrAddAll",{clearGifts=true,markWash=true,updateGiftMap=true,updateUnionMap=true,recalcAllMap=true})
-_TierMixin.defHeroChangeHtid(_M,"gold")
-_TierMixin.defHeroChangeHtid(_M,"darkGold")
-_TierMixin.defHeroChangeHtid(_M,"purpleGold")
-_TierMixin.defHeroChangeHtid(_M,"colorGold")
-_TierMixin.defHeroChangeHtid(_M,"trayGold")
-_TierMixin.defHeroChangeHtid(_M,"gildGold")
-_TierMixin.defHeroChangeHtid(_M,"ironGold")
-_TierMixin.defHeroLevelUp(_M,"Gold","gold","gold_id","clearHeroGoldAttrAddAll",false,true,false)
+_TierMixin.defHeroChangeHtid(_M,"gold")_TierMixin.defHeroChangeHtid(_M,"darkGold")_TierMixin.defHeroChangeHtid(_M,"purpleGold")
+_TierMixin.defHeroChangeHtid(_M,"colorGold")_TierMixin.defHeroChangeHtid(_M,"trayGold")_TierMixin.defHeroChangeHtid(_M,"gildGold")
+_TierMixin.defHeroChangeHtid(_M,"ironGold")_TierMixin.defHeroLevelUp(_M,"Gold","gold","gold_id","clearHeroGoldAttrAddAll",false,true,false)
 _TierMixin.defHeroLevelUp(_M,"DarkGold","darkGold","darkGold_id","clearHeroDarkGoldAttrAddAll",true,false,true)
 _TierMixin.defHeroLevelUp(_M,"PurpleGold","purpleGold","purpleGold_id","clearHeroPurpleGoldAttrAddAll",true,false,true)
 _TierMixin.defHeroLevelUp(_M,"ColorGold","colorGold","colorGold_id","clearHeroColorGoldAttrAddAll",true,false,false)
 _TierMixin.defHeroLevelUp(_M,"TrayGold","trayGold","trayGold_id","clearHeroTrayGoldAttrAddAll",true,false,false)
 _TierMixin.defHeroLevelUp(_M,"GildGold","gildGold","gildGold_id","clearHeroGildGoldAttrAddAll",true,false,false)
 _TierMixin.defHeroLevelUp(_M,"IronGold","ironGold","ironGold_id","clearHeroIronGoldAttrAddAll",true,false,false)
-_TierMixin.defGetRankOnly(_M,"Gold","gold")
-_TierMixin.defGetRankOnly(_M,"DarkGold","darkGold")
-_TierMixin.defGetRankOnly(_M,"PurpleGold","purpleGold")
-_TierMixin.defGetRankOnly(_M,"ColorGold","colorGold")
-_TierMixin.defGetRankOnly(_M,"TrayGold","trayGold")
-_TierMixin.defGetRankOnly(_M,"GildGold","gildGold")
-_TierMixin.defGetRankOnly(_M,"IronGold","ironGold")
-_TierMixin.defNextRankAndLevel(_M,"Gold","gold","hero_gold_number")
-_TierMixin.defNextRankAndLevel(_M,"DarkGold","darkGold","hero_darkGold_number")
-_TierMixin.defNextRankAndLevel(_M,"PurpleGold","purpleGold","hero_purpleGold_number")
-_TierMixin.defNextRankAndLevel(_M,"ColorGold","colorGold","hero_colorGold_number")
-_TierMixin.defNextRankAndLevel(_M,"TrayGold","trayGold","hero_trayGold_number")
-_TierMixin.defNextRankAndLevel(_M,"GildGold","gildGold","hero_gildGold_number")
+_TierMixin.defGetRankOnly(_M,"Gold","gold")_TierMixin.defGetRankOnly(_M,"DarkGold","darkGold")_TierMixin.defGetRankOnly(_M,"PurpleGold","purpleGold")
+_TierMixin.defGetRankOnly(_M,"ColorGold","colorGold")_TierMixin.defGetRankOnly(_M,"TrayGold","trayGold")
+_TierMixin.defGetRankOnly(_M,"GildGold","gildGold")_TierMixin.defGetRankOnly(_M,"IronGold","ironGold")
+_TierMixin.defNextRankAndLevel(_M,"Gold","gold","hero_gold_number")_TierMixin.defNextRankAndLevel(_M,"DarkGold","darkGold","hero_darkGold_number")
+_TierMixin.defNextRankAndLevel(_M,"PurpleGold","purpleGold","hero_purpleGold_number")_TierMixin.defNextRankAndLevel(_M,"ColorGold","colorGold","hero_colorGold_number")
+_TierMixin.defNextRankAndLevel(_M,"TrayGold","trayGold","hero_trayGold_number")_TierMixin.defNextRankAndLevel(_M,"GildGold","gildGold","hero_gildGold_number")
 _TierMixin.defNextRankAndLevel(_M,"IronGold","ironGold","hero_ironGold_number")
-function getNextDarkGoldGift(a)
-return a.heroAttrInfo.darkGold_giftMap[a.darkGold_rank+1],a.darkGold_rank+1
-end
-function getNextPurpleGoldGift(a)
-return a.heroAttrInfo.purpleGold_giftMap[a.purpleGold_rank+1],a.purpleGold_rank+1
-end
-function getDarkGoldGift(a)
-return a.heroAttrInfo.darkGold_giftMap[a.darkGold_rank],a.darkGold_rank
-end
-function getPurpleGoldGift(a)
-return a.heroAttrInfo.purpleGold_giftMap[a.purpleGold_rank],a.purpleGold_rank
-end
-_TierMixin.defIsMaxOnly(_M,"Gold","gold")
-_TierMixin.defIsMaxOnly(_M,"DarkGold","darkGold")
-_TierMixin.defIsMaxOnly(_M,"PurpleGold","purpleGold")
-_TierMixin.defIsMaxOnly(_M,"ColorGold","colorGold")
-_TierMixin.defIsMaxOnly(_M,"TrayGold","trayGold")
-_TierMixin.defIsMaxOnly(_M,"GildGold","gildGold")
-_TierMixin.defIsMaxOnly(_M,"IronGold","ironGold")
-_TierMixin.defIsUp(_M,"Gold","gold",false)
-_TierMixin.defIsUp(_M,"DarkGold","darkGold",false)
-_TierMixin.defIsUp(_M,"PurpleGold","purpleGold",false)
-_TierMixin.defIsUp(_M,"ColorGold","colorGold",false)
-_TierMixin.defIsAddGift(_M,"ColorGold","colorGold")
-_TierMixin.defIsUp(_M,"TrayGold","trayGold",false)
-_TierMixin.defIsUp(_M,"GildGold","gildGold",false)
-_TierMixin.defIsUp(_M,"IronGold","ironGold",false)
-_TierMixin.defIsAddGift(_M,"TrayGold","trayGold")
-_TierMixin.defIsAddGift(_M,"GildGold","gildGold")
-_TierMixin.defIsAddGift(_M,"IronGold","ironGold")
-_TierMixin.defIsCanUp(_M,"Gold","NODE_121","record","hero_gold_open")
-_TierMixin.defIsCanUp(_M,"DarkGold","NODE_136","record","hero_darkGold_open")
-_TierMixin.defIsCanUp(_M,"PurpleGold","NODE_156","record","hero_purpleGold_open")
-_TierMixin.defIsCanUp(_M,"ColorGold","NODE_187","record","hero_colorGold_open")
-_TierMixin.defIsCanUp(_M,"TrayGold","NODE_217","record","hero_trayGold_open")
-_TierMixin.defIsCanUp(_M,"GildGold","NODE_245","record","hero_gildGold_open")
+function getNextDarkGoldGift(self)return self.heroAttrInfo.darkGold_giftMap[self.darkGold_rank+1],self.darkGold_rank+1
+end function getNextPurpleGoldGift(self)return self.heroAttrInfo.purpleGold_giftMap[self.purpleGold_rank+1],self.purpleGold_rank+1
+end function getDarkGoldGift(self)return self.heroAttrInfo.darkGold_giftMap[self.darkGold_rank],self.darkGold_rank
+end function getPurpleGoldGift(self)return self.heroAttrInfo.purpleGold_giftMap[self.purpleGold_rank],self.purpleGold_rank
+end _TierMixin.defIsMaxOnly(_M,"Gold","gold")_TierMixin.defIsMaxOnly(_M,"DarkGold","darkGold")_TierMixin.defIsMaxOnly(_M,"PurpleGold","purpleGold")
+_TierMixin.defIsMaxOnly(_M,"ColorGold","colorGold")_TierMixin.defIsMaxOnly(_M,"TrayGold","trayGold")
+_TierMixin.defIsMaxOnly(_M,"GildGold","gildGold")_TierMixin.defIsMaxOnly(_M,"IronGold","ironGold")
+_TierMixin.defIsUp(_M,"Gold","gold",false)_TierMixin.defIsUp(_M,"DarkGold","darkGold",false)_TierMixin.defIsUp(_M,"PurpleGold","purpleGold",false)
+_TierMixin.defIsUp(_M,"ColorGold","colorGold",false)_TierMixin.defIsAddGift(_M,"ColorGold","colorGold")
+_TierMixin.defIsUp(_M,"TrayGold","trayGold",false)_TierMixin.defIsUp(_M,"GildGold","gildGold",false)
+_TierMixin.defIsUp(_M,"IronGold","ironGold",false)_TierMixin.defIsAddGift(_M,"TrayGold","trayGold")
+_TierMixin.defIsAddGift(_M,"GildGold","gildGold")_TierMixin.defIsAddGift(_M,"IronGold","ironGold")
+_TierMixin.defIsCanUp(_M,"Gold","NODE_121","record","hero_gold_open")_TierMixin.defIsCanUp(_M,"DarkGold","NODE_136","record","hero_darkGold_open")
+_TierMixin.defIsCanUp(_M,"PurpleGold","NODE_156","record","hero_purpleGold_open")_TierMixin.defIsCanUp(_M,"ColorGold","NODE_187","record","hero_colorGold_open")
+_TierMixin.defIsCanUp(_M,"TrayGold","NODE_217","record","hero_trayGold_open")_TierMixin.defIsCanUp(_M,"GildGold","NODE_245","record","hero_gildGold_open")
 _TierMixin.defIsCanUp(_M,"IronGold","NODE_275","record","hero_ironGold_open")
-function getNextGoldGift(a)return a.heroAttrInfo.gold_giftMap[a.gold_rank+1],a.gold_rank+1 end
-function getGoldGift(a)return a.heroAttrInfo.gold_giftMap[a.gold_rank],a.gold_rank end
-function getMorale(a)a.heroAttrInfo:_calculateAttr()return a.heroAttrInfo.morale or-9999999 end
-function getPurpleGoldMorale(a)
-a.heroAttrInfo:_calculateAttr()
-return a.heroAttrInfo.purpleGoldMorale or-9999999
-end
-function getMaxMorale(a)
-local b=0
-local c=a["record"]["hero_darkGold_open"]
-if c and c==1 then
-local d=g.mainData.userdata.currentConfig.hero_darkGold_number
-local e
-if a.isProtagonist then
-e=g.databaseManager.protagonistDarkGoldUpReader
-else
-e=g.databaseManager.heroDarkGoldUpReader
-end
-local f=0
-for h=1,d[1]*d[2]do
-f=f+e:getRowById(h).morale
-end
-b=b+f
-end
-return b
-end
-function getMaxPurpleGoldMorale(a)
-local b=0
-local c=a["record"]["hero_purpleGold_open"]
-if c and c==1 then
-local d=g.mainData.userdata.currentConfig.hero_purpleGold_number
-local e=g.databaseManager.heroPurpleGoldUpReader
-local f=0
-for h=1,d[1]*d[2]do
-f=f+e:getRowById(h).purpleGold_morale
-end
-b=b+f
-end
-return b
-end
-function getPillRankAndLevel(a)return a.pill_rank,a.pill_level end
-function isCanUpPill(a)
-if#a.record["pill_cost_id"]==0 then
-return false
-end
-if a.level>=g.databaseManager.currentConfigReader:getPillOpenLevel()then
-return true
-else
-return false
-end
-end
-function isPillMax(a)return a.is_pillMax end
-function getPillGift(a)return a.heroAttrInfo.pill_giftMap[a.pill_rank],a.pill_rank end
-function getNextPillGift(a)return a.heroAttrInfo.pill_giftMap[a.pill_rank+1],a.pill_rank+1 end
-function checkPillByPos(a,b)
-for c,d in ipairs(a.addPills)do
-if b==d then
-return true
-end
-end
-return false
-end
-function addPill(a,b)table.insert(a.addPills,b)a.heroAttrInfo:setCalculateFlag()end
-function clearPills(a)a.addPills={}end
-function isPillRankUpState(a)
-if a:isPillMax()then
-return false
-else
-local b=g.mainData.userdata.currentConfig["pill_number"]
-return(a.pill_level+1)>=b[2]
-end
-end
-function getNextPillRankAndLevel(a)
-local b=g.mainData.userdata.currentConfig["pill_number"]
-local c=a.pill_level+1
-local d=a.pill_rank
-if(c>=b[2])then
-c=0
-d=a.pill_rank+1
-end
-return d,c
-end
-function heroPillUp(a,b)
-a:setPillRankAndLevel(a:getNextPillRankAndLevel())
-a:clearPills()
-a.heroAttrInfo:setCalculateFlag()
-if(b and a.formationPos)then
-g.mainData.heroFormationData:calculateAttrGiftAddAll()
-end
-end
-function isUpPill(a)return a.pill_level>0 or a.pill_rank>0 or#a.addPills>0 end
-function getCurrentPillImagePath(a)
-local b=a.record["pill_cost_id"][a.pill_level_index]
-local c=g.databaseManager.heroPillUpReader:getRowById(b)
-return c["icon"]..".png"
-end
-function getPillNameByIndex(a,b)
-if a:isPillMax()then b=0 end
-local c=g.mainData.userdata.currentConfig["pill_number"]
-local d=a.pill_rank*c[2]+b
-if d==0 then
-local e=a.record["pill_cost_id"][1]
-local f=g.databaseManager.heroPillUpReader:getRowById(e)
-return string.format(lang("translate_2063"),f["name"],0)
-else
-local h=a.record["pill_cost_id"][d]
-if b==c[2]then
-h=h-1
-end
-local i=g.databaseManager.heroPillUpReader:getRowById(h)
-if(a:isPillMax())then
-return i["name"]
-end
-return string.format(lang("translate_2063"),i["name"],b)
-end
-end
-function getMotionEffect(a)
-if a.dress_id>0 then
-local b=g.databaseManager.heroDressReader:getRowById(a.dress_id)
-local c=g.databaseManager.heroModelReader:getRowById(b["motion_id"])
-return c["motion_effect"]
-else
-return a.record["motion_effect"]
-end
-end
-function getAuraInfo(a)
-if a.formationPos then
-local b={}
-for c,d in ipairs(a.record["aura_id"])do
-local e=g.databaseManager.heroAuraReader:getRowById(d)
-local f=0
-for h,i in ipairs(e["condition_ids"])do
-if g.mainData.heroFormationData:isHtidOnFormation(i)then
-f=f+1
-end
-if f>=e["condition_num"]then
-table.insert(b,d)
-break
-end
-end
-end
-return b
-end
-return{}
-end
-_TierMixin.defSetGifts(_M,"ColorGold","colorGold","heroColorGoldGiftReader")
-_TierMixin.defSetGifts(_M,"TrayGold","trayGold","heroTrayGoldGiftReader")
-_TierMixin.defSetGifts(_M,"GildGold","gildGold","heroGildGoldGiftReader")
-_TierMixin.defSetGifts(_M,"IronGold","ironGold","heroIronGoldGiftReader") end end,true)
+function getNextGoldGift(self)return self.heroAttrInfo.gold_giftMap[self.gold_rank+1],self.gold_rank+1
+end function getGoldGift(self)return self.heroAttrInfo.gold_giftMap[self.gold_rank],self.gold_rank end
+function getMorale(self)self.heroAttrInfo:_calculateAttr()return self.heroAttrInfo.morale or-9999999 end
+function getPurpleGoldMorale(self)self.heroAttrInfo:_calculateAttr()return self.heroAttrInfo.purpleGoldMorale or-9999999
+end function getMaxMorale(self)local result=0 local hero_darkGold_open=self["record"]["hero_darkGold_open"]
+if hero_darkGold_open and hero_darkGold_open==1 then local darkGoldNum=g.mainData.userdata.currentConfig.hero_darkGold_number
+local reader if self.isProtagonist then reader=g.databaseManager.protagonistDarkGoldUpReader else reader=g.databaseManager.heroDarkGoldUpReader
+end local darkGoldMorale=0 for i=1,darkGoldNum[1]*darkGoldNum[2]do darkGoldMorale=darkGoldMorale+reader:getRowById(i).morale
+end result=result+darkGoldMorale end return result end
+function getMaxPurpleGoldMorale(self)local result=0 local hero_purpleGold_open=self["record"]["hero_purpleGold_open"]
+if hero_purpleGold_open and hero_purpleGold_open==1 then local purpleGoldNum=g.mainData.userdata.currentConfig.hero_purpleGold_number
+local reader=g.databaseManager.heroPurpleGoldUpReader local purpleGoldMorale=0 for i=1,purpleGoldNum[1]*purpleGoldNum[2]do
+purpleGoldMorale=purpleGoldMorale+reader:getRowById(i).purpleGold_morale end result=result+purpleGoldMorale
+end return result end function getPillRankAndLevel(self)return self.pill_rank,self.pill_level end
+function isCanUpPill(self)if#self.record["pill_cost_id"]==0 then return false end if self.level>=g.databaseManager.currentConfigReader:getPillOpenLevel()then
+return true else return false end end
+function isPillMax(self)return self.is_pillMax end
+function getPillGift(self)return self.heroAttrInfo.pill_giftMap[self.pill_rank],self.pill_rank end
+function getNextPillGift(self)return self.heroAttrInfo.pill_giftMap[self.pill_rank+1],self.pill_rank+1
+end function checkPillByPos(self,pos)for _,has_pos in ipairs(self.addPills)do if pos==has_pos then return true
+end end return false end function addPill(self,pos)table.insert(self.addPills,pos)self.heroAttrInfo:setCalculateFlag()
+end function clearPills(self)self.addPills={}end
+function isPillRankUpState(self)if self:isPillMax()then return false else local pill_rank_level=g.mainData.userdata.currentConfig["pill_number"]
+return(self.pill_level+1)>=pill_rank_level[2]end end
+function getNextPillRankAndLevel(self)local pill_rank_level=g.mainData.userdata.currentConfig["pill_number"]
+local level_new=self.pill_level+1 local rank_new=self.pill_rank if(level_new>=pill_rank_level[2])then
+level_new=0 rank_new=self.pill_rank+1 end return rank_new,level_new end
+function heroPillUp(self,isRankUp)self:setPillRankAndLevel(self:getNextPillRankAndLevel())self:clearPills()
+self.heroAttrInfo:setCalculateFlag()if(isRankUp and self.formationPos)then g.mainData.heroFormationData:calculateAttrGiftAddAll()
+end end function isUpPill(self)return self.pill_level>0 or self.pill_rank>0 or#self.addPills>0 end
+function getCurrentPillImagePath(self)local pill_cost_id=self.record["pill_cost_id"][self.pill_level_index]
+local dbTable=g.databaseManager.heroPillUpReader:getRowById(pill_cost_id)return dbTable["icon"]..".png"
+end function getPillNameByIndex(self,select_level)if self:isPillMax()then select_level=0 end local pill_rank_level=g.mainData.userdata.currentConfig["pill_number"]
+local pill_level_index=self.pill_rank*pill_rank_level[2]+select_level if pill_level_index==0 then local pill_cost_id=self.record["pill_cost_id"][1]
+local dbTable=g.databaseManager.heroPillUpReader:getRowById(pill_cost_id)return string.format(lang("translate_2063"),dbTable["name"],0)
+else local pill_cost_id=self.record["pill_cost_id"][pill_level_index]if select_level==pill_rank_level[2]then
+pill_cost_id=pill_cost_id-1 end local dbTable=g.databaseManager.heroPillUpReader:getRowById(pill_cost_id)
+if(self:isPillMax())then return dbTable["name"]end return string.format(lang("translate_2063"),dbTable["name"],select_level)
+end end function getMotionEffect(self)if self.dress_id>0 then local record_dress=g.databaseManager.heroDressReader:getRowById(self.dress_id)
+local record_model=g.databaseManager.heroModelReader:getRowById(record_dress["motion_id"])return record_model["motion_effect"]
+else return self.record["motion_effect"]end end
+function getAuraInfo(self)if self.formationPos then local aura_list={}for _,aura_id in ipairs(self.record["aura_id"])do
+local record_aura=g.databaseManager.heroAuraReader:getRowById(aura_id)local has_num=0 for index,hero_tid in ipairs(record_aura["condition_ids"])do
+if g.mainData.heroFormationData:isHtidOnFormation(hero_tid)then has_num=has_num+1 end if has_num>=record_aura["condition_num"]then
+table.insert(aura_list,aura_id)break end end end return aura_list end return{}end _TierMixin.defSetGifts(_M,"ColorGold","colorGold","heroColorGoldGiftReader")
+_TierMixin.defSetGifts(_M,"TrayGold","trayGold","heroTrayGoldGiftReader")_TierMixin.defSetGifts(_M,"GildGold","gildGold","heroGildGoldGiftReader")
+_TierMixin.defSetGifts(_M,"IronGold","ironGold","heroIronGoldGiftReader")
+end end,true)
 _R("game/struct/hero/HeroSkinInfo",function(...) module(...,seeall("lib.Class"),_PS)
 AttrConst=_RC"AttrConst"
 ItemFactory=_RS("item.ItemFactory"):ins()
@@ -4097,95 +3336,38 @@ _powerField="soul_stone_power"
 _calPowMethod="calSoulPow"
 _calcAllMethod="calculateSoulStoneAttrAddAll"
 _infoReaderKey="HunShiInfoReader" end)
-_R("game/struct/hero/SpiritInfo",function(...) module(...,seeall("lib.Class"),_PS)
-ItemFactory=_RS("item.ItemFactory"):ins()
-typeMap=nil
-spiritDetail=nil
-position=nil
-attrMap=nil
-calculateFlag=nil
-function init(a,b,c)
-a.position=c
-a:_parseData(b)
-a:setCalculateFlag()
-local d=g.mainData and g.mainData.userdata and g.mainData.userdata.currentConfig or nil
-a.spirit_open_num=type(d)=="table"and d["spirit_open_num"]or 0
+_R("game/struct/hero/SpiritInfo",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)ItemFactory=require("game.struct.item.ItemFactory"):ins()
+typeMap=nil spiritDetail=nil position=nil attrMap=nil calculateFlag=nil
+function init(self,data,position)self.position=position self:_parseData(data)self:setCalculateFlag()local curCfg=g.mainData and g.mainData.userdata and g.mainData.userdata.currentConfig or nil
+self.spirit_open_num=type(curCfg)=="table"and curCfg["spirit_open_num"]or 0 end
+function setCalculateFlag(self)self.calculateFlag=true self.attrMap=nil if g.mainData and g.mainData.heroFormationData then
+g.mainData.heroFormationData:calculateSpiritAttrGiftAddAll()end end
+function getAttr(self,key)self:_calculateAttr()return self.attrMap[key]or 0 end
+function getAttrMap(self)self:_calculateAttr()return self.attrMap end
+function _parseData(self,data)self.spiritDetail={}self.typeMap={}for pos,v in pairs(data)do if(v["item_id"])then
+local item=ItemFactory:creatItem(v)item["formationPos"]=self.position item["spiritPos"]=tonumber(pos)self.spiritDetail[tonumber(pos)]=item
+self.typeMap[item["type"]]=true end end end
+function _calculateAttr(self)if(self.calculateFlag==true)then self.attrMap={}self:_calculateBaseAttr()
+self.calculateFlag=false end end
+function _addAttrs(self,list,map)for index,attr in ipairs(list)do local key,value=attr[1],attr[2]self:_addAttr(key,value,map)
+end end function _addAttr(self,key,value,map)local value_old=map[key]or 0 map[key]=value_old+value end
+function _calculateBaseAttr(self)local spirit_halidom_perAdd=(g.mainData and g.mainData.halidomData and g.mainData.halidomData:getSystemAttr(11)or 0)/10000
+for _,item in pairs(self.spiritDetail)do if(item)then for _,v in ipairs(item.attrMap)do self:_addAttr(v[1],v[2]*(1+item:getProgressPerAdd(v[1])+item:getSpiritBookPerAdd(v[1])+item:getGoldPerAdd(v[1])+item:getDarkGoldPerAdd(v[1])+item:getPurpleGoldPerAdd(v[1])+spirit_halidom_perAdd),self.attrMap)
+end for _,v in ipairs(item.progressAttrMap)do self:_addAttr(v[1],v[2]*(1+item:getProgressPerAdd(v[1])+item:getSpiritBookPerAdd(v[1])+item:getGoldPerAdd(v[1])+item:getDarkGoldPerAdd(v[1])+item:getPurpleGoldPerAdd(v[1])+spirit_halidom_perAdd),self.attrMap)
+end for k,v in pairs(item.goldAttrMap)do self:_addAttr(k,v*(1+item:getProgressPerAdd(k)+item:getSpiritBookPerAdd(k)+item:getGoldPerAdd(k)+item:getDarkGoldPerAdd(k)+item:getPurpleGoldPerAdd(k)+spirit_halidom_perAdd),self.attrMap)
+end for k,v in pairs(item.darkGoldAttrMap)do self:_addAttr(k,v*(1+item:getProgressPerAdd(k)+item:getSpiritBookPerAdd(k)+item:getGoldPerAdd(k)+item:getDarkGoldPerAdd(k)+item:getPurpleGoldPerAdd(k)+spirit_halidom_perAdd),self.attrMap)
+end for k,v in pairs(item.purpleGoldAttrMap)do self:_addAttr(k,v*(1+item:getProgressPerAdd(k)+item:getSpiritBookPerAdd(k)+item:getGoldPerAdd(k)+item:getDarkGoldPerAdd(k)+item:getPurpleGoldPerAdd(k)+spirit_halidom_perAdd),self.attrMap)
+end end end end function removeItem(self,pos)local oldItem=self.spiritDetail[pos]if(oldItem)then oldItem:unbindFormationPos()
+self.typeMap[oldItem["type"]]=nil end self.spiritDetail[pos]=nil self:setCalculateFlag()end
+function getItem(self,pos)return self.spiritDetail[pos]end
+function addItem(self,item,pos)local oldItem=self.spiritDetail[pos]if(oldItem)then oldItem:unbindFormationPos()
+self.typeMap[oldItem["type"]]=nil end self.spiritDetail[pos]=item self.typeMap[item["type"]]=true item:bindFormationPos(self.position,pos)
+self:setCalculateFlag()end function isHaveType(self,type)return self.typeMap[type]or false end
+function removeAllItem(self)for pos=1,self.spirit_open_num do local oldItem=self.spiritDetail[pos]if(oldItem)then
+oldItem:unbindFormationPos()self.typeMap[oldItem["type"]]=nil end self.spiritDetail[pos]=nil end self:setCalculateFlag()
 end
-function setCalculateFlag(a)
-a.calculateFlag=true
-a.attrMap=nil
-g.mainData.heroFormationData:calculateSpiritAttrGiftAddAll()
-end
-_B(_M,"getAttr",1838,"getAttrMap",718)
-function _parseData(a,b)
-a.spiritDetail={}
-a.typeMap={}
-for c,d in pairs(b)do
-if(d["item_id"])then
-local e=ItemFactory:creatItem(d)
-e["formationPos"]=a.position
-e["spiritPos"]=tonumber(c)
-a.spiritDetail[tonumber(c)]=e
-a.typeMap[e["type"]]=true
-end
-end
-end
-_B(_M,"_calculateAttr",3210,"_addAttrs",4582,"_addAttr",2891)
-function _calculateBaseAttr(a)
-local b=g.mainData.halidomData:getSystemAttr(11)/10000
-for c,d in pairs(a.spiritDetail)do
-if(d)then
-for e,f in ipairs(d.attrMap)do
-a:_addAttr(f[1],f[2]*(1+d:getProgressPerAdd(f[1])+d:getSpiritBookPerAdd(f[1])+d:getGoldPerAdd(f[1])+d:getDarkGoldPerAdd(f[1])+d:getPurpleGoldPerAdd(f[1])+b),a.attrMap)
-end
-for h,i in ipairs(d.progressAttrMap)do
-a:_addAttr(i[1],i[2]*(1+d:getProgressPerAdd(i[1])+d:getSpiritBookPerAdd(i[1])+d:getGoldPerAdd(i[1])+d:getDarkGoldPerAdd(i[1])+d:getPurpleGoldPerAdd(i[1])+b),a.attrMap)
-end
-for j,k in pairs(d.goldAttrMap)do
-a:_addAttr(j,k*(1+d:getProgressPerAdd(j)+d:getSpiritBookPerAdd(j)+d:getGoldPerAdd(j)+d:getDarkGoldPerAdd(j)+d:getPurpleGoldPerAdd(j)+b),a.attrMap)
-end
-for l,m in pairs(d.darkGoldAttrMap)do
-a:_addAttr(l,m*(1+d:getProgressPerAdd(l)+d:getSpiritBookPerAdd(l)+d:getGoldPerAdd(l)+d:getDarkGoldPerAdd(l)+d:getPurpleGoldPerAdd(l)+b),a.attrMap)
-end
-for n,o in pairs(d.purpleGoldAttrMap)do
-a:_addAttr(n,o*(1+d:getProgressPerAdd(n)+d:getSpiritBookPerAdd(n)+d:getGoldPerAdd(n)+d:getDarkGoldPerAdd(n)+d:getPurpleGoldPerAdd(n)+b),a.attrMap)
-end
-end
-end
-end
-function removeItem(a,b)
-local c=a.spiritDetail[b]
-if(c)then
-c:unbindFormationPos()
-a.typeMap[c["type"]]=nil
-end
-a.spiritDetail[b]=nil
-a:setCalculateFlag()
-end
-function getItem(a,b)return a.spiritDetail[b]end
-function addItem(a,b,c)
-local d=a.spiritDetail[c]
-if(d)then
-d:unbindFormationPos()
-a.typeMap[d["type"]]=nil
-end
-a.spiritDetail[c]=b
-a.typeMap[b["type"]]=true
-b:bindFormationPos(a.position,c)
-a:setCalculateFlag()
-end
-function isHaveType(a,b)return a.typeMap[b]or false end
-function removeAllItem(a)
-for b=1,a.spirit_open_num do
-local c=a.spiritDetail[b]
-if(c)then
-c:unbindFormationPos()
-a.typeMap[c["type"]]=nil
-end
-a.spiritDetail[b]=nil
-end
-a:setCalculateFlag()
-end end)
+end end,true)
 _R("game/struct/hero/StarInfo",function(...) module(...,seeall("lib.Class"),_PS)
 heroInfo=nil
 star_record_list=nil
@@ -4406,152 +3588,49 @@ _B(_M,"getAttr",1838,"getAttrMap",718,"_addAttr",2891)
 function _addGrowSkill(a,b)b=b or 0 a.grow_skill=a.grow_skill+b end
 function getGrowSkill(a)a:_calculateAttr()return a.grow_skill end
 function _getHalidomGrowPerAdd(a)return g.mainData.halidomData:getSystemAttr(3)/10000 end end)
-_R("game/struct/hero/UnionInfo",function(...) module(...,seeall("lib.Class"),_PS)
-HeroUtil=_RM"hero.HeroUtil"
-record=nil
-heroName=nil
-union_hero_list=nil
-union_arm_list=nil
-union_arm_list_type=nil
-union_arm_index_map=nil
-union_hero_map=nil
-union_arm_map=nil
-function init(a,b,c)
-a.record=b
-a.heroName=c
-a.union_hero_list={}
-a.union_arm_list={}
-a.union_arm_list_type={}
-a.union_arm_index_map={}
-a.union_hero_map={}
-a.union_arm_map={}
-for d,e in ipairs(b["union_hero_id"])do
-table.insert(a.union_hero_list,a:_creatHeroUnionData(e))
-end
-for f,h in ipairs(b["union_arm_id"])do
-local i=h[1]
-for j=2,#h do
-local k=h[j]
-local l=a:_creatArmUnionData(k)
-table.insert(a.union_arm_list,l)
-a.union_arm_list_type[i]=a.union_arm_list_type[i]or{}
-table.insert(a.union_arm_list_type[i],l)
-a.union_arm_index_map[k]=j-1
-end
-end
-if not g.mainData.userdata.godArm_close then
-if(b["union_godarm_id"])then
-for m,n in ipairs(b["union_godarm_id"])do
-local o=n[1]
-for p=2,#n do
-local q=n[p]
-local r=a:_creatArmUnionData(q)
-table.insert(a.union_arm_list,r)
-a.union_arm_list_type[o]=a.union_arm_list_type[o]or{}
-table.insert(a.union_arm_list_type[o],r)
-a.union_arm_index_map[q]=p-1
-end
-end
-end
-end
-end
-function getShowArmUnion(a)
-local b={}
-local c=0
-for d,e in pairs(a.union_arm_list_type)do
-local f=nil
-for g=1,#e do
-if(e[g]["state"]==true)then
-table.insert(b,e[g])
-f=true
-end
-end
-if(f==nil)then
-table.insert(b,e[#e])
-end
-end
-return b
-end
-function _creatHeroUnionData(a,b)
-local c={}
-c["record"]=g.databaseManager.heroUnionReader:getRowById(b)
-c["state"]=false
-for d,e in ipairs((c["record"]and type(c["record"]["use_ids"])=="table")and c["record"]["use_ids"]or{})do
-a.union_hero_map[e]=true
-end
-if c["record"]["type"]==g.heroUnionConst.UNION_TYPE_HERO_CONDITION then
-for f,h in ipairs(c["record"]["condition_ids"])do
-a.union_hero_map[h]=true
-end
-end
-return c
-end
-function _creatArmUnionData(a,b)
-local c={}
-c["record"]=g.databaseManager.heroUnionReader:getRowById(b)
-c["state"]=false
-for d,e in ipairs((c["record"]and type(c["record"]["use_ids"])=="table")and c["record"]["use_ids"]or{})do
-a.union_arm_map[e]=true
-end
-return c
-end
-function _creatUnionData(a,b)
-local c={}
-c["record"]=g.databaseManager.heroUnionReader:getRowById(b)
-c["state"]=false
-return c
-end
-function initState(a,b)
-a.formationPos=b
-for c,d in ipairs(a.union_hero_list)do
-d["state"]=HeroUtil:getHeroUnionState(d["record"])
-end
-for e,f in ipairs(a.union_arm_list)do
-f["state"]=HeroUtil:getArmUnionState(f["record"],a.formationPos)
-end
-end
-function updateHeroUnionState(a)
-local b={}
-for c,d in ipairs(a.union_hero_list)do
-local e=d["state"]
-d["state"]=HeroUtil:getHeroUnionState(d["record"])
-a:_checkEnableHeroUnion(e,d["state"],d,b)
-end
-return b
-end
-function _checkEnableHeroUnion(a,b,c,d,e)
-if(b==false and(c==true))then
-if(a.formationPos)then
-table.insert(e,{a.heroName,d["record"]["name"],a:getAttrDes(d["record"]["attributes"])})
-end
-end
-end
-function updateArmUnionState(a)
-local b={}
-for c,d in ipairs(a.union_arm_list)do
-local e=d["state"]
-d["state"]=HeroUtil:getArmUnionState(d["record"],a.formationPos)
-local f=a:_checkEnableArmUnion(e,d["state"],d,b)
-end
-return b
-end
-function _checkEnableArmUnion(a,b,c,d,e)
-if(b==false and(c==true))then
-table.insert(e,{a.heroName,d["record"]["name"],a:getAttrDes(d["record"]["attributes"])})
-end
-end
-function getAttrDes(a,b)
-local c=""
-for d,e in ipairs(b)do
-local f=g.databaseManager.affixReader:getName(e[1])
-local h=g.databaseManager.affixReader:getShowValue(e[1],e[2])
-if(d>1)then
-c=c..","
-end
-c=c..string.format("%s+%s",f,h)
-end
-return c
-end end)
+_R("game/struct/hero/UnionInfo",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)HeroUtil=require("game.modules.hero.HeroUtil")record=nil
+heroName=nil union_hero_list=nil union_arm_list=nil union_arm_list_type=nil union_arm_index_map=nil
+union_hero_map=nil union_arm_map=nil
+function init(self,record,name)self.record=record self.heroName=name self.union_hero_list={}self.union_arm_list={}
+self.union_arm_list_type={}self.union_arm_index_map={}self.union_hero_map={}self.union_arm_map={}for index,id in ipairs(record["union_hero_id"])do
+table.insert(self.union_hero_list,self:_creatHeroUnionData(id))end for index,list in ipairs(record["union_arm_id"])do
+local type=list[1]for i=2,#list do local id=list[i]local data=self:_creatArmUnionData(id)table.insert(self.union_arm_list,data)
+self.union_arm_list_type[type]=self.union_arm_list_type[type]or{}table.insert(self.union_arm_list_type[type],data)
+self.union_arm_index_map[id]=i-1 end end if not g.mainData.userdata.godArm_close then if(record["union_godarm_id"])then
+for index,list in ipairs(record["union_godarm_id"])do local type=list[1]for i=2,#list do local id=list[i]
+local data=self:_creatArmUnionData(id)table.insert(self.union_arm_list,data)self.union_arm_list_type[type]=self.union_arm_list_type[type]or{}
+table.insert(self.union_arm_list_type[type],data)self.union_arm_index_map[id]=i-1 end end end end end
+function getShowArmUnion(self)local t={}local index=0 for type,list in pairs(self.union_arm_list_type)do
+local is_have_active=nil for i=1,#list do if(list[i]["state"]==true)then table.insert(t,list[i])
+is_have_active=true end end if(is_have_active==nil)then table.insert(t,list[#list])end end return t end
+function _creatHeroUnionData(self,id)local data={}data["record"]=g.databaseManager.heroUnionReader:getRowById(id)
+data["state"]=false for _,tid in ipairs((data["record"]and type(data["record"]["use_ids"])=="table")and data["record"]["use_ids"]or{})do
+self.union_hero_map[tid]=true end if data["record"]["type"]==g.heroUnionConst.UNION_TYPE_HERO_CONDITION then
+for _,tid in ipairs(data["record"]["condition_ids"])do self.union_hero_map[tid]=true end end return data
+end function _creatArmUnionData(self,id)local data={}data["record"]=g.databaseManager.heroUnionReader:getRowById(id)
+data["state"]=false for _,tid in ipairs((data["record"]and type(data["record"]["use_ids"])=="table")and data["record"]["use_ids"]or{})do
+self.union_arm_map[tid]=true end return data end
+function _creatUnionData(self,id)local data={}data["record"]=g.databaseManager.heroUnionReader:getRowById(id)
+data["state"]=false return data end
+function _getHeroUtil(self)local ok,TMContext=pcall(require,"core.TMContext")if ok and type(TMContext)=="table"and type(TMContext.isActive)=="function"and TMContext.isActive()then
+return require("game.game_TM.modules_TM.hero.HeroUtil")end return HeroUtil end
+function initState(self,pos)self.formationPos=pos local heroUtil=self:_getHeroUtil()for index,data in ipairs(self.union_hero_list)do
+data["state"]=heroUtil:getHeroUnionState(data["record"])end for index,data in ipairs(self.union_arm_list)do
+data["state"]=heroUtil:getArmUnionState(data["record"],self.formationPos)end end
+function updateHeroUnionState(self)local list={}local heroUtil=self:_getHeroUtil()for index,data in ipairs(self.union_hero_list)do
+local state_old=data["state"]data["state"]=heroUtil:getHeroUnionState(data["record"])self:_checkEnableHeroUnion(state_old,data["state"],data,list)
+end return list end function _checkEnableHeroUnion(self,state_old,state_new,data,list)if(state_old==false and(state_new==true))then
+if(self.formationPos)then table.insert(list,{self.heroName,data["record"]["name"],self:getAttrDes(data["record"]["attributes"])})
+end end end function updateArmUnionState(self)local list={}local heroUtil=self:_getHeroUtil()for index,data in ipairs(self.union_arm_list)do
+local state_old=data["state"]data["state"]=heroUtil:getArmUnionState(data["record"],self.formationPos)
+local t=self:_checkEnableArmUnion(state_old,data["state"],data,list)end return list end
+function _checkEnableArmUnion(self,state_old,state_new,data,list)if(state_old==false and(state_new==true))then
+table.insert(list,{self.heroName,data["record"]["name"],self:getAttrDes(data["record"]["attributes"])})
+end end function getAttrDes(self,attrs)local des=""for k,v in ipairs(attrs)do local name=g.databaseManager.affixReader:getName(v[1])
+local value=g.databaseManager.affixReader:getShowValue(v[1],v[2])if(k>1)then des=des..","end des=des..string.format("%s+%s",name,value)
+end return des end
+end end,true)
 _R("game/struct/hero/YanWuInfo",function(...) module(...,seeall("lib.Class"),_PS)
 ItemFactory=_RS("item.ItemFactory"):ins()
 typeMap=nil
@@ -5004,479 +4083,166 @@ Logger.showFatal(string.format("副本章节的奖励数量填写不匹配，字
 end
 end end)
 _R("game/struct/heroOther/ArmInfo",function(...) module(...,seeall("game.struct.hero.ArmInfo"),_PS) end)
-_R("game/struct/heroOther/HeroFormationInfo",function(...) module(...,seeall("lib.Class"),_PS)
-HeroInfo=_RS"heroOther.HeroInfo"
-ArmInfo=_RS"hero.ArmInfo"
-BingFuInfo=_RS"hero.BingFuInfo"
-BingShuInfo=_RS"hero.BingShuInfo"
-JobSkillInfo=_RS"hero.JobSkillInfo"
-SpiritInfo=_RS"hero.SpiritInfo"
-CounsellorInfo=_RS"hero.CounsellorInfo"
-YanWuInfo=_RS"hero.YanWuInfo"
-SoulStoneInfo=_RS"hero.SoulStoneInfo"
-SoulJadeInfo=_RS"hero.SoulJadeInfo"
-BrochureInfo=_RS"hero.BrochureInfo"
-ArmConst=_RC"ArmConst"
-HeroUnionEncourageInfo=_RM"heroUnionOther.HeroUnionEncourageInfo"
-PropertyKey=require("game.battle.unit.PropertyKey")
-data_original=nil
-position=nil
-partner=nil
-userInfo=nil
-heroInfoMap=nil
-unionMap=nil
-armUnionMap=nil
-function init(a,b)
-a.data_original=b
-a.position=toarray(b["position"])
-a.partner=toarray(b["partner"])
-a.buddy=toarray(b["buddy"]or{})
-a["godAnimal"]=toarray(b["godanimal"])
-if not a:_isTMFormation()then
-a["topAnimal"]=toarray(b["topanimal"])
-end
-a["morale"]=b["morale"]
-a["job"]=b["job"]or{}
-a.spiritBookPerAttr=toarray(b["spiritBookPerAttr"]or{})
-for c,d in pairs(b["userInfo"])do
-a.userInfo=d
-end
-a.heroInfoMap={}
-for e,f in pairs(a.data_original["allHeros"])do
-local g=a.HeroInfo:new()
-g:init(f)
-a.heroInfoMap[tonumber(e)]=g
-g["userInfo"]=a.userInfo
-if(g.isProtagonist==true)then
-a:setMajorHeroInfo(g)
-end
-end
-a.htidMap_pos={}
-a.arming={}
-a.spirit={}
-a.yanWu={}
-a.brochure={}
-a.bingfu={}
-a.bingShu={}
-a.jobSkill={}
-a.counsellor={}
-a.soulStone={}
-a.soulJade={}
-for h,i in pairs(a.position)do
-i=tostring(i)
-local j=a.data_original["allHeros"][i]
-local k=j["equip"]
-a:addArming(k,h)
-if not a:_isTMFormation()then
-a:addSpirit(j["spirit"],h)
-a:addYanWu(j["yanWu"],h)
-a:addBrochure(j["brochure"],h)
-a:addBingFu(tonumber(h))
-a:addBingShu(tonumber(h))
-a:addJobSkill(tonumber(h))
-a:addSoulStone(a.data_original["soulStone"],h)
-a:addSoulJade(a.data_original["soulJade"],h)
-end
-end
-if not a:_isTMFormation()then
-for l,m in pairs(b["bingfu"]or{})do
-local n=tonumber(l)
-local o=tonumber(m["tid"])
-local p=tonumber(m["star"])
-a["bingfu"][n]:initTemp(o,p)
-end
-end
-for q,r in pairs(a["position"])do
-local s=a:getHeroInfo(r)
-a.htidMap_pos[s["htid"]]=true
-a.htidMap_pos[s["record"]["prototype"]]=true
-s.formationPos=q
-end
-if not a:_isTMFormation()then
-for t,u in pairs(b["arrCounsellor"]or{})do
-local v=CounsellorInfo:new()
-v:init(u,tonumber(t))
-a["counsellor"][tonumber(t)]=v
-end
-for w,x in pairs(b["bingshu"]or{})do
-local y=tonumber(w)
-local z=tonumber(x["tid"])
-local A=tonumber(x["star"])
-a["bingShu"][y]:initTemp(z,A)
-end
-for B,C in pairs(b["jobSkill"]or{})do
-local D=tonumber(B)
-local E=tonumber(C["id"])
-local F=tonumber(C["level"])
-a["jobSkill"][D]:initTemp(E,F)
-end
-a.heroUnionEncourageInfo=a.HeroUnionEncourageInfo:new()
-a.heroUnionEncourageInfo:init(b["morePowerOpenCount"],a)
-a:initGodAnimalData()
-a:initTopAnimalData()
-end
-a:initUnionMap()
-a:initLevelLimit()
-end
-function initCounsellor(a,b)
-for c,d in pairs(b)do
-local e=g.itemFactory:creatItem(d)
-e.isNew=false
-e:bindFormationPos(c)
-a["counsellor"][c]=e
-end
-end
-function initGodAnimalData(a)
-a.godAnimalData={}
-if a["godAnimal"]then
-for b,c in pairs(a["godAnimal"])do
-if next(a["godAnimal"][b])then
-a.godAnimalData[b]=g.itemFactory:creatItem(a["godAnimal"][b])
-a.godAnimalData[b]:bindFormation()
-a.godAnimalData[b]:setIndex(b)
-local d={}
-for e,f in pairs(a["godAnimal"][b])do
-if(PropertyKey.map_config[e])then
-d[PropertyKey.map_config[e]]=f
-end
-end
-a.godAnimalData[b].server_attr_map=d
-end
-end
-end
-end
-function initTopAnimalData(a)
-a.topAnimalData={}
-if a["topAnimal"]then
-for b,c in pairs(a["topAnimal"])do
-if next(a["topAnimal"][b])then
-a.topAnimalData[b]=g.itemFactory:creatItem(a["topAnimal"][b])
-a.topAnimalData[b]:bindFormation()
-a.topAnimalData[b]:setIndex(b)
-local d={}
-for e,f in pairs(a["topAnimal"][b])do
-if(PropertyKey.map_config[e])then
-d[PropertyKey.map_config[e]]=f
-end
-end
-a.topAnimalData[b].server_attr_map=d
-end
-end
-end
-end
-_B(_M,"getGodAnimalData",82)
-function getTopAnimalData(a)return a.topAnimalData end
-function initUnionMap(a)
-a.unionMap={}
-local b=nil
-for c,d in pairs(a.position)do
-b=a:getHeroInfo(d)
-if(b)then
-a.unionMap[b["record"]["prototype"]]=true
-end
-end
-for e,f in pairs(a.partner)do
-b=a:getHeroInfo(f)
-if(b)then
-a.unionMap[b["record"]["prototype"]]=true
-end
-end
-for g,h in pairs(a.buddy)do
-b=a:getHeroInfo(h)
-if(b)then
-a.unionMap[b["record"]["prototype"]]=true
-end
-end
-end
-function unionInfoInitState(a)
-for b,c in pairs(a["position"])do
-local d=a:getHeroInfo(c)
-d:unionInfoInitState()
-end
-end
-function addSpirit(a,b,c)
-local d=SpiritInfo:new()
-d:init(b or{},c)
-a.spirit[c]=d
-end
-function addYanWu(a,b,c)
-local d=YanWuInfo:new()
-d:init(b or{},c)
-a.yanWu[c]=d
-end
-function addSoulStone(a,b,c)
-local d=SoulStoneInfo:new()
-d:init(b[c..""]or{},c)
-a.soulStone[c]=d
-end
-function addSoulJade(a,b,c)
-local d=SoulJadeInfo:new()
-d:init(b[c..""]or{},c)
-a.soulJade[c]=d
-end
-function addArming(a,b,c)
-local d=a.ArmInfo:new()
-d:init(b,c)
-a["arming"][c]=d
-if(a.armUnionMap==nil)then
-a.armUnionMap={}
-end
-a.armUnionMap[c]=d:getTidArmMap()
-end
-function addBrochure(a,b,c)
-local d=BrochureInfo:new()
-d:init(b or{},c)
-a.brochure[c]=d
-end
-function addBingFu(a,b)
-local c=BingFuInfo:new()
-c:init(0,b)
-a.bingfu[b]=c
-end
-function addBingShu(a,b)
-local c=BingShuInfo:new()
-c:init(0,b)
-a.bingShu[b]=c
-end
-function addJobSkill(a,b)
-local c=JobSkillInfo:new()
-c:init(0,b)
-a.jobSkill[b]=c
-end
-function getSpiritInfo(a,b)return a.spirit[b]end
-function getYanWuInfo(a,b)return a.yanWu[b]end
-function getSoulStoneInfo(a,b)return a.soulStone[b]end
-function getSoulJadeInfo(a,b)return a.soulJade[b]end
-function getArmInfo(a,b)return a.arming[b]end
-function getBrochureInfo(a,b)return a.brochure[b]end
-_B(_M,"getBingFuInfo",757,"getBingShuInfo",756,"getJobSkillInfo",761)
-function getHeroInfo(a,b)return a.heroInfoMap[b]end
-function getHeroInfoByPos(a,b)local c=a["position"][b]return a:getHeroInfo(c)end
-function getBuddyHeroInfo(a,b)local c=a["buddy"][b]return a:getHeroInfo(c)end
-function getArmReinforceMax(a,b)
-if(ArmConst.isTreasure(b))then
-return a.reinforceMax_treasure
-elseif(ArmConst.isArm(b))then
-return a.reinforceMax_arm
-end
-end
-function getArmProgressMax(a,b)
-if(ArmConst.isAwake(b))then
-return a.progressMax_awake
-elseif(ArmConst.isTreasure(b))then
-return a.progressMax_treasure
-elseif(ArmConst.isArm(b))then
-return a.progressMax_arm
-end
-end
-function initLevelLimit(a)
-local b=g.databaseManager.levelLimitReader:getConfig()
-a.reinforceMax_arm=a:getLevelLimit(b["item_enhance_lv_factor"])
-a.reinforceMax_treasure=a:getLevelLimit(b["treasure_enhance_lv_factor"])
-a.progressMax_arm=a:getLevelLimit(b["item_progress_lv_factor"])
-a.progressMax_treasure=a:getLevelLimit(b["treasure_progress_lv_factor"])
-a.progressMax_awake=a:getLevelLimit(b["jewel_progress_lv_factor"])
-a.reinforceMax_spirit=a:getLevelLimit(b["spirit_enhance_lv_factor"])
-end
-function getLevelLimit(a,b)
-return math.min(math.floor(b[1]/10000*a.userInfo["level"]+b[2]),b[3])
-end
-_B(_M,"setMajorHeroInfo",582,"getMajorHeroInfo",91,"isHtidOnFormation",760,"_isTMFormation",6) end)
-_R("game/struct/heroOther/HeroInfo",function(...) module(...,seeall("game.struct.hero.HeroInfo"),_PS)
-PropertyKey=require("game.battle.unit.PropertyKey")
-userInfo=nil
-function init(a,b)
-a.hid=b["hid"]
-a:_setHtid(b["htid"])
-a.dress_id=b["dress_id"]or 0
-a.title_id=b["title_id"]
-a.level=b["level"]
-a.exp=b["exp"]
-a.evolve_level=b["evolve_level"]
-a.upgrade_level=b["upgrade_level"]or 0
-a.va_use_wash=b["va_use_wash"]or{}
-a.va_last_wash=b["va_last_wash"]or{}
-a.va_wash_count=b["va_wash_count"]or{}
-a.is_lock=b["is_lock"]or 0
-a:initSkill(b["arrSkill"])
-a:setStarLevel(0,1)
-a.attrMap={}
-for c,d in pairs(b["heroAttr"])do
-a.attrMap[PropertyKey.map_config[c]]=d
-end
-a:_initProtagonist()
-a:initUnionInfo()
-a:setStarLevel(b["hero_star_pos"]or 0,b["hero_star_level"]or 1)
-a:setAwakeRankAndLevel(b["awake_rank"]or 0,b["awake_level"]or 0)
-a:setGoldRankAndLevel(b["gold_rank"]or 0,b["gold_level"]or 0)
-a:setDarkGoldRankAndLevel(b["dark_gold_rank"]or 0,b["dark_gold_level"]or 0)
-a:setPillRankAndLevel(b["hero_pill_rank"]or 0,b["hero_pill_level"]or 0)
-a:setPurpleGoldRankAndLevel(b["purple_gold_rank"]or 0,b["purple_gold_level"]or 0)
-a:setColorGoldRankAndLevel(b["color_gold_rank"]or 0,b["color_gold_level"]or 0)
-a:setTrayGoldRankAndLevel(b["nirvana_gold_rank"]or 0,b["nirvana_gold_level"]or 0)
-a:setGildGoldRankAndLevel(b["gild_gold_rank"]or 0,b["gild_gold_level"]or 0)
-if a:_supportsIronGold()then
-a:setIronGoldRankAndLevel(b["iron_gold_rank"]or 0,b["iron_gold_level"]or 0)
-end
-end
-function initSkill(a,b)
-a.skill=toarray(b)
-a.skillLevelMap={}
-for c,d in pairs(a.skill)do
-local e=g.databaseManager.skillReader:getRecord(c)
-a.skillLevelMap[e["type"]]=d
-if(e["type"]==1)then
-a.angry_atk_record=e
-elseif(e["type"]==2)then
-a.com_atk_record=e
-end
-end
-end
-function getAttr(a,b)return a.attrMap[b]end
-function _initProtagonist(a)a.isProtagonist=(a.record["isProtagonist"]==1)end
-function getName(a)
-if(a.isProtagonist)then
-return a.userInfo["uname"]
-elseif(a.is_darkGoldMax)then
-return a.record["name"]
-elseif(a.is_goldMax)then
-return a.record["name"]
-elseif(a.is_awakeChange)then
-return a.record["awake_name"]
-else
-return a.record["name"]
-end
-end
-function getCommonSkill(a)
-local b=a.com_atk_record["id"]
-local c=a.skillLevelMap[2]
-return b,c
-end
-function getAngrySkill(a)
-local b=a.angry_atk_record["id"]
-local c=a.skillLevelMap[1]
-return b,c
-end
-function getSkillLevel(a,b)
-b=tonumber(b)
-local c=a.skill[b]
-return c or 1
-end
-function initUnionInfo(a)
-local b=a:_getUnionInfoClass()
-a.unionInfo=b:new()
-a.unionInfo:init(a.record)
-end
-function getLihuiId(a)
-if(a.isProtagonist and a.userInfo.dress_id)then
-local b=g.databaseManager.fashionReader:getRowById(a.userInfo.dress_id)
-return b["lihui_id"][a.record.sex]
-elseif(a.dress_id>0)then
-local c=g.databaseManager.heroDressReader:getRowById(a.dress_id)
-return c["lh_id"]
-elseif(a.is_darkGoldMax)then
-return a.record["lh_id"]
-elseif(a.is_goldMax)then
-return a.record["lh_id"]
-elseif(a.is_awakeChange)then
-return a.record["awake_lh_id"]
-else
-return a.record["lh_id"]
-end
-end
-function getMotionId(a)
-if(a.isProtagonist and a.userInfo.dress_id)then
-local b=g.databaseManager.fashionReader:getRowById(a.userInfo.dress_id)
-return b["model"][a.record.sex]
-elseif(a.dress_id>0)then
-local c=g.databaseManager.heroDressReader:getRowById(a.dress_id)
-return c["motion_id"]
-elseif(a.is_darkGoldMax)then
-return a.record["motion_id"]
-elseif(a.is_goldMax)then
-return a.record["motion_id"]
-elseif(a.is_awakeChange)then
-return a.record["awake_motion_id"]
-else
-return a.record["motion_id"]
-end
-end
-function getHeadPic(a)
-if(a.isProtagonist and a.userInfo.dress_id)then
-local b=g.databaseManager.fashionReader:getRowById(a.userInfo.dress_id)
-return b["head_pic"][a.record.sex]
-elseif(a.dress_id>0)then
-local c=g.databaseManager.heroDressReader:getRowById(a.dress_id)
-return c["head_pic"]
-elseif(a.is_darkGoldMax)then
-return a.record["head_pic"]
-elseif(a.is_goldMax)then
-return a.record["head_pic"]
-elseif(a.is_awakeChange)then
-return a.record["awake_head_pic"]
-else
-return a.record["head_pic"]
-end
-end
-function getArmInfo(a)
-local b=nil
-if(a.formationPos)then
-local c=a:_getFormationProxy()
-b=c.heroFormationInfo:getArmInfo(a.formationPos)
-end
-return b
-end
-function getDefaultSound(a)
-if(a.isProtagonist and a.userInfo.dress_id)then
-local b=g.databaseManager.fashionReader:getRowById(a.userInfo.dress_id)
-local c=b["default_sound"][a.record.sex]
-if(c)then return c end
-elseif(a.dress_id>0)then
-local d=g.databaseManager.heroDressReader:getRowById(a.dress_id)
-return a:_getRandomId(d["default_sound"])
-end
-return a:_getRandomId(a.record["default_sound"])
-end
-function getPetItem(a)
-local b=nil
-if(a.formationPos)then
-local c=a:_getFormationProxy()
-local d=c.heroFormationInfo:getArmInfo(a.formationPos)
-b=d:getArm(8)
-end
-return b
-end
-function getTitle(a)
-if a.isProtagonist then
-return a.userInfo.title_id
-else
-return a.title_id
-end
-end
-function getAuraInfo(a)
-if a.formationPos then
-local b=a:_getFormationProxy()
-local c={}
-for d,e in ipairs(a.record["aura_id"])do
-local f=g.databaseManager.heroAuraReader:getRowById(e)
-local h=0
-for i,j in ipairs(f["condition_ids"])do
-if b.heroFormationInfo:isHtidOnFormation(j)then
-h=h+1
-end
-if h>=f["condition_num"]then
-table.insert(c,e)
-break
-end
-end
-end
-return c
-end
-return{}
-end
-_B(_M,"_supportsIronGold",8)
-function _getUnionInfoClass(a)return require("game.struct.heroOther.UnionInfo")end
-function _getFormationProxy(a)return require("game.modules.formation.FormationProxy"):ins()end end)
+_R("game/struct/heroOther/HeroFormationInfo",function()return function(...)
+module(...,seeall("lib.Class"),package.seeall)HeroInfo=require("game.struct.heroOther.HeroInfo")ArmInfo=require("game.struct.hero.ArmInfo")
+BingFuInfo=require("game.struct.hero.BingFuInfo")BingShuInfo=require("game.struct.hero.BingShuInfo")
+JobSkillInfo=require("game.struct.hero.JobSkillInfo")SpiritInfo=require("game.struct.hero.SpiritInfo")
+CounsellorInfo=require("game.struct.hero.CounsellorInfo")YanWuInfo=require("game.struct.hero.YanWuInfo")
+SoulStoneInfo=require("game.struct.hero.SoulStoneInfo")SoulJadeInfo=require("game.struct.hero.SoulJadeInfo")
+BrochureInfo=require("game.struct.hero.BrochureInfo")ArmConst=require("game.consts.ArmConst")
+HeroUnionEncourageInfo=require("game.modules.heroUnionOther.HeroUnionEncourageInfo")PropertyKey=require("game.battle.unit.PropertyKey")
+data_original=nil position=nil partner=nil userInfo=nil heroInfoMap=nil unionMap=nil armUnionMap=nil
+function init(self,data)data=data or{}self.data_original=data self.position=toarray(data["position"]or{})
+self.partner=toarray(data["partner"]or{})self.buddy=toarray(data["buddy"]or{})self["godAnimal"]=toarray(data["godanimal"]or{})
+if not self:_isTMFormation()then self["topAnimal"]=toarray(data["topanimal"]or{})end self["morale"]=data["morale"]
+self["job"]=data["job"]or{}self.spiritBookPerAttr=toarray(data["spiritBookPerAttr"]or{})self.userInfo={}
+for uid,udata in pairs(data["userInfo"]or{})do self.userInfo=udata end self.heroInfoMap={}for hid,hdata in pairs(self.data_original["allHeros"]or{})do
+if tostring(hid)~="0"and type(hdata)=="table"then local heroInfo=self.HeroInfo:new()heroInfo:init(hdata)
+self.heroInfoMap[tonumber(hid)]=heroInfo heroInfo["userInfo"]=self.userInfo if(heroInfo.isProtagonist==true)then
+self:setMajorHeroInfo(heroInfo)end end end self.htidMap_pos={}self.arming={}self.spirit={}self.yanWu={}
+self.brochure={}self.bingfu={}self.bingShu={}self.jobSkill={}self.counsellor={}self.soulStone={}self.soulJade={}
+for pos,hid in pairs(self.position)do local hidStr=tostring(hid)if hidStr~="0"then local heroData=self.data_original["allHeros"]and self.data_original["allHeros"][hidStr]
+if type(heroData)=="table"then local arms=heroData["equip"]or{}self:addArming(arms,pos)if not self:_isTMFormation()then
+self:addSpirit(heroData["spirit"],pos)self:addYanWu(heroData["yanWu"],pos)self:addBrochure(heroData["brochure"],pos)
+self:addBingFu(tonumber(pos))self:addBingShu(tonumber(pos))self:addJobSkill(tonumber(pos))self:addSoulStone(self.data_original["soulStone"]or{},pos)
+self:addSoulJade(self.data_original["soulJade"]or{},pos)end end end end if not self:_isTMFormation()then
+for pos,info in pairs(data["bingfu"]or{})do local _pos=tonumber(pos)if _pos and self["bingfu"][_pos]and type(info)=="table"then
+local _tid=tonumber(info["tid"])local progress_level=tonumber(info["star"])self["bingfu"][_pos]:initTemp(_tid,progress_level)
+end end end for pos,hid in pairs(self["position"])do if tostring(hid)~="0"then local heroInfo=self:getHeroInfo(hid)
+if heroInfo then if heroInfo["htid"]~=nil then self.htidMap_pos[heroInfo["htid"]]=true end if heroInfo["record"]and heroInfo["record"]["prototype"]~=nil then
+self.htidMap_pos[heroInfo["record"]["prototype"]]=true end heroInfo.formationPos=pos end end end if not self:_isTMFormation()then
+for index,item in pairs(data["arrCounsellor"]or{})do local counsellorInfo=CounsellorInfo:new()
+counsellorInfo:init(item,tonumber(index))self["counsellor"][tonumber(index)]=counsellorInfo end for pos,info in pairs(data["bingshu"]or{})do
+local _pos=tonumber(pos)if _pos and self["bingShu"][_pos]and type(info)=="table"then local _tid=tonumber(info["tid"])
+local progress_level=tonumber(info["star"])self["bingShu"][_pos]:initTemp(_tid,progress_level)end end for pos,info in pairs(data["jobSkill"]or{})do
+local _pos=tonumber(pos)if _pos and self["jobSkill"][_pos]and type(info)=="table"then local _tid=tonumber(info["id"])
+local progress_level=tonumber(info["level"])self["jobSkill"][_pos]:initTemp(_tid,progress_level)end end
+self.heroUnionEncourageInfo=self.HeroUnionEncourageInfo:new()self.heroUnionEncourageInfo:init(data["morePowerOpenCount"],self)
+self:initGodAnimalData()self:initTopAnimalData()end self:initUnionMap()self:initLevelLimit()end
+function initCounsellor(self,data)for index,item in pairs(data)do local counsellorItem=g.itemFactory:creatItem(item)
+counsellorItem.isNew=false counsellorItem:bindFormationPos(index)self["counsellor"][index]=counsellorItem
+end end function initGodAnimalData(self)self.godAnimalData={}if self["godAnimal"]then for i,_ in pairs(self["godAnimal"])do
+if next(self["godAnimal"][i])then self.godAnimalData[i]=g.itemFactory:creatItem(self["godAnimal"][i])self.godAnimalData[i]:bindFormation()
+self.godAnimalData[i]:setIndex(i)local map={}for k,v in pairs(self["godAnimal"][i])do if(PropertyKey.map_config[k])then
+map[PropertyKey.map_config[k]]=v end end self.godAnimalData[i].server_attr_map=map end end end end
+function initTopAnimalData(self)self.topAnimalData={}if self["topAnimal"]then for i,_ in pairs(self["topAnimal"])do
+if next(self["topAnimal"][i])then self.topAnimalData[i]=g.itemFactory:creatItem(self["topAnimal"][i])self.topAnimalData[i]:bindFormation()
+self.topAnimalData[i]:setIndex(i)local map={}for k,v in pairs(self["topAnimal"][i])do if(PropertyKey.map_config[k])then
+map[PropertyKey.map_config[k]]=v end end self.topAnimalData[i].server_attr_map=map end end end end
+function getGodAnimalData(self)return self.godAnimalData or{}end
+function getTopAnimalData(self)return self.topAnimalData or{}end
+function initUnionMap(self)self.unionMap={}local heroInfo=nil for _,hid in pairs(self.position)do
+heroInfo=self:getHeroInfo(hid)if(heroInfo)then self.unionMap[heroInfo["record"]["prototype"]]=true end
+end for _,hid in pairs(self.partner)do heroInfo=self:getHeroInfo(hid)if(heroInfo)then self.unionMap[heroInfo["record"]["prototype"]]=true
+end end for _,hid in pairs(self.buddy)do heroInfo=self:getHeroInfo(hid)if(heroInfo)then self.unionMap[heroInfo["record"]["prototype"]]=true
+end end end function unionInfoInitState(self)for pos,hid in pairs(self["position"]or{})do if tostring(hid)~="0"then
+local heroInfo=self:getHeroInfo(hid)if heroInfo then heroInfo:unionInfoInitState()end end end end
+function addSpirit(self,spirit,index)local spiritInfo=SpiritInfo:new()spiritInfo:init(spirit or{},index)
+self.spirit[index]=spiritInfo end
+function addYanWu(self,yanWu,index)local yanWuInfo=YanWuInfo:new()yanWuInfo:init(yanWu or{},index)self.yanWu[index]=yanWuInfo
+end function addSoulStone(self,soulStone,index)local soulStoneInfo=SoulStoneInfo:new()soulStoneInfo:init(soulStone[index..""]or{},index)
+self.soulStone[index]=soulStoneInfo end
+function addSoulJade(self,soulJade,index)local soulJadeInfo=SoulJadeInfo:new()soulJadeInfo:init(soulJade[index..""]or{},index)
+self.soulJade[index]=soulJadeInfo end
+function addArming(self,arms,index)local armInfo=self.ArmInfo:new()armInfo:init(arms,index)self["arming"][index]=armInfo
+if(self.armUnionMap==nil)then self.armUnionMap={}end self.armUnionMap[index]=armInfo:getTidArmMap()end
+function addBrochure(self,brochure,index)local brochureInfo=BrochureInfo:new()brochureInfo:init(brochure or{},index)
+self.brochure[index]=brochureInfo end
+function addBingFu(self,index)local bingFuInfo=BingFuInfo:new()bingFuInfo:init(0,index)self.bingfu[index]=bingFuInfo
+end function addBingShu(self,index)local bingShuInfo=BingShuInfo:new()bingShuInfo:init(0,index)self.bingShu[index]=bingShuInfo
+end function addJobSkill(self,index)local jobSkillInfo=JobSkillInfo:new()jobSkillInfo:init(0,index)self.jobSkill[index]=jobSkillInfo
+end function getSpiritInfo(self,pos)return self.spirit[pos]end
+function getYanWuInfo(self,pos)return self.yanWu[pos]end
+function getSoulStoneInfo(self,pos)return self.soulStone[pos]end
+function getSoulJadeInfo(self,pos)return self.soulJade[pos]end
+function getArmInfo(self,pos)return self.arming[pos]end
+function getBrochureInfo(self,pos)return self.brochure[pos]end
+function getBingFuInfo(self,index)return self.bingfu[index]end
+function getBingShuInfo(self,index)return self.bingShu[index]end
+function getJobSkillInfo(self,index)return self.jobSkill[index]end
+function getHeroInfo(self,hid)if not self.heroInfoMap or hid==nil then return nil end return self.heroInfoMap[hid]or(tonumber(hid)and self.heroInfoMap[tonumber(hid)])or nil
+end function getHeroInfoByPos(self,pos)local hid=self["position"][pos]return self:getHeroInfo(hid)end
+function getBuddyHeroInfo(self,pos)local hid=self["buddy"][pos]return self:getHeroInfo(hid)end
+function getArmReinforceMax(self,type)if(ArmConst.isTreasure(type))then return self.reinforceMax_treasure
+elseif(ArmConst.isArm(type))then return self.reinforceMax_arm end end
+function getArmProgressMax(self,type)if(ArmConst.isAwake(type))then return self.progressMax_awake elseif(ArmConst.isTreasure(type))then
+return self.progressMax_treasure elseif(ArmConst.isArm(type))then return self.progressMax_arm end end
+function initLevelLimit(self)local config=g.databaseManager.levelLimitReader:getConfig()self.reinforceMax_arm=self:getLevelLimit(config["item_enhance_lv_factor"])
+self.reinforceMax_treasure=self:getLevelLimit(config["treasure_enhance_lv_factor"])self.progressMax_arm=self:getLevelLimit(config["item_progress_lv_factor"])
+self.progressMax_treasure=self:getLevelLimit(config["treasure_progress_lv_factor"])self.progressMax_awake=self:getLevelLimit(config["jewel_progress_lv_factor"])
+self.reinforceMax_spirit=self:getLevelLimit(config["spirit_enhance_lv_factor"])end
+function getLevelLimit(self,args)local lvl=(self.userInfo and tonumber(self.userInfo["level"]))or 1
+return math.min(math.floor(args[1]/10000*lvl+args[2]),args[3])end
+function setMajorHeroInfo(self,heroInfo)self.majorHeroInfo=heroInfo end
+function getMajorHeroInfo(self)return self.majorHeroInfo end
+function isHtidOnFormation(self,htid)return self.htidMap_pos[htid]end
+function _isTMFormation(self)return false end
+end end,true)
+_R("game/struct/heroOther/HeroInfo",function()return function(...)
+module(...,seeall("game.struct.hero.HeroInfo"),package.seeall)PropertyKey=require("game.battle.unit.PropertyKey")
+userInfo=nil function init(self,data)self.hid=data["hid"]self:_setHtid(data["htid"])self.dress_id=data["dress_id"]or 0
+self.title_id=data["title_id"]self.level=data["level"]self.exp=data["exp"]self.evolve_level=data["evolve_level"]
+self.upgrade_level=data["upgrade_level"]or 0 self.va_use_wash=data["va_use_wash"]or{}self.va_last_wash=data["va_last_wash"]or{}
+self.va_wash_count=data["va_wash_count"]or{}self.is_lock=data["is_lock"]or 0 self:initSkill(data["arrSkill"])
+self:setStarLevel(0,1)self.attrMap={}for k,v in pairs(data["heroAttr"]or{})do local propKey=PropertyKey.map_config[k]or tonumber(k)
+if propKey then self.attrMap[propKey]=v end end self:_initProtagonist()self:initUnionInfo()self:setStarLevel(data["hero_star_pos"]or 0,data["hero_star_level"]or 1)
+self:setAwakeRankAndLevel(data["awake_rank"]or 0,data["awake_level"]or 0)self:setGoldRankAndLevel(data["gold_rank"]or 0,data["gold_level"]or 0)
+self:setDarkGoldRankAndLevel(data["dark_gold_rank"]or 0,data["dark_gold_level"]or 0)self:setPillRankAndLevel(data["hero_pill_rank"]or 0,data["hero_pill_level"]or 0)
+self:setPurpleGoldRankAndLevel(data["purple_gold_rank"]or 0,data["purple_gold_level"]or 0)self:setColorGoldRankAndLevel(data["color_gold_rank"]or 0,data["color_gold_level"]or 0)
+self:setTrayGoldRankAndLevel(data["nirvana_gold_rank"]or 0,data["nirvana_gold_level"]or 0)self:setGildGoldRankAndLevel(data["gild_gold_rank"]or 0,data["gild_gold_level"]or 0)
+if self:_supportsIronGold()then self:setIronGoldRankAndLevel(data["iron_gold_rank"]or 0,data["iron_gold_level"]or 0)
+end end function initSkill(self,skill)self.skill=toarray(skill or{})self.skillLevelMap={}for id,level in pairs(self.skill)do
+local record=g.databaseManager.skillReader:getRecord(id)if record then self.skillLevelMap[record["type"]]=level
+if(record["type"]==1)then self.angry_atk_record=record elseif(record["type"]==2)then self.com_atk_record=record
+end end end end function getAttr(self,key)return self.attrMap[key]end
+function _initProtagonist(self)self.isProtagonist=(self.record["isProtagonist"]==1)end
+function getName(self)if(self.isProtagonist)then return(self.userInfo and self.userInfo["uname"])or(self.record and self.record["name"])or""
+elseif(self.is_darkGoldMax)then return self.record["name"]elseif(self.is_goldMax)then return self.record["name"]
+elseif(self.is_awakeChange)then return self.record["awake_name"]else return self.record["name"]end end
+function getCommonSkill(self)local id=(self.com_atk_record and self.com_atk_record["id"])or(self.record and self.record["com_atk"])
+local level=(self.skillLevelMap and self.skillLevelMap[2])or 1 return id,level end
+function getAngrySkill(self)local id=(self.angry_atk_record and self.angry_atk_record["id"])or(self.record and self.record["angry_atk"])
+local level=(self.skillLevelMap and self.skillLevelMap[1])or 1 return id,level end
+function getSkillLevel(self,id)id=tonumber(id)local level=self.skill and self.skill[id]return level or 1
+end function initUnionInfo(self)local UnionInfo=self:_getUnionInfoClass()self.unionInfo=UnionInfo:new()
+self.unionInfo:init(self.record)end
+function getLihuiId(self)if(self.isProtagonist and self.userInfo and self.userInfo.dress_id)then local record=g.databaseManager.fashionReader:getRowById(self.userInfo.dress_id)
+return record["lihui_id"][self.record.sex]elseif(self.dress_id>0)then local record=g.databaseManager.heroDressReader:getRowById(self.dress_id)
+return record["lh_id"]elseif(self.is_darkGoldMax)then return self.record["lh_id"]elseif(self.is_goldMax)then
+return self.record["lh_id"]elseif(self.is_awakeChange)then return self.record["awake_lh_id"]else return self.record["lh_id"]
+end end function getMotionId(self)if(self.isProtagonist and self.userInfo and self.userInfo.dress_id)then
+local record=g.databaseManager.fashionReader:getRowById(self.userInfo.dress_id)return record["model"][self.record.sex]
+elseif(self.dress_id>0)then local record=g.databaseManager.heroDressReader:getRowById(self.dress_id)
+return record["motion_id"]elseif(self.is_darkGoldMax)then return self.record["motion_id"]elseif(self.is_goldMax)then
+return self.record["motion_id"]elseif(self.is_awakeChange)then return self.record["awake_motion_id"]else
+return self.record["motion_id"]end end
+function getHeadPic(self)if(self.isProtagonist and self.userInfo and self.userInfo.dress_id)then local record=g.databaseManager.fashionReader:getRowById(self.userInfo.dress_id)
+return record["head_pic"][self.record.sex]elseif(self.dress_id>0)then local record=g.databaseManager.heroDressReader:getRowById(self.dress_id)
+return record["head_pic"]elseif(self.is_darkGoldMax)then return self.record["head_pic"]elseif(self.is_goldMax)then
+return self.record["head_pic"]elseif(self.is_awakeChange)then return self.record["awake_head_pic"]else
+return self.record["head_pic"]end end
+function getArmInfo(self)local armInfo=nil if(self.formationPos)then local proxy=self:_getFormationProxy()
+if proxy and proxy.heroFormationInfo then armInfo=proxy.heroFormationInfo:getArmInfo(self.formationPos)
+end end return armInfo end function getDefaultSound(self)if(self.isProtagonist and self.userInfo and self.userInfo.dress_id)then
+local record=g.databaseManager.fashionReader:getRowById(self.userInfo.dress_id)local id=record["default_sound"][self.record.sex]
+if(id)then return id end elseif(self.dress_id>0)then local record=g.databaseManager.heroDressReader:getRowById(self.dress_id)
+return self:_getRandomId(record["default_sound"])end return self:_getRandomId(self.record["default_sound"])
+end function getPetItem(self)local item=nil if(self.formationPos)then local proxy=self:_getFormationProxy()
+local armInfo=proxy and proxy.heroFormationInfo and proxy.heroFormationInfo:getArmInfo(self.formationPos)
+if armInfo then item=armInfo:getArm(8)end end return item end
+function getTitle(self)if self.isProtagonist then return self.userInfo and self.userInfo.title_id else
+return self.title_id end end function getAuraInfo(self)if self.formationPos then local proxy=self:_getFormationProxy()
+if not(proxy and proxy.heroFormationInfo)then return{}end local aura_list={}for _,aura_id in ipairs(self.record["aura_id"])do
+local record_aura=g.databaseManager.heroAuraReader:getRowById(aura_id)local has_num=0 for index,hero_tid in ipairs(record_aura["condition_ids"])do
+if proxy.heroFormationInfo:isHtidOnFormation(hero_tid)then has_num=has_num+1 end if has_num>=record_aura["condition_num"]then
+table.insert(aura_list,aura_id)break end end end return aura_list end return{}end
+function _supportsIronGold(self)return true end
+function _getUnionInfoClass(self)local ok,TMContext=pcall(require,"core.TMContext")if ok and type(TMContext)=="table"and type(TMContext.isActive)=="function"and TMContext.isActive()then
+return require("game.game_TM.struct_TM.heroOther.UnionInfo")end return require("game.struct.heroOther.UnionInfo")
+end function _getFormationProxy(self)local ok,TMContext=pcall(require,"core.TMContext")if ok and type(TMContext)=="table"and type(TMContext.isActive)=="function"and TMContext.isActive()then
+return require("game.game_TM.modules_TM.formation.FormationProxy"):ins()end return require("game.modules.formation.FormationProxy"):ins()
+end
+end end,true)
 _R("game/struct/heroOther/HeroViewInfo",function(...) module(...,seeall("game.struct.heroOther.HeroInfo"),_PS)
 function init(a,b)
 a.hid=b["hid"]
@@ -5496,44 +4262,23 @@ a:setGoldRankAndLevel(b["gold_rank"]or 0,b["gold_level"]or 0)
 a:setDarkGoldRankAndLevel(b["darkGold_rank"]or 0,b["darkGold_level"]or 0)
 a.userInfo={}
 end end)
-_R("game/struct/heroOther/UnionInfo",function(...) module(...,seeall("game.struct.hero.UnionInfo"),_PS)
-function initState(a,b)
-a.formationPos=b
-a.proxy=require("game.modules.formation.FormationProxy"):ins()
-for c,d in ipairs(a.union_hero_list)do
-d["state"]=a:getHeroUnionState(d["record"])
-end
-for e,f in ipairs(a.union_arm_list)do
-f["state"]=a:getArmUnionState(f["record"],a.formationPos)
-end
-end
-function getHeroUnionState(a,b)
-local c=a.proxy.heroFormationInfo.unionMap
-for d,e in ipairs(b["use_ids"])do
-local f=c[e]or false
-if(f==false)then
-return false
-end
-end
-return true
-end
-function getArmUnionState(a,b,c)
-for d,e in ipairs(b["use_ids"])do
-local f=a.proxy.heroFormationInfo.armUnionMap[c][e]
-if(f)then
-if(f["type"]==9)then
-local g=a.proxy.heroFormationInfo:getHeroInfoByPos(c)
-local h=g:getArmUnionIndex(b["id"])
-if(f:isCanActivateUnion(h))then
-return true
-end
-else
-return true
-end
-end
-end
-return false
-end end)
+_R("game/struct/heroOther/UnionInfo",function()return function(...)
+module(...,seeall("game.struct.hero.UnionInfo"),package.seeall)
+function _getFormationProxy(self)local ok,TMContext=pcall(require,"core.TMContext")if ok and type(TMContext)=="table"and type(TMContext.isActive)=="function"and TMContext.isActive()then
+return require("game.game_TM.modules_TM.formation.FormationProxy"):ins()end return require("game.modules.formation.FormationProxy"):ins()
+end function initState(self,pos)self.formationPos=pos self.proxy=self:_getFormationProxy()for index,data in ipairs(self.union_hero_list)do
+data["state"]=self:getHeroUnionState(data["record"])end for index,data in ipairs(self.union_arm_list)do
+data["state"]=self:getArmUnionState(data["record"],self.formationPos)end end
+function getHeroUnionState(self,record_union)local proxy=self:_getFormationProxy()local info=proxy and proxy.heroFormationInfo
+local htidMap=info and info.unionMap if not htidMap or type(record_union)~="table"then return false end
+for index,id in ipairs(record_union["use_ids"]or{})do local b=htidMap[id]or false if(b==false)then return false
+end end return true end function getArmUnionState(self,record_union,formationPos)local proxy=self:_getFormationProxy()
+local info=proxy and proxy.heroFormationInfo local armMap=info and info.armUnionMap and formationPos and info.armUnionMap[formationPos]
+if not armMap or type(record_union)~="table"then return false end for index,id in ipairs(record_union["use_ids"]or{})do
+local arm=armMap[id]if(arm)then if(arm["type"]==9)then local heroInfo=info:getHeroInfoByPos(formationPos)
+if heroInfo then local index=heroInfo:getArmUnionIndex(record_union["id"])if(arm:isCanActivateUnion(index))then
+return true end end else return true end end end return false end
+end end,true)
 _R("game/struct/icon/BaseCareerIcon",function(...) module(...,_SU"BaseUI",_PS)
 icon_map={}
 icon_map[1]="career_1"

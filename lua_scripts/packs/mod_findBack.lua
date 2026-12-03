@@ -327,9 +327,25 @@ g.mainData.findBackData:setShow(false)
 sendNotification(g.menuConst.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.MAIN_TIPS_MENU_ZIYUANZHUIHUI})
 end
 end end)
-_R("game/modules/findBack/FindBackProxy",function(...) module(...,_SC"BaseProxy",_PS)_ins=nil
-_B(_M,"ins",951,"ctor",223,"isShowRedPoint",2)
-function getInfo(a,b)local c=function(c,d)a:onGetInfo(c,d,b)end g.network:sendMsg("recoverReward.getInfo",c)end
-function recover(a,b,c,d)local e=function(c,d)a:onReceiveReward(c,d,b)end g.network:sendMsg("recoverReward.recover",e,{c,d},true)end
-function getAllReword(a,b)local c={}local d={}for e=1,#a.dataInfo do local f=a.dataInfo[e].reward local g=(b==2 and a.dataInfo[e].dbData.percentage or b==1)for h=1,a.dataInfo[e].num do if g then table.insert(d,a.dataInfo[e].id)end for i=1,#f do if b==2 and a.dataInfo[e].dbData.percentage then table.insert(c,{f[i][1],f[i][2],math.ceil(f[i][3]*a.dataInfo[e].dbData.percentage/10000)})elseif b==1 then table.insert(c,f[i])end end end end return c,d end
-if not _patchedDeepAudit3V1_scripts_game_modules_findBack_FindBackProxy_lua then _patchedDeepAudit3V1_scripts_game_modules_findBack_FindBackProxy_lua=true function onGetInfo(a,b,c,d)if type(b)~="table"then a.dataInfo={}a.totalCost={0,0}if d then d(a.dataInfo,c)end return end a.dataInfo=b a.db=g.databaseManager.findBackReader a.totalCost={0,0}for e=1,#a.dataInfo do local f=a.dataInfo[e]local h=a.db:getRowById(f.id)f.dbData=h if h then a.totalCost[1]=a.totalCost[1]+h.recover_gold_cost[1][3]*f.num a.totalCost[2]=h.percentage and(a.totalCost[2]+h.recover_recharge_cost[1][3]*f.num)or a.totalCost[2]end end if d then d(b,c)end end function recoverAll(a,b,c,d)g.network:sendMsg("recoverReward.recoverAll",function(a,c)if a=="err"or a=="fail"or a==false then return end if b then b(a,c)end end,{c,d},true)end function onReceiveReward(a,b,c,d)if b=="err"or b=="fail"or b==false then return end if d then d(b,c)end end end end)
+_R("game/modules/findBack/FindBackProxy",function()return function(...)
+module(...,seeall("core.BaseProxy"),package.seeall)local _type=type _ins=nil
+function ins(self)_ins=_ins or self:new()return _ins end
+function ctor(self)super.ctor(self)end
+function isShowRedPoint(self)end
+function getInfo(self,fn)local callBackFun=function(ret,args)self:onGetInfo(ret,args,fn)end g.network:sendMsg("recoverReward.getInfo",callBackFun)
+end function onGetInfo(self,ret,args,fn)self.dataInfo=(_type(ret)=="table")and ret or{}self.db=g.databaseManager.findBackReader
+self.totalCost={0,0}for i=1,#self.dataInfo do local info=self.dataInfo[i]local dbInfo=(_type(info)=="table"and self.db)and self.db:getRowById(info.id)or nil
+if _type(info)=="table"and dbInfo~=nil then info.dbData=dbInfo local num=tonumber(info.num)or 0 if _type(dbInfo.recover_gold_cost)=="table"and _type(dbInfo.recover_gold_cost[1])=="table"then
+self.totalCost[1]=self.totalCost[1]+(tonumber(dbInfo.recover_gold_cost[1][3])or 0)*num end if dbInfo.percentage and _type(dbInfo.recover_recharge_cost)=="table"and _type(dbInfo.recover_recharge_cost[1])=="table"then
+self.totalCost[2]=self.totalCost[2]+(tonumber(dbInfo.recover_recharge_cost[1][3])or 0)*num end end end if(fn)then
+fn(ret,args)end end function recover(self,fn,type,id)local callBackFun=function(ret,args)self:onReceiveReward(ret,args,fn)end
+g.network:sendMsg("recoverReward.recover",callBackFun,{type,id})end
+function recoverAll(self,fn,type,idArray)g.network:sendMsg("recoverReward.recoverAll",fn,{type,idArray})
+end function getAllReword(self,type)local info={}local idArray={}if _type(self.dataInfo)~="table"then
+return info,idArray end for i=1,#self.dataInfo do local item=self.dataInfo[i]if _type(item)=="table"and item.dbData~=nil then
+local reward=_type(item.reward)=="table"and item.reward or{}local isOK=(type==2 and item.dbData.percentage or type==1)
+for k=1,(tonumber(item.num)or 0)do if(isOK)then table.insert(idArray,item.id)end for j=1,#reward do if(type==2 and item.dbData.percentage)then
+table.insert(info,{reward[j][1],reward[j][2],math.ceil(reward[j][3]*item.dbData.percentage/10000)})elseif(type==1)then
+table.insert(info,reward[j])end end end end end return info,idArray end
+function onReceiveReward(self,ret,args,fn)if(fn)then fn(ret,args)end end
+end end,true)

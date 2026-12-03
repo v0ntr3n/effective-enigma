@@ -259,649 +259,229 @@ return true
 end
 _ins=nil
 _B(_M,"ins",951) end)
-_R("game/modules/main/MainScene",function(...) module(...,_SU"BaseScene",_PS)
-MainMenu=_RM"main.menu.MainMenu"
-MainTown=_RM"main.town.MainTown"
-MainUserInfo=_RM"main.userinfo.MainUserInfo"
-FuncMenu=_RM"main.menu.FuncMenu"
-ActivityMenu=_RM"main.activityMenu.ActivityMenu"
-NewMoreBtn=_RM"main.menu.NewMoreBtn"
-BroadcastViewProxy=_RM"main.broadcast.BroadcastViewProxy"
-MainProxy=_RM"main.MainProxy"
-MainMoneyInfoItem=_RM"main.mainMoneyInfo.MainMoneyInfoItem"
-EnFriendProxy=_RM"friend.EnFriendProxy"
-EnChatProxy=_RM"chat.EnChatProxy"
-EnCampaignProxy=_RM"campaign.EnCampaignProxy"
-EnVipVisitantProxy=_RM"vipVisitant.EnVipVisitantProxy"
-MainCopyDialog=_RM"main.mainDialog.MainCopyDialog"
-MainHeroDialog=_RM"main.mainDialog.MainHeroDialog"
-TipsBtnMenu=_RM"main.menu.TipsBtnMenu"
-OpenFuncTipsBtn=_RM"main.menu.OpenFuncTipsBtn"
-ActivityNotifyTipsBtn=_RM"activityNotify.ActivityNotifyTipsBtn"
-ActSevenDayProxy=_RM"activitySevenDay.ActSevenDayProxy"
-ActSevenDayProxy2=_RM"actSevenDayTwo.ActSevenDayTwoProxy"
-ActSevenDayProxy3=_RM"actThirtyDay.ActThirtyDayProxy"
-EnShopProxy=_RM"shop.EnShopProxy"
-EnLegionProxy=_RM"legion.EnLegionProxy"
-ActivityNotifyProxy=_RM"activityNotify.ActivityNotifyProxy"
-copyProxy=_RM"copy.CopyProxy"
-enDialogProxy=_RM"dialog.EnDialogProxy"
-CaiShenProxy=_RM"caiShen.CaiShenProxy"
-FestivalActivityProxy1=_RM"festivalActivity.FestivalActivityProxy"
-FestivalActivityProxy2=_RM"festivalActivity.FestivalActivityProxy2"
-FestivalActivityProxy3=_RM"festivalActivity.FestivalActivityProxy3"
-FestivalRedBagProxy=_RM"festivalRedBag.FestivalRedBagProxy"
-UIEffectUtil=_RU"UIEffectUtil"
-plus18=_RM"main.18Plus"
-piantouzhengyan="createUser/piantouzhengyan"
-MainTownBarrageProxy=_RM("barrage.MainTownBarrageProxy"):ins()
-ActMoreGoldProxy=_RM"activity.actMoreGold.ActMoreGoldProxy"
-WorldTeamInviteProxy=_RM("worldTeam.WorldTeamInviteProxy"):ins()
-MainHandBookProxy=_RM"mainHandBook.MainHandBookProxy"
-QuickWindow=_RM"quicken.QuickWindow"
-SafetyRadarWindow=_RM"safetyRadar.SafetyRadarWindow"
-kuafuSecondaryPageLayout=_RM"main.activityMenu.SecondaryPageLayout"
-LimitActivitySecondaryPageLayout=_RM"main.activityMenu.LimitActivitySecondaryPageLayout"
-EnterViewProxy=_RM"smallGame.enterView.EnterViewProxy"
-MainTipsMoreItem=_RM"main.menu.MainTipsMoreItem"
-ActHolidayCardProxy=_RM"actHolidayCard.ActHolidayCardProxy"
-menu=nil
-town=nil
-userinfo=nil
-proxy=nil
-_B(_M,"ctor",944,"enterShow",176)
-function run(a)
-a:initLayer()
-a.caiShenProxy=CaiShenProxy:ins()
-a.caiShenProxy:addOVerTimer()
-a.festivalActivityProxy1=FestivalActivityProxy1:ins()
-a.festivalActivityProxy2=FestivalActivityProxy2:ins()
-a.festivalActivityProxy3=FestivalActivityProxy3:ins()
-a.festivalRedBagProxy=FestivalRedBagProxy:ins()
-a.copyProxy=copyProxy:ins()
-a.enDialogProxy=enDialogProxy:ins()
-a.enterViewProxy=EnterViewProxy:ins()
-a.enShopProxy=EnShopProxy:ins()
-a.enLegionProxy=EnLegionProxy:ins()
-a.activityNotifyProxy=ActivityNotifyProxy:ins()
-a.visiTime=0
-a.proxy=MainProxy:ins()
-a.enChatProxy=EnChatProxy:ins()
-a.enCampaignProxy=EnCampaignProxy:ins()
-a.proxy:checkDataAvialable(function(...)
-a.enChatProxy:initData(function()
-a.enCampaignProxy:checkDataAvialable(function()
-a.enCampaignProxy:getState()
-a.enCampaignProxy:addNoter()
-a:addNoter()
-a:addNote()
-a:addBindable()
-a:initRedPTree()
-end)
-end)end)
-regNotification(g.noteConst.MAIN_UI_VISIBLE,a.uiVisible,a)
-a._isShowEnd=true
-a:regGuide()
-end
-function initRedPTree(a)
-pcall(a.checkTeamBattleData,a)
-a:checkSevenDayState()
-pcall(a.checkTaskRedP,a)
-pcall(a.checkPlayerTitleRedP,a)
-pcall(a.checkRoyalCityRedP,a)
-pcall(a.checkAct4YearRp,a)
-pcall(a.checkActBaguaRp,a)
-pcall(a.checkActiveCelebrationRP,a)
-pcall(function()g.mainData.activityJigsawData:setIsReadyRedDot(true)end)
-end
-function checkActiveCelebrationRP(a)
-g.mainData.actActiveCelebrationData:checkActiveCelebrationRP()
-end
-function checkActBaguaRp(a)g.mainData.actBaguaData:checkActBaguaRP()end
-function checkAct4YearRp(a)g.act4YearMainManager:checkAct4YearRp()end
-function checkRoyalCityRedP(a)g.royalCityStateManager:checkRoyalCityRedP()end
-function checkPlayerTitleRedP(a)
-local b=g.mainData.playerTitleData and g.mainData.playerTitleData.redPoints or nil
-local c=b and b.playerTitle or nil
-if c then
-c:refreshState()
-c:getState()
-end
-end
-function checkTeamBattleData(a)g.mainData.teamBattleCSData:initData()end
-function checkSevenDayState(a)
-local b,c=pcall(a.proxy.checkQiRiButttonShow,a.proxy)
-if b and c then
-a.actSevenDayProxy=ActSevenDayProxy:ins()
-a.actSevenDayProxy:checkDataAvialable(function(...)
-if a.actSevenDayProxy then
-pcall(a.actSevenDayProxy.getState,a.actSevenDayProxy)
-end
-ActMoreGoldProxy:ins():checkDataAvialable(function(...)
-a:initBarrage()
-end)
-end)
-else
-ActMoreGoldProxy:ins():checkDataAvialable(function(...)
-a:initBarrage()
-end)
-end
-end
-function checkTaskRedP(a)
-local b=g.mainData.dayTaskData and g.mainData.dayTaskData.taskRedP or nil
-if b then
-b:refreshState()
-b:getState()
-end
-end
-function initBarrage(a)
-pcall(MainTownBarrageProxy.getMainTownBarrageState,MainTownBarrageProxy)
-local b=pcall(MainTownBarrageProxy.enterRoom,MainTownBarrageProxy,function()a:init()end)
-if not b then
-a:init()
-end
-end
-_B(_M,"addBindable",1717,"addNoter",1422)
-function addNote(a)
-regNotification(g.noteConst.NOTE_MAIN_BACKGROUND_REFRESH,a.mainBackgroundRefresh,a)
-regNotification(g.noteConst.NOTE_MAIN_ACTIVITY_NOTIFY_REFRESH,a.activityNotifyRefresh,a)
-regNotification(g.noteConst.GUIDE_ENTER_VIEW_CLOSE,a.firstFight,a)
-end
-_B(_M,"removeNoter",836)
-function removeNote(a)
-removeNotification(g.noteConst.NOTE_MAIN_BACKGROUND_REFRESH,a)
-removeNotification(g.noteConst.NOTE_MAIN_ACTIVITY_NOTIFY_REFRESH,a)
-removeNotification(g.noteConst.GUIDE_ENTER_VIEW_CLOSE,a)
-end
-function mainBackgroundRefresh(a)if a.town then a.town:refreshScene()end end
-function uiVisible(a,b)
-local c=b.data
-if c then
-a.visiTime=a.visiTime-1
-if a.visiTime<=0 then
-a:setUIVisible(true)
-a.visiTime=0
-end
-else
-a.visiTime=a.visiTime+1
-a:setUIVisible(false)
-end
-end
-function setUIVisible(a,b)
-a.visibleStatus=b
-if a.userinfo then a.userinfo:setVisible(b)end
-if a.maneyItem then a.maneyItem:setVisible(b)end
-if a.menu then a.menu:setVisible(b)end
-if a.funcMenu then a.funcMenu:setVisible(b)end
-if a.activityMenu then a.activityMenu:setVisible(b)end
-if a.town then a.town:setVisible(b)end
-if a.tipsMenuBtn then a.tipsMenuBtn:setVisible(b)end
-if a.activityNotifyProxy then a:setNotifyBtnVisible(b)end
-if a.newMoreBtn then a.newMoreBtn:setVisible(b)end
-end
-function setNotifyBtnVisible(a,b)
-if not a.activityNotifyProxy then return end
-local c=a.activityNotifyProxy:getNotifyInfo()
-if c then
-if a.activityNotifyTipsBtn then a.activityNotifyTipsBtn:setVisible(b)end
-if a.openFuncTipsBtn then a.openFuncTipsBtn:setVisible(false)end
-if a.activityNotifyTipsBtn then a.activityNotifyTipsBtn:setInfo(c)end
-else
-if a.activityNotifyTipsBtn then a.activityNotifyTipsBtn:setVisible(false)end
-if a.openFuncTipsBtn then a.openFuncTipsBtn:setVisible(b)end
-end
-end
-function activityNotifyRefresh(a)a:setNotifyBtnVisible(a.visibleStatus)end
-function initLayer(a)
-a.mainLayer=a:createLayer()
-a.topLayer=a:createLayer()
-a:addWidget(a.mainLayer)
-a:addWidget(a.topLayer)
-end
-function init(a)
-a.visibleStatus=true
-g.assetManager:addSpriteFrameByName("UI_main")
-g.mainData.astrolabeData:checkRedPoint()
-a.enFriendProxy=EnFriendProxy:ins()
-a:checkModulesData()
-a:initTown()
-a:initMainHeroDialog()
-a:initUserInfo()
-a:initTipsBtnMenu()
-a:initManeyItem()
-a:initBroadcastView()
-a.plus18=plus18:new()
-a:addWidget(a.plus18)
-a.plus18:setPosition(ccp(120,420))
-g.util:adapterNodePosition(a.plus18,true)
-a.plus18:setVisible(not g.SDKUtil.getAppleReviewState())
-a:initNewMoreBtn()
-a:initOpenFuncTipsBtn()
-a:initActivityNotifyTipsBtn()
-a:initActivityMenu()
-a:initMenu()
-a:initFuncMenu()
-a:initForwardPurchase()
-a:initKuafuSecondaryPage()
-a:initMainTipsMoreItem()
-a:initLimitActivitySecondaryPage()
-a:activityNotifyRefresh()
-a._isInitEnd=true
-a:sceneReady()
-g.guideManager:removeTouchLayer()
-a:isGuideFirstFight()
-a:regGuide()
-g.mainData.worldSoloData:sendGetTopUser()
-if g.mainData.worldMainBattleData:checkCanOpenAds()then
-local b=require(g.panelNameConst.worldSoloAdsPanel):new()
-b:setTouchPriorityForSelf(g.touchPriorityManager:getPriorityByType(g.touchPriorityManager.ADSLAYER))
-g.layerManager.adsLayer:addChild(b)
-end
-if g.mainData.topKingData:getIsShowAds()then
-local c=require(g.panelNameConst.topKingAdsTopPanel):new()
-c:setTouchPriorityForSelf(g.touchPriorityManager:getPriorityByType(g.touchPriorityManager.ADSLAYER))
-end
-g.advertiseManager:autoPopPanel()
-g.avoidAddictionComp:showAddictionAlert()
-g.mainData.legionCrossData:sendGetTopUser()
-g.mainData.legionCrossData:sendGetPromotionInfo()
-local d=function(...)
-g.bindableDataChecker:checkDataAvialable(
-function()end,
-{g.mainData.millionQuizData}
-)
-end
-a.stateTimer=g.timerManager:addTimer(1,nil,d,1,nil,nil,0)
-MainHandBookProxy:ins():initRedP()
-g.heroLegendRedManager:updateRedState()
-a:initTimeScale()
-a:openCleanBattlePopup()
-a:openHolidayCardPopup()
-a:openTimeMachinePopup()
-end
-function openTimeMachinePopup(a)
-if g.festivalManager:isOpen(g.festivalConst.ACTIVITY_TIME_MACHINE)
-and g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_247)
-and not g.mainData.timeMachineData:isTmWorldChampionShowTime()then
-local b=g.localDataManager:getNumber(g.pid.."TimeMachineNotify")or 0
-local c=g.timeManager:getServerTime()
-local d=g.timeUtil:getToday0AmTimeStamp(c)
-if g.timeUtil:getToday0AmTimeStamp(b)~=d then
-g.moduleManager.open(g.panelNameConst.TimeMachineNotifyPanel)
-end
-end
-end
-function initMainTipsMoreItem(a)
-a.mainTipsMoreItem=MainTipsMoreItem:new()
-a:addWidget(a.mainTipsMoreItem)
-g.util:adapterNodePosition(a.mainTipsMoreItem,false)
-end
-function initKuafuSecondaryPage(a)
-a.kuafuSecondaryPageLayout=kuafuSecondaryPageLayout:new()
-a:addWidget(a.kuafuSecondaryPageLayout)
-g.util:adapterNodePosition(a.kuafuSecondaryPageLayout,true)
-end
-function initLimitActivitySecondaryPage(a)
-a.limitActivitySecondaryPageLayout=LimitActivitySecondaryPageLayout:new()
-a:addWidget(a.limitActivitySecondaryPageLayout)
-g.util:adapterNodePosition(a.limitActivitySecondaryPageLayout,true)
-end
-function initOpenFuncTipsBtn(a)
-a.openFuncTipsBtn=OpenFuncTipsBtn:new()
-a:addWidget(a.openFuncTipsBtn)
-a.openFuncTipsBtn:setPosition(ccp(910,165))
-g.util:adapterNodePosition(a.openFuncTipsBtn,false)
-a.openFuncTipsBtn:setVisible(not a.activityNotifyProxy:getNotifyInfo())
-end
-function initActivityNotifyTipsBtn(a)
-a.activityNotifyTipsBtn=ActivityNotifyTipsBtn:new()
-a:addWidget(a.activityNotifyTipsBtn)
-a.activityNotifyTipsBtn:setPosition(ccp(885,130))
-g.util:adapterNodePosition(a.activityNotifyTipsBtn,false)
-local b=a.activityNotifyProxy:getNotifyInfo()
-a.activityNotifyTipsBtn:setVisible(b~=nil)
-if b then
-a.activityNotifyTipsBtn:setInfo(b)
-end
-end
-function initTipsBtnMenu(a)
-a.tipsMenuBtn=TipsBtnMenu:new()
-a:addWidget(a.tipsMenuBtn)
-g.util:adapterNodePosition(a.tipsMenuBtn,false)
-end
-function isGuideFirstFight(a)
-if g.guideManager:_isGuideEnd()then
-g.loadingManager:hideMainLoading()
-return
-end
-if g.isNewPlayer then
-print("==rViewProxy:checkGui====",a.enterViewProxy:checkGuideGate(1),a.enterViewProxy:checkGuideGate(2))
-g.loadingManager:hideDataLoading("showLoginProtect")
-g.loadingManager:hideMainLoading()
-if a.enterViewProxy:checkGuideGate(1)then
-g.moduleManager.open(g.panelNameConst.enterViewMainPanel)
-else
-a:firstFight()
-end
-else
-a:firstFight()
-end
-end
-function palyZhengYanTX(a)
-local b=TouchGroup:create()
-local c=a:createLayer1()
-b:addWidget(c)
-g.layerManager.guideLayer:addChild(b)
-b:setTouchPriority(-99999)
-local d=function()
-a.enDialogProxy:showDialog(10007,function()end)
-g.assetManager:removeRes(piantouzhengyan)
-if b then b:removeFromParentAndCleanup(true)end
-end
-g.assetManager:loadRes(piantouzhengyan)
-local e=45
-if g.isNewPlayer then
-e=-437
-end
-local f=UIEffectUtil:playArmatureOnce("piantouzhengyan",nil,ccp(g.config.fixSize.width/2,g.config.fixSize.height/2),437+e,c,0,d)
-f:setVisible(true)
-if not g.isNewPlayer then
-a:startMotion(c)
-end
-AudioEngine.playEffectByID(1000009)
-end
-function startMotion(a,b)
-local c=a:getIconByName("guide_master")
-local d=a:getIconByName("guide_help")
-local e=a:getIconByName("guide_help")
-local f=a:createLable(lang("translate_354"))
-local h=a:createLable(lang("translate_355"))
-c:setPosition(ccp(g.config.fixSize.width/2,g.config.fixSize.height/2))
-b:addChild(c)
-c:setVisible(false)
-e:setPosition(ccp(g.config.fixSize.width/2,g.config.fixSize.height/2))
-b:addChild(e)
-d:setPosition(ccp(g.config.fixSize.width/2,g.config.fixSize.height/2))
-b:addChild(d)
-d:setRotation(-5)
-e:setRotation(-5)
-f:setPosition(ccp(g.config.fixSize.width/2,g.config.fixSize.height/2))
-b:addChild(f)
-h:setPosition(ccp(g.config.fixSize.width/2,g.config.fixSize.height/2))
-b:addChild(h)
-UIEffectUtil:delayDoCallback(b,45,function()
-c:setVisible(false)
-UIEffectUtil:delayDoCallback(b,50,function()c:setVisible(false)end)
-UIEffectUtil:playScaleToAndFadeInThenScaleTo(c,10,17,0.1,1.2,19,1)
-end)
-UIEffectUtil:playScaleToAndFadeInThenScaleTo(c,10,17,0.1,1.2,19,1)
-local i=45
-UIEffectUtil:playScaleToAndFadeInThenScaleTo(d,76+i,90+i,0.25,1.9,175+i,2)
-UIEffectUtil:playFadeOutAndMoveBy(d,115+i,175+i,0,0)
-UIEffectUtil:playScaleToAndFadeInThenScaleTo(e,76+i,90+i,0.25,2,100+i,2.5)
-UIEffectUtil:playFadeOutAndMoveBy(e,76+i,100+i,0,0)
-UIEffectUtil:delayDoCallback(b,340+i,function()f:setVisible(false)end)
-UIEffectUtil:playFadeIn(f,240+i,242+i)
-UIEffectUtil:delayDoCallback(b,436+i,function()h:setVisible(false)end)
-UIEffectUtil:playFadeIn(h,340+i,341+i)
-end
-function getIconByName(a,b)
-local c=string.format("%sguide/%s.png",g.resPathConst.UiSource,b)
-local d=ImageView:create()
-d:setAnchorPoint(CCPoint(0.5,.5))
-d:loadTexture(c)
-return d
-end
-function createLayer1(a)
-local b=Layout:create()
-b:setSize(g.config.designSize);
-b:setBackGroundColorType(LAYOUT_COLOR_SOLID)
-b:setBackGroundColor(ccc3(0,0,0))
-b:setTouchEnabled(true)
-b:setBackGroundColorOpacity(0)
-g.util:adapterNodePosition(b,false)
-return b
-end
-function createLable(a,b)
-local c=Label:create()
-c:setFontSize(63)
-c:setColor(ccc3(0xff,0xcc,0x66))
-c:setAnchorPoint(CCPoint(0.5,.5))
-c:setTextHorizontalAlignment(2)
-c:setPosition(ccp(0,0))
-c:setText(b)
-return c
-end
-function backScene(a)
-MainTownBarrageProxy:enterRoom()
-super.backScene(a)
-a.town:backScene()
-a:checkNewBtnIsOpen()
-a:checkModulesData()
-a.activityMenu:backScene()
-a.mainHeroDialog:backScene()
-a.userinfo:backUI()
-a.newMoreBtn:backUI()
-a.visiTime=0
-a:regGuide()
-a.tipsMenuBtn:backUI()
-a:activityNotifyRefresh()
-g.mainData.userdata:updateFc()
-end
-function hideScene(a)
-MainTownBarrageProxy:leaveRoom()
-super.hideScene(a)
-a.town:hideScene()
-a.activityMenu:hideScene()
-a.mainHeroDialog:hideScene()
-a.userinfo:hideUI()
-a.newMoreBtn:hideUI()
-end
-function resetVisibleStatus(a,b)super.resetVisibleStatus(a,b)a.town:resetVisibleStatus(b)end
-function upToTop(a)
-super.upToTop(a)
-g.envelopeRainComponent:showEnvelopeRain()
-g.avoidAddictionComp:showAddictionAlert()
-a:checkFireworkNote()
-end
-function showNewMoreBtn(a)a.newMoreBtn:showNewMoreBtn()end
-function checkFireworkNote(a)
-if g.mainData.activityFireworkData:checkIsOpen()then
-if g.mainData.activityFireworkData and g.mainData.activityFireworkData:getFireworkNumToPlay()>0 then
-sendNotification(g.noteConst.NOTE_FIREWORK_PLAY_FIREWORK,{})
-end
-if g.mainData.activityFireworkData and#g.mainData.activityFireworkData:getRecvTab()>0 then
-sendNotification(g.noteConst.NOTE_FIREWORK_DISPLAY_CHICK)
-end
-end
-end
-function checkModulesData(a)
-a.enShopProxy:checkDataAvialable(function()a.enShopProxy:checkRedPoint()end)
-g.actRedPointManager:getState()
-g.actMergeRedPointManager:getState()
-g.mainData.mapManData:checkRedPoint()
-g.mainData.bagData:checkRedPoint()
-g.mainData.babelTowerData:checkRedPoint()
-g.mainData.brochureUpgradeData:checkRedPoint()
-g.mainData.halidomData:checkRedPoint()
-g.mainData.bingFuData:checkRedPoint()
-g.mainData.jointSkillData:checkRedPoint()
-g.actStarRedPointManager:getState()
-a.enCampaignProxy:checkDataAvialable(function()a.enCampaignProxy:getState()end)
-if a.proxy:checkQiRiButttonShow()then
-a.actSevenDayProxy=ActSevenDayProxy:ins()
-a.actSevenDayProxy:checkDataAvialable(function(...)
-if a.actSevenDayProxy then
-a.actSevenDayProxy:getState()
-end
-end)
-end
-if a.proxy:checkQiRiButttonShow2()then
-a.actSevenDayProxy2=ActSevenDayProxy2:ins()
-a.actSevenDayProxy2:checkDataAvialable(function(...)
-if a.actSevenDayProxy2 then
-a.actSevenDayProxy2:getState()
-end
-end)
-end
-if a.proxy:checkQiRiButttonShow3()then
-a.actSevenDayProxy3=ActSevenDayProxy3:ins()
-a.actSevenDayProxy3:checkDataAvialable(function(...)
-if a.actSevenDayProxy3 then
-a.actSevenDayProxy3:getState()
-end
-end)
-end
-a.enLegionProxy:checkDataAvialable(function()
-if g.mainData.legionData:getGuildID()then
-local a=require("game.modules.legionBattle.LegionBattleProxy"):ins()
-a:showFailSignPanel()
-end
-end)
-a.caiShenProxy:isShowRedNode()
-a.festivalActivityProxy1:isShowRedPoint()
-a.festivalActivityProxy2:isShowRedPoint()
-a.festivalActivityProxy3:isShowRedPoint()
-a.festivalRedBagProxy:isShowRedPoint()
-g.mainData.activity3KCelebrationData:regAll()
-end
-function _levelChange(a)
-if a.menu~=nil then
-a.menu:updateGuide()
-end
-a:activityNotifyRefresh()
-end
-_B(_M,"checkNewBtnIsOpen",5284)
-function initBroadcastView(a)
-a.broadcastViewProxy=BroadcastViewProxy:ins()
-a.broadcastViewProxy:enter(g.sceneNameConst.mainScene)
-end
-function initManeyItem(a)
-a.maneyItem=MainMoneyInfoItem:new()
-a.maneyItem:setPosition(ccp(585,595))
-a:addWidget(a.maneyItem)
-g.util:adapterNodePosition(a.maneyItem,true)
-end
-function initMainCopyDialog(a)
-a.mainCopyDialog=MainCopyDialog:new()
-a:addWidget(a.mainCopyDialog)
-a.mainCopyDialog:setPosition(ccp(1015,130))
-g.util:adapterNodePosition(a.mainCopyDialog,false)
-end
-function initMainHeroDialog(a)
-a.mainHeroDialog=MainHeroDialog:new()
-a:addWidget(a.mainHeroDialog)
-end
-_B(_M,"initTown",3158,"initUserInfo",3556,"initMenu",3550,"initFuncMenu",3549,"initActivityMenu",3547)
-function initNewMoreBtn(a)a.newMoreBtn=NewMoreBtn:new()a:addWidget(a.newMoreBtn)end
-_B(_M,"createLayer",1857)
-function dispose(a)
-MainTownBarrageProxy:leaveRoom()
-g.mainData.userdata:unbindSetter("level",a)
-removeNotification(g.noteConst.MAIN_UI_VISIBLE,a)
-a:removeNoter()
-a:removeNote()
-if a.town then a.town:dispose()end
-if a.userinfo then a.userinfo:dispose()end
-if a.menu then a.menu:dispose()end
-if a.newMoreBtn then a.newMoreBtn:dispose()end
-if a.funcMenu then a.funcMenu:dispose()end
-if a.maneyItem then a.maneyItem:dispose()end
-if a.activityMenu then a.activityMenu:dispose()end
-a.enFriendProxy=nil
-a.enChatProxy=nil
-if a.tipsMenuBtn then a.tipsMenuBtn:dispose()end
-if a.mainTipsMoreItem then a.mainTipsMoreItem:dispose()end
-if a.openFuncTipsBtn then a.openFuncTipsBtn:dispose()end
-a.activityNotifyTipsBtn:dispose()
-a.mainHeroDialog:dispose()
-a.kuafuSecondaryPageLayout:dispose()
-a.limitActivitySecondaryPageLayout:dispose()
-a.actSevenDayProxy=nil
-a.actSevenDayProxy2=nil
-a.actSevenDayProxy3=nil
-a.enShopProxy=nil
-a.copyProxy=nil
-a.enDialogProxy=nil
-a.enLegionProxy=nil
-a.caiShenProxy=nil
-a.festivalActivityProxy=nil
-a.menu=nil
-a.newMoreBtn=nil
-a.enterViewProxy=nil
-a.activityNotifyTipsBtn=nil
-a.openFuncTipsBtn=nil
-g.assetManager:removeSpriteFrameByName("UI_main")
-super.dispose(a)
-end
-function regGuide(a)
-if not a._isShowEnd then return end
-if not a._isInitEnd then return end
-if a.funcMenu~=nil and a.menu~=nil and a.activityMenu~=nil and not tolua.isnull(a.funcMenu)and not tolua.isnull(a.menu)and not tolua.isnull(a.activityMenu)then
-a.funcMenu:regGuide()
-a.menu:regGuide()
-a.activityMenu:regGuide()
-end
-end
-function initTimeScale(a)
-local b=g.localDataManager:getNumber(g.pid..g.noteConst.NOTE_TIME_SCALE)or 0
-local c=CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN)
-if c then
-CCDirector:sharedDirector():getScheduler():setTimeScale(b<=0 and 1 or b)
-else
-CCDirector:sharedDirector():getScheduler():setTimeScale(1)
-end
-g.util:performWithDelay(a,function(...)
-if not g.layerManager.touchEffectLayer.quicken then
-g.layerManager.touchEffectLayer:addChild(QuickWindow:createWindow())
-QuickWindow:addBindable()
-QuickWindow:addTouchEvent(g.layerManager.touchEffectLayer)
-QuickWindow:show()
-end
-a:initSafetyRadarWindow()
-end,0)
-end
-function initSafetyRadarWindow(a)
-g.layerManager.touchEffectLayer:addChild(SafetyRadarWindow:createWindow())
-SafetyRadarWindow:addTouchEvent(g.layerManager.touchEffectLayer)
-end
-function initForwardPurchase(a)
-if not g.mainData.actForwardPurchaseData:actForwardPurchaseIsOpen()then
-return
-end
-sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ACTIVITY_FORWARD_PURCHASE,isShow=g.mainData.actForwardPurchaseData:checkActForwardPurchaseRP(),isAct=true})
-local b=g.mainData.configData:getConfig("open_forward_purchase")
-if b and g.timeUtil:checkTimeIsToday(b)then
-return
-end
-g.mainData.configData:setConfig("open_forward_purchase",g.timeManager:getServerTime())
-g.moduleManager.open(g.panelNameConst.actForwardPurchasePanel)
-end
-function openCleanBattlePopup(a)
-if not g.mainData.cleanBattleData:isOpen()then
-return
-end
-if not g.mainData.cleanBattleData:isMatch()then
-return
-end
-g.moduleManager.open(g.panelNameConst.cleanBattlePopupPanel)
-end
-function openHolidayCardPopup(a)
-local b=ActHolidayCardProxy:ins()
-if b:isActivityOpen()then
-return g.moduleManager.open(g.panelNameConst.actHolidayCardPanel)
-end
-end
-function firstFight(a)
-Logger.showTrace("===========这里没有走么isFirstFightthenisFirstFightthenisFirstFightthen")
-if a.copyProxy:isFirstFight(100101)then
-g.loadingManager:hideDataLoading("showLoginProtect")
-g.moduleManager.open(g.panelNameConst.copyPanel)
-a:palyZhengYanTX()
-else
-g.loadingManager:hideMainLoading()
-end
-end end)
+_R("game/modules/main/MainScene",function()return function(...)
+module(...,seeall("ui.BaseScene"),package.seeall)MainMenu=require("game.modules.main.menu.MainMenu")
+MainTown=require("game.modules.main.town.MainTown")MainUserInfo=require("game.modules.main.userinfo.MainUserInfo")
+FuncMenu=require("game.modules.main.menu.FuncMenu")ActivityMenu=require("game.modules.main.activityMenu.ActivityMenu")
+NewMoreBtn=require("game.modules.main.menu.NewMoreBtn")BroadcastViewProxy=require("game.modules.main.broadcast.BroadcastViewProxy")
+MainProxy=require("game.modules.main.MainProxy")MainMoneyInfoItem=require("game.modules.main.mainMoneyInfo.MainMoneyInfoItem")
+EnFriendProxy=require("game.modules.friend.EnFriendProxy")EnChatProxy=require("game.modules.chat.EnChatProxy")
+EnCampaignProxy=require("game.modules.campaign.EnCampaignProxy")EnVipVisitantProxy=require("game.modules.vipVisitant.EnVipVisitantProxy")
+MainCopyDialog=require("game.modules.main.mainDialog.MainCopyDialog")MainHeroDialog=require("game.modules.main.mainDialog.MainHeroDialog")
+TipsBtnMenu=require("game.modules.main.menu.TipsBtnMenu")OpenFuncTipsBtn=require("game.modules.main.menu.OpenFuncTipsBtn")
+ActivityNotifyTipsBtn=require("game.modules.activityNotify.ActivityNotifyTipsBtn")ActSevenDayProxy=require("game.modules.activitySevenDay.ActSevenDayProxy")
+ActSevenDayProxy2=require("game.modules.actSevenDayTwo.ActSevenDayTwoProxy")ActSevenDayProxy3=require("game.modules.actThirtyDay.ActThirtyDayProxy")
+EnShopProxy=require("game.modules.shop.EnShopProxy")EnLegionProxy=require("game.modules.legion.EnLegionProxy")
+ActivityNotifyProxy=require("game.modules.activityNotify.ActivityNotifyProxy")copyProxy=require("game.modules.copy.CopyProxy")
+enDialogProxy=require("game.modules.dialog.EnDialogProxy")CaiShenProxy=require("game.modules.caiShen.CaiShenProxy")
+FestivalActivityProxy1=require("game.modules.festivalActivity.FestivalActivityProxy")
+FestivalActivityProxy2=require("game.modules.festivalActivity.FestivalActivityProxy2")
+FestivalActivityProxy3=require("game.modules.festivalActivity.FestivalActivityProxy3")FestivalRedBagProxy=require("game.modules.festivalRedBag.FestivalRedBagProxy")
+UIEffectUtil=require("ui.UIEffectUtil")plus18=require("game.modules.main.18Plus")piantouzhengyan="createUser/piantouzhengyan"
+MainTownBarrageProxy=require("game.modules.barrage.MainTownBarrageProxy"):ins()ActMoreGoldProxy=require("game.modules.activity.actMoreGold.ActMoreGoldProxy")
+WorldTeamInviteProxy=require("game.modules.worldTeam.WorldTeamInviteProxy"):ins()MainHandBookProxy=require("game.modules.mainHandBook.MainHandBookProxy")
+QuickWindow=require("game.modules.quicken.QuickWindow")SafetyRadarWindow=require("game.modules.safetyRadar.SafetyRadarWindow")
+kuafuSecondaryPageLayout=require("game.modules.main.activityMenu.SecondaryPageLayout")
+LimitActivitySecondaryPageLayout=require("game.modules.main.activityMenu.LimitActivitySecondaryPageLayout")
+EnterViewProxy=require("game.modules.smallGame.enterView.EnterViewProxy")MainTipsMoreItem=require("game.modules.main.menu.MainTipsMoreItem")
+ActHolidayCardProxy=require("game.modules.actHolidayCard.ActHolidayCardProxy")menu=nil town=nil userinfo=nil
+proxy=nil function ctor(self,options)super.ctor(self,options)end
+function enterShow(self)self:run()end
+function run(self)self:initLayer()self.caiShenProxy=CaiShenProxy:ins()self.caiShenProxy:addOVerTimer()
+self.festivalActivityProxy1=FestivalActivityProxy1:ins()self.festivalActivityProxy2=FestivalActivityProxy2:ins()
+self.festivalActivityProxy3=FestivalActivityProxy3:ins()self.festivalRedBagProxy=FestivalRedBagProxy:ins()
+self.copyProxy=copyProxy:ins()self.enDialogProxy=enDialogProxy:ins()self.enterViewProxy=EnterViewProxy:ins()
+self.enShopProxy=EnShopProxy:ins()self.enLegionProxy=EnLegionProxy:ins()self.activityNotifyProxy=ActivityNotifyProxy:ins()
+self.visiTime=0 self.proxy=MainProxy:ins()self.enChatProxy=EnChatProxy:ins()self.enCampaignProxy=EnCampaignProxy:ins()
+self.proxy:checkDataAvialable(function(...)self.enChatProxy:initData(function()self.enCampaignProxy:checkDataAvialable(function()
+self.enCampaignProxy:getState()self.enCampaignProxy:addNoter()self:addNoter()self:addNote()self:addBindable()
+self:initRedPTree()end)end)end)regNotification(g.noteConst.MAIN_UI_VISIBLE,self.uiVisible,self)self._isShowEnd=true
+self:regGuide()end function initRedPTree(self)pcall(self.checkTeamBattleData,self)self:checkSevenDayState()
+pcall(self.checkTaskRedP,self)pcall(self.checkPlayerTitleRedP,self)pcall(self.checkRoyalCityRedP,self)
+pcall(self.checkAct4YearRp,self)pcall(self.checkActBaguaRp,self)pcall(self.checkActiveCelebrationRP,self)
+pcall(function()g.mainData.activityJigsawData:setIsReadyRedDot(true)end)end
+function checkActiveCelebrationRP(self)g.mainData.actActiveCelebrationData:checkActiveCelebrationRP()end
+function checkActBaguaRp(self)g.mainData.actBaguaData:checkActBaguaRP()end
+function checkAct4YearRp(self)g.act4YearMainManager:checkAct4YearRp()end
+function checkRoyalCityRedP(self)g.royalCityStateManager:checkRoyalCityRedP()end
+function checkPlayerTitleRedP(self)local rp=g.mainData.playerTitleData and g.mainData.playerTitleData.redPoints or nil
+local playerTitle=rp and rp.playerTitle or nil if playerTitle then playerTitle:refreshState()playerTitle:getState()
+end end function checkTeamBattleData(self)g.mainData.teamBattleCSData:initData()end
+function checkSevenDayState(self)local okShow,showQiRi=pcall(self.proxy.checkQiRiButttonShow,self.proxy)
+if okShow and showQiRi then self.actSevenDayProxy=ActSevenDayProxy:ins()self.actSevenDayProxy:checkDataAvialable(function(...)
+if self.actSevenDayProxy then pcall(self.actSevenDayProxy.getState,self.actSevenDayProxy)end
+ActMoreGoldProxy:ins():checkDataAvialable(function(...)self:initBarrage()end)end)else ActMoreGoldProxy:ins():checkDataAvialable(function(...)
+self:initBarrage()end)end end
+function checkTaskRedP(self)local trp=g.mainData.dayTaskData and g.mainData.dayTaskData.taskRedP or nil
+if trp then trp:refreshState()trp:getState()end end
+function initBarrage(self)pcall(MainTownBarrageProxy.getMainTownBarrageState,MainTownBarrageProxy)local okEnter=pcall(MainTownBarrageProxy.enterRoom,MainTownBarrageProxy,function()self:init()end)
+if not okEnter then self:init()end end
+function addBindable(self)g.mainData.userdata:bindSetter("level",self._levelChange,self)end
+function addNoter(self)regNotification(g.menuConst.NOTE_MAIN_MENU_OPEN,self.checkNewBtnIsOpen,self)end
+function addNote(self)regNotification(g.noteConst.NOTE_MAIN_BACKGROUND_REFRESH,self.mainBackgroundRefresh,self)
+regNotification(g.noteConst.NOTE_MAIN_ACTIVITY_NOTIFY_REFRESH,self.activityNotifyRefresh,self)
+regNotification(g.noteConst.GUIDE_ENTER_VIEW_CLOSE,self.firstFight,self)end
+function removeNoter(self)removeNotification(g.menuConst.NOTE_MAIN_MENU_OPEN,self)end
+function removeNote(self)removeNotification(g.noteConst.NOTE_MAIN_BACKGROUND_REFRESH,self)
+removeNotification(g.noteConst.NOTE_MAIN_ACTIVITY_NOTIFY_REFRESH,self)removeNotification(g.noteConst.GUIDE_ENTER_VIEW_CLOSE,self)
+end function mainBackgroundRefresh(self)if self.town then self.town:refreshScene()end end
+function uiVisible(self,noter)local visi=noter.data if visi then self.visiTime=self.visiTime-1 if self.visiTime<=0 then
+self:setUIVisible(true)self.visiTime=0 end else self.visiTime=self.visiTime+1 self:setUIVisible(false)end
+end function setUIVisible(self,bool)self.visibleStatus=bool if self.userinfo then self.userinfo:setVisible(bool)end
+if self.maneyItem then self.maneyItem:setVisible(bool)end if self.menu then self.menu:setVisible(bool)end
+if self.funcMenu then self.funcMenu:setVisible(bool)end if self.activityMenu then self.activityMenu:setVisible(bool)end
+if self.town then self.town:setVisible(bool)end if self.tipsMenuBtn then self.tipsMenuBtn:setVisible(bool)end
+if self.activityNotifyProxy then self:setNotifyBtnVisible(bool)end if self.newMoreBtn then self.newMoreBtn:setVisible(bool)end
+end function setNotifyBtnVisible(self,bool)if not self.activityNotifyProxy then return end local info=self.activityNotifyProxy:getNotifyInfo()
+if info then if self.activityNotifyTipsBtn then self.activityNotifyTipsBtn:setVisible(bool)end if self.openFuncTipsBtn then self.openFuncTipsBtn:setVisible(false)end
+if self.activityNotifyTipsBtn then self.activityNotifyTipsBtn:setInfo(info)end else if self.activityNotifyTipsBtn then self.activityNotifyTipsBtn:setVisible(false)end
+if self.openFuncTipsBtn then self.openFuncTipsBtn:setVisible(bool)end end end
+function activityNotifyRefresh(self)self:setNotifyBtnVisible(self.visibleStatus)end
+function initLayer(self)self.mainLayer=self:createLayer()self.topLayer=self:createLayer()self:addWidget(self.mainLayer)
+self:addWidget(self.topLayer)end
+function init(self)self.visibleStatus=true g.assetManager:addSpriteFrameByName("UI_main")g.mainData.astrolabeData:checkRedPoint()
+self.enFriendProxy=EnFriendProxy:ins()self:checkModulesData()self:initTown()self:initMainHeroDialog()self:initUserInfo()
+self:initTipsBtnMenu()self:initManeyItem()self:initBroadcastView()self.plus18=plus18:new()self:addWidget(self.plus18)
+self.plus18:setPosition(ccp(120,420))g.util:adapterNodePosition(self.plus18,true)self.plus18:setVisible(not g.SDKUtil.getAppleReviewState())
+self:initNewMoreBtn()self:initOpenFuncTipsBtn()self:initActivityNotifyTipsBtn()self:initActivityMenu()
+self:initMenu()self:initFuncMenu()self:initForwardPurchase()self:initKuafuSecondaryPage()self:initMainTipsMoreItem()
+self:initLimitActivitySecondaryPage()self:activityNotifyRefresh()self._isInitEnd=true self:sceneReady()g.guideManager:removeTouchLayer()
+self:isGuideFirstFight()self:regGuide()g.mainData.worldSoloData:sendGetTopUser()if g.mainData.worldMainBattleData:checkCanOpenAds()then
+local panel=require(g.panelNameConst.worldSoloAdsPanel):new()panel:setTouchPriorityForSelf(g.touchPriorityManager:getPriorityByType(g.touchPriorityManager.ADSLAYER))
+g.layerManager.adsLayer:addChild(panel)end if g.mainData.topKingData:getIsShowAds()then local panel=require(g.panelNameConst.topKingAdsTopPanel):new()
+panel:setTouchPriorityForSelf(g.touchPriorityManager:getPriorityByType(g.touchPriorityManager.ADSLAYER))
+end g.advertiseManager:autoPopPanel()g.avoidAddictionComp:showAddictionAlert()g.mainData.legionCrossData:sendGetTopUser()
+g.mainData.legionCrossData:sendGetPromotionInfo()local cb=function(...)g.bindableDataChecker:checkDataAvialable(
+function()end,{g.mainData.millionQuizData})end self.stateTimer=g.timerManager:addTimer(1,nil,cb,1,nil,nil,0)
+MainHandBookProxy:ins():initRedP()g.heroLegendRedManager:updateRedState()self:initTimeScale()self:openCleanBattlePopup()
+self:openHolidayCardPopup()self:openTimeMachinePopup()end
+function openTimeMachinePopup(self)if g.festivalManager:isOpen(g.festivalConst.ACTIVITY_TIME_MACHINE)and g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_247)
+and not g.mainData.timeMachineData:isTmWorldChampionShowTime()then local timeStamp=g.localDataManager:getNumber(g.pid.."TimeMachineNotify")or 0
+local nowTime=g.timeManager:getServerTime()local zeroTimeStamp=g.timeUtil:getToday0AmTimeStamp(nowTime)if g.timeUtil:getToday0AmTimeStamp(timeStamp)~=zeroTimeStamp then
+g.moduleManager.open(g.panelNameConst.TimeMachineNotifyPanel)end end end
+function initMainTipsMoreItem(self)self.mainTipsMoreItem=MainTipsMoreItem:new()self:addWidget(self.mainTipsMoreItem)
+g.util:adapterNodePosition(self.mainTipsMoreItem,false)end
+function initKuafuSecondaryPage(self)self.kuafuSecondaryPageLayout=kuafuSecondaryPageLayout:new()self:addWidget(self.kuafuSecondaryPageLayout)
+g.util:adapterNodePosition(self.kuafuSecondaryPageLayout,true)end
+function initLimitActivitySecondaryPage(self)self.limitActivitySecondaryPageLayout=LimitActivitySecondaryPageLayout:new()
+self:addWidget(self.limitActivitySecondaryPageLayout)g.util:adapterNodePosition(self.limitActivitySecondaryPageLayout,true)
+end function initOpenFuncTipsBtn(self)self.openFuncTipsBtn=OpenFuncTipsBtn:new()self:addWidget(self.openFuncTipsBtn)
+self.openFuncTipsBtn:setPosition(ccp(910,165))g.util:adapterNodePosition(self.openFuncTipsBtn,false)self.openFuncTipsBtn:setVisible(not self.activityNotifyProxy:getNotifyInfo())
+end function initActivityNotifyTipsBtn(self)self.activityNotifyTipsBtn=ActivityNotifyTipsBtn:new()self:addWidget(self.activityNotifyTipsBtn)
+self.activityNotifyTipsBtn:setPosition(ccp(885,130))g.util:adapterNodePosition(self.activityNotifyTipsBtn,false)
+local info=self.activityNotifyProxy:getNotifyInfo()self.activityNotifyTipsBtn:setVisible(info~=nil)if info then
+self.activityNotifyTipsBtn:setInfo(info)end end
+function initTipsBtnMenu(self)self.tipsMenuBtn=TipsBtnMenu:new()self:addWidget(self.tipsMenuBtn)g.util:adapterNodePosition(self.tipsMenuBtn,false)
+end function isGuideFirstFight(self)if g.guideManager:_isGuideEnd()then g.loadingManager:hideMainLoading()
+return end if g.isNewPlayer then print("==rViewProxy:checkGui====",self.enterViewProxy:checkGuideGate(1),self.enterViewProxy:checkGuideGate(2))
+g.loadingManager:hideDataLoading("showLoginProtect")g.loadingManager:hideMainLoading()if self.enterViewProxy:checkGuideGate(1)then
+g.moduleManager.open(g.panelNameConst.enterViewMainPanel)else self:firstFight()end else self:firstFight()
+end end function palyZhengYanTX(self)local touchGroup=TouchGroup:create()local layer=self:createLayer1()
+touchGroup:addWidget(layer)g.layerManager.guideLayer:addChild(touchGroup)touchGroup:setTouchPriority(-99999)
+local fn=function()self.enDialogProxy:showDialog(10007,function()end)g.assetManager:removeRes(piantouzhengyan)
+if touchGroup then touchGroup:removeFromParentAndCleanup(true)end end g.assetManager:loadRes(piantouzhengyan)
+local d=45 if g.isNewPlayer then d=-437 end local armature=UIEffectUtil:playArmatureOnce("piantouzhengyan",nil,ccp(g.config.fixSize.width/2,g.config.fixSize.height/2),437+d,layer,0,fn)
+armature:setVisible(true)if not g.isNewPlayer then self:startMotion(layer)end AudioEngine.playEffectByID(1000009)
+end function startMotion(self,layer)local guide_master=self:getIconByName("guide_master")local guide_help=self:getIconByName("guide_help")
+local guide_help2=self:getIconByName("guide_help")local label1=self:createLable(lang("translate_354"))
+local label2=self:createLable(lang("translate_355"))guide_master:setPosition(ccp(g.config.fixSize.width/2,g.config.fixSize.height/2))
+layer:addChild(guide_master)guide_master:setVisible(false)guide_help2:setPosition(ccp(g.config.fixSize.width/2,g.config.fixSize.height/2))
+layer:addChild(guide_help2)guide_help:setPosition(ccp(g.config.fixSize.width/2,g.config.fixSize.height/2))
+layer:addChild(guide_help)guide_help:setRotation(-5)guide_help2:setRotation(-5)label1:setPosition(ccp(g.config.fixSize.width/2,g.config.fixSize.height/2))
+layer:addChild(label1)label2:setPosition(ccp(g.config.fixSize.width/2,g.config.fixSize.height/2))layer:addChild(label2)
+UIEffectUtil:delayDoCallback(layer,45,function()guide_master:setVisible(false)UIEffectUtil:delayDoCallback(layer,50,function()guide_master:setVisible(false)end)
+UIEffectUtil:playScaleToAndFadeInThenScaleTo(guide_master,10,17,0.1,1.2,19,1)end)UIEffectUtil:playScaleToAndFadeInThenScaleTo(guide_master,10,17,0.1,1.2,19,1)
+local d=45 UIEffectUtil:playScaleToAndFadeInThenScaleTo(guide_help,76+d,90+d,0.25,1.9,175+d,2)
+UIEffectUtil:playFadeOutAndMoveBy(guide_help,115+d,175+d,0,0)UIEffectUtil:playScaleToAndFadeInThenScaleTo(guide_help2,76+d,90+d,0.25,2,100+d,2.5)
+UIEffectUtil:playFadeOutAndMoveBy(guide_help2,76+d,100+d,0,0)UIEffectUtil:delayDoCallback(layer,340+d,function()label1:setVisible(false)end)
+UIEffectUtil:playFadeIn(label1,240+d,242+d)UIEffectUtil:delayDoCallback(layer,436+d,function()label2:setVisible(false)end)
+UIEffectUtil:playFadeIn(label2,340+d,341+d)end
+function getIconByName(self,name)local icon_path=string.format("%sguide/%s.png",g.resPathConst.UiSource,name)
+local icon=ImageView:create()icon:setAnchorPoint(CCPoint(0.5,.5))icon:loadTexture(icon_path)return icon
+end function createLayer1(self)local _rootLayout=Layout:create()_rootLayout:setSize(g.config.designSize);
+_rootLayout:setBackGroundColorType(LAYOUT_COLOR_SOLID)_rootLayout:setBackGroundColor(ccc3(0,0,0))
+_rootLayout:setTouchEnabled(true)_rootLayout:setBackGroundColorOpacity(0)g.util:adapterNodePosition(_rootLayout,false)
+return _rootLayout end function createLable(self,str)local label=Label:create()label:setFontSize(63)label:setColor(ccc3(0xff,0xcc,0x66))
+label:setAnchorPoint(CCPoint(0.5,.5))label:setTextHorizontalAlignment(2)label:setPosition(ccp(0,0))label:setText(str)
+return label end function backScene(self)MainTownBarrageProxy:enterRoom()super.backScene(self)self.town:backScene()
+self:checkNewBtnIsOpen()self:checkModulesData()self.activityMenu:backScene()self.mainHeroDialog:backScene()
+self.userinfo:backUI()self.newMoreBtn:backUI()self.visiTime=0 self:regGuide()self.tipsMenuBtn:backUI()
+self:activityNotifyRefresh()g.mainData.userdata:updateFc()end
+function hideScene(self)MainTownBarrageProxy:leaveRoom()super.hideScene(self)self.town:hideScene()self.activityMenu:hideScene()
+self.mainHeroDialog:hideScene()self.userinfo:hideUI()self.newMoreBtn:hideUI()end
+function resetVisibleStatus(self,b)super.resetVisibleStatus(self,b)self.town:resetVisibleStatus(b)end
+function upToTop(self)super.upToTop(self)g.envelopeRainComponent:showEnvelopeRain()g.avoidAddictionComp:showAddictionAlert()
+self:checkFireworkNote()end function showNewMoreBtn(self)self.newMoreBtn:showNewMoreBtn()end
+function checkFireworkNote(self)if g.mainData.activityFireworkData:checkIsOpen()then if g.mainData.activityFireworkData and g.mainData.activityFireworkData:getFireworkNumToPlay()>0 then
+sendNotification(g.noteConst.NOTE_FIREWORK_PLAY_FIREWORK,{})end if g.mainData.activityFireworkData and#g.mainData.activityFireworkData:getRecvTab()>0 then
+sendNotification(g.noteConst.NOTE_FIREWORK_DISPLAY_CHICK)end end end
+function checkModulesData(self)self.enShopProxy:checkDataAvialable(function()self.enShopProxy:checkRedPoint()end)
+g.actRedPointManager:getState()g.actMergeRedPointManager:getState()g.mainData.mapManData:checkRedPoint()g.mainData.bagData:checkRedPoint()
+g.mainData.babelTowerData:checkRedPoint()g.mainData.brochureUpgradeData:checkRedPoint()g.mainData.halidomData:checkRedPoint()
+g.mainData.bingFuData:checkRedPoint()g.mainData.jointSkillData:checkRedPoint()g.actStarRedPointManager:getState()
+self.enCampaignProxy:checkDataAvialable(function()self.enCampaignProxy:getState()end)if self.proxy:checkQiRiButttonShow()then
+self.actSevenDayProxy=ActSevenDayProxy:ins()self.actSevenDayProxy:checkDataAvialable(function(...)if self.actSevenDayProxy then
+self.actSevenDayProxy:getState()end end)end if self.proxy:checkQiRiButttonShow2()then self.actSevenDayProxy2=ActSevenDayProxy2:ins()
+self.actSevenDayProxy2:checkDataAvialable(function(...)if self.actSevenDayProxy2 then self.actSevenDayProxy2:getState()
+end end)end if self.proxy:checkQiRiButttonShow3()then self.actSevenDayProxy3=ActSevenDayProxy3:ins()self.actSevenDayProxy3:checkDataAvialable(function(...)
+if self.actSevenDayProxy3 then self.actSevenDayProxy3:getState()end end)end self.enLegionProxy:checkDataAvialable(function()
+if g.mainData.legionData:getGuildID()then local legion_battle_proxy=require("game.modules.legionBattle.LegionBattleProxy"):ins()
+legion_battle_proxy:showFailSignPanel()end end)self.caiShenProxy:isShowRedNode()self.festivalActivityProxy1:isShowRedPoint()
+self.festivalActivityProxy2:isShowRedPoint()self.festivalActivityProxy3:isShowRedPoint()self.festivalRedBagProxy:isShowRedPoint()
+g.mainData.activity3KCelebrationData:regAll()end
+function _levelChange(self)if self.menu~=nil then self.menu:updateGuide()end self:activityNotifyRefresh()
+end function checkNewBtnIsOpen(self,noter)local switchArray=self.proxy.switchArray if#switchArray<1 then return end
+self.menu:setOpenSwitchData(switchArray)self.funcMenu:setOpenSwitchData(switchArray)self.activityMenu:setOpenSwitchData(switchArray)
+self.proxy.switchArray={}end function initBroadcastView(self)self.broadcastViewProxy=BroadcastViewProxy:ins()
+self.broadcastViewProxy:enter(g.sceneNameConst.mainScene)end
+function initManeyItem(self)self.maneyItem=MainMoneyInfoItem:new()self.maneyItem:setPosition(ccp(585,595))
+self:addWidget(self.maneyItem)g.util:adapterNodePosition(self.maneyItem,true)end
+function initMainCopyDialog(self)self.mainCopyDialog=MainCopyDialog:new()self:addWidget(self.mainCopyDialog)
+self.mainCopyDialog:setPosition(ccp(1015,130))g.util:adapterNodePosition(self.mainCopyDialog,false)end
+function initMainHeroDialog(self)self.mainHeroDialog=MainHeroDialog:new()self:addWidget(self.mainHeroDialog)
+end function initTown(self)self.town=MainTown:new({touchPriority=self:getTouchPriority()})self:addWidget(self.town)
+end function initUserInfo(self)self.userinfo=MainUserInfo:new()self:addWidget(self.userinfo)g.util:adapterNodePosition(self.userinfo,true)
+end function initMenu(self)self.menu=MainMenu:new()self:addWidget(self.menu)g.util:adapterNodePosition(self.menu,false)
+end function initFuncMenu(self)self.funcMenu=FuncMenu:new()self:addWidget(self.funcMenu)g.util:adapterNodePosition(self.funcMenu,true)
+end function initActivityMenu(self)self.activityMenu=ActivityMenu:new()self:addWidget(self.activityMenu)g.util:adapterNodePosition(self.activityMenu,true)
+end function initNewMoreBtn(self)self.newMoreBtn=NewMoreBtn:new()self:addWidget(self.newMoreBtn)end
+function createLayer(self,class)return class and class:new()or Layout:create()end
+function dispose(self)MainTownBarrageProxy:leaveRoom()g.mainData.userdata:unbindSetter("level",self)
+removeNotification(g.noteConst.MAIN_UI_VISIBLE,self)self:removeNoter()self:removeNote()if self.town then self.town:dispose()end
+if self.userinfo then self.userinfo:dispose()end if self.menu then self.menu:dispose()end if self.newMoreBtn then self.newMoreBtn:dispose()end
+if self.funcMenu then self.funcMenu:dispose()end if self.maneyItem then self.maneyItem:dispose()end if self.activityMenu then self.activityMenu:dispose()end
+self.enFriendProxy=nil self.enChatProxy=nil if self.tipsMenuBtn then self.tipsMenuBtn:dispose()end if self.mainTipsMoreItem then self.mainTipsMoreItem:dispose()end
+if self.openFuncTipsBtn then self.openFuncTipsBtn:dispose()end self.activityNotifyTipsBtn:dispose()self.mainHeroDialog:dispose()
+self.kuafuSecondaryPageLayout:dispose()self.limitActivitySecondaryPageLayout:dispose()self.actSevenDayProxy=nil
+self.actSevenDayProxy2=nil self.actSevenDayProxy3=nil self.enShopProxy=nil self.copyProxy=nil self.enDialogProxy=nil
+self.enLegionProxy=nil self.caiShenProxy=nil self.festivalActivityProxy=nil self.menu=nil self.newMoreBtn=nil
+self.enterViewProxy=nil self.activityNotifyTipsBtn=nil self.openFuncTipsBtn=nil g.assetManager:removeSpriteFrameByName("UI_main")
+super.dispose(self)end function regGuide(self)if not self._isShowEnd then return end if not self._isInitEnd then return end
+if self.funcMenu~=nil and self.menu~=nil and self.activityMenu~=nil and not tolua.isnull(self.funcMenu)and not tolua.isnull(self.menu)and not tolua.isnull(self.activityMenu)then
+self.funcMenu:regGuide()self.menu:regGuide()self.activityMenu:regGuide()end end
+function initTimeScale(self)local ud=CCUserDefault:sharedUserDefault()local init_key=tostring(g.pid or"").."_default_speed10_init"
+if not ud:getBoolForKey(init_key)then g.localDataManager:setNumber(g.pid..g.noteConst.NOTE_TIME_SCALE,10)
+ud:setBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN,true)ud:setBoolForKey(init_key,true)ud:flush()end
+local time_scale=g.localDataManager:getNumber(g.pid..g.noteConst.NOTE_TIME_SCALE)or 0 local speed_open=ud:getBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN)
+if speed_open then CCDirector:sharedDirector():getScheduler():setTimeScale(time_scale<=0 and 10 or time_scale)
+else CCDirector:sharedDirector():getScheduler():setTimeScale(1)end g.util:performWithDelay(self,function(...)
+if not g.layerManager.touchEffectLayer.quicken then g.layerManager.touchEffectLayer:addChild(QuickWindow:createWindow())
+QuickWindow:addBindable()QuickWindow:addTouchEvent(g.layerManager.touchEffectLayer)QuickWindow:show()end
+self:initSafetyRadarWindow()end,0)end
+function initSafetyRadarWindow(self)g.layerManager.touchEffectLayer:addChild(SafetyRadarWindow:createWindow())
+SafetyRadarWindow:addTouchEvent(g.layerManager.touchEffectLayer)end
+function initForwardPurchase(self)if not g.mainData.actForwardPurchaseData:actForwardPurchaseIsOpen()then
+return end sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ACTIVITY_FORWARD_PURCHASE,isShow=g.mainData.actForwardPurchaseData:checkActForwardPurchaseRP(),isAct=true})
+local lastOpenTime=g.mainData.configData:getConfig("open_forward_purchase")if lastOpenTime and g.timeUtil:checkTimeIsToday(lastOpenTime)then
+return end g.mainData.configData:setConfig("open_forward_purchase",g.timeManager:getServerTime())g.moduleManager.open(g.panelNameConst.actForwardPurchasePanel)
+end function openCleanBattlePopup(self)if not g.mainData.cleanBattleData:isOpen()then return end if not g.mainData.cleanBattleData:isMatch()then
+return end g.moduleManager.open(g.panelNameConst.cleanBattlePopupPanel)end
+function openHolidayCardPopup(self)local actSevenDayProxy=ActHolidayCardProxy:ins()if actSevenDayProxy:isActivityOpen()then
+return g.moduleManager.open(g.panelNameConst.actHolidayCardPanel)end end
+function firstFight(self)Logger.showTrace("===========这里没有走么isFirstFightthenisFirstFightthenisFirstFightthen")
+if self.copyProxy:isFirstFight(100101)then g.loadingManager:hideDataLoading("showLoginProtect")g.moduleManager.open(g.panelNameConst.copyPanel)
+self:palyZhengYanTX()else g.loadingManager:hideMainLoading()end end
+end end,true)
 _R("game/modules/main/MainTestProxy",function(...) module(...,_SC"BaseProxy",_PS)i=0
 function toString(a)return"MainTestProxy"end
 function test(a)i=i+1;Logger.showTrace("iiiii",i)end
@@ -5538,236 +5118,72 @@ a.btnIcon=c.button_ico..".png"
 end
 end
 end end)
-_R("game/modules/main/menu/NewMoreBtn",function(...) module(...,_SU"BaseUI",_PS)
-ActTimeLimitGiftProxy=_RM"activity.actTimeLimitGift.ActTimeLimitGiftProxy"
-LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"
-_B(_M,"ctor",1013)
-function init(a)
-a:addNoter()
-a:initNewBtns()
-a.curLevel=g.mainData.userdata.level
-end
-function initNewBtns(a)
-a.new_more_panel=g.baseJsonUI:new("UI_main_more")
-a:addChild(a.new_more_panel)
-a.new_more_panel:setVisible(false)
-a.label_time=a.new_more_panel:getUIByName("Label_time")
-g.util.addLabelStroke(a.label_time,ccc3(0,0,0),2)
-if ActTimeLimitGiftProxy:ins():actTimeLimitGiftIsOpen()then
-a:newMoreVisible()
-a:actTimeLimitGiftTimer()
-a:initNewMoreRedPoint()
-end
-a.new_more_panel:addEvent(a:createNewMoreTabEvent())
-a.new_more_panel:addTouchBeginSoundMap(a:createNewMoreTabSound())
-end
-function newMoreVisible(a)
-local b=ActTimeLimitGiftProxy:ins()
-if not b:actTimeLimitGiftIsOpen()then
-a.new_more_panel:setVisible(false)
-return
-end
-local c=b:getInfoForView()
-a.new_more_panel:setVisible(false)
-if#c>0 then
-a.new_more_panel:setVisible(true)
-end
-end
-function actTimeLimitGiftTimer(a)
-local b=ActTimeLimitGiftProxy:ins()
-if not b:actTimeLimitGiftIsOpen()then
-return
-end
-local c=b:getInfoForView()
-a.label_time:setVisible(true)
-if#c<=0 then
-a.label_time:setVisible(false)
-return
-end
-local d=b:getLeftTimeLeast()
-a.label_time:setText(g.timeUtil:getTimeString(d))
-a:removeTime()
-a._timeLblAdapter=LessTimeLabelAdapter:new()
-a._timeLblAdapter:regInfo(a.label_time,a._lessTimerChangeFunc,a,a._lessTimerComplete,a)
-a._timeLblAdapter:setLessTime(d)
-end
-function _lessTimerChangeFunc(a,b)return(g.timeUtil:getTimeString(b))end
-function _lessTimerComplete(a)
-a:removeTime()
-a:newMoreVisible()
-a:actTimeLimitGiftTimer()
-end
-_B(_M,"removeTime",2120)
-function initNewMoreRedPoint(a)
-local b=g.resPathConst.PublicSource.."icon/public_icon_redPoint.png"
-a.new_more_icon=ImageView:create()
-a.new_more_icon:setAnchorPoint(CCPoint(0,0));
-a.new_more_icon:loadTexture(b)
-a.new_more_icon:setPosition(ccp(60,20))
-a.new_more_panel:getUIByName("Button_more"):addChild(a.new_more_icon)
-a:checkNewMoreRedPoint()
-end
-function checkNewMoreRedPoint(a)
-local b=ActTimeLimitGiftProxy:ins()
-if not b:actTimeLimitGiftIsOpen()then
-return
-end
-local c=b:getInfoForView()or{}
-if a.new_more_icon then a.new_more_icon:setVisible(false)end
-if#c<=0 then
-a.new_more_icon:setVisible(false)
-return
-end
-a.new_more_icon:setVisible(b:hasReward())
-end
-function refreshNewMoreUI(a)
-a:newMoreVisible()
-a:actTimeLimitGiftTimer()
-a:checkNewMoreRedPoint()
-end
-function createNewMoreTabEvent(a)
-local b={}
-b["Button_more"]=function()a:onClickNewMoreBtn()end
-return b
-end
-function createNewMoreTabSound(a)
-local b={}
-b["Button_more"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-return b
-end
-function onClickNewMoreBtn(a)
-local b=ActTimeLimitGiftProxy:ins()
-if not b:actTimeLimitGiftIsOpen()then
-g.alertSuspend:showAlert(lang("translate_2384"))
-return
-end
-local c=b:getInfoForView()
-if#c<=0 then
-g.alertSuspend:showAlert(lang("translate_2501"))
-return
-end
-g.moduleManager.open(g.panelNameConst.actTimeLimitGiftPanel)
-end
-function checkData(a)
-local b=ActTimeLimitGiftProxy:ins()
-local c=nil
-local d=b:getInfo()
-local e=g.databaseManager.actTimeLimitGiftPanelReader:getAllIds()
-local f=#e
-for h=1,f do
-local i=e[h]
-local j=b:getDBReaderRowById(i)
-if g.mainData.userdata.level>=j.level then
-local k=false
-for l,m in ipairs(d)do
-if m.cfg_index==i then
-k=true
-break
-end
-end
-local n=nil
-local o=false
-local p=false
-if(not k)and h>1 then
-for q=1,(h-1)do
-local r=e[q]
-local s=b:getDBReaderRowById(r)
-for t=1,j.sum_num do
-if o then
-break
-end
-local u=j["recharge"..t]
-for v=1,s.sum_num do
-local w=s["recharge"..v]
-if u==w then
-o=true
-n=r
-break
-end
-end
-end
-if o then
-local x=false
-for y,z in ipairs(d)do
-if z.cfg_index==n then
-x=true
-break
-end
-end
-if not x then
-c=n
-return c
-else
-for A,B in ipairs(d)do
-if B.cfg_index==n and B.recv_time>0 then
-c=i
-return c
-end
-end
-end
-end
-end
-end
-c=i
-end
-end
-return c
-end
-function showNewMoreBtn(a)
-if a.curLevel==g.mainData.userdata.level then
-return
-end
-a.curLevel=g.mainData.userdata.level
-if g.guideManager:getMainGuideRunningState()then
-return
-end
-local b=ActTimeLimitGiftProxy:ins()
-if not b:actTimeLimitGiftIsOpen()then
-return
-end
-local c=b:getInfo()
-local d=a:checkData()
-if not d then
-return
-end
-for e,f in ipairs(c)do
-if d==f.cfg_index then
-return
-end
-end
-g.util:performWithDelay(a.new_more_panel,function()a:sendMsg(d)end,0.1)
-end
-function sendMsg(a,b)
-local c=ActTimeLimitGiftProxy:ins()
-g.network:sendMsg(g.netConst.CS_ACTIVITY_TIME_LIMIT_GIFT_OPEN_BY_FRONT,function(d,e)
-if d.ret=="ok"then
-local f=c:getDBReaderRowById(b)
-g.moduleManager.open(g.panelNameConst.actTimeLimitGiftPanel,{cfg_index=b,recharge_index=f.sum_num})
-a:newMoreVisible()
-else
-if g.mainData.actTimeLimitGiftData.battle_failed and g.mainData.actTimeLimitGiftData.battle_failed_back_main_first then
-g.mainData.actTimeLimitGiftData.battle_failed_back_main_first=false
-local h=c:getInfoForView()
-if#h>0 then
-g.moduleManager.open(g.panelNameConst.actTimeLimitGiftPanel)
-end
-end
-end
-end,{tonumber(b)})
-end
-function createNewMoreTabEvent(a)
-local b={}
-b["Button_more"]=function()a:onClickNewMoreBtn()end
-return b
-end
-function createNewMoreTabSound(a)
-local b={}
-b["Button_more"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-return b
-end
-function addNoter(a)g.mainData.actTimeLimitGiftData:bindSetter("info",a.refreshNewMoreUI,a)end
-function removeNoter(a)g.mainData.actTimeLimitGiftData:unbindSetter("info",a)end
-_B(_M,"backUI",137,"hideUI",167,"createInstance",239,"dispose",1685) end)
+_R("game/modules/main/menu/NewMoreBtn",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)ActTimeLimitGiftProxy=require("game.modules.activity.actTimeLimitGift.ActTimeLimitGiftProxy")
+LessTimeLabelAdapter=require("ui.LessTimeLabelAdapter")
+function ctor(self)super.ctor(self)self:init()end
+function init(self)self:addNoter()self:initNewBtns()self.curLevel=g.mainData.userdata.level end
+function initNewBtns(self)self.new_more_panel=g.baseJsonUI:new("UI_main_more")self:addChild(self.new_more_panel)
+self.new_more_panel:setVisible(false)self.label_time=self.new_more_panel:getUIByName("Label_time")g.util.addLabelStroke(self.label_time,ccc3(0,0,0),2)
+if ActTimeLimitGiftProxy:ins():actTimeLimitGiftIsOpen()then self:newMoreVisible()self:actTimeLimitGiftTimer()
+self:initNewMoreRedPoint()end self.new_more_panel:addEvent(self:createNewMoreTabEvent())self.new_more_panel:addTouchBeginSoundMap(self:createNewMoreTabSound())
+end function newMoreVisible(self)local actTimeLimitGiftProxy=ActTimeLimitGiftProxy:ins()if not actTimeLimitGiftProxy:actTimeLimitGiftIsOpen()then
+self.new_more_panel:setVisible(false)return end local info=actTimeLimitGiftProxy:getInfoForView()self.new_more_panel:setVisible(false)
+if#info>0 then self.new_more_panel:setVisible(true)end end
+function actTimeLimitGiftTimer(self)local actTimeLimitGiftProxy=ActTimeLimitGiftProxy:ins()if not actTimeLimitGiftProxy:actTimeLimitGiftIsOpen()then
+return end local info=actTimeLimitGiftProxy:getInfoForView()self.label_time:setVisible(true)if#info<=0 then
+self.label_time:setVisible(false)return end local time=actTimeLimitGiftProxy:getLeftTimeLeast()self.label_time:setText(g.timeUtil:getTimeString(time))
+self:removeTime()self._timeLblAdapter=LessTimeLabelAdapter:new()self._timeLblAdapter:regInfo(self.label_time,self._lessTimerChangeFunc,self,self._lessTimerComplete,self)
+self._timeLblAdapter:setLessTime(time)end
+function _lessTimerChangeFunc(self,sec)return(g.timeUtil:getTimeString(sec))end
+function _lessTimerComplete(self)self:removeTime()self:newMoreVisible()self:actTimeLimitGiftTimer()end
+function removeTime(self)if self._timeLblAdapter then self._timeLblAdapter:dispose()self._timeLblAdapter=nil
+end end function initNewMoreRedPoint(self)local iconPath=g.resPathConst.PublicSource.."icon/public_icon_redPoint.png"
+self.new_more_icon=ImageView:create()self.new_more_icon:setAnchorPoint(CCPoint(0,0));self.new_more_icon:loadTexture(iconPath)
+self.new_more_icon:setPosition(ccp(60,20))self.new_more_panel:getUIByName("Button_more"):addChild(self.new_more_icon)
+self:checkNewMoreRedPoint()end
+function checkNewMoreRedPoint(self)local actTimeLimitGiftProxy=ActTimeLimitGiftProxy:ins()if not actTimeLimitGiftProxy:actTimeLimitGiftIsOpen()then
+return end local info=actTimeLimitGiftProxy:getInfoForView()or{}if self.new_more_icon then self.new_more_icon:setVisible(false)end
+if#info<=0 then self.new_more_icon:setVisible(false)return end self.new_more_icon:setVisible(actTimeLimitGiftProxy:hasReward())
+end function refreshNewMoreUI(self)self:newMoreVisible()self:actTimeLimitGiftTimer()self:checkNewMoreRedPoint()
+end function createNewMoreTabEvent(self)local tab={}tab["Button_more"]=function()self:onClickNewMoreBtn()end
+return tab end function createNewMoreTabSound(self)local tab={}tab["Button_more"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+return tab end function onClickNewMoreBtn(self)local actTimeLimitGiftProxy=ActTimeLimitGiftProxy:ins()if not actTimeLimitGiftProxy:actTimeLimitGiftIsOpen()then
+g.alertSuspend:showAlert(lang("translate_2384"))return end local info=actTimeLimitGiftProxy:getInfoForView()
+if#info<=0 then g.alertSuspend:showAlert(lang("translate_2501"))return end g.moduleManager.open(g.panelNameConst.actTimeLimitGiftPanel)
+end function checkData(self)local actTimeLimitGiftProxy=ActTimeLimitGiftProxy:ins()local cfg_index=nil
+local info=actTimeLimitGiftProxy:getInfo()local all_id_tab=g.databaseManager.actTimeLimitGiftPanelReader:getAllIds()
+local count=#all_id_tab for i=1,count do local id=all_id_tab[i]local db_data=actTimeLimitGiftProxy:getDBReaderRowById(id)
+if g.mainData.userdata.level>=db_data.level then local info_has=false for _,info_data in ipairs(info)do
+if info_data.cfg_index==id then info_has=true break end end local duplicate_id=nil local duplicate=false
+local before_duplicate=false if(not info_has)and i>1 then for k=1,(i-1)do local id_info_has=all_id_tab[k]
+local db_data_info_has=actTimeLimitGiftProxy:getDBReaderRowById(id_info_has)for kk=1,db_data.sum_num do
+if duplicate then break end local now_gift_recharge=db_data["recharge"..kk]for kkk=1,db_data_info_has.sum_num do
+local before_gift_recharge=db_data_info_has["recharge"..kkk]if now_gift_recharge==before_gift_recharge then
+duplicate=true duplicate_id=id_info_has break end end end if duplicate then local view_info_has=false for view_info_i,info_info_data in ipairs(info)do
+if info_info_data.cfg_index==duplicate_id then view_info_has=true break end end if not view_info_has then
+cfg_index=duplicate_id return cfg_index else for view_info_i,info_info_data in ipairs(info)do if info_info_data.cfg_index==duplicate_id and info_info_data.recv_time>0 then
+cfg_index=id return cfg_index end end end end end end cfg_index=id end end return cfg_index end
+function showNewMoreBtn(self)if self.curLevel==g.mainData.userdata.level then return end self.curLevel=g.mainData.userdata.level
+if g.guideManager:getMainGuideRunningState()then return end local actTimeLimitGiftProxy=ActTimeLimitGiftProxy:ins()
+if not actTimeLimitGiftProxy:actTimeLimitGiftIsOpen()then return end local info=actTimeLimitGiftProxy:getInfo()
+local cfg_index=self:checkData()if not cfg_index then return end for i,v in ipairs(info)do if cfg_index==v.cfg_index then
+return end end g.util:performWithDelay(self.new_more_panel,function()self:sendMsg(cfg_index)end,0.1)end
+function sendMsg(self,cfg_index)local actTimeLimitGiftProxy=ActTimeLimitGiftProxy:ins()g.network:sendMsg(g.netConst.CS_ACTIVITY_TIME_LIMIT_GIFT_OPEN_BY_FRONT,function(ret,args)
+if ret.ret=="ok"then local db_data=actTimeLimitGiftProxy:getDBReaderRowById(cfg_index)g.moduleManager.open(g.panelNameConst.actTimeLimitGiftPanel,{cfg_index=cfg_index,recharge_index=db_data.sum_num})
+self:newMoreVisible()else if g.mainData.actTimeLimitGiftData.battle_failed and g.mainData.actTimeLimitGiftData.battle_failed_back_main_first then
+g.mainData.actTimeLimitGiftData.battle_failed_back_main_first=false local info=actTimeLimitGiftProxy:getInfoForView()
+if#info>0 then g.moduleManager.open(g.panelNameConst.actTimeLimitGiftPanel)end end end end,{tonumber(cfg_index)})
+end function createNewMoreTabEvent(self)local tab={}tab["Button_more"]=function()self:onClickNewMoreBtn()end
+return tab end function createNewMoreTabSound(self)local tab={}tab["Button_more"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+return tab end function addNoter(self)local data=g.mainData and g.mainData.actTimeLimitGiftData if data then
+data:bindSetter("info",self.refreshNewMoreUI,self)end end
+function removeNoter(self)local data=g.mainData and g.mainData.actTimeLimitGiftData if data then data:unbindSetter("info",self)
+end end function backUI(self)self:addNoter()end
+function hideUI(self)self:removeNoter()end
+function createInstance(options)return Layout:create()end
+function dispose(self)self:removeNoter()self:removeTime()super.dispose(self)end
+end end,true)
 _R("game/modules/main/menu/OpenFuncTipsBtn",function(...) module(...,_SU"BaseUI",_PS)
 MainMenuProxy=_RM"main.menu.MainMenuProxy"
 function ctor(a,b)

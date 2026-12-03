@@ -230,3 +230,30 @@ a.Button_add2:setVisible(false)
 a.Panel_grey_item2:setVisible(false)
 end
 _B(_M,"updateListView",7247,"removeNode",1296,"pushBackItem",2459,"refreshOpenList",6050,"regBagDataChange",1783,"playLvUpEffect",8354,"dispose",5370) end)
+_R("game/game_TM/modules_TM/hunshiAltar/item/HunshiAltarTreasuryItem",function()return function(...)
+module(...,seeall("ui.BaseUI"),package.seeall)HunshiAltarTreasuryCell=require("game.modules.hunshiAltar.cell.HunshiAltarTreasuryCell")
+ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")HunshiAltarProxy=require("game.modules.hunshiAltar.HunshiAltarProxy")
+function ctor(self)super.ctor(self)self.proxy=HunshiAltarProxy:ins()local cbFun=function(ret)self:initLayout()
+self:initData()end self.proxy:getTreasuryInfo(cbFun)self:addNoter()end
+function addNoter(self)regNotification("HunshiAltarTreasuryItem",self.resetListData,self)g.mainData.legionCrossServerData:bindSetter("box_progress",self.resetListData,self)
+end function removeNoter(self)removeNotification("HunshiAltarTreasuryItem",self)g.mainData.legionCrossServerData:unbindSetter("box_progress",self)
+end function setRedResetFun(self,func)self.redFunc=func end
+function initLayout(self)self.panel=g.baseJsonUI:new("UI_hunshi_altar_treasury_content")self:addChild(self.panel)
+self.ListView_task_show=self.panel:getUIByName("ListView_task_show")self.Label_des_1=self.panel:getUIByName("ListView_task_show")
+for i=1,4 do self["Label_des_"..i]=self.panel:getUIByName("Label_des_"..i)self["Image_des"..i]=self.panel:getUIByName("Image_des"..i)
+end self._listViewAdapter=ListViewWithBaseCellAdapter:new()self._listViewAdapter:regUI(self.ListView_task_show,HunshiAltarTreasuryCell,127,5,1,635,0)
+end function initData(self)self.dbConfigData=g.databaseManager.hunshiAltarTreasuryReader:getRowById(1)if self.dbConfigData then
+for i=1,4 do self["Label_des_"..i]:setText(self.dbConfigData["des"..i])self["Image_des"..i]:setVisible(self.dbConfigData["des"..i]~="")
+end else for i=1,4 do self["Label_des_"..i]:setText("")self["Image_des"..i]:setVisible(false)end end self:resetListData()
+end function resetListData(self)local ids=g.databaseManager.hunshiAltarTreasuryReader:getAllIds()local listDatas={}
+for k,v in ipairs(ids)do local row=g.databaseManager.hunshiAltarTreasuryReader:getRowById(v)if row then
+local data={}data["rewardInfo"]=g.mainData.hunshiTreasuryData:getTreasuryInfo().rewardInfo[tostring(v)]
+data["rank"]=tonumber(g.mainData.hunshiTreasuryData:getTreasuryInfo().rank)data["db"]=row listDatas[#listDatas+1]=data
+end end self:sortByPriority(listDatas)self._listViewAdapter:resetData(listDatas)end
+function sortByPriority(self,list)local isGet=function(targetData)if targetData["rewardInfo"]then return#targetData["rewardInfo"]>=targetData.db["people_num"]
+else return false end end table.sort(list,function(target1,target2)local isGet1,isGet2=isGet(target1),isGet(target2)
+if isGet1~=isGet2 then if isGet2 then return true end if isGet1 then return false end end if target1 .db["id"]~=target2 .db["id"]then
+return target1 .db["id"]<target2 .db["id"]end end)end
+function dispose(self)self:removeNoter()self._listViewAdapter:dispose()end
+function createInstance(options)return Layout:create()end
+end end,true)

@@ -303,6 +303,8 @@ fn test_07_vnsg2_get_user_wire_schema_invariants() {
 
     let upd = p.to_vnsg2_user_update();
     assert_eq!(upd.get("copper").and_then(|v| v.as_u64()), Some(5_000_000));
+    assert!(upd.get("fc").is_none(), "user.updateUser must not clobber client-computed userdata.fc");
+    assert!(upd.get("fight_force_max").is_none(), "user.updateUser must not downgrade client fight_force_max");
 
     // 3. `server_open_time` MUST be 14-char string (`string.sub(self.server_open_time, 3, 14)`)
     let sot = obj
@@ -1696,7 +1698,14 @@ fn test_39_formation_position_info_slot_bound_gear_godanimal_dicts_and_other_pos
         Some(wep.item_id)
     );
     assert!(prot_other.get("arrSkill").unwrap().as_object().is_some());
-    assert!(prot_other.get("heroAttr").unwrap().as_object().is_some());
+    let hero_attr = prot_other.get("heroAttr").unwrap().as_object().unwrap();
+    assert!(hero_attr.get("hpBase").and_then(|v| v.as_u64()).is_some());
+    assert!(hero_attr.get("meleeDefBase").and_then(|v| v.as_u64()).is_some());
+    assert!(hero_attr.get("magicDefBase").and_then(|v| v.as_u64()).is_some());
+    assert!(hero_attr.get("generalAtkBase").and_then(|v| v.as_u64()).is_some());
+    for bad_key in ["1", "4", "5", "9"] {
+        assert!(hero_attr.get(bad_key).is_none(), "heroAttr must not use numeric key {bad_key}");
+    }
 }
 
 #[test]
@@ -2513,4 +2522,224 @@ fn test_50_game_data_store_backed_sell_direct_choose_randgift_require_ids_and_co
         .refinery_sell_fragments_or_props(RefinerySellKind::Soul, &[rem_gid as u64], Some(&ds), 122)
         .unwrap();
     assert_eq!(rs.rewards.get(&CurrencyType::HeroSoul), Some(&60));
+}
+
+#[test]
+fn test_transfer_sex_fields_persist_across_storage_json_roundtrip() {
+    let cfg = StarterPackConfig::default();
+    let mut p =
+        PlayerProfile::new_character(70051, "pid_51", "2900161", 1, "SexWal", 1_700_000_000, &cfg)
+            .unwrap();
+    assert_eq!(p.transfer_sex_count, 0);
+    assert_eq!(p.transfer_sex_buy_time, 0);
+
+    p.transfer_sex_count = 1;
+    p.transfer_sex_buy_time = 1_700_000_555;
+    let json = p.to_storage_json();
+    let restored = PlayerProfile::from_storage_json(&json).expect("restore profile");
+    assert_eq!(restored.transfer_sex_count, 1);
+    assert_eq!(restored.transfer_sex_buy_time, 1_700_000_555);
+}
+
+#[test]
+fn test_s162_group_id_derives_server_id_and_migrates_stale_snapshot() {
+    let cfg = StarterPackConfig::default();
+    let p_plain =
+        PlayerProfile::new_character(70052, "pid_52", "2900162", 1, "S162Plain", 1_700_000_000, &cfg)
+            .unwrap();
+    assert_eq!(p_plain.group_id, "2900162");
+    assert_eq!(p_plain.server_id, 2_900_162);
+    assert_eq!(
+        p_plain.to_vnsg2_get_user().get("server_id").and_then(|v| v.as_u64()),
+        Some(2_900_162)
+    );
+
+    let p_prefixed = PlayerProfile::new_character(
+        70053,
+        "pid_53",
+        "game2900162",
+        1,
+        "S162Game",
+        1_700_000_000,
+        &cfg,
+    )
+    .unwrap();
+    assert_eq!(p_prefixed.group_id, "2900162");
+    assert_eq!(p_prefixed.server_id, 2_900_162);
+
+    // Simulate legacy snapshot where group_id="2900162" was saved with stale server_id=2900161
+    let mut legacy_json = p_plain.to_storage_json();
+    if let gserver_player::JsonValue::Object(ref mut m) = legacy_json {
+        m.insert("server_id".into(), gserver_player::JsonValue::from(2_900_161u32));
+    }
+    let migrated = PlayerProfile::from_storage_json(&legacy_json).expect("migrate legacy profile");
+    assert_eq!(migrated.server_id, 2_900_162);
+}
+
+#[test]
+fn test_wal_cross_guild_world_state_roundtrip() {
+    let dir = TempTestDir::new("cg_wal");
+    let cfg = StarterPackConfig::default();
+    {
+        let mut store = PlayerStore::open(&dir.path, cfg.clone()).unwrap();
+        assert!(store.cross_guild_state().is_none());
+        let mut cg_obj = std::collections::BTreeMap::new();
+        cg_obj.insert("schema_version".into(), gserver_player::JsonValue::from(1u32));
+        cg_obj.insert("next_guild_id".into(), gserver_player::JsonValue::from(10_003u64));
+        store
+            .save_cross_guild_state(1_700_000_100, gserver_player::JsonValue::Object(cg_obj))
+            .unwrap();
+        assert!(dir.path.join("cross_guilds.json").exists());
+    }
+
+    // Delete snapshot file to force WAL replay recovery from `operations.wal`
+    std::fs::remove_file(dir.path.join("cross_guilds.json")).unwrap();
+    let reopened = PlayerStore::open(&dir.path, cfg).unwrap();
+    let recovered = reopened.cross_guild_state().expect("replayed from WAL");
+    assert_eq!(
+        recovered.get("next_guild_id").and_then(|v| v.as_u64()),
+        Some(10_003)
+    );
+    assert!(dir.path.join("cross_guilds.json").exists());
+}
+
+#[test]
+fn test_account_salted_credentials_persist_and_never_overwrite() {
+    let dir = TempTestDir::new("acct_creds");
+    let cfg = StarterPackConfig::default();
+    let pid = "ca9b5d75ebabe08b";
+    let qid = "1234567890123456789";
+    {
+        let mut store = PlayerStore::open(&dir.path, cfg.clone()).unwrap();
+        let acc = gserver_player::Account {
+            pid: pid.into(),
+            qid: qid.into(),
+            username: "probe_vic_a".into(),
+            auth_token: "SID_1".into(),
+            characters: std::collections::BTreeMap::new(),
+            created_at: 1_700_000_000,
+            last_login_at: 1_700_000_000,
+            banned_until: 0,
+            ban_reason: None,
+            password_salt: Some("salt_hex_1234".into()),
+            password_hash: Some("pbkdf2_sha256$1000$deadbeef".into()),
+            is_guest: Some(false),
+            device_id: None,
+            reg_plosgn: Some(2),
+            login_count: Some(1),
+        };
+        store.upsert_account_from_mapi(acc, 1_700_000_000).unwrap();
+
+        // Attempting to upsert again with different credentials must NOT overwrite existing password hash!
+        let attacker_acc = gserver_player::Account {
+            pid: pid.into(),
+            qid: qid.into(),
+            username: "probe_vic_a".into(),
+            auth_token: "SID_2".into(),
+            characters: std::collections::BTreeMap::new(),
+            created_at: 1_700_000_010,
+            last_login_at: 1_700_000_010,
+            banned_until: 0,
+            ban_reason: None,
+            password_salt: Some("attacker_salt".into()),
+            password_hash: Some("attacker_hash".into()),
+            is_guest: Some(false),
+            device_id: None,
+            reg_plosgn: Some(2),
+            login_count: Some(2),
+        };
+        let merged = store
+            .upsert_account_from_mapi(attacker_acc, 1_700_000_010)
+            .unwrap();
+        assert_eq!(merged.password_salt.as_deref(), Some("salt_hex_1234"));
+        assert_eq!(
+            merged.password_hash.as_deref(),
+            Some("pbkdf2_sha256$1000$deadbeef")
+        );
+    }
+
+    // Reopen from snapshot + WAL and verify credentials survived
+    let reopened = PlayerStore::open(&dir.path, cfg).unwrap();
+    let acc = reopened.get_account(pid).expect("persisted account");
+    assert_eq!(acc.username, "probe_vic_a");
+    assert_eq!(acc.password_salt.as_deref(), Some("salt_hex_1234"));
+    assert_eq!(
+        acc.password_hash.as_deref(),
+        Some("pbkdf2_sha256$1000$deadbeef")
+    );
+    assert_eq!(acc.is_guest, Some(false));
+}
+
+#[test]
+fn test_rem7_add_top_animal_enforces_item_class_and_normalizes_count() {
+    let mut cfg = StarterPackConfig::default();
+    cfg.starter_items.clear();
+    let mut p =
+        PlayerProfile::new_character(70099, "pid_rem7", "2900161", 1, "TopAnimalQA", 1_700_000_000, &cfg)
+            .unwrap();
+
+    // Non-TopAnimal items (stackable hero fragment 50_105, weapon 101_001, god_animal 601_001)
+    let frag = p.add_item(50_105, 100, 100).unwrap()[0].clone();
+    let arm = p.add_item(101_001, 1, 100).unwrap()[0].clone();
+    let ga = p.add_item(601_001, 1, 100).unwrap()[0].clone();
+
+    for (label, bad_id, bad_tid) in [
+        ("hero_fragment", frag.item_id, 50_105u32),
+        ("arm", arm.item_id, 101_001u32),
+        ("god_animal", ga.item_id, 601_001u32),
+    ] {
+        let err = p.add_top_animal(1, bad_id).unwrap_err();
+        assert!(
+            matches!(
+                err,
+                PlayerError::EquipTypeMismatch {
+                    slot_type: 1,
+                    item_template_id
+                } if item_template_id == bad_tid
+            ),
+            "expected EquipTypeMismatch for {label}, got {err:?}"
+        );
+    }
+    assert_eq!(p.inventory.count_by_template(50_105), 100);
+    assert_eq!(p.inventory.count_by_template(101_001), 1);
+    assert_eq!(p.inventory.count_by_template(601_001), 1);
+    assert_eq!(p.formation.topanimal.get(&1), None);
+
+    // Invalid slot bounds
+    let ta1 = p.add_item(5_400_001, 1, 110).unwrap()[0].clone();
+    assert!(matches!(
+        p.add_top_animal(0, ta1.item_id).unwrap_err(),
+        PlayerError::InvalidFormationSlot(_)
+    ));
+    assert!(matches!(
+        p.add_top_animal(7, ta1.item_id).unwrap_err(),
+        PlayerError::InvalidFormationSlot(_)
+    ));
+
+    // Even if a bag entry had item_num > 1, equipped copy MUST be normalized to item_num = 1, gid = 0
+    let mut stacked_ta = gserver_player::BagItem::new(0, 99_999_001, 5_400_002, 3, 120).unwrap();
+    stacked_ta.item_num = 3;
+    let inserted_ta = p.inventory.insert_instance(stacked_ta).unwrap();
+    p.add_top_animal(1, inserted_ta.item_id).unwrap();
+    let eq = p
+        .formation
+        .topanimal
+        .get(&1)
+        .and_then(|o| o.as_ref())
+        .expect("equipped topanimal");
+    assert_eq!(eq.item_num, 1);
+    assert_eq!(eq.gid, 0);
+    assert_eq!(p.inventory.count_by_template(5_400_002), 2);
+
+    // Swap with ta1 and then unequip: total counts preserved exactly
+    let (prev_id, _) = p.add_top_animal(1, ta1.item_id).unwrap();
+    assert_eq!(prev_id, Some(99_999_001));
+    assert_eq!(p.inventory.count_by_template(5_400_002), 3);
+    assert_eq!(p.inventory.count_by_template(5_400_001), 0);
+
+    let (removed, _) = p.remove_top_animal(1).unwrap();
+    assert_eq!(removed.item_id, ta1.item_id);
+    assert_eq!(removed.item_num, 1);
+    assert_eq!(p.formation.topanimal.get(&1), Some(&None));
+    assert_eq!(p.inventory.count_by_template(5_400_001), 1);
 }

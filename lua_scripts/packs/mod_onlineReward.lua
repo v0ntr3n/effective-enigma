@@ -32,20 +32,42 @@ a:_refreshTimeChange(b.data["num"])
 end
 end
 function getName(a)return g.panelNameConst.onlineFestivalPanel end end)
-_R("game/modules/onlineReward/OnlineFestivalProxy",function()return function(...) module(...,_SM"onlineReward.OnlineRewardProxy",_PS)_ins=nil
-_B(_M,"ins",951)
+_R("game/modules/onlineReward/OnlineFestivalProxy",function()return function(...)
+module(...,seeall("game.modules.onlineReward.OnlineRewardProxy"),package.seeall)_ins=nil
+function ins(self)_ins=_ins or self:new()return _ins end
 function toString()return"OnlineFestivalProxy"end
-_B(_M,"ctor",223)
-function setDbData(a)if g.festivalManager:isOpen(g.festivalConst.FESTIVAL_ONLINE)==false then return end a.db=g.festivalManager:getDb(g.festivalConst.FESTIVAL_ONLINE)a.onlineFestivalData=g.mainData.activityData:getOnlineFestivalData()if not a.db or next(a.db)==nil then return end if not a.onlineFestivalData or next(a.onlineFestivalData)==nil then return end local b=a:getTimeLessSec()sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_2,isShow=(b and b<=0),isAct=true})end
-function getInfoOnlineFestival(a,b)local c=a:getTimeLessSec()if c and c>0 then a:startTimer(c)end if b then b(a.onlineFestivalData,c)end end
-function onGetInfoOnlineFestival(a,b,c,d)a.onlineFestivalData=b end
-function receiveOnlineFestival(a,b,c)local d=function(d,e)a:onReceiveOnlineFestival(d,e,b,c)end g.network:sendMsg(g.netConst.CS_ONLINE_FESTIVAL_REVEIVE,d,{b},true)end
-function onReceiveOnlineFestival(a,b,c,d,e)a.onlineFestivalData.online_time=0 a.onlineFestivalData.received[d]=d local f=a:getTimeLessSec()local h=true if f then a:startTimer(f)h=false else sendNotification(g.menuConst.NOTE_MAIN_ACTIVITY_BUTTON_RESET)end sendNotification(g.noteConst.ONLINEREWARD_STATE_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_2,state=false})sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_2,isShow=false,isAct=true})if e then e(h)end end
-function getTimeLessSec(a)if not a.db or next(a.db)==nil then return nil end if not a.onlineFestivalData or next(a.onlineFestivalData)==nil then return nil end local b=a.db:getAllIds()for c,d in ipairs(b)do if a.onlineFestivalData.received[c]~=d then local e=a.db:getRowById(d)return e.online_seconds-a.onlineFestivalData.online_time end end return nil end
-function getNextRewardId(a)local b=0 local c=a.db:getAllIds()for d,e in ipairs(c)do if a.onlineFestivalData.received[d]~=e then return e end b=e end return b end
-function _onTimer(a)a.onlineFestivalData.online_time=a.onlineFestivalData.online_time+1 super._onTimer(a)sendNotification(g.noteConst.ONLINEREWARD_TIME_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_2,num=a.lessSec})end
-function _onTimerComplete(a)a:clearTimer()sendNotification(g.noteConst.ONLINEREWARD_STATE_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_2,state=true})sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_2,isShow=true,isAct=true})end
-if not _patchedDeepAudit3V1_scripts_game_modules_onlineReward_OnlineFestivalProxy_lua then _patchedDeepAudit3V1_scripts_game_modules_onlineReward_OnlineFestivalProxy_lua=true pcall(function()local a,b=pcall(require,"game.modules.onlineReward.OnlineRewardProxy")if a and type(b)=="table"and not b._patchedAudit3Reconnect then b._patchedAudit3Reconnect=true function b.networkReconnect(a)if a.lessSec and a.lessSec>0 then a:startTimer(a.lessSec)end end end end)local b=onReceiveOnlineFestival function onReceiveOnlineFestival(a,c,d,e,f)if c=="err"or c=="fail"or c==false then return end return b(a,c,d,e,f)end end end end,true)
+function ctor(self)super.ctor(self)end
+function setDbData(self)if g.festivalManager:isOpen(g.festivalConst.FESTIVAL_ONLINE)==false then return
+end self.db=g.festivalManager:getDb(g.festivalConst.FESTIVAL_ONLINE)self.onlineFestivalData=g.mainData.activityData:getOnlineFestivalData()
+if not self.db or next(self.db)==nil then return end if type(self.onlineFestivalData)~="table"or next(self.onlineFestivalData)==nil then
+return end self.onlineFestivalData["online_time"]=tonumber(self.onlineFestivalData["online_time"])or 0
+self.onlineFestivalData["received"]=self:normalizeReceivedMap(self.onlineFestivalData["received"])local timer=self:getTimeLessSec()
+sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_2,isShow=(timer and timer<=0),isAct=true})
+end function getInfoOnlineFestival(self,cbfun)local timer=self:getTimeLessSec()if timer and timer>0 then
+self:startTimer(timer)end if cbfun then cbfun(self.onlineFestivalData,timer)end end
+function onGetInfoOnlineFestival(self,ret,args,cbfun)self.onlineFestivalData=type(ret)=="table"and ret or{}
+self.onlineFestivalData["online_time"]=tonumber(self.onlineFestivalData["online_time"])or 0 self.onlineFestivalData["received"]=self:normalizeReceivedMap(self.onlineFestivalData["received"])
+local timer=self:getTimeLessSec()if timer and timer>0 then self:startTimer(timer)end if cbfun then cbfun(self.onlineFestivalData,timer)end
+end function receiveOnlineFestival(self,id,cbfun)local callBackFun=function(ret,args)self:onReceiveOnlineFestival(ret,args,id,cbfun)end
+g.network:sendMsg(g.netConst.CS_ONLINE_FESTIVAL_REVEIVE,callBackFun,{id})end
+function onReceiveOnlineFestival(self,ret,args,id,cbfun)self.onlineFestivalData=type(self.onlineFestivalData)=="table"and self.onlineFestivalData or{}
+self.onlineFestivalData["online_time"]=0 self:markIdReceived(self.onlineFestivalData,id)local timer=self:getTimeLessSec()
+local isOver=true if timer then self:startTimer(timer)isOver=false else sendNotification(g.menuConst.NOTE_MAIN_ACTIVITY_BUTTON_RESET)
+end sendNotification(g.noteConst.ONLINEREWARD_STATE_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_2,state=false})
+sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_2,isShow=false,isAct=true})
+if cbfun then cbfun(isOver)end end
+function getTimeLessSec(self)if not self.db or next(self.db)==nil then return nil end if type(self.onlineFestivalData)~="table"or next(self.onlineFestivalData)==nil then
+return nil end local ids=self.db:getAllIds()for _,id in ipairs(ids)do if not self:isIdReceived(self.onlineFestivalData["received"],id)then
+local data=self.db:getRowById(id)return data["online_seconds"]-(tonumber(self.onlineFestivalData["online_time"])or 0)
+end end return nil end function getNextRewardId(self)local index=0 local ids=self.db:getAllIds()local received=self.onlineFestivalData and self.onlineFestivalData["received"]
+for _,id in ipairs(ids)do if not self:isIdReceived(received,id)then return id end index=id end return index
+end function _onTimer(self)if type(self.onlineFestivalData)~="table"then self.onlineFestivalData={}end
+self.onlineFestivalData.online_time=(tonumber(self.onlineFestivalData.online_time)or 0)+1 super._onTimer(self)
+sendNotification(g.noteConst.ONLINEREWARD_TIME_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_2,num=self.lessSec})
+end function _onTimerComplete(self)self:clearTimer()sendNotification(g.noteConst.ONLINEREWARD_STATE_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_2,state=true})
+sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_2,isShow=true,isAct=true})
+end
+end end,true)
 _R("game/modules/onlineReward/OnlineFestivalResetPanel",function(...) module(...,_SM"onlineReward.OnlineRewardPanel",_PS)
 OnlineFestivalResetProxy=_RM"onlineReward.OnlineFestivalResetProxy"
 function ctor(a,b)
@@ -79,21 +101,48 @@ a:_refreshTimeChange(b.data["num"])
 end
 end
 function getName(a)return g.panelNameConst.onlineFestivalResetPanel end end)
-_R("game/modules/onlineReward/OnlineFestivalResetProxy",function()return function(...) module(...,_SM"onlineReward.OnlineRewardProxy",_PS)_ins=nil
-_B(_M,"ins",951)
+_R("game/modules/onlineReward/OnlineFestivalResetProxy",function()return function(...)
+module(...,seeall("game.modules.onlineReward.OnlineRewardProxy"),package.seeall)_ins=nil
+function ins(self)_ins=_ins or self:new()return _ins end
 function toString()return"OnlineFestivalResetProxy"end
-function ctor(a)super.ctor(a)regNotification(g.noteConst.FIXED_TIME_REACH,a._fixedTimeRefreshData,a)end
-function _fixedTimeRefreshData(a)if g.festivalManager:isOpen(g.festivalConst.FESTIVAL_ONLINE_RESET)==false then return end a.db=g.festivalManager:getDb(g.festivalConst.FESTIVAL_ONLINE_RESET)a.onlineFestivalResetData=g.mainData.activityData:getOnLineFestivalResetData()if not a.db or next(a.db)==nil then return end if not a.onlineFestivalResetData or next(a.onlineFestivalResetData)==nil then return end a.onlineFestivalResetData={}a.onlineFestivalResetData.online_time=0 a.onlineFestivalResetData.received={}local b=a:getTimeLessSec()if b and b>0 then a:startTimer(b)end sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_1,isShow=(b and b<=0),isAct=true})end
-function setDbData(a)if g.festivalManager:isOpen(g.festivalConst.FESTIVAL_ONLINE_RESET)==false then return end a.db=g.festivalManager:getDb(g.festivalConst.FESTIVAL_ONLINE_RESET)a.onlineFestivalResetData=g.mainData.activityData:getOnLineFestivalResetData()if not a.db or next(a.db)==nil then return nil end if not a.onlineFestivalResetData or next(a.onlineFestivalResetData)==nil then return nil end local b=a:getTimeLessSec()sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_1,isShow=(b and b<=0),isAct=true})end
-function getInfoOnlineFestivalReset(a,b)local c=a:getTimeLessSec()if c and c>0 then a:startTimer(c)end if b then b(a.onlineFestivalResetData,c)end end
-function onGetInfoOnlineFestivalReset(a,b,c,d)a.onlineFestivalResetData=b local e=a:getTimeLessSec()if e and e>0 then a:startTimer(e)end if d then d(b,e)end end
-function receiveOnlineFestivalReset(a,b,c)local d=function(d,e)a:onReceiveOnlineFestivalReset(d,e,b,c)end g.network:sendMsg(g.netConst.CS_ONLINE_FESTIVAL_RESET_REVEIVE,d,{b},true)end
-function onReceiveOnlineFestivalReset(a,b,c,d,e)a.onlineFestivalResetData.online_time=0 a.onlineFestivalResetData.received[d]=d local f=a:getTimeLessSec()local h=true if f then a:startTimer(f)h=false else sendNotification(g.menuConst.NOTE_MAIN_ACTIVITY_BUTTON_RESET)end sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_1,isShow=false,isAct=true})sendNotification(g.noteConst.ONLINEREWARD_STATE_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_1,state=false})if e then e(h)end end
-function getTimeLessSec(a)if not a.db or next(a.db)==nil then return nil end if not a.onlineFestivalResetData or next(a.onlineFestivalResetData)==nil then return nil end local b=a.db:getAllIds()for c,d in ipairs(b)do if a.onlineFestivalResetData.received[c]~=d then local e=a.db:getRowById(d)return e.online_seconds-a.onlineFestivalResetData.online_time end end return nil end
-function getNextRewardId(a)local b=0 local c=a.db:getAllIds()for d,e in ipairs(c)do if a.onlineFestivalResetData.received[d]~=e then return e end b=e end return b end
-function _onTimer(a)a.onlineFestivalResetData.online_time=a.onlineFestivalResetData.online_time+1 super._onTimer(a)sendNotification(g.noteConst.ONLINEREWARD_TIME_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_1,num=a.lessSec})end
-function _onTimerComplete(a)a:clearTimer()sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_1,isShow=true,isAct=true})sendNotification(g.noteConst.ONLINEREWARD_STATE_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_1,state=true})end
-if not _patchedDeepAudit3V1_scripts_game_modules_onlineReward_OnlineFestivalResetProxy_lua then _patchedDeepAudit3V1_scripts_game_modules_onlineReward_OnlineFestivalResetProxy_lua=true pcall(function()local a,b=pcall(require,"game.modules.onlineReward.OnlineRewardProxy")if a and type(b)=="table"and not b._patchedAudit3Reconnect then b._patchedAudit3Reconnect=true function b.networkReconnect(a)if a.lessSec and a.lessSec>0 then a:startTimer(a.lessSec)end end end end)local b=onReceiveOnlineFestivalReset function onReceiveOnlineFestivalReset(a,c,d,e,f)if c=="err"or c=="fail"or c==false then return end return b(a,c,d,e,f)end end end end,true)
+function ctor(self)super.ctor(self)regNotification(g.noteConst.FIXED_TIME_REACH,self._fixedTimeRefreshData,self)
+end function _fixedTimeRefreshData(self)if g.festivalManager:isOpen(g.festivalConst.FESTIVAL_ONLINE_RESET)==false then
+return end self.db=g.festivalManager:getDb(g.festivalConst.FESTIVAL_ONLINE_RESET)self.onlineFestivalResetData=g.mainData.activityData:getOnLineFestivalResetData()
+if not self.db or next(self.db)==nil then return end if type(self.onlineFestivalResetData)~="table"or next(self.onlineFestivalResetData)==nil then
+return end self.onlineFestivalResetData={}self.onlineFestivalResetData["online_time"]=0 self.onlineFestivalResetData["received"]={}
+local timer=self:getTimeLessSec()if timer and timer>0 then self:startTimer(timer)end sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_1,isShow=(timer and timer<=0),isAct=true})
+end function setDbData(self)if g.festivalManager:isOpen(g.festivalConst.FESTIVAL_ONLINE_RESET)==false then
+return end self.db=g.festivalManager:getDb(g.festivalConst.FESTIVAL_ONLINE_RESET)self.onlineFestivalResetData=g.mainData.activityData:getOnLineFestivalResetData()
+if not self.db or next(self.db)==nil then return nil end if type(self.onlineFestivalResetData)~="table"or next(self.onlineFestivalResetData)==nil then
+return nil end self.onlineFestivalResetData["online_time"]=tonumber(self.onlineFestivalResetData["online_time"])or 0
+self.onlineFestivalResetData["received"]=self:normalizeReceivedMap(self.onlineFestivalResetData["received"])
+local timer=self:getTimeLessSec()sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_1,isShow=(timer and timer<=0),isAct=true})
+end function getInfoOnlineFestivalReset(self,cbfun)local timer=self:getTimeLessSec()if timer and timer>0 then
+self:startTimer(timer)end if cbfun then cbfun(self.onlineFestivalResetData,timer)end end
+function onGetInfoOnlineFestivalReset(self,ret,args,cbfun)self.onlineFestivalResetData=type(ret)=="table"and ret or{}
+self.onlineFestivalResetData["online_time"]=tonumber(self.onlineFestivalResetData["online_time"])or 0
+self.onlineFestivalResetData["received"]=self:normalizeReceivedMap(self.onlineFestivalResetData["received"])
+local timer=self:getTimeLessSec()if timer and timer>0 then self:startTimer(timer)end if cbfun then cbfun(self.onlineFestivalResetData,timer)end
+end function receiveOnlineFestivalReset(self,id,cbfun)local callBackFun=function(ret,args)self:onReceiveOnlineFestivalReset(ret,args,id,cbfun)end
+g.network:sendMsg(g.netConst.CS_ONLINE_FESTIVAL_RESET_REVEIVE,callBackFun,{id})end
+function onReceiveOnlineFestivalReset(self,ret,args,id,cbfun)self.onlineFestivalResetData=type(self.onlineFestivalResetData)=="table"and self.onlineFestivalResetData or{}
+self.onlineFestivalResetData["online_time"]=0 self:markIdReceived(self.onlineFestivalResetData,id)local timer=self:getTimeLessSec()
+local isOver=true if timer then self:startTimer(timer)isOver=false else sendNotification(g.menuConst.NOTE_MAIN_ACTIVITY_BUTTON_RESET)
+end sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_1,isShow=false,isAct=true})
+sendNotification(g.noteConst.ONLINEREWARD_STATE_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_1,state=false})
+if cbfun then cbfun(isOver)end end
+function getTimeLessSec(self)if not self.db or next(self.db)==nil then return nil end if type(self.onlineFestivalResetData)~="table"or next(self.onlineFestivalResetData)==nil then
+return nil end local ids=self.db:getAllIds()for _,id in ipairs(ids)do if not self:isIdReceived(self.onlineFestivalResetData["received"],id)then
+local data=self.db:getRowById(id)return data["online_seconds"]-(tonumber(self.onlineFestivalResetData["online_time"])or 0)
+end end return nil end function getNextRewardId(self)local index=0 local ids=self.db:getAllIds()local received=self.onlineFestivalResetData and self.onlineFestivalResetData["received"]
+for _,id in ipairs(ids)do if not self:isIdReceived(received,id)then return id end index=id end return index
+end function _onTimer(self)if type(self.onlineFestivalResetData)~="table"then self.onlineFestivalResetData={}
+end self.onlineFestivalResetData.online_time=(tonumber(self.onlineFestivalResetData.online_time)or 0)+1
+super._onTimer(self)sendNotification(g.noteConst.ONLINEREWARD_TIME_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_1,num=self.lessSec})
+end function _onTimerComplete(self)self:clearTimer()sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_1,isShow=true,isAct=true})
+sendNotification(g.noteConst.ONLINEREWARD_STATE_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_1,state=true})
+end
+end end,true)
 _R("game/modules/onlineReward/OnlineOpenPanel",function(...) module(...,_SM"onlineReward.OnlineRewardPanel",_PS)
 OnlineOpenProxy=_RM"onlineReward.OnlineOpenProxy"
 function ctor(a,b)
@@ -128,20 +177,41 @@ a.proxy:receiveOnlineOpen(a.rewardId,b)
 end
 _B(_M,"checkOpenOnline",5934,"setBtnState",5699)
 function getName(a)return g.panelNameConst.onlineOpenPanel end end)
-_R("game/modules/onlineReward/OnlineOpenProxy",function()return function(...) module(...,_SM"onlineReward.OnlineRewardProxy",_PS)_ins=nil
-_B(_M,"ins",951)
+_R("game/modules/onlineReward/OnlineOpenProxy",function()return function(...)
+module(...,seeall("game.modules.onlineReward.OnlineRewardProxy"),package.seeall)_ins=nil
+function ins(self)_ins=_ins or self:new()return _ins end
 function toString()return"OnlineOpenProxy"end
-function ctor(a)a.db=g.databaseManager.activityOpenOnlineReader a.isOk=false super.ctor(a)regNotification(g.noteConst.FIXED_TIME_REACH,a._fixedTimeRefreshData,a)end
-function _fixedTimeRefreshData(a)a.onlineOpenResetData={}a.onlineOpenResetData.online_time=0 a.onlineOpenResetData.received={}local b=a:getTimeLessSec()if b and b>0 then a:startTimer(b)end sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_3,isShow=(b and b<=0),isAct=true})end
-function getInfoOnlineOpen(a,b)if a.isOk then local c=a:getTimeLessSec()if c and c>0 then a:startTimer(c)end if b then b(a.onlineOpenResetData,c)end sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_3,isShow=(c and c<=0),isAct=true})return end local d=function(c,d)a:onGetInfoOnlineOpenl(c,d,b)end g.network:sendMsg(g.netConst.CS_ONLINE_OPEN_GETINFO,d,nil,true)end
-function onGetInfoOnlineOpenl(a,b,c,d)a.isOk=true a.onlineOpenResetData=b local e=a:getTimeLessSec()if e and e>0 then a:startTimer(e)end if d then d(b,e)end end
-function receiveOnlineOpen(a,b,c)local d=function(d,e)a:onReceiveOnlineOpen(d,e,b,c)end g.network:sendMsg(g.netConst.CS_ONLINE_OPEN_REVEIVE,d,{b},true)end
-function onReceiveOnlineOpen(a,b,c,d,e)a.onlineOpenResetData.online_time=0 a.onlineOpenResetData.received[d]=d local f=a:getTimeLessSec()local h=true if f then a:startTimer(f)h=false else sendNotification(g.menuConst.NOTE_MAIN_ACTIVITY_BUTTON_RESET)end sendNotification(g.noteConst.ONLINEREWARD_STATE_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_3,state=false})sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_3,isShow=false,isAct=true})if e then e(h)end end
-function getTimeLessSec(a)local b=a.db:getAllIds()for c,d in ipairs(b)do if a.onlineOpenResetData.received[c]~=d then local e=a.db:getRowById(d)return e.online_seconds-a.onlineOpenResetData.online_time end end return nil end
-function getNextRewardId(a)local b=0 local c=a.db:getAllIds()for d,e in ipairs(c)do local f=a.onlineOpenResetData.received[d]if f~=e then return e end b=e end return b end
-function _onTimer(a)a.onlineOpenResetData.online_time=a.onlineOpenResetData.online_time+1 super._onTimer(a)sendNotification(g.noteConst.ONLINEREWARD_TIME_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_3,num=a.lessSec})end
-function _onTimerComplete(a)a:clearTimer()sendNotification(g.noteConst.ONLINEREWARD_STATE_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_3,state=true})sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_3,isShow=true,isAct=true})end
-if not _patchedDeepAudit3V1_scripts_game_modules_onlineReward_OnlineOpenProxy_lua then _patchedDeepAudit3V1_scripts_game_modules_onlineReward_OnlineOpenProxy_lua=true pcall(function()local a,b=pcall(require,"game.modules.onlineReward.OnlineRewardProxy")if a and type(b)=="table"and not b._patchedAudit3Reconnect then b._patchedAudit3Reconnect=true function b.networkReconnect(a)if a.lessSec and a.lessSec>0 then a:startTimer(a.lessSec)end end end end)local b=onGetInfoOnlineOpenl function onGetInfoOnlineOpenl(a,c,d,e)if type(c)~="table"then return end return b(a,c,d,e)end local c=onReceiveOnlineOpen function onReceiveOnlineOpen(a,b,d,e,f)if b=="err"or b=="fail"or b==false then return end return c(a,b,d,e,f)end end if not _patchedStuck99LiveSimV2_OnlineOpenProxy then _patchedStuck99LiveSimV2_OnlineOpenProxy=true local b=onGetInfoOnlineOpenl function onGetInfoOnlineOpenl(a,c,d,e)if type(c)~="table"then c={}end if type(c.received)~="table"then c.received={}end c.online_time=tonumber(c.online_time)or 0 return b(a,c,d,e)end local c=getTimeLessSec function getTimeLessSec(a)if type(a.onlineOpenResetData)~="table"then a.onlineOpenResetData={online_time=0,received={}}else if type(a.onlineOpenResetData.received)~="table"then a.onlineOpenResetData.received={}end a.onlineOpenResetData.online_time=tonumber(a.onlineOpenResetData.online_time)or 0 end return c(a)end end end end,true)
+function ctor(self)self.db=g.databaseManager.activityOpenOnlineReader self.isOk=false super.ctor(self)
+regNotification(g.noteConst.FIXED_TIME_REACH,self._fixedTimeRefreshData,self)end
+function _fixedTimeRefreshData(self)self.onlineOpenResetData={}self.onlineOpenResetData["online_time"]=0
+self.onlineOpenResetData["received"]={}local timer=self:getTimeLessSec()if timer and timer>0 then self:startTimer(timer)
+end sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_3,isShow=(timer and timer<=0),isAct=true})
+end function getInfoOnlineOpen(self,cbfun)if self.isOk then local timer=self:getTimeLessSec()if timer and timer>0 then
+self:startTimer(timer)end if cbfun then cbfun(self.onlineOpenResetData,timer)end sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_3,isShow=(timer and timer<=0),isAct=true})
+return end local callBackFun=function(ret,args)self:onGetInfoOnlineOpenl(ret,args,cbfun)end g.network:sendMsg(g.netConst.CS_ONLINE_OPEN_GETINFO,callBackFun,nil,true)
+end function onGetInfoOnlineOpenl(self,ret,args,cbfun)self.isOk=true self.onlineOpenResetData=type(ret)=="table"and ret or{}
+self.onlineOpenResetData["online_time"]=tonumber(self.onlineOpenResetData["online_time"])or 0 self.onlineOpenResetData["received"]=self:normalizeReceivedMap(self.onlineOpenResetData["received"])
+local timer=self:getTimeLessSec()if timer and timer>0 then self:startTimer(timer)end if cbfun then cbfun(self.onlineOpenResetData,timer)end
+end function receiveOnlineOpen(self,id,cbfun)local callBackFun=function(ret,args)self:onReceiveOnlineOpen(ret,args,id,cbfun)end
+g.network:sendMsg(g.netConst.CS_ONLINE_OPEN_REVEIVE,callBackFun,{id})end
+function onReceiveOnlineOpen(self,ret,args,id,cbfun)self.onlineOpenResetData=self.onlineOpenResetData or{}
+self.onlineOpenResetData["online_time"]=0 self:markIdReceived(self.onlineOpenResetData,id)local timer=self:getTimeLessSec()
+local isOver=true if timer then self:startTimer(timer)isOver=false else sendNotification(g.menuConst.NOTE_MAIN_ACTIVITY_BUTTON_RESET)
+end sendNotification(g.noteConst.ONLINEREWARD_STATE_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_3,state=false})
+sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_3,isShow=false,isAct=true})
+if cbfun then cbfun(isOver)end end
+function getTimeLessSec(self)if not self.db or next(self.db)==nil then return nil end if type(self.onlineOpenResetData)~="table"then
+return nil end local ids=self.db:getAllIds()for _,id in ipairs(ids)do if not self:isIdReceived(self.onlineOpenResetData["received"],id)then
+local data=self.db:getRowById(id)if type(data)=="table"and tonumber(data["online_seconds"])then return tonumber(data["online_seconds"])-(tonumber(self.onlineOpenResetData["online_time"])or 0)
+end end end return nil end function getNextRewardId(self)local index=0 local ids=self.db:getAllIds()local received=self.onlineOpenResetData and self.onlineOpenResetData["received"]
+for _,id in ipairs(ids)do if not self:isIdReceived(received,id)then return id end index=id end return index
+end function _onTimer(self)if type(self.onlineOpenResetData)~="table"then self.onlineOpenResetData={}end
+self.onlineOpenResetData.online_time=(tonumber(self.onlineOpenResetData.online_time)or 0)+1 super._onTimer(self)
+sendNotification(g.noteConst.ONLINEREWARD_TIME_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_3,num=self.lessSec})
+end function _onTimerComplete(self)self:clearTimer()sendNotification(g.noteConst.ONLINEREWARD_STATE_CHANGE,{btnName=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_3,state=true})
+sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ZAIXIANJIANGLI_3,isShow=true,isAct=true})
+end
+end end,true)
 _R("game/modules/onlineReward/OnlineRewardPanel",function(...) module(...,_SU"BasePanel",_PS)
 _B(_M,"ctor",944)
 function init(a)
@@ -206,37 +276,28 @@ a:removeNoter()
 a:closeItems()
 super.dispose(a)
 end end)
-_R("game/modules/onlineReward/OnlineRewardProxy",function(...) module(...,_SC"BaseProxy",_PS)
-scheduler=CCDirector:sharedDirector():getScheduler()
-_ins=nil
-_B(_M,"ins",951)
-function ctor(a)
-super.ctor(a)
-a.timeId=-1
-regNotification(g.noteConst.NETWORK_CLOSE,a.networkClose,a)
-regNotification(g.noteConst.NETWORK_RECONNECT,a.networkReconnect,a)
-end
-_B(_M,"networkClose",142)
-function networkReconnect(a)a:startTimer(a.lessSec)end
-function startTimer(a,b)
-a:clearTimer()
-if b and b>0 then
-b=math.floor(b)
-a.lessSec=b
-a._schedulerId=scheduler:scheduleScriptFunc(function(...)a:_onTimer()end,1,false)
-end
-end
-function _onTimer(a)
-a.lessSec=a.lessSec-1
-if a.lessSec<0 then
-a:clearTimer()
-a:_onTimerComplete()
-end
-end
-_B(_M,"_onTimerComplete",2)
-function clearTimer(a)
-if a._schedulerId then scheduler:unscheduleScriptEntry(a._schedulerId)end
-a._schedulerId=nil
-a._timerId=-1
-end
-_B(_M,"dispose",224,"essentialData",37) end)
+_R("game/modules/onlineReward/OnlineRewardProxy",function()return function(...)
+module(...,seeall("core.BaseProxy"),package.seeall)scheduler=CCDirector:sharedDirector():getScheduler()
+_ins=nil function ins(self)_ins=_ins or self:new()return _ins end
+function ctor(self)super.ctor(self)self.timeId=-1 regNotification(g.noteConst.NETWORK_CLOSE,self.networkClose,self)
+regNotification(g.noteConst.NETWORK_RECONNECT,self.networkReconnect,self)end
+function networkClose(self)self:clearTimer()end
+function networkReconnect(self)if type(self.lessSec)=="number"then self:startTimer(self.lessSec)end end
+function startTimer(self,sec)self:clearTimer()if sec and sec>0 then sec=math.floor(sec)self.lessSec=sec
+self._schedulerId=scheduler:scheduleScriptFunc(function(...)self:_onTimer()end,1,false)end end
+function _onTimer(self)if type(self.lessSec)~="number"then self:clearTimer()return end self.lessSec=self.lessSec-1
+if self.lessSec<0 then self:clearTimer()self:_onTimerComplete()end end
+function _onTimerComplete(self)end
+function clearTimer(self)if self._schedulerId then scheduler:unscheduleScriptEntry(self._schedulerId)end
+self._schedulerId=nil self._timerId=-1 end
+function dispose(self)super.dispose(self)end
+function essentialData(self)return{}end
+function normalizeReceivedMap(self,raw)local map={}if type(raw)=="table"then for k,v in pairs(raw)do if v==true then
+local knum=tonumber(k)or k map[knum]=knum else local num=tonumber(v)if num then map[num]=num elseif v~=nil and v~=false then
+map[v]=v end end end end return map end
+function isIdReceived(self,received,id)if type(received)~="table"or id==nil then return false end local num=tonumber(id)
+if received[id]==id or(num~=nil and received[num]==num)then return true end for _,v in pairs(received)do
+if v==id or(num~=nil and tonumber(v)==num)then return true end end return false end
+function markIdReceived(self,container,id)if type(container)~="table"or id==nil then return end container["received"]=self:normalizeReceivedMap(container["received"])
+local key=tonumber(id)or id container["received"][key]=key end
+end end,true)

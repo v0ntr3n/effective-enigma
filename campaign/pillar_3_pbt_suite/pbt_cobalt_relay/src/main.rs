@@ -938,6 +938,8 @@ fn run_prop14(seed: u64, num_trials: usize, temp_base: &PathBuf) -> PropertyRunS
         logged_in_uid: None,
         session_token: "0".into(),
         is_tm: false,
+        is_royal_city: false,
+        is_secondary_channel: false,
     };
     let _ = world.handle_rpc(
         &mut session,

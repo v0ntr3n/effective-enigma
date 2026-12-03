@@ -575,119 +575,65 @@ a.msg_list_history_save_byRoomId[d]=f
 if(e)then e()end
 a:processMsgList()
 end end)
-_R("game/modules/barrage/MainTownBarrageProxy",function(...) module(...,_SC"BaseProxy",_PS)
-ChatUtil=require("utils.ChatUtil")
-RichTextConst=g.richTextConst
-_ins=nil
-_B(_M,"ins",951)
-state=nil
-is_sending=nil
-cur_num=nil
-channel_num=8
-in_room=nil
-msg_list=nil
-msg_list_history=nil
-delay_list={0.1,0.2,0.3,0.5,0.8,1.3,2.1,3.4}
-function ctor(a)
-super.ctor(a)
-a:regPushCallback()
-a.char_limit=g.databaseManager.currentConfigReader:getConfig()["barrage_char_limit"]
-a.msg_list={}
-a.msg_list_history={}
-a.cur_num=0
+_R("game/modules/barrage/MainTownBarrageProxy",function()return function(...)
+module(...,seeall("core.BaseProxy"),package.seeall)ChatUtil=require("utils.ChatUtil")RichTextConst=g.richTextConst
+_ins=nil function ins(self)_ins=_ins or self:new()return _ins end state=nil is_sending=nil cur_num=nil
+channel_num=8 in_room=nil msg_list=nil msg_list_history=nil delay_list={0.1,0.2,0.3,0.5,0.8,1.3,2.1,3.4}
+function ctor(self)super.ctor(self)self:regPushCallback()self.char_limit=g.databaseManager.currentConfigReader:getConfig()["barrage_char_limit"]
+self.msg_list={}self.msg_list_history={}self.cur_num=0 end
+function regPushCallback(self)local fun=function(ret)self:onMsg(ret)end g.network:regPushCallback("re.maincity.sendmessage",fun)
+end function onMsg(self,ret)if(self.in_room)then if(#self.msg_list>=300)then return end table.insert(self.msg_list,ret)
+self:processMsgList()else if(#self.msg_list_history>=300)then return end table.insert(self.msg_list_history,ret)
+end end function processMsgList(self)if(self.state==false)then return end if(self.cur_num>=channel_num)then
+return end local num_sub=channel_num-self.cur_num for i=1,num_sub do local msg=self:getMsg()if(msg)then
+self:playLabel(msg)end end end
+function getMsg(self)if(#self.msg_list>0)then local msg=self.msg_list[1]table.remove(self.msg_list,1)
+return msg end if(#self.msg_list_history>0)then local msg=self.msg_list_history[1]table.remove(self.msg_list_history,1)
+return msg end end function initPool(self)local t={}for i=1,channel_num do t[i]=i end self.pool={}self.pool_index=1
+while(#t>0)do local index=math.random(1,#t)table.insert(self.pool,t[index])table.remove(t,index)end end
+function playLabel(self,ret)local label=self:creatRichLabel(ret)local x=g.config.fixSize.width+50 self.pool_index=self.pool_index+1
+local pool_index=self.pool_index%channel_num+1 local y=0.1*g.config.fixSize.height+60*self.pool[pool_index]
+label:setPosition(ccp(x,y))local size=label:getSize()local w,h=size.width,size.height g.layerManager.barrageLayer3:addChild(label)
+self.cur_num=self.cur_num+1 local arr=CCArray:create()arr:addObject(CCDelayTime:create(delay_list[math.random(1,8)]))
+arr:addObject(CCMoveTo:create(10,ccp(-w,y)))local callback=function()label:removeFromParentAndCleanup(true)
+self.cur_num=self.cur_num-1 self:processMsgList()end arr:addObject(CCCallFunc:create(callback))local sep=CCSequence:create(arr)
+label:runAction(sep)end function getRichText(self,str,color,strokeColor)local textTb={}local tTb=ChatUtil:t_toMultiTxtTable(str)
+local msgTable=ChatUtil:getFixedLengthTextTb(tTb,self.char_limit*2+30)for k,v in ipairs(msgTable)do if v.type==1 then
+local t_textTb={type=RichTextConst.TYPE_ADV_TEXT,text=v.cont}table.insert(textTb,t_textTb)elseif v.type==2 then
+local t_imgTb={type=RichTextConst.TYPE_CUSTOM,node=g.richTextUtil:createExpressionById(v.cont,26)}table.insert(textTb,t_imgTb)
+end end local defTb={fontSize=26,color=color,isStroke=false,StrokeColor=strokeColor,StrokeSize=1}local richText=g.richTextUtil:createRichTextFromTable(textTb,nil,defTb)
+return richText end function creatRichLabel(self,ret)local name=ret["sender_uname"]local uid=ret["sender_uid"]
+local utid=ret["sender_utid"]local server_id=ret["server_id"]local group_id=ret["group_id"]local dress_id=ret["dress_id"]
+local color=nil local strokeColor=nil local guild_id=g.mainData.legionData:getGuildID()if(uid==g.mainData.userdata.uid)then
+color=ccc3(0x58,0xc1,0xf8)elseif(g.mainData.friendData:checkFriendByUid(uid))then color=ccc3(0x58,0xf2,0xd3)
+elseif(guild_id and(guild_id==ret["guild_id"]))then color=ccc3(0x58,0xf2,0xd3)else color=ccc3(0xff,0xc8,0x5c)
+end if(server_id~=g.mainData.userdata.server_id)then name=string.format("%s.s%s",name,server_id%10000)end
+local label=self:getRichText(string.format("%s:%s",name,ret["message"]),color,strokeColor)label:setAnchorPoint(CCPoint(0,0))
+if(utid)then local record=g.databaseManager.heroReader:getRowById(utid)local image=ImageView:create()
+local path=nil if(dress_id)then local record_fashion=g.databaseManager.fashionReader:getRowById(dress_id)
+path=string.format("%sbarrage/%s.png",g.resPathConst.Icon,record_fashion["barrage_head"][record["sex"]])
+else if(record["sex"]==1)then path=string.format("%s%s.png",g.resPathConst.Icon,"barrage/barrage_1")else
+path=string.format("%s%s.png",g.resPathConst.Icon,"barrage/barrage_2")end end image:loadTexture(path)
+image:setScale(0.4)image:setPosition(ccp(-23,28))label:addChild(image)end local w,h=label:getSize().width,label:getSize().height
+local image_bg=ImageView:create()image_bg:setAnchorPoint(CCPoint(0,0))image_bg:setPosition(CCPoint(-10,0))
+image_bg:loadTexture("jsonUI/publicSource/bg/public_bg_barrage.png")image_bg:setScale9Enabled(true)
+image_bg:setCapInsets(CCRect(73,6,2,2))image_bg:setSize(CCSize(w+20,h))label:addChild(image_bg,-1)return label
+end function enterRoom(self,callback)self:showBarrageLayer(true)local done=false local function finishOnce(ret,args)
+if done then return end done=true self:onEnterRoom(ret or{},args,callback)end local cbName=g.network:sendMsg("newYearGift.enter",finishOnce,{},true)
+g.timerManager:addTimer(0.5,nil,function()if not done and(not cbName or not(g.network.mContext and g.network.mContext[cbName]))then
+finishOnce({},{})end end,1,nil,nil,0)end
+function onEnterRoom(self,ret,args,callback)self.in_room=true self.is_sending=nil self.cur_num=0 self:initPool()
+if(callback)then callback()end self:processMsgList()end
+function leaveRoom(self,callback)self:showBarrageLayer(false)g.network:sendMsg("newYearGift.leave",
+function(ret,args)self:onLeaveRoom(ret,args,callback)end,{},true)end
+function onLeaveRoom(self,ret,args,callback)self:clearBarrage()if(callback)then callback()end end
+function getMainTownBarrageState(self)local endTime=g.mainData.configData:getConfig("actNewYearEndStamp")
+if endTime==0 and g.festivalManager:getDb(g.festivalConst.ACTIVITY_NEWYEAR)~=nil then endTime=g.festivalManager:getDb(g.festivalConst.ACTIVITY_NEWYEAR).endTime
+end local curTime=g.timeManager:getServerTime()self.state=endTime>curTime return self.state end
+function setStateOffTime(self,state,callback)self.state=state if(self.state==false)then self:clearBarrage()
+g.mainData.configData:setConfig("actNewYearEndStamp",1)else local endTime=g.festivalManager:getDb(g.festivalConst.ACTIVITY_NEWYEAR).endTime
+g.mainData.configData:setConfig("actNewYearEndStamp",endTime)end if(callback)then callback()end end
+function showBarrageLayer(self,b)g.layerManager.barrageLayer3:setVisible(b)end
+function clearBarrage(self)self.cur_num=0 g.layerManager.barrageLayer3:removeAllChildrenWithCleanup(true)
 end
-function regPushCallback(a)
-local b=function(b)a:onMsg(b)end
-g.network:regPushCallback("re.maincity.sendmessage",b)
-end
-function onMsg(a,b)
-if(a.in_room)then
-if(#a.msg_list>=300)then return end
-table.insert(a.msg_list,b)
-a:processMsgList()
-else
-if(#a.msg_list_history>=300)then return end
-table.insert(a.msg_list_history,b)
-end
-end
-_B(_M,"processMsgList",5644,"getMsg",5931,"initPool",6283)
-function playLabel(a,b)
-local c=a:creatRichLabel(b)
-local d=g.config.fixSize.width+50
-a.pool_index=a.pool_index+1
-local e=a.pool_index%channel_num+1
-local f=0.1*g.config.fixSize.height+60*a.pool[e]
-c:setPosition(ccp(d,f))
-local h=c:getSize()
-local i,j=h.width,h.height
-g.layerManager.barrageLayer3:addChild(c)
-a.cur_num=a.cur_num+1
-local k=CCArray:create()
-k:addObject(CCDelayTime:create(delay_list[math.random(1,8)]))
-k:addObject(CCMoveTo:create(10,ccp(-i,f)))
-local l=function()
-c:removeFromParentAndCleanup(true)
-a.cur_num=a.cur_num-1
-a:processMsgList()
-end
-k:addObject(CCCallFunc:create(l))
-local m=CCSequence:create(k)
-c:runAction(m)
-end
-_B(_M,"getRichText",7725,"creatRichLabel",8371)
-function enterRoom(a,b)
-a:showBarrageLayer(true)
-local c=false
-local function d(d,e)
-if c then return end
-c=true
-a:onEnterRoom(d or{},e,b)
-end
-local e=g.network:sendMsg("newYearGift.enter",d,{})
-g.timerManager:addTimer(0.5,nil,function()
-if not c and(not e or not(g.network.mContext and g.network.mContext[e]))then
-d({},{})
-end
-end,1,nil,nil,0)
-end
-function onEnterRoom(a,b,c,d)
-a.in_room=true
-a.is_sending=nil
-a.cur_num=0
-a:initPool()
-if(d)then d()end
-a:processMsgList()
-end
-function leaveRoom(a,b)
-a:showBarrageLayer(false)
-g.network:sendMsg("newYearGift.leave",
-function(c,d)
-a:onLeaveRoom(c,d,b)
-end,{})
-end
-function onLeaveRoom(a,b,c,d)a:clearBarrage()if(d)then d()end end
-function getMainTownBarrageState(a)
-local b=g.mainData.configData:getConfig("actNewYearEndStamp")
-if b==0 and g.festivalManager:getDb(g.festivalConst.ACTIVITY_NEWYEAR)~=nil then
-b=g.festivalManager:getDb(g.festivalConst.ACTIVITY_NEWYEAR).endTime
-end
-local c=g.timeManager:getServerTime()
-a.state=b>c
-return a.state
-end
-function setStateOffTime(a,b,c)
-a.state=b
-if(a.state==false)then
-a:clearBarrage()
-g.mainData.configData:setConfig("actNewYearEndStamp",1)
-else
-local d=g.festivalManager:getDb(g.festivalConst.ACTIVITY_NEWYEAR).endTime
-g.mainData.configData:setConfig("actNewYearEndStamp",d)
-end
-if(c)then c()end
-end
-function showBarrageLayer(a,b)g.layerManager.barrageLayer3:setVisible(b)end
-function clearBarrage(a)
-a.cur_num=0
-g.layerManager.barrageLayer3:removeAllChildrenWithCleanup(true)
-end end)
+end end,true)

@@ -62,102 +62,39 @@ end
 end
 function getName(a)return g.panelNameConst.loginAgreement2Panel end
 _B(_M,"clear",221) end)
-_R("game/modules/login/LoginAgreementPanel",function()return function(...) module(...,_SU"BasePanel",_PS)
-local okBoot,BootstrapConfig=pcall(require,"config.BootstrapConfig")
-if not okBoot or type(BootstrapConfig)~="table"then
-BootstrapConfig={
-getProtocolStatusKey=function(a)
-if a==nil or a==""then
-return"protocolStatus_guest"
-end
-return"protocolStatus"..tostring(a)
-end,
-}
-end
-UIEffectUtil=_RU"UIEffectUtil"
-function ctor(a,b,c)
-super.ctor(a,b)
-a.initData=c or{}
-a:loadRes()
-a:initPanel()
-end
-_B(_M,"loadRes",2,"removeRes",2,"initPanel",3660)
-function initComp(a)
-local b=a.panel:getUIByName("Button_confirm")
-local c=a.panel:getUIByName("Button_cancel")
-b:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
-b:setTitleOffsetPosition(ccp(1,2))
-c:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
-c:setTitleOffsetPosition(ccp(1,2))
-local d=a.initData.agreeInfo or{}
-local e=a.initData.agreementData or{}
-local f={}
-local h=g.config.screenSize
-local i=g.config.logicSSize
-local j=g.config.designSize
-local k=CCSize(g.config.fixSize.width,g.config.fixSize.height)
-f.url=d.agreeUrl or""
-local l,m,n,o=760,400,180,100
-if g.layerManager.is_need_selfAdaptation_bg then
-l=l/g.layerManager.selfAdaptation_scaleX
-m=m/g.layerManager.selfAdaptation_scaleX
-local p=CCEGLView:sharedOpenGLView():getDesignResolutionSize()
-local q=(p.width-g.config.fixSize.width/g.layerManager.selfAdaptation_scaleX)/2
-n=q+n/g.layerManager.selfAdaptation_scaleX
-end
-f.webW=tostring(l*h.width/i.width)
-f.webH=tostring(m*h.height/i.height)
-f.webPx=tostring((n+(j.width-k.width)/2+(i.width-j.width)/2)*h.width/i.width)
-if g.layerManager.is_need_selfAdaptation_bg then
-f.webPy=tostring(o*h.height/i.height)
-else
-f.webPy=tostring((o+(j.height-k.height)/2+(i.height-j.height)/2)*h.height/i.height)
-end
-f.showCloseBtn="0"
-f.showBg="0"
-g.SDKUtil.openCustomWebView(f)
-local r={
-Button_confirm=function()
-g.SDKUtil.closeCustomWebView()
-g.moduleManager.close(a:getName())
-local b=g.pid or"guest"
-g.localDataManager:setValue(BootstrapConfig.getProtocolStatusKey(g.pid),"2")
-e[b]=d.version or"1.0"
-g.localDataManager:setValueForSDK(g.localDataConst.agreementData,cjson.encode(e))
-sendNotification(g.noteConst.LOGIN_USERINFO_REFRESH)
-if a.initData and type(a.initData.cb)=="function"then
-a.initData.cb()
-end
-end,
-Button_cancel=function()
-g.SDKUtil.closeCustomWebView()
-if g.platformUtil:compareVersion(g.pkgVersion or"1.4.999","1.4.967")==1 then
-local b=g.pid or"guest"
-e[b]=d.version or"1.0"
-g.localDataManager:setValueForSDK(g.localDataConst.agreementData,cjson.encode(e))
-sendNotification(g.noteConst.LOGIN_USERINFO_REFRESH)
-g.localDataManager:setValue(BootstrapConfig.getProtocolStatusKey(g.pid),"1")
-if a.initData and type(a.initData.cb)=="function"then
-a.initData.cb()
-end
-end
-a:close()
-end,
-}
-a.panel:addEvent(r)
-r={
-Button_confirm=g.soundConst.SOUND_UI_NORMAL_CLICK,
-Button_cancel=g.soundConst.SOUND_UI_NORMAL_CLICK,
-}
-a.panel:addTouchBeginSoundMap(r)
-if a.initData.isShow then
-b:setVisible(false)
-c:setPosition(ccp(0,-251))
-c:setTitleText(lang("ui_2568"))
-end
-end
-function getName(a)return g.panelNameConst.loginAgreementPanel end
-_B(_M,"clear",995) end end,true)
+_R("game/modules/login/LoginAgreementPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)local okBoot,BootstrapConfig=pcall(require,"config.BootstrapConfig")
+if not okBoot or type(BootstrapConfig)~="table"then BootstrapConfig={getProtocolStatusKey=function(pid)if pid==nil or pid==""then
+return"protocolStatus_guest"end return"protocolStatus"..tostring(pid)end,}end UIEffectUtil=require("ui.UIEffectUtil")
+function ctor(self,options,data)super.ctor(self,options)self.initData=data or{}self:loadRes()self:initPanel()
+end function loadRes(_self)end
+function removeRes(_self)end function initPanel(self)self.panel=g.baseJsonUI:new("UI_login_agreement")
+self:addWidget(self.panel)self:initComp()self:setBlackBg()end
+function initComp(self)local confirmBtn=self.panel:getUIByName("Button_confirm")local cancelBtn=self.panel:getUIByName("Button_cancel")
+confirmBtn:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)confirmBtn:setTitleOffsetPosition(ccp(1,2))
+cancelBtn:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)cancelBtn:setTitleOffsetPosition(ccp(1,2))local agreeInfo=self.initData.agreeInfo or{}
+local agreementData=self.initData.agreementData or{}local tb={}local sSize=g.config.screenSize local lSize=g.config.logicSSize
+local dSize=g.config.designSize local fSize=CCSize(g.config.fixSize.width,g.config.fixSize.height)tb.url=agreeInfo.agreeUrl or""
+local w,h,x,y=760,400,180,100 if g.layerManager.is_need_selfAdaptation_bg then w=w/g.layerManager.selfAdaptation_scaleX
+h=h/g.layerManager.selfAdaptation_scaleX local size=CCEGLView:sharedOpenGLView():getDesignResolutionSize()
+local half_dis_x=(size.width-g.config.fixSize.width/g.layerManager.selfAdaptation_scaleX)/2 x=half_dis_x+x/g.layerManager.selfAdaptation_scaleX
+end tb.webW=tostring(w*sSize.width/lSize.width)tb.webH=tostring(h*sSize.height/lSize.height)tb.webPx=tostring((x+(dSize.width-fSize.width)/2+(lSize.width-dSize.width)/2)*sSize.width/lSize.width)
+if g.layerManager.is_need_selfAdaptation_bg then tb.webPy=tostring(y*sSize.height/lSize.height)else tb.webPy=tostring((y+(dSize.height-fSize.height)/2+(lSize.height-dSize.height)/2)*sSize.height/lSize.height)
+end tb.showCloseBtn="0"tb.showBg="0"g.SDKUtil.openCustomWebView(tb)local tab={Button_confirm=function()
+local cb=self.initData and self.initData.cb g.SDKUtil.closeCustomWebView()g.moduleManager.close(self:getName())
+local pidKey=g.pid or"guest"g.localDataManager:setValue(BootstrapConfig.getProtocolStatusKey(g.pid),"2")
+agreementData[pidKey]=agreeInfo.version or"1.0"g.localDataManager:setValueForSDK(g.localDataConst.agreementData,cjson.encode(agreementData))
+sendNotification(g.noteConst.LOGIN_USERINFO_REFRESH)if type(cb)=="function"then cb()end end,Button_cancel=function()
+g.SDKUtil.closeCustomWebView()local cb=nil if g.platformUtil:compareVersion(g.pkgVersion or"1.4.999","1.4.967")==1 then
+cb=self.initData and self.initData.cb local pidKey=g.pid or"guest"agreementData[pidKey]=agreeInfo.version or"1.0"
+g.localDataManager:setValueForSDK(g.localDataConst.agreementData,cjson.encode(agreementData))
+sendNotification(g.noteConst.LOGIN_USERINFO_REFRESH)g.localDataManager:setValue(BootstrapConfig.getProtocolStatusKey(g.pid),"1")
+end self:close()if type(cb)=="function"then cb()end end,}self.panel:addEvent(tab)tab={Button_confirm=g.soundConst.SOUND_UI_NORMAL_CLICK,
+Button_cancel=g.soundConst.SOUND_UI_NORMAL_CLICK,}self.panel:addTouchBeginSoundMap(tab)if self.initData.isShow then
+confirmBtn:setVisible(false)cancelBtn:setPosition(ccp(0,-251))cancelBtn:setTitleText(lang("ui_2568"))end
+end function getName(_self)return g.panelNameConst.loginAgreementPanel end
+function clear(self)self:removeRes()super.clear(self)end
+end end,true)
 _R("game/modules/login/LoginBackgroundScene",function(...) module(...,_SU"BaseScene",_PS)
 EffectSpineSprite=require("game.sprite.spineSprite.EffectSpineSprite")
 UIEffectUtil=_RU"UIEffectUtil"
@@ -314,40 +251,19 @@ c:dispose()
 end
 super.dispose(a)
 end end)
-_R("game/modules/login/LoginConnectHintPanel",function(...) module(...,_SU"BasePanel",_PS)
-_B(_M,"ctor",2790)
-function initPanel(a)
-a.panel=g.baseJsonUI:new("UI_login_connectHintPanel")
-a:addWidget(a.panel)
-a:initComp()
-end
-function initComp(a)
-a.panel:getUIByName("Label_show4"):setText(lang("net_ts_1"))
-a.panel:getUIByName("Label_show"):setText(lang("net_ts_2"))
-a.panel:getUIByName("Label_show2"):setText(lang("net_ts_3"))
-a.panel:getUIByName("Label_show3"):setText(lang("net_ts_4"))
-local b=a.panel:getUIByName("Button_confirm")
-local c={
-Button_confirm=
-function()
-a:confirmHandler()
-end
-}
-a.panel:addEvent(c)
-c={
-Button_confirm=g.soundConst.SOUND_UI_NORMAL_CLICK,
-}
-a.panel:addTouchBeginSoundMap(c)
-end
-function confirmHandler(a)
-a:close()
-local b=a.initData.confirmCB
-if b then
-b()
-end
-end
-function getName(a)return g.panelNameConst.loginConnectHintPanel end
-_B(_M,"clear",221) end)
+_R("game/modules/login/LoginConnectHintPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)
+function ctor(self,options,data)super.ctor(self,options)self.initData=data self:initPanel()end
+function initPanel(self)self.panel=g.baseJsonUI:new("UI_login_connectHintPanel")self:addWidget(self.panel)
+self:initComp()end function initComp(self)self.panel:getUIByName("Label_show4"):setText(lang("net_ts_1"))
+self.panel:getUIByName("Label_show"):setText(lang("net_ts_2"))self.panel:getUIByName("Label_show2"):setText(lang("net_ts_3"))
+self.panel:getUIByName("Label_show3"):setText(lang("net_ts_4"))local confirmBtn=self.panel:getUIByName("Button_confirm")
+local tab={Button_confirm=function()self:confirmHandler()end}self.panel:addEvent(tab)tab={Button_confirm=g.soundConst.SOUND_UI_NORMAL_CLICK,
+}self.panel:addTouchBeginSoundMap(tab)end
+function confirmHandler(self)local callback=self.initData and self.initData.confirmCB self:close()if callback then
+callback()end end function getName(self)return g.panelNameConst.loginConnectHintPanel end
+function clear(self)super.clear(self)end
+end end,true)
 _R("game/modules/login/LoginDownloadHintPanel",function(...) module(...,_SU"BasePanel",_PS)
 _B(_M,"ctor",2790)
 function initPanel(a)
@@ -673,80 +589,32 @@ g.moduleManager.close(g.panelNameConst.loginServerNewPanel)
 end
 end)
 end end end,true)
-_R("game/modules/login/LoginNoticePanel",function()return function(...) module(...,_SU"BasePanel",_PS)
-local okBoot,BootstrapConfig=pcall(require,"config.BootstrapConfig")
-if not okBoot or type(BootstrapConfig)~="table"then
-BootstrapConfig={
-getSuperNoticeHtmlUrl=function(a)
-return"http://127.0.0.1:8080/phone/supernotice?action=get&returntype=tpl&format=html&serverKey="..tostring(a or"2900161")
-end,
-}
-end
-UIEffectUtil=_RU"UIEffectUtil"
-_B(_M,"ctor",3417,"loadRes",2,"removeRes",2)
-function initPanel(a)
-a.panel=g.baseJsonUI:new("UI_login_notice")
-a.paneldi=a.panel:getUIByName("Panel_33")
-a:addWidget(a.panel)
-a:initComp()
-a:setBlackBg()
-a:shaderdi()
-end
-function shaderdi(a)
-a.isGray=0
-local b=g.timeUtil:getToday0AmTimeStamp(g.timeManager:getServerTime())
-local c=1585929600
-if c==b then
-a.isGray=1
-end
-g.util:shader(a.paneldi,a.isGray,true)
-end
-function initComp(a)
-local b=a.panel:getUIByName("Button_confirm")
-b:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
-b:setTitleOffsetPosition(ccp(1,2))
-local c={}
-local d=g.config.screenSize
-local e=g.config.logicSSize
-local f=g.config.designSize
-local h=CCSize(g.config.fixSize.width,g.config.fixSize.height)
-c.url=g.SDKUtil.getSuperNoticeURL()or BootstrapConfig.getSuperNoticeHtmlUrl(g.server and g.server.groupid)
-local i,j,k,l=840,470,148,75-21
-if g.layerManager.is_need_selfAdaptation_bg then
-i=i/g.layerManager.selfAdaptation_scaleX
-j=j/g.layerManager.selfAdaptation_scaleX
-local m=CCEGLView:sharedOpenGLView():getDesignResolutionSize()
-local n=(m.width-g.config.fixSize.width/g.layerManager.selfAdaptation_scaleX)/2
-k=n+k/g.layerManager.selfAdaptation_scaleX
-end
-c.webW=tostring(i*d.width/e.width)
-c.webH=tostring(j*d.height/e.height)
-c.webPx=tostring((k+(f.width-h.width)/2+(e.width-f.width)/2)*d.width/e.width)
-if g.layerManager.is_need_selfAdaptation_bg then
-c.webPy=tostring(l*d.height/e.height)
-else
-c.webPy=tostring((l+(f.height-h.height)/2+(e.height-f.height)/2)*d.height/e.height)
-end
-c.showCloseBtn="0"
-c.showBg="0"
-g.SDKUtil.openCustomWebView(c)
-local o={
-Button_confirm=function()
-g.SDKUtil.closeCustomWebView()
-g.moduleManager.close(a:getName())
-if a.initData and type(a.initData.cb)=="function"then
-a.initData.cb()
-end
-end,
-}
-a.panel:addEvent(o)
-o={
-Button_confirm=g.soundConst.SOUND_UI_NORMAL_CLICK,
-}
-a.panel:addTouchBeginSoundMap(o)
-end
-function getName(a)return g.panelNameConst.loginNoticePanel end
-_B(_M,"clear",995) end end,true)
+_R("game/modules/login/LoginNoticePanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)local okBoot,BootstrapConfig=pcall(require,"config.BootstrapConfig")
+if not okBoot or type(BootstrapConfig)~="table"then BootstrapConfig={getSuperNoticeHtmlUrl=function(gid)
+return"http://127.0.0.1:8080/phone/supernotice?action=get&returntype=tpl&format=html&serverKey="..tostring(gid or"2900161")
+end,}end UIEffectUtil=require("ui.UIEffectUtil")
+function ctor(self,options,data)super.ctor(self,options)self.initData=data self:loadRes()self:initPanel()
+end function loadRes(_self)end
+function removeRes(_self)end function initPanel(self)self.panel=g.baseJsonUI:new("UI_login_notice")self.paneldi=self.panel:getUIByName("Panel_33")
+self:addWidget(self.panel)self:initComp()self:setBlackBg()self:shaderdi()end
+function shaderdi(self)self.isGray=0 local serverTime=g.timeUtil:getToday0AmTimeStamp(g.timeManager:getServerTime())
+local time44=1585929600 if time44==serverTime then self.isGray=1 end g.util:shader(self.paneldi,self.isGray,true)
+end function initComp(self)local confirmBtn=self.panel:getUIByName("Button_confirm")confirmBtn:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
+confirmBtn:setTitleOffsetPosition(ccp(1,2))local tb={}local sSize=g.config.screenSize local lSize=g.config.logicSSize
+local dSize=g.config.designSize local fSize=CCSize(g.config.fixSize.width,g.config.fixSize.height)tb.url=g.SDKUtil.getSuperNoticeURL()or BootstrapConfig.getSuperNoticeHtmlUrl(g.server and g.server.groupid)
+local w,h,x,y=840,470,148,75-21 if g.layerManager.is_need_selfAdaptation_bg then w=w/g.layerManager.selfAdaptation_scaleX
+h=h/g.layerManager.selfAdaptation_scaleX local size=CCEGLView:sharedOpenGLView():getDesignResolutionSize()
+local half_dis_x=(size.width-g.config.fixSize.width/g.layerManager.selfAdaptation_scaleX)/2 x=half_dis_x+x/g.layerManager.selfAdaptation_scaleX
+end tb.webW=tostring(w*sSize.width/lSize.width)tb.webH=tostring(h*sSize.height/lSize.height)tb.webPx=tostring((x+(dSize.width-fSize.width)/2+(lSize.width-dSize.width)/2)*sSize.width/lSize.width)
+if g.layerManager.is_need_selfAdaptation_bg then tb.webPy=tostring(y*sSize.height/lSize.height)else tb.webPy=tostring((y+(dSize.height-fSize.height)/2+(lSize.height-dSize.height)/2)*sSize.height/lSize.height)
+end tb.showCloseBtn="0"tb.showBg="0"g.SDKUtil.openCustomWebView(tb)local tab={Button_confirm=function()
+local cb=self.initData and self.initData.cb g.SDKUtil.closeCustomWebView()g.moduleManager.close(self:getName())
+if type(cb)=="function"then cb()end end,}self.panel:addEvent(tab)tab={Button_confirm=g.soundConst.SOUND_UI_NORMAL_CLICK,
+}self.panel:addTouchBeginSoundMap(tab)end
+function getName(_self)return g.panelNameConst.loginNoticePanel end
+function clear(self)self:removeRes()super.clear(self)end
+end end,true)
 _R("game/modules/login/LoginPackCGuidePanel",function(...) module(...,_SU"BasePanel",_PS)
 _B(_M,"ctor",2790)
 function initPanel(a)

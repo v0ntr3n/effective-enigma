@@ -3151,3 +3151,11 @@ f=b
 end
 return f
 end end end,true)
+_R("game/game_TM/modules_TM/copy/dailyCopy/DailyCopyItemListItem",function()return function(...)
+module(...,seeall("ui.BaseListViewCell"),package.seeall)
+function setData(self,data)self:initLayout()local rate=1 if data[1]==g.priceTypeConst.COPPER and g.mainData and g.mainData.petBookData then
+rate=1+g.mainData.petBookData:getOutput(3)/10000 end local all_add=0 local back_add=0 local cur_vip=0
+local value=0 if back_add>0 then all_add=back_add+value else all_add=value+1 end local temp=g.priceIconFactory_TM:createIconById(data[1],data[2],math.floor(math.floor(data[3]*rate)*all_add),g.priceTypeConst.TYPE_4,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true,nil,g.soundConst.SOUND_CHAT_SEND_BTN)
+self:addChild(temp)super.setData(self,data)end
+function initLayout(self)self:removeAllChildrenWithCleanup(true)end
+end end,true)

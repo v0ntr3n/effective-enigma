@@ -1,174 +1,58 @@
 local _P=require("packs.init") local _R=_P.r local _B=_P.b local _PS=package.seeall local _SU=_P.su local _SC=_P.sc local _RM=_P.rm local _RS=_P.rs local _RU=_P.ru
-_R("game/modules/robGrain/RobGrainCartDetailPanel",function(...) module(...,_SU"BasePanel",_PS)
-RobGrainProxy=_RM"robGrain.RobGrainProxy"
-RobGrainData=g.mainData.robGrainData
-LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"
-BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"
-HeroIconInfo=_RS"heroIcon.HeroIconInfo"
-function ctor(a,b,c)
-super.ctor(a,b)
-a.robGrainProxy=RobGrainProxy:ins()
-a.initData=a.robGrainProxy.tmpCart
-a:initPanel()
-end
-function initPanel(a)
-a.panel=g.baseJsonUI:new("UI_robGrain_cart_detail_panel")
-a:addWidget(a.panel)
-a.heroUI={}
-a:initComp()
-a:setDataToUI()
-a:setOutSideClose(true)
-end
-function initComp(a)
-a.armPnl=a.panel:getUIByName("Panel_arm")
-a.robLab=a.panel:getUIByName("Label_rob")
-a.robBtn=a.panel:getUIByName("Button_rob")
-a.defenderLab=a.panel:getUIByName("Label_defender")
-a.defenderNameLab=a.panel:getUIByName("Label_defenderName")
-a.defenderLvLab=a.panel:getUIByName("Label_defenderLv")
-a.defenderGuildLab=a.panel:getUIByName("Label_defenderClan")
-a.defenderFcPnl=a.panel:getUIByName("Panel_defenderFighting")
-a.defenderFcLab=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,-2)
-a.defenderFcPnl:addChild(a.defenderFcLab)
-a.ownerLab=a.panel:getUIByName("Label_owner")
-a.ownerNameLab=a.panel:getUIByName("Label_ownerName")
-a.ownerLvLab=a.panel:getUIByName("Label_ownerLv")
-a.ownerGuildLab=a.panel:getUIByName("Label_ownerClan")
-a.ownerFcPnl=a.panel:getUIByName("Panel_ownerFighting")
-a.ownerFcLab=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,-2)
-a.ownerFcPnl:addChild(a.ownerFcLab)
-local b=function(...)
-a.robLab:setText(lang("ui_4638"))
-g.util:shader(a.robBtn,0,true)
-end
-a.robTimerLab=LessTimeLabelAdapter:new()
-a.robTimerLab:regInfo(a.robLab,nil,nil,b)
-g.util.addLabelStrokeHex(a.robLab,"82240f",1)
-for c=1,5 do
-local d={}
-d.profile=a.panel:getUIByName("Image_hero"..c)
-d.name=a.panel:getUIByName("Label_heroName"..c)
-table.insert(a.heroUI,d)
-end
-a.reward1=a.panel:getUIByName("Label_reward1")
-a.reward2=a.panel:getUIByName("Label_reward2")
-a.panel:addEvent(a:createTabEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-end
-function setDataToUI(a)
-local b=a.initData
-if b.help_name==""then
-a.ownerLab:setVisible(false)
-a.defenderNameLab:setText(string.format("%s.S%d",b.name,b.server_id%10000))
-a.defenderNameLab:setColor(ccc3(g.qualityColourConst.getColourByQualityId(b.quality)))
-a.defenderLvLab:setText(b.level)
-if b.guild_name==""then
-a.defenderGuildLab:setText(lang("ui_2017"))
-else
-a.defenderGuildLab:setText(b.guild_name)
-end
-a.defenderFcLab:setText(b.fight_force)
-else
-a.defenderNameLab:setText(string.format("%s.S%d",b.help_name,b.server_id%10000))
-a.defenderNameLab:setColor(ccc3(g.qualityColourConst.getColourByQualityId(b.help_quality)))
-a.defenderLvLab:setText(b.help_level)
-if b.help_guild_name==""then
-a.defenderGuildLab:setText(lang("ui_2017"))
-else
-a.defenderGuildLab:setText(b.help_guild_name)
-end
-a.defenderFcLab:setText(b.help_fight_force)
-a.ownerNameLab:setText(string.format("%s.S%d",b.name,b.server_id%10000))
-a.ownerNameLab:setColor(ccc3(g.qualityColourConst.getColourByQualityId(b.quality)))
-a.ownerLvLab:setText(b.level)
-if b.guild_name==""then
-a.ownerGuildLab:setText(lang("ui_2017"))
-else
-a.ownerGuildLab:setText(b.guild_name)
-end
-a.ownerFcLab:setText(b.fight_force)
-end
-for c=1,5 do
-local d=a.heroUI[c]
-local e=b.formationInfo[c]
-if e then
-local f=g.databaseManager.heroReader:getRowById(e.htid)
-local h=HeroIconInfo:new()
-h:init(e)
-local i=BaseHeroIcon:new()
-i:setHeroInfo(h,100)
-d.profile:addChild(i)
-i:refreshPlayerTitle()
-local j=e.evolve_level>1 and"+"..e.evolve_level or""
-d.name:setText(f.name..j)
-d.name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(g.priceIconFactory:getPriceQualityByTypeAndID(g.priceTypeConst.HERO,e.htid))))
-else
-d.profile:setVisible(false)
-end
-end
-local k=g.databaseManager.robGrainCartReader:getRowById(b.car_tid)
-local l=k.loss_grain
-local m,n=math.floor(k.reward*l[1]/10000),math.floor(k.reward*l[2]/10000)
-if m==n then
-a.reward1:setText(m)
-else
-a.reward1:setText(string.format("%d~%d",m,n))
-end
-if b.gold_num>0 then
-local o,p=math.floor(b.gold_num*l[1]/10000),math.floor(b.gold_num*l[2]/10000)
-if o==p then
-a.reward2:setText(o)
-else
-a.reward2:setText(string.format("%d~%d",o,p))
-end
-else
-a.reward2:setVisible(false)
-end
-local q=g.databaseManager.heroReader:getInfoById(b.utid)
-local r=b.dress_id
-local s=g.databaseManager.fashionReader:getRowById(b.dress_id)
-local t=s["model"][q.sex]
-a:addArmature(t,q)
-local u=g.databaseManager.robGrainConfigReader:getRowById(1)
-local v=u.grainWar_cd+RobGrainData.last_rob_time-g.timeManager:getServerTime()
-if v<=0 then
-a.robLab:setText(lang("ui_4638"))
-g.util:shader(a.robBtn,0,true)
-else
-a.robTimerLab:setLessTime(v)
-g.util:shader(a.robBtn,1,true)
-end
-end
-function createTabEvent(a)
-local b={}
-b["Button_rob"]=
-function()
-a.robGrainProxy:robGrain(a.initData)
-end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Button_rob"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-return b
-end
-function getName(a)return g.panelNameConst.robGrainCartDetailPanel end
-function addArmature(a,b,c)
-local d={type=g.modelConst.MT_NPC,motion_id=b,npcData={},is_scale=c.is_scale}
-a.armature=g.actionDisplayManager:getActionSprite(d)
-a.armPnl:addNode(a.armature,1)
-end
-function clear(a)
-if a.robTimerLab then
-a.robTimerLab:dispose()
-a.robTimerLab=nil
-end
-if a.armature then
-a.armature:dispose()
-a.armature=nil
-end
-super.clear(a)
-end end)
+_R("game/modules/robGrain/RobGrainCartDetailPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)RobGrainProxy=require("game.modules.robGrain.RobGrainProxy")
+RobGrainData=g.mainData.robGrainData LessTimeLabelAdapter=require("ui.LessTimeLabelAdapter")BaseHeroIcon=require("game.struct.heroIcon.BaseHeroIcon")
+HeroIconInfo=require("game.struct.heroIcon.HeroIconInfo")
+function ctor(self,options,data)super.ctor(self,options)self.robGrainProxy=RobGrainProxy:ins()self.initData=self.robGrainProxy.tmpCart
+self:initPanel()end function initPanel(self)self.panel=g.baseJsonUI:new("UI_robGrain_cart_detail_panel")
+self:addWidget(self.panel)self.heroUI={}self:initComp()self:setDataToUI()self:setOutSideClose(true)end
+function initComp(self)self.armPnl=self.panel:getUIByName("Panel_arm")self.robLab=self.panel:getUIByName("Label_rob")
+self.robBtn=self.panel:getUIByName("Button_rob")self.defenderLab=self.panel:getUIByName("Label_defender")
+self.defenderNameLab=self.panel:getUIByName("Label_defenderName")self.defenderLvLab=self.panel:getUIByName("Label_defenderLv")
+self.defenderGuildLab=self.panel:getUIByName("Label_defenderClan")self.defenderFcPnl=self.panel:getUIByName("Panel_defenderFighting")
+self.defenderFcLab=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,-2)self.defenderFcPnl:addChild(self.defenderFcLab)
+self.ownerLab=self.panel:getUIByName("Label_owner")self.ownerNameLab=self.panel:getUIByName("Label_ownerName")
+self.ownerLvLab=self.panel:getUIByName("Label_ownerLv")self.ownerGuildLab=self.panel:getUIByName("Label_ownerClan")
+self.ownerFcPnl=self.panel:getUIByName("Panel_ownerFighting")self.ownerFcLab=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,-2)
+self.ownerFcPnl:addChild(self.ownerFcLab)local callback=function(...)self.robLab:setText(lang("ui_4638"))
+g.util:shader(self.robBtn,0,true)end self.robTimerLab=LessTimeLabelAdapter:new()self.robTimerLab:regInfo(self.robLab,nil,nil,callback)
+g.util.addLabelStrokeHex(self.robLab,"82240f",1)for i=1,5 do local tb={}tb.profile=self.panel:getUIByName("Image_hero"..i)
+tb.name=self.panel:getUIByName("Label_heroName"..i)table.insert(self.heroUI,tb)end self.reward1=self.panel:getUIByName("Label_reward1")
+self.reward2=self.panel:getUIByName("Label_reward2")self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())
+end function setDataToUI(self)local data=self.initData if data.help_name==""then self.ownerLab:setVisible(false)
+self.defenderNameLab:setText(string.format("%s.S%d",data.name,data.server_id%10000))self.defenderNameLab:setColor(ccc3(g.qualityColourConst.getColourByQualityId(data.quality)))
+self.defenderLvLab:setText(data.level)if data.guild_name==""then self.defenderGuildLab:setText(lang("ui_2017"))
+else self.defenderGuildLab:setText(data.guild_name)end self.defenderFcLab:setText(data.fight_force)else
+self.defenderNameLab:setText(string.format("%s.S%d",data.help_name,data.server_id%10000))self.defenderNameLab:setColor(ccc3(g.qualityColourConst.getColourByQualityId(data.help_quality)))
+self.defenderLvLab:setText(data.help_level)if data.help_guild_name==""then self.defenderGuildLab:setText(lang("ui_2017"))
+else self.defenderGuildLab:setText(data.help_guild_name)end self.defenderFcLab:setText(data.help_fight_force)
+self.ownerNameLab:setText(string.format("%s.S%d",data.name,data.server_id%10000))self.ownerNameLab:setColor(ccc3(g.qualityColourConst.getColourByQualityId(data.quality)))
+self.ownerLvLab:setText(data.level)if data.guild_name==""then self.ownerGuildLab:setText(lang("ui_2017"))
+else self.ownerGuildLab:setText(data.guild_name)end self.ownerFcLab:setText(data.fight_force)end for i=1,5 do
+local ui=self.heroUI[i]local heroData=data.formationInfo[i]if heroData then local record=g.databaseManager.heroReader:getRowById(heroData.htid)
+local heroIconInfo=HeroIconInfo:new()heroIconInfo:init(heroData)local heroIcon=BaseHeroIcon:new()heroIcon:setHeroInfo(heroIconInfo,100)
+ui.profile:addChild(heroIcon)heroIcon:refreshPlayerTitle()local evolveStr=heroData.evolve_level>1 and"+"..heroData.evolve_level or""
+ui.name:setText(record.name..evolveStr)ui.name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(g.priceIconFactory:getPriceQualityByTypeAndID(g.priceTypeConst.HERO,heroData.htid))))
+else ui.profile:setVisible(false)end end local cartDbData=g.databaseManager.robGrainCartReader:getRowById(data.car_tid)
+local lossRate=cartDbData.loss_grain local loss1,loss2=math.floor(cartDbData.reward*lossRate[1]/10000),math.floor(cartDbData.reward*lossRate[2]/10000)
+if loss1==loss2 then self.reward1:setText(loss1)else self.reward1:setText(string.format("%d~%d",loss1,loss2))
+end if data.gold_num>0 then local loss1,loss2=math.floor(data.gold_num*lossRate[1]/10000),math.floor(data.gold_num*lossRate[2]/10000)
+if loss1==loss2 then self.reward2:setText(loss1)else self.reward2:setText(string.format("%d~%d",loss1,loss2))
+end else self.reward2:setVisible(false)end local t_data=g.databaseManager.heroReader:getInfoById(data.utid)
+local dress_id=tonumber(data.dress_id)local record=(dress_id and dress_id>0)and g.databaseManager.fashionReader:getRowById(dress_id)or nil
+local motion_id=(record and record["model"]and record["model"][t_data.sex])or t_data.motion_id self:addArmature(motion_id,t_data)
+local cData=g.databaseManager.robGrainConfigReader:getRowById(1)local restTime=cData.grainWar_cd+RobGrainData.last_rob_time-g.timeManager:getServerTime()
+if restTime<=0 then self.robLab:setText(lang("ui_4638"))g.util:shader(self.robBtn,0,true)else self.robTimerLab:setLessTime(restTime)
+g.util:shader(self.robBtn,1,true)end end
+function createTabEvent(self)local tab={}tab["Button_rob"]=
+function()self.robGrainProxy:robGrain(self.initData)end return tab end
+function createTabSound(self)local tab={}tab["Button_rob"]=g.soundConst.SOUND_UI_NORMAL_CLICK return tab
+end function getName(self)return g.panelNameConst.robGrainCartDetailPanel end
+function addArmature(self,motion_id,heroData)local data={type=g.modelConst.MT_NPC,motion_id=motion_id,npcData={},is_scale=heroData.is_scale}
+self.armature=g.actionDisplayManager:getActionSprite(data)self.armPnl:addNode(self.armature,1)end
+function clear(self)if self.robTimerLab then self.robTimerLab:dispose()self.robTimerLab=nil end if self.armature then
+self.armature:dispose()self.armature=nil end super.clear(self)end
+end end,true)
 _R("game/modules/robGrain/RobGrainConveySuccessPanel",function(...) module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
 RobGrainProxy=_RM"robGrain.RobGrainProxy"
@@ -534,64 +418,28 @@ end
 _B(_M,"createTabEvent",533,"createTabSound",533)
 function getName(a)return g.panelNameConst.robGrainRankRewardPanel end
 _B(_M,"clear",2254) end)
-_R("game/modules/robGrain/RobGrainRefreshHintPanel",function(...) module(...,_SU"BasePanel",_PS)
-ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-RobGrainProxy=_RM"robGrain.RobGrainProxy"
-function ctor(a,b,c)
-super.ctor(a,b)
-a.initData=c
-a.robGrainProxy=RobGrainProxy:ins()
-a:initPanel()
-end
-function initPanel(a)
-a.panel=g.baseJsonUI:new("UI_robGrain_hint")
-a:addWidget(a.panel)
-a.hint1Lab=a.panel:getUIByName("Label_hint1")
-a.hint2Lab=a.panel:getUIByName("Label_hint2")
-a.checkBtn=a.panel:getUIByName("Button_check")
-a.checkImg=a.panel:getUIByName("Image_check")
-a.panel:getUIByName("Button_cancel"):enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,true)
-a.panel:getUIByName("Button_confirm"):enableTitleStroke(ccc3(0x82,0x24,0x0f),1,true)
-a.checkImg:setVisible(a.robGrainProxy.ignoreRefreshCost)
-a:initComp()
-a:setOutSideClose(true)
-end
-function initComp(a)
-a.hint1Lab:setText(a.initData.tip1)
-a.hint2Lab:setText(a.initData.tip2)
-a.panel:addEvent(a:createTabEvent())
-a.panel:addTouchBeginSoundMap(a:createTabSound())
-end
-function checkHandler(a)
-a.robGrainProxy.ignoreRefreshCost=not a.robGrainProxy.ignoreRefreshCost
-a.checkImg:setVisible(a.robGrainProxy.ignoreRefreshCost)
-end
-function createTabEvent(a)
-local b={}
-b["Button_check"]=
-function()
-a:checkHandler()
-end
-b["Button_cancel"]=
-function()
-a:close()
-end
-b["Button_confirm"]=
-function()
-a:close()
-a.initData.cb()
-end
-return b
-end
-function createTabSound(a)
-local b={}
-b["Button_check"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_cancel"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-b["Button_confirm"]=g.soundConst.SOUND_UI_NORMAL_CLICK
-return b
-end
-function getName(a)return g.panelNameConst.robGrainRefreshHintPanel end
-_B(_M,"clear",221) end)
+_R("game/modules/robGrain/RobGrainRefreshHintPanel",function()return function(...)
+module(...,seeall("ui.BasePanel"),package.seeall)ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")
+RobGrainProxy=require("game.modules.robGrain.RobGrainProxy")
+function ctor(self,options,data)super.ctor(self,options)self.initData=data self.robGrainProxy=RobGrainProxy:ins()
+self:initPanel()end function initPanel(self)self.panel=g.baseJsonUI:new("UI_robGrain_hint")self:addWidget(self.panel)
+self.hint1Lab=self.panel:getUIByName("Label_hint1")self.hint2Lab=self.panel:getUIByName("Label_hint2")
+self.checkBtn=self.panel:getUIByName("Button_check")self.checkImg=self.panel:getUIByName("Image_check")
+self.panel:getUIByName("Button_cancel"):enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,true)self.panel:getUIByName("Button_confirm"):enableTitleStroke(ccc3(0x82,0x24,0x0f),1,true)
+self.checkImg:setVisible(self.robGrainProxy.ignoreRefreshCost)self:initComp()self:setOutSideClose(true)
+end function initComp(self)self.hint1Lab:setText(self.initData.tip1)self.hint2Lab:setText(self.initData.tip2)
+self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())end
+function checkHandler(self)self.robGrainProxy.ignoreRefreshCost=not self.robGrainProxy.ignoreRefreshCost
+self.checkImg:setVisible(self.robGrainProxy.ignoreRefreshCost)end
+function createTabEvent(self)local tab={}tab["Button_check"]=
+function()self:checkHandler()end tab["Button_cancel"]=
+function()self:close()end tab["Button_confirm"]=
+function()local cb=self.initData and self.initData.cb self:close()if type(cb)=="function"then cb()end end
+return tab end function createTabSound(self)local tab={}tab["Button_check"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_cancel"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_confirm"]=g.soundConst.SOUND_UI_NORMAL_CLICK
+return tab end function getName(self)return g.panelNameConst.robGrainRefreshHintPanel end
+function clear(self)super.clear(self)end
+end end,true)
 _R("game/modules/robGrain/RobGrainScene",function(...) module(...,_SU"BaseScene",_PS)LessTimeLabelAdapter=require"ui.LessTimeLabelAdapter"RobGrainCart=_RM"robGrain.component.RobGrainCart"RobGrainProxy=_RM"robGrain.RobGrainProxy"RobGrainData=g.mainData.robGrainData Counter=_RS"counter.Counter"UIEffectUtil=require"ui.UIEffectUtil"FrameRate=60 ARM_PATH="common/"
 function ctor(a,b)super.ctor(a,options)a.robGrainProxy=RobGrainProxy:ins()a.carts={}a.cartsTimer={}a.extendInfo=true a.robGrainProxy:checkDataAvialable(function(...)a:initUI()end)end
 function initUI(a)a:loadRes()a.panel=g.baseJsonUI:new"UI_robGrain_main"a:addWidget(a.panel)a:initComp()a:setDataToUI()AudioEngine.playEffectByID(115)end
