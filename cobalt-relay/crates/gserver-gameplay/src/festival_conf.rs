@@ -117,7 +117,8 @@ id,price,charge_time,time,type,allbuy_reward,reward1,reward2,reward3,reward4,rew
 id,price,charge_time,time,type,allbuy_reward,reward1,reward2,reward3,reward4,reward5,reward6,reward7\n\
 0,0,0,0,array,array,array,array,array,array,array,array,array\n\
 1,30,90,7,\"1,1,1,1,1,1,1\",\"2|0|500,4|16012|3\",2|0|100,4|22102|2,4|22202|2,4|16012|2,4|17004|5,4|10204|20,2|0|300\n\
-2,98,90,7,\"1,1,1,1,1,1,1\",\"2|0|500,4|16012|3\",2|0|300,4|22102|5,4|22202|5,4|16012|5,4|28002|2,4|15005|300,2|0|888";
+2,98,90,7,\"1,1,1,1,1,1,1\",\"2|0|500,4|16012|3\",2|0|300,4|22102|5,4|22202|5,4|16012|5,4|28002|2,4|15005|300,2|0|888\n\
+3,328,90,7,\"1,1,1,1,1,1,1\",\"2|0|500,4|16012|3\",2|0|888,4|22102|10,4|22202|10,4|16012|10,4|28002|5,4|15005|600,2|0|2000";
 
 /// CSV for `"activity_recharge_fund"` (`ActRechargeFundData.lua`, `ActRechargeFundPanel.lua`).
 pub const CSV_RECHARGE_FUND: &str = "\

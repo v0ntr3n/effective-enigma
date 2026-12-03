@@ -952,6 +952,7 @@ void ApplyScrollViewOptions(cocos2d::ui::ScrollView* sv,
             static_cast<cocos2d::ui::SCROLLVIEW_DIR>(static_cast<int>(opt.direction())));
     }
     if (opt.has_bounceenable()) sv->setBounceEnabled(opt.bounceenable());
+    sv->setScrollBarEnabled(false);
 }
 
 void ApplyListViewOptions(cocos2d::ui::ListView* lv,

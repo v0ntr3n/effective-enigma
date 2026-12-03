@@ -559,14 +559,13 @@ fn record_full_recharge_with_festivals(profile: &mut PlayerProfile, gold_equiv: 
     // Unlock matching `activityWeekGift` `type == 2` recharge packs for the player's level bracket
     unlock_week_gift_by_rmb(profile, rmb, now_ts);
 
-    // Unlock `activity_week_fund` (`30` RMB = 300 NB, `98` RMB = 980 NB)
+    // Unlock `activity_week_fund` (`30` RMB = 300 NB, `98` RMB = 980 NB, `328` RMB = 3280 NB)
     let mut wf = get_sub_obj(profile, "week_fund");
     let mut va_open = obj_nested(&wf, "va_open_time");
-    if gold_equiv >= 300 && obj_u64(&va_open, "1", 0) == 0 {
-        va_open.insert("1".into(), PlayerJson::from(now_ts));
-    }
-    if gold_equiv >= 980 && obj_u64(&va_open, "2", 0) == 0 {
-        va_open.insert("2".into(), PlayerJson::from(now_ts));
+    for (idx_k, req_nb) in [("1", 300u64), ("2", 980), ("3", 3_280)] {
+        if gold_equiv >= req_nb && obj_u64(&va_open, idx_k, 0) == 0 {
+            va_open.insert(idx_k.into(), PlayerJson::from(now_ts));
+        }
     }
     wf.insert("va_open_time".into(), PlayerJson::Object(va_open));
     set_sub_obj(profile, "week_fund", wf);
@@ -1232,6 +1231,7 @@ fn build_week_fund_value(profile: &PlayerProfile) -> Value {
     let mut va_rew = obj_nested(&wf, "va_reward");
     va_rew.entry("1".into()).or_insert_with(PlayerJson::empty_object);
     va_rew.entry("2".into()).or_insert_with(PlayerJson::empty_object);
+    va_rew.entry("3".into()).or_insert_with(PlayerJson::empty_object);
     let all_rw = obj_u64(&wf, "all_reward", 0) as i32;
     Value::map([
         ("va_open_time", player_json_to_amf3(&PlayerJson::Object(va_open))),
@@ -4038,7 +4038,7 @@ pub fn try_handle_event_or_pay_rpc(
                 Ok(opt) => opt.unwrap_or(1),
                 Err(code) => return Some(Err(code)),
             };
-            if !(1..=2).contains(&ftype) {
+            if !(1..=3).contains(&ftype) {
                 return Some(Err("invalid_fund_type".into()));
             }
             let day = match parse_optional_positive_u32(arg_val(req, 1), "invalid_day") {

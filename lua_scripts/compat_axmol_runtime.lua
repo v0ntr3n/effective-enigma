@@ -276,6 +276,16 @@ if ccs and ccs.ArmatureAnimation then local _animStop=function(self)if self.getC
 local okId,movId=pcall(self.getCurrentMovementID,self)if okId and type(movId)=="string"and movId~=""then
 pcall(self.gotoAndPause,self,0)end end end _installDefaults(ccs.ArmatureAnimation,{stop=_animStop,pause=_animStop,
 resume=function(self)if self.getCurrentMovementID and self.play then local okId,movId=pcall(self.getCurrentMovementID,self)
-if okId and type(movId)=="string"and movId~=""then pcall(self.play,self,movId)end end end,})end rawset(_G,"__KESTREL_AXMOL_RUNTIME_SHIM__",true)
+if okId and type(movId)=="string"and movId~=""then pcall(self.play,self,movId)end end end,})end
+do local function _disableScrollBarsTree(node)if not node then return end if type(node.setScrollBarEnabled)=="function"then
+pcall(node.setScrollBarEnabled,node,false)end if type(node.getChildren)=="function"then local okC,children=pcall(node.getChildren,node)
+if okC and type(children)=="table"then for i=1,#children do _disableScrollBarsTree(children[i])end end end end
+for _,svCls in ipairs({axui.ScrollView,axui.ListView,axui.PageView})do if type(svCls)=="table"and type(svCls.create)=="function"then
+local origCreate=svCls.create _setClsMethod(svCls,"create",function(...)local w=origCreate(...)if w and type(w.setScrollBarEnabled)=="function"then
+pcall(w.setScrollBarEnabled,w,false)end return w end)end end
+local grCls=rawget(_G,"GUIReader")or(ccs and ccs.GUIReader)if type(grCls)=="table"then
+for _,mName in ipairs({"widgetFromJsonFile","widgetFromPbFile"})do if type(grCls[mName])=="function"then
+local origLoad=grCls[mName]grCls[mName]=function(...)local root=origLoad(...)_disableScrollBarsTree(root)return root end end end end end
+rawset(_G,"__KESTREL_AXMOL_RUNTIME_SHIM__",true)
 if type(package)=="table"and type(package.loaded)=="table"then package.loaded["compat_axmol_runtime"]=true
 end return true
