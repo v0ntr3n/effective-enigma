@@ -144,10 +144,25 @@ self:_safeHideDataLoading(callbackName)elseif ret.err=="ok"and(callbackName=="us
 else print(string.format("callbackName:%s, err:%s",tostring(callbackName),tostring(ret.err)))if ret.err~="ok"then
 if callbackName~=nil then self:_safeHideDataLoading(callbackName)if context and context[3]==nil then self.mContext[callbackName]=nil
 if type(self._timestamp_map)=="table"then self._timestamp_map[callbackName]=nil end end end self:_refreshOldestSendTimestamp()
+local errStr=tostring(ret.err)local cbStr=tostring(callbackName)
+local isCopyRpc=(cbStr=="copy.attack"or cbStr=="copy.pass"or cbStr=="copy.sweep"or cbStr=="ecopy.attack"or cbStr=="ecopy.pass"or cbStr=="ecopy.sweep")
+if isCopyRpc and((type(gTbl)=="table"and gTbl._autoCopyEnabled)or errStr=="not_enough_execution")then
+if type(gTbl)=="table"then
+if gTbl.loadingManager and type(gTbl.loadingManager.hideSwitchLoading)=="function"then pcall(gTbl.loadingManager.hideSwitchLoading,gTbl.loadingManager)end
+local wasAuto=gTbl._autoCopyEnabled
+gTbl._autoCopyEnabled=false
+if gTbl.alertSuspend and type(gTbl.alertSuspend.showAlert)=="function"then
+local tip=(errStr=="not_enough_execution")and(wasAuto and"Auto PB dừng: Hết thể lực!"or"Không đủ thể lực!")or(errStr=="attack_limit_reached"and"Auto PB dừng: Hết lượt đánh!"or("Auto PB dừng: "..errStr))
+pcall(gTbl.alertSuspend.showAlert,gTbl.alertSuspend,tip)
+end
+end
+if type(sendNotification)=="function"then pcall(sendNotification,"AUTO_COPY_SKIP_DONE",{success=false,stopped=true,err=errStr})end
+else
 local hostVal=(type(gTbl)=="table"and gTbl.host)or self.mHost or""local pidVal=(type(gTbl)=="table"and gTbl.pid)or""
 local msg=string.format("callbackName: %s\nhost:%s\npid:%s\ntoken:%s\nerr: %s",tostring(callbackName),
 tostring(hostVal),tostring(pidVal),tostring(self.mToken),tostring(ret.err))local titlePrefix=type(lang)=="function"and lang("translate_1295")or"Error: "
 if type(CCMessageBox)=="function"then pcall(CCMessageBox,msg,tostring(titlePrefix)..tostring(ret.err))end
+end
 elseif callbackName~=nil then self:_safeHideDataLoading(callbackName)self:_refreshOldestSendTimestamp()
 end end end end end end function sendUnusedMsg(self)if self._isDisposed then return end if self.mConn==nil then
 self:showReconnectPanel()return end local amf3Mod=_resolveAmf3()if type(amf3Mod)~="table"or type(amf3Mod.encode)~="function"then

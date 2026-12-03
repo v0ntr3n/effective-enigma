@@ -1256,7 +1256,7 @@ g.moduleManager.open(g.panelNameConst.copyPanel,{copyChapterId=nextChap})return 
 self:_refreshAutoCopyBtn()g.alertSuspend:showAlert("Auto PB: Đã hoàn thành các ải đã mở!")return end
 local dto=g.databaseManager.copyReader:getCopyInfoById(targetId)if dto and dto.levelLimit and dto.levelLimit>g.mainData.userdata.level then
 g._autoCopyEnabled=false self:_refreshAutoCopyBtn()g.alertSuspend:showAlert(string.format("Auto PB dừng: Cần đạt cấp %d",dto.levelLimit))
-return end local needExec=(dto and tonumber(dto.executionSpendSuccess))or 5 local curExec=tonumber(g.mainData.userdata.execution)or 0
+return end local srvExec=(self._copyChapterDto and self._copyChapterDto.copyType==CopyConsts.COPY_TYPE_2)and 12 or 6 local needExec=math.max((dto and tonumber(dto.executionSpendSuccess))or 5,srvExec)local curExec=tonumber(g.mainData.userdata.execution)or 0
 if curExec<needExec then g._autoCopyEnabled=false self:_refreshAutoCopyBtn()g.alertSuspend:showAlert("Auto PB dừng: Hết thể lực!")
 return end if not copyProxy:checkFightByIdCondition(targetId)then g._autoCopyEnabled=false self:_refreshAutoCopyBtn()
 return end self._autoCopyInFlight=true copyProxy:fightById(targetId,nil,true,true)end
