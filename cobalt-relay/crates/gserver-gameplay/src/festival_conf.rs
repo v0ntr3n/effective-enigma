@@ -43,22 +43,61 @@ id,activityTime,ShowTime,Choose_hero\n\
 0,array,0,array\n\
 1,\"0,100000\",86400,\"101,201,301,401\"";
 
-/// CSV for `"discount"` (`ActivityDiscountData.lua`, `ActivityDiscountCell.lua`).
-/// Includes rows across days `1..=5` so `cur_day` always resolves active discounted packs.
-pub const CSV_DISCOUNT: &str = "\
-id,day,level_limit,ware_buy_type,ware_buy_limit,item_discount,item_price,item_id_num\n\
-id,day,level_limit,ware_buy_type,ware_buy_limit,item_discount,item_price,item_id_num\n\
-0,0,array,0,0,0,array,array\n\
-1,1,\"1,200\",1,5,5,2|88,4|16012|2\n\
-2,1,\"1,200\",1,5,5,2|188,4|22102|5\n\
-3,1,\"1,200\",1,3,5,2|388,4|28002|2\n\
-4,2,\"1,200\",1,5,5,2|88,4|16012|2\n\
-5,2,\"1,200\",1,5,5,2|188,4|22102|5\n\
-6,2,\"1,200\",1,3,5,2|388,4|28002|2\n\
-7,3,\"1,200\",1,5,5,2|88,4|16012|2\n\
-8,3,\"1,200\",1,5,5,2|188,4|22202|5\n\
-9,4,\"1,200\",1,5,5,2|88,4|16012|2\n\
-10,5,\"1,200\",1,5,5,2|88,4|16012|2";
+/// Official `"discount"` CSV pulled from VNG vnsg2 (`275` items across days `1..=3`,
+/// `ActivityDiscountData.lua`, `ActivityDiscountCell.lua`).
+pub const CSV_DISCOUNT: &str = include_str!("data/official_discount.csv");
+
+/// Parsed entry from `CSV_DISCOUNT` for `discount.buy` / `mergeDiscount.buy`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DiscountOffer {
+    pub id: u32,
+    pub unit_gold: u64,
+    pub reward_type: u32,
+    pub reward_tid: u32,
+    pub reward_qty: u64,
+    pub buy_limit: u32,
+}
+
+/// Looks up an official `discount` offer by `id` from `CSV_DISCOUNT`.
+pub fn lookup_discount_offer(target_id: u32) -> Option<DiscountOffer> {
+    for line in CSV_DISCOUNT.lines().skip(3) {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Ok(cells) = split_csv_line(trimmed) else {
+            continue;
+        };
+        if cells.len() < 7 {
+            continue;
+        }
+        let Ok(id) = cells[0].trim().parse::<u32>() else {
+            continue;
+        };
+        if id != target_id {
+            continue;
+        }
+        let mut rw_parts = cells[3].trim().split('|');
+        let reward_type = rw_parts.next()?.parse::<u32>().ok()?;
+        let reward_tid = rw_parts.next()?.parse::<u32>().ok()?;
+        let reward_qty = rw_parts.next()?.parse::<u64>().ok()?;
+
+        let mut price_parts = cells[4].trim().split('|');
+        let _price_type = price_parts.next()?;
+        let unit_gold = price_parts.next()?.parse::<u64>().ok()?;
+
+        let buy_limit = cells[6].trim().parse::<u32>().ok()?;
+        return Some(DiscountOffer {
+            id,
+            unit_gold,
+            reward_type,
+            reward_tid,
+            reward_qty,
+            buy_limit,
+        });
+    }
+    None
+}
 
 /// CSV for `"activity_login_reward"` (`ActivityLoginRewardItem.lua`, `ActivityLoginRewardCell.lua`).
 pub const CSV_LOGIN_REWARD: &str = "\

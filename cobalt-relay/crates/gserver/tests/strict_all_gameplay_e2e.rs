@@ -5276,7 +5276,7 @@ fn active_events_instant_buy_welfare_passes_vip_and_wal_restart_e2e() {
     assert_eq!(client.call_rpc("multipleFunds.useVoucher", vec![Value::Int(1)], false).err, "ok");
 
     assert_eq!(client.call_rpc("discount.getInfo", vec![], false).err, "ok");
-    assert_eq!(client.call_rpc("discount.buy", vec![Value::Int(1), Value::Int(3)], false).err, "ok");
+    assert_eq!(client.call_rpc("discount.buy", vec![Value::Int(2), Value::Int(3)], false).err, "ok");
     assert_eq!(client.call_rpc("loginReward.getInfo", vec![], false).err, "ok");
     assert_eq!(client.call_rpc("loginReward.make", vec![Value::Int(1)], false).err, "ok");
     assert_eq!(client.call_rpc("consume.getInfo", vec![], false).err, "ok");

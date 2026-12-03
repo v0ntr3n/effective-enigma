@@ -4324,27 +4324,29 @@ pub fn try_handle_event_or_pay_rpc(
                 Ok(opt) => opt.unwrap_or(1),
                 Err(code) => return Some(Err(code)),
             };
-            if num > 10 {
-                return Some(Err("discount_limit_reached".into()));
-            }
-            let (unit_gold, rw_tid, rw_qty, limit): (u64, u32, u32, u32) = match id {
-                1 | 4 | 7 | 9 | 10 => (88, 16_012, 2, 5),
-                2 | 5 => (188, 22_102, 5, 5),
-                8 => (188, 22_202, 5, 5),
-                _ => (388, 28_002, 2, 3),
+            let Some(offer) = gserver_gameplay::festival_conf::lookup_discount_offer(id) else {
+                return Some(Err("invalid_discount_id".into()));
             };
             let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 let mut dc = get_sub_obj(p, "festival_discount");
                 let k = id.to_string();
                 let bought = obj_u64(&dc, &k, 0) as u32;
-                if bought + num > limit {
+                if bought.saturating_add(num) > offer.buy_limit {
                     return Err(PlayerError::InvalidParameter("discount_limit_reached".into()));
                 }
-                p.consume_currency(CurrencyType::Gold, unit_gold * u64::from(num), now_ts)?;
+                let total_gold = offer
+                    .unit_gold
+                    .checked_mul(u64::from(num))
+                    .ok_or_else(|| PlayerError::InvalidParameter("invalid_buy_num".into()))?;
+                let total_qty = offer
+                    .reward_qty
+                    .checked_mul(u64::from(num))
+                    .ok_or_else(|| PlayerError::InvalidParameter("invalid_buy_num".into()))?;
+                p.consume_currency(CurrencyType::Gold, total_gold, now_ts)?;
                 let (d, _) = grant_triplets(
                     p,
-                    &[(4, rw_tid, u64::from(rw_qty) * u64::from(num))],
+                    &[(offer.reward_type, offer.reward_tid, total_qty)],
                     now_ts,
                 )?;
                 delta.merge(d);
