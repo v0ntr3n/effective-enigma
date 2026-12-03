@@ -188,6 +188,13 @@ impl ServerWorld {
         };
 
         let mut gameplay = GameplayEngine::new(0x4F4D_4733_515F_564E);
+        let boot_ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(1_796_000_000);
+        gameplay
+            .events_db
+            .load_or_init(&config.data_dir.join("events_db.json"), boot_ts);
         let snap_arena = bxh_snapshot.extract_arena_players();
         if !snap_arena.is_empty() {
             gameplay.arena.seed_competitors_with_htid(

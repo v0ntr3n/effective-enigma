@@ -214,7 +214,7 @@ pub fn execute_gm_command(
 
     let summary = match cmd {
         GmCommand::Help => {
-            "GM Commands: /help | /gold <amt> | /recharge <nb> | /silver <amt> | /vip <0..16> | /level <1..200> | /item <tid> <qty> | /hero <htid> | /mail [tid] [qty] | /heal".to_owned()
+            "GM Commands: /help | /gold <amt> | /recharge <nb> | /silver <amt> | /vip <0..16> | /level <1..200> | /item <tid> <qty> | /hero <htid> | /mail [tid] [qty] | /heal | /event [list|reroll|day +3|open|close|reset]".to_owned()
         }
         GmCommand::Gold(delta) => {
             player.gold = player.gold.saturating_add(delta).max(0);

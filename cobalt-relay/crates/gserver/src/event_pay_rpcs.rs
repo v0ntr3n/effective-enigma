@@ -5,7 +5,6 @@ use std::collections::BTreeMap;
 
 use gserver_data::GameDataStore;
 use gserver_gameplay::engine::GameplayEngine;
-use gserver_gameplay::festival_conf::build_activity_conf_dto;
 use gserver_player::{
     classify_template_id, BagDelta, CurrencyType, JsonValue as PlayerJson, PlayerError,
     PlayerProfile, PlayerStore,
@@ -1775,7 +1774,7 @@ pub fn try_handle_event_or_pay_rpc(
         // Active Official Event Lineup (`[tm]activity.getActivityConf` & `[tm]allActivity.getActivityInfo`)
         // ====================================================================
         "activity.getActivityConf" => {
-            let ret = dto_to_amf3(&build_activity_conf_dto(now_ts), false);
+            let ret = dto_to_amf3(&gameplay.events_db.build_activity_conf_dto(now_ts), false);
             Some(Ok(PlayerRpcSuccess {
                 ret,
                 caller_pushes: Vec::new(),

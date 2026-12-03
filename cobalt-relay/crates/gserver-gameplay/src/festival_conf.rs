@@ -2,9 +2,14 @@
 //! strictly obeying `BaseCsvReader.lua` (>= 4 non-empty lines, RFC-4180 quoted `array` / `array3` cells)
 //! and `ActRedPointManager.lua` safety invariants (excluding nil-proxy `activity_recharge_double`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 
 use crate::protocol::DtoValue;
+
+/// Complete official VNG vnsg2 event catalog (77 cleaned & validated events pulled from
+/// `activity.getActivityConf([0])`), stored as `key\tduration_days\tbucket\tversion\tescaped_csv`.
+pub const OFFICIAL_EVENTS_TSV: &str = include_str!("data/official_events.tsv");
 
 /// Active festival keys opened in `activity.getActivityConf` / `tmActivity.getActivityConf`.
 pub const ACTIVE_FESTIVAL_KEYS: &[&str] = &[
@@ -340,6 +345,614 @@ fn split_csv_line(line: &str) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
+/// Single official event record stored in the local server's event database.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OfficialEventRecord {
+    pub key: String,
+    pub duration_days: u32,
+    /// `"core"` | `"rot_major"` | `"rot_mini"` | `"rot_gift"` | `"rot_task"` | `"archive"`
+    pub bucket: String,
+    pub version: u32,
+    pub csv_data: String,
+}
+
+/// One resolved rotating event active on the current VN calendar day (`UTC+7`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActiveRotatingSlot {
+    pub key: String,
+    pub bucket: String,
+    pub start_time: u64,
+    pub end_time: u64,
+    pub duration_days: u32,
+}
+
+fn unescape_tsv_field(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            match chars.next() {
+                Some('n') => out.push('\n'),
+                Some('t') => out.push('\t'),
+                Some('\\') => out.push('\\'),
+                Some(other) => {
+                    out.push('\\');
+                    out.push(other);
+                }
+                None => out.push('\\'),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+fn parse_official_events_tsv(tsv: &str) -> BTreeMap<String, OfficialEventRecord> {
+    let mut map = BTreeMap::new();
+    for line in tsv.lines() {
+        let trimmed = line.trim_end_matches(['\r', '\n']);
+        if trimmed.is_empty() {
+            continue;
+        }
+        let mut parts = trimmed.splitn(5, '\t');
+        let (Some(key), Some(dur_s), Some(bucket), Some(ver_s), Some(esc_csv)) = (
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+            parts.next(),
+        ) else {
+            continue;
+        };
+        if key == "activity_recharge_double" {
+            continue;
+        }
+        let csv_data = unescape_tsv_field(esc_csv);
+        if validate_base_csv_reader(&csv_data).is_err() {
+            continue;
+        }
+        let duration_days = dur_s.trim().parse::<u32>().unwrap_or(7).clamp(1, 30);
+        let version = ver_s.trim().parse::<u32>().unwrap_or(1).max(1);
+        map.insert(
+            key.to_owned(),
+            OfficialEventRecord {
+                key: key.to_owned(),
+                duration_days,
+                bucket: bucket.trim().to_owned(),
+                version,
+                csv_data,
+            },
+        );
+    }
+    map
+}
+
+fn splitmix64(mut x: u64) -> u64 {
+    x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    x ^ (x >> 31)
+}
+
+fn json_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 8);
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => {
+                out.push_str(&format!("\\u{:04x}", c as u32));
+            }
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// Persistent local server event database & official-style daily random rotation scheduler.
+///
+/// Stores all 77 official VNG events pulled from `activity.getActivityConf`, persists
+/// rotation state & catalog summary to `<data_dir>/events_db.json` (and loads optional
+/// refreshed pulls from `<data_dir>/events_db.tsv`), and rotates 5 official events across
+/// VN calendar days (`UTC+7`) on authentic 3/4/7-day cycles without back-to-back repeats.
+#[derive(Debug, Clone)]
+pub struct EventScheduleDb {
+    db_path: Option<PathBuf>,
+    catalog: BTreeMap<String, OfficialEventRecord>,
+    pub rotation_seed: u64,
+    pub day_offset: i64,
+    pub auto_rotate: bool,
+    pub conf_version: u32,
+    pub pinned_open: BTreeSet<String>,
+    pub pinned_closed: BTreeSet<String>,
+}
+
+impl Default for EventScheduleDb {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl EventScheduleDb {
+    pub const DEFAULT_SEED: u64 = 0x564E_5347_3230_3236;
+    const VN_TZ_OFFSET_SECS: i64 = 7 * 3600;
+
+    pub fn new() -> Self {
+        Self {
+            db_path: None,
+            catalog: parse_official_events_tsv(OFFICIAL_EVENTS_TSV),
+            rotation_seed: Self::DEFAULT_SEED,
+            day_offset: 0,
+            auto_rotate: true,
+            conf_version: 1,
+            pinned_open: BTreeSet::new(),
+            pinned_closed: BTreeSet::new(),
+        }
+    }
+
+    pub fn catalog(&self) -> &BTreeMap<String, OfficialEventRecord> {
+        &self.catalog
+    }
+
+    /// Loads `<data_dir>/events_db.json` (plus optional `<data_dir>/events_db.tsv` catalog
+    /// override from `scripts/pull_official_events.py`) or initializes and writes it to disk.
+    pub fn load_or_init(&mut self, json_path: &Path, now_ts: u64) {
+        self.db_path = Some(json_path.to_path_buf());
+        let tsv_override = json_path.with_extension("tsv");
+        if let Ok(tsv_txt) = std::fs::read_to_string(&tsv_override) {
+            for (k, rec) in parse_official_events_tsv(&tsv_txt) {
+                self.catalog.insert(k, rec);
+            }
+        }
+        if let Ok(txt) = std::fs::read_to_string(json_path) {
+            self.parse_persisted_state(&txt);
+        }
+        let _ = self.save(now_ts);
+    }
+
+    fn parse_persisted_state(&mut self, txt: &str) {
+        let extract_u64 = |key: &str| -> Option<u64> {
+            let needle = format!("\"{key}\"");
+            let pos = txt.find(&needle)?;
+            let rest = &txt[pos + needle.len()..];
+            let colon = rest.find(':')?;
+            let after = rest[colon + 1..].trim_start();
+            let digits: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
+            digits.parse::<u64>().ok()
+        };
+        let extract_i64 = |key: &str| -> Option<i64> {
+            let needle = format!("\"{key}\"");
+            let pos = txt.find(&needle)?;
+            let rest = &txt[pos + needle.len()..];
+            let colon = rest.find(':')?;
+            let after = rest[colon + 1..].trim_start();
+            let num: String = after
+                .chars()
+                .enumerate()
+                .take_while(|&(i, c)| c.is_ascii_digit() || (i == 0 && c == '-'))
+                .map(|(_, c)| c)
+                .collect();
+            num.parse::<i64>().ok()
+        };
+        let extract_bool = |key: &str| -> Option<bool> {
+            let needle = format!("\"{key}\"");
+            let pos = txt.find(&needle)?;
+            let rest = &txt[pos + needle.len()..];
+            let colon = rest.find(':')?;
+            let after = rest[colon + 1..].trim_start();
+            if after.starts_with("true") {
+                Some(true)
+            } else if after.starts_with("false") {
+                Some(false)
+            } else {
+                None
+            }
+        };
+        let extract_str_array = |key: &str| -> Option<BTreeSet<String>> {
+            let needle = format!("\"{key}\"");
+            let pos = txt.find(&needle)?;
+            let rest = &txt[pos + needle.len()..];
+            let open = rest.find('[')?;
+            let close = rest[open + 1..].find(']')?;
+            let inner = &rest[open + 1..open + 1 + close];
+            let mut set = BTreeSet::new();
+            let mut in_q = false;
+            let mut cur = String::new();
+            for ch in inner.chars() {
+                if ch == '"' {
+                    if in_q {
+                        if !cur.is_empty() && cur != "activity_recharge_double" {
+                            set.insert(std::mem::take(&mut cur));
+                        }
+                        in_q = false;
+                    } else {
+                        in_q = true;
+                    }
+                } else if in_q {
+                    cur.push(ch);
+                }
+            }
+            Some(set)
+        };
+
+        if let Some(seed) = extract_u64("rotation_seed") {
+            self.rotation_seed = seed;
+        }
+        if let Some(off) = extract_i64("day_offset") {
+            self.day_offset = off;
+        }
+        if let Some(ar) = extract_bool("auto_rotate") {
+            self.auto_rotate = ar;
+        }
+        if let Some(ver) = extract_u64("conf_version") {
+            self.conf_version = (ver as u32).max(1);
+        }
+        if let Some(open) = extract_str_array("pinned_open") {
+            self.pinned_open = open;
+        }
+        if let Some(closed) = extract_str_array("pinned_closed") {
+            self.pinned_closed = closed;
+        }
+    }
+
+    /// Writes the local server event schedule & full official catalog index to `events_db.json`
+    /// (plus `events_db.tsv` if not yet present on disk).
+    pub fn save(&self, now_ts: u64) -> std::io::Result<()> {
+        let Some(ref path) = self.db_path else {
+            return Ok(());
+        };
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let active = self.resolve_active_rotating(now_ts);
+        let mut out = String::with_capacity(8192);
+        out.push_str("{\n");
+        out.push_str("  \"source\": \"vng_official_vnsg2\",\n");
+        out.push_str(&format!("  \"updated_at\": {},\n", now_ts));
+        out.push_str(&format!("  \"rotation_seed\": {},\n", self.rotation_seed));
+        out.push_str(&format!("  \"day_offset\": {},\n", self.day_offset));
+        out.push_str(&format!("  \"auto_rotate\": {},\n", self.auto_rotate));
+        out.push_str(&format!("  \"conf_version\": {},\n", self.conf_version));
+        out.push_str(&format!("  \"catalog_count\": {},\n", self.catalog.len()));
+
+        let fmt_set = |s: &BTreeSet<String>| -> String {
+            let items: Vec<String> = s.iter().map(|k| format!("\"{}\"", json_escape(k))).collect();
+            format!("[{}]", items.join(", "))
+        };
+        out.push_str(&format!(
+            "  \"pinned_open\": {},\n",
+            fmt_set(&self.pinned_open)
+        ));
+        out.push_str(&format!(
+            "  \"pinned_closed\": {},\n",
+            fmt_set(&self.pinned_closed)
+        ));
+
+        out.push_str("  \"active_rotating\": [\n");
+        for (idx, slot) in active.iter().enumerate() {
+            let comma = if idx + 1 < active.len() { "," } else { "" };
+            out.push_str(&format!(
+                "    {{\"key\": \"{}\", \"bucket\": \"{}\", \"duration_days\": {}, \"start_time\": {}, \"end_time\": {}}}{}\n",
+                json_escape(&slot.key),
+                json_escape(&slot.bucket),
+                slot.duration_days,
+                slot.start_time,
+                slot.end_time,
+                comma
+            ));
+        }
+        out.push_str("  ],\n");
+
+        out.push_str("  \"catalog\": [\n");
+        let total = self.catalog.len();
+        for (idx, rec) in self.catalog.values().enumerate() {
+            let comma = if idx + 1 < total { "," } else { "" };
+            let rows = rec.csv_data.lines().count().saturating_sub(3);
+            out.push_str(&format!(
+                "    {{\"key\": \"{}\", \"bucket\": \"{}\", \"duration_days\": {}, \"version\": {}, \"rows\": {}}}{}\n",
+                json_escape(&rec.key),
+                json_escape(&rec.bucket),
+                rec.duration_days,
+                rec.version,
+                rows,
+                comma
+            ));
+        }
+        out.push_str("  ]\n");
+        out.push_str("}\n");
+
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, out.as_bytes())?;
+        std::fs::rename(&tmp, path)?;
+
+        let tsv_path = path.with_extension("tsv");
+        if !tsv_path.exists() {
+            let _ = std::fs::write(&tsv_path, OFFICIAL_EVENTS_TSV.as_bytes());
+        }
+        Ok(())
+    }
+
+    fn bucket_keys(&self, bucket: &str) -> Vec<&OfficialEventRecord> {
+        self.catalog
+            .values()
+            .filter(|r| r.bucket == bucket && !self.pinned_closed.contains(&r.key))
+            .collect()
+    }
+
+    fn pick_index_no_repeat(
+        seed: u64,
+        salt: u64,
+        cycle: i64,
+        len: usize,
+        avoid: Option<usize>,
+    ) -> usize {
+        if len <= 1 {
+            return 0;
+        }
+        let h = splitmix64(seed ^ salt ^ (cycle as u64).wrapping_mul(0x517C_C1B7_2722_0A95));
+        let idx = (h as usize) % len;
+        if Some(idx) == avoid {
+            (idx + 1 + ((h >> 16) as usize % (len - 1))) % len
+        } else {
+            idx
+        }
+    }
+
+    /// Resolves today's active rotating official events (5 concurrent slots across 3/4/7-day cycles)
+    /// aligned to VN midnight (`UTC+7`), shifting naturally across calendar days.
+    pub fn resolve_active_rotating(&self, now_ts: u64) -> Vec<ActiveRotatingSlot> {
+        if !self.auto_rotate {
+            return Vec::new();
+        }
+        let vn_secs = (now_ts as i64).saturating_add(Self::VN_TZ_OFFSET_SECS);
+        let real_day = vn_secs.div_euclid(86_400);
+        let eff_day = real_day.saturating_add(self.day_offset);
+
+        // (bucket, cycle_days, count, salt)
+        let bucket_specs: &[(&str, i64, usize, u64)] = &[
+            ("rot_major", 7, 1, 0x1111_2222_3333_4444),
+            ("rot_mini", 3, 1, 0x5555_6666_7777_8888),
+            ("rot_gift", 4, 1, 0x9999_AAAA_BBBB_CCCC),
+            ("rot_task", 3, 2, 0xDDDD_EEEE_FFFF_1234),
+        ];
+
+        let mut out = Vec::new();
+        let mut chosen_keys = BTreeSet::new();
+
+        for &(bucket, cycle_days, count, salt) in bucket_specs {
+            let pool = self.bucket_keys(bucket);
+            if pool.is_empty() {
+                continue;
+            }
+            let cycle = eff_day.div_euclid(cycle_days);
+            let cycle_start_eff_day = cycle * cycle_days;
+            // Translate back to real Unix time so `start_time <= now_ts < end_time` holds even under `/event day +N`
+            let cycle_start_real_day = cycle_start_eff_day - self.day_offset;
+            let start_time = (cycle_start_real_day * 86_400 - Self::VN_TZ_OFFSET_SECS).max(1) as u64;
+            let end_time = start_time.saturating_add((cycle_days as u64) * 86_400);
+
+            let prev_first = if pool.len() > 1 {
+                Some(Self::pick_index_no_repeat(
+                    self.rotation_seed,
+                    salt,
+                    cycle - 1,
+                    pool.len(),
+                    None,
+                ))
+            } else {
+                None
+            };
+
+            let mut avoid = prev_first;
+            for pick_i in 0..count.min(pool.len()) {
+                let idx = Self::pick_index_no_repeat(
+                    self.rotation_seed,
+                    salt ^ ((pick_i as u64).wrapping_mul(0x9E37_79B9)),
+                    cycle,
+                    pool.len(),
+                    avoid,
+                );
+                let rec = pool[idx];
+                avoid = Some(idx);
+                if chosen_keys.insert(rec.key.clone()) {
+                    out.push(ActiveRotatingSlot {
+                        key: rec.key.clone(),
+                        bucket: bucket.to_owned(),
+                        start_time,
+                        end_time,
+                        duration_days: cycle_days as u32,
+                    });
+                }
+            }
+        }
+        out
+    }
+
+    /// Builds `[tm]activity.getActivityConf` combining the 15 official core events + today's
+    /// 5 randomly-rotated official events + any manually pinned events.
+    pub fn build_activity_conf_dto(&self, now_ts: u64) -> DtoValue {
+        let core_start = now_ts.saturating_sub(86_400);
+        let core_end = now_ts.saturating_add(90 * 86_400);
+        let mut arr_data = BTreeMap::new();
+
+        // 1. Core always-on events (authentic official CSVs from catalog; Time Machine keeps
+        // `activityTime[1]=0` so it opens immediately without a 10h delay).
+        let fallback_core: &[(&str, &str)] = &[
+            ("activity_time_machine", CSV_ACTIVITY_TIME_MACHINE),
+            ("discount", CSV_DISCOUNT),
+            ("activity_login_reward", CSV_LOGIN_REWARD),
+            ("activity_recharge_reward", CSV_SINGLE_RECHARGE),
+            ("activity_recharge", CSV_ACCUM_RECHARGE),
+            ("activity_consume", CSV_CONSUME_GOLD),
+            ("activity_month_fund", CSV_MONTH_FUND),
+            ("activity_week_fund", CSV_NEW_WEEK_FUND),
+            ("activity_recharge_fund", CSV_RECHARGE_FUND),
+            ("activity_weekly", CSV_ACTIVITY_WEEKLY),
+            ("activity_monthly", CSV_ACTIVITY_MONTHLY),
+            ("activity_beauty", CSV_ACTIVITY_BEAUTY),
+            ("activity_activeTaskShop", CSV_ACTIVE_TASK_SHOP),
+            ("activity_8years", CSV_ACTIVITY_8YEARS),
+            ("battlePass_optional", CSV_BATTLEPASS_OPTIONAL),
+        ];
+        for &(fid, fallback_csv) in fallback_core {
+            if self.pinned_closed.contains(fid) {
+                continue;
+            }
+            let csv = if fid == "activity_time_machine" {
+                CSV_ACTIVITY_TIME_MACHINE
+            } else {
+                self.catalog
+                    .get(fid)
+                    .map(|r| r.csv_data.as_str())
+                    .unwrap_or(fallback_csv)
+            };
+            arr_data.insert(fid.to_owned(), build_festival_entry(csv, core_start, core_end));
+        }
+
+        // 2. Today's randomly rotated official events
+        for slot in self.resolve_active_rotating(now_ts) {
+            if let Some(rec) = self.catalog.get(&slot.key) {
+                arr_data.insert(
+                    slot.key,
+                    build_festival_entry(&rec.csv_data, slot.start_time, slot.end_time),
+                );
+            }
+        }
+
+        // 3. Manually pinned events from any of the 77 official catalog entries
+        for key in &self.pinned_open {
+            if key == "activity_recharge_double" || self.pinned_closed.contains(key) {
+                continue;
+            }
+            if let Some(rec) = self.catalog.get(key) {
+                let end = now_ts.saturating_add(u64::from(rec.duration_days.max(1)) * 86_400);
+                arr_data.insert(
+                    key.clone(),
+                    build_festival_entry(&rec.csv_data, core_start, end),
+                );
+            }
+        }
+
+        DtoValue::map([
+            ("version", DtoValue::from(self.conf_version.max(1))),
+            ("arrData", DtoValue::Map(arr_data)),
+        ])
+    }
+
+    /// Executes `/event [list|reroll|day <N>|open <key>|close <key>|catalog|reset]` in-game GM command.
+    pub fn handle_gm_command(&mut self, args_raw: &str, now_ts: u64) -> String {
+        let mut parts = args_raw.split_whitespace();
+        let sub = parts.next().unwrap_or("list").to_ascii_lowercase();
+        match sub.as_str() {
+            "list" | "status" => self.format_active_summary(now_ts, "[Event DB]"),
+            "reroll" | "random" => {
+                self.rotation_seed = splitmix64(self.rotation_seed ^ now_ts ^ u64::from(self.conf_version));
+                self.conf_version = self.conf_version.saturating_add(1);
+                let _ = self.save(now_ts);
+                self.format_active_summary(
+                    now_ts,
+                    "[Event DB] Da random lai SK moi (vao lai game de thay):",
+                )
+            }
+            "day" => {
+                let Some(arg) = parts.next() else {
+                    return "[Event DB] Cu phap: /event day +1 | +3 | +7 | 0".to_owned();
+                };
+                if arg == "0" {
+                    self.day_offset = 0;
+                } else if let Some(rest) = arg.strip_prefix('+') {
+                    let Ok(d) = rest.parse::<i64>() else {
+                        return "[Event DB] So ngay khong hop le (vd: /event day +3)".to_owned();
+                    };
+                    self.day_offset = self.day_offset.saturating_add(d);
+                } else if let Ok(d) = arg.parse::<i64>() {
+                    self.day_offset = self.day_offset.saturating_add(d);
+                } else {
+                    return "[Event DB] So ngay khong hop le (vd: /event day +3)".to_owned();
+                }
+                self.conf_version = self.conf_version.saturating_add(1);
+                let _ = self.save(now_ts);
+                self.format_active_summary(
+                    now_ts,
+                    &format!("[Event DB] Chuyen lich sang day_offset={:+}:", self.day_offset),
+                )
+            }
+            "open" => {
+                let Some(key) = parts.next() else {
+                    return "[Event DB] Cu phap: /event open <ten_su_kien>".to_owned();
+                };
+                if key == "activity_recharge_double" || !self.catalog.contains_key(key) {
+                    return format!(
+                        "[Event DB] Khong tim thay SK '{key}' trong DB ({} SK official).",
+                        self.catalog.len()
+                    );
+                }
+                self.pinned_closed.remove(key);
+                self.pinned_open.insert(key.to_owned());
+                self.conf_version = self.conf_version.saturating_add(1);
+                let _ = self.save(now_ts);
+                format!("[Event DB] Da mo SK '{key}' (vao lai game de thay).")
+            }
+            "close" => {
+                let Some(key) = parts.next() else {
+                    return "[Event DB] Cu phap: /event close <ten_su_kien>".to_owned();
+                };
+                self.pinned_open.remove(key);
+                self.pinned_closed.insert(key.to_owned());
+                self.conf_version = self.conf_version.saturating_add(1);
+                let _ = self.save(now_ts);
+                format!("[Event DB] Da dong SK '{key}' (vao lai game de thay).")
+            }
+            "catalog" | "all" => {
+                let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+                for rec in self.catalog.values() {
+                    *counts.entry(rec.bucket.as_str()).or_insert(0) += 1;
+                }
+                let summary: Vec<String> = counts
+                    .into_iter()
+                    .map(|(b, n)| format!("{b}={n}"))
+                    .collect();
+                format!(
+                    "[Event DB] Tong {} SK official trong DB local ({}). Dung /event reroll | /event day +3 | /event open <key>",
+                    self.catalog.len(),
+                    summary.join(", ")
+                )
+            }
+            "reset" => {
+                self.day_offset = 0;
+                self.auto_rotate = true;
+                self.pinned_open.clear();
+                self.pinned_closed.clear();
+                self.conf_version = self.conf_version.saturating_add(1);
+                let _ = self.save(now_ts);
+                self.format_active_summary(now_ts, "[Event DB] Da reset lich xoay vong SK mac dinh:")
+            }
+            _ => "[Event DB] Lenh: /event list | reroll | day +3 | open <key> | close <key> | catalog | reset".to_owned(),
+        }
+    }
+
+    fn format_active_summary(&self, now_ts: u64, prefix: &str) -> String {
+        let slots = self.resolve_active_rotating(now_ts);
+        let names: Vec<String> = slots
+            .iter()
+            .map(|s| {
+                let rem_h = s.end_time.saturating_sub(now_ts) / 3600;
+                format!("{}({}h)", s.key, rem_h)
+            })
+            .collect();
+        format!(
+            "{prefix} [DB: {} SK official | day_offset={:+} | xoay hom nay: {}]",
+            self.catalog.len(),
+            self.day_offset,
+            names.join(", ")
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -380,5 +993,60 @@ mod tests {
                 .unwrap_or_else(|e| panic!("festival {fid} invalid CSV: {e}"));
             assert!(rows >= 1, "{fid} must contain at least 1 data row");
         }
+    }
+
+    #[test]
+    fn official_events_db_loads_all_77_events_and_rotates_randomly_across_days() {
+        let mut db = EventScheduleDb::new();
+        assert_eq!(db.catalog().len(), 77);
+        for (k, rec) in db.catalog() {
+            assert_ne!(k, "activity_recharge_double");
+            validate_base_csv_reader(&rec.csv_data)
+                .unwrap_or_else(|e| panic!("official event {k} invalid CSV: {e}"));
+        }
+
+        let day0_ts = 1_796_256_000u64;
+        let rot0 = db.resolve_active_rotating(day0_ts);
+        let rot3 = db.resolve_active_rotating(day0_ts + 3 * 86_400);
+        let rot7 = db.resolve_active_rotating(day0_ts + 7 * 86_400);
+        assert_eq!(rot0.len(), 5, "expected 5 concurrent rotating official events");
+        assert_eq!(rot3.len(), 5);
+        assert_eq!(rot7.len(), 5);
+        // 3-day mini/task slots must rotate cleanly to non-repeating events
+        let k0: Vec<&str> = rot0.iter().map(|s| s.key.as_str()).collect();
+        let k3: Vec<&str> = rot3.iter().map(|s| s.key.as_str()).collect();
+        let k7: Vec<&str> = rot7.iter().map(|s| s.key.as_str()).collect();
+        assert_ne!(k0, k3, "3-day rotation must change active events");
+        assert_ne!(k0, k7, "7-day rotation must change active events");
+
+        // Scheduled DTO contains all 15 core keys + 5 rotating events and every CSV is valid
+        let dto = db.build_activity_conf_dto(day0_ts);
+        let arr = dto.get("arrData").and_then(DtoValue::as_map).unwrap();
+        assert_eq!(arr.len(), ACTIVE_FESTIVAL_KEYS.len() + 5);
+        for (fid, entry) in arr {
+            let st = entry.get("start_time").and_then(DtoValue::as_u64).unwrap();
+            let et = entry.get("end_time").and_then(DtoValue::as_u64).unwrap();
+            assert!(st <= day0_ts && day0_ts < et, "{fid} must be active right now");
+            let csv = entry.get("data").and_then(DtoValue::as_str).unwrap();
+            validate_base_csv_reader(csv).unwrap_or_else(|e| panic!("{fid}: {e}"));
+        }
+
+        // GM reroll & persistence round-trip
+        let tmp_dir = std::env::temp_dir().join(format!("gserver_events_db_test_{}", std::process::id()));
+        let db_file = tmp_dir.join("events_db.json");
+        db.load_or_init(&db_file, day0_ts);
+        assert!(db_file.exists());
+        let seed_before = db.rotation_seed;
+        let msg = db.handle_gm_command("reroll", day0_ts);
+        assert!(msg.contains("77 SK official"));
+        assert_ne!(db.rotation_seed, seed_before);
+        let _ = db.handle_gm_command("open activity_bingo", day0_ts);
+        assert!(db.pinned_open.contains("activity_bingo"));
+
+        let mut reloaded = EventScheduleDb::new();
+        reloaded.load_or_init(&db_file, day0_ts);
+        assert_eq!(reloaded.rotation_seed, db.rotation_seed);
+        assert!(reloaded.pinned_open.contains("activity_bingo"));
+        let _ = std::fs::remove_dir_all(&tmp_dir);
     }
 }

@@ -11,11 +11,12 @@ use crate::battle_copy::{
     SoaringCopyEngine, SuperMapEngine, SuperMapTaskEngine, TmProgressEngine, TmTreasureBoxEngine,
     WorldBossAndRebelEngine,
 };
-use crate::chat_gm::{ChatChannel, ChatMsgType, ChatService};
+use crate::chat_gm::{build_chat_push_dto, ChatChannel, ChatErrorCode, ChatMsgType, ChatService};
 use crate::cross_guild::CrossGuildEngine;
+use crate::festival_conf::EventScheduleDb;
 use crate::mail::MailAndRewardCenter;
 use crate::player::PlayerState;
-use crate::protocol::{rpc, DtoValue, PushPacket, RpcRequest, RpcResponse};
+use crate::protocol::{push, rpc, DtoValue, PushPacket, RpcRequest, RpcResponse};
 use crate::shop_pub::{
     ActivityDiscountShopEngine, BabelTowerShopEngine, RafflePool, SecondaryRaffleHub, ShopEngine,
     TavernRaffleEngine, TimeMachineTraderEngine,
@@ -66,6 +67,7 @@ pub struct GameplayEngine {
     pub super_map_tasks: SuperMapTaskEngine,
     pub super_map: SuperMapEngine,
     pub cross_guild: CrossGuildEngine,
+    pub events_db: EventScheduleDb,
     pub bound_tcp_port: u16,
 }
 
@@ -350,6 +352,7 @@ impl GameplayEngine {
             super_map_tasks: SuperMapTaskEngine::new(),
             super_map: SuperMapEngine::new(),
             cross_guild: CrossGuildEngine::new(),
+            events_db: EventScheduleDb::new(),
             bound_tcp_port: 9001,
         }
     }
@@ -524,20 +527,52 @@ impl GameplayEngine {
                         .unwrap_or("");
                     let online_uids: Vec<u64> = self.players.keys().copied().collect();
                     let mut sender = self.players.remove(&uid).unwrap();
-                    let (ret, sp, pp) = self.chat.send_channel_message(
-                        channel,
-                        msg_type,
-                        text,
-                        &mut sender,
-                        &online_uids,
-                        &mut self.mail_center,
-                        &mut self.town,
-                        now_ts,
-                    );
-                    self.players.insert(uid, sender);
-                    client_pushes.extend(sp);
-                    peer_pushes.extend(pp);
-                    Ok(ret)
+                    let trimmed = text.trim();
+                    if sender.gm_enabled
+                        && (trimmed.eq_ignore_ascii_case("/event")
+                            || trimmed.to_ascii_lowercase().starts_with("/event "))
+                    {
+                        let rest = trimmed.get(6..).unwrap_or("").trim();
+                        let summary = self.events_db.handle_gm_command(rest, now_ts);
+                        let gm_push = PushPacket::new(
+                            push::CHAT_GET_MSG,
+                            build_chat_push_dto(
+                                ChatChannel::Private,
+                                ChatMsgType::Normal,
+                                &summary,
+                                0,
+                                "[GM]",
+                                1,
+                                99,
+                                15,
+                                6,
+                                0,
+                                &sender.uname,
+                                sender.quality,
+                                now_ts,
+                            ),
+                            now_ts,
+                        );
+                        let ret = ChatService::send_response_dto(ChatErrorCode::Succ, &summary, 0);
+                        self.players.insert(uid, sender);
+                        client_pushes.push(gm_push);
+                        Ok(ret)
+                    } else {
+                        let (ret, sp, pp) = self.chat.send_channel_message(
+                            channel,
+                            msg_type,
+                            text,
+                            &mut sender,
+                            &online_uids,
+                            &mut self.mail_center,
+                            &mut self.town,
+                            now_ts,
+                        );
+                        self.players.insert(uid, sender);
+                        client_pushes.extend(sp);
+                        peer_pushes.extend(pp);
+                        Ok(ret)
+                    }
                 }
                 rpc::CHAT_SEND_PERSONAL => {
                     let target_name = req.args.first().and_then(DtoValue::as_str).unwrap_or("");
@@ -3104,7 +3139,7 @@ impl GameplayEngine {
                             ret
                         })
                 }
-                rpc::ACTIVITY_GET_CONF => Ok(crate::festival_conf::build_activity_conf_dto(now_ts)),
+                rpc::ACTIVITY_GET_CONF => Ok(self.events_db.build_activity_conf_dto(now_ts)),
 
                 _ => Err("unsupported_method"),
             }
