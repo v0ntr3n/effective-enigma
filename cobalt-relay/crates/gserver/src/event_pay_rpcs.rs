@@ -1217,11 +1217,12 @@ fn build_month_fund_value(profile: &PlayerProfile) -> Value {
     let mf = get_sub_obj(profile, "month_fund");
     let va_rt = obj_nested(&mf, "va_recharge_time");
     let va_rec = obj_nested(&mf, "va_rec_info");
-    let box_rw = obj_u64(&mf, "box_reward", 0) as i32;
+    let box_rw = obj_u64(&mf, "box_reward", 0);
     Value::map([
         ("va_recharge_time", player_json_to_amf3(&PlayerJson::Object(va_rt))),
         ("va_rec_info", player_json_to_amf3(&PlayerJson::Object(va_rec))),
-        ("box_reward", Value::Int(box_rw)),
+        ("box_reward", u64_to_amf3(box_rw)),
+        ("all_rechage_reward", u64_to_amf3(box_rw)),
     ])
 }
 
@@ -4021,6 +4022,37 @@ pub fn try_handle_event_or_pay_rpc(
             }))
         }
 
+        "activityMonthFund.recAllReward" => {
+            let mut delta = BagDelta::new();
+            let res = store.mutate_player(uid, now_ts, |p| {
+                let mut mf = get_sub_obj(p, "month_fund");
+                if obj_u64(&mf, "box_reward", 0) > 0 {
+                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                }
+                mf.insert("box_reward".into(), PlayerJson::from(now_ts));
+                set_sub_obj(p, "month_fund", mf);
+                let (d, _) = grant_triplets(p, &[(2, 0, 500), (4, 28_002, 2)], now_ts)?;
+                delta.merge(d);
+                Ok(())
+            });
+            if let Err(e) = res {
+                return Some(Err(map_player_err(e)));
+            }
+            resync_gameplay_with_store(store, gameplay, data_store, uid);
+            let updated = store.get_player(uid).expect("exists");
+            let mut pushes = Vec::new();
+            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
+                pushes.push(bp);
+            }
+            pushes.push(build_user_update_env(updated, is_tm, now_i64));
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::String("ok".into()),
+                caller_pushes: pushes,
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
         "activityWeekFund.getInfo" => {
             let Some(profile) = store.get_player(uid) else {
                 return Some(Err("player_missing".into()));
@@ -4120,7 +4152,7 @@ pub fn try_handle_event_or_pay_rpc(
                 let mut vr = obj_nested(&rf, "va_receive");
                 let k = id.to_string();
                 let cur = obj_u64(&vr, &k, 0);
-                if cur >= 5 {
+                if cur >= 10 {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
                 vr.insert(k, PlayerJson::from(cur + 1));

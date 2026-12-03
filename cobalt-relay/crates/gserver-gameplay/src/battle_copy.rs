@@ -2114,6 +2114,11 @@ impl CopyCampaignEngine {
         Ok((DtoValue::from("ok"), pushes))
     }
 
+    /// Sets the durable `fresherRewardIndex` hydrated from `PlayerProfile::va_config`.
+    pub fn set_fresher_reward_index(&mut self, uid: u64, idx: u32) {
+        self.fresher_reward_index.insert(uid, idx);
+    }
+
     /// Claims starter progression reward (`copy.fetchFresherReward` / `timeMachineCopy.fetchFresherReward`).
     pub fn fetch_fresher_reward(
         &mut self,

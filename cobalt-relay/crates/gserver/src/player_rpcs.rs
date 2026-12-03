@@ -182,6 +182,20 @@ pub(crate) fn resync_gameplay_with_store(
             gp.chat_ban_until = prev.chat_ban_until;
         }
         gameplay.register_player(gp);
+        if let Some(idx) = profile
+            .va_config
+            .get("fresher_reward_index")
+            .and_then(PlayerJson::as_u64)
+        {
+            gameplay.copy.set_fresher_reward_index(uid, idx as u32);
+        } else if profile
+            .va_config
+            .get("fresher_reward_claimed")
+            .and_then(PlayerJson::as_bool)
+            == Some(true)
+        {
+            gameplay.copy.set_fresher_reward_index(uid, 2);
+        }
         gameplay.cross_guild.sync_players(&mut gameplay.players);
     }
 }
@@ -5015,17 +5029,28 @@ pub fn try_handle_player_rpc(
             let Some(cur) = store.get_player(uid) else {
                 return Some(Err("player_missing".to_string()));
             };
-            if cur
+            let already_done = cur
                 .va_config
                 .get("fresher_reward_claimed")
                 .and_then(PlayerJson::as_bool)
                 == Some(true)
-            {
+                || cur
+                    .va_config
+                    .get("fresher_reward_index")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0)
+                    >= 2;
+            if already_done {
+                gameplay.copy.set_fresher_reward_index(uid, 2);
                 return Some(Err("already_claimed".to_string()));
             }
+            let mut delta = BagDelta::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 p.grant_currency(CurrencyType::Gold, 500, now_ts);
                 p.grant_currency(CurrencyType::Copper, 50_000, now_ts);
+                let (_, d) = p.add_item_with_delta(33_014, 1, now_ts)?;
+                delta.merge(d);
+                p.set_user_config("fresher_reward_index", PlayerJson::from(2u32))?;
                 p.set_user_config("fresher_reward_claimed", PlayerJson::Bool(true))
             });
             if let Err(e) = res {
@@ -5033,13 +5058,19 @@ pub fn try_handle_player_rpc(
             }
             resync_gameplay_with_store(store, gameplay, data_store, uid);
             let updated = store.get_player(uid).expect("exists");
+            let mut pushes = Vec::new();
+            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
+                pushes.push(bp);
+            }
+            pushes.push(build_user_update_env(updated, is_tm, now_i64));
             Some(Ok(PlayerRpcSuccess {
                 ret: Value::map([
                     ("ret", Value::String("ok".into())),
+                    ("fresherRewardIndex", Value::Int(2)),
                     ("gold", Value::Int(500)),
                     ("copper", Value::Int(50_000)),
                 ]),
-                caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
+                caller_pushes: pushes,
                 peer_pushes: Vec::new(),
                 refresh_roles_pid: None,
             }))

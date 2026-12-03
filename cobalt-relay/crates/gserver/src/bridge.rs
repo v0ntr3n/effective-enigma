@@ -1042,6 +1042,20 @@ pub fn import_gameplay_engines_from_profile_with_options(
     import_cross_guild: bool,
 ) {
     let uid = profile.uid;
+    if let Some(idx) = profile
+        .va_config
+        .get("fresher_reward_index")
+        .and_then(PlayerJson::as_u64)
+    {
+        gameplay.copy.set_fresher_reward_index(uid, idx as u32);
+    } else if profile
+        .va_config
+        .get("fresher_reward_claimed")
+        .and_then(PlayerJson::as_bool)
+        == Some(true)
+    {
+        gameplay.copy.set_fresher_reward_index(uid, 2);
+    }
     if let Some(v) = profile.raffle_state.get("gp_arena") {
         gameplay.arena.import_player_state(uid, &player_json_to_dto(v));
     }
