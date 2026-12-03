@@ -3029,7 +3029,7 @@ _panel=nil _data=nil _listViewAdapter=nil _needAddNum=nil
 function ctor(self,args,tb)g.assetManager:loadRes(TX_URL1)g.assetManager:loadRes(wupinhuode_huodejiangli_down1)
 self._proxy=self.CopyProxy:ins()super.ctor(self,args)self._panel=nil self._needAddNum=tb.needAddNum self._isSweepAll=tb.isSweepAll
 self._data=tb.data self._copyId=tb.copyId self:_initLayout()self:setBlackBg()g.mainData.userdata:bindSetter("level",self._levelChange,self)
-self:addNoter()end function _levelChange(self)self._pauseSweep=true end
+self:addNoter()end function _levelChange(self)self._pauseSweep=false end
 function _lvupPanelClose(self)if not self._pauseSweep then return end self._pauseSweep=false self:_recircleTimer()
 end function addNoter(self)regNotification(g.noteConst.LEVELREWARD_CLOSE_PANEL,self._lvupPanelClose,self)
 regNotification(g.noteConst.LEVEL_UP_PANEL_CLOSE,self._lvupPanelClose,self)end
@@ -3065,14 +3065,14 @@ function _overlapTotalRewards(self,rewards)local rewards=self._totalData local t
 copper=copper+var.copper var.item=var.item or{}for itemId,num in pairs(var.item)do local isNew=true for itemId1,num1 in pairs(tb)do
 if tonumber(itemId)==tonumber(itemId1)then isNew=false tb[itemId]=num1+num end end if isNew then tb[itemId]=num
 end end end local temp={}temp.copper=copper temp.totalNum=#rewards temp.item=tb return temp end
-function _clearTimer(self)if self._timerId~=-1 then g.timerManager:removeTimer(self._timerId)self._timerId=-1
+function _clearTimer(self)if self._timerId and self._timerId~=-1 then g.timerManager:removeTimer(self._timerId)self._timerId=-1
 end end function _reSweep(self)self:_clearTimer()if self._proxy:getCopyLessTimes(self._copyId)<1 then Logger.showTrace("理论上是不会走到这里的，出错了");self:_sweepEnd();return end
 local itemId=g.databaseManager.currentConfigReader:getSweepItemId()if itemId then local itemNum=g.mainData.bagData:getNumByTempId(itemId)
 if itemNum<1 then g.alertSuspend:showAlert(lang("shen_113"));self:_sweepEnd();return end end local function sweepCb(data)
 if not self._addHistoryData then return end self:_addHistoryData(data)self:_addData(data[1])self._needAddNum=self._needAddNum-1
 self:_recircleTimer()end if self._proxy:fightSweep(1,sweepCb,true)==false then self:_sweepEnd()end self:_updateDropItems()
 end function _addData(self,data)self._dataLen=self._dataLen+1 self._listViewAdapter:addData(data)if self._dataLen>2 then
-self._listViewAdapter:scrollToPercent(100,0.2)end end
+self._listViewAdapter:jumpToPercent(100)end end
 function _initListView(self)self._listViewAdapter=ListViewWithBaseCellAdapter:new()self._listViewAdapter:regUI(self._panel:getUIByName("ListView_saoDang"),self.CopySweepItem,150,3)
 self._listViewAdapter:regCellCreater(self._createListViewCell,self)self._listViewAdapter:setBoundariesGap(0,50)
 self:_addHistoryData(self._data)self._dataLen=#self._data self._listViewAdapter:resetData(self._data)end

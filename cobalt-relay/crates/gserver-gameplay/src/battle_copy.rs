@@ -1702,20 +1702,18 @@ impl CopyCampaignEngine {
                 return Err(e);
             }
         };
+        let prev_level = player.level;
         *player = staged_player;
-        pushes.insert(
-            0,
-            PlayerState::build_user_update_push(
-                [
-                    ("execution", DtoValue::from(player.execution)),
-                    ("execution_time", DtoValue::from(player.execution_time)),
-                    ("level", DtoValue::from(player.level)),
-                    ("exp", DtoValue::from(player.exp)),
-                    ("fight_force", DtoValue::from(player.fight_force())),
-                ],
-                now_ts,
-            ),
-        );
+        let mut user_fields = vec![
+            ("execution", DtoValue::from(player.execution)),
+            ("execution_time", DtoValue::from(player.execution_time)),
+            ("exp", DtoValue::from(player.exp)),
+            ("fight_force", DtoValue::from(player.fight_force())),
+        ];
+        if player.level != prev_level {
+            user_fields.push(("level", DtoValue::from(player.level)));
+        }
+        pushes.insert(0, PlayerState::build_user_update_push(user_fields, now_ts));
 
         let star_status = if chapter_id < 2001 {
             0u32
@@ -1862,6 +1860,7 @@ impl CopyCampaignEngine {
         // Apply bag/reward grants before mutating execution/exp/level/attacks so `bag_full` rolls back cleanly.
         let mut pushes = grant_rewards_to_player(player, &all_rewards, now_ts)?;
 
+        let prev_level = player.level;
         player.execution -= needed_exec;
         player.execution_time = now_ts;
         let mut sweep_rounds = Vec::with_capacity(n as usize);
@@ -1888,19 +1887,16 @@ impl CopyCampaignEngine {
             }
         }
 
-        pushes.insert(
-            0,
-            PlayerState::build_user_update_push(
-                [
-                    ("execution", DtoValue::from(player.execution)),
-                    ("execution_time", DtoValue::from(player.execution_time)),
-                    ("level", DtoValue::from(player.level)),
-                    ("exp", DtoValue::from(player.exp)),
-                    ("fight_force", DtoValue::from(player.fight_force())),
-                ],
-                now_ts,
-            ),
-        );
+        let mut user_fields = vec![
+            ("execution", DtoValue::from(player.execution)),
+            ("execution_time", DtoValue::from(player.execution_time)),
+            ("exp", DtoValue::from(player.exp)),
+            ("fight_force", DtoValue::from(player.fight_force())),
+        ];
+        if player.level != prev_level {
+            user_fields.push(("level", DtoValue::from(player.level)));
+        }
+        pushes.insert(0, PlayerState::build_user_update_push(user_fields, now_ts));
 
         Ok((DtoValue::Array(sweep_rounds), pushes))
     }
@@ -2288,20 +2284,18 @@ impl CopyCampaignEngine {
                 return Err(e);
             }
         };
+        let prev_level = player.level;
         *player = staged_player;
-        pushes.insert(
-            0,
-            PlayerState::build_user_update_push(
-                [
-                    ("execution", DtoValue::from(player.execution)),
-                    ("execution_time", DtoValue::from(player.execution_time)),
-                    ("level", DtoValue::from(player.level)),
-                    ("exp", DtoValue::from(player.exp)),
-                    ("fight_force", DtoValue::from(player.fight_force())),
-                ],
-                now_ts,
-            ),
-        );
+        let mut user_fields = vec![
+            ("execution", DtoValue::from(player.execution)),
+            ("execution_time", DtoValue::from(player.execution_time)),
+            ("exp", DtoValue::from(player.exp)),
+            ("fight_force", DtoValue::from(player.fight_force())),
+        ];
+        if player.level != prev_level {
+            user_fields.push(("level", DtoValue::from(player.level)));
+        }
+        pushes.insert(0, PlayerState::build_user_update_push(user_fields, now_ts));
 
         let stamina_spent = swept_count * exec_cost;
         let trader_exp = u64::from(swept_count) * 10;
