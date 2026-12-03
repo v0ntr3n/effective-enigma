@@ -5055,6 +5055,11 @@ pub fn try_handle_event_or_pay_rpc(
                         si.insert(k, PlayerJson::Object(cell));
                         ey.insert("sign_info".into(), PlayerJson::Object(si));
                     }
+                    "activity8Years.recvWheelReward" => {
+                        let mut wr = obj_nested(&ey, "wheel_reward");
+                        wr.insert(k, PlayerJson::Bool(true));
+                        ey.insert("wheel_reward".into(), PlayerJson::Object(wr));
+                    }
                     "activity8Years.recvTaskReward" => {
                         let mut tc = obj_nested(&ey, "task_claimed");
                         tc.insert(k, PlayerJson::Bool(true));
@@ -5119,9 +5124,44 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         "activity8Years.luckyLottery" | "activity8Years.wheelLottery" => {
+            let count = match parse_optional_positive_u32(arg_val(req, 0), "invalid_lottery_num") {
+                Ok(opt) => opt.unwrap_or(1).clamp(1, 10),
+                Err(code) => return Some(Err(code)),
+            };
             let mut delta = BagDelta::new();
+            let mut wheel_positions: Vec<Value> = Vec::with_capacity(count as usize);
             let res = store.mutate_player(uid, now_ts, |p| {
-                let (d, _) = grant_triplets(p, &[(4, 16_012, 1), (4, 22_102, 2)], now_ts)?;
+                let mut ey = get_sub_obj(p, "eight_years");
+                if m == "activity8Years.wheelLottery" {
+                    let cur_ticket = obj_u64(&ey, "wheel_ticket", 2);
+                    let need = u64::from(count);
+                    if cur_ticket < need {
+                        return Err(PlayerError::InvalidParameter("insufficient_ticket".into()));
+                    }
+                    let cur_num = obj_u64(&ey, "wheel_num", 0);
+                    ey.insert("wheel_ticket".into(), PlayerJson::from(cur_ticket - need));
+                    ey.insert("wheel_num".into(), PlayerJson::from(cur_num + need));
+                    for i in 0..u64::from(count) {
+                        let mix = now_ts
+                            .wrapping_mul(6_364_136_223_846_793_005)
+                            .wrapping_add(uid.wrapping_mul(1_442_695_040_888_963_407))
+                            .wrapping_add((cur_num + i + 1).wrapping_mul(2_654_435_761));
+                        let slot = ((mix >> 16) % 8) as i32 + 1;
+                        wheel_positions.push(Value::Int(slot));
+                    }
+                } else {
+                    let cur_ticket = obj_u64(&ey, "lucky_ticket", 2);
+                    let need = u64::from(count);
+                    if cur_ticket >= need {
+                        ey.insert("lucky_ticket".into(), PlayerJson::from(cur_ticket - need));
+                    }
+                }
+                set_sub_obj(p, "eight_years", ey);
+                let (d, _) = grant_triplets(
+                    p,
+                    &[(4, 16_012, u64::from(count)), (4, 22_102, u64::from(count) * 2)],
+                    now_ts,
+                )?;
                 delta.merge(d);
                 Ok(())
             });
@@ -5136,16 +5176,23 @@ pub fn try_handle_event_or_pay_rpc(
             }
             pushes.push(build_user_update_env(updated, is_tm, now_i64));
             let ret = if m == "activity8Years.luckyLottery" {
-                Value::dense_array(vec![Value::dense_array(vec![
-                    Value::Int(1),
-                    Value::Int(2),
-                    Value::Int(3),
-                ])])
+                let draws: Vec<Value> = (0..count)
+                    .map(|_| {
+                        Value::dense_array(vec![Value::Int(1), Value::Int(2), Value::Int(3)])
+                    })
+                    .collect();
+                Value::dense_array(draws)
             } else {
                 Value::map([
                     ("ret", Value::String("ok".into())),
-                    ("pos_id", Value::map([("1", Value::Int(1))])),
-                    ("reward", triplets_to_amf3(&[(4, 16_012, 1), (4, 22_102, 2)])),
+                    ("pos_id", Value::dense_array(wheel_positions)),
+                    (
+                        "reward",
+                        triplets_to_amf3(&[
+                            (4, 16_012, u64::from(count)),
+                            (4, 22_102, u64::from(count) * 2),
+                        ]),
+                    ),
                 ])
             };
             Some(Ok(PlayerRpcSuccess {
