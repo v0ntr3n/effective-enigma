@@ -5663,8 +5663,9 @@ function parseData(a,b)
 if not g.festivalManager:isOpen(g.festivalConst.DISCOUNT)then return nil end
 a:init_data()
 for c,d in pairs(b)do
-if a.discountData[tonumber(c)].canBuyNum~=-1 then
-a.discountData[tonumber(c)].canBuyNum=a.discountData[tonumber(c)].canBuyNum-d
+local row=a.discountData[tonumber(c)]
+if row and row.canBuyNum~=-1 then
+row.canBuyNum=row.canBuyNum-d
 end
 end
 a:push2FixedTimeRefreshNoDelay()
