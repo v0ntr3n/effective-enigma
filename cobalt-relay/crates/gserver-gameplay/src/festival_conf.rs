@@ -125,9 +125,9 @@ pub const CSV_RECHARGE_FUND: &str = "\
 id,price,maxBuy_times,buy_time,total_time,return_times,way\n\
 id,price,maxBuy_times,buy_time,total_time,return_times,way\n\
 0,0,0,0,0,0,array\n\
-1,30,1,30,60,5,\"100,100,100,100,100\"\n\
-2,98,1,30,60,5,\"300,300,300,300,300\"\n\
-3,328,1,30,60,5,\"800,800,800,800,800\"";
+1,30,1,30,60,5,\"2|0|100,2|0|100,2|0|100,2|0|100,2|0|100\"\n\
+2,98,1,30,60,5,\"2|0|300,2|0|300,2|0|300,2|0|300,2|0|300\"\n\
+3,328,1,30,60,5,\"2|0|800,2|0|800,2|0|800,2|0|800,2|0|800\"";
 
 /// CSV for `"activity_weekly"` (`ActWeeklyData.lua`, `ActWeeklyProxy.lua`, `WEELY_COIN = 73`).
 pub const CSV_ACTIVITY_WEEKLY: &str = "\

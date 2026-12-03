@@ -1434,7 +1434,7 @@ end
 _B(_M,"barrageHandler",1123)
 function createTabEvent(a)
 local b={}
-b["Button_back"]=function()a:closeHandler()Logger.showInfo("下一步")a:nextGuide()end
+b["Button_back"]=function()a:closeHandler()Logger.showInfo("下一步")if a and type(a.nextGuide)=="function"then a:nextGuide()end end
 b["Panel_touch"]=function()a:imageHandler()end
 b["Button_attack"]=function()a:bossAttack()end
 b["Image_shouling"]=function()a:firstRewradHandler()Logger.showInfo("下一步")a:nextGuide()end
