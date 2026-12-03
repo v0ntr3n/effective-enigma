@@ -520,7 +520,7 @@ function sweepBossInPlaceForSweepProxy(a,b,c,d)a:setDiscoverId(b)if not c then l
 function onDiscoverFight(a,b,c)return a:onDiscoverBossFight(b,c)end
 function onDiscoverBossFight(a,b,c)if not c then local d=a:getEnemyInfo()c=d and d.monster_id end local e=c and g.databaseManager.discoverEnemyReader:getDiscoverEnemyById(c)or nil local f,h=a:getCanJumpDiscoverBoss()local i={}i.ret=b i.battle_bg=e and e.bg_challenge or nil i.discover_id=a._discover_id i.isJump=f if not a:getSkipFightState()then g.battleManager:creatFight(g.fightConst.COPY_DISCOVER,i)return end local j=a._boss_fight_done_cb a._boss_fight_done_cb=nil local function k(b)if b and b.fail then a:setAutoDiscoverState(false)g.alertSuspend:showAlert(lang"translate_1372"or"Khiêu chiến Thủ Lĩnh thất bại!")elseif b and b.drop and#b.drop>0 then pcall(function()g.rewardListInfoManager:showInfo(b.drop)end)end if j then j(b)end end if type(b)~="table"then k{fail=true}return end if(b.new or b.kill_reward)and not b.brid and not b.battleInfo then a:onDiscoverBossFightEnd(b,i,k)return end local l,m,n=a:_simulateBattleReportInPlace(b,i.battle_bg)if l and m and n then if m.appraisal==50 then a:sendDiscoverBossFightEnd(i,n,k)else k{fail=true}end return end g.battleManager:creatFight(g.fightConst.COPY_DISCOVER,i)end
 function sendDiscoverBossFightEnd(a,b,c,d)local e=function(c,e)a:onDiscoverBossFightEnd(c,b,d)end g.network:sendMsg(g.netConst.CS_DISCOVER_PASS_BOSS,e,{b.discover_id,c},a:getSkipFightState())end
-function onDiscoverBossFightEnd(a,b,c,d,e)local f={}if"fail"==b or type(b)~="table"then f.fail=true if d then d(f)end else g.mainData.discoverData:attackBoss(a._discover_id,b)local h={}if b.kill_reward then local i,j,k,l=g.util:parseDrops(b.kill_reward)local m=g.util:mergeTable(i,j)local n=g.util:mergeTable(k,l)local o=g.util:mergeTable(m,n)g.rewardManager:addRewardsByFixTb(j,false)h=o end if b.aventure then g.mainData.aventureData:addAventureByInfo(b.aventure)if a:getAutoDiscoverState()or e then a:autoHandleAventure(b.aventure)end end sendNotification(g.noteConst.NOTE_DISCOVER_FIRST_REWARD,a._discover_id)if(a:getAutoDiscoverState()or e)and a:checkCanGetFirstReward(a._discover_id)then a:onGetFirstReward(a._discover_id)end if d then f.drop=h d(f)end if not e then local p={}p.new=b.new p.damage=0 p.aventure=b.aventure p.have_drop=(h and#h>0)or false p.items=h sendNotification(g.noteConst.NOTE_DISCOVER_ATTACK,p)end end end
+function onDiscoverBossFightEnd(a,b,c,d,e)local f={}if"fail"==b or type(b)~="table"then f.fail=true if d then d(f)end else local wasPass=g.mainData.discoverData:getIsPassById(a._discover_id)g.mainData.discoverData:attackBoss(a._discover_id,b)local h={}if b.kill_reward then local i,j,k,l=g.util:parseDrops(b.kill_reward)local m=g.util:mergeTable(i,j)local n=g.util:mergeTable(k,l)local o=g.util:mergeTable(m,n)g.rewardManager:addRewardsByFixTb(j,false)h=o end if b.aventure then g.mainData.aventureData:addAventureByInfo(b.aventure)if a:getAutoDiscoverState()or e then a:autoHandleAventure(b.aventure)end end sendNotification(g.noteConst.NOTE_DISCOVER_FIRST_REWARD,a._discover_id)if(a:getAutoDiscoverState()or e)and a:checkCanGetFirstReward(a._discover_id)then a:onGetFirstReward(a._discover_id)end if a:getAutoDiscoverState()and(not wasPass)then a:setAutoDiscoverState(false)g.alertSuspend:showAlert("Đã diệt xong Thủ Lĩnh! Dừng Tự đánh.")end if d then f.drop=h d(f)end if not e then local p={}p.new=b.new p.damage=0 p.aventure=b.aventure p.have_drop=(h and#h>0)or false p.items=h sendNotification(g.noteConst.NOTE_DISCOVER_ATTACK,p)end end end
 function checkCanGetFirstReward(a,b)local c=g.mainData.discoverData:getEnemyInfoById(b)local d=c.is_pass if d and d<=0 then g.alertSuspend:showAlert(lang"discover_first_reward_tip")return end local e=g.mainData.discoverData:getCanGetRewardChapter(b)if not e then g.alertSuspend:showAlert(lang"have_get_reward")return end local f=g.mainData.bagData:bagIsFullByBagType(BagConsts.BAG_TREASURE)if f then return end return true end
 function onGetFirstReward(a,b)if a:checkCanGetFirstReward(b)then g.network:sendMsg(g.netConst.CS_DISCOVER_GET_FIRST_REWARD,function(c,d)a:sucessGetFirstReward(c,b)end,{b},true)return true end end
 function sucessGetFirstReward(a,b,c)if"ok"==b then g.mainData.discoverData:getFirstReward(c)local d=g.databaseManager.discoverChooseReader:getChooseDisoverByID(c)local e=d.first_reward g.rewardManager:addRewardsByFixTb(e,false)if a:getAutoDiscoverState()or a:getSkipFightState()then pcall(function()g.rewardListInfoManager:showInfo(e)end)else g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,e)end sendNotification(g.noteConst.NOTE_DISCOVER_FIRST_REWARD,c)end end end)
@@ -1185,8 +1185,12 @@ end
 a:startBackMove()
 end
 function resetDropResouce(a)a._lb_copper:setText("0")a._lb_exp:setText("0")end
-function cancelAutoDiscover(a)a._is_auto_discover=nil a:freshAutoAttackBtn()end
+function cancelAutoDiscover(a)a._is_auto_discover=nil a._proxy:setAutoDiscoverState(false)a:freshAutoAttackBtn()end
 function continueAutoDiscover(a)
+if not a._proxy:getAutoDiscoverState()then
+a:cancelAutoDiscover()
+return
+end
 if not a._is_auto_discover then
 local b=a._btn_auto:isVisible()
 if not b then
@@ -1326,6 +1330,10 @@ end
 function sendTimeUpdate(a)
 local b=false
 if a._is_auto_discover then
+if not a._proxy:getAutoDiscoverState()then
+a:cancelAutoDiscover()
+return
+end
 local c=a._proxy:checkCanDiscover()
 if c then
 a:playAttackEffect()
@@ -1418,6 +1426,7 @@ local c=a._proxy:checkCanAutoDiscover()
 if not a._is_boss and c then
 local d=a._proxy:checkCanDiscover()
 if c and d then
+a._proxy:setAutoDiscoverState(true)
 a._is_auto_discover=true
 a:freshAutoAttackBtn()
 a:sendTimeUpdate()

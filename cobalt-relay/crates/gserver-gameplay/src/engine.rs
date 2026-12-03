@@ -2108,7 +2108,7 @@ impl GameplayEngine {
                     Ok(self.world_boss_rebel.get_fiend_info(now_ts))
                 }
 
-                // --- Territory Exploration (`discover.*`) ---
+                // --- Territory Exploration (`discover.*`, `tmDiscover.*`) ---
                 "discover.getRewardCity" | "discover.getInfo" => {
                     Ok(self.discover.get_reward_city(uid))
                 }
@@ -2122,16 +2122,52 @@ impl GameplayEngine {
                     let city_id =
                         parse_optional_positive_dto_u32(req.args.first(), "invalid_city_id")?
                             .unwrap_or(1);
+                    let player = self.players.get_mut(&uid).unwrap();
+                    self.discover
+                        .attack_mob(player, city_id, now_ts)
+                        .map(|(ret, pushes)| {
+                            client_pushes.extend(pushes);
+                            ret
+                        })
+                }
+                "discover.quickAttack" => {
+                    let city_id =
+                        parse_optional_positive_dto_u32(req.args.first(), "invalid_city_id")?
+                            .unwrap_or(1);
+                    let player = self.players.get_mut(&uid).unwrap();
+                    self.discover
+                        .quick_attack(player, city_id, now_ts)
+                        .map(|(ret, pushes)| {
+                            client_pushes.extend(pushes);
+                            ret
+                        })
+                }
+                "discover.attackBoss" => {
+                    let city_id =
+                        parse_optional_positive_dto_u32(req.args.first(), "invalid_city_id")?
+                            .unwrap_or(1);
                     self.discover
                         .attack(&self.players[&uid], city_id, &mut self.copy)
                 }
-                "discover.pass" => {
+                "discover.pass" | "discover.passBoss" | "discover.attackBossBack" => {
                     let city_id =
                         parse_optional_positive_dto_u32(req.args.first(), "invalid_city_id")?
                             .unwrap_or(1);
                     let player = self.players.get_mut(&uid).unwrap();
                     self.discover
                         .pass(player, city_id, now_ts)
+                        .map(|(ret, pushes)| {
+                            client_pushes.extend(pushes);
+                            ret
+                        })
+                }
+                "discover.receivePassReward" => {
+                    let city_id =
+                        parse_optional_positive_dto_u32(req.args.first(), "invalid_city_id")?
+                            .unwrap_or(1);
+                    let player = self.players.get_mut(&uid).unwrap();
+                    self.discover
+                        .receive_pass_reward(player, city_id, now_ts)
                         .map(|(ret, pushes)| {
                             client_pushes.extend(pushes);
                             ret

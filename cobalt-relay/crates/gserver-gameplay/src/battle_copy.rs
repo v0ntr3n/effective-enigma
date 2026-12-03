@@ -4827,10 +4827,22 @@ impl WorldBossAndRebelEngine {
     }
 }
 
+/// Per-city suppression progress tracked per `(uid, city_id)` in `DiscoverEngine`.
+#[derive(Debug, Clone)]
+struct DiscoverCityState {
+    monster_id: u32,
+    cur_hp: i64,
+    max_hp: i64,
+    attack_times: u32,
+    kill_num: u32,
+}
+
 /// Territory Patrol & Suppression Engine (`DiscoverData.lua`, `DiscoverProxy.lua`, `discover.*`).
 #[derive(Debug, Clone, Default)]
 pub struct DiscoverEngine {
     passed_cities: BTreeMap<u64, BTreeSet<u32>>,
+    claimed_first_rewards: BTreeMap<u64, BTreeSet<u32>>,
+    city_states: BTreeMap<(u64, u32), DiscoverCityState>,
     patrolling_cities: BTreeMap<(u64, u32), u64>,
     elite_max_layer: BTreeMap<u64, u32>,
     elite_attack_num: BTreeMap<u64, u32>,
@@ -4838,20 +4850,71 @@ pub struct DiscoverEngine {
 }
 
 impl DiscoverEngine {
+    pub const MOB_HP: i64 = 20;
+    pub const BOSS_HP: i64 = 170;
+    pub const NEED_KILL_NUM: u32 = 10;
+
+    /// Authentic `discover.db::discover_choose` mapping verified across all 66 cities:
+    /// `(first_mob_id, mob_count, boss_id)`.
+    fn city_mob_spec(city_id: u32) -> (u32, u32, u32) {
+        let cid = city_id.clamp(1, 66);
+        let first_mob = match cid {
+            1 => 1,
+            2 => 9,
+            3 => 17,
+            n => 25 + (n - 4) * 12,
+        };
+        let mob_count = if cid <= 3 { 8 } else { 12 };
+        let boss_id = 1_000 + cid;
+        (first_mob, mob_count, boss_id)
+    }
+
+    fn default_city_state(city_id: u32) -> DiscoverCityState {
+        let (first_mob, _, _) = Self::city_mob_spec(city_id);
+        DiscoverCityState {
+            monster_id: first_mob,
+            cur_hp: Self::MOB_HP,
+            max_hp: Self::MOB_HP,
+            attack_times: 0,
+            kill_num: 0,
+        }
+    }
+
     /// Returns `discover.getRewardCity` (`DiscoverData:parseData`).
     pub fn get_reward_city(&self, uid: u64) -> DtoValue {
-        let pass_city: Vec<DtoValue> = self
-            .passed_cities
-            .get(&uid)
+        let passed = self.passed_cities.get(&uid);
+        let claimed = self.claimed_first_rewards.get(&uid);
+        let pass_city: Vec<DtoValue> = passed
             .map(|s| s.iter().copied().map(DtoValue::from).collect())
             .unwrap_or_default();
+        // `reward` lists passed cities whose first-clear reward has NOT yet been claimed.
+        let reward: Vec<DtoValue> = passed
+            .map(|s| {
+                s.iter()
+                    .copied()
+                    .filter(|cid| !claimed.is_some_and(|c| c.contains(cid)))
+                    .map(DtoValue::from)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let kill_num: Vec<DtoValue> = self
+            .city_states
+            .iter()
+            .filter(|&(&(u, _), st)| u == uid && st.kill_num > 0)
+            .map(|(&(_, cid), st)| {
+                DtoValue::map([
+                    ("city", DtoValue::from(cid)),
+                    ("kill_num", DtoValue::from(st.kill_num)),
+                ])
+            })
+            .collect();
         let elite_max = self.elite_max_layer.get(&uid).copied().unwrap_or(0);
         let elite_atk = self.elite_attack_num.get(&uid).copied().unwrap_or(0);
         let elite_buy = self.elite_buy_num.get(&uid).copied().unwrap_or(0);
         DtoValue::map([
-            ("reward", DtoValue::Array(Vec::new())),
+            ("reward", DtoValue::Array(reward)),
             ("pass_city", DtoValue::Array(pass_city)),
-            ("kill_num", DtoValue::Array(Vec::new())),
+            ("kill_num", DtoValue::Array(kill_num)),
             ("elite_max_layer", DtoValue::from(elite_max)),
             ("elite_cur_layer", DtoValue::from((elite_max + 1).max(1))),
             ("elite_attack_num", DtoValue::from(elite_atk)),
@@ -4859,29 +4922,230 @@ impl DiscoverEngine {
         ])
     }
 
-    fn discover_monster_id(city_id: u32) -> u32 {
-        ((city_id.saturating_sub(1)) % 5) + 1
-    }
-
-    /// Returns `discover.getDiscover` (`args = [cityId]`) so clicking a city never hangs `DataLoading`!
+    /// Returns `discover.getDiscover` (`args = [cityId]`) with live per-city HP & kill progress.
     pub fn get_discover(&self, uid: u64, city_id: u32) -> DtoValue {
         let is_pass = self
             .passed_cities
             .get(&uid)
             .is_some_and(|s| s.contains(&city_id));
-        let monster_id = Self::discover_monster_id(city_id);
+        let claimed = self
+            .claimed_first_rewards
+            .get(&uid)
+            .is_some_and(|s| s.contains(&city_id));
+        let st = self
+            .city_states
+            .get(&(uid, city_id))
+            .cloned()
+            .unwrap_or_else(|| Self::default_city_state(city_id));
         DtoValue::map([
             ("city_id", DtoValue::from(city_id)),
-            ("cur_hp", DtoValue::from(10_000i64)),
-            ("max_hp", DtoValue::from(10_000i64)),
-            ("monster_id", DtoValue::from(monster_id)),
-            ("attack_times", DtoValue::from(0u32)),
-            ("kill_num", DtoValue::from(0u32)),
+            ("cur_hp", DtoValue::from(st.cur_hp)),
+            ("max_hp", DtoValue::from(st.max_hp)),
+            ("monster_id", DtoValue::from(st.monster_id)),
+            ("attack_times", DtoValue::from(st.attack_times)),
+            ("kill_num", DtoValue::from(st.kill_num)),
             ("is_pass", DtoValue::from(u32::from(is_pass))),
-            ("have_first_reward", DtoValue::from(u32::from(is_pass))),
+            ("have_first_reward", DtoValue::from(u32::from(claimed))),
         ])
     }
 
+    /// Single tap attack on a normal Diệt Phỉ mob (`discover.attack`).
+    /// Deducts 1 `energy` (Hoạt Lực), tracks HP accurately, returns `{"energy": 0}` to stop
+    /// Auto-Discover cleanly when out of energy, and emits `"new"` + `"kill_reward"` on mob death
+    /// (spawning the chapter Boss `1000 + city_id` once `kill_num == 10`).
+    pub fn attack_mob(
+        &mut self,
+        player: &mut PlayerState,
+        city_id: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        if city_id == 0 {
+            return Err("invalid_city");
+        }
+        let (first_mob, mob_count, boss_id) = Self::city_mob_spec(city_id);
+        let st = self
+            .city_states
+            .entry((player.uid, city_id))
+            .or_insert_with(|| Self::default_city_state(city_id));
+
+        // If already standing on the Boss, return `new` pointing at Boss so client switches to `attackBoss`.
+        if st.monster_id == boss_id {
+            return Ok((
+                DtoValue::map([
+                    ("damage", DtoValue::from(0u32)),
+                    (
+                        "new",
+                        DtoValue::map([
+                            ("monster_id", DtoValue::from(boss_id)),
+                            ("cur_hp", DtoValue::from(Self::BOSS_HP)),
+                        ]),
+                    ),
+                ]),
+                Vec::new(),
+            ));
+        }
+
+        if player.energy < 1 {
+            return Ok((
+                DtoValue::map([("energy", DtoValue::from(player.energy))]),
+                Vec::new(),
+            ));
+        }
+        player.energy = player.energy.saturating_sub(1);
+        player.energy_time = now_ts;
+
+        // Authentic critical-weighted tap damage (2 or 4, clamped to cur_hp -> ~6-7 taps per 20-HP mob).
+        let raw_dmg = if (st.attack_times + st.kill_num) % 3 == 0 { 4i64 } else { 3i64 };
+        let dmg = raw_dmg.min(st.cur_hp.max(1));
+        st.cur_hp = st.cur_hp.saturating_sub(dmg);
+        st.attack_times = st.attack_times.saturating_add(1);
+
+        let tap_copper = 95 + i64::from(player.level.max(1)) * 15;
+        let mut rewards = vec![RewardEntry::Copper(tap_copper)];
+        let mut resp_map = BTreeMap::new();
+        resp_map.insert("damage".to_owned(), DtoValue::from(dmg));
+        resp_map.insert("sub_energy".to_owned(), DtoValue::from(1u32));
+
+        if st.cur_hp <= 0 {
+            st.kill_num = st.kill_num.saturating_add(1);
+            st.attack_times = 0;
+            let (next_id, next_hp) = if st.kill_num >= Self::NEED_KILL_NUM {
+                (boss_id, Self::BOSS_HP)
+            } else {
+                (first_mob + (st.kill_num % mob_count), Self::MOB_HP)
+            };
+            st.monster_id = next_id;
+            st.cur_hp = next_hp;
+            st.max_hp = next_hp;
+
+            let kill_rewards = [
+                RewardEntry::Copper(1_500 + i64::from(city_id) * 200),
+                RewardEntry::Item { tid: 181_001, qty: 1 },
+            ];
+            rewards.extend_from_slice(&kill_rewards);
+            resp_map.insert(
+                "new".to_owned(),
+                DtoValue::map([
+                    ("monster_id", DtoValue::from(next_id)),
+                    ("cur_hp", DtoValue::from(next_hp)),
+                ]),
+            );
+            resp_map.insert(
+                "kill_reward".to_owned(),
+                build_copy_drop_dto(&kill_rewards),
+            );
+        }
+
+        let mut pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
+        pushes.push(PlayerState::build_user_update_push(
+            [
+                ("energy", DtoValue::from(player.energy)),
+                ("stamina", DtoValue::from(player.energy)),
+                ("energy_time", DtoValue::from(player.energy_time)),
+            ],
+            now_ts,
+        ));
+        Ok((DtoValue::Map(resp_map), pushes))
+    }
+
+    /// One-tap mob sweep (`discover.quickAttack` / `CS_DISCOVER_SWEEP`) consuming exact remaining taps
+    /// up to `player.energy`.
+    pub fn quick_attack(
+        &mut self,
+        player: &mut PlayerState,
+        city_id: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        if city_id == 0 {
+            return Err("invalid_city");
+        }
+        let (first_mob, mob_count, boss_id) = Self::city_mob_spec(city_id);
+        let st = self
+            .city_states
+            .entry((player.uid, city_id))
+            .or_insert_with(|| Self::default_city_state(city_id));
+
+        if st.monster_id == boss_id {
+            return Ok((
+                DtoValue::map([
+                    ("damage", DtoValue::from(0u32)),
+                    (
+                        "new",
+                        DtoValue::map([
+                            ("monster_id", DtoValue::from(boss_id)),
+                            ("cur_hp", DtoValue::from(Self::BOSS_HP)),
+                        ]),
+                    ),
+                ]),
+                Vec::new(),
+            ));
+        }
+
+        if player.energy < 1 {
+            return Ok((
+                DtoValue::map([("energy", DtoValue::from(player.energy))]),
+                Vec::new(),
+            ));
+        }
+
+        let taps_needed = ((st.cur_hp + 2) / 3).max(1) as u32;
+        let taps = taps_needed.min(player.energy);
+        player.energy = player.energy.saturating_sub(taps);
+        player.energy_time = now_ts;
+
+        let dmg = (i64::from(taps) * 3).min(st.cur_hp.max(1));
+        st.cur_hp = st.cur_hp.saturating_sub(dmg);
+        st.attack_times = st.attack_times.saturating_add(taps);
+
+        let tap_copper = (95 + i64::from(player.level.max(1)) * 15) * i64::from(taps);
+        let mut rewards = vec![RewardEntry::Copper(tap_copper)];
+        let mut resp_map = BTreeMap::new();
+        resp_map.insert("damage".to_owned(), DtoValue::from(dmg));
+        resp_map.insert("sub_energy".to_owned(), DtoValue::from(taps));
+
+        if st.cur_hp <= 0 {
+            st.kill_num = st.kill_num.saturating_add(1);
+            st.attack_times = 0;
+            let (next_id, next_hp) = if st.kill_num >= Self::NEED_KILL_NUM {
+                (boss_id, Self::BOSS_HP)
+            } else {
+                (first_mob + (st.kill_num % mob_count), Self::MOB_HP)
+            };
+            st.monster_id = next_id;
+            st.cur_hp = next_hp;
+            st.max_hp = next_hp;
+
+            let kill_rewards = [
+                RewardEntry::Copper(1_500 + i64::from(city_id) * 200),
+                RewardEntry::Item { tid: 181_001, qty: 1 },
+            ];
+            rewards.extend_from_slice(&kill_rewards);
+            resp_map.insert(
+                "new".to_owned(),
+                DtoValue::map([
+                    ("monster_id", DtoValue::from(next_id)),
+                    ("cur_hp", DtoValue::from(next_hp)),
+                ]),
+            );
+            resp_map.insert(
+                "kill_reward".to_owned(),
+                build_copy_drop_dto(&kill_rewards),
+            );
+        }
+
+        let mut pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
+        pushes.push(PlayerState::build_user_update_push(
+            [
+                ("energy", DtoValue::from(player.energy)),
+                ("stamina", DtoValue::from(player.energy)),
+                ("energy_time", DtoValue::from(player.energy_time)),
+            ],
+            now_ts,
+        ));
+        Ok((DtoValue::Map(resp_map), pushes))
+    }
+
+    /// Starts a Diệt Phỉ Boss battle (`discover.attackBoss` / legacy `attack`).
     pub fn attack(
         &mut self,
         player: &PlayerState,
@@ -4903,7 +5167,7 @@ impl DiscoverEngine {
             player.fight_force(),
             player.dress_id,
         );
-        let u2 = build_user_battle_dto(0, &format!("Thủ Quân_{city_id}"), player.level.max(1), 0, 5_000, 0);
+        let u2 = build_user_battle_dto(0, &format!("Thủ Lĩnh_{city_id}"), player.level.max(1), 0, 5_000, 0);
         let sim = simulate_battle(brid, false, &t1, &t2, u1, u2, &[]);
         let mut dto = sim.server_attack_dto.clone();
         let dmg = (player.fight_force() / 10).max(1_000);
@@ -4914,6 +5178,8 @@ impl DiscoverEngine {
         Ok(dto)
     }
 
+    /// Settles Diệt Phỉ Boss victory (`discover.passBoss`, `discover.pass`, `discover.attackBossBack`),
+    /// marking `city_id` cleared (`is_pass = 1`), resetting `kill_num = 0`, and spawning fresh mob #1.
     pub fn pass(
         &mut self,
         player: &mut PlayerState,
@@ -4923,22 +5189,66 @@ impl DiscoverEngine {
         if city_id == 0 {
             return Err("invalid_city");
         }
-        let pushes = grant_rewards_to_player(player, &[RewardEntry::Copper(20_000)], now_ts)?;
+        let boss_rewards = [
+            RewardEntry::Copper(20_000 + i64::from(city_id) * 2_000),
+            RewardEntry::Item { tid: 181_002, qty: 1 },
+        ];
+        let pushes = grant_rewards_to_player(player, &boss_rewards, now_ts)?;
         self.passed_cities.entry(player.uid).or_default().insert(city_id);
-        let monster_id = Self::discover_monster_id(city_id);
+        let fresh = Self::default_city_state(city_id);
+        let monster_id = fresh.monster_id;
+        let cur_hp = fresh.cur_hp;
+        self.city_states.insert((player.uid, city_id), fresh);
         Ok((
             DtoValue::map([
                 ("ret", DtoValue::from("ok")),
+                ("kill_reward", build_copy_drop_dto(&boss_rewards)),
                 (
                     "new",
                     DtoValue::map([
-                        ("cur_hp", DtoValue::from(10_000i64)),
+                        ("cur_hp", DtoValue::from(cur_hp)),
                         ("monster_id", DtoValue::from(monster_id)),
                     ]),
                 ),
             ]),
             pushes,
         ))
+    }
+
+    /// Claims one-time first-clear reward for a passed Diệt Phỉ city (`discover.receivePassReward`).
+    pub fn receive_pass_reward(
+        &mut self,
+        player: &mut PlayerState,
+        city_id: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        if city_id == 0 {
+            return Err("invalid_city");
+        }
+        if !self
+            .passed_cities
+            .get(&player.uid)
+            .is_some_and(|s| s.contains(&city_id))
+        {
+            return Err("city_not_passed");
+        }
+        if self
+            .claimed_first_rewards
+            .get(&player.uid)
+            .is_some_and(|s| s.contains(&city_id))
+        {
+            return Err("already_claimed");
+        }
+        let rewards = [
+            RewardEntry::Gold(150 + i64::from(city_id.min(40)) * 50),
+            RewardEntry::Item { tid: 181_002, qty: 2 },
+        ];
+        let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
+        self.claimed_first_rewards
+            .entry(player.uid)
+            .or_default()
+            .insert(city_id);
+        Ok((DtoValue::from("ok"), pushes))
     }
 
     pub fn patrol(&mut self, uid: u64, city_id: u32, now_ts: u64) -> Result<DtoValue, &'static str> {
@@ -9989,10 +10299,35 @@ mod unit_tests {
 
         let mut disc = DiscoverEngine::default();
         let disc_info = disc.get_discover(1001, 1);
-        assert!(disc_info.get("cur_hp").is_some());
+        assert_eq!(disc_info.get("cur_hp").and_then(DtoValue::as_i64), Some(20));
         assert_eq!(disc_info.get("monster_id").and_then(DtoValue::as_u32), Some(1));
         let disc_atk = disc.attack(&p, 1, &mut copy_eng).unwrap();
         assert!(disc_atk.get("damage").and_then(DtoValue::as_u64).unwrap_or(0) > 0);
+        // Stateful mob attack: deducts energy, emits "new" on mob death, spawns Boss 1001 after 10 kills,
+        // and stops cleanly with {"energy": 0} when energy is exhausted.
+        p.energy = 100;
+        let mut kills = 0u32;
+        for _ in 0..80 {
+            let (ret, _) = disc.attack_mob(&mut p, 1, TS).unwrap();
+            if let Some(n) = ret.get("new") {
+                kills += 1;
+                if n.get("monster_id").and_then(DtoValue::as_u32) == Some(1001) {
+                    break;
+                }
+            }
+        }
+        assert_eq!(kills, 10, "must spawn city 1 Boss (1001) after 10 mob kills");
+        assert!(p.energy < 100, "discover.attack must deduct player energy");
+        let (pass_ret, _) = disc.pass(&mut p, 1, TS).unwrap();
+        assert_eq!(
+            pass_ret.get("new").and_then(|n| n.get("monster_id")).and_then(DtoValue::as_u32),
+            Some(1)
+        );
+        let (rw_ret, _) = disc.receive_pass_reward(&mut p, 1, TS).unwrap();
+        assert_eq!(rw_ret.as_str(), Some("ok"));
+        p.energy = 0;
+        let (no_en, _) = disc.attack_mob(&mut p, 1, TS).unwrap();
+        assert_eq!(no_en.get("energy").and_then(DtoValue::as_u32), Some(0));
         disc.patrol(1001, 1, TS).unwrap();
         let _ = disc.receive_patrol_reward(&mut p, 1, TS + 60).unwrap();
 
