@@ -1788,16 +1788,23 @@ impl GameplayEngine {
                 | "dota.getDotaInfo"
                 | "purgatory.getInfo"
                 | "purgatory.getPurgatoryInfo" => Ok(self.dota_tower.get_info(uid)),
-                "dota.attack"
-                | "dota.attackNormalTower"
-                | "dota.attackElite"
-                | "dota.attackEliteTower"
-                | "purgatory.attack"
-                | "purgatory.attackPurgatory" => {
+                "dota.attack" | "dota.attackNormalTower" => {
                     let layer = parse_optional_positive_dto_u32(req.args.first(), "invalid_layer")?
                         .unwrap_or(1);
                     self.dota_tower
-                        .attack_ext(&self.players[&uid], layer, is_tm, &mut self.copy)
+                        .attack_mode(&self.players[&uid], 0, layer, is_tm, &mut self.copy)
+                }
+                "dota.attackElite" | "dota.attackEliteTower" => {
+                    let layer = parse_optional_positive_dto_u32(req.args.first(), "invalid_layer")?
+                        .unwrap_or(1);
+                    self.dota_tower
+                        .attack_mode(&self.players[&uid], 1, layer, is_tm, &mut self.copy)
+                }
+                "purgatory.attack" | "purgatory.attackPurgatory" => {
+                    let layer = parse_optional_positive_dto_u32(req.args.first(), "invalid_layer")?
+                        .unwrap_or(1);
+                    self.dota_tower
+                        .attack_mode(&self.players[&uid], 2, layer, is_tm, &mut self.copy)
                 }
                 "dota.pass" | "dota.battleResult" | "dota.resultNormalTower" => {
                     let layer = parse_optional_positive_dto_u32(req.args.first(), "invalid_layer")?

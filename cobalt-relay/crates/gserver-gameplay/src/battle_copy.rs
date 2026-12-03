@@ -3550,7 +3550,7 @@ impl DotaTowerEngine {
         layer_id: u32,
         copy_engine: &mut CopyCampaignEngine,
     ) -> Result<DtoValue, &'static str> {
-        self.attack_ext(player, layer_id, false, copy_engine)
+        self.attack_mode(player, 0, layer_id, false, copy_engine)
     }
 
     pub fn attack_ext(
@@ -3560,29 +3560,77 @@ impl DotaTowerEngine {
         is_tm: bool,
         copy_engine: &mut CopyCampaignEngine,
     ) -> Result<DtoValue, &'static str> {
-        let max_layer = if is_tm {
-            Self::MAX_TM_NORMAL_LAYER
+        self.attack_mode(player, 0, layer_id, is_tm, copy_engine)
+    }
+
+    /// Starts a Tháp Ma Hồn battle for `mode`:
+    /// - `0` = Normal (`dota_monster`, `strongh_id = 10_000 + layer_id`, floors `1..=270` / `310` TM)
+    /// - `1` = Elite (`dota_elite`, `strongh_id = 20_000 + layer_id`, floors `1..=36`)
+    /// - `2` = Purgatory (`dota_purgatory`, `strongh_id = 30_000 + layer_id`, floors `1..=27`)
+    pub fn attack_mode(
+        &mut self,
+        player: &PlayerState,
+        mode: u32,
+        raw_layer_id: u32,
+        is_tm: bool,
+        copy_engine: &mut CopyCampaignEngine,
+    ) -> Result<DtoValue, &'static str> {
+        let (base_strongh, max_layer) = match mode {
+            1 => (20_000u32, 36u32),
+            2 => (30_000u32, 27u32),
+            _ => (
+                10_000u32,
+                if is_tm {
+                    Self::MAX_TM_NORMAL_LAYER
+                } else {
+                    Self::MAX_NORMAL_LAYER
+                },
+            ),
+        };
+        let layer_id = if raw_layer_id > base_strongh && raw_layer_id <= base_strongh + max_layer {
+            raw_layer_id - base_strongh
         } else {
-            Self::MAX_NORMAL_LAYER
+            raw_layer_id
         };
         if layer_id == 0 || layer_id > max_layer {
             return Err("invalid_tower_layer");
         }
         let st = self.players.entry(player.uid).or_default();
-        let lives = (Self::DEFEAT_LIMIT + st.normal_buy_attack_num)
-            .saturating_sub(st.defeat_num + st.normal_buy_attack_num_used);
-        if lives == 0 {
-            return Err("dota_no_lives");
+        match mode {
+            1 => {
+                let lives = (3 + st.elite_buy_attack_num).saturating_sub(st.elite_attack_num);
+                if lives == 0 {
+                    return Err("dota_no_lives");
+                }
+                st.elite_cur_layer = layer_id;
+            }
+            2 => {
+                let lives =
+                    (3 + st.purgatory_buy_time).saturating_sub(st.purgatory_attack_time);
+                if lives == 0 {
+                    return Err("dota_no_lives");
+                }
+                st.purgatory_last_layer = layer_id;
+            }
+            _ => {
+                let lives = (Self::DEFEAT_LIMIT + st.normal_buy_attack_num)
+                    .saturating_sub(st.defeat_num + st.normal_buy_attack_num_used);
+                if lives == 0 {
+                    return Err("dota_no_lives");
+                }
+                st.normal_max_attack_layer = st.normal_max_attack_layer.max(layer_id);
+            }
         }
-        st.normal_max_attack_layer = st.normal_max_attack_layer.max(layer_id);
 
+        let strongh_id = base_strongh + layer_id;
+        let monster_lv = match mode {
+            1 => (layer_id * 5).max(5),
+            2 => (layer_id * 8).max(20),
+            _ => layer_id.max(1),
+        };
         let brid = copy_engine.alloc_brid();
         let t1 = extract_player_combat_units(player);
-        let (m1, m2) = stage_monster_htids(10_000 + layer_id);
-        let t2 = vec![
-            CombatUnit::monster(93_000_001, m1, 0, layer_id.max(1)),
-            CombatUnit::monster(93_000_002, m2, 1, layer_id.max(1)),
-        ];
+        let t2 = build_stage_team2(strongh_id, 93_000_001, monster_lv);
         let drops = vec![
             RewardEntry::Copper(50_000 + i64::from(layer_id) * 5_000),
             RewardEntry::HeroSoul(100),
@@ -3596,15 +3644,30 @@ impl DotaTowerEngine {
             player.fight_force(),
             player.dress_id,
         );
+        let guard_name = match mode {
+            1 => format!("Tháp Tinh Anh {layer_id}"),
+            2 => format!("Tháp Luyện Ngục {layer_id}"),
+            _ => format!("Tháp Ma Hồn Tầng {layer_id}"),
+        };
         let u2 = build_user_battle_dto(
             0,
-            &format!("TowerGuard_{layer_id}"),
-            layer_id.max(1),
+            &guard_name,
+            monster_lv,
             0,
-            u64::from(layer_id.max(1)) * 2_000,
+            u64::from(monster_lv) * 2_000,
             0,
         );
-        let sim = simulate_battle(brid, false, &t1, &t2, u1, u2, &drops);
+        let extra_monsters = build_stage_extra_monsters(strongh_id, &t1, monster_lv);
+        let sim = simulate_battle_with_extra(
+            brid,
+            false,
+            &t1,
+            &t2,
+            u1,
+            u2,
+            &drops,
+            extra_monsters,
+        );
         let server_dto = sim.server_attack_dto.clone();
         copy_engine.record_battle(sim);
         Ok(server_dto)
@@ -4256,8 +4319,7 @@ impl AwakeCopyEngine {
 
         let brid = copy_engine.alloc_brid();
         let t1 = extract_player_combat_units(player);
-        let (m1, _) = stage_monster_htids(copy_id);
-        let t2 = vec![CombatUnit::monster(94_000_001, m1, 0, player.level.max(1))];
+        let t2 = build_stage_team2(copy_id, 94_000_001, player.level.max(1));
         let u1 = build_user_battle_dto_with_utid(
             player.uid,
             &player.uname,
@@ -10178,6 +10240,39 @@ mod unit_tests {
             dota.attack_ext(&p, 311, true, &mut cp).unwrap_err(),
             "invalid_tower_layer"
         );
+        // Authentic full squads per floor & mode (Normal / Elite / Purgatory)
+        let extract_t2_htids = |dto: &DtoValue| -> Vec<u32> {
+            dto.get("battleInfo")
+                .and_then(|b| b.get("arrTeam2"))
+                .and_then(DtoValue::as_array)
+                .and_then(|a| a.first())
+                .and_then(|t| t.get("arrHero"))
+                .and_then(DtoValue::as_map)
+                .map(|hs| {
+                    hs.values()
+                        .filter_map(|h| h.get("htid").and_then(DtoValue::as_u32))
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let fl3 = extract_t2_htids(&dota.attack_mode(&p, 0, 3, false, &mut cp).unwrap());
+        assert_eq!(fl3.len(), 6);
+        assert!(fl3.contains(&18_010_315)); // Trương Giác
+        let fl5 = extract_t2_htids(&dota.attack_mode(&p, 0, 5, false, &mut cp).unwrap());
+        assert_eq!(fl5, vec![18_010_512]); // Solo BOSS Ma Vương
+        let fl10 = extract_t2_htids(&dota.attack_mode(&p, 0, 10, false, &mut cp).unwrap());
+        assert_eq!(fl10.len(), 6);
+        assert!(fl10.contains(&18_011_015)); // Lữ Bố
+        let el1 = extract_t2_htids(&dota.attack_mode(&p, 1, 1, false, &mut cp).unwrap());
+        let el2 = extract_t2_htids(&dota.attack_mode(&p, 1, 2, false, &mut cp).unwrap());
+        assert_eq!(el1.len(), 5);
+        assert!(el1.contains(&18_211_115)); // Tân Hiến Anh
+        assert!(el2.contains(&18_220_115)); // Hoa Hùng
+        let pg1 = extract_t2_htids(&dota.attack_mode(&p, 2, 1, false, &mut cp).unwrap());
+        let pg2 = extract_t2_htids(&dota.attack_mode(&p, 2, 2, false, &mut cp).unwrap());
+        assert_eq!(pg1.len(), 6);
+        assert!(pg1.contains(&50_000_005));
+        assert!(pg2.contains(&50_000_011));
 
         // 4. FindBackEngine (`recoverReward.*`): Lv29 empty -> Lv30+ seeded, gold/copper recovery & persistence
         let mut fb = FindBackEngine::default();
