@@ -1,0 +1,520 @@
+{
+  "campaign": "Ambitious Engineering Campaign \u2014 Pillar 1: Make This 100x Faster",
+  "generated_at_utc": "2026-12-03T09:25:00Z",
+  "hardware_environment": {
+    "cpu": "Intel Xeon 6985P-C (2 vCPUs, AVX2 + AVX-512BW/VL/VBMI)",
+    "compiler": "g++ 12.2.0 (-std=c++20 -O3 -march=native)",
+    "lua_vm": "LuaJIT 2.1 (libluajit-5.1.so.2)",
+    "upstream_repos_modified": false
+  },
+  "axis_a_reachability_and_syntax_verifier": {
+    "binary": "/home/spark/tmp_build/ambitious_campaign/pillar_1_100x/fast_lua_reachability",
+    "source": "/home/spark/tmp_build/ambitious_campaign/pillar_1_100x/fast_lua_reachability.cpp",
+    "target_wall_clock_ms": 150.0,
+    "measured_best_wall_clock_ms": 136.28,
+    "measured_10run_avg_wall_clock_ms": 143.646,
+    "phase_breakdown_ms": {
+      "phase1_getdents64_walk_ms": 9.97497,
+      "phase2_mmap_avx512_lex_syntax_cpp_scan_ms": 115.742,
+      "phase3_virtual_registries_graph_bfs_ms": 10.5623,
+      "best_total_wall_ms": 136.28,
+      "avg_10run_wall_ms": 143.646
+    },
+    "baselines_ms": {
+      "multi_pass_python_subagent_audit_ms": 1500000.0,
+      "full_multi_agent_campaign_wall_ms": 5387000.0,
+      "single_process_python_full_scan_plus_syntax_ms": 28206.0,
+      "single_process_python_graph_only_no_syntax_no_cpp_scan_ms": 7549.27
+    },
+    "speedups": {
+      "vs_multi_pass_audit_x": 11006.75,
+      "vs_full_campaign_wall_x": 39528.91,
+      "vs_single_process_full_python_x": 206.97,
+      "vs_graph_only_python_x": 55.4
+    },
+    "verification": {
+      "total_lua_files": 8389,
+      "total_source_bytes": 48989206,
+      "total_tokens_lexed": 7749973,
+      "comments_stripped": 320894,
+      "luajit_syntax_errors": 0,
+      "libluajit_full_8389_parity_verified": true,
+      "grammar_selftests_passed": "20/20",
+      "live_roots": 25,
+      "directed_edges": 29203,
+      "reachable_files": 7830,
+      "unreachable_files": 559,
+      "zero_inbound_count": 445,
+      "dead_island_dependents_count": 114,
+      "dead_island_components_count": 50,
+      "tier_a_559_ground_truth_exact_match": true,
+      "false_positives": 0,
+      "false_negatives": 0
+    }
+  },
+  "axis_b_client_cold_boot_and_initer_startup": {
+    "vfs_bundle": "/home/spark/tmp_build/ambitious_campaign/pillar_1_100x/kestrel_scripts.vfs",
+    "vfs_bundle_bytes": 44214145,
+    "vfs_packed_modules": 8390,
+    "vfs_packed_i18n_entries": 11988,
+    "patches": {
+      "lua_scripts_patch": "/home/spark/tmp_build/ambitious_campaign/pillar_1_100x/lua_scripts_boot_100x.patch",
+      "kestrel_canvas_patch": "/home/spark/tmp_build/ambitious_campaign/pillar_1_100x/kestrel_canvas_vfs_100x.patch",
+      "git_apply_check_clean": true
+    },
+    "ctor_side_effect_audit": {
+      "maindata_total_slots": 289,
+      "maindata_pure_zero_listener_slots": 231,
+      "maindata_s2c_push_slots": 44,
+      "maindata_s2c_unique_push_methods": 106,
+      "maindata_notification_slots": 17,
+      "maindata_unique_notification_commands": 6,
+      "maindata_combined_listener_slots": 58,
+      "tm_maindata_total_slots": 38,
+      "tm_maindata_combined_listener_slots": 14,
+      "managers_total": 78,
+      "managers_core_eager": 6,
+      "managers_lazy_routed": 71,
+      "managers_explicit_nil": 1
+    },
+    "baseline_vs_accelerated": {
+      "win32_total_io_syscalls": {
+        "baseline": 7158,
+        "accelerated": 7,
+        "reduction_x": 1022.57
+      },
+      "win32_createfile_open_syscalls": {
+        "baseline": 1180,
+        "accelerated": 1,
+        "reduction_x": 1180
+      },
+      "pure_in_ram_luajit_boot_min_ms": {
+        "baseline_ms": 1359.35,
+        "accelerated_ms": 13.517,
+        "speedup_x": 100.57
+      },
+      "pure_in_ram_luajit_boot_10run_avg_ms": {
+        "baseline_ms": 1422.95,
+        "accelerated_ms": 21.963,
+        "speedup_x": 64.79
+      },
+      "simulated_win32_cold_boot_wall_ms": {
+        "win32_nvme_light_av": {
+          "baseline_ms": 4981.54,
+          "accelerated_ms": 16.8166,
+          "speedup_x": 296.227
+        },
+        "win32_standard_defender": {
+          "baseline_ms": 7418.44,
+          "accelerated_ms": 19.0666,
+          "speedup_x": 389.081
+        },
+        "win32_heavy_av_or_sata": {
+          "baseline_ms": 11461.9,
+          "accelerated_ms": 22.8166,
+          "speedup_x": 502.349
+        }
+      },
+      "fresh_modules_loaded_before_login": {
+        "baseline": 1225,
+        "accelerated": 54,
+        "reduction_x": 22.69
+      },
+      "require_calls_during_boot": {
+        "baseline": 2760,
+        "accelerated": 76,
+        "reduction_x": 36.32
+      },
+      "eager_maindata_instantiations": {
+        "baseline": 289,
+        "accelerated_auto_router": 0,
+        "accelerated_eager_allowlist": 58
+      }
+    },
+    "all_5_configurations": [
+      {
+        "id": "baseline_loose_eager",
+        "label": "0. Baseline (Loose Files + Eager 289 MainData / 87 Consts / 78 Mgrs)",
+        "min_in_ram_boot_ms": 1359.35,
+        "avg_in_ram_boot_ms": 1422.95,
+        "min_main_lua_ms": 1356.43,
+        "avg_main_lua_ms": 1420.01,
+        "simulated_win32_standard_ms": 7418.44,
+        "stat_syscalls": 5978,
+        "open_syscalls": 1180,
+        "total_syscalls": 7158,
+        "loose_read_bytes": 9669260,
+        "vfs_module_hits": 0,
+        "vfs_i18n_hits": 0,
+        "require_calls": 2760,
+        "fresh_modules_loaded": 1225,
+        "eager_maindata_slots": 289,
+        "stage_profile": {
+          "bootStage": "Ready",
+          "caughtErrors": 0,
+          "eagerMainDataInstantiated": 289,
+          "freshMods": 1225,
+          "ioStats": {
+            "looseCacheHits": 0,
+            "looseOpenCalls": 1180,
+            "looseReadBytes": 9669260,
+            "looseStatCalls": 5978,
+            "totalSyscalls": 7158,
+            "vfsI18nHits": 0,
+            "vfsMappedBytes": 0,
+            "vfsModuleHits": 0,
+            "vfsMountOpenCalls": 0,
+            "vfsMountStatCalls": 0
+          },
+          "lazyMode": "off",
+          "mainLuaMs": 2009.80193999968,
+          "packageLoadedCount": 2468,
+          "reqCalls": 2760,
+          "stageTimings": [
+            {
+              "freshMods": 0,
+              "ms": 0.0260180002078414,
+              "reqCalls": 0,
+              "stage": "stage0_runtimeShimAndPaths"
+            },
+            {
+              "freshMods": 8,
+              "ms": 0.803832999896258,
+              "reqCalls": 8,
+              "stage": "stage1_baseConfigAndLogger"
+            },
+            {
+              "freshMods": 2,
+              "ms": 60.308573000133,
+              "reqCalls": 2,
+              "stage": "stage2_coreOopAndLocale"
+            },
+            {
+              "freshMods": 1199,
+              "ms": 1922.16553400038,
+              "reqCalls": 2725,
+              "stage": "stage3_registries"
+            },
+            {
+              "freshMods": 7,
+              "ms": 21.0970349996351,
+              "reqCalls": 15,
+              "stage": "stage4_loginAndVersionHandshake"
+            }
+          ],
+          "totalBootMs": 2012.80309999967,
+          "usedVfs": false
+        }
+      },
+      {
+        "id": "loose_lazy_auto",
+        "label": "1. Lazy Lua Only (Loose Files + Lazy Auto-Router)",
+        "min_in_ram_boot_ms": 136.043,
+        "avg_in_ram_boot_ms": 154.077,
+        "min_main_lua_ms": 133.144,
+        "avg_main_lua_ms": 150.833,
+        "simulated_win32_standard_ms": 408.547,
+        "stat_syscalls": 268,
+        "open_syscalls": 53,
+        "total_syscalls": 321,
+        "loose_read_bytes": 1377867,
+        "vfs_module_hits": 0,
+        "vfs_i18n_hits": 0,
+        "require_calls": 77,
+        "fresh_modules_loaded": 54,
+        "eager_maindata_slots": 0,
+        "stage_profile": {
+          "bootStage": "Ready",
+          "caughtErrors": 0,
+          "eagerMainDataInstantiated": 0,
+          "freshMods": 54,
+          "ioStats": {
+            "looseCacheHits": 0,
+            "looseOpenCalls": 53,
+            "looseReadBytes": 1377867,
+            "looseStatCalls": 268,
+            "totalSyscalls": 321,
+            "vfsI18nHits": 0,
+            "vfsMappedBytes": 0,
+            "vfsModuleHits": 0,
+            "vfsMountOpenCalls": 0,
+            "vfsMountStatCalls": 0
+          },
+          "lazyMode": "auto_router",
+          "mainLuaMs": 142.660420000087,
+          "packageLoadedCount": 126,
+          "reqCalls": 77,
+          "stageTimings": [
+            {
+              "freshMods": 0,
+              "ms": 0.0271169999614358,
+              "reqCalls": 0,
+              "stage": "stage0_runtimeShimAndPaths"
+            },
+            {
+              "freshMods": 8,
+              "ms": 0.804307000245899,
+              "reqCalls": 8,
+              "stage": "stage1_baseConfigAndLogger"
+            },
+            {
+              "freshMods": 2,
+              "ms": 45.158897000365,
+              "reqCalls": 2,
+              "stage": "stage2_coreOopAndLocale"
+            },
+            {
+              "freshMods": 25,
+              "ms": 50.6101139998063,
+              "reqCalls": 37,
+              "stage": "stage3_registries"
+            },
+            {
+              "freshMods": 15,
+              "ms": 43.2717929999344,
+              "reqCalls": 25,
+              "stage": "stage4_loginAndVersionHandshake"
+            }
+          ],
+          "totalBootMs": 145.544131999835,
+          "usedVfs": false
+        }
+      },
+      {
+        "id": "vfs_only_eager",
+        "label": "2. VFS Bytecode Bundle Only (mmap VFS + Eager 289 MainData)",
+        "min_in_ram_boot_ms": 669.17,
+        "avg_in_ram_boot_ms": 803.569,
+        "min_main_lua_ms": 666.251,
+        "avg_main_lua_ms": 800.466,
+        "simulated_win32_standard_ms": 680.12,
+        "stat_syscalls": 18,
+        "open_syscalls": 1,
+        "total_syscalls": 19,
+        "loose_read_bytes": 0,
+        "vfs_module_hits": 1183,
+        "vfs_i18n_hits": 0,
+        "require_calls": 2760,
+        "fresh_modules_loaded": 1226,
+        "eager_maindata_slots": 289,
+        "stage_profile": {
+          "bootStage": "Ready",
+          "caughtErrors": 0,
+          "eagerMainDataInstantiated": 289,
+          "freshMods": 1226,
+          "ioStats": {
+            "looseCacheHits": 0,
+            "looseOpenCalls": 0,
+            "looseReadBytes": 0,
+            "looseStatCalls": 17,
+            "totalSyscalls": 19,
+            "vfsI18nHits": 0,
+            "vfsMappedBytes": 44190921,
+            "vfsModuleHits": 1183,
+            "vfsMountOpenCalls": 1,
+            "vfsMountStatCalls": 1
+          },
+          "lazyMode": "off",
+          "mainLuaMs": 890.605061000213,
+          "packageLoadedCount": 2468,
+          "reqCalls": 2760,
+          "stageTimings": [
+            {
+              "freshMods": 0,
+              "ms": 0.0223779999651015,
+              "reqCalls": 0,
+              "stage": "stage0_runtimeShimAndPaths"
+            },
+            {
+              "freshMods": 8,
+              "ms": 0.207325000315905,
+              "reqCalls": 8,
+              "stage": "stage1_baseConfigAndLogger"
+            },
+            {
+              "freshMods": 2,
+              "ms": 4.33894399972633,
+              "reqCalls": 2,
+              "stage": "stage2_coreOopAndLocale"
+            },
+            {
+              "freshMods": 1199,
+              "ms": 874.998005999718,
+              "reqCalls": 2725,
+              "stage": "stage3_registries"
+            },
+            {
+              "freshMods": 7,
+              "ms": 8.35975799988955,
+              "reqCalls": 15,
+              "stage": "stage4_loginAndVersionHandshake"
+            }
+          ],
+          "totalBootMs": 893.750654000323,
+          "usedVfs": true
+        }
+      },
+      {
+        "id": "vfs_lazy_allowlist",
+        "label": "3. VFS + Lazy Allowlist (58 Listener Slots Eager, 231 Lazy)",
+        "min_in_ram_boot_ms": 132.47,
+        "avg_in_ram_boot_ms": 140.731,
+        "min_main_lua_ms": 129.334,
+        "avg_main_lua_ms": 137.639,
+        "simulated_win32_standard_ms": 138.02,
+        "stat_syscalls": 6,
+        "open_syscalls": 1,
+        "total_syscalls": 7,
+        "loose_read_bytes": 0,
+        "vfs_module_hits": 314,
+        "vfs_i18n_hits": 153,
+        "require_calls": 686,
+        "fresh_modules_loaded": 313,
+        "eager_maindata_slots": 58,
+        "stage_profile": {
+          "bootStage": "Ready",
+          "caughtErrors": 0,
+          "eagerMainDataInstantiated": 58,
+          "freshMods": 313,
+          "ioStats": {
+            "looseCacheHits": 0,
+            "looseOpenCalls": 0,
+            "looseReadBytes": 0,
+            "looseStatCalls": 5,
+            "totalSyscalls": 7,
+            "vfsI18nHits": 153,
+            "vfsMappedBytes": 44214145,
+            "vfsModuleHits": 314,
+            "vfsMountOpenCalls": 1,
+            "vfsMountStatCalls": 1
+          },
+          "lazyMode": "eager_allowlist",
+          "mainLuaMs": 138.426222000271,
+          "packageLoadedCount": 644,
+          "reqCalls": 686,
+          "stageTimings": [
+            {
+              "freshMods": 0,
+              "ms": 0.0372350001707673,
+              "reqCalls": 0,
+              "stage": "stage0_runtimeShimAndPaths"
+            },
+            {
+              "freshMods": 8,
+              "ms": 1.28259800001979,
+              "reqCalls": 8,
+              "stage": "stage1_baseConfigAndLogger"
+            },
+            {
+              "freshMods": 1,
+              "ms": 0.250076999887824,
+              "reqCalls": 1,
+              "stage": "stage2_coreOopAndLocale"
+            },
+            {
+              "freshMods": 285,
+              "ms": 122.279903999995,
+              "reqCalls": 648,
+              "stage": "stage3_registries"
+            },
+            {
+              "freshMods": 14,
+              "ms": 13.2636690000072,
+              "reqCalls": 24,
+              "stage": "stage4_loginAndVersionHandshake"
+            }
+          ],
+          "totalBootMs": 141.450395000167,
+          "usedVfs": true
+        }
+      },
+      {
+        "id": "vfs_lazy_auto_100x",
+        "label": "4. FULL 100x ACCELERATED (mmap VFS + Lazy Auto-Router + O(1) VFS i18n)",
+        "min_in_ram_boot_ms": 13.5166,
+        "avg_in_ram_boot_ms": 21.9632,
+        "min_main_lua_ms": 10.4493,
+        "avg_main_lua_ms": 18.9639,
+        "simulated_win32_standard_ms": 19.0666,
+        "stat_syscalls": 6,
+        "open_syscalls": 1,
+        "total_syscalls": 7,
+        "loose_read_bytes": 0,
+        "vfs_module_hits": 55,
+        "vfs_i18n_hits": 1,
+        "require_calls": 76,
+        "fresh_modules_loaded": 54,
+        "eager_maindata_slots": 0,
+        "stage_profile": {
+          "bootStage": "Ready",
+          "caughtErrors": 0,
+          "eagerMainDataInstantiated": 0,
+          "freshMods": 54,
+          "ioStats": {
+            "looseCacheHits": 0,
+            "looseOpenCalls": 0,
+            "looseReadBytes": 0,
+            "looseStatCalls": 5,
+            "totalSyscalls": 7,
+            "vfsI18nHits": 1,
+            "vfsMappedBytes": 44214145,
+            "vfsModuleHits": 55,
+            "vfsMountOpenCalls": 1,
+            "vfsMountStatCalls": 1
+          },
+          "lazyMode": "auto_router",
+          "mainLuaMs": 20.3910279995762,
+          "packageLoadedCount": 126,
+          "reqCalls": 76,
+          "stageTimings": [
+            {
+              "freshMods": 0,
+              "ms": 0.0879920003935695,
+              "reqCalls": 0,
+              "stage": "stage0_runtimeShimAndPaths"
+            },
+            {
+              "freshMods": 8,
+              "ms": 1.37096600001678,
+              "reqCalls": 8,
+              "stage": "stage1_baseConfigAndLogger"
+            },
+            {
+              "freshMods": 1,
+              "ms": 0.190975000150502,
+              "reqCalls": 1,
+              "stage": "stage2_coreOopAndLocale"
+            },
+            {
+              "freshMods": 25,
+              "ms": 10.3913969998248,
+              "reqCalls": 37,
+              "stage": "stage3_registries"
+            },
+            {
+              "freshMods": 15,
+              "ms": 7.15247200010344,
+              "reqCalls": 25,
+              "stage": "stage4_loginAndVersionHandshake"
+            }
+          ],
+          "totalBootMs": 23.3173979995772,
+          "usedVfs": true
+        }
+      }
+    ],
+    "behavioral_equivalence_verification": {
+      "allPassed": true,
+      "caughtErrors": 0,
+      "coldEagerMainDataSlots": 0,
+      "localeDigest": "a0a0a40959029f31",
+      "uiLangDigest": "5e20e7993f40037c",
+      "verifiedLocaleKeys": 11986,
+      "verifiedMainSlots": 289,
+      "verifiedNotificationCommands": 41,
+      "verifiedPushRoutes": 111,
+      "verifiedTmSlots": 38,
+      "verifiedUILangFunctions": 3131
+    }
+  }
+}

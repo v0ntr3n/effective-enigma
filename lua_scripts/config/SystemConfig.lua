@@ -1,0 +1,6 @@
+g.http=require("system.Http")
+g.director=CCDirector:sharedDirector()
+g.display=require("system.Display")
+g.network=require("system.Network"):ins()
+g.networkUtil=require("system.NetworkUtil"):ins()
+g.foregroundBackgroundUtil=require("system.ForegroundBackgroundUtil"):ins()

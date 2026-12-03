@@ -1,0 +1,31 @@
+{
+  "wire_probes": [
+    {"name":"int_min_minus_1","input_hex":"05c1b0000001000000","ok":true,"eof":true,"val":{"kind":"Double","val":-268435457,"neg_zero":false},"get_1":null,"reencoded_hex":"05c1b0000001000000"},
+    {"name":"int_min","input_hex":"04c0808000","ok":true,"eof":true,"val":{"kind":"Int","val":-268435456},"get_1":null,"reencoded_hex":"04c0808000"},
+    {"name":"minus_1","input_hex":"04ffffffff","ok":true,"eof":true,"val":{"kind":"Int","val":-1},"get_1":null,"reencoded_hex":"04ffffffff"},
+    {"name":"neg_zero","input_hex":"058000000000000000","ok":true,"eof":true,"val":{"kind":"Double","val":-0,"neg_zero":true},"get_1":null,"reencoded_hex":"058000000000000000"},
+    {"name":"zero","input_hex":"0400","ok":true,"eof":true,"val":{"kind":"Int","val":0},"get_1":null,"reencoded_hex":"0400"},
+    {"name":"int_max","input_hex":"04bfffffff","ok":true,"eof":true,"val":{"kind":"Int","val":268435455},"get_1":null,"reencoded_hex":"04bfffffff"},
+    {"name":"int_max_plus_1","input_hex":"0541b0000000000000","ok":true,"eof":true,"val":{"kind":"Double","val":268435456,"neg_zero":false},"get_1":null,"reencoded_hex":"0541b0000000000000"},
+    {"name":"i32_max","input_hex":"0541dfffffffc00000","ok":true,"eof":true,"val":{"kind":"Double","val":2147483647,"neg_zero":false},"get_1":null,"reencoded_hex":"0541dfffffffc00000"},
+    {"name":"max_safe_int","input_hex":"05433fffffffffffff","ok":true,"eof":true,"val":{"kind":"Double","val":9007199254740991,"neg_zero":false},"get_1":null,"reencoded_hex":"05433fffffffffffff"},
+    {"name":"two_pow_53","input_hex":"054340000000000000","ok":true,"eof":true,"val":{"kind":"Double","val":9007199254740992,"neg_zero":false},"get_1":null,"reencoded_hex":"054340000000000000"},
+    {"name":"empty_array","input_hex":"090101","ok":true,"eof":true,"val":{"kind":"Array","dense_len":0,"dense":[],"fields":{}},"get_1":null,"reencoded_hex":"090101"},
+    {"name":"empty_object","input_hex":"0a0b0101","ok":true,"eof":true,"val":{"kind":"Map","fields":{}},"get_1":null,"reencoded_hex":"0a0b0101"},
+    {"name":"dense_123","input_hex":"090701040104020403","ok":true,"eof":true,"val":{"kind":"Array","dense_len":3,"dense":[{"kind":"Int","val":1},{"kind":"Int","val":2},{"kind":"Int","val":3}],"fields":{}},"get_1":{"kind":"Int","val":1},"reencoded_hex":"090701040104020403"},
+    {"name":"zero_idx_obj","input_hex":"0a0b010330042a01","ok":true,"eof":true,"val":{"kind":"Map","fields":{"0":{"kind":"Int","val":42}}},"get_1":null,"reencoded_hex":"0a0b010330042a01"},
+    {"name":"assoc_arr_zero_dense","input_hex":"0901036b06037601","ok":true,"eof":true,"val":{"kind":"Map","fields":{"k":{"kind":"String","hex":"76","str":"v"}}},"get_1":null,"reencoded_hex":"0a0b01036b06037601"},
+    {"name":"mixed_arr_k_and_1","input_hex":"0903036b06037601060361","ok":true,"eof":true,"val":{"kind":"Array","dense_len":1,"dense":[{"kind":"String","hex":"61","str":"a"}],"fields":{"k":{"kind":"String","hex":"76","str":"v"}}},"get_1":{"kind":"String","hex":"61","str":"a"},"reencoded_hex":"0903036b06037601060361"},
+    {"name":"collide_str1_and_dense1","input_hex":"0903033106077374720106076e756d","ok":true,"eof":true,"val":{"kind":"Array","dense_len":1,"dense":[{"kind":"String","hex":"6e756d","str":"num"}],"fields":{"1":{"kind":"String","hex":"737472","str":"str"}}},"get_1":{"kind":"String","hex":"737472","str":"str"},"reencoded_hex":"0903033106077374720106076e756d"},
+    {"name":"externalizable_obj","input_hex":"0a0701042a","ok":false,"error":"AMF3 externalizable unsupported"},
+    {"name":"sealed_obj_with_trait_ref","input_hex":"0905010a1307466f6f036104010a010402","ok":true,"eof":true,"val":{"kind":"Array","dense_len":2,"dense":[{"kind":"Map","fields":{"a":{"kind":"Int","val":1}}},{"kind":"Map","fields":{"a":{"kind":"Int","val":2}}}],"fields":{}},"get_1":{"kind":"Map","fields":{"a":{"kind":"Int","val":1}}},"reencoded_hex":"0905010a0b0103610401010a0b0100040201"},
+    {"name":"shared_obj_ref_array","input_hex":"0905010a0b0103780409010a02","ok":true,"eof":true,"val":{"kind":"Array","dense_len":2,"dense":[{"kind":"Map","fields":{"x":{"kind":"Int","val":9}}},{"kind":"Map","fields":{"x":{"kind":"Int","val":9}}}],"fields":{}},"get_1":{"kind":"Map","fields":{"x":{"kind":"Int","val":9}}},"reencoded_hex":"0905010a0b0103780409010a0b0100040901"},
+    {"name":"self_cyclic_array","input_hex":"0903010900","ok":true,"eof":true,"val":{"kind":"Array","dense_len":1,"dense":[{"kind":"Array","dense_len":0,"dense":[],"fields":{}}],"fields":{}},"get_1":{"kind":"Array","dense_len":0,"dense":[],"fields":{}},"reencoded_hex":"090301090101"},
+    {"name":"date_val","input_hex":"08014279ef8239400000","ok":true,"eof":true,"val":{"kind":"Double","val":1782279541760,"neg_zero":false},"get_1":null,"reencoded_hex":"054279ef8239400000"},
+    {"name":"xmldoc_val","input_hex":"070b3c782f3e","ok":false,"error":"AMF3 truncated bytes"},
+    {"name":"xml_val","input_hex":"0b0b3c782f3e","ok":false,"error":"AMF3 truncated bytes"},
+    {"name":"bytearray_val","input_hex":"0c0900ff0102","ok":true,"eof":true,"val":{"kind":"String","hex":"00ff0102","str":"\u0000\u00ff\u0001\u0002"},"get_1":null,"reencoded_hex":"060900ff0102"}
+  ],
+  "encoder_neg_zero_hex": "058000000000000000",
+  "encoder_two_identical_maps_hex": "0905010a0b01036b0407010a0b0100040701"
+}

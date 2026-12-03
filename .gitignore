@@ -1,0 +1,13 @@
+target/
+cargo_target/
+build/
+build_cpp/
+__pycache__/
+*.o
+*.a
+*.so
+*.dll
+*.exe
+*.pdb
+*.vfs
+*.pyc

@@ -1,0 +1,97 @@
+{
+  "suite": "lua_scripts",
+  "language": "LuaJIT 2.1",
+  "sqlite_dbs_loaded": 255,
+  "authentic_item_tids_sampled": 1006,
+  "all_passed": true,
+  "total_properties": 7,
+  "total_trials": 8400,
+  "total_assertions": 68891,
+  "shrinker_self_test": {
+    "passed": true,
+    "initial_ops": 26,
+    "shrunk_ops": 2,
+    "reductions": 31,
+    "probes": 63,
+    "shrunk_counterexample": "{ops=[{op=1,val=0},{op=2,val=5}],rpc={likedNum=137}}"
+  },
+  "properties": [
+    {
+      "id": "Prop_09",
+      "issue": "lua_scripts#4",
+      "name": "CollectionData Closed-Switch NODE_235, 18 GameData Fuzzed parseData & BaseProxy Waiter Totality",
+      "passed": true,
+      "trials": 1200,
+      "assertions": 6000,
+      "elapsed_ms": 11038.42,
+      "failure_diag": "",
+      "shrunk_counterexample": ""
+    },
+    {
+      "id": "Prop_10",
+      "issue": "lua_scripts#4",
+      "name": "ItemFactory:creatItem & BagData:parseData Totality Over Authentic & Adversarial Template IDs",
+      "passed": true,
+      "trials": 1200,
+      "assertions": 9711,
+      "elapsed_ms": 309.86,
+      "failure_diag": "",
+      "shrunk_counterexample": ""
+    },
+    {
+      "id": "Prop_11",
+      "issue": "lua_scripts#3",
+      "name": "SpineSprite 0-Animation Placeholder Node Safety & Post-Dispose Callback Guard",
+      "passed": true,
+      "trials": 1200,
+      "assertions": 14999,
+      "elapsed_ms": 108.68,
+      "failure_diag": "",
+      "shrunk_counterexample": ""
+    },
+    {
+      "id": "Prop_12",
+      "issue": "lua_scripts#2",
+      "name": "ScrollView/ListView setTouchMovedEnabled Direction Lock, ax.Node:addNode* & MainMoneyInfoItem:dispose",
+      "passed": true,
+      "trials": 1200,
+      "assertions": 20615,
+      "elapsed_ms": 97.55,
+      "failure_diag": "",
+      "shrunk_counterexample": ""
+    },
+    {
+      "id": "Prop_19",
+      "issue": "lua_scripts#11",
+      "name": "HerosData / HeroFormationData / UserData:updateFc Sparse Squad & Partial va_hero Totality",
+      "passed": true,
+      "trials": 1200,
+      "assertions": 3600,
+      "elapsed_ms": 1097.16,
+      "failure_diag": "",
+      "shrunk_counterexample": ""
+    },
+    {
+      "id": "Prop_20",
+      "issue": "lua_scripts#12",
+      "name": "VipReader, CopyChapterReader, DayTaskPointReader & ActivityYuanxiaoReader Out-of-Range DB Row Guards",
+      "passed": true,
+      "trials": 1200,
+      "assertions": 6000,
+      "elapsed_ms": 19.67,
+      "failure_diag": "",
+      "shrunk_counterexample": ""
+    },
+    {
+      "id": "Prop_21",
+      "issue": "lua_scripts#13",
+      "name": "BindableData:bindSetter/unbindSetter & Notifier Re-Entrant Observer Mutation Safety",
+      "passed": true,
+      "trials": 1200,
+      "assertions": 7966,
+      "elapsed_ms": 74.82,
+      "failure_diag": "",
+      "shrunk_counterexample": ""
+    }
+  ]
+}

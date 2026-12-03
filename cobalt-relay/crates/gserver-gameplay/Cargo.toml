@@ -1,0 +1,9 @@
+[package]
+name = "gserver-gameplay"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-dependency pure-Rust gameplay & GM command engine for GServer (vnsg2)"
+license = "MIT"
+
+[dependencies]
+gserver-data = { path = "../gserver-data" }

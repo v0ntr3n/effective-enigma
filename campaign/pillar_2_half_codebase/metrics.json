@@ -1,0 +1,72 @@
+{
+  "baseline": {
+    "files": 8389,
+    "lines": 1401492,
+    "bytes": 48989206
+  },
+  "transformed": {
+    "files": 601,
+    "lines": 664983,
+    "bytes": 24465000,
+    "standalone_files": 275,
+    "pack_files": 326,
+    "shared_method_shards": 11,
+    "domain_pack_files": 314
+  },
+  "reductions": {
+    "files_deleted": 7788,
+    "files_deleted_pct": 92.84,
+    "lines_deleted": 736509,
+    "lines_deleted_pct": 52.55,
+    "bytes_deleted": 24524206,
+    "bytes_deleted_pct": 50.06
+  },
+  "stages": {
+    "stage1_pruned_dead_files": 830,
+    "stage1_tier_a_unreachable": 559,
+    "stage1_tier_b_dead_registry": 271,
+    "stage1_kept_live_modules": 7559,
+    "stage2a_new_tm_aliases": 397,
+    "stage2a_exact_modpath_tm_aliases": 169,
+    "stage2a_gproxy_tm_aliases": 228,
+    "stage2a_total_active_tm_aliases": 618,
+    "stage2a_pruned_dead_wave1_aliases": 5,
+    "stage2a_non_tm_module_clones": 117,
+    "stage2b_shared_method_prototypes": 8225,
+    "stage2b_eliminated_duplicate_methods": 25238,
+    "stage3_packed_modules": 6887,
+    "luajit_bc_verified_alpha_files": 7553
+  },
+  "verification": {
+    "check_all_lua_files": 601,
+    "check_all_lua_syntax_errors": 0,
+    "validate_resources_verdict": "READY",
+    "luajit_bc_oracle_diffs": 0,
+    "module_equivalence_tested": 7763,
+    "module_equivalence_new_errors": 0,
+    "module_equivalence_missing_functions": 0,
+    "module_equivalence_constant_diffs": 0,
+    "tm_fenv_name_preservation_passed": true,
+    "tm_bag_8000_check_passed": true,
+    "tm_gproxy_inside_and_outside_tm_passed": true,
+    "case_insensitive_searcher_passed": true,
+    "soft_restart_reload_passed": true,
+    "headless_battle_cli_checks": "4/4 passed (exact damage 928,037 / 377,503 + AMF3/zlib replay + reloadFightLua parity)",
+    "kestrel_luajit_abi_tests": "7/7 passed",
+    "kestrel_win32_regression_tests": "22/22 passed",
+    "cobalt_relay_gserver_data_integration_tests": "29/29 passed",
+    "cobalt_relay_gserver_protocol_integration_tests": "38/38 passed",
+    "live_client_server_strict_rpc_e2e": {
+      "exit_code": 0,
+      "rpc_sent": 110,
+      "rpc_recv": 110,
+      "rpc_non_ok": 0,
+      "sqlite_queries": 5885,
+      "caught_errors": 0,
+      "error_logs": 0,
+      "fatal_logs": 0,
+      "net_resilience_errors": 0
+    }
+  },
+  "build_seconds": 54.6
+}

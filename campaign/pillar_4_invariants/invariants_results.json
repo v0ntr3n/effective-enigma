@@ -1,0 +1,2501 @@
+{
+  "campaign": "Pillar 4: Formal Cross-System Invariant Mining, Proofs & Counterexample Search",
+  "total_invariants": 18,
+  "proved_exhaustively_count": 3,
+  "refuted_with_counterexample_count": 15,
+  "proved_ids": [
+    "I4",
+    "I8",
+    "I12"
+  ],
+  "refuted_ids": [
+    "I1",
+    "I2",
+    "I3",
+    "I5",
+    "I6",
+    "I7",
+    "I9",
+    "I10",
+    "I11",
+    "I13",
+    "I14",
+    "I15",
+    "I16",
+    "I17",
+    "I18"
+  ],
+  "sqlite_dbs_scanned": 257,
+  "sqlite_tables_scanned": 868,
+  "sqlite_rows_scanned": 241671,
+  "total_elapsed_sec": 4.739,
+  "invariants": [
+    {
+      "id": "I1",
+      "title": "Cross-Database <-> Server Item Template Referential Integrity",
+      "status": "REFUTED_WITH_COUNTEREXAMPLE",
+      "domain_size": 270,
+      "total_sqlite_dbs_scanned": 257,
+      "total_sqlite_tables_scanned": 868,
+      "violation_count": 4,
+      "counterexamples": [
+        {
+          "tid": 10011,
+          "item_type": 1,
+          "reader_field": "normalInfoReader",
+          "expected_db": "item_normal.db:item_normal",
+          "in_tm_db": false,
+          "found_elsewhere": [],
+          "kind": "missing_row_in_routed_sqlite_table",
+          "sources": [
+            "crates/gserver-player/src/mutations.rs:4074(pill_defs)",
+            "crates/gserver-player/src/mutations.rs:4085"
+          ]
+        },
+        {
+          "tid": 10013,
+          "item_type": 1,
+          "reader_field": "normalInfoReader",
+          "expected_db": "item_normal.db:item_normal",
+          "in_tm_db": false,
+          "found_elsewhere": [],
+          "kind": "missing_row_in_routed_sqlite_table",
+          "sources": [
+            "crates/gserver-player/src/mutations.rs:4070(pill_defs)"
+          ]
+        },
+        {
+          "tid": 5209005,
+          "item_type_tm": 44,
+          "tm_db": "timeMachine_item.db:timeMachine_item_normal_main",
+          "kind": "tm_only_warehouse_item_persisted_into_shared_mainline_bag",
+          "sources": [
+            "crates/gserver/src/event_pay_rpcs.rs:295(TM_RECHARGE_CURRENT_ROWS)",
+            "crates/gserver/src/event_pay_rpcs.rs:296(TM_RECHARGE_CURRENT_ROWS)",
+            "crates/gserver/src/event_pay_rpcs.rs:297(TM_RECHARGE_CURRENT_ROWS)"
+          ],
+          "detail": "TM_RECHARGE_CURRENT_ROWS grants tid=5209005 into shared PlayerProfile.inventory (BagType::WareHouse, gid=690001). When the player exits TM or logs into Mainline, bag.bagInfo includes bag_ware_house[690001]=5209005, and Mainline ItemFactory.lua:403 triggers Logger.showFatal('tid：5209005 越界 没有此tid的分类') + BagData.lua:950 nil-index crash!"
+        },
+        {
+          "tid": 10014,
+          "also_tids": [
+            10012
+          ],
+          "expected_db": "item_normal.db:item_normal",
+          "kind": "semantic_item_type_corruption_treasure_stones_consumed_as_hero_exp_pills",
+          "sources": [
+            "crates/gserver-player/src/mutations.rs:4068-4075(pill_defs)"
+          ],
+          "detail": "hero_level_up_vnsg2 defines `pill_defs = [(10_014, 10_000), (17_004, 10_000), (10_013, 5_000), (17_003, 5_000), (10_012, 1_500), (17_002, 1_500), (10_011, 300), (17_001, 300)]`. In item_normal.db, 10011 and 10013 do NOT exist at all, while 10014 (`type=1`, 'Đá Tiến Cấp Bảo Vật') and 10012 (`type=1`, 'Đá Luyện Trang Sức') are quality-5 Treasure Upgrade/Refinement Stones (NOT `type=7` EXP books 17001..17004), causing hero.levelUp to silently destroy the player's Treasure Stones before 17004/17002!"
+        }
+      ],
+      "elapsed_sec": 0.001
+    },
+    {
+      "id": "I2",
+      "title": "ItemFactory / BagData / Rust Bag Sub-Table Symbolic Interval Partition Equivalence",
+      "status": "REFUTED_WITH_COUNTEREXAMPLE",
+      "domain_range": "[1, 500_000_000]",
+      "elementary_intervals_verified": 62,
+      "empirical_rust_tids_swept": 6000022,
+      "violation_count": 17,
+      "counterexamples": [
+        {
+          "sub_invariant": "I2.E_gameplay_wildcard_accepts_unclassified_tid",
+          "interval": [
+            1,
+            10000
+          ],
+          "witness_tid": 1,
+          "rust_player": "Err(InvalidParameter)",
+          "rust_gameplay": "BagCategory::Item (gserver-gameplay/src/player.rs:303 `_ => Self::Item`)",
+          "detail": "BagCategory::from_template_id never rejects invalid TIDs; /item <invalid_tid> emits bag.update with GID 10001.. that crashes client ItemFactory.lua:403 & BagData.lua:950"
+        },
+        {
+          "sub_invariant": "I2.A_rust_accepted_tid_crashes_lua_itemfactory_both_modes",
+          "interval": [
+            40001,
+            50000
+          ],
+          "witness_tid": 40001,
+          "rust_player": "Dress/Item (cobalt-relay/crates/gserver-player/src/bag.rs:464-527)",
+          "rust_gameplay": "Item (cobalt-relay/crates/gserver-gameplay/src/player.rs:257-305)",
+          "lua_main": "nil -> Logger.showFatal('没有此tid的分类') (lua_scripts/game/struct/item/ItemFactory.lua:403) + nil-index crash at BagData.lua:950",
+          "lua_tm": "nil -> Logger.showFatal (lua_scripts/game/game_TM/struct_TM/item/ItemFactory.lua:50-59)"
+        },
+        {
+          "sub_invariant": "I2.E_gameplay_wildcard_accepts_unclassified_tid",
+          "interval": [
+            60001,
+            80000
+          ],
+          "witness_tid": 60001,
+          "rust_player": "Err(InvalidParameter)",
+          "rust_gameplay": "BagCategory::Item (gserver-gameplay/src/player.rs:303 `_ => Self::Item`)",
+          "detail": "BagCategory::from_template_id never rejects invalid TIDs; /item <invalid_tid> emits bag.update with GID 10001.. that crashes client ItemFactory.lua:403 & BagData.lua:950"
+        },
+        {
+          "sub_invariant": "I2.A_rust_accepted_tid_crashes_lua_itemfactory_both_modes",
+          "interval": [
+            80001,
+            90000
+          ],
+          "witness_tid": 80001,
+          "rust_player": "Dress/Item (cobalt-relay/crates/gserver-player/src/bag.rs:464-527)",
+          "rust_gameplay": "Item (cobalt-relay/crates/gserver-gameplay/src/player.rs:257-305)",
+          "lua_main": "nil -> Logger.showFatal('没有此tid的分类') (lua_scripts/game/struct/item/ItemFactory.lua:403) + nil-index crash at BagData.lua:950",
+          "lua_tm": "nil -> Logger.showFatal (lua_scripts/game/game_TM/struct_TM/item/ItemFactory.lua:50-59)"
+        },
+        {
+          "sub_invariant": "I2.D_bagdata_getBagByItemType_nil_crash",
+          "interval": [
+            1200001,
+            1300000
+          ],
+          "witness_tid": 1200001,
+          "lua_item_type": 24,
+          "lua_const_name": "ITEM_TYPE_PILL",
+          "rust_player": "Pill/Item",
+          "lua_loc": "lua_scripts/game/gamedata/BagData.lua:2106-2191 (omits ITEM_TYPE_PILL=24 -> getItemsByType(24) crashes at BagData.lua:2200)"
+        },
+        {
+          "sub_invariant": "I2.B_itemfactory_commented_out_reader_or_class_crash",
+          "interval": [
+            1500001,
+            1600000
+          ],
+          "witness_tid": 1500001,
+          "lua_item_type": 100,
+          "lua_const_name": "ITEM_TYPE_VIRTUAL",
+          "has_reader": true,
+          "has_class": false,
+          "rust_player": "Virtual/Item (bag.rs:486,489)",
+          "lua_loc": "lua_scripts/game/struct/item/ItemFactory.lua:174,263,265 (readerMap[31]/classMap[31]/classMap[100] commented out -> nil call crash in getRecord/creatItem)"
+        },
+        {
+          "sub_invariant": "I2.B_itemfactory_commented_out_reader_or_class_crash",
+          "interval": [
+            1800001,
+            1850000
+          ],
+          "witness_tid": 1800001,
+          "lua_item_type": 31,
+          "lua_const_name": "ITEM_TYPE_JOB_SKILL",
+          "has_reader": false,
+          "has_class": false,
+          "rust_player": "JobSkill/Item (bag.rs:486,489)",
+          "lua_loc": "lua_scripts/game/struct/item/ItemFactory.lua:174,263,265 (readerMap[31]/classMap[31]/classMap[100] commented out -> nil call crash in getRecord/creatItem)"
+        },
+        {
+          "sub_invariant": "I2.A_rust_accepted_tid_crashes_lua_itemfactory_both_modes",
+          "interval": [
+            1900001,
+            2000000
+          ],
+          "witness_tid": 1900001,
+          "rust_player": "SoulSkillFragment/Item (cobalt-relay/crates/gserver-player/src/bag.rs:464-527)",
+          "rust_gameplay": "Item (cobalt-relay/crates/gserver-gameplay/src/player.rs:257-305)",
+          "lua_main": "nil -> Logger.showFatal('没有此tid的分类') (lua_scripts/game/struct/item/ItemFactory.lua:403) + nil-index crash at BagData.lua:950",
+          "lua_tm": "nil -> Logger.showFatal (lua_scripts/game/game_TM/struct_TM/item/ItemFactory.lua:50-59)"
+        },
+        {
+          "sub_invariant": "I2.E_gameplay_wildcard_accepts_unclassified_tid",
+          "interval": [
+            2000001,
+            3100000
+          ],
+          "witness_tid": 2000001,
+          "rust_player": "Err(InvalidParameter)",
+          "rust_gameplay": "BagCategory::Item (gserver-gameplay/src/player.rs:303 `_ => Self::Item`)",
+          "detail": "BagCategory::from_template_id never rejects invalid TIDs; /item <invalid_tid> emits bag.update with GID 10001.. that crashes client ItemFactory.lua:403 & BagData.lua:950"
+        },
+        {
+          "sub_invariant": "I2.A_rust_accepted_tid_crashes_lua_itemfactory_both_modes",
+          "interval": [
+            3200001,
+            3300000
+          ],
+          "witness_tid": 3200001,
+          "rust_player": "TreasureFragment/TreasureFragment (cobalt-relay/crates/gserver-player/src/bag.rs:464-527)",
+          "rust_gameplay": "TreasFrag (cobalt-relay/crates/gserver-gameplay/src/player.rs:257-305)",
+          "lua_main": "nil -> Logger.showFatal('没有此tid的分类') (lua_scripts/game/struct/item/ItemFactory.lua:403) + nil-index crash at BagData.lua:950",
+          "lua_tm": "nil -> Logger.showFatal (lua_scripts/game/game_TM/struct_TM/item/ItemFactory.lua:50-59)"
+        },
+        {
+          "sub_invariant": "I2.C_mode_asymmetric_bag_crash",
+          "interval": [
+            5200001,
+            5300000
+          ],
+          "witness_tid": 5200001,
+          "rust_player": "WareHouse/WareHouse",
+          "lua_main_item_type": null,
+          "lua_tm_item_type": 44,
+          "detail": "Mainline ItemFactory returns nil AND Mainline BagData.lua:637-679 omits BAG_WARE_HOUSE from bagItemsData (crashing getItemByGid(690001) at BagData.lua:1993)"
+        },
+        {
+          "sub_invariant": "I2.C_mode_asymmetric_bag_crash",
+          "interval": [
+            5400001,
+            5500000
+          ],
+          "witness_tid": 5400001,
+          "rust_player": "TopAnimal/TopAnimal",
+          "lua_main_item_type": 46,
+          "lua_tm_item_type": null,
+          "detail": "TM ItemFactory_TM.lua:58 returns nil AND TM BagData.lua omits GID 710001..730000 (TopAnimal/TopAnimalFragment)"
+        },
+        {
+          "sub_invariant": "I2.C_mode_asymmetric_bag_crash",
+          "interval": [
+            5500001,
+            5600000
+          ],
+          "witness_tid": 5500001,
+          "rust_player": "TopAnimalFragment/TopAnimalFragment",
+          "lua_main_item_type": 47,
+          "lua_tm_item_type": null,
+          "detail": "TM ItemFactory_TM.lua:58 returns nil AND TM BagData.lua omits GID 710001..730000 (TopAnimal/TopAnimalFragment)"
+        },
+        {
+          "sub_invariant": "I2.E_gameplay_wildcard_accepts_unclassified_tid",
+          "interval": [
+            5700001,
+            6000005
+          ],
+          "witness_tid": 5700001,
+          "rust_player": "Err(InvalidParameter)",
+          "rust_gameplay": "BagCategory::Item (gserver-gameplay/src/player.rs:303 `_ => Self::Item`)",
+          "detail": "BagCategory::from_template_id never rejects invalid TIDs; /item <invalid_tid> emits bag.update with GID 10001.. that crashes client ItemFactory.lua:403 & BagData.lua:950"
+        },
+        {
+          "sub_invariant": "I2.F_gid_mapped_to_missing_bagItemsData_table",
+          "witness_gid": 690001,
+          "bag_type": "ware_house",
+          "lua_loc": "lua_scripts/game/gamedata/BagData.lua:637-679 vs 2087-2088 (getBagTypeByGid(690001)=BAG_WARE_HOUSE, but self.bagItemsData[BAG_WARE_HOUSE] is nil -> BagData:getItemByGid(690001) crashes at line 1993)"
+        },
+        {
+          "sub_invariant": "I2.F_gid_mapped_to_missing_bagItemsData_table",
+          "witness_gid": 700000,
+          "bag_type": "ware_house",
+          "lua_loc": "lua_scripts/game/gamedata/BagData.lua:637-679 vs 2087-2088 (getBagTypeByGid(690001)=BAG_WARE_HOUSE, but self.bagItemsData[BAG_WARE_HOUSE] is nil -> BagData:getItemByGid(690001) crashes at line 1993)"
+        },
+        {
+          "sub_invariant": "I2.G_rust_dual_bag_engine_stackability_and_va_item_text_divergence",
+          "witness_tid": 800001,
+          "rust_player_loc": "cobalt-relay/crates/gserver-player/src/bag.rs:332-347, 534-610",
+          "rust_gameplay_loc": "cobalt-relay/crates/gserver-gameplay/src/player.rs:210-243, 310-330",
+          "detail": "Brochure (800001..900000) and SoulSkill (1400001..1500000) have is_stackable()==false in gserver-player but is_stackable()==true in gserver-gameplay; default_va_item_text_dto in gserver-gameplay returns empty `{}` for Brochure, SoulSkill, YanWu, Counsellor, CounsellorEquip, SoulStone, and SoulJade; and default_max_grids disagrees on 7 sub-bags (Item 10000 vs 300, Treasure 200 vs 150, YanWu 10000 vs 200, YanWuSoul 200 vs 10000, Counsellor 200 vs 10000, CounsellorEquip 200 vs 10000, TopAnimal 100 vs 200)."
+        }
+      ],
+      "elapsed_sec": 0.0
+    },
+    {
+      "id": "I3",
+      "title": "Hero & Monster Template, Model, and Battle Skill Foreign-Key Integrity",
+      "status": "REFUTED_WITH_COUNTEREXAMPLE",
+      "heroes_checked": 919,
+      "monsters_checked": 20,
+      "hero_skill_entries_checked": 919,
+      "skill_db_rows_checked": 8359,
+      "violation_count": 4,
+      "counterexamples": [
+        {
+          "htid": 283,
+          "skill_col": "com_atk",
+          "skill_id": 28302,
+          "kind": "summonable_hero_htid_has_dangling_skill_id_missing_from_skill_db",
+          "rust_loc": "cobalt-relay/crates/gserver-data/src/templates.rs:315 (`is_valid_hero_htid`) & generated_hero_skills.rs",
+          "lua_loc": "hero.db / timeMachine_hero.db -> SkillReader:getSkillById returns nil on client HeroInfo/Fight!"
+        },
+        {
+          "htid": 283,
+          "skill_col": "angry_atk",
+          "skill_id": 28301,
+          "kind": "summonable_hero_htid_has_dangling_skill_id_missing_from_skill_db",
+          "rust_loc": "cobalt-relay/crates/gserver-data/src/templates.rs:315 (`is_valid_hero_htid`) & generated_hero_skills.rs",
+          "lua_loc": "hero.db / timeMachine_hero.db -> SkillReader:getSkillById returns nil on client HeroInfo/Fight!"
+        },
+        {
+          "htid": 501,
+          "skill_col": "com_atk",
+          "skill_id": 50102,
+          "kind": "summonable_hero_htid_has_dangling_skill_id_missing_from_skill_db",
+          "rust_loc": "cobalt-relay/crates/gserver-data/src/templates.rs:315 (`is_valid_hero_htid`) & generated_hero_skills.rs",
+          "lua_loc": "hero.db / timeMachine_hero.db -> SkillReader:getSkillById returns nil on client HeroInfo/Fight!"
+        },
+        {
+          "htid": 501,
+          "skill_col": "angry_atk",
+          "skill_id": 50101,
+          "kind": "summonable_hero_htid_has_dangling_skill_id_missing_from_skill_db",
+          "rust_loc": "cobalt-relay/crates/gserver-data/src/templates.rs:315 (`is_valid_hero_htid`) & generated_hero_skills.rs",
+          "lua_loc": "hero.db / timeMachine_hero.db -> SkillReader:getSkillById returns nil on client HeroInfo/Fight!"
+        }
+      ],
+      "elapsed_sec": 0.307
+    },
+    {
+      "id": "I4",
+      "title": "ShopRegistry.SPECS (28 Mainline + 2 TM Shops) & Server Ware ID -> SQLite Goods Table Integrity",
+      "status": "PROVED_EXHAUSTIVELY",
+      "mainline_shops_checked": 28,
+      "tm_shops_checked": 2,
+      "wares_checked": 200,
+      "violation_count": 0,
+      "counterexamples": [],
+      "elapsed_sec": 0.0
+    },
+    {
+      "id": "I5",
+      "title": "AMF3 U29 / IEEE-754 Boundary & Lua Table-Shape Cross-Codec Bijection",
+      "status": "REFUTED_WITH_COUNTEREXAMPLE",
+      "codecs_verified": 5,
+      "wire_vectors_verified": 25,
+      "u29_and_dense_array_scalars_all_5_codecs_identical": true,
+      "violation_count": 4,
+      "counterexamples": [
+        {
+          "sub_invariant": "I5.A_lua_zero_indexed_and_sparse_numeric_key_type_erasure",
+          "witness_lua_table": "{ [0] = 'zero' } and { [1] = 'a', [3] = 'c' }",
+          "cpp_loc": "kestrel-canvas/src/net/Amf3Module.cpp:132-139, 384",
+          "observed": {
+            "zero_idx_after_roundtrip": {
+              "kind": "table",
+              "rawlen": 0,
+              "num_keys": {},
+              "str_keys": {
+                "0": {
+                  "kind": "string",
+                  "hex": "7a65726f",
+                  "len": 4
+                }
+              }
+            },
+            "sparse_after_roundtrip": {
+              "kind": "table",
+              "rawlen": 1,
+              "num_keys": {
+                "1": {
+                  "kind": "string",
+                  "hex": "61",
+                  "len": 1
+                }
+              },
+              "str_keys": {
+                "3": {
+                  "kind": "string",
+                  "hex": "63",
+                  "len": 1
+                }
+              }
+            }
+          },
+          "detail": "Amf3Module.cpp encodes non-dense numeric Lua keys (0, negative, fractional, or sparse integers > denseCount) via lua_tolstring as UTF-8 associative string keys (`'0'`, `'3'`), and decodeDynamicPairsIntoTopTable pushes them via lua_pushlstring as STRING keys. After `u = amf3.decode(amf3.encode({[0]='zero'}))`, `u[0]` is `nil` (`u['0']=='zero'`)!"
+        },
+        {
+          "sub_invariant": "I5.B_mixed_array_dense_index_demoted_to_string_key_object",
+          "witness_wire_hex": "0903036b06037601060361",
+          "witness_lua_table": "{ [1] = 'a', k = 'v' }",
+          "rust_locs": [
+            "cobalt-relay/crates/gserver-rpc-catalog/src/amf3.rs:459-464",
+            "cobalt-relay/crates/gserver-gameplay/src/protocol.rs:733-744"
+          ],
+          "cpp_loc": "kestrel-canvas/src/net/Amf3Module.cpp:384, 480-500",
+          "observed": {
+            "gserver_protocol_re_hex": "0903036b06037601060361",
+            "gserver_rpc_catalog_re_hex": "0a0b010331060361036b06037601",
+            "gserver_gameplay_re_hex": "0a0b010331060361036b06037601"
+          },
+          "detail": "When decoding a mixed AMF3 Array (`0x09` with assoc={'k':'v'} and dense=['a']), both gserver-rpc-catalog and gserver-gameplay convert dense[0] into string key `'1'` inside Map, re-encoding as AMF3 Object (`0x0A`). When Amf3Module.cpp decodes that `0x0A` Object, `t[1]` becomes `nil` (`#t == 0`, `ipairs(t)` iterates 0 times) because `'1'` is pushed as a string key!"
+        },
+        {
+          "sub_invariant": "I5.C_numeric_and_string_key_collision_data_loss",
+          "witness_wire_hex": "0903033106077374720106076e756d",
+          "witness_lua_table": "{ [1] = 'num', ['1'] = 'str' }",
+          "locs": [
+            "cobalt-relay/crates/gserver-rpc-catalog/src/amf3.rs:460-462",
+            "cobalt-relay/crates/gserver-gameplay/src/protocol.rs:735-741",
+            "kestrel-canvas/src/net/Amf3WireCodec.h:121-127"
+          ],
+          "observed": {
+            "amf3_cpp_preserved_both": {
+              "kind": "table",
+              "rawlen": 1,
+              "num_keys": {
+                "1": {
+                  "kind": "string",
+                  "hex": "6e756d",
+                  "len": 3
+                }
+              },
+              "str_keys": {
+                "1": {
+                  "kind": "string",
+                  "hex": "737472",
+                  "len": 3
+                }
+              }
+            },
+            "cpp_wire_get_1": {
+              "kind": "String",
+              "hex": "737472",
+              "str": "str"
+            },
+            "gserver_rpc_catalog_get_1": "String(\"num\")",
+            "gserver_rpc_catalog_re_hex": "0a0b01033106076e756d01",
+            "gserver_gameplay_val": {
+              "1": "num"
+            }
+          },
+          "detail": "Amf3Module.cpp preserves both `t[1]='num'` and `t['1']='str'`, whereas gserver-rpc-catalog and gserver-gameplay overwrite `assoc['1']='str'` with `'num'` (destroying `'str'`), while Amf3WireCodec.h::get('1') returns `'str'` (shadowing `'num'`)!"
+        },
+        {
+          "sub_invariant": "I5.D_trait_ref_object_ref_externalizable_and_date_decoder_divergences",
+          "witness_vectors": {
+            "externalizable_obj": "0a0701042a",
+            "sealed_obj_with_trait_ref": "0905010a1307466f6f036104010a010402",
+            "shared_obj_ref_array": "0905010a0b0103780409010a02",
+            "date_val": "08014279ef8239400000"
+          },
+          "observed_errors": {
+            "Amf3WireCodec_h_externalizable": "AMF3 externalizable unsupported",
+            "gserver_rpc_catalog_externalizable": "unsupported non-dynamic sealed AMF3 object traits",
+            "gserver_rpc_catalog_trait_ref": "unsupported non-dynamic sealed AMF3 object traits",
+            "gserver_gameplay_trait_ref": "unexpected EOF while decoding AMF3",
+            "gserver_gameplay_shared_obj_ref": "unexpected EOF while decoding AMF3",
+            "gserver_gameplay_date": "unsupported AMF3 type marker 0x08",
+            "gserver_gameplay_externalizable_silent_drop": {}
+          },
+          "detail": "Amf3Module.cpp and gserver-protocol::amf3 decode all 4 vectors cleanly, whereas: (1) Amf3WireCodec.h:360 throws 'AMF3 externalizable unsupported'; (2) gserver-rpc-catalog/src/amf3.rs:478 rejects all sealed traits and trait references (`0x0A 0x01 ...`); (3) gserver-gameplay/src/protocol.rs fails with 'unexpected EOF' on any AMF3 object reference (`shared_obj_ref_array`, which Amf3Module.cpp emits whenever the same Lua sub-table appears twice in an RPC call!), rejects `0x08` Date, and silently drops `IExternalizable` inner payloads to `{}`!"
+        }
+      ],
+      "elapsed_sec": 0.0
+    },
+    {
+      "id": "I6",
+      "title": "NetConst / NetConst_TM --strict-rpc Dispatch Totality & Callback Return-Shape Safety",
+      "status": "REFUTED_WITH_COUNTEREXAMPLE",
+      "total_rpc_methods_dispatched": 4023,
+      "lua_sendMsg_call_sites_analyzed": 1978,
+      "distinct_unsupported_lua_rpcs_in_strict_mode": 945,
+      "callback_shape_hazards_found": 9,
+      "violation_count": 3,
+      "counterexamples": [
+        {
+          "sub_invariant": "I6.A_sendMsg_with_nil_netConst_key",
+          "count": 31,
+          "samples": [
+            {
+              "loc": "lua_scripts/game/game_TM/modules_TM/heroSkin/HeroSkinProxy.lua:82",
+              "expr": "g.netConst_TM.CS_HEROSKIN_REMOVE_ALL"
+            },
+            {
+              "loc": "lua_scripts/game/game_TM/modules_TM/heroSkin/HeroSkinProxy.lua:117",
+              "expr": "g.netConst_TM.CS_HEROSKIN_SETHEROSKIN"
+            },
+            {
+              "loc": "lua_scripts/game/game_TM/modules_TM/heroSkin/HeroSkinProxy.lua:146",
+              "expr": "g.netConst_TM.CS_HEROSKIN_SETHEROSKIN"
+            },
+            {
+              "loc": "lua_scripts/game/game_TM/modules_TM/heroSkin/HeroSkinProxy.lua:180",
+              "expr": "g.netConst_TM.CS_HEROSKIN_UPGRADE"
+            },
+            {
+              "loc": "lua_scripts/game/game_TM/modules_TM/heroSkin/HeroSkinProxy.lua:211",
+              "expr": "g.netConst_TM.CS_HEROSKIN_REBORN_SHOW"
+            },
+            {
+              "loc": "lua_scripts/game/game_TM/modules_TM/heroSkin/HeroSkinProxy.lua:236",
+              "expr": "g.netConst_TM.CS_HEROSKIN_REBORN"
+            },
+            {
+              "loc": "lua_scripts/game/modules/mail/MailProxy.lua:57",
+              "expr": "g.netConst.CS_GET_MAIL_DETAIL"
+            },
+            {
+              "loc": "lua_scripts/game/modules/activityValentine/ActValentineProxy.lua:57",
+              "expr": "g.netConst.CS_ACTIVITY_Valentine_RECEIVE"
+            },
+            {
+              "loc": "lua_scripts/game/modules/activityValentine/ActValentineProxy.lua:59",
+              "expr": "g.netConst.CS_ACTIVITY_Valentine_RECEIVE"
+            },
+            {
+              "loc": "lua_scripts/game/modules/flower/FlowerProxy.lua:62",
+              "expr": "g.netConst.CS_POPULARITY_GETINFO"
+            }
+          ]
+        },
+        {
+          "sub_invariant": "I6.B_reachable_lua_sendMsg_rejected_under_strict_rpc",
+          "distinct_unsupported_methods_called_by_lua": 945,
+          "total_all_rpc_catalog_unsupported": 3170,
+          "rust_loc": "cobalt-relay/crates/gserver/src/world.rs:1098-1122 (`strict_rpc` returns `err = 'unsupported_method'`)",
+          "samples": [
+            {
+              "method": "CGCBBoss.buyNum",
+              "call_sites": [
+                "lua_scripts/game/modules/clanBattle/clanBattleBoss/CleanBattleBossProxy.lua:1"
+              ]
+            },
+            {
+              "method": "CGClanBattle.getGuildInfo",
+              "call_sites": [
+                "lua_scripts/game/modules/clanBattle/CleanBattleProxy.lua:147"
+              ]
+            },
+            {
+              "method": "CGClanBattle.getOpponentMemberInfo",
+              "call_sites": [
+                "lua_scripts/game/modules/clanBattle/CleanBattleProxy.lua:117"
+              ]
+            },
+            {
+              "method": "CGClanBattle.getRank",
+              "call_sites": [
+                "lua_scripts/game/modules/clanBattle/CleanBattleProxy.lua:75"
+              ]
+            },
+            {
+              "method": "CGClanBattle.getScoreRankAll",
+              "call_sites": [
+                "lua_scripts/game/modules/clanBattle/CleanBattleProxy.lua:128"
+              ]
+            },
+            {
+              "method": "CGClanBattle.getTopMvp",
+              "call_sites": [
+                "lua_scripts/game/modules/clanBattle/CleanBattleProxy.lua:137"
+              ]
+            },
+            {
+              "method": "CGClanBattle.receiveScoreReward",
+              "call_sites": [
+                "lua_scripts/game/modules/clanBattle/CleanBattleProxy.lua:47"
+              ]
+            },
+            {
+              "method": "CGClanBattle.useVoucher",
+              "call_sites": [
+                "lua_scripts/game/modules/clanBattle/CleanBattleProxy.lua:95"
+              ]
+            },
+            {
+              "method": "activity3KCelebration.buyTask",
+              "call_sites": [
+                "lua_scripts/game/modules/activity3KCelebration/Activity3KCelebrationProxy.lua:153"
+              ]
+            },
+            {
+              "method": "activity3KCelebration.completeRecharge",
+              "call_sites": [
+                "lua_scripts/game/modules/activity3KCelebration/Activity3KCelebrationProxy.lua:244"
+              ]
+            },
+            {
+              "method": "activity3KCelebration.completeTask",
+              "call_sites": [
+                "lua_scripts/game/modules/activity3KCelebration/Activity3KCelebrationProxy.lua:174"
+              ]
+            },
+            {
+              "method": "activity3KCelebration.donate",
+              "call_sites": [
+                "lua_scripts/game/modules/activity3KCelebration/Activity3KCelebrationProxy.lua:132"
+              ]
+            },
+            {
+              "method": "activity3KCelebration.exchange",
+              "call_sites": [
+                "lua_scripts/game/modules/activity3KCelebration/Activity3KCelebrationProxy.lua:276"
+              ]
+            },
+            {
+              "method": "activity3KCelebration.getInfo",
+              "call_sites": [
+                "lua_scripts/game/modules/activity3KCelebration/Activity3KCelebrationProxy.lua:39"
+              ]
+            },
+            {
+              "method": "activity3KCelebration.openChest",
+              "call_sites": [
+                "lua_scripts/game/modules/activity3KCelebration/Activity3KCelebrationProxy.lua:201"
+              ]
+            },
+            {
+              "method": "activity3KCelebration.refreshTask",
+              "call_sites": [
+                "lua_scripts/game/modules/activity3KCelebration/Activity3KCelebrationProxy.lua:91",
+                "lua_scripts/game/modules/activity3KCelebration/Activity3KCelebrationProxy.lua:100"
+              ]
+            },
+            {
+              "method": "activity3KCelebration.signIn",
+              "call_sites": [
+                "lua_scripts/game/modules/activity3KCelebration/Activity3KCelebrationProxy.lua:221"
+              ]
+            },
+            {
+              "method": "activity4YearMission.exchange",
+              "call_sites": [
+                "lua_scripts/game/modules/activity/act4YearMission/Act4YearMissionProxy.lua:72"
+              ]
+            },
+            {
+              "method": "activity4YearMission.openChest",
+              "call_sites": [
+                "lua_scripts/game/modules/activity/act4YearMission/Act4YearMissionProxy.lua:104"
+              ]
+            },
+            {
+              "method": "activity4YearMission.recieveRecharge",
+              "call_sites": [
+                "lua_scripts/game/modules/activity/act4YearMission/Act4YearMissionProxy.lua:131"
+              ]
+            }
+          ]
+        },
+        {
+          "sub_invariant": "I6.C_callback_indexes_scalar_or_empty_fallback_response",
+          "count": 9,
+          "samples": [
+            {
+              "method": "timeMachineCopy.oneKeySweepCopy",
+              "mode": "permissive_empty_table_nested_nil_crash",
+              "server_ret": "EmptyArray `{}` (world.rs permissive fallback)",
+              "lua_call_site": "lua_scripts/game/game_TM/modules_TM/copy/CopyProxy.lua:512 -> onOneKeyPass()",
+              "unconditional_index": "pairs(ret.reward)"
+            },
+            {
+              "method": "activity9Years.getRankList",
+              "mode": "permissive_empty_table_nested_nil_crash",
+              "server_ret": "EmptyArray `{}` (world.rs permissive fallback)",
+              "lua_call_site": "lua_scripts/game/modules/actNineYears/cake/ActNineYearsCakeRankPanel.lua:15 -> initData()",
+              "unconditional_index": "data.personal_rank_list.own_rank"
+            },
+            {
+              "method": "worldTrinity.getRankList",
+              "mode": "permissive_empty_table_nested_nil_crash",
+              "server_ret": "EmptyArray `{}` (world.rs permissive fallback)",
+              "lua_call_site": "lua_scripts/game/modules/teamBattleCS/TeamBattleCSProxy.lua:354 -> onGetRankList()",
+              "unconditional_index": "ipairs(ret.rankList)"
+            },
+            {
+              "method": "worldTrinity.getBattleRecordByRecordId",
+              "mode": "permissive_empty_table_nested_nil_crash",
+              "server_ret": "EmptyArray `{}` (world.rs permissive fallback)",
+              "lua_call_site": "lua_scripts/game/modules/teamBattleCS/TeamBattleCSProxy.lua:571 -> onGetReportByBrid()",
+              "unconditional_index": "ret.atkRet.isReport"
+            },
+            {
+              "method": "worldTrinity.getSupportList",
+              "mode": "permissive_empty_table_nested_nil_crash",
+              "server_ret": "EmptyArray `{}` (world.rs permissive fallback)",
+              "lua_call_site": "lua_scripts/game/modules/teamBattleCS/TeamBattleCSProxy.lua:1293 -> onGetZhuWeiList()",
+              "unconditional_index": "ipairs(ret.supportList)"
+            },
+            {
+              "method": "twinsBattle.createTeam",
+              "mode": "permissive_empty_table_nested_nil_crash",
+              "server_ret": "EmptyArray `{}` (world.rs permissive fallback)",
+              "lua_call_site": "lua_scripts/game/modules/twinsBattle/TwinsBattleProxy.lua:488 -> onCreateTeam()",
+              "unconditional_index": "pairs(ret.va_team)"
+            },
+            {
+              "method": "twinsBattle.getRankList",
+              "mode": "permissive_empty_table_nested_nil_crash",
+              "server_ret": "EmptyArray `{}` (world.rs permissive fallback)",
+              "lua_call_site": "lua_scripts/game/modules/twinsBattle/TwinsBattleProxy.lua:807 -> onGetRankList()",
+              "unconditional_index": "ipairs(ret.rankList)"
+            },
+            {
+              "method": "heroGoldTask.getRankList",
+              "mode": "permissive_empty_table_nested_nil_crash",
+              "server_ret": "EmptyArray `{}` (world.rs permissive fallback)",
+              "lua_call_site": "lua_scripts/game/modules/heroGoldTask/HeroGoldTaskProxy.lua:39 -> onGetRankList()",
+              "unconditional_index": "ipairs(ret.rankList)"
+            },
+            {
+              "method": "heroGoldTask.getTop3",
+              "mode": "permissive_empty_table_nested_nil_crash",
+              "server_ret": "EmptyArray `{}` (world.rs permissive fallback)",
+              "lua_call_site": "lua_scripts/game/modules/heroGoldTask/HeroGoldTaskProxy.lua:272 -> onGetTop3()",
+              "unconditional_index": "ipairs(ret.rankList)"
+            }
+          ]
+        }
+      ],
+      "elapsed_sec": 0.519
+    },
+    {
+      "id": "I7",
+      "title": "Server-to-Client (SC_* / re.*) Push Unpacking Schema & TM Push Rewrite Compatibility",
+      "status": "REFUTED_WITH_COUNTEREXAMPLE",
+      "live_push_scenarios_tested": 14,
+      "core_mainline_pushes_schema_valid": true,
+      "violation_count": 3,
+      "counterexamples": [
+        {
+          "sub_invariant": "I7.A_tm_chat_push_not_rewritten_to_re_tmChat_getMsg",
+          "scenario": "gm_gold_tm",
+          "method": "tmChat.sendCrossGuild",
+          "emitted_push": "re.chat.getMsg",
+          "expected_tm_push": "re.tmChat.getMsg",
+          "rust_loc": "cobalt-relay/crates/gserver-gameplay/src/engine.rs:70-85 (`rewrite_push_for_tm` omits `re.chat.getMsg` -> `re.tmChat.getMsg`) & chat_gm.rs:376,737",
+          "lua_loc": "lua_scripts/game/game_TM/consts_TM/NetConst.lua (`SC_CHAT_GET_MSG = 're.tmChat.getMsg'`)",
+          "detail": "When a player in Time Machine mode sends a cross-guild chat or GM command via `tmChat.sendCrossGuild`, cobalt-relay emits `re.chat.getMsg` instead of `re.tmChat.getMsg`, dropping the message in TM chat UI!"
+        },
+        {
+          "sub_invariant": "I7.B_tm_voucher_recharge_push_hardcodes_mainline_topic",
+          "rust_loc": "cobalt-relay/crates/gserver/src/event_pay_rpcs.rs:1870",
+          "emitted_push_when_is_tm": "voucher.recharge",
+          "tm_net_const_SC_VOUCHER_RECHARGE": null,
+          "detail": "Line 1867 branches `if is_tm { 99 } else { 87 }` for TM voucher coins, but line 1870 unconditionally pushes `'voucher.recharge'` instead of `'None'`!"
+        },
+        {
+          "sub_invariant": "I7.E_rewrite_push_for_tm_missing_task_and_achievement_topics",
+          "rust_loc": "cobalt-relay/crates/gserver-gameplay/src/engine.rs:70-85",
+          "main_vs_tm": {
+            "SC_DAYTASK_UPDATE": [
+              "dailytask.updateTask",
+              "tmDailytask.updateTask"
+            ],
+            "SC_ACHIEVEMENT_UPDATE": [
+              "sc.achievements.getNewAchievement",
+              "sc.tmAchievements.getNewAchievement"
+            ]
+          },
+          "detail": "`rewrite_push_for_tm` only maps 8 topics and omits task/achievement/chat TM push topics."
+        }
+      ],
+      "elapsed_sec": 0.001
+    },
+    {
+      "id": "I8",
+      "title": "Player & Hero Level/Exp Curve Monotonicity, Left-Inverse Bijection & Fight-Force Non-Negativity",
+      "status": "PROVED_EXHAUSTIVELY",
+      "sqlite_exp_tables_verified": {
+        "level_up_exp": {
+          "table": "level_up_exp",
+          "curve_ids": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            11,
+            21,
+            101,
+            202,
+            203,
+            204,
+            205,
+            206,
+            301,
+            302,
+            303,
+            304,
+            305,
+            306,
+            402,
+            403,
+            404,
+            405,
+            406,
+            502,
+            503,
+            504,
+            505,
+            506,
+            507,
+            607,
+            608,
+            609,
+            610,
+            701,
+            702,
+            703,
+            704,
+            705,
+            706,
+            707,
+            708,
+            801,
+            802,
+            803,
+            804,
+            901,
+            902,
+            903,
+            904,
+            905,
+            906,
+            907,
+            908,
+            909,
+            1001,
+            1002,
+            1003,
+            1004,
+            1005,
+            1101,
+            1102,
+            1103,
+            1201,
+            1202,
+            1203,
+            1204,
+            1205,
+            1302,
+            1303,
+            1304,
+            1305,
+            1306,
+            1307,
+            1308,
+            1501,
+            1502,
+            1503,
+            1601,
+            1701
+          ],
+          "curve_count": 84
+        },
+        "timeMachine_level_up_exp": {
+          "table": "timeMachine_level_up_exp",
+          "curve_ids": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            11,
+            21,
+            101,
+            202,
+            203,
+            204,
+            205,
+            206,
+            301,
+            302,
+            303,
+            304,
+            305,
+            306,
+            402,
+            403,
+            404,
+            405,
+            406,
+            502,
+            503,
+            504,
+            505,
+            506,
+            507,
+            607,
+            608,
+            609,
+            610,
+            701,
+            702,
+            703,
+            704,
+            705,
+            706,
+            707,
+            708,
+            801,
+            802,
+            803,
+            804,
+            901,
+            902,
+            903,
+            904,
+            905,
+            906,
+            907,
+            908,
+            1001,
+            1002,
+            1003,
+            1004,
+            1005,
+            1101,
+            1102,
+            1103,
+            1201,
+            1202,
+            1203,
+            1204,
+            1205,
+            1302,
+            1303,
+            1304,
+            1305,
+            1306,
+            1307,
+            1308,
+            1401,
+            1501,
+            1502,
+            1503,
+            1701
+          ],
+          "curve_count": 83
+        }
+      },
+      "rust_curves_verified": 8,
+      "total_curve_cells_verified": 1848,
+      "non_hero_auxiliary_db_curve_ids": [
+        0,
+        11,
+        21,
+        101,
+        202,
+        203,
+        204,
+        205,
+        206,
+        301,
+        302,
+        303,
+        304,
+        305,
+        306,
+        402,
+        403,
+        404,
+        405,
+        406,
+        502,
+        503,
+        504,
+        505,
+        506,
+        507,
+        607,
+        608,
+        609,
+        610,
+        701,
+        702,
+        703,
+        704,
+        705,
+        706,
+        707,
+        708,
+        801,
+        802,
+        803,
+        804,
+        901,
+        902,
+        903,
+        904,
+        905,
+        906,
+        907,
+        908,
+        909,
+        1001,
+        1002,
+        1003,
+        1004,
+        1005,
+        1101,
+        1102,
+        1103,
+        1201,
+        1202,
+        1203,
+        1204,
+        1205,
+        1302,
+        1303,
+        1304,
+        1305,
+        1306,
+        1307,
+        1308,
+        1501,
+        1502,
+        1503,
+        1601,
+        1701
+      ],
+      "fight_force_verification": {
+        "lv_monotonic": true,
+        "ff_non_decreasing": true,
+        "ff_positive": true,
+        "final_lv": 200,
+        "final_fc": 25480,
+        "final_ff_max": 25480,
+        "gameplay_ff_ok": true
+      },
+      "violation_count": 0,
+      "counterexamples": [],
+      "elapsed_sec": 0.004
+    },
+    {
+      "id": "I9",
+      "title": "DatabaseManager (746) / DatabaseManager_TM (145) / DbSchemaRegistry (156) -> SQLite Totality",
+      "status": "REFUTED_WITH_COUNTEREXAMPLE",
+      "main_readers_checked": 746,
+      "tm_readers_checked": 145,
+      "schemas_checked": 156,
+      "violation_count": 21,
+      "counterexamples": [
+        {
+          "sub_invariant": "I9.B_main_reader_points_to_missing_sqlite_db_or_table",
+          "reader": "actFireworkReader",
+          "class_name": "game/dbReader/CommonDbReader",
+          "expected_db": "activity.db",
+          "expected_table": "activity_festival_fireworks",
+          "db_exists": true,
+          "lua_loc": "lua_scripts/game/manager/DatabaseManager.lua"
+        },
+        {
+          "sub_invariant": "I9.B_main_reader_points_to_missing_sqlite_db_or_table",
+          "reader": "actFundReader",
+          "class_name": "game/dbReader/CommonDbReader",
+          "expected_db": "activity.db",
+          "expected_table": "activity_fund",
+          "db_exists": true,
+          "lua_loc": "lua_scripts/game/manager/DatabaseManager.lua"
+        },
+        {
+          "sub_invariant": "I9.B_main_reader_points_to_missing_sqlite_db_or_table",
+          "reader": "clanBattleCompetitionConfigReader",
+          "class_name": "game/dbReader/CommonDbReader",
+          "expected_db": "cleanBattle.db",
+          "expected_table": "activity_clanBattle_config",
+          "db_exists": true,
+          "lua_loc": "lua_scripts/game/manager/DatabaseManager.lua"
+        },
+        {
+          "sub_invariant": "I9.A_main_database_manager_reader_failure",
+          "reader": "copyChapterReader",
+          "class_name": null,
+          "db": null,
+          "table": null,
+          "fatals": [
+            "数据表没有找到:copy.copy",
+            "数据表没有找到:copy.copy"
+          ]
+        },
+        {
+          "sub_invariant": "I9.B_main_reader_points_to_missing_sqlite_db_or_table",
+          "reader": "godAnimalDarkGoldUpReader",
+          "class_name": "game/dbReader/CommonDbReader",
+          "expected_db": "darkGold.db",
+          "expected_table": "godanimal_darkGold_data",
+          "db_exists": true,
+          "lua_loc": "lua_scripts/game/manager/DatabaseManager.lua"
+        },
+        {
+          "sub_invariant": "I9.B_main_reader_points_to_missing_sqlite_db_or_table",
+          "reader": "hunshiAltarTreasuryReader",
+          "class_name": "game/dbReader/CommonDbReader",
+          "expected_db": "hunshiAltar.db",
+          "expected_table": "hunshi_treasury_config",
+          "db_exists": true,
+          "lua_loc": "lua_scripts/game/manager/DatabaseManager.lua"
+        },
+        {
+          "sub_invariant": "I9.B_main_reader_points_to_missing_sqlite_db_or_table",
+          "reader": "skillGodAnimalReader",
+          "class_name": "game.dbReader.SkillGodAnimalReader",
+          "expected_db": "godAnimal.db",
+          "expected_table": "skill_godAnimal",
+          "db_exists": false,
+          "lua_loc": "lua_scripts/game/manager/DatabaseManager.lua"
+        },
+        {
+          "sub_invariant": "I9.C_tm_database_manager_reader_failure",
+          "reader": "copyChapterReader",
+          "class_name": null,
+          "db": null,
+          "table": null,
+          "fatals": [
+            "数据表没有找到:timeMachine_copy.timeMachine_copy",
+            "数据表没有找到:timeMachine_copy.timeMachine_copy"
+          ]
+        },
+        {
+          "sub_invariant": "I9.D_tm_reader_points_to_missing_sqlite_db_or_table",
+          "reader": "copyStarConditionReader",
+          "class_name": "game/game_TM/dbReader_TM/CopyStarConditionReader",
+          "expected_db": "timeMachine_copy_small.db",
+          "expected_table": "timeMachine_get_star",
+          "db_exists": true,
+          "lua_loc": "lua_scripts/game/game_TM/manager_TM/DatabaseManager.lua:38"
+        },
+        {
+          "sub_invariant": "I9.D_tm_reader_points_to_missing_sqlite_db_or_table",
+          "reader": "headFrameReader",
+          "class_name": "game/dbReader/CommonDbReader",
+          "expected_db": "timeMachine_avatar_box.db",
+          "expected_table": "timeMachine_avatar_box",
+          "db_exists": false,
+          "lua_loc": "lua_scripts/game/game_TM/manager_TM/DatabaseManager.lua:38"
+        },
+        {
+          "sub_invariant": "I9.E_db_schema_registry_points_to_missing_sqlite_db_or_table",
+          "schema_reader": "ActLanternRiddlesDBReader",
+          "expected_db": "activity_lanternriddles_question.db",
+          "expected_table": "activity_lanternriddles_questio",
+          "db_exists": false,
+          "lua_loc": "lua_scripts/game/dbReader/DbSchemaRegistry.lua"
+        },
+        {
+          "sub_invariant": "I9.E_db_schema_registry_points_to_missing_sqlite_db_or_table",
+          "schema_reader": "AnimalConfigReader",
+          "expected_db": "animal_config.db",
+          "expected_table": "animal_config",
+          "db_exists": false,
+          "lua_loc": "lua_scripts/game/dbReader/DbSchemaRegistry.lua"
+        },
+        {
+          "sub_invariant": "I9.E_db_schema_registry_points_to_missing_sqlite_db_or_table",
+          "schema_reader": "AnimalReader",
+          "expected_db": "animal.db",
+          "expected_table": "animal",
+          "db_exists": false,
+          "lua_loc": "lua_scripts/game/dbReader/DbSchemaRegistry.lua"
+        },
+        {
+          "sub_invariant": "I9.E_db_schema_registry_points_to_missing_sqlite_db_or_table",
+          "schema_reader": "ArenaWareReader",
+          "expected_db": "arena.db",
+          "expected_table": "arena_ware",
+          "db_exists": true,
+          "lua_loc": "lua_scripts/game/dbReader/DbSchemaRegistry.lua"
+        },
+        {
+          "sub_invariant": "I9.E_db_schema_registry_points_to_missing_sqlite_db_or_table",
+          "schema_reader": "DestinyReader",
+          "expected_db": "new_destiny.db",
+          "expected_table": "new_destiny",
+          "db_exists": false,
+          "lua_loc": "lua_scripts/game/dbReader/DbSchemaRegistry.lua"
+        },
+        {
+          "sub_invariant": "I9.E_db_schema_registry_points_to_missing_sqlite_db_or_table",
+          "schema_reader": "GoFoodConfigReader",
+          "expected_db": "go_food.db",
+          "expected_table": "gofood_config",
+          "db_exists": true,
+          "lua_loc": "lua_scripts/game/dbReader/DbSchemaRegistry.lua"
+        },
+        {
+          "sub_invariant": "I9.E_db_schema_registry_points_to_missing_sqlite_db_or_table",
+          "schema_reader": "HandiworkReader",
+          "expected_db": "castle.db",
+          "expected_table": "commodity",
+          "db_exists": false,
+          "lua_loc": "lua_scripts/game/dbReader/DbSchemaRegistry.lua"
+        },
+        {
+          "sub_invariant": "I9.E_db_schema_registry_points_to_missing_sqlite_db_or_table",
+          "schema_reader": "SkillGodAnimalReader",
+          "expected_db": "godAnimal.db",
+          "expected_table": "skill_godAnimal",
+          "db_exists": false,
+          "lua_loc": "lua_scripts/game/dbReader/DbSchemaRegistry.lua"
+        },
+        {
+          "sub_invariant": "I9.E_db_schema_registry_points_to_missing_sqlite_db_or_table",
+          "schema_reader": "TradeBusinessReader",
+          "expected_db": "trade.db",
+          "expected_table": "business",
+          "db_exists": false,
+          "lua_loc": "lua_scripts/game/dbReader/DbSchemaRegistry.lua"
+        },
+        {
+          "sub_invariant": "I9.E_db_schema_registry_points_to_missing_sqlite_db_or_table",
+          "schema_reader": "TradeMerchantReader",
+          "expected_db": "trade.db",
+          "expected_table": "merchant",
+          "db_exists": false,
+          "lua_loc": "lua_scripts/game/dbReader/DbSchemaRegistry.lua"
+        },
+        {
+          "sub_invariant": "I9.F_headless_lazy_database_manager_regex_rot",
+          "lua_loc": "lua_scripts/bootstrap/HeadlessStubs.lua:1473-1505",
+          "matched_recipes_from_DatabaseManager_lua": 0,
+          "broken_readers_count": 461,
+          "samples": [
+            {
+              "reader": "achievementWeekOneReader",
+              "lazy_guessed": "achievementWeekOne.db:achievementWeekOne",
+              "actual": "activity.db:achievement_weekone"
+            },
+            {
+              "reader": "achievementWeekThreeReader",
+              "lazy_guessed": "achievementWeekThree.db:achievementWeekThree",
+              "actual": "activity.db:achievement_weekthree"
+            },
+            {
+              "reader": "achievementWeekTwoReader",
+              "lazy_guessed": "achievementWeekTwo.db:achievementWeekTwo",
+              "actual": "activity.db:achievement_weektwo"
+            },
+            {
+              "reader": "act3KCTaskReader",
+              "lazy_guessed": "act3KCTask.db:act3KCTask",
+              "actual": "act3KCelebration.db:activity_3KCelebration_task"
+            },
+            {
+              "reader": "act4YearMissionTaskReader",
+              "lazy_guessed": "act4YearMissionTask.db:act4YearMissionTask",
+              "actual": "activity_4year.db:activity_4year_mission_task"
+            },
+            {
+              "reader": "act9YearsBattlePassReader",
+              "lazy_guessed": "act9YearsBattlePass.db:act9YearsBattlePass",
+              "actual": "activity_9years.db:activity_9years_battlePass"
+            },
+            {
+              "reader": "act9YearsBattlePassTaskReader",
+              "lazy_guessed": "act9YearsBattlePassTask.db:act9YearsBattlePassTask",
+              "actual": "activity_9years.db:activity_9years_battlePass_task"
+            },
+            {
+              "reader": "act9YearsCeremonyReader",
+              "lazy_guessed": "act9YearsCeremony.db:act9YearsCeremony",
+              "actual": "activity_9years.db:activity_9years_ceremony"
+            },
+            {
+              "reader": "act9YearsLoginReader",
+              "lazy_guessed": "act9YearsLogin.db:act9YearsLogin",
+              "actual": "activity_9years.db:activity_9years_login"
+            },
+            {
+              "reader": "act9YearsLuckMultiplierReader",
+              "lazy_guessed": "act9YearsLuckMultiplier.db:act9YearsLuckMultiplier",
+              "actual": "activity_9years.db:activity_9years_luckyGacha_multiplier"
+            },
+            {
+              "reader": "act9YearsLuckPointRewardReader",
+              "lazy_guessed": "act9YearsLuckPointReward.db:act9YearsLuckPointReward",
+              "actual": "activity_9years.db:activity_9years_luckyGacha_pointsReward"
+            },
+            {
+              "reader": "act9YearsLuckdrawReader",
+              "lazy_guessed": "act9YearsLuckdraw.db:act9YearsLuckdraw",
+              "actual": "activity_9years.db:activity_9years_luckyGacha"
+            }
+          ],
+          "detail": "HeadlessStubs.createLazyDatabaseManager parses DatabaseManager.lua with legacy regex `require('...'):new(...)` (matching 0 of 746 READER_SPECS entries!), then falls back to `CommonDbReader:new(camelStem, camelStem, true)` which fails for 461 snake_case/shared-.db tables (e.g., `normalInfoReader` -> guesses `normalInfo.db:normalInfo` instead of `item_normal.db:item_normal`)."
+        }
+      ],
+      "elapsed_sec": 0.005
+    },
+    {
+      "id": "I10",
+      "title": "PanelNameConst / SceneNameConst -> ModuleManager.moduleMap -> Physical .lua Resolution",
+      "status": "REFUTED_WITH_COUNTEREXAMPLE",
+      "module_map_main_entries": 1871,
+      "module_map_tm_entries": 460,
+      "open_calls_verified": 5772,
+      "violation_count": 4,
+      "counterexamples": [
+        {
+          "sub_invariant": "I10.A_ModuleManager_entry_missing_lua_file",
+          "count": 48,
+          "samples": [
+            "game.modules.activity.activityCounsellorxilian.ActivityCounsellorxilianActBoxDetailPanel",
+            "game.modules.activity.activityHunshixilianAct.ActivityCounsellorxilianActLinkPanel",
+            "game.modules.arena.ArenaReportPanel",
+            "game.modules.brochure.copy.BrochureCopyChooseBrochurePanel",
+            "game.modules.chat.ChatCheckQuestionPanel",
+            "game.modules.chat.ChatPlayerDetail",
+            "game.modules.city.CityScene",
+            "game.modules.counsellor.CounsellorAwakePanel",
+            "game.modules.drink.DrinkHeroesPanel",
+            "game.modules.drink.DrinkPanel",
+            "game.modules.fodderBattle.enterView.SuperMapOnHookPanel",
+            "game.modules.godAnimal.purpleGold.godAnimalPurpleGoldOkPanel",
+            "game.modules.job.JobPreviewPanel",
+            "game.modules.legionCrossServer.building.LegionCrossServerBoxRewardPanel",
+            "game.modules.legionCrossServer.building.LegionCrossServerBuildPopPanel",
+            "game.modules.legionCrossServer.building.LegionCrossServerJiTianPanel",
+            "game.modules.main.maininterfaceUI.LevyCopperPanel",
+            "game.modules.menu.MenuPanel",
+            "game.modules.menu.panel.MenuBindPanel",
+            "game.modules.menu.panel.MenuBindRewardPanel"
+          ]
+        },
+        {
+          "sub_invariant": "I10.A_ModuleManagerProxy_TM_entry_missing_lua_file",
+          "count": 60,
+          "samples": [
+            "game.game_TM.modules_TM.bag.bagGodAnimal.BagGodAnimalPanel",
+            "game.game_TM.modules_TM.bag.bagHeroLegend.BagHeroLegendPanel",
+            "game.game_TM.modules_TM.bag.bagSpirit.BagSpiritPanel",
+            "game.game_TM.modules_TM.brochure.BrochureGoldAttrPanel",
+            "game.game_TM.modules_TM.brochure.BrochureGoldOkPanel",
+            "game.game_TM.modules_TM.brochure.BrochureGoldPanel",
+            "game.game_TM.modules_TM.brochure.BrochureGoldShowPanel",
+            "game.game_TM.modules_TM.brochure.bag.BagBrochurePanel",
+            "game.game_TM.modules_TM.brochure.colorGold.BrochureColorGoldAttrPanel",
+            "game.game_TM.modules_TM.brochure.colorGold.BrochureColorGoldGiftDetailPanel",
+            "game.game_TM.modules_TM.brochure.colorGold.BrochureColorGoldGiftPanel",
+            "game.game_TM.modules_TM.brochure.colorGold.BrochureColorGoldNewArmPanel",
+            "game.game_TM.modules_TM.brochure.colorGold.BrochureColorGoldPanel",
+            "game.game_TM.modules_TM.brochure.colorGold.BrochureColorGoldRoutePanel",
+            "game.game_TM.modules_TM.brochure.darkGold.BrochureDarkGoldAttrPanel",
+            "game.game_TM.modules_TM.brochure.darkGold.BrochureDarkGoldPanel",
+            "game.game_TM.modules_TM.brochure.ext.BrochureExtMainPanel",
+            "game.game_TM.modules_TM.brochure.ext.component.BrochureAdvanceOkPanel",
+            "game.game_TM.modules_TM.brochure.ext.component.BrochureMaterialPanel",
+            "game.game_TM.modules_TM.brochure.ext.component.BrochureQuickStrengthPanel"
+          ]
+        },
+        {
+          "sub_invariant": "I10.D_live_open_call_fails_resolution",
+          "count": 275,
+          "samples": [
+            {
+              "loc": "lua_scripts/game/manager/LinkTargetManager.lua:141",
+              "call": "open",
+              "const": "g.sceneNameConst.tradeScene",
+              "val": "game.modules.trade.TradeScene",
+              "reason": "target_lua_file_missing",
+              "in_moduleMap": true
+            },
+            {
+              "loc": "lua_scripts/game/manager/LinkTargetManager.lua:148",
+              "call": "open",
+              "const": "g.panelNameConst.heroPanel",
+              "reason": "const_is_nil"
+            },
+            {
+              "loc": "lua_scripts/game/manager/LinkTargetManager.lua:207",
+              "call": "open",
+              "const": "g.panelNameConst.handBookPanel",
+              "reason": "const_is_nil"
+            },
+            {
+              "loc": "lua_scripts/game/manager/LinkTargetManager.lua:236",
+              "call": "open",
+              "const": "g.panelNameConst.bagPanel",
+              "reason": "const_is_nil"
+            },
+            {
+              "loc": "lua_scripts/game/manager/LinkTargetManager.lua:251",
+              "call": "open",
+              "const": "g.panelNameConst.drinkPanel",
+              "val": "game.modules.drink.DrinkPanel",
+              "reason": "target_lua_file_missing",
+              "in_moduleMap": true
+            },
+            {
+              "loc": "lua_scripts/game/manager/LinkTargetManager.lua:259",
+              "call": "open",
+              "const": "g.panelNameConst.positionPanel",
+              "val": "game.modules.position.PositionPanel",
+              "reason": "target_lua_file_missing",
+              "in_moduleMap": true
+            },
+            {
+              "loc": "lua_scripts/game/manager/LinkTargetManager.lua:279",
+              "call": "open",
+              "const": "g.panelNameConst.refineryPanel",
+              "reason": "const_is_nil"
+            },
+            {
+              "loc": "lua_scripts/game/manager/LinkTargetManager.lua:290",
+              "call": "open",
+              "const": "g.panelNameConst.mainBaseUpgradePanel",
+              "val": "game.modules.town.components.mainbase.MainBaseUpgradePanel",
+              "reason": "missing_from_moduleMap_Logger_showFatal",
+              "file_exists": false
+            },
+            {
+              "loc": "lua_scripts/game/manager/LinkTargetManager.lua:301",
+              "call": "open",
+              "const": "g.panelNameConst.townBuildingListPanel",
+              "val": "game.modules.town.components.buildList.TownBuildingListPanel",
+              "reason": "missing_from_moduleMap_Logger_showFatal",
+              "file_exists": false
+            },
+            {
+              "loc": "lua_scripts/game/manager/LinkTargetManager.lua:316",
+              "call": "open",
+              "const": "g.panelNameConst.mainBaseUpgradePanel",
+              "val": "game.modules.town.components.mainbase.MainBaseUpgradePanel",
+              "reason": "missing_from_moduleMap_Logger_showFatal",
+              "file_exists": false
+            },
+            {
+              "loc": "lua_scripts/game/manager/LinkTargetManager.lua:323",
+              "call": "open",
+              "const": "g.panelNameConst.townAffairPanel",
+              "val": "game.modules.town.components.mainbase.TownAffairPanel",
+              "reason": "missing_from_moduleMap_Logger_showFatal",
+              "file_exists": false
+            },
+            {
+              "loc": "lua_scripts/game/manager/LinkTargetManager.lua:334",
+              "call": "open",
+              "const": "g.panelNameConst.workShopUpgradePanel",
+              "val": "game.modules.town.components.workshop.WorkShopUpgradePanel",
+              "reason": "missing_from_moduleMap_Logger_showFatal",
+              "file_exists": false
+            },
+            {
+              "loc": "lua_scripts/game/manager/LinkTargetManager.lua:529",
+              "call": "open",
+              "const": "g.sceneNameConst.robTreasureScene",
+              "val": "game.modules.robTreasure.RobTreasureScene",
+              "reason": "target_lua_file_missing",
+              "in_moduleMap": true
+            },
+            {
+              "loc": "lua_scripts/game/manager/LinkTargetManager.lua:833",
+              "call": "open",
+              "const": "g.panelNameConst.bossPanel",
+              "reason": "const_is_nil"
+            },
+            {
+              "loc": "lua_scripts/game/game_TM/manager_TM/LinkTargetManager.lua:108",
+              "call": "open",
+              "const": "g.panelNameConst_TM.monsterPanel",
+              "val": "game.game_TM.modules_TM.monster.MonsterPanel",
+              "reason": "missing_from_moduleMap_Logger_showFatal",
+              "file_exists": false
+            },
+            {
+              "loc": "lua_scripts/game/game_TM/manager_TM/LinkTargetManager.lua:135",
+              "call": "open",
+              "const": "g.sceneNameConst.tradeScene",
+              "val": "game.modules.trade.TradeScene",
+              "reason": "target_lua_file_missing",
+              "in_moduleMap": true
+            },
+            {
+              "loc": "lua_scripts/game/game_TM/manager_TM/LinkTargetManager.lua:142",
+              "call": "open",
+              "const": "g.panelNameConst_TM.heroPanel",
+              "reason": "const_is_nil"
+            },
+            {
+              "loc": "lua_scripts/game/game_TM/manager_TM/LinkTargetManager.lua:187",
+              "call": "open",
+              "const": "g.panelNameConst_TM.taskPanel",
+              "val": "game.game_TM.modules_TM.task.TaskPanel",
+              "reason": "missing_from_moduleMap_Logger_showFatal",
+              "file_exists": false
+            },
+            {
+              "loc": "lua_scripts/game/game_TM/manager_TM/LinkTargetManager.lua:201",
+              "call": "open",
+              "const": "g.panelNameConst_TM.handBookPanel",
+              "reason": "const_is_nil"
+            },
+            {
+              "loc": "lua_scripts/game/game_TM/manager_TM/LinkTargetManager.lua:230",
+              "call": "open",
+              "const": "g.panelNameConst_TM.bagPanel",
+              "reason": "const_is_nil"
+            },
+            {
+              "loc": "lua_scripts/game/game_TM/manager_TM/LinkTargetManager.lua:245",
+              "call": "open",
+              "const": "g.panelNameConst_TM.drinkPanel",
+              "val": "game.game_TM.modules_TM.drink.DrinkPanel",
+              "reason": "missing_from_moduleMap_Logger_showFatal",
+              "file_exists": false
+            },
+            {
+              "loc": "lua_scripts/game/game_TM/manager_TM/LinkTargetManager.lua:253",
+              "call": "open",
+              "const": "g.panelNameConst_TM.positionPanel",
+              "val": "game.game_TM.modules_TM.position.PositionPanel",
+              "reason": "missing_from_moduleMap_Logger_showFatal",
+              "file_exists": false
+            },
+            {
+              "loc": "lua_scripts/game/game_TM/manager_TM/LinkTargetManager.lua:273",
+              "call": "open",
+              "const": "g.panelNameConst_TM.refineryPanel",
+              "reason": "const_is_nil"
+            },
+            {
+              "loc": "lua_scripts/game/game_TM/manager_TM/LinkTargetManager.lua:284",
+              "call": "open",
+              "const": "g.panelNameConst_TM.mainBaseUpgradePanel",
+              "val": "game.game_TM.modules_TM.town.components.mainbase.MainBaseUpgradePanel",
+              "reason": "missing_from_moduleMap_Logger_showFatal",
+              "file_exists": false
+            },
+            {
+              "loc": "lua_scripts/game/game_TM/manager_TM/LinkTargetManager.lua:295",
+              "call": "open",
+              "const": "g.panelNameConst_TM.townBuildingListPanel",
+              "val": "game.game_TM.modules_TM.town.components.buildList.TownBuildingListPanel",
+              "reason": "missing_from_moduleMap_Logger_showFatal",
+              "file_exists": false
+            }
+          ]
+        },
+        {
+          "sub_invariant": "I10.E_panel_or_scene_const_points_to_missing_lua_file",
+          "count": 686,
+          "samples": [
+            {
+              "table": "PanelNameConst",
+              "key": "actMonsterNianPanel",
+              "target": "game.modules.actMonsterNian.ActMonsterNianPanel",
+              "in_moduleMap": false
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "activityCounsellorxilianActBoxDetailPanel",
+              "target": "game.modules.activity.activityCounsellorxilian.ActivityCounsellorxilianActBoxDetailPanel",
+              "in_moduleMap": true
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "activityCounsellorxilianActLinkPanel",
+              "target": "game.modules.activity.activityHunshixilianAct.ActivityCounsellorxilianActLinkPanel",
+              "in_moduleMap": true
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "arenaReportPanel",
+              "target": "game.modules.arena.ArenaReportPanel",
+              "in_moduleMap": true
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "armIronGoldSuitTipsPanel",
+              "target": "game.modules.armIronGold.ArmIronGoldSuitTipsPanel",
+              "in_moduleMap": false
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "awakeExtMain",
+              "target": "game.modules.arm.AwakeExtMainPanel",
+              "in_moduleMap": false
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "beastTempleBeastPanel",
+              "target": "game.modules.beastTemple.panel.BeastTempleBeastPanel",
+              "in_moduleMap": false
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "beastTempleComtBasePanel",
+              "target": "game.modules.beastTemple.panel.BeastTempleComtBasePanel",
+              "in_moduleMap": false
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "beastTempleComtUpgradePanel",
+              "target": "game.modules.beastTemple.panel.BeastTempleComtUpgradePanel",
+              "in_moduleMap": false
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "beastTempleMainPanel",
+              "target": "game.modules.beastTemple.BeastTempleMainPanel",
+              "in_moduleMap": false
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "beastTempleSelectPanel",
+              "target": "game.modules.beastTemple.panel.BeastTempleSelectPanel",
+              "in_moduleMap": false
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "beastTempleStarOkPanel",
+              "target": "game.modules.beastTemple.panel.BeastTempleStarOkPanel",
+              "in_moduleMap": false
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "beastTempleUpSelectPanel",
+              "target": "game.modules.beastTemple.panel.BeastTempleUpSelectPanel",
+              "in_moduleMap": false
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "brochureCopyChooseBrochurePanel",
+              "target": "game.modules.brochure.copy.BrochureCopyChooseBrochurePanel",
+              "in_moduleMap": true
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "chatCheckQuestionPanel",
+              "target": "game.modules.chat.ChatCheckQuestionPanel",
+              "in_moduleMap": true
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "chatPlayerDetail",
+              "target": "game.modules.chat.ChatPlayerDetail",
+              "in_moduleMap": true
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "counsellorAwakePanel",
+              "target": "game.modules.counsellor.CounsellorAwakePanel",
+              "in_moduleMap": true
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "defencePanel",
+              "target": "game.modules.town.components.defence.DefencePanel",
+              "in_moduleMap": true
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "drinkHeroesPanel",
+              "target": "game.modules.drink.DrinkHeroesPanel",
+              "in_moduleMap": true
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "drinkPanel",
+              "target": "game.modules.drink.DrinkPanel",
+              "in_moduleMap": true
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "goFoodFightMenuPanel",
+              "target": "game.modules.smallGame.goFood.panel.GoFoodFightMenuPanel",
+              "in_moduleMap": true
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "godAnimalPurpleGoldOkPanel",
+              "target": "game.modules.godAnimal.purpleGold.godAnimalPurpleGoldOkPanel",
+              "in_moduleMap": true
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "jobPreviewPanel",
+              "target": "game.modules.job.JobPreviewPanel",
+              "in_moduleMap": true
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "kingRoadPanel",
+              "target": "game.modules.kingRoad.KingRoadPanel",
+              "in_moduleMap": false
+            },
+            {
+              "table": "PanelNameConst",
+              "key": "legionCrossServerBoxRewardPanel",
+              "target": "game.modules.legionCrossServer.building.LegionCrossServerBoxRewardPanel",
+              "in_moduleMap": true
+            }
+          ]
+        }
+      ],
+      "elapsed_sec": 0.545
+    },
+    {
+      "id": "I11",
+      "title": "seeall('BaseClass') & Class:extend Inheritance Graph Acyclicity (DAG) & Base Existence",
+      "status": "REFUTED_WITH_COUNTEREXAMPLE",
+      "lua_files_scanned": 8389,
+      "inheritance_edges_verified": 7788,
+      "strict_dag_acyclic_zero_cycles": true,
+      "cycles_found": 0,
+      "max_inheritance_chain_depth": 8,
+      "violation_count": 1,
+      "counterexamples": [
+        {
+          "sub_invariant": "I11.B_missing_seeall_base_class",
+          "count": 3,
+          "samples": [
+            {
+              "child": "lua_scripts/game/game_TM/modules_TM/heroFormationOther/component/HeroBuddyView.lua",
+              "raw_base": "game.game_TM.modules_TM.heroBuddy.HeroBuddyView",
+              "canonical_base": "game/game_TM/modules_TM/heroBuddy/HeroBuddyView"
+            },
+            {
+              "child": "lua_scripts/game/game_TM/redDot_TM/MainMenuRedDotTree.lua",
+              "raw_base": "game.redDot.BaseRedDotTree",
+              "canonical_base": "game/redDot/BaseRedDotTree"
+            },
+            {
+              "child": "lua_scripts/game/modules/superMapEmper/mapView/maps/SuperMapEmperTiledMap.lua",
+              "raw_base": "ui.tiledMap.tiledMapAdapter.TiledMap",
+              "canonical_base": "ui/tiledMap/tiledMapAdapter/TiledMap"
+            }
+          ]
+        }
+      ],
+      "elapsed_sec": 0.389
+    },
+    {
+      "id": "I12",
+      "title": "core/tm_aliases_*.lua (226 Aliases) _NAME, setfenv, _isTM & TMContext.SERVICES Soundness",
+      "status": "PROVED_EXHAUSTIVELY",
+      "aliases_verified": 226,
+      "distinct_canonical_modules_inspected": 226,
+      "tm_services_swapped_count": 30,
+      "config_tm_services_discovered": 28,
+      "unswapped_tm_globals_in_config_TM": [],
+      "violation_count": 0,
+      "counterexamples": [],
+      "elapsed_sec": 0.022
+    },
+    {
+      "id": "I13",
+      "title": "BindableData bindSetter/unbindSetter & Notification Lifecycle Balance Across UI Subclasses",
+      "status": "REFUTED_WITH_COUNTEREXAMPLE",
+      "ui_classes_analyzed": 4996,
+      "bindSetter_leak_classes": 1,
+      "regNotification_leak_classes": 3,
+      "violation_count": 2,
+      "counterexamples": [
+        {
+          "sub_invariant": "I13.A_ui_class_bindSetter_target_mismatch_and_dangling_CCNode_leak",
+          "leaking_ui_classes_count": 1,
+          "bindable_data_loc": "lua_scripts/core/BindableData.lua:43-45, 72-76 (`callbackMap[instance] = callback` strong map without `tolua.isnull(instance)` guard)",
+          "parent_dispose_loc": "lua_scripts/game/modules/copy/copyInfo/BaseCopyInfoSprite.lua:223-226 (`dispose` unbinds `g.mainData.userdata` instead of `g.mainData_TM.userdata`!)",
+          "samples": [
+            {
+              "file": "lua_scripts/game/game_TM/modules_TM/copy/copyInfo/BaseCopyInfoSprite.lua",
+              "first_bind_line": 29,
+              "bind_count": 1,
+              "sample_prop": "\"execution\"",
+              "line": "g.mainData_TM.userdata:bindSetter(\"execution\", self.refreshUI,self)"
+            }
+          ]
+        },
+        {
+          "sub_invariant": "I13.B_ui_class_regNotification_without_removeNotification",
+          "leaking_ui_classes_count": 3,
+          "samples": [
+            {
+              "file": "lua_scripts/game/modules/littleAssistant/littleAssistantPassCity/PassCityPageItem.lua",
+              "first_reg_line": 28,
+              "reg_count": 1,
+              "sample_note": "g.noteConst.NOTE_PASS_CITY_ELITE_SELECTED"
+            },
+            {
+              "file": "lua_scripts/game/modules/activity/actTreasureBowl/ActTreasureBowlCell.lua",
+              "first_reg_line": 99,
+              "reg_count": 1,
+              "sample_note": "g.noteConst.NOTE_TREASURE_BOWL_CHANGE"
+            },
+            {
+              "file": "lua_scripts/game/modules/activity/actTimeLimitGift/ActTimeLimitGiftTabCell.lua",
+              "first_reg_line": 35,
+              "reg_count": 1,
+              "sample_note": "g.noteConst.NOTE_CHOOSE_TIME_LIMIT_GIFT_FOR_CELL"
+            }
+          ]
+        }
+      ],
+      "elapsed_sec": 0.718
+    },
+    {
+      "id": "I14",
+      "title": "CocoStudio .pb Binary UI Layout (634 Files) Widget Tree, Scale9 CapInsets & Asset Reference Integrity",
+      "status": "REFUTED_WITH_COUNTEREXAMPLE",
+      "pb_files_verified": 634,
+      "total_widgets_verified": 17387,
+      "proved_subproperties": {
+        "protobuf_parse_and_tree_acyclicity": true,
+        "sprite_sheets_and_atlases_exist": true,
+        "plist_sprite_frames_exist": true,
+        "bmfont_fnt_and_pages_exist": true,
+        "scale9_capinsets_within_bounds": true,
+        "percent_children_have_nonzero_parent": true
+      },
+      "violation_count": 1,
+      "counterexamples": [
+        {
+          "sub_invariant": "I14.C_unguarded_missing_local_texture_load_in_PbGuiLoader",
+          "missing_widget_refs_count": 9452,
+          "affected_pb_files_count": 598,
+          "distinct_missing_texture_paths": 2000,
+          "cpp_loc": "kestrel-canvas/src/assets/PbGuiLoader.cpp:362-374 (`WithResolvedCsData` defaults `requireLoadable = false` for ImageView/Button/CheckBox/Layout/Slider at lines 565, 584, 614, 630, 898, unlike LoadingBar line 865 `requireLoadable = true`)",
+          "samples": [
+            {
+              "pb": "jsonUI/UI_CSTeamBattle_main.pb",
+              "widget": "Image_big_bgleft",
+              "class": "ImageView",
+              "field": "fileNameData",
+              "path": "publicSource/big/public_big_sanguojidou_left.jpg"
+            },
+            {
+              "pb": "jsonUI/UI_CSTeamBattle_main.pb",
+              "widget": "Image_big_bgright",
+              "class": "ImageView",
+              "field": "fileNameData",
+              "path": "publicSource/big/public_big_sanguojidou_right.jpg"
+            },
+            {
+              "pb": "jsonUI/UI_CSTeamBattle_main.pb",
+              "widget": "Image_titleBg",
+              "class": "ImageView",
+              "field": "fileNameData",
+              "path": "publicSource/title/public_title_titleBg.png"
+            },
+            {
+              "pb": "jsonUI/UI_CSTeamBattle_main.pb",
+              "widget": "Image_title",
+              "class": "ImageView",
+              "field": "fileNameData",
+              "path": "publicSource/word/public_word_sanguojidou.png"
+            },
+            {
+              "pb": "jsonUI/UI_CSTeamBattle_main.pb",
+              "widget": "Button_close",
+              "class": "Button",
+              "field": "normalData",
+              "path": "publicSource/button/public_button_back.png"
+            },
+            {
+              "pb": "jsonUI/UI_CSTeamBattle_main.pb",
+              "widget": "Button_rankList",
+              "class": "Button",
+              "field": "normalData",
+              "path": "publicSource/button/public_button_paihangbang.png"
+            },
+            {
+              "pb": "jsonUI/UI_CSTeamBattle_main.pb",
+              "widget": "Button_intro",
+              "class": "Button",
+              "field": "normalData",
+              "path": "publicSource/button/public_button_shuoming2.png"
+            },
+            {
+              "pb": "jsonUI/UI_CSTeamBattle_main.pb",
+              "widget": "Image_order",
+              "class": "ImageView",
+              "field": "fileNameData",
+              "path": "publicSource/word/public_word_dijie.png"
+            },
+            {
+              "pb": "jsonUI/UI_CSTeamBattle_main.pb",
+              "widget": "Image_teamIcon",
+              "class": "ImageView",
+              "field": "fileNameData",
+              "path": "C:\\Program Files (x86)\\CocoStudio\\EditorDefaultRes\\GUI/image.png"
+            },
+            {
+              "pb": "jsonUI/UI_CSTeamBattle_main.pb",
+              "widget": "Image_teamNameBg",
+              "class": "ImageView",
+              "field": "fileNameData",
+              "path": "publicSource/bg/public_bg_judianname.png"
+            },
+            {
+              "pb": "jsonUI/UI_CSTeamBattle_main.pb",
+              "widget": "Image_order1",
+              "class": "ImageView",
+              "field": "fileNameData",
+              "path": "publicSource/icon/public_icon_fazhen3.png"
+            },
+            {
+              "pb": "jsonUI/UI_CSTeamBattle_main.pb",
+              "widget": "Image_add1",
+              "class": "ImageView",
+              "field": "fileNameData",
+              "path": "publicSource/icon/public_icon_plus4.png"
+            },
+            {
+              "pb": "jsonUI/UI_CSTeamBattle_main.pb",
+              "widget": "Image_shunxu1",
+              "class": "ImageView",
+              "field": "fileNameData",
+              "path": "publicSource/icon/public_icon_number.png"
+            },
+            {
+              "pb": "jsonUI/UI_CSTeamBattle_main.pb",
+              "widget": "Image_shunxu11",
+              "class": "ImageView",
+              "field": "fileNameData",
+              "path": "publicSource/word/public_word_jidou1.png"
+            },
+            {
+              "pb": "jsonUI/UI_CSTeamBattle_main.pb",
+              "widget": "Image_order2",
+              "class": "ImageView",
+              "field": "fileNameData",
+              "path": "publicSource/icon/public_icon_fazhen3.png"
+            }
+          ]
+        }
+      ],
+      "elapsed_sec": 0.633
+    },
+    {
+      "id": "I15",
+      "title": "Win32 Case-Sensitivity & Bootstrap.normalizeModuleName Canonicalization / Collision Freedom",
+      "status": "REFUTED_WITH_COUNTEREXAMPLE",
+      "idempotence_f_of_f_equals_f": true,
+      "lua_files_checked": 8389,
+      "res_files_checked": 1338,
+      "lua_ntfs_collisions": 0,
+      "res_ntfs_collisions": 0,
+      "case_mismatched_requires": 0,
+      "violation_count": 1,
+      "counterexamples": [
+        {
+          "sub_invariant": "I15.A_normalizeModuleName_relative_prefix_and_lua_suffix_corruption",
+          "count": 2,
+          "samples": [
+            {
+              "witness_pair": [
+                "././game/main",
+                "./game/main"
+              ],
+              "client_normalized": [
+                "/game/main",
+                "game/main"
+              ],
+              "server_normalized": [
+                "game/main",
+                "game/main"
+              ],
+              "lua_loc": "lua_scripts/bootstrap/Bootstrap.lua:233-236",
+              "detail": "`string.gsub(clean, '^%./', '')` strips only ONE `./`; the remaining `.` in `./game/main` is converted by `string.gsub(clean, '%.', '/')` into `//game/main` and collapsed to `/game/main` (leading filesystem root slash!), causing `require('././game/main')` to search `/game/main.lua` at root and diverge from server mode (`game/main`)!"
+            },
+            {
+              "witness_input": "game/main.lua",
+              "normalized_output": "game/main/lua",
+              "lua_loc": "lua_scripts/bootstrap/Bootstrap.lua:234 vs core/TMContext.lua:82",
+              "detail": "`Bootstrap.normalizeModuleName` does not strip `.lua` before replacing `.` with `/`, corrupting `'game/main.lua'` into `'game/main/lua'`."
+            }
+          ]
+        }
+      ],
+      "elapsed_sec": 0.936
+    },
+    {
+      "id": "I16",
+      "title": "PriceTypeConst.lua <-> Server Reward/Currency Handler Bijection",
+      "status": "REFUTED_WITH_COUNTEREXAMPLE",
+      "price_type_consts_checked": 125,
+      "violation_count": 2,
+      "counterexamples": [
+        {
+          "sub_invariant": "I16.A_mail_rs_RewardEntry_type_id_corruption",
+          "rust_loc": "cobalt-relay/crates/gserver-gameplay/src/mail.rs:26-57",
+          "lua_loc": "lua_scripts/game/consts/PriceTypeConst.lua (`HERO=5, PRESTIGE=7, ARENA_COIN=9, TOWER_COIN=10, HERO_SOUL=15`)",
+          "mismatches": [
+            {
+              "variant": "RewardEntry::Hero",
+              "mail_rs_emits": 10,
+              "lua_PriceTypeConst_10": "TOWER_COIN (10)",
+              "expected_lua_id": 5
+            },
+            {
+              "variant": "RewardEntry::HeroSoul",
+              "mail_rs_emits": 7,
+              "lua_PriceTypeConst_7": "PRESTIGE (7)",
+              "expected_lua_id": 15
+            },
+            {
+              "variant": "RewardEntry::ArenaCoin",
+              "mail_rs_emits": 8,
+              "lua_PriceTypeConst_8": "PRESTIGE_LEVEL (8)",
+              "expected_lua_id": 9
+            }
+          ],
+          "detail": "RewardEntry::to_triplet_dto() in gserver-gameplay/src/mail.rs serializes Hero rewards with price_type=10 (which Lua PriceTypeConst & RewardCenter UI render as TOWER_COIN instead of HERO=5!), HeroSoul as 7 (PRESTIGE), and ArenaCoin as 8 (PRESTIGE_LEVEL)!"
+        },
+        {
+          "sub_invariant": "I16.B_event_pay_rpcs_grant_triplets_currency_id_scrambling",
+          "rust_loc": "cobalt-relay/crates/gserver/src/event_pay_rpcs.rs:425-525 (`grant_triplets`)",
+          "lua_loc": "lua_scripts/game/consts/PriceTypeConst.lua & gserver-data/src/templates.rs:23-34",
+          "scrambled_arms": [
+            {
+              "pt": 3,
+              "grant_triplets_grants": "Execution (Stamina)",
+              "lua_PriceTypeConst": "GOLD_BIND (3)"
+            },
+            {
+              "pt": 6,
+              "grant_triplets_grants": "Energy",
+              "lua_PriceTypeConst": "COPPER_LEVEL (6)"
+            },
+            {
+              "pt": 8,
+              "grant_triplets_grants": "GoldBind",
+              "lua_PriceTypeConst": "PRESTIGE_LEVEL (8)"
+            },
+            {
+              "pt": 10,
+              "grant_triplets_grants": "HeroSoul",
+              "lua_PriceTypeConst": "TOWER_COIN (10)"
+            },
+            {
+              "pt": 12,
+              "grant_triplets_grants": "ClanContri + GuildPoint",
+              "lua_PriceTypeConst": "DESTINY_STAR (12)"
+            },
+            {
+              "pt": 13,
+              "grant_triplets_grants": "BossCoin",
+              "lua_PriceTypeConst": "STONE (13)"
+            },
+            {
+              "pt": 14,
+              "grant_triplets_grants": "AwakeArmCoin + JewelNum",
+              "lua_PriceTypeConst": "EXECUTION / Stamina (14)"
+            },
+            {
+              "pt": 16,
+              "grant_triplets_grants": "RebelCoin",
+              "lua_PriceTypeConst": "TRADE_COIN (16)"
+            },
+            {
+              "pt": 17,
+              "grant_triplets_grants": "TowerCoin",
+              "lua_PriceTypeConst": "GUILD_CONTRIBUTION (17)"
+            },
+            {
+              "pt": 18,
+              "grant_triplets_grants": "PetCoin",
+              "lua_PriceTypeConst": "ENERGY (18)"
+            },
+            {
+              "pt": 19,
+              "grant_triplets_grants": "WorldCoin",
+              "lua_PriceTypeConst": "WORLDBOSS (19)"
+            },
+            {
+              "pt": 20,
+              "grant_triplets_grants": "LordwarCoin",
+              "lua_PriceTypeConst": "AWAKEARM_COIN (20)"
+            },
+            {
+              "pt": 21,
+              "grant_triplets_grants": "GodarmCoin",
+              "lua_PriceTypeConst": "VIP_EXP (21)"
+            },
+            {
+              "pt": 22,
+              "grant_triplets_grants": "GodanimalCoin",
+              "lua_PriceTypeConst": "RECHARGE_ACCUM (22)"
+            },
+            {
+              "pt": "_ (wildcard)",
+              "grant_triplets_grants": "Gold",
+              "lua_PriceTypeConst": "All other 80+ PriceTypeConst currencies silently convert to Gold!"
+            }
+          ]
+        }
+      ],
+      "elapsed_sec": 0.0
+    },
+    {
+      "id": "I17",
+      "title": "OpenSwitchConst (Mainline & TM) <-> Server switchfunc.getSwitch Feature-Gate Totality",
+      "status": "REFUTED_WITH_COUNTEREXAMPLE",
+      "mainline_nodes_checked": 243,
+      "tm_nodes_checked": 8,
+      "server_unlocked_switches_count": 57,
+      "violation_count": 2,
+      "counterexamples": [
+        {
+          "sub_invariant": "I17.A_tmSwitchFunc_getSwitch_case_mismatch_breaks_TM_switches",
+          "wire_method": "tmSwitchFunc.getSwitch",
+          "lua_loc": "lua_scripts/game/game_TM/consts_TM/NetConst.lua:951 (`CS_OPENSWITCH_GETSWITCH = 'tmSwitchFunc.getSwitch'`)",
+          "rust_loc": "cobalt-relay/crates/gserver/src/world.rs:579 (matches only lowercase `'switchfunc.getSwitch'`)",
+          "strict_mode_result": "unsupported_method",
+          "permissive_mode_result": {
+            "kind": "Array",
+            "dense_len": 0,
+            "assoc_keys": [],
+            "first_elem": null
+          },
+          "detail": "Because `tmSwitchFunc.getSwitch` has a capital `F`, `tm` prefix normalization produces `switchFunc.getSwitch` != `switchfunc.getSwitch`. Under `--strict-rpc` it fails with `unsupported_method`; under permissive mode it returns `[]` (0 switches), locking ALL feature gates in Time Machine!"
+        },
+        {
+          "sub_invariant": "I17.B_static_require_lv_10_switch_array_ignores_player_level",
+          "rust_loc": "cobalt-relay/crates/gserver/src/world.rs:579-592",
+          "unlocked_count": 57,
+          "open_switch_const_total": 243,
+          "permanently_locked_node_count": 192,
+          "permanently_locked_sample": [
+            13,
+            17,
+            19,
+            21,
+            22,
+            23,
+            26,
+            27,
+            28,
+            29,
+            33,
+            34,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            45,
+            46,
+            47,
+            50,
+            52,
+            53,
+            54,
+            55,
+            59,
+            60,
+            61
+          ],
+          "detail": "`switchfunc.getSwitch` returns a hardcoded 57-element array (`require_lv <= 10`) regardless of `profile.level`, leaving 192 of 243 `OpenSwitchConst` feature nodes (Clan Shop 33, WorldBoss Shop 34, Awake Shop 47, etc.) permanently locked even at Lv 200!"
+        }
+      ],
+      "elapsed_sec": 0.002
+    },
+    {
+      "id": "I18",
+      "title": "HeadlessStubs Pure-Lua AMF3 Codec <-> Native C++ Amf3Module.cpp Wire & Value Parity",
+      "status": "REFUTED_WITH_COUNTEREXAMPLE",
+      "probes_compared": 25,
+      "violation_count": 8,
+      "counterexamples": [
+        {
+          "sub_invariant": "I18.B_semantic_or_wire_encoding_divergence",
+          "probe": "neg_zero",
+          "hex": "058000000000000000",
+          "amf3_cpp": {
+            "val": {
+              "kind": "number",
+              "val": "-0",
+              "neg_zero": true
+            },
+            "re_hex": "058000000000000000"
+          },
+          "pure_lua": {
+            "val": {
+              "kind": "number",
+              "val": "-0",
+              "neg_zero": true
+            },
+            "re_hex": "0400"
+          },
+          "lua_loc": "lua_scripts/bootstrap/HeadlessStubs.lua:232-415"
+        },
+        {
+          "sub_invariant": "I18.B_semantic_or_wire_encoding_divergence",
+          "probe": "zero_idx_obj",
+          "hex": "0a0b010330042a01",
+          "amf3_cpp": {
+            "val": {
+              "kind": "table",
+              "rawlen": 0,
+              "num_keys": {},
+              "str_keys": {
+                "0": {
+                  "kind": "number",
+                  "val": "42",
+                  "neg_zero": false
+                }
+              }
+            },
+            "re_hex": "0a0b010330042a01"
+          },
+          "pure_lua": {
+            "val": {
+              "kind": "table",
+              "rawlen": 0,
+              "num_keys": {},
+              "str_keys": {
+                "0": {
+                  "kind": "number",
+                  "val": "42",
+                  "neg_zero": false
+                }
+              }
+            },
+            "re_hex": "09010330042a01"
+          },
+          "lua_loc": "lua_scripts/bootstrap/HeadlessStubs.lua:232-415"
+        },
+        {
+          "sub_invariant": "I18.B_semantic_or_wire_encoding_divergence",
+          "probe": "assoc_arr_zero_dense",
+          "hex": "0901036b06037601",
+          "amf3_cpp": {
+            "val": {
+              "kind": "table",
+              "rawlen": 0,
+              "num_keys": {},
+              "str_keys": {
+                "k": {
+                  "kind": "string",
+                  "hex": "76",
+                  "len": 1
+                }
+              }
+            },
+            "re_hex": "0a0b01036b06037601"
+          },
+          "pure_lua": {
+            "val": {
+              "kind": "table",
+              "rawlen": 0,
+              "num_keys": {},
+              "str_keys": {
+                "k": {
+                  "kind": "string",
+                  "hex": "76",
+                  "len": 1
+                }
+              }
+            },
+            "re_hex": "0901036b06037601"
+          },
+          "lua_loc": "lua_scripts/bootstrap/HeadlessStubs.lua:232-415"
+        },
+        {
+          "sub_invariant": "I18.B_semantic_or_wire_encoding_divergence",
+          "probe": "externalizable_obj",
+          "hex": "0a0701042a",
+          "amf3_cpp": {
+            "val": {
+              "kind": "table",
+              "rawlen": 0,
+              "num_keys": {},
+              "str_keys": {
+                "_external": {
+                  "kind": "number",
+                  "val": "42",
+                  "neg_zero": false
+                }
+              }
+            },
+            "re_hex": "0a0b01135f65787465726e616c042a01"
+          },
+          "pure_lua": {
+            "val": {
+              "kind": "table",
+              "rawlen": 0,
+              "num_keys": {},
+              "str_keys": {}
+            },
+            "re_hex": "090101"
+          },
+          "lua_loc": "lua_scripts/bootstrap/HeadlessStubs.lua:232-415"
+        },
+        {
+          "sub_invariant": "I18.B_semantic_or_wire_encoding_divergence",
+          "probe": "sealed_obj_with_trait_ref",
+          "hex": "0905010a1307466f6f036104010a010402",
+          "amf3_cpp": {
+            "val": {
+              "kind": "table",
+              "rawlen": 2,
+              "num_keys": {
+                "1": {
+                  "kind": "table",
+                  "rawlen": 0,
+                  "num_keys": {},
+                  "str_keys": {
+                    "a": {
+                      "kind": "number",
+                      "val": "1",
+                      "neg_zero": false
+                    }
+                  }
+                },
+                "2": {
+                  "kind": "table",
+                  "rawlen": 0,
+                  "num_keys": {},
+                  "str_keys": {
+                    "a": {
+                      "kind": "number",
+                      "val": "2",
+                      "neg_zero": false
+                    }
+                  }
+                }
+              },
+              "str_keys": {}
+            },
+            "re_hex": "0905010a0b0103610401010a0b0100040201"
+          },
+          "pure_lua": {
+            "val": {
+              "kind": "table",
+              "rawlen": 2,
+              "num_keys": {
+                "1": {
+                  "kind": "table",
+                  "rawlen": 0,
+                  "num_keys": {},
+                  "str_keys": {
+                    "a": {
+                      "kind": "number",
+                      "val": "1",
+                      "neg_zero": false
+                    }
+                  }
+                },
+                "2": {
+                  "kind": "table",
+                  "rawlen": 0,
+                  "num_keys": {},
+                  "str_keys": {}
+                }
+              },
+              "str_keys": {}
+            },
+            "re_hex": "09050109010361040101090101"
+          },
+          "lua_loc": "lua_scripts/bootstrap/HeadlessStubs.lua:232-415"
+        },
+        {
+          "sub_invariant": "I18.B_semantic_or_wire_encoding_divergence",
+          "probe": "shared_obj_ref_array",
+          "hex": "0905010a0b0103780409010a02",
+          "amf3_cpp": {
+            "val": {
+              "kind": "table",
+              "rawlen": 2,
+              "num_keys": {
+                "1": {
+                  "kind": "table",
+                  "rawlen": 0,
+                  "num_keys": {},
+                  "str_keys": {
+                    "x": {
+                      "kind": "number",
+                      "val": "9",
+                      "neg_zero": false
+                    }
+                  }
+                },
+                "2": {
+                  "kind": "table",
+                  "rawlen": 0,
+                  "num_keys": {},
+                  "str_keys": {
+                    "x": {
+                      "kind": "number",
+                      "val": "9",
+                      "neg_zero": false
+                    }
+                  }
+                }
+              },
+              "str_keys": {}
+            },
+            "re_hex": "0905010a0b0103780409010a02"
+          },
+          "pure_lua": {
+            "val": {
+              "kind": "table",
+              "rawlen": 2,
+              "num_keys": {
+                "1": {
+                  "kind": "table",
+                  "rawlen": 0,
+                  "num_keys": {},
+                  "str_keys": {
+                    "x": {
+                      "kind": "number",
+                      "val": "9",
+                      "neg_zero": false
+                    }
+                  }
+                },
+                "2": {
+                  "kind": "table",
+                  "rawlen": 0,
+                  "num_keys": {},
+                  "str_keys": {
+                    "x": {
+                      "kind": "number",
+                      "val": "9",
+                      "neg_zero": false
+                    }
+                  }
+                }
+              },
+              "str_keys": {}
+            },
+            "re_hex": "090501090103780409010902"
+          },
+          "lua_loc": "lua_scripts/bootstrap/HeadlessStubs.lua:232-415"
+        },
+        {
+          "sub_invariant": "I18.A_decode_accept_reject_divergence",
+          "probe": "date_val",
+          "hex": "08014279ef8239400000",
+          "amf3_cpp_ok": true,
+          "pure_lua_ok": false,
+          "pure_lua_err": "...build/repos_work/lua_scripts/bootstrap/HeadlessStubs.lua:411: amf3.decode: unsupported AMF3 marker 0x08 at 1",
+          "lua_loc": "lua_scripts/bootstrap/HeadlessStubs.lua:330-415"
+        },
+        {
+          "sub_invariant": "I18.C_sparse_lua_table_roundtrip_divergence",
+          "witness": "{ [1] = 'a', [3] = 'c' }",
+          "amf3_cpp": {
+            "kind": "table",
+            "rawlen": 1,
+            "num_keys": {
+              "1": {
+                "kind": "string",
+                "hex": "61",
+                "len": 1
+              }
+            },
+            "str_keys": {
+              "3": {
+                "kind": "string",
+                "hex": "63",
+                "len": 1
+              }
+            }
+          },
+          "pure_lua": {
+            "kind": "table",
+            "rawlen": 1,
+            "num_keys": {
+              "1": {
+                "kind": "string",
+                "hex": "61",
+                "len": 1
+              },
+              "3": {
+                "kind": "string",
+                "hex": "63",
+                "len": 1
+              }
+            },
+            "str_keys": {}
+          },
+          "detail": "HeadlessStubs pure-Lua AMF3 (`isArray` / `tonumber` associative key coercion) decodes `'3'` back to numeric key `[3]`, whereas C++ `Amf3Module.cpp` keeps `'3'` as a string key!"
+        }
+      ],
+      "elapsed_sec": 0.0
+    }
+  ]
+}
