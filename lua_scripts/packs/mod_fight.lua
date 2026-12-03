@@ -713,6 +713,13 @@ end
 end
 end
 a:sceneReady()
+if g._autoCopyEnabled and a._copyId~=GuideConst.FIRST_COPY_ID then
+g.util:performWithDelay(a,function()
+if g._autoCopyEnabled and a and(not(tolua and tolua.isnull and tolua.isnull(a)))and a.menulayer and a.menulayer.gotoEndEvent then
+a.menulayer:gotoEndEvent()
+end
+end,0.15)
+end
 end
 _B(_M,"closeHandler",1197,"fightSuccess",2878,"fightFailed",2312,"fightDraw",702,"fightTimeout",701) end)
 _R("game/modules/fight/scene/NormalFightTimeReportScene",function(...) module(...,seeall("game.battle.fight.FightScene_h"),_PS)

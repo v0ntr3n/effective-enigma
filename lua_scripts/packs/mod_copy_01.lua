@@ -710,6 +710,12 @@ d=d or false
 if d==true then
 local function f(f)
 if tonumber(f.battle_result)==0 then
+if a._inAutoCopySkip then
+a._inAutoCopySkip=false
+a:_fightFailedToServer()
+sendNotification("AUTO_COPY_SKIP_DONE",{success=false,chapterId=a.curCopyChapterId,copyId=a.curCopyId})
+return
+end
 a:fightFailed(b)
 return
 end
@@ -1002,18 +1008,77 @@ end
 return true
 end
 function _attackCdAlert(a)g.tipsManager:showAlertSuspend(lang("shen_85"))end
+function _simulateCopyBattleInPlace(a,d,baseData,opType)
+local e,f
+local origSend=_G.sendNotification
+local ok=pcall(function()
+_G.__script_args=_G.__script_args or{}
+require("game.battle.fight.FightConfig")
+local FightOperateLogic=require("game.battle.fight.FightOperateLogic")
+_G.FightReportCreater=_G.FightReportCreater or require("game.battle.fight.FightReportCreater"):ins()
+_G.FightUtils=_G.FightUtils or require("game.battle.fight.FightUtils"):ins()
+_G.FightTargetsSelecter=_G.FightTargetsSelecter or require("game.battle.fight.FightTargetsSelecter"):ins()
+fightProxy:clearData()
+fightProxy:setFightData(d)
+fightProxy:setFightBaseData(baseData)
+fightProxy:setFightOperateType(opType)
+FightUtils:clearData()
+if type(d)=="table"and d.brid then FightUtils:setFightLogKeyById(d.brid)end
+FightReportCreater:clearData()
+FightReportCreater:insertServerData(d)
+FightReportCreater:insertFightBaseData(fightProxy._fightBaseData)
+FightReportCreater:insertRageQueue({attackRoundNum=0,skillIndex=0,fireRageType=0,isUserJump=true})
+local rep=FightReportCreater:getReport()
+rep.isUserJump=true
+_G.IS_SERVER=true
+_G.IS_CLIENTTEST=true
+_G.sendNotification=function()end
+fightProxy:clearData()
+fightProxy:decodeFightReport(rep,true)
+local oldLog=FightUtils.FightLogInfo
+local logic=FightOperateLogic:new()
+FightUtils.FightLogInfo=oldLog
+_G._FIGHTLOGIC=logic
+collectgarbage("stop")
+logic:start()
+collectgarbage("restart")
+collectgarbage("collect")
+e=FightReportCreater:getReport()
+e.isUserJump=true
+logic:stop()
+_G._FIGHTLOGIC=nil
+_G.IS_SERVER=false
+_G.IS_CLIENTTEST=false
+_G.sendNotification=origSend
+f=GameUtil:zipData(amf3 .encode(e))
+end)
+_G._FIGHTLOGIC=nil
+_G.IS_SERVER=false
+_G.IS_CLIENTTEST=false
+_G.sendNotification=origSend
+return ok,e,f
+end
 function fightById(a,b,c,d,e)
 local f=a._lastAttackTime or 0
 if(b~=GuideConst.FIRST_COPY_ID)then
 if a:getCopyStarNum(b)==0 and a._lastAttackId~=b then
 local h=g.databaseManager.currentConfigReader:getCopyFightCd()
 if g.mainData.userdata.level<=h[1][1]and g.timeManager:getServerTime()-f<h[1][2]then
+if g._autoCopyEnabled then
+sendNotification("AUTO_COPY_SKIP_DONE",{retry=true,chapterId=a.curCopyChapterId,copyId=b})
+return
+end
 a:_attackCdAlert()
 return
 end
 end
 end
-if(b~=GuideConst.FIRST_COPY_ID)and(not a:checkFightByIdCondition(b))then return end
+if(b~=GuideConst.FIRST_COPY_ID)and(not a:checkFightByIdCondition(b))then
+if g._autoCopyEnabled then
+sendNotification("AUTO_COPY_SKIP_DONE",{success=false,stopped=true,chapterId=a.curCopyChapterId,copyId=b})
+end
+return
+end
 local i=g.databaseManager.copyReader:getCopyInfoById(b)
 if(i.point_id)then
 g.stat.sendStat(i.point_id)
@@ -1022,11 +1087,15 @@ local j=false
 a.curCopyId=b
 a.curCopyChapterId=i.chapterId
 a._isCopyFirstFight=b~=GuideConst.FIRST_COPY_ID and a:isFirstFight(a.curCopyId)
-a._isCopyEndDialog=a._isCopyFirstFight
+a._isCopyEndDialog=(not g._autoCopyEnabled)and a._isCopyFirstFight
 local function k(d)
 if d=="cd"then
 g.loadingManager:hideDataLoading("copyProxyFightById")
 g.loadingManager:hideSwitchLoading()
+if g._autoCopyEnabled then
+sendNotification("AUTO_COPY_SKIP_DONE",{retry=true,chapterId=a.curCopyChapterId,copyId=b})
+return
+end
 a:_attackCdAlert()
 return
 end
@@ -1089,6 +1158,11 @@ end
 end
 end
 end
+if g._autoCopyEnabled and b~=GuideConst.FIRST_COPY_ID then
+j=true
+l=nil
+k=nil
+end
 local r={bgPic=f.pic,
 bgSound=f.music,
 appearance_type=f.appearance_type,
@@ -1112,6 +1186,41 @@ if e then g.loadingManager:hideDataLoading("copyProxyFightById")end
 return
 end
 end
+if g._autoCopyEnabled and b~=GuideConst.FIRST_COPY_ID then
+local simOk,simRep,simZip=a:_simulateCopyBattleInPlace(d,r,h)
+g.moduleManager.close(g.panelNameConst.copyInfo)
+if e then g.loadingManager:hideDataLoading("copyProxyFightById")end
+g.loadingManager:hideSwitchLoading()
+if simOk and simRep and simZip then
+if simRep.appraisal==50 then
+a._inAutoCopySkip=true
+a:fightEnd(simZip,function(starNum,expGain,starBits,passRet)
+a._inAutoCopySkip=false
+a._isFightSuccess=true
+a._isCopyFirstFight=false
+a._isCopyEndDialog=false
+local rawDrops=a.copyFightProxy:getAttackDrops()
+local dropItems=rawDrops and a:groupDrops(rawDrops)or{}
+local sf=passRet and passRet.star_fragment
+if sf then
+for tid,cnt in pairs(sf)do
+table.insert(dropItems,{g.priceTypeConst.ITEM,tonumber(tid),tonumber(cnt)})
+end
+end
+if dropItems and#dropItems>0 and g.rewardListInfoManager then
+pcall(function()g.rewardListInfoManager:showInfo(dropItems)end)
+end
+sendNotification("AUTO_COPY_SKIP_DONE",{success=true,chapterId=a.curCopyChapterId,copyId=a.curCopyId})
+end,true,false)
+return
+else
+a._isFightSuccess=false
+a:_fightFailedToServer()
+sendNotification("AUTO_COPY_SKIP_DONE",{success=false,chapterId=a.curCopyChapterId,copyId=a.curCopyId})
+return
+end
+end
+end
 g.battleManager:creatFight(g.fightConst.COPY_NORMAL,{id=a.curCopyId,isFirstFight=(b==GuideConst.FIRST_COPY_ID)or a:isFirstFight(a.curCopyId)})
 g.moduleManager.close(g.panelNameConst.copyInfo)
 if e then g.loadingManager:hideDataLoading("copyProxyFightById")end
@@ -1129,7 +1238,7 @@ end
 local function m()
 l()
 end
-if(b==GuideConst.FIRST_COPY_ID)or a:isFirstFight(a.curCopyId)then
+if(not g._autoCopyEnabled)and((b==GuideConst.FIRST_COPY_ID)or a:isFirstFight(a.curCopyId))then
 if#i.story1>0 then
 a:setNeedCheckFightEndPlot(true)
 j=true

@@ -1063,7 +1063,7 @@ g.assetManager:loadRes(baoxiangTX)g.assetManager:loadRes(baoxiangTX_A_1)g.assetM
 self._bgSprite=CopyBgSprite:new()self._bgPanel:addChild(self._bgSprite)self._road=CopyRoadSprite:new()
 self._road:setPositionY(-g.config.fixSize.height/2)self._bgPanel:addChild(self._road)self._boxes=CopyPointBoxesSprite:new()
 self._boxes:setPositionY(-g.config.fixSize.height/2)self._bgPanel:addChild(self._boxes)self:_initStarInfo()
-self:_jump2DesCopy()regNotification(g.noteConst.OPENSWITCH_OPEN_NOTE,self._openSwitchHandler,self)self:_checkFormationStatus()
+self:_jump2DesCopy()regNotification(g.noteConst.OPENSWITCH_OPEN_NOTE,self._openSwitchHandler,self)regNotification("AUTO_COPY_SKIP_DONE",self._onAutoCopySkipDone,self)self:_checkFormationStatus()
 self:panelReady()self:addNoter()self.button_next=self._panel:getUIByName("Button_next")self.button_last=self._panel:getUIByName("Button_last")
 self.button_next_x=self.button_next:getPositionX()self.button_last_x=self.button_last:getPositionX()self:updateButtonNext()
 self:updateButtonLast()end function updateButtonNext(self)self.button_next=self._panel:getUIByName("Button_next")
@@ -1118,7 +1118,7 @@ else local maxX=self:_caleMaxNum(maxSize[1]+250,maxSize2[1]+250,g.config.visible
 local maxY=self:_caleMaxNum(maxSize[2]+400,maxSize2[2]+400,g.config.visibleSize.height)if maxY>self._bgSprite:getHeight()then maxY=self._bgSprite:getHeight()end
 self._motionContainer:setInnerContainerSize(CCSize(maxX,maxY))end self._starInfo:regGuide()if g.guideManager:checkIsGuide()and chapterId==1002 then
 local bitArray=copyProxy:getChapterGotRewards(1001)if bitArray:getBitValueByIndex(1)~=1 then return end
-end if chapterId~=1001 then if(not copyProxy:checkHasOpenedByChapterId(chapterId))then local function openChapterPanelCb()
+end if chapterId~=1001 then if(not copyProxy:checkHasOpenedByChapterId(chapterId))then if g._autoCopyEnabled then copyProxy:saveOpenedCopyChapter(chapterId)self._road:reloadSceneArmature()else local function openChapterPanelCb()
 copyProxy:saveOpenedCopyChapter(chapterId)self._road:reloadSceneArmature()if self._copyChapterDto.firstDialogId then
 enDialogProxy:showDialog(self._copyChapterDto.firstDialogId)end end local function playTransferEffect()if#self._copyChapterDto.transferEffects>1 then
 g.moduleManager.open(g.panelNameConst.copyChangeSceneEffectPanel,{effects=self._copyChapterDto.transferEffects,backCb=openChapterPanelCb,soundEffects={701}})
@@ -1126,9 +1126,9 @@ else openChapterPanelCb()end end local function beforeTransferEffect()if self._c
 if self._copyChapterDto.transferDialogId then enDialogProxy:showDialog(self._copyChapterDto.transferDialogId,playTransferEffect)
 else playTransferEffect()end else openChapterPanelCb()end end if self._copyChapterDto.copyType==CopyConsts.COPY_TYPE_1 then
 g.moduleManager.open(g.panelNameConst.copyChapterFirstInPanel,{id=chapterId,backCb=beforeTransferEffect})
-else beforeTransferEffect()end elseif copyProxy:checkIsFirstInNormalCopy(chapterId)then local function openChapterPanelCb1()
+else beforeTransferEffect()end end elseif copyProxy:checkIsFirstInNormalCopy(chapterId)then if g._autoCopyEnabled then copyProxy:changeIsFirstInNormalCopy()else local function openChapterPanelCb1()
 copyProxy:changeIsFirstInNormalCopy()end if self._copyChapterDto.copyType==CopyConsts.COPY_TYPE_1 then g.moduleManager.open(g.panelNameConst.copyChapterFirstInPanel,{id=chapterId,backCb=openChapterPanelCb1})
-end end end self:_playBgMusic()self:_playBgEffectSound()end
+end end end end self:_playBgMusic()self:_playBgEffectSound()end
 function _playBgEffectSound(self)self:_pauseEffect()if not self._copyChapterDto then return nil end local sound=self._copyChapterDto.background_EffectSound
 if sound then self._effectSoundId=AudioEngine.playEffectByID(sound)end end
 function _pauseEffect(self)if self._effectSoundId then AudioEngine.stopEffect(self._effectSoundId)end end
@@ -1195,14 +1195,14 @@ removeNotification(CopyNote.COPY_UNLOCK_ROAD_MOVE,self)self:removeNoter()self._c
 self._bgSprite=nil if self._road~=nil then self._road:dispose()end self._road=nil if self._boxes~=nil then self._boxes:dispose()end
 self._boxes=nil if self._priceInfoItem~=nil then self._priceInfoItem:dispose()end self._priceInfoItem=nil
 if self._starInfo then self._starInfo:dispose()end self._starInfo=nil if self._panel:getParent()then self._panel:removeFromParentAndCleanup(true)
-end self._panel=nil removeNotification(g.noteConst.OPENSWITCH_OPEN_NOTE,self)g.assetManager:removeRes(baoxiangTX_A)
+end self._panel=nil removeNotification(g.noteConst.OPENSWITCH_OPEN_NOTE,self)removeNotification("AUTO_COPY_SKIP_DONE",self)self._autoCopyInFlight=false g.assetManager:removeRes(baoxiangTX_A)
 g.assetManager:removeRes(baoxiangTX)g.assetManager:removeRes(baoxiangTX_A_1)g.assetManager:removeRes(baoxiangTX_A_2)
 super.clear(self)end function getName(self)return g.panelNameConst.copyPanel end
-function backPanel(self)super.backPanel(self)self:_enterBarrageRoom()self:_checkFormationStatus()self._isHide=false
+function backPanel(self)super.backPanel(self)self._autoCopyInFlight=false self:_enterBarrageRoom()self:_checkFormationStatus()self._isHide=false
 self._chapters=copyProxy:getChapterIds(self._copyType,false)self:_refreshData(copyProxy.curCopyChapterId)
 if self._road:checkHasMotionItem()then local h,v=self:_getRoadJumpPercent()self:_jumpToPercentBothDirection(h,v)
 self._road:changeHasMotionShowItem()end end
-function reOpen(self,args)self._tb=self:_groupOpenInfoTb(args)if self._tb and self._tb.copyChapterId then
+function reOpen(self,args)self._autoCopyInFlight=false self._tb=self:_groupOpenInfoTb(args)if self._tb and self._tb.copyChapterId then
 self.copyProxy.curCopyChapterId=self._tb.copyChapterId end local function cb()self:_jump2DesCopy()self._tb=nil
 end self.copyInfoDataController:checkChapterDataReady(self._tb.copyChapterId,cb)self:updateButtonNext()
 self:updateButtonLast()end function resetVisibleStatus(self,b)if b then self:_enterBarrageRoom()end end
@@ -1213,7 +1213,7 @@ g.moduleManager.open(g.panelNameConst.copyInfo,{copyId=self._openCopyId})end g.g
 self:_enterBarrageRoom()self:_scheduleAutoCopy()end copyProxy:setMotionContainerXFunc(function()return self:_getMotionContainerX()end)
 copyProxy:checkDataAvialable(function(...)self._tb=self:_groupOpenInfoTb(self._tb)if self._tb and self._tb.copyChapterId then
 copyProxy.curCopyChapterId=self._tb.copyChapterId end copyInfoDataController:checkChapterDataReady(self._tb.copyChapterId,ready,self)
-end)end function showPanel(self)super.showPanel(self)self:_refreshAutoCopyBtn()self:_scheduleAutoCopy()
+end)end function showPanel(self)super.showPanel(self)self._autoCopyInFlight=false self:_refreshAutoCopyBtn()self:_scheduleAutoCopy()
 end function _initAutoCopyBtn(self)if self._autoCopyBtn and(not(tolua and tolua.isnull and tolua.isnull(self._autoCopyBtn)))then
 self:_refreshAutoCopyBtn()return end local btn=Layout:create()btn:setSize(CCSize(156,40))btn:setAnchorPoint(ccp(0.5,0.5))
 btn:setBackGroundColorType(LAYOUT_COLOR_SOLID)btn:setBackGroundColorOpacity(220)btn:setTouchEnabled(true)
@@ -1222,15 +1222,21 @@ btn:setZOrder(99)local lbl=Label:create()lbl:setFontName(g.fontConst and g.fontC
 lbl:setFontSize(20)lbl:setPosition(ccp(78,20))lbl:setAnchorPoint(ccp(0.5,0.5))btn:addChild(lbl)self._autoCopyBtn=btn
 self._autoCopyLbl=lbl self._panel:addChild(btn)self:_refreshAutoCopyBtn()btn:addTouchEventListener(function(sender,eventType)
 if eventType==TOUCH_EVENT_ENDED then g._autoCopyEnabled=not g._autoCopyEnabled self:_refreshAutoCopyBtn()
-if g._autoCopyEnabled then g.alertSuspend:showAlert("Đã BẬT Auto Phó Bản")self:_scheduleAutoCopy()else g.alertSuspend:showAlert("Đã TẮT Auto Phó Bản")
+if g._autoCopyEnabled then self._autoCopyInFlight=false g.alertSuspend:showAlert("Đã BẬT Auto Phó Bản (Tự Skip)")self:_scheduleAutoCopy()else self._autoCopyInFlight=false g.alertSuspend:showAlert("Đã TẮT Auto Phó Bản")
 end end end)end function _refreshAutoCopyBtn(self)if not self._autoCopyBtn or(tolua and tolua.isnull and tolua.isnull(self._autoCopyBtn))then
 return end if g._autoCopyEnabled then self._autoCopyBtn:setBackGroundColor(ccc3(30,140,55))if self._autoCopyLbl then
 self._autoCopyLbl:setText("Auto PB: BẬT")self._autoCopyLbl:setColor(ccc3(255,255,255))end else self._autoCopyBtn:setBackGroundColor(ccc3(120,72,24))
 if self._autoCopyLbl then self._autoCopyLbl:setText("Auto PB: TẮT")self._autoCopyLbl:setColor(ccc3(255,235,190))
-end end end function _scheduleAutoCopy(self)if not g._autoCopyEnabled then return end if not self._panel or(tolua and tolua.isnull and tolua.isnull(self._panel))then return end
+end end end function _onAutoCopySkipDone(self,note)self._autoCopyInFlight=false
+if not self or(tolua and tolua.isnull and tolua.isnull(self))or not self._panel or(tolua and tolua.isnull and tolua.isnull(self._panel))then return end
+local data=note and note.data or{}if data.retry then self:_scheduleAutoCopy(1.2)return end
+if not data.success then g._autoCopyEnabled=false self:_refreshAutoCopyBtn()if not data.stopped then g.alertSuspend:showAlert("Auto PB dừng: Khiêu chiến thất bại!")end return end
+self._chapters=copyProxy:getChapterIds(self._copyType,false)self:_refreshData(copyProxy.curCopyChapterId)self:updateButtonNext()self:updateButtonLast()
+if self._road and self._road:checkHasMotionItem()then local h,v=self:_getRoadJumpPercent()self:_jumpToPercentBothDirection(h,v)self._road:changeHasMotionShowItem()end end
+function _scheduleAutoCopy(self,delay)if not g._autoCopyEnabled or self._autoCopyInFlight then return end if not self._panel or(tolua and tolua.isnull and tolua.isnull(self._panel))then return end
 if self._autoCopyScheduled then return end self._autoCopyScheduled=true g.util:performWithDelay(self._panel,function()
-self._autoCopyScheduled=false if not g._autoCopyEnabled then return end if not self._panel or(tolua and tolua.isnull and tolua.isnull(self._panel))then return end
-if not self:isVisible()then return end self:_runAutoCopyStep()end,0.6)end
+self._autoCopyScheduled=false if not g._autoCopyEnabled or self._autoCopyInFlight then return end if not self._panel or(tolua and tolua.isnull and tolua.isnull(self._panel))then return end
+if not self:isVisible()then return end self:_runAutoCopyStep()end,delay or 0.35)end
 function _autoClaimChapterBoxes(self,chapterId,copys)if copys then for _,cid in ipairs(copys)do local cDto=g.databaseManager.copyReader:getCopyInfoById(cid)
 local cInfo=g.mainData.copyData:getCopyInfoDto(cid)if cDto and cDto.boxReward and#cDto.boxReward>0 and g.mainData.copyData:checkCopyIsFighted(cid)
 and cInfo and(not cInfo.boxRewardIsGot)then if not g.mainData.bagData:bagIsFullByBagReward(cDto.boxReward)then
@@ -1242,7 +1248,7 @@ for boxIdx=1,3 do local reqScore=self._copyChapterDto:getScoreByBoxIndex(boxIdx)
 copyProxy:getChapterStarReward(chapterId,boxIdx,function()if self and(not(tolua and tolua.isnull and tolua.isnull(self)))then
 if self._starInfo then self._starInfo:resetData(self._copyChapterDto)end g.moduleManager.close(g.panelNameConst.gainItemListInfoPanel)
 self:_scheduleAutoCopy()end end)return true end end end return false end
-function _runAutoCopyStep(self)if not g._autoCopyEnabled or not self._copyChapterDto then return end
+function _runAutoCopyStep(self)if not g._autoCopyEnabled or self._autoCopyInFlight or not self._copyChapterDto then return end
 local chapterId=self._copyChapterDto.id local copys=copyProxy:getCopyIDs(chapterId)if self:_autoClaimChapterBoxes(chapterId,copys)then
 return end local targetId=nil if copys then for _,cid in ipairs(copys)do if g.mainData.copyData:checkCopyHasOpen(cid)and(not g.mainData.copyData:checkCopyIsFighted(cid))then
 targetId=cid break end end end if not targetId then local nextChap=self._copyChapterDto.nextChapterId if nextChap and g.mainData.copyData:checkCopyChapterHasOpen(nextChap)then
@@ -1253,7 +1259,7 @@ g._autoCopyEnabled=false self:_refreshAutoCopyBtn()g.alertSuspend:showAlert(stri
 return end local needExec=(dto and tonumber(dto.executionSpendSuccess))or 5 local curExec=tonumber(g.mainData.userdata.execution)or 0
 if curExec<needExec then g._autoCopyEnabled=false self:_refreshAutoCopyBtn()g.alertSuspend:showAlert("Auto PB dừng: Hết thể lực!")
 return end if not copyProxy:checkFightByIdCondition(targetId)then g._autoCopyEnabled=false self:_refreshAutoCopyBtn()
-return end copyProxy:fightById(targetId,nil,true,true)end
+return end self._autoCopyInFlight=true copyProxy:fightById(targetId,nil,true,true)end
 function hidePanel(self)self._motionContainer:stopAllActions()self:_pauseEffect()super.hidePanel(self)
 self._isHide=true end function getGuideName(self)return"CopyPanel"end
 function guideProcess(self,guideDto)self.guideDto=guideDto Logger.showInfo("self.guideDtobackguideProcess--%s--%s",guideDto,self.guideDto)
