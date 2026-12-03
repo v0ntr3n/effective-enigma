@@ -390,6 +390,17 @@ impl BagType {
         )
     }
 
+    /// Whether a specific `template_id` stacks in this sub-bag.
+    /// In `item.db::item_treasure`, EXP books (`181_001` & `181_002`, `if_exp = 1`) have
+    /// `top_limit = 9999` and stack in a single grid slot, whereas equippable treasures have
+    /// `top_limit = 1`.
+    pub const fn is_template_stackable(self, template_id: u32) -> bool {
+        if self.is_stackable() {
+            return true;
+        }
+        matches!(self, BagType::Treasure) && matches!(template_id, 181_001 | 181_002)
+    }
+
     /// Resolve a `gid` back to its owning sub-bag (`BagData:getBagTypeByGid`).
     pub fn from_gid(gid: u32) -> Option<Self> {
         for bag in Self::ALL {
@@ -1001,7 +1012,7 @@ impl InventoryState {
     /// Insert an existing `BagItem` instance (for example when unequipping an item back to bag).
     pub fn insert_instance(&mut self, mut item: BagItem) -> Result<BagItem> {
         let (_, bag_type) = classify_template_id(item.item_template_id)?;
-        if bag_type.is_stackable() {
+        if bag_type.is_template_stackable(item.item_template_id) {
             if let Some(sub) = self.bags.get_mut(&bag_type) {
                 if let Some(existing) = sub
                     .values_mut()

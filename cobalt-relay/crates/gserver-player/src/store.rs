@@ -206,6 +206,14 @@ impl PlayerStore {
             }
         }
 
+        // Normalize any legacy treasures whose cumulative `reinforce_exp` fell below their
+        // `reinforce_level` curve threshold so client EXP bars never render negative.
+        for (&uid, player) in players.iter_mut() {
+            if player.normalize_treasure_reinforce_exp() && !dirty_player_uids.contains(&uid) {
+                dirty_player_uids.push(uid);
+            }
+        }
+
         let store = Self {
             data_dir,
             players_dir,

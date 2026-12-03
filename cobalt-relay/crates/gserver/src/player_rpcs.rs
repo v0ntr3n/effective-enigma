@@ -4677,6 +4677,8 @@ pub fn try_handle_player_rpc(
                 ret: Value::map([
                     ("ret", Value::String("ok".into())),
                     ("level", Value::Int(out.level as i32)),
+                    ("upLevel", Value::Int(out.up_level as i32)),
+                    ("up_level", Value::Int(out.up_level as i32)),
                     ("exp", Value::Int(out.exp as i32)),
                     ("fight_force", u64_to_amf3(updated.fc)),
                 ]),

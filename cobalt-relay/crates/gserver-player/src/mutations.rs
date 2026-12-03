@@ -9,6 +9,9 @@ use crate::json::JsonValue;
 use crate::models::{
     CurrencyType, HeroInstance, PlayerProfile, StarterItemSeed, MAX_LUA_SAFE_INT,
 };
+use crate::treasure_exp::{
+    treasure_level_for_total_exp, treasure_provide_exp_and_copper, treasure_total_exp_for_level,
+};
 
 /// Declarative effect applied when consuming an item via `PlayerProfile::use_item`.
 #[derive(Clone, Debug, PartialEq)]
@@ -321,6 +324,7 @@ pub struct ArmUpgradeOutcome {
 pub struct TreasureReinforceOutcome {
     pub item_id: u64,
     pub level: u32,
+    pub up_level: u32,
     pub exp: u32,
     pub copper_spent: u64,
     pub bag_deltas: BagDelta,
@@ -799,7 +803,7 @@ impl PlayerProfile {
         let (_, bag_type) = classify_template_id(template_id)?;
         let mut delta = BagDelta::new();
 
-        if bag_type.is_stackable() {
+        if bag_type.is_template_stackable(template_id) {
             if let Some(sub) = self.inventory.bags.get_mut(&bag_type) {
                 if let Some(existing) = sub
                     .values_mut()
@@ -2841,7 +2845,7 @@ impl PlayerProfile {
 
         // Pre-verify target bag capacity for non-stackable gear BEFORE consuming fragments!
         let (_, aim_bag) = classify_template_id(aim_tid)?;
-        if !aim_bag.is_stackable() {
+        if !aim_bag.is_template_stackable(aim_tid) {
             let max_grids = self
                 .inventory
                 .grid_max_num
@@ -2926,7 +2930,7 @@ impl PlayerProfile {
                 continue;
             }
             let (_, aim_bag) = classify_template_id(aim_tid)?;
-            if !aim_bag.is_stackable() {
+            if !aim_bag.is_template_stackable(aim_tid) {
                 let max_grids = self
                     .inventory
                     .grid_max_num
@@ -3253,7 +3257,7 @@ impl PlayerProfile {
         let mut needed_per_bag: BTreeMap<BagType, u32> = BTreeMap::new();
         for item in &to_return {
             let (_, bt) = classify_template_id(item.item_template_id)?;
-            if !bt.is_stackable() {
+            if !bt.is_template_stackable(item.item_template_id) {
                 *needed_per_bag.entry(bt).or_insert(0) += 1;
             }
         }
@@ -5525,8 +5529,82 @@ impl PlayerProfile {
         Ok(bag_deltas)
     }
 
+    /// Normalize `va_item_text["reinforce_exp"]` on every Treasure in bag or equipped
+    /// `formation.arming` so cumulative EXP is never below the authentic `level_up_exp.db`
+    /// threshold for its `reinforce_level` (preventing negative EXP bars on legacy saves).
+    pub fn normalize_treasure_reinforce_exp(&mut self) -> bool {
+        let mut changed = false;
+        let fix_item = |it: &mut BagItem| -> bool {
+            if !matches!(classify_template_id(it.item_template_id), Ok((ItemClass::Treasure, _))) {
+                return false;
+            }
+            let lv = it
+                .va_item_text
+                .get("reinforce_level")
+                .and_then(JsonValue::as_u64)
+                .unwrap_or(1) as u32;
+            if lv <= 1 {
+                return false;
+            }
+            let min_exp = treasure_total_exp_for_level(it.item_template_id, lv);
+            let cur_exp = it
+                .va_item_text
+                .get("reinforce_exp")
+                .and_then(JsonValue::as_u64)
+                .unwrap_or(0) as u32;
+            if cur_exp < min_exp {
+                it.va_item_text
+                    .insert("reinforce_exp".into(), JsonValue::from(min_exp));
+                return true;
+            }
+            false
+        };
+
+        if let Some(tb) = self.inventory.bags.get_mut(&BagType::Treasure) {
+            for it in tb.values_mut() {
+                if fix_item(it) {
+                    changed = true;
+                }
+            }
+            // Merge any split stackable EXP book grids (181_001 / 181_002) from legacy saves
+            // into one stack per template ID so they don't exhaust the 200-slot Treasure bag.
+            for exp_tid in [181_001u32, 181_002u32] {
+                let gids: Vec<u32> = tb
+                    .iter()
+                    .filter(|(_, it)| it.item_template_id == exp_tid)
+                    .map(|(&g, _)| g)
+                    .collect();
+                if gids.len() > 1 {
+                    let keep_gid = gids[0];
+                    let mut extra_num = 0u32;
+                    for &rm_gid in &gids[1..] {
+                        if let Some(rm) = tb.remove(&rm_gid) {
+                            extra_num = extra_num.saturating_add(rm.item_num);
+                        }
+                    }
+                    if let Some(keep) = tb.get_mut(&keep_gid) {
+                        keep.item_num = keep.item_num.saturating_add(extra_num);
+                    }
+                    changed = true;
+                }
+            }
+        }
+        for slot_map in self.formation.arming.values_mut() {
+            for it in slot_map.values_mut() {
+                if fix_item(it) {
+                    changed = true;
+                }
+            }
+        }
+        changed
+    }
+
     /// Reinforce a `Treasure` (`forge.reinforceTreasure` / `reinforce_treasure_vnsg2`) by consuming
     /// unlocked bag treasures / EXP treasures (`material_item_ids`) + copper.
+    ///
+    /// Note: Client Lua (`mod_arm.lua:sendTreasureReinforceRequest`) repeats the same stack's
+    /// `item_id` `N` times when consuming `N` stackable EXP books (`181001`/`181002`), and stores
+    /// `reinforce_exp` as **cumulative** EXP against `level_up_exp.db` curves `202..206`.
     pub fn reinforce_treasure_vnsg2(
         &mut self,
         item_id: u64,
@@ -5539,15 +5617,17 @@ impl PlayerProfile {
             ));
         }
         let (target_snap, in_bag) = self.peek_item_anywhere(item_id)?;
-        let (class, _) = classify_template_id(target_snap.item_template_id)?;
+        let target_tid = target_snap.item_template_id;
+        let (class, _) = classify_template_id(target_tid)?;
         if class != ItemClass::Treasure {
             return Err(PlayerError::InvalidParameter(format!(
                 "reinforce_treasure_vnsg2 requires Treasure, got {class:?}"
             )));
         }
 
-        let mut mat_gids = Vec::with_capacity(material_item_ids.len());
-        let mut seen = BTreeSet::new();
+        // Aggregate requested counts per bag GID so repeated IDs from stackable EXP books
+        // (`181001`/`181002`) work while non-stackable duplicates fail with InsufficientItemCount.
+        let mut gid_counts: BTreeMap<u32, u32> = BTreeMap::new();
         for &mid in material_item_ids {
             if mid == item_id {
                 return Err(PlayerError::InvalidParameter(
@@ -5555,11 +5635,12 @@ impl PlayerProfile {
                 ));
             }
             let gid = self.resolve_bag_gid_by_id_or_gid(mid)?;
-            if !seen.insert(gid) {
-                return Err(PlayerError::InvalidParameter(format!(
-                    "duplicate material gid={gid}"
-                )));
-            }
+            *gid_counts.entry(gid).or_insert(0) += 1;
+        }
+
+        let mut copper_cost = 0u64;
+        let mut exp_gain = 0u32;
+        for (&gid, &req_qty) in &gid_counts {
             let mat = self.inventory.get_by_gid(gid).expect("resolved");
             if mat.is_locked() || self.formation.is_item_equipped(mat.item_id) {
                 return Err(PlayerError::ResourceLockedOrDeployed(format!(
@@ -5567,35 +5648,53 @@ impl PlayerProfile {
                     mat.item_id
                 )));
             }
-            mat_gids.push(gid);
-        }
-
-        let copper_cost = (mat_gids.len() as u64) * 2_000;
-        self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
-
-        let mut bag_deltas = BagDelta::new();
-        let mut exp_gain = 0u32;
-        for gid in mat_gids {
-            let mat = self.inventory.get_by_gid(gid).cloned().expect("verified");
-            let base_exp = mat
-                .va_item_text
-                .get("reinforce_exp")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0) as u32
-                + 500;
-            exp_gain = exp_gain.saturating_add(base_exp);
-            let (_, d) = self.remove_item_by_gid_with_delta(gid, 1)?;
-            bag_deltas.merge(d);
-        }
-
-        let (new_lv, new_exp) = {
-            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
-            let mut lv = it_mut
+            if mat.item_num < req_qty {
+                return Err(PlayerError::InsufficientItemCount {
+                    template_id: mat.item_template_id,
+                    available: u64::from(mat.item_num),
+                    required: u64::from(req_qty),
+                });
+            }
+            let (unit_exp, unit_copper) = treasure_provide_exp_and_copper(mat.item_template_id);
+            copper_cost = copper_cost.saturating_add(unit_copper.saturating_mul(u64::from(req_qty)));
+            let mat_lv = mat
                 .va_item_text
                 .get("reinforce_level")
                 .and_then(JsonValue::as_u64)
                 .unwrap_or(1) as u32;
-            let mut exp = it_mut
+            let mat_raw_exp = mat
+                .va_item_text
+                .get("reinforce_exp")
+                .and_then(JsonValue::as_u64)
+                .unwrap_or(0) as u32;
+            let mat_carried_exp = if mat_lv > 1 || mat_raw_exp > 0 {
+                mat_raw_exp.max(treasure_total_exp_for_level(mat.item_template_id, mat_lv))
+            } else {
+                0
+            };
+            let stack_exp = unit_exp
+                .saturating_mul(req_qty)
+                .saturating_add(mat_carried_exp);
+            exp_gain = exp_gain.saturating_add(stack_exp);
+        }
+
+        self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
+
+        let mut bag_deltas = BagDelta::new();
+        for (gid, req_qty) in gid_counts {
+            let (_, d) = self.remove_item_by_gid_with_delta(gid, req_qty)?;
+            bag_deltas.merge(d);
+        }
+
+        let (new_lv, up_level, new_exp) = {
+            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
+            let old_lv = it_mut
+                .va_item_text
+                .get("reinforce_level")
+                .and_then(JsonValue::as_u64)
+                .unwrap_or(1)
+                .max(1) as u32;
+            let raw_exp = it_mut
                 .va_item_text
                 .get("reinforce_exp")
                 .and_then(JsonValue::as_u64)
@@ -5605,25 +5704,26 @@ impl PlayerProfile {
                 .get("reinforce_cost")
                 .and_then(JsonValue::as_u64)
                 .unwrap_or(0);
-            exp = exp.saturating_add(exp_gain);
-            while exp >= 500 && lv < 100 {
-                exp -= 500;
-                lv += 1;
-            }
+            // Repair legacy saves where reinforce_exp was reset instead of cumulative.
+            let base_exp = raw_exp.max(treasure_total_exp_for_level(target_tid, old_lv));
+            let new_exp = base_exp.saturating_add(exp_gain);
+            let new_lv = treasure_level_for_total_exp(target_tid, new_exp).max(old_lv);
+            let up_level = new_lv.saturating_sub(old_lv);
+
             it_mut
                 .va_item_text
-                .insert("reinforce_level".into(), JsonValue::from(lv));
+                .insert("reinforce_level".into(), JsonValue::from(new_lv));
             it_mut
                 .va_item_text
-                .insert("reinforce_exp".into(), JsonValue::from(exp));
+                .insert("reinforce_exp".into(), JsonValue::from(new_exp));
             it_mut.va_item_text.insert(
                 "reinforce_cost".into(),
-                JsonValue::from(prev_cost + copper_cost),
+                JsonValue::from(prev_cost.saturating_add(copper_cost)),
             );
             if in_bag {
                 bag_deltas.record_item(it_mut.clone());
             }
-            (lv, exp)
+            (new_lv, up_level, new_exp)
         };
 
         self.recalculate_fight_force();
@@ -5631,6 +5731,7 @@ impl PlayerProfile {
         Ok(TreasureReinforceOutcome {
             item_id,
             level: new_lv,
+            up_level,
             exp: new_exp,
             copper_spent: copper_cost,
             bag_deltas,

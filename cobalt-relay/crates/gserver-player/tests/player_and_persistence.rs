@@ -2264,12 +2264,65 @@ fn test_48_forge_reinforce_arm_auto_reinforce_slots_1_to_4_only_upgrade_wash_tre
     let (w_committed, _) = p.arm_wash(wep.item_id, true, 0, false, 118).unwrap();
     assert!(w_committed.get("attr").is_some());
 
-    // Treasure reinforce & upgrade
-    let fodder_tr = p.add_item(182_002, 1, 120).unwrap()[0].clone();
+    // Treasure reinforce & upgrade (authentic level_up_exp.db curve 202: Lv 1->2 needs 600 exp,
+    // each green treasure 182_002 provides 200 exp & costs 400 copper).
+    let fodder_tr_1 = p.add_item(182_002, 1, 120).unwrap()[0].clone();
+    let fodder_tr_2 = p.add_item(182_002, 1, 120).unwrap()[0].clone();
+    let fodder_tr_3 = p.add_item(182_002, 1, 120).unwrap()[0].clone();
+    // Non-stackable duplicate material ID must still be rejected
+    assert!(p
+        .reinforce_treasure_vnsg2(treas.item_id, &[fodder_tr_1.item_id, fodder_tr_1.item_id], 121)
+        .is_err());
     let tr_reinf = p
-        .reinforce_treasure_vnsg2(treas.item_id, &[fodder_tr.item_id], 121)
+        .reinforce_treasure_vnsg2(
+            treas.item_id,
+            &[fodder_tr_1.item_id, fodder_tr_2.item_id, fodder_tr_3.item_id],
+            121,
+        )
         .unwrap();
     assert_eq!(tr_reinf.level, 2);
+    assert_eq!(tr_reinf.up_level, 1);
+    assert_eq!(tr_reinf.exp, 600);
+    assert_eq!(tr_reinf.copper_spent, 1_200);
+
+    // Stackable EXP book (181_002: 10,000 exp, 20,000 copper each) with repeated item_id on
+    // orange treasure 185_002 (en_id=205: Lv 18 threshold = 98,600; 2x181_002 = 20,000 -> Lv 7).
+    let orange_tr = p.add_item(185_002, 1, 121).unwrap()[0].clone();
+    let exp_books = p.add_item(181_002, 5, 121).unwrap()[0].clone();
+    let orange_reinf = p
+        .reinforce_treasure_vnsg2(
+            orange_tr.item_id,
+            &[exp_books.item_id, exp_books.item_id],
+            121,
+        )
+        .unwrap();
+    assert_eq!(orange_reinf.level, 7);
+    assert_eq!(orange_reinf.up_level, 6);
+    assert_eq!(orange_reinf.exp, 20_000);
+    assert_eq!(orange_reinf.copper_spent, 40_000);
+    assert_eq!(
+        p.inventory.get_by_gid(exp_books.gid).map(|b| b.item_num),
+        Some(3)
+    );
+    // Legacy save repair: Lv 18 orange treasure with reinforce_exp=0 normalizes to 98,600.
+    let mut legacy_tr = p.add_item(185_002, 1, 121).unwrap()[0].clone();
+    p.inventory
+        .bags
+        .get_mut(&BagType::Treasure)
+        .unwrap()
+        .get_mut(&legacy_tr.gid)
+        .unwrap()
+        .va_item_text
+        .insert("reinforce_level".into(), JsonValue::from(18u32));
+    assert!(p.normalize_treasure_reinforce_exp());
+    legacy_tr = p.inventory.get_by_gid(legacy_tr.gid).unwrap().clone();
+    assert_eq!(
+        legacy_tr
+            .va_item_text
+            .get("reinforce_exp")
+            .and_then(JsonValue::as_u64),
+        Some(98_600)
+    );
     p.add_item(10_014, 10, 122).unwrap();
     let tr_up = p.upgrade_treasure_vnsg2(treas.item_id, true, 123).unwrap();
     assert_eq!(tr_up.progress_level, 2);

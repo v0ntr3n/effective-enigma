@@ -36,6 +36,7 @@ pub mod json;
 pub mod models;
 pub mod mutations;
 pub mod store;
+pub mod treasure_exp;
 pub mod wal;
 
 pub use bag::{
@@ -63,4 +64,8 @@ pub use mutations::{
     UseItemOutcome,
 };
 pub use store::{atomic_write_bytes, PlayerStore, RecoveryReport};
+pub use treasure_exp::{
+    treasure_exp_curve, treasure_level_for_total_exp, treasure_provide_exp_and_copper,
+    treasure_total_exp_for_level,
+};
 pub use wal::{crc32_ieee, WalOp, WalRecord, WalScanOutcome, WriteAheadLog};
