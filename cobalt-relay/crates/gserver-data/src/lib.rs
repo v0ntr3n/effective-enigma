@@ -28,6 +28,7 @@ pub mod generated_consts;
 pub mod generated_hero_skills;
 pub mod generated_m3_tables;
 pub mod hero_skills;
+pub mod item_direct;
 pub mod json;
 pub mod loader;
 pub mod templates;
@@ -60,6 +61,9 @@ pub use hero_skills::{
     HeroSkillEntry, HeroSkillFallbackReason, HeroSkillResolutionSource, HeroSkillValidationReport,
     InvalidHeroSkillDetail, ResolvedHeroBattleSkills, SkillIdValidationError,
     AWAKE_SKILL_CHANGE_RANK, FALLBACK_NORMAL_SKILL_ID, FALLBACK_RAGE_SKILL_ID,
+};
+pub use item_direct::{
+    direct_item_reward_count, lookup_direct_item_reward, DirectItemRewardEntry,
 };
 pub use json::{parse_json, JsonError, JsonValue};
 pub use loader::{ExportedDatabaseDir, ExportedTable, GameDataStore, LoaderError, TableManifestEntry};

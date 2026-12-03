@@ -435,7 +435,7 @@ fn parse_db_reward_triplets(val: Option<&gserver_data::JsonValue>) -> Vec<(u32, 
             }
         }
         gserver_data::JsonValue::Str(s) => {
-            for part in s.split(',') {
+            for part in s.split("\\~").flat_map(|chunk| chunk.split(',')) {
                 let segs: Vec<&str> = part.trim().split('|').collect();
                 if segs.len() >= 3 {
                     if let (Ok(pt), Ok(id), Ok(am)) = (
@@ -1455,25 +1455,9 @@ impl PlayerProfile {
             }
         }
 
-        // 1. Canonical stamina / energy pills & silver/gold/soul chests
         let count64 = u64::from(count);
-        let built_in: Option<Vec<(u32, u32, u64)>> = match tid {
-            22_101 => Some(vec![(14, 0, 10 * count64)]),
-            22_102 => Some(vec![(14, 0, 25 * count64)]),
-            22_103 => Some(vec![(14, 0, 50 * count64)]),
-            22_201 => Some(vec![(18, 0, 5 * count64)]),
-            22_202 => Some(vec![(18, 0, 10 * count64)]),
-            22_203 => Some(vec![(18, 0, 20 * count64)]),
-            22_301 => Some(vec![(1, 0, 100_000 * count64)]),
-            22_401 => Some(vec![(2, 0, 100 * count64)]),
-            22_501 => Some(vec![(15, 0, 200 * count64)]),
-            _ => None,
-        };
-        if let Some(triplets) = built_in {
-            return Ok((triplets, required_extra_items));
-        }
 
-        // 2. DB-driven `choose` or `reward` triplets
+        // 1. DB-driven `choose` or `reward` triplets (runtime export_dir first, then embedded 6,880-row item_direct)
         if let Some(ds) = data_store {
             if let Some(row) = lookup_item_db_row(ds, tid) {
                 let choose_list = parse_db_reward_triplets(row.get("choose"));
@@ -1500,9 +1484,54 @@ impl PlayerProfile {
                     return Ok((scaled, required_extra_items));
                 }
             }
+            if class == ItemClass::Direct {
+                if let Some(entry) = ds.lookup_direct_item_reward(tid) {
+                    if entry.is_choose {
+                        let idx = option_idx.ok_or_else(|| {
+                            PlayerError::InvalidParameter(format!(
+                                "choose-box item {tid} requires option_idx"
+                            ))
+                        })?;
+                        let &(pt, tpl, amt) = entry.triplets.get(idx).ok_or_else(|| {
+                            PlayerError::InvalidParameter(format!(
+                                "option_idx {idx} out of range (len={}) for item {tid}",
+                                entry.triplets.len()
+                            ))
+                        })?;
+                        return Ok((
+                            vec![(pt, tpl, amt.saturating_mul(count64))],
+                            required_extra_items,
+                        ));
+                    } else {
+                        let scaled = entry
+                            .triplets
+                            .iter()
+                            .map(|&(pt, tpl, amt)| (pt, tpl, amt.saturating_mul(count64)))
+                            .collect();
+                        return Ok((scaled, required_extra_items));
+                    }
+                }
+            }
         }
 
-        // 3. Choose-box fallback (`option_idx` provided on `Direct` box e.g. `20063..28100`)
+        // 2. Canonical stamina / energy pills & silver/gold/soul chests (standalone fallback when data_store is None or non-DB tids)
+        let built_in: Option<Vec<(u32, u32, u64)>> = match tid {
+            22_101 => Some(vec![(14, 0, 10 * count64)]),
+            22_102 => Some(vec![(14, 0, 25 * count64)]),
+            22_103 => Some(vec![(14, 0, 50 * count64)]),
+            22_201 => Some(vec![(18, 0, 5 * count64)]),
+            22_202 => Some(vec![(18, 0, 10 * count64)]),
+            22_203 => Some(vec![(18, 0, 20 * count64)]),
+            22_301 => Some(vec![(1, 0, 100_000 * count64)]),
+            22_401 => Some(vec![(2, 0, 100 * count64)]),
+            22_501 => Some(vec![(15, 0, 200 * count64)]),
+            _ => None,
+        };
+        if let Some(triplets) = built_in {
+            return Ok((triplets, required_extra_items));
+        }
+
+        // 3. Choose-box fallback (`option_idx` provided when data_store is None or tid absent from item_direct)
         if let Some(idx) = option_idx {
             let fallback_options: [(u32, u32, u64); 4] = [
                 (4, 50_101, 10), // Wei Zhang Liao shards
@@ -1518,7 +1547,7 @@ impl PlayerProfile {
             return Ok((vec![(pt, tpl, amt.saturating_mul(count64))], required_extra_items));
         }
 
-        // 4. Class-based deterministic rewards for Direct, RandGift, and Normal chests
+        // 4. Class-based deterministic rewards for Direct, RandGift, and Dress chests
         let triplets = match class {
             ItemClass::Direct => match tid {
                 20_001 => vec![(1, 0, 10_000 * count64)],
@@ -1527,16 +1556,43 @@ impl PlayerProfile {
                 _ => vec![(1, 0, 25_000 * count64)],
             },
             ItemClass::RandGift => {
-                // Deterministic pseudo-random table indexed by uid/revision/tid
-                let seed = (self.uid ^ self.revision ^ u64::from(tid)) as usize;
-                let pool: [(u32, u32, u64); 4] = [
-                    (4, 10_010, 5),
-                    (4, 10_012, 3),
-                    (4, 50_101, 5),
-                    (1, 0, 50_000),
-                ];
-                let (pt, tpl, amt) = pool[seed % pool.len()];
-                vec![(pt, tpl, amt.saturating_mul(count64))]
+                // Category-authentic reward pools matching `item.db::item_randgift`
+                let pool: &[(u32, u32, u64)] = match tid {
+                    30_001 | 30_004 => &[(1, 0, 20_000), (4, 10_010, 5), (4, 10_012, 3)],
+                    30_002 | 30_005 => &[(1, 0, 50_000), (4, 10_010, 10), (4, 10_012, 6)],
+                    30_003 | 30_006 => &[(2, 0, 100), (4, 10_010, 20), (4, 28_002, 1)],
+                    31_001..=31_004 => &[(4, 28_100, 1), (4, 10_012, 8), (1, 0, 50_000)],
+                    32_001 => &[(2, 0, 188), (2, 0, 288), (2, 0, 588)],
+                    32_002 => &[(4, 200_001, 1), (4, 200_002, 1), (4, 200_003, 1)],
+                    33_005 | 33_201 => &[(4, 185_001, 1), (4, 185_002, 1), (4, 195_001, 1), (4, 195_002, 1)],
+                    33_006 | 33_014 => &[(4, 50_101, 20), (4, 50_204, 20), (4, 50_301, 20), (4, 50_401, 20)],
+                    33_301 => &[(1, 0, 38_888)],
+                    33_302 => &[(2, 0, 88)],
+                    33_303 => &[(1, 0, 88_888)],
+                    33_304 => &[(1, 0, 20_000)],
+                    33_305 => &[(2, 0, 288)],
+                    34_001..=34_008 => &[(2, 0, 50), (1, 0, 50_000), (7, 0, 500), (15, 0, 200)],
+                    34_009 => &[(4, 50_101, 15), (4, 50_106, 15), (4, 50_116, 15)],
+                    34_010 => &[(4, 50_301, 15), (4, 50_303, 15), (4, 50_304, 15)],
+                    34_011 => &[(4, 50_204, 15), (4, 50_203, 15), (4, 50_206, 15)],
+                    34_012 => &[(4, 50_401, 15), (4, 50_403, 15), (4, 50_404, 15)],
+                    36_001..=36_002 => &[(4, 3_450_001, 5), (4, 3_450_002, 5), (4, 3_450_005, 3)],
+                    _ => &[(4, 10_010, 5), (4, 10_012, 3), (4, 50_101, 5), (1, 0, 50_000)],
+                };
+                let mut acc: BTreeMap<(u32, u32), u64> = BTreeMap::new();
+                let rolls = count64.min(100);
+                let rem = count64.saturating_sub(rolls);
+                for r in 0..rolls {
+                    let seed = (self.uid ^ self.revision ^ u64::from(tid) ^ r.wrapping_mul(2_654_435_761)) as usize;
+                    let (pt, tpl, amt) = pool[seed % pool.len()];
+                    *acc.entry((pt, tpl)).or_insert(0) += amt;
+                }
+                if rem > 0 {
+                    let seed = (self.uid ^ self.revision ^ u64::from(tid)) as usize;
+                    let (pt, tpl, amt) = pool[seed % pool.len()];
+                    *acc.entry((pt, tpl)).or_insert(0) += amt.saturating_mul(rem);
+                }
+                acc.into_iter().map(|((pt, tpl), amt)| (pt, tpl, amt)).collect()
             }
             ItemClass::Dress => {
                 vec![(1, 0, 0)]
@@ -1577,6 +1633,11 @@ impl PlayerProfile {
         let mut drop_items: BTreeMap<String, u64> = BTreeMap::new();
         let mut drop_treas_frags: BTreeMap<String, u64> = BTreeMap::new();
         let mut drop_heroes: BTreeMap<String, u64> = BTreeMap::new();
+        let mut drop_dress: BTreeMap<String, u64> = BTreeMap::new();
+        let mut drop_avatar: BTreeMap<String, u64> = BTreeMap::new();
+        let mut drop_dress_hero: BTreeMap<String, u64> = BTreeMap::new();
+        let mut drop_hero_title: BTreeMap<String, u64> = BTreeMap::new();
+        let mut drop_hero_skin: BTreeMap<String, u64> = BTreeMap::new();
         let mut granted_items = Vec::new();
         let mut summoned_hids = Vec::new();
 
@@ -1602,13 +1663,56 @@ impl PlayerProfile {
                     summoned_hids.push(hid);
                 }
                 *drop_heroes.entry(tpl_id.to_string()).or_insert(0) += amount;
-            } else if ptype == 11 {
+            } else if ptype == 11 || ptype == 999 {
                 self.add_player_exp(amount);
                 let prev = drop_map
                     .get("master_exp")
                     .and_then(JsonValue::as_u64)
                     .unwrap_or(0);
                 drop_map.insert("master_exp".into(), JsonValue::from(prev + amount));
+            } else if ptype == 12 {
+                self.destiny_star = self
+                    .destiny_star
+                    .saturating_add(u32::try_from(amount).unwrap_or(u32::MAX));
+                let prev = drop_map
+                    .get("destiny_star")
+                    .and_then(JsonValue::as_u64)
+                    .unwrap_or(0);
+                drop_map.insert("destiny_star".into(), JsonValue::from(prev + amount));
+            } else if ptype == 22 {
+                self.vip_exp = self.vip_exp.saturating_add(amount);
+                let prev = drop_map
+                    .get("recharge_count")
+                    .and_then(JsonValue::as_u64)
+                    .unwrap_or(0);
+                drop_map.insert("recharge_count".into(), JsonValue::from(prev + amount));
+            } else if ptype == 26 && tpl_id > 0 {
+                self.dress_info.entry(tpl_id).or_insert(1);
+                *drop_dress.entry(tpl_id.to_string()).or_insert(0) += amount;
+            } else if ptype == 35 && tpl_id > 0 {
+                if !self.va_avatar.contains(&tpl_id) {
+                    self.va_avatar.push(tpl_id);
+                }
+                *drop_avatar.entry(tpl_id.to_string()).or_insert(0) += amount;
+            } else if ptype == 36 && tpl_id > 0 {
+                if !self.dress_hero_info.contains(&tpl_id) {
+                    self.dress_hero_info.push(tpl_id);
+                }
+                *drop_dress_hero.entry(tpl_id.to_string()).or_insert(0) += amount;
+            } else if ptype == 37 {
+                let prev = drop_map
+                    .get("star_soul")
+                    .and_then(JsonValue::as_u64)
+                    .unwrap_or(0);
+                drop_map.insert("star_soul".into(), JsonValue::from(prev + amount));
+            } else if ptype == 52 && tpl_id > 0 {
+                *drop_hero_title.entry(tpl_id.to_string()).or_insert(0) += amount;
+            } else if ptype == 98 && tpl_id > 0 {
+                *drop_hero_skin.entry(tpl_id.to_string()).or_insert(0) += amount;
+            } else if ptype == 99 {
+                let mut m = BTreeMap::new();
+                m.insert("0".to_string(), JsonValue::from(amount));
+                drop_map.insert("time_machine_voucher_coin".into(), JsonValue::Object(m));
             } else if let Some(ct) = CurrencyType::from_price_type(ptype) {
                 self.grant_currency(ct, amount, now_ts);
                 let key = ct.vnsg2_key();
@@ -1620,26 +1724,23 @@ impl PlayerProfile {
             }
         }
 
-        if !drop_items.is_empty() {
-            let mut m = BTreeMap::new();
-            for (k, v) in drop_items {
-                m.insert(k, JsonValue::from(v));
+        for (key, map_vals) in [
+            ("item", drop_items),
+            ("treasure_fragment", drop_treas_frags),
+            ("hero", drop_heroes),
+            ("dress", drop_dress),
+            ("avatar", drop_avatar),
+            ("dress_hero", drop_dress_hero),
+            ("hero_title", drop_hero_title),
+            ("hero_skin", drop_hero_skin),
+        ] {
+            if !map_vals.is_empty() {
+                let mut m = BTreeMap::new();
+                for (k, v) in map_vals {
+                    m.insert(k, JsonValue::from(v));
+                }
+                drop_map.insert(key.into(), JsonValue::Object(m));
             }
-            drop_map.insert("item".into(), JsonValue::Object(m));
-        }
-        if !drop_treas_frags.is_empty() {
-            let mut m = BTreeMap::new();
-            for (k, v) in drop_treas_frags {
-                m.insert(k, JsonValue::from(v));
-            }
-            drop_map.insert("treasure_fragment".into(), JsonValue::Object(m));
-        }
-        if !drop_heroes.is_empty() {
-            let mut m = BTreeMap::new();
-            for (k, v) in drop_heroes {
-                m.insert(k, JsonValue::from(v));
-            }
-            drop_map.insert("hero".into(), JsonValue::Object(m));
         }
 
         self.bump_revision();
