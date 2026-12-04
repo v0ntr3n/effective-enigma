@@ -12,11 +12,13 @@ use gserver_data::{
     protagonist_by_utid, GameDataStore, FUNCTION_NODE_RULES, TM_FUNCTION_NODE_RULES,
 };
 use gserver_gameplay::engine::GameplayEngine;
+use gserver_gameplay::festival_conf::OfficialEventRecord;
 use gserver_gameplay::mail::RewardEntry;
 use gserver_gameplay::town::TownRoomManager;
 use gserver_http::{AccountPersistence, MapiService, PersistedAccount, RoleSummary};
 use gserver_player::{
-    is_valid_battle_grid_cell, Account, JsonValue as PlayerJson, PlayerProfile, PlayerStore,
+    is_valid_battle_grid_cell, Account, EventCatalogRow, JsonValue as PlayerJson, PlayerProfile,
+    PlayerStore,
 };
 use gserver_protocol::{encode_s2c_single_frame, S2cEnvelope, ServerTxEncoder, Value};
 use gserver_rpc_catalog::bootstrap::{
@@ -195,6 +197,9 @@ impl ServerWorld {
         gameplay
             .events_db
             .load_or_init(&config.data_dir.join("events_db.json"), boot_ts);
+        // Seed & hydrate the full 77-event catalog from Turso `events_catalog` SQL table so
+        // `gserver.db` is the live source of truth (editable via SQL + `/event reload`).
+        Self::sync_events_catalog_from_turso(&store, &mut gameplay, boot_ts);
         // Load persisted event schedule from Turso `kv_state` if present; otherwise migrate
         // the initialized/loaded `events_db.json` schedule into Turso `gserver.db`.
         if let Ok(Some(saved_events_json)) = store.get_kv_json("events_schedule") {
@@ -288,6 +293,43 @@ impl ServerWorld {
             }
         }
         out
+    }
+
+    fn sync_events_catalog_from_turso(
+        store: &PlayerStore,
+        gameplay: &mut GameplayEngine,
+        now_ts: u64,
+    ) {
+        let seed_rows: Vec<EventCatalogRow> = gameplay
+            .events_db
+            .catalog()
+            .values()
+            .map(|rec| EventCatalogRow {
+                event_key: rec.key.clone(),
+                bucket: rec.bucket.clone(),
+                duration_days: rec.duration_days,
+                version: u64::from(rec.version),
+                enabled: true,
+                csv_data: rec.csv_data.clone(),
+            })
+            .collect();
+        let _ = store.seed_events_catalog_if_empty(&seed_rows, now_ts);
+        if let Ok(db_rows) = store.load_events_catalog() {
+            let enabled_records: Vec<OfficialEventRecord> = db_rows
+                .into_iter()
+                .filter(|r| r.enabled)
+                .map(|r| OfficialEventRecord {
+                    key: r.event_key,
+                    duration_days: r.duration_days,
+                    bucket: r.bucket,
+                    version: r.version as u32,
+                    csv_data: r.csv_data,
+                })
+                .collect();
+            if !enabled_records.is_empty() {
+                gameplay.events_db.replace_catalog_from_records(enabled_records);
+            }
+        }
     }
 
     pub fn config(&self) -> &DaemonConfig {
@@ -2910,6 +2952,23 @@ impl ServerWorld {
             _ => {
                 // Route all Town, Chat/GM, Mail, Reward, Raffle, Shop, Copy/Battle, Arena, Sign & Online RPCs!
                 let gp_req = to_gameplay_request(req);
+                if norm_world_method.starts_with("chat.")
+                    && req.args.iter().any(|a| {
+                        a.as_str()
+                            .map(|s| s.trim().to_ascii_lowercase().starts_with("/event reload"))
+                            .unwrap_or(false)
+                    })
+                {
+                    let WorldInner {
+                        ref store,
+                        ref mut gameplay,
+                        ..
+                    } = *guard;
+                    Self::sync_events_catalog_from_turso(store, gameplay, now_ts);
+                    if let Ok(Some(saved_events_json)) = store.get_kv_json("events_schedule") {
+                        gameplay.events_db.apply_persisted_json(&saved_events_json);
+                    }
+                }
                 let prev_events_ver = guard.gameplay.events_db.conf_version;
                 let outcome = guard.gameplay.dispatch(uid, &gp_req, now_ts);
                 if guard.gameplay.events_db.conf_version != prev_events_ver {

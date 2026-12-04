@@ -28,6 +28,17 @@ pub struct PlayerRankRow {
     pub fight_force: u64,
 }
 
+/// Full festival/activity event row stored in the `events_catalog` SQL table of `gserver.db`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EventCatalogRow {
+    pub event_key: String,
+    pub bucket: String,
+    pub duration_days: u32,
+    pub version: u64,
+    pub enabled: bool,
+    pub csv_data: String,
+}
+
 /// Embedded local Turso database engine owning a lightweight single-thread Tokio runtime
 /// so `PlayerStore` preserves a clean synchronous Rust API.
 pub struct TursoDb {
@@ -297,6 +308,87 @@ impl TursoDb {
         Ok(self.get_kv("meta:next_uid")?.and_then(|s| s.parse::<u64>().ok()))
     }
 
+    /// Returns the number of event definitions currently stored in `events_catalog`.
+    pub fn count_events_catalog(&self) -> Result<usize> {
+        self.rt
+            .block_on(query_count(&self.conn, "SELECT COUNT(*) FROM events_catalog"))
+    }
+
+    /// Loads all rows from `events_catalog` ordered by `event_key ASC`.
+    pub fn load_all_events_catalog(&self) -> Result<Vec<EventCatalogRow>> {
+        self.rt.block_on(async {
+            let mut rows = self
+                .conn
+                .query(
+                    "SELECT event_key, bucket, duration_days, version, enabled, csv_data \
+                     FROM events_catalog ORDER BY event_key ASC",
+                    (),
+                )
+                .await
+                .map_err(|e| map_turso_err("select events_catalog", e))?;
+            let mut out = Vec::new();
+            while let Some(row) = rows
+                .next()
+                .await
+                .map_err(|e| map_turso_err("iterate events_catalog", e))?
+            {
+                let event_key: String = row.get(0).map_err(|e| map_turso_err("event_key", e))?;
+                let bucket: String = row.get(1).map_err(|e| map_turso_err("bucket", e))?;
+                let duration_days: i64 = row.get(2).map_err(|e| map_turso_err("duration_days", e))?;
+                let version: i64 = row.get(3).map_err(|e| map_turso_err("version", e))?;
+                let enabled: i64 = row.get(4).map_err(|e| map_turso_err("enabled", e))?;
+                let csv_data: String = row.get(5).map_err(|e| map_turso_err("csv_data", e))?;
+                out.push(EventCatalogRow {
+                    event_key,
+                    bucket,
+                    duration_days: duration_days.max(1) as u32,
+                    version: version.max(1) as u64,
+                    enabled: enabled != 0,
+                    csv_data,
+                });
+            }
+            Ok(out)
+        })
+    }
+
+    /// Inserts or updates a single event row in `events_catalog`.
+    pub fn upsert_event_catalog(&self, row: &EventCatalogRow, now_ts: u64) -> Result<()> {
+        self.rt
+            .block_on(exec_upsert_event_catalog(&self.conn, row, now_ts))
+    }
+
+    /// Atomically seeds or updates multiple event rows in `events_catalog` inside one transaction.
+    pub fn bulk_upsert_events_catalog(&self, rows: &[EventCatalogRow], now_ts: u64) -> Result<()> {
+        self.rt.block_on(async {
+            self.conn
+                .execute("BEGIN IMMEDIATE", ())
+                .await
+                .map_err(|e| map_turso_err("begin events_catalog tx", e))?;
+
+            let res: Result<()> = async {
+                for row in rows {
+                    exec_upsert_event_catalog(&self.conn, row, now_ts).await?;
+                }
+                Ok(())
+            }
+            .await;
+
+            match res {
+                Ok(()) => {
+                    self.conn
+                        .execute("COMMIT", ())
+                        .await
+                        .map_err(|e| map_turso_err("commit events_catalog tx", e))?;
+                    Ok(())
+                }
+                Err(err) => {
+                    let _ = self.conn.execute("ROLLBACK", ()).await;
+                    Err(err)
+                }
+            }
+        })
+    }
+
     /// Executes an indexed SQL query returning the top `limit` players sorted by `fight_force DESC`.
     pub fn query_top_players_by_fight_force(&self, limit: usize) -> Result<Vec<PlayerRankRow>> {
         let lim = (limit.max(1)) as i64;
@@ -370,6 +462,16 @@ async fn init_schema(conn: &Connection) -> Result<()> {
             payload_json TEXT NOT NULL,
             updated_at INTEGER NOT NULL
         )",
+        "CREATE TABLE IF NOT EXISTS events_catalog (
+            event_key TEXT PRIMARY KEY NOT NULL,
+            bucket TEXT NOT NULL,
+            duration_days INTEGER NOT NULL,
+            version INTEGER NOT NULL,
+            enabled INTEGER NOT NULL DEFAULT 1,
+            csv_data TEXT NOT NULL,
+            updated_at INTEGER NOT NULL
+        )",
+        "CREATE INDEX IF NOT EXISTS idx_events_catalog_bucket ON events_catalog (bucket)",
     ];
     for sql in stmts {
         conn.execute(sql, ())
@@ -469,6 +571,36 @@ async fn exec_set_kv(conn: &Connection, key: &str, payload: &str, now_ts: u64) -
     )
     .await
     .map_err(|e| map_turso_err("upsert kv_state", e))?;
+    Ok(())
+}
+
+async fn exec_upsert_event_catalog(
+    conn: &Connection,
+    row: &EventCatalogRow,
+    now_ts: u64,
+) -> Result<()> {
+    conn.execute(
+        "INSERT INTO events_catalog (event_key, bucket, duration_days, version, enabled, csv_data, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT(event_key) DO UPDATE SET
+            bucket = excluded.bucket,
+            duration_days = excluded.duration_days,
+            version = excluded.version,
+            enabled = excluded.enabled,
+            csv_data = excluded.csv_data,
+            updated_at = excluded.updated_at",
+        (
+            row.event_key.as_str(),
+            row.bucket.as_str(),
+            i64::from(row.duration_days),
+            row.version as i64,
+            if row.enabled { 1i64 } else { 0i64 },
+            row.csv_data.as_str(),
+            now_ts as i64,
+        ),
+    )
+    .await
+    .map_err(|e| map_turso_err("upsert events_catalog", e))?;
     Ok(())
 }
 
@@ -577,6 +709,36 @@ mod tests {
         let loaded_players = reopened.load_all_players().unwrap();
         assert_eq!(loaded_players[&50_001].uname, "TriệuVân");
         assert_eq!(loaded_players[&50_001].vip, 16);
+
+        // Verify `events_catalog` SQL table CRUD & persistence
+        let ev_rows = vec![
+            EventCatalogRow {
+                event_key: "activity_festival_newyear".into(),
+                bucket: "rot_mini".into(),
+                duration_days: 3,
+                version: 1,
+                enabled: true,
+                csv_data: "id,reward\nid,reward\n0,array\n1,\"2|0|888\"".into(),
+            },
+            EventCatalogRow {
+                event_key: "activity_festival_redbag".into(),
+                bucket: "archive".into(),
+                duration_days: 3,
+                version: 1,
+                enabled: false,
+                csv_data: "id,reward\nid,reward\n0,array\n1,\"2|0|188\"".into(),
+            },
+        ];
+        reopened
+            .bulk_upsert_events_catalog(&ev_rows, 1_700_000_020)
+            .unwrap();
+        assert_eq!(reopened.count_events_catalog().unwrap(), 2);
+        let loaded_ev = reopened.load_all_events_catalog().unwrap();
+        assert_eq!(loaded_ev.len(), 2);
+        assert_eq!(loaded_ev[0].event_key, "activity_festival_newyear");
+        assert!(loaded_ev[0].enabled);
+        assert_eq!(loaded_ev[1].event_key, "activity_festival_redbag");
+        assert!(!loaded_ev[1].enabled);
 
         let _ = fs::remove_dir_all(&dir);
     }

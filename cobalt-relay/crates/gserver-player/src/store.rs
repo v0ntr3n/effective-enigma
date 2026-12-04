@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::error::{PlayerError, Result};
 use crate::json::{JsonObjReader, JsonValue};
 use crate::models::{Account, PlayerProfile, StarterPackConfig};
-use crate::turso_db::{PlayerRankRow, TursoDb};
+use crate::turso_db::{EventCatalogRow, PlayerRankRow, TursoDb};
 use crate::wal::{WalOp, WriteAheadLog};
 
 static TMP_FILE_SEQ: AtomicU64 = AtomicU64::new(1);
@@ -364,6 +364,34 @@ impl PlayerStore {
     /// Queries the top `limit` players sorted by `fight_force DESC` directly from Turso SQL index.
     pub fn query_top_players_by_fight_force(&self, limit: usize) -> Result<Vec<PlayerRankRow>> {
         self.turso.query_top_players_by_fight_force(limit)
+    }
+
+    /// Loads all festival/activity rows stored in Turso's `events_catalog` SQL table.
+    pub fn load_events_catalog(&self) -> Result<Vec<EventCatalogRow>> {
+        self.turso.load_all_events_catalog()
+    }
+
+    /// Seeds `events_catalog` inside `gserver.db` if empty, returning `true` when seeded.
+    pub fn seed_events_catalog_if_empty(
+        &self,
+        rows: &[EventCatalogRow],
+        now_ts: u64,
+    ) -> Result<bool> {
+        if self.turso.count_events_catalog()? == 0 && !rows.is_empty() {
+            self.turso.bulk_upsert_events_catalog(rows, now_ts)?;
+            tracing::info!(
+                events = rows.len(),
+                db = %self.turso.path().display(),
+                "Seeded official events_catalog into local Turso database"
+            );
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    /// Inserts or updates a single event in Turso's `events_catalog` SQL table.
+    pub fn upsert_event_catalog(&self, row: &EventCatalogRow, now_ts: u64) -> Result<()> {
+        self.turso.upsert_event_catalog(row, now_ts)
     }
 
     pub fn data_dir(&self) -> &Path {

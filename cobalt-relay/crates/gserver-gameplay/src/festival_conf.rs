@@ -498,6 +498,26 @@ impl EventScheduleDb {
         &self.catalog
     }
 
+    /// Replaces the in-memory event catalog with rows loaded from local Turso `events_catalog`,
+    /// excluding unsafe `activity_recharge_double`, and bumps `conf_version`.
+    pub fn replace_catalog_from_records(&mut self, records: Vec<OfficialEventRecord>) -> usize {
+        if records.is_empty() {
+            return self.catalog.len();
+        }
+        let mut next = BTreeMap::new();
+        for rec in records {
+            if rec.key.is_empty() || rec.key == "activity_recharge_double" {
+                continue;
+            }
+            next.insert(rec.key.clone(), rec);
+        }
+        if !next.is_empty() {
+            self.catalog = next;
+            self.conf_version = self.conf_version.saturating_add(1);
+        }
+        self.catalog.len()
+    }
+
     /// Loads `<data_dir>/events_db.json` (plus optional `<data_dir>/events_db.tsv` catalog
     /// override from `scripts/pull_official_events.py`) or initializes and writes it to disk.
     pub fn load_or_init(&mut self, json_path: &Path, now_ts: u64) {
@@ -933,6 +953,15 @@ impl EventScheduleDb {
                     summary.join(", ")
                 )
             }
+            "reload" => {
+                self.conf_version = self.conf_version.saturating_add(1);
+                let _ = self.save(now_ts);
+                format!(
+                    "[Event DB] Da reload {} SK tu gserver.db (version={}, vao lai game de thay).",
+                    self.catalog.len(),
+                    self.conf_version
+                )
+            }
             "reset" => {
                 self.day_offset = 0;
                 self.auto_rotate = true;
@@ -942,7 +971,7 @@ impl EventScheduleDb {
                 let _ = self.save(now_ts);
                 self.format_active_summary(now_ts, "[Event DB] Da reset lich xoay vong SK mac dinh:")
             }
-            _ => "[Event DB] Lenh: /event list | reroll | day +3 | open <key> | close <key> | catalog | reset".to_owned(),
+            _ => "[Event DB] Lenh: /event list | reroll | day +3 | open <key> | close <key> | catalog | reload | reset".to_owned(),
         }
     }
 
