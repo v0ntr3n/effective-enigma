@@ -80,10 +80,15 @@ pub struct PlayerStore {
     cross_guild_state: Option<JsonValue>,
     next_uid: u64,
     wal: WriteAheadLog,
+    ops_since_checkpoint: u64,
     last_recovery: RecoveryReport,
 }
 
 impl PlayerStore {
+    /// Automatic WAL compaction thresholds (keeps `operations.wal` compact at <= ~4 MiB while
+    /// preserving full crash safety since atomic snapshots are always flushed before compaction).
+    const AUTO_COMPACT_WAL_BYTES: u64 = 4 * 1024 * 1024;
+    const AUTO_COMPACT_WAL_OPS: u64 = 64;
     /// Open or initialize `<data_dir>`, sweeping orphaned `.tmp` files and replaying any un-snapshotted WAL entries.
     pub fn open(data_dir: impl AsRef<Path>, starter_config: StarterPackConfig) -> Result<Self> {
         let data_dir = data_dir.as_ref().to_path_buf();
@@ -160,6 +165,8 @@ impl PlayerStore {
         let mut dirty_player_uids = Vec::new();
         let mut dirty_cross_guild = false;
 
+        let wal_record_count = wal_scan.records.len() as u64;
+        let last_wal_ts = wal_scan.records.last().map_or(0, |r| r.timestamp);
         for rec in wal_scan.records {
             match rec.op {
                 WalOp::UpsertAccount(acc) => {
@@ -214,7 +221,7 @@ impl PlayerStore {
             }
         }
 
-        let store = Self {
+        let mut store = Self {
             data_dir,
             players_dir,
             accounts_path,
@@ -225,6 +232,7 @@ impl PlayerStore {
             cross_guild_state,
             next_uid,
             wal,
+            ops_since_checkpoint: wal_record_count,
             last_recovery: report,
         };
 
@@ -238,6 +246,14 @@ impl PlayerStore {
         }
         if dirty_cross_guild {
             store.write_cross_guild_snapshot()?;
+        }
+
+        // Automatically compact oversized WAL once all recovered snapshots are durably on disk.
+        if store.wal.size_bytes() >= Self::AUTO_COMPACT_WAL_BYTES
+            || store.ops_since_checkpoint >= Self::AUTO_COMPACT_WAL_OPS
+        {
+            store.wal.reset_with_checkpoint(last_wal_ts)?;
+            store.ops_since_checkpoint = 0;
         }
 
         Ok(store)
@@ -542,6 +558,7 @@ impl PlayerStore {
             .append(now_ts, WalOp::UpsertPlayer(Box::new(working.clone())))?;
         self.write_player_snapshot(&working)?;
         self.players.insert(uid, working);
+        self.maybe_auto_compact_wal(now_ts)?;
         Ok(out)
     }
 
@@ -553,7 +570,8 @@ impl PlayerStore {
         self.wal
             .append(now_ts, WalOp::SetCrossGuildState(state.clone()))?;
         self.cross_guild_state = Some(state);
-        self.write_cross_guild_snapshot()
+        self.write_cross_guild_snapshot()?;
+        self.maybe_auto_compact_wal(now_ts)
     }
 
     /// Flush all snapshots and compact `operations.wal` to a single checkpoint entry.
@@ -563,7 +581,24 @@ impl PlayerStore {
             self.write_player_snapshot(player)?;
         }
         self.write_cross_guild_snapshot()?;
-        self.wal.reset_with_checkpoint(now_ts)
+        let seq = self.wal.reset_with_checkpoint(now_ts)?;
+        self.ops_since_checkpoint = 0;
+        Ok(seq)
+    }
+
+    pub fn wal_size_bytes(&self) -> u64 {
+        self.wal.size_bytes()
+    }
+
+    fn maybe_auto_compact_wal(&mut self, now_ts: u64) -> Result<()> {
+        self.ops_since_checkpoint = self.ops_since_checkpoint.saturating_add(1);
+        if self.ops_since_checkpoint >= Self::AUTO_COMPACT_WAL_OPS
+            || self.wal.size_bytes() >= Self::AUTO_COMPACT_WAL_BYTES
+        {
+            self.wal.reset_with_checkpoint(now_ts)?;
+            self.ops_since_checkpoint = 0;
+        }
+        Ok(())
     }
 
     fn write_cross_guild_snapshot(&self) -> Result<()> {
@@ -613,4 +648,50 @@ fn sweep_orphan_tmp_files(dir: &Path) -> Result<usize> {
         }
     }
     Ok(removed)
+}
+
+#[cfg(test)]
+mod wal_compaction_tests {
+    use super::*;
+    use crate::models::CurrencyType;
+
+    #[test]
+    fn auto_compacts_wal_after_threshold_and_preserves_state_on_reopen() {
+        let dir = std::env::temp_dir().join(format!(
+            "gserver_wal_compact_test_{}_{}",
+            std::process::id(),
+            TMP_FILE_SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        {
+            let mut store = PlayerStore::open(&dir, StarterPackConfig::default()).unwrap();
+            store
+                .register_account("pid_c", "qid_c", "compact_user", "tok", 1_700_000_000)
+                .unwrap();
+            let p = store
+                .create_character("pid_c", "1", 1, "CompTester", 1_700_000_001)
+                .unwrap();
+            for i in 0..70u64 {
+                store
+                    .mutate_player(p.uid, 1_700_000_010 + i, |pl| {
+                        pl.grant_currency(CurrencyType::Copper, 100, 1_700_000_010 + i);
+                        Ok(())
+                    })
+                    .unwrap();
+            }
+            // Should have auto-compacted at op 64, keeping WAL well below 1 MiB.
+            assert!(
+                store.wal_size_bytes() < 512 * 1024,
+                "expected compacted WAL, got {} bytes",
+                store.wal_size_bytes()
+            );
+            store.checkpoint(1_700_000_999).unwrap();
+            assert!(store.wal_size_bytes() < 512);
+        }
+        // Reopen and verify all 70 copper mutations survived intact
+        let reopened = PlayerStore::open(&dir, StarterPackConfig::default()).unwrap();
+        let p = reopened.get_player(50_001).expect("player survives reopen");
+        assert!(p.currencies.get(&CurrencyType::Copper).copied().unwrap_or(0) >= 7_000);
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

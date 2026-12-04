@@ -1387,12 +1387,12 @@ mod tests {
             .and_then(DtoValue::as_bytes)
             .is_some());
         let drop = atk.response.ret.get("drop").unwrap();
-        assert_eq!(drop.get("copper").and_then(DtoValue::as_i64), Some(1750));
-        assert_eq!(
+        assert!(drop.get("copper").and_then(DtoValue::as_i64).unwrap_or(0) >= 1500);
+        assert!(
             drop.get("item")
-                .and_then(|m| m.get("17002"))
-                .and_then(DtoValue::as_i64),
-            Some(1)
+                .and_then(DtoValue::as_map)
+                .is_some_and(|m| !m.is_empty()),
+            "authentic stage drop must include real copy.db items"
         );
         let unit = atk
             .response

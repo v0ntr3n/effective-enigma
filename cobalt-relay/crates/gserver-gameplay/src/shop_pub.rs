@@ -563,13 +563,23 @@ impl TavernRaffleEngine {
     }
 
     fn roll_warrior(rng: &mut Rng64, force_purple: bool) -> u32 {
+        let seed = rng.next_u64();
         if force_purple {
+            if let Some(pick) = gserver_data::pick_authentic_raffle_hero("pity_purple", None, seed) {
+                return pick.htid;
+            }
             return PURPLE_HEROES[rng.gen_below(PURPLE_HEROES.len() as u32) as usize];
         }
         // `raffle_probability` row 1: Purple 7.5% (75/1000), Blue 50.0% (500/1000), Green 42.5% (425/1000)
+        // Drawn across the full authentic 223-hero `hero.db` Warrior pool.
         let r = rng.gen_below(1000);
         if r < 75 {
+            if let Some(pick) = gserver_data::pick_authentic_raffle_hero("pity_purple", None, seed) {
+                return pick.htid;
+            }
             PURPLE_HEROES[rng.gen_below(PURPLE_HEROES.len() as u32) as usize]
+        } else if let Some(pick) = gserver_data::pick_authentic_raffle_hero("warrior", None, seed) {
+            pick.htid
         } else if r < 575 {
             BLUE_HEROES[rng.gen_below(BLUE_HEROES.len() as u32) as usize]
         } else {
@@ -578,15 +588,28 @@ impl TavernRaffleEngine {
     }
 
     fn roll_divine(rng: &mut Rng64, force_orange: bool) -> u32 {
+        let seed = rng.next_u64();
         if force_orange {
+            if let Some(pick) = gserver_data::pick_authentic_raffle_hero("pity_orange", None, seed) {
+                return pick.htid;
+            }
             return ORANGE_HEROES[rng.gen_below(ORANGE_HEROES.len() as u32) as usize];
         }
         // `raffle_probability` row 2: Orange 4.8% (48/1000), Purple 30.0% (300/1000), Blue 65.2% (652/1000)
+        // Drawn across the full authentic 186-hero `hero.db` Famous/Divine pool.
         let r = rng.gen_below(1000);
         if r < 48 {
+            if let Some(pick) = gserver_data::pick_authentic_raffle_hero("pity_orange", None, seed) {
+                return pick.htid;
+            }
             ORANGE_HEROES[rng.gen_below(ORANGE_HEROES.len() as u32) as usize]
         } else if r < 348 {
+            if let Some(pick) = gserver_data::pick_authentic_raffle_hero("pity_purple", None, seed) {
+                return pick.htid;
+            }
             PURPLE_HEROES[rng.gen_below(PURPLE_HEROES.len() as u32) as usize]
+        } else if let Some(pick) = gserver_data::pick_authentic_raffle_hero("famous", None, seed) {
+            pick.htid
         } else {
             BLUE_HEROES[rng.gen_below(BLUE_HEROES.len() as u32) as usize]
         }

@@ -547,12 +547,17 @@ impl HeroInstance {
         let curve_id = if htid <= 36 {
             1
         } else {
-            gserver_data::hero_by_htid(htid)
-                .map(|h| h.exp_curve_id)
+            gserver_data::authentic_hero(htid)
+                .map(|h| h.exp_id)
+                .or_else(|| gserver_data::hero_by_htid(htid).map(|h| h.exp_curve_id))
                 .unwrap_or(2)
         };
-        gserver_data::exp_curve_by_id(curve_id)
+        gserver_data::authentic_exp_curve(curve_id)
             .map(|c| c.total_exp_for_level(level.max(1)))
+            .or_else(|| {
+                gserver_data::exp_curve_by_id(curve_id)
+                    .map(|c| c.total_exp_for_level(level.max(1)))
+            })
             .unwrap_or(0)
     }
 

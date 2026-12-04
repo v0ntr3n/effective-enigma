@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions};
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::io::{BufRead, BufReader, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use crate::error::{PlayerError, Result};
@@ -181,6 +181,7 @@ pub struct WriteAheadLog {
     path: PathBuf,
     file: Option<File>,
     next_seq: u64,
+    size_bytes: u64,
 }
 
 /// Outcome of scanning `operations.wal` during startup recovery.
@@ -192,7 +193,8 @@ pub struct WalScanOutcome {
 }
 
 impl WriteAheadLog {
-    /// Open or create `operations.wal`, recovering from any torn/incomplete tail write caused by power loss.
+    /// Open or create `operations.wal`, streaming line-by-line so multi-hundred-MB legacy WALs
+    /// never exhaust RAM, and recovering cleanly from any torn/incomplete tail write.
     pub fn open_and_recover(path: impl AsRef<Path>) -> Result<(Self, WalScanOutcome)> {
         let path = path.as_ref().to_path_buf();
         if let Some(parent) = path.parent() {
@@ -200,23 +202,28 @@ impl WriteAheadLog {
         }
 
         let mut outcome = WalScanOutcome::default();
+        let mut final_size_bytes = 0u64;
         if path.exists() {
-            let mut raw = Vec::new();
-            File::open(&path)?.read_to_end(&mut raw)?;
-
-            let mut valid_len = 0usize;
+            let file_len = fs::metadata(&path)?.len();
+            let mut reader = BufReader::with_capacity(256 * 1024, File::open(&path)?);
+            let mut valid_len = 0u64;
+            let mut cursor = 0u64;
             let mut line_no = 0usize;
-            let mut cursor = 0usize;
+            let mut buf = Vec::with_capacity(64 * 1024);
 
-            while cursor < raw.len() {
+            loop {
+                buf.clear();
+                let n = reader.read_until(b'\n', &mut buf)?;
+                if n == 0 {
+                    break;
+                }
                 line_no += 1;
-                let rel_end = raw[cursor..].iter().position(|&b| b == b'\n');
-                let Some(nl_offset) = rel_end else {
+                let line_end = cursor + n as u64;
+                if *buf.last().unwrap_or(&0) != b'\n' {
                     // Incomplete trailing line with no newline -> torn tail from crash mid-append!
                     break;
-                };
-                let line_end = cursor + nl_offset + 1;
-                let line_bytes = &raw[cursor..line_end - 1];
+                }
+                let line_bytes = &buf[..n - 1];
                 if line_bytes.iter().all(|b| b.is_ascii_whitespace()) {
                     valid_len = line_end;
                     cursor = line_end;
@@ -224,7 +231,7 @@ impl WriteAheadLog {
                 }
 
                 let Ok(line_str) = std::str::from_utf8(line_bytes) else {
-                    if line_end == raw.len() {
+                    if line_end == file_len {
                         break;
                     }
                     return Err(PlayerError::WalCorrupted {
@@ -243,11 +250,11 @@ impl WriteAheadLog {
                         cursor = line_end;
                     }
                     Err(err) => {
-                        // Torn/corrupted final line at EOF -> truncate cleanly to last committed entry
-                        if line_end == raw.len()
-                            || raw[line_end..]
-                                .iter()
-                                .all(|b| *b == 0 || b.is_ascii_whitespace())
+                        // Torn/corrupted final line at EOF -> check if remaining tail is empty/zero/whitespace
+                        let mut tail = Vec::new();
+                        let _ = std::io::Read::read_to_end(&mut reader, &mut tail);
+                        if line_end == file_len
+                            || tail.iter().all(|b| *b == 0 || b.is_ascii_whitespace())
                         {
                             break;
                         }
@@ -255,13 +262,15 @@ impl WriteAheadLog {
                     }
                 }
             }
+            drop(reader);
 
-            if valid_len < raw.len() {
-                outcome.truncated_corrupt_tail_bytes = (raw.len() - valid_len) as u64;
+            if valid_len < file_len {
+                outcome.truncated_corrupt_tail_bytes = file_len - valid_len;
                 let f = OpenOptions::new().write(true).open(&path)?;
-                f.set_len(valid_len as u64)?;
+                f.set_len(valid_len)?;
                 f.sync_all()?;
             }
+            final_size_bytes = valid_len;
         }
 
         let mut file = OpenOptions::new()
@@ -277,6 +286,7 @@ impl WriteAheadLog {
                 path,
                 file: Some(file),
                 next_seq,
+                size_bytes: final_size_bytes,
             },
             outcome,
         ))
@@ -284,6 +294,10 @@ impl WriteAheadLog {
 
     pub fn next_seq(&self) -> u64 {
         self.next_seq
+    }
+
+    pub fn size_bytes(&self) -> u64 {
+        self.size_bytes
     }
 
     /// Append a `WalOp`, `write_all` + `sync_data`, and advance `next_seq`.
@@ -297,6 +311,7 @@ impl WriteAheadLog {
         fh.write_all(line.as_bytes())?;
         fh.sync_data()?;
         self.next_seq += 1;
+        self.size_bytes = self.size_bytes.saturating_add(line.len() as u64);
         Ok(record)
     }
 
@@ -333,6 +348,7 @@ impl WriteAheadLog {
         reopened.seek(SeekFrom::End(0))?;
         self.file = Some(reopened);
         self.next_seq = cp_seq + 1;
+        self.size_bytes = line.len() as u64;
         Ok(cp_seq)
     }
 }

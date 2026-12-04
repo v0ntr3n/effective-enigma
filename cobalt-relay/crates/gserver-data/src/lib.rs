@@ -22,6 +22,7 @@
 //!      folder into structured JSON tables + `manifest.json`, which [`ExportedDatabaseDir`]
 //!      and [`GameDataStore`] load with zero external Rust crate dependencies.
 
+pub mod authentic_db;
 pub mod bt_decrypt;
 pub mod bt_row;
 pub mod generated_consts;
@@ -33,6 +34,15 @@ pub mod json;
 pub mod loader;
 pub mod templates;
 
+pub use authentic_db::{
+    authentic_arena_rank_reward, authentic_chapter, authentic_chapters, authentic_discover_cities,
+    authentic_discover_city, authentic_exp_curve, authentic_exp_curves, authentic_hero,
+    authentic_heroes, authentic_item, authentic_items, authentic_mode, authentic_modes,
+    authentic_raffle_pools, authentic_stage, authentic_stages, authentic_vip, authentic_vips,
+    parse_reward_triples, pick_authentic_raffle_hero, AuthenticChapterRow, AuthenticDiscoverCityRow,
+    AuthenticExpCurve, AuthenticHeroRow, AuthenticItemRow, AuthenticModeRow, AuthenticRaffleEntry,
+    AuthenticRewardTriple, AuthenticStageRow, AuthenticVipRow,
+};
 pub use bt_decrypt::{
     bt_decrypt, bt_decrypt_strict, bt_decrypt_vec, bt_encrypt_vec, clear_runtime_key_tables,
     decrypt_babeltime_cell, decrypt_basic_in_place, decrypt_buffer_in_place, has_decrypt_keys,

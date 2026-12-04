@@ -310,11 +310,14 @@ pub fn hero_by_name(query: &str) -> Option<&'static HeroTemplate> {
         .find(|h| h.name_en.to_lowercase() == q || h.name_vi.to_lowercase() == q)
 }
 
-/// Returns `true` if `htid` exists in the protagonist chains, curated hero tiers, or the full
-/// 801-row `timeMachine_hero` table.
+/// Returns `true` if `htid` exists in the protagonist chains, curated hero tiers, the full
+/// 919-row `hero.db` (with validated normal & rage skills), or the 801-row `timeMachine_hero` table.
 pub fn is_valid_hero_htid(htid: u32) -> bool {
     is_protagonist_htid(htid)
         || hero_by_htid(htid).is_some()
+        || crate::authentic_db::authentic_hero(htid).is_some_and(|h| {
+            crate::is_validated_skill_id(h.com_atk) && crate::is_validated_skill_id(h.angry_atk)
+        })
         || hero_skill_entry_by_htid(htid).is_some_and(|e| {
             e.com_atk.is_some_and(crate::is_validated_skill_id)
                 && e.angry_atk.is_some_and(crate::is_validated_skill_id)
@@ -331,10 +334,11 @@ pub fn items_by_category(category: ItemCategory) -> Vec<&'static ItemTemplate> {
     ITEMS.iter().filter(|i| i.category == category).collect()
 }
 
-/// Returns `true` if `item_tid` exists in the curated item or suit tables.
+/// Returns `true` if `item_tid` exists in the curated item/suit tables or the full 10,834-row `item.db`.
 pub fn is_valid_item_tid(item_tid: u32) -> bool {
     item_by_tid(item_tid).is_some()
         || GEAR_SUITS.iter().any(|s| s.suit_items.contains(&item_tid))
+        || crate::authentic_db::authentic_item(item_tid).is_some()
 }
 
 /// Looks up an equipment suit by `suit_id`.

@@ -1075,6 +1075,11 @@ impl PlayerProfile {
                         .or_else(|| parse_db_u64(row.get("count")))
                         .filter(|&v| v > 0)
                 })
+                .or_else(|| {
+                    gserver_data::authentic_item(item.item_template_id)
+                        .map(|r| u64::from(r.sell_price))
+                        .filter(|&v| v > 0)
+                })
                 .unwrap_or_else(|| default_sell_copper_per_unit(item.item_template_id, class));
 
             // Also refund any invested reinforce copper on sold equipment
@@ -4240,13 +4245,22 @@ impl PlayerProfile {
             ));
         }
 
-        let curve_id = gserver_data::hero_by_htid(hero.htid)
-            .map(|h| h.exp_curve_id)
+        let curve_id = gserver_data::authentic_hero(hero.htid)
+            .map(|h| h.exp_id)
+            .or_else(|| gserver_data::hero_by_htid(hero.htid).map(|h| h.exp_curve_id))
             .unwrap_or(4);
-        let needed_exp = if let Some(curve) = gserver_data::exp_curve_by_id(curve_id) {
+        let needed_exp = if let Some(curve) = gserver_data::authentic_exp_curve(curve_id) {
             let cur_tot = curve.total_exp_for_level(old_lv).saturating_add(old_exp);
             let dst_tot = curve.total_exp_for_level(target_lv);
-            dst_tot.saturating_sub(cur_tot).max(u64::from(target_lv - old_lv) * 300)
+            dst_tot
+                .saturating_sub(cur_tot)
+                .max(u64::from(target_lv - old_lv) * 300)
+        } else if let Some(curve) = gserver_data::exp_curve_by_id(curve_id) {
+            let cur_tot = curve.total_exp_for_level(old_lv).saturating_add(old_exp);
+            let dst_tot = curve.total_exp_for_level(target_lv);
+            dst_tot
+                .saturating_sub(cur_tot)
+                .max(u64::from(target_lv - old_lv) * 300)
         } else {
             u64::from(target_lv - old_lv) * 600
         };

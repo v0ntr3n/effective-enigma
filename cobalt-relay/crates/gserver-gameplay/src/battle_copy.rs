@@ -243,6 +243,114 @@ pub fn build_stage_team2(copy_id: u32, hid_base: u64, monster_lv: u32) -> Vec<Co
     ]
 }
 
+/// Converts official Babeltime `type|id|qty` triples from `gserver-data::authentic_db`
+/// into gameplay [`RewardEntry`] items.
+pub fn authentic_triples_to_rewards(triples: &[gserver_data::AuthenticRewardTriple]) -> Vec<RewardEntry> {
+    let mut out = Vec::with_capacity(triples.len());
+    for t in triples {
+        if t.qty == 0 {
+            continue;
+        }
+        match t.rtype {
+            1 => out.push(RewardEntry::Copper(t.qty.min(i64::MAX as u64) as i64)),
+            2 => out.push(RewardEntry::Gold(t.qty.min(i64::MAX as u64) as i64)),
+            4 if t.id > 0 => out.push(RewardEntry::Item {
+                tid: t.id,
+                qty: t.qty.min(u32::MAX as u64) as u32,
+            }),
+            5 if t.id > 0 => out.push(RewardEntry::Hero {
+                htid: t.id,
+                count: t.qty.min(u32::MAX as u64) as u32,
+            }),
+            6 | 8 | 9 => out.push(RewardEntry::ArenaCoin(t.qty)),
+            7 | 15 => out.push(RewardEntry::HeroSoul(t.qty)),
+            10 if t.id == 0 => out.push(RewardEntry::TowerCoin(t.qty)),
+            10 if t.id > 0 => out.push(RewardEntry::Hero {
+                htid: t.id,
+                count: t.qty.min(u32::MAX as u64) as u32,
+            }),
+            201 => out.push(RewardEntry::TmTreasureCoin(t.qty)),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Builds a multi-unit enemy squad from resolved `team.db` `(monster_id, pos)` pairs.
+pub fn build_authentic_mode_team2(
+    monsters: &[(u32, u8)],
+    hid_base: u64,
+    monster_lv: u32,
+    fallback_htid: u32,
+) -> Vec<CombatUnit> {
+    if !monsters.is_empty() {
+        return monsters
+            .iter()
+            .enumerate()
+            .map(|(idx, &(htid, pos))| {
+                CombatUnit::monster(hid_base + idx as u64, htid, u32::from(pos), monster_lv.max(1))
+            })
+            .collect();
+    }
+    vec![CombatUnit::monster(
+        hid_base,
+        fallback_htid,
+        0,
+        monster_lv.max(1),
+    )]
+}
+
+/// Builds authentic stage clear/sweep drops from `copy.db:strongh` / `timeMachine_copy.db`:
+/// copper (`normal_copper_base + normal_copper_reward * level`), hero soul, and authentic
+/// hero/equip fragment + loop item drops (`drop_hero_equip` & `show_loops`).
+pub fn build_authentic_stage_drops(
+    copy_id: u32,
+    is_tm: bool,
+    player_level: u32,
+    seed: u64,
+) -> Vec<RewardEntry> {
+    let stage_idx = (copy_id % 100).max(1);
+    let lv = player_level.max(1);
+    if let Some(st) = gserver_data::authentic_stage(copy_id, is_tm) {
+        let copper = i64::from(st.copper_base)
+            .saturating_add(i64::from(st.copper_lv).saturating_mul(i64::from(lv)))
+            .max(1_500);
+        let mut drops = vec![
+            RewardEntry::Copper(copper),
+            RewardEntry::HeroSoul(50 + u64::from(stage_idx) * 10),
+        ];
+        let mut added_tid: Option<u32> = None;
+        if !st.drop_hero_equip.is_empty() {
+            let tid = st.drop_hero_equip[(seed as usize) % st.drop_hero_equip.len()];
+            drops.push(RewardEntry::Item { tid, qty: 1 });
+            added_tid = Some(tid);
+        }
+        if !st.show_loops.is_empty() {
+            let candidates: Vec<u32> = st
+                .show_loops
+                .iter()
+                .copied()
+                .filter(|&tid| Some(tid) != added_tid)
+                .collect();
+            let pool = if candidates.is_empty() {
+                &st.show_loops[..]
+            } else {
+                &candidates[..]
+            };
+            let tid = pool[((seed.wrapping_mul(7).wrapping_add(1)) as usize) % pool.len()];
+            drops.push(RewardEntry::Item { tid, qty: 1 });
+        } else if added_tid.is_none() {
+            drops.push(RewardEntry::Item { tid: 17002, qty: 1 });
+        }
+        return drops;
+    }
+    vec![
+        RewardEntry::Copper(1_500 + i64::from(stage_idx) * 250),
+        RewardEntry::HeroSoul(50 + u64::from(stage_idx) * 10),
+        RewardEntry::Item { tid: 17002, qty: 1 },
+    ]
+}
+
 /// Combat unit snapshot used by the deterministic simulator and `battleInfo.arrTeam*` DTO builder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CombatUnit {
@@ -1209,6 +1317,15 @@ impl CopyCampaignEngine {
         }
     }
 
+    /// Resolves authentic stamina (`execution`) cost from `copy.db:strongh.stamina_cost_win`,
+    /// falling back to chapter default only when absent.
+    pub fn exec_cost_for_stage(chapter_id: u32, copy_id: u32, is_tm: bool) -> u32 {
+        gserver_data::authentic_stage(copy_id, is_tm)
+            .map(|s| s.stamina_cost)
+            .filter(|&c| c > 0)
+            .unwrap_or_else(|| Self::exec_cost_for_chapter(chapter_id))
+    }
+
     fn ensure_player_chapters(
         &mut self,
         uid: u64,
@@ -1456,7 +1573,7 @@ impl CopyCampaignEngine {
             is_tm,
         )?;
         let copy_type = Self::copy_type_for_chapter(chapter_id);
-        let exec_cost = Self::exec_cost_for_chapter(chapter_id);
+        let exec_cost = Self::exec_cost_for_stage(chapter_id, copy_id, is_tm);
         let daily_cap = Self::max_daily_attacks_for_stage(chapter_id, copy_id, is_tm);
 
         if !is_tutorial_before_login {
@@ -1487,11 +1604,7 @@ impl CopyCampaignEngine {
         let team1 = extract_player_combat_units(player);
         let team2 = build_stage_team2(copy_id, 90_000_001, monster_lv);
 
-        let drops = vec![
-            RewardEntry::Copper(1_500 + i64::from(stage_idx) * 250),
-            RewardEntry::HeroSoul(50 + u64::from(stage_idx) * 10),
-            RewardEntry::Item { tid: 17002, qty: 1 },
-        ];
+        let drops = build_authentic_stage_drops(copy_id, is_tm, player.level, brid);
 
         let u1 = build_user_battle_dto_with_utid(
             player.uid,
@@ -1579,7 +1692,7 @@ impl CopyCampaignEngine {
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         self.validate_stage_unlocked(player.uid, chapter_id, copy_id, false, is_tm)?;
         let copy_type = Self::copy_type_for_chapter(chapter_id);
-        let exec_cost = Self::exec_cost_for_chapter(chapter_id);
+        let exec_cost = Self::exec_cost_for_stage(chapter_id, copy_id, is_tm);
         let daily_cap = Self::max_daily_attacks_for_stage(chapter_id, copy_id, is_tm);
         if player.execution < exec_cost {
             return Err("not_enough_execution");
@@ -1820,7 +1933,7 @@ impl CopyCampaignEngine {
             return Err("invalid_copy_stage");
         }
         let copy_type = Self::copy_type_for_chapter(chapter_id);
-        let exec_cost = Self::exec_cost_for_chapter(chapter_id);
+        let exec_cost = Self::exec_cost_for_stage(chapter_id, copy_id, is_tm);
         let daily_cap = Self::max_daily_attacks_for_stage(chapter_id, copy_id, is_tm);
         let n = sweep_num.clamp(1, daily_cap.max(1));
         let needed_exec = exec_cost.checked_mul(n).ok_or("not_enough_execution")?;
@@ -1845,14 +1958,13 @@ impl CopyCampaignEngine {
             }
         }
 
-        let mut all_rewards = Vec::with_capacity(n as usize * 3);
+        let mut all_rewards = Vec::with_capacity(n as usize * 4);
         let mut round_drops = Vec::with_capacity(n as usize);
-        for _ in 0..n {
-            let round_drop = [
-                RewardEntry::Copper(1_800),
-                RewardEntry::HeroSoul(50),
-                RewardEntry::Item { tid: 17002, qty: 1 },
-            ];
+        for round_idx in 0..n {
+            let seed = now_ts
+                .wrapping_add(u64::from(copy_id))
+                .wrapping_add(u64::from(round_idx));
+            let round_drop = build_authentic_stage_drops(copy_id, is_tm, player.level, seed);
             all_rewards.extend_from_slice(&round_drop);
             round_drops.push(round_drop);
         }
@@ -1863,9 +1975,12 @@ impl CopyCampaignEngine {
         let prev_level = player.level;
         player.execution -= needed_exec;
         player.execution_time = now_ts;
+        let exp_lv_factor = gserver_data::authentic_stage(copy_id, is_tm)
+            .map(|s| u64::from(s.exp_lv.max(20)) * 3)
+            .unwrap_or(60);
         let mut sweep_rounds = Vec::with_capacity(n as usize);
         for round_drop in round_drops {
-            let exp_per_round = u64::from(player.level.max(1)) * 60;
+            let exp_per_round = u64::from(player.level.max(1)) * exp_lv_factor;
             Self::add_player_exp_with_level_up(player, exp_per_round);
             let mut drop_map = match build_copy_drop_dto(&round_drop) {
                 DtoValue::Map(m) => m,
@@ -2021,10 +2136,22 @@ impl CopyCampaignEngine {
             cur_stars
         };
 
-        let reward = [
-            RewardEntry::Gold(100 * i64::from(box_idx_zero_based + 1)),
-            RewardEntry::Item { tid: 16012, qty: 1 },
-        ];
+        let mut reward = gserver_data::authentic_chapter(chapter_id, is_tm)
+            .map(|ch| {
+                let triples = match box_idx_zero_based {
+                    0 => &ch.reward_1,
+                    1 => &ch.reward_2,
+                    _ => &ch.reward_3,
+                };
+                authentic_triples_to_rewards(triples)
+            })
+            .unwrap_or_default();
+        if reward.is_empty() {
+            reward = vec![
+                RewardEntry::Gold(100 * i64::from(box_idx_zero_based + 1)),
+                RewardEntry::Item { tid: 16012, qty: 1 },
+            ];
+        }
         let pushes = grant_rewards_to_player(player, &reward, now_ts)?;
         let prize_mask = {
             let chapters = self.ensure_player_chapters(player.uid, is_tm, copy_type);
@@ -2093,11 +2220,13 @@ impl CopyCampaignEngine {
                 return Err("box_already_claimed");
             }
         }
-        let pushes = grant_rewards_to_player(
-            player,
-            &[RewardEntry::Gold(50), RewardEntry::Copper(10_000)],
-            now_ts,
-        )?;
+        let mut box_rewards = gserver_data::authentic_stage(copy_id, is_tm)
+            .map(|s| authentic_triples_to_rewards(&s.box_reward))
+            .unwrap_or_default();
+        if box_rewards.is_empty() {
+            box_rewards = vec![RewardEntry::Gold(50), RewardEntry::Copper(10_000)];
+        }
+        let pushes = grant_rewards_to_player(player, &box_rewards, now_ts)?;
         if let Some(rec) = self
             .ensure_player_chapters(player.uid, is_tm, copy_type)
             .entry(chapter_id)
@@ -3046,13 +3175,22 @@ impl BabelTowerEngine {
 
         let brid = copy_engine.alloc_brid();
         let t1 = extract_player_combat_units(player);
+        let babel_row = gserver_data::authentic_mode("babel", cur_floor);
         let npc_htid = if idx == 1 { 103 } else { 201 };
-        let t2 = vec![CombatUnit::monster(
-            92_000_000 + u64::from(cur_floor) * 10 + u64::from(idx),
-            npc_htid,
-            0,
-            cur_floor * 2,
-        )];
+        let t2 = match babel_row {
+            Some(row) if !row.monsters.is_empty() => build_authentic_mode_team2(
+                &row.monsters,
+                92_000_000 + u64::from(cur_floor) * 10 + u64::from(idx),
+                cur_floor * 2,
+                npc_htid,
+            ),
+            _ => vec![CombatUnit::monster(
+                92_000_000 + u64::from(cur_floor) * 10 + u64::from(idx),
+                npc_htid,
+                0,
+                cur_floor * 2,
+            )],
+        };
         let u1 = build_user_battle_dto_with_utid(
             player.uid,
             &player.uname,
@@ -4313,7 +4451,13 @@ impl AwakeCopyEngine {
 
         let brid = copy_engine.alloc_brid();
         let t1 = extract_player_combat_units(player);
-        let t2 = build_stage_team2(copy_id, 94_000_001, player.level.max(1));
+        let awake_row = gserver_data::authentic_mode("awake", copy_id);
+        let t2 = match awake_row {
+            Some(row) if !row.monsters.is_empty() => {
+                build_authentic_mode_team2(&row.monsters, 94_000_001, player.level.max(1), 101_011)
+            }
+            _ => build_stage_team2(copy_id, 94_000_001, player.level.max(1)),
+        };
         let u1 = build_user_battle_dto_with_utid(
             player.uid,
             &player.uname,
@@ -4323,11 +4467,25 @@ impl AwakeCopyEngine {
             player.fight_force(),
             player.dress_id,
         );
-        let u2 = build_user_battle_dto(0, "Giác Tỉnh Thủ Lĩnh", player.level.max(1), 0, 10_000, 0);
+        let boss_name = awake_row
+            .map(|r| r.extra.as_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Giác Tỉnh Thủ Lĩnh");
+        let u2 = build_user_battle_dto(0, boss_name, player.level.max(1), 0, 10_000, 0);
         let sim = simulate_battle(brid, false, &t1, &t2, u1, u2, &[]);
         let report_blob = sim.to_amf3_report_bytes();
 
-        let rewards = [RewardEntry::Copper(25_000), RewardEntry::Item { tid: 17002, qty: 2 }];
+        let mut rewards = awake_row
+            .map(|r| authentic_triples_to_rewards(&r.rewards))
+            .unwrap_or_default();
+        if rewards.is_empty() {
+            rewards = vec![
+                RewardEntry::Copper(25_000),
+                RewardEntry::Item { tid: 17002, qty: 2 },
+            ];
+        } else {
+            rewards.push(RewardEntry::Copper(25_000));
+        }
         let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
         copy_engine.record_battle(sim);
         *self.left_attack_num.entry(player.uid).or_insert(3) = cur_atk - 1;
@@ -4561,7 +4719,18 @@ impl WorldBossAndRebelEngine {
 
         let brid = copy_engine.alloc_brid();
         let t1 = extract_player_combat_units(player);
-        let t2 = vec![CombatUnit::monster(95_000_001, 500_101, 0, player.level.max(1))];
+        let rebel_row_id = ((rebel_id as u32).saturating_sub(1) % 48) + 1;
+        let t2 = match gserver_data::authentic_mode("rebel", rebel_row_id) {
+            Some(row) if !row.monsters.is_empty() => {
+                build_authentic_mode_team2(&row.monsters, 95_000_001, player.level.max(1), 500_101)
+            }
+            _ => vec![CombatUnit::monster(
+                95_000_001,
+                500_101,
+                0,
+                player.level.max(1),
+            )],
+        };
         let u1 = build_user_battle_dto_with_utid(
             player.uid,
             &player.uname,
@@ -5012,10 +5181,18 @@ impl DiscoverEngine {
             st.cur_hp = next_hp;
             st.max_hp = next_hp;
 
-            let kill_rewards = [
-                RewardEntry::Copper(1_500 + i64::from(city_id) * 200),
-                RewardEntry::Item { tid: 181_001, qty: 1 },
-            ];
+            let mut kill_rewards = vec![RewardEntry::Copper(1_500 + i64::from(city_id) * 200)];
+            if let Some(city) = gserver_data::authentic_discover_city(city_id) {
+                let scan_rewards = authentic_triples_to_rewards(&city.reward_scan);
+                if !scan_rewards.is_empty() {
+                    let pick = scan_rewards[(st.kill_num as usize) % scan_rewards.len()];
+                    kill_rewards.push(pick);
+                } else {
+                    kill_rewards.push(RewardEntry::Item { tid: 181_001, qty: 1 });
+                }
+            } else {
+                kill_rewards.push(RewardEntry::Item { tid: 181_001, qty: 1 });
+            }
             rewards.extend_from_slice(&kill_rewards);
             resp_map.insert(
                 "new".to_owned(),
@@ -5109,10 +5286,18 @@ impl DiscoverEngine {
             st.cur_hp = next_hp;
             st.max_hp = next_hp;
 
-            let kill_rewards = [
-                RewardEntry::Copper(1_500 + i64::from(city_id) * 200),
-                RewardEntry::Item { tid: 181_001, qty: 1 },
-            ];
+            let mut kill_rewards = vec![RewardEntry::Copper(1_500 + i64::from(city_id) * 200)];
+            if let Some(city) = gserver_data::authentic_discover_city(city_id) {
+                let scan_rewards = authentic_triples_to_rewards(&city.reward_scan);
+                if !scan_rewards.is_empty() {
+                    let pick = scan_rewards[(st.kill_num as usize) % scan_rewards.len()];
+                    kill_rewards.push(pick);
+                } else {
+                    kill_rewards.push(RewardEntry::Item { tid: 181_001, qty: 1 });
+                }
+            } else {
+                kill_rewards.push(RewardEntry::Item { tid: 181_001, qty: 1 });
+            }
             rewards.extend_from_slice(&kill_rewards);
             resp_map.insert(
                 "new".to_owned(),
@@ -5151,7 +5336,18 @@ impl DiscoverEngine {
         }
         let brid = copy_engine.alloc_brid();
         let t1 = extract_player_combat_units(player);
-        let t2 = vec![CombatUnit::monster(96_000_001, 1_010_111, 0, player.level.max(1))];
+        let city = gserver_data::authentic_discover_city(city_id);
+        let t2 = match city {
+            Some(c) if !c.boss_monsters.is_empty() => {
+                build_authentic_mode_team2(&c.boss_monsters, 96_000_001, player.level.max(1), 1_010_111)
+            }
+            _ => vec![CombatUnit::monster(
+                96_000_001,
+                1_010_111,
+                0,
+                player.level.max(1),
+            )],
+        };
         let u1 = build_user_battle_dto_with_utid(
             player.uid,
             &player.uname,
@@ -5161,7 +5357,12 @@ impl DiscoverEngine {
             player.fight_force(),
             player.dress_id,
         );
-        let u2 = build_user_battle_dto(0, &format!("Thủ Lĩnh_{city_id}"), player.level.max(1), 0, 5_000, 0);
+        let fallback_boss_name = format!("Thủ Lĩnh_{city_id}");
+        let boss_name = city
+            .map(|c| c.boss_name.as_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or(&fallback_boss_name);
+        let u2 = build_user_battle_dto(0, boss_name, player.level.max(1), 0, 5_000, 0);
         let sim = simulate_battle(brid, false, &t1, &t2, u1, u2, &[]);
         let mut dto = sim.server_attack_dto.clone();
         let dmg = (player.fight_force() / 10).max(1_000);
@@ -5183,10 +5384,17 @@ impl DiscoverEngine {
         if city_id == 0 {
             return Err("invalid_city");
         }
-        let boss_rewards = [
-            RewardEntry::Copper(20_000 + i64::from(city_id) * 2_000),
-            RewardEntry::Item { tid: 181_002, qty: 1 },
-        ];
+        let mut boss_rewards = vec![RewardEntry::Copper(20_000 + i64::from(city_id) * 2_000)];
+        if let Some(city) = gserver_data::authentic_discover_city(city_id) {
+            let db_rewards = authentic_triples_to_rewards(&city.pass_reward);
+            if !db_rewards.is_empty() {
+                boss_rewards.extend(db_rewards);
+            } else {
+                boss_rewards.push(RewardEntry::Item { tid: 181_002, qty: 1 });
+            }
+        } else {
+            boss_rewards.push(RewardEntry::Item { tid: 181_002, qty: 1 });
+        }
         let pushes = grant_rewards_to_player(player, &boss_rewards, now_ts)?;
         self.passed_cities.entry(player.uid).or_default().insert(city_id);
         let fresh = Self::default_city_state(city_id);
@@ -5233,10 +5441,15 @@ impl DiscoverEngine {
         {
             return Err("already_claimed");
         }
-        let rewards = [
-            RewardEntry::Gold(150 + i64::from(city_id.min(40)) * 50),
-            RewardEntry::Item { tid: 181_002, qty: 2 },
-        ];
+        let mut rewards = gserver_data::authentic_discover_city(city_id)
+            .map(|c| authentic_triples_to_rewards(&c.first_reward))
+            .unwrap_or_default();
+        if rewards.is_empty() {
+            rewards = vec![
+                RewardEntry::Gold(150 + i64::from(city_id.min(40)) * 50),
+                RewardEntry::Item { tid: 181_002, qty: 2 },
+            ];
+        }
         let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
         self.claimed_first_rewards
             .entry(player.uid)
@@ -5365,7 +5578,13 @@ impl DevilCopyEngine {
         }
         let brid = copy_engine.alloc_brid();
         let t1 = extract_player_combat_units(player);
-        let t2 = vec![CombatUnit::monster(97_000_001, 600_101, 0, stage_id * 10)];
+        let devil_row = gserver_data::authentic_mode("devil", stage_id);
+        let t2 = match devil_row {
+            Some(row) if !row.monsters.is_empty() => {
+                build_authentic_mode_team2(&row.monsters, 97_000_001, stage_id * 10, 600_101)
+            }
+            _ => vec![CombatUnit::monster(97_000_001, 600_101, 0, stage_id * 10)],
+        };
         let u1 = build_user_battle_dto_with_utid(
             player.uid,
             &player.uname,
@@ -5375,7 +5594,11 @@ impl DevilCopyEngine {
             player.fight_force(),
             player.dress_id,
         );
-        let u2 = build_user_battle_dto(0, "Ma Hóa Cường Đạo", stage_id * 10, 0, 50_000, 0);
+        let boss_name = devil_row
+            .map(|r| r.extra.as_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Ma Hóa Cường Đạo");
+        let u2 = build_user_battle_dto(0, boss_name, stage_id * 10, 0, 50_000, 0);
         let sim = simulate_battle(brid, false, &t1, &t2, u1, u2, &[]);
         let dto = sim.server_attack_dto.clone();
         copy_engine.record_battle(sim);
@@ -5548,7 +5771,13 @@ impl SoaringCopyEngine {
         }
         let brid = copy_engine.alloc_brid();
         let t1 = extract_player_combat_units(player);
-        let t2 = vec![CombatUnit::monster(98_000_001, 600_102, 0, stage_id * 10)];
+        let soaring_row = gserver_data::authentic_mode("soaring", stage_id);
+        let t2 = match soaring_row {
+            Some(row) if !row.monsters.is_empty() => {
+                build_authentic_mode_team2(&row.monsters, 98_000_001, stage_id * 10, 600_102)
+            }
+            _ => vec![CombatUnit::monster(98_000_001, 600_102, 0, stage_id * 10)],
+        };
         let u1 = build_user_battle_dto_with_utid(
             player.uid,
             &player.uname,
@@ -5558,7 +5787,11 @@ impl SoaringCopyEngine {
             player.fight_force(),
             player.dress_id,
         );
-        let u2 = build_user_battle_dto(0, "Lạc Tiên Nữ", stage_id * 10, 0, 60_000, 0);
+        let boss_name = soaring_row
+            .map(|r| r.extra.as_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Lạc Tiên Nữ");
+        let u2 = build_user_battle_dto(0, boss_name, stage_id * 10, 0, 60_000, 0);
         let sim = simulate_battle(brid, false, &t1, &t2, u1, u2, &[]);
         let dto = sim.server_attack_dto.clone();
         copy_engine.record_battle(sim);
@@ -6203,13 +6436,18 @@ impl ArenaEngine {
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let my_pos = self.ensure_registered(player);
-        let coin_amt = (300u64).saturating_sub(u64::from(my_pos) * 5).max(50);
-        let gold_amt = if my_pos <= 10 { 100i64 } else { 30i64 };
-        let rewards = [
-            RewardEntry::ArenaCoin(coin_amt),
-            RewardEntry::Gold(gold_amt),
-            RewardEntry::Copper(50_000),
-        ];
+        let mut rewards = gserver_data::authentic_arena_rank_reward(my_pos)
+            .map(|r| authentic_triples_to_rewards(&r.rewards))
+            .unwrap_or_default();
+        if rewards.is_empty() {
+            let coin_amt = (300u64).saturating_sub(u64::from(my_pos) * 5).max(50);
+            let gold_amt = if my_pos <= 10 { 100i64 } else { 30i64 };
+            rewards = vec![
+                RewardEntry::ArenaCoin(coin_amt),
+                RewardEntry::Gold(gold_amt),
+                RewardEntry::Copper(50_000),
+            ];
+        }
         let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
         self.last_reward_time.insert(player.uid, now_ts);
         let reward_triplets = DtoValue::Array(
@@ -9214,11 +9452,13 @@ impl DailyTaskEngine {
             }
             prog.score.max(20)
         };
-        let pushes = grant_rewards_to_player(
-            player,
-            &[RewardEntry::Gold(20), RewardEntry::Copper(20_000)],
-            now_ts,
-        )?;
+        let mut task_rewards = gserver_data::authentic_mode("daily_task", task_id)
+            .map(|r| authentic_triples_to_rewards(&r.rewards))
+            .unwrap_or_default();
+        if task_rewards.is_empty() {
+            task_rewards = vec![RewardEntry::Gold(20), RewardEntry::Copper(20_000)];
+        }
+        let pushes = grant_rewards_to_player(player, &task_rewards, now_ts)?;
         if let Some(prog) = self
             .tasks
             .get_mut(&player.uid)
@@ -9532,11 +9772,17 @@ impl AchievementEngine {
         {
             return Err("achievement_already_claimed");
         }
-        let pushes = grant_rewards_to_player(
-            player,
-            &[RewardEntry::Gold(100), RewardEntry::Copper(50_000)],
-            now_ts,
-        )?;
+        let mut ach_rewards = gserver_data::authentic_mode("achievement", achieve_id)
+            .map(|r| authentic_triples_to_rewards(&r.rewards))
+            .unwrap_or_default();
+        if ach_rewards.is_empty() {
+            ach_rewards = vec![RewardEntry::Gold(100), RewardEntry::Copper(50_000)];
+        }
+        let ach_score = gserver_data::authentic_mode("achievement", achieve_id)
+            .and_then(|r| r.extra.parse::<u32>().ok())
+            .filter(|&v| v > 0)
+            .unwrap_or(10);
+        let pushes = grant_rewards_to_player(player, &ach_rewards, now_ts)?;
         let entry = self
             .progress
             .entry(player.uid)
@@ -9544,7 +9790,7 @@ impl AchievementEngine {
             .entry(achieve_id)
             .or_insert((1, 0));
         entry.1 = 1;
-        *self.points.entry(player.uid).or_insert(0) += 10;
+        *self.points.entry(player.uid).or_insert(0) += ach_score;
         Ok((DtoValue::from("ok"), pushes))
     }
 
@@ -9564,11 +9810,16 @@ impl AchievementEngine {
         {
             return Err("box_already_claimed");
         }
-        let pushes = grant_rewards_to_player(
-            player,
-            &[RewardEntry::Gold(150), RewardEntry::Item { tid: 16012, qty: 2 }],
-            now_ts,
-        )?;
+        let mut box_rewards = gserver_data::authentic_mode("achievement_point", box_id)
+            .map(|r| authentic_triples_to_rewards(&r.rewards))
+            .unwrap_or_default();
+        if box_rewards.is_empty() {
+            box_rewards = vec![
+                RewardEntry::Gold(150),
+                RewardEntry::Item { tid: 16012, qty: 2 },
+            ];
+        }
+        let pushes = grant_rewards_to_player(player, &box_rewards, now_ts)?;
         self.claimed_boxes
             .entry(player.uid)
             .or_default()
@@ -11127,7 +11378,8 @@ mod unit_tests {
         );
         assert_eq!(p.execution, 0);
         // Pending battle was preserved (not consumed by rejected pass); restoring exec lets pass finish.
-        p.execution = 6;
+        let stage_exec = CopyCampaignEngine::exec_cost_for_stage(1001, 100101, false);
+        p.execution = stage_exec;
         assert!(copy.pass_stage(&mut p, 1001, 100101, TS + 1).is_ok());
         assert_eq!(p.execution, 0);
 
@@ -11603,10 +11855,10 @@ mod unit_tests {
             .get(&p.uid)
             .is_none_or(|s| s.is_empty()));
 
-        // 10. AchievementEngine::receive_achievement_point_prize
+        // 10. AchievementEngine::receive_achievement_point_prize (use item-granting fallback box 999)
         let mut ach = AchievementEngine::default();
         assert_eq!(
-            ach.receive_achievement_point_prize(&mut p, 1, TS).unwrap_err(),
+            ach.receive_achievement_point_prize(&mut p, 999, TS).unwrap_err(),
             "bag_full"
         );
         assert!(ach.claimed_boxes.get(&p.uid).is_none_or(|s| s.is_empty()));
