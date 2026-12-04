@@ -217,10 +217,13 @@ local function _mapAxmolScrollEvent(ev)local n=tonumber(ev)or 0 if n==9 or n==10
 return n end local _svMoveState=setmetatable({},{__mode="k"})local function _svStateOf(sv)local s=_svMoveState[sv]
 if not s then s={moveEnabled=true,savedDir=nil};_svMoveState[sv]=s end return s end
 local _rawScrollViewSetDir=axui.ScrollView and axui.ScrollView.setDirection
+local function _setDirKeepPos(self,dir)local ic=self.getInnerContainer and self:getInnerContainer()
+local px=ic and ic.getPositionX and ic:getPositionX()local py=ic and ic.getPositionY and ic:getPositionY()
+_rawScrollViewSetDir(self,dir)if ic and px~=nil and py~=nil and ic.setPosition then ic:setPosition(px,py)end end
 local function _withSavedScrollDir(self,fn,...)
 local s=_svMoveState[self]if s and not s.moveEnabled and not s._inSavedDir and s.savedDir~=nil and s.savedDir~=0 and _rawScrollViewSetDir then
-s._inSavedDir=true _rawScrollViewSetDir(self,s.savedDir)local ok,r1,r2=pcall(fn,self,...)s._inSavedDir=false
-if not s.moveEnabled and not s._autoScrolling then _rawScrollViewSetDir(self,0)end if not ok then error(r1,2)end
+s._inSavedDir=true _setDirKeepPos(self,s.savedDir)local ok,r1,r2=pcall(fn,self,...)s._inSavedDir=false
+if not s.moveEnabled and not s._autoScrolling then _setDirKeepPos(self,0)end if not ok then error(r1,2)end
 return r1,r2 end return fn(self,...)end
 local function _wrapAnimatedScroll(origFn,jumpName,timeArgIdx,defaultDur)
 return function(self,...)
@@ -233,13 +236,13 @@ if timeArgIdx==2 then return _withSavedScrollDir(self,jumpFn,args[1])
 elseif timeArgIdx==4 then return _withSavedScrollDir(self,jumpFn,args[1],args[2],args[3])
 else return _withSavedScrollDir(self,jumpFn)end end return _withSavedScrollDir(self,origFn,...)end
 s._autoScrolling=true s._autoScrollTok=(s._autoScrollTok or 0)+1 local tok=s._autoScrollTok
-_rawScrollViewSetDir(self,s.savedDir)local ok,r1,r2=pcall(origFn,self,...)
-if not ok then s._autoScrolling=false if not s.moveEnabled then _rawScrollViewSetDir(self,0)end error(r1,2)end
+_setDirKeepPos(self,s.savedDir)local ok,r1,r2=pcall(origFn,self,...)
+if not ok then s._autoScrolling=false if not s.moveEnabled then _setDirKeepPos(self,0)end error(r1,2)end
 if self.stopActionByTag then pcall(self.stopActionByTag,self,0x53564452)end
 local okAct,act=pcall(function()return seqFn(seqCls,ax.DelayTime:create(dur+0.05),ax.CallFunc:create(function()
-if s._autoScrollTok==tok then s._autoScrolling=false if not s.moveEnabled then _rawScrollViewSetDir(self,0)end end end))end)
+if s._autoScrollTok==tok then s._autoScrolling=false if not s.moveEnabled then _setDirKeepPos(self,0)end end end))end)
 if okAct and act then if act.setTag then act:setTag(0x53564452)end self:runAction(act)
-else s._autoScrolling=false if not s.moveEnabled then _rawScrollViewSetDir(self,0)end end return r1,r2 end
+else s._autoScrolling=false if not s.moveEnabled then _setDirKeepPos(self,0)end end return r1,r2 end
 return origFn(self,...)end end
 local _svSyncDirMethods={"jumpToPercentHorizontal","jumpToPercentVertical","jumpToPercentBothDirection","jumpToLeft","jumpToRight","jumpToTop","jumpToBottom","jumpToTopLeft","jumpToTopRight","jumpToBottomLeft","jumpToBottomRight","jumpToDestination","getScrolledPercentHorizontal","getScrolledPercentVertical","getScrolledPercentBothDirection","setInnerContainerSize","setInnerContainerPosition"}
 local _svAnimDirMethods={{"scrollToPercentHorizontal","jumpToPercentHorizontal",2,0},{"scrollToPercentVertical","jumpToPercentVertical",2,0},{"scrollToPercentBothDirection","jumpToPercentBothDirection",2,0},{"scrollToLeft","jumpToLeft",1,0},{"scrollToRight","jumpToRight",1,0},{"scrollToTop","jumpToTop",1,0},{"scrollToBottom","jumpToBottom",1,0},{"scrollToTopLeft","jumpToTopLeft",1,0},{"scrollToTopRight","jumpToTopRight",1,0},{"scrollToBottomLeft","jumpToBottomLeft",1,0},{"scrollToBottomRight","jumpToBottomRight",1,0}}
@@ -252,8 +255,8 @@ if not s.moveEnabled and s.savedDir~=nil then return s.savedDir end return origG
 _setClsMethod(axui.ScrollView,"setTouchMovedEnabled",function(self,b)local s=_svStateOf(self)local en=(b~=false)
 local wasAuto=s._autoScrolling s._autoScrolling=false s._autoScrollTok=(s._autoScrollTok or 0)+1
 if s.moveEnabled==en and not wasAuto then return end s.moveEnabled=en if origSetDir and origGetDir then if not en then
-local cur=origGetDir(self)if cur~=0 then s.savedDir=cur end origSetDir(self,0)else if s.savedDir~=nil and s.savedDir~=0 then
-origSetDir(self,s.savedDir)end end elseif self.setTouchEnabled then self:setTouchEnabled(en)end end)
+local cur=origGetDir(self)if cur~=0 then s.savedDir=cur end _setDirKeepPos(self,0)else if s.savedDir~=nil and s.savedDir~=0 then
+_setDirKeepPos(self,s.savedDir)end end elseif self.setTouchEnabled then self:setTouchEnabled(en)end end)
 _setClsMethod(axui.ScrollView,"isTouchMovedEnabled",function(self)return _svStateOf(self).moveEnabled end)
 for _,mName in ipairs(_svSyncDirMethods)do local origM=axui.ScrollView[mName]if origM then
 _setClsMethod(axui.ScrollView,mName,function(self,...)return _withSavedScrollDir(self,origM,...)end)end end
