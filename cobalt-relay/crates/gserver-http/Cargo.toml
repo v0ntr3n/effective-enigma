@@ -6,3 +6,6 @@ description = "Zero-dependency pure-Rust HTTP Platform / MAPI & Platform Auth SD
 license = "MIT"
 
 [dependencies]
+md-5 = { workspace = true }
+sha2 = { workspace = true }
+hmac = { workspace = true }

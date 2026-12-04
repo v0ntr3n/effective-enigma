@@ -514,6 +514,72 @@ impl EventScheduleDb {
         let _ = self.save(now_ts);
     }
 
+    /// Applies previously serialized schedule JSON (e.g., loaded from Turso `kv_state`).
+    pub fn apply_persisted_json(&mut self, txt: &str) {
+        self.parse_persisted_state(txt);
+    }
+
+    /// Serializes the current event schedule & official catalog index to JSON.
+    pub fn to_persisted_json(&self, now_ts: u64) -> String {
+        let active = self.resolve_active_rotating(now_ts);
+        let mut out = String::with_capacity(8192);
+        out.push_str("{\n");
+        out.push_str("  \"source\": \"vng_official_vnsg2\",\n");
+        out.push_str(&format!("  \"updated_at\": {},\n", now_ts));
+        out.push_str(&format!("  \"rotation_seed\": {},\n", self.rotation_seed));
+        out.push_str(&format!("  \"day_offset\": {},\n", self.day_offset));
+        out.push_str(&format!("  \"auto_rotate\": {},\n", self.auto_rotate));
+        out.push_str(&format!("  \"conf_version\": {},\n", self.conf_version));
+        out.push_str(&format!("  \"catalog_count\": {},\n", self.catalog.len()));
+
+        let fmt_set = |s: &BTreeSet<String>| -> String {
+            let items: Vec<String> = s.iter().map(|k| format!("\"{}\"", json_escape(k))).collect();
+            format!("[{}]", items.join(", "))
+        };
+        out.push_str(&format!(
+            "  \"pinned_open\": {},\n",
+            fmt_set(&self.pinned_open)
+        ));
+        out.push_str(&format!(
+            "  \"pinned_closed\": {},\n",
+            fmt_set(&self.pinned_closed)
+        ));
+
+        out.push_str("  \"active_rotating\": [\n");
+        for (idx, slot) in active.iter().enumerate() {
+            let comma = if idx + 1 < active.len() { "," } else { "" };
+            out.push_str(&format!(
+                "    {{\"key\": \"{}\", \"bucket\": \"{}\", \"duration_days\": {}, \"start_time\": {}, \"end_time\": {}}}{}\n",
+                json_escape(&slot.key),
+                json_escape(&slot.bucket),
+                slot.duration_days,
+                slot.start_time,
+                slot.end_time,
+                comma
+            ));
+        }
+        out.push_str("  ],\n");
+
+        out.push_str("  \"catalog\": [\n");
+        let total = self.catalog.len();
+        for (idx, rec) in self.catalog.values().enumerate() {
+            let comma = if idx + 1 < total { "," } else { "" };
+            let rows = rec.csv_data.lines().count().saturating_sub(3);
+            out.push_str(&format!(
+                "    {{\"key\": \"{}\", \"bucket\": \"{}\", \"duration_days\": {}, \"version\": {}, \"rows\": {}}}{}\n",
+                json_escape(&rec.key),
+                json_escape(&rec.bucket),
+                rec.duration_days,
+                rec.version,
+                rows,
+                comma
+            ));
+        }
+        out.push_str("  ]\n");
+        out.push_str("}\n");
+        out
+    }
+
     fn parse_persisted_state(&mut self, txt: &str) {
         let extract_u64 = |key: &str| -> Option<u64> {
             let needle = format!("\"{key}\"");
@@ -608,62 +674,7 @@ impl EventScheduleDb {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let active = self.resolve_active_rotating(now_ts);
-        let mut out = String::with_capacity(8192);
-        out.push_str("{\n");
-        out.push_str("  \"source\": \"vng_official_vnsg2\",\n");
-        out.push_str(&format!("  \"updated_at\": {},\n", now_ts));
-        out.push_str(&format!("  \"rotation_seed\": {},\n", self.rotation_seed));
-        out.push_str(&format!("  \"day_offset\": {},\n", self.day_offset));
-        out.push_str(&format!("  \"auto_rotate\": {},\n", self.auto_rotate));
-        out.push_str(&format!("  \"conf_version\": {},\n", self.conf_version));
-        out.push_str(&format!("  \"catalog_count\": {},\n", self.catalog.len()));
-
-        let fmt_set = |s: &BTreeSet<String>| -> String {
-            let items: Vec<String> = s.iter().map(|k| format!("\"{}\"", json_escape(k))).collect();
-            format!("[{}]", items.join(", "))
-        };
-        out.push_str(&format!(
-            "  \"pinned_open\": {},\n",
-            fmt_set(&self.pinned_open)
-        ));
-        out.push_str(&format!(
-            "  \"pinned_closed\": {},\n",
-            fmt_set(&self.pinned_closed)
-        ));
-
-        out.push_str("  \"active_rotating\": [\n");
-        for (idx, slot) in active.iter().enumerate() {
-            let comma = if idx + 1 < active.len() { "," } else { "" };
-            out.push_str(&format!(
-                "    {{\"key\": \"{}\", \"bucket\": \"{}\", \"duration_days\": {}, \"start_time\": {}, \"end_time\": {}}}{}\n",
-                json_escape(&slot.key),
-                json_escape(&slot.bucket),
-                slot.duration_days,
-                slot.start_time,
-                slot.end_time,
-                comma
-            ));
-        }
-        out.push_str("  ],\n");
-
-        out.push_str("  \"catalog\": [\n");
-        let total = self.catalog.len();
-        for (idx, rec) in self.catalog.values().enumerate() {
-            let comma = if idx + 1 < total { "," } else { "" };
-            let rows = rec.csv_data.lines().count().saturating_sub(3);
-            out.push_str(&format!(
-                "    {{\"key\": \"{}\", \"bucket\": \"{}\", \"duration_days\": {}, \"version\": {}, \"rows\": {}}}{}\n",
-                json_escape(&rec.key),
-                json_escape(&rec.bucket),
-                rec.duration_days,
-                rec.version,
-                rows,
-                comma
-            ));
-        }
-        out.push_str("  ]\n");
-        out.push_str("}\n");
+        let out = self.to_persisted_json(now_ts);
 
         let tmp = path.with_extension("json.tmp");
         std::fs::write(&tmp, out.as_bytes())?;

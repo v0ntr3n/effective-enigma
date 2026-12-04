@@ -9,6 +9,15 @@ use std::time::Duration;
 
 use gserver::{DaemonConfig, RunningServer};
 
+fn init_tracing() {
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_target(false)
+        .try_init();
+}
+
 fn print_help() {
     println!(
         "gserver — Pure-Rust Private Server for GServer (vnsg2)\n\n\
@@ -34,6 +43,7 @@ fn print_help() {
 }
 
 fn main() {
+    init_tracing();
     let args: Vec<String> = env::args().skip(1).collect();
     let cfg = match DaemonConfig::from_cli_args(&args) {
         Ok(Some(c)) => c,
@@ -71,6 +81,10 @@ fn main() {
     println!("  TCP AMF3 Game Server : {} (24B LCPacket RX / 8B S2C TX)", server.tcp_addr);
     println!("  Advertised Host      : {}", cfg.public_host);
     println!("  Persistent Data Dir  : {}", cfg.data_dir.display());
+    println!(
+        "  Database Engine      : Turso local SQLite ({})",
+        cfg.data_dir.join("gserver.db").display()
+    );
     println!(
         "  Strict Gates         : session={} sign={} auth_sig={} token={} ticket={} rpc={}",
         cfg.strict_session,

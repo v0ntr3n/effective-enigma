@@ -9,6 +9,8 @@ pub type Result<T> = std::result::Result<T, PlayerError>;
 pub enum PlayerError {
     /// I/O failure during snapshot or WAL access.
     Io(io::Error),
+    /// Embedded Turso SQLite database error.
+    Database(String),
     /// Malformed or unexpected JSON syntax/schema.
     Json(String),
     /// Corrupt WAL entry that could not be replayed.
@@ -74,6 +76,7 @@ impl fmt::Display for PlayerError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             PlayerError::Io(err) => write!(f, "I/O error: {err}"),
+            PlayerError::Database(msg) => write!(f, "Turso database error: {msg}"),
             PlayerError::Json(msg) => write!(f, "JSON error: {msg}"),
             PlayerError::WalCorrupted { line, reason } => {
                 write!(f, "WAL corrupted at line {line}: {reason}")

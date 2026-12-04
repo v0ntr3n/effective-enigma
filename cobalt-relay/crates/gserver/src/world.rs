@@ -195,6 +195,14 @@ impl ServerWorld {
         gameplay
             .events_db
             .load_or_init(&config.data_dir.join("events_db.json"), boot_ts);
+        // Load persisted event schedule from Turso `kv_state` if present; otherwise migrate
+        // the initialized/loaded `events_db.json` schedule into Turso `gserver.db`.
+        if let Ok(Some(saved_events_json)) = store.get_kv_json("events_schedule") {
+            gameplay.events_db.apply_persisted_json(&saved_events_json);
+        } else {
+            let rendered = gameplay.events_db.to_persisted_json(boot_ts);
+            let _ = store.set_kv_json("events_schedule", &rendered, boot_ts);
+        }
         let snap_arena = bxh_snapshot.extract_arena_players();
         if !snap_arena.is_empty() {
             gameplay.arena.seed_competitors_with_htid(
@@ -2902,7 +2910,12 @@ impl ServerWorld {
             _ => {
                 // Route all Town, Chat/GM, Mail, Reward, Raffle, Shop, Copy/Battle, Arena, Sign & Online RPCs!
                 let gp_req = to_gameplay_request(req);
+                let prev_events_ver = guard.gameplay.events_db.conf_version;
                 let outcome = guard.gameplay.dispatch(uid, &gp_req, now_ts);
+                if guard.gameplay.events_db.conf_version != prev_events_ver {
+                    let rendered = guard.gameplay.events_db.to_persisted_json(now_ts);
+                    let _ = guard.store.set_kv_json("events_schedule", &rendered, now_ts);
+                }
 
                 if outcome.response.err == "unsupported_method" {
                     if self.config.strict_rpc {

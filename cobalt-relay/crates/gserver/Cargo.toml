@@ -16,3 +16,6 @@ gserver-rpc-catalog = { path = "../gserver-rpc-catalog" }
 gserver-data = { path = "../gserver-data" }
 gserver-player = { path = "../gserver-player" }
 gserver-gameplay = { path = "../gserver-gameplay" }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+parking_lot = { workspace = true }

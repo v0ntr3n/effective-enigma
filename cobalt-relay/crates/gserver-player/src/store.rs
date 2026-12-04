@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::error::{PlayerError, Result};
 use crate::json::{JsonObjReader, JsonValue};
 use crate::models::{Account, PlayerProfile, StarterPackConfig};
+use crate::turso_db::{PlayerRankRow, TursoDb};
 use crate::wal::{WalOp, WriteAheadLog};
 
 static TMP_FILE_SEQ: AtomicU64 = AtomicU64::new(1);
@@ -54,27 +55,32 @@ pub fn atomic_write_bytes(target: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// Summary of startup integrity checks and crash recovery executed by `PlayerStore::open`.
+/// Summary of startup integrity checks, Turso migration, and crash recovery executed by `PlayerStore::open`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RecoveryReport {
     pub loaded_accounts: usize,
     pub loaded_players: usize,
+    pub turso_loaded_accounts: usize,
+    pub turso_loaded_players: usize,
+    pub migrated_to_turso: bool,
     pub replayed_wal_accounts: usize,
     pub replayed_wal_players: usize,
     pub cleaned_orphan_tmp_files: usize,
     pub truncated_corrupt_wal_bytes: u64,
 }
 
-/// Crash-safe file + WAL persistence engine managing:
-/// - `<root>/accounts.json`
-/// - `<root>/players/<uid>.json`
-/// - `<root>/wal/operations.wal`
+/// Embedded Turso SQLite + crash-safe WAL/snapshot persistence engine managing:
+/// - `<root>/gserver.db` (authoritative local Turso SQLite database)
+/// - `<root>/accounts.json` (JSON export mirror / legacy migration source)
+/// - `<root>/players/<uid>.json` (JSON export mirror / legacy migration source)
+/// - `<root>/wal/operations.wal` (auto-compacted CRC32 WAL)
 pub struct PlayerStore {
     data_dir: PathBuf,
     players_dir: PathBuf,
     accounts_path: PathBuf,
     cross_guild_path: PathBuf,
     starter_config: StarterPackConfig,
+    turso: TursoDb,
     accounts: BTreeMap<String, Account>,
     players: BTreeMap<u64, PlayerProfile>,
     cross_guild_state: Option<JsonValue>,
@@ -86,10 +92,12 @@ pub struct PlayerStore {
 
 impl PlayerStore {
     /// Automatic WAL compaction thresholds (keeps `operations.wal` compact at <= ~4 MiB while
-    /// preserving full crash safety since atomic snapshots are always flushed before compaction).
+    /// preserving full crash safety since Turso ACID commits & snapshots are always flushed first).
     const AUTO_COMPACT_WAL_BYTES: u64 = 4 * 1024 * 1024;
     const AUTO_COMPACT_WAL_OPS: u64 = 64;
-    /// Open or initialize `<data_dir>`, sweeping orphaned `.tmp` files and replaying any un-snapshotted WAL entries.
+
+    /// Open or initialize `<data_dir>` backed by local Turso (`gserver.db`), automatically
+    /// migrating any legacy JSON/WAL files into `gserver.db` on first boot.
     pub fn open(data_dir: impl AsRef<Path>, starter_config: StarterPackConfig) -> Result<Self> {
         let data_dir = data_dir.as_ref().to_path_buf();
         let players_dir = data_dir.join("players");
@@ -102,15 +110,45 @@ impl PlayerStore {
         report.cleaned_orphan_tmp_files += sweep_orphan_tmp_files(&players_dir)?;
         report.cleaned_orphan_tmp_files += sweep_orphan_tmp_files(&wal_dir)?;
 
-        let accounts_path = data_dir.join("accounts.json");
-        let mut accounts = BTreeMap::new();
-        let mut next_uid = 50_001u64;
+        let turso = TursoDb::open(data_dir.join("gserver.db"))?;
+        let mut accounts = turso.load_all_accounts()?;
+        let mut players = turso.load_all_players()?;
+        let mut cross_guild_state = match turso.get_kv("cross_guilds")? {
+            Some(txt) => Some(JsonValue::parse(&txt)?),
+            None => None,
+        };
+        let mut next_uid = turso.get_next_uid()?.unwrap_or(50_001);
+        for acc in accounts.values() {
+            for &uid in acc.characters.values() {
+                if uid >= next_uid {
+                    next_uid = uid + 1;
+                }
+            }
+        }
+        for &uid in players.keys() {
+            if uid >= next_uid {
+                next_uid = uid + 1;
+            }
+        }
 
+        let turso_was_empty = accounts.is_empty() && players.is_empty() && cross_guild_state.is_none();
+        report.turso_loaded_accounts = accounts.len();
+        report.turso_loaded_players = players.len();
+
+        let wal_path = wal_dir.join("operations.wal");
+        let wal_existed = wal_path.exists();
+
+        let mut needs_turso_sync = false;
+        let accounts_path = data_dir.join("accounts.json");
         if accounts_path.exists() {
             let txt = fs::read_to_string(&accounts_path)?;
             let val = JsonValue::parse(&txt)?;
             let r = JsonObjReader::new(&val, "accounts.json")?;
-            next_uid = r.opt_u64("next_uid", 50_001)?;
+            let json_next_uid = r.opt_u64("next_uid", 50_001)?;
+            if json_next_uid > next_uid {
+                next_uid = json_next_uid;
+                needs_turso_sync = true;
+            }
             if let Some(acc_obj) = r.opt_obj("accounts")? {
                 for (pid, a_val) in acc_obj {
                     let mut acc = Account::from_json(a_val)?;
@@ -120,13 +158,19 @@ impl PlayerStore {
                             next_uid = uid + 1;
                         }
                     }
-                    accounts.insert(pid.clone(), acc);
+                    let should_merge = match accounts.get(pid.as_str()) {
+                        None => true,
+                        // Honor direct admin edits to `accounts.json` when WAL was deliberately cleared
+                        Some(existing) => !wal_existed && existing != &acc,
+                    };
+                    if should_merge {
+                        accounts.insert(pid.clone(), acc);
+                        needs_turso_sync = true;
+                    }
                 }
             }
         }
-        report.loaded_accounts = accounts.len();
 
-        let mut players = BTreeMap::new();
         for entry in fs::read_dir(&players_dir)? {
             let entry = entry?;
             let path = entry.path();
@@ -145,19 +189,27 @@ impl PlayerStore {
             if player.uid >= next_uid {
                 next_uid = player.uid + 1;
             }
-            players.insert(player.uid, player);
+            let should_merge = match players.get(&player.uid) {
+                None => true,
+                Some(existing) => player.revision > existing.revision,
+            };
+            if should_merge {
+                players.insert(player.uid, player);
+                needs_turso_sync = true;
+            }
         }
-        report.loaded_players = players.len();
 
         let cross_guild_path = data_dir.join("cross_guilds.json");
-        let mut cross_guild_state = if cross_guild_path.exists() {
+        if cross_guild_state.is_none() && cross_guild_path.exists() {
             let txt = fs::read_to_string(&cross_guild_path)?;
-            Some(JsonValue::parse(&txt)?)
-        } else {
-            None
-        };
+            cross_guild_state = Some(JsonValue::parse(&txt)?);
+            needs_turso_sync = true;
+        }
 
-        let (wal, wal_scan) = WriteAheadLog::open_and_recover(wal_dir.join("operations.wal"))?;
+        report.loaded_accounts = accounts.len();
+        report.loaded_players = players.len();
+
+        let (wal, wal_scan) = WriteAheadLog::open_and_recover(wal_path)?;
         report.truncated_corrupt_wal_bytes = wal_scan.truncated_corrupt_tail_bytes;
 
         // Replay WAL records that were durably committed before a crash prevented snapshot rename
@@ -180,6 +232,7 @@ impl PlayerStore {
                     if needs_apply {
                         accounts.insert(acc.pid.clone(), acc);
                         dirty_accounts = true;
+                        needs_turso_sync = true;
                         report.replayed_wal_accounts += 1;
                     }
                 }
@@ -200,6 +253,7 @@ impl PlayerStore {
                         if !dirty_player_uids.contains(&uid) {
                             dirty_player_uids.push(uid);
                         }
+                        needs_turso_sync = true;
                         report.replayed_wal_players += 1;
                     }
                 }
@@ -207,6 +261,7 @@ impl PlayerStore {
                     if cross_guild_state.as_ref() != Some(&state) {
                         cross_guild_state = Some(state);
                         dirty_cross_guild = true;
+                        needs_turso_sync = true;
                     }
                 }
                 WalOp::Checkpoint { .. } => {}
@@ -216,8 +271,38 @@ impl PlayerStore {
         // Normalize any legacy treasures whose cumulative `reinforce_exp` fell below their
         // `reinforce_level` curve threshold so client EXP bars never render negative.
         for (&uid, player) in players.iter_mut() {
-            if player.normalize_treasure_reinforce_exp() && !dirty_player_uids.contains(&uid) {
-                dirty_player_uids.push(uid);
+            if player.normalize_treasure_reinforce_exp() {
+                if !dirty_player_uids.contains(&uid) {
+                    dirty_player_uids.push(uid);
+                }
+                needs_turso_sync = true;
+            }
+        }
+
+        if needs_turso_sync {
+            let sync_ts = if last_wal_ts > 0 {
+                last_wal_ts
+            } else {
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(1_796_000_000)
+            };
+            turso.bulk_migrate(
+                &accounts,
+                &players,
+                cross_guild_state.as_ref(),
+                next_uid,
+                sync_ts,
+            )?;
+            if turso_was_empty && (!accounts.is_empty() || !players.is_empty() || cross_guild_state.is_some()) {
+                report.migrated_to_turso = true;
+                tracing::info!(
+                    accounts = accounts.len(),
+                    players = players.len(),
+                    db = %turso.path().display(),
+                    "Auto-migrated legacy JSON/WAL state into local Turso database"
+                );
             }
         }
 
@@ -227,6 +312,7 @@ impl PlayerStore {
             accounts_path,
             cross_guild_path,
             starter_config,
+            turso,
             accounts,
             players,
             cross_guild_state,
@@ -244,7 +330,9 @@ impl PlayerStore {
                 store.write_player_snapshot(player)?;
             }
         }
-        if dirty_cross_guild {
+        if dirty_cross_guild
+            || (store.cross_guild_state.is_some() && !store.cross_guild_path.exists())
+        {
             store.write_cross_guild_snapshot()?;
         }
 
@@ -257,6 +345,25 @@ impl PlayerStore {
         }
 
         Ok(store)
+    }
+
+    pub fn turso_db_path(&self) -> &Path {
+        self.turso.path()
+    }
+
+    /// Reads a JSON blob from Turso's `kv_state` table (e.g., `"events_schedule"`).
+    pub fn get_kv_json(&self, key: &str) -> Result<Option<String>> {
+        self.turso.get_kv(key)
+    }
+
+    /// Upserts a JSON blob into Turso's `kv_state` table.
+    pub fn set_kv_json(&self, key: &str, payload: &str, now_ts: u64) -> Result<()> {
+        self.turso.set_kv(key, payload, now_ts)
+    }
+
+    /// Queries the top `limit` players sorted by `fight_force DESC` directly from Turso SQL index.
+    pub fn query_top_players_by_fight_force(&self, limit: usize) -> Result<Vec<PlayerRankRow>> {
+        self.turso.query_top_players_by_fight_force(limit)
     }
 
     pub fn data_dir(&self) -> &Path {
@@ -377,6 +484,7 @@ impl PlayerStore {
             login_count: None,
         };
 
+        self.turso.upsert_account(&acc, now_ts)?;
         self.wal
             .append(now_ts, WalOp::UpsertAccount(Box::new(acc.clone())))?;
         self.accounts.insert(pid, acc.clone());
@@ -430,6 +538,7 @@ impl PlayerStore {
             incoming
         };
 
+        self.turso.upsert_account(&updated, now_ts)?;
         self.wal
             .append(now_ts, WalOp::UpsertAccount(Box::new(updated.clone())))?;
         self.accounts.insert(updated.pid.clone(), updated.clone());
@@ -493,7 +602,9 @@ impl PlayerStore {
         updated_acc.characters.insert(resolved_group, uid);
         updated_acc.last_login_at = now_ts;
 
-        // Commit both records to WAL BEFORE updating snapshots on disk
+        // Commit atomically to Turso SQLite + WAL before updating JSON snapshots
+        self.turso
+            .upsert_character_and_account(&profile, &updated_acc, uid + 1, now_ts)?;
         self.wal
             .append(now_ts, WalOp::UpsertPlayer(Box::new(profile.clone())))?;
         self.wal
@@ -554,6 +665,7 @@ impl PlayerStore {
             working.revision = prev_rev + 1;
         }
 
+        self.turso.upsert_player(&working, now_ts)?;
         self.wal
             .append(now_ts, WalOp::UpsertPlayer(Box::new(working.clone())))?;
         self.write_player_snapshot(&working)?;
@@ -567,6 +679,8 @@ impl PlayerStore {
     }
 
     pub fn save_cross_guild_state(&mut self, now_ts: u64, state: JsonValue) -> Result<()> {
+        self.turso
+            .set_kv("cross_guilds", &state.to_json_string(), now_ts)?;
         self.wal
             .append(now_ts, WalOp::SetCrossGuildState(state.clone()))?;
         self.cross_guild_state = Some(state);
@@ -692,6 +806,75 @@ mod wal_compaction_tests {
         let reopened = PlayerStore::open(&dir, StarterPackConfig::default()).unwrap();
         let p = reopened.get_player(50_001).expect("player survives reopen");
         assert!(p.currencies.get(&CurrencyType::Copper).copied().unwrap_or(0) >= 7_000);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn turso_auto_migrates_legacy_json_and_survives_json_wal_removal() {
+        let dir = std::env::temp_dir().join(format!(
+            "gserver_turso_migrate_test_{}_{}",
+            std::process::id(),
+            TMP_FILE_SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = fs::remove_dir_all(&dir);
+
+        // Step 1: create state then delete gserver.db to simulate a legacy JSON-only server directory
+        let uid = {
+            let mut store = PlayerStore::open(&dir, StarterPackConfig::default()).unwrap();
+            store
+                .register_account("pid_mig", "qid_mig", "legacy_user", "tok_m", 1_700_000_000)
+                .unwrap();
+            let p = store
+                .create_character("pid_mig", "2900161", 1, "DiTruyen", 1_700_000_001)
+                .unwrap();
+            store
+                .mutate_player(p.uid, 1_700_000_010, |pl| {
+                    pl.level = 42;
+                    pl.vip = 16;
+                    pl.fc = 321_000;
+                    Ok(())
+                })
+                .unwrap();
+            p.uid
+        };
+
+        // Remove gserver.db (+ WAL/SHM if any) so next open mimics first upgrade from legacy JSON
+        for entry in fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if let Some(name) = path.file_name().and_then(|s| s.to_str()) {
+                if name.starts_with("gserver.db") {
+                    let _ = fs::remove_file(&path);
+                }
+            }
+        }
+
+        // Step 2: reopen -> must auto-migrate into gserver.db
+        {
+            let migrated = PlayerStore::open(&dir, StarterPackConfig::default()).unwrap();
+            assert!(migrated.last_recovery_report().migrated_to_turso);
+            assert!(migrated.turso_db_path().exists());
+            let top = migrated.query_top_players_by_fight_force(5).unwrap();
+            assert_eq!(top.len(), 1);
+            assert_eq!(top[0].uid, uid);
+            assert_eq!(top[0].level, 42);
+            assert_eq!(top[0].vip, 16);
+            assert_eq!(top[0].fight_force, 321_000);
+        }
+
+        // Step 3: delete legacy JSON + WAL files -> gserver.db alone restores 100% of player state!
+        let _ = fs::remove_file(dir.join("accounts.json"));
+        let _ = fs::remove_dir_all(dir.join("players"));
+        let _ = fs::remove_dir_all(dir.join("wal"));
+
+        let pure_turso = PlayerStore::open(&dir, StarterPackConfig::default()).unwrap();
+        assert_eq!(pure_turso.last_recovery_report().turso_loaded_accounts, 1);
+        assert_eq!(pure_turso.last_recovery_report().turso_loaded_players, 1);
+        let restored = pure_turso.get_player(uid).expect("restored from Turso gserver.db");
+        assert_eq!(restored.uname, "DiTruyen");
+        assert_eq!(restored.level, 42);
+        assert_eq!(restored.vip, 16);
+        assert_eq!(restored.fc, 321_000);
+
         let _ = fs::remove_dir_all(&dir);
     }
 }

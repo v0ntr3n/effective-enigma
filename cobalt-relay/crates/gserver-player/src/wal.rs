@@ -7,17 +7,9 @@ use crate::error::{PlayerError, Result};
 use crate::json::{JsonObjReader, JsonValue};
 use crate::models::{Account, PlayerProfile};
 
-/// Pure-Rust IEEE 802.3 CRC32 checksum (`0xEDB88320` reflected polynomial).
+/// SIMD-accelerated IEEE 802.3 CRC32 checksum (`0xEDB88320` reflected polynomial) via `crc32fast`.
 pub fn crc32_ieee(bytes: &[u8]) -> u32 {
-    let mut crc: u32 = 0xFFFF_FFFF;
-    for &b in bytes {
-        crc ^= u32::from(b);
-        for _ in 0..8 {
-            let mask = (crc & 1).wrapping_neg();
-            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
-        }
-    }
-    !crc
+    crc32fast::hash(bytes)
 }
 
 /// Payload of a single committed Write-Ahead Log entry.
