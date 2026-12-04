@@ -1172,10 +1172,10 @@ impl ServerWorld {
                 .into_iter()
                 .collect();
 
-                let rules = if req_is_tm {
-                    TM_FUNCTION_NODE_RULES
+                let rules: &[(u32, u32, u32)] = if req_is_tm {
+                    *TM_FUNCTION_NODE_RULES
                 } else {
-                    FUNCTION_NODE_RULES
+                    *FUNCTION_NODE_RULES
                 };
                 for &(node_id, req_lv, req_strongh) in rules {
                     let lv_ok = req_lv > 0 && req_lv < 999 && player_lv >= req_lv;

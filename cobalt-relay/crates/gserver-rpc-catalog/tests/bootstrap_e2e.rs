@@ -25,7 +25,7 @@ fn net_const_catalog_contains_all_2107_entries_and_tm_mirror() {
 
     let mut unique_names = HashSet::new();
     let mut empty_methods = Vec::new();
-    for entry in ALL_NET_CONSTS {
+    for entry in ALL_NET_CONSTS.iter() {
         assert!(
             unique_names.insert(entry.const_name),
             "duplicate constant name {}",

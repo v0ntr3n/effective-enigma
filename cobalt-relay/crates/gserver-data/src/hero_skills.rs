@@ -184,13 +184,13 @@ pub struct HeroSkillValidationReport {
 }
 
 /// Returns the complete slice of 919 embedded `hero.db` + `timeMachine_hero.db` skill entries.
-pub const fn all_hero_skill_entries() -> &'static [HeroSkillEntry] {
-    HERO_SKILL_ENTRIES
+pub fn all_hero_skill_entries() -> &'static [HeroSkillEntry] {
+    *HERO_SKILL_ENTRIES
 }
 
 /// Returns the sorted slice of all validated skill IDs.
-pub const fn all_validated_skill_ids() -> &'static [u32] {
-    VALIDATED_SKILL_IDS
+pub fn all_validated_skill_ids() -> &'static [u32] {
+    *VALIDATED_SKILL_IDS
 }
 
 /// Looks up an embedded `HeroSkillEntry` by `htid` in `O(log N)` time.
@@ -277,7 +277,7 @@ pub fn find_inherited_tier_skill_entry(htid: u32) -> Option<&'static HeroSkillEn
 
     // 1. Explicit `trayGold_id` or `gildGold_id` foreign key on any `timeMachine_hero` row
     let mut proto_target: Option<u32> = None;
-    for entry in HERO_SKILL_ENTRIES {
+    for entry in HERO_SKILL_ENTRIES.iter() {
         if (entry.tray_gold_htid != 0 && entry.tray_gold_htid == htid)
             || (entry.gild_gold_htid != 0 && entry.gild_gold_htid == htid)
         {
@@ -476,7 +476,7 @@ pub fn monster_skills_by_id(monster_id: u64) -> Option<(u32, u32)> {
 pub fn stage_extra_monsters(strongh_id: u32) -> &'static [u32] {
     use crate::generated_m3_tables::STAGE_EXTRA_MONSTERS;
     match STAGE_EXTRA_MONSTERS.binary_search_by_key(&strongh_id, |&(id, _)| id) {
-        Ok(idx) => STAGE_EXTRA_MONSTERS[idx].1,
+        Ok(idx) => STAGE_EXTRA_MONSTERS[idx].1.as_slice(),
         Err(_) => &[],
     }
 }
@@ -485,10 +485,10 @@ pub fn stage_extra_monsters(strongh_id: u32) -> &'static [u32] {
 /// `copy.db:strongh` (`is_tm = false`) or `timeMachine_copy.db:timeMachine_strongh` (`is_tm = true`).
 pub fn strongh_daily_limit(strongh_id: u32, is_tm: bool) -> Option<u32> {
     use crate::generated_m3_tables::{STRONGH_DAILY_LIMITS, TM_STRONGH_DAILY_LIMITS};
-    let table = if is_tm {
-        TM_STRONGH_DAILY_LIMITS
+    let table: &[(u32, u32)] = if is_tm {
+        *TM_STRONGH_DAILY_LIMITS
     } else {
-        STRONGH_DAILY_LIMITS
+        *STRONGH_DAILY_LIMITS
     };
     table
         .binary_search_by_key(&strongh_id, |&(id, _)| id)
@@ -544,7 +544,7 @@ pub fn validate_embedded_hero_skill_mappings() -> HeroSkillValidationReport {
     let mut fallback_skill_slot_count = 0usize;
     let mut missing_or_invalid_details = Vec::new();
 
-    for entry in HERO_SKILL_ENTRIES {
+    for entry in HERO_SKILL_ENTRIES.iter() {
         let com_check = validate_raw_skill_id(entry.com_atk.map(i64::from));
         let angry_check = validate_raw_skill_id(entry.angry_atk.map(i64::from));
         let resolved = resolve_hero_battle_skills_internal(entry.htid, 0, false);

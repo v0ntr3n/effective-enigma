@@ -159,76 +159,61 @@ impl DaemonConfig {
     }
 
     pub fn apply_toml_str(&mut self, content: &str) {
-        for raw_line in content.lines() {
-            let line = raw_line.split('#').next().unwrap_or("").trim();
-            if line.is_empty() || line.starts_with('[') {
-                continue;
+        let Ok(root) = toml::from_str::<toml::Value>(content) else {
+            return;
+        };
+        let Some(table) = root.as_table() else {
+            return;
+        };
+        let mut flat = Vec::new();
+        for (k, v) in table {
+            if let Some(sub) = v.as_table() {
+                for (sk, sv) in sub {
+                    flat.push((sk.as_str(), sv));
+                }
+            } else {
+                flat.push((k.as_str(), v));
             }
-            let Some((k, v)) = line.split_once('=') else {
-                continue;
-            };
-            let key = k.trim();
-            let val = v.trim().trim_matches('"');
+        }
+        let as_bool = |v: &toml::Value| -> Option<bool> {
+            v.as_bool()
+                .or_else(|| v.as_integer().map(|n| n != 0))
+                .or_else(|| v.as_str().map(|s| s == "true" || s == "1"))
+        };
+        let as_u64 = |v: &toml::Value| -> Option<u64> {
+            v.as_integer()
+                .and_then(|n| u64::try_from(n).ok())
+                .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
+        };
+        for (key, val) in flat {
             match key {
-                "http_bind" => self.http_bind = val.to_string(),
-                "tcp_bind" => self.tcp_bind = val.to_string(),
-                "public_host" => self.public_host = val.to_string(),
-                "data_dir" => self.data_dir = PathBuf::from(val),
-                "db_export_dir" if !val.is_empty() => {
-                    self.db_export_dir = Some(PathBuf::from(val));
-                }
-                "bxh_snapshot_path" if !val.is_empty() => {
-                    self.bxh_snapshot_path = Some(PathBuf::from(val));
-                }
-                "strict_session" => self.strict_session = val == "true" || val == "1",
-                "strict_sign" => self.strict_sign = val == "true" || val == "1",
-                "strict_auth_sig" => self.strict_auth_sig = val == "true" || val == "1",
-                "strict_auth_token" => self.strict_auth_token = val == "true" || val == "1",
-                "verify_tickets" => self.verify_tickets = val == "true" || val == "1",
-                "strict_rpc" => self.strict_rpc = val == "true" || val == "1",
-                "compress_s2c_threshold" => {
-                    if let Ok(n) = val.parse::<usize>() {
-                        self.compress_s2c_threshold = n;
-                    }
-                }
-                "starter_level" => {
-                    if let Ok(n) = val.parse::<u32>() {
-                        self.starter.initial_level = n.max(1);
-                    }
-                }
-                "starter_vip" => {
-                    if let Ok(n) = val.parse::<u32>() {
-                        self.starter.initial_vip = n;
-                    }
-                }
-                "starter_gold" => {
-                    if let Ok(n) = val.parse::<u64>() {
-                        self.starter.gold = n;
-                    }
-                }
-                "starter_gold_bind" => {
-                    if let Ok(n) = val.parse::<u64>() {
-                        self.starter.gold_bind = n;
-                    }
-                }
-                "starter_copper" => {
-                    if let Ok(n) = val.parse::<u64>() {
-                        self.starter.copper = n;
-                    }
-                }
-                "starter_execution" => {
-                    if let Ok(n) = val.parse::<u64>() {
-                        self.starter.execution = n;
-                    }
-                }
-                "starter_energy" => {
-                    if let Ok(n) = val.parse::<u64>() {
-                        self.starter.energy = n;
-                    }
-                }
-                "server_open_time" if val.len() >= 14 => {
-                    self.starter.server_open_time = val.to_string();
-                }
+                "http_bind" => if let Some(s) = val.as_str() { self.http_bind = s.to_string(); },
+                "tcp_bind" => if let Some(s) = val.as_str() { self.tcp_bind = s.to_string(); },
+                "public_host" => if let Some(s) = val.as_str() { self.public_host = s.to_string(); },
+                "data_dir" => if let Some(s) = val.as_str() { self.data_dir = PathBuf::from(s); },
+                "db_export_dir" => if let Some(s) = val.as_str().filter(|s| !s.is_empty()) {
+                    self.db_export_dir = Some(PathBuf::from(s));
+                },
+                "bxh_snapshot_path" => if let Some(s) = val.as_str().filter(|s| !s.is_empty()) {
+                    self.bxh_snapshot_path = Some(PathBuf::from(s));
+                },
+                "strict_session" => if let Some(b) = as_bool(val) { self.strict_session = b; },
+                "strict_sign" => if let Some(b) = as_bool(val) { self.strict_sign = b; },
+                "strict_auth_sig" => if let Some(b) = as_bool(val) { self.strict_auth_sig = b; },
+                "strict_auth_token" => if let Some(b) = as_bool(val) { self.strict_auth_token = b; },
+                "verify_tickets" => if let Some(b) = as_bool(val) { self.verify_tickets = b; },
+                "strict_rpc" => if let Some(b) = as_bool(val) { self.strict_rpc = b; },
+                "compress_s2c_threshold" => if let Some(n) = as_u64(val) { self.compress_s2c_threshold = n as usize; },
+                "starter_level" => if let Some(n) = as_u64(val) { self.starter.initial_level = (n as u32).max(1); },
+                "starter_vip" => if let Some(n) = as_u64(val) { self.starter.initial_vip = n as u32; },
+                "starter_gold" => if let Some(n) = as_u64(val) { self.starter.gold = n; },
+                "starter_gold_bind" => if let Some(n) = as_u64(val) { self.starter.gold_bind = n; },
+                "starter_copper" => if let Some(n) = as_u64(val) { self.starter.copper = n; },
+                "starter_execution" => if let Some(n) = as_u64(val) { self.starter.execution = n; },
+                "starter_energy" => if let Some(n) = as_u64(val) { self.starter.energy = n; },
+                "server_open_time" => if let Some(s) = val.as_str().filter(|s| s.len() >= 14) {
+                    self.starter.server_open_time = s.to_string();
+                },
                 _ => {}
             }
         }

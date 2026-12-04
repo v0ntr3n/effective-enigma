@@ -10,4 +10,5 @@ gserver-data = { path = "../gserver-data" }
 turso = { workspace = true }
 tokio = { workspace = true }
 crc32fast = { workspace = true }
+serde_json = { workspace = true }
 tracing = { workspace = true }
