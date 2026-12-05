@@ -75,7 +75,7 @@ jobs:
         shell: pwsh
         run: |
           $vcpkg = "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe"
-          & $vcpkg install protobuf:x64-windows sqlite3:x64-windows
+          & $vcpkg install protobuf:x64-windows sqlite3:x64-windows zstd:x64-windows
 
       - name: Save vcpkg x64-windows cache
         if: steps.cache-vcpkg.outputs.cache-hit != 'true'

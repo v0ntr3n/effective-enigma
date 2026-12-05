@@ -114,6 +114,11 @@ unsigned char* LoadAndDecryptFileData(const std::string& filePath,
 // and logs key-table readiness.
 void InstallBtDecryptHook(cocos2d::CCFileUtils* fileUtils = nullptr);
 
+// Mounts a memory-mapped KPAK100 (BC7 .dds + Zstd) asset pack into BtDecryptFileUtils.
+// Loose files on disk still override mounted packs for hotfixes/development.
+bool MountAssetPak(const std::string& pakPath);
+void UnmountAllAssetPaks();
+
 // Monotonic lookup-cache epoch incremented whenever search paths, cached entries,
 // or FileUtils filesystem mutations occur so higher-level variant caches invalidate cleanly.
 uint64_t GetAssetLookupEpoch() noexcept;

@@ -1,4 +1,5 @@
 #include "BtDecryptHook.h"
+#include "KestrelAssetPak.h"
 
 #include "common/KestrelBinaryReader.h"
 #include "common/KestrelCrypto.h"
@@ -65,6 +66,34 @@ BtKeyEntry                            g_runtimeKeyTables[kBtKeyTableCount] = {};
 std::atomic<bool>                     g_warnedMissingKeys{false};
 std::atomic<uint64_t>                 g_assetLookupEpoch{1};
 std::atomic<StartupKeepaliveCallback> g_startupKeepaliveCallback{nullptr};
+std::mutex                            g_mountedAssetPaksMutex;
+std::vector<std::shared_ptr<gclient::pak::KestrelAssetPak>> g_mountedAssetPaks;
+
+bool FindInMountedPaks(std::string_view key, std::vector<uint8_t>* outBytes = nullptr) {
+    std::vector<std::shared_ptr<gclient::pak::KestrelAssetPak>> paks;
+    {
+        std::lock_guard<std::mutex> lock(g_mountedAssetPaksMutex);
+        if (g_mountedAssetPaks.empty()) return false;
+        paks = g_mountedAssetPaks;
+    }
+    for (const auto& pak : paks) {
+        if (!pak || !pak->isOpen()) continue;
+        if (outBytes) {
+            if (pak->readBytes(key, *outBytes)) return true;
+        } else {
+            gclient::pak::PakEntryView view{};
+            if (pak->find(key, view)) return true;
+        }
+    }
+    return false;
+}
+
+bool IsPakVirtualPath(std::string_view p) noexcept {
+    return p.size() >= gclient::pak::kPakUriPrefix.size() &&
+           gclient::pak::asciiEqualsIgnoreCase(
+               p.substr(0, gclient::pak::kPakUriPrefix.size()),
+               gclient::pak::kPakUriPrefix);
+}
 
 #if !defined(GCLIENT_STANDALONE_BUILD)
 gclient::diagnostics::LogLevel ParseLogLevel(const char* level) {
@@ -726,8 +755,16 @@ public:
         return ok;
     }
 
+    bool isFileExistInternal(std::string_view strFilePath) const override {
+        if (IsPakVirtualPath(strFilePath)) {
+            return FindInMountedPaks(strFilePath);
+        }
+        return BtPlatformFileUtilsBase::isFileExistInternal(strFilePath);
+    }
+
     std::string fullPathForFilename(std::string_view filename) const override {
         if (filename.empty()) return {};
+        if (IsPakVirtualPath(filename)) return std::string(filename);
         if (isAbsolutePath(filename)) return std::string(filename);
 
         std::shared_ptr<const SearchPathSnapshot> snap;
@@ -778,6 +815,16 @@ public:
             }
         }
 
+        if (FindInMountedPaks(filename)) {
+            std::string vpath(gclient::pak::kPakUriPrefix);
+            vpath.append(gclient::pak::normalizePakKey(filename));
+            std::lock_guard<std::mutex> lock(m_lookupCacheMutex);
+            if (m_searchSnapshot == snap) {
+                _fullPathCache.emplace(filename, vpath);
+            }
+            return vpath;
+        }
+
         {
             std::lock_guard<std::mutex> lock(m_lookupCacheMutex);
             if (m_searchSnapshot == snap) {
@@ -796,17 +843,45 @@ public:
     ax::FileUtils::Status getContents(std::string_view filename,
                                       ax::ResizableBuffer* buffer) const override {
         PumpStartupKeepalive();
-        const auto st = BtPlatformFileUtilsBase::getContents(filename, buffer);
-        if (st == ax::FileUtils::Status::OK && buffer && buffer->buffer() != nullptr &&
-            buffer->size() >= 16u) {
-            auto* raw = static_cast<uint8_t*>(buffer->buffer());
-            size_t sz = buffer->size();
-            if (IsBtEncryptedBuffer(raw, sz)) {
-                const std::string fname(filename);
-                if (DecryptBuffer(raw, &sz, fname.c_str(), nullptr)) {
-                    buffer->resize(sz);
+        auto tryDecryptInPlace = [&](std::string_view fnameView) {
+            if (buffer && buffer->buffer() != nullptr && buffer->size() >= 16u) {
+                auto*  raw = static_cast<uint8_t*>(buffer->buffer());
+                size_t sz  = buffer->size();
+                if (IsBtEncryptedBuffer(raw, sz)) {
+                    const std::string fname(fnameView);
+                    if (DecryptBuffer(raw, &sz, fname.c_str(), nullptr)) {
+                        buffer->resize(sz);
+                    }
                 }
             }
+        };
+
+        if (IsPakVirtualPath(filename)) {
+            std::vector<uint8_t> bytes;
+            if (FindInMountedPaks(filename, &bytes) && buffer) {
+                buffer->resize(bytes.size());
+                if (!bytes.empty() && buffer->buffer() != nullptr) {
+                    std::memcpy(buffer->buffer(), bytes.data(), bytes.size());
+                }
+                tryDecryptInPlace(filename);
+                return ax::FileUtils::Status::OK;
+            }
+            return ax::FileUtils::Status::NotExists;
+        }
+
+        const auto st = BtPlatformFileUtilsBase::getContents(filename, buffer);
+        if (st == ax::FileUtils::Status::OK) {
+            tryDecryptInPlace(filename);
+            return st;
+        }
+        std::vector<uint8_t> pakBytes;
+        if (FindInMountedPaks(filename, &pakBytes) && buffer) {
+            buffer->resize(pakBytes.size());
+            if (!pakBytes.empty() && buffer->buffer() != nullptr) {
+                std::memcpy(buffer->buffer(), pakBytes.data(), pakBytes.size());
+            }
+            tryDecryptInPlace(filename);
+            return ax::FileUtils::Status::OK;
         }
         return st;
     }
@@ -885,6 +960,31 @@ private:
 
 } // namespace
 #endif
+
+bool MountAssetPak(const std::string& pakPath) {
+    auto pak = std::make_shared<gclient::pak::KestrelAssetPak>();
+    if (!pak->open(pakPath)) {
+        return false;
+    }
+    const uint32_t entries = pak->entryCount();
+    {
+        std::lock_guard<std::mutex> lock(g_mountedAssetPaksMutex);
+        g_mountedAssetPaks.push_back(std::move(pak));
+    }
+    BumpAssetLookupEpoch();
+    const std::string msg = "Mounted KPAK100 asset pack '" + pakPath + "' (" +
+                            std::to_string(entries) + " entries)";
+    LogMessage("INFO", msg.c_str());
+    return true;
+}
+
+void UnmountAllAssetPaks() {
+    {
+        std::lock_guard<std::mutex> lock(g_mountedAssetPaksMutex);
+        g_mountedAssetPaks.clear();
+    }
+    BumpAssetLookupEpoch();
+}
 
 void InstallBtDecryptHook(cocos2d::CCFileUtils* fileUtils) {
     WarnIfKeysMissingOnce();

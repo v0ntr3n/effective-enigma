@@ -130,6 +130,15 @@ elseif(NOT TARGET SQLite::SQLite3)
     find_package(SQLite3 REQUIRED)
 endif()
 
+# Optional Zstd for KPAK100 (BC7 .dds + Zstd) memory-mapped asset packs
+find_package(zstd CONFIG QUIET)
+set(GCLIENT_ZSTD_TARGET "")
+if(TARGET zstd::libzstd_shared)
+    set(GCLIENT_ZSTD_TARGET zstd::libzstd_shared)
+elseif(TARGET zstd::libzstd_static)
+    set(GCLIENT_ZSTD_TARGET zstd::libzstd_static)
+endif()
+
 # Normalize CURL target alias onto Axmol's 3rdparty `curl` target
 if(TARGET curl AND NOT TARGET CURL::libcurl)
     add_library(CURL::libcurl ALIAS curl)
@@ -358,8 +367,12 @@ function(gclient_add_module MODULE_NAME SUBDIR)
         OpenSSL::SSL
         OpenSSL::Crypto
         ZLIB::ZLIB
+        $<$<BOOL:${GCLIENT_ZSTD_TARGET}>:${GCLIENT_ZSTD_TARGET}>
         $<$<PLATFORM_ID:Windows>:ws2_32 bcrypt crypt32 user32 gdi32 advapi32>
     )
+    if(GCLIENT_ZSTD_TARGET)
+        target_compile_definitions(${MODULE_NAME} PUBLIC GCLIENT_ENABLE_ZSTD=1)
+    endif()
 endfunction()
 
 gclient_add_module(gclient_assets   assets)

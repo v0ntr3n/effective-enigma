@@ -1025,6 +1025,19 @@ void AppDelegate::teardownSubsystems(LifecycleState terminalState) {
 
 void AppDelegate::configureFileUtils() {
     gclient::assets::InstallBtDecryptHook(ax::FileUtils::getInstance());
+    // Auto-mount KPAK100 (BC7 .dds + Zstd) asset packs if present alongside resources.
+    auto tryMountPakIn = [](const std::string& dir) {
+        if (dir.empty()) return;
+        std::error_code ec;
+        const fs::path pakPath = utf8ToFsPath(dir) / "omg3q_assets.pak";
+        if (fs::is_regular_file(pakPath, ec)) {
+            gclient::assets::MountAssetPak(pakPath.u8string());
+        }
+    };
+    tryMountPakIn(m_config.resourcesDir);
+    if (m_config.baseAssetsDir != m_config.resourcesDir) {
+        tryMountPakIn(m_config.baseAssetsDir);
+    }
     ax::FileUtils* fileUtils = ax::FileUtils::getInstance();
     if (m_config.validateAssetsOnly || m_config.headlessServer || isHeadlessEnvironmentActive()) {
         fileUtils->setPopupNotify(false);
