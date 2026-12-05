@@ -1,9 +1,11 @@
 #pragma once
 // ============================================================================
 // KestrelAssetPak.h
-// Zero-Syscall Memory-Mapped O(1) Asset Pack Reader (`KPAK100`)
-// Supports BC7 DX10 `.dds` transparent texture resolution (`.png`/`.pvr.ccz`/
-// `.pkm` -> `.dds`) and Zstd decompression for Kestrel Canvas (Axmol v2.11.5).
+// Zero-Syscall Memory-Mapped O(1) Asset Pack Reader (`KPAK200`)
+// Supports:
+//   - BC7 DX10 `.dds` transparent texture resolution (`.png`/`.pvr.ccz`/`.pkm` -> `.dds`)
+//   - Adaptive `.webp` transparent texture resolution (`.png` -> `.webp`)
+//   - Zstd + Pre-Digested Trained Zstd Dictionary (`ZSTD_DDict`) decompression
 // ============================================================================
 
 #include <cctype>
@@ -34,12 +36,14 @@
 
 namespace gclient::pak {
 
-inline constexpr char     kPakMagic[8]      = {'K', 'P', 'A', 'K', '1', '0', '0', '\0'};
-inline constexpr uint32_t kPakVersion       = 1u;
-inline constexpr uint8_t  kCodecRaw         = 0u;
-inline constexpr uint8_t  kCodecZstd        = 1u;
-inline constexpr uint8_t  kKindGeneric      = 0u;
-inline constexpr uint8_t  kKindDdsBc7       = 1u;
+inline constexpr char     kPakMagic[8]          = {'K', 'P', 'A', 'K', '2', '0', '0', '\0'};
+inline constexpr uint32_t kPakVersion           = 2u;
+inline constexpr uint8_t  kCodecRaw             = 0u;
+inline constexpr uint8_t  kCodecZstd            = 1u;
+inline constexpr uint8_t  kCodecZstdDict        = 2u;
+inline constexpr uint8_t  kKindGeneric          = 0u;
+inline constexpr uint8_t  kKindDdsBc7           = 1u;
+inline constexpr uint8_t  kKindWebp             = 2u;
 inline constexpr std::string_view kPakUriPrefix = "kpak://";
 
 #pragma pack(push, 1)
@@ -51,9 +55,12 @@ struct PakHeader {
     uint32_t entryCount;
     uint64_t bucketsOffset;
     uint64_t pathsOffset;
+    uint64_t dictOffset;
+    uint32_t dictLen;
+    uint32_t reserved0;
     uint64_t blobsOffset;
     uint64_t totalBytes;
-    uint8_t  reserved[8];
+    uint8_t  reserved1[8];
 };
 
 struct PakBucket {
@@ -63,13 +70,13 @@ struct PakBucket {
     uint64_t blobOff;       // relative to blobsOffset
     uint32_t compLen;
     uint32_t origLen;
-    uint8_t  codec;         // 0 = Raw, 1 = Zstd
-    uint8_t  kind;          // 0 = Generic, 1 = DdsBc7
+    uint8_t  codec;         // 0 = Raw, 1 = Zstd, 2 = ZstdDict
+    uint8_t  kind;          // 0 = Generic, 1 = DdsBc7, 2 = Webp
     uint8_t  reserved[6];
 };
 #pragma pack(pop)
 
-static_assert(sizeof(PakHeader) == 64, "PakHeader must be 64 bytes");
+static_assert(sizeof(PakHeader) == 80, "PakHeader must be 80 bytes");
 static_assert(sizeof(PakBucket) == 40, "PakBucket must be 40 bytes");
 
 inline constexpr uint64_t fnv1a64Lower(std::string_view sv) noexcept {
@@ -192,10 +199,21 @@ public:
             close();
             return false;
         }
+#if defined(GCLIENT_ENABLE_ZSTD)
+        if (m_header->dictLen > 0) {
+            m_ddict = ZSTD_createDDict_byReference(m_base + m_header->dictOffset, m_header->dictLen);
+        }
+#endif
         return true;
     }
 
     void close() noexcept {
+#if defined(GCLIENT_ENABLE_ZSTD)
+        if (m_ddict) {
+            ZSTD_freeDDict(m_ddict);
+            m_ddict = nullptr;
+        }
+#endif
         if (m_base) {
 #if defined(_WIN32)
             UnmapViewOfFile(m_base);
@@ -218,7 +236,7 @@ public:
     bool isOpen() const noexcept { return m_base != nullptr && m_header != nullptr; }
     uint32_t entryCount() const noexcept { return m_header ? m_header->entryCount : 0u; }
 
-    // Exact key lookup, plus transparent BC7 `.dds` fallback for `.png`, `.pvr.ccz`, `.pkm`.
+    // Exact key lookup + transparent BC7 `.dds` and `.webp` fallback for `.png`, `.pvr.ccz`, `.pkm`.
     bool find(std::string_view rawKey, PakEntryView& outView) const {
         if (!isOpen() || rawKey.empty()) return false;
         const std::string key = normalizePakKey(rawKey);
@@ -226,15 +244,13 @@ public:
 
         if (findExact(key, outView)) return true;
 
-        // Strip leading "Resources/" if present and retry
         std::string_view stripped(key);
         if (stripped.size() > 10 && asciiEqualsIgnoreCase(stripped.substr(0, 10), "Resources/")) {
             stripped.remove_prefix(10);
             if (findExact(stripped, outView)) return true;
         }
 
-        // Transparent BC7 `.dds` lookup when caller requests `.png` / `.pvr.ccz` / `.pkm`
-        auto tryDdsStem = [&](std::string_view k) -> bool {
+        auto tryConvertedStem = [&](std::string_view k) -> bool {
             std::string_view stem;
             if (asciiEndsWithIgnoreCase(k, ".png")) {
                 stem = k.substr(0, k.size() - 4);
@@ -245,26 +261,28 @@ public:
             } else {
                 return false;
             }
-            std::string ddsKey;
-            ddsKey.reserve(stem.size() + 4);
-            ddsKey.append(stem);
-            ddsKey.append(".dds");
-            return findExact(ddsKey, outView);
+            std::string cand;
+            cand.reserve(stem.size() + 5);
+            cand.assign(stem);
+            cand.append(".dds");
+            if (findExact(cand, outView)) return true;
+            cand.assign(stem);
+            cand.append(".webp");
+            return findExact(cand, outView);
         };
 
-        if (tryDdsStem(key)) return true;
-        if (stripped.size() != key.size() && tryDdsStem(stripped)) return true;
-        // Also try with "res/" prefix when game passes relative path under res/
+        if (tryConvertedStem(key)) return true;
+        if (stripped.size() != key.size() && tryConvertedStem(stripped)) return true;
         if (!(stripped.size() > 4 && asciiEqualsIgnoreCase(stripped.substr(0, 4), "res/"))) {
             std::string withRes = "res/";
             withRes.append(stripped);
             if (findExact(withRes, outView)) return true;
-            if (tryDdsStem(withRes)) return true;
+            if (tryConvertedStem(withRes)) return true;
         }
         return false;
     }
 
-    // Reads & decompresses (if Zstd) the entry into `outBytes`.
+    // Reads & decompresses (Raw / Zstd / Zstd+DDict) into `outBytes`. Thread-safe (thread_local ZSTD_DCtx).
     bool readBytes(std::string_view rawKey, std::vector<uint8_t>& outBytes) const {
         PakEntryView view{};
         if (!find(rawKey, view)) return false;
@@ -275,14 +293,23 @@ public:
             std::memcpy(outBytes.data(), view.data, view.origLen);
             return true;
         }
-        if (view.codec == kCodecZstd) {
 #if defined(GCLIENT_ENABLE_ZSTD)
-            const size_t rc = ZSTD_decompress(outBytes.data(), view.origLen, view.data, view.compLen);
+        struct ThreadDCtx {
+            ZSTD_DCtx* ctx = ZSTD_createDCtx();
+            ~ThreadDCtx() { if (ctx) ZSTD_freeDCtx(ctx); }
+        };
+        thread_local ThreadDCtx tlsDctx;
+        if (!tlsDctx.ctx) return false;
+        if (view.codec == kCodecZstd) {
+            const size_t rc = ZSTD_decompressDCtx(tlsDctx.ctx, outBytes.data(), view.origLen, view.data, view.compLen);
             return !ZSTD_isError(rc) && rc == view.origLen;
-#else
-            return false;
-#endif
         }
+        if (view.codec == kCodecZstdDict && m_ddict) {
+            const size_t rc = ZSTD_decompress_usingDDict(
+                tlsDctx.ctx, outBytes.data(), view.origLen, view.data, view.compLen, m_ddict);
+            return !ZSTD_isError(rc) && rc == view.origLen;
+        }
+#endif
         return false;
     }
 
@@ -294,13 +321,14 @@ private:
         if (hdr->bucketCount == 0 || (hdr->bucketCount & (hdr->bucketCount - 1)) != 0) return false;
         if (hdr->totalBytes > m_fileSize) return false;
         const uint64_t bucketsEnd = hdr->bucketsOffset + static_cast<uint64_t>(hdr->bucketCount) * sizeof(PakBucket);
-        if (bucketsEnd > hdr->pathsOffset || hdr->pathsOffset > hdr->blobsOffset || hdr->blobsOffset > m_fileSize) {
+        if (bucketsEnd > hdr->pathsOffset || hdr->pathsOffset > hdr->dictOffset ||
+            hdr->dictOffset + hdr->dictLen > hdr->blobsOffset || hdr->blobsOffset > m_fileSize) {
             return false;
         }
         m_header    = hdr;
         m_buckets   = reinterpret_cast<const PakBucket*>(m_base + hdr->bucketsOffset);
         m_paths     = reinterpret_cast<const char*>(m_base + hdr->pathsOffset);
-        m_pathsSize = static_cast<size_t>(hdr->blobsOffset - hdr->pathsOffset);
+        m_pathsSize = static_cast<size_t>(hdr->dictOffset - hdr->pathsOffset);
         m_blobs     = m_base + hdr->blobsOffset;
         m_blobsSize = static_cast<size_t>(hdr->totalBytes - hdr->blobsOffset);
         return true;
@@ -334,6 +362,9 @@ private:
 #if defined(_WIN32)
     HANDLE m_fileHandle = nullptr;
     HANDLE m_mapHandle  = nullptr;
+#endif
+#if defined(GCLIENT_ENABLE_ZSTD)
+    ZSTD_DDict*      m_ddict     = nullptr;
 #endif
     const uint8_t*   m_base      = nullptr;
     size_t           m_fileSize  = 0;
