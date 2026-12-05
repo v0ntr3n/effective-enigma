@@ -30,10 +30,12 @@
 #include "tolua_fix.h"
 #endif
 
+#if !defined(GCLIENT_STANDALONE_BUILD)
 extern "C" {
 #include "lauxlib.h"
 #include "lua.h"
 }
+#endif
 
 namespace gclient::net {
 
@@ -109,6 +111,7 @@ lua_State* resolveActiveConnectionLuaState(lua_State* standaloneFallback) noexce
     return standaloneFallback;
 }
 
+#if !defined(GCLIENT_STANDALONE_BUILD)
 int pushLuaTracebackErrorHandler(lua_State* L) {
     lua_getglobal(L, "__GCLIENT_NATIVE_TRACKBACK__");
     if (lua_isfunction(L, -1)) return lua_gettop(L);
@@ -165,6 +168,7 @@ void logLuaErrorViaCCLuaLog(lua_State* L, const std::string& formattedError) {
     }
     logMessage(formattedError.c_str());
 }
+#endif
 
 void closeNativeSocket(SOCKET sock) noexcept {
     if (sock != INVALID_SOCKET) {
@@ -365,6 +369,17 @@ void CConnection::invokeProtectedLuaHandler(int luaHandler,
 
     lua_State* L = resolveActiveConnectionLuaState(standaloneLuaState_);
     if (L == nullptr) return;
+#if defined(GCLIENT_STANDALONE_BUILD)
+    (void)L;
+    (void)luaHandler;
+    (void)contextLabel;
+    (void)traceErrorEvent;
+    (void)bodyData;
+    (void)bodyLength;
+    (void)headerData;
+    (void)headerLength;
+    (void)pushPacketArgs;
+#else
     if (ownerLuaState_ != nullptr && L != ownerLuaState_) {
         trace_.record("LUA_VM_GENERATION_MISMATCH", 0, 0, static_cast<uint32_t>(luaHandler));
         detachScriptHandlers(false);
@@ -412,6 +427,7 @@ void CConnection::invokeProtectedLuaHandler(int luaHandler,
     if (resolveActiveConnectionLuaState(standaloneLuaState_) == L) {
         lua_settop(L, savedTop);
     }
+#endif
 }
 
 int CConnection::getLastSocketError() noexcept {
@@ -543,7 +559,10 @@ bool CConnection::connect(const char* host, unsigned int port) {
     socket_.store(newSock, std::memory_order_release);
 
     if (connectedImmediately) {
-        state_.store(State::Connected, std::memory_order_release);
+        State expectedState = State::Connecting;
+    if (!state_.compare_exchange_strong(expectedState, State::Connected, std::memory_order_acq_rel)) {
+        return false;
+    }
         trace_.record("CONNECT_OK", 0, 0, port);
     } else {
         state_.store(State::Connecting, std::memory_order_release);
@@ -700,6 +719,7 @@ uint32_t CConnection::getBodyLength(const char* headerPtr, bool& outZeroBodyOk) 
     if (headCallback_) {
         bodyLen = headCallback_(headerPtr, static_cast<size_t>(headerSize_));
         resolved = true;
+#if !defined(GCLIENT_STANDALONE_BUILD)
     } else if (headLuaHandler_ > 0) {
         if (lua_State* L = resolveActiveConnectionLuaState(standaloneLuaState_)) {
             if (ownerLuaState_ != nullptr && L != ownerLuaState_) {
@@ -737,6 +757,7 @@ uint32_t CConnection::getBodyLength(const char* headerPtr, bool& outZeroBodyOk) 
             outZeroBodyOk = (bodyLen == 0u);
             resolved = true;
         }
+#endif
     }
 
     if (!resolved && headerSize_ >= 4) {
@@ -917,6 +938,9 @@ bool CConnection::pollReadSocket(std::string& outChunk, bool& outPeerClosed, int
             break;
         } else {
             const int err = getLastSocketError();
+#ifndef _WIN32
+            if (err == EINTR) continue;
+#endif
             if (!isWouldBlockError(err)) {
                 outError = err;
                 trace_.record("RECV_ERROR", err, static_cast<uint32_t>(outChunk.size()), 0);
@@ -970,6 +994,9 @@ bool CConnection::pollFlushSendQueue(int& outError) {
             }
         } else if (sent == SOCKET_ERROR) {
             const int err = getLastSocketError();
+#ifndef _WIN32
+            if (err == EINTR) continue;
+#endif
             if (isWouldBlockError(err)) break;
             outError = err;
             trace_.record("SEND_ERROR", err, totalSent, 0);

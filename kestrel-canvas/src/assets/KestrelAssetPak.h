@@ -136,11 +136,12 @@ inline std::string normalizePakKey(std::string_view raw) {
 }
 
 struct PakEntryView {
-    const uint8_t* data    = nullptr;
-    uint32_t       compLen = 0;
-    uint32_t       origLen = 0;
-    uint8_t        codec   = kCodecRaw;
-    uint8_t        kind    = kKindGeneric;
+    std::string_view path{};
+    const uint8_t*   data    = nullptr;
+    uint32_t         compLen = 0;
+    uint32_t         origLen = 0;
+    uint8_t          codec   = kCodecRaw;
+    uint8_t          kind    = kKindGeneric;
 };
 
 class KestrelAssetPak {
@@ -201,7 +202,7 @@ public:
         }
 #if defined(GCLIENT_ENABLE_ZSTD)
         if (m_header->dictLen > 0) {
-            m_ddict = ZSTD_createDDict_byReference(m_base + m_header->dictOffset, m_header->dictLen);
+            m_ddict = ZSTD_createDDict(m_base + m_header->dictOffset, m_header->dictLen);
         }
 #endif
         return true;
@@ -268,7 +269,13 @@ public:
             if (findExact(cand, outView)) return true;
             cand.assign(stem);
             cand.append(".webp");
-            return findExact(cand, outView);
+            if (findExact(cand, outView)) return true;
+            if (!asciiEndsWithIgnoreCase(k, ".png")) {
+                cand.assign(stem);
+                cand.append(".png");
+                if (findExact(cand, outView)) return true;
+            }
+            return false;
         };
 
         if (tryConvertedStem(key)) return true;
@@ -346,6 +353,7 @@ private:
                 std::string_view cand(m_paths + b.pathOff, b.pathLen);
                 if (asciiEqualsIgnoreCase(cand, key)) {
                     if (b.blobOff + b.compLen > m_blobsSize) return false;
+                    outView.path    = cand;
                     outView.data    = m_blobs + b.blobOff;
                     outView.compLen = b.compLen;
                     outView.origLen = b.origLen;

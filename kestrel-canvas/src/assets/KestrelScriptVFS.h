@@ -336,10 +336,12 @@ private:
         if (hdr->totalBytes != m_size) return false;
         if (hdr->modBucketCount == 0 || (hdr->modBucketCount & (hdr->modBucketCount - 1u)) != 0) return false;
         if (hdr->i18nBucketCount > 0 && (hdr->i18nBucketCount & (hdr->i18nBucketCount - 1u)) != 0) return false;
-        if (hdr->modBucketsOffset + static_cast<uint64_t>(hdr->modBucketCount) * sizeof(VfsModuleBucket) > m_size) {
+        const uint64_t modBytes = static_cast<uint64_t>(hdr->modBucketCount) * sizeof(VfsModuleBucket);
+        if (hdr->modBucketsOffset > m_size || modBytes > m_size - hdr->modBucketsOffset) {
             return false;
         }
-        if (hdr->i18nBucketsOffset + static_cast<uint64_t>(hdr->i18nBucketCount) * sizeof(VfsI18nBucket) > m_size) {
+        const uint64_t i18nBytes = static_cast<uint64_t>(hdr->i18nBucketCount) * sizeof(VfsI18nBucket);
+        if (hdr->i18nBucketsOffset > m_size || i18nBytes > m_size - hdr->i18nBucketsOffset) {
             return false;
         }
         m_hdr         = hdr;

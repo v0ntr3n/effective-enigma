@@ -500,15 +500,17 @@ pub fn strongh_daily_limit(strongh_id: u32, is_tm: bool) -> Option<u32> {
 /// - If `htid` belongs to a valid hero template, returns that hero's authentic `(com_atk, angry_atk)`.
 /// - Else if `htid` matches an entry in `monster.db`, returns that monster's authentic `(com_atk, angry_atk)`.
 /// - Otherwise returns `(FALLBACK_NORMAL_SKILL_ID, FALLBACK_RAGE_SKILL_ID)` and increments [`monster_default_skill_unit_count`].
-pub fn resolve_unit_or_monster_battle_skills(htid: u32) -> (u32, u32) {
+pub fn resolve_unit_or_monster_battle_skills_u64(htid: u64) -> (u32, u32) {
     if htid > 0 {
-        if let Some(entry) = hero_skill_entry_by_htid(htid) {
-            let res = resolve_from_entry(htid, entry, 0, false, false);
-            if !res.used_any_fallback() {
-                return (res.normal_skill_id, res.rage_skill_id);
+        if let Ok(h32) = u32::try_from(htid) {
+            if let Some(entry) = hero_skill_entry_by_htid(h32) {
+                let res = resolve_from_entry(h32, entry, 0, false, false);
+                if !res.used_any_fallback() {
+                    return (res.normal_skill_id, res.rage_skill_id);
+                }
             }
         }
-        if let Some((com_atk, angry_atk)) = monster_skills_by_id(htid as u64) {
+        if let Some((com_atk, angry_atk)) = monster_skills_by_id(htid) {
             let normal = if com_atk > 0 {
                 com_atk
             } else {
@@ -521,15 +523,21 @@ pub fn resolve_unit_or_monster_battle_skills(htid: u32) -> (u32, u32) {
             };
             return (normal, rage);
         }
-        if let Some(donor) = find_inherited_tier_skill_entry(htid) {
-            let res = resolve_from_entry(htid, donor, 0, true, false);
-            if !res.used_any_fallback() {
-                return (res.normal_skill_id, res.rage_skill_id);
+        if let Ok(h32) = u32::try_from(htid) {
+            if let Some(donor) = find_inherited_tier_skill_entry(h32) {
+                let res = resolve_from_entry(h32, donor, 0, true, false);
+                if !res.used_any_fallback() {
+                    return (res.normal_skill_id, res.rage_skill_id);
+                }
             }
         }
     }
     MONSTER_DEFAULT_SKILL_UNITS.fetch_add(1, Ordering::Relaxed);
     (FALLBACK_NORMAL_SKILL_ID, FALLBACK_RAGE_SKILL_ID)
+}
+
+pub fn resolve_unit_or_monster_battle_skills(htid: u32) -> (u32, u32) {
+    resolve_unit_or_monster_battle_skills_u64(u64::from(htid))
 }
 
 /// Runs a deterministic, side-effect-free validation pass across all 801 embedded

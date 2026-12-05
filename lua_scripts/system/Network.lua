@@ -241,8 +241,8 @@ function regPushCallback(self,method,callback,isForce)if method==nil or type(cal
 return end self.mContext=self.mContext or self:_newLazyContextMap()if rawget(self.mContext,method)~=nil and not isForce then
 if Logger and type(Logger.showWarning)=="function"then Logger.showWarning(string.format("callback:%s already exists; replacing handler",tostring(method)))
 end end self.mContext[method]={callback,{},true}end
-function removePushCallback(self,method)if method==nil or type(self.mContext)~="table"or self.mContext[method]==nil then
+function removePushCallback(self,method)if method==nil or type(self.mContext)~="table"or rawget(self.mContext,method)==nil then
 if Logger and type(Logger.showWarning)=="function"then Logger.showWarning(string.format("callback:%s does not exist",tostring(method)))
-end return end self.mContext[method]=nil end
-function hasPushCallback(self,method)return type(self.mContext)=="table"and self.mContext[method]~=nil
+end return end rawset(self.mContext,method,nil)end
+function hasPushCallback(self,method)return type(self.mContext)=="table"and rawget(self.mContext,method)~=nil
 end

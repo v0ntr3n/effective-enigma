@@ -147,7 +147,7 @@ do
   _seq(_G, 0, "kCCTextAlignmentLeft kCCTextAlignmentCenter kCCTextAlignmentRight")
   _seq(_G, 0, "kCCVerticalTextAlignmentTop kCCVerticalTextAlignmentCenter kCCVerticalTextAlignmentBottom")
   _seq(_G, 0, "kCCNodeOnEnter kCCNodeOnExit kCCNodeOnEnterTransitionDidFinish kCCNodeOnExitTransitionDidStart kCCNodeOnCleanup")
-  _seq(_G, 0, "GL_ZERO GL_ONE GL_SRC_COLOR GL_ONE_MINUS_SRC_COLOR GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA GL_DST_ALPHA GL_ONE_MINUS_DST_ALPHA GL_DST_COLOR GL_ONE_MINUS_DST_COLOR")
+  _seq(_G, 0, "GL_ZERO GL_ONE GL_SRC_COLOR GL_ONE_MINUS_SRC_COLOR GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA GL_DST_COLOR GL_ONE_MINUS_DST_COLOR GL_DST_ALPHA GL_ONE_MINUS_DST_ALPHA")
   _seq(_G, 0, "kEditBoxInputModeAny kEditBoxInputModeEmailAddr kEditBoxInputModeNumeric kEditBoxInputModePhoneNumber kEditBoxInputModeUrl kEditBoxInputModeDecimal kEditBoxInputModeSingleLine")
   kCCScrollViewDirectionNone, kCCScrollViewDirectionHorizontal, kCCScrollViewDirectionVertical, kCCScrollViewDirectionBoth = -1, 0, 1, 2
   _seq(_G, 0, "LAYOUT_COLOR_NONE LAYOUT_COLOR_SOLID LAYOUT_COLOR_GRADIENT")
@@ -604,7 +604,7 @@ do
         end
       end
     end
-    _defCls(ax.Node, "setSize", function(self, a, b) if b ~= nil then return self:setContentSize(a, b) end return self:setContentSize(a) end)
+    _defCls(ax.Node, "setSize", function(self, a, b) if b ~= nil then return self:setContentSize(CCSizeMake(a, b)) end return self:setContentSize(a) end)
     _defCls(ax.Node, "getSize", function(self) return self:getContentSize() end)
     _defCls(ax.Node, "addNode", function(self, child, z, tag)
       if tag ~= nil then return self:addChild(child, z, tag) end
@@ -658,7 +658,7 @@ do
         l:setSwallowTouches(s.swallows and true or false)
         l:registerScriptHandler(function(touch)
           local loc = touch:getLocation()
-          return s.handler("began", loc.x, loc.y) ~= false
+          return s.handler("began", loc.x, loc.y) == true
         end, ax.Handler.EVENT_TOUCH_BEGAN)
         for _, p in ipairs({
           { "moved", ax.Handler.EVENT_TOUCH_MOVED },
@@ -691,7 +691,10 @@ do
         _defCls(_lcls, "getTouchPriority", function(self) return _st(self).priority end)
         _defCls(_lcls, "registerScriptTouchHandler", function(self, fn, isMulti, prio, swallows)
           local s = _st(self)
-          s.handler, s.isMulti, s.priority, s.swallows = fn, isMulti and true or false, tonumber(prio) or s.priority, swallows and true or false
+          s.handler = fn
+          if isMulti ~= nil then s.isMulti = isMulti and true or false end
+          if prio ~= nil then s.priority = tonumber(prio) or s.priority end
+          if swallows ~= nil then s.swallows = swallows and true or false end
           s.mode = s.isMulti and 0 or 1
           _rebuild(self)
         end)
@@ -747,23 +750,25 @@ do
         local r = self.getTitleRenderer and self:getTitleRenderer()
         if r then return _disableStroke(r) end
       end)
-      _defCls(axui.Button, "setTitleOffsetPosition", function(self, x, y)
+      local _btnOff = setmetatable({}, { __mode = "k" })
+      local function _applyBtnOff(self, dx, dy)
         local r = self.getTitleRenderer and self:getTitleRenderer()
         if r and r.setPosition then
-          local px = r.getPositionX and r:getPositionX() or 0
-          local py = r.getPositionY and r:getPositionY() or 0
-          local dx = type(x) == "table" and (tonumber(x.x or x[1]) or 0) or (tonumber(x) or 0)
-          local dy = type(x) == "table" and (tonumber(x.y or x[2]) or 0) or (tonumber(y) or 0)
+          local prev = _btnOff[self] or { x = 0, y = 0 }
+          local px = (r.getPositionX and r:getPositionX() or 0) - prev.x
+          local py = (r.getPositionY and r:getPositionY() or 0) - prev.y
+          _btnOff[self] = { x = dx, y = dy }
           r:setPosition(px + dx, py + dy)
         end
+      end
+      _defCls(axui.Button, "setTitleOffsetPosition", function(self, x, y)
+        local dx = type(x) == "table" and (tonumber(x.x or x[1]) or 0) or (tonumber(x) or 0)
+        local dy = type(x) == "table" and (tonumber(x.y or x[2]) or 0) or (tonumber(y) or 0)
+        _applyBtnOff(self, dx, dy)
       end)
       _defCls(axui.Button, "setTitleOffsetY", function(self, y)
-        local r = self.getTitleRenderer and self:getTitleRenderer()
-        if r and r.setPosition then
-          local px = r.getPositionX and r:getPositionX() or 0
-          local py = r.getPositionY and r:getPositionY() or 0
-          r:setPosition(px, py + (tonumber(y) or 0))
-        end
+        local prev = _btnOff[self] or { x = 0, y = 0 }
+        _applyBtnOff(self, prev.x, tonumber(y) or 0)
       end)
     end
   end
@@ -775,10 +780,15 @@ do
       if text == nil then return _origCreate(cls) end
       local fn, fs = tostring(fontName or "Arial"), tonumber(fontSize) or 20
       if fn:sub(-4):lower() == ".fnt" and ax.Label.createWithBMFont then
-        return ax.Label:createWithBMFont(fn, tostring(text), hAlign or 0, tonumber(fontSize) or 0, CCPointZero)
+        local maxW = (type(dims) == "table" and tonumber(dims.width)) or 0
+        return ax.Label:createWithBMFont(fn, tostring(text), hAlign or 0, maxW, CCPointZero)
       end
-      if ax.FileUtils and ax.FileUtils:getInstance():isFileExist(fn) and ax.Label.createWithTTF then
-        return ax.Label:createWithTTF(tostring(text), fn, fs, dims or CCSizeZero, hAlign or 0, vAlign or 0)
+      if ax.FileUtils and ax.Label.createWithTTF then
+        local fu = ax.FileUtils:getInstance()
+        local resolvedFn = fu:isFileExist(fn) and fn or (fu:isFileExist("fonts/" .. fn) and ("fonts/" .. fn) or nil)
+        if resolvedFn then
+          return ax.Label:createWithTTF(tostring(text), resolvedFn, fs, dims or CCSizeZero, hAlign or 0, vAlign or 0)
+        end
       end
       return ax.Label:createWithSystemFont(tostring(text), fn, fs, dims or CCSizeZero, hAlign or 0, vAlign or 0)
     end)
@@ -849,8 +859,16 @@ do
     _defCls(ax.Menu, "createWithItem", function(cls, item) return item and cls:create(item) or cls:create() end)
     _defCls(ax.Menu, "createWithArray", function(cls, arr)
       local m = cls:create()
-      if m and type(arr) == "table" then
-        for i = 1, #arr do if arr[i] then m:addChild(arr[i]) end end
+      if m and arr ~= nil then
+        if type(arr) == "table" then
+          for i = 1, #arr do if arr[i] then m:addChild(arr[i]) end end
+        elseif type(arr.count) == "function" and type(arr.objectAtIndex) == "function" then
+          local n = arr:count() or 0
+          for i = 0, n - 1 do
+            local it = arr:objectAtIndex(i)
+            if it then m:addChild(it) end
+          end
+        end
       end
       return m
     end)

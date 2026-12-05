@@ -33,7 +33,8 @@ end
 return b
 end
 function parseCsvData(a,b)
-if string.len(b)<2 then
+a._dataTable=a._dataTable or{}
+if not b or string.len(b)<2 then
 return print(a:getTableName().."的csvdata是空的")
 end
 a:setCsvData(b)

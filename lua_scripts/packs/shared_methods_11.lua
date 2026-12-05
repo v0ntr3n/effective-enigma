@@ -2226,6 +2226,7 @@ end
 local c=a.recordMap[b]
 if(c==nil)then
 c=super.getRowById(a,b)
+if c==nil then return nil end
 local d={}
 local e={}
 local f={}

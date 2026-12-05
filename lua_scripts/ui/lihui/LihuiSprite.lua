@@ -17,14 +17,14 @@ a._spine:getSprite():setGray(b)
 end
 end
 function getSprite(a)
-return a._spine:getSprite()
+return a._spine and a._spine:getSprite()or nil
 end
 function setColor(a,b)
-a._spine:setColor(b)
+if a._spine then a._spine:setColor(b)end
 a._bgImg:setColor(b)
 end
 function setFlipX(a,b)
-a._spine:setFlipX(b)
+if a._spine then a._spine:setFlipX(b)end
 a._bgImg:setFlipX(b)
 end
 function setAnchorPoint(a,b)
@@ -43,6 +43,7 @@ if a._id==b then return end
 a._id=b
 a:_clearSpine()
 a._info=g.databaseManager.spineLihuiReader:getRowById(a._id)
+if not a._info then a._bgImg:setVisible(false)return end
 a._spine=g.spineSpriteManager:getLihuiSpineSprite(a._info["spine_id"])
 a:addChild(a._spine)
 if a._info["png_name"]and a._info["png_name"]~=""then
@@ -59,7 +60,7 @@ a._bgImg:setVisible(false)
 a._bgImgPos=ccp(0,0)
 end
 local d=g.databaseManager.spineReader:getRowById(a._id)
-if d["reversal"]then
+if d and d["reversal"]then
 a:setFlipX(true)
 end
 end

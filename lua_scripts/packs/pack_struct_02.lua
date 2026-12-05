@@ -236,8 +236,10 @@ local c=a.armingDetail
 for d,e in pairs(b)do
 if(e["item_id"])then
 local f=(a.ItemFactory or ItemFactory):creatItem(e)
+if f then
 f["formationPos"]=a.position
 c[tostring(d)]=f
+end
 end
 end
 end
@@ -2463,21 +2465,19 @@ function getName(self)if(self.isProtagonist)then return g.mainData.userdata.unam
 return self.record["name"]elseif(self.is_goldMax)then return self.record["name"]elseif(self.is_awakeChange)then
 return self.record["awake_name"]else return self.record["name"]end end
 function getLihuiId(self)if(self.isProtagonist and g.mainData.userdata.dress_id)then local record=g.databaseManager.fashionReader:getRowById(g.mainData.userdata.dress_id)
-return record["lihui_id"][self.record.sex]elseif(self.dress_id>0)then local record=g.databaseManager.heroDressReader:getRowById(self.dress_id)
-return record["lh_id"]elseif(self.is_darkGoldMax)then return self.record["lh_id"]elseif(self.is_goldMax)then
-return self.record["lh_id"]elseif(self.is_awakeChange)then return self.record["awake_lh_id"]else return self.record["lh_id"]
+if record and record["lihui_id"]then return record["lihui_id"][self.record.sex]end end if(self.dress_id>0)then local record=g.databaseManager.heroDressReader:getRowById(self.dress_id)
+if record then return record["lh_id"]end end if(self.is_darkGoldMax)then return self.record["lh_id"]elseif(self.is_goldMax)then return self.record["lh_id"]elseif(self.is_awakeChange)then return self.record["awake_lh_id"]else return self.record["lh_id"]
 end end function getMotionId(self)if(self.isProtagonist and g.mainData.userdata.dress_id)then local record=g.databaseManager.fashionReader:getRowById(g.mainData.userdata.dress_id)
-return record["model"][self.record.sex]elseif(self.dress_id>0)then local record=g.databaseManager.heroDressReader:getRowById(self.dress_id)
-return record["motion_id"]elseif self.is_darkGoldMax then return self.record["motion_id"]elseif self.is_goldMax then
-return self.record["motion_id"]elseif(self.is_awakeChange)then return self.record["awake_motion_id"]else
+if record and record["model"]then return record["model"][self.record.sex]end end if(self.dress_id>0)then local record=g.databaseManager.heroDressReader:getRowById(self.dress_id)
+if record then return record["motion_id"]end end if self.is_darkGoldMax then return self.record["motion_id"]elseif self.is_goldMax then return self.record["motion_id"]elseif(self.is_awakeChange)then return self.record["awake_motion_id"]else
 return self.record["motion_id"]end end
 function getIsDress(self)if(self.isProtagonist and g.mainData.userdata.dress_id)then return true elseif(self.dress_id>0)then
 return true end return false end
 function getPictureOffsetId(self)if(self.isProtagonist and g.mainData.userdata.dress_id)then local record=g.databaseManager.fashionReader:getRowById(g.mainData.userdata.dress_id)
-return record["picture_offset_id"][self.record.sex]else return self.record["picture_offset_id"]end end
+if record and record["picture_offset_id"]then return record["picture_offset_id"][self.record.sex]end end return self.record["picture_offset_id"]end
 function getHeadPic(self)if(self.isProtagonist and g.mainData.userdata.dress_id)then local record=g.databaseManager.fashionReader:getRowById(g.mainData.userdata.dress_id)
-return record["head_pic"][self.record.sex]elseif(self.dress_id>0)then local record=g.databaseManager.heroDressReader:getRowById(self.dress_id)
-return record["head_pic"]elseif self.is_darkGoldMax then return self.record["head_pic"]elseif self.is_goldMax then
+if record and record["head_pic"]then return record["head_pic"][self.record.sex]end end if(self.dress_id>0)then local record=g.databaseManager.heroDressReader:getRowById(self.dress_id)
+if record then return record["head_pic"]end end if self.is_darkGoldMax then return self.record["head_pic"]elseif self.is_goldMax then
 return self.record["head_pic"]elseif(self.is_awakeChange)then return self.record["awake_head_pic"]else
 return self.record["head_pic"]end end
 function getNameWitheEvolveLevel(self)local level=" "if(self.evolve_level>0)then level=string.format("+%s",self.evolve_level)
@@ -2657,8 +2657,8 @@ function getUnGoldHtid(self)return self["record"]["awake_id"]end _TierMixin.defS
 _TierMixin.defSetHeroRankAndLevel(_M,"DarkGold","darkGold","hero_darkGold_number")_TierMixin.defSetHeroRankAndLevel(_M,"PurpleGold","purpleGold","hero_purpleGold_number")
 _TierMixin.defSetHeroRankAndLevel(_M,"ColorGold","colorGold","hero_colorGold_number")_TierMixin.defSetHeroRankAndLevel(_M,"TrayGold","trayGold","hero_trayGold_number")
 _TierMixin.defSetHeroRankAndLevel(_M,"GildGold","gildGold","hero_gildGold_number")_TierMixin.defSetHeroRankAndLevel(_M,"IronGold","ironGold","hero_ironGold_number")
-function setPillRankAndLevel(self,rank,level)self.pill_rank=rank self.pill_level=level local pill_rank_level=g.mainData.userdata.currentConfig["pill_number"]
-self.is_pillMax=self.pill_rank>=pill_rank_level[1]self.pill_level_index=rank*pill_rank_level[2]+level end
+function setPillRankAndLevel(self,rank,level)self.pill_rank=rank or 0 self.pill_level=level or 0 local pill_rank_level=g.mainData.userdata and g.mainData.userdata.currentConfig and g.mainData.userdata.currentConfig["pill_number"]
+if type(pill_rank_level)=="table"and pill_rank_level[1]and pill_rank_level[2]then self.is_pillMax=self.pill_rank>=pill_rank_level[1]self.pill_level_index=self.pill_rank*pill_rank_level[2]+self.pill_level else self.is_pillMax=false self.pill_level_index=0 end end
 _TierMixin.defHeroReborn(_M,"Gold","gold","awake_id","clearHeroGoldAttrAddAll",{resetGoldStatus=true,notifyHeroChange=true})
 _TierMixin.defHeroReborn(_M,"DarkGold","darkGold","darkGold_beforeId","clearHeroDarkGoldAttrAddAll",{markWash=true,markMorale=true,notifyHeroChange=true,updateUnionMap=true})
 _TierMixin.defHeroReborn(_M,"PurpleGold","purpleGold","hero_purpleGold_beforeId","clearHeroPurpleGoldAttrAddAll",{markWash=true,updateUnionMap=true})

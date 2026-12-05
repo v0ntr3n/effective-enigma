@@ -643,6 +643,12 @@ std::string AccountAuthProvider::defaultSessionFile() {
         }
         return fsPathToUtf8(axmolSess);
     }
+    if (const std::string home = readEnvUtf8("HOME"); !home.empty()) {
+        const fs::path linuxSess = utf8ToFsPath(home) / ".local" / "share" / "GCLIENT_AXMOL" / "account_session.json";
+        std::error_code ec;
+        fs::create_directories(linuxSess.parent_path(), ec);
+        return fsPathToUtf8(linuxSess);
+    }
     return "account_session.json";
 }
 

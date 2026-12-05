@@ -74,16 +74,21 @@ pub fn form_decode(input: &str) -> String {
 /// Splits an HTTP request target (e.g. `/phone/gethash/?pid=123&sign=abc` or full URL)
 /// into `(normalized_path, raw_query)`.
 pub fn split_request_target(target: &str) -> (String, String) {
+    let strip_authority = |rest: &str| -> String {
+        match (rest.find('/'), rest.find('?')) {
+            (Some(s), Some(q)) if s < q => rest[s..].to_string(),
+            (_, Some(q)) => format!("/{}", &rest[q..]),
+            (Some(s), None) => rest[s..].to_string(),
+            (None, None) => "/".to_string(),
+        }
+    };
+    let without_scheme_owned: String;
     let without_scheme = if let Some(rest) = target.strip_prefix("http://") {
-        match rest.find('/') {
-            Some(pos) => &rest[pos..],
-            None => "/",
-        }
+        without_scheme_owned = strip_authority(rest);
+        without_scheme_owned.as_str()
     } else if let Some(rest) = target.strip_prefix("https://") {
-        match rest.find('/') {
-            Some(pos) => &rest[pos..],
-            None => "/",
-        }
+        without_scheme_owned = strip_authority(rest);
+        without_scheme_owned.as_str()
     } else {
         target
     };

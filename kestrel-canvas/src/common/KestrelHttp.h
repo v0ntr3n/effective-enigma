@@ -161,17 +161,19 @@ inline size_t appendWriteCb(char* ptr, size_t size, size_t nmemb, void* userdata
     return total;
 }
 
-inline std::mutex& cookieShareMutex() {
-    static std::mutex s_mtx;
-    return s_mtx;
+inline std::mutex& cookieShareMutexFor(curl_lock_data data) {
+    static std::array<std::mutex, CURL_LOCK_DATA_LAST + 1> s_mtxs;
+    const size_t idx = (data >= 0 && static_cast<size_t>(data) < s_mtxs.size())
+        ? static_cast<size_t>(data) : 0u;
+    return s_mtxs[idx];
 }
 
-inline void curlShareLockCb(CURL*, curl_lock_data, curl_lock_access, void*) {
-    cookieShareMutex().lock();
+inline void curlShareLockCb(CURL*, curl_lock_data data, curl_lock_access, void*) {
+    cookieShareMutexFor(data).lock();
 }
 
-inline void curlShareUnlockCb(CURL*, curl_lock_data, void*) {
-    cookieShareMutex().unlock();
+inline void curlShareUnlockCb(CURL*, curl_lock_data data, void*) {
+    cookieShareMutexFor(data).unlock();
 }
 } // namespace detail
 

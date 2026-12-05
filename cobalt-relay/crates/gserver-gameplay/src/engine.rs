@@ -178,7 +178,13 @@ pub(crate) fn parse_optional_positive_dto_u32(
     }
     let parsed = match v {
         DtoValue::Int(n) => Some(*n),
-        DtoValue::Float(d) if d.is_finite() && d.fract() == 0.0 && (*d as i64 as f64) == *d => {
+        DtoValue::Float(d)
+            if d.is_finite()
+                && d.fract() == 0.0
+                && *d >= (i64::MIN as f64)
+                && *d < (i64::MAX as f64)
+                && (*d as i64 as f64) == *d =>
+        {
             Some(*d as i64)
         }
         DtoValue::Str(s) => s.trim().parse::<i64>().ok(),
@@ -202,7 +208,13 @@ pub(crate) fn parse_optional_nonneg_dto_u32(
     }
     let parsed = match v {
         DtoValue::Int(n) => Some(*n),
-        DtoValue::Float(d) if d.is_finite() && d.fract() == 0.0 && (*d as i64 as f64) == *d => {
+        DtoValue::Float(d)
+            if d.is_finite()
+                && d.fract() == 0.0
+                && *d >= (i64::MIN as f64)
+                && *d < (i64::MAX as f64)
+                && (*d as i64 as f64) == *d =>
+        {
             Some(*d as i64)
         }
         DtoValue::Str(s) => s.trim().parse::<i64>().ok(),
@@ -226,7 +238,13 @@ pub(crate) fn parse_optional_positive_dto_u64(
     }
     let parsed = match v {
         DtoValue::Int(n) => Some(*n),
-        DtoValue::Float(d) if d.is_finite() && d.fract() == 0.0 && (*d as i64 as f64) == *d => {
+        DtoValue::Float(d)
+            if d.is_finite()
+                && d.fract() == 0.0
+                && *d >= (i64::MIN as f64)
+                && *d < (i64::MAX as f64)
+                && (*d as i64 as f64) == *d =>
+        {
             Some(*d as i64)
         }
         DtoValue::Str(s) => s.trim().parse::<i64>().ok(),
@@ -250,7 +268,13 @@ pub(crate) fn parse_optional_nonneg_dto_u64(
     }
     let parsed = match v {
         DtoValue::Int(n) => Some(*n),
-        DtoValue::Float(d) if d.is_finite() && d.fract() == 0.0 && (*d as i64 as f64) == *d => {
+        DtoValue::Float(d)
+            if d.is_finite()
+                && d.fract() == 0.0
+                && *d >= (i64::MIN as f64)
+                && *d < (i64::MAX as f64)
+                && (*d as i64 as f64) == *d =>
+        {
             Some(*d as i64)
         }
         DtoValue::Str(s) => s.trim().parse::<i64>().ok(),
@@ -839,7 +863,7 @@ impl GameplayEngine {
                 | "clanshop.getShopInfo"
                 | "towershop.getShopInfo"
                 | "mysteryshop.getShopInfo" => {
-                    let default_type = match req.method.as_str() {
+                    let default_type = match m {
                         "arenashop.getShopInfo" => 2,
                         "soulshop.getShopInfo" => 3,
                         "clanshop.getShopInfo" => 5,
@@ -1497,6 +1521,9 @@ impl GameplayEngine {
                             ]))
                         } else {
                             let player = self.players.get_mut(&uid).unwrap();
+                            let player_backup = player.clone();
+                            let copy_backup = self.copy.clone();
+                            let mut staged_pushes = Vec::new();
                             let mut last_ret = DtoValue::map([
                                 ("ret", DtoValue::from("ok")),
                                 ("reset_num", DtoValue::from(0u32)),
@@ -1507,7 +1534,7 @@ impl GameplayEngine {
                                     player, chapter_id, copy_id, now_ts, is_tm,
                                 ) {
                                     Ok((ret, pushes)) => {
-                                        client_pushes.extend(pushes);
+                                        staged_pushes.extend(pushes);
                                         last_ret = ret;
                                     }
                                     Err(e) => {
@@ -1517,8 +1544,15 @@ impl GameplayEngine {
                                 }
                             }
                             match res_err {
-                                Some(e) => Err(e),
-                                None => Ok(last_ret),
+                                Some(e) => {
+                                    *player = player_backup;
+                                    self.copy = copy_backup;
+                                    Err(e)
+                                }
+                                None => {
+                                    client_pushes.extend(staged_pushes);
+                                    Ok(last_ret)
+                                }
                             }
                         }
                     } else {

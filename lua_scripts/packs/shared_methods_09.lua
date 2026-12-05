@@ -7037,7 +7037,7 @@ a:addHeroIcon(b)
 end
 S[6712]=function(a,b)
 local c=g.databaseManager.herogiftReader:getRowById(b)
-if(c["add_all_attri_type"]and c["add_all_attri"])then
+if(c and c["add_all_attri_type"]and c["add_all_attri"])then
 local d={}
 for e,f in ipairs(c["add_all_attri"])do
 d[f[1]]=f[2]

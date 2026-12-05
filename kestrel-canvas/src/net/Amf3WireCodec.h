@@ -4,6 +4,7 @@
 #include "common/KestrelBinaryReader.h"
 
 #include <algorithm>
+#include <charconv>
 #include <bit>
 #include <cctype>
 #include <cstdint>
@@ -122,8 +123,12 @@ struct Amf3Value {
             if (it != fields.end()) return &it->second;
             if (kind == Kind::Array && !key.empty() &&
                 std::all_of(key.begin(), key.end(), [](unsigned char c) { return std::isdigit(c); })) {
-                const size_t luaIdx = static_cast<size_t>(std::stoull(key));
-                if (luaIdx >= 1 && luaIdx <= dense.size()) return &dense[luaIdx - 1];
+                uint64_t luaIdx = 0;
+                const auto [ptr, ec] = std::from_chars(key.data(), key.data() + key.size(), luaIdx);
+                if (ec == std::errc{} && ptr == key.data() + key.size() &&
+                    luaIdx >= 1 && luaIdx <= dense.size()) {
+                    return &dense[static_cast<size_t>(luaIdx - 1)];
+                }
             }
         }
         return nullptr;

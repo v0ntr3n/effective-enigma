@@ -842,7 +842,7 @@ do
           local argc, argv = select("#", ...), { ... }
           local ok, err = xpcall(function() return origOnModAvail(self, ret, _unpack(argv, 1, argc)) end, _tbHandler)
           if not ok then
-            _logWarn("BaseProxy:_onModuleDataAvailable error: " .. tostring(err))
+            if type(CCLuaLog) == "function" then CCLuaLog("[NetResilience] BaseProxy:_onModuleDataAvailable error: " .. tostring(err)) end
             _resetProxyOnFailure(self, nil)
           end
         end

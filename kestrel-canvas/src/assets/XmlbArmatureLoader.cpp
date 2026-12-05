@@ -1118,6 +1118,8 @@ struct ProtoArmatureSource {
                                 hasStickyBlend = true;
                                 stickySrc      = s;
                                 stickyDst      = d;
+                            } else {
+                                hasStickyBlend = false;
                             }
                         } else {
                             ApplyStickyBlendPair(rec.strEvent == "1",

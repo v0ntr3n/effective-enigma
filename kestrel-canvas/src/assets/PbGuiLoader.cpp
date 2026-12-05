@@ -167,7 +167,15 @@ std::string ResolveLocalAssetPath(const std::string& rawRelPath, const std::stri
     const std::vector<std::string> candidates = BuildRelativeCandidatePaths(rawRelPath, baseDir);
     if (candidates.empty()) return {};
     for (const std::string& cand : candidates) {
-        if (DoesAssetOrTextureVariantExist(cand)) return cand;
+        if (DoesExactAssetFileExist(cand)) return cand;
+        if (endsWithAsciiCI(cand, ".plist") && DoesExactAssetFileExist(cand + "b")) return cand;
+        const std::string extLower = toLowerAscii(cand);
+        if (!extLower.ends_with(".fnt") && !extLower.ends_with(".pb") &&
+            !extLower.ends_with(".xmlb") && !extLower.ends_with(".tmx")) {
+            for (const std::string& texCand : PlistbLoader::BuildTextureCandidatePaths(cand)) {
+                if (DoesExactAssetFileExist(texCand)) return texCand;
+            }
+        }
     }
     return candidates.front();
 }
@@ -241,8 +249,15 @@ std::string ExtractXmlKeyStringValue(const std::string& xml, const char* keyName
     const std::string needle = std::string("<key>") + keyName + "</key>";
     const size_t      kPos   = xml.find(needle);
     if (kPos == std::string::npos) return {};
-    const size_t sOpen = xml.find("<string>", kPos + needle.size());
-    if (sOpen == std::string::npos) return {};
+    const size_t afterKey = kPos + needle.size();
+    const size_t nextKey  = xml.find("<key>", afterKey);
+    const size_t emptyTag = xml.find("<string/>", afterKey);
+    const size_t sOpen    = xml.find("<string>", afterKey);
+    if (emptyTag != std::string::npos && (sOpen == std::string::npos || emptyTag < sOpen) &&
+        (nextKey == std::string::npos || emptyTag < nextKey)) {
+        return {};
+    }
+    if (sOpen == std::string::npos || (nextKey != std::string::npos && sOpen > nextKey)) return {};
     const size_t valStart = sOpen + 8;
     const size_t sClose   = xml.find("</string>", valStart);
     return (sClose == std::string::npos) ? std::string() : xml.substr(valStart, sClose - valStart);
@@ -368,8 +383,26 @@ void WithResolvedCsData(bool hasData,
     if (!hasData) return;
     cocos2d::ui::TextureResType rt = cocos2d::ui::UI_TEX_TYPE_LOCAL;
     const std::string           p  = ResolveCsDataPath(data, baseDir, &rt);
-    if (!p.empty() && (!requireLoadable || CanLoadWidgetTexture(p, rt))) {
+    if (p.empty()) return;
+    if (!requireLoadable || CanLoadWidgetTexture(p, rt)) {
         apply(p.c_str(), rt);
+        return;
+    }
+    // Fallback for textures packed into uiSourcePkg/*.plist atlases under basename
+    // (e.g. UI_main.plist stores "main_headBg.png" while .pb references "uiSource/main/main_headBg.png").
+    if (auto* sfc = ax::SpriteFrameCache::getInstance()) {
+        if (sfc->getSpriteFrameByName(p.c_str()) != nullptr) {
+            apply(p.c_str(), cocos2d::ui::UI_TEX_TYPE_PLIST);
+            return;
+        }
+        const size_t slash = p.find_last_of("/\\");
+        if (slash != std::string::npos && slash + 1 < p.size()) {
+            const std::string base = p.substr(slash + 1);
+            if (sfc->getSpriteFrameByName(base.c_str()) != nullptr) {
+                apply(base.c_str(), cocos2d::ui::UI_TEX_TYPE_PLIST);
+                return;
+            }
+        }
     }
 }
 
@@ -944,12 +977,12 @@ void ApplyScrollViewOptions(cocos2d::ui::ScrollView* sv,
                             const std::string& baseDir) {
     if (!sv) return;
     ApplyLayoutOptions(sv, opt, baseDir);
-    if (opt.has_innerwidth() && opt.has_innerheight()) {
-        sv->setInnerContainerSize(cocos2d::CCSize(opt.innerwidth(), opt.innerheight()));
-    }
     if (opt.has_direction()) {
         sv->setDirection(
             static_cast<cocos2d::ui::SCROLLVIEW_DIR>(static_cast<int>(opt.direction())));
+    }
+    if (opt.has_innerwidth() && opt.has_innerheight()) {
+        sv->setInnerContainerSize(cocos2d::CCSize(opt.innerwidth(), opt.innerheight()));
     }
     if (opt.has_bounceenable()) sv->setBounceEnabled(opt.bounceenable());
     sv->setScrollBarEnabled(false);

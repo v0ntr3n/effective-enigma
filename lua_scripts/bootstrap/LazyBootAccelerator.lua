@@ -350,6 +350,7 @@ _materializing[key]=nil
 if not ok then
 error(val,2)
 end
+_lazyRegistry[key]=nil
 rawset(gTbl,key,val)
 return val
 end

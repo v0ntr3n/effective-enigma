@@ -195,9 +195,10 @@ f=(f and f~=0)and f or 1
 a.record=g.databaseManager.fashionReader:getRowById(f)
 e=g.databaseManager.heroReader:getRowById(b).init_quality
 local h=g.databaseManager.currentConfigReader:getHeroTypeByUtid(b)
-local i=a.record["head_pic"][h]
+local _hrow=g.databaseManager.heroReader:getRowById(b)
+local i=(a.record and a.record["head_pic"] and a.record["head_pic"][h]) or (_hrow and _hrow.head_pic) or "100001"
 local j=string.format("%s%s.png",g.resPathConst.Icon,i)
-local k=CCSprite:create(j)
+local k=CCSprite:create(j) or CCSprite:create()
 k:addChild(a:getBgByQuality(e),-1)
 k:setScale(c/normalHead_W)
 return k

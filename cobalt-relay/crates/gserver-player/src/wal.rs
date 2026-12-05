@@ -325,7 +325,19 @@ impl WriteAheadLog {
         }
         // Close open WAL handle before renaming so Windows NTFS MoveFileExW succeeds.
         let _ = self.file.take();
-        fs::rename(&tmp_path, &self.path)?;
+        if let Err(err) = fs::rename(&tmp_path, &self.path) {
+            let _ = fs::remove_file(&tmp_path);
+            if let Ok(mut restored) = OpenOptions::new()
+                .create(true)
+                .read(true)
+                .append(true)
+                .open(&self.path)
+            {
+                let _ = restored.seek(SeekFrom::End(0));
+                self.file = Some(restored);
+            }
+            return Err(err.into());
+        }
         if let Some(parent) = self.path.parent() {
             if let Ok(dir) = File::open(parent) {
                 let _ = dir.sync_all();

@@ -1535,8 +1535,7 @@ if self._data.dbItem.type==g.itemConsts.NORMAL_ENVELOPE then self.bt:setVisible(
 self.bt:setTitleText(lang("zyl_bag_14"))else self.bt:setTitleText(self._data.dbItem.use_icon_text)end
 self:addItemIcon(data)if data["text"]["expire_time"]then self.lb_time:setVisible(true)self.lb_time_num:setVisible(true)
 local over_time=data["text"]["expire_time"]-g.timeManager:getServerTime()if over_time>0 then self.time_LblAdapter:setLessTime(over_time)
-else self.lb_time_num:setText(lang("translate_2714"))end else self.lb_time:setVisible(false)self.lb_time_num:setVisible(false)
-end if data.time and data.dbItem.time then self.lb_time:setVisible(true)self.lb_time_num:setVisible(true)
+else self.lb_time_num:setText(lang("translate_2714"))end elseif data.time and data.dbItem.time then self.lb_time:setVisible(true)self.lb_time_num:setVisible(true)
 local over_time=data.time+data.dbItem.time-g.timeManager:getServerTime()if over_time>0 then self.time_LblAdapter:setLessTime(over_time)
 else self.lb_time_num:setText(lang("translate_2714"))end else self.lb_time:setVisible(false)self.lb_time_num:setVisible(false)
 end end function addItemIcon(self,itemInfo)if self.itemIcon==nil then self.itemIcon=g.priceIconFactory:createIconById(g.priceTypeConst.ITEM,itemInfo.templateId,1,g.priceTypeConst.TYPE_5,false,g.priceTypeConst.TIPS_TYPE_CLICK,false,true,false,g.soundConst.SOUND_CHAT_SEND_BTN)

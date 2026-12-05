@@ -3022,7 +3022,7 @@ string.format("%s 处于占位节点状态(0 animations)，跳过动作：%s",to
 return nil
 end
 local f=a:_resolveAnimationName(b)
-if a.curAnimation~=b or a.curAnimationLoop~=e then
+if a.curAnimation~=b or a.curAnimationLoop~=e or e==false then
 a.curAnimation=b
 a.curAnimationLoop=e
 a._placeholderEndFired=false

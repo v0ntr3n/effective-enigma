@@ -1087,7 +1087,7 @@ fn activate_month_card(
     let prev = obj_nested(&mc, &slot_k);
     let prev_end = obj_u64(&prev, "end_time", 0);
     let receive_time = obj_u64(&prev, "receive_time", 0);
-    let end_time = prev_end.max(now_ts).saturating_add(days.max(1) * 86_400);
+    let end_time = prev_end.max(now_ts).saturating_add(days.max(1).saturating_mul(86_400));
 
     let mut entry = BTreeMap::new();
     entry.insert("slot".into(), PlayerJson::from(slot));
@@ -1688,8 +1688,8 @@ fn vnd_or_rmb_to_nb(price: u64) -> u64 {
         990_000..=1_050_000 => 2_500,
         1_490_000..=1_550_000 => 3_880,
         1_990_000..=2_400_000 => 5_800,
-        p if p >= 1_000 => ((p * 25) / 10_000).max(10),
-        rmb => (rmb * 10).max(10),
+        p if p >= 1_000 => (p.saturating_mul(25) / 10_000).max(10),
+        rmb => rmb.saturating_mul(10).max(10),
     }
 }
 
@@ -4359,6 +4359,7 @@ pub fn try_handle_event_or_pay_rpc(
                 return Some(Err("invalid_discount_id".into()));
             };
             let mut delta = BagDelta::new();
+            let mut summoned_hids: Vec<u64> = Vec::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 let mut dc = get_sub_obj(p, "festival_discount");
                 let k = id.to_string();
@@ -4375,11 +4376,12 @@ pub fn try_handle_event_or_pay_rpc(
                     .checked_mul(u64::from(num))
                     .ok_or_else(|| PlayerError::InvalidParameter("invalid_buy_num".into()))?;
                 p.consume_currency(CurrencyType::Gold, total_gold, now_ts)?;
-                let (d, _) = grant_triplets(
+                let (d, hids) = grant_triplets(
                     p,
                     &[(offer.reward_type, offer.reward_tid, total_qty)],
                     now_ts,
                 )?;
+                summoned_hids.extend(hids);
                 delta.merge(d);
                 dc.insert(k, PlayerJson::from(bought + num));
                 set_sub_obj(p, "festival_discount", dc);
@@ -4393,6 +4395,9 @@ pub fn try_handle_event_or_pay_rpc(
             let mut pushes = Vec::new();
             if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
                 pushes.push(bp);
+            }
+            if let Some(hp) = crate::player_rpcs::build_new_heroes_env(updated, &summoned_hids, is_tm, now_i64) {
+                pushes.push(hp);
             }
             pushes.push(build_user_update_env(updated, is_tm, now_i64));
             Some(Ok(PlayerRpcSuccess {

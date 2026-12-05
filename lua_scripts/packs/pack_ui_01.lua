@@ -933,7 +933,7 @@ function getData(self)if classNameMap then return classNameMap end classNameMap=
 classNameMap["CheckBox"]="CheckBox"classNameMap["Image"]="ImageView"classNameMap["AtlasLabel"]="LabelAtlas"
 classNameMap["BitmapLabel"]="LabelBMFont"classNameMap["ProgressBar"]="LoadingBar"classNameMap["Slider"]="Slider"
 classNameMap["Label"]="Label"classNameMap["TextField"]="TextField"classNameMap["Panel"]="Layout"
-classNameMap["ScrollView"]="ScrollView"classNameMap["ListView"]="ListView"classNameMap["PagetView"]="PageView"
+classNameMap["ScrollView"]="ScrollView"classNameMap["ListView"]="ListView"classNameMap["PageView"]="PageView"classNameMap["PagetView"]="PageView"
 return classNameMap end function getUIByName(self,name)local history=self._widgetGetHistoryMap[name]if history and not(tolua and tolua.isnull and tolua.isnull(history))then
 return history end local temp=self:getWidgetByName(name)if temp then local clName=self:getClassNameByKey(name)
 if clName==nil then Logger.showWarning("没有找到可以匹配的cocostudio组件类型"..name)Logger.showFatal("没有找到可以匹配的cocostudio组件类型"..name)
@@ -1118,7 +1118,7 @@ end g.util:adapterNodePosition(self._rootLayout,false)else self:clearRootLayout(
 function resetVisibleStatus(self,b)end
 function clickOutSideHandler(self)self:close()end
 function clearRootLayout(self)if self._tipImg then if not tolua.isnull(self._tipImg)then if self._tipImg:getParent()then self._tipImg:removeFromParentAndCleanup(true);end
-end self._tipImg=nil end if self._rootLayout then self._rootLayout:setTouchEnabled(false)self._rootLayout=nil
+end self._tipImg=nil end if self._rootLayout then if not tolua.isnull(self._rootLayout)then self._rootLayout:setTouchEnabled(false)if self._rootLayout:getParent()then self._rootLayout:removeFromParentAndCleanup(true)end end self._rootLayout=nil
 end end function addTransparentBlock(self)self._basePanelLayoutBg=Layout:create()self._basePanelLayoutBg:setSize(g.config.designSize);
 g.selfAdaptationBgUtil.setLayoutScaleX(self._basePanelLayoutBg)self._basePanelLayoutBg:setBackGroundColorType(LAYOUT_COLOR_SOLID)
 self._basePanelLayoutBg:setBackGroundColor(ccc3(0,0,0))self._basePanelLayoutBg:setBackGroundColorOpacity(0)
@@ -2352,12 +2352,13 @@ local c=(a._listView:getDirection()==2)
 local d=c and a._cellContainer:getSize().width or a._cellContainer:getSize().height
 local e=c and a._listView:getSize().width or a._listView:getSize().height
 d=d-e
+if d<=0 then a:jumpToPercent(0)return end
 local f=b(c,e)
 local g=f/d*100
-if g>100 then
-g=100
-elseif g<0 then
+if g~=g or g<0 then
 g=0
+elseif g>100 then
+g=100
 end
 a:jumpToPercent(g)
 end
@@ -2422,6 +2423,7 @@ if c>100 then c=100 end
 if a._listView==nil then return end
 a:_resetLastScrollPercent(c)
 local function e()
+if not a._listView or(tolua and tolua.isnull and tolua.isnull(a._listView))then return end
 a:resetData(b,false)
 if a._scorllDir==SCROLL_DIR_HORIZONTAL then
 a._listView:jumpToPercentHorizontal(c)
@@ -3438,7 +3440,7 @@ local j=ccpMidpoint(_global_mlayer_p1,_global_mlayer_p2)
 local k=ccpDistance(_global_layer_p1,_global_layer_p2)
 a:setZoomScale(d:getScale()*k/a.distance,j)
 end
-elseif b=="ended"then
+elseif b=="ended"or b=="cancelled"then
 for l=1,#c/3 do
 if a._touchPointsMap[c[l*3]]then
 if c[l*3]==0 or c[l*3]==1 then

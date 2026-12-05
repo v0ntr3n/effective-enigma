@@ -11,7 +11,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <mutex>
+#include <unordered_map>
 #include <set>
 #include <string_view>
 #include <vector>
@@ -451,8 +453,12 @@ bool CConfigurationManager::init() { return true; }
 void CConfigurationManager::closeAllDbs() {
     std::lock_guard<std::recursive_mutex> lock(g_configSqliteMutex);
     for (CTable* tbl : m_ownedTables) {
-        if (tbl) tbl->finalizeStatements();
+        if (tbl) {
+            tbl->finalizeStatements();
+            tbl->rebind(nullptr, {});
+        }
     }
+    m_tables.clear();
     for (auto& [path, db] : m_dbs) {
         if (db) {
             while (sqlite3_stmt* leftover = sqlite3_next_stmt(db, nullptr)) {
@@ -522,6 +528,83 @@ sqlite3* CConfigurationManager::openOrGetDb(const std::string& normalizedPath) {
     return db;
 }
 
+namespace {
+
+std::unordered_map<std::string, std::string> g_kpakExtractedDbPaths;
+
+std::string materializePakDbFile(CCFileUtils* fu, const std::string& pakUri) {
+    static constexpr std::string_view kPrefix = "kpak://";
+    if (!fu || pakUri.size() <= kPrefix.size() || pakUri.compare(0, kPrefix.size(), kPrefix) != 0) {
+        return {};
+    }
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_configSqliteMutex);
+        if (auto it = g_kpakExtractedDbPaths.find(pakUri); it != g_kpakExtractedDbPaths.end()) {
+            if (isRegularFileUtf8(it->second)) return it->second;
+        }
+    }
+
+    ax::Data dbBytes = fu->getDataFromFile(pakUri);
+    if (dbBytes.isNull() || dbBytes.getSize() <= 0) {
+        return {};
+    }
+
+    std::string relPath = pakUri.substr(kPrefix.size());
+    while (!relPath.empty() && (relPath.front() == '/' || relPath.front() == '\\')) {
+        relPath.erase(relPath.begin());
+    }
+    if (relPath.empty() || relPath.find("..") != std::string::npos) {
+        return {};
+    }
+
+    std::error_code ec;
+    fs::path baseDir;
+    const std::string writable = fu->getWritablePath();
+    if (!writable.empty()) {
+        baseDir = gclient::utf8::utf8ToFsPath(writable) / "_kpak_db_cache";
+    } else {
+        baseDir = fs::temp_directory_path(ec) / "gclient_kpak_db_cache";
+    }
+    const fs::path targetPath = baseDir / gclient::utf8::utf8ToFsPath(relPath);
+    fs::create_directories(targetPath.parent_path(), ec);
+    if (ec) return {};
+
+    const auto expectedSize = static_cast<uintmax_t>(dbBytes.getSize());
+    if (!fs::is_regular_file(targetPath, ec) || fs::file_size(targetPath, ec) != expectedSize) {
+        fs::path tmpPath = targetPath;
+        tmpPath += ".tmp";
+        {
+            std::ofstream ofs(tmpPath, std::ios::binary | std::ios::trunc);
+            if (!ofs.is_open()) return {};
+            ofs.write(reinterpret_cast<const char*>(dbBytes.getBytes()), dbBytes.getSize());
+            ofs.flush();
+            if (!ofs.good()) {
+                fs::remove(tmpPath, ec);
+                return {};
+            }
+        }
+        fs::rename(tmpPath, targetPath, ec);
+        if (ec) {
+            fs::remove(targetPath, ec);
+            ec.clear();
+            fs::rename(tmpPath, targetPath, ec);
+            if (ec) {
+                fs::remove(tmpPath, ec);
+                return {};
+            }
+        }
+    }
+
+    const std::string outUtf8 = targetPath.u8string();
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_configSqliteMutex);
+        g_kpakExtractedDbPaths[pakUri] = outUtf8;
+    }
+    return outUtf8;
+}
+
+} // namespace
+
 std::string CConfigurationManager::getDbFile(const std::string& dbFile) {
     if (dbFile.empty()) return {};
     CCFileUtils* fu = ax::FileUtils::getInstance();
@@ -530,7 +613,12 @@ std::string CConfigurationManager::getDbFile(const std::string& dbFile) {
     const std::string candidates[] = {dbFile, "database/" + dbFile, "res/database/" + dbFile};
     for (const std::string& cand : candidates) {
         const std::string full = fu->fullPathForFilename(cand);
-        if (!full.empty() && isRegularFileUtf8(full)) return full;
+        if (full.empty()) continue;
+        if (isRegularFileUtf8(full)) return full;
+        if (full.rfind("kpak://", 0) == 0) {
+            const std::string materialized = materializePakDbFile(fu, full);
+            if (!materialized.empty()) return materialized;
+        }
     }
     return {};
 }

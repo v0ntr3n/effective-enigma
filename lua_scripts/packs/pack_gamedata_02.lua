@@ -1605,7 +1605,7 @@ end
 end
 end
 function getRewardData(a)return a.reward_data end
-function getBeishu(a)return a.dbItem.size_factor/10000 end
+function getBeishu(a)if not a.dbItem or not a.dbItem.size_factor then return 1 end return a.dbItem.size_factor/10000 end
 function fixedTimeRefreshData(a)a:resetState()a:initdata()end
 function getIsReceived(a)
 Logger.showInfo("self.isReceived --%s",a.isReceived)
@@ -2881,7 +2881,7 @@ end
 a._data=g.databaseManager.activityWebActivity:getRowById(1)
 if g.isSDK then
 local b=g.SDKUtil.getPL()
-for c,d in pairs(a._data.server_notopen)do
+if not a._data then return false end for c,d in pairs(a._data.server_notopen)do
 if b==d then return false end
 end
 end
@@ -5466,7 +5466,7 @@ local b=a.now_day
 if a.now_day>a:getDayDataLen()then
 b=a:getDayDataLen()
 end
-local c=a.dayRebateData["day"][a.now_day].dbItem.retroactive_condition
+local dayRow=a.dayRebateData["day"][b]if not dayRow or not dayRow.dbItem then return end local c=dayRow.dbItem.retroactive_condition
 for d,e in pairs(a.dayRebateData["day"])do
 if e.achieved==1 then
 if e.received==1 then
@@ -5482,7 +5482,7 @@ elseif e.dbItem.id==a.now_day then
 e.status=4
 elseif e.dbItem.id<a.now_day then
 local f=a:getNextSignById(e.dbItem.id)
-local g=a.dayRebateData["day"][a.now_day]["recharge_gold_sum"]
+local g=dayRow["recharge_gold_sum"]or 0
 if f then
 e.show_sign_day=f.dbItem.id
 if g>=c then
@@ -6705,7 +6705,9 @@ function checkHasRpByActId(a,b)
 local c=a.ids[b]
 local d=a:getCurNum(c)
 local e=a:getDbNameByActId(b)
+if not e then return false end
 local f=g.festivalManager:getDb(e)
+if not f then return false end
 local h=f:getAllIds()
 for i,j in ipairs(h)do
 if not a:checkRewardIsGot(c,j)then

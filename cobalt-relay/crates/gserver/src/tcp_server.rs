@@ -324,7 +324,7 @@ fn handle_client_connection(
                             let was_logged_in = session.logged_in_uid;
                             let handled = world.handle_rpc(&mut session, &req);
 
-                            if was_logged_in.is_none() {
+                            if session.logged_in_uid != was_logged_in {
                                 if let Some(uid) = session.logged_in_uid {
                                     world.bind_peer_stream(uid, Arc::clone(&writer));
                                 }

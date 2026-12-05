@@ -297,19 +297,19 @@ impl ClientRxDecoder {
                     false
                 } else if b4 <= 0x01 {
                     // Single-byte AMF3 Undefined (0x00) or Null (0x01) has body_len == 1.
-                    if body_len_usize == 1 && (avail.len() < 8 || avail[5..8] != [1, 1, 1]) {
+                    // If more than 5 bytes arrived (e.g. LCPacket24 header bytes [1,1,1] in progress), wait for 8 bytes.
+                    if body_len_usize == 1 && avail.len() == 5 {
+                        false
+                    } else if avail.len() < 8 {
+                        return Ok(None);
+                    } else if avail[5..8] == [1, 1, 1] {
+                        true
+                    } else if body_len_usize == 1 {
                         false
                     } else {
-                        if avail.len() < 8 {
-                            return Ok(None);
-                        }
-                        if avail[5..8] == [1, 1, 1] {
-                            true
-                        } else {
-                            let mut hdr = [0u8; 8];
-                            hdr.copy_from_slice(&avail[..8]);
-                            return Err(FrameError::UnrecognizedC2sHeader(hdr).into());
-                        }
+                        let mut hdr = [0u8; 8];
+                        hdr.copy_from_slice(&avail[..8]);
+                        return Err(FrameError::UnrecognizedC2sHeader(hdr).into());
                     }
                 } else {
                     let mut hdr = [0u8; 8];

@@ -133,7 +133,7 @@ pub fn amf3_to_dto(val: &Value) -> DtoValue {
         Value::Bool(b) => DtoValue::Bool(*b),
         Value::Int(i) => DtoValue::Int(i64::from(*i)),
         Value::Double(d) => {
-            if d.fract() == 0.0 && *d >= (i64::MIN as f64) && *d <= (i64::MAX as f64) {
+            if d.is_finite() && d.fract() == 0.0 && *d >= (i64::MIN as f64) && *d < (i64::MAX as f64) {
                 DtoValue::Int(*d as i64)
             } else {
                 DtoValue::Float(*d)

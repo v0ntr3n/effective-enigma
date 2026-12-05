@@ -320,7 +320,14 @@ async fn handle_axum_request<H: HttpHandler>(
     ConnectInfo(remote_addr): ConnectInfo<SocketAddr>,
     req: Request,
 ) -> Response {
+    struct ActiveConnGuard(Arc<AtomicU64>);
+    impl Drop for ActiveConnGuard {
+        fn drop(&mut self) {
+            self.0.fetch_sub(1, Ordering::Relaxed);
+        }
+    }
     state.active_connections.fetch_add(1, Ordering::Relaxed);
+    let _active_guard = ActiveConnGuard(Arc::clone(&state.active_connections));
     let (parts, body) = req.into_parts();
 
     let raw_method = parts.method.as_str().to_string();
@@ -408,7 +415,6 @@ async fn handle_axum_request<H: HttpHandler>(
     let http_resp = tokio::task::spawn_blocking(move || handler.handle(&http_req))
         .await
         .unwrap_or_else(|_| HttpResponse::text(500, "internal handler error"));
-    state.active_connections.fetch_sub(1, Ordering::Relaxed);
 
     let status = StatusCode::from_u16(http_resp.status_code).unwrap_or(StatusCode::OK);
     let mut builder = Response::builder()

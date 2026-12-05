@@ -1597,7 +1597,7 @@ fightPerformWithDelay(function()self:setTimeScale(1)sendNotification(g.fightNote
 end function isFightOver(self)if(#self.heroTable==0 or not self.teamArrayData.arrTeam2[self.currentEnemyID+1]or self.round==self.round_limit)then
 return true end self:undataTeamHeroAndEnemy()if(self.fightConditionInfo[1]==3)then if(#self.heroTable<self.fightConditionInfo[2])then
 return true end end if(self.fightConditionInfo[1]==4)then local currentHP=0 local allHP=0 for k,v in pairs(self.heroTable)do
-currentHP=currentHP+v.health currentHP=currentHP+v.hp_base end if(currentHP/allHP*100<self.fightConditionInfo[2]/100)then
+currentHP=currentHP+v.health allHP=allHP+v.hp_base end if(allHP>0 and currentHP/allHP*100<self.fightConditionInfo[2]/100)then
 return true end end return false end
 function isBattleOver(self,isNewRound)self:undataTeamHeroAndEnemy()local diff=isNewRound and 1 or 0 local realEnemyTable={}
 local realHeroTable={}for k,v in pairs(self.enemyTable)do if not v.isMilitaryCounsellor then table.insert(realEnemyTable,v)
@@ -1616,8 +1616,8 @@ FightUtils:fightTagLog("L9")end if(self.fightConditionInfo[1]==1 and self.round=
 data.type=10 FightUtils:fightLog("战斗条件强制失败")FightUtils:fightTagLog("L10")end elseif(self.fightConditionInfo[1]==2 and self.round==self.round_limit)then
 if(#realHero>0)then data.type=50 FightUtils:fightLog("战斗条件强制胜利")FightUtils:fightTagLog("L11")end end if(self.fightConditionInfo[1]==3)then
 if(#realHero>=self.fightConditionInfo[2])then data.type=50 else data.type=10 end end if(self.fightConditionInfo[1]==4)then
-local currentHP=0 local allHP=0 for k,v in pairs(realHero)do currentHP=currentHP+v.health currentHP=currentHP+v.hp_base
-end if(currentHP/allHP*100>=self.fightConditionInfo[2]/100)then data.type=50 else data.type=10 end end
+local currentHP=0 local allHP=0 for k,v in pairs(realHero)do currentHP=currentHP+v.health allHP=allHP+v.hp_base
+end if(allHP>0 and currentHP/allHP*100>=self.fightConditionInfo[2]/100)then data.type=50 else data.type=10 end end
 data.heroInfo=heroInfo data.fightReport={info=lang("translate_17")}data.lastAttackerId=self.lastOurAttacker and self.lastOurAttacker.hid
 data.statisticalDataInfo=self:getStatisticalDataInfo()self.proxy:setStatisticalDataInfo(data.statisticalDataInfo)
 data.brid=self.teamArrayData.ret.brid if(not FightReportCreater.isReport or IS_SERVER)then local fightReport=FightReportCreater:getReport()
@@ -1802,7 +1802,7 @@ end end return role end function reSortnomalSkillQueue(self,isEnemy)if(#self.nom
 return end local num=math.modf(#self.nomalSkillQueue/2)for i=1,num do if(self.nomalSkillQueue[2*i-1].isEnemy~=self.nomalSkillQueue[2*i].isEnemy)then
 local tempHero=self.nomalSkillQueue[2*i-1]self.nomalSkillQueue[2*i-1]=self.nomalSkillQueue[2*i]self.nomalSkillQueue[2*i]=tempHero
 local tempIndex=self.nomalSkillQueue[2*i-1].attackIndex self.nomalSkillQueue[2*i-1].attackIndex=self.nomalSkillQueue[2*i].attackIndex
-self.nomalSkillQueue[2*i].attackIndex=tempHero.attackIndex else break end end end
+self.nomalSkillQueue[2*i].attackIndex=tempIndex else break end end end
 function getSkillDialogID(self,hero,skill,dialogKey)if(not self.dialogInfo or not self.dialogInfo[dialogKey])then
 return nil end for k,v in pairs(self.dialogInfo[dialogKey])do local target=self:getHeroByID(v[1])if(target==hero and v[2]==skill.record.type)then
 local num=v[2]==1 and hero.fireNumOfAngerSkill or hero.fireNumOfNomalSkill if(num==v[3])then local skillSituations=clone(v)
@@ -2064,10 +2064,10 @@ e["arrTeam2"][h]=a:_creatTeamInfo(i,d[2],2)
 end
 for j,k in pairs(c["arrTeam1"])do
 j=tonumber(j)
-local l=c["arrTeam2"][j]
+local l=c["arrTeam2"]and c["arrTeam2"][j]
 local m=nil
 local n=nil
-if k["morale"]and l["morale"]then
+if l and k["morale"]and l["morale"]then
 if k["morale"]>l["morale"]then
 m=e["arrTeam1"][j]
 elseif k["morale"]<l["morale"]then
@@ -2081,7 +2081,7 @@ p:changeAttr(tonumber(q),r)
 end
 end
 end
-if k["purpleGold_morale"]and l["purpleGold_morale"]then
+if l and k["purpleGold_morale"]and l["purpleGold_morale"]then
 if k["purpleGold_morale"]>l["purpleGold_morale"]then
 n=e["arrTeam1"][j]
 elseif k["purpleGold_morale"]<l["purpleGold_morale"]then
@@ -2097,7 +2097,7 @@ end
 end
 local w=nil
 local x=e["arrTeam1"][j]["soul_stone_power"]
-local y=e["arrTeam2"][j]["soul_stone_power"]or 0
+local y=(e["arrTeam2"]and e["arrTeam2"][j]and e["arrTeam2"][j]["soul_stone_power"])or 0
 if x and y then
 if x>y then
 w=e["arrTeam1"][j]
@@ -2290,9 +2290,11 @@ a:setFightData(a._fightData_record.serverData)
 end
 if(not g.openTest)then
 local d=io.open(CCFileUtils:sharedFileUtils():getWritablePath().."/log.json","wb")
+if d then
 local e=amf3 .encode(a._fightData_record)
 d:write(e or"")
 d:close()
+end
 end
 a:setLoseData(amf3 .encode(a._fightData_record))
 Logger.showInfo("后端战斗计算时间%f",a._fightData_record.runTime)
@@ -4951,10 +4953,10 @@ function getOffsetSpeed(self,hero,skill,hurtNum)local scale=hero.teamId==g.fight
 local x=0 local y=0 if(skill.record.target_move[hurtNum])then x=skill.record.target_move[hurtNum][1]*scale/(hero.record.mass or 100)
 y=skill.record.target_move[hurtNum][2]/(hero.record.mass or 100)end return fightPoint(x,y)end
 function addSkillActionListener(self,fightlogic,skill,hero)local shakeNum=0 local hurtNum=0 local tps=0
-local zoomNum=0 local missileNum=0 local effectReader=g.databaseManager.effectReader local hurtFunction=function()
+local zoomNum=0 local missileNum=0 local effectReader=g.databaseManager.effectReader local hurtFunction=function(evType)
 hurtNum=hurtNum+1 self:fightLog("hurtEvent,hurtNum:",hurtNum)if((skill.record.zoom_type or 0)==1 and hurtNum==1)then
 self:moveAcmeraAction(hero,skill,fightlogic,true)end local DelayTime=skill.record.target_move[hurtNum]and skill.record.target_move[hurtNum][3]
-if(DelayTime)then if(type==1)then hero:sleepTime(DelayTime/30)else hero:sleepGlobalEffect(DelayTime/30)
+if(DelayTime)then if(evType==1)then hero:sleepTime(DelayTime/30)else hero:sleepGlobalEffect(DelayTime/30)
 end end self:endAttck(fightlogic,skill,hurtNum)end hero:setFrameEventCallFunc(function(key,type)self:fightLog("get effect Key:",key)
 if(type==1 or type==2)then local index=0 if(type==1)then index=tonumber(string.sub(key,string.len("EFFECT")+1,string.len(key)))
 key="EFFECT"else index=tonumber(string.sub(key,string.len("PROCESS")+1,string.len(key)))key="PROCESS"end
@@ -5093,10 +5095,10 @@ if(teamAppearanceType==3)then distance=-568 end for k,v in pairs(fightlogic.role
 v:stand()num=num-1 if(num==0)then fightlogic:goNextBattle()end end)if(teamAppearanceType==3)then v:setScaleX(1)
 v:playArmature(g.fightConst.STAND_)end end end
 function directPlayEffectSkill(self,fightlogic,skill,hero)self:fightLog("directPlayEffectSkill")local hurtNum=0
-local effectReader=g.databaseManager.effectReader local hurtFunction=function()hurtNum=hurtNum+1 self:fightLog("hurtEvent,hurtNum:",hurtNum)
+local effectReader=g.databaseManager.effectReader local hurtFunction=function(evType)hurtNum=hurtNum+1 self:fightLog("hurtEvent,hurtNum:",hurtNum)
 if((skill.record.zoom_type or 0)==1 and hurtNum==1)then self:moveAcmeraAction(hero,skill,fightlogic,true)
 end local DelayTime=skill.record.target_move[hurtNum]and skill.record.target_move[hurtNum][3]if(DelayTime)then
-if(type==1)then hero:sleepTime(DelayTime/30)else hero:sleepGlobalEffect(DelayTime/30)end end self:endAttck(fightlogic,skill,hurtNum)
+if(evType==1)then hero:sleepTime(DelayTime/30)else hero:sleepGlobalEffect(DelayTime/30)end end self:endAttck(fightlogic,skill,hurtNum)
 end local typeArray={"EFFECT","PROCESS"}for type=1,#typeArray do local effectArray1=skill.record[typeArray[type]]
 for j=1,#effectArray1 do local effectArray=effectArray1[j]for i=1,#effectArray do if(effectArray[i]~=0)then
 local effectInfo=effectReader:getRowById(effectArray[i])if(type==1)then if(isAllowByEffectType(g.fightConst.effectType_effect)and not g.isLoadRes)then

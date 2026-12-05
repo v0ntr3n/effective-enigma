@@ -146,6 +146,13 @@ elseif(NOT TARGET CURL::libcurl)
     find_package(CURL REQUIRED)
 endif()
 
+if(NOT TARGET OpenSSL::SSL)
+    find_package(OpenSSL REQUIRED)
+endif()
+if(NOT TARGET ZLIB::ZLIB)
+    find_package(ZLIB REQUIRED)
+endif()
+
 # Resolve protoc code generator reliably across vcpkg CONFIG and system packages
 if(TARGET protobuf::protoc)
     set(GCLIENT_PROTOC_EXECUTABLE $<TARGET_FILE:protobuf::protoc>)
@@ -219,6 +226,10 @@ file(GLOB GCLIENT_COMMON_HEADERS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/common/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/common/*.hpp"
 )
+
+if(TARGET ${_AX_LUA_LIB} AND _AX_EXTENSION_LIBS)
+    target_link_libraries(${_AX_LUA_LIB} ${_AX_EXTENSION_LIBS})
+endif()
 
 add_library(gclient_axmol_interface INTERFACE)
 target_include_directories(gclient_axmol_interface INTERFACE ${GCLIENT_INCLUDE_DIRS})
@@ -422,9 +433,12 @@ target_link_libraries(${APP_NAME}
     gclient_diagnostics
     gclient_proto
     gclient_axmol_interface
+    ${_AX_EXTENSION_LIBS}
+    ${_AX_CORE_LIB}
     SQLite::SQLite3
     protobuf::libprotobuf
     $<$<PLATFORM_ID:Windows>:ws2_32 bcrypt crypt32 user32 gdi32 advapi32 dbghelp psapi shell32 comdlg32 shlwapi ole32 winmm opengl32>
+    $<$<NOT:$<PLATFORM_ID:Windows>>:pthread dl>
 )
 
 # Configure Axmol app layout (bin/gclient/<Config>, /STACK:4194304, /SUBSYSTEM:WINDOWS, axslc shaders)

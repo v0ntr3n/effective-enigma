@@ -131,8 +131,9 @@ int bindLuaFuncMember(lua_State* tolua_S) {
         return 0;
     }
     auto* self = getAxObject<Class>(tolua_S, 1, ClassTag.c_str());
+    if (!self) return 0;
     const int handler = toluafix_ref_function(tolua_S, 2, 0);
-    if (self) (self->*MemberFn)(handler);
+    (self->*MemberFn)(handler);
     return 0;
 }
 
@@ -197,9 +198,10 @@ int tolua_CLuaFuncs_addHandler00(lua_State* tolua_S) {
         return 0;
     }
     auto* self = getAxObject<CLuaFuncs>(tolua_S, 1, "CLuaFuncs");
+    if (!self) return 0;
     const char* name = tolua_tostring(tolua_S, 2, "");
     const int handler = toluafix_ref_function(tolua_S, 3, 0);
-    if (self) self->addHandler(name, handler);
+    self->addHandler(name, handler);
     return 0;
 }
 
@@ -256,9 +258,10 @@ int tolua_CTimer_addEvent00(lua_State* tolua_S) {
         return 0;
     }
     auto* self = getAxObject<CTimer>(tolua_S, 1, "CTimer");
+    if (!self) return 0;
     const int delaySeconds = static_cast<int>(tolua_tonumber(tolua_S, 2, 0));
     const int handler = toluafix_ref_function(tolua_S, 3, 0);
-    if (self) self->addEvent(delaySeconds, handler);
+    self->addEvent(delaySeconds, handler);
     return 0;
 }
 
@@ -301,7 +304,15 @@ int tolua_CCStrokeLabel_setStroke00(lua_State* tolua_S) {
     auto* self = getAxObject<CCStrokeLabel>(tolua_S, 1, "CCStrokeLabel");
     const auto strokeSize = static_cast<unsigned int>(tolua_tonumber(tolua_S, 2, 1));
     ccColor4B color = ccc4(0, 0, 0, 255);
-    if (auto* c4 = getSafeRawUsertype<ccColor4B>(tolua_S, 3, "ccColor4B")) {
+    if (lua_istable(tolua_S, 3)) {
+        auto readCh = [&](const char* k, uint8_t defVal) -> uint8_t {
+            lua_getfield(tolua_S, 3, k);
+            const uint8_t v = lua_isnumber(tolua_S, -1) ? static_cast<uint8_t>(lua_tonumber(tolua_S, -1)) : defVal;
+            lua_pop(tolua_S, 1);
+            return v;
+        };
+        color = ccc4(readCh("r", 0), readCh("g", 0), readCh("b", 0), readCh("a", 255));
+    } else if (auto* c4 = getSafeRawUsertype<ccColor4B>(tolua_S, 3, "ccColor4B")) {
         color = *c4;
     } else if (auto* c3 = getSafeRawUsertype<ccColor3B>(tolua_S, 3, "ccColor3B")) {
         color = ccc4(c3->r, c3->g, c3->b, 255);
@@ -369,17 +380,32 @@ int tolua_SpriteBlur_listenBack2Foreground00(lua_State* tolua_S) {
 
 int tolua_SpriteBlur_initWithTexture00(lua_State* tolua_S) {
     tolua_Error err{};
+    const bool rectIsTable = lua_istable(tolua_S, 3) != 0;
     if (!tolua_isusertype(tolua_S, 1, "SpriteBlur", 0, &err) ||
         !tolua_isusertype(tolua_S, 2, "CCTexture2D", 1, &err) ||
-        !tolua_isusertype(tolua_S, 3, "CCRect", 0, &err) ||
+        (!rectIsTable && !tolua_isusertype(tolua_S, 3, "CCRect", 0, &err)) ||
         !tolua_isnoobj(tolua_S, 4, &err)) {
         tolua_error(tolua_S, "#ferror in function 'initWithTexture'.", &err);
         return 0;
     }
     auto* self = getAxObject<SpriteBlur>(tolua_S, 1, "SpriteBlur");
     auto* tex = getAxObject<CCTexture2D>(tolua_S, 2, "CCTexture2D");
-    auto* rect = getSafeRawUsertype<CCRect>(tolua_S, 3, "CCRect");
-    tolua_pushboolean(tolua_S, (self && rect && self->initWithTexture(tex, *rect)) ? 1 : 0);
+    CCRect rectVal = CCRectZero;
+    bool hasRect = false;
+    if (rectIsTable) {
+        auto getNum = [&](const char* k, float defVal) -> float {
+            lua_getfield(tolua_S, 3, k);
+            const float v = lua_isnumber(tolua_S, -1) ? static_cast<float>(lua_tonumber(tolua_S, -1)) : defVal;
+            lua_pop(tolua_S, 1);
+            return v;
+        };
+        rectVal = CCRect(getNum("x", 0.0f), getNum("y", 0.0f), getNum("width", 0.0f), getNum("height", 0.0f));
+        hasRect = true;
+    } else if (auto* rect = getSafeRawUsertype<CCRect>(tolua_S, 3, "CCRect")) {
+        rectVal = *rect;
+        hasRect = true;
+    }
+    tolua_pushboolean(tolua_S, (self && hasRect && self->initWithTexture(tex, rectVal)) ? 1 : 0);
     return 1;
 }
 
@@ -495,15 +521,15 @@ void registerDefaultCCCrypto(lua_State* tolua_S) {
 
 // Global Lua bitwise & diagnostics helpers
 int lua_andBit(lua_State* L) {
-    const auto a = static_cast<uint32_t>(luaL_checknumber(L, 1));
-    const auto b = static_cast<uint32_t>(luaL_checknumber(L, 2));
+    const auto a = static_cast<uint32_t>(static_cast<int64_t>(luaL_checknumber(L, 1)));
+    const auto b = static_cast<uint32_t>(static_cast<int64_t>(luaL_checknumber(L, 2)));
     lua_pushnumber(L, static_cast<lua_Number>(a & b));
     return 1;
 }
 
 int lua_xorBit(lua_State* L) {
-    const auto a = static_cast<uint32_t>(luaL_checknumber(L, 1));
-    const auto b = static_cast<uint32_t>(luaL_checknumber(L, 2));
+    const auto a = static_cast<uint32_t>(static_cast<int64_t>(luaL_checknumber(L, 1)));
+    const auto b = static_cast<uint32_t>(static_cast<int64_t>(luaL_checknumber(L, 2)));
     lua_pushnumber(L, static_cast<lua_Number>(a ^ b));
     return 1;
 }

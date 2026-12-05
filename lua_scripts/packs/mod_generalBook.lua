@@ -184,7 +184,7 @@ local b=a.dbItem.bingfu_id
 local c=false
 for d,e in ipairs(b)do
 local f=g.mainData.bingFuData.bingFuMap[e]
-local h=f.progress_level
+local h=f and f.progress_level or 0
 if h>(a.starExp[e]or 0)and a:isCanUpLevel()then
 c=true
 break

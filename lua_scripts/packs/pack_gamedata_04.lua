@@ -3952,8 +3952,10 @@ j.receive_st=0
 end
 j.dbItem=g.databaseManager.directInfoReader:getDirectInfoById(j.tid)
 local m=g.databaseManager.heroReader:getInfoById(e[i])
+if j.dbItem and m then
 j.dbItem.head_pic=m.head_pic
 j.dbItem.head_pic_tid=m.id
+end
 a.luckInfo[i]=j
 end
 return a.luckInfo

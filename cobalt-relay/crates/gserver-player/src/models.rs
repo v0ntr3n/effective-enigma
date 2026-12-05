@@ -1670,10 +1670,7 @@ impl PlayerProfile {
         );
         curr_obj.insert(
             "jewel".into(),
-            JsonValue::from(
-                self.currency(CurrencyType::JewelNum)
-                    .max(self.currency(CurrencyType::AwakeArmCoin)),
-            ),
+            JsonValue::from(self.currency(CurrencyType::JewelNum)),
         );
         curr_obj.insert(
             "awake_coin".into(),

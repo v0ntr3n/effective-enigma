@@ -1,5 +1,7 @@
 #include "BtDecryptHook.h"
 #include "KestrelAssetPak.h"
+#define BCDEC_IMPLEMENTATION
+#include "bcdec.h"
 
 #include "common/KestrelBinaryReader.h"
 #include "common/KestrelCrypto.h"
@@ -69,7 +71,102 @@ std::atomic<StartupKeepaliveCallback> g_startupKeepaliveCallback{nullptr};
 std::mutex                            g_mountedAssetPaksMutex;
 std::vector<std::shared_ptr<gclient::pak::KestrelAssetPak>> g_mountedAssetPaks;
 
-bool FindInMountedPaks(std::string_view key, std::vector<uint8_t>* outBytes = nullptr) {
+// Axmol 2.11.5 Image::initWithS3TCData only supports DXT1/DXT3/DXT5 and has no
+// DX10/BC7 pixel format, so BC7 DX10 .dds blobs from KPAK200 would otherwise
+// fail with "unsupported pixelformat: ffff" and render as solid black quads.
+// Decode BC7 blocks on-the-fly into an uncompressed PVRv3 RGBA8888 buffer
+// (52-byte header + raw RGBA8 pixels, zero re-encoding overhead).
+void TranscodeBc7DdsToPvr3IfNeeded(std::vector<uint8_t>& bytes) {
+    // 4B magic ("DDS ") + 124B DDS_HEADER + 20B DDS_HEADER_DXT10 = 148 bytes
+    if (bytes.size() < 148) return;
+    if (bytes[0] != 'D' || bytes[1] != 'D' || bytes[2] != 'S' || bytes[3] != ' ') return;
+
+    auto readU32 = [&](size_t off) -> uint32_t {
+        uint32_t v = 0;
+        std::memcpy(&v, bytes.data() + off, sizeof(v));
+        return v;
+    };
+
+    const uint32_t height     = readU32(12);
+    const uint32_t width      = readU32(16);
+    const uint32_t fourCC     = readU32(84);
+    const uint32_t dxgiFormat = readU32(128);
+    // "DX10" = 0x30315844; DXGI_FORMAT_BC7_UNORM = 98, DXGI_FORMAT_BC7_UNORM_SRGB = 99
+    if (fourCC != 0x30315844u || (dxgiFormat != 98u && dxgiFormat != 99u)) return;
+    if (width == 0 || height == 0 || width > 16384u || height > 16384u) return;
+
+    const uint32_t blocksX = (width + 3u) / 4u;
+    const uint32_t blocksY = (height + 3u) / 4u;
+    const size_t expectedBlocksBytes = static_cast<size_t>(blocksX) * blocksY * BCDEC_BC7_BLOCK_SIZE;
+    if (bytes.size() < 148u + expectedBlocksBytes) return;
+
+#pragma pack(push, 1)
+    struct Pvr3Hdr {
+        uint32_t version;
+        uint32_t flags;
+        uint64_t pixelFormat;
+        uint32_t colorSpace;
+        uint32_t channelType;
+        uint32_t height;
+        uint32_t width;
+        uint32_t depth;
+        uint32_t numberOfSurfaces;
+        uint32_t numberOfFaces;
+        uint32_t numberOfMipmaps;
+        uint32_t metadataLength;
+    };
+#pragma pack(pop)
+    static_assert(sizeof(Pvr3Hdr) == 52, "Pvr3Hdr must be 52 bytes");
+
+    const size_t pixelBytes = static_cast<size_t>(width) * height * 4u;
+    std::vector<uint8_t> out(sizeof(Pvr3Hdr) + pixelBytes);
+
+    Pvr3Hdr hdr{};
+    hdr.version          = 0x03525650u; // "PVR\x03"
+    hdr.flags            = 0u;          // straight RGBA8; Axmol premultiplies on load
+    hdr.pixelFormat      = 0x0808080861626772ULL; // PVR3TexturePixelFormat::RGBA8888
+    hdr.colorSpace       = 0u;
+    hdr.channelType      = 0u;
+    hdr.height           = height;
+    hdr.width            = width;
+    hdr.depth            = 1u;
+    hdr.numberOfSurfaces = 1u;
+    hdr.numberOfFaces    = 1u;
+    hdr.numberOfMipmaps  = 1u;
+    hdr.metadataLength   = 0u;
+    std::memcpy(out.data(), &hdr, sizeof(hdr));
+
+    const uint8_t* srcBlocks = bytes.data() + 148u;
+    uint8_t* dstPixels       = out.data() + sizeof(Pvr3Hdr);
+    const int dstPitch       = static_cast<int>(width * 4u);
+
+    for (uint32_t by = 0; by < blocksY; ++by) {
+        for (uint32_t bx = 0; bx < blocksX; ++bx) {
+            const uint8_t* blk = srcBlocks + (static_cast<size_t>(by) * blocksX + bx) * BCDEC_BC7_BLOCK_SIZE;
+            if ((bx + 1u) * 4u <= width && (by + 1u) * 4u <= height) {
+                uint8_t* dst = dstPixels + (static_cast<size_t>(by * 4u) * width + bx * 4u) * 4u;
+                bcdec_bc7(blk, dst, dstPitch);
+            } else {
+                uint8_t tmp[4 * 4 * 4];
+                bcdec_bc7(blk, tmp, 16);
+                const uint32_t maxY = (height - by * 4u < 4u) ? (height - by * 4u) : 4u;
+                const uint32_t maxX = (width - bx * 4u < 4u) ? (width - bx * 4u) : 4u;
+                for (uint32_t py = 0; py < maxY; ++py) {
+                    std::memcpy(
+                        dstPixels + (static_cast<size_t>(by * 4u + py) * width + bx * 4u) * 4u,
+                        tmp + py * 16u,
+                        maxX * 4u);
+                }
+            }
+        }
+    }
+
+    bytes.swap(out);
+}
+
+[[maybe_unused]] bool FindInMountedPaks(std::string_view key,
+                                        std::vector<uint8_t>* outBytes = nullptr,
+                                        std::string* outCanonicalPath = nullptr) {
     std::vector<std::shared_ptr<gclient::pak::KestrelAssetPak>> paks;
     {
         std::lock_guard<std::mutex> lock(g_mountedAssetPaksMutex);
@@ -79,16 +176,24 @@ bool FindInMountedPaks(std::string_view key, std::vector<uint8_t>* outBytes = nu
     for (const auto& pak : paks) {
         if (!pak || !pak->isOpen()) continue;
         if (outBytes) {
-            if (pak->readBytes(key, *outBytes)) return true;
+            if (pak->readBytes(key, *outBytes)) {
+                TranscodeBc7DdsToPvr3IfNeeded(*outBytes);
+                return true;
+            }
         } else {
             gclient::pak::PakEntryView view{};
-            if (pak->find(key, view)) return true;
+            if (pak->find(key, view)) {
+                if (outCanonicalPath && !view.path.empty()) {
+                    outCanonicalPath->assign(view.path.data(), view.path.size());
+                }
+                return true;
+            }
         }
     }
     return false;
 }
 
-bool IsPakVirtualPath(std::string_view p) noexcept {
+[[maybe_unused]] bool IsPakVirtualPath(std::string_view p) noexcept {
     return p.size() >= gclient::pak::kPakUriPrefix.size() &&
            gclient::pak::asciiEqualsIgnoreCase(
                p.substr(0, gclient::pak::kPakUriPrefix.size()),
@@ -759,12 +864,27 @@ public:
         if (IsPakVirtualPath(strFilePath)) {
             return FindInMountedPaks(strFilePath);
         }
+#if defined(_WIN32)
         return BtPlatformFileUtilsBase::isFileExistInternal(strFilePath);
+#else
+        if (strFilePath.empty()) return false;
+        std::string full = (strFilePath[0] == '/') ? std::string(strFilePath) : (_defaultResRootPath + std::string(strFilePath));
+        struct stat sts {};
+        return (::stat(full.c_str(), &sts) == 0 && S_ISREG(sts.st_mode));
+#endif
     }
 
     std::string fullPathForFilename(std::string_view filename) const override {
         if (filename.empty()) return {};
-        if (IsPakVirtualPath(filename)) return std::string(filename);
+        if (IsPakVirtualPath(filename)) {
+            std::string canonicalPakPath;
+            if (FindInMountedPaks(filename, nullptr, &canonicalPakPath) && !canonicalPakPath.empty()) {
+                std::string vpath(gclient::pak::kPakUriPrefix);
+                vpath.append(canonicalPakPath);
+                return vpath;
+            }
+            return std::string(filename);
+        }
         if (isAbsolutePath(filename)) return std::string(filename);
 
         std::shared_ptr<const SearchPathSnapshot> snap;
@@ -815,9 +935,10 @@ public:
             }
         }
 
-        if (FindInMountedPaks(filename)) {
+        std::string canonicalPakPath;
+        if (FindInMountedPaks(filename, nullptr, &canonicalPakPath)) {
             std::string vpath(gclient::pak::kPakUriPrefix);
-            vpath.append(gclient::pak::normalizePakKey(filename));
+            vpath.append(!canonicalPakPath.empty() ? canonicalPakPath : gclient::pak::normalizePakKey(filename));
             std::lock_guard<std::mutex> lock(m_lookupCacheMutex);
             if (m_searchSnapshot == snap) {
                 _fullPathCache.emplace(filename, vpath);

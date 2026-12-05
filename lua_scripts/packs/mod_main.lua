@@ -314,7 +314,7 @@ ActMoreGoldProxy:ins():checkDataAvialable(function(...)self:initBarrage()end)end
 self:initBarrage()end)end end
 function checkTaskRedP(self)local trp=g.mainData.dayTaskData and g.mainData.dayTaskData.taskRedP or nil
 if trp then trp:refreshState()trp:getState()end end
-function initBarrage(self)pcall(MainTownBarrageProxy.getMainTownBarrageState,MainTownBarrageProxy)local okEnter=pcall(MainTownBarrageProxy.enterRoom,MainTownBarrageProxy,function()self:init()end)
+function initBarrage(self)pcall(MainTownBarrageProxy.getMainTownBarrageState,MainTownBarrageProxy)local okEnter,errEnter=xpcall(function() MainTownBarrageProxy:enterRoom(function()local okI,errI=xpcall(function() self:init() end, debug.traceback) if not okI then CCLuaLog("[MainScene] init ERROR: "..tostring(errI)) end end) end, debug.traceback) if not okEnter then CCLuaLog("[MainScene] enterRoom ERROR: "..tostring(errEnter)) end
 if not okEnter then self:init()end end
 function addBindable(self)g.mainData.userdata:bindSetter("level",self._levelChange,self)end
 function addNoter(self)regNotification(g.menuConst.NOTE_MAIN_MENU_OPEN,self.checkNewBtnIsOpen,self)end
@@ -350,6 +350,7 @@ self:isGuideFirstFight()self:regGuide()g.mainData.worldSoloData:sendGetTopUser()
 local panel=require(g.panelNameConst.worldSoloAdsPanel):new()panel:setTouchPriorityForSelf(g.touchPriorityManager:getPriorityByType(g.touchPriorityManager.ADSLAYER))
 g.layerManager.adsLayer:addChild(panel)end if g.mainData.topKingData:getIsShowAds()then local panel=require(g.panelNameConst.topKingAdsTopPanel):new()
 panel:setTouchPriorityForSelf(g.touchPriorityManager:getPriorityByType(g.touchPriorityManager.ADSLAYER))
+g.layerManager.adsLayer:addChild(panel)
 end g.advertiseManager:autoPopPanel()g.avoidAddictionComp:showAddictionAlert()g.mainData.legionCrossData:sendGetTopUser()
 g.mainData.legionCrossData:sendGetPromotionInfo()local cb=function(...)g.bindableDataChecker:checkDataAvialable(
 function()end,{g.mainData.millionQuizData})end self.stateTimer=g.timerManager:addTimer(1,nil,cb,1,nil,nil,0)
@@ -403,12 +404,12 @@ _rootLayout:setBackGroundColorType(LAYOUT_COLOR_SOLID)_rootLayout:setBackGroundC
 _rootLayout:setTouchEnabled(true)_rootLayout:setBackGroundColorOpacity(0)g.util:adapterNodePosition(_rootLayout,false)
 return _rootLayout end function createLable(self,str)local label=Label:create()label:setFontSize(63)label:setColor(ccc3(0xff,0xcc,0x66))
 label:setAnchorPoint(CCPoint(0.5,.5))label:setTextHorizontalAlignment(2)label:setPosition(ccp(0,0))label:setText(str)
-return label end function backScene(self)MainTownBarrageProxy:enterRoom()super.backScene(self)self.town:backScene()
-self:checkNewBtnIsOpen()self:checkModulesData()self.activityMenu:backScene()self.mainHeroDialog:backScene()
-self.userinfo:backUI()self.newMoreBtn:backUI()self.visiTime=0 self:regGuide()self.tipsMenuBtn:backUI()
+return label end function backScene(self)MainTownBarrageProxy:enterRoom()super.backScene(self)if self.town then self.town:backScene()end
+self:checkNewBtnIsOpen()self:checkModulesData()if self.activityMenu then self.activityMenu:backScene()end if self.mainHeroDialog then self.mainHeroDialog:backScene()end
+if self.userinfo then self.userinfo:backUI()end if self.newMoreBtn then self.newMoreBtn:backUI()end self.visiTime=0 self:regGuide()if self.tipsMenuBtn then self.tipsMenuBtn:backUI()end
 self:activityNotifyRefresh()g.mainData.userdata:updateFc()end
-function hideScene(self)MainTownBarrageProxy:leaveRoom()super.hideScene(self)self.town:hideScene()self.activityMenu:hideScene()
-self.mainHeroDialog:hideScene()self.userinfo:hideUI()self.newMoreBtn:hideUI()end
+function hideScene(self)MainTownBarrageProxy:leaveRoom()super.hideScene(self)if self.town then self.town:hideScene()end if self.activityMenu then self.activityMenu:hideScene()end
+if self.mainHeroDialog then self.mainHeroDialog:hideScene()end if self.userinfo then self.userinfo:hideUI()end if self.newMoreBtn then self.newMoreBtn:hideUI()end end
 function resetVisibleStatus(self,b)super.resetVisibleStatus(self,b)self.town:resetVisibleStatus(b)end
 function upToTop(self)super.upToTop(self)g.envelopeRainComponent:showEnvelopeRain()g.avoidAddictionComp:showAddictionAlert()
 self:checkFireworkNote()end function showNewMoreBtn(self)self.newMoreBtn:showNewMoreBtn()end
@@ -451,8 +452,9 @@ removeNotification(g.noteConst.MAIN_UI_VISIBLE,self)self:removeNoter()self:remov
 if self.userinfo then self.userinfo:dispose()end if self.menu then self.menu:dispose()end if self.newMoreBtn then self.newMoreBtn:dispose()end
 if self.funcMenu then self.funcMenu:dispose()end if self.maneyItem then self.maneyItem:dispose()end if self.activityMenu then self.activityMenu:dispose()end
 self.enFriendProxy=nil self.enChatProxy=nil if self.tipsMenuBtn then self.tipsMenuBtn:dispose()end if self.mainTipsMoreItem then self.mainTipsMoreItem:dispose()end
-if self.openFuncTipsBtn then self.openFuncTipsBtn:dispose()end self.activityNotifyTipsBtn:dispose()self.mainHeroDialog:dispose()
-self.kuafuSecondaryPageLayout:dispose()self.limitActivitySecondaryPageLayout:dispose()self.actSevenDayProxy=nil
+if self.stateTimer then g.timerManager:removeTimer(self.stateTimer)self.stateTimer=nil end
+if self.openFuncTipsBtn then self.openFuncTipsBtn:dispose()end if self.activityNotifyTipsBtn then self.activityNotifyTipsBtn:dispose()end if self.mainHeroDialog then self.mainHeroDialog:dispose()end
+if self.kuafuSecondaryPageLayout then self.kuafuSecondaryPageLayout:dispose()end if self.limitActivitySecondaryPageLayout then self.limitActivitySecondaryPageLayout:dispose()end self.actSevenDayProxy=nil
 self.actSevenDayProxy2=nil self.actSevenDayProxy3=nil self.enShopProxy=nil self.copyProxy=nil self.enDialogProxy=nil
 self.enLegionProxy=nil self.caiShenProxy=nil self.festivalActivityProxy=nil self.menu=nil self.newMoreBtn=nil
 self.enterViewProxy=nil self.activityNotifyTipsBtn=nil self.openFuncTipsBtn=nil g.assetManager:removeSpriteFrameByName("UI_main")
@@ -468,8 +470,8 @@ else CCDirector:sharedDirector():getScheduler():setTimeScale(1)end g.util:perfor
 if not g.layerManager.touchEffectLayer.quicken then g.layerManager.touchEffectLayer:addChild(QuickWindow:createWindow())
 QuickWindow:addBindable()QuickWindow:addTouchEvent(g.layerManager.touchEffectLayer)QuickWindow:show()end
 self:initSafetyRadarWindow()end,0)end
-function initSafetyRadarWindow(self)g.layerManager.touchEffectLayer:addChild(SafetyRadarWindow:createWindow())
-SafetyRadarWindow:addTouchEvent(g.layerManager.touchEffectLayer)end
+function initSafetyRadarWindow(self)if not g.layerManager.touchEffectLayer.safetyRadar then g.layerManager.touchEffectLayer:addChild(SafetyRadarWindow:createWindow())
+SafetyRadarWindow:addTouchEvent(g.layerManager.touchEffectLayer)end end
 function initForwardPurchase(self)if not g.mainData.actForwardPurchaseData:actForwardPurchaseIsOpen()then
 return end sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ACTIVITY_FORWARD_PURCHASE,isShow=g.mainData.actForwardPurchaseData:checkActForwardPurchaseRP(),isAct=true})
 local lastOpenTime=g.mainData.configData:getConfig("open_forward_purchase")if lastOpenTime and g.timeUtil:checkTimeIsToday(lastOpenTime)then

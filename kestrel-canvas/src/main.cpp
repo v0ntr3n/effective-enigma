@@ -484,6 +484,12 @@ bool prepareIsolatedStorage(gclient::AppConfig& cfg) {
 #else
     writeEnvUtf8Single("GCLIENT_PROFILE_DIR", cfg.profileDir);
     writeEnvUtf8Single("GCLIENT_WRITABLE_DIR", cfg.writableDir);
+    if (!std::getenv("GCLIENT_SESSION_FILE") || !*std::getenv("GCLIENT_SESSION_FILE")) {
+        writeEnvUtf8Single("GCLIENT_SESSION_FILE", normalizeDiscoveredPath(profileRoot / "account_session.json"));
+    }
+    if (!std::getenv("GCLIENT_UUID_FILE") || !*std::getenv("GCLIENT_UUID_FILE")) {
+        writeEnvUtf8Single("GCLIENT_UUID_FILE", normalizeDiscoveredPath(profileRoot / "device_uuid.txt"));
+    }
 #endif
     cfg.bootstrapEnv["GCLIENT_PROFILE_DIR"]  = cfg.profileDir;
     cfg.bootstrapEnv["GCLIENT_WRITABLE_DIR"] = cfg.writableDir;

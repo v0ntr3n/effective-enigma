@@ -59,7 +59,7 @@ local c=a:getSignalIntergralById(b)
 return c*a:getMultiNumById(b)
 end
 function getGoldCostBuyItem(a)local b=a:getRowById(1)return b["gold_cost"]end
-function getAllIntergral(a)local b=a:getRowById(1)return b["integral_box"]end
+function getAllIntergral(a)local b=a:getRowById(1)return b and b["integral_box"] or {}end
 function getBoxRewardByNum(a,b)
 local c=a:getRowById(1)
 local d="box_reward"..b

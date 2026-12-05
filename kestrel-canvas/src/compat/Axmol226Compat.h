@@ -320,7 +320,7 @@ inline constexpr auto RICH_CUSTOM               = ax::ui::RichElement::Type::CUS
 class TouchGroup : public ax::Layer {
 public:
     TouchGroup() = default;
-    ~TouchGroup() override = default;
+    ~TouchGroup() override;
 
     static TouchGroup* create() {
         auto* ret = new TouchGroup();

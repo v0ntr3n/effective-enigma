@@ -603,11 +603,16 @@ const EVP_MD* resolveDigestAlgorithm(lua_State* L, int idx) {
 
 LuaDigestUserdata* toDigestUserdata(lua_State* L, int idx, int* outSelfIdx = nullptr) {
     for (int cand : {idx, idx + 1}) {
-        if (lua_type(L, cand) == LUA_TUSERDATA) {
-            auto* ud = static_cast<LuaDigestUserdata*>(lua_touserdata(L, cand));
-            if (ud && ud->magic == kDigestMagic) {
-                if (outSelfIdx) *outSelfIdx = cand;
-                return ud;
+        if (lua_type(L, cand) == LUA_TUSERDATA && lua_getmetatable(L, cand)) {
+            luaL_getmetatable(L, kDigestMetatableName);
+            const bool sameMt = lua_rawequal(L, -1, -2) != 0;
+            lua_pop(L, 2);
+            if (sameMt) {
+                auto* ud = static_cast<LuaDigestUserdata*>(lua_touserdata(L, cand));
+                if (ud && ud->magic == kDigestMagic) {
+                    if (outSelfIdx) *outSelfIdx = cand;
+                    return ud;
+                }
             }
         }
     }

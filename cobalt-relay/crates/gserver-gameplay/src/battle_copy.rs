@@ -7685,8 +7685,10 @@ impl TmTreasureBoxEngine {
             pushes.push(bp);
         }
 
-        let copper_gain = i64::from(count) * i64::from(box_id) * 2_000;
-        let coin_gain = count * box_id * 50;
+        let copper_gain = i64::from(count)
+            .saturating_mul(i64::from(box_id))
+            .saturating_mul(2_000);
+        let coin_gain = count.saturating_mul(box_id).saturating_mul(50);
         let reward_tid = 10_015u32;
         pushes.extend(grant_rewards_to_player(
             &mut staged_player,

@@ -106,8 +106,8 @@ pub fn constant_time_eq_hex(a: &str, b: &str) -> bool {
 /// already-signed URLs on the server.
 pub fn sort_url_params(url_or_query: &str, strip_sign_param: bool) -> String {
     let query = match url_or_query.find('?') {
-        Some(idx) => &url_or_query[idx + 1..],
-        None => url_or_query,
+        Some(idx) if !url_or_query[..idx].contains('=') => &url_or_query[idx + 1..],
+        _ => url_or_query,
     };
 
     let mut parts: Vec<&str> = query

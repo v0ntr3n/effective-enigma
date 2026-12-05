@@ -72,7 +72,7 @@ e=e.."0"
 end
 return e..c
 end
-function getSecondByString(a,b,c)
+function getSecondByString(a,b,c) if type(b,c)~="string"then return 0 end 
 local d=tonumber(string.sub(b,1,2))
 local e=tonumber(string.sub(b,3,4))
 local f=tonumber(string.sub(b,5,6))

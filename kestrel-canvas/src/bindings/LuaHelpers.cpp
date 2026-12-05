@@ -150,9 +150,14 @@ bool readLuaColor3B(lua_State* L, int idx, ax::Color3B& out) {
         out = ax::Color3B(chan("r"), chan("g"), chan("b"));
         return true;
     }
-    if (auto* ptr = static_cast<ax::Color3B*>(tolua_tousertype(L, absIdx, nullptr))) {
-        out = *ptr;
-        return true;
+    tolua_Error err{};
+    if (tolua_isusertype(L, absIdx, "ccColor3B", 0, &err) ||
+        tolua_isusertype(L, absIdx, "ax.Color3B", 0, &err) ||
+        tolua_isusertype(L, absIdx, "cc.Color3B", 0, &err)) {
+        if (auto* ptr = static_cast<ax::Color3B*>(tolua_tousertype(L, absIdx, nullptr))) {
+            out = *ptr;
+            return true;
+        }
     }
     return false;
 }
@@ -172,9 +177,15 @@ bool readLuaVec2(lua_State* L, int idx, ax::Vec2& out) {
         out.y = comp("y", "height", 2);
         return true;
     }
-    if (auto* ptr = static_cast<ax::Vec2*>(tolua_tousertype(L, absIdx, nullptr))) {
-        out = *ptr;
-        return true;
+    tolua_Error err{};
+    if (tolua_isusertype(L, absIdx, "CCPoint", 0, &err) ||
+        tolua_isusertype(L, absIdx, "CCSize", 0, &err) ||
+        tolua_isusertype(L, absIdx, "ax.Vec2", 0, &err) ||
+        tolua_isusertype(L, absIdx, "vec2_table", 0, &err)) {
+        if (auto* ptr = static_cast<ax::Vec2*>(tolua_tousertype(L, absIdx, nullptr))) {
+            out = *ptr;
+            return true;
+        }
     }
     return false;
 }
@@ -215,9 +226,13 @@ bool readLuaRect(lua_State* L, int idx, ax::Rect& out) {
         }
         return false;
     }
-    if (auto* ptr = static_cast<ax::Rect*>(tolua_tousertype(L, absIdx, nullptr))) {
-        out = *ptr;
-        return true;
+    tolua_Error err{};
+    if (tolua_isusertype(L, absIdx, "CCRect", 0, &err) ||
+        tolua_isusertype(L, absIdx, "ax.Rect", 0, &err)) {
+        if (auto* ptr = static_cast<ax::Rect*>(tolua_tousertype(L, absIdx, nullptr))) {
+            out = *ptr;
+            return true;
+        }
     }
     return false;
 }
@@ -343,6 +358,7 @@ void CTimer::update(float /*dt*/) {
             if (found != g_pendingTimerLuaRefs.end()) g_pendingTimerLuaRefs.erase(found);
         }
     }
+    this->retain();
     auto* eng = ax::LuaEngine::getInstance();
     if (auto* stack = eng ? eng->getLuaStack() : nullptr) {
         for (int ref : readyRefs) {
@@ -350,6 +366,7 @@ void CTimer::update(float /*dt*/) {
             stack->removeScriptHandler(ref);
         }
     }
+    this->release();
 }
 
 // ============================================================================
@@ -573,6 +590,18 @@ int hook_SpriteFrameCache_addSpriteFrames(lua_State* L) {
     return 0;
 }
 
+int hook_SpriteFrameCache_getSpriteFrameByName(lua_State* L) {
+    const char* name = lua_tostring(L, 2);
+    if (!name || !*name) {
+        lua_pushnil(L);
+        return 1;
+    }
+    const char* clean = (*name == '#') ? (name + 1) : name;
+    auto* sf = ax::SpriteFrameCache::getInstance()->getSpriteFrameByName(clean);
+    pushAxObj(L, sf, "ax.SpriteFrame");
+    return 1;
+}
+
 int hook_SpriteFrameCache_removeSpriteFramesFromFile(lua_State* L) {
     if (const char* plist = lua_tostring(L, 2); plist && *plist) {
         (void)gclient::assets::PlistbLoader::RemoveSpriteFramesWithBinary(plist);
@@ -592,6 +621,10 @@ int hook_GUIReader_widgetFromJsonFile(lua_State* L) {
     }
     if (ax::ui::Widget* w = gclient::assets::PbGuiLoader::WidgetFromPbFile(fileName)) {
         pushAxObj(L, w);
+        return 1;
+    }
+    if (!ax::FileUtils::getInstance()->isFileExist(fileName)) {
+        lua_pushnil(L);
         return 1;
     }
     return callOriginalMethod(L);
@@ -724,6 +757,29 @@ int hook_removeArmatureFileInfo(lua_State* L) {
     return 0;
 }
 
+int hook_ArmatureAnimation_playWithIndex(lua_State* L) {
+    auto* anim = lb::getAxObject<cocostudio::ArmatureAnimation>(L, 1);
+    if (!anim || !anim->getAnimationData()) return 0;
+    const int idx = static_cast<int>(luaL_optinteger(L, 2, 0));
+    const ssize_t count = anim->getMovementCount();
+    if (idx < 0 || idx >= count) return 0;
+    const int durationTo = static_cast<int>(luaL_optinteger(L, 3, -1));
+    const int loop = static_cast<int>(luaL_optinteger(L, 4, -1));
+    anim->playWithIndex(idx, durationTo, loop);
+    return 0;
+}
+
+int hook_ArmatureAnimation_play(lua_State* L) {
+    auto* anim = lb::getAxObject<cocostudio::ArmatureAnimation>(L, 1);
+    if (!anim || !anim->getAnimationData()) return 0;
+    const char* name = lua_tostring(L, 2);
+    if (!name || !*name || !anim->getAnimationData()->getMovement(name)) return 0;
+    const int durationTo = static_cast<int>(luaL_optinteger(L, 3, -1));
+    const int loop = static_cast<int>(luaL_optinteger(L, 4, -1));
+    anim->play(name, durationTo, loop);
+    return 0;
+}
+
 int hook_ArmatureAnimation_setMovementLoopByName(lua_State* L) {
     auto* anim = lb::getAxObject<cocostudio::ArmatureAnimation>(L, 1);
     const char* movName = lua_tostring(L, 2);
@@ -786,9 +842,13 @@ bool readLuaRectOpt(lua_State* L, int idx, ax::Rect& out) {
         out = ax::Rect(rx, ry, rw, rh);
         return true;
     }
-    if (auto* ptr = static_cast<ax::Rect*>(tolua_tousertype(L, absIdx, nullptr))) {
-        out = *ptr;
-        return true;
+    tolua_Error err{};
+    if (tolua_isusertype(L, absIdx, "CCRect", 0, &err) ||
+        tolua_isusertype(L, absIdx, "ax.Rect", 0, &err)) {
+        if (auto* ptr = static_cast<ax::Rect*>(tolua_tousertype(L, absIdx, nullptr))) {
+            out = *ptr;
+            return true;
+        }
     }
     return false;
 }
@@ -2064,22 +2124,10 @@ int hook_BatchNode_create(lua_State* L) {
 }
 
 int hook_SpriteBatchNode_create(lua_State* L) {
-    const int arg = lb::firstArgIndex(L);
-    const std::string rawPath = lb::optString(L, arg, "");
-    const ssize_t capacity = (std::max<ssize_t>)(1, static_cast<ssize_t>(lb::optInt(L, arg + 1, 29)));
-    ax::Texture2D* tex = nullptr;
-    auto* tc = ax::Director::getInstance()->getTextureCache();
-    if (!rawPath.empty()) {
-        for (const auto& cand : gclient::assets::PlistbLoader::BuildTextureCandidatePaths(rawPath)) {
-            const std::string resolved = gclient::compat::ResolveConvertedAssetPath(cand);
-            if (ax::FileUtils::getInstance()->isFileExist(resolved)) {
-                tex = tc->addImage(resolved);
-                if (tex) break;
-            }
-        }
-    }
-    if (!tex) tex = tc->getWhiteTexture();
-    pushAxObj(L, ax::SpriteBatchNode::createWithTexture(tex, capacity), "ax.SpriteBatchNode");
+    // Axmol 2.11.5 automatically batches ax::Sprite children under ax::Node via Renderer.
+    // Legacy ax::SpriteBatchNode::TextureAtlas fails to render when texture handles diverge
+    // across .pvr.ccz -> .png/.dds KPAK200 resolution or when nested inside ui::Widget.
+    pushAxObj(L, ax::Node::create(), "ax.Node");
     return 1;
 }
 
@@ -2092,12 +2140,23 @@ int hook_SpriteBatchNode_addChild(lua_State* L) {
 
     auto* sp = dynamic_cast<ax::Sprite*>(child);
     auto* batchTex = self->getTexture();
-    if (sp && sp->getTexture() && batchTex &&
-        sp->getTexture()->getBackendTexture() != nullptr &&
-        sp->getTexture()->getBackendTexture() == batchTex->getBackendTexture()) {
-        self->addChild(sp, zOrder, tag);
+    if (sp && sp->getTexture() && sp->getTexture()->getBackendTexture() != nullptr) {
+        if (batchTex && sp->getTexture()->getBackendTexture() == batchTex->getBackendTexture()) {
+            self->addChild(sp, zOrder, tag);
+            return 0;
+        }
+        // If batch node is empty (e.g. created from legacy .pvr.ccz path or white fallback while
+        // sprite frames resolved to converted .png/.dds), adopt the sprite's texture cleanly.
+        if (self->getChildren().empty()) {
+            self->setTexture(sp->getTexture());
+            self->addChild(sp, zOrder, tag);
+            return 0;
+        }
+        cocos2d::CCLog("[SpriteBatchNode] drop mismatched child tex=%p batchTex=%p children=%zu",
+                       (void*)sp->getTexture(), (void*)batchTex, (size_t)self->getChildren().size());
     } else {
-        self->ax::Node::addChild(child, zOrder, tag);
+        cocos2d::CCLog("[SpriteBatchNode] drop non-sprite or null-tex child sp=%p spTex=%p batchTex=%p",
+                       (void*)sp, (void*)(sp ? sp->getTexture() : nullptr), (void*)batchTex);
     }
     return 0;
 }
@@ -2351,7 +2410,17 @@ int hook_tolua_cast(lua_State* L) {
         lua_pop(L, 1);
     }
 
+    tolua_Error objErr{};
+    const bool isAxObj =
+        (tolua_isusertype(L, 1, "ax.Object", 0, &objErr) != 0) ||
+        (tolua_isusertype(L, 1, "ax.Node", 0, &objErr) != 0) ||
+        (tolua_isusertype(L, 1, "CCObject", 0, &objErr) != 0) ||
+        (tolua_isusertype(L, 1, "CCNode", 0, &objErr) != 0);
     const std::string_view tview(target);
+    if (!isAxObj) {
+        lua_pushvalue(L, 1);
+        return 1;
+    }
     if (tview == "axui.Scale9Sprite") {
         if (!dynamic_cast<ax::ui::Scale9Sprite*>(static_cast<ax::Object*>(ptr))) {
             lua_pushvalue(L, 1);
@@ -3047,8 +3116,9 @@ int lua_Spine_setSkeletonDataToCache(lua_State* L) {
         asset->jsonPath  = resolveSpinePath(jsonPath, ".json");
         asset->atlasPath = resolveSpinePath(atlasPath, ".atlas");
         asset->scale     = scale > 0.0f ? scale : 1.0f;
-        (void)ensureSpineAssetLoaded(*asset);
-        g_spineCache[modelId] = std::move(asset);
+        if (ensureSpineAssetLoaded(*asset)) {
+            g_spineCache[modelId] = std::move(asset);
+        }
     }
     return 0;
 }
@@ -3443,6 +3513,8 @@ void RegisterAssetLoaderHooks(lua_State* L) {
     static constexpr luaL_Reg kSpriteFrameHooks[] = {
         {"addSpriteFrames", hook_SpriteFrameCache_addSpriteFrames},
         {"addSpriteFramesWithFile", hook_SpriteFrameCache_addSpriteFrames},
+        {"getSpriteFrameByName", hook_SpriteFrameCache_getSpriteFrameByName},
+        {"spriteFrameByName", hook_SpriteFrameCache_getSpriteFrameByName},
         {"addSpriteFramesWithBinary", hook_SpriteFrameCache_addSpriteFrames},
         {"removeSpriteFramesFromFile", hook_SpriteFrameCache_removeSpriteFramesFromFile},
     };
@@ -3460,6 +3532,9 @@ void RegisterAssetLoaderHooks(lua_State* L) {
     };
     static constexpr luaL_Reg kArmAnimHooks[] = {
         {"setMovementLoopByName", hook_ArmatureAnimation_setMovementLoopByName},
+        {"playWithIndex", hook_ArmatureAnimation_playWithIndex},
+        {"playByIndex", hook_ArmatureAnimation_playWithIndex},
+        {"play", hook_ArmatureAnimation_play},
     };
     static constexpr luaL_Reg kArmatureHooks[] = {
         {"create", hook_Armature_create},

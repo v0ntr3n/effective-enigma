@@ -312,21 +312,18 @@ pub fn validate_base_csv_reader(csv: &str) -> Result<usize, String> {
 }
 
 fn split_csv_line(line: &str) -> Result<Vec<String>, String> {
-    let bytes = line.as_bytes();
-    let mut i = 0usize;
+    let mut chars = line.chars().peekable();
     let mut in_quote = false;
     let mut cur = String::new();
     let mut out = Vec::new();
-    while i < bytes.len() {
-        let b = bytes[i];
-        let next = bytes.get(i + 1).copied();
-        if b == b',' && !in_quote {
+    while let Some(ch) = chars.next() {
+        if ch == ',' && !in_quote {
             out.push(std::mem::take(&mut cur));
-        } else if b == b'"' {
+        } else if ch == '"' {
             if in_quote {
-                if next == Some(b'"') {
+                if chars.peek() == Some(&'"') {
                     cur.push('"');
-                    i += 1;
+                    chars.next();
                 } else {
                     in_quote = false;
                 }
@@ -334,9 +331,8 @@ fn split_csv_line(line: &str) -> Result<Vec<String>, String> {
                 in_quote = true;
             }
         } else {
-            cur.push(b as char);
+            cur.push(ch);
         }
-        i += 1;
     }
     if in_quote {
         return Err("unclosed quote in CSV line".into());
@@ -507,6 +503,9 @@ impl EventScheduleDb {
         let mut next = BTreeMap::new();
         for rec in records {
             if rec.key.is_empty() || rec.key == "activity_recharge_double" {
+                continue;
+            }
+            if !rec.csv_data.is_empty() && validate_base_csv_reader(&rec.csv_data).is_err() {
                 continue;
             }
             next.insert(rec.key.clone(), rec);
@@ -763,7 +762,10 @@ impl EventScheduleDb {
             let cycle_start_eff_day = cycle * cycle_days;
             // Translate back to real Unix time so `start_time <= now_ts < end_time` holds even under `/event day +N`
             let cycle_start_real_day = cycle_start_eff_day - self.day_offset;
-            let start_time = (cycle_start_real_day * 86_400 - Self::VN_TZ_OFFSET_SECS).max(1) as u64;
+            let start_time = cycle_start_real_day
+                .saturating_mul(86_400)
+                .saturating_sub(Self::VN_TZ_OFFSET_SECS)
+                .max(1) as u64;
             let end_time = start_time.saturating_add((cycle_days as u64) * 86_400);
 
             let prev_first = if pool.len() > 1 {

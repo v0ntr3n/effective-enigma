@@ -1178,22 +1178,23 @@ impl MapiService {
         let now = store.now_secs();
 
         // Check `PHPSESSID` or `GSESS_ID` cookie binding (`SDKUtil.lua:34,504` + `LoginProxy.lua:645`).
-        let cookie_token = req
-            .cookie(COOKIE_PHPSESSID)
-            .or_else(|| req.cookie(COOKIE_GAME_SESSION));
+        let cookie_candidates = [
+            req.cookie(COOKIE_PHPSESSID),
+            req.cookie(COOKIE_GAME_SESSION),
+        ];
 
         let mut bound_qid: Option<String> = None;
         if self.config.strict_session {
-            let session_ok = match cookie_token {
-                Some(tok) => match store.cookie_sessions.get(tok) {
-                    Some(sess) if !sess.is_expired(now) && sess.pid == pid => {
+            let mut session_ok = false;
+            for tok in cookie_candidates.into_iter().flatten() {
+                if let Some(sess) = store.cookie_sessions.get(tok) {
+                    if !sess.is_expired(now) && sess.pid == pid {
                         bound_qid = Some(sess.user_id.clone());
-                        true
+                        session_ok = true;
+                        break;
                     }
-                    _ => false,
-                },
-                None => false,
-            };
+                }
+            }
             if !session_ok {
                 // Must set BOTH `errornu = "102"` (for `SDKUtil.lua` `ERROR_PASS["102"]`)
                 // AND `err_code = 102` (for `LoginProxy.lua` `if jsonInfo.err_code == 102`).
@@ -1204,10 +1205,13 @@ impl MapiService {
                 err.insert("err_desc", "session time out");
                 return HttpResponse::json(200, &JsonValue::Object(err));
             }
-        } else if let Some(tok) = cookie_token {
-            if let Some(sess) = store.cookie_sessions.get(tok) {
-                if sess.pid == pid {
-                    bound_qid = Some(sess.user_id.clone());
+        } else {
+            for tok in cookie_candidates.into_iter().flatten() {
+                if let Some(sess) = store.cookie_sessions.get(tok) {
+                    if sess.pid == pid {
+                        bound_qid = Some(sess.user_id.clone());
+                        break;
+                    }
                 }
             }
         }

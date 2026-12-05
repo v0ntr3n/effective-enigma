@@ -239,9 +239,9 @@ return ccp(d,e)
 end
 function _computeUnfixedContainerSize(a,b)
 if a._scorllDir==SCROLL_DIR_HORIZONTAL then
-return CCSize(a:_createPosByIndex(#a._datas,true).x,b.height)
+return CCSize(math.max(a:_createPosByIndex(#a._datas,true).x,b.width),b.height)
 end
-return CCSize(b.width,a:_createPosByIndex(#a._datas,true).y)
+return CCSize(b.width,math.max(a:_createPosByIndex(#a._datas,true).y,b.height))
 end
 function _updateContainerSize(a)
 if a._datas then
@@ -281,9 +281,9 @@ return b
 end
 function _computeUnfixedContainerSize(a,b)
 if a._scorllDir==SCROLL_DIR_HORIZONTAL then
-return CCSize(a:_getTotalWidth(),b.height)
+return CCSize(math.max(a:_getTotalWidth(),b.width),b.height)
 end
-return CCSize(b.width,a:_createPosByIndex(#a._datas,true).y)
+return CCSize(b.width,math.max(a:_createPosByIndex(#a._datas,true).y,b.height))
 end end)
 _R("ui/listViewAdapter/listViewWithPageNavigatorAdapter/ListViewWithPageNavigatorAdapter",function()return function(...) module(...,seeall("lib.Class"),_PS)
 _M=getfenv(1)
@@ -400,7 +400,7 @@ a._data=b or{}
 a._listAdapter:refreshData(b)
 end
 function addData(a,b)a._listAdapter:addData(b)table.insert(a._data,b)end
-local function _indexToPercent(a,b)return(b-1)/(#a._data-a._perPageShowNum)*100 end
+local function _indexToPercent(a,b)local denom=(a._data and#a._data or 0)-(a._perPageShowNum or 0)if denom<=0 then return 0 end local pct=((b or 1)-1)/denom*100 if pct<0 then return 0 elseif pct>100 then return 100 end return pct end
 function scrollToIndex(a,b,c)
 a._listAdapter:scrollToPercent(_indexToPercent(a,b),c or 1,false)
 end

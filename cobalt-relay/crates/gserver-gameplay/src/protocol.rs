@@ -286,12 +286,18 @@ impl From<u32> for DtoValue {
 }
 impl From<u64> for DtoValue {
     fn from(v: u64) -> Self {
-        Self::Int(v as i64)
+        match i64::try_from(v) {
+            Ok(i) => Self::Int(i),
+            Err(_) => Self::Float(v as f64),
+        }
     }
 }
 impl From<usize> for DtoValue {
     fn from(v: usize) -> Self {
-        Self::Int(v as i64)
+        match i64::try_from(v) {
+            Ok(i) => Self::Int(i),
+            Err(_) => Self::Float(v as f64),
+        }
     }
 }
 impl From<f64> for DtoValue {
@@ -661,6 +667,9 @@ fn encode_amf3_inner(val: &DtoValue, out: &mut Vec<u8>) {
             write_u29(out, 0x0B);
             write_amf3_str_raw(out, ""); // anonymous class name
             for (k, v) in map {
+                if k.is_empty() {
+                    continue;
+                }
                 write_amf3_str_raw(out, k);
                 encode_amf3_inner(v, out);
             }

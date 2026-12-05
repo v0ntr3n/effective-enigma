@@ -133,7 +133,7 @@ _R("game/modules/actHolidayCard/ActHolidayCardProxy",function(...) module(...,_S
 _B(_M,"ins",951,"ctor",223,"essentialData",37,"_moduleRequestMethodName",2,"parseData",36)
 function isActivityOpen(a)
 local b=g.databaseManager.activityHolidayCardReader:getRowById(1)
-local c=g.timeUtil:getSecondByString2(b.activity_picture[1])
+if not b then return false end local c=g.timeUtil:getSecondByString2(b.activity_picture[1])
 local d=g.timeUtil:getSecondByString2(b.activity_picture[2])
 if g.mainData.userdata.level>=b.open_lv
 and g.timeManager:getServerTime()>=c and g.timeManager:getServerTime()<=d

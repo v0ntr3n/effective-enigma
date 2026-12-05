@@ -17,7 +17,7 @@ end
 function initData(a,b,c)
 a.templateId=tonumber(b)
 a.num=tonumber(c)or 1
-a.dbItem=a:getDBTable()
+a.dbItem=a:getDBTable() or {id=a.templateId,name="Item "..tostring(a.templateId),quality=1,type=a.tempItemType or 1}
 if a.dbItem.small_pic then
 a.small_pic=g.resPathConst.Icon..a.dbItem.small_pic..".png"
 else

@@ -1628,6 +1628,7 @@ ret[#ret+1]=config end end return ret end
 function getGiftRemainNum(self,pId)local dbData=self._rechargeDbReader:getRowById(pId)local recordBuyNum=(self._giftRecord and self._giftRecord[tostring(pId)])or 0
 local remainNum=math.max(0,dbData.charge_buy_times-recordBuyNum)return remainNum end
 function initPartyDbData(self)local dbData=g.databaseManager.activityEightYearsPartyReader:getRowById(1)
+if not dbData then self._partyDbReader={allPartyRewardId={},requireItemInfo={0,0},score={},partyRewardTab={}}return end
 self._partyDbReader={}self._partyDbReader.allPartyRewardId={}for i=1,dbData.banquet_grade do self._partyDbReader.allPartyRewardId[i]=i
 end self._partyDbReader.requireItemInfo=dbData.item[1]self._partyDbReader.score=dbData.score local temp={}
 for i=1,dbData.banquet_grade do temp[i]=dbData["banquet"..i]end self._partyDbReader.partyRewardTab=temp

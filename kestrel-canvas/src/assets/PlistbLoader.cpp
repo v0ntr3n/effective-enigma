@@ -891,10 +891,10 @@ bool PlistbLoader::AddSpriteFramesWithBinary(const std::string& plistPath,
         auto* frame = new cocos2d::CCSpriteFrame();
         frame->initWithTexture(
             targetTexture,
-            cocos2d::CCRect(rec.rectX, rec.rectY, rec.rectWidth, rec.rectHeight),
+            AX_RECT_PIXELS_TO_POINTS(cocos2d::CCRect(rec.rectX, rec.rectY, rec.rectWidth, rec.rectHeight)),
             rec.rotated,
-            cocos2d::CCPoint(rec.offsetX, rec.offsetY),
-            cocos2d::CCSize(rec.originalWidth, rec.originalHeight));
+            AX_POINT_PIXELS_TO_POINTS(cocos2d::CCPoint(rec.offsetX, rec.offsetY)),
+            AX_SIZE_PIXELS_TO_POINTS(cocos2d::CCSize(rec.originalWidth, rec.originalHeight)));
         targetCache->addSpriteFrame(frame, rec.frameName.c_str());
         frame->release();
         registeredNames.push_back(rec.frameName);

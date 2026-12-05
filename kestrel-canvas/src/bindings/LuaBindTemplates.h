@@ -45,17 +45,19 @@ inline int firstArgIndex(lua_State* L) noexcept {
 }
 
 inline std::string optString(lua_State* L, int idx, const char* fallback = "") {
-    if (idx > 0 && idx <= lua_gettop(L) && lua_isstring(L, idx)) {
+    const int absIdx = toAbsIndex(L, idx);
+    if (absIdx > 0 && absIdx <= lua_gettop(L) && lua_isstring(L, absIdx)) {
         size_t len = 0;
-        const char* s = lua_tolstring(L, idx, &len);
+        const char* s = lua_tolstring(L, absIdx, &len);
         return s ? std::string(s, len) : std::string(fallback ? fallback : "");
     }
     return std::string(fallback ? fallback : "");
 }
 
 inline const char* optCString(lua_State* L, int idx, const char* fallback = "") noexcept {
-    if (idx > 0 && idx <= lua_gettop(L) && lua_isstring(L, idx)) {
-        const char* s = lua_tostring(L, idx);
+    const int absIdx = toAbsIndex(L, idx);
+    if (absIdx > 0 && absIdx <= lua_gettop(L) && lua_isstring(L, absIdx)) {
+        const char* s = lua_tostring(L, absIdx);
         return s ? s : fallback;
     }
     return fallback;
@@ -64,24 +66,27 @@ inline const char* optCString(lua_State* L, int idx, const char* fallback = "") 
 template <typename T = int>
     requires (std::integral<T> && !std::same_as<T, bool>)
 inline T optInt(lua_State* L, int idx, T fallback = T{0}) noexcept {
-    if (idx > 0 && idx <= lua_gettop(L) && lua_isnumber(L, idx)) {
-        return static_cast<T>(lua_tonumber(L, idx));
+    const int absIdx = toAbsIndex(L, idx);
+    if (absIdx > 0 && absIdx <= lua_gettop(L) && lua_isnumber(L, absIdx)) {
+        return static_cast<T>(lua_tonumber(L, absIdx));
     }
     return fallback;
 }
 
 inline bool optBool(lua_State* L, int idx, bool fallback = false) noexcept {
-    if (idx > 0 && idx <= lua_gettop(L)) {
-        if (lua_isboolean(L, idx)) return lua_toboolean(L, idx) != 0;
-        if (lua_isnumber(L, idx)) return lua_tonumber(L, idx) != 0.0;
+    const int absIdx = toAbsIndex(L, idx);
+    if (absIdx > 0 && absIdx <= lua_gettop(L)) {
+        if (lua_isboolean(L, absIdx)) return lua_toboolean(L, absIdx) != 0;
+        if (lua_isnumber(L, absIdx)) return lua_tonumber(L, absIdx) != 0.0;
     }
     return fallback;
 }
 
 template <std::floating_point T = double>
 inline T optFloat(lua_State* L, int idx, T fallback = T{0}) noexcept {
-    if (idx > 0 && idx <= lua_gettop(L) && lua_isnumber(L, idx)) {
-        return static_cast<T>(lua_tonumber(L, idx));
+    const int absIdx = toAbsIndex(L, idx);
+    if (absIdx > 0 && absIdx <= lua_gettop(L) && lua_isnumber(L, absIdx)) {
+        return static_cast<T>(lua_tonumber(L, absIdx));
     }
     return fallback;
 }

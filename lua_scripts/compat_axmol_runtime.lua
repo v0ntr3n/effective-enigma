@@ -25,8 +25,8 @@ package.loaded["bootstrap/CocosValueTypes"]=mod end return mod end end end end r
 if not CocosValueTypes then error("compat_axmol_runtime: unable to resolve bootstrap/CocosValueTypes.lua")
 end CocosValueTypes.installAll({engineNs=ax,forceRect=true,forceValueTypes=true})_G.kEditBoxInputModeDecimal=5
 _G.kEditBoxInputModeSingleLine=6 _G.GL_ZERO=0 _G.GL_ONE=1 _G.GL_SRC_COLOR=2 _G.GL_ONE_MINUS_SRC_COLOR=3
-_G.GL_SRC_ALPHA=4 _G.GL_ONE_MINUS_SRC_ALPHA=5 _G.GL_DST_ALPHA=6 _G.GL_ONE_MINUS_DST_ALPHA=7 _G.GL_DST_COLOR=8
-_G.GL_ONE_MINUS_DST_COLOR=9 _G.kCCTexture2DPixelFormat_RGBA8888=26 _G.kCCTexture2DPixelFormat_Default=26
+_G.GL_SRC_ALPHA=4 _G.GL_ONE_MINUS_SRC_ALPHA=5 _G.GL_DST_COLOR=6 _G.GL_ONE_MINUS_DST_COLOR=7 _G.GL_DST_ALPHA=8
+_G.GL_ONE_MINUS_DST_ALPHA=9 _G.kCCTexture2DPixelFormat_RGBA8888=26 _G.kCCTexture2DPixelFormat_Default=26
 _G.kCCScrollViewDirectionHorizontal=0 _G.kCCScrollViewDirectionVertical=1 _G.kCCScrollViewDirectionBoth=2
 if rawget(_G,"kCCTouchesAllAtOnce")==nil then _G.kCCTouchesAllAtOnce=0 end if rawget(_G,"kCCTouchesOneByOne")==nil then _G.kCCTouchesOneByOne=1 end
 if type(rawget(_G,"EventDispatcher"))~="table"and type(rawget(_G,"EventDispatcher"))~="userdata"then
@@ -143,7 +143,7 @@ end end local origAddImg=ax.TextureCache.addImage or(tcInst and tcInst.addImage)
 _installDefaults(ax.TextureCache,{addUIImage=origAddImg})if type(tcInstMt)=="table"and rawget(tcInstMt,'addUIImage')==nil then
 rawset(tcInstMt,'addUIImage',origAddImg)end end end if ax.Sprite then _installDefaults(ax.Sprite,{
 setFlipX=ax.Sprite.setFlippedX or function()end,setFlipY=ax.Sprite.setFlippedY or function()end,isFlipX=ax.Sprite.isFlippedX or function()return false end,
-isFlipY=ax.Sprite.isFlippedY or function()return false end,})if rawget(ax.Sprite,"createWithSpriteFrameName")==nil and ax.SpriteFrameCache then
+isFlipY=ax.Sprite.isFlippedY or function()return false end,})if ax.Sprite.createWithSpriteFrameName==nil and ax.SpriteFrameCache then
 rawset(ax.Sprite,"createWithSpriteFrameName",function(cls,frameName)local clean=string.gsub(tostring(frameName or""),"^#","")
 local fc=ax.SpriteFrameCache:getInstance()local sf=fc and(fc.getSpriteFrameByName and fc:getSpriteFrameByName(clean)or(fc.spriteFrameByName and fc:spriteFrameByName(clean)))or nil
 if sf and cls.createWithSpriteFrame then return cls:createWithSpriteFrame(sf)end return cls:create()end)
@@ -167,7 +167,7 @@ setFlipX=axui.Widget.setFlippedX or function()end,setFlipY=axui.Widget.setFlippe
 isFlipX=axui.Widget.isFlippedX or function()return false end,isFlipY=axui.Widget.isFlippedY or function()return false end,
 })if axui.Widget.hitTest then local origHitTest=axui.Widget.hitTest _setClsMethod(axui.Widget,'hitTest',function(self,pt,cam,outPt)
 if cam==nil and ax.Camera then local scene=ax.Director:getInstance():getRunningScene()cam=ax.Camera:getVisitingCamera()or(scene and scene:getDefaultCamera())or nil
-end if cam then return origHitTest(self,pt,cam,outPt)end return true end)end end for _,clsName in ipairs({
+end if cam then return origHitTest(self,pt,cam,outPt)end return false end)end end for _,clsName in ipairs({
 "Layout","ImageView","LoadingBar","Button","CheckBox","Slider","Text","TextAtlas","TextBMFont","TextField",
 "ScrollView","ListView","PageView","RichText",})do local cls=axui[clsName]if type(cls)=="table"then
 _setClsMethod(cls,'setSize',_delegateSetSize)_setClsMethod(cls,'getSize',_delegateGetSize)end end for _,clsName in ipairs({"ImageView","LoadingBar","Button","Slider"})do
@@ -190,12 +190,18 @@ end,enableTitleStroke=function(self,c3,size)local r=self.getTitleRenderer and se
 local c=type(c3)=="table"and ccc4(c3 .r or 0,c3 .g or 0,c3 .b or 0,c3 .a or 255)or ccc4(0,0,0,255)return r:enableOutline(c,tonumber(size)or 1)
 elseif r and r.enableStroke then return r:enableStroke(c3,size)end end,disableTitleStroke=function(self)
 local r=self.getTitleRenderer and self:getTitleRenderer()if r and r.disableEffect then return r:disableEffect()end
-end,setTitleOffsetPosition=function(self,x,y)local r=self.getTitleRenderer and self:getTitleRenderer()if r then
-local px=r.getPositionX and r:getPositionX()or 0 local py=r.getPositionY and r:getPositionY()or 0 local dx=type(x)=="table"and(tonumber(x.x or x[1])or 0)or(tonumber(x)or 0)
-local dy=type(x)=="table"and(tonumber(x.y or x[2])or 0)or(tonumber(y)or 0)r:setPosition(px+dx,py+dy)end
-end,setTitleOffsetY=function(self,y)local r=self.getTitleRenderer and self:getTitleRenderer()if r then
-local px=r.getPositionX and r:getPositionX()or 0 local py=r.getPositionY and r:getPositionY()or 0 r:setPosition(px,py+(tonumber(y)or 0))
-end end,})do local function _enableStroke(self,c3,size)if self and self.enableOutline then local c=type(c3)=="table"and ccc4(c3 .r or 0,c3 .g or 0,c3 .b or 0,c3 .a or 255)or ccc4(0,0,0,255)
+end,})
+do local _bOff=setmetatable({},{__mode="k"})
+local function _applyBOff(self,dx,dy)local r=self.getTitleRenderer and self:getTitleRenderer()if r and r.setPosition then
+local prev=_bOff[self]or{x=0,y=0}local px=(r.getPositionX and r:getPositionX()or 0)-prev.x local py=(r.getPositionY and r:getPositionY()or 0)-prev.y
+_bOff[self]={x=dx,y=dy}r:setPosition(px+dx,py+dy)end end
+_setClsMethod(axui.Button,"setTitleOffsetPosition",function(self,x,y)
+local dx=type(x)=="table"and(tonumber(x.x or x[1])or 0)or(tonumber(x)or 0)
+local dy=type(x)=="table"and(tonumber(x.y or x[2])or 0)or(tonumber(y)or 0)
+_applyBOff(self,dx,dy)end)
+_setClsMethod(axui.Button,"setTitleOffsetY",function(self,y)local prev=_bOff[self]or{x=0,y=0}_applyBOff(self,prev.x,tonumber(y)or 0)end)
+if axui.Button.setTitleText then local _origSetTT=axui.Button.setTitleText _setClsMethod(axui.Button,"setTitleText",function(self,txt)
+local ret=_origSetTT(self,txt)local o=_bOff[self]if o and(o.x~=0 or o.y~=0)then _bOff[self]={x=0,y=0}_applyBOff(self,o.x,o.y)end return ret end)end end do local function _enableStroke(self,c3,size)if self and self.enableOutline then local c=type(c3)=="table"and ccc4(c3 .r or 0,c3 .g or 0,c3 .b or 0,c3 .a or 255)or ccc4(0,0,0,255)
 return self:enableOutline(c,tonumber(size)or 1)end end local function _disableStroke(self)if self and self.disableEffect then return self:disableEffect()end
 end for _,_lblCls in ipairs({ax and ax.Label,axui and axui.Text,axui and axui.TextBMFont})do if _lblCls then
 _installDefaults(_lblCls,{enableStroke=_enableStroke,disableStroke=_disableStroke,getVirtualRenderer=function(self)return self end,
@@ -249,7 +255,7 @@ local _svAnimDirMethods={{"scrollToPercentHorizontal","jumpToPercentHorizontal",
 if axui.ScrollView then
 local origSetDir=_rawScrollViewSetDir
 local origGetDir=axui.ScrollView.getDirection if origSetDir then _setClsMethod(axui.ScrollView,"setDirection",function(self,dir)
-local s=_svStateOf(self)s.savedDir=dir if not s.moveEnabled and not s._autoScrolling then return origSetDir(self,0)end return origSetDir(self,dir)
+local s=_svStateOf(self)s.savedDir=dir if not s.moveEnabled and not s._autoScrolling then return _setDirKeepPos(self,0)end return _setDirKeepPos(self,dir)
 end)end if origGetDir then _setClsMethod(axui.ScrollView,"getDirection",function(self)local s=_svStateOf(self)
 if not s.moveEnabled and s.savedDir~=nil then return s.savedDir end return origGetDir(self)end)end
 _setClsMethod(axui.ScrollView,"setTouchMovedEnabled",function(self,b)local s=_svStateOf(self)local en=(b~=false)
@@ -287,10 +293,12 @@ _setClsMethod(axui.ListView,"isTouchMovedEnabled",axui.ScrollView.isTouchMovedEn
 _installDefaults(axui.ListView,{refreshView=function(self)if self.forceDoLayout then self:forceDoLayout()
 elseif self.requestDoLayout then self:requestDoLayout()end end,getDirection=(axui.ScrollView and axui.ScrollView.getDirection)or function()return 1 end,
 addEventListenerListView=function(self,target,selector)if self.addEventListener then return self:addEventListener(function(sender,ev)
-_invokeLegacyWidgetCb(target,selector,sender,tonumber(ev)or 0)end)end end,addEventListenerScrollView=function(self,target,selector)
+_invokeLegacyWidgetCb(target,selector,sender,tonumber(ev)or 0)end)end end,})
+_setClsMethod(axui.ListView,"addEventListenerScrollView",function(self,target,selector)
 local reg=self.addScrollViewEventListener or(axui.ScrollView and axui.ScrollView.addEventListener)if reg then
 return reg(self,function(sender,ev)_invokeLegacyWidgetCb(target,selector,sender,_mapAxmolScrollEvent(ev))
-end)end end,})end if axui.PageView then _installDefaults(axui.PageView,{addEventListenerPageView=function(self,target,selector)
+end)end end)
+if axui.ScrollView and axui.ScrollView.setDirection then _setClsMethod(axui.ListView,"setDirection",axui.ScrollView.setDirection)end end if axui.PageView then _installDefaults(axui.PageView,{addEventListenerPageView=function(self,target,selector)
 if self.addEventListener then return self:addEventListener(function(sender,ev)_invokeLegacyWidgetCb(target,selector,sender,tonumber(ev)or 0)
 end)end end,})end if axui.Slider then _installDefaults(axui.Slider,{addEventListenerSlider=function(self,target,selector)
 if self.addEventListener then return self:addEventListener(function(sender,ev)_invokeLegacyWidgetCb(target,selector,sender,tonumber(ev)or 0)

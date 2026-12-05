@@ -1495,32 +1495,32 @@ impl PlayerProfile {
             }
             if class == ItemClass::Direct {
                 if let Some(entry) = ds.lookup_direct_item_reward(tid) {
-                    if entry.is_choose {
-                        let idx = option_idx.ok_or_else(|| {
-                            PlayerError::InvalidParameter(format!(
-                                "choose-box item {tid} requires option_idx"
-                            ))
-                        })?;
-                        let &(pt, tpl, amt) = entry.triplets.get(idx).ok_or_else(|| {
-                            PlayerError::InvalidParameter(format!(
-                                "option_idx {idx} out of range (len={}) for item {tid}",
-                                entry.triplets.len()
-                            ))
-                        })?;
-                        return Ok((
-                            vec![(pt, tpl, amt.saturating_mul(count64))],
-                            required_extra_items,
-                        ));
-                    } else {
-                        let scaled = entry
-                            .triplets
-                            .iter()
-                            .map(|&(pt, tpl, amt)| (pt, tpl, amt.saturating_mul(count64)))
-                            .collect();
-                        return Ok((scaled, required_extra_items));
-                    }
+                if entry.is_choose {
+                    let idx = option_idx.ok_or_else(|| {
+                        PlayerError::InvalidParameter(format!(
+                            "choose-box item {tid} requires option_idx"
+                        ))
+                    })?;
+                    let &(pt, tpl, amt) = entry.triplets.get(idx).ok_or_else(|| {
+                        PlayerError::InvalidParameter(format!(
+                            "option_idx {idx} out of range (len={}) for item {tid}",
+                            entry.triplets.len()
+                        ))
+                    })?;
+                    return Ok((
+                        vec![(pt, tpl, amt.saturating_mul(count64))],
+                        required_extra_items,
+                    ));
+                } else {
+                    let scaled = entry
+                        .triplets
+                        .iter()
+                        .map(|&(pt, tpl, amt)| (pt, tpl, amt.saturating_mul(count64)))
+                        .collect();
+                    return Ok((scaled, required_extra_items));
                 }
             }
+        }
         }
 
         // 2. Canonical stamina / energy pills & silver/gold/soul chests (standalone fallback when data_store is None or non-DB tids)
@@ -2157,6 +2157,9 @@ impl PlayerProfile {
             let mut gids = Vec::with_capacity(target_ids.len());
             for &raw_id in target_ids {
                 let gid = self.resolve_bag_gid_by_id_or_gid(raw_id)?;
+                if gids.contains(&gid) {
+                    continue;
+                }
                 let item = self.inventory.get_by_gid(gid).expect("resolved");
                 if item.is_locked() {
                     return Err(PlayerError::ResourceLockedOrDeployed(format!(
@@ -4237,7 +4240,7 @@ impl PlayerProfile {
 
         let old_lv = hero.level;
         let old_exp = hero.exp;
-        let max_lv = self.level.max(old_lv + add_lv_count).min(210);
+        let max_lv = self.level.max(old_lv).min(210);
         let target_lv = old_lv.saturating_add(add_lv_count).min(max_lv);
         if target_lv <= old_lv {
             return Err(PlayerError::InvalidParameter(
@@ -4249,20 +4252,26 @@ impl PlayerProfile {
             .map(|h| h.exp_id)
             .or_else(|| gserver_data::hero_by_htid(hero.htid).map(|h| h.exp_curve_id))
             .unwrap_or(4);
-        let needed_exp = if let Some(curve) = gserver_data::authentic_exp_curve(curve_id) {
-            let cur_tot = curve.total_exp_for_level(old_lv).saturating_add(old_exp);
+        let (needed_exp, dst_base_exp) = if let Some(curve) = gserver_data::authentic_exp_curve(curve_id) {
+            let cur_tot = old_exp.max(curve.total_exp_for_level(old_lv));
             let dst_tot = curve.total_exp_for_level(target_lv);
-            dst_tot
-                .saturating_sub(cur_tot)
-                .max(u64::from(target_lv - old_lv) * 300)
+            (
+                dst_tot
+                    .saturating_sub(cur_tot)
+                    .max(u64::from(target_lv - old_lv) * 300),
+                dst_tot,
+            )
         } else if let Some(curve) = gserver_data::exp_curve_by_id(curve_id) {
-            let cur_tot = curve.total_exp_for_level(old_lv).saturating_add(old_exp);
+            let cur_tot = old_exp.max(curve.total_exp_for_level(old_lv));
             let dst_tot = curve.total_exp_for_level(target_lv);
-            dst_tot
-                .saturating_sub(cur_tot)
-                .max(u64::from(target_lv - old_lv) * 300)
+            (
+                dst_tot
+                    .saturating_sub(cur_tot)
+                    .max(u64::from(target_lv - old_lv) * 300),
+                dst_tot,
+            )
         } else {
-            u64::from(target_lv - old_lv) * 600
+            (u64::from(target_lv - old_lv) * 600, old_exp)
         };
 
         // Gather available authentic EXP books (`17001..=17004` in `item_normal.db`)
@@ -4345,7 +4354,7 @@ impl PlayerProfile {
         let leftover_exp = total_exp_fed.saturating_sub(needed_exp);
         let hero_mut = self.heroes.get_mut(&hid).expect("verified");
         hero_mut.level = target_lv;
-        hero_mut.exp = leftover_exp;
+        hero_mut.exp = dst_base_exp.saturating_add(leftover_exp);
 
         self.recalculate_fight_force();
         self.bump_revision();

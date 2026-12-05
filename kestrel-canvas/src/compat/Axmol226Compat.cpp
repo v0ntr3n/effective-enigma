@@ -112,10 +112,15 @@ CCDictionary* CCDictionary::createWithContentsOfFile(const char* fileName) {
 
 namespace ui {
 
+TouchGroup::~TouchGroup() {
+    AX_SAFE_RELEASE_NULL(m_rootWidget);
+}
+
 bool TouchGroup::init() {
     if (!ax::Node::initLayer()) return false;
     m_rootWidget = ax::ui::Widget::create();
     if (m_rootWidget) {
+        m_rootWidget->retain();
         m_rootWidget->ignoreContentAdaptWithSize(false);
         m_rootWidget->setAnchorPoint(ax::Vec2::ZERO);
         m_rootWidget->setPosition(ax::Vec2::ZERO);
@@ -240,7 +245,10 @@ GClientArmature* GClientArmature::create() {
 
 GClientArmature* GClientArmature::create(std::string_view name) {
     auto* arm = new GClientArmature();
-    if (arm->init(name)) {
+    auto* mgr = cocostudio::ArmatureDataManager::getInstance();
+    const bool hasData = (!name.empty() && mgr && mgr->getArmatureData(name) != nullptr);
+    const bool ok = hasData ? arm->init(name) : arm->init();
+    if (ok) {
         arm->autorelease();
         return arm;
     }
@@ -411,16 +419,18 @@ void GClientArmature::drawArmatureCompatible(cocostudio::Armature* arm,
                 }
                 case cocostudio::CS_DISPLAY_ARMATURE: {
                     if (auto* childArm = dynamic_cast<cocostudio::Armature*>(node)) {
+                        if (!childArm->isVisible()) break;
                         const ax::BlendFunc childBoneFunc = bone->getBlendFunc();
                         const bool overrideChildBlend =
                             (childBoneFunc.src != ax::BlendFunc::ALPHA_PREMULTIPLIED.src ||
                              childBoneFunc.dst != ax::BlendFunc::ALPHA_PREMULTIPLIED.dst);
                         const ax::BlendFunc prevBlend = childArm->getBlendFunc();
                         if (overrideChildBlend) childArm->setBlendFunc(childBoneFunc);
-                        drawArmatureCompatible(childArm, renderer, transform, flags);
+                        const ax::Mat4 childTransform = transform * childArm->getNodeToParentTransform();
+                        drawArmatureCompatible(childArm, renderer, childTransform, flags);
                         if (overrideChildBlend) childArm->setBlendFunc(prevBlend);
                     } else {
-                        node->draw(renderer, transform, flags);
+                        node->visit(renderer, transform, flags);
                     }
                     break;
                 }

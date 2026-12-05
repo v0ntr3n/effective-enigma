@@ -9137,7 +9137,7 @@ local d=a.heroInfo:getIsDress()
 local e=a.heroInfo["record"]["spine_effect"]
 local f=a.heroInfo:getMotionEffect()
 if a.heroInfo.isProtagonist then
-f=g.databaseManager.heroModelReader:getRowById(c)["motion_effect"]
+local _hm=g.databaseManager.heroModelReader:getRowById(c); f=_hm and _hm["motion_effect"] or f
 end
 if d then
 e=nil

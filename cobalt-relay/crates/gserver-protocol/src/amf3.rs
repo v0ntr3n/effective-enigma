@@ -277,7 +277,14 @@ impl Value {
     pub fn as_i64(&self) -> Option<i64> {
         match self {
             Self::Int(v) => Some(i64::from(*v)),
-            Self::Double(d) if d.is_finite() && (*d as i64 as f64) == *d => Some(*d as i64),
+            Self::Double(d)
+                if d.is_finite()
+                    && *d >= (i64::MIN as f64)
+                    && *d < (i64::MAX as f64)
+                    && (*d as i64 as f64) == *d =>
+            {
+                Some(*d as i64)
+            }
             _ => None,
         }
     }

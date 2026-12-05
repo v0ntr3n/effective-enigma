@@ -75,7 +75,7 @@ self._panel_hero:addChild(self.heroIcon)end if self._loadingReader and self._loa
 local heroInfo=_lookupHeroInfo(self._loadingReader["hero_id"],true)if type(heroInfo)=="table"and heroInfo.lh_id then
 self.heroIcon=g.spineSpriteManager:getLihuiSprite(heroInfo.lh_id)self._panel_hero:addChild(self.heroIcon)
 self.heroIcon:setScale(self._loadingReader["scale"])self.heroIcon:setPosition(CCPoint(self._loadingReader["pic_offset"][1],self._loadingReader["pic_offset"][2]))
-self.heroIcon:getSprite():pause()else addImg()end else addImg()end end
+local _sp=self.heroIcon:getSprite()if _sp then _sp:pause()end else addImg()end else addImg()end end
 function _creatSkillIcon(self,id)local icon=BaseSkillIcon:new()icon:setSkillId(id,self._icon_size_w)
 return icon end function _resetTips(self,id)self:_clearRichText()local temp=g.databaseManager.tipsReader:getRowById(id)
 local richTextUtil=g.richTextUtil local tb,tipsTb=richTextUtil:hypertextToTable(temp.tips)tipsTb=tipsTb or{}
@@ -85,7 +85,7 @@ self._tipsLbl:getParent():addChild(self._tipsRT)self._tipsRT:setPosition(ccp(sel
 end function _clearRichText(self)if self and self._tipsRT then self._tipsRT:removeFromParentAndCleanup(true)
 self._tipsRT=nil end end function _refreshProgress(self)self._progressLbl:setText(string.format("%d%%",self._bar:getPercent()))
 end function _clearScheduler(self)if self._schedulerId and self._schedulerId~=-1 then g.timerManager:removeTimer(self._schedulerId)end
-self._schedulerId=nil end function dispose(self)if self.heroIcon.class_name=="LihuiSprite"then self.heroIcon:dispose()
+self._schedulerId=nil end function dispose(self)if self.heroIcon and self.heroIcon.class_name=="LihuiSprite"then self.heroIcon:dispose()
 self.heroIcon=nil end self._bar:dispose()self:_clearScheduler()self:_clearBg()self:_clearRichText()self:removeRes()
 g.assetManager:removeSpriteFrame("jsonUI/uiSourcePkg/recuit")self.logo=nil super.dispose(self)end
 function _initBg(self)if self._rootLayout then Logger.showTrace("这里重复添加了。。。。。。。");return end self._rootLayout=Layout:create()
