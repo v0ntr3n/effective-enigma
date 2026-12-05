@@ -31,7 +31,7 @@ const CODEC_ZSTD_DICT: u8 = 2;
 
 const KIND_GENERIC: u8 = 0;
 const KIND_DDS_BC7: u8 = 1;
-const KIND_WEBP: u8 = 2;
+const KIND_PNG_QUANT: u8 = 3;
 
 // DDS DX10 constants
 const DDS_MAGIC: u32 = 0x2053_4444; // "DDS "
@@ -54,7 +54,8 @@ struct PackConfig {
     prefix: String,
     zstd_level: i32,
     bc7_fast: bool,
-    webp_quality: f32,
+    png_min_quality: u8,
+    png_max_quality: u8,
     skip_db: bool,
     min_bc7_dim: u32,
     use_dict: bool,
@@ -124,22 +125,57 @@ fn build_dds_bc7_dx10(width: u32, height: u32, bc7_blocks: &[u8]) -> Vec<u8> {
     out
 }
 
+fn encode_indexed_png(width: u32, height: u32, palette: &[imagequant::RGBA], pixels: &[u8]) -> Option<Vec<u8>> {
+    let mut buf = Vec::with_capacity(pixels.len() / 2 + 1024);
+    {
+        let mut enc = png::Encoder::new(&mut buf, width, height);
+        enc.set_color(png::ColorType::Indexed);
+        enc.set_depth(png::BitDepth::Eight);
+        enc.set_compression(png::Compression::Fast);
+        let mut plte = Vec::with_capacity(palette.len() * 3);
+        let mut trns = Vec::with_capacity(palette.len());
+        let mut has_alpha = false;
+        for c in palette {
+            plte.push(c.r);
+            plte.push(c.g);
+            plte.push(c.b);
+            trns.push(c.a);
+            if c.a < 255 {
+                has_alpha = true;
+            }
+        }
+        enc.set_palette(plte);
+        if has_alpha {
+            // Trim trailing opaque 255 entries in tRNS chunk
+            while trns.last() == Some(&255) {
+                trns.pop();
+            }
+            if !trns.is_empty() {
+                enc.set_trns(trns);
+            }
+        }
+        let mut writer = enc.write_header().ok()?;
+        writer.write_image_data(pixels).ok()?;
+    }
+    Some(buf)
+}
+
 /// Adaptive PNG encoder:
 /// - 4x4-aligned (>= min_dim): Intel ISPC BC7 DX10 `.dds` (0% CPU decode, -75% VRAM)
-/// - Odd dimensions / UI: WebP (Lossless if <= 256x256, else Lossy q=webp_quality), falling back to raw PNG if WebP isn't smaller.
+/// - Odd dimensions / UI: imagequant (pngquant) 8-bit indexed RGBA PNG (smaller AND faster to decode than 32-bit PNG!)
 /// Also returns pixel-level SHA-256 for pixel deduplication!
 fn encode_png_adaptive(
     raw_png: &[u8],
     min_bc7_dim: u32,
     bc7_fast: bool,
-    webp_quality: f32,
+    png_min_q: u8,
+    png_max_q: u8,
 ) -> Option<(Vec<u8>, u8, [u8; 32])> {
     let dyn_img = image::load_from_memory_with_format(raw_png, image::ImageFormat::Png).ok()?;
     let (w, h) = dyn_img.dimensions();
     let rgba = dyn_img.to_rgba8();
     let raw_px = rgba.as_raw();
 
-    // Pixel-level hash (dimensions + RGBA bytes) so identical art with different PNG chunks deduplicates!
     let mut px_hasher = Sha256::new();
     px_hasher.update(w.to_le_bytes());
     px_hasher.update(h.to_le_bytes());
@@ -165,25 +201,27 @@ fn encode_png_adaptive(
         return Some((dds, KIND_DDS_BC7, px_sha));
     }
 
-    // Odd dimensions or small UI: encode WebP (lossless for small UI <= 256px, lossy q=90 for larger odd sheets)
-    let encoder = webp::Encoder::from_rgba(raw_px, w, h);
-    let webp_mem = if w <= 256 && h <= 256 {
-        let lossy = encoder.encode(webp_quality);
-        let lossless = encoder.encode_lossless();
-        if lossless.len() <= raw_png.len() && lossless.len() <= (lossy.len() * 135) / 100 {
-            lossless
-        } else {
-            lossy
+    // Odd dimensions or small UI: quantize to 256-color RGBA palette (pngquant / imagequant)
+    let mut attr = imagequant::new();
+    let _ = attr.set_quality(png_min_q, png_max_q);
+    let _ = attr.set_speed(4);
+    let iq_pixels: Vec<imagequant::RGBA> = raw_px
+        .chunks_exact(4)
+        .map(|c| imagequant::RGBA::new(c[0], c[1], c[2], c[3]))
+        .collect();
+    if let Ok(mut img) = attr.new_image(iq_pixels, w as usize, h as usize, 0.0) {
+        if let Ok(mut res) = attr.quantize(&mut img) {
+            let _ = res.set_dithering_level(0.5);
+            if let Ok((palette, indexed)) = res.remapped(&mut img) {
+                if let Some(qpng) = encode_indexed_png(w, h, &palette, &indexed) {
+                    if qpng.len() + 16 < raw_png.len() {
+                        return Some((qpng, KIND_PNG_QUANT, px_sha));
+                    }
+                }
+            }
         }
-    } else {
-        encoder.encode(webp_quality)
-    };
-
-    if webp_mem.len() + 16 < raw_png.len() {
-        Some((webp_mem.to_vec(), KIND_WEBP, px_sha))
-    } else {
-        Some((raw_png.to_vec(), KIND_GENERIC, px_sha))
     }
+    Some((raw_png.to_vec(), KIND_GENERIC, px_sha))
 }
 
 fn collect_files(root: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
@@ -290,23 +328,24 @@ fn run_pack(cfg: PackConfig) -> Result<(), Box<dyn std::error::Error>> {
     };
 
     println!(
-        "[KPAK200] Packing {} files from {} (zstd={}, dict={} KiB, bc7={}, webp_q={:.0})...",
+        "[KPAK200] Packing {} files from {} (zstd={}, dict={} KiB, bc7={}, pngquant={}-{})...",
         total_files,
         cfg.input_dir.display(),
         cfg.zstd_level,
         dict_bytes.len() / 1024,
         if cfg.bc7_fast { "ultrafast" } else { "basic-hq" },
-        cfg.webp_quality
+        cfg.png_min_quality,
+        cfg.png_max_quality
     );
 
     let done_cnt = AtomicUsize::new(0);
     let bc7_cnt = AtomicUsize::new(0);
-    let webp_cnt = AtomicUsize::new(0);
+    let qpng_cnt = AtomicUsize::new(0);
     let dict_cnt = AtomicUsize::new(0);
     let bc7_png_in = AtomicU64::new(0);
     let bc7_dds_zstd = AtomicU64::new(0);
-    let webp_png_in = AtomicU64::new(0);
-    let webp_out = AtomicU64::new(0);
+    let qpng_in = AtomicU64::new(0);
+    let qpng_out = AtomicU64::new(0);
 
     let items: Vec<PackedItem> = files
         .par_iter()
@@ -321,9 +360,13 @@ fn run_pack(cfg: PackConfig) -> Result<(), Box<dyn std::error::Error>> {
             let mut rel_key = normalize_rel_key(&cfg.input_dir, path, &cfg.prefix);
 
             let (payload, kind, content_sha) = if ext == "png" {
-                if let Some((enc, k, px_sha)) =
-                    encode_png_adaptive(&raw, cfg.min_bc7_dim, cfg.bc7_fast, cfg.webp_quality)
-                {
+                if let Some((enc, k, px_sha)) = encode_png_adaptive(
+                    &raw,
+                    cfg.min_bc7_dim,
+                    cfg.bc7_fast,
+                    cfg.png_min_quality,
+                    cfg.png_max_quality,
+                ) {
                     if k == KIND_DDS_BC7 {
                         bc7_cnt.fetch_add(1, Ordering::Relaxed);
                         bc7_png_in.fetch_add(src_len, Ordering::Relaxed);
@@ -333,16 +376,10 @@ fn run_pack(cfg: PackConfig) -> Result<(), Box<dyn std::error::Error>> {
                         {
                             rel_key = format!("{stem}.dds");
                         }
-                    } else if k == KIND_WEBP {
-                        webp_cnt.fetch_add(1, Ordering::Relaxed);
-                        webp_png_in.fetch_add(src_len, Ordering::Relaxed);
-                        webp_out.fetch_add(enc.len() as u64, Ordering::Relaxed);
-                        if let Some(stem) = rel_key
-                            .strip_suffix(".png")
-                            .or_else(|| rel_key.strip_suffix(".PNG"))
-                        {
-                            rel_key = format!("{stem}.webp");
-                        }
+                    } else if k == KIND_PNG_QUANT {
+                        qpng_cnt.fetch_add(1, Ordering::Relaxed);
+                        qpng_in.fetch_add(src_len, Ordering::Relaxed);
+                        qpng_out.fetch_add(enc.len() as u64, Ordering::Relaxed);
                     }
                     (enc, k, Some(px_sha))
                 } else {
@@ -355,7 +392,7 @@ fn run_pack(cfg: PackConfig) -> Result<(), Box<dyn std::error::Error>> {
             let orig_len = u32::try_from(payload.len()).ok()?;
 
             // Adaptive Codec Selection: pick smallest of Raw / Zstd / ZstdDict
-            let (stored_bytes, codec) = if kind == KIND_WEBP || (is_already_compressed_ext(&ext) && kind != KIND_DDS_BC7) {
+            let (stored_bytes, codec) = if kind == KIND_PNG_QUANT || (is_already_compressed_ext(&ext) && kind != KIND_DDS_BC7) {
                 (payload, CODEC_RAW)
             } else {
                 let mut best_bytes = payload.clone();
@@ -400,10 +437,10 @@ fn run_pack(cfg: PackConfig) -> Result<(), Box<dyn std::error::Error>> {
             let n = done_cnt.fetch_add(1, Ordering::Relaxed) + 1;
             if n.is_multiple_of(2000) || n == total_files {
                 println!(
-                    "[KPAK200] Progress: {n}/{total_files} ({:.1}s, bc7={}, webp={}, dict={})",
+                    "[KPAK200] Progress: {n}/{total_files} ({:.1}s, bc7={}, qpng={}, dict={})",
                     t0.elapsed().as_secs_f64(),
                     bc7_cnt.load(Ordering::Relaxed),
-                    webp_cnt.load(Ordering::Relaxed),
+                    qpng_cnt.load(Ordering::Relaxed),
                     dict_cnt.load(Ordering::Relaxed)
                 );
             }
@@ -529,10 +566,10 @@ fn run_pack(cfg: PackConfig) -> Result<(), Box<dyn std::error::Error>> {
     println!("============================================================");
     println!("[KPAK200] DONE in {:.2}s -> {}", elapsed, cfg.output_pak.display());
     println!(
-        "  Entries      : {} (BC7 DDS: {}, WebP: {}, Dict-Zstd: {}, Dedup hits: {}, saved {:.2} MB)",
+        "  Entries      : {} (BC7 DDS: {}, QuantPNG: {}, Dict-Zstd: {}, Dedup hits: {}, saved {:.2} MB)",
         entry_count,
         bc7_cnt.load(Ordering::Relaxed),
-        webp_cnt.load(Ordering::Relaxed),
+        qpng_cnt.load(Ordering::Relaxed),
         dict_cnt.load(Ordering::Relaxed),
         dedup_hits,
         dedup_saved_bytes as f64 / 1_048_576.0
@@ -543,9 +580,9 @@ fn run_pack(cfg: PackConfig) -> Result<(), Box<dyn std::error::Error>> {
         bc7_dds_zstd.load(Ordering::Relaxed) as f64 / 1_048_576.0
     );
     println!(
-        "  WebP textures: PNG {:.2} MB -> WebP {:.2} MB",
-        webp_png_in.load(Ordering::Relaxed) as f64 / 1_048_576.0,
-        webp_out.load(Ordering::Relaxed) as f64 / 1_048_576.0
+        "  QuantPNG tex : PNG {:.2} MB -> 8-bit PNG {:.2} MB",
+        qpng_in.load(Ordering::Relaxed) as f64 / 1_048_576.0,
+        qpng_out.load(Ordering::Relaxed) as f64 / 1_048_576.0
     );
     println!(
         "  Total Size   : {:.2} MB -> {:.2} MB ({:.1}% of original)",
@@ -674,7 +711,7 @@ fn run_bench(loose_dir: &Path, pak_path: &Path, prefix: &str, sample_limit: usiz
     let mut raw_dec = zstd::bulk::Decompressor::new()?;
     let mut pak_hits = 0usize;
     let mut pak_bc7_cnt = 0usize;
-    let mut pak_webp_cnt = 0usize;
+    let mut pak_qpng_cnt = 0usize;
     let mut pak_read_decomp_ns = 0u128;
     let mut pak_tex_decode_ns = 0u128;
     let mut out_buf = Vec::with_capacity(4 * 1024 * 1024);
@@ -707,14 +744,10 @@ fn run_bench(loose_dir: &Path, pak_path: &Path, prefix: &str, sample_limit: usiz
             pak_bc7_cnt += 1;
             debug_assert_eq!(&out_buf[0..4], b"DDS ");
             std::hint::black_box(out_buf.len());
-        } else if kind == KIND_WEBP {
-            pak_webp_cnt += 1;
-            let td = Instant::now();
-            if let Some(dec) = webp::Decoder::new(&out_buf).decode() {
-                std::hint::black_box(dec.len());
+        } else if kind == KIND_PNG_QUANT || k.to_ascii_lowercase().ends_with(".png") {
+            if kind == KIND_PNG_QUANT {
+                pak_qpng_cnt += 1;
             }
-            pak_tex_decode_ns += td.elapsed().as_nanos();
-        } else if k.to_ascii_lowercase().ends_with(".png") {
             let td = Instant::now();
             if let Ok(img) = image::load_from_memory_with_format(&out_buf, image::ImageFormat::Png) {
                 std::hint::black_box(img.to_rgba8().len());
@@ -736,13 +769,13 @@ fn run_bench(loose_dir: &Path, pak_path: &Path, prefix: &str, sample_limit: usiz
         loose_bytes as f64 / 1_048_576.0
     );
     println!(
-        "  KPAK200    (mmap + Zstd + GPU): {:8.1} ms  (mmap+Zstd {:.1} ms, WebP/PNG decode {:.1} ms | hits={}, BC7={} [0ms CPU], WebP={})",
+        "  KPAK200    (mmap + Zstd + GPU): {:8.1} ms  (mmap+Zstd {:.1} ms, QuantPNG decode {:.1} ms | hits={}, BC7={} [0ms CPU], QuantPNG={})",
         pak_total_ms,
         pak_read_decomp_ns as f64 / 1e6,
         pak_tex_decode_ns as f64 / 1e6,
         pak_hits,
         pak_bc7_cnt,
-        pak_webp_cnt
+        pak_qpng_cnt
     );
     println!("  Speedup                       : {:.2}x FASTER", speedup);
     println!("===================================================================================");
@@ -786,7 +819,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         prefix: String::new(),
         zstd_level: 9,
         bc7_fast: true,
-        webp_quality: 90.0,
+        png_min_quality: 75,
+        png_max_quality: 96,
         skip_db: true,
         min_bc7_dim: 16,
         use_dict: true,
@@ -802,8 +836,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 cfg.zstd_level = args[i + 1].parse().unwrap_or(9);
                 i += 2;
             }
-            "--webp-q" if i + 1 < args.len() => {
-                cfg.webp_quality = args[i + 1].parse().unwrap_or(90.0);
+            "--png-q" if i + 1 < args.len() => {
+                cfg.png_max_quality = args[i + 1].parse().unwrap_or(96);
                 i += 2;
             }
             "--bc7-fast" => {

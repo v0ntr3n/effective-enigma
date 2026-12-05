@@ -1,16 +1,17 @@
 [package]
 name = "kestrel-asset-packer"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
-description = "KPAK200 Commercial PC asset packer: Pixel Dedup + BC7 (.dds) + WebP + Trained Zstd Dictionary + Load Benchmark"
+description = "KPAK200 Commercial PC asset packer: Pixel Dedup + BC7 (.dds) + imagequant PNG + Trained Zstd Dictionary + Load Benchmark"
 
 [dependencies]
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+imagequant = "4.3"
 intel_tex_2 = "0.4"
 memmap2 = "0.9"
+png = "0.17"
 rayon = "1.10"
 sha2 = "0.10"
-webp = "0.3"
 zstd = "0.13"
 
 [profile.release]
