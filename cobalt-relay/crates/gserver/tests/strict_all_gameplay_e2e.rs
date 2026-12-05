@@ -5697,7 +5697,12 @@ fn issue_10_and_issue_3_login_init_rpcs_db_ids_and_authentic_skills_e2e() {
     assert_eq!(awake_cp.get_field("last_attack_num").and_then(Value::as_i64), Some(3));
 
     let rebate = client.call_rpc("activityRechargeRebate.getInfo", vec![], false).ret;
-    assert_eq!(rebate.as_str(), Some("activity_close"));
+    assert_eq!(rebate.get_field("raffle").and_then(Value::as_i64), Some(3));
+    assert!(rebate.get_field("va_reward").is_some());
+    let rebate_claim = client.call_rpc("activityRechargeRebate.recieveReward", vec![Value::Int(1), Value::Int(1)], false).ret;
+    assert_eq!(rebate_claim.as_str(), Some("ok"));
+    let rebate_wheel = client.call_rpc("activityRechargeRebate.getLotteryReward", vec![], false).ret;
+    assert!(matches!(rebate_wheel, Value::Array { ref dense, .. } if dense.len() == 2));
 
     let broch = client.call_rpc("brochureStrategy.getInfo", vec![], false).ret;
     assert_eq!(broch.get_field("brochure_strategy_level").and_then(Value::as_i64), Some(1));

@@ -782,8 +782,75 @@ fn run_bench(loose_dir: &Path, pak_path: &Path, prefix: &str, sample_limit: usiz
     Ok(())
 }
 
+fn run_unpack(pak_path: &Path, out_dir: &Path, compat_png_ext: bool) -> Result<(), Box<dyn std::error::Error>> {
+    let f = File::open(pak_path)?;
+    let mmap = unsafe { Mmap::map(&f)? };
+    assert!(&mmap[0..8] == PAK_MAGIC, "Not a KPAK200 file");
+    let bucket_count = u32::from_le_bytes(mmap[16..20].try_into()?) as usize;
+    let buckets_offset = u64::from_le_bytes(mmap[24..32].try_into()?) as usize;
+    let paths_offset = u64::from_le_bytes(mmap[32..40].try_into()?) as usize;
+    let dict_offset = u64::from_le_bytes(mmap[40..48].try_into()?) as usize;
+    let dict_len = u32::from_le_bytes(mmap[48..52].try_into()?) as usize;
+    let blobs_offset = u64::from_le_bytes(mmap[56..64].try_into()?) as usize;
+    let dict = &mmap[dict_offset..dict_offset + dict_len];
+
+    let mut raw_dec = zstd::bulk::Decompressor::new()?;
+    let mut ddict_dec = if !dict.is_empty() {
+        Some(zstd::bulk::Decompressor::with_dictionary(dict)?)
+    } else {
+        None
+    };
+
+    let mut written = 0usize;
+    let mut bc7_written = 0usize;
+    for slot in 0..bucket_count {
+        let off = buckets_offset + slot * BUCKET_SIZE;
+        let bh = u64::from_le_bytes(mmap[off..off + 8].try_into()?);
+        if bh == 0 {
+            continue;
+        }
+        let poff = u32::from_le_bytes(mmap[off + 8..off + 12].try_into()?) as usize;
+        let plen = u32::from_le_bytes(mmap[off + 12..off + 16].try_into()?) as usize;
+        let boff = u64::from_le_bytes(mmap[off + 16..off + 24].try_into()?) as usize;
+        let clen = u32::from_le_bytes(mmap[off + 24..off + 28].try_into()?) as usize;
+        let olen = u32::from_le_bytes(mmap[off + 28..off + 32].try_into()?) as usize;
+        let codec = mmap[off + 32];
+        let kind = mmap[off + 33];
+
+        let mut rel = std::str::from_utf8(&mmap[paths_offset + poff..paths_offset + poff + plen])?.to_string();
+        if compat_png_ext && kind == KIND_DDS_BC7 {
+            if let Some(stem) = rel.strip_suffix(".dds") {
+                rel = format!("{stem}.png");
+            }
+            bc7_written += 1;
+        }
+        let src = &mmap[blobs_offset + boff..blobs_offset + boff + clen];
+        let data = match codec {
+            CODEC_RAW => src.to_vec(),
+            CODEC_ZSTD => raw_dec.decompress(src, olen)?,
+            CODEC_ZSTD_DICT => ddict_dec
+                .as_mut()
+                .ok_or("missing dict")?
+                .decompress(src, olen)?,
+            _ => continue,
+        };
+        let dst = out_dir.join(&rel);
+        if let Some(parent) = dst.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&dst, &data)?;
+        written += 1;
+    }
+    println!("[KPAK200] Unpacked {written} files ({bc7_written} BC7 DDS) to {}", out_dir.display());
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = env::args().collect();
+    if args.len() >= 4 && args[1] == "unpack" {
+        let compat_png = args.iter().any(|a| a == "--compat-png-ext");
+        return run_unpack(Path::new(&args[2]), Path::new(&args[3]), compat_png);
+    }
     if args.len() >= 4 && args[1] == "bench" {
         let loose_dir = PathBuf::from(&args[2]);
         let pak_path = PathBuf::from(&args[3]);

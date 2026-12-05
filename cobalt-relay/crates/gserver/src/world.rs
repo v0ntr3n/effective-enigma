@@ -1592,12 +1592,38 @@ impl ServerWorld {
 
 
 
-            "activityRechargeRebate.getInfo" => Self::ok_reply(
-                req,
-                session,
-                Value::String("activity_close".to_string()),
-                now_i64,
-            ),
+            "activityRechargeRebate.getInfo" => {
+                let mut va_reward = Vec::new();
+                for day in 1..=6u32 {
+                    let achieved = if day == 1 { 1 } else { 0 };
+                    let gold_sum = if day == 1 { 2000 } else { 0 };
+                    va_reward.push((
+                        day.to_string(),
+                        Value::map([
+                            ("achieved", Value::Int(achieved)),
+                            ("received", Value::Int(0)),
+                            ("recharge_gold_sum", Value::Int(gold_sum)),
+                        ]),
+                    ));
+                }
+                let ret_val = Value::map([
+                    ("gift", Value::Int(0)),
+                    ("reached", Value::Int(0)),
+                    ("raffle", Value::Int(3)),
+                    ("va_reward", Value::map(va_reward)),
+                ]);
+                Self::ok_reply(req, session, ret_val, now_i64)
+            }
+
+            "activityRechargeRebate.recieveReward" => {
+                Self::ok_reply(req, session, Value::String("ok".to_string()), now_i64)
+            }
+
+            "activityRechargeRebate.getLotteryReward" => {
+                let prob_id = ((now_i64.unsigned_abs() % 10) + 1) as i32;
+                let ret_val = Value::dense_array(vec![Value::Int(prob_id), Value::Int(1)]);
+                Self::ok_reply(req, session, ret_val, now_i64)
+            }
 
             "brochureStrategy.getInfo" => {
                 let ret_val = Value::map([
