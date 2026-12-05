@@ -170,7 +170,7 @@ pub struct ServerWorld {
 
 impl ServerWorld {
     pub fn open(config: DaemonConfig, mapi: Arc<MapiService>) -> Result<Arc<Self>, String> {
-        let store = PlayerStore::open(&config.data_dir, config.starter.clone())
+        let store = PlayerStore::open_turso_only(&config.data_dir, config.starter.clone())
             .map_err(|e| format!("failed to open PlayerStore at {:?}: {e}", config.data_dir))?;
 
         let data_store = if let Some(ref export_dir) = config.db_export_dir {
@@ -194,17 +194,18 @@ impl ServerWorld {
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(1_796_000_000);
-        gameplay
-            .events_db
-            .load_or_init(&config.data_dir.join("events_db.json"), boot_ts);
-        // Seed & hydrate the full 77-event catalog from Turso `events_catalog` SQL table so
-        // `gserver.db` is the live source of truth (editable via SQL + `/event reload`).
+        // Seed & hydrate the full 77-event catalog directly from Turso `events_catalog` SQL table
+        // (Turso-only: never writes redundant `events_db.json` or `events_db.tsv` files to disk).
         Self::sync_events_catalog_from_turso(&store, &mut gameplay, boot_ts);
-        // Load persisted event schedule from Turso `kv_state` if present; otherwise migrate
-        // the initialized/loaded `events_db.json` schedule into Turso `gserver.db`.
+        // Load persisted event schedule from Turso `kv_state` if present; otherwise migrate any
+        // legacy `events_db.json` once into Turso `gserver.db`.
         if let Ok(Some(saved_events_json)) = store.get_kv_json("events_schedule") {
             gameplay.events_db.apply_persisted_json(&saved_events_json);
         } else {
+            let legacy_events = config.data_dir.join("events_db.json");
+            if let Ok(legacy_txt) = std::fs::read_to_string(&legacy_events) {
+                gameplay.events_db.apply_persisted_json(&legacy_txt);
+            }
             let rendered = gameplay.events_db.to_persisted_json(boot_ts);
             let _ = store.set_kv_json("events_schedule", &rendered, boot_ts);
         }
@@ -279,20 +280,7 @@ impl ServerWorld {
     }
 
     fn collect_all_persisted_profiles(store: &PlayerStore) -> Vec<PlayerProfile> {
-        let mut out = Vec::new();
-        let players_dir = store.data_dir().join("players");
-        if let Ok(entries) = std::fs::read_dir(players_dir) {
-            for entry in entries.flatten() {
-                if let Some(stem) = entry.path().file_stem().and_then(|s| s.to_str()) {
-                    if let Ok(uid) = stem.parse::<u64>() {
-                        if let Some(p) = store.get_player(uid) {
-                            out.push(p.clone());
-                        }
-                    }
-                }
-            }
-        }
-        out
+        store.all_players().cloned().collect()
     }
 
     fn sync_events_catalog_from_turso(

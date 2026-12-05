@@ -10072,11 +10072,17 @@ fn m4_t3_challenger_3_cross_feature_defects_regression_strict_all() {
     drop(b_client);
     server.shutdown();
 
-    // Verify accounts.json stores salted pbkdf2_sha256 hash and NOT raw password/MD5
-    let acct_txt = fs::read_to_string(dir.path.join("accounts.json")).unwrap();
-    assert!(acct_txt.contains("pbkdf2_sha256$1000$"));
-    assert!(!acct_txt.contains(victim_pw));
-    assert!(!acct_txt.contains(&md5_hex(victim_pw)));
+    // Verify Turso gserver.db (+ WAL) stores salted pbkdf2_sha256 hash and NOT raw password/MD5,
+    // and that Turso-only mode writes no redundant legacy accounts.json file.
+    assert!(!dir.path.join("accounts.json").exists());
+    let mut db_bytes = fs::read(dir.path.join("gserver.db")).unwrap();
+    if let Ok(wal_bytes) = fs::read(dir.path.join("gserver.db-wal")) {
+        db_bytes.extend_from_slice(&wal_bytes);
+    }
+    let db_lossy = String::from_utf8_lossy(&db_bytes);
+    assert!(db_lossy.contains("pbkdf2_sha256$1000$"));
+    assert!(!db_lossy.contains(victim_pw));
+    assert!(!db_lossy.contains(&md5_hex(victim_pw)));
 
     // === COLD RESTART ===
     let server2 = RunningServer::start(cfg).expect("cold restart strict_all server");

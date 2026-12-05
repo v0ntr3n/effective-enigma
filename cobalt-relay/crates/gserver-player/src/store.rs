@@ -85,7 +85,8 @@ pub struct PlayerStore {
     players: BTreeMap<u64, PlayerProfile>,
     cross_guild_state: Option<JsonValue>,
     next_uid: u64,
-    wal: WriteAheadLog,
+    wal: Option<WriteAheadLog>,
+    turso_only: bool,
     ops_since_checkpoint: u64,
     last_recovery: RecoveryReport,
 }
@@ -96,19 +97,45 @@ impl PlayerStore {
     const AUTO_COMPACT_WAL_BYTES: u64 = 4 * 1024 * 1024;
     const AUTO_COMPACT_WAL_OPS: u64 = 64;
 
-    /// Open or initialize `<data_dir>` backed by local Turso (`gserver.db`), automatically
-    /// migrating any legacy JSON/WAL files into `gserver.db` on first boot.
+    /// Open or initialize `<data_dir>` backed by local Turso (`gserver.db`) with legacy JSON/WAL
+    /// mirrors enabled (used by legacy WAL/snapshot crash-recovery tests).
     pub fn open(data_dir: impl AsRef<Path>, starter_config: StarterPackConfig) -> Result<Self> {
+        Self::open_with_mode(data_dir, starter_config, false)
+    }
+
+    /// Open or initialize `<data_dir>` in **Turso-only** mode: stores 100% of accounts, players,
+    /// events, and server state strictly inside `<data_dir>/gserver.db` without writing redundant
+    /// `accounts.json`, `players/*.json`, `cross_guilds.json`, or `wal/operations.wal` files.
+    /// Any legacy JSON/WAL files already present on disk are still auto-migrated into `gserver.db`.
+    pub fn open_turso_only(
+        data_dir: impl AsRef<Path>,
+        starter_config: StarterPackConfig,
+    ) -> Result<Self> {
+        Self::open_with_mode(data_dir, starter_config, true)
+    }
+
+    fn open_with_mode(
+        data_dir: impl AsRef<Path>,
+        starter_config: StarterPackConfig,
+        turso_only: bool,
+    ) -> Result<Self> {
         let data_dir = data_dir.as_ref().to_path_buf();
         let players_dir = data_dir.join("players");
         let wal_dir = data_dir.join("wal");
-        fs::create_dir_all(&players_dir)?;
-        fs::create_dir_all(&wal_dir)?;
+        fs::create_dir_all(&data_dir)?;
+        if !turso_only {
+            fs::create_dir_all(&players_dir)?;
+            fs::create_dir_all(&wal_dir)?;
+        }
 
         let mut report = RecoveryReport::default();
         report.cleaned_orphan_tmp_files += sweep_orphan_tmp_files(&data_dir)?;
-        report.cleaned_orphan_tmp_files += sweep_orphan_tmp_files(&players_dir)?;
-        report.cleaned_orphan_tmp_files += sweep_orphan_tmp_files(&wal_dir)?;
+        if players_dir.exists() {
+            report.cleaned_orphan_tmp_files += sweep_orphan_tmp_files(&players_dir)?;
+        }
+        if wal_dir.exists() {
+            report.cleaned_orphan_tmp_files += sweep_orphan_tmp_files(&wal_dir)?;
+        }
 
         let turso = TursoDb::open(data_dir.join("gserver.db"))?;
         let mut accounts = turso.load_all_accounts()?;
@@ -171,31 +198,33 @@ impl PlayerStore {
             }
         }
 
-        for entry in fs::read_dir(&players_dir)? {
-            let entry = entry?;
-            let path = entry.path();
-            if path.extension().and_then(|s| s.to_str()) != Some("json") {
-                continue;
-            }
-            let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
-                continue;
-            };
-            if name.starts_with('.') {
-                continue;
-            }
-            let txt = fs::read_to_string(&path)?;
-            let val = JsonValue::parse(&txt)?;
-            let player = PlayerProfile::from_storage_json(&val)?;
-            if player.uid >= next_uid {
-                next_uid = player.uid + 1;
-            }
-            let should_merge = match players.get(&player.uid) {
-                None => true,
-                Some(existing) => player.revision > existing.revision,
-            };
-            if should_merge {
-                players.insert(player.uid, player);
-                needs_turso_sync = true;
+        if players_dir.exists() {
+            for entry in fs::read_dir(&players_dir)? {
+                let entry = entry?;
+                let path = entry.path();
+                if path.extension().and_then(|s| s.to_str()) != Some("json") {
+                    continue;
+                }
+                let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+                    continue;
+                };
+                if name.starts_with('.') {
+                    continue;
+                }
+                let txt = fs::read_to_string(&path)?;
+                let val = JsonValue::parse(&txt)?;
+                let player = PlayerProfile::from_storage_json(&val)?;
+                if player.uid >= next_uid {
+                    next_uid = player.uid + 1;
+                }
+                let should_merge = match players.get(&player.uid) {
+                    None => true,
+                    Some(existing) => player.revision > existing.revision,
+                };
+                if should_merge {
+                    players.insert(player.uid, player);
+                    needs_turso_sync = true;
+                }
             }
         }
 
@@ -209,17 +238,23 @@ impl PlayerStore {
         report.loaded_accounts = accounts.len();
         report.loaded_players = players.len();
 
-        let (wal, wal_scan) = WriteAheadLog::open_and_recover(wal_path)?;
-        report.truncated_corrupt_wal_bytes = wal_scan.truncated_corrupt_tail_bytes;
+        let (wal, wal_records, truncated_wal_bytes) = if !turso_only || wal_existed {
+            let (w, scan) = WriteAheadLog::open_and_recover(wal_path)?;
+            let keep_wal = if turso_only { None } else { Some(w) };
+            (keep_wal, scan.records, scan.truncated_corrupt_tail_bytes)
+        } else {
+            (None, Vec::new(), 0)
+        };
+        report.truncated_corrupt_wal_bytes = truncated_wal_bytes;
 
         // Replay WAL records that were durably committed before a crash prevented snapshot rename
         let mut dirty_accounts = false;
         let mut dirty_player_uids = Vec::new();
         let mut dirty_cross_guild = false;
 
-        let wal_record_count = wal_scan.records.len() as u64;
-        let last_wal_ts = wal_scan.records.last().map_or(0, |r| r.timestamp);
-        for rec in wal_scan.records {
+        let wal_record_count = wal_records.len() as u64;
+        let last_wal_ts = wal_records.last().map_or(0, |r| r.timestamp);
+        for rec in wal_records {
             match rec.op {
                 WalOp::UpsertAccount(acc) => {
                     let acc = *acc;
@@ -318,30 +353,35 @@ impl PlayerStore {
             cross_guild_state,
             next_uid,
             wal,
+            turso_only,
             ops_since_checkpoint: wal_record_count,
             last_recovery: report,
         };
 
-        if dirty_accounts || !store.accounts_path.exists() {
-            store.write_accounts_snapshot()?;
-        }
-        for uid in dirty_player_uids {
-            if let Some(player) = store.players.get(&uid) {
-                store.write_player_snapshot(player)?;
+        if !store.turso_only {
+            if dirty_accounts || !store.accounts_path.exists() {
+                store.write_accounts_snapshot()?;
             }
-        }
-        if dirty_cross_guild
-            || (store.cross_guild_state.is_some() && !store.cross_guild_path.exists())
-        {
-            store.write_cross_guild_snapshot()?;
-        }
+            for uid in dirty_player_uids {
+                if let Some(player) = store.players.get(&uid) {
+                    store.write_player_snapshot(player)?;
+                }
+            }
+            if dirty_cross_guild
+                || (store.cross_guild_state.is_some() && !store.cross_guild_path.exists())
+            {
+                store.write_cross_guild_snapshot()?;
+            }
 
-        // Automatically compact oversized WAL once all recovered snapshots are durably on disk.
-        if store.wal.size_bytes() >= Self::AUTO_COMPACT_WAL_BYTES
-            || store.ops_since_checkpoint >= Self::AUTO_COMPACT_WAL_OPS
-        {
-            store.wal.reset_with_checkpoint(last_wal_ts)?;
-            store.ops_since_checkpoint = 0;
+            // Automatically compact oversized WAL once all recovered snapshots are durably on disk.
+            if let Some(ref mut wal) = store.wal {
+                if wal.size_bytes() >= Self::AUTO_COMPACT_WAL_BYTES
+                    || store.ops_since_checkpoint >= Self::AUTO_COMPACT_WAL_OPS
+                {
+                    wal.reset_with_checkpoint(last_wal_ts)?;
+                    store.ops_since_checkpoint = 0;
+                }
+            }
         }
 
         Ok(store)
@@ -436,6 +476,10 @@ impl PlayerStore {
         self.players.get(&uid)
     }
 
+    pub fn all_players(&self) -> impl Iterator<Item = &PlayerProfile> {
+        self.players.values()
+    }
+
     pub fn get_player_for_account(&self, pid: &str, group_id: &str) -> Option<&PlayerProfile> {
         let acc = self.accounts.get(pid)?;
         let uid = acc.characters.get(group_id).copied()?;
@@ -513,10 +557,13 @@ impl PlayerStore {
         };
 
         self.turso.upsert_account(&acc, now_ts)?;
-        self.wal
-            .append(now_ts, WalOp::UpsertAccount(Box::new(acc.clone())))?;
+        if let Some(ref mut wal) = self.wal {
+            wal.append(now_ts, WalOp::UpsertAccount(Box::new(acc.clone())))?;
+        }
         self.accounts.insert(pid, acc.clone());
-        self.write_accounts_snapshot()?;
+        if !self.turso_only {
+            self.write_accounts_snapshot()?;
+        }
         Ok(acc)
     }
 
@@ -567,10 +614,13 @@ impl PlayerStore {
         };
 
         self.turso.upsert_account(&updated, now_ts)?;
-        self.wal
-            .append(now_ts, WalOp::UpsertAccount(Box::new(updated.clone())))?;
+        if let Some(ref mut wal) = self.wal {
+            wal.append(now_ts, WalOp::UpsertAccount(Box::new(updated.clone())))?;
+        }
         self.accounts.insert(updated.pid.clone(), updated.clone());
-        self.write_accounts_snapshot()?;
+        if !self.turso_only {
+            self.write_accounts_snapshot()?;
+        }
         Ok(updated)
     }
 
@@ -630,20 +680,22 @@ impl PlayerStore {
         updated_acc.characters.insert(resolved_group, uid);
         updated_acc.last_login_at = now_ts;
 
-        // Commit atomically to Turso SQLite + WAL before updating JSON snapshots
+        // Commit atomically to Turso SQLite (plus legacy WAL/JSON when not turso_only)
         self.turso
             .upsert_character_and_account(&profile, &updated_acc, uid + 1, now_ts)?;
-        self.wal
-            .append(now_ts, WalOp::UpsertPlayer(Box::new(profile.clone())))?;
-        self.wal
-            .append(now_ts, WalOp::UpsertAccount(Box::new(updated_acc.clone())))?;
+        if let Some(ref mut wal) = self.wal {
+            wal.append(now_ts, WalOp::UpsertPlayer(Box::new(profile.clone())))?;
+            wal.append(now_ts, WalOp::UpsertAccount(Box::new(updated_acc.clone())))?;
+        }
 
         self.next_uid = uid + 1;
         self.players.insert(uid, profile.clone());
         self.accounts.insert(pid.to_string(), updated_acc);
 
-        self.write_player_snapshot(&profile)?;
-        self.write_accounts_snapshot()?;
+        if !self.turso_only {
+            self.write_player_snapshot(&profile)?;
+            self.write_accounts_snapshot()?;
+        }
         Ok(profile)
     }
 
@@ -694,9 +746,12 @@ impl PlayerStore {
         }
 
         self.turso.upsert_player(&working, now_ts)?;
-        self.wal
-            .append(now_ts, WalOp::UpsertPlayer(Box::new(working.clone())))?;
-        self.write_player_snapshot(&working)?;
+        if let Some(ref mut wal) = self.wal {
+            wal.append(now_ts, WalOp::UpsertPlayer(Box::new(working.clone())))?;
+        }
+        if !self.turso_only {
+            self.write_player_snapshot(&working)?;
+        }
         self.players.insert(uid, working);
         self.maybe_auto_compact_wal(now_ts)?;
         Ok(out)
@@ -709,35 +764,48 @@ impl PlayerStore {
     pub fn save_cross_guild_state(&mut self, now_ts: u64, state: JsonValue) -> Result<()> {
         self.turso
             .set_kv("cross_guilds", &state.to_json_string(), now_ts)?;
-        self.wal
-            .append(now_ts, WalOp::SetCrossGuildState(state.clone()))?;
+        if let Some(ref mut wal) = self.wal {
+            wal.append(now_ts, WalOp::SetCrossGuildState(state.clone()))?;
+        }
         self.cross_guild_state = Some(state);
-        self.write_cross_guild_snapshot()?;
+        if !self.turso_only {
+            self.write_cross_guild_snapshot()?;
+        }
         self.maybe_auto_compact_wal(now_ts)
     }
 
     /// Flush all snapshots and compact `operations.wal` to a single checkpoint entry.
     pub fn checkpoint(&mut self, now_ts: u64) -> Result<u64> {
+        if self.turso_only {
+            self.ops_since_checkpoint = 0;
+            return Ok(0);
+        }
         self.write_accounts_snapshot()?;
         for player in self.players.values() {
             self.write_player_snapshot(player)?;
         }
         self.write_cross_guild_snapshot()?;
-        let seq = self.wal.reset_with_checkpoint(now_ts)?;
+        let seq = match self.wal {
+            Some(ref mut wal) => wal.reset_with_checkpoint(now_ts)?,
+            None => 0,
+        };
         self.ops_since_checkpoint = 0;
         Ok(seq)
     }
 
     pub fn wal_size_bytes(&self) -> u64 {
-        self.wal.size_bytes()
+        self.wal.as_ref().map_or(0, |w| w.size_bytes())
     }
 
     fn maybe_auto_compact_wal(&mut self, now_ts: u64) -> Result<()> {
+        let Some(ref mut wal) = self.wal else {
+            return Ok(());
+        };
         self.ops_since_checkpoint = self.ops_since_checkpoint.saturating_add(1);
         if self.ops_since_checkpoint >= Self::AUTO_COMPACT_WAL_OPS
-            || self.wal.size_bytes() >= Self::AUTO_COMPACT_WAL_BYTES
+            || wal.size_bytes() >= Self::AUTO_COMPACT_WAL_BYTES
         {
-            self.wal.reset_with_checkpoint(now_ts)?;
+            wal.reset_with_checkpoint(now_ts)?;
             self.ops_since_checkpoint = 0;
         }
         Ok(())
