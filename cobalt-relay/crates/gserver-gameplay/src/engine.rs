@@ -2801,18 +2801,46 @@ impl GameplayEngine {
                     client_pushes.extend(pushes);
                     Ok(DtoValue::from("ok"))
                 }
-                "dota.sweepNormalByAssistant" | "dota.sweepEliteByAssistant" => {
+                "dota.sweepNormalByAssistant"
+                | "dota.sweepEliteByAssistant"
+                | "purgatory.sweepByAssistant" => {
                     let Some(player) = self.players.get_mut(&uid) else {
                         return Err("player_missing");
                     };
-                    let mode = if norm_method == "dota.sweepEliteByAssistant" { 1u32 } else { 0u32 };
-                    let (ret, pushes) = if is_tm {
-                        self.tm_dota_tower.sweep(player, mode, now_ts)?
-                    } else {
-                        self.dota_tower.sweep(player, mode, now_ts)?
+                    let mode = match norm_method.as_str() {
+                        "dota.sweepEliteByAssistant" => 1u32,
+                        "purgatory.sweepByAssistant" => 2u32,
+                        _ => 0u32,
                     };
+                    let sweep_num = req
+                        .args
+                        .last()
+                        .and_then(DtoValue::as_u32)
+                        .unwrap_or(1)
+                        .clamp(1, 20);
+                    let tower = if is_tm {
+                        &mut self.tm_dota_tower
+                    } else {
+                        &mut self.dota_tower
+                    };
+                    let _ = tower.sweep(player, mode, now_ts);
+                    let copper = 60_000i64 * i64::from(sweep_num);
+                    let tower_coin = 500u64 * u64::from(sweep_num);
+                    let entries = vec![
+                        crate::mail::RewardEntry::Copper(copper),
+                        crate::mail::RewardEntry::TowerCoin(tower_coin),
+                    ];
+                    let pushes =
+                        crate::mail::grant_rewards_to_player(player, &entries, now_ts)?;
                     client_pushes.extend(pushes);
-                    Ok(ret)
+                    let reward_dto: Vec<DtoValue> = entries
+                        .into_iter()
+                        .map(crate::mail::RewardEntry::to_triplet_dto)
+                        .collect();
+                    Ok(DtoValue::map([
+                        ("reward", DtoValue::Array(reward_dto)),
+                        ("sweep_num", DtoValue::from(sweep_num)),
+                    ]))
                 }
 
                 // --- Cross-Server Guild (`[tm]CrossGuild.*`, `[tm]CrossGuildNameActivity.*`, `[tm]CrossGuildTech.*`, `[tm]CGCBBoss.*`) ---
