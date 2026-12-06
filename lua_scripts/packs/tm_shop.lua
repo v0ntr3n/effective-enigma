@@ -1607,6 +1607,7 @@ a.listview_baowu=a.panel:getUIByName("ListView_baowu")
 a.listview_shenbing=a.panel:getUIByName("ListView_shenbing")
 a.imgTips=a.panel:getUIByName("Image_tips")
 a.imgTips:setVisible(true)
+do local _tns={"Label_tips","Label_tips_0","Label_tips_1","Label_tips_4","Label_tips_2"} local _cx=nil for _,_tn in ipairs(_tns)do local _lb=a.panel:getUIByName(_tn) if _lb then local _s=(_lb.getStringValue and _lb:getStringValue()) or "" if _s~="" then if _cx==nil then _cx=_lb:getPositionX() else _lb:setPositionX(_cx) end local _sz=_lb:getContentSize() _cx=_cx+((_sz and _sz.width) or 0)+4 end end end if _cx and _cx>640 and a.imgTips then a.imgTips:setScale(640/_cx) end end
 a.lb_max_times=a.panel:getUIByName("Label_remain_num")
 a.img_talk=a.panel:getUIByName("Image_talk")
 a.lb_talk=a.panel:getUIByName("Label_talk")

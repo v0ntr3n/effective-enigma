@@ -1086,6 +1086,12 @@ impl InventoryState {
             if bag != BagType::WareHouse || include_tm_warehouse {
                 if let Some(sub) = self.bags.get(&bag) {
                     for (gid, item) in sub {
+                        if include_tm_warehouse
+                            && bag == BagType::Item
+                            && matches!(item.item_template_id, 20911 | 21000)
+                        {
+                            continue;
+                        }
                         sub_obj.insert(gid.to_string(), item.to_wire_json());
                     }
                 }

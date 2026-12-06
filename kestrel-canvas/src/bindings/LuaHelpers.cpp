@@ -758,7 +758,7 @@ int hook_removeArmatureFileInfo(lua_State* L) {
 }
 
 int hook_ArmatureAnimation_playWithIndex(lua_State* L) {
-    auto* anim = lb::getAxObject<cocostudio::ArmatureAnimation>(L, 1);
+    auto* anim = lb::getAxObject<cocostudio::ArmatureAnimation>(L, 1, "ccs.ArmatureAnimation");
     if (!anim || !anim->getAnimationData()) return 0;
     const int idx = static_cast<int>(luaL_optinteger(L, 2, 0));
     const ssize_t count = anim->getMovementCount();
@@ -770,7 +770,7 @@ int hook_ArmatureAnimation_playWithIndex(lua_State* L) {
 }
 
 int hook_ArmatureAnimation_play(lua_State* L) {
-    auto* anim = lb::getAxObject<cocostudio::ArmatureAnimation>(L, 1);
+    auto* anim = lb::getAxObject<cocostudio::ArmatureAnimation>(L, 1, "ccs.ArmatureAnimation");
     if (!anim || !anim->getAnimationData()) return 0;
     const char* name = lua_tostring(L, 2);
     if (!name || !*name || !anim->getAnimationData()->getMovement(name)) return 0;
@@ -781,7 +781,7 @@ int hook_ArmatureAnimation_play(lua_State* L) {
 }
 
 int hook_ArmatureAnimation_setMovementLoopByName(lua_State* L) {
-    auto* anim = lb::getAxObject<cocostudio::ArmatureAnimation>(L, 1);
+    auto* anim = lb::getAxObject<cocostudio::ArmatureAnimation>(L, 1, "ccs.ArmatureAnimation");
     const char* movName = lua_tostring(L, 2);
     if (anim && movName && anim->getAnimationData()) {
         if (auto* mov = anim->getAnimationData()->getMovement(movName)) {
@@ -802,7 +802,7 @@ int hook_Armature_create(lua_State* L) {
                               : ax::extension::GClientArmature::create();
     } else {
         const char* name = lua_tostring(L, 2);
-        auto* parentBone = lb::getAxObject<cocostudio::Bone>(L, 3);
+        auto* parentBone = lb::getAxObject<cocostudio::Bone>(L, 3, "ccs.Bone");
         arm = ax::extension::GClientArmature::create(name ? name : "", parentBone);
     }
     pushAxObj(L, arm, "ccs.Armature");

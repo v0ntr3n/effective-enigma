@@ -231,18 +231,6 @@ impl ServerWorld {
                 import_cg_from_profiles,
             );
         }
-        // Also hydrate isolated Time Machine shadow profiles (`uid >= TM_UID_OFFSET`) into
-        // GameplayEngine on cold restart without exposing them in MAPI role lists.
-        let mut ignored_tm_roles: HashMap<String, Vec<RoleSummary>> = HashMap::new();
-        for tm_profile in store.all_tm_players() {
-            gp_register_and_role(
-                tm_profile,
-                &data_store,
-                &mut gameplay,
-                &mut ignored_tm_roles,
-                false,
-            );
-        }
         if let Some(cg_json) = store.cross_guild_state() {
             gameplay
                 .cross_guild
@@ -497,6 +485,7 @@ impl ServerWorld {
             }
         };
 
+        guard.store.set_tm_scope(false);
         let (norm_world_method, req_is_tm) = normalize_player_method(&req.method);
 
         // ------------------------------------------------------------------
@@ -651,46 +640,27 @@ impl ServerWorld {
                 return Self::ok_reply(req, session, ret_val, now_i64);
             }
 
-            "user.createUser" => {
-                if req_is_tm {
-                    if let Some(main_uid) = session.logged_in_uid {
-                        let starter_htid = req
-                            .args
-                            .first()
-                            .and_then(Value::as_i64)
-                            .and_then(|n| u32::try_from(n).ok())
-                            .unwrap_or(101);
-                        match guard
-                            .store
-                            .create_tm_character(main_uid, starter_htid, now_ts)
-                        {
-                            Ok(tm_prof) => {
-                                let mut ignored_roles = HashMap::new();
-                                gp_register_and_role(
-                                    &tm_prof,
-                                    &self.data_store,
-                                    &mut guard.gameplay,
-                                    &mut ignored_roles,
-                                    false,
-                                );
-                                session.is_tm = true;
-                                return Self::ok_reply(
-                                    req,
-                                    session,
-                                    Value::String("ok".into()),
-                                    now_i64,
-                                );
-                            }
-                            Err(e) => {
-                                return Self::err_reply(
-                                    req,
-                                    &format!("tm_create_failed:{e}"),
-                                    now_i64,
-                                );
-                            }
-                        }
-                    }
+            "user.createUser" if req_is_tm && session.logged_in_uid.is_some() => {
+                let Some(uid) = session.logged_in_uid else {
+                    return Self::err_reply(req, "not_authenticated", now_i64);
+                };
+                let htid = match req.args.first().and_then(Value::as_i64).and_then(|n| u32::try_from(n).ok()) {
+                    Some(id) if id > 0 => id,
+                    _ => return Self::err_reply(req, "invalid_htid", now_i64),
+                };
+                if let Err(e) = guard.store.mutate_player(uid, now_ts, |p| {
+                    let tm_char = PlayerProfile::new_tm_character(p, htid, now_ts)?;
+                    p.tm_profile = Some(Box::new(tm_char));
+                    p.va_config.insert("tm_created".to_string(), PlayerJson::Bool(true));
+                    p.va_config.insert("tm_starter_htid".to_string(), PlayerJson::UInt(u64::from(htid)));
+                    Ok(())
+                }) {
+                    return Self::err_reply(req, &e.to_string(), now_i64);
                 }
+                return Self::ok_reply(req, session, Value::String("ok".to_string()), now_i64);
+            }
+
+            "user.createUser" => {
                 let Some(pid) = session.authenticated_pid.clone() else {
                     return Self::err_reply(req, "not_authenticated", now_i64);
                 };
@@ -1079,21 +1049,13 @@ impl ServerWorld {
             return Self::err_reply(req, "secondary_channel_forbidden", now_i64);
         }
 
-        if req_is_tm || req.method.starts_with("timeMachine") {
+        let is_tm_rpc = req_is_tm || req.method.starts_with("timeMachine");
+        if is_tm_rpc {
             session.is_tm = true;
         } else if req.method == "user.getUser" {
             session.is_tm = false;
         }
-
-        // Isolate Time Machine (`tm*`) player state onto `uid + TM_UID_OFFSET` once created via
-        // `tmUser.createUser`, so TM starts fresh at Lv.1 with only the chosen TM starter hero.
-        let tm_uid = uid.saturating_add(PlayerStore::TM_UID_OFFSET);
-        let has_tm_profile = guard.store.has_tm_character(uid);
-        let effective_uid = if req_is_tm && has_tm_profile {
-            tm_uid
-        } else {
-            uid
-        };
+        guard.store.set_tm_scope(is_tm_rpc);
 
         // Check `PlayerStore`-backed progression, bag, hero, squad, arming, forge & extended RPCs
         let WorldInner {
@@ -1102,7 +1064,7 @@ impl ServerWorld {
             ..
         } = *guard;
         if let Some(player_res) =
-            try_handle_player_rpc(store, gameplay, &self.data_store, effective_uid, req, now_ts)
+            try_handle_player_rpc(store, gameplay, &self.data_store, uid, req, now_ts)
         {
             if matches!(
                 norm_world_method.as_str(),
@@ -1144,7 +1106,7 @@ impl ServerWorld {
 
         match norm_world_method.as_str() {
             "user.getUser" => {
-                let Some(profile) = guard.store.get_player(effective_uid) else {
+                let Some(profile) = guard.store.get_player(uid) else {
                     return Self::err_reply(req, "player_missing", now_i64);
                 };
                 let live_cg_id = guard
@@ -1154,9 +1116,6 @@ impl ServerWorld {
                     .map_or(0, |g| g.guild_id);
                 let mut user_json = profile.to_vnsg2_get_user();
                 if let PlayerJson::Object(ref mut map) = user_json {
-                    if effective_uid == tm_uid {
-                        map.insert("uid".to_string(), PlayerJson::UInt(uid));
-                    }
                     // Emit `fight_force_max` as numeric so both Lua arithmetic and `tonumber()` succeed!
                     map.insert(
                         "fight_force_max".to_string(),
@@ -1178,17 +1137,20 @@ impl ServerWorld {
             }
 
             "user.enter" => {
-                if req_is_tm && !has_tm_profile {
-                    return Self::ok_reply(
-                        req,
-                        session,
-                        Value::map([("ret", Value::String("no_user".to_string()))]),
-                        now_i64,
-                    );
-                }
-                let Some(profile) = guard.store.get_player(effective_uid) else {
+                let Some(profile) = guard.store.get_player(uid) else {
                     return Self::err_reply(req, "player_missing", now_i64);
                 };
+                if req_is_tm {
+                    let has_tm = guard
+                        .store
+                        .get_main_player(uid)
+                        .is_some_and(|mp| mp.tm_profile.is_some());
+                    if !has_tm {
+                        let mut m = BTreeMap::new();
+                        m.insert("ret".to_string(), PlayerJson::Str("no_user".to_string()));
+                        return Self::ok_reply(req, session, player_json_to_amf3(&PlayerJson::Object(m)), now_i64);
+                    }
+                }
                 let live_cg_id = guard
                     .gameplay
                     .cross_guild
@@ -1196,9 +1158,6 @@ impl ServerWorld {
                     .map_or(0, |g| g.guild_id);
                 let mut user_json = profile.to_vnsg2_get_user();
                 if let PlayerJson::Object(ref mut map) = user_json {
-                    if effective_uid == tm_uid {
-                        map.insert("uid".to_string(), PlayerJson::UInt(uid));
-                    }
                     map.insert(
                         "fight_force_max".to_string(),
                         PlayerJson::UInt(profile.fight_force_max),
@@ -1219,12 +1178,12 @@ impl ServerWorld {
             }
 
             "switchfunc.getSwitch" | "switchFunc.getSwitch" | "tmSwitchFunc.getSwitch" | "tmswitchfunc.getSwitch" => {
-                let Some(profile) = guard.store.get_player(effective_uid) else {
+                let Some(profile) = guard.store.get_player(uid) else {
                     return Self::err_reply(req, "player_missing", now_i64);
                 };
                 let player_lv = profile.level;
                 let _player_vip = profile.vip;
-                let cleared = guard.gameplay.copy.cleared_stage_ids(effective_uid);
+                let cleared = guard.gameplay.copy.cleared_stage_ids(uid, req_is_tm);
 
                 let mut unlocked_set: BTreeSet<u32> = [
                     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 18, 20, 24, 25, 30, 31, 32,
@@ -1368,7 +1327,7 @@ impl ServerWorld {
                 let Some(profile) = guard.store.get_player(uid) else {
                     return Self::err_reply(req, "player_missing", now_i64);
                 };
-                let bag_json = if req_is_tm || session.is_tm {
+                let bag_json = if req_is_tm {
                     profile.inventory.to_vnsg2_tm_bag_info()
                 } else {
                     profile.inventory.to_vnsg2_bag_info()
@@ -3058,8 +3017,28 @@ impl ServerWorld {
                         gameplay.events_db.apply_persisted_json(&saved_events_json);
                     }
                 }
+                // Sync the active scoped profile (Main World OR isolated Lv1 TM character) into
+                // `gameplay.players[uid]` whenever this account has an isolated `tm_profile`, so
+                // Main World & Time Machine state never overwrite each other across dispatch calls!
+                if guard
+                    .store
+                    .get_main_player(uid)
+                    .is_some_and(|mp| mp.tm_profile.is_some())
+                {
+                    if let Some(active_prof) = guard.store.get_player(uid).cloned() {
+                        let mut gp_p = profile_to_gameplay_state_with_store(
+                            &active_prof,
+                            Some(&self.data_store),
+                        );
+                        if let Some(prev) = guard.gameplay.players.get(&uid) {
+                            gp_p.guild_id = prev.guild_id;
+                            gp_p.cross_guild_id = prev.cross_guild_id;
+                        }
+                        guard.gameplay.players.insert(uid, gp_p);
+                    }
+                }
                 let prev_events_ver = guard.gameplay.events_db.conf_version;
-                let outcome = guard.gameplay.dispatch(effective_uid, &gp_req, now_ts);
+                let outcome = guard.gameplay.dispatch(uid, &gp_req, now_ts);
                 if guard.gameplay.events_db.conf_version != prev_events_ver {
                     let rendered = guard.gameplay.events_db.to_persisted_json(now_ts);
                     let _ = guard.store.set_kv_json("events_schedule", &rendered, now_ts);
@@ -3076,7 +3055,7 @@ impl ServerWorld {
                 if outcome.response.err == "ok" {
                     let mut dirty_uids: BTreeSet<u64> =
                         outcome.peer_pushes.iter().map(|(u, _)| *u).collect();
-                    dirty_uids.insert(effective_uid);
+                    dirty_uids.insert(uid);
                     if is_mutating_cross_guild_method(&norm_world_method) {
                         let cg_json =
                             dto_to_player_json(&guard.gameplay.cross_guild.export_world_state());
@@ -3120,10 +3099,8 @@ impl ServerWorld {
                                 );
                                 Ok(())
                             });
-                            if dirty_uid < gserver_player::PlayerStore::TM_UID_OFFSET {
-                                if let Some(ref pid) = pid_opt {
-                                    self.refresh_mapi_roles(&guard.store, pid);
-                                }
+                            if let Some(ref pid) = pid_opt {
+                                self.refresh_mapi_roles(&guard.store, pid);
                             }
                         }
                     }

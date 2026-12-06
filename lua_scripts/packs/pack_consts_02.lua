@@ -2247,7 +2247,7 @@ CS_CC_REBORN_EMPER="tmCrossCrazyWar.reborn",CS_CC_RECEIVE_PORCEED_EMPER="tmCross
 CS_CC_REVIVE_EMPER="tmCrossCrazyWar.revive",CS_CC_USER_ENTER_EMPER="tmCrossCrazyWar.userEnter",
 CS_CC_USER_LEAVE_EMPER="tmCrossCrazyWar.userLeave",CS_CC_USER_REGISTER_EMPER="tmCrossCrazyWar.justPlay",
 CS_CELEBRITY_PASSTIMES="tmCopy.getFamousPassTimes",CS_CHESS_POINT_RANKLIST="chess.getRankList",
-CS_CHESS_SELL_HERO="chess.sell",CS_CLASSICSWAR_STOP="classicWar.stop",CS_COMPOSE_TREASURE="emExchange.composeTreasure",
+CS_CHESS_SELL_HERO="chess.sell",CS_CLASSICSWAR_STOP="classicWar.stop",CS_COMPOSE_TREASURE="tmExchange.composeTreasure",
 CS_CONTERT_GETRECORDBYID="contest.getBattleRecordByRecordId",CS_COPY_ONEKEYPASS="timeMachineCopy.oneKeySweepCopy",
 CS_CROSSGUILDWAR_COPY_GET_BASEINFO="crossGuildCopy.getBaseInfo",CS_CROSSGUILDWAR_DEV_GET_BASEINFO="crossGuildWarDev.getBaseInfo",
 CS_CROSSGUILDWAR_EMPER_GETTASKINFO="tmCrossCrazyWar.getTaskInfo",CS_CROSSGUILDWAR_EMPER_GET_BASEINFO="crossCrazyWar.getBaseInfo",

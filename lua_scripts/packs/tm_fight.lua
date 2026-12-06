@@ -11,18 +11,10 @@ function fightDraw(a,b)a:settlement(b,3)end
 function fightTimeout(a,b)a:settlement(b,4)end
 function settlement(a,b,c)
 if a.fightType==1 then
-local d=b.fightReport
+local d=b and b.fightReport
 a._proxy:challengeFightEndCallback(c,d)
 else
-a._proxy.tBattleCB(c)
-end
-end
-function settlement(a,b,c)
-if a.fightType==1 then
-local d=b.fightReport
-a._proxy:challengeFightEndCallback(c,d)
-else
-a._proxy.tBattleCB(c)
+if a._proxy and a._proxy.tBattleCB then a._proxy.tBattleCB(c)end
 end
 end
 function closeHandler(a)super.closeHandler(a)g.moduleManager.backScene()end

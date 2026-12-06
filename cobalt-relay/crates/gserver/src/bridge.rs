@@ -987,7 +987,7 @@ pub fn export_gameplay_engines_to_profile(
     uid: u64,
     profile: &mut PlayerProfile,
 ) {
-    let entries: [(&str, Option<DtoValue>); 18] = [
+    let entries: [(&str, Option<DtoValue>); 19] = [
         ("gp_arena", gameplay.arena.export_player_state(uid)),
         ("gp_mail", gameplay.mail_center.export_player_state(uid)),
         ("gp_shop", gameplay.shop.export_player_state(uid)),
@@ -1000,6 +1000,7 @@ pub fn export_gameplay_engines_to_profile(
         ("gp_eat_chicken", gameplay.eat_chicken.export_player_state(uid)),
         ("gp_find_back", gameplay.find_back.export_player_state(uid)),
         ("gp_dota", gameplay.dota_tower.export_player_state(uid)),
+        ("gp_tm_dota", gameplay.tm_dota_tower.export_player_state(uid)),
         ("gp_tm_progress", gameplay.tm_progress.export_player_state(uid)),
         (
             "gp_tm_treasure_box",
@@ -1110,6 +1111,11 @@ pub fn import_gameplay_engines_from_profile_with_options(
     if let Some(v) = profile.raffle_state.get("gp_dota") {
         gameplay
             .dota_tower
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_tm_dota") {
+        gameplay
+            .tm_dota_tower
             .import_player_state(uid, &player_json_to_dto(v));
     }
     if let Some(v) = profile.raffle_state.get("gp_tm_progress") {

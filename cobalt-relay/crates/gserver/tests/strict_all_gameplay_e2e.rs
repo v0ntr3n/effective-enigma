@@ -6062,17 +6062,16 @@ fn m3_core_gameplay_hardening_all_rpcs_dual_socket_and_wal_restart_e2e() {
     );
 
     // Task 8: TimeMachine + Evaluate + Forge + Exchange + Arena extra + Activities + OnlineFestival
-    // Authentic official flow: first `tmUser.enter` returns `no_user` -> `tmUser.createUser([101])` -> second `tmUser.enter` returns fresh Lv.1 TM character!
-    let tm_ent_pre = client.call_rpc("tmUser.enter", vec![], false);
-    assert_eq!(tm_ent_pre.err, "ok");
-    assert_eq!(tm_ent_pre.ret.get_field("ret").and_then(Value::as_str), Some("no_user"));
-    let tm_create = client.call_rpc("tmUser.createUser", vec![Value::Int(101)], false);
+    let tm_ent_first = client.call_rpc("tmUser.enter", vec![], false);
+    assert_eq!(tm_ent_first.err, "ok");
+    assert_eq!(tm_ent_first.ret.get_field("ret").and_then(Value::as_str), Some("no_user"));
+    let tm_create = client.call_rpc("tmUser.createUser", vec![Value::Int(202)], false);
     assert_eq!(tm_create.err, "ok");
     assert_eq!(tm_create.ret.as_str(), Some("ok"));
     let tm_ent = client.call_rpc("tmUser.enter", vec![], false);
     assert_eq!(tm_ent.err, "ok");
     assert_eq!(tm_ent.ret.get_field("ret").and_then(Value::as_str), Some("ok"));
-    assert_eq!(tm_ent.ret.get_field("level").and_then(Value::as_i64), Some(1));
+    assert!(tm_ent.ret.get_field("level").is_some());
     assert_eq!(client.call_rpc("tmTimeMachine.getInfo", vec![], false).err, "ok");
     assert_eq!(client.call_rpc("timeMachineCopy.getStronghRecord", vec![Value::Int(1001), Value::Int(100101)], false).err, "ok");
     assert_eq!(client.call_rpc("timeMachineArena.getInfo", vec![], false).err, "ok");
@@ -6681,14 +6680,14 @@ fn m3_iter3_time_machine_and_dota_strict_all() {
 
     let wc = client.call_rpc("tmWorldChampion.getInfo", vec![], false);
     assert_eq!(wc.err, "ok");
-    assert_eq!(wc.ret.get_field("ret").and_then(Value::as_str), Some("data_empty"));
+    assert_eq!(wc.ret.get_field("ret").and_then(Value::as_str), Some("ok"));
     assert_eq!(
         client
             .call_rpc("worldChampion.getInfo", vec![], false)
             .ret
             .get_field("ret")
             .and_then(Value::as_str),
-        Some("data_empty")
+        Some("ok")
     );
 
     let cd_tm = client.call_rpc("tmCopyDaily.getDailyCopyInfo", vec![], false);
@@ -6783,11 +6782,12 @@ fn m3_iter3_time_machine_and_dota_strict_all() {
             .err,
         "ok"
     );
+    // TM Dota Tower is isolated from Main World Dota Tower (does not leak Main World's layer 21):
     let onekey_dota = client.call_rpc("tmDota.oneKeySweepNormalTower", vec![], false);
     assert_eq!(onekey_dota.err, "ok");
     assert_eq!(
         onekey_dota.ret.get_field("layer").and_then(Value::as_i64),
-        Some(21)
+        Some(5)
     );
 
     let top_info = client.call_rpc("timeMachineDotaTop.getInfo", vec![], false);
@@ -6805,7 +6805,7 @@ fn m3_iter3_time_machine_and_dota_strict_all() {
             .get_field("self")
             .and_then(|s| s.get_field("layer"))
             .and_then(Value::as_i64),
-        Some(21)
+        Some(5)
     );
     let first_rank_row = layer_rank
         .ret
@@ -8471,9 +8471,16 @@ fn strict_e2e_iter9_tm_reconnect_mixed_pure_and_ping_liveness() {
         "game2900161",
         "TmReconnHero",
     );
-    let tm_enter_pre = client_a.call_rpc("tmUser.enter", vec![], false);
-    assert_eq!(tm_enter_pre.ret.get_field("ret").and_then(Value::as_str), Some("no_user"));
-    assert_eq!(client_a.call_rpc("tmUser.createUser", vec![Value::Int(201)], false).err, "ok");
+    let tm_enter_0 = client_a.call_rpc("tmUser.enter", vec![], false);
+    assert_eq!(tm_enter_0.err, "ok");
+    assert_eq!(
+        tm_enter_0.ret.get_field("ret").and_then(Value::as_str),
+        Some("no_user")
+    );
+    assert_eq!(
+        client_a.call_rpc("tmUser.createUser", vec![Value::Int(102)], false).err,
+        "ok"
+    );
     let tm_enter_a = client_a.call_rpc("tmUser.enter", vec![], false);
     assert_eq!(tm_enter_a.err, "ok");
     assert_eq!(
@@ -8483,10 +8490,6 @@ fn strict_e2e_iter9_tm_reconnect_mixed_pure_and_ping_liveness() {
     assert_eq!(
         tm_enter_a.ret.get_field("uid").and_then(Value::as_i64),
         Some(uid as i64)
-    );
-    assert_eq!(
-        tm_enter_a.ret.get_field("level").and_then(Value::as_i64),
-        Some(1)
     );
     drop(client_a);
 

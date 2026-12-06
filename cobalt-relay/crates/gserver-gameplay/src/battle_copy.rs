@@ -2567,10 +2567,10 @@ impl CopyCampaignEngine {
         }
     }
 
-    pub fn cleared_stage_ids(&self, uid: u64) -> BTreeSet<u32> {
+    pub fn cleared_stage_ids(&self, uid: u64, is_tm: bool) -> BTreeSet<u32> {
         let mut out = BTreeSet::new();
         for copy_type in [1u32, 2] {
-            if let Some(chaps) = self.progress.get(&(uid, false, copy_type)) {
+            if let Some(chaps) = self.progress.get(&(uid, is_tm, copy_type)) {
                 for chap in chaps.values() {
                     for (&stage_id, rec) in &chap.stages {
                         if rec.stars > 0 {
@@ -3574,6 +3574,9 @@ fn parse_server_id_num(server_id: &str) -> u32 {
 }
 
 fn dota_rank_rewards_for(stage: u32, rank: u32) -> Vec<RewardEntry> {
+    if rank == 0 || rank > 200 {
+        return Vec::new();
+    }
     let (tower_coin, treasure_coin) = match (stage, rank) {
         (1, 1) => (50_000u64, 500u64),
         (1, 2) => (30_000, 300),
@@ -3709,7 +3712,7 @@ impl DotaTowerEngine {
     ) -> Result<DtoValue, &'static str> {
         let (base_strongh, max_layer) = match mode {
             1 => (20_000u32, 36u32),
-            2 => (30_000u32, 27u32),
+            2 => (30_000u32, 26u32),
             _ => (
                 10_000u32,
                 if is_tm {
@@ -3763,10 +3766,27 @@ impl DotaTowerEngine {
         let brid = copy_engine.alloc_brid();
         let t1 = extract_player_combat_units(player);
         let t2 = build_stage_team2(strongh_id, 93_000_001, monster_lv);
-        let drops = vec![
-            RewardEntry::Copper(50_000 + i64::from(layer_id) * 5_000),
-            RewardEntry::HeroSoul(100),
-        ];
+        let drops = if is_tm {
+            match mode {
+                2 => vec![
+                    RewardEntry::Item { tid: 19179, qty: 2 },
+                    RewardEntry::Item { tid: 19181, qty: 2 },
+                ],
+                1 => vec![
+                    RewardEntry::TowerCoin(2_000 + u64::from(layer_id) * 200),
+                    RewardEntry::Copper(500_000 + i64::from(layer_id) * 50_000),
+                ],
+                _ => vec![
+                    RewardEntry::TowerCoin(1_000 + u64::from(layer_id).min(200) * 20),
+                    RewardEntry::Copper(1_000_000 + i64::from(layer_id.min(200)) * 20_000),
+                ],
+            }
+        } else {
+            vec![
+                RewardEntry::Copper(50_000 + i64::from(layer_id) * 5_000),
+                RewardEntry::HeroSoul(100),
+            ]
+        };
         let u1 = build_user_battle_dto_with_utid(
             player.uid,
             &player.uname,

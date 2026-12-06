@@ -30,7 +30,7 @@ EnChatProxy=require("game.modules.chat.EnChatProxy")EnCampaignProxy=require("gam
 function ctor(self,options)super.ctor(self,options)end
 function enterShow(self)self:run()end
 function run(self)self:checkDataAvialable()end
-function checkDataAvialable(self)self.visiTime=0 self.proxy=MainProxy:ins()sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_TIME_MACHINE,isShow=false,isAct=true})
+function checkDataAvialable(self)self.visiTime=0 self.proxy=MainProxy:ins()local _tmc=require("core.TMContext")local _mc=_tmc.getMain("menuConst")or g.menuConst sendNotification(_mc.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=_mc.MAIN_MENU_TIME_MACHINE,isShow=false,isAct=true})
 self.enCampaignProxy=EnCampaignProxy:ins()self.proxy:checkDataAvialable(function(...)self.enCampaignProxy:checkDataAvialable(function()
 self.enCampaignProxy:updateState()self.enCampaignProxy:addNoter()self:addNoter()self:addNote()self:addBindable()
 self:initRedPTree()self:init()end)end)regNotification(g.noteConst_TM.MAIN_UI_VISIBLE,self.uiVisible,self)
@@ -70,7 +70,7 @@ function dispose(self)removeNotification(g.noteConst_TM.MAIN_UI_VISIBLE,self)if 
 g.mainData_TM.userdata:unbindSetter("level",self)end self:removeNoter()self:removeNote()if self.menu then self.menu:dispose()end
 if self.activityMenu then self.activityMenu:dispose()end if self.town then self.town:dispose()end if self.userinfo then self.userinfo:dispose()end
 if self.maney then self.maney:dispose()end if self.funcMenu then self.funcMenu:dispose()end self.enChatProxy=nil
-self.enCampaignProxy=nil self.proxy=nil self.visiTime=nil self.initer=nil super.dispose(self)if type(exitTimeMachine)=="function"then
+if self.enCampaignProxy and self.enCampaignProxy.removeNoter then self.enCampaignProxy:removeNoter()end self.enCampaignProxy=nil self.proxy=nil self.visiTime=nil self.initer=nil super.dispose(self)if type(exitTimeMachine)=="function"then
 exitTimeMachine()elseif TMContext.isActive()then TMContext.exit()end end
 end end,true)
 _R("game/game_TM/modules_TM/main/TimeMachineAdPanel",function(...) module(...,_SU"BasePanel",_PS)
@@ -721,7 +721,7 @@ self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:
 self.panel_head=self.panel:getUIByName("Panel_head")self.useravatarbox=g.priceIconFactory:createIconById(g.priceTypeConst.HEAD_FRAME,g.mainData.userdata:getHeadFrameId(),nil,g.priceTypeConst.TYPE_5)
 self.useravatarbox:setPosition(ccp(45,45))self.panel_head:addChild(self.useravatarbox,1)self.panel_battle=self.panel:getUIByName("Panel_battle")
 self.label_level=self.panel:getUIByName("Label_level")self.label_name=self.panel:getUIByName("Label_name")
-self.Label_time2=self.panel:getUIByName("Label_time2")self.button_change=self.panel:getUIByName("Button_change")
+self.Label_time1=self.panel:getUIByName("Label_time1")self.Label_time2=self.panel:getUIByName("Label_time2")if self.Label_time1 and self.Label_time2 then local _sz=self.Label_time1:getContentSize()if _sz and _sz.width>0 then self.Label_time2:setPositionX(_sz.width+6)end end self.button_change=self.panel:getUIByName("Button_change")
 self:updateButtonChangeHero()g.util.addLabelStroke(self.label_level,ccc3(0x52,0X42,0x42))g.util.addLabelStroke(self.label_name,ccc3(0,0,0))
 self._scorePro=ProgressBarWithUI:new(self.panel:getUIByName("ProgressBar_exp"))self.label_exp=self.panel:getUIByName("Label_exp_number")
 g.util.addLabelStroke(self.label_exp,ccc3(0,0,0))g.util.addLabelStroke(self.label_level,ccc3(0,0,0))local gap=0
@@ -747,7 +747,7 @@ self._timeLblAdapter:regInfo(self.Label_time2,self._lessTimerChangeFunc,self,sel
 self._timeLblAdapter:setLessTime(lessTime)end
 function _lessTimerChangeFunc(self,sec)return g.timeUtil:getTimeStringLongTime(sec)end
 function _lessTimerComplete(self)if self.removeTime then self:removeTime()end for _=1,32 do local curScene=g.moduleManager.getCurrentSceneName()
-if curScene==g.sceneNameConst.mainScene then g.moduleManager.forceCloseAllPanel()break end g.moduleManager.backScene()
+local _ms=(TMContext.getMain("sceneNameConst")and TMContext.getMain("sceneNameConst").mainScene)or"game.modules.main.MainScene"if curScene==_ms then g.moduleManager.forceCloseAllPanel()break end g.moduleManager.backScene()
 if g.moduleManager.getCurrentSceneName()==curScene then break end end local config=g.databaseManager and g.databaseManager.currentConfigReader and g.databaseManager.currentConfigReader:getConfig()or nil
 local exitDes=config and config.tm_exit_des or nil if exitDes==nil then local mainDb=TMContext.getMain("databaseManager")
 if mainDb==nil then local ok,mainCls=pcall(require,"game.manager.DatabaseManager")if ok and type(mainCls)=="table"and type(mainCls.ins)=="function"then
@@ -808,9 +808,9 @@ if(g.spendManager_TM:checkIsEnoughByInfo(cost[1][1],cost[1][3],true)==false)then
 return end local cmd=g.netConst_TM and g.netConst_TM.CS_HEROSKIN_REBORN if not cmd then return end g.network:sendMsg(cmd,
 function(ret,args)g.spendManager_TM:spendByInfo(cost[1][1],cost[1][3])g.rewardManager_TM:addRewardsByFixTb(items,false)
 local item=g.mainData_TM.heroSkinData:getSkinById(skinId)item:reborn()FormationTipUtil:showFcTip()g.moduleManager.open(g.panelNameConst_TM.gainItemListInfoPanel,items)
-sendNotification(g.noteConst_TM.NOTE_HEROSKIN_REBORN_SECCESS,add_level)end,{skinId})end
+sendNotification(g.noteConst_TM.NOTE_HEROSKIN_REBORN_SECCESS)end,{skinId})end
 function sortHeroSkin(a,b)local quality_a=a["item"]["dbItem"]["quality"]local quality_b=b["item"]["dbItem"]["quality"]
 if quality_a==quality_b then local base_exp_a=a["exp"]local base_exp_b=b["exp"]if base_exp_a==base_exp_b then
-local id_a=a["item"]["id"]local id_b=b["item"]["id"]if id_a~=id_b then return id_a<id_b end else return exp_a<exp_b
+local id_a=a["item"]["id"]local id_b=b["item"]["id"]if id_a~=id_b then return id_a<id_b end else return base_exp_a<base_exp_b
 end else return quality_a<quality_b end end
 end end,true)

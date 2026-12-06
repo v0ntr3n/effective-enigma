@@ -89,13 +89,10 @@ pub struct PlayerStore {
     turso_only: bool,
     ops_since_checkpoint: u64,
     last_recovery: RecoveryReport,
+    tm_scope: bool,
 }
 
 impl PlayerStore {
-    /// UID offset separating Time Machine shadow profiles (`main_uid + TM_UID_OFFSET`) from
-    /// main-world characters inside the single Turso `players` table.
-    pub const TM_UID_OFFSET: u64 = 1_000_000_000;
-
     /// Automatic WAL compaction thresholds (keeps `operations.wal` compact at <= ~4 MiB while
     /// preserving full crash safety since Turso ACID commits & snapshots are always flushed first).
     const AUTO_COMPACT_WAL_BYTES: u64 = 4 * 1024 * 1024;
@@ -157,7 +154,7 @@ impl PlayerStore {
             }
         }
         for &uid in players.keys() {
-            if uid < Self::TM_UID_OFFSET && uid >= next_uid {
+            if uid >= next_uid {
                 next_uid = uid + 1;
             }
         }
@@ -360,6 +357,7 @@ impl PlayerStore {
             turso_only,
             ops_since_checkpoint: wal_record_count,
             last_recovery: report,
+            tm_scope: false,
         };
 
         if !store.turso_only {
@@ -476,82 +474,33 @@ impl PlayerStore {
             .find(|a| a.username.eq_ignore_ascii_case(username))
     }
 
-    pub fn get_player(&self, uid: u64) -> Option<&PlayerProfile> {
+    pub fn set_tm_scope(&mut self, active: bool) {
+        self.tm_scope = active;
+    }
+
+    pub fn get_main_player(&self, uid: u64) -> Option<&PlayerProfile> {
         self.players.get(&uid)
     }
 
-    pub fn all_players(&self) -> impl Iterator<Item = &PlayerProfile> {
-        self.players
-            .values()
-            .filter(|p| p.uid < Self::TM_UID_OFFSET)
-    }
-
-    pub fn all_tm_players(&self) -> impl Iterator<Item = &PlayerProfile> {
-        self.players
-            .values()
-            .filter(|p| p.uid >= Self::TM_UID_OFFSET)
-    }
-
-    pub fn has_tm_character(&self, main_uid: u64) -> bool {
-        self.players
-            .contains_key(&main_uid.saturating_add(Self::TM_UID_OFFSET))
-    }
-
-    /// Creates a fresh Lv.1 Time Machine character (`main_uid + TM_UID_OFFSET`) in Turso
-    /// `gserver.db` with only the protagonist + chosen starter hero (`starter_htid`), completely
-    /// isolated from the main world's hero roster, squad, bag, silver, and level.
-    pub fn create_tm_character(
-        &mut self,
-        main_uid: u64,
-        starter_htid: u32,
-        now_ts: u64,
-    ) -> Result<PlayerProfile> {
-        let tm_uid = main_uid.saturating_add(Self::TM_UID_OFFSET);
-        if let Some(existing) = self.players.get(&tm_uid) {
-            return Ok(existing.clone());
+    pub fn get_player(&self, uid: u64) -> Option<&PlayerProfile> {
+        let p = self.players.get(&uid)?;
+        if self.tm_scope {
+            if let Some(ref tm) = p.tm_profile {
+                return Some(tm.as_ref());
+            }
         }
-        let main_prof = self
-            .players
-            .get(&main_uid)
-            .ok_or(PlayerError::CharacterNotFound(main_uid))?
-            .clone();
+        Some(p)
+    }
 
-        let mut tm_starter = self.starter_config.clone();
-        tm_starter.initial_level = 1;
-        tm_starter.initial_vip = main_prof.vip;
-        tm_starter.initial_vip_exp = main_prof.gold_recharge_accum_all;
-        tm_starter.gold = main_prof.currency(crate::CurrencyType::Gold);
-        tm_starter.gold_bind = main_prof.currency(crate::CurrencyType::GoldBind);
-        tm_starter.copper = 50_000;
-        tm_starter.hero_soul = 1_000;
-        tm_starter.prestige = 0;
-        tm_starter.jewel_num = 0;
-        tm_starter.execution = 150;
-        tm_starter.energy = 30;
-        tm_starter.companion_heroes = if starter_htid > 0 {
-            vec![crate::StarterHeroSeed {
-                htid: starter_htid,
-                level: 1,
-                evolve_level: 0,
-                auto_deploy_slot: Some(2),
-            }]
-        } else {
-            Vec::new()
-        };
-        tm_starter.starter_items = Vec::new();
-
-        let profile = PlayerProfile::new_character(
-            tm_uid,
-            &main_prof.pid,
-            &main_prof.group_id,
-            main_prof.utid,
-            &main_prof.uname,
-            now_ts,
-            &tm_starter,
-        )?;
-        self.turso.upsert_player(&profile, now_ts)?;
-        self.players.insert(tm_uid, profile.clone());
-        Ok(profile)
+    pub fn all_players(&self) -> impl Iterator<Item = &PlayerProfile> {
+        let tm_scope = self.tm_scope;
+        self.players.values().map(move |p| {
+            if tm_scope {
+                p.tm_profile.as_deref().unwrap_or(p)
+            } else {
+                p
+            }
+        })
     }
 
     pub fn get_player_for_account(&self, pid: &str, group_id: &str) -> Option<&PlayerProfile> {
@@ -814,7 +763,15 @@ impl PlayerStore {
             .cloned()
             .ok_or(PlayerError::CharacterNotFound(uid))?;
         let prev_rev = working.revision;
-        let out = f(&mut working)?;
+        let out = if self.tm_scope {
+            if let Some(ref mut tm) = working.tm_profile {
+                f(tm.as_mut())?
+            } else {
+                f(&mut working)?
+            }
+        } else {
+            f(&mut working)?
+        };
         if working.revision <= prev_rev {
             working.revision = prev_rev + 1;
         }

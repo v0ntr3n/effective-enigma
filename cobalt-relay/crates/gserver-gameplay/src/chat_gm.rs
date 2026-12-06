@@ -649,11 +649,8 @@ impl ChatService {
         }
         q.push_back(push_dto.clone());
 
-        let push_name = if channel == ChatChannel::TimeMachine {
-            push::TM_CHAT_GET_MSG
-        } else {
-            push::CHAT_GET_MSG
-        };
+        // Per net_consts_tm.tsv:661 (`RE_CHAT_MSG_PUSH = re.chat.getMsg`), TM chat listens on `re.chat.getMsg`.
+        let push_name = push::CHAT_GET_MSG;
         let pkt = PushPacket::new(push_name, push_dto, now_ts);
 
         let self_pushes = vec![pkt.clone()];

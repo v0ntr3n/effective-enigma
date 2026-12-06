@@ -43,10 +43,10 @@ fn build_festival_entry(csv_data: &str, start_time: u64, end_time: u64) -> DtoVa
 /// CSV for `"activity_time_machine"` (`TimeMachineData.lua`, `TimeMachineNotifyPanel.lua`, `SelectHeroPanel.lua`).
 /// Note: `activityTime[2]` MUST be 6 digits >= `100000` so `tonumber("100000")` stays 6 chars under `string.sub`!
 pub const CSV_ACTIVITY_TIME_MACHINE: &str = "\
-id,activityTime,ShowTime,Choose_hero\n\
-id,activityTime,ShowTime,Choose_hero\n\
-0,array,0,array\n\
-1,\"0,100000\",86400,\"101,201,301,401\"";
+ID,活动开始时间偏移,主题数量,时光对决展示时间\n\
+id,activityTime,Choose_hero,ShowTime\n\
+,array,array,\n\
+1,\"1,100000\",\"102,202,302,402\",432000";
 
 /// Official `"discount"` CSV pulled from VNG vnsg2 (`275` items across days `1..=3`,
 /// `ActivityDiscountData.lua`, `ActivityDiscountCell.lua`).
@@ -221,7 +221,7 @@ id,integral,normal_reward\n\
 
 /// Builds the complete `[tm]activity.getActivityConf` response (`{"version": 1, "arrData": ...}`).
 pub fn build_activity_conf_dto(now_ts: u64) -> DtoValue {
-    let start_time = now_ts.saturating_sub(86_400);
+    let start_time = now_ts.saturating_sub(2 * 86_400);
     let end_time = now_ts.saturating_add(90 * 86_400);
 
     let specs: &[(&str, &str)] = &[
@@ -808,7 +808,7 @@ impl EventScheduleDb {
     /// Builds `[tm]activity.getActivityConf` combining the 15 official core events + today's
     /// 5 randomly-rotated official events + any manually pinned events.
     pub fn build_activity_conf_dto(&self, now_ts: u64) -> DtoValue {
-        let core_start = now_ts.saturating_sub(86_400);
+        let core_start = now_ts.saturating_sub(2 * 86_400);
         let core_end = now_ts.saturating_add(90 * 86_400);
         let mut arr_data = BTreeMap::new();
 

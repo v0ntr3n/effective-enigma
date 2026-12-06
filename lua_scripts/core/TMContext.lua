@@ -14,6 +14,7 @@ TMContext.SERVICES={
 "floatTipsManager",
 "fullScreenTipsManager",
 "userHeadManager",
+"legionCrossServerRedManager",
 "priceIconFactory",
 "itemFactory",
 "panelNameConst",

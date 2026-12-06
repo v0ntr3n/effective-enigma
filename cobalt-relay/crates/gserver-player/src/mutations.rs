@@ -760,7 +760,7 @@ impl PlayerProfile {
     pub fn add_player_exp(&mut self, exp_gain: u64) -> (u32, u32) {
         let old_lv = self.level;
         self.exp = self.exp.saturating_add(exp_gain);
-        while self.level < 200 {
+        while self.level < 230 {
             let needed = u64::from(self.level) * 100;
             if self.exp >= needed {
                 self.exp -= needed;

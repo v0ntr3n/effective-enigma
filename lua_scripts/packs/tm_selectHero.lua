@@ -112,11 +112,11 @@ a.index=nil
 a.heroInfo=nil
 a:removeHeroView()
 a.effect:setVisible(false)
-a.fazhen:setVisible(true)
+if a.fazhen then a.fazhen:setVisible(true)end
 a.panel_name:setVisible(false)
 a.panel_name2:setVisible(false)
 a.isMove=false
-a:removePlusIcon()
+if a.removePlusIcon then a:removePlusIcon()end
 end
 function addHeroView(a)
 if(a.heroInfo)then
@@ -160,7 +160,7 @@ tab["Button_right"]=g.soundConst.SOUND_CREATEUSER_GENDER tab["Button_select"]=g.
 tab["Button_exit"]=g.soundConst.SOUND_LOGIN_LOGIN return tab end
 function createHeadEvent(self)local tab={}tab["Button_left"]=function()self:clickHero1()end tab["Button_right"]=function()self:clickHero2()end
 tab["Button_exit"]=function()TMContext.exit()self:close()end tab["Button_select"]=function()self:selectHero()
-end return tab end function selectHero(self)local cbFun=function()g.linkTargetManager:linkById(260)self:close()
+end return tab end function selectHero(self)local cbFun=function(ret)if ret=="err"or(type(ret)=="table"and (ret.ret=="err"or ret.ret=="error"))then return end TMContext.exit()self:close()require("game.game_TM.TM.EnTimeMachineProxy"):ins():openTMMainScene()
 end self.selectedIndex=self._listItemAdapter:getSelectedIndex()local htid=self.dbdata["Choose_hero"][self.selectedIndex]
 self.proxy:createUser(htid,cbFun)end
 function clickHero1(self)self.selectedIndex=self.selectedIndex+1 if self.selectedIndex>4 then self.selectedIndex=1

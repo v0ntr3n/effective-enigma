@@ -103,7 +103,7 @@ if b=="ok"then
 g.mainData_TM.userdata:delCopper(e)
 g.tipsManager:showTextTips(lang("userInfo_8"))
 g.mainData_TM.userdata:setUname(d)
-g.mainData_TM.userdata.uname_change_num=g.mainData_TM.userdata.uname_change_num+1
+g.mainData_TM.userdata.uname_change_num=(tonumber(g.mainData_TM.userdata.uname_change_num)or 0)+1
 if f then
 f()
 end

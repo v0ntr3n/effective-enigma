@@ -1806,7 +1806,7 @@ function isOpen(a,b)
 if g.SDKUtil.getAppleReviewState()then
 return false
 end
-if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_247,b)then return end
+if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_247,b)then return false end
 if g.festivalManager:isOpen(g.festivalConst.ACTIVITY_TIME_MACHINE)then
 local c=g.festivalManager:getDb(g.festivalConst.ACTIVITY_TIME_MACHINE):getRowById(1)
 local d=g.festivalManager:getDb(g.festivalConst.ACTIVITY_TIME_MACHINE)
@@ -1834,7 +1834,7 @@ function isMainMenuOpen(a)
 if g.SDKUtil.getAppleReviewState()then
 return false
 end
-if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_247,false)then return end
+if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_247,false)then return false end
 if g.festivalManager:isOpen(g.festivalConst.ACTIVITY_TIME_MACHINE)then
 local b=g.festivalManager:getDb(g.festivalConst.ACTIVITY_TIME_MACHINE):getRowById(1)
 local c=g.festivalManager:getDb(g.festivalConst.ACTIVITY_TIME_MACHINE)
@@ -1869,15 +1869,17 @@ local c=a:getTmWorldChampionShowTime()
 local d=b-c
 local e=g.timeManager:getServerTime()
 if g.timeManager:getServerTime()>=b then
-while true do
-if g.moduleManager.getCurrentSceneName()==g.sceneNameConst.mainScene then
+local _tmc=require("core.TMContext")local _mainScene=(_tmc.getMain("sceneNameConst")and _tmc.getMain("sceneNameConst").mainScene)or"game.modules.main.MainScene"for _=1,32 do
+if g.moduleManager.getCurrentSceneName()==_mainScene then
 g.moduleManager.forceCloseAllPanel()
-g.moduleManager.open(g.sceneNameConst.mainScene)
+if _tmc.isActive()then _tmc.exit()end
+g.moduleManager.open(_mainScene)
 break
 else
 g.moduleManager.backScene()
 end
 end
+if _tmc.isActive()then _tmc.exit()end
 local f=g.databaseManager.currentConfigReader:getConfig()
 g.alertManager:showConfirmAlert(lang("friend_20"),f.tm_exit_des2,lang("friend_18"),nil)
 elseif g.timeManager:getServerTime()>=d then

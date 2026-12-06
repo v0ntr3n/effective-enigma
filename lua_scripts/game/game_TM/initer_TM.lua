@@ -17,5 +17,4 @@ end
 function runTM()
 initTMBaseLogic()
 initTMLogicAndStart()
-TMContext.enter()
 end

@@ -523,8 +523,15 @@ void ApplyBaseWidgetOptions(cocos2d::ui::Widget* widget, const CSOptions& opt) {
     if (opt.has_rotation()) widget->setRotation(opt.rotation());
     if (opt.has_visible()) widget->setVisible(opt.visible());
     if (opt.has_zorder()) widget->setLocalZOrder(opt.zorder());
-    if (opt.has_flipx()) widget->setFlippedX(opt.flipx());
-    if (opt.has_flipy()) widget->setFlippedY(opt.flipy());
+    if (auto* img = dynamic_cast<cocos2d::ui::ImageView*>(widget)) {
+        if (auto* vr = dynamic_cast<ax::Sprite*>(img->getVirtualRenderer())) {
+            if (opt.has_flipx()) vr->setFlippedX(opt.flipx());
+            if (opt.has_flipy()) vr->setFlippedY(opt.flipy());
+        }
+    } else {
+        if (opt.has_flipx()) widget->setFlippedX(opt.flipx());
+        if (opt.has_flipy()) widget->setFlippedY(opt.flipy());
+    }
 
     if (opt.has_anchorpointx() || opt.has_anchorpointy()) {
         const auto curAnchor = widget->getAnchorPoint();

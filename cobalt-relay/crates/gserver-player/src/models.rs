@@ -931,6 +931,8 @@ pub struct PlayerProfile {
     pub next_hid: u64,
     pub next_item_id: u64,
     pub revision: u64,
+    /// Isolated fresh seasonal Time Machine character (`Cỗ Máy Thời Gian`), created on `tmUser.createUser(htid)`.
+    pub tm_profile: Option<Box<PlayerProfile>>,
 }
 
 impl PlayerProfile {
@@ -1056,6 +1058,7 @@ impl PlayerProfile {
             next_hid: protagonist_hid + 1,
             next_item_id: 1_000_001,
             revision: 1,
+            tm_profile: None,
         };
 
         // Grant starter companion heroes
@@ -1076,6 +1079,102 @@ impl PlayerProfile {
             if item_seed.count > 0 {
                 profile.add_item(item_seed.item_template_id, item_seed.count, now_ts)?;
             }
+        }
+
+        profile.recalculate_fight_force();
+        profile.revision = 1;
+        Ok(profile)
+    }
+
+    /// Construct a completely fresh Lv1 Time Machine (`Cỗ Máy Thời Gian`) character for `main`,
+    /// containing ONLY the player's Lv1 Protagonist and their chosen `SelectHeroPanel` starter hero
+    /// (`102` Tư Mã Ý / `202` Gia Cát Lượng / `302` Tôn Sách / `402` Tả Từ), with clean TM bag & currencies.
+    pub fn new_tm_character(main: &PlayerProfile, starter_htid: u32, now_ts: u64) -> Result<Self> {
+        let protagonist_hid = 10_000_001u64;
+        let protagonist = HeroInstance::new(protagonist_hid, main.utid, 1);
+        let mut heroes = BTreeMap::new();
+        heroes.insert(protagonist_hid, protagonist);
+
+        let mut currencies = BTreeMap::new();
+        for c in CurrencyType::ALL {
+            currencies.insert(c, 0);
+        }
+        currencies.insert(CurrencyType::Gold, main.currency(CurrencyType::Gold));
+        currencies.insert(CurrencyType::Copper, 50_000);
+        currencies.insert(CurrencyType::Execution, 150);
+        currencies.insert(CurrencyType::Energy, 30);
+
+        let mut dress_info = BTreeMap::new();
+        dress_info.insert(main.dress_id.max(1), 1);
+
+        let mut profile = Self {
+            uid: main.uid,
+            pid: main.pid.clone(),
+            server_id: main.server_id,
+            group_id: main.group_id.clone(),
+            uname: main.uname.clone(),
+            utid: main.utid,
+            protagonist_hid,
+            level: 1,
+            exp: 0,
+            vip: main.vip,
+            vip_exp: main.vip_exp,
+            fc: 0,
+            fight_force_max: 0,
+            is_recharge: main.is_recharge,
+            gold_recharge_accum_all: main.gold_recharge_accum_all,
+            currencies,
+            execution_time: now_ts,
+            buy_execution_accum: 0,
+            buy_execution_time: now_ts,
+            energy_time: now_ts,
+            buy_copper_accum: 0,
+            buy_copper_time: now_ts,
+            dress_id: main.dress_id.max(1),
+            attr_dress_id: main.attr_dress_id.max(1),
+            dress_info,
+            dress_expire: BTreeMap::new(),
+            dress_hero_info: Vec::new(),
+            avatar_id: main.avatar_id,
+            va_avatar: main.va_avatar.clone(),
+            destiny: -1,
+            destiny_star: 0,
+            camp: 0,
+            country: main.country,
+            post: 0,
+            guild_id: 0,
+            cross_guild_id: 0,
+            town_id: 1,
+            hero_bag_buy_times: 0,
+            uname_change_num: 0,
+            transfer_sex_count: 0,
+            transfer_sex_buy_time: 0,
+            create_time: now_ts,
+            login_time: now_ts,
+            last_login_time: now_ts,
+            online_accum_time: 0,
+            ban_chat_time: 0,
+            server_open_time: main.server_open_time.clone(),
+            va_config: BTreeMap::new(),
+            copy_progress: BTreeMap::new(),
+            raffle_state: BTreeMap::new(),
+            va_recharge: BTreeMap::new(),
+            event_state: BTreeMap::new(),
+            act_star_claimed: Vec::new(),
+            act_star_sign_claimed: Vec::new(),
+            heroes,
+            formation: FormationState::with_protagonist(protagonist_hid),
+            inventory: InventoryState::new(),
+            next_hid: protagonist_hid + 1,
+            next_item_id: 1_000_001,
+            revision: 1,
+            tm_profile: None,
+        };
+
+        // Summon and deploy the chosen Time Machine starter hero on squad slot 2
+        if starter_htid > 0 {
+            let starter_hid = profile.summon_hero(starter_htid, 1)?;
+            let _ = profile.set_squad_slot(2, starter_hid);
         }
 
         profile.recalculate_fight_force();
@@ -1845,6 +1944,9 @@ impl PlayerProfile {
         m.insert("inventory".into(), self.inventory.to_storage_json());
         m.insert("next_hid".into(), JsonValue::from(self.next_hid));
         m.insert("next_item_id".into(), JsonValue::from(self.next_item_id));
+        if let Some(ref tm) = self.tm_profile {
+            m.insert("tm_profile".into(), tm.to_storage_json());
+        }
 
         JsonValue::Object(m)
     }
@@ -2042,6 +2144,12 @@ impl PlayerProfile {
             next_hid: r.opt_u64("next_hid", 10_000_100)?,
             next_item_id: r.opt_u64("next_item_id", 1_000_100)?,
             revision: r.opt_u64("revision", 1)?,
+            tm_profile: match val.get("tm_profile") {
+                Some(tm_val) if tm_val.as_object().is_some() => {
+                    Some(Box::new(Self::from_storage_json(tm_val)?))
+                }
+                _ => None,
+            },
         })
     }
 

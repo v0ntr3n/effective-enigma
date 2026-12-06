@@ -48,8 +48,10 @@ pub struct GameplayEngine {
     pub activity_shop: ActivityDiscountShopEngine,
     pub copy: CopyCampaignEngine,
     pub daily_copy: DailyCopyEngine,
+    pub tm_daily_copy: DailyCopyEngine,
     pub babel_tower: BabelTowerEngine,
     pub dota_tower: DotaTowerEngine,
+    pub tm_dota_tower: DotaTowerEngine,
     pub awake_copy: AwakeCopyEngine,
     pub world_boss_rebel: WorldBossAndRebelEngine,
     pub discover: DiscoverEngine,
@@ -85,7 +87,19 @@ pub fn rewrite_push_for_tm(pkt: &mut PushPacket) {
         return;
     }
     if let Some(rest) = pkt.callback_name.strip_prefix("re.crossGuild.") {
-        pkt.callback_name = format!("re.tmCrossGuild.{rest}");
+        if rest == "boxProgress" || rest == "CGWScoreEnough" {
+            pkt.callback_name = format!("tmRe.crossGuild.{rest}");
+        } else {
+            pkt.callback_name = format!("re.tmCrossGuild.{rest}");
+        }
+        return;
+    }
+    if let Some(rest) = pkt.callback_name.strip_prefix("re.crossGuildWar.") {
+        pkt.callback_name = format!("re.tmCrossGuildWar.{rest}");
+        return;
+    }
+    if let Some(rest) = pkt.callback_name.strip_prefix("re.crossGuildCopy.") {
+        pkt.callback_name = format!("re.tmCrossGuildCopy.{rest}");
         return;
     }
     let mapped = match pkt.callback_name.as_str() {
@@ -97,9 +111,16 @@ pub fn rewrite_push_for_tm(pkt: &mut PushPacket) {
         "shop.open" => Some("tmShop.open"),
         "sc.recruitment.addnum" => Some("tmSc.recruitment.addnum"),
         "re.arena.dataRefresh" => Some("tmRe.arena.dataRefresh"),
-        "re.chat.getMsg" => Some("re.tmChat.getMsg"),
+        "re.activity.newConf" => Some("tmRe.activity.newConf"),
+        "re.monthCard.updateCardInfo" => Some("tmRe.monthCard.updateCardInfo"),
+        "re.mainpop" => Some("tmRe.mainpop"),
+        "re.ploy.pushUnlockSlot" => Some("re.tmPloy.pushUnlockSlot"),
+        "re.heroTitle.getNewHeroTitle" => Some("re.tmHeroTitle.getNewHeroTitle"),
         "dailytask.updateTask" => Some("tmDailytask.updateTask"),
         "sc.achievements.getNewAchievement" => Some("sc.tmAchievements.getNewAchievement"),
+        "sc.achievements.getNewAchievement_player_title" => {
+            Some("sc.tmAchievements.getNewAchievement_player_title")
+        }
         _ => None,
     };
     if let Some(target) = mapped {
@@ -357,8 +378,10 @@ impl GameplayEngine {
             activity_shop: ActivityDiscountShopEngine::new(),
             copy: CopyCampaignEngine::new(),
             daily_copy: DailyCopyEngine::default(),
+            tm_daily_copy: DailyCopyEngine::default(),
             babel_tower: BabelTowerEngine::default(),
             dota_tower: DotaTowerEngine::default(),
+            tm_dota_tower: DotaTowerEngine::default(),
             awake_copy: AwakeCopyEngine::default(),
             world_boss_rebel: WorldBossAndRebelEngine::new(),
             discover: DiscoverEngine::default(),
@@ -675,12 +698,7 @@ impl GameplayEngine {
                 // --- Mail & Reward Center (Base & `tmMail.*` / `tmReward.*`) ---
                 rpc::MAIL_GET_LIST | "mail.getMailList" => Ok(self.mail_center.get_mail_list(uid)),
                 "tmMail.getMailBoxList" | "tmMail.getMailList" => {
-                    let tm_list = self.mail_center.get_tm_mail_list(uid);
-                    if tm_list.as_array().is_some_and(|a| !a.is_empty()) {
-                        Ok(tm_list)
-                    } else {
-                        Ok(self.mail_center.get_mail_list(uid))
-                    }
+                    Ok(self.mail_center.get_tm_mail_list(uid))
                 }
                 rpc::MAIL_READ_ALL => Ok(self.mail_center.read_all_mail(uid)),
                 "tmMail.readAllMail" => Ok(self.mail_center.read_all_tm_mail(uid)),
@@ -760,17 +778,6 @@ impl GameplayEngine {
                     let player = self.players.get_mut(&uid).unwrap();
                     self.mail_center
                         .draw_tm_all_mail_items(player, now_ts)
-                        .and_then(|(tm_ret, tm_pushes)| {
-                            let tm_empty = tm_ret
-                                .get("drawn_mids")
-                                .and_then(DtoValue::as_array)
-                                .is_none_or(|a| a.is_empty());
-                            if tm_empty {
-                                self.mail_center.draw_all_mail_items(player, now_ts)
-                            } else {
-                                Ok((tm_ret, tm_pushes))
-                            }
-                        })
                         .map(|(ret, pushes)| {
                             client_pushes.extend(pushes);
                             ret
@@ -784,13 +791,7 @@ impl GameplayEngine {
                 "tmReward.getRewardList" => {
                     let offset = req.args.first().and_then(DtoValue::as_u64).unwrap_or(0) as usize;
                     let limit = req.args.get(1).and_then(DtoValue::as_u64).unwrap_or(100) as usize;
-                    let tm_res = self.mail_center.get_tm_reward_list(uid, offset, limit, now_ts);
-                    let has_tm = tm_res.as_array().is_some_and(|a| !a.is_empty());
-                    if has_tm {
-                        Ok(tm_res)
-                    } else {
-                        Ok(self.mail_center.get_reward_list(uid, offset, limit, now_ts))
-                    }
+                    Ok(self.mail_center.get_tm_reward_list(uid, offset, limit, now_ts))
                 }
                 rpc::REWARD_RECEIVE => {
                     let rid = req.args.first().and_then(DtoValue::as_u64).unwrap_or(0);
@@ -807,7 +808,6 @@ impl GameplayEngine {
                     let player = self.players.get_mut(&uid).unwrap();
                     self.mail_center
                         .receive_tm_by_rid_arr(player, &[rid], now_ts)
-                        .or_else(|_| self.mail_center.receive_reward(player, rid, now_ts))
                         .map(|(ret, pushes)| {
                             client_pushes.extend(pushes);
                             ret
@@ -1680,14 +1680,14 @@ impl GameplayEngine {
                 | "acopy.getCopyList"
                 | "acopy.getInfo" => {
                     let cid = parse_optional_positive_dto_u32(req.args.first(), "invalid_daily_copy")?;
-                    Ok(self.daily_copy.get_info(uid, cid))
+                    Ok((if is_tm { &mut self.tm_daily_copy } else { &mut self.daily_copy }).get_info(uid, cid))
                 }
                 "copy_daily.attack" | "copyDaily.attack" | "acopy.attack" => {
                     let cid = parse_optional_positive_dto_u32(req.args.first(), "invalid_daily_copy")?
                         .unwrap_or(1);
                     let pid = parse_optional_positive_dto_u32(req.args.get(1), "invalid_daily_point")?
                         .unwrap_or(101);
-                    self.daily_copy
+                    (if is_tm { &mut self.tm_daily_copy } else { &mut self.daily_copy })
                         .attack(&self.players[&uid], cid, pid, &mut self.copy)
                 }
                 "copy_daily.pass" | "copyDaily.pass" | "acopy.pass" => {
@@ -1696,7 +1696,7 @@ impl GameplayEngine {
                     let pid = parse_optional_positive_dto_u32(req.args.get(1), "invalid_daily_point")?
                         .unwrap_or(101);
                     let player = self.players.get_mut(&uid).unwrap();
-                    self.daily_copy
+                    (if is_tm { &mut self.tm_daily_copy } else { &mut self.daily_copy })
                         .pass(player, cid, pid, now_ts)
                         .map(|(ret, pushes)| {
                             client_pushes.extend(pushes);
@@ -1709,7 +1709,7 @@ impl GameplayEngine {
                     let pid = parse_optional_positive_dto_u32(req.args.get(1), "invalid_daily_point")?
                         .unwrap_or(101);
                     let player = self.players.get_mut(&uid).unwrap();
-                    self.daily_copy
+                    (if is_tm { &mut self.tm_daily_copy } else { &mut self.daily_copy })
                         .sweep(player, cid, pid, now_ts)
                         .map(|(ret, pushes)| {
                             client_pushes.extend(pushes);
@@ -1727,7 +1727,7 @@ impl GameplayEngine {
                         Ok(count_opt) => {
                             let count = count_opt.unwrap_or(1);
                             let player = self.players.get_mut(&uid).unwrap();
-                            self.daily_copy
+                            (if is_tm { &mut self.tm_daily_copy } else { &mut self.daily_copy })
                                 .buy_atk_num(player, cid, count, now_ts)
                                 .map(|(ret, pushes)| {
                                     client_pushes.extend(pushes);
@@ -1856,23 +1856,23 @@ impl GameplayEngine {
                 "dota.getInfo"
                 | "dota.getDotaInfo"
                 | "purgatory.getInfo"
-                | "purgatory.getPurgatoryInfo" => Ok(self.dota_tower.get_info(uid)),
+                | "purgatory.getPurgatoryInfo" => Ok((if is_tm { &mut self.tm_dota_tower } else { &mut self.dota_tower }).get_info(uid)),
                 "dota.attack" | "dota.attackNormalTower" => {
                     let layer = parse_optional_positive_dto_u32(req.args.first(), "invalid_layer")?
                         .unwrap_or(1);
-                    self.dota_tower
+                    (if is_tm { &mut self.tm_dota_tower } else { &mut self.dota_tower })
                         .attack_mode(&self.players[&uid], 0, layer, is_tm, &mut self.copy)
                 }
                 "dota.attackElite" | "dota.attackEliteTower" => {
                     let layer = parse_optional_positive_dto_u32(req.args.first(), "invalid_layer")?
                         .unwrap_or(1);
-                    self.dota_tower
+                    (if is_tm { &mut self.tm_dota_tower } else { &mut self.dota_tower })
                         .attack_mode(&self.players[&uid], 1, layer, is_tm, &mut self.copy)
                 }
                 "purgatory.attack" | "purgatory.attackPurgatory" => {
                     let layer = parse_optional_positive_dto_u32(req.args.first(), "invalid_layer")?
                         .unwrap_or(1);
-                    self.dota_tower
+                    (if is_tm { &mut self.tm_dota_tower } else { &mut self.dota_tower })
                         .attack_mode(&self.players[&uid], 2, layer, is_tm, &mut self.copy)
                 }
                 "dota.pass" | "dota.battleResult" | "dota.resultNormalTower" => {
@@ -1885,7 +1885,7 @@ impl GameplayEngine {
                         .or_else(|| req.args.get(1).and_then(DtoValue::as_bool))
                         .unwrap_or(true);
                     let player = self.players.get_mut(&uid).unwrap();
-                    self.dota_tower
+                    (if is_tm { &mut self.tm_dota_tower } else { &mut self.dota_tower })
                         .pass(player, 0, layer, is_win, now_ts)
                         .map(|(ret, pushes)| {
                             client_pushes.extend(pushes);
@@ -1896,7 +1896,7 @@ impl GameplayEngine {
                     let layer = parse_optional_positive_dto_u32(req.args.first(), "invalid_layer")?
                         .unwrap_or(1);
                     let player = self.players.get_mut(&uid).unwrap();
-                    self.dota_tower
+                    (if is_tm { &mut self.tm_dota_tower } else { &mut self.dota_tower })
                         .pass(player, 1, layer, true, now_ts)
                         .map(|(ret, pushes)| {
                             client_pushes.extend(pushes);
@@ -1907,7 +1907,7 @@ impl GameplayEngine {
                     let layer = parse_optional_positive_dto_u32(req.args.first(), "invalid_layer")?
                         .unwrap_or(1);
                     let player = self.players.get_mut(&uid).unwrap();
-                    self.dota_tower
+                    (if is_tm { &mut self.tm_dota_tower } else { &mut self.dota_tower })
                         .pass(player, 2, layer, true, now_ts)
                         .map(|(ret, pushes)| {
                             client_pushes.extend(pushes);
@@ -1916,7 +1916,7 @@ impl GameplayEngine {
                 }
                 "dota.openBox" | "dota.openBoxReward" | "purgatory.openBox" => {
                     let player = self.players.get_mut(&uid).unwrap();
-                    self.dota_tower
+                    (if is_tm { &mut self.tm_dota_tower } else { &mut self.dota_tower })
                         .open_box_ext(player, is_tm, now_ts)
                         .map(|(ret, pushes)| {
                             client_pushes.extend(pushes);
@@ -1925,14 +1925,14 @@ impl GameplayEngine {
                 }
                 "dota.sweep" | "dota.sweepNormalTower" => {
                     let player = self.players.get_mut(&uid).unwrap();
-                    self.dota_tower.sweep(player, 0, now_ts).map(|(ret, pushes)| {
+                    (if is_tm { &mut self.tm_dota_tower } else { &mut self.dota_tower }).sweep(player, 0, now_ts).map(|(ret, pushes)| {
                         client_pushes.extend(pushes);
                         ret
                     })
                 }
                 "dota.sweepNormalTowerQuick" => {
                     let player = self.players.get_mut(&uid).unwrap();
-                    self.dota_tower
+                    (if is_tm { &mut self.tm_dota_tower } else { &mut self.dota_tower })
                         .quick_sweep(player, is_tm, now_ts)
                         .map(|(ret, pushes)| {
                             client_pushes.extend(pushes);
@@ -1941,7 +1941,7 @@ impl GameplayEngine {
                 }
                 "dota.oneKeySweepNormalTower" => {
                     let player = self.players.get_mut(&uid).unwrap();
-                    self.dota_tower
+                    (if is_tm { &mut self.tm_dota_tower } else { &mut self.dota_tower })
                         .one_key_sweep_normal_tower(player, is_tm, now_ts)
                         .map(|(ret, pushes)| {
                             client_pushes.extend(pushes);
@@ -1950,21 +1950,21 @@ impl GameplayEngine {
                 }
                 "dota.sweepElite" | "dota.sweepEliteTower" => {
                     let player = self.players.get_mut(&uid).unwrap();
-                    self.dota_tower.sweep(player, 1, now_ts).map(|(ret, pushes)| {
+                    (if is_tm { &mut self.tm_dota_tower } else { &mut self.dota_tower }).sweep(player, 1, now_ts).map(|(ret, pushes)| {
                         client_pushes.extend(pushes);
                         ret
                     })
                 }
                 "purgatory.sweep" | "purgatory.sweepPurgatory" => {
                     let player = self.players.get_mut(&uid).unwrap();
-                    self.dota_tower.sweep(player, 2, now_ts).map(|(ret, pushes)| {
+                    (if is_tm { &mut self.tm_dota_tower } else { &mut self.dota_tower }).sweep(player, 2, now_ts).map(|(ret, pushes)| {
                         client_pushes.extend(pushes);
                         ret
                     })
                 }
                 "dota.reset" | "dota.resetNormalTower" | "purgatory.reset" => {
                     let player = self.players.get_mut(&uid).unwrap();
-                    self.dota_tower.reset(player, now_ts).map(|(ret, pushes)| {
+                    (if is_tm { &mut self.tm_dota_tower } else { &mut self.dota_tower }).reset(player, now_ts).map(|(ret, pushes)| {
                         client_pushes.extend(pushes);
                         ret
                     })
@@ -1975,7 +1975,7 @@ impl GameplayEngine {
                         Ok(count_opt) => {
                             let count = count_opt.unwrap_or(1);
                             let player = self.players.get_mut(&uid).unwrap();
-                            self.dota_tower
+                            (if is_tm { &mut self.tm_dota_tower } else { &mut self.dota_tower })
                                 .buy_atk_num(player, 0, count, now_ts)
                                 .map(|(ret, pushes)| {
                                     client_pushes.extend(pushes);
@@ -1990,7 +1990,7 @@ impl GameplayEngine {
                         Ok(count_opt) => {
                             let count = count_opt.unwrap_or(1);
                             let player = self.players.get_mut(&uid).unwrap();
-                            self.dota_tower
+                            (if is_tm { &mut self.tm_dota_tower } else { &mut self.dota_tower })
                                 .buy_atk_num(player, 1, count, now_ts)
                                 .map(|(ret, pushes)| {
                                     client_pushes.extend(pushes);
@@ -2005,7 +2005,7 @@ impl GameplayEngine {
                         Ok(count_opt) => {
                             let count = count_opt.unwrap_or(1);
                             let player = self.players.get_mut(&uid).unwrap();
-                            self.dota_tower
+                            (if is_tm { &mut self.tm_dota_tower } else { &mut self.dota_tower })
                                 .buy_atk_num(player, 2, count, now_ts)
                                 .map(|(ret, pushes)| {
                                     client_pushes.extend(pushes);
@@ -2014,16 +2014,16 @@ impl GameplayEngine {
                         }
                     }
                 }
-                "timeMachineDotaTop.getInfo" => Ok(self.dota_tower.top_get_info(uid)),
+                "timeMachineDotaTop.getInfo" => Ok(self.tm_dota_tower.top_get_info(uid)),
                 "timeMachineDotaTop.getLayerRank" => Ok(self
-                    .dota_tower
+                    .tm_dota_tower
                     .top_get_layer_rank(&self.players[&uid], &self.players)),
                 "timeMachineDotaTop.getRankHistory" => {
-                    Ok(self.dota_tower.top_get_rank_history(uid, now_ts))
+                    Ok(self.tm_dota_tower.top_get_rank_history(uid, now_ts))
                 }
                 "timeMachineDotaTop.recTodayReward" => {
                     let player = self.players.get_mut(&uid).unwrap();
-                    self.dota_tower
+                    self.tm_dota_tower
                         .top_rec_today_reward(player, now_ts)
                         .map(|(ret, pushes)| {
                             client_pushes.extend(pushes);
@@ -2035,7 +2035,7 @@ impl GameplayEngine {
                         parse_optional_nonneg_dto_u64(req.args.first(), "invalid_activity_day")?
                             .unwrap_or(0);
                     let player = self.players.get_mut(&uid).unwrap();
-                    self.dota_tower
+                    self.tm_dota_tower
                         .top_rec_rank_reward(player, activity_day, now_ts)
                         .map(|(ret, pushes)| {
                             client_pushes.extend(pushes);
@@ -2744,7 +2744,62 @@ impl GameplayEngine {
                             ret
                         })
                 }
-                "worldChampion.getInfo" => Ok(DtoValue::map([("ret", DtoValue::from("data_empty"))])),
+                "worldChampion.getInfo" | "worldChampion.getPageInfo" => {
+                    let stage_end = now_ts.saturating_add(7 * 86_400);
+                    Ok(DtoValue::map([
+                        ("ret", DtoValue::from("ok")),
+                        ("stage", DtoValue::from(1u32)),
+                        ("round", DtoValue::from(1u32)),
+                        ("rank", DtoValue::from(1u32)),
+                        ("score", DtoValue::from(1000u32)),
+                        ("win_num", DtoValue::from(0u32)),
+                        ("atk_num", DtoValue::from(5u32)),
+                        ("buy_num", DtoValue::from(0u32)),
+                        ("end_time", DtoValue::from(stage_end)),
+                        ("va_info", DtoValue::Map(std::collections::BTreeMap::new())),
+                        ("list", DtoValue::Array(Vec::new())),
+                    ]))
+                }
+                "worldChampion.getPromotionInfo"
+                | "worldChampion.getPromotionReport"
+                | "worldChampion.getTempleInfo"
+                | "worldChampion.getAuditionRecord"
+                | "worldChampion.getBattleDataOfUser"
+                | "worldChampion.getBattleRecordByRecordId"
+                | "worldChampion.getFightForceRank" => Ok(DtoValue::map([
+                    ("ret", DtoValue::from("ok")),
+                    ("list", DtoValue::Array(Vec::new())),
+                    ("rank_list", DtoValue::Array(Vec::new())),
+                ])),
+                "worldChampion.challenge"
+                | "worldChampion.userAttack"
+                | "worldChampion.support"
+                | "worldChampion.doPraise"
+                | "worldChampion.updateFightInfo" => Ok(DtoValue::from("ok")),
+                "praise.doPraise" | "praise.doPraiseFPFF" | "praise.doPraiseWFF" => {
+                    let Some(player) = self.players.get_mut(&uid) else {
+                        return Err("player_missing");
+                    };
+                    let pushes = crate::mail::grant_rewards_to_player(
+                        player,
+                        &[crate::mail::RewardEntry::Copper(50_000)],
+                        now_ts,
+                    )?;
+                    client_pushes.extend(pushes);
+                    Ok(DtoValue::from("ok"))
+                }
+                "formationBook.levelUp"
+                | "formationBook.reset"
+                | "formationBook.useFormationBook" => Ok(DtoValue::from("ok")),
+                "dota.sweepNormalByAssistant" | "dota.sweepEliteByAssistant" => {
+                    let Some(player) = self.players.get_mut(&uid) else {
+                        return Err("player_missing");
+                    };
+                    let mode = if norm_method == "dota.sweepEliteByAssistant" { 1u32 } else { 0u32 };
+                    let (ret, pushes) = self.dota_tower.sweep(player, mode, now_ts)?;
+                    client_pushes.extend(pushes);
+                    Ok(ret)
+                }
 
                 // --- Cross-Server Guild (`[tm]CrossGuild.*`, `[tm]CrossGuildNameActivity.*`, `[tm]CrossGuildTech.*`, `[tm]CGCBBoss.*`) ---
                 "crossGuild.getGuildList" => {

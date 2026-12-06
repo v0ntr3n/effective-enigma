@@ -932,7 +932,7 @@ self.image_jointSkillRed:setVisible(false)if(self.bg_path)then self.image_bg:loa
 if(self.queue==nil)then self.button_left:setVisible(false)self.button_right:setVisible(false)end if(self.type==TYPE_DEFAULT)then
 end self:setStroke()self._effect_util=ArmSucessEffectUtil:new()self._effect_util:regPanel(self.panel)end
 function createEventTable(self)local t={}t["Button_back"]=function()local shouldGoMain=(self.guideToMainScene==true)
-g.guideManager:nextStep(self._guideDto);self:close()if shouldGoMain then g.moduleManager.open(g.sceneNameConst_TM.mainScene)
+g.guideManager:nextStep(self._guideDto);self:close()if shouldGoMain then g.moduleManager.open("game.game_TM.modules_TM.main.MainScene")
 end end t["Button_change"]=function()self:onButtonChange()end t["Button_takeOff"]=function()self:onButtonTakeOff()end
 t["Button_left"]=function()self:onTouchLeft()end t["Button_right"]=function()self:onTouchRight()end t["Button_hero"]=function()self:onButtonHero()end
 t["Button_awake"]=function()self:onButtonAwake()end t["Button_dress"]=function()self:onButtonDress()end t["Button_storyDress"]=function()self:onButtonStoryDress()end

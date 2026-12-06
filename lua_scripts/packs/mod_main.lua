@@ -413,7 +413,7 @@ if self.mainHeroDialog then self.mainHeroDialog:hideScene()end if self.userinfo 
 function resetVisibleStatus(self,b)super.resetVisibleStatus(self,b)self.town:resetVisibleStatus(b)end
 function upToTop(self)super.upToTop(self)g.envelopeRainComponent:showEnvelopeRain()g.avoidAddictionComp:showAddictionAlert()
 self:checkFireworkNote()end function showNewMoreBtn(self)self.newMoreBtn:showNewMoreBtn()end
-function checkFireworkNote(self)if g.mainData.activityFireworkData:checkIsOpen()then if g.mainData.activityFireworkData and g.mainData.activityFireworkData:getFireworkNumToPlay()>0 then
+function checkFireworkNote(self)if g.mainData and g.mainData.activityFireworkData and g.mainData.activityFireworkData:checkIsOpen()then if g.mainData.activityFireworkData and g.mainData.activityFireworkData:getFireworkNumToPlay()>0 then
 sendNotification(g.noteConst.NOTE_FIREWORK_PLAY_FIREWORK,{})end if g.mainData.activityFireworkData and#g.mainData.activityFireworkData:getRecvTab()>0 then
 sendNotification(g.noteConst.NOTE_FIREWORK_DISPLAY_CHICK)end end end
 function checkModulesData(self)self.enShopProxy:checkDataAvialable(function()self.enShopProxy:checkRedPoint()end)
@@ -2104,13 +2104,13 @@ sendNotification(g.menuConst.NOTE_MAIN_ACTIVITY_BUTTON_RESET)
 return
 end
 end
-local e=g.databaseManager.mainMenuButtonReader:getRowById(8)
-for f=1,e["button_number"]do
-if e["button_"..f][7]==b then
+for _,_rid in ipairs({8,3,11,12})do local e=g.databaseManager.mainMenuButtonReader:getRowById(_rid)
+if e and e["button_number"]then for f=1,e["button_number"]do
+if e["button_"..f]and e["button_"..f][7]==b then
 sendNotification(g.menuConst.NOTE_MAIN_ACTIVITY_BUTTON_RESET)
 return
 end
-end
+end end end
 end
 function getTopList3(a)
 local b={}

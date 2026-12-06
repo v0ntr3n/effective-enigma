@@ -38,7 +38,7 @@ end if cur_reset_time==0 then cur_reset_time=first_time end if value and tonumbe
 if cur_time<cur_reset_time then return true else if tonumber(value)>=cur_reset_time then return true else
 return false end end else if cur_time>cur_reset_time then return false else return value end end else
 return value end end end function methodName(self)return g.netConst_TM.CS_USER_ENTER end
-function parseData(self,data)self.pid=g.mainData.userdata.pid self.server_id=g.mainData.userdata.server_id
+function parseData(self,data)local _tmc=require("core.TMContext")local _md=_tmc.getMain("mainData")local _mu=_md and _md.userdata or nil self.pid=(_mu and _mu.pid)or g.pid or""self.server_id=(_mu and _mu.server_id)or g.serverId or""
 self:initConfig()if data~=nil then for k,v in pairs(data)do self[k]=v end self:setLevel(self.level)self:setDestiny(self.destiny)
 end self.copper=tonumber(self.copper)g.mainData_TM.openSwitchData:addBindable()self:regScUpdateUser()self:initExecutionTime()
 self:initEnergyTime()self.dress_info=toarray(self.dress_info)g.mainData_TM.fashionData:init()self:setDressId(self.dress_id)
@@ -51,8 +51,8 @@ g.network:ins():removePushCallback("re.tmDress.addDress")end g.network:ins():reg
 end function regScUpdateUser(self)local fun=function(ret)self:onUpdateUser(ret)end if g.network:ins().mContext[g.netConst_TM.SC_USER_UPDATEUSER]then
 g.network:ins():removePushCallback(g.netConst_TM.SC_USER_UPDATEUSER)end g.network:ins():regPushCallback(g.netConst_TM.SC_USER_UPDATEUSER,fun,true)
 end function onUpdateUser(self,ret)if ret~=nil then local newRecharge=ret["gold_recharge_accum_all"]local oldRecharge
-if newRecharge then oldRecharge=self["gold_recharge_accum_all"]sendNotification(g.noteConst_TM.USER_DATA_RECHARGE,{old=oldRecharge,add=newRecharge-oldRecharge})
+if newRecharge then oldRecharge=tonumber(self["gold_recharge_accum_all"])or 0 sendNotification(g.noteConst_TM.USER_DATA_RECHARGE,{old=oldRecharge,add=(tonumber(newRecharge)or 0)-oldRecharge})
 end for k,v in pairs(ret)do if k=="fc"then elseif k=="fight_force_max"then local curMax=tonumber(self.fight_force_max)or 0
 local newMax=tonumber(v)or 0 if newMax>curMax then self.fight_force_max=newMax end else self[k]=v end end
-if ret["energy_time"]then self:initExecutionTime()end end sendNotification(g.noteConst_TM.USER_DATA_CHANGE)
+if ret["energy_time"]then self:initEnergyTime()end if ret["execution_time"]then self:initExecutionTime()end end sendNotification(g.noteConst_TM.USER_DATA_CHANGE)
 end
