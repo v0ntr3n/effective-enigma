@@ -1,0 +1,115 @@
+name: Cobalt Relay - Rust CI
+on:
+  push:
+    branches: [main]
+    tags: ['gserver-v*']
+    paths: ['cobalt-relay/**', '.github/workflows/cobalt-relay.yml']
+  pull_request:
+    branches: [main]
+    paths: ['cobalt-relay/**', '.github/workflows/cobalt-relay.yml']
+  workflow_dispatch:
+    inputs:
+      production:
+        description: Build fully optimized production binary
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_PROFILE_TEST_DEBUG: '0'
+  CARGO_TERM_COLOR: always
+jobs:
+  check-and-test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            suffix: ''
+          - os: windows-latest
+            suffix: '.exe'
+    defaults:
+      run:
+        working-directory: cobalt-relay
+    steps:
+      - name: Preserve LF checkout
+        working-directory: .
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Restore Rust dependency and workspace cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: cobalt-relay -> target
+          cache-workspace-crates: 'true'
+          cache-on-failure: 'true'
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          key: cobalt-ci-v1
+      - name: Clippy (all targets)
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Unit, fuzz and full-stack E2E tests
+        run: cargo test --locked --workspace
+      - name: Windows TCP stress (100 iterations, compile once)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $messages = cargo test --locked -p gserver-qa-harness --test adversarial_qa --no-run --message-format=json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = $messages | ForEach-Object { $_ | ConvertFrom-Json } |
+            Where-Object { $_.reason -eq 'compiler-artifact' -and $_.target.name -eq 'adversarial_qa' -and $_.executable } |
+            Select-Object -Last 1 -ExpandProperty executable
+          if (-not $exe) { throw 'Test executable not found' }
+          Push-Location crates/gserver-qa-harness
+          try {
+            for ($i = 1; $i -le 100; $i++) {
+              $result = & $exe test_tcp_scenario_ --quiet 2>&1
+              if ($LASTEXITCODE -ne 0) {
+                $result | Write-Host
+                throw "TCP stress failed at iteration $i/100"
+              }
+            }
+          } finally {
+            Pop-Location
+          }
+          Write-Host 'PASS: 100/100 TCP stress iterations'
+      - name: Build fully optimized production server
+        if: startsWith(github.ref, 'refs/tags/gserver-v') || inputs.production == true
+        run: cargo build --locked --release --bin gserver
+      - name: Upload production server
+        if: startsWith(github.ref, 'refs/tags/gserver-v') || inputs.production == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: gserver-production-${{ matrix.os }}
+          path: |
+            cobalt-relay/target/release/gserver${{ matrix.suffix }}
+            cobalt-relay/server.toml
+            cobalt-relay/tools/export_db_to_json.py
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 14
+      - name: Build CI server (reuse test dependencies)
+        if: "!startsWith(github.ref, 'refs/tags/gserver-v') && inputs.production != true"
+        run: cargo build --locked --bin gserver
+      - name: Upload CI server
+        if: "!startsWith(github.ref, 'refs/tags/gserver-v') && inputs.production != true"
+        uses: actions/upload-artifact@v4
+        with:
+          name: gserver-ci-${{ matrix.os }}
+          path: |
+            cobalt-relay/target/debug/gserver${{ matrix.suffix }}
+            cobalt-relay/server.toml
+            cobalt-relay/tools/export_db_to_json.py
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
