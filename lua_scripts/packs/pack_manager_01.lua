@@ -3611,7 +3611,7 @@ CCArmatureDataManager:sharedArmatureDataManager():removeArmatureFileInfo(d)
 CCTextureCache:sharedTextureCache():removeTextureForKey(e)
 end
 function getEffectPath(a)return"MagicEffect/"..a end
-function getRolePath(a)return"hero/"..a end
+function getRolePath(a)return"hero/"..tostring(a or"")end
 function loadRoleAudio(a,b)
 if(not AudioEngine.isEffectOpen())then
 return
