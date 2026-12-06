@@ -96,7 +96,7 @@ def main() -> int:
     args = parser.parse_args()
 
     relay_root = Path(__file__).resolve().parent.parent
-    cxx = shutil.which("g++") or shutil.which("clang++")
+    cxx = shutil.which(os.environ.get("COBALT_WIRE_CXX", "g++")) or shutil.which("clang++")
     if not cxx:
         if args.skip_if_missing:
             print("[SKIP] No C++ compiler (g++ / clang++) found on PATH; skipping kestrel wire test.", flush=True)
@@ -170,14 +170,14 @@ def main() -> int:
 
         compile_cmd.extend(sources)
         compile_cmd.extend(lua_libs)
-        compile_cmd.extend([
-            "-lz",
-            "-lcrypto",
-            "-lpthread",
-            "-ldl",
-            "-o",
-            str(out_bin),
-        ])
+        # Native Windows does not provide libdl; Winsock and Win32 crypto
+        # imports are supplied by the same MinGW toolchain as OpenSSL/zlib.
+        compile_cmd.extend(["-lz", "-lcrypto"])
+        if os.name == "nt":
+            compile_cmd.extend(["-lws2_32", "-lbcrypt", "-lcrypt32", "-ladvapi32", "-luser32", "-lshell32", "-lpthread"])
+        else:
+            compile_cmd.extend(["-lpthread", "-ldl"])
+        compile_cmd.extend(["-o", str(out_bin)])
         print(f"[cobalt-wire] Compiling kestrel-canvas C++20 wire client from {kestrel_dir} ...", flush=True)
         subprocess.run(compile_cmd, check=True)
 

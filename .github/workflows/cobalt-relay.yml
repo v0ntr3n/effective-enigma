@@ -58,6 +58,37 @@ jobs:
           key: cobalt-ci-v1
       - name: Clippy (all targets)
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Install matching Windows C++ wire-test toolchain
+        if: runner.os == 'Windows'
+        id: msys2
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-zlib
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-luajit
+
+      - name: Select coherent Windows wire-test compiler and DLLs
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          $bin = Join-Path $env:MSYS2_ROOT 'ucrt64/bin'
+          $cxx = Join-Path $bin 'g++.exe'
+          $pkg = Join-Path $bin 'pkg-config.exe'
+          if (-not (Test-Path $cxx) -or -not (Test-Path $pkg)) { throw 'Missing UCRT64 compiler or pkg-config' }
+          & $cxx --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $pkg --exists openssl zlib luajit
+          if ($LASTEXITCODE -ne 0) { throw 'Missing matching UCRT64 wire-test dependencies' }
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          "COBALT_WIRE_CXX=$cxx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Unit, fuzz and full-stack E2E tests
         run: cargo test --locked --workspace
       - name: Windows TCP stress (100 iterations, compile once)

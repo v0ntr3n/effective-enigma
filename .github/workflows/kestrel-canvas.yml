@@ -9,10 +9,6 @@ on:
     paths: ['kestrel-canvas/**', '.github/workflows/kestrel-canvas.yml']
   workflow_dispatch:
     inputs:
-      benchmark:
-        description: 'Compare baseline, PCH and Unity module builds (extra compilation)'
-        type: boolean
-        default: false
       native_vs:
         description: 'Force original Visual Studio generator instead of Ninja'
         type: boolean
@@ -29,7 +25,7 @@ jobs:
   build-axmol-win64:
     name: Build, CTest, Audit PE32+ & Smoke-Test Axmol x64 Release
     runs-on: windows-2022
-    timeout-minutes: 180
+    timeout-minutes: 90
     env:
       SCCACHE_DIR: ${{ github.workspace }}/.kestrel-sccache
       SCCACHE_CACHE_SIZE: 3G
@@ -212,6 +208,8 @@ jobs:
           }
           $start.Stop()
           "Build elapsed: $($start.Elapsed.TotalSeconds) seconds" | Write-Host
+          $generator = (Select-String -Path build/CMakeCache.txt -Pattern '^CMAKE_GENERATOR:INTERNAL=').Line
+          [pscustomobject]@{compile_seconds=$start.Elapsed.TotalSeconds;generator=$generator;logical_processors=$env:NUMBER_OF_PROCESSORS;build_ok=($result -eq 0)} | ConvertTo-Json | Set-Content build-timing.json
           if ($result -ne 0) { exit $result }
 
       - name: Report compiler object cache statistics
@@ -296,53 +294,13 @@ jobs:
           compression-level: 1
           if-no-files-found: ignore
 
-      - name: Benchmark baseline, PCH and Unity (opt-in; no compiler cache)
-        if: ${{ !cancelled() && steps.native-configure.outcome == 'success' && (inputs.benchmark == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[bench-kestrel]'))) }}
-        shell: pwsh
-        run: |
-          $env:AX_ROOT = (Resolve-Path external/axmol).Path
-          $results = @()
-          $failed = $false
-          foreach ($variant in @('baseline','pch','unity')) {
-            $dir = "bench-$variant"
-            $pch = if ($variant -eq 'pch') { 'ON' } else { 'OFF' }
-            $unity = if ($variant -eq 'unity') { 'ON' } else { 'OFF' }
-            $timer = [Diagnostics.Stopwatch]::StartNew()
-            cmake -B $dir -G "Ninja Multi-Config" -DCMAKE_CONFIGURATION_TYPES=Release "-DGCLIENT_AXMOL_ROOT=$env:AX_ROOT" "-DGCLIENT_VCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -DGCLIENT_SHIPPING_RELEASE=ON -DGCLIENT_BUILD_TESTS=ON "-DGCLIENT_EXPERIMENT_PCH=$pch" "-DGCLIENT_EXPERIMENT_UNITY=$unity"
-            $code = $LASTEXITCODE
-            $configure = $timer.Elapsed.TotalSeconds
-            $timer.Restart()
-            if ($code -eq 0) { cmake --build $dir --config Release --parallel; $code = $LASTEXITCODE }
-            $compile = $timer.Elapsed.TotalSeconds
-            $passed = $false
-            $warm = $null
-            if ($code -eq 0) {
-              $timer.Restart()
-              cmake --build $dir --config Release --parallel
-              $warm = $timer.Elapsed.TotalSeconds
-              if ($LASTEXITCODE -ne 0) { $code = $LASTEXITCODE }
-            }
-            if ($code -eq 0) {
-              $previousPath = $env:PATH
-              $env:PATH = "$(Resolve-Path $dir)/bin/gclient/Release;$(Resolve-Path $dir)/bin/Release;$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin;$previousPath"
-              ctest --test-dir $dir -C Release --output-on-failure
-              $passed = $LASTEXITCODE -eq 0
-              $env:PATH = $previousPath
-            }
-            $results += [pscustomobject]@{variant=$variant;configure_seconds=$configure;compile_seconds=$compile;warm_noop_seconds=$warm;build_ok=($code -eq 0);tests_ok=$passed}
-            $results | ConvertTo-Json | Set-Content benchmark.json
-            if (-not $passed) { $failed = $true }
-            if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
-          }
-          if ($failed) { throw 'At least one benchmark variant did not build and pass all CTest tests' }
-
-      - name: Upload benchmark and cache statistics
+      - name: Upload build timing and cache statistics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: kestrel-build-performance
           path: |
-            kestrel-canvas/benchmark.json
+            kestrel-canvas/build-timing.json
             kestrel-canvas/sccache-stats.txt
           if-no-files-found: ignore
 

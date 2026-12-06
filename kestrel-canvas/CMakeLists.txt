@@ -406,7 +406,10 @@ function(gclient_add_module MODULE_NAME SUBDIR)
             "$<$<COMPILE_LANGUAGE:CXX>:<algorithm$<ANGLE-R>>"
         )
     endif()
-    if(GCLIENT_EXPERIMENT_UNITY)
+    # Generated/manual Lua bindings deliberately define translation-unit-local
+    # ToluaObjTag specializations. Combining them violates the ODR in a unity TU.
+    # Keep that entire module separate; other modules remain eligible for unity.
+    if(GCLIENT_EXPERIMENT_UNITY AND NOT MODULE_NAME STREQUAL "gclient_bindings")
         set_target_properties(${MODULE_NAME} PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
     endif()
     target_include_directories(${MODULE_NAME} PUBLIC ${GCLIENT_INCLUDE_DIRS} "${mod_dir}")
