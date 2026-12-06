@@ -1496,6 +1496,15 @@ impl PlayerProfile {
             "tm_cross_guild_id".into(),
             JsonValue::from(self.cross_guild_id),
         );
+        let tm_treasure_coin = self
+            .va_config
+            .get("_ext_tm_treasure_shop_coin")
+            .and_then(JsonValue::as_u64)
+            .unwrap_or(0);
+        m.insert(
+            "tm_treasure_shop_coin".into(),
+            JsonValue::from(tm_treasure_coin),
+        );
         JsonValue::Object(m)
     }
 
@@ -1630,6 +1639,15 @@ impl PlayerProfile {
         m.insert(
             "tm_cross_guild_id".into(),
             JsonValue::from(self.cross_guild_id),
+        );
+        let tm_treasure_coin = self
+            .va_config
+            .get("_ext_tm_treasure_shop_coin")
+            .and_then(JsonValue::as_u64)
+            .unwrap_or(0);
+        m.insert(
+            "tm_treasure_shop_coin".into(),
+            JsonValue::from(tm_treasure_coin),
         );
         m.insert("town_id".into(), JsonValue::from(self.town_id));
         m.insert("create_time".into(), JsonValue::from(self.create_time));
@@ -1849,6 +1867,15 @@ impl PlayerProfile {
         m.insert(
             "tm_cross_guild_id".into(),
             JsonValue::from(self.cross_guild_id),
+        );
+        let tm_treasure_coin = self
+            .va_config
+            .get("_ext_tm_treasure_shop_coin")
+            .and_then(JsonValue::as_u64)
+            .unwrap_or(0);
+        m.insert(
+            "tm_treasure_shop_coin".into(),
+            JsonValue::from(tm_treasure_coin),
         );
         m.insert("town_id".into(), JsonValue::from(self.town_id));
         m.insert(
