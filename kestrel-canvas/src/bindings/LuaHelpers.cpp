@@ -110,6 +110,9 @@ const char* inferRuntimeToluaType(ax::Object* obj) {
         TypeTagEntry<ax::Label, "ax.Label">,
         TypeTagEntry<ax::Sprite, "ax.Sprite">,
         TypeTagEntry<ax::DrawNode, "ax.DrawNode">,
+        TypeTagEntry<ax::MenuItem, "ax.MenuItem">,
+        TypeTagEntry<ax::Menu, "ax.Menu">,
+        TypeTagEntry<ax::Scene, "ax.Scene">,
         TypeTagEntry<ax::Layer, "ax.Layer">,
         TypeTagEntry<ax::Node, "ax.Node">>;
     return Table::match(obj);
@@ -1953,6 +1956,33 @@ int hook_Widget_getChildrenCount(lua_State* L) {
     return 1;
 }
 
+int hook_Node_getChildren(lua_State* L) {
+    if (lb::getAxObject<ax::ui::Widget>(L, 1)) {
+        return hook_Widget_getChildren(L);
+    }
+    auto* self = lb::getAxObject<ax::Node>(L, 1);
+    std::vector<ax::Node*> flatKids;
+    if (self) {
+        self->sortAllChildren();
+        flatKids.reserve(self->getChildren().size());
+        for (ax::Node* ch : self->getChildren()) {
+            if (!ch) continue;
+            if (auto* cont = dynamic_cast<WidgetChildOriginContainer*>(ch)) {
+                cont->sortAllChildren();
+                for (ax::Node* inner : cont->getChildren()) {
+                    if (inner && inner->getParent() == cont) {
+                        flatKids.push_back(inner);
+                    }
+                }
+            } else if (!isInternalOriginContainer(ch)) {
+                flatKids.push_back(ch);
+            }
+        }
+    }
+    pushNodeListAsCompatArray(L, flatKids);
+    return 1;
+}
+
 int hook_Node_getParent(lua_State* L) {
     auto* self = lb::getAxObject<ax::Node>(L, 1);
     pushAxObj(L, unwrapLogicalParent(self));
@@ -3550,6 +3580,7 @@ void RegisterAssetLoaderHooks(lua_State* L) {
     };
     static constexpr luaL_Reg kDirectorHooks[] = {{"getCurrentTime", hook_Director_getCurrentTime}};
     static constexpr luaL_Reg kNodeHooks[]     = {
+        {"getChildren", hook_Node_getChildren},
         {"getParent", hook_Node_getParent},
         {"setLocalZOrder", hook_Node_setLocalZOrder},
         {"setZOrder", hook_Node_setLocalZOrder},

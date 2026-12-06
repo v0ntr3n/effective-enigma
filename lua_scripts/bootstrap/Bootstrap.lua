@@ -831,6 +831,9 @@ protectedGlobals={
 ["__KESTREL_BOOT_STATE__"]=true,["Bootstrap"]=true,["BootstrapConfig"]=true,
 ["__KESTREL_BOOTSTRAP__"]=true,["__KESTREL_BOOTSTRAP_CONFIG__"]=true,["__KESTREL_PACKS_CACHE__"]=true,
 ["g_protect"]=true,["ori_require"]=true,["cjson"]=true,["amf3"]=true,
+["__KESTREL_UI_TOUCH_CBS__"]=true,["__KESTREL_UI_CHECK_CBS__"]=true,["__KESTREL_UI_EDIT_CBS__"]=true,["__KESTREL_UI_LIST_CBS__"]=true,
+["__KESTREL_UI_AUTOTEST_DISPATCH__"]=true,["__KESTREL_UI_AUTOTEST_POLL_ASYNC__"]=true,
+["__GCLIENT_CAPTURE_SCREENSHOT__"]=true,["__GCLIENT_OBJ_PTR__"]=true,["__GCLIENT_NODE_INFO__"]=true,["__GCLIENT_SET_CHECKBOX__"]=true,["__GCLIENT_SET_TEXT__"]=true,["__KESTREL_UI_PTR_TOUCH_CBS__"]=true,["__KESTREL_UI_PTR_CHECK_CBS__"]=true,["__KESTREL_JSON_UI_BY_PTR__"]=true,["__GCLIENT_SET_TIME_SCALE__"]=true,["__GCLIENT_REQUEST_QUIT__"]=true,["uiAutoTest"]=true,
 },
 }
 rawset(_G,"__KESTREL_BOOT_STATE__",_S)

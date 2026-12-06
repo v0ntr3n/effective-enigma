@@ -331,6 +331,11 @@ gclient::AppConfig parseArgs(const std::vector<std::string>& args) {
     if (const std::string v = firstNonEmptyEnv({"KESTREL_GAME_PORT", "COBALT_GAME_PORT", "GCLIENT_GAME_PORT"}); !v.empty()) {
         parsePositiveInt(v, 1, 65535, cfg.gamePort);
     }
+    if (const std::string v = firstNonEmptyEnv({"KESTREL_DEVTOOLS_PORT", "GCLIENT_DEVTOOLS_PORT"}); !v.empty()) {
+        if (v == "0" || v == "auto") cfg.devtoolsPort = 0;
+        else parsePositiveInt(v, 1, 65535, cfg.devtoolsPort);
+    }
+    cfg.devtoolsPortFile = firstNonEmptyEnv({"KESTREL_DEVTOOLS_PORT_FILE", "GCLIENT_DEVTOOLS_PORT_FILE"});
     if (const std::string v = firstNonEmptyEnv({"KESTREL_WIDTH", "GCLIENT_WIDTH"}); !v.empty()) {
         parsePositiveInt(v, 320, 7680, cfg.windowWidth);
     }
@@ -388,6 +393,11 @@ gclient::AppConfig parseArgs(const std::vector<std::string>& args) {
         else if (takeValue(i, arg, "--entry-script", val))    cfg.entryScript = val;
         else if (takeValue(i, arg, "--width", val))           parsePositiveInt(val, 320, 7680, cfg.windowWidth);
         else if (takeValue(i, arg, "--height", val))          parsePositiveInt(val, 240, 4320, cfg.windowHeight);
+        else if (takeValue(i, arg, "--devtools-port", val)) {
+            if (val == "0" || val == "auto") cfg.devtoolsPort = 0;
+            else parsePositiveInt(val, 1, 65535, cfg.devtoolsPort);
+        }
+        else if (takeValue(i, arg, "--devtools-port-file", val)) cfg.devtoolsPortFile = val;
         else if (takeBoolFlag(arg, "--mute", cfg.muteAudio)) {}
         else if (takeBoolFlag(arg, "--validate-assets", cfg.validateAssetsOnly)) {}
         else if (takeBoolFlag(arg, "--skip-hotupdate", cfg.skipHotupdate)) {}
@@ -407,6 +417,8 @@ gclient::AppConfig parseArgs(const std::vector<std::string>& args) {
         if (!strVal->empty()) writeEnvUtf8Single(envKey, *strVal);
     }
     if (cfg.gamePort > 0) writeEnvUtf8Single("KESTREL_GAME_PORT", std::to_string(cfg.gamePort));
+    if (cfg.devtoolsPort >= 0) writeEnvUtf8Single("KESTREL_DEVTOOLS_PORT", std::to_string(cfg.devtoolsPort));
+    if (!cfg.devtoolsPortFile.empty()) writeEnvUtf8Single("KESTREL_DEVTOOLS_PORT_FILE", cfg.devtoolsPortFile);
     if (cfg.skipHotupdate) writeEnvUtf8Single("KESTREL_SKIP_HOTUPDATE", "1");
     if (cfg.headlessServer) {
         writeEnvUtf8Single("KESTREL_HEADLESS_SERVER", "1");

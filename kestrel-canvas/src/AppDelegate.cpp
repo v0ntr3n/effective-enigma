@@ -37,6 +37,7 @@ extern char** environ;
 #include "compat/Axmol226Compat.h"
 #include "compat/Lua226CompatShim.h"
 #include "diagnostics/CrashAndTelemetry.h"
+#include "diagnostics/UiDevToolsServer.h"
 #include "net/CNetwork.h"
 #include "platform/BTPlatform.h"
 #include "ui/Win32DesktopBridge.h"
@@ -465,6 +466,12 @@ public:
         if (auto* webView = gclient::ui::ZYWebViewWin32::getInstance()) webView->pollMainThread();
         if (gclient::net::CNetwork* network = gclient::net::CNetwork::sharedNetwork()) network->update(dt);
         diagnostics::CrashAndTelemetry::recordFrame(dt);
+        if (diagnostics::UiDevToolsServer::instance().isRunning()) {
+            if (auto* eng = ax::LuaEngine::getInstance();
+                eng && eng->getLuaStack() && eng->getLuaStack()->getLuaState()) {
+                diagnostics::UiDevToolsServer::instance().pollMainThread(eng->getLuaStack()->getLuaState());
+            }
+        }
 
         static int s_frame = 0;
         if (++s_frame == 60) {
@@ -713,6 +720,15 @@ void AppDelegate::resolveBootstrapEnvironment() {
         m_config.headlessServer = readEnvBool(
             {"KESTREL_HEADLESS_SERVER", "COBALT_HEADLESS_SERVER", "GCLIENT_HEADLESS_SERVER"}, false);
     }
+    if (m_config.devtoolsPort < 0) {
+        if (const std::string dtp = firstNonEmptyEnv({"KESTREL_DEVTOOLS_PORT", "GCLIENT_DEVTOOLS_PORT"}); !dtp.empty()) {
+            if (dtp == "0" || dtp == "auto") m_config.devtoolsPort = 0;
+            else parsePortValue(dtp, m_config.devtoolsPort);
+        }
+    }
+    if (m_config.devtoolsPortFile.empty()) {
+        m_config.devtoolsPortFile = firstNonEmptyEnv({"KESTREL_DEVTOOLS_PORT_FILE", "GCLIENT_DEVTOOLS_PORT_FILE"});
+    }
     collectEnvSnapshotMap(m_config.bootstrapEnv);
 }
 
@@ -932,6 +948,7 @@ void AppDelegate::stopNativeSubsystemsBeforeDirectorReset() {
 #endif
     if (auto* webView = gclient::ui::ZYWebViewWin32::getInstance()) webView->shutdown();
 
+    diagnostics::UiDevToolsServer::instance().stop();
     unscheduleNativeLoops();
     if (auto* net = gclient::net::CNetwork::peekSharedNetwork()) net->resetForRestart(false);
     ResetLuaHelpersForSoftRestart(true);
@@ -1522,6 +1539,7 @@ void AppDelegate::registerLuaBindings(lua_State* L) {
     // (BTUtil, GameTemplate, RichText, SpineLuaAnimation, AssetLoaderHooks, gclientLuaLoader)
     // are registered so nothing clobbers tolua.cast and all native classes are live.
     gclient::compat::InstallLua226CompatShim(L);
+    diagnostics::UiDevToolsServer::installLuaHelpers(L);
 }
 
 int AppDelegate::executeBootstrapScript(ax::LuaEngine* engine, const std::string& scriptPath) {
@@ -1892,6 +1910,10 @@ bool AppDelegate::applicationDidFinishLaunching() {
     };
 
     if (!isClosingOrQuitting()) {
+        if (m_config.devtoolsPort >= 0) {
+            (void)executeBootstrapScript(engine, "scripts/core/ui_autotest.lua");
+            diagnostics::UiDevToolsServer::instance().start("127.0.0.1", m_config.devtoolsPort, m_config.devtoolsPortFile);
+        }
         if (const std::string autoScript = firstNonEmptyEnv({"KESTREL_AUTOTEST_SCRIPT", "GCLIENT_AUTOTEST_SCRIPT"});
             !autoScript.empty()) {
             diagnostics::CrashAndTelemetry::log(

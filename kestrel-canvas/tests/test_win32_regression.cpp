@@ -20,6 +20,7 @@
 #endif
 #include "bindings/NetworkResilienceHook.h"
 #include "diagnostics/CrashAndTelemetry.h"
+#include "diagnostics/UiDevToolsServer.h"
 #include "net/Amf3Module.h"
 #include "net/CConnection.h"
 #include "net/CNetwork.h"
@@ -4763,6 +4764,127 @@ bool testKestrelVfsAndSpineParentTopologicalGuard() {
     return true;
 }
 
+
+bool testUiDevToolsServerLoopbackHttpNdjsonAndAsyncSettle() {
+    lua_State* L = luaL_newstate();
+    REQUIRE_TRUE(L != nullptr);
+    luaL_openlibs(L);
+    gclient::diagnostics::UiDevToolsServer::installLuaHelpers(L);
+
+    const char* mockLua = R"LUA(
+        local pending = {}
+        local tick = 0
+        _G.__KESTREL_UI_AUTOTEST_DISPATCH__ = function(reqJson, connId)
+            if string.find(reqJson, '"get_state"', 1, true) then
+                return '{"id":0,"ok":true,"result":{"boot_stage":"Ready","uid":50001}}'
+            end
+            if string.find(reqJson, '"click_and_settle"', 1, true) then
+                pending[#pending + 1] = { conn_id = connId, due = tick + 2 }
+                return nil
+            end
+            if string.find(reqJson, '"quit"', 1, true) then
+                __GCLIENT_REQUEST_QUIT__(7)
+                return '{"id":9,"ok":true,"result":{"quitting":true}}'
+            end
+            return '{"id":1,"ok":true,"result":{"echo":true}}'
+        end
+        _G.__KESTREL_UI_AUTOTEST_POLL_ASYNC__ = function()
+            tick = tick + 1
+            local done, keep = {}, {}
+            for i = 1, #pending do
+                if tick >= pending[i].due then
+                    done[#done + 1] = {
+                        conn_id = pending[i].conn_id,
+                        json = '{"id":2,"ok":true,"result":{"settled":true,"tick":' .. tostring(tick) .. '}}'
+                    }
+                else
+                    keep[#keep + 1] = pending[i]
+                end
+            end
+            pending = keep
+            if #done == 0 then return nil end
+            return done
+        end
+    )LUA";
+    REQUIRE_EQ(luaL_dostring(L, mockLua), 0);
+
+    auto& srv = gclient::diagnostics::UiDevToolsServer::instance();
+    const std::filesystem::path portFile = std::filesystem::temp_directory_path() / "test_ui_devtools_port_25.txt";
+    REQUIRE_TRUE(srv.start("127.0.0.1", 0, portFile.string()));
+    REQUIRE_TRUE(srv.isRunning());
+    REQUIRE_TRUE(srv.boundPort() > 0);
+    REQUIRE_TRUE(std::filesystem::exists(portFile));
+
+    auto connectLoopback = [&](int port) {
+#ifdef _WIN32
+        SOCKET s = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        sockaddr_in a{};
+        a.sin_family = AF_INET;
+        a.sin_port = htons(static_cast<uint16_t>(port));
+        inet_pton(AF_INET, "127.0.0.1", &a.sin_addr);
+        ::connect(s, reinterpret_cast<const sockaddr*>(&a), sizeof(a));
+        return s;
+#else
+        int s = ::socket(AF_INET, SOCK_STREAM, 0);
+        sockaddr_in a{};
+        a.sin_family = AF_INET;
+        a.sin_port = htons(static_cast<uint16_t>(port));
+        inet_pton(AF_INET, "127.0.0.1", &a.sin_addr);
+        ::connect(s, reinterpret_cast<const sockaddr*>(&a), sizeof(a));
+        return s;
+#endif
+    };
+
+    auto closeSock = [](auto s) {
+#ifdef _WIN32
+        closesocket(s);
+#else
+        close(s);
+#endif
+    };
+
+    // 1. Test HTTP GET /state
+    auto httpSock = connectLoopback(srv.boundPort());
+    const char* httpGet = "GET /state HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n";
+    ::send(httpSock, httpGet, static_cast<int>(std::strlen(httpGet)), 0);
+    for (int i = 0; i < 4; ++i) srv.pollMainThread(L);
+    char rbuf[2048]{};
+    const auto hn = ::recv(httpSock, rbuf, sizeof(rbuf) - 1, 0);
+    closeSock(httpSock);
+    REQUIRE_TRUE(hn > 0);
+    const std::string httpResp(rbuf, static_cast<std::size_t>(hn));
+    REQUIRE_TRUE(httpResp.find("HTTP/1.1 200 OK") != std::string::npos);
+    REQUIRE_TRUE(httpResp.find("\"uid\":50001") != std::string::npos);
+
+    // 2. Test persistent NDJSON-RPC sync + frame-stepped async settle + deferred quit
+    auto rpcSock = connectLoopback(srv.boundPort());
+    const char* asyncReq = "{\"id\":2,\"method\":\"click_and_settle\",\"params\":{}}\n";
+    ::send(rpcSock, asyncReq, static_cast<int>(std::strlen(asyncReq)), 0);
+    srv.pollMainThread(L); // Accepts + enqueues async job (tick=1 -> due=3)
+    srv.pollMainThread(L); // tick=2 (not due yet)
+    srv.pollMainThread(L); // tick=3 -> resolves async job & flushes line!
+
+    std::memset(rbuf, 0, sizeof(rbuf));
+    const auto rn = ::recv(rpcSock, rbuf, sizeof(rbuf) - 1, 0);
+    REQUIRE_TRUE(rn > 0);
+    const std::string rpcResp(rbuf, static_cast<std::size_t>(rn));
+    REQUIRE_TRUE(rpcResp.find("\"settled\":true") != std::string::npos);
+
+    const char* quitReq = "{\"id\":9,\"method\":\"quit\",\"params\":{\"code\":7}}\n";
+    ::send(rpcSock, quitReq, static_cast<int>(std::strlen(quitReq)), 0);
+    srv.pollMainThread(L); // Flushes quit reply AND stops server cleanly at end of tick
+    int exitCode = 0;
+    REQUIRE_TRUE(srv.hasQuitRequested(&exitCode));
+    REQUIRE_EQ(exitCode, 7);
+    REQUIRE_TRUE(!srv.isRunning());
+
+    closeSock(rpcSock);
+    lua_close(L);
+    std::error_code ec;
+    std::filesystem::remove(portFile, ec);
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -4791,5 +4913,6 @@ int main() {
     suite.run("22_Issue23_PbGuiLoader_NonLayoutParentAnchorOffset_NoticeAndLoginMain", testIssue23NonLayoutParentAnchorOffset);
     suite.run("23_Issue24_LuaWidgetAddChild_AnchorOrigin_And_Issue8_AxmolArmatureCompat", testIssue24LuaWidgetAddChildAnchorOriginAndIssue8AxmolArmature);
     suite.run("24_KestrelScriptVFS_MmapLookup_And_ZD01_SpineBoneParentTopologicalGuard", testKestrelVfsAndSpineParentTopologicalGuard);
+    suite.run("25_UiDevToolsServer_LoopbackHttpAndNdjsonRpc_And_AsyncSettle", testUiDevToolsServerLoopbackHttpNdjsonAndAsyncSettle);
     return suite.finishWithBanner();
 }

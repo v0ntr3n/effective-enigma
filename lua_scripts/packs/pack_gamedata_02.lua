@@ -6454,7 +6454,9 @@ a:push2FixedTimeRefreshData()
 return
 end
 if g.SDKUtil.getAppleReviewState()then return end
-a._record=a._record or g.festivalManager:getDb(g.festivalConst.ACTIVITY_JIGSAW):getRowById(1)
+local _jdb=g.festivalManager and g.festivalManager:getDb(g.festivalConst.ACTIVITY_JIGSAW)
+a._record=a._record or(_jdb and _jdb:getRowById(1))
+if not a._record then a._record={interval=60,consume=1}end
 a._loveNum=b.love or 0
 a._letterDescId=b.lettreId
 if not a._releaseJigsawMap then
@@ -6484,7 +6486,7 @@ if not a._isAddPush then
 a:_regSendLovePush()
 a._isAddPush=true
 end
-a._restoreFinishTime=b.love_time+a._record.interval*60
+a._restoreFinishTime=(tonumber(b.love_time)or 0)+(tonumber(a._record.interval)or 60)*60
 a:_addRestoreTrrigeTimer()
 end
 function fixedTimeRefreshData(a)a.isok=false end
@@ -6668,14 +6670,18 @@ function parseData(a,b)
 a._data={}
 if type(b)~="table"then return end
 for c,d in pairs(b)do
+if type(d)=="table"and d.type~=nil then
 local e={}
-local f=tonumber(d.num)
-for h,i in pairs(d.reward_record)do
+local f=tonumber(d.num)or 0
+for h,i in pairs(type(d.reward_record)=="table"and d.reward_record or{})do
+if type(i)=="table"and i.id~=nil then
 local j={}
-j.isRewardGot=tonumber(i.is_reward)
+j.isRewardGot=tonumber(i.is_reward)or 0
 e[tonumber(i.id)]=j
 end
+end
 a._data[tonumber(d.type)]={info=e,num=f}
+end
 end
 local k=function(b)a:onAddNum(b)end
 g.network:ins():regPushCallback(g.netConst.SC_ACTIVITY_MORETHAN_ADDNUM,k)

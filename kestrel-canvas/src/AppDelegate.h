@@ -41,6 +41,9 @@ struct AppConfig {
     bool skipHotupdate      = false;
     bool headlessServer     = false;
 
+    int         devtoolsPort = -1; // -1 = disabled, 0 = auto ephemeral port, 1..65535 = explicit port
+    std::string devtoolsPortFile;
+
     std::map<std::string, std::string> bootstrapEnv;
 };
 

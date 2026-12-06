@@ -362,6 +362,8 @@ endfunction()
 add_library(gclient_diagnostics STATIC
     src/diagnostics/CrashAndTelemetry.h
     src/diagnostics/CrashAndTelemetry.cpp
+    src/diagnostics/UiDevToolsServer.h
+    src/diagnostics/UiDevToolsServer.cpp
     ${GCLIENT_COMMON_HEADERS}
 )
 target_include_directories(gclient_diagnostics PUBLIC ${GCLIENT_INCLUDE_DIRS})
@@ -370,7 +372,7 @@ target_link_libraries(gclient_diagnostics
         gclient_build_options
         gclient_axmol_interface
     PRIVATE
-        $<$<PLATFORM_ID:Windows>:dbghelp psapi>
+        $<$<PLATFORM_ID:Windows>:dbghelp psapi ws2_32>
 )
 
 add_library(gclient_compat STATIC
@@ -570,6 +572,7 @@ if(GCLIENT_BUILD_TESTS)
             src/ui/ZYWebViewWin32.cpp
             src/update/AtomicHotUpdater.cpp
             src/diagnostics/CrashAndTelemetry.cpp
+            src/diagnostics/UiDevToolsServer.cpp
         DEFINITIONS
             GCLIENT_STANDALONE_BUILD=1
             GCLIENT_STANDALONE_LUA_CALLBACKS=1

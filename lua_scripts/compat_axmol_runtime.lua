@@ -182,8 +182,9 @@ if type(selector)=="function"then return selector(target,sender,evCode)elseif ty
 return target(sender,evCode)end end if axui.CheckBox then _setClsMethod(axui.CheckBox,"setSelectedState",function(self,b)
 return self:setSelected(b and true or false)end)_setClsMethod(axui.CheckBox,"getSelectedState",function(self)
 return self:isSelected()end)_installDefaults(axui.CheckBox,{addEventListenerCheckBox=function(self,target,selector)
-if self.addEventListener then return self:addEventListener(function(sender,ev)_invokeLegacyWidgetCb(target,selector,sender,tonumber(ev)or 0)
-end)end end,})end _installDefaults(axui.Button,{setTitleFontName=function(self,f)local r=self.getTitleRenderer and self:getTitleRenderer()
+local cb=function(sender,ev)_invokeLegacyWidgetCb(target,selector,sender,tonumber(ev)or 0)end
+local cs=rawget(_G,"__KESTREL_UI_CHECK_CBS__");if type(cs)=="table"then cs[self]=cb end local pf=rawget(_G,"__GCLIENT_OBJ_PTR__")local pcs=rawget(_G,"__KESTREL_UI_PTR_CHECK_CBS__")if type(pf)=="function"and type(pcs)=="table"then local ph=pf(self)if ph then pcs[ph]={box=setmetatable({w=self},{__mode="v"}),cb=cb}end end
+if self.addEventListener then return self:addEventListener(cb)end end,})end _installDefaults(axui.Button,{setTitleFontName=function(self,f)local r=self.getTitleRenderer and self:getTitleRenderer()
 if r and r.setSystemFontName then pcall(r.setSystemFontName,r,tostring(f or""))end end,getTitleFontName=function(self)
 local r=self.getTitleRenderer and self:getTitleRenderer()return(r and r.getSystemFontName and r:getSystemFontName())or""
 end,enableTitleStroke=function(self,c3,size)local r=self.getTitleRenderer and self:getTitleRenderer()if r and r.enableOutline then
@@ -213,7 +214,7 @@ if axui and axui[_rn]and _G[_rn]==nil then _G[_rn]=axui[_rn]end end end if axui.
 _installDefaults(axui.TextAtlas,{setItemGap=function(self,gap)itemGaps[self]=tonumber(gap)or 0 end,
 getItemGap=function(self)return itemGaps[self]or 0 end,})end if axui.EditBox then if axui.EditBox.registerScriptEditBoxHandler then
 local origRegEb=axui.EditBox.registerScriptEditBoxHandler _setClsMethod(axui.EditBox,"registerScriptEditBoxHandler",function(self,a1,a2)
-local fn=(type(a1)=="function"and a1)or(type(a2)=="function"and a2)or nil if fn then return origRegEb(self,fn)end
+local fn=(type(a1)=="function"and a1)or(type(a2)=="function"and a2)or nil if fn then local es=rawget(_G,"__KESTREL_UI_EDIT_CBS__")or setmetatable({},{__mode="k"});rawset(_G,"__KESTREL_UI_EDIT_CBS__",es);es[self]=fn return origRegEb(self,fn)end
 end)end _installDefaults(axui.EditBox,{setSize=_delegateSetSize,getSize=_delegateGetSize,setTouchPriority=function()end,
 setPlaceholderFontColor=axui.EditBox.setPlaceholderFontColor or function()end,setPlaceholderFontName=axui.EditBox.setPlaceholderFontName or function()end,
 setPlaceholderFontSize=axui.EditBox.setPlaceholderFontSize or function()end,setPlaceholderFont=axui.EditBox.setPlaceholderFont or function()end,

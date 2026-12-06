@@ -919,7 +919,7 @@ g.selfAdaptationJsonUIUtil.fixJsonUI(name,ins)if name=="UI_cuplicate_JieSuan"the
 if rightRibbon then local ap=rightRibbon:getAnchorPoint()local sz=rightRibbon:getContentSize()local px=rightRibbon:getPositionX()
 rightRibbon:setAnchorPoint(ccp(0.5,ap.y))rightRibbon:setPositionX(px+(0.5-ap.x)*sz.width)rightRibbon:setScaleX(-math.abs(rightRibbon:getScaleX()))
 end end return ins end function ctor(self,option)self._beginCbMap={}self._endedCbMap={}self._movedCbMap={}
-self._canceledCbMap={}self._touchBeginSoundMap={}self._widgetGetHistoryMap={}self._fileName=option.name
+self._canceledCbMap={}self._touchBeginSoundMap={}self._widgetGetHistoryMap={}self._fileName=option.name do local pf=rawget(_G,"__GCLIENT_OBJ_PTR__")if type(pf)=="function"then local ph=pf(self)if ph then local jm=rawget(_G,"__KESTREL_JSON_UI_BY_PTR__")or{};rawset(_G,"__KESTREL_JSON_UI_BY_PTR__",jm);jm[ph]={box=setmetatable({w=self},{__mode="v"}),fileName=option.name}end end end
 self:_dealUILang()self:_adapterNodePosition()end
 function _dealUILang(self)local name=self._fileName local func=g.uiLang[name]if func then local tb=func()
 for key,var in pairs(tb)do local cn=self:getClassNameByKey(key)if cn=="Button"then local b=self:getUIByName(key)
@@ -959,7 +959,7 @@ AudioEngine.playEffectByID(beginSoundId)end if self._beginCbMap[name]then self._
 elseif eventType==TOUCH_EVENT_ENDED then if isSelected or isMoveCancleEvent==false then if self._endedCbMap and self._endedCbMap[name]then self._endedCbMap[name](sender)end
 end elseif eventType==TOUCH_EVENT_MOVED then isSelected=false if self._movedCbMap and self._movedCbMap[name]then self._movedCbMap[name](sender)end
 elseif eventType==TOUCH_EVENT_CANCELED then isSelected=false if self._canceledCbMap and self._canceledCbMap[name]then self._canceledCbMap[name](sender)end
-end end local widget=self:getWidgetByName(name);if(widget~=nil)then self._eventMap[name]=true widget:addTouchEventListener(callback)
+end end local widget=self:getWidgetByName(name);if(widget~=nil)then self._eventMap[name]=true self._boundWidgets=self._boundWidgets or{} self._boundWidgets[name]={widget=widget,cb=callback} widget:addTouchEventListener(callback)
 else Logger.showFatal("没有找到可以匹配的cocostudio组件"..name)end end
 function getWidgetByName(self,name)return UIHelper:seekWidgetByName(self,name)end
 end end,true)

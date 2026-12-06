@@ -794,13 +794,31 @@ do
     end)
   end
 
-  local function _wrapTargetCb(origFn)
+  rawset(_G, "__KESTREL_UI_TOUCH_CBS__", rawget(_G, "__KESTREL_UI_TOUCH_CBS__") or setmetatable({}, { __mode = "k" }))
+  rawset(_G, "__KESTREL_UI_CHECK_CBS__", rawget(_G, "__KESTREL_UI_CHECK_CBS__") or setmetatable({}, { __mode = "k" }))
+  rawset(_G, "__KESTREL_UI_PTR_TOUCH_CBS__", rawget(_G, "__KESTREL_UI_PTR_TOUCH_CBS__") or {})
+  rawset(_G, "__KESTREL_UI_PTR_CHECK_CBS__", rawget(_G, "__KESTREL_UI_PTR_CHECK_CBS__") or {})
+
+  local function _wrapTargetCb(origFn, cbStore, ptrStore)
     return function(self, a1, a2)
       if not origFn then return end
-      if type(a1) == "function" and a2 == nil then return origFn(self, a1)
+      local fn = nil
+      if type(a1) == "function" and a2 == nil then
+        fn = a1
       elseif type(a2) == "function" then
-        return origFn(self, function(sender, ev) a2(a1, sender, ev) end)
+        fn = function(sender, ev) a2(a1, sender, ev) end
       end
+      if cbStore and self ~= nil then
+        cbStore[self] = fn
+        local ptrFn = rawget(_G, "__GCLIENT_OBJ_PTR__")
+        if ptrStore and type(ptrFn) == "function" then
+          local phex = ptrFn(self)
+          if phex then
+            ptrStore[phex] = fn and { box = setmetatable({ w = self }, { __mode = "v" }), cb = fn } or nil
+          end
+        end
+      end
+      if fn then return origFn(self, fn) end
     end
   end
 
@@ -812,7 +830,7 @@ do
     _defCls(axui.Widget, "removeFromParentAndCleanup",   function(self, cleanup) return self:removeFromParent(cleanup ~= false) end)
     _defCls(axui.Widget, "removeAllChildrenWithCleanup", function(self, cleanup) return self:removeAllChildren(cleanup ~= false) end)
     if axui.Widget.addTouchEventListener then
-      _setCls(axui.Widget, "addTouchEventListener", _wrapTargetCb(axui.Widget.addTouchEventListener))
+      _setCls(axui.Widget, "addTouchEventListener", _wrapTargetCb(axui.Widget.addTouchEventListener, rawget(_G, "__KESTREL_UI_TOUCH_CBS__"), rawget(_G, "__KESTREL_UI_PTR_TOUCH_CBS__")))
     end
   end
 
@@ -830,7 +848,7 @@ do
   if axui.CheckBox then
     _setCls(axui.CheckBox, "setSelectedState", function(self, b) return self:setSelected(b and true or false) end)
     _setCls(axui.CheckBox, "getSelectedState", function(self) return self:isSelected() end)
-    _setCls(axui.CheckBox, "addEventListenerCheckBox", _wrapTargetCb(axui.CheckBox.addEventListener or axui.CheckBox.addEventListenerCheckBox))
+    _setCls(axui.CheckBox, "addEventListenerCheckBox", _wrapTargetCb(axui.CheckBox.addEventListener or axui.CheckBox.addEventListenerCheckBox, rawget(_G, "__KESTREL_UI_CHECK_CBS__"), rawget(_G, "__KESTREL_UI_PTR_CHECK_CBS__")))
   end
   if ax.Sprite then
     _defCls(ax.Sprite, "setFlipX", ax.Sprite.setFlippedX)
