@@ -2823,23 +2823,30 @@ impl GameplayEngine {
                     } else {
                         &mut self.dota_tower
                     };
-                    let _ = tower.sweep(player, mode, now_ts);
-                    let copper = 60_000i64 * i64::from(sweep_num);
-                    let tower_coin = 500u64 * u64::from(sweep_num);
+                    let mut completed = 0u32;
+                    for _ in 0..sweep_num {
+                        match tower.sweep(player, mode, now_ts) {
+                            Ok((_, pushes)) => {
+                                completed += 1;
+                                client_pushes.extend(pushes);
+                            }
+                            Err(_) => break,
+                        }
+                    }
+                    if completed == 0 {
+                        return Err("nothing_to_sweep");
+                    }
                     let entries = vec![
-                        crate::mail::RewardEntry::Copper(copper),
-                        crate::mail::RewardEntry::TowerCoin(tower_coin),
+                        crate::mail::RewardEntry::Copper(60_000i64 * i64::from(completed)),
+                        crate::mail::RewardEntry::TowerCoin(500u64 * u64::from(completed)),
                     ];
-                    let pushes =
-                        crate::mail::grant_rewards_to_player(player, &entries, now_ts)?;
-                    client_pushes.extend(pushes);
                     let reward_dto: Vec<DtoValue> = entries
                         .into_iter()
                         .map(crate::mail::RewardEntry::to_triplet_dto)
                         .collect();
                     Ok(DtoValue::map([
                         ("reward", DtoValue::Array(reward_dto)),
-                        ("sweep_num", DtoValue::from(sweep_num)),
+                        ("sweep_num", DtoValue::from(completed)),
                     ]))
                 }
 

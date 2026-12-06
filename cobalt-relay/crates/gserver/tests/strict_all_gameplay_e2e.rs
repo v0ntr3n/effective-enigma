@@ -12133,3 +12133,207 @@ fn strict_tm_treasure_box_full_lifecycle_and_restart_persistence() {
         server.shutdown();
     }
 }
+
+
+#[test]
+fn strict_mine_world_mine_and_assistant_dota_sweep_e2e() {
+    let dir = TempDirGuard::new("mine_world_mine_e2e");
+    let dev = "mine_e2e_dev_001";
+
+    // Session 1: full mine.* + worldMine.* lifecycle + Assistant Dota sweep check
+    {
+        let cfg = DaemonConfig::strict_all(dir.path.clone());
+        let server = RunningServer::start(cfg).expect("start strict_all server");
+        let ticket = strict_auth_guest(server.http_addr, dev);
+        let mut client = StrictWireClient::connect(server.tcp_addr);
+        assert_eq!(
+            client
+                .call_rpc("user.login", vec![ticket.login_map()], false)
+                .err,
+            "ok"
+        );
+        assert_eq!(
+            client
+                .call_rpc(
+                    "user.createUser",
+                    vec![Value::Int(1), Value::String("MineTester".into())],
+                    false
+                )
+                .err,
+            "ok"
+        );
+        let uid = client
+            .call_rpc("user.getUserBeforLogin", vec![], false)
+            .ret
+            .get_field("uid")
+            .and_then(Value::as_i64)
+            .unwrap();
+        assert_eq!(
+            client
+                .call_rpc("user.userLogin", vec![Value::Int(uid as i32)], false)
+                .err,
+            "ok"
+        );
+
+        // 1. mine.attack -> dense array page info with all 16 required Lua fields
+        let atk = client.call_rpc(
+            "mine.attack",
+            vec![Value::Int(1001), Value::Int(3), Value::Int(0)],
+            false,
+        );
+        assert_eq!(atk.err, "ok");
+        assert_eq!(atk.ret.get_field("ret").and_then(Value::as_str), Some("ok"));
+        assert!(matches!(atk.ret.get_field("battleRecord"), Some(Value::ByteArray(b)) if !b.is_empty()));
+
+        let page_info = client
+            .call_rpc("mine.getPageInfo", vec![Value::dense_array(vec![Value::Int(1001)])], false)
+            .ret;
+        let page_1001 = page_info
+            .get_field("1001")
+            .expect("page 1001 present in mine.getPageInfo");
+        let dense_slots = match page_1001 {
+            Value::Array { dense, assoc } => {
+                assert!(assoc.is_empty(), "mine.getPageInfo page list must be dense, not assoc");
+                dense
+            }
+            other => panic!("expected dense array for page 1001, got {other:?}"),
+        };
+        assert_eq!(dense_slots.len(), 1, "occupied mine must appear in dense array");
+        let slot = &dense_slots[0];
+        assert_eq!(slot.get_field("uid").and_then(Value::as_i64), Some(uid));
+        assert!(slot.get_field("pid").and_then(Value::as_i64).is_some(), "numeric pid required by Lua format");
+        assert!(slot.get_field("guild_id").and_then(Value::as_i64).is_some(), "guild_id required by Lua");
+        assert!(slot.get_field("guild").and_then(Value::as_str).is_some(), "guild string required by Lua");
+        assert!(slot.get_field("guild_icon").and_then(Value::as_i64).is_some(), "guild_icon required");
+        assert!(slot.get_field("bonus").and_then(Value::as_i64).is_some(), "bonus required by Lua math");
+        assert!(slot.get_field("quality").and_then(Value::as_i64).is_some(), "quality required");
+        assert!(slot.get_field("dress_id").and_then(Value::as_i64).is_some(), "dress_id required");
+
+        // 2. mine.quickSearch preserves occupied mine on page 1001
+        let qs = client
+            .call_rpc("mine.quickSearch", vec![Value::Int(1), Value::Int(1)], false)
+            .ret;
+        let qs_p1001 = qs.get_field("pageInfo").and_then(|v| v.get_field("1001"));
+        assert!(
+            matches!(qs_p1001, Some(Value::Array { dense, .. }) if dense.len() == 1),
+            "mine.quickSearch must preserve occupied mines instead of wiping with []"
+        );
+
+        // 3. mine.extend up to limit 3, 4th returns extend_limit
+        for _ in 0..3 {
+            let ext = client
+                .call_rpc("mine.extend", vec![Value::Int(1001), Value::Int(3)], false)
+                .ret;
+            assert_eq!(ext.get_field("ret").and_then(Value::as_str), Some("ok"));
+        }
+        let ext4 = client
+            .call_rpc("mine.extend", vec![Value::Int(1001), Value::Int(3)], false)
+            .ret;
+        assert_eq!(
+            ext4.get_field("ret").and_then(Value::as_str),
+            Some("extend_limit"),
+            "4th extend must be rejected by longer_limit"
+        );
+
+        // 4. mine.openTech persists
+        assert_eq!(
+            client
+                .call_rpc("mine.openTech", vec![Value::Int(1)], false)
+                .err,
+            "ok"
+        );
+
+        // 5. worldMine.* full lifecycle
+        let wm_info = client.call_rpc("worldMine.getMyInfo", vec![], false).ret;
+        assert_eq!(wm_info.get_field("teamId").and_then(Value::as_i64), Some(1));
+        let wm_atk = client.call_rpc(
+            "worldMine.attack",
+            vec![Value::Int(1001), Value::Int(2), Value::Int(1), Value::Int(0)],
+            false,
+        );
+        assert_eq!(wm_atk.err, "ok");
+        assert_eq!(wm_atk.ret.get_field("ret").and_then(Value::as_str), Some("ok"));
+        let wm_page = client
+            .call_rpc("worldMine.getPageInfo", vec![Value::dense_array(vec![Value::Int(1001)])], false)
+            .ret;
+        let wm_slots = match wm_page.get_field("1001") {
+            Some(Value::Array { dense, .. }) => dense,
+            other => panic!("expected dense array for worldMine page 1001, got {other:?}"),
+        };
+        assert_eq!(wm_slots.len(), 1);
+        assert!(wm_slots[0].get_field("va_extra").is_some(), "worldMine slot must carry va_extra");
+
+        // 6. Assistant Dota sweep must reject nothing_to_sweep (no free reward)
+        let bad_sweep = client.call_rpc("dota.sweepNormalByAssistant", vec![Value::Int(2)], false);
+        assert_ne!(
+            bad_sweep.err, "ok",
+            "dota.sweepNormalByAssistant must not grant free rewards when nothing_to_sweep"
+        );
+
+        drop(client);
+        server.shutdown();
+    }
+
+    // Session 2: restart and verify persistence + endCapture anti-exploit
+    {
+        let cfg = DaemonConfig::strict_all(dir.path.clone());
+        let server = RunningServer::start(cfg).expect("restart strict_all server");
+        let ticket = strict_auth_guest(server.http_addr, dev);
+        let mut client = StrictWireClient::connect(server.tcp_addr);
+        assert_eq!(
+            client
+                .call_rpc("user.login", vec![ticket.login_map()], false)
+                .err,
+            "ok"
+        );
+        let uid = client
+            .call_rpc("user.getUserBeforLogin", vec![], false)
+            .ret
+            .get_field("uid")
+            .and_then(Value::as_i64)
+            .unwrap();
+        assert_eq!(
+            client
+                .call_rpc("user.userLogin", vec![Value::Int(uid as i32)], false)
+                .err,
+            "ok"
+        );
+
+        let self_info = client.call_rpc("mine.getSelfInfo", vec![], false).ret;
+        let self_arr = match self_info.get_field("selfInfo") {
+            Some(Value::Array { dense, .. }) => dense,
+            other => panic!("expected dense selfInfo, got {other:?}"),
+        };
+        assert_eq!(self_arr.len(), 1, "occupied mine must persist across restart");
+        assert_eq!(self_arr[0].get_field("extend_num").and_then(Value::as_i64), Some(3));
+
+        let tech = client.call_rpc("mine.getTechInfo", vec![], false).ret;
+        assert!(
+            matches!(tech.get_field("opened_tech"), Some(Value::Array { dense, .. }) if dense.len() == 1),
+            "opened_tech must persist across restart"
+        );
+
+        // endCapture succeeds once, second call on empty slot returns not_owner
+        let end1 = client
+            .call_rpc("mine.endCapture", vec![Value::Int(1001), Value::Int(3)], false)
+            .ret;
+        assert_eq!(end1.get_field("ret").and_then(Value::as_str), Some("ok"));
+        let end2 = client
+            .call_rpc("mine.endCapture", vec![Value::Int(1001), Value::Int(3)], false)
+            .ret;
+        assert_eq!(
+            end2.get_field("ret").and_then(Value::as_str),
+            Some("not_owner"),
+            "second endCapture on empty slot must not grant infinite silver"
+        );
+
+        // worldMine capture also persisted across restart and can endCapture cleanly
+        let wm_end = client
+            .call_rpc("worldMine.endCapture", vec![Value::Int(1001), Value::Int(2)], false)
+            .ret;
+        assert_eq!(wm_end.get_field("ret").and_then(Value::as_str), Some("ok"));
+
+        drop(client);
+        server.shutdown();
+    }
+}

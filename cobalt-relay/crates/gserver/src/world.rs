@@ -2171,16 +2171,6 @@ impl ServerWorld {
                 now_i64,
             ),
 
-            "worldMine.getMyInfo" => Self::ok_reply(
-                req,
-                session,
-                Value::map([
-                    ("teamId", Value::Int(0)),
-                    ("selfInfo", Value::empty_array()),
-                ]),
-                now_i64,
-            ),
-
             "animalCopy.getInfo" => Self::ok_reply(
                 req,
                 session,

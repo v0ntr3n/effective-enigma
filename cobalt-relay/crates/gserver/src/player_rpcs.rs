@@ -5838,48 +5838,107 @@ pub fn try_handle_player_rpc(
         }
 
         // ====================================================================
-        // Mineral Pit / Chiếm Khoáng (`mine.*`: `MineProxy.lua` & `MineData.lua`)
+        // Mineral Pit / Chiếm Khoáng (`mine.*` & Cross-Server `worldMine.*`)
         // ====================================================================
-        "mine.getSelfInfo" => {
+        "mine.getSelfInfo" | "worldMine.getMyInfo" => {
+            let is_cs = m == "worldMine.getMyInfo";
+            let state_key = if is_cs { "world_mine_state" } else { "mine_state" };
             let p = store.get_player(uid).expect("exists");
+            let num_pid = p.pid.parse::<i64>().unwrap_or(uid as i64).max(0) as u64;
+            let st = p.va_config.get(state_key);
+            let bonus = st
+                .and_then(|v| v.get("opened_tech"))
+                .and_then(PlayerJson::as_array)
+                .map(|a| (a.len() as i32) * 500)
+                .unwrap_or(0);
             let mut self_arr = Vec::new();
-            if let Some(caps) = p
-                .va_config
-                .get("mine_state")
-                .and_then(|v| v.get("captures"))
-                .and_then(PlayerJson::as_object)
-            {
+            if let Some(caps) = st.and_then(|v| v.get("captures")).and_then(PlayerJson::as_object) {
                 for cap in caps.values() {
                     let page = cap.get("page").and_then(PlayerJson::as_i64).unwrap_or(1001) as i32;
                     let position = cap.get("position").and_then(PlayerJson::as_i64).unwrap_or(1) as i32;
                     let begin_time = cap.get("begin_time").and_then(PlayerJson::as_i64).unwrap_or(now_i64);
                     let extend_num = cap.get("extend_num").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
-                    self_arr.push(Value::map([
-                        ("uid", Value::Int(uid as i32)),
-                        ("uname", Value::String(p.uname.clone())),
-                        ("utid", Value::Int(p.utid as i32)),
-                        ("level", Value::Int(p.level as i32)),
-                        ("fight_force", u64_to_amf3(p.fc)),
-                        ("page", Value::Int(page)),
-                        ("position", Value::Int(position)),
-                        ("begin_time", u64_to_amf3(begin_time.max(0) as u64)),
-                        ("extend_num", Value::Int(extend_num)),
-                        ("guild_name", Value::String(String::new())),
-                    ]));
+                    if is_cs {
+                        let va_extra = Value::map([
+                            ("uname", Value::String(p.uname.clone())),
+                            ("level", Value::Int(p.level as i32)),
+                            ("quality", Value::Int(1)),
+                            ("dressId", Value::Int(p.dress_id as i32)),
+                            ("fightForce", u64_to_amf3(p.fc)),
+                            ("guildName", Value::String(String::new())),
+                            ("guildIcon", Value::Int(0)),
+                            ("uid", Value::Int(uid as i32)),
+                            ("utid", Value::Int(p.utid as i32)),
+                            ("bonus", Value::Int(bonus)),
+                        ]);
+                        self_arr.push(Value::map([
+                            ("page", Value::Int(page)),
+                            ("position", Value::Int(position)),
+                            ("server_id", Value::Int(1)),
+                            ("pid", u64_to_amf3(num_pid)),
+                            ("begin_time", u64_to_amf3(begin_time.max(0) as u64)),
+                            ("extend_num", Value::Int(extend_num)),
+                            ("guild_id", u64_to_amf3(p.guild_id)),
+                            ("group_id", Value::Int(1)),
+                            ("va_extra", va_extra),
+                        ]));
+                    } else {
+                        self_arr.push(Value::map([
+                            ("uid", Value::Int(uid as i32)),
+                            ("pid", u64_to_amf3(num_pid)),
+                            ("uname", Value::String(p.uname.clone())),
+                            ("utid", Value::Int(p.utid as i32)),
+                            ("level", Value::Int(p.level as i32)),
+                            ("fight_force", u64_to_amf3(p.fc)),
+                            ("page", Value::Int(page)),
+                            ("position", Value::Int(position)),
+                            ("begin_time", u64_to_amf3(begin_time.max(0) as u64)),
+                            ("extend_num", Value::Int(extend_num)),
+                            ("guild_id", u64_to_amf3(p.guild_id)),
+                            ("guild", Value::String(String::new())),
+                            ("guild_icon", Value::Int(0)),
+                            ("bonus", Value::Int(bonus)),
+                            ("quality", Value::Int(1)),
+                            ("dress_id", Value::Int(p.dress_id as i32)),
+                        ]));
+                    }
                 }
             }
+            let ret = if is_cs {
+                Value::map([
+                    ("teamId", Value::Int(1)),
+                    ("room_id", Value::Int(1)),
+                    ("selfInfo", Value::dense_array(self_arr)),
+                ])
+            } else {
+                Value::map([("selfInfo", Value::dense_array(self_arr))])
+            };
             Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([("selfInfo", Value::dense_array(self_arr))]),
+                ret,
                 caller_pushes: Vec::new(),
                 peer_pushes: Vec::new(),
                 refresh_roles_pid: None,
             }))
         }
 
-        "mine.getMyPageInfo" | "mine.getPageInfo" => {
+        "mine.getMyPageInfo"
+        | "mine.getPageInfo"
+        | "worldMine.getMyPageInfo"
+        | "worldMine.getPageInfo" => {
+            let is_cs = m.starts_with("worldMine.");
+            let is_my = m.ends_with(".getMyPageInfo");
+            let state_key = if is_cs { "world_mine_state" } else { "mine_state" };
             let p = store.get_player(uid).expect("exists");
+            let num_pid = p.pid.parse::<i64>().unwrap_or(uid as i64).max(0) as u64;
+            let st = p.va_config.get(state_key);
+            let bonus = st
+                .and_then(|v| v.get("opened_tech"))
+                .and_then(PlayerJson::as_array)
+                .map(|a| (a.len() as i32) * 500)
+                .unwrap_or(0);
             let mut page_ids = Vec::new();
-            if m == "mine.getMyPageInfo" {
+            if is_my {
+                let req_field = arg_i64(req, 0).unwrap_or(1);
                 let default_page = req
                     .args
                     .get(1)
@@ -5888,16 +5947,19 @@ pub fn try_handle_player_rpc(
                             .or_else(|| v.as_str().and_then(|s| s.parse::<i64>().ok()))
                     })
                     .filter(|&id| id > 0)
-                    .unwrap_or(1001);
-                let first_cap_page = p
-                    .va_config
-                    .get("mine_state")
+                    .unwrap_or(if req_field == 2 { 2001 } else { 1001 });
+                let first_cap_page = st
                     .and_then(|v| v.get("captures"))
                     .and_then(PlayerJson::as_object)
-                    .and_then(|m| m.values().next())
-                    .and_then(|c| c.get("page"))
-                    .and_then(PlayerJson::as_i64)
-                    .filter(|&id| id > 0);
+                    .and_then(|m| {
+                        m.values()
+                            .filter_map(|c| c.get("page").and_then(PlayerJson::as_i64))
+                            .find(|&id| {
+                                id > 0
+                                    && ((req_field == 2 && id >= 2000)
+                                        || (req_field != 2 && id < 2000))
+                            })
+                    });
                 page_ids.push(first_cap_page.unwrap_or(default_page));
             } else {
                 match req.args.first() {
@@ -5930,23 +5992,42 @@ pub fn try_handle_player_rpc(
 
             let mut out_pages = Vec::new();
             for pid in page_ids {
-                let mut pos_assoc = Vec::new();
-                if let Some(caps) = p
-                    .va_config
-                    .get("mine_state")
-                    .and_then(|v| v.get("captures"))
-                    .and_then(PlayerJson::as_object)
-                {
+                let mut pos_dense = Vec::new();
+                if let Some(caps) = st.and_then(|v| v.get("captures")).and_then(PlayerJson::as_object) {
                     for cap in caps.values() {
                         let cp = cap.get("page").and_then(PlayerJson::as_i64).unwrap_or(0);
                         if cp == pid {
                             let position = cap.get("position").and_then(PlayerJson::as_i64).unwrap_or(1) as i32;
                             let begin_time = cap.get("begin_time").and_then(PlayerJson::as_i64).unwrap_or(now_i64);
                             let extend_num = cap.get("extend_num").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
-                            pos_assoc.push((
-                                position.to_string(),
-                                Value::map([
+                            if is_cs {
+                                let va_extra = Value::map([
+                                    ("uname", Value::String(p.uname.clone())),
+                                    ("level", Value::Int(p.level as i32)),
+                                    ("quality", Value::Int(1)),
+                                    ("dressId", Value::Int(p.dress_id as i32)),
+                                    ("fightForce", u64_to_amf3(p.fc)),
+                                    ("guildName", Value::String(String::new())),
+                                    ("guildIcon", Value::Int(0)),
                                     ("uid", Value::Int(uid as i32)),
+                                    ("utid", Value::Int(p.utid as i32)),
+                                    ("bonus", Value::Int(bonus)),
+                                ]);
+                                pos_dense.push(Value::map([
+                                    ("page", Value::Int(pid as i32)),
+                                    ("position", Value::Int(position)),
+                                    ("server_id", Value::Int(1)),
+                                    ("pid", u64_to_amf3(num_pid)),
+                                    ("begin_time", u64_to_amf3(begin_time.max(0) as u64)),
+                                    ("extend_num", Value::Int(extend_num)),
+                                    ("guild_id", u64_to_amf3(p.guild_id)),
+                                    ("group_id", Value::Int(1)),
+                                    ("va_extra", va_extra),
+                                ]));
+                            } else {
+                                pos_dense.push(Value::map([
+                                    ("uid", Value::Int(uid as i32)),
+                                    ("pid", u64_to_amf3(num_pid)),
                                     ("uname", Value::String(p.uname.clone())),
                                     ("utid", Value::Int(p.utid as i32)),
                                     ("level", Value::Int(p.level as i32)),
@@ -5955,19 +6036,18 @@ pub fn try_handle_player_rpc(
                                     ("position", Value::Int(position)),
                                     ("begin_time", u64_to_amf3(begin_time.max(0) as u64)),
                                     ("extend_num", Value::Int(extend_num)),
-                                    ("guild_name", Value::String(String::new())),
-                                ]),
-                            ));
+                                    ("guild_id", u64_to_amf3(p.guild_id)),
+                                    ("guild", Value::String(String::new())),
+                                    ("guild_icon", Value::Int(0)),
+                                    ("bonus", Value::Int(bonus)),
+                                    ("quality", Value::Int(1)),
+                                    ("dress_id", Value::Int(p.dress_id as i32)),
+                                ]));
+                            }
                         }
                     }
                 }
-                out_pages.push((
-                    pid.to_string(),
-                    Value::Array {
-                        dense: Vec::new(),
-                        assoc: pos_assoc,
-                    },
-                ));
+                out_pages.push((pid.to_string(), Value::dense_array(pos_dense)));
             }
             Some(Ok(PlayerRpcSuccess {
                 ret: Value::Array {
@@ -5980,9 +6060,14 @@ pub fn try_handle_player_rpc(
             }))
         }
 
-        "mine.getTechInfo" => {
+        "mine.getTechInfo" | "worldMine.getTechInfo" => {
+            let state_key = if m.starts_with("worldMine.") {
+                "world_mine_state"
+            } else {
+                "mine_state"
+            };
             let p = store.get_player(uid).expect("exists");
-            let st = p.va_config.get("mine_state");
+            let st = p.va_config.get(state_key);
             let cap_time = st
                 .and_then(|v| v.get("capture_time"))
                 .and_then(PlayerJson::as_u64)
@@ -6008,12 +6093,17 @@ pub fn try_handle_player_rpc(
             }))
         }
 
-        "mine.openTech" => {
+        "mine.openTech" | "worldMine.openTech" => {
+            let state_key = if m.starts_with("worldMine.") {
+                "world_mine_state"
+            } else {
+                "mine_state"
+            };
             let tech_id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
             let res = store.mutate_player(uid, now_ts, |p| {
                 let mut st = p
                     .va_config
-                    .get("mine_state")
+                    .get(state_key)
                     .and_then(PlayerJson::as_object)
                     .cloned()
                     .unwrap_or_default();
@@ -6028,35 +6118,102 @@ pub fn try_handle_player_rpc(
                     })
                     .unwrap_or_default();
                 if !opened.contains(&tech_id) {
+                    p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
                     opened.push(tech_id);
                 }
                 st.insert(
                     "opened_tech".into(),
                     PlayerJson::Array(opened.into_iter().map(PlayerJson::from).collect()),
                 );
-                p.va_config.insert("mine_state".into(), PlayerJson::Object(st));
+                p.va_config.insert(state_key.into(), PlayerJson::Object(st));
                 Ok(())
             });
             if let Err(e) = res {
                 return Some(Err(map_player_err(e)));
             }
+            resync_gameplay_with_store(store, gameplay, data_store, uid);
+            let updated = store.get_player(uid).expect("exists");
             Some(Ok(PlayerRpcSuccess {
                 ret: Value::String("ok".into()),
-                caller_pushes: Vec::new(),
+                caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
                 peer_pushes: Vec::new(),
                 refresh_roles_pid: None,
             }))
         }
 
-        "mine.quickSearch" => {
+        "mine.quickSearch" | "worldMine.quickSearch" => {
+            let is_cs = m.starts_with("worldMine.");
+            let state_key = if is_cs { "world_mine_state" } else { "mine_state" };
             let field = arg_i64(req, 0).unwrap_or(1);
-            let page_id = if field == 2 { 2001 } else { 1001 };
+            let page_id: i64 = if field == 2 { 2001 } else { 1001 };
+            let p = store.get_player(uid).expect("exists");
+            let num_pid = p.pid.parse::<i64>().unwrap_or(uid as i64).max(0) as u64;
+            let st = p.va_config.get(state_key);
+            let bonus = st
+                .and_then(|v| v.get("opened_tech"))
+                .and_then(PlayerJson::as_array)
+                .map(|a| (a.len() as i32) * 500)
+                .unwrap_or(0);
+            let mut pos_dense = Vec::new();
+            if let Some(caps) = st.and_then(|v| v.get("captures")).and_then(PlayerJson::as_object) {
+                for cap in caps.values() {
+                    if cap.get("page").and_then(PlayerJson::as_i64).unwrap_or(0) == page_id {
+                        let position = cap.get("position").and_then(PlayerJson::as_i64).unwrap_or(1) as i32;
+                        let begin_time = cap.get("begin_time").and_then(PlayerJson::as_i64).unwrap_or(now_i64);
+                        let extend_num = cap.get("extend_num").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
+                        if is_cs {
+                            let va_extra = Value::map([
+                                ("uname", Value::String(p.uname.clone())),
+                                ("level", Value::Int(p.level as i32)),
+                                ("quality", Value::Int(1)),
+                                ("dressId", Value::Int(p.dress_id as i32)),
+                                ("fightForce", u64_to_amf3(p.fc)),
+                                ("guildName", Value::String(String::new())),
+                                ("guildIcon", Value::Int(0)),
+                                ("uid", Value::Int(uid as i32)),
+                                ("utid", Value::Int(p.utid as i32)),
+                                ("bonus", Value::Int(bonus)),
+                            ]);
+                            pos_dense.push(Value::map([
+                                ("page", Value::Int(page_id as i32)),
+                                ("position", Value::Int(position)),
+                                ("server_id", Value::Int(1)),
+                                ("pid", u64_to_amf3(num_pid)),
+                                ("begin_time", u64_to_amf3(begin_time.max(0) as u64)),
+                                ("extend_num", Value::Int(extend_num)),
+                                ("guild_id", u64_to_amf3(p.guild_id)),
+                                ("group_id", Value::Int(1)),
+                                ("va_extra", va_extra),
+                            ]));
+                        } else {
+                            pos_dense.push(Value::map([
+                                ("uid", Value::Int(uid as i32)),
+                                ("pid", u64_to_amf3(num_pid)),
+                                ("uname", Value::String(p.uname.clone())),
+                                ("utid", Value::Int(p.utid as i32)),
+                                ("level", Value::Int(p.level as i32)),
+                                ("fight_force", u64_to_amf3(p.fc)),
+                                ("page", Value::Int(page_id as i32)),
+                                ("position", Value::Int(position)),
+                                ("begin_time", u64_to_amf3(begin_time.max(0) as u64)),
+                                ("extend_num", Value::Int(extend_num)),
+                                ("guild_id", u64_to_amf3(p.guild_id)),
+                                ("guild", Value::String(String::new())),
+                                ("guild_icon", Value::Int(0)),
+                                ("bonus", Value::Int(bonus)),
+                                ("quality", Value::Int(1)),
+                                ("dress_id", Value::Int(p.dress_id as i32)),
+                            ]));
+                        }
+                    }
+                }
+            }
             Some(Ok(PlayerRpcSuccess {
                 ret: Value::map([
                     ("ret", Value::String("ok".into())),
                     (
                         "pageInfo",
-                        Value::map([(page_id.to_string(), Value::empty_array())]),
+                        Value::map([(page_id.to_string(), Value::dense_array(pos_dense))]),
                     ),
                 ]),
                 caller_pushes: Vec::new(),
@@ -6065,9 +6222,12 @@ pub fn try_handle_player_rpc(
             }))
         }
 
-        "mine.attack" => {
+        "mine.attack" | "worldMine.attack" => {
+            let is_cs = m.starts_with("worldMine.");
+            let state_key = if is_cs { "world_mine_state" } else { "mine_state" };
             let page = arg_i64(req, 0).unwrap_or(1001).max(1) as u32;
-            let position = arg_i64(req, 1).unwrap_or(1).clamp(1, 16) as u32;
+            let position = arg_i64(req, 1).unwrap_or(1).clamp(1, 9) as u32;
+            let max_caps = if is_cs { 1usize } else { 2usize };
             let gp = gameplay.players.get(&uid).cloned().unwrap_or_else(|| {
                 let p = store.get_player(uid).expect("exists");
                 gserver_gameplay::player::PlayerState::new(uid, &p.uname, p.level)
@@ -6104,46 +6264,118 @@ pub fn try_handle_player_rpc(
                 &[],
             );
             let key = format!("{page}_{position}");
+            let mut captured = false;
+            let mut limit_reached = false;
             let res = store.mutate_player(uid, now_ts, |p| {
-                let _ = p.consume_currency(CurrencyType::Execution, 5, now_ts);
                 let mut st = p
                     .va_config
-                    .get("mine_state")
+                    .get(state_key)
                     .and_then(PlayerJson::as_object)
                     .cloned()
                     .unwrap_or_default();
-                let caps = st
-                    .entry("captures".to_string())
-                    .or_insert_with(|| PlayerJson::Object(Default::default()))
-                    .as_object_mut()
-                    .expect("object");
-                let mut entry = BTreeMap::new();
-                entry.insert("page".to_string(), PlayerJson::from(page));
-                entry.insert("position".to_string(), PlayerJson::from(position));
-                entry.insert("begin_time".to_string(), PlayerJson::from(now_ts));
-                entry.insert("extend_num".to_string(), PlayerJson::from(0u32));
-                caps.insert(key.clone(), PlayerJson::Object(entry));
-                p.va_config.insert("mine_state".into(), PlayerJson::Object(st));
+                let cur_caps = st
+                    .get("captures")
+                    .and_then(PlayerJson::as_object)
+                    .map(|m| (!m.contains_key(&key), m.len()))
+                    .unwrap_or((true, 0));
+                if cur_caps.0 && cur_caps.1 >= max_caps {
+                    limit_reached = true;
+                    return Ok(());
+                }
+                p.consume_currency(CurrencyType::Execution, 5, now_ts)?;
+                if sim.is_win {
+                    let caps = st
+                        .entry("captures".to_string())
+                        .or_insert_with(|| PlayerJson::Object(Default::default()))
+                        .as_object_mut()
+                        .expect("object");
+                    let mut entry = BTreeMap::new();
+                    entry.insert("page".to_string(), PlayerJson::from(page));
+                    entry.insert("position".to_string(), PlayerJson::from(position));
+                    entry.insert("begin_time".to_string(), PlayerJson::from(now_ts));
+                    entry.insert("extend_num".to_string(), PlayerJson::from(0u32));
+                    caps.insert(key.clone(), PlayerJson::Object(entry));
+                    p.va_config.insert(state_key.into(), PlayerJson::Object(st));
+                    captured = true;
+                }
                 Ok(())
             });
             if let Err(e) = res {
                 return Some(Err(map_player_err(e)));
             }
+            if limit_reached {
+                return Some(Ok(PlayerRpcSuccess {
+                    ret: Value::map([("ret", Value::String("capture_limit".into()))]),
+                    caller_pushes: Vec::new(),
+                    peer_pushes: Vec::new(),
+                    refresh_roles_pid: None,
+                }));
+            }
             resync_gameplay_with_store(store, gameplay, data_store, uid);
             let updated = store.get_player(uid).expect("exists");
-            let refresh_payload = Value::map([
-                ("uid", Value::Int(uid as i32)),
-                ("uname", Value::String(updated.uname.clone())),
-                ("utid", Value::Int(updated.utid as i32)),
-                ("level", Value::Int(updated.level as i32)),
-                ("fight_force", u64_to_amf3(updated.fc)),
-                ("page", Value::Int(page as i32)),
-                ("position", Value::Int(position as i32)),
-                ("begin_time", u64_to_amf3(now_ts)),
-                ("extend_num", Value::Int(0)),
-                ("guild_name", Value::String(String::new())),
-            ]);
-            let refresh_env = S2cEnvelope::push("re.mine.refreshMine", refresh_payload);
+            let num_pid = updated.pid.parse::<i64>().unwrap_or(uid as i64).max(0) as u64;
+            let bonus = updated
+                .va_config
+                .get(state_key)
+                .and_then(|v| v.get("opened_tech"))
+                .and_then(PlayerJson::as_array)
+                .map(|a| (a.len() as i32) * 500)
+                .unwrap_or(0);
+            let mut pushes = Vec::new();
+            if captured {
+                let push_method = match (is_cs, is_tm) {
+                    (true, true) => "tmRe.worldMine.refreshMine",
+                    (true, false) => "re.worldMine.refreshMine",
+                    (false, true) => "tmRe.mine.refreshMine",
+                    (false, false) => "re.mine.refreshMine",
+                };
+                let refresh_payload = if is_cs {
+                    let va_extra = Value::map([
+                        ("uname", Value::String(updated.uname.clone())),
+                        ("level", Value::Int(updated.level as i32)),
+                        ("quality", Value::Int(1)),
+                        ("dressId", Value::Int(updated.dress_id as i32)),
+                        ("fightForce", u64_to_amf3(updated.fc)),
+                        ("guildName", Value::String(String::new())),
+                        ("guildIcon", Value::Int(0)),
+                        ("uid", Value::Int(uid as i32)),
+                        ("utid", Value::Int(updated.utid as i32)),
+                        ("bonus", Value::Int(bonus)),
+                    ]);
+                    Value::map([
+                        ("page", Value::Int(page as i32)),
+                        ("position", Value::Int(position as i32)),
+                        ("server_id", Value::Int(1)),
+                        ("pid", u64_to_amf3(num_pid)),
+                        ("begin_time", u64_to_amf3(now_ts)),
+                        ("extend_num", Value::Int(0)),
+                        ("guild_id", u64_to_amf3(updated.guild_id)),
+                        ("group_id", Value::Int(1)),
+                        ("va_extra", va_extra),
+                    ])
+                } else {
+                    Value::map([
+                        ("uid", Value::Int(uid as i32)),
+                        ("pid", u64_to_amf3(num_pid)),
+                        ("uname", Value::String(updated.uname.clone())),
+                        ("utid", Value::Int(updated.utid as i32)),
+                        ("level", Value::Int(updated.level as i32)),
+                        ("fight_force", u64_to_amf3(updated.fc)),
+                        ("page", Value::Int(page as i32)),
+                        ("position", Value::Int(position as i32)),
+                        ("begin_time", u64_to_amf3(now_ts)),
+                        ("extend_num", Value::Int(0)),
+                        ("guild_id", u64_to_amf3(updated.guild_id)),
+                        ("guild", Value::String(String::new())),
+                        ("guild_icon", Value::Int(0)),
+                        ("bonus", Value::Int(bonus)),
+                        ("quality", Value::Int(1)),
+                        ("dress_id", Value::Int(updated.dress_id as i32)),
+                    ])
+                };
+                pushes.push(S2cEnvelope::push(push_method, refresh_payload).with_time(now_i64));
+            }
+            pushes.push(build_user_update_env(updated, is_tm, now_i64));
             let battle_bytes = gserver_gameplay::battle_copy::encode_zlib_amf3(&sim.fight_report_dto);
             Some(Ok(PlayerRpcSuccess {
                 ret: Value::map([
@@ -6151,57 +6383,96 @@ pub fn try_handle_player_rpc(
                     ("fight_force", u64_to_amf3(gp.fight_force() / 2)),
                     ("battleRecord", Value::ByteArray(battle_bytes)),
                 ]),
-                caller_pushes: vec![
-                    refresh_env,
-                    build_user_update_env(updated, is_tm, now_i64),
-                ],
+                caller_pushes: pushes,
                 peer_pushes: Vec::new(),
                 refresh_roles_pid: None,
             }))
         }
 
-        "mine.endCapture" => {
+        "mine.endCapture" | "worldMine.endCapture" => {
+            let is_cs = m.starts_with("worldMine.");
+            let state_key = if is_cs { "world_mine_state" } else { "mine_state" };
             let page = arg_i64(req, 0).unwrap_or(1001).max(1) as u32;
-            let position = arg_i64(req, 1).unwrap_or(1).clamp(1, 16) as u32;
+            let position = arg_i64(req, 1).unwrap_or(1).clamp(1, 9) as u32;
             let key = format!("{page}_{position}");
+            let mut was_owned = false;
             let res = store.mutate_player(uid, now_ts, |p| {
                 let mut st = p
                     .va_config
-                    .get("mine_state")
+                    .get(state_key)
                     .and_then(PlayerJson::as_object)
                     .cloned()
                     .unwrap_or_default();
-                let mut elapsed = 600u64;
                 if let Some(caps) = st.get_mut("captures").and_then(PlayerJson::as_object_mut) {
                     if let Some(old) = caps.remove(&key) {
+                        was_owned = true;
                         let bt = old.get("begin_time").and_then(PlayerJson::as_u64).unwrap_or(now_ts);
-                        elapsed = now_ts.saturating_sub(bt).max(60);
+                        let ext = old.get("extend_num").and_then(PlayerJson::as_u64).unwrap_or(0);
+                        let max_secs = 14_400u64.saturating_mul(ext.saturating_add(1));
+                        let elapsed = now_ts.saturating_sub(bt).max(60).min(max_secs);
+                        let prev_ct = st.get("capture_time").and_then(PlayerJson::as_u64).unwrap_or(0);
+                        st.insert("capture_time".into(), PlayerJson::from(prev_ct.saturating_add(elapsed)));
+                        p.va_config.insert(state_key.into(), PlayerJson::Object(st));
+                        let silver_gain = 50_000 + elapsed.saturating_mul(100);
+                        p.grant_currency(CurrencyType::Copper, silver_gain, now_ts);
                     }
                 }
-                let prev_ct = st.get("capture_time").and_then(PlayerJson::as_u64).unwrap_or(0);
-                st.insert("capture_time".into(), PlayerJson::from(prev_ct.saturating_add(elapsed)));
-                p.va_config.insert("mine_state".into(), PlayerJson::Object(st));
-                let silver_gain = 50_000 + elapsed.saturating_mul(100);
-                p.grant_currency(CurrencyType::Copper, silver_gain, now_ts);
                 Ok(())
             });
             if let Err(e) = res {
                 return Some(Err(map_player_err(e)));
             }
+            if !was_owned {
+                return Some(Ok(PlayerRpcSuccess {
+                    ret: Value::map([("ret", Value::String("not_owner".into()))]),
+                    caller_pushes: Vec::new(),
+                    peer_pushes: Vec::new(),
+                    refresh_roles_pid: None,
+                }));
+            }
             resync_gameplay_with_store(store, gameplay, data_store, uid);
             let updated = store.get_player(uid).expect("exists");
-            let clear_payload = Value::map([
-                ("uid", Value::Int(0)),
-                ("uname", Value::String(String::new())),
-                ("page", Value::Int(page as i32)),
-                ("position", Value::Int(position as i32)),
-                ("begin_time", Value::Int(0)),
-                ("extend_num", Value::Int(0)),
-            ]);
+            let push_method = match (is_cs, is_tm) {
+                (true, true) => "tmRe.worldMine.refreshMine",
+                (true, false) => "re.worldMine.refreshMine",
+                (false, true) => "tmRe.mine.refreshMine",
+                (false, false) => "re.mine.refreshMine",
+            };
+            let clear_payload = if is_cs {
+                Value::map([
+                    ("page", Value::Int(page as i32)),
+                    ("position", Value::Int(position as i32)),
+                    ("server_id", Value::Int(0)),
+                    ("pid", Value::Int(0)),
+                    ("begin_time", Value::Int(0)),
+                    ("extend_num", Value::Int(0)),
+                    ("guild_id", Value::Int(0)),
+                    ("group_id", Value::Int(0)),
+                ])
+            } else {
+                Value::map([
+                    ("uid", Value::Int(0)),
+                    ("pid", Value::Int(0)),
+                    ("uname", Value::String(String::new())),
+                    ("utid", Value::Int(1)),
+                    ("level", Value::Int(0)),
+                    ("fight_force", Value::Int(0)),
+                    ("page", Value::Int(page as i32)),
+                    ("position", Value::Int(position as i32)),
+                    ("begin_time", Value::Int(0)),
+                    ("extend_num", Value::Int(0)),
+                    ("guild_id", Value::Int(0)),
+                    ("guild", Value::String(String::new())),
+                    ("guild_icon", Value::Int(0)),
+                    ("bonus", Value::Int(0)),
+                    ("quality", Value::Int(1)),
+                    ("dress_id", Value::Int(0)),
+                ])
+            };
             Some(Ok(PlayerRpcSuccess {
                 ret: Value::map([("ret", Value::String("ok".into()))]),
                 caller_pushes: vec![
-                    S2cEnvelope::push("re.mine.refreshMine", clear_payload),
+                    S2cEnvelope::push(push_method, clear_payload).with_time(now_i64),
                     build_user_update_env(updated, is_tm, now_i64),
                 ],
                 peer_pushes: Vec::new(),
@@ -6209,52 +6480,116 @@ pub fn try_handle_player_rpc(
             }))
         }
 
-        "mine.extend" => {
+        "mine.extend" | "worldMine.extend" => {
+            let is_cs = m.starts_with("worldMine.");
+            let state_key = if is_cs { "world_mine_state" } else { "mine_state" };
             let page = arg_i64(req, 0).unwrap_or(1001).max(1) as u32;
-            let position = arg_i64(req, 1).unwrap_or(1).clamp(1, 16) as u32;
+            let position = arg_i64(req, 1).unwrap_or(1).clamp(1, 9) as u32;
             let key = format!("{page}_{position}");
-            let mut new_ext = 1u32;
+            let mut new_ext = 0u32;
             let mut bt_out = now_ts;
+            let mut status = "not_owner";
             let res = store.mutate_player(uid, now_ts, |p| {
-                let _ = p.consume_currency(CurrencyType::Gold, 20, now_ts);
                 let mut st = p
                     .va_config
-                    .get("mine_state")
+                    .get(state_key)
                     .and_then(PlayerJson::as_object)
                     .cloned()
                     .unwrap_or_default();
                 if let Some(caps) = st.get_mut("captures").and_then(PlayerJson::as_object_mut) {
                     if let Some(entry) = caps.get_mut(&key).and_then(PlayerJson::as_object_mut) {
                         let cur = entry.get("extend_num").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                        if cur >= 3 {
+                            status = "extend_limit";
+                            return Ok(());
+                        }
+                        p.consume_currency(CurrencyType::Gold, 20, now_ts)?;
                         new_ext = cur.saturating_add(1);
                         bt_out = entry.get("begin_time").and_then(PlayerJson::as_u64).unwrap_or(now_ts);
                         entry.insert("extend_num".to_string(), PlayerJson::from(new_ext));
+                        status = "ok";
                     }
                 }
-                p.va_config.insert("mine_state".into(), PlayerJson::Object(st));
+                if status == "ok" {
+                    p.va_config.insert(state_key.into(), PlayerJson::Object(st));
+                }
                 Ok(())
             });
             if let Err(e) = res {
                 return Some(Err(map_player_err(e)));
             }
+            if status != "ok" {
+                return Some(Ok(PlayerRpcSuccess {
+                    ret: Value::map([("ret", Value::String(status.into()))]),
+                    caller_pushes: Vec::new(),
+                    peer_pushes: Vec::new(),
+                    refresh_roles_pid: None,
+                }));
+            }
             resync_gameplay_with_store(store, gameplay, data_store, uid);
             let updated = store.get_player(uid).expect("exists");
-            let refresh_payload = Value::map([
-                ("uid", Value::Int(uid as i32)),
-                ("uname", Value::String(updated.uname.clone())),
-                ("utid", Value::Int(updated.utid as i32)),
-                ("level", Value::Int(updated.level as i32)),
-                ("fight_force", u64_to_amf3(updated.fc)),
-                ("page", Value::Int(page as i32)),
-                ("position", Value::Int(position as i32)),
-                ("begin_time", u64_to_amf3(bt_out)),
-                ("extend_num", Value::Int(new_ext as i32)),
-                ("guild_name", Value::String(String::new())),
-            ]);
+            let num_pid = updated.pid.parse::<i64>().unwrap_or(uid as i64).max(0) as u64;
+            let bonus = updated
+                .va_config
+                .get(state_key)
+                .and_then(|v| v.get("opened_tech"))
+                .and_then(PlayerJson::as_array)
+                .map(|a| (a.len() as i32) * 500)
+                .unwrap_or(0);
+            let push_method = match (is_cs, is_tm) {
+                (true, true) => "tmRe.worldMine.refreshMine",
+                (true, false) => "re.worldMine.refreshMine",
+                (false, true) => "tmRe.mine.refreshMine",
+                (false, false) => "re.mine.refreshMine",
+            };
+            let refresh_payload = if is_cs {
+                let va_extra = Value::map([
+                    ("uname", Value::String(updated.uname.clone())),
+                    ("level", Value::Int(updated.level as i32)),
+                    ("quality", Value::Int(1)),
+                    ("dressId", Value::Int(updated.dress_id as i32)),
+                    ("fightForce", u64_to_amf3(updated.fc)),
+                    ("guildName", Value::String(String::new())),
+                    ("guildIcon", Value::Int(0)),
+                    ("uid", Value::Int(uid as i32)),
+                    ("utid", Value::Int(updated.utid as i32)),
+                    ("bonus", Value::Int(bonus)),
+                ]);
+                Value::map([
+                    ("page", Value::Int(page as i32)),
+                    ("position", Value::Int(position as i32)),
+                    ("server_id", Value::Int(1)),
+                    ("pid", u64_to_amf3(num_pid)),
+                    ("begin_time", u64_to_amf3(bt_out)),
+                    ("extend_num", Value::Int(new_ext as i32)),
+                    ("guild_id", u64_to_amf3(updated.guild_id)),
+                    ("group_id", Value::Int(1)),
+                    ("va_extra", va_extra),
+                ])
+            } else {
+                Value::map([
+                    ("uid", Value::Int(uid as i32)),
+                    ("pid", u64_to_amf3(num_pid)),
+                    ("uname", Value::String(updated.uname.clone())),
+                    ("utid", Value::Int(updated.utid as i32)),
+                    ("level", Value::Int(updated.level as i32)),
+                    ("fight_force", u64_to_amf3(updated.fc)),
+                    ("page", Value::Int(page as i32)),
+                    ("position", Value::Int(position as i32)),
+                    ("begin_time", u64_to_amf3(bt_out)),
+                    ("extend_num", Value::Int(new_ext as i32)),
+                    ("guild_id", u64_to_amf3(updated.guild_id)),
+                    ("guild", Value::String(String::new())),
+                    ("guild_icon", Value::Int(0)),
+                    ("bonus", Value::Int(bonus)),
+                    ("quality", Value::Int(1)),
+                    ("dress_id", Value::Int(updated.dress_id as i32)),
+                ])
+            };
             Some(Ok(PlayerRpcSuccess {
                 ret: Value::map([("ret", Value::String("ok".into()))]),
                 caller_pushes: vec![
-                    S2cEnvelope::push("re.mine.refreshMine", refresh_payload),
+                    S2cEnvelope::push(push_method, refresh_payload).with_time(now_i64),
                     build_user_update_env(updated, is_tm, now_i64),
                 ],
                 peer_pushes: Vec::new(),
@@ -6262,47 +6597,131 @@ pub fn try_handle_player_rpc(
             }))
         }
 
-        "mine.leaveMine" => Some(Ok(PlayerRpcSuccess {
+        "mine.leaveMine" | "worldMine.leaveMine" => Some(Ok(PlayerRpcSuccess {
             ret: Value::String("ok".into()),
             caller_pushes: Vec::new(),
             peer_pushes: Vec::new(),
             refresh_roles_pid: None,
         })),
 
-        "mine.sendResult" => Some(Ok(PlayerRpcSuccess {
+        "mine.sendResult" | "worldMine.sendResult" => Some(Ok(PlayerRpcSuccess {
             ret: Value::map([("ret", Value::String("ok".into()))]),
             caller_pushes: Vec::new(),
             peer_pushes: Vec::new(),
             refresh_roles_pid: None,
         })),
 
-        "mine.getEnemyInfo" | "mine.getAllReport" | "mine.getGuildMine" => Some(Ok(PlayerRpcSuccess {
+        "mine.getEnemyInfo"
+        | "mine.getAllReport"
+        | "worldMine.getEnemyInfo"
+        | "worldMine.getAllReport" => Some(Ok(PlayerRpcSuccess {
             ret: Value::empty_array(),
             caller_pushes: Vec::new(),
             peer_pushes: Vec::new(),
             refresh_roles_pid: None,
         })),
 
-        "mine.getMineByUid" => {
+        "mine.getGuildMine" | "worldMine.getGuildMine" => {
+            let state_key = if m.starts_with("worldMine.") {
+                "world_mine_state"
+            } else {
+                "mine_state"
+            };
+            let req_field = arg_i64(req, 0).unwrap_or(1);
             let p = store.get_player(uid).expect("exists");
+            let mut counts: BTreeMap<i64, i32> = BTreeMap::new();
+            if p.guild_id > 0 {
+                if let Some(caps) = p
+                    .va_config
+                    .get(state_key)
+                    .and_then(|v| v.get("captures"))
+                    .and_then(PlayerJson::as_object)
+                {
+                    for cap in caps.values() {
+                        if let Some(page) = cap.get("page").and_then(PlayerJson::as_i64) {
+                            let matches_field = (req_field == 2 && page >= 2000)
+                                || (req_field != 2 && page < 2000);
+                            if matches_field {
+                                *counts.entry(page).or_insert(0) += 1;
+                            }
+                        }
+                    }
+                }
+            }
+            let assoc: Vec<(String, Value)> = counts
+                .into_iter()
+                .map(|(page, cnt)| (page.to_string(), Value::Int(cnt)))
+                .collect();
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::Array {
+                    dense: Vec::new(),
+                    assoc,
+                },
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "mine.getMineByUid" | "worldMine.getMineByServerIdAndPid" => {
+            let is_cs = m.starts_with("worldMine.");
+            let state_key = if is_cs { "world_mine_state" } else { "mine_state" };
+            let target_uid = if is_cs {
+                arg_i64(req, 1)
+                    .filter(|&v| v > 0)
+                    .map(|v| v as u64)
+                    .unwrap_or(uid)
+            } else {
+                arg_i64(req, 0)
+                    .filter(|&v| v > 0)
+                    .map(|v| v as u64)
+                    .unwrap_or(uid)
+            };
             let mut arr = Vec::new();
-            if let Some(caps) = p
-                .va_config
-                .get("mine_state")
-                .and_then(|v| v.get("captures"))
-                .and_then(PlayerJson::as_object)
-            {
-                if let Some(cap) = caps.values().next() {
-                    let page = cap.get("page").and_then(PlayerJson::as_i64).unwrap_or(1001) as i32;
-                    let position = cap.get("position").and_then(PlayerJson::as_i64).unwrap_or(1) as i32;
-                    arr.push(Value::map([
-                        ("page", Value::Int(page)),
-                        ("position", Value::Int(position)),
-                    ]));
+            if let Some(p) = store.get_player(target_uid) {
+                if let Some(caps) = p
+                    .va_config
+                    .get(state_key)
+                    .and_then(|v| v.get("captures"))
+                    .and_then(PlayerJson::as_object)
+                {
+                    if let Some(cap) = caps.values().next() {
+                        let page = cap.get("page").and_then(PlayerJson::as_i64).unwrap_or(1001) as i32;
+                        let position = cap.get("position").and_then(PlayerJson::as_i64).unwrap_or(1) as i32;
+                        arr.push(Value::map([
+                            ("page", Value::Int(page)),
+                            ("position", Value::Int(position)),
+                        ]));
+                    }
                 }
             }
             Some(Ok(PlayerRpcSuccess {
                 ret: Value::dense_array(arr),
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "worldMine.getFormationData" => {
+            let target_uid = arg_i64(req, 2)
+                .or_else(|| arg_i64(req, 1))
+                .filter(|&v| v > 0)
+                .map(|v| v as u64)
+                .unwrap_or(uid);
+            let p = store
+                .get_player(target_uid)
+                .or_else(|| store.get_player(uid))
+                .expect("exists");
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::map([
+                    ("uid", Value::Int(p.uid as i32)),
+                    ("uname", Value::String(p.uname.clone())),
+                    ("utid", Value::Int(p.utid as i32)),
+                    ("level", Value::Int(p.level as i32)),
+                    ("fight_force", u64_to_amf3(p.fc)),
+                    ("squad", Value::empty_array()),
+                ]),
                 caller_pushes: Vec::new(),
                 peer_pushes: Vec::new(),
                 refresh_roles_pid: None,
