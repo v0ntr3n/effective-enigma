@@ -5094,9 +5094,16 @@ impl TimeMachineTraderEngine {
     pub fn unlock_high_fund(&mut self, uid: u64, now_ts: u64) {
         let st = self.sync_day(uid, now_ts);
         st.fund_high = true;
-        if st.fund_exp < 100 {
-            st.fund_exp = 100;
+        st.fund_exp = st.fund_exp.saturating_add(500).max(500);
+    }
+
+    /// Adds trader fund EXP (`100` per tier up to `3000` for tier 30).
+    pub fn add_fund_exp(&mut self, uid: u64, delta: u32, now_ts: u64) {
+        if delta == 0 {
+            return;
         }
+        let st = self.sync_day(uid, now_ts);
+        st.fund_exp = st.fund_exp.saturating_add(delta).min(3_000);
     }
 
     /// Awards Hành Thương pass EXP (`+10` per TM copy clear/sweep, `timeMachine_shop_fund` max 3000).
@@ -5123,6 +5130,7 @@ impl TimeMachineTraderEngine {
             return Err("free_gift_already_claimed");
         }
         staged_st.daily_free_bought = 1;
+        staged_st.fund_exp = staged_st.fund_exp.saturating_add(100).min(3_000);
         let pushes = grant_rewards_to_player(
             player,
             &[RewardEntry::Item { tid: 22102, qty: 25 }],

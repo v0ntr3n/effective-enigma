@@ -1037,7 +1037,7 @@ fn reborn_kind_for_method(m: &str) -> Option<(RefineryRebornKind, bool, bool)> {
         "refinery.rebornRune" | "refinery.rebornGem" => (RefineryRebornKind::Rune, false),
         "heroPill.reborn" | "refinery.rebornHeroPill" => (RefineryRebornKind::HeroPill, true),
         "dress.rebornDress" | "heroSkin.reborn" | "refinery.rebornDress" => {
-            (RefineryRebornKind::Dress, true)
+            (RefineryRebornKind::Dress, false)
         }
         "soulSkill.reborn" | "refinery.rebornSoulSkill" => (RefineryRebornKind::SoulSkill, true),
         _ => return None,
@@ -2753,6 +2753,8 @@ pub fn try_handle_player_rpc(
                     Err(code) => return Some(Err(code)),
                 }
             };
+            let mut new_dress_lv = 0u32;
+            let mut spent_copper = 0u64;
             let res = store.mutate_player(uid, now_ts, |p| {
                 match m {
                     "dress.setAttrDress" => {
@@ -2760,8 +2762,20 @@ pub fn try_handle_player_rpc(
                     }
                     "dress.reinforce" | "dress.reinforceOneKey" => {
                         let step = if m == "dress.reinforceOneKey" { 5 } else { 1 };
+                        let cost = u64::from(step) * 10_000;
+                        if p.currency(CurrencyType::Copper) >= cost {
+                            let _ = p.consume_currency(CurrencyType::Copper, cost, now_ts);
+                            spent_copper = cost;
+                        }
                         let lv = p.dress_info.entry(dress_id).or_insert(0);
                         *lv = (*lv).saturating_add(step);
+                        new_dress_lv = *lv;
+                    }
+                    "dress.set" => {
+                        p.dress_id = dress_id;
+                        if dress_id > 0 {
+                            p.dress_info.entry(dress_id).or_insert(1);
+                        }
                     }
                     _ => {
                         p.dress_id = dress_id;
@@ -2780,6 +2794,81 @@ pub fn try_handle_player_rpc(
             }
             resync_gameplay_with_store(store, gameplay, data_store, uid);
             let updated = store.get_player(uid).expect("exists");
+            let ret = if m == "dress.reinforceOneKey" {
+                Value::map([
+                    ("level", Value::Int(new_dress_lv as i32)),
+                    ("copper", u64_to_amf3(spent_copper)),
+                ])
+            } else {
+                Value::Bool(true)
+            };
+            Some(Ok(PlayerRpcSuccess {
+                ret,
+                caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        // Protagonist Destiny / Astrolabe (`[tm]destiny.addNode`, `[tm]destiny.oneKeyAddNode`, `newDestiny.addNode`)
+        "destiny.addNode" | "destiny.oneKeyAddNode" | "newDestiny.addNode" => {
+            let step = if m == "destiny.oneKeyAddNode" { 5u32 } else { 1u32 };
+            let mut new_destiny = 0i32;
+            let mut new_star = 0u32;
+            let res = store.mutate_player(uid, now_ts, |p| {
+                p.destiny = p.destiny.saturating_add(step as i32);
+                p.destiny_star = p.destiny_star.saturating_add(step);
+                new_destiny = p.destiny;
+                new_star = p.destiny_star;
+                p.recalculate_fight_force();
+                Ok(())
+            });
+            if let Err(e) = res {
+                return Some(Err(map_player_err(e)));
+            }
+            resync_gameplay_with_store(store, gameplay, data_store, uid);
+            let updated = store.get_player(uid).expect("exists");
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::map([
+                    ("ret", Value::String("ok".into())),
+                    ("destiny", Value::Int(new_destiny)),
+                    ("destiny_star", Value::Int(new_star as i32)),
+                ]),
+                caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        // Formation Book (`[tm]formationBook.{levelUp,useFormationBook,reset}`)
+        "formationBook.levelUp" | "formationBook.useFormationBook" | "formationBook.reset" => {
+            let book_id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            let res = store.mutate_player(uid, now_ts, |p| {
+                match m {
+                    "formationBook.levelUp" => {
+                        let lv = p.formation.formation_book.lv_info.entry(book_id).or_insert(0);
+                        *lv = lv.saturating_add(1);
+                    }
+                    "formationBook.useFormationBook" => {
+                        p.formation.formation_book.cur_use = book_id;
+                        p.formation.formation_book.lv_info.entry(book_id).or_insert(1);
+                    }
+                    "formationBook.reset" => {
+                        p.formation.formation_book.lv_info.remove(&book_id);
+                        if p.formation.formation_book.cur_use == book_id {
+                            p.formation.formation_book.cur_use = 0;
+                        }
+                    }
+                    _ => {}
+                }
+                p.recalculate_fight_force();
+                Ok(())
+            });
+            if let Err(e) = res {
+                return Some(Err(map_player_err(e)));
+            }
+            resync_gameplay_with_store(store, gameplay, data_store, uid);
+            let updated = store.get_player(uid).expect("exists");
             Some(Ok(PlayerRpcSuccess {
                 ret: Value::String("ok".into()),
                 caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
@@ -2788,7 +2877,261 @@ pub fn try_handle_player_rpc(
             }))
         }
 
-        // Quality promotions (`heroGold.*`, `darkGold.*`, `purpleGold.*`, `colorGold.*`, `nirvanaGold.*`, `gildGold.*`, `ironGold.*`, `forge.to*`)
+        // Time Machine Ploy (`[tm]ploy.{getInfo,getPloy,upgradePloy,equipPloy,removePloy,transPloy}`)
+        "ploy.getInfo" => {
+            let Some(profile) = store.get_player(uid) else {
+                return Some(Err("player_missing".into()));
+            };
+            let state = profile
+                .va_config
+                .get("tm_ploy")
+                .and_then(PlayerJson::as_object);
+            let ploys = state
+                .and_then(|m| m.get("ploys"))
+                .map(player_json_to_amf3)
+                .unwrap_or_else(Value::empty_array);
+            let slot = state
+                .and_then(|m| m.get("slot"))
+                .map(player_json_to_amf3)
+                .unwrap_or_else(Value::empty_array);
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::map([("ploys", ploys), ("slot", slot)]),
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+        "ploy.getPloy"
+        | "ploy.upgradePloy"
+        | "ploy.equipPloy"
+        | "ploy.removePloy"
+        | "ploy.transPloy" => {
+            let a0 = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            let a1 = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
+            let res = store.mutate_player(uid, now_ts, |p| {
+                let mut root = p
+                    .va_config
+                    .get("tm_ploy")
+                    .and_then(PlayerJson::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                let mut ploys = root
+                    .get("ploys")
+                    .and_then(PlayerJson::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                let mut slot = root
+                    .get("slot")
+                    .and_then(PlayerJson::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                match m {
+                    "ploy.getPloy" => {
+                        ploys.entry(a0.to_string()).or_insert_with(|| PlayerJson::from(1u32));
+                    }
+                    "ploy.upgradePloy" => {
+                        let cur = ploys
+                            .get(&a0.to_string())
+                            .and_then(PlayerJson::as_i64)
+                            .unwrap_or(0) as u32;
+                        ploys.insert(a0.to_string(), PlayerJson::from(cur.saturating_add(1)));
+                    }
+                    "ploy.equipPloy" => {
+                        slot.insert(a1.to_string(), PlayerJson::from(a0));
+                    }
+                    "ploy.removePloy" => {
+                        slot.remove(&a0.to_string());
+                    }
+                    "ploy.transPloy" => {
+                        let prev = slot.remove(&a0.to_string());
+                        if let Some(val) = prev {
+                            slot.insert(a1.to_string(), val);
+                        }
+                    }
+                    _ => {}
+                }
+                root.insert("ploys".into(), PlayerJson::Object(ploys));
+                root.insert("slot".into(), PlayerJson::Object(slot));
+                p.va_config.insert("tm_ploy".into(), PlayerJson::Object(root));
+                p.recalculate_fight_force();
+                Ok(())
+            });
+            if let Err(e) = res {
+                return Some(Err(map_player_err(e)));
+            }
+            resync_gameplay_with_store(store, gameplay, data_store, uid);
+            let updated = store.get_player(uid).expect("exists");
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::String("ok".into()),
+                caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        // Great Seal (`[tm]greatSeal.{getInfo,compose,levelUp,addStar,equip,unload,transfer,reborn}`)
+        "greatSeal.getInfo" => {
+            let Some(profile) = store.get_player(uid) else {
+                return Some(Err("player_missing".into()));
+            };
+            let ret = profile
+                .va_config
+                .get("great_seal")
+                .map(player_json_to_amf3)
+                .unwrap_or_else(Value::empty_array);
+            Some(Ok(PlayerRpcSuccess {
+                ret,
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+        "greatSeal.compose"
+        | "greatSeal.levelUp"
+        | "greatSeal.addStar"
+        | "greatSeal.equip"
+        | "greatSeal.unload"
+        | "greatSeal.transfer"
+        | "greatSeal.reborn" => {
+            let seal_id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            let pos = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
+            let res = store.mutate_player(uid, now_ts, |p| {
+                let mut seals = p
+                    .va_config
+                    .get("great_seal")
+                    .and_then(PlayerJson::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                let key = seal_id.to_string();
+                let mut entry = seals
+                    .get(&key)
+                    .and_then(PlayerJson::as_object)
+                    .cloned()
+                    .unwrap_or_else(|| {
+                        let mut e = BTreeMap::new();
+                        e.insert("id".into(), PlayerJson::from(seal_id));
+                        e.insert("level".into(), PlayerJson::from(1u32));
+                        e.insert("star".into(), PlayerJson::from(0u32));
+                        e.insert("pos".into(), PlayerJson::from(0u32));
+                        e
+                    });
+                match m {
+                    "greatSeal.compose" => {}
+                    "greatSeal.levelUp" => {
+                        let lv = entry.get("level").and_then(PlayerJson::as_i64).unwrap_or(1) as u32;
+                        entry.insert("level".into(), PlayerJson::from(lv.saturating_add(1)));
+                    }
+                    "greatSeal.addStar" => {
+                        let st = entry.get("star").and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
+                        entry.insert("star".into(), PlayerJson::from(st.saturating_add(1)));
+                    }
+                    "greatSeal.equip" | "greatSeal.transfer" => {
+                        entry.insert("pos".into(), PlayerJson::from(pos));
+                    }
+                    "greatSeal.unload" => {
+                        entry.insert("pos".into(), PlayerJson::from(0u32));
+                    }
+                    "greatSeal.reborn" => {
+                        entry.insert("level".into(), PlayerJson::from(1u32));
+                        entry.insert("star".into(), PlayerJson::from(0u32));
+                    }
+                    _ => {}
+                }
+                seals.insert(key, PlayerJson::Object(entry));
+                p.va_config.insert("great_seal".into(), PlayerJson::Object(seals));
+                p.recalculate_fight_force();
+                Ok(())
+            });
+            if let Err(e) = res {
+                return Some(Err(map_player_err(e)));
+            }
+            resync_gameplay_with_store(store, gameplay, data_store, uid);
+            let updated = store.get_player(uid).expect("exists");
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::String("ok".into()),
+                caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        // Equipment Evolve & Star Upgrade (`forge.armEvolve`, `forge.upgradeStar*`)
+        "forge.armEvolve"
+        | "forge.upgradeStar"
+        | "forge.upgradeStarAwake"
+        | "forge.upgradeStarTreasure" => {
+            let target = arg_i64(req, 0).unwrap_or(0);
+            if target <= 0 {
+                return Some(Err("invalid_item_id".to_string()));
+            }
+            let tid_u64 = target as u64;
+            let mut bag_upserted = Vec::new();
+            let field_key = if m == "forge.armEvolve" {
+                "evolve_level"
+            } else {
+                "star_level"
+            };
+            let res = store.mutate_player(uid, now_ts, |p| {
+                let mut found = false;
+                if let Some(gid) = resolve_bag_gid(p, tid_u64) {
+                    if let Some(bt) = BagType::from_gid(gid) {
+                        if let Some(it) = p.inventory.bags.get_mut(&bt).and_then(|s| s.get_mut(&gid))
+                        {
+                            let cur = it
+                                .va_item_text
+                                .get(field_key)
+                                .and_then(PlayerJson::as_i64)
+                                .unwrap_or(0) as u32;
+                            it.va_item_text
+                                .insert(field_key.into(), PlayerJson::from(cur.saturating_add(1)));
+                            bag_upserted.push(it.clone());
+                            found = true;
+                        }
+                    }
+                }
+                if !found {
+                    for sm in p.formation.arming.values_mut() {
+                        for it in sm.values_mut() {
+                            if it.item_id == tid_u64 {
+                                let cur = it
+                                    .va_item_text
+                                    .get(field_key)
+                                    .and_then(PlayerJson::as_i64)
+                                    .unwrap_or(0) as u32;
+                                it.va_item_text.insert(
+                                    field_key.into(),
+                                    PlayerJson::from(cur.saturating_add(1)),
+                                );
+                                found = true;
+                            }
+                        }
+                    }
+                }
+                if !found {
+                    return Err(PlayerError::ItemNotFound(tid_u64.to_string()));
+                }
+                p.recalculate_fight_force();
+                Ok(())
+            });
+            if let Err(e) = res {
+                return Some(Err(map_player_err(e)));
+            }
+            resync_gameplay_with_store(store, gameplay, data_store, uid);
+            let updated = store.get_player(uid).expect("exists");
+            let mut pushes = Vec::new();
+            if let Some(bp) = build_bag_update_env(&bag_upserted, &[], is_tm, now_i64) {
+                pushes.push(bp);
+            }
+            pushes.push(build_user_update_env(updated, is_tm, now_i64));
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::String("ok".into()),
+                caller_pushes: pushes,
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        // Quality promotions & talent gifts (`heroGold.*`, `darkGold.*`, `purpleGold.*`, `colorGold.*`, `nirvanaGold.*`, `gildGold.*`, `ironGold.*`, `forge.to*`)
         _ if m.starts_with("heroGold.")
             || m.starts_with("darkGold.")
             || m.starts_with("purpleGold.")
@@ -2804,6 +3147,8 @@ pub fn try_handle_player_rpc(
             }
             let tid_u64 = target as u64;
             let is_forge_to = m.starts_with("forge.to");
+            let is_gift_add = m.contains("addHero") && m.ends_with("Gift");
+            let is_gift_reset = m.contains("resetHero") && m.ends_with("Gift");
             let mut bag_upserted = Vec::new();
             let res = store.mutate_player(uid, now_ts, |p| {
                 let has_hero = p.heroes.contains_key(&tid_u64);
@@ -2828,40 +3173,101 @@ pub fn try_handle_player_rpc(
                         PlayerError::HeroNotFound(tid_u64)
                     });
                 }
-                p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
+                if !is_gift_add && !is_gift_reset && m != "heroGold.activateTask" {
+                    p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
+                }
                 if let Some(h) = p.heroes.get_mut(&tid_u64) {
-                    if m.starts_with("darkGold.") {
-                        h.dark_gold_rank = h.dark_gold_rank.max(1);
-                        h.dark_gold_level = h.dark_gold_level.saturating_add(1);
-                    } else if m.starts_with("purpleGold.") {
-                        h.purple_gold_rank = h.purple_gold_rank.max(1);
-                        h.purple_gold_level = h.purple_gold_level.saturating_add(1);
-                    } else if m.starts_with("colorGold.") {
-                        h.color_gold_rank = h.color_gold_rank.max(1);
-                        h.color_gold_level = h.color_gold_level.saturating_add(1);
-                    } else if m.starts_with("nirvanaGold.") {
-                        h.nirvana_gold_rank = h.nirvana_gold_rank.max(1);
-                        h.nirvana_gold_level = h.nirvana_gold_level.saturating_add(1);
-                    } else if m.starts_with("gildGold.") {
-                        h.gild_gold_rank = h.gild_gold_rank.max(1);
-                        h.gild_gold_level = h.gild_gold_level.saturating_add(1);
-                    } else if m.starts_with("ironGold.") {
-                        h.iron_gold_rank = h.iron_gold_rank.max(1);
-                        h.iron_gold_level = h.iron_gold_level.saturating_add(1);
-                    } else {
+                    if m == "heroGold.activateTask" {
+                        h.gold_status = 1;
+                    } else if m == "heroGold.receiveTask" {
+                        h.gold_status = 2;
                         h.gold_rank = h.gold_rank.max(1);
-                        h.gold_level = h.gold_level.saturating_add(1);
+                    } else if is_gift_add || is_gift_reset {
+                        let tier_key = if m.starts_with("ironGold.") {
+                            "iron_gold_gift"
+                        } else if m.starts_with("gildGold.") {
+                            "gild_gold_gift"
+                        } else if m.starts_with("nirvanaGold.") {
+                            "nirvana_gold_gift"
+                        } else {
+                            "color_gold_gift"
+                        };
+                        let cfg_key = format!("hero_gift_{tid_u64}_{tier_key}");
+                        let _ = h;
+                        if is_gift_reset {
+                            p.va_config.insert(cfg_key, PlayerJson::empty_object());
+                        } else {
+                            let gift_id = arg_i64(req, 1).unwrap_or(1).max(1).to_string();
+                            let mut gmap = p
+                                .va_config
+                                .get(&cfg_key)
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
+                            let cur = gmap.get(&gift_id).and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
+                            gmap.insert(gift_id, PlayerJson::from(cur.saturating_add(1)));
+                            p.va_config.insert(cfg_key, PlayerJson::Object(gmap));
+                        }
+                    } else {
+                        let roll = |rank: &mut u32, level: &mut u32| {
+                            *level = level.saturating_add(1);
+                            if *level >= 5 {
+                                *rank = rank.saturating_add(1);
+                                *level = 0;
+                            } else {
+                                *rank = (*rank).max(1);
+                            }
+                        };
+                        if m.starts_with("darkGold.") {
+                            roll(&mut h.dark_gold_rank, &mut h.dark_gold_level);
+                        } else if m.starts_with("purpleGold.") {
+                            roll(&mut h.purple_gold_rank, &mut h.purple_gold_level);
+                        } else if m.starts_with("colorGold.") {
+                            roll(&mut h.color_gold_rank, &mut h.color_gold_level);
+                        } else if m.starts_with("nirvanaGold.") {
+                            roll(&mut h.nirvana_gold_rank, &mut h.nirvana_gold_level);
+                        } else if m.starts_with("gildGold.") {
+                            roll(&mut h.gild_gold_rank, &mut h.gild_gold_level);
+                        } else if m.starts_with("ironGold.") {
+                            roll(&mut h.iron_gold_rank, &mut h.iron_gold_level);
+                        } else {
+                            roll(&mut h.gold_rank, &mut h.gold_level);
+                        }
                     }
                     p.recalculate_fight_force();
                     return Ok(());
                 }
-                // Equipment quality promotion
+                // Equipment quality promotion (increment rank/level cleanly per tier)
+                let tier_rank_key = if m.contains("IronGold") {
+                    "iron_gold_rank"
+                } else if m.contains("GildGold") {
+                    "gild_gold_rank"
+                } else if m.contains("NirvanaGold") {
+                    "nirvana_gold_rank"
+                } else if m.contains("ColorGold") {
+                    "color_gold_rank"
+                } else if m.contains("PurpleGold") {
+                    "purple_gold_rank"
+                } else if m.contains("DarkGold") {
+                    "dark_gold_rank"
+                } else if m.contains("Red") {
+                    "red_rank"
+                } else {
+                    "gold_rank"
+                };
                 if let Some(gid) = bag_gid_opt {
                     if let Some(bt) = BagType::from_gid(gid) {
                         if let Some(it) = p.inventory.bags.get_mut(&bt).and_then(|s| s.get_mut(&gid))
                         {
-                            it.va_item_text
-                                .insert("gold_rank".into(), PlayerJson::from(1u32));
+                            let cur = it
+                                .va_item_text
+                                .get(tier_rank_key)
+                                .and_then(PlayerJson::as_i64)
+                                .unwrap_or(0) as u32;
+                            it.va_item_text.insert(
+                                tier_rank_key.into(),
+                                PlayerJson::from(cur.saturating_add(1)),
+                            );
                             bag_upserted.push(it.clone());
                         }
                     }
@@ -2869,8 +3275,15 @@ pub fn try_handle_player_rpc(
                     for sm in p.formation.arming.values_mut() {
                         for it in sm.values_mut() {
                             if it.item_id == tid_u64 {
-                                it.va_item_text
-                                    .insert("gold_rank".into(), PlayerJson::from(1u32));
+                                let cur = it
+                                    .va_item_text
+                                    .get(tier_rank_key)
+                                    .and_then(PlayerJson::as_i64)
+                                    .unwrap_or(0) as u32;
+                                it.va_item_text.insert(
+                                    tier_rank_key.into(),
+                                    PlayerJson::from(cur.saturating_add(1)),
+                                );
                             }
                         }
                     }

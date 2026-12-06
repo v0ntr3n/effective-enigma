@@ -6954,7 +6954,23 @@ fn m3_iter3_time_machine_and_dota_strict_all() {
         .and_then(|l| l.get_field("copyData"))
         .is_some());
 
-    // 5. tmProgress.getInfo & tmProgress.receiveReward (MHT layer 21 => "3" == 10021 => ID 301 eligible!)
+    // 5. tmProgress.getInfo & tmProgress.receiveReward (advance TM Dota to layer 21 => "3" == 10021 => ID 301 eligible!)
+    assert_eq!(
+        client
+            .call_rpc("tmDota.attackNormalTower", vec![Value::Int(21)], false)
+            .err,
+        "ok"
+    );
+    assert_eq!(
+        client
+            .call_rpc(
+                "tmDota.resultNormalTower",
+                vec![Value::Int(21), Value::empty_array(), Value::Bool(true)],
+                false,
+            )
+            .err,
+        "ok"
+    );
     let prog = client.call_rpc("tmProgress.getInfo", vec![], false);
     assert_eq!(prog.err, "ok");
     assert_eq!(

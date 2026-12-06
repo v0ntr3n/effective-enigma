@@ -1601,6 +1601,8 @@ impl CrossGuildEngine {
         DtoValue::map([
             ("ret", DtoValue::from("ok")),
             ("level", DtoValue::from(new_lv)),
+            ("curExp", DtoValue::from(u64::from(new_lv) * 100)),
+            ("sub", DtoValue::Map(BTreeMap::new())),
         ])
     }
 

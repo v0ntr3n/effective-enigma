@@ -2591,7 +2591,7 @@ impl GameplayEngine {
                 // --- Time Machine Progress, TreasureBox, HeroBook, CrossGuildWar, WorldChampion ---
                 "progress.getInfo" => {
                     let max_copy = self.copy.max_tm_copy_stage_id(uid);
-                    let max_dota = self.dota_tower.max_normal_layer(uid);
+                    let max_dota = self.tm_dota_tower.max_normal_layer(uid);
                     Ok(self
                         .tm_progress
                         .get_info(&self.players[&uid], max_copy, max_dota))
@@ -2600,7 +2600,7 @@ impl GameplayEngine {
                     let id = parse_optional_positive_dto_u32(req.args.first(), "invalid_reward_id")?
                         .unwrap_or(0);
                     let max_copy = self.copy.max_tm_copy_stage_id(uid);
-                    let max_dota = self.dota_tower.max_normal_layer(uid);
+                    let max_dota = self.tm_dota_tower.max_normal_layer(uid);
                     let player = self.players.get_mut(&uid).unwrap();
                     self.tm_progress
                         .receive_reward(player, max_copy, max_dota, id, now_ts)
@@ -2617,12 +2617,17 @@ impl GameplayEngine {
                     let explicit_count =
                         parse_optional_positive_dto_u32(req.args.get(1), "invalid_open_count")?;
                     let player = self.players.get_mut(&uid).unwrap();
-                    self.tm_treasure_box
-                        .open_box(player, box_id, explicit_count, now_ts)
-                        .map(|(ret, pushes)| {
+                    let res = self
+                        .tm_treasure_box
+                        .open_box(player, box_id, explicit_count, now_ts);
+                    match res {
+                        Ok((ret, pushes)) => {
+                            self.trader_shop.add_fund_exp(uid, 100, now_ts);
                             client_pushes.extend(pushes);
-                            ret
-                        })
+                            Ok(ret)
+                        }
+                        Err(e) => Err(e),
+                    }
                 }
                 "timeMachineTreasureBox.boxLevelUp" => {
                     let box_id =
@@ -2797,15 +2802,16 @@ impl GameplayEngine {
                     client_pushes.extend(pushes);
                     Ok(DtoValue::from("ok"))
                 }
-                "formationBook.levelUp"
-                | "formationBook.reset"
-                | "formationBook.useFormationBook" => Ok(DtoValue::from("ok")),
                 "dota.sweepNormalByAssistant" | "dota.sweepEliteByAssistant" => {
                     let Some(player) = self.players.get_mut(&uid) else {
                         return Err("player_missing");
                     };
                     let mode = if norm_method == "dota.sweepEliteByAssistant" { 1u32 } else { 0u32 };
-                    let (ret, pushes) = self.dota_tower.sweep(player, mode, now_ts)?;
+                    let (ret, pushes) = if is_tm {
+                        self.tm_dota_tower.sweep(player, mode, now_ts)?
+                    } else {
+                        self.dota_tower.sweep(player, mode, now_ts)?
+                    };
                     client_pushes.extend(pushes);
                     Ok(ret)
                 }

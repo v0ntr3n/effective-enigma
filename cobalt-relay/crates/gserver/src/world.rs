@@ -2429,19 +2429,9 @@ impl ServerWorld {
                 now_i64,
             ),
 
-            "furnacesTreasures.getInfo" | "greatSeal.getInfo" => {
+            "furnacesTreasures.getInfo" => {
                 Self::ok_reply(req, session, Value::empty_array(), now_i64)
             }
-
-            "ploy.getInfo" => Self::ok_reply(
-                req,
-                session,
-                Value::map([
-                    ("ploys", Value::empty_array()),
-                    ("slot", Value::empty_array()),
-                ]),
-                now_i64,
-            ),
 
             "crossServerRobGrain.getInfo" => Self::ok_reply(
                 req,
@@ -2619,7 +2609,11 @@ impl ServerWorld {
                 let mut rows: Vec<(PlayerProfile, u32)> = local_profiles
                     .into_iter()
                     .map(|p| {
-                        let layer = guard.gameplay.dota_tower.max_normal_layer(p.uid);
+                        let layer = if req_is_tm {
+                            guard.gameplay.tm_dota_tower.max_normal_layer(p.uid)
+                        } else {
+                            guard.gameplay.dota_tower.max_normal_layer(p.uid)
+                        };
                         (p, layer)
                     })
                     .collect();
