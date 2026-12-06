@@ -2894,7 +2894,7 @@ fn wave2_raffle_shops_vip_and_s2c_ordering_e2e() {
     assert!(arena_coin_before >= 200, "expected arena_coin >= 200, got {arena_coin_before}");
     let ar_shop = client.call_rpc("shop.getInfo", vec![Value::Int(2)], false);
     let ar_gk = ar_shop.ret.get_field("goods_key").and_then(Value::as_i64).unwrap_or(0).to_string();
-    // Slot idx=7 (`id=7`) costs `200` `arena_coin`
+    // Slot idx=7 (`id=7`, `shop.db:arena_ware`) costs `1500` `arena_coin`
     assert_eq!(
         client
             .call_rpc(
@@ -2919,7 +2919,7 @@ fn wave2_raffle_shops_vip_and_s2c_ordering_e2e() {
         .unwrap_or(0);
     assert_eq!(
         arena_coin_before - arena_coin_after,
-        200,
+        1500,
         "spent arena_coin must sync back to PlayerStore without .max() resurrection"
     );
 

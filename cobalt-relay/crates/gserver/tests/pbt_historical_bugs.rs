@@ -203,7 +203,7 @@ fn pbt_i3_i7_i16_i17_cross_system_invariants() {
 
     // I7: TM S2C push rewrites
     for (src_cb, exp_cb) in [
-        ("re.chat.getMsg", "re.tmChat.getMsg"),
+        ("re.reward.new", "re.tmReward.new"),
         ("dailytask.updateTask", "tmDailytask.updateTask"),
         ("sc.achievements.getNewAchievement", "sc.tmAchievements.getNewAchievement"),
     ] {

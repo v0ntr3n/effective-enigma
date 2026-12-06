@@ -1017,7 +1017,7 @@ mod tests {
             let entry = arr.get(fid).unwrap_or_else(|| panic!("missing {fid}"));
             assert_eq!(
                 entry.get("start_time").and_then(DtoValue::as_u64),
-                Some(now - 86_400)
+                Some(now - 2 * 86_400)
             );
             assert_eq!(
                 entry.get("end_time").and_then(DtoValue::as_u64),

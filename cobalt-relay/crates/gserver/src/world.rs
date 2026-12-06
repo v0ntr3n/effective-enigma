@@ -3314,6 +3314,16 @@ fn gp_register_and_role(
                 .trader_shop
                 .import_player_state(profile.uid, &player_json_to_dto(v));
         }
+        if let Some(v) = tm_prof.raffle_state.get("gp_tm_treasure_box") {
+            gameplay
+                .tm_treasure_box
+                .import_player_state(profile.uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = tm_prof.raffle_state.get("gp_tm_progress") {
+            gameplay
+                .tm_progress
+                .import_player_state(profile.uid, &player_json_to_dto(v));
+        }
     }
     roles_by_pid
         .entry(profile.pid.clone())
