@@ -8,6 +8,7 @@ Never copy an old input over the checkout. Unknown state fails closed.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -20,11 +21,17 @@ BUILD = ROOT / "build"
 MANIFEST = BUILD / ".ci-tree-manifest.json"
 SCHEMA = 1
 CPP_EXT = {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".inl"}
+IO_WORKERS = min(16, max(4, (os.cpu_count() or 4) * 2))
 
 
 def sha(path: Path) -> str:
     with path.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def _hash_stat_pair(item: tuple[str, Path]) -> tuple[str, list]:
+    name, p = item
+    return name, [sha(p), p.stat().st_mtime_ns]
 
 
 def git(*args: str) -> bytes:
@@ -37,15 +44,18 @@ def mutable(name: str) -> bool:
 
 
 def tracked() -> dict[str, list]:
-    result = {}
+    items: list[tuple[str, Path]] = []
     for name in git("ls-files", "-z", "--", ".").decode("utf-8").split("\0"):
         if not name:
             continue
         p = ROOT / name
         if not p.is_file() or p.is_symlink() or not p.resolve().is_relative_to(ROOT):
             raise ValueError(f"unsupported tracked input: {name}")
-        result[name] = [sha(p), p.stat().st_mtime_ns]
-    return result
+        items.append((name, p))
+    if len(items) < 32:
+        return dict(_hash_stat_pair(it) for it in items)
+    with ThreadPoolExecutor(max_workers=IO_WORKERS) as pool:
+        return dict(pool.map(_hash_stat_pair, items, chunksize=32))
 
 
 def walk(root: Path):
@@ -75,10 +85,15 @@ def dependency_roots() -> dict[str, Path]:
 
 
 def dependencies() -> dict[str, dict]:
-    return {
-        label: {name: [sha(p), p.stat().st_mtime_ns] for name, p in walk(root)}
-        for label, root in dependency_roots().items()
-    }
+    result: dict[str, dict] = {}
+    with ThreadPoolExecutor(max_workers=IO_WORKERS) as pool:
+        for label, root in dependency_roots().items():
+            items = list(walk(root))
+            if len(items) < 32:
+                result[label] = dict(_hash_stat_pair(it) for it in items)
+            else:
+                result[label] = dict(pool.map(_hash_stat_pair, items, chunksize=64))
+    return result
 
 
 def build_state() -> dict[str, list]:
@@ -119,6 +134,10 @@ def set_mtime(p: Path, ns: int):
         os.utime(p, ns=(st.st_atime_ns, ns))
 
 
+def _set_mtime_pair(item: tuple[Path, int]) -> None:
+    set_mtime(item[0], item[1])
+
+
 def snapshot(identity: str):
     check_tree()
     src = tracked()
@@ -154,15 +173,19 @@ def restore(identity: str):
         raise ValueError("non-C/C++ input changed")
     # Restore timestamps only after all input content and output inventory
     # checks pass. Ninja's dependency database uses exact output mtimes.
-    for name, (_, ns) in old["build"].items():
-        set_mtime(BUILD / name, ns)
-    for label, root in dependency_roots().items():
-        for name, (_, ns) in old["dependencies"][label].items():
-            set_mtime(root / name, ns)
     newer = max(time.time_ns(), max(v[1] for v in old["build"].values()) + 1_000_000_000)
+    mtime_tasks: list[tuple[Path, int]] = [(BUILD / name, ns) for name, (_, ns) in old["build"].items()]
+    for label, root in dependency_roots().items():
+        mtime_tasks.extend((root / name, ns) for name, (_, ns) in old["dependencies"][label].items())
     for name, (h, _) in src.items():
         old_hash, ns = old["tracked"][name]
-        set_mtime(ROOT / name, ns if h == old_hash else newer)
+        mtime_tasks.append((ROOT / name, ns if h == old_hash else newer))
+    if len(mtime_tasks) < 64:
+        for p, ns in mtime_tasks:
+            set_mtime(p, ns)
+    else:
+        with ThreadPoolExecutor(max_workers=IO_WORKERS) as pool:
+            list(pool.map(_set_mtime_pair, mtime_tasks, chunksize=128))
     print(f"Ninja tree restored: {len(changed)} changed C/C++ inputs; exact={source == old['source']}")
     for name in changed:
         print(f"  changed: {name}")

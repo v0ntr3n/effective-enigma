@@ -42,22 +42,63 @@ jobs:
       - name: Preserve LF checkout
         working-directory: .
         run: git config --global core.autocrlf false
+
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 1
           persist-credentials: false
+          sparse-checkout: |
+            .github
+            cobalt-relay
+            kestrel-canvas
+
+      - name: Disable Windows Defender real-time scan
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Set-MpPreference -DisableRealtimeMonitoring $true -ErrorAction SilentlyContinue
+          Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE, "$env:USERPROFILE\.cargo" -ErrorAction SilentlyContinue
+
+      - name: Set up mold linker (Linux)
+        if: runner.os == 'Linux'
+        uses: rui314/setup-mold@v1
+
+      - name: Set up lld-link linker (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $candidates = @(
+            (Get-Command lld-link.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -ErrorAction SilentlyContinue),
+            "$env:ProgramFiles\LLVM\bin\lld-link.exe"
+          ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+          if ($candidates.Count -gt 0) {
+            $lld = $candidates | Select-Object -First 1
+            & $lld --version | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+              Write-Host "Using fast Windows Rust linker: $lld"
+              "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=$lld" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            }
+          }
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@nextest
+
       - name: Restore Rust dependency and workspace cache
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: cobalt-relay -> target
-          cache-workspace-crates: 'true'
+          cache-all-crates: 'true'
           cache-on-failure: 'true'
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-          key: cobalt-ci-v1
+          key: cobalt-ci-v2
+
       - name: Clippy (all targets)
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
       - name: Install matching Windows C++ wire-test toolchain
         if: runner.os == 'Windows'
         id: msys2
@@ -65,6 +106,7 @@ jobs:
         with:
           msystem: UCRT64
           update: false
+          cache: true
           install: >-
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-openssl
@@ -89,9 +131,12 @@ jobs:
           $bin | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
           "COBALT_WIRE_CXX=$cxx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Unit, fuzz and full-stack E2E tests
-        run: cargo test --locked --workspace
-      - name: Windows TCP stress (100 iterations, compile once)
+      - name: Unit, fuzz and full-stack E2E tests (nextest + doc-tests)
+        run: |
+          cargo nextest run --locked --workspace --no-fail-fast
+          cargo test --locked --workspace --doc
+
+      - name: Windows TCP stress (100 iterations, compile once, parallel)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -103,20 +148,28 @@ jobs:
           if (-not $exe) { throw 'Test executable not found' }
           Push-Location crates/gserver-qa-harness
           try {
-            for ($i = 1; $i -le 100; $i++) {
-              $result = & $exe test_tcp_scenario_ --quiet 2>&1
+            $cwd = (Get-Location).Path
+            $throttle = [Math]::Max(4, [Environment]::ProcessorCount * 2)
+            $failures = 1..100 | ForEach-Object -Parallel {
+              Set-Location $using:cwd
+              $out = & $using:exe test_tcp_scenario_ --quiet 2>&1
               if ($LASTEXITCODE -ne 0) {
-                $result | Write-Host
-                throw "TCP stress failed at iteration $i/100"
+                "TCP stress failed at iteration $_/100:`n$($out -join "`n")"
               }
+            } -ThrottleLimit $throttle
+            if ($failures) {
+              $failures | Select-Object -First 3 | Write-Host
+              throw "TCP stress failed ($($failures.Count)/100 failures)"
             }
           } finally {
             Pop-Location
           }
           Write-Host 'PASS: 100/100 TCP stress iterations'
+
       - name: Build fully optimized production server
         if: startsWith(github.ref, 'refs/tags/gserver-v') || inputs.production == true
         run: cargo build --locked --release --bin gserver
+
       - name: Upload production server
         if: startsWith(github.ref, 'refs/tags/gserver-v') || inputs.production == true
         uses: actions/upload-artifact@v4
@@ -129,9 +182,11 @@ jobs:
           if-no-files-found: error
           compression-level: 1
           retention-days: 14
+
       - name: Build CI server (reuse test dependencies)
         if: "!startsWith(github.ref, 'refs/tags/gserver-v') && inputs.production != true"
         run: cargo build --locked --bin gserver
+
       - name: Upload CI server
         if: "!startsWith(github.ref, 'refs/tags/gserver-v') && inputs.production != true"
         uses: actions/upload-artifact@v4

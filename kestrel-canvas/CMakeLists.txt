@@ -38,6 +38,9 @@ option(GCLIENT_EXPERIMENT_PCH "Benchmark standard-library precompiled headers" O
 option(GCLIENT_EXPERIMENT_UNITY "Benchmark application module unity compilation" OFF)
 if(GCLIENT_CACHE_COMPILATION)
     set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT Embedded CACHE STRING "" FORCE)
+    if(NOT GCLIENT_EXPERIMENT_PCH)
+        set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON CACHE BOOL "Disable PCH for 100% sccache hit rate" FORCE)
+    endif()
 endif()
 
 project(${APP_NAME}
@@ -114,6 +117,9 @@ include(AXBuildSet)
 if(GCLIENT_CACHE_COMPILATION AND MSVC)
     # AXBuildSet overrides this variable; set it again before engine targets.
     set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT Embedded)
+    if(NOT GCLIENT_EXPERIMENT_PCH)
+        set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
+    endif()
 endif()
 
 add_subdirectory("${_AX_ROOT}/core" "${ENGINE_BINARY_PATH}/axmol/core")
@@ -505,6 +511,34 @@ if(GCLIENT_BUILD_TESTS)
     enable_testing()
     find_package(Python3 COMPONENTS Interpreter QUIET)
 
+    # Compile shared standalone C++20 test TUs once instead of per test executable.
+    # CConnection.cpp remains per-target because GCLIENT_STANDALONE_LUA_CALLBACKS differs.
+    add_library(gclient_standalone_test_objs OBJECT
+        src/assets/BtDecryptHook.cpp
+        src/net/Amf3Module.cpp
+        src/net/LCPacket.cpp
+        src/net/CNetwork.cpp
+        src/update/AtomicHotUpdater.cpp
+        ${GCLIENT_COMMON_HEADERS}
+    )
+    target_compile_features(gclient_standalone_test_objs PRIVATE cxx_std_20)
+    target_include_directories(gclient_standalone_test_objs PRIVATE
+        ${GCLIENT_INCLUDE_DIRS}
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests"
+    )
+    target_compile_definitions(gclient_standalone_test_objs PRIVATE
+        GCLIENT_STANDALONE_BUILD=1
+        $<$<PLATFORM_ID:Windows>:WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS _WINSOCK_DEPRECATED_NO_WARNINGS>
+    )
+    target_link_libraries(gclient_standalone_test_objs PRIVATE
+        luajit ZLIB::ZLIB OpenSSL::Crypto
+    )
+    if(MSVC)
+        target_compile_options(gclient_standalone_test_objs PRIVATE /W3 /utf-8 /EHsc /permissive- /Zc:char8_t- ${_GCLIENT_FS} ${_GCLIENT_DEBUG_FLAG})
+    else()
+        target_compile_options(gclient_standalone_test_objs PRIVATE -fno-char8_t)
+    endif()
+
     function(gclient_stage_test_runtime_dlls TEST_TARGET)
         if(WIN32)
             add_custom_command(TARGET ${TEST_TARGET} POST_BUILD
@@ -518,7 +552,7 @@ if(GCLIENT_BUILD_TESTS)
     endfunction()
 
     function(gclient_add_cpp_test TARGET_NAME)
-        cmake_parse_arguments(TEST "" "MAIN_SOURCE" "SOURCES;DEFINITIONS;LIBS;WIN32_LIBS;TEST_ARGS" ${ARGN})
+        cmake_parse_arguments(TEST "" "MAIN_SOURCE" "SOURCES;OBJECTS;DEFINITIONS;LIBS;WIN32_LIBS;TEST_ARGS" ${ARGN})
         if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${TEST_MAIN_SOURCE}")
             return()
         endif()
@@ -528,6 +562,7 @@ if(GCLIENT_BUILD_TESTS)
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/TestHarness.h"
             ${GCLIENT_COMMON_HEADERS}
             ${TEST_SOURCES}
+            ${TEST_OBJECTS}
         )
         target_compile_features(${TARGET_NAME} PRIVATE cxx_std_20)
         target_include_directories(${TARGET_NAME} PRIVATE
@@ -555,20 +590,17 @@ if(GCLIENT_BUILD_TESTS)
 
     gclient_add_cpp_test(gclient_win32_regression_tests
         MAIN_SOURCE tests/test_win32_regression.cpp
+        OBJECTS
+            $<TARGET_OBJECTS:gclient_standalone_test_objs>
         SOURCES
-            src/assets/BtDecryptHook.cpp
             src/assets/PlistbLoader.cpp
             src/assets/SpineJsonCompat.cpp
             src/assets/XmlbArmatureLoader.cpp
-            src/net/Amf3Module.cpp
-            src/net/LCPacket.cpp
             src/net/CConnection.cpp
-            src/net/CNetwork.cpp
             src/platform/AccountAuthProvider.cpp
             src/platform/BtPlatformWin32.cpp
             src/platform/tolua_Platform.cpp
             src/ui/ZYWebViewWin32.cpp
-            src/update/AtomicHotUpdater.cpp
             src/diagnostics/CrashAndTelemetry.cpp
         DEFINITIONS
             GCLIENT_STANDALONE_BUILD=1
@@ -594,13 +626,10 @@ if(GCLIENT_BUILD_TESTS)
 
     gclient_add_cpp_test(gclient_cobalt_relay_e2e_tests
         MAIN_SOURCE tests/test_cobalt_relay_e2e.cpp
+        OBJECTS
+            $<TARGET_OBJECTS:gclient_standalone_test_objs>
         SOURCES
-            src/assets/BtDecryptHook.cpp
-            src/net/Amf3Module.cpp
-            src/net/LCPacket.cpp
             src/net/CConnection.cpp
-            src/net/CNetwork.cpp
-            src/update/AtomicHotUpdater.cpp
         DEFINITIONS
             GCLIENT_STANDALONE_BUILD=1
             GCLIENT_WITH_LUAJIT_AMF3=1

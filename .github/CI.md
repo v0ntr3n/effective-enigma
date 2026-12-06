@@ -1,11 +1,6 @@
 # Monorepo CI
 
 Root workflows are active; nested workflows are standalone-project copies.
-Rust CI runs Clippy, all workspace tests and 100 Windows TCP stress iterations.
-CI binaries use the dev profile with debug info disabled. For optimized
-production artifacts, dispatch with production=true or push a gserver-v* tag.
-The existing release profile is unchanged. Nothing is published automatically.
-The Axmol Win64 workflow keeps CMake, CTest, PE audit and smoke tests, caches
-vcpkg by revision/package set and Axmol separately. Both workflows filter paths
-and cancel superseded runs. No private boot pack or credentials are used.
-Compare step timings across cold and warm runs before claiming speedups.
+- `cobalt-relay.yml`: Sparse checkout, `mold` (Linux) / `lld-link` (Windows), `opt-level = 2` cached dependencies (`debug = 0`), `cargo-nextest`, cached MSYS2 UCRT64 wire toolchain, and parallelized 100-iteration Windows TCP stress tests. For optimized production artifacts, dispatch with `production=true` or push a `gserver-v*` tag.
+- `kestrel-canvas.yml` / `kestrel-native-build.yml`: Sparse checkout, Windows Defender exclusion, `Ninja Multi-Config` + `lld-link` (with automatic `link.exe` / Visual Studio fallbacks), `CMAKE_DISABLE_PRECOMPILE_HEADERS=ON` under `GCLIENT_CACHE_COMPILATION=ON` for `sccache` object caching, multi-threaded `ninja_tree_cache.py` incremental tree reuse, deduplicated standalone CTest object library, and `--parallel 4` CTest execution.
+- `lua-and-tools.yml`: Dedicated fast Linux gates for `lua_scripts/**` (parallel `luajit -bl` bytecode + plaintext header audit) and `tools/asset-packer/**` (`mold` + `rust-cache` + `clippy` + `cargo test`).

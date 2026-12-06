@@ -1,0 +1,97 @@
+name: LuaJIT Scripts & Asset Packer Fast Gate
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'lua_scripts/**'
+      - 'tools/asset-packer/**'
+      - '.github/workflows/lua-and-tools.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'lua_scripts/**'
+      - 'tools/asset-packer/**'
+      - '.github/workflows/lua-and-tools.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lua-fast-gate:
+    name: LuaJIT 2.1 Bytecode & Plaintext Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            lua_scripts
+
+      - name: Install LuaJIT 2.1
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq luajit
+
+      - name: Audit plaintext hygiene & compile all LuaJIT 2.1 modules in parallel
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, sys
+          root = pathlib.Path("lua_scripts")
+          lua_files = sorted(root.rglob("*.lua"))
+          if not lua_files:
+              sys.exit("No .lua files found under lua_scripts/")
+          violations = []
+          for p in lua_files:
+              head = p.read_bytes()[:4]
+              if head == b"\xfe\xfe\xfe\xfe":
+                  violations.append(f"{p}: encrypted 0xFEFEFEFE container")
+              elif head[:3] == b"\x1bLJ":
+                  violations.append(f"{p}: raw precompiled LuaJIT bytecode")
+          if violations:
+              sys.exit("Lua plaintext hygiene violations:\n" + "\n".join(violations[:20]))
+          print(f"Verified plaintext headers across {len(lua_files)} Lua files.")
+          PY
+          find lua_scripts -type f -name '*.lua' -print0 | xargs -0 -P "$(nproc)" -n 32 luajit -bl >/dev/null
+          echo "All LuaJIT 2.1 scripts compiled cleanly."
+
+  asset-packer-gate:
+    name: Kestrel Asset Packer (Rust Clippy & Tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tools/asset-packer
+    env:
+      CARGO_INCREMENTAL: '0'
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            tools/asset-packer
+
+      - uses: rui314/setup-mold@v1
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/asset-packer -> target
+          cache-all-crates: 'true'
+          key: asset-packer-v1
+
+      - name: Clippy & Unit Tests
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
