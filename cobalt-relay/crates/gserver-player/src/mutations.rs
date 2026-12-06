@@ -4461,7 +4461,8 @@ impl PlayerProfile {
                 break;
             }
             let step_pills = (cur_ev + 1) * 5;
-            let step_copper = u64::from(cur_ev + 1) * 5_000;
+            // Authentic `hero_progress.db`: `progress_copper_cost = 0` for all 100% of heroes.
+            let step_copper = 0u64;
             let need_dup = if !is_protag && cur_ev >= 3 { 1usize } else { 0usize };
 
             // Find unlocked, undeployed duplicate hero(es) if required
