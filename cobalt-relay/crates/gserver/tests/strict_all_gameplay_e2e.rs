@@ -3940,7 +3940,6 @@ fn wave2_bag_sell_use_openbox_furnace_compose_squad_hero_forge_tm_e2e() {
     let pet_ids = collect_iids("pet", 430_001);
     let arm_113002 = collect_iids("arm", 113_002);
     let tr_182002 = collect_iids("treasure", 182_002);
-    let sp_200102 = collect_iids("spirit", 200_102);
     let ss_1400101 = collect_iids("soul_skill", 1_400_001);
 
     // Decompose first Awake (`304_001`) & first GodArm (`500_401`) -> grants `AwakeArmCoin` & `GodarmCoin`,
@@ -4100,7 +4099,7 @@ fn wave2_bag_sell_use_openbox_furnace_compose_squad_hero_forge_tm_e2e() {
         client
             .call_rpc(
                 "refinery.resolveSpirit",
-                vec![Value::dense_array(vec![Value::Int(sp_200102[0])])],
+                vec![Value::dense_array(vec![Value::Int(fodder_sp[1])])],
                 false,
             )
             .err,

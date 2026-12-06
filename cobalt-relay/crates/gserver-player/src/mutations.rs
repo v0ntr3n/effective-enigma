@@ -6146,15 +6146,28 @@ impl PlayerProfile {
 
         let mut created_spirits = Vec::with_capacity(count as usize);
         let mut bag_deltas = BagDelta::new();
-        let spirit_pool: [u32; 5] = [200_101, 200_102, 200_201, 200_301, 200_401];
+        // Authentic `item.db:item_spirit` template IDs by `preySpirit.db` stage (1..=5):
+        // 1=Hứa Chử (Lục), 2=Giả Hủ (Lam), 3=Tôn Sách (Tím), 4=Quan Vũ (Cam), 5=Lữ Bố (Cam/Đỏ)
+        const STAGE_SPIRIT_POOLS: [[u32; 6]; 5] = [
+            [200_002, 201_001, 201_002, 201_003, 201_004, 201_006],
+            [200_003, 202_001, 202_002, 202_003, 202_004, 202_006],
+            [200_004, 203_001, 203_002, 203_003, 203_004, 203_006],
+            [204_001, 204_002, 204_003, 204_004, 204_005, 204_006],
+            [204_001, 204_006, 205_001, 205_002, 205_003, 205_006],
+        ];
 
         for i in 0..count {
-            let idx = if use_gold || npc_stage >= 4 {
-                3 + ((i as usize) % 2)
+            let stage_idx = if use_gold {
+                3
             } else {
-                ((npc_stage as usize) + (i as usize)) % spirit_pool.len()
+                (npc_stage.clamp(1, 5) - 1) as usize
             };
-            let sp_tid = spirit_pool[idx];
+            let pool = &STAGE_SPIRIT_POOLS[stage_idx];
+            let pick = ((now_ts as usize)
+                .wrapping_add(i as usize * 7)
+                .wrapping_add(self.revision as usize))
+                % pool.len();
+            let sp_tid = pool[pick];
             let (added, d) = self.add_item_with_delta(sp_tid, 1, now_ts)?;
             bag_deltas.merge(d);
             created_spirits.extend(added);

@@ -5352,12 +5352,248 @@ pub fn try_handle_player_rpc(
             }))
         }
 
-        "exploreSoul.getInfo" => Some(Ok(PlayerRpcSuccess {
-            ret: Value::map([("npc", Value::Int(1)), ("gold_times", Value::Int(0))]),
-            caller_pushes: Vec::new(),
-            peer_pushes: Vec::new(),
-            refresh_roles_pid: None,
-        })),
+        "exploreSoul.getInfo" => {
+            let p = store.get_player(uid).expect("exists");
+            let cur_tid = p
+                .raffle_state
+                .get("spirit_npc")
+                .and_then(PlayerJson::as_u64)
+                .unwrap_or(1)
+                .clamp(1, 5) as i32;
+            let count = p
+                .raffle_state
+                .get("spirit_count")
+                .and_then(PlayerJson::as_u64)
+                .unwrap_or(1) as i32;
+            let call_count = p
+                .raffle_state
+                .get("spirit_call_count")
+                .and_then(PlayerJson::as_u64)
+                .unwrap_or(0) as i32;
+            let use_free_count = p
+                .raffle_state
+                .get("spirit_use_free")
+                .and_then(PlayerJson::as_u64)
+                .unwrap_or(0) as i32;
+            let points = p
+                .raffle_state
+                .get("spirit_points")
+                .and_then(PlayerJson::as_u64)
+                .unwrap_or(0) as i32;
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::map([
+                    (
+                        "passTids",
+                        Value::dense_array(vec![
+                            Value::Int(1),
+                            Value::Int(2),
+                            Value::Int(3),
+                            Value::Int(4),
+                            Value::Int(5),
+                        ]),
+                    ),
+                    ("points", Value::Int(points)),
+                    ("failTid", Value::Int(0)),
+                    ("curTid", Value::Int(cur_tid)),
+                    ("curAttackTid", Value::Int(0)),
+                    ("attackBeginTime", Value::Int(0)),
+                    ("count", Value::Int(count)),
+                    ("callCount", Value::Int(call_count)),
+                    ("use_free_count", Value::Int(use_free_count)),
+                    ("npc", Value::Int(cur_tid)),
+                    ("gold_times", Value::Int(call_count)),
+                ]),
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "exploreSoul.call" => {
+            let call_id = arg_val(req, 0)
+                .and_then(Value::as_i64)
+                .unwrap_or(4)
+                .clamp(1, 5) as u32;
+            let res = store.mutate_player(uid, now_ts, |p| {
+                let _ = p.consume_currency(CurrencyType::Gold, 200, now_ts);
+                p.raffle_state
+                    .insert("spirit_npc".into(), PlayerJson::from(call_id));
+                let cc = p
+                    .raffle_state
+                    .get("spirit_call_count")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0)
+                    .saturating_add(1);
+                p.raffle_state
+                    .insert("spirit_call_count".into(), PlayerJson::from(cc));
+                Ok(())
+            });
+            if let Err(e) = res {
+                return Some(Err(map_player_err(e)));
+            }
+            resync_gameplay_with_store(store, gameplay, data_store, uid);
+            let updated = store.get_player(uid).expect("exists");
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::String("ok".into()),
+                caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "exploreSoul.attack" => {
+            let gp = gameplay.players.get(&uid).cloned().unwrap_or_else(|| {
+                let p = store.get_player(uid).expect("exists");
+                gserver_gameplay::player::PlayerState::new(uid, &p.uname, p.level)
+            });
+            let team1 = gserver_gameplay::battle_copy::extract_player_combat_units(&gp);
+            let team2 = gserver_gameplay::battle_copy::build_stage_team2(300_000, 9_300_000, gp.level);
+            let u1 = gserver_gameplay::battle_copy::build_user_battle_dto(
+                uid,
+                &gp.uname,
+                gp.level,
+                gp.vip,
+                gp.fight_force(),
+                gp.utid,
+            );
+            let u2 = gserver_gameplay::battle_copy::build_user_battle_dto(
+                0,
+                "PreySpirit",
+                gp.level,
+                0,
+                100_000,
+                109,
+            );
+            let dto = gserver_gameplay::battle_copy::build_attack_server_dto(
+                300_000,
+                true,
+                &team1,
+                &team2,
+                u1,
+                u2,
+                &[],
+            );
+            Some(Ok(PlayerRpcSuccess {
+                ret: dto_to_amf3(&dto, false),
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "exploreSoul.pass" => {
+            let is_win = !matches!(arg_val(req, 0), Some(Value::Bool(false)));
+            let p = store.get_player(uid).expect("exists");
+            let cur_tid = p
+                .raffle_state
+                .get("spirit_npc")
+                .and_then(PlayerJson::as_u64)
+                .unwrap_or(1)
+                .clamp(1, 5) as i32;
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::map([
+                    ("result", Value::Bool(is_win)),
+                    ("nextTid", Value::Int(cur_tid)),
+                ]),
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "exploreSoul.exploreNums" => {
+            let req_num = match parse_optional_positive_u32(arg_val(req, 0), "invalid_explore_count") {
+                Ok(Some(n)) => n.min(20),
+                Ok(None) => 20,
+                Err(code) => return Some(Err(code)),
+            };
+            let is_guanyu = matches!(arg_val(req, 1), Some(Value::Bool(true)));
+            let mut out_opt = None;
+            let mut use_free_after = 0u64;
+            let mut explore_list = Vec::new();
+            let res = store.mutate_player(uid, now_ts, |p| {
+                // Clamp to available Spirit bag space so multi-hunt never fails when nearly full.
+                let max_grids = p
+                    .inventory
+                    .grid_max_num
+                    .get(&BagType::Spirit)
+                    .copied()
+                    .unwrap_or_else(|| BagType::Spirit.default_max_grids());
+                let used = p
+                    .inventory
+                    .bags
+                    .get(&BagType::Spirit)
+                    .map(|m| m.len() as u32)
+                    .unwrap_or(0);
+                let avail = max_grids.saturating_sub(used);
+                let actual = req_num.min(avail).max(1);
+                let start_stage = p
+                    .raffle_state
+                    .get("spirit_npc")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(1) as u32;
+                let mut st = start_stage.clamp(1, 5);
+                for _ in 0..actual {
+                    if is_guanyu && st < 4 {
+                        st = 4;
+                    }
+                    explore_list.push(Value::Int(st as i32));
+                    st = if st >= 5 { 1 } else { st + 1 };
+                }
+                let out = p.explore_soul(actual, false, false, now_ts)?;
+                let cnt = p
+                    .raffle_state
+                    .get("spirit_count")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0)
+                    .saturating_add(u64::from(actual));
+                p.raffle_state
+                    .insert("spirit_count".into(), PlayerJson::from(cnt));
+                use_free_after = p
+                    .raffle_state
+                    .get("spirit_use_free")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0);
+                out_opt = Some(out);
+                Ok(())
+            });
+            if let Err(e) = res {
+                return Some(Err(map_player_err(e)));
+            }
+            resync_gameplay_with_store(store, gameplay, data_store, uid);
+            let out = out_opt.expect("set above");
+            let updated = store.get_player(uid).expect("exists");
+            let mut pushes = Vec::new();
+            if let Some(bp) = build_bag_delta_env(&out.bag_deltas, is_tm, now_i64) {
+                pushes.push(bp);
+            }
+            pushes.push(build_user_update_env(updated, is_tm, now_i64));
+            let drop_arr: Vec<Value> = out
+                .created_spirits
+                .iter()
+                .map(|i| {
+                    let m: Vec<(String, Value)> = vec![(i.item_template_id.to_string(), Value::Int(1))];
+                    Value::map([("item", Value::map(m))])
+                })
+                .collect();
+            let cost_arr = Value::dense_array(vec![Value::dense_array(vec![
+                Value::Int(1),
+                u64_to_amf3(out.copper_spent),
+            ])]);
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::map([
+                    ("cost", cost_arr),
+                    ("useFreeCount", Value::Int(use_free_after as i32)),
+                    ("nextTid", Value::Int(out.npc_stage as i32)),
+                    ("drop", Value::dense_array(drop_arr)),
+                    ("autoCallNum", Value::Int(0)),
+                    ("exploreList", Value::dense_array(explore_list)),
+                ]),
+                caller_pushes: pushes,
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
 
         "exploreSoul.explore"
         | "exploreSoul.quickExplore"
@@ -5375,8 +5611,26 @@ pub fn try_handle_player_rpc(
                 }
             };
             let mut out_opt = None;
+            let mut use_free_after = 0u64;
             let res = store.mutate_player(uid, now_ts, |p| {
                 let out = p.explore_soul(times, quick, use_gold, now_ts)?;
+                let cnt = p
+                    .raffle_state
+                    .get("spirit_count")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0)
+                    .saturating_add(u64::from(times));
+                p.raffle_state
+                    .insert("spirit_count".into(), PlayerJson::from(cnt));
+                use_free_after = p
+                    .raffle_state
+                    .get("spirit_use_free")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0)
+                    .saturating_add(1)
+                    .min(5);
+                p.raffle_state
+                    .insert("spirit_use_free".into(), PlayerJson::from(use_free_after));
                 out_opt = Some(out);
                 Ok(())
             });
@@ -5396,9 +5650,25 @@ pub fn try_handle_player_rpc(
                 .iter()
                 .map(|i| Value::Int(i.item_template_id as i32))
                 .collect();
+            // `PreySpiritProxy:_preySpiritCb` reads `ret["nextTid"]`, `ret["useFreeCount"]`,
+            // and `ret["drop"] = { item = { ["<tid>"] = qty } }`!
+            let mut drop_item_map = BTreeMap::new();
+            for sp in &out.created_spirits {
+                let key = sp.item_template_id.to_string();
+                let next_qty = drop_item_map
+                    .get(&key)
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0)
+                    + 1;
+                drop_item_map.insert(key, Value::Int(next_qty as i32));
+            }
+            let drop_dto = Value::map([("item", Value::map(drop_item_map))]);
             Some(Ok(PlayerRpcSuccess {
                 ret: Value::map([
                     ("ret", Value::String("ok".into())),
+                    ("nextTid", Value::Int(out.npc_stage as i32)),
+                    ("useFreeCount", Value::Int(use_free_after as i32)),
+                    ("drop", drop_dto),
                     ("npc", Value::Int(out.npc_stage as i32)),
                     ("spirit_coin", u64_to_amf3(out.spirit_coin_gained)),
                     ("items", Value::dense_array(items_arr)),
