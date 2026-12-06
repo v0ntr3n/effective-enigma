@@ -2218,7 +2218,7 @@ S[3578]=function(a)for b,c in pairs(a.bagHeroLegendFragmentMap)do if c.num>=c.db
 S[3579]=function(a)for b,c in pairs(a.bagPetFragmentMap)do if c.num>=c.dbItem.frag_count then return true end end return false end
 S[3580]=function(a)for b,c in pairs(a.bagTreasureFragmentMap)do if c.num>=c.dbItem.frag_count then return true end end return false end
 S[3581]=function(a)for b,c in pairs(a.bagYanWuFragmentMap)do if c.num>=c.dbItem.frag_count then return true end end return false end
-S[3582]=function(a)for b,c in pairs(a.datas)do a:setAchievementList(c.active_one)a:setAchievementList(c.active_three)end end
+S[3582]=function(a)for b,c in pairs(a.datas)do if type(c)=="table"then a:setAchievementList(c.active_one)a:setAchievementList(c.active_three)end end end
 S[3583]=function(a)
 if a._box_items then
 for b,c in pairs(a._box_items)do
