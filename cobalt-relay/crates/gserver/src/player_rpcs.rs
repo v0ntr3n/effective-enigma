@@ -2810,6 +2810,164 @@ pub fn try_handle_player_rpc(
             }))
         }
 
+        // Protagonist Star Soul (`[tm]starSoul.*`: `StarSoulData.lua` & `StarSoulProxy.lua`)
+        "starSoul.getStarSoul" => {
+            let p = store.get_player(uid).expect("exists");
+            let st = p
+                .va_config
+                .get("star_soul_state")
+                .cloned()
+                .unwrap_or_else(|| PlayerJson::Object(Default::default()));
+            let pages_val = st
+                .get("pages")
+                .map(player_json_to_amf3)
+                .unwrap_or_else(Value::empty_array);
+            let angry = st.get("angry_skill").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
+            let gift = st.get("gift_skill").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
+            let reset_num = st.get("reset_num").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::dense_array(vec![
+                    pages_val,
+                    Value::map([
+                        ("angry_skill", Value::Int(angry)),
+                        ("gift_skill", Value::Int(gift)),
+                    ]),
+                    Value::map([("reset_num", Value::Int(reset_num))]),
+                ]),
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "starSoul.upgradeStarSoul" => {
+            let point_id = arg_i64(req, 0).unwrap_or(10101).max(1) as u32;
+            let page_id = (point_id / 10_000).max(1);
+            let res = store.mutate_player(uid, now_ts, |p| {
+                let mut st = p
+                    .va_config
+                    .get("star_soul_state")
+                    .and_then(PlayerJson::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                let pages = st
+                    .entry("pages".to_string())
+                    .or_insert_with(|| PlayerJson::Object(Default::default()))
+                    .as_object_mut()
+                    .expect("object");
+                let page_obj = pages
+                    .entry(page_id.to_string())
+                    .or_insert_with(|| PlayerJson::Object(Default::default()))
+                    .as_object_mut()
+                    .expect("object");
+                let pts = page_obj
+                    .entry("star_soul".to_string())
+                    .or_insert_with(|| PlayerJson::Object(Default::default()))
+                    .as_object_mut()
+                    .expect("object");
+                let cur_lv = pts
+                    .get(&point_id.to_string())
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0) as u32;
+                let next_lv = cur_lv.saturating_add(1);
+                // Authentic `starSoul.db` cost1 (`1|0|<copper>`) + cost2 (`37|0|<star_soul>`).
+                let copper_cost = 30_000u64 + u64::from(cur_lv) * 10_000;
+                p.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
+                let star_soul_cost = 50u64 + u64::from(cur_lv) * 50;
+                if let Some(cur_ss) = p.va_config.get("star_soul").and_then(PlayerJson::as_u64) {
+                    if cur_ss >= star_soul_cost {
+                        p.va_config.insert(
+                            "star_soul".into(),
+                            PlayerJson::from(cur_ss - star_soul_cost),
+                        );
+                    }
+                }
+                pts.insert(point_id.to_string(), PlayerJson::from(next_lv));
+                p.va_config
+                    .insert("star_soul_state".into(), PlayerJson::Object(st));
+                p.recalculate_fight_force();
+                Ok(())
+            });
+            if let Err(e) = res {
+                return Some(Err(map_player_err(e)));
+            }
+            resync_gameplay_with_store(store, gameplay, data_store, uid);
+            let updated = store.get_player(uid).expect("exists");
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::String("ok".into()),
+                caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "starSoul.setSkill" | "starSoul.unsetSkill" => {
+            let skill_id = arg_i64(req, 0).unwrap_or(0).max(0) as u32;
+            let is_unset = m == "starSoul.unsetSkill";
+            let res = store.mutate_player(uid, now_ts, |p| {
+                let mut st = p
+                    .va_config
+                    .get("star_soul_state")
+                    .and_then(PlayerJson::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                let val = if is_unset { 0 } else { skill_id };
+                // Active skills in `starSoul_skill` are pages 2, 5, 8, ...; store on both or by parity
+                if matches!(skill_id, 2 | 5 | 8 | 11 | 14 | 17 | 20 | 23 | 26 | 29) {
+                    st.insert("angry_skill".into(), PlayerJson::from(val));
+                } else {
+                    st.insert("gift_skill".into(), PlayerJson::from(val));
+                }
+                p.va_config
+                    .insert("star_soul_state".into(), PlayerJson::Object(st));
+                Ok(())
+            });
+            if let Err(e) = res {
+                return Some(Err(map_player_err(e)));
+            }
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::String("ok".into()),
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
+        "starSoul.resetStarSoul" => {
+            let res = store.mutate_player(uid, now_ts, |p| {
+                let mut st = p
+                    .va_config
+                    .get("star_soul_state")
+                    .and_then(PlayerJson::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                let rn = st
+                    .get("reset_num")
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0)
+                    .saturating_add(1);
+                let _ = p.consume_currency(CurrencyType::Gold, 200, now_ts);
+                st.insert("pages".into(), PlayerJson::Object(Default::default()));
+                st.insert("angry_skill".into(), PlayerJson::from(0));
+                st.insert("gift_skill".into(), PlayerJson::from(0));
+                st.insert("reset_num".into(), PlayerJson::from(rn));
+                p.va_config
+                    .insert("star_soul_state".into(), PlayerJson::Object(st));
+                Ok(())
+            });
+            if let Err(e) = res {
+                return Some(Err(map_player_err(e)));
+            }
+            resync_gameplay_with_store(store, gameplay, data_store, uid);
+            let updated = store.get_player(uid).expect("exists");
+            Some(Ok(PlayerRpcSuccess {
+                ret: Value::String("ok".into()),
+                caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
         // Protagonist Destiny / Astrolabe (`[tm]destiny.addNode`, `[tm]destiny.oneKeyAddNode`, `newDestiny.addNode`)
         "destiny.addNode" | "destiny.oneKeyAddNode" | "newDestiny.addNode" => {
             let step = if m == "destiny.oneKeyAddNode" { 5u32 } else { 1u32 };

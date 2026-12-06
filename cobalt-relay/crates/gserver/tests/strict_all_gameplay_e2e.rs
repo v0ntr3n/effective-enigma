@@ -3717,6 +3717,16 @@ fn wave2_bag_sell_use_openbox_furnace_compose_squad_hero_forge_tm_e2e() {
 
     assert_eq!(
         client
+            .call_rpc(
+                "chat.sendWorld",
+                vec![Value::String("/item 15005 50".into())],
+                false,
+            )
+            .err,
+        "ok"
+    );
+    assert_eq!(
+        client
             .call_rpc("tmHerostar.levelUp", vec![Value::Int(main_406)], false)
             .err,
         "ok"

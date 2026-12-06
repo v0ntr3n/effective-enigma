@@ -2219,17 +2219,6 @@ impl ServerWorld {
                 now_i64,
             ),
 
-            "starSoul.getStarSoul" => Self::ok_reply(
-                req,
-                session,
-                Value::dense_array(vec![
-                    Value::empty_array(),
-                    Value::empty_array(),
-                    Value::map([("reset_num", Value::Int(0))]),
-                ]),
-                now_i64,
-            ),
-
             "worldperson.getInfo" => Self::ok_reply(
                 req,
                 session,

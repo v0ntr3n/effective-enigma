@@ -2192,8 +2192,10 @@ fn test_47_hero_progression_vnsg2_level_up_evolve_one_key_quality_awake_star_was
     let (aw_rank, aw_lv, _) = p.awake_hero(hid, 125).unwrap();
     assert_eq!((aw_rank, aw_lv), (1, 1));
 
+    p.add_item_with_delta(15_005, 100, 129).unwrap();
     let (star_lv, star_pos, _) = p.upgrade_hero_star(hid, true, 130).unwrap();
-    assert_eq!((star_lv, star_pos), (2, 0));
+    assert_eq!((star_lv, star_pos), (2, 2));
+    assert_eq!(p.inventory.count_by_template(15_005), 70);
 
     let (wash_roll, _) = p.wash_hero(hid, 3, false, false, 135).unwrap();
     assert!(wash_roll.get("replace").unwrap().as_object().unwrap().contains_key("9"));

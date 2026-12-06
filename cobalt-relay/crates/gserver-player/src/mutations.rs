@@ -4664,35 +4664,83 @@ impl PlayerProfile {
         Ok(())
     }
 
-    /// Advance hero star chart (`hero.upgradeStar` / `va_hero.star`), returning `(star_level, star_pos, BagDelta)`.
+    /// Exact `level_up_cost.db` cost in `15005` (`Tướng Tinh Thạch`) for lighting
+    /// star position `pos` (`1..=8`) at `star_level_idx` (`0`-based tier).
+    fn hero_star_stone_cost(pos: u32, star_level_idx: u32) -> u32 {
+        let tier = star_level_idx / 5;
+        match pos {
+            1 => 1 + tier,
+            2 => 2 + 2 * tier,
+            3 => 2 + 3 * tier,
+            4 => 3 + 3 * tier,
+            5 | 6 => 4 + 4 * tier,
+            7 => 5 + 5 * tier,
+            _ => 6 + 6 * tier,
+        }
+    }
+
+    /// Advance hero star chart (`herostar.levelUp` / `herostar.oneKeylevelUp`),
+    /// deducting authentic `15005` (`Tướng Tinh Thạch`) from `level_up_cost.db`
+    /// across `HERO_STAR_MAX = 8` positions and returning `(star_level, star_pos, BagDelta)`.
     pub fn upgrade_hero_star(
         &mut self,
         hid: u64,
         auto_steps: bool,
-        now_ts: u64,
+        _now_ts: u64,
     ) -> Result<(u32, u32, BagDelta)> {
-        if !self.heroes.contains_key(&hid) {
-            return Err(PlayerError::HeroNotFound(hid));
-        }
-        let steps = if auto_steps { 6u32 } else { 1u32 };
-        let copper_cost = u64::from(steps) * 5_000;
-        self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
+        const HERO_STAR_MAX: u32 = 8;
+        const STAR_STONE_TID: u32 = 15_005;
 
-        let mut delta = BagDelta::new();
-        if self.inventory.count_by_template(10_016) >= u64::from(steps) {
-            let (_, d) = self.remove_item_by_template_with_delta(10_016, steps)?;
-            delta.merge(d);
+        let (mut cur_lv, mut cur_pos) = {
+            let Some(h) = self.heroes.get(&hid) else {
+                return Err(PlayerError::HeroNotFound(hid));
+            };
+            (h.hero_star_level, h.hero_star_pos)
+        };
+
+        let max_steps = if auto_steps { 10u32 } else { 1u32 };
+        let have_stones = self.inventory.count_by_template(STAR_STONE_TID);
+        let mut remaining = have_stones;
+        let mut total_stones_needed = 0u32;
+        let mut steps_done = 0u32;
+        let mut first_step_need = 0u32;
+
+        for _ in 0..max_steps {
+            let (next_pos, cost_lv_idx, next_lv) = if cur_pos >= HERO_STAR_MAX {
+                (1u32, cur_lv, cur_lv.saturating_add(1))
+            } else if cur_pos == 0 && cur_lv == 0 {
+                (1u32, 0u32, 1u32)
+            } else {
+                (
+                    cur_pos.saturating_add(1),
+                    cur_lv.saturating_sub(1),
+                    cur_lv.max(1),
+                )
+            };
+            let need = Self::hero_star_stone_cost(next_pos, cost_lv_idx);
+            if steps_done == 0 {
+                first_step_need = need;
+            }
+            if remaining < u64::from(need) {
+                break;
+            }
+            remaining -= u64::from(need);
+            total_stones_needed = total_stones_needed.saturating_add(need);
+            cur_pos = next_pos;
+            cur_lv = next_lv;
+            steps_done += 1;
         }
+
+        if steps_done == 0 {
+            self.remove_item_by_template_with_delta(STAR_STONE_TID, first_step_need.max(1))?;
+        }
+
+        let (_, delta) = self.remove_item_by_template_with_delta(STAR_STONE_TID, total_stones_needed)?;
 
         let h = self.heroes.get_mut(&hid).expect("verified");
-        for _ in 0..steps {
-            h.hero_star_pos += 1;
-            if h.hero_star_pos >= 6 {
-                h.hero_star_pos = 0;
-                h.hero_star_level = h.hero_star_level.max(1) + 1;
-            }
-        }
-        let out = (h.hero_star_level.max(1), h.hero_star_pos, delta);
+        h.hero_star_pos = cur_pos;
+        h.hero_star_level = cur_lv.max(1);
+        let out = (h.hero_star_level, h.hero_star_pos, delta);
         self.recalculate_fight_force();
         self.bump_revision();
         Ok(out)
