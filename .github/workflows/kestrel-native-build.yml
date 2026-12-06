@@ -1,0 +1,397 @@
+name: Kestrel native build (reusable)
+on:
+  workflow_call:
+    inputs:
+      native_vs:
+        type: boolean
+        default: false
+      artifact_suffix:
+        type: string
+        default: ''
+    outputs:
+      tree_reused:
+        value: ${{ jobs.build-axmol-win64.outputs.tree_reused }}
+      tree_saved:
+        value: ${{ jobs.build-axmol-win64.outputs.tree_saved }}
+permissions:
+  contents: read
+jobs:
+  build-axmol-win64:
+    name: Build, CTest, Audit PE32+ & Smoke-Test Axmol x64 Release
+    runs-on: windows-2022
+    timeout-minutes: 90
+    outputs:
+      tree_reused: ${{ steps.native-build.outputs.tree_used }}
+      tree_saved: ${{ steps.save-tree.outcome == 'success' }}
+    env:
+      SCCACHE_DIR: ${{ github.workspace }}/.kestrel-sccache
+      SCCACHE_CACHE_SIZE: 3G
+    defaults:
+      run:
+        working-directory: kestrel-canvas
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run Python offline validator & PE32/PE32+ auditor unit tests
+        shell: pwsh
+        run: |
+          $env:PYTHONDONTWRITEBYTECODE = "1"
+          python -B -m py_compile tools/validate_resources.py tools/audit_pe_dependencies.py
+          python -B tests/test_patch_and_pe_validator.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B tests/test_ninja_tree_cache.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $tracked = @(git ls-files '*.dll' '*.exe' '*.pdb' '*.pyc')
+          if ($tracked.Count -gt 0) {
+            throw ("Prohibited binary artifacts tracked in repository: " + ($tracked -join ", "))
+          }
+
+      - name: Locate Visual Studio 2022 x64 VC143 Redist & dumpbin
+        id: vs-env
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $installPath = (& $vswhere -version "[17.0,18.0)" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
+          if (-not $installPath) { throw "Visual Studio 2022 not found." }
+
+          $vcRedistRoot = Join-Path $installPath "VC\Redist\MSVC"
+          $vcRedistCrt = Get-ChildItem -LiteralPath $vcRedistRoot -Directory |
+            Sort-Object Name -Descending |
+            ForEach-Object { Join-Path $_.FullName "x64\Microsoft.VC143.CRT" } |
+            Where-Object { Test-Path -LiteralPath $_ } |
+            Select-Object -First 1
+          if (-not $vcRedistCrt) { throw "Unable to locate x64 Microsoft.VC143.CRT under $vcRedistRoot" }
+
+          $dumpbin = Get-ChildItem -LiteralPath (Join-Path $installPath "VC\Tools\MSVC") -Recurse -Filter "dumpbin.exe" |
+            Where-Object { $_.FullName -match "Hostx64\\x64" } |
+            Select-Object -First 1 -ExpandProperty FullName
+
+          "vcredist_x64=$vcRedistCrt" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          "dumpbin=$dumpbin" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+
+      - name: Initialize VS2022 x64 compiler environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
+        with:
+          arch: x64
+
+      - name: Install sccache
+        uses: mozilla-actions/sccache-action@7d986dd989559c6ecdb630a3fd2557667be217ad
+        with:
+          version: v0.10.0
+
+      - name: Identify vcpkg baseline
+        id: vcpkg-version
+        shell: pwsh
+        run: |
+          $baseline = git -C "$env:VCPKG_INSTALLATION_ROOT" rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot identify vcpkg baseline' }
+          "sha=$baseline" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          "installed=$env:VCPKG_INSTALLATION_ROOT/installed" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+
+      - name: Restore cached vcpkg x64-windows (protobuf + sqlite3 + zstd)
+        id: cache-vcpkg
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.vcpkg-version.outputs.installed }}
+          key: vcpkg-axmol-x64-win-v2-${{ steps.vcpkg-version.outputs.sha }}-protobuf-sqlite3-zstd
+
+      - name: Install Protobuf & SQLite3 (x64-windows /MD) via vcpkg
+        if: steps.cache-vcpkg.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $vcpkg = "$env:VCPKG_INSTALLATION_ROOT/vcpkg.exe"
+          & $vcpkg install protobuf:x64-windows sqlite3:x64-windows zstd:x64-windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Save vcpkg x64-windows cache
+        if: steps.cache-vcpkg.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.vcpkg-version.outputs.installed }}
+          key: vcpkg-axmol-x64-win-v2-${{ steps.vcpkg-version.outputs.sha }}-protobuf-sqlite3-zstd
+
+      - name: Restore cached Axmol v2.11.5 LTS & 1k prebuilts
+        id: cache-axmol
+        uses: actions/cache/restore@v4
+        with:
+          path: kestrel-canvas/external/axmol
+          key: axmol-v2.11.5-win64-luajit-v2
+
+      - name: Clone Axmol v2.11.5 LTS & provision axslcc shader compiler
+        shell: pwsh
+        run: |
+          $axRoot = "${{ github.workspace }}/kestrel-canvas/external/axmol"
+          if (-not (Test-Path -LiteralPath "$axRoot/core/axmol.h")) {
+            New-Item -ItemType Directory -Force -Path external | Out-Null
+            git clone --branch v2.11.5 --depth 1 https://github.com/axmolengine/axmol.git "$axRoot"
+          }
+          $env:AX_ROOT = $axRoot
+          New-Item -ItemType Directory -Force -Path "$axRoot/tools/external" | Out-Null
+          pwsh -NoProfile -ExecutionPolicy Bypass -Command "& { `$Global:is_axmol_engine = `$true; Set-Location '$axRoot'; . '$axRoot/1k/1kiss.ps1' -setupOnly -prefix '$axRoot/tools/external' }"
+          if (-not (Test-Path -LiteralPath "$axRoot/tools/external/axslcc/axslcc.exe")) {
+            throw "axslcc.exe was not provisioned under $axRoot/tools/external/axslcc"
+          }
+
+      - name: Compute compiled-object cache identity
+        id: object-key
+        shell: pwsh
+        run: |
+          $cl = (Get-Command cl.exe).Source
+          $compiler = (Get-FileHash $cl -Algorithm SHA256).Hash.Substring(0,16)
+          $sdk = $env:WindowsSDKVersion.TrimEnd('\')
+          $axmol = git -C external/axmol rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot identify Axmol version' }
+          "identity=$compiler-$sdk-$axmol" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+
+      - name: Compute Ninja tree identity
+        id: tree-key
+        continue-on-error: true
+        if: inputs.native_vs != true
+        shell: pwsh
+        run: |
+          $identityParts = @(
+            $env:ImageOS, $env:ImageVersion, $env:VCToolsVersion, $env:WindowsSDKVersion,
+            $env:VCPKG_INSTALLATION_ROOT, $env:GITHUB_WORKSPACE, $env:INCLUDE, $env:LIB,
+            '${{ steps.object-key.outputs.identity }}',
+            '${{ steps.vcpkg-version.outputs.sha }}',
+            (Get-Command cl.exe).Source, (Get-Command link.exe).Source,
+            (Get-FileHash (Get-Command link.exe).Source -Algorithm SHA256).Hash,
+            (Get-FileHash (Get-Command lib.exe).Source -Algorithm SHA256).Hash,
+            (Get-Command cmake.exe).Source, (cmake --version | Select-Object -First 1),
+            (Get-Command ninja.exe).Source, (ninja --version),
+            (Get-Command python.exe).Source, (python --version)
+          )
+          $identity = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($identityParts -join '|')))).ToLowerInvariant()
+          "identity=$identity" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+          python ci/ninja_tree_cache.py key
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Restore previous Ninja build tree (main only)
+        id: cache-tree
+        continue-on-error: true
+        if: steps.tree-key.outputs.config != '' && steps.tree-key.outputs.identity != '' && github.ref == 'refs/heads/main' && inputs.native_vs != true && steps.cache-vcpkg.outputs.cache-hit == 'true' && steps.cache-axmol.outputs.cache-hit == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: kestrel-canvas/build
+          key: kestrel-ninja-v1-${{ steps.tree-key.outputs.identity }}-${{ steps.tree-key.outputs.config }}-${{ steps.tree-key.outputs.source }}
+          restore-keys: |
+            kestrel-ninja-v1-${{ steps.tree-key.outputs.identity }}-${{ steps.tree-key.outputs.config }}-
+
+      - name: Validate cached tree and restore unchanged input timestamps
+        id: validate-tree
+        shell: pwsh
+        env:
+          TREE_IDENTITY: ${{ steps.tree-key.outputs.identity }}
+        run: |
+          $usable = $false
+          if (Test-Path build/.ci-tree-manifest.json) {
+            python ci/ninja_tree_cache.py restore --identity "$env:TREE_IDENTITY"
+            $usable = $LASTEXITCODE -eq 0
+          }
+          if (-not $usable -and (Test-Path build)) {
+            Write-Warning 'Discarding unusable Ninja tree; rebuilding with sccache'
+            Remove-Item -Recurse -Force build
+          }
+          "usable=$($usable.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          exit 0
+
+      - name: Restore compiled Axmol and game object cache
+        id: cache-objects
+        if: inputs.native_vs != true
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: kestrel-objects-v1-${{ runner.os }}-${{ steps.object-key.outputs.identity }}-${{ steps.vcpkg-version.outputs.sha }}-${{ github.sha }}
+          restore-keys: |
+            kestrel-objects-v1-${{ runner.os }}-${{ steps.object-key.outputs.identity }}-${{ steps.vcpkg-version.outputs.sha }}-
+
+      - name: Configure CMake (Ninja Multi-Config, native MSVC)
+        id: native-configure
+        if: steps.validate-tree.outputs.usable != 'true'
+        shell: pwsh
+        run: |
+          $axRoot = "${{ github.workspace }}/kestrel-canvas/external/axmol"
+          $env:AX_ROOT = $axRoot
+          $common = @(
+            "-DGCLIENT_AXMOL_ROOT=$axRoot",
+            "-DGCLIENT_VCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows",
+            "-DGCLIENT_SHIPPING_RELEASE=ON",
+            "-DGCLIENT_BUILD_TESTS=ON"
+          )
+          $forceVS = '${{ inputs.native_vs }}' -eq 'true'
+          if (-not $forceVS) {
+            sccache --zero-stats
+            cmake -B build -G "Ninja Multi-Config" @common -DCMAKE_CONFIGURATION_TYPES=Release -DGCLIENT_CACHE_COMPILATION=ON -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+            if ($LASTEXITCODE -eq 0) { return }
+            Write-Warning 'Ninja configure failed; use original VS generator'
+            if (Test-Path build) { Remove-Item -Recurse -Force build }
+          }
+          cmake -B build -G "Visual Studio 17 2022" -A x64 @common
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Save Axmol v2.11.5 + fetched 1k cache
+        if: steps.cache-axmol.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: kestrel-canvas/external/axmol
+          key: axmol-v2.11.5-win64-luajit-v2
+
+      - name: Build GCLIENT.exe & CTest Targets (Release x64)
+        id: native-build
+        shell: pwsh
+        run: |
+          $env:AX_ROOT = "${{ github.workspace }}/kestrel-canvas/external/axmol"
+          $start = [System.Diagnostics.Stopwatch]::StartNew()
+          $treeUsed = '${{ steps.validate-tree.outputs.usable }}' -eq 'true'
+          sccache --zero-stats
+          cmake --build build --config Release --parallel
+          $result = $LASTEXITCODE
+          if ($result -ne 0 -and '${{ steps.validate-tree.outputs.usable }}' -eq 'true') {
+            $treeUsed = $false
+            Write-Warning 'Cached tree build failed; retry clean Ninja with sccache'
+            Remove-Item -Recurse -Force build
+            cmake -B build -G "Ninja Multi-Config" -DCMAKE_CONFIGURATION_TYPES=Release "-DGCLIENT_AXMOL_ROOT=$env:AX_ROOT" "-DGCLIENT_VCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -DGCLIENT_SHIPPING_RELEASE=ON -DGCLIENT_BUILD_TESTS=ON -DGCLIENT_CACHE_COMPILATION=ON -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+            $result = $LASTEXITCODE
+            if ($result -eq 0) { cmake --build build --config Release --parallel; $result = $LASTEXITCODE }
+          }
+          if ($result -ne 0 -and (Test-Path build/CMakeCache.txt) -and (Select-String -Path build/CMakeCache.txt -Pattern '^CMAKE_GENERATOR:INTERNAL=Ninja')) {
+            Write-Warning 'Ninja build failed; retry unchanged build using native VS generator'
+            Remove-Item -Recurse -Force build
+            cmake -B build -G "Visual Studio 17 2022" -A x64 "-DGCLIENT_AXMOL_ROOT=$env:AX_ROOT" "-DGCLIENT_VCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -DGCLIENT_SHIPPING_RELEASE=ON -DGCLIENT_BUILD_TESTS=ON
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            cmake --build build --config Release --parallel
+            $result = $LASTEXITCODE
+          }
+          $start.Stop()
+          "Build elapsed: $($start.Elapsed.TotalSeconds) seconds" | Write-Host
+          $generator = (Select-String -Path build/CMakeCache.txt -Pattern '^CMAKE_GENERATOR:INTERNAL=').Line
+          [pscustomobject]@{compile_seconds=$start.Elapsed.TotalSeconds;generator=$generator;logical_processors=$env:NUMBER_OF_PROCESSORS;tree_reused=$treeUsed;build_ok=($result -eq 0)} | ConvertTo-Json | Set-Content build-timing.json
+          "tree_used=$($treeUsed.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          if ($result -ne 0) { exit $result }
+
+      - name: Report compiler object cache statistics
+        if: always()
+        shell: pwsh
+        run: |
+          sccache --show-stats | Tee-Object -FilePath sccache-stats.txt
+          sccache --stop-server
+          if ($LASTEXITCODE -ne 0) { Write-Warning 'sccache server already stopped' }
+          exit 0
+
+      - name: Save compiled object cache before CTest
+        if: success() && github.ref == 'refs/heads/main' && inputs.native_vs != true && steps.cache-objects.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: ${{ steps.cache-objects.outputs.cache-primary-key }}
+
+      - name: Run CTest C++20 Regression, LuaJIT 2.1 x64 ABI/Shim & Cobalt Relay Suites
+        shell: pwsh
+        run: |
+          $env:PYTHONDONTWRITEBYTECODE = "1"
+          $env:PATH = "${{ github.workspace }}/kestrel-canvas\build\bin\gclient\Release;$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin;$env:PATH"
+          ctest --test-dir build -C Release --output-on-failure --verbose
+
+      - name: Stage Clean PE32+ Release Closure, ANGLE DLLs & Compiled axslc Shaders
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/gclient-axmol-win64-release | Out-Null
+          New-Item -ItemType Directory -Force -Path dist/gclient-axmol-win64-symbols | Out-Null
+
+          $exePath = "build/bin/gclient/Release/GCLIENT.exe"
+          if (-not (Test-Path -LiteralPath $exePath)) {
+            throw "Compiled GCLIENT.exe not found at $exePath"
+          }
+
+          $angleDir = "external/axmol/3rdparty/angle/_x/lib/windows/x64"
+          python tools/audit_pe_dependencies.py dist/gclient-axmol-win64-release `
+            --arch x64 `
+            --stage-from-root-exe "$exePath" `
+            --dynamic-root-dll libEGL.dll `
+            --dynamic-root-dll libGLESv2.dll `
+            --dynamic-root-dll d3dcompiler_47.dll `
+            --search-dir "build/bin/gclient/Release" `
+            --search-dir "$angleDir" `
+            --search-dir "build/bin/Release" `
+            --search-dir "$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin" `
+            --search-dir "${{ steps.vs-env.outputs.vcredist_x64 }}" `
+            --pdb-output-dir dist/gclient-axmol-win64-symbols `
+            --require-app-local-vc-redist `
+            --fail-on-unreferenced `
+            --dumpbin "${{ steps.vs-env.outputs.dumpbin }}"
+
+          if (Test-Path -LiteralPath "build/runtime/axslc") {
+            Copy-Item -Recurse -Force "build/runtime/axslc" "dist/gclient-axmol-win64-release/axslc"
+          } else {
+            throw "Compiled Axmol runtime shaders not found at build/runtime/axslc"
+          }
+
+      - name: Run Deterministic Windows x64 Startup & Unicode Smoke Harness
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -ExecutionPolicy Bypass -File tools/smoke_test_win32.ps1 `
+            -ArtifactDir "${{ github.workspace }}/kestrel-canvas/dist/gclient-axmol-win64-release" `
+            -ReportPath "${{ github.workspace }}/kestrel-canvas/dist/gclient-axmol-win64-release/smoke-test-report.json"
+
+          python -c "import pathlib, sys; sys.path.insert(0, 'tools'); import audit_pe_dependencies as a; d = pathlib.Path('dist/gclient-axmol-win64-release'); a.write_sha256_sums(d, d / 'SHA256SUMS.txt')"
+
+      - name: Snapshot tested Ninja build tree
+        id: snapshot-tree
+        if: github.ref == 'refs/heads/main' && inputs.native_vs != true && steps.tree-key.outputs.identity != '' && steps.cache-tree.outputs.cache-hit != 'true' && steps.cache-vcpkg.outputs.cache-hit == 'true' && steps.cache-axmol.outputs.cache-hit == 'true'
+        shell: pwsh
+        env:
+          TREE_IDENTITY: ${{ steps.tree-key.outputs.identity }}
+        run: |
+          if (Select-String -Path build/CMakeCache.txt -Pattern '^CMAKE_GENERATOR:INTERNAL=Ninja Multi-Config$') {
+            python ci/ninja_tree_cache.py snapshot --identity "$env:TREE_IDENTITY"
+            if ($LASTEXITCODE -eq 0) {
+              "ready=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            } else {
+              Write-Warning 'Tree snapshot rejected; retain sccache only'
+            }
+          }
+          exit 0
+
+      - name: Save validated Ninja tree
+        id: save-tree
+        if: steps.snapshot-tree.outputs.ready == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: kestrel-canvas/build
+          key: ${{ steps.cache-tree.outputs.cache-primary-key }}
+
+      - name: Upload Clean Axmol Win64 Release Artifact (gclient-axmol-win64-release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: gclient-axmol-win64-release${{ inputs.artifact_suffix }}
+          path: kestrel-canvas/dist/gclient-axmol-win64-release/**
+          compression-level: 1
+          if-no-files-found: error
+
+      - name: Upload Axmol Win64 PDB Symbol Bundle (gclient-axmol-win64-symbols)
+        uses: actions/upload-artifact@v4
+        with:
+          name: gclient-axmol-win64-symbols${{ inputs.artifact_suffix }}
+          path: kestrel-canvas/dist/gclient-axmol-win64-symbols/**
+          compression-level: 1
+          if-no-files-found: ignore
+
+      - name: Upload build timing and cache statistics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kestrel-build-performance${{ inputs.artifact_suffix }}
+          path: |
+            kestrel-canvas/build-timing.json
+            kestrel-canvas/sccache-stats.txt
+          if-no-files-found: ignore
+

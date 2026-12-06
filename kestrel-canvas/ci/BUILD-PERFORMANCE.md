@@ -1,26 +1,32 @@
 # Fast native build and cross-build status
 
-Native Windows uses Ninja Multi-Config with MSVC and sccache by default.
-Object cache includes compiled Axmol, extension and client objects, keyed
-by compiler, Windows SDK, Axmol commit, vcpkg revision and source commit.
-Sccache checks compilation inputs itself. The cache is saved before tests
-so a failed regression does not discard successful compilation.
-The original Visual Studio generator is an automatic configure/build
-fallback (not a test-failure fallback) and a manual native_vs option.
-Release /O2 and final PDB /DEBUG:FULL remain unchanged.
+Windows Ninja Multi-Config retains MSVC /O2, full PDBs, CTest, PE audit and
+startup smoke. The existing 294 MiB sccache contained 1,188 objects and
+measured 229 seconds warm build (100% cache hit; 284 uncacheable PCH calls).
+No production features or tests are disabled.
 
-PCH and Unity are independent opt-in CMake flags on application modules only.
-MSVC PCH is not cacheable by sccache 0.10, so the optional benchmark disables
-the compiler cache and compares clean baseline, PCH and Unity builds and
-all CTest tests. A failing variant is reported, never promoted. The default
-production build does not use either experiment. See workflow_dispatch
-benchmark=true and kestrel-build-performance artifact.
+The new main-only Ninja-tree cache stores tested build outputs, PCHs,
+libraries and Ninja dependency metadata. Restore is restricted to matching
+runner image, compiler/linker, SDK, dependency revisions, absolute checkout
+paths and workflow/build configuration. It checks hashes of all tracked
+project inputs and Axmol/vcpkg files, and verifies the cached output file
+inventory before restoring original timestamps for unchanged inputs. Changed
+C/C++ inputs get a newer timestamp, so Ninja still rebuilds their dependency
+closure. New/deleted files, changed CMake/proto/config or unknown dependency
+state discard the seed and use sccache. No source content is overwritten.
+Cache validation failures fall back to the previous build path; a test
+failure is never ignored. Cache is saved after the full test and smoke gate.
 
-GHCR: package settings require effective-enigma under Manage Actions access
-with Write permission, or inherited access from the linked repository.
-The connector has no package-admin action. The workflow still validates its
-local tooling image if publication is denied, and full cross-build can
-recreate tooling locally. Explicit reviewed SDK publication remains a hard
-failure without registry access. No package permissions have been changed.
+The optional verify_warm input (or [verify-warm] commit marker) runs a second
+full validation on a fresh runner after the first cache save. This is an
+actual cross-runner warm-cache measurement, not just a same-process no-op.
+The two runs publish distinct artifact names. Ordinary push CI runs once.
+Separate kestrel-benchmark.yml is manual only; PCH and Unity variants are
+not promoted to production automatically. Bindings remain separate TUs.
 
-Full cross-build and SDK publication remain operator license-gated.
+The aspirational targets are <=10 seconds warm build step and <=90 seconds
+whole native CI, with real tests; report exact and changed-source cases
+separately. Cache transfer and verification count toward end-to-end time.
+GHCR full cross-build and SDK publication remain license-gated. Package
+permissions must be granted in GitHub if denied; no license acceptance or
+package permissions have been changed by CI.
