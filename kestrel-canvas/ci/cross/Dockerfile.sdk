@@ -1,0 +1,9 @@
+# Only from a reviewed, generated SDK context; never the checkout.
+ARG BASE
+FROM ${BASE}
+COPY axmol/ /opt/axmol/
+COPY vcpkg-installed/ /opt/vcpkg/installed/
+COPY engine-build/ /opt/kestrel-build-seed/
+COPY sccache/ /opt/sccache-seed/
+COPY sdk-fingerprint /opt/sdk-fingerprint
+LABEL org.opencontainers.image.description="Reviewed Axmol x64 engine build tree; no Windows SDK sysroot"

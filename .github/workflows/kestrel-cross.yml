@@ -1,0 +1,206 @@
+name: Kestrel Linux-to-Windows experiment
+on:
+  push:
+    branches: [main]
+    paths: ['kestrel-canvas/ci/cross/**', '.github/workflows/kestrel-cross.yml']
+  workflow_dispatch:
+    inputs:
+      accept_windows_sdk_terms:
+        description: 'I reviewed and accept applicable Microsoft SDK/CRT use terms'
+        type: boolean
+        default: false
+      approve_runtime_artifacts:
+        description: 'I reviewed redistribution rights for runtime artifacts'
+        type: boolean
+        default: false
+      publish_reviewed_sdk:
+        description: 'I reviewed all SDK bundle dependencies/notices for GHCR distribution'
+        type: boolean
+        default: false
+      prebuilt_image:
+        description: 'Optional reviewed SDK digest: ghcr.io/v0ntr3n/kestrel-win64-sdk@sha256:...'
+        type: string
+        default: ''
+permissions:
+  contents: read
+concurrency:
+  group: kestrel-cross-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  IMAGE: ghcr.io/v0ntr3n/kestrel-win64-sdk
+jobs:
+  toolchain:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build or reuse tooling image (no Microsoft SDK)
+        id: image
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin
+          key=$(sha256sum kestrel-canvas/ci/cross/Dockerfile | cut -c1-20)
+          tag="$IMAGE:toolchain-$key"
+          if ! docker pull "$tag"; then
+            docker build --pull -t "$tag" -f kestrel-canvas/ci/cross/Dockerfile kestrel-canvas/ci/cross
+          fi
+          docker run --rm -v "$PWD:/work" "$tag" bash /work/kestrel-canvas/ci/cross/probe.sh
+          docker push "$tag"
+          docker tag "$tag" "$IMAGE:toolchain"
+          docker push "$IMAGE:toolchain"
+          digest=$(docker inspect --format='{{index .RepoDigests 0}}' "$tag")
+          [[ "$digest" =~ ^ghcr\.io/v0ntr3n/kestrel-win64-sdk@sha256:[0-9a-f]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          docker logout ghcr.io
+      - name: Upload freestanding benchmark (not GCLIENT)
+        uses: actions/upload-artifact@v4
+        with:
+          name: toolchain-probe
+          path: |
+            .cross-probe/*seconds.txt
+            .cross-probe/sccache.txt
+            .cross-probe/probe.exe
+            .cross-probe/probe.pdb
+          include-hidden-files: true
+          if-no-files-found: error
+  cross-build:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.accept_windows_sdk_terms && inputs.approve_runtime_artifacts
+    needs: toolchain
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      candidate: ${{ steps.sdk.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pull immutable image and cross-build
+        env:
+          TOOLCHAIN: ${{ needs.toolchain.outputs.digest }}
+          PREBUILT: ${{ inputs.prebuilt_image }}
+          EXPORT_REVIEWED_SDK: ${{ inputs.publish_reviewed_sdk }}
+          GH_TOKEN: ${{ github.token }}
+          GH_ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          image="$TOOLCHAIN"
+          if [[ -n "$PREBUILT" ]]; then
+            [[ "$PREBUILT" =~ ^ghcr\.io/v0ntr3n/kestrel-win64-sdk@sha256:[0-9a-f]{64}$ ]]
+            image="$PREBUILT"
+          fi
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin
+          /usr/bin/time -f 'image_pull_seconds=%e' docker pull "$image"
+          docker create --name kestrel-cross -v "$PWD:/work" \
+            -e ACCEPT_WINDOWS_SDK_TERMS=true -e EXPORT_REVIEWED_SDK="$EXPORT_REVIEWED_SDK" \
+            "$image" bash /work/kestrel-canvas/ci/cross/build.sh
+          docker start -a kestrel-cross
+          [[ "$(docker inspect --format='{{.State.ExitCode}}' kestrel-cross)" == 0 ]]
+      - name: Publish reviewed SDK candidate (not latest)
+        if: inputs.publish_reviewed_sdk && inputs.prebuilt_image == ''
+        id: sdk
+        env:
+          TOOLCHAIN: ${{ needs.toolchain.outputs.digest }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sdk-context"
+          cd "$RUNNER_TEMP/sdk-context"
+          docker cp kestrel-cross:/opt/axmol axmol
+          docker cp kestrel-cross:/opt/vcpkg/installed vcpkg-installed
+          docker cp kestrel-cross:/opt/kestrel-build-seed engine-build
+          docker cp kestrel-cross:/opt/sccache-seed sccache
+          docker cp kestrel-cross:/work/cross-output/sdk-fingerprint sdk-fingerprint
+          rm -rf axmol/.git
+          if find . -type l -printf '%l\n' | grep -E '(^|/)xwin(/|$)|Windows Kits|VC/Tools/MSVC'; then exit 1; fi
+          tag="$IMAGE:candidate-$GITHUB_SHA-$GITHUB_RUN_ID"
+          docker build --build-arg BASE="$TOOLCHAIN" -t "$tag" \
+            -f "$GITHUB_WORKSPACE/kestrel-canvas/ci/cross/Dockerfile.sdk" .
+          docker push "$tag"
+          digest=$(docker inspect --format='{{index .RepoDigests 0}}' "$tag")
+          echo "candidate=$digest" >> "$GITHUB_OUTPUT"
+      - name: Upload cross binaries and test plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: kestrel-cross-unverified
+          path: |
+            cross-output/bin/
+            cross-output/symbols/
+            cross-output/runtime/
+            cross-output/axslc/
+            cross-output/ctest-plan.json
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 3
+      - name: Upload benchmark
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kestrel-cross-benchmark
+          path: |
+            cross-output/*.seconds
+            cross-output/*sccache.txt
+            cross-output/build-mode.txt
+          if-no-files-found: ignore
+      - name: Clean ephemeral SDK and registry login
+        if: always()
+        run: |
+          docker rm -f kestrel-cross || true
+          docker logout ghcr.io || true
+  verify-on-windows:
+    needs: cross-build
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: kestrel-cross-unverified
+          path: cross-in
+      - name: PE closure, CTest plan and native startup smoke
+        shell: pwsh
+        run: ./kestrel-canvas/ci/cross/verify.ps1 -ArtifactDir cross-in
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kestrel-cross-verified
+          path: |
+            cross-in/verified/
+            cross-in/symbols/GCLIENT.pdb
+          if-no-files-found: error
+  promote-reviewed-sdk:
+    if: needs.cross-build.outputs.candidate != ''
+    needs: [cross-build, verify-on-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Promote validated immutable SDK candidate
+        env:
+          CANDIDATE: ${{ needs.cross-build.outputs.candidate }}
+          GH_TOKEN: ${{ github.token }}
+          GH_ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE" =~ ^ghcr\.io/v0ntr3n/kestrel-win64-sdk@sha256:[0-9a-f]{64}$ ]]
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin
+          docker buildx imagetools create --tag "$IMAGE:latest" "$CANDIDATE"
+          docker logout ghcr.io

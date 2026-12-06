@@ -153,8 +153,16 @@ if(NOT TARGET ZLIB::ZLIB)
     find_package(ZLIB REQUIRED)
 endif()
 
-# Resolve protoc code generator reliably across vcpkg CONFIG and system packages
-if(TARGET protobuf::protoc)
+# Host protoc must match target protobuf; a Windows executable cannot run on Linux.
+set(GCLIENT_HOST_PROTOC "" CACHE FILEPATH "Native host protoc for cross compilation")
+if(GCLIENT_HOST_PROTOC)
+    if(NOT EXISTS "${GCLIENT_HOST_PROTOC}")
+        message(FATAL_ERROR "Host protoc does not exist: ${GCLIENT_HOST_PROTOC}")
+    endif()
+    set(GCLIENT_PROTOC_EXECUTABLE "${GCLIENT_HOST_PROTOC}")
+elseif(CMAKE_CROSSCOMPILING)
+    message(FATAL_ERROR "Cross builds require -DGCLIENT_HOST_PROTOC=<native protoc>")
+elseif(TARGET protobuf::protoc)
     set(GCLIENT_PROTOC_EXECUTABLE $<TARGET_FILE:protobuf::protoc>)
 elseif(DEFINED Protobuf_PROTOC_EXECUTABLE AND EXISTS "${Protobuf_PROTOC_EXECUTABLE}")
     set(GCLIENT_PROTOC_EXECUTABLE "${Protobuf_PROTOC_EXECUTABLE}")
@@ -202,13 +210,23 @@ foreach(proto_file IN LISTS GCLIENT_PROTO_FILES)
     list(APPEND GCLIENT_PROTO_HDRS "${gen_h}")
 endforeach()
 
+# Embedded CodeView enables sccache while retaining final linker PDB.
+set(_GCLIENT_DEBUG_FLAG /Zi)
+set(_GCLIENT_FS /FS)
+set(_GCLIENT_MP /MP)
+if(CMAKE_CROSSCOMPILING AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    set(_GCLIENT_DEBUG_FLAG /Z7)
+    set(_GCLIENT_FS "")
+    set(_GCLIENT_MP "")
+endif()
+
 add_library(gclient_proto STATIC ${GCLIENT_PROTO_SRCS} ${GCLIENT_PROTO_HDRS})
 target_include_directories(gclient_proto SYSTEM PUBLIC "${GCLIENT_PROTO_GEN_DIR}")
 target_link_libraries(gclient_proto PUBLIC protobuf::libprotobuf)
 if(MSVC)
     target_compile_options(gclient_proto PRIVATE
-        /W0 /FS /utf-8 /Zc:char8_t-
-        $<$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>:/Zi /O2>
+        /W0 ${_GCLIENT_FS} /utf-8 /Zc:char8_t-
+        "$<$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>:${_GCLIENT_DEBUG_FLAG};/O2>"
     )
 else()
     target_compile_options(gclient_proto PRIVATE -fno-char8_t -w)
@@ -271,6 +289,9 @@ target_link_libraries(gclient_axmol_interface INTERFACE
     ZLIB::ZLIB
 )
 
+# Compile the reusable engine and extension targets separately from the client.
+add_custom_target(gclient_sdk DEPENDS ${_AX_CORE_LIB} ${_AX_LUA_LIB} ${_AX_EXTENSION_LIBS})
+
 add_library(gclient_build_options INTERFACE)
 target_compile_features(gclient_build_options INTERFACE cxx_std_20)
 target_compile_definitions(gclient_build_options INTERFACE
@@ -301,8 +322,8 @@ endif()
 
 if(MSVC)
     target_compile_options(gclient_build_options INTERFACE
-        /W3 /MP /FS /utf-8 /EHsc /permissive- /Zc:__cplusplus /Zc:char8_t- /bigobj
-        $<$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>:/Zi /O2 /Oi>
+        /W3 ${_GCLIENT_MP} ${_GCLIENT_FS} /utf-8 /EHsc /permissive- /Zc:__cplusplus /Zc:char8_t- /bigobj
+        "$<$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>>:${_GCLIENT_DEBUG_FLAG};/O2;/Oi>"
     )
     if(GCLIENT_ENABLE_ASAN)
         target_compile_options(gclient_build_options INTERFACE /fsanitize=address)
@@ -498,7 +519,7 @@ if(GCLIENT_BUILD_TESTS)
             $<$<NOT:$<PLATFORM_ID:Windows>>:pthread dl>
         )
         if(MSVC)
-            target_compile_options(${TARGET_NAME} PRIVATE /W3 /utf-8 /EHsc /permissive- /Zc:char8_t- /FS /Zi)
+            target_compile_options(${TARGET_NAME} PRIVATE /W3 /utf-8 /EHsc /permissive- /Zc:char8_t- ${_GCLIENT_FS} ${_GCLIENT_DEBUG_FLAG})
             gclient_apply_exe_link_options(${TARGET_NAME})
         else()
             target_compile_options(${TARGET_NAME} PRIVATE -fno-char8_t)
