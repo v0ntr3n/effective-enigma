@@ -3324,6 +3324,11 @@ fn gp_register_and_role(
                 .tm_progress
                 .import_player_state(profile.uid, &player_json_to_dto(v));
         }
+        if let Some(v) = tm_prof.raffle_state.get("gp_hero_book") {
+            gameplay
+                .hero_book
+                .import_player_state(profile.uid, &player_json_to_dto(v));
+        }
     }
     roles_by_pid
         .entry(profile.pid.clone())

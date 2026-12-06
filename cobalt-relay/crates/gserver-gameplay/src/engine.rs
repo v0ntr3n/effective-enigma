@@ -2626,7 +2626,10 @@ impl GameplayEngine {
                     let htid =
                         parse_optional_positive_dto_u32(req.args.first(), "invalid_hero_id")?
                             .unwrap_or(0);
-                    self.hero_book.activate(uid, htid)
+                    let player = self.players.get_mut(&uid).ok_or("player_not_found")?;
+                    let (ret, pushes) = self.hero_book.activate(player, htid, now_ts)?;
+                    client_pushes.extend(pushes);
+                    Ok(ret)
                 }
                 "crossGuildWar.getTaskInfo" => Ok(self.super_map_tasks.get_task_info(uid)),
                 "crossGuildWar.getHostInfo" => Ok(TownRoomManager::imperial_city_host_dto(

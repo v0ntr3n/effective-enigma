@@ -2255,9 +2255,10 @@ impl CopyCampaignEngine {
             return Err("already_claimed");
         }
         let next = cur + 1;
+        // Authentic `copy_fresher_reward = 6|33014|2~10|33014|2` (2x Rương Tướng Cam `33014`)
         let pushes = grant_rewards_to_player(
             player,
-            &[RewardEntry::Gold(100), RewardEntry::Item { tid: 22102, qty: 1 }],
+            &[RewardEntry::Item { tid: 33_014, qty: 2 }],
             now_ts,
         )?;
         self.fresher_reward_index.insert(player.uid, next);
@@ -7834,52 +7835,114 @@ pub struct HeroBookEngine {
 }
 
 impl HeroBookEngine {
-    /// Exact 32 `htid`s with non-empty `achievement_id` in `timeMachine_hero.db`
-    /// (verified against `timeMachine_achievement_hero.db`).
-    pub const UNLOCKABLE_HERO_HTIDS: [u32; 32] = [
-        101, 102, 103, 104, 106, 107, 109, 116, 201, 202, 203, 204, 205, 206, 207, 208, 301, 302,
-        303, 304, 305, 306, 307, 312, 401, 402, 403, 404, 405, 406, 407, 409,
+    /// Exact 32 `(htid, req_kind, req_val)` rows from `timeMachine_hero.db` joined with
+    /// `timeMachine_achievement_hero.db`:
+    /// - `req_kind = 1` (`type = 202`): Player Level milestone (`10..=150`)
+    /// - `req_kind = 2` (`type = 203`): Fight Force milestone (`200_000..=65_000_000`)
+    pub const UNLOCK_RULES: [(u32, u8, u64); 32] = [
+        // 16 Level-gated heroes (`type = 202`)
+        (402, 1, 10),  // Tả Từ — Lv10
+        (302, 1, 20),  // Tôn Sách — Lv20
+        (102, 1, 30),  // Tư Mã Ý — Lv30
+        (202, 1, 40),  // Gia Cát Lượng — Lv40
+        (403, 1, 80),  // Vu Cát — Lv80
+        (303, 1, 85),  // Lữ Mông — Lv85
+        (203, 1, 90),  // Lưu Bị — Lv90
+        (103, 1, 95),  // Quách Gia — Lv95
+        (104, 1, 110), // Tuân Úc — Lv110
+        (204, 1, 115), // Quan Vũ — Lv115
+        (304, 1, 120), // Cam Ninh — Lv120
+        (404, 1, 125), // Nam Hoa — Lv125
+        (405, 1, 135), // Lô Trực — Lv135
+        (305, 1, 140), // Văn Ương — Lv140
+        (205, 1, 145), // Khương Duy — Lv145
+        (106, 1, 150), // Tào Tháo — Lv150
+        // 16 Fight-Force-gated heroes (`type = 203`)
+        (107, 2, 200_000),    // Hạ Hầu Đôn — 20 vạn
+        (206, 2, 400_000),    // Bàng Thống — 40 vạn
+        (306, 2, 600_000),    // Thái Sử Từ — 60 vạn
+        (406, 2, 800_000),    // Điêu Thuyền — 80 vạn
+        (407, 2, 2_000_000),  // Giả Hủ — 200 vạn
+        (307, 2, 4_000_000),  // Lục Tốn — 400 vạn
+        (207, 2, 6_000_000),  // Mã Siêu — 600 vạn
+        (109, 2, 8_000_000),  // Hứa Chử — 800 vạn
+        (116, 2, 10_000_000), // Điển Vi — 1000 vạn
+        (208, 2, 15_000_000), // Trương Phi — 1500 vạn
+        (312, 2, 20_000_000), // Tôn Quyền — 2000 vạn
+        (409, 2, 25_000_000), // Đổng Trác — 2500 vạn
+        (401, 2, 50_000_000), // Lữ Bố — 5000 vạn
+        (301, 2, 55_000_000), // Chu Du — 5500 vạn
+        (201, 2, 60_000_000), // Triệu Vân — 6000 vạn
+        (101, 2, 65_000_000), // Trương Liêu — 6500 vạn
     ];
 
     pub fn is_unlockable_htid(htid: u32) -> bool {
-        Self::UNLOCKABLE_HERO_HTIDS.contains(&htid)
+        Self::UNLOCK_RULES.iter().any(|&(h, _, _)| h == htid)
+    }
+
+    pub fn meets_unlock_condition(player: &PlayerState, htid: u32) -> bool {
+        if player.roster.heroes.values().any(|h| h.htid == htid) {
+            return true;
+        }
+        let Some(&(_, kind, req_val)) = Self::UNLOCK_RULES.iter().find(|&&(h, _, _)| h == htid)
+        else {
+            return false;
+        };
+        match kind {
+            1 => u64::from(player.level) >= req_val,
+            2 => player.fight_force() >= req_val,
+            _ => false,
+        }
     }
 
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Returns map `{ [htid_str]: 1 (unlockable) | 2 (activated) }` (`HeroUnlockData:parseData`),
-    /// excluding protagonist `1`/`2` and all non-book hero templates.
+    /// Returns map `{ [htid_str]: 1 (unlockable/claimable) | 2 (activated) }`
+    /// (`HeroUnlockData:parseData`), evaluating all 32 authentic Level & Fight-Force milestones
+    /// from `timeMachine_hero.db` + `timeMachine_achievement_hero.db`.
     pub fn get_info(&self, player: &PlayerState) -> DtoValue {
         let mut out = BTreeMap::new();
         let act_set = self.activated.get(&player.uid);
-        for hero in player.roster.heroes.values() {
-            if Self::is_unlockable_htid(hero.htid) {
-                let status = if act_set.is_some_and(|s| s.contains(&hero.htid)) {
-                    2u32
-                } else {
-                    1u32
-                };
-                out.insert(hero.htid.to_string(), DtoValue::from(status));
-            }
-        }
-        if let Some(set) = act_set {
-            for &htid in set {
-                if Self::is_unlockable_htid(htid) {
-                    out.entry(htid.to_string()).or_insert_with(|| DtoValue::from(2u32));
-                }
+        for &(htid, _, _) in &Self::UNLOCK_RULES {
+            if act_set.is_some_and(|s| s.contains(&htid)) {
+                out.insert(htid.to_string(), DtoValue::from(2u32));
+            } else if Self::meets_unlock_condition(player, htid) {
+                out.insert(htid.to_string(), DtoValue::from(1u32));
             }
         }
         DtoValue::Map(out)
     }
 
-    pub fn activate(&mut self, uid: u64, htid: u32) -> Result<DtoValue, &'static str> {
+    /// Activates an unlocked Time Machine Hero Book entry (`tmHeroBook.activate([htid])`)
+    /// and summons the hero into the player's TM roster if not already owned!
+    pub fn activate(
+        &mut self,
+        player: &mut PlayerState,
+        htid: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         if !Self::is_unlockable_htid(htid) {
             return Err("invalid_htid");
         }
-        self.activated.entry(uid).or_default().insert(htid);
-        Ok(DtoValue::from("ok"))
+        if !Self::meets_unlock_condition(player, htid) {
+            return Err("unlock_condition_not_met");
+        }
+        let already_activated = self
+            .activated
+            .get(&player.uid)
+            .is_some_and(|s| s.contains(&htid));
+        let mut pushes = Vec::new();
+        if !already_activated && !player.roster.heroes.values().any(|h| h.htid == htid) {
+            pushes = grant_rewards_to_player(
+                player,
+                &[RewardEntry::Hero { htid, count: 1 }],
+                now_ts,
+            )?;
+        }
+        self.activated.entry(player.uid).or_default().insert(htid);
+        Ok((DtoValue::from("ok"), pushes))
     }
 
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
@@ -11081,9 +11144,10 @@ mod unit_tests {
         p.roster.recruit_hero(1101, 10, TS); // evolved variant not in 32-htid book
 
         let mut hb = HeroBookEngine::new();
-        assert_eq!(hb.activate(p.uid, 1), Err("invalid_htid"));
-        assert_eq!(hb.activate(p.uid, 2), Err("invalid_htid"));
-        assert_eq!(hb.activate(p.uid, 1101), Err("invalid_htid"));
+        assert_eq!(hb.activate(&mut p, 1, TS), Err("invalid_htid"));
+        assert_eq!(hb.activate(&mut p, 2, TS), Err("invalid_htid"));
+        assert_eq!(hb.activate(&mut p, 1101, TS), Err("invalid_htid"));
+        assert_eq!(hb.activate(&mut p, 402, TS), Err("unlock_condition_not_met"));
 
         let info0 = hb.get_info(&p);
         let map0 = info0.as_map().expect("heroBook map");
@@ -11091,12 +11155,25 @@ mod unit_tests {
         assert!(map0.get("1101").is_none(), "non-book htid must be excluded");
         assert_eq!(map0.get("101").and_then(DtoValue::as_u32), Some(1));
 
-        assert_eq!(hb.activate(p.uid, 101), Ok(DtoValue::from("ok")));
+        let (ret101, _) = hb.activate(&mut p, 101, TS).expect("activate 101");
+        assert_eq!(ret101, DtoValue::from("ok"));
         let info1 = hb.get_info(&p);
         assert_eq!(
             info1.as_map().and_then(|m| m.get("101")).and_then(DtoValue::as_u32),
             Some(2)
         );
+
+        // Reaching Lv.10 unlocks 402 (Tả Từ) and activating summons him into the TM roster!
+        p.level = 10;
+        let info_lv10 = hb.get_info(&p);
+        assert_eq!(
+            info_lv10.as_map().and_then(|m| m.get("402")).and_then(DtoValue::as_u32),
+            Some(1)
+        );
+        let (ret402, pushes402) = hb.activate(&mut p, 402, TS).expect("activate 402 at lv10");
+        assert_eq!(ret402, DtoValue::from("ok"));
+        assert!(!pushes402.is_empty(), "must push new hero to client");
+        assert!(p.roster.heroes.values().any(|h| h.htid == 402));
 
         let snap = hb.export_player_state(p.uid).expect("heroBook snap");
         let mut hb2 = HeroBookEngine::new();
