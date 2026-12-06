@@ -2622,7 +2622,6 @@ impl GameplayEngine {
                         .open_box(player, box_id, explicit_count, now_ts);
                     match res {
                         Ok((ret, pushes)) => {
-                            self.trader_shop.add_fund_exp(uid, 100, now_ts);
                             client_pushes.extend(pushes);
                             Ok(ret)
                         }
