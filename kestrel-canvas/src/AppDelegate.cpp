@@ -1538,8 +1538,16 @@ void AppDelegate::registerLuaBindings(lua_State* L) {
     // Install Lua 2.2.6 shim & external compat_axmol_runtime.lua AFTER all C++ tolua modules
     // (BTUtil, GameTemplate, RichText, SpineLuaAnimation, AssetLoaderHooks, gclientLuaLoader)
     // are registered so nothing clobbers tolua.cast and all native classes are live.
+    const bool enableUiAutoTest =
+        (m_config.devtoolsPort >= 0) ||
+        readEnvBool({"KESTREL_UI_AUTOTEST", "GCLIENT_UI_AUTOTEST"}, false) ||
+        !firstNonEmptyEnv({"KESTREL_AUTOTEST_SCRIPT", "GCLIENT_AUTOTEST_SCRIPT"}).empty();
+    if (enableUiAutoTest) {
+        lua_pushboolean(L, 1);
+        lua_setglobal(L, "__KESTREL_UI_AUTOTEST_ENABLED__");
+        diagnostics::UiDevToolsServer::installLuaHelpers(L);
+    }
     gclient::compat::InstallLua226CompatShim(L);
-    diagnostics::UiDevToolsServer::installLuaHelpers(L);
 }
 
 int AppDelegate::executeBootstrapScript(ax::LuaEngine* engine, const std::string& scriptPath) {

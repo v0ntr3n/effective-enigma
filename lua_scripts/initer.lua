@@ -161,12 +161,12 @@ require("config.ManagerConfig")
 require("config.UIConfig")
 require("config.PlatformConfig")
 g.stat=require("stat.Stat")
+if rawget(_G,"__KESTREL_UI_AUTOTEST_ENABLED__")then
 local okUiAt,uiAt=pcall(require,"core.ui_autotest")
 if okUiAt and type(uiAt)=="table"then
 g.uiAutoTest=uiAt
-local envTbl=rawget(_G,"__KESTREL_BOOTSTRAP__")and _G.__KESTREL_BOOTSTRAP__.env or nil
-local dtPort=(type(envTbl)=="table"and(envTbl.KESTREL_DEVTOOLS_PORT or envTbl.GCLIENT_DEVTOOLS_PORT or envTbl.KESTREL_UI_AUTOTEST))or os.getenv("KESTREL_DEVTOOLS_PORT")or os.getenv("GCLIENT_DEVTOOLS_PORT")or os.getenv("KESTREL_UI_AUTOTEST")
-if dtPort and tostring(dtPort)~=""then uiAt.installHooks()end
+uiAt.installHooks()
+end
 end
 end
 function Initer.stage4_loginAndVersionHandshake()
