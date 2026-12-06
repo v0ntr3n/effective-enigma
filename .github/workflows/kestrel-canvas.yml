@@ -8,6 +8,15 @@ on:
     branches: [main]
     paths: ['kestrel-canvas/**', '.github/workflows/kestrel-canvas.yml']
   workflow_dispatch:
+    inputs:
+      benchmark:
+        description: 'Compare baseline, PCH and Unity module builds (extra compilation)'
+        type: boolean
+        default: false
+      native_vs:
+        description: 'Force original Visual Studio generator instead of Ninja'
+        type: boolean
+        default: false
 
 concurrency:
   group: build-axmol-win64-${{ github.ref }}
@@ -20,7 +29,10 @@ jobs:
   build-axmol-win64:
     name: Build, CTest, Audit PE32+ & Smoke-Test Axmol x64 Release
     runs-on: windows-2022
-    timeout-minutes: 90
+    timeout-minutes: 180
+    env:
+      SCCACHE_DIR: ${{ github.workspace }}/.kestrel-sccache
+      SCCACHE_CACHE_SIZE: 3G
     defaults:
       run:
         working-directory: kestrel-canvas
@@ -68,6 +80,16 @@ jobs:
 
           "vcredist_x64=$vcRedistCrt" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
           "dumpbin=$dumpbin" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+
+      - name: Initialize VS2022 x64 compiler environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
+        with:
+          arch: x64
+
+      - name: Install sccache
+        uses: mozilla-actions/sccache-action@7d986dd989559c6ecdb630a3fd2557667be217ad
+        with:
+          version: v0.10.0
 
       - name: Identify vcpkg baseline
         id: vcpkg-version
@@ -122,16 +144,49 @@ jobs:
             throw "axslcc.exe was not provisioned under $axRoot/tools/external/axslcc"
           }
 
-      - name: Configure CMake (Visual Studio 17 2022, -A x64, Axmol v2.11.5, LuaJIT 2.1)
+      - name: Compute compiled-object cache identity
+        id: object-key
+        shell: pwsh
+        run: |
+          $cl = (Get-Command cl.exe).Source
+          $compiler = (Get-FileHash $cl -Algorithm SHA256).Hash.Substring(0,16)
+          $sdk = $env:WindowsSDKVersion.TrimEnd('\')
+          $axmol = git -C external/axmol rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot identify Axmol version' }
+          "identity=$compiler-$sdk-$axmol" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
+
+      - name: Restore compiled Axmol and game object cache
+        id: cache-objects
+        if: inputs.native_vs != true
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: kestrel-objects-v1-${{ runner.os }}-${{ steps.object-key.outputs.identity }}-${{ steps.vcpkg-version.outputs.sha }}-${{ github.sha }}
+          restore-keys: |
+            kestrel-objects-v1-${{ runner.os }}-${{ steps.object-key.outputs.identity }}-${{ steps.vcpkg-version.outputs.sha }}-
+
+      - name: Configure CMake (Ninja Multi-Config, native MSVC)
+        id: native-configure
         shell: pwsh
         run: |
           $axRoot = "${{ github.workspace }}/kestrel-canvas/external/axmol"
           $env:AX_ROOT = $axRoot
-          cmake -B build -G "Visual Studio 17 2022" -A x64 `
-            -DGCLIENT_AXMOL_ROOT="$axRoot" `
-            -DGCLIENT_VCPKG_INSTALLED_DIR="$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" `
-            -DGCLIENT_SHIPPING_RELEASE=ON `
-            -DGCLIENT_BUILD_TESTS=ON
+          $common = @(
+            "-DGCLIENT_AXMOL_ROOT=$axRoot",
+            "-DGCLIENT_VCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows",
+            "-DGCLIENT_SHIPPING_RELEASE=ON",
+            "-DGCLIENT_BUILD_TESTS=ON"
+          )
+          $forceVS = '${{ inputs.native_vs }}' -eq 'true'
+          if (-not $forceVS) {
+            sccache --zero-stats
+            cmake -B build -G "Ninja Multi-Config" @common -DCMAKE_CONFIGURATION_TYPES=Release -DGCLIENT_CACHE_COMPILATION=ON -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+            if ($LASTEXITCODE -eq 0) { return }
+            Write-Warning 'Ninja configure failed; use original VS generator'
+            if (Test-Path build) { Remove-Item -Recurse -Force build }
+          }
+          cmake -B build -G "Visual Studio 17 2022" -A x64 @common
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Save Axmol v2.11.5 + fetched 1k cache
         if: steps.cache-axmol.outputs.cache-hit != 'true'
@@ -144,7 +199,36 @@ jobs:
         shell: pwsh
         run: |
           $env:AX_ROOT = "${{ github.workspace }}/kestrel-canvas/external/axmol"
+          $start = [System.Diagnostics.Stopwatch]::StartNew()
           cmake --build build --config Release --parallel
+          $result = $LASTEXITCODE
+          if ($result -ne 0 -and (Select-String -Path build/CMakeCache.txt -Pattern '^CMAKE_GENERATOR:INTERNAL=Ninja')) {
+            Write-Warning 'Ninja build failed; retry unchanged build using native VS generator'
+            Remove-Item -Recurse -Force build
+            cmake -B build -G "Visual Studio 17 2022" -A x64 "-DGCLIENT_AXMOL_ROOT=$env:AX_ROOT" "-DGCLIENT_VCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -DGCLIENT_SHIPPING_RELEASE=ON -DGCLIENT_BUILD_TESTS=ON
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            cmake --build build --config Release --parallel
+            $result = $LASTEXITCODE
+          }
+          $start.Stop()
+          "Build elapsed: $($start.Elapsed.TotalSeconds) seconds" | Write-Host
+          if ($result -ne 0) { exit $result }
+
+      - name: Report compiler object cache statistics
+        if: always()
+        shell: pwsh
+        run: |
+          sccache --show-stats | Tee-Object -FilePath sccache-stats.txt
+          sccache --stop-server
+          if ($LASTEXITCODE -ne 0) { Write-Warning 'sccache server already stopped' }
+          exit 0
+
+      - name: Save compiled object cache before CTest
+        if: success() && github.ref == 'refs/heads/main' && inputs.native_vs != true && steps.cache-objects.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: ${{ steps.cache-objects.outputs.cache-primary-key }}
 
       - name: Run CTest C++20 Regression, LuaJIT 2.1 x64 ABI/Shim & Cobalt Relay Suites
         shell: pwsh
@@ -211,3 +295,54 @@ jobs:
           path: kestrel-canvas/dist/gclient-axmol-win64-symbols/**
           compression-level: 1
           if-no-files-found: ignore
+
+      - name: Benchmark baseline, PCH and Unity (opt-in; no compiler cache)
+        if: ${{ !cancelled() && steps.native-configure.outcome == 'success' && (inputs.benchmark == true || (github.event_name == 'push' && contains(github.event.head_commit.message, '[bench-kestrel]'))) }}
+        shell: pwsh
+        run: |
+          $env:AX_ROOT = (Resolve-Path external/axmol).Path
+          $results = @()
+          $failed = $false
+          foreach ($variant in @('baseline','pch','unity')) {
+            $dir = "bench-$variant"
+            $pch = if ($variant -eq 'pch') { 'ON' } else { 'OFF' }
+            $unity = if ($variant -eq 'unity') { 'ON' } else { 'OFF' }
+            $timer = [Diagnostics.Stopwatch]::StartNew()
+            cmake -B $dir -G "Ninja Multi-Config" -DCMAKE_CONFIGURATION_TYPES=Release "-DGCLIENT_AXMOL_ROOT=$env:AX_ROOT" "-DGCLIENT_VCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -DGCLIENT_SHIPPING_RELEASE=ON -DGCLIENT_BUILD_TESTS=ON "-DGCLIENT_EXPERIMENT_PCH=$pch" "-DGCLIENT_EXPERIMENT_UNITY=$unity"
+            $code = $LASTEXITCODE
+            $configure = $timer.Elapsed.TotalSeconds
+            $timer.Restart()
+            if ($code -eq 0) { cmake --build $dir --config Release --parallel; $code = $LASTEXITCODE }
+            $compile = $timer.Elapsed.TotalSeconds
+            $passed = $false
+            $warm = $null
+            if ($code -eq 0) {
+              $timer.Restart()
+              cmake --build $dir --config Release --parallel
+              $warm = $timer.Elapsed.TotalSeconds
+              if ($LASTEXITCODE -ne 0) { $code = $LASTEXITCODE }
+            }
+            if ($code -eq 0) {
+              $previousPath = $env:PATH
+              $env:PATH = "$(Resolve-Path $dir)/bin/gclient/Release;$(Resolve-Path $dir)/bin/Release;$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin;$previousPath"
+              ctest --test-dir $dir -C Release --output-on-failure
+              $passed = $LASTEXITCODE -eq 0
+              $env:PATH = $previousPath
+            }
+            $results += [pscustomobject]@{variant=$variant;configure_seconds=$configure;compile_seconds=$compile;warm_noop_seconds=$warm;build_ok=($code -eq 0);tests_ok=$passed}
+            $results | ConvertTo-Json | Set-Content benchmark.json
+            if (-not $passed) { $failed = $true }
+            if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
+          }
+          if ($failed) { throw 'At least one benchmark variant did not build and pass all CTest tests' }
+
+      - name: Upload benchmark and cache statistics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kestrel-build-performance
+          path: |
+            kestrel-canvas/benchmark.json
+            kestrel-canvas/sccache-stats.txt
+          if-no-files-found: ignore
+

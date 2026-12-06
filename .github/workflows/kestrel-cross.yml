@@ -57,14 +57,23 @@ jobs:
             docker build --pull -t "$tag" -f kestrel-canvas/ci/cross/Dockerfile kestrel-canvas/ci/cross
           fi
           docker run --rm -v "$PWD:/work" "$tag" bash /work/kestrel-canvas/ci/cross/probe.sh
-          docker push "$tag"
-          docker tag "$tag" "$IMAGE:toolchain"
-          docker push "$IMAGE:toolchain"
-          digest=$(docker inspect --format='{{index .RepoDigests 0}}' "$tag")
-          [[ "$digest" =~ ^ghcr\.io/v0ntr3n/kestrel-win64-sdk@sha256:[0-9a-f]{64}$ ]]
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          # A registry ACL failure must not discard a successful compiler probe.
+          # Never claim an image was published unless the push actually succeeded.
+          if docker push "$tag"; then
+            digest=$(docker inspect --format='{{index .RepoDigests 0}}' "$tag")
+            [[ "$digest" =~ ^ghcr\.io/v0ntr3n/kestrel-win64-sdk@sha256:[0-9a-f]{64}$ ]]
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+            docker tag "$tag" "$IMAGE:toolchain"
+            if ! docker push "$IMAGE:toolchain"; then
+              echo "::warning::Content-keyed image pushed but toolchain alias could not be updated"
+            fi
+          else
+            echo "::warning::GHCR publication failed; check package Manage Actions access for effective-enigma. Local probe succeeded; full build can recreate tooling."
+            echo "digest=" >> "$GITHUB_OUTPUT"
+          fi
           docker logout ghcr.io
       - name: Upload freestanding benchmark (not GCLIENT)
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: toolchain-probe
@@ -104,7 +113,12 @@ jobs:
             image="$PREBUILT"
           fi
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GH_ACTOR" --password-stdin
-          /usr/bin/time -f 'image_pull_seconds=%e' docker pull "$image"
+          if [[ -z "$image" ]]; then
+            image=kestrel-toolchain:local
+            docker build --pull -t "$image" -f kestrel-canvas/ci/cross/Dockerfile kestrel-canvas/ci/cross
+          else
+            /usr/bin/time -f 'image_pull_seconds=%e' docker pull "$image"
+          fi
           docker create --name kestrel-cross -v "$PWD:/work" \
             -e ACCEPT_WINDOWS_SDK_TERMS=true -e EXPORT_REVIEWED_SDK="$EXPORT_REVIEWED_SDK" \
             "$image" bash /work/kestrel-canvas/ci/cross/build.sh
@@ -117,6 +131,7 @@ jobs:
           TOOLCHAIN: ${{ needs.toolchain.outputs.digest }}
         run: |
           set -euo pipefail
+          [[ -n "$TOOLCHAIN" ]] || { echo "::error::SDK publish requires GHCR package write access; grant effective-enigma access and retry"; exit 1; }
           mkdir -p "$RUNNER_TEMP/sdk-context"
           cd "$RUNNER_TEMP/sdk-context"
           docker cp kestrel-cross:/opt/axmol axmol

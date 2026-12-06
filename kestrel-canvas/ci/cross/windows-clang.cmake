@@ -3,8 +3,8 @@ set(CMAKE_SYSTEM_VERSION 10.0.26100.0)
 set(CMAKE_SYSTEM_PROCESSOR AMD64)
 set(CMAKE_C_COMPILER clang-cl)
 set(CMAKE_CXX_COMPILER clang-cl)
-set(CMAKE_C_COMPILER_TARGET x86_64-pc-windows-msvc)
-set(CMAKE_CXX_COMPILER_TARGET x86_64-pc-windows-msvc)
+# x64 Linux clang-cl defaults to Windows MSVC. Probe verifies PE32+.
+# Avoid raw --target arguments that sccache 0.10 misclassifies.
 set(CMAKE_LINKER lld-link)
 set(CMAKE_AR llvm-lib)
 set(CMAKE_RC_COMPILER llvm-rc)

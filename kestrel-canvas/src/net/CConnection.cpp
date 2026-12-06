@@ -30,7 +30,7 @@
 #include "tolua_fix.h"
 #endif
 
-#if !defined(GCLIENT_STANDALONE_BUILD)
+#if !defined(GCLIENT_STANDALONE_BUILD) || defined(GCLIENT_STANDALONE_LUA_CALLBACKS)
 extern "C" {
 #include "lauxlib.h"
 #include "lua.h"
@@ -111,7 +111,7 @@ lua_State* resolveActiveConnectionLuaState(lua_State* standaloneFallback) noexce
     return standaloneFallback;
 }
 
-#if !defined(GCLIENT_STANDALONE_BUILD)
+#if !defined(GCLIENT_STANDALONE_BUILD) || defined(GCLIENT_STANDALONE_LUA_CALLBACKS)
 int pushLuaTracebackErrorHandler(lua_State* L) {
     lua_getglobal(L, "__GCLIENT_NATIVE_TRACKBACK__");
     if (lua_isfunction(L, -1)) return lua_gettop(L);
@@ -369,7 +369,7 @@ void CConnection::invokeProtectedLuaHandler(int luaHandler,
 
     lua_State* L = resolveActiveConnectionLuaState(standaloneLuaState_);
     if (L == nullptr) return;
-#if defined(GCLIENT_STANDALONE_BUILD)
+#if defined(GCLIENT_STANDALONE_BUILD) && !defined(GCLIENT_STANDALONE_LUA_CALLBACKS)
     (void)L;
     (void)luaHandler;
     (void)contextLabel;
@@ -719,7 +719,7 @@ uint32_t CConnection::getBodyLength(const char* headerPtr, bool& outZeroBodyOk) 
     if (headCallback_) {
         bodyLen = headCallback_(headerPtr, static_cast<size_t>(headerSize_));
         resolved = true;
-#if !defined(GCLIENT_STANDALONE_BUILD)
+#if !defined(GCLIENT_STANDALONE_BUILD) || defined(GCLIENT_STANDALONE_LUA_CALLBACKS)
     } else if (headLuaHandler_ > 0) {
         if (lua_State* L = resolveActiveConnectionLuaState(standaloneLuaState_)) {
             if (ownerLuaState_ != nullptr && L != ownerLuaState_) {

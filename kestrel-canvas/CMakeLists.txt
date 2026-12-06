@@ -33,6 +33,13 @@ foreach(_ext_off IN ITEMS AX_ENABLE_EXT_IMGUI AX_ENABLE_EXT_INSPECTOR AX_ENABLE_
     set(${_ext_off} OFF CACHE BOOL "Disable ${_ext_off}" FORCE)
 endforeach()
 
+option(GCLIENT_CACHE_COMPILATION "Use embedded CodeView for compiler object caching" OFF)
+option(GCLIENT_EXPERIMENT_PCH "Benchmark standard-library precompiled headers" OFF)
+option(GCLIENT_EXPERIMENT_UNITY "Benchmark application module unity compilation" OFF)
+if(GCLIENT_CACHE_COMPILATION)
+    set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT Embedded CACHE STRING "" FORCE)
+endif()
+
 project(${APP_NAME}
     VERSION 2.0.0
     DESCRIPTION "Kestrel Canvas x64 Port (Visual Studio 2022 + Axmol v2.11.5 LTS + LuaJIT 2.1)"
@@ -104,6 +111,10 @@ set(ENV{AX_ROOT} "${_AX_ROOT}")
 
 list(APPEND CMAKE_MODULE_PATH "${_AX_ROOT}/cmake/Modules/")
 include(AXBuildSet)
+if(GCLIENT_CACHE_COMPILATION AND MSVC)
+    # AXBuildSet overrides this variable; set it again before engine targets.
+    set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT Embedded)
+endif()
 
 add_subdirectory("${_AX_ROOT}/core" "${ENGINE_BINARY_PATH}/axmol/core")
 
@@ -214,7 +225,7 @@ endforeach()
 set(_GCLIENT_DEBUG_FLAG /Zi)
 set(_GCLIENT_FS /FS)
 set(_GCLIENT_MP /MP)
-if(CMAKE_CROSSCOMPILING AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+if(GCLIENT_CACHE_COMPILATION OR (CMAKE_CROSSCOMPILING AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang"))
     set(_GCLIENT_DEBUG_FLAG /Z7)
     set(_GCLIENT_FS "")
     set(_GCLIENT_MP "")
@@ -387,6 +398,17 @@ function(gclient_add_module MODULE_NAME SUBDIR)
     )
 
     add_library(${MODULE_NAME} STATIC ${mod_sources} ${GCLIENT_COMMON_HEADERS})
+    if(GCLIENT_EXPERIMENT_PCH)
+        target_precompile_headers(${MODULE_NAME} PRIVATE
+            "$<$<COMPILE_LANGUAGE:CXX>:<vector$<ANGLE-R>>"
+            "$<$<COMPILE_LANGUAGE:CXX>:<string$<ANGLE-R>>"
+            "$<$<COMPILE_LANGUAGE:CXX>:<memory$<ANGLE-R>>"
+            "$<$<COMPILE_LANGUAGE:CXX>:<algorithm$<ANGLE-R>>"
+        )
+    endif()
+    if(GCLIENT_EXPERIMENT_UNITY)
+        set_target_properties(${MODULE_NAME} PROPERTIES UNITY_BUILD ON UNITY_BUILD_BATCH_SIZE 8)
+    endif()
     target_include_directories(${MODULE_NAME} PUBLIC ${GCLIENT_INCLUDE_DIRS} "${mod_dir}")
     target_link_libraries(${MODULE_NAME} PUBLIC
         gclient_build_options
@@ -547,6 +569,7 @@ if(GCLIENT_BUILD_TESTS)
             src/diagnostics/CrashAndTelemetry.cpp
         DEFINITIONS
             GCLIENT_STANDALONE_BUILD=1
+            GCLIENT_STANDALONE_LUA_CALLBACKS=1
             $<$<PLATFORM_ID:Windows>:_WINSOCK_DEPRECATED_NO_WARNINGS>
         LIBS
             luajit ZLIB::ZLIB SQLite::SQLite3 CURL::libcurl OpenSSL::SSL OpenSSL::Crypto

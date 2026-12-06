@@ -11,7 +11,7 @@ sccache --zero-stats
 printf 'extern "C" int mainCRTStartup() { return 0; }\n' > probe.cpp
 cat > build.ninja <<'EOF'
 rule cc
-  command = sccache clang-cl --target=x86_64-pc-windows-msvc /nologo /c /O2 /Z7 /GS- /Zl /Fo$out $in
+  command = sccache clang-cl /nologo /c /O2 /Z7 /GS- /Fo$out $in
 rule link
   command = lld-link /nologo /nodefaultlib /entry:mainCRTStartup /subsystem:console /machine:x64 /debug:full /pdb:probe.pdb /out:probe.exe $in
 build probe.obj: cc probe.cpp
@@ -23,6 +23,8 @@ rm -f probe.obj probe.exe probe.pdb
 /usr/bin/time -f '%e' -o warm-seconds.txt ninja
 /usr/bin/time -f '%e' -o noop-seconds.txt ninja
 sccache --show-stats | tee sccache.txt
+# A successful warm compile must actually hit the compiler cache.
+grep -Eq '^Cache hits[[:space:]]+[1-9][0-9]*' sccache.txt
 python3 - <<'PY'
 import pathlib, struct
 p = pathlib.Path("probe.exe").read_bytes()

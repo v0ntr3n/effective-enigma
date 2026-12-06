@@ -21,6 +21,8 @@ pub struct TmProgressEngine {
     pub(super) claimed: BTreeMap<u64, BTreeSet<u32>>,
 }
 
+type TmProgressRewardRow = (u8, u64, &'static [(u32, u32, u64)]);
+
 impl TmProgressEngine {
     pub fn new() -> Self {
         Self::default()
@@ -36,7 +38,7 @@ impl TmProgressEngine {
 
     /// Exact 75 rows from `timeMachine_treasure.db:timeMachine_progress_reward` (`101..=125`, `201..=225`, `301..=325`).
     #[allow(clippy::type_complexity)]
-    fn lookup_raw_row(id: u32) -> Option<(u8, u64, &'static [(u32, u32, u64)])> {
+    fn lookup_raw_row(id: u32) -> Option<TmProgressRewardRow> {
         match id {
             101 => Some((1, 2_000_000, &[(201, 0, 100), (4, 20005, 200), (4, 20006, 200)])),
             102 => Some((1, 5_000_000, &[(201, 0, 100), (4, 20005, 200), (4, 20007, 200)])),
