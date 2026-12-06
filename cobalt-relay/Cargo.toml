@@ -28,6 +28,20 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 parking_lot = "0.13"
 
+[profile.dev]
+debug = 0
+
+[profile.test]
+debug = 0
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = 0
+
+[profile.test.package."*"]
+opt-level = 2
+debug = 0
+
 [profile.release]
 opt-level = 3
 lto = true
