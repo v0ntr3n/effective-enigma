@@ -526,16 +526,22 @@ impl GameplayEngine {
                 }
                 rpc::CITY_GET_ENTER_LIST => Ok(self.town.get_enter_list(uid)),
                 rpc::TOWN_MOVE | rpc::ROYALCITY_MOVE | "royalcity.move" => {
-                    let x = req
-                        .args
-                        .first()
-                        .and_then(DtoValue::as_i64)
-                        .map_or(100, |v| v.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32);
-                    let y = req
-                        .args
-                        .get(1)
-                        .and_then(DtoValue::as_i64)
-                        .map_or(100, |v| v.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32);
+                    let (raw_x, raw_y) = match req.args.get(1) {
+                        Some(DtoValue::Array(arr)) if arr.len() >= 2 => (
+                            arr.first().and_then(DtoValue::as_i64).unwrap_or(100),
+                            arr.get(1).and_then(DtoValue::as_i64).unwrap_or(100),
+                        ),
+                        Some(DtoValue::Map(map)) => (
+                            map.get("x").or_else(|| map.get("1")).and_then(DtoValue::as_i64).unwrap_or(100),
+                            map.get("y").or_else(|| map.get("2")).and_then(DtoValue::as_i64).unwrap_or(100),
+                        ),
+                        _ => (
+                            req.args.first().and_then(DtoValue::as_i64).unwrap_or(100),
+                            req.args.get(1).and_then(DtoValue::as_i64).unwrap_or(100),
+                        ),
+                    };
+                    let x = raw_x.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
+                    let y = raw_y.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
                     self.town.move_player(uid, x, y, now_ts).map(|(ret, bcasts)| {
                         peer_pushes.extend(bcasts);
                         ret
@@ -2784,9 +2790,12 @@ impl GameplayEngine {
                     ("list", DtoValue::Array(Vec::new())),
                     ("rank_list", DtoValue::Array(Vec::new())),
                 ])),
-                "worldChampion.challenge"
-                | "worldChampion.userAttack"
-                | "worldChampion.support"
+                "worldChampion.challenge" | "worldChampion.userAttack" => Ok(DtoValue::map([
+                    ("ret", DtoValue::from("ok")),
+                    ("result", DtoValue::from("win")),
+                    ("challenge_time", DtoValue::from(now_ts)),
+                ])),
+                "worldChampion.support"
                 | "worldChampion.doPraise"
                 | "worldChampion.updateFightInfo" => Ok(DtoValue::from("ok")),
                 "praise.doPraise" | "praise.doPraiseFPFF" | "praise.doPraiseWFF" => {

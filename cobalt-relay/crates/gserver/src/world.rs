@@ -1857,8 +1857,34 @@ impl ServerWorld {
             "friend.refuseAllFriend" => Self::ok_reply(req, session, Value::String("ok".into()), now_i64),
 
             "friend.getFriendInfo" => {
+                let mut flist = Vec::new();
+                if let Some(uid) = session.logged_in_uid {
+                    let guard = self.inner.lock().expect("world lock");
+                    if let Some(p) = guard.store.get_player(uid) {
+                        if let Some(fobj) = p
+                            .va_config
+                            .get("friends_state")
+                            .and_then(|v| v.get("friends"))
+                            .and_then(|v| v.as_object())
+                        {
+                            for fuid_str in fobj.keys() {
+                                if let Ok(fuid) = fuid_str.parse::<u64>() {
+                                    let fp = guard.store.get_player(fuid);
+                                    flist.push(Value::map([
+                                        ("uid", Value::Int(fuid as i32)),
+                                        ("uname", Value::String(fp.map_or_else(|| format!("Player{fuid}"), |x| x.uname.clone()))),
+                                        ("utid", Value::Int(fp.map_or(1, |x| x.utid as i32))),
+                                        ("level", Value::Int(fp.map_or(1, |x| x.level as i32))),
+                                        ("fight_force", Value::Int(fp.map_or(1000, |x| x.fc.min(i32::MAX as u64) as i32))),
+                                        ("status", Value::Int(1)),
+                                    ]));
+                                }
+                            }
+                        }
+                    }
+                }
                 let ret_val = Value::map([
-                    ("friendList", Value::empty_array()),
+                    ("friendList", Value::dense_array(flist)),
                     ("blackList", Value::empty_array()),
                     ("todayPresentUids", Value::empty_array()),
                     ("todayReceiveTimes", Value::Int(0)),
@@ -3157,6 +3183,7 @@ fn is_allowed_secondary_rpc(norm_method: &str) -> bool {
         || norm_method.starts_with("royalcity.")
         || norm_method.starts_with("formation.getOther")
         || norm_method.starts_with("chat.")
+        || norm_method == "battle.getRecord"
 }
 
 fn is_mutating_cross_guild_method(norm_method: &str) -> bool {

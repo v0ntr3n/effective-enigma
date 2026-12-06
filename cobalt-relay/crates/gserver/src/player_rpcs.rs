@@ -2715,11 +2715,14 @@ pub fn try_handle_player_rpc(
             }
             resync_gameplay_with_store(store, gameplay, data_store, uid);
             let updated = store.get_player(uid).expect("exists");
+            let pill_ret = if matches!(m, "heroPill.promote" | "heroPill.levelUp") {
+                Value::empty_array()
+            } else {
+                Value::String("ok".into())
+            };
+            let _ = pill_lv;
             Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("ret", Value::String("ok".into())),
-                    ("pill_lv", Value::Int(pill_lv as i32)),
-                ]),
+                ret: pill_ret,
                 caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
                 peer_pushes: Vec::new(),
                 refresh_roles_pid: None,
@@ -2728,6 +2731,7 @@ pub fn try_handle_player_rpc(
 
         "dress.wear"
         | "dress.setDress"
+        | "dressHero.setDress"
         | "dress.set"
         | "dress.setAttrDress"
         | "dress.strengthen"
@@ -2970,11 +2974,16 @@ pub fn try_handle_player_rpc(
 
         // Protagonist Destiny / Astrolabe (`[tm]destiny.addNode`, `[tm]destiny.oneKeyAddNode`, `newDestiny.addNode`)
         "destiny.addNode" | "destiny.oneKeyAddNode" | "newDestiny.addNode" => {
+            let req_node = arg_i64(req, 0).unwrap_or(0).max(0) as i32;
             let step = if m == "destiny.oneKeyAddNode" { 5u32 } else { 1u32 };
             let mut new_destiny = 0i32;
             let mut new_star = 0u32;
             let res = store.mutate_player(uid, now_ts, |p| {
-                p.destiny = p.destiny.saturating_add(step as i32);
+                if req_node > 0 {
+                    p.destiny = p.destiny.max(req_node);
+                } else {
+                    p.destiny = p.destiny.saturating_add(step as i32);
+                }
                 p.destiny_star = p.destiny_star.saturating_add(step);
                 new_destiny = p.destiny;
                 new_star = p.destiny_star;
@@ -2986,12 +2995,17 @@ pub fn try_handle_player_rpc(
             }
             resync_gameplay_with_store(store, gameplay, data_store, uid);
             let updated = store.get_player(uid).expect("exists");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
+            let dest_ret = if m == "destiny.oneKeyAddNode" {
+                Value::Int(new_destiny)
+            } else {
+                Value::map([
                     ("ret", Value::String("ok".into())),
                     ("destiny", Value::Int(new_destiny)),
                     ("destiny_star", Value::Int(new_star as i32)),
-                ]),
+                ])
+            };
+            Some(Ok(PlayerRpcSuccess {
+                ret: dest_ret,
                 caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
                 peer_pushes: Vec::new(),
                 refresh_roles_pid: None,
@@ -3095,7 +3109,7 @@ pub fn try_handle_player_rpc(
                         ploys.insert(a0.to_string(), PlayerJson::from(cur.saturating_add(1)));
                     }
                     "ploy.equipPloy" => {
-                        slot.insert(a1.to_string(), PlayerJson::from(a0));
+                        slot.insert(a0.to_string(), PlayerJson::from(a1));
                     }
                     "ploy.removePloy" => {
                         slot.remove(&a0.to_string());
@@ -3183,10 +3197,47 @@ pub fn try_handle_player_rpc(
                         let st = entry.get("star").and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
                         entry.insert("star".into(), PlayerJson::from(st.saturating_add(1)));
                     }
-                    "greatSeal.equip" | "greatSeal.transfer" => {
+                    "greatSeal.equip" => {
                         entry.insert("pos".into(), PlayerJson::from(pos));
                     }
+                    "greatSeal.transfer" => {
+                        let from_pos = seal_id;
+                        let to_pos = pos;
+                        let mut moved = false;
+                        for v in seals.values_mut() {
+                            if let Some(obj) = v.as_object_mut() {
+                                let cur_p = obj.get("pos").and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
+                                if cur_p == from_pos {
+                                    obj.insert("pos".into(), PlayerJson::from(to_pos));
+                                    moved = true;
+                                } else if cur_p == to_pos {
+                                    obj.insert("pos".into(), PlayerJson::from(from_pos));
+                                }
+                            }
+                        }
+                        if moved {
+                            p.va_config.insert("great_seal".into(), PlayerJson::Object(seals));
+                            p.recalculate_fight_force();
+                            return Ok(());
+                        }
+                        entry.insert("pos".into(), PlayerJson::from(to_pos));
+                    }
                     "greatSeal.unload" => {
+                        let target_pos = seal_id;
+                        let mut unloaded = false;
+                        for v in seals.values_mut() {
+                            if let Some(obj) = v.as_object_mut() {
+                                if obj.get("pos").and_then(PlayerJson::as_i64).unwrap_or(0) as u32 == target_pos {
+                                    obj.insert("pos".into(), PlayerJson::from(0u32));
+                                    unloaded = true;
+                                }
+                            }
+                        }
+                        if unloaded {
+                            p.va_config.insert("great_seal".into(), PlayerJson::Object(seals));
+                            p.recalculate_fight_force();
+                            return Ok(());
+                        }
                         entry.insert("pos".into(), PlayerJson::from(0u32));
                     }
                     "greatSeal.reborn" => {
@@ -3458,9 +3509,31 @@ pub fn try_handle_player_rpc(
             if let Some(bp) = build_bag_update_env(&bag_upserted, &[], is_tm, now_i64) {
                 pushes.push(bp);
             }
+            let promo_ret = if matches!(
+                m,
+                "heroGold.oneKeyGold"
+                    | "darkGold.oneKeyDarkGold"
+                    | "purpleGold.oneKeyPurpleGold"
+                    | "colorGold.oneKeyPromote"
+            ) {
+                let h = updated.heroes.get(&tid_u64);
+                Value::map([
+                    ("ret", Value::String("ok".into())),
+                    ("hero_gold_rank", Value::Int(h.map_or(1, |x| x.gold_rank as i32))),
+                    ("hero_gold_level", Value::Int(h.map_or(0, |x| x.gold_level as i32))),
+                    ("hero_dark_gold_rank", Value::Int(h.map_or(1, |x| x.dark_gold_rank as i32))),
+                    ("hero_dark_gold_level", Value::Int(h.map_or(0, |x| x.dark_gold_level as i32))),
+                    ("hero_purple_gold_rank", Value::Int(h.map_or(1, |x| x.purple_gold_rank as i32))),
+                    ("hero_purple_gold_level", Value::Int(h.map_or(0, |x| x.purple_gold_level as i32))),
+                    ("hero_color_gold_rank", Value::Int(h.map_or(1, |x| x.color_gold_rank as i32))),
+                    ("hero_color_gold_level", Value::Int(h.map_or(0, |x| x.color_gold_level as i32))),
+                ])
+            } else {
+                Value::String("ok".into())
+            };
             pushes.push(build_user_update_env(updated, is_tm, now_i64));
             Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
+                ret: promo_ret,
                 caller_pushes: pushes,
                 peer_pushes: Vec::new(),
                 refresh_roles_pid: None,
@@ -5350,6 +5423,14 @@ pub fn try_handle_player_rpc(
         | "forge.godArmReplaceWash"
         | "forge.godArmSaveWash"
         | "forge.godArmCancelWash"
+        | "forge.godArmRealWash"
+        | "forge.godArmOneKeyRealWash"
+        | "forge.godArmRealWashSave"
+        | "forge.godArmRealWashCancel"
+        | "forge.godArmRealWashSwap"
+        | "forge.godArmLock"
+        | "forge.godArmUnLock"
+        | "forge.attachGemToGodArm"
         | "godarm.upgrade"
         | "godarm.evolve"
         | "godarm.wash"
