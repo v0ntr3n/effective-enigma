@@ -195,7 +195,7 @@ a:addChild(a.playerTitle)
 end
 _B(_M,"createInstance",239)
 function setData(a,b)
-b.fashionId=b.fashionId or 1
+b.fashionId=(b.fashionId and b.fashionId~=0)and b.fashionId or 1
 a.record=g.databaseManager.fashionReader:getRowById(b.fashionId)
 local c=g.databaseManager.heroReader:getRowById(b.utid).init_quality
 local d=g.databaseManager.currentConfigReader:getHeroTypeByUtid(b.utid)

@@ -4147,7 +4147,7 @@ a._member_list={}
 if not b then
 return
 end
-local c=b["data"]
+local c=type(b["data"])=="table"and b["data"]or{}
 for d,e in pairs(c)do
 local f=tonumber(e["status"]or 0)
 local h=e["uid"]

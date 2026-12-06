@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string_view>
+#include <unordered_map>
 
 extern "C" {
 #include "lua.h"
@@ -44,8 +45,14 @@ namespace gclient::diagnostics {
 
 namespace {
 
-constexpr std::size_t kMaxClients      = 16;
-constexpr std::size_t kMaxRequestBytes = 4u * 1024u * 1024u;
+constexpr std::size_t kMaxClients         = 16;
+constexpr std::size_t kMaxRequestBytes    = 4u * 1024u * 1024u;
+constexpr std::size_t kMaxAssetErrorItems = 512;
+
+std::atomic<bool>               g_visualAuditActive{false};
+std::mutex                      g_assetErrorMutex;
+uint64_t                        g_assetErrorSeq = 0;
+std::vector<AssetLoadErrorRecord> g_assetLoadErrors;
 
 #ifdef _WIN32
 bool ensureWinsockInitialized() noexcept {
@@ -104,6 +111,13 @@ bool startsWithHttpVerb(std::string_view sv) noexcept {
 }
 
 #if !defined(GCLIENT_STANDALONE_BUILD)
+struct MissingNodeVisualEntry {
+    std::string category;
+    std::string asset;
+};
+std::mutex                                               g_missingNodeMutex;
+std::unordered_map<unsigned int, MissingNodeVisualEntry> g_missingNodeByObjId;
+
 int luaCaptureScreenshot(lua_State* L) {
     const char* outPath = luaL_optstring(L, 1, "devtools_shot.png");
     if (!outPath || outPath[0] == '\0') {
@@ -146,6 +160,9 @@ int luaCaptureScreenshot(lua_State* L) {
     scene->visit();
     rt->end();
 
+    if (ax::Renderer* renderer = director->getRenderer()) {
+        renderer->render();
+    }
     bool savedOk = false;
     rt->newImage([&](ax::RefPtr<ax::Image> img) {
         if (img) {
@@ -173,7 +190,6 @@ int luaSetTimeScale(lua_State* L) {
     lua_pushboolean(L, 1);
     return 1;
 }
-
 #endif // !defined(GCLIENT_STANDALONE_BUILD)
 
 int luaRequestQuit(lua_State* L) {
@@ -183,12 +199,17 @@ int luaRequestQuit(lua_State* L) {
     return 1;
 }
 
-
 int luaMonotonicMs(lua_State* L) {
     static const auto s_t0 = std::chrono::steady_clock::now();
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - s_t0);
     lua_pushnumber(L, static_cast<lua_Number>(elapsed.count()));
+    return 1;
+}
+
+int luaClearVisualErrors(lua_State* L) {
+    UiDevToolsServer::clearAssetLoadErrors();
+    lua_pushboolean(L, 1);
     return 1;
 }
 
@@ -212,6 +233,34 @@ int luaObjPtr(lua_State* L) {
     return 1;
 }
 
+const char* classifyNodeKindName(ax::Object* obj) noexcept {
+    if (auto* w = dynamic_cast<ax::ui::Widget*>(obj)) {
+        if (dynamic_cast<ax::ui::Button*>(w))     return "Button";
+        if (dynamic_cast<ax::ui::CheckBox*>(w))   return "CheckBox";
+        if (dynamic_cast<ax::ui::TextField*>(w))  return "TextField";
+        if (dynamic_cast<ax::ui::EditBox*>(w))    return "EditBox";
+        if (dynamic_cast<ax::ui::Text*>(w))       return "Text";
+        if (dynamic_cast<ax::ui::TextBMFont*>(w)) return "TextBMFont";
+        if (dynamic_cast<ax::ui::TextAtlas*>(w))  return "TextAtlas";
+        if (dynamic_cast<ax::ui::ListView*>(w))   return "ListView";
+        if (dynamic_cast<ax::ui::PageView*>(w))   return "PageView";
+        if (dynamic_cast<ax::ui::ScrollView*>(w)) return "ScrollView";
+        if (dynamic_cast<ax::ui::ImageView*>(w))  return "ImageView";
+        if (dynamic_cast<ax::ui::Slider*>(w))     return "Slider";
+        if (dynamic_cast<ax::ui::LoadingBar*>(w)) return "LoadingBar";
+        if (dynamic_cast<ax::ui::Layout*>(w))     return "Layout";
+        return "Widget";
+    }
+    if (dynamic_cast<ax::Sprite*>(obj))           return "Sprite";
+    if (dynamic_cast<ax::ui::Scale9Sprite*>(obj)) return "Scale9Sprite";
+    if (dynamic_cast<ax::Label*>(obj))            return "Label";
+    if (dynamic_cast<ax::MenuItem*>(obj))         return "MenuItem";
+    if (dynamic_cast<ax::ui::TouchGroup*>(obj))   return "TouchGroup";
+    if (dynamic_cast<ax::Scene*>(obj))            return "Scene";
+    if (dynamic_cast<ax::Layer*>(obj))            return "Layer";
+    return "Node";
+}
+
 // Returns 6 values: (ptrHex, rttiKind, text, isWidget, touchEnabled, isSelected)
 int luaNodeInfo(lua_State* L) {
     ax::Object* obj = extractLiveAxObject(L, 1);
@@ -224,7 +273,7 @@ int luaNodeInfo(lua_State* L) {
     const int pn = std::snprintf(ptrBuf, sizeof(ptrBuf), "%p", static_cast<void*>(obj));
     lua_pushlstring(L, ptrBuf, static_cast<std::size_t>(std::max(0, pn)));
 
-    const char* kind = "Node";
+    const char* kind = classifyNodeKindName(obj);
     std::string text;
     bool isWidget = false;
     bool touchEnabled = false;
@@ -234,55 +283,24 @@ int luaNodeInfo(lua_State* L) {
         isWidget = true;
         touchEnabled = w->isTouchEnabled() && w->isEnabled();
         if (auto* btn = dynamic_cast<ax::ui::Button*>(w)) {
-            kind = "Button";
             text = btn->getTitleText();
         } else if (auto* cb = dynamic_cast<ax::ui::CheckBox*>(w)) {
-            kind = "CheckBox";
             isSelected = cb->isSelected();
         } else if (auto* tf = dynamic_cast<ax::ui::TextField*>(w)) {
-            kind = "TextField";
             text = tf->getString();
         } else if (auto* eb = dynamic_cast<ax::ui::EditBox*>(w)) {
-            kind = "EditBox";
             if (const char* t = eb->getText()) text = t;
         } else if (auto* txt = dynamic_cast<ax::ui::Text*>(w)) {
-            kind = "Text";
             text = txt->getString();
         } else if (auto* bm = dynamic_cast<ax::ui::TextBMFont*>(w)) {
-            kind = "TextBMFont";
             text = bm->getString();
         } else if (auto* ta = dynamic_cast<ax::ui::TextAtlas*>(w)) {
-            kind = "TextAtlas";
             text = ta->getString();
-        } else if (dynamic_cast<ax::ui::ListView*>(w)) {
-            kind = "ListView";
-        } else if (dynamic_cast<ax::ui::PageView*>(w)) {
-            kind = "PageView";
-        } else if (dynamic_cast<ax::ui::ScrollView*>(w)) {
-            kind = "ScrollView";
-        } else if (dynamic_cast<ax::ui::ImageView*>(w)) {
-            kind = "ImageView";
-        } else if (dynamic_cast<ax::ui::Slider*>(w)) {
-            kind = "Slider";
-        } else if (dynamic_cast<ax::ui::LoadingBar*>(w)) {
-            kind = "LoadingBar";
-        } else if (dynamic_cast<ax::ui::Layout*>(w)) {
-            kind = "Layout";
-        } else {
-            kind = "Widget";
         }
     } else if (auto* lbl = dynamic_cast<ax::Label*>(obj)) {
-        kind = "Label";
         text = lbl->getString();
     } else if (auto* mi = dynamic_cast<ax::MenuItem*>(obj)) {
-        kind = "MenuItem";
         touchEnabled = mi->isEnabled();
-    } else if (dynamic_cast<ax::ui::TouchGroup*>(obj)) {
-        kind = "TouchGroup";
-    } else if (dynamic_cast<ax::Scene*>(obj)) {
-        kind = "Scene";
-    } else if (dynamic_cast<ax::Layer*>(obj)) {
-        kind = "Layer";
     }
 
     lua_pushstring(L, kind);
@@ -322,6 +340,195 @@ int luaSetInputText(lua_State* L) {
     return 1;
 }
 
+struct VisualIssueRecord {
+    std::string selector;
+    std::string name;
+    std::string kind;
+    std::string reason;
+    std::string asset;
+    int         x = 0;
+    int         y = 0;
+    int         w = 0;
+    int         h = 0;
+};
+
+bool isPlaceholderEditorAsset(std::string_view asset) noexcept {
+    return asset == "GUI/image.png" || asset == "GUI/button.png" ||
+           asset.ends_with("/GUI/image.png") || asset.ends_with("\\GUI\\image.png") ||
+           asset.ends_with("/GUI/button.png") || asset.ends_with("\\GUI\\button.png") ||
+           asset.find("EditorDefaultRes") != std::string_view::npos ||
+           asset.starts_with("Default/");
+}
+
+const char* inspectRendererSpriteFailure(ax::Sprite* sp,
+                                         ax::Texture2D* whiteTex,
+                                         ax::Texture2D* dummyTex) noexcept {
+    if (!sp) return "null_renderer_sprite";
+    ax::Texture2D* tex = sp->getTexture();
+    if (!tex || !tex->getBackendTexture()) return "null_gpu_texture";
+    if ((whiteTex && tex == whiteTex) || (dummyTex && tex == dummyTex)) {
+        return "fallback_white_or_dummy_texture";
+    }
+    const ax::Rect& rc = sp->getTextureRect();
+    if (rc.size.width <= 0.0f || rc.size.height <= 0.0f) {
+        return "zero_texture_rect";
+    }
+    return nullptr;
+}
+
+void walkVisualAuditTree(ax::Node* node,
+                         const std::string& parentPath,
+                         int depth,
+                         ax::Texture2D* whiteTex,
+                         ax::Texture2D* dummyTex,
+                         std::vector<VisualIssueRecord>& outIssues) {
+    if (!node || depth > 40 || outIssues.size() >= 200) return;
+    if (!node->isVisible()) return;
+    if (node->isCascadeOpacityEnabled() && node->getDisplayedOpacity() == 0) return;
+    if (!node->isCascadeOpacityEnabled() && node->getOpacity() == 0) return;
+
+    std::string segName(node->getName());
+    const char* kind = classifyNodeKindName(node);
+    if (segName.empty()) segName = kind;
+
+    const std::string curPath = parentPath.empty() ? segName : (parentPath + "/" + segName);
+
+    auto recordIssue = [&](std::string reason, std::string asset) {
+        const ax::Vec2 sz = node->getContentSize();
+        const ax::Vec2 wp = node->convertToWorldSpace(ax::Vec2::ZERO);
+        VisualIssueRecord rec;
+        rec.selector = curPath;
+        rec.name     = std::string(node->getName());
+        rec.kind     = kind;
+        rec.reason   = std::move(reason);
+        rec.asset    = std::move(asset);
+        rec.x        = static_cast<int>(std::lround(wp.x));
+        rec.y        = static_cast<int>(std::lround(wp.y));
+        rec.w        = static_cast<int>(std::lround(sz.width));
+        rec.h        = static_cast<int>(std::lround(sz.height));
+        outIssues.push_back(std::move(rec));
+    };
+
+    bool flaggedByTag = false;
+    {
+        std::lock_guard<std::mutex> lock(g_missingNodeMutex);
+        if (auto it = g_missingNodeByObjId.find(node->_ID); it != g_missingNodeByObjId.end()) {
+            if (!isPlaceholderEditorAsset(it->second.asset)) {
+                recordIssue("missing_" + it->second.category, it->second.asset);
+                flaggedByTag = true;
+            }
+        }
+    }
+
+    if (!flaggedByTag) {
+        if (auto* img = dynamic_cast<ax::ui::ImageView*>(node)) {
+            const ax::ResourceData rf = img->getRenderFile();
+            if (!rf.file.empty() && !isPlaceholderEditorAsset(rf.file)) {
+                auto* s9 = dynamic_cast<ax::ui::Scale9Sprite*>(img->getVirtualRenderer());
+                ax::Sprite* sp = s9 ? s9->getSprite() : dynamic_cast<ax::Sprite*>(img->getVirtualRenderer());
+                if (const char* why = inspectRendererSpriteFailure(sp, whiteTex, dummyTex)) {
+                    recordIssue(why, rf.file);
+                }
+            }
+        } else if (auto* btn = dynamic_cast<ax::ui::Button*>(node)) {
+            const ax::ResourceData nf = btn->getNormalFile();
+            if (!nf.file.empty() && !isPlaceholderEditorAsset(nf.file)) {
+                auto* s9 = btn->getRendererNormal();
+                ax::Sprite* sp = s9 ? s9->getSprite() : nullptr;
+                if (const char* why = inspectRendererSpriteFailure(sp, whiteTex, dummyTex)) {
+                    recordIssue(why, nf.file);
+                }
+            }
+        } else if (auto* bar = dynamic_cast<ax::ui::LoadingBar*>(node)) {
+            const ax::ResourceData rf = bar->getRenderFile();
+            if (!rf.file.empty() && !isPlaceholderEditorAsset(rf.file) && bar->getPercent() > 0.0f) {
+                auto* s9 = dynamic_cast<ax::ui::Scale9Sprite*>(bar->getVirtualRenderer());
+                ax::Sprite* sp = s9 ? s9->getSprite() : dynamic_cast<ax::Sprite*>(bar->getVirtualRenderer());
+                if (const char* why = inspectRendererSpriteFailure(sp, whiteTex, dummyTex)) {
+                    recordIssue(why, rf.file);
+                }
+            }
+        }
+    }
+
+    for (ax::Node* child : node->getChildren()) {
+        walkVisualAuditTree(child, curPath, depth + 1, whiteTex, dummyTex, outIssues);
+    }
+}
+
+// __GCLIENT_AUDIT_VISUALS__(rootNodeOpt, sinceAssetErrSeqOpt) -> visualErrorsTable, assetLoadErrorsTable, latestAssetSeq
+int luaAuditVisuals(lua_State* L) {
+    ax::Director* director = ax::Director::getInstance();
+    ax::Node* root = nullptr;
+    if (lua_gettop(L) >= 1 && !lua_isnil(L, 1)) {
+        root = dynamic_cast<ax::Node*>(extractLiveAxObject(L, 1));
+    }
+    if (!root && director) {
+        root = director->getRunningScene();
+    }
+
+    const uint64_t sinceSeq = (lua_gettop(L) >= 2 && lua_isnumber(L, 2))
+        ? static_cast<uint64_t>(std::max<lua_Number>(0.0, lua_tonumber(L, 2)))
+        : 0u;
+
+    std::vector<VisualIssueRecord> issues;
+    if (root && director) {
+        ax::TextureCache* tc = director->getTextureCache();
+        ax::Texture2D* whiteTex = tc ? tc->getWhiteTexture() : nullptr;
+        ax::Texture2D* dummyTex = tc ? tc->getDummyTexture() : nullptr;
+        walkVisualAuditTree(root, "", 0, whiteTex, dummyTex, issues);
+    }
+
+    lua_createtable(L, static_cast<int>(issues.size()), 0);
+    for (std::size_t i = 0; i < issues.size(); ++i) {
+        const auto& it = issues[i];
+        lua_createtable(L, 0, 6);
+        lua_pushlstring(L, it.selector.data(), it.selector.size());
+        lua_setfield(L, -2, "selector");
+        lua_pushlstring(L, it.name.data(), it.name.size());
+        lua_setfield(L, -2, "name");
+        lua_pushlstring(L, it.kind.data(), it.kind.size());
+        lua_setfield(L, -2, "kind");
+        lua_pushlstring(L, it.reason.data(), it.reason.size());
+        lua_setfield(L, -2, "reason");
+        lua_pushlstring(L, it.asset.data(), it.asset.size());
+        lua_setfield(L, -2, "asset");
+
+        lua_createtable(L, 0, 4);
+        lua_pushinteger(L, it.x); lua_setfield(L, -2, "x");
+        lua_pushinteger(L, it.y); lua_setfield(L, -2, "y");
+        lua_pushinteger(L, it.w); lua_setfield(L, -2, "w");
+        lua_pushinteger(L, it.h); lua_setfield(L, -2, "h");
+        lua_setfield(L, -2, "rect");
+
+        lua_rawseti(L, -2, static_cast<int>(i + 1));
+    }
+
+    const std::vector<AssetLoadErrorRecord> loadErrs = UiDevToolsServer::snapshotAssetLoadErrors(sinceSeq);
+    uint64_t latestSeq = sinceSeq;
+    lua_createtable(L, static_cast<int>(loadErrs.size()), 0);
+    for (std::size_t i = 0; i < loadErrs.size(); ++i) {
+        const auto& e = loadErrs[i];
+        if (e.seq > latestSeq) latestSeq = e.seq;
+        lua_createtable(L, 0, 4);
+        lua_pushnumber(L, static_cast<lua_Number>(e.seq));
+        lua_setfield(L, -2, "seq");
+        lua_pushlstring(L, e.category.data(), e.category.size());
+        lua_setfield(L, -2, "category");
+        lua_pushlstring(L, e.asset.data(), e.asset.size());
+        lua_setfield(L, -2, "asset");
+        lua_pushlstring(L, e.detail.data(), e.detail.size());
+        lua_setfield(L, -2, "detail");
+        lua_rawseti(L, -2, static_cast<int>(i + 1));
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(g_assetErrorMutex);
+        if (g_assetErrorSeq > latestSeq) latestSeq = g_assetErrorSeq;
+    }
+    lua_pushnumber(L, static_cast<lua_Number>(latestSeq));
+    return 3;
+}
 #endif // !defined(GCLIENT_STANDALONE_BUILD)
 
 } // namespace
@@ -334,6 +541,79 @@ UiDevToolsServer& UiDevToolsServer::instance() noexcept {
 UiDevToolsServer::~UiDevToolsServer() {
     stop();
 }
+
+bool UiDevToolsServer::isVisualAuditActive() noexcept {
+    return g_visualAuditActive.load(std::memory_order_relaxed);
+}
+
+void UiDevToolsServer::setVisualAuditEnabled(bool enabled) noexcept {
+    g_visualAuditActive.store(enabled, std::memory_order_release);
+}
+
+void UiDevToolsServer::recordMissingAssetLoad(std::string_view category,
+                                              std::string_view assetPath,
+                                              std::string_view detail) {
+    if (!isVisualAuditActive() || assetPath.empty()) return;
+    std::lock_guard<std::mutex> lock(g_assetErrorMutex);
+    // Suppress immediate consecutive duplicates for the same (category, asset)
+    for (auto it = g_assetLoadErrors.rbegin(); it != g_assetLoadErrors.rend(); ++it) {
+        if (it->category == category && it->asset == assetPath) {
+            return;
+        }
+    }
+    AssetLoadErrorRecord rec;
+    rec.seq      = ++g_assetErrorSeq;
+    rec.category = std::string(category);
+    rec.asset    = std::string(assetPath);
+    rec.detail   = std::string(detail);
+    if (g_assetLoadErrors.size() >= kMaxAssetErrorItems) {
+        g_assetLoadErrors.erase(g_assetLoadErrors.begin());
+    }
+    g_assetLoadErrors.push_back(std::move(rec));
+}
+
+std::vector<AssetLoadErrorRecord> UiDevToolsServer::snapshotAssetLoadErrors(uint64_t sinceSeq) {
+    std::vector<AssetLoadErrorRecord> out;
+    std::lock_guard<std::mutex> lock(g_assetErrorMutex);
+    for (const auto& rec : g_assetLoadErrors) {
+        if (rec.seq > sinceSeq) {
+            out.push_back(rec);
+        }
+    }
+    return out;
+}
+
+void UiDevToolsServer::clearAssetLoadErrors() noexcept {
+    std::lock_guard<std::mutex> lock(g_assetErrorMutex);
+    g_assetLoadErrors.clear();
+}
+
+#if !defined(GCLIENT_STANDALONE_BUILD)
+void UiDevToolsServer::tagMissingNodeVisual(ax::Node* node,
+                                            std::string_view category,
+                                            std::string_view assetPath) {
+    if (!isVisualAuditActive() || !node || assetPath.empty() || isPlaceholderEditorAsset(assetPath)) {
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_missingNodeMutex);
+        if (g_missingNodeByObjId.size() >= 4096u) {
+            g_missingNodeByObjId.clear();
+        }
+        g_missingNodeByObjId[node->_ID] = MissingNodeVisualEntry{
+            std::string(category),
+            std::string(assetPath),
+        };
+    }
+    recordMissingAssetLoad(category, assetPath, node->getName());
+}
+
+void UiDevToolsServer::clearMissingNodeVisual(ax::Node* node) noexcept {
+    if (!isVisualAuditActive() || !node) return;
+    std::lock_guard<std::mutex> lock(g_missingNodeMutex);
+    g_missingNodeByObjId.erase(node->_ID);
+}
+#endif
 
 void UiDevToolsServer::closeSocketHandle(intptr_t& s) noexcept {
     if (s < 0) return;
@@ -351,6 +631,8 @@ void UiDevToolsServer::installLuaHelpers(lua_State* L) {
     lua_setglobal(L, "__GCLIENT_MONOTONIC_MS__");
     lua_pushcfunction(L, &luaRequestQuit);
     lua_setglobal(L, "__GCLIENT_REQUEST_QUIT__");
+    lua_pushcfunction(L, &luaClearVisualErrors);
+    lua_setglobal(L, "__GCLIENT_CLEAR_VISUAL_ERRORS__");
 #if !defined(GCLIENT_STANDALONE_BUILD)
     lua_pushcfunction(L, &luaObjPtr);
     lua_setglobal(L, "__GCLIENT_OBJ_PTR__");
@@ -364,6 +646,8 @@ void UiDevToolsServer::installLuaHelpers(lua_State* L) {
     lua_setglobal(L, "__GCLIENT_CAPTURE_SCREENSHOT__");
     lua_pushcfunction(L, &luaSetTimeScale);
     lua_setglobal(L, "__GCLIENT_SET_TIME_SCALE__");
+    lua_pushcfunction(L, &luaAuditVisuals);
+    lua_setglobal(L, "__GCLIENT_AUDIT_VISUALS__");
 #endif
 }
 
@@ -422,10 +706,11 @@ bool UiDevToolsServer::start(const std::string& bindHost, int requestedPort, con
     }
 #endif
 
-    m_listenSock = sock;
-    m_bindHost   = host;
-    m_running    = true;
+    m_listenSock    = sock;
+    m_bindHost      = host;
+    m_running       = true;
     m_quitRequested = false;
+    setVisualAuditEnabled(true);
 
     if (!portFilePath.empty()) {
         std::error_code ec;
@@ -455,6 +740,7 @@ void UiDevToolsServer::stop() noexcept {
     closeSocketHandle(m_listenSock);
     m_running   = false;
     m_boundPort = 0;
+    setVisualAuditEnabled(false);
 }
 
 void UiDevToolsServer::acceptPendingClients() noexcept {
@@ -585,9 +871,7 @@ void UiDevToolsServer::readAndDispatchClient(ClientConn& client, lua_State* L) {
         }
     }
 
-    // Parse complete HTTP or NDJSON messages from client.inBuf
     while (!client.inBuf.empty() && client.sock >= 0) {
-        // Trim leading whitespace/newlines between frames
         std::size_t lead = 0;
         while (lead < client.inBuf.size() &&
                (client.inBuf[lead] == '\r' || client.inBuf[lead] == '\n' || client.inBuf[lead] == ' ' || client.inBuf[lead] == '\t')) {
@@ -600,7 +884,7 @@ void UiDevToolsServer::readAndDispatchClient(ClientConn& client, lua_State* L) {
         if (startsWithHttpVerb(view) || client.isHttp) {
             client.isHttp = true;
             const std::size_t hdrEnd = view.find("\r\n\r\n");
-            if (hdrEnd == std::string_view::npos) break; // wait for complete headers
+            if (hdrEnd == std::string_view::npos) break;
 
             const std::string_view hdrBlock = view.substr(0, hdrEnd);
             const std::size_t firstLineEnd = hdrBlock.find("\r\n");
@@ -634,7 +918,7 @@ void UiDevToolsServer::readAndDispatchClient(ClientConn& client, lua_State* L) {
                 return;
             }
             const std::size_t totalFrameLen = hdrEnd + 4 + contentLen;
-            if (client.inBuf.size() < totalFrameLen) break; // wait for full HTTP body
+            if (client.inBuf.size() < totalFrameLen) break;
 
             client.keepAlive = keepAlive;
             std::string body = client.inBuf.substr(hdrEnd + 4, contentLen);
@@ -663,6 +947,8 @@ void UiDevToolsServer::readAndDispatchClient(ClientConn& client, lua_State* L) {
                     body = R"({"id":0,"method":"list_panels","params":{}})";
                 } else if (path == "/telemetry") {
                     body = R"({"id":0,"method":"get_telemetry","params":{}})";
+                } else if (path == "/visuals") {
+                    body = R"({"id":0,"method":"audit_visuals","params":{}})";
                 } else {
                     enqueueResponse(client, R"({"ok":false,"error":"unknown_get_endpoint"})", 400);
                     continue;
@@ -676,7 +962,6 @@ void UiDevToolsServer::readAndDispatchClient(ClientConn& client, lua_State* L) {
                 enqueueResponse(client, respJson, 200);
             }
         } else {
-            // Raw line-delimited JSON-RPC over TCP
             client.isHttp = false;
             const std::size_t nlPos = view.find('\n');
             if (nlPos == std::string_view::npos) break;
@@ -782,8 +1067,6 @@ void UiDevToolsServer::pollMainThread(lua_State* L) {
     if (!m_running || m_listenSock < 0) return;
 
     acceptPendingClients();
-
-    // Advance frame counter & resolve any settled async jobs first
     pollLuaAsyncCompletions(L);
 
     for (ClientConn& client : m_clients) {

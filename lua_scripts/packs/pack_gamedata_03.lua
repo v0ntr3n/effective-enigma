@@ -6704,9 +6704,9 @@ end
 d.id=tonumber(c)
 end
 end
-function getBatchNum(a)return a._data.batch end
-function setBatchNum(a,b)a._data.batch=b end
-function getLogData(a)return a._data.log end
+function getBatchNum(a)return a._data and a._data.batch or 0 end
+function setBatchNum(a,b)a._data=a._data or{}a._data.batch=b end
+function getLogData(a)return(a._data and a._data.log)or{}end
 function setLogData(a,b)a._data.log=b end
 function addLogData(a,b)
 for c,d in pairs(b)do
@@ -6823,7 +6823,7 @@ end,{b,a.va_config[b]})
 else
 end
 end
-function getConfigById(a,b)return a.va_config[b]end
+function getConfigById(a,b)return a.va_config and a.va_config[b]or nil end
 function setMoneyCostByType(a,b,c,d)a.moneyCost[b]={["num"]=c,["cost"]=d}end
 function getMoneyCostByType(a,b)return a.moneyCost[b]end
 function resetMoneyCost(a)a.moneyCost={}end end)

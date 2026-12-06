@@ -286,6 +286,22 @@ public:
             if (findExact(withRes, outView)) return true;
             if (tryConvertedStem(withRes)) return true;
         }
+        auto startsWithJsonUiSubdir = [](std::string_view sv) noexcept {
+            return (sv.size() > 13 && asciiEqualsIgnoreCase(sv.substr(0, 13), "publicSource/")) ||
+                   (sv.size() > 9  && asciiEqualsIgnoreCase(sv.substr(0, 9),  "uiSource/")) ||
+                   (sv.size() > 12 && asciiEqualsIgnoreCase(sv.substr(0, 12), "uiSourcePkg/"));
+        };
+        std::string_view bare = (stripped.size() > 4 && asciiEqualsIgnoreCase(stripped.substr(0, 4), "res/"))
+            ? stripped.substr(4)
+            : stripped;
+        if (startsWithJsonUiSubdir(bare)) {
+            std::string jsonRel = "jsonUI/";
+            jsonRel.append(bare);
+            if (findExact(jsonRel, outView) || tryConvertedStem(jsonRel)) return true;
+            std::string resJsonRel = "res/jsonUI/";
+            resJsonRel.append(bare);
+            if (findExact(resJsonRel, outView) || tryConvertedStem(resJsonRel)) return true;
+        }
         return false;
     }
 

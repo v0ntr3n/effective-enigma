@@ -4885,6 +4885,84 @@ bool testUiDevToolsServerLoopbackHttpNdjsonAndAsyncSettle() {
     return true;
 }
 
+// 26. Loose Windows .plist -> .pvr.ccz -> .png/.dds/.webp Texture Resolution & Opt-In Visual Audit Gate
+bool testPlistConvertedAtlasCandidatesAndVisualAuditGate() {
+    using gclient::assets::PlistbLoader;
+    using gclient::diagnostics::UiDevToolsServer;
+
+    // 1. Verify UI_main.pvr.ccz / VIP.pvr.ccz / battle.pvr.ccz candidate list includes .png, .dds, .webp first
+    const auto uiMainCands = PlistbLoader::BuildTextureCandidatePaths("jsonUI/uiSourcePkg/UI_main.pvr.ccz");
+    REQUIRE_TRUE(uiMainCands.size() >= 4);
+    REQUIRE_EQ(uiMainCands[0], std::string("jsonUI/uiSourcePkg/UI_main.png"));
+    REQUIRE_EQ(uiMainCands[1], std::string("jsonUI/uiSourcePkg/UI_main.dds"));
+    REQUIRE_EQ(uiMainCands[2], std::string("jsonUI/uiSourcePkg/UI_main.webp"));
+
+    // 2. Verify XML UI_main.plist / VIP.plist parse cleanly via ParseXmlSpriteSheetBuffer
+    const std::string xmlSample = R"XML(<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+  <dict>
+    <key>frames</key>
+    <dict>
+      <key>main_plus.png</key>
+      <dict>
+        <key>frame</key><string>{{402,189},{56,63}}</string>
+        <key>offset</key><string>{0,0}</string>
+        <key>rotated</key><false/>
+        <key>sourceSize</key><string>{56,63}</string>
+      </dict>
+      <key>main_headBg.png</key>
+      <dict>
+        <key>frame</key><string>{{2,115},{228,87}}</string>
+        <key>offset</key><string>{0,0}</string>
+        <key>rotated</key><false/>
+        <key>sourceSize</key><string>{228,87}</string>
+      </dict>
+    </dict>
+    <key>metadata</key>
+    <dict>
+      <key>format</key><integer>2</integer>
+      <key>realTextureFileName</key><string>UI_main.pvr.ccz</string>
+      <key>textureFileName</key><string>UI_main.pvr.ccz</string>
+    </dict>
+  </dict>
+</plist>)XML";
+    gclient::assets::PlistbFileData parsed{};
+    std::string parseErr;
+    REQUIRE_TRUE(PlistbLoader::ParseXmlSpriteSheetBuffer(
+        reinterpret_cast<const uint8_t*>(xmlSample.data()), xmlSample.size(), &parsed, &parseErr));
+    REQUIRE_EQ(parsed.textureFileName, std::string("UI_main.pvr.ccz"));
+    REQUIRE_EQ(parsed.frames.size(), static_cast<size_t>(2));
+    REQUIRE_EQ(parsed.frames[0].frameName, std::string("main_plus.png"));
+
+    // 3. Verify Visual Audit is 100% disabled by default (zero overhead during normal gameplay)
+    auto& srv = UiDevToolsServer::instance();
+    srv.stop();
+    UiDevToolsServer::clearAssetLoadErrors();
+    REQUIRE_TRUE(!UiDevToolsServer::isVisualAuditActive());
+    UiDevToolsServer::recordMissingAssetLoad("plist_sheet", "jsonUI/uiSourcePkg/UI_main.plist", "ignored_when_off");
+    REQUIRE_EQ(UiDevToolsServer::snapshotAssetLoadErrors(0).size(), static_cast<size_t>(0));
+
+    // 4. Starting DevTools activates Visual Audit; stopping DevTools turns it right back off
+    REQUIRE_TRUE(srv.start("127.0.0.1", 0));
+    REQUIRE_TRUE(UiDevToolsServer::isVisualAuditActive());
+    UiDevToolsServer::recordMissingAssetLoad("plist_sheet", "jsonUI/uiSourcePkg/UI_main.plist", "test");
+    UiDevToolsServer::recordMissingAssetLoad("plist_sheet", "jsonUI/uiSourcePkg/UI_main.plist", "dup_suppressed");
+    UiDevToolsServer::recordMissingAssetLoad("sprite_frame", "VIP0.png", "vipNumber");
+    const auto snapAll = UiDevToolsServer::snapshotAssetLoadErrors(0);
+    REQUIRE_EQ(snapAll.size(), static_cast<size_t>(2));
+    REQUIRE_EQ(snapAll[0].asset, std::string("jsonUI/uiSourcePkg/UI_main.plist"));
+    REQUIRE_EQ(snapAll[1].asset, std::string("VIP0.png"));
+
+    const auto snapSinceFirst = UiDevToolsServer::snapshotAssetLoadErrors(snapAll[0].seq);
+    REQUIRE_EQ(snapSinceFirst.size(), static_cast<size_t>(1));
+    REQUIRE_EQ(snapSinceFirst[0].asset, std::string("VIP0.png"));
+
+    srv.stop();
+    REQUIRE_TRUE(!UiDevToolsServer::isVisualAuditActive());
+    UiDevToolsServer::clearAssetLoadErrors();
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -4914,5 +4992,6 @@ int main() {
     suite.run("23_Issue24_LuaWidgetAddChild_AnchorOrigin_And_Issue8_AxmolArmatureCompat", testIssue24LuaWidgetAddChildAnchorOriginAndIssue8AxmolArmature);
     suite.run("24_KestrelScriptVFS_MmapLookup_And_ZD01_SpineBoneParentTopologicalGuard", testKestrelVfsAndSpineParentTopologicalGuard);
     suite.run("25_UiDevToolsServer_LoopbackHttpAndNdjsonRpc_And_AsyncSettle", testUiDevToolsServerLoopbackHttpNdjsonAndAsyncSettle);
+    suite.run("26_PlistConvertedAtlasCandidates_And_OptInVisualAuditGate", testPlistConvertedAtlasCandidatesAndVisualAuditGate);
     return suite.finishWithBanner();
 }

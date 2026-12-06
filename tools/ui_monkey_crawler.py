@@ -102,7 +102,8 @@ class UiDevToolsClient:
 # ==============================================================================
 SKIP_PANEL_KEY_RE = re.compile(
     r"(?:test|debug|leoTest|cropper|login|createUser|startupLogo|startupLoading|"
-    r"fightNumber|sdk|webview|notice|bindPhone|share|apple|qrCode|video|recordPlay)",
+    r"fightNumber|sdk|webview|notice|bindPhone|share|apple|qrCode|video|recordPlay|"
+    r"chatCheckQuestion|chatPlayerDetail|dailyCopy|legionAnnouncement|legionCheckMember|legionCopy|legionCross|legionBattle|legionMember|legionPassword|legionResetPassword|legionSetting|legionStrongh|playerTitlePanel|^arm(?!ColorGoldRoute)|GameAssistantFiltrate)",
     re.IGNORECASE,
 )
 
@@ -352,6 +353,7 @@ def run_dfs_crawl(
     time_scale: float = 4.0,
     seed_gm: bool = True,
     uname: str = "UiBotCrawl",
+    screenshot_dir: Optional[pathlib.Path] = None,
 ) -> Dict[str, Any]:
     started_at = time.time()
 
@@ -388,11 +390,36 @@ def run_dfs_crawl(
     panel_reports: List[Dict[str, Any]] = []
     all_lua_errors: List[Dict[str, Any]] = []
     all_rpc_errors: List[Dict[str, Any]] = []
+    all_visual_errors: List[Dict[str, Any]] = []
+    seen_visual_keys: set[Tuple[str, str, str, str]] = set()
     unique_rpcs: set[str] = set()
     total_widgets_seen = 0
     total_clicks = 0
     total_child_popups = 0
     total_rpcs_fired = 0
+
+    def record_visual_list(mode_lbl: str, panel_lbl: str, step_lbl: str, vlist: List[Dict[str, Any]]) -> int:
+        added = 0
+        for ve in vlist:
+            dedup_key = (
+                mode_lbl,
+                panel_lbl,
+                str(ve.get("selector") or ""),
+                str(ve.get("asset") or ""),
+            )
+            if dedup_key not in seen_visual_keys:
+                seen_visual_keys.add(dedup_key)
+                all_visual_errors.append({
+                    "mode": mode_lbl,
+                    "panel": panel_lbl,
+                    "step": step_lbl,
+                    **ve,
+                })
+                added += 1
+        return added
+
+    if screenshot_dir is not None:
+        screenshot_dir.mkdir(parents=True, exist_ok=True)
 
     for is_tm, raw_list in modes_to_crawl:
         if is_tm:
@@ -419,11 +446,13 @@ def run_dfs_crawl(
 
         # Prioritize primary standalone feature panels ahead of secondary sub-dialogs/tips that require open args
         PRIORITY_RE = re.compile(
-            r"^(bagItemPanel$|bagEquipPanel$|mailPanel$|friendPanel$|raffleMainPanel$|shopMainPanel$|shopPanel$|babelTowerMainPanel$|arenaMainPanel$|arenaPanel$|taskPanel$|achievementPanel$|mineMainPanel$|"
-            r"actFirstGift|sign|vip|heroBook|handbook|guild|legion|dailyCopy|worldBoss|illustrate|rank|chat|title|head)",
+            r"^(bagItemPanel|bagEquipPanel|mailPanel|friendPanel|raffleMainPanel|shopMainPanel|shopPanel|"
+            r"babelTowerMainPanel|arenaMainPanel|arenaPanel|taskPanel|achievementPanel|mineMainPanel|"
+            r"actFirstGiftPanel|vipPanel|userInfoPanel|chatPanel|chatFacePanel|ranklistMainPanel|"
+            r"famousHeroBookPanel|changeHeadFramePanel|legionJoinPanel|legionCreatePanel|tmArenaMainPanel|dotaMainPanel)$",
             re.IGNORECASE,
         )
-        SUBDIALOG_RE = re.compile(r"(BuyPanel|TipPanel|TipsPanel|RewardPanel|PreviewPanel|RulePanel|LogPanel|DetailPanel|ChoosePanel|OtherPanel)$")
+        SUBDIALOG_RE = re.compile(r"(BuyPanel|TipPanel|TipsPanel|RewardPanel|PreviewPanel|RulePanel|LogPanel|DetailPanel|ChoosePanel|OtherPanel|OkPanel|LightenPanel|AttrPanel|PopPanel)$")
         candidates.sort(key=lambda e: (
             0 if PRIORITY_RE.search(str(e.get("key") or "")) and not SUBDIALOG_RE.search(str(e.get("key") or "")) else
             (2 if SUBDIALOG_RE.search(str(e.get("key") or "")) else 1),
@@ -431,7 +460,34 @@ def run_dfs_crawl(
         ))
         selected_panels = candidates[:max_panels]
         mode_tag = "TM" if is_tm else "MAIN"
-        print(f"[CRAWLER] Crawling {len(selected_panels)}/{len(candidates)} {mode_tag} panels...", flush=True)
+
+        # Baseline HUD & Town Scene Visual Integrity Check (catches missing MainScene HUD / '+' button / plist frames!)
+        client.call("ensure_main_scene", {"tm": is_tm}, timeout=10.0)
+        hud_audit = (client.call("audit_visuals", {"top_panel_only": False}).get("result") or {})
+        hud_vis_errs = record_visual_list(mode_tag, "MainScene_HUD", "scene_hud", _as_list(hud_audit.get("visual_errors")))
+        for ae in _as_list(hud_audit.get("asset_load_errors")):
+            record_visual_list(mode_tag, "MainScene_HUD", "asset_load", [{
+                "selector": str(ae.get("detail") or ae.get("category") or "SpriteFrameCache"),
+                "name": str(ae.get("category") or ""),
+                "kind": "AssetLoad",
+                "reason": f"missing_{ae.get('category', 'asset')}",
+                "asset": str(ae.get("asset") or ""),
+            }])
+        if screenshot_dir is not None:
+            client.call("screenshot", {"path": str((screenshot_dir / f"00_{mode_tag}_MainScene.png").resolve())})
+
+        # Also exercise the MainScene '+' ("Thêm" / Panel_more) drawer directly!
+        more_resp = client.call("click_and_settle", {"name": "Panel_more", "min_frames": 3, "quiet_frames": 2, "timeout_ms": 3000})
+        if more_resp.get("ok"):
+            total_clicks += 1
+            mres = more_resp.get("result") or {}
+            record_visual_list(mode_tag, "MainScene_HUD", "click:Panel_more", _as_list(mres.get("visual_errors")))
+            for le in _as_list(mres.get("lua_errors")):
+                all_lua_errors.append({"mode": mode_tag, "panel": "MainScene_HUD", "widget": "Panel_more", **le})
+            # Close the '+' drawer back to clean HUD state
+            client.call("click_and_settle", {"name": "Panel_more", "min_frames": 3, "quiet_frames": 2, "timeout_ms": 3000})
+
+        print(f"[CRAWLER] {mode_tag} MainScene HUD visual_err={hud_vis_errs}; crawling {len(selected_panels)}/{len(candidates)} {mode_tag} panels...", flush=True)
 
         for idx, pinfo in enumerate(selected_panels, 1):
             pkey = str(pinfo["key"])
@@ -453,6 +509,10 @@ def run_dfs_crawl(
                 all_lua_errors.append({"mode": mode_tag, "panel": pkey, "step": "open", **le})
             for re_err in _as_list(open_res.get("rpc_errors")):
                 all_rpc_errors.append({"mode": mode_tag, "panel": pkey, "step": "open", **re_err})
+            open_vis_cnt = record_visual_list(mode_tag, pkey, "open", _as_list(open_res.get("visual_errors")))
+
+            if screenshot_dir is not None and open_ok:
+                client.call("screenshot", {"path": str((screenshot_dir / f"{idx:02d}_{mode_tag}_{pkey}.png").resolve())})
 
             p_report: Dict[str, Any] = {
                 "mode": mode_tag,
@@ -464,6 +524,7 @@ def run_dfs_crawl(
                 "buttons_clicked": [],
                 "lua_errors": len(_as_list(open_res.get("lua_errors"))),
                 "rpc_errors": len(_as_list(open_res.get("rpc_errors"))),
+                "visual_errors": open_vis_cnt,
             }
 
             if open_ok and open_res.get("top_panel"):
@@ -531,6 +592,9 @@ def run_dfs_crawl(
 
                     p_report["lua_errors"] += len(c_lerrs)
                     p_report["rpc_errors"] += len(c_rerrs)
+                    p_report["visual_errors"] += record_visual_list(
+                        mode_tag, pkey, f"click:{w['name']}", _as_list(cres.get("visual_errors"))
+                    )
                     p_report["buttons_clicked"].append({
                         "selector": w["selector"],
                         "name": w["name"],
@@ -569,6 +633,9 @@ def run_dfs_crawl(
                             for re_err in _as_list(cw_res.get("rpc_errors")):
                                 all_rpc_errors.append({"mode": mode_tag, "panel": after_top, "widget": cw["selector"], **re_err})
                                 p_report["rpc_errors"] += 1
+                            p_report["visual_errors"] += record_visual_list(
+                                mode_tag, after_top, f"child_click:{cw['name']}", _as_list(cw_res.get("visual_errors"))
+                            )
                         client.call("close_top_panel")
 
             client.call("close_all_panels")
@@ -577,7 +644,7 @@ def run_dfs_crawl(
                 f"  [{idx:02d}/{len(selected_panels):02d}][{mode_tag}] {pkey}: "
                 f"open={open_ok} widgets={p_report['widgets_discovered']} "
                 f"clicked={len(p_report['buttons_clicked'])} "
-                f"lua_err={p_report['lua_errors']} rpc_err={p_report['rpc_errors']}",
+                f"lua_err={p_report['lua_errors']} rpc_err={p_report['rpc_errors']} vis_err={p_report['visual_errors']}",
                 flush=True,
             )
 
@@ -599,10 +666,12 @@ def run_dfs_crawl(
             "unique_rpc_methods": len(unique_rpcs),
             "lua_error_count": len(all_lua_errors),
             "rpc_error_count": len(all_rpc_errors),
+            "visual_error_count": len(all_visual_errors),
         },
         "unique_rpcs": sorted(unique_rpcs),
         "lua_errors": all_lua_errors,
         "rpc_errors": all_rpc_errors,
+        "visual_errors": all_visual_errors,
         "panels": panel_reports,
     }
 
@@ -620,15 +689,16 @@ def format_markdown_report(report: Dict[str, Any]) -> str:
         f"- **RPCs Triggered**: `{s['total_rpcs_triggered']}` (`{s['unique_rpc_methods']}` unique methods)",
         f"- **Lua Runtime Errors**: `{s['lua_error_count']}`",
         f"- **RPC Errors**: `{s['rpc_error_count']}`",
+        f"- **Visual / Missing Texture Errors**: `{s['visual_error_count']}`",
         "",
         "## Per-Panel Coverage",
-        "| Mode | Panel Key | Open | Widgets | Clicked | Lua Err | RPC Err |",
-        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
+        "| Mode | Panel Key | Open | Widgets | Clicked | Lua Err | RPC Err | Vis Err |",
+        "| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     for p in report["panels"]:
         lines.append(
             f"| {p['mode']} | `{p['key']}` | {'OK' if p['open_ok'] else 'SKIP'} | "
-            f"{p['widgets_discovered']} | {len(p['buttons_clicked'])} | {p['lua_errors']} | {p['rpc_errors']} |"
+            f"{p['widgets_discovered']} | {len(p['buttons_clicked'])} | {p['lua_errors']} | {p['rpc_errors']} | {p.get('visual_errors', 0)} |"
         )
 
     if report["lua_errors"]:
@@ -640,6 +710,14 @@ def format_markdown_report(report: Dict[str, Any]) -> str:
         lines.extend(["", "## RPC Errors Detected"])
         for e in report["rpc_errors"][:30]:
             lines.append(f"- `{e.get('panel')}` → `{e.get('method')}`: `{e.get('err')}`")
+
+    if report.get("visual_errors"):
+        lines.extend(["", "## Visual / Missing Texture Errors Detected"])
+        for e in report["visual_errors"][:30]:
+            lines.append(
+                f"- `[{e.get('mode')}] {e.get('panel')}` (`{e.get('selector')}`): "
+                f"`{e.get('reason')}` → `{e.get('asset')}`"
+            )
 
     return "\n".join(lines) + "\n"
 
@@ -680,6 +758,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p_gm = sub.add_parser("gm", help="Send one or more GM commands via chat.sendWorld and settle")
     p_gm.add_argument("cmds", nargs="+", help='GM command(s), e.g. "/gold 50000"')
 
+    p_vis = sub.add_parser("visual-audit", help="Audit visible scene/panel GPU textures & sprite frames")
+    p_vis.add_argument("--top-only", action="store_true", help="Restrict visual audit to topmost open panel")
+
     p_shot = sub.add_parser("screenshot", help="Capture current OpenGL scene to PNG")
     p_shot.add_argument("path", help="Output PNG file path")
 
@@ -700,7 +781,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p_crawl.add_argument("--include-tm", action="store_true", help="Also crawl Time Machine (mainScene_TM) panels")
     p_crawl.add_argument("--time-scale", type=float, default=4.0, help="CCScheduler speed multiplier during crawl")
     p_crawl.add_argument("--no-seed-gm", action="store_true", help="Skip initial GM resource seeding")
-    p_crawl.add_argument("--strict", action="store_true", help="Exit non-zero if any Lua runtime error occurs")
+    p_crawl.add_argument("--strict", action="store_true", help="Exit non-zero if any Lua, RPC, or Visual/Texture error occurs")
+    p_crawl.add_argument("--screenshot-dir", default=None, help="Optional directory to save per-scene/panel PNG screenshots")
     p_crawl.add_argument("--report-json", default=None, help="Write full JSON crawl report to path")
     p_crawl.add_argument("--report-md", default=None, help="Write Markdown crawl summary to path")
 
@@ -740,6 +822,7 @@ def main() -> int:
                 print(f"[CRAWLER] Connected to GCLIENT UiDevTools at {addr} (gserver tcp={stack.tcp_addr})", flush=True)
 
             client = UiDevToolsClient.from_addr(addr, timeout=35.0)
+            shot_dir = pathlib.Path(args.screenshot_dir).resolve() if args.screenshot_dir else None
             report = run_dfs_crawl(
                 client,
                 panel_filter=args.filter,
@@ -749,6 +832,7 @@ def main() -> int:
                 include_tm=args.include_tm,
                 time_scale=args.time_scale,
                 seed_gm=not args.no_seed_gm,
+                screenshot_dir=shot_dir,
             )
 
             md = format_markdown_report(report)
@@ -763,7 +847,11 @@ def main() -> int:
                 out_m.parent.mkdir(parents=True, exist_ok=True)
                 out_m.write_text(md, encoding="utf-8")
 
-            if args.strict and report["summary"]["lua_error_count"] > 0:
+            if args.strict and (
+                report["summary"]["lua_error_count"] > 0
+                or report["summary"]["rpc_error_count"] > 0
+                or report["summary"]["visual_error_count"] > 0
+            ):
                 return 1
             return 0
         finally:
@@ -817,6 +905,8 @@ def main() -> int:
             resp = client.call("input_text", p_in)
         elif args.subcmd == "gm":
             resp = client.call("gm_and_settle", {"cmds": args.cmds})
+        elif args.subcmd == "visual-audit":
+            resp = client.call("audit_visuals", {"top_panel_only": args.top_only})
         elif args.subcmd == "screenshot":
             resp = client.call("screenshot", {"path": str(pathlib.Path(args.path).resolve())})
         elif args.subcmd == "eval":

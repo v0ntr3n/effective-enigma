@@ -19,6 +19,9 @@
 #if defined(GCLIENT_ENABLE_COCOS2DX) || !defined(GCLIENT_STANDALONE_BUILD)
 #include "compat/Axmol226Compat.h"
 #endif
+#if !defined(GCLIENT_STANDALONE_BUILD)
+#include "diagnostics/UiDevToolsServer.h"
+#endif
 
 namespace gclient {
 namespace assets {
@@ -873,6 +876,10 @@ bool PlistbLoader::AddSpriteFramesWithBinary(const std::string& plistPath,
         }
         targetTexture = LoadFirstMatchingTexture(candidateList);
         if (!targetTexture) {
+#if !defined(GCLIENT_STANDALONE_BUILD)
+            gclient::diagnostics::UiDevToolsServer::recordMissingAssetLoad(
+                "plist_atlas_tex", relBaseTex, loadedPath);
+#endif
             cocos2d::CCLog("cocos2d: CCSpriteFrameCache: Couldn't load texture: %s (from %s)",
                            relBaseTex.c_str(),
                            loadedPath.c_str());

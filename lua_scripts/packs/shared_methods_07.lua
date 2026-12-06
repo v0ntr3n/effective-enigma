@@ -2028,7 +2028,7 @@ local b=a:getRedMoveAction()
 a._img_red2:runAction(b)
 end
 end
-S[4863]=function(a)if tolua.isnull(a)or not a.proxy then return end a:_refreshFastMenuBar()if a.proxy:getAutoClimb()and a.proxy._onAutoClimbTick then a.proxy:_onAutoClimbTick()end end
+S[4863]=function(a)if tolua.isnull(a)or not a.proxy then return end a:_refreshFastMenuBar()if a.proxy.getAutoClimb and a.proxy:getAutoClimb()and a.proxy._onAutoClimbTick then a.proxy:_onAutoClimbTick()end end
 S[4864]=function(a)
 local b,c=g.mainData.contestData:getTimerDesc()
 a.Label_timeDes:setText(c.desc..":")

@@ -705,6 +705,18 @@ unsigned char* LoadAndDecryptFileData(const std::string& filePath,
         outDiag->message           = "Plaintext or already decrypted by CCFileUtils";
     }
 
+    if (rawSize >= 148u && buffer[0] == 'D' && buffer[1] == 'D' && buffer[2] == 'S' && buffer[3] == ' ') {
+        std::vector<uint8_t> ddsVec(buffer, buffer + rawSize);
+        TranscodeBc7DdsToPvr3IfNeeded(ddsVec);
+        if (ddsVec.size() != static_cast<size_t>(rawSize) ||
+            std::memcmp(ddsVec.data(), "PVR\x03", 4) == 0) {
+            delete[] buffer;
+            buffer  = new unsigned char[ddsVec.size() + 1u];
+            rawSize = static_cast<unsigned long>(ddsVec.size());
+            std::memcpy(buffer, ddsVec.data(), ddsVec.size());
+        }
+    }
+
     buffer[rawSize] = '\0';
     if (outSize) *outSize = rawSize;
     return buffer;
@@ -885,7 +897,37 @@ public:
             }
             return std::string(filename);
         }
-        if (isAbsolutePath(filename)) return std::string(filename);
+        auto extractConvertibleTexStem = [](std::string_view p, std::string_view& outStem) noexcept -> bool {
+            if (gclient::common::endsWithAsciiCI(p, ".pvr.ccz")) {
+                outStem = p.substr(0, p.size() - 8);
+                return true;
+            }
+            if (gclient::common::endsWithAsciiCI(p, ".pkm") ||
+                gclient::common::endsWithAsciiCI(p, ".pvr") ||
+                gclient::common::endsWithAsciiCI(p, ".png")) {
+                outStem = p.substr(0, p.size() - 4);
+                return true;
+            }
+            return false;
+        };
+
+        if (isAbsolutePath(filename)) {
+            if (this->isFileExistInternal(filename)) {
+                return std::string(filename);
+            }
+            std::string_view absStem;
+            if (extractConvertibleTexStem(filename, absStem)) {
+                for (const char* ext : {".png", ".dds", ".webp"}) {
+                    if (gclient::common::endsWithAsciiCI(filename, ext)) continue;
+                    std::string alt(absStem);
+                    alt.append(ext);
+                    if (this->isFileExistInternal(alt)) {
+                        return alt;
+                    }
+                }
+            }
+            return std::string(filename);
+        }
 
         std::shared_ptr<const SearchPathSnapshot> snap;
         {
@@ -931,6 +973,48 @@ public:
                         _fullPathCache.emplace(filename, resolved);
                     }
                     return resolved;
+                }
+            }
+
+            std::string_view relStem;
+            if (extractConvertibleTexStem(filename, relStem)) {
+                for (const char* ext : {".png", ".dds", ".webp"}) {
+                    if (gclient::common::endsWithAsciiCI(filename, ext)) continue;
+                    std::string altRel(relStem);
+                    altRel.append(ext);
+                    for (size_t i = 0; i < snap->paths.size(); ++i) {
+                        if (!hasDotDot && i < snap->usable.size() && snap->usable[i] == 0u) continue;
+                        const std::string& sp = snap->paths[i];
+                        if (!hasDotDot && (dirEndsWith(sp, "scripts") || dirEndsWith(sp, "database"))) continue;
+                        resolved = this->getPathForFilename(altRel, sp);
+                        if (!resolved.empty()) {
+                            std::lock_guard<std::mutex> lock(m_lookupCacheMutex);
+                            if (m_searchSnapshot == snap) {
+                                _fullPathCache.emplace(filename, resolved);
+                            }
+                            return resolved;
+                        }
+                    }
+                }
+            }
+
+            if (gclient::common::startsWithAsciiCI(filename, "publicSource/") ||
+                gclient::common::startsWithAsciiCI(filename, "uiSource/") ||
+                gclient::common::startsWithAsciiCI(filename, "uiSourcePkg/")) {
+                std::string jsonPrefixed = "jsonUI/";
+                jsonPrefixed.append(filename);
+                for (size_t i = 0; i < snap->paths.size(); ++i) {
+                    if (!hasDotDot && i < snap->usable.size() && snap->usable[i] == 0u) continue;
+                    const std::string& sp = snap->paths[i];
+                    if (!hasDotDot && (dirEndsWith(sp, "scripts") || dirEndsWith(sp, "database"))) continue;
+                    resolved = this->getPathForFilename(jsonPrefixed, sp);
+                    if (!resolved.empty()) {
+                        std::lock_guard<std::mutex> lock(m_lookupCacheMutex);
+                        if (m_searchSnapshot == snap) {
+                            _fullPathCache.emplace(filename, resolved);
+                        }
+                        return resolved;
+                    }
                 }
             }
         }
@@ -993,6 +1077,17 @@ public:
         const auto st = BtPlatformFileUtilsBase::getContents(filename, buffer);
         if (st == ax::FileUtils::Status::OK) {
             tryDecryptInPlace(filename);
+            if (buffer && buffer->buffer() != nullptr && buffer->size() >= 148u) {
+                const auto* raw = static_cast<const uint8_t*>(buffer->buffer());
+                if (raw[0] == 'D' && raw[1] == 'D' && raw[2] == 'S' && raw[3] == ' ') {
+                    std::vector<uint8_t> ddsBytes(raw, raw + buffer->size());
+                    TranscodeBc7DdsToPvr3IfNeeded(ddsBytes);
+                    buffer->resize(ddsBytes.size());
+                    if (!ddsBytes.empty() && buffer->buffer() != nullptr) {
+                        std::memcpy(buffer->buffer(), ddsBytes.data(), ddsBytes.size());
+                    }
+                }
+            }
             return st;
         }
         std::vector<uint8_t> pakBytes;

@@ -67,12 +67,12 @@ local fsrc=tostring(fsh or"")local isGray=(string.find(fsrc,"0.2126",1,true)~=ni
 or(string.find(fsrc,"0.299",1,true)~=nil)or(string.find(fsrc,"0.189",1,true)~=nil)or(fsrc=="GRAY")if type(node.getRendererNormal)=="function"then
 for _,getter in ipairs({"getRendererNormal","getRendererClicked","getRendererDisabled","getTitleRenderer"})do
 local fn=node[getter]if type(fn)=="function"then local okR,r=pcall(fn,node)if okR and r then _applySingleProgramState(r,isGray)end
-end end return true end if type(node.getBoneDic)=="function"and type(node.getChildren)=="function"then
+end end return node end if type(node.getBoneDic)=="function"and type(node.getChildren)=="function"then
 local kids=node:getChildren()if type(kids)=="table"then for i=1,#kids do _applyAxmolCompatShader(kids[i],_vsh,fsh)
 end end end if type(node.getDisplayRenderNode)=="function"then local okDn,dn=pcall(node.getDisplayRenderNode,node)
 if okDn and dn and dn~=node then _applyAxmolCompatShader(dn,_vsh,fsh)end end local target=node if type(node.getVirtualRenderer)=="function"then
 local okVr,vr=pcall(node.getVirtualRenderer,node)if okVr and vr then target=vr end end
-_applySingleProgramState(target,isGray)return true end local function _clsTarget(cls)if type(cls)~="table"then return nil end
+_applySingleProgramState(target,isGray)return node end local function _clsTarget(cls)if type(cls)~="table"then return nil end
 if rawget(cls,".isclass")then local mt=getmetatable(cls)if type(mt)=="table"then return mt end end return cls
 end local function _setClsMethod(cls,name,fn)if type(cls)~="table"or name==nil or fn==nil then return end
 local dst=_clsTarget(cls)rawset(dst,name,fn)if dst~=cls and rawget(cls,name)~=nil then rawset(cls,name,fn)

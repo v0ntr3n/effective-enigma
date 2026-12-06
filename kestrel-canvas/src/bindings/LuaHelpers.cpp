@@ -19,6 +19,7 @@
 #include "assets/XmlbArmatureLoader.h"
 #include "compat/Axmol226Compat.h"
 #include "diagnostics/CrashAndTelemetry.h"
+#include "diagnostics/UiDevToolsServer.h"
 
 #include "ui/CocosGUI.h"
 #include "ui/UIRichText.h"
@@ -570,9 +571,25 @@ int hook_SpriteFrameCache_addSpriteFrames(lua_State* L) {
     const char* plist = lua_tostring(L, 2);
     if (!plist || !*plist) return 0;
 
-    auto* explicitTex = (lua_gettop(L) >= 3 && lua_type(L, 3) == LUA_TUSERDATA)
+    ax::Texture2D* explicitTex = (lua_gettop(L) >= 3 && lua_type(L, 3) == LUA_TUSERDATA)
         ? lb::getAxObject<ax::Texture2D>(L, 3)
         : nullptr;
+    std::string explicitTexPath;
+    if (!explicitTex && lua_gettop(L) >= 3 && lua_type(L, 3) == LUA_TSTRING) {
+        if (const char* rawTex = lua_tostring(L, 3); rawTex && *rawTex) {
+            explicitTexPath = gclient::compat::ResolveConvertedAssetPath(rawTex);
+            if (auto* cache = ax::Director::getInstance()->getTextureCache()) {
+                explicitTex = cache->addImage(explicitTexPath);
+            }
+        }
+    }
+
+    // Always prefer PlistbLoader::AddSpriteFramesWithBinary first: it handles encrypted/plaintext
+    // binary .plistb AND XML .plist files while probing converted atlas extensions (.png/.dds/.webp)
+    // across both loose Windows Resources/ directories and KPAK200 archives.
+    if (gclient::assets::PlistbLoader::AddSpriteFramesWithBinary(plist, explicitTex)) {
+        return 0;
+    }
 
     const std::string resolvedPlist = gclient::compat::ResolveConvertedAssetPath(plist);
     auto* fu = ax::FileUtils::getInstance();
@@ -580,75 +597,16 @@ int hook_SpriteFrameCache_addSpriteFrames(lua_State* L) {
         auto* sfc = ax::SpriteFrameCache::getInstance();
         if (explicitTex) {
             sfc->addSpriteFramesWithFile(resolvedPlist, explicitTex);
-        } else if (lua_gettop(L) >= 3 && lua_type(L, 3) == LUA_TSTRING) {
-            sfc->addSpriteFramesWithFile(
-                resolvedPlist, gclient::compat::ResolveConvertedAssetPath(lua_tostring(L, 3)));
+        } else if (!explicitTexPath.empty()) {
+            sfc->addSpriteFramesWithFile(resolvedPlist, explicitTexPath);
         } else {
-            // Resolve the atlas texture across both mounted KPAK .pak VFS and loose files:
-            // converted .plist metadata often still references `*.pvr.ccz` while the actual
-            // asset in .pak or on disk is `.png` / `.dds` / `.webp`.
-            std::string resolvedTex;
-            const size_t slashPos = resolvedPlist.find_last_of("/\\");
-            const std::string dirPrefix =
-                (slashPos == std::string::npos) ? std::string() : resolvedPlist.substr(0, slashPos + 1);
-
-            auto extractXmlKey = [](const std::string& xml, const char* key) -> std::string {
-                const std::string needle = std::string("<key>") + key + "</key>";
-                const size_t kPos = xml.find(needle);
-                if (kPos == std::string::npos) return {};
-                const size_t sOpen = xml.find("<string>", kPos + needle.size());
-                if (sOpen == std::string::npos) return {};
-                const size_t sClose = xml.find("</string>", sOpen + 8);
-                if (sClose == std::string::npos) return {};
-                return xml.substr(sOpen + 8, sClose - (sOpen + 8));
-            };
-
-            const std::string xml = fu->getStringFromFile(resolvedPlist);
-            std::string metaTex = extractXmlKey(xml, "realTextureFileName");
-            if (metaTex.empty()) metaTex = extractXmlKey(xml, "textureFileName");
-
-            std::vector<std::string> probeBases;
-            if (!metaTex.empty()) {
-                if (metaTex.find('/') == std::string::npos && metaTex.find('\\') == std::string::npos) {
-                    probeBases.push_back(dirPrefix + metaTex);
-                }
-                probeBases.push_back(metaTex);
-            }
-            if (resolvedPlist.size() > 6) {
-                probeBases.push_back(resolvedPlist.substr(0, resolvedPlist.size() - 6) + ".png");
-            }
-
-            for (const std::string& base : probeBases) {
-                const std::string conv = gclient::compat::ResolveConvertedAssetPath(base);
-                if (!conv.empty() && fu->isFileExist(conv)) {
-                    resolvedTex = conv;
-                    break;
-                }
-                for (const std::string& cand :
-                     gclient::assets::PlistbLoader::BuildTextureCandidatePaths(base)) {
-                    const std::string convCand = gclient::compat::ResolveConvertedAssetPath(cand);
-                    if (!convCand.empty() && fu->isFileExist(convCand)) {
-                        resolvedTex = convCand;
-                        break;
-                    }
-                    if (fu->isFileExist(cand)) {
-                        resolvedTex = cand;
-                        break;
-                    }
-                }
-                if (!resolvedTex.empty()) break;
-            }
-
-            if (!resolvedTex.empty()) {
-                sfc->addSpriteFramesWithFile(resolvedPlist, resolvedTex);
-            } else {
-                sfc->addSpriteFramesWithFile(resolvedPlist);
-            }
+            sfc->addSpriteFramesWithFile(resolvedPlist);
         }
         return 0;
     }
 
-    (void)gclient::assets::PlistbLoader::AddSpriteFramesWithBinary(plist, explicitTex);
+    gclient::diagnostics::UiDevToolsServer::recordMissingAssetLoad(
+        "plist_sheet", plist, "SpriteFrameCache::addSpriteFrames failed");
     return 0;
 }
 
@@ -953,6 +911,11 @@ int hookCreateSpriteLike(lua_State* L) {
                     return 1;
                 }
             }
+            NodeT* fallbackObj = NodeT::create();
+            gclient::diagnostics::UiDevToolsServer::tagMissingNodeVisual(
+                fallbackObj, "sprite_tex", rawPath);
+            pushAxObj(L, fallbackObj, Tag.c_str());
+            return 1;
         }
     }
     pushAxObj(L, NodeT::create(), Tag.c_str());
@@ -962,14 +925,15 @@ int hookCreateSpriteLike(lua_State* L) {
 template <typename NodeT, lb::FixedName Tag, bool FallbackToFile>
 int hookCreateWithFrameNameLike(lua_State* L) {
     if (const char* name = lua_tostring(L, 2); name && *name) {
-        if (auto* sf = ax::SpriteFrameCache::getInstance()->getSpriteFrameByName(name)) {
+        const char* cleanName = (*name == '#') ? (name + 1) : name;
+        if (auto* sf = ax::SpriteFrameCache::getInstance()->getSpriteFrameByName(cleanName)) {
             if (auto* obj = NodeT::createWithSpriteFrame(sf)) {
                 pushAxObj(L, obj, Tag.c_str());
                 return 1;
             }
         }
         if constexpr (FallbackToFile) {
-            const std::string resolved = gclient::compat::ResolveConvertedAssetPath(name);
+            const std::string resolved = gclient::compat::ResolveConvertedAssetPath(cleanName);
             if (ax::FileUtils::getInstance()->isFileExist(resolved)) {
                 if (auto* obj = NodeT::create(resolved)) {
                     pushAxObj(L, obj, Tag.c_str());
@@ -977,6 +941,11 @@ int hookCreateWithFrameNameLike(lua_State* L) {
                 }
             }
         }
+        NodeT* fallbackObj = NodeT::create();
+        gclient::diagnostics::UiDevToolsServer::tagMissingNodeVisual(
+            fallbackObj, "sprite_frame", cleanName);
+        pushAxObj(L, fallbackObj, Tag.c_str());
+        return 1;
     }
     pushAxObj(L, NodeT::create(), Tag.c_str());
     return 1;
@@ -2169,14 +2138,38 @@ int hook_Helper_seekWidgetByTag(lua_State* L) {
     return 1;
 }
 
+inline bool isResolvedWidgetTexValid(const std::string& path, ax::ui::Widget::TextureResType rt) {
+    if (path.empty()) return false;
+    if (rt == ax::ui::Widget::TextureResType::PLIST) {
+        auto* sfc = ax::SpriteFrameCache::getInstance();
+        return sfc && sfc->getSpriteFrameByName(path) != nullptr;
+    }
+    auto* fu = ax::FileUtils::getInstance();
+    return fu && fu->isFileExist(path);
+}
+
 template <typename WidgetT, typename CallFn>
-int hookWidgetLoadTexImpl(lua_State* L, CallFn&& call) {
+int hookWidgetLoadTexImpl(lua_State* L, CallFn&& call, bool trackNormalVisual = true) {
     auto* self = lb::getAxObject<WidgetT>(L, 1);
     const char* raw = lua_tostring(L, 2);
-    if (!self || !raw || !*raw) return 0;
+    if (!self) return 0;
+    if (!raw || !*raw) {
+        if (trackNormalVisual) gclient::diagnostics::UiDevToolsServer::clearMissingNodeVisual(self);
+        return 0;
+    }
     std::string path;
     const auto rt = resolveWidgetTexArg(raw, static_cast<int>(lua_tointeger(L, 3)), lua_isnumber(L, 3) != 0, path);
-    if (!path.empty()) call(self, path, rt);
+    if (!path.empty()) {
+        if (isResolvedWidgetTexValid(path, rt)) {
+            if (trackNormalVisual) gclient::diagnostics::UiDevToolsServer::clearMissingNodeVisual(self);
+            call(self, path, rt);
+        } else if (trackNormalVisual) {
+            gclient::diagnostics::UiDevToolsServer::tagMissingNodeVisual(
+                self,
+                (rt == ax::ui::Widget::TextureResType::PLIST) ? "widget_plist_frame" : "widget_local_tex",
+                raw);
+        }
+    }
     return 0;
 }
 
@@ -2273,10 +2266,10 @@ int hook_Button_loadTextureNormal(lua_State* L) {
     return hookWidgetLoadTexImpl<ax::ui::Button>(L, [](auto* s, const std::string& p, auto rt) { s->loadTextureNormal(p, rt); });
 }
 int hook_Button_loadTexturePressed(lua_State* L) {
-    return hookWidgetLoadTexImpl<ax::ui::Button>(L, [](auto* s, const std::string& p, auto rt) { s->loadTexturePressed(p, rt); });
+    return hookWidgetLoadTexImpl<ax::ui::Button>(L, [](auto* s, const std::string& p, auto rt) { s->loadTexturePressed(p, rt); }, false);
 }
 int hook_Button_loadTextureDisabled(lua_State* L) {
-    return hookWidgetLoadTexImpl<ax::ui::Button>(L, [](auto* s, const std::string& p, auto rt) { s->loadTextureDisabled(p, rt); });
+    return hookWidgetLoadTexImpl<ax::ui::Button>(L, [](auto* s, const std::string& p, auto rt) { s->loadTextureDisabled(p, rt); }, false);
 }
 
 int hook_Button_loadTextures(lua_State* L) {
@@ -2284,16 +2277,26 @@ int hook_Button_loadTextures(lua_State* L) {
     if (!self) return 0;
     const bool hasType = lua_isnumber(L, 5) != 0;
     const int expType = static_cast<int>(lua_tointeger(L, 5));
-    auto applySlot = [&](int argIdx, auto&& call) {
+    auto applySlot = [&](int argIdx, bool trackNormal, auto&& call) {
         if (const char* raw = lua_tostring(L, argIdx); raw && *raw) {
             std::string path;
             const auto rt = resolveWidgetTexArg(raw, expType, hasType, path);
-            if (!path.empty()) call(path, rt);
+            if (!path.empty()) {
+                if (isResolvedWidgetTexValid(path, rt)) {
+                    if (trackNormal) gclient::diagnostics::UiDevToolsServer::clearMissingNodeVisual(self);
+                    call(path, rt);
+                } else if (trackNormal) {
+                    gclient::diagnostics::UiDevToolsServer::tagMissingNodeVisual(
+                        self,
+                        (rt == ax::ui::Widget::TextureResType::PLIST) ? "widget_plist_frame" : "widget_local_tex",
+                        raw);
+                }
+            }
         }
     };
-    applySlot(2, [&](const std::string& p, auto rt) { self->loadTextureNormal(p, rt); });
-    applySlot(3, [&](const std::string& p, auto rt) { self->loadTexturePressed(p, rt); });
-    applySlot(4, [&](const std::string& p, auto rt) { self->loadTextureDisabled(p, rt); });
+    applySlot(2, true,  [&](const std::string& p, auto rt) { self->loadTextureNormal(p, rt); });
+    applySlot(3, false, [&](const std::string& p, auto rt) { self->loadTexturePressed(p, rt); });
+    applySlot(4, false, [&](const std::string& p, auto rt) { self->loadTextureDisabled(p, rt); });
     return 0;
 }
 

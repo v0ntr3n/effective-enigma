@@ -1836,7 +1836,7 @@ bool AppDelegate::applicationDidFinishLaunching() {
 
     renderView->setDesignResolutionSize(kDesignWidth, kDesignHeight, ResolutionPolicy::FIXED_WIDTH);
     director->setAnimationInterval(kTargetAnimationInterval);
-    director->setStatsDisplay(true);
+    director->setStatsDisplay(readEnvBool({"KESTREL_SHOW_STATS", "GCLIENT_SHOW_STATS"}, false));
 
     if (m_config.validateAssetsOnly) {
         m_assetValidationOk = runAssetValidation();

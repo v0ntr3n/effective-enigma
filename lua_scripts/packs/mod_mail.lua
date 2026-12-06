@@ -230,14 +230,15 @@ self.Image_mail_icon:loadTexture(iconTexturePath)self.btn_zhanbao:setVisible(fal
 self.btn_fuchou:setVisible(false)self.btn_huifu:setVisible(true)self.pl_vip:setVisible(true)self.vipImg:setText(data["vip"]or 0)
 else self.btn_huifu:setVisible(false)self.pl_vip:setVisible(false)local tid=tonumber(self.template_id)
 self.mailTepData=(tid and tid>0)and g.databaseManager.mailReader:getRowById(tid)or nil if self.mailTepData then
-local iconTexturePath=string.format("%s%s.png",g.resPathConst.PublicSourceIcon,self.mailTepData["mail_icon"])
+local iconName=(self.mailTepData["mail_icon"]and self.mailTepData["mail_icon"]~="")and self.mailTepData["mail_icon"]or"public_icon_mail_alliance"
+local iconTexturePath=string.format("%s%s.png",g.resPathConst.PublicSourceIcon,iconName)
 self.Image_mail_icon:loadTexture(iconTexturePath)self.lb_title:setText(self.mailTepData["mail_title"])if self.mailTepData["title_color"]then
 local c=self.mailTepData["title_color"]local r,g,b=tonumber(string.sub(c,1,2),16),tonumber(string.sub(c,3,4),16),tonumber(string.sub(c,5,6),16)
 self.lb_title:setColor(ccc3(r,g,b))else self.lb_title:setColor(ccc3(0xff,0xfa,0x37))end if self.mailTepData["icon_text"]then
 self.btn_skip:setVisible(true)else self.btn_skip:setVisible(false)end self.Label_content:setText(self:fillContent())
 self.btn_zhanbao:setVisible(self.brid~=nil)local linkId=self.mailTepData["link_target_id"]if self:checkIsShowFuChouBtnByLinkId(linkId)then
 self.btn_fuchou:setVisible(true)self.btn_skip:setVisible(false)else self.btn_fuchou:setVisible(false)end
-else self.btn_skip:setVisible(false)self.btn_fuchou:setVisible(false)self.btn_zhanbao:setVisible(self.brid~=nil)
+else self.Image_mail_icon:loadTexture(string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_mail_alliance"))self.lb_title:setText(self.subject or lang("translate_342"))self.Label_content:setText(self.content or"")self.btn_skip:setVisible(false)self.btn_fuchou:setVisible(false)self.btn_zhanbao:setVisible(self.brid~=nil)
 end end end function checkIsShowFuChouBtnByLinkId(self,linkId)if linkId==nil then return false end return self.linkFuchouId[linkId]
 end function zhanbaoHandler(self)if self.brid then local battleData={}battleData.fightReportId=self.brid
 self:playFightReport(battleData)end end

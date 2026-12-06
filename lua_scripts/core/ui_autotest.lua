@@ -217,6 +217,7 @@ local _rpcSeq = 0
 local _errSeq = 0
 local _toastSeq = 0
 local _panelSeq = 0
+local _assetErrSeq = 0
 
 local _rpcLog = {}
 local _rpcErrors = {}
@@ -680,6 +681,7 @@ end
 
 local function collectOpenPanelsInfo()
     local panelPtrMap = {}
+    local openNodeByName = {}
     local openList = {}
     local curScene = getCurSceneName()
 
@@ -728,6 +730,7 @@ local function collectOpenPanelsInfo()
                         panelPtrMap[phex] = { name = tostring(pName), priority = prio, visible = vis }
                         if not seenNames[pName] then
                             seenNames[pName] = true
+                            openNodeByName[tostring(pName)] = pNode
                             openList[#openList + 1] = {
                                 name = tostring(pName),
                                 scene = tostring(entry.sceneName or curScene),
@@ -764,6 +767,7 @@ local function collectOpenPanelsInfo()
                         panelPtrMap[phex] = { name = pName, priority = prio, visible = vis }
                         if not seenNames[pName] then
                             seenNames[pName] = true
+                            openNodeByName[pName] = pNode
                             openList[#openList + 1] = {
                                 name = pName,
                                 scene = curScene,
@@ -783,14 +787,16 @@ local function collectOpenPanelsInfo()
     end)
 
     local topPanel = nil
+    local topPanelNode = nil
     for i = 1, #openList do
         if openList[i].visible then
             topPanel = openList[i].name
+            topPanelNode = openNodeByName[topPanel]
             break
         end
     end
 
-    return panelPtrMap, openList, topPanel
+    return panelPtrMap, openList, topPanel, topPanelNode
 end
 
 local function buildLayerPtrMap()
@@ -1468,6 +1474,7 @@ end
 function M.get_state()
     ensureRuntimeHooks()
     local _, openPanels, topPanel = collectOpenPanelsInfo()
+    local visAudit = M.audit_visuals({ top_panel_only = false })
     local ud = (g and g.mainData and g.mainData.userdata) or nil
     return {
         boot_stage = tostring((g and g.bootStage) or "unknown"),
@@ -1485,7 +1492,41 @@ function M.get_state()
         rpc_count = #_rpcLog,
         rpc_error_count = #_rpcErrors,
         lua_error_count = #_luaErrors,
+        visual_error_count = #(visAudit.visual_errors or {}),
+        asset_error_count = #(visAudit.asset_load_errors or {}),
         toast_count = #_toasts,
+    }
+end
+
+function M.audit_visuals(params)
+    params = params or {}
+    local _, openPanels, topPanel, topPanelNode = collectOpenPanelsInfo()
+    local rootNode = nil
+    if params.top_panel_only and topPanelNode and not isNullNode(topPanelNode) then
+        rootNode = topPanelNode
+    end
+    local sinceAssetSeq = tonumber(params.since_asset_seq) or 0
+    local auditFn = rawget(_G, "__GCLIENT_AUDIT_VISUALS__")
+    local visualErrs = {}
+    local assetErrs = {}
+    if type(auditFn) == "function" then
+        local okA, vList, aList, latestSeq = pcall(auditFn, rootNode, sinceAssetSeq)
+        if okA then
+            if type(vList) == "table" then visualErrs = vList end
+            if type(aList) == "table" then assetErrs = aList end
+            if type(latestSeq) == "number" and latestSeq > _assetErrSeq then
+                _assetErrSeq = latestSeq
+            end
+        end
+    end
+    return {
+        cur_scene = getCurSceneName(),
+        top_panel = topPanel,
+        open_panels = openPanels,
+        visual_error_count = #visualErrs,
+        asset_error_count = #assetErrs,
+        visual_errors = visualErrs,
+        asset_load_errors = assetErrs,
     }
 end
 
@@ -1526,6 +1567,10 @@ function M.clear_telemetry()
     _luaErrors = {}
     _toasts = {}
     _panelEvents = {}
+    local clearVis = rawget(_G, "__GCLIENT_CLEAR_VISUAL_ERRORS__")
+    if type(clearVis) == "function" then
+        pcall(clearVis)
+    end
     return { ok = true }
 end
 
@@ -1535,11 +1580,13 @@ end
 local _asyncJobs = {}
 
 local function snapshotBaseline()
+    M.audit_visuals({ top_panel_only = false, since_asset_seq = _assetErrSeq })
     return {
         rpcSeq = _rpcSeq,
         errSeq = _errSeq,
         toastSeq = _toastSeq,
         panelSeq = _panelSeq,
+        assetSeq = _assetErrSeq,
         frame = _frameCounter,
         startSec = nowSec(),
     }
@@ -1553,6 +1600,10 @@ local function buildSettleResult(baseResult, baseline, timedOut)
         since_panel_seq = baseline.panelSeq,
     })
     local _, openPanels, topPanel = collectOpenPanelsInfo()
+    local vis = M.audit_visuals({
+        top_panel_only = (topPanel ~= nil),
+        since_asset_seq = baseline.assetSeq or 0,
+    })
     local res = baseResult or { ok = true }
     res.settled = not timedOut
     res.frames_waited = _frameCounter - baseline.frame
@@ -1560,6 +1611,8 @@ local function buildSettleResult(baseResult, baseline, timedOut)
     res.rpcs = delta.rpcs
     res.rpc_errors = delta.rpc_errors
     res.lua_errors = delta.lua_errors
+    res.visual_errors = vis.visual_errors
+    res.asset_load_errors = vis.asset_load_errors
     res.toasts = delta.toasts
     res.panels_changed = delta.panels_changed
     res.cur_scene = getCurSceneName()
@@ -1859,6 +1912,9 @@ local function dispatchRpc(reqJson, connId)
         local res = M.ensure_main_scene({ tm = false })
         enqueueSettleJob(connId, reqId, res, baseline, params)
         return nil
+
+    elseif method == "audit_visuals" then
+        return jsonEncode({ id = reqId, ok = true, result = sanitizeForJson(M.audit_visuals(params)) })
 
     elseif method == "get_telemetry" then
         return jsonEncode({ id = reqId, ok = true, result = sanitizeForJson(M.get_telemetry(params)) })

@@ -807,13 +807,21 @@ std::string ResolveConvertedAssetPath(const std::string& rawPath) {
     const std::string norm = gclient::assets::NormalizeAssetPath(rawPath);
     if (norm.empty()) return {};
 
-    struct ExtRule { std::string_view suffix; size_t trimLen; const char* replacement; };
+    struct ExtRule {
+        std::string_view suffix;
+        size_t           trimLen;
+        bool             isTexture;
+        const char*      singleReplacement;
+    };
     static constexpr ExtRule kRules[] = {
-        {".pvr.ccz", 8, ".png"},
-        {".pkm",     4, ".png"},
-        {".pvr",     4, ".png"},
-        {".plistb",  7, ".plist"},
-        {".jsonb",   6, ".json"},
+        {".pvr.ccz", 8, true,  ".png"},
+        {".pkm",     4, true,  ".png"},
+        {".pvr",     4, true,  ".png"},
+        {".png",     4, true,  nullptr},
+        {".dds",     4, true,  nullptr},
+        {".webp",    5, true,  nullptr},
+        {".plistb",  7, false, ".plist"},
+        {".jsonb",   6, false, ".json"},
     };
 
     const ExtRule* matchedRule = nullptr;
@@ -823,7 +831,7 @@ std::string ResolveConvertedAssetPath(const std::string& rawPath) {
             break;
         }
     }
-    // Fast-path: extensions with no conversion rule (.lua, .png, .pb, .xmlb, .json, .plist, .db, ...)
+    // Fast-path: extensions with no conversion rule (.lua, .pb, .xmlb, .json, .plist, .db, ...)
     // never map to a different path and need zero filesystem probes here.
     if (!matchedRule) return norm;
 
@@ -844,9 +852,21 @@ std::string ResolveConvertedAssetPath(const std::string& rawPath) {
 
     std::string result = norm;
     if (!fu->isFileExist(norm)) {
-        std::string cand = norm.substr(0, norm.size() - matchedRule->trimLen) + matchedRule->replacement;
-        if (fu->isFileExist(cand)) {
-            result = std::move(cand);
+        const std::string stem = norm.substr(0, norm.size() - matchedRule->trimLen);
+        if (matchedRule->isTexture) {
+            for (const char* texExt : {".png", ".dds", ".webp"}) {
+                if (gclient::common::endsWithAsciiCI(norm, texExt)) continue;
+                std::string cand = stem + texExt;
+                if (fu->isFileExist(cand)) {
+                    result = std::move(cand);
+                    break;
+                }
+            }
+        } else if (matchedRule->singleReplacement) {
+            std::string cand = stem + matchedRule->singleReplacement;
+            if (fu->isFileExist(cand)) {
+                result = std::move(cand);
+            }
         }
     }
 

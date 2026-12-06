@@ -27,6 +27,7 @@
 
 #if !defined(GCLIENT_STANDALONE_BUILD)
 #include "diagnostics/CrashAndTelemetry.h"
+#include "diagnostics/UiDevToolsServer.h"
 #endif
 
 namespace gclient {
@@ -379,12 +380,16 @@ void WithResolvedCsData(bool hasData,
                         const CSData& data,
                         const std::string& baseDir,
                         Fn&& apply,
-                        bool requireLoadable = true) {
+                        bool requireLoadable = true,
+                        ax::Node* ownerNode = nullptr) {
     if (!hasData) return;
     cocos2d::ui::TextureResType rt = cocos2d::ui::UI_TEX_TYPE_LOCAL;
     const std::string           p  = ResolveCsDataPath(data, baseDir, &rt);
     if (p.empty()) return;
     if (!requireLoadable || CanLoadWidgetTexture(p, rt)) {
+#if !defined(GCLIENT_STANDALONE_BUILD)
+        gclient::diagnostics::UiDevToolsServer::clearMissingNodeVisual(ownerNode);
+#endif
         apply(p.c_str(), rt);
         return;
     }
@@ -392,6 +397,9 @@ void WithResolvedCsData(bool hasData,
     // (e.g. UI_main.plist stores "main_headBg.png" while .pb references "uiSource/main/main_headBg.png").
     if (auto* sfc = ax::SpriteFrameCache::getInstance()) {
         if (sfc->getSpriteFrameByName(p.c_str()) != nullptr) {
+#if !defined(GCLIENT_STANDALONE_BUILD)
+            gclient::diagnostics::UiDevToolsServer::clearMissingNodeVisual(ownerNode);
+#endif
             apply(p.c_str(), cocos2d::ui::UI_TEX_TYPE_PLIST);
             return;
         }
@@ -399,11 +407,22 @@ void WithResolvedCsData(bool hasData,
         if (slash != std::string::npos && slash + 1 < p.size()) {
             const std::string base = p.substr(slash + 1);
             if (sfc->getSpriteFrameByName(base.c_str()) != nullptr) {
+#if !defined(GCLIENT_STANDALONE_BUILD)
+                gclient::diagnostics::UiDevToolsServer::clearMissingNodeVisual(ownerNode);
+#endif
                 apply(base.c_str(), cocos2d::ui::UI_TEX_TYPE_PLIST);
                 return;
             }
         }
     }
+#if !defined(GCLIENT_STANDALONE_BUILD)
+    if (ownerNode) {
+        gclient::diagnostics::UiDevToolsServer::tagMissingNodeVisual(
+            ownerNode,
+            (rt == cocos2d::ui::UI_TEX_TYPE_PLIST) ? "pb_plist_frame" : "pb_local_tex",
+            p);
+    }
+#endif
 }
 
 cocos2d::ccColor3B MakeOptColor3B(bool hasR, int32_t r,
@@ -603,7 +622,8 @@ void ApplyLayoutOptions(cocos2d::ui::Layout* layout,
         layout->setBackGroundImageScale9Enabled(opt.backgroundscale9enable());
     }
     WithResolvedCsData(opt.has_backgroundimagedata(), opt.backgroundimagedata(), baseDir,
-                       [&](const char* p, auto rt) { layout->setBackGroundImage(p, rt); });
+                       [&](const char* p, auto rt) { layout->setBackGroundImage(p, rt); },
+                       /*requireLoadable=*/true, layout);
     if (opt.has_backgroundscale9enable() && opt.backgroundscale9enable()) {
         layout->setBackGroundImageCapInsets(MakeOptCapInsets(opt));
     }
@@ -622,7 +642,8 @@ void ApplyButtonOptions(cocos2d::ui::Button* button,
     if (opt.has_scale9enable()) button->setScale9Enabled(opt.scale9enable());
 
     WithResolvedCsData(opt.has_normaldata(), opt.normaldata(), baseDir,
-                       [&](const char* p, auto rt) { button->loadTextureNormal(p, rt); });
+                       [&](const char* p, auto rt) { button->loadTextureNormal(p, rt); },
+                       /*requireLoadable=*/true, button);
     WithResolvedCsData(opt.has_presseddata(), opt.presseddata(), baseDir,
                        [&](const char* p, auto rt) { button->loadTexturePressed(p, rt); });
     // Note: CSGUI.proto field 31 is spelled `disbledData`.
@@ -652,7 +673,8 @@ void ApplyCheckBoxOptions(cocos2d::ui::CheckBox* cb,
                           const std::string& baseDir) {
     if (!cb) return;
     WithResolvedCsData(opt.has_backgroundboxdata(), opt.backgroundboxdata(), baseDir,
-                       [&](const char* p, auto rt) { cb->loadTextureBackGround(p, rt); });
+                       [&](const char* p, auto rt) { cb->loadTextureBackGround(p, rt); },
+                       /*requireLoadable=*/true, cb);
     WithResolvedCsData(opt.has_backgroundboxselecteddata(), opt.backgroundboxselecteddata(), baseDir,
                        [&](const char* p, auto rt) { cb->loadTextureBackGroundSelected(p, rt); });
     WithResolvedCsData(opt.has_frontcrossdata(), opt.frontcrossdata(), baseDir,
@@ -668,7 +690,8 @@ void ApplyImageViewOptions(cocos2d::ui::ImageView* img,
                            const std::string& baseDir) {
     if (!img) return;
     WithResolvedCsData(opt.has_filenamedata(), opt.filenamedata(), baseDir,
-                       [&](const char* p, auto rt) { img->loadTexture(p, rt); });
+                       [&](const char* p, auto rt) { img->loadTexture(p, rt); },
+                       /*requireLoadable=*/true, img);
     if (opt.has_scale9enable()) {
         img->setScale9Enabled(opt.scale9enable());
         ApplyScale9CapAndSize(img, opt);
@@ -902,7 +925,7 @@ void ApplyLoadingBarOptions(cocos2d::ui::LoadingBar* bar,
                        opt.texturedata(),
                        baseDir,
                        [&](const char* p, auto rt) { bar->loadTexture(p, rt); },
-                       /*requireLoadable=*/true);
+                       /*requireLoadable=*/true, bar);
 
     if (scale9Enable) {
         bar->setScale9Enabled(true);

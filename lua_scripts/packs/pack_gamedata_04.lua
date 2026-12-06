@@ -1015,9 +1015,9 @@ end
 function setInfoData(a,b)
 a:_initCommonInfoData(b)
 a._info_data["va_info"]={}
-for c,d in pairs(b.va_info)do
+for c,d in pairs(type(b.va_info)=="table"and b.va_info or{})do
 a._info_data["va_info"][tonumber(c)]={}
-for e,f in pairs(d)do
+for e,f in pairs(type(d)=="table"and d or{})do
 local g=f
 if"progress"==e then
 g=tonumber(f)
