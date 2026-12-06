@@ -75,6 +75,32 @@ class CacheTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing cached build output"):
             cache.restore("toolchain")
 
+    def test_internal_junction_stripped_and_restored(self):
+        runtime_axslc = self.build / "runtime" / "axslc"
+        runtime_axslc.mkdir(parents=True, exist_ok=True)
+        (runtime_axslc / "shader.axslc").write_bytes(b"shader")
+        link_path = self.build / "bin" / "gclient" / "Release" / "axslc"
+        cache.create_dir_link(link_path, runtime_axslc)
+        self.assertTrue(cache.is_dir_link(link_path))
+
+        cache.snapshot("toolchain")
+        # Junction must be stripped before actions/cache archives build/
+        self.assertFalse(link_path.exists())
+        self.assertTrue((runtime_axslc / "shader.axslc").is_file())
+
+        # Restore recreates the internal junction cleanly
+        cache.restore("toolchain")
+        self.assertTrue(cache.is_dir_link(link_path))
+        self.assertTrue((link_path / "shader.axslc").is_file())
+
+    def test_external_junction_fails_closed(self):
+        outside = Path(self.tmp.name).resolve() / "outside_dir"
+        outside.mkdir(parents=True, exist_ok=True)
+        link_path = self.build / "external_link"
+        cache.create_dir_link(link_path, outside)
+        with self.assertRaisesRegex(ValueError, "unsupported external linked directory"):
+            cache.snapshot("toolchain")
+
 
 if __name__ == "__main__":
     unittest.main()
