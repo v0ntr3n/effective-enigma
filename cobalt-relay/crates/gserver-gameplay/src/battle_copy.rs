@@ -5178,7 +5178,7 @@ impl DiscoverEngine {
         player.energy_time = now_ts;
 
         // Authentic critical-weighted tap damage (2 or 4, clamped to cur_hp -> ~6-7 taps per 20-HP mob).
-        let raw_dmg = if (st.attack_times + st.kill_num) % 3 == 0 { 4i64 } else { 3i64 };
+        let raw_dmg = if (st.attack_times + st.kill_num).is_multiple_of(3) { 4i64 } else { 3i64 };
         let dmg = raw_dmg.min(st.cur_hp.max(1));
         st.cur_hp = st.cur_hp.saturating_sub(dmg);
         st.attack_times = st.attack_times.saturating_add(1);

@@ -13,7 +13,7 @@ cat > build.ninja <<'EOF'
 rule cc
   command = sccache clang-cl --target=x86_64-pc-windows-msvc /nologo /c /O2 /Z7 /GS- /Zl /Fo$out $in
 rule link
-  command = lld-link /nologo /nodefaultlib /entry:mainCRTStartup /subsystem:console /machine:x64 /debug:full /pdb:probe.pdb /out:$out $in
+  command = lld-link /nologo /nodefaultlib /entry:mainCRTStartup /subsystem:console /machine:x64 /debug:full /pdb:probe.pdb /out:probe.exe $in
 build probe.obj: cc probe.cpp
 build probe.exe | probe.pdb: link probe.obj
 default probe.exe

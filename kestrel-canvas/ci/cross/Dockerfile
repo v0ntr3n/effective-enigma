@@ -7,6 +7,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libicu74 libssl3t64 libgssapi-krb5-2 libunwind8 zlib1g libcurl4t64 \
     && rm -rf /var/lib/apt/lists/*
 ENV PATH="/usr/lib/llvm-20/bin:/usr/local/bin:/usr/bin:/bin"
+# Ubuntu's versioned LLVM packages may omit the unversioned driver aliases.
+# clang and lld select their Windows-compatible driver from argv[0].
+RUN set -eux; \
+    if ! command -v clang-cl; then ln -s "$(command -v clang-20)" /usr/local/bin/clang-cl; fi; \
+    if ! command -v lld-link; then ln -s "$(command -v lld-20)" /usr/local/bin/lld-link; fi; \
+    for tool in llvm-lib llvm-rc llvm-mt; do \
+      if ! command -v "$tool"; then ln -s "$(command -v "$tool-20")" "/usr/local/bin/$tool"; fi; \
+    done; \
+    clang-cl --version; lld-link --version
 RUN set -eux; \
     curl -fL --retry 3 https://github.com/Jake-Shadle/xwin/releases/download/0.10.0/xwin-0.10.0-x86_64-unknown-linux-musl.tar.gz -o /tmp/xwin.tgz; \
     echo 'd870eb4b2f390878af6da1ccd3cf321d22fcb72720984853b4be732ae597fc88  /tmp/xwin.tgz' | sha256sum -c -; \
