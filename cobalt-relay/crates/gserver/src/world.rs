@@ -1859,10 +1859,9 @@ impl ServerWorld {
             "friend.getFriendInfo" => {
                 let mut flist = Vec::new();
                 if let Some(uid) = session.logged_in_uid {
-                    let guard = self.inner.lock().expect("world lock");
                     if let Some(p) = guard.store.get_player(uid) {
                         if let Some(fobj) = p
-                            .va_config
+                            .event_state
                             .get("friends_state")
                             .and_then(|v| v.get("friends"))
                             .and_then(|v| v.as_object())

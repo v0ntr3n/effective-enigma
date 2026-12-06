@@ -12263,6 +12263,20 @@ fn strict_mine_world_mine_and_assistant_dota_sweep_e2e() {
         assert_eq!(wm_slots.len(), 1);
         assert!(wm_slots[0].get_field("va_extra").is_some(), "worldMine slot must carry va_extra");
 
+        // 5b. friend.addFriend -> friend.getFriendInfo (regression guard against world lock deadlock & split-brain)
+        assert_eq!(
+            client
+                .call_rpc("friend.addFriend", vec![Value::Int(99999)], false)
+                .err,
+            "ok"
+        );
+        let fi = client.call_rpc("friend.getFriendInfo", vec![], false);
+        assert_eq!(fi.err, "ok");
+        assert!(
+            matches!(fi.ret.get_field("friendList"), Some(Value::Array { dense, .. }) if dense.len() == 1),
+            "friend.getFriendInfo must read back persisted friend without deadlocking"
+        );
+
         // 6. Assistant Dota sweep must reject nothing_to_sweep (no free reward)
         let bad_sweep = client.call_rpc("dota.sweepNormalByAssistant", vec![Value::Int(2)], false);
         assert_ne!(
