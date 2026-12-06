@@ -793,10 +793,11 @@ std::vector<std::string> PlistbLoader::BuildTextureCandidatePaths(const std::str
 
     const std::string stem = StripTextureExtension(norm);
     for (const std::string& cand : {stem + ".png",
+                                    stem + ".dds",
+                                    stem + ".webp",
                                     norm,
                                     stem + ".pvr.ccz",
                                     stem + ".pkm",
-                                    stem + ".webp",
                                     stem + ".jpg"}) {
         AppendUniqueCandidate(candidates, cand);
     }

@@ -584,7 +584,66 @@ int hook_SpriteFrameCache_addSpriteFrames(lua_State* L) {
             sfc->addSpriteFramesWithFile(
                 resolvedPlist, gclient::compat::ResolveConvertedAssetPath(lua_tostring(L, 3)));
         } else {
-            sfc->addSpriteFramesWithFile(resolvedPlist);
+            // Resolve the atlas texture across both mounted KPAK .pak VFS and loose files:
+            // converted .plist metadata often still references `*.pvr.ccz` while the actual
+            // asset in .pak or on disk is `.png` / `.dds` / `.webp`.
+            std::string resolvedTex;
+            const size_t slashPos = resolvedPlist.find_last_of("/\\");
+            const std::string dirPrefix =
+                (slashPos == std::string::npos) ? std::string() : resolvedPlist.substr(0, slashPos + 1);
+
+            auto extractXmlKey = [](const std::string& xml, const char* key) -> std::string {
+                const std::string needle = std::string("<key>") + key + "</key>";
+                const size_t kPos = xml.find(needle);
+                if (kPos == std::string::npos) return {};
+                const size_t sOpen = xml.find("<string>", kPos + needle.size());
+                if (sOpen == std::string::npos) return {};
+                const size_t sClose = xml.find("</string>", sOpen + 8);
+                if (sClose == std::string::npos) return {};
+                return xml.substr(sOpen + 8, sClose - (sOpen + 8));
+            };
+
+            const std::string xml = fu->getStringFromFile(resolvedPlist);
+            std::string metaTex = extractXmlKey(xml, "realTextureFileName");
+            if (metaTex.empty()) metaTex = extractXmlKey(xml, "textureFileName");
+
+            std::vector<std::string> probeBases;
+            if (!metaTex.empty()) {
+                if (metaTex.find('/') == std::string::npos && metaTex.find('\\') == std::string::npos) {
+                    probeBases.push_back(dirPrefix + metaTex);
+                }
+                probeBases.push_back(metaTex);
+            }
+            if (resolvedPlist.size() > 6) {
+                probeBases.push_back(resolvedPlist.substr(0, resolvedPlist.size() - 6) + ".png");
+            }
+
+            for (const std::string& base : probeBases) {
+                const std::string conv = gclient::compat::ResolveConvertedAssetPath(base);
+                if (!conv.empty() && fu->isFileExist(conv)) {
+                    resolvedTex = conv;
+                    break;
+                }
+                for (const std::string& cand :
+                     gclient::assets::PlistbLoader::BuildTextureCandidatePaths(base)) {
+                    const std::string convCand = gclient::compat::ResolveConvertedAssetPath(cand);
+                    if (!convCand.empty() && fu->isFileExist(convCand)) {
+                        resolvedTex = convCand;
+                        break;
+                    }
+                    if (fu->isFileExist(cand)) {
+                        resolvedTex = cand;
+                        break;
+                    }
+                }
+                if (!resolvedTex.empty()) break;
+            }
+
+            if (!resolvedTex.empty()) {
+                sfc->addSpriteFramesWithFile(resolvedPlist, resolvedTex);
+            } else {
+                sfc->addSpriteFramesWithFile(resolvedPlist);
+            }
         }
         return 0;
     }
