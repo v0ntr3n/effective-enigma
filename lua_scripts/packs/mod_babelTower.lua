@@ -1730,7 +1730,7 @@ elseif c==2 then
 a._my_benqu_rank=b["my_inner_rank"]
 end
 local d={}
-for e,f in ipairs(b["rank_info"])do
+for e,f in ipairs((type(b)=="table"and type(b["rank_info"])=="table")and b["rank_info"]or{})do
 local g={}
 for h,i in pairs(f)do
 g[h]=i

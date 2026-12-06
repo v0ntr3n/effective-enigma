@@ -9290,7 +9290,7 @@ else
 a.Label_des:setVisible(false)
 end
 end
-S[7476]=function(a)if not a.proxy then return end if a._lblAutoClimb and not tolua.isnull(a._lblAutoClimb)then local b=a.proxy:getAutoClimb()a._lblAutoClimb:setText(b and"[Auto Leo Tháp: BẬT]"or"[Auto Leo Tháp: TẮT]")a._lblAutoClimb:setColor(b and ccc3(0x55,0xff,0x55)or ccc3(0xff,0xd7,0x00))end if a._lblSkipBattle and not tolua.isnull(a._lblSkipBattle)then local c=a.proxy:getSkipBattleScene()a._lblSkipBattle:setText(c and"[Skip Cảnh Đánh: BẬT]"or"[Skip Cảnh Đánh: TẮT]")a._lblSkipBattle:setColor(c and ccc3(0x55,0xff,0x55)or ccc3(0xff,0x99,0x55))end end
+S[7476]=function(a)if not a.proxy then return end if a._lblAutoClimb and not tolua.isnull(a._lblAutoClimb)then local b=a.proxy.getAutoClimb and a.proxy:getAutoClimb()or falsea._lblAutoClimb:setText(b and"[Auto Leo Tháp: BẬT]"or"[Auto Leo Tháp: TẮT]")a._lblAutoClimb:setColor(b and ccc3(0x55,0xff,0x55)or ccc3(0xff,0xd7,0x00))end if a._lblSkipBattle and not tolua.isnull(a._lblSkipBattle)then local c=a.proxy.getSkipBattleScene and a.proxy:getSkipBattleScene()or falsea._lblSkipBattle:setText(c and"[Skip Cảnh Đánh: BẬT]"or"[Skip Cảnh Đánh: TẮT]")a._lblSkipBattle:setColor(c and ccc3(0x55,0xff,0x55)or ccc3(0xff,0x99,0x55))end end
 S[7477]=function(a)
 local b,c=a:getNextGildGoldRankAndLevel()
 print("======",b,c)

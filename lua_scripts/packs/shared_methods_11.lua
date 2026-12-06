@@ -2410,7 +2410,7 @@ a.panel:setSize(CCSizeMake(a.panel:getSize().width,d))
 a:setSize(CCSizeMake(a.panel:getSize().width,d))
 a.panel_title:setPositionY(_labelHeight*#b)
 end
-S[7644]=function(a,b)if not b then return end a.isModuleRequestRepeat=false a.datas=b a.isPreview=false if not a.datas["1"]then a.isPreview=true a:createData()end for c,d in pairs(a.datas)do d.recharge=d.recharge or{reward={},recharge_num=0}end a:initAchievementList()a:initDatas()if not a.isRegNot and not a.isPreview then a.last_recharge_accum=g.mainData.userdata.gold_recharge_accum_all a.curRecharge=0 a.recharge_num=0 regNotification(g.noteConst.NOTE_RECHARGE_ACCUM,a.onRechargeAccum,a)g.mainData.userdata:bindSetter("gold_recharge_accum_all",a._rechargeChange,a)a.isRegNot=true end end
+S[7644]=function(a,b)if not b then return end a.isModuleRequestRepeat=false a.datas=b a.isPreview=false if not a.datas["1"]then a.isPreview=true a:createData()end for c,d in pairs(a.datas)do if type(d)=="table"then d.recharge=d.recharge or{reward={},recharge_num=0}end end a:initAchievementList()a:initDatas()if not a.isRegNot and not a.isPreview then a.last_recharge_accum=g.mainData.userdata.gold_recharge_accum_all a.curRecharge=0 a.recharge_num=0 regNotification(g.noteConst.NOTE_RECHARGE_ACCUM,a.onRechargeAccum,a)g.mainData.userdata:bindSetter("gold_recharge_accum_all",a._rechargeChange,a)a.isRegNot=true end end
 S[7645]=function(a,b,c)
 super.setData(a,b,c)
 a._data=b

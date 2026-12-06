@@ -1117,7 +1117,7 @@ S[2883]=function(a,b,c)local d=g.tiledUtil:simplreCoorToKey(b)a._itemsData[d]=c 
 S[2884]=function(a,b,c)return a.battleReporteData:getUserInfoByIndex(a._city_id,a._round,b,c)end
 S[2885]=function(a,b,c)return a.battleReporteData:getUserInfoByUid(a._city_id,a._round,b,c)end
 S[2886]=function(a,b,c,d)a.dataInfo=b if(d)then d(b,c)end end
-S[2887]=function(a,b,c,d)g.mainData.friendData.requestFriendData=b if d then d(b)end end
+S[2887]=function(a,b,c,d)if g.mainData and g.mainData.friendData then g.mainData.friendData.requestFriendData=b end if d then d(b)end end
 S[2888]=function(a,b,c,d)if(b=="ok")then if(d)then d()end end end
 S[2889]=function(a,b,c,d)if(d)then d(b,c)end a:isShowRedPoint()end
 S[2890]=function(a,b,c,d)local e=b[c]or 0 b[c]=e+d end
