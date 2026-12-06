@@ -35,6 +35,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Disable Windows Defender real-time scan
+        continue-on-error: true
+        shell: pwsh
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
@@ -129,6 +134,10 @@ jobs:
         shell: pwsh
         run: |
           $axRoot = "${{ github.workspace }}/kestrel-canvas/external/axmol"
+          if ((Test-Path -LiteralPath "$axRoot/core/axmol.h") -and (Test-Path -LiteralPath "$axRoot/tools/external/axslcc/axslcc.exe")) {
+            Write-Host "Axmol v2.11.5 and axslcc restored from cache; skipping 1kiss provisioning."
+            exit 0
+          }
           if (-not (Test-Path -LiteralPath "$axRoot/core/axmol.h")) {
             New-Item -ItemType Directory -Force -Path external | Out-Null
             git clone --branch v2.11.5 --depth 1 https://github.com/axmolengine/axmol.git "$axRoot"
@@ -174,16 +183,16 @@ jobs:
           python ci/ninja_tree_cache.py key
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Restore previous Ninja build tree (main only)
+      - name: Restore previous Ninja build tree
         id: cache-tree
         continue-on-error: true
-        if: steps.tree-key.outputs.config != '' && steps.tree-key.outputs.identity != '' && github.ref == 'refs/heads/main' && inputs.native_vs != true && steps.cache-vcpkg.outputs.cache-hit == 'true' && steps.cache-axmol.outputs.cache-hit == 'true'
+        if: steps.tree-key.outputs.config != '' && steps.tree-key.outputs.identity != '' && inputs.native_vs != true && steps.cache-vcpkg.outputs.cache-hit == 'true' && steps.cache-axmol.outputs.cache-hit == 'true'
         uses: actions/cache/restore@v4
         with:
           path: kestrel-canvas/build
-          key: kestrel-ninja-v1-${{ steps.tree-key.outputs.identity }}-${{ steps.tree-key.outputs.config }}-${{ steps.tree-key.outputs.source }}
+          key: kestrel-ninja-v2-${{ steps.tree-key.outputs.identity }}-${{ steps.tree-key.outputs.config }}-${{ steps.tree-key.outputs.source }}
           restore-keys: |
-            kestrel-ninja-v1-${{ steps.tree-key.outputs.identity }}-${{ steps.tree-key.outputs.config }}-
+            kestrel-ninja-v2-${{ steps.tree-key.outputs.identity }}-${{ steps.tree-key.outputs.config }}-
 
       - name: Validate cached tree and restore unchanged input timestamps
         id: validate-tree
@@ -209,9 +218,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.SCCACHE_DIR }}
-          key: kestrel-objects-v1-${{ runner.os }}-${{ steps.object-key.outputs.identity }}-${{ steps.vcpkg-version.outputs.sha }}-${{ github.sha }}
+          key: kestrel-objects-v2-nopch-${{ runner.os }}-${{ steps.object-key.outputs.identity }}-${{ steps.vcpkg-version.outputs.sha }}-${{ github.sha }}
           restore-keys: |
-            kestrel-objects-v1-${{ runner.os }}-${{ steps.object-key.outputs.identity }}-${{ steps.vcpkg-version.outputs.sha }}-
+            kestrel-objects-v2-nopch-${{ runner.os }}-${{ steps.object-key.outputs.identity }}-${{ steps.vcpkg-version.outputs.sha }}-
 
       - name: Configure CMake (Ninja Multi-Config, native MSVC)
         id: native-configure
@@ -229,7 +238,7 @@ jobs:
           $forceVS = '${{ inputs.native_vs }}' -eq 'true'
           if (-not $forceVS) {
             sccache --zero-stats
-            cmake -B build -G "Ninja Multi-Config" @common -DCMAKE_CONFIGURATION_TYPES=Release -DGCLIENT_CACHE_COMPILATION=ON -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+            cmake -B build -G "Ninja Multi-Config" @common -DCMAKE_CONFIGURATION_TYPES=Release -DGCLIENT_CACHE_COMPILATION=ON -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
             if ($LASTEXITCODE -eq 0) { return }
             Write-Warning 'Ninja configure failed; use original VS generator'
             if (Test-Path build) { Remove-Item -Recurse -Force build }
@@ -258,7 +267,7 @@ jobs:
             $treeUsed = $false
             Write-Warning 'Cached tree build failed; retry clean Ninja with sccache'
             Remove-Item -Recurse -Force build
-            cmake -B build -G "Ninja Multi-Config" -DCMAKE_CONFIGURATION_TYPES=Release "-DGCLIENT_AXMOL_ROOT=$env:AX_ROOT" "-DGCLIENT_VCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -DGCLIENT_SHIPPING_RELEASE=ON -DGCLIENT_BUILD_TESTS=ON -DGCLIENT_CACHE_COMPILATION=ON -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+            cmake -B build -G "Ninja Multi-Config" -DCMAKE_CONFIGURATION_TYPES=Release "-DGCLIENT_AXMOL_ROOT=$env:AX_ROOT" "-DGCLIENT_VCPKG_INSTALLED_DIR=$env:VCPKG_INSTALLATION_ROOT/installed/x64-windows" -DGCLIENT_SHIPPING_RELEASE=ON -DGCLIENT_BUILD_TESTS=ON -DGCLIENT_CACHE_COMPILATION=ON -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
             $result = $LASTEXITCODE
             if ($result -eq 0) { cmake --build build --config Release --parallel; $result = $LASTEXITCODE }
           }
@@ -278,16 +287,22 @@ jobs:
           if ($result -ne 0) { exit $result }
 
       - name: Report compiler object cache statistics
+        id: sccache-stats
         if: always()
         shell: pwsh
         run: |
-          sccache --show-stats | Tee-Object -FilePath sccache-stats.txt
+          $stats = sccache --show-stats
+          $stats | Tee-Object -FilePath sccache-stats.txt
+          $misses = 0
+          $m = ($stats | Select-String -Pattern '^\s*Cache misses\s+(\d+)').Matches
+          if ($m.Count -gt 0) { $misses = [int]$m[0].Groups[1].Value }
+          "has_new_objects=$((($misses -gt 0)).ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           sccache --stop-server
           if ($LASTEXITCODE -ne 0) { Write-Warning 'sccache server already stopped' }
           exit 0
 
       - name: Save compiled object cache before CTest
-        if: success() && github.ref == 'refs/heads/main' && inputs.native_vs != true && steps.cache-objects.outputs.cache-hit != 'true'
+        if: success() && github.ref == 'refs/heads/main' && inputs.native_vs != true && steps.cache-objects.outputs.cache-hit != 'true' && steps.sccache-stats.outputs.has_new_objects == 'true'
         uses: actions/cache/save@v4
         with:
           path: ${{ env.SCCACHE_DIR }}
@@ -297,7 +312,7 @@ jobs:
         shell: pwsh
         run: |
           $env:PYTHONDONTWRITEBYTECODE = "1"
-          $env:PATH = "${{ github.workspace }}/kestrel-canvas\build\bin\gclient\Release;$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin;$env:PATH"
+          $env:PATH = "${{ github.workspace }}\kestrel-canvas\build\bin\gclient\Release;$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin;$env:PATH"
           ctest --test-dir build -C Release --output-on-failure --verbose
 
       - name: Stage Clean PE32+ Release Closure, ANGLE DLLs & Compiled axslc Shaders
@@ -394,4 +409,3 @@ jobs:
             kestrel-canvas/build-timing.json
             kestrel-canvas/sccache-stats.txt
           if-no-files-found: ignore
-
