@@ -26,6 +26,44 @@ type Triplet = (u32, u32, u64);
 // `activity_eightYears.db`)
 // ============================================================================
 
+/// Authentic reward rows from `timeMachine_ad.db:timeMachine_ployGift_recharge` (`buy_type = 26`).
+fn tm_ploy_gift_rewards(id: u32) -> &'static [Triplet] {
+    match id {
+        1 => &[(4, 5_310_001, 400), (4, 5_201_020, 25), (4, 5_201_012, 10), (4, 5_201_013, 1), (4, 5_201_028, 1)],
+        2 => &[(4, 5_320_001, 400), (4, 5_201_021, 25), (4, 5_201_012, 40), (4, 5_201_013, 4), (4, 5_201_025, 2), (4, 5_201_027, 1)],
+        3 => &[(4, 5_330_001, 200), (4, 5_201_022, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
+        4 => &[(4, 5_330_002, 200), (4, 5_201_023, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
+        5 => &[(4, 5_330_003, 200), (4, 5_201_031, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
+        6 => &[(4, 22_102, 10), (4, 5_209_005, 2), (4, 5_209_001, 1)],
+        7 => &[(4, 22_102, 100), (4, 5_209_005, 10), (4, 5_201_027, 1)],
+        8 => &[(4, 19_181, 400), (4, 5_209_005, 2), (4, 5_209_001, 1)],
+        9 => &[(4, 19_181, 2_500), (4, 5_209_005, 6), (4, 5_209_003, 1)],
+        10 => &[(4, 19_181, 10_000), (4, 5_209_005, 25), (4, 5_201_026, 1)],
+        11 => &[(4, 19_180, 400), (4, 5_209_005, 2), (4, 5_209_001, 1)],
+        12 => &[(4, 19_180, 2_500), (4, 5_209_005, 6), (4, 5_209_003, 1)],
+        13 => &[(4, 19_180, 10_000), (4, 5_209_005, 25), (4, 5_201_026, 1)],
+        14 => &[(4, 19_179, 650), (4, 5_209_005, 2), (4, 5_209_001, 1)],
+        15 => &[(4, 19_179, 3_700), (4, 5_209_005, 6), (4, 5_209_003, 1)],
+        16 => &[(4, 19_179, 15_000), (4, 5_209_005, 25), (4, 5_201_026, 1)],
+        17 => &[(4, 19_178, 800), (4, 5_209_005, 2), (4, 5_209_001, 1)],
+        18 => &[(4, 19_178, 5_000), (4, 5_209_005, 6), (4, 5_209_003, 1)],
+        19 => &[(4, 19_178, 20_000), (4, 5_209_005, 25), (4, 5_201_026, 1)],
+        20 => &[(4, 29_034, 10), (4, 5_209_005, 2), (4, 5_209_001, 1)],
+        21 => &[(4, 29_034, 100), (4, 5_209_005, 10), (4, 5_201_027, 1)],
+        22 => &[(4, 20_413, 1), (4, 10_015, 2_000), (4, 5_209_005, 2), (4, 5_209_001, 1)],
+        23 => &[(4, 20_413, 10), (4, 5_209_005, 10), (4, 5_201_027, 1)],
+        24 => &[(4, 28_929, 1), (4, 28_722, 1), (4, 28_604, 1), (4, 10_015, 5_000), (4, 5_209_005, 4), (4, 5_209_002, 1)],
+        25 => &[(4, 20_137, 1), (4, 10_015, 10_000), (4, 5_209_005, 6), (4, 5_209_003, 1)],
+        26 => &[(4, 20_137, 2), (4, 28_929, 1), (4, 28_722, 1), (4, 28_604, 1), (4, 10_015, 15_000), (4, 5_209_005, 20), (4, 5_209_004, 1)],
+        27 => &[(4, 20_137, 4), (4, 28_929, 3), (4, 28_722, 2), (4, 28_604, 2), (4, 10_015, 15_000), (4, 5_209_005, 25), (4, 5_201_026, 1)],
+        28 => &[(4, 5_330_004, 200), (4, 5_201_032, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
+        29 => &[(4, 5_600_001, 250), (4, 5_201_033, 25), (4, 10_049, 700), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
+        30 => &[(4, 5_330_005, 200), (4, 5_201_034, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
+        31 => &[(4, 5_600_002, 250), (4, 5_201_035, 25), (4, 10_049, 700), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
+        _ => &[],
+    }
+}
+
 struct ActDailyRow {
     id: u32,
     goldprice: u64,
@@ -1804,17 +1842,47 @@ pub fn try_handle_event_or_pay_rpc(
             }))
         }
 
+        "ployGift.getInfo" | "tmPloyGift.getInfo" => {
+            store.set_tm_scope(true);
+            let Some(profile) = store.get_player(uid) else {
+                return Some(Err("player_missing".into()));
+            };
+            let saved = profile
+                .va_config
+                .get("tm_ploy_gift_buy_info")
+                .and_then(PlayerJson::as_object);
+            let mut buy_info = Vec::with_capacity(31);
+            for id in 1u32..=31 {
+                let k = id.to_string();
+                let cnt = saved
+                    .and_then(|m| m.get(&k))
+                    .and_then(PlayerJson::as_i64)
+                    .unwrap_or(0) as i32;
+                buy_info.push((k, Value::Int(cnt)));
+            }
+            let ret = Value::map([("buy_info", Value::map(buy_info))]);
+            Some(Ok(PlayerRpcSuccess {
+                ret,
+                caller_pushes: Vec::new(),
+                peer_pushes: Vec::new(),
+                refresh_roles_pid: None,
+            }))
+        }
+
         // ====================================================================
         // Universal 1-Click `[tm]pay.instantBuy`
         // ====================================================================
         "pay.instantBuy" => {
             let params = parse_instant_buy_params(req);
-            let gold_equiv = resolve_instant_buy_nb(&params, is_tm).max(1);
+            let effective_is_tm = is_tm || matches!(params.buy_type, 23 | 26);
+            store.set_tm_scope(effective_is_tm);
+            let gold_equiv = resolve_instant_buy_nb(&params, effective_is_tm).max(1);
             let mut delta = BagDelta::new();
             let mut summoned_hids = Vec::new();
             let mut module_pushes = Vec::new();
             let mut show_gain_popup = false;
             let mut granted_triplets: Vec<Triplet> = Vec::new();
+            let mut unlocked_tm_high_fund = false;
 
             let res = store.mutate_player(uid, now_ts, |p| {
                 record_full_recharge_with_festivals(p, gold_equiv, now_ts);
@@ -2143,18 +2211,69 @@ pub fn try_handle_event_or_pay_rpc(
                                 );
                             }
                             23 => {
-                                let rw: Vec<Triplet> = if !params.row_triplets.is_empty() {
+                                if target_id == 30 {
+                                    // `Hành Thương -> Quỹ Cao Cấp` (`timeMachine_shop_fund` high track)
+                                    unlocked_tm_high_fund = true;
+                                    p.grant_currency(CurrencyType::Gold, gold_equiv, now_ts);
+                                    granted_triplets.push((2, 0, gold_equiv));
+                                } else {
+                                    let rw: Vec<Triplet> = if !params.row_triplets.is_empty() {
+                                        params.row_triplets.clone()
+                                    } else {
+                                        vec![(2, 0, gold_equiv)]
+                                    };
+                                    let (d, hids) = grant_triplets(p, &rw, now_ts)?;
+                                    delta.merge(d);
+                                    summoned_hids.extend(hids);
+                                    granted_triplets.extend(rw);
+                                }
+                                module_pushes.push(
+                                    S2cEnvelope::push(
+                                        "timeMachine.pushNormalPay",
+                                        Value::map([
+                                            ("id", Value::Int(target_id as i32)),
+                                            ("vipExp", u64_to_amf3(gold_equiv)),
+                                            ("voucherNum", Value::Int(0)),
+                                        ]),
+                                    )
+                                    .with_time(now_i64),
+                                );
+                            }
+                            26 => {
+                                // `Quà Siêu Ưu Đãi` / `Quà Mưu Lược` (`timeMachine_ad.db:timeMachine_ployGift_recharge`)
+                                let db_rw = tm_ploy_gift_rewards(target_id);
+                                let rw: Vec<Triplet> = if !db_rw.is_empty() {
+                                    db_rw.to_vec()
+                                } else if !params.row_triplets.is_empty() {
                                     params.row_triplets.clone()
                                 } else {
-                                    vec![(2, 0, gold_equiv), (4, 16_012, 5)]
+                                    vec![(2, 0, gold_equiv)]
                                 };
                                 let (d, hids) = grant_triplets(p, &rw, now_ts)?;
                                 delta.merge(d);
                                 summoned_hids.extend(hids);
                                 granted_triplets.extend(rw);
+
+                                let mut buy_info = p
+                                    .va_config
+                                    .get("tm_ploy_gift_buy_info")
+                                    .and_then(PlayerJson::as_object)
+                                    .cloned()
+                                    .unwrap_or_default();
+                                let k = target_id.to_string();
+                                let prev = buy_info
+                                    .get(&k)
+                                    .and_then(PlayerJson::as_i64)
+                                    .unwrap_or(0);
+                                buy_info.insert(k, PlayerJson::from((prev + 1) as u64));
+                                p.va_config.insert(
+                                    "tm_ploy_gift_buy_info".into(),
+                                    PlayerJson::Object(buy_info),
+                                );
+
                                 module_pushes.push(
                                     S2cEnvelope::push(
-                                        "timeMachine.pushNormalPay",
+                                        "re.TMPloyGift.pushNormalPay",
                                         Value::map([
                                             ("id", Value::Int(target_id as i32)),
                                             ("vipExp", u64_to_amf3(gold_equiv)),
@@ -2211,18 +2330,29 @@ pub fn try_handle_event_or_pay_rpc(
                 return Some(Err(map_player_err(e)));
             }
 
+            if unlocked_tm_high_fund {
+                gameplay.trader_shop.unlock_high_fund(uid, now_ts);
+                if let Some(ts_dto) = gameplay.trader_shop.export_player_state(uid) {
+                    let ts_json = crate::bridge::dto_to_player_json(&ts_dto);
+                    let _ = store.mutate_player(uid, now_ts, |p| {
+                        p.raffle_state.insert("gp_trader_shop".into(), ts_json);
+                        Ok(())
+                    });
+                }
+            }
+
             resync_gameplay_with_store(store, gameplay, data_store, uid);
             let updated = store.get_player(uid).expect("exists");
             let pid = updated.pid.clone();
 
             let mut pushes = Vec::new();
-            if let Some(hp) = build_new_heroes_env(updated, &summoned_hids, is_tm, now_i64) {
+            if let Some(hp) = build_new_heroes_env(updated, &summoned_hids, effective_is_tm, now_i64) {
                 pushes.push(hp);
             }
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
+            if let Some(bp) = build_bag_delta_env(&delta, effective_is_tm, now_i64) {
                 pushes.push(bp);
             }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
+            pushes.push(build_user_update_env(updated, effective_is_tm, now_i64));
             pushes.extend(module_pushes);
 
             let ret = Value::map([

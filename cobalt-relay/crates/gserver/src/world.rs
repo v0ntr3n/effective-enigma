@@ -3237,6 +3237,7 @@ fn assemble_ordered_caller_envelopes(
                     | "re.crossGuildWar.buyUpdate"
                     | "re.tmCrossGuildWar.buyUpdate"
                     | "timeMachine.pushNormalPay"
+                    | "re.TMPloyGift.pushNormalPay"
             )
         ) {
             post_pushes.push(p);
@@ -3307,6 +3308,13 @@ fn gp_register_and_role(
         gameplay.copy.import_player_progress(profile.uid, &cp_dto);
     }
     import_gameplay_engines_from_profile_with_options(gameplay, profile, import_cross_guild);
+    if let Some(ref tm_prof) = profile.tm_profile {
+        if let Some(v) = tm_prof.raffle_state.get("gp_trader_shop") {
+            gameplay
+                .trader_shop
+                .import_player_state(profile.uid, &player_json_to_dto(v));
+        }
+    }
     roles_by_pid
         .entry(profile.pid.clone())
         .or_default()

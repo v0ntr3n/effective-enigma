@@ -647,7 +647,7 @@ a.initConfigData["legionCrossFreightRefreshCostType"]=1
 end
 _BT(_M,"methodName",333)
 _B(_M,"parseData",5230)
-function getConfig(a,b)return a.configData[b]end
+function getConfig(a,b)if not a.configData then return a.initConfigData and a.initConfigData[b]or nil end return a.configData[b]end
 _B(_M,"setConfig",5624)
 function _setVaConfig(a,b,c)
 a._isConfig=true

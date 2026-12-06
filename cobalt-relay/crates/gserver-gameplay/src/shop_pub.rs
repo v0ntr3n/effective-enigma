@@ -4824,6 +4824,16 @@ impl TimeMachineTraderEngine {
         ])
     }
 
+    /// Unlocks the paid High Fund track (`timeMachine_shop_fund` `reward2` chests) when the
+    /// player purchases `buy_type = 23, target_id = 30` (`Hành Thương -> Quỹ Cao Cấp`).
+    pub fn unlock_high_fund(&mut self, uid: u64, now_ts: u64) {
+        let st = self.sync_day(uid, now_ts);
+        st.fund_high = true;
+        if st.fund_exp < 100 {
+            st.fund_exp = 100;
+        }
+    }
+
     /// `timeMachineTrader.buyFreeGift` (`args = [1]`, `timeMachine_shop_charge.json` `id = 1` -> `22102 x25`).
     pub fn buy_free_gift(
         &mut self,
