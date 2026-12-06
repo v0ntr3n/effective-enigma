@@ -1921,9 +1921,10 @@ a.noticeTime=0
 if type(b)~="table"then return end
 a.teamId=b.teamId or 0
 for c,d in ipairs(type(b.selfInfo)=="table"and b.selfInfo or{})do
-d.templateId=g.databaseManager.minePageReader:getRowById(d.page).mine_ids[d.position]
-local e=g.databaseManager.minePropReader:getRowById(d.templateId)
-if e.capture_type==1 then
+local pr=g.databaseManager.mineCsPageReader:getRowById(d.page)
+d.templateId=pr and pr.mine_ids and pr.mine_ids[d.position]
+local e=d.templateId and g.databaseManager.mineCsPropReader:getRowById(d.templateId)
+if e and e.capture_type==1 then
 a._isRedPoint=false
 a.noticeTime=a:calMineFinishTime(d.begin_time,d.extend_num,e.default_time,e.final_protect_time)
 break
