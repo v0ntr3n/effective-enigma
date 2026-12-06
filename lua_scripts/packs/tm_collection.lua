@@ -37,7 +37,7 @@ g.alertSuspend:showAlert(lang("translate_4281"))
 end
 end end)
 _R("game/game_TM/modules_TM/collection/CollectionDetail2",function(...) module(...,_SU"BasePanel",_PS)
-GodAnimalArmatureView=_RT"godAnimal.component.GodAnimalArmatureView"
+GodAnimalArmatureView=_RM"godAnimal.component.GodAnimalArmatureView"
 function ctor(a,b,c)
 super.ctor(a)
 a.data=c

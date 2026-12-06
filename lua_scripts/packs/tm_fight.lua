@@ -17,5 +17,4 @@ else
 if a._proxy and a._proxy.tBattleCB then a._proxy.tBattleCB(c)end
 end
 end
-function closeHandler(a)super.closeHandler(a)g.moduleManager.backScene()end
 _BT(_M,"getName",505) end)

@@ -42,7 +42,7 @@ end
 a:setTechRed()
 end
 function setTradeRed(a)
-local b=g.mainDat_TM.legionCrossServerData:checkCanGetBuildBox()
+local b=g.mainData_TM.legionCrossServerData:checkCanGetBuildBox()
 local c=g.mainData_TM.legionCrossServerData:checkHunshiAltarRp()
 a.Image_trade_red:setVisible(b or c)
 end
