@@ -12573,3 +12573,258 @@ fn strict_rotating_events_stateful_and_restart_e2e() {
         server.shutdown();
     }
 }
+
+#[test]
+fn audit_nine_engines_cold_restart_and_currency_atomicity() {
+    let dir = TempDirGuard::new("audit_9_engines_cold");
+    let dev = "dev-audit-9-engines-001";
+
+    // Phase 1: Verify zero-balance currency atomicity + mutate all 9 newly persisted engines.
+    {
+        let mut cfg = DaemonConfig::strict_all(dir.path.clone());
+        cfg.starter.gold = 0;
+        cfg.starter.gold_bind = 0;
+        cfg.starter.copper = 0;
+        let server = RunningServer::start(cfg).expect("start strict_all server");
+        let ticket = strict_auth_guest(server.http_addr, dev);
+        let mut client = StrictWireClient::connect(server.tcp_addr);
+        assert_eq!(client.call_rpc("user.login", vec![ticket.login_map()], false).err, "ok");
+        assert_eq!(
+            client
+                .call_rpc("user.createUser", vec![Value::Int(1), Value::String("Audit9".into())], false)
+                .err,
+            "ok"
+        );
+        let uid = client
+            .call_rpc("user.getUserBeforLogin", vec![], false)
+            .ret
+            .get_field("uid")
+            .and_then(Value::as_i64)
+            .unwrap();
+        assert_eq!(client.call_rpc("user.userLogin", vec![Value::Int(uid as i32)], false).err, "ok");
+
+        // 1. Axis 4 Atomicity: with 0 Gold & 0 Copper, paid RPCs MUST reject with insufficient_currency!
+        assert!(
+            client
+                .call_rpc("exploreSoul.call", vec![Value::Int(4)], false)
+                .err
+                .contains("insufficient_currency"),
+            "exploreSoul.call must reject with insufficient_currency when Gold < 200"
+        );
+        assert!(
+            client
+                .call_rpc("starSoul.resetStarSoul", vec![], false)
+                .err
+                .contains("insufficient_currency"),
+            "starSoul.resetStarSoul must reject with insufficient_currency when Gold < 200"
+        );
+        assert!(
+            client
+                .call_rpc("dress.reinforceOneKey", vec![Value::Int(1)], false)
+                .err
+                .contains("insufficient_currency"),
+            "dress.reinforceOneKey must reject with insufficient_currency when Copper < 50000"
+        );
+
+        // Grant level + Gold + Copper via GM commands to mutate all 9 engines.
+        assert_eq!(
+            client
+                .call_rpc("chat.sendWorld", vec![Value::Int(1), Value::String("/level 80".into())], false)
+                .err,
+            "ok"
+        );
+        assert_eq!(
+            client
+                .call_rpc("chat.sendWorld", vec![Value::Int(1), Value::String("/gold 50000".into())], false)
+                .err,
+            "ok"
+        );
+        assert_eq!(
+            client
+                .call_rpc("chat.sendWorld", vec![Value::Int(1), Value::String("/silver 500000".into())], false)
+                .err,
+            "ok"
+        );
+
+        // Now paid RPCs succeed with sufficient currency:
+        assert_eq!(client.call_rpc("starSoul.resetStarSoul", vec![], false).err, "ok");
+        assert_eq!(client.call_rpc("exploreSoul.call", vec![Value::Int(4)], false).err, "ok");
+        assert_eq!(client.call_rpc("dress.reinforceOneKey", vec![Value::Int(1)], false).err, "ok");
+
+        // Engine 1: Discover (Diệt Phỉ) — attack mob in city 1 + verify progress
+        let disc_atk = client.call_rpc("discover.attack", vec![Value::Int(1)], false);
+        assert_eq!(disc_atk.err, "ok");
+        let disc_before = client.call_rpc("discover.getDiscover", vec![Value::Int(1)], false);
+        assert_eq!(disc_before.err, "ok");
+        let atk_times_before = disc_before
+            .ret
+            .get_field("attack_times")
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
+        assert!(atk_times_before >= 1, "discover attack_times must increment: {:?}", disc_before.ret);
+
+        // Engine 2: BabelTower (Tháp Ma Hồn)
+        assert_eq!(
+            client.call_rpc("babeltower.buyAtkNum", vec![Value::Int(1)], false).err,
+            "ok"
+        );
+
+        // Engine 3 & 4: DailyCopy (Base + TM)
+        assert_eq!(
+            client.call_rpc("acopy.buyAtkNum", vec![Value::Int(1), Value::Int(1)], false).err,
+            "ok"
+        );
+        assert_eq!(
+            client.call_rpc("tmAcopy.buyAtkNum", vec![Value::Int(1), Value::Int(1)], false).err,
+            "ok"
+        );
+
+        // Engine 5: AwakeCopy
+        assert_eq!(
+            client.call_rpc("awakeCopy.buyNum", vec![Value::Int(1)], false).err,
+            "ok"
+        );
+
+        // Engine 6: WorldBossAndRebel
+        assert_eq!(
+            client.call_rpc("rebel.buyRebelAtkNum", vec![Value::Int(2)], false).err,
+            "ok"
+        );
+
+        // Engine 7: DevilCopy
+        assert_eq!(
+            client.call_rpc("devilCopy.buyAttackTimes", vec![Value::Int(1)], false).err,
+            "ok"
+        );
+
+        // Engine 8: SoaringCopy
+        assert_eq!(
+            client.call_rpc("soaringCopy.buyAttackTimes", vec![Value::Int(1)], false).err,
+            "ok"
+        );
+
+        // Engine 9: SecondaryRaffleHub (godarmRaffle)
+        assert_eq!(
+            client.call_rpc("godarmRaffle.singleRaffle", vec![], false).err,
+            "ok"
+        );
+
+        drop(client);
+        server.shutdown();
+    }
+
+    // Phase 2: Cold restart from disk and verify ALL 9 engines survived!
+    {
+        let cfg = DaemonConfig::strict_all(dir.path.clone());
+        let server = RunningServer::start(cfg).expect("restart strict_all server");
+        let ticket = strict_auth_guest(server.http_addr, dev);
+        let mut client = StrictWireClient::connect(server.tcp_addr);
+        assert_eq!(client.call_rpc("user.login", vec![ticket.login_map()], false).err, "ok");
+        let uid = client
+            .call_rpc("user.getUserBeforLogin", vec![], false)
+            .ret
+            .get_field("uid")
+            .and_then(Value::as_i64)
+            .unwrap();
+        assert_eq!(client.call_rpc("user.userLogin", vec![Value::Int(uid as i32)], false).err, "ok");
+
+        // 1. Discover survived cold restart
+        let disc_after = client.call_rpc("discover.getDiscover", vec![Value::Int(1)], false);
+        assert_eq!(disc_after.err, "ok");
+        assert!(
+            disc_after.ret.get_field("attack_times").and_then(Value::as_i64).unwrap_or(0) >= 1,
+            "Discover progress must survive cold restart: {:?}",
+            disc_after.ret
+        );
+
+        // 2. BabelTower survived cold restart
+        let babel = client.call_rpc("babeltower.getBabeltowerInfo", vec![], false);
+        assert_eq!(babel.err, "ok");
+        assert_eq!(
+            babel.ret.get_field("buy_attack_num").and_then(Value::as_i64),
+            Some(1),
+            "BabelTower buy_attack_num must survive cold restart: {:?}",
+            babel.ret
+        );
+
+        // 3 & 4. DailyCopy (Base + TM) survived cold restart
+        let dc_base = client.call_rpc("acopy.getCopyList", vec![], false);
+        assert_eq!(dc_base.err, "ok");
+        assert_eq!(
+            dc_base
+                .ret
+                .get_field("copy")
+                .and_then(|c| c.get_field("1"))
+                .and_then(|v| v.get_field("buy_num"))
+                .and_then(Value::as_i64),
+            Some(1),
+            "DailyCopy buy_num must survive cold restart: {:?}",
+            dc_base.ret
+        );
+        let dc_tm = client.call_rpc("tmAcopy.getCopyList", vec![], false);
+        assert_eq!(dc_tm.err, "ok");
+        assert_eq!(
+            dc_tm
+                .ret
+                .get_field("copy")
+                .and_then(|c| c.get_field("1"))
+                .and_then(|v| v.get_field("buy_num"))
+                .and_then(Value::as_i64),
+            Some(1),
+            "TM DailyCopy buy_num must survive cold restart: {:?}",
+            dc_tm.ret
+        );
+
+        // 5. AwakeCopy survived cold restart
+        let awake = client.call_rpc("awakeCopy.getInfo", vec![], false);
+        assert_eq!(awake.err, "ok");
+        assert_eq!(
+            awake.ret.get_field("buy_num").and_then(Value::as_i64),
+            Some(1),
+            "AwakeCopy buy_num must survive cold restart: {:?}",
+            awake.ret
+        );
+
+        // 6. WorldBossAndRebel survived cold restart
+        let rebel = client.call_rpc("rebel.getRebelInfo", vec![], false);
+        assert_eq!(rebel.err, "ok");
+        assert!(
+            rebel.ret.get_field("atk_count").and_then(Value::as_i64).unwrap_or(0) >= 12,
+            "Rebel atk_count must survive cold restart: {:?}",
+            rebel.ret
+        );
+
+        // 7. DevilCopy survived cold restart
+        let devil = client.call_rpc("devilCopy.getInfo", vec![], false);
+        assert_eq!(devil.err, "ok");
+        assert_eq!(
+            devil.ret.get_field("buy_num").and_then(Value::as_i64),
+            Some(1),
+            "DevilCopy buy_num must survive cold restart: {:?}",
+            devil.ret
+        );
+
+        // 8. SoaringCopy survived cold restart
+        let soaring = client.call_rpc("soaringCopy.getInfo", vec![], false);
+        assert_eq!(soaring.err, "ok");
+        assert_eq!(
+            soaring.ret.get_field("buy_num").and_then(Value::as_i64),
+            Some(1),
+            "SoaringCopy buy_num must survive cold restart: {:?}",
+            soaring.ret
+        );
+
+        // 9. SecondaryRaffleHub survived cold restart
+        let godarm = client.call_rpc("godarmRaffle.getInfo", vec![], false);
+        assert_eq!(godarm.err, "ok");
+        assert_eq!(
+            godarm.ret.get_field("godarm_raffle_num").and_then(Value::as_i64),
+            Some(1),
+            "SecondaryRaffleHub godarm_raffle_num must survive cold restart: {:?}",
+            godarm.ret
+        );
+
+        drop(client);
+        server.shutdown();
+    }
+}

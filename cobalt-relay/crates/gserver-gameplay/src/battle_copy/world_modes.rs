@@ -466,6 +466,98 @@ impl WorldBossAndRebelEngine {
             ),
         ])
     }
+
+    pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
+        let dmg = self.boss_damage.get(&uid).copied();
+        let atk_num = self.boss_attack_num.get(&uid).copied();
+        let last_atk = self.boss_last_attack_time.get(&uid).copied();
+        let rebel = self.rebel_players.get(&uid);
+        if dmg.is_none() && atk_num.is_none() && last_atk.is_none() && rebel.is_none() {
+            return None;
+        }
+        let mut root = BTreeMap::new();
+        root.insert("boss_damage".into(), DtoValue::from(dmg.unwrap_or(0)));
+        root.insert("boss_attack_num".into(), DtoValue::from(atk_num.unwrap_or(0)));
+        root.insert(
+            "boss_last_attack_time".into(),
+            DtoValue::from(last_atk.unwrap_or(0)),
+        );
+        if let Some(r) = rebel {
+            let claimed: Vec<DtoValue> = r
+                .damage_reward_claimed
+                .iter()
+                .copied()
+                .map(DtoValue::from)
+                .collect();
+            root.insert(
+                "rebel".into(),
+                DtoValue::map([
+                    ("atk_count", DtoValue::from(r.atk_count)),
+                    ("use_count", DtoValue::from(r.use_count)),
+                    ("damage", DtoValue::from(r.damage)),
+                    ("max_damage", DtoValue::from(r.max_damage)),
+                    ("share_count", DtoValue::from(r.share_count)),
+                    ("attack_share_count", DtoValue::from(r.attack_share_count)),
+                    ("last_recovery_time", DtoValue::from(r.last_recovery_time)),
+                    ("damage_reward_claimed", DtoValue::Array(claimed)),
+                ]),
+            );
+        }
+        Some(DtoValue::Map(root))
+    }
+
+    pub fn import_player_state(&mut self, uid: u64, val: &DtoValue) {
+        let Some(m) = val.as_map() else {
+            return;
+        };
+        if let Some(v) = m.get("boss_damage").and_then(DtoValue::as_u64) {
+            if v > 0 {
+                self.boss_damage.insert(uid, v);
+            }
+        }
+        if let Some(v) = m.get("boss_attack_num").and_then(DtoValue::as_u32) {
+            if v > 0 {
+                self.boss_attack_num.insert(uid, v);
+            }
+        }
+        if let Some(v) = m.get("boss_last_attack_time").and_then(DtoValue::as_u64) {
+            if v > 0 {
+                self.boss_last_attack_time.insert(uid, v);
+            }
+        }
+        if let Some(rm) = m.get("rebel").and_then(DtoValue::as_map) {
+            let mut st = RebelPlayerState::default();
+            if let Some(v) = rm.get("atk_count").and_then(DtoValue::as_u32) {
+                st.atk_count = v;
+            }
+            if let Some(v) = rm.get("use_count").and_then(DtoValue::as_u32) {
+                st.use_count = v;
+            }
+            if let Some(v) = rm.get("damage").and_then(DtoValue::as_u64) {
+                st.damage = v;
+            }
+            if let Some(v) = rm.get("max_damage").and_then(DtoValue::as_u64) {
+                st.max_damage = v;
+            }
+            if let Some(v) = rm.get("share_count").and_then(DtoValue::as_u32) {
+                st.share_count = v;
+            }
+            if let Some(v) = rm.get("attack_share_count").and_then(DtoValue::as_u32) {
+                st.attack_share_count = v;
+            }
+            if let Some(v) = rm.get("last_recovery_time").and_then(DtoValue::as_u64) {
+                st.last_recovery_time = v;
+            }
+            if let Some(arr) = rm.get("damage_reward_claimed").and_then(DtoValue::as_array) {
+                for item in arr {
+                    if let Some(id) = item.as_u32() {
+                        st.damage_reward_claimed.insert(id);
+                    }
+                }
+            }
+            self.rebel_players.insert(uid, st);
+        }
+    }
 }
 
 /// Per-city suppression progress tracked per `(uid, city_id)` in `DiscoverEngine`.
@@ -971,6 +1063,136 @@ impl DiscoverEngine {
             pushes,
         ))
     }
+
+    pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
+        let passed: Vec<DtoValue> = self
+            .passed_cities
+            .get(&uid)
+            .map(|s| s.iter().copied().map(DtoValue::from).collect())
+            .unwrap_or_default();
+        let claimed: Vec<DtoValue> = self
+            .claimed_first_rewards
+            .get(&uid)
+            .map(|s| s.iter().copied().map(DtoValue::from).collect())
+            .unwrap_or_default();
+        let mut cities = BTreeMap::new();
+        for (&(u, cid), st) in &self.city_states {
+            if u == uid {
+                cities.insert(
+                    cid.to_string(),
+                    DtoValue::map([
+                        ("monster_id", DtoValue::from(st.monster_id)),
+                        ("cur_hp", DtoValue::from(st.cur_hp)),
+                        ("max_hp", DtoValue::from(st.max_hp)),
+                        ("attack_times", DtoValue::from(st.attack_times)),
+                        ("kill_num", DtoValue::from(st.kill_num)),
+                    ]),
+                );
+            }
+        }
+        let mut patrols = BTreeMap::new();
+        for (&(u, cid), &ts) in &self.patrolling_cities {
+            if u == uid {
+                patrols.insert(cid.to_string(), DtoValue::from(ts));
+            }
+        }
+        let elite_max = self.elite_max_layer.get(&uid).copied().unwrap_or(0);
+        let elite_atk = self.elite_attack_num.get(&uid).copied().unwrap_or(0);
+        let elite_buy = self.elite_buy_num.get(&uid).copied().unwrap_or(0);
+        if passed.is_empty()
+            && claimed.is_empty()
+            && cities.is_empty()
+            && patrols.is_empty()
+            && elite_max == 0
+            && elite_atk == 0
+            && elite_buy == 0
+        {
+            return None;
+        }
+        Some(DtoValue::map([
+            ("passed_cities", DtoValue::Array(passed)),
+            ("claimed_first_rewards", DtoValue::Array(claimed)),
+            ("city_states", DtoValue::Map(cities)),
+            ("patrolling_cities", DtoValue::Map(patrols)),
+            ("elite_max_layer", DtoValue::from(elite_max)),
+            ("elite_attack_num", DtoValue::from(elite_atk)),
+            ("elite_buy_num", DtoValue::from(elite_buy)),
+        ]))
+    }
+
+    pub fn import_player_state(&mut self, uid: u64, val: &DtoValue) {
+        let Some(m) = val.as_map() else {
+            return;
+        };
+        if let Some(arr) = m.get("passed_cities").and_then(DtoValue::as_array) {
+            let entry = self.passed_cities.entry(uid).or_default();
+            for v in arr {
+                if let Some(cid) = v.as_u32() {
+                    entry.insert(cid);
+                }
+            }
+        }
+        if let Some(arr) = m.get("claimed_first_rewards").and_then(DtoValue::as_array) {
+            let entry = self.claimed_first_rewards.entry(uid).or_default();
+            for v in arr {
+                if let Some(cid) = v.as_u32() {
+                    entry.insert(cid);
+                }
+            }
+        }
+        if let Some(cm) = m.get("city_states").and_then(DtoValue::as_map) {
+            for (k, v) in cm {
+                if let (Ok(cid), Some(sm)) = (k.parse::<u32>(), v.as_map()) {
+                    let def = Self::default_city_state(cid);
+                    let st = DiscoverCityState {
+                        monster_id: sm
+                            .get("monster_id")
+                            .and_then(DtoValue::as_u32)
+                            .unwrap_or(def.monster_id),
+                        cur_hp: sm
+                            .get("cur_hp")
+                            .and_then(DtoValue::as_i64)
+                            .unwrap_or(def.cur_hp),
+                        max_hp: sm
+                            .get("max_hp")
+                            .and_then(DtoValue::as_i64)
+                            .unwrap_or(def.max_hp),
+                        attack_times: sm
+                            .get("attack_times")
+                            .and_then(DtoValue::as_u32)
+                            .unwrap_or(0),
+                        kill_num: sm
+                            .get("kill_num")
+                            .and_then(DtoValue::as_u32)
+                            .unwrap_or(0),
+                    };
+                    self.city_states.insert((uid, cid), st);
+                }
+            }
+        }
+        if let Some(pm) = m.get("patrolling_cities").and_then(DtoValue::as_map) {
+            for (k, v) in pm {
+                if let (Ok(cid), Some(ts)) = (k.parse::<u32>(), v.as_u64()) {
+                    self.patrolling_cities.insert((uid, cid), ts);
+                }
+            }
+        }
+        if let Some(v) = m.get("elite_max_layer").and_then(DtoValue::as_u32) {
+            if v > 0 {
+                self.elite_max_layer.insert(uid, v);
+            }
+        }
+        if let Some(v) = m.get("elite_attack_num").and_then(DtoValue::as_u32) {
+            if v > 0 {
+                self.elite_attack_num.insert(uid, v);
+            }
+        }
+        if let Some(v) = m.get("elite_buy_num").and_then(DtoValue::as_u32) {
+            if v > 0 {
+                self.elite_buy_num.insert(uid, v);
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -1196,6 +1418,37 @@ impl DevilCopyEngine {
         )];
         Ok((DtoValue::from("ok"), pushes))
     }
+
+    pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
+        let st = self.states.get(&uid)?;
+        let cleared: Vec<DtoValue> = st.cleared_ids.iter().copied().map(DtoValue::from).collect();
+        Some(DtoValue::map([
+            ("win_chapter", DtoValue::from(st.win_chapter)),
+            ("defeat_num", DtoValue::from(st.defeat_num)),
+            ("buy_num", DtoValue::from(st.buy_num)),
+            ("cleared_ids", DtoValue::Array(cleared)),
+        ]))
+    }
+
+    pub fn import_player_state(&mut self, uid: u64, val: &DtoValue) {
+        let Some(m) = val.as_map() else {
+            return;
+        };
+        let mut st = BossRushState {
+            win_chapter: m.get("win_chapter").and_then(DtoValue::as_u32).unwrap_or(0),
+            defeat_num: m.get("defeat_num").and_then(DtoValue::as_u32).unwrap_or(0),
+            buy_num: m.get("buy_num").and_then(DtoValue::as_u32).unwrap_or(0),
+            cleared_ids: BTreeSet::new(),
+        };
+        if let Some(arr) = m.get("cleared_ids").and_then(DtoValue::as_array) {
+            for v in arr {
+                if let Some(id) = v.as_u32() {
+                    st.cleared_ids.insert(id);
+                }
+            }
+        }
+        self.states.insert(uid, st);
+    }
 }
 
 /// Soaring Copy Engine (`SoaringCopyData.lua`, `SoaringCopyProxy.lua`, `soaring/soaring_copy.json` IDs `1..=10`).
@@ -1381,6 +1634,37 @@ impl SoaringCopyEngine {
             now_ts,
         )];
         Ok((DtoValue::from("ok"), pushes))
+    }
+
+    pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
+        let st = self.states.get(&uid)?;
+        let cleared: Vec<DtoValue> = st.cleared_ids.iter().copied().map(DtoValue::from).collect();
+        Some(DtoValue::map([
+            ("win_chapter", DtoValue::from(st.win_chapter)),
+            ("defeat_num", DtoValue::from(st.defeat_num)),
+            ("buy_num", DtoValue::from(st.buy_num)),
+            ("cleared_ids", DtoValue::Array(cleared)),
+        ]))
+    }
+
+    pub fn import_player_state(&mut self, uid: u64, val: &DtoValue) {
+        let Some(m) = val.as_map() else {
+            return;
+        };
+        let mut st = BossRushState {
+            win_chapter: m.get("win_chapter").and_then(DtoValue::as_u32).unwrap_or(0),
+            defeat_num: m.get("defeat_num").and_then(DtoValue::as_u32).unwrap_or(0),
+            buy_num: m.get("buy_num").and_then(DtoValue::as_u32).unwrap_or(0),
+            cleared_ids: BTreeSet::new(),
+        };
+        if let Some(arr) = m.get("cleared_ids").and_then(DtoValue::as_array) {
+            for v in arr {
+                if let Some(id) = v.as_u32() {
+                    st.cleared_ids.insert(id);
+                }
+            }
+        }
+        self.states.insert(uid, st);
     }
 }
 

@@ -1824,5 +1824,56 @@ impl DailyCopyEngine {
             pushes,
         ))
     }
+
+    pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
+        let mut slots_map = BTreeMap::new();
+        for (&(u, ctype), slot) in &self.slots {
+            if u == uid {
+                let passed: Vec<DtoValue> = slot
+                    .passed_points
+                    .iter()
+                    .copied()
+                    .map(DtoValue::from)
+                    .collect();
+                slots_map.insert(
+                    ctype.to_string(),
+                    DtoValue::map([
+                        ("last_num", DtoValue::from(slot.last_num)),
+                        ("buy_num", DtoValue::from(slot.buy_num)),
+                        ("passed_points", DtoValue::Array(passed)),
+                    ]),
+                );
+            }
+        }
+        if slots_map.is_empty() {
+            return None;
+        }
+        Some(DtoValue::Map(slots_map))
+    }
+
+    pub fn import_player_state(&mut self, uid: u64, val: &DtoValue) {
+        let Some(m) = val.as_map() else {
+            return;
+        };
+        for (k, v) in m {
+            if let (Ok(ctype), Some(sm)) = (k.parse::<u32>(), v.as_map()) {
+                let mut slot = DailyCopySlot::default();
+                if let Some(n) = sm.get("last_num").and_then(DtoValue::as_u32) {
+                    slot.last_num = n;
+                }
+                if let Some(n) = sm.get("buy_num").and_then(DtoValue::as_u32) {
+                    slot.buy_num = n;
+                }
+                if let Some(arr) = sm.get("passed_points").and_then(DtoValue::as_array) {
+                    for p in arr {
+                        if let Some(pid) = p.as_u32() {
+                            slot.passed_points.insert(pid);
+                        }
+                    }
+                }
+                self.slots.insert((uid, ctype), slot);
+            }
+        }
+    }
 }
 

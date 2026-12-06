@@ -2645,7 +2645,10 @@ impl GameplayEngine {
                     let htid =
                         parse_optional_positive_dto_u32(req.args.first(), "invalid_hero_id")?
                             .unwrap_or(0);
-                    self.hero_book.activate(uid, htid)
+                    let player = self.players.get_mut(&uid).ok_or("user_not_found")?;
+                    let (ret, pushes) = self.hero_book.activate(player, htid, now_ts)?;
+                    client_pushes.extend(pushes);
+                    Ok(ret)
                 }
                 "crossGuildWar.getTaskInfo" => Ok(self.super_map_tasks.get_task_info(uid)),
                 "crossGuildWar.getHostInfo" => Ok(TownRoomManager::imperial_city_host_dto(
@@ -3330,6 +3333,18 @@ impl GameplayEngine {
         };
 
         if is_tm {
+            if res.is_ok()
+                && req.method != "tmHeroBook.getInfo"
+                && req.method != "heroBook.getInfo"
+            {
+                if let Some(p) = self.players.get(&uid) {
+                    if let Some(notify_pkt) =
+                        self.hero_book.collect_newly_unlockable_push(p, now_ts)
+                    {
+                        client_pushes.push(notify_pkt);
+                    }
+                }
+            }
             for pkt in &mut client_pushes {
                 rewrite_push_for_tm(pkt);
             }

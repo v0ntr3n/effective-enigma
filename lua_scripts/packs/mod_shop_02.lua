@@ -28,7 +28,14 @@ _B(_M,"ins",951)
 function ctor(a)
 super.ctor(a)
 a.shopType=g.shopConst.SHOP_TYPE_GOLD
-a.bindableData=g.mainData.shopGoldData
+a.bindableData=g.mainData and g.mainData.shopGoldData or nil
+if not a.bindableData then
+local ok,tmCtx=pcall(require,"core.TMContext")
+if ok and type(tmCtx)=="table"and type(tmCtx.getMain)=="function"then
+local md=tmCtx.getMain("mainData")
+if md and md.shopGoldData then a.bindableData=md.shopGoldData end
+end
+end
 a:readCommonQuickBuyData()
 end
 function getShopItemsByType(a,b)

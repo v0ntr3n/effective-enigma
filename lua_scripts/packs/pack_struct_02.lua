@@ -9552,6 +9552,20 @@ if not b then return nil end
 local c=a:getItemTypeByTid(b)
 if not c then return nil end
 local d=a:getReadMap()[c]
+if d and a:hasTemplateId(d,b)then
+return d:getRowById(b)
+end
+local ok,tmCtx=pcall(require,"core.TMContext")
+if ok and type(tmCtx)=="table"and type(tmCtx.getMain)=="function"then
+local mf=tmCtx.getMain("itemFactory")
+if mf and mf~=a then
+local mc=mf:getItemTypeByTid(b)
+local md=mc and mf:getReadMap()[mc]or nil
+if md and mf:hasTemplateId(md,b)then
+return md:getRowById(b)
+end
+end
+end
 if not d then return nil end
 return d:getRowById(b)
 end
@@ -9814,7 +9828,14 @@ end
 a.typeMap[b]=c
 return c
 end
-function _getDatabaseManager(a)return g.databaseManager end
+function _getDatabaseManager(a)
+local ok,tmCtx=pcall(require,"core.TMContext")
+if ok and type(tmCtx)=="table"and type(tmCtx.getMain)=="function"then
+local m=tmCtx.getMain("databaseManager")
+if m~=nil then return m end
+end
+return g.databaseManager
+end
 _B(_M,"_applyModeReaderMapOverrides",103,"_applyModeClassMapOverrides",36)
 function _getModeItemTypeByTid(a,b)return nil end
 _B(_M,"_supportsTopAnimalTid",8) end)

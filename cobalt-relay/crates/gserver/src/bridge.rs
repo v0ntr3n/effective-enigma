@@ -464,6 +464,7 @@ pub fn sync_gameplay_back_to_profile(
     }
     profile.vip = gp.vip;
     profile.vip_exp = gp.vip_exp;
+    profile.online_accum_time = profile.online_accum_time.max(gp.online_accum_secs);
 
     // Sync coupled Prestige <-> ArenaCoin without `.max()` resurrecting spent ArenaCoin!
     let prev_arena = profile.currency(CurrencyType::ArenaCoin);
@@ -987,20 +988,29 @@ pub fn export_gameplay_engines_to_profile(
     uid: u64,
     profile: &mut PlayerProfile,
 ) {
-    let entries: [(&str, Option<DtoValue>); 19] = [
+    let entries: [(&str, Option<DtoValue>); 28] = [
         ("gp_arena", gameplay.arena.export_player_state(uid)),
         ("gp_mail", gameplay.mail_center.export_player_state(uid)),
         ("gp_shop", gameplay.shop.export_player_state(uid)),
         ("gp_trader_shop", gameplay.trader_shop.export_player_state(uid)),
         ("gp_babel_shop", gameplay.babel_shop.export_player_state(uid)),
         ("gp_activity_shop", gameplay.activity_shop.export_player_state(uid)),
+        ("gp_secondary_raffle", gameplay.secondary_raffle.export_player_state(uid)),
         ("gp_sign_online", gameplay.sign_online.export_player_state(uid)),
         ("gp_daily_task", gameplay.daily_task.export_player_state(uid)),
         ("gp_achievements", gameplay.achievements.export_player_state(uid)),
         ("gp_eat_chicken", gameplay.eat_chicken.export_player_state(uid)),
         ("gp_find_back", gameplay.find_back.export_player_state(uid)),
+        ("gp_daily_copy", gameplay.daily_copy.export_player_state(uid)),
+        ("gp_tm_daily_copy", gameplay.tm_daily_copy.export_player_state(uid)),
+        ("gp_babel_tower", gameplay.babel_tower.export_player_state(uid)),
         ("gp_dota", gameplay.dota_tower.export_player_state(uid)),
         ("gp_tm_dota", gameplay.tm_dota_tower.export_player_state(uid)),
+        ("gp_awake_copy", gameplay.awake_copy.export_player_state(uid)),
+        ("gp_world_boss_rebel", gameplay.world_boss_rebel.export_player_state(uid)),
+        ("gp_discover", gameplay.discover.export_player_state(uid)),
+        ("gp_devil_copy", gameplay.devil_copy.export_player_state(uid)),
+        ("gp_soaring_copy", gameplay.soaring_copy.export_player_state(uid)),
         ("gp_tm_progress", gameplay.tm_progress.export_player_state(uid)),
         (
             "gp_tm_treasure_box",
@@ -1083,6 +1093,11 @@ pub fn import_gameplay_engines_from_profile_with_options(
             .activity_shop
             .import_player_state(uid, &player_json_to_dto(v));
     }
+    if let Some(v) = profile.raffle_state.get("gp_secondary_raffle") {
+        gameplay
+            .secondary_raffle
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
     if let Some(v) = profile.raffle_state.get("gp_sign_online") {
         gameplay
             .sign_online
@@ -1108,6 +1123,21 @@ pub fn import_gameplay_engines_from_profile_with_options(
             .find_back
             .import_player_state(uid, &player_json_to_dto(v));
     }
+    if let Some(v) = profile.raffle_state.get("gp_daily_copy") {
+        gameplay
+            .daily_copy
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_tm_daily_copy") {
+        gameplay
+            .tm_daily_copy
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_babel_tower") {
+        gameplay
+            .babel_tower
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
     if let Some(v) = profile.raffle_state.get("gp_dota") {
         gameplay
             .dota_tower
@@ -1116,6 +1146,31 @@ pub fn import_gameplay_engines_from_profile_with_options(
     if let Some(v) = profile.raffle_state.get("gp_tm_dota") {
         gameplay
             .tm_dota_tower
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_awake_copy") {
+        gameplay
+            .awake_copy
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_world_boss_rebel") {
+        gameplay
+            .world_boss_rebel
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_discover") {
+        gameplay
+            .discover
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_devil_copy") {
+        gameplay
+            .devil_copy
+            .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if let Some(v) = profile.raffle_state.get("gp_soaring_copy") {
+        gameplay
+            .soaring_copy
             .import_player_state(uid, &player_json_to_dto(v));
     }
     if let Some(v) = profile.raffle_state.get("gp_tm_progress") {

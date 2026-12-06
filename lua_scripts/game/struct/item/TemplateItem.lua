@@ -31,7 +31,5 @@ end
 end
 function getDBTable(a)
 a.tempItemType=g.itemFactory:getItemTypeByTid(a.templateId)
-local b=g.itemFactory:getReadMap()[a.tempItemType]
-local c=b:getRowById(a.templateId)
-return c
+return g.itemFactory:getRecord(a.templateId)
 end

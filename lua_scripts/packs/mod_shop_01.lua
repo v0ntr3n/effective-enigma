@@ -21,11 +21,11 @@ function ctor(self)super.ctor(self)self.isShowTip=false self.isShowRewardTip=fal
 self.select=false self.selectedHerosMap={}self.selectedItemsMap={}self.selectedCommonItemsMap={}self.sort_id=0
 regNotification(g.noteConst.NOYR_CLEAR_CHECK_DATA,self.resetCommonQuickBuyData,self)end
 function resetCommonQuickBuyData(self)self.selectedCommonItemsMap={}self:readCommonQuickBuyData()end
-function readCommonQuickBuyData(self)local buy_items=self.bindableData.normal_auto_buy or{}for index,info in ipairs(buy_items)do
+function readCommonQuickBuyData(self)if not self.bindableData then return end local buy_items=self.bindableData.normal_auto_buy or{}for index,info in ipairs(buy_items)do
 local gid,dbShopItemId,selecte_num=info[1],info[2],info[3]local quick_item=self.ShopCommonQuickItem:new()
-self.sort_id=index local item_info=self.bindableData.shopItemsMap[dbShopItemId]if(item_info)then
+self.sort_id=index local item_info=self.bindableData.shopItemsMap and self.bindableData.shopItemsMap[dbShopItemId]or nil if(item_info)then
 quick_item:setData(dbShopItemId,selecte_num,self.sort_id,item_info)self.selectedCommonItemsMap[item_info["gid"]]=quick_item
-end end end function getNormalAutoBuyGoldLimit(self)local gold_limit=tonumber(self.bindableData.normal_auto_buy_gold_limit)or 0
+end end end function getNormalAutoBuyGoldLimit(self)local gold_limit=self.bindableData and tonumber(self.bindableData.normal_auto_buy_gold_limit)or 0
 if gold_limit>0 then return gold_limit else return 100 end end
 function setNormalAutoBuyGoldLimit(self,value)self.bindableData.normal_auto_buy_gold_limit=value end
 function pushCommonItemInMap(self,info)self.sort_id=self.sort_id+1 info.sort_id=self.sort_id self.selectedCommonItemsMap[info.gid]=info

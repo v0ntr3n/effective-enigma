@@ -706,20 +706,48 @@ use super::*;
         p.roster.recruit_hero(1101, 10, TS); // evolved variant not in 32-htid book
 
         let mut hb = HeroBookEngine::new();
-        assert_eq!(hb.activate(p.uid, 1), Err("invalid_htid"));
-        assert_eq!(hb.activate(p.uid, 2), Err("invalid_htid"));
-        assert_eq!(hb.activate(p.uid, 1101), Err("invalid_htid"));
+        assert_eq!(hb.activate(&mut p, 1, TS), Err("invalid_htid"));
+        assert_eq!(hb.activate(&mut p, 2, TS), Err("invalid_htid"));
+        assert_eq!(hb.activate(&mut p, 1101, TS), Err("invalid_htid"));
+        // Lv1 player cannot activate Lv10 Tả Từ (402) yet.
+        assert_eq!(hb.activate(&mut p, 402, TS), Err("unlock_condition_not_met"));
 
         let info0 = hb.get_info(&p);
         let map0 = info0.as_map().expect("heroBook map");
         assert!(map0.get("1").is_none(), "protagonist 1 must be excluded");
         assert!(map0.get("1101").is_none(), "non-book htid must be excluded");
+        assert_eq!(map0.len(), 32, "all 32 unlockable TM heroes must be listed");
         assert_eq!(map0.get("101").and_then(DtoValue::as_u32), Some(1));
+        assert_eq!(map0.get("402").and_then(DtoValue::as_u32), Some(0));
 
-        assert_eq!(hb.activate(p.uid, 101), Ok(DtoValue::from("ok")));
-        let info1 = hb.get_info(&p);
+        // Activating already-owned 101 marks it activated without duplicating the hero.
+        let hero_count_before = p.roster.heroes.len();
+        let (ret_101, pushes_101) = hb.activate(&mut p, 101, TS).expect("activate 101");
+        assert_eq!(ret_101, DtoValue::from("ok"));
+        assert!(pushes_101.is_empty());
+        assert_eq!(p.roster.heroes.len(), hero_count_before);
+
+        // Reaching Lv10 unlocks Tả Từ (402) to status 1; activating grants the hero + push.
+        p.level = 10;
         assert_eq!(
-            info1.as_map().and_then(|m| m.get("101")).and_then(DtoValue::as_u32),
+            hb.get_info(&p).as_map().and_then(|m| m.get("402")).and_then(DtoValue::as_u32),
+            Some(1)
+        );
+        let notify = hb
+            .collect_newly_unlockable_push(&p, TS)
+            .expect("should emit re.tmHeroBook.notify");
+        assert_eq!(notify.callback_name, "re.tmHeroBook.notify");
+        assert_eq!(
+            notify.ret.as_map().and_then(|m| m.get("402")).and_then(DtoValue::as_u32),
+            Some(1)
+        );
+        let (ret_402, pushes_402) = hb.activate(&mut p, 402, TS).expect("activate 402");
+        assert_eq!(ret_402, DtoValue::from("ok"));
+        assert_eq!(pushes_402.len(), 1);
+        assert_eq!(pushes_402[0].callback_name, "re.hero.new");
+        assert!(p.roster.heroes.values().any(|h| h.htid == 402));
+        assert_eq!(
+            hb.get_info(&p).as_map().and_then(|m| m.get("402")).and_then(DtoValue::as_u32),
             Some(2)
         );
 
@@ -728,6 +756,10 @@ use super::*;
         hb2.import_player_state(p.uid, &snap);
         assert_eq!(
             hb2.get_info(&p).as_map().and_then(|m| m.get("101")).and_then(DtoValue::as_u32),
+            Some(2)
+        );
+        assert_eq!(
+            hb2.get_info(&p).as_map().and_then(|m| m.get("402")).and_then(DtoValue::as_u32),
             Some(2)
         );
     }

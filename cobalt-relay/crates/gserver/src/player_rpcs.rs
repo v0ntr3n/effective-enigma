@@ -2767,10 +2767,8 @@ pub fn try_handle_player_rpc(
                     "dress.reinforce" | "dress.reinforceOneKey" => {
                         let step = if m == "dress.reinforceOneKey" { 5 } else { 1 };
                         let cost = u64::from(step) * 10_000;
-                        if p.currency(CurrencyType::Copper) >= cost {
-                            let _ = p.consume_currency(CurrencyType::Copper, cost, now_ts);
-                            spent_copper = cost;
-                        }
+                        p.consume_currency(CurrencyType::Copper, cost, now_ts)?;
+                        spent_copper = cost;
                         let lv = p.dress_info.entry(dress_id).or_insert(0);
                         *lv = (*lv).saturating_add(step);
                         new_dress_lv = *lv;
@@ -2950,7 +2948,7 @@ pub fn try_handle_player_rpc(
                     .and_then(PlayerJson::as_u64)
                     .unwrap_or(0)
                     .saturating_add(1);
-                let _ = p.consume_currency(CurrencyType::Gold, 200, now_ts);
+                p.consume_currency(CurrencyType::Gold, 200, now_ts)?;
                 st.insert("pages".into(), PlayerJson::Object(Default::default()));
                 st.insert("angry_skill".into(), PlayerJson::from(0));
                 st.insert("gift_skill".into(), PlayerJson::from(0));
@@ -5654,7 +5652,7 @@ pub fn try_handle_player_rpc(
                 .unwrap_or(4)
                 .clamp(1, 5) as u32;
             let res = store.mutate_player(uid, now_ts, |p| {
-                let _ = p.consume_currency(CurrencyType::Gold, 200, now_ts);
+                p.consume_currency(CurrencyType::Gold, 200, now_ts)?;
                 p.raffle_state
                     .insert("spirit_npc".into(), PlayerJson::from(call_id));
                 let cc = p

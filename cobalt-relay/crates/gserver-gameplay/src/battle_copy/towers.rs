@@ -566,6 +566,123 @@ impl BabelTowerEngine {
         let receive_arr = DtoValue::Array(claimed_now.into_iter().map(DtoValue::from).collect());
         Ok((DtoValue::map([("receive", receive_arr)]), pushes))
     }
+
+    pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
+        let st = self.players.get(&uid)?;
+        let passed_idx: Vec<DtoValue> = st.passed_idx.iter().copied().map(DtoValue::from).collect();
+        let claimed_floor: Vec<DtoValue> = st
+            .claimed_floor_rewards
+            .iter()
+            .copied()
+            .map(DtoValue::from)
+            .collect();
+        let claimed_score: Vec<DtoValue> = st
+            .claimed_score_rewards
+            .iter()
+            .copied()
+            .map(DtoValue::from)
+            .collect();
+        let attr_buffs: BTreeMap<String, DtoValue> = st
+            .attr_buffs
+            .iter()
+            .map(|(k, v)| (k.to_string(), DtoValue::from(*v)))
+            .collect();
+        let bag_items: BTreeMap<String, DtoValue> = st
+            .bag_items
+            .iter()
+            .map(|(k, v)| (k.to_string(), DtoValue::from(*v)))
+            .collect();
+        Some(DtoValue::map([
+            ("floor", DtoValue::from(st.floor)),
+            ("last_max_floor", DtoValue::from(st.last_max_floor)),
+            ("attack_num", DtoValue::from(st.attack_num)),
+            ("buy_attack_num", DtoValue::from(st.buy_attack_num)),
+            ("unused_buy_num", DtoValue::from(st.unused_buy_num)),
+            ("score", DtoValue::from(st.score)),
+            ("pass_tag", DtoValue::from(st.pass_tag)),
+            ("idx", DtoValue::from(st.idx)),
+            ("is_sweep", DtoValue::from(st.is_sweep)),
+            ("is_over", DtoValue::from(st.is_over)),
+            ("passed_idx", DtoValue::Array(passed_idx)),
+            ("attr_buffs", DtoValue::Map(attr_buffs)),
+            ("claimed_floor_rewards", DtoValue::Array(claimed_floor)),
+            ("claimed_score_rewards", DtoValue::Array(claimed_score)),
+            ("bag_items", DtoValue::Map(bag_items)),
+        ]))
+    }
+
+    pub fn import_player_state(&mut self, uid: u64, val: &DtoValue) {
+        let Some(m) = val.as_map() else {
+            return;
+        };
+        let mut st = BabelPlayerState::default();
+        if let Some(v) = m.get("floor").and_then(DtoValue::as_u32) {
+            st.floor = v;
+        }
+        if let Some(v) = m.get("last_max_floor").and_then(DtoValue::as_u32) {
+            st.last_max_floor = v;
+        }
+        if let Some(v) = m.get("attack_num").and_then(DtoValue::as_u32) {
+            st.attack_num = v;
+        }
+        if let Some(v) = m.get("buy_attack_num").and_then(DtoValue::as_u32) {
+            st.buy_attack_num = v;
+        }
+        if let Some(v) = m.get("unused_buy_num").and_then(DtoValue::as_u32) {
+            st.unused_buy_num = v;
+        }
+        if let Some(v) = m.get("score").and_then(DtoValue::as_u32) {
+            st.score = v;
+        }
+        if let Some(v) = m.get("pass_tag").and_then(DtoValue::as_u32) {
+            st.pass_tag = v;
+        }
+        if let Some(v) = m.get("idx").and_then(DtoValue::as_u32) {
+            st.idx = v;
+        }
+        if let Some(v) = m.get("is_sweep").and_then(DtoValue::as_u32) {
+            st.is_sweep = v;
+        }
+        if let Some(v) = m.get("is_over").and_then(DtoValue::as_u32) {
+            st.is_over = v;
+        }
+        if let Some(arr) = m.get("passed_idx").and_then(DtoValue::as_array) {
+            for v in arr {
+                if let Some(id) = v.as_u32() {
+                    st.passed_idx.insert(id);
+                }
+            }
+        }
+        if let Some(bm) = m.get("attr_buffs").and_then(DtoValue::as_map) {
+            for (k, v) in bm {
+                if let (Ok(id), Some(n)) = (k.parse::<u32>(), v.as_u32()) {
+                    st.attr_buffs.insert(id, n);
+                }
+            }
+        }
+        if let Some(arr) = m.get("claimed_floor_rewards").and_then(DtoValue::as_array) {
+            for v in arr {
+                if let Some(id) = v.as_u32() {
+                    st.claimed_floor_rewards.insert(id);
+                }
+            }
+        }
+        if let Some(arr) = m.get("claimed_score_rewards").and_then(DtoValue::as_array) {
+            for v in arr {
+                if let Some(id) = v.as_u32() {
+                    st.claimed_score_rewards.insert(id);
+                }
+            }
+        }
+        if let Some(bm) = m.get("bag_items").and_then(DtoValue::as_map) {
+            for (k, v) in bm {
+                if let (Ok(id), Some(n)) = (k.parse::<u32>(), v.as_u32()) {
+                    st.bag_items.insert(id, n);
+                }
+            }
+        }
+        self.players.insert(uid, st);
+    }
 }
 
 // ============================================================================
@@ -1603,6 +1720,55 @@ impl AwakeCopyEngine {
             now_ts,
         )];
         Ok((DtoValue::from("ok"), pushes))
+    }
+
+    pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
+        let passed: Vec<DtoValue> = self
+            .passed
+            .get(&uid)
+            .map(|s| s.iter().copied().map(DtoValue::from).collect())
+            .unwrap_or_default();
+        let left_atk = self.left_attack_num.get(&uid).copied();
+        let left_help = self.left_help_num.get(&uid).copied();
+        let buy = self.buy_num.get(&uid).copied();
+        if passed.is_empty() && left_atk.is_none() && left_help.is_none() && buy.is_none() {
+            return None;
+        }
+        let mut root = BTreeMap::new();
+        root.insert("passed".into(), DtoValue::Array(passed));
+        if let Some(v) = left_atk {
+            root.insert("left_attack_num".into(), DtoValue::from(v));
+        }
+        if let Some(v) = left_help {
+            root.insert("left_help_num".into(), DtoValue::from(v));
+        }
+        if let Some(v) = buy {
+            root.insert("buy_num".into(), DtoValue::from(v));
+        }
+        Some(DtoValue::Map(root))
+    }
+
+    pub fn import_player_state(&mut self, uid: u64, val: &DtoValue) {
+        let Some(m) = val.as_map() else {
+            return;
+        };
+        if let Some(arr) = m.get("passed").and_then(DtoValue::as_array) {
+            let entry = self.passed.entry(uid).or_default();
+            for v in arr {
+                if let Some(id) = v.as_u32() {
+                    entry.insert(id);
+                }
+            }
+        }
+        if let Some(v) = m.get("left_attack_num").and_then(DtoValue::as_u32) {
+            self.left_attack_num.insert(uid, v);
+        }
+        if let Some(v) = m.get("left_help_num").and_then(DtoValue::as_u32) {
+            self.left_help_num.insert(uid, v);
+        }
+        if let Some(v) = m.get("buy_num").and_then(DtoValue::as_u32) {
+            self.buy_num.insert(uid, v);
+        }
     }
 }
 

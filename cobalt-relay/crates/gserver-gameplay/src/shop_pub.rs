@@ -2467,6 +2467,195 @@ impl SecondaryRaffleHub {
         }
     }
 
+    fn export_festival_state(st: &PlayerFestivalRaffleState) -> DtoValue {
+        let boxes: Vec<DtoValue> = st.claimed_boxes.iter().copied().map(DtoValue::from).collect();
+        let tasks: Vec<DtoValue> = st.claimed_tasks.iter().copied().map(DtoValue::from).collect();
+        DtoValue::map([
+            ("day_bucket", DtoValue::from(st.day_bucket)),
+            ("gold_num", DtoValue::from(st.gold_num)),
+            ("score", DtoValue::from(st.score)),
+            ("got_num", DtoValue::from(st.got_num)),
+            ("claimed_boxes", DtoValue::Array(boxes)),
+            ("claimed_tasks", DtoValue::Array(tasks)),
+        ])
+    }
+
+    fn import_festival_state(m: &BTreeMap<String, DtoValue>) -> PlayerFestivalRaffleState {
+        let mut st = PlayerFestivalRaffleState {
+            day_bucket: m.get("day_bucket").and_then(DtoValue::as_u64).unwrap_or(0),
+            gold_num: m.get("gold_num").and_then(DtoValue::as_u32).unwrap_or(0),
+            score: m.get("score").and_then(DtoValue::as_u32).unwrap_or(0),
+            got_num: m.get("got_num").and_then(DtoValue::as_u32).unwrap_or(0),
+            claimed_boxes: BTreeSet::new(),
+            claimed_tasks: BTreeSet::new(),
+        };
+        if let Some(arr) = m.get("claimed_boxes").and_then(DtoValue::as_array) {
+            for v in arr {
+                if let Some(id) = v.as_u32() {
+                    st.claimed_boxes.insert(id);
+                }
+            }
+        }
+        if let Some(arr) = m.get("claimed_tasks").and_then(DtoValue::as_array) {
+            for v in arr {
+                if let Some(id) = v.as_u32() {
+                    st.claimed_tasks.insert(id);
+                }
+            }
+        }
+        st
+    }
+
+    pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
+        let mut root = BTreeMap::new();
+        if let Some(st) = self.godarm.states.get(&uid) {
+            let claimed: Vec<DtoValue> = st
+                .claimed_luck_scores
+                .iter()
+                .copied()
+                .map(DtoValue::from)
+                .collect();
+            root.insert(
+                "godarm".into(),
+                DtoValue::map([
+                    ("day_bucket", DtoValue::from(st.day_bucket)),
+                    ("raffle_num", DtoValue::from(st.raffle_num)),
+                    ("free_used", DtoValue::from(st.free_used)),
+                    ("get_free_time", DtoValue::from(st.get_free_time)),
+                    ("luck_num", DtoValue::from(st.luck_num)),
+                    ("gold_num_today", DtoValue::from(st.gold_num_today)),
+                    ("first_multi_used", DtoValue::from(u32::from(st.first_multi_used))),
+                    ("claimed_luck_scores", DtoValue::Array(claimed)),
+                ]),
+            );
+        }
+        if let Some(st) = self.hero_legend.states.get(&uid) {
+            let boxes: Vec<DtoValue> = st.claimed_boxes.iter().copied().map(DtoValue::from).collect();
+            root.insert(
+                "hero_legend".into(),
+                DtoValue::map([
+                    ("day_bucket", DtoValue::from(st.day_bucket)),
+                    ("free_remaining", DtoValue::from(st.free_remaining)),
+                    ("today_num", DtoValue::from(st.today_num)),
+                    ("lucky_num", DtoValue::from(st.lucky_num)),
+                    ("idx_to_pity", DtoValue::from(st.idx_to_pity)),
+                    ("claimed_boxes", DtoValue::Array(boxes)),
+                ]),
+            );
+        }
+        if let Some(st) = self.festival.soul_stone.get(&uid) {
+            root.insert("soul_stone".into(), Self::export_festival_state(st));
+        }
+        if let Some(st) = self.festival.famous_hero.get(&uid) {
+            root.insert("famous_hero".into(), Self::export_festival_state(st));
+        }
+        if let Some(st) = self.festival.top_animal.get(&uid) {
+            root.insert("top_animal".into(), Self::export_festival_state(st));
+        }
+        if let Some(st) = self.limit_arm.states.get(&uid) {
+            let boxes: Vec<DtoValue> = st.claimed_boxes.iter().copied().map(DtoValue::from).collect();
+            root.insert(
+                "limit_arm".into(),
+                DtoValue::map([
+                    ("count", DtoValue::from(st.count)),
+                    ("point", DtoValue::from(st.point)),
+                    ("claimed_boxes", DtoValue::Array(boxes)),
+                ]),
+            );
+        }
+        if root.is_empty() {
+            None
+        } else {
+            Some(DtoValue::Map(root))
+        }
+    }
+
+    pub fn import_player_state(&mut self, uid: u64, val: &DtoValue) {
+        let Some(root) = val.as_map() else {
+            return;
+        };
+        if let Some(m) = root.get("godarm").and_then(DtoValue::as_map) {
+            let mut st = PlayerGodArmRaffleState {
+                day_bucket: m.get("day_bucket").and_then(DtoValue::as_u64).unwrap_or(0),
+                raffle_num: m.get("raffle_num").and_then(DtoValue::as_u32).unwrap_or(0),
+                free_used: m.get("free_used").and_then(DtoValue::as_u32).unwrap_or(0),
+                get_free_time: m.get("get_free_time").and_then(DtoValue::as_u64).unwrap_or(0),
+                luck_num: m.get("luck_num").and_then(DtoValue::as_u32).unwrap_or(0),
+                gold_num_today: m.get("gold_num_today").and_then(DtoValue::as_u32).unwrap_or(0),
+                first_multi_used: m
+                    .get("first_multi_used")
+                    .and_then(DtoValue::as_u32)
+                    .unwrap_or(0)
+                    != 0,
+                claimed_luck_scores: BTreeSet::new(),
+            };
+            if let Some(arr) = m.get("claimed_luck_scores").and_then(DtoValue::as_array) {
+                for v in arr {
+                    if let Some(id) = v.as_u32() {
+                        st.claimed_luck_scores.insert(id);
+                    }
+                }
+            }
+            self.godarm.states.insert(uid, st);
+        }
+        if let Some(m) = root.get("hero_legend").and_then(DtoValue::as_map) {
+            let mut st = PlayerHeroLegendRaffleState::default();
+            if let Some(v) = m.get("day_bucket").and_then(DtoValue::as_u64) {
+                st.day_bucket = v;
+            }
+            if let Some(v) = m.get("free_remaining").and_then(DtoValue::as_u32) {
+                st.free_remaining = v;
+            }
+            if let Some(v) = m.get("today_num").and_then(DtoValue::as_u32) {
+                st.today_num = v;
+            }
+            if let Some(v) = m.get("lucky_num").and_then(DtoValue::as_u32) {
+                st.lucky_num = v;
+            }
+            if let Some(v) = m.get("idx_to_pity").and_then(DtoValue::as_u32) {
+                st.idx_to_pity = v;
+            }
+            if let Some(arr) = m.get("claimed_boxes").and_then(DtoValue::as_array) {
+                for v in arr {
+                    if let Some(id) = v.as_u32() {
+                        st.claimed_boxes.insert(id);
+                    }
+                }
+            }
+            self.hero_legend.states.insert(uid, st);
+        }
+        if let Some(m) = root.get("soul_stone").and_then(DtoValue::as_map) {
+            self.festival
+                .soul_stone
+                .insert(uid, Self::import_festival_state(m));
+        }
+        if let Some(m) = root.get("famous_hero").and_then(DtoValue::as_map) {
+            self.festival
+                .famous_hero
+                .insert(uid, Self::import_festival_state(m));
+        }
+        if let Some(m) = root.get("top_animal").and_then(DtoValue::as_map) {
+            self.festival
+                .top_animal
+                .insert(uid, Self::import_festival_state(m));
+        }
+        if let Some(m) = root.get("limit_arm").and_then(DtoValue::as_map) {
+            let mut st = PlayerLimitArmState {
+                count: m.get("count").and_then(DtoValue::as_u32).unwrap_or(0),
+                point: m.get("point").and_then(DtoValue::as_u32).unwrap_or(0),
+                claimed_boxes: BTreeSet::new(),
+            };
+            if let Some(arr) = m.get("claimed_boxes").and_then(DtoValue::as_array) {
+                for v in arr {
+                    if let Some(id) = v.as_u32() {
+                        st.claimed_boxes.insert(id);
+                    }
+                }
+            }
+            self.limit_arm.states.insert(uid, st);
+        }
+    }
+
     /// Dispatches any `godarmRaffle.*`, `heroLegendRaffle.*`, `activitySoulStoneRecruit.*`,
     /// `activityFamousRaffle.*`, `activityTopAnimalRecruit.*`, or `raffleArm.*` (including `tm*` variants).
     pub fn dispatch_rpc(
