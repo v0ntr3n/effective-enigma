@@ -7,9 +7,9 @@ ContestConst=_RC"ContestConst"
 _ins=nil
 _B(_M,"ins",951,"ctor",223)
 function essentialData(a)return{g.mainData.contestData}end
-_B(_M,"getHerosOf32ByGroup",5678,"getHerosOf4",5210,"getAllZhuweiData",37,"getMyZhuweiData",37,"getUpdatePowerLeastTime",4363)
+_B(_M,"getAllZhuweiData",37,"getMyZhuweiData",37) _BT(_M,"getHerosOf32ByGroup",5678,"getHerosOf4",5210,"getUpdatePowerLeastTime",4363)
 _BT(_M,"openBattleFormation",4014)
-_B(_M,"openPromotionReportPanel",7987,"isEnterByState",5519,"isHasSupportRedPoint",5605)
+_BT(_M,"openPromotionReportPanel",7987,"isEnterByState",5519,"isHasSupportRedPoint",5605)
 function csEnter(a,b)
 g.network:sendMsg(g.netConst_TM.CS_CONTEST_ENTER,function(a,c)
 if b then b()end

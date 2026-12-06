@@ -224,7 +224,7 @@ HeroTitleItem=_RM"playerTitle.HeroTitleItem"
 playerTitleData=g.mainData.playerTitleData
 heroTitleData=g.mainData.heroTitleData
 HeadIcon=_RU"headIcon.headIcon"
-BaseHeroIcon=require("scripts.game.struct.heroIcon.BaseHeroIcon")
+BaseHeroIcon=require("game.struct.heroIcon.BaseHeroIcon")
 heroTitleProxy=_RM("playerTitle.HeroTitleProxy"):ins()
 function ctor(a,b,c)
 super.ctor(a,b)

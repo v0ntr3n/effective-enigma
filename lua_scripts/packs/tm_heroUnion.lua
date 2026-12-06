@@ -183,9 +183,9 @@ HeroIcon=_RT"heroUnion.component.HeroIcon"
 AttrConst=_RC"AttrConst"
 HeroUtil=_RT"hero.HeroUtil"
 icon_list=nil
-_B(_M,"ctor",152,"initLayout",7593,"showPanelAttr",5116,"setAttrs",7484)
+_B(_M,"ctor",152,"initLayout",7593,"showPanelAttr",5116) _BT(_M,"setAttrs",7484)
 _BT(_M,"setId",6623)
-_B(_M,"getAttrList",6296,"setData",5179,"initAddAttrs",4238,"_createIcon",3516,"_createConditionIcon",5412)
+_B(_M,"setData",5179,"initAddAttrs",4238,"_createIcon",3516,"_createConditionIcon",5412) _BT(_M,"getAttrList",6296)
 _BT(_M,"addIconEvnet",6698)
 _B(_M,"addHero",7837)
 _BT(_M,"updateUnion",7274)

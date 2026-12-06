@@ -251,7 +251,7 @@ else
 a.proxy:sendTransferArmingRequset(a.arm["formationPos"],a.formationPos,a.arm.type)
 end
 end
-_B(_M,"setLinkData",7513,"setRecordLabelLevel",36,"setArmLabelLevel",4296,"setData",8117,"addIcon",5617,"addAttr",3627,"createAttribute",6882,"createLabel",7671,"dispose",1546,"createInstance",239,"getGuideEquipBtn",78,"_nextGuideStep",1772,"regNextStep",561) end)
+_B(_M,"setLinkData",7513,"setRecordLabelLevel",36,"setArmLabelLevel",4296,"setData",8117,"addIcon",5617,"addAttr",3627,"createAttribute",6882,"dispose",1546,"createInstance",239,"getGuideEquipBtn",78,"_nextGuideStep",1772,"regNextStep",561) _BT(_M,"createLabel",7671) end)
 _R("game/game_TM/modules_TM/arm/BaoWuQuickStrengthPanel",function()return function(...) module(...,_SU"BasePanel",_PS)ArmProxy=_RT"arm.ArmProxy"FormationUtil=_RT"heroFormation.FormationUtil"SpiritItemIcon=require"game.game_TM.struct_TM.itemIcon.SpiritItemIcon"item=nil is_select_zi=nil is_select_cheng=nil select_num=nil select_material=nil
 _B(_M,"ctor",6714)
 _BT(_M,"initMateril",4424,"initLayout",8335)
@@ -267,14 +267,14 @@ _R("game/game_TM/modules_TM/arm/component/ArmAdvanceUIAdapter",function(...) mod
 _BT(_M,"addNoter",3448,"removeNoter",2372)
 _B(_M,"dispose",6356)
 function ctor(a)a._proxy=ArmProxy:ins()a._multimes_times=10 a._cur_click_tag=0 a._bag_is_update=true a._lst_send_success=true a:addNoter()a:initLayout()end
-_B(_M,"initLayout",8337,"setArm",1227,"removeArm",6635,"addArm",5192,"updateBaseInfoLayer",8169,"getNeedAttData",7552,"setAttr",4084)
+_B(_M,"initLayout",8337,"setArm",1227,"removeArm",6635,"addArm",5192,"setAttr",4084) _BT(_M,"updateBaseInfoLayer",8169,"getNeedAttData",7552)
 _BT(_M,"refreshMaterial",6271,"initMaterialItems",8383)
 _B(_M,"updateMaterialItems",7218,"onAdvanceOk",8305,"playProgressEffect",598,"getAdvanceExpByLevel",4529,"playAdvanceCostFlyEffect",1860,"bagUpdate",1644,"startSendServer",2934,"onAdvanceBtnHandler",5204,"onAdvanceTimesBtnHandler",4068,"createEventTable",4002,"createTabSound",3092,"playMaterialEffect",2,"playMaterialIconEffect",36,"playBlightAction",2,"playFlyExpEffect",1385,"showMultiClickTip",5697,"updateExp",7328,"updateAttr",4548)
 _BT(_M,"timeUpdate",8366)
 _B(_M,"endTimeUpdate",6057,"timeFinished",3194) end)
 _R("game/game_TM/modules_TM/arm/component/ArmAttCell",function(...) module(...,_SU"BaseListViewCell",_PS)_data=nil _is_animation=nil
 _BT(_M,"addNoter",3447,"removeNoter",2371)
-_B(_M,"dispose",3146,"ctor",6939,"setData",3007,"updateCell",7308,"setAddAttVisible",1847,"playAddAttAction",5998,"stopAddAttAnction",2565,"receiveVisibleNoter",1609,"receivePlayNoter",2997) end)
+_B(_M,"dispose",3146,"ctor",6939,"setData",3007,"setAddAttVisible",1847,"playAddAttAction",5998,"stopAddAttAnction",2565,"receiveVisibleNoter",1609,"receivePlayNoter",2997) _BT(_M,"updateCell",7308) end)
 _R("game/game_TM/modules_TM/arm/component/ArmInfoUIAdapter",function(...) module(...,seeall("lib.Class"),_PS)
 ArmProxy=_RT"arm.ArmProxy"
 ArmStarMasterCell=_RU"itemsTipsUI.arm.components.ArmStarMasterCell"
@@ -683,9 +683,9 @@ _R("game/game_TM/modules_TM/arm/component/AwakeAdvanceUIAdapter",function(...) m
 _B(_M,"ctor",5287)
 function setArm(a,b)a.arm=b a:update()end
 function initLayout(a)a.panel=g.baseJsonUI:new"UI_armAndTreasure_awakeArm"a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())a._button_auto=a.panel:getUIByName"Button_auto"a._button_auto:setVisible(true)a.label_level=a.panel:getUIByName"Label_level"a.label_next_level=a.panel:getUIByName"Label_next_level"a.label_talent=a.panel:getUIByName"Label_talent"a.image_frame1=a.panel:getUIByName"Image_frame1"a.image_frame2=a.panel:getUIByName"Image_frame2"a.label_name1=a.panel:getUIByName"Label_name1"a.label_name2=a.panel:getUIByName"Label_name2"a.label_num1=a.panel:getUIByName"Label_num1"a.label_num2=a.panel:getUIByName"Label_num2"a.label_cost=a.panel:getUIByName"Label_cost"a.label_attr_name1=a.panel:getUIByName"Label_att_name1"a.label_attr_value1=a.panel:getUIByName"Label_att_value1"a.label_attr_add1=a.panel:getUIByName"Label_att_add1"a.label_attr_name2=a.panel:getUIByName"Label_att_name2"a.label_attr_value2=a.panel:getUIByName"Label_att_value2"a.label_attr_add2=a.panel:getUIByName"Label_att_add2"a.panel:getUIByName"Button_progress":enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,true)for b=1,4 do a["label_attr_name"..b]=a.panel:getUIByName("Label_att_name"..b)a["label_attr_value"..b]=a.panel:getUIByName("Label_att_value"..b)a["label_attr_add"..b]=a.panel:getUIByName("Label_att_add"..b)end a.panel_talent=a.panel:getUIByName"Panel_talent"a.label_max=a.panel:getUIByName"Label_max"a.label_max:setVisible(false)a.slot1=BaseItemSlot:new()a.slot1:regUi(a.image_frame1)a.slot2=BaseItemSlot:new()a.slot2:regUi(a.image_frame2)end
-_B(_M,"updateMax",2708,"updateNormal",7555,"update",4854)
+_B(_M,"updateMax",2708,"update",4854) _BT(_M,"updateNormal",7555)
 _BT(_M,"isProgressLimit",3601)
-_B(_M,"clearAttr",4162,"updateAttr",7482,"updateCost",7812)
+_B(_M,"clearAttr",4162,"updateCost",7812) _BT(_M,"updateAttr",7482)
 _BT(_M,"updateItemCost",7965)
 _B(_M,"updateLabelNum",7689)
 function createEventTable(a)local b={}b.Button_progress=function()a:onButtonProgress()end b.Button_auto=function()a:onButtonProgressAuto()end b.Image_frame1=function()a:onTouchSlot(1)end b.Image_frame2=function()a:onTouchSlot(2)end b.Button_shuoming=function()a:onButtonShuoming()end return b end
@@ -869,9 +869,9 @@ _R("game/game_TM/modules_TM/arm/component/BaoWuAdvanceUIAdapter",function(...) m
 _BT(_M,"addNoter",3448,"removeNoter",2372)
 _B(_M,"dispose",6771,"ctor",5289)
 function initLayout(a)a.panel=g.baseJsonUI:new"UI_armAndTreasure_treasureStrength_0"a.panel:addEvent(a:createEventTable())local b=a.panel:getUIByName"Button_advance"b:setTitleText(lang"advance")b:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)local c=a.panel:getUIByName"Label_level_name"c:setText(lang"advance_level"..":")local d=a.panel:getUIByName"Label_levelMax"d:setText(lang"advance_limit_level")a.panel:getUIByName"Label_cost_name":setText(lang"consume")a._lb_level=a.panel:getUIByName"Label_level"a._lb_next_level=a.panel:getUIByName"Label_next_level"a._lb_cost=a.panel:getUIByName"Label_cost"a._img_cost_icon=a.panel:getUIByName"Image_cost"a._list_view=a.panel:getUIByName"ListView_att"a._list_adapter=ListViewWithBaseCellAdapter:new()a._list_adapter:regUI(a._list_view,ArmAttCell,45,5,1,200,0)a._img_arrow=a.panel:getUIByName"Image_point"a._button_auto=a.panel:getUIByName"Button_auto"a._button_auto:setVisible(true)a.panel:addTouchBeginSoundMap(a:createTabSound())a._img_gift=a.panel:getUIByName"Image_talent"a._lb_arm_gift=a.panel:getUIByName"Label_talent"end
-_B(_M,"removeArm",5496,"cleanCostItems",5203,"setArm",1227,"addArm",5141,"updateBaseInfoLayer",8102)
+_B(_M,"removeArm",5496,"cleanCostItems",5203,"setArm",1227,"addArm",5141) _BT(_M,"updateBaseInfoLayer",8102)
 _BT(_M,"initCostItems",8405)
-_B(_M,"setAttr",7711,"bagUpdate",5785)
+_B(_M,"bagUpdate",5785) _BT(_M,"setAttr",7711)
 function onAdvanceOk(a,b)a._in_advance_req=nil a._is_play_effect=true for c,d in pairs(a._cost_item_nums)do local e=a._forhead_item_nums[c]a._forhead_item_nums[c]=e-d end a._arm=b.data a._proxy:setIsTreasureUpdate(true)local f={}for h,i in pairs(a._cost_icons)do table.insert(f,i)end local j if a.oldLevel then j=a._arm.progress_level-a.oldLevel end local k=function()if a.armExtMainPanel then local b=function()if a.armExtMainPanel then local b=a._arm:getProgressAdd(j or 1)a.armExtMainPanel:playAdvanceSucessEffect(j or 1,b,function()local b=function()a.armExtMainPanel:setIsPlayEffect()end a.armExtMainPanel:playShowGiftAndMaster(1,0,0,b)end)end end a.armExtMainPanel:playAdvanceEffect(b)AudioEngine.playEffectByID(g.soundConst.SOUND_HERO_LV_UP)end a:addArm()a._is_play_effect=nil end if a.armExtMainPanel then a.armExtMainPanel:setIsPlayEffect(true)end k()if a.armExtMainPanel then a.armExtMainPanel:setIsPlayEffect(false)end a._is_play_effect=nil a._lst_send_success=true a._bag_is_update=true a.oldLevel=nil end
 _B(_M,"playMaterialEffect",7089,"playAdvanceCostFlyEffect",7942,"playArrowEffect",6048)
 function onButtonAdvanceAuto(a)if a._is_play_effect then return end if not a._lst_send_success or not a._bag_is_update then return end a.oldLevel=a._arm.progress_level a._in_advance_req=true local b=a._proxy:sendTreasureAdvance5Request(a._arm)if b then a._lst_send_success=nil a._bag_is_update=nil else a._in_advance_req=nil a.oldLevel=nil end end
@@ -882,7 +882,7 @@ _R("game/game_TM/modules_TM/arm/component/BaoWuStrengthUIAdapter",function(...) 
 _BT(_M,"addNoter",3449,"removeNoter",2374)
 _B(_M,"dispose",7271,"ctor",5946,"initLayout",8289,"getMaterialSlot",2178,"creatMaterialSlot",3629,"initMaterialSlot",4593,"removeArm",6230,"setArm",1227)
 function addArm(a)a._is_play_effect=nil a._lst_send_success=true a._bag_is_update=true a:removeArm()if not a._arm then return end local b,c,d=a._arm:getReinforceExp()a._lst_exp_info={}a._lst_exp_info[1]=b a._lst_exp_info[2]=c a._lst_exp_info[3]=d a._lb_level:setText(string.format("%d",b))a._lb_cost:setText"0"local e=c.."/"..d a._progress_bar:setPercent(c/d*100)a._lb_exp:setText(e)a._progress_add_bar:setPercent(0)local f,h=a._arm:getNextStrengthGift()if f then a._img_gift:setVisible(true)local i=g.databaseManager.herogiftReader:getRowById(f)local j=string.format(lang"arm_gift_lock_level",h)local k=string.format("【%s】%s (%s)",i.name,i.des,j)a._lb_arm_gift:setText(k)else a._img_gift:setVisible(false)end a:playPlusAction(true)a:setAttr()sendNotification(g.noteConst_TM.ARM_ADD_ATT_VISIBLE,false)end
-_B(_M,"setAttr",7586,"addMateril",7333,"removeMateril",7016,"clearMaterial",4859)
+_B(_M,"addMateril",7333,"removeMateril",7016,"clearMaterial",4859) _BT(_M,"setAttr",7586)
 _BT(_M,"calculateMaterilCost",8210)
 _B(_M,"setMaterialCloseVisible",4137,"onReinforceOk",8256,"bagUpdate",104,"playProgressEffect",598,"getStrengthExpByLevel",4530,"onButtonStrengthHandler",4928)
 _BT(_M,"quickLevelup",7751,"autoAddMaterial",7943,"mSlotHandler",7265)

@@ -779,7 +779,7 @@ BagArmProxy=_RT"bag.bagArm.BagArmProxy"
 _data=nil
 _B(_M,"ctor",7496,"setData",7833,"addAttrPanel",3691,"addItemIcon",7349)
 _BT(_M,"iconSelected",4522)
-_B(_M,"clearAttrPanel",1548,"createAttribute",6840,"createLabel",7738,"setSelected",2,"cancelSelected",2) end)
+_B(_M,"clearAttrPanel",1548,"createAttribute",6840,"setSelected",2,"cancelSelected",2) _BT(_M,"createLabel",7738) end)
 _R("game/game_TM/modules_TM/bag/bagArm/BagArmPanel",function(...) module(...,seeall("game.game_TM.modules_TM.bag.BaseBagPanel"),_PS)
 BagArmProxy=_RT"bag.bagArm.BagArmProxy"
 BagArmCell=_RT"bag.bagArm.BagArmCell"
@@ -872,7 +872,7 @@ _data=nil
 _type=nil
 _B(_M,"ctor",7078,"setData",7669,"addAttrPanel",3691,"addItemIcon",7349)
 _BT(_M,"iconSelected",4522)
-_B(_M,"clearAttrPanel",1548,"createAttribute",7910,"createLabel",7738,"setSelected",2,"cancelSelected",2) end)
+_B(_M,"clearAttrPanel",1548,"createAttribute",7910,"setSelected",2,"cancelSelected",2) _BT(_M,"createLabel",7738) end)
 _R("game/game_TM/modules_TM/bag/bagAwake/BagAwakePanel",function(...) module(...,seeall("game.game_TM.modules_TM.bag.BaseBagPanel"),_PS)
 BagAwakeProxy=_RT"bag.bagAwake.BagAwakeProxy"
 BagAwakeCell=_RT"bag.bagAwake.BagAwakeCell"
@@ -935,7 +935,7 @@ _data=nil
 _type=nil
 _B(_M,"ctor",7077,"setData",7765,"addAttrPanel",3821,"addItemIcon",6985)
 _BT(_M,"iconSelected",4523)
-_B(_M,"clearAttrPanel",1548,"createAttribute",8002,"createLabel",7738,"setSelected",2,"cancelSelected",2) end)
+_B(_M,"clearAttrPanel",1548,"createAttribute",8002,"setSelected",2,"cancelSelected",2) _BT(_M,"createLabel",7738) end)
 _R("game/game_TM/modules_TM/bag/bagGod/BagGodPanel",function(...) module(...,seeall("game.game_TM.modules_TM.bag.BaseBagPanel"),_PS)
 BagGodProxy=_RT"bag.bagGod.BagGodProxy"
 BagGodCell=_RT"bag.bagGod.BagGodCell"
@@ -1195,7 +1195,7 @@ _data=nil
 _type=nil
 _B(_M,"ctor",7417,"setData",7619,"addAttrPanel",3691,"addItemIcon",7429)
 _BT(_M,"iconSelected",4815)
-_B(_M,"clearAttrPanel",1548,"createAttribute",7910,"createLabel",7738,"setSelected",2,"cancelSelected",2) end)
+_B(_M,"clearAttrPanel",1548,"createAttribute",7910,"setSelected",2,"cancelSelected",2) _BT(_M,"createLabel",7738) end)
 _R("game/game_TM/modules_TM/bag/bagPet/BagPetFragmentCell",function(...) module(...,_SM"bag.bagPet.BagPetFragmentCell",_PS)
 _M=getfenv(1)
 BagPetProxy=_RT"bag.bagPet.BagPetProxy"
@@ -1448,7 +1448,7 @@ BaseItemIcon=require("game.game_TM.struct_TM.itemIcon.BaseItemIcon")
 _data=nil
 _B(_M,"ctor",7416,"setData",7867,"addAttrPanel",3691,"addItemIcon",7349)
 _BT(_M,"iconSelected",4522)
-_B(_M,"clearAttrPanel",1548,"createAttribute",6840,"createLabel",7738,"setSelected",2,"cancelSelected",2,"dispose",1636) end)
+_B(_M,"clearAttrPanel",1548,"createAttribute",6840,"setSelected",2,"cancelSelected",2,"dispose",1636) _BT(_M,"createLabel",7738) end)
 _R("game/game_TM/modules_TM/bag/bagTreasure/BagTreasureFragmentCell",function(...) module(...,_SM"bag.bagTreasure.BagTreasureFragmentCell",_PS)
 BagTreasureProxy=_RT"bag.bagTreasure.BagTreasureProxy"
 function ctor(a)
@@ -1765,7 +1765,7 @@ a.proxy:checkDataAvialable(function(...)a:dataReady()end)
 end
 _B(_M,"dataReady",129,"_initLayout",7611,"createTabEvent",4205,"createTabSound",3375)
 _BT(_M,"openGird",8030,"sortBag",1567)
-_B(_M,"getCurrentOpenGridGold",3643,"getBagDBById",1357,"dispose",965)
+_B(_M,"getCurrentOpenGridGold",3643,"dispose",965) _BT(_M,"getBagDBById",1357)
 _BT(_M,"getName",360) end)
 _R("game/game_TM/modules_TM/bag/components/bagGuide/BagGuidePanel",function(...) module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"

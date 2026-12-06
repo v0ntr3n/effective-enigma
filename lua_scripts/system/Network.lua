@@ -144,7 +144,7 @@ self:_safeHideDataLoading(callbackName)elseif ret.err=="ok"and(callbackName=="us
 else print(string.format("callbackName:%s, err:%s",tostring(callbackName),tostring(ret.err)))if ret.err~="ok"then
 if callbackName~=nil then self:_safeHideDataLoading(callbackName)if context and context[3]==nil then self.mContext[callbackName]=nil
 if type(self._timestamp_map)=="table"then self._timestamp_map[callbackName]=nil end end end self:_refreshOldestSendTimestamp()
-local errStr=tostring(ret.err)local cbStr=tostring(callbackName)
+local errStr=tostring(ret.err)local cbStr=tostring(callbackName):gsub("_%d+$","")
 local isCopyRpc=(cbStr=="copy.attack"or cbStr=="copy.pass"or cbStr=="copy.sweep"or cbStr=="ecopy.attack"or cbStr=="ecopy.pass"or cbStr=="ecopy.sweep")
 if isCopyRpc and((type(gTbl)=="table"and gTbl._autoCopyEnabled)or errStr=="not_enough_execution")then
 if type(gTbl)=="table"then

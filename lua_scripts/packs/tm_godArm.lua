@@ -143,7 +143,7 @@ HeroProgressItemSlot=_RT"heroFormation.component.HeroProgressItemSlot"
 GodArmProxy=_RT"godArm.GodArmProxy"
 ArmSucessEffectUtil=_RT"arm.ArmSucessEffectUtil"
 FormationTipUtil=_RT"heroFormation.FormationTipUtil"
-_B(_M,"initLayout",3184,"setCanColorGoldUp",2863,"setCanOperate",2169,"createTabSound",2588,"createEventTable",3087,"showUpColorGoldOkPanelQuick",6951)
+_B(_M,"initLayout",3184,"setCanColorGoldUp",2863,"setCanOperate",2169,"createTabSound",2588,"createEventTable",3087) _BT(_M,"showUpColorGoldOkPanelQuick",6951)
 function onButtonColorGoldQuick(a)
 a.attrMap_before_temp=a.attrMap_before
 a.attrMap_after_temp=a.attrMap_after
@@ -339,7 +339,7 @@ else
 a._btn_darkGold:setTitleText(lang("ui_1763"))
 end
 end
-_B(_M,"updateAttrValue",8280)
+_BT(_M,"updateAttrValue",8280)
 function onButtonToDarkGold(a)
 a.attrMap_before_temp=a.attrMap_before
 a.attrMap_after_temp=a.attrMap_after
@@ -776,7 +776,7 @@ ArmPurpleGoldConst=_RT"armPurpleGold.ArmPurpleGoldConst"
 _showPurpleGoldMorale=false
 _B(_M,"initLayout",3183,"setCanPurpleGoldUp",2771)
 function setCanOperate(a,b)super.setCanOperate(a,b)a._btn_auto:setTouchEnabled(b)end
-_B(_M,"createTabSound",2588,"createEventTable",3088,"showUpPurpleGoldOkPanelQuick",6952)
+_B(_M,"createTabSound",2588,"createEventTable",3088) _BT(_M,"showUpPurpleGoldOkPanelQuick",6952)
 function onButtonPurpleGoldQuick(a)
 a.attrMap_before_temp=a.attrMap_before
 a.attrMap_after_temp=a.attrMap_after
@@ -829,7 +829,7 @@ end end)
 _R("game/game_TM/modules_TM/godArm/GodArmWashAttrResultPanel",function(...) module(...,_SU"BasePanel",_PS)
 GodArmProxy=_RT"godArm.GodArmProxy"
 FormationTipUtil=_RT"heroFormation.FormationTipUtil"
-_B(_M,"ctor",5246,"dataReady",152,"initLayout",8261)
+_B(_M,"ctor",5246,"dataReady",152) _BT(_M,"initLayout",8261)
 _BT(_M,"getName",413)
 _B(_M,"closeHandler",811,"dispose",1023) end)
 _R("game/game_TM/modules_TM/godArm/component/GodArmBookStarPreviewItem",function(...) module(...,_SU"BaseListViewCell",_PS)
@@ -1159,7 +1159,7 @@ end
 end
 _B(_M,"dispose",7582) end)
 _R("game/game_TM/modules_TM/godArm/component/attr/GodArmBookInfoItemAttr",function(...) module(...,_SU"BaseUI",_PS)GodArmBookData=g.mainData_TM.godArmBookData
-_B(_M,"ctor",152,"initLayout",6055,"createInstance",239,"setData",7448,"createItem",7815) end)
+_B(_M,"ctor",152,"initLayout",6055,"createInstance",239,"setData",7448) _BT(_M,"createItem",7815) end)
 _R("game/game_TM/modules_TM/godArm/component/attr/GodArmBookInfoItemGift",function(...) module(...,_SU"BaseUI",_PS)GodArmBookData=g.mainData_TM.godArmBookData
 _B(_M,"ctor",152,"initLayout",6054,"createInstance",239)
 _BT(_M,"setData",8139)

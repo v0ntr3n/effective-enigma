@@ -408,7 +408,7 @@ a:close()
 else
 end
 end
-_B(_M,"refreshUI",8277,"refreshRankList",3211,"refreshScore",8338,"refreshChallengeNum",3703,"refreshBuffInfo",7168,"createWidgetTable",3512)
+_B(_M,"refreshRankList",3211,"refreshScore",8338,"refreshChallengeNum",3703,"refreshBuffInfo",7168,"createWidgetTable",3512) _BT(_M,"refreshUI",8277)
 _BT(_M,"createRewardIcon",6228) end)
 _R("game/game_TM/modules_TM/clanBattleBoss/CleanBattleBossProxy",function(...) module(...,_SC"BaseProxy_TM",_PS)
 FightProxy=require("game.battle.fight.FightProxy"):ins()
@@ -1010,7 +1010,7 @@ a.lb_score=a.panel:getUIByName("Label_score")
 a.panel:addEvent(a:_creatEventTb())
 a.panel:addTouchBeginSoundMap(a:createTabSound())
 end
-_B(_M,"_creatEventTb",533,"createTabSound",533,"setData",8365,"addNoter",1,"removeNoter",2,"dispose",4336,"createWidgetTable",3513,"createHeadIcon",5983) end)
+_B(_M,"_creatEventTb",533,"createTabSound",533,"addNoter",1,"removeNoter",2,"dispose",4336,"createWidgetTable",3513,"createHeadIcon",5983) _BT(_M,"setData",8365) end)
 _R("game/game_TM/modules_TM/clanBattleBoss/cell/CleanBattleBossRankPreCell",function(...) module(...,_SU"BaseListViewCell",_PS)
 CleanBattleBossProxy=_RT"clanBattleBoss.CleanBattleBossProxy"
 _BT(_M,"ctor",3566)

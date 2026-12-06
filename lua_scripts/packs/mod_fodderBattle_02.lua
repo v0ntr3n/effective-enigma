@@ -5170,7 +5170,7 @@ _B(_M,"dispose",7500,"clearData",3975,"ctor",7967,"_dataReady",1555,"addNoter",4
 function getName(a)return g.panelNameConst.superMapFodderBattleRankPanel end end)
 _R("game/modules/fodderBattle/mapView/panels/SuperMapRanklistInfoPanel",function(...) module(...,_SM"friend.FriendMorePanel",_PS)
 _B(_M,"ctor",5626,"dealButton",6804,"run",6997,"collection",6418,"_openFormation",6704,"friendAtk",5799)
-function getName(a)return g.panelNameConstsuperMapFodderBattleRanklistInfoPanel end end)
+function getName(a)return g.panelNameConst.superMapFodderBattleRanklistInfoPanel end end)
 _R("game/modules/fodderBattle/mapView/panels/SuperMapRewardViewPanel",function()return function(...) module(...,_SU"BasePanel",_PS)
 SuperMapRewardCell=_RM"fodderBattle.enterView.cell.SuperMapRewardCell"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"

@@ -146,21 +146,12 @@ function fightDraw(a,b)a:settlement(b,3)end
 function fightTimeout(a,b)a:settlement(b,4)end
 function settlement(a,b,c)
 if a.fightType==1 then
-local d=b.fightReport
-a._proxy:challengeFightEndCallback(c,d)
+local d=b and b.fightReport
+if a._proxy and a._proxy.challengeFightEndCallback then a._proxy:challengeFightEndCallback(c,d)end
 else
-a._proxy.tBattleCB(c)
+if a._proxy and a._proxy.tBattleCB then a._proxy.tBattleCB(c)end
 end
 end
-function settlement(a,b,c)
-if a.fightType==1 then
-local d=b.fightReport
-a._proxy:challengeFightEndCallback(c,d)
-else
-a._proxy.tBattleCB(c)
-end
-end
-function closeHandler(a)super.closeHandler(a)g.moduleManager.backScene()end
 _B(_M,"getName",505) end)
 _R("game/modules/fight/scene/CopyDailyFightScene",function(...) module(...,seeall("game.battle.fight.FightScene_h"),_PS)
 DailyCopyFightSceneTips=_RM"copy.common.DailyCopyFightSceneTips"
@@ -351,7 +342,7 @@ _R("game/modules/fight/scene/DotaFightScene",function()return function(...)
 module(...,seeall("game.battle.fight.FightScene_h"),package.seeall)proxy=require("game.modules.dota.DotaProxy"):ins()
 CopyAccountDto=require("game.struct.copy.CopyAccountDto")
 function ctor(self)super.ctor(self)self:sceneReady()end
-function closeHandler(self)self.proxy:delLives()g.moduleManager.backScene()end
+function closeHandler(self)if self.proxy then self.proxy:delLives()end g.moduleManager.backScene()end
 function fightSuccess(self,data)local callback=function(ret)if ret=="fail"then self:fail()elseif ret=="ok"then
 self:win()end end self.proxy:normalAttackResult(callback,data.fightReport,true)end
 function fightFailed(self,data)local callback=function(ret)if ret=="fail"then self:fail()end end self.proxy:normalAttackResult(callback,{},false)
@@ -361,7 +352,7 @@ g.moduleManager.close(g.panelNameConst.copySuccessPanel)if proxy then proxy:addL
 if proxy then proxy:addRewards()proxy:dotaUp()proxy:checkElite()proxy:checkPurgatory()end
 sendNotification(g.shopConst.NOTE_SHOP_RED_POINT)end end
 function fail(self)local dto=CopyAccountDto:new()dto.type=CopyAccountDto.TYPE_COPY g.moduleManager.open(g.panelNameConst.copyFailPanel,{dto=dto})
-self.proxy:delLives()end function enterFight(self)if not self.proxy.currentTower.isCurrent then if self.proxy:getCanAttackTimes()<=0 then g.alertSuspend:showAlert(lang("dota_strongh_cell_no_attack_times"))return end
+if self.proxy then self.proxy:delLives()end end function enterFight(self)if not self.proxy.currentTower.isCurrent then if self.proxy:getCanAttackTimes()<=0 then g.alertSuspend:showAlert(lang("dota_strongh_cell_no_attack_times"))return end
 end local pre_id=self.proxy.currentTower.dbItem.pre_id if pre_id then local pre_tower=self.proxy:getTowerDataById(pre_id)
 if pre_tower.isPass then self.proxy:normalAttack()else g.alertSuspend:showAlert(string.format(lang("translate_821"),pre_id))
 end else self.proxy:normalAttack()end end
@@ -428,7 +419,7 @@ function getName(a)return g.sceneNameConst_TM.fightReportScene end end)
 _R("game/modules/fight/scene/FirstRideFightScene",function(...) module(...,seeall("game.battle.fight.FightScene_h"),_PS)
 ArenaProxy=_RM("arena.ArenaProxy"):ins()
 PVPFightStartUI=_RU"fightStartUI.PVPFightStartUI"
-_B(_M,"ctor",2480,"closeHandler",1888)
+_B(_M,"ctor",2480,"closeHandler",1888,"removeFightBeginUI",4270)
 function getName(a)return g.sceneNameConst.firstRideFightScene end
 _B(_M,"fightSuccess",700,"fightFailed",699,"fightDraw",699,"dispose",1745) end)
 _R("game/modules/fight/scene/FriendFightScene",function(...) module(...,seeall("game.battle.fight.FightScene_h"),_PS)
@@ -1135,7 +1126,7 @@ end end end,true)
 _R("game/modules/fight/scene/TmArenaFightScene",function(...) module(...,seeall("game.battle.fight.FightScene_h"),_PS)
 ArenaProxy=_RM("arena.ArenaProxy"):ins()
 PVPFightStartUI=_RU"fightStartUI.PVPFightStartUI"
-_B(_M,"ctor",2480,"closeHandler",1888)
+_B(_M,"ctor",2480,"closeHandler",1888,"removeFightBeginUI",4270)
 function getName(a)return g.sceneNameConst.tmArenaFightScene end
 _B(_M,"fightSuccess",700,"fightFailed",699,"fightDraw",699,"dispose",1745) end)
 _R("game/modules/fight/scene/TmFriendFightScene",function(...) module(...,seeall"game.battle.fight.FightScene_h",_PS)CopyAccountDto=_RS"copy.CopyAccountDto"PVPFightStartUI=require"ui.fightStartUI.PVPFightStartUI"

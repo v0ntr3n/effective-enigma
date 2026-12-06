@@ -1361,7 +1361,7 @@ a:close()
 end
 _B(_M,"createEventTable",2614,"createTabSound",1933,"getName",490) end)
 _R("game/modules/swap/component/SwapSelectToCell",function(...) module(...,_SM"swap.component.SwapSelectAddCell",_PS)
-SwapProxy=require("scripts.game.modules.swap.SwapProxy")
+SwapProxy=require("game.modules.swap.SwapProxy")
 BaseItemIcon=_RS"itemIcon.BaseItemIcon"
 BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"
 _callback=nil

@@ -169,7 +169,7 @@ a._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER})
 a.button_huoqu:enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,true)
 a:onSelectItem(g.mainData_TM.userdata.dress_id)
 end
-_B(_M,"playHeroSound",3855,"removeHeroSound",2585,"removeEnterHeroSound",2583,"upToTopLayer",3478)
+_B(_M,"playHeroSound",3855,"removeHeroSound",2585,"removeEnterHeroSound",2583) _BT(_M,"upToTopLayer",3478)
 function update(a)
 local b=g.databaseManager_TM.fashionReader:getRowById(a.current_id)
 local c=b["lihui_id"][g.mainData_TM.userdata.sex]
@@ -260,7 +260,7 @@ a.image_bgRight:setVisible(true)
 end
 a:update()
 end
-_B(_M,"createEventTable",7598,"createTabSound",5804,"initButtonQiehuan",4766)
+_B(_M,"createEventTable",7598,"createTabSound",5804) _BT(_M,"initButtonQiehuan",4766)
 _BT(_M,"onBrightBook",1139,"onPanelTouch",4360,"onButtonReborn",8226)
 _B(_M,"addItemNum",2890,"onButtonQiehuan",4423)
 function onButtonHuoqu(a)g.moduleManager.open(g.panelNameConst_TM.traderShopPanel)end
@@ -377,7 +377,7 @@ function initLayout(a)a.panel=g.baseJsonUI:new"UI_fashion_strength"a:addWidget(a
 _B(_M,"addEffectName",6024,"loadRes",1081,"removeRes",1084,"clear",5035,"createEventTable",5060,"createTabSound",2747,"addHeroView",6162,"removeHeroView",4263)
 function update(a)local b=a.proxy.dress_info[a.current_id]local c=b+1 if b>=g.mainData_TM.userdata.reinforceMax_fashion then c=b end a.label_levelBefore:setText(b)a.label_levelAfter:setText(c)for d=1,4 do local e=a.record.grow_attr[d]if e then a[string.format("image_attr%s_bg",d)]:setVisible(true)local f=g.databaseManager.affixReader:getName(e[1])a["label_attrName"..d]:setText(f)a["label_attr"..d]:setText(e[2]*(b-1))a["label_attrNew"..d]:setText(e[2]*(c-1))else a[string.format("image_attr%s_bg",d)]:setVisible(false)end end a:updateGift()if b>=g.mainData_TM.userdata.reinforceMax_fashion then a.image_itemBg:setVisible(false)a.label_max:setVisible(true)return end a.item_use=a.record.strength_item_use[b]a.item_num=a.record.strength_item_num[b]a.copper=a.record.strength_copper_num[b]a.label_copper:setText(a.copper)for h=1,2 do a:updateItem(h,a.item_use[h],a.item_num[h])end end
 _BT(_M,"updateItem",7530)
-_B(_M,"updateGift",7974,"getUnlockGift",4934)
+_B(_M,"getUnlockGift",4934) _BT(_M,"updateGift",7974)
 _BT(_M,"onButtonStrength",8157,"onButtonStrengthAuto",8170)
 _B(_M,"playEffect",1859,"playLvUpEffect",1225)
 _BT(_M,"getName",401) end)

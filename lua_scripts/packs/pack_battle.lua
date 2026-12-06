@@ -5536,7 +5536,7 @@ end
 local k=function(b)
 if a.isforceTimeScale1==true then
 g.alertSuspend:showAlert(lang("translate_3264"))
-_FIGHTLOGIC:setTimeScale(1,true)
+_FIGHTLOGIC:setTimeScale(1,1)
 a.view.speedUpBtn:loadTextureNormal("gameImage/fightImage/speed".. 1 ..".png")
 return
 end
@@ -5561,11 +5561,7 @@ local m=g.localDataManager:getNumber(g.pid..g.noteConst.NOTE_TIME_SCALE)or 0
 m=m<=0 and(1+l)or m
 _FIGHTLOGIC.speed=h
 local n=CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN)
-if n then
-_FIGHTLOGIC:setTimeScale(h+m)
-else
 _FIGHTLOGIC:setTimeScale(h)
-end
 CCUserDefault:sharedUserDefault():setIntegerForKey(d,f)
 CCUserDefault:sharedUserDefault():flush()
 a.view.speedUpBtn:loadTextureNormal("gameImage/fightImage/speed"..f..".png")

@@ -323,7 +323,7 @@ return true
 end
 end
 end
-_B(_M,"enterShow",6719,"playStartEffect",2061)
+_B(_M,"playStartEffect",2061) _BT(_M,"enterShow",6719)
 function updateBaseLayer(a)
 local b=g.mainData.legionBattleData:getWarInfoByCityId(a._city_id)
 if b and b[a._round]then
@@ -1069,7 +1069,7 @@ a._is_receive_end=true
 end
 end
 end
-_B(_M,"stopActions",7680,"resumeActions",7495,"pauseActionByNode",2300,"resumeActionByNode",2301,"barrageHandler",1123,"closeHandler",5415)
+_B(_M,"stopActions",7680,"resumeActions",7495,"pauseActionByNode",2300,"resumeActionByNode",2301) _BT(_M,"barrageHandler",1123,"closeHandler",5415)
 function bigRankHandler(a)
 local b=CCArray:create()
 b:addObject(CCScaleTo:create(0.2,1,0.21))
@@ -1109,7 +1109,7 @@ b["Image_rankBg"]=g.soundConst.SOUND_UI_NORMAL_CLICK
 b["Button_jump"]=g.soundConst.SOUND_UI_NORMAL_CLICK
 return b
 end
-_B(_M,"getName",506,"loadRes",2,"removeRes",2) end)
+_B(_M,"loadRes",2,"removeRes",2) _BT(_M,"getName",506) end)
 _R("game/game_TM/modules_TM/legionBattle/fight/LegionBatttleFightUtil",function(...) module(...,seeall("lib.Class"),_PS)
 UIEffectUtil=_RU"UIEffectUtil"
 _streak_name_talbe=nil

@@ -650,7 +650,7 @@ function getJsonName(a)return"UI_starSoul_page5"end
 function getPointNum(a)return 4 end end)
 _R("game/modules/starSoul/component/StarSoulLevelUpPanel",function()return function(...)
 module(...,seeall("ui.BasePanel"),package.seeall)UIEffectUtil=require("ui.UIEffectUtil")StarSoulProxy=require("game.modules.starSoul.StarSoulProxy")
-StarSoulPointIcon=require("scripts.game.modules.starSoul.component.StarSoulPointIcon")ArmSucessEffectUtil=require("game.modules.arm.ArmSucessEffectUtil")
+StarSoulPointIcon=require("game.modules.starSoul.component.StarSoulPointIcon")ArmSucessEffectUtil=require("game.modules.arm.ArmSucessEffectUtil")
 function dispose(self)self:removeNoter()self._proxy=nil super.dispose(self)end
 function ctor(self,options,args)super.ctor(self)if type(args)=="table"then self._info=args self._id=self._info["dbItem"]["id"]
 else self._id=args end self._proxy=StarSoulProxy:ins()self:dataReady()end

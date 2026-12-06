@@ -44,9 +44,9 @@ nil,lang("translate_1100"),lang("translate_1101"),lang("translate_1102"),lang("t
 notice_str={lang("armMaster_45"),lang("armMaster_46"),lang("armMaster_47"),lang("armMaster_48"),lang("armMaster_49"),lang("armMaster_58")}
 levelRequire_str={lang("armMaster_50"),lang("armMaster_51"),lang("armMaster_52"),lang("armMaster_53"),lang("armMaster_54"),lang("armMaster_59"),
 nil,lang("translate_1105"),lang("translate_1106"),lang("translate_1108"),lang("translate_1107"),lang("translate_1109"),nil,lang("translate_1825"),lang("translate_2021")}
-_B(_M,"onButtonHandler",8120)
+_BT(_M,"onButtonHandler",8120)
 _BT(_M,"getArmsByMasterId",7776,"getMasterLevel",7132)
 _B(_M,"createEventTable",533)
 function setArms(a,b)a.listView:resetData(b)end
-_B(_M,"setAttr",8213)
+_BT(_M,"setAttr",8213)
 function getName(a)return g.panelNameConst_TM.armMaster end end)

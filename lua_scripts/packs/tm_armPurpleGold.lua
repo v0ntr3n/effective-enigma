@@ -94,7 +94,7 @@ j=ArmPurpleGoldSuitTipsAttrItem:new()
 j:setDataInfo(r,f,d)
 a.listView:pushBackCustomItem(j)
 end
-_B(_M,"initArmAttr",8403,"getSuitAttr",7222)
+_BT(_M,"initArmAttr",8403,"getSuitAttr",7222)
 _BT(_M,"getName",344) end)
 _R("game/game_TM/modules_TM/armPurpleGold/ArmPurpleGoldOkPanel",function(...) module(...,seeall"game.game_TM.modules_TM.armRed.ArmToRedOkPanel",_PS)ArmConst=_RC"ArmConst"ArmRedProxy=_RT"armRed.ArmRedProxy"jinengjiesuoTX="common/jinengjiesuoTX"
 _B(_M,"loadRes",2420,"removeRes",2423,"parseArgs",5326)
@@ -190,7 +190,7 @@ end end)
 _R("game/game_TM/modules_TM/armPurpleGold/ArmPurpleGoldProxy",function(...) module(...,_SC"BaseProxy",_PS)
 ArmConst=_RC"ArmConst"
 BagConsts=_RM"bag.BagConst.BagConsts"
-_B(_M,"ins",951,"ctor",4935)
+_B(_M,"ins",951) _BT(_M,"ctor",4935)
 function sendArmToPurpleGold(a,b,c)
 if(a:isArmCanToPurpleGold(b,true)==false)then
 return
@@ -777,7 +777,7 @@ _R("game/game_TM/modules_TM/armPurpleGold/AwakePurpleGoldGiftDesPanel",function(
 ArmPurpleGoldConst=_RT"armPurpleGold.ArmPurpleGoldConst"
 _B(_M,"ctor",5681,"initLayout",6358)
 _BT(_M,"getName",354)
-_B(_M,"dispose",224,"initGift",4180) end)
+_B(_M,"dispose",224) _BT(_M,"initGift",4180) end)
 _R("game/game_TM/modules_TM/armPurpleGold/AwakePurpleGoldPanel",function(...) module(...,_SM"armPurpleGold.AwakePurpleGoldPanel",_PS)
 ResourcesUI=_RT"uiModule.ResourcesFreeCombineUI"
 BaseItemBigIcon=require("game.game_TM.struct_TM.itemIcon.BaseItemBigIcon")
@@ -1010,7 +1010,7 @@ _R("game/game_TM/modules_TM/armPurpleGold/TreasurePurpleGoldGiftDesPanel",functi
 ArmPurpleGoldConst=_RT"armPurpleGold.ArmPurpleGoldConst"
 _B(_M,"ctor",5681,"initLayout",6360)
 _BT(_M,"getName",495)
-_B(_M,"dispose",224,"initGift",4180) end)
+_B(_M,"dispose",224) _BT(_M,"initGift",4180) end)
 _R("game/game_TM/modules_TM/armPurpleGold/TreasurePurpleGoldPanel",function()return function(...) module(...,_SM"armPurpleGold.TreasurePurpleGoldPanel",_PS)
 _M=getfenv(1)
 local _AwakePurpleGoldTM=_RT"armPurpleGold.AwakePurpleGoldPanel"

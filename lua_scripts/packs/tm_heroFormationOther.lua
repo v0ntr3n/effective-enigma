@@ -217,7 +217,7 @@ function onTouchSlot(self,index)if self.ban_touch_soulStone then return end loca
 local hid=proxy.heroFormationInfo["position"][self.currentPosition]if(hid==nil)then return end local info=proxy.heroFormationInfo:getSoulJadeInfo(self.currentPosition)
 local item=info:getItem(index)if(item)then g.moduleManager.open(g.panelNameConst.soulJadeMainPanel,{item=item,["type"]=0,["is_other_view"]=true})
 end end function checkShowSlot(self,bl)local slot=self.jsonUI:getUIByName("Image_hunshi_slot1")if self.heroInfo then
-local canAdd=require("game.game_TM.modules_TM.heroSoulStone.SoulStoneProxy"):ins():checkCanAddSoulStone(self.heroInfo.htid)or false
+local canAdd=require("game.modules.heroSoulStone.SoulStoneProxy"):ins():checkCanAddSoulStone(self.heroInfo.htid)or false
 slot:setVisible(canAdd)else slot:setVisible(false)end end
 end end,true)
 _R("game/game_TM/modules_TM/heroFormationOther/component/HeroSoulStoneSlotGroup",function()return function(...)
@@ -234,7 +234,7 @@ function onTouchSlot(self,index)if self.ban_touch_soulStone then return end loca
 local hid=proxy.heroFormationInfo["position"][self.currentPosition]if(hid==nil)then return end local info=proxy.heroFormationInfo:getSoulStoneInfo(self.currentPosition)
 local item=info:getItem(index)if(item)then g.moduleManager.open(g.panelNameConst.soulStoneMainPanel,{item=item,["type"]=0,["is_other_view"]=true})
 end end function checkShowSlot(self,bl)local slot=self.jsonUI:getUIByName("Image_hunshi_slot1")if self.heroInfo then
-local canAdd=require("game.game_TM.modules_TM.heroSoulStone.SoulStoneProxy"):ins():checkCanAddSoulStone(self.heroInfo.htid)or false
+local canAdd=require("game.modules.heroSoulStone.SoulStoneProxy"):ins():checkCanAddSoulStone(self.heroInfo.htid)or false
 slot:setVisible(canAdd)else slot:setVisible(false)end end
 end end,true)
 _R("game/game_TM/modules_TM/heroFormationOther/component/HeroSpiritSlot",function()return function(...)

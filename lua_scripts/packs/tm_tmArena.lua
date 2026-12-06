@@ -1074,7 +1074,7 @@ a.Panel_effect:removeAllChildrenWithCleanup(true)
 end
 end
 end
-_B(_M,"onTouchSlot",3298)
+_BT(_M,"onTouchSlot",3298)
 function dispose(a)
 g.assetManager:removeRes("common/anjinzhuangbeiTX_saoguang")
 a.panel=nil
@@ -1275,7 +1275,6 @@ a.zhandouliNumber:setScale(1)
 a:_fcChange()
 end
 _B(_M,"_fcChange",2710,"setHeadImage",7045,"_removeHeadImage",2243,"updateCell",2,"dispose",970) end)
-_A("game/game_TM/modules_TM/tmArena/cell/RewardCell","game/game_TM/modules_TM/dota/dotaRank/RewardCell")
 _R("game/game_TM/modules_TM/tmArena/cell/WinnerCell",function()return function(...)
 module(...,seeall("ui.BaseListViewCell"),package.seeall)TmArenaProxy=require("game.game_TM.modules_TM.tmArena.TmArenaProxy")
 LihuiSprite=require("ui.lihui.LihuiSprite")

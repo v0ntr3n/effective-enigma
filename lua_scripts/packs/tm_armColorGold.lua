@@ -117,7 +117,7 @@ i=ArmColorGoldSuitTipsAttrItem:new()
 i:setDataInfo(y,e,d)
 a.listView:pushBackCustomItem(i)
 end
-_B(_M,"initArmAttr",8403,"getSuitAttr",7222)
+_BT(_M,"initArmAttr",8403,"getSuitAttr",7222)
 _BT(_M,"getName",337) end)
 _R("game/game_TM/modules_TM/armColorGold/ArmColorGoldOkPanel",function(...) module(...,seeall"game.game_TM.modules_TM.armRed.ArmToRedOkPanel",_PS)ArmConst=_RC"ArmConst"ArmRedProxy=_RT"armRed.ArmRedProxy"jinengjiesuoTX="common/jinengjiesuoTX"
 _B(_M,"loadRes",2420,"removeRes",2423,"parseArgs",5326)
@@ -321,7 +321,7 @@ g.moduleManager.open(g.panelNameConst_TM.bagGuidePanel,{type="item",data=p})
 end
 return false
 elseif q>0 and g.itemFactory_TM:getItemTypeByTid(p)==g.itemConsts.ITEM_TYPE_PET and
-q>require("game.game_TM.modules_TM.pet.PetProxy"):ins():getPetItemMaterialNum(p,b)then
+q>require("game.modules.pet.PetProxy"):ins():getPetItemMaterialNum(p,b)then
 if c then
 g.moduleManager.open(g.panelNameConst_TM.bagGuidePanel,{type="item",data=p})
 end

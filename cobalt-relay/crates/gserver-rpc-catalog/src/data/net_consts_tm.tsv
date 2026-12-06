@@ -45,7 +45,7 @@ CS_REFINERY_REFINERYARMFRAGMENT	tmRefinery.refineryFragment	226	C
 CS_REFINERY_REFINERYSOUL	tmRefinery.refinerySoul	231	C
 CS_DECOMPOSE_REFINERYGODANIMAL	tmRefinery.refineryGodAnimal	236	C
 CS_DECOMPOSE_REBORNGODANIMAL	tmRefinery.rebornGodAnimal	241	C
-CS_COMPOSE_TREASURE	emExchange.composeTreasure	246	C
+CS_COMPOSE_TREASURE	tmExchange.composeTreasure	246	C
 CS_GET_MAIL_DATA	tmMail.getMailBoxList	254	C
 CS_MAIL_READALLMAIL	tmMail.readAllMail	258	C
 SC_NEWMAIL	tmRe.mail.newMail	263	S

@@ -96,6 +96,7 @@ local k={year=tonumber(j),month=e,day=f,hour=g,min=h,sec=i}
 return os.time(k)
 end
 function getSecondByString3(a,b,c)
+if type(b)~="string"or#b<8 then return 0 end
 local d=tonumber(string.sub(b,1,4))
 local e=tonumber(string.sub(b,5,6))
 local f=tonumber(string.sub(b,7,8))

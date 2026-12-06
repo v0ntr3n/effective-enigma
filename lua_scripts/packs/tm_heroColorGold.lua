@@ -7,7 +7,7 @@ _BT(_M,"initDes",4872) end)
 _R("game/game_TM/modules_TM/heroColorGold/HeroColorGoldGiftDetailPanel",function(...) module(...,_SU"BasePanel",_PS)
 HeroProxy=_RT"hero.HeroProxy"
 FormationTipUtil=_RT"heroFormation.FormationTipUtil"
-_B(_M,"dispose",224,"ctor",5912,"initLayout",8077,"createEventTable",7105,"createTabSound",1979,"updateUI",7696,"updateGift",8273,"updateLimit",7086)
+_B(_M,"dispose",224,"ctor",5912,"initLayout",8077,"createEventTable",7105,"createTabSound",1979) _BT(_M,"updateUI",7696,"updateGift",8273,"updateLimit",7086)
 _BT(_M,"getName",418) end)
 _R("game/game_TM/modules_TM/heroColorGold/HeroColorGoldGiftPanel",function(...) module(...,_SU"BasePanel",_PS)
 HeroProxy=_RT"hero.HeroProxy"
@@ -16,7 +16,7 @@ _B(_M,"dispose",224,"ctor",5526,"initLayout",8008)
 _BT(_M,"createEventTable1",5655)
 _B(_M,"createTabSound1",4368,"createEventTable2",4111,"createTabSound2",3610)
 _BT(_M,"resetGift",6858,"onIcon",5658)
-_B(_M,"updateUI",7657)
+_BT(_M,"updateUI",7657)
 _BT(_M,"getName",419) end)
 _R("game/game_TM/modules_TM/heroColorGold/HeroColorGoldOkPanel",function(...) module(...,seeall("game.game_TM.modules_TM.heroFormation.component.HeroProgressOkPanel"),_PS)
 _B(_M,"parseArgs",4116)

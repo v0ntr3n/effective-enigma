@@ -2,7 +2,7 @@ local _P=require("packs.init") local _R=_P.r local _B=_P.b local _BT=_P.bt local
 _R("game/game_TM/modules_TM/armRed/ArmRedProxy",function(...) module(...,_SC"BaseProxy",_PS)
 ArmConst=_RC"ArmConst"
 BagConsts=_RM"bag.BagConst.BagConsts"
-_B(_M,"ins",951,"ctor",4935)
+_B(_M,"ins",951) _BT(_M,"ctor",4935)
 _BT(_M,"isCanToRed",7819)
 function sendToRed(a,b,c)
 if(a:isCanToRed(b,true)==false)then
@@ -227,9 +227,9 @@ a:updateGift()
 a:updateAttr()
 a.master_level=a:getMasterLevel()
 end
-_B(_M,"updateMax",8381)
+_BT(_M,"updateMax",8381)
 _BT(_M,"onPanelIcon",5426,"updateMaterial",8177)
-_B(_M,"updateAttr",8425,"updateGift",6338,"getNextGift",5269,"onButtonToRed",5643)
+_B(_M,"getNextGift",5269,"onButtonToRed",5643) _BT(_M,"updateAttr",8425,"updateGift",6338)
 function onButtonToRedQuick(a)
 if(a.arm:isStarMax())then
 return
@@ -282,9 +282,9 @@ _BT(_M,"getName",346) end)
 _R("game/game_TM/modules_TM/armRed/ArmRedUpgradeStarUnlockGiftPanel",function(...) module(...,seeall"game.game_TM.modules_TM.arm.component.AwakeArmAdvanceOkPanel",_PS)ArmRedStarView=_RT"armRed.ArmRedStarView"ArmConst=_RC"ArmConst"chongwushengxingTX_bomb="common/chongwushengxingTX_bomb"chongwushengxingTX_juanzhou="common/chongwushengxingTX_juanzhou"hongzhuangTX_xishou="common/hongzhuangTX_xishou"hongzhuangTX_fire="common/hongzhuangTX_fire"
 _B(_M,"initLayout",8398,"loadRes",4439,"removeRes",4440,"playEffect",8058)
 function parseArgs(a,b)a.arm=b.arm a.level_index_before=b.level_index_before or a.arm.star_level_index and a.arm.star_level_index-1 a.gift_id=b.gift_id a.play_master_fun=b.play_master_fun end
-_B(_M,"updateValue",7573)
+_BT(_M,"updateValue",7573)
 function updateValueArm(a)local b,c=a.arm:getStarRankAndLevelWithLevelIndex(a.level_index_before)local d,e=a.arm.star_rank,a.arm.star_level local f=a.arm:getStarAttrMapTemp(b,a.level_index_before)local h=a.arm:getStarAttrMapTemp(a.arm.star_rank,a.arm.star_level_index)a.star1:setStarNum(b)a.star2:setStarNum(d)local i={1,4,5,9}local j=0 a.attr_add={}for k=1,4 do local l=i[k]local m,n=f[l],h[l]local o=g.databaseManager.affixReader:getName(l)if n>0 then j=j+1 local p=a[string.format("label_attrName%s",j)]local q=a[string.format("label_attrBefore%s",j)]local r=a[string.format("label_attrAfter%s",j)]local s=a[string.format("label_num%s",j)]local t=a[string.format("image_point%s",j)]local u=a[string.format("image_add%s",j)]p:setText(o)q:setText(m)r:setText(n)s:setText(0)a.attr_add[j]=n-m end end for v=j+1,4 do local w=a[string.format("label_attrName%s",v)]local x=a[string.format("label_attrBefore%s",v)]local y=a[string.format("label_attrAfter%s",v)]local z=a[string.format("label_num%s",v)]local A=a[string.format("image_point%s",v)]local B=a[string.format("image_add%s",v)]w:setVisible(false)x:setVisible(false)y:setVisible(false)z:setVisible(false)A:setVisible(false)B:setVisible(false)end end
-_B(_M,"updateValueDefault",8127,"playAction",7996,"addArmatureFirst",6782,"addArmatureShadow",7802,"addArmature",7773)
+_B(_M,"playAction",7996,"addArmatureFirst",6782,"addArmatureShadow",7802,"addArmature",7773) _BT(_M,"updateValueDefault",8127)
 _BT(_M,"getName",347)
 _B(_M,"clear",1897) end)
 _R("game/game_TM/modules_TM/armRed/ArmToRedPanel",function(...) module(...,_SU"BasePanel",_PS)
@@ -353,7 +353,7 @@ _BT(_M,"getName",348) end)
 _R("game/game_TM/modules_TM/armRed/AwakeRedUpgradeStarPanel",function(...) module(...,seeall("game.game_TM.modules_TM.armRed.ArmRedUpgradeStarPanel"),_PS)
 _B(_M,"initLayout",3063)
 _BT(_M,"updateMaterial",8165)
-_B(_M,"updateGift",6437,"getNextGift",5692,"onButtonToRed",4488)
+_B(_M,"getNextGift",5692,"onButtonToRed",4488) _BT(_M,"updateGift",6437)
 _BT(_M,"onPanelIcon",5940,"showGiftPanel",6832,"getName",355) end)
 _R("game/game_TM/modules_TM/armRed/AwakeToRedPanel",function(...) module(...,seeall("game.game_TM.modules_TM.armRed.ArmToRedPanel"),_PS)
 _BT(_M,"regNote",1430,"removeNote",841)
@@ -423,5 +423,5 @@ _B(_M,"initLayout",5268)
 _BT(_M,"updateMaterial",8200)
 _B(_M,"onButtonToRed",4489)
 _BT(_M,"onPanelIcon",5574)
-_B(_M,"updateGift",6436,"getNextGift",5692,"getMasterLevel",3721)
+_B(_M,"getNextGift",5692,"getMasterLevel",3721) _BT(_M,"updateGift",6436)
 _BT(_M,"getPlayMasterFun",6551,"showGiftPanel",7125,"getName",496) end)

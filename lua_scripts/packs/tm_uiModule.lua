@@ -636,7 +636,7 @@ end
 end
 a:setOutSideClose(true)
 end
-_B(_M,"addRichText",6221,"_initLayout",8006,"_createEvents",4187,"createTabSound",4373,"_cancelHandler",1769,"_sureBtnHandler",6012,"clear",2)
+_B(_M,"addRichText",6221,"_initLayout",8006,"_createEvents",4187,"createTabSound",4373,"_cancelHandler",1769,"clear",2) _BT(_M,"_sureBtnHandler",6012)
 function dispose(a)
 if a.alertType==1 and a.ck_box:getSelectedState()==true then
 if a._selectCb then

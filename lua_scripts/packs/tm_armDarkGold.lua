@@ -75,7 +75,7 @@ local y=ArmDetailInfoCell:new()
 y:setData(c.des or"")
 a.listView:pushBackCustomItem(y)
 end
-_B(_M,"getSuitAttr",7222)
+_BT(_M,"getSuitAttr",7222)
 _BT(_M,"getName",339) end)
 _R("game/game_TM/modules_TM/armDarkGold/ArmDarkGoldOkPanel",function(...) module(...,seeall"game.game_TM.modules_TM.armRed.ArmToRedOkPanel",_PS)ArmConst=_RC"ArmConst"ArmRedProxy=_RT"armRed.ArmRedProxy"jinengjiesuoTX="common/jinengjiesuoTX"
 _B(_M,"loadRes",2420,"removeRes",2423,"parseArgs",5326)
@@ -779,7 +779,7 @@ _B(_M,"getEffectPos",543,"addArmBg",5949)
 _BT(_M,"updateCondition",7675,"onPanelAttr",7342)
 _B(_M,"onButtonToDarkGold",8034)
 _BT(_M,"getName",456,"updateMaterials",8394,"onPanelIcon",6847)
-_B(_M,"initJieItem",6722,"updateJieItem",8241,"updateAttrValue",8280)
+_B(_M,"initJieItem",6722,"updateJieItem",8241) _BT(_M,"updateAttrValue",8280)
 function updateGift(a)
 if(a.arm:isDarkGoldMax())then
 a.panel_gold_gift:setVisible(false)

@@ -1,12 +1,12 @@
 local _P=require("packs.init") local _R=_P.r local _B=_P.b local _BT=_P.bt local _PS=package.seeall local _SU=_P.su local _SC=_P.sc local _RT=_P.rt local _RU=_P.ru
 _R("game/game_TM/modules_TM/heroDress/HeroDressBookAttrPanel",function(...) module(...,_SU"BasePanel",_PS)HeroDressData=g.mainData_TM.heroDressData
-_B(_M,"ctor",3416,"initLayout",3897,"init",5236,"createItem",7815)
+_B(_M,"ctor",3416,"initLayout",3897,"init",5236) _BT(_M,"createItem",7815)
 _BT(_M,"getName",422) end)
 _R("game/game_TM/modules_TM/heroDress/HeroDressBookGiftPanel",function(...) module(...,_SU"BasePanel",_PS)
 HeroDressBookGiftCell=_RT"heroDress.component.HeroDressBookGiftCell"
 HeroDressData=g.mainData_TM.heroDressData
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-_B(_M,"ctor",3269,"initLayout",6357,"cellCreater",4103,"init",145,"createGiftItems",5842)
+_B(_M,"ctor",3269,"initLayout",6357,"cellCreater",4103,"init",145) _BT(_M,"createGiftItems",5842)
 _BT(_M,"getName",423) end)
 _R("game/game_TM/modules_TM/heroDress/HeroDressProxy",function(...) module(...,_SC"BaseProxy",_PS)_ins=nil
 _B(_M,"ins",951)
@@ -81,7 +81,7 @@ a:loadArmatureRes(d["motion_id"])
 end
 return c
 end
-_B(_M,"getLihuiId",4985,"getMotionId",4986,"_moveEndCb",1803,"setIntroduction",3729,"setAllAttr",8341,"setAttr",8121,"update",8313,"createEventTable",5895,"createTabSound",3835,"onButtonTujian",2097,"onButtonQiehuan",6143)
+_B(_M,"getLihuiId",4985,"getMotionId",4986,"_moveEndCb",1803,"setIntroduction",3729,"update",8313,"createEventTable",5895,"createTabSound",3835,"onButtonQiehuan",6143) _BT(_M,"setAllAttr",8341,"setAttr",8121,"onButtonTujian",2097)
 function onButtonHuoqu(a)
 local b=a.dress_data_list[a.select_index]
 if(not b["is_have"])then

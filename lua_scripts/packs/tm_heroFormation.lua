@@ -300,7 +300,7 @@ if(g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_68,true)
 return
 end
 if(a.heroInfo)then
-local b=require("game.game_TM.modules_TM.heroSpirit.SpiritProxy")
+local b=require("game.modules.heroSpirit.SpiritProxy")
 b:ins():sendAddMultiSpirit(a.currentPosition)
 else
 g.alertSuspend:showAlert(lang("hero_formation_alert_1"))
@@ -712,9 +712,9 @@ end
 return false
 end
 _BT(_M,"getToFitBrochure",6976)
-_B(_M,"getToFitBingFu",6223,"getToFitBingShu",6224)
+_BT(_M,"getToFitBingFu",6223,"getToFitBingShu",6224)
 _BT(_M,"getToFitPloy",6226)
-_B(_M,"getToFitJobSkill",6225)
+_BT(_M,"getToFitJobSkill",6225)
 function getToFitSpirits(a,b,c)
 local d={}
 local e={}
@@ -954,7 +954,7 @@ self:updateButtonBreach()self:updateButtonJointSkill()self:updateButtonDarkGold(
 self:updateButtonColorGold()self:updateButtonTrayGold()self:updateButtonGildGold()end
 end end,true)
 _R("game/game_TM/modules_TM/heroFormation/MoraleCalculateData",function(...) module(...,seeall("lib.Class"),_PS)_morale=nil _dirty=nil _ins=nil
-_B(_M,"ins",951,"ctor",7315,"setRedDirty",794)
+_B(_M,"ins",951,"setRedDirty",794) _BT(_M,"ctor",7315)
 function setDirty(a)a._dirty=true end
 function refreshData(a)
 local b
@@ -1210,7 +1210,7 @@ _B(_M,"clearData",2584,"createInstance",239,"dispose",1275,"getInBtn",54) end)
 _R("game/game_TM/modules_TM/heroFormation/component/HeroLvUpUIAdapter",function(...) module(...,seeall"lib.Class",_PS)BaseItemIcon=_RT"heroFormation.component.HeroLvUpItemIcon"HeroProxy=_RT"hero.HeroProxy"AttrCalculateUtil=_RT"heroFormation.AttrCalculateUtil"UIEffectUtil=require"ui.UIEffectUtil"ProgressBarAdapter=require"ui.progressBar.ProgressBarAdapter"itemList=nil isBtnAvailable=nil
 _B(_M,"ctor",4427,"initLayout",8247)
 _BT(_M,"regNote",3455,"removeNote",2378,"onBagChange",5958)
-_B(_M,"playEffect",1859,"update",2464,"setHeroInfo",2156,"updateValue",8220,"getProgressExpMap",3965)
+_B(_M,"playEffect",1859,"update",2464,"setHeroInfo",2156,"getProgressExpMap",3965) _BT(_M,"updateValue",8220)
 _BT(_M,"initItem",7543)
 _B(_M,"createEventTable",7007,"createTabSound",4995)
 _BT(_M,"onTouchSlot",4017)
@@ -1370,7 +1370,7 @@ b["Image_frame3"]=58
 return b
 end
 _BT(_M,"regNote",1430,"removeNote",841,"onBagChange",8423)
-_B(_M,"updateGift",7944)
+_BT(_M,"updateGift",7944)
 _BT(_M,"onTouchSlot1",4991,"onTouchSlot2",6499,"onTouchSlot3",7366)
 function showProgressOk(a,b)
 g.moduleManager.open(g.panelNameConst_TM.heroProgressOk,{heroInfo=a.heroInfo,newLevel=b})
@@ -1512,7 +1512,7 @@ y:setText(C)
 end
 a:updateCopper(a.progress_record["progress_copper_cost"]or 0)
 end
-_B(_M,"updateCopper",6665,"updateValue_max",7682,"initSlot",7000,"checkHeroAvailable",102,"dispose",2543,"regGuide",634)
+_B(_M,"updateCopper",6665,"initSlot",7000,"checkHeroAvailable",102,"dispose",2543,"regGuide",634) _BT(_M,"updateValue_max",7682)
 function getGuideName(a)return"HeroProgressUIAdapter"end
 _B(_M,"guideProcess",7538,"guideClear",108) end)
 _R("game/game_TM/modules_TM/heroFormation/component/HeroSoulJadeSlotGroup",function(...) module(...,seeall"lib.Class",_PS)FormationUtil=_RT"heroFormation.FormationUtil"HunYuSlot=_RT"heroFormation.component.HeroSoulJadeSlot"SoulStoneItem=_RS"item.SoulStoneItem"ItemFactory=require"game.game_TM.struct_TM.item.ItemFactory":ins()SLOT_NUM=1 currentPosition=nil jsonUI=nil updateCallback=nil
@@ -1526,7 +1526,7 @@ _B(_M,"createSlot",5723,"createEventTable",4707,"createTabSound",3940,"checkSlot
 _BT(_M,"checkSlot",5710,"setCurrentPosition",7215)
 _B(_M,"slotClear",3067,"getSlot",1520,"slotAddItem",2326,"slotRemoveItem",1854)
 function onTouchSlot(a,b)if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_213,true)==false then return end local c=g.mainData_TM.heroFormationData.position[a.currentPosition]if c==nil then return end local d=g.mainData_TM.heroFormationData:getSoulJadeInfo(a.currentPosition)local e=d:getItem(b)if e then g.moduleManager.open(g.panelNameConst.soulJadeMainPanel,{item=e,type=1})else local f,h=FormationUtil:getToFitSoulJade(a.currentPosition,b)if#f>0 or#h>0 then local i={}i.formationPos=a.currentPosition i.pos=b i.bagItems=f i.heroItems=h g.moduleManager.open(g.panelNameConst_TM.soulJadeSelectPanel,i)else local j=g.databaseManager_TM.currentConfigReader:getConfig().hunyu_guide[b]g.moduleManager.open(g.panelNameConst_TM.bagGuidePanel,{type="item",data=j})end end end
-function checkShowSlot(a,b)local c=a.jsonUI:getUIByName"Image_hunyu_slot1"local d=g.mainData_TM.heroFormationData.position[a.currentPosition]if not d then c:setVisible(false)return end local e=g.mainData_TM.herosData:getHeroInfo(d)if e then local f=require"game.game_TM.modules_TM.heroSoulJade.SoulStoneProxy":ins():checkCanAddSoulStone(e.htid)or false if not f then a:slotRemoveItem()end c:setVisible(f)else c:setVisible(false)end end end)
+function checkShowSlot(a,b)local c=a.jsonUI:getUIByName"Image_hunyu_slot1"local d=g.mainData_TM.heroFormationData.position[a.currentPosition]if not d then c:setVisible(false)return end local e=g.mainData_TM.herosData:getHeroInfo(d)if e then local f=require"game.modules.heroSoulStone.SoulStoneProxy":ins():checkCanAddSoulStone(e.htid)or false if not f then a:slotRemoveItem()end c:setVisible(f)else c:setVisible(false)end end end)
 _R("game/game_TM/modules_TM/heroFormation/component/HeroSoulStoneSlotGroup",function(...) module(...,seeall"lib.Class",_PS)FormationUtil=_RT"heroFormation.FormationUtil"HunShiSlot=_RT"heroFormation.component.HeroSoulStoneSlot"SoulStoneItem=_RS"item.SoulStoneItem"ItemFactory=require"game.game_TM.struct_TM.item.ItemFactory":ins()SLOT_NUM=1 currentPosition=nil jsonUI=nil updateCallback=nil
 _B(_M,"ctor",983,"dispose",990)
 _BT(_M,"regNote",6937,"removeNote",6186)
@@ -1538,7 +1538,7 @@ _B(_M,"createSlot",5722,"createEventTable",4706,"createTabSound",3939,"checkSlot
 _BT(_M,"checkSlot",5711,"setCurrentPosition",7216)
 _B(_M,"slotClear",3067,"getSlot",1520,"slotAddItem",2326,"slotRemoveItem",1854)
 function onTouchSlot(a,b)if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_213,true)==false then return end local c=g.mainData_TM.heroFormationData.position[a.currentPosition]if c==nil then return end local d=g.mainData_TM.heroFormationData:getSoulStoneInfo(a.currentPosition)local e=d:getItem(b)if e then g.moduleManager.open(g.panelNameConst.soulStoneMainPanel,{item=e,type=1})else local f,h=FormationUtil:getToFitSoulStone(a.currentPosition,b)if#f>0 or#h>0 then local i={}i.formationPos=a.currentPosition i.pos=b i.bagItems=f i.heroItems=h g.moduleManager.open(g.panelNameConst_TM.soulStoneSelectPanel,i)else local j=g.databaseManager_TM.currentConfigReader:getConfig().hunshi_guide[b]g.moduleManager.open(g.panelNameConst_TM.bagGuidePanel,{type="item",data=j})end end end
-function checkShowSlot(a,b)local c=a.jsonUI:getUIByName"Image_hunshi_slot1"local d=g.mainData_TM.heroFormationData.position[a.currentPosition]if not d then c:setVisible(false)return end local e=g.mainData_TM.herosData:getHeroInfo(d)if e then local f=require"game.game_TM.modules_TM.heroSoulStone.SoulStoneProxy":ins():checkCanAddSoulStone(e.htid)or false if not f then a:slotRemoveItem()end c:setVisible(f)else c:setVisible(false)end end end)
+function checkShowSlot(a,b)local c=a.jsonUI:getUIByName"Image_hunshi_slot1"local d=g.mainData_TM.heroFormationData.position[a.currentPosition]if not d then c:setVisible(false)return end local e=g.mainData_TM.herosData:getHeroInfo(d)if e then local f=require"game.modules.heroSoulStone.SoulStoneProxy":ins():checkCanAddSoulStone(e.htid)or false if not f then a:slotRemoveItem()end c:setVisible(f)else c:setVisible(false)end end end)
 _R("game/game_TM/modules_TM/heroFormation/component/HeroSpiritSlotGroup",function(...) module(...,seeall"lib.Class",_PS)SLOT_NUM=6 HeroConst=_RC"HeroConst"FormationUtil=_RT"heroFormation.FormationUtil"UIEffectUtil=require"ui.UIEffectUtil"HeroSpiritSlot=_RT"heroFormation.component.HeroSpiritSlot"currentPosition=nil jsonUI=nil updateCallback=nil
 _BT(_M,"regNote",7205,"removeNote",6495)
 _B(_M,"onToRedOk",4724,"onAdvanceOk",824,"onBagChange",7172,"onHeroOnOK",4220,"update",804,"updateSlot",3311,"onAddSpirit",6123,"onRemoveSpirit",2308)
@@ -1768,7 +1768,7 @@ local m=c.base_attrs_map[k]or 0
 a:setLabel(j+4,l,m)
 end
 end
-_B(_M,"setHeroInfo",7384,"setLabel",5490,"update",2,"createInstance",239) end)
+_B(_M,"setLabel",5490,"update",2,"createInstance",239) _BT(_M,"setHeroInfo",7384) end)
 _R("game/game_TM/modules_TM/heroFormation/component/attr/AttrItemGift",function(...) module(...,_SU"BaseUI",_PS)_titleLbl=nil
 function ctor(a)a:initLayout()end
 function ctor(a)a:initLayout()end
@@ -1779,7 +1779,7 @@ _BT(_M,"_initGift",8377)
 _B(_M,"update",2,"createInstance",239) end)
 _R("game/game_TM/modules_TM/heroFormation/component/attr/AttrItemMoraleGift",function(...) module(...,seeall("game.game_TM.modules_TM.heroFormation.component.attr.AttrItemGift"),_PS)
 moraleCalculateData=g.mainData_TM.heroFormationData:getMoraleCalculateData()
-_B(_M,"initLayout",2419,"setHeroInfo",696,"_initGift",8372) end)
+_B(_M,"initLayout",2419,"setHeroInfo",696) _BT(_M,"_initGift",8372) end)
 _R("game/game_TM/modules_TM/heroFormation/component/attr/AttrItemSkill",function()return function(...)
 module(...,seeall("ui.BaseUI"),package.seeall)_titlelabel=nil lastY_init=0 gapY_titlePanel=10
 function ctor(self)self:initLayout()end
@@ -1841,7 +1841,7 @@ _titlelabel=nil
 BaseSkillIcon=_RS"icon.BaseSkillIcon"
 _B(_M,"ctor",152,"initLayout",5536)
 _BT(_M,"setHtid",2684)
-_B(_M,"setHeroInfo",1834,"getSkillValue",6263,"getSkillDes",6081,"_initSkill",8306,"update",2,"createInstance",239) end)
+_B(_M,"setHeroInfo",1834,"getSkillValue",6263,"getSkillDes",6081,"update",2,"createInstance",239) _BT(_M,"_initSkill",8306) end)
 _R("game/game_TM/modules_TM/heroFormation/component/attr/HeroAttrUIAdapter",function(...) module(...,seeall("lib.Class"),_PS)
 AttrItemExp=_RT"heroFormation.component.attr.AttrItemExp"
 AttrItemAttr=_RT"heroFormation.component.attr.AttrItemAttr"
@@ -1978,7 +1978,7 @@ function getGuideBtn(a)return a.listView end end)
 _R("game/game_TM/modules_TM/heroFormation/component/attr/HeroStarGift",function(...) module(...,seeall("lib.Class"),_PS)
 _B(_M,"dispose",224,"ctor",1015,"initLayout",6051)
 _BT(_M,"setHtid",2876)
-_B(_M,"setHeroInfo",2769,"initGift",8312,"createInstance",239) end)
+_B(_M,"setHeroInfo",2769,"createInstance",239) _BT(_M,"initGift",8312) end)
 _R("game/game_TM/modules_TM/heroFormation/HeroEvaluateInputPanel",function()return function(...)
 module(...,seeall("ui.BasePanel"),package.seeall)HeroProxy=require("game.game_TM.modules_TM.hero.HeroProxy")
 EditBox=require("ui.EditBox")maxLength=40

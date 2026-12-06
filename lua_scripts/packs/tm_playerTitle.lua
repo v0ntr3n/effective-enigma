@@ -13,7 +13,7 @@ UIEffectUtil=_RU"UIEffectUtil"
 heroTitleProxy=_RT("playerTitle.HeroTitleProxy"):ins()
 _B(_M,"ctor",152,"initLayout",8328)
 _BT(_M,"setData",8392)
-_B(_M,"getStrByAttrList",6346,"createTabSound",4381)
+_B(_M,"createTabSound",4381) _BT(_M,"getStrByAttrList",6346)
 function createEventTable(a)
 local b={}
 b["Button_goto"]=
@@ -185,7 +185,7 @@ playerTitleData=g.mainData_TM.playerTitleData
 UIEffectUtil=_RU"UIEffectUtil"
 _B(_M,"ctor",152,"initLayout",8364)
 _BT(_M,"setData",8432)
-_B(_M,"getStrByAttrList",6346,"createTabSound",4381)
+_B(_M,"createTabSound",4381) _BT(_M,"getStrByAttrList",6346)
 function createEventTable(a)
 local b={}
 b["Button_goto"]=
@@ -217,7 +217,7 @@ ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
 playerTitleData=g.mainData_TM.playerTitleData
 heroTitleData=g.mainData_TM.heroTitleData
 HeadIcon=_RU"headIcon.headIcon"
-BaseHeroIcon=require("scripts.game.struct.heroIcon.BaseHeroIcon")
+BaseHeroIcon=require("game.struct.heroIcon.BaseHeroIcon")
 heroTitleProxy=_RT("playerTitle.HeroTitleProxy"):ins()
 PlayerTitleItem=_RT"playerTitle.PlayerTitleItem"
 HeroTitleItem=_RT"playerTitle.HeroTitleItem"
@@ -297,7 +297,7 @@ _B(_M,"tabButtonHandler",2761,"refreshButtons",4634)
 _BT(_M,"refreshPanel",8424)
 _B(_M,"resetFilterData",7927)
 _BT(_M,"getName",460)
-_B(_M,"getStrByAttrList",6346)
+_BT(_M,"getStrByAttrList",6346)
 function onEquipTitleChg(a,b)a:refreshPanel()end
 _B(_M,"onTitleDataChg",160)
 _BT(_M,"regNote",5548,"removeNote",4612)

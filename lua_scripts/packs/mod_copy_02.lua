@@ -1245,7 +1245,7 @@ if self._boxes then self._boxes:resetData(chapterId)end g.moduleManager.close(g.
 self:_scheduleAutoCopy()end end)return true end end end end local chapterInfo=g.mainData.copyData:getChapterInfoDtoById(chapterId)
 if chapterInfo and chapterInfo.gotRewards and self._copyChapterDto then local starNum=chapterInfo.starNum or 0
 for boxIdx=1,3 do local reqScore=self._copyChapterDto:getScoreByBoxIndex(boxIdx)if reqScore and reqScore>0 and reqScore<=starNum and chapterInfo.gotRewards:getBitValueByIndex(boxIdx)==0 then
-copyProxy:getChapterStarReward(chapterId,boxIdx,function()if self and(not(tolua and tolua.isnull and tolua.isnull(self)))then
+self._autoCopyInFlight=true copyProxy:getChapterStarReward(chapterId,boxIdx,function()if self and(not(tolua and tolua.isnull and tolua.isnull(self)))then self._autoCopyInFlight=false
 if self._starInfo then self._starInfo:resetData(self._copyChapterDto)end g.moduleManager.close(g.panelNameConst.gainItemListInfoPanel)
 self:_scheduleAutoCopy()end end)return true end end end return false end
 function _runAutoCopyStep(self)if not g._autoCopyEnabled or self._autoCopyInFlight or not self._copyChapterDto then return end

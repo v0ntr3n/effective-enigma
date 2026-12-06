@@ -100,7 +100,7 @@ local c=b.technology_item
 local d,e=g.spendManager_TM:checkIsEnoughByInfo(c[1][1],0,false)
 return e
 end
-_B(_M,"getAttrValue",4230,"getAttrListByLevel",2051,"getStarChangeListData",8291,"getMaxStarChangeListData",7157)
+_B(_M,"getAttrListByLevel",2051,"getStarChangeListData",8291,"getMaxStarChangeListData",7157) _BT(_M,"getAttrValue",4230)
 _BT(_M,"getUnLockListData",7516) end)
 _R("game/game_TM/modules_TM/hunshiAltar/hunshiTech/item/HunshiAltarTechItem",function(...) module(...,_SU"BaseUI",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"

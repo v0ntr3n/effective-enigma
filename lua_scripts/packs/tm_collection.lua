@@ -92,7 +92,7 @@ end
 end
 _B(_M,"refreshAttr",4049,"removeItem",1305)
 _BT(_M,"refreshFashionUI",6783,"refreshGodAnimalUI",6911,"refreshGodArmUI",7212,"refreshDressUI",6913,"refreshHalidomUI",6200,"refreshPierreUI",6912,"refreshPloyUI",6830)
-_B(_M,"addPloySpine",8010,"addEffect",5724,"removeGodArmArmatrueView",5313,"removeHeroArmature",5156,"loadRes",2,"removeRes",2,"addNoter",2,"removeNoter",2,"createTabSound",1920,"createEventTable",4185)
+_B(_M,"addEffect",5724,"removeGodArmArmatrueView",5313,"removeHeroArmature",5156,"loadRes",2,"removeRes",2,"addNoter",2,"removeNoter",2,"createTabSound",1920,"createEventTable",4185) _BT(_M,"addPloySpine",8010)
 _BT(_M,"godAnimalInfoPanel",2544,"getName",384)
 _B(_M,"removeEffect",2,"dispose",3799) end)
 _R("game/game_TM/modules_TM/collection/CollectionHalidomPanel",function(...) module(...,_SU"BasePanel",_PS)
@@ -135,7 +135,7 @@ PROGRESS_BG={
 [3]="public_bg_heroSkin_sphere100.png"
 }
 }
-_B(_M,"ctor",6454,"dataReady",3667)
+_B(_M,"dataReady",3667) _BT(_M,"ctor",6454)
 function initlayout(a)
 a.layout=g.baseJsonUI:new("UI_collection_main")
 a:addWidget(a.layout)
@@ -234,7 +234,7 @@ a._panel_godarm:addTouchEventListener(d)
 a._panel_pierre:addTouchEventListener(d)
 a:addNodeEffect()
 end
-_B(_M,"removeAllBox",4758,"initBox",8234,"initNewBox",8246,"refreshBox",8197,"refreshLike",5055,"refreshUI",6313)
+_BT(_M,"removeAllBox",4758,"initBox",8234,"initNewBox",8246,"refreshBox",8197,"refreshLike",5055,"refreshUI",6313)
 function initAllCollection(a,b)
 a._listView_morecontent:setVisible(false)
 a._listView_morecontent2:setVisible(false)
@@ -306,7 +306,7 @@ a:refreshPierreRp()
 a._image_leftRed:setVisible(a._leftRed)
 a._image_rightRed:setVisible(a._rightRed)
 end
-_B(_M,"refreshFashionRp",3928,"refreshGodAnimalRp",3929,"refreshGodArmRp",3930,"refreshDressRp",4635,"refreshPierreRp",4636,"godAnimalCollectionHandler",1131,"shiZhuangHandler",1130,"godArmHandler",1132,"dressHandler",1129,"halidomHandler",1133,"pierreHandler",1134,"initTimer",2,"_lessTimerChangeFunc",2311,"_lessTimerComplete",168,"removeTime",2120,"loadRes",2,"removeRes",2,"addNoter",4251,"removeNoter",2925,"createTabSound",6664,"createEventTable",7478)
+_B(_M,"initTimer",2,"_lessTimerChangeFunc",2311,"_lessTimerComplete",168,"removeTime",2120,"loadRes",2,"removeRes",2,"createTabSound",6664,"createEventTable",7478) _BT(_M,"refreshFashionRp",3928,"refreshGodAnimalRp",3929,"refreshGodArmRp",3930,"refreshDressRp",4635,"refreshPierreRp",4636,"godAnimalCollectionHandler",1131,"shiZhuangHandler",1130,"godArmHandler",1132,"dressHandler",1129,"halidomHandler",1133,"pierreHandler",1134,"addNoter",4251,"removeNoter",2925)
 function getAllReward(a)
 local b=g.mainData.collectionData:getCollectionConfigStaticData()[a._curIndex or 1]
 local c=b.collection_score
@@ -327,7 +327,7 @@ end
 g.alertSuspend:showAlert(j)
 end
 end
-_B(_M,"getNextIndex",6969,"btnUp",7626,"btnDown",7741,"jiantouClick",3068,"pageChange",6887,"updatePageBtn",5419,"shuoming",1418,"reciveLikeReward",1660,"boxClick",2502)
+_B(_M,"btnUp",7626,"btnDown",7741,"jiantouClick",3068,"pageChange",6887,"updatePageBtn",5419,"reciveLikeReward",1660,"boxClick",2502) _BT(_M,"getNextIndex",6969,"shuoming",1418)
 function checkIsCanShowEff(a,b,c)
 local d=false
 local e=g.mainData.collectionData:getInfo()
@@ -370,7 +370,7 @@ a[d[e]]:setVisible(false)
 end
 end
 end
-_B(_M,"updateCurIndex",7031,"getName",386,"removeEffect",2,"dispose",3800) end)
+_B(_M,"updateCurIndex",7031,"removeEffect",2,"dispose",3800) _BT(_M,"getName",386) end)
 _R("game/game_TM/modules_TM/collection/CollectionMainPanel",function(...) module(...,_SU"BasePanel",_PS)
 CollectionProxy=_RT"collection.CollectionProxy"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
@@ -910,7 +910,7 @@ end end)
 _R("game/game_TM/modules_TM/collection/collectionAttrDetail/CollectionAttrDetailItemAttr",function(...) module(...,_SU"BaseUI",_PS)
 _B(_M,"ctor",152,"initLayout",6359,"createInstance",239)
 _BT(_M,"setData",8406)
-_B(_M,"createItemGift",7835,"createItem",7835) end)
+_BT(_M,"createItemGift",7835,"createItem",7835) end)
 _R("game/game_TM/modules_TM/collection/collectionAttrDetail/CollectionAttrDetailPanel",function(...) module(...,_SU"BasePanel",_PS)
 CollectionAttrDetailItemAttr=_RT"collection.collectionAttrDetail.CollectionAttrDetailItemAttr"
 _B(_M,"ctor",3865,"initLayout",3886,"addDataToUI",4049,"removeItem",1305)

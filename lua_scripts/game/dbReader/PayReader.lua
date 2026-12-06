@@ -50,7 +50,7 @@ local d=b["days"]
 return c>d
 end
 table.sort(g,n)
-for o,p in pairs(g,n)do
+for o,p in pairs(g)do
 table.insert(f,o,p)
 end
 return f

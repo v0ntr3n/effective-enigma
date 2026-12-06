@@ -66,7 +66,7 @@ local v=ArmDetailInfoCell:new()
 v:setData(c.des or"")
 a.listView:pushBackCustomItem(v)
 end
-_B(_M,"getSuitAttr",7222)
+_BT(_M,"getSuitAttr",7222)
 _BT(_M,"getName",342) end)
 _R("game/game_TM/modules_TM/armGold/ArmGoldOkPanel",function(...) module(...,seeall"game.game_TM.modules_TM.armRed.ArmToRedOkPanel",_PS)ArmConst=_RC"ArmConst"ArmRedProxy=_RT"armRed.ArmRedProxy"jinengjiesuoTX="common/jinengjiesuoTX"
 _B(_M,"loadRes",2420,"removeRes",2423,"parseArgs",5326)
@@ -367,7 +367,7 @@ end end)
 _R("game/game_TM/modules_TM/armGold/ArmGoldProxy",function(...) module(...,_SC"BaseProxy",_PS)
 ArmConst=_RC"ArmConst"
 BagConsts=_RM"bag.BagConst.BagConsts"
-_B(_M,"ins",951,"ctor",4935)
+_B(_M,"ins",951) _BT(_M,"ctor",4935)
 _BT(_M,"isArmCanToGold",8369)
 _B(_M,"sendArmToGold",5579)
 function sendArmToGoldQuick(a,b,c)
@@ -553,7 +553,7 @@ _B(_M,"_addValue",2891) end)
 _R("game/game_TM/modules_TM/armGold/AwakeGoldPanel",function(...) module(...,seeall("game.game_TM.modules_TM.armGold.ArmGoldPanel"),_PS)arm=nil
 function getJsonName(a)return"UI_jewel_gold_main"end
 _BT(_M,"getGoldRankMax",2846)
-_B(_M,"getGoldUpReader",272,"getEffectPos",542)
+_B(_M,"getEffectPos",542) _BT(_M,"getGoldUpReader",272)
 function updateCondition(a)
 if(a.arm:isGoldMax())then
 a._lb_gold_condition:setText(lang("translate_1797"))
@@ -659,11 +659,11 @@ _BT(_M,"getName",352) end)
 _R("game/game_TM/modules_TM/armGold/PetGoldPanel",function(...) module(...,seeall"game.game_TM.modules_TM.armGold.ArmGoldPanel",_PS)arm=nil
 function getJsonName(a)return"UI_pet_gold_main"end
 _BT(_M,"getGoldRankMax",2745)
-_B(_M,"loadRes",3671,"removeRes",3674,"getStoneEffectName",99,"getGoldUpReader",274,"getEffectPos",542)
+_B(_M,"loadRes",3671,"removeRes",3674,"getStoneEffectName",99,"getEffectPos",542) _BT(_M,"getGoldUpReader",274)
 _BT(_M,"updateCondition",8071)
 _B(_M,"updateValue",7524)
 _BT(_M,"updateMaterials",8303)
-_B(_M,"updateJieItem",7956,"playUpRankEffect",4216,"updateAttrValue",8271,"updateJiBan",2)
+_B(_M,"updateJieItem",7956,"playUpRankEffect",4216,"updateJiBan",2) _BT(_M,"updateAttrValue",8271)
 _BT(_M,"onPanelAttr",7402,"showUpGoldOkPanel",7317)
 _B(_M,"onButtonToGold",8101)
 _BT(_M,"getName",457)
@@ -672,7 +672,7 @@ _B(_M,"updateDes",7888) end)
 _R("game/game_TM/modules_TM/armGold/TreasureGoldPanel",function(...) module(...,seeall("game.game_TM.modules_TM.armGold.ArmGoldPanel"),_PS)arm=nil
 function getJsonName(a)return"UI_treasure_gold_main"end
 _BT(_M,"getGoldRankMax",2849)
-_B(_M,"getGoldUpReader",276,"getEffectPos",542)
+_B(_M,"getEffectPos",542) _BT(_M,"getGoldUpReader",276)
 function updateCondition(a)
 if(a.arm:isGoldMax())then
 a._lb_gold_condition:setText(lang("translate_1797"))

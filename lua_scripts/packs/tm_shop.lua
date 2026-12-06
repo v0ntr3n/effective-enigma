@@ -886,7 +886,7 @@ _R("game/game_TM/modules_TM/shop/components/refreshTip/ShopRefreshTip",function(
 _B(_M,"ctor",3634,"initlayout",7969,"getTip",6517,"selected",4170,"createTabEvent",5223,"createTabSound",4393,"setRefreshTipStatus",1268,"dispose",1764)
 _BT(_M,"getName",471) end)
 _R("game/game_TM/modules_TM/shop/components/rewardTip/ShopRewardTip",function(...) module(...,_SU"BasePanel",_PS)
-_B(_M,"ctor",3632,"initlayout",7638,"showTip",7901,"createTipText",7968,"_initPic",4155,"clearPic",3199)
+_B(_M,"ctor",3632,"initlayout",7638,"createTipText",7968,"_initPic",4155,"clearPic",3199) _BT(_M,"showTip",7901)
 _BT(_M,"addIcon",6464)
 _B(_M,"selected",4170,"createTabEvent",2654,"createTabSound",1985,"close",2914,"dispose",5267)
 _BT(_M,"getName",472)
@@ -1238,7 +1238,7 @@ a.panel:addEvent(a:createTabEvent())
 a.panel:addTouchBeginSoundMap(a:createTabSound())
 a:_initButtonQuickBuy()
 end
-_B(_M,"_initRefresh",7102,"createTabEvent",6579,"createTabSound",5101)
+_B(_M,"_initRefresh",7102,"createTabSound",5101) _BT(_M,"createTabEvent",6579)
 function _initButtons(a)
 a.tabButtons=TabButtonList:new()
 local b={}
@@ -1624,7 +1624,7 @@ a.panel:addEvent(a:createTabEvent())
 a.panel:addTouchBeginSoundMap(a:createTabSound())
 a:_initButtonQuickBuy()
 end
-_B(_M,"_initRefresh",7102,"createTabEvent",6579,"createTabSound",5101)
+_B(_M,"_initRefresh",7102,"createTabSound",5101) _BT(_M,"createTabEvent",6579)
 function _initButtons(a)
 a.tabButtons=TabButtonList:new()
 local b={}

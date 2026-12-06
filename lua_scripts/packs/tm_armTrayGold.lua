@@ -246,6 +246,6 @@ if d then
 d()
 end
 end
-_B(_M,"isArmCanAddGift",8042,"isAwakeCanAddGift",8044,"isTreasureCanAddGift",8048,"isPetCanAddGift",8046,"isGiftRedPoint",8073)
+_B(_M,"isGiftRedPoint",8073) _BT(_M,"isArmCanAddGift",8042,"isAwakeCanAddGift",8044,"isTreasureCanAddGift",8048,"isPetCanAddGift",8046)
 _BT(_M,"getFormationTrayGoldGiftNum",5666,"getFormationAwakeTrayGoldGiftNum",5673,"getFormationTreasureTrayGoldGiftNum",5677,"getFormationPetTrayGoldGiftNum",5675)
 _B(_M,"getPositionTrayGoldGiftNum",6321) end)

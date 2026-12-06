@@ -1,6 +1,6 @@
 local _P=require("packs.init") local _R=_P.r local _B=_P.b local _BT=_P.bt local _PS=package.seeall local _SM=_P.sm local _RT=_P.rt
 _R("game/game_TM/modules_TM/heroAwake/HeroAwakeOkPanel",function(...) module(...,seeall("game.game_TM.modules_TM.heroFormation.component.HeroProgressOkPanel"),_PS)
-_B(_M,"parseArgs",3227,"updateValue",8250)
+_B(_M,"parseArgs",3227) _BT(_M,"updateValue",8250)
 _BT(_M,"getName",416) end)
 _R("game/game_TM/modules_TM/heroAwake/HeroAwakePanel",function(...) module(...,_SM"heroAwake.HeroAwakePanel",_PS)
 HeroAwakeRotateItem=_RT"heroAwake.HeroAwakeRotateItem"

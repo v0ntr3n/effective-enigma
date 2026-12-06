@@ -221,7 +221,7 @@ a.layout:getUIByName(string.format("Image_yes_%d",f)):setVisible(c[f]>=d[f])
 a.layout:getUIByName(string.format("Image_no_%d",f)):setVisible(c[f]<d[f])
 end
 end
-_B(_M,"setListView",7336,"setSelfRankInfo",7846,"_createTitle",6874)
+_B(_M,"setListView",7336,"_createTitle",6874) _BT(_M,"setSelfRankInfo",7846)
 function refreshUI(a)
 local b=a.proxy:getPagePhase(a.curPage)
 local c=SuperMapConst.COMPETITION_PHASE
@@ -691,7 +691,7 @@ _BT(_M,"setData",5901)
 _B(_M,"initCell",6702,"updateItemNum",5700,"updateCell",5147,"dispose",3669) end)
 _R("game/game_TM/modules_TM/superMap/enterView/cell/SuperMapOpponentcell",function(...) module(...,_SU"BaseListViewCell",_PS)
 SuperMapEnterProxy=_RT"superMap.enterView.SuperMapEnterProxy"
-_B(_M,"ctor",2351,"setData",7305,"_createTitle",6874)
+_B(_M,"ctor",2351,"_createTitle",6874) _BT(_M,"setData",7305)
 function initLayout(a)
 a.panel=g.baseJsonUI:new("UI_clanContend_ListView_opponent_cell_tm")
 a:addChild(a.panel)
@@ -705,7 +705,7 @@ end
 _B(_M,"createTabSound",1987,"createEventTable",3497,"dispose",224) end)
 _R("game/game_TM/modules_TM/superMap/enterView/cell/SuperMapRankcell",function(...) module(...,_SU"BaseListViewCell",_PS)
 SuperMapEnterProxy=_RT"superMap.enterView.SuperMapEnterProxy"
-_B(_M,"ctor",2351,"setData",7929,"_createTitle",6874)
+_B(_M,"ctor",2351,"_createTitle",6874) _BT(_M,"setData",7929)
 function initLayout(a)
 a.panel=g.baseJsonUI:new("UI_clanContend_ListView_rank_cell_tm")
 a:addChild(a.panel)
@@ -1385,7 +1385,7 @@ HeadIcon=_RU"headIcon.headIcon"
 _data=nil
 _type=nil
 _proxy=nil
-_B(_M,"dispose",2514,"removeNoter",2,"addNoter",2,"ctor",3057,"initLayout",8222,"setData",2317,"updateView",8375)
+_B(_M,"dispose",2514,"removeNoter",2,"addNoter",2,"ctor",3057,"initLayout",8222,"setData",2317) _BT(_M,"updateView",8375)
 _BT(_M,"setHeadImage",7307)
 _B(_M,"removeHeadImage",2230,"createInstance",239) end)
 _R("game/game_TM/modules_TM/superMap/mapView/mapComponent/SuperMapReviveItem",function(...) module(...,_SU"BaseUI",_PS)
@@ -1461,7 +1461,7 @@ _B(_M,"isFunctionOpen",8,"methodName",13,"methodArgs",2)
 _BT(_M,"regPush",4900,"unRegPush",2335)
 _B(_M,"setLoginRet",581)
 _BT(_M,"onPushAllData",2471,"onPushBuyGuildGift",7806)
-_B(_M,"parseData",7017,"_parseUserData",5086,"_parseBuilderData",4130,"_parseGuildInfo",1833,"getItemsData",77,"getUserData",97,"dispose",1003) end)
+_B(_M,"_parseUserData",5086,"_parseBuilderData",4130,"_parseGuildInfo",1833,"getItemsData",77,"getUserData",97,"dispose",1003) _BT(_M,"parseData",7017) end)
 _R("game/game_TM/modules_TM/superMap/mapView/mapProxy/SuperMapMapProxy",function(...) module(...,_SC"BaseProxy_TM",_PS)
 SuperMapNetwork=_RT"superMap.SuperMapNetwork"
 _ins=nil

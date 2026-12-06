@@ -35,7 +35,7 @@ adapterMap={}
 adapterMap[PAGE_INFO]=PloyInfoUIAdapter
 resourcesUIMap={}
 resourcesUIMap[PAGE_INFO]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}
-_B(_M,"clear",7345,"ctor",6791,"dataReady",4154,"addSpine",8014,"addEffect",5724,"addResourceUI",4650)
+_B(_M,"clear",7345,"ctor",6791,"dataReady",4154,"addEffect",5724,"addResourceUI",4650) _BT(_M,"addSpine",8014)
 _BT(_M,"addNoter",3464,"removeNoter",2380)
 _B(_M,"loadRes",2922,"removeRes",2924,"initLayout",8223,"createTabSound",6067,"createEventTable",6757)
 _BT(_M,"onButtonGet",4495)
@@ -55,7 +55,7 @@ isActivate=nil
 formationPos=nil
 _B(_M,"ctor",3426)
 function setDbItem(a,b)a.dbItem=b a:initSkill()end
-_B(_M,"initSkill",4151,"getCurrentSkill",4361,"getSkillDes",5381,"getLastSkillDes",5453,"getNextSkills",4640,"getUnlockSkillCurrentLevel",2816,"setLevel",1247,"getMaxLevel",536,"getNextLevel",2577)
+_B(_M,"initSkill",4151,"getCurrentSkill",4361,"getNextSkills",4640,"getUnlockSkillCurrentLevel",2816,"setLevel",1247,"getMaxLevel",536,"getNextLevel",2577) _BT(_M,"getSkillDes",5381,"getLastSkillDes",5453)
 _BT(_M,"getAttrAdd",5454,"getAttrAddCurrent",4699)
 _B(_M,"getNextCost",2972,"isProgressLimit",878)
 _BT(_M,"_calculateAttr",7473)
@@ -78,7 +78,7 @@ _B(_M,"dispose",1694,"ctor",5134)
 _BT(_M,"regNoter",1432,"unregNoter",841)
 _B(_M,"_initLayout",7647,"clearCellAttrs",3923,"createCellAttrs",4047)
 _BT(_M,"update",7993)
-_B(_M,"updateSkill",6460,"updateAttr",7994)
+_B(_M,"updateSkill",6460) _BT(_M,"updateAttr",7994)
 _BT(_M,"_creatEventTb",5702)
 _B(_M,"_creatEventSoundTb",1216,"onUpdate",179) end)
 _R("game/game_TM/modules_TM/ploy/PloyProxy",function(...) module(...,_SC"BaseProxy_TM",_PS)
@@ -148,7 +148,7 @@ formationPos=nil
 pos=nil
 _B(_M,"ctor",4212,"initLayout",7735,"createEventTable",4195,"createTabSound",2274)
 _BT(_M,"onTouchIcon",3906)
-_B(_M,"addItemHandler",5854,"addProgressLevelStar",5602,"setData",7785,"addIcon",5467,"addAttr",3627,"createAttribute",6882,"createLabel",7671,"dispose",2,"createInstance",239) end)
+_B(_M,"addItemHandler",5854,"addProgressLevelStar",5602,"setData",7785,"addIcon",5467,"addAttr",3627,"createAttribute",6882,"dispose",2,"createInstance",239) _BT(_M,"createLabel",7671) end)
 _R("game/game_TM/modules_TM/ploy/component/PloyAttrDetailCell",function(...) module(...,_SU"BaseUI",_PS)_labelHeight=30 _titleHeight=40
 _B(_M,"createInstance",199,"ctor",1013,"init",3898,"setData",7623)
 function createLabel(a,b,c)

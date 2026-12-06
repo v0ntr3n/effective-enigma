@@ -1034,7 +1034,7 @@ _R("game/game_TM/modules_TM/copy/copyEnd/statistics/StatisticsCell2",function(..
 BaseMonsterIcon=_RS"monsterIcon.BaseMonsterIcon"
 ProgressBarWithUI=_RU"progressBar.ProgressBarWithUI"
 module(...,_SU"BaseUI",_PS)
-_B(_M,"createInstance",199,"ctor",6965,"setData",8134,"addHeroIcon",7435,"getDressPic",5164,"dispose",2074) end)
+_B(_M,"createInstance",199,"ctor",6965,"setData",8134,"addHeroIcon",7435,"dispose",2074) _BT(_M,"getDressPic",5164) end)
 _R("game/game_TM/modules_TM/copy/copyEnd/statistics/StatisticsPanel",function(...) StatisticsCell1=_RT"copy.copyEnd.statistics.StatisticsCell1"
 StatisticsCell2=_RT"copy.copyEnd.statistics.StatisticsCell2"
 module(...,_SU"BasePanel",_PS)

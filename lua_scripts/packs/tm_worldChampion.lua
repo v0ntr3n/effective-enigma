@@ -102,7 +102,7 @@ WorldChampionHeroDto=require("game.game_TM.struct_TM.worldChampion.WorldChampion
 _BT(_M,"getName",497)
 _B(_M,"dispose",4983,"_addNote",835,"_removeNote",217,"ctor",2400)
 _BT(_M,"_initLayout",8232)
-_B(_M,"initRankListItem",3030,"setMenuOutSideClose",7588,"clearMenuRootLayout",2234,"showFinished",4324,"_refreshPanel",6496,"setPlayerTitle",8057,"resetBtnPraisestate",2,"_setHeroShow",7114,"_addTimer",3604)
+_B(_M,"initRankListItem",3030,"setMenuOutSideClose",7588,"clearMenuRootLayout",2234,"showFinished",4324,"_refreshPanel",6496,"resetBtnPraisestate",2,"_setHeroShow",7114,"_addTimer",3604) _BT(_M,"setPlayerTitle",8057)
 _BT(_M,"_timerCallBack",4865)
 _B(_M,"moveRankListItem",7408)
 function _creatEventTb(a)
@@ -125,7 +125,7 @@ WorldChampionHeroDto=require("game.game_TM.struct_TM.worldChampion.WorldChampion
 function getName(a)return g.panelNameConst_TM.worldChampionEndPanel_Show end
 _B(_M,"dispose",4983,"_addNote",835,"_removeNote",217,"ctor",2400)
 _BT(_M,"_initLayout",8232)
-_B(_M,"initRankListItem",3030,"setMenuOutSideClose",7588,"clearMenuRootLayout",2234,"showFinished",4324,"_refreshPanel",6496,"setPlayerTitle",8057,"resetBtnPraisestate",2,"_setHeroShow",7114,"_addTimer",3604)
+_B(_M,"initRankListItem",3030,"setMenuOutSideClose",7588,"clearMenuRootLayout",2234,"showFinished",4324,"_refreshPanel",6496,"resetBtnPraisestate",2,"_setHeroShow",7114,"_addTimer",3604) _BT(_M,"setPlayerTitle",8057)
 function _timerCallBack(a)
 local b=g.mainData.timeMachineData:getTmEndTime()
 local c=g.timeManager:getServerTime()
@@ -1203,7 +1203,7 @@ local c=a.panel:getUIByName("Image_photo_frame"..b)
 table.insert(a._heroNodes,c)
 end
 end
-_B(_M,"setPlayerTitle",8074)
+_BT(_M,"setPlayerTitle",8074)
 function freshItem(a,b)
 a._group=b
 a._heroList=a._proxy:getHerosOf8()
@@ -1487,4 +1487,4 @@ a.Panel_fightnum=a.panel:getUIByName("Panel_fightnum")
 a.Label_power=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,0)
 a.Panel_fightnum:addChild(a.Label_power)
 end
-_B(_M,"setData",8086,"_getHeadPicByHtid",7180,"_creatEventTb",2852,"_creatEventSoundTb",1824) end)
+_B(_M,"setData",8086,"_creatEventTb",2852,"_creatEventSoundTb",1824) _BT(_M,"_getHeadPicByHtid",7180) end)

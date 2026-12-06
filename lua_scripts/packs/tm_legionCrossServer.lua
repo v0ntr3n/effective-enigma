@@ -1561,7 +1561,7 @@ _R("game/game_TM/modules_TM/legionCrossServer/setting/LegionCrossServerIconChoos
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
 LegionCrossServerIconChooseChooseCell=_RT"legionCrossServer.setting.LegionCrossServerIconChooseCell"
 LegionCrossServerProxy=_RT"legionCrossServer.LegionCrossServerProxy"
-_B(_M,"ctor",4730)
+_BT(_M,"ctor",4730)
 function init(a)
 a.panel=g.baseJsonUI:new("UI_clan_cross_server_sign_tm")
 a.listview=a.panel:getUIByName("ListView_icon")
