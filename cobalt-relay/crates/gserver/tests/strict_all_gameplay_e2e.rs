@@ -12351,3 +12351,225 @@ fn strict_mine_world_mine_and_assistant_dota_sweep_e2e() {
         server.shutdown();
     }
 }
+
+#[test]
+fn strict_rotating_events_stateful_and_restart_e2e() {
+    let dir = TempDirGuard::new("strict_rotating_events_wave_b");
+    let dev = "strict_rot_wave_b_dev";
+
+    // Session 1: exercise all 11+ rotating events, verify read-back & duplicate-claim guards
+    {
+        let cfg = DaemonConfig::strict_all(dir.path.clone());
+        let server = RunningServer::start(cfg).expect("start strict_all server");
+        let (mut client, _uid, _) = wave2_login_and_enter(
+            server.http_addr,
+            server.tcp_addr,
+            dev,
+            1,
+            "EventTestWaveB",
+            None,
+        );
+        let _ = client.drain_pushes();
+
+        // 1. activity9Years: claim -> getInfo read-back -> duplicate guard + missing 8 RPCs
+        assert_eq!(client.call_rpc("activity9Years.recvLoginReward", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("activity9Years.recvLoginReward", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activity9Years.makeCake", vec![Value::Int(2)], false).err, "ok");
+        assert_eq!(client.call_rpc("activity9Years.openCakeBag", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activity9Years.recvBook", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("activity9Years.recvBook", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activity9Years.recvLuckyScoreReward", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activity9Years.recvCardBoxReward", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activity9Years.recvUnLimitBoxReward", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activity9Years.useVoucher", vec![Value::Int(1)], false).err, "ok");
+        let ll = client.call_rpc("activity9Years.luckyLottery", vec![Value::Int(1)], false);
+        assert_eq!(ll.err, "ok");
+        let bag_st = client.call_rpc("activity9Years.getCakeBagStatus", vec![], false).ret;
+        assert_eq!(bag_st.get_field("get_num").and_then(Value::as_i64), Some(1));
+        let score_st = client.call_rpc("activity9Years.getCakeScoreInfo", vec![], false).ret;
+        assert_eq!(score_st.get_field("personal_score").and_then(Value::as_i64), Some(20));
+        assert_eq!(client.call_rpc("activity9Years.getRankList", vec![], false).err, "ok");
+
+        // 2. activityDailyFundDraw: getSignInfo + sign + buyLotteryTicket + chooseGridItem + lottery + receiveFund
+        assert_eq!(client.call_rpc("activityDailyFundDraw.sign", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("activityDailyFundDraw.sign", vec![Value::Int(1)], false).err, "ok");
+        let sign_info = client.call_rpc("activityDailyFundDraw.getSignInfo", vec![], false).ret;
+        assert_eq!(sign_info.get_field("principal_rebate").and_then(Value::as_i64), Some(100));
+        assert_eq!(client.call_rpc("activityDailyFundDraw.buyLotteryTicket", vec![Value::Int(5)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityDailyFundDraw.chooseGridItem", vec![Value::Int(1), Value::Int(2)], false).err, "ok");
+        let lot = client.call_rpc("activityDailyFundDraw.lottery", vec![], false);
+        assert_eq!(lot.err, "ok");
+        assert_eq!(lot.ret.get_field("lottery_ticket_num").and_then(Value::as_i64), Some(4));
+        assert_eq!(lot.ret.get_field("cur_floor").and_then(Value::as_i64), Some(2));
+        assert_eq!(client.call_rpc("activityDailyFundDraw.getPoolInfo", vec![], false).err, "ok");
+        assert_eq!(client.call_rpc("activityDailyFundDraw.getChargeInfo", vec![], false).err, "ok");
+        assert_eq!(client.call_rpc("activityDailyFundDraw.useVoucher", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityDailyFundDraw.receiveFund", vec![], false).err, "ok");
+        assert_ne!(client.call_rpc("activityDailyFundDraw.receiveFund", vec![], false).err, "ok");
+
+        // 3. activityHeroesTreasure: setUltimatePrize + open + quickOpen + nextLayer + resetLayer + task/recharge
+        assert_eq!(client.call_rpc("activityHeroesTreasure.setUltimatePrize", vec![Value::Int(3)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityHeroesTreasure.openTreasureChestByGold", vec![Value::Int(1), Value::Int(2)], false).err, "ok");
+        assert_ne!(client.call_rpc("activityHeroesTreasure.openTreasureChestByGold", vec![Value::Int(1), Value::Int(2)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityHeroesTreasure.quickOpenTreasureChest", vec![Value::Int(1), Value::Int(2)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityHeroesTreasure.receiveTaskRewards", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("activityHeroesTreasure.receiveTaskRewards", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityHeroesTreasure.nextLayer", vec![], false).err, "ok");
+        let ht_info = client.call_rpc("activityHeroesTreasure.getInfo", vec![], false).ret;
+        assert_eq!(ht_info.get_field("layer_id").and_then(Value::as_i64), Some(2));
+        assert_eq!(ht_info.get_field("ultimate_prize_idx").and_then(Value::as_i64), Some(3));
+        assert_eq!(client.call_rpc("activityHeroesTreasure.resetLayer", vec![], false).err, "ok");
+
+        // 4. activitySecretEdict
+        assert_eq!(client.call_rpc("activitySecretEdict.sign", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("activitySecretEdict.sign", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activitySecretEdict.useVoucher", vec![Value::Int(1)], false).err, "ok");
+        let se_info = client.call_rpc("activitySecretEdict.getInfo", vec![], false).ret;
+        assert_eq!(se_info.get_field("score").and_then(Value::as_i64), Some(40));
+        assert_eq!(se_info.get_field("gift_buy_count").and_then(Value::as_i64), Some(1));
+
+        // 5. activityPowerWheel (7 missing RPCs)
+        assert_eq!(client.call_rpc("activityPowerWheel.enterRoom", vec![], false).err, "ok");
+        assert_eq!(client.call_rpc("activityPowerWheel.buyToken", vec![Value::Int(5)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityPowerWheel.singleWheel", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityPowerWheel.multiWheel", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityPowerWheel.exchangeBox", vec![Value::Int(0), Value::Int(0)], false).err, "ok");
+        assert_ne!(client.call_rpc("activityPowerWheel.exchangeBox", vec![Value::Int(0), Value::Int(0)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityPowerWheel.getRankInfo", vec![], false).err, "ok");
+        assert_eq!(client.call_rpc("activityPowerWheel.leaveRoom", vec![], false).err, "ok");
+        let pw_info = client.call_rpc("activityPowerWheel.getInfo", vec![], false).ret;
+        assert_eq!(pw_info.get_field("integral_total").and_then(Value::as_i64), Some(110));
+
+        // 6. activityRechargeDouble, activityRechargeGift, activityDoubleGift, activityLimit
+        assert_eq!(client.call_rpc("activityRechargeDouble.receiveReward", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("activityRechargeDouble.receiveReward", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityRechargeGift.receiveRechargeGift", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("activityRechargeGift.receiveRechargeGift", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityDoubleGift.useVoucher", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("activityDoubleGift.useVoucher", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityLimit.addNum", vec![Value::Int(1), Value::Int(3)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityLimit.getReward", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("activityLimit.getReward", vec![Value::Int(1)], false).err, "ok");
+
+        // 7. 7 Festival / Mini Rotating Events
+        assert_eq!(client.call_rpc("activityFestivalFireworks.exchangeFireworks", vec![Value::Int(1), Value::Int(2)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityFestivalFireworks.setFireworks", vec![Value::Int(1), Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityFestivalFireworks.receiveFireworksReward", vec![], false).err, "ok");
+        assert_eq!(client.call_rpc("activityFestivalFireworks.seekFireworks", vec![], false).err, "ok");
+        let fw_info = client.call_rpc("activityFestivalFireworks.getInfo", vec![], false).ret;
+        assert_eq!(fw_info.get_field("recv_times").and_then(Value::as_i64), Some(1));
+
+        assert_eq!(client.call_rpc("newYearGift.enter", vec![], false).err, "ok");
+        assert_eq!(client.call_rpc("newYearGift.getBoxReward", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("newYearGift.getBoxReward", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("newYearGift.newYearGiftCode", vec![Value::String("NY2026".into())], false).err, "ok");
+        assert_ne!(client.call_rpc("newYearGift.newYearGiftCode", vec![Value::String("NY2026".into())], false).err, "ok");
+        assert_eq!(client.call_rpc("newYearGift.leave", vec![], false).err, "ok");
+
+        assert_eq!(client.call_rpc("activityFestivalValentine.singleBuy", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityFestivalValentine.multiBuy", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityFestivalValentine.receiveBoxReward", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("activityFestivalValentine.receiveBoxReward", vec![Value::Int(1)], false).err, "ok");
+        let val_info = client.call_rpc("activityFestivalValentine.getInfo", vec![], false).ret;
+        assert_eq!(val_info.get_field("point").and_then(Value::as_i64), Some(110));
+
+        assert_eq!(client.call_rpc("festivalYuanXiao.make", vec![Value::Int(1), Value::Int(1), Value::Int(2)], false).err, "ok");
+        assert_eq!(client.call_rpc("festivalYuanXiao.buy", vec![Value::Int(1), Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("festivalYuanXiao.receiveBox", vec![Value::Int(0)], false).err, "ok");
+        assert_ne!(client.call_rpc("festivalYuanXiao.receiveBox", vec![Value::Int(0)], false).err, "ok");
+        assert_eq!(client.call_rpc("festivalYuanXiao.receiveRecharge", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("festivalYuanXiao.receiveRecharge", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("festivalYuanXiao.getMsg", vec![], false).err, "ok");
+        let yx_info = client.call_rpc("festivalYuanXiao.getInfo", vec![], false).ret;
+        assert_eq!(yx_info.get_field("point").and_then(Value::as_i64), Some(20));
+
+        assert_eq!(client.call_rpc("activityHeroGift.enter", vec![], false).err, "ok");
+        assert_eq!(client.call_rpc("activityHeroGift.receiveGift", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("activityHeroGift.receiveGift", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityHeroGift.leave", vec![], false).err, "ok");
+
+        assert_eq!(client.call_rpc("activityJigsaw.giveLove", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityJigsaw.openLetter", vec![Value::Int(2)], false).err, "ok");
+        assert_ne!(client.call_rpc("activityJigsaw.openLetter", vec![Value::Int(2)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityJigsaw.recieveReward", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("activityJigsaw.recieveReward", vec![Value::Int(1)], false).err, "ok");
+        let jig_info = client.call_rpc("activityJigsaw.getInfo", vec![], false).ret;
+        assert_eq!(jig_info.get_field("love").and_then(Value::as_i64), Some(1));
+        assert_eq!(jig_info.get_field("lettreId").and_then(Value::as_i64), Some(2));
+
+        assert_eq!(client.call_rpc("activityRareTreasure.generatePool", vec![], false).err, "ok");
+        assert_eq!(client.call_rpc("activityRareTreasure.receiveReward", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("activityRareTreasure.receiveReward", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityRareTreasure.exchangeByRecharge", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("activityRareTreasure.exchangeByRecharge", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activityRareTreasure.getRecord", vec![], false).err, "ok");
+        let rt_info = client.call_rpc("activityRareTreasure.getInfo", vec![], false).ret;
+        assert_eq!(rt_info.get_field("pool_generate"), Some(&Value::Bool(true)));
+        assert_eq!(client.call_rpc("activityRareTreasure.reset", vec![], false).err, "ok");
+
+        // 8. Remaining rotating event duplicate-claim guard + getInfo read-back
+        assert_eq!(client.call_rpc("activitytask.recieveReward", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("activitytask.recieveReward", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(client.call_rpc("activitytask.getInfo", vec![], false).err, "ok");
+        assert_eq!(client.call_rpc("activitySignInJoy.sign", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("activitySignInJoy.sign", vec![Value::Int(1)], false).err, "ok");
+
+        drop(client);
+        server.shutdown();
+    }
+
+    // Session 2: restart server on same DB and confirm full WAL persistence + duplicate guards
+    {
+        let cfg = DaemonConfig::strict_all(dir.path.clone());
+        let server = RunningServer::start(cfg).expect("restart strict_all server");
+        let ticket = strict_auth_guest(server.http_addr, dev);
+        let mut client = StrictWireClient::connect(server.tcp_addr);
+        assert_eq!(client.call_rpc("user.login", vec![ticket.login_map()], false).err, "ok");
+        let uid = client
+            .call_rpc("user.getUserBeforLogin", vec![], false)
+            .ret
+            .get_field("uid")
+            .and_then(Value::as_i64)
+            .unwrap();
+        assert_eq!(client.call_rpc("user.userLogin", vec![Value::Int(uid as i32)], false).err, "ok");
+
+        assert_eq!(
+            client.call_rpc("activity9Years.getCakeScoreInfo", vec![], false).ret.get_field("personal_score").and_then(Value::as_i64),
+            Some(20)
+        );
+        assert_ne!(client.call_rpc("activity9Years.recvLoginReward", vec![Value::Int(1)], false).err, "ok");
+        assert_eq!(
+            client.call_rpc("activityDailyFundDraw.getInfo", vec![], false).ret.get_field("lottery_ticket_num").and_then(Value::as_i64),
+            Some(4)
+        );
+        assert_eq!(
+            client.call_rpc("activityHeroesTreasure.getInfo", vec![], false).ret.get_field("layer_id").and_then(Value::as_i64),
+            Some(2)
+        );
+        assert_eq!(
+            client.call_rpc("activityPowerWheel.getInfo", vec![], false).ret.get_field("integral_total").and_then(Value::as_i64),
+            Some(110)
+        );
+        assert_eq!(
+            client.call_rpc("activityFestivalFireworks.getInfo", vec![], false).ret.get_field("recv_times").and_then(Value::as_i64),
+            Some(1)
+        );
+        assert_eq!(
+            client.call_rpc("activityFestivalValentine.getInfo", vec![], false).ret.get_field("point").and_then(Value::as_i64),
+            Some(110)
+        );
+        assert_eq!(
+            client.call_rpc("festivalYuanXiao.getInfo", vec![], false).ret.get_field("point").and_then(Value::as_i64),
+            Some(20)
+        );
+        assert_eq!(
+            client.call_rpc("activityJigsaw.getInfo", vec![], false).ret.get_field("lettreId").and_then(Value::as_i64),
+            Some(2)
+        );
+        assert_ne!(client.call_rpc("activityHeroGift.receiveGift", vec![Value::Int(1)], false).err, "ok");
+        assert_ne!(client.call_rpc("activitytask.recieveReward", vec![Value::Int(1)], false).err, "ok");
+
+        drop(client);
+        server.shutdown();
+    }
+}

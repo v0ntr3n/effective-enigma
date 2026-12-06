@@ -1492,28 +1492,16 @@ impl ServerWorld {
             | "heroSkin.getAllHeroSkin"
             | "share.getSharedInfo"
             | "returnServerSign.getInfo"
-            | "levelRecharge.getInfo"
-            | "activitytask.getInfo"
-            | "activitySignInJoy.getInfo" | "activityLoginGiveGold.getInfo"
-            | "activityFestivalReturn.getInfo"
-            | "festivalYuanXiao.getInfo"
-            | "activityFestivalValentine.getInfo"
-            | "activitySevenStar.getInfo"
+            | "activityLoginGiveGold.getInfo"
             | "activityPower.getInfo"
             | "joss.getJossInfo"
             | "clanRobGrain.getMyInfo"
-            | "activityHeroGift.getInfo"
             | "huntDeer.getInfo"
             | "activityTKCeremony.getBaseInfo"
-            | "activityJigsaw.getInfo"
             | "activityFestivalLanternriddle.getInfo"
-            | "timeLimitRecharge.getInfo"
-            | "juBaoPen.getInfo"
-            | "activityRechargeCustomize.getInfo"
             | "activityTimeLimitGift.getInfo"
             | "activityPhoto.getInfo"
-            | "activityForwardPurchase.getInfo"
-            | "activityAnniversary6SignIn.getInfo" => {
+            | "activityForwardPurchase.getInfo" => {
                 Self::ok_reply(req, session, Value::empty_array(), now_i64)
             }
 
@@ -1529,9 +1517,7 @@ impl ServerWorld {
 
             "barrage.enterRoom"
             | "barrage.leaveRoom"
-            | "barrage.set"
-            | "newYearGift.enter"
-            | "newYearGift.leave" => Self::ok_reply(req, session, Value::Bool(true), now_i64),
+            | "barrage.set" => Self::ok_reply(req, session, Value::Bool(true), now_i64),
 
             "barrage.sendBarrage" => {
                 let Some(profile) = guard.store.get_player(uid).cloned() else {
@@ -1577,13 +1563,7 @@ impl ServerWorld {
                 }
             }
 
-            "newYearGift.getInfo" => {
-                let ret_val = Value::map([
-                    ("box_info", Value::empty_array()),
-                    ("recive_info", Value::empty_array()),
-                ]);
-                Self::ok_reply(req, session, ret_val, now_i64)
-            }
+
 
             "barrage.getBarrageRecord" => {
                 Self::ok_reply(req, session, Value::empty_array(), now_i64)
@@ -2038,19 +2018,7 @@ impl ServerWorld {
                 now_i64,
             ),
 
-            "activityFestivalFireworks.getInfo" => Self::ok_reply(
-                req,
-                session,
-                Value::map([
-                    ("va_firework_exchange", Value::empty_array()),
-                    ("va_unrecv", Value::empty_array()),
-                    ("va_firework_set", Value::empty_array()),
-                    ("recv_times", Value::Int(0)),
-                    ("start_time", u64_to_amf3(now_ts.saturating_sub(86_400))),
-                    ("end_time", u64_to_amf3(now_ts + 7 * 86_400)),
-                ]),
-                now_i64,
-            ),
+
 
             "worldarena.getWorldArenaState" => Self::ok_reply(
                 req,
