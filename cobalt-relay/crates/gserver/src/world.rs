@@ -644,8 +644,11 @@ impl ServerWorld {
                 let Some(uid) = session.logged_in_uid else {
                     return Self::err_reply(req, "not_authenticated", now_i64);
                 };
-                let htid = match req.args.first().and_then(Value::as_i64).and_then(|n| u32::try_from(n).ok()) {
-                    Some(id) if id > 0 => id,
+                let arg0 = req.args.first().and_then(Value::as_i64).and_then(|n| u32::try_from(n).ok());
+                let arg1 = req.args.get(1).and_then(Value::as_i64).and_then(|n| u32::try_from(n).ok());
+                let htid = match (arg0, arg1) {
+                    (Some(1 | 2), Some(id)) if id > 2 => id,
+                    (Some(id), _) if id > 0 => id,
                     _ => return Self::err_reply(req, "invalid_htid", now_i64),
                 };
                 if let Err(e) = guard.store.mutate_player(uid, now_ts, |p| {
@@ -1049,7 +1052,7 @@ impl ServerWorld {
             return Self::err_reply(req, "secondary_channel_forbidden", now_i64);
         }
 
-        let is_tm_rpc = req_is_tm || req.method.starts_with("timeMachine");
+        let is_tm_rpc = req_is_tm || req.method.starts_with("timeMachine") || req.method.starts_with("traderShop.") || req.method.starts_with("ployGift.");
         if is_tm_rpc {
             session.is_tm = true;
         } else if req.method == "user.getUser" {
@@ -3324,10 +3327,14 @@ fn gp_register_and_role(
                 .tm_progress
                 .import_player_state(profile.uid, &player_json_to_dto(v));
         }
-        if let Some(v) = tm_prof.raffle_state.get("gp_hero_book") {
+        if let Some(v) = tm_prof.raffle_state.get("gp_tm_dota") {
             gameplay
-                .hero_book
+                .tm_dota_tower
                 .import_player_state(profile.uid, &player_json_to_dto(v));
+        }
+        if !tm_prof.copy_progress.is_empty() {
+            let tm_cp_dto = player_json_to_dto(&PlayerJson::Object(tm_prof.copy_progress.clone()));
+            gameplay.copy.import_player_progress(profile.uid, &tm_cp_dto);
         }
     }
     roles_by_pid

@@ -5099,6 +5099,15 @@ impl TimeMachineTraderEngine {
         }
     }
 
+    /// Awards Hành Thương pass EXP (`+10` per TM copy clear/sweep, `timeMachine_shop_fund` max 3000).
+    pub fn add_fund_exp(&mut self, uid: u64, delta: u32, now_ts: u64) {
+        if delta == 0 {
+            return;
+        }
+        let st = self.sync_day(uid, now_ts);
+        st.fund_exp = st.fund_exp.saturating_add(delta).min(3_000);
+    }
+
     /// `timeMachineTrader.buyFreeGift` (`args = [1]`, `timeMachine_shop_charge.json` `id = 1` -> `22102 x25`).
     pub fn buy_free_gift(
         &mut self,

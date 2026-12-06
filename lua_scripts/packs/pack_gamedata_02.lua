@@ -11047,6 +11047,8 @@ a.bagItemTbRemove=true
 end
 _B(_M,"changeItemToMap",3861,"getItemByGid",2877,"getBagByGid",2041)
 function getBagTypeByGid(a,b)
+b=tonumber(b)
+if not b then return nil end
 if b>10000 and b<=20000 then
 return BagConsts.BAG_TREASURE
 elseif b>20000 and b<=30000 then

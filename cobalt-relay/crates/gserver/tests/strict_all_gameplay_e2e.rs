@@ -8478,7 +8478,7 @@ fn strict_e2e_iter9_tm_reconnect_mixed_pure_and_ping_liveness() {
         Some("no_user")
     );
     assert_eq!(
-        client_a.call_rpc("tmUser.createUser", vec![Value::Int(102)], false).err,
+        client_a.call_rpc("tmUser.createUser", vec![Value::Int(1), Value::Int(102)], false).err,
         "ok"
     );
     let tm_enter_a = client_a.call_rpc("tmUser.enter", vec![], false);
@@ -11896,4 +11896,215 @@ fn m4_t5_tier5_iter6_rem7_rem8_top_animal_and_raffle_strict_all() {
 
     drop(client);
     server.shutdown();
+}
+
+#[test]
+fn strict_tm_treasure_box_full_lifecycle_and_restart_persistence() {
+    let dir = TempDirGuard::new("tm_box_lifecycle");
+    let dev = "tm_box_e2e_dev";
+
+    {
+        let cfg = DaemonConfig::strict_all(dir.path.clone());
+        let server = RunningServer::start(cfg).expect("start strict_all server");
+        let ticket = strict_auth_guest(server.http_addr, dev);
+        let mut client = StrictWireClient::connect(server.tcp_addr);
+        assert_eq!(
+            client
+                .call_rpc("user.login", vec![ticket.login_map()], false)
+                .err,
+            "ok"
+        );
+        assert_eq!(
+            client
+                .call_rpc(
+                    "user.createUser",
+                    vec![Value::Int(1), Value::String("TmBoxTester".into())],
+                    false
+                )
+                .err,
+            "ok"
+        );
+
+        let uid = client
+            .call_rpc("user.getUserBeforLogin", vec![], false)
+            .ret
+            .get_field("uid")
+            .and_then(Value::as_i64)
+            .unwrap();
+        assert_eq!(
+            client
+                .call_rpc("user.userLogin", vec![Value::Int(uid as i32)], false)
+                .err,
+            "ok"
+        );
+        assert_eq!(client.call_rpc("user.getUser", vec![], false).err, "ok");
+
+        // 1. Create & enter fresh Lv1 Time Machine character
+        assert_eq!(
+            client
+                .call_rpc("tmUser.createUser", vec![Value::Int(102)], false)
+                .err,
+            "ok"
+        );
+        assert_eq!(client.call_rpc("tmUser.enter", vec![], false).err, "ok");
+
+        // 2. Clearing TM copy stage 100101 MUST drop 19178 (Rương Nguyên Liệu), emit tmBag.update,
+        //    and increment Hành Thương fund_exp by +10 (100 -> 110).
+        let trader_before = client.call_rpc("timeMachineTrader.getInfo", vec![], false).ret;
+        assert_eq!(
+            trader_before.get_field("fund_exp").and_then(Value::as_i64),
+            Some(100)
+        );
+
+        assert_eq!(
+            client
+                .call_rpc(
+                    "timeMachineCopy.attack",
+                    vec![Value::Int(1001), Value::Int(100101)],
+                    false,
+                )
+                .err,
+            "ok"
+        );
+        let (pass_ordered, _, pass) = client.call_rpc_with_raw_ordered(
+            "timeMachineCopy.pass",
+            vec![Value::Int(1001), Value::Int(100101)],
+            None,
+            None,
+        );
+        assert_eq!(pass.err, "ok");
+        assert!(
+            pass_ordered
+                .iter()
+                .any(|e| e.callback_name.as_deref() == Some("tmBag.update")),
+            "timeMachineCopy.pass must emit tmBag.update push"
+        );
+        let trader_after = client.call_rpc("timeMachineTrader.getInfo", vec![], false).ret;
+        assert_eq!(
+            trader_after.get_field("fund_exp").and_then(Value::as_i64),
+            Some(110),
+            "timeMachineCopy.pass must award +10 Hành Thương fund_exp"
+        );
+
+        let tm_bag = client.call_rpc("tmBag.bagInfo", vec![], false).ret;
+        let item_count_19178 = sum_bag_template_count(&tm_bag, "item", 19178);
+        assert!(
+            item_count_19178 >= 1,
+            "TM stage 100101 clear must grant 19178 into tm_profile bag, got {item_count_19178}"
+        );
+
+        // 3. Unlock High Fund (`buy_type=23, item_id=30`) and claim slot 1 via alias `traderShop.recvFundReward`
+        //    (without `timeMachine` prefix!) -> MUST stay in TM scope and emit `tmBag.update` with `19181 x50`.
+        let buy_high = client.call_rpc(
+            "tmPay.instantBuy",
+            vec![Value::map([
+                ("pay_type", Value::String("04".into())),
+                ("buy_type", Value::Int(23)),
+                ("item_id", Value::Int(30)),
+                ("pay_id", Value::Int(30)),
+                ("extra_data", Value::dense_array(vec![Value::Int(23), Value::Int(30), Value::Int(30)])),
+            ])],
+            false,
+        );
+        assert_eq!(buy_high.err, "ok");
+
+        let (claim_ordered, _, claim) = client.call_rpc_with_raw_ordered(
+            "traderShop.recvFundReward",
+            vec![Value::Int(1)],
+            None,
+            None,
+        );
+        assert_eq!(claim.err, "ok");
+        assert!(
+            claim_ordered
+                .iter()
+                .any(|e| e.callback_name.as_deref() == Some("tmBag.update")),
+            "traderShop.recvFundReward must emit tmBag.update (TM scope, not Main World bag.update)"
+        );
+        assert!(
+            !claim_ordered
+                .iter()
+                .any(|e| e.callback_name.as_deref() == Some("bag.update")),
+            "traderShop.recvFundReward must NOT emit Main World bag.update"
+        );
+
+        // 4. Open Rương Thần Binh (box_id=4, 19181) -> consumes 20 (50 -> 30) and grants 400 EXP
+        let (open_ordered, _, open) = client.call_rpc_with_raw_ordered(
+            "timeMachineTreasureBox.openBox",
+            vec![Value::Int(4)],
+            None,
+            None,
+        );
+        assert_eq!(open.err, "ok");
+        assert!(
+            open_ordered
+                .iter()
+                .any(|e| e.callback_name.as_deref() == Some("tmBag.update")),
+            "timeMachineTreasureBox.openBox must emit tmBag.update"
+        );
+
+        drop(client);
+        server.shutdown();
+    }
+
+    // 5. Restart server and verify TM chest count (30) + chest EXP (400) + Hành Thương fund_exp (110) persisted!
+    {
+        let cfg = DaemonConfig::strict_all(dir.path.clone());
+        let server = RunningServer::start(cfg).expect("restart strict_all server");
+        let ticket = strict_auth_guest(server.http_addr, dev);
+        let mut client = StrictWireClient::connect(server.tcp_addr);
+        assert_eq!(
+            client
+                .call_rpc("user.login", vec![ticket.login_map()], false)
+                .err,
+            "ok"
+        );
+        let uid = client
+            .call_rpc("user.getUserBeforLogin", vec![], false)
+            .ret
+            .get_field("uid")
+            .and_then(Value::as_i64)
+            .unwrap();
+        assert_eq!(
+            client
+                .call_rpc("user.userLogin", vec![Value::Int(uid as i32)], false)
+                .err,
+            "ok"
+        );
+        assert_eq!(client.call_rpc("tmUser.enter", vec![], false).err, "ok");
+
+        let box_info = client
+            .call_rpc("timeMachineTreasureBox.getInfo", vec![], false)
+            .ret;
+        let box4_exp = match box_info {
+            Value::Array { dense: ref arr, .. } => arr
+                .get(3)
+                .and_then(|b| b.get_field("exp"))
+                .and_then(Value::as_i64)
+                .unwrap_or(0),
+            _ => 0,
+        };
+        assert_eq!(box4_exp, 400, "Rương Thần Binh EXP must persist across restart");
+
+        let trader_re = client.call_rpc("timeMachineTrader.getInfo", vec![], false).ret;
+        assert_eq!(
+            trader_re.get_field("fund_exp").and_then(Value::as_i64),
+            Some(110),
+            "Hành Thương fund_exp must persist across restart"
+        );
+
+        let tm_bag_re = client.call_rpc("tmBag.bagInfo", vec![], false).ret;
+        assert_eq!(
+            sum_bag_template_count(&tm_bag_re, "item", 19181),
+            30,
+            "Remaining 30x 19181 must persist across restart"
+        );
+        assert!(
+            sum_bag_template_count(&tm_bag_re, "item", 19178) >= 1,
+            "19178 dropped from TM copy must persist across restart"
+        );
+
+        drop(client);
+        server.shutdown();
+    }
 }

@@ -153,6 +153,8 @@ fn normalize_gameplay_method(method: &str) -> (String, bool) {
     if method.starts_with("tmMail.")
         || method.starts_with("tmReward.")
         || method.starts_with("tmArena.")
+        || method.starts_with("traderShop.")
+        || method.starts_with("ployGift.")
     {
         return (method.to_owned(), true);
     }
@@ -1422,6 +1424,7 @@ impl GameplayEngine {
                     let out = self.copy.pass_tm_stage(player, chapter_id, copy_id, now_ts);
                     if out.is_ok() {
                         self.daily_task.record_progress(uid, 1, 1, 1);
+                        self.trader_shop.add_fund_exp(uid, 10, now_ts);
                     }
                     out.map(|(ret, pushes)| {
                         client_pushes.extend(pushes);
@@ -1455,6 +1458,10 @@ impl GameplayEngine {
                                     .unwrap_or(1)
                                     .max(1);
                                 self.daily_task.record_progress(uid, 1, actual, 1);
+                                if is_tm {
+                                    self.trader_shop
+                                        .add_fund_exp(uid, actual.saturating_mul(10), now_ts);
+                                }
                             }
                             out.map(|(ret, pushes)| {
                                 client_pushes.extend(pushes);
@@ -1473,6 +1480,8 @@ impl GameplayEngine {
                             .unwrap_or(1)
                             .max(1);
                         self.daily_task.record_progress(uid, 1, actual, 1);
+                        self.trader_shop
+                            .add_fund_exp(uid, actual.saturating_mul(10), now_ts);
                     }
                     out.map(|(ret, pushes)| {
                         client_pushes.extend(pushes);
@@ -2626,10 +2635,7 @@ impl GameplayEngine {
                     let htid =
                         parse_optional_positive_dto_u32(req.args.first(), "invalid_hero_id")?
                             .unwrap_or(0);
-                    let player = self.players.get_mut(&uid).ok_or("player_not_found")?;
-                    let (ret, pushes) = self.hero_book.activate(player, htid, now_ts)?;
-                    client_pushes.extend(pushes);
-                    Ok(ret)
+                    self.hero_book.activate(uid, htid)
                 }
                 "crossGuildWar.getTaskInfo" => Ok(self.super_map_tasks.get_task_info(uid)),
                 "crossGuildWar.getHostInfo" => Ok(TownRoomManager::imperial_city_host_dto(
