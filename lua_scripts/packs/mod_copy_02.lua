@@ -2985,7 +2985,7 @@ a:_resetData()
 a:_winTitleMotion()
 a:_startMotion()
 AudioEngine.playEffectByID(g.soundConst.SOUND_RAFFLE_TEN)
-if g._autoCopyEnabled then a:runAction(CCSequence:createWithTwoActions(CCDelayTime:create(0.05),CCCallFunc:create(function() if a and not tolua.isnull(a) then a:_backBtnHandler() end end))) end
+if g._autoCopyEnabled or g._autoTmCopyEnabled then a:runAction(CCSequence:createWithTwoActions(CCDelayTime:create(0.05),CCCallFunc:create(function() if a and not tolua.isnull(a) then a:_backBtnHandler() end end))) end
 end
 _B(_M,"_winTitleMotion",4395,"_startMotion",3925)
 function _initLayout(a)
@@ -3982,8 +3982,8 @@ function ctor(self,options,args)super.ctor(self,options)self._copyProxy=CopyProx
 self:_initLayout()self:setOutSideClose(true)end
 function _initLayout(self)self._layout=g.baseJsonUI:new("UI_cuplicate_copyFinish")self:addWidget(self._layout)
 self._starInfo=CopyStarInfo:new()self._starInfo:regInfo(self._layout)self._layout:addEvent(self:_createEvents())
-self._starInfo:resetData(self._chapterDto)if g._autoCopyEnabled then g.util:performWithDelay(self,function()
-if g._autoCopyEnabled and self and(not(tolua and tolua.isnull and tolua.isnull(self)))then self:_continueBtnHandler()
+self._starInfo:resetData(self._chapterDto)if g._autoCopyEnabled or g._autoTmCopyEnabled then g.util:performWithDelay(self,function()
+if(g._autoCopyEnabled or g._autoTmCopyEnabled)and self and(not(tolua and tolua.isnull and tolua.isnull(self)))then self:_continueBtnHandler()
 end end,0.5)end end function _createEvents(self)local tb={}tb["Button_allStar"]=function()self:close()end
 tb["Button_continue"]=function()self:_continueBtnHandler()end return tb end
 function _continueBtnHandler(self)self._copyProxy:clearRebel()local nextChapterId=self._chapterDto.nextChapterId

@@ -1673,11 +1673,12 @@ pub fn try_handle_player_rpc(
 
             let mut out_opt = None;
             let res = store.mutate_player(uid, now_ts, |p| {
-                let out = p.use_item_in_bag(
+                let out = p.use_item_in_bag_for_realm(
                     u64::from(existing.gid),
                     count,
                     option_idx,
                     Some(data_store),
+                    is_tm,
                     now_ts,
                 )?;
                 out_opt = Some(out);
@@ -1719,11 +1720,12 @@ pub fn try_handle_player_rpc(
             let option_idx = extract_option_idx(arg_val(req, 2));
             let mut out_opt = None;
             let res = store.mutate_player(uid, now_ts, |p| {
-                let out = p.use_item_by_tpl(
+                let out = p.use_item_by_tpl_for_realm(
                     tid,
                     count,
                     option_idx,
                     Some(data_store),
+                    is_tm,
                     now_ts,
                 )?;
                 out_opt = Some(out);

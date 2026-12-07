@@ -382,31 +382,57 @@ pub struct ExploreSoulOutcome {
 // Internal Data-Driven Helpers
 // ============================================================================
 
-fn lookup_item_db_row(
+fn lookup_item_db_row_for_realm(
     store: &gserver_data::GameDataStore,
     tid: u32,
+    is_tm: bool,
 ) -> Option<&gserver_data::JsonValue> {
     let dir = store.export_dir()?;
     let id64 = u64::from(tid);
-    for (db, tbl) in [
-        ("timeMachine_item", "timeMachine_item_direct"),
-        ("timeMachine_item", "timeMachine_item_normal"),
-        ("timeMachine_item", "timeMachine_item_randgift"),
-        ("timeMachine_hero", "timeMachine_item_soul"),
-        ("item_normal", "item_normal"),
-        ("item", "item_direct"),
-        ("item", "item_normal"),
-        ("item", "item_randgift"),
-        ("item", "item_arm"),
-        ("item", "item_treasure"),
-        ("hunshi", "item_hunshi_fragment"),
-        ("hunshi", "item_hunshi"),
-    ] {
+    let order: &[(&str, &str)] = if is_tm {
+        &[
+            ("timeMachine_item", "timeMachine_item_direct"),
+            ("timeMachine_item", "timeMachine_item_normal"),
+            ("timeMachine_item", "timeMachine_item_randgift"),
+            ("timeMachine_hero", "timeMachine_item_soul"),
+            ("item_normal", "item_normal"),
+            ("item", "item_direct"),
+            ("item", "item_normal"),
+            ("item", "item_randgift"),
+            ("item", "item_arm"),
+            ("item", "item_treasure"),
+            ("hunshi", "item_hunshi_fragment"),
+            ("hunshi", "item_hunshi"),
+        ]
+    } else {
+        &[
+            ("item", "item_direct"),
+            ("item_normal", "item_normal"),
+            ("item", "item_normal"),
+            ("item", "item_randgift"),
+            ("item", "item_arm"),
+            ("item", "item_treasure"),
+            ("hunshi", "item_hunshi_fragment"),
+            ("hunshi", "item_hunshi"),
+            ("timeMachine_item", "timeMachine_item_direct"),
+            ("timeMachine_item", "timeMachine_item_normal"),
+            ("timeMachine_item", "timeMachine_item_randgift"),
+            ("timeMachine_hero", "timeMachine_item_soul"),
+        ]
+    };
+    for &(db, tbl) in order {
         if let Some(row) = dir.get_row_by_id(db, tbl, id64) {
             return Some(row);
         }
     }
     None
+}
+
+fn lookup_item_db_row(
+    store: &gserver_data::GameDataStore,
+    tid: u32,
+) -> Option<&gserver_data::JsonValue> {
+    lookup_item_db_row_for_realm(store, tid, false)
 }
 
 fn parse_db_u64(val: Option<&gserver_data::JsonValue>) -> Option<u64> {
@@ -1372,6 +1398,18 @@ impl PlayerProfile {
         data_store: Option<&gserver_data::GameDataStore>,
         now_ts: u64,
     ) -> Result<UseBagItemOutcome> {
+        self.use_item_in_bag_for_realm(item_id_or_gid, count, option_idx, data_store, false, now_ts)
+    }
+
+    pub fn use_item_in_bag_for_realm(
+        &mut self,
+        item_id_or_gid: u64,
+        count: u32,
+        option_idx: Option<usize>,
+        data_store: Option<&gserver_data::GameDataStore>,
+        is_tm: bool,
+        now_ts: u64,
+    ) -> Result<UseBagItemOutcome> {
         if count == 0 {
             return Err(PlayerError::InvalidParameter(
                 "use_item_in_bag count must be > 0".into(),
@@ -1386,7 +1424,7 @@ impl PlayerProfile {
                 required: u64::from(count),
             });
         }
-        let plan = self.plan_bag_item_use(item.item_template_id, count, option_idx, data_store)?;
+        let plan = self.plan_bag_item_use(item.item_template_id, count, option_idx, data_store, is_tm)?;
         let (_, mut bag_deltas) = self.remove_item_by_gid_with_delta(gid, count)?;
         self.apply_bag_item_use_plan(item.item_template_id, count, plan, &mut bag_deltas, now_ts)
     }
@@ -1398,6 +1436,18 @@ impl PlayerProfile {
         count: u32,
         option_idx: Option<usize>,
         data_store: Option<&gserver_data::GameDataStore>,
+        now_ts: u64,
+    ) -> Result<UseBagItemOutcome> {
+        self.use_item_by_tpl_for_realm(template_id, count, option_idx, data_store, false, now_ts)
+    }
+
+    pub fn use_item_by_tpl_for_realm(
+        &mut self,
+        template_id: u32,
+        count: u32,
+        option_idx: Option<usize>,
+        data_store: Option<&gserver_data::GameDataStore>,
+        is_tm: bool,
         now_ts: u64,
     ) -> Result<UseBagItemOutcome> {
         if count == 0 {
@@ -1412,7 +1462,7 @@ impl PlayerProfile {
                 required: u64::from(count),
             });
         }
-        let plan = self.plan_bag_item_use(template_id, count, option_idx, data_store)?;
+        let plan = self.plan_bag_item_use(template_id, count, option_idx, data_store, is_tm)?;
         let (_, mut bag_deltas) = self.remove_item_by_template_with_delta(template_id, count)?;
         self.apply_bag_item_use_plan(template_id, count, plan, &mut bag_deltas, now_ts)
     }
@@ -1424,13 +1474,14 @@ impl PlayerProfile {
         count: u32,
         option_idx: Option<usize>,
         data_store: Option<&gserver_data::GameDataStore>,
+        is_tm: bool,
     ) -> Result<(Vec<(u32, u32, u64)>, Vec<(u32, u32)>)> {
         let (class, _) = classify_template_id(tid)?;
         let mut required_extra_items = Vec::new();
 
         // Check level & required paired key items when DB row exists
         if let Some(ds) = data_store {
-            if let Some(row) = lookup_item_db_row(ds, tid) {
+            if let Some(row) = lookup_item_db_row_for_realm(ds, tid, is_tm) {
                 let min_lv = parse_db_u64(row.get("use_level_min").or_else(|| row.get("level")))
                     .unwrap_or(1) as u32;
                 if self.level < min_lv {
@@ -1466,9 +1517,9 @@ impl PlayerProfile {
 
         let count64 = u64::from(count);
 
-        // 1. DB-driven `choose` or `reward` triplets (runtime export_dir first, then embedded 6,880-row item_direct)
+        // 1. DB-driven `choose` or `reward` triplets (runtime export_dir first, then embedded Main/TM item_direct)
         if let Some(ds) = data_store {
-            if let Some(row) = lookup_item_db_row(ds, tid) {
+            if let Some(row) = lookup_item_db_row_for_realm(ds, tid, is_tm) {
                 let choose_list = parse_db_reward_triplets(row.get("choose"));
                 if !choose_list.is_empty() {
                     let idx = option_idx.ok_or_else(|| {
@@ -1494,7 +1545,7 @@ impl PlayerProfile {
                 }
             }
             if class == ItemClass::Direct {
-                if let Some(entry) = ds.lookup_direct_item_reward(tid) {
+                if let Some(entry) = ds.lookup_direct_item_reward_for_realm(tid, is_tm) {
                 if entry.is_choose {
                     let idx = option_idx.ok_or_else(|| {
                         PlayerError::InvalidParameter(format!(
@@ -1718,6 +1769,9 @@ impl PlayerProfile {
             } else if ptype == 52 && tpl_id > 0 {
                 *drop_hero_title.entry(tpl_id.to_string()).or_insert(0) += amount;
             } else if ptype == 98 && tpl_id > 0 {
+                if !self.dress_hero_info.contains(&tpl_id) {
+                    self.dress_hero_info.push(tpl_id);
+                }
                 *drop_hero_skin.entry(tpl_id.to_string()).or_insert(0) += amount;
             } else if ptype == 99 {
                 let mut m = BTreeMap::new();

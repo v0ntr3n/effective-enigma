@@ -109,8 +109,9 @@ function(ret,args)if ret.err=="ok"then g.mainData_TM.dotaData:setRankData(ret)if
 elseif ret.err=="close"then elseif ret.err=="no team"then elseif ret.err=="time out"then elseif ret.err=="regroup"then
 end end)end function autoAttack(self,callback)if self:getLives()>0 then self:addRewards()self:dotaUp()
 self:checkElite()self:checkPurgatory()sendNotification(g.shopConst.NOTE_SHOP_RED_POINT)local curData=g.mainData_TM.dotaData:getCurrentData()
-if curData and curData:getType()==DotaConst.CELLTYPE_BOX then self:getBoxReward(function()curData.status=DotaConst.BOX_OPEN
-curData.isCurrent=false self:openBox()self:normalAttack()end)else self:normalAttack()end else g.alertSuspend:showAlert(lang("translate_4344"))
+if not curData or(curData.data and curData.data.id and curData.data.id>g.databaseManager_TM.currentConfigReader:getTowerOpenMaxId())then g.mainData_TM.dotaData._autoAtk=false return end
+if curData:getType()==DotaConst.CELLTYPE_BOX then self:getBoxReward(function()curData.status=DotaConst.BOX_OPEN
+curData.isCurrent=false self:openBox()local nextData=g.mainData_TM.dotaData:getCurrentData()if nextData then self:normalAttack()else g.mainData_TM.dotaData._autoAtk=false end end)else self:normalAttack()end else g.alertSuspend:showAlert(lang("translate_4344"))
 g.mainData_TM.dotaData._autoAtk=false end end
 function oneKeyPass(self,cb)g.network:sendMsg(g.netConst_TM.CS_DOTA_ONEKEY_PASS,function(ret)self:onOneKeyPass(ret,cb)end,{})
 end function onOneKeyPass(self,ret)if ret=="regroup"then g.moduleManager.open(g.panelNameConst_TM.dotaRegroupTips)
@@ -175,8 +176,9 @@ self:addWidget(self.panel)self.bt_reset:enableTitleStroke(ccc3(0x9a,0x32,0x1e),1
 g.util.addLabelStroke(self.lb_resetWord,ccc3(0,0,0))g.util.addLabelStroke(self.lb_resetTimes,ccc3(0,0,0))
 g.util.addLabelStroke(self.lb_resetLabel,ccc3(0,0,0))g.util.addLabelStroke(self.lb_resetPrice,ccc3(0,0,0))
 self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())self.lb_xuanTieName:setText(lang("dota_source_tower_coin"))
-self:checkRewardPoint()self:checkEliteTimesPoint()self:checkPurgatoryTimesPoint()end
-function createTabEvent(self)local tab={}tab["Button_back"]=function()g.moduleManager.backScene()end tab["Button_reset"]=function()self:reset()end
+self:checkRewardPoint()self:checkEliteTimesPoint()self:checkPurgatoryTimesPoint()self._isTmTower=true self:_initAutoTowerBtn()end
+function _autoTowerKey(self)return"_autoTmTowerEnabled"end
+function createTabEvent(self)local tab={}tab["Button_back"]=function()g._autoTmTowerEnabled=false g.moduleManager.backScene()end tab["Button_reset"]=function()self:reset()end
 tab["Button_sweep"]=function()self:sweeping()end tab["Button_add"]=function()self:addAttackTimes()end tab["Button_joss"]=function()g.linkTargetManager:linkById(138)end
 tab["Button_purgatory"]=function()self:purgatory()end tab["Button_elite"]=function()self:elite()end tab["Button_formation"]=function()g.moduleManager.open(g.panelNameConst_TM.formationPanel)end
 tab["Button_shop"]=function()g.shopManager_TM:openShopById(g.shopConst.SHOP_TYPE_TOWER)end tab["Button_rank"]=function()
@@ -192,7 +194,7 @@ return tab end function initResourcesUI(self)self._resourcesUI=ResourcesFreeComb
 self._resourcesUI:regInfo({g.priceTypeConst.EXECUTION,g.priceTypeConst.COPPER})end
 function chapterChange(self)local name="chuchangyunTX"local armature=CCArmature:create(name)armature.name=name
 armature:setPosition(ccp(568,320))self:addChild(armature)local callback=function()self.proxy.isAction=false
-self:update()end self:_clearStrongh()g.util:armatureNamesPlayBackCall(armature,{{"chuchangyunTX_he",1000008},{"chuchangyunTX_kai",1000007}},callback)
+self:update()self._autoTowerInFlight=false self:_scheduleAutoTower(0.45)end self:_clearStrongh()g.util:armatureNamesPlayBackCall(armature,{{"chuchangyunTX_he",1000008},{"chuchangyunTX_kai",1000007}},callback)
 end function updateResetTimes(self)if tolua.isnull(self.panel)then return end self.panel_reset:setVisible(true)
 self.lb_resetPrice:setText("")self.lb_resetTimes:setText(self.proxy:getCanResetTimes())if self.proxy:getCanResetTimes()>0 then
 if self.proxy:getResetGold()==0 then self.panel_reset:setVisible(false)self.bt_reset:setTitleText(lang("dota_free_reset"))
@@ -217,7 +219,7 @@ g.alertSuspend:showAlert(lang("dota_no_sweep_layer"))elseif normal_dota==normal_
 else local callback=function()g.moduleManager.open(g.panelNameConst_TM.dotaSweepPanel)end local confirmCbFun=function()
 if level>=quick_sweep then g.moduleManager.open(g.panelNameConst_TM.dotaQuickSweepPanel)else g.moduleManager.open(g.panelNameConst_TM.dotaSweepPanel)
 end end local text=string.format(lang("dota_sweep_tip"),normal_dota_max)g.alertManager:showRichTextAlert(text,confirmCbFun)
-end end end function backScene(self)self:_setLives()self:update_coin()super.backScene(self)end
+end end end function backScene(self)self:_setLives()self:update_coin()super.backScene(self)self._autoTowerInFlight=false self:_refreshAutoTowerBtn()self:_scheduleAutoTower(0.45)end
 function dispose(self)self:_clearScheduler()sendNotification(g.menuConst_TM.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.CAMPAIGN_TOWER})
 super.dispose(self)end function _clearScheduler(self)if self._schedulerId and self._schedulerId~=-1 then g.timerManager:removeTimer(self._schedulerId)end
 self._schedulerId=nil end function setStarItems(self,items)self:_clearScheduler()self._schedulerId=g.timerManager:addTimer(1,function(...)

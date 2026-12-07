@@ -3362,6 +3362,28 @@ AudioEngine.playEffectByID(g.soundConst.SOUND_SELECTED)
 end
 end
 _B(_M,"cancleSelect",3776,"setData",5184)
+local _dressOwnerCache=nil
+local function _formatHeroDressName(dressId,baseName)
+if type(baseName)~="string"or not dressId then return baseName end
+if _dressOwnerCache==nil then
+_dressOwnerCache={}
+local hr=g and g.databaseManager and g.databaseManager.heroReader
+if hr and hr.getAllIds then
+for _,hid in ipairs(hr:getAllIds())do
+local row=hr:getRowById(hid)
+if row and not row.isProtagonist and row.name and row.name~=""then
+if type(row.dress_id)=="table"then for _,did in ipairs(row.dress_id)do if not _dressOwnerCache[did]then _dressOwnerCache[did]=row.name end end end
+if type(row.heroSkin_dress_id)=="table"then for _,sid in ipairs(row.heroSkin_dress_id)do if not _dressOwnerCache[sid]then _dressOwnerCache[sid]=row.name end end end
+end
+end
+end
+end
+local owner=_dressOwnerCache[dressId]
+if owner and owner~=""and not string.find(baseName,owner,1,true)then
+return baseName.." ("..owner..")"
+end
+return baseName
+end
 function addItemIcon(a,b)
 if a.itemIcon==nil then
 a.itemIcon=g.priceIconFactory:createIconByTable(b,g.priceTypeConst.TYPE_5,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true)
@@ -3391,7 +3413,7 @@ elseif c==g.priceTypeConst.HERO_DRESS then
 local k=g.mainData.heroDressData.dressMap[b[2]]
 a.imageIsHave:setVisible(k)
 local l=g.databaseManager.heroDressReader:getRowById(b[2])
-d=l.name
+d=_formatHeroDressName(b[2],l.name)
 e=l.quality
 elseif b[1]==g.priceTypeConst.HERO_TITLE then
 local m=g.mainData.heroTitleData.titleData[b[2]].data~=0
@@ -3406,7 +3428,7 @@ o=g.mainData.heroSkinData.skinMap[b[2]].isActivate
 end
 a.imageIsHave:setVisible(o)
 local p=g.databaseManager.heroDressReader:getRowById(b[2])
-d=p.name
+d=_formatHeroDressName(b[2],p.name)
 e=p.quality
 f=4
 else

@@ -1003,6 +1003,13 @@ if a._dto.motionEndCb then
 a._dto.motionEndCb()
 end
 end
+if a._dto and((g._autoTmTowerEnabled and a._dto.type==CopyAccountDto.TYPE_TOWER)or(g._autoTmCopyEnabled and(a._dto.type==CopyAccountDto.TYPE_COPY or a._dto.type==CopyAccountDto.TYPE_COPY_ELITE)))then
+g.util:performWithDelay(a,function()
+if(g._autoTmTowerEnabled or g._autoTmCopyEnabled)and a and(not(tolua and tolua.isnull and tolua.isnull(a)))then
+a:_backHandler()
+end
+end,0.4)
+end
 end
 function _backHandler(a)
 Logger.showTrace("关闭")
@@ -1691,6 +1698,7 @@ a._chapterNameLblUI=a._layout:getUIByName("Label_chapter")
 a._chapterNameLblUI:setText("")
 a._chapterNameLbl=DialogTyper:new()
 a._chapterNameLbl:regLabel(a._chapterNameLblUI,function()a:_motionEnd()end,4)
+if g._autoTmCopyEnabled then g.util:performWithDelay(a,function()if g._autoTmCopyEnabled and a and(not(tolua and tolua.isnull and tolua.isnull(a)))then a:_motionEnd()end end,0.05)end
 end
 function clear(a)
 g.assetManager:removeRes(COPY_FIRST_IN_URL)
@@ -2175,6 +2183,8 @@ a.button_next_x=a.button_next:getPositionX()
 a.button_last_x=a.button_last:getPositionX()
 a:updateButtonNext()
 a:updateButtonLast()
+a:_initAutoTmCopyBtn()
+a:_scheduleAutoTmCopy(0.4)
 end
 function updateButtonNext(a)
 a.button_next=a._panel:getUIByName("Button_next")
@@ -2321,7 +2331,7 @@ a:updateButtonNextSta()
 end
 function createTabEvent(a)
 local b={}
-b["Button_back"]=function(...)a:_backBtnHandler()end
+b["Button_back"]=function(...)g._autoTmCopyEnabled=false a:_backBtnHandler()end
 b["Button_formation"]=function(...)a:_formationBtnHandler()end
 b["Button_rank"]=function(...)a:_rankBtnHandler()end
 b["Button_next"]=function()a:onButtonNext()end
@@ -2399,6 +2409,84 @@ local b,c=a:_getRoadJumpPercent()
 a:_jumpToPercentBothDirection(b,c)
 a._road:changeHasMotionShowItem()
 end
+a._autoTmCopyInFlight=false
+a:_refreshAutoTmCopyBtn()
+a:_scheduleAutoTmCopy(0.4)
+end
+function _initAutoTmCopyBtn(a)
+if a._autoTmCopyBtn and(not(tolua and tolua.isnull and tolua.isnull(a._autoTmCopyBtn)))then a:_refreshAutoTmCopyBtn()return end
+local btn=Layout:create()btn:setName("Button_autoTmCopy")btn:setSize(CCSize(134,32))btn:setAnchorPoint(ccp(0.5,0.5))
+btn:setBackGroundColorType(LAYOUT_COLOR_SOLID)btn:setBackGroundColorOpacity(220)btn:setTouchEnabled(true)
+btn:setPosition(ccp(368,598))btn:setZOrder(99)
+local lbl=Label:create()lbl:setFontName(g.fontConst and g.fontConst.DEFAULT_FONT or"Arial")
+lbl:setFontSize(16)lbl:setPosition(ccp(67,16))lbl:setAnchorPoint(ccp(0.5,0.5))btn:addChild(lbl)
+a._autoTmCopyBtn=btn a._autoTmCopyLbl=lbl a._panel:addChild(btn)a:_refreshAutoTmCopyBtn()
+btn:addTouchEventListener(function(sender,eventType)
+if eventType==TOUCH_EVENT_ENDED then g._autoTmCopyEnabled=not g._autoTmCopyEnabled a:_refreshAutoTmCopyBtn()
+if g._autoTmCopyEnabled then a._autoTmCopyInFlight=false g.alertSuspend:showAlert("Đã BẬT Auto Phó Bản TM (Tự Skip)")a:_scheduleAutoTmCopy(0.2)
+else a._autoTmCopyInFlight=false g.alertSuspend:showAlert("Đã TẮT Auto Phó Bản TM")end end end)
+end
+function _refreshAutoTmCopyBtn(a)
+if not a._autoTmCopyBtn or(tolua and tolua.isnull and tolua.isnull(a._autoTmCopyBtn))then return end
+if g._autoTmCopyEnabled then a._autoTmCopyBtn:setBackGroundColor(ccc3(30,140,55))if a._autoTmCopyLbl then a._autoTmCopyLbl:setText("Auto PB: BẬT")a._autoTmCopyLbl:setColor(ccc3(255,255,255))end
+else a._autoTmCopyBtn:setBackGroundColor(ccc3(120,72,24))if a._autoTmCopyLbl then a._autoTmCopyLbl:setText("Auto PB: TẮT")a._autoTmCopyLbl:setColor(ccc3(255,235,190))end end
+end
+function _scheduleAutoTmCopy(a,delay)
+if not g._autoTmCopyEnabled or a._autoTmCopyInFlight then return end
+if not a._panel or(tolua and tolua.isnull and tolua.isnull(a._panel))then return end
+if a._autoTmCopyScheduled then return end a._autoTmCopyScheduled=true
+g.util:performWithDelay(a._panel,function()a._autoTmCopyScheduled=false
+if not g._autoTmCopyEnabled or a._autoTmCopyInFlight then return end
+if not a._panel or(tolua and tolua.isnull and tolua.isnull(a._panel))then return end
+if not a:isVisible()then return end
+a:_runAutoTmCopyStep()end,delay or 0.4)
+end
+function _autoClaimTmChapterBoxes(a,chapterId,copys)
+if copys then for _,cid in ipairs(copys)do
+local cDto=g.databaseManager_TM.copyReader:getCopyInfoById(cid)
+local cInfo=g.mainData_TM.copyData:getCopyInfoDto(cid)
+if cDto and cDto.boxReward and#cDto.boxReward>0 and g.mainData_TM.copyData:checkCopyIsFighted(cid)and cInfo and(not cInfo.boxRewardIsGot)then
+if not g.mainData_TM.bagData:bagIsFullByBagReward(cDto.boxReward)then
+a._autoTmCopyInFlight=true
+copyProxy:getCopyPointBoxReward(cid,function()if a and(not(tolua and tolua.isnull and tolua.isnull(a)))then a._autoTmCopyInFlight=false
+if a._boxes then a._boxes:resetData(chapterId)end g.moduleManager.close(g.panelNameConst_TM.gainItemListInfoPanel)
+a:_scheduleAutoTmCopy(0.35)end end)return true end end end end
+local chapterInfo=g.mainData_TM.copyData:getChapterInfoDtoById(chapterId)
+if chapterInfo and chapterInfo.gotRewards and a._copyChapterDto then local starNum=chapterInfo.starNum or 0
+for boxIdx=1,3 do local reqScore=a._copyChapterDto:getScoreByBoxIndex(boxIdx)
+if reqScore and reqScore>0 and reqScore<=starNum and chapterInfo.gotRewards:getBitValueByIndex(boxIdx)==0 then
+a._autoTmCopyInFlight=true
+copyProxy:getChapterStarReward(chapterId,boxIdx,function()if a and(not(tolua and tolua.isnull and tolua.isnull(a)))then a._autoTmCopyInFlight=false
+if a._starInfo then a._starInfo:resetData(a._copyChapterDto)end g.moduleManager.close(g.panelNameConst_TM.gainItemListInfoPanel)
+a:_scheduleAutoTmCopy(0.35)end end)return true end end end
+return false
+end
+function _runAutoTmCopyStep(a)
+if not g._autoTmCopyEnabled or a._autoTmCopyInFlight or not a._copyChapterDto then return end
+local chapterId=a._copyChapterDto.id
+local copys=g.mainData_TM.copyData:rebuildChapterCopyIds(chapterId)or a._copyChapterDto.copyIds
+if a:_autoClaimTmChapterBoxes(chapterId,copys)then return end
+local targetId=nil
+if copys then for _,cid in ipairs(copys)do
+cid=tonumber(cid)
+if cid and(not g.mainData_TM.copyData:checkCopyIsFighted(cid))then targetId=cid break end
+end end
+if not targetId then
+local nextChap=a._copyChapterDto.nextChapterId
+if nextChap then
+g.mainData_TM.copyData:openChapter(nextChap)
+if g.mainData_TM.copyData:checkCopyChapterHasOpen(nextChap)then
+g.moduleManager.open(g.panelNameConst_TM.copyPanel,{copyChapterId=nextChap})return end
+end
+g._autoTmCopyEnabled=false a:_refreshAutoTmCopyBtn()g.alertSuspend:showAlert("Auto PB TM: Đã hoàn thành các ải đã mở!")return end
+local dto=g.databaseManager_TM.copyReader:getCopyInfoById(targetId)
+if dto and dto.levelLimit and dto.levelLimit>g.mainData_TM.userdata.level then
+g._autoTmCopyEnabled=false a:_refreshAutoTmCopyBtn()g.alertSuspend:showAlert(string.format("Auto PB TM dừng: Cần đạt cấp %d",dto.levelLimit))return end
+local needExec=tonumber(dto and dto.executionSpendSuccess)or 5
+local curExec=tonumber(g.mainData_TM.userdata.execution)or 0
+if curExec<needExec then g._autoTmCopyEnabled=false a:_refreshAutoTmCopyBtn()g.alertSuspend:showAlert("Auto PB TM dừng: Hết thể lực!")return end
+if not copyProxy:checkFightByIdCondition(targetId)then g._autoTmCopyEnabled=false a:_refreshAutoTmCopyBtn()return end
+a._autoTmCopyInFlight=true copyProxy:fightById(targetId,nil,true,true)
 end
 function showFinished(a)
 local function b()
@@ -2453,6 +2541,8 @@ local b,d=a:_getRoadJumpPercent()
 a:_jumpToPercentBothDirection(b,d)
 a:updateButtonNext()
 a:updateButtonLast()
+a:_initAutoTmCopyBtn()
+a:_scheduleAutoTmCopy(0.4)
 end
 copyInfoDataController:checkChapterDataReady(c.newChapterId,d)
 end
@@ -2464,6 +2554,8 @@ local b,d=a:_getRoadJumpPercent()
 a:_jumpToPercentBothDirection(b,d)
 a:updateButtonNext()
 a:updateButtonLast()
+a:_initAutoTmCopyBtn()
+a:_scheduleAutoTmCopy(0.4)
 end
 copyInfoDataController:checkChapterDataReadyForce(c.newChapterId,d,nil)
 if c.beforeChapterId~=c.newChapterId then
@@ -2895,6 +2987,7 @@ if a._openChapterInfo then
 local e=a._openChapterInfo
 a._openChapterInfo=nil
 a._normalSp:runOpenChapterMotion(e,d)
+if g._autoTmCopyEnabled and e[2]then local nextChap=e[2] g.util:performWithDelay(a,function()if g._autoTmCopyEnabled and a and(not(tolua and tolua.isnull and tolua.isnull(a)))then g.moduleManager.open(g.panelNameConst_TM.copyPanel,{copyChapterId=nextChap})end end,0.6)end
 else
 if c then
 d()

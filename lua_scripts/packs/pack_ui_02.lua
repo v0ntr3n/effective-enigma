@@ -2610,6 +2610,28 @@ a._data=b
 a._index=c
 a:addItemIcon(b)
 end
+local _choiceDressOwnerCache=nil
+local function _formatChoiceHeroDressName(dressId,baseName)
+if type(baseName)~="string"or not dressId then return baseName end
+if _choiceDressOwnerCache==nil then
+_choiceDressOwnerCache={}
+local hr=g and g.databaseManager and g.databaseManager.heroReader
+if hr and hr.getAllIds then
+for _,hid in ipairs(hr:getAllIds())do
+local row=hr:getRowById(hid)
+if row and not row.isProtagonist and row.name and row.name~=""then
+if type(row.dress_id)=="table"then for _,did in ipairs(row.dress_id)do if not _choiceDressOwnerCache[did]then _choiceDressOwnerCache[did]=row.name end end end
+if type(row.heroSkin_dress_id)=="table"then for _,sid in ipairs(row.heroSkin_dress_id)do if not _choiceDressOwnerCache[sid]then _choiceDressOwnerCache[sid]=row.name end end end
+end
+end
+end
+end
+local owner=_choiceDressOwnerCache[dressId]
+if owner and owner~=""and not string.find(baseName,owner,1,true)then
+return baseName.." ("..owner..")"
+end
+return baseName
+end
 function _resolveChoiceNameAndQuality(a,b,c,d,e)
 local f=b[1]
 if f==g.priceTypeConst.FASHION then
@@ -2617,7 +2639,7 @@ local h=d.fashionReader:getRowById(b[2])
 return h.name,h.quality,nil
 elseif f==g.priceTypeConst.HERO_DRESS then
 local i=g.databaseManager.heroDressReader:getRowById(b[2])
-return i.name,i.quality,nil
+return _formatChoiceHeroDressName(b[2],i.name),i.quality,nil
 elseif f==g.priceTypeConst.HERO_TITLE then
 local j=g.databaseManager.heroTitleReader:getRowById(b[2])
 return j.name,j.quality,nil
@@ -2627,7 +2649,7 @@ elseif e and f==g.priceTypeConst.CROSSTECH_COIN then
 return c:getPriceNameByTypeAndID(g.priceTypeConst.CROSSTECH_COIN,0),c:getPriceQualityByTypeAndID(g.priceTypeConst.CROSSTECH_COIN,0),nil
 elseif e and not a._isTM and f==g.priceTypeConst.SKIN then
 local k=g.databaseManager.heroDressReader:getRowById(b[2])
-return k.name,k.quality,4
+return _formatChoiceHeroDressName(b[2],k.name),k.quality,4
 else
 local l=a.itemIcon:getItemInfo()
 return l.dbItem.name,l.dbItem.quality,nil

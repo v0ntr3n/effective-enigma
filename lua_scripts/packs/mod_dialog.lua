@@ -139,7 +139,7 @@ function addNoter(self)regNotification(g.noteConst.NOTE_DIALOG_BREAKOUT,self._fo
 function removeNoter(self)removeNotification(g.noteConst.NOTE_DIALOG_BREAKOUT,self)end
 function _forceJumpDialog(self)self:_dialogEnd(true)end
 function _initLayout(self)self._proxy:resetLastTalkers()self._lastDialogType=nil self:_showDialogByTagId(1)
-if g._autoCopyEnabled then g.util:performWithDelay(self,function()if g._autoCopyEnabled and self and(not(tolua and tolua.isnull and tolua.isnull(self)))then
+if g._autoCopyEnabled or g._autoTmCopyEnabled or g._autoTowerEnabled or g._autoTmTowerEnabled then g.util:performWithDelay(self,function()if(g._autoCopyEnabled or g._autoTmCopyEnabled or g._autoTowerEnabled or g._autoTmTowerEnabled)and self and(not(tolua and tolua.isnull and tolua.isnull(self)))then
 self:_dialogEnd(true)end end,0.25)end end
 function _showNextDialog(self,options)if options==nil then self:_dialogEnd()return end local btnCmdType=options.btnCmdType;
 local linkData=options.linkData;if(btnCmdType==DialogConst.m_nNext)then self:_showDialogByTagId(linkData)

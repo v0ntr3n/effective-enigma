@@ -341,7 +341,8 @@ _B(_M,"fail",5646,"fightDraw",702,"fightTimeout",701) end)
 _R("game/modules/fight/scene/DotaFightScene",function()return function(...)
 module(...,seeall("game.battle.fight.FightScene_h"),package.seeall)proxy=require("game.modules.dota.DotaProxy"):ins()
 CopyAccountDto=require("game.struct.copy.CopyAccountDto")
-function ctor(self)super.ctor(self)self:sceneReady()end
+function ctor(self)super.ctor(self)self:sceneReady()
+if g._autoTowerEnabled then local tries=0 local function trySkip()tries=tries+1 if not g._autoTowerEnabled or not self or(tolua and tolua.isnull and tolua.isnull(self))then return end if self.menulayer and self.menulayer.gotoEndEvent and not self._isBattleOver then pcall(function()self.menulayer:gotoEndEvent()end)end if tries<6 then g.util:performWithDelay(self,trySkip,0.35)end end g.util:performWithDelay(self,trySkip,0.2)end end
 function closeHandler(self)if self.proxy then self.proxy:delLives()end g.moduleManager.backScene()end
 function fightSuccess(self,data)local callback=function(ret)if ret=="fail"then self:fail()elseif ret=="ok"then
 self:win()end end self.proxy:normalAttackResult(callback,data.fightReport,true)end
@@ -360,7 +361,8 @@ function fightDraw(self,data)self:fightFailed(data)end
 function fightTimeout(self,data)self:fightDraw(data)end
 end end,true)
 _R("game/modules/fight/scene/DotaFightTimeScene",function(...) module(...,seeall"game.battle.fight.FightScene_h",_PS)proxy=_RT("dota.DotaProxy"):ins()CopyAccountDto=_RS"copy.CopyAccountDto"
-_B(_M,"ctor",1022,"closeHandler",1405,"fightSuccess",5012,"fightFailed",4134)
+_B(_M,"closeHandler",1405,"fightSuccess",5012,"fightFailed",4134)
+function ctor(a)super.ctor(a)a:sceneReady()if g._autoTmTowerEnabled then local tries=0 local function trySkip()tries=tries+1 if not g._autoTmTowerEnabled or not a or(tolua and tolua.isnull and tolua.isnull(a))then return end if a.menulayer and a.menulayer.gotoEndEvent and not a._isBattleOver then pcall(function()a.menulayer:gotoEndEvent()end)end if tries<6 then g.util:performWithDelay(a,trySkip,0.35)end end g.util:performWithDelay(a,trySkip,0.2)end end
 function win(a)local b=CopyAccountDto:new()b.type=CopyAccountDto.TYPE_TOWER b.resource=a.proxy:getAddReward(a.proxy:getCurrentData().data.reward)local proxy=a.proxy b.backCb=function()g.moduleManager.close(g.panelNameConst_TM.copySuccessPanel)if proxy then proxy:addLives()end a:closeHandler()if proxy then proxy:addRewards()proxy:dotaUp()proxy:checkElite()proxy:checkPurgatory()end sendNotification(g.shopConst.NOTE_SHOP_RED_POINT)end g.moduleManager.open(g.panelNameConst_TM.copySuccessPanel,{dto=b})end
 _B(_M,"fail",5646,"enterFight",6941,"fightDraw",702,"fightTimeout",701) end)
 _R("game/modules/fight/scene/DotaPurgatoryFightScene",function(...) module(...,seeall"game.battle.fight.FightScene_h",_PS)DotaPurgatoryCopyFightSceneTips=_RM"dota.purgatory.fight.DotaPurgatoryCopyFightSceneTips"CopyAccountDto=_RS"copy.CopyAccountDto"proxy=_RM("dota.DotaProxy"):ins()
@@ -704,12 +706,15 @@ end
 end
 end
 a:sceneReady()
-if g._autoCopyEnabled and a._copyId~=GuideConst.FIRST_COPY_ID then
-g.util:performWithDelay(a,function()
-if g._autoCopyEnabled and a and(not(tolua and tolua.isnull and tolua.isnull(a)))and a.menulayer and a.menulayer.gotoEndEvent then
-a.menulayer:gotoEndEvent()
+if(g._autoCopyEnabled or g._autoTmCopyEnabled)and a._copyId~=GuideConst.FIRST_COPY_ID then
+local tries=0
+local function trySkip()
+tries=tries+1
+if not(g._autoCopyEnabled or g._autoTmCopyEnabled)or not a or(tolua and tolua.isnull and tolua.isnull(a))then return end
+if a.menulayer and a.menulayer.gotoEndEvent and not a._isBattleOver then pcall(function()a.menulayer:gotoEndEvent()end)end
+if tries<6 then g.util:performWithDelay(a,trySkip,0.35)end
 end
-end,0.15)
+g.util:performWithDelay(a,trySkip,0.2)
 end
 end
 _B(_M,"closeHandler",1197,"fightSuccess",2878,"fightFailed",2312,"fightDraw",702,"fightTimeout",701) end)
@@ -752,6 +757,19 @@ end
 a.is_before_login_fight=false
 super.ctor(a,c)
 a:sceneReady()
+if g._autoTmCopyEnabled then
+local tries=0
+local function trySkip()
+tries=tries+1
+if not g._autoTmCopyEnabled or not a or(tolua and tolua.isnull and tolua.isnull(a))then return end
+if a.menulayer and a.menulayer.gotoEndEvent then
+pcall(function() a.menulayer:gotoEndEvent() end)
+elseif tries<6 then
+g.util:performWithDelay(a,trySkip,0.35)
+end
+end
+g.util:performWithDelay(a,trySkip,0.2)
+end
 end
 _B(_M,"closeHandler",1197,"fightSuccess",2878,"fightFailed",2312,"fightDraw",702,"fightTimeout",701) end)
 _R("game/modules/fight/scene/PassCityEliteFightScene",function(...) module(...,seeall"game.battle.fight.FightScene_h",_PS)proxy=_RM("passCity.PassCityProxy"):ins()CopyAccountDto=_RS"copy.CopyAccountDto"

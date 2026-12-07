@@ -40,7 +40,7 @@ g.guideUIManager:hideLockAndFrame(false)end
 function setData(self)end function setRewardList(self)self.items={}local reward_brief=self.rewardBrief
 local max=4 local len=#reward_brief local index=0 local fn=nil fn=function()index=index+1 if len<index then
 for index,item in ipairs(self.items)do item:playFloat()end self:setReward()self:setOutSideClose(true,true)
-if g._autoCopyEnabled then g.util:performWithDelay(self,function()if g._autoCopyEnabled and self and(not(tolua and tolua.isnull and tolua.isnull(self)))then
+if g._autoCopyEnabled or g._autoTmCopyEnabled or g._autoTowerEnabled or g._autoTmTowerEnabled then g.util:performWithDelay(self,function()if(g._autoCopyEnabled or g._autoTmCopyEnabled or g._autoTowerEnabled or g._autoTmTowerEnabled)and self and(not(tolua and tolua.isnull and tolua.isnull(self)))then
 self:close()end end,0.6)end return end local item=LevelRewardItem:new()self:addChild(item)self.items[index]=item
 local data=nil if index<3 then data={name=reward_brief[index][1],last=reward_brief[index][2],cur=reward_brief[index][3]}
 else local idx=index-2 local lastNum=g.priceIconFactory:getValueByType(self.reward[idx][1])local curNum=lastNum+self.reward[idx][3]

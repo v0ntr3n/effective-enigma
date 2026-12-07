@@ -147,7 +147,7 @@ if info then local name="fubentongguanTX_huang"if info[1]==2 then name="fubenton
 end self:_initFragmantLayout()AudioEngine.playEffectByID(g.soundConst.SOUND_TX_COPY_END_GET_STAR)local arr=CCArray:create()
 arr:addObject(CCDelayTime:create(8/60))arr:addObject(CCCallFunc:create(function()if self._fragmentLayout then
 self._fragmentLayout:setVisible(true)end end))arr:addObject(CCDelayTime:create(42/60))arr:addObject(CCCallFunc:create(function()
-self:setOutSideClose(true,true)if g._autoCopyEnabled then g.util:performWithDelay(self,function()if g._autoCopyEnabled and self and(not(tolua and tolua.isnull and tolua.isnull(self)))then
+self:setOutSideClose(true,true)if g._autoCopyEnabled or g._autoTmCopyEnabled then g.util:performWithDelay(self,function()if(g._autoCopyEnabled or g._autoTmCopyEnabled)and self and(not(tolua and tolua.isnull and tolua.isnull(self)))then
 self:close()end end,0.6)end end))self:runAction(CCSequence:create(arr))end
 function _playMotion(self)self._titleImg:setOpacity(0.2)g.uiEffectUtil:playFadeInAndMoveTo(self._titleImg,1,8,0,-150)
 self._passImg:setOpacity(0.2)self._destinyDesLbl:setOpacity(0)local arr=CCArray:create()arr:addObject(CCDelayTime:create(9/60))
@@ -2678,7 +2678,7 @@ TYPE_DISCOVER_ELITE="DiscoverEliteFailSprite",TYPE_TWINS_BATTLE="TwinsBattleFail
 TYPE_SIXYEARBOSS_COPY_PVE="ActSixYearFailSprite",TYPE_LEGION_CROSS_FREIGHT_ROB="CSFreightRobFailSprite",}
 local function _matchesDtoKeyList(dto,t,keys)for _,k in ipairs(keys)do local v=dto[k]if v~=nil and t==v then
 return true end end return false end
-function ctor(self,options,args)g._autoCopyEnabled=false g.assetManager:addSpriteFrameByName("UI_cuplicate")
+function ctor(self,options,args)g._autoCopyEnabled=false g._autoTowerEnabled=false g._autoTmTowerEnabled=false g._autoTmCopyEnabled=false g.assetManager:addSpriteFrameByName("UI_cuplicate")
 super.ctor(self)self._dto=args.dto self.proxy:resetLinkCb(self._dto.failLinkedCb)end
 function showFinished(self)self:_initLayout()end
 function _initLayout(self)BaseCopyResultSprite.applyBattleSpeedScale()for _,res in ipairs(FAIL_RES_LIST)do
@@ -2919,9 +2919,9 @@ self._successSprite:setMotionEndCb(self._showClickBlankMotion,self)self._success
 elseif self._dto.type==self._dto.TYPE_AWAKE_COPY then self._successSprite:setMotionEndCb(self._showClickBlankMotion,self)
 self._successSprite:playTipsMotion()else self:_showClickBlankMotion()end end
 function _showClickBlankMotion(self)self:setOutSideClose(true,true)if self._dto.motionEndCb then self._dto.motionEndCb()
-end g.guideManager:register(self)if g._autoCopyEnabled and self._dto and(self._dto.type==self._dto.TYPE_COPY or self._dto.type==self._dto.TYPE_COPY_ELITE)then
-g.util:performWithDelay(self,function()if g._autoCopyEnabled and self and(not(tolua and tolua.isnull and tolua.isnull(self)))then
-self:_backHandler()end end,0.5)end end
+end g.guideManager:register(self)if self._dto and((g._autoCopyEnabled and(self._dto.type==self._dto.TYPE_COPY or self._dto.type==self._dto.TYPE_COPY_ELITE))or(g._autoTowerEnabled and self._dto.type==self._dto.TYPE_TOWER))then
+g.util:performWithDelay(self,function()if(g._autoCopyEnabled or g._autoTowerEnabled)and self and(not(tolua and tolua.isnull and tolua.isnull(self)))then
+self:_backHandler()end end,0.4)end end
 function _replayHandler(self)local dto=self._dto local data={fightReport=dto.fightReport,battle_bg=dto.battle_bg,dto=dto,isSuccess=true}
 g.moduleManager.backScene()g.battleManager:creatFight(g.fightConst.COPY_REPORT,data)end
 function clickOutSideHandler(self)self:_backHandler()end

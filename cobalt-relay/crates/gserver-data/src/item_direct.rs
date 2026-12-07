@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 
 const ITEM_DIRECT_REWARDS_TSV: &str = include_str!("data/item_direct_rewards.tsv");
+const TM_ITEM_DIRECT_REWARDS_TSV: &str = include_str!("data/tm_item_direct_rewards.tsv");
 
 /// Authentic reward/choose specification for an `item_direct` template ID (`20001..=30000`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,54 +21,75 @@ pub struct DirectItemRewardEntry {
     pub triplets: Vec<(u32, u32, u64)>,
 }
 
-fn direct_reward_map() -> &'static HashMap<u32, DirectItemRewardEntry> {
-    static CACHE: OnceLock<HashMap<u32, DirectItemRewardEntry>> = OnceLock::new();
-    CACHE.get_or_init(|| {
-        let mut map = HashMap::with_capacity(7_000);
-        for line in ITEM_DIRECT_REWARDS_TSV.lines() {
-            let line = line.trim();
-            if line.is_empty() {
-                continue;
-            }
-            let mut cols = line.splitn(3, '\t');
-            let Some(tid_s) = cols.next() else {
+fn parse_direct_reward_tsv(tsv: &str, cap: usize) -> HashMap<u32, DirectItemRewardEntry> {
+    let mut map = HashMap::with_capacity(cap);
+    for line in tsv.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let mut cols = line.splitn(3, '\t');
+        let Some(tid_s) = cols.next() else {
+            continue;
+        };
+        let Some(kind_s) = cols.next() else {
+            continue;
+        };
+        let Some(trips_s) = cols.next() else {
+            continue;
+        };
+        let Ok(tid) = tid_s.parse::<u32>() else {
+            continue;
+        };
+        let is_choose = kind_s == "C";
+        let mut triplets = Vec::new();
+        for part in trips_s.split(',') {
+            let mut segs = part.split('|');
+            let (Some(a), Some(b), Some(c)) = (segs.next(), segs.next(), segs.next()) else {
                 continue;
             };
-            let Some(kind_s) = cols.next() else {
-                continue;
-            };
-            let Some(trips_s) = cols.next() else {
-                continue;
-            };
-            let Ok(tid) = tid_s.parse::<u32>() else {
-                continue;
-            };
-            let is_choose = kind_s == "C";
-            let mut triplets = Vec::new();
-            for part in trips_s.split(',') {
-                let mut segs = part.split('|');
-                let (Some(a), Some(b), Some(c)) = (segs.next(), segs.next(), segs.next()) else {
-                    continue;
-                };
-                if let (Ok(pt), Ok(tpl), Ok(amt)) =
-                    (a.parse::<u32>(), b.parse::<u32>(), c.parse::<u64>())
-                {
-                    if pt > 0 && amt > 0 {
-                        triplets.push((pt, tpl, amt));
-                    }
+            if let (Ok(pt), Ok(tpl), Ok(amt)) =
+                (a.parse::<u32>(), b.parse::<u32>(), c.parse::<u64>())
+            {
+                if pt > 0 && amt > 0 {
+                    triplets.push((pt, tpl, amt));
                 }
             }
-            if !triplets.is_empty() {
-                map.insert(tid, DirectItemRewardEntry { is_choose, triplets });
-            }
         }
-        map
-    })
+        if !triplets.is_empty() {
+            map.insert(tid, DirectItemRewardEntry { is_choose, triplets });
+        }
+    }
+    map
 }
 
-/// Look up an authentic `item_direct` / `timeMachine_item_direct` reward or choose-box entry.
+fn direct_reward_map() -> &'static HashMap<u32, DirectItemRewardEntry> {
+    static CACHE: OnceLock<HashMap<u32, DirectItemRewardEntry>> = OnceLock::new();
+    CACHE.get_or_init(|| parse_direct_reward_tsv(ITEM_DIRECT_REWARDS_TSV, 7_000))
+}
+
+fn tm_direct_reward_map() -> &'static HashMap<u32, DirectItemRewardEntry> {
+    static CACHE: OnceLock<HashMap<u32, DirectItemRewardEntry>> = OnceLock::new();
+    CACHE.get_or_init(|| parse_direct_reward_tsv(TM_ITEM_DIRECT_REWARDS_TSV, 1_600))
+}
+
+/// Look up an authentic `item_direct` (Main) or `timeMachine_item_direct` (TM) reward/choose-box entry.
+pub fn lookup_direct_item_reward_for_realm(
+    tid: u32,
+    is_tm: bool,
+) -> Option<&'static DirectItemRewardEntry> {
+    if is_tm {
+        tm_direct_reward_map()
+            .get(&tid)
+            .or_else(|| direct_reward_map().get(&tid))
+    } else {
+        direct_reward_map().get(&tid)
+    }
+}
+
+/// Look up an authentic `item_direct` reward or choose-box entry (Main realm).
 pub fn lookup_direct_item_reward(tid: u32) -> Option<&'static DirectItemRewardEntry> {
-    direct_reward_map().get(&tid)
+    lookup_direct_item_reward_for_realm(tid, false)
 }
 
 /// Total number of embedded `item_direct` chest/box definitions.
@@ -111,5 +133,12 @@ mod tests {
         let stam = lookup_direct_item_reward(22_102).expect("22102");
         assert!(!stam.is_choose);
         assert_eq!(stam.triplets, vec![(14, 0, 25)]);
+
+        // TM-only override: 28929 is "Túi Chọn Thời Trang Tử Kim" in TM (12 fashion choices),
+        // distinct from Main 28929.
+        let tm_fashion = lookup_direct_item_reward_for_realm(28_929, true).expect("tm 28929");
+        assert!(tm_fashion.is_choose);
+        assert_eq!(tm_fashion.triplets.len(), 12);
+        assert_eq!(tm_fashion.triplets[0], (26, 79, 1));
     }
 }

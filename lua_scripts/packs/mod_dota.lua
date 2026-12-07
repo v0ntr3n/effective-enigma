@@ -65,7 +65,7 @@ function onNormalAttack(a,b,c)
 g.guideManager:register(a)
 local d=g.databaseManager.copyReader:getCopyInfoById(a:getCurrentData().data.strongh_id)
 FightProxy:clearData()
-local e=a:getCurrentData().data.id<=a:getNormalDotaMax()
+local e=(a:getCurrentData().data.id<=a:getNormalDotaMax())or(g._autoTowerEnabled==true)
 FightProxy:setFightBaseData({bgPic=d.pic,isHidePauseBtn=a:checkIsFirst(),isShowBarrage=true,isJump=e})
 b["isJump"]=e
 g.battleManager:creatFight(g.fightConst.COPY_DOTA,b)
@@ -606,7 +606,8 @@ g.util.addLabelStroke(self.lb_resetWord,ccc3(0,0,0))g.util.addLabelStroke(self.l
 g.util.addLabelStroke(self.lb_resetLabel,ccc3(0,0,0))g.util.addLabelStroke(self.lb_resetPrice,ccc3(0,0,0))
 self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:createTabSound())self.lb_xuanTieName:setText(lang("dota_source_tower_coin"))
 self:checkRewardPoint()self:checkEliteTimesPoint()self:checkPurgatoryTimesPoint()self.bt_joss:setVisible(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_101,false))
-end function createTabEvent(self)local tab={}tab["Button_back"]=function()g.moduleManager.backScene()end
+self:_initAutoTowerBtn()
+end function createTabEvent(self)local tab={}tab["Button_back"]=function()g[self:_autoTowerKey()]=false g.moduleManager.backScene()end
 tab["Button_reset"]=function()self:reset()end tab["Button_sweep"]=function()self:sweeping()end tab["Button_add"]=function()self:addAttackTimes()end
 tab["Button_joss"]=function()g.linkTargetManager:linkById(138)end tab["Button_purgatory"]=function()self:purgatory()end
 tab["Button_elite"]=function()self:elite()end tab["Button_formation"]=function()g.moduleManager.open(g.panelNameConst.formationPanel)end
@@ -642,7 +643,7 @@ local icon=ImageView:create()icon:setAnchorPoint(CCPoint(0,0));icon:loadTexture(
 return icon end function fixedTimeRefreshView(self)self:_setLives()self:_updateButtons()end
 function chapterChange(self)local name="chuchangyunTX"local armature=CCArmature:create(name)armature.name=name
 armature:setPosition(ccp(568,320))self:addChild(armature)local callback=function()self.proxy.isAction=false
-self:update()self:checkChapterDialog()end self:_clearStrongh()g.util:armatureNamesPlayBackCall(armature,{{"chuchangyunTX_he",1000008},{"chuchangyunTX_kai",1000007}},callback)
+self:update()self:checkChapterDialog()self._autoTowerInFlight=false self:_scheduleAutoTower(0.45)end self:_clearStrongh()g.util:armatureNamesPlayBackCall(armature,{{"chuchangyunTX_he",1000008},{"chuchangyunTX_kai",1000007}},callback)
 end function checkChapterDialog(self)if self.proxy:checkPlayDialog()then local id=self.currentData.data.dialog_id
 if id then enDialogProxy:showDialog(id)end end end
 function _setStrongh(self)self:_clearStrongh()local stronghData=self.proxy:getStronghData()for index,strongh in ipairs(stronghData)do
@@ -701,7 +702,39 @@ function update(self)self:_updateButtons()self:_setLives()self:_setStrongh()self
 function update_coin(self)if not tolua.isnull(self.lb_hasDotaCoin)then self.lb_hasDotaCoin:setText(g.mainData.userdata:getTowerCoin())
 end end function updateBoxInfo(self)self.proxy:openBox()end
 function elite(self)g.moduleManager.open(g.panelNameConst.dotaElitePanel)end
-function backScene(self)self:regGuide()self:_setLives()self:update_coin()super.backScene(self)end
+function backScene(self)self:regGuide()self:_setLives()self:update_coin()super.backScene(self)self._autoTowerInFlight=false self:_refreshAutoTowerBtn()self:_scheduleAutoTower(0.45)end
+function _autoTowerKey(self)return"_autoTowerEnabled"end
+function _initAutoTowerBtn(self)if self._autoTowerBtn and(not(tolua and tolua.isnull and tolua.isnull(self._autoTowerBtn)))then self:_refreshAutoTowerBtn()return end
+local btn=Layout:create()btn:setName("Button_autoTower")btn:setSize(CCSize(148,34))btn:setAnchorPoint(ccp(0.5,0.5))
+btn:setBackGroundColorType(LAYOUT_COLOR_SOLID)btn:setBackGroundColorOpacity(225)btn:setTouchEnabled(true)
+btn:setPosition(ccp(375,598))btn:setZOrder(99)
+local lbl=Label:create()lbl:setFontName(g.fontConst and g.fontConst.DEFAULT_FONT or"Arial")
+lbl:setFontSize(16)lbl:setPosition(ccp(74,17))lbl:setAnchorPoint(ccp(0.5,0.5))btn:addChild(lbl)
+self._autoTowerBtn=btn self._autoTowerLbl=lbl self.panel:addChild(btn)self:_refreshAutoTowerBtn()
+btn:addTouchEventListener(function(sender,eventType)if eventType==TOUCH_EVENT_ENDED then local k=self:_autoTowerKey()g[k]=not g[k]self:_refreshAutoTowerBtn()
+if g[k]then self._autoTowerInFlight=false g.alertSuspend:showAlert("Đã BẬT Auto Đánh Tháp (Tự Skip)")self:_scheduleAutoTower(0.2)
+else self._autoTowerInFlight=false g.alertSuspend:showAlert("Đã TẮT Auto Đánh Tháp")end end end)end
+function _refreshAutoTowerBtn(self)if not self._autoTowerBtn or(tolua and tolua.isnull and tolua.isnull(self._autoTowerBtn))then return end
+if g[self:_autoTowerKey()]then self._autoTowerBtn:setBackGroundColor(ccc3(30,140,55))if self._autoTowerLbl then self._autoTowerLbl:setText("Auto Tháp: BẬT")self._autoTowerLbl:setColor(ccc3(255,255,255))end
+else self._autoTowerBtn:setBackGroundColor(ccc3(120,72,24))if self._autoTowerLbl then self._autoTowerLbl:setText("Auto Tháp: TẮT")self._autoTowerLbl:setColor(ccc3(255,235,190))end end end
+function _scheduleAutoTower(self,delay)local k=self:_autoTowerKey()if not g[k]or self._autoTowerInFlight then return end
+if not self.panel or(tolua and tolua.isnull and tolua.isnull(self.panel))then return end
+if self._autoTowerScheduled then return end self._autoTowerScheduled=true
+g.util:performWithDelay(self,function()self._autoTowerScheduled=false
+if not g[k]or self._autoTowerInFlight then return end
+if not self.panel or(tolua and tolua.isnull and tolua.isnull(self.panel))then return end
+self:_runAutoTowerStep()end,delay or 0.45)end
+function _runAutoTowerStep(self)local k=self:_autoTowerKey()if not g[k]or self._autoTowerInFlight then return end
+if self.proxy:getLives()<=0 then g[k]=false self:_refreshAutoTowerBtn()g.alertSuspend:showAlert("Auto Tháp dừng: Hết lượt khiêu chiến!")return end
+local curData=self.proxy:getCurrentData()if not curData then g[k]=false self:_refreshAutoTowerBtn()g.alertSuspend:showAlert("Auto Tháp: Đã vượt hết các tầng!")return end
+if self._isTmTower and curData.data and curData.data.id and curData.data.id>g.databaseManager_TM.currentConfigReader:getTowerOpenMaxId()then
+g[k]=false self:_refreshAutoTowerBtn()g.alertSuspend:showAlert(lang("zyl_dota_1"))return end
+if curData:getType()==self.DotaConst.CELLTYPE_BOX then
+self._autoTowerInFlight=true self.proxy:getBoxReward(function()
+if not self or(tolua and tolua.isnull and tolua.isnull(self))then return end
+curData.status=self.DotaConst.BOX_OPEN curData.isCurrent=false self.proxy:openBox(true)
+self._autoTowerInFlight=false self:update()self:_scheduleAutoTower(0.45)end)return end
+self._autoTowerInFlight=true self.proxy:normalAttack()end
 function dispose(self)self:unregGuide()g.assetManager:removeSpriteFrameByName("dota")self:_clearStrongh()
 if self.proxy then self.proxy.isAction=false end self:unloadEffect()self:removeNoter()self:unBind()self.stronghTb=nil
 self.currentData=nil self.proxy=nil self.panel=nil if(not tolua.isnull(self.redRewardIcon))then self.redRewardIcon:removeFromParentAndCleanup(true)
