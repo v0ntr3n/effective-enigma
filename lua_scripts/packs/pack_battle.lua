@@ -5586,7 +5586,7 @@ a.view.battleLabel:setVisible(false)
 end
 end
 function gotoEndEvent(a)
-if(not _FIGHTLOGIC or _FIGHTLOGIC.allfight_over)then
+if(not _FIGHTLOGIC or _FIGHTLOGIC.allfight_over or not _FIGHTLOGIC.currentEnemyTeam or _FIGHTLOGIC.currentEnemyTeam<1 or not _FIGHTLOGIC.roleArray or not next(_FIGHTLOGIC.roleArray))then
 return
 end
 a.view.gotoEndBtn:setVisible(false)
