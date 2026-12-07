@@ -36,9 +36,16 @@ end
 function dobindCallback(a,b,c)
 local d=a._bindPropertyMap[b]
 if(d)then
+a._firingProps=a._firingProps or{}
+if a._firingProps[b]then return end
+a._firingProps[b]=true
+local ok,err=xpcall(function()
 for e,f in pairs(d)do
 f(e,c)
 end
+end,debug.traceback)
+a._firingProps[b]=nil
+if not ok then error(err) end
 end
 end
 _onReceiveData=nil

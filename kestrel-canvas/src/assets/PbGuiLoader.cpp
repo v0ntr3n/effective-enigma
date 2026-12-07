@@ -447,15 +447,139 @@ cocos2d::ui::Margin MakeOptMargin(const CSLayoutParameter& lp) {
                                lp.has_margindown() ? lp.margindown() : 0.0f);
 }
 
-std::string ResolveGuiFontName(const std::string& rawFont, const std::string& baseDir = {}) {
-    if (rawFont.empty()) return rawFont;
-    const std::string resolved = ResolveLocalAssetPath(rawFont, baseDir);
-    if (DoesExactAssetFileExist(resolved)) return resolved;
-    if (rawFont.find('/') == std::string::npos && rawFont.find('\\') == std::string::npos) {
-        const std::string inFonts = ResolveLocalAssetPath("fonts/" + rawFont, std::string());
-        if (DoesExactAssetFileExist(inFonts)) return inFonts;
+std::string SanitizeVietnameseUiText(const std::string& raw) {
+    if (raw.empty()) return raw;
+    bool hasHigh = false;
+    for (unsigned char c : raw) {
+        if (c >= 0x80u) { hasHigh = true; break; }
     }
-    return rawFont;
+    if (!hasHigh) return raw;
+
+    std::string out;
+    out.reserve(raw.size() + 8);
+    const size_t n = raw.size();
+    for (size_t i = 0; i < n; ) {
+        const unsigned char b0 = static_cast<unsigned char>(raw[i]);
+        if (b0 == 0xC2u && i + 1 < n && static_cast<unsigned char>(raw[i + 1]) == 0xB7u) {
+            out += " - ";
+            i += 2;
+        } else if (i + 2 < n) {
+            const unsigned char b1 = static_cast<unsigned char>(raw[i + 1]);
+            const unsigned char b2 = static_cast<unsigned char>(raw[i + 2]);
+            if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x81u) { // 、
+                out += ", ";
+                i += 3;
+            } else if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x82u) { // 。
+                out += ". ";
+                i += 3;
+            } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x9Au) { // ：
+                out += ": ";
+                i += 3;
+            } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x88u) { // （
+                out += "(";
+                i += 3;
+            } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x89u) { // ）
+                out += ")";
+                i += 3;
+            } else if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x90u) { // 【
+                out += "[";
+                i += 3;
+            } else if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x91u) { // 】
+                out += "]";
+                i += 3;
+            } else if (b0 == 0xE3u && b1 == 0x80u && (b2 == 0x8Au || b2 == 0x8Bu)) { // 《 》
+                out += "\"";
+                i += 3;
+            } else if (b0 == 0xE2u && b1 == 0x80u && b2 == 0xBBu) { // ※
+                out += "- ";
+                i += 3;
+            } else if (b0 == 0xE2u && b1 == 0x80u && (b2 == 0x93u || b2 == 0x94u || b2 == 0xA2u)) { // – — •
+                out += "-";
+                i += 3;
+            } else {
+                out.push_back(raw[i++]);
+            }
+        } else {
+            out.push_back(raw[i++]);
+        }
+    }
+    return out;
+}
+
+std::string ResolveDefaultVietnameseTtf() {
+    for (const char* cand : {"UTM-Cafeta.ttf", "fonts/UTM-Cafeta.ttf", "FZY4JW--GB1-0.ttf", "fonts/FZY4JW--GB1-0.ttf"}) {
+        if (DoesExactAssetFileExist(cand)) return cand;
+    }
+    return {};
+}
+
+std::string ResolveGuiFontName(const std::string& rawFont, const std::string& baseDir = {}) {
+    if (!rawFont.empty()) {
+        const std::string resolved = ResolveLocalAssetPath(rawFont, baseDir);
+        if (DoesExactAssetFileExist(resolved)) return resolved;
+        if (rawFont.find('/') == std::string::npos && rawFont.find('\\') == std::string::npos) {
+            const std::string inFonts = ResolveLocalAssetPath("fonts/" + rawFont, std::string());
+            if (DoesExactAssetFileExist(inFonts)) return inFonts;
+            if (!endsWithAsciiCI(rawFont, ".ttf") && !endsWithAsciiCI(rawFont, ".otf") && !endsWithAsciiCI(rawFont, ".fnt")) {
+                const std::string withTtf = rawFont + ".ttf";
+                if (DoesExactAssetFileExist(withTtf)) return withTtf;
+                const std::string inFontsTtf = "fonts/" + withTtf;
+                if (DoesExactAssetFileExist(inFontsTtf)) return inFontsTtf;
+            }
+        }
+        if (endsWithAsciiCI(rawFont, ".fnt")) return rawFont;
+    }
+    const std::string fallbackVn = ResolveDefaultVietnameseTtf();
+    return fallbackVn.empty() ? rawFont : fallbackVn;
+}
+
+void FitButtonTitleToBounds(cocos2d::ui::Button* button) {
+    if (!button) return;
+    auto* titleRenderer = button->getTitleRenderer();
+    if (!titleRenderer) return;
+    const auto txt = button->getTitleText();
+    if (txt.empty()) return;
+
+    const cocos2d::CCSize btnSize = button->getContentSize();
+    if (btnSize.width <= 28.0f || btnSize.height <= 14.0f) return;
+
+    float leftIconRightEdge = 0.0f;
+    for (auto* childObj : button->getChildren()) {
+        auto* childNode = dynamic_cast<ax::Node*>(childObj);
+        if (!childNode || childNode == titleRenderer || !childNode->isVisible()) continue;
+        if (childNode->getLocalZOrder() < 0) continue;
+        const auto csz = childNode->getContentSize();
+        const float cw = csz.width * std::abs(childNode->getScaleX());
+        const float ch = csz.height * std::abs(childNode->getScaleY());
+        if (cw <= 4.0f || cw >= btnSize.width * 0.6f || ch <= 4.0f) continue;
+        const float cx = childNode->getPositionX();
+        const float anchorX = childNode->getAnchorPoint().x;
+        const float leftEdge = cx - cw * anchorX;
+        const float rightEdge = leftEdge + cw;
+        if (leftEdge >= -8.0f && rightEdge <= btnSize.width * 0.45f) {
+            leftIconRightEdge = std::max(leftIconRightEdge, rightEdge);
+        }
+    }
+
+    titleRenderer->setScale(1.0f);
+    const float rawTextW = titleRenderer->getContentSize().width;
+    if (rawTextW <= 1.0f) return;
+
+    const float padRight = 8.0f;
+    const float padLeft  = (leftIconRightEdge > 0.0f) ? (leftIconRightEdge + 4.0f) : 8.0f;
+    const float availW   = std::max(24.0f, btnSize.width - padLeft - padRight);
+
+    if (leftIconRightEdge > 0.0f) {
+        const float curLeft = btnSize.width * 0.5f - rawTextW * 0.5f;
+        if (curLeft < padLeft) {
+            titleRenderer->setPositionX(padLeft + availW * 0.5f);
+        }
+    }
+
+    if (rawTextW > availW) {
+        const float fitScale = std::clamp(availW / rawTextW, 0.58f, 1.0f);
+        titleRenderer->setScale(fitScale);
+    }
 }
 
 template <typename Scale9WidgetT>
@@ -658,9 +782,10 @@ void ApplyButtonOptions(cocos2d::ui::Button* button,
         button->setContentSize(cocos2d::CCSize(opt.width(), opt.height()));
     }
 
-    if (opt.has_text()) button->setTitleText(opt.text());
-    if (opt.has_fontname()) button->setTitleFontName(ResolveGuiFontName(opt.fontname(), baseDir).c_str());
+    const std::string resolvedBtnFont = ResolveGuiFontName(opt.has_fontname() ? opt.fontname() : std::string(), baseDir);
+    if (!resolvedBtnFont.empty()) button->setTitleFontName(resolvedBtnFont.c_str());
     if (opt.has_fontsize()) button->setTitleFontSize(static_cast<float>(opt.fontsize()));
+    if (opt.has_text()) button->setTitleText(SanitizeVietnameseUiText(opt.text()));
     if (opt.has_textcolorr() || opt.has_textcolorg() || opt.has_textcolorb()) {
         button->setTitleColor(MakeOptColor3B(opt.has_textcolorr(), opt.textcolorr(),
                                              opt.has_textcolorg(), opt.textcolorg(),
@@ -699,8 +824,13 @@ void ApplyImageViewOptions(cocos2d::ui::ImageView* img,
     if (img->getContentSize().equals(cocos2d::CCSizeZero) &&
         opt.has_filenamedata() && !opt.filenamedata().path().empty() &&
         opt.has_width() && opt.has_height() && opt.width() > 0.0f && opt.height() > 0.0f) {
+        const bool pbIgnoreSize = opt.has_ignoresize() ? opt.ignoresize() : true;
+        const bool pbScale9 = opt.has_scale9enable() && opt.scale9enable();
         img->ignoreContentAdaptWithSize(false);
         img->setContentSize(cocos2d::CCSize(opt.width(), opt.height()));
+        if (pbIgnoreSize && !pbScale9) {
+            img->setCallbackType("pb_placeholder_ignore_size");
+        }
     }
 }
 
@@ -709,8 +839,9 @@ void ApplyLabelOptions(cocos2d::ui::Label* label, const CSOptions& opt) {
 
     if (opt.has_touchscaleenable()) label->setTouchScaleChangeEnabled(opt.touchscaleenable());
     const int fontSize = (opt.has_fontsize() && opt.fontsize() > 0) ? opt.fontsize() : 20;
+    const std::string resolvedLblFont = ResolveGuiFontName(opt.has_fontname() ? opt.fontname() : std::string());
+    if (!resolvedLblFont.empty()) label->setFontName(resolvedLblFont);
     if (opt.has_fontsize()) label->setFontSize(opt.fontsize());
-    if (opt.has_fontname()) label->setFontName(ResolveGuiFontName(opt.fontname()));
     if (opt.has_halignment()) {
         label->setTextHorizontalAlignment(static_cast<cocos2d::CCTextAlignment>(opt.halignment()));
     }
@@ -718,7 +849,7 @@ void ApplyLabelOptions(cocos2d::ui::Label* label, const CSOptions& opt) {
         label->setTextVerticalAlignment(
             static_cast<cocos2d::CCVerticalTextAlignment>(opt.valignment()));
     }
-    if (opt.has_text()) label->setString(opt.text());
+    if (opt.has_text()) label->setString(SanitizeVietnameseUiText(opt.text()));
 
     const bool  optIgnoreSize = opt.has_ignoresize() ? opt.ignoresize() : true;
     float       areaW         = opt.has_areawidth() ? opt.areawidth() : 0.0f;
@@ -733,12 +864,15 @@ void ApplyLabelOptions(cocos2d::ui::Label* label, const CSOptions& opt) {
     const float singleLineThreshold = static_cast<float>(fontSize) * 1.6f;
 
     if (areaW > 0.0f && refHeight > singleLineThreshold) {
+        const float minWordWrapW = static_cast<float>(fontSize) * 4.5f;
+        const float effectiveW   = (areaW < minWordWrapW) ? minWordWrapW : areaW;
+        const float narrowScale  = (areaW < static_cast<float>(fontSize) * 3.4f) ? 0.85f : 1.0f;
         label->ignoreContentAdaptWithSize(true);
-        label->setTextAreaSize(cocos2d::CCSize(areaW, 0.0f));
+        label->setTextAreaSize(cocos2d::CCSize(effectiveW, 0.0f));
         if (auto* ttf = dynamic_cast<ax::Label*>(label->getVirtualRenderer())) {
-            ttf->setDimensions(areaW, 0.0f);
-            ttf->setScaleX(1.0f);
-            ttf->setScaleY(1.0f);
+            ttf->setDimensions(effectiveW, 0.0f);
+            ttf->setScaleX(narrowScale);
+            ttf->setScaleY(narrowScale);
         }
     } else if (!optIgnoreSize && areaW > 0.0f && areaH > 0.0f) {
         label->ignoreContentAdaptWithSize(false);
@@ -986,10 +1120,11 @@ void ApplyTextFieldOptions(cocos2d::ui::TextField* tf, const CSOptions& opt) {
         tf->setTouchAreaEnabled(true);
         tf->setTouchSize(cocos2d::CCSize(opt.touchsizewidth(), opt.touchsizeheight()));
     }
-    if (opt.has_placeholder()) tf->setPlaceHolder(opt.placeholder());
-    if (opt.has_text()) tf->setString(opt.text());
+    const std::string resolvedTfFont = ResolveGuiFontName(opt.has_fontname() ? opt.fontname() : std::string());
+    if (!resolvedTfFont.empty()) tf->setFontName(resolvedTfFont);
     if (opt.has_fontsize()) tf->setFontSize(opt.fontsize());
-    if (opt.has_fontname()) tf->setFontName(ResolveGuiFontName(opt.fontname()));
+    if (opt.has_placeholder()) tf->setPlaceHolder(SanitizeVietnameseUiText(opt.placeholder()));
+    if (opt.has_text()) tf->setString(SanitizeVietnameseUiText(opt.text()));
     if (opt.has_maxlengthenable()) {
         tf->setMaxLengthEnabled(opt.maxlengthenable());
         if (opt.maxlengthenable() && opt.has_maxlength()) tf->setMaxLength(opt.maxlength());
@@ -1725,6 +1860,9 @@ cocos2d::ui::Widget* PbGuiLoader::CreateWidgetFromPb(const CSWidget& pbWidget,
 
     if (auto* layoutWidget = dynamic_cast<cocos2d::ui::Layout*>(widget)) {
         TriggerLayoutPass(layoutWidget);
+    }
+    if (kind == GuiWidgetKind::Button) {
+        FitButtonTitleToBounds(static_cast<cocos2d::ui::Button*>(widget));
     }
     return widget;
 #else

@@ -2402,18 +2402,22 @@ end
 end
 function showFinished(a)
 local function b()
+if tolua.isnull(a)or type(a._initLayout)~="function"then return end
 a:_initLayout()
-if a._openCopyId and a._openCopyId==a._tb.copyId and not copyProxy:isFirstFight(a._openCopyId)then
+if a._openCopyId and a._tb and a._openCopyId==a._tb.copyId and not copyProxy:isFirstFight(a._openCopyId)then
 g.moduleManager.open(g.panelNameConst_TM.copyInfo,{copyId=a._openCopyId})
 end
 end
-copyProxy:setMotionContainerXFunc(function()return a:_getMotionContainerX()end)
+copyProxy:setMotionContainerXFunc(function()if tolua.isnull(a)or type(a._getMotionContainerX)~="function"then return 0 end return a:_getMotionContainerX()end)
 copyProxy:checkDataAvialable(function(...)
+if tolua.isnull(a)or type(a._groupOpenInfoTb)~="function"then return end
 a._tb=a:_groupOpenInfoTb(a._tb)
 if a._tb and a._tb.copyChapterId then
 copyProxy.curCopyChapterId=a._tb.copyChapterId
 end
+if a._tb and a._tb.copyChapterId then
 copyInfoDataController:checkChapterDataReady(a._tb.copyChapterId,b,a)
+end
 end)
 end
 function playTheSameTime(a)

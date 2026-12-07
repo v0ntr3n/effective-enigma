@@ -367,7 +367,7 @@ local function ensureNetworkHooked()
                     end
                     local isErr = false
                     local errReason = nil
-                    if ret == "err" or ret == "fail" or ret == false then
+                    if ret == "err" or ret == "fail" then
                         isErr = true
                         errReason = tostring(ret)
                     elseif type(ret) == "table" then
@@ -631,9 +631,31 @@ end
 
 local function extractChildLabelText(node)
     local children = getNodeChildrenList(node)
-    for i = 1, math.min(#children, 6) do
+    for i = 1, math.min(#children, 10) do
         local _, _, cText = inspectNodeNative(children[i])
         if cText ~= "" then return cText end
+        local grand = getNodeChildrenList(children[i])
+        for j = 1, math.min(#grand, 6) do
+            local _, _, gText = inspectNodeNative(grand[j])
+            if gText ~= "" then return gText end
+        end
+    end
+    if type(node.getParent) == "function" then
+        local okP, parent = pcall(node.getParent, node)
+        if okP and parent and not isNullNode(parent) and type(parent.getContentSize) == "function" then
+            local okSz, sz = pcall(parent.getContentSize, parent)
+            local pw = (okSz and sz and tonumber(sz.width)) or 9999
+            local ph = (okSz and sz and tonumber(sz.height)) or 9999
+            if pw <= 220 and ph <= 220 then
+                local sibs = getNodeChildrenList(parent)
+                for i = 1, math.min(#sibs, 8) do
+                    if sibs[i] ~= node then
+                        local _, _, sText = inspectNodeNative(sibs[i])
+                        if sText ~= "" then return sText end
+                    end
+                end
+            end
+        end
     end
     return ""
 end
@@ -1390,25 +1412,46 @@ function M.close_top_panel()
     return { ok = true, closed = nil, remaining = 0 }
 end
 
-function M.close_all_panels()
-    ensureRuntimeHooks()
-    local _, openPanels = collectOpenPanelsInfo()
-    for i = 1, #openPanels do
-        local pname = openPanels[i].name
-        if pname and pname ~= "" then
-            pcall(function()
-                if g and g.moduleManager and type(g.moduleManager.close) == "function" then
-                    g.moduleManager.close(pname)
-                end
-            end)
-        end
-    end
-    M.close_all_panels()
+local function restoreMainLayersVisible()
     pcall(function()
-        if g and g.layerManager and g.layerManager.alertLayer and not isNullNode(g.layerManager.alertLayer) then
-            g.layerManager.alertLayer:removeAllChildrenWithCleanup(true)
+        if g and g.layerManager then
+            for _, ln in ipairs({ "sceneLayer", "sceneIconLayer", "coinBarLayer" }) do
+                local lnode = g.layerManager[ln]
+                if lnode and not isNullNode(lnode) and type(lnode.setVisible) == "function" then
+                    lnode:setVisible(true)
+                end
+            end
         end
     end)
+end
+
+function M.close_all_panels()
+    ensureRuntimeHooks()
+    for _ = 1, 4 do
+        local _, openPanels = collectOpenPanelsInfo()
+        if #openPanels == 0 then break end
+        for i = 1, #openPanels do
+            local pname = openPanels[i].name
+            if pname and pname ~= "" then
+                pcall(function()
+                    if g and g.moduleManager and type(g.moduleManager.close) == "function" then
+                        g.moduleManager.close(pname)
+                    end
+                end)
+            end
+        end
+    end
+    pcall(function()
+        if g and g.tipsManager and type(g.tipsManager.closeAllTips) == "function" then
+            g.tipsManager:closeAllTips()
+        elseif g and g.layerManager and g.layerManager.tipsLayer and not isNullNode(g.layerManager.tipsLayer) then
+            g.layerManager.tipsLayer:removeAllChildrenWithCleanup(true)
+        end
+        if g and g.alertManager and type(g.alertManager.closeAllAlert) == "function" then
+            g.alertManager:closeAllAlert()
+        end
+    end)
+    restoreMainLayersVisible()
     return { ok = true, cur_scene = getCurSceneName() }
 end
 
@@ -1416,17 +1459,17 @@ function M.ensure_main_scene(params)
     params = params or {}
     ensureRuntimeHooks()
     local wantTm = (params.tm == true)
-    pcall(function()
-        if g and g.moduleManager and type(g.moduleManager.forceCloseAllPanel) == "function" then
-            g.moduleManager.forceCloseAllPanel()
-        end
-    end)
+    M.close_all_panels()
     local cur = getCurSceneName()
     if wantTm then
         if not cur:find("MainScene") or not cur:find("_TM") then
             pcall(function()
-                local EnTM = require("game.game_TM.TM.EnTimeMachineProxy")
-                EnTM:ins():openTMMainScene()
+                if isTmActive() and g and g.sceneNameConst_TM and g.sceneNameConst_TM.mainScene then
+                    g.moduleManager.open(g.sceneNameConst_TM.mainScene, nil, true)
+                else
+                    local EnTM = require("game.game_TM.TM.EnTimeMachineProxy")
+                    EnTM:ins():openTMMainScene()
+                end
             end)
         end
     else
@@ -1446,6 +1489,7 @@ function M.ensure_main_scene(params)
             end)
         end
     end
+    restoreMainLayersVisible()
     return { ok = true, cur_scene = getCurSceneName(), is_tm = isTmActive() }
 end
 

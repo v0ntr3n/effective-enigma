@@ -2232,6 +2232,7 @@ end
 function ctor(a)
 a.info=_ensureCollectionInfo({})
 a.collection_attr_map={}
+a._cachedAttrMapByIndex=nil
 a.info_changed=false
 a.box_diff=4
 a.level_error=false
@@ -2253,6 +2254,7 @@ Logger.showWarning("珍宝阁未开启！")
 return
 end
 a.info_changed=false
+a._cachedAttrMapByIndex=nil
 a.info=_ensureCollectionInfo(b)
 a.info.flag_for_client=true
 if a.info.scoreRewardStatus then
@@ -2281,9 +2283,10 @@ a:setInfo(b)
 a.info_changed=false
 end
 _B(_M,"getInfoChanged",87)
-function getInfo(a)a.info=_ensureCollectionInfo(a.info)return a.info end
+function getInfo(a)local cur=a.info if type(cur)~="table"then cur=_ensureCollectionInfo({})a.info=cur else _ensureCollectionInfo(cur)end return cur end
 function setInfo(a,b)
 a.info=_ensureCollectionInfo(b)
+a._cachedAttrMapByIndex=nil
 sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,
 {key=g.menuConst.MAIN_MENU_COLLECTION,isShow=a:checkCollectionAllRP()})
 end
@@ -2301,7 +2304,13 @@ a.dbTopAnimalData=d
 return d
 end
 _B(_M,"getCollectionGodArmStaticData",6005,"getCollectionFashionExStaticData",6006,"getCollectionHalidomStaticData",6007,"getCollectioPierreStaticData",6008,"getCollectioPloyStaticData",6009)
+function invalidateCollectionAttrCache(a)a._cachedAttrMapByIndex=nil end
 function getCollectionAttrMap(a,b)
+b=b or 0
+if a._cachedAttrMapByIndex and a._cachedAttrMapByIndex[b]then
+a.collection_attr_map=a._cachedAttrMapByIndex[b]
+return a.collection_attr_map
+end
 a.collection_attr_map={}
 if b==1 or b==0 then
 a:setCollectionFashionAttrMap()
@@ -2317,6 +2326,8 @@ a:setCollectionPloyAttrMap()
 end
 a:setCollectionAllProgressAttrMap(b)
 a:setCollectionLikesAttrMap(b)
+a._cachedAttrMapByIndex=a._cachedAttrMapByIndex or{}
+a._cachedAttrMapByIndex[b]=a.collection_attr_map
 return a.collection_attr_map
 end
 function setCollectionAllProgressAttrMap(a,b)

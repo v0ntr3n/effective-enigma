@@ -576,7 +576,7 @@ or BootstrapConfig.buildCobaltServerEntry({
 groupid=b.groupid,
 name=b.groupname or tostring(b.groupid or""),
 })
-a.serverName:setText(tostring(a.serverData.name or""))
+a.serverName:setText(tostring(a.serverData.name or"")) pcall(function() if a.serverName:getPositionX()<20 and a.serverName:getPositionX()>-40 then a.serverName:setPositionX(18) end end)
 a.name:setText(tostring(b.uname or""))
 a.level:setText(string.format(lang("login_4"),tonumber(b.level)or 1))
 local c=ccc3(g.qualityColourConst.getColourByQualityId(b.quality or 1))
@@ -608,7 +608,32 @@ h=h/g.layerManager.selfAdaptation_scaleX local size=CCEGLView:sharedOpenGLView()
 local half_dis_x=(size.width-g.config.fixSize.width/g.layerManager.selfAdaptation_scaleX)/2 x=half_dis_x+x/g.layerManager.selfAdaptation_scaleX
 end tb.webW=tostring(w*sSize.width/lSize.width)tb.webH=tostring(h*sSize.height/lSize.height)tb.webPx=tostring((x+(dSize.width-fSize.width)/2+(lSize.width-dSize.width)/2)*sSize.width/lSize.width)
 if g.layerManager.is_need_selfAdaptation_bg then tb.webPy=tostring(y*sSize.height/lSize.height)else tb.webPy=tostring((y+(dSize.height-fSize.height)/2+(lSize.height-dSize.height)/2)*sSize.height/lSize.height)
-end tb.showCloseBtn="0"tb.showBg="0"g.SDKUtil.openCustomWebView(tb)local tab={Button_confirm=function()
+end tb.showCloseBtn="0"tb.showBg="0"g.SDKUtil.openCustomWebView(tb)
+pcall(function()
+local sc=CCDirector:sharedDirector():getRunningScene()
+local hasWeb=sc and sc.getChildByName and sc:getChildByName("__ZYWebViewOverlay__")~=nil
+if not hasWeb and self.paneldi and not self.paneldi:getChildByName("__DesktopNoticeSV__")then
+local svW=790
+local svH=400
+local sv=ScrollView:create()
+sv:setName("__DesktopNoticeSV__")
+sv:setSize(CCSize(svW,svH))
+sv:setPosition(ccp(173,118))
+sv:setDirection(SCROLLVIEW_DIR_VERTICAL)
+sv:setTouchEnabled(true)
+local noticeTxt="CHÀO MỪNG CHÚA CÔNG ĐẾN VỚI OMG 3Q!\n\n1. Máy chủ S161.Võ Xương & S162.Tương Dương đang hoạt động ổn định.\n2. Đăng nhập mỗi ngày nhận Nguyên Bảo, Thể Lực, Tinh Lực và phúc lợi VIP.\n3. Toàn bộ tính năng Phó Bản, Đấu Trường, Tháp Thí Luyện, Diệt Phỉ, Trân Bảo Các và Cỗ Máy Thời Gian đã sẵn sàng.\n\nChúc Chúa Công chinh phạt Tam Quốc bách chiến bách thắng!"
+local lbl=CCLabelTTF:create(noticeTxt,"UTM-Cafeta.ttf",23,CCSize(svW-20,0),kCCTextAlignmentLeft,kCCVerticalTextAlignmentTop)
+lbl:setColor(ccc3(0x52,0x2b,0x14))
+local lSz=lbl:getContentSize()
+local inH=math.max(svH,lSz.height+20)
+sv:setInnerContainerSize(CCSize(svW,inH))
+lbl:setAnchorPoint(ccp(0,1))
+lbl:setPosition(ccp(10,inH-6))
+sv:addNode(lbl)
+self.paneldi:addChild(sv)
+end
+end)
+local tab={Button_confirm=function()
 local cb=self.initData and self.initData.cb g.SDKUtil.closeCustomWebView()g.moduleManager.close(self:getName())
 if type(cb)=="function"then cb()end end,}self.panel:addEvent(tab)tab={Button_confirm=g.soundConst.SOUND_UI_NORMAL_CLICK,
 }self.panel:addTouchBeginSoundMap(tab)end
@@ -2120,6 +2145,58 @@ elseif b.hot==1 then
 c="hot"
 end
 a.stateImg:loadTexture(string.format("%slogin/login_choice_%s.png",g.resPathConst.UiSource,c))
+pcall(function()
+local srvBar=a.panel:getUIByName("Image_server")
+if srvBar and a.stateImg and a.serverNameLab then
+local barW=srvBar:getSize().width
+local barAp=srvBar:getAnchorPoint()
+local baseLeft=-barW*((barAp and barAp.x)or 0.5)
+if a.stateImg:getPositionX()>0 and baseLeft<0 then baseLeft=0 end
+a.stateImg:setPositionX(baseLeft+34)
+a.serverNameLab:setAnchorPoint(ccp(0,0.5))
+a.serverNameLab:setPositionX(baseLeft+68)
+local chgImg=UIHelper:seekWidgetByName(srvBar,"Image_changeServer")or UIHelper:seekWidgetByName(srvBar,"Label_changeServer")
+if chgImg then
+chgImg:setPositionX(baseLeft+barW-76)
+end
+end
+local agreeParent=a.img_agreement_bg and a.img_agreement_bg:getParent()
+if agreeParent then
+local lblRead=UIHelper:seekWidgetByName(agreeParent,"Label_xieyi")or UIHelper:seekWidgetByName(agreeParent,"Label_agree")or UIHelper:seekWidgetByName(agreeParent,"Label_19")
+local imgXieyi=a.panel:getUIByName("Image_xieyi")
+local lblHe=a.he1
+local imgYinsi=a.panel:getUIByName("Image_yinsi")
+if not lblRead then
+local kids=agreeParent:getChildren()
+if kids then
+local cnt=kids:count()
+for idx=0,cnt-1 do
+local k=kids:objectAtIndex(idx)
+if k and k~=lblHe and k.getStringValue and tostring(k:getStringValue()):find("đọc")then lblRead=k break end
+end
+end
+end
+if lblRead and imgXieyi and lblHe and imgYinsi then
+local items={a.img_agreement_bg,lblRead,imgXieyi,lblHe,imgYinsi}
+local widths={}
+local totalW=0
+for idx,w in ipairs(items)do
+local wsz=w:getContentSize()
+local ww=(wsz and wsz.width or 30)*(w:getScaleX()or 1)
+widths[idx]=ww
+totalW=totalW+ww+(idx>1 and 8 or 0)
+end
+local pW=(agreeParent.getSize and agreeParent:getSize().width)or 0
+local curX=(pW>200)and((pW-totalW)*0.5)or(-totalW*0.5)
+for idx,w in ipairs(items)do
+local ap=w:getAnchorPoint()
+local ax=(ap and ap.x)or 0.5
+w:setPositionX(curX+widths[idx]*ax)
+curX=curX+widths[idx]+8
+end
+end
+end
+end)
 end
 function getName(a)return g.sceneNameConst.loginServerScene end
 function playBgMusic(a)AudioEngine.playEffectByID(99)AudioEngine.playMusicByID(120000)end

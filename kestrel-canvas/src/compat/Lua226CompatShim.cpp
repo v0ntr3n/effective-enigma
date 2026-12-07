@@ -774,24 +774,108 @@ do
   end
 )LUA",
     R"LUA(
+  local function _sanitizeVnText(s)
+    if type(s) ~= "string" or s == "" then return s end
+    s = s:gsub("\227\128\129", ", "):gsub("\227\128\130", ". "):gsub("\239\188\154", ": ")
+    s = s:gsub("\239\188\136", "("):gsub("\239\188\137", ")"):gsub("\227\128\144", "["):gsub("\227\128\145", "]")
+    s = s:gsub("\226\128\187", "- "):gsub("\194\183", " - "):gsub("\226\128\162", "-")
+    return s
+  end
+  local _cachedVnTtf = nil
+  local function _resolveVnFont(fn)
+    fn = tostring(fn or "")
+    if ax.FileUtils then
+      local fu = ax.FileUtils:getInstance()
+      if fn ~= "" then
+        if fu:isFileExist(fn) then return fn end
+        if fu:isFileExist("fonts/" .. fn) then return "fonts/" .. fn end
+        if not fn:lower():match("%.ttf$") and not fn:lower():match("%.fnt$") then
+          if fu:isFileExist(fn .. ".ttf") then return fn .. ".ttf" end
+          if fu:isFileExist("fonts/" .. fn .. ".ttf") then return "fonts/" .. fn .. ".ttf" end
+        end
+      end
+      if _cachedVnTtf == nil then
+        _cachedVnTtf = false
+        for _, cand in ipairs({ "UTM-Cafeta.ttf", "fonts/UTM-Cafeta.ttf", "FZY4JW--GB1-0.ttf", "fonts/FZY4JW--GB1-0.ttf" }) do
+          if fu:isFileExist(cand) then _cachedVnTtf = cand; break end
+        end
+      end
+      if _cachedVnTtf then return _cachedVnTtf end
+    end
+    return fn ~= "" and fn or "Arial"
+  end
+
   if ax.Label and ax.Label.create then
     local _origCreate = ax.Label.create
     _setCls(ax.Label, "create", function(cls, text, fontName, fontSize, dims, hAlign, vAlign)
       if text == nil then return _origCreate(cls) end
-      local fn, fs = tostring(fontName or "Arial"), tonumber(fontSize) or 20
+      local cleanTxt = _sanitizeVnText(tostring(text))
+      local fn, fs = tostring(fontName or ""), tonumber(fontSize) or 20
       if fn:sub(-4):lower() == ".fnt" and ax.Label.createWithBMFont then
         local maxW = (type(dims) == "table" and tonumber(dims.width)) or 0
-        return ax.Label:createWithBMFont(fn, tostring(text), hAlign or 0, maxW, CCPointZero)
+        return ax.Label:createWithBMFont(fn, cleanTxt, hAlign or 0, maxW, CCPointZero)
       end
-      if ax.FileUtils and ax.Label.createWithTTF then
-        local fu = ax.FileUtils:getInstance()
-        local resolvedFn = fu:isFileExist(fn) and fn or (fu:isFileExist("fonts/" .. fn) and ("fonts/" .. fn) or nil)
-        if resolvedFn then
-          return ax.Label:createWithTTF(tostring(text), resolvedFn, fs, dims or CCSizeZero, hAlign or 0, vAlign or 0)
-        end
+      local resolvedFn = _resolveVnFont(fn)
+      if ax.FileUtils and ax.Label.createWithTTF and ax.FileUtils:getInstance():isFileExist(resolvedFn) then
+        return ax.Label:createWithTTF(cleanTxt, resolvedFn, fs, dims or CCSizeZero, hAlign or 0, vAlign or 0)
       end
-      return ax.Label:createWithSystemFont(tostring(text), fn, fs, dims or CCSizeZero, hAlign or 0, vAlign or 0)
+      return ax.Label:createWithSystemFont(cleanTxt, resolvedFn, fs, dims or CCSizeZero, hAlign or 0, vAlign or 0)
     end)
+    if ax.Label.setString then
+      local _origLblSetStr = ax.Label.setString
+      _setCls(ax.Label, "setString", function(self, s)
+        return _origLblSetStr(self, _sanitizeVnText(tostring(s or "")))
+      end)
+    end
+  end
+
+  if axui.Button and axui.Button.setTitleText then
+    local _origBtnSetTitle = axui.Button.setTitleText
+    _setCls(axui.Button, "setTitleText", function(self, s)
+      local cleanTxt = _sanitizeVnText(tostring(s or ""))
+      if self.getTitleFontName and self.setTitleFontName then
+        local curF = self:getTitleFontName() or ""
+        local resF = _resolveVnFont(curF)
+        if resF ~= "" and resF ~= curF then pcall(self.setTitleFontName, self, resF) end
+      end
+      local ret = _origBtnSetTitle(self, cleanTxt)
+      pcall(function()
+        local r = self.getTitleRenderer and self:getTitleRenderer()
+        local bsz = self.getContentSize and self:getContentSize()
+        if r and bsz and (tonumber(bsz.width) or 0) > 28 and cleanTxt ~= "" then
+          r:setScale(1.0)
+          local tw = (r:getContentSize() and tonumber(r:getContentSize().width)) or 0
+          local avail = (tonumber(bsz.width) or 0) - 14
+          if tw > avail and avail > 20 then
+            r:setScale(math.max(0.58, avail / tw))
+          end
+        end
+      end)
+      return ret
+    end)
+  end
+
+  if axui.ImageView then
+    local _origImgIgnore = axui.ImageView.ignoreContentAdaptWithSize
+    if _origImgIgnore then
+      _setCls(axui.ImageView, "ignoreContentAdaptWithSize", function(self, b)
+        if self.getCallbackType and self.setCallbackType and self:getCallbackType() == "pb_placeholder_ignore_size" then
+          self:setCallbackType("")
+        end
+        return _origImgIgnore(self, b)
+      end)
+    end
+    if axui.ImageView.loadTexture then
+      local _origImgLoad = axui.ImageView.loadTexture
+      _setCls(axui.ImageView, "loadTexture", function(self, tex, texType)
+        if _origImgIgnore and self.getCallbackType and self.setCallbackType and self:getCallbackType() == "pb_placeholder_ignore_size" then
+          self:setCallbackType("")
+          _origImgIgnore(self, true)
+        end
+        if texType ~= nil then return _origImgLoad(self, tex, texType) end
+        return _origImgLoad(self, tex)
+      end)
+    end
   end
 
   if rawget(_G, "__KESTREL_UI_AUTOTEST_ENABLED__") then
@@ -841,8 +925,75 @@ do
   for _, name in ipairs({ "Text", "TextBMFont", "TextField" }) do
     local cls = axui[name]
     if cls then
+      if name ~= "TextBMFont" then
+        if cls.setFontName then
+          local _origSetFn = cls.setFontName
+          _setCls(cls, "setFontName", function(self, fn)
+            return _origSetFn(self, _resolveVnFont(fn))
+          end)
+        end
+        if cls.create then
+          local _origCreateW = cls.create
+          _setCls(cls, "create", function(c, s, fn, fs)
+            local w
+            if s ~= nil then
+              w = _origCreateW(c, _sanitizeVnText(tostring(s)), _resolveVnFont(fn), tonumber(fs) or 20)
+            else
+              w = _origCreateW(c)
+              if w and w.setFontName then pcall(w.setFontName, w, _resolveVnFont("")) end
+            end
+            return w
+          end)
+        end
+        if cls.setString then
+          local _origSetS = cls.setString
+          _setCls(cls, "setString", function(self, s)
+            if self.getFontName and self.setFontName then
+              local cf = self:getFontName() or ""
+              if cf == "" or cf == "Thonburi" or not cf:lower():match("%.ttf$") then
+                pcall(self.setFontName, self, _resolveVnFont(cf))
+              end
+            end
+            return _origSetS(self, _sanitizeVnText(tostring(s or "")))
+          end)
+        end
+      end
       _defCls(cls, "setText",        cls.setString)
       _defCls(cls, "getStringValue", cls.getString)
+    end
+  end
+  if axui.EditBox then
+    if axui.EditBox.create then
+      local _origEbCreate = axui.EditBox.create
+      _setCls(axui.EditBox, "create", function(c, sz, bg, pBg, dBg)
+        local eb = (pBg ~= nil) and _origEbCreate(c, sz, bg, pBg, dBg) or _origEbCreate(c, sz, bg)
+        if eb then
+          local vf = _resolveVnFont("")
+          if eb.setFontName then pcall(eb.setFontName, eb, vf) end
+          if eb.setPlaceholderFontName then pcall(eb.setPlaceholderFontName, eb, vf) end
+        end
+        return eb
+      end)
+    end
+    if axui.EditBox.setFont then
+      local _origEbSetFont = axui.EditBox.setFont
+      _setCls(axui.EditBox, "setFont", function(self, fn, fs)
+        return _origEbSetFont(self, _resolveVnFont(fn), tonumber(fs) or 20)
+      end)
+    end
+    if axui.EditBox.setPlaceholderFont then
+      local _origEbSetPhFont = axui.EditBox.setPlaceholderFont
+      _setCls(axui.EditBox, "setPlaceholderFont", function(self, fn, fs)
+        return _origEbSetPhFont(self, _resolveVnFont(fn), tonumber(fs) or 20)
+      end)
+    end
+    if axui.EditBox.setPlaceHolder then
+      local _origEbSetPh = axui.EditBox.setPlaceHolder
+      _setCls(axui.EditBox, "setPlaceHolder", function(self, s)
+        local vf = _resolveVnFont("")
+        if self.setPlaceholderFontName then pcall(self.setPlaceholderFontName, self, vf) end
+        return _origEbSetPh(self, _sanitizeVnText(tostring(s or "")))
+      end)
     end
   end
   if axui.TextAtlas then

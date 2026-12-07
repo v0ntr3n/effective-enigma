@@ -693,13 +693,16 @@ impl ServerWorld {
                     .unwrap_or("")
                     .trim()
                     .to_string();
+                let norm_gid = session.group_id.strip_prefix("game").unwrap_or(&session.group_id);
                 if guard
-                    .gameplay
-                    .players
-                    .values()
-                    .any(|p| p.uname == uname)
+                    .store
+                    .all_players()
+                    .any(|p| {
+                        let pg = p.group_id.strip_prefix("game").unwrap_or(&p.group_id);
+                        pg == norm_gid && p.uname == uname
+                    })
                 {
-                    return Self::err_reply(req, "uname_used", now_i64);
+                    return Self::ok_reply(req, session, Value::String("name_used".to_string()), now_i64);
                 }
 
                 match guard

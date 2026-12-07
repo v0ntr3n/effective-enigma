@@ -120,14 +120,33 @@ end
 local c=g.localDataManager:getNumber("TimeMachineAdPanel"..g.pid)or 0
 a.CheckBox_selected:setSelectedState(g.timeUtil:checkTimeIsToday(c))
 a.CheckBox_selected:addEventListenerCheckBox(b)
+pcall(function()
+local cx=a.CheckBox_selected:getPositionX()
+if cx>760 then a.CheckBox_selected:setPositionX(760) end
+local kids=a.CheckBox_selected:getChildren()
+if kids then
+for idx=0,kids:count()-1 do
+local k=kids:objectAtIndex(idx)
+if k and k.setScale then k:setScale(0.86) end
+end
+end
+end)
 a.panel:addEvent(a:createTabEvent())
 a.panel:addTouchBeginSoundMap(a:createTabSound())
 end
 function initData(a)
 a.dbData={}
+pcall(function()
+for _, nm in ipairs({"Image_title","Image_title0","Image_2","Image_3"}) do
+local w=UIHelper:seekWidgetByName(a.panel,nm)
+if w and w.ignoreContentAdaptWithSize and w.getSize and w:getSize().width<=120 then w:ignoreContentAdaptWithSize(true) end
+end
+end)
 for b=1,5 do
 a.dbData[b]=g.databaseManager_TM.timeMachineAdReader:getRowById(b)
+a["Image_title"..b]:ignoreContentAdaptWithSize(true)
 a["Image_title"..b]:loadTexture(string.format("gameImage/timeMachineAd/%s",a.dbData[b]["title_art"]))
+a["Image_content"..b]:ignoreContentAdaptWithSize(true)
 a["Image_content"..b]:loadTexture(string.format("gameImage/timeMachineAd/%s",a.dbData[b]["banner"]))
 if a.dbData[b]["des2"]then
 a["Label_content"..b.."_2"]:setText(a.dbData[b]["des2"])
@@ -192,7 +211,7 @@ if a.curPhase~=b then
 a.curPhase=b
 end
 local e=g.timeUtil:getTimeStringLongTime(d-g.timeManager:getServerTime(),true)
-a.Label_content2_2:setText(string.format("%s:%s",SuperMapConst.COMPETITION_PHASE_DES[a.curPhase].dec,e))
+a.Label_content2_2:setText(string.format("%s: %s",SuperMapConst.COMPETITION_PHASE_DES[a.curPhase].dec,e))
 end
 function removeTime(a)
 if a._timeLblAdapter then

@@ -18,10 +18,10 @@ local f=0
 f=math.floor(e/(24*3600))
 if c then
 if f>0 then
-d=d..f..lang("ui_72")
+d=d..f..lang("ui_72").." "
 end
 else
-d=d..f..lang("ui_72")
+d=d..f..lang("ui_72").." "
 end
 e=e-f*24*3600
 d=d..a:getTimeString(e)
@@ -158,7 +158,7 @@ end
 end
 end
 function getDayTimeStringBySecond(a,b,c)
-local d="%02d"..lang("day").."%02d"..lang("hour").."%02d"..lang("minute").."%02d"..lang("second")
+local d="%02d"..lang("day").." %02d"..lang("hour").."%02d"..lang("minute").."%02d"..lang("second")
 if(tonumber(b)<=0)then
 if c==true then return"00"..lang("second")end
 return string.format(d,00,00,00,00)
@@ -182,7 +182,7 @@ end
 end
 end
 function getDayTimeStringBySecond2(a,b,c)
-local d="%02d"..lang("day").."%02d"..lang("hour").."%02d"..lang("minute")
+local d="%02d"..lang("day").." %02d"..lang("hour").."%02d"..lang("minute")
 if(tonumber(b)<=0)then
 if c==true then return"00"..lang("second")end
 return string.format(d,00,00,00)

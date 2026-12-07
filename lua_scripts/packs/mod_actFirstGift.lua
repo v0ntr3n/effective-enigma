@@ -32,13 +32,8 @@ local k=f:getSize()
 local l=h:getSize()
 local m=j:getSize()
 local n=f:getPositionX()
-local o=h:getPositionX()
-h:setPositionX(n+k.width/2+l.width/2+5)
-local p=15
-if i==1 then
-p=47
-end
-j:setPositionX(o+l.width/2+m.width/2+p)
+h:setPositionX(n+k.width/2+l.width/2+8)
+j:setPositionX(h:getPositionX()+l.width/2+m.width/2+10)
 local q=a.panel:getUIByName("Image_recharge_des3")
 local r=a.panel:getUIByName("Image_recharge_num3")
 local s=a.panel:getUIByName("Image_reward_des3")
@@ -46,13 +41,8 @@ local t=q:getSize()
 local u=r:getSize()
 local v=s:getSize()
 local w=q:getPositionX()
-local x=r:getPositionX()
-r:setPositionX(w+t.width/2+u.width/2+5)
-local y=15
-if i==1 then
-y=47
-end
-s:setPositionX(x+u.width/2+v.width/2+y)
+r:setPositionX(w+t.width/2+u.width/2+8)
+s:setPositionX(r:getPositionX()+u.width/2+v.width/2+10)
 local z=a.panel:getUIByName("Image_recharge_des2")
 local A=a.panel:getUIByName("Image_recharge_num2")
 local B=a.panel:getUIByName("Image_reward_des2")
@@ -60,13 +50,8 @@ local C=z:getSize()
 local D=A:getSize()
 local E=B:getSize()
 local F=z:getPositionX()
-local G=A:getPositionX()
-A:setPositionX(F+C.width/2+D.width/2+5)
-local H=15
-if i==1 then
-H=47
-end
-B:setPositionX(G+D.width/2+E.width/2+H)
+A:setPositionX(F+C.width/2+D.width/2+8)
+B:setPositionX(A:getPositionX()+D.width/2+E.width/2+10)
 a.button_go=a.panel:getUIByName("Button_have")
 a.button_recharge=a.panel:getUIByName("Button_recharge")
 end
@@ -183,7 +168,8 @@ _R("game/modules/actFirstGift/ActFirstGiftPanel",function(...) module(...,_SU"Ba
 ActFirstGiftProxy=_RM"actFirstGift.ActFirstGiftProxy"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
 ActFirstGiftCell=_RM"actFirstGift.ActFirstGiftCell"
-function ctor(a)
+function ctor(a,b)
+a:registerScriptHandler(function(ev)if ev=="enter"then a:onEnter()elseif ev=="exit"then a:onExit()end end)
 a.proxy=ActFirstGiftProxy:ins()
 a.proxy.initRpShow=false
 g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_22]:clearState()
@@ -252,6 +238,27 @@ end
 function initList(a)
 a._listViewAdapter=ListViewWithBaseCellAdapter:new()
 a._listViewAdapter:regUI(a.listView_list,ActFirstGiftCell,250,10,1,710,0)
+end
+function onEnter(a)
+super.onEnter(a)
+if a.panel and g.layerManager and a:getParent()==g.layerManager.panelLayer and not a._standaloneCentered then
+a._standaloneCentered=true
+local tg=TouchGroup:create()
+local mask=Layout:create()
+mask:setSize(g.config.designSize)
+g.selfAdaptationBgUtil.setLayoutScaleX(mask)
+mask:setBackGroundColorType(LAYOUT_COLOR_SOLID)
+mask:setBackGroundColor(ccc3(0,0,0))
+mask:setBackGroundColorOpacity(180)
+mask:setTouchEnabled(true)
+mask:addTouchEventListener(function(s,ev)if ev==TOUCH_EVENT_ENDED then g.moduleManager.close(a:getName())end end)
+tg:addWidget(mask)
+a:addChild(tg,-1)
+local sz=a.panel:getSize()
+if sz and sz.width>0 and sz.height>0 then
+a.panel:setPosition(ccp((g.config.designSize.width-sz.width)*0.5,(g.config.designSize.height-sz.height)*0.5))
+end
+end
 end
 function getName(a)return g.panelNameConst.actFirstGiftPanel end
 _B(_M,"createInstance",239)

@@ -2868,13 +2868,13 @@ function enter(a,b,c)
 a.curName=b
 a.curMap=a.sceneShowTips[b]
 a.isPublic=false
-if c then
-a.topView:setPanelPos(c)
+if a.topView and not tolua.isnull(a.topView)then
+if c and a.topView.setPanelPos then a.topView:setPanelPos(c)end
+if a.topView.stopMove then a.topView:stopMove()end
 end
-a.topView:stopMove()
 end
 function leave(a,b,c)
-if c then
+if c and a.topView and not tolua.isnull(a.topView)and a.topView.setPanelPos then
 a.topView:setPanelPos(ccp(218,475))
 end
 if a.isPublic then
@@ -2882,11 +2882,14 @@ return
 end
 a.curMap=a.sceneShowTips["public"]
 a.isPublic=true
+if a.topView and not tolua.isnull(a.topView)and a.topView.stopMove then
 a.topView:stopMove()
 end
+end
 function setTopVisible(a)
+if not a.topView or tolua.isnull(a.topView)then return end
 a.topView:setVisible(false)
-g.util:performWithDelay(a.topView,function()a.topView:setVisible(true)end,0.01)
+g.util:performWithDelay(a.topView,function()if a.topView and not tolua.isnull(a.topView)then a.topView:setVisible(true)end end,0.01)
 end end)
 _R("game/modules/main/broadcast/BroadcastViewTop",function(...) module(...,_SM"main.broadcast.BaseBroadcastView",_PS)
 function ctor(a,b)

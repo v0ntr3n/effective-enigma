@@ -380,14 +380,31 @@ void CTimer::update(float /*dt*/) {
 CCStrokeLabel* CCStrokeLabel::create(const char* text, const char* fontName, int fontSize) {
     auto* ret = new CCStrokeLabel();
     const std::string txt = text ? text : "";
-    const std::string fn  = (fontName && *fontName) ? fontName : "Arial";
+    const std::string rawFn = (fontName && *fontName) ? fontName : "";
     const float fs = static_cast<float>(fontSize > 0 ? fontSize : 20);
 
+    auto* fu = ax::FileUtils::getInstance();
+    std::string resolvedTtf;
+    if (fu) {
+        if (!rawFn.empty() && fu->isFileExist(rawFn)) {
+            resolvedTtf = rawFn;
+        } else if (!rawFn.empty() && fu->isFileExist("fonts/" + rawFn)) {
+            resolvedTtf = "fonts/" + rawFn;
+        } else {
+            for (const char* cand : {"UTM-Cafeta.ttf", "fonts/UTM-Cafeta.ttf", "FZY4JW--GB1-0.ttf", "fonts/FZY4JW--GB1-0.ttf"}) {
+                if (fu->isFileExist(cand)) {
+                    resolvedTtf = cand;
+                    break;
+                }
+            }
+        }
+    }
+
     bool ok = false;
-    if (ax::FileUtils::getInstance()->isFileExist(fn)) {
-        ok = ret->initWithTTF(txt, fn, fs);
+    if (!resolvedTtf.empty()) {
+        ok = ret->initWithTTF(txt, resolvedTtf, fs);
     } else {
-        ret->setSystemFontName(fn);
+        ret->setSystemFontName(rawFn.empty() ? "Arial" : rawFn);
         ret->setSystemFontSize(fs);
         ret->setString(txt);
         ok = true;
@@ -2646,11 +2663,23 @@ int lua_RichElementText_create(lua_State* L) {
     readRichElemCommonArgs(L, tag, color, opacity);
     const char* text = lua_tostring(L, 5);
     const char* font = lua_tostring(L, 6);
-    std::string resolvedFont = (font && *font) ? font : "Arial";
-    if (font && *font && !ax::FileUtils::getInstance()->isFileExist(resolvedFont)) {
-        const std::string inFonts = std::string("fonts/") + font;
-        if (ax::FileUtils::getInstance()->isFileExist(inFonts)) resolvedFont = inFonts;
+    const std::string rawFont = (font && *font) ? font : "";
+    std::string resolvedFont;
+    if (auto* fu = ax::FileUtils::getInstance()) {
+        if (!rawFont.empty() && fu->isFileExist(rawFont)) {
+            resolvedFont = rawFont;
+        } else if (!rawFont.empty() && fu->isFileExist("fonts/" + rawFont)) {
+            resolvedFont = "fonts/" + rawFont;
+        } else {
+            for (const char* cand : {"UTM-Cafeta.ttf", "fonts/UTM-Cafeta.ttf", "FZY4JW--GB1-0.ttf", "fonts/FZY4JW--GB1-0.ttf"}) {
+                if (fu->isFileExist(cand)) {
+                    resolvedFont = cand;
+                    break;
+                }
+            }
+        }
     }
+    if (resolvedFont.empty()) resolvedFont = rawFont.empty() ? "Arial" : rawFont;
     const float fsize = lua_isnumber(L, 7) ? static_cast<float>(lua_tonumber(L, 7)) : 20.0f;
     pushAxObj(L, ax::ui::RichElementText::create(
         tag, color, opacity, text ? text : "", resolvedFont, fsize), "RichElementText");

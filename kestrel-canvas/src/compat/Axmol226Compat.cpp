@@ -404,7 +404,10 @@ void GClientArmature::drawArmatureCompatible(cocostudio::Armature* arm,
                     skin->updateTransform();
                     clampSkinSubRectUVs(skin);
 
-                    const bool hasPma = skin->isOpacityModifyRGB() || tex->hasPremultipliedAlpha();
+                    const bool hasPma = tex->hasPremultipliedAlpha();
+                    if (skin->isOpacityModifyRGB() != hasPma) {
+                        skin->setOpacityModifyRGB(hasPma);
+                    }
                     const ax::BlendFunc boneFunc = bone->getBlendFunc();
                     if (boneFunc.src != ax::BlendFunc::ALPHA_PREMULTIPLIED.src ||
                         boneFunc.dst != ax::BlendFunc::ALPHA_PREMULTIPLIED.dst) {

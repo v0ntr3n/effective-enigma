@@ -148,6 +148,19 @@ if(TARGET zstd::libzstd_shared)
     set(GCLIENT_ZSTD_TARGET zstd::libzstd_shared)
 elseif(TARGET zstd::libzstd_static)
     set(GCLIENT_ZSTD_TARGET zstd::libzstd_static)
+else()
+    find_path(GCLIENT_ZSTD_INCLUDE_DIR NAMES zstd.h)
+    find_library(GCLIENT_ZSTD_LIBRARY NAMES zstd libzstd)
+    if(GCLIENT_ZSTD_INCLUDE_DIR AND GCLIENT_ZSTD_LIBRARY)
+        if(NOT TARGET gclient::zstd_system)
+            add_library(gclient::zstd_system UNKNOWN IMPORTED)
+            set_target_properties(gclient::zstd_system PROPERTIES
+                IMPORTED_LOCATION "${GCLIENT_ZSTD_LIBRARY}"
+                INTERFACE_INCLUDE_DIRECTORIES "${GCLIENT_ZSTD_INCLUDE_DIR}"
+            )
+        endif()
+        set(GCLIENT_ZSTD_TARGET gclient::zstd_system)
+    endif()
 endif()
 
 # Normalize CURL target alias onto Axmol's 3rdparty `curl` target

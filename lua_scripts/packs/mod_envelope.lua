@@ -96,15 +96,16 @@ function removeRes(self)g.assetManager:removeRes(string.format("%s%s",ARM_PATH1,
 g.assetManager:removeRes(string.format("%s%s",ARM_PATH2,ENVELOPE_LOOP_ARM))end
 end end,true)
 _R("game/modules/envelope/EnvelopeProxy",function(...) module(...,_SC"BaseProxy",_PS)
-EnvelopeData=g.mainData.envelopeData
+EnvelopeData=(g.mainData and g.mainData.envelopeData)or(g.mainData_normal and g.mainData_normal.envelopeData)or{_bReachLimit=false,myGetReady=function()end,parseOpenEnvelope=function()end}
 POOL_LENGTH_LIMIT=20
 _B(_M,"ins",951)
 function ctor(a)
 super.ctor(a)
-EnvelopeData:myGetReady()
+EnvelopeData=(g.mainData and g.mainData.envelopeData)or(g.mainData_normal and g.mainData_normal.envelopeData)or EnvelopeData
+if EnvelopeData and EnvelopeData.myGetReady then EnvelopeData:myGetReady()end
 a.envelopePool={}
 end
-function essentialData(a)return{g.mainData.legionData}end
+function essentialData(a)local ld=(g.mainData and g.mainData.legionData)or(g.mainData_normal and g.mainData_normal.legionData)return ld and{ld}or{}end
 function sendEnvelope(a,b,c,d)
 if d==""then
 g.alertSuspend:showAlert(lang("envelope_3"))

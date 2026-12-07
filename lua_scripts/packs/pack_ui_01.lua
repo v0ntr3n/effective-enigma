@@ -1102,7 +1102,7 @@ function upToTopLayer(self)end
 function downToSecondLayer(self)end
 function reOpen(self,arg)Logger.showTrace("已经存在该面板: %s",self:getName())end
 function fixedTimeRefreshView(self)Logger.showTrace("BasePanel.fixedTimeRefreshView")end
-function onExit(self)end function getName(self)Logger.showFatal("getName方法需要重写")end
+function onExit(self)end function getName(self)return self._panelName or self.__cname or""end
 function createInstance(options)return TouchGroup:create()end
 function setOutSideClose(self,isClose,notBlack,notShowTipImg)if isClose then if self._rootLayout then Logger.showTrace("这里重复添加了。。。。。。。");return end
 self._rootLayout=Layout:create()self._rootLayout:setSize(g.config.designSize)g.selfAdaptationBgUtil.setLayoutScaleX(self._rootLayout)

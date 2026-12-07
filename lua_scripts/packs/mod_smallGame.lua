@@ -286,7 +286,7 @@ for d=1,4 do
 local e=a.smallGameConfig[1]["manga_situation"..d][1]
 a["Image_comic"..d]:setPosition(ccp(e[1],e[2]))
 end
-a.Button_back:setVisible(false)
+a.Button_back:setVisible(true)
 a:playAction()
 end
 end
@@ -295,7 +295,7 @@ function playCartoonAct1(a)
 local b=a.smallGameConfig[1]["manga_situation1"][2]
 a.Image_comic1:stopAllActions()
 local c=CCArray:create()
-local d=CCMoveTo:create(1,ccp(b[1],b[2]))
+local d=CCMoveTo:create(0.12,ccp(b[1],b[2]))
 c:addObject(d)
 local e=CCCallFunc:create(function()
 a:playCartoonAct2()
@@ -305,9 +305,9 @@ a.Image_comic1:runAction(CCSequence:create(c))
 end
 function playCartoonAct2(a)
 local b=a.smallGameConfig[1]["manga_situation2"][2]
-a.Image_comic1:stopAllActions()
+a.Image_comic2:stopAllActions()
 local c=CCArray:create()
-local d=CCMoveTo:create(1,ccp(b[1],b[2]))
+local d=CCMoveTo:create(0.12,ccp(b[1],b[2]))
 c:addObject(d)
 local e=CCCallFunc:create(function()
 a:playCartoonAct3()
@@ -317,9 +317,9 @@ a.Image_comic2:runAction(CCSequence:create(c))
 end
 function playCartoonAct3(a)
 local b=a.smallGameConfig[1]["manga_situation3"][2]
-a.Image_comic1:stopAllActions()
+a.Image_comic3:stopAllActions()
 local c=CCArray:create()
-local d=CCMoveTo:create(1,ccp(b[1],b[2]))
+local d=CCMoveTo:create(0.12,ccp(b[1],b[2]))
 c:addObject(d)
 local e=CCCallFunc:create(function()
 a:playCartoonAct4()
@@ -329,9 +329,9 @@ a.Image_comic3:runAction(CCSequence:create(c))
 end
 function playCartoonAct4(a)
 local b=a.smallGameConfig[1]["manga_situation4"][2]
-a.Image_comic1:stopAllActions()
+a.Image_comic4:stopAllActions()
 local c=CCArray:create()
-local d=CCMoveTo:create(1,ccp(b[1],b[2]))
+local d=CCMoveTo:create(0.12,ccp(b[1],b[2]))
 c:addObject(d)
 local e=CCCallFunc:create(function()
 a:setPlayActState(1)

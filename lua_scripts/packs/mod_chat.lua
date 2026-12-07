@@ -674,7 +674,7 @@ ChatItem=_RM"chat.ChatItem"
 ChatProxy=_RM("chat.ChatProxy"):ins()
 TabButtonList=_RU"TabButtonList"
 RichTextConst=g.richTextConst
-FriendData=g.mainData.friendData
+FriendData=(g.mainData and g.mainData.friendData)or(g.mainData_normal and g.mainData_normal.friendData)or{bindSetter=function()end,unbindSetter=function()end,checkBlackListByUid=function()return false end}
 ChatConst=g.chatConst
 CHAT_INPUT_LIMIT=ChatConst.CHAT_INPUT_LIMIT
 TemplateItem=_RS"item.TemplateItem"
@@ -1274,7 +1274,7 @@ end
 function getName(a)return g.panelNameConst.chatPanel end end)
 _R("game/modules/chat/ChatProxy",function(...) module(...,_SC"BaseProxy",_PS)
 ChatConst=g.chatConst
-FriendData=g.mainData.friendData
+FriendData=(g.mainData and g.mainData.friendData)or(g.mainData_normal and g.mainData_normal.friendData)or{bindSetter=function()end,unbindSetter=function()end,checkBlackListByUid=function()return false end}
 FightProxy=require("game.battle.fight.FightProxy"):ins()
 SuperMapNetwork=_RM("superMap.SuperMapNetwork"):ins()
 FodderBattleNetwork=_RM("fodderBattle.SuperMapNetwork"):ins()

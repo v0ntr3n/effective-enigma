@@ -494,11 +494,26 @@ impl PlayerStore {
 
     pub fn all_players(&self) -> impl Iterator<Item = &PlayerProfile> {
         let tm_scope = self.tm_scope;
-        self.players.values().map(move |p| {
+        let players_ref = &self.players;
+        self.players.values().filter_map(move |p| {
             if tm_scope {
-                p.tm_profile.as_deref().unwrap_or(p)
+                if p.uid >= 1_000_000_000 {
+                    let base_uid = p.uid - 1_000_000_000;
+                    if players_ref.get(&base_uid).is_some_and(|mp| mp.tm_profile.is_some()) {
+                        return None;
+                    }
+                    Some(p)
+                } else if let Some(ref tm) = p.tm_profile {
+                    Some(tm.as_ref())
+                } else if players_ref.contains_key(&(1_000_000_000 + p.uid)) {
+                    None
+                } else {
+                    Some(p)
+                }
+            } else if p.uid < 1_000_000_000 {
+                Some(p)
             } else {
-                p
+                None
             }
         })
     }
@@ -506,6 +521,9 @@ impl PlayerStore {
     pub fn get_player_for_account(&self, pid: &str, group_id: &str) -> Option<&PlayerProfile> {
         let acc = self.accounts.get(pid)?;
         let uid = acc.characters.get(group_id).copied()?;
+        if !self.tm_scope && uid >= 1_000_000_000 {
+            return None;
+        }
         self.players.get(&uid)
     }
 
@@ -516,8 +534,10 @@ impl PlayerStore {
             .get(pid)
             .ok_or_else(|| PlayerError::AccountNotFound(pid.to_string()))?;
         if let Some(&uid) = acc.characters.get(group_id) {
-            if let Some(player) = self.players.get(&uid) {
-                return Ok(player.to_vnsg2_user_before_login());
+            if self.tm_scope || uid < 1_000_000_000 {
+                if let Some(player) = self.players.get(&uid) {
+                    return Ok(player.to_vnsg2_user_before_login());
+                }
             }
         }
         Ok(JsonValue::empty_object())
@@ -531,8 +551,10 @@ impl PlayerStore {
             .ok_or_else(|| PlayerError::AccountNotFound(pid.to_string()))?;
         let mut out = Vec::new();
         for &uid in acc.characters.values() {
-            if let Some(p) = self.players.get(&uid) {
-                out.push(p.to_character_summary());
+            if uid < 1_000_000_000 {
+                if let Some(p) = self.players.get(&uid) {
+                    out.push(p.to_character_summary());
+                }
             }
         }
         Ok(out)
@@ -668,18 +690,20 @@ impl PlayerStore {
             .get(pid)
             .ok_or_else(|| PlayerError::AccountNotFound(pid.to_string()))?;
         if let Some(&existing_uid) = acc.characters.get(&resolved_group) {
-            return Err(PlayerError::CharacterAlreadyExists {
-                pid: pid.to_string(),
-                group_id: resolved_group,
-                uid: existing_uid,
-            });
+            if existing_uid < 1_000_000_000 && self.players.contains_key(&existing_uid) {
+                return Err(PlayerError::CharacterAlreadyExists {
+                    pid: pid.to_string(),
+                    group_id: resolved_group,
+                    uid: existing_uid,
+                });
+            }
         }
 
-        // Reject duplicate character name within the same server group
+        // Reject duplicate character name within the same server group (ignoring TM clones)
         if self
             .players
             .values()
-            .any(|p| p.group_id == resolved_group && p.uname == uname.trim())
+            .any(|p| p.uid < 1_000_000_000 && p.group_id == resolved_group && p.uname == uname.trim())
         {
             return Err(PlayerError::InvalidParameter(format!(
                 "character uname '{}' is already taken in group {}",
