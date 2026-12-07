@@ -101,6 +101,15 @@ class CacheTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsupported external linked directory"):
             cache.snapshot("toolchain")
 
+    def test_fast_deps_restore_and_missing_dep_fails_closed(self):
+        old_mtime = (self.ax / "input.h").stat().st_mtime_ns
+        os.utime(self.ax / "input.h", None)
+        cache.restore("toolchain", fast_deps=True)
+        self.assertEqual((self.ax / "input.h").stat().st_mtime_ns, old_mtime)
+        (self.ax / "input.h").unlink()
+        with self.assertRaisesRegex(ValueError, "axmol dependency missing"):
+            cache.restore("toolchain", fast_deps=True)
+
 
 if __name__ == "__main__":
     unittest.main()

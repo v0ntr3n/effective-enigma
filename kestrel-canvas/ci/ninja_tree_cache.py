@@ -182,7 +182,7 @@ def snapshot(identity: str):
     print(f"Saved verified Ninja tree manifest: {len(data['build'])} build files, {len(junctions)} internal junctions")
 
 
-def restore(identity: str):
+def restore(identity: str, fast_deps: bool = False):
     check_tree()
     old = json.loads(MANIFEST.read_text(encoding="utf-8"))
     src = tracked()
@@ -191,11 +191,20 @@ def restore(identity: str):
         raise ValueError("cache identity/configuration mismatch")
     if set(src) != set(old["tracked"]):
         raise ValueError("tracked file set changed")
-    deps = dependencies()
-    for label, current in deps.items():
-        previous = old["dependencies"][label]
-        if {k: v[0] for k, v in current.items()} != {k: v[0] for k, v in previous.items()}:
-            raise ValueError(f"{label} dependency content mismatch")
+    if fast_deps:
+        # Fast-path when vcpkg & axmol were exact immutable cache hits:
+        # verify every recorded dependency file exists without re-hashing 10k+ files.
+        for label, root in dependency_roots().items():
+            for name in old["dependencies"][label]:
+                p = root / name
+                if not p.is_file() or p.is_symlink():
+                    raise ValueError(f"{label} dependency missing: {name}")
+    else:
+        deps = dependencies()
+        for label, current in deps.items():
+            previous = old["dependencies"][label]
+            if {k: v[0] for k, v in current.items()} != {k: v[0] for k, v in previous.items()}:
+                raise ValueError(f"{label} dependency content mismatch")
     existing_junctions: dict[str, str] = {}
     current_build = build_state(junctions=existing_junctions)
     if {k: v[0] for k, v in current_build.items()} != {k: v[0] for k, v in old["build"].items()}:
@@ -230,6 +239,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", choices=["key", "snapshot", "restore"])
     ap.add_argument("--identity", default="")
+    ap.add_argument("--fast-deps", action="store_true")
     args = ap.parse_args()
     if args.mode == "key":
         config, source = identities(tracked())
@@ -238,7 +248,7 @@ def main():
     elif args.mode == "snapshot":
         snapshot(args.identity)
     else:
-        restore(args.identity)
+        restore(args.identity, fast_deps=args.fast_deps)
 
 
 if __name__ == "__main__":

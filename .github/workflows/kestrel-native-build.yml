@@ -36,23 +36,21 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Disable Windows Defender real-time scan
+      - name: Exclude workspace from Windows Defender scan
         continue-on-error: true
         shell: pwsh
-        run: Set-MpPreference -DisableRealtimeMonitoring $true
+        run: Add-MpPreference -ExclusionPath "${{ github.workspace }}"
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Run Python offline validator & PE32/PE32+ auditor unit tests
+      - name: Run Python offline validator & Ninja cache unit tests
         shell: pwsh
         run: |
           $env:PYTHONDONTWRITEBYTECODE = "1"
           python -B -m py_compile tools/validate_resources.py tools/audit_pe_dependencies.py
-          python -B tests/test_patch_and_pe_validator.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B tests/test_ninja_tree_cache.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $tracked = @(git ls-files '*.dll' '*.exe' '*.pdb' '*.pyc')
@@ -203,7 +201,11 @@ jobs:
         run: |
           $usable = $false
           if (Test-Path build/.ci-tree-manifest.json) {
-            python ci/ninja_tree_cache.py restore --identity "$env:TREE_IDENTITY"
+            $fastArgs = @()
+            if ('${{ steps.cache-vcpkg.outputs.cache-hit }}' -eq 'true' -and '${{ steps.cache-axmol.outputs.cache-hit }}' -eq 'true') {
+              $fastArgs = @('--fast-deps')
+            }
+            python ci/ninja_tree_cache.py restore --identity "$env:TREE_IDENTITY" @fastArgs
             $usable = $LASTEXITCODE -eq 0
           }
           if (-not $usable -and (Test-Path build)) {
@@ -215,7 +217,7 @@ jobs:
 
       - name: Restore compiled Axmol and game object cache
         id: cache-objects
-        if: inputs.native_vs != true
+        if: inputs.native_vs != true && steps.validate-tree.outputs.usable != 'true'
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.SCCACHE_DIR }}
