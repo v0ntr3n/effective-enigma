@@ -15,7 +15,6 @@ LazyBootAccelerator.registerBatch({
 {"mod","SDKUtil","utils.SDKUtil",false},
 {"mod","bezierGrainUtil","utils.BezierGrainUtil",false},
 {"mod","uiEffectUtil","ui.UIEffectUtil",false},
-{"mod","shaderBlurUtil","utils.ShaderBlurUtil",false},
 {"mod","numberUtil","utils.NumberUtil",false},
 {"mod","attrUtil","utils.AttrUtil",false},
 {"mod","selfAdaptationBgUtil","utils.SelfAdaptationBgUtil",false},

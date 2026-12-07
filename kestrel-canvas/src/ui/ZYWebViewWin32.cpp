@@ -12,6 +12,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <thread>
+#include <utility>
 
 #ifdef _WIN32
 #include <shellapi.h>
@@ -25,86 +26,50 @@ namespace gclient::ui {
 
 namespace {
 
-constexpr const char* kOverlayNodeName = "__kestrel_custom_webview__";
+constexpr const char* kOverlayNodeName    = "__kestrel_custom_webview__";
 constexpr int         kOverlayLocalZOrder = 9999;
-
-void appendCodepointUtf8(uint32_t cp, std::string& out) {
-    if (cp == 0 || cp > 0x10FFFFu || (cp >= 0xD800u && cp <= 0xDFFFu)) return;
-    if (cp <= 0x7Fu) {
-        out.push_back(static_cast<char>(cp));
-    } else if (cp <= 0x7FFu) {
-        out.push_back(static_cast<char>(0xC0u | ((cp >> 6) & 0x1Fu)));
-        out.push_back(static_cast<char>(0x80u | (cp & 0x3Fu)));
-    } else if (cp <= 0xFFFFu) {
-        out.push_back(static_cast<char>(0xE0u | ((cp >> 12) & 0x0Fu)));
-        out.push_back(static_cast<char>(0x80u | ((cp >> 6) & 0x3Fu)));
-        out.push_back(static_cast<char>(0x80u | (cp & 0x3Fu)));
-    } else {
-        out.push_back(static_cast<char>(0xF0u | ((cp >> 18) & 0x07u)));
-        out.push_back(static_cast<char>(0x80u | ((cp >> 12) & 0x3Fu)));
-        out.push_back(static_cast<char>(0x80u | ((cp >> 6) & 0x3Fu)));
-        out.push_back(static_cast<char>(0x80u | (cp & 0x3Fu)));
-    }
-}
+constexpr const char* kLoadingNoticeText  = "\xC3\x84\xC2\x90""ang t\xC3\xA1\xC2\xBA\xC2\xA3i th\xC3\x83\xC2\xB4ng b\xC3\x83\xC2\xA1o...";
 
 std::string decodeHtmlEntities(std::string_view input) {
+    static constexpr std::pair<std::string_view, std::string_view> kNamedEntities[] = {
+        {"nbsp", " "}, {"amp", "&"}, {"lt", "<"}, {"gt", ">"}, {"quot", "\""}, {"apos", "'"},
+        {"ndash", "\xE2\x80\x93"}, {"mdash", "\xE2\x80\x94"}, {"bull", "\xE2\x80\xA2"}, {"copy", "\xC2\xA9"},
+    };
     std::string out;
     out.reserve(input.size());
-    size_t i = 0;
-    while (i < input.size()) {
-        if (input[i] != '&') {
-            out.push_back(input[i]);
-            ++i;
-            continue;
-        }
+    for (size_t i = 0; i < input.size();) {
+        if (input[i] != '&') { out.push_back(input[i++]); continue; }
         const size_t semi = input.find(';', i + 1);
-        if (semi == std::string_view::npos || (semi - i) > 14) {
-            out.push_back(input[i]);
-            ++i;
-            continue;
-        }
+        if (semi == std::string_view::npos || (semi - i) > 14) { out.push_back(input[i++]); continue; }
+
         const std::string_view ent = input.substr(i + 1, semi - i - 1);
         if (!ent.empty() && ent[0] == '#') {
-            uint32_t cp = 0;
-            bool ok = false;
-            if (ent.size() > 2 && (ent[1] == 'x' || ent[1] == 'X')) {
-                char* endp = nullptr;
-                const std::string hexStr(ent.substr(2));
-                const unsigned long v = std::strtoul(hexStr.c_str(), &endp, 16);
-                if (endp && endp != hexStr.c_str() && *endp == '\0') {
-                    cp = static_cast<uint32_t>(v);
-                    ok = true;
-                }
-            } else if (ent.size() > 1) {
-                char* endp = nullptr;
-                const std::string decStr(ent.substr(1));
-                const unsigned long v = std::strtoul(decStr.c_str(), &endp, 10);
-                if (endp && endp != decStr.c_str() && *endp == '\0') {
-                    cp = static_cast<uint32_t>(v);
-                    ok = true;
-                }
-            }
-            if (ok) {
+            const bool isHex = ent.size() > 2 && (ent[1] == 'x' || ent[1] == 'X');
+            const std::string numStr(ent.substr(isHex ? 2 : 1));
+            char* endp = nullptr;
+            const unsigned long v = !numStr.empty() ? std::strtoul(numStr.c_str(), &endp, isHex ? 16 : 10) : 0;
+            if (!numStr.empty() && endp && endp != numStr.c_str() && *endp == '\0') {
+                const auto cp = static_cast<uint32_t>(v);
                 if (cp == 0xA0u) out.push_back(' ');
-                else appendCodepointUtf8(cp, out);
+                else if (cp != 0 && cp <= 0x10FFFFu && !(cp >= 0xD800u && cp <= 0xDFFFu)) {
+                    gclient::json::detail::appendUtf8Codepoint(out, cp);
+                }
                 i = semi + 1;
                 continue;
             }
         } else {
-            const std::string low = gclient::common::toLowerAscii(ent);
-            if (low == "nbsp")      { out.push_back(' ');         i = semi + 1; continue; }
-            if (low == "amp")       { out.push_back('&');         i = semi + 1; continue; }
-            if (low == "lt")        { out.push_back('<');         i = semi + 1; continue; }
-            if (low == "gt")        { out.push_back('>');         i = semi + 1; continue; }
-            if (low == "quot")      { out.push_back('"');         i = semi + 1; continue; }
-            if (low == "apos")      { out.push_back('\'');       i = semi + 1; continue; }
-            if (low == "ndash")     { out.append("\xE2\x80\x93"); i = semi + 1; continue; }
-            if (low == "mdash")     { out.append("\xE2\x80\x94"); i = semi + 1; continue; }
-            if (low == "bull")      { out.append("\xE2\x80\xA2"); i = semi + 1; continue; }
-            if (low == "copy")      { out.append("\xC2\xA9");     i = semi + 1; continue; }
+            bool matched = false;
+            for (const auto& [name, repl] : kNamedEntities) {
+                if (gclient::common::equalsAsciiCI(ent, name)) {
+                    out.append(repl);
+                    i = semi + 1;
+                    matched = true;
+                    break;
+                }
+            }
+            if (matched) continue;
         }
-        out.push_back(input[i]);
-        ++i;
+        out.push_back(input[i++]);
     }
     return out;
 }
@@ -115,10 +80,7 @@ std::string normalizeInlineWhitespace(std::string_view raw) {
     bool prevSpace = true;
     for (unsigned char c : raw) {
         if (c == '\r' || c == '\n' || c == '\t' || c == ' ') {
-            if (!prevSpace) {
-                out.push_back(' ');
-                prevSpace = true;
-            }
+            if (!prevSpace) { out.push_back(' '); prevSpace = true; }
         } else {
             out.push_back(static_cast<char>(c));
             prevSpace = false;
@@ -131,9 +93,7 @@ std::string normalizeInlineWhitespace(std::string_view raw) {
 size_t findAsciiCI(std::string_view haystack, std::string_view needle, size_t startPos) {
     if (needle.empty() || startPos + needle.size() > haystack.size()) return std::string_view::npos;
     for (size_t i = startPos; i + needle.size() <= haystack.size(); ++i) {
-        if (gclient::common::equalsAsciiCI(haystack.substr(i, needle.size()), needle)) {
-            return i;
-        }
+        if (gclient::common::equalsAsciiCI(haystack.substr(i, needle.size()), needle)) return i;
     }
     return std::string_view::npos;
 }
@@ -141,18 +101,12 @@ size_t findAsciiCI(std::string_view haystack, std::string_view needle, size_t st
 std::string stripTagSectionCI(std::string_view src, std::string_view openPrefix, std::string_view closeTag) {
     std::string out;
     out.reserve(src.size());
-    size_t pos = 0;
-    while (pos < src.size()) {
+    for (size_t pos = 0; pos < src.size();) {
         const size_t openIdx = findAsciiCI(src, openPrefix, pos);
-        if (openIdx == std::string_view::npos) {
-            out.append(src.substr(pos));
-            break;
-        }
+        if (openIdx == std::string_view::npos) { out.append(src.substr(pos)); break; }
         out.append(src.substr(pos, openIdx - pos));
         const size_t closeIdx = findAsciiCI(src, closeTag, openIdx + openPrefix.size());
-        if (closeIdx == std::string_view::npos) {
-            break;
-        }
+        if (closeIdx == std::string_view::npos) break;
         pos = closeIdx + closeTag.size();
     }
     return out;
@@ -161,19 +115,28 @@ std::string stripTagSectionCI(std::string_view src, std::string_view openPrefix,
 std::string stripHtmlComments(std::string_view src) {
     std::string out;
     out.reserve(src.size());
-    size_t pos = 0;
-    while (pos < src.size()) {
+    for (size_t pos = 0; pos < src.size();) {
         const size_t cStart = src.find("<!--", pos);
-        if (cStart == std::string_view::npos) {
-            out.append(src.substr(pos));
-            break;
-        }
+        if (cStart == std::string_view::npos) { out.append(src.substr(pos)); break; }
         out.append(src.substr(pos, cStart - pos));
         const size_t cEnd = src.find("-->", cStart + 4);
         if (cEnd == std::string_view::npos) break;
         pos = cEnd + 3;
     }
     return out;
+}
+
+bool isBlockBreakTag(std::string_view tagName) noexcept {
+    for (std::string_view t : {"br", "p", "div", "tr", "hr", "section",
+                               "article", "header", "footer", "ul", "ol", "blockquote"}) {
+        if (tagName == t) return true;
+    }
+    return false;
+}
+
+bool isHttpOrHttpsUrl(std::string_view url) noexcept {
+    return gclient::common::startsWithAsciiCI(url, "http://") ||
+           gclient::common::startsWithAsciiCI(url, "https://");
 }
 
 } // namespace
@@ -183,15 +146,12 @@ ZYWebViewWin32* ZYWebViewWin32::getInstance() {
     return &instance;
 }
 
-ZYWebViewWin32::~ZYWebViewWin32() {
-    shutdown();
-}
+ZYWebViewWin32::~ZYWebViewWin32() { shutdown(); }
 
 std::vector<NoticeTextBlock> ZYWebViewWin32::parseHtmlToNoticeBlocks(std::string_view rawInput) {
     std::string working(gclient::common::trimAscii(rawInput));
     if (working.empty()) return {};
 
-    // Unwrap MAPI JSON envelope (e.g. {"errornu":"0","data":"<h3>...</h3>"}) if present
     if (working.front() == '{') {
         gclient::json::JsonValue parsed;
         if (gclient::json::parse(working, parsed) && parsed.isObject()) {
@@ -205,13 +165,13 @@ std::vector<NoticeTextBlock> ZYWebViewWin32::parseHtmlToNoticeBlocks(std::string
     }
 
     working = stripHtmlComments(working);
-    working = stripTagSectionCI(working, "<head", "</head>");
-    working = stripTagSectionCI(working, "<script", "</script>");
-    working = stripTagSectionCI(working, "<style", "</style>");
+    for (const auto& [openP, closeT] : std::initializer_list<std::pair<std::string_view, std::string_view>>{
+             {"<head", "</head>"}, {"<script", "</script>"}, {"<style", "</style>"}}) {
+        working = stripTagSectionCI(working, openP, closeT);
+    }
 
     std::vector<NoticeTextBlock> blocks;
-    std::string curRaw;
-    std::string pendingPrefix;
+    std::string curRaw, pendingPrefix;
     bool inHeading = false;
 
     auto flushBlock = [&](bool forceHeading) {
@@ -228,24 +188,15 @@ std::vector<NoticeTextBlock> ZYWebViewWin32::parseHtmlToNoticeBlocks(std::string
         }
     };
 
-    size_t i = 0;
-    while (i < working.size()) {
-        if (working[i] != '<') {
-            curRaw.push_back(working[i]);
-            ++i;
-            continue;
-        }
+    for (size_t i = 0; i < working.size();) {
+        if (working[i] != '<') { curRaw.push_back(working[i++]); continue; }
         const size_t gt = working.find('>', i + 1);
-        if (gt == std::string_view::npos) {
-            curRaw.append(working.substr(i));
-            break;
-        }
+        if (gt == std::string_view::npos) { curRaw.append(working.substr(i)); break; }
+
         std::string_view tagContent = gclient::common::trimAscii(
             std::string_view(working).substr(i + 1, gt - i - 1));
         i = gt + 1;
-        if (tagContent.empty() || tagContent.front() == '!' || tagContent.front() == '?') {
-            continue;
-        }
+        if (tagContent.empty() || tagContent.front() == '!' || tagContent.front() == '?') continue;
 
         bool isClosing = false;
         if (tagContent.front() == '/') {
@@ -263,31 +214,20 @@ std::vector<NoticeTextBlock> ZYWebViewWin32::parseHtmlToNoticeBlocks(std::string
             ++nameEnd;
         }
         const std::string tagName = gclient::common::toLowerAscii(tagContent.substr(0, nameEnd));
-
         const bool isHeadingTag =
             (tagName.size() == 2 && tagName[0] == 'h' && tagName[1] >= '1' && tagName[1] <= '6') ||
             tagName == "title";
 
         if (isHeadingTag) {
-            if (isClosing) {
-                flushBlock(true);
-                inHeading = false;
-            } else {
-                flushBlock(false);
-                inHeading = true;
-            }
+            flushBlock(isClosing);
+            inHeading = !isClosing;
         } else if (tagName == "li") {
             flushBlock(false);
-            if (!isClosing) {
-                pendingPrefix = "\xE2\x80\xA2 ";
-            }
-        } else if (tagName == "br" || tagName == "p" || tagName == "div" ||
-                   tagName == "tr" || tagName == "hr" || tagName == "section" ||
-                   tagName == "article" || tagName == "header" || tagName == "footer" ||
-                   tagName == "ul" || tagName == "ol" || tagName == "blockquote") {
+            if (!isClosing) pendingPrefix = "\xE2\x80\xA2 ";
+        } else if (isBlockBreakTag(tagName)) {
             flushBlock(false);
-        } else if (tagName == "td" || tagName == "th") {
-            if (isClosing) curRaw.append("  ");
+        } else if ((tagName == "td" || tagName == "th") && isClosing) {
+            curRaw.append("  ");
         }
     }
     flushBlock(false);
@@ -366,17 +306,10 @@ void ZYWebViewWin32::openCustomWebView(int x,
         m_x, m_y, m_width, m_height, m_showBg ? 1 : 0, m_showCloseBtn ? 1 : 0,
         inlineHtml.size(), url.c_str());
 
-    if (!inlineHtml.empty()) {
-        setHtmlContent(inlineHtml);
-    } else {
-        rebuildInSceneOverlay({NoticeTextBlock{"Äang táº£i thÃ´ng bÃ¡o...", false}});
-    }
+    if (!inlineHtml.empty()) setHtmlContent(inlineHtml);
+    else rebuildInSceneOverlay({NoticeTextBlock{kLoadingNoticeText, false}});
 
-    if (!url.empty() &&
-        (gclient::common::startsWithAsciiCI(url, "http://") ||
-         gclient::common::startsWithAsciiCI(url, "https://"))) {
-        startAsyncUrlFetch(gen, url);
-    }
+    if (!url.empty() && isHttpOrHttpsUrl(url)) startAsyncUrlFetch(gen, url);
 }
 
 void ZYWebViewWin32::setHtmlContent(const std::string& html) {
@@ -400,10 +333,8 @@ void ZYWebViewWin32::updateURL(const std::string& url) {
 #else
     if (gclient::utf8::readEnvBool({"GCLIENT_WEBVIEW_EXTERNAL_FALLBACK"}, false)) {
 #ifdef _WIN32
-        if (gclient::common::startsWithAsciiCI(url, "http://") ||
-            gclient::common::startsWithAsciiCI(url, "https://")) {
-            const std::wstring wideUrl = gclient::utf8::utf8ToWide(url);
-            if (!wideUrl.empty()) {
+        if (isHttpOrHttpsUrl(url)) {
+            if (const std::wstring wideUrl = gclient::utf8::utf8ToWide(url); !wideUrl.empty()) {
                 HWND owner = (m_parentHwnd && ::IsWindow(m_parentHwnd)) ? m_parentHwnd : nullptr;
                 ::ShellExecuteW(owner, L"open", wideUrl.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             }
@@ -414,9 +345,7 @@ void ZYWebViewWin32::updateURL(const std::string& url) {
 
     m_visible.store(true, std::memory_order_release);
     const uint64_t gen = m_requestGen.fetch_add(1, std::memory_order_acq_rel) + 1;
-    if (m_lastHtml.empty()) {
-        rebuildInSceneOverlay({NoticeTextBlock{"Äang táº£i thÃ´ng bÃ¡o...", false}});
-    }
+    if (m_lastHtml.empty()) rebuildInSceneOverlay({NoticeTextBlock{kLoadingNoticeText, false}});
     startAsyncUrlFetch(gen, url);
 #endif
 }
@@ -441,12 +370,7 @@ void ZYWebViewWin32::startAsyncUrlFetch(uint64_t generation, const std::string& 
             return;
         }
         m_pendingEvents.push(PendingHtmlEvent{
-            generation,
-            resp.statusCode,
-            resolvedUrl,
-            std::move(resp.body),
-            std::move(resp.error),
-        });
+            generation, resp.statusCode, resolvedUrl, std::move(resp.body), std::move(resp.error)});
     }).detach();
 #else
     (void)generation;
@@ -504,12 +428,9 @@ void ZYWebViewWin32::rebuildInSceneOverlay(const std::vector<NoticeTextBlock>& b
     float boxX = static_cast<float>(m_x) * sx;
     float boxY = designSz.height - (static_cast<float>(m_y) * sy) - boxH;
 
-    // Keep embedded parchment notice content cleanly inside the inner scroll area
-    // (below the ornate top title ribbon and above the bottom confirm button).
     if (!m_showBg) {
         const float maxParchmentTop = designSz.height - 96.0f;
-        const float curTop = boxY + boxH;
-        if (curTop > maxParchmentTop && maxParchmentTop > boxY + 80.0f) {
+        if (boxY + boxH > maxParchmentTop && maxParchmentTop > boxY + 80.0f) {
             boxH = maxParchmentTop - boxY;
         }
         if (boxW > 96.0f) {
@@ -530,9 +451,7 @@ void ZYWebViewWin32::rebuildInSceneOverlay(const std::vector<NoticeTextBlock>& b
     container->setContentSize(ax::Vec2(boxW, boxH));
     container->setClippingType(ax::ui::Layout::ClippingType::SCISSOR);
     container->setClippingEnabled(true);
-    container->setOnExitCallback([this]() {
-        m_visible.store(false, std::memory_order_release);
-    });
+    container->setOnExitCallback([this]() { m_visible.store(false, std::memory_order_release); });
     if (m_showBg) {
         container->setBackGroundColorType(ax::ui::Layout::BackGroundColorType::SOLID);
         container->setBackGroundColor(ax::Color3B(28, 24, 20));
@@ -550,11 +469,8 @@ void ZYWebViewWin32::rebuildInSceneOverlay(const std::vector<NoticeTextBlock>& b
     scrollView->setScrollBarAutoHideEnabled(true);
     scrollView->setTouchEnabled(true);
 
-    const float padX = 18.0f;
-    const float padY = 14.0f;
-    const float itemGap = 10.0f;
+    const float padX = 18.0f, padY = 14.0f, itemGap = 10.0f;
     const float textW = std::max(40.0f, boxW - padX * 2.0f - (m_showCloseBtn ? 36.0f : 0.0f));
-
     const ax::Color3B headingColor = m_showBg ? ax::Color3B(0xFF, 0xDF, 0x7E) : ax::Color3B(0x7A, 0x22, 0x0E);
     const ax::Color3B bodyColor    = m_showBg ? ax::Color3B(0xF0, 0xEA, 0xDC) : ax::Color3B(0x3B, 0x23, 0x14);
 
@@ -564,15 +480,12 @@ void ZYWebViewWin32::rebuildInSceneOverlay(const std::vector<NoticeTextBlock>& b
 
     for (const auto& blk : blocks) {
         if (blk.text.empty()) continue;
-        const float fontSize = blk.isHeading ? 24.0f : 20.0f;
         auto* lbl = ax::Label::createWithSystemFont(
-            blk.text, "Arial", fontSize, ax::Vec2(textW, 0.0f),
+            blk.text, "Arial", blk.isHeading ? 24.0f : 20.0f, ax::Vec2(textW, 0.0f),
             ax::TextHAlignment::LEFT, ax::TextVAlignment::TOP);
         if (!lbl) continue;
         lbl->setColor(blk.isHeading ? headingColor : bodyColor);
-        if (blk.isHeading) {
-            lbl->enableBold();
-        }
+        if (blk.isHeading) lbl->enableBold();
         lbl->setAnchorPoint(ax::Vec2(0.0f, 1.0f));
         if (!labels.empty()) totalTextHeight += itemGap;
         totalTextHeight += lbl->getContentSize().height;
@@ -590,7 +503,6 @@ void ZYWebViewWin32::rebuildInSceneOverlay(const std::vector<NoticeTextBlock>& b
     }
     scrollView->jumpToTop();
 
-    // Support smooth desktop mouse-wheel scrolling over the notice region
     if (auto* mouseListener = ax::EventListenerMouse::create()) {
         mouseListener->onMouseScroll = [scrollView](ax::EventMouse* event) -> bool {
             if (!event || !scrollView->isVisible()) return false;
@@ -601,13 +513,10 @@ void ZYWebViewWin32::rebuildInSceneOverlay(const std::vector<NoticeTextBlock>& b
             }
             auto* inner = scrollView->getInnerContainer();
             if (!inner) return false;
-            const float viewH = scrollView->getContentSize().height;
+            const float viewH = sz.height;
             const float inH   = inner->getContentSize().height;
             if (inH <= viewH + 0.5f) return false;
-            const float minY = viewH - inH;
-            const float step = event->getScrollY() * 36.0f;
-            const float nextY = std::clamp(inner->getPositionY() - step, minY, 0.0f);
-            inner->setPositionY(nextY);
+            inner->setPositionY(std::clamp(inner->getPositionY() - event->getScrollY() * 36.0f, viewH - inH, 0.0f));
             return true;
         };
         director->getEventDispatcher()->addEventListenerWithSceneGraphPriority(mouseListener, scrollView);
@@ -616,8 +525,7 @@ void ZYWebViewWin32::rebuildInSceneOverlay(const std::vector<NoticeTextBlock>& b
     container->addChild(scrollView, 1);
 
     if (m_showCloseBtn) {
-        auto* closeBtn = ax::ui::Text::create("[X]", "Arial", 22);
-        if (closeBtn) {
+        if (auto* closeBtn = ax::ui::Text::create("[X]", "Arial", 22)) {
             closeBtn->setColor(ax::Color3B(0xFF, 0xD5, 0x4F));
             closeBtn->setAnchorPoint(ax::Vec2(1.0f, 1.0f));
             closeBtn->setPosition(ax::Vec2(boxW - 8.0f, boxH - 6.0f));
@@ -655,9 +563,7 @@ void ZYWebViewWin32::removeWebView() {
     detachInSceneOverlay();
 #ifdef _WIN32
     if (m_hostHwnd) {
-        if (::IsWindow(m_hostHwnd)) {
-            ::DestroyWindow(m_hostHwnd);
-        }
+        if (::IsWindow(m_hostHwnd)) ::DestroyWindow(m_hostHwnd);
         m_hostHwnd = nullptr;
     }
 #endif
@@ -665,9 +571,7 @@ void ZYWebViewWin32::removeWebView() {
 
 void ZYWebViewWin32::onParentResized(int clientWidth, int clientHeight) {
 #if defined(_WIN32) && defined(GCLIENT_ENABLE_WEBVIEW2)
-    if (clientWidth <= 0 || clientHeight <= 0) {
-        return;
-    }
+    if (clientWidth <= 0 || clientHeight <= 0) return;
     if (m_visible.load(std::memory_order_acquire) && m_hostHwnd && ::IsWindow(m_hostHwnd)) {
         ::MoveWindow(m_hostHwnd, m_x, m_y, m_width, m_height, TRUE);
     }
@@ -682,7 +586,6 @@ void ZYWebViewWin32::onParentDestroyed() {
     m_visible.store(false, std::memory_order_release);
     m_pendingEvents.clear();
 #ifdef _WIN32
-    // Child HWNDs are automatically destroyed by Win32 when the parent HWND is destroyed.
     m_hostHwnd = nullptr;
     m_parentHwnd = nullptr;
 #endif

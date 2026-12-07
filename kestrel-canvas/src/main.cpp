@@ -17,7 +17,6 @@
 #include <stdlib.h>
 #else
 #include <unistd.h>
-extern char** environ;
 #endif
 
 #include "AppDelegate.h"
@@ -27,10 +26,8 @@ extern char** environ;
 #include "ui/Win32DesktopBridge.h"
 
 #include <cstdlib>
-#include <cwchar>
 #include <filesystem>
 #include <initializer_list>
-#include <map>
 #include <span>
 #include <string>
 #include <string_view>
@@ -40,39 +37,14 @@ extern char** environ;
 namespace {
 
 namespace fs = std::filesystem;
-using gclient::common::equalsAsciiCI;
-using gclient::common::trimAscii;
+using gclient::common::parseBoundedInt;
+using gclient::utf8::collectBootstrapEnvMap;
 using gclient::utf8::firstNonEmptyEnv;
 using gclient::utf8::fsPathToUtf8;
 using gclient::utf8::readEnvBool;
+using gclient::utf8::tryParseEnvBool;
 using gclient::utf8::utf8ToFsPath;
-
-bool parsePositiveInt(const std::string& text, int minVal, int maxVal, int& outValue) {
-    if (text.empty()) return false;
-    char* endPtr = nullptr;
-    const long parsed = std::strtol(text.c_str(), &endPtr, 10);
-    if (endPtr == text.c_str() || *endPtr != '\0' || parsed < minVal || parsed > maxVal) return false;
-    outValue = static_cast<int>(parsed);
-    return true;
-}
-
-bool parseBoolText(std::string_view raw, bool& outValue) {
-    const std::string_view s = trimAscii(raw);
-    if (s.empty()) return false;
-    if (s == "1" || equalsAsciiCI(s, "true") || equalsAsciiCI(s, "yes") || equalsAsciiCI(s, "on")) {
-        outValue = true;
-        return true;
-    }
-    if (s == "0" || equalsAsciiCI(s, "false") || equalsAsciiCI(s, "no") || equalsAsciiCI(s, "off")) {
-        outValue = false;
-        return true;
-    }
-    return false;
-}
-
-bool hasBootstrapEnvPrefix(std::string_view key) noexcept {
-    return key.starts_with("KESTREL_") || key.starts_with("COBALT_") || key.starts_with("GCLIENT_");
-}
+using gclient::utf8::writeEnvUtf8;
 
 #ifdef _WIN32
 HANDLE g_profileLockHandle = INVALID_HANDLE_VALUE;
@@ -82,27 +54,6 @@ void releaseProfileSlotLock() {
         ::CloseHandle(g_profileLockHandle);
         g_profileLockHandle = INVALID_HANDLE_VALUE;
     }
-}
-
-void writeEnvUtf8Single(const char* name, const std::string& value) {
-    if (!name || !*name) return;
-    const std::wstring wName = gclient::utf8::utf8ToWide(name);
-    const std::wstring wVal  = gclient::utf8::utf8ToWide(value);
-    if (!wName.empty()) ::SetEnvironmentVariableW(wName.c_str(), wVal.c_str());
-}
-
-void collectBootstrapEnvSnapshot(std::map<std::string, std::string>& outEnv) {
-    LPWCH block = ::GetEnvironmentStringsW();
-    if (!block) return;
-    for (LPCWSTR cur = block; *cur != L'\0'; cur += std::wcslen(cur) + 1) {
-        if (*cur == L'=') continue;
-        const std::string entry = gclient::utf8::wideToUtf8(cur);
-        const std::size_t eqPos = entry.find('=');
-        if (eqPos == std::string::npos || eqPos == 0) continue;
-        const std::string key = entry.substr(0, eqPos);
-        if (hasBootstrapEnvPrefix(key)) outEnv[key] = entry.substr(eqPos + 1);
-    }
-    ::FreeEnvironmentStringsW(block);
 }
 
 void enableDpiAwareness() {
@@ -152,21 +103,6 @@ bool tryLockSlotDirectory(const fs::path& slotDir, HANDLE& outLockHandle) {
 }
 #else
 void releaseProfileSlotLock() {}
-
-void writeEnvUtf8Single(const char* name, const std::string& value) {
-    if (name && *name) ::setenv(name, value.c_str(), 1);
-}
-
-void collectBootstrapEnvSnapshot(std::map<std::string, std::string>& outEnv) {
-    if (!environ) return;
-    for (char** cur = environ; *cur != nullptr; ++cur) {
-        const std::string_view entry(*cur);
-        const std::size_t eqPos = entry.find('=');
-        if (eqPos == std::string_view::npos || eqPos == 0) continue;
-        const std::string_view key = entry.substr(0, eqPos);
-        if (hasBootstrapEnvPrefix(key)) outEnv[std::string(key)] = std::string(entry.substr(eqPos + 1));
-    }
-}
 
 fs::path getExecutableDirectory() {
     std::error_code ec;
@@ -230,9 +166,7 @@ std::string walkParentsForDir(std::span<const fs::path> startRoots,
                 ec.clear();
                 if (fs::is_directory(cand, ec) && validator(cand)) {
                     std::string norm = normalizeDiscoveredPath(cand);
-                    if (excludeNormalized.empty() || norm != excludeNormalized) {
-                        return norm;
-                    }
+                    if (excludeNormalized.empty() || norm != excludeNormalized) return norm;
                 }
             }
             fs::path parent = cur.parent_path();
@@ -325,22 +259,22 @@ gclient::AppConfig parseArgs(const std::vector<std::string>& args) {
     if (cfg.gameHost.empty()) cfg.gameHost = KESTREL_DEFAULT_GAME_HOST;
 #endif
 #ifdef KESTREL_DEFAULT_GAME_PORT
-    if (cfg.gamePort <= 0) parsePositiveInt(std::to_string(KESTREL_DEFAULT_GAME_PORT), 1, 65535, cfg.gamePort);
+    if (cfg.gamePort <= 0) parseBoundedInt(std::to_string(KESTREL_DEFAULT_GAME_PORT), 1, 65535, cfg.gamePort);
 #endif
 
     if (const std::string v = firstNonEmptyEnv({"KESTREL_GAME_PORT", "COBALT_GAME_PORT", "GCLIENT_GAME_PORT"}); !v.empty()) {
-        parsePositiveInt(v, 1, 65535, cfg.gamePort);
+        parseBoundedInt(v, 1, 65535, cfg.gamePort);
     }
     if (const std::string v = firstNonEmptyEnv({"KESTREL_DEVTOOLS_PORT", "GCLIENT_DEVTOOLS_PORT"}); !v.empty()) {
         if (v == "0" || v == "auto") cfg.devtoolsPort = 0;
-        else parsePositiveInt(v, 1, 65535, cfg.devtoolsPort);
+        else parseBoundedInt(v, 1, 65535, cfg.devtoolsPort);
     }
     cfg.devtoolsPortFile = firstNonEmptyEnv({"KESTREL_DEVTOOLS_PORT_FILE", "GCLIENT_DEVTOOLS_PORT_FILE"});
     if (const std::string v = firstNonEmptyEnv({"KESTREL_WIDTH", "GCLIENT_WIDTH"}); !v.empty()) {
-        parsePositiveInt(v, 320, 7680, cfg.windowWidth);
+        parseBoundedInt(v, 320, 7680, cfg.windowWidth);
     }
     if (const std::string v = firstNonEmptyEnv({"KESTREL_HEIGHT", "GCLIENT_HEIGHT"}); !v.empty()) {
-        parsePositiveInt(v, 240, 4320, cfg.windowHeight);
+        parseBoundedInt(v, 240, 4320, cfg.windowHeight);
     }
 
     cfg.muteAudio          = readEnvBool({"KESTREL_MUTE", "COBALT_MUTE", "GCLIENT_MUTE"}, false);
@@ -362,17 +296,14 @@ gclient::AppConfig parseArgs(const std::vector<std::string>& args) {
     };
 
     auto takeBoolFlag = [](const std::string& arg, std::string_view flagName, bool& outBool) -> bool {
-        if (arg == flagName) {
-            outBool = true;
-            return true;
-        }
+        if (arg == flagName) { outBool = true; return true; }
         if (arg.starts_with("--no-") && std::string_view(arg).substr(5) == flagName.substr(2)) {
             outBool = false;
             return true;
         }
         if (arg.starts_with(flagName) && arg.size() > flagName.size() && arg[flagName.size()] == '=') {
             bool parsed = true;
-            if (parseBoolText(std::string_view(arg).substr(flagName.size() + 1), parsed)) outBool = parsed;
+            if (tryParseEnvBool(std::string_view(arg).substr(flagName.size() + 1), parsed)) outBool = parsed;
             return true;
         }
         return false;
@@ -387,15 +318,15 @@ gclient::AppConfig parseArgs(const std::vector<std::string>& args) {
         else if (takeValue(i, arg, "--profile-dir", val))     cfg.profileDir = normalizeDiscoveredPath(utf8ToFsPath(val));
         else if (takeValue(i, arg, "--mapi-url", val))        cfg.mapiUrl = val;
         else if (takeValue(i, arg, "--game-host", val))       cfg.gameHost = val;
-        else if (takeValue(i, arg, "--game-port", val))       parsePositiveInt(val, 1, 65535, cfg.gamePort);
+        else if (takeValue(i, arg, "--game-port", val))       parseBoundedInt(val, 1, 65535, cfg.gamePort);
         else if (takeValue(i, arg, "--pid", val))             cfg.pid = val;
         else if (takeValue(i, arg, "--token", val))           cfg.sessionToken = val;
         else if (takeValue(i, arg, "--entry-script", val))    cfg.entryScript = val;
-        else if (takeValue(i, arg, "--width", val))           parsePositiveInt(val, 320, 7680, cfg.windowWidth);
-        else if (takeValue(i, arg, "--height", val))          parsePositiveInt(val, 240, 4320, cfg.windowHeight);
+        else if (takeValue(i, arg, "--width", val))           parseBoundedInt(val, 320, 7680, cfg.windowWidth);
+        else if (takeValue(i, arg, "--height", val))          parseBoundedInt(val, 240, 4320, cfg.windowHeight);
         else if (takeValue(i, arg, "--devtools-port", val)) {
             if (val == "0" || val == "auto") cfg.devtoolsPort = 0;
-            else parsePositiveInt(val, 1, 65535, cfg.devtoolsPort);
+            else parseBoundedInt(val, 1, 65535, cfg.devtoolsPort);
         }
         else if (takeValue(i, arg, "--devtools-port-file", val)) cfg.devtoolsPortFile = val;
         else if (takeBoolFlag(arg, "--mute", cfg.muteAudio)) {}
@@ -414,18 +345,18 @@ gclient::AppConfig parseArgs(const std::vector<std::string>& args) {
              {"KESTREL_PID", &cfg.pid},
              {"KESTREL_TOKEN", &cfg.sessionToken},
              {"KESTREL_ENTRY_SCRIPT", &cfg.entryScript}}) {
-        if (!strVal->empty()) writeEnvUtf8Single(envKey, *strVal);
+        if (!strVal->empty()) writeEnvUtf8(envKey, *strVal);
     }
-    if (cfg.gamePort > 0) writeEnvUtf8Single("KESTREL_GAME_PORT", std::to_string(cfg.gamePort));
-    if (cfg.devtoolsPort >= 0) writeEnvUtf8Single("KESTREL_DEVTOOLS_PORT", std::to_string(cfg.devtoolsPort));
-    if (!cfg.devtoolsPortFile.empty()) writeEnvUtf8Single("KESTREL_DEVTOOLS_PORT_FILE", cfg.devtoolsPortFile);
-    if (cfg.skipHotupdate) writeEnvUtf8Single("KESTREL_SKIP_HOTUPDATE", "1");
+    if (cfg.gamePort > 0) writeEnvUtf8("KESTREL_GAME_PORT", std::to_string(cfg.gamePort));
+    if (cfg.devtoolsPort >= 0) writeEnvUtf8("KESTREL_DEVTOOLS_PORT", std::to_string(cfg.devtoolsPort));
+    if (!cfg.devtoolsPortFile.empty()) writeEnvUtf8("KESTREL_DEVTOOLS_PORT_FILE", cfg.devtoolsPortFile);
+    if (cfg.skipHotupdate) writeEnvUtf8("KESTREL_SKIP_HOTUPDATE", "1");
     if (cfg.headlessServer) {
-        writeEnvUtf8Single("KESTREL_HEADLESS_SERVER", "1");
-        writeEnvUtf8Single("GCLIENT_HEADLESS", "1");
+        writeEnvUtf8("KESTREL_HEADLESS_SERVER", "1");
+        writeEnvUtf8("GCLIENT_HEADLESS", "1");
     }
 
-    collectBootstrapEnvSnapshot(cfg.bootstrapEnv);
+    collectBootstrapEnvMap(cfg.bootstrapEnv, true);
     return cfg;
 }
 
@@ -484,25 +415,14 @@ bool prepareIsolatedStorage(gclient::AppConfig& cfg) {
     cfg.logsDir     = normalizeDiscoveredPath(logsDir);
     cfg.dumpsDir    = normalizeDiscoveredPath(dumpsDir);
 
-#ifdef _WIN32
-    ::SetEnvironmentVariableW(L"GCLIENT_PROFILE_DIR", profileRoot.c_str());
-    ::SetEnvironmentVariableW(L"GCLIENT_WRITABLE_DIR", writableDir.c_str());
-    if (::GetEnvironmentVariableW(L"GCLIENT_SESSION_FILE", nullptr, 0) <= 1) {
-        ::SetEnvironmentVariableW(L"GCLIENT_SESSION_FILE", (profileRoot / L"account_session.json").c_str());
+    writeEnvUtf8("GCLIENT_PROFILE_DIR", cfg.profileDir);
+    writeEnvUtf8("GCLIENT_WRITABLE_DIR", cfg.writableDir);
+    if (gclient::utf8::readEnvUtf8("GCLIENT_SESSION_FILE").empty()) {
+        writeEnvUtf8("GCLIENT_SESSION_FILE", normalizeDiscoveredPath(profileRoot / "account_session.json"));
     }
-    if (::GetEnvironmentVariableW(L"GCLIENT_UUID_FILE", nullptr, 0) <= 1) {
-        ::SetEnvironmentVariableW(L"GCLIENT_UUID_FILE", (profileRoot / L"device_uuid.txt").c_str());
+    if (gclient::utf8::readEnvUtf8("GCLIENT_UUID_FILE").empty()) {
+        writeEnvUtf8("GCLIENT_UUID_FILE", normalizeDiscoveredPath(profileRoot / "device_uuid.txt"));
     }
-#else
-    writeEnvUtf8Single("GCLIENT_PROFILE_DIR", cfg.profileDir);
-    writeEnvUtf8Single("GCLIENT_WRITABLE_DIR", cfg.writableDir);
-    if (!std::getenv("GCLIENT_SESSION_FILE") || !*std::getenv("GCLIENT_SESSION_FILE")) {
-        writeEnvUtf8Single("GCLIENT_SESSION_FILE", normalizeDiscoveredPath(profileRoot / "account_session.json"));
-    }
-    if (!std::getenv("GCLIENT_UUID_FILE") || !*std::getenv("GCLIENT_UUID_FILE")) {
-        writeEnvUtf8Single("GCLIENT_UUID_FILE", normalizeDiscoveredPath(profileRoot / "device_uuid.txt"));
-    }
-#endif
     cfg.bootstrapEnv["GCLIENT_PROFILE_DIR"]  = cfg.profileDir;
     cfg.bootstrapEnv["GCLIENT_WRITABLE_DIR"] = cfg.writableDir;
     return true;
@@ -572,9 +492,7 @@ int WINAPI wWinMain(
     int argc = 0;
     if (LPWSTR* argv = ::CommandLineToArgvW(::GetCommandLineW(), &argc)) {
         args.reserve(static_cast<size_t>(argc));
-        for (int i = 0; i < argc; ++i) {
-            args.push_back(gclient::utf8::wideToUtf8(argv[i]));
-        }
+        for (int i = 0; i < argc; ++i) args.push_back(gclient::utf8::wideToUtf8(argv[i]));
         ::LocalFree(argv);
     }
 
@@ -588,9 +506,7 @@ int WINAPI wWinMain(
 int main(int argc, char** argv) {
     std::vector<std::string> args;
     args.reserve(static_cast<size_t>(argc));
-    for (int i = 0; i < argc; ++i) {
-        args.emplace_back(argv[i] ? argv[i] : "");
-    }
+    for (int i = 0; i < argc; ++i) args.emplace_back(argv[i] ? argv[i] : "");
     return runKestrelClient(parseArgs(args));
 }
 #endif

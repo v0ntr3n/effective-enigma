@@ -11,9 +11,6 @@
 #endif
 #include <winsock2.h>
 #include <windows.h>
-#else
-#include <unistd.h>
-extern char** environ;
 #endif
 
 #include "AppDelegate.h"
@@ -48,9 +45,7 @@ extern char** environ;
 #include <atomic>
 #include <chrono>
 #include <cmath>
-#include <cstdlib>
 #include <cstring>
-#include <cwchar>
 #include <filesystem>
 #include <initializer_list>
 #include <mutex>
@@ -66,17 +61,31 @@ namespace gclient {
 namespace {
 
 namespace fs = std::filesystem;
+using gclient::common::normalizePosixDirPath;
+using gclient::common::parseBoundedInt;
+using gclient::common::stripUtf8Bom;
+using gclient::common::toForwardSlash;
+using gclient::utf8::collectBootstrapEnvMap;
 using gclient::utf8::firstNonEmptyEnv;
 using gclient::utf8::fsPathToUtf8;
+using gclient::utf8::hasBootstrapEnvPrefix;
 using gclient::utf8::readEnvBool;
 using gclient::utf8::utf8ToFsPath;
+using gclient::utf8::writeEnvUtf8;
 
-std::mutex                g_writableDirMutex;
-std::string               g_configuredWritableDir;
-std::mutex                g_initialPathsMutex;
-std::vector<std::string>  g_initialSearchPathsSnapshot;
+std::mutex                     g_writableDirMutex;
+std::string                    g_configuredWritableDir;
+std::mutex                     g_initialPathsMutex;
+std::vector<std::string>       g_initialSearchPathsSnapshot;
 gclient::vfs::KestrelScriptVFS g_scriptVfs;
-bool                      g_scriptVfsMounted = false;
+bool                           g_scriptVfsMounted = false;
+std::atomic<bool>              g_validateAssetsOnly{false};
+std::atomic<bool>              g_headlessServerMode{false};
+std::atomic<AppDelegate*>      g_activeAppInstance{nullptr};
+
+constexpr float kDesignWidth             = 1136.0f;
+constexpr float kDesignHeight            = 640.0f;
+constexpr float kTargetAnimationInterval = 1.0f / 60.0f;
 
 void tryMountBundledScriptVfs(const AppConfig& cfg) {
     if (g_scriptVfsMounted) return;
@@ -110,13 +119,6 @@ int luaKestrelVfsI18nGet(lua_State* L) {
     lua_pushnil(L);
     return 1;
 }
-std::atomic<bool>         g_validateAssetsOnly{false};
-std::atomic<bool>         g_headlessServerMode{false};
-std::atomic<AppDelegate*> g_activeAppInstance{nullptr};
-
-constexpr float kDesignWidth             = 1136.0f;
-constexpr float kDesignHeight            = 640.0f;
-constexpr float kTargetAnimationInterval = 1.0f / 60.0f;
 
 std::string getConfiguredWritableDirSnapshot() {
     std::lock_guard<std::mutex> lock(g_writableDirMutex);
@@ -138,50 +140,6 @@ void setInitialSearchPathsSnapshot(std::vector<std::string> paths) {
     g_initialSearchPathsSnapshot = std::move(paths);
 }
 
-bool hasBootstrapEnvPrefix(std::string_view key) noexcept {
-    return key.starts_with("KESTREL_") || key.starts_with("COBALT_") || key.starts_with("GCLIENT_");
-}
-
-bool parsePortValue(const std::string& raw, int& outPort) {
-    if (raw.empty()) return false;
-    char* endPtr = nullptr;
-    const long v = std::strtol(raw.c_str(), &endPtr, 10);
-    if (endPtr == raw.c_str() || *endPtr != '\0' || v < 1 || v > 65535) return false;
-    outPort = static_cast<int>(v);
-    return true;
-}
-
-#ifdef _WIN32
-void collectEnvSnapshotMap(std::map<std::string, std::string>& outMap) {
-    LPWCH block = ::GetEnvironmentStringsW();
-    if (!block) return;
-    for (LPCWSTR cur = block; *cur != L'\0'; cur += std::wcslen(cur) + 1) {
-        if (*cur == L'=') continue;
-        const std::string entry = gclient::utf8::wideToUtf8(cur);
-        const std::size_t eq = entry.find('=');
-        if (eq == std::string::npos || eq == 0) continue;
-        const std::string key = entry.substr(0, eq);
-        if (hasBootstrapEnvPrefix(key) && outMap.find(key) == outMap.end()) {
-            outMap[key] = entry.substr(eq + 1);
-        }
-    }
-    ::FreeEnvironmentStringsW(block);
-}
-#else
-void collectEnvSnapshotMap(std::map<std::string, std::string>& outMap) {
-    if (!environ) return;
-    for (char** cur = environ; *cur != nullptr; ++cur) {
-        const std::string_view entry(*cur);
-        const std::size_t eq = entry.find('=');
-        if (eq == std::string_view::npos || eq == 0) continue;
-        const std::string key(entry.substr(0, eq));
-        if (hasBootstrapEnvPrefix(key) && outMap.find(key) == outMap.end()) {
-            outMap[key] = std::string(entry.substr(eq + 1));
-        }
-    }
-}
-#endif
-
 template <typename T, typename = void>
 struct HasClearLuaStateNoArg : std::false_type {};
 template <typename T>
@@ -189,9 +147,7 @@ struct HasClearLuaStateNoArg<T, std::void_t<decltype(T::clearLuaState())>> : std
 
 template <typename T = diagnostics::CrashAndTelemetry>
 void clearTelemetryLuaStateBeforeTeardown() {
-    if constexpr (HasClearLuaStateNoArg<T>::value) {
-        T::clearLuaState();
-    }
+    if constexpr (HasClearLuaStateNoArg<T>::value) T::clearLuaState();
 }
 
 bool isRenderViewZeroOrMinimized(ax::RenderViewImpl* rv) {
@@ -200,9 +156,7 @@ bool isRenderViewZeroOrMinimized(ax::RenderViewImpl* rv) {
     if (HWND hwnd = rv->getWin32Window()) {
         if (!::IsWindow(hwnd) || ::IsIconic(hwnd)) return true;
         RECT rc{};
-        if (::GetClientRect(hwnd, &rc) && ((rc.right - rc.left) < 1 || (rc.bottom - rc.top) < 1)) {
-            return true;
-        }
+        if (::GetClientRect(hwnd, &rc) && ((rc.right - rc.left) < 1 || (rc.bottom - rc.top) < 1)) return true;
     }
 #endif
     const ax::Vec2 frameSz = rv->getFrameSize();
@@ -267,20 +221,6 @@ void maybeShowWin32AlertPopup(const std::string& titleStr, const std::string& ms
 #endif
 }
 
-std::string toForwardSlash(std::string p) {
-    std::replace(p.begin(), p.end(), '\\', '/');
-    return p;
-}
-
-std::string normalizePosixDirPath(std::string p) {
-    p = toForwardSlash(std::move(p));
-    while (p.size() > 1 && p.back() == '/') {
-        if (p.size() == 3 && p[1] == ':') break;
-        p.pop_back();
-    }
-    return p;
-}
-
 update::HotUpdaterConfig makeHotUpdaterConfig(const AppConfig& cfg) {
     update::HotUpdaterConfig hotCfg;
     hotCfg.patchRootDir = utf8ToFsPath(cfg.hotfixDir);
@@ -294,9 +234,7 @@ std::vector<fs::path> collectOrderedAssetRootPaths(const AppConfig& cfg) {
     std::error_code ec;
 
     if (!cfg.skipHotupdate) {
-        if (!cfg.writableDir.empty()) {
-            roots.push_back(utf8ToFsPath(cfg.writableDir) / "Resources");
-        }
+        if (!cfg.writableDir.empty()) roots.push_back(utf8ToFsPath(cfg.writableDir) / "Resources");
         if (!cfg.hotfixDir.empty()) {
             update::AtomicHotUpdater updater(makeHotUpdaterConfig(cfg));
             const auto health = updater.initializeAndCheckStartupHealth();
@@ -323,41 +261,24 @@ std::vector<fs::path> collectOrderedAssetRootPaths(const AppConfig& cfg) {
         }
     }
 
-    if (!cfg.baseAssetsDir.empty()) {
-        roots.push_back(utf8ToFsPath(cfg.baseAssetsDir));
-    }
+    if (!cfg.baseAssetsDir.empty()) roots.push_back(utf8ToFsPath(cfg.baseAssetsDir));
     return roots;
 }
 
 void appendSearchLayer(std::vector<std::string>& searchPaths,
                        std::unordered_set<std::string>& seen,
-                       std::string layerRoot) {
-    layerRoot = normalizePosixDirPath(std::move(layerRoot));
+                       std::string_view rawRoot) {
+    const std::string layerRoot = normalizePosixDirPath(rawRoot);
     if (layerRoot.empty()) return;
 
     const std::string prefix = (layerRoot.back() == '/') ? layerRoot : (layerRoot + "/");
     for (const std::string& p : {
-             layerRoot,
-             prefix + "scripts",
-             prefix + "res",
-             prefix + "database",
-             prefix + "res/database",
-             prefix + "res/jsonUI"}) {
+             layerRoot, prefix + "scripts", prefix + "res",
+             prefix + "database", prefix + "res/database", prefix + "res/jsonUI"}) {
         if (seen.insert(p).second) searchPaths.push_back(p);
     }
 }
 
-void stripUtf8Bom(const char*& code, size_t& codeLen) noexcept {
-    if (code && codeLen >= 3 &&
-        static_cast<unsigned char>(code[0]) == 0xEF &&
-        static_cast<unsigned char>(code[1]) == 0xBB &&
-        static_cast<unsigned char>(code[2]) == 0xBF) {
-        code += 3;
-        codeLen -= 3;
-    }
-}
-
-// Unified decrypted + BOM-stripped Lua chunk loader used by loadfile, package.loaders, and bootstrap fallback.
 int loadDecryptedLuaChunk(lua_State* L,
                           const std::string& primaryRel,
                           const std::string& fallbackRel,
@@ -387,12 +308,10 @@ int loadDecryptedLuaChunk(lua_State* L,
         return LUA_ERRFILE;
     }
     outFound = true;
-    const char* code = reinterpret_cast<const char*>(buf);
-    size_t codeLen = static_cast<size_t>(sz);
-    stripUtf8Bom(code, codeLen);
-
+    const std::string_view stripped = stripUtf8Bom(
+        std::string_view(reinterpret_cast<const char*>(buf), static_cast<size_t>(sz)));
     const std::string chunkName = "@" + chunkLabel;
-    const int status = luaL_loadbuffer(L, code, codeLen, chunkName.c_str());
+    const int status = luaL_loadbuffer(L, stripped.data(), stripped.size(), chunkName.c_str());
     delete[] buf;
     return status;
 }
@@ -477,11 +396,8 @@ public:
         if (++s_frame == 60) {
             auto* scene = ax::Director::getInstance()->getRunningScene();
             diagnostics::CrashAndTelemetry::log(
-                diagnostics::LogLevel::Info,
-                "AppDelegate",
-                "Frame 60: runningScene=%p children=%zu",
-                static_cast<void*>(scene),
-                scene ? static_cast<std::size_t>(scene->getChildrenCount()) : 0u);
+                diagnostics::LogLevel::Info, "AppDelegate", "Frame 60: runningScene=%p children=%zu",
+                static_cast<void*>(scene), scene ? static_cast<std::size_t>(scene->getChildrenCount()) : 0u);
         } else if (s_frame == 90) {
             const std::string shotName = firstNonEmptyEnv({"KESTREL_SCREENSHOT_NAME", "GCLIENT_SCREENSHOT_NAME"});
             if (shotName.empty()) return;
@@ -493,10 +409,8 @@ public:
                 if (std::isfinite(winSize.width) && std::isfinite(winSize.height) &&
                     winSize.width >= 1.0f && winSize.height >= 1.0f) {
                     if (auto* rt = ax::RenderTexture::create(
-                            static_cast<int>(winSize.width),
-                            static_cast<int>(winSize.height),
-                            ax::backend::PixelFormat::RGBA8,
-                            ax::backend::PixelFormat::D24S8)) {
+                            static_cast<int>(winSize.width), static_cast<int>(winSize.height),
+                            ax::backend::PixelFormat::RGBA8, ax::backend::PixelFormat::D24S8)) {
                         rt->beginWithClear(0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0);
                         scene->visit();
                         rt->end();
@@ -514,9 +428,7 @@ AppDelegate* AppDelegate::activeInstance() noexcept {
     return g_activeAppInstance.load(std::memory_order_acquire);
 }
 
-bool AppDelegate::hasActiveInstance() noexcept {
-    return activeInstance() != nullptr;
-}
+bool AppDelegate::hasActiveInstance() noexcept { return activeInstance() != nullptr; }
 
 bool AppDelegate::isLifecycleReady() noexcept {
     AppDelegate* inst = activeInstance();
@@ -532,12 +444,8 @@ class AppDelegate::ScopedBootstrapKeepalive final {
 public:
     static constexpr int kLuaInstructionHookInterval = 25000;
 
-    ScopedBootstrapKeepalive(AppDelegate* app, lua_State* L) noexcept
-        : m_app(app)
-    {
-        if (!m_app || m_app->m_config.headlessServer || m_app->m_config.validateAssetsOnly) {
-            return;
-        }
+    ScopedBootstrapKeepalive(AppDelegate* app, lua_State* L) noexcept : m_app(app) {
+        if (!m_app || m_app->m_config.headlessServer || m_app->m_config.validateAssetsOnly) return;
         m_active = true;
         m_prevBootstrapping = m_app->m_bootstrappingLua.exchange(true, std::memory_order_acq_rel);
         gclient::assets::SetStartupKeepaliveCallback(&AppDelegate::onStartupKeepaliveTick);
@@ -554,9 +462,7 @@ public:
             lua_sethook(m_hookedState, nullptr, 0, 0);
         }
         if (m_active && m_app != nullptr) {
-            if (!m_prevBootstrapping) {
-                gclient::assets::SetStartupKeepaliveCallback(nullptr);
-            }
+            if (!m_prevBootstrapping) gclient::assets::SetStartupKeepaliveCallback(nullptr);
             m_app->m_bootstrappingLua.store(m_prevBootstrapping, std::memory_order_release);
         }
     }
@@ -565,9 +471,7 @@ public:
     ScopedBootstrapKeepalive& operator=(const ScopedBootstrapKeepalive&) = delete;
 
 private:
-    static void luaCountHook(lua_State*, lua_Debug*) {
-        AppDelegate::onStartupKeepaliveTick();
-    }
+    static void luaCountHook(lua_State*, lua_Debug*) { AppDelegate::onStartupKeepaliveTick(); }
 
     AppDelegate* m_app               = nullptr;
     lua_State*   m_hookedState       = nullptr;
@@ -576,21 +480,16 @@ private:
 };
 
 void AppDelegate::onStartupKeepaliveTick() noexcept {
-    if (AppDelegate* inst = activeInstance()) {
-        inst->pumpStartupKeepaliveIfNeeded();
-    }
+    if (AppDelegate* inst = activeInstance()) inst->pumpStartupKeepaliveIfNeeded();
 }
 
 void AppDelegate::pumpStartupKeepaliveIfNeeded() noexcept {
     if (m_config.headlessServer || m_config.validateAssetsOnly) return;
     if (!m_bootstrappingLua.load(std::memory_order_acquire)) return;
-    if (std::this_thread::get_id() != m_mainThreadId) return;
-    if (m_inKeepalivePump) return;
+    if (std::this_thread::get_id() != m_mainThreadId || m_inKeepalivePump) return;
 
     const auto st = m_lifecycleState.load(std::memory_order_acquire);
-    if (st == LifecycleState::ShuttingDown || st == LifecycleState::Terminated || st == LifecycleState::Failed) {
-        return;
-    }
+    if (st == LifecycleState::ShuttingDown || st == LifecycleState::Terminated || st == LifecycleState::Failed) return;
 
     constexpr auto kKeepaliveInterval = std::chrono::milliseconds(35);
     const auto now = std::chrono::steady_clock::now();
@@ -607,33 +506,22 @@ void AppDelegate::pumpStartupKeepaliveIfNeeded() noexcept {
     m_inKeepalivePump = true;
     m_lastKeepalivePump = now;
 
-    // Suspend Axmol EventDispatcher while pumping OS messages during synchronous Lua execution:
-    // LuaStack::executeFunctionByHandler() calls lua_settop(L, 0), which would clobber the active
-    // main.lua C/Lua call stack if an early input/focus/resize listener fired mid-require.
+    // Suspend EventDispatcher while pumping OS messages during synchronous Lua execution so
+    // LuaStack::executeFunctionByHandler() cannot clobber the active Lua call stack.
     ax::EventDispatcher* dispatcher = director->getEventDispatcher();
     const bool prevDispatcherEnabled = (dispatcher != nullptr) && dispatcher->isEnabled();
-    if (prevDispatcherEnabled) {
-        dispatcher->setEnabled(false);
-    }
-
+    if (prevDispatcherEnabled) dispatcher->setEnabled(false);
     renderView->pollEvents();
+    if (prevDispatcherEnabled) dispatcher->setEnabled(true);
 
-    if (prevDispatcherEnabled) {
-        dispatcher->setEnabled(true);
-    }
-
-    if (renderView->windowShouldClose()) {
-        if (!m_windowClosedDuringBootstrap.exchange(true, std::memory_order_acq_rel)) {
-            diagnostics::CrashAndTelemetry::log(
-                diagnostics::LogLevel::Info,
-                "AppDelegate",
-                "Window close requested during Lua bootstrap; deferring clean shutdown until bootstrap unwinds");
+    if (renderView->windowShouldClose() &&
+        !m_windowClosedDuringBootstrap.exchange(true, std::memory_order_acq_rel)) {
+        diagnostics::CrashAndTelemetry::log(
+            diagnostics::LogLevel::Info, "AppDelegate",
+            "Window close requested during Lua bootstrap; deferring clean shutdown until bootstrap unwinds");
 #ifdef _WIN32
-            if (HWND hwnd = renderView->getWin32Window(); hwnd && ::IsWindow(hwnd)) {
-                ::ShowWindow(hwnd, SW_HIDE);
-            }
+        if (HWND hwnd = renderView->getWin32Window(); hwnd && ::IsWindow(hwnd)) ::ShowWindow(hwnd, SW_HIDE);
 #endif
-        }
     }
 
     m_inKeepalivePump = false;
@@ -641,20 +529,15 @@ void AppDelegate::pumpStartupKeepaliveIfNeeded() noexcept {
 
 void AppDelegate::paintInitialDarkBootstrapFrame(ax::Director* director,
                                                  ax::RenderViewImpl* renderView) {
-    if (!director || !renderView || !renderView->isGfxContextReady()) return;
-    if (renderView->windowShouldClose()) return;
+    if (!director || !renderView || !renderView->isGfxContextReady() || renderView->windowShouldClose()) return;
 
     ax::EventDispatcher* dispatcher = director->getEventDispatcher();
     const bool prevDispatcherEnabled = (dispatcher != nullptr) && dispatcher->isEnabled();
-    if (prevDispatcherEnabled) {
-        dispatcher->setEnabled(false);
-    }
+    if (prevDispatcherEnabled) dispatcher->setEnabled(false);
 
     if (!isRenderViewZeroOrMinimized(renderView)) {
         const bool prevStats = director->isStatsDisplay();
-        if (prevStats) {
-            director->setStatsDisplay(false);
-        }
+        if (prevStats) director->setStatsDisplay(false);
         const ax::Color4F prevClearColor =
             director->getRenderer() ? director->getRenderer()->getClearColor() : ax::Color4F::BLACK;
         director->setClearColor(ax::Color4F(0.05f, 0.06f, 0.08f, 1.0f));
@@ -663,23 +546,17 @@ void AppDelegate::paintInitialDarkBootstrapFrame(ax::Director* director,
             director->drawScene();
         }
         director->setClearColor(prevClearColor);
-        if (prevStats) {
-            director->setStatsDisplay(true);
-        }
+        if (prevStats) director->setStatsDisplay(true);
     } else {
         renderView->pollEvents();
     }
 
-    if (prevDispatcherEnabled) {
-        dispatcher->setEnabled(true);
-    }
+    if (prevDispatcherEnabled) dispatcher->setEnabled(true);
     director->setNextDeltaTimeZero(true);
     m_lastKeepalivePump = std::chrono::steady_clock::now();
 }
 
-AppDelegate::AppDelegate(const AppConfig& config)
-    : m_config(config)
-{
+AppDelegate::AppDelegate(const AppConfig& config) : m_config(config) {
     resolveBootstrapEnvironment();
     g_validateAssetsOnly.store(m_config.validateAssetsOnly, std::memory_order_release);
     g_headlessServerMode.store(m_config.headlessServer, std::memory_order_release);
@@ -700,8 +577,8 @@ void AppDelegate::resolveBootstrapEnvironment() {
         m_config.gameHost = firstNonEmptyEnv({"KESTREL_GAME_HOST", "COBALT_GAME_HOST", "GCLIENT_GAME_HOST"});
     }
     if (m_config.gamePort <= 0) {
-        parsePortValue(firstNonEmptyEnv({"KESTREL_GAME_PORT", "COBALT_GAME_PORT", "GCLIENT_GAME_PORT"}),
-                       m_config.gamePort);
+        parseBoundedInt(firstNonEmptyEnv({"KESTREL_GAME_PORT", "COBALT_GAME_PORT", "GCLIENT_GAME_PORT"}),
+                        1, 65535, m_config.gamePort);
     }
     if (m_config.pid.empty()) {
         m_config.pid = firstNonEmptyEnv({"KESTREL_PID", "COBALT_PID", "GCLIENT_PID"});
@@ -723,13 +600,13 @@ void AppDelegate::resolveBootstrapEnvironment() {
     if (m_config.devtoolsPort < 0) {
         if (const std::string dtp = firstNonEmptyEnv({"KESTREL_DEVTOOLS_PORT", "GCLIENT_DEVTOOLS_PORT"}); !dtp.empty()) {
             if (dtp == "0" || dtp == "auto") m_config.devtoolsPort = 0;
-            else parsePortValue(dtp, m_config.devtoolsPort);
+            else parseBoundedInt(dtp, 1, 65535, m_config.devtoolsPort);
         }
     }
     if (m_config.devtoolsPortFile.empty()) {
         m_config.devtoolsPortFile = firstNonEmptyEnv({"KESTREL_DEVTOOLS_PORT_FILE", "GCLIENT_DEVTOOLS_PORT_FILE"});
     }
-    collectEnvSnapshotMap(m_config.bootstrapEnv);
+    collectBootstrapEnvMap(m_config.bootstrapEnv, false);
 }
 
 std::string AppDelegate::resolveEntryScriptRelativePath() const {
@@ -743,14 +620,7 @@ void AppDelegate::initGfxContextAttrs() {
 }
 
 void AppDelegate::applicationWillQuit() {
-    // IMPORTANT (Issue #22): On Win32 window close, Application::run() calls:
-    //   1) director->end()      -> AppDelegate::applicationWillQuit()
-    //   2) director->mainLoop() -> Director::cleanupDirector() -> Director::reset()
-    // Director::reset() releases _runningScene, Scheduler entries, and EventListeners whose
-    // ~ScriptHandlerEntry() / Node::~Node() invoke:
-    //   ScriptEngineManager::getInstance()->getScriptEngine()->removeScriptHandler(_handler)
-    // without null-checking getScriptEngine(). Keep ScriptEngineManager alive here until
-    // AppDelegate::shutdown() runs after Application::run() completes.
+    // Keep ScriptEngineManager alive across Director::reset() (Issue #22) until shutdown() runs.
     const LifecycleState cur = m_lifecycleState.load(std::memory_order_acquire);
     if (cur == LifecycleState::Ready || cur == LifecycleState::Initializing) {
         m_lifecycleState.store(LifecycleState::ShuttingDown, std::memory_order_release);
@@ -773,15 +643,12 @@ bool AppDelegate::executeHeadlessAssetValidation() {
 
     const std::string targetEntry = resolveEntryScriptRelativePath();
     diagnostics::CrashAndTelemetry::log(
-        diagnostics::LogLevel::Info,
-        "AssetValidation",
+        diagnostics::LogLevel::Info, "AssetValidation",
         "Running headless --validate-assets check for '%s' against '%s' (skipHotupdate=%d)",
         targetEntry.c_str(), m_config.resourcesDir.c_str(), m_config.skipHotupdate ? 1 : 0);
 
     std::error_code ec;
-    if (!m_config.writableDir.empty()) {
-        fs::create_directories(utf8ToFsPath(m_config.writableDir), ec);
-    }
+    if (!m_config.writableDir.empty()) fs::create_directories(utf8ToFsPath(m_config.writableDir), ec);
 
     const fs::path relTargetFs = utf8ToFsPath(targetEntry);
     const fs::path baseNameFs  = relTargetFs.filename();
@@ -804,8 +671,7 @@ bool AppDelegate::executeHeadlessAssetValidation() {
 
     if (resolvedScriptFs.empty()) {
         diagnostics::CrashAndTelemetry::log(
-            diagnostics::LogLevel::Error,
-            "AssetValidation",
+            diagnostics::LogLevel::Error, "AssetValidation",
             "Missing entry script '%s' under resources dir '%s'",
             targetEntry.c_str(), m_config.resourcesDir.c_str());
         diagnostics::CrashAndTelemetry::flushLogs();
@@ -830,10 +696,8 @@ bool AppDelegate::executeHeadlessAssetValidation() {
     }
 
     diagnostics::CrashAndTelemetry::log(
-        diagnostics::LogLevel::Info,
-        "AssetValidation",
-        "Validated '%s' (%lu bytes loaded successfully)",
-        resolvedUtf8.c_str(), dataSize);
+        diagnostics::LogLevel::Info, "AssetValidation",
+        "Validated '%s' (%lu bytes loaded successfully)", resolvedUtf8.c_str(), dataSize);
     diagnostics::CrashAndTelemetry::flushLogs();
     m_assetValidationOk = true;
     m_lifecycleState.store(LifecycleState::Terminated, std::memory_order_release);
@@ -871,10 +735,8 @@ bool AppDelegate::executeHeadlessServer() {
     const int status = executeBootstrapScript(engine, entryScript);
     if (status != 0) {
         diagnostics::CrashAndTelemetry::log(
-            diagnostics::LogLevel::Fatal,
-            "HeadlessServer",
-            "Headless bootstrap script '%s' failed with status=%d",
-            entryScript.c_str(), status);
+            diagnostics::LogLevel::Fatal, "HeadlessServer",
+            "Headless bootstrap script '%s' failed with status=%d", entryScript.c_str(), status);
         diagnostics::CrashAndTelemetry::flushLogs();
         teardownSubsystems(LifecycleState::Failed);
         return false;
@@ -933,14 +795,10 @@ bool AppDelegate::executeHeadlessServer() {
     return true;
 }
 
-void AppDelegate::shutdown() {
-    teardownSubsystems(LifecycleState::Terminated);
-}
+void AppDelegate::shutdown() { teardownSubsystems(LifecycleState::Terminated); }
 
 void AppDelegate::stopNativeSubsystemsBeforeDirectorReset() {
-    if (m_nativeSubsystemsStopped.exchange(true, std::memory_order_acq_rel)) {
-        return;
-    }
+    if (m_nativeSubsystemsStopped.exchange(true, std::memory_order_acq_rel)) return;
     m_pendingSoftRestart.store(false, std::memory_order_release);
 
 #ifdef _WIN32
@@ -974,41 +832,33 @@ void AppDelegate::drainLuaCachesBeforeEngineDestroy() {
     auto* mgr = ax::ScriptEngineManager::getInstance();
     if (!mgr || !mgr->getScriptEngine()) return;
 
-    if (auto* engine = ax::LuaEngine::getInstance()) {
-        if (auto* stack = engine->getLuaStack()) {
-            if (lua_State* L = stack->getLuaState()) {
-                static constexpr const char* kPreTeardownLuaCleanup = R"LUA(
-                    do
-                      if type(package) == "table" and type(package.loaded) == "table" then
-                        local jcache = package.loaded["ui.JsonUiCache"] or package.loaded["scripts.ui.JsonUiCache"]
-                        if type(jcache) == "table" and type(jcache.ins) == "function" then
-                          local ok, inst = pcall(jcache.ins, jcache)
-                          if ok and type(inst) == "table" and type(inst.clearAll) == "function" then
-                            pcall(inst.clearAll, inst)
-                          end
-                        end
-                      end
-                      if CCNotificationCenter and type(CCNotificationCenter.sharedNotificationCenter) == "function" then
-                        pcall(function()
-                          CCNotificationCenter:sharedNotificationCenter():purgeNotificationCenter()
-                        end)
+    if (auto* engine = ax::LuaEngine::getInstance(); engine && engine->getLuaStack()) {
+        if (lua_State* L = engine->getLuaStack()->getLuaState()) {
+            static constexpr const char* kPreTeardownLuaCleanup = R"LUA(
+                do
+                  if type(package) == "table" and type(package.loaded) == "table" then
+                    local jcache = package.loaded["ui.JsonUiCache"] or package.loaded["scripts.ui.JsonUiCache"]
+                    if type(jcache) == "table" and type(jcache.ins) == "function" then
+                      local ok, inst = pcall(jcache.ins, jcache)
+                      if ok and type(inst) == "table" and type(inst.clearAll) == "function" then
+                        pcall(inst.clearAll, inst)
                       end
                     end
-                )LUA";
-                if (luaL_dostring(L, kPreTeardownLuaCleanup) != 0) {
-                    lua_pop(L, 1);
-                }
-                lua_gc(L, LUA_GCCOLLECT, 0);
-                lua_settop(L, 0);
-            }
+                  end
+                  if CCNotificationCenter and type(CCNotificationCenter.sharedNotificationCenter) == "function" then
+                    pcall(function() CCNotificationCenter:sharedNotificationCenter():purgeNotificationCenter() end)
+                  end
+                end
+            )LUA";
+            if (luaL_dostring(L, kPreTeardownLuaCleanup) != 0) lua_pop(L, 1);
+            lua_gc(L, LUA_GCCOLLECT, 0);
+            lua_settop(L, 0);
         }
     }
 
     if (!m_config.headlessServer && !m_config.validateAssetsOnly) {
         if (auto* poolMgr = ax::PoolManager::getInstance()) {
-            if (auto* pool = poolMgr->getCurrentPool()) {
-                pool->clear();
-            }
+            if (auto* pool = poolMgr->getCurrentPool()) pool->clear();
         }
     }
 }
@@ -1042,19 +892,15 @@ void AppDelegate::teardownSubsystems(LifecycleState terminalState) {
 
 void AppDelegate::configureFileUtils() {
     gclient::assets::InstallBtDecryptHook(ax::FileUtils::getInstance());
-    // Auto-mount KPAK100 (BC7 .dds + Zstd) asset packs if present alongside resources.
     auto tryMountPakIn = [](const std::string& dir) {
         if (dir.empty()) return;
         std::error_code ec;
         const fs::path pakPath = utf8ToFsPath(dir) / "omg3q_assets.pak";
-        if (fs::is_regular_file(pakPath, ec)) {
-            gclient::assets::MountAssetPak(pakPath.u8string());
-        }
+        if (fs::is_regular_file(pakPath, ec)) gclient::assets::MountAssetPak(pakPath.u8string());
     };
     tryMountPakIn(m_config.resourcesDir);
-    if (m_config.baseAssetsDir != m_config.resourcesDir) {
-        tryMountPakIn(m_config.baseAssetsDir);
-    }
+    if (m_config.baseAssetsDir != m_config.resourcesDir) tryMountPakIn(m_config.baseAssetsDir);
+
     ax::FileUtils* fileUtils = ax::FileUtils::getInstance();
     if (m_config.validateAssetsOnly || m_config.headlessServer || isHeadlessEnvironmentActive()) {
         fileUtils->setPopupNotify(false);
@@ -1068,26 +914,19 @@ void AppDelegate::configureFileUtils() {
         setConfiguredWritableDirSnapshot(writableSlash);
         fileUtils->setWritablePath(writableSlash);
 #ifdef _WIN32
-        ::SetEnvironmentVariableW(L"GCLIENT_WRITABLE_DIR", gclient::utf8::utf8ToWide(writableSlash).c_str());
+        writeEnvUtf8("GCLIENT_WRITABLE_DIR", writableSlash);
 #endif
     }
 
     if (m_config.skipHotupdate) {
         diagnostics::CrashAndTelemetry::log(
-            diagnostics::LogLevel::Info,
-            "AppDelegate",
+            diagnostics::LogLevel::Info, "AppDelegate",
             "skipHotupdate=true: bypassing writable/Resources and hotfix search-path overlays");
     }
 
 #ifdef _WIN32
-    if (!m_config.resourcesDir.empty()) {
-        ::SetEnvironmentVariableW(
-            L"GCLIENT_RESOURCES_DIR", gclient::utf8::utf8ToWide(toForwardSlash(m_config.resourcesDir)).c_str());
-    }
-    if (!m_config.baseAssetsDir.empty()) {
-        ::SetEnvironmentVariableW(
-            L"GCLIENT_BASE_ASSETS_DIR", gclient::utf8::utf8ToWide(toForwardSlash(m_config.baseAssetsDir)).c_str());
-    }
+    if (!m_config.resourcesDir.empty()) writeEnvUtf8("GCLIENT_RESOURCES_DIR", toForwardSlash(m_config.resourcesDir));
+    if (!m_config.baseAssetsDir.empty()) writeEnvUtf8("GCLIENT_BASE_ASSETS_DIR", toForwardSlash(m_config.baseAssetsDir));
 #endif
 
     std::vector<std::string> searchPaths;
@@ -1248,18 +1087,14 @@ void AppDelegate::installKestrelBootstrapTable(lua_State* L) {
         lua_pushvalue(L, roMapIdx);
         if (lua_pcall(L, 2, 0, 0) != 0) {
             diagnostics::CrashAndTelemetry::log(
-                diagnostics::LogLevel::Error,
-                "AppDelegate",
-                "Failed to freeze _G.__KESTREL_BOOTSTRAP__: %s",
-                gclient::lua_bind::optCString(L, -1, "(null)"));
+                diagnostics::LogLevel::Error, "AppDelegate",
+                "Failed to freeze _G.__KESTREL_BOOTSTRAP__: %s", gclient::lua_bind::optCString(L, -1, "(null)"));
             lua_pop(L, 1);
         }
     } else {
         diagnostics::CrashAndTelemetry::log(
-            diagnostics::LogLevel::Error,
-            "AppDelegate",
-            "Failed to compile _G.__KESTREL_BOOTSTRAP__ freeze chunk: %s",
-            gclient::lua_bind::optCString(L, -1, "(null)"));
+            diagnostics::LogLevel::Error, "AppDelegate",
+            "Failed to compile _G.__KESTREL_BOOTSTRAP__ freeze chunk: %s", gclient::lua_bind::optCString(L, -1, "(null)"));
         lua_pop(L, 1);
     }
 
@@ -1268,7 +1103,6 @@ void AppDelegate::installKestrelBootstrapTable(lua_State* L) {
 
 void AppDelegate::registerLuaBindings(lua_State* L) {
     lua_module_register(L);
-
     gclient::compat::RegisterAxmol226CompatLuaBindings(L);
 
     tolua_extensions_ccb_open(L);
@@ -1279,11 +1113,9 @@ void AppDelegate::registerLuaBindings(lua_State* L) {
     luaopen_luaprofiler(L);
 #endif
     tolua_BTUtil_open(L);
-
     tolua_Platform_open(L);
     tolua_PluginManager_open(L);
     tolua_NotificationManager_open(L);
-
     RegisterAssetLoaderHooks(L);
 
     auto setGlobalFn = [&](const char* name, lua_CFunction fn) {
@@ -1299,28 +1131,7 @@ void AppDelegate::registerLuaBindings(lua_State* L) {
     });
 
     setGlobalFn("__GCLIENT_LOG_INFO__", [](lua_State* s) -> int {
-        const int nargs = lua_gettop(s);
-        std::string out;
-        lua_getglobal(s, "tostring");
-        const bool hasToString = lua_isfunction(s, -1);
-        for (int i = 1; i <= nargs; ++i) {
-            if (i > 1) out.push_back('\t');
-            if (hasToString) {
-                lua_pushvalue(s, -1);
-                lua_pushvalue(s, i);
-                if (lua_pcall(s, 1, 1, 0) == 0) {
-                    const char* txt = lua_tostring(s, -1);
-                    out.append(txt ? txt : "nil");
-                } else {
-                    out.append("<tostring-err>");
-                }
-                lua_pop(s, 1);
-            } else {
-                const char* txt = lua_tostring(s, i);
-                out.append(txt ? txt : "nil");
-            }
-        }
-        lua_pop(s, 1);
+        const std::string out = gclient::lua_bind::formatLuaArgsWithTostring(s);
         diagnostics::CrashAndTelemetry::log(diagnostics::LogLevel::Info, "Lua", "%s", out.c_str());
         return 0;
     });
@@ -1366,7 +1177,7 @@ void AppDelegate::registerLuaBindings(lua_State* L) {
               local fn, err = _G.__GCLIENT_LOAD_SCRIPT_CHUNK__(filename)
               if type(fn) == "function" then return fn end
               if _origLoadfile then
-                local f2, e2 = _origLoadfile(filename, ...)
+                local f2 = _origLoadfile(filename, ...)
                 if type(f2) == "function" then return f2 end
               end
               return nil, err
@@ -1387,10 +1198,8 @@ void AppDelegate::registerLuaBindings(lua_State* L) {
 
     if (luaL_dostring(L, kLuaBootstrapShim) != 0) {
         diagnostics::CrashAndTelemetry::log(
-            diagnostics::LogLevel::Error,
-            "AppDelegate",
-            "Bootstrap shim error: %s",
-            gclient::lua_bind::optCString(L, -1, "(null)"));
+            diagnostics::LogLevel::Error, "AppDelegate",
+            "Bootstrap shim error: %s", gclient::lua_bind::optCString(L, -1, "(null)"));
         lua_pop(L, 1);
     }
 
@@ -1487,21 +1296,15 @@ void AppDelegate::registerLuaBindings(lua_State* L) {
                 lua_call(s, 2, 1);
 
                 size_t resolvedLen = 0;
-                const char* resolvedStr = lua_tolstring(s, -1, &resolvedLen);
-                if (resolvedStr && resolvedLen > 0) {
+                if (const char* resolvedStr = lua_tolstring(s, -1, &resolvedLen); resolvedStr && resolvedLen > 0) {
                     return 1;
                 }
 
                 auto* self = ax::FileUtils::getInstance();
                 const char* rel = lua_tostring(s, 2);
                 if (self && rel && rel[0] != '\0') {
-                    std::string dirResolved = self->fullPathForDirectory(rel);
+                    std::string dirResolved = normalizePosixDirPath(self->fullPathForDirectory(rel));
                     if (!dirResolved.empty()) {
-                        dirResolved = toForwardSlash(std::move(dirResolved));
-                        while (dirResolved.size() > 1 && dirResolved.back() == '/') {
-                            if (dirResolved.size() == 3 && dirResolved[1] == ':') break;
-                            dirResolved.pop_back();
-                        }
                         lua_pop(s, 1);
                         lua_pushlstring(s, dirResolved.data(), dirResolved.size());
                         return 1;
@@ -1535,9 +1338,6 @@ void AppDelegate::registerLuaBindings(lua_State* L) {
 
     installKestrelBootstrapTable(L);
 
-    // Install Lua 2.2.6 shim & external compat_axmol_runtime.lua AFTER all C++ tolua modules
-    // (BTUtil, GameTemplate, RichText, SpineLuaAnimation, AssetLoaderHooks, gclientLuaLoader)
-    // are registered so nothing clobbers tolua.cast and all native classes are live.
     const bool enableUiAutoTest =
         (m_config.devtoolsPort >= 0) ||
         readEnvBool({"KESTREL_UI_AUTOTEST", "GCLIENT_UI_AUTOTEST"}, false) ||
@@ -1602,11 +1402,8 @@ int AppDelegate::executeBootstrapScript(ax::LuaEngine* engine, const std::string
         if (status == 0) status = lua_pcall(L, 0, 0, errFuncIdx);
         if (status != 0) {
             diagnostics::CrashAndTelemetry::log(
-                diagnostics::LogLevel::Error,
-                "AppDelegate",
-                "Lua error in '%s': %s",
-                target.c_str(),
-                gclient::lua_bind::optCString(L, -1, "(null)"));
+                diagnostics::LogLevel::Error, "AppDelegate", "Lua error in '%s': %s",
+                target.c_str(), gclient::lua_bind::optCString(L, -1, "(null)"));
         }
     }
 
@@ -1618,10 +1415,8 @@ int AppDelegate::executeBootstrapScript(ax::LuaEngine* engine, const std::string
 void AppDelegate::performSoftRestart() {
     const uint32_t restartNum = m_restartCount.fetch_add(1, std::memory_order_acq_rel) + 1;
     diagnostics::CrashAndTelemetry::log(
-        diagnostics::LogLevel::Info,
-        "AppDelegate",
-        "Executing soft restart #%u (skipHotupdate=%d)",
-        restartNum, m_config.skipHotupdate ? 1 : 0);
+        diagnostics::LogLevel::Info, "AppDelegate",
+        "Executing soft restart #%u (skipHotupdate=%d)", restartNum, m_config.skipHotupdate ? 1 : 0);
 
     if (auto* audio = CocosDenshion::SimpleAudioEngine::sharedEngine()) {
         audio->stopAllEffects();
@@ -1680,30 +1475,23 @@ void AppDelegate::performSoftRestart() {
 
     if (luaL_dostring(L, kLuaResetSessionChunk) != 0) {
         diagnostics::CrashAndTelemetry::log(
-            diagnostics::LogLevel::Error,
-            "AppDelegate",
-            "Lua session reset script error: %s",
-            gclient::lua_bind::optCString(L, -1, "(null)"));
+            diagnostics::LogLevel::Error, "AppDelegate",
+            "Lua session reset script error: %s", gclient::lua_bind::optCString(L, -1, "(null)"));
         lua_pop(L, 1);
     }
 
     lua_gc(L, LUA_GCCOLLECT, 0);
     lua_settop(L, 0);
 
-    if (m_mainThreadId == std::thread::id{}) {
-        m_mainThreadId = std::this_thread::get_id();
-    }
+    if (m_mainThreadId == std::thread::id{}) m_mainThreadId = std::this_thread::get_id();
     const std::string entryScript = resolveEntryScriptRelativePath();
     const int status = executeBootstrapScript(engine, entryScript);
     if (!m_config.headlessServer) {
-        if (ax::Director* director = ax::Director::getInstance()) {
-            director->setNextDeltaTimeZero(true);
-        }
+        if (ax::Director* director = ax::Director::getInstance()) director->setNextDeltaTimeZero(true);
     }
     if (status != 0) {
         diagnostics::CrashAndTelemetry::log(
-            diagnostics::LogLevel::Error,
-            "AppDelegate",
+            diagnostics::LogLevel::Error, "AppDelegate",
             "Soft restart #%u failed while executing '%s' (status=%d)",
             restartNum, entryScript.c_str(), status);
         diagnostics::CrashAndTelemetry::flushLogs();
@@ -1759,8 +1547,7 @@ bool AppDelegate::runAssetValidation() {
     std::error_code ec;
     if (mainScriptPath.empty() || !fs::exists(utf8ToFsPath(mainScriptPath), ec)) {
         diagnostics::CrashAndTelemetry::log(
-            diagnostics::LogLevel::Error,
-            "AssetValidation",
+            diagnostics::LogLevel::Error, "AssetValidation",
             "Missing entry script '%s' under resources dir '%s'",
             entryRel.c_str(), m_config.resourcesDir.c_str());
         return false;
@@ -1874,11 +1661,12 @@ bool AppDelegate::applicationDidFinishLaunching() {
                 auto* wv = gclient::ui::ZYWebViewWin32::getInstance();
                 if (!wv) return;
                 if (action == "openCustomWebView") {
-                    const std::string url          = gclient::json::extractStringOr(payload, "url", payload);
-                    const bool        showBg       = (gclient::json::extractStringOr(payload, "showBg", "0") == "1");
-                    const bool        showCloseBtn = (gclient::json::extractStringOr(payload, "showCloseBtn", "0") == "1");
-                    const std::string html         = gclient::json::extractStringOr(payload, "html", "");
-                    wv->openCustomWebView(x, y, width, height, url, showBg, showCloseBtn, html);
+                    wv->openCustomWebView(
+                        x, y, width, height,
+                        gclient::json::extractStringOr(payload, "url", payload),
+                        gclient::json::extractStringOr(payload, "showBg", "0") == "1",
+                        gclient::json::extractStringOr(payload, "showCloseBtn", "0") == "1",
+                        gclient::json::extractStringOr(payload, "html", ""));
                 } else if (action == "closeCustomWebView" || action == "removeWebView") {
                     wv->removeWebView();
                 } else if (action == "displayWebView") {
@@ -1901,10 +1689,8 @@ bool AppDelegate::applicationDidFinishLaunching() {
     const int status = executeBootstrapScript(engine, entryScript);
     if (status != 0) {
         diagnostics::CrashAndTelemetry::log(
-            diagnostics::LogLevel::Fatal,
-            "AppDelegate",
-            "Lua bootstrap failed (status=%d) while executing '%s'",
-            status, entryScript.c_str());
+            diagnostics::LogLevel::Fatal, "AppDelegate",
+            "Lua bootstrap failed (status=%d) while executing '%s'", status, entryScript.c_str());
         diagnostics::CrashAndTelemetry::flushLogs();
         director->end();
         teardownSubsystems(LifecycleState::Failed);
@@ -1934,8 +1720,7 @@ bool AppDelegate::applicationDidFinishLaunching() {
 
     if (!isClosingOrQuitting()) {
         LifecycleState initExpected = LifecycleState::Initializing;
-        m_lifecycleState.compare_exchange_strong(
-            initExpected, LifecycleState::Ready, std::memory_order_acq_rel);
+        m_lifecycleState.compare_exchange_strong(initExpected, LifecycleState::Ready, std::memory_order_acq_rel);
 
         if (!m_config.skipHotupdate && !m_config.hotfixDir.empty()) {
             update::AtomicHotUpdater updater(makeHotUpdaterConfig(m_config));

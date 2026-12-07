@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""
+Unified GServer (`vnsg2`) database snapshot packer & compact `generated_consts.rs` generator.
+Consolidates `generate_authentic_db.py`, `generate_hero_skills.py`, and `generate_m3_tables.py`:
+  - Filters dead unreferenced monster rows from `MONSTER_SKILL_INDEX`.
+  - Packs all 14 embedded tables/JSON into zlib-compressed `src/data/gserver_tables.bin.z`.
+  - Emits compact zero-allocation `src/generated_consts.rs` from `curated_templates.json`.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import zlib
+from pathlib import Path
+
+CRATE_DIR = Path(__file__).resolve().parent.parent
+RELAY_DIR = CRATE_DIR.parent.parent
+SNAPSHOT_PATH = CRATE_DIR / "src/data/gserver_tables.bin.z"
+
+SECTION_FILES = [
+    ("m3_tables.tsv", "src/data/m3_tables.tsv"),
+    ("authentic_items.tsv", "src/data/authentic_items.tsv"),
+    ("authentic_stages.tsv", "src/data/authentic_stages.tsv"),
+    ("item_direct_rewards.tsv", "src/data/item_direct_rewards.tsv"),
+    ("authentic_modes.tsv", "src/data/authentic_modes.tsv"),
+    ("authentic_heroes.tsv", "src/data/authentic_heroes.tsv"),
+    ("hero_skills.tsv", "src/data/hero_skills.tsv"),
+    ("authentic_raffle.tsv", "src/data/authentic_raffle.tsv"),
+    ("authentic_chapters.tsv", "src/data/authentic_chapters.tsv"),
+    ("authentic_exp_curves.tsv", "src/data/authentic_exp_curves.tsv"),
+    ("authentic_discover.tsv", "src/data/authentic_discover.tsv"),
+    ("authentic_vip.tsv", "src/data/authentic_vip.tsv"),
+    ("validated_skill_ids.txt", "src/data/validated_skill_ids.txt"),
+    ("curated_templates.json", "data/curated_templates.json"),
+]
+
+KINGDOMS = {0: "Protagonist", 1: "Wei", 2: "Shu", 3: "Wu", 4: "Qun", 5: "Famous"}
+ITEM_CATS = {
+    "stamina_pill": "StaminaPill", "energy_pill": "EnergyPill", "gold_voucher": "GoldVoucher",
+    "recruit_token": "RecruitToken", "exp_item": "ExpItem", "upgrade_pill": "UpgradeMaterial",
+    "red_material": "RedMaterial", "gold_material": "GoldMaterial", "equipment_chest": "EquipmentChest",
+    "hero_chest": "HeroChest", "fragment_chest": "FragmentChest", "chest_key": "ChestKey",
+    "hero_fragment": "HeroFragment", "starter_gear": "StarterGear", "purple_gear": "PurpleGear",
+    "orange_gear": "OrangeGear", "red_gear": "RedGear", "gold_gear": "GoldGear",
+    "dark_gold_gear": "DarkGoldGear", "purple_gold_gear": "PurpleGoldGear",
+    "color_gold_gear": "ColorGoldGear", "gild_gold_gear": "GildGoldGear",
+    "red_treasure": "RedTreasure", "gold_treasure": "GoldTreasure", "protagonist_jewel": "ProtagonistJewel",
+}
+
+
+def collect_live_monster_ids(sections: dict[str, str]) -> set[int]:
+    live: set[int] = set()
+    sm = RELAY_DIR / "crates/gserver-gameplay/src/data/stage_monsters.tsv"
+    if sm.exists():
+        for line in sm.read_text(encoding="utf-8").splitlines():
+            parts = line.split("\t")
+            if len(parts) >= 2:
+                live.update(int(t.split(":")[0]) for t in parts[1].split(",") if ":" in t)
+    for key, col in (("authentic_discover.tsv", 6), ("authentic_modes.tsv", 3)):
+        for line in sections[key].splitlines()[1:]:
+            ps = line.split("\t")
+            if len(ps) > col:
+                live.update(int(t.split(":")[0]) for t in ps[col].split(",") if ":" in t)
+    sec = ""
+    for raw in sections["m3_tables.tsv"].splitlines():
+        s = raw.strip()
+        if s.startswith("[") and s.endswith("]"):
+            sec = s[1:-1]
+        elif sec == "STAGE_EXTRA_MONSTERS" and "\t" in s:
+            live.update(int(x) for x in s.split("\t")[1].split(",") if x.isdigit())
+    for rs in RELAY_DIR.glob("crates/**/*.rs"):
+        for tok in re.findall(r"\b\d[\d_]*\b", rs.read_text(encoding="utf-8")):
+            v = int(tok.replace("_", ""))
+            if v >= 100_000:
+                live.add(v)
+    return live
+
+
+def prune_m3_monsters(m3_text: str, live: set[int]) -> tuple[str, int, int]:
+    out, sec, kept, dropped = [], "", 0, 0
+    for raw in m3_text.splitlines():
+        s = raw.strip()
+        if s.startswith("[") and s.endswith("]"):
+            sec = s[1:-1]
+            out.append(s)
+        elif sec == "MONSTER_SKILL_INDEX" and "\t" in s:
+            mid = int(s.split("\t", 1)[0])
+            if mid in live:
+                out.append(s)
+                kept += 1
+            else:
+                dropped += 1
+        else:
+            out.append(raw)
+    return "\n".join(out) + "\n", kept, dropped
+
+
+def q(s: str) -> str:
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def emit_chunks(items: list[str], per_line: int) -> list[str]:
+    return ["    " + " ".join(items[i : i + per_line]) for i in range(0, len(items), per_line)]
+
+
+def generate_compact_consts(curated_json: str) -> str:
+    c = json.loads(curated_json)
+    g = c["global_defaults"]
+    lines = [
+        "//! Compact authentic GServer (`vnsg2`) static constants (generated by `tools/pack_db_snapshot.py`).",
+        "#![allow(clippy::too_many_arguments)]",
+        "use crate::templates::{",
+        "    BagLimitTemplate, GearSuitTemplate, HeroTemplate, ItemCategory::{self, *}, ItemTemplate,",
+        "    Kingdom::{self, *}, LevelExpCurveTemplate, ProtagonistTemplate, TownTemplate,",
+        "};",
+        f"pub const GLOBAL_STAMINA_LIMIT: u32 = {g['stamina_limit']};",
+        f"pub const GLOBAL_ENERGY_LIMIT: u32 = {g['energy_limit']};",
+        f"pub const CURRENT_VERSION_LEVEL_LIMIT: u32 = {g['current_version_lv_limit']};",
+        f"pub const DEFAULT_STARTER_TOWN_ID: u32 = {g['default_town_id']};",
+        f"pub const LUOYANG_TOWN_ID: u32 = {g['luoyang_town_id']};",
+        "const fn pr(utid:u32,starter_htid:u32,name_vi:&'static str,name_en:&'static str,sex:u8,career:u8,hero_index_create_ui:u8,spine_res_id:u32,motion_id:&'static str,head_icon:&'static str,body_image:&'static str,init_quality:u8,qualification:u16,exp_curve_id:u32,destiny_treasure_id:u32,quality_htids:&'static [u32],com_atk:u32,angry_atk:u32)->ProtagonistTemplate{ProtagonistTemplate{utid,starter_htid,name_vi,name_en,sex,career,hero_index_create_ui,spine_res_id,motion_id,head_icon,body_image,init_quality,qualification,exp_curve_id,destiny_treasure_id,quality_htids,com_atk,angry_atk}}",
+        "const fn hr(htid:u32,name_vi:&'static str,name_en:&'static str,kingdom:Kingdom,sex:u8,career:u8,init_quality:u8,qualification:u16,exp_curve_id:u32,fragment_tid:u32,fragment_count:u16,motion_id:&'static str,awakened_htid:u32,red_evolved_htid:u32,gold_htid:u32,dark_gold_htid:u32,purple_gold_htid:u32,color_gold_htid:u32,com_atk:u32,angry_atk:u32)->HeroTemplate{HeroTemplate{htid,name_vi,name_en,kingdom,sex,career,init_quality,qualification,exp_curve_id,fragment_tid,fragment_count,motion_id,awakened_htid,red_evolved_htid,gold_htid,dark_gold_htid,purple_gold_htid,color_gold_htid,com_atk,angry_atk}}",
+        "const fn it(item_tid:u32,category:ItemCategory,db_table:&'static str,name_vi:&'static str,name_en:&'static str,quality:u8,stack_limit:u32,desc_vi:&'static str)->ItemTemplate{ItemTemplate{item_tid,category,db_table,name_vi,name_en,quality,stack_limit,desc_vi}}",
+        "const fn gs(suit_id:u32,name_vi:&'static str,quality:u8,max_lock:u8,suit_items:&'static [u32])->GearSuitTemplate{GearSuitTemplate{suit_id,name_vi,quality,max_lock,suit_items}}",
+        "const fn tw(town_id:u32,name_vi:&'static str,town_type:u8,born_x:i32,born_y:i32,in_level:u32,see_number:u32,call_number:u32,min_x:i32,max_x:i32,min_y:i32,max_y:i32,npc_ids:&'static [u32])->TownTemplate{TownTemplate{town_id,name_vi,town_type,born_x,born_y,in_level,see_number,call_number,min_x,max_x,min_y,max_y,npc_ids}}",
+        "const fn bg(bag_id:u32,name_vi:&'static str,db_names:&'static [&'static str],bag_type:u8,base_capacity:u32,buy_storage_limit:u32,buy_storage_step:u32)->BagLimitTemplate{BagLimitTemplate{bag_id,name_vi,db_names,bag_type,base_capacity,buy_storage_limit,buy_storage_step}}",
+        "const fn ec(curve_id:u32,name_vi:&'static str,max_level:u32,exp_by_index:[u64;231])->LevelExpCurveTemplate{LevelExpCurveTemplate{curve_id,name_vi,max_level,exp_by_index}}",
+    ]
+    prots = [
+        f"pr({p['utid']},{p['starter_htid']},{q(p['name_vi'])},{q(p['name_en'])},{p['sex']},{p['career']},{p['hero_index_create_ui']},{p['spine_res_id']},{q(p['motion_id'])},{q(p['head_icon'])},{q(p['body_image'])},{p['init_quality']},{p['qualification']},{p['exp_curve_id']},{p['destiny_treasure_id']},&[{','.join(map(str,p['quality_htids']))}],{p['com_atk']},{p['angry_atk']}),"
+        for p in c["protagonists"]
+    ]
+    heroes = [
+        f"hr({h['htid']},{q(h['name_vi'])},{q(h['name_en'])},{KINGDOMS[h['country']]},{h['sex']},{h['career']},{h['init_quality']},{h['qualification']},{h['exp_curve_id']},{h['fragment_tid']},{h['fragment_count']},{q(h['motion_id'])},{h['awakened_htid']},{h['red_evolved_htid']},{h['gold_htid']},{h['dark_gold_htid']},{h['purple_gold_htid']},{h['color_gold_htid']},{h['com_atk']},{h['angry_atk']}),"
+        for h in c["heroes"]
+    ]
+    items = [
+        f"it({x['item_tid']},{ITEM_CATS[x['category']]},{q(x['db_table'])},{q(x['name_vi'])},{q(x['name_en'])},{x['quality']},{x['stack_limit']},{q(x['desc_vi'])}),"
+        for x in c["items"]
+    ]
+    suits = [
+        f"gs({s['suit_id']},{q(s['name_vi'])},{s['quality']},{s['max_lock']},&[{','.join(map(str,s['suit_items']))}]),"
+        for s in c["suits"]
+    ]
+    towns = [
+        f"tw({t['town_id']},{q(t['name_vi'])},{t['town_type']},{t['born_x']},{t['born_y']},{t['in_level']},{t['see_number']},{t['call_number']},{t['min_x']},{t['max_x']},{t['min_y']},{t['max_y']},&[{','.join(map(str,t['npc_ids']))}]),"
+        for t in c["towns"]
+    ]
+    bags = [
+        f"bg({b['bag_id']},{q(b['name_vi'])},&[{','.join(q(d) for d in b['db_names'])}],{b['bag_type']},{b['base_capacity']},{b['buy_storage_limit']},{b['buy_storage_step']}),"
+        for b in c["bags"]
+    ]
+    curves = [
+        f"ec({e['curve_id']},{q(e['name_vi'])},{e['max_level']},[{','.join(map(str,e['exp_by_index']))}]),"
+        for e in c["level_exp_curves"]
+    ]
+    for decl, entries, width in [
+        ("pub const PROTAGONISTS: &[ProtagonistTemplate] = &[", prots, 1),
+        ("pub const HEROES: &[HeroTemplate] = &[", heroes, 4),
+        ("pub const ITEMS: &[ItemTemplate] = &[", items, 5),
+        ("pub const GEAR_SUITS: &[GearSuitTemplate] = &[", suits, 6),
+        ("pub const TOWNS: &[TownTemplate] = &[", towns, 2),
+        ("pub const BAG_LIMITS: &[BagLimitTemplate] = &[", bags, 5),
+        ("pub const LEVEL_EXP_CURVES: &[LevelExpCurveTemplate] = &[", curves, 1),
+    ]:
+        lines.extend(["#[rustfmt::skip]", decl, *emit_chunks(entries, width), "];"])
+    return "\n".join(lines) + "\n"
+
+
+def pack_sections(sections: dict[str, str]) -> bytes:
+    toc, chunks, offset = [], [], 0
+    for name, _ in SECTION_FILES:
+        body = sections[name].encode("utf-8")
+        toc.append(f"{name} {offset} {len(body)}")
+        chunks.append(body)
+        offset += len(body)
+    payload = ("\n".join(toc) + "\0").encode("utf-8") + b"".join(chunks)
+    return zlib.compress(payload, level=9)
+
+
+def unpack_snapshot(blob: bytes) -> dict[str, str]:
+    raw = zlib.decompress(blob).decode("utf-8")
+    toc, body = raw.split("\0", 1)
+    body_b = body.encode("utf-8")
+    out: dict[str, str] = {}
+    for line in toc.splitlines():
+        name, off, ln = line.split(" ")
+        out[name] = body_b[int(off) : int(off) + int(ln)].decode("utf-8")
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Pack or verify gserver_tables.bin.z snapshot.")
+    ap.add_argument("--verify", action="store_true", help="Verify existing gserver_tables.bin.z")
+    args = ap.parse_args()
+    if args.verify:
+        secs = unpack_snapshot(SNAPSHOT_PATH.read_bytes())
+        assert len(secs) == len(SECTION_FILES), f"expected {len(SECTION_FILES)} sections"
+        print(f"Verified {SNAPSHOT_PATH.name}: {len(secs)} sections, {SNAPSHOT_PATH.stat().st_size:,} B")
+        return 0
+    sections = (
+        {name: (CRATE_DIR / rel).read_text(encoding="utf-8") for name, rel in SECTION_FILES}
+        if all((CRATE_DIR / rel).exists() for _, rel in SECTION_FILES)
+        else unpack_snapshot(SNAPSHOT_PATH.read_bytes())
+    )
+    live = collect_live_monster_ids(sections)
+    sections["m3_tables.tsv"], kept, dropped = prune_m3_monsters(sections["m3_tables.tsv"], live)
+    SNAPSHOT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    blob = pack_sections(sections)
+    SNAPSHOT_PATH.write_bytes(blob)
+    consts_rs = generate_compact_consts(sections["curated_templates.json"])
+    (CRATE_DIR / "src/generated_consts.rs").write_text(consts_rs, encoding="utf-8")
+    print(f"Packed {SNAPSHOT_PATH.name} ({len(blob):,} B); monsters kept={kept}, dropped={dropped}; generated_consts.rs={len(consts_rs.splitlines())} lines")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

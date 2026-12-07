@@ -4,7 +4,6 @@
 // Bytecode Round-Trip, Lua 2.2.6 Compat Shim, CRT Hygiene, and AMF3 Suite.
 // ============================================================================
 
-#include "TestHarness.h"
 #include "compat/Lua226CompatShim.h"
 #include "net/Amf3Module.h"
 
@@ -14,6 +13,7 @@ extern "C" {
 #include "luajit.h"
 #include "lualib.h"
 }
+#include "TestHarness.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -34,33 +34,7 @@ extern "C" {
 
 namespace {
 
-struct ScopedLuaVm {
-    lua_State* L = nullptr;
-
-    ScopedLuaVm() : L(luaL_newstate()) {
-        if (L != nullptr) {
-            luaL_openlibs(L);
-        }
-    }
-    ScopedLuaVm(const ScopedLuaVm&) = delete;
-    ScopedLuaVm& operator=(const ScopedLuaVm&) = delete;
-    ~ScopedLuaVm() {
-        if (L != nullptr) {
-            lua_close(L);
-        }
-    }
-
-    bool evalExpectString(const char* script, const char* expected, const char* tag) const {
-        if (luaL_loadstring(L, script) != 0 || lua_pcall(L, 0, 1, 0) != 0) {
-            std::fprintf(stderr, "[%s] %s\n", tag, lua_tostring(L, -1));
-            return false;
-        }
-        const char* actual = lua_tostring(L, -1);
-        const bool match = (actual != nullptr && std::strcmp(actual, expected) == 0);
-        lua_pop(L, 1);
-        return match && (lua_gettop(L) == 0);
-    }
-};
+using gclient::test::ScopedLuaVm;
 
 extern "C" int nativeCallbackRaiseError(lua_State* L) {
     const char* msg = luaL_optstring(L, 1, "default_native_error");

@@ -11,11 +11,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
 #include <mutex>
-#include <unordered_map>
 #include <set>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 USING_NS_CC;
@@ -25,13 +24,12 @@ namespace {
 
 std::recursive_mutex g_configSqliteMutex;
 std::set<sqlite3_stmt*> g_busyStatements;
+std::unordered_map<std::string, std::string> g_kpakExtractedDbPaths;
 
 struct StmtFinalizeGuard {
     sqlite3_stmt* stmt = nullptr;
     explicit StmtFinalizeGuard(sqlite3_stmt* s) : stmt(s) {}
-    ~StmtFinalizeGuard() {
-        if (stmt) sqlite3_finalize(stmt);
-    }
+    ~StmtFinalizeGuard() { if (stmt) sqlite3_finalize(stmt); }
     StmtFinalizeGuard(const StmtFinalizeGuard&) = delete;
     StmtFinalizeGuard& operator=(const StmtFinalizeGuard&) = delete;
 };
@@ -101,19 +99,14 @@ std::string normalizeDbPath(const std::string& rawPath) {
     for (size_t i = startIdx; i < rawPath.size(); ++i) {
         const char c = (rawPath[i] == '\\') ? '/' : rawPath[i];
         if (c == '/') {
-            if (!prevSlash) {
-                out.push_back('/');
-                prevSlash = true;
-            }
+            if (!prevSlash) { out.push_back('/'); prevSlash = true; }
         } else {
             out.push_back(c);
             prevSlash = false;
         }
     }
 
-    while (out.size() >= 2 && out[0] == '.' && out[1] == '/') {
-        out.erase(0, 2);
-    }
+    while (out.size() >= 2 && out[0] == '.' && out[1] == '/') out.erase(0, 2);
     return out;
 }
 
@@ -131,10 +124,7 @@ std::string quoteSqlIdentifier(const std::string& ident) {
 
 bool parseCanonicalInt64(const std::string& s, sqlite3_int64& outVal) {
     if (s.empty()) return false;
-    if (s == "0") {
-        outVal = 0;
-        return true;
-    }
+    if (s == "0") { outVal = 0; return true; }
     size_t idx = 0;
     if (s[0] == '-') {
         if (s.size() < 2 || s[1] < '1' || s[1] > '9') return false;
@@ -185,16 +175,71 @@ bool tryDecryptCell(std::vector<uint8_t>& buf, std::string& outPlain) {
     if (buf.empty()) return false;
     auto decSize = static_cast<unsigned long>(buf.size());
     if (!bt_decrypt(buf.data(), &decSize)) return false;
-    const size_t safeLen = std::min<size_t>(static_cast<size_t>(decSize), buf.size());
-    outPlain.assign(reinterpret_cast<const char*>(buf.data()), safeLen);
+    outPlain.assign(reinterpret_cast<const char*>(buf.data()),
+                    std::min<size_t>(static_cast<size_t>(decSize), buf.size()));
     return true;
 }
 
-} // namespace
+std::string materializePakDbFile(CCFileUtils* fu, const std::string& pakUri) {
+    static constexpr std::string_view kPrefix = "kpak://";
+    if (!fu || pakUri.size() <= kPrefix.size() || !pakUri.starts_with(kPrefix)) return {};
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_configSqliteMutex);
+        if (auto it = g_kpakExtractedDbPaths.find(pakUri);
+            it != g_kpakExtractedDbPaths.end() && isRegularFileUtf8(it->second)) {
+            return it->second;
+        }
+    }
 
-// ============================================================================
-// CTable
-// ============================================================================
+    ax::Data dbBytes = fu->getDataFromFile(pakUri);
+    if (dbBytes.isNull() || dbBytes.getSize() <= 0) return {};
+
+    std::string relPath = pakUri.substr(kPrefix.size());
+    while (!relPath.empty() && (relPath.front() == '/' || relPath.front() == '\\')) {
+        relPath.erase(relPath.begin());
+    }
+    if (relPath.empty() || relPath.find("..") != std::string::npos) return {};
+
+    std::error_code ec;
+    const std::string writable = fu->getWritablePath();
+    const fs::path baseDir = !writable.empty()
+        ? (gclient::utf8::utf8ToFsPath(writable) / "_kpak_db_cache")
+        : (fs::temp_directory_path(ec) / "gclient_kpak_db_cache");
+    const fs::path targetPath = baseDir / gclient::utf8::utf8ToFsPath(relPath);
+    fs::create_directories(targetPath.parent_path(), ec);
+    if (ec) return {};
+
+    const auto expectedSize = static_cast<uintmax_t>(dbBytes.getSize());
+    if (!fs::is_regular_file(targetPath, ec) || fs::file_size(targetPath, ec) != expectedSize) {
+        fs::path tmpPath = targetPath;
+        tmpPath += ".tmp";
+        const std::string_view view(reinterpret_cast<const char*>(dbBytes.getBytes()),
+                                    static_cast<size_t>(dbBytes.getSize()));
+        if (!gclient::utf8::writeFileBytes(tmpPath, view)) {
+            fs::remove(tmpPath, ec);
+            return {};
+        }
+        fs::rename(tmpPath, targetPath, ec);
+        if (ec) {
+            fs::remove(targetPath, ec);
+            ec.clear();
+            fs::rename(tmpPath, targetPath, ec);
+            if (ec) {
+                fs::remove(tmpPath, ec);
+                return {};
+            }
+        }
+    }
+
+    const std::string outUtf8 = targetPath.u8string();
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_configSqliteMutex);
+        g_kpakExtractedDbPaths[pakUri] = outUtf8;
+    }
+    return outUtf8;
+}
+
+} // namespace
 
 CTable::CTable(sqlite3* db, const std::string& dbPath, const std::string& tableName,
                const std::string& dbFile)
@@ -204,9 +249,7 @@ CTable::CTable(sqlite3* db, const std::string& dbPath, const std::string& /*dbAl
                const std::string& tableName, bool /*needAttach*/)
     : m_db(db), m_dbPath(dbPath), m_tableName(tableName) {}
 
-CTable::~CTable() {
-    finalizeStatements();
-}
+CTable::~CTable() { finalizeStatements(); }
 
 void CTable::finalizeStatements() {
     std::lock_guard<std::recursive_mutex> lock(g_configSqliteMutex);
@@ -269,8 +312,7 @@ CCArray* CTable::getRowById(const std::string& id) {
     std::lock_guard<std::recursive_mutex> lock(g_configSqliteMutex);
     if (!m_db || !m_stmtById) return nullptr;
 
-    const std::string fallbackSql =
-        "SELECT * FROM main." + quoteSqlIdentifier(m_tableName) + " WHERE id = ?1";
+    const std::string fallbackSql = "SELECT * FROM main." + quoteSqlIdentifier(m_tableName) + " WHERE id = ?1";
     StmtExecutionScope scope(m_db, m_stmtById, fallbackSql);
     sqlite3_stmt* activeStmt = scope.stmt;
     if (!activeStmt) return nullptr;
@@ -385,12 +427,9 @@ CCArray* CTable::getColName() {
 CCArray* CTable::getIdsByConditionStr(const std::string& condition) {
     std::lock_guard<std::recursive_mutex> lock(g_configSqliteMutex);
     CCArray* arr = CCArray::create();
-    if (!arr || !m_db || m_tableName.empty() || gclient::common::trimAscii(condition).empty()) {
-        return arr;
-    }
+    if (!arr || !m_db || m_tableName.empty() || gclient::common::trimAscii(condition).empty()) return arr;
 
-    const std::string sql =
-        "SELECT id FROM main." + quoteSqlIdentifier(m_tableName) + " WHERE " + condition;
+    const std::string sql = "SELECT id FROM main." + quoteSqlIdentifier(m_tableName) + " WHERE " + condition;
     sqlite3_stmt* stmt = nullptr;
     if (sqlite3_prepare_v2(m_db, sql.c_str(), -1, &stmt, nullptr) != SQLITE_OK || !stmt) {
         logConfigSqliteError("sqlite3_prepare sql:%s db:%s failed:%s",
@@ -402,9 +441,7 @@ CCArray* CTable::getIdsByConditionStr(const std::string& condition) {
     int stepRc = SQLITE_OK;
     while ((stepRc = sqlite3_step(stmt)) == SQLITE_ROW) {
         const int colCount = sqlite3_data_count(stmt);
-        for (int i = 0; i < colCount; ++i) {
-            arr->addObject(CCString::create(copySqliteColumnBytes(stmt, i)));
-        }
+        for (int i = 0; i < colCount; ++i) arr->addObject(CCString::create(copySqliteColumnBytes(stmt, i)));
     }
     if (stepRc != SQLITE_DONE) {
         logConfigSqliteError("sqlite3_step condition sql:%s rc:%d err:%s",
@@ -412,10 +449,6 @@ CCArray* CTable::getIdsByConditionStr(const std::string& condition) {
     }
     return arr;
 }
-
-// ============================================================================
-// CConfigurationManager
-// ============================================================================
 
 static CConfigurationManager* s_configMgr = nullptr;
 
@@ -484,13 +517,9 @@ bool CConfigurationManager::reload() {
     bool allOk = true;
     for (CTable* tbl : m_ownedTables) {
         if (!tbl) continue;
-        std::string refreshedPath = tbl->dbFile().empty()
-            ? std::string{}
-            : normalizeDbPath(getDbFile(tbl->dbFile()));
+        std::string refreshedPath = tbl->dbFile().empty() ? std::string{} : normalizeDbPath(getDbFile(tbl->dbFile()));
         if (refreshedPath.empty()) refreshedPath = tbl->dbPath();
-        if (!tbl->rebind(openOrGetDb(refreshedPath), refreshedPath)) {
-            allOk = false;
-        }
+        if (!tbl->rebind(openOrGetDb(refreshedPath), refreshedPath)) allOk = false;
         m_tables[refreshedPath + ":" + tbl->tableName()] = tbl;
     }
     return allOk;
@@ -498,9 +527,7 @@ bool CConfigurationManager::reload() {
 
 sqlite3* CConfigurationManager::openOrGetDb(const std::string& normalizedPath) {
     if (normalizedPath.empty()) return nullptr;
-    if (auto it = m_dbs.find(normalizedPath); it != m_dbs.end() && it->second != nullptr) {
-        return it->second;
-    }
+    if (auto it = m_dbs.find(normalizedPath); it != m_dbs.end() && it->second != nullptr) return it->second;
 
     sqlite3* db = nullptr;
     const std::string readOnlyUri = CTable::buildReadOnlyUri(normalizedPath);
@@ -528,96 +555,19 @@ sqlite3* CConfigurationManager::openOrGetDb(const std::string& normalizedPath) {
     return db;
 }
 
-namespace {
-
-std::unordered_map<std::string, std::string> g_kpakExtractedDbPaths;
-
-std::string materializePakDbFile(CCFileUtils* fu, const std::string& pakUri) {
-    static constexpr std::string_view kPrefix = "kpak://";
-    if (!fu || pakUri.size() <= kPrefix.size() || pakUri.compare(0, kPrefix.size(), kPrefix) != 0) {
-        return {};
-    }
-    {
-        std::lock_guard<std::recursive_mutex> lock(g_configSqliteMutex);
-        if (auto it = g_kpakExtractedDbPaths.find(pakUri); it != g_kpakExtractedDbPaths.end()) {
-            if (isRegularFileUtf8(it->second)) return it->second;
-        }
-    }
-
-    ax::Data dbBytes = fu->getDataFromFile(pakUri);
-    if (dbBytes.isNull() || dbBytes.getSize() <= 0) {
-        return {};
-    }
-
-    std::string relPath = pakUri.substr(kPrefix.size());
-    while (!relPath.empty() && (relPath.front() == '/' || relPath.front() == '\\')) {
-        relPath.erase(relPath.begin());
-    }
-    if (relPath.empty() || relPath.find("..") != std::string::npos) {
-        return {};
-    }
-
-    std::error_code ec;
-    fs::path baseDir;
-    const std::string writable = fu->getWritablePath();
-    if (!writable.empty()) {
-        baseDir = gclient::utf8::utf8ToFsPath(writable) / "_kpak_db_cache";
-    } else {
-        baseDir = fs::temp_directory_path(ec) / "gclient_kpak_db_cache";
-    }
-    const fs::path targetPath = baseDir / gclient::utf8::utf8ToFsPath(relPath);
-    fs::create_directories(targetPath.parent_path(), ec);
-    if (ec) return {};
-
-    const auto expectedSize = static_cast<uintmax_t>(dbBytes.getSize());
-    if (!fs::is_regular_file(targetPath, ec) || fs::file_size(targetPath, ec) != expectedSize) {
-        fs::path tmpPath = targetPath;
-        tmpPath += ".tmp";
-        {
-            std::ofstream ofs(tmpPath, std::ios::binary | std::ios::trunc);
-            if (!ofs.is_open()) return {};
-            ofs.write(reinterpret_cast<const char*>(dbBytes.getBytes()), dbBytes.getSize());
-            ofs.flush();
-            if (!ofs.good()) {
-                fs::remove(tmpPath, ec);
-                return {};
-            }
-        }
-        fs::rename(tmpPath, targetPath, ec);
-        if (ec) {
-            fs::remove(targetPath, ec);
-            ec.clear();
-            fs::rename(tmpPath, targetPath, ec);
-            if (ec) {
-                fs::remove(tmpPath, ec);
-                return {};
-            }
-        }
-    }
-
-    const std::string outUtf8 = targetPath.u8string();
-    {
-        std::lock_guard<std::recursive_mutex> lock(g_configSqliteMutex);
-        g_kpakExtractedDbPaths[pakUri] = outUtf8;
-    }
-    return outUtf8;
-}
-
-} // namespace
-
 std::string CConfigurationManager::getDbFile(const std::string& dbFile) {
     if (dbFile.empty()) return {};
     CCFileUtils* fu = ax::FileUtils::getInstance();
     if (!fu) return {};
 
-    const std::string candidates[] = {dbFile, "database/" + dbFile, "res/database/" + dbFile};
-    for (const std::string& cand : candidates) {
+    for (const std::string& cand : {dbFile, "database/" + dbFile, "res/database/" + dbFile}) {
         const std::string full = fu->fullPathForFilename(cand);
         if (full.empty()) continue;
         if (isRegularFileUtf8(full)) return full;
-        if (full.rfind("kpak://", 0) == 0) {
-            const std::string materialized = materializePakDbFile(fu, full);
-            if (!materialized.empty()) return materialized;
+        if (full.starts_with("kpak://")) {
+            if (const std::string materialized = materializePakDbFile(fu, full); !materialized.empty()) {
+                return materialized;
+            }
         }
     }
     return {};
@@ -636,9 +586,7 @@ CTable* CConfigurationManager::getTable(const std::string& dbFile, const std::st
 
     const std::string resolvedPath = normalizeDbPath(rawResolved);
     const std::string cacheKey = resolvedPath + ":" + tableName;
-    if (auto it = m_tables.find(cacheKey); it != m_tables.end()) {
-        return it->second;
-    }
+    if (auto it = m_tables.find(cacheKey); it != m_tables.end()) return it->second;
 
     sqlite3* db = openOrGetDb(resolvedPath);
     if (!db) return nullptr;

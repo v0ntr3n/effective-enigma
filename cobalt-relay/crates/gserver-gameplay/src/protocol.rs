@@ -1,11 +1,7 @@
-//! Wire framing, AMF3-compatible DTO values, RPC envelopes, and exact `NetConst.lua` method constants.
-
 use std::collections::BTreeMap;
 use std::fmt;
 
-/// Exact Client-to-Server RPC method names verified from `NetConst.lua` and module proxies.
 pub mod rpc {
-    // User & Bag
     pub const USER_LOGIN: &str = "user.login";
     pub const USER_USER_LOGIN: &str = "user.userLogin";
     pub const USER_GET_USER: &str = "user.getUser";
@@ -16,8 +12,6 @@ pub mod rpc {
     pub const BAG_OPEN_GRID_BY_GOLD: &str = "bag.openGridByGold";
     pub const HERO_GET_ALL: &str = "hero.getAllHeroes";
     pub const FORMATION_GET_POSITION_INFO: &str = "formation.getPositionInfo";
-
-    // Town, City, RoyalCity & Castle
     pub const CITY_ENTER: &str = "city.enter";
     pub const CITY_LEAVE: &str = "city.leave";
     pub const CITY_GET_ENTER_LIST: &str = "city.getEnterList";
@@ -33,8 +27,6 @@ pub mod rpc {
     pub const MARKET_GET_INFO: &str = "market.getInfo";
     pub const WORKSHOP_GET_INFO: &str = "workshop.getInfo";
     pub const SMITHY_GET_INFO: &str = "smithy.getInfo";
-
-    // Chat
     pub const CHAT_SEND_WORLD: &str = "chat.sendWorld";
     pub const CHAT_GET_WORLD_LAST: &str = "chat.getWorldLastMsgs";
     pub const CHAT_SEND_PERSONAL: &str = "chat.sendPersonal";
@@ -50,8 +42,6 @@ pub mod rpc {
     pub const CHAT_GET_LAST_MAIN_POP: &str = "chat.getLastMainPop";
     pub const TM_CHAT_SEND_CROSS_GUILD: &str = "tmChat.sendCrossGuild";
     pub const TM_CHAT_GET_CROSS_GUILD_LAST: &str = "tmChat.getCrossGuildLastMsgs";
-
-    // Mail & Reward Center
     pub const MAIL_GET_LIST: &str = "mail.getMailBoxList";
     pub const MAIL_READ_ALL: &str = "mail.readAllMail";
     pub const MAIL_SEND: &str = "mail.sendMail";
@@ -61,8 +51,6 @@ pub mod rpc {
     pub const REWARD_RECEIVE: &str = "reward.receiveReward";
     pub const REWARD_RECEIVE_BY_RID_ARR: &str = "reward.receiveByRidArr";
     pub const REWARD_GIFT_BY_CODE: &str = "reward.giftByCode";
-
-    // Shop & Tavern Raffle
     pub const SHOP_GET_INFO: &str = "shop.getInfo";
     pub const SHOP_BUY: &str = "shop.buy";
     pub const SHOP_REFRESH: &str = "shop.refresh";
@@ -83,8 +71,6 @@ pub mod rpc {
     pub const RAFFLE_REFRESH_HOT: &str = "raffle.refreshHotByHand";
     pub const RECRUITMENT_GET_INFO: &str = "recruitment.getInfo";
     pub const RECRUITMENT_RECEIVE_REWARD: &str = "recruitment.receiveActiveReward";
-
-    // PvE Campaign Copy & Battle Record
     pub const COPY_GET_LIST: &str = "copy.getList";
     pub const COPY_GET_COPY: &str = "copy.getCopy";
     pub const COPY_ATTACK: &str = "copy.attack";
@@ -100,8 +86,6 @@ pub mod rpc {
     pub const COPY_GET_FAMOUS_PASS_TIMES: &str = "copy.getFamousPassTimes";
     pub const COPY_GET_STRONGH_RECORD: &str = "copy.getStronghRecord";
     pub const BATTLE_GET_RECORD: &str = "battle.getRecord";
-
-    // Arena
     pub const ARENA_GET_BASE_DATA: &str = "arena.getBaseData";
     pub const ARENA_GET_ARENA_INFO: &str = "arena.getArenaInfo";
     pub const ARENA_ENTER: &str = "arena.enterArena";
@@ -113,8 +97,6 @@ pub mod rpc {
     pub const ARENA_BUY_TIMES: &str = "arena.buyChallengeTimes";
     pub const ARENA_FETCH_REWARD: &str = "arena.fetchReward";
     pub const ARENA_FETCH_NUM_REWARD: &str = "arena.fetchChallengeNumReward";
-
-    // Sign, Online & Activity
     pub const SIGN_GET_INFO: &str = "sign.getInfo";
     pub const SIGN_TODAY: &str = "sign.signToday";
     pub const SIGN_GAIN_NORMAL: &str = "sign.gainNormalSignReward";
@@ -131,10 +113,6 @@ pub mod rpc {
     pub const ACTIVITY_GET_CONF: &str = "activity.getActivityConf";
 }
 
-/// Exact Server-to-Client push callback names verified from `NetConst.lua` & `Network.lua`.
-///
-/// Note the critical `vnsg2` protocol nuance: `user.updateUser`, `bag.update`, `shop.open`,
-/// and `town.*` do NOT carry the `re.` prefix!
 pub mod push {
     pub const USER_UPDATE: &str = "user.updateUser";
     pub const TM_USER_UPDATE: &str = "tmUser.updateUser";
@@ -161,7 +139,6 @@ pub mod push {
     pub const ACTIVITY_NEW_CONF: &str = "re.activity.newConf";
 }
 
-/// AMF3-compatible value representation used across GServer RPC tables and binary blobs.
 #[derive(Clone, PartialEq)]
 pub enum DtoValue {
     Null,
@@ -191,20 +168,10 @@ impl fmt::Debug for DtoValue {
 
 impl DtoValue {
     pub fn map(entries: impl IntoIterator<Item = (impl Into<String>, DtoValue)>) -> Self {
-        let mut m = BTreeMap::new();
-        for (k, v) in entries {
-            m.insert(k.into(), v);
-        }
-        Self::Map(m)
+        Self::Map(entries.into_iter().map(|(k, v)| (k.into(), v)).collect())
     }
-
-    pub fn array(items: impl IntoIterator<Item = DtoValue>) -> Self {
-        Self::Array(items.into_iter().collect())
-    }
-
-    pub fn str(s: impl Into<String>) -> Self {
-        Self::Str(s.into())
-    }
+    pub fn array(items: impl IntoIterator<Item = DtoValue>) -> Self { Self::Array(items.into_iter().collect()) }
+    pub fn str(s: impl Into<String>) -> Self { Self::Str(s.into()) }
 
     pub fn as_i64(&self) -> Option<i64> {
         match self {
@@ -214,15 +181,8 @@ impl DtoValue {
             _ => None,
         }
     }
-
-    pub fn as_u32(&self) -> Option<u32> {
-        self.as_i64().and_then(|v| u32::try_from(v).ok())
-    }
-
-    pub fn as_u64(&self) -> Option<u64> {
-        self.as_i64().and_then(|v| u64::try_from(v).ok())
-    }
-
+    pub fn as_u32(&self) -> Option<u32> { self.as_i64().and_then(|v| u32::try_from(v).ok()) }
+    pub fn as_u64(&self) -> Option<u64> { self.as_i64().and_then(|v| u64::try_from(v).ok()) }
     pub fn as_bool(&self) -> Option<bool> {
         match self {
             Self::Bool(b) => Some(*b),
@@ -230,94 +190,23 @@ impl DtoValue {
             _ => None,
         }
     }
-
-    pub fn as_str(&self) -> Option<&str> {
-        match self {
-            Self::Str(s) => Some(s.as_str()),
-            _ => None,
-        }
-    }
-
-    pub fn as_bytes(&self) -> Option<&[u8]> {
-        match self {
-            Self::Bytes(b) => Some(b.as_slice()),
-            _ => None,
-        }
-    }
-
-    pub fn as_array(&self) -> Option<&[DtoValue]> {
-        match self {
-            Self::Array(a) => Some(a.as_slice()),
-            _ => None,
-        }
-    }
-
-    pub fn as_map(&self) -> Option<&BTreeMap<String, DtoValue>> {
-        match self {
-            Self::Map(m) => Some(m),
-            _ => None,
-        }
-    }
-
-    pub fn get(&self, key: &str) -> Option<&DtoValue> {
-        self.as_map()?.get(key)
-    }
+    pub fn as_str(&self) -> Option<&str> { if let Self::Str(s) = self { Some(s) } else { None } }
+    pub fn as_bytes(&self) -> Option<&[u8]> { if let Self::Bytes(b) = self { Some(b) } else { None } }
+    pub fn as_array(&self) -> Option<&[DtoValue]> { if let Self::Array(a) = self { Some(a) } else { None } }
+    pub fn as_map(&self) -> Option<&BTreeMap<String, DtoValue>> { if let Self::Map(m) = self { Some(m) } else { None } }
+    pub fn get(&self, key: &str) -> Option<&DtoValue> { self.as_map()?.get(key) }
 }
 
-impl From<bool> for DtoValue {
-    fn from(v: bool) -> Self {
-        Self::Bool(v)
-    }
-}
-impl From<i32> for DtoValue {
-    fn from(v: i32) -> Self {
-        Self::Int(i64::from(v))
-    }
-}
-impl From<i64> for DtoValue {
-    fn from(v: i64) -> Self {
-        Self::Int(v)
-    }
-}
-impl From<u32> for DtoValue {
-    fn from(v: u32) -> Self {
-        Self::Int(i64::from(v))
-    }
-}
-impl From<u64> for DtoValue {
-    fn from(v: u64) -> Self {
-        match i64::try_from(v) {
-            Ok(i) => Self::Int(i),
-            Err(_) => Self::Float(v as f64),
-        }
-    }
-}
-impl From<usize> for DtoValue {
-    fn from(v: usize) -> Self {
-        match i64::try_from(v) {
-            Ok(i) => Self::Int(i),
-            Err(_) => Self::Float(v as f64),
-        }
-    }
-}
-impl From<f64> for DtoValue {
-    fn from(v: f64) -> Self {
-        Self::Float(v)
-    }
-}
-impl From<&str> for DtoValue {
-    fn from(v: &str) -> Self {
-        Self::Str(v.to_owned())
-    }
-}
-impl From<String> for DtoValue {
-    fn from(v: String) -> Self {
-        Self::Str(v)
-    }
-}
+impl From<bool> for DtoValue { fn from(v: bool) -> Self { Self::Bool(v) } }
+impl From<i32> for DtoValue { fn from(v: i32) -> Self { Self::Int(i64::from(v)) } }
+impl From<i64> for DtoValue { fn from(v: i64) -> Self { Self::Int(v) } }
+impl From<u32> for DtoValue { fn from(v: u32) -> Self { Self::Int(i64::from(v)) } }
+impl From<u64> for DtoValue { fn from(v: u64) -> Self { i64::try_from(v).map_or_else(|_| Self::Float(v as f64), Self::Int) } }
+impl From<usize> for DtoValue { fn from(v: usize) -> Self { i64::try_from(v).map_or_else(|_| Self::Float(v as f64), Self::Int) } }
+impl From<f64> for DtoValue { fn from(v: f64) -> Self { Self::Float(v) } }
+impl From<&str> for DtoValue { fn from(v: &str) -> Self { Self::Str(v.to_owned()) } }
+impl From<String> for DtoValue { fn from(v: String) -> Self { Self::Str(v) } }
 
-/// Decoded client RPC request (`{ method, args, token, callback = { callbackName } }`),
-/// preserving Lua 0-indexed `args[0]`, named map entries (`{ boxId = 1 }`), and raw AMF3 `args`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RpcRequest {
     pub method: String,
@@ -334,62 +223,35 @@ impl RpcRequest {
         let method_str = method.into();
         let callback_name = format!("{method_str}_{req_id}");
         let raw_args = Some(DtoValue::Array(args.clone()));
-        Self {
-            method: method_str,
-            args,
-            callback_name,
-            token: req_id.to_string(),
-            arg_zero: None,
-            named_args: Vec::new(),
-            raw_args,
-        }
+        Self { method: method_str, args, callback_name, token: req_id.to_string(), arg_zero: None, named_args: Vec::new(), raw_args }
     }
 
-    /// Returns Lua 0-indexed `args[0]` when sent via associative key `"0"`.
     pub fn arg_zero(&self) -> Option<&DtoValue> {
-        self.arg_zero
-            .as_ref()
-            .or_else(|| self.raw_args.as_ref().and_then(|r| r.get("0")))
+        self.arg_zero.as_ref().or_else(|| self.raw_args.as_ref().and_then(|r| r.get("0")))
     }
 
-    /// Looks up a Lua argument using exact 0-based / 1-based Lua table indexing:
-    /// - `lua_idx == 0`: returns Lua `args[0]` (`arg_zero` / `raw_args["0"]`).
-    /// - `lua_idx >= 1`: returns Lua `args[lua_idx]` (`args[lua_idx - 1]` or `raw_args[tostring(lua_idx)]`).
     pub fn arg_at_lua0(&self, lua_idx: usize) -> Option<&DtoValue> {
         if lua_idx == 0 {
             return self.arg_zero();
         }
-        if let Some(v) = self.args.get(lua_idx - 1) {
-            if !matches!(v, DtoValue::Null) {
-                return Some(v);
-            }
+        if let Some(v) = self.args.get(lua_idx - 1).filter(|v| !matches!(v, DtoValue::Null)) {
+            return Some(v);
         }
-        let key = lua_idx.to_string();
-        self.raw_args
-            .as_ref()
-            .and_then(|r| r.get(&key))
-            .or_else(|| self.args.get(lua_idx - 1))
+        self.raw_args.as_ref().and_then(|r| r.get(&lua_idx.to_string())).or_else(|| self.args.get(lua_idx - 1))
     }
 
-    /// Looks up a named/associative argument on `args` (e.g. `boxId`, `brid`, `token`).
     pub fn named_arg(&self, key: &str) -> Option<&DtoValue> {
-        self.named_args
-            .iter()
-            .find(|(k, _)| k == key)
-            .map(|(_, v)| v)
-            .or_else(|| self.raw_args.as_ref().and_then(|r| r.get(key)))
+        self.named_args.iter().find(|(k, _)| k == key).map(|(_, v)| v).or_else(|| self.raw_args.as_ref().and_then(|r| r.get(key)))
     }
 
     pub fn to_dto(&self) -> DtoValue {
         let args_dto = match &self.raw_args {
             Some(raw) => raw.clone(),
-            None if self.arg_zero.is_none() && self.named_args.is_empty() => {
-                DtoValue::Array(self.args.clone())
-            }
+            None if self.arg_zero.is_none() && self.named_args.is_empty() => DtoValue::Array(self.args.clone()),
             None => {
                 let mut m = BTreeMap::new();
                 if let Some(z) = &self.arg_zero {
-                    m.insert("0".to_owned(), z.clone());
+                    m.insert("0".into(), z.clone());
                 }
                 for (idx, v) in self.args.iter().enumerate() {
                     m.insert((idx + 1).to_string(), v.clone());
@@ -404,18 +266,11 @@ impl RpcRequest {
             ("method", DtoValue::from(self.method.as_str())),
             ("args", args_dto),
             ("token", DtoValue::from(self.token.as_str())),
-            (
-                "callback",
-                DtoValue::map([(
-                    "callbackName",
-                    DtoValue::from(self.callback_name.as_str()),
-                )]),
-            ),
+            ("callback", DtoValue::map([("callbackName", DtoValue::from(self.callback_name.as_str()))])),
         ])
     }
 }
 
-/// Server RPC response envelope (`{ err = "ok", callback = { callbackName }, ret, time, token }`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct RpcResponse {
     pub err: String,
@@ -427,35 +282,15 @@ pub struct RpcResponse {
 
 impl RpcResponse {
     pub fn ok(req: &RpcRequest, ret: DtoValue, time: u64) -> Self {
-        Self {
-            err: "ok".to_owned(),
-            callback_name: req.callback_name.clone(),
-            ret,
-            time,
-            token: req.token.clone(),
-        }
+        Self { err: "ok".into(), callback_name: req.callback_name.clone(), ret, time, token: req.token.clone() }
     }
-
     pub fn error(req: &RpcRequest, err_code: impl Into<String>, time: u64) -> Self {
-        Self {
-            err: err_code.into(),
-            callback_name: req.callback_name.clone(),
-            ret: DtoValue::Null,
-            time,
-            token: req.token.clone(),
-        }
+        Self { err: err_code.into(), callback_name: req.callback_name.clone(), ret: DtoValue::Null, time, token: req.token.clone() }
     }
-
     pub fn to_dto(&self) -> DtoValue {
         DtoValue::map([
             ("err", DtoValue::from(self.err.as_str())),
-            (
-                "callback",
-                DtoValue::map([(
-                    "callbackName",
-                    DtoValue::from(self.callback_name.as_str()),
-                )]),
-            ),
+            ("callback", DtoValue::map([("callbackName", DtoValue::from(self.callback_name.as_str()))])),
             ("ret", self.ret.clone()),
             ("time", DtoValue::from(self.time)),
             ("token", DtoValue::from(self.token.as_str())),
@@ -463,7 +298,6 @@ impl RpcResponse {
     }
 }
 
-/// Server-to-client asynchronous push envelope (`callbackName` = push channel, `err = "ok"`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct PushPacket {
     pub callback_name: String,
@@ -473,41 +307,20 @@ pub struct PushPacket {
 
 impl PushPacket {
     pub fn new(callback_name: impl Into<String>, ret: DtoValue, time: u64) -> Self {
-        Self {
-            callback_name: callback_name.into(),
-            ret,
-            time,
-        }
+        Self { callback_name: callback_name.into(), ret, time }
     }
-
     pub fn to_dto(&self) -> DtoValue {
         DtoValue::map([
             ("err", DtoValue::from("ok")),
-            (
-                "callback",
-                DtoValue::map([(
-                    "callbackName",
-                    DtoValue::from(self.callback_name.as_str()),
-                )]),
-            ),
+            ("callback", DtoValue::map([("callbackName", DtoValue::from(self.callback_name.as_str()))])),
             ("ret", self.ret.clone()),
             ("time", DtoValue::from(self.time)),
         ])
     }
 }
 
-/// Bundles an RPC response + 0..N live pushes into a `multi = 1` batch envelope
-/// supported natively by `Network:onRead` (`flag[3] != 0`).
-///
-/// State-sync pushes (`re.[tm]Hero.new`, `[tm]Bag.update`, `sc.recruitment.addnum`) are placed
-/// **BEFORE** `response` (`B-09`), while `[tm]User.updateUser` is placed **AFTER** `response` (`B-12`).
-pub fn bundle_multi_envelope(
-    response: &RpcResponse,
-    pushes: &[PushPacket],
-    time: u64,
-) -> DtoValue {
-    let mut items = Vec::with_capacity(1 + pushes.len());
-    let mut post_items = Vec::new();
+pub fn bundle_multi_envelope(response: &RpcResponse, pushes: &[PushPacket], time: u64) -> DtoValue {
+    let (mut items, mut post_items) = (Vec::with_capacity(1 + pushes.len()), Vec::new());
     for p in pushes {
         if matches!(p.callback_name.as_str(), "user.updateUser" | "tmUser.updateUser") {
             post_items.push(p.to_dto());
@@ -517,16 +330,8 @@ pub fn bundle_multi_envelope(
     }
     items.push(response.to_dto());
     items.extend(post_items);
-    DtoValue::map([
-        ("err", DtoValue::from("ok")),
-        ("ret", DtoValue::Array(items)),
-        ("time", DtoValue::from(time)),
-    ])
+    DtoValue::map([("err", DtoValue::from("ok")), ("ret", DtoValue::Array(items)), ("time", DtoValue::from(time))])
 }
-
-// ============================================================================
-// Pure-Rust AMF3 Serializer & Deserializer (matching Amf3Module.cpp)
-// ============================================================================
 
 const AMF3_NULL: u8 = 0x01;
 const AMF3_FALSE: u8 = 0x02;
@@ -537,7 +342,6 @@ const AMF3_STRING: u8 = 0x06;
 const AMF3_ARRAY: u8 = 0x09;
 const AMF3_OBJECT: u8 = 0x0A;
 const AMF3_BYTE_ARRAY: u8 = 0x0C;
-
 const AMF3_INT29_MIN: i64 = -(1 << 28);
 const AMF3_INT29_MAX: i64 = (1 << 28) - 1;
 
@@ -565,27 +369,23 @@ fn write_u29(out: &mut Vec<u8>, val: u32) {
     if v < 0x80 {
         out.push(v as u8);
     } else if v < 0x4000 {
-        out.push(((v >> 7) as u8 & 0x7F) | 0x80);
-        out.push((v & 0x7F) as u8);
+        out.extend_from_slice(&[((v >> 7) as u8 & 0x7F) | 0x80, (v & 0x7F) as u8]);
     } else if v < 0x20_0000 {
-        out.push(((v >> 14) as u8 & 0x7F) | 0x80);
-        out.push(((v >> 7) as u8 & 0x7F) | 0x80);
-        out.push((v & 0x7F) as u8);
+        out.extend_from_slice(&[((v >> 14) as u8 & 0x7F) | 0x80, ((v >> 7) as u8 & 0x7F) | 0x80, (v & 0x7F) as u8]);
     } else {
-        out.push(((v >> 22) as u8 & 0x7F) | 0x80);
-        out.push(((v >> 15) as u8 & 0x7F) | 0x80);
-        out.push(((v >> 8) as u8 & 0x7F) | 0x80);
-        out.push((v & 0xFF) as u8);
+        out.extend_from_slice(&[
+            ((v >> 22) as u8 & 0x7F) | 0x80,
+            ((v >> 15) as u8 & 0x7F) | 0x80,
+            ((v >> 8) as u8 & 0x7F) | 0x80,
+            (v & 0xFF) as u8,
+        ]);
     }
 }
 
 fn read_u29(buf: &[u8], pos: &mut usize) -> Result<u32, CodecError> {
-    let mut acc: u32 = 0;
+    let mut acc = 0u32;
     for i in 0..4 {
-        if *pos >= buf.len() {
-            return Err(CodecError::UnexpectedEof);
-        }
-        let b = buf[*pos];
+        let &b = buf.get(*pos).ok_or(CodecError::UnexpectedEof)?;
         *pos += 1;
         if i < 3 {
             acc = (acc << 7) | u32::from(b & 0x7F);
@@ -593,33 +393,27 @@ fn read_u29(buf: &[u8], pos: &mut usize) -> Result<u32, CodecError> {
                 return Ok(acc);
             }
         } else {
-            acc = (acc << 8) | u32::from(b);
-            return Ok(acc);
+            return Ok((acc << 8) | u32::from(b));
         }
     }
     Ok(acc)
 }
 
 fn write_amf3_str_raw(out: &mut Vec<u8>, s: &str) {
-    let bytes = s.as_bytes();
-    write_u29(out, ((bytes.len() as u32) << 1) | 1);
-    out.extend_from_slice(bytes);
+    write_u29(out, ((s.len() as u32) << 1) | 1);
+    out.extend_from_slice(s.as_bytes());
 }
 
 fn read_amf3_str_raw(buf: &[u8], pos: &mut usize) -> Result<String, CodecError> {
-    let header = read_u29(buf, pos)?;
-    let len = (header >> 1) as usize;
-    if *pos + len > buf.len() {
+    let len = (read_u29(buf, pos)? >> 1) as usize;
+    if pos.saturating_add(len) > buf.len() {
         return Err(CodecError::UnexpectedEof);
     }
     let slice = &buf[*pos..*pos + len];
     *pos += len;
-    core::str::from_utf8(slice)
-        .map(str::to_owned)
-        .map_err(|_| CodecError::InvalidUtf8)
+    core::str::from_utf8(slice).map(str::to_owned).map_err(|_| CodecError::InvalidUtf8)
 }
 
-/// Encodes a `DtoValue` into a standalone AMF3 byte buffer (no reference table aliasing).
 pub fn encode_amf3(val: &DtoValue) -> Vec<u8> {
     let mut out = Vec::new();
     encode_amf3_inner(val, &mut out);
@@ -629,12 +423,10 @@ pub fn encode_amf3(val: &DtoValue) -> Vec<u8> {
 fn encode_amf3_inner(val: &DtoValue, out: &mut Vec<u8>) {
     match val {
         DtoValue::Null => out.push(AMF3_NULL),
-        DtoValue::Bool(false) => out.push(AMF3_FALSE),
-        DtoValue::Bool(true) => out.push(AMF3_TRUE),
-        DtoValue::Int(i) if (*i >= AMF3_INT29_MIN && *i <= AMF3_INT29_MAX) => {
+        DtoValue::Bool(b) => out.push(if *b { AMF3_TRUE } else { AMF3_FALSE }),
+        DtoValue::Int(i) if (AMF3_INT29_MIN..=AMF3_INT29_MAX).contains(i) => {
             out.push(AMF3_INTEGER);
-            let u = (*i as u32) & 0x1FFF_FFFF;
-            write_u29(out, u);
+            write_u29(out, (*i as u32) & 0x1FFF_FFFF);
         }
         DtoValue::Int(i) => {
             out.push(AMF3_DOUBLE);
@@ -656,39 +448,33 @@ fn encode_amf3_inner(val: &DtoValue, out: &mut Vec<u8>) {
         DtoValue::Array(items) => {
             out.push(AMF3_ARRAY);
             write_u29(out, ((items.len() as u32) << 1) | 1);
-            out.push(0x01); // empty associative portion
+            out.push(0x01);
             for item in items {
                 encode_amf3_inner(item, out);
             }
         }
         DtoValue::Map(map) => {
             out.push(AMF3_OBJECT);
-            // U29O-traits: inline, dynamic, 0 sealed members -> 0b1011 = 0x0B
             write_u29(out, 0x0B);
-            write_amf3_str_raw(out, ""); // anonymous class name
+            write_amf3_str_raw(out, "");
             for (k, v) in map {
-                if k.is_empty() {
-                    continue;
+                if !k.is_empty() {
+                    write_amf3_str_raw(out, k);
+                    encode_amf3_inner(v, out);
                 }
-                write_amf3_str_raw(out, k);
-                encode_amf3_inner(v, out);
             }
-            write_amf3_str_raw(out, ""); // end of dynamic members
+            write_amf3_str_raw(out, "");
         }
     }
 }
 
-/// Decodes a standalone AMF3 byte buffer produced by `encode_amf3` or GServer `amf3.encode`.
 pub fn decode_amf3(buf: &[u8]) -> Result<DtoValue, CodecError> {
     let mut pos = 0;
     decode_amf3_inner(buf, &mut pos)
 }
 
 fn decode_amf3_inner(buf: &[u8], pos: &mut usize) -> Result<DtoValue, CodecError> {
-    if *pos >= buf.len() {
-        return Err(CodecError::UnexpectedEof);
-    }
-    let marker = buf[*pos];
+    let &marker = buf.get(*pos).ok_or(CodecError::UnexpectedEof)?;
     *pos += 1;
     match marker {
         0x00 | AMF3_NULL => Ok(DtoValue::Null),
@@ -696,27 +482,21 @@ fn decode_amf3_inner(buf: &[u8], pos: &mut usize) -> Result<DtoValue, CodecError
         AMF3_TRUE => Ok(DtoValue::Bool(true)),
         AMF3_INTEGER => {
             let raw = read_u29(buf, pos)?;
-            let signed = if (raw & 0x1000_0000) != 0 {
-                (raw | 0xE000_0000) as i32
-            } else {
-                raw as i32
-            };
-            Ok(DtoValue::Int(i64::from(signed)))
+            let s = if (raw & 0x1000_0000) != 0 { (raw | 0xE000_0000) as i32 } else { raw as i32 };
+            Ok(DtoValue::Int(i64::from(s)))
         }
         AMF3_DOUBLE => {
-            if *pos + 8 > buf.len() {
+            if pos.saturating_add(8) > buf.len() {
                 return Err(CodecError::UnexpectedEof);
             }
-            let mut bytes = [0u8; 8];
-            bytes.copy_from_slice(&buf[*pos..*pos + 8]);
+            let bytes: [u8; 8] = buf[*pos..*pos + 8].try_into().unwrap();
             *pos += 8;
             Ok(DtoValue::Float(f64::from_be_bytes(bytes)))
         }
         AMF3_STRING => Ok(DtoValue::Str(read_amf3_str_raw(buf, pos)?)),
         AMF3_BYTE_ARRAY => {
-            let header = read_u29(buf, pos)?;
-            let len = (header >> 1) as usize;
-            if *pos + len > buf.len() {
+            let len = (read_u29(buf, pos)? >> 1) as usize;
+            if pos.saturating_add(len) > buf.len() {
                 return Err(CodecError::UnexpectedEof);
             }
             let data = buf[*pos..*pos + len].to_vec();
@@ -724,16 +504,14 @@ fn decode_amf3_inner(buf: &[u8], pos: &mut usize) -> Result<DtoValue, CodecError
             Ok(DtoValue::Bytes(data))
         }
         AMF3_ARRAY => {
-            let header = read_u29(buf, pos)?;
-            let dense_len = (header >> 1) as usize;
+            let dense_len = (read_u29(buf, pos)? >> 1) as usize;
             let mut assoc = BTreeMap::new();
             loop {
                 let key = read_amf3_str_raw(buf, pos)?;
                 if key.is_empty() {
                     break;
                 }
-                let val = decode_amf3_inner(buf, pos)?;
-                assoc.insert(key, val);
+                assoc.insert(key, decode_amf3_inner(buf, pos)?);
             }
             let mut dense = Vec::with_capacity(dense_len);
             for _ in 0..dense_len {
@@ -750,8 +528,7 @@ fn decode_amf3_inner(buf: &[u8], pos: &mut usize) -> Result<DtoValue, CodecError
         }
         AMF3_OBJECT => {
             let traits = read_u29(buf, pos)?;
-            let is_dynamic = (traits & 0x08) != 0;
-            let sealed_count = (traits >> 4) as usize;
+            let (is_dynamic, sealed_count) = ((traits & 0x08) != 0, (traits >> 4) as usize);
             let _class_name = read_amf3_str_raw(buf, pos)?;
             let mut sealed_names = Vec::with_capacity(sealed_count);
             for _ in 0..sealed_count {
@@ -759,8 +536,7 @@ fn decode_amf3_inner(buf: &[u8], pos: &mut usize) -> Result<DtoValue, CodecError
             }
             let mut map = BTreeMap::new();
             for name in sealed_names {
-                let val = decode_amf3_inner(buf, pos)?;
-                map.insert(name, val);
+                map.insert(name, decode_amf3_inner(buf, pos)?);
             }
             if is_dynamic {
                 loop {
@@ -768,8 +544,7 @@ fn decode_amf3_inner(buf: &[u8], pos: &mut usize) -> Result<DtoValue, CodecError
                     if key.is_empty() {
                         break;
                     }
-                    let val = decode_amf3_inner(buf, pos)?;
-                    map.insert(key, val);
+                    map.insert(key, decode_amf3_inner(buf, pos)?);
                 }
             }
             Ok(DtoValue::Map(map))
@@ -778,12 +553,6 @@ fn decode_amf3_inner(buf: &[u8], pos: &mut usize) -> Result<DtoValue, CodecError
     }
 }
 
-/// 24-byte `LCPacket` wire header (`LCPacket.h` / `Network.lua`).
-///
-/// Layout:
-/// - `[0..4]`: Big-endian `u32` body length (excluding the 24-byte header unless `include_header` mode).
-/// - `[4..8]`: 4 flag bytes `[encrypted, 1, zipped, multi]`.
-/// - `[8..24]`: 16-byte signature / checksum tag.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LcPacketFrame {
     pub flags: [u8; 4],
@@ -793,11 +562,7 @@ pub struct LcPacketFrame {
 
 impl LcPacketFrame {
     pub fn uncompressed(payload: Vec<u8>, multi: bool) -> Self {
-        Self {
-            flags: [0, 1, 0, u8::from(multi)],
-            checksum: [0u8; 16],
-            payload,
-        }
+        Self { flags: [0, 1, 0, u8::from(multi)], checksum: [0u8; 16], payload }
     }
 
     pub fn to_wire_bytes(&self) -> Vec<u8> {
@@ -813,21 +578,14 @@ impl LcPacketFrame {
         if bytes.len() < 24 {
             return Err(CodecError::InvalidHeader);
         }
-        let mut len_bytes = [0u8; 4];
-        len_bytes.copy_from_slice(&bytes[0..4]);
-        let body_len = u32::from_be_bytes(len_bytes) as usize;
+        let body_len = u32::from_be_bytes(bytes[0..4].try_into().unwrap()) as usize;
         if bytes.len() < 24 + body_len {
             return Err(CodecError::UnexpectedEof);
         }
-        let mut flags = [0u8; 4];
-        flags.copy_from_slice(&bytes[4..8]);
-        let mut checksum = [0u8; 16];
-        checksum.copy_from_slice(&bytes[8..24]);
-        let payload = bytes[24..24 + body_len].to_vec();
         Ok(Self {
-            flags,
-            checksum,
-            payload,
+            flags: bytes[4..8].try_into().unwrap(),
+            checksum: bytes[8..24].try_into().unwrap(),
+            payload: bytes[24..24 + body_len].to_vec(),
         })
     }
 }

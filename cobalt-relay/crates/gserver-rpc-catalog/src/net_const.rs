@@ -1,9 +1,6 @@
-//! Complete `NetConst` RPC catalog loaded from `src/data/net_consts.tsv` (2,107 entries)
-//! and `src/data/net_consts_tm.tsv` (2,021 Time-Machine mirror entries), replacing 4,208 lines
-//! of generated Rust macro invocations.
-
 #![allow(non_upper_case_globals)]
 
+use std::io::Read;
 use std::sync::LazyLock;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -60,59 +57,43 @@ pub const CS_USER_GET_VA_CONFIG: &str = "user.getVaConfig";
 pub const CS_USER_LOGIN: &str = "user.login";
 pub const CS_USER_USERLOGIN: &str = "user.userLogin";
 
-const NET_CONSTS_TSV: &str = include_str!("data/net_consts.tsv");
+pub(crate) fn decode_zlib_tsv(bytes: &[u8]) -> &'static str {
+    let mut s = String::new();
+    flate2::read::ZlibDecoder::new(bytes).read_to_string(&mut s).expect("valid zlib TSV");
+    Box::leak(s.into_boxed_str())
+}
 
 fn parse_entries(tsv: &'static str) -> Vec<NetConstEntry> {
-    let mut out = Vec::with_capacity(2150);
-    for line in tsv.lines() {
-        if line.is_empty() {
-            continue;
-        }
-        let mut it = line.split('\t');
-        let (Some(const_name), Some(method), Some(ln), Some(dir)) =
-            (it.next(), it.next(), it.next(), it.next())
-        else {
-            continue;
-        };
-        let direction = match dir {
-            "C" => RpcDirection::ClientToServer,
-            "S" => RpcDirection::ServerPush,
-            "R" => RpcDirection::RewardOrEventPush,
-            _ => RpcDirection::Other,
-        };
-        out.push(NetConstEntry {
-            const_name,
-            method,
-            line: ln.parse().unwrap_or(0),
-            direction,
-        });
-    }
-    out
+    tsv.lines()
+        .filter(|l| !l.is_empty())
+        .filter_map(|line| {
+            let mut it = line.split('\t');
+            let (const_name, method, ln, dir) = (it.next()?, it.next()?, it.next()?, it.next()?);
+            let direction = match dir {
+                "C" => RpcDirection::ClientToServer,
+                "S" => RpcDirection::ServerPush,
+                "R" => RpcDirection::RewardOrEventPush,
+                _ => RpcDirection::Other,
+            };
+            Some(NetConstEntry { const_name, method, line: ln.parse().unwrap_or(0), direction })
+        })
+        .collect()
 }
 
 static ALL_NET_CONSTS_VEC: LazyLock<Vec<NetConstEntry>> =
-    LazyLock::new(|| parse_entries(NET_CONSTS_TSV));
+    LazyLock::new(|| parse_entries(decode_zlib_tsv(include_bytes!("data/net_consts.tsv.zlib"))));
 
-pub static ALL_NET_CONSTS: LazyLock<&'static [NetConstEntry]> =
-    LazyLock::new(|| ALL_NET_CONSTS_VEC.as_slice());
+pub static ALL_NET_CONSTS: LazyLock<&'static [NetConstEntry]> = LazyLock::new(|| ALL_NET_CONSTS_VEC.as_slice());
 
 pub const INLINE_RPC_LITERALS: &[(&str, &str)] = &[
-    ("INLINE_USER_STAT", "user.stat"),
-    ("INLINE_USER_GUIDE_EVENT", "user.guideEvent"),
-    ("INLINE_HALIDOM_GET_INFO", "halidom.getInfo"),
-    ("INLINE_BARRAGE_GET", "barrage.get"),
-    ("INLINE_BARRAGE_SET", "barrage.set"),
-    ("INLINE_BARRAGE_ENTER_ROOM", "barrage.enterRoom"),
-    ("INLINE_BARRAGE_LEAVE_ROOM", "barrage.leaveRoom"),
-    ("INLINE_BARRAGE_SEND", "barrage.sendBarrage"),
-    ("INLINE_BARRAGE_GET_RECORD", "barrage.getBarrageRecord"),
-    ("INLINE_BARRAGE_SEND_GW", "barrage.sendGuildWarBarrage"),
-    ("INLINE_BARRAGE_GET_GW_RECORD", "barrage.getGWBarrageRecord"),
-    ("INLINE_TM_HERO_BOOK_GET_INFO", "tmHeroBook.getInfo"),
-    ("INLINE_TM_TRANSFER_SEX_GET_INFO", "tmTransferSex.getInfo"),
-    ("INLINE_PUSH_COPPER_OVER_MAX", "re.user.copperOverMax"),
-    ("INLINE_PUSH_SERVER_NOTIFY", "SERVER_NOTIFY"),
-    ("INLINE_PUSH_DUMMY_CALLBACK", "dummy"),
+    ("INLINE_USER_STAT", "user.stat"), ("INLINE_USER_GUIDE_EVENT", "user.guideEvent"),
+    ("INLINE_HALIDOM_GET_INFO", "halidom.getInfo"), ("INLINE_BARRAGE_GET", "barrage.get"),
+    ("INLINE_BARRAGE_SET", "barrage.set"), ("INLINE_BARRAGE_ENTER_ROOM", "barrage.enterRoom"),
+    ("INLINE_BARRAGE_LEAVE_ROOM", "barrage.leaveRoom"), ("INLINE_BARRAGE_SEND", "barrage.sendBarrage"),
+    ("INLINE_BARRAGE_GET_RECORD", "barrage.getBarrageRecord"), ("INLINE_BARRAGE_SEND_GW", "barrage.sendGuildWarBarrage"),
+    ("INLINE_BARRAGE_GET_GW_RECORD", "barrage.getGWBarrageRecord"), ("INLINE_TM_HERO_BOOK_GET_INFO", "tmHeroBook.getInfo"),
+    ("INLINE_TM_TRANSFER_SEX_GET_INFO", "tmTransferSex.getInfo"), ("INLINE_PUSH_COPPER_OVER_MAX", "re.user.copperOverMax"),
+    ("INLINE_PUSH_SERVER_NOTIFY", "SERVER_NOTIFY"), ("INLINE_PUSH_DUMMY_CALLBACK", "dummy"),
 ];
 
 pub fn by_const_name(name: &str) -> Option<&'static NetConstEntry> {
@@ -121,16 +102,6 @@ pub fn by_const_name(name: &str) -> Option<&'static NetConstEntry> {
 pub fn first_by_method(method: &str) -> Option<&'static NetConstEntry> {
     ALL_NET_CONSTS.iter().find(|e| e.method == method)
 }
-pub fn by_method(method: &str) -> Vec<&'static NetConstEntry> {
-    ALL_NET_CONSTS.iter().filter(|e| e.method == method).collect()
-}
-pub fn by_module_prefix(prefix: &str) -> Vec<&'static NetConstEntry> {
-    let pat = format!("{}.", prefix);
-    ALL_NET_CONSTS
-        .iter()
-        .filter(|e| e.method.starts_with(&pat))
-        .collect()
-}
 pub fn is_known_rpc(method: &str) -> bool {
     ALL_NET_CONSTS.iter().any(|e| e.method == method)
         || INLINE_RPC_LITERALS.iter().any(|(_, m)| *m == method)
@@ -138,15 +109,12 @@ pub fn is_known_rpc(method: &str) -> bool {
 }
 
 pub mod tm {
-    use super::{parse_entries, NetConstEntry};
+    use super::{decode_zlib_tsv, parse_entries, NetConstEntry};
     use std::sync::LazyLock;
 
     pub const NET_CONST_TM_COUNT: usize = 2021;
-    const NET_CONSTS_TM_TSV: &str = include_str!("data/net_consts_tm.tsv");
-
     static ALL_TM_NET_CONSTS_VEC: LazyLock<Vec<NetConstEntry>> =
-        LazyLock::new(|| parse_entries(NET_CONSTS_TM_TSV));
-
+        LazyLock::new(|| parse_entries(decode_zlib_tsv(include_bytes!("data/net_consts_tm.tsv.zlib"))));
     pub static ALL_TM_NET_CONSTS: LazyLock<&'static [NetConstEntry]> =
         LazyLock::new(|| ALL_TM_NET_CONSTS_VEC.as_slice());
 }

@@ -104,21 +104,15 @@ do
     if key == nil then return end
     local lm = g and g.loadingManager
     if type(lm) ~= "table" then return end
-    if type(lm.hideDataLoading) == "function" then
-      xpcall(function() lm:hideDataLoading(key) end, _tbHandler)
-    end
+    if type(lm.hideDataLoading) == "function" then xpcall(function() lm:hideDataLoading(key) end, _tbHandler) end
     if type(lm._dataLoadingKeyMap) == "table" and lm._dataLoadingKeyMap[key] ~= nil then
-      if type(lm._delLoadingKey) == "function" then
-        pcall(lm._delLoadingKey, lm, key)
-      else
-        lm._dataLoadingKeyMap[key] = nil
-      end
-)LUA",
-        R"LUA(
+      if type(lm._delLoadingKey) == "function" then pcall(lm._delLoadingKey, lm, key)
+      else lm._dataLoadingKeyMap[key] = nil end
       _clearDataLoadingIfEmpty(lm, nil)
     end
   end
-
+)LUA",
+        R"LUA(
   local function _reconcileLoadingKeys(netSelf, clearSelfPendingToo)
     local lm = g and g.loadingManager
     if type(lm) ~= "table" then return end
@@ -129,9 +123,7 @@ do
       for k, _ in pairs(km) do
         if k ~= "showLoginProtect" then
           local ctx = ctxMap and ctxMap[k] or nil
-          if clearSelfPendingToo or not (type(ctx) == "table" and ctx[3] == nil) then
-            toClear[#toClear + 1] = k
-          end
+          if clearSelfPendingToo or not (type(ctx) == "table" and ctx[3] == nil) then toClear[#toClear + 1] = k end
         end
       end
       for i = 1, #toClear do
@@ -195,47 +187,35 @@ do
     if type(proxy._finishCheckDataAvailableSafe) == "function" then
       xpcall(function() proxy:_finishCheckDataAvailableSafe(expectedGen) end, _tbHandler)
     else
-      proxy._isCheckingData = false
-      proxy._numUnavailable = 0
-      proxy.dataAvialableCallback = nil
+      proxy._isCheckingData, proxy._numUnavailable, proxy.dataAvialableCallback = false, 0, nil
     end
   end
 
   local function _notifyRequestFailure(netSelf, ctx, errReason)
     if type(ctx) ~= "table" then return end
     local handledBd, handledProxy = {}, {}
-    if ctx._bdOwner ~= nil then
-      handledBd[ctx._bdOwner] = true
-      _resetBindableOnFailure(ctx._bdOwner)
-    end
-    if ctx._proxyOwner ~= nil then
-      handledProxy[ctx._proxyOwner] = true
-      _resetProxyOnFailure(ctx._proxyOwner, ctx._proxyGen)
-    end
-    if type(ctx._onNetErrorCb) == "function" then
-      xpcall(function() ctx._onNetErrorCb(errReason) end, _tbHandler)
-    end
+    if ctx._bdOwner ~= nil then handledBd[ctx._bdOwner] = true; _resetBindableOnFailure(ctx._bdOwner) end
+    if ctx._proxyOwner ~= nil then handledProxy[ctx._proxyOwner] = true; _resetProxyOnFailure(ctx._proxyOwner, ctx._proxyGen) end
+    if type(ctx._onNetErrorCb) == "function" then xpcall(function() ctx._onNetErrorCb(errReason) end, _tbHandler) end
     local cb = ctx[1]
     local rawCb = (type(cb) == "function" and (_rawPushFns[cb] or cb)) or nil
     if type(rawCb) == "function" and type(debug) == "table" and type(debug.getupvalue) == "function" then
       for idx = 1, 8 do
         local okUv, uName, uVal = pcall(debug.getupvalue, rawCb, idx)
-)LUA",
-        R"LUA(
         if not okUv or uName == nil then break end
         if type(uVal) == "table" then
           if not handledBd[uVal] and uVal._isloading == true and type(uVal.parseData) == "function" and type(uVal.initdata) == "function" then
-            handledBd[uVal] = true
-            _resetBindableOnFailure(uVal)
+)LUA",
+        R"LUA(            handledBd[uVal] = true; _resetBindableOnFailure(uVal)
           elseif not handledProxy[uVal] and (type(uVal._onModuleDataAvailable) == "function" or type(uVal.checkDataAvialable) == "function") then
-            handledProxy[uVal] = true
-            _resetProxyOnFailure(uVal, nil)
+            handledProxy[uVal] = true; _resetProxyOnFailure(uVal, nil)
           end
         end
       end
     end
   end
-
+)LUA",
+        R"LUA(
   local function _cancelInFlightWatchdog(netSelf, cbKey)
     if not cbKey or type(netSelf) ~= "table" or type(netSelf._inFlightWatchdogs) ~= "table" then return end
     local tid = netSelf._inFlightWatchdogs[cbKey]
@@ -270,8 +250,7 @@ do
     local wrapped = function(...)
       local argc, argv = select("#", ...), { ... }
       local ok, res = xpcall(function() return orig(_unpack(argv, 1, argc)) end, _tbHandler)
-      if ok then return res end
-      return nil
+      return ok and res or nil
     end
     _rawPushFns[wrapped] = orig
     return wrapped
@@ -307,11 +286,7 @@ do
         if method == nil then return nil end
         local safeCb = _wrapPushCallback(callback)
         local argc, argv = select("#", ...), { ... }
-        local ok, res = xpcall(function()
-          return origRegPush(self, method, safeCb, isForce, _unpack(argv, 1, argc))
-        end, _tbHandler)
-)LUA",
-        R"LUA(
+        local ok, res = xpcall(function() return origRegPush(self, method, safeCb, isForce, _unpack(argv, 1, argc)) end, _tbHandler)
         if type(self.mContext) == "table" and type(self.mContext[method]) == "table" then
           self.mContext[method]._gclientWrappedPush = true
         end
@@ -320,19 +295,16 @@ do
     end
 
     target.onClosed = function(self)
-      self._activeConnToken = nil
-      self._deferredTxQueue = {}
-      self._txFlushScheduled = false
+      self._activeConnToken, self._deferredTxQueue, self._txFlushScheduled = nil, {}, false
       if g and g.networkUtil and type(g.networkUtil.stop) == "function" then
         xpcall(function() g.networkUtil:stop() end, _tbHandler)
       end
-      self.mConn = nil
-      self._timestamp_map = {}
-      self._timestamp_last_send = nil
+      self.mConn, self._timestamp_map, self._timestamp_last_send = nil, {}, nil
 
       local closedKey = self.kETClosedEvent or "Network.onClosed"
       if type(self.mContext) == "table" and type(self.mContext[closedKey]) == "table" and type(self.mContext[closedKey][1]) == "function" then
-        xpcall(self.mContext[closedKey][1], _tbHandler)
+)LUA",
+        R"LUA(        xpcall(self.mContext[closedKey][1], _tbHandler)
       end
 
       if isPrimary then
@@ -351,7 +323,6 @@ do
           if type(ctx) == "table" and ctx[3] == nil then firstPendingName = name; break end
         end
       end
-
       if isPrimary then
         _hideIdleLoadingOverlays()
         if firstPendingName ~= nil and type(self.goReconnect) == "function" then
@@ -359,7 +330,8 @@ do
         end
       end
     end
-
+)LUA",
+        R"LUA(
     target.sendMsg = function(self, method, callback, args, isNotShowLoading, ...)
       self._lastSentCbKey = nil
       local proxyOwner, proxyGen = self._activeProxyRequestOwner, self._activeProxyRequestGen
@@ -373,9 +345,7 @@ do
       end
 
       local methodStr = type(method) == "table" and method[#method] or method
-      if type(methodStr) ~= "string" or methodStr == "" then
-        return abortEarly("invalid_method")
-      end
+      if type(methodStr) ~= "string" or methodStr == "" then return abortEarly("invalid_method") end
 
       if self.mConn == nil then
         self.msgs_unused = self.msgs_unused or {}
@@ -398,8 +368,6 @@ do
             local okBan, isBanned = pcall(rpIns.isBanSendMsg, rpIns, methodStr)
             if okBan and isBanned then return abortEarly("banned_during_reconnect") end
           end
-)LUA",
-        R"LUA(
         end
       end
 
@@ -433,8 +401,7 @@ do
       self._lastSentCbKey = callbackName
       self._timestamp_map = self._timestamp_map or {}
       local nowTs = os.time()
-      self._timestamp_map[callbackName] = nowTs
-      self._timestamp_last_send = nowTs
+      self._timestamp_map[callbackName], self._timestamp_last_send = nowTs, nowTs
 
       local function cleanupFailedSend(reason)
         _dropPendingContext(self, callbackName)
@@ -445,7 +412,8 @@ do
       end
 
       if isPrimary and g and g.networkUtil and type(g.networkUtil.start) == "function" then
-        xpcall(function() g.networkUtil:start() end, _tbHandler)
+)LUA",
+        R"LUA(        xpcall(function() g.networkUtil:start() end, _tbHandler)
       end
 
       local amf3Mod = _resolveAmf3()
@@ -457,9 +425,7 @@ do
 
       local encOk, encoded = xpcall(function() return amf3Mod.encode(request) end, _tbHandler)
       if not encOk or type(encoded) ~= "string" or #encoded == 0 then
-        if encOk then
-          _emitCCLuaLog(_formatTraceback("Network:sendMsg amf3.encode returned empty/non-string for " .. callbackName, 2))
-        end
+        if encOk then _emitCCLuaLog(_formatTraceback("Network:sendMsg amf3.encode returned empty/non-string for " .. callbackName, 2)) end
         cleanupFailedSend("encode_failed")
         return nil
       end
@@ -480,11 +446,7 @@ do
 
       local sendOk, sendRes = xpcall(function() return conn:send(encoded, true) end, _tbHandler)
       if not sendOk or sendRes == false then
-        if sendOk then
-)LUA",
-        R"LUA(
-          _emitCCLuaLog(_formatTraceback("Network:sendMsg mConn:send returned false for " .. callbackName, 2))
-        end
+        if sendOk then _emitCCLuaLog(_formatTraceback("Network:sendMsg mConn:send returned false for " .. callbackName, 2)) end
         cleanupFailedSend("send_failed")
         return nil
       end
@@ -494,7 +456,8 @@ do
       end
       return callbackName
     end
-
+)LUA",
+        R"LUA(
     target.onBodyData = function(self, body, head)
       self._inOnBodyDataDepth = (self._inOnBodyDataDepth or 0) + 1
       local function failBody(msg)
@@ -504,9 +467,7 @@ do
 
       local function processPacket()
         local zipped, multi = 0, 0
-        if type(head) == "string" and #head >= 7 then
-          zipped, multi = string.byte(head, 6, 7)
-        end
+        if type(head) == "string" and #head >= 7 then zipped, multi = string.byte(head, 6, 7) end
 
         local payload = body
         if zipped ~= nil and zipped ~= 0 then
@@ -547,11 +508,8 @@ do
               rets[#rets + 1] = rawSub
             elseif type(rawSub) == "string" and #rawSub > 0 and type(amf3Mod) == "table" and type(amf3Mod.decode) == "function" then
               local subOk, subDecoded = xpcall(function() return amf3Mod.decode(rawSub) end, _tbHandler)
-              if subOk and type(subDecoded) == "table" then
-                rets[#rets + 1] = subDecoded
-              elseif subOk then
-                _emitCCLuaLog(_formatTraceback("Network:onBodyData sub-packet #" .. tostring(i) .. " decoded non-table", 2))
-              end
+              if subOk and type(subDecoded) == "table" then rets[#rets + 1] = subDecoded
+              elseif subOk then _emitCCLuaLog(_formatTraceback("Network:onBodyData sub-packet #" .. tostring(i) .. " decoded non-table", 2)) end
             else
               _emitCCLuaLog(_formatTraceback("Network:onBodyData malformed sub-packet #" .. tostring(i) .. " (" .. type(rawSub) .. ")", 2))
             end
@@ -563,8 +521,6 @@ do
         _applyEnvelopeTokenAndTime(self, data.token, data.time, isPrimary)
 
         if #rets == 0 then
-)LUA",
-        R"LUA(
           if Logger and type(Logger.showFatal) == "function" then pcall(Logger.showFatal, "onBodyData rets invalid") end
           if isPrimary then _reconcileLoadingKeys(self, false) end
           return
@@ -579,7 +535,8 @@ do
             if Logger and type(Logger.showTrace) == "function" then pcall(Logger.showTrace, "this is ret:") end
             local ret = rets[i]
             if type(ret) ~= "table" then return end
-            if g and g.isDebug and g.util and type(g.util.dump) == "function" then pcall(g.util.dump, ret) end
+)LUA",
+        R"LUA(            if g and g.isDebug and g.util and type(g.util.dump) == "function" then pcall(g.util.dump, ret) end
             if ret.err == "ping" then return end
 
             _applyEnvelopeTokenAndTime(self, data.token == nil and ret.token or nil, data.time == nil and ret.time or nil, isPrimary)
@@ -595,9 +552,7 @@ do
               local callback, args = context[1], context[2]
               if context[3] == nil then
                 _dropPendingContext(self, callbackName)
-                if g and g.isDebug and type(print) == "function" then
-                  pcall(print, "server ================> clint", callbackName)
-                end
+                if g and g.isDebug and type(print) == "function" then pcall(print, "server ================> clint", callbackName) end
               end
               if type(callback) == "function" then
                 local rawFn = _rawPushFns[callback] or callback
@@ -612,20 +567,16 @@ do
                 pcall(print, string.format("callbackName:%s, err:%s", tostring(callbackName), tostring(ret.err)))
               end
               if ret.err ~= "ok" then
-                if callbackName ~= nil and (context == nil or context[3] == nil) then
-                  _dropPendingContext(self, callbackName)
-                end
+                if callbackName ~= nil and (context == nil or context[3] == nil) then _dropPendingContext(self, callbackName) end
                 if isPrimary then
                   hidLoadingForSub = true
                   if callbackName ~= nil then _safeHideDataLoadingKey(callbackName) else _reconcileLoadingKeys(self, false) end
                 end
-
                 local hostVal = (g and g.host)
                 if hostVal == nil then hostVal = self.host end
                 local msg = string.format(
                   "callbackName: %s\nhost:%s\npid:%s\ntoken:%s\nerr: %s",
-                  tostring(callbackName), tostring(hostVal), tostring(g and g.pid), tostring(self.mToken), tostring(ret.err)
-                )
+                  tostring(callbackName), tostring(hostVal), tostring(g and g.pid), tostring(self.mToken), tostring(ret.err))
                 local prefix = "Error: "
                 if type(lang) == "function" then
                   local okLang, resLang = pcall(lang, "translate_1295")
@@ -634,8 +585,6 @@ do
                 if not _isUnderMainLoading(g and g.loadingManager) and type(CCMessageBox) == "function" then
                   pcall(CCMessageBox, msg, prefix .. tostring(ret.err))
                 end
-)LUA",
-        R"LUA(
                 if context ~= nil then _notifyRequestFailure(self, context, ret.err) end
               elseif isPrimary and callbackName ~= nil then
                 hidLoadingForSub = true
@@ -655,7 +604,8 @@ do
       self._inOnBodyDataDepth = depth < 0 and 0 or depth
     end
   end
-
+)LUA",
+        R"LUA(
   local function _patchNetworkModule(netMod, isPrimary)
     if type(netMod) ~= "table" then return end
     _patchNetworkTarget(netMod, isPrimary)
@@ -727,18 +677,13 @@ do
     local prevMid = net.mId or 0
     net._activeBindableDataOwner, net._activeBindableDataErrorCb = self, onFail
     local sendOk, sentKey = xpcall(function()
-      return net:sendMsg(mn, function(ret, args)
-        completed = true
-        self:onReceiveData(ret, args)
-      end, mArgs)
+      return net:sendMsg(mn, function(ret, args) completed = true; self:onReceiveData(ret, args) end, mArgs)
     end, _tbHandler)
     net._activeBindableDataOwner, net._activeBindableDataErrorCb = nil, nil
 
     if not sendOk then return onFail() end
     if not completed then
       local key = (type(sentKey) == "string" and sentKey) or net._lastSentCbKey
-)LUA",
-        R"LUA(
       if not key and (net.mId or 0) > prevMid then
         local mStr = type(mn) == "table" and mn[#mn] or mn
         key = tostring(mStr) .. "_" .. tostring(net.mId)
@@ -757,24 +702,19 @@ do
     local st = _getBdState(self)
     st.reqGen = (st.reqGen or 0) + 1
     if Logger and type(Logger.showTrace) == "function" and type(self.toString) == "function" then
-      pcall(function() Logger.showTrace(tostring(self:toString()) .. " recv") end)
+)LUA",
+        R"LUA(      pcall(function() Logger.showTrace(tostring(self:toString()) .. " recv") end)
     end
     local parseOk = xpcall(function() self:parseData(ret) end, _tbHandler)
     self._isloading = false
-    if parseOk then
-      st.hasParsedOk, self.isok = true, true
-    else
-      self.isok = st.hasParsedOk and true or false
-    end
+    if parseOk then st.hasParsedOk, self.isok = true, true
+    else self.isok = st.hasParsedOk and true or false end
     _drainBdWaiters(self, st)
   end
 
   local function _bindableResetState(self)
     local st = _bdStates[self]
-    if st then
-      st.reqGen = (st.reqGen or 0) + 1
-      st.hasParsedOk, st.waiters = false, {}
-    end
+    if st then st.reqGen, st.hasParsedOk, st.waiters = (st.reqGen or 0) + 1, false, {} end
     local okMn, mn = pcall(self.methodName, self)
     if not okMn or mn == "" or mn == nil then return end
     self._isloading, self.isok = false, false
@@ -800,16 +740,14 @@ do
       end
     end
   end
-
+)LUA",
+        R"LUA(
   local function _patchBindableClass(bdTbl)
     if type(bdTbl) ~= "table" or rawget(bdTbl, "_patchedGClientBindableResilience") then return end
     rawset(bdTbl, "_patchedGClientBindableResilience", true)
     rawset(bdTbl, "_patchedSafeBindableV15", true)
-    bdTbl.initdata = _bindableInitdata
-    bdTbl.onReceiveData = _bindableOnReceiveData
-    bdTbl.resetState = _bindableResetState
-    bdTbl.unbindSetter = _bindableUnbindSetter
-    bdTbl.dobindCallback = _bindableDobindCallback
+    bdTbl.initdata, bdTbl.onReceiveData, bdTbl.resetState = _bindableInitdata, _bindableOnReceiveData, _bindableResetState
+    bdTbl.unbindSetter, bdTbl.dobindCallback = _bindableUnbindSetter, _bindableDobindCallback
   end
 
   local function _patchBaseProxyModule(bpMod)
@@ -820,19 +758,13 @@ do
         local origModReq = bpMod._moduleRequest
         bpMod._moduleRequest = function(self, ...)
           local net = g and g.network
-          if type(net) == "table" then
-            net._activeProxyRequestOwner = self
-            net._activeProxyRequestGen = self._checkGen
-          end
+          if type(net) == "table" then net._activeProxyRequestOwner, net._activeProxyRequestGen = self, self._checkGen end
           local argc, argv = select("#", ...), { ... }
           local ok, res = xpcall(function() return origModReq(self, _unpack(argv, 1, argc)) end, _tbHandler)
           if type(net) == "table" and net._activeProxyRequestOwner == self then
-            net._activeProxyRequestOwner = nil
-            net._activeProxyRequestGen = nil
+            net._activeProxyRequestOwner, net._activeProxyRequestGen = nil, nil
           end
           if not ok then _resetProxyOnFailure(self, nil) end
-)LUA",
-        R"LUA(
           return res
         end
       end
@@ -892,7 +824,8 @@ do
   end
 
   local function _getPayPairCandidates(numId)
-    if (numId >= 1600 and numId <= 1699) or (numId >= 1800 and numId <= 1899) then return { numId + 100 }
+)LUA",
+        R"LUA(    if (numId >= 1600 and numId <= 1699) or (numId >= 1800 and numId <= 1899) then return { numId + 100 }
     elseif (numId >= 1700 and numId <= 1799) or (numId >= 1900 and numId <= 1999) then return { numId - 100 }
     elseif numId >= 1001 and numId <= 1099 then return { numId + 100, numId + 200 }
     elseif numId >= 1201 and numId <= 1299 then return { numId - 100, numId - 200 }
@@ -928,12 +861,11 @@ do
       end
       return { id = numId, is_open = 1, recharge_type = 5, consume_money = 0, currency_name = "VND", title = "Gift", des = "", vip_exp = 0 }
     end
-)LUA",
-        R"LUA(
     _wrappedPayGetRowFns[wrapped] = curFn or true
     prTbl.getRowById = wrapped
   end
-
+)LUA",
+        R"LUA(
   local function _plainLuaCopy(val, depth)
     local d = depth or 0
     if d > 6 then return nil end
@@ -963,7 +895,6 @@ do
     return out
   end
 
-  -- Uses cjson.decode in full Axmol runtime with a compact safe fallback for standalone LuaJIT tests.
   local _ESC_MAP = { ['"'] = '"', ['\\'] = '\\', ['/'] = '/', n = '\n', r = '\r', t = '\t', b = '\b', f = '\f' }
   local function _jsonDecodeSafe(str)
     if type(str) ~= "string" or str == "" then return nil end
@@ -1018,13 +949,11 @@ do
     return okP and out or nil
   end
 
-)LUA",
-        R"LUA(
   local _inInstantBuyDispatch = false
-
   local function _dispatchInstantBuy(payId, payPrice, payType, productName, currencyName, productDesc, extraData)
     local buyType = tonumber(type(extraData) == "table" and extraData[1]) or 0
-    local itemId = tonumber(type(extraData) == "table" and extraData[2]) or 0
+)LUA",
+        R"LUA(    local itemId = tonumber(type(extraData) == "table" and extraData[2]) or 0
     local gTbl = rawget(_G, "g")
 
     local isTM = (type(gTbl) == "table" and gTbl.isTM == true) or (rawget(_G, "IS_IN_TM") == true)
@@ -1049,15 +978,10 @@ do
     end
 
     local payload = {
-      pay_id = numPayId or 0,
-      pay_id_str = tostring(payId or ""),
-      pay_price = tonumber(payPrice) or 0,
-      pay_type = tostring(payType or "00"),
-      product_name = tostring(productName or ""),
+      pay_id = numPayId or 0, pay_id_str = tostring(payId or ""), pay_price = tonumber(payPrice) or 0,
+      pay_type = tostring(payType or "00"), product_name = tostring(productName or ""),
       extra_data = type(extraData) == "table" and _plainLuaCopy(extraData, 0) or extraData,
-      buy_type = buyType,
-      item_id = itemId,
-      pay_row = payRow,
+      buy_type = buyType, item_id = itemId, pay_row = payRow,
     }
 
     local function rpcCallback(ret)
@@ -1091,11 +1015,10 @@ do
     _inInstantBuyDispatch = false
     return okSend
   end
-
-  local _wrappedSdkGetPlFns, _wrappedSdkPayFns = _weakMap(), _weakMap()
-  local _wrappedPlatformPayFns, _wrappedPlatformHostFns = _weakMap(), _weakMap()
 )LUA",
         R"LUA(
+  local _wrappedSdkGetPlFns, _wrappedSdkPayFns = _weakMap(), _weakMap()
+  local _wrappedPlatformPayFns, _wrappedPlatformHostFns = _weakMap(), _weakMap()
   local _wrappedHttpSetUrlFns, _wrappedRestartFns, _wrappedReloadFns = _weakMap(), _weakMap(), _weakMap()
 
   local _DEAD_STAGING_DOMAINS = {
@@ -1179,9 +1102,8 @@ do
             local ok, res = pcall(origHostFn, ...)
             if not ok then return "http://127.0.0.1:8080" end
             if type(res) == "string" then
-              if res == "" or res == "null" then return "http://127.0.0.1:8080" end
 )LUA",
-        R"LUA(
+        R"LUA(              if res == "" or res == "null" then return "http://127.0.0.1:8080" end
               return _rewriteDeadStagingUrl(res)
             end
             return res
@@ -1227,7 +1149,8 @@ do
       end
     end)
   end
-
+)LUA",
+        R"LUA(
   local function _prepareCleanRestartTeardown()
     local gTbl = rawget(_G, "g")
     if type(gTbl) == "table" then
@@ -1269,8 +1192,6 @@ do
   local function _syncRuntimeGlobals()
     local gTbl = rawget(_G, "g")
     if type(gTbl) == "table" then
-)LUA",
-        R"LUA(
       local rawHost = rawget(gTbl, "host")
       if type(rawHost) == "string" and rawHost ~= "" then rawset(gTbl, "host", _rewriteDeadStagingUrl(rawHost)) end
       for _, pair in ipairs({ { "network", true }, { "network_TM", false } }) do
@@ -1321,7 +1242,8 @@ do
     end
 
     if type(rawget(_G, "reload")) == "function" then
-      _patchMethodOnce(_G, "reload", _wrappedReloadFns, function(origReload)
+)LUA",
+        R"LUA(      _patchMethodOnce(_G, "reload", _wrappedReloadFns, function(origReload)
         return function(...)
           local r1, r2 = origReload(...)
           if type(_sweepLoaded) == "function" then pcall(_sweepLoaded) end
@@ -1330,9 +1252,7 @@ do
       end)
     end
 
-    if type(rawget(_G, "restartGame")) == "function" then
-      _G.restartGame = _wrapRestartFunction(_G.restartGame)
-    end
+    if type(rawget(_G, "restartGame")) == "function" then _G.restartGame = _wrapRestartFunction(_G.restartGame) end
     local appTbl = rawget(_G, "Application")
     if type(appTbl) == "table" and type(appTbl.restartGame) == "function" then
       appTbl.restartGame = _wrapRestartFunction(appTbl.restartGame)
@@ -1342,22 +1262,14 @@ do
   local function _inspectModule(modName, modVal)
     if type(modVal) == "table" then
       local norm = _normModName(modName)
-      if norm == "system.Network" then
-        _patchNetworkModule(modVal, true)
-      elseif norm == "core.BindableData" then
-        _patchBindableClass(modVal)
-      elseif norm == "core.BaseProxy" or norm == "core.BaseProxy_TM" then
-        _patchBaseProxyModule(modVal)
-      elseif norm == "utils.SDKUtil" then
-        _patchSDKUtilTable(modVal)
-      elseif norm == "game.dbReader.PayReader" then
-        _patchPayReaderTarget(modVal)
-      elseif norm == "game.gamedata.UserData" or norm == "game.game_TM.gamedata_TM.UserData" then
-        _patchUserDataModule(modVal)
+      if norm == "system.Network" then _patchNetworkModule(modVal, true)
+      elseif norm == "core.BindableData" then _patchBindableClass(modVal)
+      elseif norm == "core.BaseProxy" or norm == "core.BaseProxy_TM" then _patchBaseProxyModule(modVal)
+      elseif norm == "utils.SDKUtil" then _patchSDKUtilTable(modVal)
+      elseif norm == "game.dbReader.PayReader" then _patchPayReaderTarget(modVal)
+      elseif norm == "game.gamedata.UserData" or norm == "game.game_TM.gamedata_TM.UserData" then _patchUserDataModule(modVal)
       elseif norm == "system.Application" or norm == "Application" then
         if type(modVal.restartGame) == "function" then modVal.restartGame = _wrapRestartFunction(modVal.restartGame) end
-)LUA",
-        R"LUA(
       elseif string.find(norm, "Network$", 1) and norm ~= "system.NetworkUtil" then
         if type(rawget(modVal, "onBodyData")) == "function" and type(rawget(modVal, "sendMsg")) == "function" then
           _patchNetworkModule(modVal, false)

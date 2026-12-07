@@ -1,4 +1,5 @@
 #include "BTUtil.h"
+#include "common/KestrelBinaryReader.h"
 #include "common/KestrelCrypto.h"
 
 #include "compat/Axmol226Compat.h"
@@ -19,6 +20,10 @@
 USING_NS_CC;
 
 namespace {
+
+using gclient::common::containsAnySubstring;
+using gclient::common::toForwardSlash;
+
 // 31-bit PRNG keeps BTUtil::random() in [0.0, 1.0) matching Android libc's / 2147483650.0.
 std::mt19937 s_rng(static_cast<uint32_t>(std::time(nullptr)));
 bool s_guideState = false;
@@ -30,29 +35,17 @@ template <typename Target>
 bool matchesDynamicType(CCObject* obj, std::string_view typeName,
                         std::initializer_list<std::string_view> names) {
     for (std::string_view n : names) {
-        if (typeName == n) {
-            return dynamic_cast<Target*>(obj) != nullptr;
-        }
-    }
-    return false;
-}
-
-bool containsAnySubstring(std::string_view haystack, std::initializer_list<std::string_view> needles) {
-    for (std::string_view needle : needles) {
-        if (haystack.find(needle) != std::string_view::npos) return true;
+        if (typeName == n) return dynamic_cast<Target*>(obj) != nullptr;
     }
     return false;
 }
 
 } // namespace
 
-void BTUtil::randomseed(unsigned int seed) {
-    s_rng.seed(seed);
-}
+void BTUtil::randomseed(unsigned int seed) { s_rng.seed(seed); }
 
 double BTUtil::random() {
-    const uint32_t v = s_rng() & 0x7FFFFFFFu;
-    return static_cast<double>(v) / 2147483650.0;
+    return static_cast<double>(s_rng() & 0x7FFFFFFFu) / 2147483650.0;
 }
 
 bool BTUtil::split(const std::string& str, char delim, std::vector<std::string>& out) {
@@ -66,15 +59,13 @@ bool BTUtil::split(const std::string& str, const std::string& delim, std::vector
         return true;
     }
     size_t start = 0;
-    while (true) {
+    for (;;) {
         const size_t pos = str.find(delim, start);
         if (pos == std::string::npos) break;
         out.emplace_back(str.substr(start, pos - start));
         start = pos + delim.size();
     }
-    if (start < str.size()) {
-        out.emplace_back(str.substr(start));
-    }
+    if (start < str.size()) out.emplace_back(str.substr(start));
     return true;
 }
 
@@ -83,23 +74,19 @@ CCArray* BTUtil::cutString(CCString* str, CCString* delim) {
     if (!str || !delim) return arr;
     std::vector<std::string> parts;
     split(str->getCString(), delim->getCString(), parts);
-    for (const auto& s : parts) {
-        arr->addObject(CCString::create(s));
-    }
+    for (const auto& s : parts) arr->addObject(CCString::create(s));
     return arr;
 }
 
 CCArray* BTUtil::splitString(const std::string& utf8Str) {
     CCArray* arr = CCArray::create();
-    size_t i = 0;
     const size_t n = utf8Str.size();
-    while (i < n) {
+    for (size_t i = 0; i < n;) {
         const auto c = static_cast<unsigned char>(utf8Str[i]);
-        size_t step = 1;
-        if ((c & 0x80u) == 0)       step = 1;
-        else if ((c >> 4) == 0x0Fu) step = 4;
-        else if ((c >> 5) == 0x07u) step = 3;
-        else if ((c >> 6) == 0x03u) step = 2;
+        size_t step = ((c & 0x80u) == 0) ? 1u
+                    : ((c >> 4) == 0x0Fu) ? 4u
+                    : ((c >> 5) == 0x07u) ? 3u
+                    : ((c >> 6) == 0x03u) ? 2u : 1u;
         if (i + step > n) step = n - i;
         arr->addObject(CCString::create(utf8Str.substr(i, step)));
         i += step;
@@ -159,26 +146,16 @@ bool BTUtil::checkType(CCObject* obj, const std::string& typeName) {
         containsAnySubstring(rttiName, {"GClientSkeletonAnimation", "CCSkeletonAnimation", "CCSkeleton", "SpineLuaAnimation"})) {
         return true;
     }
-    if (typeName == "RichText" && containsAnySubstring(rttiName, {"GClientRichText", "RichText"})) {
-        return true;
-    }
-    return false;
+    return typeName == "RichText" && containsAnySubstring(rttiName, {"GClientRichText", "RichText"});
 }
 
-int64_t BTUtil::getSvrTimeInterval() {
-    return static_cast<int64_t>(std::time(nullptr)) + s_svrTimeOffset;
-}
-
-void BTUtil::syncTime(int64_t svrTime) {
-    s_svrTimeOffset = svrTime - static_cast<int64_t>(std::time(nullptr));
-}
-
+int64_t BTUtil::getSvrTimeInterval() { return static_cast<int64_t>(std::time(nullptr)) + s_svrTimeOffset; }
+void BTUtil::syncTime(int64_t svrTime) { s_svrTimeOffset = svrTime - static_cast<int64_t>(std::time(nullptr)); }
 int BTUtil::getPlatform() { return kBT_PLATFORM_ANDROID; }
 bool BTUtil::isAppStore() { return false; }
 bool BTUtil::isSimulator() { return false; }
 bool BTUtil::getDebugStatus() { return false; }
 int BTUtil::getBTOnlineType() { return 0; }
-
 void BTUtil::setGuideState(bool state) { s_guideState = state; }
 bool BTUtil::getGuideState() { return s_guideState; }
 
@@ -197,13 +174,10 @@ std::string BTUtil::getMd5SumByString(const std::string& input) {
     return gclient::crypto::md5Hex(input, false);
 }
 
-std::string BTUtil::getLuaOrigPackagePath() {
-    return "scripts/?.lua;?.lua";
-}
+std::string BTUtil::getLuaOrigPackagePath() { return "scripts/?.lua;?.lua"; }
 
 std::string BTUtil::insertToSearchPathBegin(const std::string& path) {
-    std::string norm = path;
-    std::replace(norm.begin(), norm.end(), '\\', '/');
+    std::string norm = toForwardSlash(path);
     if (auto* fu = ax::FileUtils::getInstance()) {
         std::vector<std::string> paths = fu->getSearchPaths();
         paths.insert(paths.begin(), norm);
@@ -216,9 +190,7 @@ std::string BTUtil::sortUrlString(const std::string& url) {
     if (url.empty()) return "";
     std::vector<std::string> halves;
     split(url, "?", halves);
-    if (halves.size() < 2 || halves[0].empty() || halves[1].empty()) {
-        return url;
-    }
+    if (halves.size() < 2 || halves[0].empty() || halves[1].empty()) return url;
     std::vector<std::string> params;
     split(halves[1], "&", params);
     std::sort(params.begin(), params.end());
@@ -230,48 +202,35 @@ std::string BTUtil::sortUrlString(const std::string& url) {
 void BTUtil::exitNow() {
     if (auto* director = ax::Director::getInstance()) {
         director->end();
-    }
 #ifdef _WIN32
-    if (auto* director = ax::Director::getInstance()) {
         if (auto* rv = dynamic_cast<ax::RenderViewImpl*>(director->getRenderView())) {
             if (HWND hwnd = rv->getWin32Window(); hwnd != nullptr && ::IsWindow(hwnd)) {
                 ::PostMessageW(hwnd, WM_CLOSE, 0, 0);
             }
         }
-    }
 #endif
+    }
 }
 
-void BTUtil::TimeStart() {
-    s_timerStart = std::chrono::steady_clock::now();
-}
+void BTUtil::TimeStart() { s_timerStart = std::chrono::steady_clock::now(); }
 
 uint64_t BTUtil::TimeEnd() {
-    const auto now = std::chrono::steady_clock::now();
     return static_cast<uint64_t>(
-        std::chrono::duration_cast<std::chrono::milliseconds>(now - s_timerStart).count());
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - s_timerStart).count());
 }
-
-// ============================================================================
-// ClassInfo
-// ============================================================================
 
 std::string ClassInfo::description(CCArray* arr) {
     return arr ? ("CCArray(count=" + std::to_string(arr->count()) + ")") : "CCArray(null)";
 }
-
 std::string ClassInfo::description(CCDictionary* dict) {
     return dict ? ("CCDictionary(count=" + std::to_string(dict->count()) + ")") : "CCDictionary(null)";
 }
-
 std::string ClassInfo::description(CCString* str) {
     return str ? (std::string("CCString(\"") + str->getCString() + "\")") : "CCString(null)";
 }
-
 std::string ClassInfo::description(CCInteger* val) {
     return val ? ("CCInteger(" + std::to_string(val->getValue()) + ")") : "CCInteger(null)";
 }
-
 std::string ClassInfo::description(const CCPoint& pt) {
     char buf[64];
     std::snprintf(buf, sizeof(buf), "CCPoint(%.2f, %.2f)", pt.x, pt.y);

@@ -1,17 +1,13 @@
 //! Compact runtime loader for authentic `hero.db` + `timeMachine_hero.db` skill entries
-//! (`src/data/hero_skills.tsv` & `src/data/validated_skill_ids.txt`), replacing 1,803 lines
-//! of generated Rust static arrays.
+//! and `skill.db` validated skill IDs unpacked from `gserver_tables.bin.z`.
 
 use std::sync::LazyLock;
 
 use crate::hero_skills::HeroSkillEntry;
 
-const HERO_SKILLS_TSV: &str = include_str!("data/hero_skills.tsv");
-const VALIDATED_SKILL_IDS_TXT: &str = include_str!("data/validated_skill_ids.txt");
-
 static HERO_SKILL_VEC: LazyLock<Vec<HeroSkillEntry>> = LazyLock::new(|| {
     let mut out = Vec::with_capacity(960);
-    for line in HERO_SKILLS_TSV.lines() {
+    for line in crate::data_section("hero_skills.tsv").lines() {
         if line.is_empty() {
             continue;
         }
@@ -20,10 +16,7 @@ static HERO_SKILL_VEC: LazyLock<Vec<HeroSkillEntry>> = LazyLock::new(|| {
             continue;
         }
         let u = |i: usize| -> u32 { p[i].parse().unwrap_or(0) };
-        let com = u(7);
-        let angry = u(8);
-        let aw_com = u(9);
-        let aw_angry = u(10);
+        let (com, angry, aw_com, aw_angry) = (u(7), u(8), u(9), u(10));
         out.push(HeroSkillEntry {
             htid: u(0),
             name_vi: p[1],
@@ -44,7 +37,7 @@ static HERO_SKILL_VEC: LazyLock<Vec<HeroSkillEntry>> = LazyLock::new(|| {
 });
 
 static VALIDATED_SKILL_VEC: LazyLock<Vec<u32>> = LazyLock::new(|| {
-    VALIDATED_SKILL_IDS_TXT
+    crate::data_section("validated_skill_ids.txt")
         .lines()
         .filter_map(|s| s.trim().parse::<u32>().ok())
         .collect()

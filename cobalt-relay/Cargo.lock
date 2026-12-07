@@ -746,12 +746,18 @@ dependencies = [
 [[package]]
 name = "gserver-data"
 version = "0.1.0"
+dependencies = [
+ "flate2",
+ "serde_json",
+]
 
 [[package]]
 name = "gserver-gameplay"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "gserver-data",
+ "serde_json",
 ]
 
 [[package]]
@@ -793,6 +799,9 @@ version = "0.1.0"
 [[package]]
 name = "gserver-rpc-catalog"
 version = "0.1.0"
+dependencies = [
+ "flate2",
+]
 
 [[package]]
 name = "hashbrown"

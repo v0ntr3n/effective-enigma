@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -30,6 +31,8 @@ namespace bt {
 
 namespace {
 
+using gclient::common::stripTrailingSlashes;
+using gclient::common::toForwardSlash;
 using gclient::common::trimAscii;
 using gclient::common::trimCopy;
 using gclient::json::JsonObjectBuilder;
@@ -60,9 +63,7 @@ bool parseJsonToConfigDocument(std::string_view jsonText, ConfigDocument& outDoc
     for (const auto& [k, v] : root.objVal) {
         if (v.isObject()) {
             std::map<std::string, std::string> child;
-            for (const auto& [ck, cv] : v.objVal) {
-                child[ck] = jsonValueToConfigScalar(cv);
-            }
+            for (const auto& [ck, cv] : v.objVal) child[ck] = jsonValueToConfigScalar(cv);
             outDoc.objects[k] = std::move(child);
         } else {
             outDoc.values[k] = jsonValueToConfigScalar(v);
@@ -73,23 +74,18 @@ bool parseJsonToConfigDocument(std::string_view jsonText, ConfigDocument& outDoc
 
 std::string getSdkCookieJarPath() {
     std::string dir = readEnvUtf8("GCLIENT_WRITABLE_DIR");
-    if (!dir.empty()) {
-        if (dir.back() != '/' && dir.back() != '\\') {
+    if (dir.empty()) return "sdk_cookies.txt";
+    if (dir.back() != '/' && dir.back() != '\\') {
 #ifdef _WIN32
-            dir.push_back('\\');
+        dir.push_back('\\');
 #else
-            dir.push_back('/');
+        dir.push_back('/');
 #endif
-        }
-        return dir + "sdk_cookies.txt";
     }
-    return "sdk_cookies.txt";
+    return dir + "sdk_cookies.txt";
 }
 
-bool performSharedHttpGet(const std::string& url,
-                          std::string& outBody,
-                          long& outHttpCode,
-                          std::string& outErr) {
+bool performSharedHttpGet(const std::string& url, std::string& outBody, long& outHttpCode, std::string& outErr) {
     outBody.clear();
     outHttpCode = 0;
     outErr.clear();
@@ -98,12 +94,12 @@ bool performSharedHttpGet(const std::string& url,
     outErr = "libcurl headers unavailable in standalone test build";
     return false;
 #else
-    static std::mutex* s_cookieIoMutex = new std::mutex();
+    static auto* s_cookieIoMutex = new std::mutex();
     std::lock_guard<std::mutex> cookieLock(*s_cookieIoMutex);
-    const bool verifyPeer = !readEnvBool({"GCLIENT_INSECURE_TLS"}, false);
-    const std::string caBundle = firstNonEmptyEnv({"GCLIENT_CA_BUNDLE", "CURL_CA_BUNDLE"});
     auto res = gclient::http::performCurlRequest(
-        url, nullptr, getSdkCookieJarPath(), 10000, 20000, verifyPeer, caBundle);
+        url, nullptr, getSdkCookieJarPath(), 10000, 20000,
+        !readEnvBool({"GCLIENT_INSECURE_TLS"}, false),
+        firstNonEmptyEnv({"GCLIENT_CA_BUNDLE", "CURL_CA_BUNDLE"}));
     outBody = std::move(res.body);
     outHttpCode = res.statusCode;
     outErr = std::move(res.error);
@@ -112,9 +108,7 @@ bool performSharedHttpGet(const std::string& url,
 }
 
 bool decryptDesConfigBuffer(const uint8_t* rawBytes, size_t rawSize, std::string& outJson) {
-    if (rawSize <= 8 || std::memcmp(rawBytes, "F0F0F0F0", 8) != 0 || ((rawSize - 8) % 8) != 0) {
-        return false;
-    }
+    if (rawSize <= 8 || std::memcmp(rawBytes, "F0F0F0F0", 8) != 0 || ((rawSize - 8) % 8) != 0) return false;
     // Ported from libnew_sdk.so DES_Decrypt2Buffer (LSB-first Char8ToBit64 + exact PC2 table)
     static constexpr int kIp[64] = {
         57,49,41,33,25,17,9,1, 59,51,43,35,27,19,11,3, 61,53,45,37,29,21,13,5, 63,55,47,39,31,23,15,7,
@@ -151,14 +145,12 @@ bool decryptDesConfigBuffer(const uint8_t* rawBytes, size_t rawSize, std::string
         {13,2,8,4,6,15,11,1,10,9,3,14,5,0,12,7, 1,15,13,8,10,3,7,4,12,5,6,11,0,14,9,2, 7,11,4,1,9,12,14,2,0,6,10,13,15,3,5,8, 2,1,14,7,4,10,8,13,15,12,9,0,3,5,6,11}
     };
 
-    uint8_t keyBits[64]{};
+    uint8_t keyBits[64]{}, cd[56]{}, subkeys[16][48]{};
     for (int i = 0; i < 8; ++i) {
         const uint8_t ch = static_cast<uint8_t>(Platform::kDefaultConfigDesKey[i]);
         for (int b = 0; b < 8; ++b) keyBits[i * 8 + b] = (ch >> b) & 1;
     }
-    uint8_t cd[56]{};
     for (int i = 0; i < 56; ++i) cd[i] = keyBits[kPc1[i]];
-    uint8_t subkeys[16][48]{};
     for (int r = 0; r < 16; ++r) {
         const int sh = kShifts[r];
         uint8_t tmp[56];
@@ -174,13 +166,12 @@ bool decryptDesConfigBuffer(const uint8_t* rawBytes, size_t rawSize, std::string
     const size_t encLen = rawSize - 8;
     std::vector<uint8_t> dec(encLen);
     for (size_t off = 0; off < encLen; off += 8) {
-        uint8_t blkBits[64]{}, ipBits[64]{};
+        uint8_t blkBits[64]{}, ipBits[64]{}, L[32], R[32];
         for (int i = 0; i < 8; ++i) {
             const uint8_t ch = enc[off + i];
             for (int b = 0; b < 8; ++b) blkBits[i * 8 + b] = (ch >> b) & 1;
         }
         for (int i = 0; i < 64; ++i) ipBits[i] = blkBits[kIp[i]];
-        uint8_t L[32], R[32];
         std::memcpy(L, ipBits, 32);
         std::memcpy(R, ipBits + 32, 32);
         for (int r = 15; r >= 0; --r) {
@@ -189,10 +180,7 @@ bool decryptDesConfigBuffer(const uint8_t* rawBytes, size_t rawSize, std::string
             for (int i = 0; i < 8; ++i) {
                 const uint8_t* g = ep + i * 6;
                 const uint8_t val = kS[i][g[0] * 32 + g[5] * 16 + g[1] * 8 + g[2] * 4 + g[3] * 2 + g[4]];
-                sb[i * 4 + 0] = (val >> 3) & 1;
-                sb[i * 4 + 1] = (val >> 2) & 1;
-                sb[i * 4 + 2] = (val >> 1) & 1;
-                sb[i * 4 + 3] = val & 1;
+                for (int b = 0; b < 4; ++b) sb[i * 4 + b] = (val >> (3 - b)) & 1;
             }
             for (int i = 0; i < 32; ++i) f[i] = sb[kP[i]] ^ L[i];
             std::memcpy(L, R, 32);
@@ -272,22 +260,24 @@ constexpr std::array<MapiRouteSpec, 12> kMapiRoutes = {{
     {MapiRouteId::HashSimulation,    kGetHash,              "gethash",     true,  false, true},
 }};
 
-std::shared_ptr<IAuthProvider> createDefaultAuthProvider() {
-    if (readEnvUtf8("GCLIENT_USE_LOCAL_STUB_AUTH") == "1") {
-        return std::make_shared<LocalStubAuthProvider>();
+template <MapiRouteId Route>
+constexpr const MapiRouteSpec& findMapiRouteSpec() noexcept {
+    for (const auto& r : kMapiRoutes) {
+        if (r.id == Route) return r;
     }
+    return kMapiRoutes[0];
+}
+
+std::shared_ptr<IAuthProvider> createDefaultAuthProvider() {
+    if (readEnvUtf8("GCLIENT_USE_LOCAL_STUB_AUTH") == "1") return std::make_shared<LocalStubAuthProvider>();
     return std::make_shared<AccountAuthProvider>();
 }
 
 std::string buildLoginSuccessJson(std::string_view resolvedPid, const AuthSession& sess) {
     return JsonObjectBuilder()
-        .kv("errornu", "0")
-        .kv("errordesc", "ok")
-        .kv("uid", resolvedPid)
-        .kv("pid", resolvedPid)
-        .kv("token", sess.token)
-        .kv("username", sess.username)
-        .kv("newuser", "0")
+        .kv("errornu", "0").kv("errordesc", "ok")
+        .kv("uid", resolvedPid).kv("pid", resolvedPid)
+        .kv("token", sess.token).kv("username", sess.username).kv("newuser", "0")
         .finish();
 }
 
@@ -306,9 +296,7 @@ Platform::Platform()
 #endif
 }
 
-Platform::~Platform() {
-    shuttingDown_.store(true);
-}
+Platform::~Platform() { shuttingDown_.store(true); }
 
 void Platform::setAuthProvider(std::shared_ptr<IAuthProvider> provider) {
     std::lock_guard<std::recursive_mutex> lock(stateMutex_);
@@ -352,11 +340,8 @@ void Platform::dispatchWebViewBridge(const std::string& action, int x, int y, in
         std::lock_guard<std::recursive_mutex> lock(stateMutex_);
         handler = webViewBridgeHandler_;
     }
-    if (handler) {
-        handler(action, x, y, width, height, url);
-    } else if (action == "updateURL" && !url.empty()) {
-        openUrl(url);
-    }
+    if (handler) handler(action, x, y, width, height, url);
+    else if (action == "updateURL" && !url.empty()) openUrl(url);
 }
 
 void Platform::setResourceRoot(const std::string& rootPath) {
@@ -373,11 +358,8 @@ void Platform::log(const std::string& level, const std::string& message) const {
         std::lock_guard<std::recursive_mutex> lock(stateMutex_);
         handler = logHandler_;
     }
-    if (handler) {
-        handler(level, message);
-    } else {
-        std::fprintf(stderr, "[bt::Platform][%s] %s\n", level.c_str(), message.c_str());
-    }
+    if (handler) handler(level, message);
+    else std::fprintf(stderr, "[bt::Platform][%s] %s\n", level.c_str(), message.c_str());
 }
 
 bool Platform::readBinaryFile(const std::string& path, std::vector<uint8_t>& outBytes) const {
@@ -389,9 +371,7 @@ bool Platform::readBinaryFile(const std::string& path, std::vector<uint8_t>& out
     outBytes.resize(static_cast<size_t>(size));
     if (!ifs.read(reinterpret_cast<char*>(outBytes.data()), size)) return false;
     size_t len = outBytes.size();
-    if (gclient::assets::DecryptBuffer(outBytes.data(), &len, path.c_str(), nullptr)) {
-        outBytes.resize(len);
-    }
+    if (gclient::assets::DecryptBuffer(outBytes.data(), &len, path.c_str(), nullptr)) outBytes.resize(len);
     return true;
 }
 
@@ -407,29 +387,19 @@ std::vector<std::string> Platform::buildConfigSearchRoots() const {
         rootCopy = resourceRoot_;
     }
 
-    auto normalizeRoot = [](std::string_view raw) -> std::string {
-        std::string r = trimCopy(raw);
-        std::replace(r.begin(), r.end(), '\\', '/');
-        if (!r.empty() && r.back() != '/') r.push_back('/');
-        return r;
-    };
-
     std::vector<std::string> roots;
     auto addUnique = [&](std::string_view raw, bool allowEmpty) {
-        std::string norm = (allowEmpty && raw.empty()) ? std::string() : normalizeRoot(raw);
+        std::string norm = (allowEmpty && raw.empty()) ? std::string{} : toForwardSlash(trimAscii(raw));
+        if (!norm.empty() && norm.back() != '/') norm.push_back('/');
         if (!allowEmpty && norm.empty()) return;
-        if (std::find(roots.begin(), roots.end(), norm) == roots.end()) {
-            roots.push_back(std::move(norm));
-        }
+        if (std::find(roots.begin(), roots.end(), norm) == roots.end()) roots.push_back(std::move(norm));
     };
 
     addUnique(rootCopy, false);
     for (const char* envKey : {"GCLIENT_BASE_ASSETS_DIR", "GCLIENT_ASSETS_DIR", "GCLIENT_RESOURCES_DIR"}) {
         addUnique(readEnvUtf8(envKey), false);
     }
-    for (const char* rel : {"base_assets/", "assets/", "Resources/"}) {
-        addUnique(rel, false);
-    }
+    for (const char* rel : {"base_assets/", "assets/", "Resources/"}) addUnique(rel, false);
     addUnique("", true);
     return roots;
 }
@@ -447,28 +417,22 @@ ConfigDocument Platform::loadConfig(const std::string& relativePath) const {
     if (!dirCopy.empty() && dirCopy.back() != '/' && dirCopy.back() != '\\') dirCopy.push_back('/');
 
     std::string relNorm = relativePath;
-    while (!relNorm.empty() && (relNorm.front() == '/' || relNorm.front() == '\\')) {
-        relNorm.erase(relNorm.begin());
-    }
+    while (!relNorm.empty() && (relNorm.front() == '/' || relNorm.front() == '\\')) relNorm.erase(relNorm.begin());
 
     std::vector<uint8_t> rawBytes;
     bool loaded = false;
-    for (const std::string& root : buildConfigSearchRoots()) {
-        if (!dirCopy.empty()) {
-            const std::string overridePath = root + dirCopy + relNorm;
-            log("debug", "filePath candidate = " + overridePath);
-            rawBytes.clear();
-            if (readBinaryFile(overridePath, rawBytes) && !rawBytes.empty()) {
-                log("release", "filePath = " + overridePath);
-                loaded = true;
-                break;
-            }
-        }
-        const std::string candidatePath = root + relNorm;
-        log("debug", "filename candidate = " + candidatePath);
+    auto tryLoad = [&](const std::string& path, const char* tag) -> bool {
+        log("debug", std::string(tag) + " candidate = " + path);
         rawBytes.clear();
-        if (readBinaryFile(candidatePath, rawBytes) && !rawBytes.empty()) {
-            log("release", "filename = " + candidatePath);
+        if (readBinaryFile(path, rawBytes) && !rawBytes.empty()) {
+            log("release", std::string(tag) + " = " + path);
+            return true;
+        }
+        return false;
+    };
+    for (const std::string& root : buildConfigSearchRoots()) {
+        if ((!dirCopy.empty() && tryLoad(root + dirCopy + relNorm, "filePath")) ||
+            tryLoad(root + relNorm, "filename")) {
             loaded = true;
             break;
         }
@@ -579,8 +543,7 @@ void Platform::initSDK(const std::string& jsonParam, CallbackHandler callback) {
 void Platform::tickLoop() {
     bool initialized = false;
     std::shared_ptr<IAuthProvider> provider;
-    CallbackHandler mainCb;
-    CallbackHandler syncCb;
+    CallbackHandler mainCb, syncCb;
     {
         std::lock_guard<std::recursive_mutex> lock(stateMutex_);
         initialized = isInitialized_;
@@ -617,9 +580,7 @@ void Platform::registeCallBackBySync(CallbackHandler handler) {
     setSyncCallbackHandler(std::move(handler));
 }
 
-void Platform::login() {
-    startLoginAttempt(true);
-}
+void Platform::login() { startLoginAttempt(true); }
 
 void Platform::startLoginAttempt(bool allowInteractiveRetryOnExpiredCache) {
     log("debug", "login");
@@ -627,14 +588,8 @@ void Platform::startLoginAttempt(bool allowInteractiveRetryOnExpiredCache) {
     std::shared_ptr<IAuthProvider> provider;
     {
         std::lock_guard<std::recursive_mutex> lock(stateMutex_);
-        if (isSimulation_) {
-            log("release", "is simulation, skip login");
-            return;
-        }
-        if (!isInitialized_ || isLoggingIn_) {
-            log("release", "not init or loginning");
-            return;
-        }
+        if (isSimulation_) { log("release", "is simulation, skip login"); return; }
+        if (!isInitialized_ || isLoggingIn_) { log("release", "not init or loginning"); return; }
         isLoggingIn_ = true;
         provider = authProvider_;
     }
@@ -652,25 +607,20 @@ void Platform::startLoginAttempt(bool allowInteractiveRetryOnExpiredCache) {
     provider->login([this, allowInteractiveRetryOnExpiredCache](const AuthResult& result) {
         if (shuttingDown_.load()) return;
 
-        auto resetLoginState = [&]() -> std::shared_ptr<IAuthProvider> {
+        auto clearSessionState = [&](bool captureProvider) -> std::shared_ptr<IAuthProvider> {
             std::lock_guard<std::recursive_mutex> lock(stateMutex_);
             isLoggingIn_ = false;
             isLogined_ = false;
             pid_.clear();
             sessionToken_.clear();
-            return authProvider_;
+            return captureProvider ? authProvider_ : nullptr;
         };
 
         if (!result.success) {
-            (void)resetLoginState();
-            receiveCallBack(
-                kLogin,
-                kHttpFailed,
-                JsonObjectBuilder()
-                    .kv("errornu", "1")
-                    .kvInt("code", result.errorCode)
-                    .kv("errordesc", result.errorMessage)
-                    .finish());
+            (void)clearSessionState(false);
+            receiveCallBack(kLogin, kHttpFailed,
+                            JsonObjectBuilder().kv("errornu", "1").kvInt("code", result.errorCode)
+                                               .kv("errordesc", result.errorMessage).finish());
             return;
         }
 
@@ -687,25 +637,21 @@ void Platform::startLoginAttempt(bool allowInteractiveRetryOnExpiredCache) {
         }
 
         const std::string uuid = getUUID();
-        const std::string rawLoginUrl = getHost() + getStandAlone() +
-                                        "/login?userid=" + urlEncode(result.session.pid) +
-                                        "&sessionid=" + urlEncode(result.session.token) +
-                                        getUrlParam() +
-                                        "&bind=" + urlEncode(uuid) +
-                                        "&uuid=" + urlEncode(uuid) +
-                                        "&country=VN";
-        const std::string signedLoginUrl = signUrl(rawLoginUrl);
+        const std::string signedLoginUrl = signUrl(
+            getHost() + getStandAlone() +
+            "/login?userid=" + urlEncode(result.session.pid) +
+            "&sessionid=" + urlEncode(result.session.token) +
+            getUrlParam() + "&bind=" + urlEncode(uuid) + "&uuid=" + urlEncode(uuid) + "&country=VN");
         log("debug", "login exchange url=" + signedLoginUrl);
 
-        std::thread([this, result, signedLoginUrl, allowInteractiveRetryOnExpiredCache]() {
+        std::thread([this, result, signedLoginUrl, allowInteractiveRetryOnExpiredCache, clearSessionState]() {
             if (shuttingDown_.load()) return;
             std::string body, errMsg;
             long httpCode = 0;
             const bool ok = performSharedHttpGet(signedLoginUrl, body, httpCode, errMsg);
             if (shuttingDown_.load()) return;
 
-            auto tryMarshalCachedRetry = [&](const std::shared_ptr<IAuthProvider>& prov,
-                                             const std::string& reasonLog) -> bool {
+            auto tryMarshalCachedRetry = [&](const std::shared_ptr<IAuthProvider>& prov, const std::string& reasonLog) -> bool {
                 if (!prov || !result.fromCache || !allowInteractiveRetryOnExpiredCache) return false;
 #ifdef _WIN32
                 log("release", reasonLog);
@@ -722,30 +668,16 @@ void Platform::startLoginAttempt(bool allowInteractiveRetryOnExpiredCache) {
             };
 
             if (!ok) {
-                std::shared_ptr<IAuthProvider> prov;
-                {
-                    std::lock_guard<std::recursive_mutex> lock(stateMutex_);
-                    isLoggingIn_ = false;
-                    isLogined_ = false;
-                    pid_.clear();
-                    sessionToken_.clear();
-                    if (httpCode == 401 || httpCode == 403) prov = authProvider_;
-                }
+                const auto prov = clearSessionState(httpCode == 401 || httpCode == 403);
                 if (tryMarshalCachedRetry(
-                        prov,
-                        "Cached Platform token rejected with HTTP " + std::to_string(httpCode) +
-                            "; marshaling Win32 Sign-In dialog onto main thread")) {
+                        prov, "Cached Platform token rejected with HTTP " + std::to_string(httpCode) +
+                              "; marshaling Win32 Sign-In dialog onto main thread")) {
                     return;
                 }
                 if (prov) prov->logout(nullptr);
-                receiveCallBack(
-                    kLogin,
-                    kHttpFailed,
-                    JsonObjectBuilder()
-                        .kv("errornu", "1")
-                        .kvInt("code", httpCode)
-                        .kv("errordesc", errMsg)
-                        .finish());
+                receiveCallBack(kLogin, kHttpFailed,
+                                JsonObjectBuilder().kv("errornu", "1").kvInt("code", httpCode)
+                                                   .kv("errordesc", errMsg).finish());
                 return;
             }
 
@@ -756,29 +688,18 @@ void Platform::startLoginAttempt(bool allowInteractiveRetryOnExpiredCache) {
             if (candPid.empty()) candPid = gclient::json::extractStringOr(body, "uid");
 
             if ((!errNo.empty() && errNo != "0") || (errNo.empty() && candPid.empty())) {
-                std::shared_ptr<IAuthProvider> prov;
-                {
-                    std::lock_guard<std::recursive_mutex> lock(stateMutex_);
-                    isLoggingIn_ = false;
-                    isLogined_ = false;
-                    pid_.clear();
-                    sessionToken_.clear();
-                    prov = authProvider_;
-                }
+                const auto prov = clearSessionState(true);
                 if (tryMarshalCachedRetry(
-                        prov,
-                        "Cached Platform session expired (" + errDesc +
-                            "); marshaling cache clear and Win32 Sign-In dialog onto main thread")) {
+                        prov, "Cached Platform session expired (" + errDesc +
+                              "); marshaling cache clear and Win32 Sign-In dialog onto main thread")) {
                     return;
                 }
                 if (prov) prov->logout(nullptr);
-                receiveCallBack(
-                    kLogin,
-                    kHttpFailed,
-                    JsonObjectBuilder()
-                        .kv("errornu", errNo.empty() ? "1" : errNo)
-                        .kv("errordesc", errDesc.empty() ? body : errDesc)
-                        .finish());
+                receiveCallBack(kLogin, kHttpFailed,
+                                JsonObjectBuilder()
+                                    .kv("errornu", errNo.empty() ? "1" : errNo)
+                                    .kv("errordesc", errDesc.empty() ? body : errDesc)
+                                    .finish());
                 return;
             }
 
@@ -814,8 +735,7 @@ void Platform::logout() {
     gclient::http::clearSharedCookies();
 #endif
 
-    static constexpr const char* kLogoutOkJson =
-        "{\"errornu\":\"0\",\"errordesc\":\"ok\",\"code\":0}";
+    static constexpr const char* kLogoutOkJson = "{\"errornu\":\"0\",\"errordesc\":\"ok\",\"code\":0}";
     if (provider) {
         provider->logout([this](bool ok) {
             if (!shuttingDown_.load()) {
@@ -833,11 +753,11 @@ bool Platform::isLogined() const {
 }
 
 std::string Platform::getHost() const {
-    const std::string envMapi = firstNonEmptyEnv({"KESTREL_MAPI_URL", "COBALT_MAPI_URL", "GCLIENT_MAPI_URL"});
-    if (!envMapi.empty()) {
-        std::string trimmed = trimCopy(envMapi);
-        while (!trimmed.empty() && trimmed.back() == '/') trimmed.pop_back();
-        if (!trimmed.empty()) return trimmed;
+    if (const std::string envMapi = firstNonEmptyEnv({"KESTREL_MAPI_URL", "COBALT_MAPI_URL", "GCLIENT_MAPI_URL"});
+        !envMapi.empty()) {
+        if (const std::string_view trimmed = stripTrailingSlashes(trimAscii(envMapi)); !trimmed.empty()) {
+            return std::string(trimmed);
+        }
     }
     std::lock_guard<std::recursive_mutex> lock(stateMutex_);
     const char* key = isDebugEnv_ ? "host_debug" : "host";
@@ -850,9 +770,7 @@ std::string Platform::getHost() const {
 
 std::string Platform::getLogHost() const {
     std::lock_guard<std::recursive_mutex> lock(stateMutex_);
-    if (isDebugEnv_ && gameConfig_.hasKey("log_host_debug")) {
-        return gameConfig_.getString("log_host_debug");
-    }
+    if (isDebugEnv_ && gameConfig_.hasKey("log_host_debug")) return gameConfig_.getString("log_host_debug");
     return gameConfig_.getString("log_host", "null");
 }
 
@@ -878,8 +796,7 @@ std::string Platform::sortUrlParams(const std::string& url) {
         : std::string_view(url).substr(qPos + 1);
 
     std::vector<std::string_view> parts;
-    size_t start = 0;
-    while (start <= query.size()) {
+    for (size_t start = 0; start <= query.size();) {
         size_t amp = query.find('&', start);
         if (amp == std::string_view::npos) amp = query.size();
         if (amp > start) parts.push_back(query.substr(start, amp - start));
@@ -893,13 +810,8 @@ std::string Platform::sortUrlParams(const std::string& url) {
     return sorted;
 }
 
-std::string Platform::md5Hex(const std::string& data) {
-    return gclient::crypto::md5Hex(data, false);
-}
-
-std::string Platform::signUrl(const std::string& url) const {
-    return signUrl(url, getKey());
-}
+std::string Platform::md5Hex(const std::string& data) { return gclient::crypto::md5Hex(data, false); }
+std::string Platform::signUrl(const std::string& url) const { return signUrl(url, getKey()); }
 
 std::string Platform::signUrl(const std::string& url, const std::string& customKey) const {
     const std::string urlWithTime = url + "&time=" + std::to_string(static_cast<int64_t>(std::time(nullptr)));
@@ -923,17 +835,13 @@ std::string Platform::compleUrl(const std::string& url) const {
     return signUrl(out);
 }
 
-std::string Platform::urlEncode(const std::string& raw) {
-    return gclient::utf8::urlEncode(raw);
-}
+std::string Platform::urlEncode(const std::string& raw) { return gclient::utf8::urlEncode(raw); }
 
 std::map<std::string, std::string> Platform::parseFlatJsonObject(const std::string& jsonStr) {
     std::map<std::string, std::string> out;
     JsonValue root;
     if (!jsonStr.empty() && gclient::json::parse(jsonStr, root) && root.isObject()) {
-        for (const auto& [k, v] : root.objVal) {
-            out[k] = jsonValueToConfigScalar(v);
-        }
+        for (const auto& [k, v] : root.objVal) out[k] = jsonValueToConfigScalar(v);
     }
     return out;
 }
@@ -962,33 +870,21 @@ void Platform::sendHTTPRequest(int eventId, const std::string& url, bool shouldS
         if (ok) {
             const std::string_view trimmed = trimAscii(responseBody);
             const bool looksJson = !trimmed.empty() && (trimmed.front() == '{' || trimmed.front() == '[');
-            const std::string payload = looksJson
-                ? responseBody
-                : JsonObjectBuilder()
-                      .kv("errornu", "0")
-                      .kv("errordesc", "OK")
-                      .kv("data", responseBody)
-                      .finish();
-            receiveCallBack(eventId, kHttpSuccess, payload);
+            receiveCallBack(
+                eventId, kHttpSuccess,
+                looksJson ? responseBody
+                          : JsonObjectBuilder().kv("errornu", "0").kv("errordesc", "OK").kv("data", responseBody).finish());
         } else {
             const std::string safeDesc = errMsg.empty() ? ("HTTP error " + std::to_string(httpCode)) : errMsg;
             receiveCallBack(
-                eventId,
-                kHttpFailed,
-                JsonObjectBuilder()
-                    .kv("errornu", "1")
-                    .kv("errordesc", safeDesc)
-                    .kvInt("code", httpCode)
-                    .kvInt("http_code", httpCode)
-                    .kv("msg", safeDesc)
-                    .finish());
+                eventId, kHttpFailed,
+                JsonObjectBuilder().kv("errornu", "1").kv("errordesc", safeDesc)
+                                   .kvInt("code", httpCode).kvInt("http_code", httpCode).kv("msg", safeDesc).finish());
         }
     }).detach();
 }
 
-void Platform::callUniversalWebFunction(int eventId,
-                                        const std::string& endpoint,
-                                        const std::string& jsonParams) {
+void Platform::callUniversalWebFunction(int eventId, const std::string& endpoint, const std::string& jsonParams) {
     log("debug", "callUniversalWebFunction: " + endpoint);
     const auto kv = parseFlatJsonObject(jsonParams);
     std::string extra;
@@ -1007,28 +903,13 @@ void Platform::callUniversalWebFunction(int eventId,
         if (!currentPid.empty()) extra += "&pid=" + urlEncode(currentPid);
     }
     const char* sep = (endpoint.find('?') == std::string::npos) ? "/?uuid=" : "&uuid=";
-    const std::string url = getHost() + getStandAlone() + "/" + endpoint + sep + getUUID() + getUrlParam() + extra;
-    sendHTTPRequest(eventId, url, true);
+    sendHTTPRequest(eventId, getHost() + getStandAlone() + "/" + endpoint + sep + getUUID() + getUrlParam() + extra, true);
 }
-
-namespace {
-template <MapiRouteId Route>
-constexpr const MapiRouteSpec& findMapiRouteSpec() noexcept {
-    for (const auto& r : kMapiRoutes) {
-        if (r.id == Route) return r;
-    }
-    return kMapiRoutes[0];
-}
-} // namespace
 
 void Platform::getHash(const std::string& jsonParams) {
     constexpr const auto& spec = findMapiRouteSpec<MapiRouteId::Hash>();
     log("debug", "getHash");
-    std::string pidCopy;
-    {
-        std::lock_guard<std::recursive_mutex> lock(stateMutex_);
-        pidCopy = pid_;
-    }
+    const std::string pidCopy = getPid();
     if (spec.requireLoginPid && pidCopy.empty()) {
         log("release", "not login");
         receiveCallBack(spec.eventId, kHttpFailed, "{\"errornu\":\"102\",\"errordesc\":\"not login\"}");
@@ -1059,10 +940,10 @@ void Platform::getHashWithSimulation(const std::string& jsonParams) {
     sendHTTPRequest(spec.eventId, url, true);
 }
 
-#define DEFINE_MAPI_ROUTE_METHOD(MethodName, RouteEnum)                                         \
-    void Platform::MethodName(const std::string& jsonParams) {                                  \
-        constexpr const auto& spec = findMapiRouteSpec<MapiRouteId::RouteEnum>();               \
-        callUniversalWebFunction(spec.eventId, spec.endpoint, jsonParams);                      \
+#define DEFINE_MAPI_ROUTE_METHOD(MethodName, RouteEnum)                           \
+    void Platform::MethodName(const std::string& jsonParams) {                    \
+        constexpr const auto& spec = findMapiRouteSpec<MapiRouteId::RouteEnum>(); \
+        callUniversalWebFunction(spec.eventId, spec.endpoint, jsonParams);        \
     }
 
 DEFINE_MAPI_ROUTE_METHOD(getServerList,        ServerList)
@@ -1093,16 +974,8 @@ void Platform::setDebugEnv(bool debugEnv) {
     isDebugEnv_ = debugEnv;
 }
 
-std::string Platform::getUUID() const {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex_);
-    return uuid_;
-}
-
-std::string Platform::getPid() const {
-    std::lock_guard<std::recursive_mutex> lock(stateMutex_);
-    return pid_;
-}
-
+std::string Platform::getUUID() const { std::lock_guard<std::recursive_mutex> lock(stateMutex_); return uuid_; }
+std::string Platform::getPid() const  { std::lock_guard<std::recursive_mutex> lock(stateMutex_); return pid_; }
 std::string Platform::getIdfa() const { return ""; }
 
 std::string Platform::getPL() const {
@@ -1164,9 +1037,7 @@ float Platform::getMainScreenBrightness() const {
     return screenBrightness_;
 }
 
-bool Platform::checkMethod(const std::string& methodName) const {
-    return findCapabilityShim(methodName) != nullptr;
-}
+bool Platform::checkMethod(const std::string& methodName) const { return findCapabilityShim(methodName) != nullptr; }
 
 const CapabilityShimEntry* Platform::findCapabilityShim(const std::string& methodName) {
     for (const auto& entry : kCapabilityShimTable) {
@@ -1200,6 +1071,7 @@ void Platform::pause()                                             { invokeCapab
 void Platform::onPressBack()                                       { invokeCapabilityShim("onPressBack"); }
 void Platform::shareWeixin(const std::string& jsonParams)          { invokeCapabilityShim("shareWeixin", jsonParams); }
 void Platform::playVideo(const std::string& videoPath)             { invokeCapabilityShim("playVideo", videoPath); }
+
 void Platform::openCustomWebView(const std::string& jsonParams) {
     const auto kv = parseFlatJsonObject(jsonParams);
     auto parseCoord = [&](const char* key, int fallback) -> int {
@@ -1207,30 +1079,22 @@ void Platform::openCustomWebView(const std::string& jsonParams) {
         if (it == kv.end() || it->second.empty()) return fallback;
         char* endp = nullptr;
         const double v = std::strtod(it->second.c_str(), &endp);
-        if (!endp || endp == it->second.c_str() || !std::isfinite(v)) return fallback;
-        return static_cast<int>(std::lround(v));
+        return (!endp || endp == it->second.c_str() || !std::isfinite(v)) ? fallback : static_cast<int>(std::lround(v));
     };
 
-    const int x = parseCoord("webPx", 0);
-    const int y = parseCoord("webPy", 0);
-    const int w = parseCoord("webW", 0);
-    const int h = parseCoord("webH", 0);
+    const int x = parseCoord("webPx", 0), y = parseCoord("webPy", 0);
+    const int w = parseCoord("webW", 0),  h = parseCoord("webH", 0);
 
-    std::string url;
-    if (auto it = kv.find("url"); it != kv.end()) url = it->second;
+    std::string url = kv.count("url") ? kv.at("url") : std::string{};
     if (!url.empty() && url.find("/phone/") != std::string::npos && url.find("sign=") == std::string::npos) {
         url = compleUrl(url);
     }
 
-    const std::string showBg       = (kv.count("showBg") && kv.at("showBg") == "1") ? "1" : "0";
-    const std::string showCloseBtn = (kv.count("showCloseBtn") && kv.at("showCloseBtn") == "1") ? "1" : "0";
-    const std::string inlineHtml   = kv.count("html") ? kv.at("html") : std::string{};
-
-    const std::string bridgePayload = gclient::json::JsonObjectBuilder()
+    const std::string bridgePayload = JsonObjectBuilder()
         .kv("url", url)
-        .kv("showBg", showBg)
-        .kv("showCloseBtn", showCloseBtn)
-        .kv("html", inlineHtml)
+        .kv("showBg", (kv.count("showBg") && kv.at("showBg") == "1") ? "1" : "0")
+        .kv("showCloseBtn", (kv.count("showCloseBtn") && kv.at("showCloseBtn") == "1") ? "1" : "0")
+        .kv("html", kv.count("html") ? kv.at("html") : std::string{})
         .finish();
 
     log("release", "openCustomWebView (" + std::to_string(w) + "x" + std::to_string(h) +
@@ -1251,14 +1115,14 @@ void Platform::doCustomWebViewAction(const std::string& jsonParams) {
     }
     invokeCapabilityShim("doCustomWebViewAction", jsonParams);
 }
+
 void Platform::quit() {
     invokeCapabilityShim("quit");
 #if defined(GCLIENT_ENABLE_COCOS2DX)
-    if (auto* dir = ax::Director::getInstance()) {
-        dir->end();
-    }
+    if (auto* dir = ax::Director::getInstance()) dir->end();
 #endif
 }
+
 void Platform::sendTracking(const std::string& ev, const std::string& j) { invokeCapabilityShim("sendTracking", ev + " " + j); }
 void Platform::retention(const std::string& jsonParams)            { invokeCapabilityShim("retention", jsonParams); }
 void Platform::sendLog(const std::string& jsonParams)              { invokeCapabilityShim("sendLog", jsonParams); }
@@ -1273,8 +1137,7 @@ void Platform::openUrl(const std::string& url) {
 #ifdef _WIN32
     if (gclient::common::startsWithAsciiCI(url, "http://") ||
         gclient::common::startsWithAsciiCI(url, "https://")) {
-        const std::wstring wideUrl = gclient::utf8::utf8ToWide(url);
-        if (!wideUrl.empty()) {
+        if (const std::wstring wideUrl = gclient::utf8::utf8ToWide(url); !wideUrl.empty()) {
             ::ShellExecuteW(nullptr, L"open", wideUrl.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
         }
     }

@@ -6,3 +6,4 @@ description = "Complete NetConst RPC catalog (2,107 constants), LCPacket/AMF3 wi
 license = "MIT OR Apache-2.0"
 
 [dependencies]
+flate2 = { workspace = true }

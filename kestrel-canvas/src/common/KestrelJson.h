@@ -13,10 +13,8 @@
 
 namespace gclient::json {
 
-inline std::string escapeString(std::string_view s) {
+inline void appendEscapedStringContent(std::string_view s, std::string& out) {
     static constexpr char kHex[] = "0123456789abcdef";
-    std::string out;
-    out.reserve(s.size() + 8);
     for (unsigned char c : s) {
         switch (c) {
             case '"':  out += "\\\""; break;
@@ -37,6 +35,12 @@ inline std::string escapeString(std::string_view s) {
                 break;
         }
     }
+}
+
+inline std::string escapeString(std::string_view s) {
+    std::string out;
+    out.reserve(s.size() + 8);
+    appendEscapedStringContent(s, out);
     return out;
 }
 
@@ -76,7 +80,7 @@ struct JsonValue {
         if (type == Type::Double) return static_cast<int64_t>(doubleVal);
         if (type == Type::String) {
             char* endp = nullptr;
-            long long v = std::strtoll(strVal.c_str(), &endp, 10);
+            const long long v = std::strtoll(strVal.c_str(), &endp, 10);
             if (endp && endp != strVal.c_str() && *endp == '\0') return static_cast<int64_t>(v);
         }
         return fallback;
@@ -89,43 +93,52 @@ struct JsonValue {
         return fallback;
     }
 
-    std::string dump() const {
+    void dumpTo(std::string& out) const {
         switch (type) {
-            case Type::Null: return "null";
-            case Type::Bool: return boolVal ? "true" : "false";
-            case Type::Int:  return std::to_string(intVal);
+            case Type::Null: out += "null"; return;
+            case Type::Bool: out += (boolVal ? "true" : "false"); return;
+            case Type::Int:  out += std::to_string(intVal); return;
             case Type::Double: {
-                if (!std::isfinite(doubleVal)) return "null";
+                if (!std::isfinite(doubleVal)) { out += "null"; return; }
                 char buf[64];
-                std::snprintf(buf, sizeof(buf), "%.15g", doubleVal);
-                return buf;
+                const int n = std::snprintf(buf, sizeof(buf), "%.15g", doubleVal);
+                if (n > 0) out.append(buf, static_cast<size_t>(n));
+                return;
             }
-            case Type::String: return "\"" + escapeString(strVal) + "\"";
-            case Type::Array: {
-                std::string s = "[";
+            case Type::String:
+                out.push_back('"');
+                appendEscapedStringContent(strVal, out);
+                out.push_back('"');
+                return;
+            case Type::Array:
+                out.push_back('[');
                 for (size_t i = 0; i < arrVal.size(); ++i) {
-                    if (i > 0) s.push_back(',');
-                    s += arrVal[i].dump();
+                    if (i > 0) out.push_back(',');
+                    arrVal[i].dumpTo(out);
                 }
-                s.push_back(']');
-                return s;
-            }
+                out.push_back(']');
+                return;
             case Type::Object: {
-                std::string s = "{";
+                out.push_back('{');
                 bool first = true;
                 for (const auto& [k, v] : objVal) {
-                    if (!first) s.push_back(',');
+                    if (!first) out.push_back(',');
                     first = false;
-                    s.push_back('"');
-                    s += escapeString(k);
-                    s += "\":";
-                    s += v.dump();
+                    out.push_back('"');
+                    appendEscapedStringContent(k, out);
+                    out += "\":";
+                    v.dumpTo(out);
                 }
-                s.push_back('}');
-                return s;
+                out.push_back('}');
+                return;
             }
         }
-        return "null";
+    }
+
+    std::string dump() const {
+        std::string s;
+        dumpTo(s);
+        return s;
     }
 };
 
@@ -173,16 +186,14 @@ private:
     std::string err_;
 
     void skipWs() {
-        while (pos_ < s_.size() && (s_[pos_] == ' ' || s_[pos_] == '\t' || s_[pos_] == '\r' || s_[pos_] == '\n')) {
-            ++pos_;
-        }
+        while (pos_ < s_.size() && (s_[pos_] == ' ' || s_[pos_] == '\t' || s_[pos_] == '\r' || s_[pos_] == '\n')) ++pos_;
     }
 
     bool parseHex4(uint32_t& out) {
         if (pos_ + 4 > s_.size()) return false;
         uint32_t v = 0;
         for (int i = 0; i < 4; ++i) {
-            unsigned char c = static_cast<unsigned char>(s_[pos_++]);
+            const unsigned char c = static_cast<unsigned char>(s_[pos_++]);
             v <<= 4;
             if (c >= '0' && c <= '9') v |= (c - '0');
             else if (c >= 'a' && c <= 'f') v |= (c - 'a' + 10);
@@ -198,13 +209,12 @@ private:
         ++pos_;
         out.clear();
         while (pos_ < s_.size()) {
-            char c = s_[pos_++];
+            const char c = s_[pos_++];
             if (c == '"') return true;
             if (static_cast<unsigned char>(c) < 0x20u) return false;
             if (c == '\\') {
                 if (pos_ >= s_.size()) return false;
-                char esc = s_[pos_++];
-                switch (esc) {
+                switch (s_[pos_++]) {
                     case '"':  out.push_back('"');  break;
                     case '\\': out.push_back('\\'); break;
                     case '/':  out.push_back('/');  break;
@@ -239,11 +249,8 @@ private:
         const size_t start = pos_;
         if (pos_ < s_.size() && s_[pos_] == '-') ++pos_;
         if (pos_ >= s_.size() || !std::isdigit(static_cast<unsigned char>(s_[pos_]))) return false;
-        if (s_[pos_] == '0') {
-            ++pos_;
-        } else {
-            while (pos_ < s_.size() && std::isdigit(static_cast<unsigned char>(s_[pos_]))) ++pos_;
-        }
+        if (s_[pos_] == '0') ++pos_;
+        else while (pos_ < s_.size() && std::isdigit(static_cast<unsigned char>(s_[pos_]))) ++pos_;
         bool isFloat = false;
         if (pos_ < s_.size() && s_[pos_] == '.') {
             isFloat = true;
@@ -262,20 +269,16 @@ private:
         if (!isFloat) {
             char* endp = nullptr;
             errno = 0;
-            long long iv = std::strtoll(token.c_str(), &endp, 10);
+            const long long iv = std::strtoll(token.c_str(), &endp, 10);
             if (errno == 0 && endp && *endp == '\0') {
-                out = JsonValue{};
-                out.type = JsonValue::Type::Int;
-                out.intVal = static_cast<int64_t>(iv);
+                out = JsonValue{}; out.type = JsonValue::Type::Int; out.intVal = static_cast<int64_t>(iv);
                 return true;
             }
         }
         char* endp = nullptr;
-        double dv = std::strtod(token.c_str(), &endp);
+        const double dv = std::strtod(token.c_str(), &endp);
         if (!endp || *endp != '\0' || !std::isfinite(dv)) return false;
-        out = JsonValue{};
-        out.type = JsonValue::Type::Double;
-        out.doubleVal = dv;
+        out = JsonValue{}; out.type = JsonValue::Type::Double; out.doubleVal = dv;
         return true;
     }
 
@@ -284,16 +287,9 @@ private:
         skipWs();
         if (pos_ >= s_.size()) return false;
         const char c = s_[pos_];
-        if (c == '"') {
-            out = JsonValue{};
-            out.type = JsonValue::Type::String;
-            return parseStringRaw(out.strVal);
-        }
+        if (c == '"') { out = JsonValue{}; out.type = JsonValue::Type::String; return parseStringRaw(out.strVal); }
         if (c == '{') {
-            ++pos_;
-            out = JsonValue{};
-            out.type = JsonValue::Type::Object;
-            skipWs();
+            ++pos_; out = JsonValue{}; out.type = JsonValue::Type::Object; skipWs();
             if (pos_ < s_.size() && s_[pos_] == '}') { ++pos_; return true; }
             while (pos_ < s_.size()) {
                 skipWs();
@@ -313,10 +309,7 @@ private:
             return false;
         }
         if (c == '[') {
-            ++pos_;
-            out = JsonValue{};
-            out.type = JsonValue::Type::Array;
-            skipWs();
+            ++pos_; out = JsonValue{}; out.type = JsonValue::Type::Array; skipWs();
             if (pos_ < s_.size() && s_[pos_] == ']') { ++pos_; return true; }
             while (pos_ < s_.size()) {
                 JsonValue elem;
@@ -329,15 +322,9 @@ private:
             }
             return false;
         }
-        if (s_.substr(pos_, 4) == "true") {
-            pos_ += 4; out = JsonValue{}; out.type = JsonValue::Type::Bool; out.boolVal = true; return true;
-        }
-        if (s_.substr(pos_, 5) == "false") {
-            pos_ += 5; out = JsonValue{}; out.type = JsonValue::Type::Bool; out.boolVal = false; return true;
-        }
-        if (s_.substr(pos_, 4) == "null") {
-            pos_ += 4; out = JsonValue{}; return true;
-        }
+        if (s_.substr(pos_, 4) == "true")  { pos_ += 4; out = JsonValue{}; out.type = JsonValue::Type::Bool; out.boolVal = true; return true; }
+        if (s_.substr(pos_, 5) == "false") { pos_ += 5; out = JsonValue{}; out.type = JsonValue::Type::Bool; out.boolVal = false; return true; }
+        if (s_.substr(pos_, 4) == "null")  { pos_ += 4; out = JsonValue{}; return true; }
         return parseNumber(out);
     }
 };
@@ -345,18 +332,15 @@ private:
 } // namespace detail
 
 inline bool parse(std::string_view jsonText, JsonValue& out, std::string* err = nullptr) {
-    detail::Parser p(jsonText);
-    return p.parseRoot(out, err);
+    return detail::Parser(jsonText).parseRoot(out, err);
 }
 
 inline bool extractString(std::string_view jsonText, std::string_view key, std::string& out) {
     JsonValue root;
     if (parse(jsonText, root) && root.isObject()) {
-        if (const auto* v = root.find(key)) {
-            if (v->isString() || v->isNumber() || v->isBool()) {
-                out = v->asString();
-                return true;
-            }
+        if (const auto* v = root.find(key); v && (v->isString() || v->isNumber() || v->isBool())) {
+            out = v->asString();
+            return true;
         }
     }
     return false;
@@ -387,31 +371,30 @@ public:
 
     JsonObjectBuilder& kv(std::string_view k, std::string_view v) {
         sep();
-        buf_.push_back('"'); buf_ += escapeString(k); buf_ += "\":\""; buf_ += escapeString(v); buf_.push_back('"');
+        buf_.push_back('"'); appendEscapedStringContent(k, buf_);
+        buf_ += "\":\""; appendEscapedStringContent(v, buf_); buf_.push_back('"');
         return *this;
     }
 
     JsonObjectBuilder& kvInt(std::string_view k, int64_t v) {
         sep();
-        buf_.push_back('"'); buf_ += escapeString(k); buf_ += "\":"; buf_ += std::to_string(v);
+        buf_.push_back('"'); appendEscapedStringContent(k, buf_); buf_ += "\":"; buf_ += std::to_string(v);
         return *this;
     }
 
     JsonObjectBuilder& kvBool(std::string_view k, bool v) {
         sep();
-        buf_.push_back('"'); buf_ += escapeString(k); buf_ += "\":"; buf_ += (v ? "true" : "false");
+        buf_.push_back('"'); appendEscapedStringContent(k, buf_); buf_ += "\":"; buf_ += (v ? "true" : "false");
         return *this;
     }
 
     JsonObjectBuilder& kvRaw(std::string_view k, std::string_view rawJson) {
         sep();
-        buf_.push_back('"'); buf_ += escapeString(k); buf_ += "\":"; buf_ += rawJson;
+        buf_.push_back('"'); appendEscapedStringContent(k, buf_); buf_ += "\":"; buf_ += rawJson;
         return *this;
     }
 
-    std::string finish() const {
-        return buf_ + "}";
-    }
+    std::string finish() const { return buf_ + "}"; }
 
 private:
     std::string buf_;

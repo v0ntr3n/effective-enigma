@@ -1,262 +1,96 @@
 //! Player state, `BagData` inventory grids, `HerosData` roster, `HeroFormationData` lineup,
 //! and live `user.updateUser` / `bag.update` / `re.hero.new` delta push builders.
-//!
-//! GID ranges (`10_001..=740_000`), item template classifications, hero DTO fields, and
-//! currency keys (`PriceTypeConst` -> `UserData`) are verified directly against
-//! `BagData.lua`, `BagConsts.lua`, `ItemFactory.lua`, `HeroInfo.lua`, and `UserData.lua`.
 
 use std::collections::BTreeMap;
 
 use crate::protocol::{push, DtoValue, PushPacket};
 
-/// All sub-bag grid categories verified against `BagData:getBagTypeByGid` (`BagData.lua`)
-/// and `BagConsts.lua` (`10_001..=740_000`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum BagCategory {
-    Treasure,
-    Arm,
-    Item,
-    ArmFrag,
-    HeroFrag,
-    Awake,
-    AwakeFrag,
-    TreasFrag,
-    Spirit,
-    Pet,
-    PetFrag,
-    GodArm,
-    GodArmFrag,
-    HalidomFrag,
-    Gem,
-    GodAnimal,
-    GodAnimalFrag,
-    HeroLegend,
-    HeroLegendFrag,
-    Brochure,
-    BrochureFrag,
-    BingFuFrag,
-    SoulSkill,
-    StatueFrag,
-    BingShuFrag,
-    JobSkillFrag,
-    YanWu,
-    YanWuFrag,
-    YanWuSoul,
-    Counsellor,
-    CounsellorFrag,
-    CounsellorEquip,
-    CounsellorEquipFrag,
-    SoulStone,
-    SoulStoneFrag,
-    SoulJade,
-    SoulJadeFrag,
-    WareHouse,
-    PloyFrag,
-    TopAnimal,
-    TopAnimalFrag,
-    GreatSealFrag,
+macro_rules! define_bag_categories {
+    ($(($var:ident, $key:literal, $lo:literal, $hi:literal, $max:literal, $stack:literal)),+ $(,)?) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        pub enum BagCategory { $($var),+ }
+
+        impl BagCategory {
+            pub const ALL: [BagCategory; 42] = [$(Self::$var),+];
+
+            pub const fn key_name(self) -> &'static str {
+                match self { $(Self::$var => $key),+ }
+            }
+
+            pub const fn gid_range(self) -> (u32, u32) {
+                match self { $(Self::$var => ($lo, $hi)),+ }
+            }
+
+            pub const fn default_max_grids(self) -> u32 {
+                match self { $(Self::$var => $max),+ }
+            }
+
+            pub const fn is_stackable(self) -> bool {
+                match self { $(Self::$var => $stack),+ }
+            }
+        }
+    };
+}
+
+define_bag_categories! {
+    (Treasure, "treasure", 10_001, 20_000, 150, false),
+    (Arm, "arm", 20_001, 30_000, 200, false),
+    (Item, "item", 30_001, 40_000, 300, true),
+    (ArmFrag, "fragment", 40_001, 50_000, 10_000, true),
+    (HeroFrag, "soul", 50_001, 60_000, 10_000, true),
+    (Awake, "awake", 60_001, 70_000, 100, false),
+    (AwakeFrag, "awake_fragment", 70_001, 80_000, 10_000, true),
+    (TreasFrag, "treasure_fragment", 80_001, 90_000, 10_000, true),
+    (Spirit, "spirit", 90_001, 100_000, 200, false),
+    (Pet, "pet", 100_001, 110_000, 200, false),
+    (PetFrag, "pet_fragment", 200_001, 210_000, 10_000, true),
+    (GodArm, "god_arm", 210_001, 220_000, 200, false),
+    (GodArmFrag, "god_arm_fragment", 220_001, 230_000, 10_000, true),
+    (HalidomFrag, "halidom_fragment", 230_001, 240_000, 10_000, true),
+    (Gem, "gem", 240_001, 250_000, 200, true),
+    (GodAnimal, "god_animal", 310_001, 320_000, 100, false),
+    (GodAnimalFrag, "god_animal_fragment", 320_001, 330_000, 10_000, true),
+    (HeroLegend, "hero_legend", 410_001, 420_000, 10_000, true),
+    (HeroLegendFrag, "hero_legend_fragment", 420_001, 430_000, 10_000, true),
+    (Brochure, "brochure", 510_001, 520_000, 10_000, true),
+    (BrochureFrag, "brochure_fragment", 520_001, 530_000, 10_000, true),
+    (BingFuFrag, "bingfu_fragment", 530_001, 540_000, 10_000, true),
+    (SoulSkill, "soul_skill", 540_001, 550_000, 10_000, true),
+    (StatueFrag, "statue_fragment", 550_001, 560_000, 10_000, true),
+    (BingShuFrag, "bingshu_fragment", 560_001, 570_000, 10_000, true),
+    (JobSkillFrag, "jobskill_fragment", 570_001, 580_000, 10_000, true),
+    (YanWu, "yanwu", 580_001, 590_000, 200, false),
+    (YanWuFrag, "yanwu_fragment", 590_001, 600_000, 10_000, true),
+    (YanWuSoul, "yanwu_soul", 600_001, 610_000, 10_000, true),
+    (Counsellor, "counsellor", 610_001, 620_000, 10_000, false),
+    (CounsellorFrag, "counsellor_fragment", 620_001, 630_000, 10_000, true),
+    (CounsellorEquip, "counsellor_equip", 630_001, 640_000, 10_000, false),
+    (CounsellorEquipFrag, "counsellor_equip_fragment", 640_001, 650_000, 10_000, true),
+    (SoulStone, "soul_stone", 650_001, 660_000, 10_000, false),
+    (SoulStoneFrag, "soul_stone_fragment", 660_001, 670_000, 10_000, true),
+    (SoulJade, "soul_jade", 670_001, 680_000, 10_000, false),
+    (SoulJadeFrag, "soul_jade_fragment", 680_001, 690_000, 10_000, true),
+    (WareHouse, "ware_house", 690_001, 700_000, 10_000, true),
+    (PloyFrag, "ploy_fragment", 700_001, 710_000, 10_000, true),
+    (TopAnimal, "top_animal", 710_001, 720_000, 200, false),
+    (TopAnimalFrag, "top_animal_fragment", 720_001, 730_000, 10_000, true),
+    (GreatSealFrag, "great_seal_fragment", 730_001, 740_000, 10_000, true),
 }
 
 impl BagCategory {
-    pub const ALL: [BagCategory; 42] = [
-        Self::Treasure,
-        Self::Arm,
-        Self::Item,
-        Self::ArmFrag,
-        Self::HeroFrag,
-        Self::Awake,
-        Self::AwakeFrag,
-        Self::TreasFrag,
-        Self::Spirit,
-        Self::Pet,
-        Self::PetFrag,
-        Self::GodArm,
-        Self::GodArmFrag,
-        Self::HalidomFrag,
-        Self::Gem,
-        Self::GodAnimal,
-        Self::GodAnimalFrag,
-        Self::HeroLegend,
-        Self::HeroLegendFrag,
-        Self::Brochure,
-        Self::BrochureFrag,
-        Self::BingFuFrag,
-        Self::SoulSkill,
-        Self::StatueFrag,
-        Self::BingShuFrag,
-        Self::JobSkillFrag,
-        Self::YanWu,
-        Self::YanWuFrag,
-        Self::YanWuSoul,
-        Self::Counsellor,
-        Self::CounsellorFrag,
-        Self::CounsellorEquip,
-        Self::CounsellorEquipFrag,
-        Self::SoulStone,
-        Self::SoulStoneFrag,
-        Self::SoulJade,
-        Self::SoulJadeFrag,
-        Self::WareHouse,
-        Self::PloyFrag,
-        Self::TopAnimal,
-        Self::TopAnimalFrag,
-        Self::GreatSealFrag,
-    ];
+    pub const fn grid_start(self) -> u32 { self.gid_range().0 }
+    pub const fn grid_end(self) -> u32 { self.gid_range().1 }
 
-    /// Exact Lua sub-bag key in `BagConsts.lua` / `bag.bagInfo`.
-    pub const fn key_name(self) -> &'static str {
-        match self {
-            Self::Treasure => "treasure",
-            Self::Arm => "arm",
-            Self::Item => "item",
-            Self::ArmFrag => "fragment",
-            Self::HeroFrag => "soul",
-            Self::Awake => "awake",
-            Self::AwakeFrag => "awake_fragment",
-            Self::TreasFrag => "treasure_fragment",
-            Self::Spirit => "spirit",
-            Self::Pet => "pet",
-            Self::PetFrag => "pet_fragment",
-            Self::GodArm => "god_arm",
-            Self::GodArmFrag => "god_arm_fragment",
-            Self::HalidomFrag => "halidom_fragment",
-            Self::Gem => "gem",
-            Self::GodAnimal => "god_animal",
-            Self::GodAnimalFrag => "god_animal_fragment",
-            Self::HeroLegend => "hero_legend",
-            Self::HeroLegendFrag => "hero_legend_fragment",
-            Self::Brochure => "brochure",
-            Self::BrochureFrag => "brochure_fragment",
-            Self::BingFuFrag => "bingfu_fragment",
-            Self::SoulSkill => "soul_skill",
-            Self::StatueFrag => "statue_fragment",
-            Self::BingShuFrag => "bingshu_fragment",
-            Self::JobSkillFrag => "jobskill_fragment",
-            Self::YanWu => "yanwu",
-            Self::YanWuFrag => "yanwu_fragment",
-            Self::YanWuSoul => "yanwu_soul",
-            Self::Counsellor => "counsellor",
-            Self::CounsellorFrag => "counsellor_fragment",
-            Self::CounsellorEquip => "counsellor_equip",
-            Self::CounsellorEquipFrag => "counsellor_equip_fragment",
-            Self::SoulStone => "soul_stone",
-            Self::SoulStoneFrag => "soul_stone_fragment",
-            Self::SoulJade => "soul_jade",
-            Self::SoulJadeFrag => "soul_jade_fragment",
-            Self::WareHouse => "ware_house",
-            Self::PloyFrag => "ploy_fragment",
-            Self::TopAnimal => "top_animal",
-            Self::TopAnimalFrag => "top_animal_fragment",
-            Self::GreatSealFrag => "great_seal_fragment",
-        }
-    }
-
-    /// Exact inclusive `(grid_start, grid_end)` range enforced by `BagData:getBagTypeByGid` (`BagData.lua`).
-    pub const fn gid_range(self) -> (u32, u32) {
-        match self {
-            Self::Treasure => (10_001, 20_000),
-            Self::Arm => (20_001, 30_000),
-            Self::Item => (30_001, 40_000),
-            Self::ArmFrag => (40_001, 50_000),
-            Self::HeroFrag => (50_001, 60_000),
-            Self::Awake => (60_001, 70_000),
-            Self::AwakeFrag => (70_001, 80_000),
-            Self::TreasFrag => (80_001, 90_000),
-            Self::Spirit => (90_001, 100_000),
-            Self::Pet => (100_001, 110_000),
-            Self::PetFrag => (200_001, 210_000),
-            Self::GodArm => (210_001, 220_000),
-            Self::GodArmFrag => (220_001, 230_000),
-            Self::HalidomFrag => (230_001, 240_000),
-            Self::Gem => (240_001, 250_000),
-            Self::GodAnimal => (310_001, 320_000),
-            Self::GodAnimalFrag => (320_001, 330_000),
-            Self::HeroLegend => (410_001, 420_000),
-            Self::HeroLegendFrag => (420_001, 430_000),
-            Self::Brochure => (510_001, 520_000),
-            Self::BrochureFrag => (520_001, 530_000),
-            Self::BingFuFrag => (530_001, 540_000),
-            Self::SoulSkill => (540_001, 550_000),
-            Self::StatueFrag => (550_001, 560_000),
-            Self::BingShuFrag => (560_001, 570_000),
-            Self::JobSkillFrag => (570_001, 580_000),
-            Self::YanWu => (580_001, 590_000),
-            Self::YanWuFrag => (590_001, 600_000),
-            Self::YanWuSoul => (600_001, 610_000),
-            Self::Counsellor => (610_001, 620_000),
-            Self::CounsellorFrag => (620_001, 630_000),
-            Self::CounsellorEquip => (630_001, 640_000),
-            Self::CounsellorEquipFrag => (640_001, 650_000),
-            Self::SoulStone => (650_001, 660_000),
-            Self::SoulStoneFrag => (660_001, 670_000),
-            Self::SoulJade => (670_001, 680_000),
-            Self::SoulJadeFrag => (680_001, 690_000),
-            Self::WareHouse => (690_001, 700_000),
-            Self::PloyFrag => (700_001, 710_000),
-            Self::TopAnimal => (710_001, 720_000),
-            Self::TopAnimalFrag => (720_001, 730_000),
-            Self::GreatSealFrag => (730_001, 740_000),
-        }
-    }
-
-    pub const fn grid_start(self) -> u32 {
-        self.gid_range().0
-    }
-
-    pub const fn grid_end(self) -> u32 {
-        self.gid_range().1
-    }
-
-    pub const fn default_max_grids(self) -> u32 {
-        match self {
-            Self::Item => 300,
-            Self::Arm
-            | Self::Spirit
-            | Self::Pet
-            | Self::GodArm
-            | Self::Gem
-            | Self::YanWu
-            | Self::TopAnimal => 200,
-            Self::Treasure => 150,
-            Self::Awake | Self::GodAnimal => 100,
-            _ => 10_000,
-        }
-    }
-
-    pub const fn is_stackable(self) -> bool {
-        !matches!(
-            self,
-            Self::Arm
-                | Self::Treasure
-                | Self::Awake
-                | Self::Spirit
-                | Self::Pet
-                | Self::GodArm
-                | Self::GodAnimal
-                | Self::YanWu
-                | Self::Counsellor
-                | Self::CounsellorEquip
-                | Self::SoulStone
-                | Self::SoulJade
-                | Self::TopAnimal
-        )
-    }
-
-    /// Resolves a `gid` back to its owning sub-bag (`BagData:getBagTypeByGid`).
     pub fn from_gid(gid: u32) -> Option<Self> {
-        for cat in Self::ALL {
-            let (lo, hi) = cat.gid_range();
-            if gid >= lo && gid <= hi {
-                return Some(cat);
-            }
-        }
-        None
+        Self::ALL.into_iter().find(|c| {
+            let (lo, hi) = c.gid_range();
+            gid >= lo && gid <= hi
+        })
     }
 
-    /// Classifies an item template ID into its exact `vnsg2` bag sub-table (`ItemFactory.lua:278-374`).
     pub fn from_template_id(tid: u32) -> Self {
         match tid {
-            10_001..=40_000 => Self::Item,
+            10_001..=40_000 | 1_100_001..=1_300_000 | 1_500_001..=1_600_000 | 1_800_001..=1_850_000 => Self::Item,
             50_001..=60_000 => Self::HeroFrag,
             100_001..=180_000 => Self::Arm,
             180_001..=200_000 => Self::Treasure,
@@ -269,14 +103,13 @@ impl BagCategory {
             800_001..=900_000 => Self::Brochure,
             900_001..=1_000_000 => Self::HalidomFrag,
             1_000_001..=1_100_000 => Self::Gem,
-            1_100_001..=1_300_000 | 1_500_001..=1_600_000 | 1_800_001..=1_850_000 => Self::Item,
             1_300_001..=1_400_000 => Self::BingFuFrag,
             1_400_001..=1_500_000 => Self::SoulSkill,
             1_600_001..=1_700_000 => Self::StatueFrag,
             1_700_001..=1_800_000 => Self::BingShuFrag,
             1_850_001..=1_900_000 => Self::JobSkillFrag,
             3_100_001..=3_200_000 => Self::ArmFrag,
-            3_200_001..=3_300_000 => Self::TreasFrag,
+            3_200_001..=3_300_000 | 400_000_001..=500_000_000 => Self::TreasFrag,
             3_300_001..=3_400_000 => Self::AwakeFrag,
             3_400_001..=3_500_000 => Self::PetFrag,
             3_500_001..=3_600_000 => Self::GodArmFrag,
@@ -299,14 +132,11 @@ impl BagCategory {
             5_400_001..=5_500_000 => Self::TopAnimal,
             5_500_001..=5_600_000 => Self::TopAnimalFrag,
             5_600_001..=5_700_000 => Self::GreatSealFrag,
-            400_000_001..=500_000_000 => Self::TreasFrag,
             _ => Self::Item,
         }
     }
 }
 
-/// Builds non-nil `va_item_text` defaults required by `ArmItem.lua`, `TreasureItem.lua`,
-/// `AwakeItem.lua`, `PetItem.lua`, and `GodItem.lua`.
 fn default_va_item_text_dto(cat: BagCategory) -> DtoValue {
     match cat {
         BagCategory::Arm
@@ -329,7 +159,6 @@ fn default_va_item_text_dto(cat: BagCategory) -> DtoValue {
     }
 }
 
-/// Single inventory slot item matching `BagData.lua` (`item_id`, `item_template_id`, `item_num`, `item_time`, `va_item_text`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BagItem {
     pub gid: u32,
@@ -341,25 +170,22 @@ pub struct BagItem {
 
 impl BagItem {
     pub fn to_dto(&self) -> DtoValue {
-        let cat = BagCategory::from_template_id(self.item_template_id);
         DtoValue::map([
             ("item_id", DtoValue::from(self.item_id)),
             ("item_template_id", DtoValue::from(self.item_template_id)),
             ("item_num", DtoValue::from(self.item_num)),
             ("item_time", DtoValue::from(self.item_time)),
-            ("va_item_text", default_va_item_text_dto(cat)),
+            ("va_item_text", default_va_item_text_dto(BagCategory::from_template_id(self.item_template_id))),
         ])
     }
 }
 
-/// Delta entry emitted in `bag.update` (`CS_BAG_PUSH_UPDATE`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BagDelta {
     Upsert(BagItem),
     Remove { gid: u32 },
 }
 
-/// Player inventory state supporting stacking, consumption, `bag.bagInfo`, and `bag.update` pushes.
 #[derive(Debug, Clone)]
 pub struct BagState {
     pub slots: BTreeMap<u32, BagItem>,
@@ -368,27 +194,19 @@ pub struct BagState {
 }
 
 impl Default for BagState {
-    fn default() -> Self {
-        Self::new()
-    }
+    fn default() -> Self { Self::new() }
 }
 
 impl BagState {
     pub fn new() -> Self {
-        let mut grid_max = BTreeMap::new();
-        for cat in BagCategory::ALL {
-            grid_max.insert(cat, cat.default_max_grids());
-        }
         Self {
             slots: BTreeMap::new(),
-            grid_max,
+            grid_max: BagCategory::ALL.into_iter().map(|c| (c, c.default_max_grids())).collect(),
             next_item_id: 90_000_001,
         }
     }
 
-    pub fn next_item_id(&self) -> u64 {
-        self.next_item_id
-    }
+    pub fn next_item_id(&self) -> u64 { self.next_item_id }
 
     pub fn set_next_item_id(&mut self, next_id: u64) {
         if next_id > self.next_item_id {
@@ -397,11 +215,7 @@ impl BagState {
     }
 
     pub fn count_by_tid(&self, tid: u32) -> u32 {
-        self.slots
-            .values()
-            .filter(|it| it.item_template_id == tid)
-            .map(|it| it.item_num)
-            .sum()
+        self.slots.values().filter(|it| it.item_template_id == tid).map(|it| it.item_num).sum()
     }
 
     pub fn used_grids(&self, cat: BagCategory) -> u32 {
@@ -409,55 +223,28 @@ impl BagState {
         self.slots.range(start..=end).count() as u32
     }
 
-    pub fn is_category_full(&self, cat: BagCategory) -> bool {
-        let max = self
-            .grid_max
-            .get(&cat)
-            .copied()
-            .unwrap_or(cat.default_max_grids());
-        self.used_grids(cat) >= max
+    fn max_grids(&self, cat: BagCategory) -> u32 {
+        self.grid_max.get(&cat).copied().unwrap_or(cat.default_max_grids())
     }
 
-    fn allocate_single_slot(
-        &mut self,
-        cat: BagCategory,
-        tid: u32,
-        qty: u32,
-        now_ts: u64,
-    ) -> Result<BagItem, &'static str> {
+    pub fn is_category_full(&self, cat: BagCategory) -> bool {
+        self.used_grids(cat) >= self.max_grids(cat)
+    }
+
+    fn allocate_single_slot(&mut self, cat: BagCategory, tid: u32, qty: u32, now_ts: u64) -> Result<BagItem, &'static str> {
         if self.is_category_full(cat) {
             return Err("bag_full");
         }
         let (start, range_end) = cat.gid_range();
-        let max = self
-            .grid_max
-            .get(&cat)
-            .copied()
-            .unwrap_or(cat.default_max_grids());
-        let cap_end = start.saturating_add(max.saturating_sub(1)).min(range_end);
-        let mut chosen_gid = None;
-        for candidate in start..=cap_end {
-            if !self.slots.contains_key(&candidate) {
-                chosen_gid = Some(candidate);
-                break;
-            }
-        }
-        let gid = chosen_gid.ok_or("bag_full")?;
+        let cap_end = start.saturating_add(self.max_grids(cat).saturating_sub(1)).min(range_end);
+        let gid = (start..=cap_end).find(|c| !self.slots.contains_key(c)).ok_or("bag_full")?;
         let item_id = self.next_item_id;
         self.next_item_id += 1;
-        let item = BagItem {
-            gid,
-            item_id,
-            item_template_id: tid,
-            item_num: qty,
-            item_time: now_ts,
-        };
+        let item = BagItem { gid, item_id, item_template_id: tid, item_num: qty, item_time: now_ts };
         self.slots.insert(gid, item.clone());
         Ok(item)
     }
 
-    /// Adds `qty` of `tid`, stacking onto an existing slot for stackable items/fragments or allocating new `gid`(s)
-    /// within the authentic `BagData:getBagTypeByGid` sub-bag range.
     pub fn add_item(&mut self, tid: u32, qty: u32, now_ts: u64) -> Result<Vec<BagDelta>, &'static str> {
         if qty == 0 {
             return Ok(Vec::new());
@@ -465,38 +252,19 @@ impl BagState {
         let cat = BagCategory::from_template_id(tid);
         if cat.is_stackable() {
             let (start, end) = cat.gid_range();
-            if let Some((_, existing)) = self
-                .slots
-                .range_mut(start..=end)
-                .find(|(_, it)| it.item_template_id == tid)
-            {
+            if let Some((_, existing)) = self.slots.range_mut(start..=end).find(|(_, it)| it.item_template_id == tid) {
                 existing.item_num = existing.item_num.saturating_add(qty);
                 existing.item_time = now_ts;
                 return Ok(vec![BagDelta::Upsert(existing.clone())]);
             }
-            let item = self.allocate_single_slot(cat, tid, qty, now_ts)?;
-            return Ok(vec![BagDelta::Upsert(item)]);
+            return Ok(vec![BagDelta::Upsert(self.allocate_single_slot(cat, tid, qty, now_ts)?)]);
         }
-
-        // Non-stackable equipment (`Arm`, `Treasure`, `GodArm`, `SoulStone`, `TopAnimal`, etc.):
-        // check space up front so allocation is atomic, then allocate one grid per instance.
-        let max = self
-            .grid_max
-            .get(&cat)
-            .copied()
-            .unwrap_or(cat.default_max_grids());
-        if self.used_grids(cat).saturating_add(qty) > max {
+        if self.used_grids(cat).saturating_add(qty) > self.max_grids(cat) {
             return Err("bag_full");
         }
-        let mut deltas = Vec::with_capacity(qty as usize);
-        for _ in 0..qty {
-            let item = self.allocate_single_slot(cat, tid, 1, now_ts)?;
-            deltas.push(BagDelta::Upsert(item));
-        }
-        Ok(deltas)
+        (0..qty).map(|_| self.allocate_single_slot(cat, tid, 1, now_ts).map(BagDelta::Upsert)).collect()
     }
 
-    /// Consumes `qty` of `tid` across matching slots, emitting `BagDelta::Upsert` or `BagDelta::Remove`.
     pub fn consume_item(&mut self, tid: u32, qty: u32) -> Result<Vec<BagDelta>, &'static str> {
         if qty == 0 {
             return Ok(Vec::new());
@@ -505,14 +273,9 @@ impl BagState {
             return Err("not_enough_items");
         }
         let mut remaining = qty;
-        let matching_gids: Vec<u32> = self
-            .slots
-            .iter()
-            .filter(|(_, it)| it.item_template_id == tid)
-            .map(|(&gid, _)| gid)
-            .collect();
+        let gids: Vec<u32> = self.slots.iter().filter(|(_, it)| it.item_template_id == tid).map(|(&g, _)| g).collect();
         let mut deltas = Vec::new();
-        for gid in matching_gids {
+        for gid in gids {
             if remaining == 0 {
                 break;
             }
@@ -531,7 +294,6 @@ impl BagState {
         Ok(deltas)
     }
 
-    /// Builds the full `bag.bagInfo` response table expected by `BagData:parseData`.
     pub fn to_bag_info_dto(&self) -> DtoValue {
         let mut grid_start = BTreeMap::new();
         let mut grid_max_num = BTreeMap::new();
@@ -541,24 +303,17 @@ impl BagState {
         for cat in BagCategory::ALL {
             let name = cat.key_name().to_owned();
             let (start, end) = cat.gid_range();
-            let max = self
-                .grid_max
-                .get(&cat)
-                .copied()
-                .unwrap_or(cat.default_max_grids());
             grid_start.insert(name.clone(), DtoValue::from(start));
-            grid_max_num.insert(name.clone(), DtoValue::from(max));
+            grid_max_num.insert(name.clone(), DtoValue::from(self.max_grids(cat)));
             grid_open_times.insert(name.clone(), DtoValue::from(0u32));
-
-            let mut sub_map = BTreeMap::new();
-            for (&gid, item) in self.slots.range(start..=end) {
-                if item.item_num > 0 {
-                    sub_map.insert(gid.to_string(), item.to_dto());
-                }
-            }
+            let sub_map: BTreeMap<String, DtoValue> = self
+                .slots
+                .range(start..=end)
+                .filter(|(_, item)| item.item_num > 0)
+                .map(|(&gid, item)| (gid.to_string(), item.to_dto()))
+                .collect();
             root.insert(name, DtoValue::Map(sub_map));
         }
-
         root.insert("daily_use".to_owned(), DtoValue::Map(BTreeMap::new()));
         root.insert("gridStart".to_owned(), DtoValue::Map(grid_start));
         root.insert("gridMaxNum".to_owned(), DtoValue::Map(grid_max_num));
@@ -566,37 +321,22 @@ impl BagState {
         DtoValue::Map(root)
     }
 
-    /// Builds the live `bag.update` push packet (`ret = [ { [gid] = ItemDto_or_Empty } ]`)
-    /// matching `BagData:onpushReceiveData(ret)` -> `self:updateItemTb(ret[1])`.
-    /// When a stack reaches `0` (either via `BagDelta::Remove` or `Upsert` with `item_num == 0`),
-    /// emits an empty map `{}` at `[gidStr]` so `BagData:updateItemTb` sees `item_id == nil` and deletes the slot.
     pub fn build_update_push(deltas: &[BagDelta], now_ts: u64) -> Option<PushPacket> {
         if deltas.is_empty() {
             return None;
         }
-        let mut map = BTreeMap::new();
-        for delta in deltas {
-            match delta {
-                BagDelta::Upsert(item) if item.item_num > 0 => {
-                    map.insert(item.gid.to_string(), item.to_dto());
-                }
-                BagDelta::Upsert(item) => {
-                    map.insert(item.gid.to_string(), DtoValue::Map(BTreeMap::new()));
-                }
-                BagDelta::Remove { gid } => {
-                    map.insert(gid.to_string(), DtoValue::Map(BTreeMap::new()));
-                }
-            }
-        }
-        Some(PushPacket::new(
-            push::BAG_UPDATE,
-            DtoValue::array([DtoValue::Map(map)]),
-            now_ts,
-        ))
+        let map: BTreeMap<String, DtoValue> = deltas
+            .iter()
+            .map(|d| match d {
+                BagDelta::Upsert(item) if item.item_num > 0 => (item.gid.to_string(), item.to_dto()),
+                BagDelta::Upsert(item) => (item.gid.to_string(), DtoValue::Map(BTreeMap::new())),
+                BagDelta::Remove { gid } => (gid.to_string(), DtoValue::Map(BTreeMap::new())),
+            })
+            .collect();
+        Some(PushPacket::new(push::BAG_UPDATE, DtoValue::array([DtoValue::Map(map)]), now_ts))
     }
 }
 
-/// Single hero instance matching `HerosData.lua` (`HeroInfo.lua:109-151`) and `BaseUnit.lua`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeroInstance {
     pub hid: u64,
@@ -607,7 +347,6 @@ pub struct HeroInstance {
     pub upgrade_level: u32,
     pub awake_rank: u32,
     pub awake_level: u32,
-    pub gold_rank: u32,
     pub dress_id: u32,
     pub country: u32,
     pub quality: u32,
@@ -617,10 +356,6 @@ pub struct HeroInstance {
     pub pdef: i64,
     pub mdef: i64,
     pub speed: i64,
-    pub init_rage: i32,
-    pub max_rage: i32,
-    pub extra_attrs: BTreeMap<u32, i64>,
-    pub cached_fc: u64,
     pub normal_skill_id: u32,
     pub rage_skill_id: u32,
 }
@@ -635,51 +370,34 @@ impl HeroInstance {
             .filter(|e| e.country > 0)
             .map(|e| u32::from(e.country))
             .unwrap_or_else(|| match htid / 100 {
-                1 | 101 => 1, // Wei
-                2 | 102 => 2, // Shu
-                3 | 103 => 3, // Wu
-                4 | 104 => 4, // Qun
+                1 | 101 => 1,
+                2 | 102 => 2,
+                3 | 103 => 3,
+                4 | 104 => 4,
                 _ => (htid % 4) + 1,
             });
         let quality = gserver_data::hero_by_htid(htid)
             .map(|tpl| u32::from(tpl.init_quality))
             .unwrap_or_else(|| {
-                if htid >= 20_000
-                    || matches!(htid, 101 | 102 | 201 | 202 | 301 | 302 | 401 | 402)
-                {
-                    6 // Red
+                if htid >= 20_000 || matches!(htid, 101 | 102 | 201 | 202 | 301 | 302 | 401 | 402) {
+                    6
                 } else if (103..=418).contains(&htid) && (htid % 100) < 20 {
-                    5 // Orange
+                    5
                 } else if (htid % 100) < 55 {
-                    4 // Purple
+                    4
                 } else if (htid % 100) < 62 {
-                    3 // Blue
+                    3
                 } else {
-                    2 // Green
+                    2
                 }
             });
+        let q_mult = i64::from(quality);
         let lv_clamped = level.max(1);
-        let calc = gserver_data::combat_stats::compute_single_hero_stats(
-            &gserver_data::combat_stats::HeroCalcInput {
-                hid,
-                htid,
-                level: lv_clamped,
-                awake_rank,
-                ..Default::default()
-            },
-            false,
-        );
-        let curve_id = if htid <= 36 {
-            1
-        } else {
-            gserver_data::hero_by_htid(htid)
-                .map(|h| h.exp_curve_id)
-                .unwrap_or(2)
-        };
-        let init_exp = gserver_data::exp_curve_by_id(curve_id)
-            .map(|c| c.total_exp_for_level(lv_clamped))
-            .unwrap_or(0);
-        let resolved_skills = gserver_data::resolve_hero_battle_skills_with_awake(htid, awake_rank);
+        let lv = i64::from(lv_clamped);
+        let max_hp = 1_200 * q_mult + lv * 350 * q_mult;
+        let curve_id = if htid <= 36 { 1 } else { gserver_data::hero_by_htid(htid).map_or(2, |h| h.exp_curve_id) };
+        let init_exp = gserver_data::exp_curve_by_id(curve_id).map_or(0, |c| c.total_exp_for_level(lv_clamped));
+        let skills = gserver_data::resolve_hero_battle_skills_with_awake(htid, awake_rank);
         Self {
             hid,
             htid,
@@ -689,128 +407,80 @@ impl HeroInstance {
             upgrade_level: 0,
             awake_rank,
             awake_level: 0,
-            gold_rank: 0,
             dress_id: 0,
             country,
             quality,
-            max_hp: calc.max_hp,
-            cur_hp: calc.max_hp,
-            atk: calc.atk,
-            pdef: calc.pdef,
-            mdef: calc.mdef,
-            speed: calc.speed,
-            init_rage: calc.init_rage,
-            max_rage: calc.max_rage,
-            extra_attrs: calc.extra_attrs,
-            cached_fc: calc.hero_fc,
-            normal_skill_id: resolved_skills.normal_skill_id,
-            rage_skill_id: resolved_skills.rage_skill_id,
+            max_hp,
+            cur_hp: max_hp,
+            atk: 220 * q_mult + lv * 55 * q_mult,
+            pdef: 110 * q_mult + lv * 28 * q_mult,
+            mdef: 110 * q_mult + lv * 28 * q_mult,
+            speed: 100 + q_mult * 15 + lv * 2,
+            normal_skill_id: skills.normal_skill_id,
+            rage_skill_id: skills.rage_skill_id,
         }
     }
 
     pub fn recalculate_stats(&mut self) {
-        let calc = gserver_data::combat_stats::compute_single_hero_stats(
-            &gserver_data::combat_stats::HeroCalcInput {
-                hid: self.hid,
-                htid: self.htid,
-                level: self.level.max(1),
-                evolve_level: self.evolve_level,
-                upgrade_level: self.upgrade_level,
-                awake_rank: self.awake_rank,
-                awake_level: self.awake_level,
-                gold_rank: self.gold_rank,
-                dress_id: self.dress_id,
-                ..Default::default()
-            },
-            false,
-        );
-        let resolved_skills =
-            gserver_data::resolve_hero_battle_skills_with_awake(self.htid, self.awake_rank);
-        self.max_hp = calc.max_hp;
-        self.cur_hp = calc.max_hp;
-        self.atk = calc.atk;
-        self.pdef = calc.pdef;
-        self.mdef = calc.mdef;
-        self.speed = calc.speed;
-        self.init_rage = calc.init_rage;
-        self.max_rage = calc.max_rage;
-        self.extra_attrs = calc.extra_attrs;
-        self.cached_fc = calc.hero_fc;
-        self.normal_skill_id = resolved_skills.normal_skill_id;
-        self.rage_skill_id = resolved_skills.rage_skill_id;
+        let fresh = Self::from_template_with_awake(self.hid, self.htid, self.level, self.awake_rank);
+        self.max_hp = fresh.max_hp;
+        self.cur_hp = fresh.max_hp;
+        self.atk = fresh.atk;
+        self.pdef = fresh.pdef;
+        self.mdef = fresh.mdef;
+        self.speed = fresh.speed;
+        self.normal_skill_id = fresh.normal_skill_id;
+        self.rage_skill_id = fresh.rage_skill_id;
     }
 
     pub fn fight_force(&self) -> u64 {
-        if self.cached_fc > 0 {
-            return self.cached_fc;
-        }
-        (self.max_hp.max(0) as u64)
-            .saturating_add((self.atk.max(0) as u64).saturating_mul(10))
-            .saturating_add((self.pdef.max(0) as u64).saturating_mul(5))
-            .saturating_add((self.mdef.max(0) as u64).saturating_mul(5))
+        (self.max_hp as u64 / 5) + (self.atk as u64 * 4) + (self.pdef as u64 * 2) + (self.mdef as u64 * 2) + (self.speed as u64 * 3)
     }
 
-    /// Builds exact `HeroInfoDto` expected by `HeroInfo:init` (`scripts/game/struct/hero/HeroInfo.lua:108-151`):
-    /// - `hero_star_level = 1` (MUST be `1`, NOT `0`, because in Lua `0 or 1` evaluates to `0` -> `star_level = -1`!)
-    /// - `is_lock = 0` (`data["is_lock"]`)
-    /// - complete `va_hero` & `va_*` subtables so wash/star/gold/inlay readers never hit `nil`.
     pub fn to_hero_dto(&self) -> DtoValue {
-        let va_hero = DtoValue::map([
-            ("skillBook", DtoValue::Map(BTreeMap::new())),
-            ("lock", DtoValue::from(0u32)),
-            ("wash", DtoValue::Map(BTreeMap::new())),
-            ("star", DtoValue::Map(BTreeMap::new())),
+        let mut m = BTreeMap::from([
+            ("hid".to_owned(), DtoValue::from(self.hid)),
+            ("htid".to_owned(), DtoValue::from(self.htid)),
+            ("level".to_owned(), DtoValue::from(self.level)),
+            ("exp".to_owned(), DtoValue::from(self.exp)),
+            ("evolve_level".to_owned(), DtoValue::from(self.evolve_level)),
+            ("upgrade_level".to_owned(), DtoValue::from(self.upgrade_level)),
+            ("awake_rank".to_owned(), DtoValue::from(self.awake_rank)),
+            ("awake_level".to_owned(), DtoValue::from(self.awake_level)),
+            ("dress_id".to_owned(), DtoValue::from(self.dress_id)),
+            ("hero_star_level".to_owned(), DtoValue::from(1u32)),
+            (
+                "va_hero".to_owned(),
+                DtoValue::map([
+                    ("skillBook", DtoValue::Map(BTreeMap::new())),
+                    ("lock", DtoValue::from(0u32)),
+                    ("wash", DtoValue::Map(BTreeMap::new())),
+                    ("star", DtoValue::Map(BTreeMap::new())),
+                ]),
+            ),
         ]);
-        DtoValue::map([
-            ("hid", DtoValue::from(self.hid)),
-            ("htid", DtoValue::from(self.htid)),
-            ("level", DtoValue::from(self.level)),
-            ("exp", DtoValue::from(self.exp)),
-            ("soul", DtoValue::from(0u32)),
-            ("evolve_level", DtoValue::from(self.evolve_level)),
-            ("upgrade_level", DtoValue::from(self.upgrade_level)),
-            ("awake_rank", DtoValue::from(self.awake_rank)),
-            ("awake_level", DtoValue::from(self.awake_level)),
-            ("dress_id", DtoValue::from(self.dress_id)),
-            ("hero_star_pos", DtoValue::from(0u32)),
-            ("hero_star_level", DtoValue::from(1u32)),
-            ("gold_rank", DtoValue::from(0u32)),
-            ("gold_level", DtoValue::from(0u32)),
-            ("gold_status", DtoValue::from(0u32)),
-            ("dark_gold_rank", DtoValue::from(0u32)),
-            ("dark_gold_level", DtoValue::from(0u32)),
-            ("purple_gold_rank", DtoValue::from(0u32)),
-            ("purple_gold_level", DtoValue::from(0u32)),
-            ("color_gold_rank", DtoValue::from(0u32)),
-            ("color_gold_level", DtoValue::from(0u32)),
-            ("nirvana_gold_rank", DtoValue::from(0u32)),
-            ("nirvana_gold_level", DtoValue::from(0u32)),
-            ("gild_gold_rank", DtoValue::from(0u32)),
-            ("gild_gold_level", DtoValue::from(0u32)),
-            ("iron_gold_rank", DtoValue::from(0u32)),
-            ("iron_gold_level", DtoValue::from(0u32)),
-            ("hero_pill_rank", DtoValue::from(0u32)),
-            ("hero_pill_level", DtoValue::from(0u32)),
-            ("is_lock", DtoValue::from(0u32)),
-            ("va_hero", va_hero),
-            ("va_fail_reward", DtoValue::Map(BTreeMap::new())),
-            ("va_use_wash", DtoValue::Map(BTreeMap::new())),
-            ("va_last_wash", DtoValue::Map(BTreeMap::new())),
-            ("va_wash_count", DtoValue::Map(BTreeMap::new())),
-            ("va_inlay", DtoValue::Map(BTreeMap::new())),
-            ("va_color_gold_gift", DtoValue::Map(BTreeMap::new())),
-            ("va_nirvana_gold_gift", DtoValue::Map(BTreeMap::new())),
-            ("va_gild_gold_gift", DtoValue::Map(BTreeMap::new())),
-            ("va_iron_gold_gift", DtoValue::Map(BTreeMap::new())),
-        ])
+        for k in [
+            "soul", "hero_star_pos", "gold_rank", "gold_level", "gold_status", "dark_gold_rank",
+            "dark_gold_level", "purple_gold_rank", "purple_gold_level", "color_gold_rank",
+            "color_gold_level", "nirvana_gold_rank", "nirvana_gold_level", "gild_gold_rank",
+            "gild_gold_level", "iron_gold_rank", "iron_gold_level", "hero_pill_rank",
+            "hero_pill_level", "is_lock",
+        ] {
+            m.insert(k.to_owned(), DtoValue::from(0u32));
+        }
+        for k in [
+            "va_fail_reward", "va_use_wash", "va_last_wash", "va_wash_count", "va_inlay",
+            "va_color_gold_gift", "va_nirvana_gold_gift", "va_gild_gold_gift", "va_iron_gold_gift",
+        ] {
+            m.insert(k.to_owned(), DtoValue::Map(BTreeMap::new()));
+        }
+        DtoValue::Map(m)
     }
 }
 
-/// Player hero roster and 6-slot active formation (`HeroFormationData.lua`).
 #[derive(Debug, Clone)]
 pub struct HeroRoster {
     pub heroes: BTreeMap<u64, HeroInstance>,
-    /// 6-slot lineup (`0` = empty, otherwise `hid`). Slot 0 is always the protagonist hero!
     pub formation: [u64; 6],
     next_hid: u64,
 }
@@ -823,53 +493,32 @@ impl HeroRoster {
     }
 
     pub fn new_with_protagonist(protagonist_htid: u32, level: u32) -> Self {
-        let mut heroes = BTreeMap::new();
         let main_hid = 10_000_001;
-        let main_hero = HeroInstance::from_template(main_hid, protagonist_htid, level);
-        heroes.insert(main_hid, main_hero);
-        Self {
-            heroes,
-            formation: [main_hid, 0, 0, 0, 0, 0],
-            next_hid: main_hid + 1,
-        }
+        let mut heroes = BTreeMap::new();
+        heroes.insert(main_hid, HeroInstance::from_template(main_hid, protagonist_htid, level));
+        Self { heroes, formation: [main_hid, 0, 0, 0, 0, 0], next_hid: main_hid + 1 }
     }
 
-    /// Recruits a hero into `HerosData` bench ONLY (`re.hero.new` push) without mutating `formation`
-    /// (`B-18`: Tavern Raffle & Shop hero summons never auto-deploy into active squad slots!).
-    pub fn recruit_hero_to_bench(
-        &mut self,
-        htid: u32,
-        level: u32,
-        now_ts: u64,
-    ) -> (HeroInstance, PushPacket) {
+    pub fn recruit_hero_to_bench(&mut self, htid: u32, level: u32, now_ts: u64) -> (HeroInstance, PushPacket) {
         let hid = self.next_hid;
         self.next_hid += 1;
         let hero = HeroInstance::from_template(hid, htid, level);
         self.heroes.insert(hid, hero.clone());
-        let mut push_map = BTreeMap::new();
-        push_map.insert(hid.to_string(), hero.to_hero_dto());
-        let pkt = PushPacket::new(push::HERO_NEW, DtoValue::Map(push_map), now_ts);
+        let pkt = PushPacket::new(push::HERO_NEW, DtoValue::Map(BTreeMap::from([(hid.to_string(), hero.to_hero_dto())])), now_ts);
         (hero, pkt)
     }
 
-    /// Recruits a hero and places into an open formation slot if available (used by GM `/hero` & campaign helpers).
     pub fn recruit_hero(&mut self, htid: u32, level: u32, now_ts: u64) -> (HeroInstance, PushPacket) {
         let (hero, pkt) = self.recruit_hero_to_bench(htid, level, now_ts);
         if !self.formation.contains(&hero.hid) {
-            if let Some(empty_slot) = self.formation.iter_mut().skip(1).find(|&&mut h| h == 0) {
-                *empty_slot = hero.hid;
+            if let Some(slot) = self.formation.iter_mut().skip(1).find(|&&mut h| h == 0) {
+                *slot = hero.hid;
             }
         }
         (hero, pkt)
     }
 
-    /// Sacrifices `count` unequipped bench heroes with `htid` (used by `ExchangeShop (27)` `need_item = [[5, htid, qty]]`),
-    /// returning their deleted `hid`s for `ret.arr_del_hid`.
-    pub fn remove_bench_heroes_by_htid(
-        &mut self,
-        htid: u32,
-        count: u32,
-    ) -> Result<Vec<u64>, &'static str> {
+    pub fn remove_bench_heroes_by_htid(&mut self, htid: u32, count: u32) -> Result<Vec<u64>, &'static str> {
         if count == 0 {
             return Ok(Vec::new());
         }
@@ -909,55 +558,87 @@ impl HeroRoster {
     }
 
     pub fn to_all_heroes_dto(&self) -> DtoValue {
-        let mut m = BTreeMap::new();
-        for (&hid, hero) in &self.heroes {
-            m.insert(hid.to_string(), hero.to_hero_dto());
-        }
-        DtoValue::Map(m)
+        DtoValue::Map(self.heroes.iter().map(|(&hid, h)| (hid.to_string(), h.to_hero_dto())).collect())
     }
 
-    /// Builds a crash-proof `formation.getPositionInfo` DTO matching `HeroFormationData:parseData`.
     pub fn to_formation_position_info_dto(&self) -> DtoValue {
-        let empty_obj = || DtoValue::Map(BTreeMap::new());
-        let spirit_6x6 = DtoValue::array((0..6).map(|_| {
-            DtoValue::array((0..6).map(|_| empty_obj()))
-        }));
-        let yanwu_6x4 = DtoValue::array((0..6).map(|_| {
-            DtoValue::array((0..4).map(|_| empty_obj()))
-        }));
-        let arming_6x4 = DtoValue::array((0..6).map(|_| empty_obj()));
-
+        let empty = || DtoValue::Map(BTreeMap::new());
+        let zeros = |n| DtoValue::array((0..n).map(|_| DtoValue::from(0u32)));
         DtoValue::map([
-            (
-                "position",
-                DtoValue::array(self.formation.iter().copied().map(DtoValue::from)),
-            ),
-            ("partner", DtoValue::array((0..8).map(|_| DtoValue::from(0u32)))),
-            ("buddy", DtoValue::array(Vec::<DtoValue>::new())),
-            ("buddyLevelInfo", DtoValue::array(Vec::<DtoValue>::new())),
-            ("godanimal", DtoValue::array((0..6).map(|_| DtoValue::from(0u32)))),
-            ("topanimal", DtoValue::array((0..6).map(|_| DtoValue::from(0u32)))),
+            ("position", DtoValue::array(self.formation.iter().copied().map(DtoValue::from))),
+            ("partner", zeros(8)),
+            ("buddy", DtoValue::Array(Vec::new())),
+            ("buddyLevelInfo", DtoValue::Array(Vec::new())),
+            ("godanimal", zeros(6)),
+            ("topanimal", zeros(6)),
             ("allHeros", self.to_all_heroes_dto()),
-            ("jointSkill", empty_obj()),
-            ("arming", arming_6x4),
-            ("spirit", spirit_6x6),
-            ("yanWu", yanwu_6x4),
-            ("brochure", empty_obj()),
-            ("soulSkill", empty_obj()),
-            ("bingfu", empty_obj()),
-            ("bingshu", empty_obj()),
-            ("jobSkill", empty_obj()),
-            ("arrCounsellor", DtoValue::array(Vec::<DtoValue>::new())),
-            ("soulStone", empty_obj()),
-            ("soulJade", empty_obj()),
+            ("jointSkill", empty()),
+            ("arming", DtoValue::array((0..6).map(|_| empty()))),
+            ("spirit", DtoValue::array((0..6).map(|_| DtoValue::array((0..6).map(|_| empty()))))),
+            ("yanWu", DtoValue::array((0..6).map(|_| DtoValue::array((0..4).map(|_| empty()))))),
+            ("brochure", empty()),
+            ("soulSkill", empty()),
+            ("bingfu", empty()),
+            ("bingshu", empty()),
+            ("jobSkill", empty()),
+            ("arrCounsellor", DtoValue::Array(Vec::new())),
+            ("soulStone", empty()),
+            ("soulJade", empty()),
             ("soulPower", DtoValue::from(0u32)),
             ("soulJadeQi", DtoValue::from(0u32)),
         ])
     }
 }
 
-/// Complete player session state (`UserData.lua`, `BagData.lua`, `HerosData.lua`),
-/// including all `PriceTypeConst` shop currencies verified in `priceicon.db` and `UserData.lua`.
+macro_rules! for_u64_currencies {
+    ($m:ident) => {
+        $m! {
+            (prestige, "prestige", 7, true, true),
+            (arena_coin, "arena_coin", 9, true, true),
+            (hero_soul, "hero_soul", 15, true, true),
+            (fame, "fame", 27, true, true),
+            (tower_num, "tower_coin", 10, true, true),
+            (business_coin, "business_coin", 16, false, true),
+            (clan_contri, "guild_point", 17 | 38, true, true),
+            (boss_coin, "boss_coin", 19, true, true),
+            (awake_coin, "awakeArm_coin", 20, true, true),
+            (rebel_coin, "rebel_coin", 23, true, true),
+            (pet_coin, "pet_coin", 28, true, true),
+            (world_coin, "world_team_coin", 29, true, true),
+            (world_person_score, "world_person_score", 31, false, true),
+            (lordwar_coin, "lordwar_coin", 32, false, true),
+            (godarm_coin, "godarm_coin", 33, true, true),
+            (god_animal_coin, "godanimal_coin", 34, true, true),
+            (god_animal_explore_coin, "god_animal_explore_coin", 65, false, true),
+            (star_soul, "star_soul", 37, true, true),
+            (hero_legend_coin, "hero_legend_coin", 39, true, true),
+            (brochure_coin, "brochure_coin", 46, false, true),
+            (huntdeer_coin, "huntdeer_coin", 50, false, true),
+            (bingfu_coin, "bingfu_coin", 53, false, true),
+            (darkgold_coin, "darkgold_coin", 57, false, true),
+            (classic_war_coin, "classic_war_coin", 61, false, true),
+            (bingshu_coin, "bingshu_coin", 63, false, true),
+            (devil_coin, "devil_coin", 64, false, true),
+            (country_war_coin, "country_war_coin", 66, false, true),
+            (skincoin_purple, "skincoin_purple", 67, false, true),
+            (skincoin_orange, "skincoin_orange", 68, false, true),
+            (skincoin_red, "skincoin_red", 69, false, true),
+            (skincoin_gold, "skincoin_gold", 70, false, true),
+            (skincoin_darkgold, "skincoin_darkgold", 71, false, true),
+            (unify_coin, "unify_coin", 72, false, true),
+            (first_ride_coin, "first_ride_coin", 77, false, true),
+            (soaring_coin, "soaring_coin", 78, false, true),
+            (cross_guild_coin, "cross_guild_coin", 81, false, true),
+            (qushuiyan_coin, "qushuiyan_coin", 82, false, true),
+            (voucher_coin, "voucher_coin", 87, false, true),
+            (time_machine_voucher_coin, "time_machine_voucher_coin", 99, false, true),
+            (babel_tower_coin, "babel_tower_coin", 100, false, false),
+            (iron_gold_coin, "iron_gold_coin", 106, false, true),
+            (tm_treasure_shop_coin, "tm_treasure_shop_coin", 201, false, true),
+        }
+    };
+}
+
 #[derive(Debug, Clone)]
 pub struct PlayerState {
     pub uid: u64,
@@ -983,79 +664,44 @@ pub struct PlayerState {
     pub arena_coin: u64,
     pub hero_soul: u64,
     pub fame: u64,
-    /// `PriceTypeConst 10 = TOWER_COIN` (`UserData.tower_coin`)
     pub tower_num: u64,
-    /// `PriceTypeConst 16 = TRADE_COIN` (`UserData.business_coin`)
     pub business_coin: u64,
-    /// `PriceTypeConst 17 = GUILD_CONTRIBUTION` (`LegionData.guild_point`)
     pub clan_contri: u64,
-    /// `PriceTypeConst 19 = WORLDBOSS` (`UserData.boss_coin`)
     pub boss_coin: u64,
-    /// `PriceTypeConst 20 = AWAKEARM_COIN` (`UserData.awakeArm_coin` / `jewel_num`)
     pub awake_coin: u64,
-    /// `PriceTypeConst 23 = REBEL_COIN` (`UserData.rebel_coin`)
     pub rebel_coin: u64,
-    /// `PriceTypeConst 28 = PET_COIN` (`UserData.pet_coin`)
     pub pet_coin: u64,
-    /// `PriceTypeConst 29 = TEAM_COIN` (`UserData.world_team_coin`)
     pub world_coin: u64,
-    /// `PriceTypeConst 31 = CROSS_COIN` (`UserData.world_person_score`)
     pub world_person_score: u64,
-    /// `PriceTypeConst 32 = LORDWAR_COIN` (`UserData.lordwar_coin`)
     pub lordwar_coin: u64,
-    /// `PriceTypeConst 33 = GODARM_COIN` (`UserData.godarm_coin`)
     pub godarm_coin: u64,
-    /// `PriceTypeConst 34 = GODANIMAL_COIN` (`UserData.godanimal_coin`)
     pub god_animal_coin: u64,
-    /// `PriceTypeConst 65` (`UserData.god_animal_explore_coin`)
     pub god_animal_explore_coin: u64,
-    /// `PriceTypeConst 37 = STAR_SOUL_COIN` (`UserData.star_soul`)
     pub star_soul: u64,
-    /// `PriceTypeConst 39 = HERO_LEGEND_COIN` (`UserData.hero_legend_coin`)
     pub hero_legend_coin: u64,
-    /// `HeroLegendRaffleData` currency (`UserData.legend_book_coin`)
     pub legend_book_coin: u64,
-    /// `PriceTypeConst 46 = BROCHURE_COIN` (`UserData.brochure_coin`)
     pub brochure_coin: u64,
-    /// `PriceTypeConst 50 = HUNT_DEER_COIN` (`UserData.huntdeer_coin`)
     pub huntdeer_coin: u64,
-    /// `PriceTypeConst 53 = BINGFU_COIN` (`UserData.bingfu_coin`)
     pub bingfu_coin: u64,
-    /// `PriceTypeConst 57 = DARK_GOLD_COIN` (`UserData.darkgold_coin`)
     pub darkgold_coin: u64,
-    /// `PriceTypeConst 61 = CLASSICWAR_COIN` (`UserData.classic_war_coin`)
     pub classic_war_coin: u64,
-    /// `PriceTypeConst 63 = BINGSHU_YANBINGYU` (`UserData.bingshu_coin`)
     pub bingshu_coin: u64,
-    /// `PriceTypeConst 64 = DEVIL_COIN` (`UserData.devil_coin`)
     pub devil_coin: u64,
-    /// `PriceTypeConst 66 = NATIONALWAR_COIN` (`UserData.country_war_coin`)
     pub country_war_coin: u64,
-    /// `PriceTypeConst 67..71 = SKINCOIN_*` (`GoldShop` Fashion tab `27..31`)
     pub skincoin_purple: u64,
     pub skincoin_orange: u64,
     pub skincoin_red: u64,
     pub skincoin_gold: u64,
     pub skincoin_darkgold: u64,
-    /// `PriceTypeConst 72 = UNIFY_WORLD_COIN` (`UserData.unify_coin`)
     pub unify_coin: u64,
-    /// `PriceTypeConst 77 = FIRST_RIDE_COIN` (`UserData.first_ride_coin`)
     pub first_ride_coin: u64,
-    /// `PriceTypeConst 78 = SOARING_COIN` (`UserData.soaring_coin`)
     pub soaring_coin: u64,
-    /// `PriceTypeConst 81 = CROSS_GUILD_COIN` (`UserData.cross_guild_coin`)
     pub cross_guild_coin: u64,
-    /// `PriceTypeConst 82 = QUSHUIYAN_SCORE` (`UserData.qushuiyan_coin`)
     pub qushuiyan_coin: u64,
-    /// `PriceTypeConst 87 = VOUCHER_COIN` (`UserData.voucher_coin`)
     pub voucher_coin: u64,
-    /// `PriceTypeConst 99 = TIME_MACHINE_VOUCHER_COIN` (`UserData.time_machine_voucher_coin`)
     pub time_machine_voucher_coin: u64,
-    /// `PriceTypeConst 100 = BABEL_TOWER_ITEM`
     pub babel_tower_coin: u64,
-    /// `PriceTypeConst 106 = IRON_GOLD_COIN` (`UserData.iron_gold_coin`)
     pub iron_gold_coin: u64,
-    /// `PriceTypeConst 201 = TIME_MACHINE_TREASURE_COIN` (`UserData_TM.tm_treasure_shop_coin`)
     pub tm_treasure_shop_coin: u64,
     pub dress_id: u32,
     pub title_id: u32,
@@ -1068,7 +714,6 @@ pub struct PlayerState {
     pub cross_guild_level: u32,
     pub cross_guild_icon: u32,
     pub server_id: String,
-    /// Must be 14-digit `"YYYYMMDDHHMMSS"` so `UserData:parseData` & `MainProxy:ctor` never crash!
     pub server_open_time: String,
     pub gm_enabled: bool,
     pub chat_ban_until: u64,
@@ -1077,74 +722,42 @@ pub struct PlayerState {
     pub roster: HeroRoster,
 }
 
-impl PlayerState {
-    pub const COPPER_CAP: i64 = 2_000_000_000;
-
-    /// Recover natural `execution` (+1 per 360s up to cap) and `energy` (+1 per 900s up to cap)
-    /// to stay in sync with client timers (`UserData:initExecutionTime` / `initEnergyTime`).
-    pub fn tick_stamina_recovery(&mut self, now_ts: u64) {
-        const EXEC_INTERVAL: u64 = 360;
-        const ENERGY_INTERVAL: u64 = 900;
-
-        let exec_cap = self.execution_max.max(150);
-        if now_ts > self.execution_time && self.execution_time > 0 {
-            if self.execution < exec_cap {
-                let ticks = (now_ts - self.execution_time) / EXEC_INTERVAL;
-                if ticks > 0 {
-                    let next_exec = self
-                        .execution
-                        .saturating_add(ticks.min(u32::MAX as u64) as u32)
-                        .min(exec_cap);
-                    self.execution = next_exec;
-                    self.execution_time = if next_exec >= exec_cap {
-                        now_ts
-                    } else {
-                        self.execution_time + ticks * EXEC_INTERVAL
-                    };
-                }
-            } else {
-                self.execution_time = now_ts;
+fn tick_pool(val: &mut u32, ts: &mut u64, cap: u32, interval: u64, now_ts: u64) {
+    if now_ts > *ts && *ts > 0 {
+        if *val < cap {
+            let ticks = (now_ts - *ts) / interval;
+            if ticks > 0 {
+                let next = val.saturating_add(ticks.min(u32::MAX as u64) as u32).min(cap);
+                *val = next;
+                *ts = if next >= cap { now_ts } else { *ts + ticks * interval };
             }
-        }
-
-        let energy_cap = self.energy_max.max(50);
-        if now_ts > self.energy_time && self.energy_time > 0 {
-            if self.energy < energy_cap {
-                let ticks = (now_ts - self.energy_time) / ENERGY_INTERVAL;
-                if ticks > 0 {
-                    let next_energy = self
-                        .energy
-                        .saturating_add(ticks.min(u32::MAX as u64) as u32)
-                        .min(energy_cap);
-                    self.energy = next_energy;
-                    self.energy_time = if next_energy >= energy_cap {
-                        now_ts
-                    } else {
-                        self.energy_time + ticks * ENERGY_INTERVAL
-                    };
-                }
-            } else {
-                self.energy_time = now_ts;
-            }
+        } else {
+            *ts = now_ts;
         }
     }
+}
 
-    /// Exact `vip.db` (`1000..=1016`) cumulative NB (`vip_exp`) thresholds for VIP `0..=16`.
+impl PlayerState {
+    pub const COPPER_CAP: i64 = 2_000_000_000;
     pub const VIP_RECHARGE_REQUIRE: [u64; 17] = [
         0, 60, 300, 1_000, 3_000, 5_000, 10_000, 20_000, 40_000, 60_000, 100_000, 150_000, 200_000,
         300_000, 500_000, 700_000, 1_000_000,
     ];
 
+    pub fn tick_stamina_recovery(&mut self, now_ts: u64) {
+        let exec_cap = self.execution_max.max(150);
+        let energy_cap = self.energy_max.max(50);
+        tick_pool(&mut self.execution, &mut self.execution_time, exec_cap, 360, now_ts);
+        tick_pool(&mut self.energy, &mut self.energy_time, energy_cap, 900, now_ts);
+    }
+
     pub fn vip_level_from_exp(vip_exp: u64) -> u32 {
-        let mut lv = 0u32;
-        for (idx, &req) in Self::VIP_RECHARGE_REQUIRE.iter().enumerate() {
-            if vip_exp >= req {
-                lv = idx as u32;
-            } else {
-                break;
-            }
-        }
-        lv
+        Self::VIP_RECHARGE_REQUIRE
+            .iter()
+            .enumerate()
+            .take_while(|(_, &req)| vip_exp >= req)
+            .last()
+            .map_or(0, |(idx, _)| idx as u32)
     }
 
     pub fn record_recharge_nb(&mut self, nb: u64) {
@@ -1154,157 +767,77 @@ impl PlayerState {
         self.gold = self.gold.saturating_add(i64::try_from(nb).unwrap_or(i64::MAX));
         self.gold_recharge_accum_all = self.gold_recharge_accum_all.saturating_add(nb);
         self.vip_exp = self.vip_exp.saturating_add(nb);
-        let computed = Self::vip_level_from_exp(self.vip_exp);
-        if computed > self.vip {
-            self.vip = computed;
-        }
+        self.vip = self.vip.max(Self::vip_level_from_exp(self.vip_exp));
         self.is_recharge = 1;
     }
 
     pub fn new(uid: u64, uname: impl Into<String>, utid: u32) -> Self {
-        let level = 1;
-        Self {
-            uid,
-            pid: format!("pid_{uid}"),
-            uname: uname.into(),
-            utid,
-            level,
-            exp: 0,
-            vip: 0,
-            vip_exp: 0,
-            is_recharge: 0,
-            gold_recharge_accum_all: 0,
-            gold: 500,
-            gold_bind: 0,
-            copper: 100_000,
-            execution: 120,
-            execution_max: 120,
-            execution_time: 0,
-            energy: 30,
-            energy_max: 30,
-            energy_time: 0,
-            prestige: 0,
-            arena_coin: 0,
-            hero_soul: 0,
-            fame: 0,
-            tower_num: 0,
-            business_coin: 0,
-            clan_contri: 0,
-            boss_coin: 0,
-            awake_coin: 0,
-            rebel_coin: 0,
-            pet_coin: 0,
-            world_coin: 0,
-            world_person_score: 0,
-            lordwar_coin: 0,
-            godarm_coin: 0,
-            god_animal_coin: 0,
-            god_animal_explore_coin: 0,
-            star_soul: 0,
-            hero_legend_coin: 0,
-            legend_book_coin: 0,
-            brochure_coin: 0,
-            huntdeer_coin: 0,
-            bingfu_coin: 0,
-            darkgold_coin: 0,
-            classic_war_coin: 0,
-            bingshu_coin: 0,
-            devil_coin: 0,
-            country_war_coin: 0,
-            skincoin_purple: 0,
-            skincoin_orange: 0,
-            skincoin_red: 0,
-            skincoin_gold: 0,
-            skincoin_darkgold: 0,
-            unify_coin: 0,
-            first_ride_coin: 0,
-            soaring_coin: 0,
-            cross_guild_coin: 0,
-            qushuiyan_coin: 0,
-            voucher_coin: 0,
-            time_machine_voucher_coin: 0,
-            babel_tower_coin: 0,
-            iron_gold_coin: 0,
-            tm_treasure_shop_coin: 0,
-            dress_id: 0,
-            title_id: 0,
-            avatar_id: utid,
-            quality: 4,
-            guild_id: 0,
-            guild_name: String::new(),
-            cross_guild_id: 0,
-            cross_guild_name: String::new(),
-            cross_guild_level: 1,
-            cross_guild_icon: 1,
-            server_id: "game2900161".to_owned(),
-            server_open_time: "20260101090000".to_owned(),
-            gm_enabled: true,
-            chat_ban_until: 0,
-            online_accum_secs: 1_800,
-            bag: BagState::new(),
-            roster: HeroRoster::new_with_protagonist(utid, level),
+        macro_rules! zero_fields {
+            ($(($field:ident, $wire:literal, $pat:pat, $add:literal, $dto:literal)),+ $(,)?) => {
+                Self {
+                    uid,
+                    pid: format!("pid_{uid}"),
+                    uname: uname.into(),
+                    utid,
+                    level: 1,
+                    exp: 0,
+                    vip: 0,
+                    vip_exp: 0,
+                    is_recharge: 0,
+                    gold_recharge_accum_all: 0,
+                    gold: 500,
+                    gold_bind: 0,
+                    copper: 100_000,
+                    execution: 120,
+                    execution_max: 120,
+                    execution_time: 0,
+                    energy: 30,
+                    energy_max: 30,
+                    energy_time: 0,
+                    $($field: 0,)+
+                    legend_book_coin: 0,
+                    dress_id: 0,
+                    title_id: 0,
+                    avatar_id: utid,
+                    quality: 4,
+                    guild_id: 0,
+                    guild_name: String::new(),
+                    cross_guild_id: 0,
+                    cross_guild_name: String::new(),
+                    cross_guild_level: 1,
+                    cross_guild_icon: 1,
+                    server_id: "game2900161".to_owned(),
+                    server_open_time: "20260101090000".to_owned(),
+                    gm_enabled: true,
+                    chat_ban_until: 0,
+                    online_accum_secs: 1_800,
+                    bag: BagState::new(),
+                    roster: HeroRoster::new_with_protagonist(utid, 1),
+                }
+            };
         }
+        for_u64_currencies!(zero_fields)
     }
 
-    pub fn fight_force(&self) -> u64 {
-        self.roster.total_fight_force()
-    }
+    pub fn fight_force(&self) -> u64 { self.roster.total_fight_force() }
 
-    /// Reads current balance for any `PriceTypeConst` currency ID (`priceicon.db` / `PriceTypeConst.lua`).
     pub fn currency_by_price_type(&self, price_type: u32) -> u64 {
-        match price_type {
-            1 => self.copper.max(0) as u64,
-            2 => self.gold.max(0) as u64,
-            3 => self.gold_bind.max(0) as u64,
-            7 => self.prestige,
-            9 => self.arena_coin,
-            10 => self.tower_num,
-            14 => u64::from(self.execution),
-            15 => self.hero_soul,
-            16 => self.business_coin,
-            17 | 38 => self.clan_contri,
-            18 => u64::from(self.energy),
-            19 => self.boss_coin,
-            20 => self.awake_coin,
-            23 => self.rebel_coin,
-            27 => self.fame,
-            28 => self.pet_coin,
-            29 => self.world_coin,
-            31 => self.world_person_score,
-            32 => self.lordwar_coin,
-            33 => self.godarm_coin,
-            34 => self.god_animal_coin,
-            37 => self.star_soul,
-            39 => self.hero_legend_coin,
-            46 => self.brochure_coin,
-            50 => self.huntdeer_coin,
-            53 => self.bingfu_coin,
-            57 => self.darkgold_coin,
-            61 => self.classic_war_coin,
-            63 => self.bingshu_coin,
-            64 => self.devil_coin,
-            65 => self.god_animal_explore_coin,
-            66 => self.country_war_coin,
-            67 => self.skincoin_purple,
-            68 => self.skincoin_orange,
-            69 => self.skincoin_red,
-            70 => self.skincoin_gold,
-            71 => self.skincoin_darkgold,
-            72 => self.unify_coin,
-            77 => self.first_ride_coin,
-            78 => self.soaring_coin,
-            81 => self.cross_guild_coin,
-            82 => self.qushuiyan_coin,
-            87 => self.voucher_coin,
-            99 => self.time_machine_voucher_coin,
-            100 => self.babel_tower_coin,
-            106 => self.iron_gold_coin,
-            201 => self.tm_treasure_shop_coin,
-            _ => 0,
+        macro_rules! get_curr {
+            ($(($field:ident, $wire:literal, $pat:pat, $add:literal, $dto:literal)),+ $(,)?) => {
+                match price_type {
+                    1 => self.copper.max(0) as u64,
+                    2 => self.gold.max(0) as u64,
+                    3 => self.gold_bind.max(0) as u64,
+                    14 => u64::from(self.execution),
+                    18 => u64::from(self.energy),
+                    $($pat => self.$field,)+
+                    _ => 0,
+                }
+            };
         }
+        for_u64_currencies!(get_curr)
     }
 
-    /// Deducts `amount` of `price_type`, returning the updated `(wire_key, DtoValue)` pair for `user.updateUser`.
     pub fn spend_currency_by_price_type(
         &mut self,
         price_type: u32,
@@ -1332,210 +865,22 @@ impl PlayerState {
                 _ => "not_enough_currency",
             });
         }
-        let field = match price_type {
-            1 => {
-                self.copper -= amount as i64;
-                ("copper", DtoValue::from(self.copper))
-            }
-            2 => {
-                self.gold -= amount as i64;
-                ("gold", DtoValue::from(self.gold))
-            }
-            3 => {
-                self.gold_bind -= amount as i64;
-                ("gold_bind", DtoValue::from(self.gold_bind))
-            }
-            7 => {
-                self.prestige -= amount;
-                ("prestige", DtoValue::from(self.prestige))
-            }
-            9 => {
-                self.arena_coin -= amount;
-                ("arena_coin", DtoValue::from(self.arena_coin))
-            }
-            10 => {
-                self.tower_num -= amount;
-                ("tower_coin", DtoValue::from(self.tower_num))
-            }
-            14 => {
-                self.execution = self.execution.saturating_sub(amount as u32);
-                ("execution", DtoValue::from(self.execution))
-            }
-            15 => {
-                self.hero_soul -= amount;
-                ("hero_soul", DtoValue::from(self.hero_soul))
-            }
-            16 => {
-                self.business_coin -= amount;
-                ("business_coin", DtoValue::from(self.business_coin))
-            }
-            17 | 38 => {
-                self.clan_contri -= amount;
-                ("guild_point", DtoValue::from(self.clan_contri))
-            }
-            18 => {
-                self.energy = self.energy.saturating_sub(amount as u32);
-                ("energy", DtoValue::from(self.energy))
-            }
-            19 => {
-                self.boss_coin -= amount;
-                ("boss_coin", DtoValue::from(self.boss_coin))
-            }
-            20 => {
-                self.awake_coin -= amount;
-                ("awakeArm_coin", DtoValue::from(self.awake_coin))
-            }
-            23 => {
-                self.rebel_coin -= amount;
-                ("rebel_coin", DtoValue::from(self.rebel_coin))
-            }
-            27 => {
-                self.fame -= amount;
-                ("fame", DtoValue::from(self.fame))
-            }
-            28 => {
-                self.pet_coin -= amount;
-                ("pet_coin", DtoValue::from(self.pet_coin))
-            }
-            29 => {
-                self.world_coin -= amount;
-                ("world_team_coin", DtoValue::from(self.world_coin))
-            }
-            31 => {
-                self.world_person_score -= amount;
-                ("world_person_score", DtoValue::from(self.world_person_score))
-            }
-            32 => {
-                self.lordwar_coin -= amount;
-                ("lordwar_coin", DtoValue::from(self.lordwar_coin))
-            }
-            33 => {
-                self.godarm_coin -= amount;
-                ("godarm_coin", DtoValue::from(self.godarm_coin))
-            }
-            34 => {
-                self.god_animal_coin -= amount;
-                ("godanimal_coin", DtoValue::from(self.god_animal_coin))
-            }
-            37 => {
-                self.star_soul -= amount;
-                ("star_soul", DtoValue::from(self.star_soul))
-            }
-            39 => {
-                self.hero_legend_coin -= amount;
-                ("hero_legend_coin", DtoValue::from(self.hero_legend_coin))
-            }
-            46 => {
-                self.brochure_coin -= amount;
-                ("brochure_coin", DtoValue::from(self.brochure_coin))
-            }
-            50 => {
-                self.huntdeer_coin -= amount;
-                ("huntdeer_coin", DtoValue::from(self.huntdeer_coin))
-            }
-            53 => {
-                self.bingfu_coin -= amount;
-                ("bingfu_coin", DtoValue::from(self.bingfu_coin))
-            }
-            57 => {
-                self.darkgold_coin -= amount;
-                ("darkgold_coin", DtoValue::from(self.darkgold_coin))
-            }
-            61 => {
-                self.classic_war_coin -= amount;
-                ("classic_war_coin", DtoValue::from(self.classic_war_coin))
-            }
-            63 => {
-                self.bingshu_coin -= amount;
-                ("bingshu_coin", DtoValue::from(self.bingshu_coin))
-            }
-            64 => {
-                self.devil_coin -= amount;
-                ("devil_coin", DtoValue::from(self.devil_coin))
-            }
-            65 => {
-                self.god_animal_explore_coin -= amount;
-                (
-                    "god_animal_explore_coin",
-                    DtoValue::from(self.god_animal_explore_coin),
-                )
-            }
-            66 => {
-                self.country_war_coin -= amount;
-                ("country_war_coin", DtoValue::from(self.country_war_coin))
-            }
-            67 => {
-                self.skincoin_purple -= amount;
-                ("skincoin_purple", DtoValue::from(self.skincoin_purple))
-            }
-            68 => {
-                self.skincoin_orange -= amount;
-                ("skincoin_orange", DtoValue::from(self.skincoin_orange))
-            }
-            69 => {
-                self.skincoin_red -= amount;
-                ("skincoin_red", DtoValue::from(self.skincoin_red))
-            }
-            70 => {
-                self.skincoin_gold -= amount;
-                ("skincoin_gold", DtoValue::from(self.skincoin_gold))
-            }
-            71 => {
-                self.skincoin_darkgold -= amount;
-                ("skincoin_darkgold", DtoValue::from(self.skincoin_darkgold))
-            }
-            72 => {
-                self.unify_coin -= amount;
-                ("unify_coin", DtoValue::from(self.unify_coin))
-            }
-            77 => {
-                self.first_ride_coin -= amount;
-                ("first_ride_coin", DtoValue::from(self.first_ride_coin))
-            }
-            78 => {
-                self.soaring_coin -= amount;
-                ("soaring_coin", DtoValue::from(self.soaring_coin))
-            }
-            81 => {
-                self.cross_guild_coin -= amount;
-                ("cross_guild_coin", DtoValue::from(self.cross_guild_coin))
-            }
-            82 => {
-                self.qushuiyan_coin -= amount;
-                ("qushuiyan_coin", DtoValue::from(self.qushuiyan_coin))
-            }
-            87 => {
-                self.voucher_coin -= amount;
-                ("voucher_coin", DtoValue::from(self.voucher_coin))
-            }
-            99 => {
-                self.time_machine_voucher_coin -= amount;
-                (
-                    "time_machine_voucher_coin",
-                    DtoValue::from(self.time_machine_voucher_coin),
-                )
-            }
-            100 => {
-                self.babel_tower_coin -= amount;
-                ("babel_tower_coin", DtoValue::from(self.babel_tower_coin))
-            }
-            106 => {
-                self.iron_gold_coin -= amount;
-                ("iron_gold_coin", DtoValue::from(self.iron_gold_coin))
-            }
-            201 => {
-                self.tm_treasure_shop_coin -= amount;
-                (
-                    "tm_treasure_shop_coin",
-                    DtoValue::from(self.tm_treasure_shop_coin),
-                )
-            }
-            _ => return Err("unsupported_currency"),
-        };
-        Ok(Some(field))
+        macro_rules! spend_curr {
+            ($(($field:ident, $wire:literal, $pat:pat, $add:literal, $dto:literal)),+ $(,)?) => {
+                match price_type {
+                    1 => { self.copper -= amount as i64; ("copper", DtoValue::from(self.copper)) }
+                    2 => { self.gold -= amount as i64; ("gold", DtoValue::from(self.gold)) }
+                    3 => { self.gold_bind -= amount as i64; ("gold_bind", DtoValue::from(self.gold_bind)) }
+                    14 => { self.execution = self.execution.saturating_sub(amount as u32); ("execution", DtoValue::from(self.execution)) }
+                    18 => { self.energy = self.energy.saturating_sub(amount as u32); ("energy", DtoValue::from(self.energy)) }
+                    $($pat => { self.$field -= amount; ($wire, DtoValue::from(self.$field)) })+
+                    _ => return Err("unsupported_currency"),
+                }
+            };
+        }
+        Ok(Some(for_u64_currencies!(spend_curr)))
     }
 
-    /// Grants `amount` of `price_type` (used when shop offers grant currency like `1=Copper`, `15=HeroSoul`, `37=StarSoul`).
     pub fn add_currency_by_price_type(
         &mut self,
         price_type: u32,
@@ -1544,115 +889,48 @@ impl PlayerState {
         if amount == 0 {
             return None;
         }
-        Some(match price_type {
-            1 => {
-                self.copper = self
-                    .copper
-                    .saturating_add(i64::try_from(amount).unwrap_or(i64::MAX))
-                    .min(Self::COPPER_CAP);
-                ("copper", DtoValue::from(self.copper))
-            }
-            2 => {
-                self.gold = self
-                    .gold
-                    .saturating_add(i64::try_from(amount).unwrap_or(i64::MAX));
-                ("gold", DtoValue::from(self.gold))
-            }
-            3 => {
-                self.gold_bind = self
-                    .gold_bind
-                    .saturating_add(i64::try_from(amount).unwrap_or(i64::MAX));
-                ("gold_bind", DtoValue::from(self.gold_bind))
-            }
-            7 => {
-                self.prestige = self.prestige.saturating_add(amount);
-                ("prestige", DtoValue::from(self.prestige))
-            }
-            9 => {
-                self.arena_coin = self.arena_coin.saturating_add(amount);
-                ("arena_coin", DtoValue::from(self.arena_coin))
-            }
-            10 => {
-                self.tower_num = self.tower_num.saturating_add(amount);
-                ("tower_coin", DtoValue::from(self.tower_num))
-            }
-            14 => {
-                self.execution = self
-                    .execution
-                    .saturating_add(u32::try_from(amount).unwrap_or(u32::MAX));
-                ("execution", DtoValue::from(self.execution))
-            }
-            15 => {
-                self.hero_soul = self.hero_soul.saturating_add(amount);
-                ("hero_soul", DtoValue::from(self.hero_soul))
-            }
-            17 | 38 => {
-                self.clan_contri = self.clan_contri.saturating_add(amount);
-                ("guild_point", DtoValue::from(self.clan_contri))
-            }
-            18 => {
-                self.energy = self
-                    .energy
-                    .saturating_add(u32::try_from(amount).unwrap_or(u32::MAX));
-                ("energy", DtoValue::from(self.energy))
-            }
-            19 => {
-                self.boss_coin = self.boss_coin.saturating_add(amount);
-                ("boss_coin", DtoValue::from(self.boss_coin))
-            }
-            20 => {
-                self.awake_coin = self.awake_coin.saturating_add(amount);
-                ("awakeArm_coin", DtoValue::from(self.awake_coin))
-            }
-            23 => {
-                self.rebel_coin = self.rebel_coin.saturating_add(amount);
-                ("rebel_coin", DtoValue::from(self.rebel_coin))
-            }
-            27 => {
-                self.fame = self.fame.saturating_add(amount);
-                ("fame", DtoValue::from(self.fame))
-            }
-            28 => {
-                self.pet_coin = self.pet_coin.saturating_add(amount);
-                ("pet_coin", DtoValue::from(self.pet_coin))
-            }
-            29 => {
-                self.world_coin = self.world_coin.saturating_add(amount);
-                ("world_team_coin", DtoValue::from(self.world_coin))
-            }
-            33 => {
-                self.godarm_coin = self.godarm_coin.saturating_add(amount);
-                ("godarm_coin", DtoValue::from(self.godarm_coin))
-            }
-            34 => {
-                self.god_animal_coin = self.god_animal_coin.saturating_add(amount);
-                ("godanimal_coin", DtoValue::from(self.god_animal_coin))
-            }
-            37 => {
-                self.star_soul = self.star_soul.saturating_add(amount);
-                ("star_soul", DtoValue::from(self.star_soul))
-            }
-            39 => {
-                self.hero_legend_coin = self.hero_legend_coin.saturating_add(amount);
-                ("hero_legend_coin", DtoValue::from(self.hero_legend_coin))
-            }
-            _ => return None,
-        })
-    }
-
-    /// Server-side helper computing unlocked formation positions (`1..=6`) from player `level`.
-    /// Note: never emitted over the wire in `user.getUser` or `user.updateUser`, because
-    /// `UserData:initConfig()` populates `self.hero_position_map` with integer keys `1..6`.
-    pub fn hero_position_map(&self) -> BTreeMap<String, DtoValue> {
-        let unlock_levels = [1u32, 1, 10, 18, 26, 32];
-        let mut map = BTreeMap::new();
-        for (idx, &req_lv) in unlock_levels.iter().enumerate() {
-            map.insert((idx + 1).to_string(), DtoValue::from(self.level >= req_lv));
+        macro_rules! add_curr {
+            ($(($field:ident, $wire:literal, $pat:pat, $add:literal, $dto:literal)),+ $(,)?) => {
+                match price_type {
+                    1 => {
+                        self.copper = self.copper.saturating_add(i64::try_from(amount).unwrap_or(i64::MAX)).min(Self::COPPER_CAP);
+                        Some(("copper", DtoValue::from(self.copper)))
+                    }
+                    2 => {
+                        self.gold = self.gold.saturating_add(i64::try_from(amount).unwrap_or(i64::MAX));
+                        Some(("gold", DtoValue::from(self.gold)))
+                    }
+                    3 => {
+                        self.gold_bind = self.gold_bind.saturating_add(i64::try_from(amount).unwrap_or(i64::MAX));
+                        Some(("gold_bind", DtoValue::from(self.gold_bind)))
+                    }
+                    14 => {
+                        self.execution = self.execution.saturating_add(u32::try_from(amount).unwrap_or(u32::MAX));
+                        Some(("execution", DtoValue::from(self.execution)))
+                    }
+                    18 => {
+                        self.energy = self.energy.saturating_add(u32::try_from(amount).unwrap_or(u32::MAX));
+                        Some(("energy", DtoValue::from(self.energy)))
+                    }
+                    $($pat if $add => {
+                        self.$field = self.$field.saturating_add(amount);
+                        Some(($wire, DtoValue::from(self.$field)))
+                    })+
+                    _ => None,
+                }
+            };
         }
-        map
+        for_u64_currencies!(add_curr)
     }
 
-    /// Builds a live `user.updateUser` delta push (`SC_USER_UPDATEUSER = "user.updateUser"`).
+    pub fn hero_position_map(&self) -> BTreeMap<String, DtoValue> {
+        [1u32, 1, 10, 18, 26, 32]
+            .iter()
+            .enumerate()
+            .map(|(idx, &req)| ((idx + 1).to_string(), DtoValue::from(self.level >= req)))
+            .collect()
+    }
+
     pub fn build_user_update_push(
         fields: impl IntoIterator<Item = (&'static str, DtoValue)>,
         now_ts: u64,
@@ -1660,76 +938,8 @@ impl PlayerState {
         PushPacket::new(push::USER_UPDATE, DtoValue::map(fields), now_ts)
     }
 
-    /// Builds a full currency synchronization `user.updateUser` push reflecting all `UserData` balances.
-    pub fn build_full_currency_update_push(&self, now_ts: u64) -> PushPacket {
-        Self::build_user_update_push(
-            [
-                ("gold", DtoValue::from(self.gold)),
-                ("gold_bind", DtoValue::from(self.gold_bind)),
-                ("copper", DtoValue::from(self.copper)),
-                ("execution", DtoValue::from(self.execution)),
-                ("energy", DtoValue::from(self.energy)),
-                ("prestige", DtoValue::from(self.prestige)),
-                ("arena_coin", DtoValue::from(self.arena_coin)),
-                ("hero_soul", DtoValue::from(self.hero_soul)),
-                ("fame", DtoValue::from(self.fame)),
-                ("tower_coin", DtoValue::from(self.tower_num)),
-                ("business_coin", DtoValue::from(self.business_coin)),
-                ("guild_point", DtoValue::from(self.clan_contri)),
-                ("boss_coin", DtoValue::from(self.boss_coin)),
-                ("awakeArm_coin", DtoValue::from(self.awake_coin)),
-                ("jewel_num", DtoValue::from(self.awake_coin)),
-                ("rebel_coin", DtoValue::from(self.rebel_coin)),
-                ("pet_coin", DtoValue::from(self.pet_coin)),
-                ("world_team_coin", DtoValue::from(self.world_coin)),
-                ("world_person_score", DtoValue::from(self.world_person_score)),
-                ("lordwar_coin", DtoValue::from(self.lordwar_coin)),
-                ("godarm_coin", DtoValue::from(self.godarm_coin)),
-                ("godanimal_coin", DtoValue::from(self.god_animal_coin)),
-                (
-                    "god_animal_explore_coin",
-                    DtoValue::from(self.god_animal_explore_coin),
-                ),
-                ("star_soul", DtoValue::from(self.star_soul)),
-                ("hero_legend_coin", DtoValue::from(self.hero_legend_coin)),
-                ("legend_book_coin", DtoValue::from(self.legend_book_coin)),
-                ("brochure_coin", DtoValue::from(self.brochure_coin)),
-                ("huntdeer_coin", DtoValue::from(self.huntdeer_coin)),
-                ("bingfu_coin", DtoValue::from(self.bingfu_coin)),
-                ("darkgold_coin", DtoValue::from(self.darkgold_coin)),
-                ("classic_war_coin", DtoValue::from(self.classic_war_coin)),
-                ("bingshu_coin", DtoValue::from(self.bingshu_coin)),
-                ("devil_coin", DtoValue::from(self.devil_coin)),
-                ("country_war_coin", DtoValue::from(self.country_war_coin)),
-                ("skincoin_purple", DtoValue::from(self.skincoin_purple)),
-                ("skincoin_orange", DtoValue::from(self.skincoin_orange)),
-                ("skincoin_red", DtoValue::from(self.skincoin_red)),
-                ("skincoin_gold", DtoValue::from(self.skincoin_gold)),
-                ("skincoin_darkgold", DtoValue::from(self.skincoin_darkgold)),
-                ("unify_coin", DtoValue::from(self.unify_coin)),
-                ("first_ride_coin", DtoValue::from(self.first_ride_coin)),
-                ("soaring_coin", DtoValue::from(self.soaring_coin)),
-                ("cross_guild_coin", DtoValue::from(self.cross_guild_coin)),
-                ("qushuiyan_coin", DtoValue::from(self.qushuiyan_coin)),
-                ("voucher_coin", DtoValue::from(self.voucher_coin)),
-                (
-                    "time_machine_voucher_coin",
-                    DtoValue::from(self.time_machine_voucher_coin),
-                ),
-                ("iron_gold_coin", DtoValue::from(self.iron_gold_coin)),
-                (
-                    "tm_treasure_shop_coin",
-                    DtoValue::from(self.tm_treasure_shop_coin),
-                ),
-                ("fight_force", DtoValue::from(self.fight_force())),
-            ],
-            now_ts,
-        )
-    }
-
-    /// Builds full `user.getUser` DTO (`UserData:parseData`), guaranteeing all MainTown and Shop invariants.
     pub fn to_user_dto(&self) -> DtoValue {
-        DtoValue::map([
+        let mut pairs: Vec<(&str, DtoValue)> = vec![
             ("uid", DtoValue::from(self.uid)),
             ("pid", DtoValue::from(self.pid.as_str())),
             ("uname", DtoValue::from(self.uname.as_str())),
@@ -1748,58 +958,8 @@ impl PlayerState {
             ("execution_time", DtoValue::from(self.execution_time)),
             ("energy", DtoValue::from(self.energy)),
             ("energy_time", DtoValue::from(self.energy_time)),
-            ("prestige", DtoValue::from(self.prestige)),
-            ("arena_coin", DtoValue::from(self.arena_coin)),
-            ("hero_soul", DtoValue::from(self.hero_soul)),
-            ("fame", DtoValue::from(self.fame)),
-            ("tower_coin", DtoValue::from(self.tower_num)),
-            ("business_coin", DtoValue::from(self.business_coin)),
-            ("guild_point", DtoValue::from(self.clan_contri)),
-            ("boss_coin", DtoValue::from(self.boss_coin)),
-            ("awakeArm_coin", DtoValue::from(self.awake_coin)),
             ("jewel_num", DtoValue::from(self.awake_coin)),
-            ("rebel_coin", DtoValue::from(self.rebel_coin)),
-            ("pet_coin", DtoValue::from(self.pet_coin)),
-            ("world_team_coin", DtoValue::from(self.world_coin)),
-            ("world_person_score", DtoValue::from(self.world_person_score)),
-            ("lordwar_coin", DtoValue::from(self.lordwar_coin)),
-            ("godarm_coin", DtoValue::from(self.godarm_coin)),
-            ("godanimal_coin", DtoValue::from(self.god_animal_coin)),
-            (
-                "god_animal_explore_coin",
-                DtoValue::from(self.god_animal_explore_coin),
-            ),
-            ("star_soul", DtoValue::from(self.star_soul)),
-            ("hero_legend_coin", DtoValue::from(self.hero_legend_coin)),
             ("legend_book_coin", DtoValue::from(self.legend_book_coin)),
-            ("brochure_coin", DtoValue::from(self.brochure_coin)),
-            ("huntdeer_coin", DtoValue::from(self.huntdeer_coin)),
-            ("bingfu_coin", DtoValue::from(self.bingfu_coin)),
-            ("darkgold_coin", DtoValue::from(self.darkgold_coin)),
-            ("classic_war_coin", DtoValue::from(self.classic_war_coin)),
-            ("bingshu_coin", DtoValue::from(self.bingshu_coin)),
-            ("devil_coin", DtoValue::from(self.devil_coin)),
-            ("country_war_coin", DtoValue::from(self.country_war_coin)),
-            ("skincoin_purple", DtoValue::from(self.skincoin_purple)),
-            ("skincoin_orange", DtoValue::from(self.skincoin_orange)),
-            ("skincoin_red", DtoValue::from(self.skincoin_red)),
-            ("skincoin_gold", DtoValue::from(self.skincoin_gold)),
-            ("skincoin_darkgold", DtoValue::from(self.skincoin_darkgold)),
-            ("unify_coin", DtoValue::from(self.unify_coin)),
-            ("first_ride_coin", DtoValue::from(self.first_ride_coin)),
-            ("soaring_coin", DtoValue::from(self.soaring_coin)),
-            ("cross_guild_coin", DtoValue::from(self.cross_guild_coin)),
-            ("qushuiyan_coin", DtoValue::from(self.qushuiyan_coin)),
-            ("voucher_coin", DtoValue::from(self.voucher_coin)),
-            (
-                "time_machine_voucher_coin",
-                DtoValue::from(self.time_machine_voucher_coin),
-            ),
-            ("iron_gold_coin", DtoValue::from(self.iron_gold_coin)),
-            (
-                "tm_treasure_shop_coin",
-                DtoValue::from(self.tm_treasure_shop_coin),
-            ),
             ("pet_close", DtoValue::from(false)),
             ("godArm_close", DtoValue::from(false)),
             ("yanwu_close", DtoValue::from(false)),
@@ -1812,7 +972,14 @@ impl PlayerState {
             ("dress_info", DtoValue::Map(BTreeMap::new())),
             ("dress_expire", DtoValue::Map(BTreeMap::new())),
             ("va_user", DtoValue::Map(BTreeMap::new())),
-        ])
+        ];
+        macro_rules! push_dto_curr {
+            ($(($field:ident, $wire:literal, $pat:pat, $add:literal, $dto:literal)),+ $(,)?) => {
+                $(if $dto { pairs.push(($wire, DtoValue::from(self.$field))); })+
+            };
+        }
+        for_u64_currencies!(push_dto_curr);
+        DtoValue::map(pairs)
     }
 }
 
@@ -1822,91 +989,75 @@ mod tests {
 
     #[test]
     fn bag_category_gids_match_bagdata_lua_get_bag_type_by_gid() {
-        assert_eq!(BagCategory::Treasure.gid_range(), (10_001, 20_000));
-        assert_eq!(BagCategory::Arm.gid_range(), (20_001, 30_000));
-        assert_eq!(BagCategory::Item.gid_range(), (30_001, 40_000));
-        assert_eq!(BagCategory::ArmFrag.gid_range(), (40_001, 50_000));
-        assert_eq!(BagCategory::HeroFrag.gid_range(), (50_001, 60_000));
-        assert_eq!(BagCategory::Awake.gid_range(), (60_001, 70_000));
-        assert_eq!(BagCategory::AwakeFrag.gid_range(), (70_001, 80_000));
-        assert_eq!(BagCategory::TreasFrag.gid_range(), (80_001, 90_000));
-        assert_eq!(BagCategory::Spirit.gid_range(), (90_001, 100_000));
-        assert_eq!(BagCategory::Pet.gid_range(), (100_001, 110_000));
-        assert_eq!(BagCategory::GodArm.gid_range(), (210_001, 220_000));
-        assert_eq!(BagCategory::GodArmFrag.gid_range(), (220_001, 230_000));
-        assert_eq!(BagCategory::HeroLegend.gid_range(), (410_001, 420_000));
-        assert_eq!(BagCategory::HeroLegendFrag.gid_range(), (420_001, 430_000));
-        assert_eq!(BagCategory::SoulStone.gid_range(), (650_001, 660_000));
-        assert_eq!(BagCategory::SoulStoneFrag.gid_range(), (660_001, 670_000));
-        assert_eq!(BagCategory::TopAnimal.gid_range(), (710_001, 720_000));
-        assert_eq!(BagCategory::TopAnimalFrag.gid_range(), (720_001, 730_000));
-
-        // Verify template ID routing across key Gacha & Shop items
-        assert_eq!(BagCategory::from_template_id(16_013), BagCategory::Item);
-        assert_eq!(BagCategory::from_template_id(29_002), BagCategory::Item);
-        assert_eq!(BagCategory::from_template_id(50_101), BagCategory::HeroFrag);
-        assert_eq!(BagCategory::from_template_id(50_116), BagCategory::HeroFrag);
-        assert_eq!(BagCategory::from_template_id(101_001), BagCategory::Arm);
-        assert_eq!(BagCategory::from_template_id(181_001), BagCategory::Treasure);
-        assert_eq!(BagCategory::from_template_id(400_000_001), BagCategory::TreasFrag);
-        assert_eq!(BagCategory::from_template_id(500_401), BagCategory::GodArm);
-        assert_eq!(BagCategory::from_template_id(3_500_401), BagCategory::GodArmFrag);
-        assert_eq!(BagCategory::from_template_id(702_001), BagCategory::HeroLegend);
-        assert_eq!(BagCategory::from_template_id(4_600_101), BagCategory::SoulStone);
-        assert_eq!(BagCategory::from_template_id(4_700_110), BagCategory::SoulStoneFrag);
-        assert_eq!(BagCategory::from_template_id(5_400_001), BagCategory::TopAnimal);
-        assert_eq!(BagCategory::from_template_id(5_500_001), BagCategory::TopAnimalFrag);
+        for (cat, expected) in [
+            (BagCategory::Treasure, (10_001, 20_000)),
+            (BagCategory::Arm, (20_001, 30_000)),
+            (BagCategory::Item, (30_001, 40_000)),
+            (BagCategory::ArmFrag, (40_001, 50_000)),
+            (BagCategory::HeroFrag, (50_001, 60_000)),
+            (BagCategory::Awake, (60_001, 70_000)),
+            (BagCategory::AwakeFrag, (70_001, 80_000)),
+            (BagCategory::TreasFrag, (80_001, 90_000)),
+            (BagCategory::Spirit, (90_001, 100_000)),
+            (BagCategory::Pet, (100_001, 110_000)),
+            (BagCategory::GodArm, (210_001, 220_000)),
+            (BagCategory::GodArmFrag, (220_001, 230_000)),
+            (BagCategory::HeroLegend, (410_001, 420_000)),
+            (BagCategory::HeroLegendFrag, (420_001, 430_000)),
+            (BagCategory::SoulStone, (650_001, 660_000)),
+            (BagCategory::SoulStoneFrag, (660_001, 670_000)),
+            (BagCategory::TopAnimal, (710_001, 720_000)),
+            (BagCategory::TopAnimalFrag, (720_001, 730_000)),
+        ] {
+            assert_eq!(cat.gid_range(), expected);
+        }
+        for (tid, expected) in [
+            (16_013, BagCategory::Item),
+            (29_002, BagCategory::Item),
+            (50_101, BagCategory::HeroFrag),
+            (50_116, BagCategory::HeroFrag),
+            (101_001, BagCategory::Arm),
+            (181_001, BagCategory::Treasure),
+            (400_000_001, BagCategory::TreasFrag),
+            (500_401, BagCategory::GodArm),
+            (3_500_401, BagCategory::GodArmFrag),
+            (702_001, BagCategory::HeroLegend),
+            (4_600_101, BagCategory::SoulStone),
+            (4_700_110, BagCategory::SoulStoneFrag),
+            (5_400_001, BagCategory::TopAnimal),
+            (5_500_001, BagCategory::TopAnimalFrag),
+        ] {
+            assert_eq!(BagCategory::from_template_id(tid), expected);
+        }
     }
 
     #[test]
     fn bag_update_push_emits_authentic_gid_and_empty_map_on_zero_stack() {
         let mut bag = BagState::new();
         let d1 = bag.add_item(16_013, 300, 1_700_000_000).unwrap();
-        assert_eq!(
-            BagCategory::from_gid(30_001),
-            Some(BagCategory::Item),
-            "16013 must allocate inside 30001..40000"
-        );
-        match &d1[0] {
-            BagDelta::Upsert(it) => assert_eq!(it.gid, 30_001),
-            _ => panic!("expected upsert"),
-        }
-
+        assert_eq!(BagCategory::from_gid(30_001), Some(BagCategory::Item));
+        assert!(matches!(&d1[0], BagDelta::Upsert(it) if it.gid == 30_001));
         let d_frag = bag.add_item(50_101, 20, 1_700_000_000).unwrap();
-        match &d_frag[0] {
-            BagDelta::Upsert(it) => assert_eq!(it.gid, 50_001),
-            _ => panic!("expected soul frag at 50001"),
-        }
-
+        assert!(matches!(&d_frag[0], BagDelta::Upsert(it) if it.gid == 50_001));
         let d_rem = bag.consume_item(16_013, 300).unwrap();
         let pkt = BagState::build_update_push(&d_rem, 1_700_000_001).unwrap();
-        let slot_dto = pkt.ret.as_array().unwrap()[0]
-            .get("30001")
-            .expect("must emit string gid '30001'")
-            .as_map()
-            .expect("empty map deletes stack in BagData:updateItemTb");
-        assert!(slot_dto.is_empty());
+        assert!(pkt.ret.as_array().unwrap()[0].get("30001").unwrap().as_map().unwrap().is_empty());
     }
 
     #[test]
     fn hero_dto_and_bench_recruitment_preserve_maintown_and_star_invariants() {
         let mut p = PlayerState::new(1001, "MainHero", 1);
         let (_, hero_push) = p.roster.recruit_hero_to_bench(102, 1, 1_700_000_000);
-        // Bench recruitment MUST NOT silently auto-equip into formation[1..5]
         assert_eq!(p.roster.formation[1..], [0, 0, 0, 0, 0]);
         let dto = hero_push.ret.get("10000002").expect("new hero dto");
         assert_eq!(dto.get("hero_star_level").and_then(DtoValue::as_u32), Some(1));
         assert_eq!(dto.get("is_lock").and_then(DtoValue::as_u32), Some(0));
         assert!(dto.get("va_hero").and_then(DtoValue::as_map).is_some());
 
-        // Currency round-trip via PriceTypeConst
         p.tower_num = 5_000;
         p.awake_coin = 2_000;
         p.godarm_coin = 800;
-        let (_, val) = p
-            .spend_currency_by_price_type(10, 1_200)
-            .unwrap()
-            .unwrap();
+        let (_, val) = p.spend_currency_by_price_type(10, 1_200).unwrap().unwrap();
         assert_eq!(val.as_u64(), Some(3_800));
         let user_dto = p.to_user_dto();
         assert_eq!(user_dto.get("tower_coin").and_then(DtoValue::as_u64), Some(3_800));

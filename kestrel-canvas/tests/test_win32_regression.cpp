@@ -1,9 +1,3 @@
-// ============================================================================
-// tests/test_win32_regression.cpp
-// Deterministic Win32 Startup, Lifecycle, CCLabelAtlas Divide-by-Zero Guard,
-// Memory/Integer Safety, Unicode Hot-Update, SQLite URI, and Network Framing
-// Regression Suite for kestrel-canvas (gclient-win32).
-// ============================================================================
 
 #include "assets/BtDecryptHook.h"
 #include "assets/PlistbLoader.h"
@@ -48,6 +42,7 @@ extern "C" {
 #include <unistd.h>
 #endif
 
+#include "common/KestrelBinaryReader.h"
 #include "TestHarness.h"
 
 #include <algorithm>
@@ -65,6 +60,7 @@ extern "C" {
 #include <memory>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -72,92 +68,22 @@ namespace fs = std::filesystem;
 
 namespace {
 
+using gclient::test::LoopbackTcpListener;
+using gclient::test::ScopedLuaVm;
+using gclient::test::ScopedSocket;
 using gclient::test::ScopedTempDir;
+using gclient::test::connectTcpSocket;
 using gclient::test::makeScopeExit;
+using gclient::test::sendAllSocket;
+using gclient::test::writeBinaryFile;
 
-void closeSocketCrossPlatform(SOCKET fd) noexcept {
-    if (fd == INVALID_SOCKET) return;
-#ifdef _WIN32
-    ::closesocket(fd);
-#else
-    ::close(fd);
-#endif
+inline ScopedLuaVm makeAmf3LuaVm() {
+    return ScopedLuaVm([](lua_State* L) { luaopen_amf3_extensions(L); });
 }
-
-struct ScopedSocket {
-    SOCKET fd = INVALID_SOCKET;
-    explicit ScopedSocket(SOCKET s = INVALID_SOCKET) noexcept : fd(s) {}
-    ScopedSocket(const ScopedSocket&) = delete;
-    ScopedSocket& operator=(const ScopedSocket&) = delete;
-    ScopedSocket(ScopedSocket&& o) noexcept : fd(o.fd) { o.fd = INVALID_SOCKET; }
-    ~ScopedSocket() noexcept { reset(); }
-    void reset(SOCKET next = INVALID_SOCKET) noexcept {
-        if (fd != INVALID_SOCKET) closeSocketCrossPlatform(fd);
-        fd = next;
-    }
-};
-
-struct LoopbackTcpListener {
-    ScopedSocket listenSock;
-    unsigned int port = 0;
-
-    bool bindEphemeral(int backlog = 4) {
-        listenSock.reset(::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP));
-        if (listenSock.fd == INVALID_SOCKET) return false;
-        sockaddr_in addr{};
-        addr.sin_family = AF_INET;
-        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-        addr.sin_port = htons(0);
-        if (::bind(listenSock.fd, reinterpret_cast<const sockaddr*>(&addr), sizeof(addr)) != 0 ||
-            ::listen(listenSock.fd, backlog) != 0) {
-            return false;
-        }
-#ifdef _WIN32
-        int addrLen = sizeof(addr);
-#else
-        socklen_t addrLen = sizeof(addr);
-#endif
-        if (::getsockname(listenSock.fd, reinterpret_cast<sockaddr*>(&addr), &addrLen) != 0) {
-            return false;
-        }
-        port = ntohs(addr.sin_port);
-        return port > 0;
-    }
-
-    ScopedSocket acceptOne() {
-        return ScopedSocket(::accept(listenSock.fd, nullptr, nullptr));
-    }
-};
-
-struct ScopedLuaVm {
-    lua_State* L = nullptr;
-
-    explicit ScopedLuaVm(bool withAmf3 = false) : L(luaL_newstate()) {
-        if (L != nullptr) {
-            luaL_openlibs(L);
-            if (withAmf3) luaopen_amf3_extensions(L);
-        }
-    }
-    ScopedLuaVm(const ScopedLuaVm&) = delete;
-    ScopedLuaVm& operator=(const ScopedLuaVm&) = delete;
-    ~ScopedLuaVm() noexcept {
-        if (L != nullptr) lua_close(L);
-    }
-
-    bool execChecked(const char* script, const char* errTag) const {
-        if (luaL_dostring(L, script) != 0) {
-            const char* err = lua_tostring(L, -1);
-            std::fprintf(stderr, "[%s] %s\n", errTag, err ? err : "(null)");
-            return false;
-        }
-        return true;
-    }
-};
 
 struct ScopedDiagnosticsSession {
     ScopedTempDir tempRoot;
     bool installed = false;
-
     ScopedDiagnosticsSession(const char* folderName, const char* appName, double flushSec = 0.0)
         : tempRoot(fs::temp_directory_path() / folderName, false) {
         gclient::diagnostics::DiagnosticsConfig cfg;
@@ -175,188 +101,86 @@ struct ScopedDiagnosticsSession {
     }
 };
 
-void writeBinaryString(const fs::path& dst, const std::string& data) {
-    std::ofstream ofs(dst, std::ios::binary | std::ios::trunc);
-    ofs.write(data.data(), static_cast<std::streamsize>(data.size()));
-}
-
-// ============================================================================
-// Exact Mirror Harness of Patched CCLabelAtlas + CCAtlasNode + AppDelegate
-// Lifecycle State Machine (verifies AUD-01, AUD-02, AUD-03, AUD-05 contracts)
-// ============================================================================
-
-struct MockTexture2D {
-    uint32_t pixelsWide = 0;
-    uint32_t pixelsHigh = 0;
-};
-
-struct MockQuad {
-    float tl_u = 0.0f, tl_v = 0.0f, br_u = 0.0f, br_v = 0.0f;
-    float width = 0.0f, height = 0.0f;
-};
+struct MockTexture2D { uint32_t pixelsWide = 0, pixelsHigh = 0; };
+struct MockQuad { float tl_u = 0, tl_v = 0, br_u = 0, br_v = 0, width = 0, height = 0; };
 
 struct MockTextureAtlas {
     MockTexture2D* m_pTexture = nullptr;
     std::vector<MockQuad> quads{64};
     uint32_t updatedCount = 0;
-
     MockTexture2D* getTexture() const noexcept { return m_pTexture; }
     void setTexture(MockTexture2D* tex) noexcept { m_pTexture = tex; }
     size_t getCapacity() const noexcept { return quads.size(); }
     void resizeCapacity(size_t newCap) { quads.resize(newCap); }
     void updateQuad(const MockQuad& q, size_t idx) {
-        if (idx < quads.size()) {
-            quads[idx] = q;
-            ++updatedCount;
-        }
+        if (idx < quads.size()) { quads[idx] = q; ++updatedCount; }
     }
 };
 
 class PatchedLabelAtlasHarness {
 public:
     MockTextureAtlas* m_pTextureAtlas = nullptr;
-    uint32_t m_uItemWidth = 0;
-    uint32_t m_uItemHeight = 0;
-    uint32_t m_uItemsPerRow = 0;
-    uint32_t m_uItemsPerColumn = 0;
-    uint32_t m_uMapStartChar = '.';
+    uint32_t m_uItemWidth = 0, m_uItemHeight = 0, m_uItemsPerRow = 0, m_uItemsPerColumn = 0, m_uMapStartChar = '.';
     std::string m_sString;
 
     void calculateMaxItems() noexcept {
         MockTexture2D* tex = m_pTextureAtlas ? m_pTextureAtlas->getTexture() : nullptr;
         if (!tex || m_uItemHeight == 0 || m_uItemWidth == 0) {
-            m_uItemsPerColumn = 0;
-            m_uItemsPerRow = 0;
+            m_uItemsPerColumn = m_uItemsPerRow = 0;
             return;
         }
         m_uItemsPerColumn = tex->pixelsHigh / m_uItemHeight;
         m_uItemsPerRow = tex->pixelsWide / m_uItemWidth;
     }
 
-    // Exact guard contract injected by tools/patch_cocos2dx.py into CCLabelAtlas::updateAtlasValues()
     void updateAtlasValues() {
-        if (!m_pTextureAtlas ||
-            !m_pTextureAtlas->getTexture() ||
-            m_uItemsPerRow == 0)
-        {
-            return;
-        }
-
+        if (!m_pTextureAtlas || !m_pTextureAtlas->getTexture() || m_uItemsPerRow == 0) return;
         const size_t n = m_sString.size();
-        if (n == 0) {
-            return;
-        }
-        if (m_pTextureAtlas->getCapacity() < n) {
-            m_pTextureAtlas->resizeCapacity(n + 1);
-        }
-
+        if (n == 0) return;
+        if (m_pTextureAtlas->getCapacity() < n) m_pTextureAtlas->resizeCapacity(n + 1);
         MockTexture2D* texture = m_pTextureAtlas->getTexture();
-        const float textureWide = static_cast<float>(texture->pixelsWide);
-        const float textureHigh = static_cast<float>(texture->pixelsHigh);
-        if (textureWide <= 0.0f || textureHigh <= 0.0f ||
-            m_uItemWidth == 0 || m_uItemHeight == 0) {
-            return;
-        }
-
-        const float itemWidthInPixels = static_cast<float>(m_uItemWidth);
-        const float itemHeightInPixels = static_cast<float>(m_uItemHeight);
-
+        const float tw = static_cast<float>(texture->pixelsWide), th = static_cast<float>(texture->pixelsHigh);
+        if (tw <= 0.0f || th <= 0.0f || m_uItemWidth == 0 || m_uItemHeight == 0) return;
+        const float iw = static_cast<float>(m_uItemWidth), ih = static_cast<float>(m_uItemHeight);
         for (size_t i = 0; i < n; ++i) {
             const unsigned char ch = static_cast<unsigned char>(m_sString[i]);
-            if (ch < m_uMapStartChar) {
-                continue;
-            }
+            if (ch < m_uMapStartChar) continue;
             const uint32_t a = static_cast<uint32_t>(ch) - m_uMapStartChar;
-            const float row = static_cast<float>(a % m_uItemsPerRow);
-            const float col = static_cast<float>(a / m_uItemsPerRow);
-
-            const float left = row * itemWidthInPixels / textureWide;
-            const float right = left + itemWidthInPixels / textureWide;
-            const float top = col * itemHeightInPixels / textureHigh;
-            const float bottom = top + itemHeightInPixels / textureHigh;
-
-            if (bottom > 1.0001f || right > 1.0001f) {
-                continue;
-            }
-
-            MockQuad quad{};
-            quad.tl_u = left;
-            quad.tl_v = top;
-            quad.br_u = right;
-            quad.br_v = bottom;
-            quad.width = itemWidthInPixels;
-            quad.height = itemHeightInPixels;
-            m_pTextureAtlas->updateQuad(quad, i);
+            const float left = static_cast<float>(a % m_uItemsPerRow) * iw / tw;
+            const float top  = static_cast<float>(a / m_uItemsPerRow) * ih / th;
+            const float right = left + iw / tw, bottom = top + ih / th;
+            if (bottom > 1.0001f || right > 1.0001f) continue;
+            m_pTextureAtlas->updateQuad(MockQuad{left, top, right, bottom, iw, ih}, i);
         }
     }
 
-    // Exact deferred-init recovery contract injected into CCAtlasNode::setTexture & draw
     void setTexture(MockTexture2D* texture) {
-        if (!m_pTextureAtlas) {
-            return;
-        }
+        if (!m_pTextureAtlas) return;
         m_pTextureAtlas->setTexture(texture);
-        if (texture != nullptr) {
-            calculateMaxItems();
-            if (m_uItemsPerRow > 0) {
-                updateAtlasValues();
-            }
-        }
+        if (texture) { calculateMaxItems(); if (m_uItemsPerRow > 0) updateAtlasValues(); }
     }
 
     void draw() {
-        if (!m_pTextureAtlas || !m_pTextureAtlas->getTexture()) {
-            return;
-        }
+        if (!m_pTextureAtlas || !m_pTextureAtlas->getTexture()) return;
         if (m_uItemsPerRow == 0 && m_uItemWidth > 0 && m_uItemHeight > 0) {
             calculateMaxItems();
-            if (m_uItemsPerRow > 0) {
-                updateAtlasValues();
-            }
-        }
-        if (m_uItemsPerRow == 0) {
-            return;
+            if (m_uItemsPerRow > 0) updateAtlasValues();
         }
     }
 };
 
-enum class SimLifecycleState : uint8_t {
-    Uninitialized = 0,
-    Initializing = 1,
-    Ready = 2,
-    Failed = 3,
-    ShuttingDown = 4,
-    Terminated = 5
-};
+enum class SimLifecycleState : uint8_t { Uninitialized, Initializing, Ready, Failed, ShuttingDown, Terminated };
 
 class LifecycleStateSimulator {
 public:
     std::atomic<SimLifecycleState> state{SimLifecycleState::Uninitialized};
-    std::atomic<bool> inBackground{false};
-    std::atomic<bool> pendingForeground{false};
-    std::atomic<bool> pendingBackground{false};
-
-    int designResolutionCalls = 0;
-    int pauseCount = 0;
-    int resumeCount = 0;
-    int teardownCount = 0;
-    bool displayStatsEnabled = true; // Must stay enabled (never masked by disabling FPS)
+    std::atomic<bool> inBackground{false}, pendingForeground{false}, pendingBackground{false};
+    int designResolutionCalls = 0, pauseCount = 0, resumeCount = 0, teardownCount = 0;
+    bool displayStatsEnabled = true;
 
     void onWindowProcSize(bool isMinimized, int width, int height) {
-        if (state.load(std::memory_order_acquire) != SimLifecycleState::Ready) {
-            // Even if CCEGLView::WindowProc bypassed its own guard, AppDelegate guards too:
-            if (isMinimized) {
-                applicationDidEnterBackground();
-            } else if (width > 0 && height > 0) {
-                applicationWillEnterForeground();
-            }
-            return;
-        }
-        if (isMinimized) {
-            applicationDidEnterBackground();
-        } else if (width > 0 && height > 0) {
-            applicationWillEnterForeground();
-        }
+        if (isMinimized) applicationDidEnterBackground();
+        else if (width > 0 && height > 0) applicationWillEnterForeground();
     }
 
     void applicationDidEnterBackground() {
@@ -365,10 +189,7 @@ public:
             pendingForeground.store(false, std::memory_order_release);
             return;
         }
-        if (inBackground.exchange(true, std::memory_order_acq_rel)) {
-            return; // Deduplicated
-        }
-        ++pauseCount;
+        if (!inBackground.exchange(true, std::memory_order_acq_rel)) ++pauseCount;
     }
 
     void applicationWillEnterForeground() {
@@ -377,45 +198,28 @@ public:
             pendingBackground.store(false, std::memory_order_release);
             return;
         }
-        if (!inBackground.exchange(false, std::memory_order_acq_rel)) {
-            return; // Deduplicated
+        if (inBackground.exchange(false, std::memory_order_acq_rel)) {
+            ++designResolutionCalls;
+            ++resumeCount;
         }
-        ++designResolutionCalls;
-        ++resumeCount;
     }
 
     bool finishLaunching(bool succeed, bool windowCurrentlyIconic) {
         SimLifecycleState expected = SimLifecycleState::Uninitialized;
-        if (!state.compare_exchange_strong(expected, SimLifecycleState::Initializing,
-                                           std::memory_order_acq_rel)) {
-            return false;
-        }
-        if (!succeed) {
-            teardown(SimLifecycleState::Failed);
-            return false;
-        }
-
-        // Initial design resolution setup with GL context ready
+        if (!state.compare_exchange_strong(expected, SimLifecycleState::Initializing, std::memory_order_acq_rel)) return false;
+        if (!succeed) { teardown(SimLifecycleState::Failed); return false; }
         ++designResolutionCalls;
         state.store(SimLifecycleState::Ready, std::memory_order_release);
-
         const bool hadBg = pendingBackground.exchange(false, std::memory_order_acq_rel);
         const bool hadFg = pendingForeground.exchange(false, std::memory_order_acq_rel);
-
-        if (windowCurrentlyIconic || (hadBg && !hadFg)) {
-            applicationDidEnterBackground();
-        } else if (hadFg && inBackground.load(std::memory_order_acquire)) {
-            applicationWillEnterForeground();
-        }
+        if (windowCurrentlyIconic || (hadBg && !hadFg)) applicationDidEnterBackground();
+        else if (hadFg && inBackground.load(std::memory_order_acquire)) applicationWillEnterForeground();
         return true;
     }
 
     void shutdown() {
         const SimLifecycleState cur = state.load(std::memory_order_acquire);
-        if (cur == SimLifecycleState::Terminated || cur == SimLifecycleState::Failed) {
-            return;
-        }
-        teardown(SimLifecycleState::Terminated);
+        if (cur != SimLifecycleState::Terminated && cur != SimLifecycleState::Failed) teardown(SimLifecycleState::Terminated);
     }
 
 private:
@@ -429,35 +233,25 @@ private:
     }
 };
 
-// ============================================================================
-// Scenarios 1–6: Startup Lifecycle, Premature WM_SIZE, Minimize/Restore Storm,
-// Failed Partial Init Rollback, and CCLabelAtlas Divide-by-Zero Guard
-// ============================================================================
-
 bool testStartupLifecycleAndPrematureWmSize() {
-    // Scenario 1: Exact crash sequence from wWinMain -> setFrameSize -> MoveWindow -> WM_SIZE(SIZE_RESTORED)
     LifecycleStateSimulator sim;
     REQUIRE_EQ(sim.state.load(), SimLifecycleState::Uninitialized);
     REQUIRE_TRUE(sim.displayStatsEnabled);
 
-    // Premature WM_SIZE fires synchronously BEFORE applicationDidFinishLaunching!
     sim.onWindowProcSize(/*isMinimized=*/false, 1136, 640);
     REQUIRE_EQ(sim.designResolutionCalls, 0);
     REQUIRE_EQ(sim.resumeCount, 0);
     REQUIRE_TRUE(sim.pendingForeground.load());
 
-    // Zero-size client rect during window creation must not corrupt state
     sim.onWindowProcSize(/*isMinimized=*/false, 0, 0);
     REQUIRE_EQ(sim.designResolutionCalls, 0);
 
-    // Finish launching with normal restored window
     REQUIRE_TRUE(sim.finishLaunching(/*succeed=*/true, /*windowCurrentlyIconic=*/false));
     REQUIRE_EQ(sim.state.load(), SimLifecycleState::Ready);
     REQUIRE_EQ(sim.designResolutionCalls, 1);
     REQUIRE_TRUE(!sim.inBackground.load());
     REQUIRE_TRUE(!sim.pendingForeground.load());
 
-    // Scenario 3: Rapid minimize / restore / duplicate WM_SIZE storm
     sim.onWindowProcSize(true, 0, 0);
     sim.onWindowProcSize(true, 0, 0);  // Duplicate minimize -> must be ignored
     REQUIRE_EQ(sim.pauseCount, 1);
@@ -477,7 +271,6 @@ bool testStartupLifecycleAndPrematureWmSize() {
 }
 
 bool testMinimizedLaunchAndFailedInitRollback() {
-    // Scenario 2: Launch with --minimized / SW_SHOWMINIMIZED
     LifecycleStateSimulator minSim;
     minSim.onWindowProcSize(/*isMinimized=*/true, 0, 0);
     REQUIRE_EQ(minSim.pauseCount, 0);
@@ -489,14 +282,12 @@ bool testMinimizedLaunchAndFailedInitRollback() {
     REQUIRE_TRUE(minSim.inBackground.load());
     minSim.shutdown();
 
-    // Scenario 4: Failed partial initialization must never enter Ready or crash on WM_SIZE
     LifecycleStateSimulator failSim;
     failSim.onWindowProcSize(/*isMinimized=*/false, 1136, 640);
     REQUIRE_TRUE(!failSim.finishLaunching(/*succeed=*/false, /*windowCurrentlyIconic=*/false));
     REQUIRE_EQ(failSim.state.load(), SimLifecycleState::Failed);
     REQUIRE_EQ(failSim.teardownCount, 1);
 
-    // Late WM_DESTROY / WM_SIZE during process exit must be safe no-ops
     failSim.onWindowProcSize(/*isMinimized=*/false, 800, 600);
     failSim.onWindowProcSize(/*isMinimized=*/true, 0, 0);
     failSim.shutdown();
@@ -506,23 +297,19 @@ bool testMinimizedLaunchAndFailedInitRollback() {
 }
 
 bool testCCLabelAtlasZeroGuardAndDeferredRecovery() {
-    // Scenario 6: Exact reproduction of 0xC0000094 in CCLabelAtlas::updateAtlasValues()
     PatchedLabelAtlasHarness label;
     label.m_sString = "30.0";
     label.m_uItemWidth = 12;
     label.m_uItemHeight = 32;
     label.m_uItemsPerRow = 0;
 
-    // 6a: Null m_pTextureAtlas -> safe return
     label.updateAtlasValues();
 
-    // 6b: Non-null atlas, null texture -> safe return
     MockTextureAtlas atlas;
     label.m_pTextureAtlas = &atlas;
     label.updateAtlasValues();
     REQUIRE_EQ(atlas.updatedCount, 0u);
 
-    // 6c: Texture with 0x0 pixels (uninitialized GL texture before context ready) -> safe return
     MockTexture2D zeroTex{0, 0};
     label.setTexture(&zeroTex);
     REQUIRE_EQ(label.m_uItemsPerRow, 0u);
@@ -530,14 +317,12 @@ bool testCCLabelAtlasZeroGuardAndDeferredRecovery() {
     label.draw();
     REQUIRE_EQ(atlas.updatedCount, 0u);
 
-    // 6d: Texture smaller than glyph cell (e.g. 8x8 texture vs 12x32 glyph -> m_uItemsPerRow == 0)
     MockTexture2D tinyTex{8, 8};
     label.setTexture(&tinyTex);
     REQUIRE_EQ(label.m_uItemsPerRow, 0u);
     label.updateAtlasValues();
     REQUIRE_EQ(atlas.updatedCount, 0u);
 
-    // 6e: Deferred recovery when real cc_fps_images texture (192x32 -> 16 items/row) arrives!
     MockTexture2D fpsTex{192, 32};
     label.setTexture(&fpsTex);
     REQUIRE_EQ(label.m_uItemsPerRow, 16u);
@@ -546,7 +331,6 @@ bool testCCLabelAtlasZeroGuardAndDeferredRecovery() {
     REQUIRE_TRUE(atlas.quads[0].br_u > atlas.quads[0].tl_u);
     REQUIRE_TRUE(atlas.quads[0].br_v > atlas.quads[0].tl_v);
 
-    // 6f: Also verify draw()-time recovery if texture dimensions populated in-place
     MockTextureAtlas atlas2;
     MockTexture2D delayedTex{0, 0};
     atlas2.setTexture(&delayedTex);
@@ -566,19 +350,13 @@ bool testCCLabelAtlasZeroGuardAndDeferredRecovery() {
     return true;
 }
 
-// ============================================================================
-// Scenarios 7–9: 32-Bit Integer Overflow Guards & Telemetry NaN/Inf Sanitization
-// ============================================================================
-
 bool testIntegerOverflowArithmeticContracts() {
-    // Scenario 7: Verify 64-bit size arithmetic rejects 32-bit wrap-around in .fnt block Size
     const uint32_t maliciousBlockSize = 0xFFFFFFFCu; // Wraps 32-bit cursor + 5 + blockSize!
     const size_t totalBufferSize = 256;
     const size_t cursor = 20;
     const bool safeBoundsCheck = (maliciousBlockSize <= totalBufferSize - (cursor + 5));
     REQUIRE_TRUE(!safeBoundsCheck);
 
-    // Scenario 8: Verify ZIP Central Directory 1024-byte buffer & 64-bit offset subtraction check
     const uint16_t zipNameLen = 4096; // Previously overflowed char fileName[1024]
     char boundedNameBuf[1024] = {};
     const size_t copyLen = (zipNameLen < sizeof(boundedNameBuf) - 1)
@@ -629,12 +407,7 @@ bool testCrashAndTelemetryNanSortAndLuaHooks() {
     return true;
 }
 
-// ============================================================================
-// Scenario 13: BtDecryptHook Key Lifetime Safety & Path Normalization
-// ============================================================================
-
 bool testBtDecryptKeyLifetimeAndPathNormalization() {
-    // Verify AUD-21 fix: RegisterKeyTable must deep-copy key bytes so destroying caller's vector never UAFs!
     const std::string plaintext = "return { hero = 'Kestrel', power = 9001 }\n";
     uint8_t slotIndex = 14;
     {
@@ -645,7 +418,6 @@ bool testBtDecryptKeyLifetimeAndPathNormalization() {
         REQUIRE_TRUE(gclient::assets::RegisterKeyTable(
             slotIndex, transientKey.data(), static_cast<uint32_t>(transientKey.size())));
 
-        // Build valid 0xFEFEFEFE encrypted payload using same XOR schedule
         std::vector<uint8_t> encrypted(gclient::assets::kBtDecryptHeaderSize + plaintext.size() + 1, 0);
         const uint32_t magic = gclient::assets::kBtDecryptMagic;
         const uint32_t payloadLen = static_cast<uint32_t>(plaintext.size());
@@ -660,7 +432,6 @@ bool testBtDecryptKeyLifetimeAndPathNormalization() {
             encrypted[32 + i] ^= transientKey[(i + keyOff) % keyLen];
         }
 
-        // Overwrite and free transientKey BEFORE calling DecryptBuffer!
         std::fill(transientKey.begin(), transientKey.end(), 0xCCu);
         transientKey.clear();
         transientKey.shrink_to_fit();
@@ -674,14 +445,12 @@ bool testBtDecryptKeyLifetimeAndPathNormalization() {
         REQUIRE_EQ(encrypted[ioSize], 0u);
     }
 
-    // Truncated / length-mismatched 0xFEFEFEFE buffer must fail closed
     std::vector<uint8_t> badBuf(40, 0xFEu);
     size_t badSize = badBuf.size();
     gclient::assets::DecryptResult badDiag{};
     REQUIRE_TRUE(!gclient::assets::DecryptBuffer(badBuf.data(), &badSize, "corrupt.bin", &badDiag));
     REQUIRE_TRUE(!badDiag.ok());
 
-    // Path normalization edge cases
     REQUIRE_EQ(gclient::assets::NormalizeAssetPath("ui\\hero//panel/../icon.png"), "ui/hero/icon.png");
     REQUIRE_EQ(gclient::assets::NormalizeAssetPath("\\\\fileserver\\share\\res\\a.plist"),
                "//fileserver/share/res/a.plist");
@@ -689,10 +458,6 @@ bool testBtDecryptKeyLifetimeAndPathNormalization() {
                "ui/textures/atlas.png");
     return true;
 }
-
-// ============================================================================
-// Scenarios 14 & 15: Unicode Hot-Update Atomic Swap/Rollback & SQLite Read-Only URI
-// ============================================================================
 
 bool testUnicodeAtomicHotUpdaterAndTornManifestRecovery() {
     ScopedTempDir unicodeRoot(fs::temp_directory_path() / fs::u8path(u8"Kestrel Hotfix Tiếng Việt 日本語 Space"));
@@ -706,8 +471,8 @@ bool testUnicodeAtomicHotUpdaterAndTornManifestRecovery() {
     const fs::path remoteScript = remoteSource / "main_v2.lua";
     const std::string v1Content = "return 'version_1_ok'\n";
     const std::string v2Content = "return 'version_2_faulty'\n";
-    writeBinaryString(remoteSource / "main_v1.lua", v1Content);
-    writeBinaryString(remoteScript, v2Content);
+    writeBinaryFile(remoteSource / "main_v1.lua", v1Content);
+    writeBinaryFile(remoteScript, v2Content);
 
     std::string shaV1, shaV2, hashErr;
     REQUIRE_TRUE(gclient::update::AtomicHotUpdater::computeFileHash(
@@ -767,7 +532,7 @@ bool testUnicodeAtomicHotUpdaterAndTornManifestRecovery() {
     REQUIRE_EQ(boot3.activeVersion, std::string("1.0.1"));
     REQUIRE_EQ(boot3.rolledBackFromVersion, std::string("1.0.2"));
 
-    writeBinaryString(patchRoot / "active_manifest.json", "{ truncated_json");
+    writeBinaryFile(patchRoot / "active_manifest.json", "{ truncated_json");
     const auto recovered = updater.getActiveState();
     REQUIRE_TRUE(recovered.has_value() && !recovered->activeVersion.empty());
     return true;
@@ -789,7 +554,6 @@ bool testSqliteReadOnlyUnicodeUri() {
                SQLITE_OK);
     sqlite3_close_v2(writer);
 
-    // Encode RFC 8089 URI matching CTable::buildReadOnlyUri
     std::string rawPosix = dbFile.generic_u8string();
     std::string uri = "file:";
     if (!rawPosix.empty() && rawPosix[0] != '/') {
@@ -823,14 +587,9 @@ bool testSqliteReadOnlyUnicodeUri() {
     return true;
 }
 
-// ============================================================================
-// Scenarios 16 & 17: LCPacket Overload/MD5/Zip-Bomb & CNetwork/CConnection Loopback
-// ============================================================================
-
 bool testLCPacketFramingAndOverloadSafety() {
     using gclient::net::LCPacket;
 
-    // 16a: Verify (const char*, bool) overload does NOT silently convert bool -> size_t(0 or 1)!
     const char* literalMsg = "kestrel_protocol_login_request_payload";
     const std::string framedUncompressed = LCPacket::makeLCPacket(literalMsg, false);
     REQUIRE_EQ(framedUncompressed.size(), LCPacket::kTotalHeaderSize + std::strlen(literalMsg));
@@ -840,7 +599,6 @@ bool testLCPacketFramingAndOverloadSafety() {
     REQUIRE_TRUE(decoded.md5Valid);
     REQUIRE_EQ(decoded.payload, std::string(literalMsg));
 
-    // 16b: Compressed round-trip
     const std::string repeated(4096, 'K');
     const std::string framedCompressed = LCPacket::makeLCPacket(repeated, true);
     REQUIRE_TRUE(framedCompressed.size() < repeated.size());
@@ -850,7 +608,6 @@ bool testLCPacketFramingAndOverloadSafety() {
     REQUIRE_TRUE(decodedComp.md5Valid);
     REQUIRE_EQ(decodedComp.payload, repeated);
 
-    // 16c: Forged MD5 must be rejected BEFORE zlib inflate!
     std::string tampered = framedCompressed;
     const size_t flipIdx = LCPacket::kHeaderLengthSize + LCPacket::kHeaderFlagsSize;
     tampered[flipIdx] = static_cast<char>(static_cast<unsigned char>(tampered[flipIdx]) ^ 0xFFu);
@@ -858,14 +615,12 @@ bool testLCPacketFramingAndOverloadSafety() {
     REQUIRE_TRUE(!LCPacket::parseLCPacket(tampered.data(), tampered.size(), tamperedOut,
                                           /*decompress=*/true, /*requireValidMd5=*/true));
 
-    // 16d: Decompression size cap (zip-bomb defense)
     std::string cappedOut;
     const uint8_t* compBody = reinterpret_cast<const uint8_t*>(framedCompressed.data()) +
                               LCPacket::kTotalHeaderSize;
     const size_t compBodyLen = framedCompressed.size() - LCPacket::kTotalHeaderSize;
     REQUIRE_TRUE(!LCPacket::zlibDecompress(compBody, compBodyLen, cappedOut, /*maxOutputSize=*/512));
 
-    // 16e: 0-byte compressed stream must fail closed
     uint8_t dummy = 0;
     REQUIRE_TRUE(!LCPacket::zlibDecompress(&dummy, 0, cappedOut, 1024));
     return true;
@@ -918,12 +673,10 @@ bool testCNetworkLoopbackReentrantAndDestroySafety() {
         if (LCPacket::parseLCPacket(rawFrame.data(), rawFrame.size(), decoded)) {
             receivedPayloads.push_back(decoded.payload);
         }
-        // Reentrant doRead() inside BodyCallback must NEVER double-dispatch or UAF (AUD-19)!
         conn->doRead();
     });
 
     REQUIRE_TRUE(conn->connect("127.0.0.1", port));
-    // Verify C-string overload on CConnection::send(const char*, bool) (AUD-26)!
     REQUIRE_TRUE(conn->send("ping_from_client", /*wrapLCPacket=*/true));
 
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(4);
@@ -932,7 +685,6 @@ bool testCNetworkLoopbackReentrantAndDestroySafety() {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
 
-    // Exercise immediate destruction race guard while pollThread_ is running (AUD-18)!
     {
         auto transientConn = std::make_unique<CConnection>();
         transientConn->connect("127.0.0.1", port);
@@ -948,10 +700,6 @@ bool testCNetworkLoopbackReentrantAndDestroySafety() {
     REQUIRE_EQ(receivedPayloads[1], std::string("pong_packet_2"));
     return true;
 }
-
-// ============================================================================
-// Scenario 18 (Issue #8): Win32 Mouse Routing, DPI/Viewport Sync & FuncMenu 24-Cycle QA
-// ============================================================================
 
 struct SimVec2 { float x = 0.0f, y = 0.0f; };
 struct SimSize { float width = 0.0f, height = 0.0f; };
@@ -1010,8 +758,6 @@ struct SimWidget {
         std::vector<const SimWidget*> chain;
         for (const SimWidget* cur = this; cur != nullptr; cur = cur->parent) chain.push_back(cur);
         SimVec2 p{(worldPt.x - stageOrigin.x) / stageScale, (worldPt.y - stageOrigin.y) / stageScale};
-        // In CocoStudio UIWidget, CCNode::m_obContentSize is (0,0) while Widget::_size is tested
-        // against CCRect(-_size * anchor, _size) in UIWidget::hitTest.
         for (auto it = chain.rbegin(); it != chain.rend(); ++it) {
             const SimWidget* n = *it;
             p.x = (p.x - n->pos.x) / (n->scaleX != 0.0f ? n->scaleX : 1.0f);
@@ -1207,13 +953,11 @@ struct PatchedWin32EglPipeline {
 };
 
 bool testWin32MouseRoutingDpiViewportAndFuncMenuCycles() {
-    // 1. Verify Windows Pen (0xFF515700) vs Touch (0xFF515780) & InSendMessage filter
     REQUIRE_TRUE(!PatchedWin32EglPipeline::isTouchSynthesizedMouse(0xFF515700u, false));
     REQUIRE_TRUE(!PatchedWin32EglPipeline::isTouchSynthesizedMouse(0xFF515701u, false));
     REQUIRE_TRUE(PatchedWin32EglPipeline::isTouchSynthesizedMouse(0xFF515780u, false));
     REQUIRE_TRUE(!PatchedWin32EglPipeline::isTouchSynthesizedMouse(0xFF515780u, true));
 
-    // 2. Verify WM_SIZE preservation of 1024x768 ShowAll & F11 fullscreen letterboxing
     {
         PatchedWin32EglPipeline pipe;
         pipe.setFrameSizeWithClientClamp(1024.0f, 768.0f, 1024, 768);
@@ -1234,7 +978,6 @@ bool testWin32MouseRoutingDpiViewportAndFuncMenuCycles() {
         REQUIRE_NEAR(pipe.viewPortRect.y, (1200.0f - 640.0f * (1920.0f / 1136.0f)) * 0.5f, 0.5f);
     }
 
-    // 3. Verify monitor-clamped bordered window (1920x1080 requested -> 1920x1041 client rect)
     {
         PatchedWin32EglPipeline clamped;
         clamped.setFrameSizeWithClientClamp(1920.0f, 1080.0f, 1920, 1041);
@@ -1245,7 +988,6 @@ bool testWin32MouseRoutingDpiViewportAndFuncMenuCycles() {
         REQUIRE_NEAR(glC.y, 444.8f, 0.05f);
     }
 
-    // 4. Execute 24 open/close cycles across 960x640, 1136x640, 1280x720, 1920x1080 x 100%/125%/150% DPI
     struct ResDpiSpec { int baseW, baseH, dpiPct; };
     const ResDpiSpec kSpecs[12] = {
         {960, 640, 100},  {960, 640, 125},  {960, 640, 150},
@@ -1467,14 +1209,6 @@ bool testWin32MouseRoutingDpiViewportAndFuncMenuCycles() {
     return true;
 }
 
-// ============================================================================
-// Scenario 18 (Issue #8): >= 50 Iterations of GainItemListInfoPanel / GainItemCell
-// Creation, UIWidget::addNode + CCArmature::removeFromParentAndCleanup(true),
-// Widget::getNodes() Stale-Pointer Elimination, removeAllChildrenWithCleanup(true)
-// Internal-Renderer Preservation, ImageView ignoreContentAdaptWithSize(false) ->
-// loadTexture -> setSize(100,100)/(98,98), Opaque RGBA _alpha PKM, & CCFadeIn
-// ============================================================================
-
 struct Issue8RefObject {
     static inline int s_liveInstances = 0;
     int retainCount = 1;
@@ -1613,7 +1347,6 @@ struct Issue8AssetEnv {
     }
 };
 
-// Exact mirror of patched gclientExtractAlphaChannelBuffer RGBA _alpha logic
 uint8_t extractCompanionRgbaAlphaSample(const std::vector<uint8_t>& rgbaPixels) {
     const size_t totalPx = rgbaPixels.size() / 4u;
     if (totalPx == 0) return 0;
@@ -1742,27 +1475,19 @@ public:
     void dispose() noexcept { disposed = true; }
 };
 
-// Exact mirror of patched Cocos2d-x 2.2.6 ui::Widget
 class Issue8Widget : public Issue8Node {
 public:
     Issue8Array* widgetChildren = new Issue8Array();
     Issue8Array* nodes = new Issue8Array();
     bool ignoreSize = true;
-    float customW = 0.0f, customH = 0.0f;
-    float sizeW = 0.0f, sizeH = 0.0f;
+    float customW = 0.0f, customH = 0.0f, sizeW = 0.0f, sizeH = 0.0f;
     uint8_t widgetOpacity = 255;
 
     ~Issue8Widget() noexcept override {
         removeAllChildrenWithCleanup(true);
         removeAllNodes();
-        if (widgetChildren) {
-            widgetChildren->release();
-            widgetChildren = nullptr;
-        }
-        if (nodes) {
-            nodes->release();
-            nodes = nullptr;
-        }
+        if (widgetChildren) { widgetChildren->release(); widgetChildren = nullptr; }
+        if (nodes) { nodes->release(); nodes = nullptr; }
     }
 
     virtual void onSizeChanged() {}
@@ -1770,23 +1495,14 @@ public:
 
     void ignoreContentAdaptWithSize(bool ignore) {
         ignoreSize = ignore;
-        if (ignoreSize) {
-            sizeW = width;
-            sizeH = height;
-        } else {
-            sizeW = customW;
-            sizeH = customH;
-        }
+        sizeW = ignoreSize ? width : customW;
+        sizeH = ignoreSize ? height : customH;
         onSizeChanged();
     }
 
     void setSize(float w, float h) {
-        customW = w;
-        customH = h;
-        if (!ignoreSize) {
-            sizeW = w;
-            sizeH = h;
-        }
+        customW = w; customH = h;
+        if (!ignoreSize) { sizeW = w; sizeH = h; }
         onSizeChanged();
     }
 
@@ -1796,45 +1512,28 @@ public:
         updateTextureOpacity();
     }
 
+    void attachIntoBucket(Issue8Node* item, int z, int t, Issue8Array* bucket) {
+        if (item->getParent() == this) { item->zOrder = z; item->tag = t; }
+        else Issue8Node::addChild(item, z, t);
+        if (!bucket->containsObject(item)) bucket->addObject(item);
+    }
+
     void addChild(Issue8Node* child, int z = 0, int t = -1) override {
         if (!child || child == this) return;
-        if (dynamic_cast<Issue8Widget*>(child) == nullptr) {
-            addNode(child, z, t);
-            return;
-        }
-        if (child->getParent() == this) {
-            child->zOrder = z;
-            child->tag = t;
-            if (!widgetChildren->containsObject(child)) widgetChildren->addObject(child);
-            return;
-        }
-        Issue8Node::addChild(child, z, t);
-        if (!widgetChildren->containsObject(child)) widgetChildren->addObject(child);
+        if (!dynamic_cast<Issue8Widget*>(child)) { addNode(child, z, t); return; }
+        attachIntoBucket(child, z, t, widgetChildren);
     }
 
     virtual void addNode(Issue8Node* node, int z = 0, int t = -1) {
         if (!node || node == this) return;
-        if (dynamic_cast<Issue8Widget*>(node) != nullptr) {
-            addChild(node, z, t);
-            return;
-        }
-        if (node->getParent() == this) {
-            node->zOrder = z;
-            node->tag = t;
-            if (!nodes->containsObject(node)) nodes->addObject(node);
-            return;
-        }
-        Issue8Node::addChild(node, z, t);
-        if (!nodes->containsObject(node)) nodes->addObject(node);
+        if (dynamic_cast<Issue8Widget*>(node)) { addChild(node, z, t); return; }
+        attachIntoBucket(node, z, t, nodes);
     }
 
     static void drainTrackedArrayToSnapshot(Issue8Array* bucket, std::vector<Issue8Node*>& snapshot) {
         if (!bucket || bucket->arr.empty()) return;
         for (auto* obj : bucket->arr) {
-            if (auto* n = static_cast<Issue8Node*>(obj)) {
-                n->retain();
-                snapshot.push_back(n);
-            }
+            if (auto* n = static_cast<Issue8Node*>(obj)) { n->retain(); snapshot.push_back(n); }
         }
         bucket->removeAllObjects();
     }
@@ -1853,29 +1552,21 @@ public:
     virtual void removeAllNodes() {
         std::vector<Issue8Node*> snapshot;
         drainTrackedArrayToSnapshot(nodes, snapshot);
-        for (Issue8Node* n : snapshot) {
-            Issue8Node::removeChild(n, true);
-            n->release();
-        }
+        for (Issue8Node* n : snapshot) { Issue8Node::removeChild(n, true); n->release(); }
     }
 
     void removeAllChildrenWithCleanup(bool cleanup = true) override {
         std::vector<Issue8Node*> snapshot;
         drainTrackedArrayToSnapshot(widgetChildren, snapshot);
         drainTrackedArrayToSnapshot(nodes, snapshot);
-        for (Issue8Node* item : snapshot) {
-            Issue8Node::removeChild(item, cleanup);
-            item->release();
-        }
+        for (Issue8Node* item : snapshot) { Issue8Node::removeChild(item, cleanup); item->release(); }
     }
 
     virtual Issue8Array* getNodes() {
         if (nodes) {
             for (int i = static_cast<int>(nodes->arr.size()) - 1; i >= 0; --i) {
                 auto* pNode = static_cast<Issue8Node*>(nodes->arr[static_cast<size_t>(i)]);
-                if (!pNode || pNode->getParent() != this) {
-                    nodes->removeObjectAtIndex(static_cast<size_t>(i));
-                }
+                if (!pNode || pNode->getParent() != this) nodes->removeObjectAtIndex(static_cast<size_t>(i));
             }
         }
         return nodes;
@@ -1906,7 +1597,6 @@ public:
         Issue8Widget::addChild(child, z, t);
     }
 
-    // Mirrors patched Layout::getClippingRect (.origin.y fix instead of stock .origin.x bug)
     void computeNestedClippingRect(float parentClipX, float parentClipY, float parentClipW, float parentClipH,
                                    float childWorldX, float childWorldY, float childW, float childH) {
         float finalX = childWorldX;
@@ -2006,10 +1696,6 @@ public:
 bool testIssue8GainItemPanelLifecycleAndImageViewRendering() {
     REQUIRE_EQ(Issue8RefObject::s_liveInstances, 0);
 
-    // 1. Verify companion RGBA _alpha opaque plane fix:
-    //    Solid (R=0, G=0, B=0, A=255) RGBA _alpha companion MUST preserve alpha=255 (NOT G=0!),
-    //    whereas a genuine green-channel grayscale mask (R=0, G=128, B=0, A=255) still reads G=128,
-    //    and varied-alpha RGBA (A=64) reads A=64.
     {
         const std::vector<uint8_t> solidOpaqueRgbaAlpha = {
             0, 0, 0, 255,   0, 0, 0, 255,   0, 0, 0, 255,   0, 0, 0, 255
@@ -2027,11 +1713,6 @@ bool testIssue8GainItemPanelLifecycleAndImageViewRendering() {
         REQUIRE_EQ(extractCompanionRgbaAlphaSample(variedAlphaRgba), static_cast<uint8_t>(64));
     }
 
-    // 2. Populate authentic vnsg2 asset fixture:
-    //    - frame_3.png (quality 3), frame_4.png (quality 4), frame_5.png (quality 5) packed inside .plistb CCSpriteFrameCache!
-    //    - item 10010 ("Tiến Cấp Đơn", small_pic="item/jinjiedan") stored on disk as .jpg!
-    //    - item 10020 ("Pet Tăng Sao Đơn", small_pic="item/shengxingdan") stored as .pkm + opaque RGBA _alpha!
-    //    - item 10012 ("Đá Luyện Trang Sức", small_pic="item/baowujinglianshi") stored under images/item/!
     Issue8AssetEnv env;
     env.plistFrames.push_back({"frame_3.png", 104.0f, 104.0f, 0.0f, 0.0f, false, 255});
     env.plistFrames.push_back({"gameImage/frame/frame_4.png", 100.0f, 100.0f, 4.0f, -3.0f, true, 255});
@@ -2056,15 +1737,12 @@ bool testIssue8GainItemPanelLifecycleAndImageViewRendering() {
         {10012, "Đá Luyện Trang Sức", "gameImage/frame/frame_5.png", "gameImage/item/baowujinglianshi.png", 5},
     };
 
-    // 3. Execute 64 full iterations (>= 50 required) of GainItemListInfoPanel open -> populate ->
-    //    playFadeIn -> playArmatureOnce + removeFromParentAndCleanup(true) -> clearData -> close -> reopen!
     constexpr int kIterations = 64;
     for (int iter = 0; iter < kIterations; ++iter) {
         auto* panelRoot = new Issue8Layout();
         auto* itemContainer = new Issue8Layout();
         panelRoot->addChild(itemContainer, 0, 100);
 
-        // Verify nested clipping rect inside ListView_reward (origin = (175, 151), size = 785x318)
         itemContainer->computeNestedClippingRect(175.0f, 151.0f, 785.0f, 318.0f,
                                                  215.0f, 120.0f, 100.0f, 120.0f);
         REQUIRE_EQ(itemContainer->clipOriginY, 151.0f); // Must clamp to parentClipY (151), NOT parentClipX (175)!
@@ -2077,11 +1755,9 @@ bool testIssue8GainItemPanelLifecycleAndImageViewRendering() {
         for (int c = 0; c < cellCount; ++c) {
             const RewardItemSpec& spec = kRewardSpecs[(static_cast<size_t>(iter) + static_cast<size_t>(c)) % 3u];
 
-            // GainItemCell.lua: Layout cell
             auto* cell = new Issue8Layout();
             itemContainer->addChild(cell, 0, 1000 + c);
 
-            // GainItemCell.lua:61: quality glow added via self:addNode(self.sprite, -1) at (87, 69), scale=1.2
             auto* glowSprite = new Issue8Armature();
             glowSprite->animName = (spec.quality >= 5) ? "wupinhuode_uihuang_1" : "wupinhuode_uizise_1";
             glowSprite->posX = 87.0f;
@@ -2090,13 +1766,11 @@ bool testIssue8GainItemPanelLifecycleAndImageViewRendering() {
             cell->addNode(glowSprite, -1, 501);
             glowSprite->release(); // Owned solely by cell->children + cell->nodes
 
-            // BaseItemWithNameIcon_TM.lua: Layout iconItem added via cell:addChild(self.iconItem) (z=0) at (40, 0)
             auto* iconItem = new Issue8Layout();
             iconItem->posX = 40.0f;
             iconItem->posY = 0.0f;
             cell->addChild(iconItem, 0, 502);
 
-            // BaseItemIcon_TM.lua:60-66: ignoreContentAdaptWithSize(false) BEFORE loadTexture & BEFORE setSize!
             auto* iconQuality = new Issue8ImageView();
             iconQuality->ignoreContentAdaptWithSize(false);
             REQUIRE_TRUE(std::isfinite(iconQuality->imageRenderer->scaleX));
@@ -2108,11 +1782,9 @@ bool testIssue8GainItemPanelLifecycleAndImageViewRendering() {
             REQUIRE_TRUE(std::isfinite(icon->imageRenderer->scaleX));
             iconItem->addChild(icon, 0, 602);
 
-            // Test reused sprite offset reset: first load trimmed/rotated frame_4, then target icon
             REQUIRE_TRUE(icon->loadTexture(env, "gameImage/frame/frame_4.png", /*UI_TEX_TYPE_LOCAL=*/0));
             REQUIRE_TRUE(icon->imageRenderer->rectRotated);
 
-            // BaseItemIcon_TM.lua:114, 134, 143-148: 1-arg loadTexture (UI_TEX_TYPE_LOCAL) -> setSize(100,100) / (98,98)
             REQUIRE_TRUE(iconQuality->loadTexture(env, spec.frameReq, /*UI_TEX_TYPE_LOCAL=*/0));
             REQUIRE_TRUE(icon->loadTexture(env, spec.iconReq, /*UI_TEX_TYPE_LOCAL=*/0));
             REQUIRE_TRUE(!icon->imageRenderer->rectRotated);
@@ -2125,14 +1797,11 @@ bool testIssue8GainItemPanelLifecycleAndImageViewRendering() {
             iconQuality->posX = icon->posX = 50.0f;
             iconQuality->posY = icon->posY = 70.0f;
 
-            // BaseItemWithNameIcon_TM.lua:24: lbName ("Tiến Cấp Đơn")
             auto* lbName = new Issue8Label();
             lbName->text = spec.name;
             iconItem->addChild(lbName, 0, 603);
             lbName->release();
 
-            // Verify runtime observation & rendering fix:
-            // Widget scale is (1,1), opacity is 255, AND _imageRenderer now renders visible 100x100 & 98x98 quads!
             REQUIRE_EQ(iconQuality->scaleX, 1.0f);
             REQUIRE_EQ(iconQuality->scaleY, 1.0f);
             REQUIRE_TRUE(std::fabs(iconQuality->imageRenderer->renderedQuadWidth() - 100.0f) < 0.01f);
@@ -2140,7 +1809,6 @@ bool testIssue8GainItemPanelLifecycleAndImageViewRendering() {
             REQUIRE_TRUE(std::fabs(icon->imageRenderer->renderedQuadWidth() - 98.0f) < 0.01f);
             REQUIRE_TRUE(std::fabs(icon->imageRenderer->renderedQuadHeight() - 98.0f) < 0.01f);
 
-            // BaseItemIcon_TM.lua:181, 207: optional newziUI tip armature added via addNode and removed via removeFromParentAndCleanup
             auto* tipArm = new Issue8Armature();
             tipArm->animName = "newziUI";
             iconItem->addNode(tipArm, 0, 604);
@@ -2149,7 +1817,6 @@ bool testIssue8GainItemPanelLifecycleAndImageViewRendering() {
             tipArm->removeFromParentAndCleanup(true);
             REQUIRE_EQ(iconItem->getNodes()->count(), 0u); // Zero stale pointer in iconItem:getNodes()!
 
-            // UIEffectUtil:playFadeIn(cell, 1, 15, fn) -> CCFadeIn steps 0 -> 128 -> 255
             cell->visible = false;
             cell->visible = true;
             cell->setOpacity(0);
@@ -2159,7 +1826,6 @@ bool testIssue8GainItemPanelLifecycleAndImageViewRendering() {
             cell->setOpacity(255);
             REQUIRE_EQ(cell->displayedOpacity, static_cast<uint8_t>(255));
 
-            // Callback fn: UIEffectUtil:playArmatureOnce("dangewupinhuode", nil, ccp(90, 72), 1, cell)
             auto* burstArm = new Issue8Armature();
             burstArm->animName = "dangewupinhuode";
             burstArm->posX = 90.0f;
@@ -2169,16 +1835,13 @@ bool testIssue8GainItemPanelLifecycleAndImageViewRendering() {
             burstArm->release();
             REQUIRE_EQ(cell->getNodes()->count(), 2u); // glowSprite + burstArm
 
-            // Movement COMPLETE callback (type == 1): armature:removeFromParentAndCleanup(true)
             burstArm->removeFromParentAndCleanup(true);
 
-            // CRITICAL ASSERTION: Widget::getNodes() MUST NOT retain stale pointer to burstArm!
             Issue8Array* liveCellNodes = cell->getNodes();
             REQUIRE_EQ(liveCellNodes->count(), 1u);
             REQUIRE_EQ(liveCellNodes->arr[0], glowSprite);
             REQUIRE_EQ(glowSprite->getParent(), cell);
 
-            // Also test direct non-virtual CCNode::removeChild bypass + getNodes() pruning on an extra effect node
             auto* bypassNode = new Issue8Node();
             cell->addNode(bypassNode, 2, 504);
             bypassNode->release();
@@ -2186,7 +1849,6 @@ bool testIssue8GainItemPanelLifecycleAndImageViewRendering() {
             cell->Issue8Node::removeChild(bypassNode, true); // Bypasses Widget::removeChild!
             REQUIRE_EQ(cell->getNodes()->count(), 1u);       // getNodes() prunes detached node cleanly!
 
-            // Test re-entrant onExit mutation during removeAllChildrenWithCleanup
             auto* reentrantChild = new Issue8Armature();
             auto* companionNode = new Issue8Armature();
             cell->addNode(companionNode, 3, 505);
@@ -2205,11 +1867,9 @@ bool testIssue8GainItemPanelLifecycleAndImageViewRendering() {
             cells.push_back(cell);
         }
 
-        // Simulate GainItemCell:clearData() on half the cells and _itemContainer:removeAllChildrenWithCleanup(true) on the rest
         for (size_t idx = 0; idx < cells.size(); ++idx) {
             Issue8Layout* cell = cells[idx];
             if (idx % 2 == 0) {
-                // GainItemCell.lua:109-116: sprite:dispose(); sprite:removeFromParentAndCleanup(true); self:removeAllChildrenWithCleanup(true)
                 if (!cell->getNodes()->arr.empty()) {
                     auto* sp = static_cast<Issue8Node*>(cell->getNodes()->arr[0]);
                     sp->removeFromParentAndCleanup(true);
@@ -2217,7 +1877,6 @@ bool testIssue8GainItemPanelLifecycleAndImageViewRendering() {
                 cell->removeAllChildrenWithCleanup(true);
                 REQUIRE_EQ(cell->getNodes()->count(), 0u);
                 REQUIRE_EQ(cell->widgetChildren->count(), 0u);
-                // Internal protected backGroundImage renderer MUST still be alive in cell->children!
                 REQUIRE_EQ(cell->children->count(), 1u);
                 REQUIRE_EQ(cell->children->arr[0], cell->backGroundImage);
                 REQUIRE_EQ(cell->backGroundImage->getParent(), cell);
@@ -2225,25 +1884,22 @@ bool testIssue8GainItemPanelLifecycleAndImageViewRendering() {
             cell->release();
         }
 
-        // GainItemListInfoPanel.lua:273: self._itemContainer:removeAllChildrenWithCleanup(true)
         itemContainer->removeAllChildrenWithCleanup(true);
         REQUIRE_EQ(itemContainer->getNodes()->count(), 0u);
         REQUIRE_EQ(itemContainer->widgetChildren->count(), 0u);
         REQUIRE_EQ(itemContainer->children->count(), 1u); // Protected backGroundImage preserved!
 
-        // Close & destroy panel before next reopen iteration
         panelRoot->removeAllChildrenWithCleanup(true);
         itemContainer->release();
         panelRoot->release();
 
-        // Zero leaked CCObjects across every single iteration!
         REQUIRE_EQ(Issue8RefObject::s_liveInstances, 0);
     }
     return true;
 }
 
-void writeLE16U(uint8_t* dst, uint16_t v) { dst[0] = static_cast<uint8_t>(v & 0xFFu); dst[1] = static_cast<uint8_t>((v >> 8) & 0xFFu); }
-void writeLE16S(uint8_t* dst, int16_t v) { writeLE16U(dst, static_cast<uint16_t>(v)); }
+inline void writeLE16U(uint8_t* dst, uint16_t v) noexcept { gclient::common::writeLE<uint16_t>(dst, v); }
+inline void writeLE16S(uint8_t* dst, int16_t v) noexcept { gclient::common::writeLE<int16_t>(dst, v); }
 
 bool testXmlbBitCacheBinaryLayoutStickyBlendAndColorClamp() {
     using gclient::assets::XmlbArmatureLoader;
@@ -2557,11 +2213,6 @@ bool testStarburstSeamAndGlowRingOffscreenPixelVerification() {
     return true;
 }
 
-
-// ============================================================================
-// Scenario 17: Layer 1 CConnection lua_pcall + Layer 2 Network/DataLoading/BindableData Resilience
-// ============================================================================
-
 bool testLayer1CConnectionProtectedLuaCallbacks() {
     ScopedDiagnosticsSession diag("kestrel_net_layer1_test", "kestrel_layer1");
     REQUIRE_TRUE(diag.installed);
@@ -2598,13 +2249,11 @@ bool testLayer1CConnectionProtectedLuaCallbacks() {
     const int closeRef = luaL_ref(L, LUA_REGISTRYINDEX);
     REQUIRE_TRUE(bodyRef > 0 && closeRef > 0);
 
-    // Push two sentinel values onto the Lua stack so savedTop == 2 before CConnection dispatches
     lua_pushinteger(L, 12345);
     lua_pushstring(L, "stack_sentinel");
     const int savedTop = lua_gettop(L);
     REQUIRE_EQ(savedTop, 2);
 
-    // Subcase 1A: With __GCLIENT_NATIVE_TRACKBACK__ active, feed two framed packets back-to-back over loopback
     {
         gclient::net::WinsockSession ws;
         REQUIRE_TRUE(ws.isInitialized());
@@ -2646,7 +2295,6 @@ bool testLayer1CConnectionProtectedLuaCallbacks() {
         REQUIRE_TRUE(pkt2Done);
         REQUIRE_EQ(lua_gettop(L), savedTop);
 
-        // Close must also catch closeLuaHandler_ error via lua_pcall, record trace, and restore stack
         conn->close();
         REQUIRE_EQ(lua_gettop(L), savedTop);
 
@@ -2663,7 +2311,6 @@ bool testLayer1CConnectionProtectedLuaCallbacks() {
         gclient::net::CNetwork::destroySharedNetwork();
     }
 
-    // Subcase 1B: Fallback to debug.traceback when __GCLIENT_NATIVE_TRACKBACK__ is absent
     lua_pushnil(L);
     lua_setglobal(L, "__GCLIENT_NATIVE_TRACKBACK__");
     {
@@ -2700,9 +2347,8 @@ bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
         return false;
     }
 
-    // Layer 2: Test InstallNetworkResilienceHookImpl against clean APK-equivalent modules + real C++ Amf3Module
     {
-        ScopedLuaVm vm(true);
+        ScopedLuaVm vm = makeAmf3LuaVm();
         REQUIRE_TRUE(vm.L != nullptr);
         gclient::bindings::InstallNetworkResilienceHookImpl(vm.L);
 
@@ -2725,8 +2371,6 @@ bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
                 }
                 _G.sendNotification = function() end
 
-                -- Preload minimal lib.Class, LoadingManager, DataLoading, ReconnectLoading, ReconnectProxy,
-                -- system.Network, core.BindableData, and core.BaseProxy matching clean main_apk scripts.
                 package.preload["lib.Class"] = function()
                     local Class = { __type = "class" }
                     function Class:extend_table(name, t)
@@ -2884,7 +2528,6 @@ bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
                         self._timestamp_map = {}
                         self.log_print = {}
                     end
-                    -- Unpatched baseline methods (to be hardened by InstallNetworkResilienceHook)
                     function M:onClosed()
                         error("unpatched Network:onClosed should have been replaced")
                     end
@@ -2914,7 +2557,6 @@ bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
                     function BD:methodArgs() return {} end
                     function BD:parseData(data) end
                     function BD:dobindCallback(prop, val) end
-                    -- Unpatched buggy initdata / onReceiveData from clean APK
                     function BD:initdata(callback)
                         self._onReceiveData = callback
                         if self._isloading == true then return end
@@ -2994,14 +2636,6 @@ bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
                 }
                 g.network.mConn = mockConn
 
-                -- =====================================================================
-                -- TEST 1: Network:onBodyData when callback(ret.ret, args) throws
-                --   `attempt to index local 'reward' (a nil value)` ->
-                --   hideDataLoading(callbackName) still runs, _dataLoadingKeyMap is empty,
-                --   traceback is logged, AND sub-packet #2 in a multi=1 batch still executes!
-                --   (Also includes a malformed binary sub-packet between them to test (b),
-                --   and tests (a) zipped=1 empty unzip + orphaned key reconciliation!)
-                -- =====================================================================
                 local cb1Key = g.network:sendMsg("copy.getReward", function(ret, args)
                     local reward = ret and ret.reward -- nil!
                     return reward.itemId              -- throws: attempt to index local 'reward' (a nil value)
@@ -3053,7 +2687,6 @@ bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
                 end
                 assert(foundRewardNilTb, "Expected full Lua traceback for nil 'reward' in CCLuaLog!")
 
-                -- Test (a): zipped=1 with GameUtil:unzipData returning "" + orphaned _dataLoadingKeyMap key
                 g.loadingManager:showDataLoading("orphan.stale_77")
                 assert(g.loadingManager._dataLoadingKeyMap["orphan.stale_77"] == 1)
                 local logsBeforeZip = #_G.__LOGS
@@ -3064,12 +2697,6 @@ bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
                 assert(g.loadingManager._curLoadingType == g.loadingManager.NONE_LOADING_TYPE)
             )LUA",
             R"LUA(
-                -- =====================================================================
-                -- TEST 2: Network:onBodyData when ret.err = "some_error" and g.host == nil
-                --   -> no string.format crash, mContext[callbackName] cleared,
-                --   hideDataLoading called, and BindableData _isloading reset!
-                --   Also verify sendMsg immediate cleanup on encode/send failure!
-                -- =====================================================================
                 g.host = nil
                 g.pid = nil
                 g.network.mToken = { nested = true } -- table token would also crash unpatched string.format!
@@ -3101,11 +2728,9 @@ bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
                 assert(errBd._isloading == false and errBd.isok == false, "BindableData _isloading must reset to false on ret.err ~= 'ok'")
                 assert(errBdWaiterCalled == true, "Waiter must wake so BaseProxy does not hang forever")
 
-                -- Also verify ret.callback == nil and non-string ret.err in onBodyData does not crash
                 g.network.mToken = "tok_valid"
                 g.network:onBodyData(amf3.encode({ err = { bad = 500 } }), "\0\0\0\0\0\0\0\0")
 
-                -- Also verify Network:sendMsg immediate cleanup when mConn:send fails
                 mockConn.shouldFailSend = true
                 local failedSendKey = g.network:sendMsg("shop.buy", function() end, { id = 1 })
                 mockConn.shouldFailSend = false
@@ -3115,10 +2740,6 @@ bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
                 end
                 assert(next(g.loadingManager._dataLoadingKeyMap) == nil, "Failed sendMsg leaked _dataLoadingKeyMap key!")
 
-                -- =====================================================================
-                -- TEST 3: Network:onClosed() with active keyed callbackName in _dataLoadingKeyMap
-                --   -> clears keyed spinner and unblocks showReconnectLoading()!
-                -- =====================================================================
                 local pendingCloseKey = g.network:sendMsg("hero.strengthen", function() end, { hid = 99 })
                 g.loadingManager:showDataLoading("orphan.key_88")
                 assert(g.loadingManager._dataLoadingKeyMap[pendingCloseKey] == 1)
@@ -3134,7 +2755,6 @@ bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
                 assert(g.loadingManager._reconnectLoading ~= nil and g.loadingManager._reconnectLoading.shown == true,
                        "showReconnectLoading() must succeed after clearing keyed RPC spinners!")
 
-                -- Re-attach mockConn and verify showLoginProtect is preserved by onClosed()
                 g.loadingManager._reconnectLoading = nil
                 g.network.mContext = {}
                 g.network.mConn = mockConn
@@ -3150,9 +2770,6 @@ bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
                 g.network.mContext = {}
                 g.network.mConn = mockConn
 
-                -- =====================================================================
-                -- TEST 4: BindableData:initdata concurrent waiters + parseData error recovery!
-                -- =====================================================================
                 local HeroData = BindableData:extend_table("HeroData", {})
                 function HeroData:methodName() return "hero.getAllHeros" end
                 function HeroData:methodArgs() return { page = 1 } end
@@ -3177,7 +2794,6 @@ bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
                 local hdKey1 = g.network._lastSentCbKey
                 assert(type(hdKey1) == "string")
 
-                -- Deliver response #1: parseData throws!
                 local logsBeforeParseErr = #_G.__LOGS
                 g.network:onBodyData(amf3.encode({
                     err = "ok",
@@ -3191,7 +2807,6 @@ bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
                        "All 3 concurrent waiters must run in FIFO order without overwriting _onReceiveData!")
                 assert(#_G.__LOGS > logsBeforeParseErr, "parseData error must log full traceback via CCLuaLog!")
 
-                -- Re-open panel retry: now parseData succeeds!
                 hd.shouldThrowInParse = false
                 local retryWaiterRan = false
                 hd:initdata(function() retryWaiterRan = true end)
@@ -3214,12 +2829,11 @@ bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
         REQUIRE_TRUE(vm.execChecked(fullTestScript.c_str(), "LuaCleanHarness FAIL"));
     }
 
-    // Optional integration check against real decrypted_scripts (V12/V15) if present on local test machine
     const fs::path realScriptsDir = "/working_dir/c_bcf9b7da4ae73030/decrypted_scripts/scripts";
     if (fs::exists(realScriptsDir / "system/Network.lua") &&
         fs::exists(realScriptsDir / "core/BaseProxy.lua") &&
         fs::exists(realScriptsDir / "core/BindableData.lua")) {
-        ScopedLuaVm vm(true);
+        ScopedLuaVm vm = makeAmf3LuaVm();
         REQUIRE_TRUE(vm.L != nullptr);
         gclient::bindings::InstallNetworkResilienceHookImpl(vm.L);
 
@@ -3274,7 +2888,6 @@ bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
 
                 g.network.mConn = { send = function() return true end, close = function() end }
 
-                -- Verify V15 + InstallNetworkResilienceHookImpl coexist seamlessly!
                 local k1 = g.network:sendMsg("copy.enter", function(ret)
                     local reward = nil
                     return reward.x
@@ -3296,7 +2909,6 @@ bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
                 assert(#_G.__REAL_LOGS >= 1 and string.find(_G.__REAL_LOGS[1], "reward", 1, true) ~= nil,
                        "V15 coexistence: callback error must log full traceback via CCLuaLog!")
 
-                -- Verify onClosed clears keyed spinner even under V15 LoadingManager
                 local k3 = g.network:sendMsg("arena.rank", function() end, {})
                 assert(g.loadingManager._dataLoadingKeyMap[k3] == 1)
                 g.network:onClosed()
@@ -3310,23 +2922,15 @@ bool testNetworkDataLoadingResilienceAndBindableDataRecovery() {
     return true;
 }
 
-// ============================================================================
-// Scenario 19: BtPlatformWin32 "pay" Shim, VNG Platform Key Normalization,
-// PayReader Nil/+100/Synthetic Fallback, & Universal 1-Click Instant Buy
-// (pay.instantBuy + tmPay.instantBuy + Platform:pay JSON + reload() survival)
-// ============================================================================
-
 bool testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim() {
     using gclient::net::CConnection;
     using gclient::net::CNetwork;
     using gclient::net::LCPacket;
     using gclient::net::WinsockSession;
 
-    // Mandatory WinsockSession initialization BEFORE any ::socket() call on Win32!
     WinsockSession ws;
     REQUIRE_TRUE(ws.isInitialized());
 
-    // 1. Verify C++ BtPlatformWin32 "pay" capability shim returns kHttpSuccess + errornu="0"
     const bt::CapabilityShimEntry* payShim = bt::Platform::findCapabilityShim("pay");
     REQUIRE_TRUE(payShim != nullptr);
     REQUIRE_TRUE(payShim->emitCallback);
@@ -3339,14 +2943,13 @@ bool testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim() {
     REQUIRE_TRUE(plat != nullptr);
     plat->setAuthProvider(std::make_shared<bt::LocalStubAuthProvider>());
 
-    ScopedLuaVm payVm(true);
+    ScopedLuaVm payVm = makeAmf3LuaVm();
     lua_State* L = payVm.L;
     REQUIRE_TRUE(L != nullptr);
     REQUIRE_EQ(tolua_Platform_open(L), 1);
     lua_pop(L, 1);
     gclient::bindings::InstallNetworkResilienceHookImpl(L);
 
-    // Exercise Platform:initSDK + Platform::pay -> tickLoop -> SDKUtil SDKhandler check (zero CCMessageBox!)
     const char* partAScript = R"LUA(
         _G.__MSG_BOX_CALLS = 0
         _G.CCMessageBox = function(title, msg)
@@ -3381,10 +2984,6 @@ bool testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim() {
         assert(sawPayOk, "Expected kPay callback with errornu='0'!")
     )LUA", "PartA verify FAIL"));
 
-    // 2. Verify VNG Platform Key Normalization (SDKUtil.getPL + userdata.platform),
-    //    PayReader:getRowById(nil / VN ID pairs / synthetic fallback),
-    //    SDKUtil.pay + Platform:pay (pay.instantBuy & tmPay.instantBuy + show_gain_popup),
-    //    and survival across reload()!
     const char* partBAndCScript = R"LUA(
         _G.__FATAL_LOGS = 0
         _G.Logger = {
@@ -3515,7 +3114,6 @@ bool testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim() {
         }
         _G.__gclient_apply_net_resilience_sweep()
 
-        -- 2a. SDKUtil.getPL() normalization
         mockPlValue = "android"
         assert(g.SDKUtil.getPL() == "vngandroid", "android -> vngandroid")
         mockPlValue = ""
@@ -3529,7 +3127,6 @@ bool testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim() {
         mockPlValue = "vngandroid"
         assert(g.SDKUtil.getPL() == "vngandroid", "vngandroid preserved")
 
-        -- 2b. userdata.platform normalization
         assert(UserData.platform == "vngandroid")
         assert(udInst.platform == "vngandroid")
         udInst:parseData({ platform = "android" })
@@ -3543,7 +3140,6 @@ bool testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim() {
         udTmInst:parseData({ platform = "android" })
         assert(udTmInst.platform == "vngandroid")
 
-        -- 2c. PayReader:getRowById(nil), VN ID pair +/-100 & +/-200, and synthetic fallback
         local pr = g.databaseManager.payReader
         assert(pr:getRowById(nil) == nil, "getRowById(nil) must return nil cleanly")
         assert(_G.__FATAL_LOGS == 0, "getRowById(nil) must NOT trigger Logger.showFatal")
@@ -3570,7 +3166,6 @@ bool testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim() {
             and rMissing.des == "", "missing pay row must return safe synthetic VND Gift table")
         assert(_G.__FATAL_LOGS == 0, "PayReader probes must not fire Logger.showFatal")
 
-        -- 3a. Normal mode SDKUtil.pay -> pay.instantBuy with plain pay_row & extra_data
         g.SDKUtil.pay("1603", "5000", "04", "Qua 5000 VND", "VND", "Uu Dai", {4, 2, 1603})
         assert(#sentNormal == 1 and #sentTM == 0)
         local call1 = sentNormal[1]
@@ -3587,11 +3182,9 @@ bool testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim() {
         assert(call1.args.pay_row.id == 1703 and call1.args.pay_row.vip_exp == 10)
         assert(type(call1.args.pay_row.base_reward) == "table" and call1.args.pay_row.base_reward[1][2] == 14374)
 
-        -- Verify callback show_gain_popup == true opens gainItemListInfoPanel
         call1.cb({ ret = "ok", show_gain_popup = true, reward = { {2, 0, 120}, {4, 14374, 1} } })
         assert(#openedPopups == 1 and openedPopups[1].name == "gainItemListInfoPanel" and #openedPopups[1].reward == 2)
 
-        -- 3b. Time Machine mode via buy_type = 27 -> tmPay.instantBuy over g.network_TM
         g.SDKUtil.pay("1859", "99000", "04", "TM Gift", "VND", "TM", {27, 1, 1859})
         assert(#sentTM == 1)
         assert(sentTM[1].method == "tmPay.instantBuy")
@@ -3600,7 +3193,6 @@ bool testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim() {
         sentTM[1].cb({ ret = "ok", show_gain_popup = true, reward = { {4, 19133, 1} } })
         assert(#openedPopups == 2 and openedPopups[2].name == "tmGainItemListInfoPanel")
 
-        -- Also verify g.isTM = true with g.network_TM == nil falls back to g.network with tmPay.instantBuy
         local savedNetTM = g.network_TM
         g.network_TM = nil
         g.isTM = true
@@ -3610,14 +3202,12 @@ bool testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim() {
         g.isTM = false
         g.network_TM = savedNetTM
 
-        -- 3c. Direct Platform:getInstance():pay(jsonStr) guard without SDKUtil.pay
         Platform:getInstance():pay('{"ProductId":"1606","ProductPrice":"249000","PayType":"04","ProductName":"PreBuy8","CurrencyName":"VND","ExtraData":"[4,5,1606]"}')
         assert(#sentNormal == 3)
         assert(sentNormal[3].method == "pay.instantBuy")
         assert(sentNormal[3].args.pay_id == 1606 and sentNormal[3].args.buy_type == 4 and sentNormal[3].args.item_id == 5)
         assert(sentNormal[3].args.pay_row.days == 8)
 
-        -- 3d. Survival across reload() clearing package.loaded and re-requiring SDKUtil & PayReader
         _G.reload = function()
             package.loaded["utils.SDKUtil"] = nil
             package.loaded["game.dbReader.PayReader"] = nil
@@ -3638,7 +3228,6 @@ bool testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim() {
     REQUIRE_TRUE(payVm.execChecked(partBAndCScript, "PartBC FAIL"));
     plat->tickLoop();
 
-    // 4. Loopback TCP + AMF3 + LCPacket wire verification of SDKUtil.pay -> pay.instantBuy!
     LoopbackTcpListener wireListener;
     REQUIRE_TRUE(wireListener.bindEphemeral(2));
 
@@ -3662,7 +3251,7 @@ bool testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim() {
     CConnection* conn = net->newConnection();
     REQUIRE_TRUE(conn->connect("127.0.0.1", wireListener.port));
 
-    ScopedLuaVm wireVm(true);
+    ScopedLuaVm wireVm = makeAmf3LuaVm();
     lua_State* wireL = wireVm.L;
     REQUIRE_TRUE(wireL != nullptr);
     gclient::bindings::InstallNetworkResilienceHookImpl(wireL);
@@ -3722,7 +3311,6 @@ bool testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim() {
     CNetwork::destroySharedNetwork();
     REQUIRE_TRUE(!capturedAmfPayload.empty());
 
-    // Decode captured AMF3 wire payload in Lua and verify exact C2S envelope!
     lua_pushlstring(wireL, capturedAmfPayload.data(), capturedAmfPayload.size());
     lua_setglobal(wireL, "__captured_amf");
     const char* verifyWireLua = R"LUA(
@@ -3739,18 +3327,10 @@ bool testInstantBuyVngPlatformNormalizationAndBtPlatformPayShim() {
     return true;
 }
 
-
-// ============================================================================
-// Scenario 19 (Issue #19): Plaintext XML .plistb Fallback, Non-Doubled
-// Armature Sprite-Sheet Candidate Resolution, & Null-Safe Spine Cache Contract
-// ============================================================================
 bool testIssue19PlistbXmlFallbackArmaturePathDedupAndSpineNullGuard() {
     using gclient::assets::PlistbFileData;
     using gclient::assets::PlistbLoader;
 
-    // 1. Binary PlistbLoader::ParseBuffer continues to strictly reject plaintext XML,
-    //    while PlistbLoader::ParseXmlSpriteSheetBuffer parses Format 2 & Format 3 XML
-    //    sprite-sheet plists (such as ArmatureRes/common/shuaxindaiji.plistb).
     const std::string xmlFmt2 = R"XML(<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -3820,7 +3400,6 @@ bool testIssue19PlistbXmlFallbackArmaturePathDedupAndSpineNullGuard() {
     REQUIRE_NEAR(xmlParsed2.frames[0].originalHeight, 76.0f, 1e-4f);
     REQUIRE_TRUE(!xmlParsed2.frames[1].rotated);
 
-    // Format 3 with nested <aliases><array>...</array> must also parse cleanly
     const std::string xmlFmt3 = "\xEF\xBB\xBF" R"XML(<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
 <dict>
@@ -3865,7 +3444,6 @@ bool testIssue19PlistbXmlFallbackArmaturePathDedupAndSpineNullGuard() {
     REQUIRE_NEAR(xmlParsed3.frames[0].offsetY, -4.0f, 1e-4f);
     REQUIRE_TRUE(xmlParsed3.frames[0].rotated);
 
-    // 2. Verify ResolveSpriteSheetCandidates never produces doubled directory prefixes
     const auto candsPrefixed = PlistbLoader::ResolveSpriteSheetCandidates(
         "ArmatureRes/common/shuaxindaiji.plist",
         "ArmatureRes/common/shuaxindaiji.xmlb");
@@ -3885,9 +3463,7 @@ bool testIssue19PlistbXmlFallbackArmaturePathDedupAndSpineNullGuard() {
     REQUIRE_TRUE(!candsCrossDir.empty());
     REQUIRE_EQ(candsCrossDir[0], std::string("UIRes/common/shared_icons.plist"));
 
-    // 3. Verify LoginBackgroundScene -> EffectSpineSprite -> SpineSprite Lua call flow
-    //    when cached SkeletonData fails to parse (placeholder node returned, zero NULL+0x30 AV).
-    ScopedLuaVm spineVm(true);
+    ScopedLuaVm spineVm = makeAmf3LuaVm();
     const char* spineContractLua = R"LUA(
         local cache = {}
         local function makePlaceholderNode()
@@ -3926,7 +3502,6 @@ bool testIssue19PlistbXmlFallbackArmaturePathDedupAndSpineNullGuard() {
                 removeAllSkeletonData = function(_) cache = {} end,
             }
         }
-        -- Simulate SpineSprite.lua:67-82 called by LoginBackgroundScene:addSceneTX("Loading11")
         local modelId = "Loading11"
         if not spine.SpineLuaAnimation:hasSkeletonData(modelId) then
             spine.SpineLuaAnimation:setSkeletonDataToCache(
@@ -3945,7 +3520,6 @@ bool testIssue19PlistbXmlFallbackArmaturePathDedupAndSpineNullGuard() {
     return true;
 }
 
-
 bool testIssue20Spine41To42JsonNormalizationAndRuntimeCompatibility() {
     using gclient::assets::NormalizeSpineJsonFor42;
     using gclient::assets::SpineJsonCompatReport;
@@ -3954,9 +3528,6 @@ bool testIssue20Spine41To42JsonNormalizationAndRuntimeCompatibility() {
         return v.type == JsonValue::Type::Int ? static_cast<float>(v.intVal) : static_cast<float>(v.doubleVal);
     };
 
-    // 1. Spine 4.1.00 Loading11.json-style skeleton with UTF-8 BOM, bone "transform" modes,
-    //    4.1 multi-channel absolute Bezier curves, "stepped" curve, mesh + region attachments,
-    //    and null slot detach keyframe.
     const std::string loading11Raw =
         "\xEF\xBB\xBF"
         R"JSON({
@@ -4053,10 +3624,6 @@ bool testIssue20Spine41To42JsonNormalizationAndRuntimeCompatibility() {
                                ->find("glow_slot")->find("attachment")->arrVal[1];
     REQUIRE_TRUE(detachKf.find("name") == nullptr);
 
-    // 2. Legacy 3.8 / mixed converter skeleton: object skins, "skinnedmesh", "color"->"rgba",
-    //    "curve": "linear" (would segfault 4.2 readCurve), 4-float normalized Bezier on 2-channel
-    //    translate, scalar "curve" + c2/c3/c4 on rotate ("angle"->"value"), "ffd"->attachments.deform,
-    //    and "draworder"->"drawOrder".
     const char* legacyJson = R"JSON({
   "skeleton": { "spine": "3.8.99" },
   "bones": [
@@ -4149,7 +3716,6 @@ bool testIssue20Spine41To42JsonNormalizationAndRuntimeCompatibility() {
     REQUIRE_NEAR(jnum(trLegCurve[1]), 30.0f, 1e-4f);
     REQUIRE_NEAR(jnum(trLegCurve[5]), 0.0f, 1e-4f);
 
-    // 3. Native 4.2 JSON fast-path leaves buffer unmodified.
     const char* native42 = R"({"skeleton":{"spine":"4.2.35"},"bones":[{"name":"root","inherit":"normal"}]})";
     std::string out42;
     SpineJsonCompatReport rep42;
@@ -4160,14 +3726,9 @@ bool testIssue20Spine41To42JsonNormalizationAndRuntimeCompatibility() {
     return true;
 }
 
-// ============================================================================
-// 21. Issues #21 & #22: Percent Layout TouchGroup Root Size, Notice HTML Parser
-//     & WebView Bridge, and Two-Stage Shutdown Ordering (ScriptEngine Lifetime)
-// ============================================================================
 bool testIssue21NoticeWebViewLayoutAndIssue22ShutdownOrder() {
     using gclient::ui::ZYWebViewWin32;
 
-    // 1. Verify HTML & MAPI JSON notice parser preserves Vietnamese UTF-8 headings, paragraphs & entities
     const char* mapiEnvelope = R"JSON({
         "errornu": "0",
         "errordesc": "OK",
@@ -4182,7 +3743,6 @@ bool testIssue21NoticeWebViewLayoutAndIssue22ShutdownOrder() {
     REQUIRE_TRUE(blocks[2].text.find("Sự kiện 1: Đăng nhập nhận quà") != std::string::npos);
     REQUIRE_TRUE(blocks[3].text.find("Sự kiện 2: Đua top lực chiến") != std::string::npos);
 
-    // 2. Verify Platform::openCustomWebView signs /phone/supernotice URLs and routes to WebViewBridge
     bt::Platform* plat = bt::Platform::getInstance();
     REQUIRE_TRUE(plat != nullptr);
 
@@ -4221,7 +3781,6 @@ bool testIssue21NoticeWebViewLayoutAndIssue22ShutdownOrder() {
     REQUIRE_EQ(closeCount, 1);
     plat->setWebViewBridgeHandler(nullptr);
 
-    // 3. Verify TouchGroup percent-layout geometry contract (1136x640 RootWidget vs 0x0 collapse)
     auto computePercentChildPos = [](float rootW, float rootH, float sizePctX, float sizePctY,
                                      float posPctX, float posPctY) -> std::pair<float, float> {
         const float panelW = rootW * sizePctX;
@@ -4232,8 +3791,6 @@ bool testIssue21NoticeWebViewLayoutAndIssue22ShutdownOrder() {
     REQUIRE_NEAR(cx, 568.0f, 1e-4f);
     REQUIRE_NEAR(cy, 320.0f, 1e-4f);
 
-    // 4. Verify two-stage shutdown ordering (applicationWillQuit keeps ScriptEngine alive through
-    //    Director::reset() scene ScriptHandlerEntry cleanup, then shutdown() destroys ScriptEngine)
     struct TwoStageShutdownOrderSim {
         bool nativeStopped = false;
         bool scriptEngineAlive = true;
@@ -4269,9 +3826,6 @@ bool testIssue21NoticeWebViewLayoutAndIssue22ShutdownOrder() {
     return true;
 }
 
-// ----------------------------------------------------------------------------
-// 22. Issue #23: CocoStudio 1.x Non-Layout Parent Anchor Offset (UI_login_notice & UI_login_main)
-// ----------------------------------------------------------------------------
 bool testIssue23NonLayoutParentAnchorOffset() {
     struct SimWidget {
         bool  isLayout = false;
@@ -4310,7 +3864,6 @@ bool testIssue23NonLayoutParentAnchorOffset() {
         }
     };
 
-    // 1. UI_login_notice.pb: Panel_33 -> Image_bg (870x570 @ 568,310, anchor 0.5,0.5) -> Button_confirm (4,-246)
     SimWidget panel33{true, 0, 0.0f, 0.0f, 0.0f, 0.0f, 1136.0f, 640.0f, 0.0f, 0.0f};
     SimWidget noticeBg{false, 0, 568.0f, 310.0f, 0.5f, 0.4844f, 870.0f, 570.0f, 0.5f, 0.5f};
     SimWidget parchmentBg{false, 0, -14.0f, 12.0f, -0.0161f, 0.0211f, 1344.0f, 768.0f, 0.5f, 0.5f};
@@ -4330,7 +3883,6 @@ bool testIssue23NonLayoutParentAnchorOffset() {
     REQUIRE_NEAR(parchWx, 554.0f, 1e-4f);
     REQUIRE_NEAR(parchWy, 322.0f, 1e-4f);
 
-    // 2. UI_login_main.pb: Image_bg (694x769 @ 568,320, anchor 1.0,0.5) -> Image_4_1 (0,0, anchor 0.0,0.5)
     SimWidget loginBgLeft{false, 0, 568.0f, 320.0f, 0.5f, 0.5f, 694.0f, 769.0f, 1.0f, 0.5f};
     SimWidget loginBgRight{false, 0, 0.0f, 0.0f, 0.0f, 0.0f, 694.0f, 769.0f, 0.0f, 0.5f};
     loginBgLeft.attachChild226ToAxmol(loginBgRight);
@@ -4340,7 +3892,6 @@ bool testIssue23NonLayoutParentAnchorOffset() {
     REQUIRE_NEAR(rightWx, 568.0f, 1e-4f);
     REQUIRE_NEAR(rightWy, 320.0f, 1e-4f);
 
-    // 3. PERCENT-positioned child under non-Layout parent (e.g. pct=(0.0, -0.25) under 400x200 anchor=(0.5, 0.5))
     SimWidget pctParent{false, 0, 300.0f, 200.0f, 0.0f, 0.0f, 400.0f, 200.0f, 0.5f, 0.5f};
     SimWidget pctChild{false, 1, 0.0f, 0.0f, 0.1f, -0.25f, 80.0f, 40.0f, 0.5f, 0.5f};
     pctParent.attachChild226ToAxmol(pctChild);
@@ -4354,11 +3905,6 @@ bool testIssue23NonLayoutParentAnchorOffset() {
     return true;
 }
 
-
-// ----------------------------------------------------------------------------
-// 23. Issue #24 & Issue #8 (Axmol Port): Non-Layout Widget:addChild Origin Container,
-//     Zero .pb Double-Offset, CCArray Compat Tables & GClientArmature UV/Blend/GetNodes
-// ----------------------------------------------------------------------------
 bool testIssue24LuaWidgetAddChildAnchorOriginAndIssue8AxmolArmature() {
     struct SimNode {
         std::string name;
@@ -4466,7 +4012,6 @@ bool testIssue24LuaWidgetAddChildAnchorOriginAndIssue8AxmolArmature() {
 
         void luaReAddExistingChild(SimNode* existing, int newZ) {
             if (!existing) return;
-            // .pb direct child -> reorder in place, NEVER double-offset!
             if (existing->parent == this) {
                 existing->zOrder = newZ;
                 return;
@@ -4508,7 +4053,6 @@ bool testIssue24LuaWidgetAddChildAnchorOriginAndIssue8AxmolArmature() {
         }
     };
 
-    // (A) MainLoading.lua:423-425 — setPosition(-350, -13) BEFORE addChild on 700x26 ImageView (anchor 0.5, 0.5)
     SimNode progressImg;
     progressImg.name = "Image_progress";
     progressImg.x = 568.0f; progressImg.y = 80.0f;
@@ -4536,24 +4080,20 @@ bool testIssue24LuaWidgetAddChildAnchorOriginAndIssue8AxmolArmature() {
     REQUIRE_NEAR(barWx, 568.0f - 350.0f, 1e-4f);
     REQUIRE_NEAR(barWy, 80.0f - 13.0f, 1e-4f);
 
-    // .pb child is NEVER double-offset even if Lua re-adds/reorders it
     progressImg.luaReAddExistingChild(pbLabelPtr, 5);
     REQUIRE_NEAR(pbLabelPtr->x, 350.0f, 1e-4f);
     REQUIRE_NEAR(pbLabelPtr->y, 15.0f, 1e-4f);
     REQUIRE_EQ(pbLabelPtr->zOrder, 5);
 
-    // Unwrapped children & parent queries hide WidgetChildOriginContainer completely
     const auto kids = progressImg.luaGetChildren();
     REQUIRE_EQ(kids.size(), static_cast<size_t>(2));
     REQUIRE_TRUE(kids[0] == pbLabelPtr && kids[1] == barPtr);
     REQUIRE_TRUE(barPtr->luaGetParent() == &progressImg);
 
-    // Auto-prune empty container on child:removeFromParentAndCleanup(true)
     progressImg.removeChildFromParent(barPtr);
     REQUIRE_EQ(progressImg.children.size(), static_cast<size_t>(1));
     REQUIRE_EQ(progressImg.luaGetChildren().size(), static_cast<size_t>(1));
 
-    // (B) MainLoading.lua:213-214 — default (0, 0) on ImageView(88x88, anchor 0.5, 0.5)
     SimNode imgSkill;
     imgSkill.x = 200.0f; imgSkill.y = 300.0f; imgSkill.w = 88.0f; imgSkill.h = 88.0f;
     auto iconSkill = std::make_unique<SimNode>();
@@ -4562,7 +4102,6 @@ bool testIssue24LuaWidgetAddChildAnchorOriginAndIssue8AxmolArmature() {
     REQUIRE_NEAR(iconWx, 200.0f, 1e-4f);
     REQUIRE_NEAR(iconWy, 300.0f, 1e-4f);
 
-    // (C) ContestReportCell.lua:28-29 — setPosition(-40, -40) AFTER addChild on 80x80 ImageView
     SimNode playerIcon;
     playerIcon.x = 120.0f; playerIcon.y = 90.0f; playerIcon.w = 80.0f; playerIcon.h = 80.0f;
     SimNode* heroPtr = playerIcon.luaAddChild(std::make_unique<SimNode>());
@@ -4571,7 +4110,6 @@ bool testIssue24LuaWidgetAddChildAnchorOriginAndIssue8AxmolArmature() {
     REQUIRE_NEAR(heroInParentX, 0.0f, 1e-4f);
     REQUIRE_NEAR(heroInParentY, 0.0f, 1e-4f);
 
-    // (D) BagArmPanel.lua:268-271 — getPositionX() + 47, getPositionY() - 25 AFTER addChild
     SimNode btnFrag;
     btnFrag.x = 400.0f; btnFrag.y = 250.0f; btnFrag.w = 120.0f; btnFrag.h = 60.0f;
     SimNode* redPtr = btnFrag.luaAddChild(std::make_unique<SimNode>());
@@ -4583,7 +4121,6 @@ bool testIssue24LuaWidgetAddChildAnchorOriginAndIssue8AxmolArmature() {
     REQUIRE_NEAR(redWx, 447.0f, 1e-4f);
     REQUIRE_NEAR(redWy, 225.0f, 1e-4f);
 
-    // (E) FuncMenu.lua:194-235 — dynamic setSize / setAnchorPoint AFTER addChild + Layout non-offset
     SimNode dynImg;
     dynImg.x = 100.0f; dynImg.y = 100.0f; dynImg.w = 40.0f; dynImg.h = 40.0f;
     SimNode* dynChild = dynImg.luaAddChild(std::make_unique<SimNode>());
@@ -4602,13 +4139,11 @@ bool testIssue24LuaWidgetAddChildAnchorOriginAndIssue8AxmolArmature() {
     REQUIRE_NEAR(layoutKidPtr->posInLogicalParent().first, 25.0f, 1e-4f);
     REQUIRE_NEAR(layoutKidPtr->posInLogicalParent().second, 35.0f, 1e-4f);
 
-    // (F) Issue #8: PMA-aware additive blend selection & tween color clamping [0, 255]
     auto clampCh = [](int v) { return std::clamp(v, 0, 255); };
     REQUIRE_EQ(clampCh(-17), 0);
     REQUIRE_EQ(clampCh(284), 255);
     REQUIRE_EQ(clampCh(128), 128);
 
-    // Untrimmed sub-rect half-texel UV inset (baoguang 4-quadrant seam fix) vs trimmed preservation
     const float atlasW = 512.0f, atlasH = 512.0f;
     auto computeSubRectU = [&](float rx, float rw, float origW, float unflipOffX) {
         const float trimLeft  = unflipOffX + (origW - rw) * 0.5f;
@@ -4628,7 +4163,6 @@ bool testIssue24LuaWidgetAddChildAnchorOriginAndIssue8AxmolArmature() {
     const auto [uTrimL, uTrimR] = computeSubRectU(64.0f, 120.0f, 128.0f, 0.0f); // 4px trim on both sides
     REQUIRE_NEAR(uTrimL, 64.0f / 512.0f, 1e-6f);
     REQUIRE_NEAR(uTrimR, 184.0f / 512.0f, 1e-6f);
-    // Rotated untrimmed V-axis half-texel inset
     const float vRotTop = (32.0f / atlasH) + (0.5f / atlasH);
     const float vRotBot = ((32.0f + 96.0f) / atlasH) - (0.5f / atlasH);
     REQUIRE_NEAR(vRotTop, 32.5f / 512.0f, 1e-6f);
@@ -4637,10 +4171,6 @@ bool testIssue24LuaWidgetAddChildAnchorOriginAndIssue8AxmolArmature() {
     return true;
 }
 
-// ============================================================================
-// 24. KestrelScriptVFS Memory-Mapped O(1) Lookup & ZD-01 Spine 4.2 Bone Parent
-//     Topological / Missing-Parent Sanitization
-// ============================================================================
 bool testKestrelVfsAndSpineParentTopologicalGuard() {
     using gclient::assets::NormalizeSpineJsonFor42;
     using gclient::assets::SpineJsonCompatReport;
@@ -4651,25 +4181,21 @@ bool testKestrelVfsAndSpineParentTopologicalGuard() {
     using gclient::vfs::fnv1a64;
     using gclient::vfs::fnv1a64Pair;
 
-    // 1. ZD-01: Forward-ordered parent ("bone_child" before "bone_parent") & missing/self parent
     const char* forwardAndDanglingJson = R"({"skeleton":{"spine":"4.2.00"},"bones":[{"name":"bone_child","parent":"bone_parent","inherit":"normal"},{"name":"bone_dangling","parent":"nonexistent_bone","inherit":"normal"},{"name":"bone_parent","parent":"root","inherit":"normal"},{"name":"root","inherit":"normal"}]})";
     std::string norm1, norm2;
     SpineJsonCompatReport rep1{}, rep2{};
     REQUIRE_TRUE(NormalizeSpineJsonFor42(forwardAndDanglingJson, norm1, &rep1));
     REQUIRE_TRUE(rep1.modified);
-    // "root" and "bone_parent" must precede "bone_child", and "nonexistent_bone" must be stripped
     const size_t posRoot   = norm1.find(R"("name":"root")");
     const size_t posParent = norm1.find(R"("name":"bone_parent")");
     const size_t posChild  = norm1.find(R"("name":"bone_child")");
     REQUIRE_TRUE(posRoot != std::string::npos && posParent != std::string::npos && posChild != std::string::npos);
     REQUIRE_TRUE(posRoot < posParent && posParent < posChild);
     REQUIRE_TRUE(norm1.find("nonexistent_bone") == std::string::npos);
-    // Strict idempotence on second pass
     REQUIRE_TRUE(NormalizeSpineJsonFor42(norm1, norm2, &rep2));
     REQUIRE_TRUE(!rep2.modified);
     REQUIRE_EQ(norm1, norm2);
 
-    // 2. KestrelScriptVFS binary bundle creation, mmap mount, module Lua load & i18n lookup
     std::vector<uint8_t> blob;
     auto appendStr = [&](std::string_view sv, bool nulTerm) -> uint32_t {
         const uint32_t off = static_cast<uint32_t>(blob.size());
@@ -4730,7 +4256,8 @@ bool testKestrelVfsAndSpineParentTopologicalGuard() {
     hdr.blobOffset        = hdr.i18nBucketsOffset + i18nBuckets.size() * sizeof(VfsI18nBucket);
     hdr.totalBytes        = hdr.blobOffset + blob.size();
 
-    const std::filesystem::path tmpVfs = std::filesystem::temp_directory_path() / "test_kestrel_vfs_24.vfs";
+    ScopedTempDir vfsDir(fs::temp_directory_path() / "kestrel_vfs_24");
+    const fs::path tmpVfs = vfsDir.path / "test_kestrel_vfs_24.vfs";
     {
         std::ofstream out(tmpVfs, std::ios::binary | std::ios::trunc);
         out.write(reinterpret_cast<const char*>(&hdr), sizeof(hdr));
@@ -4740,8 +4267,7 @@ bool testKestrelVfsAndSpineParentTopologicalGuard() {
     }
 
     KestrelScriptVFS vfs;
-    REQUIRE_TRUE(vfs.open(tmpVfs.string()));
-    REQUIRE_TRUE(vfs.isOpen());
+    REQUIRE_TRUE(vfs.open(tmpVfs.string()) && vfs.isOpen());
     REQUIRE_EQ(vfs.moduleCount(), 1u);
     REQUIRE_EQ(vfs.i18nCount(), 1u);
 
@@ -4751,24 +4277,19 @@ bool testKestrelVfsAndSpineParentTopologicalGuard() {
     REQUIRE_TRUE(i18nHit.has_value());
     REQUIRE_EQ(std::string(*i18nHit), i18nVal);
 
-    lua_State* L = luaL_newstate();
-    REQUIRE_TRUE(L != nullptr);
-    REQUIRE_EQ(vfs.loadIntoLua(L, *modHit), 0);
-    REQUIRE_EQ(lua_pcall(L, 0, 1, 0), 0);
-    REQUIRE_EQ(static_cast<int>(lua_tointeger(L, -1)), 4200);
-    lua_close(L);
-
+    ScopedLuaVm vm;
+    REQUIRE_TRUE(vm.L != nullptr);
+    REQUIRE_EQ(vfs.loadIntoLua(vm.L, *modHit), 0);
+    REQUIRE_EQ(lua_pcall(vm.L, 0, 1, 0), 0);
+    REQUIRE_EQ(static_cast<int>(lua_tointeger(vm.L, -1)), 4200);
     vfs.close();
-    std::error_code ec;
-    std::filesystem::remove(tmpVfs, ec);
     return true;
 }
 
-
 bool testUiDevToolsServerLoopbackHttpNdjsonAndAsyncSettle() {
-    lua_State* L = luaL_newstate();
+    ScopedLuaVm vm;
+    lua_State* L = vm.L;
     REQUIRE_TRUE(L != nullptr);
-    luaL_openlibs(L);
     gclient::diagnostics::UiDevToolsServer::installLuaHelpers(L);
 
     const char* mockLua = R"LUA(
@@ -4808,96 +4329,54 @@ bool testUiDevToolsServerLoopbackHttpNdjsonAndAsyncSettle() {
     )LUA";
     REQUIRE_EQ(luaL_dostring(L, mockLua), 0);
 
+    ScopedTempDir devDir(fs::temp_directory_path() / "kestrel_ui_devtools_25");
+    const fs::path portFile = devDir.path / "port.txt";
     auto& srv = gclient::diagnostics::UiDevToolsServer::instance();
-    const std::filesystem::path portFile = std::filesystem::temp_directory_path() / "test_ui_devtools_port_25.txt";
-    REQUIRE_TRUE(srv.start("127.0.0.1", 0, portFile.string()));
-    REQUIRE_TRUE(srv.isRunning());
-    REQUIRE_TRUE(srv.boundPort() > 0);
-    REQUIRE_TRUE(std::filesystem::exists(portFile));
+    REQUIRE_TRUE(srv.start("127.0.0.1", 0, portFile.string()) && srv.isRunning() && srv.boundPort() > 0);
+    REQUIRE_TRUE(fs::exists(portFile));
 
-    auto connectLoopback = [&](int port) {
-#ifdef _WIN32
-        SOCKET s = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-        sockaddr_in a{};
-        a.sin_family = AF_INET;
-        a.sin_port = htons(static_cast<uint16_t>(port));
-        inet_pton(AF_INET, "127.0.0.1", &a.sin_addr);
-        ::connect(s, reinterpret_cast<const sockaddr*>(&a), sizeof(a));
-        return s;
-#else
-        int s = ::socket(AF_INET, SOCK_STREAM, 0);
-        sockaddr_in a{};
-        a.sin_family = AF_INET;
-        a.sin_port = htons(static_cast<uint16_t>(port));
-        inet_pton(AF_INET, "127.0.0.1", &a.sin_addr);
-        ::connect(s, reinterpret_cast<const sockaddr*>(&a), sizeof(a));
-        return s;
-#endif
-    };
-
-    auto closeSock = [](auto s) {
-#ifdef _WIN32
-        closesocket(s);
-#else
-        close(s);
-#endif
-    };
-
-    // 1. Test HTTP GET /state
-    auto httpSock = connectLoopback(srv.boundPort());
-    const char* httpGet = "GET /state HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n";
-    ::send(httpSock, httpGet, static_cast<int>(std::strlen(httpGet)), 0);
-    for (int i = 0; i < 4; ++i) srv.pollMainThread(L);
     char rbuf[2048]{};
-    const auto hn = ::recv(httpSock, rbuf, sizeof(rbuf) - 1, 0);
-    closeSock(httpSock);
-    REQUIRE_TRUE(hn > 0);
-    const std::string httpResp(rbuf, static_cast<std::size_t>(hn));
-    REQUIRE_TRUE(httpResp.find("HTTP/1.1 200 OK") != std::string::npos);
-    REQUIRE_TRUE(httpResp.find("\"uid\":50001") != std::string::npos);
+    {
+        ScopedSocket httpSock = connectTcpSocket("127.0.0.1", static_cast<uint16_t>(srv.boundPort()));
+        REQUIRE_TRUE(httpSock.fd != INVALID_SOCKET);
+        REQUIRE_TRUE(sendAllSocket(httpSock.fd, "GET /state HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"));
+        for (int i = 0; i < 4; ++i) srv.pollMainThread(L);
+        const auto hn = ::recv(httpSock.fd, rbuf, sizeof(rbuf) - 1, 0);
+        REQUIRE_TRUE(hn > 0);
+        const std::string httpResp(rbuf, static_cast<std::size_t>(hn));
+        REQUIRE_TRUE(httpResp.find("HTTP/1.1 200 OK") != std::string::npos);
+        REQUIRE_TRUE(httpResp.find("\"uid\":50001") != std::string::npos);
+    }
 
-    // 2. Test persistent NDJSON-RPC sync + frame-stepped async settle + deferred quit
-    auto rpcSock = connectLoopback(srv.boundPort());
-    const char* asyncReq = "{\"id\":2,\"method\":\"click_and_settle\",\"params\":{}}\n";
-    ::send(rpcSock, asyncReq, static_cast<int>(std::strlen(asyncReq)), 0);
-    srv.pollMainThread(L); // Accepts + enqueues async job (tick=1 -> due=3)
-    srv.pollMainThread(L); // tick=2 (not due yet)
-    srv.pollMainThread(L); // tick=3 -> resolves async job & flushes line!
+    ScopedSocket rpcSock = connectTcpSocket("127.0.0.1", static_cast<uint16_t>(srv.boundPort()));
+    REQUIRE_TRUE(rpcSock.fd != INVALID_SOCKET);
+    REQUIRE_TRUE(sendAllSocket(rpcSock.fd, "{\"id\":2,\"method\":\"click_and_settle\",\"params\":{}}\n"));
+    for (int i = 0; i < 3; ++i) srv.pollMainThread(L);
 
     std::memset(rbuf, 0, sizeof(rbuf));
-    const auto rn = ::recv(rpcSock, rbuf, sizeof(rbuf) - 1, 0);
+    const auto rn = ::recv(rpcSock.fd, rbuf, sizeof(rbuf) - 1, 0);
     REQUIRE_TRUE(rn > 0);
-    const std::string rpcResp(rbuf, static_cast<std::size_t>(rn));
-    REQUIRE_TRUE(rpcResp.find("\"settled\":true") != std::string::npos);
+    REQUIRE_TRUE(std::string(rbuf, static_cast<std::size_t>(rn)).find("\"settled\":true") != std::string::npos);
 
-    const char* quitReq = "{\"id\":9,\"method\":\"quit\",\"params\":{\"code\":7}}\n";
-    ::send(rpcSock, quitReq, static_cast<int>(std::strlen(quitReq)), 0);
-    srv.pollMainThread(L); // Flushes quit reply AND stops server cleanly at end of tick
+    REQUIRE_TRUE(sendAllSocket(rpcSock.fd, "{\"id\":9,\"method\":\"quit\",\"params\":{\"code\":7}}\n"));
+    srv.pollMainThread(L);
     int exitCode = 0;
     REQUIRE_TRUE(srv.hasQuitRequested(&exitCode));
     REQUIRE_EQ(exitCode, 7);
     REQUIRE_TRUE(!srv.isRunning());
-
-    closeSock(rpcSock);
-    lua_close(L);
-    std::error_code ec;
-    std::filesystem::remove(portFile, ec);
     return true;
 }
 
-// 26. Loose Windows .plist -> .pvr.ccz -> .png/.dds/.webp Texture Resolution & Opt-In Visual Audit Gate
 bool testPlistConvertedAtlasCandidatesAndVisualAuditGate() {
     using gclient::assets::PlistbLoader;
     using gclient::diagnostics::UiDevToolsServer;
 
-    // 1. Verify UI_main.pvr.ccz / VIP.pvr.ccz / battle.pvr.ccz candidate list includes .png, .dds, .webp first
     const auto uiMainCands = PlistbLoader::BuildTextureCandidatePaths("jsonUI/uiSourcePkg/UI_main.pvr.ccz");
     REQUIRE_TRUE(uiMainCands.size() >= 4);
     REQUIRE_EQ(uiMainCands[0], std::string("jsonUI/uiSourcePkg/UI_main.png"));
     REQUIRE_EQ(uiMainCands[1], std::string("jsonUI/uiSourcePkg/UI_main.dds"));
     REQUIRE_EQ(uiMainCands[2], std::string("jsonUI/uiSourcePkg/UI_main.webp"));
 
-    // 2. Verify XML UI_main.plist / VIP.plist parse cleanly via ParseXmlSpriteSheetBuffer
     const std::string xmlSample = R"XML(<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
   <dict>
@@ -4934,7 +4413,6 @@ bool testPlistConvertedAtlasCandidatesAndVisualAuditGate() {
     REQUIRE_EQ(parsed.frames.size(), static_cast<size_t>(2));
     REQUIRE_EQ(parsed.frames[0].frameName, std::string("main_plus.png"));
 
-    // 3. Verify Visual Audit is 100% disabled by default (zero overhead during normal gameplay)
     auto& srv = UiDevToolsServer::instance();
     srv.stop();
     UiDevToolsServer::clearAssetLoadErrors();
@@ -4942,7 +4420,6 @@ bool testPlistConvertedAtlasCandidatesAndVisualAuditGate() {
     UiDevToolsServer::recordMissingAssetLoad("plist_sheet", "jsonUI/uiSourcePkg/UI_main.plist", "ignored_when_off");
     REQUIRE_EQ(UiDevToolsServer::snapshotAssetLoadErrors(0).size(), static_cast<size_t>(0));
 
-    // 4. Starting DevTools activates Visual Audit; stopping DevTools turns it right back off
     REQUIRE_TRUE(srv.start("127.0.0.1", 0));
     REQUIRE_TRUE(UiDevToolsServer::isVisualAuditActive());
     UiDevToolsServer::recordMissingAssetLoad("plist_sheet", "jsonUI/uiSourcePkg/UI_main.plist", "test");
@@ -4963,9 +4440,7 @@ bool testPlistConvertedAtlasCandidatesAndVisualAuditGate() {
     return true;
 }
 
-// 27. Plistb Non-Overwriting Frame Cache (DecomposePanel Sparkle vs Beam), Scale9 Flip & RichText Negative-Width Guard
 bool testPlistbNoOverwriteScale9FlipAndRichTextNegWidthGuard() {
-    // 1. Cocos2d-x 2.2.6 SpriteFrameCache contract: second plist loading a duplicate frame name MUST NOT overwrite
     struct MiniFrameCache {
         std::unordered_map<std::string, int> frames;
         bool addFromSheetIfMissing(const std::string& name, int rectWidth) {
@@ -4979,7 +4454,6 @@ bool testPlistbNoOverwriteScale9FlipAndRichTextNegWidthGuard() {
     REQUIRE_TRUE(!cache.addFromSheetIfMissing("baowuhecheng_13_01.png", 240)); // baoguang_down beam (240x88) ignored
     REQUIRE_EQ(cache.frames["baowuhecheng_13_01.png"], 28);
 
-    // 2. Scale9-safe ImageView flipX/flipY via renderer negative scale preserves child label orientation
     float vrScaleX = 1.0f, childLabelScaleX = 1.0f;
     bool vrFlippedX = true;
     auto applyScale9SafeFlipX = [&](bool flip) {
@@ -4994,7 +4468,6 @@ bool testPlistbNoOverwriteScale9FlipAndRichTextNegWidthGuard() {
     applyScale9SafeFlipX(false);
     REQUIRE_NEAR(vrScaleX, 1.0f, 1e-5f);
 
-    // 3. RichText negative custom width (GreatSealPanel CCSize(0 - 20, 0)) clamps to >= 40.0f before word split
     auto clampRichTextCustomWidth = [](bool ignoreSize, float w) -> float {
         if (ignoreSize) return w;
         if (!std::isfinite(w) || w < 40.0f) return 40.0f;

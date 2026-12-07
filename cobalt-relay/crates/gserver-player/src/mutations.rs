@@ -2,36 +2,22 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::bag::{classify_template_id, default_va_item_text, BagDelta, BagItem, BagType, ItemClass};
 use crate::error::{PlayerError, Result};
-use crate::formation::{
-    is_valid_battle_grid_cell, EquipSlotType, DEFAULT_SQUAD_TO_GRID,
-};
-use crate::json::JsonValue;
-use crate::models::{
-    CurrencyType, HeroInstance, PlayerProfile, StarterItemSeed, MAX_LUA_SAFE_INT,
-};
+use crate::formation::{is_valid_battle_grid_cell, EquipSlotType, DEFAULT_SQUAD_TO_GRID};
+use crate::json::{jobj, JsonValue};
+use crate::models::{CurrencyType, HeroInstance, PlayerProfile, StarterItemSeed, MAX_LUA_SAFE_INT};
 use crate::treasure_exp::{
     treasure_level_for_total_exp, treasure_provide_exp_and_copper, treasure_total_exp_for_level,
 };
 
-/// Declarative effect applied when consuming an item via `PlayerProfile::use_item`.
 #[derive(Clone, Debug, PartialEq)]
 pub enum UseItemEffect {
-    /// Consume the item with no extra side effect (for quest/script turn-ins).
     NoOp,
-    /// Grant `amount_per_item * count` of `currency`.
-    GrantCurrency {
-        currency: CurrencyType,
-        amount_per_item: u64,
-    },
-    /// Add `exp_per_item * count` player EXP (leveling up player & protagonist).
+    GrantCurrency { currency: CurrencyType, amount_per_item: u64 },
     AddPlayerExp { exp_per_item: u64 },
-    /// Summon `count` instances of hero `htid` at level 1.
     SummonHero { htid: u32 },
-    /// Open a gift box granting fixed items per box consumed.
     GrantItems { items_per_use: Vec<StarterItemSeed> },
 }
 
-/// Summary returned by legacy `PlayerProfile::use_item`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UseItemOutcome {
     pub consumed_template_id: u32,
@@ -42,7 +28,6 @@ pub struct UseItemOutcome {
     pub granted_items: Vec<BagItem>,
 }
 
-/// Summary returned by legacy `PlayerProfile::level_up_hero` (`hero.heroLevelUp`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HeroLevelUpOutcome {
     pub hid: u64,
@@ -51,8 +36,6 @@ pub struct HeroLevelUpOutcome {
     pub exp: u64,
 }
 
-/// Single sell specification accepted by `PlayerProfile::sell_bag_items` (`[tm]Bag.sellItems`).
-/// Supports both `[gid, item_id, num]` triplets and `[gid]` / scalar `gid` shortcuts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SellBagEntry {
     pub gid: u32,
@@ -60,85 +43,54 @@ pub struct SellBagEntry {
     pub num: Option<u32>,
 }
 
+fn json_u64_flexible(v: &JsonValue) -> Option<u64> {
+    v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse::<u64>().ok()))
+}
+
 impl SellBagEntry {
-    pub const fn gid_only(gid: u32) -> Self {
-        Self {
-            gid,
-            item_id: None,
-            num: None,
-        }
-    }
+    pub const fn gid_only(gid: u32) -> Self { Self { gid, item_id: None, num: None } }
+    pub const fn full(gid: u32, item_id: u64, num: u32) -> Self { Self { gid, item_id: Some(item_id), num: Some(num) } }
 
-    pub const fn full(gid: u32, item_id: u64, num: u32) -> Self {
-        Self {
-            gid,
-            item_id: Some(item_id),
-            num: Some(num),
-        }
-    }
-
-    /// Parse a single entry from AMF3/JSON (`[gid, item_id, num]`, `[gid]`, or integer `gid`).
     pub fn from_json(val: &JsonValue) -> Result<Self> {
         if let Some(gid_u64) = val.as_u64() {
-            let gid = u32::try_from(gid_u64)
-                .map_err(|_| PlayerError::InvalidParameter("sell gid overflow".into()))?;
+            let gid = u32::try_from(gid_u64).map_err(|_| PlayerError::InvalidParameter("sell gid overflow".into()))?;
             return Ok(Self::gid_only(gid));
         }
         if let Some(arr) = val.as_array() {
             if arr.is_empty() {
-                return Err(PlayerError::InvalidParameter(
-                    "empty sell entry array".into(),
-                ));
+                return Err(PlayerError::InvalidParameter("empty sell entry array".into()));
             }
-            let gid_u64 = arr[0]
-                .as_u64()
-                .or_else(|| arr[0].as_str().and_then(|s| s.parse::<u64>().ok()))
-                .ok_or_else(|| PlayerError::InvalidParameter("invalid sell gid".into()))?;
-            let gid = u32::try_from(gid_u64)
-                .map_err(|_| PlayerError::InvalidParameter("sell gid overflow".into()))?;
-            let item_id = arr
-                .get(1)
-                .and_then(|v| v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse::<u64>().ok())))
-                .filter(|&id| id > 0);
+            let gid_u64 = json_u64_flexible(&arr[0]).ok_or_else(|| PlayerError::InvalidParameter("invalid sell gid".into()))?;
+            let gid = u32::try_from(gid_u64).map_err(|_| PlayerError::InvalidParameter("sell gid overflow".into()))?;
+            let item_id = arr.get(1).and_then(json_u64_flexible).filter(|&id| id > 0);
             let num = match arr.get(2) {
                 None | Some(JsonValue::Null) => None,
-                Some(v) => {
-                    let parsed = v
-                        .as_u64()
-                        .or_else(|| v.as_str().and_then(|s| s.parse::<u64>().ok()))
+                Some(v) => Some(
+                    json_u64_flexible(v)
                         .and_then(|n| u32::try_from(n).ok())
                         .filter(|&n| n > 0)
-                        .ok_or_else(|| PlayerError::InvalidParameter("invalid sell quantity".into()))?;
-                    Some(parsed)
-                }
+                        .ok_or_else(|| PlayerError::InvalidParameter("invalid sell quantity".into()))?,
+                ),
             };
             return Ok(Self { gid, item_id, num });
         }
-        Err(PlayerError::InvalidParameter(
-            "sell entry must be [gid, item_id, num], [gid], or gid".into(),
-        ))
+        Err(PlayerError::InvalidParameter("sell entry must be [gid, item_id, num], [gid], or gid".into()))
     }
 }
 
-/// Outcome returned by `PlayerProfile::sell_bag_items` (`[tm]Bag.sellItems`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SellBagOutcome {
     pub copper_added: u64,
     pub bag_deltas: BagDelta,
 }
 
-/// Target endpoint selector for `PlayerProfile::refinery_sell_fragments_or_props`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RefinerySellKind {
-    /// `[tm]Refinery.refineryFragment` (props & equipment/awake/pet/godarm/godanimal/brochure shards).
     Fragment,
-    /// `[tm]Refinery.refinerySoul` (`soul` hero fragments -> `hero_soul`).
     Soul,
-    /// `[tm]Refinery.refineryHeroLegend` (`hero_legend` & `hero_legend_fragment`).
     HeroLegend,
 }
 
-/// Outcome returned by `PlayerProfile::refinery_sell_fragments_or_props`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RefinerySellOutcome {
     pub ret: &'static str,
@@ -147,20 +99,16 @@ pub struct RefinerySellOutcome {
     pub bag_deltas: BagDelta,
 }
 
-/// Outcome returned by `PlayerProfile::use_item_in_bag` & `PlayerProfile::use_item_by_tpl`
-/// (`[tm]Exchange.useItemInBag` / `useItemInBagByTpl`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct UseBagItemOutcome {
     pub consumed_template_id: u32,
     pub consumed_count: u32,
-    /// Exact `Util:parseDropsToTable` / `BagProxy.lua` drop dictionary (`{ execution, energy, copper, gold, item, hero, ... }`).
     pub drop: JsonValue,
     pub granted_items: Vec<BagItem>,
     pub summoned_hids: Vec<u64>,
     pub bag_deltas: BagDelta,
 }
 
-/// Outcome returned by `PlayerProfile::open_randgift_box` (`openRandgiftBoxByKey` / `openRandgiftBoxByGold`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct OpenBoxOutcome {
     pub chest_tid: u32,
@@ -171,7 +119,6 @@ pub struct OpenBoxOutcome {
     pub open_box_info: JsonValue,
 }
 
-/// Outcome returned by `PlayerProfile::open_bag_grid_by_gold` & `open_bag_grid_by_item`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BagExpandOutcome {
     pub bag_type: BagType,
@@ -182,55 +129,23 @@ pub struct BagExpandOutcome {
     pub bag_deltas: BagDelta,
 }
 
-/// Target decompose category for `PlayerProfile::refinery_decompose` (`Lò Luyện` — `[tm]Refinery.*` & `soulSkill.*`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RefineryDecomposeKind {
-    Heroes,
-    Arm,
-    Treasure,
-    Awake,
-    Pet,
-    Spirit,
-    GodArm,
-    GodAnimal,
-    Brochures,
-    YanWu,
-    ResolveSpirit,
-    SoulSkill,
+    Heroes, Arm, Treasure, Awake, Pet, Spirit, GodArm, GodAnimal, Brochures, YanWu, ResolveSpirit, SoulSkill,
 }
 
-/// Target reborn category for `PlayerProfile::refinery_reborn` (`Trùng Sinh` — `[tm]Refinery.reborn*`, `tmHeroPill.reborn`, `dress.rebornDress`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RefineryRebornKind {
-    Hero,
-    OrangeHero,
-    Arm,
-    Treasure,
-    Awake,
-    Spirit,
-    Pet,
-    GodArm,
-    GodAnimal,
-    TopAnimal,
-    Brochure,
-    CounsellorEquip,
-    SoulStone,
-    SoulJade,
-    Rune,
-    HeroPill,
-    Dress,
-    SoulSkill,
+    Hero, OrangeHero, Arm, Treasure, Awake, Spirit, Pet, GodArm, GodAnimal, TopAnimal,
+    Brochure, CounsellorEquip, SoulStone, SoulJade, Rune, HeroPill, Dress, SoulSkill,
 }
 
-/// Unified outcome returned by `refinery_decompose` and `refinery_reborn`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RefineryOutcome {
     pub gold_spent: u64,
     pub reward_currencies: BTreeMap<CurrencyType, u64>,
     pub reward_items: BTreeMap<u32, u32>,
-    /// Exact Lua reward dictionary (`{ silver, copper, soul, hero_soul, jewel, awakeArm_coin, godarm_coin, pet_coin, spirit_coin, godanimal_coin, brochure_coin, item: { [tidStr]: cnt } }`).
     pub reward_dict: JsonValue,
-    /// Array of `[price_type, tpl_id, amount]` triplets used by `soulSkill.refinery` / `dress.rebornDress`.
     pub reward_triplets: JsonValue,
     pub removed_hids: Vec<u64>,
     pub reset_hid: Option<u64>,
@@ -238,7 +153,6 @@ pub struct RefineryOutcome {
     pub bag_deltas: BagDelta,
 }
 
-/// Outcome returned by `PlayerProfile::compose_hero_from_frag` (`[tm]Exchange.composeHero`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ComposeHeroOutcome {
     pub frag_tid: u32,
@@ -248,7 +162,6 @@ pub struct ComposeHeroOutcome {
     pub bag_deltas: BagDelta,
 }
 
-/// Outcome returned by `compose_item_from_frag`, `quick_compose_from_frag`, `compose_treasure`, & `one_key_compose_treasure`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ComposeItemOutcome {
     pub created_items: Vec<BagItem>,
@@ -256,7 +169,6 @@ pub struct ComposeItemOutcome {
     pub bag_deltas: BagDelta,
 }
 
-/// Outcome returned by `PlayerProfile::hero_level_up_vnsg2` (`[tm]Hero.levelUp` / `heroLevelUp`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct HeroLevelUpVnsg2Outcome {
     pub hid: u64,
@@ -269,7 +181,6 @@ pub struct HeroLevelUpVnsg2Outcome {
     pub bag_deltas: BagDelta,
 }
 
-/// Outcome returned by `PlayerProfile::evolve_hero_vnsg2` (`evolve.doEvolve` / `oneKeyEvolve`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct HeroEvolveVnsg2Outcome {
     pub hid: u64,
@@ -281,7 +192,6 @@ pub struct HeroEvolveVnsg2Outcome {
     pub bag_deltas: BagDelta,
 }
 
-/// Per-item reinforce step returned by `reinforce_arm_vnsg2` and `auto_reinforce_arm_vnsg2`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ArmReinforceStep {
     pub level: u32,
@@ -291,16 +201,10 @@ pub struct ArmReinforceStep {
 
 impl ArmReinforceStep {
     pub fn to_wire_json(&self) -> JsonValue {
-        let mut m = BTreeMap::new();
-        m.insert("level".into(), JsonValue::from(self.level));
-        m.insert("up_level".into(), JsonValue::from(self.up_level));
-        m.insert("upLevel".into(), JsonValue::from(self.up_level));
-        m.insert("cost_num".into(), JsonValue::from(self.cost_copper));
-        JsonValue::Object(m)
+        jobj! { "level" => self.level, "up_level" => self.up_level, "upLevel" => self.up_level, "cost_num" => self.cost_copper }
     }
 }
 
-/// Outcome returned by `PlayerProfile::reinforce_arm_vnsg2` (`forge.reinforce`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ArmReinforceOutcome {
     pub item_id: u64,
@@ -310,7 +214,6 @@ pub struct ArmReinforceOutcome {
     pub bag_deltas: BagDelta,
 }
 
-/// Outcome returned by `PlayerProfile::upgrade_arm_vnsg2` (`forge.upgrade` / refine).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ArmUpgradeOutcome {
     pub item_id: u64,
@@ -319,7 +222,6 @@ pub struct ArmUpgradeOutcome {
     pub bag_deltas: BagDelta,
 }
 
-/// Outcome returned by `PlayerProfile::reinforce_treasure_vnsg2` (`forge.reinforceTreasure`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct TreasureReinforceOutcome {
     pub item_id: u64,
@@ -330,7 +232,6 @@ pub struct TreasureReinforceOutcome {
     pub bag_deltas: BagDelta,
 }
 
-/// Outcome returned by `PlayerProfile::upgrade_treasure_vnsg2` (`forge.evolveTreasure` / `upgradeTreasure`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct TreasureUpgradeOutcome {
     pub item_id: u64,
@@ -339,7 +240,6 @@ pub struct TreasureUpgradeOutcome {
     pub bag_deltas: BagDelta,
 }
 
-/// Outcome returned by `PlayerProfile::reinforce_spirit_vnsg2` (`spirit.upgrade` / `reinforce`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SpiritReinforceOutcome {
     pub item_id: u64,
@@ -349,7 +249,6 @@ pub struct SpiritReinforceOutcome {
     pub bag_deltas: BagDelta,
 }
 
-/// Outcome returned by `PlayerProfile::upgrade_awake_vnsg2` (`awake.upgrade` / `progress`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct AwakeUpgradeOutcome {
     pub item_id: u64,
@@ -358,7 +257,6 @@ pub struct AwakeUpgradeOutcome {
     pub bag_deltas: BagDelta,
 }
 
-/// Sub-action for `PlayerProfile::godarm_wash_upgrade` (`godarm.*`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GodArmAction {
     Upgrade,
@@ -367,7 +265,6 @@ pub enum GodArmAction {
     ReplaceWash,
 }
 
-/// Outcome returned by `PlayerProfile::explore_soul` (`spirit.exploreSoul` / `huntSoul`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExploreSoulOutcome {
     pub created_spirits: Vec<BagItem>,
@@ -378,66 +275,39 @@ pub struct ExploreSoulOutcome {
     pub bag_deltas: BagDelta,
 }
 
-// ============================================================================
-// Internal Data-Driven Helpers
-// ============================================================================
-
-fn lookup_item_db_row_for_realm(
-    store: &gserver_data::GameDataStore,
-    tid: u32,
-    is_tm: bool,
-) -> Option<&gserver_data::JsonValue> {
-    let dir = store.export_dir()?;
-    let id64 = u64::from(tid);
-    let order: &[(&str, &str)] = if is_tm {
-        &[
-            ("timeMachine_item", "timeMachine_item_direct"),
-            ("timeMachine_item", "timeMachine_item_normal"),
-            ("timeMachine_item", "timeMachine_item_randgift"),
-            ("timeMachine_hero", "timeMachine_item_soul"),
-            ("item_normal", "item_normal"),
-            ("item", "item_direct"),
-            ("item", "item_normal"),
-            ("item", "item_randgift"),
-            ("item", "item_arm"),
-            ("item", "item_treasure"),
-            ("hunshi", "item_hunshi_fragment"),
-            ("hunshi", "item_hunshi"),
-        ]
-    } else {
-        &[
-            ("item", "item_direct"),
-            ("item_normal", "item_normal"),
-            ("item", "item_normal"),
-            ("item", "item_randgift"),
-            ("item", "item_arm"),
-            ("item", "item_treasure"),
-            ("hunshi", "item_hunshi_fragment"),
-            ("hunshi", "item_hunshi"),
-            ("timeMachine_item", "timeMachine_item_direct"),
-            ("timeMachine_item", "timeMachine_item_normal"),
-            ("timeMachine_item", "timeMachine_item_randgift"),
-            ("timeMachine_hero", "timeMachine_item_soul"),
-        ]
-    };
-    for &(db, tbl) in order {
-        if let Some(row) = dir.get_row_by_id(db, tbl, id64) {
-            return Some(row);
-        }
-    }
-    None
+#[inline]
+fn va_u64(it: &BagItem, key: &str, def: u64) -> u64 {
+    it.va_item_text.get(key).and_then(JsonValue::as_u64).unwrap_or(def)
 }
 
-fn lookup_item_db_row(
-    store: &gserver_data::GameDataStore,
-    tid: u32,
-) -> Option<&gserver_data::JsonValue> {
-    lookup_item_db_row_for_realm(store, tid, false)
+#[inline]
+fn va_u32(it: &BagItem, key: &str, def: u32) -> u32 {
+    va_u64(it, key, u64::from(def)) as u32
+}
+
+fn lookup_item_db_row(store: &gserver_data::GameDataStore, tid: u32) -> Option<&gserver_data::JsonValue> {
+    let dir = store.export_dir()?;
+    let id64 = u64::from(tid);
+    [
+        ("timeMachine_item", "timeMachine_item_direct"),
+        ("timeMachine_item", "timeMachine_item_normal"),
+        ("timeMachine_item", "timeMachine_item_randgift"),
+        ("timeMachine_hero", "timeMachine_item_soul"),
+        ("item_normal", "item_normal"),
+        ("item", "item_direct"),
+        ("item", "item_normal"),
+        ("item", "item_randgift"),
+        ("item", "item_arm"),
+        ("item", "item_treasure"),
+        ("hunshi", "item_hunshi_fragment"),
+        ("hunshi", "item_hunshi"),
+    ]
+    .into_iter()
+    .find_map(|(db, tbl)| dir.get_row_by_id(db, tbl, id64))
 }
 
 fn parse_db_u64(val: Option<&gserver_data::JsonValue>) -> Option<u64> {
-    let v = val?;
-    match v {
+    match val? {
         gserver_data::JsonValue::Int(n) if *n >= 0 => Some(*n as u64),
         gserver_data::JsonValue::Str(s) => s.trim().parse::<u64>().ok(),
         _ => None,
@@ -446,36 +316,27 @@ fn parse_db_u64(val: Option<&gserver_data::JsonValue>) -> Option<u64> {
 
 fn parse_db_reward_triplets(val: Option<&gserver_data::JsonValue>) -> Vec<(u32, u32, u64)> {
     let mut out = Vec::new();
-    let Some(v) = val else {
-        return out;
-    };
-    match v {
-        gserver_data::JsonValue::Array(arr) => {
+    match val {
+        Some(gserver_data::JsonValue::Array(arr)) => {
             for elem in arr {
                 if let gserver_data::JsonValue::Array(trip) = elem {
                     if trip.len() >= 3 {
-                        let ptype = parse_db_u64(trip.first()).unwrap_or(0) as u32;
-                        let tpl = parse_db_u64(trip.get(1)).unwrap_or(0) as u32;
-                        let amt = parse_db_u64(trip.get(2)).unwrap_or(0);
-                        if ptype > 0 && amt > 0 {
-                            out.push((ptype, tpl, amt));
-                        }
+                        let (pt, tpl, amt) = (
+                            parse_db_u64(trip.first()).unwrap_or(0) as u32,
+                            parse_db_u64(trip.get(1)).unwrap_or(0) as u32,
+                            parse_db_u64(trip.get(2)).unwrap_or(0),
+                        );
+                        if pt > 0 && amt > 0 { out.push((pt, tpl, amt)); }
                     }
                 }
             }
         }
-        gserver_data::JsonValue::Str(s) => {
+        Some(gserver_data::JsonValue::Str(s)) => {
             for part in s.split("\\~").flat_map(|chunk| chunk.split(',')) {
                 let segs: Vec<&str> = part.trim().split('|').collect();
                 if segs.len() >= 3 {
-                    if let (Ok(pt), Ok(id), Ok(am)) = (
-                        segs[0].trim().parse::<u32>(),
-                        segs[1].trim().parse::<u32>(),
-                        segs[2].trim().parse::<u64>(),
-                    ) {
-                        if pt > 0 && am > 0 {
-                            out.push((pt, id, am));
-                        }
+                    if let (Ok(pt), Ok(id), Ok(am)) = (segs[0].trim().parse::<u32>(), segs[1].trim().parse::<u32>(), segs[2].trim().parse::<u64>()) {
+                        if pt > 0 && am > 0 { out.push((pt, id, am)); }
                     }
                 }
             }
@@ -487,19 +348,11 @@ fn parse_db_reward_triplets(val: Option<&gserver_data::JsonValue>) -> Vec<(u32, 
 
 fn default_sell_copper_per_unit(tid: u32, class: ItemClass) -> u64 {
     match class {
-        ItemClass::Arm => {
-            if tid >= 150_000 {
-                20_000
-            } else if tid >= 130_000 {
-                10_000
-            } else {
-                5_000
-            }
-        }
+        ItemClass::Arm if tid >= 150_000 => 20_000,
+        ItemClass::Arm if tid >= 130_000 => 10_000,
+        ItemClass::Arm => 5_000,
         ItemClass::Treasure | ItemClass::Awake | ItemClass::Pet | ItemClass::GodArm => 10_000,
-        ItemClass::GodAnimal | ItemClass::TopAnimal | ItemClass::SoulStone | ItemClass::SoulJade => {
-            15_000
-        }
+        ItemClass::GodAnimal | ItemClass::TopAnimal | ItemClass::SoulStone | ItemClass::SoulJade => 15_000,
         ItemClass::Spirit => 3_000,
         ItemClass::HeroFragment => 2_000,
         _ => 1_000,
@@ -534,18 +387,10 @@ fn build_refinery_reward_views(
     currencies: &BTreeMap<CurrencyType, u64>,
     items: &BTreeMap<u32, u32>,
 ) -> (JsonValue, JsonValue) {
-    let mut dict = BTreeMap::new();
-    let mut triplets = Vec::new();
-
+    let (mut dict, mut triplets) = (BTreeMap::new(), Vec::new());
     for (&c, &amt) in currencies {
-        if amt == 0 {
-            continue;
-        }
-        triplets.push(JsonValue::Array(vec![
-            JsonValue::from(currency_to_price_type(c)),
-            JsonValue::from(0u32),
-            JsonValue::from(amt),
-        ]));
+        if amt == 0 { continue; }
+        triplets.push(JsonValue::Array(vec![JsonValue::from(currency_to_price_type(c)), JsonValue::from(0u32), JsonValue::from(amt)]));
         match c {
             CurrencyType::Copper => {
                 dict.insert("silver".into(), JsonValue::from(amt));
@@ -556,55 +401,35 @@ fn build_refinery_reward_views(
                 dict.insert("hero_soul".into(), JsonValue::from(amt));
             }
             CurrencyType::JewelNum | CurrencyType::AwakeArmCoin => {
-                let prev = dict
-                    .get("jewel")
-                    .and_then(JsonValue::as_u64)
-                    .unwrap_or(0)
-                    .max(amt);
+                let prev = dict.get("jewel").and_then(JsonValue::as_u64).unwrap_or(0).max(amt);
                 dict.insert("jewel".into(), JsonValue::from(prev));
                 dict.insert("awakeArm_coin".into(), JsonValue::from(prev));
             }
-            other => {
-                dict.insert(other.vnsg2_key().into(), JsonValue::from(amt));
-            }
+            other => { dict.insert(other.vnsg2_key().into(), JsonValue::from(amt)); }
         }
     }
-
     let mut item_obj = BTreeMap::new();
     for (&tid, &cnt) in items {
         if cnt > 0 {
             item_obj.insert(tid.to_string(), JsonValue::from(cnt));
-            triplets.push(JsonValue::Array(vec![
-                JsonValue::from(4u32),
-                JsonValue::from(tid),
-                JsonValue::from(cnt),
-            ]));
+            triplets.push(JsonValue::Array(vec![JsonValue::from(4u32), JsonValue::from(tid), JsonValue::from(cnt)]));
         }
     }
     dict.insert("item".into(), JsonValue::Object(item_obj));
-
     (JsonValue::Object(dict), JsonValue::Array(triplets))
 }
 
+const EXP_PILLS: [(u32, u64); 4] = [(17_004, 10_000), (17_003, 5_000), (17_002, 1_500), (17_001, 300)];
+
 fn split_exp_into_pills(mut exp: u64) -> BTreeMap<u32, u32> {
     let mut pills = BTreeMap::new();
-    for (pill_tid, val) in [
-        (17_004u32, 10_000u64),
-        (17_003u32, 5_000u64),
-        (17_002u32, 1_500u64),
-        (17_001u32, 300u64),
-    ] {
+    for (pill_tid, val) in EXP_PILLS {
         if exp >= val {
-            let cnt = (exp / val) as u32;
-            if cnt > 0 {
-                pills.insert(pill_tid, cnt);
-                exp %= val;
-            }
+            pills.insert(pill_tid, (exp / val) as u32);
+            exp %= val;
         }
     }
-    if exp > 0 {
-        *pills.entry(17_001).or_insert(0) += 1;
-    }
+    if exp > 0 { *pills.entry(17_001).or_insert(0) += 1; }
     pills
 }
 
@@ -614,186 +439,83 @@ impl PlayerProfile {
         self.revision = self.revision.saturating_add(1);
     }
 
-    // ========================================================================
-    // 1. Currency, Stamina & Player EXP Progression
-    // ========================================================================
+    fn sync_coupled_currency(&mut self, currency: CurrencyType, val: u64, now_ts: u64, is_consume: bool) {
+        let coupled = match currency {
+            CurrencyType::Prestige => Some(CurrencyType::ArenaCoin),
+            CurrencyType::ArenaCoin => Some(CurrencyType::Prestige),
+            CurrencyType::JewelNum => Some(CurrencyType::AwakeArmCoin),
+            CurrencyType::AwakeArmCoin => Some(CurrencyType::JewelNum),
+            CurrencyType::ClanContri => Some(CurrencyType::GuildPoint),
+            CurrencyType::GuildPoint => Some(CurrencyType::ClanContri),
+            CurrencyType::WorldCoin => Some(CurrencyType::WorldTeamCoin),
+            CurrencyType::WorldTeamCoin => Some(CurrencyType::WorldCoin),
+            _ => None,
+        };
+        if let Some(other) = coupled {
+            self.currencies.insert(other, val);
+        } else if currency == CurrencyType::Execution && (if is_consume { now_ts > 0 } else { self.execution_time == 0 }) {
+            self.execution_time = now_ts;
+        } else if currency == CurrencyType::Energy && (if is_consume { now_ts > 0 } else { self.energy_time == 0 }) {
+            self.energy_time = now_ts;
+        }
+    }
 
-    /// Grant `amount` of `currency` (capping `Copper` at `MAX_LUA_SAFE_INT`), returning the new balance.
     pub fn grant_currency(&mut self, currency: CurrencyType, amount: u64, now_ts: u64) -> u64 {
         let entry = self.currencies.entry(currency).or_insert(0);
-        let raw_next = entry.saturating_add(amount);
-        *entry = raw_next.min(MAX_LUA_SAFE_INT);
+        *entry = entry.saturating_add(amount).min(MAX_LUA_SAFE_INT);
         let updated = *entry;
-
-        // Keep coupled classic/vnsg2 currency pairs synchronized
-        match currency {
-            CurrencyType::Prestige => {
-                self.currencies.insert(CurrencyType::ArenaCoin, updated);
-            }
-            CurrencyType::ArenaCoin => {
-                self.currencies.insert(CurrencyType::Prestige, updated);
-            }
-            CurrencyType::JewelNum => {
-                self.currencies.insert(CurrencyType::AwakeArmCoin, updated);
-            }
-            CurrencyType::AwakeArmCoin => {
-                self.currencies.insert(CurrencyType::JewelNum, updated);
-            }
-            CurrencyType::ClanContri => {
-                self.currencies.insert(CurrencyType::GuildPoint, updated);
-            }
-            CurrencyType::GuildPoint => {
-                self.currencies.insert(CurrencyType::ClanContri, updated);
-            }
-            CurrencyType::WorldCoin => {
-                self.currencies.insert(CurrencyType::WorldTeamCoin, updated);
-            }
-            CurrencyType::WorldTeamCoin => {
-                self.currencies.insert(CurrencyType::WorldCoin, updated);
-            }
-            CurrencyType::Execution if self.execution_time == 0 => {
-                self.execution_time = now_ts;
-            }
-            CurrencyType::Energy if self.energy_time == 0 => {
-                self.energy_time = now_ts;
-            }
-            _ => {}
-        }
-
+        self.sync_coupled_currency(currency, updated, now_ts, false);
         self.bump_revision();
         updated
     }
 
-    /// Deduct `amount` of `currency`, failing atomically with `InsufficientCurrency` if underfunded.
-    pub fn consume_currency(
-        &mut self,
-        currency: CurrencyType,
-        amount: u64,
-        now_ts: u64,
-    ) -> Result<u64> {
+    pub fn consume_currency(&mut self, currency: CurrencyType, amount: u64, now_ts: u64) -> Result<u64> {
         let available = self.currency(currency);
         if available < amount {
-            return Err(PlayerError::InsufficientCurrency {
-                currency: currency.vnsg2_key(),
-                available,
-                required: amount,
-            });
+            return Err(PlayerError::InsufficientCurrency { currency: currency.vnsg2_key(), available, required: amount });
         }
         let next = available - amount;
         self.currencies.insert(currency, next);
         if currency == CurrencyType::Gold && amount > 0 {
-            let prev_spent = self
-                .event_state
-                .get("consume_gold_total")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0);
-            self.event_state.insert(
-                "consume_gold_total".into(),
-                JsonValue::from(prev_spent.saturating_add(amount)),
-            );
+            let prev = self.event_state.get("consume_gold_total").and_then(JsonValue::as_u64).unwrap_or(0);
+            self.event_state.insert("consume_gold_total".into(), JsonValue::from(prev.saturating_add(amount)));
         }
-        match currency {
-            CurrencyType::Prestige => {
-                self.currencies.insert(CurrencyType::ArenaCoin, next);
-            }
-            CurrencyType::ArenaCoin => {
-                self.currencies.insert(CurrencyType::Prestige, next);
-            }
-            CurrencyType::JewelNum => {
-                self.currencies.insert(CurrencyType::AwakeArmCoin, next);
-            }
-            CurrencyType::AwakeArmCoin => {
-                self.currencies.insert(CurrencyType::JewelNum, next);
-            }
-            CurrencyType::ClanContri => {
-                self.currencies.insert(CurrencyType::GuildPoint, next);
-            }
-            CurrencyType::GuildPoint => {
-                self.currencies.insert(CurrencyType::ClanContri, next);
-            }
-            CurrencyType::WorldCoin => {
-                self.currencies.insert(CurrencyType::WorldTeamCoin, next);
-            }
-            CurrencyType::WorldTeamCoin => {
-                self.currencies.insert(CurrencyType::WorldCoin, next);
-            }
-            CurrencyType::Execution if now_ts > 0 => {
-                self.execution_time = now_ts;
-            }
-            CurrencyType::Energy if now_ts > 0 => {
-                self.energy_time = now_ts;
-            }
-            _ => {}
-        }
+        self.sync_coupled_currency(currency, next, now_ts, true);
         self.bump_revision();
         Ok(next)
     }
 
-    /// Recover natural `execution` (every 360s up to cap 120) and `energy` (every 900s up to cap 50)
-    /// matching `UserData:initExecutionTime` and `UserData:initEnergyTime` + `current_config.db`.
     pub fn tick_stamina_recovery(&mut self, now_ts: u64) {
-        const EXEC_INTERVAL: u64 = 360;
-        const EXEC_CAP: u64 = 120;
-        const ENERGY_INTERVAL: u64 = 900;
-        const ENERGY_CAP: u64 = 50;
-
         let mut changed = false;
-
-        if now_ts > self.execution_time && self.execution_time > 0 {
-            let cur_exec = self.currency(CurrencyType::Execution);
-            if cur_exec < EXEC_CAP {
-                let ticks = (now_ts - self.execution_time) / EXEC_INTERVAL;
-                if ticks > 0 {
-                    let next_exec = cur_exec.saturating_add(ticks).min(EXEC_CAP);
-                    self.currencies.insert(CurrencyType::Execution, next_exec);
-                    self.execution_time = if next_exec >= EXEC_CAP {
-                        now_ts
-                    } else {
-                        self.execution_time + ticks * EXEC_INTERVAL
-                    };
-                    changed = true;
+        for (ct, interval, cap, is_exec) in [
+            (CurrencyType::Execution, 360u64, 120u64, true),
+            (CurrencyType::Energy, 900u64, 50u64, false),
+        ] {
+            let cur_val = self.currency(ct);
+            let ts = if is_exec { &mut self.execution_time } else { &mut self.energy_time };
+            if now_ts > *ts && *ts > 0 {
+                if cur_val < cap {
+                    let ticks = (now_ts - *ts) / interval;
+                    if ticks > 0 {
+                        let next_val = cur_val.saturating_add(ticks).min(cap);
+                        self.currencies.insert(ct, next_val);
+                        *ts = if next_val >= cap { now_ts } else { *ts + ticks * interval };
+                        changed = true;
+                    }
+                } else {
+                    *ts = now_ts;
                 }
-            } else {
-                self.execution_time = now_ts;
             }
         }
-
-        if now_ts > self.energy_time && self.energy_time > 0 {
-            let cur_energy = self.currency(CurrencyType::Energy);
-            if cur_energy < ENERGY_CAP {
-                let ticks = (now_ts - self.energy_time) / ENERGY_INTERVAL;
-                if ticks > 0 {
-                    let next_energy = cur_energy.saturating_add(ticks).min(ENERGY_CAP);
-                    self.currencies.insert(CurrencyType::Energy, next_energy);
-                    self.energy_time = if next_energy >= ENERGY_CAP {
-                        now_ts
-                    } else {
-                        self.energy_time + ticks * ENERGY_INTERVAL
-                    };
-                    changed = true;
-                }
-            } else {
-                self.energy_time = now_ts;
-            }
-        }
-
-        if changed {
-            self.bump_revision();
-        }
+        if changed { self.bump_revision(); }
     }
 
-    /// Add protagonist/account EXP (`100 * level` curve) and keep the protagonist `HeroInstance` level synced.
     pub fn add_player_exp(&mut self, exp_gain: u64) -> (u32, u32) {
         let old_lv = self.level;
         self.exp = self.exp.saturating_add(exp_gain);
-        while self.level < 230 {
-            let needed = u64::from(self.level) * 100;
-            if self.exp >= needed {
-                self.exp -= needed;
-                self.level += 1;
-            } else {
-                break;
-            }
+        while self.level < 230 && self.exp >= u64::from(self.level) * 100 {
+            self.exp -= u64::from(self.level) * 100;
+            self.level += 1;
         }
         if let Some(protag) = self.heroes.get_mut(&self.protagonist_hid) {
             protag.level = self.level;
@@ -804,89 +526,55 @@ impl PlayerProfile {
         (old_lv, self.level)
     }
 
-    // ========================================================================
-    // 2. Inventory / Bag Item Mutations, Selling, Use & Slot Expansion
-    // ========================================================================
-
-    /// Add `count` items of `template_id` to the appropriate sub-bag (`ItemFactory.lua` routing).
-    pub fn add_item(&mut self, template_id: u32, count: u32, now_ts: u64) -> Result<Vec<BagItem>> {
-        let (items, _) = self.add_item_with_delta(template_id, count, now_ts)?;
-        Ok(items)
+    fn bag_grid_usage(&self, bag_type: BagType) -> (u32, u32) {
+        let max_grids = self.inventory.grid_max_num.get(&bag_type).copied().unwrap_or_else(|| bag_type.default_max_grids());
+        let used = self.inventory.bags.get(&bag_type).map_or(0, |m| m.len() as u32);
+        (used, max_grids)
     }
 
-    /// Add `count` items of `template_id` and return `(created_or_updated_items, BagDelta)`.
-    pub fn add_item_with_delta(
-        &mut self,
-        template_id: u32,
-        count: u32,
-        now_ts: u64,
-    ) -> Result<(Vec<BagItem>, BagDelta)> {
+    fn ensure_bag_grid_capacity(&self, bag_type: BagType, add_count: u32) -> Result<()> {
+        let (used, max_grids) = self.bag_grid_usage(bag_type);
+        if used.saturating_add(add_count) > max_grids {
+            return Err(PlayerError::BagFull { bag_type: bag_type.vnsg2_key(), max_grids });
+        }
+        Ok(())
+    }
+
+    pub fn add_item(&mut self, template_id: u32, count: u32, now_ts: u64) -> Result<Vec<BagItem>> {
+        Ok(self.add_item_with_delta(template_id, count, now_ts)?.0)
+    }
+
+    pub fn add_item_with_delta(&mut self, template_id: u32, count: u32, now_ts: u64) -> Result<(Vec<BagItem>, BagDelta)> {
         if count == 0 {
-            return Err(PlayerError::InvalidParameter(
-                "item count to add must be > 0".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("item count to add must be > 0".into()));
         }
         let (_, bag_type) = classify_template_id(template_id)?;
         let mut delta = BagDelta::new();
 
         if bag_type.is_template_stackable(template_id) {
-            if let Some(sub) = self.inventory.bags.get_mut(&bag_type) {
-                if let Some(existing) = sub
-                    .values_mut()
-                    .find(|it| it.item_template_id == template_id)
-                {
-                    existing.item_num = existing.item_num.saturating_add(count);
-                    if now_ts > 0 {
-                        existing.item_time = now_ts;
-                    }
-                    let updated = existing.clone();
-                    delta.record_item(updated.clone());
-                    self.bump_revision();
-                    return Ok((vec![updated], delta));
-                }
+            if let Some(existing) = self.inventory.bags.get_mut(&bag_type).and_then(|sub| sub.values_mut().find(|it| it.item_template_id == template_id)) {
+                existing.item_num = existing.item_num.saturating_add(count);
+                if now_ts > 0 { existing.item_time = now_ts; }
+                let updated = existing.clone();
+                delta.record_item(updated.clone());
+                self.bump_revision();
+                return Ok((vec![updated], delta));
             }
             let gid = self.inventory.next_free_gid(bag_type)?;
-            let item_id = self.next_item_id;
+            let item = BagItem::new(gid, self.next_item_id, template_id, count, now_ts)?;
             self.next_item_id += 1;
-            let item = BagItem::new(gid, item_id, template_id, count, now_ts)?;
-            self.inventory
-                .bags
-                .entry(bag_type)
-                .or_default()
-                .insert(gid, item.clone());
+            self.inventory.bags.entry(bag_type).or_default().insert(gid, item.clone());
             delta.record_item(item.clone());
             self.bump_revision();
             Ok((vec![item], delta))
         } else {
-            let max_grids = self
-                .inventory
-                .grid_max_num
-                .get(&bag_type)
-                .copied()
-                .unwrap_or_else(|| bag_type.default_max_grids());
-            let used = self
-                .inventory
-                .bags
-                .get(&bag_type)
-                .map(|m| m.len() as u32)
-                .unwrap_or(0);
-            if used.saturating_add(count) > max_grids {
-                return Err(PlayerError::BagFull {
-                    bag_type: bag_type.vnsg2_key(),
-                    max_grids,
-                });
-            }
+            self.ensure_bag_grid_capacity(bag_type, count)?;
             let mut created = Vec::with_capacity(count as usize);
             for _ in 0..count {
                 let gid = self.inventory.next_free_gid(bag_type)?;
-                let item_id = self.next_item_id;
+                let item = BagItem::new(gid, self.next_item_id, template_id, 1, now_ts)?;
                 self.next_item_id += 1;
-                let item = BagItem::new(gid, item_id, template_id, 1, now_ts)?;
-                self.inventory
-                    .bags
-                    .entry(bag_type)
-                    .or_default()
-                    .insert(gid, item.clone());
+                self.inventory.bags.entry(bag_type).or_default().insert(gid, item.clone());
                 delta.record_item(item.clone());
                 created.push(item);
             }
@@ -895,43 +583,20 @@ impl PlayerProfile {
         }
     }
 
-    /// Remove `count` items from a specific `gid` slot, deleting the grid entry when `item_num` hits `0`.
     pub fn remove_item_by_gid(&mut self, gid: u32, count: u32) -> Result<BagItem> {
-        let (snapshot, _) = self.remove_item_by_gid_with_delta(gid, count)?;
-        Ok(snapshot)
+        Ok(self.remove_item_by_gid_with_delta(gid, count)?.0)
     }
 
-    /// Remove `count` items from `gid` and emit a `BagDelta` (recording `{}` when stack hits `0`).
-    pub fn remove_item_by_gid_with_delta(
-        &mut self,
-        gid: u32,
-        count: u32,
-    ) -> Result<(BagItem, BagDelta)> {
+    pub fn remove_item_by_gid_with_delta(&mut self, gid: u32, count: u32) -> Result<(BagItem, BagDelta)> {
         if count == 0 {
-            return Err(PlayerError::InvalidParameter(
-                "item count to remove must be > 0".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("item count to remove must be > 0".into()));
         }
-        let bag_type = BagType::from_gid(gid).ok_or_else(|| {
-            PlayerError::ItemNotFound(format!("gid={gid} outside all bag ranges"))
-        })?;
-        let sub = self
-            .inventory
-            .bags
-            .get_mut(&bag_type)
-            .ok_or_else(|| PlayerError::ItemNotFound(format!("missing sub-bag for gid={gid}")))?;
-        let item = sub
-            .get_mut(&gid)
-            .ok_or_else(|| PlayerError::ItemNotFound(format!("no item at gid={gid}")))?;
-
+        let bag_type = BagType::from_gid(gid).ok_or_else(|| PlayerError::ItemNotFound(format!("gid={gid} outside all bag ranges")))?;
+        let sub = self.inventory.bags.get_mut(&bag_type).ok_or_else(|| PlayerError::ItemNotFound(format!("missing sub-bag for gid={gid}")))?;
+        let item = sub.get_mut(&gid).ok_or_else(|| PlayerError::ItemNotFound(format!("no item at gid={gid}")))?;
         if item.item_num < count {
-            return Err(PlayerError::InsufficientItemCount {
-                template_id: item.item_template_id,
-                available: u64::from(item.item_num),
-                required: u64::from(count),
-            });
+            return Err(PlayerError::InsufficientItemCount { template_id: item.item_template_id, available: u64::from(item.item_num), required: u64::from(count) });
         }
-
         item.item_num -= count;
         let snapshot = item.clone();
         let mut delta = BagDelta::new();
@@ -945,61 +610,29 @@ impl PlayerProfile {
         Ok((snapshot, delta))
     }
 
-    /// Remove `count` items matching `template_id` across grids in ascending `gid` order.
-    /// Returns `Vec<(gid, remaining_num)>`.
-    pub fn remove_item_by_template(
-        &mut self,
-        template_id: u32,
-        count: u32,
-    ) -> Result<Vec<(u32, u32)>> {
-        let (affected, _) = self.remove_item_by_template_with_delta(template_id, count)?;
-        Ok(affected)
+    pub fn remove_item_by_template(&mut self, template_id: u32, count: u32) -> Result<Vec<(u32, u32)>> {
+        Ok(self.remove_item_by_template_with_delta(template_id, count)?.0)
     }
 
-    /// Remove `count` items matching `template_id` and return `(affected_gids, BagDelta)`.
-    pub fn remove_item_by_template_with_delta(
-        &mut self,
-        template_id: u32,
-        count: u32,
-    ) -> Result<(Vec<(u32, u32)>, BagDelta)> {
+    pub fn remove_item_by_template_with_delta(&mut self, template_id: u32, count: u32) -> Result<(Vec<(u32, u32)>, BagDelta)> {
         if count == 0 {
-            return Err(PlayerError::InvalidParameter(
-                "item count to remove must be > 0".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("item count to remove must be > 0".into()));
         }
         let available = self.inventory.count_by_template(template_id);
         if available < u64::from(count) {
-            return Err(PlayerError::InsufficientItemCount {
-                template_id,
-                available,
-                required: u64::from(count),
-            });
+            return Err(PlayerError::InsufficientItemCount { template_id, available, required: u64::from(count) });
         }
         let (_, bag_type) = classify_template_id(template_id)?;
         let sub = self.inventory.bags.entry(bag_type).or_default();
+        let matching_gids: Vec<u32> = sub.iter().filter(|(_, it)| it.item_template_id == template_id).map(|(&gid, _)| gid).collect();
 
-        let matching_gids: Vec<u32> = sub
-            .iter()
-            .filter_map(|(&gid, it)| {
-                if it.item_template_id == template_id {
-                    Some(gid)
-                } else {
-                    None
-                }
-            })
-            .collect();
-
-        let mut remaining_to_take = count;
-        let mut affected = Vec::new();
-        let mut delta = BagDelta::new();
+        let (mut rem, mut affected, mut delta) = (count, Vec::new(), BagDelta::new());
         for gid in matching_gids {
-            if remaining_to_take == 0 {
-                break;
-            }
+            if rem == 0 { break; }
             if let Some(it) = sub.get_mut(&gid) {
-                let take = it.item_num.min(remaining_to_take);
+                let take = it.item_num.min(rem);
                 it.item_num -= take;
-                remaining_to_take -= take;
+                rem -= take;
                 let snapshot = it.clone();
                 let left = snapshot.item_num;
                 if left == 0 {
@@ -1015,23 +648,16 @@ impl PlayerProfile {
         Ok((affected, delta))
     }
 
-    /// Resolve an inventory item by either `item_id` (checked first per `BagItemProxy:useGoods`)
-    /// or `gid` (`10_001..=740_000`).
     fn resolve_bag_gid_by_id_or_gid(&self, item_id_or_gid: u64) -> Result<u32> {
         if let Some((_, item)) = self.inventory.get_by_item_id(item_id_or_gid) {
             return Ok(item.gid);
         }
         if let Ok(gid) = u32::try_from(item_id_or_gid) {
-            if self.inventory.get_by_gid(gid).is_some() {
-                return Ok(gid);
-            }
+            if self.inventory.get_by_gid(gid).is_some() { return Ok(gid); }
         }
-        Err(PlayerError::ItemNotFound(format!(
-            "no bag item matching item_id_or_gid={item_id_or_gid}"
-        )))
+        Err(PlayerError::ItemNotFound(format!("no bag item matching item_id_or_gid={item_id_or_gid}")))
     }
 
-    /// Sell bag items for copper (`[tm]Bag.sellItems`), supporting `[gid, item_id, num]` and `[gid]` entries.
     pub fn sell_bag_items(
         &mut self,
         entries: &[SellBagEntry],
@@ -1039,119 +665,56 @@ impl PlayerProfile {
         now_ts: u64,
     ) -> Result<SellBagOutcome> {
         if entries.is_empty() {
-            return Err(PlayerError::InvalidParameter(
-                "sell_bag_items requires at least one entry".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("sell_bag_items requires at least one entry".into()));
         }
-
-        // Aggregate per-gid sell counts and pre-validate all entries before mutating
         let mut requested_by_gid: BTreeMap<u32, (Option<u64>, u32)> = BTreeMap::new();
         for entry in entries {
-            let item = self.inventory.get_by_gid(entry.gid).ok_or_else(|| {
-                PlayerError::ItemNotFound(format!("no item at gid={}", entry.gid))
-            })?;
+            let item = self.inventory.get_by_gid(entry.gid).ok_or_else(|| PlayerError::ItemNotFound(format!("no item at gid={}", entry.gid)))?;
             if item.is_locked() {
-                return Err(PlayerError::ResourceLockedOrDeployed(format!(
-                    "item gid={} (item_id={}) is locked",
-                    entry.gid, item.item_id
-                )));
+                return Err(PlayerError::ResourceLockedOrDeployed(format!("item gid={} (item_id={}) is locked", entry.gid, item.item_id)));
             }
-            if let Some(exp_id) = entry.item_id {
-                if exp_id != 0 && exp_id != item.item_id {
-                    return Err(PlayerError::InvalidParameter(format!(
-                        "sell item_id mismatch at gid={}: expected {}, got {exp_id}",
-                        entry.gid, item.item_id
-                    )));
-                }
+            if let Some(exp_id) = entry.item_id.filter(|&id| id != 0 && id != item.item_id) {
+                return Err(PlayerError::InvalidParameter(format!("sell item_id mismatch at gid={}: expected {}, got {exp_id}", entry.gid, item.item_id)));
             }
             if entry.num == Some(0) {
-                return Err(PlayerError::InvalidParameter(
-                    "sell quantity must be positive".into(),
-                ));
+                return Err(PlayerError::InvalidParameter("sell quantity must be positive".into()));
             }
-            let add_num = entry.num.unwrap_or(item.item_num).max(1);
-            let slot = requested_by_gid
-                .entry(entry.gid)
-                .or_insert((entry.item_id, 0));
-            slot.1 = slot.1.saturating_add(add_num);
+            let slot = requested_by_gid.entry(entry.gid).or_insert((entry.item_id, 0));
+            slot.1 = slot.1.saturating_add(entry.num.unwrap_or(item.item_num).max(1));
             if slot.1 > item.item_num {
-                return Err(PlayerError::InsufficientItemCount {
-                    template_id: item.item_template_id,
-                    available: u64::from(item.item_num),
-                    required: u64::from(slot.1),
-                });
+                return Err(PlayerError::InsufficientItemCount { template_id: item.item_template_id, available: u64::from(item.item_num), required: u64::from(slot.1) });
             }
         }
 
-        let mut total_copper = 0u64;
-        let mut bag_deltas = BagDelta::new();
-
+        let (mut total_copper, mut bag_deltas) = (0u64, BagDelta::new());
         for (gid, (_, sell_num)) in requested_by_gid {
-            let item = self
-                .inventory
-                .get_by_gid(gid)
-                .cloned()
-                .expect("pre-validated above");
+            let item = self.inventory.get_by_gid(gid).cloned().expect("pre-validated");
             let (class, _) = classify_template_id(item.item_template_id)?;
             let unit_price = data_store
                 .and_then(|ds| lookup_item_db_row(ds, item.item_template_id))
-                .and_then(|row| {
-                    parse_db_u64(row.get("sell_num"))
-                        .or_else(|| parse_db_u64(row.get("sell_price")))
-                        .or_else(|| parse_db_u64(row.get("count")))
-                        .filter(|&v| v > 0)
-                })
-                .or_else(|| {
-                    gserver_data::authentic_item(item.item_template_id)
-                        .map(|r| u64::from(r.sell_price))
-                        .filter(|&v| v > 0)
-                })
+                .and_then(|row| parse_db_u64(row.get("sell_num")).or_else(|| parse_db_u64(row.get("sell_price"))).or_else(|| parse_db_u64(row.get("count"))).filter(|&v| v > 0))
+                .or_else(|| gserver_data::authentic_item(item.item_template_id).map(|r| u64::from(r.sell_price)).filter(|&v| v > 0))
                 .unwrap_or_else(|| default_sell_copper_per_unit(item.item_template_id, class));
-
-            // Also refund any invested reinforce copper on sold equipment
-            let invested_copper = item
-                .va_item_text
-                .get("reinforce_cost")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0);
-
+            let invested = va_u64(&item, "reinforce_cost", 0);
             let (_, delta) = self.remove_item_by_gid_with_delta(gid, sell_num)?;
             bag_deltas.merge(delta);
-            total_copper = total_copper
-                .saturating_add(unit_price.saturating_mul(u64::from(sell_num)))
-                .saturating_add(invested_copper);
+            total_copper = total_copper.saturating_add(unit_price.saturating_mul(u64::from(sell_num))).saturating_add(invested);
         }
-
-        if total_copper > 0 {
-            self.grant_currency(CurrencyType::Copper, total_copper, now_ts);
-        }
-
-        Ok(SellBagOutcome {
-            copper_added: total_copper,
-            bag_deltas,
-        })
+        if total_copper > 0 { self.grant_currency(CurrencyType::Copper, total_copper, now_ts); }
+        Ok(SellBagOutcome { copper_added: total_copper, bag_deltas })
     }
 
-    /// Convenience JSON wrapper for `sell_bag_items` accepting `[[gid, item_id, num], [gid], ...]`.
     pub fn sell_bag_items_json(
         &mut self,
         raw_entries: &JsonValue,
         data_store: Option<&gserver_data::GameDataStore>,
         now_ts: u64,
     ) -> Result<SellBagOutcome> {
-        let arr = raw_entries.as_array().ok_or_else(|| {
-            PlayerError::InvalidParameter("sellItems arg must be an array".into())
-        })?;
-        let mut parsed = Vec::with_capacity(arr.len());
-        for v in arr {
-            parsed.push(SellBagEntry::from_json(v)?);
-        }
+        let arr = raw_entries.as_array().ok_or_else(|| PlayerError::InvalidParameter("sellItems arg must be an array".into()))?;
+        let parsed: Vec<SellBagEntry> = arr.iter().map(SellBagEntry::from_json).collect::<Result<_>>()?;
         self.sell_bag_items(&parsed, data_store, now_ts)
     }
 
-    /// Sell props or fragments via the Bag `Bán` button (`[tm]Refinery.refineryFragment`,
-    /// `refinerySoul`, `refineryHeroLegend`), granting shop/soul/silver currencies per DB
-    /// `refinery_reward` / `hero_refinery_reward` and emitting `{}` deletion deltas.
     pub fn refinery_sell_fragments_or_props(
         &mut self,
         kind: RefinerySellKind,
@@ -1160,71 +723,39 @@ impl PlayerProfile {
         now_ts: u64,
     ) -> Result<RefinerySellOutcome> {
         if item_ids_or_gids.is_empty() {
-            return Err(PlayerError::InvalidParameter(
-                "refinery_sell requires at least one item".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("refinery_sell requires at least one item".into()));
         }
-
-        let mut gids = Vec::with_capacity(item_ids_or_gids.len());
-        let mut seen = BTreeSet::new();
+        let (mut gids, mut seen) = (Vec::with_capacity(item_ids_or_gids.len()), BTreeSet::new());
         for &raw_id in item_ids_or_gids {
             let gid = self.resolve_bag_gid_by_id_or_gid(raw_id)?;
             if !seen.insert(gid) {
-                return Err(PlayerError::InvalidParameter(format!(
-                    "duplicate item gid={gid} in refinery sell"
-                )));
+                return Err(PlayerError::InvalidParameter(format!("duplicate item gid={gid} in refinery sell")));
             }
             let item = self.inventory.get_by_gid(gid).expect("resolved");
             if item.is_locked() {
-                return Err(PlayerError::ResourceLockedOrDeployed(format!(
-                    "item gid={gid} is locked"
-                )));
+                return Err(PlayerError::ResourceLockedOrDeployed(format!("item gid={gid} is locked")));
             }
             let (class, _) = classify_template_id(item.item_template_id)?;
-            match kind {
-                RefinerySellKind::Soul if class != ItemClass::HeroFragment => {
-                    return Err(PlayerError::InvalidParameter(format!(
-                        "refinerySoul expects HeroFragment, got {:?}",
-                        class
-                    )));
-                }
-                RefinerySellKind::HeroLegend
-                    if !matches!(
-                        class,
-                        ItemClass::HeroLegend | ItemClass::HeroLegendFragment
-                    ) =>
-                {
-                    return Err(PlayerError::InvalidParameter(format!(
-                        "refineryHeroLegend expects HeroLegend/HeroLegendFragment, got {:?}",
-                        class
-                    )));
-                }
-                _ => {}
+            if (kind == RefinerySellKind::Soul && class != ItemClass::HeroFragment)
+                || (kind == RefinerySellKind::HeroLegend && !matches!(class, ItemClass::HeroLegend | ItemClass::HeroLegendFragment))
+            {
+                return Err(PlayerError::InvalidParameter(format!("refinery sell {kind:?} incompatible with {class:?}")));
             }
             gids.push(gid);
         }
 
-        let mut rewards: BTreeMap<CurrencyType, u64> = BTreeMap::new();
-        let mut bag_deltas = BagDelta::new();
-
+        let (mut rewards, mut bag_deltas) = (BTreeMap::new(), BagDelta::new());
         for gid in gids {
             let item = self.inventory.get_by_gid(gid).cloned().expect("verified");
             let count = u64::from(item.item_num);
             let (class, _) = classify_template_id(item.item_template_id)?;
-
-            // Check DB `refinery_reward` / `hero_refinery_reward` first
-            let mut db_triplets = Vec::new();
-            if let Some(ds) = data_store {
-                if let Some(row) = lookup_item_db_row(ds, item.item_template_id) {
-                    db_triplets = parse_db_reward_triplets(
-                        row.get("refinery_reward")
-                            .or_else(|| row.get("hero_refinery_reward")),
-                    );
-                }
-            }
+            let db_triplets = data_store
+                .and_then(|ds| lookup_item_db_row(ds, item.item_template_id))
+                .map(|row| parse_db_reward_triplets(row.get("refinery_reward").or_else(|| row.get("hero_refinery_reward"))))
+                .unwrap_or_default();
 
             if !db_triplets.is_empty() {
-                for (ptype, _tpl, amt) in db_triplets {
+                for (ptype, _, amt) in db_triplets {
                     if let Some(ct) = CurrencyType::from_price_type(ptype) {
                         *rewards.entry(ct).or_insert(0) += amt.saturating_mul(count);
                     }
@@ -1232,164 +763,81 @@ impl PlayerProfile {
             } else {
                 match class {
                     ItemClass::HeroFragment => {
-                        let htid = item.item_template_id.saturating_sub(50_000);
-                        let per_shard = match gserver_data::hero_by_htid(htid)
-                            .map(|h| h.init_quality)
-                            .unwrap_or(3)
-                        {
-                            6..=u8::MAX => 50,
-                            5 => 25,
-                            4 => 20,
-                            _ => 5,
+                        let per = match gserver_data::hero_by_htid(item.item_template_id.saturating_sub(50_000)).map_or(3, |h| h.init_quality) {
+                            6..=u8::MAX => 50, 5 => 25, 4 => 20, _ => 5,
                         };
-                        *rewards.entry(CurrencyType::HeroSoul).or_insert(0) += per_shard * count;
+                        *rewards.entry(CurrencyType::HeroSoul).or_insert(0) += per * count;
                     }
-                    ItemClass::AwakeFragment => {
-                        *rewards.entry(CurrencyType::AwakeArmCoin).or_insert(0) += 25 * count;
-                    }
-                    ItemClass::GodArmFragment => {
-                        *rewards.entry(CurrencyType::GodarmCoin).or_insert(0) += 25 * count;
-                    }
-                    ItemClass::PetFragment => {
-                        *rewards.entry(CurrencyType::PetCoin).or_insert(0) += 25 * count;
-                    }
-                    ItemClass::GodAnimalFragment | ItemClass::TopAnimalFragment => {
-                        *rewards.entry(CurrencyType::GodanimalCoin).or_insert(0) += 25 * count;
-                    }
-                    ItemClass::BrochureFragment => {
-                        *rewards.entry(CurrencyType::BrochureCoin).or_insert(0) += 20 * count;
-                    }
+                    ItemClass::AwakeFragment => *rewards.entry(CurrencyType::AwakeArmCoin).or_insert(0) += 25 * count,
+                    ItemClass::GodArmFragment => *rewards.entry(CurrencyType::GodarmCoin).or_insert(0) += 25 * count,
+                    ItemClass::PetFragment => *rewards.entry(CurrencyType::PetCoin).or_insert(0) += 25 * count,
+                    ItemClass::GodAnimalFragment | ItemClass::TopAnimalFragment => *rewards.entry(CurrencyType::GodanimalCoin).or_insert(0) += 25 * count,
+                    ItemClass::BrochureFragment => *rewards.entry(CurrencyType::BrochureCoin).or_insert(0) += 20 * count,
                     ItemClass::HeroLegend | ItemClass::HeroLegendFragment => {
                         *rewards.entry(CurrencyType::HeroLegendCoin).or_insert(0) += 50 * count;
                         *rewards.entry(CurrencyType::Copper).or_insert(0) += 2_000 * count;
                     }
-                    ItemClass::ArmFragment | ItemClass::TreasureFragment => {
-                        *rewards.entry(CurrencyType::Copper).or_insert(0) += 2_000 * count;
-                    }
-                    _ => {
-                        let unit = default_sell_copper_per_unit(item.item_template_id, class);
-                        *rewards.entry(CurrencyType::Copper).or_insert(0) += unit * count;
-                    }
+                    ItemClass::ArmFragment | ItemClass::TreasureFragment => *rewards.entry(CurrencyType::Copper).or_insert(0) += 2_000 * count,
+                    _ => *rewards.entry(CurrencyType::Copper).or_insert(0) += default_sell_copper_per_unit(item.item_template_id, class) * count,
                 }
             }
-
             let (_, delta) = self.remove_item_by_gid_with_delta(gid, item.item_num)?;
             bag_deltas.merge(delta);
         }
 
         for (&ct, &amt) in &rewards {
-            if amt > 0 {
-                self.grant_currency(ct, amt, now_ts);
-            }
+            if amt > 0 { self.grant_currency(ct, amt, now_ts); }
         }
-
         let (mut reward_json, _) = build_refinery_reward_views(&rewards, &BTreeMap::new());
         if let JsonValue::Object(ref mut m) = reward_json {
             m.insert("ret".into(), JsonValue::from("ok"));
         }
-
-        Ok(RefinerySellOutcome {
-            ret: "ok",
-            rewards,
-            reward_json,
-            bag_deltas,
-        })
+        Ok(RefinerySellOutcome { ret: "ok", rewards, reward_json, bag_deltas })
     }
 
-    /// Consume `count` items from `gid`, track `daily_use[tid]`, and apply `effect` (legacy `bag.useItem`).
-    pub fn use_item(
-        &mut self,
-        gid: u32,
-        count: u32,
-        effect: UseItemEffect,
-        now_ts: u64,
-    ) -> Result<UseItemOutcome> {
+    pub fn use_item(&mut self, gid: u32, count: u32, effect: UseItemEffect, now_ts: u64) -> Result<UseItemOutcome> {
         if count == 0 {
-            return Err(PlayerError::InvalidParameter(
-                "use_item count must be > 0".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("use_item count must be > 0".into()));
         }
-        let existing = self
-            .inventory
-            .get_by_gid(gid)
-            .cloned()
-            .ok_or_else(|| PlayerError::ItemNotFound(format!("no item at gid={gid}")))?;
+        let existing = self.inventory.get_by_gid(gid).cloned().ok_or_else(|| PlayerError::ItemNotFound(format!("no item at gid={gid}")))?;
         if existing.item_num < count {
-            return Err(PlayerError::InsufficientItemCount {
-                template_id: existing.item_template_id,
-                available: u64::from(existing.item_num),
-                required: u64::from(count),
-            });
+            return Err(PlayerError::InsufficientItemCount { template_id: existing.item_template_id, available: u64::from(existing.item_num), required: u64::from(count) });
         }
-
         if let UseItemEffect::SummonHero { htid } = &effect {
             if gserver_data::is_protagonist_htid(*htid) {
-                return Err(PlayerError::InvalidParameter(
-                    "cannot summon additional protagonist template via item".into(),
-                ));
+                return Err(PlayerError::InvalidParameter("cannot summon additional protagonist template via item".into()));
             }
-            let next_len = (self.heroes.len() as u32).saturating_add(count);
-            if next_len > self.max_hero_capacity() {
-                return Err(PlayerError::HeroBagFull {
-                    max_heroes: self.max_hero_capacity(),
-                });
+            if (self.heroes.len() as u32).saturating_add(count) > self.max_hero_capacity() {
+                return Err(PlayerError::HeroBagFull { max_heroes: self.max_hero_capacity() });
             }
         }
-
         let after_remove = self.remove_item_by_gid(gid, count)?;
-        let daily_entry = self
-            .inventory
-            .daily_use
-            .entry(existing.item_template_id)
-            .or_insert(0);
+        let daily_entry = self.inventory.daily_use.entry(existing.item_template_id).or_insert(0);
         *daily_entry = daily_entry.saturating_add(count);
         let daily_used_total = *daily_entry;
 
-        let mut summoned_hids = Vec::new();
-        let mut granted_items = Vec::new();
-
+        let (mut summoned_hids, mut granted_items) = (Vec::new(), Vec::new());
         match effect {
             UseItemEffect::NoOp => {}
-            UseItemEffect::GrantCurrency {
-                currency,
-                amount_per_item,
-            } => {
-                let total = amount_per_item.saturating_mul(u64::from(count));
-                self.grant_currency(currency, total, now_ts);
+            UseItemEffect::GrantCurrency { currency, amount_per_item } => {
+                self.grant_currency(currency, amount_per_item.saturating_mul(u64::from(count)), now_ts);
             }
             UseItemEffect::AddPlayerExp { exp_per_item } => {
-                let total = exp_per_item.saturating_mul(u64::from(count));
-                self.add_player_exp(total);
+                self.add_player_exp(exp_per_item.saturating_mul(u64::from(count)));
             }
             UseItemEffect::SummonHero { htid } => {
-                for _ in 0..count {
-                    summoned_hids.push(self.summon_hero(htid, 1)?);
-                }
+                for _ in 0..count { summoned_hids.push(self.summon_hero(htid, 1)?); }
             }
             UseItemEffect::GrantItems { items_per_use } => {
                 for seed in items_per_use {
                     let total_cnt = seed.count.saturating_mul(count);
-                    if total_cnt > 0 {
-                        let added = self.add_item(seed.item_template_id, total_cnt, now_ts)?;
-                        granted_items.extend(added);
-                    }
+                    if total_cnt > 0 { granted_items.extend(self.add_item(seed.item_template_id, total_cnt, now_ts)?); }
                 }
             }
         }
-
-        Ok(UseItemOutcome {
-            consumed_template_id: existing.item_template_id,
-            consumed_count: count,
-            remaining_in_grid: after_remove.item_num,
-            daily_used_total,
-            summoned_hids,
-            granted_items,
-        })
+        Ok(UseItemOutcome { consumed_template_id: existing.item_template_id, consumed_count: count, remaining_in_grid: after_remove.item_num, daily_used_total, summoned_hids, granted_items })
     }
 
-    /// Use an item from the bag by `item_id` or `gid` (`[tm]Exchange.useItemInBag`),
-    /// handling stamina/energy pills (`22102` +25, `22103` +50, `22202` +10, `22203` +20),
-    /// silver/gold/soul chests, direct items, choose-boxes (`option_idx`), and random giftboxes.
     pub fn use_item_in_bag(
         &mut self,
         item_id_or_gid: u64,
@@ -1398,38 +846,19 @@ impl PlayerProfile {
         data_store: Option<&gserver_data::GameDataStore>,
         now_ts: u64,
     ) -> Result<UseBagItemOutcome> {
-        self.use_item_in_bag_for_realm(item_id_or_gid, count, option_idx, data_store, false, now_ts)
-    }
-
-    pub fn use_item_in_bag_for_realm(
-        &mut self,
-        item_id_or_gid: u64,
-        count: u32,
-        option_idx: Option<usize>,
-        data_store: Option<&gserver_data::GameDataStore>,
-        is_tm: bool,
-        now_ts: u64,
-    ) -> Result<UseBagItemOutcome> {
         if count == 0 {
-            return Err(PlayerError::InvalidParameter(
-                "use_item_in_bag count must be > 0".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("use_item_in_bag count must be > 0".into()));
         }
         let gid = self.resolve_bag_gid_by_id_or_gid(item_id_or_gid)?;
         let item = self.inventory.get_by_gid(gid).cloned().expect("resolved");
         if item.item_num < count {
-            return Err(PlayerError::InsufficientItemCount {
-                template_id: item.item_template_id,
-                available: u64::from(item.item_num),
-                required: u64::from(count),
-            });
+            return Err(PlayerError::InsufficientItemCount { template_id: item.item_template_id, available: u64::from(item.item_num), required: u64::from(count) });
         }
-        let plan = self.plan_bag_item_use(item.item_template_id, count, option_idx, data_store, is_tm)?;
+        let plan = self.plan_bag_item_use(item.item_template_id, count, option_idx, data_store)?;
         let (_, mut bag_deltas) = self.remove_item_by_gid_with_delta(gid, count)?;
         self.apply_bag_item_use_plan(item.item_template_id, count, plan, &mut bag_deltas, now_ts)
     }
 
-    /// Use `count` items by `template_id` across stacks (`[tm]Exchange.useItemInBagByTpl`).
     pub fn use_item_by_tpl(
         &mut self,
         template_id: u32,
@@ -1438,31 +867,14 @@ impl PlayerProfile {
         data_store: Option<&gserver_data::GameDataStore>,
         now_ts: u64,
     ) -> Result<UseBagItemOutcome> {
-        self.use_item_by_tpl_for_realm(template_id, count, option_idx, data_store, false, now_ts)
-    }
-
-    pub fn use_item_by_tpl_for_realm(
-        &mut self,
-        template_id: u32,
-        count: u32,
-        option_idx: Option<usize>,
-        data_store: Option<&gserver_data::GameDataStore>,
-        is_tm: bool,
-        now_ts: u64,
-    ) -> Result<UseBagItemOutcome> {
         if count == 0 {
-            return Err(PlayerError::InvalidParameter(
-                "use_item_by_tpl count must be > 0".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("use_item_by_tpl count must be > 0".into()));
         }
-        if self.inventory.count_by_template(template_id) < u64::from(count) {
-            return Err(PlayerError::InsufficientItemCount {
-                template_id,
-                available: self.inventory.count_by_template(template_id),
-                required: u64::from(count),
-            });
+        let avail = self.inventory.count_by_template(template_id);
+        if avail < u64::from(count) {
+            return Err(PlayerError::InsufficientItemCount { template_id, available: avail, required: u64::from(count) });
         }
-        let plan = self.plan_bag_item_use(template_id, count, option_idx, data_store, is_tm)?;
+        let plan = self.plan_bag_item_use(template_id, count, option_idx, data_store)?;
         let (_, mut bag_deltas) = self.remove_item_by_template_with_delta(template_id, count)?;
         self.apply_bag_item_use_plan(template_id, count, plan, &mut bag_deltas, now_ts)
     }
@@ -1474,140 +886,71 @@ impl PlayerProfile {
         count: u32,
         option_idx: Option<usize>,
         data_store: Option<&gserver_data::GameDataStore>,
-        is_tm: bool,
     ) -> Result<(Vec<(u32, u32, u64)>, Vec<(u32, u32)>)> {
         let (class, _) = classify_template_id(tid)?;
         let mut required_extra_items = Vec::new();
+        let count64 = u64::from(count);
+        let pick_choice = |list: &[(u32, u32, u64)]| -> Result<Vec<(u32, u32, u64)>> {
+            let idx = option_idx.ok_or_else(|| PlayerError::InvalidParameter(format!("choose-box item {tid} requires option_idx")))?;
+            let &(pt, tpl, amt) = list.get(idx).ok_or_else(|| PlayerError::InvalidParameter(format!("option_idx {idx} out of range (len={}) for item {tid}", list.len())))?;
+            Ok(vec![(pt, tpl, amt.saturating_mul(count64))])
+        };
 
-        // Check level & required paired key items when DB row exists
         if let Some(ds) = data_store {
-            if let Some(row) = lookup_item_db_row_for_realm(ds, tid, is_tm) {
-                let min_lv = parse_db_u64(row.get("use_level_min").or_else(|| row.get("level")))
-                    .unwrap_or(1) as u32;
+            if let Some(row) = lookup_item_db_row(ds, tid) {
+                let min_lv = parse_db_u64(row.get("use_level_min").or_else(|| row.get("level"))).unwrap_or(1) as u32;
                 if self.level < min_lv {
-                    return Err(PlayerError::InvalidParameter(format!(
-                        "player level {} < required level {min_lv} for item {tid}",
-                        self.level
-                    )));
+                    return Err(PlayerError::InvalidParameter(format!("player level {} < required level {min_lv} for item {tid}", self.level)));
                 }
                 if let Some(gserver_data::JsonValue::Array(req_arr)) = row.get("require_ids") {
                     for pair in req_arr {
                         if let gserver_data::JsonValue::Array(p) = pair {
-                            if p.len() >= 2 {
-                                let req_tid = parse_db_u64(p.first()).unwrap_or(0) as u32;
-                                let req_cnt = parse_db_u64(p.get(1)).unwrap_or(0) as u32;
-                                if req_tid > 0 && req_cnt > 0 {
-                                    let need = req_cnt.saturating_mul(count);
-                                    let have = self.inventory.count_by_template(req_tid);
-                                    if have < u64::from(need) {
-                                        return Err(PlayerError::InsufficientItemCount {
-                                            template_id: req_tid,
-                                            available: have,
-                                            required: u64::from(need),
-                                        });
-                                    }
-                                    required_extra_items.push((req_tid, need));
+                            let (req_tid, req_cnt) = (parse_db_u64(p.first()).unwrap_or(0) as u32, parse_db_u64(p.get(1)).unwrap_or(0) as u32);
+                            if req_tid > 0 && req_cnt > 0 {
+                                let (need, have) = (req_cnt.saturating_mul(count), self.inventory.count_by_template(req_tid));
+                                if have < u64::from(need) {
+                                    return Err(PlayerError::InsufficientItemCount { template_id: req_tid, available: have, required: u64::from(need) });
                                 }
+                                required_extra_items.push((req_tid, need));
                             }
                         }
                     }
                 }
-            }
-        }
-
-        let count64 = u64::from(count);
-
-        // 1. DB-driven `choose` or `reward` triplets (runtime export_dir first, then embedded Main/TM item_direct)
-        if let Some(ds) = data_store {
-            if let Some(row) = lookup_item_db_row_for_realm(ds, tid, is_tm) {
                 let choose_list = parse_db_reward_triplets(row.get("choose"));
                 if !choose_list.is_empty() {
-                    let idx = option_idx.ok_or_else(|| {
-                        PlayerError::InvalidParameter(format!(
-                            "choose-box item {tid} requires option_idx"
-                        ))
-                    })?;
-                    let &(pt, tpl, amt) = choose_list.get(idx).ok_or_else(|| {
-                        PlayerError::InvalidParameter(format!(
-                            "option_idx {idx} out of range (len={}) for item {tid}",
-                            choose_list.len()
-                        ))
-                    })?;
-                    return Ok((vec![(pt, tpl, amt.saturating_mul(count64))], required_extra_items));
+                    return Ok((pick_choice(&choose_list)?, required_extra_items));
                 }
                 let reward_list = parse_db_reward_triplets(row.get("reward"));
                 if !reward_list.is_empty() {
-                    let scaled = reward_list
-                        .into_iter()
-                        .map(|(pt, tpl, amt)| (pt, tpl, amt.saturating_mul(count64)))
-                        .collect();
-                    return Ok((scaled, required_extra_items));
+                    return Ok((reward_list.into_iter().map(|(pt, tpl, amt)| (pt, tpl, amt.saturating_mul(count64))).collect(), required_extra_items));
                 }
             }
             if class == ItemClass::Direct {
-                if let Some(entry) = ds.lookup_direct_item_reward_for_realm(tid, is_tm) {
-                if entry.is_choose {
-                    let idx = option_idx.ok_or_else(|| {
-                        PlayerError::InvalidParameter(format!(
-                            "choose-box item {tid} requires option_idx"
-                        ))
-                    })?;
-                    let &(pt, tpl, amt) = entry.triplets.get(idx).ok_or_else(|| {
-                        PlayerError::InvalidParameter(format!(
-                            "option_idx {idx} out of range (len={}) for item {tid}",
-                            entry.triplets.len()
-                        ))
-                    })?;
-                    return Ok((
-                        vec![(pt, tpl, amt.saturating_mul(count64))],
-                        required_extra_items,
-                    ));
-                } else {
-                    let scaled = entry
-                        .triplets
-                        .iter()
-                        .map(|&(pt, tpl, amt)| (pt, tpl, amt.saturating_mul(count64)))
-                        .collect();
-                    return Ok((scaled, required_extra_items));
+                if let Some(entry) = ds.lookup_direct_item_reward(tid) {
+                    let trips = if entry.is_choose {
+                        pick_choice(&entry.triplets)?
+                    } else {
+                        entry.triplets.iter().map(|&(pt, tpl, amt)| (pt, tpl, amt.saturating_mul(count64))).collect()
+                    };
+                    return Ok((trips, required_extra_items));
                 }
             }
         }
-        }
 
-        // 2. Canonical stamina / energy pills & silver/gold/soul chests (standalone fallback when data_store is None or non-DB tids)
-        let built_in: Option<Vec<(u32, u32, u64)>> = match tid {
-            22_101 => Some(vec![(14, 0, 10 * count64)]),
-            22_102 => Some(vec![(14, 0, 25 * count64)]),
-            22_103 => Some(vec![(14, 0, 50 * count64)]),
-            22_201 => Some(vec![(18, 0, 5 * count64)]),
-            22_202 => Some(vec![(18, 0, 10 * count64)]),
-            22_203 => Some(vec![(18, 0, 20 * count64)]),
-            22_301 => Some(vec![(1, 0, 100_000 * count64)]),
-            22_401 => Some(vec![(2, 0, 100 * count64)]),
-            22_501 => Some(vec![(15, 0, 200 * count64)]),
+        let built_in = match tid {
+            22_101 => Some((14, 10)), 22_102 => Some((14, 25)), 22_103 => Some((14, 50)),
+            22_201 => Some((18, 5)),  22_202 => Some((18, 10)), 22_203 => Some((18, 20)),
+            22_301 => Some((1, 100_000)), 22_401 => Some((2, 100)), 22_501 => Some((15, 200)),
             _ => None,
         };
-        if let Some(triplets) = built_in {
-            return Ok((triplets, required_extra_items));
+        if let Some((pt, amt)) = built_in {
+            return Ok((vec![(pt, 0, amt * count64)], required_extra_items));
         }
 
-        // 3. Choose-box fallback (`option_idx` provided when data_store is None or tid absent from item_direct)
-        if let Some(idx) = option_idx {
-            let fallback_options: [(u32, u32, u64); 4] = [
-                (4, 50_101, 10), // Wei Zhang Liao shards
-                (4, 50_204, 10), // Shu Zhao Yun shards
-                (4, 50_301, 10), // Wu Zhou Yu shards
-                (4, 50_401, 10), // Qun Lu Bu shards
-            ];
-            let &(pt, tpl, amt) = fallback_options.get(idx).ok_or_else(|| {
-                PlayerError::InvalidParameter(format!(
-                    "choose-box option_idx={idx} out of bounds (0..4)"
-                ))
-            })?;
-            return Ok((vec![(pt, tpl, amt.saturating_mul(count64))], required_extra_items));
+        if option_idx.is_some() {
+            return Ok((pick_choice(&[(4, 50_101, 10), (4, 50_204, 10), (4, 50_301, 10), (4, 50_401, 10)])?, required_extra_items));
         }
 
-        // 4. Class-based deterministic rewards for Direct, RandGift, and Dress chests
         let triplets = match class {
             ItemClass::Direct => match tid {
                 20_001 => vec![(1, 0, 10_000 * count64)],
@@ -1616,7 +959,6 @@ impl PlayerProfile {
                 _ => vec![(1, 0, 25_000 * count64)],
             },
             ItemClass::RandGift => {
-                // Category-authentic reward pools matching `item.db::item_randgift`
                 let pool: &[(u32, u32, u64)] = match tid {
                     30_001 | 30_004 => &[(1, 0, 20_000), (4, 10_010, 5), (4, 10_012, 3)],
                     30_002 | 30_005 => &[(1, 0, 50_000), (4, 10_010, 10), (4, 10_012, 6)],
@@ -1642,29 +984,20 @@ impl PlayerProfile {
                 };
                 let mut acc: BTreeMap<(u32, u32), u64> = BTreeMap::new();
                 let rolls = count64.min(100);
-                let rem = count64.saturating_sub(rolls);
                 for r in 0..rolls {
                     let seed = (self.uid ^ self.revision ^ u64::from(tid) ^ r.wrapping_mul(2_654_435_761)) as usize;
                     let (pt, tpl, amt) = pool[seed % pool.len()];
                     *acc.entry((pt, tpl)).or_insert(0) += amt;
                 }
-                if rem > 0 {
-                    let seed = (self.uid ^ self.revision ^ u64::from(tid)) as usize;
-                    let (pt, tpl, amt) = pool[seed % pool.len()];
-                    *acc.entry((pt, tpl)).or_insert(0) += amt.saturating_mul(rem);
+                if count64 > rolls {
+                    let (pt, tpl, amt) = pool[(self.uid ^ self.revision ^ u64::from(tid)) as usize % pool.len()];
+                    *acc.entry((pt, tpl)).or_insert(0) += amt.saturating_mul(count64 - rolls);
                 }
                 acc.into_iter().map(|((pt, tpl), amt)| (pt, tpl, amt)).collect()
             }
-            ItemClass::Dress => {
-                vec![(1, 0, 0)]
-            }
-            _ => {
-                return Err(PlayerError::InvalidParameter(format!(
-                    "item tid={tid} ({class:?}) cannot be directly used via useItemInBag"
-                )))
-            }
+            ItemClass::Dress => vec![(1, 0, 0)],
+            _ => return Err(PlayerError::InvalidParameter(format!("item tid={tid} ({class:?}) cannot be directly used via useItemInBag"))),
         };
-
         Ok((triplets, required_extra_items))
     }
 
@@ -1682,451 +1015,263 @@ impl PlayerProfile {
             let (_, d) = self.remove_item_by_template_with_delta(req_tid, req_cnt)?;
             bag_deltas.merge(d);
         }
-
-        let daily_entry = self.inventory.daily_use.entry(tid).or_insert(0);
-        *daily_entry = daily_entry.saturating_add(count);
-
-        if let Ok((ItemClass::Dress, _)) = classify_template_id(tid) {
+        let daily = self.inventory.daily_use.entry(tid).or_insert(0);
+        *daily = daily.saturating_add(count);
+        if matches!(classify_template_id(tid), Ok((ItemClass::Dress, _))) {
             self.dress_info.entry(tid).or_insert(1);
         }
 
         let mut drop_map: BTreeMap<String, JsonValue> = BTreeMap::new();
-        let mut drop_items: BTreeMap<String, u64> = BTreeMap::new();
-        let mut drop_treas_frags: BTreeMap<String, u64> = BTreeMap::new();
-        let mut drop_heroes: BTreeMap<String, u64> = BTreeMap::new();
-        let mut drop_dress: BTreeMap<String, u64> = BTreeMap::new();
-        let mut drop_avatar: BTreeMap<String, u64> = BTreeMap::new();
-        let mut drop_dress_hero: BTreeMap<String, u64> = BTreeMap::new();
-        let mut drop_hero_title: BTreeMap<String, u64> = BTreeMap::new();
-        let mut drop_hero_skin: BTreeMap<String, u64> = BTreeMap::new();
-        let mut granted_items = Vec::new();
-        let mut summoned_hids = Vec::new();
+        let mut sub_drops: BTreeMap<&'static str, BTreeMap<String, u64>> = BTreeMap::new();
+        let (mut granted_items, mut summoned_hids) = (Vec::new(), Vec::new());
+        let add_scalar = |m: &mut BTreeMap<String, JsonValue>, key: &str, amt: u64| -> u64 {
+            let next = m.get(key).and_then(JsonValue::as_u64).unwrap_or(0) + amt;
+            m.insert(key.into(), JsonValue::from(next));
+            next
+        };
 
         for (ptype, tpl_id, amount) in triplets {
-            if amount == 0 {
-                continue;
-            }
-            if ptype == 4 && tpl_id > 0 {
-                let add_cnt = u32::try_from(amount).unwrap_or(u32::MAX);
-                let (added, d) = self.add_item_with_delta(tpl_id, add_cnt, now_ts)?;
-                bag_deltas.merge(d);
-                if matches!(
-                    classify_template_id(tpl_id),
-                    Ok((ItemClass::TreasureFragment, _))
-                ) {
-                    *drop_treas_frags.entry(tpl_id.to_string()).or_insert(0) += amount;
+            if amount == 0 { continue; }
+            match ptype {
+                4 if tpl_id > 0 => {
+                    let (added, d) = self.add_item_with_delta(tpl_id, u32::try_from(amount).unwrap_or(u32::MAX), now_ts)?;
+                    bag_deltas.merge(d);
+                    if matches!(classify_template_id(tpl_id), Ok((ItemClass::TreasureFragment, _))) {
+                        *sub_drops.entry("treasure_fragment").or_default().entry(tpl_id.to_string()).or_insert(0) += amount;
+                    }
+                    *sub_drops.entry("item").or_default().entry(tpl_id.to_string()).or_insert(0) += amount;
+                    granted_items.extend(added);
                 }
-                *drop_items.entry(tpl_id.to_string()).or_insert(0) += amount;
-                granted_items.extend(added);
-            } else if (ptype == 5 || ptype == 6) && tpl_id > 0 {
-                for _ in 0..amount {
-                    let hid = self.summon_hero(tpl_id, 1)?;
-                    summoned_hids.push(hid);
+                5 | 6 if tpl_id > 0 => {
+                    for _ in 0..amount { summoned_hids.push(self.summon_hero(tpl_id, 1)?); }
+                    *sub_drops.entry("hero").or_default().entry(tpl_id.to_string()).or_insert(0) += amount;
                 }
-                *drop_heroes.entry(tpl_id.to_string()).or_insert(0) += amount;
-            } else if ptype == 11 || ptype == 999 {
-                self.add_player_exp(amount);
-                let prev = drop_map
-                    .get("master_exp")
-                    .and_then(JsonValue::as_u64)
-                    .unwrap_or(0);
-                drop_map.insert("master_exp".into(), JsonValue::from(prev + amount));
-            } else if ptype == 12 {
-                self.destiny_star = self
-                    .destiny_star
-                    .saturating_add(u32::try_from(amount).unwrap_or(u32::MAX));
-                let prev = drop_map
-                    .get("destiny_star")
-                    .and_then(JsonValue::as_u64)
-                    .unwrap_or(0);
-                drop_map.insert("destiny_star".into(), JsonValue::from(prev + amount));
-            } else if ptype == 22 {
-                self.vip_exp = self.vip_exp.saturating_add(amount);
-                let prev = drop_map
-                    .get("recharge_count")
-                    .and_then(JsonValue::as_u64)
-                    .unwrap_or(0);
-                drop_map.insert("recharge_count".into(), JsonValue::from(prev + amount));
-            } else if ptype == 26 && tpl_id > 0 {
-                self.dress_info.entry(tpl_id).or_insert(1);
-                *drop_dress.entry(tpl_id.to_string()).or_insert(0) += amount;
-            } else if ptype == 35 && tpl_id > 0 {
-                if !self.va_avatar.contains(&tpl_id) {
-                    self.va_avatar.push(tpl_id);
+                11 | 999 => {
+                    self.add_player_exp(amount);
+                    add_scalar(&mut drop_map, "master_exp", amount);
                 }
-                *drop_avatar.entry(tpl_id.to_string()).or_insert(0) += amount;
-            } else if ptype == 36 && tpl_id > 0 {
-                if !self.dress_hero_info.contains(&tpl_id) {
-                    self.dress_hero_info.push(tpl_id);
+                12 => {
+                    self.destiny_star = self.destiny_star.saturating_add(u32::try_from(amount).unwrap_or(u32::MAX));
+                    add_scalar(&mut drop_map, "destiny_star", amount);
                 }
-                *drop_dress_hero.entry(tpl_id.to_string()).or_insert(0) += amount;
-            } else if ptype == 37 {
-                let prev = drop_map
-                    .get("star_soul")
-                    .and_then(JsonValue::as_u64)
-                    .unwrap_or(0);
-                drop_map.insert("star_soul".into(), JsonValue::from(prev + amount));
-            } else if ptype == 52 && tpl_id > 0 {
-                *drop_hero_title.entry(tpl_id.to_string()).or_insert(0) += amount;
-            } else if ptype == 98 && tpl_id > 0 {
-                if !self.dress_hero_info.contains(&tpl_id) {
-                    self.dress_hero_info.push(tpl_id);
+                22 => {
+                    self.vip_exp = self.vip_exp.saturating_add(amount);
+                    add_scalar(&mut drop_map, "recharge_count", amount);
                 }
-                *drop_hero_skin.entry(tpl_id.to_string()).or_insert(0) += amount;
-            } else if ptype == 99 {
-                let mut m = BTreeMap::new();
-                m.insert("0".to_string(), JsonValue::from(amount));
-                drop_map.insert("time_machine_voucher_coin".into(), JsonValue::Object(m));
-            } else if let Some(ct) = CurrencyType::from_price_type(ptype) {
-                self.grant_currency(ct, amount, now_ts);
-                let key = ct.vnsg2_key();
-                let prev = drop_map.get(key).and_then(JsonValue::as_u64).unwrap_or(0);
-                drop_map.insert(key.into(), JsonValue::from(prev + amount));
-                if ct == CurrencyType::Copper {
-                    drop_map.insert("silver".into(), JsonValue::from(prev + amount));
+                26 if tpl_id > 0 => {
+                    self.dress_info.entry(tpl_id).or_insert(1);
+                    *sub_drops.entry("dress").or_default().entry(tpl_id.to_string()).or_insert(0) += amount;
+                }
+                35 if tpl_id > 0 => {
+                    if !self.va_avatar.contains(&tpl_id) { self.va_avatar.push(tpl_id); }
+                    *sub_drops.entry("avatar").or_default().entry(tpl_id.to_string()).or_insert(0) += amount;
+                }
+                36 if tpl_id > 0 => {
+                    if !self.dress_hero_info.contains(&tpl_id) { self.dress_hero_info.push(tpl_id); }
+                    *sub_drops.entry("dress_hero").or_default().entry(tpl_id.to_string()).or_insert(0) += amount;
+                }
+                37 => { add_scalar(&mut drop_map, "star_soul", amount); }
+                52 if tpl_id > 0 => *sub_drops.entry("hero_title").or_default().entry(tpl_id.to_string()).or_insert(0) += amount,
+                98 if tpl_id > 0 => *sub_drops.entry("hero_skin").or_default().entry(tpl_id.to_string()).or_insert(0) += amount,
+                99 => { drop_map.insert("time_machine_voucher_coin".into(), jobj! { "0" => amount }); }
+                _ => {
+                    if let Some(ct) = CurrencyType::from_price_type(ptype) {
+                        self.grant_currency(ct, amount, now_ts);
+                        let next = add_scalar(&mut drop_map, ct.vnsg2_key(), amount);
+                        if ct == CurrencyType::Copper {
+                            drop_map.insert("silver".into(), JsonValue::from(next));
+                        }
+                    }
                 }
             }
         }
 
-        for (key, map_vals) in [
-            ("item", drop_items),
-            ("treasure_fragment", drop_treas_frags),
-            ("hero", drop_heroes),
-            ("dress", drop_dress),
-            ("avatar", drop_avatar),
-            ("dress_hero", drop_dress_hero),
-            ("hero_title", drop_hero_title),
-            ("hero_skin", drop_hero_skin),
-        ] {
+        for (key, map_vals) in sub_drops {
             if !map_vals.is_empty() {
-                let mut m = BTreeMap::new();
-                for (k, v) in map_vals {
-                    m.insert(k, JsonValue::from(v));
-                }
-                drop_map.insert(key.into(), JsonValue::Object(m));
+                drop_map.insert(key.into(), JsonValue::Object(map_vals.into_iter().map(|(k, v)| (k, JsonValue::from(v))).collect()));
             }
         }
-
         self.bump_revision();
-        Ok(UseBagItemOutcome {
-            consumed_template_id: tid,
-            consumed_count: count,
-            drop: JsonValue::Object(drop_map),
-            granted_items,
-            summoned_hids,
-            bag_deltas: bag_deltas.clone(),
-        })
+        Ok(UseBagItemOutcome { consumed_template_id: tid, consumed_count: count, drop: JsonValue::Object(drop_map), granted_items, summoned_hids, bag_deltas: bag_deltas.clone() })
     }
 
-    /// Return current OpenBox state (`[tm]Exchange.getOpenBoxInfo`), backed by `self.raffle_state["open_box"]`.
     pub fn get_open_box_info(&self) -> JsonValue {
-        let mut out = BTreeMap::new();
-        for default_tid in [33_001u32, 33_002, 33_003] {
-            let mut entry = BTreeMap::new();
-            entry.insert("open_times".into(), JsonValue::from(0u32));
-            entry.insert("gold_open_times".into(), JsonValue::from(0u32));
-            entry.insert("last_gold_open_time".into(), JsonValue::from(0u64));
-            out.insert(default_tid.to_string(), JsonValue::Object(entry));
-        }
+        let mut out: BTreeMap<String, JsonValue> = [33_001u32, 33_002, 33_003]
+            .into_iter()
+            .map(|tid| (tid.to_string(), jobj! { "open_times" => 0u32, "gold_open_times" => 0u32, "last_gold_open_time" => 0u64 }))
+            .collect();
         if let Some(JsonValue::Object(saved)) = self.raffle_state.get("open_box") {
-            for (k, v) in saved {
-                out.insert(k.clone(), v.clone());
-            }
+            for (k, v) in saved { out.insert(k.clone(), v.clone()); }
         }
         JsonValue::Object(out)
     }
 
-    /// Open `num` random treasure/gift boxes by key (`[tm]Exchange.openRandgiftBoxByKey`).
-    pub fn open_randgift_box_by_key(
-        &mut self,
-        chest_tid: u32,
-        num: u32,
-        now_ts: u64,
-    ) -> Result<OpenBoxOutcome> {
+    pub fn open_randgift_box_by_key(&mut self, chest_tid: u32, num: u32, now_ts: u64) -> Result<OpenBoxOutcome> {
         self.open_randgift_box(chest_tid, num, false, now_ts)
     }
 
-    /// Open `num` random treasure/gift boxes by Gold (`[tm]Exchange.openRandgiftBoxByGold`).
-    pub fn open_randgift_box_by_gold(
-        &mut self,
-        chest_tid: u32,
-        num: u32,
-        now_ts: u64,
-    ) -> Result<OpenBoxOutcome> {
+    pub fn open_randgift_box_by_gold(&mut self, chest_tid: u32, num: u32, now_ts: u64) -> Result<OpenBoxOutcome> {
         self.open_randgift_box(chest_tid, num, true, now_ts)
     }
 
-    /// Unified OpenBox mutation (`openRandgiftBoxByKey` / `openRandgiftBoxByGold`), persisting
-    /// `open_times` & `gold_open_times` inside `self.raffle_state["open_box"]`.
-    pub fn open_randgift_box(
-        &mut self,
-        chest_tid: u32,
-        num: u32,
-        by_gold: bool,
-        now_ts: u64,
-    ) -> Result<OpenBoxOutcome> {
+    pub fn open_randgift_box(&mut self, chest_tid: u32, num: u32, by_gold: bool, now_ts: u64) -> Result<OpenBoxOutcome> {
         if num == 0 || num > 50 {
-            return Err(PlayerError::InvalidParameter(
-                "open_randgift_box num must be in 1..=50".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("open_randgift_box num must be in 1..=50".into()));
         }
-
         let cur_info = self.get_open_box_info();
         let chest_key = chest_tid.to_string();
-        let (mut open_times, mut gold_open_times) = cur_info
-            .get(&chest_key)
-            .and_then(JsonValue::as_object)
-            .map(|m| {
-                let ot = m.get("open_times").and_then(JsonValue::as_u64).unwrap_or(0) as u32;
-                let gt = m
-                    .get("gold_open_times")
-                    .and_then(JsonValue::as_u64)
-                    .unwrap_or(0) as u32;
-                (ot, gt)
-            })
-            .unwrap_or((0, 0));
+        let (mut open_times, mut gold_open_times) = cur_info.get(&chest_key).and_then(JsonValue::as_object).map_or((0, 0), |m| {
+            (
+                m.get("open_times").and_then(JsonValue::as_u64).unwrap_or(0) as u32,
+                m.get("gold_open_times").and_then(JsonValue::as_u64).unwrap_or(0) as u32,
+            )
+        });
 
-        let mut bag_deltas = BagDelta::new();
-        let mut gold_spent = 0u64;
-
+        let (mut bag_deltas, mut gold_spent) = (BagDelta::new(), 0u64);
         if by_gold {
-            // Tiered `activity/box.json` `increase_array`:
-            // 33003+ (gold chest): base 40, +20/step, cap 200; 33001/33002: base 20, +10/step, cap 100
-            let (base, step, cap) = if chest_tid >= 33_003 {
-                (40u64, 20u64, 200u64)
-            } else {
-                (20u64, 10u64, 100u64)
-            };
-            for i in 0..num {
-                let idx = u64::from(gold_open_times + i);
-                gold_spent += (base + idx * step).min(cap);
-            }
+            let (base, step, cap) = if chest_tid >= 33_003 { (40u64, 20u64, 200u64) } else { (20, 10, 100) };
+            gold_spent = (0..num).map(|i| (base + u64::from(gold_open_times + i) * step).min(cap)).sum();
             self.consume_currency(CurrencyType::Gold, gold_spent, now_ts)?;
             gold_open_times = gold_open_times.saturating_add(num);
         } else {
-            // Consume paired key (`30011..30013` / `chest_tid + 3`) or the chest item itself from bag
             let paired_key = match chest_tid {
-                33_001 => 30_011,
-                33_002 => 30_012,
-                33_003 => 30_013,
+                33_001..=33_003 => chest_tid - 2_990,
                 30_001..=30_003 => chest_tid + 3,
                 _ => chest_tid,
             };
-            if self.inventory.count_by_template(chest_tid) >= u64::from(num)
-                && self.inventory.count_by_template(paired_key) >= u64::from(num)
-                && paired_key != chest_tid
-            {
-                let (_, d1) = self.remove_item_by_template_with_delta(chest_tid, num)?;
-                let (_, d2) = self.remove_item_by_template_with_delta(paired_key, num)?;
-                bag_deltas.merge(d1);
-                bag_deltas.merge(d2);
-            } else if self.inventory.count_by_template(paired_key) >= u64::from(num) {
-                let (_, d) = self.remove_item_by_template_with_delta(paired_key, num)?;
-                bag_deltas.merge(d);
+            let (have_chest, have_key) = (
+                self.inventory.count_by_template(chest_tid) >= u64::from(num),
+                self.inventory.count_by_template(paired_key) >= u64::from(num),
+            );
+            if have_chest && have_key && paired_key != chest_tid {
+                bag_deltas.merge(self.remove_item_by_template_with_delta(chest_tid, num)?.1);
+                bag_deltas.merge(self.remove_item_by_template_with_delta(paired_key, num)?.1);
+            } else if have_key {
+                bag_deltas.merge(self.remove_item_by_template_with_delta(paired_key, num)?.1);
             } else {
-                let (_, d) = self.remove_item_by_template_with_delta(chest_tid, num)?;
-                bag_deltas.merge(d);
+                bag_deltas.merge(self.remove_item_by_template_with_delta(chest_tid, num)?.1);
             }
         }
 
+        let pool = [(10_010u32, 5u32), (10_012, 3), (3_113_001, 5), (50_101, 2)];
         let mut drops = Vec::with_capacity(num as usize);
-        let pool: [(u32, u32); 4] = [
-            (10_010, 5),   // Tiến Cấp Đơn
-            (10_012, 3),   // Tinh Luyện Thạch / EXP pill
-            (3_113_001, 5), // Mảnh Chiến Cuồng Kích (`item_fragment` id=3113001)
-            (50_101, 2),   // Hero fragment
-        ];
         for i in 0..num {
-            let idx = ((self.uid as usize) + (open_times as usize) + (i as usize)) % pool.len();
-            let (reward_tid, reward_cnt) = pool[idx];
-            let (_, d) = self.add_item_with_delta(reward_tid, reward_cnt, now_ts)?;
-            bag_deltas.merge(d);
-
-            let mut item_m = BTreeMap::new();
-            item_m.insert(reward_tid.to_string(), JsonValue::from(reward_cnt));
-            let mut drop_obj = BTreeMap::new();
-            drop_obj.insert("item".into(), JsonValue::Object(item_m));
-            drops.push(JsonValue::Object(drop_obj));
+            let (reward_tid, reward_cnt) = pool[((self.uid as usize) + (open_times as usize) + (i as usize)) % pool.len()];
+            bag_deltas.merge(self.add_item_with_delta(reward_tid, reward_cnt, now_ts)?.1);
+            drops.push(jobj! { "item" => jobj! { reward_tid.to_string() => reward_cnt } });
         }
 
         open_times = open_times.saturating_add(num);
-        let mut box_entry = BTreeMap::new();
-        box_entry.insert("open_times".into(), JsonValue::from(open_times));
-        box_entry.insert("gold_open_times".into(), JsonValue::from(gold_open_times));
-        box_entry.insert(
-            "last_gold_open_time".into(),
-            JsonValue::from(if by_gold { now_ts } else { 0 }),
-        );
-
         let mut ob_root = match self.raffle_state.remove("open_box") {
             Some(JsonValue::Object(m)) => m,
             _ => BTreeMap::new(),
         };
-        ob_root.insert(chest_key, JsonValue::Object(box_entry));
-        self.raffle_state
-            .insert("open_box".into(), JsonValue::Object(ob_root));
-
+        ob_root.insert(chest_key, jobj! {
+            "open_times" => open_times,
+            "gold_open_times" => gold_open_times,
+            "last_gold_open_time" => if by_gold { now_ts } else { 0 },
+        });
+        self.raffle_state.insert("open_box".into(), JsonValue::Object(ob_root));
         let open_box_info = self.get_open_box_info();
         self.bump_revision();
+        Ok(OpenBoxOutcome { chest_tid, open_count: num, drops, gold_spent, bag_deltas, open_box_info })
+    }
 
-        Ok(OpenBoxOutcome {
-            chest_tid,
-            open_count: num,
-            drops,
+    fn validate_bag_expand(&self, bag_type: BagType, steps: u32, fn_name: &str) -> Result<(u32, u32)> {
+        if steps == 0 {
+            return Err(PlayerError::InvalidParameter(format!("{fn_name} steps must be > 0")));
+        }
+        let step_size = bag_type.buy_storage_step().ok_or_else(|| {
+            PlayerError::InvalidParameter(format!("sub-bag '{}' is an uncapped stack bag and cannot be expanded", bag_type.vnsg2_key()))
+        })?;
+        let limit = bag_type.buy_storage_limit().unwrap_or(40);
+        let cur_times = self.inventory.grid_open_times.get(&bag_type).copied().unwrap_or(0);
+        if cur_times.saturating_add(steps) > limit {
+            return Err(PlayerError::BagExpandLimitReached { bag_type: bag_type.vnsg2_key(), max_open_times: limit });
+        }
+        Ok((step_size, cur_times))
+    }
+
+    fn finish_bag_expand(&mut self, bag_type: BagType, step_size: u32, steps: u32, gold_spent: u64, bag_deltas: BagDelta) -> BagExpandOutcome {
+        let added_grids = step_size.saturating_mul(steps);
+        self.inventory.expand_bag_grids(bag_type, added_grids, steps);
+        self.bump_revision();
+        BagExpandOutcome {
+            bag_type,
+            added_grids,
+            new_max_grids: self.inventory.grid_max_num[&bag_type],
+            new_open_times: self.inventory.grid_open_times[&bag_type],
             gold_spent,
             bag_deltas,
-            open_box_info,
-        })
+        }
     }
 
-    /// Expand a sub-bag's slot capacity using Gold (`bag.openGridByGold`), enforcing
-    /// `buy_storage_step`, `buy_storage_limit`, and tiered `10/20/50/100/200` Gold pricing.
-    pub fn open_bag_grid_by_gold(
-        &mut self,
-        bag_type: BagType,
-        steps: u32,
-        now_ts: u64,
-    ) -> Result<BagExpandOutcome> {
-        if steps == 0 {
-            return Err(PlayerError::InvalidParameter(
-                "open_bag_grid_by_gold steps must be > 0".into(),
-            ));
-        }
-        let step_size = bag_type.buy_storage_step().ok_or_else(|| {
-            PlayerError::InvalidParameter(format!(
-                "sub-bag '{}' is an uncapped stack bag and cannot be expanded",
-                bag_type.vnsg2_key()
-            ))
-        })?;
-        let limit = bag_type.buy_storage_limit().unwrap_or(40);
-        let cur_times = self
-            .inventory
-            .grid_open_times
-            .get(&bag_type)
-            .copied()
-            .unwrap_or(0);
-        if cur_times.saturating_add(steps) > limit {
-            return Err(PlayerError::BagExpandLimitReached {
-                bag_type: bag_type.vnsg2_key(),
-                max_open_times: limit,
-            });
-        }
-
-        let mut gold_cost = 0u64;
-        for i in 1..=steps {
-            gold_cost += BagType::buy_storage_gold_cost(cur_times + i);
-        }
-
+    pub fn open_bag_grid_by_gold(&mut self, bag_type: BagType, steps: u32, now_ts: u64) -> Result<BagExpandOutcome> {
+        let (step_size, cur_times) = self.validate_bag_expand(bag_type, steps, "open_bag_grid_by_gold")?;
+        let gold_cost: u64 = (1..=steps).map(|i| BagType::buy_storage_gold_cost(cur_times + i)).sum();
         self.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?;
-        let added_grids = step_size.saturating_mul(steps);
-        self.inventory.expand_bag_grids(bag_type, added_grids, steps);
-        let new_max_grids = self.inventory.grid_max_num[&bag_type];
-        let new_open_times = self.inventory.grid_open_times[&bag_type];
-        self.bump_revision();
-
-        Ok(BagExpandOutcome {
-            bag_type,
-            added_grids,
-            new_max_grids,
-            new_open_times,
-            gold_spent: gold_cost,
-            bag_deltas: BagDelta::new(),
-        })
+        Ok(self.finish_bag_expand(bag_type, step_size, steps, gold_cost, BagDelta::new()))
     }
 
-    /// Expand a sub-bag's slot capacity by consuming bag expansion tokens (`bag.openGridByItem`, default `10028`).
-    pub fn open_bag_grid_by_item(
-        &mut self,
-        bag_type: BagType,
-        expand_item_tid: Option<u32>,
-        steps: u32,
-        _now_ts: u64,
-    ) -> Result<BagExpandOutcome> {
-        if steps == 0 {
-            return Err(PlayerError::InvalidParameter(
-                "open_bag_grid_by_item steps must be > 0".into(),
-            ));
-        }
-        let step_size = bag_type.buy_storage_step().ok_or_else(|| {
-            PlayerError::InvalidParameter(format!(
-                "sub-bag '{}' is an uncapped stack bag and cannot be expanded",
-                bag_type.vnsg2_key()
-            ))
-        })?;
-        let limit = bag_type.buy_storage_limit().unwrap_or(40);
-        let cur_times = self
-            .inventory
-            .grid_open_times
-            .get(&bag_type)
-            .copied()
-            .unwrap_or(0);
-        if cur_times.saturating_add(steps) > limit {
-            return Err(PlayerError::BagExpandLimitReached {
-                bag_type: bag_type.vnsg2_key(),
-                max_open_times: limit,
-            });
-        }
-
-        let token_tid = match expand_item_tid {
-            Some(tid) => tid,
-            None => {
-                if self.inventory.count_by_template(10_028) >= u64::from(steps) {
-                    10_028
-                } else if self.inventory.count_by_template(10_029) >= u64::from(steps) {
-                    10_029
-                } else {
-                    10_028
-                }
+    pub fn open_bag_grid_by_item(&mut self, bag_type: BagType, expand_item_tid: Option<u32>, steps: u32, _now_ts: u64) -> Result<BagExpandOutcome> {
+        let (step_size, _) = self.validate_bag_expand(bag_type, steps, "open_bag_grid_by_item")?;
+        let token_tid = expand_item_tid.unwrap_or_else(|| {
+            if self.inventory.count_by_template(10_028) < u64::from(steps) && self.inventory.count_by_template(10_029) >= u64::from(steps) {
+                10_029
+            } else {
+                10_028
             }
-        };
-
+        });
         let (_, bag_deltas) = self.remove_item_by_template_with_delta(token_tid, steps)?;
-        let added_grids = step_size.saturating_mul(steps);
-        self.inventory.expand_bag_grids(bag_type, added_grids, steps);
-        let new_max_grids = self.inventory.grid_max_num[&bag_type];
-        let new_open_times = self.inventory.grid_open_times[&bag_type];
-        self.bump_revision();
-
-        Ok(BagExpandOutcome {
-            bag_type,
-            added_grids,
-            new_max_grids,
-            new_open_times,
-            gold_spent: 0,
-            bag_deltas,
-        })
+        Ok(self.finish_bag_expand(bag_type, step_size, steps, 0, bag_deltas))
     }
 
-    /// Expand Hero roster capacity (`user.openHeroBag`, row 1 of `bag_v2/bag.json`: +10 slots/purchase, limit 40).
     pub fn open_hero_bag_by_gold(&mut self, steps: u32, now_ts: u64) -> Result<(u32, u64)> {
         if steps == 0 {
-            return Err(PlayerError::InvalidParameter(
-                "open_hero_bag_by_gold steps must be > 0".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("open_hero_bag_by_gold steps must be > 0".into()));
         }
-        const HERO_BAG_LIMIT: u32 = 40;
-        if self.hero_bag_buy_times.saturating_add(steps) > HERO_BAG_LIMIT {
-            return Err(PlayerError::BagExpandLimitReached {
-                bag_type: "hero",
-                max_open_times: HERO_BAG_LIMIT,
-            });
+        if self.hero_bag_buy_times.saturating_add(steps) > 40 {
+            return Err(PlayerError::BagExpandLimitReached { bag_type: "hero", max_open_times: 40 });
         }
-        let mut gold_cost = 0u64;
-        for i in 1..=steps {
-            gold_cost += BagType::buy_storage_gold_cost(self.hero_bag_buy_times + i);
-        }
+        let gold_cost: u64 = (1..=steps).map(|i| BagType::buy_storage_gold_cost(self.hero_bag_buy_times + i)).sum();
         self.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?;
         self.hero_bag_buy_times += steps;
         self.bump_revision();
         Ok((self.max_hero_capacity(), gold_cost))
     }
 
-    // ========================================================================
-    // 3. Furnace Decompose (`Lò Luyện`) & Reborn (`Trùng Sinh`)
-    // ========================================================================
+    fn validate_hero_removable(&self, hid: u64) -> Result<&HeroInstance> {
+        let hero = self.heroes.get(&hid).ok_or(PlayerError::HeroNotFound(hid))?;
+        if hero.is_protagonist() {
+            return Err(PlayerError::ProtagonistCannotBeRemoved { hid });
+        }
+        if hero.is_lock != 0 {
+            return Err(PlayerError::ResourceLockedOrDeployed(format!("hero hid={hid} is locked")));
+        }
+        if self.formation.is_hero_deployed(hid) {
+            return Err(PlayerError::ResourceLockedOrDeployed(format!("hero hid={hid} is currently deployed in formation")));
+        }
+        Ok(hero)
+    }
 
-    /// Decompose unlocked, undeployed heroes or items (`[tm]Refinery.refinery*`, `resolveSpirit`, `soulSkill.refinery`),
-    /// refunding base shop currencies + 100% invested silver/pills/stones and emitting `{}` deletion deltas.
+    fn apply_refinery_grants(
+        &mut self,
+        reward_currencies: &BTreeMap<CurrencyType, u64>,
+        reward_items: &BTreeMap<u32, u32>,
+        bag_deltas: &mut BagDelta,
+        now_ts: u64,
+    ) -> Result<()> {
+        for (&ct, &amt) in reward_currencies {
+            if amt > 0 { self.grant_currency(ct, amt, now_ts); }
+        }
+        for (&tid, &cnt) in reward_items {
+            if cnt > 0 { bag_deltas.merge(self.add_item_with_delta(tid, cnt, now_ts)?.1); }
+        }
+        self.recalculate_fight_force();
+        self.bump_revision();
+        Ok(())
+    }
+
     pub fn refinery_decompose(
         &mut self,
         kind: RefineryDecomposeKind,
@@ -2135,58 +1280,28 @@ impl PlayerProfile {
         now_ts: u64,
     ) -> Result<RefineryOutcome> {
         if target_ids.is_empty() {
-            return Err(PlayerError::InvalidParameter(
-                "refinery_decompose requires at least one target".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("refinery_decompose requires at least one target".into()));
         }
-
         let mut seen = BTreeSet::new();
         for &id in target_ids {
             if !seen.insert(id) {
-                return Err(PlayerError::InvalidParameter(format!(
-                    "duplicate target id={id} in refinery_decompose"
-                )));
+                return Err(PlayerError::InvalidParameter(format!("duplicate target id={id} in refinery_decompose")));
             }
         }
 
-        let mut reward_currencies: BTreeMap<CurrencyType, u64> = BTreeMap::new();
-        let mut reward_items: BTreeMap<u32, u32> = BTreeMap::new();
-        let mut removed_hids = Vec::new();
-        let mut bag_deltas = BagDelta::new();
+        let (mut reward_currencies, mut reward_items) = (BTreeMap::new(), BTreeMap::new());
+        let (mut removed_hids, mut bag_deltas) = (Vec::new(), BagDelta::new());
 
         if kind == RefineryDecomposeKind::Heroes {
             for &hid in target_ids {
-                let hero = self.heroes.get(&hid).ok_or(PlayerError::HeroNotFound(hid))?;
-                if hero.is_protagonist() {
-                    return Err(PlayerError::ProtagonistCannotBeRemoved { hid });
-                }
-                if hero.is_lock != 0 {
-                    return Err(PlayerError::ResourceLockedOrDeployed(format!(
-                        "hero hid={hid} is locked"
-                    )));
-                }
-                if self.formation.is_hero_deployed(hid) {
-                    return Err(PlayerError::ResourceLockedOrDeployed(format!(
-                        "hero hid={hid} is currently deployed in formation"
-                    )));
-                }
-
-                let quality = gserver_data::hero_by_htid(hero.htid)
-                    .map(|h| h.init_quality)
-                    .unwrap_or(4);
-                let base_soul = match quality {
-                    6..=u8::MAX => 5_000u64,
-                    5 => 2_500,
-                    4 => 1_000,
-                    _ => 250,
+                let hero = self.validate_hero_removable(hid)?;
+                let base_soul = match gserver_data::hero_by_htid(hero.htid).map_or(4, |h| h.init_quality) {
+                    6..=u8::MAX => 5_000u64, 5 => 2_500, 4 => 1_000, _ => 250,
                 };
-                *reward_currencies.entry(CurrencyType::HeroSoul).or_insert(0) +=
-                    base_soul + u64::from(hero.evolve_level) * (base_soul / 2);
-
+                *reward_currencies.entry(CurrencyType::HeroSoul).or_insert(0) += base_soul + u64::from(hero.evolve_level) * (base_soul / 2);
                 if hero.level > 1 || hero.exp > 0 {
                     let invested_exp = u64::from(hero.level - 1) * 1_000 + hero.exp;
-                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) +=
-                        u64::from(hero.level - 1) * 1_000;
+                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += u64::from(hero.level - 1) * 1_000;
                     for (pill_tid, cnt) in split_exp_into_pills(invested_exp) {
                         *reward_items.entry(pill_tid).or_insert(0) += cnt;
                     }
@@ -2195,48 +1310,29 @@ impl PlayerProfile {
                     *reward_items.entry(10_010).or_insert(0) += hero.evolve_level * 50;
                 }
                 if hero.awake_rank > 0 || hero.awake_level > 0 {
-                    *reward_currencies
-                        .entry(CurrencyType::AwakeArmCoin)
-                        .or_insert(0) +=
-                        u64::from(hero.awake_rank * 500 + hero.awake_level * 100);
+                    *reward_currencies.entry(CurrencyType::AwakeArmCoin).or_insert(0) += u64::from(hero.awake_rank * 500 + hero.awake_level * 100);
                 }
                 removed_hids.push(hid);
             }
-
             if !preview_only {
-                for &hid in &removed_hids {
-                    self.heroes.remove(&hid);
-                }
+                for &hid in &removed_hids { self.heroes.remove(&hid); }
             }
         } else {
             let mut gids = Vec::with_capacity(target_ids.len());
             for &raw_id in target_ids {
                 let gid = self.resolve_bag_gid_by_id_or_gid(raw_id)?;
-                if gids.contains(&gid) {
-                    continue;
-                }
+                if gids.contains(&gid) { continue; }
                 let item = self.inventory.get_by_gid(gid).expect("resolved");
-                if item.is_locked() {
-                    return Err(PlayerError::ResourceLockedOrDeployed(format!(
-                        "item gid={gid} (item_id={}) is locked",
-                        item.item_id
-                    )));
-                }
-                if self.formation.is_item_equipped(item.item_id) {
-                    return Err(PlayerError::ResourceLockedOrDeployed(format!(
-                        "item item_id={} is currently equipped",
-                        item.item_id
-                    )));
+                if item.is_locked() || self.formation.is_item_equipped(item.item_id) {
+                    return Err(PlayerError::ResourceLockedOrDeployed(format!("item item_id={} is locked or equipped", item.item_id)));
                 }
                 let (class, _) = classify_template_id(item.item_template_id)?;
-                let matches_kind = match kind {
+                let ok = match kind {
                     RefineryDecomposeKind::Arm => class == ItemClass::Arm,
                     RefineryDecomposeKind::Treasure => class == ItemClass::Treasure,
                     RefineryDecomposeKind::Awake => class == ItemClass::Awake,
                     RefineryDecomposeKind::Pet => class == ItemClass::Pet,
-                    RefineryDecomposeKind::Spirit | RefineryDecomposeKind::ResolveSpirit => {
-                        class == ItemClass::Spirit
-                    }
+                    RefineryDecomposeKind::Spirit | RefineryDecomposeKind::ResolveSpirit => class == ItemClass::Spirit,
                     RefineryDecomposeKind::GodArm => class == ItemClass::GodArm,
                     RefineryDecomposeKind::GodAnimal => matches!(class, ItemClass::GodAnimal | ItemClass::TopAnimal),
                     RefineryDecomposeKind::Brochures => class == ItemClass::Brochure,
@@ -2244,60 +1340,27 @@ impl PlayerProfile {
                     RefineryDecomposeKind::SoulSkill => class == ItemClass::SoulSkill,
                     RefineryDecomposeKind::Heroes => false,
                 };
-                if !matches_kind {
-                    return Err(PlayerError::InvalidParameter(format!(
-                        "item tid={} ({class:?}) does not match decompose kind {kind:?}",
-                        item.item_template_id
-                    )));
+                if !ok {
+                    return Err(PlayerError::InvalidParameter(format!("item tid={} ({class:?}) does not match decompose kind {kind:?}", item.item_template_id)));
                 }
                 gids.push(gid);
             }
-
             for gid in gids {
                 let item = self.inventory.get_by_gid(gid).cloned().expect("verified");
                 self.accumulate_item_refund(&item, true, &mut reward_currencies, &mut reward_items);
                 if !preview_only {
-                    let (_, d) = self.remove_item_by_gid_with_delta(gid, item.item_num)?;
-                    bag_deltas.merge(d);
+                    bag_deltas.merge(self.remove_item_by_gid_with_delta(gid, item.item_num)?.1);
                 }
             }
         }
 
         if !preview_only {
-            for (&ct, &amt) in &reward_currencies {
-                if amt > 0 {
-                    self.grant_currency(ct, amt, now_ts);
-                }
-            }
-            for (&tid, &cnt) in &reward_items {
-                if cnt > 0 {
-                    let (_, d) = self.add_item_with_delta(tid, cnt, now_ts)?;
-                    bag_deltas.merge(d);
-                }
-            }
-            self.recalculate_fight_force();
-            self.bump_revision();
+            self.apply_refinery_grants(&reward_currencies, &reward_items, &mut bag_deltas, now_ts)?;
         }
-
-        let (reward_dict, reward_triplets) =
-            build_refinery_reward_views(&reward_currencies, &reward_items);
-
-        Ok(RefineryOutcome {
-            gold_spent: 0,
-            reward_currencies,
-            reward_items,
-            reward_dict,
-            reward_triplets,
-            removed_hids,
-            reset_hid: None,
-            reset_item_id: None,
-            bag_deltas,
-        })
+        let (reward_dict, reward_triplets) = build_refinery_reward_views(&reward_currencies, &reward_items);
+        Ok(RefineryOutcome { gold_spent: 0, reward_currencies, reward_items, reward_dict, reward_triplets, removed_hids, reset_hid: None, reset_item_id: None, bag_deltas })
     }
 
-    /// Reborn (`Trùng Sinh`) a hero, equipment, treasure, awake, spirit, pet, godarm, animal,
-    /// brochure, soulStone, soulJade, rune, heroPill, or dress (`[tm]Refinery.reborn*`),
-    /// deducting 50 Gold, resetting target to Lv.1 in-place, and refunding 100% invested resources!
     pub fn refinery_reborn(
         &mut self,
         kind: RefineryRebornKind,
@@ -2307,153 +1370,80 @@ impl PlayerProfile {
         now_ts: u64,
     ) -> Result<RefineryOutcome> {
         const REBORN_GOLD_COST: u64 = 50;
-
         if !preview_only && self.currency(CurrencyType::Gold) < REBORN_GOLD_COST {
-            return Err(PlayerError::InsufficientCurrency {
-                currency: CurrencyType::Gold.vnsg2_key(),
-                available: self.currency(CurrencyType::Gold),
-                required: REBORN_GOLD_COST,
-            });
+            return Err(PlayerError::InsufficientCurrency { currency: CurrencyType::Gold.vnsg2_key(), available: self.currency(CurrencyType::Gold), required: REBORN_GOLD_COST });
         }
 
-        let mut reward_currencies: BTreeMap<CurrencyType, u64> = BTreeMap::new();
-        let mut reward_items: BTreeMap<u32, u32> = BTreeMap::new();
-        let mut reset_hid = None;
-        let mut reset_item_id = None;
-        let mut bag_deltas = BagDelta::new();
+        let (mut reward_currencies, mut reward_items) = (BTreeMap::new(), BTreeMap::new());
+        let (mut reset_hid, mut reset_item_id, mut bag_deltas) = (None, None, BagDelta::new());
 
         match kind {
             RefineryRebornKind::Hero | RefineryRebornKind::OrangeHero => {
-                let hero = self
-                    .heroes
-                    .get(&target_id)
-                    .ok_or(PlayerError::HeroNotFound(target_id))?;
-                if hero.is_protagonist() {
-                    return Err(PlayerError::ProtagonistCannotBeRemoved { hid: target_id });
-                }
-                if hero.is_lock != 0 {
-                    return Err(PlayerError::ResourceLockedOrDeployed(format!(
-                        "hero hid={target_id} is locked"
-                    )));
-                }
-                if self.formation.is_hero_deployed(target_id) {
-                    return Err(PlayerError::ResourceLockedOrDeployed(format!(
-                        "hero hid={target_id} is currently deployed in formation"
-                    )));
-                }
+                let hero = self.validate_hero_removable(target_id)?;
                 let preserve_dest = keep_destiny.unwrap_or(false);
-                let has_investment = hero.level > 1
-                    || hero.exp > 0
-                    || hero.evolve_level > 0
-                    || hero.upgrade_level > 0
-                    || hero.awake_rank > 0
-                    || hero.awake_level > 0
-                    || hero.hero_star_level > 1
-                    || (!preserve_dest && hero.destiny > 0);
-                if !has_investment {
-                    return Err(PlayerError::InvalidParameter(format!(
-                        "hero hid={target_id} is already Lv.1 with zero invested resources"
-                    )));
+                if !(hero.level > 1 || hero.exp > 0 || hero.evolve_level > 0 || hero.upgrade_level > 0
+                    || hero.awake_rank > 0 || hero.awake_level > 0 || hero.hero_star_level > 1 || (!preserve_dest && hero.destiny > 0))
+                {
+                    return Err(PlayerError::InvalidParameter(format!("hero hid={target_id} is already Lv.1 with zero invested resources")));
                 }
-
                 if hero.level > 1 || hero.exp > 0 {
                     let invested_exp = u64::from(hero.level - 1) * 1_000 + hero.exp;
-                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) +=
-                        u64::from(hero.level - 1) * 1_000;
+                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += u64::from(hero.level - 1) * 1_000;
                     for (pill_tid, cnt) in split_exp_into_pills(invested_exp) {
                         *reward_items.entry(pill_tid).or_insert(0) += cnt;
                     }
                 }
                 if hero.evolve_level > 0 {
                     *reward_items.entry(10_010).or_insert(0) += hero.evolve_level * 50;
-                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) +=
-                        u64::from(hero.evolve_level) * 10_000;
-                    // Refund duplicate copies as hero soul shards (`htid + 50_000`) when evolve >= 4
+                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += u64::from(hero.evolve_level) * 10_000;
                     if hero.evolve_level >= 4 && (100..10_000).contains(&hero.htid) {
                         let frag_tid = 50_000 + (hero.htid % 10_000);
                         if classify_template_id(frag_tid).is_ok() {
-                            let frag_per_copy = gserver_data::hero_by_htid(hero.htid)
-                                .map(|h| u32::from(h.fragment_count))
-                                .unwrap_or(80);
-                            *reward_items.entry(frag_tid).or_insert(0) +=
-                                (hero.evolve_level - 3) * frag_per_copy;
+                            let per_copy = gserver_data::hero_by_htid(hero.htid).map_or(80, |h| u32::from(h.fragment_count));
+                            *reward_items.entry(frag_tid).or_insert(0) += (hero.evolve_level - 3) * per_copy;
                         }
                     }
                 }
                 if hero.upgrade_level > 0 {
-                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) +=
-                        u64::from(hero.upgrade_level) * 20_000;
+                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += u64::from(hero.upgrade_level) * 20_000;
                 }
                 if hero.awake_rank > 0 || hero.awake_level > 0 {
-                    *reward_currencies
-                        .entry(CurrencyType::AwakeArmCoin)
-                        .or_insert(0) +=
-                        u64::from(hero.awake_rank * 500 + hero.awake_level * 100);
+                    *reward_currencies.entry(CurrencyType::AwakeArmCoin).or_insert(0) += u64::from(hero.awake_rank * 500 + hero.awake_level * 100);
                 }
                 if !preserve_dest && hero.destiny > 0 {
                     *reward_items.entry(10_015).or_insert(0) += hero.destiny * 10;
                 }
-
                 if !preview_only {
                     self.consume_currency(CurrencyType::Gold, REBORN_GOLD_COST, now_ts)?;
                     let h = self.heroes.get_mut(&target_id).expect("verified");
-                    h.level = 1;
-                    h.exp = 0;
-                    h.evolve_level = 0;
-                    h.upgrade_level = 0;
-                    h.awake_rank = 0;
-                    h.awake_level = 0;
-                    h.hero_star_level = 1;
-                    h.hero_star_pos = 0;
-                    if !preserve_dest {
-                        h.destiny = 0;
-                    }
+                    (h.level, h.exp, h.evolve_level, h.upgrade_level, h.awake_rank, h.awake_level, h.hero_star_level, h.hero_star_pos) = (1, 0, 0, 0, 0, 0, 1, 0);
+                    if !preserve_dest { h.destiny = 0; }
                 }
                 reset_hid = Some(target_id);
             }
             RefineryRebornKind::HeroPill => {
-                let hero = self
-                    .heroes
-                    .get(&target_id)
-                    .ok_or(PlayerError::HeroNotFound(target_id))?;
-                let pill_cnt = hero.hero_pill_rank * 5
-                    + hero.hero_pill_level
-                    + (hero.va_inlay.len() as u32);
+                let hero = self.heroes.get(&target_id).ok_or(PlayerError::HeroNotFound(target_id))?;
+                let pill_cnt = hero.hero_pill_rank * 5 + hero.hero_pill_level + (hero.va_inlay.len() as u32);
                 if pill_cnt == 0 {
-                    return Err(PlayerError::InvalidParameter(
-                        "hero has no inlaid pills to reborn".into(),
-                    ));
+                    return Err(PlayerError::InvalidParameter("hero has no inlaid pills to reborn".into()));
                 }
-                *reward_items.entry(1_200_101).or_insert(0) += pill_cnt; // Võ Lực Đơn-Sơ (`item_pill` id=1200101)
-                *reward_currencies.entry(CurrencyType::Copper).or_insert(0) +=
-                    u64::from(pill_cnt) * 5_000;
+                *reward_items.entry(1_200_101).or_insert(0) += pill_cnt;
+                *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += u64::from(pill_cnt) * 5_000;
                 if !preview_only {
                     self.consume_currency(CurrencyType::Gold, REBORN_GOLD_COST, now_ts)?;
                     let h = self.heroes.get_mut(&target_id).expect("verified");
-                    h.hero_pill_rank = 0;
-                    h.hero_pill_level = 0;
+                    (h.hero_pill_rank, h.hero_pill_level) = (0, 0);
                     h.va_inlay.clear();
                 }
                 reset_hid = Some(target_id);
             }
             RefineryRebornKind::Dress => {
-                // Can target either a bag Dress item OR an equipped/unlocked `dress_info` entry
                 if let Ok(gid) = self.resolve_bag_gid_by_id_or_gid(target_id) {
                     let item = self.inventory.get_by_gid(gid).cloned().expect("resolved");
-                    let lv = item
-                        .va_item_text
-                        .get("dress_level")
-                        .or_else(|| item.va_item_text.get("reinforce_level"))
-                        .and_then(JsonValue::as_u64)
-                        .unwrap_or(1) as u32;
-                    if lv <= 1 {
-                        return Err(PlayerError::InvalidParameter(
-                            "dress item is already Lv.1".into(),
-                        ));
-                    }
+                    let lv = item.va_item_text.get("dress_level").or_else(|| item.va_item_text.get("reinforce_level")).and_then(JsonValue::as_u64).unwrap_or(1) as u32;
+                    if lv <= 1 { return Err(PlayerError::InvalidParameter("dress item is already Lv.1".into())); }
                     *reward_items.entry(10_015).or_insert(0) += (lv - 1) * 5;
-                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) +=
-                        u64::from(lv - 1) * 10_000;
+                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += u64::from(lv - 1) * 10_000;
                     if !preview_only {
                         self.consume_currency(CurrencyType::Gold, REBORN_GOLD_COST, now_ts)?;
                         if let Some(it) = self.inventory.get_mut_by_gid(gid) {
@@ -2463,20 +1453,11 @@ impl PlayerProfile {
                         }
                     }
                 } else {
-                    let fid = u32::try_from(target_id).map_err(|_| {
-                        PlayerError::ItemNotFound(format!("dress id={target_id} not found"))
-                    })?;
-                    let lv = self.dress_info.get(&fid).copied().ok_or_else(|| {
-                        PlayerError::ItemNotFound(format!("dress {fid} not in dress_info"))
-                    })?;
-                    if lv <= 1 {
-                        return Err(PlayerError::InvalidParameter(
-                            "dress is already Lv.1".into(),
-                        ));
-                    }
+                    let fid = u32::try_from(target_id).map_err(|_| PlayerError::ItemNotFound(format!("dress id={target_id} not found")))?;
+                    let lv = self.dress_info.get(&fid).copied().ok_or_else(|| PlayerError::ItemNotFound(format!("dress {fid} not in dress_info")))?;
+                    if lv <= 1 { return Err(PlayerError::InvalidParameter("dress is already Lv.1".into())); }
                     *reward_items.entry(10_015).or_insert(0) += (lv - 1) * 5;
-                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) +=
-                        u64::from(lv - 1) * 10_000;
+                    *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += u64::from(lv - 1) * 10_000;
                     if !preview_only {
                         self.consume_currency(CurrencyType::Gold, REBORN_GOLD_COST, now_ts)?;
                         self.dress_info.insert(fid, 1);
@@ -2486,25 +1467,13 @@ impl PlayerProfile {
             _ => {
                 let gid = self.resolve_bag_gid_by_id_or_gid(target_id)?;
                 let item = self.inventory.get_by_gid(gid).cloned().expect("resolved");
-                if item.is_locked() {
-                    return Err(PlayerError::ResourceLockedOrDeployed(format!(
-                        "item item_id={} is locked",
-                        item.item_id
-                    )));
-                }
-                if self.formation.is_item_equipped(item.item_id) {
-                    return Err(PlayerError::ResourceLockedOrDeployed(format!(
-                        "item item_id={} is currently equipped",
-                        item.item_id
-                    )));
+                if item.is_locked() || self.formation.is_item_equipped(item.item_id) {
+                    return Err(PlayerError::ResourceLockedOrDeployed(format!("item item_id={} is locked or equipped", item.item_id)));
                 }
                 let (class, _) = classify_template_id(item.item_template_id)?;
                 self.accumulate_item_refund(&item, false, &mut reward_currencies, &mut reward_items);
                 if reward_currencies.is_empty() && reward_items.is_empty() {
-                    return Err(PlayerError::InvalidParameter(format!(
-                        "item item_id={} is already at base level with zero invested resources",
-                        item.item_id
-                    )));
+                    return Err(PlayerError::InvalidParameter(format!("item item_id={} is already at base level with zero invested resources", item.item_id)));
                 }
                 reset_item_id = Some(item.item_id);
                 if !preview_only {
@@ -2519,35 +1488,10 @@ impl PlayerProfile {
 
         let gold_spent = if preview_only { 0 } else { REBORN_GOLD_COST };
         if !preview_only {
-            for (&ct, &amt) in &reward_currencies {
-                if amt > 0 {
-                    self.grant_currency(ct, amt, now_ts);
-                }
-            }
-            for (&tid, &cnt) in &reward_items {
-                if cnt > 0 {
-                    let (_, d) = self.add_item_with_delta(tid, cnt, now_ts)?;
-                    bag_deltas.merge(d);
-                }
-            }
-            self.recalculate_fight_force();
-            self.bump_revision();
+            self.apply_refinery_grants(&reward_currencies, &reward_items, &mut bag_deltas, now_ts)?;
         }
-
-        let (reward_dict, reward_triplets) =
-            build_refinery_reward_views(&reward_currencies, &reward_items);
-
-        Ok(RefineryOutcome {
-            gold_spent,
-            reward_currencies,
-            reward_items,
-            reward_dict,
-            reward_triplets,
-            removed_hids: Vec::new(),
-            reset_hid,
-            reset_item_id,
-            bag_deltas,
-        })
+        let (reward_dict, reward_triplets) = build_refinery_reward_views(&reward_currencies, &reward_items);
+        Ok(RefineryOutcome { gold_spent, reward_currencies, reward_items, reward_dict, reward_triplets, removed_hids: Vec::new(), reset_hid, reset_item_id, bag_deltas })
     }
 
     fn accumulate_item_refund(
@@ -2557,174 +1501,81 @@ impl PlayerProfile {
         currencies: &mut BTreeMap<CurrencyType, u64>,
         items: &mut BTreeMap<u32, u32>,
     ) {
-        let Ok((class, _)) = classify_template_id(item.item_template_id) else {
-            return;
-        };
-
-        let reinf_lv = item
-            .va_item_text
-            .get("reinforce_level")
-            .and_then(JsonValue::as_u64)
-            .unwrap_or(1) as u32;
-        let reinf_cost = item
-            .va_item_text
-            .get("reinforce_cost")
-            .and_then(JsonValue::as_u64)
+        let Ok((class, _)) = classify_template_id(item.item_template_id) else { return; };
+        let reinf_lv = va_u32(item, "reinforce_level", 1);
+        let reinf_cost = item.va_item_text.get("reinforce_cost").and_then(JsonValue::as_u64)
             .unwrap_or_else(|| u64::from(reinf_lv.saturating_sub(1)) * 2_000);
-        let prog_lv = item
-            .va_item_text
-            .get("progress_level")
-            .and_then(JsonValue::as_u64)
-            .unwrap_or(0) as u32;
-        let prog_exp = item
-            .va_item_text
-            .get("progress_exp")
-            .and_then(JsonValue::as_u64)
-            .unwrap_or(0) as u32;
-        let up_lv = item
-            .va_item_text
-            .get("upgrade_level")
-            .and_then(JsonValue::as_u64)
-            .unwrap_or(0) as u32;
-        let star_lv = item
-            .va_item_text
-            .get("star_level")
-            .and_then(JsonValue::as_u64)
-            .unwrap_or(0) as u32;
-        let total_exp = item
-            .va_item_text
-            .get("total_exp")
-            .and_then(JsonValue::as_u64)
-            .unwrap_or(0);
+        let prog_lv = va_u32(item, "progress_level", 0);
+        let prog_exp = va_u32(item, "progress_exp", 0);
+        let up_lv = va_u32(item, "upgrade_level", 0);
+        let star_lv = va_u32(item, "star_level", 0);
+        let total_exp = va_u64(item, "total_exp", 0);
 
-        if reinf_cost > 0 {
-            *currencies.entry(CurrencyType::Copper).or_insert(0) += reinf_cost;
-        }
+        if reinf_cost > 0 { *currencies.entry(CurrencyType::Copper).or_insert(0) += reinf_cost; }
+        let mut add_cur = |ct: CurrencyType, amt: u64| {
+            if amt > 0 { *currencies.entry(ct).or_insert(0) += amt; }
+        };
 
         match class {
             ItemClass::Arm => {
                 if include_base_melt_value {
-                    *currencies.entry(CurrencyType::Copper).or_insert(0) +=
-                        default_sell_copper_per_unit(item.item_template_id, class);
+                    add_cur(CurrencyType::Copper, default_sell_copper_per_unit(item.item_template_id, class));
                     *items.entry(10_012).or_insert(0) += 2;
                 }
                 if prog_lv > 0 || prog_exp > 0 {
                     *items.entry(10_012).or_insert(0) += prog_lv * 5 + (prog_exp / 100).max(1);
                 }
-                if star_lv > 0 {
-                    *currencies.entry(CurrencyType::Copper).or_insert(0) +=
-                        u64::from(star_lv) * 10_000;
-                }
+                add_cur(CurrencyType::Copper, u64::from(star_lv) * 10_000);
             }
             ItemClass::Treasure => {
-                if include_base_melt_value {
-                    *currencies.entry(CurrencyType::Copper).or_insert(0) += 15_000;
-                }
-                let reinf_exp = item
-                    .va_item_text
-                    .get("reinforce_exp")
-                    .and_then(JsonValue::as_u64)
-                    .unwrap_or(0);
+                if include_base_melt_value { add_cur(CurrencyType::Copper, 15_000); }
+                let reinf_exp = va_u64(item, "reinforce_exp", 0);
                 if reinf_lv > 1 || reinf_exp > 0 {
-                    *currencies.entry(CurrencyType::Copper).or_insert(0) +=
-                        u64::from(reinf_lv.saturating_sub(1)) * 5_000 + reinf_exp * 10;
+                    add_cur(CurrencyType::Copper, u64::from(reinf_lv.saturating_sub(1)) * 5_000 + reinf_exp * 10);
                 }
-                if prog_lv > 0 {
-                    *items.entry(10_014).or_insert(0) += prog_lv * 10;
-                }
+                if prog_lv > 0 { *items.entry(10_014).or_insert(0) += prog_lv * 10; }
             }
             ItemClass::Awake => {
-                if include_base_melt_value {
-                    *currencies.entry(CurrencyType::AwakeArmCoin).or_insert(0) += 500;
-                }
+                if include_base_melt_value { add_cur(CurrencyType::AwakeArmCoin, 500); }
                 if reinf_lv > 1 || prog_lv > 0 {
-                    *currencies.entry(CurrencyType::AwakeArmCoin).or_insert(0) +=
-                        u64::from(reinf_lv.saturating_sub(1)) * 100 + u64::from(prog_lv) * 300;
-                    if prog_lv > 0 {
-                        *items.entry(10_015).or_insert(0) += prog_lv * 5;
-                    }
+                    add_cur(CurrencyType::AwakeArmCoin, u64::from(reinf_lv.saturating_sub(1)) * 100 + u64::from(prog_lv) * 300);
+                    if prog_lv > 0 { *items.entry(10_015).or_insert(0) += prog_lv * 5; }
                 }
             }
             ItemClass::Pet => {
-                let eff_prog = prog_lv.saturating_sub(1);
-                if include_base_melt_value {
-                    *currencies.entry(CurrencyType::PetCoin).or_insert(0) += 500;
-                }
-                if reinf_lv > 1 || eff_prog > 0 {
-                    *currencies.entry(CurrencyType::PetCoin).or_insert(0) +=
-                        u64::from(reinf_lv.saturating_sub(1)) * 100 + u64::from(eff_prog) * 300;
-                }
+                if include_base_melt_value { add_cur(CurrencyType::PetCoin, 500); }
+                add_cur(CurrencyType::PetCoin, u64::from(reinf_lv.saturating_sub(1)) * 100 + u64::from(prog_lv.saturating_sub(1)) * 300);
             }
             ItemClass::Spirit => {
-                if include_base_melt_value {
-                    *currencies.entry(CurrencyType::SpiritCoin).or_insert(0) += 200;
-                }
-                let exp_refund = total_exp.max(u64::from(reinf_lv.saturating_sub(1)) * 250);
-                if exp_refund > 0 || prog_lv > 0 {
-                    *currencies.entry(CurrencyType::SpiritCoin).or_insert(0) +=
-                        exp_refund + u64::from(prog_lv) * 500;
-                }
+                if include_base_melt_value { add_cur(CurrencyType::SpiritCoin, 200); }
+                add_cur(CurrencyType::SpiritCoin, total_exp.max(u64::from(reinf_lv.saturating_sub(1)) * 250) + u64::from(prog_lv) * 500);
             }
             ItemClass::GodArm => {
-                if include_base_melt_value {
-                    *currencies.entry(CurrencyType::GodarmCoin).or_insert(0) += 500;
-                }
-                if up_lv > 0 || prog_lv > 0 {
-                    *currencies.entry(CurrencyType::GodarmCoin).or_insert(0) +=
-                        u64::from(up_lv) * 150 + u64::from(prog_lv) * 400;
-                }
+                if include_base_melt_value { add_cur(CurrencyType::GodarmCoin, 500); }
+                add_cur(CurrencyType::GodarmCoin, u64::from(up_lv) * 150 + u64::from(prog_lv) * 400);
             }
             ItemClass::GodAnimal | ItemClass::TopAnimal => {
-                if include_base_melt_value {
-                    *currencies.entry(CurrencyType::GodanimalCoin).or_insert(0) += 500;
-                }
-                if reinf_lv > 1 || prog_lv > 0 || star_lv > 0 {
-                    *currencies.entry(CurrencyType::GodanimalCoin).or_insert(0) +=
-                        u64::from(reinf_lv.saturating_sub(1)) * 150
-                            + u64::from(prog_lv + star_lv) * 400;
-                }
+                if include_base_melt_value { add_cur(CurrencyType::GodanimalCoin, 500); }
+                add_cur(CurrencyType::GodanimalCoin, u64::from(reinf_lv.saturating_sub(1)) * 150 + u64::from(prog_lv + star_lv) * 400);
             }
             ItemClass::Brochure => {
-                if include_base_melt_value {
-                    *currencies.entry(CurrencyType::BrochureCoin).or_insert(0) += 300;
-                }
-                if reinf_lv > 0 || prog_lv > 0 {
-                    *currencies.entry(CurrencyType::BrochureCoin).or_insert(0) +=
-                        u64::from(reinf_lv + prog_lv) * 200;
-                }
+                if include_base_melt_value { add_cur(CurrencyType::BrochureCoin, 300); }
+                add_cur(CurrencyType::BrochureCoin, u64::from(reinf_lv + prog_lv) * 200);
             }
             ItemClass::SoulStone | ItemClass::SoulJade => {
-                let wash_num = item
-                    .va_item_text
-                    .get("wash_num")
-                    .and_then(JsonValue::as_u64)
-                    .unwrap_or(0);
+                let wash_num = va_u64(item, "wash_num", 0);
                 if up_lv > 0 || star_lv > 0 || wash_num > 0 {
-                    *currencies.entry(CurrencyType::Copper).or_insert(0) +=
-                        u64::from(up_lv + star_lv) * 20_000;
-                    *currencies
-                        .entry(CurrencyType::HunshixilianCoin)
-                        .or_insert(0) += wash_num * 30 + u64::from(up_lv) * 20;
+                    add_cur(CurrencyType::Copper, u64::from(up_lv + star_lv) * 20_000);
+                    add_cur(CurrencyType::HunshixilianCoin, wash_num * 30 + u64::from(up_lv) * 20);
                 }
             }
             _ => {
-                if include_base_melt_value {
-                    *currencies.entry(CurrencyType::Copper).or_insert(0) += 5_000;
-                }
-                if reinf_lv > 1 || prog_lv > 0 || up_lv > 0 || star_lv > 0 {
-                    *currencies.entry(CurrencyType::Copper).or_insert(0) +=
-                        u64::from(reinf_lv.saturating_sub(1) + prog_lv + up_lv + star_lv) * 5_000;
-                }
+                if include_base_melt_value { add_cur(CurrencyType::Copper, 5_000); }
+                add_cur(CurrencyType::Copper, u64::from(reinf_lv.saturating_sub(1) + prog_lv + up_lv + star_lv) * 5_000);
             }
         }
     }
 
-    // ========================================================================
-    // 4. Fragment Synthesis (`[tm]Exchange.*` & `emExchange.*Treasure`)
-    // ========================================================================
-
-    /// Synthesize `count` heroes from hero soul fragments (`[tm]Exchange.composeHero`),
-    /// consulting `GameDataStore` / `gserver_data::HEROES` or quality-tier defaults (`40`/`80`/`100`/`120`/`160`).
     pub fn compose_hero_from_frag(
         &mut self,
         frag_tid: u32,
@@ -2733,135 +1584,70 @@ impl PlayerProfile {
         _now_ts: u64,
     ) -> Result<ComposeHeroOutcome> {
         if count == 0 {
-            return Err(PlayerError::InvalidParameter(
-                "compose_hero_from_frag count must be > 0".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("compose_hero_from_frag count must be > 0".into()));
         }
         let (class, _) = classify_template_id(frag_tid)?;
         if class != ItemClass::HeroFragment {
-            return Err(PlayerError::InvalidParameter(format!(
-                "tid={frag_tid} is {class:?}, expected HeroFragment (50001..=60000)"
-            )));
+            return Err(PlayerError::InvalidParameter(format!("tid={frag_tid} is {class:?}, expected HeroFragment (50001..=60000)")));
         }
 
-        // 1. Resolve `(htid, frag_need)` from DB row, curated `HEROES`, or `frag_tid - 50_000`
-        let mut resolved: Option<(u32, u32)> = None;
-        if let Some(ds) = data_store {
-            if let Some(row) = lookup_item_db_row(ds, frag_tid) {
-                let htid = parse_db_u64(
-                    row.get("composit_hero_id")
-                        .or_else(|| row.get("aimItem"))
-                        .or_else(|| row.get("composit_id")),
-                )
-                .unwrap_or(0) as u32;
-                let need = parse_db_u64(
-                    row.get("need_part_num")
-                        .or_else(|| row.get("frag_count"))
-                        .or_else(|| row.get("maxStack"))
-                        .or_else(|| row.get("top_limit")),
-                )
-                .unwrap_or(0) as u32;
-                if htid > 0 && (1..=500).contains(&need) {
-                    resolved = Some((htid, need));
-                }
-            }
-        }
-        if resolved.is_none() {
-            if let Some(hero_tpl) = gserver_data::HEROES
-                .iter()
-                .find(|h| h.fragment_tid == frag_tid)
-            {
-                resolved = Some((hero_tpl.htid, u32::from(hero_tpl.fragment_count.max(1))));
-            }
-        }
-        let (htid, frag_need) = resolved.unwrap_or_else(|| {
-            let htid = frag_tid - 50_000;
-            let default_need = match gserver_data::hero_by_htid(htid).map(|h| h.init_quality) {
-                Some(6..=u8::MAX) => 120,
-                Some(5) => 80,
-                Some(4) => 40,
-                _ => {
-                    if htid < 400 {
-                        80
-                    } else {
-                        40
-                    }
-                }
-            };
-            (htid, default_need)
-        });
+        let resolved = data_store
+            .and_then(|ds| lookup_item_db_row(ds, frag_tid))
+            .and_then(|row| {
+                let htid = parse_db_u64(row.get("composit_hero_id").or_else(|| row.get("aimItem")).or_else(|| row.get("composit_id"))).unwrap_or(0) as u32;
+                let need = parse_db_u64(row.get("need_part_num").or_else(|| row.get("frag_count")).or_else(|| row.get("maxStack")).or_else(|| row.get("top_limit"))).unwrap_or(0) as u32;
+                (htid > 0 && (1..=500).contains(&need)).then_some((htid, need))
+            })
+            .or_else(|| gserver_data::HEROES.iter().find(|h| h.fragment_tid == frag_tid).map(|h| (h.htid, u32::from(h.fragment_count.max(1)))))
+            .unwrap_or_else(|| {
+                let htid = frag_tid - 50_000;
+                let need = match gserver_data::hero_by_htid(htid).map(|h| h.init_quality) {
+                    Some(6..=u8::MAX) => 120,
+                    Some(5) => 80,
+                    Some(4) => 40,
+                    _ if htid < 400 => 80,
+                    _ => 40,
+                };
+                (htid, need)
+            });
+        let (htid, frag_need) = resolved;
 
         if gserver_data::is_protagonist_htid(htid) || htid == 0 {
-            return Err(PlayerError::InvalidParameter(format!(
-                "invalid synthesized hero htid={htid} for fragment {frag_tid}"
-            )));
+            return Err(PlayerError::InvalidParameter(format!("invalid synthesized hero htid={htid} for fragment {frag_tid}")));
         }
         if (self.heroes.len() as u32).saturating_add(count) > self.max_hero_capacity() {
-            return Err(PlayerError::HeroBagFull {
-                max_heroes: self.max_hero_capacity(),
-            });
+            return Err(PlayerError::HeroBagFull { max_heroes: self.max_hero_capacity() });
         }
 
         let total_frags = frag_need.saturating_mul(count);
         let (_, bag_deltas) = self.remove_item_by_template_with_delta(frag_tid, total_frags)?;
-
-        let mut summoned_hids = Vec::with_capacity(count as usize);
-        let mut heroes = Vec::with_capacity(count as usize);
+        let (mut summoned_hids, mut heroes) = (Vec::with_capacity(count as usize), Vec::with_capacity(count as usize));
         for _ in 0..count {
             let hid = self.summon_hero(htid, 1)?;
             summoned_hids.push(hid);
             heroes.push(self.heroes[&hid].clone());
         }
-
-        Ok(ComposeHeroOutcome {
-            frag_tid,
-            consumed_frags: total_frags,
-            heroes,
-            summoned_hids,
-            bag_deltas,
-        })
+        Ok(ComposeHeroOutcome { frag_tid, consumed_frags: total_frags, heroes, summoned_hids, bag_deltas })
     }
 
     pub fn resolve_item_frag_recipe(
         frag_tid: u32,
         data_store: Option<&gserver_data::GameDataStore>,
     ) -> Result<(u32, u32)> {
-        if let Some(ds) = data_store {
-            if let Some(row) = lookup_item_db_row(ds, frag_tid) {
-                let aim = parse_db_u64(
-                    row.get("aimItem")
-                        .or_else(|| row.get("composit_id"))
-                        .or_else(|| row.get("composit_item_id"))
-                        .or_else(|| row.get("composite_after"))
-                        .or_else(|| row.get("after")),
-                )
-                .unwrap_or(0) as u32;
-                let need = parse_db_u64(
-                    row.get("need_part_num")
-                        .or_else(|| row.get("frag_count"))
-                        .or_else(|| row.get("composite_number"))
-                        .or_else(|| row.get("maxStack")),
-                )
+        if let Some(row) = data_store.and_then(|ds| lookup_item_db_row(ds, frag_tid)) {
+            let aim = parse_db_u64(row.get("aimItem").or_else(|| row.get("composit_id")).or_else(|| row.get("composit_item_id")).or_else(|| row.get("composite_after")).or_else(|| row.get("after"))).unwrap_or(0) as u32;
+            let need = parse_db_u64(row.get("need_part_num").or_else(|| row.get("frag_count")).or_else(|| row.get("composite_number")).or_else(|| row.get("maxStack")))
                 .unwrap_or_else(|| if row.get("after").is_some() { 3 } else { 0 }) as u32;
-                if aim > 0 && need > 0 && classify_template_id(aim).is_ok() {
-                    return Ok((aim, need));
-                }
+            if aim > 0 && need > 0 && classify_template_id(aim).is_ok() {
+                return Ok((aim, need));
             }
         }
-
         let (class, _) = classify_template_id(frag_tid)?;
         let (aim, need) = match class {
-            ItemClass::ArmFragment => {
-                let offset = (frag_tid - 3_100_000).clamp(1, 79_999);
-                (100_000 + offset, 20)
-            }
+            ItemClass::ArmFragment => (100_000 + (frag_tid - 3_100_000).clamp(1, 79_999), 20),
             ItemClass::TreasureFragment => {
-                let offset = if frag_tid >= 400_000_001 {
-                    ((frag_tid - 400_000_000) % 19_999).max(1)
-                } else {
-                    (frag_tid - 3_200_000).clamp(1, 19_999)
-                };
-                (180_000 + offset, 20)
+                let off = if frag_tid >= 400_000_001 { ((frag_tid - 400_000_000) % 19_999).max(1) } else { (frag_tid - 3_200_000).clamp(1, 19_999) };
+                (180_000 + off, 20)
             }
             ItemClass::AwakeFragment => (300_000 + (frag_tid - 3_300_000), 20),
             ItemClass::PetFragment => (400_000 + (frag_tid - 3_400_000), 40),
@@ -2880,17 +1666,12 @@ impl PlayerProfile {
             ItemClass::Gem if frag_tid < 1_100_000 => (frag_tid + 1, 3),
             ItemClass::GodArmGem if frag_tid < 1_200_000 => (frag_tid + 1, 2),
             ItemClass::Normal if frag_tid < 20_000 => (frag_tid + 1, 5),
-            _ => {
-                return Err(PlayerError::InvalidParameter(format!(
-                    "tid={frag_tid} ({class:?}) is not a synthesizable item fragment"
-                )))
-            }
+            _ => return Err(PlayerError::InvalidParameter(format!("tid={frag_tid} ({class:?}) is not a synthesizable item fragment"))),
         };
         classify_template_id(aim)?;
         Ok((aim, need))
     }
 
-    /// Synthesize `count` equipment/treasure/awake/godarm/pet/gem/normal/animal items from fragments.
     pub fn compose_item_from_frag(
         &mut self,
         frag_tid: u32,
@@ -2899,375 +1680,168 @@ impl PlayerProfile {
         now_ts: u64,
     ) -> Result<ComposeItemOutcome> {
         if count == 0 {
-            return Err(PlayerError::InvalidParameter(
-                "compose_item_from_frag count must be > 0".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("compose_item_from_frag count must be > 0".into()));
         }
         let (aim_tid, need_num) = Self::resolve_item_frag_recipe(frag_tid, data_store)?;
-        let total_frags = need_num.saturating_mul(count);
-
-        // Pre-verify target bag capacity for non-stackable gear BEFORE consuming fragments!
         let (_, aim_bag) = classify_template_id(aim_tid)?;
         if !aim_bag.is_template_stackable(aim_tid) {
-            let max_grids = self
-                .inventory
-                .grid_max_num
-                .get(&aim_bag)
-                .copied()
-                .unwrap_or_else(|| aim_bag.default_max_grids());
-            let used = self
-                .inventory
-                .bags
-                .get(&aim_bag)
-                .map(|m| m.len() as u32)
-                .unwrap_or(0);
-            if used.saturating_add(count) > max_grids {
-                return Err(PlayerError::BagFull {
-                    bag_type: aim_bag.vnsg2_key(),
-                    max_grids,
-                });
-            }
+            self.ensure_bag_grid_capacity(aim_bag, count)?;
         }
-
+        let total_frags = need_num.saturating_mul(count);
         let (_, mut bag_deltas) = self.remove_item_by_template_with_delta(frag_tid, total_frags)?;
         let (created_items, add_delta) = self.add_item_with_delta(aim_tid, count, now_ts)?;
         bag_deltas.merge(add_delta);
-
-        let mut consumed_fragments = BTreeMap::new();
-        consumed_fragments.insert(frag_tid, total_frags);
-
-        Ok(ComposeItemOutcome {
-            created_items,
-            consumed_fragments,
-            bag_deltas,
-        })
+        Ok(ComposeItemOutcome { created_items, consumed_fragments: BTreeMap::from([(frag_tid, total_frags)]), bag_deltas })
     }
 
-    /// One-click fragment synthesis (`quickCompose*`) across `bag_filter` (or all fragment sub-bags).
     pub fn quick_compose_from_frag(
         &mut self,
         bag_filter: Option<BagType>,
         data_store: Option<&gserver_data::GameDataStore>,
         now_ts: u64,
     ) -> Result<ComposeItemOutcome> {
-        let candidate_bags: Vec<BagType> = match bag_filter {
-            Some(bt) => vec![bt],
-            None => vec![
-                BagType::Fragment,
-                BagType::TreasureFragment,
-                BagType::AwakeFragment,
-                BagType::PetFragment,
-                BagType::GodArmFragment,
-                BagType::GodAnimalFragment,
-                BagType::TopAnimalFragment,
-                BagType::HeroLegendFragment,
-                BagType::BrochureFragment,
-                BagType::YanWuFragment,
-                BagType::CounsellorFragment,
-                BagType::CounsellorEquipFragment,
-                BagType::SoulStoneFragment,
-                BagType::SoulJadeFragment,
+        let candidate_bags: &[BagType] = match bag_filter.as_ref() {
+            Some(bt) => std::slice::from_ref(bt),
+            None => &[
+                BagType::Fragment, BagType::TreasureFragment, BagType::AwakeFragment, BagType::PetFragment,
+                BagType::GodArmFragment, BagType::GodAnimalFragment, BagType::TopAnimalFragment, BagType::HeroLegendFragment,
+                BagType::BrochureFragment, BagType::YanWuFragment, BagType::CounsellorFragment,
+                BagType::CounsellorEquipFragment, BagType::SoulStoneFragment, BagType::SoulJadeFragment,
             ],
         };
+        let frag_tids: BTreeSet<u32> = candidate_bags.iter()
+            .filter_map(|bt| self.inventory.bags.get(bt))
+            .flat_map(|sub| sub.values().map(|it| it.item_template_id))
+            .collect();
 
-        let mut frag_tids = BTreeSet::new();
-        for bt in candidate_bags {
-            if let Some(sub) = self.inventory.bags.get(&bt) {
-                for item in sub.values() {
-                    frag_tids.insert(item.item_template_id);
-                }
-            }
-        }
-
-        let mut created_items = Vec::new();
-        let mut consumed_fragments = BTreeMap::new();
-        let mut bag_deltas = BagDelta::new();
-
+        let (mut created_items, mut consumed_fragments, mut bag_deltas) = (Vec::new(), BTreeMap::new(), BagDelta::new());
         for frag_tid in frag_tids {
-            let Ok((aim_tid, need_num)) = Self::resolve_item_frag_recipe(frag_tid, data_store) else {
-                continue;
-            };
-            let have = self.inventory.count_by_template(frag_tid) as u32;
-            let mut max_make = have / need_num;
-            if max_make == 0 {
-                continue;
-            }
+            let Ok((aim_tid, need_num)) = Self::resolve_item_frag_recipe(frag_tid, data_store) else { continue; };
+            let mut max_make = (self.inventory.count_by_template(frag_tid) as u32) / need_num;
+            if max_make == 0 { continue; }
             let (_, aim_bag) = classify_template_id(aim_tid)?;
             if !aim_bag.is_template_stackable(aim_tid) {
-                let max_grids = self
-                    .inventory
-                    .grid_max_num
-                    .get(&aim_bag)
-                    .copied()
-                    .unwrap_or_else(|| aim_bag.default_max_grids());
-                let used = self
-                    .inventory
-                    .bags
-                    .get(&aim_bag)
-                    .map(|m| m.len() as u32)
-                    .unwrap_or(0);
+                let (used, max_grids) = self.bag_grid_usage(aim_bag);
                 max_make = max_make.min(max_grids.saturating_sub(used));
             }
-            if max_make == 0 {
-                continue;
+            if max_make > 0 {
+                let out = self.compose_item_from_frag(frag_tid, max_make, data_store, now_ts)?;
+                created_items.extend(out.created_items);
+                for (k, v) in out.consumed_fragments { *consumed_fragments.entry(k).or_insert(0) += v; }
+                bag_deltas.merge(out.bag_deltas);
             }
-            let out = self.compose_item_from_frag(frag_tid, max_make, data_store, now_ts)?;
-            created_items.extend(out.created_items);
-            for (k, v) in out.consumed_fragments {
-                *consumed_fragments.entry(k).or_insert(0) += v;
-            }
-            bag_deltas.merge(out.bag_deltas);
         }
-
-        Ok(ComposeItemOutcome {
-            created_items,
-            consumed_fragments,
-            bag_deltas,
-        })
+        Ok(ComposeItemOutcome { created_items, consumed_fragments, bag_deltas })
     }
 
-    /// Resolve the Horse/Book treasure fragment recipe (`emExchange.composeTreasure`).
-    /// Supports multi-part fragments (`3_200_000 + offset * 10 + 1..=parts` or `400_000_000 + treasure_tid * 10 + 1..=parts`,
-    /// 3..=6 parts) as well as single-stack `3_200_000 + offset` shards (`20` shards).
-    fn resolve_treasure_compose_parts(
-        &self,
-        treasure_tid: u32,
-        _data_store: Option<&gserver_data::GameDataStore>,
-    ) -> Result<Vec<(u32, u32)>> {
+    fn resolve_treasure_compose_parts(&self, treasure_tid: u32) -> Result<Vec<(u32, u32)>> {
         let (class, _) = classify_template_id(treasure_tid)?;
         if class != ItemClass::Treasure {
-            return Err(PlayerError::InvalidParameter(format!(
-                "tid={treasure_tid} is {class:?}, expected Treasure (180001..=200000)"
-            )));
+            return Err(PlayerError::InvalidParameter(format!("tid={treasure_tid} is {class:?}, expected Treasure (180001..=200000)")));
         }
-
         let offset = treasure_tid - 180_000;
-        // Check classic `400_000_000 + offset * 10 + part` or `3_200_000 + offset * 10 + part` multi-part sets in bag
-        for base in [
-            400_000_000u32.saturating_add(offset.saturating_mul(10)),
-            3_200_000u32.saturating_add(offset.saturating_mul(10)),
-        ] {
-            let mut present_parts = Vec::new();
-            for p in 1..=6u32 {
-                let cand = base.saturating_add(p);
-                if classify_template_id(cand).is_ok() && self.inventory.count_by_template(cand) > 0
-                {
-                    present_parts.push((cand, 1));
-                }
-            }
-            // Horse/Book treasures use at least 3 distinct fragments (3 purple, 4/5 orange, 5/6 red)
-            if present_parts.len() >= 3 {
-                return Ok(present_parts);
-            }
+        for base in [400_000_000u32.saturating_add(offset.saturating_mul(10)), 3_200_000u32.saturating_add(offset.saturating_mul(10))] {
+            let parts: Vec<(u32, u32)> = (1..=6u32)
+                .map(|p| base.saturating_add(p))
+                .filter(|&cand| classify_template_id(cand).is_ok() && self.inventory.count_by_template(cand) > 0)
+                .map(|cand| (cand, 1))
+                .collect();
+            if parts.len() >= 3 { return Ok(parts); }
         }
-
-        // Fallback: check direct `3_200_000 + offset` single shard stack (`20` shards) or standard 3-part recipe
         let direct_frag = 3_200_000 + offset;
         if self.inventory.count_by_template(direct_frag) > 0 {
             return Ok(vec![(direct_frag, 20)]);
         }
-
-        // Default canonical 3-part Horse/Book fragment IDs so missing-fragment errors report exact TID
-        let default_base = 3_200_000 + offset * 10;
-        Ok(vec![
-            (default_base + 1, 1),
-            (default_base + 2, 1),
-            (default_base + 3, 1),
-        ])
+        let b = 3_200_000 + offset * 10;
+        Ok(vec![(b + 1, 1), (b + 2, 1), (b + 3, 1)])
     }
 
-    /// Synthesize `count` Horse/Book treasures (`emExchange.composeTreasure`) by consuming required treasure fragments.
     pub fn compose_treasure(
         &mut self,
         treasure_tid: u32,
         count: u32,
-        data_store: Option<&gserver_data::GameDataStore>,
+        _data_store: Option<&gserver_data::GameDataStore>,
         now_ts: u64,
     ) -> Result<ComposeItemOutcome> {
         if count == 0 {
-            return Err(PlayerError::InvalidParameter(
-                "compose_treasure count must be > 0".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("compose_treasure count must be > 0".into()));
         }
-        let parts = self.resolve_treasure_compose_parts(treasure_tid, data_store)?;
+        let parts = self.resolve_treasure_compose_parts(treasure_tid)?;
         for &(frag_tid, per_unit) in &parts {
-            let req = u64::from(per_unit.saturating_mul(count));
-            let avail = self.inventory.count_by_template(frag_tid);
+            let (req, avail) = (u64::from(per_unit.saturating_mul(count)), self.inventory.count_by_template(frag_tid));
             if avail < req {
-                return Err(PlayerError::InsufficientItemCount {
-                    template_id: frag_tid,
-                    available: avail,
-                    required: req,
-                });
+                return Err(PlayerError::InsufficientItemCount { template_id: frag_tid, available: avail, required: req });
             }
         }
+        self.ensure_bag_grid_capacity(BagType::Treasure, count)?;
 
-        let max_grids = self
-            .inventory
-            .grid_max_num
-            .get(&BagType::Treasure)
-            .copied()
-            .unwrap_or_else(|| BagType::Treasure.default_max_grids());
-        let used = self
-            .inventory
-            .bags
-            .get(&BagType::Treasure)
-            .map(|m| m.len() as u32)
-            .unwrap_or(0);
-        if used.saturating_add(count) > max_grids {
-            return Err(PlayerError::BagFull {
-                bag_type: BagType::Treasure.vnsg2_key(),
-                max_grids,
-            });
-        }
-
-        let mut bag_deltas = BagDelta::new();
-        let mut consumed_fragments = BTreeMap::new();
+        let (mut bag_deltas, mut consumed_fragments) = (BagDelta::new(), BTreeMap::new());
         for (frag_tid, per_unit) in parts {
             let take = per_unit * count;
-            let (_, d) = self.remove_item_by_template_with_delta(frag_tid, take)?;
-            bag_deltas.merge(d);
+            bag_deltas.merge(self.remove_item_by_template_with_delta(frag_tid, take)?.1);
             *consumed_fragments.entry(frag_tid).or_insert(0) += take;
         }
-
         let (created_items, add_d) = self.add_item_with_delta(treasure_tid, count, now_ts)?;
         bag_deltas.merge(add_d);
-
-        Ok(ComposeItemOutcome {
-            created_items,
-            consumed_fragments,
-            bag_deltas,
-        })
+        Ok(ComposeItemOutcome { created_items, consumed_fragments, bag_deltas })
     }
 
-    /// One-click synthesize all craftable copies of `treasure_tid` (`emExchange.oneKeycomposeTreasure`).
     pub fn one_key_compose_treasure(
         &mut self,
         treasure_tid: u32,
         data_store: Option<&gserver_data::GameDataStore>,
         now_ts: u64,
     ) -> Result<ComposeItemOutcome> {
-        let parts = self.resolve_treasure_compose_parts(treasure_tid, data_store)?;
-        let mut max_count = u32::MAX;
-        for &(frag_tid, per_unit) in &parts {
-            let avail = self.inventory.count_by_template(frag_tid) as u32;
-            max_count = max_count.min(avail / per_unit.max(1));
-        }
-        let max_grids = self
-            .inventory
-            .grid_max_num
-            .get(&BagType::Treasure)
-            .copied()
-            .unwrap_or_else(|| BagType::Treasure.default_max_grids());
-        let used = self
-            .inventory
-            .bags
-            .get(&BagType::Treasure)
-            .map(|m| m.len() as u32)
-            .unwrap_or(0);
-        max_count = max_count.min(max_grids.saturating_sub(used));
+        let parts = self.resolve_treasure_compose_parts(treasure_tid)?;
+        let (used, max_grids) = self.bag_grid_usage(BagType::Treasure);
+        let max_count = parts.iter()
+            .fold(max_grids.saturating_sub(used), |acc, &(frag_tid, per_unit)| acc.min((self.inventory.count_by_template(frag_tid) as u32) / per_unit.max(1)));
         if max_count == 0 {
             let (first_frag, per_unit) = parts[0];
-            return Err(PlayerError::InsufficientItemCount {
-                template_id: first_frag,
-                available: self.inventory.count_by_template(first_frag),
-                required: u64::from(per_unit),
-            });
+            return Err(PlayerError::InsufficientItemCount { template_id: first_frag, available: self.inventory.count_by_template(first_frag), required: u64::from(per_unit) });
         }
         self.compose_treasure(treasure_tid, max_count, data_store, now_ts)
     }
 
-    // ========================================================================
-    // 5. Squad (`Đội Hình`), Battle Grid (`{2,3,5,6,8,9}`), Partner, Buddy & Gear
-    // ========================================================================
-
-    fn ensure_unique_htid_for_deployment(&self, hid: u64, ignore_squad_slot: Option<u8>, ignore_partner_slot: Option<u8>, ignore_buddy_slot: Option<u8>) -> Result<()> {
-        let target_htid = self
-            .heroes
-            .get(&hid)
-            .ok_or(PlayerError::HeroNotFound(hid))?
-            .htid;
-
-        for (&s, &other_hid) in &self.formation.position {
-            if Some(s) != ignore_squad_slot && other_hid != hid {
-                if let Some(other) = self.heroes.get(&other_hid) {
-                    if other.htid == target_htid {
-                        return Err(PlayerError::DuplicateHeroTemplateInSquad { htid: target_htid });
-                    }
-                }
-            }
-        }
-        for (&s, &p_hid) in &self.formation.partner {
-            if Some(s) != ignore_partner_slot && p_hid != 0 && p_hid != hid {
-                if let Some(other) = self.heroes.get(&p_hid) {
-                    if other.htid == target_htid {
-                        return Err(PlayerError::DuplicateHeroTemplateInSquad { htid: target_htid });
-                    }
-                }
-            }
-        }
-        for (&s, &b_hid) in &self.formation.buddy {
-            if Some(s) != ignore_buddy_slot && b_hid != 0 && b_hid != hid {
-                if let Some(other) = self.heroes.get(&b_hid) {
-                    if other.htid == target_htid {
-                        return Err(PlayerError::DuplicateHeroTemplateInSquad { htid: target_htid });
-                    }
+    fn ensure_unique_htid_for_deployment(&self, hid: u64, ig_sq: Option<u8>, ig_pt: Option<u8>, ig_bd: Option<u8>) -> Result<()> {
+        let target_htid = self.heroes.get(&hid).ok_or(PlayerError::HeroNotFound(hid))?.htid;
+        for (map, ig) in [(&self.formation.position, ig_sq), (&self.formation.partner, ig_pt), (&self.formation.buddy, ig_bd)] {
+            for (&s, &other_hid) in map {
+                if Some(s) != ig && other_hid != 0 && other_hid != hid && self.heroes.get(&other_hid).is_some_and(|o| o.htid == target_htid) {
+                    return Err(PlayerError::DuplicateHeroTemplateInSquad { htid: target_htid });
                 }
             }
         }
         Ok(())
     }
 
-    /// Assign `hid` to active squad slot `1..=6` (`formation.setHeroToPosition`).
-    pub fn set_hero_to_position(&mut self, slot: u8, hid: u64) -> Result<Option<u64>> {
-        self.set_squad_slot(slot, hid)
-    }
+    pub fn set_hero_to_position(&mut self, slot: u8, hid: u64) -> Result<Option<u64>> { self.set_squad_slot(slot, hid) }
 
-    /// Assign `hid` to active squad slot `1..=6` (`formation.setHeroToPosition`).
-    /// Returns the previously deployed `hid` in that slot if replaced.
     pub fn set_squad_slot(&mut self, slot: u8, hid: u64) -> Result<Option<u64>> {
         if !(1..=6).contains(&slot) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "squad slot must be in 1..=6, got {slot}"
-            )));
+            return Err(PlayerError::InvalidFormationSlot(format!("squad slot must be in 1..=6, got {slot}")));
         }
         if !self.heroes.contains_key(&hid) {
             return Err(PlayerError::HeroNotFound(hid));
         }
-
-        if self.formation.partner.values().any(|&h| h == hid)
-            || self.formation.buddy.values().any(|&h| h == hid)
-        {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "hero hid={hid} is currently in partner/buddy and must be removed first"
-            )));
+        if self.formation.partner.values().chain(self.formation.buddy.values()).any(|&h| h == hid) {
+            return Err(PlayerError::InvalidFormationSlot(format!("hero hid={hid} is currently in partner/buddy and must be removed first")));
         }
-
         if let Some(&old_hid) = self.formation.position.get(&slot) {
-            if old_hid == hid {
-                return Ok(Some(old_hid));
-            }
-            if old_hid == self.protagonist_hid
-                && !self.formation.position.values().any(|&h| h == hid)
-            {
+            if old_hid == hid { return Ok(Some(old_hid)); }
+            if old_hid == self.protagonist_hid && !self.formation.position.values().any(|&h| h == hid) {
                 return Err(PlayerError::ProtagonistCannotBeRemoved { hid: old_hid });
             }
         }
-
         self.ensure_unique_htid_for_deployment(hid, Some(slot), None, None)?;
-
         if let Some(prev_slot) = self.formation.squad_slot_of(hid) {
             self.trans_hero(prev_slot, slot)?;
             return Ok(self.formation.position.get(&prev_slot).copied());
         }
-
         let prev_hid = self.formation.position.insert(slot, hid);
         if let Some(old_h) = prev_hid {
-            // Preserve the exact battle grid cell of the replaced hero!
             for cell_hid in self.formation.grid_formation.values_mut() {
-                if *cell_hid == old_h {
-                    *cell_hid = hid;
-                }
+                if *cell_hid == old_h { *cell_hid = hid; }
             }
         }
         self.formation.sync_grid_with_squad();
@@ -3276,47 +1850,24 @@ impl PlayerProfile {
         Ok(prev_hid)
     }
 
-    /// Remove the hero in active squad slot `1..=6` (`formation.unsetHeroFromPosition`) AND
-    /// return ALL slot-bound gear (`arming`, `spirit`, `yan_wu`, `brochure`, `soul_skill`,
-    /// `soul_stone`, `soul_jade`) back to the player's inventory!
     pub fn unset_hero_from_position(&mut self, slot: u8) -> Result<(u64, BagDelta)> {
         if !(1..=6).contains(&slot) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "squad slot must be in 1..=6, got {slot}"
-            )));
+            return Err(PlayerError::InvalidFormationSlot(format!("squad slot must be in 1..=6, got {slot}")));
         }
-        let hid = self.formation.position.get(&slot).copied().ok_or_else(|| {
-            PlayerError::InvalidFormationSlot(format!("squad slot {slot} is already empty"))
-        })?;
+        let hid = self.formation.position.get(&slot).copied().ok_or_else(|| PlayerError::InvalidFormationSlot(format!("squad slot {slot} is already empty")))?;
         if hid == self.protagonist_hid {
             return Err(PlayerError::ProtagonistCannotBeRemoved { hid });
         }
 
-        // Collect all slot-bound items so we can verify bag space before mutating
-        let mut to_return: Vec<BagItem> = Vec::new();
-        if let Some(m) = self.formation.arming.get(&slot) {
-            to_return.extend(m.values().cloned());
-        }
-        if let Some(m) = self.formation.spirit.get(&slot) {
-            to_return.extend(m.values().cloned());
-        }
-        if let Some(m) = self.formation.yan_wu.get(&slot) {
-            to_return.extend(m.values().cloned());
-        }
-        if let Some(m) = self.formation.brochure.get(&slot) {
-            to_return.extend(m.values().cloned());
-        }
-        if let Some(m) = self.formation.soul_skill.get(&slot) {
-            to_return.extend(m.values().cloned());
-        }
-        if let Some(it) = self.formation.soul_stone.get(&slot) {
-            to_return.push(it.clone());
-        }
-        if let Some(it) = self.formation.soul_jade.get(&slot) {
-            to_return.push(it.clone());
+        let mut to_return: Vec<BagItem> = [&self.formation.arming, &self.formation.spirit, &self.formation.yan_wu, &self.formation.brochure, &self.formation.soul_skill]
+            .into_iter()
+            .filter_map(|outer| outer.get(&slot))
+            .flat_map(|m| m.values().cloned())
+            .collect();
+        for single in [&self.formation.soul_stone, &self.formation.soul_jade] {
+            if let Some(it) = single.get(&slot) { to_return.push(it.clone()); }
         }
 
-        // Pre-check bag capacity per sub-bag
         let mut needed_per_bag: BTreeMap<BagType, u32> = BTreeMap::new();
         for item in &to_return {
             let (_, bt) = classify_template_id(item.item_template_id)?;
@@ -3325,51 +1876,19 @@ impl PlayerProfile {
             }
         }
         for (bt, need) in needed_per_bag {
-            let max_grids = self
-                .inventory
-                .grid_max_num
-                .get(&bt)
-                .copied()
-                .unwrap_or_else(|| bt.default_max_grids());
-            let used = self
-                .inventory
-                .bags
-                .get(&bt)
-                .map(|m| m.len() as u32)
-                .unwrap_or(0);
-            if used.saturating_add(need) > max_grids {
-                return Err(PlayerError::BagFull {
-                    bag_type: bt.vnsg2_key(),
-                    max_grids,
-                });
-            }
+            self.ensure_bag_grid_capacity(bt, need)?;
         }
 
         let mut delta = BagDelta::new();
         for item in to_return {
-            let returned = self.inventory.insert_instance(item)?;
-            delta.record_item(returned);
+            delta.record_item(self.inventory.insert_instance(item)?);
         }
-
-        if let Some(m) = self.formation.arming.get_mut(&slot) {
-            m.clear();
-        }
-        if let Some(m) = self.formation.spirit.get_mut(&slot) {
-            m.clear();
-        }
-        if let Some(m) = self.formation.yan_wu.get_mut(&slot) {
-            m.clear();
-        }
-        if let Some(m) = self.formation.brochure.get_mut(&slot) {
-            m.clear();
-        }
-        if let Some(m) = self.formation.soul_skill.get_mut(&slot) {
-            m.clear();
+        for outer in [&mut self.formation.arming, &mut self.formation.spirit, &mut self.formation.yan_wu, &mut self.formation.brochure, &mut self.formation.soul_skill] {
+            if let Some(m) = outer.get_mut(&slot) { m.clear(); }
         }
         self.formation.soul_stone.remove(&slot);
         self.formation.soul_jade.remove(&slot);
         self.formation.attr_skins.remove(&slot);
-
         self.formation.position.remove(&slot);
         self.formation.sync_grid_with_squad();
         self.recalculate_fight_force();
@@ -3377,39 +1896,20 @@ impl PlayerProfile {
         Ok((hid, delta))
     }
 
-    /// Legacy wrapper around `unset_hero_from_position` returning `Result<u64>`.
-    pub fn unset_squad_slot(&mut self, slot: u8) -> Result<u64> {
-        let (hid, _) = self.unset_hero_from_position(slot)?;
-        Ok(hid)
-    }
+    pub fn unset_squad_slot(&mut self, slot: u8) -> Result<u64> { Ok(self.unset_hero_from_position(slot)?.0) }
+    pub fn swap_squad_slots(&mut self, slot_a: u8, slot_b: u8) -> Result<()> { self.trans_hero(slot_a, slot_b) }
 
-    /// Swap two heroes between squad slots `slot_a` and `slot_b` (`formation.transHero`),
-    /// keeping ALL slot-bound equipment (`arming`, `spirit`, etc.) anchored on their original slots!
     pub fn trans_hero(&mut self, slot_a: u8, slot_b: u8) -> Result<()> {
         if !(1..=6).contains(&slot_a) || !(1..=6).contains(&slot_b) {
-            return Err(PlayerError::InvalidFormationSlot(
-                "squad slots must be in 1..=6".into(),
-            ));
+            return Err(PlayerError::InvalidFormationSlot("squad slots must be in 1..=6".into()));
         }
-        if slot_a == slot_b {
-            return Ok(());
-        }
-        let a = self.formation.position.remove(&slot_a);
-        let b = self.formation.position.remove(&slot_b);
-        if let Some(hid_a) = a {
-            self.formation.position.insert(slot_b, hid_a);
-        }
-        if let Some(hid_b) = b {
-            self.formation.position.insert(slot_a, hid_b);
-        }
-        // If both slots had heroes, swap their battle grid positions cleanly
+        if slot_a == slot_b { return Ok(()); }
+        let (a, b) = (self.formation.position.remove(&slot_a), self.formation.position.remove(&slot_b));
+        if let Some(hid_a) = a { self.formation.position.insert(slot_b, hid_a); }
+        if let Some(hid_b) = b { self.formation.position.insert(slot_a, hid_b); }
         if let (Some(hid_a), Some(hid_b)) = (a, b) {
             for val in self.formation.grid_formation.values_mut() {
-                if *val == hid_a {
-                    *val = hid_b;
-                } else if *val == hid_b {
-                    *val = hid_a;
-                }
+                if *val == hid_a { *val = hid_b; } else if *val == hid_b { *val = hid_a; }
             }
         }
         self.formation.sync_grid_with_squad();
@@ -3418,98 +1918,47 @@ impl PlayerProfile {
         Ok(())
     }
 
-    /// Legacy alias for `trans_hero`.
-    pub fn swap_squad_slots(&mut self, slot_a: u8, slot_b: u8) -> Result<()> {
-        self.trans_hero(slot_a, slot_b)
-    }
-
-    /// Strictly set the 6-cell battle matrix (`{2, 3, 5, 6, 8, 9} -> hid` via `formation.set`).
-    /// Rejects invisible cells `1, 4, 7` (`FormationPanel.lua:34`) with `InvalidFormationSlot`.
-    pub fn set_battle_grid(&mut self, grid_map: BTreeMap<u8, u64>) -> Result<()> {
+    fn validate_battle_grid_map(&self, grid_map: &BTreeMap<u8, u64>, strict_visible: bool) -> Result<()> {
         let mut placed_hids = BTreeSet::new();
-        for (&grid_pos, &hid) in &grid_map {
-            if !is_valid_battle_grid_cell(grid_pos) {
-                return Err(PlayerError::InvalidFormationSlot(format!(
-                    "battle grid cell must be in {{2, 3, 5, 6, 8, 9}}, got {grid_pos}"
-                )));
+        for (&grid_pos, &hid) in grid_map {
+            if strict_visible && !is_valid_battle_grid_cell(grid_pos) {
+                return Err(PlayerError::InvalidFormationSlot(format!("battle grid cell must be in {{2, 3, 5, 6, 8, 9}}, got {grid_pos}")));
+            } else if !strict_visible && !(1..=9).contains(&grid_pos) {
+                return Err(PlayerError::InvalidFormationSlot(format!("battle grid cell must be in 1..=9, got {grid_pos}")));
             }
             if hid == 0 {
-                return Err(PlayerError::InvalidFormationSlot(
-                    "battle grid map must omit empty cells instead of storing hid=0".into(),
-                ));
+                return Err(PlayerError::InvalidFormationSlot("battle grid map must omit empty cells instead of storing hid=0".into()));
             }
             if !placed_hids.insert(hid) {
-                return Err(PlayerError::InvalidFormationSlot(format!(
-                    "duplicate hid={hid} in battle grid"
-                )));
+                return Err(PlayerError::InvalidFormationSlot(format!("duplicate hid={hid} in battle grid")));
             }
         }
         let active_hids: BTreeSet<u64> = self.formation.position.values().copied().collect();
         if placed_hids != active_hids {
-            return Err(PlayerError::InvalidFormationSlot(
-                "grid_formation must contain the exact set of active squad hids".into(),
-            ));
+            return Err(PlayerError::InvalidFormationSlot("grid_formation must contain the exact set of active squad hids".into()));
         }
+        Ok(())
+    }
+
+    pub fn set_battle_grid(&mut self, grid_map: BTreeMap<u8, u64>) -> Result<()> {
+        self.validate_battle_grid_map(&grid_map, true)?;
         self.formation.grid_formation = grid_map;
         self.bump_revision();
         Ok(())
     }
 
-    /// Legacy `set_grid_formation`: accepts `1..=9` from older callers while automatically
-    /// remapping invisible cells `1, 4, 7` onto free `{2, 3, 5, 6, 8, 9}` cells so `FormationPanel.lua`
-    /// never receives invisible battle grid coordinates!
     pub fn set_grid_formation(&mut self, grid_map: BTreeMap<u8, u64>) -> Result<()> {
-        let mut placed_hids = BTreeSet::new();
-        for (&grid_pos, &hid) in &grid_map {
-            if !(1..=9).contains(&grid_pos) {
-                return Err(PlayerError::InvalidFormationSlot(format!(
-                    "battle grid cell must be in 1..=9, got {grid_pos}"
-                )));
-            }
-            if hid == 0 {
-                return Err(PlayerError::InvalidFormationSlot(
-                    "battle grid map must omit empty cells instead of storing hid=0".into(),
-                ));
-            }
-            if !placed_hids.insert(hid) {
-                return Err(PlayerError::InvalidFormationSlot(format!(
-                    "duplicate hid={hid} in battle grid"
-                )));
-            }
-        }
-        let active_hids: BTreeSet<u64> = self.formation.position.values().copied().collect();
-        if placed_hids != active_hids {
-            return Err(PlayerError::InvalidFormationSlot(
-                "grid_formation must contain the exact set of active squad hids".into(),
-            ));
-        }
-
-        // Keep valid `{2, 3, 5, 6, 8, 9}` cells first, then remap any `1, 4, 7` onto free valid cells
-        let mut sanitized = BTreeMap::new();
-        let mut needs_remap = Vec::new();
+        self.validate_battle_grid_map(&grid_map, false)?;
+        let (mut sanitized, mut needs_remap) = (BTreeMap::new(), Vec::new());
         for (cell, hid) in grid_map {
-            if is_valid_battle_grid_cell(cell) {
-                sanitized.insert(cell, hid);
-            } else {
-                needs_remap.push((cell, hid));
-            }
+            if is_valid_battle_grid_cell(cell) { sanitized.insert(cell, hid); } else { needs_remap.push((cell, hid)); }
         }
         for (old_cell, hid) in needs_remap {
-            let preferred = match old_cell {
-                1 => 2,
-                4 => 5,
-                7 => 8,
-                _ => 3,
-            };
-            if let std::collections::btree_map::Entry::Vacant(e) = sanitized.entry(preferred) {
-                e.insert(hid);
-            } else {
-                for g in DEFAULT_SQUAD_TO_GRID {
-                    if let std::collections::btree_map::Entry::Vacant(e) = sanitized.entry(g) {
-                        e.insert(hid);
-                        break;
-                    }
-                }
+            let preferred = match old_cell { 1 => 2, 4 => 5, 7 => 8, _ => 3 };
+            if !sanitized.contains_key(&preferred) {
+                sanitized.insert(preferred, hid);
+            } else if let Some(g) = DEFAULT_SQUAD_TO_GRID.into_iter().find(|g| !sanitized.contains_key(g)) {
+                sanitized.insert(g, hid);
             }
         }
         self.formation.grid_formation = sanitized;
@@ -3517,146 +1966,82 @@ impl PlayerProfile {
         Ok(())
     }
 
-    /// Unlock a LittleFriend (`partner`) slot `1..=6` (`formation.openPartner`), deducting optional Gold.
+    fn deploy_support_slot(&mut self, slot: u8, max_slot: u8, label: &str, is_buddy: bool, hid: u64) -> Result<Option<u64>> {
+        if !(1..=max_slot).contains(&slot) {
+            return Err(PlayerError::InvalidFormationSlot(format!("{label} slot must be in 1..={max_slot}, got {slot}")));
+        }
+        if hid == 0 {
+            let prev = if is_buddy { self.formation.buddy.insert(slot, 0) } else { self.formation.partner.insert(slot, 0) };
+            self.bump_revision();
+            return Ok(prev);
+        }
+        let hero = self.heroes.get(&hid).ok_or(PlayerError::HeroNotFound(hid))?;
+        if hero.is_protagonist() {
+            return Err(PlayerError::ProtagonistCannotBeRemoved { hid });
+        }
+        let other_map = if is_buddy { &self.formation.partner } else { &self.formation.buddy };
+        if self.formation.position.values().chain(other_map.values()).any(|&h| h == hid) {
+            return Err(PlayerError::InvalidFormationSlot(format!("hero hid={hid} is already deployed in another formation table")));
+        }
+        self.ensure_unique_htid_for_deployment(hid, None, (!is_buddy).then_some(slot), is_buddy.then_some(slot))?;
+        let prev = if is_buddy {
+            self.formation.buddy_level_info.entry(slot).or_insert(1);
+            self.formation.buddy.insert(slot, hid)
+        } else {
+            self.formation.partner.insert(slot, hid)
+        };
+        self.bump_revision();
+        Ok(prev)
+    }
+
     pub fn open_partner(&mut self, slot: u8, gold_cost: u64, now_ts: u64) -> Result<()> {
         if !(1..=12).contains(&slot) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "partner slot must be in 1..=12, got {slot}"
-            )));
+            return Err(PlayerError::InvalidFormationSlot(format!("partner slot must be in 1..=12, got {slot}")));
         }
-        if gold_cost > 0 {
-            self.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?;
-        }
+        if gold_cost > 0 { self.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?; }
         self.formation.partner.entry(slot).or_insert(0);
         self.bump_revision();
         Ok(())
     }
 
-    /// Legacy wrapper around `open_partner(slot, 0, 0)`.
-    pub fn open_partner_slot(&mut self, slot: u8) -> Result<()> {
-        self.open_partner(slot, 0, 0)
-    }
+    pub fn open_partner_slot(&mut self, slot: u8) -> Result<()> { self.open_partner(slot, 0, 0) }
+    pub fn set_partner(&mut self, slot: u8, hid: u64) -> Result<Option<u64>> { self.set_partner_slot(slot, hid) }
+    pub fn set_partner_slot(&mut self, slot: u8, hid: u64) -> Result<Option<u64>> { self.deploy_support_slot(slot, 12, "partner", false, hid) }
 
-    /// Set or clear (`hid == 0`) a LittleFriend (`partner`) slot `1..=6` (`formation.setPartner`).
-    pub fn set_partner(&mut self, slot: u8, hid: u64) -> Result<Option<u64>> {
-        self.set_partner_slot(slot, hid)
-    }
-
-    /// Set or clear (`hid == 0`) a LittleFriend (`partner`) slot `1..=6` (`formation.setPartner`).
-    pub fn set_partner_slot(&mut self, slot: u8, hid: u64) -> Result<Option<u64>> {
-        if !(1..=12).contains(&slot) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "partner slot must be in 1..=12, got {slot}"
-            )));
-        }
-        if hid == 0 {
-            let prev = self.formation.partner.insert(slot, 0);
-            self.bump_revision();
-            return Ok(prev);
-        }
-        let hero = self
-            .heroes
-            .get(&hid)
-            .ok_or(PlayerError::HeroNotFound(hid))?;
-        if hero.is_protagonist() {
-            return Err(PlayerError::ProtagonistCannotBeRemoved { hid });
-        }
-        if self.formation.position.values().any(|&h| h == hid)
-            || self.formation.buddy.values().any(|&h| h == hid)
-        {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "hero hid={hid} is already deployed in squad or buddy"
-            )));
-        }
-        self.ensure_unique_htid_for_deployment(hid, None, Some(slot), None)?;
-        let prev = self.formation.partner.insert(slot, hid);
-        self.bump_revision();
-        Ok(prev)
-    }
-
-    /// Clear multiple (or all when `None`) unlocked `partner` slots (`formation.unsetMultiPartner`).
     pub fn unset_multi_partner(&mut self, slots: Option<&[u8]>) -> Result<Vec<u64>> {
-        let targets: Vec<u8> = match slots {
-            Some(list) => list.to_vec(),
-            None => self.formation.partner.keys().copied().collect(),
-        };
+        let targets: Vec<u8> = slots.map_or_else(|| self.formation.partner.keys().copied().collect(), <[u8]>::to_vec);
         let mut removed = Vec::new();
         for s in targets {
             if !(1..=12).contains(&s) {
-                return Err(PlayerError::InvalidFormationSlot(format!(
-                    "partner slot must be in 1..=12, got {s}"
-                )));
+                return Err(PlayerError::InvalidFormationSlot(format!("partner slot must be in 1..=12, got {s}")));
             }
-            if let Some(val) = self.formation.partner.get_mut(&s) {
-                if *val > 0 {
-                    removed.push(*val);
-                    *val = 0;
-                }
+            if let Some(val) = self.formation.partner.get_mut(&s).filter(|&&mut v| v > 0) {
+                removed.push(*val);
+                *val = 0;
             }
         }
         self.bump_revision();
         Ok(removed)
     }
 
-    /// Unlock a `buddy` (助战军) slot `1..=8` (`formation.openBuddy`).
     pub fn open_buddy(&mut self, slot: u8, gold_cost: u64, now_ts: u64) -> Result<()> {
         if !(1..=8).contains(&slot) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "buddy slot must be in 1..=8, got {slot}"
-            )));
+            return Err(PlayerError::InvalidFormationSlot(format!("buddy slot must be in 1..=8, got {slot}")));
         }
-        if gold_cost > 0 {
-            self.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?;
-        }
+        if gold_cost > 0 { self.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?; }
         self.formation.buddy.entry(slot).or_insert(0);
         self.formation.buddy_level_info.entry(slot).or_insert(1);
         self.bump_revision();
         Ok(())
     }
 
-    /// Set or clear (`hid == 0`) a `buddy` slot `1..=8` (`formation.setBuddy`).
-    pub fn set_buddy(&mut self, slot: u8, hid: u64) -> Result<Option<u64>> {
-        if !(1..=8).contains(&slot) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "buddy slot must be in 1..=8, got {slot}"
-            )));
-        }
-        if hid == 0 {
-            let prev = self.formation.buddy.insert(slot, 0);
-            self.bump_revision();
-            return Ok(prev);
-        }
-        let hero = self
-            .heroes
-            .get(&hid)
-            .ok_or(PlayerError::HeroNotFound(hid))?;
-        if hero.is_protagonist() {
-            return Err(PlayerError::ProtagonistCannotBeRemoved { hid });
-        }
-        if self.formation.position.values().any(|&h| h == hid)
-            || self.formation.partner.values().any(|&h| h == hid)
-        {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "hero hid={hid} is already deployed in squad or partner"
-            )));
-        }
-        self.ensure_unique_htid_for_deployment(hid, None, None, Some(slot))?;
-        let prev = self.formation.buddy.insert(slot, hid);
-        self.formation.buddy_level_info.entry(slot).or_insert(1);
-        self.bump_revision();
-        Ok(prev)
-    }
+    pub fn set_buddy(&mut self, slot: u8, hid: u64) -> Result<Option<u64>> { self.deploy_support_slot(slot, 8, "buddy", true, hid) }
 
-    /// Upgrade a `buddy` slot's level (`formation.buddyLvUp`).
     pub fn buddy_lv_up(&mut self, slot: u8, copper_cost: u64, now_ts: u64) -> Result<u32> {
         if !(1..=8).contains(&slot) || !self.formation.buddy.contains_key(&slot) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "buddy slot {slot} is locked or invalid"
-            )));
+            return Err(PlayerError::InvalidFormationSlot(format!("buddy slot {slot} is locked or invalid")));
         }
-        if copper_cost > 0 {
-            self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
-        }
+        if copper_cost > 0 { self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?; }
         let entry = self.formation.buddy_level_info.entry(slot).or_insert(1);
         *entry = entry.saturating_add(1);
         let new_lv = *entry;
@@ -3665,27 +2050,15 @@ impl PlayerProfile {
         Ok(new_lv)
     }
 
-    /// Reborn a `buddy` slot's level back to `1`, refunding invested copper (`formation.rebornBuddy`).
     pub fn reborn_buddy(&mut self, slot: u8, gold_cost: u64, now_ts: u64) -> Result<(u32, u64)> {
         if !(1..=8).contains(&slot) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "buddy slot must be in 1..=8, got {slot}"
-            )));
+            return Err(PlayerError::InvalidFormationSlot(format!("buddy slot must be in 1..=8, got {slot}")));
         }
-        let cur_lv = self
-            .formation
-            .buddy_level_info
-            .get(&slot)
-            .copied()
-            .unwrap_or(1);
+        let cur_lv = self.formation.buddy_level_info.get(&slot).copied().unwrap_or(1);
         if cur_lv <= 1 {
-            return Err(PlayerError::InvalidParameter(format!(
-                "buddy slot {slot} is already Lv.1"
-            )));
+            return Err(PlayerError::InvalidParameter(format!("buddy slot {slot} is already Lv.1")));
         }
-        if gold_cost > 0 {
-            self.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?;
-        }
+        if gold_cost > 0 { self.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?; }
         let copper_refund = u64::from(cur_lv - 1) * 10_000;
         self.formation.buddy_level_info.insert(slot, 1);
         self.grant_currency(CurrencyType::Copper, copper_refund, now_ts);
@@ -3694,57 +2067,80 @@ impl PlayerProfile {
         Ok((1, copper_refund))
     }
 
-    /// Equip an `arming` item (`1..=9`) onto `squad_slot` (`1..=6`) by `item_id` or `gid`
-    /// (`hero.addArming` / `formation.addArming`), returning `(prev_item_id, BagDelta)`.
-    pub fn add_arming(
+    fn equip_subslot_by_gid(
         &mut self,
+        is_spirit: bool,
         squad_slot: u8,
-        equip_slot: EquipSlotType,
-        item_id_or_gid: u64,
-    ) -> Result<(Option<u64>, BagDelta)> {
-        if !(1..=6).contains(&squad_slot) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "squad slot must be in 1..=6, got {squad_slot}"
-            )));
+        sub_slot: u8,
+        gid: u32,
+    ) -> Result<(Option<BagItem>, BagDelta)> {
+        let item = self.inventory.get_by_gid(gid).cloned().ok_or_else(|| PlayerError::ItemNotFound(format!("no item at gid={gid}")))?;
+        if is_spirit {
+            if classify_template_id(item.item_template_id)?.0 != ItemClass::Spirit {
+                return Err(PlayerError::EquipTypeMismatch { slot_type: sub_slot, item_template_id: item.item_template_id });
+            }
+        } else {
+            EquipSlotType::from_u8(sub_slot)?.validate_item(item.item_template_id)?;
         }
-        let gid = self.resolve_bag_gid_by_id_or_gid(item_id_or_gid)?;
-        let item = self.inventory.get_by_gid(gid).cloned().expect("resolved");
-        equip_slot.validate_item(item.item_template_id)?;
-
         let (_, mut delta) = self.remove_item_by_gid_with_delta(gid, 1)?;
-        let mut equipped_item = item;
-        equipped_item.item_num = 1;
-        equipped_item.gid = 0;
-
-        let prev_equipped = self
-            .formation
-            .arming
-            .entry(squad_slot)
-            .or_default()
-            .insert(equip_slot as u8, equipped_item);
-
-        let prev_item_id = if let Some(old_item) = prev_equipped {
-            let old_id = old_item.item_id;
-            let returned = self.inventory.insert_instance(old_item)?;
-            delta.record_item(returned);
-            Some(old_id)
+        let mut eq = item;
+        (eq.item_num, eq.gid) = (1, 0);
+        let prev = if is_spirit {
+            self.formation.spirit.entry(squad_slot).or_default().insert(sub_slot, eq)
+        } else {
+            self.formation.arming.entry(squad_slot).or_default().insert(sub_slot, eq)
+        };
+        let returned = if let Some(old_item) = prev {
+            let ret = self.inventory.insert_instance(old_item)?;
+            delta.record_item(ret.clone());
+            Some(ret)
         } else {
             None
         };
-
         self.recalculate_fight_force();
         self.bump_revision();
-        Ok((prev_item_id, delta))
+        Ok((returned, delta))
     }
 
-    /// Batch-equip multiple `arming` slots on `squad_slot` (`hero.addMultiArming`).
-    pub fn add_multi_arming(
-        &mut self,
-        squad_slot: u8,
-        equips: &[(EquipSlotType, u64)],
-    ) -> Result<(Vec<Option<u64>>, BagDelta)> {
-        let mut prev_ids = Vec::with_capacity(equips.len());
-        let mut total_delta = BagDelta::new();
+    fn unequip_subslot(&mut self, is_spirit: bool, squad_slot: u8, sub_slot: u8) -> Result<(BagItem, BagDelta)> {
+        let map = if is_spirit { &self.formation.spirit } else { &self.formation.arming };
+        let item = map.get(&squad_slot).and_then(|m| m.get(&sub_slot)).cloned().ok_or_else(|| {
+            PlayerError::ItemNotFound(format!("no item equipped at ({squad_slot}, {sub_slot})"))
+        })?;
+        let bag_item = self.inventory.insert_instance(item)?;
+        let map_mut = if is_spirit { &mut self.formation.spirit } else { &mut self.formation.arming };
+        if let Some(m) = map_mut.get_mut(&squad_slot) { m.remove(&sub_slot); }
+        let mut delta = BagDelta::new();
+        delta.record_item(bag_item.clone());
+        self.recalculate_fight_force();
+        self.bump_revision();
+        Ok((bag_item, delta))
+    }
+
+    fn transfer_subslot(&mut self, is_spirit: bool, from_slot: u8, to_slot: u8, from_pos: u8, to_pos: u8) -> Result<()> {
+        if from_slot == to_slot && from_pos == to_pos { return Ok(()); }
+        let map = if is_spirit { &mut self.formation.spirit } else { &mut self.formation.arming };
+        let a = map.get_mut(&from_slot).and_then(|m| m.remove(&from_pos))
+            .ok_or_else(|| PlayerError::ItemNotFound(format!("no item at ({from_slot}, {from_pos})")))?;
+        let b = map.get_mut(&to_slot).and_then(|m| m.remove(&to_pos));
+        map.entry(to_slot).or_default().insert(to_pos, a);
+        if let Some(swapped) = b { map.entry(from_slot).or_default().insert(from_pos, swapped); }
+        self.recalculate_fight_force();
+        self.bump_revision();
+        Ok(())
+    }
+
+    pub fn add_arming(&mut self, squad_slot: u8, equip_slot: EquipSlotType, item_id_or_gid: u64) -> Result<(Option<u64>, BagDelta)> {
+        if !(1..=6).contains(&squad_slot) {
+            return Err(PlayerError::InvalidFormationSlot(format!("squad slot must be in 1..=6, got {squad_slot}")));
+        }
+        let gid = self.resolve_bag_gid_by_id_or_gid(item_id_or_gid)?;
+        let (ret, delta) = self.equip_subslot_by_gid(false, squad_slot, equip_slot as u8, gid)?;
+        Ok((ret.map(|it| it.item_id), delta))
+    }
+
+    pub fn add_multi_arming(&mut self, squad_slot: u8, equips: &[(EquipSlotType, u64)]) -> Result<(Vec<Option<u64>>, BagDelta)> {
+        let (mut prev_ids, mut total_delta) = (Vec::with_capacity(equips.len()), BagDelta::new());
         for &(slot_type, item_id_or_gid) in equips {
             let (prev_id, d) = self.add_arming(squad_slot, slot_type, item_id_or_gid)?;
             prev_ids.push(prev_id);
@@ -3753,195 +2149,42 @@ impl PlayerProfile {
         Ok((prev_ids, total_delta))
     }
 
-    /// Unequip an `arming` slot back into the bag (`hero.removeArming`), returning `(BagItem, BagDelta)`.
-    pub fn remove_arming(
-        &mut self,
-        squad_slot: u8,
-        equip_slot: EquipSlotType,
-    ) -> Result<(BagItem, BagDelta)> {
-        let bag_item = self.unequip_item(squad_slot, equip_slot)?;
-        let mut delta = BagDelta::new();
-        delta.record_item(bag_item.clone());
-        Ok((bag_item, delta))
+    pub fn remove_arming(&mut self, squad_slot: u8, equip_slot: EquipSlotType) -> Result<(BagItem, BagDelta)> {
+        if !(1..=6).contains(&squad_slot) {
+            return Err(PlayerError::InvalidFormationSlot(format!("squad slot must be in 1..=6, got {squad_slot}")));
+        }
+        self.unequip_subslot(false, squad_slot, equip_slot as u8)
     }
 
-    /// Transfer/swap an `arming` slot directly between two squad slots (`formation.transferArming`).
-    pub fn transfer_arming(
-        &mut self,
-        from_slot: u8,
-        to_slot: u8,
-        equip_slot: EquipSlotType,
-    ) -> Result<()> {
+    pub fn transfer_arming(&mut self, from_slot: u8, to_slot: u8, equip_slot: EquipSlotType) -> Result<()> {
         if !(1..=6).contains(&from_slot) || !(1..=6).contains(&to_slot) {
-            return Err(PlayerError::InvalidFormationSlot(
-                "squad slots must be in 1..=6".into(),
-            ));
+            return Err(PlayerError::InvalidFormationSlot("squad slots must be in 1..=6".into()));
         }
-        if from_slot == to_slot {
-            return Ok(());
-        }
-        let key = equip_slot as u8;
-        let from_item = self
-            .formation
-            .arming
-            .get_mut(&from_slot)
-            .and_then(|m| m.remove(&key))
-            .ok_or_else(|| {
-                PlayerError::ItemNotFound(format!(
-                    "no item at from_slot={from_slot}, equip_slot={key}"
-                ))
-            })?;
-        let to_item = self
-            .formation
-            .arming
-            .get_mut(&to_slot)
-            .and_then(|m| m.remove(&key));
-
-        self.formation
-            .arming
-            .entry(to_slot)
-            .or_default()
-            .insert(key, from_item);
-        if let Some(swapped) = to_item {
-            self.formation
-                .arming
-                .entry(from_slot)
-                .or_default()
-                .insert(key, swapped);
-        }
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok(())
+        self.transfer_subslot(false, from_slot, to_slot, equip_slot as u8, equip_slot as u8)
     }
 
-    /// Legacy `equip_item` wrapper by `bag_gid`.
-    pub fn equip_item(
-        &mut self,
-        squad_slot: u8,
-        equip_slot: EquipSlotType,
-        bag_gid: u32,
-    ) -> Result<Option<BagItem>> {
+    pub fn equip_item(&mut self, squad_slot: u8, equip_slot: EquipSlotType, bag_gid: u32) -> Result<Option<BagItem>> {
         if !(1..=6).contains(&squad_slot) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "squad slot must be in 1..=6, got {squad_slot}"
-            )));
+            return Err(PlayerError::InvalidFormationSlot(format!("squad slot must be in 1..=6, got {squad_slot}")));
         }
-        let item = self
-            .inventory
-            .get_by_gid(bag_gid)
-            .cloned()
-            .ok_or_else(|| PlayerError::ItemNotFound(format!("no item at gid={bag_gid}")))?;
-        equip_slot.validate_item(item.item_template_id)?;
-
-        self.remove_item_by_gid(bag_gid, 1)?;
-        let mut equipped_item = item;
-        equipped_item.item_num = 1;
-        equipped_item.gid = 0;
-
-        let prev_equipped = self
-            .formation
-            .arming
-            .entry(squad_slot)
-            .or_default()
-            .insert(equip_slot as u8, equipped_item);
-
-        let returned = if let Some(old_item) = prev_equipped {
-            Some(self.inventory.insert_instance(old_item)?)
-        } else {
-            None
-        };
-
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok(returned)
+        Ok(self.equip_subslot_by_gid(false, squad_slot, equip_slot as u8, bag_gid)?.0)
     }
 
-    /// Legacy `unequip_item` returning `BagItem`.
     pub fn unequip_item(&mut self, squad_slot: u8, equip_slot: EquipSlotType) -> Result<BagItem> {
-        if !(1..=6).contains(&squad_slot) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "squad slot must be in 1..=6, got {squad_slot}"
-            )));
-        }
-        let item = self
-            .formation
-            .arming
-            .get(&squad_slot)
-            .and_then(|m| m.get(&(equip_slot as u8)))
-            .cloned()
-            .ok_or_else(|| {
-                PlayerError::ItemNotFound(format!(
-                    "no item equipped at squad_slot={squad_slot}, equip_slot={}",
-                    equip_slot as u8
-                ))
-            })?;
-
-        let bag_item = self.inventory.insert_instance(item)?;
-        if let Some(slot_map) = self.formation.arming.get_mut(&squad_slot) {
-            slot_map.remove(&(equip_slot as u8));
-        }
-
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok(bag_item)
+        Ok(self.remove_arming(squad_slot, equip_slot)?.0)
     }
 
-    /// Equip a Spirit (`Chiến Hồn`) onto `(squad_slot, spirit_pos)` (`1..=8`).
-    pub fn add_spirit(
-        &mut self,
-        squad_slot: u8,
-        spirit_pos: u8,
-        item_id_or_gid: u64,
-    ) -> Result<(Option<u64>, BagDelta)> {
+    pub fn add_spirit(&mut self, squad_slot: u8, spirit_pos: u8, item_id_or_gid: u64) -> Result<(Option<u64>, BagDelta)> {
         if !(1..=6).contains(&squad_slot) || !(1..=8).contains(&spirit_pos) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "invalid spirit slot ({squad_slot}, {spirit_pos})"
-            )));
+            return Err(PlayerError::InvalidFormationSlot(format!("invalid spirit slot ({squad_slot}, {spirit_pos})")));
         }
         let gid = self.resolve_bag_gid_by_id_or_gid(item_id_or_gid)?;
-        let item = self.inventory.get_by_gid(gid).cloned().expect("resolved");
-        let (class, _) = classify_template_id(item.item_template_id)?;
-        if class != ItemClass::Spirit {
-            return Err(PlayerError::EquipTypeMismatch {
-                slot_type: spirit_pos,
-                item_template_id: item.item_template_id,
-            });
-        }
-
-        let (_, mut delta) = self.remove_item_by_gid_with_delta(gid, 1)?;
-        let mut eq_spirit = item;
-        eq_spirit.item_num = 1;
-        eq_spirit.gid = 0;
-
-        let prev = self
-            .formation
-            .spirit
-            .entry(squad_slot)
-            .or_default()
-            .insert(spirit_pos, eq_spirit);
-
-        let prev_id = if let Some(old_sp) = prev {
-            let oid = old_sp.item_id;
-            let ret = self.inventory.insert_instance(old_sp)?;
-            delta.record_item(ret);
-            Some(oid)
-        } else {
-            None
-        };
-
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok((prev_id, delta))
+        let (ret, delta) = self.equip_subslot_by_gid(true, squad_slot, spirit_pos, gid)?;
+        Ok((ret.map(|it| it.item_id), delta))
     }
 
-    /// Batch-equip multiple Spirits onto `squad_slot` (`spirit.addMultiSpirit`).
-    pub fn add_multi_spirit(
-        &mut self,
-        squad_slot: u8,
-        spirits: &[(u8, u64)],
-    ) -> Result<(Vec<Option<u64>>, BagDelta)> {
-        let mut prev_ids = Vec::with_capacity(spirits.len());
-        let mut total_delta = BagDelta::new();
+    pub fn add_multi_spirit(&mut self, squad_slot: u8, spirits: &[(u8, u64)]) -> Result<(Vec<Option<u64>>, BagDelta)> {
+        let (mut prev_ids, mut total_delta) = (Vec::with_capacity(spirits.len()), BagDelta::new());
         for &(pos, id_or_gid) in spirits {
             let (prev, d) = self.add_spirit(squad_slot, pos, id_or_gid)?;
             prev_ids.push(prev);
@@ -3950,432 +2193,161 @@ impl PlayerProfile {
         Ok((prev_ids, total_delta))
     }
 
-    /// Unequip a Spirit from `(squad_slot, spirit_pos)` back to the `spirit` bag.
-    pub fn remove_spirit(
-        &mut self,
-        squad_slot: u8,
-        spirit_pos: u8,
-    ) -> Result<(BagItem, BagDelta)> {
+    pub fn remove_spirit(&mut self, squad_slot: u8, spirit_pos: u8) -> Result<(BagItem, BagDelta)> {
         if !(1..=6).contains(&squad_slot) || !(1..=8).contains(&spirit_pos) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "invalid spirit slot ({squad_slot}, {spirit_pos})"
-            )));
+            return Err(PlayerError::InvalidFormationSlot(format!("invalid spirit slot ({squad_slot}, {spirit_pos})")));
         }
-        let item = self
-            .formation
-            .spirit
-            .get(&squad_slot)
-            .and_then(|m| m.get(&spirit_pos))
-            .cloned()
-            .ok_or_else(|| {
-                PlayerError::ItemNotFound(format!(
-                    "no spirit equipped at ({squad_slot}, {spirit_pos})"
-                ))
-            })?;
-
-        let returned = self.inventory.insert_instance(item)?;
-        if let Some(m) = self.formation.spirit.get_mut(&squad_slot) {
-            m.remove(&spirit_pos);
-        }
-        let mut delta = BagDelta::new();
-        delta.record_item(returned.clone());
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok((returned, delta))
+        self.unequip_subslot(true, squad_slot, spirit_pos)
     }
 
-    /// Transfer/swap a Spirit between `(from_slot, from_pos)` and `(to_slot, to_pos)`.
-    pub fn transfer_spirit(
-        &mut self,
-        from_slot: u8,
-        to_slot: u8,
-        from_pos: u8,
-        to_pos: u8,
-    ) -> Result<()> {
-        if !(1..=6).contains(&from_slot)
-            || !(1..=6).contains(&to_slot)
-            || !(1..=8).contains(&from_pos)
-            || !(1..=8).contains(&to_pos)
-        {
-            return Err(PlayerError::InvalidFormationSlot(
-                "invalid spirit transfer coordinates".into(),
-            ));
+    pub fn transfer_spirit(&mut self, from_slot: u8, to_slot: u8, from_pos: u8, to_pos: u8) -> Result<()> {
+        if !(1..=6).contains(&from_slot) || !(1..=6).contains(&to_slot) || !(1..=8).contains(&from_pos) || !(1..=8).contains(&to_pos) {
+            return Err(PlayerError::InvalidFormationSlot("invalid spirit transfer coordinates".into()));
         }
-        if from_slot == to_slot && from_pos == to_pos {
-            return Ok(());
-        }
-        let a = self
-            .formation
-            .spirit
-            .get_mut(&from_slot)
-            .and_then(|m| m.remove(&from_pos))
-            .ok_or_else(|| {
-                PlayerError::ItemNotFound(format!(
-                    "no spirit at ({from_slot}, {from_pos})"
-                ))
-            })?;
-        let b = self
-            .formation
-            .spirit
-            .get_mut(&to_slot)
-            .and_then(|m| m.remove(&to_pos));
-        self.formation
-            .spirit
-            .entry(to_slot)
-            .or_default()
-            .insert(to_pos, a);
-        if let Some(swapped) = b {
-            self.formation
-                .spirit
-                .entry(from_slot)
-                .or_default()
-                .insert(from_pos, swapped);
-        }
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok(())
+        self.transfer_subslot(true, from_slot, to_slot, from_pos, to_pos)
     }
 
-    /// Equip a `GodAnimal` (`Thần Thú`) into formation `godanimal` slot `1..=6` (`godanimal.addGodAnimal`),
-    /// storing the full `BagItem` wire dict so `HeroFormationData.lua:121` never sees a bare ID!
-    pub fn add_god_animal(
-        &mut self,
-        slot: u8,
-        item_id_or_gid: u64,
-    ) -> Result<(Option<u64>, BagDelta)> {
+    fn equip_animal_slot(&mut self, is_top: bool, label: &str, expected: ItemClass, slot: u8, item_id_or_gid: u64) -> Result<(Option<u64>, BagDelta)> {
         if !(1..=6).contains(&slot) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "god_animal slot must be in 1..=6, got {slot}"
-            )));
+            return Err(PlayerError::InvalidFormationSlot(format!("{label} slot must be in 1..=6, got {slot}")));
         }
         let gid = self.resolve_bag_gid_by_id_or_gid(item_id_or_gid)?;
         let item = self.inventory.get_by_gid(gid).cloned().expect("resolved");
-        let (class, _) = classify_template_id(item.item_template_id)?;
-        if class != ItemClass::GodAnimal {
-            return Err(PlayerError::EquipTypeMismatch {
-                slot_type: slot,
-                item_template_id: item.item_template_id,
-            });
+        if classify_template_id(item.item_template_id)?.0 != expected {
+            return Err(PlayerError::EquipTypeMismatch { slot_type: slot, item_template_id: item.item_template_id });
         }
-
         let (_, mut delta) = self.remove_item_by_gid_with_delta(gid, 1)?;
-        let mut eq_animal = item;
-        eq_animal.item_num = 1;
-        eq_animal.gid = 0;
-
-        let prev = self
-            .formation
-            .godanimal
-            .insert(slot, Some(eq_animal))
-            .flatten();
-
+        let mut eq = item;
+        (eq.item_num, eq.gid) = (1, 0);
+        let prev = if is_top {
+            self.formation.topanimal.insert(slot, Some(eq)).flatten()
+        } else {
+            self.formation.godanimal.insert(slot, Some(eq)).flatten()
+        };
         let prev_id = if let Some(old_an) = prev {
             let oid = old_an.item_id;
-            let ret = self.inventory.insert_instance(old_an)?;
-            delta.record_item(ret);
+            delta.record_item(self.inventory.insert_instance(old_an)?);
             Some(oid)
         } else {
             None
         };
-
         self.recalculate_fight_force();
         self.bump_revision();
         Ok((prev_id, delta))
     }
 
-    /// Unequip a `GodAnimal` from `slot` (`1..=6`) back to the `god_animal` bag, leaving the unlocked slot as `0` (`None`).
+    fn unequip_animal_slot(&mut self, is_top: bool, label: &str, slot: u8) -> Result<(BagItem, BagDelta)> {
+        if !(1..=6).contains(&slot) {
+            return Err(PlayerError::InvalidFormationSlot(format!("{label} slot must be in 1..=6, got {slot}")));
+        }
+        let map = if is_top { &self.formation.topanimal } else { &self.formation.godanimal };
+        let item = map.get(&slot).and_then(Clone::clone).ok_or_else(|| PlayerError::ItemNotFound(format!("no {label} equipped in slot {slot}")))?;
+        let returned = self.inventory.insert_instance(item)?;
+        if is_top { self.formation.topanimal.insert(slot, None); } else { self.formation.godanimal.insert(slot, None); }
+        let mut delta = BagDelta::new();
+        delta.record_item(returned.clone());
+        self.recalculate_fight_force();
+        self.bump_revision();
+        Ok((returned, delta))
+    }
+
+    pub fn add_god_animal(&mut self, slot: u8, item_id_or_gid: u64) -> Result<(Option<u64>, BagDelta)> {
+        self.equip_animal_slot(false, "god_animal", ItemClass::GodAnimal, slot, item_id_or_gid)
+    }
     pub fn remove_god_animal(&mut self, slot: u8) -> Result<(BagItem, BagDelta)> {
-        if !(1..=6).contains(&slot) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "god_animal slot must be in 1..=6, got {slot}"
-            )));
-        }
-        let item = self
-            .formation
-            .godanimal
-            .get(&slot)
-            .and_then(|o| o.clone())
-            .ok_or_else(|| {
-                PlayerError::ItemNotFound(format!("no god_animal equipped in slot {slot}"))
-            })?;
-
-        let returned = self.inventory.insert_instance(item)?;
-        self.formation.godanimal.insert(slot, None);
-        let mut delta = BagDelta::new();
-        delta.record_item(returned.clone());
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok((returned, delta))
+        self.unequip_animal_slot(false, "god_animal", slot)
     }
-
-    /// Equip a `TopAnimal` (`Thần Thú Chí Tôn`) into formation `topanimal` slot `1..=6`
-    /// (`formation.addTopAnimal` / `topanimal.addTopAnimal`), enforcing `ItemClass::TopAnimal`
-    /// and normalizing `item_num = 1; gid = 0;` on the equipped copy.
-    pub fn add_top_animal(
-        &mut self,
-        slot: u8,
-        item_id_or_gid: u64,
-    ) -> Result<(Option<u64>, BagDelta)> {
-        if !(1..=6).contains(&slot) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "top_animal slot must be in 1..=6, got {slot}"
-            )));
-        }
-        let gid = self.resolve_bag_gid_by_id_or_gid(item_id_or_gid)?;
-        let item = self.inventory.get_by_gid(gid).cloned().expect("resolved");
-        let (class, _) = classify_template_id(item.item_template_id)?;
-        if class != ItemClass::TopAnimal {
-            return Err(PlayerError::EquipTypeMismatch {
-                slot_type: slot,
-                item_template_id: item.item_template_id,
-            });
-        }
-
-        let (_, mut delta) = self.remove_item_by_gid_with_delta(gid, 1)?;
-        let mut eq_top = item;
-        eq_top.item_num = 1;
-        eq_top.gid = 0;
-
-        let prev = self
-            .formation
-            .topanimal
-            .insert(slot, Some(eq_top))
-            .flatten();
-
-        let prev_id = if let Some(old_top) = prev {
-            let oid = old_top.item_id;
-            let ret = self.inventory.insert_instance(old_top)?;
-            delta.record_item(ret);
-            Some(oid)
-        } else {
-            None
-        };
-
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok((prev_id, delta))
+    pub fn add_top_animal(&mut self, slot: u8, item_id_or_gid: u64) -> Result<(Option<u64>, BagDelta)> {
+        self.equip_animal_slot(true, "top_animal", ItemClass::TopAnimal, slot, item_id_or_gid)
     }
-
-    /// Unequip a `TopAnimal` from `slot` (`1..=6`) back to the `top_animal` bag,
-    /// leaving the unlocked slot as `0` (`None`).
     pub fn remove_top_animal(&mut self, slot: u8) -> Result<(BagItem, BagDelta)> {
-        if !(1..=6).contains(&slot) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "top_animal slot must be in 1..=6, got {slot}"
-            )));
-        }
-        let item = self
-            .formation
-            .topanimal
-            .get(&slot)
-            .and_then(|o| o.clone())
-            .ok_or_else(|| {
-                PlayerError::ItemNotFound(format!("no top_animal equipped in slot {slot}"))
-            })?;
-
-        let returned = self.inventory.insert_instance(item)?;
-        self.formation.topanimal.insert(slot, None);
-        let mut delta = BagDelta::new();
-        delta.record_item(returned.clone());
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok((returned, delta))
+        self.unequip_animal_slot(true, "top_animal", slot)
     }
 
-    // ========================================================================
-    // 6. Hero, Arm, Treasure, Spirit, Awake & GodArm Progression
-    // ========================================================================
-
-    /// Summon a new hero instance (`HerosData` / `re.hero.new`), returning the new `hid`.
     pub fn summon_hero(&mut self, htid: u32, initial_level: u32) -> Result<u64> {
         if htid == 0 {
             return Err(PlayerError::InvalidParameter("htid must be > 0".into()));
         }
         if gserver_data::is_protagonist_htid(htid) {
-            return Err(PlayerError::InvalidParameter(format!(
-                "protagonist htid={htid} cannot be summoned via summon_hero"
-            )));
+            return Err(PlayerError::InvalidParameter(format!("protagonist htid={htid} cannot be summoned via summon_hero")));
         }
         if (self.heroes.len() as u32) >= self.max_hero_capacity() {
-            return Err(PlayerError::HeroBagFull {
-                max_heroes: self.max_hero_capacity(),
-            });
+            return Err(PlayerError::HeroBagFull { max_heroes: self.max_hero_capacity() });
         }
         let hid = self.next_hid;
         self.next_hid += 1;
-        let hero = HeroInstance::new(hid, htid, initial_level.max(1));
-        self.heroes.insert(hid, hero);
+        self.heroes.insert(hid, HeroInstance::new(hid, htid, initial_level.max(1)));
         self.bump_revision();
         Ok(hid)
     }
 
-    /// Legacy `level_up_hero` (`hero.heroLevelUp`), deducting explicit `copper_cost` and `soul_cost`.
-    pub fn level_up_hero(
-        &mut self,
-        hid: u64,
-        levels: u32,
-        copper_cost: u64,
-        soul_cost: u64,
-        now_ts: u64,
-    ) -> Result<HeroLevelUpOutcome> {
-        if levels == 0 {
-            return Err(PlayerError::InvalidParameter("levels must be > 0".into()));
-        }
-        let hero = self
-            .heroes
-            .get(&hid)
-            .ok_or(PlayerError::HeroNotFound(hid))?;
+    pub fn level_up_hero(&mut self, hid: u64, levels: u32, copper_cost: u64, soul_cost: u64, now_ts: u64) -> Result<HeroLevelUpOutcome> {
+        if levels == 0 { return Err(PlayerError::InvalidParameter("levels must be > 0".into())); }
+        let hero = self.heroes.get(&hid).ok_or(PlayerError::HeroNotFound(hid))?;
         if hero.is_protagonist() {
-            return Err(PlayerError::InvalidParameter(
-                "protagonist level tracks PlayerProfile.level via add_player_exp".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("protagonist level tracks PlayerProfile.level via add_player_exp".into()));
         }
+        for (ct, cost) in [(CurrencyType::Copper, copper_cost), (CurrencyType::HeroSoul, soul_cost)] {
+            if self.currency(ct) < cost {
+                return Err(PlayerError::InsufficientCurrency { currency: ct.vnsg2_key(), available: self.currency(ct), required: cost });
+            }
+        }
+        if copper_cost > 0 { self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?; }
+        if soul_cost > 0 { self.consume_currency(CurrencyType::HeroSoul, soul_cost, now_ts)?; }
 
-        if self.currency(CurrencyType::Copper) < copper_cost {
-            return Err(PlayerError::InsufficientCurrency {
-                currency: CurrencyType::Copper.vnsg2_key(),
-                available: self.currency(CurrencyType::Copper),
-                required: copper_cost,
-            });
-        }
-        if self.currency(CurrencyType::HeroSoul) < soul_cost {
-            return Err(PlayerError::InsufficientCurrency {
-                currency: CurrencyType::HeroSoul.vnsg2_key(),
-                available: self.currency(CurrencyType::HeroSoul),
-                required: soul_cost,
-            });
-        }
-
-        if copper_cost > 0 {
-            self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
-        }
-        if soul_cost > 0 {
-            self.consume_currency(CurrencyType::HeroSoul, soul_cost, now_ts)?;
-        }
-
-        let hero_mut = self.heroes.get_mut(&hid).expect("verified above");
+        let hero_mut = self.heroes.get_mut(&hid).expect("verified");
         let old_level = hero_mut.level;
         hero_mut.level = hero_mut.level.saturating_add(levels);
-        let new_level = hero_mut.level;
-        let exp = hero_mut.exp;
-
+        let (new_level, exp) = (hero_mut.level, hero_mut.exp);
         self.recalculate_fight_force();
         self.bump_revision();
-        Ok(HeroLevelUpOutcome {
-            hid,
-            old_level,
-            new_level,
-            exp,
-        })
+        Ok(HeroLevelUpOutcome { hid, old_level, new_level, exp })
     }
 
-    /// Authentic `vnsg2` hero level-up (`hero_level_up_vnsg2`), consuming bag EXP pills
-    /// (`10011..=10014` and `17001..=17004`: `300 / 1_500 / 5_000 / 10_000` EXP) + silver (`copper`),
-    /// capped at `self.level.max(20)` (or `210` max curve level), returning `{ newlv, old_lv, exp_delta, bag_deltas }`.
-    pub fn hero_level_up_vnsg2(
-        &mut self,
-        hid: u64,
-        add_lv_count: u32,
-        now_ts: u64,
-    ) -> Result<HeroLevelUpVnsg2Outcome> {
-        if add_lv_count == 0 {
-            return Err(PlayerError::InvalidParameter(
-                "add_lv_count must be > 0".into(),
-            ));
-        }
-        let hero = self
-            .heroes
-            .get(&hid)
-            .ok_or(PlayerError::HeroNotFound(hid))?;
+    pub fn hero_level_up_vnsg2(&mut self, hid: u64, add_lv_count: u32, now_ts: u64) -> Result<HeroLevelUpVnsg2Outcome> {
+        if add_lv_count == 0 { return Err(PlayerError::InvalidParameter("add_lv_count must be > 0".into())); }
+        let hero = self.heroes.get(&hid).ok_or(PlayerError::HeroNotFound(hid))?;
         if hero.is_protagonist() {
-            return Err(PlayerError::InvalidParameter(
-                "protagonist level tracks PlayerProfile.level via add_player_exp".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("protagonist level tracks PlayerProfile.level via add_player_exp".into()));
         }
-
-        let old_lv = hero.level;
-        let old_exp = hero.exp;
-        let max_lv = self.level.max(old_lv).min(210);
-        let target_lv = old_lv.saturating_add(add_lv_count).min(max_lv);
+        let (old_lv, old_exp) = (hero.level, hero.exp);
+        let target_lv = old_lv.saturating_add(add_lv_count).min(self.level.max(old_lv).min(210));
         if target_lv <= old_lv {
-            return Err(PlayerError::InvalidParameter(
-                "hero has already reached the level cap".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("hero has already reached the level cap".into()));
         }
 
-        let curve_id = gserver_data::authentic_hero(hero.htid)
-            .map(|h| h.exp_id)
+        let curve_id = gserver_data::authentic_hero(hero.htid).map(|h| h.exp_id)
             .or_else(|| gserver_data::hero_by_htid(hero.htid).map(|h| h.exp_curve_id))
             .unwrap_or(4);
         let (needed_exp, dst_base_exp) = if let Some(curve) = gserver_data::authentic_exp_curve(curve_id) {
-            let cur_tot = old_exp.max(curve.total_exp_for_level(old_lv));
-            let dst_tot = curve.total_exp_for_level(target_lv);
-            (
-                dst_tot
-                    .saturating_sub(cur_tot)
-                    .max(u64::from(target_lv - old_lv) * 300),
-                dst_tot,
-            )
+            let (cur_tot, dst_tot) = (old_exp.max(curve.total_exp_for_level(old_lv)), curve.total_exp_for_level(target_lv));
+            (dst_tot.saturating_sub(cur_tot).max(u64::from(target_lv - old_lv) * 300), dst_tot)
         } else if let Some(curve) = gserver_data::exp_curve_by_id(curve_id) {
-            let cur_tot = old_exp.max(curve.total_exp_for_level(old_lv));
-            let dst_tot = curve.total_exp_for_level(target_lv);
-            (
-                dst_tot
-                    .saturating_sub(cur_tot)
-                    .max(u64::from(target_lv - old_lv) * 300),
-                dst_tot,
-            )
+            let (cur_tot, dst_tot) = (old_exp.max(curve.total_exp_for_level(old_lv)), curve.total_exp_for_level(target_lv));
+            (dst_tot.saturating_sub(cur_tot).max(u64::from(target_lv - old_lv) * 300), dst_tot)
         } else {
             (u64::from(target_lv - old_lv) * 600, old_exp)
         };
 
-        // Gather available authentic EXP books (`17001..=17004` in `item_normal.db`)
-        let pill_defs: [(u32, u64); 4] = [
-            (17_004, 10_000),
-            (17_003, 5_000),
-            (17_002, 1_500),
-            (17_001, 300),
-        ];
-
-        let mut total_avail_exp = 0u64;
-        for &(ptid, pval) in &pill_defs {
-            total_avail_exp = total_avail_exp
-                .saturating_add(self.inventory.count_by_template(ptid).saturating_mul(pval));
-        }
+        let total_avail_exp: u64 = EXP_PILLS.iter()
+            .fold(0u64, |acc, &(ptid, pval)| acc.saturating_add(self.inventory.count_by_template(ptid).saturating_mul(pval)));
         if total_avail_exp < needed_exp {
-            return Err(PlayerError::InsufficientItemCount {
-                template_id: 17_001,
-                available: total_avail_exp,
-                required: needed_exp,
-            });
+            return Err(PlayerError::InsufficientItemCount { template_id: 17_001, available: total_avail_exp, required: needed_exp });
         }
 
-        let mut rem_exp = needed_exp;
-        let mut to_consume: Vec<(u32, u32, u64)> = Vec::new();
-        // First pass: exact/floor consumption from high-tier down
-        for &(ptid, pval) in &pill_defs {
-            if rem_exp == 0 {
-                break;
-            }
-            let avail = self.inventory.count_by_template(ptid);
-            if avail == 0 {
-                continue;
-            }
-            let take = (rem_exp / pval).min(avail);
+        let (mut rem_exp, mut to_consume) = (needed_exp, Vec::<(u32, u32, u64)>::new());
+        for &(ptid, pval) in &EXP_PILLS {
+            if rem_exp == 0 { break; }
+            let take = (rem_exp / pval).min(self.inventory.count_by_template(ptid));
             if take > 0 {
                 to_consume.push((ptid, take as u32, pval));
                 rem_exp -= take * pval;
             }
         }
-        // Second pass: if remainder > 0, top off with smallest available pill
         if rem_exp > 0 {
-            for &(ptid, pval) in pill_defs.iter().rev() {
-                let already_taken = to_consume
-                    .iter()
-                    .find(|&&(t, _, _)| t == ptid)
-                    .map(|&(_, c, _)| u64::from(c))
-                    .unwrap_or(0);
-                let avail = self.inventory.count_by_template(ptid).saturating_sub(already_taken);
+            for &(ptid, pval) in EXP_PILLS.iter().rev() {
+                let already = to_consume.iter().find(|&&(t, _, _)| t == ptid).map_or(0, |&(_, c, _)| u64::from(c));
+                let avail = self.inventory.count_by_template(ptid).saturating_sub(already);
                 if avail > 0 {
                     let take = rem_exp.div_ceil(pval).min(avail);
                     if let Some(entry) = to_consume.iter_mut().find(|e| e.0 == ptid) {
@@ -4384,25 +2356,16 @@ impl PlayerProfile {
                         to_consume.push((ptid, take as u32, pval));
                     }
                     rem_exp = rem_exp.saturating_sub(take * pval);
-                    if rem_exp == 0 {
-                        break;
-                    }
+                    if rem_exp == 0 { break; }
                 }
             }
         }
 
-        let total_exp_fed: u64 = to_consume
-            .iter()
-            .map(|&(_, c, pval)| u64::from(c) * pval)
-            .sum();
-        let copper_cost = total_exp_fed; // 1 copper per EXP point (`enhance_provide_cost_copper`)
-        self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
-
-        let mut bag_deltas = BagDelta::new();
-        let mut item_cost = BTreeMap::new();
+        let total_exp_fed: u64 = to_consume.iter().map(|&(_, c, pval)| u64::from(c) * pval).sum();
+        self.consume_currency(CurrencyType::Copper, total_exp_fed, now_ts)?;
+        let (mut bag_deltas, mut item_cost) = (BagDelta::new(), BTreeMap::new());
         for (ptid, cnt, _) in to_consume {
-            let (_, d) = self.remove_item_by_template_with_delta(ptid, cnt)?;
-            bag_deltas.merge(d);
+            bag_deltas.merge(self.remove_item_by_template_with_delta(ptid, cnt)?.1);
             *item_cost.entry(ptid).or_insert(0) += cnt;
         }
 
@@ -4410,285 +2373,135 @@ impl PlayerProfile {
         let hero_mut = self.heroes.get_mut(&hid).expect("verified");
         hero_mut.level = target_lv;
         hero_mut.exp = dst_base_exp.saturating_add(leftover_exp);
-
         self.recalculate_fight_force();
         self.bump_revision();
-        Ok(HeroLevelUpVnsg2Outcome {
-            hid,
-            old_lv,
-            newlv: target_lv,
-            exp: leftover_exp,
-            exp_delta: total_exp_fed,
-            copper_spent: copper_cost,
-            item_cost,
-            bag_deltas,
-        })
+        Ok(HeroLevelUpVnsg2Outcome { hid, old_lv, newlv: target_lv, exp: leftover_exp, exp_delta: total_exp_fed, copper_spent: total_exp_fed, item_cost, bag_deltas })
     }
 
-    /// Legacy `evolve_hero` (`evolve_level + 1`), consuming caller-supplied `sacrifice_hids`.
-    pub fn evolve_hero(
-        &mut self,
-        hid: u64,
-        sacrifice_hids: &[u64],
-        copper_cost: u64,
-        now_ts: u64,
-    ) -> Result<u32> {
-        if !self.heroes.contains_key(&hid) {
-            return Err(PlayerError::HeroNotFound(hid));
-        }
-
+    pub fn evolve_hero(&mut self, hid: u64, sacrifice_hids: &[u64], copper_cost: u64, now_ts: u64) -> Result<u32> {
+        if !self.heroes.contains_key(&hid) { return Err(PlayerError::HeroNotFound(hid)); }
         let mut seen = BTreeSet::new();
         for &sac_hid in sacrifice_hids {
-            if sac_hid == hid {
-                return Err(PlayerError::InvalidParameter(
-                    "cannot sacrifice target hero into itself".into(),
-                ));
-            }
-            if !seen.insert(sac_hid) {
-                return Err(PlayerError::InvalidParameter(format!(
-                    "duplicate sacrifice hid={sac_hid}"
-                )));
-            }
-            let sac = self
-                .heroes
-                .get(&sac_hid)
-                .ok_or(PlayerError::HeroNotFound(sac_hid))?;
-            if sac.is_protagonist() {
-                return Err(PlayerError::ProtagonistCannotBeRemoved { hid: sac_hid });
-            }
-            if sac.is_lock != 0 {
-                return Err(PlayerError::InvalidParameter(format!(
-                    "locked hero hid={sac_hid} cannot be sacrificed"
-                )));
-            }
-            if self.formation.is_hero_deployed(sac_hid) {
-                return Err(PlayerError::InvalidParameter(format!(
-                    "deployed hero hid={sac_hid} cannot be sacrificed"
-                )));
-            }
+            if sac_hid == hid { return Err(PlayerError::InvalidParameter("cannot sacrifice target hero into itself".into())); }
+            if !seen.insert(sac_hid) { return Err(PlayerError::InvalidParameter(format!("duplicate sacrifice hid={sac_hid}"))); }
+            let sac = self.heroes.get(&sac_hid).ok_or(PlayerError::HeroNotFound(sac_hid))?;
+            if sac.is_protagonist() { return Err(PlayerError::ProtagonistCannotBeRemoved { hid: sac_hid }); }
+            if sac.is_lock != 0 { return Err(PlayerError::InvalidParameter(format!("locked hero hid={sac_hid} cannot be sacrificed"))); }
+            if self.formation.is_hero_deployed(sac_hid) { return Err(PlayerError::InvalidParameter(format!("deployed hero hid={sac_hid} cannot be sacrificed"))); }
         }
-
-        if copper_cost > 0 {
-            self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
-        }
-
-        for &sac_hid in sacrifice_hids {
-            self.heroes.remove(&sac_hid);
-        }
-
-        let new_evolve = {
-            let target = self.heroes.get_mut(&hid).expect("verified above");
-            target.evolve_level = target.evolve_level.saturating_add(1);
-            target.evolve_level
-        };
-
+        if copper_cost > 0 { self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?; }
+        for &sac_hid in sacrifice_hids { self.heroes.remove(&sac_hid); }
+        let target = self.heroes.get_mut(&hid).expect("verified");
+        target.evolve_level = target.evolve_level.saturating_add(1);
+        let new_evolve = target.evolve_level;
         self.recalculate_fight_force();
         self.bump_revision();
         Ok(new_evolve)
     }
 
-    /// Authentic `vnsg2` hero evolve (`evolve_hero_vnsg2`), auto-picking unlocked, undeployed
-    /// duplicate heroes (`htid` match when `evolve_level >= 3`) + `10010` (`Tiến Cấp Đơn`) pills + silver,
-    /// returning `{ new_evolve_lv, del_hero_hids, bag_deltas }`.
-    pub fn evolve_hero_vnsg2(
-        &mut self,
-        hid: u64,
-        one_key: bool,
-        now_ts: u64,
-    ) -> Result<HeroEvolveVnsg2Outcome> {
-        let hero = self
-            .heroes
-            .get(&hid)
-            .ok_or(PlayerError::HeroNotFound(hid))?;
-        let old_ev = hero.evolve_level;
-        let target_htid = hero.htid;
-        let is_protag = hero.is_protagonist();
+    pub fn evolve_hero_vnsg2(&mut self, hid: u64, one_key: bool, now_ts: u64) -> Result<HeroEvolveVnsg2Outcome> {
+        let hero = self.heroes.get(&hid).ok_or(PlayerError::HeroNotFound(hid))?;
+        let (old_ev, target_htid, is_protag) = (hero.evolve_level, hero.htid, hero.is_protagonist());
+        let (mut cur_ev, mut pills_used, mut del_hero_hids, mut bag_deltas) = (old_ev, 0u32, Vec::new(), BagDelta::new());
 
-        let mut cur_ev = old_ev;
-        let mut del_hero_hids = Vec::new();
-        let mut pills_used = 0u32;
-        let mut copper_spent = 0u64;
-        let mut bag_deltas = BagDelta::new();
-
-        loop {
-            if cur_ev >= 25 {
-                break;
-            }
+        while cur_ev < 25 {
             let step_pills = (cur_ev + 1) * 5;
-            // Authentic `hero_progress.db`: `progress_copper_cost = 0` for all 100% of heroes.
-            let step_copper = 0u64;
-            let need_dup = if !is_protag && cur_ev >= 3 { 1usize } else { 0usize };
-
-            // Find unlocked, undeployed duplicate hero(es) if required
+            let need_dup = usize::from(!is_protag && cur_ev >= 3);
             let mut step_dups = Vec::new();
             if need_dup > 0 {
-                for (&cand_hid, cand) in &self.heroes {
-                    if cand_hid != hid
-                        && !del_hero_hids.contains(&cand_hid)
-                        && cand.htid == target_htid
-                        && !cand.is_protagonist()
-                        && cand.is_lock == 0
-                        && !self.formation.is_hero_deployed(cand_hid)
-                    {
-                        step_dups.push(cand_hid);
-                        if step_dups.len() == need_dup {
-                            break;
-                        }
-                    }
-                }
+                step_dups.extend(
+                    self.heroes.iter()
+                        .filter(|(&cid, c)| cid != hid && !del_hero_hids.contains(&cid) && c.htid == target_htid && !c.is_protagonist() && c.is_lock == 0 && !self.formation.is_hero_deployed(cid))
+                        .map(|(&cid, _)| cid)
+                        .take(need_dup),
+                );
                 if step_dups.len() < need_dup {
                     if cur_ev == old_ev {
-                        return Err(PlayerError::InvalidParameter(format!(
-                            "evolve_level {} -> {} requires {need_dup} unlocked undeployed duplicate hero(es) of htid={target_htid}",
-                            cur_ev,
-                            cur_ev + 1
-                        )));
+                        return Err(PlayerError::InvalidParameter(format!("evolve_level {} -> {} requires {need_dup} unlocked undeployed duplicate hero(es) of htid={target_htid}", cur_ev, cur_ev + 1)));
                     }
                     break;
                 }
             }
-
-            if self.inventory.count_by_template(10_010) < u64::from(step_pills) {
+            let avail_pills = self.inventory.count_by_template(10_010);
+            if avail_pills < u64::from(step_pills) {
                 if cur_ev == old_ev {
-                    return Err(PlayerError::InsufficientItemCount {
-                        template_id: 10_010,
-                        available: self.inventory.count_by_template(10_010),
-                        required: u64::from(step_pills),
-                    });
+                    return Err(PlayerError::InsufficientItemCount { template_id: 10_010, available: avail_pills, required: u64::from(step_pills) });
                 }
                 break;
             }
-            if self.currency(CurrencyType::Copper) < step_copper {
-                if cur_ev == old_ev {
-                    return Err(PlayerError::InsufficientCurrency {
-                        currency: CurrencyType::Copper.vnsg2_key(),
-                        available: self.currency(CurrencyType::Copper),
-                        required: step_copper,
-                    });
-                }
-                break;
-            }
-
-            self.consume_currency(CurrencyType::Copper, step_copper, now_ts)?;
-            let (_, d) = self.remove_item_by_template_with_delta(10_010, step_pills)?;
-            bag_deltas.merge(d);
-
+            self.consume_currency(CurrencyType::Copper, 0, now_ts)?;
+            bag_deltas.merge(self.remove_item_by_template_with_delta(10_010, step_pills)?.1);
             for dup_hid in step_dups {
                 self.heroes.remove(&dup_hid);
                 del_hero_hids.push(dup_hid);
             }
-
             cur_ev += 1;
             pills_used += step_pills;
-            copper_spent += step_copper;
-
-            if !one_key {
-                break;
-            }
+            if !one_key { break; }
         }
 
         if cur_ev == old_ev {
-            return Err(PlayerError::InvalidParameter(
-                "hero has reached maximum evolve_level".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("hero has reached maximum evolve_level".into()));
         }
-
         self.heroes.get_mut(&hid).expect("verified").evolve_level = cur_ev;
         self.recalculate_fight_force();
         self.bump_revision();
-
-        Ok(HeroEvolveVnsg2Outcome {
-            hid,
-            old_evolve_lv: old_ev,
-            new_evolve_lv: cur_ev,
-            del_hero_hids,
-            pills_used,
-            copper_spent,
-            bag_deltas,
-        })
+        Ok(HeroEvolveVnsg2Outcome { hid, old_evolve_lv: old_ev, new_evolve_lv: cur_ev, del_hero_hids, pills_used, copper_spent: 0, bag_deltas })
     }
 
-    /// Legacy `upgrade_hero` (`hero.upgrade`: `upgrade_level + 1`).
     pub fn upgrade_hero(&mut self, hid: u64, copper_cost: u64, now_ts: u64) -> Result<u32> {
-        if !self.heroes.contains_key(&hid) {
-            return Err(PlayerError::HeroNotFound(hid));
-        }
-        if copper_cost > 0 {
-            self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
-        }
-        let next = {
-            let h = self.heroes.get_mut(&hid).expect("verified above");
-            h.upgrade_level = h.upgrade_level.saturating_add(1);
-            h.upgrade_level
-        };
+        if !self.heroes.contains_key(&hid) { return Err(PlayerError::HeroNotFound(hid)); }
+        if copper_cost > 0 { self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?; }
+        let h = self.heroes.get_mut(&hid).expect("verified");
+        h.upgrade_level = h.upgrade_level.saturating_add(1);
+        let next = h.upgrade_level;
         self.recalculate_fight_force();
         self.bump_revision();
         Ok(next)
     }
 
-    /// Quality promotion (`upgrade_hero_quality` / `evolve.surmount`): promotes `htid` along
-    /// curated `red_evolved_htid -> gold_htid -> dark_gold_htid -> purple_gold_htid -> color_gold_htid`
-    /// (or increments `upgrade_level` & `gold_rank`), returning the updated `htid`.
     pub fn upgrade_hero_quality(&mut self, hid: u64, now_ts: u64) -> Result<u32> {
-        let hero = self
-            .heroes
-            .get(&hid)
-            .ok_or(PlayerError::HeroNotFound(hid))?;
-        let cur_htid = hero.htid;
-        let copper_cost = 50_000u64;
-        self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
+        let cur_htid = self.heroes.get(&hid).ok_or(PlayerError::HeroNotFound(hid))?.htid;
+        self.consume_currency(CurrencyType::Copper, 50_000, now_ts)?;
 
         let h = self.heroes.get_mut(&hid).expect("verified");
         if h.is_protagonist() {
-            if let Some(prot) = gserver_data::PROTAGONISTS
-                .iter()
+            if let Some(&next_htid) = gserver_data::PROTAGONISTS.iter()
                 .find(|p| p.quality_htids.contains(&cur_htid))
+                .and_then(|p| p.quality_htids.iter().position(|&id| id == cur_htid).and_then(|pos| p.quality_htids.get(pos + 1)))
             {
-                if let Some(pos) = prot.quality_htids.iter().position(|&id| id == cur_htid) {
-                    if let Some(&next_htid) = prot.quality_htids.get(pos + 1) {
-                        h.htid = next_htid;
-                        self.utid = next_htid;
-                    }
-                }
+                h.htid = next_htid;
+                self.utid = next_htid;
             }
         } else if let Some(tpl) = gserver_data::hero_by_htid(cur_htid) {
-            let next_htid = if cur_htid == tpl.htid && tpl.red_evolved_htid > 0 {
-                tpl.red_evolved_htid
+            if cur_htid == tpl.htid && tpl.red_evolved_htid > 0 {
+                h.htid = tpl.red_evolved_htid;
             } else if cur_htid == tpl.red_evolved_htid && tpl.gold_htid > 0 {
                 h.gold_rank = h.gold_rank.max(1);
-                tpl.gold_htid
+                h.htid = tpl.gold_htid;
             } else if cur_htid == tpl.gold_htid && tpl.dark_gold_htid > 0 {
                 h.dark_gold_rank = h.dark_gold_rank.max(1);
-                tpl.dark_gold_htid
+                h.htid = tpl.dark_gold_htid;
             } else if cur_htid == tpl.dark_gold_htid && tpl.purple_gold_htid > 0 {
                 h.purple_gold_rank = h.purple_gold_rank.max(1);
-                tpl.purple_gold_htid
+                h.htid = tpl.purple_gold_htid;
             } else if cur_htid == tpl.purple_gold_htid && tpl.color_gold_htid > 0 {
                 h.color_gold_rank = h.color_gold_rank.max(1);
-                tpl.color_gold_htid
-            } else {
-                cur_htid
-            };
-            h.htid = next_htid;
+                h.htid = tpl.color_gold_htid;
+            }
         }
         h.upgrade_level = h.upgrade_level.saturating_add(1);
         let new_htid = h.htid;
-
         self.recalculate_fight_force();
         self.bump_revision();
         Ok(new_htid)
     }
 
-    /// Awaken a hero (`hero.awake` / `awake_hero`), advancing `awake_level` (`0..9 -> +1 awake_rank`).
-    /// Consumes `AwakeArmCoin` (`100`) + `Copper` (`10_000`) (or bag `10_015` awake stones if present).
     pub fn awake_hero(&mut self, hid: u64, now_ts: u64) -> Result<(u32, u32, BagDelta)> {
-        if !self.heroes.contains_key(&hid) {
-            return Err(PlayerError::HeroNotFound(hid));
-        }
+        if !self.heroes.contains_key(&hid) { return Err(PlayerError::HeroNotFound(hid)); }
         let mut delta = BagDelta::new();
         if self.inventory.count_by_template(10_015) >= 5 {
-            let (_, d) = self.remove_item_by_template_with_delta(10_015, 5)?;
-            delta.merge(d);
+            delta.merge(self.remove_item_by_template_with_delta(10_015, 5)?.1);
         } else {
             self.consume_currency(CurrencyType::AwakeArmCoin, 100, now_ts)?;
         }
@@ -4708,121 +2521,57 @@ impl PlayerProfile {
         Ok(res)
     }
 
-    /// Lock or unlock a hero (`hero.lock` / `hero.unLock`).
     pub fn set_hero_lock(&mut self, hid: u64, locked: bool) -> Result<()> {
-        let hero = self
-            .heroes
-            .get_mut(&hid)
-            .ok_or(PlayerError::HeroNotFound(hid))?;
-        hero.is_lock = u8::from(locked);
+        self.heroes.get_mut(&hid).ok_or(PlayerError::HeroNotFound(hid))?.is_lock = u8::from(locked);
         self.bump_revision();
         Ok(())
     }
 
-    /// Exact `level_up_cost.db` cost in `15005` (`Tướng Tinh Thạch`) for lighting
-    /// star position `pos` (`1..=8`) at `star_level_idx` (`0`-based tier).
     fn hero_star_stone_cost(pos: u32, star_level_idx: u32) -> u32 {
-        let tier = star_level_idx / 5;
-        match pos {
-            1 => 1 + tier,
-            2 => 2 + 2 * tier,
-            3 => 2 + 3 * tier,
-            4 => 3 + 3 * tier,
-            5 | 6 => 4 + 4 * tier,
-            7 => 5 + 5 * tier,
-            _ => 6 + 6 * tier,
-        }
+        let t = star_level_idx / 5;
+        match pos { 1 => 1 + t, 2 => 2 + 2 * t, 3 => 2 + 3 * t, 4 => 3 + 3 * t, 5 | 6 => 4 + 4 * t, 7 => 5 + 5 * t, _ => 6 + 6 * t }
     }
 
-    /// Advance hero star chart (`herostar.levelUp` / `herostar.oneKeylevelUp`),
-    /// deducting authentic `15005` (`Tướng Tinh Thạch`) from `level_up_cost.db`
-    /// across `HERO_STAR_MAX = 8` positions and returning `(star_level, star_pos, BagDelta)`.
-    pub fn upgrade_hero_star(
-        &mut self,
-        hid: u64,
-        auto_steps: bool,
-        _now_ts: u64,
-    ) -> Result<(u32, u32, BagDelta)> {
-        const HERO_STAR_MAX: u32 = 8;
-        const STAR_STONE_TID: u32 = 15_005;
+    pub fn upgrade_hero_star(&mut self, hid: u64, auto_steps: bool, _now_ts: u64) -> Result<(u32, u32, BagDelta)> {
+        let h_ref = self.heroes.get(&hid).ok_or(PlayerError::HeroNotFound(hid))?;
+        let (mut cur_lv, mut cur_pos) = (h_ref.hero_star_level, h_ref.hero_star_pos);
+        let mut remaining = self.inventory.count_by_template(15_005);
+        let (mut total_needed, mut steps_done, mut first_need) = (0u32, 0u32, 0u32);
 
-        let (mut cur_lv, mut cur_pos) = {
-            let Some(h) = self.heroes.get(&hid) else {
-                return Err(PlayerError::HeroNotFound(hid));
-            };
-            (h.hero_star_level, h.hero_star_pos)
-        };
-
-        let max_steps = if auto_steps { 10u32 } else { 1u32 };
-        let have_stones = self.inventory.count_by_template(STAR_STONE_TID);
-        let mut remaining = have_stones;
-        let mut total_stones_needed = 0u32;
-        let mut steps_done = 0u32;
-        let mut first_step_need = 0u32;
-
-        for _ in 0..max_steps {
-            let (next_pos, cost_lv_idx, next_lv) = if cur_pos >= HERO_STAR_MAX {
-                (1u32, cur_lv, cur_lv.saturating_add(1))
+        for _ in 0..(if auto_steps { 10 } else { 1 }) {
+            let (next_pos, cost_lv_idx, next_lv) = if cur_pos >= 8 {
+                (1, cur_lv, cur_lv.saturating_add(1))
             } else if cur_pos == 0 && cur_lv == 0 {
-                (1u32, 0u32, 1u32)
+                (1, 0, 1)
             } else {
-                (
-                    cur_pos.saturating_add(1),
-                    cur_lv.saturating_sub(1),
-                    cur_lv.max(1),
-                )
+                (cur_pos.saturating_add(1), cur_lv.saturating_sub(1), cur_lv.max(1))
             };
             let need = Self::hero_star_stone_cost(next_pos, cost_lv_idx);
-            if steps_done == 0 {
-                first_step_need = need;
-            }
-            if remaining < u64::from(need) {
-                break;
-            }
+            if steps_done == 0 { first_need = need; }
+            if remaining < u64::from(need) { break; }
             remaining -= u64::from(need);
-            total_stones_needed = total_stones_needed.saturating_add(need);
-            cur_pos = next_pos;
-            cur_lv = next_lv;
-            steps_done += 1;
+            total_needed = total_needed.saturating_add(need);
+            (cur_pos, cur_lv, steps_done) = (next_pos, next_lv, steps_done + 1);
         }
-
         if steps_done == 0 {
-            self.remove_item_by_template_with_delta(STAR_STONE_TID, first_step_need.max(1))?;
+            self.remove_item_by_template_with_delta(15_005, first_need.max(1))?;
         }
-
-        let (_, delta) = self.remove_item_by_template_with_delta(STAR_STONE_TID, total_stones_needed)?;
-
+        let (_, delta) = self.remove_item_by_template_with_delta(15_005, total_needed)?;
         let h = self.heroes.get_mut(&hid).expect("verified");
-        h.hero_star_pos = cur_pos;
-        h.hero_star_level = cur_lv.max(1);
+        (h.hero_star_pos, h.hero_star_level) = (cur_pos, cur_lv.max(1));
         let out = (h.hero_star_level, h.hero_star_pos, delta);
         self.recalculate_fight_force();
         self.bump_revision();
         Ok(out)
     }
 
-    /// Wash / cultivate hero attributes (`hero.wash` / `hero.replaceWash`), updating `va_hero.wash`.
-    pub fn wash_hero(
-        &mut self,
-        hid: u64,
-        times: u32,
-        apply_replace: bool,
-        use_gold: bool,
-        now_ts: u64,
-    ) -> Result<(JsonValue, BagDelta)> {
-        if !self.heroes.contains_key(&hid) {
-            return Err(PlayerError::HeroNotFound(hid));
-        }
+    pub fn wash_hero(&mut self, hid: u64, times: u32, apply_replace: bool, use_gold: bool, now_ts: u64) -> Result<(JsonValue, BagDelta)> {
+        if !self.heroes.contains_key(&hid) { return Err(PlayerError::HeroNotFound(hid)); }
         let mut delta = BagDelta::new();
-
         if apply_replace {
             let h = self.heroes.get_mut(&hid).expect("verified");
-            for (k, v) in h.va_last_wash.clone() {
-                h.va_use_wash.insert(k, v);
-            }
-            h.va_last_wash.clear();
-            let info = h.to_vnsg2_hero_info();
-            let wash = info.get("va_hero").and_then(|v| v.get("wash")).cloned().unwrap_or_else(JsonValue::empty_object);
+            for (k, v) in std::mem::take(&mut h.va_last_wash) { h.va_use_wash.insert(k, v); }
+            let wash = h.to_vnsg2_hero_info().get("va_hero").and_then(|v| v.get("wash")).cloned().unwrap_or_else(JsonValue::empty_object);
             self.recalculate_fight_force();
             self.bump_revision();
             return Ok((wash, delta));
@@ -4832,1255 +2581,478 @@ impl PlayerProfile {
         if use_gold {
             self.consume_currency(CurrencyType::Gold, u64::from(steps) * 10, now_ts)?;
         } else if self.inventory.count_by_template(10_017) >= u64::from(steps) {
-            let (_, d) = self.remove_item_by_template_with_delta(10_017, steps)?;
-            delta.merge(d);
+            delta.merge(self.remove_item_by_template_with_delta(10_017, steps)?.1);
         } else {
             self.consume_currency(CurrencyType::Copper, u64::from(steps) * 5_000, now_ts)?;
         }
 
         let h = self.heroes.get_mut(&hid).expect("verified");
         h.wash_times = h.wash_times.saturating_add(steps);
-        let bonus_base = i64::from(steps) * 15;
-        let mut cand = BTreeMap::new();
-        cand.insert("1".into(), JsonValue::from(bonus_base * 5)); // HP
-        cand.insert("9".into(), JsonValue::from(bonus_base));     // ATK
-        cand.insert("4".into(), JsonValue::from(bonus_base / 2 + 1)); // PDEF
-        cand.insert("5".into(), JsonValue::from(bonus_base / 2 + 1)); // MDEF
-        h.va_last_wash = cand;
-
-        let info = h.to_vnsg2_hero_info();
-        let wash = info
-            .get("va_hero")
-            .and_then(|v| v.get("wash"))
-            .cloned()
-            .unwrap_or_else(JsonValue::empty_object);
+        let b = i64::from(steps) * 15;
+        h.va_last_wash = BTreeMap::from([
+            ("1".into(), JsonValue::from(b * 5)),
+            ("9".into(), JsonValue::from(b)),
+            ("4".into(), JsonValue::from(b / 2 + 1)),
+            ("5".into(), JsonValue::from(b / 2 + 1)),
+        ]);
+        let wash = h.to_vnsg2_hero_info().get("va_hero").and_then(|v| v.get("wash")).cloned().unwrap_or_else(JsonValue::empty_object);
         self.bump_revision();
         Ok((wash, delta))
     }
 
-    /// Locate a mutable `BagItem` by `item_id` across EITHER equipped formation slots OR inventory sub-bags.
-    /// Returns `(item_mut, is_in_bag)`.
+    // ========================================================================
+    // Shared Generic Item Progression Helpers (28 Upgrade Functions Consolidated)
+    // ========================================================================
+
     fn find_item_mut_anywhere(&mut self, item_id: u64) -> Result<(&mut BagItem, bool)> {
-        for m in self.formation.arming.values_mut() {
-            for it in m.values_mut() {
-                if it.item_id == item_id {
-                    return Ok((it, false));
-                }
-            }
-        }
-        for m in self.formation.spirit.values_mut() {
-            for it in m.values_mut() {
-                if it.item_id == item_id {
-                    return Ok((it, false));
-                }
-            }
-        }
-        for it in self
-            .formation
-            .godanimal
-            .values_mut()
-            .chain(self.formation.topanimal.values_mut())
-            .flatten()
+        for it in self.formation.arming.values_mut().flat_map(|m| m.values_mut())
+            .chain(self.formation.spirit.values_mut().flat_map(|m| m.values_mut()))
+            .chain(self.formation.godanimal.values_mut().chain(self.formation.topanimal.values_mut()).flatten())
         {
-            if it.item_id == item_id {
-                return Ok((it, false));
-            }
+            if it.item_id == item_id { return Ok((it, false)); }
         }
         if let Some((_, it)) = self.inventory.get_mut_by_item_id(item_id) {
             return Ok((it, true));
         }
-        Err(PlayerError::ItemNotFound(format!(
-            "no equipped or bag item with item_id={item_id}"
-        )))
+        Err(PlayerError::ItemNotFound(format!("no equipped or bag item with item_id={item_id}")))
     }
 
     pub fn peek_item_anywhere(&self, item_id: u64) -> Result<(BagItem, bool)> {
-        for m in self.formation.arming.values() {
-            for it in m.values() {
-                if it.item_id == item_id {
-                    return Ok((it.clone(), false));
-                }
-            }
-        }
-        for m in self.formation.spirit.values() {
-            for it in m.values() {
-                if it.item_id == item_id {
-                    return Ok((it.clone(), false));
-                }
-            }
-        }
-        for it in self
-            .formation
-            .godanimal
-            .values()
-            .chain(self.formation.topanimal.values())
-            .flatten()
+        for it in self.formation.arming.values().flat_map(|m| m.values())
+            .chain(self.formation.spirit.values().flat_map(|m| m.values()))
+            .chain(self.formation.godanimal.values().chain(self.formation.topanimal.values()).flatten())
         {
-            if it.item_id == item_id {
-                return Ok((it.clone(), false));
-            }
+            if it.item_id == item_id { return Ok((it.clone(), false)); }
         }
         if let Some((_, it)) = self.inventory.get_by_item_id(item_id) {
             return Ok((it.clone(), true));
         }
-        Err(PlayerError::ItemNotFound(format!(
-            "no equipped or bag item with item_id={item_id}"
-        )))
+        Err(PlayerError::ItemNotFound(format!("no equipped or bag item with item_id={item_id}")))
     }
 
-    /// Reinforce an `Arm` item (`forge.reinforce` / `reinforce_arm_vnsg2`):
-    /// `is_once = true` -> `+1` level; `is_once = false` -> `+5` levels, capped at `(player.level * 2).max(20)`.
-    pub fn reinforce_arm_vnsg2(
+    fn require_item_class(&self, item_id: u64, expected: ItemClass, fn_name: &str) -> Result<BagItem> {
+        let (snap, _) = self.peek_item_anywhere(item_id)?;
+        let (class, _) = classify_template_id(snap.item_template_id)?;
+        if class != expected {
+            return Err(PlayerError::InvalidParameter(format!("{fn_name} requires {expected:?} item, got {class:?}")));
+        }
+        Ok(snap)
+    }
+
+    fn mutate_item_and_finish<T>(
         &mut self,
         item_id: u64,
-        is_once: bool,
-        now_ts: u64,
-    ) -> Result<ArmReinforceOutcome> {
-        let (item_snap, in_bag) = self.peek_item_anywhere(item_id)?;
-        let (class, _) = classify_template_id(item_snap.item_template_id)?;
-        if class != ItemClass::Arm {
-            return Err(PlayerError::InvalidParameter(format!(
-                "reinforce_arm_vnsg2 requires Arm item, got {class:?}"
-            )));
-        }
+        bag_deltas: &mut BagDelta,
+        f: impl FnOnce(&mut BagItem) -> T,
+    ) -> Result<T> {
+        let out = {
+            let (it_mut, in_bag) = self.find_item_mut_anywhere(item_id)?;
+            let res = f(it_mut);
+            if in_bag { bag_deltas.record_item(it_mut.clone()); }
+            res
+        };
+        self.recalculate_fight_force();
+        self.bump_revision();
+        Ok(out)
+    }
 
-        let cur_lv = item_snap
-            .va_item_text
-            .get("reinforce_level")
-            .and_then(JsonValue::as_u64)
-            .unwrap_or(1) as u32;
+    fn step_item_field_with_copper(
+        &mut self,
+        item_id: u64,
+        expected: ItemClass,
+        fn_name: &str,
+        key: &str,
+        def_val: u32,
+        copper_cost: u64,
+        now_ts: u64,
+    ) -> Result<(u32, BagDelta)> {
+        self.require_item_class(item_id, expected, fn_name)?;
+        self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
+        let mut bag_deltas = BagDelta::new();
+        let next = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+            let next = va_u32(it, key, def_val) + 1;
+            it.va_item_text.insert(key.into(), JsonValue::from(next));
+            next
+        })?;
+        Ok((next, bag_deltas))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn step_item_exp_with_copper(
+        &mut self,
+        item_id: u64,
+        expected: ItemClass,
+        fn_name: &str,
+        num: u32,
+        copper_per_step: u64,
+        exp_key: &str,
+        lv_key: &str,
+        base_lv: u32,
+        now_ts: u64,
+    ) -> Result<(u32, u64, BagDelta)> {
+        self.require_item_class(item_id, expected, fn_name)?;
+        let steps = num.max(1);
+        self.consume_currency(CurrencyType::Copper, u64::from(steps) * copper_per_step, now_ts)?;
+        let mut bag_deltas = BagDelta::new();
+        let (new_lv, new_exp) = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+            let next_exp = va_u64(it, exp_key, 0).saturating_add(u64::from(steps) * 100);
+            let next_lv = va_u32(it, lv_key, base_lv).max(base_lv + (next_exp / 100) as u32);
+            it.va_item_text.insert(exp_key.into(), JsonValue::from(next_exp));
+            it.va_item_text.insert(lv_key.into(), JsonValue::from(next_lv));
+            (next_lv, next_exp)
+        })?;
+        Ok((new_lv, new_exp, bag_deltas))
+    }
+
+    pub fn reinforce_arm_vnsg2(&mut self, item_id: u64, is_once: bool, now_ts: u64) -> Result<ArmReinforceOutcome> {
+        let snap = self.require_item_class(item_id, ItemClass::Arm, "reinforce_arm_vnsg2")?;
+        let cur_lv = va_u32(&snap, "reinforce_level", 1);
         let cap = (self.level.saturating_mul(2)).max(20);
         if cur_lv >= cap {
-            return Err(PlayerError::InvalidParameter(format!(
-                "arm item_id={item_id} already at reinforce cap {cap}"
-            )));
+            return Err(PlayerError::InvalidParameter(format!("arm item_id={item_id} already at reinforce cap {cap}")));
         }
-
-        let want_add = if is_once { 1 } else { 5 };
-        let up_level = want_add.min(cap - cur_lv);
-        let mut cost_copper = 0u64;
-        for step in 0..up_level {
-            cost_copper += u64::from(cur_lv + step) * 500;
-        }
+        let up_level = (if is_once { 1 } else { 5 }).min(cap - cur_lv);
+        let cost_copper: u64 = (0..up_level).map(|s| u64::from(cur_lv + s) * 500).sum();
         self.consume_currency(CurrencyType::Copper, cost_copper, now_ts)?;
 
         let new_lv = cur_lv + up_level;
         let mut bag_deltas = BagDelta::new();
-        {
-            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
-            let prev_cost = it_mut
-                .va_item_text
-                .get("reinforce_cost")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0);
-            it_mut
-                .va_item_text
-                .insert("reinforce_level".into(), JsonValue::from(new_lv));
-            it_mut.va_item_text.insert(
-                "reinforce_cost".into(),
-                JsonValue::from(prev_cost + cost_copper),
-            );
-            if in_bag {
-                bag_deltas.record_item(it_mut.clone());
-            }
-        }
-
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok(ArmReinforceOutcome {
-            item_id,
-            level: new_lv,
-            up_level,
-            cost_copper,
-            bag_deltas,
-        })
+        self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+            let prev_cost = va_u64(it, "reinforce_cost", 0);
+            it.va_item_text.insert("reinforce_level".into(), JsonValue::from(new_lv));
+            it.va_item_text.insert("reinforce_cost".into(), JsonValue::from(prev_cost + cost_copper));
+        })?;
+        Ok(ArmReinforceOutcome { item_id, level: new_lv, up_level, cost_copper, bag_deltas })
     }
 
-    /// Auto-reinforce all equipped `Arm` pieces on `squad_pos` (`forge.autoReinforceAll` / `auto_reinforce_arm_vnsg2`).
-    ///
-    /// **CRITICAL**: Reinforces **ONLY** `arming` sub-slots `1..=4` (`Weapon`, `Helmet`, `Armor`, `Belt`),
-    /// NEVER touching sub-slots `5..=9` (`AttackTreasure`, `DefenseTreasure`, `Awake`, `Pet`, `GodArm`)!
-    /// Returns `{ [item_id_str]: ArmReinforceStep { level, up_level, cost_copper } }`.
-    pub fn auto_reinforce_arm_vnsg2(
-        &mut self,
-        squad_pos: u8,
-        now_ts: u64,
-    ) -> Result<BTreeMap<String, ArmReinforceStep>> {
+    pub fn auto_reinforce_arm_vnsg2(&mut self, squad_pos: u8, now_ts: u64) -> Result<BTreeMap<String, ArmReinforceStep>> {
         if !(1..=6).contains(&squad_pos) {
-            return Err(PlayerError::InvalidFormationSlot(format!(
-                "squad_pos must be in 1..=6, got {squad_pos}"
-            )));
+            return Err(PlayerError::InvalidFormationSlot(format!("squad_pos must be in 1..=6, got {squad_pos}")));
         }
-
         let cap = (self.level.saturating_mul(2)).max(20);
         let mut slot_items: Vec<(u8, u64, u32)> = Vec::new();
         if let Some(eq_map) = self.formation.arming.get(&squad_pos) {
             for sub_slot in 1..=4u8 {
-                if let Some(it) = eq_map.get(&sub_slot) {
-                    if matches!(classify_template_id(it.item_template_id), Ok((ItemClass::Arm, _))) {
-                        let lv = it
-                            .va_item_text
-                            .get("reinforce_level")
-                            .and_then(JsonValue::as_u64)
-                            .unwrap_or(1) as u32;
-                        slot_items.push((sub_slot, it.item_id, lv));
-                    }
+                if let Some(it) = eq_map.get(&sub_slot).filter(|it| matches!(classify_template_id(it.item_template_id), Ok((ItemClass::Arm, _)))) {
+                    slot_items.push((sub_slot, it.item_id, va_u32(it, "reinforce_level", 1)));
                 }
             }
         }
+        if slot_items.is_empty() { return Ok(BTreeMap::new()); }
 
-        if slot_items.is_empty() {
-            return Ok(BTreeMap::new());
-        }
-
-        // Balanced round-robin leveling across slots 1..=4 so equipment Master resonance stays synchronized!
         let mut levels: Vec<u32> = slot_items.iter().map(|x| x.2).collect();
         let mut costs: Vec<u64> = vec![0; slot_items.len()];
         let mut avail_copper = self.currency(CurrencyType::Copper);
 
-        loop {
-            // Pick the lowest-level arm below cap
-            let mut min_idx = None;
-            let mut min_lv = u32::MAX;
-            for (idx, &lv) in levels.iter().enumerate() {
-                if lv < cap && lv < min_lv {
-                    min_lv = lv;
-                    min_idx = Some(idx);
-                }
-            }
-            let Some(idx) = min_idx else {
-                break;
-            };
+        while let Some((idx, _)) = levels.iter().enumerate().filter(|(_, &lv)| lv < cap).min_by_key(|&(_, &lv)| lv) {
             let step_cost = u64::from(levels[idx]) * 500;
-            if avail_copper < step_cost {
-                break;
-            }
+            if avail_copper < step_cost { break; }
             avail_copper -= step_cost;
             levels[idx] += 1;
             costs[idx] += step_cost;
         }
 
         let total_spent: u64 = costs.iter().sum();
-        if total_spent > 0 {
-            self.consume_currency(CurrencyType::Copper, total_spent, now_ts)?;
-        }
+        if total_spent > 0 { self.consume_currency(CurrencyType::Copper, total_spent, now_ts)?; }
 
         let mut result = BTreeMap::new();
         if let Some(eq_map) = self.formation.arming.get_mut(&squad_pos) {
             for (idx, &(sub_slot, item_id, old_lv)) in slot_items.iter().enumerate() {
-                let new_lv = levels[idx];
-                let up_lv = new_lv.saturating_sub(old_lv);
-                if up_lv > 0 {
+                let (new_lv, up_level) = (levels[idx], levels[idx].saturating_sub(old_lv));
+                if up_level > 0 {
                     if let Some(it) = eq_map.get_mut(&sub_slot) {
-                        let prev_cost = it
-                            .va_item_text
-                            .get("reinforce_cost")
-                            .and_then(JsonValue::as_u64)
-                            .unwrap_or(0);
-                        it.va_item_text
-                            .insert("reinforce_level".into(), JsonValue::from(new_lv));
-                        it.va_item_text.insert(
-                            "reinforce_cost".into(),
-                            JsonValue::from(prev_cost + costs[idx]),
-                        );
+                        let prev_cost = va_u64(it, "reinforce_cost", 0);
+                        it.va_item_text.insert("reinforce_level".into(), JsonValue::from(new_lv));
+                        it.va_item_text.insert("reinforce_cost".into(), JsonValue::from(prev_cost + costs[idx]));
                     }
-                    result.insert(
-                        item_id.to_string(),
-                        ArmReinforceStep {
-                            level: new_lv,
-                            up_level: up_lv,
-                            cost_copper: costs[idx],
-                        },
-                    );
+                    result.insert(item_id.to_string(), ArmReinforceStep { level: new_lv, up_level, cost_copper: costs[idx] });
                 }
             }
         }
-
         self.recalculate_fight_force();
         self.bump_revision();
         Ok(result)
     }
 
-    /// Refine / upgrade an `Arm` item (`forge.upgrade` / `upgrade_arm_vnsg2`), consuming refine stones
-    /// from `mat_map: { [stone_tid]: count }` (`100 exp` per stone, `500 exp` per `progress_level`),
-    /// returning `{ level, exp, bag_deltas }`.
-    pub fn upgrade_arm_vnsg2(
-        &mut self,
-        item_id: u64,
-        mat_map: &BTreeMap<u32, u32>,
-        _now_ts: u64,
-    ) -> Result<ArmUpgradeOutcome> {
+    pub fn upgrade_arm_vnsg2(&mut self, item_id: u64, mat_map: &BTreeMap<u32, u32>, _now_ts: u64) -> Result<ArmUpgradeOutcome> {
         if mat_map.is_empty() {
-            return Err(PlayerError::InvalidParameter(
-                "upgrade_arm_vnsg2 mat_map cannot be empty".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("upgrade_arm_vnsg2 mat_map cannot be empty".into()));
         }
-        let (item_snap, in_bag) = self.peek_item_anywhere(item_id)?;
-        let (class, _) = classify_template_id(item_snap.item_template_id)?;
-        if class != ItemClass::Arm {
-            return Err(PlayerError::InvalidParameter(format!(
-                "upgrade_arm_vnsg2 requires Arm item, got {class:?}"
-            )));
-        }
-
+        self.require_item_class(item_id, ItemClass::Arm, "upgrade_arm_vnsg2")?;
         for (&tid, &cnt) in mat_map {
-            if cnt == 0 {
-                return Err(PlayerError::InvalidParameter(
-                    "material count must be > 0".into(),
-                ));
-            }
+            if cnt == 0 { return Err(PlayerError::InvalidParameter("material count must be > 0".into())); }
             let avail = self.inventory.count_by_template(tid);
             if avail < u64::from(cnt) {
-                return Err(PlayerError::InsufficientItemCount {
-                    template_id: tid,
-                    available: avail,
-                    required: u64::from(cnt),
-                });
+                return Err(PlayerError::InsufficientItemCount { template_id: tid, available: avail, required: u64::from(cnt) });
             }
         }
-
-        let mut bag_deltas = BagDelta::new();
-        let mut added_exp = 0u32;
+        let (mut bag_deltas, mut added_exp) = (BagDelta::new(), 0u32);
         for (&tid, &cnt) in mat_map {
-            let (_, d) = self.remove_item_by_template_with_delta(tid, cnt)?;
-            bag_deltas.merge(d);
-            let stone_exp = match tid {
-                10_014 => 500,
-                10_013 => 250,
-                _ => 100,
-            };
+            bag_deltas.merge(self.remove_item_by_template_with_delta(tid, cnt)?.1);
+            let stone_exp = match tid { 10_014 => 500, 10_013 => 250, _ => 100 };
             added_exp = added_exp.saturating_add(cnt.saturating_mul(stone_exp));
         }
-
-        let (new_lv, new_exp) = {
-            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
-            let mut lv = it_mut
-                .va_item_text
-                .get("progress_level")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0) as u32;
-            let mut exp = it_mut
-                .va_item_text
-                .get("progress_exp")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0) as u32;
-            exp = exp.saturating_add(added_exp);
-            while exp >= 500 && lv < 100 {
-                exp -= 500;
-                lv += 1;
-            }
-            it_mut
-                .va_item_text
-                .insert("progress_level".into(), JsonValue::from(lv));
-            it_mut
-                .va_item_text
-                .insert("progress_exp".into(), JsonValue::from(exp));
-            if in_bag {
-                bag_deltas.record_item(it_mut.clone());
-            }
+        let (level, exp) = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+            let mut lv = va_u32(it, "progress_level", 0);
+            let mut exp = va_u32(it, "progress_exp", 0).saturating_add(added_exp);
+            while exp >= 500 && lv < 100 { exp -= 500; lv += 1; }
+            it.va_item_text.insert("progress_level".into(), JsonValue::from(lv));
+            it.va_item_text.insert("progress_exp".into(), JsonValue::from(exp));
             (lv, exp)
-        };
-
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok(ArmUpgradeOutcome {
-            item_id,
-            level: new_lv,
-            exp: new_exp,
-            bag_deltas,
-        })
+        })?;
+        Ok(ArmUpgradeOutcome { item_id, level, exp, bag_deltas })
     }
 
-    /// Wash / polish an `Arm` item (`forge.wash` / `arm_wash`), updating `va_item_text["wash"]`.
-    pub fn arm_wash(
-        &mut self,
-        item_id: u64,
-        apply_replace: bool,
-        lock_mask: u32,
-        use_gold: bool,
-        now_ts: u64,
-    ) -> Result<(JsonValue, BagDelta)> {
-        let (item_snap, in_bag) = self.peek_item_anywhere(item_id)?;
-        let (class, _) = classify_template_id(item_snap.item_template_id)?;
-        if class != ItemClass::Arm {
-            return Err(PlayerError::InvalidParameter(format!(
-                "arm_wash requires Arm item, got {class:?}"
-            )));
-        }
-
+    pub fn arm_wash(&mut self, item_id: u64, apply_replace: bool, lock_mask: u32, use_gold: bool, now_ts: u64) -> Result<(JsonValue, BagDelta)> {
+        self.require_item_class(item_id, ItemClass::Arm, "arm_wash")?;
         let mut bag_deltas = BagDelta::new();
         if !apply_replace {
-            let locked_lines = lock_mask.count_ones();
-            if use_gold || locked_lines > 0 {
-                self.consume_currency(
-                    CurrencyType::Gold,
-                    10 + u64::from(locked_lines) * 5,
-                    now_ts,
-                )?;
+            let locked = lock_mask.count_ones();
+            if use_gold || locked > 0 {
+                self.consume_currency(CurrencyType::Gold, 10 + u64::from(locked) * 5, now_ts)?;
             } else if self.inventory.count_by_template(10_018) >= 2 {
-                let (_, d) = self.remove_item_by_template_with_delta(10_018, 2)?;
-                bag_deltas.merge(d);
+                bag_deltas.merge(self.remove_item_by_template_with_delta(10_018, 2)?.1);
             } else {
                 self.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
             }
         }
-
-        let wash_val = {
-            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
-            let mut wash_obj = it_mut
-                .va_item_text
-                .get("wash")
-                .and_then(JsonValue::as_object)
-                .cloned()
-                .unwrap_or_default();
+        let wash_val = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+            let mut wash_obj = it.va_item_text.get("wash").and_then(JsonValue::as_object).cloned().unwrap_or_default();
             if apply_replace {
-                if let Some(rep) = wash_obj.remove("replace") {
-                    wash_obj.insert("attr".into(), rep);
-                }
+                if let Some(rep) = wash_obj.remove("replace") { wash_obj.insert("attr".into(), rep); }
             } else {
-                let mut rep = BTreeMap::new();
-                rep.insert("1".into(), JsonValue::from(250u32));
-                rep.insert("9".into(), JsonValue::from(60u32));
-                wash_obj.insert("replace".into(), JsonValue::Object(rep));
+                wash_obj.insert("replace".into(), jobj! { "1" => 250u32, "9" => 60u32 });
             }
             let val = JsonValue::Object(wash_obj);
-            it_mut.va_item_text.insert("wash".into(), val.clone());
-            if in_bag {
-                bag_deltas.record_item(it_mut.clone());
-            }
+            it.va_item_text.insert("wash".into(), val.clone());
             val
-        };
-
-        self.recalculate_fight_force();
-        self.bump_revision();
+        })?;
         Ok((wash_val, bag_deltas))
     }
 
-    /// Discards pending `wash.replace` attrs on an `Arm` item (`forge.armWashCancel`).
     pub fn arm_wash_cancel(&mut self, item_id: u64) -> Result<BagDelta> {
-        let (item_snap, in_bag) = self.peek_item_anywhere(item_id)?;
-        let (class, _) = classify_template_id(item_snap.item_template_id)?;
-        if class != ItemClass::Arm {
-            return Err(PlayerError::InvalidParameter(format!(
-                "arm_wash_cancel requires Arm item, got {class:?}"
-            )));
-        }
+        self.require_item_class(item_id, ItemClass::Arm, "arm_wash_cancel")?;
         let mut bag_deltas = BagDelta::new();
-        {
-            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
-            if let Some(JsonValue::Object(mut wash_obj)) = it_mut.va_item_text.get("wash").cloned()
-            {
-                wash_obj.remove("replace");
-                it_mut
-                    .va_item_text
-                    .insert("wash".into(), JsonValue::Object(wash_obj));
-                if in_bag {
-                    bag_deltas.record_item(it_mut.clone());
-                }
-            }
+        let (it_mut, in_bag) = self.find_item_mut_anywhere(item_id)?;
+        if let Some(JsonValue::Object(mut wash_obj)) = it_mut.va_item_text.get("wash").cloned() {
+            wash_obj.remove("replace");
+            it_mut.va_item_text.insert("wash".into(), JsonValue::Object(wash_obj));
+            if in_bag { bag_deltas.record_item(it_mut.clone()); }
         }
         self.recalculate_fight_force();
         self.bump_revision();
         Ok(bag_deltas)
     }
 
-    /// Transfers/swaps `wash` attrs between two `Arm` items (`forge.armWashTransfer`).
     pub fn arm_wash_transfer(&mut self, src_id: u64, dst_id: u64) -> Result<BagDelta> {
         if src_id == dst_id {
-            return Err(PlayerError::InvalidParameter(
-                "arm_wash_transfer requires two distinct Arm items".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("arm_wash_transfer requires two distinct Arm items".into()));
         }
-        let (src_snap, src_in_bag) = self.peek_item_anywhere(src_id)?;
-        let (dst_snap, dst_in_bag) = self.peek_item_anywhere(dst_id)?;
-        let (src_class, _) = classify_template_id(src_snap.item_template_id)?;
-        let (dst_class, _) = classify_template_id(dst_snap.item_template_id)?;
-        if src_class != ItemClass::Arm || dst_class != ItemClass::Arm {
-            return Err(PlayerError::InvalidParameter(
-                "arm_wash_transfer requires Arm items".into(),
-            ));
-        }
-
-        let src_wash = src_snap.va_item_text.get("wash").cloned();
-        let dst_wash = dst_snap.va_item_text.get("wash").cloned();
-        let src_wid = src_snap.va_item_text.get("currentWashId").cloned();
-        let dst_wid = dst_snap.va_item_text.get("currentWashId").cloned();
-        let src_wnum = src_snap.va_item_text.get("washNum").cloned();
-        let dst_wnum = dst_snap.va_item_text.get("washNum").cloned();
+        let src_snap = self.require_item_class(src_id, ItemClass::Arm, "arm_wash_transfer")?;
+        let dst_snap = self.require_item_class(dst_id, ItemClass::Arm, "arm_wash_transfer")?;
+        const WASH_KEYS: [&str; 3] = ["wash", "currentWashId", "washNum"];
+        let extract = |it: &BagItem| WASH_KEYS.map(|k| (k, it.va_item_text.get(k).cloned()));
+        let (src_fields, dst_fields) = (extract(&src_snap), extract(&dst_snap));
 
         let mut bag_deltas = BagDelta::new();
-        {
-            let (s_mut, _) = self.find_item_mut_anywhere(src_id)?;
-            if let Some(v) = dst_wash {
-                s_mut.va_item_text.insert("wash".into(), v);
-            } else {
-                s_mut.va_item_text.remove("wash");
+        for (id, fields) in [(src_id, dst_fields), (dst_id, src_fields)] {
+            let (it_mut, in_bag) = self.find_item_mut_anywhere(id)?;
+            for (k, val_opt) in fields {
+                if let Some(v) = val_opt { it_mut.va_item_text.insert(k.into(), v); } else { it_mut.va_item_text.remove(k); }
             }
-            if let Some(v) = dst_wid {
-                s_mut.va_item_text.insert("currentWashId".into(), v);
-            } else {
-                s_mut.va_item_text.remove("currentWashId");
-            }
-            if let Some(v) = dst_wnum {
-                s_mut.va_item_text.insert("washNum".into(), v);
-            } else {
-                s_mut.va_item_text.remove("washNum");
-            }
-            if src_in_bag {
-                bag_deltas.record_item(s_mut.clone());
-            }
+            if in_bag { bag_deltas.record_item(it_mut.clone()); }
         }
-        {
-            let (d_mut, _) = self.find_item_mut_anywhere(dst_id)?;
-            if let Some(v) = src_wash {
-                d_mut.va_item_text.insert("wash".into(), v);
-            } else {
-                d_mut.va_item_text.remove("wash");
-            }
-            if let Some(v) = src_wid {
-                d_mut.va_item_text.insert("currentWashId".into(), v);
-            } else {
-                d_mut.va_item_text.remove("currentWashId");
-            }
-            if let Some(v) = src_wnum {
-                d_mut.va_item_text.insert("washNum".into(), v);
-            } else {
-                d_mut.va_item_text.remove("washNum");
-            }
-            if dst_in_bag {
-                bag_deltas.record_item(d_mut.clone());
-            }
-        }
-
         self.recalculate_fight_force();
         self.bump_revision();
         Ok(bag_deltas)
     }
 
-    /// Upgrades equipment rune slot (`forge.upgradeRune`), incrementing `va_item_text["runeId"]`.
     pub fn upgrade_rune_vnsg2(&mut self, item_id: u64, now_ts: u64) -> Result<(u32, BagDelta)> {
-        let (snap, in_bag) = self.peek_item_anywhere(item_id)?;
-        let (class, _) = classify_template_id(snap.item_template_id)?;
-        if class != ItemClass::Arm {
-            return Err(PlayerError::InvalidParameter(format!(
-                "upgrade_rune_vnsg2 requires Arm item, got {class:?}"
-            )));
-        }
-        self.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
-        let mut bag_deltas = BagDelta::new();
-        let next_rune = {
-            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
-            let cur = it_mut
-                .va_item_text
-                .get("runeId")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0) as u32;
-            let next = cur + 1;
-            it_mut
-                .va_item_text
-                .insert("runeId".into(), JsonValue::from(next));
-            if in_bag {
-                bag_deltas.record_item(it_mut.clone());
-            }
-            next
-        };
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok((next_rune, bag_deltas))
+        self.step_item_field_with_copper(item_id, ItemClass::Arm, "upgrade_rune_vnsg2", "runeId", 0, 5_000, now_ts)
     }
-
-    /// Reinforces a `Pet` (`forge.reinforcePet`), adding exp/levels & returning `(newlv, exp, bag_deltas)`.
-    pub fn reinforce_pet_vnsg2(
-        &mut self,
-        item_id: u64,
-        num: u32,
-        now_ts: u64,
-    ) -> Result<(u32, u64, BagDelta)> {
-        let (snap, in_bag) = self.peek_item_anywhere(item_id)?;
-        let (class, _) = classify_template_id(snap.item_template_id)?;
-        if class != ItemClass::Pet {
-            return Err(PlayerError::InvalidParameter(format!(
-                "reinforce_pet_vnsg2 requires Pet item, got {class:?}"
-            )));
-        }
-        let steps = num.max(1);
-        self.consume_currency(CurrencyType::Copper, u64::from(steps) * 1_000, now_ts)?;
-        let mut bag_deltas = BagDelta::new();
-        let (new_lv, new_exp) = {
-            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
-            let cur_exp = it_mut
-                .va_item_text
-                .get("exp")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0);
-            let next_exp = cur_exp.saturating_add(u64::from(steps) * 100);
-            let cur_lv = it_mut
-                .va_item_text
-                .get("reinforce_level")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(1) as u32;
-            let next_lv = cur_lv.max(1 + (next_exp / 100) as u32);
-            it_mut
-                .va_item_text
-                .insert("exp".into(), JsonValue::from(next_exp));
-            it_mut
-                .va_item_text
-                .insert("reinforce_level".into(), JsonValue::from(next_lv));
-            if in_bag {
-                bag_deltas.record_item(it_mut.clone());
-            }
-            (next_lv, next_exp)
-        };
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok((new_lv, new_exp, bag_deltas))
+    pub fn reinforce_pet_vnsg2(&mut self, item_id: u64, num: u32, now_ts: u64) -> Result<(u32, u64, BagDelta)> {
+        self.step_item_exp_with_copper(item_id, ItemClass::Pet, "reinforce_pet_vnsg2", num, 1_000, "exp", "reinforce_level", 1, now_ts)
     }
-
-    /// Upgrades a `Pet` (`forge.upgradePet`), incrementing `progress_level`.
     pub fn upgrade_pet_vnsg2(&mut self, item_id: u64, now_ts: u64) -> Result<(u32, BagDelta)> {
-        let (snap, in_bag) = self.peek_item_anywhere(item_id)?;
-        let (class, _) = classify_template_id(snap.item_template_id)?;
-        if class != ItemClass::Pet {
-            return Err(PlayerError::InvalidParameter(format!(
-                "upgrade_pet_vnsg2 requires Pet item, got {class:?}"
-            )));
-        }
-        self.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
-        let mut bag_deltas = BagDelta::new();
-        let next_prog = {
-            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
-            let cur = it_mut
-                .va_item_text
-                .get("progress_level")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0) as u32;
-            let next = cur + 1;
-            it_mut
-                .va_item_text
-                .insert("progress_level".into(), JsonValue::from(next));
-            if in_bag {
-                bag_deltas.record_item(it_mut.clone());
-            }
-            next
-        };
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok((next_prog, bag_deltas))
+        self.step_item_field_with_copper(item_id, ItemClass::Pet, "upgrade_pet_vnsg2", "progress_level", 0, 5_000, now_ts)
     }
-
-    /// Breaks through a `Pet` (`forge.breakPet`), incrementing `break_level`.
     pub fn break_pet_vnsg2(&mut self, item_id: u64, now_ts: u64) -> Result<(u32, BagDelta)> {
-        let (snap, in_bag) = self.peek_item_anywhere(item_id)?;
-        let (class, _) = classify_template_id(snap.item_template_id)?;
-        if class != ItemClass::Pet {
-            return Err(PlayerError::InvalidParameter(format!(
-                "break_pet_vnsg2 requires Pet item, got {class:?}"
-            )));
-        }
-        self.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
-        let mut bag_deltas = BagDelta::new();
-        let next_break = {
-            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
-            let cur = it_mut
-                .va_item_text
-                .get("break_level")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0) as u32;
-            let next = cur + 1;
-            it_mut
-                .va_item_text
-                .insert("break_level".into(), JsonValue::from(next));
-            if in_bag {
-                bag_deltas.record_item(it_mut.clone());
-            }
-            next
-        };
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok((next_break, bag_deltas))
+        self.step_item_field_with_copper(item_id, ItemClass::Pet, "break_pet_vnsg2", "break_level", 0, 10_000, now_ts)
+    }
+    pub fn reinforce_god_animal_vnsg2(&mut self, item_id: u64, num: u32, now_ts: u64) -> Result<(u32, u64, BagDelta)> {
+        self.step_item_exp_with_copper(item_id, ItemClass::GodAnimal, "reinforce_god_animal_vnsg2", num, 1_000, "exp", "reinforce_level", 1, now_ts)
+    }
+    pub fn upgrade_god_animal_vnsg2(&mut self, item_id: u64, num: u32, now_ts: u64) -> Result<(u32, u64, BagDelta)> {
+        self.step_item_exp_with_copper(item_id, ItemClass::GodAnimal, "upgrade_god_animal_vnsg2", num, 2_000, "progress_exp", "progress_level", 0, now_ts)
+    }
+    pub fn upgrade_star_god_animal_vnsg2(&mut self, item_id: u64, now_ts: u64) -> Result<(u32, BagDelta)> {
+        self.step_item_field_with_copper(item_id, ItemClass::GodAnimal, "upgrade_star_god_animal_vnsg2", "star_level", 0, 5_000, now_ts)
     }
 
-    /// Reinforces a `GodAnimal` (`forge.reinforceGodAnimal`), returning `(newlv, exp, bag_deltas)`.
-    pub fn reinforce_god_animal_vnsg2(
-        &mut self,
-        item_id: u64,
-        num: u32,
-        now_ts: u64,
-    ) -> Result<(u32, u64, BagDelta)> {
-        let (snap, in_bag) = self.peek_item_anywhere(item_id)?;
-        let (class, _) = classify_template_id(snap.item_template_id)?;
-        if class != ItemClass::GodAnimal {
-            return Err(PlayerError::InvalidParameter(format!(
-                "reinforce_god_animal_vnsg2 requires GodAnimal item, got {class:?}"
-            )));
-        }
-        let steps = num.max(1);
-        self.consume_currency(CurrencyType::Copper, u64::from(steps) * 1_000, now_ts)?;
-        let mut bag_deltas = BagDelta::new();
-        let (new_lv, new_exp) = {
-            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
-            let cur_exp = it_mut
-                .va_item_text
-                .get("exp")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0);
-            let next_exp = cur_exp.saturating_add(u64::from(steps) * 100);
-            let cur_lv = it_mut
-                .va_item_text
-                .get("reinforce_level")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(1) as u32;
-            let next_lv = cur_lv.max(1 + (next_exp / 100) as u32);
-            it_mut
-                .va_item_text
-                .insert("exp".into(), JsonValue::from(next_exp));
-            it_mut
-                .va_item_text
-                .insert("reinforce_level".into(), JsonValue::from(next_lv));
-            if in_bag {
-                bag_deltas.record_item(it_mut.clone());
-            }
-            (next_lv, next_exp)
-        };
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok((new_lv, new_exp, bag_deltas))
-    }
-
-    /// Progress-upgrades a `GodAnimal` (`forge.upgradeGodAnimal`), returning `(newlv, exp, bag_deltas)`.
-    pub fn upgrade_god_animal_vnsg2(
-        &mut self,
-        item_id: u64,
-        num: u32,
-        now_ts: u64,
-    ) -> Result<(u32, u64, BagDelta)> {
-        let (snap, in_bag) = self.peek_item_anywhere(item_id)?;
-        let (class, _) = classify_template_id(snap.item_template_id)?;
-        if class != ItemClass::GodAnimal {
-            return Err(PlayerError::InvalidParameter(format!(
-                "upgrade_god_animal_vnsg2 requires GodAnimal item, got {class:?}"
-            )));
-        }
-        let steps = num.max(1);
-        self.consume_currency(CurrencyType::Copper, u64::from(steps) * 2_000, now_ts)?;
-        let mut bag_deltas = BagDelta::new();
-        let (new_lv, new_exp) = {
-            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
-            let cur_exp = it_mut
-                .va_item_text
-                .get("progress_exp")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0);
-            let next_exp = cur_exp.saturating_add(u64::from(steps) * 100);
-            let cur_lv = it_mut
-                .va_item_text
-                .get("progress_level")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0) as u32;
-            let next_lv = cur_lv.max((next_exp / 100) as u32);
-            it_mut
-                .va_item_text
-                .insert("progress_exp".into(), JsonValue::from(next_exp));
-            it_mut
-                .va_item_text
-                .insert("progress_level".into(), JsonValue::from(next_lv));
-            if in_bag {
-                bag_deltas.record_item(it_mut.clone());
-            }
-            (next_lv, next_exp)
-        };
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok((new_lv, new_exp, bag_deltas))
-    }
-
-    /// Star-upgrades a `GodAnimal` (`forge.upgradeStarGodAnimal`), incrementing `star_level`.
-    pub fn upgrade_star_god_animal_vnsg2(
-        &mut self,
-        item_id: u64,
-        now_ts: u64,
-    ) -> Result<(u32, BagDelta)> {
-        let (snap, in_bag) = self.peek_item_anywhere(item_id)?;
-        let (class, _) = classify_template_id(snap.item_template_id)?;
-        if class != ItemClass::GodAnimal {
-            return Err(PlayerError::InvalidParameter(format!(
-                "upgrade_star_god_animal_vnsg2 requires GodAnimal item, got {class:?}"
-            )));
-        }
-        self.consume_currency(CurrencyType::Copper, 5_000, now_ts)?;
-        let mut bag_deltas = BagDelta::new();
-        let next_star = {
-            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
-            let cur = it_mut
-                .va_item_text
-                .get("star_level")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0) as u32;
-            let next = cur + 1;
-            it_mut
-                .va_item_text
-                .insert("star_level".into(), JsonValue::from(next));
-            if in_bag {
-                bag_deltas.record_item(it_mut.clone());
-            }
-            next
-        };
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok((next_star, bag_deltas))
-    }
-
-    /// Universal awake exchange (`exchange.exchangeAwake([target_tid, universal_tid])`).
-    pub fn exchange_awake_vnsg2(
-        &mut self,
-        target_tid: u32,
-        universal_tid: u32,
-        now_ts: u64,
-    ) -> Result<BagDelta> {
+    pub fn exchange_awake_vnsg2(&mut self, target_tid: u32, universal_tid: u32, now_ts: u64) -> Result<BagDelta> {
         let (class, _) = classify_template_id(target_tid)?;
-        if class != ItemClass::Awake && class != ItemClass::AwakeFragment {
-            return Err(PlayerError::InvalidParameter(format!(
-                "exchange_awake_vnsg2 target {target_tid} is {class:?}, expected Awake/AwakeFragment"
-            )));
+        if !matches!(class, ItemClass::Awake | ItemClass::AwakeFragment) {
+            return Err(PlayerError::InvalidParameter(format!("exchange_awake_vnsg2 target {target_tid} is {class:?}, expected Awake/AwakeFragment")));
         }
         let mut bag_deltas = BagDelta::new();
         if universal_tid > 0 {
-            let (_, d) = self.remove_item_by_template_with_delta(universal_tid, 1)?;
-            bag_deltas.merge(d);
+            bag_deltas.merge(self.remove_item_by_template_with_delta(universal_tid, 1)?.1);
         } else {
             self.consume_currency(CurrencyType::AwakeArmCoin, 100, now_ts)?;
         }
-        let (_, add_delta) = self.add_item_with_delta(target_tid, 1, now_ts)?;
-        bag_deltas.merge(add_delta);
+        bag_deltas.merge(self.add_item_with_delta(target_tid, 1, now_ts)?.1);
         self.bump_revision();
         Ok(bag_deltas)
     }
 
-    /// Normalize `va_item_text["reinforce_exp"]` on every Treasure in bag or equipped
-    /// `formation.arming` so cumulative EXP is never below the authentic `level_up_exp.db`
-    /// threshold for its `reinforce_level` (preventing negative EXP bars on legacy saves).
     pub fn normalize_treasure_reinforce_exp(&mut self) -> bool {
         let mut changed = false;
         let fix_item = |it: &mut BagItem| -> bool {
-            if !matches!(classify_template_id(it.item_template_id), Ok((ItemClass::Treasure, _))) {
-                return false;
-            }
-            let lv = it
-                .va_item_text
-                .get("reinforce_level")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(1) as u32;
-            if lv <= 1 {
-                return false;
-            }
+            if !matches!(classify_template_id(it.item_template_id), Ok((ItemClass::Treasure, _))) { return false; }
+            let lv = va_u32(it, "reinforce_level", 1);
+            if lv <= 1 { return false; }
             let min_exp = treasure_total_exp_for_level(it.item_template_id, lv);
-            let cur_exp = it
-                .va_item_text
-                .get("reinforce_exp")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0) as u32;
-            if cur_exp < min_exp {
-                it.va_item_text
-                    .insert("reinforce_exp".into(), JsonValue::from(min_exp));
+            if va_u32(it, "reinforce_exp", 0) < min_exp {
+                it.va_item_text.insert("reinforce_exp".into(), JsonValue::from(min_exp));
                 return true;
             }
             false
         };
 
         if let Some(tb) = self.inventory.bags.get_mut(&BagType::Treasure) {
-            for it in tb.values_mut() {
-                if fix_item(it) {
-                    changed = true;
-                }
-            }
-            // Merge any split stackable EXP book grids (181_001 / 181_002) from legacy saves
-            // into one stack per template ID so they don't exhaust the 200-slot Treasure bag.
-            for exp_tid in [181_001u32, 181_002u32] {
-                let gids: Vec<u32> = tb
-                    .iter()
-                    .filter(|(_, it)| it.item_template_id == exp_tid)
-                    .map(|(&g, _)| g)
-                    .collect();
+            for it in tb.values_mut() { changed |= fix_item(it); }
+            for exp_tid in [181_001u32, 181_002] {
+                let gids: Vec<u32> = tb.iter().filter(|(_, it)| it.item_template_id == exp_tid).map(|(&g, _)| g).collect();
                 if gids.len() > 1 {
-                    let keep_gid = gids[0];
-                    let mut extra_num = 0u32;
-                    for &rm_gid in &gids[1..] {
-                        if let Some(rm) = tb.remove(&rm_gid) {
-                            extra_num = extra_num.saturating_add(rm.item_num);
-                        }
-                    }
-                    if let Some(keep) = tb.get_mut(&keep_gid) {
-                        keep.item_num = keep.item_num.saturating_add(extra_num);
-                    }
+                    let extra_num: u32 = gids[1..].iter().filter_map(|g| tb.remove(g).map(|rm| rm.item_num)).sum();
+                    if let Some(keep) = tb.get_mut(&gids[0]) { keep.item_num = keep.item_num.saturating_add(extra_num); }
                     changed = true;
                 }
             }
         }
-        for slot_map in self.formation.arming.values_mut() {
-            for it in slot_map.values_mut() {
-                if fix_item(it) {
-                    changed = true;
-                }
-            }
+        for it in self.formation.arming.values_mut().flat_map(|m| m.values_mut()) {
+            changed |= fix_item(it);
         }
         changed
     }
 
-    /// Reinforce a `Treasure` (`forge.reinforceTreasure` / `reinforce_treasure_vnsg2`) by consuming
-    /// unlocked bag treasures / EXP treasures (`material_item_ids`) + copper.
-    ///
-    /// Note: Client Lua (`mod_arm.lua:sendTreasureReinforceRequest`) repeats the same stack's
-    /// `item_id` `N` times when consuming `N` stackable EXP books (`181001`/`181002`), and stores
-    /// `reinforce_exp` as **cumulative** EXP against `level_up_exp.db` curves `202..206`.
-    pub fn reinforce_treasure_vnsg2(
-        &mut self,
-        item_id: u64,
-        material_item_ids: &[u64],
-        now_ts: u64,
-    ) -> Result<TreasureReinforceOutcome> {
+    pub fn reinforce_treasure_vnsg2(&mut self, item_id: u64, material_item_ids: &[u64], now_ts: u64) -> Result<TreasureReinforceOutcome> {
         if material_item_ids.is_empty() {
-            return Err(PlayerError::InvalidParameter(
-                "reinforce_treasure_vnsg2 requires at least one material item".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("reinforce_treasure_vnsg2 requires at least one material item".into()));
         }
-        let (target_snap, in_bag) = self.peek_item_anywhere(item_id)?;
-        let target_tid = target_snap.item_template_id;
-        let (class, _) = classify_template_id(target_tid)?;
-        if class != ItemClass::Treasure {
-            return Err(PlayerError::InvalidParameter(format!(
-                "reinforce_treasure_vnsg2 requires Treasure, got {class:?}"
-            )));
-        }
-
-        // Aggregate requested counts per bag GID so repeated IDs from stackable EXP books
-        // (`181001`/`181002`) work while non-stackable duplicates fail with InsufficientItemCount.
+        let target_tid = self.require_item_class(item_id, ItemClass::Treasure, "reinforce_treasure_vnsg2")?.item_template_id;
         let mut gid_counts: BTreeMap<u32, u32> = BTreeMap::new();
         for &mid in material_item_ids {
-            if mid == item_id {
-                return Err(PlayerError::InvalidParameter(
-                    "cannot consume target treasure into itself".into(),
-                ));
-            }
-            let gid = self.resolve_bag_gid_by_id_or_gid(mid)?;
-            *gid_counts.entry(gid).or_insert(0) += 1;
+            if mid == item_id { return Err(PlayerError::InvalidParameter("cannot consume target treasure into itself".into())); }
+            *gid_counts.entry(self.resolve_bag_gid_by_id_or_gid(mid)?).or_insert(0) += 1;
         }
 
-        let mut copper_cost = 0u64;
-        let mut exp_gain = 0u32;
+        let (mut copper_cost, mut exp_gain) = (0u64, 0u32);
         for (&gid, &req_qty) in &gid_counts {
             let mat = self.inventory.get_by_gid(gid).expect("resolved");
             if mat.is_locked() || self.formation.is_item_equipped(mat.item_id) {
-                return Err(PlayerError::ResourceLockedOrDeployed(format!(
-                    "material item_id={} is locked or equipped",
-                    mat.item_id
-                )));
+                return Err(PlayerError::ResourceLockedOrDeployed(format!("material item_id={} is locked or equipped", mat.item_id)));
             }
             if mat.item_num < req_qty {
-                return Err(PlayerError::InsufficientItemCount {
-                    template_id: mat.item_template_id,
-                    available: u64::from(mat.item_num),
-                    required: u64::from(req_qty),
-                });
+                return Err(PlayerError::InsufficientItemCount { template_id: mat.item_template_id, available: u64::from(mat.item_num), required: u64::from(req_qty) });
             }
             let (unit_exp, unit_copper) = treasure_provide_exp_and_copper(mat.item_template_id);
             copper_cost = copper_cost.saturating_add(unit_copper.saturating_mul(u64::from(req_qty)));
-            let mat_lv = mat
-                .va_item_text
-                .get("reinforce_level")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(1) as u32;
-            let mat_raw_exp = mat
-                .va_item_text
-                .get("reinforce_exp")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0) as u32;
-            let mat_carried_exp = if mat_lv > 1 || mat_raw_exp > 0 {
-                mat_raw_exp.max(treasure_total_exp_for_level(mat.item_template_id, mat_lv))
-            } else {
-                0
-            };
-            let stack_exp = unit_exp
-                .saturating_mul(req_qty)
-                .saturating_add(mat_carried_exp);
-            exp_gain = exp_gain.saturating_add(stack_exp);
+            let (mat_lv, mat_raw_exp) = (va_u32(mat, "reinforce_level", 1), va_u32(mat, "reinforce_exp", 0));
+            let carried = if mat_lv > 1 || mat_raw_exp > 0 { mat_raw_exp.max(treasure_total_exp_for_level(mat.item_template_id, mat_lv)) } else { 0 };
+            exp_gain = exp_gain.saturating_add(unit_exp.saturating_mul(req_qty).saturating_add(carried));
         }
 
         self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
-
         let mut bag_deltas = BagDelta::new();
         for (gid, req_qty) in gid_counts {
-            let (_, d) = self.remove_item_by_gid_with_delta(gid, req_qty)?;
-            bag_deltas.merge(d);
+            bag_deltas.merge(self.remove_item_by_gid_with_delta(gid, req_qty)?.1);
         }
 
-        let (new_lv, up_level, new_exp) = {
-            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
-            let old_lv = it_mut
-                .va_item_text
-                .get("reinforce_level")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(1)
-                .max(1) as u32;
-            let raw_exp = it_mut
-                .va_item_text
-                .get("reinforce_exp")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0) as u32;
-            let prev_cost = it_mut
-                .va_item_text
-                .get("reinforce_cost")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0);
-            // Repair legacy saves where reinforce_exp was reset instead of cumulative.
-            let base_exp = raw_exp.max(treasure_total_exp_for_level(target_tid, old_lv));
+        let (level, up_level, exp) = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+            let old_lv = va_u32(it, "reinforce_level", 1).max(1);
+            let base_exp = va_u32(it, "reinforce_exp", 0).max(treasure_total_exp_for_level(target_tid, old_lv));
             let new_exp = base_exp.saturating_add(exp_gain);
             let new_lv = treasure_level_for_total_exp(target_tid, new_exp).max(old_lv);
-            let up_level = new_lv.saturating_sub(old_lv);
-
-            it_mut
-                .va_item_text
-                .insert("reinforce_level".into(), JsonValue::from(new_lv));
-            it_mut
-                .va_item_text
-                .insert("reinforce_exp".into(), JsonValue::from(new_exp));
-            it_mut.va_item_text.insert(
-                "reinforce_cost".into(),
-                JsonValue::from(prev_cost.saturating_add(copper_cost)),
-            );
-            if in_bag {
-                bag_deltas.record_item(it_mut.clone());
-            }
-            (new_lv, up_level, new_exp)
-        };
-
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok(TreasureReinforceOutcome {
-            item_id,
-            level: new_lv,
-            up_level,
-            exp: new_exp,
-            copper_spent: copper_cost,
-            bag_deltas,
-        })
+            let prev_cost = va_u64(it, "reinforce_cost", 0);
+            it.va_item_text.insert("reinforce_level".into(), JsonValue::from(new_lv));
+            it.va_item_text.insert("reinforce_exp".into(), JsonValue::from(new_exp));
+            it.va_item_text.insert("reinforce_cost".into(), JsonValue::from(prev_cost.saturating_add(copper_cost)));
+            (new_lv, new_lv.saturating_sub(old_lv), new_exp)
+        })?;
+        Ok(TreasureReinforceOutcome { item_id, level, up_level, exp, copper_spent: copper_cost, bag_deltas })
     }
 
-    /// Refine / evolve a `Treasure` (`forge.upgradeTreasure` / `forge.evolveTreasure` / `upgrade_treasure_vnsg2`),
-    /// consuming VNSG2 `Đá Luyện Trang Sức` (`10_012`, falling back to `10_014` for legacy test fixtures)
-    /// + copper (`10_000` per step), and capping `progress_level` at tier `progressMax` (`<= 40`).
-    pub fn upgrade_treasure_vnsg2(
-        &mut self,
-        item_id: u64,
-        one_key: bool,
-        now_ts: u64,
-    ) -> Result<TreasureUpgradeOutcome> {
-        let (target_snap, in_bag) = self.peek_item_anywhere(item_id)?;
-        let (class, _) = classify_template_id(target_snap.item_template_id)?;
-        if class != ItemClass::Treasure {
-            return Err(PlayerError::InvalidParameter(format!(
-                "upgrade_treasure_vnsg2 requires Treasure, got {class:?}"
-            )));
-        }
-        let cur_lv = target_snap
-            .va_item_text
-            .get("progress_level")
-            .and_then(JsonValue::as_u64)
-            .unwrap_or(0) as u32;
-        let max_cap: u32 = 40;
-        if cur_lv >= max_cap {
-            return Err(PlayerError::InvalidParameter(
-                "treasure_progress_level_max".into(),
-            ));
-        }
+    pub fn upgrade_treasure_vnsg2(&mut self, item_id: u64, one_key: bool, now_ts: u64) -> Result<TreasureUpgradeOutcome> {
+        let snap = self.require_item_class(item_id, ItemClass::Treasure, "upgrade_treasure_vnsg2")?;
+        let cur_lv = va_u32(&snap, "progress_level", 0);
+        if cur_lv >= 40 { return Err(PlayerError::InvalidParameter("treasure_progress_level_max".into())); }
 
-        let have_10012 = self.inventory.count_by_template(10_012);
-        let have_10014 = self.inventory.count_by_template(10_014);
-        let (stone_tid, step_cost): (u32, u64) = if have_10012 >= 30 {
-            (10_012, 30)
-        } else if have_10012 >= 5 && have_10014 < 5 {
-            (10_012, 5)
-        } else if have_10014 >= 5 {
-            (10_014, 5)
-        } else {
-            (10_012, 30)
-        };
+        let (h12, h14) = (self.inventory.count_by_template(10_012), self.inventory.count_by_template(10_014));
+        let (stone_tid, step_cost): (u32, u64) = if h12 >= 30 { (10_012, 30) } else if h12 >= 5 && h14 < 5 { (10_012, 5) } else if h14 >= 5 { (10_014, 5) } else { (10_012, 30) };
         let avail_stone = self.inventory.count_by_template(stone_tid);
-        let rem_cap = max_cap - cur_lv;
         let max_steps = if one_key {
-            let by_stone = (avail_stone / step_cost) as u32;
-            let by_copper = (self.currency(CurrencyType::Copper) / 10_000) as u32;
-            by_stone.min(by_copper).min(rem_cap).min(20)
+            ((avail_stone / step_cost) as u32).min((self.currency(CurrencyType::Copper) / 10_000) as u32).min(40 - cur_lv).min(20)
         } else {
             1
         };
         if max_steps == 0 || avail_stone < step_cost {
-            return Err(PlayerError::InsufficientItemCount {
-                template_id: stone_tid,
-                available: avail_stone,
-                required: step_cost,
-            });
+            return Err(PlayerError::InsufficientItemCount { template_id: stone_tid, available: avail_stone, required: step_cost });
         }
         let copper_cost = u64::from(max_steps) * 10_000;
         self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
-        let (_, mut bag_deltas) =
-            self.remove_item_by_template_with_delta(stone_tid, max_steps * (step_cost as u32))?;
-
-        let prog_lv = {
-            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
-            let next = (cur_lv + max_steps).min(max_cap);
-            it_mut
-                .va_item_text
-                .insert("progress_level".into(), JsonValue::from(next));
-            if in_bag {
-                bag_deltas.record_item(it_mut.clone());
-            }
+        let (_, mut bag_deltas) = self.remove_item_by_template_with_delta(stone_tid, max_steps * (step_cost as u32))?;
+        let progress_level = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+            let next = (cur_lv + max_steps).min(40);
+            it.va_item_text.insert("progress_level".into(), JsonValue::from(next));
             next
-        };
-
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok(TreasureUpgradeOutcome {
-            item_id,
-            progress_level: prog_lv,
-            copper_spent: copper_cost,
-            bag_deltas,
-        })
+        })?;
+        Ok(TreasureUpgradeOutcome { item_id, progress_level, copper_spent: copper_cost, bag_deltas })
     }
 
-    /// Reinforce a `Spirit` (`Chiến Hồn` — `spirit.upgrade` / `reinforce_spirit_vnsg2`),
-    /// consuming fodder Spirits (`material_item_ids`) and/or `SpiritCoin` (`spirit_coin_exp`),
-    /// updating `reinforce_level`, `reinforce_exp`, and `total_exp`.
-    pub fn reinforce_spirit_vnsg2(
-        &mut self,
-        item_id: u64,
-        material_item_ids: &[u64],
-        spirit_coin_exp: u64,
-        now_ts: u64,
-    ) -> Result<SpiritReinforceOutcome> {
+    pub fn reinforce_spirit_vnsg2(&mut self, item_id: u64, material_item_ids: &[u64], spirit_coin_exp: u64, now_ts: u64) -> Result<SpiritReinforceOutcome> {
         if material_item_ids.is_empty() && spirit_coin_exp == 0 {
-            return Err(PlayerError::InvalidParameter(
-                "reinforce_spirit_vnsg2 requires material spirits or spirit_coin_exp > 0".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("reinforce_spirit_vnsg2 requires material spirits or spirit_coin_exp > 0".into()));
         }
-        let (target_snap, in_bag) = self.peek_item_anywhere(item_id)?;
-        let (class, _) = classify_template_id(target_snap.item_template_id)?;
-        if class != ItemClass::Spirit {
-            return Err(PlayerError::InvalidParameter(format!(
-                "reinforce_spirit_vnsg2 requires Spirit, got {class:?}"
-            )));
-        }
+        self.require_item_class(item_id, ItemClass::Spirit, "reinforce_spirit_vnsg2")?;
 
-        let mut mat_gids = Vec::with_capacity(material_item_ids.len());
-        let mut seen = BTreeSet::new();
+        let (mut mat_gids, mut seen) = (Vec::with_capacity(material_item_ids.len()), BTreeSet::new());
         for &mid in material_item_ids {
-            if mid == item_id {
-                return Err(PlayerError::InvalidParameter(
-                    "cannot consume target spirit into itself".into(),
-                ));
-            }
+            if mid == item_id { return Err(PlayerError::InvalidParameter("cannot consume target spirit into itself".into())); }
             let gid = self.resolve_bag_gid_by_id_or_gid(mid)?;
-            if !seen.insert(gid) {
-                return Err(PlayerError::InvalidParameter(format!(
-                    "duplicate spirit material gid={gid}"
-                )));
-            }
+            if !seen.insert(gid) { return Err(PlayerError::InvalidParameter(format!("duplicate spirit material gid={gid}"))); }
             let mat = self.inventory.get_by_gid(gid).expect("resolved");
             if mat.is_locked() || self.formation.is_item_equipped(mat.item_id) {
-                return Err(PlayerError::ResourceLockedOrDeployed(format!(
-                    "spirit material item_id={} is locked or equipped",
-                    mat.item_id
-                )));
+                return Err(PlayerError::ResourceLockedOrDeployed(format!("spirit material item_id={} is locked or equipped", mat.item_id)));
             }
             mat_gids.push(gid);
         }
 
-        if spirit_coin_exp > 0 {
-            self.consume_currency(CurrencyType::SpiritCoin, spirit_coin_exp, now_ts)?;
-        }
-
-        let mut bag_deltas = BagDelta::new();
-        let mut exp_gain = u32::try_from(spirit_coin_exp).unwrap_or(u32::MAX);
+        if spirit_coin_exp > 0 { self.consume_currency(CurrencyType::SpiritCoin, spirit_coin_exp, now_ts)?; }
+        let (mut bag_deltas, mut exp_gain) = (BagDelta::new(), u32::try_from(spirit_coin_exp).unwrap_or(u32::MAX));
         for gid in mat_gids {
             let mat = self.inventory.get_by_gid(gid).cloned().expect("verified");
-            let fodder_exp = mat
-                .va_item_text
-                .get("total_exp")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0) as u32
-                + 300;
-            exp_gain = exp_gain.saturating_add(fodder_exp);
-            let (_, d) = self.remove_item_by_gid_with_delta(gid, 1)?;
-            bag_deltas.merge(d);
+            exp_gain = exp_gain.saturating_add(va_u32(&mat, "total_exp", 0) + 300);
+            bag_deltas.merge(self.remove_item_by_gid_with_delta(gid, 1)?.1);
         }
 
-        let (new_lv, new_exp, new_total) = {
-            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
-            let mut lv = it_mut
-                .va_item_text
-                .get("reinforce_level")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(1) as u32;
-            let mut exp = it_mut
-                .va_item_text
-                .get("reinforce_exp")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0) as u32;
-            let total = (it_mut
-                .va_item_text
-                .get("total_exp")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0) as u32)
-                .saturating_add(exp_gain);
-            exp = exp.saturating_add(exp_gain);
-            while exp >= 300 && lv < 60 {
-                exp -= 300;
-                lv += 1;
-            }
-            it_mut
-                .va_item_text
-                .insert("reinforce_level".into(), JsonValue::from(lv));
-            it_mut
-                .va_item_text
-                .insert("reinforce_exp".into(), JsonValue::from(exp));
-            it_mut
-                .va_item_text
-                .insert("total_exp".into(), JsonValue::from(total));
-            if in_bag {
-                bag_deltas.record_item(it_mut.clone());
-            }
+        let (level, exp, total_exp) = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+            let mut lv = va_u32(it, "reinforce_level", 1);
+            let mut exp = va_u32(it, "reinforce_exp", 0).saturating_add(exp_gain);
+            let total = va_u32(it, "total_exp", 0).saturating_add(exp_gain);
+            while exp >= 300 && lv < 60 { exp -= 300; lv += 1; }
+            it.va_item_text.insert("reinforce_level".into(), JsonValue::from(lv));
+            it.va_item_text.insert("reinforce_exp".into(), JsonValue::from(exp));
+            it.va_item_text.insert("total_exp".into(), JsonValue::from(total));
             (lv, exp, total)
-        };
-
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok(SpiritReinforceOutcome {
-            item_id,
-            level: new_lv,
-            exp: new_exp,
-            total_exp: new_total,
-            bag_deltas,
-        })
+        })?;
+        Ok(SpiritReinforceOutcome { item_id, level, exp, total_exp, bag_deltas })
     }
 
-    /// Upgrade an `Awake` equipment piece (`awake.upgrade` / `upgrade_awake_vnsg2`),
-    /// consuming `AwakeArmCoin` (`100` per step) + `Copper` (`5_000` per step).
-    pub fn upgrade_awake_vnsg2(
-        &mut self,
-        item_id: u64,
-        one_key: bool,
-        now_ts: u64,
-    ) -> Result<AwakeUpgradeOutcome> {
-        let (target_snap, in_bag) = self.peek_item_anywhere(item_id)?;
-        let (class, _) = classify_template_id(target_snap.item_template_id)?;
-        if class != ItemClass::Awake {
-            return Err(PlayerError::InvalidParameter(format!(
-                "upgrade_awake_vnsg2 requires Awake item, got {class:?}"
-            )));
-        }
+    pub fn upgrade_awake_vnsg2(&mut self, item_id: u64, one_key: bool, now_ts: u64) -> Result<AwakeUpgradeOutcome> {
+        self.require_item_class(item_id, ItemClass::Awake, "upgrade_awake_vnsg2")?;
         let steps = if one_key {
-            let by_coin = (self.currency(CurrencyType::AwakeArmCoin) / 100) as u32;
-            let by_cop = (self.currency(CurrencyType::Copper) / 5_000) as u32;
-            by_coin.min(by_cop).clamp(1, 5)
+            ((self.currency(CurrencyType::AwakeArmCoin) / 100) as u32).min((self.currency(CurrencyType::Copper) / 5_000) as u32).clamp(1, 5)
         } else {
             1
         };
@@ -6088,168 +3060,69 @@ impl PlayerProfile {
         self.consume_currency(CurrencyType::Copper, u64::from(steps) * 5_000, now_ts)?;
 
         let mut bag_deltas = BagDelta::new();
-        let (reinf_lv, prog_lv) = {
-            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
-            let mut r_lv = it_mut
-                .va_item_text
-                .get("reinforce_level")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(1) as u32;
-            let mut p_lv = it_mut
-                .va_item_text
-                .get("progress_level")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0) as u32;
-            r_lv += steps;
-            if r_lv >= (p_lv + 1) * 5 {
-                p_lv += 1;
-            }
-            it_mut
-                .va_item_text
-                .insert("reinforce_level".into(), JsonValue::from(r_lv));
-            it_mut
-                .va_item_text
-                .insert("progress_level".into(), JsonValue::from(p_lv));
-            if in_bag {
-                bag_deltas.record_item(it_mut.clone());
-            }
+        let (reinforce_level, progress_level) = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
+            let r_lv = va_u32(it, "reinforce_level", 1) + steps;
+            let mut p_lv = va_u32(it, "progress_level", 0);
+            if r_lv >= (p_lv + 1) * 5 { p_lv += 1; }
+            it.va_item_text.insert("reinforce_level".into(), JsonValue::from(r_lv));
+            it.va_item_text.insert("progress_level".into(), JsonValue::from(p_lv));
             (r_lv, p_lv)
-        };
-
-        self.recalculate_fight_force();
-        self.bump_revision();
-        Ok(AwakeUpgradeOutcome {
-            item_id,
-            reinforce_level: reinf_lv,
-            progress_level: prog_lv,
-            bag_deltas,
-        })
+        })?;
+        Ok(AwakeUpgradeOutcome { item_id, reinforce_level, progress_level, bag_deltas })
     }
 
-    /// Upgrade, evolve, wash, or replace-wash a `GodArm` (`Thần Binh` — `godarm.*`).
-    pub fn godarm_wash_upgrade(
-        &mut self,
-        item_id: u64,
-        action: GodArmAction,
-        is_ten: bool,
-        now_ts: u64,
-    ) -> Result<(JsonValue, BagDelta)> {
-        let (target_snap, in_bag) = self.peek_item_anywhere(item_id)?;
-        let (class, _) = classify_template_id(target_snap.item_template_id)?;
-        if class != ItemClass::GodArm {
-            return Err(PlayerError::InvalidParameter(format!(
-                "godarm_wash_upgrade requires GodArm, got {class:?}"
-            )));
-        }
-
-        let steps = if is_ten { 10u32 } else { 1u32 };
-        let mut bag_deltas = BagDelta::new();
-
+    pub fn godarm_wash_upgrade(&mut self, item_id: u64, action: GodArmAction, is_ten: bool, now_ts: u64) -> Result<(JsonValue, BagDelta)> {
+        self.require_item_class(item_id, ItemClass::GodArm, "godarm_wash_upgrade")?;
+        let steps = if is_ten { 10u32 } else { 1 };
         match action {
             GodArmAction::Upgrade => {
-                self.consume_currency(
-                    CurrencyType::GodarmCoin,
-                    u64::from(steps) * 50,
-                    now_ts,
-                )?;
+                self.consume_currency(CurrencyType::GodarmCoin, u64::from(steps) * 50, now_ts)?;
                 self.consume_currency(CurrencyType::Copper, u64::from(steps) * 5_000, now_ts)?;
             }
             GodArmAction::Evolve => {
                 self.consume_currency(CurrencyType::GodarmCoin, 200, now_ts)?;
                 self.consume_currency(CurrencyType::Copper, 25_000, now_ts)?;
             }
-            GodArmAction::Wash => {
-                self.consume_currency(
-                    CurrencyType::GodarmCoin,
-                    u64::from(steps) * 20,
-                    now_ts,
-                )?;
-            }
+            GodArmAction::Wash => { self.consume_currency(CurrencyType::GodarmCoin, u64::from(steps) * 20, now_ts)?; }
             GodArmAction::ReplaceWash => {}
         }
 
-        let va_json = {
-            let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
+        let mut bag_deltas = BagDelta::new();
+        let va_json = self.mutate_item_and_finish(item_id, &mut bag_deltas, |it| {
             match action {
                 GodArmAction::Upgrade => {
-                    let cur = it_mut
-                        .va_item_text
-                        .get("upgrade_level")
-                        .and_then(JsonValue::as_u64)
-                        .unwrap_or(0) as u32;
-                    let next = cur.saturating_add(steps).min(10);
-                    it_mut
-                        .va_item_text
-                        .insert("upgrade_level".into(), JsonValue::from(next));
+                    let next = va_u32(it, "upgrade_level", 0).saturating_add(steps).min(10);
+                    it.va_item_text.insert("upgrade_level".into(), JsonValue::from(next));
                 }
                 GodArmAction::Evolve => {
-                    let next = it_mut
-                        .va_item_text
-                        .get("progress_level")
-                        .and_then(JsonValue::as_u64)
-                        .unwrap_or(0) as u32
-                        + 1;
-                    it_mut
-                        .va_item_text
-                        .insert("progress_level".into(), JsonValue::from(next));
+                    let next = va_u32(it, "progress_level", 0) + 1;
+                    it.va_item_text.insert("progress_level".into(), JsonValue::from(next));
                 }
                 GodArmAction::Wash => {
-                    let mut cand = BTreeMap::new();
-                    cand.insert("1".into(), JsonValue::from(u64::from(steps) * 120));
-                    cand.insert("9".into(), JsonValue::from(u64::from(steps) * 30));
-                    it_mut
-                        .va_item_text
-                        .insert("godArm_last_wash".into(), JsonValue::Object(cand));
+                    it.va_item_text.insert("godArm_last_wash".into(), jobj! { "1" => u64::from(steps) * 120, "9" => u64::from(steps) * 30 });
                 }
                 GodArmAction::ReplaceWash => {
-                    if let Some(last) = it_mut.va_item_text.get("godArm_last_wash").cloned() {
-                        it_mut.va_item_text.insert("godArm_wash".into(), last);
-                        it_mut
-                            .va_item_text
-                            .insert("godArm_last_wash".into(), JsonValue::empty_object());
+                    if let Some(last) = it.va_item_text.get("godArm_last_wash").cloned() {
+                        it.va_item_text.insert("godArm_wash".into(), last);
+                        it.va_item_text.insert("godArm_last_wash".into(), JsonValue::empty_object());
                     }
                 }
             }
-            if in_bag {
-                bag_deltas.record_item(it_mut.clone());
-            }
-            JsonValue::Object(it_mut.va_item_text.clone())
-        };
-
-        self.recalculate_fight_force();
-        self.bump_revision();
+            JsonValue::Object(it.va_item_text.clone())
+        })?;
         Ok((va_json, bag_deltas))
     }
 
-    /// Explore / hunt Spirits (`Chiến Hồn` — `spirit.exploreSoul` / `huntSoul`),
-    /// advancing NPC stage in `raffle_state["spirit_npc"]` and granting `Spirit` items + `SpiritCoin`.
-    pub fn explore_soul(
-        &mut self,
-        times: u32,
-        quick: bool,
-        use_gold: bool,
-        now_ts: u64,
-    ) -> Result<ExploreSoulOutcome> {
-        let count = if quick { times.max(10) } else { times.max(1) }.min(50);
-
-        let max_grids = self
-            .inventory
-            .grid_max_num
-            .get(&BagType::Spirit)
-            .copied()
-            .unwrap_or_else(|| BagType::Spirit.default_max_grids());
-        let used = self
-            .inventory
-            .bags
-            .get(&BagType::Spirit)
-            .map(|m| m.len() as u32)
-            .unwrap_or(0);
-        if used.saturating_add(count) > max_grids {
-            return Err(PlayerError::BagFull {
-                bag_type: BagType::Spirit.vnsg2_key(),
-                max_grids,
-            });
-        }
+    pub fn explore_soul(&mut self, times: u32, quick: bool, use_gold: bool, now_ts: u64) -> Result<ExploreSoulOutcome> {
+        const STAGE_SPIRIT_POOLS: [[u32; 6]; 5] = [
+            [200_002, 201_001, 201_002, 201_003, 201_004, 201_006],
+            [200_003, 202_001, 202_002, 202_003, 202_004, 202_006],
+            [200_004, 203_001, 203_002, 203_003, 203_004, 203_006],
+            [204_001, 204_002, 204_003, 204_004, 204_005, 204_006],
+            [204_001, 204_006, 205_001, 205_002, 205_003, 205_006],
+        ];
+        let count = (if quick { times.max(10) } else { times.max(1) }).min(50);
+        self.ensure_bag_grid_capacity(BagType::Spirit, count)?;
 
         let (copper_spent, gold_spent) = if use_gold {
             let gc = u64::from(count) * 20;
@@ -6261,37 +3134,13 @@ impl PlayerProfile {
             (cc, 0)
         };
 
-        let mut npc_stage = self
-            .raffle_state
-            .get("spirit_npc")
-            .and_then(JsonValue::as_u64)
-            .unwrap_or(1) as u32;
-
-        let mut created_spirits = Vec::with_capacity(count as usize);
-        let mut bag_deltas = BagDelta::new();
-        // Authentic `item.db:item_spirit` template IDs by `preySpirit.db` stage (1..=5):
-        // 1=Hứa Chử (Lục), 2=Giả Hủ (Lam), 3=Tôn Sách (Tím), 4=Quan Vũ (Cam), 5=Lữ Bố (Cam/Đỏ)
-        const STAGE_SPIRIT_POOLS: [[u32; 6]; 5] = [
-            [200_002, 201_001, 201_002, 201_003, 201_004, 201_006],
-            [200_003, 202_001, 202_002, 202_003, 202_004, 202_006],
-            [200_004, 203_001, 203_002, 203_003, 203_004, 203_006],
-            [204_001, 204_002, 204_003, 204_004, 204_005, 204_006],
-            [204_001, 204_006, 205_001, 205_002, 205_003, 205_006],
-        ];
+        let mut npc_stage = self.raffle_state.get("spirit_npc").and_then(JsonValue::as_u64).unwrap_or(1) as u32;
+        let (mut created_spirits, mut bag_deltas) = (Vec::with_capacity(count as usize), BagDelta::new());
 
         for i in 0..count {
-            let stage_idx = if use_gold {
-                3
-            } else {
-                (npc_stage.clamp(1, 5) - 1) as usize
-            };
-            let pool = &STAGE_SPIRIT_POOLS[stage_idx];
-            let pick = ((now_ts as usize)
-                .wrapping_add(i as usize * 7)
-                .wrapping_add(self.revision as usize))
-                % pool.len();
-            let sp_tid = pool[pick];
-            let (added, d) = self.add_item_with_delta(sp_tid, 1, now_ts)?;
+            let pool = &STAGE_SPIRIT_POOLS[if use_gold { 3 } else { (npc_stage.clamp(1, 5) - 1) as usize }];
+            let pick = (now_ts as usize).wrapping_add(i as usize * 7).wrapping_add(self.revision as usize) % pool.len();
+            let (added, d) = self.add_item_with_delta(pool[pick], 1, now_ts)?;
             bag_deltas.merge(d);
             created_spirits.extend(added);
             npc_stage = if npc_stage >= 5 { 1 } else { npc_stage + 1 };
@@ -6299,43 +3148,24 @@ impl PlayerProfile {
 
         let spirit_coin_gained = u64::from(count) * 50;
         self.grant_currency(CurrencyType::SpiritCoin, spirit_coin_gained, now_ts);
-        self.raffle_state
-            .insert("spirit_npc".into(), JsonValue::from(npc_stage));
+        self.raffle_state.insert("spirit_npc".into(), JsonValue::from(npc_stage));
         self.bump_revision();
-
-        Ok(ExploreSoulOutcome {
-            created_spirits,
-            spirit_coin_gained,
-            copper_spent,
-            gold_spent,
-            npc_stage,
-            bag_deltas,
-        })
+        Ok(ExploreSoulOutcome { created_spirits, spirit_coin_gained, copper_spent, gold_spent, npc_stage, bag_deltas })
     }
 
-    // ========================================================================
-    // 7. Client `vaConfig` / `userConfig` Persistence (`ConfigData.lua`)
-    // ========================================================================
-
-    /// Save a client preference key-value pair (`user.setVaConfig`).
     pub fn set_user_config(&mut self, key: impl Into<String>, value: JsonValue) -> Result<()> {
         let k = key.into();
         if k.is_empty() || k.len() > 128 {
-            return Err(PlayerError::InvalidParameter(
-                "vaConfig key must be 1..=128 bytes".into(),
-            ));
+            return Err(PlayerError::InvalidParameter("vaConfig key must be 1..=128 bytes".into()));
         }
         self.va_config.insert(k, value);
         self.bump_revision();
         Ok(())
     }
 
-    /// Remove a key from `vaConfig`.
     pub fn remove_user_config(&mut self, key: &str) -> Option<JsonValue> {
         let removed = self.va_config.remove(key);
-        if removed.is_some() {
-            self.bump_revision();
-        }
+        if removed.is_some() { self.bump_revision(); }
         removed
     }
 }

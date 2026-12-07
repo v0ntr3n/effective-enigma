@@ -1,31 +1,13 @@
 #![forbid(unsafe_code)]
-//! # `gserver-data`
-//!
-//! Pure-Rust, zero-dependency asset decryptor (`bt_decrypt`) and authentic game
-//! configuration template loader for **GServer (`vnsg2` / Babeltime Sanguo 2)**.
-//!
-//! ## Key Capabilities
-//! 1. **100% Safe `bt_decrypt` Port (`0xFEFEFEFE` Container & SQLite Cell Decryptor)**:
-//!    - Exact port of `bt_decrypt` (`0x340ef4`) and `decrypt_basic` (`0x340e4c`) from
-//!      `libcocos2dlua.so` using all 16 real key slots from `07_bt_decrypt_keys.inc`.
-//!    - Supports in-place header-stripping decryption, byte-slice decryption, symmetric
-//!      encryption for roundtrip verification, and SQLite `babeltime` hex-cell decryption
-//!      matching `CConfigManager.cpp` (`CTable::getRowById`).
-//! 2. **Authentic Extracted Starter, Core & Battle Skill Templates**:
-//!    - Zero-allocation `const` tables (`PROTAGONISTS`, `HEROES`, `HERO_SKILL_ENTRIES`,
-//!      `VALIDATED_SKILL_IDS`, `ITEMS`, `GEAR_SUITS`, `TOWNS`, `BAG_LIMITS`, `LEVEL_EXP_CURVES`)
-//!      plus embedded `curated_templates.json` extracted from the real `vnsg2` client SQLite
-//!      `.db` files so private servers never send invalid `utid`, `htid`, `arrSkill`,
-//!      `item_template_id`, `town_id`, or `exp_id` values.
-//! 3. **Runtime Client `database/` Export Directory Loader**:
-//!    - Companion `tools/export_db_to_json.py` decrypts and exports any client `database/`
-//!      folder into structured JSON tables + `manifest.json`, which [`ExportedDatabaseDir`]
-//!      and [`GameDataStore`] load with zero external Rust crate dependencies.
+//! Pure-Rust asset decryptor (`bt_decrypt`) and authentic game configuration template
+//! loader for **GServer (`vnsg2` / Babeltime Sanguo 2)**.
+
+use std::io::Read;
+use std::sync::LazyLock;
 
 pub mod authentic_db;
 pub mod bt_decrypt;
 pub mod bt_row;
-pub mod combat_stats;
 pub mod generated_consts;
 pub mod generated_hero_skills;
 pub mod generated_m3_tables;
@@ -34,6 +16,34 @@ pub mod item_direct;
 pub mod json;
 pub mod loader;
 pub mod templates;
+
+static SNAPSHOT: LazyLock<String> = LazyLock::new(|| {
+    let mut out = String::new();
+    flate2::read::ZlibDecoder::new(&include_bytes!("data/gserver_tables.bin.z")[..])
+        .read_to_string(&mut out)
+        .expect("valid zlib snapshot gserver_tables.bin.z");
+    out
+});
+
+pub(crate) fn data_section(name: &str) -> &'static str {
+    let (toc, body) = SNAPSHOT
+        .as_str()
+        .split_once('\0')
+        .expect("valid snapshot TOC");
+    for line in toc.lines() {
+        let mut it = line.split(' ');
+        if let (Some(k), Some(off), Some(len)) = (
+            it.next(),
+            it.next().and_then(|s| s.parse::<usize>().ok()),
+            it.next().and_then(|s| s.parse::<usize>().ok()),
+        ) {
+            if k == name {
+                return &body[off..off + len];
+            }
+        }
+    }
+    panic!("missing snapshot section: {name}");
+}
 
 pub use authentic_db::{
     authentic_arena_rank_reward, authentic_chapter, authentic_chapters, authentic_discover_cities,
@@ -75,8 +85,7 @@ pub use hero_skills::{
     AWAKE_SKILL_CHANGE_RANK, FALLBACK_NORMAL_SKILL_ID, FALLBACK_RAGE_SKILL_ID,
 };
 pub use item_direct::{
-    direct_item_reward_count, lookup_direct_item_reward, lookup_direct_item_reward_for_realm,
-    DirectItemRewardEntry,
+    direct_item_reward_count, lookup_direct_item_reward, DirectItemRewardEntry,
 };
 pub use json::{parse_json, JsonError, JsonValue};
 pub use loader::{ExportedDatabaseDir, ExportedTable, GameDataStore, LoaderError, TableManifestEntry};

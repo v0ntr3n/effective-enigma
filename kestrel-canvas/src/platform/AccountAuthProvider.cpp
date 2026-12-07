@@ -11,7 +11,6 @@
 #include <cwchar>
 #include <filesystem>
 #include <fstream>
-#include <sstream>
 #include <string_view>
 
 namespace bt {
@@ -19,13 +18,15 @@ namespace bt {
 namespace {
 
 namespace fs = std::filesystem;
-using gclient::common::endsWithAsciiCI;
+using gclient::common::stripTrailingSlashes;
+using gclient::common::trimAscii;
 using gclient::common::trimCopy;
 using gclient::crypto::md5Hex;
 using gclient::utf8::firstNonEmptyEnv;
 using gclient::utf8::fsPathToUtf8;
 using gclient::utf8::readEnvBool;
 using gclient::utf8::readEnvUtf8;
+using gclient::utf8::readFileBytes;
 using gclient::utf8::urlEncode;
 using gclient::utf8::utf8ToFsPath;
 
@@ -34,39 +35,24 @@ constexpr const char* kDefaultGtsdkGameId = "GCLIENT";
 constexpr const char* kDefaultUserUrl = "http://127.0.0.1:8080";
 constexpr const char* kDefaultGameVersion = "1.0.38";
 
-std::string stripTrailingSlashes(std::string_view sv) {
-    std::string s = trimCopy(sv);
-    while (!s.empty() && (s.back() == '/' || s.back() == '\\')) {
-        s.pop_back();
-    }
-    return s;
+std::string cleanBaseUrl(std::string_view sv) {
+    return std::string(stripTrailingSlashes(trimAscii(sv)));
 }
 
 std::string toLowerAsciiNormSlashes(std::string s) {
     for (char& ch : s) {
         ch = (ch == '\\') ? '/' : static_cast<char>(gclient::common::asciiLower(static_cast<unsigned char>(ch)));
     }
-    while (!s.empty() && s.back() == '/') {
-        s.pop_back();
-    }
+    while (!s.empty() && s.back() == '/') s.pop_back();
     return s;
-}
-
-bool readFileText(const fs::path& filePath, std::string& outText) {
-    std::ifstream ifs(filePath, std::ios::binary);
-    if (!ifs.is_open()) return false;
-    std::ostringstream oss;
-    oss << ifs.rdbuf();
-    outText = oss.str();
-    return true;
 }
 
 #ifdef _WIN32
 std::string getWindowTextUtf8(HWND hwnd) {
-    int len = ::GetWindowTextLengthW(hwnd);
+    const int len = ::GetWindowTextLengthW(hwnd);
     if (len <= 0) return {};
     std::wstring buf(static_cast<size_t>(len) + 1, L'\0');
-    int copied = ::GetWindowTextW(hwnd, buf.data(), len + 1);
+    const int copied = ::GetWindowTextW(hwnd, buf.data(), len + 1);
     if (copied <= 0) return {};
     buf.resize(static_cast<size_t>(copied));
     return trimCopy(gclient::utf8::wideToUtf8(buf));
@@ -78,22 +64,18 @@ bool isHeadlessAuthEnvironment() {
 }
 
 std::string resolveRelayAuthOriginFallback() {
-    for (const char* envKey : {
-             "GCLIENT_AUTH_URL", "GCLIENT_RELAY_HTTP_URL", "GCLIENT_HTTP_HOST", "GCLIENT_MAPI_URL"}) {
-        const std::string v = stripTrailingSlashes(readEnvUtf8(envKey));
-        if (!v.empty() && !AccountAuthProvider::isLegacyDeadAuthUrl(v)) {
-            return v;
-        }
+    for (const char* envKey : {"GCLIENT_AUTH_URL", "GCLIENT_RELAY_HTTP_URL", "GCLIENT_HTTP_HOST", "GCLIENT_MAPI_URL"}) {
+        const std::string v = cleanBaseUrl(readEnvUtf8(envKey));
+        if (!v.empty() && !AccountAuthProvider::isLegacyDeadAuthUrl(v)) return v;
     }
     return kDefaultUserUrl;
 }
 
 bool isValidHexTokenId(std::string_view s) noexcept {
     if (s.size() < 16 || s.size() > 64) return false;
-    for (unsigned char ch : s) {
-        if (!std::isalnum(ch) && ch != '-' && ch != '_') return false;
-    }
-    return true;
+    return std::all_of(s.begin(), s.end(), [](unsigned char ch) {
+        return std::isalnum(ch) != 0 || ch == '-' || ch == '_';
+    });
 }
 
 AccountAuthProvider::Config resolveEffectiveAuthConfig(const AccountAuthProvider::Config& base) {
@@ -103,28 +85,21 @@ AccountAuthProvider::Config resolveEffectiveAuthConfig(const AccountAuthProvider
     if (effective.userUrl.empty()) effective.userUrl = kDefaultUserUrl;
     if (effective.gameVersion.empty()) effective.gameVersion = kDefaultGameVersion;
 
-    if (const std::string envGhk = readEnvUtf8("GCLIENT_AUTH_SECRET"); !envGhk.empty()) {
-        effective.ghk = envGhk;
-    }
+    if (const std::string envGhk = readEnvUtf8("GCLIENT_AUTH_SECRET"); !envGhk.empty()) effective.ghk = envGhk;
 
     const bool disableRewrite = readEnvBool({"GCLIENT_DISABLE_STAGING_REWRITE"}, false);
-    if (const std::string envUserUrl = stripTrailingSlashes(readEnvUtf8("GCLIENT_AUTH_URL"));
-        !envUserUrl.empty()) {
+    if (const std::string envUserUrl = cleanBaseUrl(readEnvUtf8("GCLIENT_AUTH_URL")); !envUserUrl.empty()) {
         effective.userUrl = envUserUrl;
     } else {
-        effective.userUrl = stripTrailingSlashes(effective.userUrl);
-        if (!disableRewrite &&
-            (effective.userUrl.empty() || effective.userUrl == "null" ||
-             AccountAuthProvider::isLegacyDeadAuthUrl(effective.userUrl))) {
+        effective.userUrl = cleanBaseUrl(effective.userUrl);
+        if (!disableRewrite && (effective.userUrl.empty() || effective.userUrl == "null" ||
+                                AccountAuthProvider::isLegacyDeadAuthUrl(effective.userUrl))) {
             effective.userUrl = resolveRelayAuthOriginFallback();
         }
     }
-
-    if (!disableRewrite &&
-        (effective.authorizeUrl.empty() || AccountAuthProvider::isLegacyDeadAuthUrl(effective.authorizeUrl))) {
+    if (!disableRewrite && (effective.authorizeUrl.empty() || AccountAuthProvider::isLegacyDeadAuthUrl(effective.authorizeUrl))) {
         effective.authorizeUrl = effective.userUrl;
     }
-
     if (const std::string envGameVer = readEnvUtf8("GCLIENT_GAME_VERSION"); !envGameVer.empty()) {
         effective.gameVersion = envGameVer;
     }
@@ -140,9 +115,7 @@ std::string postQueryMap(const std::string& baseUrl,
     if (outError) outError->clear();
 
 #if !GCLIENT_HTTP_HAS_CURL
-    (void)baseUrl;
-    (void)params;
-    (void)cancelFlag;
+    (void)baseUrl; (void)params; (void)cancelFlag;
     if (outError) *outError = "libcurl headers unavailable in standalone test build";
     return {};
 #else
@@ -159,9 +132,6 @@ std::string postQueryMap(const std::string& baseUrl,
         fullUrl += k + "=" + urlEncode(v);
     }
 
-    const bool verifyPeer = !readEnvBool({"GCLIENT_INSECURE_TLS"}, false);
-    const std::string caBundle = firstNonEmptyEnv({"GCLIENT_CA_BUNDLE", "CURL_CA_BUNDLE"});
-
     gclient::http::ensureCurlGlobalInit();
     CURL* curl = curl_easy_init();
     if (!curl) {
@@ -171,7 +141,9 @@ std::string postQueryMap(const std::string& baseUrl,
 
     std::string response;
     char errBuf[CURL_ERROR_SIZE] = {};
-    gclient::http::configureCurlTlsAndTimeouts(curl, 5000, 12000, verifyPeer, caBundle);
+    gclient::http::configureCurlTlsAndTimeouts(
+        curl, 5000, 12000, !readEnvBool({"GCLIENT_INSECURE_TLS"}, false),
+        firstNonEmptyEnv({"GCLIENT_CA_BUNDLE", "CURL_CA_BUNDLE"}));
     curl_easy_setopt(curl, CURLOPT_URL, fullUrl.c_str());
     curl_easy_setopt(curl, CURLOPT_POST, 1L);
     curl_easy_setopt(curl, CURLOPT_POSTFIELDS, "");
@@ -183,9 +155,7 @@ std::string postQueryMap(const std::string& baseUrl,
     gclient::http::attachSharedCookieEngine(curl);
     if (cancelFlag) {
         curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
-        curl_easy_setopt(
-            curl,
-            CURLOPT_XFERINFOFUNCTION,
+        curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION,
             +[](void* clientp, curl_off_t, curl_off_t, curl_off_t, curl_off_t) -> int {
                 const auto* flag = static_cast<const std::atomic<bool>*>(clientp);
                 return (flag && flag->load(std::memory_order_acquire)) ? 1 : 0;
@@ -205,14 +175,12 @@ std::string postQueryMap(const std::string& baseUrl,
                 *outError = "Login cancelled";
             } else {
                 std::string detail = (errBuf[0] != '\0') ? errBuf : curl_easy_strerror(rc);
-                detail += " (curl=" + std::to_string(static_cast<int>(rc)) +
-                          ", http=" + std::to_string(httpCode) + ")";
+                detail += " (curl=" + std::to_string(static_cast<int>(rc)) + ", http=" + std::to_string(httpCode) + ")";
                 *outError = std::move(detail);
             }
         }
         return {};
     }
-
     if (httpCode >= 400 && gclient::json::extractStringOr(response, "returnCode").empty()) {
         if (outError) {
             std::string detail = "HTTP " + std::to_string(httpCode);
@@ -221,7 +189,6 @@ std::string postQueryMap(const std::string& baseUrl,
         }
         return {};
     }
-
     if (response.empty()) {
         if (outError) *outError = "Empty HTTP response (status " + std::to_string(httpCode) + ")";
         return {};
@@ -232,8 +199,7 @@ std::string postQueryMap(const std::string& baseUrl,
 
 std::string nowEpochSecString() {
     return std::to_string(
-        std::chrono::duration_cast<std::chrono::seconds>(
-            std::chrono::system_clock::now().time_since_epoch()).count());
+        std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count());
 }
 
 bool executeAuthRequest(const AccountAuthProvider::Config& cfg,
@@ -250,8 +216,7 @@ bool executeAuthRequest(const AccountAuthProvider::Config& cfg,
     long httpCode = 0;
     std::string netErr;
     std::string resp = postQueryMap(cfg.userUrl + primaryRoute, queryParams, &httpCode, &netErr, cancelFlag);
-    if (resp.empty() && httpCode == 404 &&
-        !(cancelFlag && cancelFlag->load(std::memory_order_acquire))) {
+    if (resp.empty() && httpCode == 404 && !(cancelFlag && cancelFlag->load(std::memory_order_acquire))) {
         resp = postQueryMap(cfg.userUrl + fallbackRoute, queryParams, &httpCode, &netErr, cancelFlag);
     }
 
@@ -260,8 +225,7 @@ bool executeAuthRequest(const AccountAuthProvider::Config& cfg,
             outSession = AuthSession{"win32_guest_0001", "win32_guest_token", "Win32Player", {}, true, 0};
             return true;
         }
-        outError = "Network error contacting " + cfg.userUrl + ": " +
-                   (netErr.empty() ? "no response" : netErr);
+        outError = "Network error contacting " + cfg.userUrl + ": " + (netErr.empty() ? "no response" : netErr);
         return false;
     }
 
@@ -310,13 +274,11 @@ bool callAccountAuth(const AccountAuthProvider::Config& rawConfig,
     const std::string ts = nowEpochSecString();
     const std::string sig = md5Hex(cfg.ghk + cfg.gtsdkGameId + username + passMd5 + ts, false);
 
-    const std::map<std::string, std::string> queryParams = {
-        {"u", username}, {"p", passMd5}, {"timestamp", ts}, {"sig", sig},
-        {"gameID", cfg.gtsdkGameId}, {"game_version", cfg.gameVersion},
-        {"lang", "vi"}, {"country_login", "VN"}, {"country", "VN"}, {"ver", "v2.0"}
-    };
     return executeAuthRequest(
-        cfg, "/api/login/login", "/api/login/auth/account", queryParams,
+        cfg, "/api/login/login", "/api/login/auth/account",
+        {{"u", username}, {"p", passMd5}, {"timestamp", ts}, {"sig", sig},
+         {"gameID", cfg.gtsdkGameId}, {"game_version", cfg.gameVersion},
+         {"lang", "vi"}, {"country_login", "VN"}, {"country", "VN"}, {"ver", "v2.0"}},
         username, true, false, "Account", outSession, outError, cancelFlag);
 }
 
@@ -330,13 +292,11 @@ bool callGuestAuth(const AccountAuthProvider::Config& rawConfig,
     const std::string deviceId = AccountAuthProvider::resolvePersistentDeviceId(sessionFileHint);
     const std::string sig = md5Hex(cfg.ghk + cfg.gtsdkGameId + deviceId + ts, false);
 
-    const std::map<std::string, std::string> queryParams = {
-        {"deviceID", deviceId}, {"timestamp", ts}, {"sig", sig},
-        {"gameID", cfg.gtsdkGameId}, {"game_version", cfg.gameVersion},
-        {"lang", "vi"}, {"country", "VN"}, {"ver", "v2.0"}
-    };
     return executeAuthRequest(
-        cfg, "/api/login/createUser/guest", "/phone/guest", queryParams,
+        cfg, "/api/login/createUser/guest", "/phone/guest",
+        {{"deviceID", deviceId}, {"timestamp", ts}, {"sig", sig},
+         {"gameID", cfg.gtsdkGameId}, {"game_version", cfg.gameVersion},
+         {"lang", "vi"}, {"country", "VN"}, {"ver", "v2.0"}},
         "Guest", false, true, "Guest", outSession, outError, cancelFlag);
 }
 
@@ -477,10 +437,7 @@ LRESULT CALLBACK loginWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         return 0;
     case WM_DESTROY:
         ::KillTimer(hwnd, 1);
-        if (st && st->font) {
-            ::DeleteObject(st->font);
-            st->font = nullptr;
-        }
+        if (st && st->font) { ::DeleteObject(st->font); st->font = nullptr; }
         ::PostQuitMessage(0);
         return 0;
     default:
@@ -514,8 +471,7 @@ bool showNativeWin32LoginDialog(AccountAuthProvider* provider,
     RECT rc{0, 0, 404, 424};
     constexpr DWORD kStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
     ::AdjustWindowRect(&rc, kStyle, FALSE);
-    const int winW = rc.right - rc.left;
-    const int winH = rc.bottom - rc.top;
+    const int winW = rc.right - rc.left, winH = rc.bottom - rc.top;
 
     HWND hwnd = ::CreateWindowExW(
         WS_EX_TOPMOST, kClassName, L"Game Client - Sign In", kStyle | WS_VISIBLE,
@@ -536,9 +492,7 @@ bool showNativeWin32LoginDialog(AccountAuthProvider* provider,
             ::DispatchMessageW(&msg);
         }
     }
-    if (cancelFlag.load(std::memory_order_acquire) && ::IsWindow(hwnd)) {
-        ::DestroyWindow(hwnd);
-    }
+    if (cancelFlag.load(std::memory_order_acquire) && ::IsWindow(hwnd)) ::DestroyWindow(hwnd);
     while (::PeekMessageW(&msg, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE)) {}
 
     if (state.completed) {
@@ -551,7 +505,7 @@ bool showNativeWin32LoginDialog(AccountAuthProvider* provider,
 #endif
 
 std::mutex& workerThreadLifecycleMutex() {
-    static std::mutex* s_workerMutex = new std::mutex();
+    static auto* s_workerMutex = new std::mutex();
     return *s_workerMutex;
 }
 
@@ -560,16 +514,11 @@ void reclaimWorkerThread(std::thread& worker) {
     {
         std::lock_guard<std::mutex> workerLock(workerThreadLifecycleMutex());
         if (worker.joinable()) {
-            if (worker.get_id() == std::this_thread::get_id()) {
-                worker.detach();
-            } else {
-                toJoin = std::move(worker);
-            }
+            if (worker.get_id() == std::this_thread::get_id()) worker.detach();
+            else toJoin = std::move(worker);
         }
     }
-    if (toJoin.joinable()) {
-        toJoin.join();
-    }
+    if (toJoin.joinable()) toJoin.join();
 }
 
 } // namespace
@@ -579,18 +528,8 @@ bool AccountAuthProvider::isOfflineStubToken(const std::string& tok) {
 }
 
 bool AccountAuthProvider::isLegacyDeadAuthUrl(std::string_view url) noexcept {
-    std::string host = gclient::http::EndpointRewritePolicy::extractUrlHost(url);
-    if (const size_t at = host.rfind('@'); at != std::string::npos) {
-        host.erase(0, at + 1);
-    }
-    if (host.empty()) return false;
-    return gclient::http::EndpointRewritePolicy::isLegacyDeadHost(host) ||
-           endsWithAsciiCI(host, ".zing.vn") ||
-           endsWithAsciiCI(host, ".zingplay.com") ||
-           endsWithAsciiCI(host, ".vnggames.com") ||
-           endsWithAsciiCI(host, ".gtarcade.com") ||
-           endsWithAsciiCI(host, ".babeltime.com") ||
-           host == "zing.vn" || host == "mto.zing.vn";
+    return gclient::http::EndpointRewritePolicy::isDeadStagingDomainOrHost(
+        gclient::http::EndpointRewritePolicy::extractUrlHost(url));
 }
 
 bool AccountAuthProvider::isEphemeralPidInstancePath(const std::string& path) {
@@ -606,20 +545,17 @@ std::string AccountAuthProvider::defaultSessionFile() {
 
     const std::string localAppData = readEnvUtf8("LOCALAPPDATA");
     const std::string normLegacyRoot = localAppData.empty()
-        ? std::string()
-        : toLowerAsciiNormSlashes(fsPathToUtf8(utf8ToFsPath(localAppData) / "GCLIENT"));
+        ? std::string{} : toLowerAsciiNormSlashes(fsPathToUtf8(utf8ToFsPath(localAppData) / "GCLIENT"));
     const std::string normAxmolRoot = localAppData.empty()
-        ? std::string()
-        : toLowerAsciiNormSlashes(fsPathToUtf8(utf8ToFsPath(localAppData) / "GCLIENT_AXMOL"));
+        ? std::string{} : toLowerAsciiNormSlashes(fsPathToUtf8(utf8ToFsPath(localAppData) / "GCLIENT_AXMOL"));
 
     auto isDefaultPrimarySlotPath = [&](const std::string& dir) -> bool {
         if (dir.empty()) return false;
         if (isEphemeralPidInstancePath(dir)) return true;
         const std::string normDir = toLowerAsciiNormSlashes(dir);
         for (const std::string& root : {normAxmolRoot, normLegacyRoot}) {
-            if (!root.empty() &&
-                (normDir == (root + "/profiles/default") ||
-                 normDir == (root + "/profiles/default/writable"))) {
+            if (!root.empty() && (normDir == (root + "/profiles/default") ||
+                                  normDir == (root + "/profiles/default/writable"))) {
                 return true;
             }
         }
@@ -663,24 +599,17 @@ std::string AccountAuthProvider::resolvePersistentDeviceId(const std::string& se
     }
 
     std::error_code ec;
-    if (fs::is_regular_file(uuidPath, ec)) {
-        std::ifstream ifs(uuidPath, std::ios::binary);
-        std::string existing;
-        if (ifs.is_open() && std::getline(ifs, existing)) {
-            existing = trimCopy(existing);
-            if (isValidHexTokenId(existing)) return existing;
-        }
+    std::string existing;
+    if (fs::is_regular_file(uuidPath, ec) && readFileBytes(uuidPath, existing)) {
+        if (const size_t nl = existing.find_first_of("\r\n"); nl != std::string::npos) existing.resize(nl);
+        existing = trimCopy(existing);
+        if (isValidHexTokenId(existing)) return existing;
     }
 
     const auto nowNs = std::chrono::high_resolution_clock::now().time_since_epoch().count();
     const std::string generated = md5Hex(
         "gclient_win32_device_" + std::to_string(nowNs) + "_" + fsPathToUtf8(uuidPath), false);
-
-    if (uuidPath.has_parent_path()) {
-        fs::create_directories(uuidPath.parent_path(), ec);
-    }
-    std::ofstream ofs(uuidPath, std::ios::binary | std::ios::trunc);
-    if (ofs.is_open()) ofs << generated << "\n";
+    (void)gclient::utf8::writeFileBytes(uuidPath, generated + "\n");
     return generated;
 }
 
@@ -696,7 +625,7 @@ bool AccountAuthProvider::purgePoisonedLocalAppDataSession() {
              base / "GCLIENT" / "account_session.json"}) {
         std::error_code ec;
         std::string json;
-        if (!fs::is_regular_file(cand, ec) || !readFileText(cand, json)) continue;
+        if (!fs::is_regular_file(cand, ec) || !readFileBytes(cand, json)) continue;
         if (isOfflineStubToken(gclient::json::extractStringOr(json, "token"))) {
             fs::remove(cand, ec);
             if (!ec) purgedAny = true;
@@ -705,17 +634,9 @@ bool AccountAuthProvider::purgePoisonedLocalAppDataSession() {
     return purgedAny;
 }
 
-AccountAuthProvider::AccountAuthProvider() {
-    purgePoisonedLocalAppDataSession();
-}
-
-AccountAuthProvider::AccountAuthProvider(Config config) : config_(std::move(config)) {
-    purgePoisonedLocalAppDataSession();
-}
-
-AccountAuthProvider::~AccountAuthProvider() {
-    cancelPendingLogin();
-}
+AccountAuthProvider::AccountAuthProvider() { purgePoisonedLocalAppDataSession(); }
+AccountAuthProvider::AccountAuthProvider(Config config) : config_(std::move(config)) { purgePoisonedLocalAppDataSession(); }
+AccountAuthProvider::~AccountAuthProvider() { cancelPendingLogin(); }
 
 AccountAuthProvider::Config AccountAuthProvider::getConfig() const {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -737,7 +658,7 @@ void AccountAuthProvider::cancelPendingLogin() {
     {
         std::lock_guard<std::mutex> cbLock(callbackMutex_);
         if (!coalescedLoginCallbacks_.empty()) {
-            AuthResult cancelledRes{false, false, -3, "Login cancelled", {}};
+            const AuthResult cancelledRes{false, false, -3, "Login cancelled", {}};
             for (auto& waiter : coalescedLoginCallbacks_) {
                 if (waiter) pendingCallbacks_.emplace_back(std::move(waiter), cancelledRes);
             }
@@ -781,9 +702,7 @@ bool AccountAuthProvider::authenticateWithAccount(const std::string& username,
                                                   const std::string& password,
                                                   AuthSession& outSession,
                                                   std::string& outError) {
-    if (!callAccountAuth(getConfig(), username, password, outSession, outError, &cancelRequested_)) {
-        return false;
-    }
+    if (!callAccountAuth(getConfig(), username, password, outSession, outError, &cancelRequested_)) return false;
     if (!isOfflineStubToken(outSession.token)) saveCachedSession(outSession);
     std::lock_guard<std::mutex> lock(mutex_);
     session_ = outSession;
@@ -791,9 +710,7 @@ bool AccountAuthProvider::authenticateWithAccount(const std::string& username,
 }
 
 bool AccountAuthProvider::authenticateAsGuest(AuthSession& outSession, std::string& outError) {
-    if (!callGuestAuth(getConfig(), resolveSessionFilePath(), outSession, outError, &cancelRequested_)) {
-        return false;
-    }
+    if (!callGuestAuth(getConfig(), resolveSessionFilePath(), outSession, outError, &cancelRequested_)) return false;
     if (!isOfflineStubToken(outSession.token)) saveCachedSession(outSession);
     std::lock_guard<std::mutex> lock(mutex_);
     session_ = outSession;
@@ -928,9 +845,7 @@ bool AccountAuthProvider::tryLoadCachedSession(AuthSession& outSession) const {
     const fs::path fsPath = utf8ToFsPath(path);
     std::error_code ec;
     std::string json;
-    if (!fs::is_regular_file(fsPath, ec) || !readFileText(fsPath, json)) {
-        return false;
-    }
+    if (!fs::is_regular_file(fsPath, ec) || !readFileBytes(fsPath, json)) return false;
 
     const std::string pid = gclient::json::extractStringOr(json, "pid");
     const std::string token = gclient::json::extractStringOr(json, "token");
@@ -954,23 +869,15 @@ void AccountAuthProvider::saveCachedSession(const AuthSession& session) const {
 
     std::error_code ec;
     const fs::path p = utf8ToFsPath(path);
-    if (p.has_parent_path()) fs::create_directories(p.parent_path(), ec);
     const fs::path tmpPath = p.parent_path() / (fsPathToUtf8(p.filename()) + ".tmp");
-    {
-        std::ofstream ofs(tmpPath, std::ios::binary | std::ios::trunc);
-        if (!ofs.is_open()) return;
-        ofs << gclient::json::JsonObjectBuilder()
-                   .kv("pid", session.pid)
-                   .kv("token", session.token)
-                   .kv("username", session.username)
-                   .finish()
-            << "\n";
-        ofs.flush();
-        if (!ofs.good()) {
-            ofs.close();
-            fs::remove(tmpPath, ec);
-            return;
-        }
+    const std::string payload = gclient::json::JsonObjectBuilder()
+        .kv("pid", session.pid)
+        .kv("token", session.token)
+        .kv("username", session.username)
+        .finish() + "\n";
+    if (!gclient::utf8::writeFileBytes(tmpPath, payload)) {
+        fs::remove(tmpPath, ec);
+        return;
     }
 #ifdef _WIN32
     if (!::MoveFileExW(tmpPath.c_str(), p.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {

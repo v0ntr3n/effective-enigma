@@ -145,12 +145,12 @@ else print(string.format("callbackName:%s, err:%s",tostring(callbackName),tostri
 if callbackName~=nil then self:_safeHideDataLoading(callbackName)if context and context[3]==nil then self.mContext[callbackName]=nil
 if type(self._timestamp_map)=="table"then self._timestamp_map[callbackName]=nil end end end self:_refreshOldestSendTimestamp()
 local errStr=tostring(ret.err)local cbStr=tostring(callbackName):gsub("_%d+$","")
-local isCopyRpc=(cbStr=="copy.attack"or cbStr=="copy.pass"or cbStr=="copy.sweep"or cbStr=="ecopy.attack"or cbStr=="ecopy.pass"or cbStr=="ecopy.sweep"or cbStr=="tmCopy.attack"or cbStr=="tmCopy.pass"or cbStr=="tmCopy.sweep"or cbStr=="dota.attackNormalTower"or cbStr=="tmDota.attackNormalTower")
-if isCopyRpc and((type(gTbl)=="table"and(gTbl._autoCopyEnabled or gTbl._autoTmCopyEnabled or gTbl._autoTowerEnabled or gTbl._autoTmTowerEnabled))or errStr=="not_enough_execution")then
+local isCopyRpc=(cbStr=="copy.attack"or cbStr=="copy.pass"or cbStr=="copy.sweep"or cbStr=="ecopy.attack"or cbStr=="ecopy.pass"or cbStr=="ecopy.sweep")
+if isCopyRpc and((type(gTbl)=="table"and gTbl._autoCopyEnabled)or errStr=="not_enough_execution")then
 if type(gTbl)=="table"then
 if gTbl.loadingManager and type(gTbl.loadingManager.hideSwitchLoading)=="function"then pcall(gTbl.loadingManager.hideSwitchLoading,gTbl.loadingManager)end
-local wasAuto=(gTbl._autoCopyEnabled or gTbl._autoTmCopyEnabled or gTbl._autoTowerEnabled or gTbl._autoTmTowerEnabled)
-gTbl._autoCopyEnabled=false gTbl._autoTmCopyEnabled=false gTbl._autoTowerEnabled=false gTbl._autoTmTowerEnabled=false
+local wasAuto=gTbl._autoCopyEnabled
+gTbl._autoCopyEnabled=false
 if gTbl.alertSuspend and type(gTbl.alertSuspend.showAlert)=="function"then
 local tip=(errStr=="not_enough_execution")and(wasAuto and"Auto PB dừng: Hết thể lực!"or"Không đủ thể lực!")or(errStr=="attack_limit_reached"and"Auto PB dừng: Hết lượt đánh!"or("Auto PB dừng: "..errStr))
 pcall(gTbl.alertSuspend.showAlert,gTbl.alertSuspend,tip)

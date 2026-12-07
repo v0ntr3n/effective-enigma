@@ -1,16 +1,12 @@
-//! Pure-Rust RFC 3986 URL percent-encoder/decoder, `application/x-www-form-urlencoded`
-//! query parser, HTTP request-target splitter, path normalizer, and Cookie header parser.
+//! RFC 3986 URL percent-encoder/decoder, query parser, path normalizer, and Cookie parser.
 
 use std::collections::BTreeMap;
 
-/// Percent-encodes raw UTF-8/bytes according to RFC 3986 unreserved characters
-/// (`A-Z`, `a-z`, `0-9`, `-`, `_`, `.`, `~`), using uppercase hex digits (`%XX`)
-/// identical to `bt::Platform::urlEncode` in `BtPlatformWin32.cpp:1459`.
 pub fn percent_encode(input: &str) -> String {
     const HEX: &[u8; 16] = b"0123456789ABCDEF";
     let mut out = String::with_capacity(input.len());
     for &b in input.as_bytes() {
-        if b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'.' || b == b'~' {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
             out.push(b as char);
         } else {
             out.push('%');
@@ -30,19 +26,12 @@ fn hex_val(b: u8) -> Option<u8> {
     }
 }
 
-/// Decodes `%XX` sequences into raw bytes. If `plus_as_space` is `true`,
-/// `'+'` is decoded as `' '` (`0x20`) for `application/x-www-form-urlencoded`.
-/// Invalid `%` sequences are preserved verbatim rather than panicking or dropping data.
 pub fn percent_decode_bytes(input: &str, plus_as_space: bool) -> Vec<u8> {
     let bytes = input.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
+    let (mut out, mut i) = (Vec::with_capacity(bytes.len()), 0);
     while i < bytes.len() {
         match bytes[i] {
-            b'+' if plus_as_space => {
-                out.push(b' ');
-                i += 1;
-            }
+            b'+' if plus_as_space => { out.push(b' '); i += 1; }
             b'%' if i + 2 < bytes.len() => {
                 if let (Some(hi), Some(lo)) = (hex_val(bytes[i + 1]), hex_val(bytes[i + 2])) {
                     out.push((hi << 4) | lo);
@@ -52,121 +41,69 @@ pub fn percent_decode_bytes(input: &str, plus_as_space: bool) -> Vec<u8> {
                     i += 1;
                 }
             }
-            b => {
-                out.push(b);
-                i += 1;
-            }
+            b => { out.push(b); i += 1; }
         }
     }
     out
 }
 
-/// Percent-decodes a URL component into UTF-8 (lossy replacement on non-UTF-8 bytes).
 pub fn percent_decode(input: &str) -> String {
     String::from_utf8_lossy(&percent_decode_bytes(input, false)).into_owned()
 }
 
-/// Form-decodes an `application/x-www-form-urlencoded` token (`+` -> space and `%XX`).
 pub fn form_decode(input: &str) -> String {
     String::from_utf8_lossy(&percent_decode_bytes(input, true)).into_owned()
 }
 
-/// Splits an HTTP request target (e.g. `/phone/gethash/?pid=123&sign=abc` or full URL)
-/// into `(normalized_path, raw_query)`.
 pub fn split_request_target(target: &str) -> (String, String) {
-    let strip_authority = |rest: &str| -> String {
-        match (rest.find('/'), rest.find('?')) {
-            (Some(s), Some(q)) if s < q => rest[s..].to_string(),
+    let stripped: String;
+    let s = if let Some(rest) = target.strip_prefix("http://").or_else(|| target.strip_prefix("https://")) {
+        stripped = match (rest.find('/'), rest.find('?')) {
+            (Some(sl), Some(q)) if sl < q => rest[sl..].to_string(),
             (_, Some(q)) => format!("/{}", &rest[q..]),
-            (Some(s), None) => rest[s..].to_string(),
+            (Some(sl), None) => rest[sl..].to_string(),
             (None, None) => "/".to_string(),
-        }
-    };
-    let without_scheme_owned: String;
-    let without_scheme = if let Some(rest) = target.strip_prefix("http://") {
-        without_scheme_owned = strip_authority(rest);
-        without_scheme_owned.as_str()
-    } else if let Some(rest) = target.strip_prefix("https://") {
-        without_scheme_owned = strip_authority(rest);
-        without_scheme_owned.as_str()
+        };
+        stripped.as_str()
     } else {
         target
     };
-
-    let without_fragment = match without_scheme.find('#') {
-        Some(pos) => &without_scheme[..pos],
-        None => without_scheme,
-    };
-
-    let (raw_path, raw_query) = match without_fragment.find('?') {
-        Some(pos) => (&without_fragment[..pos], &without_fragment[pos + 1..]),
-        None => (without_fragment, ""),
-    };
-
+    let no_frag = s.split('#').next().unwrap_or(s);
+    let (raw_path, raw_query) = no_frag.split_once('?').unwrap_or((no_frag, ""));
     (normalize_path(raw_path), raw_query.to_string())
 }
 
-/// Normalizes an HTTP URL path by collapsing duplicate slashes and stripping trailing
-/// slashes (except for root `/`), so `/phone/serverlist/` and `/phone/serverlist`
-/// route identically.
 pub fn normalize_path(raw_path: &str) -> String {
     let decoded = percent_decode(raw_path);
-    let mut out = String::with_capacity(decoded.len().max(1));
-    out.push('/');
-    for seg in decoded.split('/') {
-        if seg.is_empty() || seg == "." {
-            continue;
-        }
-        if out.len() > 1 {
-            out.push('/');
-        }
+    let mut out = String::from("/");
+    for seg in decoded.split('/').filter(|s| !s.is_empty() && *s != ".") {
+        if out.len() > 1 { out.push('/'); }
         out.push_str(seg);
     }
     out
 }
 
-/// Parses a query string into a `BTreeMap<String, String>` using standard URL
-/// percent-decoding (`plus_as_space = true` supports both `%20` and `+`).
 pub fn parse_query_params(raw_query: &str) -> BTreeMap<String, String> {
-    let q = raw_query.strip_prefix('?').unwrap_or(raw_query);
-    let mut map = BTreeMap::new();
-    for part in q.split('&') {
-        if part.is_empty() {
-            continue;
-        }
-        match part.find('=') {
-            Some(eq) => {
-                let k = form_decode(&part[..eq]);
-                let v = form_decode(&part[eq + 1..]);
-                map.insert(k, v);
-            }
-            None => {
-                map.insert(form_decode(part), String::new());
-            }
-        }
-    }
-    map
+    raw_query.strip_prefix('?').unwrap_or(raw_query)
+        .split('&')
+        .filter(|p| !p.is_empty())
+        .map(|part| match part.split_once('=') {
+            Some((k, v)) => (form_decode(k), form_decode(v)),
+            None => (form_decode(part), String::new()),
+        })
+        .collect()
 }
 
-/// Parses an HTTP `Cookie:` header (e.g. `PHPSESSID=abc123; GSESS_ID=xyz789`)
-/// into key-value pairs.
 pub fn parse_cookie_header(header_val: &str) -> BTreeMap<String, String> {
-    let mut cookies = BTreeMap::new();
-    for pair in header_val.split(';') {
-        let trimmed = pair.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        if let Some(eq) = trimmed.find('=') {
-            let name = trimmed[..eq].trim();
-            let mut val = trimmed[eq + 1..].trim();
+    header_val.split(';')
+        .filter_map(|pair| {
+            let (name, mut val) = pair.trim().split_once('=')?;
+            let name = name.trim();
+            val = val.trim();
             if val.len() >= 2 && val.starts_with('"') && val.ends_with('"') {
                 val = &val[1..val.len() - 1];
             }
-            if !name.is_empty() {
-                cookies.insert(name.to_string(), val.to_string());
-            }
-        }
-    }
-    cookies
+            (!name.is_empty()).then(|| (name.to_string(), val.to_string()))
+        })
+        .collect()
 }

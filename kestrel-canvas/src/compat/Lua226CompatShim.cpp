@@ -1,4 +1,5 @@
 #include "compat/Lua226CompatShim.h"
+#include "common/KestrelUtf8.h"
 #include "diagnostics/CrashAndTelemetry.h"
 
 extern "C" {
@@ -6,8 +7,6 @@ extern "C" {
 #include "lauxlib.h"
 }
 
-#include <fstream>
-#include <iterator>
 #include <string>
 
 namespace gclient::compat {
@@ -22,12 +21,8 @@ do
   cc   = ax
   axui = axui or ccui or {}
   ccui = axui
-  ccs  = ccs or {}
-  sp   = sp or {}
-
-  string.gfind = string.gfind or string.gmatch
-  math.mod     = math.mod or math.fmod
-  unpack       = unpack or table.unpack
+  ccs, sp = ccs or {}, sp or {}
+  string.gfind, math.mod, unpack = string.gfind or string.gmatch, math.mod or math.fmod, unpack or table.unpack
 
   local function _seq(tbl, startVal, names, keepExisting)
     local idx = startVal
@@ -36,7 +31,6 @@ do
       idx = idx + 1
     end
   end
-
   local function _clsMt(cls)
     if type(cls) == "table" and rawget(cls, ".isclass") then
       local mt = getmetatable(cls)
@@ -94,33 +88,26 @@ do
     return { x = tonumber(x) or 0, y = tonumber(y) or 0 }
   end
   ccp, CCPointMake = CCPoint, CCPoint
-
   function CCSize(w, h)
     local rw = (type(w) == "table") and (w.width or w.x or w[1] or 0) or (tonumber(w) or 0)
     local rh = (type(w) == "table") and (w.height or w.y or w[2] or 0) or (tonumber(h) or 0)
     return { width = rw, height = rh, x = rw, y = rh }
   end
   CCSizeMake = CCSize
-
   function CCRect(x, y, w, h)
-    if type(x) == "table" then
-      return { x = x.x or 0, y = x.y or 0, width = x.width or 0, height = x.height or 0 }
-    end
+    if type(x) == "table" then return { x = x.x or 0, y = x.y or 0, width = x.width or 0, height = x.height or 0 } end
     return { x = tonumber(x) or 0, y = tonumber(y) or 0, width = tonumber(w) or 0, height = tonumber(h) or 0 }
   end
   CCRectMake = CCRect
+  CCPointZero, CCSizeZero, CCRectZero = { x = 0, y = 0 }, { width = 0, height = 0, x = 0, y = 0 }, { x = 0, y = 0, width = 0, height = 0 }
 
-  CCPointZero = { x = 0, y = 0 }
-  CCSizeZero  = { width = 0, height = 0, x = 0, y = 0 }
-  CCRectZero  = { x = 0, y = 0, width = 0, height = 0 }
-
-  function ccc3(r, g, b) return { r = tonumber(r) or 0, g = tonumber(g) or 0, b = tonumber(b) or 0 } end
+)LUA",
+    R"LUA(  function ccc3(r, g, b) return { r = tonumber(r) or 0, g = tonumber(g) or 0, b = tonumber(b) or 0 } end
   function ccc4(r, g, b, a) return { r = tonumber(r) or 0, g = tonumber(g) or 0, b = tonumber(b) or 0, a = tonumber(a) or 255 } end
   function ccc4f(r, g, b, a) return { r = tonumber(r) or 0, g = tonumber(g) or 0, b = tonumber(b) or 0, a = tonumber(a) or 1 } end
-
-  ccWHITE, ccYELLOW, ccBLUE   = ccc3(255,255,255), ccc3(255,255,0), ccc3(0,0,255)
-  ccGREEN, ccRED, ccMAGENTA   = ccc3(0,255,0),     ccc3(255,0,0),   ccc3(255,0,255)
-  ccBLACK, ccORANGE, ccGRAY   = ccc3(0,0,0),       ccc3(255,127,0), ccc3(166,166,166)
+  ccWHITE, ccYELLOW, ccBLUE = ccc3(255,255,255), ccc3(255,255,0), ccc3(0,0,255)
+  ccGREEN, ccRED, ccMAGENTA = ccc3(0,255,0), ccc3(255,0,0), ccc3(255,0,255)
+  ccBLACK, ccORANGE, ccGRAY = ccc3(0,0,0), ccc3(255,127,0), ccc3(166,166,166)
 
   function ccpAdd(a, b) return { x = a.x + b.x, y = a.y + b.y } end
   function ccpSub(a, b) return { x = a.x - b.x, y = a.y - b.y } end
@@ -131,10 +118,7 @@ do
   function ccpLength(v) return math.sqrt(v.x * v.x + v.y * v.y) end
   function ccpDistanceSQ(a, b) local dx, dy = a.x - b.x, a.y - b.y; return dx * dx + dy * dy end
   function ccpDistance(a, b) return math.sqrt(ccpDistanceSQ(a, b)) end
-  function ccpNormalize(v)
-    local l = ccpLength(v)
-    return (l <= 1e-7) and { x = 0, y = 0 } or { x = v.x / l, y = v.y / l }
-  end
+  function ccpNormalize(v) local l = ccpLength(v); return (l <= 1e-7) and { x = 0, y = 0 } or { x = v.x / l, y = v.y / l } end
   function CCRectContainsPoint(r, pt)
     return r ~= nil and pt ~= nil and pt.x >= r.x and pt.x <= (r.x + r.width) and pt.y >= r.y and pt.y <= (r.y + r.height)
   end
@@ -164,10 +148,9 @@ do
   _seq(_G, 0, "TEXTFIELD_EVENT_ATTACH_WITH_IME TEXTFIELD_EVENT_DETACH_WITH_IME TEXTFIELD_EVENT_INSERT_TEXT TEXTFIELD_EVENT_DELETE_BACKWARD")
 
   kCCTexture2DPixelFormat_RGBA8888, kCCTexture2DPixelFormat_RGB888 = 26, 25
-  kCCTexture2DPixelFormat_RGB565,   kCCTexture2DPixelFormat_A8     = 29, 23
+  kCCTexture2DPixelFormat_RGB565, kCCTexture2DPixelFormat_A8 = 29, 23
   kCCTexture2DPixelFormat_RGBA4444, kCCTexture2DPixelFormat_RGB5A1 = 30, 31
-  kCCTexture2DPixelFormat_Default = 26
-  kCCMenuHandlerPriority = -128
+  kCCTexture2DPixelFormat_Default, kCCMenuHandlerPriority = 26, -128
 
   tolua = tolua or {}
   local _orig_tolua_cast, _orig_tolua_isnull = tolua.cast, tolua.isnull
@@ -192,7 +175,8 @@ do
   for n in ([[
     Object Node Scene Layer LayerColor LayerGradient Menu MenuItem MenuItemImage
     MenuItemSprite MenuItemLabel Sprite SpriteBatchNode SpriteFrame SpriteFrameCache
-    Texture2D TextureCache Director Scheduler FileUtils UserDefault Application
+)LUA",
+    R"LUA(    Texture2D TextureCache Director Scheduler FileUtils UserDefault Application
     RenderTexture ClippingNode DrawNode ProgressTimer ParticleSystemQuad LabelAtlas
     ScrollView TableView TableViewCell ControlButton
   ]]):gmatch("%S+") do
@@ -200,7 +184,6 @@ do
     if _toluaTypeMap[n] == nil then _toluaTypeMap[n] = "ax." .. n end
     _G["CC" .. n] = ax[n]
   end
-
   for n in ([[
     MenuItemFont MenuItemToggle MotionStreak Animation AnimationCache Animate
     Action FiniteTimeAction ActionInterval Speed Follow Repeat RepeatForever DelayTime
@@ -210,13 +193,10 @@ do
     EaseSineIn EaseSineOut EaseSineInOut EaseBackIn EaseBackOut EaseBackInOut
     EaseBounceIn EaseBounceOut EaseBounceInOut EaseElasticIn EaseElasticOut EaseElasticInOut
     EaseExponentialIn EaseExponentialOut EaseExponentialInOut
-  ]]):gmatch("%S+") do
-    _G["CC" .. n] = ax[n]
-  end
+  ]]):gmatch("%S+") do _G["CC" .. n] = ax[n] end
 
   CCNodeRGBA, CCLayerRGBA, CCTMXTiledMap = ax.Node, ax.Layer, (ax.FastTMXTiledMap or ax.TMXTiledMap)
-  CCLabelTTF, CCCallFuncN = ax.Label, ax.CallFunc
-  CCScale9Sprite, CCEditBox = axui.Scale9Sprite, axui.EditBox
+  CCLabelTTF, CCCallFuncN, CCScale9Sprite, CCEditBox = ax.Label, ax.CallFunc, axui.Scale9Sprite, axui.EditBox
 
   for n in ("Widget Layout Button CheckBox ImageView LoadingBar Slider TextField ScrollView ListView PageView"):gmatch("%S+") do
     local t = "axui." .. n
@@ -228,16 +208,11 @@ do
     if axui[n] and _G[n] == nil then _G[n] = axui[n] end
   end
   Panel, TextButton, UIHelper = axui.Layout, axui.Button, axui.Helper
-  Label, UILabel = axui.Text, axui.Text
-  LabelAtlas, UILabelAtlas = axui.TextAtlas, axui.TextAtlas
-  LabelBMFont, UILabelBMFont = axui.TextBMFont, axui.TextBMFont
+  Label, UILabel, LabelAtlas, UILabelAtlas, LabelBMFont, UILabelBMFont = axui.Text, axui.Text, axui.TextAtlas, axui.TextAtlas, axui.TextBMFont, axui.TextBMFont
   LinearLayoutParameter, RelativeLayoutParameter = axui.LinearLayoutParameter, axui.RelativeLayoutParameter
   Margin = function(l, t, r, b) return { left = l or 0, top = t or 0, right = r or 0, bottom = b or 0 } end
-
-  GUIReader, SceneReader = ccs.GUIReader, ccs.SceneReader
-  ActionManager, ActionManagerEx = ccs.ActionManagerEx, ccs.ActionManagerEx
-  CCArmature, CCArmatureDataManager, CCArmatureAnimation = ccs.Armature, ccs.ArmatureDataManager, ccs.ArmatureAnimation
-  CCBone, CCSkin = ccs.Bone, ccs.Skin
+  GUIReader, SceneReader, ActionManager, ActionManagerEx = ccs.GUIReader, ccs.SceneReader, ccs.ActionManagerEx, ccs.ActionManagerEx
+  CCArmature, CCArmatureDataManager, CCArmatureAnimation, CCBone, CCSkin = ccs.Armature, ccs.ArmatureDataManager, ccs.ArmatureAnimation, ccs.Bone, ccs.Skin
 )LUA",
     R"LUA(
   local _orig_tolua_type = tolua.rawtype or tolua.type
@@ -254,8 +229,7 @@ do
   end
 
   tolua.cast = function(obj, typeName)
-    if obj == nil then return nil end
-    if type(obj) == "userdata" and tolua.isnull(obj) then return nil end
+    if obj == nil or (type(obj) == "userdata" and tolua.isnull(obj)) then return nil end
     if type(typeName) ~= "string" or typeName == "" or typeName:sub(1, 1) == "<" then return obj end
     local mapped = _toluaTypeMap[typeName] or typeName
     if _orig_tolua_cast and type(obj) == "userdata" then
@@ -272,8 +246,7 @@ do
           end
         end
       elseif mapped == "ax.SpriteBatchNode" and _orig_tolua_type then
-        local rt = tostring(_orig_tolua_type(obj) or "")
-        if rt:find("Scale9Sprite", 1, true) then return obj end
+        if tostring(_orig_tolua_type(obj) or ""):find("Scale9Sprite", 1, true) then return obj end
       end
       local casted = _safeOrigCast(obj, mapped)
       if casted ~= nil then return casted end
@@ -284,7 +257,6 @@ do
     end
     return obj
   end
-
 
   if not tolua.getpeer then
     local _peers = setmetatable({}, { __mode = "k" })
@@ -302,14 +274,12 @@ do
       end,
     }, { __index = ax.Label })
   end
-
 )LUA",
     R"LUA(
   do
     local function _eachChild(node, fn)
       local list = (type(node.getChildren) == "function" and (node:getChildren() or {}))
-                or (type(node) == "table" and type(node._children) == "table" and node._children)
-                or nil
+                or (type(node) == "table" and type(node._children) == "table" and node._children) or nil
       if not list then return nil end
       for _, ch in ipairs(list) do
         local res = fn(ch)
@@ -329,9 +299,7 @@ do
         local hit = axui.Helper[helperSeek](axui.Helper, node, key)
         if hit ~= nil then return hit end
       end
-      return _eachChild(node, function(ch)
-        return _seekWidget(ch, key, getterName, rawField, ownSeek, helperSeek)
-      end)
+      return _eachChild(node, function(ch) return _seekWidget(ch, key, getterName, rawField, ownSeek, helperSeek) end)
     end
 
     local function _resetTouchHighlight(node)
@@ -346,9 +314,7 @@ do
       local _reg = (type(debug) == "table" and type(debug.getregistry) == "function") and debug.getregistry() or nil
       local _tgMt = (_reg and _reg["TouchGroup"]) or _existingTG
       _existingTG.clearTouchStat = _existingTG.clearTouchStat or function(self)
-        if self ~= nil then
-          _resetTouchHighlight((type(self.getRootWidget) == "function" and self:getRootWidget()) or self)
-        end
+        if self ~= nil then _resetTouchHighlight((type(self.getRootWidget) == "function" and self:getRootWidget()) or self) end
       end
       if type(_tgMt) == "table" then
         _tgMt.clearTouchStat = _tgMt.clearTouchStat or _existingTG.clearTouchStat
@@ -360,7 +326,6 @@ do
       local _Proto = {}
       local _base = (type(ax.Layer) == "table" and ax.Layer) or (type(ax.Node) == "table" and ax.Node) or nil
       if _base then setmetatable(_Proto, { __index = _base }) end
-
       local function _data(self)
         local d = _tgState[self]
         if not d then
@@ -383,7 +348,8 @@ do
         if w == nil then return end
         local d = _data(self)
         for i = #d.widgets, 1, -1 do if d.widgets[i] == w then table.remove(d.widgets, i) end end
-        if type(self.removeChild) == "function" then pcall(self.removeChild, self, w, cleanup ~= false)
+)LUA",
+    R"LUA(        if type(self.removeChild) == "function" then pcall(self.removeChild, self, w, cleanup ~= false)
         elseif type(w.removeFromParent) == "function" then pcall(w.removeFromParent, w) end
       end
       function _Proto:getWidgetByName(name)
@@ -411,9 +377,7 @@ do
           elseif type(w) == "userdata" and type(w.removeFromParent) == "function" then pcall(w.removeFromParent, w) end
         end
       end
-      function _Proto:clearTouchStat()
-        for _, w in ipairs(_data(self).widgets) do _resetTouchHighlight(w) end
-      end
+      function _Proto:clearTouchStat() for _, w in ipairs(_data(self).widgets) do _resetTouchHighlight(w) end end
       function _Proto:setTouchPriority(p) _data(self).priority = tonumber(p) or 0 end
       function _Proto:getTouchPriority() return _data(self).priority end
       function _Proto:create()
@@ -432,8 +396,7 @@ do
       TouchGroup = _Proto
     end
     _G.TouchGroup, _G.UILayer = TouchGroup, TouchGroup
-    axui.TouchGroup, axui.UILayer = TouchGroup, TouchGroup
-    ccs.TouchGroup, ccs.UILayer = TouchGroup, TouchGroup
+    axui.TouchGroup, axui.UILayer, ccs.TouchGroup, ccs.UILayer = TouchGroup, TouchGroup, TouchGroup, TouchGroup
   end
 )LUA",
     R"LUA(
@@ -449,7 +412,6 @@ do
     end
     return first, ...
   end
-
   local function _wrapMultiAction(axCls)
     if not axCls then return nil end
     local origCreate = axCls.create
@@ -458,17 +420,10 @@ do
       createWithTwoActions = function(cls, a1, a2) return origCreate(axCls, a1, a2) end,
     }, { __index = axCls })
   end
-  CCSequence = _wrapMultiAction(ax.Sequence) or CCSequence
-  CCSpawn    = _wrapMultiAction(ax.Spawn) or CCSpawn
-
+  CCSequence, CCSpawn = _wrapMultiAction(ax.Sequence) or CCSequence, _wrapMultiAction(ax.Spawn) or CCSpawn
   if ax.CallFunc then
-    CCCallFuncND = {
-      create = function(cls, fn, data)
-        return ax.CallFunc:create(function(sender) if fn then fn(sender, data) end end)
-      end,
-    }
+    CCCallFuncND = { create = function(cls, fn, data) return ax.CallFunc:create(function(sender) if fn then fn(sender, data) end end) end }
   end
-
   if ax.Director then
     _defCls(ax.Director, "sharedDirector", function() return ax.Director:getInstance() end)
     _defCls(ax.Director, "getOpenGLView", function(self) return self:getRenderView() end)
@@ -504,9 +459,7 @@ do
 
   if ax.TextureCache then
     _defCls(ax.TextureCache, "sharedTextureCache", function() return ax.Director:getInstance():getTextureCache() end)
-    _defCls(ax.TextureCache, "dumpCachedTextureInfo", function(self)
-      if self.getCachedTextureInfo then print(self:getCachedTextureInfo()) end
-    end)
+    _defCls(ax.TextureCache, "dumpCachedTextureInfo", function(self) if self.getCachedTextureInfo then print(self:getCachedTextureInfo()) end end)
     _defCls(ax.TextureCache, "textureForKey", ax.TextureCache.getTextureForKey)
     _defCls(ax.TextureCache, "addUIImage", ax.TextureCache.addImage)
     local _tcOk, _tcInst = pcall(function() return ax.Director:getInstance():getTextureCache() end)
@@ -520,18 +473,19 @@ do
   local function _bindSingleton(cls, sharedFn, purgeFn, aliasDst, aliasSrc)
     if not cls then return end
     if sharedFn then _defCls(cls, sharedFn, function() return cls:getInstance() end) end
-    if purgeFn  then _defCls(cls, purgeFn,  function() return cls:destroyInstance() end) end
+)LUA",
+    R"LUA(    if purgeFn  then _defCls(cls, purgeFn,  function() return cls:destroyInstance() end) end
     if aliasDst and aliasSrc then _defCls(cls, aliasDst, cls[aliasSrc]) end
   end
-  _bindSingleton(ax.SpriteFrameCache,    "sharedSpriteFrameCache",    "purgeSharedSpriteFrameCache", "spriteFrameByName", "getSpriteFrameByName")
-  _bindSingleton(ax.FileUtils,           "sharedFileUtils")
-  _bindSingleton(ax.UserDefault,         "sharedUserDefault")
-  _bindSingleton(ax.Application,         "sharedApplication")
-  _bindSingleton(ax.AnimationCache,      "sharedAnimationCache",      "purgeSharedAnimationCache",   "animationByName",   "getAnimation")
-  _bindSingleton(ccs.GUIReader,          "shareReader",               "purgeGUIReader")
-  _bindSingleton(ccs.SceneReader,        "sharedSceneReader",         "purge")
-  _bindSingleton(ccs.ActionManagerEx,    "shareManager",              "purgeActionManager")
-  _bindSingleton(ccs.ArmatureDataManager,"sharedArmatureDataManager", "purge")
+  _bindSingleton(ax.SpriteFrameCache,     "sharedSpriteFrameCache",    "purgeSharedSpriteFrameCache", "spriteFrameByName", "getSpriteFrameByName")
+  _bindSingleton(ax.FileUtils,            "sharedFileUtils")
+  _bindSingleton(ax.UserDefault,          "sharedUserDefault")
+  _bindSingleton(ax.Application,          "sharedApplication")
+  _bindSingleton(ax.AnimationCache,       "sharedAnimationCache",      "purgeSharedAnimationCache",   "animationByName",   "getAnimation")
+  _bindSingleton(ccs.GUIReader,           "shareReader",               "purgeGUIReader")
+  _bindSingleton(ccs.SceneReader,         "sharedSceneReader",         "purge")
+  _bindSingleton(ccs.ActionManagerEx,     "shareManager",              "purgeActionManager")
+  _bindSingleton(ccs.ArmatureDataManager, "sharedArmatureDataManager", "purge")
 
   do
     local _obs, _nc = {}, {}
@@ -572,9 +526,7 @@ do
     local isGray = (fsrc:find("0.2126", 1, true) ~= nil) or (fsrc:find("0.7152", 1, true) ~= nil)
                 or (fsrc:find("0.299", 1, true) ~= nil) or (fsrc:find("0.189", 1, true) ~= nil) or (fsrc == "GRAY")
     local tgt = (type(self.getVirtualRenderer) == "function" and self:getVirtualRenderer()) or self
-    if type(tgt.setState) == "function" then
-      pcall(tgt.setState, tgt, isGray and 1 or 0)
-    end
+    if type(tgt.setState) == "function" then pcall(tgt.setState, tgt, isGray and 1 or 0) end
     return self
   end
   if ax.Node then
@@ -590,17 +542,13 @@ do
     _defCls(ax.Node, "resumeSchedulerAndActions",    ax.Node.resume)
     _defCls(ax.Node, "ignoreAnchorPointForPosition", ax.Node.setIgnoreAnchorPointForPosition or function() end)
     _defCls(ax.Node, "setShaderWithVertexShaderByteArray", _applyCompatShader)
-    if ax.Object then
-      _defCls(ax.Object, "setShaderWithVertexShaderByteArray", _applyCompatShader)
-    end
-    do
-      local _reg = (type(debug) == "table" and type(debug.getregistry) == "function") and debug.getregistry() or nil
-      if type(_reg) == "table" then
-        for _, _rk in ipairs({ "tolua_commonclass", "ax.Object", "CCObject" }) do
-          local _rmt = _reg[_rk]
-          if type(_rmt) == "table" and rawget(_rmt, "setShaderWithVertexShaderByteArray") == nil then
-            rawset(_rmt, "setShaderWithVertexShaderByteArray", _applyCompatShader)
-          end
+    if ax.Object then _defCls(ax.Object, "setShaderWithVertexShaderByteArray", _applyCompatShader) end
+    local _reg = (type(debug) == "table" and type(debug.getregistry) == "function") and debug.getregistry() or nil
+    if type(_reg) == "table" then
+      for _, _rk in ipairs({ "tolua_commonclass", "ax.Object", "CCObject" }) do
+        local _rmt = _reg[_rk]
+        if type(_rmt) == "table" and rawget(_rmt, "setShaderWithVertexShaderByteArray") == nil then
+          rawset(_rmt, "setShaderWithVertexShaderByteArray", _applyCompatShader)
         end
       end
     end
@@ -633,7 +581,8 @@ do
       local dir = ax.Director:getInstance()
       local disp = dir and type(dir.getEventDispatcher) == "function" and dir:getEventDispatcher()
       if not disp then return end
-      if s.listener then disp:removeEventListener(s.listener); s.listener = nil end
+)LUA",
+    R"LUA(      if s.listener then disp:removeEventListener(s.listener); s.listener = nil end
       if not s.enabled or type(s.handler) ~= "function" then return end
 
       if s.isMulti and ax.EventListenerTouchAllAtOnce then
@@ -657,8 +606,7 @@ do
         local l = ax.EventListenerTouchOneByOne:create()
         l:setSwallowTouches(s.swallows and true or false)
         l:registerScriptHandler(function(touch)
-          local loc = touch:getLocation()
-          return s.handler("began", loc.x, loc.y) == true
+          local loc = touch:getLocation(); return s.handler("began", loc.x, loc.y) == true
         end, ax.Handler.EVENT_TOUCH_BEGAN)
         for _, p in ipairs({
           { "moved", ax.Handler.EVENT_TOUCH_MOVED },
@@ -673,8 +621,7 @@ do
       end
     end
 
-    kCCTouchesAllAtOnce = kCCTouchesAllAtOnce or 0
-    kCCTouchesOneByOne  = kCCTouchesOneByOne or 1
+    kCCTouchesAllAtOnce, kCCTouchesOneByOne = kCCTouchesAllAtOnce or 0, kCCTouchesOneByOne or 1
     for _, _lcls in ipairs({ ax.Layer, ax.LayerColor, ax.LayerGradient }) do
       if _lcls then
         _defCls(_lcls, "setTouchEnabled", function(self, en) _st(self).enabled = en and true or false; _rebuild(self) end)
@@ -702,14 +649,14 @@ do
       end
     end
   end
-)LUA",
-    R"LUA(
+
   if ax.ScrollView then
     _defCls(ax.ScrollView, "setMinAndMaxScale", function(self, minS, maxS)
       if minS and self.setMinScale then self:setMinScale(minS) end
       if maxS and self.setMaxScale then self:setMaxScale(maxS) end
     end)
-    _defCls(ax.ScrollView, "setTouchPriority", function() end)
+)LUA",
+    R"LUA(    _defCls(ax.ScrollView, "setTouchPriority", function() end)
   end
 
   do
@@ -719,9 +666,7 @@ do
         return self:enableOutline(c, tonumber(size) or 1)
       end
     end
-    local function _disableStroke(self)
-      if self and self.disableEffect then return self:disableEffect() end
-    end
+    local function _disableStroke(self) if self and self.disableEffect then return self:disableEffect() end end
     for _, _lbl in ipairs({ ax.Label, axui.Text, axui.TextBMFont }) do
       if _lbl then
         _defCls(_lbl, "enableStroke",  _enableStroke)
@@ -778,8 +723,7 @@ do
     if type(s) ~= "string" or s == "" then return s end
     s = s:gsub("\227\128\129", ", "):gsub("\227\128\130", ". "):gsub("\239\188\154", ": ")
     s = s:gsub("\239\188\136", "("):gsub("\239\188\137", ")"):gsub("\227\128\144", "["):gsub("\227\128\145", "]")
-    s = s:gsub("\226\128\187", "- "):gsub("\194\183", " - "):gsub("\226\128\162", "-")
-    return s
+    return s:gsub("\226\128\187", "- "):gsub("\194\183", " - "):gsub("\226\128\162", "-")
   end
   local _cachedVnTtf = nil
   local function _resolveVnFont(fn)
@@ -812,8 +756,7 @@ do
       local cleanTxt = _sanitizeVnText(tostring(text))
       local fn, fs = tostring(fontName or ""), tonumber(fontSize) or 20
       if fn:sub(-4):lower() == ".fnt" and ax.Label.createWithBMFont then
-        local maxW = (type(dims) == "table" and tonumber(dims.width)) or 0
-        return ax.Label:createWithBMFont(fn, cleanTxt, hAlign or 0, maxW, CCPointZero)
+        return ax.Label:createWithBMFont(fn, cleanTxt, hAlign or 0, (type(dims) == "table" and tonumber(dims.width)) or 0, CCPointZero)
       end
       local resolvedFn = _resolveVnFont(fn)
       if ax.FileUtils and ax.Label.createWithTTF and ax.FileUtils:getInstance():isFileExist(resolvedFn) then
@@ -823,9 +766,7 @@ do
     end)
     if ax.Label.setString then
       local _origLblSetStr = ax.Label.setString
-      _setCls(ax.Label, "setString", function(self, s)
-        return _origLblSetStr(self, _sanitizeVnText(tostring(s or "")))
-      end)
+      _setCls(ax.Label, "setString", function(self, s) return _origLblSetStr(self, _sanitizeVnText(tostring(s or ""))) end)
     end
   end
 
@@ -846,9 +787,7 @@ do
           r:setScale(1.0)
           local tw = (r:getContentSize() and tonumber(r:getContentSize().width)) or 0
           local avail = (tonumber(bsz.width) or 0) - 14
-          if tw > avail and avail > 20 then
-            r:setScale(math.max(0.58, avail / tw))
-          end
+          if tw > avail and avail > 20 then r:setScale(math.max(0.58, avail / tw)) end
         end
       end)
       return ret
@@ -857,7 +796,8 @@ do
 
   if rawget(_G, "__KESTREL_UI_AUTOTEST_ENABLED__") then
     rawset(_G, "__KESTREL_UI_TOUCH_CBS__", rawget(_G, "__KESTREL_UI_TOUCH_CBS__") or setmetatable({}, { __mode = "k" }))
-    rawset(_G, "__KESTREL_UI_CHECK_CBS__", rawget(_G, "__KESTREL_UI_CHECK_CBS__") or setmetatable({}, { __mode = "k" }))
+)LUA",
+    R"LUA(    rawset(_G, "__KESTREL_UI_CHECK_CBS__", rawget(_G, "__KESTREL_UI_CHECK_CBS__") or setmetatable({}, { __mode = "k" }))
     rawset(_G, "__KESTREL_UI_PTR_TOUCH_CBS__", rawget(_G, "__KESTREL_UI_PTR_TOUCH_CBS__") or {})
     rawset(_G, "__KESTREL_UI_PTR_CHECK_CBS__", rawget(_G, "__KESTREL_UI_PTR_CHECK_CBS__") or {})
   end
@@ -865,22 +805,15 @@ do
   local function _wrapTargetCb(origFn, cbStoreKey, ptrStoreKey)
     return function(self, a1, a2)
       if not origFn then return end
-      local fn = nil
-      if type(a1) == "function" and a2 == nil then
-        fn = a1
-      elseif type(a2) == "function" then
-        fn = function(sender, ev) a2(a1, sender, ev) end
-      end
+      local fn = (type(a1) == "function" and a2 == nil) and a1
+              or (type(a2) == "function" and function(sender, ev) a2(a1, sender, ev) end) or nil
       if rawget(_G, "__KESTREL_UI_AUTOTEST_ENABLED__") and self ~= nil then
         local cbStore = cbStoreKey and rawget(_G, cbStoreKey)
         if type(cbStore) == "table" then cbStore[self] = fn end
-        local ptrStore = ptrStoreKey and rawget(_G, ptrStoreKey)
-        local ptrFn = rawget(_G, "__GCLIENT_OBJ_PTR__")
+        local ptrStore, ptrFn = ptrStoreKey and rawget(_G, ptrStoreKey), rawget(_G, "__GCLIENT_OBJ_PTR__")
         if type(ptrStore) == "table" and type(ptrFn) == "function" then
           local phex = ptrFn(self)
-          if phex then
-            ptrStore[phex] = fn and { box = setmetatable({ w = self }, { __mode = "v" }), cb = fn } or nil
-          end
+          if phex then ptrStore[phex] = fn and { box = setmetatable({ w = self }, { __mode = "v" }), cb = fn } or nil end
         end
       end
       if fn then return origFn(self, fn) end
@@ -898,27 +831,22 @@ do
       _setCls(axui.Widget, "addTouchEventListener", _wrapTargetCb(axui.Widget.addTouchEventListener, "__KESTREL_UI_TOUCH_CBS__", "__KESTREL_UI_PTR_TOUCH_CBS__"))
     end
   end
-
+)LUA",
+    R"LUA(
   for _, name in ipairs({ "Text", "TextBMFont", "TextField" }) do
     local cls = axui[name]
     if cls then
       if name ~= "TextBMFont" then
         if cls.setFontName then
           local _origSetFn = cls.setFontName
-          _setCls(cls, "setFontName", function(self, fn)
-            return _origSetFn(self, _resolveVnFont(fn))
-          end)
+          _setCls(cls, "setFontName", function(self, fn) return _origSetFn(self, _resolveVnFont(fn)) end)
         end
         if cls.create then
           local _origCreateW = cls.create
           _setCls(cls, "create", function(c, s, fn, fs)
-            local w
-            if s ~= nil then
-              w = _origCreateW(c, _sanitizeVnText(tostring(s)), _resolveVnFont(fn), tonumber(fs) or 20)
-            else
-              w = _origCreateW(c)
-              if w and w.setFontName then pcall(w.setFontName, w, _resolveVnFont("")) end
-            end
+            if s ~= nil then return _origCreateW(c, _sanitizeVnText(tostring(s)), _resolveVnFont(fn), tonumber(fs) or 20) end
+            local w = _origCreateW(c)
+            if w and w.setFontName then pcall(w.setFontName, w, _resolveVnFont("")) end
             return w
           end)
         end
@@ -939,6 +867,7 @@ do
       _defCls(cls, "getStringValue", cls.getString)
     end
   end
+
   if axui.EditBox then
     if axui.EditBox.create then
       local _origEbCreate = axui.EditBox.create
@@ -952,27 +881,21 @@ do
         return eb
       end)
     end
-    if axui.EditBox.setFont then
-      local _origEbSetFont = axui.EditBox.setFont
-      _setCls(axui.EditBox, "setFont", function(self, fn, fs)
-        return _origEbSetFont(self, _resolveVnFont(fn), tonumber(fs) or 20)
-      end)
-    end
-    if axui.EditBox.setPlaceholderFont then
-      local _origEbSetPhFont = axui.EditBox.setPlaceholderFont
-      _setCls(axui.EditBox, "setPlaceholderFont", function(self, fn, fs)
-        return _origEbSetPhFont(self, _resolveVnFont(fn), tonumber(fs) or 20)
-      end)
+    for _, _m in ipairs({ "setFont", "setPlaceholderFont" }) do
+      if axui.EditBox[_m] then
+        local _origFn = axui.EditBox[_m]
+        _setCls(axui.EditBox, _m, function(self, fn, fs) return _origFn(self, _resolveVnFont(fn), tonumber(fs) or 20) end)
+      end
     end
     if axui.EditBox.setPlaceHolder then
       local _origEbSetPh = axui.EditBox.setPlaceHolder
       _setCls(axui.EditBox, "setPlaceHolder", function(self, s)
-        local vf = _resolveVnFont("")
-        if self.setPlaceholderFontName then pcall(self.setPlaceholderFontName, self, vf) end
+        if self.setPlaceholderFontName then pcall(self.setPlaceholderFontName, self, _resolveVnFont("")) end
         return _origEbSetPh(self, _sanitizeVnText(tostring(s or "")))
       end)
     end
   end
+
   if axui.TextAtlas then
     _defCls(axui.TextAtlas, "setStringValue", axui.TextAtlas.setString)
     _defCls(axui.TextAtlas, "getStringValue", axui.TextAtlas.getString)
@@ -982,23 +905,20 @@ do
     _setCls(axui.CheckBox, "getSelectedState", function(self) return self:isSelected() end)
     _setCls(axui.CheckBox, "addEventListenerCheckBox", _wrapTargetCb(axui.CheckBox.addEventListener or axui.CheckBox.addEventListenerCheckBox, "__KESTREL_UI_CHECK_CBS__", "__KESTREL_UI_PTR_CHECK_CBS__"))
   end
-  if ax.Sprite then
-    _defCls(ax.Sprite, "setFlipX", ax.Sprite.setFlippedX)
-    _defCls(ax.Sprite, "setFlipY", ax.Sprite.setFlippedY)
-    _defCls(ax.Sprite, "isFlipX",  ax.Sprite.isFlippedX)
-    _defCls(ax.Sprite, "isFlipY",  ax.Sprite.isFlippedY)
-  end
-  if axui.Widget then
-    _defCls(axui.Widget, "setFlipX", axui.Widget.setFlippedX)
-    _defCls(axui.Widget, "setFlipY", axui.Widget.setFlippedY)
-    _defCls(axui.Widget, "isFlipX",  axui.Widget.isFlippedX)
-    _defCls(axui.Widget, "isFlipY",  axui.Widget.isFlippedY)
+  for _, _fc in ipairs({ ax.Sprite, axui.Widget }) do
+    if _fc then
+      _defCls(_fc, "setFlipX", _fc.setFlippedX)
+      _defCls(_fc, "setFlipY", _fc.setFlippedY)
+      _defCls(_fc, "isFlipX",  _fc.isFlippedX)
+      _defCls(_fc, "isFlipY",  _fc.isFlippedY)
+    end
   end
   if ax.Label and ax.Label.setDimensions then
     local _origSetDims = ax.Label.setDimensions
     _setCls(ax.Label, "setDimensions", function(self, a, b)
       if type(a) == "table" then return _origSetDims(self, tonumber(a.width or a.x or a[1]) or 0, tonumber(a.height or a.y or a[2]) or 0) end
-      return _origSetDims(self, tonumber(a) or 0, tonumber(b) or 0)
+)LUA",
+    R"LUA(      return _origSetDims(self, tonumber(a) or 0, tonumber(b) or 0)
     end)
   end
   if ax.Scheduler and ax.Scheduler.unscheduleScriptEntry then
@@ -1013,8 +933,7 @@ do
         if type(arr) == "table" then
           for i = 1, #arr do if arr[i] then m:addChild(arr[i]) end end
         elseif type(arr.count) == "function" and type(arr.objectAtIndex) == "function" then
-          local n = arr:count() or 0
-          for i = 0, n - 1 do
+          for i = 0, (arr:count() or 0) - 1 do
             local it = arr:objectAtIndex(i)
             if it then m:addChild(it) end
           end
@@ -1036,16 +955,14 @@ do
     end
   end
 end
-)LUA",
+)LUA"
 };
 
 static const char* const kExternalShimLoaderChunk = R"LUA(
 do
   local candidates = {
-    "scripts/compat_axmol_runtime.lua",
-    "compat_axmol_runtime.lua",
-    "bootstrap/compat_axmol_runtime.lua",
-    "Resources/scripts/compat_axmol_runtime.lua",
+    "scripts/compat_axmol_runtime.lua", "compat_axmol_runtime.lua",
+    "bootstrap/compat_axmol_runtime.lua", "Resources/scripts/compat_axmol_runtime.lua",
     "lua_scripts/compat_axmol_runtime.lua",
   }
   if ax and ax.FileUtils and type(ax.FileUtils.getInstance) == "function" then
@@ -1079,17 +996,13 @@ end
 
 bool tryLoadHostRuntimeShim(lua_State* L) {
     static constexpr const char* kHostPaths[] = {
-        "scripts/compat_axmol_runtime.lua",
-        "compat_axmol_runtime.lua",
-        "bootstrap/compat_axmol_runtime.lua",
-        "Resources/scripts/compat_axmol_runtime.lua",
+        "scripts/compat_axmol_runtime.lua", "compat_axmol_runtime.lua",
+        "bootstrap/compat_axmol_runtime.lua", "Resources/scripts/compat_axmol_runtime.lua",
         "lua_scripts/compat_axmol_runtime.lua",
     };
     for (const char* rel : kHostPaths) {
-        std::ifstream ifs(rel, std::ios::binary);
-        if (!ifs) continue;
-        std::string src((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
-        if (src.empty()) continue;
+        std::string src;
+        if (!gclient::utf8::readFileBytes(gclient::utf8::utf8ToFsPath(rel), src) || src.empty()) continue;
         const std::string chunkName = std::string("@") + rel;
         if (luaL_loadbuffer(L, src.data(), src.size(), chunkName.c_str()) == 0 &&
             lua_pcall(L, 0, 0, 0) == 0) {
@@ -1148,7 +1061,7 @@ bool InstallLua226CompatShim(lua_State* L) {
     lua_pop(L, 1);
 
     std::string fullSource;
-    fullSource.reserve(20480);
+    fullSource.reserve(24576);
     for (const char* chunk : kLua226CompatChunks) {
         if (chunk) fullSource.append(chunk);
     }
@@ -1164,7 +1077,6 @@ bool InstallLua226CompatShim(lua_State* L) {
         return false;
     }
 
-    // Prefer layering external compat_axmol_runtime.lua when present on disk (via ax.FileUtils or host FS).
     bool loadedViaFu = false;
     if (luaL_loadstring(L, kExternalShimLoaderChunk) == 0 && lua_pcall(L, 0, 1, 0) == 0) {
         loadedViaFu = lua_toboolean(L, -1) != 0;

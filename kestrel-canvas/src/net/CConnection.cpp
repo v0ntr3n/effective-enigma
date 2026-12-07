@@ -75,13 +75,7 @@ void logMessage(const char* msg) {
 }
 
 bool isDeadLegacyTcpHost(std::string_view host) noexcept {
-    if (host.empty()) return false;
-    if (gclient::http::EndpointRewritePolicy::isLegacyDeadHost(host)) return true;
-    using gclient::common::endsWithAsciiCI;
-    using gclient::common::equalsAsciiCI;
-    return endsWithAsciiCI(host, ".mto.zing.vn") || endsWithAsciiCI(host, ".zing.vn") ||
-           endsWithAsciiCI(host, ".vnggames.com") || endsWithAsciiCI(host, ".babeltime.com") ||
-           equalsAsciiCI(host, "mto.zing.vn") || equalsAsciiCI(host, "zing.vn");
+    return gclient::http::EndpointRewritePolicy::isDeadStagingDomainOrHost(host);
 }
 
 std::string resolveConnectHost(const char* rawHost) {

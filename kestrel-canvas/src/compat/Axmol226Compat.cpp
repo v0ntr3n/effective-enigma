@@ -18,9 +18,7 @@ extern "C" {
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
-#include <initializer_list>
 #include <mutex>
-#include <span>
 #include <unordered_map>
 
 namespace ax {
@@ -112,14 +110,11 @@ CCDictionary* CCDictionary::createWithContentsOfFile(const char* fileName) {
 
 namespace ui {
 
-TouchGroup::~TouchGroup() {
-    AX_SAFE_RELEASE_NULL(m_rootWidget);
-}
+TouchGroup::~TouchGroup() { AX_SAFE_RELEASE_NULL(m_rootWidget); }
 
 bool TouchGroup::init() {
     if (!ax::Node::initLayer()) return false;
-    m_rootWidget = ax::ui::Widget::create();
-    if (m_rootWidget) {
+    if ((m_rootWidget = ax::ui::Widget::create()) != nullptr) {
         m_rootWidget->retain();
         m_rootWidget->ignoreContentAdaptWithSize(false);
         m_rootWidget->setAnchorPoint(ax::Vec2::ZERO);
@@ -135,23 +130,17 @@ void TouchGroup::onEnter() {
     const ax::Vec2 curSz = getContentSize();
     if ((curSz.width <= 0.0f || curSz.height <= 0.0f) && ax::Director::getInstance()) {
         const ax::Vec2 winSz = ax::Director::getInstance()->getWinSize();
-        if (winSz.width > 0.0f && winSz.height > 0.0f) {
-            setContentSize(winSz);
-        }
+        if (winSz.width > 0.0f && winSz.height > 0.0f) setContentSize(winSz);
     } else if (m_rootWidget) {
         const ax::Vec2 rootSz = m_rootWidget->getContentSize();
-        if (rootSz.width <= 0.0f || rootSz.height <= 0.0f) {
-            m_rootWidget->setContentSize(curSz);
-        }
+        if (rootSz.width <= 0.0f || rootSz.height <= 0.0f) m_rootWidget->setContentSize(curSz);
     }
     ax::Layer::onEnter();
 }
 
 void TouchGroup::setContentSize(const ax::Vec2& contentSize) {
     ax::Layer::setContentSize(contentSize);
-    if (m_rootWidget) {
-        m_rootWidget->setContentSize(contentSize);
-    }
+    if (m_rootWidget) m_rootWidget->setContentSize(contentSize);
 }
 
 void TouchGroup::addWidget(ax::ui::Widget* widget) {
@@ -231,23 +220,7 @@ inline ax::BlendFunc resolvePremulAwareBlend(ax::BlendFunc func, bool hasPremulA
     return func;
 }
 
-} // namespace
-
-GClientArmature* GClientArmature::create() {
-    auto* arm = new GClientArmature();
-    if (arm->init()) {
-        arm->autorelease();
-        return arm;
-    }
-    delete arm;
-    return nullptr;
-}
-
-GClientArmature* GClientArmature::create(std::string_view name) {
-    auto* arm = new GClientArmature();
-    auto* mgr = cocostudio::ArmatureDataManager::getInstance();
-    const bool hasData = (!name.empty() && mgr && mgr->getArmatureData(name) != nullptr);
-    const bool ok = hasData ? arm->init(name) : arm->init();
+GClientArmature* finalizeArmature(GClientArmature* arm, bool ok) {
     if (ok) {
         arm->autorelease();
         return arm;
@@ -256,14 +229,23 @@ GClientArmature* GClientArmature::create(std::string_view name) {
     return nullptr;
 }
 
+} // namespace
+
+GClientArmature* GClientArmature::create() {
+    auto* arm = new GClientArmature();
+    return finalizeArmature(arm, arm->init());
+}
+
+GClientArmature* GClientArmature::create(std::string_view name) {
+    auto* arm = new GClientArmature();
+    auto* mgr = cocostudio::ArmatureDataManager::getInstance();
+    const bool hasData = (!name.empty() && mgr && mgr->getArmatureData(name) != nullptr);
+    return finalizeArmature(arm, hasData ? arm->init(name) : arm->init());
+}
+
 GClientArmature* GClientArmature::create(std::string_view name, cocostudio::Bone* parentBone) {
     auto* arm = new GClientArmature();
-    if (arm->init(name, parentBone)) {
-        arm->autorelease();
-        return arm;
-    }
-    delete arm;
-    return nullptr;
+    return finalizeArmature(arm, arm->init(name, parentBone));
 }
 
 void GClientArmature::clampSkinSubRectUVs(cocostudio::Skin* skin) {
@@ -311,39 +293,28 @@ void GClientArmature::clampSkinSubRectUVs(cocostudio::Skin* skin) {
     const float halfU = 0.5f / atlasWidth;
     const float halfV = 0.5f / atlasHeight;
 
-    if (rectRotated) {
-        if (spanU >= 2.0f) {
-            if (trimBottomPx <= 0.5f) left += halfU;
-            if (trimTopPx <= 0.5f) right -= halfU;
-        }
-        if (spanV >= 2.0f) {
-            if (trimLeftPx <= 0.5f) top += halfV;
-            if (trimRightPx <= 0.5f) bottom -= halfV;
-        }
-    } else {
-        if (spanU >= 2.0f) {
-            if (trimLeftPx <= 0.5f) left += halfU;
-            if (trimRightPx <= 0.5f) right -= halfU;
-        }
-        if (spanV >= 2.0f) {
-            if (trimTopPx <= 0.5f) top += halfV;
-            if (trimBottomPx <= 0.5f) bottom -= halfV;
-        }
+    if (spanU >= 2.0f) {
+        if ((rectRotated ? trimBottomPx : trimLeftPx) <= 0.5f) left += halfU;
+        if ((rectRotated ? trimTopPx : trimRightPx) <= 0.5f) right -= halfU;
+    }
+    if (spanV >= 2.0f) {
+        if ((rectRotated ? trimLeftPx : trimTopPx) <= 0.5f) top += halfV;
+        if ((rectRotated ? trimRightPx : trimBottomPx) <= 0.5f) bottom -= halfV;
     }
 
     if ((!rectRotated && flippedX) || (rectRotated && flippedY)) std::swap(left, right);
     if ((!rectRotated && flippedY) || (rectRotated && flippedX)) std::swap(top, bottom);
 
     if (rectRotated) {
-        quad.bl.texCoords.u = left;  quad.bl.texCoords.v = top;
-        quad.br.texCoords.u = left;  quad.br.texCoords.v = bottom;
-        quad.tl.texCoords.u = right; quad.tl.texCoords.v = top;
-        quad.tr.texCoords.u = right; quad.tr.texCoords.v = bottom;
+        quad.bl.texCoords = {left, top};
+        quad.br.texCoords = {left, bottom};
+        quad.tl.texCoords = {right, top};
+        quad.tr.texCoords = {right, bottom};
     } else {
-        quad.bl.texCoords.u = left;  quad.bl.texCoords.v = bottom;
-        quad.br.texCoords.u = right; quad.br.texCoords.v = bottom;
-        quad.tl.texCoords.u = left;  quad.tl.texCoords.v = top;
-        quad.tr.texCoords.u = right; quad.tr.texCoords.v = top;
+        quad.bl.texCoords = {left, bottom};
+        quad.br.texCoords = {right, bottom};
+        quad.tl.texCoords = {left, top};
+        quad.tr.texCoords = {right, top};
     }
 
     if (texAtlas && renderMode == ax::Sprite::RenderMode::QUAD_BATCHNODE) {
@@ -364,10 +335,7 @@ void GClientArmature::clampArmatureBoneColorsRecursive(cocostudio::Armature* arm
             const int cb = std::clamp(td->b, 0, 255);
             const int ca = std::clamp(td->a, 0, 255);
             if (cr != td->r || cg != td->g || cb != td->b || ca != td->a) {
-                td->r = cr;
-                td->g = cg;
-                td->b = cb;
-                td->a = ca;
+                td->r = cr; td->g = cg; td->b = cb; td->a = ca;
                 bone->updateColor();
             }
         }
@@ -405,14 +373,12 @@ void GClientArmature::drawArmatureCompatible(cocostudio::Armature* arm,
                     clampSkinSubRectUVs(skin);
 
                     const bool hasPma = tex->hasPremultipliedAlpha();
-                    if (skin->isOpacityModifyRGB() != hasPma) {
-                        skin->setOpacityModifyRGB(hasPma);
-                    }
+                    if (skin->isOpacityModifyRGB() != hasPma) skin->setOpacityModifyRGB(hasPma);
                     const ax::BlendFunc boneFunc = bone->getBlendFunc();
                     if (boneFunc.src != ax::BlendFunc::ALPHA_PREMULTIPLIED.src ||
                         boneFunc.dst != ax::BlendFunc::ALPHA_PREMULTIPLIED.dst) {
                         skin->setBlendFunc(resolvePremulAwareBlend(boneFunc, hasPma));
-                    } else if (armB == ax::BlendFunc::ALPHA_PREMULTIPLIED && !tex->hasPremultipliedAlpha()) {
+                    } else if (armB == ax::BlendFunc::ALPHA_PREMULTIPLIED && !hasPma) {
                         skin->setBlendFunc(ax::BlendFunc::ALPHA_NON_PREMULTIPLIED);
                     } else {
                         skin->setBlendFunc(resolvePremulAwareBlend(armB, hasPma));
@@ -429,8 +395,8 @@ void GClientArmature::drawArmatureCompatible(cocostudio::Armature* arm,
                              childBoneFunc.dst != ax::BlendFunc::ALPHA_PREMULTIPLIED.dst);
                         const ax::BlendFunc prevBlend = childArm->getBlendFunc();
                         if (overrideChildBlend) childArm->setBlendFunc(childBoneFunc);
-                        const ax::Mat4 childTransform = transform * childArm->getNodeToParentTransform();
-                        drawArmatureCompatible(childArm, renderer, childTransform, flags);
+                        drawArmatureCompatible(
+                            childArm, renderer, transform * childArm->getNodeToParentTransform(), flags);
                         if (overrideChildBlend) childArm->setBlendFunc(prevBlend);
                     } else {
                         node->visit(renderer, transform, flags);
@@ -597,7 +563,7 @@ using gclient::lua_bind::optCString;
 using gclient::lua_bind::optFloat;
 using gclient::lua_bind::optInt;
 using gclient::lua_bind::pushAxObject;
-using gclient::lua_bind::registerMethodTable;
+using gclient::lua_bind::registerToluaClass;
 using SAE = CocosDenshion::SimpleAudioEngine;
 
 const char* inferAxObjectToluaType(ax::Object* obj) {
@@ -764,38 +730,11 @@ int lua_SAE_sharedEngine(lua_State* L) {
 int lua_SAE_playEffect(lua_State* L) {
     const int base = firstArgIndex(L);
     const char* p  = lua_tostring(L, base);
-    const bool loop = optBool(L, base + 1, false);
-    const float pitch = optFloat<float>(L, base + 2, 1.0f);
-    const float pan   = optFloat<float>(L, base + 3, 0.0f);
-    const float gain  = optFloat<float>(L, base + 4, 1.0f);
-    const unsigned int id = p ? SAE::sharedEngine()->playEffect(p, loop, pitch, pan, gain) : 0u;
+    const unsigned int id = p ? SAE::sharedEngine()->playEffect(
+        p, optBool(L, base + 1, false), optFloat<float>(L, base + 2, 1.0f),
+        optFloat<float>(L, base + 3, 0.0f), optFloat<float>(L, base + 4, 1.0f)) : 0u;
     lua_pushinteger(L, static_cast<lua_Integer>(id));
     return 1;
-}
-
-void registerCompatClass(lua_State* L,
-                         const char* name,
-                         const char* base,
-                         std::span<const luaL_Reg> methods,
-                         std::initializer_list<const char*> aliasTypes = {}) {
-    tolua_usertype(L, name);
-    for (const char* alias : aliasTypes) tolua_usertype(L, alias);
-    tolua_cclass(L, name, name, base, nullptr);
-    tolua_beginmodule(L, name);
-    for (const auto& m : methods) {
-        if (m.name && m.func) tolua_function(L, m.name, m.func);
-    }
-    tolua_endmodule(L);
-
-    luaL_getmetatable(L, name);
-    if (lua_istable(L, -1)) {
-        registerMethodTable(L, -1, methods);
-        for (const char* alias : aliasTypes) {
-            lua_pushvalue(L, -1);
-            lua_setfield(L, LUA_REGISTRYINDEX, alias);
-        }
-    }
-    lua_pop(L, 1);
 }
 
 constexpr size_t kMaxConvertedPathCacheEntries = 16384;
@@ -834,8 +773,6 @@ std::string ResolveConvertedAssetPath(const std::string& rawPath) {
             break;
         }
     }
-    // Fast-path: extensions with no conversion rule (.lua, .pb, .xmlb, .json, .plist, .db, ...)
-    // never map to a different path and need zero filesystem probes here.
     if (!matchedRule) return norm;
 
     auto* fu = ax::FileUtils::getInstance();
@@ -859,15 +796,13 @@ std::string ResolveConvertedAssetPath(const std::string& rawPath) {
         if (matchedRule->isTexture) {
             for (const char* texExt : {".png", ".dds", ".webp"}) {
                 if (gclient::common::endsWithAsciiCI(norm, texExt)) continue;
-                std::string cand = stem + texExt;
-                if (fu->isFileExist(cand)) {
+                if (std::string cand = stem + texExt; fu->isFileExist(cand)) {
                     result = std::move(cand);
                     break;
                 }
             }
         } else if (matchedRule->singleReplacement) {
-            std::string cand = stem + matchedRule->singleReplacement;
-            if (fu->isFileExist(cand)) {
+            if (std::string cand = stem + matchedRule->singleReplacement; fu->isFileExist(cand)) {
                 result = std::move(cand);
             }
         }
@@ -876,9 +811,7 @@ std::string ResolveConvertedAssetPath(const std::string& rawPath) {
     if (cacheable) {
         std::lock_guard<std::mutex> lock(g_convertedPathCacheMutex);
         if (g_convertedPathCacheEpoch == curEpoch) {
-            if (g_convertedPathCache.size() >= kMaxConvertedPathCacheEntries) {
-                g_convertedPathCache.clear();
-            }
+            if (g_convertedPathCache.size() >= kMaxConvertedPathCacheEntries) g_convertedPathCache.clear();
             g_convertedPathCache[norm] = result;
         }
     }
@@ -971,13 +904,13 @@ void RegisterAxmol226CompatLuaBindings(lua_State* L) {
     tolua_module(L, nullptr, 0);
     tolua_beginmodule(L, nullptr);
 
-    registerCompatClass(L, "CCString", "ax.Object", kCCStringMethods);
-    registerCompatClass(L, "CCInteger", "ax.Object", kCCIntegerMethods);
-    registerCompatClass(L, "CCArray", "ax.Object", kCCArrayMethods, {"cocos2d::CCArray"});
-    registerCompatClass(L, "CCDictionary", "ax.Object", kCCDictionaryMethods);
-    registerCompatClass(L, "TouchGroup", "ax.Layer", kTouchGroupMethods,
-                        {"UILayer", "axui.TouchGroup", "ccui.TouchGroup"});
-    registerCompatClass(L, "SimpleAudioEngine", "ax.Object", kSAEMethods);
+    registerToluaClass(L, "CCString", "ax.Object", kCCStringMethods, {}, {}, true);
+    registerToluaClass(L, "CCInteger", "ax.Object", kCCIntegerMethods, {}, {}, true);
+    registerToluaClass(L, "CCArray", "ax.Object", kCCArrayMethods, {}, {"cocos2d::CCArray"}, true);
+    registerToluaClass(L, "CCDictionary", "ax.Object", kCCDictionaryMethods, {}, {}, true);
+    registerToluaClass(L, "TouchGroup", "ax.Layer", kTouchGroupMethods, {},
+                       {"UILayer", "axui.TouchGroup", "ccui.TouchGroup"}, true);
+    registerToluaClass(L, "SimpleAudioEngine", "ax.Object", kSAEMethods, {}, {}, true);
 
     lua_getglobal(L, "TouchGroup");
     if (!lua_isnil(L, -1)) lua_setglobal(L, "UILayer");

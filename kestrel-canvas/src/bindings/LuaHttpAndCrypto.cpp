@@ -66,14 +66,10 @@ namespace {
 
 namespace lb = gclient::lua_bind;
 
-constexpr const char* kDefaultCobaltRelayOrigin = "http://127.0.0.1:8080";
+constexpr const char* kDefaultCobaltRelayOrigin  = "http://127.0.0.1:8080";
 constexpr const char* kDefaultCobaltRelayTcpHost = "127.0.0.1";
-constexpr uint16_t kDefaultCobaltRelayTcpPort = 8160;
-constexpr const char* kVnsg2MapiAppKey = "2A0ce68806G8aJ58Mo6_vnsg2@OmZHv";
-
-// ============================================================================
-// Base64 & OpenSSL EVP Digest Helpers (Hex & MD5 shared via KestrelCrypto.h)
-// ============================================================================
+constexpr uint16_t    kDefaultCobaltRelayTcpPort = 8160;
+constexpr const char* kVnsg2MapiAppKey           = "2A0ce68806G8aJ58Mo6_vnsg2@OmZHv";
 
 std::string encodeBase64Impl(const unsigned char* data, size_t len) {
     if (!data || len == 0 || len > static_cast<size_t>(INT_MAX / 2)) return {};
@@ -126,9 +122,7 @@ std::string computeDigest(const EVP_MD* md, const void* data, size_t len, bool r
 }
 
 std::string stripTrailingSlash(std::string_view sv) {
-    std::string s = gclient::common::trimCopy(sv);
-    while (!s.empty() && (s.back() == '/' || s.back() == '\\')) s.pop_back();
-    return s;
+    return std::string(gclient::common::stripTrailingSlashes(gclient::common::trimAscii(sv)));
 }
 
 struct ParsedHttpUrl {
@@ -179,18 +173,7 @@ ParsedHttpUrl parseHttpUrl(std::string_view raw) {
         if (out.path.empty()) out.path = "/";
     }
 
-    std::string_view hostPart = out.authority;
-    if (const size_t atPos = hostPart.rfind('@'); atPos != std::string_view::npos) {
-        hostPart.remove_prefix(atPos + 1);
-    }
-    if (!hostPart.empty() && hostPart.front() == '[') {
-        if (const size_t rb = hostPart.find(']'); rb != std::string_view::npos) {
-            hostPart = hostPart.substr(1, rb - 1);
-        }
-    } else if (const size_t colon = hostPart.find(':'); colon != std::string_view::npos) {
-        hostPart = hostPart.substr(0, colon);
-    }
-    out.hostLower = gclient::common::toLowerAscii(hostPart);
+    out.hostLower = gclient::http::EndpointRewritePolicy::extractUrlHost(trimmed);
     out.valid = !out.hostLower.empty();
     return out;
 }
@@ -201,8 +184,7 @@ std::string normalizeRoutePath(std::string path) {
 }
 
 std::string getQueryParam(std::string_view query, std::string_view key) {
-    size_t pos = 0;
-    while (pos <= query.size()) {
+    for (size_t pos = 0; pos <= query.size();) {
         size_t amp = query.find('&', pos);
         if (amp == std::string_view::npos) amp = query.size();
         const std::string_view seg = query.substr(pos, amp - pos);
@@ -218,9 +200,8 @@ std::string ensureSignedMapiQuery(std::string query) {
     if (!getQueryParam(query, "sign").empty()) return query;
 
     std::vector<std::string> parts;
-    size_t pos = 0;
     bool hasTime = false;
-    while (pos <= query.size()) {
+    for (size_t pos = 0; pos <= query.size();) {
         size_t amp = query.find('&', pos);
         if (amp == std::string::npos) amp = query.size();
         if (amp > pos) {
@@ -230,9 +211,7 @@ std::string ensureSignedMapiQuery(std::string query) {
         }
         pos = amp + 1;
     }
-    if (!hasTime) {
-        parts.push_back("time=" + std::to_string(static_cast<int64_t>(std::time(nullptr))));
-    }
+    if (!hasTime) parts.push_back("time=" + std::to_string(static_cast<int64_t>(std::time(nullptr))));
 
     std::vector<std::string> sorted = parts;
     std::sort(sorted.begin(), sorted.end());
@@ -323,10 +302,6 @@ lua_State* getLiveEngineLuaState() noexcept {
 
 } // namespace
 
-// ============================================================================
-// CCCrypto Static C++ Implementation
-// ============================================================================
-
 std::string CCCrypto::md5(const void* data, size_t len, bool raw) {
     static const uint8_t kEmpty = 0;
     const void* ptr = data ? data : &kEmpty;
@@ -351,18 +326,11 @@ std::string CCCrypto::hex2bin(const std::string& hex) {
     if (gclient::crypto::hexDecode(hex, decoded)) {
         return std::string(reinterpret_cast<const char*>(decoded.data()), decoded.size());
     }
-    // Preserve permissive prefix decoding if trailing non-hex characters exist.
-    auto nibble = [](unsigned char c) -> int {
-        if (c >= '0' && c <= '9') return c - '0';
-        if (c >= 'a' && c <= 'f') return 10 + (c - 'a');
-        if (c >= 'A' && c <= 'F') return 10 + (c - 'A');
-        return -1;
-    };
     std::string out;
     out.reserve(hex.size() / 2);
     for (size_t i = 0; i + 1 < hex.size(); i += 2) {
-        const int hi = nibble(static_cast<unsigned char>(hex[i]));
-        const int lo = nibble(static_cast<unsigned char>(hex[i + 1]));
+        const int hi = gclient::crypto::hexNibble(static_cast<unsigned char>(hex[i]));
+        const int lo = gclient::crypto::hexNibble(static_cast<unsigned char>(hex[i + 1]));
         if (hi < 0 || lo < 0) break;
         out.push_back(static_cast<char>((hi << 4) | lo));
     }
@@ -377,25 +345,10 @@ std::string CCCrypto::decodeBase64(const std::string& b64) {
     return decodeBase64Impl(b64);
 }
 
-namespace gclient {
-namespace bindings {
+namespace gclient::bindings {
 
 bool isDeadStagingHost(std::string_view host) noexcept {
-    if (host.empty()) return false;
-    if (gclient::http::EndpointRewritePolicy::isLegacyDeadHost(host)) return true;
-    static constexpr std::string_view kDeadDomains[] = {
-        "zing.vn", "zingplay.com", "vnggames.com", "gtarcade.com", "babeltime.com"
-    };
-    static constexpr std::string_view kDeadSuffixes[] = {
-        ".zing.vn", ".zingplay.com", ".vnggames.com", ".gtarcade.com", ".babeltime.com"
-    };
-    for (size_t i = 0; i < std::size(kDeadDomains); ++i) {
-        if (gclient::common::equalsAsciiCI(host, kDeadDomains[i]) ||
-            gclient::common::endsWithAsciiCI(host, kDeadSuffixes[i])) {
-            return true;
-        }
-    }
-    return false;
+    return gclient::http::EndpointRewritePolicy::isDeadStagingDomainOrHost(host);
 }
 
 std::string rewriteLegacyStagingUrl(std::string_view rawUrl, bool* outWasRewritten) {
@@ -490,11 +443,9 @@ bool trySynthesizeOfflineMapiResponse(
     if (normPath == "/phone/serverlist") {
         std::string tcpHost = gclient::utf8::readEnvUtf8("GCLIENT_TCP_HOST");
         if (tcpHost.empty()) tcpHost = kDefaultCobaltRelayTcpHost;
-        uint16_t tcpPort = kDefaultCobaltRelayTcpPort;
-        if (const std::string envPort = gclient::utf8::readEnvUtf8("GCLIENT_TCP_PORT"); !envPort.empty()) {
-            const long p = std::strtol(envPort.c_str(), nullptr, 10);
-            if (p > 0 && p <= 65535) tcpPort = static_cast<uint16_t>(p);
-        }
+        int parsedPort = kDefaultCobaltRelayTcpPort;
+        gclient::common::parseBoundedInt(gclient::utf8::readEnvUtf8("GCLIENT_TCP_PORT"), 1, 65535, parsedPort);
+        const auto tcpPort = static_cast<uint16_t>(parsedPort);
         const std::string itemJson = JsonObjectBuilder()
             .kv("groupid", "2900161").kv("group", "game2900161").kv("name", "S161.Vo Xuong")
             .kv("host", tcpHost).kvInt("port", tcpPort)
@@ -534,11 +485,9 @@ bool trySynthesizeOfflineMapiResponse(
             JsonObjectBuilder().kv("errornu", "0").kv("errordesc", "OK").kvInt("limit_time", 0).finish());
     }
 
-    static constexpr std::string_view kEmptyDataRoutes[] = {
-        "/phone/userinfo", "/phone/innerbrowse", "/phone/question", "/phone/getforcefix",
-        "/phone/adstat", "/phone/crashlog", "/phone/paparazzi", "/phone/record", "/phone/log"
-    };
-    for (auto route : kEmptyDataRoutes) {
+    for (std::string_view route : {
+             "/phone/userinfo", "/phone/innerbrowse", "/phone/question", "/phone/getforcefix",
+             "/phone/adstat", "/phone/crashlog", "/phone/paparazzi", "/phone/record", "/phone/log"}) {
         if (normPath == route) {
             return emitSyntheticResponse(
                 outStatusCode, outBody, outHeaders,
@@ -705,10 +654,6 @@ void pushDigestMetatable(lua_State* L) {
     }
 }
 
-// ============================================================================
-// CCCrypto Generic Lua Wrappers
-// ============================================================================
-
 template <std::string (*Op)(const void*, size_t)>
 int luaCryptoBytesOp(lua_State* L) {
     const int base = lb::firstArgIndex(L);
@@ -749,10 +694,7 @@ int luaCryptoHash(lua_State* L) {
 
 int lua_CCCrypto_createDigest(lua_State* L) {
     const EVP_MD* md = resolveDigestAlgorithm(L, lb::firstArgIndex(L));
-    if (!md) {
-        lua_pushnil(L);
-        return 1;
-    }
+    if (!md) { lua_pushnil(L); return 1; }
     EVP_MD_CTX* ctx = EVP_MD_CTX_new();
     if (!ctx || EVP_DigestInit_ex(ctx, md, nullptr) != 1) {
         if (ctx) EVP_MD_CTX_free(ctx);
@@ -773,10 +715,6 @@ int lua_CCCrypto_createDigest(lua_State* L) {
     return 1;
 }
 
-// ============================================================================
-// HTTP Request / Response / Client Classes (Axmol v2.11.5 Lifetime-Hardened)
-// ============================================================================
-
 class WinHttpRequest : public CCObject {
 public:
     int requestType = 0;
@@ -796,9 +734,7 @@ public:
     void bindScriptState(lua_State* L) noexcept {
         if (L != nullptr) {
             if (ownerLuaState != nullptr && ownerLuaState != L) {
-                responseScriptFunc = 0;
-                bodyDataScriptFunc = 0;
-                headerDataScriptFunc = 0;
+                responseScriptFunc = bodyDataScriptFunc = headerDataScriptFunc = 0;
             }
             ownerLuaState = L;
         }
@@ -812,9 +748,7 @@ public:
                 }
             }
         }
-        responseScriptFunc = 0;
-        bodyDataScriptFunc = 0;
-        headerDataScriptFunc = 0;
+        responseScriptFunc = bodyDataScriptFunc = headerDataScriptFunc = 0;
         ownerLuaState = nullptr;
     }
 
@@ -847,9 +781,7 @@ public:
             WinHttpClient* inst = instance_;
             instance_ = nullptr;
             if (auto* director = ax::Director::getInstance()) {
-                if (auto* scheduler = director->getScheduler()) {
-                    scheduler->unscheduleAllForTarget(inst);
-                }
+                if (auto* scheduler = director->getScheduler()) scheduler->unscheduleAllForTarget(inst);
             }
             inst->shutdownQueueOnMainThread(true);
             inst->release();
@@ -965,17 +897,13 @@ public:
             lua_State* L = (engine && engine->getLuaStack()) ? engine->getLuaStack()->getLuaState() : nullptr;
             const bool vmMatches = (L != nullptr && (req->ownerLuaState == nullptr || L == req->ownerLuaState));
 
-            if (ev.type == PendingEvent::HeaderChunk) {
-                if (vmMatches && req->headerDataScriptFunc != 0) {
+            if (ev.type == PendingEvent::HeaderChunk || ev.type == PendingEvent::BodyChunk) {
+                const int fnHandler = (ev.type == PendingEvent::HeaderChunk)
+                    ? req->headerDataScriptFunc : req->bodyDataScriptFunc;
+                if (vmMatches && fnHandler != 0) {
                     HttpRetainGuard reqGuard(req);
                     lua_pushlstring(L, ev.data.data(), ev.data.size());
-                    engine->getLuaStack()->executeFunctionByHandler(req->headerDataScriptFunc, 1);
-                }
-            } else if (ev.type == PendingEvent::BodyChunk) {
-                if (vmMatches && req->bodyDataScriptFunc != 0) {
-                    HttpRetainGuard reqGuard(req);
-                    lua_pushlstring(L, ev.data.data(), ev.data.size());
-                    engine->getLuaStack()->executeFunctionByHandler(req->bodyDataScriptFunc, 1);
+                    engine->getLuaStack()->executeFunctionByHandler(fnHandler, 1);
                 }
             } else if (ev.type == PendingEvent::ResponseDone) {
                 activeRequests_.erase(slotIt);
@@ -1041,9 +969,7 @@ private:
         std::atomic<size_t> activeWorkers{0};
 
         void pushIfAlive(PendingEvent&& ev) {
-            if (!shuttingDown.load(std::memory_order_acquire)) {
-                events.push(std::move(ev));
-            }
+            if (!shuttingDown.load(std::memory_order_acquire)) events.push(std::move(ev));
         }
     };
 
@@ -1093,9 +1019,7 @@ private:
 
         bool succeed = false;
         long responseCode = 0;
-        std::string errorBuffer;
-        std::string finalBody;
-        std::string finalHeaders;
+        std::string errorBuffer, finalBody, finalHeaders;
 
         if (trySynthesizeOfflineMapiResponse(
                 snap.effectiveUrl, responseCode, finalBody, finalHeaders, forceOfflineMode)) {
@@ -1116,10 +1040,8 @@ private:
                     return state->shuttingDown.load(std::memory_order_acquire) ||
                            (cancelFlag && cancelFlag->load(std::memory_order_acquire));
                 }
-            } streamCtx{
-                state.get(), cancelToken.get(), snap.requestId,
-                snap.streamBodyChunks, snap.streamHeaderChunks, {}, {}
-            };
+            } streamCtx{state.get(), cancelToken.get(), snap.requestId,
+                        snap.streamBodyChunks, snap.streamHeaderChunks, {}, {}};
 
             CURL* curl = curl_easy_init();
             CURLcode rc = CURLE_FAILED_INIT;
@@ -1167,14 +1089,11 @@ private:
                 }
 
                 const bool verifyPeer = !gclient::utf8::readEnvBool({"GCLIENT_INSECURE_TLS"}, false);
-                const std::string caBundle =
-                    gclient::utf8::firstNonEmptyEnv({"GCLIENT_CA_BUNDLE", "CURL_CA_BUNDLE"});
+                const std::string caBundle = gclient::utf8::firstNonEmptyEnv({"GCLIENT_CA_BUNDLE", "CURL_CA_BUNDLE"});
                 gclient::http::configureCurlTlsAndTimeouts(
-                    curl,
-                    effectiveConnectSec * 1000L,
+                    curl, effectiveConnectSec * 1000L,
                     static_cast<long>((std::max)(1, snap.timeoutRead)) * 1000L,
-                    verifyPeer,
-                    caBundle);
+                    verifyPeer, caBundle);
 
                 curl_easy_setopt(curl, CURLOPT_URL, snap.effectiveUrl.c_str());
                 curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
@@ -1195,12 +1114,9 @@ private:
                 for (const auto& h : snap.headers) slist = curl_slist_append(slist, h.c_str());
                 if (slist) curl_easy_setopt(curl, CURLOPT_HTTPHEADER, slist);
 
-                if (snap.requestType == 1) {
-                    curl_easy_setopt(curl, CURLOPT_POST, 1L);
-                    curl_easy_setopt(curl, CURLOPT_POSTFIELDS, snap.requestData.data());
-                    curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, static_cast<long>(snap.requestData.size()));
-                } else if (snap.requestType == 2) {
-                    curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, "PUT");
+                if (snap.requestType == 1 || snap.requestType == 2) {
+                    if (snap.requestType == 1) curl_easy_setopt(curl, CURLOPT_POST, 1L);
+                    else curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, "PUT");
                     curl_easy_setopt(curl, CURLOPT_POSTFIELDS, snap.requestData.data());
                     curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, static_cast<long>(snap.requestData.size()));
                 } else if (snap.requestType == 3) {
@@ -1212,11 +1128,8 @@ private:
 
                 rc = curl_easy_perform(curl);
                 curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &responseCode);
-                if (rc == CURLE_OK && responseCode >= 200 && responseCode < 400) {
-                    succeed = true;
-                } else {
-                    errorBuffer = errBuf[0] ? errBuf : curl_easy_strerror(rc);
-                }
+                if (rc == CURLE_OK && responseCode >= 200 && responseCode < 400) succeed = true;
+                else errorBuffer = errBuf[0] ? errBuf : curl_easy_strerror(rc);
 
                 if (slist) curl_slist_free_all(slist);
                 curl_easy_cleanup(curl);
@@ -1282,9 +1195,7 @@ private:
         if (auto* director = ax::Director::getInstance()) {
             if (auto* scheduler = director->getScheduler()) {
                 const auto sel = schedule_selector(WinHttpClient::dispatchCallbacks);
-                if (!scheduler->isScheduled(sel, this)) {
-                    scheduler->schedule(sel, this, 0.0f, false);
-                }
+                if (!scheduler->isScheduled(sel, this)) scheduler->schedule(sel, this, 0.0f, false);
             }
         }
     }
@@ -1298,10 +1209,6 @@ private:
 };
 
 WinHttpClient* WinHttpClient::instance_ = nullptr;
-
-// ============================================================================
-// Generic tolua++ / LuaBindTemplates.h Bindings for HTTP Classes
-// ============================================================================
 
 inline WinHttpRequest* checkReq(lua_State* L, int idx = 1) {
     return lb::getAxObject<WinHttpRequest>(L, idx, "CCHttpRequest");
@@ -1329,10 +1236,7 @@ int luaReqGetInt(lua_State* L) {
 template <typename ObjT, lb::FixedName BaseTag, std::string ObjT::*Field, bool BinarySafe = false>
 int luaObjGetStr(lua_State* L) {
     auto* obj = lb::getAxObject<ObjT>(L, 1, BaseTag.c_str());
-    if (!obj) {
-        lua_pushstring(L, "");
-        return 1;
-    }
+    if (!obj) { lua_pushstring(L, ""); return 1; }
     const std::string& s = obj->*Field;
     if constexpr (BinarySafe) lua_pushlstring(L, s.data(), s.size());
     else lua_pushstring(L, s.c_str());
@@ -1374,11 +1278,8 @@ int lua_HttpReq_setUrl(lua_State* L) {
 int lua_HttpReq_setRequestData(lua_State* L) {
     if (auto* r = checkReq(L)) {
         size_t len = 0;
-        if (const char* d = lua_tolstring(L, 2, &len)) {
-            r->requestData.assign(d, clampOptionalLengthArg(L, 3, len));
-        } else {
-            r->requestData.clear();
-        }
+        if (const char* d = lua_tolstring(L, 2, &len)) r->requestData.assign(d, clampOptionalLengthArg(L, 3, len));
+        else r->requestData.clear();
     }
     return 0;
 }
@@ -1498,39 +1399,15 @@ int lua_gclient_rewriteHttpUrl(lua_State* L) {
 int lua_gclient_onLuaSoftRestart(lua_State* L) {
     cancelLuaHttpRequestsForState(L);
 #if GCLIENT_HTTP_HAS_CNETWORK
-    if (auto* net = gclient::net::CNetwork::peekSharedNetwork()) {
-        net->resetForRestart(false);
-    }
+    if (auto* net = gclient::net::CNetwork::peekSharedNetwork()) net->resetForRestart(false);
 #endif
     return 0;
-}
-
-struct ToluaConstDef {
-    const char* name;
-    lua_Number value;
-};
-
-void registerToluaClass(
-    lua_State* L,
-    const char* name,
-    const char* base,
-    std::span<const ToluaConstDef> consts,
-    std::span<const luaL_Reg> funcs)
-{
-    tolua_usertype(L, name);
-    tolua_cclass(L, name, name, base, nullptr);
-    tolua_beginmodule(L, name);
-    for (const auto& c : consts) tolua_constant(L, c.name, c.value);
-    for (const auto& f : funcs) {
-        if (f.name && f.func) tolua_function(L, f.name, f.func);
-    }
-    tolua_endmodule(L);
 }
 
 } // namespace
 
 void registerLuaHttpAndCrypto(lua_State* tolua_S) {
-    static constexpr ToluaConstDef kHttpReqConsts[] = {
+    static constexpr lb::ToluaConstDef kHttpReqConsts[] = {
         {"kHttpGet", 0.0}, {"kHttpPost", 1.0}, {"kHttpPut", 2.0}, {"kHttpDelete", 3.0}, {"kHttpUnkown", 4.0},
     };
     static constexpr luaL_Reg kHttpReqFuncs[] = {
@@ -1553,14 +1430,14 @@ void registerLuaHttpAndCrypto(lua_State* tolua_S) {
         {"setLowSpeed", luaReqSetInt<&WinHttpRequest::lowSpeed, 0>},
         {"getLowSpeed", luaReqGetInt<&WinHttpRequest::lowSpeed, 0>},
     };
-    registerToluaClass(tolua_S, "CCHttpRequest", "ax.Object", kHttpReqConsts, kHttpReqFuncs);
+    lb::registerToluaClass(tolua_S, "CCHttpRequest", "ax.Object", kHttpReqFuncs, kHttpReqConsts);
 
     static constexpr luaL_Reg kHttpRespFuncs[] = {
         {"isSucceed", lua_HttpResp_isSucceed},
         {"getResponseCode", lua_HttpResp_getResponseCode},
         {"getErrorBuffer", luaObjGetStr<WinHttpResponse, "CCHttpResponse", &WinHttpResponse::errorBuffer>},
     };
-    registerToluaClass(tolua_S, "CCHttpResponse", "ax.Object", {}, kHttpRespFuncs);
+    lb::registerToluaClass(tolua_S, "CCHttpResponse", "ax.Object", kHttpRespFuncs);
 
     static constexpr luaL_Reg kHttpClientFuncs[] = {
         {"getInstance", lua_HttpClient_getInstance},
@@ -1568,7 +1445,7 @@ void registerLuaHttpAndCrypto(lua_State* tolua_S) {
         {"send", lua_HttpClient_send},
         {"enableCookies", lb::bindAxMethod<&WinHttpClient::enableCookies>},
     };
-    registerToluaClass(tolua_S, "CCHttpClient", "ax.Object", {}, kHttpClientFuncs);
+    lb::registerToluaClass(tolua_S, "CCHttpClient", "ax.Object", kHttpClientFuncs);
 
     static constexpr luaL_Reg kLuaHttpReqFuncs[] = {
         {"newRequest", lua_LuaHttpReq_newRequest},
@@ -1579,7 +1456,7 @@ void registerLuaHttpAndCrypto(lua_State* tolua_S) {
         {"setBodyDataScriptFunc", luaReqSetScriptFunc<&WinHttpRequest::bodyDataScriptFunc>},
         {"setHeaderDataScriptFunc", luaReqSetScriptFunc<&WinHttpRequest::headerDataScriptFunc>},
     };
-    registerToluaClass(tolua_S, "LuaHttpRequest", "CCHttpRequest", {}, kLuaHttpReqFuncs);
+    lb::registerToluaClass(tolua_S, "LuaHttpRequest", "CCHttpRequest", kLuaHttpReqFuncs);
 
     static constexpr luaL_Reg kLuaHttpRespFuncs[] = {
         {"getHeaders", luaObjGetStr<WinHttpResponse, "CCHttpResponse", &WinHttpResponse::headers, true>},
@@ -1588,9 +1465,9 @@ void registerLuaHttpAndCrypto(lua_State* tolua_S) {
         {"getResponseDataSize", luaObjGetStrSize<WinHttpResponse, "CCHttpResponse", &WinHttpResponse::responseData>},
         {"getRequest", lua_LuaHttpResp_getRequest},
     };
-    registerToluaClass(tolua_S, "LuaHttpResponse", "CCHttpResponse", {}, kLuaHttpRespFuncs);
+    lb::registerToluaClass(tolua_S, "LuaHttpResponse", "CCHttpResponse", kLuaHttpRespFuncs);
 
-    static constexpr ToluaConstDef kCryptoConsts[] = {
+    static constexpr lb::ToluaConstDef kCryptoConsts[] = {
         {"EDigestMD5", 1.0}, {"EDigestSha1", 2.0},
     };
     static constexpr luaL_Reg kCryptoFuncs[] = {
@@ -1604,27 +1481,21 @@ void registerLuaHttpAndCrypto(lua_State* tolua_S) {
         {"getDigest", lua_Digest_getDigest},
         {"hex2bin", luaCryptoStrOp<&CCCrypto::hex2bin>},
     };
-    registerToluaClass(tolua_S, "CCCrypto", "", kCryptoConsts, kCryptoFuncs);
+    lb::registerToluaClass(tolua_S, "CCCrypto", "", kCryptoFuncs, kCryptoConsts);
 
     lua_pushcfunction(tolua_S, lua_gclient_rewriteHttpUrl);
     lua_setglobal(tolua_S, "__gclient_rewrite_http_url");
-
     lua_pushcfunction(tolua_S, lua_gclient_onLuaSoftRestart);
     lua_setglobal(tolua_S, "__gclient_on_lua_soft_restart");
 }
 
 void cancelLuaHttpRequestsForState(lua_State* L) {
-    if (auto* client = WinHttpClient::peekInstance()) {
-        client->cancelRequestsForLuaState(L);
-    }
+    if (auto* client = WinHttpClient::peekInstance()) client->cancelRequestsForLuaState(L);
 }
 
-void shutdownLuaHttpClient() {
-    WinHttpClient::destroyInstance();
-}
+void shutdownLuaHttpClient() { WinHttpClient::destroyInstance(); }
 
-} // namespace bindings
-} // namespace gclient
+} // namespace gclient::bindings
 
 void gclient_rescheduleHttpClientCallbacks() {
     gclient::bindings::WinHttpClient::rescheduleIfAlive();

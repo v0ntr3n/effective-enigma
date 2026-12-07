@@ -13,9 +13,10 @@ use gserver_protocol::{RpcRequest, S2cEnvelope, Value};
 
 use crate::bridge::{dto_to_amf3, player_json_to_amf3, u64_to_amf3};
 use crate::player_rpcs::{
-    arg_val, build_bag_delta_env, build_new_heroes_env, build_user_update_env,
-    map_player_err, parse_optional_nonneg_u32, parse_optional_positive_u32,
-    parse_optional_positive_u64, resync_gameplay_with_store, val_as_i64_loose, PlayerRpcSuccess,
+    arg_val, build_bag_delta_env, build_new_heroes_env, build_user_update_env, map_player_err,
+    parse_optional_nonneg_u32, parse_optional_positive_u32, parse_optional_positive_u64,
+    resync_gameplay_with_store, rpc_err, rpc_ok, rpc_ok_str, val_as_i64_loose, vmap,
+    PlayerRpcSuccess, RpcCtx, RpcResult,
 };
 
 type Triplet = (u32, u32, u64);
@@ -26,42 +27,41 @@ type Triplet = (u32, u32, u64);
 // `activity_eightYears.db`)
 // ============================================================================
 
-/// Authentic reward rows from `timeMachine_ad.db:timeMachine_ployGift_recharge` (`buy_type = 26`).
 fn tm_ploy_gift_rewards(id: u32) -> &'static [Triplet] {
-    match id {
-        1 => &[(4, 5_310_001, 400), (4, 5_201_020, 25), (4, 5_201_012, 10), (4, 5_201_013, 1), (4, 5_201_028, 1)],
-        2 => &[(4, 5_320_001, 400), (4, 5_201_021, 25), (4, 5_201_012, 40), (4, 5_201_013, 4), (4, 5_201_025, 2), (4, 5_201_027, 1)],
-        3 => &[(4, 5_330_001, 200), (4, 5_201_022, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
-        4 => &[(4, 5_330_002, 200), (4, 5_201_023, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
-        5 => &[(4, 5_330_003, 200), (4, 5_201_031, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
-        6 => &[(4, 22_102, 10), (4, 5_209_005, 2), (4, 5_209_001, 1)],
-        7 => &[(4, 22_102, 100), (4, 5_209_005, 10), (4, 5_201_027, 1)],
-        8 => &[(4, 19_181, 400), (4, 5_209_005, 2), (4, 5_209_001, 1)],
-        9 => &[(4, 19_181, 2_500), (4, 5_209_005, 6), (4, 5_209_003, 1)],
-        10 => &[(4, 19_181, 10_000), (4, 5_209_005, 25), (4, 5_201_026, 1)],
-        11 => &[(4, 19_180, 400), (4, 5_209_005, 2), (4, 5_209_001, 1)],
-        12 => &[(4, 19_180, 2_500), (4, 5_209_005, 6), (4, 5_209_003, 1)],
-        13 => &[(4, 19_180, 10_000), (4, 5_209_005, 25), (4, 5_201_026, 1)],
-        14 => &[(4, 19_179, 650), (4, 5_209_005, 2), (4, 5_209_001, 1)],
-        15 => &[(4, 19_179, 3_700), (4, 5_209_005, 6), (4, 5_209_003, 1)],
-        16 => &[(4, 19_179, 15_000), (4, 5_209_005, 25), (4, 5_201_026, 1)],
-        17 => &[(4, 19_178, 800), (4, 5_209_005, 2), (4, 5_209_001, 1)],
-        18 => &[(4, 19_178, 5_000), (4, 5_209_005, 6), (4, 5_209_003, 1)],
-        19 => &[(4, 19_178, 20_000), (4, 5_209_005, 25), (4, 5_201_026, 1)],
-        20 => &[(4, 29_034, 10), (4, 5_209_005, 2), (4, 5_209_001, 1)],
-        21 => &[(4, 29_034, 100), (4, 5_209_005, 10), (4, 5_201_027, 1)],
-        22 => &[(4, 20_413, 1), (4, 10_015, 2_000), (4, 5_209_005, 2), (4, 5_209_001, 1)],
-        23 => &[(4, 20_413, 10), (4, 5_209_005, 10), (4, 5_201_027, 1)],
-        24 => &[(4, 28_929, 1), (4, 28_722, 1), (4, 28_604, 1), (4, 10_015, 5_000), (4, 5_209_005, 4), (4, 5_209_002, 1)],
-        25 => &[(4, 20_137, 1), (4, 10_015, 10_000), (4, 5_209_005, 6), (4, 5_209_003, 1)],
-        26 => &[(4, 20_137, 2), (4, 28_929, 1), (4, 28_722, 1), (4, 28_604, 1), (4, 10_015, 15_000), (4, 5_209_005, 20), (4, 5_209_004, 1)],
-        27 => &[(4, 20_137, 4), (4, 28_929, 3), (4, 28_722, 2), (4, 28_604, 2), (4, 10_015, 15_000), (4, 5_209_005, 25), (4, 5_201_026, 1)],
-        28 => &[(4, 5_330_004, 200), (4, 5_201_032, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
-        29 => &[(4, 5_600_001, 250), (4, 5_201_033, 25), (4, 10_049, 700), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
-        30 => &[(4, 5_330_005, 200), (4, 5_201_034, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
-        31 => &[(4, 5_600_002, 250), (4, 5_201_035, 25), (4, 10_049, 700), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
-        _ => &[],
-    }
+    const ROWS: [&[Triplet]; 31] = [
+        &[(4, 5_310_001, 400), (4, 5_201_020, 25), (4, 5_201_012, 10), (4, 5_201_013, 1), (4, 5_201_028, 1)],
+        &[(4, 5_320_001, 400), (4, 5_201_021, 25), (4, 5_201_012, 40), (4, 5_201_013, 4), (4, 5_201_025, 2), (4, 5_201_027, 1)],
+        &[(4, 5_330_001, 200), (4, 5_201_022, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
+        &[(4, 5_330_002, 200), (4, 5_201_023, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
+        &[(4, 5_330_003, 200), (4, 5_201_031, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
+        &[(4, 22_102, 10), (4, 5_209_005, 2), (4, 5_209_001, 1)],
+        &[(4, 22_102, 100), (4, 5_209_005, 10), (4, 5_201_027, 1)],
+        &[(4, 19_181, 400), (4, 5_209_005, 2), (4, 5_209_001, 1)],
+        &[(4, 19_181, 2_500), (4, 5_209_005, 6), (4, 5_209_003, 1)],
+        &[(4, 19_181, 10_000), (4, 5_209_005, 25), (4, 5_201_026, 1)],
+        &[(4, 19_180, 400), (4, 5_209_005, 2), (4, 5_209_001, 1)],
+        &[(4, 19_180, 2_500), (4, 5_209_005, 6), (4, 5_209_003, 1)],
+        &[(4, 19_180, 10_000), (4, 5_209_005, 25), (4, 5_201_026, 1)],
+        &[(4, 19_179, 650), (4, 5_209_005, 2), (4, 5_209_001, 1)],
+        &[(4, 19_179, 3_700), (4, 5_209_005, 6), (4, 5_209_003, 1)],
+        &[(4, 19_179, 15_000), (4, 5_209_005, 25), (4, 5_201_026, 1)],
+        &[(4, 19_178, 800), (4, 5_209_005, 2), (4, 5_209_001, 1)],
+        &[(4, 19_178, 5_000), (4, 5_209_005, 6), (4, 5_209_003, 1)],
+        &[(4, 19_178, 20_000), (4, 5_209_005, 25), (4, 5_201_026, 1)],
+        &[(4, 29_034, 10), (4, 5_209_005, 2), (4, 5_209_001, 1)],
+        &[(4, 29_034, 100), (4, 5_209_005, 10), (4, 5_201_027, 1)],
+        &[(4, 20_413, 1), (4, 10_015, 2_000), (4, 5_209_005, 2), (4, 5_209_001, 1)],
+        &[(4, 20_413, 10), (4, 5_209_005, 10), (4, 5_201_027, 1)],
+        &[(4, 28_929, 1), (4, 28_722, 1), (4, 28_604, 1), (4, 10_015, 5_000), (4, 5_209_005, 4), (4, 5_209_002, 1)],
+        &[(4, 20_137, 1), (4, 10_015, 10_000), (4, 5_209_005, 6), (4, 5_209_003, 1)],
+        &[(4, 20_137, 2), (4, 28_929, 1), (4, 28_722, 1), (4, 28_604, 1), (4, 10_015, 15_000), (4, 5_209_005, 20), (4, 5_209_004, 1)],
+        &[(4, 20_137, 4), (4, 28_929, 3), (4, 28_722, 2), (4, 28_604, 2), (4, 10_015, 15_000), (4, 5_209_005, 25), (4, 5_201_026, 1)],
+        &[(4, 5_330_004, 200), (4, 5_201_032, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
+        &[(4, 5_600_001, 250), (4, 5_201_033, 25), (4, 10_049, 700), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
+        &[(4, 5_330_005, 200), (4, 5_201_034, 20), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
+        &[(4, 5_600_002, 250), (4, 5_201_035, 25), (4, 10_049, 700), (4, 5_201_012, 100), (4, 5_201_013, 10), (4, 5_201_025, 5), (4, 5_201_026, 1)],
+    ];
+    id.checked_sub(1).and_then(|idx| ROWS.get(idx as usize)).copied().unwrap_or(&[])
 }
 
 struct ActDailyRow {
@@ -72,126 +72,30 @@ struct ActDailyRow {
 }
 
 const ACT_DAILY_ROWS: &[ActDailyRow] = &[
-    ActDailyRow {
-        id: 1,
-        goldprice: 0,
-        reward1: &[(2, 0, 20)],
-        reward2: &[(4, 22_102, 1), (4, 22_202, 1)],
-    },
-    ActDailyRow {
-        id: 2,
-        goldprice: 10,
-        reward1: &[(4, 14_374, 1)],
-        reward2: &[(2, 0, 100), (1, 0, 500_000)],
-    },
-    ActDailyRow {
-        id: 3,
-        goldprice: 20,
-        reward1: &[(4, 14_374, 1)],
-        reward2: &[(2, 0, 150), (1, 0, 1_000_000)],
-    },
-    ActDailyRow {
-        id: 4,
-        goldprice: 60,
-        reward1: &[(4, 14_374, 1)],
-        reward2: &[(2, 0, 200), (4, 21_045, 1), (4, 28_629, 1)],
-    },
-    ActDailyRow {
-        id: 5,
-        goldprice: 600,
-        reward1: &[],
-        reward2: &[],
-    },
-    ActDailyRow {
-        id: 6,
-        goldprice: 240,
-        reward1: &[(4, 14_374, 5)],
-        reward2: &[(2, 0, 300), (4, 21_045, 5), (4, 28_629, 3)],
-    },
-    ActDailyRow {
-        id: 7,
-        goldprice: 600,
-        reward1: &[(4, 14_374, 10)],
-        reward2: &[(2, 0, 600), (4, 21_045, 10), (4, 28_629, 5)],
-    },
-    ActDailyRow {
-        id: 8,
-        goldprice: 880,
-        reward1: &[(4, 14_374, 15)],
-        reward2: &[(2, 0, 900), (4, 21_045, 15), (4, 28_629, 7)],
-    },
-    ActDailyRow {
-        id: 9,
-        goldprice: 5_800,
-        reward1: &[(4, 14_374, 50)],
-        reward2: &[
-            (2, 0, 6_000),
-            (4, 21_045, 50),
-            (4, 28_629, 15),
-            (4, 28_672, 30),
-        ],
-    },
-    ActDailyRow {
-        id: 10,
-        goldprice: 5_800,
-        reward1: &[(4, 14_374, 50)],
-        reward2: &[
-            (2, 0, 6_000),
-            (4, 21_045, 50),
-            (4, 28_629, 15),
-            (4, 21_046, 40),
-        ],
-    },
-    ActDailyRow {
-        id: 11,
-        goldprice: 5_800,
-        reward1: &[(4, 14_374, 50)],
-        reward2: &[
-            (2, 0, 6_000),
-            (4, 21_045, 50),
-            (4, 28_629, 15),
-            (4, 28_070, 40),
-        ],
-    },
-    ActDailyRow {
-        id: 12,
-        goldprice: 5_800,
-        reward1: &[(4, 14_374, 50)],
-        reward2: &[
-            (2, 0, 6_000),
-            (4, 21_045, 50),
-            (4, 28_629, 15),
-            (4, 28_660, 40),
-        ],
-    },
+    ActDailyRow { id: 1, goldprice: 0, reward1: &[(2, 0, 20)], reward2: &[(4, 22_102, 1), (4, 22_202, 1)] },
+    ActDailyRow { id: 2, goldprice: 10, reward1: &[(4, 14_374, 1)], reward2: &[(2, 0, 100), (1, 0, 500_000)] },
+    ActDailyRow { id: 3, goldprice: 20, reward1: &[(4, 14_374, 1)], reward2: &[(2, 0, 150), (1, 0, 1_000_000)] },
+    ActDailyRow { id: 4, goldprice: 60, reward1: &[(4, 14_374, 1)], reward2: &[(2, 0, 200), (4, 21_045, 1), (4, 28_629, 1)] },
+    ActDailyRow { id: 5, goldprice: 600, reward1: &[], reward2: &[] },
+    ActDailyRow { id: 6, goldprice: 240, reward1: &[(4, 14_374, 5)], reward2: &[(2, 0, 300), (4, 21_045, 5), (4, 28_629, 3)] },
+    ActDailyRow { id: 7, goldprice: 600, reward1: &[(4, 14_374, 10)], reward2: &[(2, 0, 600), (4, 21_045, 10), (4, 28_629, 5)] },
+    ActDailyRow { id: 8, goldprice: 880, reward1: &[(4, 14_374, 15)], reward2: &[(2, 0, 900), (4, 21_045, 15), (4, 28_629, 7)] },
+    ActDailyRow { id: 9, goldprice: 5_800, reward1: &[(4, 14_374, 50)], reward2: &[(2, 0, 6_000), (4, 21_045, 50), (4, 28_629, 15), (4, 28_672, 30)] },
+    ActDailyRow { id: 10, goldprice: 5_800, reward1: &[(4, 14_374, 50)], reward2: &[(2, 0, 6_000), (4, 21_045, 50), (4, 28_629, 15), (4, 21_046, 40)] },
+    ActDailyRow { id: 11, goldprice: 5_800, reward1: &[(4, 14_374, 50)], reward2: &[(2, 0, 6_000), (4, 21_045, 50), (4, 28_629, 15), (4, 28_070, 40)] },
+    ActDailyRow { id: 12, goldprice: 5_800, reward1: &[(4, 14_374, 50)], reward2: &[(2, 0, 6_000), (4, 21_045, 50), (4, 28_629, 15), (4, 28_660, 40)] },
 ];
 
-/// `(shop_id, item_tid, item_qty, ticket_14374_cost, monthly_limit)`
 const ACT_DAILY_SHOP_ROWS: &[(u32, u32, u32, u32, u32)] = &[
-    (1, 27_941, 1, 100, 1),
-    (2, 28_030, 1, 200, 1),
-    (3, 28_604, 1, 300, 1),
-    (4, 28_070, 10, 15, 8),
-    (5, 28_672, 10, 20, 6),
-    (6, 28_682, 1, 30, 4),
-    (7, 28_680, 10, 15, 8),
-    (8, 28_070, 10, 20, 8),
-    (9, 28_672, 10, 25, 6),
-    (10, 28_682, 1, 40, 4),
-    (11, 28_680, 10, 20, 8),
-    (12, 28_622, 1, 5, 10),
-    (13, 28_623, 1, 3, 10),
-    (14, 28_622, 1, 4, 5),
-    (15, 28_623, 1, 2, 5),
+    (1, 27_941, 1, 100, 1), (2, 28_030, 1, 200, 1), (3, 28_604, 1, 300, 1),
+    (4, 28_070, 10, 15, 8), (5, 28_672, 10, 20, 6), (6, 28_682, 1, 30, 4),
+    (7, 28_680, 10, 15, 8), (8, 28_070, 10, 20, 8), (9, 28_672, 10, 25, 6),
+    (10, 28_682, 1, 40, 4), (11, 28_680, 10, 20, 8), (12, 28_622, 1, 5, 10),
+    (13, 28_623, 1, 3, 10), (14, 28_622, 1, 4, 5), (15, 28_623, 1, 2, 5),
 ];
 
-/// `(milestone_id, req_points, reward_item_tid)`
 const ACT_DAILY_POINT_ROWS: &[(u32, u64, u32)] = &[
-    (1, 300, 21_079),
-    (2, 3_500, 21_083),
-    (3, 10_000, 21_080),
-    (4, 20_000, 21_081),
-    (5, 30_000, 21_082),
+    (1, 300, 21_079), (2, 3_500, 21_083), (3, 10_000, 21_080), (4, 20_000, 21_081), (5, 30_000, 21_082),
 ];
 
 struct DailyRecharge2Row {
@@ -202,36 +106,11 @@ struct DailyRecharge2Row {
 }
 
 const DAILY_RECHARGE2_ROWS: &[DailyRecharge2Row] = &[
-    DailyRecharge2Row {
-        id: 1,
-        goldprice: 880,
-        limit: 1,
-        reward: &[(4, 19_135, 10_000), (4, 19_136, 5), (2, 0, 880)],
-    },
-    DailyRecharge2Row {
-        id: 2,
-        goldprice: 5_800,
-        limit: 20,
-        reward: &[(4, 19_136, 99), (4, 19_144, 20), (2, 0, 5_800)],
-    },
-    DailyRecharge2Row {
-        id: 3,
-        goldprice: 5_800,
-        limit: 10,
-        reward: &[(4, 19_144, 50), (4, 4_700_110, 300), (2, 0, 5_800)],
-    },
-    DailyRecharge2Row {
-        id: 4,
-        goldprice: 5_800,
-        limit: 2,
-        reward: &[(4, 19_135, 50_000), (2, 0, 5_800)],
-    },
-    DailyRecharge2Row {
-        id: 5,
-        goldprice: 880,
-        limit: 5,
-        reward: &[(4, 19_155, 30), (4, 19_136, 5), (2, 0, 880)],
-    },
+    DailyRecharge2Row { id: 1, goldprice: 880, limit: 1, reward: &[(4, 19_135, 10_000), (4, 19_136, 5), (2, 0, 880)] },
+    DailyRecharge2Row { id: 2, goldprice: 5_800, limit: 20, reward: &[(4, 19_136, 99), (4, 19_144, 20), (2, 0, 5_800)] },
+    DailyRecharge2Row { id: 3, goldprice: 5_800, limit: 10, reward: &[(4, 19_144, 50), (4, 4_700_110, 300), (2, 0, 5_800)] },
+    DailyRecharge2Row { id: 4, goldprice: 5_800, limit: 2, reward: &[(4, 19_135, 50_000), (2, 0, 5_800)] },
+    DailyRecharge2Row { id: 5, goldprice: 880, limit: 5, reward: &[(4, 19_155, 30), (4, 19_136, 5), (2, 0, 880)] },
 ];
 
 struct WeekGiftRow {
@@ -239,7 +118,7 @@ struct WeekGiftRow {
     min_lv: u32,
     max_lv: u32,
     tabs: u8,
-    kind: u8, // 1 = gold/free, 2 = recharge
+    kind: u8,
     gold_cost: u64,
     recharge_rmb: u64,
     buy_times: u32,
@@ -247,28 +126,24 @@ struct WeekGiftRow {
 }
 
 const ACT_WEEK_GIFT_ROWS: &[WeekGiftRow] = &[
-    // Tab 1 (day_gift) Lv 1..100
     WeekGiftRow { id: 1, min_lv: 1, max_lv: 100, tabs: 1, kind: 1, gold_cost: 0, recharge_rmb: 0, buy_times: 1, reward: &[(4, 16_012, 2), (2, 0, 88), (4, 22_102, 4)] },
     WeekGiftRow { id: 2, min_lv: 1, max_lv: 100, tabs: 1, kind: 1, gold_cost: 128, recharge_rmb: 0, buy_times: 1, reward: &[(4, 28_002, 4), (4, 22_102, 3), (4, 22_202, 3), (4, 181_002, 15)] },
     WeekGiftRow { id: 3, min_lv: 1, max_lv: 100, tabs: 1, kind: 1, gold_cost: 358, recharge_rmb: 0, buy_times: 2, reward: &[(4, 16_012, 2), (4, 22_102, 4), (2, 0, 88)] },
     WeekGiftRow { id: 4, min_lv: 1, max_lv: 100, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 6, buy_times: 4, reward: &[(4, 33_006, 1), (2, 0, 888), (4, 29_237, 1)] },
     WeekGiftRow { id: 5, min_lv: 1, max_lv: 100, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 98, buy_times: 3, reward: &[(4, 28_002, 4), (4, 22_102, 3), (4, 22_202, 3), (4, 181_002, 15)] },
     WeekGiftRow { id: 6, min_lv: 1, max_lv: 100, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 418, buy_times: 1, reward: &[(4, 114_003, 1), (4, 16_012, 8), (2, 0, 1_688)] },
-    // Tab 1 (day_gift) Lv 101..130
     WeekGiftRow { id: 7, min_lv: 101, max_lv: 130, tabs: 1, kind: 1, gold_cost: 0, recharge_rmb: 0, buy_times: 1, reward: &[(4, 27_600, 40), (4, 10_010, 888), (2, 0, 288)] },
     WeekGiftRow { id: 8, min_lv: 101, max_lv: 130, tabs: 1, kind: 1, gold_cost: 128, recharge_rmb: 0, buy_times: 1, reward: &[(4, 28_002, 4), (4, 22_102, 3), (4, 22_202, 3), (4, 181_002, 15)] },
     WeekGiftRow { id: 9, min_lv: 101, max_lv: 130, tabs: 1, kind: 1, gold_cost: 358, recharge_rmb: 0, buy_times: 2, reward: &[(4, 27_403, 10), (4, 200_003, 10), (2, 0, 188)] },
     WeekGiftRow { id: 10, min_lv: 101, max_lv: 130, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 6, buy_times: 4, reward: &[(4, 27_600, 60), (4, 10_010, 1_888), (2, 0, 588)] },
     WeekGiftRow { id: 11, min_lv: 101, max_lv: 130, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 98, buy_times: 3, reward: &[(4, 28_006, 2), (4, 181_002, 10), (4, 10_012, 250)] },
     WeekGiftRow { id: 12, min_lv: 101, max_lv: 130, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 418, buy_times: 1, reward: &[(4, 27_403, 60), (4, 32_002, 1), (4, 200_003, 50)] },
-    // Tab 1 (day_gift) Lv 131..999
     WeekGiftRow { id: 13, min_lv: 131, max_lv: 999, tabs: 1, kind: 1, gold_cost: 0, recharge_rmb: 0, buy_times: 1, reward: &[(4, 28_002, 4), (4, 22_102, 3), (4, 22_202, 3), (4, 181_002, 15)] },
     WeekGiftRow { id: 14, min_lv: 131, max_lv: 999, tabs: 1, kind: 1, gold_cost: 128, recharge_rmb: 0, buy_times: 1, reward: &[(4, 200_003, 10), (4, 10_018, 10), (2, 0, 488)] },
     WeekGiftRow { id: 15, min_lv: 131, max_lv: 999, tabs: 1, kind: 1, gold_cost: 358, recharge_rmb: 0, buy_times: 2, reward: &[(4, 29_045, 4), (4, 22_102, 5), (2, 0, 288)] },
     WeekGiftRow { id: 16, min_lv: 131, max_lv: 999, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 6, buy_times: 4, reward: &[(4, 27_507, 30), (4, 10_020, 150), (4, 10_018, 50)] },
     WeekGiftRow { id: 17, min_lv: 131, max_lv: 999, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 98, buy_times: 3, reward: &[(4, 200_003, 50), (4, 10_018, 50), (2, 0, 1_288)] },
     WeekGiftRow { id: 18, min_lv: 131, max_lv: 999, tabs: 1, kind: 2, gold_cost: 0, recharge_rmb: 418, buy_times: 1, reward: &[(4, 29_040, 1), (4, 29_237, 1), (2, 0, 888)] },
-    // Tab 2 (week_gift) Lv 1..100
     WeekGiftRow { id: 19, min_lv: 1, max_lv: 100, tabs: 2, kind: 1, gold_cost: 0, recharge_rmb: 0, buy_times: 1, reward: &[(4, 16_012, 2), (2, 0, 88), (4, 22_102, 4)] },
     WeekGiftRow { id: 20, min_lv: 1, max_lv: 100, tabs: 2, kind: 1, gold_cost: 1_288, recharge_rmb: 0, buy_times: 1, reward: &[(4, 28_002, 4), (4, 22_102, 3), (4, 22_202, 3), (4, 181_002, 15)] },
     WeekGiftRow { id: 21, min_lv: 1, max_lv: 100, tabs: 2, kind: 1, gold_cost: 3_588, recharge_rmb: 0, buy_times: 2, reward: &[(4, 16_012, 2), (4, 22_102, 4), (2, 0, 88)] },
@@ -277,7 +152,6 @@ const ACT_WEEK_GIFT_ROWS: &[WeekGiftRow] = &[
     WeekGiftRow { id: 24, min_lv: 1, max_lv: 100, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 168, buy_times: 3, reward: &[(4, 114_003, 1), (4, 16_012, 8), (2, 0, 1_688)] },
     WeekGiftRow { id: 25, min_lv: 1, max_lv: 100, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 268, buy_times: 2, reward: &[(4, 27_600, 40), (4, 10_010, 888), (2, 0, 288)] },
     WeekGiftRow { id: 26, min_lv: 1, max_lv: 100, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 648, buy_times: 1, reward: &[(4, 28_002, 4), (4, 22_102, 3), (4, 22_202, 3), (4, 181_002, 15)] },
-    // Tab 2 (week_gift) Lv 101..130
     WeekGiftRow { id: 27, min_lv: 101, max_lv: 130, tabs: 2, kind: 1, gold_cost: 0, recharge_rmb: 0, buy_times: 1, reward: &[(4, 27_403, 10), (4, 200_003, 10), (2, 0, 188)] },
     WeekGiftRow { id: 28, min_lv: 101, max_lv: 130, tabs: 2, kind: 1, gold_cost: 1_288, recharge_rmb: 0, buy_times: 1, reward: &[(4, 27_600, 60), (4, 10_010, 1_888), (2, 0, 588)] },
     WeekGiftRow { id: 29, min_lv: 101, max_lv: 130, tabs: 2, kind: 1, gold_cost: 3_588, recharge_rmb: 0, buy_times: 2, reward: &[(4, 28_006, 2), (4, 181_002, 10), (4, 10_012, 250)] },
@@ -286,7 +160,6 @@ const ACT_WEEK_GIFT_ROWS: &[WeekGiftRow] = &[
     WeekGiftRow { id: 32, min_lv: 101, max_lv: 130, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 168, buy_times: 3, reward: &[(4, 200_003, 10), (4, 10_018, 10), (2, 0, 488)] },
     WeekGiftRow { id: 33, min_lv: 101, max_lv: 130, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 268, buy_times: 2, reward: &[(4, 29_045, 4), (4, 22_102, 5), (2, 0, 288)] },
     WeekGiftRow { id: 34, min_lv: 101, max_lv: 130, tabs: 2, kind: 2, gold_cost: 0, recharge_rmb: 648, buy_times: 1, reward: &[(4, 27_507, 30), (4, 10_020, 150), (4, 10_018, 50)] },
-    // Tab 2 (week_gift) Lv 131..999
     WeekGiftRow { id: 35, min_lv: 131, max_lv: 999, tabs: 2, kind: 1, gold_cost: 0, recharge_rmb: 0, buy_times: 1, reward: &[(4, 200_003, 50), (4, 10_018, 50), (2, 0, 1_288)] },
     WeekGiftRow { id: 36, min_lv: 131, max_lv: 999, tabs: 2, kind: 1, gold_cost: 1_288, recharge_rmb: 0, buy_times: 1, reward: &[(4, 29_040, 1), (4, 29_237, 1), (2, 0, 888)] },
     WeekGiftRow { id: 37, min_lv: 131, max_lv: 999, tabs: 2, kind: 1, gold_cost: 3_588, recharge_rmb: 0, buy_times: 2, reward: &[(4, 28_002, 4), (4, 22_102, 3), (4, 22_202, 3), (4, 181_002, 15)] },
@@ -310,18 +183,10 @@ const FIRST_GIFT_TIERS: &[(u32, u64, &[Triplet])] = &[
     (3, 2_880, &[(4, 28_937, 1), (4, 29_004, 1), (4, 22_102, 5)]),
 ];
 
-/// `(dianquan_id, voucher_coins, android_pay_id, ios_pay_id)`
 const DIANQUAN_ROWS: &[(u32, u64, u32, u32)] = &[
-    (1, 60, 2701, 2601),
-    (2, 300, 2702, 2602),
-    (3, 680, 2703, 2603),
-    (4, 980, 2704, 2604),
-    (5, 1_680, 2705, 2605),
-    (6, 2_680, 2706, 2606),
-    (7, 4_180, 2707, 2607),
-    (8, 6_480, 2708, 2608),
-    (9, 20_000, 2709, 2609),
-    (10, 200_000, 2710, 2610),
+    (1, 60, 2701, 2601), (2, 300, 2702, 2602), (3, 680, 2703, 2603), (4, 980, 2704, 2604),
+    (5, 1_680, 2705, 2605), (6, 2_680, 2706, 2606), (7, 4_180, 2707, 2607), (8, 6_480, 2708, 2608),
+    (9, 20_000, 2709, 2609), (10, 200_000, 2710, 2610),
 ];
 
 const RECHARGE_CURRENT_ROWS: &[(u32, u64, &[Triplet])] = &[
@@ -338,26 +203,14 @@ const TM_RECHARGE_CURRENT_ROWS: &[(u32, u64, &[Triplet])] = &[
     (4, 25_000, &[(4, 19_133, 30), (4, 5_209_005, 100)]),
 ];
 
-/// `(ware_id, out_tid, out_qty, ticket_19903_cost, buy_limit)`
 const ACTIVE_TASK_SHOP_WARES: &[(u32, u32, u32, u32, u32)] = &[
-    (1, 19_903, 20, 10, 1),
-    (2, 39_238, 10, 50, 1),
-    (3, 19_144, 2, 10, 1),
-    (4, 19_903, 30, 15, 1),
-    (5, 39_238, 20, 100, 1),
-    (6, 19_144, 4, 10, 1),
-    (7, 4_700_110, 20, 80, 5),
-    (8, 39_238, 40, 150, 1),
-    (9, 19_144, 6, 10, 1),
-    (10, 19_136, 5, 40, 2),
-    (11, 39_238, 80, 200, 1),
-    (12, 19_144, 8, 10, 1),
-    (13, 19_136, 15, 120, 6),
-    (14, 20_080, 80, 250, 1),
-    (15, 19_144, 10, 10, 1),
+    (1, 19_903, 20, 10, 1), (2, 39_238, 10, 50, 1), (3, 19_144, 2, 10, 1),
+    (4, 19_903, 30, 15, 1), (5, 39_238, 20, 100, 1), (6, 19_144, 4, 10, 1),
+    (7, 4_700_110, 20, 80, 5), (8, 39_238, 40, 150, 1), (9, 19_144, 6, 10, 1),
+    (10, 19_136, 5, 40, 2), (11, 39_238, 80, 200, 1), (12, 19_144, 8, 10, 1),
+    (13, 19_136, 15, 120, 6), (14, 20_080, 80, 250, 1), (15, 19_144, 10, 10, 1),
 ];
 
-/// `(gift_id, gold_cost_opt, recharge_nb, buy_times, reward)`
 type ActiveTaskShopGiftRow = (u32, Option<u64>, u64, u32, &'static [Triplet]);
 const ACTIVE_TASK_SHOP_GIFTS: &[ActiveTaskShopGiftRow] = &[
     (1, Some(1_888), 0, 1, &[(4, 19_903, 30)]),
@@ -383,68 +236,67 @@ const EIGHT_YEARS_CHARGES: &[(u32, u64, &[Triplet])] = &[
 ];
 
 // ============================================================================
-// Common Helpers (`PlayerJson` state access, Triplet Granting, AMF3 Triplets)
+// Common State & Mutation Helpers
 // ============================================================================
 
+#[inline]
 fn get_sub_obj(profile: &PlayerProfile, key: &str) -> BTreeMap<String, PlayerJson> {
-    profile
-        .event_state
-        .get(key)
-        .and_then(PlayerJson::as_object)
-        .cloned()
-        .unwrap_or_default()
+    profile.event_state.get(key).and_then(PlayerJson::as_object).cloned().unwrap_or_default()
 }
 
+#[inline]
 fn set_sub_obj(profile: &mut PlayerProfile, key: &str, obj: BTreeMap<String, PlayerJson>) {
     profile.event_state.insert(key.to_owned(), PlayerJson::Object(obj));
 }
 
+#[inline]
 fn obj_u64(map: &BTreeMap<String, PlayerJson>, key: &str, default: u64) -> u64 {
     map.get(key).and_then(PlayerJson::as_u64).unwrap_or(default)
 }
 
+#[inline]
 fn obj_bool(map: &BTreeMap<String, PlayerJson>, key: &str, default: bool) -> bool {
     map.get(key).and_then(PlayerJson::as_bool).unwrap_or(default)
 }
 
+#[inline]
 fn obj_nested(map: &BTreeMap<String, PlayerJson>, key: &str) -> BTreeMap<String, PlayerJson> {
-    map.get(key)
-        .and_then(PlayerJson::as_object)
-        .cloned()
-        .unwrap_or_default()
+    map.get(key).and_then(PlayerJson::as_object).cloned().unwrap_or_default()
+}
+
+#[inline]
+fn nested_amf(map: &BTreeMap<String, PlayerJson>, key: &str) -> Value {
+    player_json_to_amf3(&PlayerJson::Object(obj_nested(map, key)))
+}
+
+#[inline]
+fn json_u32_array_to_amf(v: Option<&PlayerJson>) -> Value {
+    v.and_then(PlayerJson::as_array)
+        .map(|arr| Value::dense_array(arr.iter().filter_map(|x| x.as_u64().map(|n| Value::Int(n as i32))).collect()))
+        .unwrap_or_else(Value::empty_array)
 }
 
 fn triplets_to_amf3(triplets: &[Triplet]) -> Value {
     Value::dense_array(
         triplets
             .iter()
-            .map(|&(pt, tid, qty)| {
-                Value::dense_array(vec![
-                    Value::Int(pt as i32),
-                    Value::Int(tid as i32),
-                    u64_to_amf3(qty),
-                ])
-            })
+            .map(|&(pt, tid, qty)| Value::dense_array(vec![Value::Int(pt as i32), Value::Int(tid as i32), u64_to_amf3(qty)]))
             .collect(),
     )
 }
 
 fn add_pass_score(profile: &mut PlayerProfile, state_key: &str, add_score: u64) {
     let mut m = get_sub_obj(profile, state_key);
-    let prev = obj_u64(&m, "score", 0);
-    m.insert("score".into(), PlayerJson::from(prev.saturating_add(add_score)));
+    m.insert("score".into(), PlayerJson::from(obj_u64(&m, "score", 0).saturating_add(add_score)));
     set_sub_obj(profile, state_key, m);
 }
 
 fn add_eight_years_currency(profile: &mut PlayerProfile, field: &str, add_val: u64) {
     let mut m = get_sub_obj(profile, "eight_years");
-    let prev = obj_u64(&m, field, 0);
-    m.insert(field.into(), PlayerJson::from(prev.saturating_add(add_val)));
+    m.insert(field.into(), PlayerJson::from(obj_u64(&m, field, 0).saturating_add(add_val)));
     set_sub_obj(profile, "eight_years", m);
 }
 
-/// Grants a slice of `(price_type, tid, qty)` reward triplets into `profile`, auto-expanding a sub-bag
-/// if needed so IAP / event claims never fail on full sub-bags.
 pub(crate) fn grant_triplets(
     profile: &mut PlayerProfile,
     triplets: &[Triplet],
@@ -456,124 +308,139 @@ pub(crate) fn grant_triplets(
         if qty == 0 {
             continue;
         }
+        let mut grant = |ct: CurrencyType| {
+            let _ = profile.grant_currency(ct, qty, now_ts);
+        };
         match pt {
-            1 => {
-                profile.grant_currency(CurrencyType::Copper, qty, now_ts);
-            }
-            2 => {
-                profile.grant_currency(CurrencyType::Gold, qty, now_ts);
-            }
-            3 => {
-                profile.grant_currency(CurrencyType::Execution, qty, now_ts);
-            }
-            4 => {
-                if tid >= 10_000 {
-                    if let Ok((_, bt)) = classify_template_id(tid) {
-                        let cur_len = profile.inventory.bags.get(&bt).map_or(0, BTreeMap::len) as u32;
-                        let cur_max = profile.inventory.grid_max_num.get(&bt).copied().unwrap_or_else(|| bt.default_max_grids());
-                        if cur_len + 2 >= cur_max {
-                            profile.inventory.grid_max_num.insert(bt, cur_max + 20);
-                        }
+            1 => grant(CurrencyType::Copper),
+            2 => grant(CurrencyType::Gold),
+            3 => grant(CurrencyType::Execution),
+            4 if tid >= 10_000 => {
+                if let Ok((_, bt)) = classify_template_id(tid) {
+                    let cur_len = profile.inventory.bags.get(&bt).map_or(0, BTreeMap::len) as u32;
+                    let cur_max = profile.inventory.grid_max_num.get(&bt).copied().unwrap_or_else(|| bt.default_max_grids());
+                    if cur_len + 2 >= cur_max {
+                        profile.inventory.grid_max_num.insert(bt, cur_max + 20);
                     }
-                    let count_u32 = qty.min(u64::from(u32::MAX)) as u32;
-                    let (_, d) = profile.add_item_with_delta(tid, count_u32, now_ts)?;
-                    delta.merge(d);
-                } else if (101..=999).contains(&tid) {
-                    for _ in 0..qty.min(10) {
-                        if !gserver_data::is_protagonist_htid(tid) {
-                            if (profile.heroes.len() as u32) >= profile.max_hero_capacity() {
-                                profile.hero_bag_buy_times = profile.hero_bag_buy_times.saturating_add(2);
-                            }
-                            let hid = profile.summon_hero(tid, 1)?;
-                            hids.push(hid);
+                }
+                delta.merge(profile.add_item_with_delta(tid, qty.min(u64::from(u32::MAX)) as u32, now_ts)?.1);
+            }
+            4 if (101..=999).contains(&tid) => {
+                for _ in 0..qty.min(10) {
+                    if !gserver_data::is_protagonist_htid(tid) {
+                        if (profile.heroes.len() as u32) >= profile.max_hero_capacity() {
+                            profile.hero_bag_buy_times = profile.hero_bag_buy_times.saturating_add(2);
                         }
+                        hids.push(profile.summon_hero(tid, 1)?);
                     }
                 }
             }
+            4 => {}
             5 | 100 => {
-                if tid > 0 {
+                if tid > 0 && !gserver_data::is_protagonist_htid(tid) {
                     for _ in 0..qty.min(10) {
-                        if !gserver_data::is_protagonist_htid(tid) {
-                            if (profile.heroes.len() as u32) >= profile.max_hero_capacity() {
-                                profile.hero_bag_buy_times = profile.hero_bag_buy_times.saturating_add(2);
-                            }
-                            let hid = profile.summon_hero(tid, 1)?;
-                            hids.push(hid);
+                        if (profile.heroes.len() as u32) >= profile.max_hero_capacity() {
+                            profile.hero_bag_buy_times = profile.hero_bag_buy_times.saturating_add(2);
                         }
+                        hids.push(profile.summon_hero(tid, 1)?);
                     }
                 }
             }
-            6 => {
-                profile.grant_currency(CurrencyType::Energy, qty, now_ts);
-            }
-            7 => {
-                profile.grant_currency(CurrencyType::Fame, qty, now_ts);
-            }
-            8 => {
-                profile.grant_currency(CurrencyType::GoldBind, qty, now_ts);
-            }
+            6 => grant(CurrencyType::Energy),
+            7 => grant(CurrencyType::Fame),
+            8 => grant(CurrencyType::GoldBind),
             9 => {
-                profile.grant_currency(CurrencyType::Prestige, qty, now_ts);
-                profile.grant_currency(CurrencyType::ArenaCoin, qty, now_ts);
+                grant(CurrencyType::Prestige);
+                grant(CurrencyType::ArenaCoin);
             }
-            10 | 15 => {
-                profile.grant_currency(CurrencyType::HeroSoul, qty, now_ts);
-            }
-            11 | 17 => {
-                profile.grant_currency(CurrencyType::TowerCoin, qty, now_ts);
-            }
+            10 | 15 => grant(CurrencyType::HeroSoul),
+            11 | 17 => grant(CurrencyType::TowerCoin),
             12 => {
-                profile.grant_currency(CurrencyType::ClanContri, qty, now_ts);
-                profile.grant_currency(CurrencyType::GuildPoint, qty, now_ts);
+                grant(CurrencyType::ClanContri);
+                grant(CurrencyType::GuildPoint);
             }
-            13 => {
-                profile.grant_currency(CurrencyType::BossCoin, qty, now_ts);
-            }
+            13 => grant(CurrencyType::BossCoin),
             14 | 23 => {
-                profile.grant_currency(CurrencyType::AwakeArmCoin, qty, now_ts);
-                profile.grant_currency(CurrencyType::JewelNum, qty, now_ts);
+                grant(CurrencyType::AwakeArmCoin);
+                grant(CurrencyType::JewelNum);
             }
-            16 => {
-                profile.grant_currency(CurrencyType::RebelCoin, qty, now_ts);
-            }
-            18 => {
-                profile.grant_currency(CurrencyType::PetCoin, qty, now_ts);
-            }
-            19 => {
-                profile.grant_currency(CurrencyType::WorldCoin, qty, now_ts);
-            }
-            20 => {
-                profile.grant_currency(CurrencyType::LordwarCoin, qty, now_ts);
-            }
-            21 => {
-                profile.grant_currency(CurrencyType::GodarmCoin, qty, now_ts);
-            }
-            22 => {
-                profile.grant_currency(CurrencyType::GodanimalCoin, qty, now_ts);
-            }
+            16 => grant(CurrencyType::RebelCoin),
+            18 => grant(CurrencyType::PetCoin),
+            19 => grant(CurrencyType::WorldCoin),
+            20 => grant(CurrencyType::LordwarCoin),
+            21 => grant(CurrencyType::GodarmCoin),
+            22 => grant(CurrencyType::GodanimalCoin),
             73 => add_pass_score(profile, "act_weekly", qty),
             74 => add_pass_score(profile, "act_monthly", qty),
-            87 => {
-                profile.grant_currency(CurrencyType::VoucherCoin, qty, now_ts);
-            }
+            87 => grant(CurrencyType::VoucherCoin),
             90 => add_pass_score(profile, "act_beauty", qty),
             94 => add_eight_years_currency(profile, "edict_score", qty),
             95 => add_eight_years_currency(profile, "lucky_ticket", qty),
             96 => add_eight_years_currency(profile, "year_score", qty),
             97 => add_eight_years_currency(profile, "wheel_ticket", qty),
-            99 => {
-                profile.grant_currency(CurrencyType::TimeMachineVoucherCoin, qty, now_ts);
-            }
-            _ => {
-                profile.grant_currency(CurrencyType::Gold, qty, now_ts);
-            }
+            99 => grant(CurrencyType::TimeMachineVoucherCoin),
+            _ => grant(CurrencyType::Gold),
         }
     }
     Ok((delta, hids))
 }
 
-/// Consume optional voucher ticket item from bag if player holds one (e.g. `moneytransferticket`),
-/// returning any resulting `BagDelta`. Never fails if no physical ticket item is held.
+fn mutate_grant<R>(
+    ctx: &mut RpcCtx<'_>,
+    f: impl FnOnce(&mut PlayerProfile) -> Result<(BagDelta, Vec<u64>, R), PlayerError>,
+    make_ret: impl FnOnce(&PlayerProfile, R) -> Value,
+) -> RpcResult {
+    match ctx.store.mutate_player(ctx.uid, ctx.now_ts, f) {
+        Ok((delta, hids, out)) => ctx.finish_sync(
+            Some(&delta),
+            &hids,
+            true,
+            Vec::new(),
+            Vec::new(),
+            false,
+            |u| make_ret(u, out),
+        ),
+        Err(e) => rpc_err(map_player_err(e)),
+    }
+}
+
+fn mutate_voucher(
+    ctx: &mut RpcCtx<'_>,
+    tickets: &[u32],
+    vip_exp: u64,
+    f: impl FnOnce(&mut PlayerProfile) -> Result<(BagDelta, Vec<u64>, S2cEnvelope), PlayerError>,
+) -> RpcResult {
+    let now_ts = ctx.now_ts;
+    let (delta, hids, mod_push) = match ctx.store.mutate_player(ctx.uid, now_ts, |p| {
+        let mut d = try_consume_any_voucher_ticket(p, tickets, now_ts);
+        record_full_recharge_with_festivals(p, vip_exp, now_ts);
+        let (d_inner, hids, push) = f(p)?;
+        d.merge(d_inner);
+        Ok((d, hids, push))
+    }) {
+        Ok(res) => res,
+        Err(e) => return rpc_err(map_player_err(e)),
+    };
+    resync_gameplay_with_store(ctx.store, ctx.gameplay, ctx.data_store, ctx.uid);
+    let updated = ctx.store.get_player(ctx.uid).expect("exists");
+    let pid = updated.pid.clone();
+    let mut pushes = Vec::new();
+    if let Some(hp) = build_new_heroes_env(updated, &hids, ctx.is_tm, ctx.now_i64) {
+        pushes.push(hp);
+    }
+    if let Some(bp) = build_bag_delta_env(&delta, ctx.is_tm, ctx.now_i64) {
+        pushes.push(bp);
+    }
+    pushes.push(build_user_update_env(updated, ctx.is_tm, ctx.now_i64));
+    pushes.push(mod_push);
+    Some(Ok(PlayerRpcSuccess {
+        ret: Value::String("ok".into()),
+        caller_pushes: pushes,
+        peer_pushes: Vec::new(),
+        refresh_roles_pid: Some(pid),
+    }))
+}
+
 fn try_consume_any_voucher_ticket(profile: &mut PlayerProfile, ticket_tids: &[u32], _now_ts: u64) -> BagDelta {
     let mut delta = BagDelta::new();
     for &tid in ticket_tids {
@@ -587,16 +454,10 @@ fn try_consume_any_voucher_ticket(profile: &mut PlayerProfile, ticket_tids: &[u3
     delta
 }
 
-/// Applies side-effect unlocks across WeekGift (`type == 2`), NewWeekFund, RechargeFund, and MonthFund
-/// whenever a recharge of `gold_equiv` NB occurs!
 fn record_full_recharge_with_festivals(profile: &mut PlayerProfile, gold_equiv: u64, now_ts: u64) {
     profile.record_recharge_nb(gold_equiv, now_ts);
-    let rmb = (gold_equiv / 10).max(1);
+    unlock_week_gift_by_rmb(profile, (gold_equiv / 10).max(1), now_ts);
 
-    // Unlock matching `activityWeekGift` `type == 2` recharge packs for the player's level bracket
-    unlock_week_gift_by_rmb(profile, rmb, now_ts);
-
-    // Unlock `activity_week_fund` (`30` RMB = 300 NB, `98` RMB = 980 NB, `328` RMB = 3280 NB)
     let mut wf = get_sub_obj(profile, "week_fund");
     let mut va_open = obj_nested(&wf, "va_open_time");
     for (idx_k, req_nb) in [("1", 300u64), ("2", 980), ("3", 3_280)] {
@@ -607,7 +468,6 @@ fn record_full_recharge_with_festivals(profile: &mut PlayerProfile, gold_equiv: 
     wf.insert("va_open_time".into(), PlayerJson::Object(va_open));
     set_sub_obj(profile, "week_fund", wf);
 
-    // Unlock `activity_recharge_fund` (`30` / `98` / `328` RMB)
     let mut rf = get_sub_obj(profile, "recharge_fund");
     let mut va_buy = obj_nested(&rf, "va_buy");
     for (idx_k, req_nb) in [("1", 300u64), ("2", 980), ("3", 3_280)] {
@@ -618,15 +478,12 @@ fn record_full_recharge_with_festivals(profile: &mut PlayerProfile, gold_equiv: 
     rf.insert("va_buy".into(), PlayerJson::Object(va_buy));
     set_sub_obj(profile, "recharge_fund", rf);
 
-    // Update `activity_month_fund` if month/supreme card is active or threshold met
     refresh_month_fund_recharge_state(profile, gold_equiv, now_ts);
 }
 
 // ============================================================================
 // Module State Builders & Mutators
 // ============================================================================
-
-// --- 1. `ActDaily` (`[tm]dailyDiscount.*`) ---
 
 struct NormalizedDailyState {
     day_bucket: u64,
@@ -645,59 +502,24 @@ struct NormalizedDailyState {
 
 impl NormalizedDailyState {
     fn load(profile: &PlayerProfile, now_ts: u64) -> Self {
-        let day_bucket = now_ts / 86_400;
-        let week_bucket = now_ts / (7 * 86_400);
-        let month_bucket = now_ts / (30 * 86_400);
+        let (day_bucket, week_bucket, month_bucket) = (now_ts / 86_400, now_ts / (7 * 86_400), now_ts / (30 * 86_400));
         let raw = get_sub_obj(profile, "daily_discount");
-
-        let saved_day = obj_u64(&raw, "day_bucket", u64::MAX);
-        let saved_week = obj_u64(&raw, "week_bucket", u64::MAX);
-        let saved_month = obj_u64(&raw, "month_bucket", u64::MAX);
-
-        let daily_bought = if saved_day == day_bucket {
-            obj_nested(&raw, "daily_bought")
-        } else {
-            BTreeMap::new()
-        };
-        let weekly_bought = if saved_week == week_bucket {
-            obj_nested(&raw, "weekly_bought")
-        } else {
-            BTreeMap::new()
-        };
-        let monthly_bought = if saved_month == month_bucket {
-            obj_nested(&raw, "monthly_bought")
-        } else {
-            BTreeMap::new()
-        };
-        let redeem = if saved_month == month_bucket {
-            obj_nested(&raw, "redeem")
-        } else {
-            BTreeMap::new()
-        };
-        let recharge_sum = if saved_month == month_bucket {
-            obj_u64(&raw, "recharge_sum", 0)
-        } else {
-            0
-        };
-        let point_claimed = if saved_month == month_bucket {
-            obj_nested(&raw, "point_claimed")
-        } else {
-            BTreeMap::new()
-        };
-
+        let same_day = obj_u64(&raw, "day_bucket", u64::MAX) == day_bucket;
+        let same_week = obj_u64(&raw, "week_bucket", u64::MAX) == week_bucket;
+        let same_month = obj_u64(&raw, "month_bucket", u64::MAX) == month_bucket;
         Self {
             day_bucket,
             week_bucket,
             month_bucket,
-            daily_bought,
-            weekly_bought,
-            monthly_bought,
+            daily_bought: if same_day { obj_nested(&raw, "daily_bought") } else { BTreeMap::new() },
+            weekly_bought: if same_week { obj_nested(&raw, "weekly_bought") } else { BTreeMap::new() },
+            monthly_bought: if same_month { obj_nested(&raw, "monthly_bought") } else { BTreeMap::new() },
             prebuy_until_day: obj_u64(&raw, "prebuy_until_day", 0),
             day_rec_num: obj_u64(&raw, "day_rec_num", 0),
             day_counted_bucket: obj_u64(&raw, "day_counted_bucket", 0),
-            redeem,
-            recharge_sum,
-            point_claimed,
+            redeem: if same_month { obj_nested(&raw, "redeem") } else { BTreeMap::new() },
+            recharge_sum: if same_month { obj_u64(&raw, "recharge_sum", 0) } else { 0 },
+            point_claimed: if same_month { obj_nested(&raw, "point_claimed") } else { BTreeMap::new() },
         }
     }
 
@@ -708,10 +530,10 @@ impl NormalizedDailyState {
     fn is_bought(&self, id: u32) -> bool {
         let k = id.to_string();
         match id {
-            1..=4 => self.daily_bought.get(&k).and_then(PlayerJson::as_u64).unwrap_or(0) > 0,
+            1..=4 => obj_u64(&self.daily_bought, &k, 0) > 0,
             5 => self.is_prebuy_active(),
-            6..=8 => self.weekly_bought.get(&k).and_then(PlayerJson::as_u64).unwrap_or(0) > 0,
-            9..=12 => self.monthly_bought.get(&k).and_then(PlayerJson::as_u64).unwrap_or(0) > 0,
+            6..=8 => obj_u64(&self.weekly_bought, &k, 0) > 0,
+            9..=12 => obj_u64(&self.monthly_bought, &k, 0) > 0,
             _ => false,
         }
     }
@@ -719,25 +541,16 @@ impl NormalizedDailyState {
     fn mark_bought(&mut self, id: u32) {
         let k = id.to_string();
         match id {
-            1..=4 => {
-                self.daily_bought.insert(k, PlayerJson::from(1u32));
-            }
-            5 => {
-                self.prebuy_until_day = self.day_bucket + 7;
-            }
-            6..=8 => {
-                self.weekly_bought.insert(k, PlayerJson::from(1u32));
-            }
-            9..=12 => {
-                self.monthly_bought.insert(k, PlayerJson::from(1u32));
-            }
+            1..=4 => { self.daily_bought.insert(k, PlayerJson::from(1u32)); }
+            5 => self.prebuy_until_day = self.day_bucket + 7,
+            6..=8 => { self.weekly_bought.insert(k, PlayerJson::from(1u32)); }
+            9..=12 => { self.monthly_bought.insert(k, PlayerJson::from(1u32)); }
             _ => {}
         }
     }
 
     fn maybe_bump_day_rec_num(&mut self, force_on_onekey: bool) {
-        let all_daily_done = (1..=4).all(|id| self.is_bought(id));
-        if (all_daily_done || force_on_onekey) && self.day_counted_bucket != self.day_bucket {
+        if ((1..=4).all(|id| self.is_bought(id)) || force_on_onekey) && self.day_counted_bucket != self.day_bucket {
             self.day_rec_num = self.day_rec_num.saturating_add(1);
             self.day_counted_bucket = self.day_bucket;
         }
@@ -759,77 +572,62 @@ impl NormalizedDailyState {
     }
 
     fn save(&self, profile: &mut PlayerProfile) {
-        let mut raw = BTreeMap::new();
-        raw.insert("day_bucket".into(), PlayerJson::from(self.day_bucket));
-        raw.insert("week_bucket".into(), PlayerJson::from(self.week_bucket));
-        raw.insert("month_bucket".into(), PlayerJson::from(self.month_bucket));
-        raw.insert("daily_bought".into(), PlayerJson::Object(self.daily_bought.clone()));
-        raw.insert("weekly_bought".into(), PlayerJson::Object(self.weekly_bought.clone()));
-        raw.insert("monthly_bought".into(), PlayerJson::Object(self.monthly_bought.clone()));
-        raw.insert("prebuy_until_day".into(), PlayerJson::from(self.prebuy_until_day));
-        raw.insert("day_rec_num".into(), PlayerJson::from(self.day_rec_num));
-        raw.insert("day_counted_bucket".into(), PlayerJson::from(self.day_counted_bucket));
-        raw.insert("redeem".into(), PlayerJson::Object(self.redeem.clone()));
-        raw.insert("recharge_sum".into(), PlayerJson::from(self.recharge_sum));
-        raw.insert("point_claimed".into(), PlayerJson::Object(self.point_claimed.clone()));
-        set_sub_obj(profile, "daily_discount", raw);
+        set_sub_obj(
+            profile,
+            "daily_discount",
+            BTreeMap::from([
+                ("day_bucket".into(), PlayerJson::from(self.day_bucket)),
+                ("week_bucket".into(), PlayerJson::from(self.week_bucket)),
+                ("month_bucket".into(), PlayerJson::from(self.month_bucket)),
+                ("daily_bought".into(), PlayerJson::Object(self.daily_bought.clone())),
+                ("weekly_bought".into(), PlayerJson::Object(self.weekly_bought.clone())),
+                ("monthly_bought".into(), PlayerJson::Object(self.monthly_bought.clone())),
+                ("prebuy_until_day".into(), PlayerJson::from(self.prebuy_until_day)),
+                ("day_rec_num".into(), PlayerJson::from(self.day_rec_num)),
+                ("day_counted_bucket".into(), PlayerJson::from(self.day_counted_bucket)),
+                ("redeem".into(), PlayerJson::Object(self.redeem.clone())),
+                ("recharge_sum".into(), PlayerJson::from(self.recharge_sum)),
+                ("point_claimed".into(), PlayerJson::Object(self.point_claimed.clone())),
+            ]),
+        );
     }
 
     fn to_get_info_value(&self) -> Value {
-        let mut prod = Vec::new();
-        for id in 1..=12u32 {
-            if id != 5 && self.is_bought(id) {
-                prod.push((id.to_string(), Value::Int(1)));
-            }
-        }
-        let product_buy = if prod.is_empty() {
-            Value::empty_array()
-        } else {
-            Value::map(prod)
-        };
-
-        let can_rec_entries = self.can_rec_map();
-        let can_rec_val = if can_rec_entries.is_empty() {
-            Value::empty_array()
-        } else {
-            Value::map(can_rec_entries)
-        };
-
-        let redeem_entries: Vec<(String, Value)> = self
+        let prod: Vec<(String, Value)> = (1..=12u32)
+            .filter(|&id| id != 5 && self.is_bought(id))
+            .map(|id| (id.to_string(), Value::Int(1)))
+            .collect();
+        let can_rec = self.can_rec_map();
+        let redeem: Vec<(String, Value)> = self
             .redeem
             .iter()
             .filter_map(|(k, v)| v.as_u64().map(|n| (k.clone(), Value::Int(n as i32))))
             .collect();
-        let redeem_val = if redeem_entries.is_empty() {
-            Value::empty_array()
-        } else {
-            Value::map(redeem_entries)
-        };
-
-        let mut pt_entries = Vec::with_capacity(5);
-        for &(mid, req_pt, _) in ACT_DAILY_POINT_ROWS {
-            let k = mid.to_string();
-            let claimed = self.point_claimed.get(&k).and_then(PlayerJson::as_u64).unwrap_or(0) == 3;
-            let st = if claimed {
-                3
-            } else if self.recharge_sum >= req_pt {
-                2
-            } else {
-                1
-            };
-            pt_entries.push((k, Value::Int(st)));
-        }
-
-        Value::map([
-            ("productBuy", product_buy),
-            ("canRecDayPreBuy", can_rec_val),
-            ("redeem", redeem_val),
-            ("canDayPreBuy", Value::Bool(!self.is_prebuy_active())),
-            ("dayRecNum", Value::Int(self.day_rec_num as i32)),
-            ("dayPreBuyTomorrow", Value::Bool(false)),
-            ("rechargeSum", u64_to_amf3(self.recharge_sum)),
-            ("rechargePointRec", Value::map(pt_entries)),
-        ])
+        let pt_entries: Vec<(String, Value)> = ACT_DAILY_POINT_ROWS
+            .iter()
+            .map(|&(mid, req_pt, _)| {
+                let k = mid.to_string();
+                let st = if obj_u64(&self.point_claimed, &k, 0) == 3 {
+                    3
+                } else if self.recharge_sum >= req_pt {
+                    2
+                } else {
+                    1
+                };
+                (k, Value::Int(st))
+            })
+            .collect();
+        let map_or_empty = |v: Vec<(String, Value)>| if v.is_empty() { Value::empty_array() } else { Value::map(v) };
+        vmap!(
+            "productBuy" => map_or_empty(prod),
+            "canRecDayPreBuy" => map_or_empty(can_rec),
+            "redeem" => map_or_empty(redeem),
+            "canDayPreBuy" => !self.is_prebuy_active(),
+            "dayRecNum" => self.day_rec_num as i32,
+            "dayPreBuyTomorrow" => false,
+            "rechargeSum" => self.recharge_sum,
+            "rechargePointRec" => Value::map(pt_entries),
+        )
     }
 }
 
@@ -846,85 +644,46 @@ fn fulfill_act_daily_purchase(
     let mut st = NormalizedDailyState::load(profile, now_ts);
     let currency_num = row.goldprice.max(vip_exp);
     st.recharge_sum = st.recharge_sum.saturating_add(currency_num);
-
     let now_i64 = now_ts as i64;
     if id == 5 {
         st.mark_bought(5);
         let can_rec = st.can_rec_map();
         st.save(profile);
-        let cb = if is_tm {
-            "tmDailyDiscount.preBuyUpdate"
-        } else {
-            "dailyDiscount.preBuyUpdate"
-        };
-        let can_rec_val = if can_rec.is_empty() {
-            Value::empty_array()
-        } else {
-            Value::map(can_rec)
-        };
+        let cb = if is_tm { "tmDailyDiscount.preBuyUpdate" } else { "dailyDiscount.preBuyUpdate" };
+        let can_rec_val = if can_rec.is_empty() { Value::empty_array() } else { Value::map(can_rec) };
         let push = S2cEnvelope::push(
             cb,
-            Value::map([
-                ("vipExp", u64_to_amf3(vip_exp)),
-                ("currencyNum", u64_to_amf3(currency_num)),
-                ("canRec", can_rec_val),
-                ("dayPreBuyTomorrow", Value::Bool(false)),
-                ("voucher", Value::Bool(false)),
-            ]),
+            vmap!("vipExp" => vip_exp, "currencyNum" => currency_num, "canRec" => can_rec_val, "dayPreBuyTomorrow" => false, "voucher" => false),
         )
         .with_time(now_i64);
         Ok((BagDelta::new(), Vec::new(), push, Vec::new()))
     } else {
-        let mut combined = Vec::with_capacity(row.reward1.len() + row.reward2.len());
-        combined.extend_from_slice(row.reward1);
-        combined.extend_from_slice(row.reward2);
+        let combined: Vec<Triplet> = row.reward1.iter().chain(row.reward2).copied().collect();
         let (delta, hids) = grant_triplets(profile, &combined, now_ts)?;
         st.mark_bought(id);
         st.maybe_bump_day_rec_num(false);
         st.save(profile);
-        let cb = if is_tm {
-            "tmDailyDiscount.normalUpdate"
-        } else {
-            "dailyDiscount.normalUpdate"
-        };
+        let cb = if is_tm { "tmDailyDiscount.normalUpdate" } else { "dailyDiscount.normalUpdate" };
         let push = S2cEnvelope::push(
             cb,
-            Value::map([
-                ("id", Value::Int(id as i32)),
-                ("vipExp", u64_to_amf3(vip_exp)),
-                ("currencyNum", u64_to_amf3(currency_num)),
-                ("reward", triplets_to_amf3(&combined)),
-                ("voucher", Value::Bool(false)),
-            ]),
+            vmap!("id" => id as i32, "vipExp" => vip_exp, "currencyNum" => currency_num, "reward" => triplets_to_amf3(&combined), "voucher" => false),
         )
         .with_time(now_i64);
         Ok((delta, hids, push, combined))
     }
 }
 
-// --- 2. `ActQuarter` (`[tm]activityQuarter.*`) ---
-
 fn is_card_pass_recharged(profile: &PlayerProfile, state_key: &str) -> bool {
-    let m = get_sub_obj(profile, state_key);
-    obj_u64(&m, "recharge", 0) == 1
+    obj_u64(&get_sub_obj(profile, state_key), "recharge", 0) == 1
 }
 
 fn build_quarter_info_value(profile: &PlayerProfile, now_ts: u64) -> Value {
     let day_bucket = now_ts / 86_400;
     let q = get_sub_obj(profile, "act_quarter");
-    let buy_time = obj_u64(&q, "buy_time", 0);
-    let end_time = obj_u64(&q, "end_time", 0);
+    let (buy_time, end_time) = (obj_u64(&q, "buy_time", 0), obj_u64(&q, "end_time", 0));
     let is_active = end_time > now_ts;
-    let weekly_active = is_card_pass_recharged(profile, "act_weekly");
-    let monthly_active = is_card_pass_recharged(profile, "act_monthly");
-
-    let saved_day = obj_u64(&q, "rec_day_bucket", u64::MAX);
-    let rec_map = if saved_day == day_bucket {
-        obj_nested(&q, "reward_rec")
-    } else {
-        BTreeMap::new()
-    };
-
+    let (weekly_active, monthly_active) = (is_card_pass_recharged(profile, "act_weekly"), is_card_pass_recharged(profile, "act_monthly"));
+    let rec_map = if obj_u64(&q, "rec_day_bucket", u64::MAX) == day_bucket { obj_nested(&q, "reward_rec") } else { BTreeMap::new() };
     let mut status_entries = Vec::with_capacity(4);
     let mut rec_entries = Vec::new();
     for idx in 1..=4u32 {
@@ -935,152 +694,92 @@ fn build_quarter_info_value(profile: &PlayerProfile, now_ts: u64) -> Value {
             3 => is_active && monthly_active,
             _ => is_active && weekly_active,
         };
-        let claimed_today = rec_map.get(&k).and_then(PlayerJson::as_bool).unwrap_or(false);
-        if claimed_today {
+        let claimed = obj_bool(&rec_map, &k, false);
+        if claimed {
             rec_entries.push((k.clone(), Value::Int(1)));
         }
-        let st = if !unlocked {
-            2
-        } else if claimed_today {
-            1
-        } else {
-            3
-        };
-        status_entries.push((k, Value::Int(st)));
+        status_entries.push((k, Value::Int(if !unlocked { 2 } else if claimed { 1 } else { 3 })));
     }
-    let rec_val = if rec_entries.is_empty() {
-        Value::empty_array()
-    } else {
-        Value::map(rec_entries)
-    };
-
-    Value::map([
-        ("buyTime", u64_to_amf3(buy_time)),
-        ("endTime", u64_to_amf3(end_time)),
-        ("activeTime", u64_to_amf3(buy_time)),
-        ("isActive", Value::Bool(is_active)),
-        ("tag", Value::Int(1)),
-        ("canWeekRec", Value::Bool(is_active && weekly_active)),
-        ("canMonthRec", Value::Bool(is_active && monthly_active)),
-        ("rewardStatus", Value::map(status_entries)),
-        ("rewardRec", rec_val),
-    ])
+    let rec_val = if rec_entries.is_empty() { Value::empty_array() } else { Value::map(rec_entries) };
+    vmap!(
+        "buyTime" => buy_time,
+        "endTime" => end_time,
+        "activeTime" => buy_time,
+        "isActive" => is_active,
+        "tag" => 1,
+        "canWeekRec" => is_active && weekly_active,
+        "canMonthRec" => is_active && monthly_active,
+        "rewardStatus" => Value::map(status_entries),
+        "rewardRec" => rec_val,
+    )
 }
 
 fn activate_quarter_pass(profile: &mut PlayerProfile, now_ts: u64) {
     let mut q = get_sub_obj(profile, "act_quarter");
-    let prev_end = obj_u64(&q, "end_time", 0);
-    let base = prev_end.max(now_ts);
+    let base = obj_u64(&q, "end_time", 0).max(now_ts);
     q.insert("buy_time".into(), PlayerJson::from(now_ts));
     q.insert("end_time".into(), PlayerJson::from(base + 30 * 86_400));
     set_sub_obj(profile, "act_quarter", q);
 }
 
-// --- 3. `ActWeekGift` (`[tm]activityWeekGift.*`) ---
-
 fn ensure_week_gift_state(profile: &mut PlayerProfile, now_ts: u64) -> BTreeMap<String, PlayerJson> {
-    let day_bucket = now_ts / 86_400;
-    let week_bucket = now_ts / (7 * 86_400);
     let mut wg = get_sub_obj(profile, "act_week_gift");
     let lv = profile.level.max(1);
-
-    if obj_u64(&wg, "day_bucket", u64::MAX) != day_bucket {
-        wg.insert("day_bucket".into(), PlayerJson::from(day_bucket));
-        wg.insert("day_level".into(), PlayerJson::from(lv));
-        let mut dg = BTreeMap::new();
-        for r in ACT_WEEK_GIFT_ROWS.iter().filter(|r| r.tabs == 1 && r.kind == 1 && r.gold_cost == 0) {
-            if (r.min_lv..=r.max_lv).contains(&lv) {
-                let mut cell = BTreeMap::new();
-                cell.insert("received_num".into(), PlayerJson::from(0u32));
-                cell.insert("total".into(), PlayerJson::from(1u32));
-                dg.insert(r.id.to_string(), PlayerJson::Object(cell));
+    for (tab, bkey, lkey, gkey, bucket) in [
+        (1u8, "day_bucket", "day_level", "day_gift", now_ts / 86_400),
+        (2u8, "week_bucket", "week_level", "week_gift", now_ts / (7 * 86_400)),
+    ] {
+        if obj_u64(&wg, bkey, u64::MAX) != bucket {
+            wg.insert(bkey.into(), PlayerJson::from(bucket));
+            wg.insert(lkey.into(), PlayerJson::from(lv));
+            let mut gm = BTreeMap::new();
+            for r in ACT_WEEK_GIFT_ROWS.iter().filter(|r| r.tabs == tab && r.kind == 1 && r.gold_cost == 0 && (r.min_lv..=r.max_lv).contains(&lv)) {
+                gm.insert(
+                    r.id.to_string(),
+                    PlayerJson::Object(BTreeMap::from([("received_num".into(), PlayerJson::from(0u32)), ("total".into(), PlayerJson::from(1u32))])),
+                );
             }
+            wg.insert(gkey.into(), PlayerJson::Object(gm));
         }
-        wg.insert("day_gift".into(), PlayerJson::Object(dg));
     }
-
-    if obj_u64(&wg, "week_bucket", u64::MAX) != week_bucket {
-        wg.insert("week_bucket".into(), PlayerJson::from(week_bucket));
-        wg.insert("week_level".into(), PlayerJson::from(lv));
-        let mut wgm = BTreeMap::new();
-        for r in ACT_WEEK_GIFT_ROWS.iter().filter(|r| r.tabs == 2 && r.kind == 1 && r.gold_cost == 0) {
-            if (r.min_lv..=r.max_lv).contains(&lv) {
-                let mut cell = BTreeMap::new();
-                cell.insert("received_num".into(), PlayerJson::from(0u32));
-                cell.insert("total".into(), PlayerJson::from(1u32));
-                wgm.insert(r.id.to_string(), PlayerJson::Object(cell));
-            }
-        }
-        wg.insert("week_gift".into(), PlayerJson::Object(wgm));
-    }
-
     set_sub_obj(profile, "act_week_gift", wg.clone());
     wg
 }
 
 fn unlock_week_gift_by_rmb(profile: &mut PlayerProfile, rmb: u64, now_ts: u64) {
     let mut wg = ensure_week_gift_state(profile, now_ts);
-    let day_lv = obj_u64(&wg, "day_level", u64::from(profile.level.max(1))) as u32;
-    let week_lv = obj_u64(&wg, "week_level", u64::from(profile.level.max(1))) as u32;
-
-    let mut dg = obj_nested(&wg, "day_gift");
-    for r in ACT_WEEK_GIFT_ROWS.iter().filter(|r| r.tabs == 1 && r.kind == 2) {
-        if (r.min_lv..=r.max_lv).contains(&day_lv) && rmb >= r.recharge_rmb {
+    let def_lv = u64::from(profile.level.max(1));
+    for (tab, lkey, gkey) in [(1u8, "day_level", "day_gift"), (2u8, "week_level", "week_gift")] {
+        let lv = obj_u64(&wg, lkey, def_lv) as u32;
+        let mut gm = obj_nested(&wg, gkey);
+        for r in ACT_WEEK_GIFT_ROWS.iter().filter(|r| r.tabs == tab && r.kind == 2 && (r.min_lv..=r.max_lv).contains(&lv) && rmb >= r.recharge_rmb) {
             let k = r.id.to_string();
-            let mut cell = obj_nested(&dg, &k);
-            let rec = obj_u64(&cell, "received_num", 0);
-            let tot = obj_u64(&cell, "total", 0);
+            let mut cell = obj_nested(&gm, &k);
+            let (rec, tot) = (obj_u64(&cell, "received_num", 0), obj_u64(&cell, "total", 0));
             if tot < u64::from(r.buy_times) {
                 cell.insert("received_num".into(), PlayerJson::from(rec));
                 cell.insert("total".into(), PlayerJson::from(tot + 1));
-                dg.insert(k, PlayerJson::Object(cell));
+                gm.insert(k, PlayerJson::Object(cell));
             }
         }
+        wg.insert(gkey.into(), PlayerJson::Object(gm));
     }
-    wg.insert("day_gift".into(), PlayerJson::Object(dg));
-
-    let mut wgm = obj_nested(&wg, "week_gift");
-    for r in ACT_WEEK_GIFT_ROWS.iter().filter(|r| r.tabs == 2 && r.kind == 2) {
-        if (r.min_lv..=r.max_lv).contains(&week_lv) && rmb >= r.recharge_rmb {
-            let k = r.id.to_string();
-            let mut cell = obj_nested(&wgm, &k);
-            let rec = obj_u64(&cell, "received_num", 0);
-            let tot = obj_u64(&cell, "total", 0);
-            if tot < u64::from(r.buy_times) {
-                cell.insert("received_num".into(), PlayerJson::from(rec));
-                cell.insert("total".into(), PlayerJson::from(tot + 1));
-                wgm.insert(k, PlayerJson::Object(cell));
-            }
-        }
-    }
-    wg.insert("week_gift".into(), PlayerJson::Object(wgm));
     set_sub_obj(profile, "act_week_gift", wg);
 }
 
 fn build_week_gift_info_value(wg: &BTreeMap<String, PlayerJson>, fallback_lv: u32) -> Value {
     let day_lv = obj_u64(wg, "day_level", u64::from(fallback_lv)) as i32;
     let week_lv = obj_u64(wg, "week_level", u64::from(fallback_lv)) as i32;
-    let dg = player_json_to_amf3(&PlayerJson::Object(obj_nested(wg, "day_gift")));
-    let wgm = player_json_to_amf3(&PlayerJson::Object(obj_nested(wg, "week_gift")));
-    Value::map([
-        ("day_level", Value::Int(day_lv)),
-        ("week_level", Value::Int(week_lv)),
-        ("day_gift", dg.clone()),
-        ("week_gift", wgm.clone()),
-        ("1", dg),
-        ("2", wgm),
-    ])
+    let dg = nested_amf(wg, "day_gift");
+    let wgm = nested_amf(wg, "week_gift");
+    vmap!("day_level" => day_lv, "week_level" => week_lv, "day_gift" => dg.clone(), "week_gift" => wgm.clone(), "1" => dg, "2" => wgm)
 }
 
-// --- 4. `MonthCard` (`[tm]monthCard.*`) & `MonthFund` ---
-
 fn has_active_month_card_slot(profile: &PlayerProfile, slot: u32, now_ts: u64) -> bool {
-    let mc = get_sub_obj(profile, "month_cards");
-    let slot_k = slot.to_string();
-    if let Some(card) = mc.get(&slot_k).and_then(PlayerJson::as_object) {
-        return obj_u64(card, "end_time", 0) > now_ts;
-    }
-    false
+    get_sub_obj(profile, "month_cards")
+        .get(&slot.to_string())
+        .and_then(PlayerJson::as_object)
+        .is_some_and(|card| obj_u64(card, "end_time", 0) > now_ts)
 }
 
 fn refresh_month_fund_recharge_state(profile: &mut PlayerProfile, gold_equiv: u64, now_ts: u64) {
@@ -1094,14 +793,11 @@ fn refresh_month_fund_recharge_state(profile: &mut PlayerProfile, gold_equiv: u6
         }
         let card_bought = has_active_month_card_slot(profile, slot, now_ts);
         let rech_met = gold_equiv >= req_nb || profile.gold_recharge_accum_all >= req_nb;
-        let next = if card_bought && rech_met {
-            3
-        } else if card_bought {
-            2
-        } else if rech_met {
-            1
-        } else {
-            cur
+        let next = match (card_bought, rech_met) {
+            (true, true) => 3,
+            (true, false) => 2,
+            (false, true) => 1,
+            (false, false) => cur,
         };
         if next > 0 {
             va_rt.insert(k, PlayerJson::from(next));
@@ -1113,7 +809,7 @@ fn refresh_month_fund_recharge_state(profile: &mut PlayerProfile, gold_equiv: u6
 
 fn activate_month_card(
     profile: &mut PlayerProfile,
-    slot: u32, // 1 = Month Card ("01"), 2 = Supreme Card ("02")
+    slot: u32,
     actual_card_id: u32,
     days: u64,
     daily_reward: u64,
@@ -1123,189 +819,23 @@ fn activate_month_card(
     let mut mc = get_sub_obj(profile, "month_cards");
     let slot_k = slot.to_string();
     let prev = obj_nested(&mc, &slot_k);
-    let prev_end = obj_u64(&prev, "end_time", 0);
     let receive_time = obj_u64(&prev, "receive_time", 0);
-    let end_time = prev_end.max(now_ts).saturating_add(days.max(1).saturating_mul(86_400));
-
-    let mut entry = BTreeMap::new();
-    entry.insert("slot".into(), PlayerJson::from(slot));
-    entry.insert("card_id".into(), PlayerJson::from(actual_card_id));
-    entry.insert("end_time".into(), PlayerJson::from(end_time));
-    entry.insert("receive_time".into(), PlayerJson::from(receive_time));
-    entry.insert("daily_reward".into(), PlayerJson::from(daily_reward));
-    mc.insert(slot_k, PlayerJson::Object(entry));
+    let end_time = obj_u64(&prev, "end_time", 0).max(now_ts).saturating_add(days.max(1).saturating_mul(86_400));
+    mc.insert(
+        slot_k,
+        PlayerJson::Object(BTreeMap::from([
+            ("slot".into(), PlayerJson::from(slot)),
+            ("card_id".into(), PlayerJson::from(actual_card_id)),
+            ("end_time".into(), PlayerJson::from(end_time)),
+            ("receive_time".into(), PlayerJson::from(receive_time)),
+            ("daily_reward".into(), PlayerJson::from(daily_reward)),
+        ])),
+    );
     set_sub_obj(profile, "month_cards", mc);
-
     refresh_month_fund_recharge_state(profile, 0, now_ts);
-
-    let cb = if is_tm {
-        "tmRe.monthCard.updateCardInfo"
-    } else {
-        "re.monthCard.updateCardInfo"
-    };
-    S2cEnvelope::push(
-        cb,
-        Value::map([
-            ("card_id", Value::Int(actual_card_id as i32)),
-            ("end_time", u64_to_amf3(end_time)),
-            ("receive_time", u64_to_amf3(receive_time)),
-        ]),
-    )
-    .with_time(now_ts as i64)
-}
-
-fn build_month_card_info_value(profile: &PlayerProfile, now_ts: u64) -> Value {
-    let mc = get_sub_obj(profile, "month_cards");
-    let mut entries = Vec::new();
-    for slot in [1u32, 2u32] {
-        let slot_k = slot.to_string();
-        if let Some(card) = mc.get(&slot_k).and_then(PlayerJson::as_object) {
-            let end_time = obj_u64(card, "end_time", 0);
-            if end_time > now_ts {
-                let card_id = obj_u64(card, "card_id", u64::from(slot)) as i32;
-                let receive_time = obj_u64(card, "receive_time", 0);
-                entries.push((
-                    card_id.to_string(),
-                    Value::map([
-                        ("card_id", Value::Int(card_id)),
-                        ("end_time", u64_to_amf3(end_time)),
-                        ("receive_time", u64_to_amf3(receive_time)),
-                    ]),
-                ));
-            }
-        }
-    }
-    if entries.is_empty() {
-        Value::empty_array()
-    } else {
-        Value::map(entries)
-    }
-}
-
-// --- 5. `allActivity` Sub-Tables (`loginReward`, `consume`, `recharge`, `singleRecharge`, `monthFund`, `weekFund`) ---
-
-fn build_login_reward_value(profile: &PlayerProfile, state_key: &str) -> Value {
-    let m = get_sub_obj(profile, state_key);
-    let login_num = obj_u64(&m, "login_num", 7).max(1) as i32;
-    let maked = m
-        .get("maked")
-        .and_then(PlayerJson::as_array)
-        .map(|arr| {
-            Value::dense_array(
-                arr.iter()
-                    .filter_map(|v| v.as_u64().map(|n| Value::Int(n as i32)))
-                    .collect(),
-            )
-        })
-        .unwrap_or_else(Value::empty_array);
-    Value::map([
-        ("login_num", Value::Int(login_num)),
-        ("maked", maked),
-    ])
-}
-
-fn build_consume_info_value(profile: &PlayerProfile) -> Value {
-    let consume_gold = profile
-        .event_state
-        .get("consume_gold_total")
-        .and_then(PlayerJson::as_u64)
-        .unwrap_or(0);
-    let got = get_sub_obj(profile, "consume_got");
-    let got_val = player_json_to_amf3(&PlayerJson::Object(got));
-    Value::map([
-        ("consume_gold", u64_to_amf3(consume_gold)),
-        ("got_rewards", got_val),
-    ])
-}
-
-fn build_accum_recharge_value(profile: &PlayerProfile) -> Value {
-    let rmb = profile
-        .event_state
-        .get("act_recharge_rmb")
-        .and_then(PlayerJson::as_u64)
-        .unwrap_or(profile.gold_recharge_accum_all / 10);
-    let got = get_sub_obj(profile, "recharge_got");
-    Value::map([
-        ("recharge_gold", u64_to_amf3(rmb)),
-        ("got_rewards", player_json_to_amf3(&PlayerJson::Object(got))),
-    ])
-}
-
-fn build_single_recharge_value(profile: &PlayerProfile) -> Value {
-    let single = get_sub_obj(profile, "act_single_recharge");
-    let mut entries = vec![("level".to_string(), Value::Int(profile.level.max(1) as i32))];
-    for &req_rmb in &[6u64, 30, 98, 198, 328, 648] {
-        let k = req_rmb.to_string();
-        let sub = obj_nested(&single, &k);
-        let max_num = obj_u64(&sub, "max_num", 0) as i32;
-        let now_num = obj_u64(&sub, "now_num", 0) as i32;
-        entries.push((
-            k,
-            Value::map([
-                ("max_num", Value::Int(max_num)),
-                ("now_num", Value::Int(now_num)),
-            ]),
-        ));
-    }
-    Value::map(entries)
-}
-
-fn build_month_fund_value(profile: &PlayerProfile) -> Value {
-    let mf = get_sub_obj(profile, "month_fund");
-    let va_rt = obj_nested(&mf, "va_recharge_time");
-    let va_rec = obj_nested(&mf, "va_rec_info");
-    let box_rw = obj_u64(&mf, "box_reward", 0);
-    Value::map([
-        ("va_recharge_time", player_json_to_amf3(&PlayerJson::Object(va_rt))),
-        ("va_rec_info", player_json_to_amf3(&PlayerJson::Object(va_rec))),
-        ("box_reward", u64_to_amf3(box_rw)),
-        ("all_rechage_reward", u64_to_amf3(box_rw)),
-    ])
-}
-
-fn build_week_fund_value(profile: &PlayerProfile) -> Value {
-    let wf = get_sub_obj(profile, "week_fund");
-    let va_open = obj_nested(&wf, "va_open_time");
-    let mut va_rew = obj_nested(&wf, "va_reward");
-    va_rew.entry("1".into()).or_insert_with(PlayerJson::empty_object);
-    va_rew.entry("2".into()).or_insert_with(PlayerJson::empty_object);
-    va_rew.entry("3".into()).or_insert_with(PlayerJson::empty_object);
-    let all_rw = obj_u64(&wf, "all_reward", 0) as i32;
-    Value::map([
-        ("va_open_time", player_json_to_amf3(&PlayerJson::Object(va_open))),
-        ("va_reward", player_json_to_amf3(&PlayerJson::Object(va_rew))),
-        ("all_reward", Value::Int(all_rw)),
-    ])
-}
-
-// --- 6. Card Passes (`activityWeekly`, `activityMonthly`, `activityBeauty`) ---
-
-fn build_card_pass_info(profile: &PlayerProfile, state_key: &str, is_weekly: bool) -> Value {
-    let m = get_sub_obj(profile, state_key);
-    let score = obj_u64(&m, "score", 0);
-    let recharge = obj_u64(&m, "recharge", 0) as i32;
-    let va_score = player_json_to_amf3(&PlayerJson::Object(obj_nested(&m, "vaScore")));
-    let va_task = player_json_to_amf3(&PlayerJson::Object(obj_nested(&m, "vaTask")));
-    if is_weekly {
-        Value::map([
-            ("score", u64_to_amf3(score)),
-            ("daily_task_finish", Value::Int(5)),
-            ("recharge", Value::Int(recharge)),
-            ("vaScore", va_score),
-            ("vaTask", va_task),
-        ])
-    } else {
-        Value::map([
-            ("score", u64_to_amf3(score)),
-            (
-                "va_activity_num",
-                Value::dense_array(vec![Value::Int(100), Value::Int(100), Value::Int(100)]),
-            ),
-            ("recharge", Value::Int(recharge)),
-            ("vaScore", va_score),
-            ("vaTask", va_task),
-        ])
-    }
+    let cb = if is_tm { "tmRe.monthCard.updateCardInfo" } else { "re.monthCard.updateCardInfo" };
+    S2cEnvelope::push(cb, vmap!("card_id" => actual_card_id as i32, "end_time" => end_time, "receive_time" => receive_time))
+        .with_time(now_ts as i64)
 }
 
 fn activate_card_pass(
@@ -1323,18 +853,39 @@ fn activate_card_pass(
     let quarter_info = build_quarter_info_value(profile, now_ts);
     let push = S2cEnvelope::push(
         push_cb,
-        Value::map([
-            ("vipExp", u64_to_amf3(vip_exp)),
-            ("reward", triplets_to_amf3(buy_reward)),
-            ("voucher", Value::Bool(false)),
-            ("quarterInfo", quarter_info),
-        ]),
+        vmap!("vipExp" => vip_exp, "reward" => triplets_to_amf3(buy_reward), "voucher" => false, "quarterInfo" => quarter_info),
     )
     .with_time(now_ts as i64);
     Ok((delta, hids, push))
 }
 
-// --- 7. `Sign` & `SuperSign` (`[tm]sign.*` & `[tm]superSign.*`) ---
+fn build_month_card_info_value(profile: &PlayerProfile, now_ts: u64) -> Value {
+    let mc = get_sub_obj(profile, "month_cards");
+    let entries: Vec<(String, Value)> = [1u32, 2u32]
+        .into_iter()
+        .filter_map(|slot| {
+            let card = mc.get(&slot.to_string()).and_then(PlayerJson::as_object)?;
+            let end_time = obj_u64(card, "end_time", 0);
+            (end_time > now_ts).then(|| {
+                let card_id = obj_u64(card, "card_id", u64::from(slot)) as i32;
+                let receive_time = obj_u64(card, "receive_time", 0);
+                (card_id.to_string(), vmap!("card_id" => card_id, "end_time" => end_time, "receive_time" => receive_time))
+            })
+        })
+        .collect();
+    if entries.is_empty() { Value::empty_array() } else { Value::map(entries) }
+}
+
+fn build_single_recharge_value(profile: &PlayerProfile) -> Value {
+    let single = get_sub_obj(profile, "act_single_recharge");
+    let mut entries = vec![("level".to_string(), Value::Int(profile.level.max(1) as i32))];
+    for &req_rmb in &[6u64, 30, 98, 198, 328, 648] {
+        let k = req_rmb.to_string();
+        let sub = obj_nested(&single, &k);
+        entries.push((k, vmap!("max_num" => obj_u64(&sub, "max_num", 0) as i32, "now_num" => obj_u64(&sub, "now_num", 0) as i32)));
+    }
+    Value::map(entries)
+}
 
 fn build_sign_info_value(profile: &PlayerProfile, now_ts: u64) -> Value {
     let day_bucket = now_ts / 86_400;
@@ -1344,227 +895,795 @@ fn build_sign_info_value(profile: &PlayerProfile, now_ts: u64) -> Value {
     let last_vip_multi = obj_u64(&sign, "last_sign_vip_multi", 0) as i32;
     let rech_sign_num = obj_u64(&sign, "recharge_sign_num", 0) as i32;
     let last_rech_sign_time = obj_u64(&sign, "last_recharge_sign_time", 0);
-
-    let saved_rech_day = obj_u64(&sign, "recharge_day_bucket", u64::MAX);
-    let today_nb = if saved_rech_day == day_bucket {
-        obj_u64(&sign, "today_recharge_nb", 0)
-    } else {
-        0
-    };
+    let same_rech_day = obj_u64(&sign, "recharge_day_bucket", u64::MAX) == day_bucket;
+    let today_nb = if same_rech_day { obj_u64(&sign, "today_recharge_nb", 0) } else { 0 };
     let effective_nb = today_nb.max(profile.gold_recharge_accum_all);
-    let prev_va_rs = if saved_rech_day == day_bucket {
-        obj_nested(&sign, "va_recharge_sign")
-    } else {
-        BTreeMap::new()
-    };
-
-    let mut va_rs_entries = Vec::new();
-    for tier in [8u64, 40, 100] {
-        let k = tier.to_string();
-        if let Some(claimed) = prev_va_rs.get(&k).and_then(PlayerJson::as_bool) {
-            va_rs_entries.push((k, Value::Bool(claimed)));
-        } else if effective_nb >= tier {
-            va_rs_entries.push((k, Value::Bool(false)));
-        }
-    }
-    let va_rs_val = if va_rs_entries.is_empty() {
-        Value::empty_array()
-    } else {
-        Value::map(va_rs_entries)
-    };
-
-    let acc_got = sign
-        .get("acc_got")
-        .and_then(PlayerJson::as_array)
-        .map(|arr| {
-            Value::dense_array(
-                arr.iter()
-                    .filter_map(|v| v.as_u64().map(|n| Value::Int(n as i32)))
-                    .collect(),
-            )
+    let prev_va_rs = if same_rech_day { obj_nested(&sign, "va_recharge_sign") } else { BTreeMap::new() };
+    let va_rs_entries: Vec<(String, Value)> = [8u64, 40, 100]
+        .into_iter()
+        .filter_map(|tier| {
+            let k = tier.to_string();
+            prev_va_rs
+                .get(&k)
+                .and_then(PlayerJson::as_bool)
+                .map(|c| (k.clone(), Value::Bool(c)))
+                .or_else(|| (effective_nb >= tier).then_some((k, Value::Bool(false))))
         })
-        .unwrap_or_else(Value::empty_array);
-
+        .collect();
+    let va_rs_val = if va_rs_entries.is_empty() { Value::empty_array() } else { Value::map(va_rs_entries) };
     let lv = profile.level.max(1) as i32;
-    Value::map([
-        ("uid", u64_to_amf3(profile.uid)),
-        ("sign_num", Value::Int(sign_num)),
-        ("acc_num", Value::Int(sign_num)),
-        ("last_sign_time", u64_to_amf3(last_sign_time)),
-        ("sign_time", u64_to_amf3(last_sign_time)),
-        ("last_sign_vip_multi", Value::Int(last_vip_multi)),
-        ("vip_multi", Value::Int(last_vip_multi)),
-        ("level_sign", Value::Int(lv)),
-        ("level_recharge", Value::Int(lv)),
-        ("recharge_sign_num", Value::Int(rech_sign_num)),
-        ("last_recharge_sign_time", u64_to_amf3(last_rech_sign_time)),
-        ("vip_sign_time", u64_to_amf3(0)),
-        ("rechargeRmb", u64_to_amf3(today_nb)),
-        ("today_gold_all", u64_to_amf3(effective_nb)),
-        ("acc_got", acc_got),
-        ("va_sign", Value::empty_array()),
-        ("va_recharge_sign", va_rs_val),
-    ])
-}
-
-// --- 8. `ActiveTaskShop` & `Activity8Years` & `ActivityBattlePass` ---
-
-fn build_active_task_shop_task_info(profile: &PlayerProfile) -> Value {
-    let m = get_sub_obj(profile, "active_task_shop");
-    let daily_list = player_json_to_amf3(&PlayerJson::Object(obj_nested(&m, "daily_task_list")));
-    let active_list = player_json_to_amf3(&PlayerJson::Object(obj_nested(&m, "active_task_list")));
-    Value::map([
-        ("daily_execution", Value::Int(500)),
-        ("active_point", Value::Int(1_000)),
-        ("daily_task_list", daily_list),
-        ("active_task_list", active_list),
-    ])
+    vmap!(
+        "uid" => profile.uid,
+        "sign_num" => sign_num,
+        "acc_num" => sign_num,
+        "last_sign_time" => last_sign_time,
+        "sign_time" => last_sign_time,
+        "last_sign_vip_multi" => last_vip_multi,
+        "vip_multi" => last_vip_multi,
+        "level_sign" => lv,
+        "level_recharge" => lv,
+        "recharge_sign_num" => rech_sign_num,
+        "last_recharge_sign_time" => last_rech_sign_time,
+        "vip_sign_time" => 0u64,
+        "rechargeRmb" => today_nb,
+        "today_gold_all" => effective_nb,
+        "acc_got" => json_u32_array_to_amf(sign.get("acc_got")),
+        "va_sign" => Value::empty_array(),
+        "va_recharge_sign" => va_rs_val,
+    )
 }
 
 fn build_active_task_shop_shop_info(profile: &PlayerProfile) -> Value {
     let m = get_sub_obj(profile, "active_task_shop");
-    let cur_round = obj_u64(&m, "cur_round", 1).max(1) as i32;
     let ex_rounds = obj_nested(&m, "exchange_shop");
-    let mut round_entries = Vec::new();
-    for r in 1..=2u32 {
-        let rk = r.to_string();
-        let r_obj = obj_nested(&ex_rounds, &rk);
-        let use_coin = obj_u64(&r_obj, "use_coin", 0) as i32;
-        let goods = player_json_to_amf3(&PlayerJson::Object(obj_nested(&r_obj, "goods_list")));
-        round_entries.push((
-            rk,
-            Value::map([
-                ("use_coin", Value::Int(use_coin)),
-                ("goods_list", goods),
-            ]),
-        ));
-    }
-    let active_shop = player_json_to_amf3(&PlayerJson::Object(obj_nested(&m, "active_shop")));
-    Value::map([
-        ("cur_round", Value::Int(cur_round)),
-        ("exchange_shop", Value::map(round_entries)),
-        ("active_shop", active_shop),
-    ])
+    let round_entries: Vec<(String, Value)> = (1..=2u32)
+        .map(|r| {
+            let rk = r.to_string();
+            let r_obj = obj_nested(&ex_rounds, &rk);
+            (rk, vmap!("use_coin" => obj_u64(&r_obj, "use_coin", 0) as i32, "goods_list" => nested_amf(&r_obj, "goods_list")))
+        })
+        .collect();
+    vmap!(
+        "cur_round" => obj_u64(&m, "cur_round", 1).max(1) as i32,
+        "exchange_shop" => Value::map(round_entries),
+        "active_shop" => nested_amf(&m, "active_shop"),
+    )
 }
 
 fn build_eight_years_info(profile: &PlayerProfile, now_ts: u64) -> Value {
-    let day_bucket = now_ts / 86_400;
     let m = get_sub_obj(profile, "eight_years");
     let mut sign_info_map = obj_nested(&m, "sign_info");
     for day in 1..=7u32 {
         sign_info_map.entry(day.to_string()).or_insert_with(|| {
-            let mut row = BTreeMap::new();
-            row.insert("sign".into(), PlayerJson::from(false));
-            row.insert("rare".into(), PlayerJson::from(false));
-            PlayerJson::Object(row)
+            PlayerJson::Object(BTreeMap::from([("sign".into(), PlayerJson::from(false)), ("rare".into(), PlayerJson::from(false))]))
         });
     }
-    let sign_info = player_json_to_amf3(&PlayerJson::Object(sign_info_map));
-    let edict_score = obj_u64(&m, "edict_score", 200) as i32;
     let mut edict_info_map = obj_nested(&m, "edict_info");
     for pid in 1..=15u32 {
         edict_info_map.entry(pid.to_string()).or_insert_with(|| {
-            let mut row = BTreeMap::new();
-            row.insert("normal".into(), PlayerJson::from(false));
-            row.insert("rare".into(), PlayerJson::from(false));
-            row.insert("super".into(), PlayerJson::from(false));
-            PlayerJson::Object(row)
+            PlayerJson::Object(BTreeMap::from([
+                ("normal".into(), PlayerJson::from(false)),
+                ("rare".into(), PlayerJson::from(false)),
+                ("super".into(), PlayerJson::from(false)),
+            ]))
         });
     }
-    let edict_info = player_json_to_amf3(&PlayerJson::Object(edict_info_map));
-    let lucky_ticket = obj_u64(&m, "lucky_ticket", 5) as i32;
-    let lucky_ticket_buy = obj_u64(&m, "lucky_ticket_buy", 0) as i32;
-    let lucky_num = obj_u64(&m, "lucky_num", 3) as i32;
-    let lucky_daily_rw = obj_bool(&m, "lucky_daily_reward", false);
-    let lucky_total = obj_u64(&m, "lucky_ticket_total", 5) as i32;
-    let lucky_rw_map = player_json_to_amf3(&PlayerJson::Object(obj_nested(&m, "lucky_reward")));
-    let year_score = obj_u64(&m, "year_score", 100) as i32;
-    let year_ex = player_json_to_amf3(&PlayerJson::Object(obj_nested(&m, "year_exchange_info")));
-    let dinner_score = obj_u64(&m, "dinner_score", 50) as i32;
-    let dinner_info = player_json_to_amf3(&PlayerJson::Object(obj_nested(&m, "dinner_info")));
-    let wheel_ticket = obj_u64(&m, "wheel_ticket", 2) as i32;
-    let wheel_num = obj_u64(&m, "wheel_num", 0) as i32;
-    let wheel_rw = player_json_to_amf3(&PlayerJson::Object(obj_nested(&m, "wheel_reward")));
-
-    let saved_free_day = obj_u64(&m, "free_gift_day", u64::MAX);
     let mut gift_map = obj_nested(&m, "gift_info");
-    if saved_free_day != day_bucket {
+    if obj_u64(&m, "free_gift_day", u64::MAX) != now_ts / 86_400 {
         gift_map.insert("4".into(), PlayerJson::from(0u32));
     }
     for gid in 1..=12u32 {
-        gift_map
-            .entry(gid.to_string())
-            .or_insert_with(|| PlayerJson::from(0u32));
+        gift_map.entry(gid.to_string()).or_insert_with(|| PlayerJson::from(0u32));
     }
-    let gift_val = player_json_to_amf3(&PlayerJson::Object(gift_map));
-
     let task_claimed = obj_nested(&m, "task_claimed");
-    let mut task_entries = Vec::new();
-    for tid in 1..=15u32 {
-        let tk = tid.to_string();
-        let st = if obj_bool(&task_claimed, &tk, false) { 3 } else { 2 };
-        task_entries.push((
-            tk,
-            Value::map([("rate", Value::Int(10)), ("status", Value::Int(st))]),
-        ));
+    let task_entries: Vec<(String, Value)> = (1..=15u32)
+        .map(|tid| {
+            let tk = tid.to_string();
+            let st = if obj_bool(&task_claimed, &tk, false) { 3 } else { 2 };
+            (tk, vmap!("rate" => 10, "status" => st))
+        })
+        .collect();
+    let dinner_score = obj_u64(&m, "dinner_score", 50) as i32;
+    vmap!(
+        "act_day" => 1,
+        "sign" => vmap!("act_day" => 1, "sign_info" => player_json_to_amf3(&PlayerJson::Object(sign_info_map))),
+        "edict" => vmap!("edict_score" => obj_u64(&m, "edict_score", 200) as i32, "edict_info" => player_json_to_amf3(&PlayerJson::Object(edict_info_map))),
+        "lucky" => vmap!(
+            "lucky_draw_times" => 1,
+            "lucky_ticket" => obj_u64(&m, "lucky_ticket", 5) as i32,
+            "lucky_ticket_buy" => obj_u64(&m, "lucky_ticket_buy", 0) as i32,
+            "lucky_num" => obj_u64(&m, "lucky_num", 3) as i32,
+            "lucky_daily_reward" => obj_bool(&m, "lucky_daily_reward", false),
+        ),
+        "lucky_reward" => vmap!("lucky_ticket_total" => obj_u64(&m, "lucky_ticket_total", 5) as i32, "lucky_reward" => nested_amf(&m, "lucky_reward")),
+        "year" => vmap!("year_score" => obj_u64(&m, "year_score", 100) as i32, "year_exchange_info" => nested_amf(&m, "year_exchange_info")),
+        "dinner" => vmap!("dinner_score" => dinner_score, "world_score" => 10_000 + dinner_score, "dinner_info" => nested_amf(&m, "dinner_info")),
+        "wheel" => vmap!("wheel_ticket" => obj_u64(&m, "wheel_ticket", 2) as i32, "wheel_num" => obj_u64(&m, "wheel_num", 0) as i32, "wheel_reward" => nested_amf(&m, "wheel_reward")),
+        "gift_info" => player_json_to_amf3(&PlayerJson::Object(gift_map)),
+        "task_info" => Value::map(task_entries),
+    )
+}
+
+// ============================================================================
+// Declarative `*.getInfo` Descriptor Table + `FieldSpec` Evaluator (Task 1c)
+// ============================================================================
+
+enum FieldSpec {
+    ConstInt(i32),
+    ConstStr(&'static str),
+    EmptyArr,
+    DenseInts(&'static [i32]),
+    Int(&'static str, u64, u64),
+    U64(&'static str, u64),
+    NonZeroBool(&'static str),
+    Nested(&'static str),
+    NestedEmptyObjs(&'static str, &'static [&'static str]),
+    NestedDefaults(&'static str, &'static [(&'static str, u32)]),
+    OptMap(&'static str),
+    U32Arr(&'static str),
+    NestedLen(&'static str),
+    TopEventU64(&'static str, u64),
+    TopEventRmbOrAccum(&'static str),
+    RechargeAll,
+    RechargeDiv10,
+    CurMonthDay,
+    NowOffset(i64),
+    SubMap(&'static [(&'static str, FieldSpec)]),
+}
+
+impl FieldSpec {
+    fn eval(&self, profile: &PlayerProfile, st: &BTreeMap<String, PlayerJson>, now_ts: u64) -> Value {
+        match *self {
+            Self::ConstInt(n) => Value::Int(n),
+            Self::ConstStr(s) => Value::String(s.into()),
+            Self::EmptyArr => Value::empty_array(),
+            Self::DenseInts(xs) => Value::dense_array(xs.iter().map(|&n| Value::Int(n)).collect()),
+            Self::Int(k, def, min_v) => Value::Int(obj_u64(st, k, def).max(min_v) as i32),
+            Self::U64(k, def) => u64_to_amf3(obj_u64(st, k, def)),
+            Self::NonZeroBool(k) => Value::Bool(obj_u64(st, k, 0) > 0),
+            Self::Nested(k) => nested_amf(st, k),
+            Self::NestedEmptyObjs(k, keys) => {
+                let mut m = obj_nested(st, k);
+                for &ek in keys {
+                    m.entry(ek.into()).or_insert_with(PlayerJson::empty_object);
+                }
+                player_json_to_amf3(&PlayerJson::Object(m))
+            }
+            Self::NestedDefaults(k, defs) => {
+                let mut m = obj_nested(st, k);
+                for &(dk, dv) in defs {
+                    m.entry(dk.into()).or_insert_with(|| PlayerJson::from(dv));
+                }
+                player_json_to_amf3(&PlayerJson::Object(m))
+            }
+            Self::OptMap(k) => st.get(k).map(player_json_to_amf3).unwrap_or_else(Value::empty_array),
+            Self::U32Arr(k) => json_u32_array_to_amf(st.get(k)),
+            Self::NestedLen(k) => Value::Int(obj_nested(st, k).len() as i32),
+            Self::TopEventU64(k, def) => u64_to_amf3(profile.event_state.get(k).and_then(PlayerJson::as_u64).unwrap_or(def)),
+            Self::TopEventRmbOrAccum(k) => u64_to_amf3(
+                profile.event_state.get(k).and_then(PlayerJson::as_u64).unwrap_or(profile.gold_recharge_accum_all / 10),
+            ),
+            Self::RechargeAll => u64_to_amf3(profile.gold_recharge_accum_all),
+            Self::RechargeDiv10 => u64_to_amf3(profile.gold_recharge_accum_all / 10),
+            Self::CurMonthDay => Value::Int((((now_ts / 86_400) % 30) + 1) as i32),
+            Self::NowOffset(off) => u64_to_amf3((now_ts as i64 + off).max(0) as u64),
+            Self::SubMap(fields) => eval_field_map(profile, st, now_ts, fields),
+        }
+    }
+}
+
+fn eval_field_map(
+    profile: &PlayerProfile,
+    st: &BTreeMap<String, PlayerJson>,
+    now_ts: u64,
+    fields: &[(&'static str, FieldSpec)],
+) -> Value {
+    Value::map(fields.iter().map(|(k, spec)| (*k, spec.eval(profile, st, now_ts))))
+}
+
+struct EventInfoSpec {
+    methods: &'static [&'static str],
+    state_key: &'static str,
+    fields: &'static [(&'static str, FieldSpec)],
+}
+
+const LOGIN_REWARD_FIELDS: &[(&str, FieldSpec)] = &[
+    ("login_num", FieldSpec::Int("login_num", 7, 1)),
+    ("maked", FieldSpec::U32Arr("maked")),
+];
+const CONSUME_INFO_FIELDS: &[(&str, FieldSpec)] = &[
+    ("consume_gold", FieldSpec::TopEventU64("consume_gold_total", 0)),
+    ("got_rewards", FieldSpec::EmptyArr), // overridden via state_key = "consume_got" whole-obj below
+];
+const MONTH_FUND_FIELDS: &[(&str, FieldSpec)] = &[
+    ("va_recharge_time", FieldSpec::Nested("va_recharge_time")),
+    ("va_rec_info", FieldSpec::Nested("va_rec_info")),
+    ("box_reward", FieldSpec::U64("box_reward", 0)),
+    ("all_rechage_reward", FieldSpec::U64("box_reward", 0)),
+];
+const WEEK_FUND_FIELDS: &[(&str, FieldSpec)] = &[
+    ("va_open_time", FieldSpec::Nested("va_open_time")),
+    ("va_reward", FieldSpec::NestedEmptyObjs("va_reward", &["1", "2", "3"])),
+    ("all_reward", FieldSpec::Int("all_reward", 0, 0)),
+];
+const WEEKLY_PASS_FIELDS: &[(&str, FieldSpec)] = &[
+    ("score", FieldSpec::U64("score", 0)),
+    ("daily_task_finish", FieldSpec::ConstInt(5)),
+    ("recharge", FieldSpec::Int("recharge", 0, 0)),
+    ("vaScore", FieldSpec::Nested("vaScore")),
+    ("vaTask", FieldSpec::Nested("vaTask")),
+];
+const MONTHLY_PASS_FIELDS: &[(&str, FieldSpec)] = &[
+    ("score", FieldSpec::U64("score", 0)),
+    ("va_activity_num", FieldSpec::DenseInts(&[100, 100, 100])),
+    ("recharge", FieldSpec::Int("recharge", 0, 0)),
+    ("vaScore", FieldSpec::Nested("vaScore")),
+    ("vaTask", FieldSpec::Nested("vaTask")),
+];
+const CARNIVAL_ACHIEVE_FIELDS: &[(&str, FieldSpec)] = &[
+    ("ret", FieldSpec::ConstStr("ok")),
+    ("day", FieldSpec::ConstInt(7)),
+    ("active_point", FieldSpec::Int("active_point", 100, 0)),
+    ("claimed", FieldSpec::OptMap("claimed")),
+];
+const RECHARGE_DOUBLE_GIFT_FIELDS: &[(&str, FieldSpec)] = &[
+    ("ret", FieldSpec::ConstStr("ok")),
+    ("recharge_num", FieldSpec::RechargeDiv10),
+    ("received", FieldSpec::Nested("received")),
+];
+
+const EVENT_INFO_SPECS: &[EventInfoSpec] = &[
+    EventInfoSpec {
+        methods: &["loginReward.getInfo", "loginReward_1.getInfo", "mergeLoginReward.getInfo"],
+        state_key: "login_reward",
+        fields: LOGIN_REWARD_FIELDS,
+    },
+    EventInfoSpec { methods: &["activityMonthFund.getInfo"], state_key: "month_fund", fields: MONTH_FUND_FIELDS },
+    EventInfoSpec { methods: &["activityWeekFund.getInfo"], state_key: "week_fund", fields: WEEK_FUND_FIELDS },
+    EventInfoSpec { methods: &["activityWeekly.getInfo"], state_key: "act_weekly", fields: WEEKLY_PASS_FIELDS },
+    EventInfoSpec { methods: &["activityMonthly.getInfo"], state_key: "act_monthly", fields: MONTHLY_PASS_FIELDS },
+    EventInfoSpec { methods: &["activityBeauty.getInfo"], state_key: "act_beauty", fields: MONTHLY_PASS_FIELDS },
+    EventInfoSpec {
+        methods: &["superSign.getInfo", "superCheckin.getInfo"],
+        state_key: "super_sign",
+        fields: &[
+            ("cur_day", FieldSpec::CurMonthDay),
+            ("acc_num", FieldSpec::NestedLen("acc_claimed")),
+            ("sign_num", FieldSpec::Int("sign_count", 0, 0)),
+            ("signed_days", FieldSpec::Nested("signed")),
+            ("va_sign", FieldSpec::Nested("signed")),
+            ("va_acc", FieldSpec::Nested("acc_claimed")),
+        ],
+    },
+    EventInfoSpec {
+        methods: &["activityRechargeFund.getInfo"],
+        state_key: "recharge_fund",
+        fields: &[("va_buy", FieldSpec::Nested("va_buy")), ("va_receive", FieldSpec::Nested("va_receive"))],
+    },
+    EventInfoSpec {
+        methods: &["activityActiveTaskShop.getTaskInfo"],
+        state_key: "active_task_shop",
+        fields: &[
+            ("daily_execution", FieldSpec::ConstInt(500)),
+            ("active_point", FieldSpec::ConstInt(1_000)),
+            ("daily_task_list", FieldSpec::Nested("daily_task_list")),
+            ("active_task_list", FieldSpec::Nested("active_task_list")),
+        ],
+    },
+    EventInfoSpec {
+        methods: &["activityBattlePass.getInfo"],
+        state_key: "battle_pass",
+        fields: &[
+            ("pass_id", FieldSpec::Int("pass_id", 0, 0)),
+            ("pass_score", FieldSpec::Int("pass_score", 500, 0)),
+            ("pass_info", FieldSpec::Nested("pass_info")),
+        ],
+    },
+    EventInfoSpec {
+        methods: &["activityLimit.getInfo"],
+        state_key: "act_limit",
+        fields: &[
+            ("ret", FieldSpec::ConstStr("ok")),
+            ("received", FieldSpec::Nested("received")),
+            ("progress", FieldSpec::Nested("progress")),
+        ],
+    },
+    EventInfoSpec { methods: &["activityRechargeDouble.getInfo"], state_key: "act_recharge_double", fields: RECHARGE_DOUBLE_GIFT_FIELDS },
+    EventInfoSpec { methods: &["activityRechargeGift.getInfo"], state_key: "act_recharge_gift", fields: RECHARGE_DOUBLE_GIFT_FIELDS },
+    EventInfoSpec {
+        methods: &["activityDailyFundDraw.getInfo"],
+        state_key: "act_daily_fund_draw",
+        fields: &[
+            ("lottery_ticket_num", FieldSpec::Int("lottery_ticket_num", 0, 0)),
+            ("cur_round", FieldSpec::Int("cur_round", 1, 1)),
+            ("cur_floor", FieldSpec::Int("cur_floor", 1, 1)),
+            ("lottery_total_num", FieldSpec::Int("lottery_total_num", 0, 0)),
+            ("reward_list", FieldSpec::Nested("reward_list")),
+            ("selected_items", FieldSpec::Nested("selected_items")),
+        ],
+    },
+    EventInfoSpec {
+        methods: &["activityDailyFundDraw.getSignInfo"],
+        state_key: "act_daily_fund_draw",
+        fields: &[
+            ("day", FieldSpec::Int("day", 1, 1)),
+            ("sign_list", FieldSpec::Nested("sign_list")),
+            ("fund_sum", FieldSpec::Int("fund_sum", 1000, 0)),
+            ("principal_rebate", FieldSpec::Int("principal_rebate", 0, 0)),
+            ("fund_received", FieldSpec::Int("fund_received", 0, 0)),
+        ],
+    },
+    EventInfoSpec {
+        methods: &["activityDailyFundDraw.getPoolInfo"],
+        state_key: "act_daily_fund_draw",
+        fields: &[("fund_sum", FieldSpec::Int("fund_sum", 1000, 0)), ("fund_own", FieldSpec::Int("principal_rebate", 0, 0))],
+    },
+    EventInfoSpec {
+        methods: &["activity9Years.getInfo"],
+        state_key: "act_nine_years",
+        fields: &[
+            (
+                "login",
+                FieldSpec::SubMap(&[
+                    ("act_day", FieldSpec::Int("act_day", 1, 1)),
+                    ("high_status", FieldSpec::Int("login_high", 0, 0)),
+                    ("rare_status", FieldSpec::Int("login_rare", 0, 0)),
+                    ("login_info", FieldSpec::Nested("login_info")),
+                    ("all_status", FieldSpec::Int("login_all", 0, 0)),
+                ]),
+            ),
+            ("memory", FieldSpec::Nested("memory")),
+            (
+                "edict",
+                FieldSpec::SubMap(&[
+                    ("edict_score", FieldSpec::Int("edict_score", 0, 0)),
+                    ("edict_info", FieldSpec::Nested("edict_info")),
+                    ("box_open_num", FieldSpec::Int("box_open_num", 0, 0)),
+                    ("high_status", FieldSpec::Int("edict_high", 0, 0)),
+                    ("rare_status", FieldSpec::Int("edict_rare", 0, 0)),
+                    ("all_status", FieldSpec::Int("edict_all", 0, 0)),
+                ]),
+            ),
+            ("task", FieldSpec::Nested("task")),
+            (
+                "total_recharge",
+                FieldSpec::SubMap(&[
+                    ("total_recharge_num", FieldSpec::RechargeDiv10),
+                    ("recharge_reward", FieldSpec::Nested("recharge_reward")),
+                ]),
+            ),
+            (
+                "lucky",
+                FieldSpec::SubMap(&[
+                    ("lucky_ticket", FieldSpec::Int("lucky_ticket", 0, 0)),
+                    ("lucky_item", FieldSpec::Int("lucky_item", 0, 0)),
+                    ("lucky_score", FieldSpec::Int("lucky_score", 0, 0)),
+                    ("lucky_score_reward", FieldSpec::Nested("lucky_score_reward")),
+                ]),
+            ),
+            (
+                "cake",
+                FieldSpec::SubMap(&[
+                    ("personal_score", FieldSpec::Int("personal_score", 0, 0)),
+                    ("cross_guild_score", FieldSpec::Int("cross_guild_score", 0, 0)),
+                    ("target_reward", FieldSpec::Nested("target_reward")),
+                    ("cake_exchange_info", FieldSpec::Nested("cake_exchange_info")),
+                ]),
+            ),
+            ("exchange", FieldSpec::Nested("exchange")),
+            ("gift_info", FieldSpec::Nested("gift_info")),
+        ],
+    },
+    EventInfoSpec {
+        methods: &["activity9Years.getCakeBagStatus"],
+        state_key: "act_nine_years",
+        fields: &[("get_num", FieldSpec::Int("cake_bag_get_num", 0, 0)), ("day_num", FieldSpec::Int("cake_bag_day_num", 0, 0))],
+    },
+    EventInfoSpec {
+        methods: &["activity9Years.getCakeScoreInfo"],
+        state_key: "act_nine_years",
+        fields: &[("personal_score", FieldSpec::Int("personal_score", 0, 0)), ("guild_score", FieldSpec::Int("cross_guild_score", 0, 0))],
+    },
+    EventInfoSpec {
+        methods: &["activity9Years.getRankList"],
+        state_key: "act_nine_years",
+        fields: &[("my_rank", FieldSpec::ConstInt(1)), ("my_score", FieldSpec::Int("personal_score", 0, 0)), ("rank_list", FieldSpec::EmptyArr)],
+    },
+    EventInfoSpec {
+        methods: &["activityHeroesTreasure.getInfo"],
+        state_key: "act_heroes_treasure",
+        fields: &[
+            ("buy_num", FieldSpec::Int("buy_num", 0, 0)),
+            ("layer_id", FieldSpec::Int("layer_id", 1, 1)),
+            ("ultimate_prize_idx", FieldSpec::Int("ultimate_prize_idx", 0, 0)),
+            ("prize_info", FieldSpec::Nested("prize_info")),
+            ("golds_num", FieldSpec::RechargeAll),
+            ("recharge", FieldSpec::Nested("recharge")),
+            ("task", FieldSpec::Nested("task")),
+        ],
+    },
+    EventInfoSpec {
+        methods: &["activityPowerWheel.getInfo"],
+        state_key: "act_power_wheel",
+        fields: &[
+            ("integral_total", FieldSpec::Int("integral_total", 0, 0)),
+            ("integral_today", FieldSpec::Int("integral_today", 0, 0)),
+            ("va_box", FieldSpec::Nested("va_box")),
+            ("va_free_num", FieldSpec::NestedDefaults("va_free_num", &[("1", 1), ("2", 1)])),
+            ("va_num", FieldSpec::NestedDefaults("va_num", &[("1", 0), ("2", 0)])),
+        ],
+    },
+    EventInfoSpec {
+        methods: &["activitySecretEdict.getInfo"],
+        state_key: "act_secret_edict",
+        fields: &[
+            ("score", FieldSpec::Int("score", 0, 0)),
+            ("act_day", FieldSpec::Int("act_day", 1, 1)),
+            ("edict_info", FieldSpec::Nested("edict_info")),
+            ("sign_info", FieldSpec::Nested("sign_info")),
+            ("task_info", FieldSpec::Nested("task_info")),
+            ("gift_info", FieldSpec::Nested("gift_info")),
+            ("gift_recv_reward", FieldSpec::Nested("gift_recv_reward")),
+            ("gift_buy_count", FieldSpec::Int("gift_buy_count", 0, 0)),
+        ],
+    },
+    EventInfoSpec {
+        methods: &["activityFestivalFireworks.getInfo"],
+        state_key: "act_festival_fireworks",
+        fields: &[
+            ("va_firework_exchange", FieldSpec::Nested("exchange")),
+            ("va_unrecv", FieldSpec::Nested("unrecv")),
+            ("va_firework_set", FieldSpec::Nested("set_log")),
+            ("recv_times", FieldSpec::Int("recv_times", 0, 0)),
+            ("start_time", FieldSpec::NowOffset(-86_400)),
+            ("end_time", FieldSpec::NowOffset(7 * 86_400)),
+        ],
+    },
+    EventInfoSpec {
+        methods: &["newYearGift.getInfo"],
+        state_key: "act_new_year_gift",
+        fields: &[("box_info", FieldSpec::Nested("box_info")), ("recive_info", FieldSpec::Nested("recive_info"))],
+    },
+    EventInfoSpec {
+        methods: &["activityFestivalValentine.getInfo"],
+        state_key: "act_festival_valentine",
+        fields: &[
+            ("point", FieldSpec::Int("point", 0, 0)),
+            ("unlock", FieldSpec::Int("unlock", 1, 0)),
+            ("va_box", FieldSpec::Nested("va_box")),
+            ("total_reward", FieldSpec::Nested("va_box")),
+        ],
+    },
+    EventInfoSpec {
+        methods: &["festivalYuanXiao.getInfo"],
+        state_key: "act_festival_yuanxiao",
+        fields: &[
+            ("point", FieldSpec::Int("point", 0, 0)),
+            ("va_box", FieldSpec::Nested("va_box")),
+            ("va_buy", FieldSpec::Nested("va_buy")),
+            ("va_recharge", FieldSpec::Nested("va_recharge")),
+        ],
+    },
+    EventInfoSpec {
+        methods: &["activityHeroGift.getInfo"],
+        state_key: "act_hero_gift",
+        fields: &[("gottenReward", FieldSpec::Nested("gottenReward"))],
+    },
+    EventInfoSpec {
+        methods: &["activityJigsaw.getInfo"],
+        state_key: "act_jigsaw",
+        fields: &[
+            ("love", FieldSpec::Int("love", 0, 0)),
+            ("lettreId", FieldSpec::Int("lettreId", 0, 0)),
+            ("received", FieldSpec::Nested("received")),
+        ],
+    },
+    EventInfoSpec {
+        methods: &["activityRareTreasure.getInfo"],
+        state_key: "act_rare_treasure",
+        fields: &[
+            ("pool_generate", FieldSpec::NonZeroBool("pool_generate")),
+            ("received", FieldSpec::Nested("received")),
+            ("exchange_recharge", FieldSpec::Nested("exchange_recharge")),
+            ("reset_count", FieldSpec::Int("reset_count", 0, 0)),
+        ],
+    },
+    EventInfoSpec { methods: &["opencarnival.getOpenAchieve"], state_key: "open_carnival_1", fields: CARNIVAL_ACHIEVE_FIELDS },
+    EventInfoSpec { methods: &["opencarnivaltwo.getOpenAchieve"], state_key: "open_carnival_2", fields: CARNIVAL_ACHIEVE_FIELDS },
+    EventInfoSpec { methods: &["opencarnivalthree.getOpenAchieve"], state_key: "open_carnival_3", fields: CARNIVAL_ACHIEVE_FIELDS },
+];
+
+fn build_consume_info_value(p: &PlayerProfile) -> Value {
+    let _ = CONSUME_INFO_FIELDS;
+    vmap!(
+        "consume_gold" => FieldSpec::TopEventU64("consume_gold_total", 0).eval(p, &BTreeMap::new(), 0),
+        "got_rewards" => player_json_to_amf3(&PlayerJson::Object(get_sub_obj(p, "consume_got"))),
+    )
+}
+
+fn build_accum_recharge_value(p: &PlayerProfile) -> Value {
+    vmap!(
+        "recharge_gold" => FieldSpec::TopEventRmbOrAccum("act_recharge_rmb").eval(p, &BTreeMap::new(), 0),
+        "got_rewards" => player_json_to_amf3(&PlayerJson::Object(get_sub_obj(p, "recharge_got"))),
+    )
+}
+
+fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
+    // 1. Pure static replies (no player lookup required)
+    let static_ret = match m {
+        "activityWeekly.getTodayTaskFinishNum" => Some(Value::Int(5)),
+        "activityMonthly.getActivePoint" | "activityBeauty.getActivePoint" => {
+            Some(Value::dense_array(vec![Value::Int(100), Value::Int(100), Value::Int(100)]))
+        }
+        "multipleFunds.getRedDoc" => Some(vmap!("1" => 0, "2" => 0, "3" => 0, "4" => 0)),
+        "activity8Years.getDinnerTotalScore" => Some(vmap!("total_score" => 10_050)),
+        "activityPowerWheel.getRankInfo" => Some(vmap!(
+            "myRank_normal" => 1, "myRank_rich" => 1,
+            "rank_normal" => Value::empty_array(), "rank_rich" => Value::empty_array(),
+        )),
+        "newYearGift.enter" | "newYearGift.leave" => Some(Value::Bool(true)),
+        "festivalYuanXiao.getMsg" | "activityRareTreasure.getRecord" => Some(Value::empty_array()),
+        "crossGuildWar.tryBuyGuildGift"
+        | "activityPowerWheel.enterRoom"
+        | "activityPowerWheel.leaveRoom"
+        | "activityHeroGift.enter"
+        | "activityHeroGift.leave"
+        | "task.accept"
+        | "task.npcVisit" => Some(Value::String("ok".into())),
+        _ => None,
+    };
+    if let Some(ret) = static_ret {
+        return rpc_ok(ret);
     }
 
-    Value::map([
-        ("act_day", Value::Int(1)),
-        (
-            "sign",
-            Value::map([("act_day", Value::Int(1)), ("sign_info", sign_info)]),
-        ),
-        (
-            "edict",
-            Value::map([
-                ("edict_score", Value::Int(edict_score)),
-                ("edict_info", edict_info),
-            ]),
-        ),
-        (
-            "lucky",
-            Value::map([
-                ("lucky_draw_times", Value::Int(1)),
-                ("lucky_ticket", Value::Int(lucky_ticket)),
-                ("lucky_ticket_buy", Value::Int(lucky_ticket_buy)),
-                ("lucky_num", Value::Int(lucky_num)),
-                ("lucky_daily_reward", Value::Bool(lucky_daily_rw)),
-            ]),
-        ),
-        (
-            "lucky_reward",
-            Value::map([
-                ("lucky_ticket_total", Value::Int(lucky_total)),
-                ("lucky_reward", lucky_rw_map),
-            ]),
-        ),
-        (
-            "year",
-            Value::map([
-                ("year_score", Value::Int(year_score)),
-                ("year_exchange_info", year_ex),
-            ]),
-        ),
-        (
-            "dinner",
-            Value::map([
-                ("dinner_score", Value::Int(dinner_score)),
-                ("world_score", Value::Int(10_000 + dinner_score)),
-                ("dinner_info", dinner_info),
-            ]),
-        ),
-        (
-            "wheel",
-            Value::map([
-                ("wheel_ticket", Value::Int(wheel_ticket)),
-                ("wheel_num", Value::Int(wheel_num)),
-                ("wheel_reward", wheel_rw),
-            ]),
-        ),
-        ("gift_info", gift_val),
-        ("task_info", Value::map(task_entries)),
-    ])
+    // 2. Descriptor-table `EVENT_INFO_SPECS`
+    if let Some(spec) = EVENT_INFO_SPECS.iter().find(|s| s.methods.contains(&m)) {
+        let now_ts = ctx.now_ts;
+        return ctx.read_profile(|p| eval_field_map(p, &get_sub_obj(p, spec.state_key), now_ts, spec.fields));
+    }
+
+    // 3. Whole-object, single-field & computed `*.getInfo` descriptor table
+    let now_ts = ctx.now_ts;
+    match m {
+        "discount.getInfo" | "mergeDiscount.getInfo" => {
+            ctx.read_profile(|p| player_json_to_amf3(&PlayerJson::Object(get_sub_obj(p, "festival_discount"))))
+        }
+        "activityDoubleGift.getInfo" => {
+            ctx.read_profile(|p| player_json_to_amf3(&PlayerJson::Object(get_sub_obj(p, "act_double_gift"))))
+        }
+        "levelRecharge.getInfo" => {
+            ctx.read_profile(|p| player_json_to_amf3(&PlayerJson::Object(get_sub_obj(p, "level_recharge"))))
+        }
+        "activityDailyFundDraw.getChargeInfo" => {
+            ctx.read_profile(|p| nested_amf(&get_sub_obj(p, "act_daily_fund_draw"), "charge_buy_list"))
+        }
+        "growUp.getInfo" => ctx.read_profile(|p| json_u32_array_to_amf(get_sub_obj(p, "grow_up").get("claimed"))),
+        "firstGift.getRechargeGold" => ctx.read_profile(|p| u64_to_amf3(p.gold_recharge_accum_all)),
+        "growth.getInfo" => ctx.read_profile(|p| {
+            let gr = get_sub_obj(p, "growth_fund");
+            let is_buy = obj_u64(&gr, "is_buy", 0) as i32;
+            vmap!("userNum" => 500 + is_buy, "is_buy" => is_buy, "va_gold" => nested_amf(&gr, "va_gold"), "va_benefit" => nested_amf(&gr, "va_benefit"))
+        }),
+        "growth.getNum" => ctx.read_profile(|p| Value::Int(500 + obj_u64(&get_sub_obj(p, "growth_fund"), "is_buy", 0) as i32)),
+        "firstWeek.getInfo" => ctx.read_profile(|p| {
+            let fw = get_sub_obj(p, "first_week");
+            let def_open = if p.gold_recharge_accum_all >= 2_000 { p.create_time.max(1) } else { 0 };
+            vmap!("open_time" => obj_u64(&fw, "open_time", def_open), "va_reward" => nested_amf(&fw, "va_reward"))
+        }),
+        "crossGuildWar.getBaseInfo" => ctx.read_profile(|p| {
+            let buy_info = player_json_to_amf3(&PlayerJson::Object(get_sub_obj(p, "super_map_direct")));
+            vmap!("status" => 1, "stage" => 1, "itemBuyNum" => buy_info.clone(), "buy_info" => buy_info, "guild_gift" => Value::empty_array())
+        }),
+        "onlineFestival.getInfo" | "onlineFestivalReset.getInfo" => {
+            let key = if m.starts_with("onlineFestivalReset") { "online_festival_reset" } else { "online_festival" };
+            ctx.read_profile(|p| {
+                let recv_arr: Vec<Value> = obj_nested(&get_sub_obj(p, key), "received")
+                    .iter()
+                    .filter_map(|(k, v)| (v.as_bool() == Some(true)).then(|| k.parse::<i32>().ok().map(Value::Int)).flatten())
+                    .collect();
+                vmap!("online_time" => p.online_accum_time, "received" => Value::dense_array(recv_arr))
+            })
+        }
+        "activityDailyRecharge2.getInfo" => ctx.read_profile(|p| {
+            let m2 = get_sub_obj(p, "daily_recharge2");
+            let buy_info = if obj_u64(&m2, "day_bucket", u64::MAX) == now_ts / 86_400 {
+                nested_amf(&m2, "buy_info")
+            } else {
+                Value::empty_array()
+            };
+            vmap!("buyInfo" => buy_info)
+        }),
+        "vipBenefit.getBenefitInfo" => ctx.read_profile(|p| {
+            let vb = get_sub_obj(p, "vip_benefit");
+            let daily = if obj_u64(&vb, "day_bucket", u64::MAX) == now_ts / 86_400 {
+                json_u32_array_to_amf(vb.get("daily"))
+            } else {
+                Value::empty_array()
+            };
+            vmap!(
+                "daily" => daily,
+                "weekly" => json_u32_array_to_amf(vb.get("weekly")),
+                "weekGift" => vmap!("time" => now_ts, "buyInfo" => nested_amf(&vb, "week_gift_buy")),
+            )
+        }),
+        "dailyDiscount.getInfo" => ctx.read_profile(|p| NormalizedDailyState::load(p, now_ts).to_get_info_value()),
+        "activityQuarter.getInfo" => ctx.read_profile(|p| build_quarter_info_value(p, now_ts)),
+        "sign.getInfo" | "sign.getSignInfo" | "sign.getNormalInfo" => ctx.read_profile(|p| build_sign_info_value(p, now_ts)),
+        "monthCard.getInfo" => ctx.read_profile(|p| build_month_card_info_value(p, now_ts)),
+        "consume.getInfo" => ctx.read_profile(build_consume_info_value),
+        "recharge.getInfo" | "activityRecharge2.getInfo" => ctx.read_profile(build_accum_recharge_value),
+        "activityRechargeReward.getInfo" | "activityRechargeReward2.getInfo" | "activityRechargeRewardNew.getInfo" => {
+            ctx.read_profile(build_single_recharge_value)
+        }
+        "activityActiveTaskShop.getShopInfo" | "activityActiveTaskShop.getInfo" => ctx.read_profile(build_active_task_shop_shop_info),
+        "activity8Years.getInfo" => ctx.read_profile(|p| build_eight_years_info(p, now_ts)),
+        "allActivity.getActivityInfo" => ctx.read_profile(|p| {
+            vmap!(
+                "activity_groupon" => Value::empty_array(),
+                "activity_login_reward" => eval_field_map(p, &get_sub_obj(p, "login_reward"), now_ts, LOGIN_REWARD_FIELDS),
+                "activity_recharge" => build_accum_recharge_value(p),
+                "activity_recharge_reward" => build_single_recharge_value(p),
+                "activity_consume" => build_consume_info_value(p),
+                "activity_month_fund" => eval_field_map(p, &get_sub_obj(p, "month_fund"), now_ts, MONTH_FUND_FIELDS),
+                "activity_week_fund" => eval_field_map(p, &get_sub_obj(p, "week_fund"), now_ts, WEEK_FUND_FIELDS),
+            )
+        }),
+        "activitytask.getInfo"
+        | "activitySignInJoy.getInfo"
+        | "activityFestivalReturn.getInfo"
+        | "activitySevenStar.getInfo"
+        | "timeLimitRecharge.getInfo"
+        | "juBaoPen.getInfo"
+        | "activityRechargeCustomize.getInfo"
+        | "activityAnniversary6SignIn.getInfo" => {
+            let prefix = m.split('.').next().unwrap_or(m);
+            ctx.read_profile(|p| {
+                vmap!("ret" => "ok", "claimed" => nested_amf(&get_sub_obj(p, "rotating_event_state"), prefix))
+            })
+        }
+        _ => None,
+    }
+}
+
+// ============================================================================
+// Declarative Duplicate-Guarded Bucket Claim Table
+// ============================================================================
+
+struct BucketClaimSpec {
+    methods: &'static [&'static str],
+    state_key: &'static str,
+    bucket: &'static str, // "" means top-level keys inside `state_key`
+    store_bool: bool,
+    ret_map: bool,
+    id_offset: u32,
+    allow_str_key: bool,
+    reward: &'static [Triplet],
+}
+
+const BUCKET_CLAIM_SPECS: &[BucketClaimSpec] = &[
+    BucketClaimSpec {
+        methods: &["superSign.receiveAccReward", "superCheckin.fetchReward"],
+        state_key: "super_sign", bucket: "acc_claimed", store_bool: true, ret_map: false, id_offset: 0, allow_str_key: false,
+        reward: &[(2, 0, 200), (4, 16_012, 2)],
+    },
+    BucketClaimSpec {
+        methods: &["activityLimit.getReward"],
+        state_key: "act_limit", bucket: "received", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        reward: &[(2, 0, 150), (1, 0, 100_000)],
+    },
+    BucketClaimSpec {
+        methods: &["activityRechargeDouble.receiveReward"],
+        state_key: "act_recharge_double", bucket: "received", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        reward: &[(2, 0, 200), (1, 0, 100_000)],
+    },
+    BucketClaimSpec {
+        methods: &["activityRechargeGift.receiveRechargeGift"],
+        state_key: "act_recharge_gift", bucket: "received", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        reward: &[(2, 0, 200), (4, 16_012, 1)],
+    },
+    BucketClaimSpec {
+        methods: &["activityDoubleGift.useVoucher"],
+        state_key: "act_double_gift", bucket: "vouchers", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        reward: &[(2, 0, 150), (1, 0, 100_000)],
+    },
+    BucketClaimSpec {
+        methods: &["activityHeroesTreasure.receiveRechargeRewards"],
+        state_key: "act_heroes_treasure", bucket: "recharge", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        reward: &[(2, 0, 150), (1, 0, 100_000)],
+    },
+    BucketClaimSpec {
+        methods: &["activityHeroesTreasure.receiveTaskRewards"],
+        state_key: "act_heroes_treasure", bucket: "task", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        reward: &[(2, 0, 150), (1, 0, 100_000)],
+    },
+    BucketClaimSpec {
+        methods: &["activityPowerWheel.exchangeBox"],
+        state_key: "act_power_wheel", bucket: "va_box", store_bool: false, ret_map: false, id_offset: 1, allow_str_key: false,
+        reward: &[(2, 0, 200), (4, 16_012, 1)],
+    },
+    BucketClaimSpec {
+        methods: &["newYearGift.getBoxReward"],
+        state_key: "act_new_year_gift", bucket: "box_info", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: true,
+        reward: &[(2, 0, 200), (1, 0, 100_000)],
+    },
+    BucketClaimSpec {
+        methods: &["newYearGift.newYearGiftCode"],
+        state_key: "act_new_year_gift", bucket: "recive_info", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: true,
+        reward: &[(2, 0, 200), (1, 0, 100_000)],
+    },
+    BucketClaimSpec {
+        methods: &["activityFestivalValentine.receiveBoxReward"],
+        state_key: "act_festival_valentine", bucket: "va_box", store_bool: false, ret_map: true, id_offset: 0, allow_str_key: false,
+        reward: &[(2, 0, 200), (4, 16_012, 1)],
+    },
+    BucketClaimSpec {
+        methods: &["activityHeroGift.receiveGift"],
+        state_key: "act_hero_gift", bucket: "gottenReward", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        reward: &[(2, 0, 200), (1, 0, 100_000)],
+    },
+    BucketClaimSpec {
+        methods: &["activityRareTreasure.receiveReward"],
+        state_key: "act_rare_treasure", bucket: "received", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        reward: &[(2, 0, 200), (4, 16_012, 1)],
+    },
+    BucketClaimSpec {
+        methods: &["activityRareTreasure.exchangeByRecharge"],
+        state_key: "act_rare_treasure", bucket: "exchange_recharge", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        reward: &[(2, 0, 200), (4, 16_012, 1)],
+    },
+    BucketClaimSpec {
+        methods: &["levelRecharge.getReward"],
+        state_key: "level_recharge", bucket: "", store_bool: false, ret_map: false, id_offset: 0, allow_str_key: false,
+        reward: &[(2, 0, 300), (4, 22_102, 5)],
+    },
+];
+
+fn try_handle_bucket_claim(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> RpcResult {
+    let spec = BUCKET_CLAIM_SPECS.iter().find(|s| s.methods.contains(&m))?;
+    let k = if spec.allow_str_key {
+        req.args
+            .first()
+            .and_then(|v| v.as_str().map(ToOwned::to_owned).or_else(|| v.as_i64().map(|n| n.to_string())))
+            .unwrap_or_else(|| "1".to_string())
+    } else if spec.store_bool {
+        match parse_optional_positive_u32(arg_val(req, 0), "invalid_acc_id") {
+            Ok(opt) => opt.unwrap_or(1).to_string(),
+            Err(code) => return rpc_err(code),
+        }
+    } else if spec.id_offset > 0 {
+        let base = req.args.first().and_then(Value::as_i64).unwrap_or(0).max(0) as u32;
+        (base + spec.id_offset).to_string()
+    } else {
+        let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+        rid.to_string()
+    };
+    let now_ts = ctx.now_ts;
+    ctx.mutate_sync(
+        |p| {
+            let mut st = get_sub_obj(p, spec.state_key);
+            if spec.bucket.is_empty() {
+                if st.contains_key(&k) {
+                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                }
+                st.insert(k, PlayerJson::from(1u32));
+            } else {
+                let mut sub = obj_nested(&st, spec.bucket);
+                let dup = if spec.store_bool {
+                    sub.get(&k).and_then(PlayerJson::as_bool) == Some(true)
+                } else {
+                    sub.contains_key(&k)
+                };
+                if dup {
+                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                }
+                sub.insert(k, if spec.store_bool { PlayerJson::Bool(true) } else { PlayerJson::from(1u32) });
+                st.insert(spec.bucket.into(), PlayerJson::Object(sub));
+            }
+            set_sub_obj(p, spec.state_key, st);
+            Ok((grant_triplets(p, spec.reward, now_ts)?.0, ()))
+        },
+        |_, ()| if spec.ret_map { vmap!("ret" => "ok") } else { Value::String("ok".into()) },
+    )
 }
 
 // ============================================================================
@@ -1587,36 +1706,32 @@ struct InstantBuyParams {
 }
 
 fn parse_u64_field(v: Option<&Value>) -> Option<u64> {
-    v.and_then(val_as_i64_loose)
-        .filter(|&n| n >= 0)
-        .map(|n| n as u64)
+    v.and_then(val_as_i64_loose).filter(|&n| n >= 0).map(|n| n as u64)
 }
 
 fn parse_u32_field(v: Option<&Value>) -> Option<u32> {
-    v.and_then(val_as_i64_loose)
-        .and_then(|n| u32::try_from(n).ok())
+    v.and_then(val_as_i64_loose).and_then(|n| u32::try_from(n).ok())
 }
 
 fn parse_triplets_from_value(v: Option<&Value>) -> Vec<Triplet> {
-    let Some(Value::Array { dense, .. }) = v else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    for entry in dense {
-        if let Value::Array { dense: tr, .. } = entry {
-            if tr.len() >= 3 {
-                let pt = val_as_i64_loose(&tr[0]).unwrap_or(0);
-                let tid = val_as_i64_loose(&tr[1]).unwrap_or(0);
-                let qty = val_as_i64_loose(&tr[2]).unwrap_or(0);
-                if pt > 0 && qty > 0 && tid >= 0 {
-                    if let (Ok(pt_u32), Ok(tid_u32)) = (u32::try_from(pt), u32::try_from(tid)) {
-                        out.push((pt_u32, tid_u32, qty as u64));
-                    }
-                }
+    let Some(Value::Array { dense, .. }) = v else { return Vec::new() };
+    dense
+        .iter()
+        .filter_map(|entry| {
+            let Value::Array { dense: tr, .. } = entry else { return None };
+            if tr.len() < 3 {
+                return None;
             }
-        }
-    }
-    out
+            let (pt, tid, qty) = (
+                val_as_i64_loose(&tr[0]).unwrap_or(0),
+                val_as_i64_loose(&tr[1]).unwrap_or(0),
+                val_as_i64_loose(&tr[2]).unwrap_or(0),
+            );
+            (pt > 0 && qty > 0 && tid >= 0)
+                .then(|| Some((u32::try_from(pt).ok()?, u32::try_from(tid).ok()?, qty as u64)))
+                .flatten()
+        })
+        .collect()
 }
 
 fn parse_instant_buy_params(req: &RpcRequest) -> InstantBuyParams {
@@ -1624,47 +1739,27 @@ fn parse_instant_buy_params(req: &RpcRequest) -> InstantBuyParams {
     let get_f = |k: &str| map_opt.and_then(|m| m.get_field(k));
 
     let mut pay_id = parse_u32_field(get_f("pay_id")).unwrap_or(0);
-    let pay_price = parse_u64_field(get_f("pay_price"))
-        .or_else(|| parse_u64_field(get_f("consume_money")))
-        .unwrap_or(0);
+    let pay_price = parse_u64_field(get_f("pay_price")).or_else(|| parse_u64_field(get_f("consume_money"))).unwrap_or(0);
     let pay_type = get_f("pay_type")
         .or_else(|| get_f("price_type"))
-        .and_then(|v| {
-            v.as_str()
-                .map(ToOwned::to_owned)
-                .or_else(|| v.as_i64().map(|n| format!("{n:02}")))
-        })
+        .and_then(|v| v.as_str().map(ToOwned::to_owned).or_else(|| v.as_i64().map(|n| format!("{n:02}"))))
         .unwrap_or_else(|| "00".to_string());
-
     let mut buy_type = parse_u32_field(get_f("buy_type")).unwrap_or(0);
     let mut item_id = parse_u32_field(get_f("item_id")).unwrap_or(0);
 
     if let Some(extra) = get_f("extra_data") {
         match extra {
+            Value::Array { dense, .. } if pay_type == "05" => {
+                if item_id == 0 { item_id = parse_u32_field(dense.first()).unwrap_or(0); }
+                if pay_id == 0 { pay_id = parse_u32_field(dense.get(1)).unwrap_or(0); }
+            }
             Value::Array { dense, .. } => {
-                if pay_type == "05" {
-                    if item_id == 0 {
-                        item_id = parse_u32_field(dense.first()).unwrap_or(0);
-                    }
-                    if pay_id == 0 {
-                        pay_id = parse_u32_field(dense.get(1)).unwrap_or(0);
-                    }
-                } else {
-                    if buy_type == 0 {
-                        buy_type = parse_u32_field(dense.first()).unwrap_or(0);
-                    }
-                    if item_id == 0 {
-                        item_id = parse_u32_field(dense.get(1)).unwrap_or(0);
-                    }
-                    if pay_id == 0 {
-                        pay_id = parse_u32_field(dense.get(2)).unwrap_or(0);
-                    }
-                }
+                if buy_type == 0 { buy_type = parse_u32_field(dense.first()).unwrap_or(0); }
+                if item_id == 0 { item_id = parse_u32_field(dense.get(1)).unwrap_or(0); }
+                if pay_id == 0 { pay_id = parse_u32_field(dense.get(2)).unwrap_or(0); }
             }
             _ => {
-                if item_id == 0 {
-                    item_id = parse_u32_field(Some(extra)).unwrap_or(0);
-                }
+                if item_id == 0 { item_id = parse_u32_field(Some(extra)).unwrap_or(0); }
             }
         }
     }
@@ -1674,24 +1769,15 @@ fn parse_instant_buy_params(req: &RpcRequest) -> InstantBuyParams {
     if pay_id == 0 {
         pay_id = parse_u32_field(row_f("id")).unwrap_or(0);
     }
-
     let row_vip_exp = parse_u64_field(row_f("vip_exp"))
         .or_else(|| parse_u64_field(row_f("goldprice")))
         .or_else(|| parse_u64_field(row_f("charge_num")));
     let row_base_reward = parse_u64_field(row_f("base_reward")).or_else(|| parse_u64_field(row_f("gold")));
-    let row_extra_reward = parse_u64_field(row_f("extra_reward"));
-    let row_first_reward = parse_u64_field(row_f("first_reward"));
-    let row_days = parse_u64_field(row_f("days"));
-    let row_daily_reward = parse_u64_field(row_f("daily_reward"));
-
-    let mut row_triplets = Vec::new();
-    for key in ["reward", "rewards", "buy_reward", "charge_reward_content", "item_id_num"] {
-        let parsed = parse_triplets_from_value(row_f(key).or_else(|| get_f(key)));
-        if !parsed.is_empty() {
-            row_triplets = parsed;
-            break;
-        }
-    }
+    let row_triplets = ["reward", "rewards", "buy_reward", "charge_reward_content", "item_id_num"]
+        .into_iter()
+        .map(|k| parse_triplets_from_value(row_f(k).or_else(|| get_f(k))))
+        .find(|v| !v.is_empty())
+        .unwrap_or_default();
 
     InstantBuyParams {
         pay_id,
@@ -1701,10 +1787,10 @@ fn parse_instant_buy_params(req: &RpcRequest) -> InstantBuyParams {
         item_id,
         row_vip_exp,
         row_base_reward,
-        row_extra_reward,
-        row_first_reward,
-        row_days,
-        row_daily_reward,
+        row_extra_reward: parse_u64_field(row_f("extra_reward")),
+        row_first_reward: parse_u64_field(row_f("first_reward")),
+        row_days: parse_u64_field(row_f("days")),
+        row_daily_reward: parse_u64_field(row_f("daily_reward")),
         row_triplets,
     }
 }
@@ -1742,10 +1828,8 @@ fn resolve_instant_buy_nb(params: &InstantBuyParams, is_tm: bool) -> u64 {
     if params.pay_type == "04" {
         match params.buy_type {
             4 => {
-                if let Some(r) = ACT_DAILY_ROWS.iter().find(|r| r.id == params.item_id) {
-                    if r.goldprice > 0 {
-                        return r.goldprice;
-                    }
+                if let Some(gp) = ACT_DAILY_ROWS.iter().find(|r| r.id == params.item_id).map(|r| r.goldprice).filter(|&g| g > 0) {
+                    return gp;
                 }
             }
             8 => return 5_800,
@@ -1765,34 +1849,24 @@ fn resolve_instant_buy_nb(params: &InstantBuyParams, is_tm: bool) -> u64 {
                 }
             }
             14 => {
-                if let Some(&(_, _, nb, _, _)) = ACTIVE_TASK_SHOP_GIFTS.iter().find(|&&(id, _, _, _, _)| id == params.item_id) {
-                    if nb > 0 {
-                        return nb;
-                    }
+                if let Some(&(_, _, nb, _, _)) = ACTIVE_TASK_SHOP_GIFTS.iter().find(|&&(id, _, _, _, _)| id == params.item_id).filter(|&&(_, _, nb, _, _)| nb > 0) {
+                    return nb;
                 }
             }
             21 => {
-                if let Some(&(_, nb, _)) = EIGHT_YEARS_CHARGES.iter().find(|&&(id, _, _)| id == params.item_id) {
-                    if nb > 0 {
-                        return nb;
-                    }
+                if let Some(&(_, nb, _)) = EIGHT_YEARS_CHARGES.iter().find(|&&(id, _, _)| id == params.item_id).filter(|&&(_, nb, _)| nb > 0) {
+                    return nb;
                 }
             }
             _ => {}
         }
     }
-    if let Some(ve) = params.row_vip_exp.filter(|&v| v > 0) {
-        return ve;
-    }
-    if let Some(br) = params.row_base_reward.filter(|&v| v > 0) {
-        return br;
-    }
-    vnd_or_rmb_to_nb(params.pay_price).max(10)
+    params
+        .row_vip_exp
+        .filter(|&v| v > 0)
+        .or_else(|| params.row_base_reward.filter(|&v| v > 0))
+        .unwrap_or_else(|| vnd_or_rmb_to_nb(params.pay_price).max(10))
 }
-
-// ============================================================================
-// Main Dispatcher Invoked by `player_rpcs::try_handle_player_rpc`
-// ============================================================================
 
 #[allow(clippy::too_many_arguments)]
 pub fn try_handle_event_or_pay_rpc(
@@ -1806,67 +1880,68 @@ pub fn try_handle_event_or_pay_rpc(
     now_ts: u64,
 ) -> Option<Result<PlayerRpcSuccess, String>> {
     let now_i64 = now_ts as i64;
+    let mut ctx = RpcCtx {
+        store,
+        gameplay,
+        data_store,
+        uid,
+        is_tm,
+        now_ts,
+        now_i64,
+    };
+
+    if let Some(res) = try_handle_declarative_info(&mut ctx, m) {
+        return Some(res);
+    }
+    if let Some(res) = try_handle_bucket_claim(&mut ctx, req, m) {
+        return Some(res);
+    }
 
     match m {
-        // ====================================================================
-        // Active Official Event Lineup (`[tm]activity.getActivityConf` & `[tm]allActivity.getActivityInfo`)
-        // ====================================================================
-        "activity.getActivityConf" => {
-            let ret = dto_to_amf3(&gameplay.events_db.build_activity_conf_dto(now_ts), false);
-            Some(Ok(PlayerRpcSuccess {
-                ret,
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "allActivity.getActivityInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let ret = Value::map([
-                ("activity_groupon", Value::empty_array()),
-                ("activity_login_reward", build_login_reward_value(profile, "login_reward")),
-                ("activity_recharge", build_accum_recharge_value(profile)),
-                ("activity_recharge_reward", build_single_recharge_value(profile)),
-                ("activity_consume", build_consume_info_value(profile)),
-                ("activity_month_fund", build_month_fund_value(profile)),
-                ("activity_week_fund", build_week_fund_value(profile)),
-            ]);
-            Some(Ok(PlayerRpcSuccess {
-                ret,
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
+        "activity.getActivityConf" => rpc_ok(dto_to_amf3(&ctx.gameplay.events_db.build_activity_conf_dto(now_ts), false)),
 
         "ployGift.getInfo" | "tmPloyGift.getInfo" => {
-            store.set_tm_scope(true);
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
+            ctx.store.set_tm_scope(true);
+            ctx.read_profile(|p| {
+                let saved = p.va_config.get("tm_ploy_gift_buy_info").and_then(PlayerJson::as_object);
+                let buy_info: Vec<(String, Value)> = (1u32..=31)
+                    .map(|id| {
+                        let k = id.to_string();
+                        let cnt = saved.and_then(|m| m.get(&k)).and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
+                        (k, Value::Int(cnt))
+                    })
+                    .collect();
+                vmap!("buy_info" => Value::map(buy_info))
+            })
+        }
+
+        "activityWeekGift.getInfo" => ctx.mutate_quiet(|p| {
+            let lv = p.level.max(1);
+            let wg = ensure_week_gift_state(p, now_ts);
+            Ok(build_week_gift_info_value(&wg, lv))
+        }),
+
+        "multipleFunds.getInfo" => {
+            let fund_type = match parse_optional_positive_u32(arg_val(req, 0), "invalid_fund_type") {
+                Ok(opt) => opt.unwrap_or(1),
+                Err(code) => return rpc_err(code),
             };
-            let saved = profile
-                .va_config
-                .get("tm_ploy_gift_buy_info")
-                .and_then(PlayerJson::as_object);
-            let mut buy_info = Vec::with_capacity(31);
-            for id in 1u32..=31 {
-                let k = id.to_string();
-                let cnt = saved
-                    .and_then(|m| m.get(&k))
-                    .and_then(PlayerJson::as_i64)
-                    .unwrap_or(0) as i32;
-                buy_info.push((k, Value::Int(cnt)));
+            if !(1..=4).contains(&fund_type) {
+                return rpc_err("invalid_fund_type");
             }
-            let ret = Value::map([("buy_info", Value::map(buy_info))]);
-            Some(Ok(PlayerRpcSuccess {
-                ret,
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+            ctx.read_profile(|p| {
+                let mf = get_sub_obj(p, "multiple_funds");
+                Value::map((1..=6u32).map(|stage| {
+                    (
+                        stage.to_string(),
+                        vmap!(
+                            "is_recharge" => obj_u64(&mf, &format!("{fund_type}_{stage}_recharged"), 0) as i32,
+                            "va_free_info" => nested_amf(&mf, &format!("{fund_type}_{stage}_free")),
+                            "va_recharge_info" => nested_amf(&mf, &format!("{fund_type}_{stage}_rech")),
+                        ),
+                    )
+                }))
+            })
         }
 
         // ====================================================================
@@ -1875,7 +1950,7 @@ pub fn try_handle_event_or_pay_rpc(
         "pay.instantBuy" => {
             let params = parse_instant_buy_params(req);
             let effective_is_tm = is_tm || matches!(params.buy_type, 23 | 26 | 31);
-            store.set_tm_scope(effective_is_tm);
+            ctx.store.set_tm_scope(effective_is_tm);
             let gold_equiv = resolve_instant_buy_nb(&params, effective_is_tm).max(1);
             let mut delta = BagDelta::new();
             let mut summoned_hids = Vec::new();
@@ -1884,8 +1959,15 @@ pub fn try_handle_event_or_pay_rpc(
             let mut granted_triplets: Vec<Triplet> = Vec::new();
             let mut unlocked_tm_high_fund = false;
 
-            let res = store.mutate_player(uid, now_ts, |p| {
+            if let Err(e) = ctx.store.mutate_player(uid, now_ts, |p| {
                 record_full_recharge_with_festivals(p, gold_equiv, now_ts);
+                let mut apply_rw = |p: &mut PlayerProfile, rw: &[Triplet]| -> Result<(), PlayerError> {
+                    let (d, hids) = grant_triplets(p, rw, now_ts)?;
+                    delta.merge(d);
+                    summoned_hids.extend(hids);
+                    granted_triplets.extend_from_slice(rw);
+                    Ok(())
+                };
 
                 match params.pay_type.as_str() {
                     "01" | "02" => {
@@ -1898,66 +1980,33 @@ pub fn try_handle_event_or_pay_rpc(
                             p.grant_currency(CurrencyType::Gold, base_nb, now_ts);
                             granted_triplets.push((2, 0, base_nb));
                         }
-                        let card_push = activate_month_card(
-                            p,
-                            slot,
-                            actual_card_id,
-                            days,
-                            daily_rw,
-                            is_tm,
-                            now_ts,
-                        );
-                        module_pushes.push(card_push);
+                        module_pushes.push(activate_month_card(p, slot, actual_card_id, days, daily_rw, is_tm, now_ts));
                     }
                     "05" => {
                         let (dq_id, coins) = DIANQUAN_ROWS
                             .iter()
-                            .find(|&&(id, _, and_id, ios_id)| {
-                                id == params.item_id || and_id == params.pay_id || ios_id == params.pay_id
-                            })
-                            .map(|&(id, c, _, _)| (id, c))
-                            .unwrap_or((params.item_id.max(1), gold_equiv));
-                        let ctype = if is_tm {
-                            CurrencyType::TimeMachineVoucherCoin
-                        } else {
-                            CurrencyType::VoucherCoin
-                        };
-                        p.grant_currency(ctype, coins, now_ts);
+                            .find(|&&(id, _, and_id, ios_id)| id == params.item_id || and_id == params.pay_id || ios_id == params.pay_id)
+                            .map_or((params.item_id.max(1), gold_equiv), |&(id, c, _, _)| (id, c));
+                        p.grant_currency(if is_tm { CurrencyType::TimeMachineVoucherCoin } else { CurrencyType::VoucherCoin }, coins, now_ts);
                         granted_triplets.push((if is_tm { 99 } else { 87 }, 0, coins));
-                        module_pushes.push(
-                            S2cEnvelope::push(
-                                "voucher.recharge",
-                                Value::map([("id", Value::Int(dq_id as i32))]),
-                            )
-                            .with_time(now_i64),
-                        );
+                        module_pushes.push(S2cEnvelope::push("voucher.recharge", vmap!("id" => dq_id as i32)).with_time(now_i64));
                     }
                     "04" => {
                         let target_id = params.item_id.max(1);
+                        let push_normal = |cb: &str, id: u32| {
+                            S2cEnvelope::push(cb, vmap!("id" => id as i32, "vipExp" => gold_equiv, "voucherNum" => 0)).with_time(now_i64)
+                        };
                         match params.buy_type {
                             4 => {
-                                let (d, hids, push, trs) = fulfill_act_daily_purchase(
-                                    p,
-                                    target_id,
-                                    gold_equiv,
-                                    is_tm,
-                                    now_ts,
-                                )?;
+                                let (d, hids, push, trs) = fulfill_act_daily_purchase(p, target_id, gold_equiv, is_tm, now_ts)?;
                                 delta.merge(d);
                                 summoned_hids.extend(hids);
                                 module_pushes.push(push);
                                 granted_triplets.extend(trs);
                             }
                             12 => {
-                                let row = DAILY_RECHARGE2_ROWS
-                                    .iter()
-                                    .find(|r| r.id == target_id)
-                                    .unwrap_or(&DAILY_RECHARGE2_ROWS[0]);
-                                let (d, hids) = grant_triplets(p, row.reward, now_ts)?;
-                                delta.merge(d);
-                                summoned_hids.extend(hids);
-                                granted_triplets.extend_from_slice(row.reward);
-
+                                let row = DAILY_RECHARGE2_ROWS.iter().find(|r| r.id == target_id).unwrap_or(&DAILY_RECHARGE2_ROWS[0]);
+                                apply_rw(p, row.reward)?;
                                 let day_bucket = now_ts / 86_400;
                                 let mut m2 = get_sub_obj(p, "daily_recharge2");
                                 if obj_u64(&m2, "day_bucket", u64::MAX) != day_bucket {
@@ -1966,322 +2015,123 @@ pub fn try_handle_event_or_pay_rpc(
                                 }
                                 let mut bi = obj_nested(&m2, "buy_info");
                                 let k = row.id.to_string();
-                                let cur_n = obj_u64(&bi, &k, 0);
-                                bi.insert(k, PlayerJson::from(cur_n + 1));
+                                bi.insert(k.clone(), PlayerJson::from(obj_u64(&bi, &k, 0) + 1));
                                 m2.insert("buy_info".into(), PlayerJson::Object(bi));
                                 set_sub_obj(p, "daily_recharge2", m2);
-
-                                let cb = if is_tm {
-                                    "tmActivityDailyRecharge2.update"
-                                } else {
-                                    "activityDailyRecharge2.update"
-                                };
+                                let cb = if is_tm { "tmActivityDailyRecharge2.update" } else { "activityDailyRecharge2.update" };
                                 module_pushes.push(
-                                    S2cEnvelope::push(
-                                        cb,
-                                        Value::map([
-                                            ("id", Value::Int(row.id as i32)),
-                                            ("reward", triplets_to_amf3(row.reward)),
-                                            ("vipExp", u64_to_amf3(gold_equiv)),
-                                            ("voucher", Value::Bool(false)),
-                                            ("voucherNum", Value::Int(0)),
-                                        ]),
-                                    )
-                                    .with_time(now_i64),
+                                    S2cEnvelope::push(cb, vmap!("id" => row.id as i32, "reward" => triplets_to_amf3(row.reward), "vipExp" => gold_equiv, "voucher" => false, "voucherNum" => 0))
+                                        .with_time(now_i64),
                                 );
                             }
                             8 => {
                                 activate_quarter_pass(p, now_ts);
                                 let info = build_quarter_info_value(p, now_ts);
-                                let cb = if is_tm {
-                                    "tmActivityQuarter.update"
-                                } else {
-                                    "activityQuarter.update"
-                                };
-                                module_pushes.push(
-                                    S2cEnvelope::push(
-                                        cb,
-                                        Value::map([
-                                            ("vipExp", u64_to_amf3(gold_equiv)),
-                                            ("voucher", Value::Bool(false)),
-                                            ("info", info),
-                                        ]),
-                                    )
-                                    .with_time(now_i64),
-                                );
+                                let cb = if is_tm { "tmActivityQuarter.update" } else { "activityQuarter.update" };
+                                module_pushes.push(S2cEnvelope::push(cb, vmap!("vipExp" => gold_equiv, "voucher" => false, "info" => info)).with_time(now_i64));
                             }
                             1 | 2 | 15 => {
                                 let (state_k, cb, rw): (&str, &str, &[Triplet]) = match params.buy_type {
-                                    1 => (
-                                        "act_weekly",
-                                        if is_tm { "tmActivityWeekly.update" } else { "activityWeekly.update" },
-                                        &[(2, 0, 300), (4, 22_102, 5)],
-                                    ),
-                                    2 => (
-                                        "act_monthly",
-                                        if is_tm { "tmActivityMonthly.update" } else { "activityMonthly.update" },
-                                        &[(2, 0, 600), (4, 16_012, 5)],
-                                    ),
-                                    _ => (
-                                        "act_beauty",
-                                        if is_tm { "tmActivityBeauty.update" } else { "activityBeauty.update" },
-                                        &[(2, 0, 600), (4, 22_102, 5)],
-                                    ),
+                                    1 => ("act_weekly", if is_tm { "tmActivityWeekly.update" } else { "activityWeekly.update" }, &[(2, 0, 300), (4, 22_102, 5)]),
+                                    2 => ("act_monthly", if is_tm { "tmActivityMonthly.update" } else { "activityMonthly.update" }, &[(2, 0, 600), (4, 16_012, 5)]),
+                                    _ => ("act_beauty", if is_tm { "tmActivityBeauty.update" } else { "activityBeauty.update" }, &[(2, 0, 600), (4, 22_102, 5)]),
                                 };
-                                let (d, hids, push) = activate_card_pass(
-                                    p, state_k, cb, gold_equiv, rw, now_ts,
-                                )?;
+                                let (d, hids, push) = activate_card_pass(p, state_k, cb, gold_equiv, rw, now_ts)?;
                                 delta.merge(d);
                                 summoned_hids.extend(hids);
                                 module_pushes.push(push);
                                 granted_triplets.extend_from_slice(rw);
                             }
                             10 | 27 => {
-                                let use_tm_rows = is_tm || params.buy_type == 27;
-                                let rows = if use_tm_rows {
-                                    TM_RECHARGE_CURRENT_ROWS
-                                } else {
-                                    RECHARGE_CURRENT_ROWS
-                                };
-                                let &(prod_id, _, rw) = rows
-                                    .iter()
-                                    .find(|&&(id, _, _)| id == target_id)
-                                    .unwrap_or(&rows[0]);
-                                let (d, hids) = grant_triplets(p, rw, now_ts)?;
-                                delta.merge(d);
-                                summoned_hids.extend(hids);
-                                granted_triplets.extend_from_slice(rw);
-
+                                let rows = if is_tm || params.buy_type == 27 { TM_RECHARGE_CURRENT_ROWS } else { RECHARGE_CURRENT_ROWS };
+                                let &(prod_id, _, rw) = rows.iter().find(|&&(id, _, _)| id == target_id).unwrap_or(&rows[0]);
+                                apply_rw(p, rw)?;
                                 let mut sm = get_sub_obj(p, "super_map_direct");
                                 let k = prod_id.to_string();
-                                let cur_n = obj_u64(&sm, &k, 0);
-                                sm.insert(k, PlayerJson::from(cur_n + 1));
+                                sm.insert(k.clone(), PlayerJson::from(obj_u64(&sm, &k, 0) + 1));
                                 set_sub_obj(p, "super_map_direct", sm);
-
-                                let cb = if is_tm {
-                                    "re.tmCrossGuildWar.buyUpdate"
-                                } else {
-                                    "re.crossGuildWar.buyUpdate"
-                                };
+                                let cb = if is_tm { "re.tmCrossGuildWar.buyUpdate" } else { "re.crossGuildWar.buyUpdate" };
                                 module_pushes.push(
-                                    S2cEnvelope::push(
-                                        cb,
-                                        Value::map([
-                                            ("product_id", Value::Int(prod_id as i32)),
-                                            ("buy_num", Value::Int(1)),
-                                            ("vip_exp", u64_to_amf3(gold_equiv)),
-                                            ("voucher_num", Value::Int(0)),
-                                        ]),
-                                    )
-                                    .with_time(now_i64),
+                                    S2cEnvelope::push(cb, vmap!("product_id" => prod_id as i32, "buy_num" => 1, "vip_exp" => gold_equiv, "voucher_num" => 0))
+                                        .with_time(now_i64),
                                 );
                             }
                             14 => {
-                                let &(gid, _, _, _, rw) = ACTIVE_TASK_SHOP_GIFTS
-                                    .iter()
-                                    .find(|&&(id, _, _, _, _)| id == target_id)
-                                    .unwrap_or(&ACTIVE_TASK_SHOP_GIFTS[1]);
-                                let (d, hids) = grant_triplets(p, rw, now_ts)?;
-                                delta.merge(d);
-                                summoned_hids.extend(hids);
-                                granted_triplets.extend_from_slice(rw);
-
+                                let &(gid, _, _, _, rw) = ACTIVE_TASK_SHOP_GIFTS.iter().find(|&&(id, _, _, _, _)| id == target_id).unwrap_or(&ACTIVE_TASK_SHOP_GIFTS[1]);
+                                apply_rw(p, rw)?;
                                 let mut ats = get_sub_obj(p, "active_task_shop");
                                 let mut act_shop = obj_nested(&ats, "active_shop");
                                 let k = gid.to_string();
-                                let cur_n = obj_u64(&act_shop, &k, 0);
-                                act_shop.insert(k, PlayerJson::from(cur_n + 1));
+                                act_shop.insert(k.clone(), PlayerJson::from(obj_u64(&act_shop, &k, 0) + 1));
                                 ats.insert("active_shop".into(), PlayerJson::Object(act_shop));
                                 set_sub_obj(p, "active_task_shop", ats);
-
-                                let cb = if is_tm {
-                                    "tmActivityActiveTaskShop.pushNormalPay"
-                                } else {
-                                    "activityActiveTaskShop.pushNormalPay"
-                                };
-                                module_pushes.push(
-                                    S2cEnvelope::push(
-                                        cb,
-                                        Value::map([
-                                            ("id", Value::Int(gid as i32)),
-                                            ("vipExp", u64_to_amf3(gold_equiv)),
-                                            ("voucher", Value::Int(0)),
-                                        ]),
-                                    )
-                                    .with_time(now_i64),
-                                );
+                                let cb = if is_tm { "tmActivityActiveTaskShop.pushNormalPay" } else { "activityActiveTaskShop.pushNormalPay" };
+                                module_pushes.push(S2cEnvelope::push(cb, vmap!("id" => gid as i32, "vipExp" => gold_equiv, "voucher" => 0)).with_time(now_i64));
                             }
                             21 => {
-                                let &(cid, _, rw) = EIGHT_YEARS_CHARGES
-                                    .iter()
-                                    .find(|&&(id, _, _)| id == target_id)
-                                    .unwrap_or(&EIGHT_YEARS_CHARGES[4]);
-                                let (d, hids) = grant_triplets(p, rw, now_ts)?;
-                                delta.merge(d);
-                                summoned_hids.extend(hids);
-                                granted_triplets.extend_from_slice(rw);
-
+                                let &(cid, _, rw) = EIGHT_YEARS_CHARGES.iter().find(|&&(id, _, _)| id == target_id).unwrap_or(&EIGHT_YEARS_CHARGES[4]);
+                                apply_rw(p, rw)?;
                                 let mut ey = get_sub_obj(p, "eight_years");
                                 let mut gi = obj_nested(&ey, "gift_info");
                                 let k = cid.to_string();
-                                let cur_n = obj_u64(&gi, &k, 0);
-                                gi.insert(k, PlayerJson::from(cur_n + 1));
+                                gi.insert(k.clone(), PlayerJson::from(obj_u64(&gi, &k, 0) + 1));
                                 ey.insert("gift_info".into(), PlayerJson::Object(gi));
-                                if cid == 1 {
-                                    ey.insert("high_sign_unlocked".into(), PlayerJson::Bool(true));
-                                } else if cid == 2 {
-                                    ey.insert("high_edict_unlocked".into(), PlayerJson::Bool(true));
-                                } else if cid == 3 {
-                                    ey.insert("super_edict_unlocked".into(), PlayerJson::Bool(true));
+                                match cid {
+                                    1 => { ey.insert("high_sign_unlocked".into(), PlayerJson::Bool(true)); }
+                                    2 => { ey.insert("high_edict_unlocked".into(), PlayerJson::Bool(true)); }
+                                    3 => { ey.insert("super_edict_unlocked".into(), PlayerJson::Bool(true)); }
+                                    _ => {}
                                 }
                                 set_sub_obj(p, "eight_years", ey);
-
-                                let cb = if is_tm {
-                                    "tmActivity8Years.pushNormalPay"
-                                } else {
-                                    "activity8Years.pushNormalPay"
-                                };
-                                module_pushes.push(
-                                    S2cEnvelope::push(
-                                        cb,
-                                        Value::map([
-                                            ("id", Value::Int(cid as i32)),
-                                            ("vipExp", u64_to_amf3(gold_equiv)),
-                                            ("voucherNum", Value::Int(0)),
-                                        ]),
-                                    )
-                                    .with_time(now_i64),
-                                );
+                                module_pushes.push(push_normal(if is_tm { "tmActivity8Years.pushNormalPay" } else { "activity8Years.pushNormalPay" }, cid));
                             }
                             29 => {
                                 let pass_id = target_id.max(1);
-                                let rw: Vec<Triplet> = if !params.row_triplets.is_empty() {
-                                    params.row_triplets.clone()
-                                } else {
-                                    vec![(2, 0, gold_equiv), (4, 16_012, 5)]
-                                };
-                                let (d, hids) = grant_triplets(p, &rw, now_ts)?;
-                                delta.merge(d);
-                                summoned_hids.extend(hids);
-                                granted_triplets.extend(rw);
-
+                                let rw = if !params.row_triplets.is_empty() { params.row_triplets.clone() } else { vec![(2, 0, gold_equiv), (4, 16_012, 5)] };
+                                apply_rw(p, &rw)?;
                                 let mut bp = get_sub_obj(p, "battle_pass");
                                 bp.insert("pass_id".into(), PlayerJson::from(pass_id));
-                                let prev_sc = obj_u64(&bp, "pass_score", 500);
-                                bp.insert("pass_score".into(), PlayerJson::from(prev_sc.max(500)));
+                                bp.insert("pass_score".into(), PlayerJson::from(obj_u64(&bp, "pass_score", 500).max(500)));
                                 set_sub_obj(p, "battle_pass", bp);
-
-                                module_pushes.push(
-                                    S2cEnvelope::push(
-                                        "activityBattlePass.pushNormalPay",
-                                        Value::map([
-                                            ("id", Value::Int(pass_id as i32)),
-                                            ("vipExp", u64_to_amf3(gold_equiv)),
-                                            ("voucherNum", Value::Int(0)),
-                                        ]),
-                                    )
-                                    .with_time(now_i64),
-                                );
+                                module_pushes.push(push_normal("activityBattlePass.pushNormalPay", pass_id));
                             }
                             6 => {
                                 let fund_type = target_id.clamp(1, 4);
-                                let stage = 1u32;
                                 let mut mf = get_sub_obj(p, "multiple_funds");
-                                mf.insert(format!("{fund_type}_{stage}_recharged"), PlayerJson::from(1u32));
+                                mf.insert(format!("{fund_type}_1_recharged"), PlayerJson::from(1u32));
                                 set_sub_obj(p, "multiple_funds", mf);
                                 p.grant_currency(CurrencyType::Gold, gold_equiv, now_ts);
                                 granted_triplets.push((2, 0, gold_equiv));
-
-                                let cb = if is_tm {
-                                    "tmMultipleFunds.buy"
-                                } else {
-                                    "multipleFunds.buy"
-                                };
-                                module_pushes.push(
-                                    S2cEnvelope::push(
-                                        cb,
-                                        Value::map([
-                                            ("vipExp", u64_to_amf3(gold_equiv)),
-                                            ("voucher", Value::Bool(false)),
-                                            ("type", Value::Int(fund_type as i32)),
-                                            ("stage", Value::Int(stage as i32)),
-                                        ]),
-                                    )
-                                    .with_time(now_i64),
-                                );
+                                let cb = if is_tm { "tmMultipleFunds.buy" } else { "multipleFunds.buy" };
+                                module_pushes.push(S2cEnvelope::push(cb, vmap!("vipExp" => gold_equiv, "voucher" => false, "type" => fund_type as i32, "stage" => 1)).with_time(now_i64));
                             }
                             23 => {
                                 if target_id == 30 {
-                                    // `Hành Thương -> Quỹ Cao Cấp` (`timeMachine_shop_fund` high track)
                                     unlocked_tm_high_fund = true;
                                     p.grant_currency(CurrencyType::Gold, gold_equiv, now_ts);
                                     granted_triplets.push((2, 0, gold_equiv));
                                 } else {
-                                    let rw: Vec<Triplet> = if !params.row_triplets.is_empty() {
-                                        params.row_triplets.clone()
-                                    } else {
-                                        vec![(2, 0, gold_equiv)]
-                                    };
-                                    let (d, hids) = grant_triplets(p, &rw, now_ts)?;
-                                    delta.merge(d);
-                                    summoned_hids.extend(hids);
-                                    granted_triplets.extend(rw);
+                                    let rw = if !params.row_triplets.is_empty() { params.row_triplets.clone() } else { vec![(2, 0, gold_equiv)] };
+                                    apply_rw(p, &rw)?;
                                 }
-                                module_pushes.push(
-                                    S2cEnvelope::push(
-                                        "timeMachine.pushNormalPay",
-                                        Value::map([
-                                            ("id", Value::Int(target_id as i32)),
-                                            ("vipExp", u64_to_amf3(gold_equiv)),
-                                            ("voucherNum", Value::Int(0)),
-                                        ]),
-                                    )
-                                    .with_time(now_i64),
-                                );
+                                module_pushes.push(push_normal("timeMachine.pushNormalPay", target_id));
                             }
                             26 => {
-                                // `Quà Siêu Ưu Đãi` / `Quà Mưu Lược` (`timeMachine_ad.db:timeMachine_ployGift_recharge`)
                                 let db_rw = tm_ploy_gift_rewards(target_id);
-                                let rw: Vec<Triplet> = if !db_rw.is_empty() {
+                                let rw = if !db_rw.is_empty() {
                                     db_rw.to_vec()
                                 } else if !params.row_triplets.is_empty() {
                                     params.row_triplets.clone()
                                 } else {
                                     vec![(2, 0, gold_equiv)]
                                 };
-                                let (d, hids) = grant_triplets(p, &rw, now_ts)?;
-                                delta.merge(d);
-                                summoned_hids.extend(hids);
-                                granted_triplets.extend(rw);
-
-                                let mut buy_info = p
-                                    .va_config
-                                    .get("tm_ploy_gift_buy_info")
-                                    .and_then(PlayerJson::as_object)
-                                    .cloned()
-                                    .unwrap_or_default();
+                                apply_rw(p, &rw)?;
+                                let mut buy_info = p.va_config.get("tm_ploy_gift_buy_info").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
                                 let k = target_id.to_string();
-                                let prev = buy_info
-                                    .get(&k)
-                                    .and_then(PlayerJson::as_i64)
-                                    .unwrap_or(0);
+                                let prev = buy_info.get(&k).and_then(PlayerJson::as_i64).unwrap_or(0);
                                 buy_info.insert(k, PlayerJson::from((prev + 1) as u64));
-                                p.va_config.insert(
-                                    "tm_ploy_gift_buy_info".into(),
-                                    PlayerJson::Object(buy_info),
-                                );
-
-                                module_pushes.push(
-                                    S2cEnvelope::push(
-                                        "re.TMPloyGift.pushNormalPay",
-                                        Value::map([
-                                            ("id", Value::Int(target_id as i32)),
-                                            ("vipExp", u64_to_amf3(gold_equiv)),
-                                            ("voucherNum", Value::Int(0)),
-                                        ]),
-                                    )
-                                    .with_time(now_i64),
-                                );
+                                p.va_config.insert("tm_ploy_gift_buy_info".into(), PlayerJson::Object(buy_info));
+                                module_pushes.push(push_normal("re.TMPloyGift.pushNormalPay", target_id));
                             }
                             5 | 13 | 20 | 28 | 31 => {
                                 let (sub_key, push_cb) = match params.buy_type {
@@ -2295,62 +2145,28 @@ pub fn try_handle_event_or_pay_rpc(
                                 st.insert(format!("bought_{target_id}"), PlayerJson::from(1u32));
                                 st.insert("vip_unlocked".into(), PlayerJson::from(1u32));
                                 set_sub_obj(p, sub_key, st);
-
-                                let rw: Vec<Triplet> = if !params.row_triplets.is_empty() {
-                                    params.row_triplets.clone()
-                                } else {
-                                    vec![(2, 0, gold_equiv), (4, 16_012, 3)]
-                                };
-                                let (d, hids) = grant_triplets(p, &rw, now_ts)?;
-                                delta.merge(d);
-                                summoned_hids.extend(hids);
-                                granted_triplets.extend(rw);
-                                module_pushes.push(
-                                    S2cEnvelope::push(
-                                        push_cb,
-                                        Value::map([
-                                            ("id", Value::Int(target_id as i32)),
-                                            ("vipExp", u64_to_amf3(gold_equiv)),
-                                            ("voucherNum", Value::Int(0)),
-                                        ]),
-                                    )
-                                    .with_time(now_i64),
-                                );
+                                let rw = if !params.row_triplets.is_empty() { params.row_triplets.clone() } else { vec![(2, 0, gold_equiv), (4, 16_012, 3)] };
+                                apply_rw(p, &rw)?;
+                                module_pushes.push(push_normal(push_cb, target_id));
                             }
                             _ => {
-                                let rw: Vec<Triplet> = if !params.row_triplets.is_empty() {
-                                    params.row_triplets.clone()
-                                } else {
-                                    vec![(2, 0, gold_equiv)]
-                                };
-                                let (d, hids) = grant_triplets(p, &rw, now_ts)?;
-                                delta.merge(d);
-                                summoned_hids.extend(hids);
-                                granted_triplets.extend(rw);
+                                let rw = if !params.row_triplets.is_empty() { params.row_triplets.clone() } else { vec![(2, 0, gold_equiv)] };
+                                apply_rw(p, &rw)?;
                                 show_gain_popup = true;
                             }
                         }
                     }
                     _ => {
-                        // Standard `"00"` Gold Pack + First-Recharge Bonus!
                         let base_nb = params.row_base_reward.unwrap_or(gold_equiv);
                         let pay_key = params.pay_id.max(1).to_string();
-                        let mut bought_ids = p
-                            .va_recharge
-                            .get("bought_pay_ids")
-                            .and_then(PlayerJson::as_object)
-                            .cloned()
-                            .unwrap_or_default();
-                        let is_first_for_pack = !bought_ids.contains_key(&pay_key);
-                        let bonus_nb = if is_first_for_pack {
+                        let mut bought_ids = p.va_recharge.get("bought_pay_ids").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                        let bonus_nb = if !bought_ids.contains_key(&pay_key) {
                             params.row_first_reward.unwrap_or(base_nb)
                         } else {
                             params.row_extra_reward.unwrap_or(0)
                         };
                         bought_ids.insert(pay_key, PlayerJson::from(1u32));
-                        p.va_recharge
-                            .insert("bought_pay_ids".into(), PlayerJson::Object(bought_ids));
-
+                        p.va_recharge.insert("bought_pay_ids".into(), PlayerJson::Object(bought_ids));
                         let total_gold = base_nb.saturating_add(bonus_nb);
                         p.grant_currency(CurrencyType::Gold, total_gold, now_ts);
                         granted_triplets.push((2, 0, total_gold));
@@ -2358,27 +2174,24 @@ pub fn try_handle_event_or_pay_rpc(
                     }
                 }
                 Ok(())
-            });
-
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
+            }) {
+                return rpc_err(map_player_err(e));
             }
 
             if unlocked_tm_high_fund {
-                gameplay.trader_shop.unlock_high_fund(uid, now_ts);
-                if let Some(ts_dto) = gameplay.trader_shop.export_player_state(uid) {
+                ctx.gameplay.trader_shop.unlock_high_fund(uid, now_ts);
+                if let Some(ts_dto) = ctx.gameplay.trader_shop.export_player_state(uid) {
                     let ts_json = crate::bridge::dto_to_player_json(&ts_dto);
-                    let _ = store.mutate_player(uid, now_ts, |p| {
+                    let _ = ctx.store.mutate_player(uid, now_ts, |p| {
                         p.raffle_state.insert("gp_trader_shop".into(), ts_json);
                         Ok(())
                     });
                 }
             }
 
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
+            resync_gameplay_with_store(ctx.store, ctx.gameplay, ctx.data_store, uid);
+            let updated = ctx.store.get_player(uid).expect("exists");
             let pid = updated.pid.clone();
-
             let mut pushes = Vec::new();
             if let Some(hp) = build_new_heroes_env(updated, &summoned_hids, effective_is_tm, now_i64) {
                 pushes.push(hp);
@@ -2389,22 +2202,19 @@ pub fn try_handle_event_or_pay_rpc(
             pushes.push(build_user_update_env(updated, effective_is_tm, now_i64));
             pushes.extend(module_pushes);
 
-            let ret = Value::map([
-                ("ret", Value::String("ok".into())),
-                ("pay_type", Value::String(params.pay_type)),
-                ("pay_id", Value::Int(params.pay_id as i32)),
-                ("buy_type", Value::Int(params.buy_type as i32)),
-                ("item_id", Value::Int(params.item_id as i32)),
-                ("vip_exp_added", u64_to_amf3(gold_equiv)),
-                ("vip", Value::Int(updated.vip as i32)),
-                ("vip_exp", u64_to_amf3(updated.vip_exp)),
-                (
-                    "gold_recharge_accum_all",
-                    u64_to_amf3(updated.gold_recharge_accum_all),
-                ),
-                ("show_gain_popup", Value::Bool(show_gain_popup)),
-                ("reward", triplets_to_amf3(&granted_triplets)),
-            ]);
+            let ret = vmap!(
+                "ret" => "ok",
+                "pay_type" => params.pay_type,
+                "pay_id" => params.pay_id as i32,
+                "buy_type" => params.buy_type as i32,
+                "item_id" => params.item_id as i32,
+                "vip_exp_added" => gold_equiv,
+                "vip" => updated.vip as i32,
+                "vip_exp" => updated.vip_exp,
+                "gold_recharge_accum_all" => updated.gold_recharge_accum_all,
+                "show_gain_popup" => show_gain_popup,
+                "reward" => triplets_to_amf3(&granted_triplets),
+            );
             Some(Ok(PlayerRpcSuccess {
                 ret,
                 caller_pushes: pushes,
@@ -2414,75 +2224,40 @@ pub fn try_handle_event_or_pay_rpc(
         }
 
         // ====================================================================
-        // `Ưu Đãi Mỗi Ngày / Tuần / Tháng / Shop / Quà` (`[tm]dailyDiscount.*`)
+        // `dailyDiscount.*`, `activityDailyRecharge2.*`, `activityWeekGift.*`, `activityQuarter.*`
         // ====================================================================
-        "dailyDiscount.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = NormalizedDailyState::load(profile, now_ts);
-            Some(Ok(PlayerRpcSuccess {
-                ret: st.to_get_info_value(),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
         "dailyDiscount.receive" => {
             let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_daily_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             let Some(row) = ACT_DAILY_ROWS.iter().find(|r| r.id == id && (1..=4).contains(&r.id)) else {
-                return Some(Err("invalid_daily_id".into()));
+                return rpc_err("invalid_daily_id");
             };
-            let mut delta = BagDelta::new();
-            let mut hids = Vec::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = NormalizedDailyState::load(p, now_ts);
-                if st.is_bought(id) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                if id != 1 && !st.is_prebuy_active() {
-                    return Err(PlayerError::InvalidParameter("prebuy_not_active".into()));
-                }
-                let mut combined = Vec::with_capacity(row.reward1.len() + row.reward2.len());
-                combined.extend_from_slice(row.reward1);
-                combined.extend_from_slice(row.reward2);
-                let (d, hs) = grant_triplets(p, &combined, now_ts)?;
-                delta.merge(d);
-                hids.extend(hs);
-                st.mark_bought(id);
-                st.maybe_bump_day_rec_num(false);
-                st.save(p);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(hp) = build_new_heroes_env(updated, &hids, is_tm, now_i64) {
-                pushes.push(hp);
-            }
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+            mutate_grant(
+                &mut ctx,
+                |p| {
+                    let mut st = NormalizedDailyState::load(p, now_ts);
+                    if st.is_bought(id) {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                    }
+                    if id != 1 && !st.is_prebuy_active() {
+                        return Err(PlayerError::InvalidParameter("prebuy_not_active".into()));
+                    }
+                    let combined: Vec<Triplet> = row.reward1.iter().chain(row.reward2).copied().collect();
+                    let (d, hs) = grant_triplets(p, &combined, now_ts)?;
+                    st.mark_bought(id);
+                    st.maybe_bump_day_rec_num(false);
+                    st.save(p);
+                    Ok((d, hs, ()))
+                },
+                |_, ()| Value::String("ok".into()),
+            )
         }
 
-        "dailyDiscount.receiveAllReward" => {
-            let mut delta = BagDelta::new();
-            let mut hids = Vec::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+        "dailyDiscount.receiveAllReward" => mutate_grant(
+            &mut ctx,
+            |p| {
                 let mut st = NormalizedDailyState::load(p, now_ts);
                 let max_id = if st.is_prebuy_active() { 4u32 } else { 1u32 };
                 let mut combined = Vec::new();
@@ -2499,224 +2274,104 @@ pub fn try_handle_event_or_pay_rpc(
                     return Err(PlayerError::InvalidParameter("nothing_to_claim".into()));
                 }
                 let (d, hs) = grant_triplets(p, &combined, now_ts)?;
-                delta.merge(d);
-                hids.extend(hs);
                 st.maybe_bump_day_rec_num(true);
                 st.save(p);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(hp) = build_new_heroes_env(updated, &hids, is_tm, now_i64) {
-                pushes.push(hp);
-            }
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
+                Ok((d, hs, ()))
+            },
+            |_, ()| Value::String("ok".into()),
+        ),
 
         "dailyDiscount.redeem" => {
-            let shop_id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_shop_id") {
-                Ok(Some(id)) => id,
-                Ok(None) | Err(_) => return Some(Err("invalid_shop_id".into())),
+            let Ok(Some(shop_id)) = parse_optional_positive_u32(arg_val(req, 0), "invalid_shop_id") else {
+                return rpc_err("invalid_shop_id");
             };
             let num = match parse_optional_positive_u32(arg_val(req, 1), "invalid_buy_num") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if num > 99 {
-                return Some(Err("invalid_buy_num".into()));
+                return rpc_err("invalid_buy_num");
             }
             let Some(&(_, out_tid, out_unit_qty, ticket_cost, degree_limit)) =
                 ACT_DAILY_SHOP_ROWS.iter().find(|&&(id, _, _, _, _)| id == shop_id)
             else {
-                return Some(Err("invalid_shop_id".into()));
+                return rpc_err("invalid_shop_id");
             };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut st = NormalizedDailyState::load(p, now_ts);
                 let k = shop_id.to_string();
                 let used = st.redeem.get(&k).and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
-                let next_used = used.checked_add(num).ok_or_else(|| {
+                let next_used = used.checked_add(num).filter(|&n| n <= degree_limit).ok_or_else(|| {
                     PlayerError::InvalidParameter("redeem_limit_exceeded".into())
                 })?;
-                if next_used > degree_limit {
-                    return Err(PlayerError::InvalidParameter("redeem_limit_exceeded".into()));
-                }
-                let total_tickets = ticket_cost.checked_mul(num).ok_or_else(|| {
-                    PlayerError::InvalidParameter("invalid_buy_num".into())
-                })?;
-                let (_, d_sub) = p.remove_item_by_template_with_delta(14_374, total_tickets)?;
-                delta.merge(d_sub);
-                let (d_add, _) = grant_triplets(
-                    p,
-                    &[(4, out_tid, u64::from(out_unit_qty) * u64::from(num))],
-                    now_ts,
-                )?;
-                delta.merge(d_add);
+                let total_tickets = ticket_cost.checked_mul(num).ok_or_else(|| PlayerError::InvalidParameter("invalid_buy_num".into()))?;
+                let (_, mut delta) = p.remove_item_by_template_with_delta(14_374, total_tickets)?;
+                delta.merge(grant_triplets(p, &[(4, out_tid, u64::from(out_unit_qty) * u64::from(num))], now_ts)?.0);
                 st.redeem.insert(k, PlayerJson::from(next_used));
                 st.save(p);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(delta)
+            })
         }
 
         "dailyDiscount.recRechargeReward" => {
             let mid = match parse_optional_nonneg_u32(arg_val(req, 0), "invalid_point_id") {
                 Ok(opt) => opt.unwrap_or(0),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
-            let Some(&(_, req_pt, reward_tid)) =
-                ACT_DAILY_POINT_ROWS.iter().find(|&&(id, _, _)| id == mid)
-            else {
-                return Some(Err("invalid_point_id".into()));
+            let Some(&(_, req_pt, reward_tid)) = ACT_DAILY_POINT_ROWS.iter().find(|&&(id, _, _)| id == mid) else {
+                return rpc_err("invalid_point_id");
             };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut st = NormalizedDailyState::load(p, now_ts);
                 let k = mid.to_string();
-                if st.point_claimed.get(&k).and_then(PlayerJson::as_u64).unwrap_or(0) == 3 {
+                if obj_u64(&st.point_claimed, &k, 0) == 3 {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
                 if st.recharge_sum < req_pt {
                     return Err(PlayerError::InvalidParameter("recharge_points_not_enough".into()));
                 }
-                let (d_add, _) = grant_triplets(p, &[(4, reward_tid, 1)], now_ts)?;
-                delta.merge(d_add);
+                let (delta, _) = grant_triplets(p, &[(4, reward_tid, 1)], now_ts)?;
                 st.point_claimed.insert(k, PlayerJson::from(3u32));
                 st.save(p);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(delta)
+            })
         }
 
         "dailyDiscount.useVoucher" => {
             let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_daily_id") {
                 Ok(opt) => opt.unwrap_or(2),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(2..=12).contains(&id) {
-                return Some(Err("invalid_daily_id".into()));
+                return rpc_err("invalid_daily_id");
             }
-            let vip_exp = ACT_DAILY_ROWS
-                .iter()
-                .find(|r| r.id == id)
-                .map_or(60, |r| r.goldprice.max(10));
-            let mut delta = BagDelta::new();
-            let mut hids = Vec::new();
-            let mut push_opt = None;
-            let res = store.mutate_player(uid, now_ts, |p| {
-                delta.merge(try_consume_any_voucher_ticket(p, &[19_901, 19_902, 14_375], now_ts));
-                record_full_recharge_with_festivals(p, vip_exp, now_ts);
+            let vip_exp = ACT_DAILY_ROWS.iter().find(|r| r.id == id).map_or(60, |r| r.goldprice.max(10));
+            mutate_voucher(&mut ctx, &[19_901, 19_902, 14_375], vip_exp, |p| {
                 let (d, hs, push, _) = fulfill_act_daily_purchase(p, id, vip_exp, is_tm, now_ts)?;
-                delta.merge(d);
-                hids.extend(hs);
-                push_opt = Some(push);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let pid = updated.pid.clone();
-            let mut pushes = Vec::new();
-            if let Some(hp) = build_new_heroes_env(updated, &hids, is_tm, now_i64) {
-                pushes.push(hp);
-            }
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            if let Some(mp) = push_opt {
-                pushes.push(mp);
-            }
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: Some(pid),
-            }))
-        }
-
-        // ====================================================================
-        // `Quà Ngày` (`[tm]activityDailyRecharge2.*`)
-        // ====================================================================
-        "activityDailyRecharge2.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let day_bucket = now_ts / 86_400;
-            let m2 = get_sub_obj(profile, "daily_recharge2");
-            let buy_info = if obj_u64(&m2, "day_bucket", u64::MAX) == day_bucket {
-                player_json_to_amf3(&PlayerJson::Object(obj_nested(&m2, "buy_info")))
-            } else {
-                Value::empty_array()
-            };
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([("buyInfo", buy_info)]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok((d, hs, push))
+            })
         }
 
         "activityDailyRecharge2.useVoucher" => {
             let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_daily_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=5).contains(&id) {
-                return Some(Err("invalid_daily_id".into()));
+                return rpc_err("invalid_daily_id");
             }
-            let row = DAILY_RECHARGE2_ROWS
-                .iter()
-                .find(|r| r.id == id)
-                .unwrap_or(&DAILY_RECHARGE2_ROWS[0]);
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let day_bucket = now_ts / 86_400;
+            let row = DAILY_RECHARGE2_ROWS.iter().find(|r| r.id == id).unwrap_or(&DAILY_RECHARGE2_ROWS[0]);
+            let day_bucket = now_ts / 86_400;
+            if let Some(p) = ctx.store.get_player(uid) {
+                let m2 = get_sub_obj(p, "daily_recharge2");
+                if obj_u64(&m2, "day_bucket", u64::MAX) == day_bucket
+                    && (obj_u64(&obj_nested(&m2, "buy_info"), &row.id.to_string(), 0) as u32) >= row.limit
+                {
+                    return rpc_err("invalid_parameter:daily_limit_reached");
+                }
+            }
+            let cb = if is_tm { "tmActivityDailyRecharge2.update" } else { "activityDailyRecharge2.update" };
+            mutate_voucher(&mut ctx, &[19_901, 19_902], row.goldprice, |p| {
                 let mut m2 = get_sub_obj(p, "daily_recharge2");
                 if obj_u64(&m2, "day_bucket", u64::MAX) != day_bucket {
                     m2.clear();
@@ -2728,86 +2383,29 @@ pub fn try_handle_event_or_pay_rpc(
                 if cur_n >= row.limit {
                     return Err(PlayerError::InvalidParameter("daily_limit_reached".into()));
                 }
-                delta.merge(try_consume_any_voucher_ticket(p, &[19_901, 19_902], now_ts));
-                record_full_recharge_with_festivals(p, row.goldprice, now_ts);
-                let (d_add, _) = grant_triplets(p, row.reward, now_ts)?;
-                delta.merge(d_add);
+                let (d, _) = grant_triplets(p, row.reward, now_ts)?;
                 bi.insert(k, PlayerJson::from(cur_n + 1));
                 m2.insert("buy_info".into(), PlayerJson::Object(bi));
                 set_sub_obj(p, "daily_recharge2", m2);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let pid = updated.pid.clone();
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            let cb = if is_tm {
-                "tmActivityDailyRecharge2.update"
-            } else {
-                "activityDailyRecharge2.update"
-            };
-            pushes.push(
-                S2cEnvelope::push(
+                let push = S2cEnvelope::push(
                     cb,
-                    Value::map([
-                        ("id", Value::Int(row.id as i32)),
-                        ("reward", triplets_to_amf3(row.reward)),
-                        ("vipExp", u64_to_amf3(row.goldprice)),
-                        ("voucher", Value::Bool(false)),
-                        ("voucherNum", Value::Int(0)),
-                    ]),
+                    vmap!("id" => row.id as i32, "reward" => triplets_to_amf3(row.reward), "vipExp" => row.goldprice, "voucher" => false, "voucherNum" => 0),
                 )
-                .with_time(now_i64),
-            );
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: Some(pid),
-            }))
-        }
-
-        // ====================================================================
-        // `Quà Siêu Ưu Đãi` (`[tm]activityWeekGift.*`)
-        // ====================================================================
-        "activityWeekGift.getInfo" => {
-            let mut wg_opt = None;
-            let mut lv = 1u32;
-            let res = store.mutate_player(uid, now_ts, |p| {
-                lv = p.level.max(1);
-                wg_opt = Some(ensure_week_gift_state(p, now_ts));
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            let wg = wg_opt.expect("set above");
-            Some(Ok(PlayerRpcSuccess {
-                ret: build_week_gift_info_value(&wg, lv),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                .with_time(now_i64);
+                Ok((d, Vec::new(), push))
+            })
         }
 
         "activityWeekGift.buyGift" | "activityWeekGift.receiveReward" => {
             let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_week_gift_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             let Some(row) = ACT_WEEK_GIFT_ROWS.iter().find(|r| r.id == id) else {
-                return Some(Err("invalid_week_gift_id".into()));
+                return rpc_err("invalid_week_gift_id");
             };
             let is_buy_call = m == "activityWeekGift.buyGift";
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut wg = ensure_week_gift_state(p, now_ts);
                 let tab_key = if row.tabs == 1 { "day_gift" } else { "week_gift" };
                 let mut tab_map = obj_nested(&wg, tab_key);
@@ -2815,8 +2413,7 @@ pub fn try_handle_event_or_pay_rpc(
                 let mut cell = obj_nested(&tab_map, &k);
                 let rec = obj_u64(&cell, "received_num", 0) as u32;
                 let mut tot = obj_u64(&cell, "total", 0) as u32;
-
-                if row.kind == 1 {
+                let delta = if row.kind == 1 {
                     if rec >= row.buy_times {
                         return Err(PlayerError::InvalidParameter("already_bought".into()));
                     }
@@ -2824,9 +2421,9 @@ pub fn try_handle_event_or_pay_rpc(
                         p.consume_currency(CurrencyType::Gold, row.gold_cost, now_ts)?;
                     }
                     let (d, _) = grant_triplets(p, row.reward, now_ts)?;
-                    delta.merge(d);
                     cell.insert("received_num".into(), PlayerJson::from(rec + 1));
                     cell.insert("total".into(), PlayerJson::from((tot + 1).max(rec + 1)));
+                    d
                 } else {
                     if is_buy_call {
                         return Err(PlayerError::InvalidParameter("recharge_required".into()));
@@ -2838,474 +2435,226 @@ pub fn try_handle_event_or_pay_rpc(
                         return Err(PlayerError::InvalidParameter("not_unlocked_or_claimed".into()));
                     }
                     let (d, _) = grant_triplets(p, row.reward, now_ts)?;
-                    delta.merge(d);
                     cell.insert("received_num".into(), PlayerJson::from(rec + 1));
                     cell.insert("total".into(), PlayerJson::from(tot));
-                }
+                    d
+                };
                 tab_map.insert(k, PlayerJson::Object(cell));
                 wg.insert(tab_key.into(), PlayerJson::Object(tab_map));
                 set_sub_obj(p, "act_week_gift", wg);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        // ====================================================================
-        // `Tam Quốc Chí Tôn Lệnh` (`[tm]activityQuarter.*`)
-        // ====================================================================
-        "activityQuarter.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            Some(Ok(PlayerRpcSuccess {
-                ret: build_quarter_info_value(profile, now_ts),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(delta)
+            })
         }
 
         "activityQuarter.recReward" => {
             let idx_u32 = match parse_optional_positive_u32(arg_val(req, 0), "invalid_quarter_index") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=4).contains(&idx_u32) {
-                return Some(Err("invalid_quarter_index".into()));
+                return rpc_err("invalid_quarter_index");
             }
-            let mut delta = BagDelta::new();
-            let mut info_opt = None;
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let day_bucket = now_ts / 86_400;
-                let mut q = get_sub_obj(p, "act_quarter");
-                let is_active = obj_u64(&q, "end_time", 0) > now_ts;
-                let weekly_active = is_card_pass_recharged(p, "act_weekly");
-                let monthly_active = is_card_pass_recharged(p, "act_monthly");
-                let unlocked = match idx_u32 {
-                    1 => is_active,
-                    2 => is_active && weekly_active && monthly_active,
-                    3 => is_active && monthly_active,
-                    _ => is_active && weekly_active,
-                };
-                if !unlocked {
-                    return Err(PlayerError::InvalidParameter("quarter_slot_locked".into()));
-                }
-                let mut rec_map = if obj_u64(&q, "rec_day_bucket", u64::MAX) == day_bucket {
-                    obj_nested(&q, "reward_rec")
-                } else {
-                    BTreeMap::new()
-                };
-                let k = idx_u32.to_string();
-                if rec_map.get(&k).and_then(PlayerJson::as_bool) == Some(true) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                let (d, _) = grant_triplets(p, QUARTER_REWARDS[(idx_u32 - 1) as usize], now_ts)?;
-                delta.merge(d);
-                rec_map.insert(k, PlayerJson::Bool(true));
-                q.insert("rec_day_bucket".into(), PlayerJson::from(day_bucket));
-                q.insert("reward_rec".into(), PlayerJson::Object(rec_map));
-                set_sub_obj(p, "act_quarter", q);
-                info_opt = Some(build_quarter_info_value(p, now_ts));
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: info_opt.expect("set above"),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+            ctx.mutate_sync(
+                |p| {
+                    let day_bucket = now_ts / 86_400;
+                    let mut q = get_sub_obj(p, "act_quarter");
+                    let is_active = obj_u64(&q, "end_time", 0) > now_ts;
+                    let (weekly_active, monthly_active) = (is_card_pass_recharged(p, "act_weekly"), is_card_pass_recharged(p, "act_monthly"));
+                    let unlocked = match idx_u32 {
+                        1 => is_active,
+                        2 => is_active && weekly_active && monthly_active,
+                        3 => is_active && monthly_active,
+                        _ => is_active && weekly_active,
+                    };
+                    if !unlocked {
+                        return Err(PlayerError::InvalidParameter("quarter_slot_locked".into()));
+                    }
+                    let mut rec_map = if obj_u64(&q, "rec_day_bucket", u64::MAX) == day_bucket { obj_nested(&q, "reward_rec") } else { BTreeMap::new() };
+                    let k = idx_u32.to_string();
+                    if obj_bool(&rec_map, &k, false) {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                    }
+                    let (delta, _) = grant_triplets(p, QUARTER_REWARDS[(idx_u32 - 1) as usize], now_ts)?;
+                    rec_map.insert(k, PlayerJson::Bool(true));
+                    q.insert("rec_day_bucket".into(), PlayerJson::from(day_bucket));
+                    q.insert("reward_rec".into(), PlayerJson::Object(rec_map));
+                    set_sub_obj(p, "act_quarter", q);
+                    Ok((delta, build_quarter_info_value(p, now_ts)))
+                },
+                |_, info| info,
+            )
         }
 
         "activityQuarter.useVoucher" => {
-            let mut delta = BagDelta::new();
-            let mut info_opt = None;
-            let res = store.mutate_player(uid, now_ts, |p| {
-                delta.merge(try_consume_any_voucher_ticket(p, &[19_901, 19_902], now_ts));
-                record_full_recharge_with_festivals(p, 5_800, now_ts);
+            let cb = if is_tm { "tmActivityQuarter.update" } else { "activityQuarter.update" };
+            mutate_voucher(&mut ctx, &[19_901, 19_902], 5_800, |p| {
                 activate_quarter_pass(p, now_ts);
-                info_opt = Some(build_quarter_info_value(p, now_ts));
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let pid = updated.pid.clone();
-            let info = info_opt.expect("set above");
-            let cb = if is_tm {
-                "tmActivityQuarter.update"
-            } else {
-                "activityQuarter.update"
-            };
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            pushes.push(
-                S2cEnvelope::push(
-                    cb,
-                    Value::map([
-                        ("vipExp", Value::Int(5_800)),
-                        ("voucher", Value::Bool(false)),
-                        ("info", info),
-                    ]),
-                )
-                .with_time(now_i64),
-            );
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: Some(pid),
-            }))
+                let info = build_quarter_info_value(p, now_ts);
+                let push = S2cEnvelope::push(cb, vmap!("vipExp" => 5_800, "voucher" => false, "info" => info)).with_time(now_i64);
+                Ok((BagDelta::new(), Vec::new(), push))
+            })
         }
 
         // ====================================================================
-        // `Nạp lần đầu` (`[tm]firstGift.*`)
+        // `firstGift.*`, `sign.*`, `superSign.*`, `monthCard.*`
         // ====================================================================
-        "firstGift.getRechargeGold" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            Some(Ok(PlayerRpcSuccess {
-                ret: u64_to_amf3(profile.gold_recharge_accum_all),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
         "firstGift.receiveReward" => {
             let tier = match parse_optional_positive_u32(arg_val(req, 0), "invalid_first_gift_tier") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             let Some(&(_, req_nb, rw)) = FIRST_GIFT_TIERS.iter().find(|&&(t, _, _)| t == tier) else {
-                return Some(Err("invalid_first_gift_tier".into()));
+                return rpc_err("invalid_first_gift_tier");
             };
-            let mut delta = BagDelta::new();
-            let mut hids = Vec::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                if p.gold_recharge_accum_all < req_nb {
-                    return Err(PlayerError::InvalidParameter("recharge_not_enough".into()));
-                }
-                let mut fr = p
-                    .va_recharge
-                    .get("first_recharge")
-                    .and_then(PlayerJson::as_object)
-                    .cloned()
-                    .unwrap_or_default();
-                let k = tier.to_string();
-                if fr.get(&k).and_then(PlayerJson::as_u64).unwrap_or(0) > 0 {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                let (d, hs) = grant_triplets(p, rw, now_ts)?;
-                delta.merge(d);
-                hids.extend(hs);
-                fr.insert(k, PlayerJson::from(1u32));
-                p.va_recharge
-                    .insert("first_recharge".into(), PlayerJson::Object(fr));
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(hp) = build_new_heroes_env(updated, &hids, is_tm, now_i64) {
-                pushes.push(hp);
-            }
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+            mutate_grant(
+                &mut ctx,
+                |p| {
+                    if p.gold_recharge_accum_all < req_nb {
+                        return Err(PlayerError::InvalidParameter("recharge_not_enough".into()));
+                    }
+                    let mut fr = p.va_recharge.get("first_recharge").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                    let k = tier.to_string();
+                    if obj_u64(&fr, &k, 0) > 0 {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                    }
+                    let (d, hs) = grant_triplets(p, rw, now_ts)?;
+                    fr.insert(k, PlayerJson::from(1u32));
+                    p.va_recharge.insert("first_recharge".into(), PlayerJson::Object(fr));
+                    Ok((d, hs, ()))
+                },
+                |_, ()| Value::String("ok".into()),
+            )
         }
 
-        // ====================================================================
-        // `Báo Danh` & `Báo Danh VIP` (`[tm]sign.*` & `[tm]superSign.*`)
-        // ====================================================================
-        "sign.getInfo" | "sign.getSignInfo" | "sign.getNormalInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            Some(Ok(PlayerRpcSuccess {
-                ret: build_sign_info_value(profile, now_ts),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "sign.signToday" | "sign.gainNormalSignReward" => {
-            let mut delta = BagDelta::new();
-            let mut day_num = 1u64;
-            let res = store.mutate_player(uid, now_ts, |p| {
+        "sign.signToday" | "sign.gainNormalSignReward" => ctx.mutate_sync(
+            |p| {
                 let day_bucket = now_ts / 86_400;
                 let mut sign = get_sub_obj(p, "sign");
                 let last_ts = obj_u64(&sign, "last_sign_time", 0);
                 if last_ts > 0 && (last_ts / 86_400) == day_bucket {
                     return Err(PlayerError::InvalidParameter("already_signed_today".into()));
                 }
-                day_num = obj_u64(&sign, "sign_num", 0) + 1;
+                let day_num = obj_u64(&sign, "sign_num", 0) + 1;
                 sign.insert("sign_num".into(), PlayerJson::from(day_num));
                 sign.insert("last_sign_time".into(), PlayerJson::from(now_ts));
                 sign.insert("last_sign_vip_multi".into(), PlayerJson::from(0u32));
                 set_sub_obj(p, "sign", sign);
                 let (d, _) = grant_triplets(p, &[(2, 0, 100), (4, 22_102, 1)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("ret", Value::String("ok".into())),
-                    ("sign_num", u64_to_amf3(day_num)),
-                ]),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
+                Ok((d, day_num))
+            },
+            |_, day_num| vmap!("ret" => "ok", "sign_num" => day_num),
+        ),
 
         "sign.gainVipSignReward" => {
             let req_vip = match parse_optional_nonneg_u32(arg_val(req, 0), "invalid_vip_level") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
-            let res = store.mutate_player(uid, now_ts, |p| {
-                if p.vip < req_vip {
-                    return Err(PlayerError::InvalidParameter("vip_too_low".into()));
-                }
-                let mut sign = get_sub_obj(p, "sign");
-                if obj_u64(&sign, "last_sign_vip_multi", 0) > 0 {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                sign.insert("last_sign_vip_multi".into(), PlayerJson::from(1u32));
-                set_sub_obj(p, "sign", sign);
-                p.grant_currency(CurrencyType::Gold, 100, now_ts);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([("ret", Value::String("ok".into()))]),
-                caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+            ctx.mutate_sync_user(
+                |p| {
+                    if p.vip < req_vip {
+                        return Err(PlayerError::InvalidParameter("vip_too_low".into()));
+                    }
+                    let mut sign = get_sub_obj(p, "sign");
+                    if obj_u64(&sign, "last_sign_vip_multi", 0) > 0 {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                    }
+                    sign.insert("last_sign_vip_multi".into(), PlayerJson::from(1u32));
+                    set_sub_obj(p, "sign", sign);
+                    p.grant_currency(CurrencyType::Gold, 100, now_ts);
+                    Ok(())
+                },
+                |_, ()| vmap!("ret" => "ok"),
+            )
         }
 
         "sign.gainAccSignReward" => {
             let req_days = match parse_optional_positive_u32(arg_val(req, 0), "invalid_sign_days") {
-                Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Ok(opt) => u64::from(opt.unwrap_or(1)),
+                Err(code) => return rpc_err(code),
             };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut sign = get_sub_obj(p, "sign");
-                let sign_num = obj_u64(&sign, "sign_num", 1);
-                let req_days_u64 = u64::from(req_days);
-                if sign_num < req_days_u64 {
-                    return Err(PlayerError::InvalidParameter("sign_days_not_enough".into()));
-                }
-                let mut acc = sign
-                    .get("acc_got")
-                    .and_then(PlayerJson::as_array)
-                    .map(<[PlayerJson]>::to_vec)
-                    .unwrap_or_default();
-                if acc.iter().any(|v| v.as_u64() == Some(req_days_u64)) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                acc.push(PlayerJson::from(req_days_u64));
-                sign.insert("acc_got".into(), PlayerJson::Array(acc));
-                set_sub_obj(p, "sign", sign);
-                let (d, _) = grant_triplets(p, &[(2, 0, 150), (4, 16_012, 1)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([("ret", Value::String("ok".into()))]),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+            ctx.mutate_sync(
+                |p| {
+                    let mut sign = get_sub_obj(p, "sign");
+                    if obj_u64(&sign, "sign_num", 1) < req_days {
+                        return Err(PlayerError::InvalidParameter("sign_days_not_enough".into()));
+                    }
+                    let mut acc = sign.get("acc_got").and_then(PlayerJson::as_array).map(<[PlayerJson]>::to_vec).unwrap_or_default();
+                    if acc.iter().any(|v| v.as_u64() == Some(req_days)) {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                    }
+                    acc.push(PlayerJson::from(req_days));
+                    sign.insert("acc_got".into(), PlayerJson::Array(acc));
+                    set_sub_obj(p, "sign", sign);
+                    Ok((grant_triplets(p, &[(2, 0, 150), (4, 16_012, 1)], now_ts)?.0, ()))
+                },
+                |_, ()| vmap!("ret" => "ok"),
+            )
         }
 
         "sign.gainRechargeSignReward" => {
             let raw_tier = match parse_optional_positive_u64(arg_val(req, 0), "invalid_recharge_sign_tier") {
                 Ok(opt) => opt.unwrap_or(8),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
-            let req_nb: u64 = match raw_tier {
+            let req_nb = match raw_tier {
                 1 | 8 => 8,
                 2 | 40 => 40,
                 3 | 100 => 100,
                 other => other,
             };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let day_bucket = now_ts / 86_400;
-                let mut sign = get_sub_obj(p, "sign");
-                let saved_day = obj_u64(&sign, "recharge_day_bucket", u64::MAX);
-                let today_nb = if saved_day == day_bucket {
-                    obj_u64(&sign, "today_recharge_nb", 0)
-                } else {
-                    0
-                };
-                let effective_nb = today_nb.max(p.gold_recharge_accum_all);
-                if effective_nb < req_nb {
-                    return Err(PlayerError::InvalidParameter("recharge_not_enough".into()));
-                }
-                let mut va_rs = if saved_day == day_bucket {
-                    obj_nested(&sign, "va_recharge_sign")
-                } else {
-                    BTreeMap::new()
-                };
-                let k = req_nb.to_string();
-                if va_rs.get(&k).and_then(PlayerJson::as_bool) == Some(true) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                va_rs.insert(k, PlayerJson::Bool(true));
-                for t in [8u64, 40, 100] {
-                    if effective_nb >= t {
-                        va_rs.entry(t.to_string()).or_insert(PlayerJson::Bool(false));
+            ctx.mutate_sync(
+                |p| {
+                    let day_bucket = now_ts / 86_400;
+                    let mut sign = get_sub_obj(p, "sign");
+                    let same_day = obj_u64(&sign, "recharge_day_bucket", u64::MAX) == day_bucket;
+                    let today_nb = if same_day { obj_u64(&sign, "today_recharge_nb", 0) } else { 0 };
+                    let effective_nb = today_nb.max(p.gold_recharge_accum_all);
+                    if effective_nb < req_nb {
+                        return Err(PlayerError::InvalidParameter("recharge_not_enough".into()));
                     }
-                }
-                sign.insert("recharge_day_bucket".into(), PlayerJson::from(day_bucket));
-                sign.insert("today_recharge_nb".into(), PlayerJson::from(today_nb));
-                sign.insert("va_recharge_sign".into(), PlayerJson::Object(va_rs));
-                let prev_cnt = obj_u64(&sign, "recharge_sign_num", 0);
-                sign.insert("recharge_sign_num".into(), PlayerJson::from(prev_cnt + 1));
-                sign.insert("last_recharge_sign_time".into(), PlayerJson::from(now_ts));
-                set_sub_obj(p, "sign", sign);
-
-                let rw: &[Triplet] = match req_nb {
-                    8 => &[(2, 0, 100), (4, 22_102, 2)],
-                    40 => &[(2, 0, 200), (4, 16_012, 2)],
-                    _ => &[(2, 0, 500), (4, 28_002, 1)],
-                };
-                let (d, _) = grant_triplets(p, rw, now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("ret", Value::String("ok".into())),
-                    ("tier", u64_to_amf3(req_nb)),
-                ]),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "superSign.getInfo" | "superCheckin.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let ss = get_sub_obj(profile, "super_sign");
-            let signed_days = player_json_to_amf3(&PlayerJson::Object(obj_nested(&ss, "signed")));
-            let acc_claimed_map = obj_nested(&ss, "acc_claimed");
-            let acc_num = acc_claimed_map.len() as i32;
-            let acc_claimed = player_json_to_amf3(&PlayerJson::Object(acc_claimed_map));
-            let sign_cnt = obj_u64(&ss, "sign_count", 0) as i32;
-            let cur_day = (((now_ts / 86_400) % 30) + 1) as i32;
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("cur_day", Value::Int(cur_day)),
-                    ("acc_num", Value::Int(acc_num)),
-                    ("sign_num", Value::Int(sign_cnt)),
-                    ("signed_days", signed_days.clone()),
-                    ("va_sign", signed_days),
-                    ("va_acc", acc_claimed),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                    let mut va_rs = if same_day { obj_nested(&sign, "va_recharge_sign") } else { BTreeMap::new() };
+                    let k = req_nb.to_string();
+                    if obj_bool(&va_rs, &k, false) {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                    }
+                    va_rs.insert(k, PlayerJson::Bool(true));
+                    for t in [8u64, 40, 100] {
+                        if effective_nb >= t {
+                            va_rs.entry(t.to_string()).or_insert(PlayerJson::Bool(false));
+                        }
+                    }
+                    sign.insert("recharge_day_bucket".into(), PlayerJson::from(day_bucket));
+                    sign.insert("today_recharge_nb".into(), PlayerJson::from(today_nb));
+                    sign.insert("va_recharge_sign".into(), PlayerJson::Object(va_rs));
+                    sign.insert("recharge_sign_num".into(), PlayerJson::from(obj_u64(&sign, "recharge_sign_num", 0) + 1));
+                    sign.insert("last_recharge_sign_time".into(), PlayerJson::from(now_ts));
+                    set_sub_obj(p, "sign", sign);
+                    let rw: &[Triplet] = match req_nb {
+                        8 => &[(2, 0, 100), (4, 22_102, 2)],
+                        40 => &[(2, 0, 200), (4, 16_012, 2)],
+                        _ => &[(2, 0, 500), (4, 28_002, 1)],
+                    };
+                    Ok((grant_triplets(p, rw, now_ts)?.0, ()))
+                },
+                |_, ()| vmap!("ret" => "ok", "tier" => req_nb),
+            )
         }
 
         "superSign.sign" | "superCheckin.sign" => {
             let default_day = (((now_ts / 86_400) % 30) + 1) as u32;
             let day = match parse_optional_positive_u32(arg_val(req, 0), "invalid_day") {
                 Ok(opt) => opt.unwrap_or(default_day),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=31).contains(&day) {
-                return Some(Err("invalid_day".into()));
+                return rpc_err("invalid_day");
             }
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut ss = get_sub_obj(p, "super_sign");
                 let mut signed = obj_nested(&ss, "signed");
                 let k = day.to_string();
-                if signed.get(&k).and_then(PlayerJson::as_bool) == Some(true) {
+                if obj_bool(&signed, &k, false) {
                     return Err(PlayerError::InvalidParameter("already_signed".into()));
                 }
                 signed.insert(k, PlayerJson::Bool(true));
@@ -3313,243 +2662,101 @@ pub fn try_handle_event_or_pay_rpc(
                 ss.insert("signed".into(), PlayerJson::Object(signed));
                 ss.insert("sign_count".into(), PlayerJson::from(cnt));
                 set_sub_obj(p, "super_sign", ss);
-                let (d, _) = grant_triplets(p, &[(2, 0, 100), (4, 22_102, 1)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "superSign.receiveAccReward" | "superCheckin.fetchReward" => {
-            let acc_id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_acc_id") {
-                Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
-            };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut ss = get_sub_obj(p, "super_sign");
-                let mut acc = obj_nested(&ss, "acc_claimed");
-                let k = acc_id.to_string();
-                if acc.get(&k).and_then(PlayerJson::as_bool) == Some(true) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                acc.insert(k, PlayerJson::Bool(true));
-                ss.insert("acc_claimed".into(), PlayerJson::Object(acc));
-                set_sub_obj(p, "super_sign", ss);
-                let (d, _) = grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        // ====================================================================
-        // `Thẻ Tháng / Thẻ Chí Tôn` (`[tm]monthCard.*`)
-        // ====================================================================
-        "monthCard.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            Some(Ok(PlayerRpcSuccess {
-                ret: build_month_card_info_value(profile, now_ts),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, &[(2, 0, 100), (4, 22_102, 1)], now_ts)?.0)
+            })
         }
 
         "monthCard.receiveReward" => {
             let req_card_id = match parse_optional_positive_u64(arg_val(req, 0), "invalid_card_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let day_bucket = now_ts / 86_400;
-                let mut mc = get_sub_obj(p, "month_cards");
-                let mut matched_slot = None;
-                for slot in ["1", "2"] {
-                    if let Some(card) = mc.get(slot).and_then(PlayerJson::as_object) {
-                        let cid = obj_u64(card, "card_id", 0);
-                        let sl = obj_u64(card, "slot", 0);
-                        if cid == req_card_id || sl == req_card_id {
-                            matched_slot = Some(slot.to_string());
-                            break;
-                        }
+            ctx.mutate_sync_user(
+                |p| {
+                    let day_bucket = now_ts / 86_400;
+                    let mut mc = get_sub_obj(p, "month_cards");
+                    let slot_k = ["1", "2"]
+                        .into_iter()
+                        .find(|&slot| {
+                            mc.get(slot).and_then(PlayerJson::as_object).is_some_and(|card| {
+                                obj_u64(card, "card_id", 0) == req_card_id || obj_u64(card, "slot", 0) == req_card_id
+                            })
+                        })
+                        .ok_or_else(|| PlayerError::InvalidParameter("month_card_not_bought".into()))?
+                        .to_string();
+                    let mut card = obj_nested(&mc, &slot_k);
+                    if obj_u64(&card, "end_time", 0) <= now_ts {
+                        return Err(PlayerError::InvalidParameter("month_card_expired".into()));
                     }
-                }
-                let Some(slot_k) = matched_slot else {
-                    return Err(PlayerError::InvalidParameter("month_card_not_bought".into()));
-                };
-                let mut card = obj_nested(&mc, &slot_k);
-                if obj_u64(&card, "end_time", 0) <= now_ts {
-                    return Err(PlayerError::InvalidParameter("month_card_expired".into()));
-                }
-                let prev_rec = obj_u64(&card, "receive_time", 0);
-                if prev_rec > 0 && (prev_rec / 86_400) == day_bucket {
-                    return Err(PlayerError::InvalidParameter("already_claimed_today".into()));
-                }
-                let daily_rw = obj_u64(&card, "daily_reward", if slot_k == "2" { 200 } else { 150 });
-                p.grant_currency(CurrencyType::Gold, daily_rw, now_ts);
-                card.insert("receive_time".into(), PlayerJson::from(now_ts));
-                mc.insert(slot_k, PlayerJson::Object(card));
-                set_sub_obj(p, "month_cards", mc);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                    let prev_rec = obj_u64(&card, "receive_time", 0);
+                    if prev_rec > 0 && (prev_rec / 86_400) == day_bucket {
+                        return Err(PlayerError::InvalidParameter("already_claimed_today".into()));
+                    }
+                    let daily_rw = obj_u64(&card, "daily_reward", if slot_k == "2" { 200 } else { 150 });
+                    p.grant_currency(CurrencyType::Gold, daily_rw, now_ts);
+                    card.insert("receive_time".into(), PlayerJson::from(now_ts));
+                    mc.insert(slot_k, PlayerJson::Object(card));
+                    set_sub_obj(p, "month_cards", mc);
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
         }
 
         // ====================================================================
         // Card Passes (`[tm]activityWeekly.*`, `[tm]activityMonthly.*`, `[tm]activityBeauty.*`)
         // ====================================================================
-        "activityWeekly.getInfo" | "activityMonthly.getInfo" | "activityBeauty.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let (sk, is_w) = match m {
-                "activityWeekly.getInfo" => ("act_weekly", true),
-                "activityMonthly.getInfo" => ("act_monthly", false),
-                _ => ("act_beauty", false),
-            };
-            Some(Ok(PlayerRpcSuccess {
-                ret: build_card_pass_info(profile, sk, is_w),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityWeekly.getTodayTaskFinishNum" => Some(Ok(PlayerRpcSuccess {
-            ret: Value::Int(5),
-            caller_pushes: Vec::new(),
-            peer_pushes: Vec::new(),
-            refresh_roles_pid: None,
-        })),
-
-        "activityMonthly.getActivePoint" | "activityBeauty.getActivePoint" => {
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::dense_array(vec![Value::Int(100), Value::Int(100), Value::Int(100)]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityWeekly.recTaskReward"
-        | "activityMonthly.recTaskReward"
-        | "activityBeauty.recTaskReward" => {
+        "activityWeekly.recTaskReward" | "activityMonthly.recTaskReward" | "activityBeauty.recTaskReward" => {
             let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_task_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=3).contains(&id) {
-                return Some(Err("invalid_task_id".into()));
+                return rpc_err("invalid_task_id");
             }
             let (sk, coin_pt, pill_tid) = match m {
                 "activityWeekly.recTaskReward" => ("act_weekly", 73u32, 22_102u32),
                 "activityMonthly.recTaskReward" => ("act_monthly", 74u32, 22_202u32),
                 _ => ("act_beauty", 90u32, 16_012u32),
             };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut st = get_sub_obj(p, sk);
                 let mut vt = obj_nested(&st, "vaTask");
                 let k = id.to_string();
-                if vt.get(&k).and_then(PlayerJson::as_bool) == Some(true) {
+                if obj_bool(&vt, &k, false) {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
                 vt.insert(k, PlayerJson::Bool(true));
                 st.insert("vaTask".into(), PlayerJson::Object(vt));
                 set_sub_obj(p, sk, st);
-                let (d, _) = grant_triplets(p, &[(coin_pt, 0, 10), (4, pill_tid, 1)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, &[(coin_pt, 0, 10), (4, pill_tid, 1)], now_ts)?.0)
+            })
         }
 
-        "activityWeekly.recScoreReward"
-        | "activityMonthly.recScoreReward"
-        | "activityBeauty.recScoreReward" => {
+        "activityWeekly.recScoreReward" | "activityMonthly.recScoreReward" | "activityBeauty.recScoreReward" => {
             let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_score_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=3).contains(&id) {
-                return Some(Err("invalid_score_id".into()));
+                return rpc_err("invalid_score_id");
             }
             let sk = match m {
                 "activityWeekly.recScoreReward" => "act_weekly",
                 "activityMonthly.recScoreReward" => "act_monthly",
                 _ => "act_beauty",
             };
-            let req_score = u64::from(id) * 10;
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut st = get_sub_obj(p, sk);
                 if obj_u64(&st, "recharge", 0) == 0 {
                     return Err(PlayerError::InvalidParameter("pass_not_recharged".into()));
                 }
-                if obj_u64(&st, "score", 0) < req_score {
+                if obj_u64(&st, "score", 0) < u64::from(id) * 10 {
                     return Err(PlayerError::InvalidParameter("score_not_enough".into()));
                 }
                 let mut vs = obj_nested(&st, "vaScore");
                 let k = id.to_string();
-                if vs.get(&k).and_then(PlayerJson::as_bool) == Some(true) {
+                if obj_bool(&vs, &k, false) {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
                 vs.insert(k, PlayerJson::Bool(true));
@@ -3560,26 +2767,8 @@ pub fn try_handle_event_or_pay_rpc(
                     2 => &[(4, 16_012, 2)],
                     _ => &[(4, 28_002, 2)],
                 };
-                let (d, _) = grant_triplets(p, rw, now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, rw, now_ts)?.0)
+            })
         }
 
         "activityWeekly.oneKeyRec" | "activityMonthly.oneKeyRec" | "activityBeauty.oneKeyRec" => {
@@ -3588,14 +2777,14 @@ pub fn try_handle_event_or_pay_rpc(
                 "activityMonthly.oneKeyRec" => ("act_monthly", 74u32),
                 _ => ("act_beauty", 90u32),
             };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
+                let mut delta = BagDelta::new();
                 let mut st = get_sub_obj(p, sk);
                 let mut vt = obj_nested(&st, "vaTask");
                 let mut rw = Vec::new();
                 for id in 1..=3u32 {
                     let k = id.to_string();
-                    if vt.get(&k).and_then(PlayerJson::as_bool) != Some(true) {
+                    if !obj_bool(&vt, &k, false) {
                         vt.insert(k, PlayerJson::Bool(true));
                         rw.push((coin_pt, 0, 10));
                         rw.push((4, 22_102, 1));
@@ -3604,8 +2793,7 @@ pub fn try_handle_event_or_pay_rpc(
                 st.insert("vaTask".into(), PlayerJson::Object(vt));
                 set_sub_obj(p, sk, st);
                 if !rw.is_empty() {
-                    let (d, _) = grant_triplets(p, &rw, now_ts)?;
-                    delta.merge(d);
+                    delta.merge(grant_triplets(p, &rw, now_ts)?.0);
                 }
                 let mut st2 = get_sub_obj(p, sk);
                 if obj_u64(&st2, "recharge", 0) == 1 {
@@ -3614,7 +2802,7 @@ pub fn try_handle_event_or_pay_rpc(
                     let mut srw = Vec::new();
                     for id in 1..=3u32 {
                         let k = id.to_string();
-                        if sc >= u64::from(id) * 10 && vs.get(&k).and_then(PlayerJson::as_bool) != Some(true) {
+                        if sc >= u64::from(id) * 10 && !obj_bool(&vs, &k, false) {
                             vs.insert(k, PlayerJson::Bool(true));
                             srw.push((2, 0, 100));
                         }
@@ -3622,147 +2810,38 @@ pub fn try_handle_event_or_pay_rpc(
                     st2.insert("vaScore".into(), PlayerJson::Object(vs));
                     set_sub_obj(p, sk, st2);
                     if !srw.is_empty() {
-                        let (d, _) = grant_triplets(p, &srw, now_ts)?;
-                        delta.merge(d);
+                        delta.merge(grant_triplets(p, &srw, now_ts)?.0);
                     }
                 }
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(delta)
+            })
         }
 
         "activityWeekly.useVoucher" | "activityMonthly.useVoucher" | "activityBeauty.useVoucher" => {
             let (sk, cb, vip_exp, rw): (&str, &str, u64, &[Triplet]) = match m {
-                "activityWeekly.useVoucher" => (
-                    "act_weekly",
-                    if is_tm { "tmActivityWeekly.update" } else { "activityWeekly.update" },
-                    240,
-                    &[(2, 0, 300), (4, 22_102, 5)],
-                ),
-                "activityMonthly.useVoucher" => (
-                    "act_monthly",
-                    if is_tm { "tmActivityMonthly.update" } else { "activityMonthly.update" },
-                    600,
-                    &[(2, 0, 600), (4, 16_012, 5)],
-                ),
-                _ => (
-                    "act_beauty",
-                    if is_tm { "tmActivityBeauty.update" } else { "activityBeauty.update" },
-                    600,
-                    &[(2, 0, 600), (4, 22_102, 5)],
-                ),
+                "activityWeekly.useVoucher" => ("act_weekly", if is_tm { "tmActivityWeekly.update" } else { "activityWeekly.update" }, 240, &[(2, 0, 300), (4, 22_102, 5)]),
+                "activityMonthly.useVoucher" => ("act_monthly", if is_tm { "tmActivityMonthly.update" } else { "activityMonthly.update" }, 600, &[(2, 0, 600), (4, 16_012, 5)]),
+                _ => ("act_beauty", if is_tm { "tmActivityBeauty.update" } else { "activityBeauty.update" }, 600, &[(2, 0, 600), (4, 22_102, 5)]),
             };
-            let mut delta = BagDelta::new();
-            let mut push_opt = None;
-            let res = store.mutate_player(uid, now_ts, |p| {
-                delta.merge(try_consume_any_voucher_ticket(p, &[19_901, 19_902], now_ts));
-                record_full_recharge_with_festivals(p, vip_exp, now_ts);
+            mutate_voucher(&mut ctx, &[19_901, 19_902], vip_exp, |p| {
                 let (d, _, push) = activate_card_pass(p, sk, cb, vip_exp, rw, now_ts)?;
-                delta.merge(d);
-                push_opt = Some(push);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let pid = updated.pid.clone();
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            if let Some(mp) = push_opt {
-                pushes.push(mp);
-            }
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: Some(pid),
-            }))
+                Ok((d, Vec::new(), push))
+            })
         }
 
         // ====================================================================
-        // VIP Benefits (`[tm]vipBenefit.*`, `[tm]weekGift.buy`)
+        // VIP Benefits, Growth & Funds
         // ====================================================================
-        "vipBenefit.getBenefitInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let day_bucket = now_ts / 86_400;
-            let vb = get_sub_obj(profile, "vip_benefit");
-            let daily = if obj_u64(&vb, "day_bucket", u64::MAX) == day_bucket {
-                vb.get("daily")
-                    .and_then(PlayerJson::as_array)
-                    .map(|arr| {
-                        Value::dense_array(
-                            arr.iter()
-                                .filter_map(|v| v.as_u64().map(|n| Value::Int(n as i32)))
-                                .collect(),
-                        )
-                    })
-                    .unwrap_or_else(Value::empty_array)
-            } else {
-                Value::empty_array()
-            };
-            let weekly = vb
-                .get("weekly")
-                .and_then(PlayerJson::as_array)
-                .map(|arr| {
-                    Value::dense_array(
-                        arr.iter()
-                            .filter_map(|v| v.as_u64().map(|n| Value::Int(n as i32)))
-                            .collect(),
-                    )
-                })
-                .unwrap_or_else(Value::empty_array);
-            let buy_info = player_json_to_amf3(&PlayerJson::Object(obj_nested(&vb, "week_gift_buy")));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("daily", daily),
-                    ("weekly", weekly),
-                    (
-                        "weekGift",
-                        Value::map([
-                            ("time", u64_to_amf3(now_ts)),
-                            ("buyInfo", buy_info),
-                        ]),
-                    ),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
         "vipBenefit.makeDailyBenefit" | "vipBenefit.makeWeeklyBenefit" => {
             let vip_req = match parse_optional_nonneg_u32(arg_val(req, 0), "invalid_vip_level") {
                 Ok(opt) => opt.unwrap_or(0),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if vip_req > 16 {
-                return Some(Err("invalid_vip_level".into()));
+                return rpc_err("invalid_vip_level");
             }
             let is_daily = m == "vipBenefit.makeDailyBenefit";
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 if p.vip < vip_req {
                     return Err(PlayerError::InvalidParameter("vip_too_low".into()));
                 }
@@ -3770,10 +2849,7 @@ pub fn try_handle_event_or_pay_rpc(
                 let mut vb = get_sub_obj(p, "vip_benefit");
                 let arr_key = if is_daily { "daily" } else { "weekly" };
                 let mut arr = if !is_daily || obj_u64(&vb, "day_bucket", u64::MAX) == day_bucket {
-                    vb.get(arr_key)
-                        .and_then(PlayerJson::as_array)
-                        .map(<[PlayerJson]>::to_vec)
-                        .unwrap_or_default()
+                    vb.get(arr_key).and_then(PlayerJson::as_array).map(<[PlayerJson]>::to_vec).unwrap_or_default()
                 } else {
                     Vec::new()
                 };
@@ -3786,41 +2862,21 @@ pub fn try_handle_event_or_pay_rpc(
                 }
                 vb.insert(arr_key.into(), PlayerJson::Array(arr));
                 set_sub_obj(p, "vip_benefit", vb);
-
-                let copper_gain = u64::from(vip_req + 1) * 10_000;
-                let mut rw = vec![(1u32, 0u32, copper_gain)];
+                let mut rw = vec![(1u32, 0u32, u64::from(vip_req + 1) * 10_000)];
                 if vip_req >= 1 {
                     rw.push((4, 16_001, u64::from(vip_req.min(10))));
                 }
-                let (d, _) = grant_triplets(p, &rw, now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, &rw, now_ts)?.0)
+            })
         }
 
         "weekGift.buy" => {
             let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_gift_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=13).contains(&id) {
-                return Some(Err("invalid_gift_id".into()));
+                return rpc_err("invalid_gift_id");
             }
             let (cost_gold, rw): (u64, &[Triplet]) = match id {
                 1 => (100, &[(1, 0, 200_000)]),
@@ -3829,148 +2885,42 @@ pub fn try_handle_event_or_pay_rpc(
                 4 => (240, &[(4, 17_004, 5)]),
                 _ => (320, &[(4, 10_204, 20)]),
             };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 p.consume_currency(CurrencyType::Gold, cost_gold, now_ts)?;
                 let (d, _) = grant_triplets(p, rw, now_ts)?;
-                delta.merge(d);
                 let mut vb = get_sub_obj(p, "vip_benefit");
                 let mut bi = obj_nested(&vb, "week_gift_buy");
                 let k = id.to_string();
-                let cur = obj_u64(&bi, &k, 0);
-                bi.insert(k, PlayerJson::from(cur + 1));
+                bi.insert(k.clone(), PlayerJson::from(obj_u64(&bi, &k, 0) + 1));
                 vb.insert("week_gift_buy".into(), PlayerJson::Object(bi));
                 set_sub_obj(p, "vip_benefit", vb);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        // ====================================================================
-        // Growth & Funds (`growUp.*`, `growth.*`, `firstWeek.*`, `activityMonthFund.*`,
-        // `activityWeekFund.*`, `activityRechargeFund.*`, `multipleFunds.*`)
-        // ====================================================================
-        "growUp.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let gu = get_sub_obj(profile, "grow_up");
-            let claimed = gu
-                .get("claimed")
-                .and_then(PlayerJson::as_array)
-                .map(|arr| {
-                    Value::dense_array(
-                        arr.iter()
-                            .filter_map(|v| v.as_u64().map(|n| Value::Int(n as i32)))
-                            .collect(),
-                    )
-                })
-                .unwrap_or_else(Value::empty_array);
-            Some(Ok(PlayerRpcSuccess {
-                ret: claimed,
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(d)
+            })
         }
 
         "growUp.make" => {
             let req_lv = match parse_optional_positive_u32(arg_val(req, 0), "invalid_level") {
                 Ok(opt) => opt.unwrap_or(7),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 if p.level < req_lv {
                     return Err(PlayerError::InvalidParameter("level_not_enough".into()));
                 }
                 let mut gu = get_sub_obj(p, "grow_up");
-                let mut arr = gu
-                    .get("claimed")
-                    .and_then(PlayerJson::as_array)
-                    .map(<[PlayerJson]>::to_vec)
-                    .unwrap_or_default();
+                let mut arr = gu.get("claimed").and_then(PlayerJson::as_array).map(<[PlayerJson]>::to_vec).unwrap_or_default();
                 if arr.iter().any(|v| v.as_u64() == Some(u64::from(req_lv))) {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
                 arr.push(PlayerJson::from(req_lv));
                 gu.insert("claimed".into(), PlayerJson::Array(arr));
                 set_sub_obj(p, "grow_up", gu);
-                let (d, _) = grant_triplets(p, &[(2, 0, 150), (1, 0, 50_000), (4, 22_102, 2)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, &[(2, 0, 150), (1, 0, 50_000), (4, 22_102, 2)], now_ts)?.0)
+            })
         }
 
-        "growth.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let gr = get_sub_obj(profile, "growth_fund");
-            let is_buy = obj_u64(&gr, "is_buy", 0) as i32;
-            let user_num = 500 + is_buy;
-            let va_gold = player_json_to_amf3(&PlayerJson::Object(obj_nested(&gr, "va_gold")));
-            let va_benefit = player_json_to_amf3(&PlayerJson::Object(obj_nested(&gr, "va_benefit")));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("userNum", Value::Int(user_num)),
-                    ("is_buy", Value::Int(is_buy)),
-                    ("va_gold", va_gold),
-                    ("va_benefit", va_benefit),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "growth.getNum" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let gr = get_sub_obj(profile, "growth_fund");
-            let is_buy = obj_u64(&gr, "is_buy", 0) as i32;
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::Int(500 + is_buy),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "growth.buy" => {
-            let res = store.mutate_player(uid, now_ts, |p| {
+        "growth.buy" => ctx.mutate_sync_user(
+            |p| {
                 if p.vip < 3 {
                     return Err(PlayerError::InvalidParameter("vip_too_low".into()));
                 }
@@ -3982,41 +2932,30 @@ pub fn try_handle_event_or_pay_rpc(
                 gr.insert("is_buy".into(), PlayerJson::from(1u32));
                 set_sub_obj(p, "growth_fund", gr);
                 Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::Int(501),
-                caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
+            },
+            |_, ()| Value::Int(501),
+        ),
 
         "growth.receiveReward" => {
             let rtype = match parse_optional_nonneg_u32(arg_val(req, 0), "invalid_reward_type") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if rtype > 2 {
-                return Some(Err("invalid_reward_type".into()));
+                return rpc_err("invalid_reward_type");
             }
             let id = match parse_optional_positive_u32(arg_val(req, 1), "invalid_reward_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut gr = get_sub_obj(p, "growth_fund");
-                if rtype == 1 {
+                let k = id.to_string();
+                let delta = if rtype == 1 {
                     if obj_u64(&gr, "is_buy", 0) == 0 {
                         return Err(PlayerError::InvalidParameter("growth_not_bought".into()));
                     }
                     let mut vg = obj_nested(&gr, "va_gold");
-                    let k = id.to_string();
                     if obj_u64(&vg, &k, 0) == 1 {
                         return Err(PlayerError::InvalidParameter("already_claimed".into()));
                     }
@@ -4029,66 +2968,31 @@ pub fn try_handle_event_or_pay_rpc(
                     p.grant_currency(CurrencyType::Gold, gold_rw, now_ts);
                     vg.insert(k, PlayerJson::from(1u32));
                     gr.insert("va_gold".into(), PlayerJson::Object(vg));
+                    BagDelta::new()
                 } else {
                     let mut vb = obj_nested(&gr, "va_benefit");
-                    let k = id.to_string();
                     if obj_u64(&vb, &k, 0) == 1 {
                         return Err(PlayerError::InvalidParameter("already_claimed".into()));
                     }
                     let (d, _) = grant_triplets(p, &[(2, 0, 200), (4, 22_102, 5)], now_ts)?;
-                    delta.merge(d);
                     vb.insert(k, PlayerJson::from(1u32));
                     gr.insert("va_benefit".into(), PlayerJson::Object(vb));
-                }
+                    d
+                };
                 set_sub_obj(p, "growth_fund", gr);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "firstWeek.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let fw = get_sub_obj(profile, "first_week");
-            let open_ts = obj_u64(&fw, "open_time", if profile.gold_recharge_accum_all >= 2_000 { profile.create_time.max(1) } else { 0 });
-            let va_rw = player_json_to_amf3(&PlayerJson::Object(obj_nested(&fw, "va_reward")));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("open_time", u64_to_amf3(open_ts)),
-                    ("va_reward", va_rw),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(delta)
+            })
         }
 
         "firstWeek.recReward" => {
             let day = match parse_optional_positive_u32(arg_val(req, 0), "invalid_day") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=7).contains(&day) {
-                return Some(Err("invalid_day".into()));
+                return rpc_err("invalid_day");
             }
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut fw = get_sub_obj(p, "first_week");
                 let mut vr = obj_nested(&fw, "va_reward");
                 let k = day.to_string();
@@ -4098,54 +3002,23 @@ pub fn try_handle_event_or_pay_rpc(
                 vr.insert(k, PlayerJson::from(1u32));
                 fw.insert("va_reward".into(), PlayerJson::Object(vr));
                 set_sub_obj(p, "first_week", fw);
-                let (d, _) = grant_triplets(p, &[(4, 28_002, 2), (4, 16_001, 10)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityMonthFund.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            Some(Ok(PlayerRpcSuccess {
-                ret: build_month_fund_value(profile),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, &[(4, 28_002, 2), (4, 16_001, 10)], now_ts)?.0)
+            })
         }
 
         "activityMonthFund.recReward" => {
             let day = match parse_optional_positive_u32(arg_val(req, 0), "invalid_day") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             let reward_id = match parse_optional_positive_u32(arg_val(req, 1), "invalid_reward_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=2).contains(&reward_id) {
-                return Some(Err("invalid_reward_id".into()));
+                return rpc_err("invalid_reward_id");
             }
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut mf = get_sub_obj(p, "month_fund");
                 let mut va_rec = obj_nested(&mf, "va_rec_info");
                 let rk = reward_id.to_string();
@@ -4158,94 +3031,38 @@ pub fn try_handle_event_or_pay_rpc(
                 va_rec.insert(rk, PlayerJson::Object(sub));
                 mf.insert("va_rec_info".into(), PlayerJson::Object(va_rec));
                 set_sub_obj(p, "month_fund", mf);
-                let rw: &[Triplet] = if reward_id == 1 {
-                    &[(2, 0, 100), (4, 22_102, 2)]
-                } else {
-                    &[(2, 0, 300), (4, 16_012, 2)]
-                };
-                let (d, _) = grant_triplets(p, rw, now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                let rw: &[Triplet] = if reward_id == 1 { &[(2, 0, 100), (4, 22_102, 2)] } else { &[(2, 0, 300), (4, 16_012, 2)] };
+                Ok(grant_triplets(p, rw, now_ts)?.0)
+            })
         }
 
-        "activityMonthFund.recAllReward" => {
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut mf = get_sub_obj(p, "month_fund");
-                if obj_u64(&mf, "box_reward", 0) > 0 {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                mf.insert("box_reward".into(), PlayerJson::from(now_ts));
-                set_sub_obj(p, "month_fund", mf);
-                let (d, _) = grant_triplets(p, &[(2, 0, 500), (4, 28_002, 2)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
+        "activityMonthFund.recAllReward" => ctx.mutate_sync_ok(|p| {
+            let mut mf = get_sub_obj(p, "month_fund");
+            if obj_u64(&mf, "box_reward", 0) > 0 {
+                return Err(PlayerError::InvalidParameter("already_claimed".into()));
             }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityWeekFund.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            Some(Ok(PlayerRpcSuccess {
-                ret: build_week_fund_value(profile),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
+            mf.insert("box_reward".into(), PlayerJson::from(now_ts));
+            set_sub_obj(p, "month_fund", mf);
+            Ok(grant_triplets(p, &[(2, 0, 500), (4, 28_002, 2)], now_ts)?.0)
+        }),
 
         "activityWeekFund.fetchReward" | "activityWeekFund.fetchAllReward" => {
             let ftype = match parse_optional_positive_u32(arg_val(req, 0), "invalid_fund_type") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=3).contains(&ftype) {
-                return Some(Err("invalid_fund_type".into()));
+                return rpc_err("invalid_fund_type");
             }
             let day = match parse_optional_positive_u32(arg_val(req, 1), "invalid_day") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=7).contains(&day) {
-                return Some(Err("invalid_day".into()));
+                return rpc_err("invalid_day");
             }
             let is_box = m == "activityWeekFund.fetchAllReward";
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut wf = get_sub_obj(p, "week_fund");
                 if is_box {
                     if obj_u64(&wf, "all_reward", 0) > 0 {
@@ -4265,341 +3082,143 @@ pub fn try_handle_event_or_pay_rpc(
                     wf.insert("va_reward".into(), PlayerJson::Object(vr));
                 }
                 set_sub_obj(p, "week_fund", wf);
-                let (d, _) = grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityRechargeFund.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let rf = get_sub_obj(profile, "recharge_fund");
-            let va_buy = player_json_to_amf3(&PlayerJson::Object(obj_nested(&rf, "va_buy")));
-            let va_rec = player_json_to_amf3(&PlayerJson::Object(obj_nested(&rf, "va_receive")));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([("va_buy", va_buy), ("va_receive", va_rec)]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0)
+            })
         }
 
         "activityRechargeFund.recieveReward" => {
             let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_reward_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=3).contains(&id) {
-                return Some(Err("invalid_reward_id".into()));
+                return rpc_err("invalid_reward_id");
             }
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut rf = get_sub_obj(p, "recharge_fund");
-                let mut vr = obj_nested(&rf, "va_receive");
-                let k = id.to_string();
-                let cur = obj_u64(&vr, &k, 0);
-                if cur >= 10 {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                vr.insert(k, PlayerJson::from(cur + 1));
-                rf.insert("va_receive".into(), PlayerJson::Object(vr));
-                set_sub_obj(p, "recharge_fund", rf);
-                let gold_rw = match id {
-                    1 => 100,
-                    2 => 300,
-                    _ => 800,
-                };
-                p.grant_currency(CurrencyType::Gold, gold_rw, now_ts);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "multipleFunds.getRedDoc" => Some(Ok(PlayerRpcSuccess {
-            ret: Value::map([
-                ("1", Value::Int(0)),
-                ("2", Value::Int(0)),
-                ("3", Value::Int(0)),
-                ("4", Value::Int(0)),
-            ]),
-            caller_pushes: Vec::new(),
-            peer_pushes: Vec::new(),
-            refresh_roles_pid: None,
-        })),
-
-        "multipleFunds.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let fund_type = match parse_optional_positive_u32(arg_val(req, 0), "invalid_fund_type") {
-                Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
-            };
-            if !(1..=4).contains(&fund_type) {
-                return Some(Err("invalid_fund_type".into()));
-            }
-            let mf = get_sub_obj(profile, "multiple_funds");
-            let mut stage_entries = Vec::new();
-            for stage in 1..=6u32 {
-                let is_rech = obj_u64(&mf, &format!("{fund_type}_{stage}_recharged"), 0) as i32;
-                let free_info = player_json_to_amf3(&PlayerJson::Object(obj_nested(
-                    &mf,
-                    &format!("{fund_type}_{stage}_free"),
-                )));
-                let rech_info = player_json_to_amf3(&PlayerJson::Object(obj_nested(
-                    &mf,
-                    &format!("{fund_type}_{stage}_rech"),
-                )));
-                stage_entries.push((
-                    stage.to_string(),
-                    Value::map([
-                        ("is_recharge", Value::Int(is_rech)),
-                        ("va_free_info", free_info),
-                        ("va_recharge_info", rech_info),
-                    ]),
-                ));
-            }
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map(stage_entries),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+            ctx.mutate_sync_user(
+                |p| {
+                    let mut rf = get_sub_obj(p, "recharge_fund");
+                    let mut vr = obj_nested(&rf, "va_receive");
+                    let k = id.to_string();
+                    let cur = obj_u64(&vr, &k, 0);
+                    if cur >= 10 {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                    }
+                    vr.insert(k, PlayerJson::from(cur + 1));
+                    rf.insert("va_receive".into(), PlayerJson::Object(vr));
+                    set_sub_obj(p, "recharge_fund", rf);
+                    let gold_rw = match id {
+                        1 => 100,
+                        2 => 300,
+                        _ => 800,
+                    };
+                    p.grant_currency(CurrencyType::Gold, gold_rw, now_ts);
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
         }
 
         "multipleFunds.receiveReward" | "multipleFunds.receiveAllReward" => {
             let fund_type = match parse_optional_positive_u32(arg_val(req, 0), "invalid_fund_type") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=4).contains(&fund_type) {
-                return Some(Err("invalid_fund_type".into()));
+                return rpc_err("invalid_fund_type");
             }
             let id = match parse_optional_positive_u32(arg_val(req, 1), "invalid_reward_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut mf = get_sub_obj(p, "multiple_funds");
-                let fk = format!("{fund_type}_1_free");
-                let mut fi = obj_nested(&mf, &fk);
-                fi.insert(id.to_string(), PlayerJson::from(3u32));
-                mf.insert(fk, PlayerJson::Object(fi));
-                set_sub_obj(p, "multiple_funds", mf);
-                p.grant_currency(CurrencyType::Gold, 200, now_ts);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+            ctx.mutate_sync_user(
+                |p| {
+                    let mut mf = get_sub_obj(p, "multiple_funds");
+                    let fk = format!("{fund_type}_1_free");
+                    let mut fi = obj_nested(&mf, &fk);
+                    fi.insert(id.to_string(), PlayerJson::from(3u32));
+                    mf.insert(fk, PlayerJson::Object(fi));
+                    set_sub_obj(p, "multiple_funds", mf);
+                    p.grant_currency(CurrencyType::Gold, 200, now_ts);
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
         }
 
         "multipleFunds.useVoucher" => {
             let fund_type = match parse_optional_positive_u32(arg_val(req, 0), "invalid_fund_type") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=4).contains(&fund_type) {
-                return Some(Err("invalid_fund_type".into()));
+                return rpc_err("invalid_fund_type");
             }
             let stage = match parse_optional_positive_u32(arg_val(req, 1), "invalid_stage") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=6).contains(&stage) {
-                return Some(Err("invalid_stage".into()));
+                return rpc_err("invalid_stage");
             }
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                delta.merge(try_consume_any_voucher_ticket(p, &[19_901, 19_902], now_ts));
-                record_full_recharge_with_festivals(p, 600, now_ts);
+            let cb = if is_tm { "tmMultipleFunds.buy" } else { "multipleFunds.buy" };
+            mutate_voucher(&mut ctx, &[19_901, 19_902], 600, |p| {
                 let mut mf = get_sub_obj(p, "multiple_funds");
                 mf.insert(format!("{fund_type}_{stage}_recharged"), PlayerJson::from(1u32));
                 set_sub_obj(p, "multiple_funds", mf);
                 p.grant_currency(CurrencyType::Gold, 600, now_ts);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let pid = updated.pid.clone();
-            let cb = if is_tm {
-                "tmMultipleFunds.buy"
-            } else {
-                "multipleFunds.buy"
-            };
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            pushes.push(
-                S2cEnvelope::push(
-                    cb,
-                    Value::map([
-                        ("vipExp", Value::Int(600)),
-                        ("voucher", Value::Bool(false)),
-                        ("type", Value::Int(fund_type as i32)),
-                        ("stage", Value::Int(stage as i32)),
-                    ]),
-                )
-                .with_time(now_i64),
-            );
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: Some(pid),
-            }))
+                let push = S2cEnvelope::push(cb, vmap!("vipExp" => 600, "voucher" => false, "type" => fund_type as i32, "stage" => stage as i32)).with_time(now_i64);
+                Ok((BagDelta::new(), Vec::new(), push))
+            })
         }
 
         // ====================================================================
-        // Festival `Hoạt động` RPCs (`discount.*`, `loginReward.*`, `consume.*`,
-        // `recharge.*`, `activityRechargeReward.*`)
+        // Festival `Hoạt động` RPCs
         // ====================================================================
-        "discount.getInfo" | "mergeDiscount.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let dc = get_sub_obj(profile, "festival_discount");
-            Some(Ok(PlayerRpcSuccess {
-                ret: player_json_to_amf3(&PlayerJson::Object(dc)),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
         "discount.buy" | "mergeDiscount.buy" => {
             let id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_discount_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
-            let raw_num = arg_val(req, 2)
-                .filter(|v| !matches!(v, Value::Null | Value::Undefined))
-                .or_else(|| arg_val(req, 1));
+            let raw_num = arg_val(req, 2).filter(|v| !matches!(v, Value::Null | Value::Undefined)).or_else(|| arg_val(req, 1));
             let num = match parse_optional_positive_u32(raw_num, "invalid_buy_num") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             let Some(offer) = gserver_gameplay::festival_conf::lookup_discount_offer(id) else {
-                return Some(Err("invalid_discount_id".into()));
+                return rpc_err("invalid_discount_id");
             };
-            let mut delta = BagDelta::new();
-            let mut summoned_hids: Vec<u64> = Vec::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut dc = get_sub_obj(p, "festival_discount");
-                let k = id.to_string();
-                let bought = obj_u64(&dc, &k, 0) as u32;
-                if bought.saturating_add(num) > offer.buy_limit {
-                    return Err(PlayerError::InvalidParameter("discount_limit_reached".into()));
-                }
-                let total_gold = offer
-                    .unit_gold
-                    .checked_mul(u64::from(num))
-                    .ok_or_else(|| PlayerError::InvalidParameter("invalid_buy_num".into()))?;
-                let total_qty = offer
-                    .reward_qty
-                    .checked_mul(u64::from(num))
-                    .ok_or_else(|| PlayerError::InvalidParameter("invalid_buy_num".into()))?;
-                p.consume_currency(CurrencyType::Gold, total_gold, now_ts)?;
-                let (d, hids) = grant_triplets(
-                    p,
-                    &[(offer.reward_type, offer.reward_tid, total_qty)],
-                    now_ts,
-                )?;
-                summoned_hids.extend(hids);
-                delta.merge(d);
-                dc.insert(k, PlayerJson::from(bought + num));
-                set_sub_obj(p, "festival_discount", dc);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            if let Some(hp) = crate::player_rpcs::build_new_heroes_env(updated, &summoned_hids, is_tm, now_i64) {
-                pushes.push(hp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "loginReward.getInfo" | "loginReward_1.getInfo" | "mergeLoginReward.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            Some(Ok(PlayerRpcSuccess {
-                ret: build_login_reward_value(profile, "login_reward"),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+            mutate_grant(
+                &mut ctx,
+                |p| {
+                    let mut dc = get_sub_obj(p, "festival_discount");
+                    let k = id.to_string();
+                    let bought = obj_u64(&dc, &k, 0) as u32;
+                    if bought.saturating_add(num) > offer.buy_limit {
+                        return Err(PlayerError::InvalidParameter("discount_limit_reached".into()));
+                    }
+                    let total_gold = offer.unit_gold.checked_mul(u64::from(num)).ok_or_else(|| PlayerError::InvalidParameter("invalid_buy_num".into()))?;
+                    let total_qty = offer.reward_qty.checked_mul(u64::from(num)).ok_or_else(|| PlayerError::InvalidParameter("invalid_buy_num".into()))?;
+                    p.consume_currency(CurrencyType::Gold, total_gold, now_ts)?;
+                    let (d, hids) = grant_triplets(p, &[(offer.reward_type, offer.reward_tid, total_qty)], now_ts)?;
+                    dc.insert(k, PlayerJson::from(bought + num));
+                    set_sub_obj(p, "festival_discount", dc);
+                    Ok((d, hids, ()))
+                },
+                |_, ()| Value::String("ok".into()),
+            )
         }
 
         "loginReward.make" | "loginReward_1.make" | "mergeLoginReward.make" => {
             let day = match parse_optional_positive_u32(arg_val(req, 0), "invalid_day") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=7).contains(&day) {
-                return Some(Err("invalid_day".into()));
+                return rpc_err("invalid_day");
             }
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut lr = get_sub_obj(p, "login_reward");
-                let mut maked = lr
-                    .get("maked")
-                    .and_then(PlayerJson::as_array)
-                    .map(<[PlayerJson]>::to_vec)
-                    .unwrap_or_default();
+                let mut maked = lr.get("maked").and_then(PlayerJson::as_array).map(<[PlayerJson]>::to_vec).unwrap_or_default();
                 if maked.iter().any(|v| v.as_u64() == Some(u64::from(day))) {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
@@ -4607,7 +3226,6 @@ pub fn try_handle_event_or_pay_rpc(
                 lr.insert("login_num".into(), PlayerJson::from(7u32));
                 lr.insert("maked".into(), PlayerJson::Array(maked));
                 set_sub_obj(p, "login_reward", lr);
-
                 let rw: &[Triplet] = match day {
                     1 => &[(2, 0, 100), (4, 22_102, 2)],
                     2 => &[(2, 0, 150), (4, 22_202, 2)],
@@ -4617,58 +3235,23 @@ pub fn try_handle_event_or_pay_rpc(
                     6 => &[(2, 0, 400), (4, 15_005, 200)],
                     _ => &[(2, 0, 500), (4, 28_002, 2)],
                 };
-                let (d, _) = grant_triplets(p, rw, now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "consume.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            Some(Ok(PlayerRpcSuccess {
-                ret: build_consume_info_value(profile),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, rw, now_ts)?.0)
+            })
         }
 
         "consume.recieveReward" => {
             let req_consume = match parse_optional_positive_u64(arg_val(req, 0), "invalid_consume_tier") {
                 Ok(opt) => opt.unwrap_or(200),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let spent = p
-                    .event_state
-                    .get("consume_gold_total")
-                    .and_then(PlayerJson::as_u64)
-                    .unwrap_or(0);
+            ctx.mutate_sync_ok(|p| {
+                let spent = p.event_state.get("consume_gold_total").and_then(PlayerJson::as_u64).unwrap_or(0);
                 if spent < req_consume {
                     return Err(PlayerError::InvalidParameter("consume_not_enough".into()));
                 }
                 let mut got = get_sub_obj(p, "consume_got");
                 let k = req_consume.to_string();
-                if got.get(&k).and_then(PlayerJson::as_bool) == Some(true) {
+                if obj_bool(&got, &k, false) {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
                 got.insert(k, PlayerJson::Bool(true));
@@ -4680,58 +3263,23 @@ pub fn try_handle_event_or_pay_rpc(
                     1_001..=3_000 => &[(4, 28_002, 2), (4, 10_204, 30)],
                     _ => &[(4, 27_501, 1), (4, 15_005, 500)],
                 };
-                let (d, _) = grant_triplets(p, rw, now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "recharge.getInfo" | "activityRecharge2.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            Some(Ok(PlayerRpcSuccess {
-                ret: build_accum_recharge_value(profile),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, rw, now_ts)?.0)
+            })
         }
 
         "recharge.recieveReward" | "activityRecharge2.recieveReward" => {
             let req_rmb = match parse_optional_positive_u64(arg_val(req, 0), "invalid_recharge_tier") {
                 Ok(opt) => opt.unwrap_or(6),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let rmb = p
-                    .event_state
-                    .get("act_recharge_rmb")
-                    .and_then(PlayerJson::as_u64)
-                    .unwrap_or(p.gold_recharge_accum_all / 10);
+            ctx.mutate_sync_ok(|p| {
+                let rmb = p.event_state.get("act_recharge_rmb").and_then(PlayerJson::as_u64).unwrap_or(p.gold_recharge_accum_all / 10);
                 if rmb < req_rmb {
                     return Err(PlayerError::InvalidParameter("recharge_not_enough".into()));
                 }
                 let mut got = get_sub_obj(p, "recharge_got");
                 let k = req_rmb.to_string();
-                if got.get(&k).and_then(PlayerJson::as_bool) == Some(true) {
+                if obj_bool(&got, &k, false) {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
                 got.insert(k, PlayerJson::Bool(true));
@@ -4743,40 +3291,8 @@ pub fn try_handle_event_or_pay_rpc(
                     99..=328 => &[(2, 0, 1_888), (4, 27_501, 1)],
                     _ => &[(2, 0, 3_888), (4, 28_006, 1)],
                 };
-                let (d, _) = grant_triplets(p, rw, now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityRechargeReward.getInfo"
-        | "activityRechargeReward2.getInfo"
-        | "activityRechargeRewardNew.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            Some(Ok(PlayerRpcSuccess {
-                ret: build_single_recharge_value(profile),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, rw, now_ts)?.0)
+            })
         }
 
         "activityRechargeReward.recieveReward"
@@ -4784,7 +3300,7 @@ pub fn try_handle_event_or_pay_rpc(
         | "activityRechargeRewardNew.recieveReward" => {
             let raw_arg = match parse_optional_positive_u64(arg_val(req, 0), "invalid_recharge_tier") {
                 Ok(opt) => opt.unwrap_or(6),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             let req_rmb = match raw_arg {
                 1 => 6,
@@ -4794,13 +3310,11 @@ pub fn try_handle_event_or_pay_rpc(
                 5 => 328,
                 other => other,
             };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut single = get_sub_obj(p, "act_single_recharge");
                 let k = req_rmb.to_string();
                 let mut sub = obj_nested(&single, &k);
-                let max_num = obj_u64(&sub, "max_num", 0);
-                let now_num = obj_u64(&sub, "now_num", 0);
+                let (max_num, now_num) = (obj_u64(&sub, "max_num", 0), obj_u64(&sub, "now_num", 0));
                 if now_num >= max_num {
                     return Err(PlayerError::InvalidParameter("single_recharge_not_available".into()));
                 }
@@ -4812,66 +3326,24 @@ pub fn try_handle_event_or_pay_rpc(
                     7..=30 => &[(2, 0, 300), (4, 22_102, 5)],
                     _ => &[(2, 0, 888), (4, 28_002, 2)],
                 };
-                let (d, _) = grant_triplets(p, rw, now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, rw, now_ts)?.0)
+            })
         }
 
         // ====================================================================
-        // `Lạc Thưởng Cẩm Thành` (`[tm]activityActiveTaskShop.*`)
+        // `activityActiveTaskShop.*`, `activity8Years.*`, `activityBattlePass.*`, `crossGuildWar.*`
         // ====================================================================
-        "activityActiveTaskShop.getTaskInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            Some(Ok(PlayerRpcSuccess {
-                ret: build_active_task_shop_task_info(profile),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityActiveTaskShop.getShopInfo" | "activityActiveTaskShop.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            Some(Ok(PlayerRpcSuccess {
-                ret: build_active_task_shop_shop_info(profile),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
         "activityActiveTaskShop.receiveTaskReward" => {
             let p_type = match parse_optional_positive_u32(arg_val(req, 0), "invalid_task_type") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=2).contains(&p_type) {
-                return Some(Err("invalid_task_type".into()));
+                return rpc_err("invalid_task_type");
             }
             let p_id = match parse_optional_positive_u32(arg_val(req, 1), "invalid_task_id") {
                 Ok(opt) => opt.unwrap_or(101),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             let ticket_qty: u64 = match p_id {
                 101 | 102 => 1,
@@ -4881,66 +3353,41 @@ pub fn try_handle_event_or_pay_rpc(
                 206 => 8,
                 _ => 12,
             };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut ats = get_sub_obj(p, "active_task_shop");
-                let list_key = if p_type == 1 {
-                    "daily_task_list"
-                } else {
-                    "active_task_list"
-                };
+                let list_key = if p_type == 1 { "daily_task_list" } else { "active_task_list" };
                 let mut tl = obj_nested(&ats, list_key);
                 let k = p_id.to_string();
-                if tl.get(&k).and_then(PlayerJson::as_bool) == Some(true) {
+                if obj_bool(&tl, &k, false) {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
                 tl.insert(k, PlayerJson::Bool(true));
                 ats.insert(list_key.into(), PlayerJson::Object(tl));
                 set_sub_obj(p, "active_task_shop", ats);
-                let (d, _) = grant_triplets(p, &[(4, 19_903, ticket_qty)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, &[(4, 19_903, ticket_qty)], now_ts)?.0)
+            })
         }
 
         "activityActiveTaskShop.exchange" => {
             let ware_id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_ware_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             let num = match parse_optional_positive_u32(arg_val(req, 1), "invalid_buy_num") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if num > 50 {
-                return Some(Err("ware_limit_exceeded".into()));
+                return rpc_err("ware_limit_exceeded");
             }
             let Some(&(_, out_tid, out_qty, ticket_cost, limit)) =
                 ACTIVE_TASK_SHOP_WARES.iter().find(|&&(id, _, _, _, _)| id == ware_id)
             else {
-                return Some(Err("invalid_ware_id".into()));
+                return rpc_err("invalid_ware_id");
             };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut ats = get_sub_obj(p, "active_task_shop");
-                let cur_round = obj_u64(&ats, "cur_round", 1).max(1);
-                let rk = cur_round.to_string();
+                let rk = obj_u64(&ats, "cur_round", 1).max(1).to_string();
                 let mut ex = obj_nested(&ats, "exchange_shop");
                 let mut r_obj = obj_nested(&ex, &rk);
                 let mut goods = obj_nested(&r_obj, "goods_list");
@@ -4950,55 +3397,29 @@ pub fn try_handle_event_or_pay_rpc(
                     return Err(PlayerError::InvalidParameter("ware_limit_exceeded".into()));
                 }
                 let total_cost = ticket_cost * num;
-                let (_, d_sub) = p.remove_item_by_template_with_delta(19_903, total_cost)?;
-                delta.merge(d_sub);
-                let (d_add, _) = grant_triplets(
-                    p,
-                    &[(4, out_tid, u64::from(out_qty) * u64::from(num))],
-                    now_ts,
-                )?;
-                delta.merge(d_add);
-
+                let (_, mut delta) = p.remove_item_by_template_with_delta(19_903, total_cost)?;
+                delta.merge(grant_triplets(p, &[(4, out_tid, u64::from(out_qty) * u64::from(num))], now_ts)?.0);
                 goods.insert(wk, PlayerJson::from(used + num));
-                let prev_use = obj_u64(&r_obj, "use_coin", 0);
-                r_obj.insert("use_coin".into(), PlayerJson::from(prev_use + u64::from(total_cost)));
+                r_obj.insert("use_coin".into(), PlayerJson::from(obj_u64(&r_obj, "use_coin", 0) + u64::from(total_cost)));
                 r_obj.insert("goods_list".into(), PlayerJson::Object(goods));
                 ex.insert(rk, PlayerJson::Object(r_obj));
                 ats.insert("exchange_shop".into(), PlayerJson::Object(ex));
                 set_sub_obj(p, "active_task_shop", ats);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(delta)
+            })
         }
 
         "activityActiveTaskShop.buy" => {
             let gift_id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_gift_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             let Some(&(_, gold_opt, _, limit, rw)) =
                 ACTIVE_TASK_SHOP_GIFTS.iter().find(|&&(id, _, _, _, _)| id == gift_id)
             else {
-                return Some(Err("invalid_gift_id".into()));
+                return rpc_err("invalid_gift_id");
             };
-            let gold_cost = gold_opt.unwrap_or(1_888);
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut ats = get_sub_obj(p, "active_task_shop");
                 let mut act_shop = obj_nested(&ats, "active_shop");
                 let k = gift_id.to_string();
@@ -5006,227 +3427,83 @@ pub fn try_handle_event_or_pay_rpc(
                 if bought >= limit {
                     return Err(PlayerError::InvalidParameter("gift_limit_exceeded".into()));
                 }
-                p.consume_currency(CurrencyType::Gold, gold_cost, now_ts)?;
+                p.consume_currency(CurrencyType::Gold, gold_opt.unwrap_or(1_888), now_ts)?;
                 let (d, _) = grant_triplets(p, rw, now_ts)?;
-                delta.merge(d);
                 act_shop.insert(k, PlayerJson::from(bought + 1));
                 ats.insert("active_shop".into(), PlayerJson::Object(act_shop));
                 set_sub_obj(p, "active_task_shop", ats);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(d)
+            })
         }
 
-        "activityActiveTaskShop.nextRound" => {
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut ats = get_sub_obj(p, "active_task_shop");
-                let cur = obj_u64(&ats, "cur_round", 1);
-                ats.insert("cur_round".into(), PlayerJson::from((cur + 1).min(2)));
-                set_sub_obj(p, "active_task_shop", ats);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
+        "activityActiveTaskShop.nextRound" => ctx.mutate_quiet(|p| {
+            let mut ats = get_sub_obj(p, "active_task_shop");
+            ats.insert("cur_round".into(), PlayerJson::from((obj_u64(&ats, "cur_round", 1) + 1).min(2)));
+            set_sub_obj(p, "active_task_shop", ats);
+            Ok(Value::String("ok".into()))
+        }),
 
         "activityActiveTaskShop.useVoucher" => {
             let gid = match parse_optional_positive_u32(arg_val(req, 0), "invalid_gift_id") {
                 Ok(opt) => opt.unwrap_or(2),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(2..=5).contains(&gid) {
-                return Some(Err("invalid_gift_id".into()));
+                return rpc_err("invalid_gift_id");
             }
-            let &(_, _, vip_exp, _, rw) = ACTIVE_TASK_SHOP_GIFTS
-                .iter()
-                .find(|&&(id, _, _, _, _)| id == gid)
-                .unwrap_or(&ACTIVE_TASK_SHOP_GIFTS[1]);
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                delta.merge(try_consume_any_voucher_ticket(p, &[19_901, 19_902], now_ts));
-                record_full_recharge_with_festivals(p, vip_exp, now_ts);
+            let &(_, _, vip_exp, _, rw) = ACTIVE_TASK_SHOP_GIFTS.iter().find(|&&(id, _, _, _, _)| id == gid).unwrap_or(&ACTIVE_TASK_SHOP_GIFTS[1]);
+            let cb = if is_tm { "tmActivityActiveTaskShop.pushNormalPay" } else { "activityActiveTaskShop.pushNormalPay" };
+            mutate_voucher(&mut ctx, &[19_901, 19_902], vip_exp, |p| {
                 let (d, _) = grant_triplets(p, rw, now_ts)?;
-                delta.merge(d);
                 let mut ats = get_sub_obj(p, "active_task_shop");
                 let mut act_shop = obj_nested(&ats, "active_shop");
                 let k = gid.to_string();
-                let cur = obj_u64(&act_shop, &k, 0);
-                act_shop.insert(k, PlayerJson::from(cur + 1));
+                act_shop.insert(k.clone(), PlayerJson::from(obj_u64(&act_shop, &k, 0) + 1));
                 ats.insert("active_shop".into(), PlayerJson::Object(act_shop));
                 set_sub_obj(p, "active_task_shop", ats);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let pid = updated.pid.clone();
-            let cb = if is_tm {
-                "tmActivityActiveTaskShop.pushNormalPay"
-            } else {
-                "activityActiveTaskShop.pushNormalPay"
-            };
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            pushes.push(
-                S2cEnvelope::push(
-                    cb,
-                    Value::map([
-                        ("id", Value::Int(gid as i32)),
-                        ("vipExp", u64_to_amf3(vip_exp)),
-                        ("voucher", Value::Int(0)),
-                    ]),
-                )
-                .with_time(now_i64),
-            );
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: Some(pid),
-            }))
+                let push = S2cEnvelope::push(cb, vmap!("id" => gid as i32, "vipExp" => vip_exp, "voucher" => 0)).with_time(now_i64);
+                Ok((d, Vec::new(), push))
+            })
         }
 
-        // ====================================================================
-        // `8 Năm Lễ Hội` (`[tm]activity8Years.*`)
-        // ====================================================================
-        "activity8Years.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            Some(Ok(PlayerRpcSuccess {
-                ret: build_eight_years_info(profile, now_ts),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activity8Years.buyFreeGift" => {
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let day_bucket = now_ts / 86_400;
-                let ey = get_sub_obj(p, "eight_years");
-                let mut gi = obj_nested(&ey, "gift_info");
-                if obj_u64(&ey, "free_gift_day", u64::MAX) == day_bucket
-                    && obj_u64(&gi, "4", 0) > 0
-                {
-                    return Err(PlayerError::InvalidParameter("already_claimed_today".into()));
-                }
-                let (d, _) = grant_triplets(p, &[(95, 0, 1), (2, 0, 188)], now_ts)?;
-                delta.merge(d);
-                let mut ey2 = get_sub_obj(p, "eight_years");
-                gi.insert("4".into(), PlayerJson::from(1u32));
-                ey2.insert("free_gift_day".into(), PlayerJson::from(day_bucket));
-                ey2.insert("gift_info".into(), PlayerJson::Object(gi));
-                set_sub_obj(p, "eight_years", ey2);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
+        "activity8Years.buyFreeGift" => ctx.mutate_sync_ok(|p| {
+            let day_bucket = now_ts / 86_400;
+            let ey = get_sub_obj(p, "eight_years");
+            let mut gi = obj_nested(&ey, "gift_info");
+            if obj_u64(&ey, "free_gift_day", u64::MAX) == day_bucket && obj_u64(&gi, "4", 0) > 0 {
+                return Err(PlayerError::InvalidParameter("already_claimed_today".into()));
             }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
+            let (d, _) = grant_triplets(p, &[(95, 0, 1), (2, 0, 188)], now_ts)?;
+            let mut ey2 = get_sub_obj(p, "eight_years");
+            gi.insert("4".into(), PlayerJson::from(1u32));
+            ey2.insert("free_gift_day".into(), PlayerJson::from(day_bucket));
+            ey2.insert("gift_info".into(), PlayerJson::Object(gi));
+            set_sub_obj(p, "eight_years", ey2);
+            Ok(d)
+        }),
 
         "activity8Years.useVoucher" => {
             let cid = match parse_optional_positive_u32(arg_val(req, 0), "invalid_charge_id") {
                 Ok(opt) => opt.unwrap_or(5),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=12).contains(&cid) {
-                return Some(Err("invalid_charge_id".into()));
+                return rpc_err("invalid_charge_id");
             }
-            let &(_, vip_exp, rw) = EIGHT_YEARS_CHARGES
-                .iter()
-                .find(|&&(id, _, _)| id == cid)
-                .unwrap_or(&EIGHT_YEARS_CHARGES[4]);
+            let &(_, vip_exp, rw) = EIGHT_YEARS_CHARGES.iter().find(|&&(id, _, _)| id == cid).unwrap_or(&EIGHT_YEARS_CHARGES[4]);
             let eff_vip = vip_exp.max(240);
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                delta.merge(try_consume_any_voucher_ticket(p, &[19_901, 19_902], now_ts));
-                record_full_recharge_with_festivals(p, eff_vip, now_ts);
+            let cb = if is_tm { "tmActivity8Years.pushNormalPay" } else { "activity8Years.pushNormalPay" };
+            mutate_voucher(&mut ctx, &[19_901, 19_902], eff_vip, |p| {
                 let (d, _) = grant_triplets(p, rw, now_ts)?;
-                delta.merge(d);
                 let mut ey = get_sub_obj(p, "eight_years");
                 let mut gi = obj_nested(&ey, "gift_info");
                 let k = cid.to_string();
-                let cur = obj_u64(&gi, &k, 0);
-                gi.insert(k, PlayerJson::from(cur + 1));
+                gi.insert(k.clone(), PlayerJson::from(obj_u64(&gi, &k, 0) + 1));
                 ey.insert("gift_info".into(), PlayerJson::Object(gi));
                 set_sub_obj(p, "eight_years", ey);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let pid = updated.pid.clone();
-            let cb = if is_tm {
-                "tmActivity8Years.pushNormalPay"
-            } else {
-                "activity8Years.pushNormalPay"
-            };
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            pushes.push(
-                S2cEnvelope::push(
-                    cb,
-                    Value::map([
-                        ("id", Value::Int(cid as i32)),
-                        ("vipExp", u64_to_amf3(eff_vip)),
-                        ("voucherNum", Value::Int(0)),
-                    ]),
-                )
-                .with_time(now_i64),
-            );
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: Some(pid),
-            }))
+                let push = S2cEnvelope::push(cb, vmap!("id" => cid as i32, "vipExp" => eff_vip, "voucherNum" => 0)).with_time(now_i64);
+                Ok((d, Vec::new(), push))
+            })
         }
 
         "activity8Years.sign"
@@ -5243,10 +3520,9 @@ pub fn try_handle_event_or_pay_rpc(
         | "activity8Years.recvTaskReward" => {
             let arg_id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_arg_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut ey = get_sub_obj(p, "eight_years");
                 let k = arg_id.to_string();
                 match m {
@@ -5270,198 +3546,108 @@ pub fn try_handle_event_or_pay_rpc(
                     _ => {}
                 }
                 set_sub_obj(p, "eight_years", ey);
-                let (d, _) = grant_triplets(p, &[(2, 0, 100), (4, 22_102, 2)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, &[(2, 0, 100), (4, 22_102, 2)], now_ts)?.0)
+            })
         }
-
-        "activity8Years.getDinnerTotalScore" => Some(Ok(PlayerRpcSuccess {
-            ret: Value::map([("total_score", Value::Int(10_050))]),
-            caller_pushes: Vec::new(),
-            peer_pushes: Vec::new(),
-            refresh_roles_pid: None,
-        })),
 
         "activity8Years.luckyBuyTicket" => {
             let num = match parse_optional_positive_u32(arg_val(req, 0), "invalid_buy_num") {
                 Ok(opt) => u64::from(opt.unwrap_or(1)),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if num > 10 {
-                return Some(Err("invalid_buy_num".into()));
+                return rpc_err("invalid_buy_num");
             }
-            let res = store.mutate_player(uid, now_ts, |p| {
-                p.consume_currency(CurrencyType::Gold, 100 * num, now_ts)?;
-                add_eight_years_currency(p, "lucky_ticket", num);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+            ctx.mutate_sync_user(
+                |p| {
+                    p.consume_currency(CurrencyType::Gold, 100 * num, now_ts)?;
+                    add_eight_years_currency(p, "lucky_ticket", num);
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
         }
 
         "activity8Years.luckyLottery" | "activity8Years.wheelLottery" => {
             let count = match parse_optional_positive_u32(arg_val(req, 0), "invalid_lottery_num") {
                 Ok(opt) => opt.unwrap_or(1).clamp(1, 10),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
-            let mut delta = BagDelta::new();
-            let mut wheel_positions: Vec<Value> = Vec::with_capacity(count as usize);
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut ey = get_sub_obj(p, "eight_years");
-                if m == "activity8Years.wheelLottery" {
-                    let cur_ticket = obj_u64(&ey, "wheel_ticket", 2);
+            ctx.mutate_sync(
+                |p| {
+                    let mut ey = get_sub_obj(p, "eight_years");
+                    let mut wheel_positions = Vec::with_capacity(count as usize);
                     let need = u64::from(count);
-                    if cur_ticket < need {
-                        return Err(PlayerError::InvalidParameter("insufficient_ticket".into()));
+                    if m == "activity8Years.wheelLottery" {
+                        let cur_ticket = obj_u64(&ey, "wheel_ticket", 2);
+                        if cur_ticket < need {
+                            return Err(PlayerError::InvalidParameter("insufficient_ticket".into()));
+                        }
+                        let cur_num = obj_u64(&ey, "wheel_num", 0);
+                        ey.insert("wheel_ticket".into(), PlayerJson::from(cur_ticket - need));
+                        ey.insert("wheel_num".into(), PlayerJson::from(cur_num + need));
+                        for i in 0..need {
+                            let mix = now_ts
+                                .wrapping_mul(6_364_136_223_846_793_005)
+                                .wrapping_add(uid.wrapping_mul(1_442_695_040_888_963_407))
+                                .wrapping_add((cur_num + i + 1).wrapping_mul(2_654_435_761));
+                            wheel_positions.push(Value::Int(((mix >> 16) % 8) as i32 + 1));
+                        }
+                    } else {
+                        let cur_ticket = obj_u64(&ey, "lucky_ticket", 2);
+                        if cur_ticket >= need {
+                            ey.insert("lucky_ticket".into(), PlayerJson::from(cur_ticket - need));
+                        }
                     }
-                    let cur_num = obj_u64(&ey, "wheel_num", 0);
-                    ey.insert("wheel_ticket".into(), PlayerJson::from(cur_ticket - need));
-                    ey.insert("wheel_num".into(), PlayerJson::from(cur_num + need));
-                    for i in 0..u64::from(count) {
-                        let mix = now_ts
-                            .wrapping_mul(6_364_136_223_846_793_005)
-                            .wrapping_add(uid.wrapping_mul(1_442_695_040_888_963_407))
-                            .wrapping_add((cur_num + i + 1).wrapping_mul(2_654_435_761));
-                        let slot = ((mix >> 16) % 8) as i32 + 1;
-                        wheel_positions.push(Value::Int(slot));
+                    set_sub_obj(p, "eight_years", ey);
+                    let (d, _) = grant_triplets(p, &[(4, 16_012, need), (4, 22_102, need * 2)], now_ts)?;
+                    Ok((d, wheel_positions))
+                },
+                |_, wheel_positions| {
+                    if m == "activity8Years.luckyLottery" {
+                        Value::dense_array((0..count).map(|_| Value::dense_array(vec![Value::Int(1), Value::Int(2), Value::Int(3)])).collect())
+                    } else {
+                        vmap!(
+                            "ret" => "ok",
+                            "pos_id" => Value::dense_array(wheel_positions),
+                            "reward" => triplets_to_amf3(&[(4, 16_012, u64::from(count)), (4, 22_102, u64::from(count) * 2)]),
+                        )
                     }
-                } else {
-                    let cur_ticket = obj_u64(&ey, "lucky_ticket", 2);
-                    let need = u64::from(count);
-                    if cur_ticket >= need {
-                        ey.insert("lucky_ticket".into(), PlayerJson::from(cur_ticket - need));
-                    }
-                }
-                set_sub_obj(p, "eight_years", ey);
-                let (d, _) = grant_triplets(
-                    p,
-                    &[(4, 16_012, u64::from(count)), (4, 22_102, u64::from(count) * 2)],
-                    now_ts,
-                )?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            let ret = if m == "activity8Years.luckyLottery" {
-                let draws: Vec<Value> = (0..count)
-                    .map(|_| {
-                        Value::dense_array(vec![Value::Int(1), Value::Int(2), Value::Int(3)])
-                    })
-                    .collect();
-                Value::dense_array(draws)
-            } else {
-                Value::map([
-                    ("ret", Value::String("ok".into())),
-                    ("pos_id", Value::dense_array(wheel_positions)),
-                    (
-                        "reward",
-                        triplets_to_amf3(&[
-                            (4, 16_012, u64::from(count)),
-                            (4, 22_102, u64::from(count) * 2),
-                        ]),
-                    ),
-                ])
-            };
-            Some(Ok(PlayerRpcSuccess {
-                ret,
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        // ====================================================================
-        // `Chiến Lệnh Tự Chọn` (`[tm]activityBattlePass.*`)
-        // ====================================================================
-        "activityBattlePass.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let bp = get_sub_obj(profile, "battle_pass");
-            let pass_id = obj_u64(&bp, "pass_id", 0) as i32;
-            let pass_score = obj_u64(&bp, "pass_score", 500) as i32;
-            let pass_info = player_json_to_amf3(&PlayerJson::Object(obj_nested(&bp, "pass_info")));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("pass_id", Value::Int(pass_id)),
-                    ("pass_score", Value::Int(pass_score)),
-                    ("pass_info", pass_info),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                },
+            )
         }
 
         "activityBattlePass.recvReward" => {
             let id = match parse_optional_positive_u32(req.args.first(), "invalid_reward_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=5).contains(&id) {
-                return Some(Err("invalid_reward_id".into()));
+                return rpc_err("invalid_reward_id");
             }
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut bp = get_sub_obj(p, "battle_pass");
-                let pass_id = obj_u64(&bp, "pass_id", 0);
-                let pass_score = obj_u64(&bp, "pass_score", 500);
+                let (pass_id, pass_score) = (obj_u64(&bp, "pass_id", 0), obj_u64(&bp, "pass_score", 500));
                 if pass_score < u64::from(id) * 100 {
                     return Err(PlayerError::InvalidParameter("not enough".into()));
                 }
                 let mut pi = obj_nested(&bp, "pass_info");
                 let k = id.to_string();
                 let mut cell = obj_nested(&pi, &k);
-                let normal_done = obj_bool(&cell, "normal", false);
-                let high_done = obj_bool(&cell, "high", false);
+                let (normal_done, high_done) = (obj_bool(&cell, "normal", false), obj_bool(&cell, "high", false));
                 if normal_done && (pass_id == 0 || high_done) {
                     return Err(PlayerError::InvalidParameter("have received".into()));
                 }
                 let mut rw = Vec::new();
                 if !normal_done {
                     cell.insert("normal".into(), PlayerJson::Bool(true));
-                    match id {
-                        1 => rw.push((2, 0, 100)),
-                        2 => rw.push((4, 22_102, 2)),
-                        3 => rw.push((4, 16_012, 2)),
-                        4 => rw.push((2, 0, 200)),
-                        _ => rw.push((4, 28_002, 2)),
-                    }
+                    rw.push(match id {
+                        1 => (2, 0, 100),
+                        2 => (4, 22_102, 2),
+                        3 => (4, 16_012, 2),
+                        4 => (2, 0, 200),
+                        _ => (4, 28_002, 2),
+                    });
                 }
                 if pass_id > 0 && !high_done {
                     cell.insert("high".into(), PlayerJson::Bool(true));
@@ -5470,1028 +3656,226 @@ pub fn try_handle_event_or_pay_rpc(
                 pi.insert(k, PlayerJson::Object(cell));
                 bp.insert("pass_info".into(), PlayerJson::Object(pi));
                 set_sub_obj(p, "battle_pass", bp);
-                let (d, _) = grant_triplets(p, &rw, now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, &rw, now_ts)?.0)
+            })
         }
 
         "activityBattlePass.useVoucher" => {
             let prod_id = match parse_optional_positive_u32(req.args.first(), "invalid_product_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                delta.merge(try_consume_any_voucher_ticket(p, &[19_901, 19_902], now_ts));
-                record_full_recharge_with_festivals(p, 600, now_ts);
+            mutate_voucher(&mut ctx, &[19_901, 19_902], 600, |p| {
                 let (d, _) = grant_triplets(p, &[(2, 0, 600), (4, 16_012, 5)], now_ts)?;
-                delta.merge(d);
                 let mut bp = get_sub_obj(p, "battle_pass");
                 bp.insert("pass_id".into(), PlayerJson::from(prod_id));
                 bp.insert("pass_score".into(), PlayerJson::from(500u32));
                 set_sub_obj(p, "battle_pass", bp);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let pid = updated.pid.clone();
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            pushes.push(
-                S2cEnvelope::push(
-                    "activityBattlePass.pushNormalPay",
-                    Value::map([
-                        ("id", Value::Int(prod_id as i32)),
-                        ("vipExp", Value::Int(600)),
-                        ("voucherNum", Value::Int(0)),
-                    ]),
-                )
-                .with_time(now_i64),
-            );
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: Some(pid),
-            }))
+                let push = S2cEnvelope::push("activityBattlePass.pushNormalPay", vmap!("id" => prod_id as i32, "vipExp" => 600, "voucherNum" => 0)).with_time(now_i64);
+                Ok((d, Vec::new(), push))
+            })
         }
-
-        // ====================================================================
-        // `SuperMapDirectRecharge2` (`[tm]crossGuildWar.*`)
-        // ====================================================================
-        "crossGuildWar.getBaseInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let sm = get_sub_obj(profile, "super_map_direct");
-            let buy_info = player_json_to_amf3(&PlayerJson::Object(sm));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("status", Value::Int(1)),
-                    ("stage", Value::Int(1)),
-                    ("itemBuyNum", buy_info.clone()),
-                    ("buy_info", buy_info),
-                    ("guild_gift", Value::empty_array()),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "crossGuildWar.tryBuyGuildGift" => Some(Ok(PlayerRpcSuccess {
-            ret: Value::String("ok".into()),
-            caller_pushes: Vec::new(),
-            peer_pushes: Vec::new(),
-            refresh_roles_pid: None,
-        })),
 
         "crossGuildWar.useVoucher" => {
             let buy_id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_buy_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
             if !(1..=3).contains(&buy_id) {
-                return Some(Err("invalid_buy_id".into()));
+                return rpc_err("invalid_buy_id");
             }
-            let rows = if is_tm {
-                TM_RECHARGE_CURRENT_ROWS
-            } else {
-                RECHARGE_CURRENT_ROWS
-            };
-            let &(prod_id, vip_exp, rw) = rows
-                .iter()
-                .find(|&&(id, _, _)| id == buy_id)
-                .unwrap_or(&rows[0]);
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                delta.merge(try_consume_any_voucher_ticket(p, &[19_901, 19_902], now_ts));
-                record_full_recharge_with_festivals(p, vip_exp, now_ts);
+            let rows = if is_tm { TM_RECHARGE_CURRENT_ROWS } else { RECHARGE_CURRENT_ROWS };
+            let &(prod_id, vip_exp, rw) = rows.iter().find(|&&(id, _, _)| id == buy_id).unwrap_or(&rows[0]);
+            let cb = if is_tm { "re.tmCrossGuildWar.buyUpdate" } else { "re.crossGuildWar.buyUpdate" };
+            mutate_voucher(&mut ctx, &[19_901, 19_902], vip_exp, |p| {
                 let (d, _) = grant_triplets(p, rw, now_ts)?;
-                delta.merge(d);
                 let mut sm = get_sub_obj(p, "super_map_direct");
                 let k = prod_id.to_string();
-                let cur = obj_u64(&sm, &k, 0);
-                sm.insert(k, PlayerJson::from(cur + 1));
+                sm.insert(k.clone(), PlayerJson::from(obj_u64(&sm, &k, 0) + 1));
                 set_sub_obj(p, "super_map_direct", sm);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let pid = updated.pid.clone();
-            let cb = if is_tm {
-                "re.tmCrossGuildWar.buyUpdate"
-            } else {
-                "re.crossGuildWar.buyUpdate"
-            };
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            pushes.push(
-                S2cEnvelope::push(
-                    cb,
-                    Value::map([
-                        ("product_id", Value::Int(prod_id as i32)),
-                        ("buy_num", Value::Int(1)),
-                        ("vip_exp", u64_to_amf3(vip_exp)),
-                        ("voucher_num", Value::Int(0)),
-                    ]),
-                )
-                .with_time(now_i64),
-            );
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: Some(pid),
-            }))
-        }
-
-        "onlineFestival.getInfo" | "onlineFestivalReset.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let key = if m.starts_with("onlineFestivalReset") {
-                "online_festival_reset"
-            } else {
-                "online_festival"
-            };
-            let st = get_sub_obj(profile, key);
-            let recv_obj = obj_nested(&st, "received");
-            let recv_arr: Vec<Value> = recv_obj
-                .iter()
-                .filter_map(|(k, v)| {
-                    if v.as_bool() == Some(true) {
-                        k.parse::<i32>().ok().map(Value::Int)
-                    } else {
-                        None
-                    }
-                })
-                .collect();
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("online_time", u64_to_amf3(profile.online_accum_time)),
-                    ("received", Value::dense_array(recv_arr)),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                let push = S2cEnvelope::push(cb, vmap!("product_id" => prod_id as i32, "buy_num" => 1, "vip_exp" => vip_exp, "voucher_num" => 0)).with_time(now_i64);
+                Ok((d, Vec::new(), push))
+            })
         }
 
         "onlineFestival.receive" | "onlineFestivalReset.receive" => {
             let tier_id = match parse_optional_positive_u32(arg_val(req, 0), "invalid_tier_id") {
                 Ok(opt) => opt.unwrap_or(1),
-                Err(code) => return Some(Err(code)),
+                Err(code) => return rpc_err(code),
             };
-            let key = if m.starts_with("onlineFestivalReset") {
-                "online_festival_reset"
-            } else {
-                "online_festival"
-            };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, key);
-                let mut recv = obj_nested(&st, "received");
-                let k = tier_id.to_string();
-                if recv.get(&k).and_then(PlayerJson::as_bool) == Some(true) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                recv.insert(k, PlayerJson::Bool(true));
-                st.insert("received".into(), PlayerJson::Object(recv));
-                set_sub_obj(p, key, st);
-                let (d, _) = grant_triplets(
-                    p,
-                    &[(1, 0, 50_000), (2, 0, 50), (4, 17_002, 2)],
-                    now_ts,
-                )?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("ret", Value::String("ok".into())),
-                    ("id", Value::Int(tier_id as i32)),
-                ]),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+            let key = if m.starts_with("onlineFestivalReset") { "online_festival_reset" } else { "online_festival" };
+            ctx.mutate_sync(
+                |p| {
+                    let mut st = get_sub_obj(p, key);
+                    let mut recv = obj_nested(&st, "received");
+                    let k = tier_id.to_string();
+                    if obj_bool(&recv, &k, false) {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                    }
+                    recv.insert(k, PlayerJson::Bool(true));
+                    st.insert("received".into(), PlayerJson::Object(recv));
+                    set_sub_obj(p, key, st);
+                    Ok((grant_triplets(p, &[(1, 0, 50_000), (2, 0, 50), (4, 17_002, 2)], now_ts)?.0, ()))
+                },
+                |_, ()| vmap!("ret" => "ok", "id" => tier_id as i32),
+            )
         }
 
         // ====================================================================
-        // Wave B: Full Stateful Rotating Events (persisted in `event_state`)
+        // Wave B & Wave 3: Stateful Rotating Events, Carnival, Friends & Tasks
         // ====================================================================
-        "activityLimit.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_limit");
-            let recv = player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "received")));
-            let prog = player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "progress")));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("ret", Value::String("ok".into())),
-                    ("received", recv),
-                    ("progress", prog),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
         "activityLimit.addNum" => {
             let tid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
             let add = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).max(1) as u64;
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_quiet(|p| {
                 let mut st = get_sub_obj(p, "act_limit");
                 let mut prog = obj_nested(&st, "progress");
                 let k = tid.to_string();
-                let cur = obj_u64(&prog, &k, 0).saturating_add(add);
-                prog.insert(k, PlayerJson::from(cur));
+                prog.insert(k.clone(), PlayerJson::from(obj_u64(&prog, &k, 0).saturating_add(add)));
                 st.insert("progress".into(), PlayerJson::Object(prog));
                 set_sub_obj(p, "act_limit", st);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityLimit.getReward" => {
-            let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_limit");
-                let mut recv = obj_nested(&st, "received");
-                let k = rid.to_string();
-                if recv.contains_key(&k) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                recv.insert(k, PlayerJson::from(1u32));
-                st.insert("received".into(), PlayerJson::Object(recv));
-                set_sub_obj(p, "act_limit", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityRechargeDouble.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_recharge_double");
-            let recv = player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "received")));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("ret", Value::String("ok".into())),
-                    (
-                        "recharge_num",
-                        u64_to_amf3(profile.gold_recharge_accum_all / 10),
-                    ),
-                    ("received", recv),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityRechargeDouble.receiveReward" => {
-            let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_recharge_double");
-                let mut recv = obj_nested(&st, "received");
-                let k = rid.to_string();
-                if recv.contains_key(&k) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                recv.insert(k, PlayerJson::from(1u32));
-                st.insert("received".into(), PlayerJson::Object(recv));
-                set_sub_obj(p, "act_recharge_double", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 200), (1, 0, 100_000)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityRechargeGift.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_recharge_gift");
-            let recv = player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "received")));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("ret", Value::String("ok".into())),
-                    (
-                        "recharge_num",
-                        u64_to_amf3(profile.gold_recharge_accum_all / 10),
-                    ),
-                    ("received", recv),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityRechargeGift.receiveRechargeGift" => {
-            let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_recharge_gift");
-                let mut recv = obj_nested(&st, "received");
-                let k = rid.to_string();
-                if recv.contains_key(&k) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                recv.insert(k, PlayerJson::from(1u32));
-                st.insert("received".into(), PlayerJson::Object(recv));
-                set_sub_obj(p, "act_recharge_gift", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 200), (4, 16_012, 1)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityDoubleGift.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_double_gift");
-            Some(Ok(PlayerRpcSuccess {
-                ret: player_json_to_amf3(&PlayerJson::Object(st)),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityDoubleGift.useVoucher" => {
-            let vid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_double_gift");
-                let mut vouchers = obj_nested(&st, "vouchers");
-                let k = vid.to_string();
-                if vouchers.contains_key(&k) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                vouchers.insert(k, PlayerJson::from(1u32));
-                st.insert("vouchers".into(), PlayerJson::Object(vouchers));
-                set_sub_obj(p, "act_double_gift", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        // ---- activityDailyFundDraw (full 10 RPCs) ----
-        "activityDailyFundDraw.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_daily_fund_draw");
-            let ticket_num = obj_u64(&st, "lottery_ticket_num", 0) as i32;
-            let cur_round = obj_u64(&st, "cur_round", 1).max(1) as i32;
-            let cur_floor = obj_u64(&st, "cur_floor", 1).max(1) as i32;
-            let total_num = obj_u64(&st, "lottery_total_num", 0) as i32;
-            let reward_list =
-                player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "reward_list")));
-            let selected =
-                player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "selected_items")));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("lottery_ticket_num", Value::Int(ticket_num)),
-                    ("cur_round", Value::Int(cur_round)),
-                    ("cur_floor", Value::Int(cur_floor)),
-                    ("lottery_total_num", Value::Int(total_num)),
-                    ("reward_list", reward_list),
-                    ("selected_items", selected),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityDailyFundDraw.getSignInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_daily_fund_draw");
-            let day = obj_u64(&st, "day", 1).max(1) as i32;
-            let sign_list = player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "sign_list")));
-            let fund_sum = obj_u64(&st, "fund_sum", 1000) as i32;
-            let rebate = obj_u64(&st, "principal_rebate", 0) as i32;
-            let fund_received = obj_u64(&st, "fund_received", 0) as i32;
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("day", Value::Int(day)),
-                    ("sign_list", sign_list),
-                    ("fund_sum", Value::Int(fund_sum)),
-                    ("principal_rebate", Value::Int(rebate)),
-                    ("fund_received", Value::Int(fund_received)),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityDailyFundDraw.getPoolInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_daily_fund_draw");
-            let fund_sum = obj_u64(&st, "fund_sum", 1000) as i32;
-            let fund_own = obj_u64(&st, "principal_rebate", 0) as i32;
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("fund_sum", Value::Int(fund_sum)),
-                    ("fund_own", Value::Int(fund_own)),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityDailyFundDraw.getChargeInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_daily_fund_draw");
-            let buy_list =
-                player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "charge_buy_list")));
-            Some(Ok(PlayerRpcSuccess {
-                ret: buy_list,
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(Value::String("ok".into()))
+            })
         }
 
         "activityDailyFundDraw.sign" => {
             let day_id = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
-            let mut delta = BagDelta::new();
-            let mut new_rebate = 0u64;
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_daily_fund_draw");
-                let mut signs = obj_nested(&st, "sign_list");
-                let k = day_id.to_string();
-                if signs.contains_key(&k) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                signs.insert(k, PlayerJson::from(1u32));
-                st.insert("sign_list".into(), PlayerJson::Object(signs));
-                new_rebate = obj_u64(&st, "principal_rebate", 0).saturating_add(100);
-                let new_sum = obj_u64(&st, "fund_sum", 1000).saturating_add(100);
-                st.insert("principal_rebate".into(), PlayerJson::from(new_rebate));
-                st.insert("fund_sum".into(), PlayerJson::from(new_sum));
-                set_sub_obj(p, "act_daily_fund_draw", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 100), (1, 0, 50_000)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([("fund_rebate", Value::Int(new_rebate as i32))]),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+            ctx.mutate_sync(
+                |p| {
+                    let mut st = get_sub_obj(p, "act_daily_fund_draw");
+                    let mut signs = obj_nested(&st, "sign_list");
+                    let k = day_id.to_string();
+                    if signs.contains_key(&k) {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                    }
+                    signs.insert(k, PlayerJson::from(1u32));
+                    st.insert("sign_list".into(), PlayerJson::Object(signs));
+                    let new_rebate = obj_u64(&st, "principal_rebate", 0).saturating_add(100);
+                    st.insert("principal_rebate".into(), PlayerJson::from(new_rebate));
+                    st.insert("fund_sum".into(), PlayerJson::from(obj_u64(&st, "fund_sum", 1000).saturating_add(100)));
+                    set_sub_obj(p, "act_daily_fund_draw", st);
+                    Ok((grant_triplets(p, &[(2, 0, 100), (1, 0, 50_000)], now_ts)?.0, new_rebate))
+                },
+                |_, rebate| vmap!("fund_rebate" => rebate as i32),
+            )
         }
 
-        "activityDailyFundDraw.receiveFund" => {
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+        "activityDailyFundDraw.receiveFund" => ctx.mutate_sync(
+            |p| {
                 let mut st = get_sub_obj(p, "act_daily_fund_draw");
                 if obj_u64(&st, "fund_received", 0) > 0 {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
                 st.insert("fund_received".into(), PlayerJson::from(1u32));
                 set_sub_obj(p, "act_daily_fund_draw", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 300), (1, 0, 100_000)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    (
-                        "fund_prin",
-                        Value::dense_array(vec![Value::dense_array(vec![
-                            Value::Int(2),
-                            Value::Int(0),
-                            Value::Int(300),
-                        ])]),
-                    ),
-                    (
-                        "fund_own",
-                        Value::dense_array(vec![Value::dense_array(vec![
-                            Value::Int(1),
-                            Value::Int(0),
-                            Value::Int(100_000),
-                        ])]),
-                    ),
-                ]),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
+                Ok((grant_triplets(p, &[(2, 0, 300), (1, 0, 100_000)], now_ts)?.0, ()))
+            },
+            |_, ()| {
+                vmap!(
+                    "fund_prin" => triplets_to_amf3(&[(2, 0, 300)]),
+                    "fund_own" => triplets_to_amf3(&[(1, 0, 100_000)]),
+                )
+            },
+        ),
 
         "activityDailyFundDraw.buyLotteryTicket" => {
             let count = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u64;
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_quiet(|p| {
                 let mut st = get_sub_obj(p, "act_daily_fund_draw");
-                let cur = obj_u64(&st, "lottery_ticket_num", 0).saturating_add(count);
-                st.insert("lottery_ticket_num".into(), PlayerJson::from(cur));
+                st.insert("lottery_ticket_num".into(), PlayerJson::from(obj_u64(&st, "lottery_ticket_num", 0).saturating_add(count)));
                 set_sub_obj(p, "act_daily_fund_draw", st);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(Value::String("ok".into()))
+            })
         }
 
         "activityDailyFundDraw.chooseGridItem" => {
             let item_id = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
             let select_id = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_quiet(|p| {
                 let mut st = get_sub_obj(p, "act_daily_fund_draw");
                 let mut sel = obj_nested(&st, "selected_items");
                 sel.insert(item_id.to_string(), PlayerJson::from(select_id));
                 st.insert("selected_items".into(), PlayerJson::Object(sel));
                 set_sub_obj(p, "act_daily_fund_draw", st);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(Value::String("ok".into()))
+            })
         }
 
-        "activityDailyFundDraw.lottery" => {
-            let mut delta = BagDelta::new();
-            let mut pos_out = 1i32;
-            let mut floor_out = 1i32;
-            let mut round_out = 1i32;
-            let mut ticket_out = 0i32;
-            let res = store.mutate_player(uid, now_ts, |p| {
+        "activityDailyFundDraw.lottery" => ctx.mutate_sync(
+            |p| {
                 let mut st = get_sub_obj(p, "act_daily_fund_draw");
-                let tickets = obj_u64(&st, "lottery_ticket_num", 0);
-                let new_tickets = tickets.saturating_sub(1);
+                let new_tickets = obj_u64(&st, "lottery_ticket_num", 0).saturating_sub(1);
                 let total = obj_u64(&st, "lottery_total_num", 0).saturating_add(1);
-                let cur_floor = obj_u64(&st, "cur_floor", 1).max(1);
-                let cur_round = obj_u64(&st, "cur_round", 1).max(1);
-                pos_out = ((total - 1) % 6 + 1) as i32;
-                let (next_floor, next_round) = if cur_floor >= 6 {
-                    (1u64, cur_round.saturating_add(1))
-                } else {
-                    (cur_floor.saturating_add(1), cur_round)
-                };
-                floor_out = next_floor as i32;
-                round_out = next_round as i32;
-                ticket_out = new_tickets as i32;
+                let (cur_floor, cur_round) = (obj_u64(&st, "cur_floor", 1).max(1), obj_u64(&st, "cur_round", 1).max(1));
+                let pos_out = ((total - 1) % 6 + 1) as i32;
+                let (next_floor, next_round) = if cur_floor >= 6 { (1, cur_round.saturating_add(1)) } else { (cur_floor.saturating_add(1), cur_round) };
                 st.insert("lottery_ticket_num".into(), PlayerJson::from(new_tickets));
                 st.insert("lottery_total_num".into(), PlayerJson::from(total));
                 st.insert("cur_floor".into(), PlayerJson::from(next_floor));
                 st.insert("cur_round".into(), PlayerJson::from(next_round));
                 let mut rlist = obj_nested(&st, "reward_list");
                 let rk = pos_out.to_string();
-                let rcnt = obj_u64(&rlist, &rk, 0).saturating_add(1);
-                rlist.insert(rk, PlayerJson::from(rcnt));
+                rlist.insert(rk.clone(), PlayerJson::from(obj_u64(&rlist, &rk, 0).saturating_add(1)));
                 st.insert("reward_list".into(), PlayerJson::Object(rlist));
                 set_sub_obj(p, "act_daily_fund_draw", st);
                 let (d, _) = grant_triplets(p, &[(2, 0, 150), (4, 16_012, 1)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("pos", Value::Int(pos_out)),
-                    ("cur_floor", Value::Int(floor_out)),
-                    ("cur_round", Value::Int(round_out)),
-                    ("lottery_ticket_num", Value::Int(ticket_out)),
-                ]),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
+                Ok((d, (pos_out, next_floor as i32, next_round as i32, new_tickets as i32)))
+            },
+            |_, (pos, fl, rd, tk)| vmap!("pos" => pos, "cur_floor" => fl, "cur_round" => rd, "lottery_ticket_num" => tk),
+        ),
 
         "activityDailyFundDraw.useVoucher" => {
             let vid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut st = get_sub_obj(p, "act_daily_fund_draw");
                 let mut buys = obj_nested(&st, "charge_buy_list");
                 let k = vid.to_string();
-                let cur = obj_u64(&buys, &k, 0).saturating_add(1);
-                buys.insert(k, PlayerJson::from(cur));
+                buys.insert(k.clone(), PlayerJson::from(obj_u64(&buys, &k, 0).saturating_add(1)));
                 st.insert("charge_buy_list".into(), PlayerJson::Object(buys));
                 set_sub_obj(p, "act_daily_fund_draw", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 150)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        // ---- activity9Years (full 20 RPCs) ----
-        "activity9Years.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_nine_years");
-            let act_day = obj_u64(&st, "act_day", 1).max(1) as i32;
-            let login_dto = Value::map([
-                ("act_day", Value::Int(act_day)),
-                ("high_status", Value::Int(obj_u64(&st, "login_high", 0) as i32)),
-                ("rare_status", Value::Int(obj_u64(&st, "login_rare", 0) as i32)),
-                (
-                    "login_info",
-                    player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "login_info"))),
-                ),
-                ("all_status", Value::Int(obj_u64(&st, "login_all", 0) as i32)),
-            ]);
-            let edict_dto = Value::map([
-                ("edict_score", Value::Int(obj_u64(&st, "edict_score", 0) as i32)),
-                (
-                    "edict_info",
-                    player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "edict_info"))),
-                ),
-                ("box_open_num", Value::Int(obj_u64(&st, "box_open_num", 0) as i32)),
-                ("high_status", Value::Int(obj_u64(&st, "edict_high", 0) as i32)),
-                ("rare_status", Value::Int(obj_u64(&st, "edict_rare", 0) as i32)),
-                ("all_status", Value::Int(obj_u64(&st, "edict_all", 0) as i32)),
-            ]);
-            let total_rec_dto = Value::map([
-                (
-                    "total_recharge_num",
-                    u64_to_amf3(profile.gold_recharge_accum_all / 10),
-                ),
-                (
-                    "recharge_reward",
-                    player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "recharge_reward"))),
-                ),
-            ]);
-            let lucky_dto = Value::map([
-                ("lucky_ticket", Value::Int(obj_u64(&st, "lucky_ticket", 0) as i32)),
-                ("lucky_item", Value::Int(obj_u64(&st, "lucky_item", 0) as i32)),
-                ("lucky_score", Value::Int(obj_u64(&st, "lucky_score", 0) as i32)),
-                (
-                    "lucky_score_reward",
-                    player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "lucky_score_reward"))),
-                ),
-            ]);
-            let cake_dto = Value::map([
-                ("personal_score", Value::Int(obj_u64(&st, "personal_score", 0) as i32)),
-                ("cross_guild_score", Value::Int(obj_u64(&st, "cross_guild_score", 0) as i32)),
-                (
-                    "target_reward",
-                    player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "target_reward"))),
-                ),
-                (
-                    "cake_exchange_info",
-                    player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "cake_exchange_info"))),
-                ),
-            ]);
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("login", login_dto),
-                    (
-                        "memory",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "memory"))),
-                    ),
-                    ("edict", edict_dto),
-                    (
-                        "task",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "task"))),
-                    ),
-                    ("total_recharge", total_rec_dto),
-                    ("lucky", lucky_dto),
-                    ("cake", cake_dto),
-                    (
-                        "exchange",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "exchange"))),
-                    ),
-                    (
-                        "gift_info",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "gift_info"))),
-                    ),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activity9Years.getCakeBagStatus" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_nine_years");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("get_num", Value::Int(obj_u64(&st, "cake_bag_get_num", 0) as i32)),
-                    ("day_num", Value::Int(obj_u64(&st, "cake_bag_day_num", 0) as i32)),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activity9Years.getCakeScoreInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_nine_years");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("personal_score", Value::Int(obj_u64(&st, "personal_score", 0) as i32)),
-                    ("guild_score", Value::Int(obj_u64(&st, "cross_guild_score", 0) as i32)),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activity9Years.getRankList" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_nine_years");
-            let my_score = obj_u64(&st, "personal_score", 0) as i32;
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("my_rank", Value::Int(1)),
-                    ("my_score", Value::Int(my_score)),
-                    ("rank_list", Value::empty_array()),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, &[(2, 0, 150)], now_ts)?.0)
+            })
         }
 
         "activity9Years.luckyLottery" => {
             let times = req.args.first().and_then(Value::as_i64).unwrap_or(1).clamp(1, 10) as u64;
-            let mut delta = BagDelta::new();
-            let mut new_lucky_item = 1u64;
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_nine_years");
-                let score = obj_u64(&st, "lucky_score", 0).saturating_add(10 * times);
-                new_lucky_item = obj_u64(&st, "lucky_item", 0).saturating_add(times);
-                st.insert("lucky_score".into(), PlayerJson::from(score));
-                st.insert("lucky_item".into(), PlayerJson::from(new_lucky_item));
-                set_sub_obj(p, "act_nine_years", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 100 * times)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            let entry = Value::map([
-                ("lucky_item", Value::Int(new_lucky_item as i32)),
-                ("cur_lucky_item", Value::Int(1)),
-                (
-                    "list",
-                    Value::dense_array(vec![Value::Int(1), Value::Int(1), Value::Int(1)]),
-                ),
-                (
-                    "lucky_reawrd",
-                    Value::dense_array(vec![Value::dense_array(vec![
-                        Value::Int(2),
-                        Value::Int(0),
-                        Value::Int((100 * times) as i32),
-                    ])]),
-                ),
-                ("lucky_num", Value::Int(1)),
-            ]);
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::dense_array(vec![entry]),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+            ctx.mutate_sync(
+                |p| {
+                    let mut st = get_sub_obj(p, "act_nine_years");
+                    let new_item = obj_u64(&st, "lucky_item", 0).saturating_add(times);
+                    st.insert("lucky_score".into(), PlayerJson::from(obj_u64(&st, "lucky_score", 0).saturating_add(10 * times)));
+                    st.insert("lucky_item".into(), PlayerJson::from(new_item));
+                    set_sub_obj(p, "act_nine_years", st);
+                    Ok((grant_triplets(p, &[(2, 0, 100 * times)], now_ts)?.0, new_item))
+                },
+                |_, new_item| {
+                    Value::dense_array(vec![vmap!(
+                        "lucky_item" => new_item as i32,
+                        "cur_lucky_item" => 1,
+                        "list" => Value::dense_array(vec![Value::Int(1), Value::Int(1), Value::Int(1)]),
+                        "lucky_reawrd" => triplets_to_amf3(&[(2, 0, 100 * times)]),
+                        "lucky_num" => 1,
+                    )])
+                },
+            )
         }
 
         "activity9Years.makeCake" | "activity9Years.openCakeBag" => {
             let count = req.args.first().and_then(Value::as_i64).unwrap_or(1).clamp(1, 50) as u64;
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut st = get_sub_obj(p, "act_nine_years");
                 if m == "activity9Years.makeCake" {
-                    let ps = obj_u64(&st, "personal_score", 0).saturating_add(10 * count);
-                    let gs = obj_u64(&st, "cross_guild_score", 0).saturating_add(10 * count);
-                    st.insert("personal_score".into(), PlayerJson::from(ps));
-                    st.insert("cross_guild_score".into(), PlayerJson::from(gs));
+                    for k in ["personal_score", "cross_guild_score"] {
+                        st.insert(k.into(), PlayerJson::from(obj_u64(&st, k, 0).saturating_add(10 * count)));
+                    }
                 } else {
-                    let gn = obj_u64(&st, "cake_bag_get_num", 0).saturating_add(count);
-                    let dn = obj_u64(&st, "cake_bag_day_num", 0).saturating_add(count);
-                    st.insert("cake_bag_get_num".into(), PlayerJson::from(gn));
-                    st.insert("cake_bag_day_num".into(), PlayerJson::from(dn));
+                    for k in ["cake_bag_get_num", "cake_bag_day_num"] {
+                        st.insert(k.into(), PlayerJson::from(obj_u64(&st, k, 0).saturating_add(count)));
+                    }
                 }
                 set_sub_obj(p, "act_nine_years", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 100), (1, 0, 50_000)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, &[(2, 0, 100), (1, 0, 50_000)], now_ts)?.0)
+            })
         }
 
         "activity9Years.recvLoginReward"
@@ -6517,196 +3901,85 @@ pub fn try_handle_event_or_pay_rpc(
                 "activity9Years.buyFreeGift" | "activity9Years.useVoucher" => "gift_info",
                 _ => "exchange",
             };
-            let is_repeatable = matches!(
-                m,
-                "activity9Years.recvUnLimitBoxReward" | "activity9Years.recvCardBoxReward"
-            );
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            let is_rep = matches!(m, "activity9Years.recvUnLimitBoxReward" | "activity9Years.recvCardBoxReward");
+            ctx.mutate_sync_ok(|p| {
                 let mut st = get_sub_obj(p, "act_nine_years");
                 let mut sub = obj_nested(&st, bucket);
                 let k = rid.to_string();
-                if !is_repeatable && sub.contains_key(&k) {
+                if !is_rep && sub.contains_key(&k) {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
-                let prev = obj_u64(&sub, &k, 0);
-                sub.insert(k, PlayerJson::from(prev.saturating_add(1)));
+                sub.insert(k.clone(), PlayerJson::from(obj_u64(&sub, &k, 0).saturating_add(1)));
                 st.insert(bucket.into(), PlayerJson::Object(sub));
                 if m == "activity9Years.recvEdictReward" {
-                    let es = obj_u64(&st, "edict_score", 0).saturating_add(20);
-                    st.insert("edict_score".into(), PlayerJson::from(es));
+                    st.insert("edict_score".into(), PlayerJson::from(obj_u64(&st, "edict_score", 0).saturating_add(20)));
                 } else if m == "activity9Years.recvUnLimitBoxReward" {
-                    let bn = obj_u64(&st, "box_open_num", 0).saturating_add(1);
-                    st.insert("box_open_num".into(), PlayerJson::from(bn));
+                    st.insert("box_open_num".into(), PlayerJson::from(obj_u64(&st, "box_open_num", 0).saturating_add(1)));
                 }
                 set_sub_obj(p, "act_nine_years", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        // ---- activityHeroesTreasure (full 9 RPCs) ----
-        "activityHeroesTreasure.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_heroes_treasure");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("buy_num", Value::Int(obj_u64(&st, "buy_num", 0) as i32)),
-                    ("layer_id", Value::Int(obj_u64(&st, "layer_id", 1).max(1) as i32)),
-                    (
-                        "ultimate_prize_idx",
-                        Value::Int(obj_u64(&st, "ultimate_prize_idx", 0) as i32),
-                    ),
-                    (
-                        "prize_info",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "prize_info"))),
-                    ),
-                    (
-                        "golds_num",
-                        u64_to_amf3(profile.gold_recharge_accum_all),
-                    ),
-                    (
-                        "recharge",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "recharge"))),
-                    ),
-                    (
-                        "task",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "task"))),
-                    ),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000)], now_ts)?.0)
+            })
         }
 
         "activityHeroesTreasure.setUltimatePrize" => {
             let idx = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(0) as u64;
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_quiet(|p| {
                 let mut st = get_sub_obj(p, "act_heroes_treasure");
                 st.insert("ultimate_prize_idx".into(), PlayerJson::from(idx));
                 set_sub_obj(p, "act_heroes_treasure", st);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(Value::String("ok".into()))
+            })
         }
 
-        "activityHeroesTreasure.nextLayer" | "activityHeroesTreasure.resetLayer" => {
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_heroes_treasure");
-                if m == "activityHeroesTreasure.nextLayer" {
-                    let layer = obj_u64(&st, "layer_id", 1).max(1).saturating_add(1);
-                    st.insert("layer_id".into(), PlayerJson::from(layer));
-                }
-                st.insert("prize_info".into(), PlayerJson::Object(Default::default()));
-                set_sub_obj(p, "act_heroes_treasure", st);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
+        "activityHeroesTreasure.nextLayer" | "activityHeroesTreasure.resetLayer" => ctx.mutate_quiet(|p| {
+            let mut st = get_sub_obj(p, "act_heroes_treasure");
+            if m == "activityHeroesTreasure.nextLayer" {
+                st.insert("layer_id".into(), PlayerJson::from(obj_u64(&st, "layer_id", 1).max(1).saturating_add(1)));
             }
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+            st.insert("prize_info".into(), PlayerJson::empty_object());
+            set_sub_obj(p, "act_heroes_treasure", st);
+            Ok(Value::String("ok".into()))
+        }),
+
+        "activityHeroesTreasure.openTreasureChestByGold" | "activityHeroesTreasure.openTreasureChestByKey" => {
+            let loc = req.args.get(1).or_else(|| req.args.first()).and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            ctx.mutate_sync(
+                |p| {
+                    let mut st = get_sub_obj(p, "act_heroes_treasure");
+                    let mut prizes = obj_nested(&st, "prize_info");
+                    let k = loc.to_string();
+                    if prizes.contains_key(&k) {
+                        return Err(PlayerError::InvalidParameter("already_opened".into()));
+                    }
+                    let is_ult = prizes.len() >= 8;
+                    prizes.insert(k, PlayerJson::from(1u32));
+                    st.insert("prize_info".into(), PlayerJson::Object(prizes));
+                    if m == "activityHeroesTreasure.openTreasureChestByGold" {
+                        st.insert("buy_num".into(), PlayerJson::from(obj_u64(&st, "buy_num", 0).saturating_add(1)));
+                    }
+                    set_sub_obj(p, "act_heroes_treasure", st);
+                    Ok((grant_triplets(p, &[(2, 0, 150), (4, 16_012, 1)], now_ts)?.0, is_ult))
+                },
+                |_, is_ult| {
+                    vmap!(
+                        "location" => loc as i32,
+                        "info" => Value::dense_array(vec![Value::Int(2), Value::Int(0), Value::Int(150)]),
+                        "is_ultimate" => is_ult,
+                    )
+                },
+            )
         }
 
-        "activityHeroesTreasure.openTreasureChestByGold"
-        | "activityHeroesTreasure.openTreasureChestByKey" => {
-            let loc = req
-                .args
-                .get(1)
-                .or_else(|| req.args.first())
-                .and_then(Value::as_i64)
-                .unwrap_or(1)
-                .max(1) as u32;
-            let mut delta = BagDelta::new();
-            let mut is_ult = false;
-            let res = store.mutate_player(uid, now_ts, |p| {
+        "activityHeroesTreasure.quickOpenTreasureChest" => ctx.mutate_sync(
+            |p| {
                 let mut st = get_sub_obj(p, "act_heroes_treasure");
                 let mut prizes = obj_nested(&st, "prize_info");
-                let k = loc.to_string();
-                if prizes.contains_key(&k) {
-                    return Err(PlayerError::InvalidParameter("already_opened".into()));
-                }
-                is_ult = prizes.len() >= 8;
-                prizes.insert(k, PlayerJson::from(1u32));
-                st.insert("prize_info".into(), PlayerJson::Object(prizes));
-                if m == "activityHeroesTreasure.openTreasureChestByGold" {
-                    let bn = obj_u64(&st, "buy_num", 0).saturating_add(1);
-                    st.insert("buy_num".into(), PlayerJson::from(bn));
-                }
-                set_sub_obj(p, "act_heroes_treasure", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 150), (4, 16_012, 1)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("location", Value::Int(loc as i32)),
-                    (
-                        "info",
-                        Value::dense_array(vec![Value::Int(2), Value::Int(0), Value::Int(150)]),
-                    ),
-                    ("is_ultimate", Value::Bool(is_ult)),
-                ]),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityHeroesTreasure.quickOpenTreasureChest" => {
-            let mut delta = BagDelta::new();
-            let mut opened: Vec<u32> = Vec::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_heroes_treasure");
-                let mut prizes = obj_nested(&st, "prize_info");
+                let mut opened = Vec::new();
                 for loc in 1..=16u32 {
                     if opened.len() >= 3 {
                         break;
                     }
-                    let k = loc.to_string();
-                    if let std::collections::btree_map::Entry::Vacant(e) = prizes.entry(k) {
+                    if let std::collections::btree_map::Entry::Vacant(e) = prizes.entry(loc.to_string()) {
                         e.insert(PlayerJson::from(1u32));
                         opened.push(loc);
                     }
@@ -6715,300 +3988,63 @@ pub fn try_handle_event_or_pay_rpc(
                     return Err(PlayerError::InvalidParameter("layer_already_cleared".into()));
                 }
                 st.insert("prize_info".into(), PlayerJson::Object(prizes));
-                let bn = obj_u64(&st, "buy_num", 0).saturating_add(opened.len() as u64);
-                st.insert("buy_num".into(), PlayerJson::from(bn));
+                st.insert("buy_num".into(), PlayerJson::from(obj_u64(&st, "buy_num", 0).saturating_add(opened.len() as u64)));
                 set_sub_obj(p, "act_heroes_treasure", st);
-                let (d, _) =
-                    grant_triplets(p, &[(2, 0, (150 * opened.len()) as u64)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            let rows: Vec<Value> = opened
-                .into_iter()
-                .map(|loc| {
-                    Value::map([
-                        ("location", Value::Int(loc as i32)),
-                        (
-                            "info",
-                            Value::dense_array(vec![
-                                Value::Int(2),
-                                Value::Int(0),
-                                Value::Int(150),
-                            ]),
-                        ),
-                        ("is_ultimate", Value::Bool(false)),
-                    ])
-                })
-                .collect();
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::dense_array(rows),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityHeroesTreasure.receiveRechargeRewards"
-        | "activityHeroesTreasure.receiveTaskRewards" => {
-            let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
-            let bucket = if m == "activityHeroesTreasure.receiveRechargeRewards" {
-                "recharge"
-            } else {
-                "task"
-            };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_heroes_treasure");
-                let mut sub = obj_nested(&st, bucket);
-                let k = rid.to_string();
-                if sub.contains_key(&k) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                sub.insert(k, PlayerJson::from(1u32));
-                st.insert(bucket.into(), PlayerJson::Object(sub));
-                set_sub_obj(p, "act_heroes_treasure", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        // ---- activityPowerWheel (full 8 RPCs) ----
-        "activityPowerWheel.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_power_wheel");
-            let va_box = player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "va_box")));
-            let mut va_num = obj_nested(&st, "va_num");
-            va_num.entry("1".into()).or_insert_with(|| PlayerJson::from(0u32));
-            va_num.entry("2".into()).or_insert_with(|| PlayerJson::from(0u32));
-            let mut va_free = obj_nested(&st, "va_free_num");
-            va_free.entry("1".into()).or_insert_with(|| PlayerJson::from(1u32));
-            va_free.entry("2".into()).or_insert_with(|| PlayerJson::from(1u32));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    (
-                        "integral_total",
-                        Value::Int(obj_u64(&st, "integral_total", 0) as i32),
-                    ),
-                    (
-                        "integral_today",
-                        Value::Int(obj_u64(&st, "integral_today", 0) as i32),
-                    ),
-                    ("va_box", va_box),
-                    ("va_free_num", player_json_to_amf3(&PlayerJson::Object(va_free))),
-                    ("va_num", player_json_to_amf3(&PlayerJson::Object(va_num))),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityPowerWheel.enterRoom" | "activityPowerWheel.leaveRoom" => {
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
+                let (d, _) = grant_triplets(p, &[(2, 0, (150 * opened.len()) as u64)], now_ts)?;
+                Ok((d, opened))
+            },
+            |_, opened| {
+                Value::dense_array(
+                    opened
+                        .into_iter()
+                        .map(|loc| {
+                            vmap!(
+                                "location" => loc as i32,
+                                "info" => Value::dense_array(vec![Value::Int(2), Value::Int(0), Value::Int(150)]),
+                                "is_ultimate" => false,
+                            )
+                        })
+                        .collect(),
+                )
+            },
+        ),
 
         "activityPowerWheel.buyToken" => {
             let count = req.args.first().and_then(Value::as_i64).unwrap_or(1).clamp(1, 100) as u64;
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_quiet(|p| {
                 let mut st = get_sub_obj(p, "act_power_wheel");
-                let cur = obj_u64(&st, "tokens_bought", 0).saturating_add(count);
-                st.insert("tokens_bought".into(), PlayerJson::from(cur));
+                st.insert("tokens_bought".into(), PlayerJson::from(obj_u64(&st, "tokens_bought", 0).saturating_add(count)));
                 set_sub_obj(p, "act_power_wheel", st);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(Value::String("ok".into()))
+            })
         }
 
         "activityPowerWheel.singleWheel" | "activityPowerWheel.multiWheel" => {
             let wheel_id = req.args.first().and_then(Value::as_i64).unwrap_or(1).clamp(1, 2) as u32;
             let spins: u64 = if m == "activityPowerWheel.multiWheel" { 10 } else { 1 };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_power_wheel");
-                let itot = obj_u64(&st, "integral_total", 0).saturating_add(10 * spins);
-                let itod = obj_u64(&st, "integral_today", 0).saturating_add(10 * spins);
-                st.insert("integral_total".into(), PlayerJson::from(itot));
-                st.insert("integral_today".into(), PlayerJson::from(itod));
-                let mut va_num = obj_nested(&st, "va_num");
-                let wk = wheel_id.to_string();
-                let wn = obj_u64(&va_num, &wk, 0).saturating_add(spins);
-                va_num.insert(wk.clone(), PlayerJson::from(wn));
-                st.insert("va_num".into(), PlayerJson::Object(va_num));
-                if spins == 1 {
-                    let mut va_free = obj_nested(&st, "va_free_num");
-                    let fn_cur = obj_u64(&va_free, &wk, 1);
-                    if fn_cur > 0 {
-                        va_free.insert(wk, PlayerJson::from(fn_cur - 1));
-                        st.insert("va_free_num".into(), PlayerJson::Object(va_free));
+            ctx.mutate_sync(
+                |p| {
+                    let mut st = get_sub_obj(p, "act_power_wheel");
+                    for k in ["integral_total", "integral_today"] {
+                        st.insert(k.into(), PlayerJson::from(obj_u64(&st, k, 0).saturating_add(10 * spins)));
                     }
-                }
-                set_sub_obj(p, "act_power_wheel", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 100 * spins)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("id", Value::Int(0)),
-                    ("gold", Value::Int(0)),
-                    (
-                        "reward",
-                        Value::dense_array(vec![Value::dense_array(vec![
-                            Value::Int(2),
-                            Value::Int(0),
-                            Value::Int((100 * spins) as i32),
-                        ])]),
-                    ),
-                ]),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityPowerWheel.exchangeBox" => {
-            let box_idx = req.args.first().and_then(Value::as_i64).unwrap_or(0).max(0) as u32;
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_power_wheel");
-                let mut boxes = obj_nested(&st, "va_box");
-                let k = (box_idx + 1).to_string();
-                if boxes.contains_key(&k) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                boxes.insert(k, PlayerJson::from(1u32));
-                st.insert("va_box".into(), PlayerJson::Object(boxes));
-                set_sub_obj(p, "act_power_wheel", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 200), (4, 16_012, 1)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityPowerWheel.getRankInfo" => {
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("myRank_normal", Value::Int(1)),
-                    ("myRank_rich", Value::Int(1)),
-                    ("rank_normal", Value::empty_array()),
-                    ("rank_rich", Value::empty_array()),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        // ---- activitySecretEdict (full 10 RPCs) ----
-        "activitySecretEdict.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_secret_edict");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("score", Value::Int(obj_u64(&st, "score", 0) as i32)),
-                    ("act_day", Value::Int(obj_u64(&st, "act_day", 1).max(1) as i32)),
-                    (
-                        "edict_info",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "edict_info"))),
-                    ),
-                    (
-                        "sign_info",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "sign_info"))),
-                    ),
-                    (
-                        "task_info",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "task_info"))),
-                    ),
-                    (
-                        "gift_info",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "gift_info"))),
-                    ),
-                    (
-                        "gift_recv_reward",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(
-                            &st,
-                            "gift_recv_reward",
-                        ))),
-                    ),
-                    (
-                        "gift_buy_count",
-                        Value::Int(obj_u64(&st, "gift_buy_count", 0) as i32),
-                    ),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                    let mut va_num = obj_nested(&st, "va_num");
+                    let wk = wheel_id.to_string();
+                    va_num.insert(wk.clone(), PlayerJson::from(obj_u64(&va_num, &wk, 0).saturating_add(spins)));
+                    st.insert("va_num".into(), PlayerJson::Object(va_num));
+                    if spins == 1 {
+                        let mut va_free = obj_nested(&st, "va_free_num");
+                        let fn_cur = obj_u64(&va_free, &wk, 1);
+                        if fn_cur > 0 {
+                            va_free.insert(wk, PlayerJson::from(fn_cur - 1));
+                            st.insert("va_free_num".into(), PlayerJson::Object(va_free));
+                        }
+                    }
+                    set_sub_obj(p, "act_power_wheel", st);
+                    Ok((grant_triplets(p, &[(2, 0, 100 * spins)], now_ts)?.0, ()))
+                },
+                |_, ()| vmap!("id" => 0, "gold" => 0, "reward" => triplets_to_amf3(&[(2, 0, 100 * spins)])),
+            )
         }
 
         "activitySecretEdict.sign"
@@ -7022,17 +4058,13 @@ pub fn try_handle_event_or_pay_rpc(
         | "activitySecretEdict.useVoucher" => {
             let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
             let bucket = match m {
-                "activitySecretEdict.sign"
-                | "activitySecretEdict.supSign"
-                | "activitySecretEdict.continueRecvSignReawrd" => "sign_info",
-                "activitySecretEdict.recvEdictReward"
-                | "activitySecretEdict.oneKeyRecvEdictReward" => "edict_info",
+                "activitySecretEdict.sign" | "activitySecretEdict.supSign" | "activitySecretEdict.continueRecvSignReawrd" => "sign_info",
+                "activitySecretEdict.recvEdictReward" | "activitySecretEdict.oneKeyRecvEdictReward" => "edict_info",
                 "activitySecretEdict.recvTaskReward" => "task_info",
                 "activitySecretEdict.useVoucher" => "gift_info",
                 _ => "gift_recv_reward",
             };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut st = get_sub_obj(p, "act_secret_edict");
                 let mut sub = obj_nested(&st, bucket);
                 let k = format!("{m}_{rid}");
@@ -7041,64 +4073,13 @@ pub fn try_handle_event_or_pay_rpc(
                 }
                 sub.insert(k, PlayerJson::from(1u32));
                 st.insert(bucket.into(), PlayerJson::Object(sub));
-                let sc = obj_u64(&st, "score", 0).saturating_add(20);
-                st.insert("score".into(), PlayerJson::from(sc));
+                st.insert("score".into(), PlayerJson::from(obj_u64(&st, "score", 0).saturating_add(20)));
                 if m == "activitySecretEdict.useVoucher" {
-                    let bc = obj_u64(&st, "gift_buy_count", 0).saturating_add(1);
-                    st.insert("gift_buy_count".into(), PlayerJson::from(bc));
+                    st.insert("gift_buy_count".into(), PlayerJson::from(obj_u64(&st, "gift_buy_count", 0).saturating_add(1)));
                 }
                 set_sub_obj(p, "act_secret_edict", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        // ---- 7 Festival / Mini Rotating Events ----
-        // 1. activityFestivalFireworks
-        "activityFestivalFireworks.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_festival_fireworks");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    (
-                        "va_firework_exchange",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "exchange"))),
-                    ),
-                    (
-                        "va_unrecv",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "unrecv"))),
-                    ),
-                    (
-                        "va_firework_set",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "set_log"))),
-                    ),
-                    ("recv_times", Value::Int(obj_u64(&st, "recv_times", 0) as i32)),
-                    ("start_time", u64_to_amf3(now_ts.saturating_sub(86_400))),
-                    ("end_time", u64_to_amf3(now_ts + 7 * 86_400)),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000)], now_ts)?.0)
+            })
         }
 
         "activityFestivalFireworks.exchangeFireworks"
@@ -7107,308 +4088,71 @@ pub fn try_handle_event_or_pay_rpc(
         | "activityFestivalFireworks.seekFireworks" => {
             let id = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
             let count = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).clamp(1, 50) as u64;
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_festival_fireworks");
-                match m {
-                    "activityFestivalFireworks.exchangeFireworks" => {
-                        let mut ex = obj_nested(&st, "exchange");
-                        let k = id.to_string();
-                        let cur = obj_u64(&ex, &k, 0).saturating_add(count);
-                        ex.insert(k, PlayerJson::from(cur));
-                        st.insert("exchange".into(), PlayerJson::Object(ex));
+            ctx.mutate_sync(
+                |p| {
+                    let mut st = get_sub_obj(p, "act_festival_fireworks");
+                    let k = id.to_string();
+                    match m {
+                        "activityFestivalFireworks.exchangeFireworks" => {
+                            let mut ex = obj_nested(&st, "exchange");
+                            ex.insert(k.clone(), PlayerJson::from(obj_u64(&ex, &k, 0).saturating_add(count)));
+                            st.insert("exchange".into(), PlayerJson::Object(ex));
+                        }
+                        "activityFestivalFireworks.setFireworks" => {
+                            let mut sl = obj_nested(&st, "set_log");
+                            sl.insert(k.clone(), PlayerJson::from(obj_u64(&sl, &k, 0).saturating_add(count)));
+                            st.insert("set_log".into(), PlayerJson::Object(sl));
+                        }
+                        "activityFestivalFireworks.receiveFireworksReward" => {
+                            st.insert("recv_times".into(), PlayerJson::from(obj_u64(&st, "recv_times", 0).saturating_add(1)));
+                            st.insert("unrecv".into(), PlayerJson::empty_object());
+                        }
+                        _ => {}
                     }
-                    "activityFestivalFireworks.setFireworks" => {
-                        let mut sl = obj_nested(&st, "set_log");
-                        let k = id.to_string();
-                        let cur = obj_u64(&sl, &k, 0).saturating_add(count);
-                        sl.insert(k, PlayerJson::from(cur));
-                        st.insert("set_log".into(), PlayerJson::Object(sl));
+                    set_sub_obj(p, "act_festival_fireworks", st);
+                    Ok((grant_triplets(p, &[(2, 0, 100), (1, 0, 50_000)], now_ts)?.0, ()))
+                },
+                |_, ()| {
+                    if m == "activityFestivalFireworks.setFireworks" {
+                        vmap!("reward" => triplets_to_amf3(&[(2, 0, 100)]))
+                    } else {
+                        Value::String("ok".into())
                     }
-                    "activityFestivalFireworks.receiveFireworksReward" => {
-                        let rt = obj_u64(&st, "recv_times", 0).saturating_add(1);
-                        st.insert("recv_times".into(), PlayerJson::from(rt));
-                        st.insert("unrecv".into(), PlayerJson::Object(Default::default()));
-                    }
-                    _ => {}
-                }
-                set_sub_obj(p, "act_festival_fireworks", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 100), (1, 0, 50_000)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            let ret = if m == "activityFestivalFireworks.setFireworks" {
-                Value::map([(
-                    "reward",
-                    Value::dense_array(vec![Value::dense_array(vec![
-                        Value::Int(2),
-                        Value::Int(0),
-                        Value::Int(100),
-                    ])]),
-                )])
-            } else {
-                Value::String("ok".into())
-            };
-            Some(Ok(PlayerRpcSuccess {
-                ret,
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        // 2. newYearGift
-        "newYearGift.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_new_year_gift");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    (
-                        "box_info",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "box_info"))),
-                    ),
-                    (
-                        "recive_info",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "recive_info"))),
-                    ),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "newYearGift.enter" | "newYearGift.leave" => Some(Ok(PlayerRpcSuccess {
-            ret: Value::Bool(true),
-            caller_pushes: Vec::new(),
-            peer_pushes: Vec::new(),
-            refresh_roles_pid: None,
-        })),
-
-        "newYearGift.getBoxReward" | "newYearGift.newYearGiftCode" => {
-            let key_str = req
-                .args
-                .first()
-                .and_then(|v| {
-                    v.as_str()
-                        .map(|s| s.to_string())
-                        .or_else(|| v.as_i64().map(|n| n.to_string()))
-                })
-                .unwrap_or_else(|| "1".to_string());
-            let bucket = if m == "newYearGift.getBoxReward" {
-                "box_info"
-            } else {
-                "recive_info"
-            };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_new_year_gift");
-                let mut sub = obj_nested(&st, bucket);
-                if sub.contains_key(&key_str) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                sub.insert(key_str, PlayerJson::from(1u32));
-                st.insert(bucket.into(), PlayerJson::Object(sub));
-                set_sub_obj(p, "act_new_year_gift", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 200), (1, 0, 100_000)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        // 3. activityFestivalValentine
-        "activityFestivalValentine.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_festival_valentine");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("point", Value::Int(obj_u64(&st, "point", 0) as i32)),
-                    ("unlock", Value::Int(obj_u64(&st, "unlock", 1) as i32)),
-                    (
-                        "va_box",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "va_box"))),
-                    ),
-                    (
-                        "total_reward",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "va_box"))),
-                    ),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                },
+            )
         }
 
         "activityFestivalValentine.singleBuy" | "activityFestivalValentine.multiBuy" => {
-            let draws: u64 = if m == "activityFestivalValentine.multiBuy" {
-                10
-            } else {
-                1
-            };
-            let mut delta = BagDelta::new();
-            let mut new_point = 0u64;
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_festival_valentine");
-                new_point = obj_u64(&st, "point", 0).saturating_add(10 * draws);
-                st.insert("point".into(), PlayerJson::from(new_point));
-                set_sub_obj(p, "act_festival_valentine", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 100 * draws)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("reward_id", Value::Int(1)),
-                    ("point", Value::Int(new_point as i32)),
-                    (
-                        "reward",
-                        Value::dense_array(vec![Value::dense_array(vec![
-                            Value::Int(2),
-                            Value::Int(0),
-                            Value::Int((100 * draws) as i32),
-                        ])]),
-                    ),
-                ]),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+            let draws: u64 = if m == "activityFestivalValentine.multiBuy" { 10 } else { 1 };
+            ctx.mutate_sync(
+                |p| {
+                    let mut st = get_sub_obj(p, "act_festival_valentine");
+                    let new_pt = obj_u64(&st, "point", 0).saturating_add(10 * draws);
+                    st.insert("point".into(), PlayerJson::from(new_pt));
+                    set_sub_obj(p, "act_festival_valentine", st);
+                    Ok((grant_triplets(p, &[(2, 0, 100 * draws)], now_ts)?.0, new_pt))
+                },
+                |_, pt| vmap!("reward_id" => 1, "point" => pt as i32, "reward" => triplets_to_amf3(&[(2, 0, 100 * draws)])),
+            )
         }
 
-        "activityFestivalValentine.receiveBoxReward" => {
-            let box_id = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_festival_valentine");
-                let mut boxes = obj_nested(&st, "va_box");
-                let k = box_id.to_string();
-                if boxes.contains_key(&k) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                boxes.insert(k, PlayerJson::from(1u32));
-                st.insert("va_box".into(), PlayerJson::Object(boxes));
-                set_sub_obj(p, "act_festival_valentine", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 200), (4, 16_012, 1)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([("ret", Value::String("ok".into()))]),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        // 4. festivalYuanXiao
-        "festivalYuanXiao.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_festival_yuanxiao");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("point", Value::Int(obj_u64(&st, "point", 0) as i32)),
-                    (
-                        "va_box",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "va_box"))),
-                    ),
-                    (
-                        "va_buy",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "va_buy"))),
-                    ),
-                    (
-                        "va_recharge",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "va_recharge"))),
-                    ),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "festivalYuanXiao.getMsg" => Some(Ok(PlayerRpcSuccess {
-            ret: Value::empty_array(),
-            caller_pushes: Vec::new(),
-            peer_pushes: Vec::new(),
-            refresh_roles_pid: None,
-        })),
-
-        "festivalYuanXiao.make"
-        | "festivalYuanXiao.buy"
-        | "festivalYuanXiao.receiveBox"
-        | "festivalYuanXiao.receiveRecharge" => {
+        "festivalYuanXiao.make" | "festivalYuanXiao.buy" | "festivalYuanXiao.receiveBox" | "festivalYuanXiao.receiveRecharge" => {
             let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(0) as u32;
             let count = req.args.get(2).or_else(|| req.args.get(1)).and_then(Value::as_i64).unwrap_or(1).clamp(1, 50) as u64;
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut st = get_sub_obj(p, "act_festival_yuanxiao");
+                let k = rid.to_string();
                 match m {
                     "festivalYuanXiao.make" => {
-                        let pt = obj_u64(&st, "point", 0).saturating_add(10 * count);
-                        st.insert("point".into(), PlayerJson::from(pt));
+                        st.insert("point".into(), PlayerJson::from(obj_u64(&st, "point", 0).saturating_add(10 * count)));
                     }
                     "festivalYuanXiao.buy" => {
                         let mut vb = obj_nested(&st, "va_buy");
-                        let k = rid.to_string();
-                        let cur = obj_u64(&vb, &k, 0).saturating_add(count);
-                        vb.insert(k, PlayerJson::from(cur));
+                        vb.insert(k.clone(), PlayerJson::from(obj_u64(&vb, &k, 0).saturating_add(count)));
                         st.insert("va_buy".into(), PlayerJson::Object(vb));
                     }
                     "festivalYuanXiao.receiveBox" => {
                         let mut vx = obj_nested(&st, "va_box");
-                        let k = rid.to_string();
                         if vx.contains_key(&k) {
                             return Err(PlayerError::InvalidParameter("already_claimed".into()));
                         }
@@ -7417,7 +4161,6 @@ pub fn try_handle_event_or_pay_rpc(
                     }
                     _ => {
                         let mut vr = obj_nested(&st, "va_recharge");
-                        let k = rid.to_string();
                         if vr.contains_key(&k) {
                             return Err(PlayerError::InvalidParameter("already_claimed".into()));
                         }
@@ -7426,117 +4169,17 @@ pub fn try_handle_event_or_pay_rpc(
                     }
                 }
                 set_sub_obj(p, "act_festival_yuanxiao", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 150), (1, 0, 50_000)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        // 5. activityHeroGift
-        "activityHeroGift.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_hero_gift");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([(
-                    "gottenReward",
-                    player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "gottenReward"))),
-                )]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityHeroGift.enter" | "activityHeroGift.leave" => Some(Ok(PlayerRpcSuccess {
-            ret: Value::String("ok".into()),
-            caller_pushes: Vec::new(),
-            peer_pushes: Vec::new(),
-            refresh_roles_pid: None,
-        })),
-
-        "activityHeroGift.receiveGift" => {
-            let gid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_hero_gift");
-                let mut got = obj_nested(&st, "gottenReward");
-                let k = gid.to_string();
-                if got.contains_key(&k) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                got.insert(k, PlayerJson::from(1u32));
-                st.insert("gottenReward".into(), PlayerJson::Object(got));
-                set_sub_obj(p, "act_hero_gift", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 200), (1, 0, 100_000)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        // 6. activityJigsaw
-        "activityJigsaw.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_jigsaw");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("love", Value::Int(obj_u64(&st, "love", 0) as i32)),
-                    ("lettreId", Value::Int(obj_u64(&st, "lettreId", 0) as i32)),
-                    (
-                        "received",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "received"))),
-                    ),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, &[(2, 0, 150), (1, 0, 50_000)], now_ts)?.0)
+            })
         }
 
         "activityJigsaw.giveLove" | "activityJigsaw.openLetter" | "activityJigsaw.recieveReward" => {
             let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut st = get_sub_obj(p, "act_jigsaw");
                 match m {
                     "activityJigsaw.giveLove" => {
-                        let lv = obj_u64(&st, "love", 0).saturating_add(1);
-                        st.insert("love".into(), PlayerJson::from(lv));
+                        st.insert("love".into(), PlayerJson::from(obj_u64(&st, "love", 0).saturating_add(1)));
                     }
                     "activityJigsaw.openLetter" => {
                         if obj_u64(&st, "lettreId", 0) > 0 {
@@ -7555,161 +4198,22 @@ pub fn try_handle_event_or_pay_rpc(
                     }
                 }
                 set_sub_obj(p, "act_jigsaw", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 150), (1, 0, 50_000)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, &[(2, 0, 150), (1, 0, 50_000)], now_ts)?.0)
+            })
         }
 
-        // 7. activityRareTreasure
-        "activityRareTreasure.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "act_rare_treasure");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("pool_generate", Value::Bool(obj_u64(&st, "pool_generate", 0) > 0)),
-                    (
-                        "received",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(&st, "received"))),
-                    ),
-                    (
-                        "exchange_recharge",
-                        player_json_to_amf3(&PlayerJson::Object(obj_nested(
-                            &st,
-                            "exchange_recharge",
-                        ))),
-                    ),
-                    ("reset_count", Value::Int(obj_u64(&st, "reset_count", 0) as i32)),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityRareTreasure.getRecord" => Some(Ok(PlayerRpcSuccess {
-            ret: Value::empty_array(),
-            caller_pushes: Vec::new(),
-            peer_pushes: Vec::new(),
-            refresh_roles_pid: None,
-        })),
-
-        "activityRareTreasure.generatePool" | "activityRareTreasure.reset" => {
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_rare_treasure");
-                if m == "activityRareTreasure.generatePool" {
-                    st.insert("pool_generate".into(), PlayerJson::from(1u32));
-                } else {
-                    let rc = obj_u64(&st, "reset_count", 0).saturating_add(1);
-                    st.insert("reset_count".into(), PlayerJson::from(rc));
-                    st.insert("pool_generate".into(), PlayerJson::from(0u32));
-                    st.insert("received".into(), PlayerJson::Object(Default::default()));
-                }
-                set_sub_obj(p, "act_rare_treasure", st);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "activityRareTreasure.receiveReward" | "activityRareTreasure.exchangeByRecharge" => {
-            let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
-            let bucket = if m == "activityRareTreasure.receiveReward" {
-                "received"
+        "activityRareTreasure.generatePool" | "activityRareTreasure.reset" => ctx.mutate_quiet(|p| {
+            let mut st = get_sub_obj(p, "act_rare_treasure");
+            if m == "activityRareTreasure.generatePool" {
+                st.insert("pool_generate".into(), PlayerJson::from(1u32));
             } else {
-                "exchange_recharge"
-            };
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "act_rare_treasure");
-                let mut sub = obj_nested(&st, bucket);
-                let k = rid.to_string();
-                if sub.contains_key(&k) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                sub.insert(k, PlayerJson::from(1u32));
-                st.insert(bucket.into(), PlayerJson::Object(sub));
-                set_sub_obj(p, "act_rare_treasure", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 200), (4, 16_012, 1)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
+                st.insert("reset_count".into(), PlayerJson::from(obj_u64(&st, "reset_count", 0).saturating_add(1)));
+                st.insert("pool_generate".into(), PlayerJson::from(0u32));
+                st.insert("received".into(), PlayerJson::empty_object());
             }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        // ====================================================================
-        // Wave 3: 7/14/30-Day Carnival, LevelRecharge, Friends/Energy, MainTask,
-        // and Stateful Claim RPCs for all Rotating Events
-        // ====================================================================
-        "opencarnival.getOpenAchieve"
-        | "opencarnivaltwo.getOpenAchieve"
-        | "opencarnivalthree.getOpenAchieve" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let key = match m {
-                "opencarnivaltwo.getOpenAchieve" => "open_carnival_2",
-                "opencarnivalthree.getOpenAchieve" => "open_carnival_3",
-                _ => "open_carnival_1",
-            };
-            let st = get_sub_obj(profile, key);
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("ret", Value::String("ok".into())),
-                    ("day", Value::Int(7)),
-                    ("active_point", Value::Int(obj_u64(&st, "active_point", 100) as i32)),
-                    (
-                        "claimed",
-                        st.get("claimed")
-                            .map(player_json_to_amf3)
-                            .unwrap_or_else(Value::empty_array),
-                    ),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
+            set_sub_obj(p, "act_rare_treasure", st);
+            Ok(Value::String("ok".into()))
+        }),
 
         "opencarnival.receiveDailyReward"
         | "opencarnival.receiveActiveReward"
@@ -7734,98 +4238,20 @@ pub fn try_handle_event_or_pay_rpc(
             };
             let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
             let claim_key = format!("{m}_{rid}");
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut st = get_sub_obj(p, key);
-                let mut claimed = st
-                    .get("claimed")
-                    .and_then(PlayerJson::as_object)
-                    .cloned()
-                    .unwrap_or_default();
+                let mut claimed = obj_nested(&st, "claimed");
                 if claimed.contains_key(&claim_key) {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
                 claimed.insert(claim_key, PlayerJson::from(1u32));
                 st.insert("claimed".into(), PlayerJson::Object(claimed));
-                let pts = obj_u64(&st, "active_point", 100).saturating_add(20);
-                st.insert("active_point".into(), PlayerJson::from(pts));
+                st.insert("active_point".into(), PlayerJson::from(obj_u64(&st, "active_point", 100).saturating_add(20)));
                 set_sub_obj(p, key, st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 200), (1, 0, 100_000), (4, 16_012, 2)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, &[(2, 0, 200), (1, 0, 100_000), (4, 16_012, 2)], now_ts)?.0)
+            })
         }
 
-        "levelRecharge.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let st = get_sub_obj(profile, "level_recharge");
-            Some(Ok(PlayerRpcSuccess {
-                ret: player_json_to_amf3(&PlayerJson::Object(st)),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "levelRecharge.getReward" => {
-            let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
-                let mut st = get_sub_obj(p, "level_recharge");
-                let k = rid.to_string();
-                if st.contains_key(&k) {
-                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
-                }
-                st.insert(k, PlayerJson::from(1u32));
-                set_sub_obj(p, "level_recharge", st);
-                let (d, _) = grant_triplets(p, &[(2, 0, 300), (4, 22_102, 5)], now_ts)?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        "task.accept" | "task.npcVisit" => Some(Ok(PlayerRpcSuccess {
-            ret: Value::String("ok".into()),
-            caller_pushes: Vec::new(),
-            peer_pushes: Vec::new(),
-            refresh_roles_pid: None,
-        })),
-
-        // Friends & Friend Energy (`friend.*`, `friendEnergy.*`)
         "friend.requestFriend"
         | "friend.requestFriendByName"
         | "friend.addFriend"
@@ -7835,13 +4261,9 @@ pub fn try_handle_event_or_pay_rpc(
         | "friend.delBlack"
         | "friend.sendMsg" => {
             let target_uid = req.args.first().and_then(Value::as_i64).unwrap_or(0).max(0) as u64;
-            let _ = store.mutate_player(uid, now_ts, |p| {
+            let _ = ctx.store.mutate_player(uid, now_ts, |p| {
                 let mut fobj = get_sub_obj(p, "friends_state");
-                let mut list = fobj
-                    .get("friends")
-                    .and_then(PlayerJson::as_object)
-                    .cloned()
-                    .unwrap_or_default();
+                let mut list = obj_nested(&fobj, "friends");
                 if target_uid > 0 {
                     match m {
                         "friend.addFriend" | "friend.requestFriend" => {
@@ -7857,62 +4279,20 @@ pub fn try_handle_event_or_pay_rpc(
                 set_sub_obj(p, "friends_state", fobj);
                 Ok(())
             });
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+            rpc_ok_str()
         }
 
         "friendEnergy.presentEnergy"
         | "friendEnergy.presentEnergyForList"
         | "friendEnergy.receiveEnergy"
         | "friendEnergy.oneKeyReceiveAndPresent" => {
-            let grant_energy = matches!(
-                m,
-                "friendEnergy.receiveEnergy" | "friendEnergy.oneKeyReceiveAndPresent"
-            );
-            if grant_energy {
-                let _ = store.mutate_player(uid, now_ts, |p| {
+            if matches!(m, "friendEnergy.receiveEnergy" | "friendEnergy.oneKeyReceiveAndPresent") {
+                let _ = ctx.store.mutate_player(uid, now_ts, |p| {
                     p.grant_currency(CurrencyType::Energy, 10, now_ts);
                     Ok(())
                 });
             }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: vec![build_user_update_env(updated, is_tm, now_i64)],
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
-        }
-
-        // ---- Remaining Rotating Events: Stateful getInfo + Duplicate-Guarded Claims ----
-        "activitytask.getInfo"
-        | "activitySignInJoy.getInfo"
-        | "activityFestivalReturn.getInfo"
-        | "activitySevenStar.getInfo"
-        | "timeLimitRecharge.getInfo"
-        | "juBaoPen.getInfo"
-        | "activityRechargeCustomize.getInfo"
-        | "activityAnniversary6SignIn.getInfo" => {
-            let Some(profile) = store.get_player(uid) else {
-                return Some(Err("player_missing".into()));
-            };
-            let prefix = m.split('.').next().unwrap_or(m);
-            let all_rot = get_sub_obj(profile, "rotating_event_state");
-            let sub = obj_nested(&all_rot, prefix);
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("ret", Value::String("ok".into())),
-                    ("claimed", player_json_to_amf3(&PlayerJson::Object(sub))),
-                ]),
-                caller_pushes: Vec::new(),
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+            ctx.finish_sync(None, &[], true, Vec::new(), Vec::new(), false, |_| Value::String("ok".into()))
         }
 
         "activitytask.recieveReward"
@@ -7937,51 +4317,26 @@ pub fn try_handle_event_or_pay_rpc(
         | "activityFestivalCeremony.oneKeyFetchReward" => {
             let arg_id = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
             let prefix = m.split('.').next().unwrap_or(m);
-            let is_repeatable = matches!(
+            let is_rep = matches!(
                 m,
-                "activity4YearBonFire.random"
-                    | "activityRechargeCustomize.chooseRewardGift"
-                    | "activityBusinessman.buyDiscount"
+                "activity4YearBonFire.random" | "activityRechargeCustomize.chooseRewardGift" | "activityBusinessman.buyDiscount"
             );
-            let mut delta = BagDelta::new();
-            let res = store.mutate_player(uid, now_ts, |p| {
+            ctx.mutate_sync_ok(|p| {
                 let mut all_rot = get_sub_obj(p, "rotating_event_state");
                 let mut ev = obj_nested(&all_rot, prefix);
                 let ckey = format!("{m}_{arg_id}");
-                if !is_repeatable && ev.contains_key(&ckey) {
+                if !is_rep && ev.contains_key(&ckey) {
                     return Err(PlayerError::InvalidParameter("already_claimed".into()));
                 }
-                let prev = obj_u64(&ev, &ckey, 0);
-                ev.insert(ckey.clone(), PlayerJson::from(prev.saturating_add(1)));
+                let next = obj_u64(&ev, &ckey, 0).saturating_add(1);
+                ev.insert(ckey.clone(), PlayerJson::from(next));
                 all_rot.insert(prefix.into(), PlayerJson::Object(ev));
                 set_sub_obj(p, "rotating_event_state", all_rot);
                 let mut claims = get_sub_obj(p, "rotating_event_claims");
-                claims.insert(ckey, PlayerJson::from(prev.saturating_add(1)));
+                claims.insert(ckey, PlayerJson::from(next));
                 set_sub_obj(p, "rotating_event_claims", claims);
-                let (d, _) = grant_triplets(
-                    p,
-                    &[(2, 0, 150), (1, 0, 100_000), (4, 16_012, 1)],
-                    now_ts,
-                )?;
-                delta.merge(d);
-                Ok(())
-            });
-            if let Err(e) = res {
-                return Some(Err(map_player_err(e)));
-            }
-            resync_gameplay_with_store(store, gameplay, data_store, uid);
-            let updated = store.get_player(uid).expect("exists");
-            let mut pushes = Vec::new();
-            if let Some(bp) = build_bag_delta_env(&delta, is_tm, now_i64) {
-                pushes.push(bp);
-            }
-            pushes.push(build_user_update_env(updated, is_tm, now_i64));
-            Some(Ok(PlayerRpcSuccess {
-                ret: Value::String("ok".into()),
-                caller_pushes: pushes,
-                peer_pushes: Vec::new(),
-                refresh_roles_pid: None,
-            }))
+                Ok(grant_triplets(p, &[(2, 0, 150), (1, 0, 100_000), (4, 16_012, 1)], now_ts)?.0)
+            })
         }
 
         _ => None,

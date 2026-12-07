@@ -51,7 +51,6 @@ LazyBootAccelerator.registerBatch({
 {"ins","legionRedManager","game.modules.legion.LegionRedManager",false},
 {"ins","legionCrossServerRedManager","game.modules.legionCrossServer.LegionCrossServerRedManager",false},
 {"ins","legionBattleRedManager","game.modules.legionBattle.LegionBattleRedManager",false},
-{"mod","bindableDataChecker","core.BindableDataChecker",false},
 {"ins","spineSpriteManager","game.manager.SpineSpriteManager",false},
 {"ins","systemNotificationManager","game.manager.SystemNotificationManager",false},
 {"ins","envelopeRainComponent","game.manager.EnvelopeRainComponent",false},

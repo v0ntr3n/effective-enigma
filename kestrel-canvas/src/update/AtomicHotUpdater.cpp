@@ -44,8 +44,11 @@ using gclient::common::endsWithAsciiCI;
 using gclient::common::equalsAsciiCI;
 using gclient::common::fnv1a64;
 using gclient::common::startsWithAsciiCI;
+using gclient::common::stripTrailingSlashes;
 using gclient::utf8::fsPathToUtf8;
+using gclient::utf8::readFileBytes;
 using gclient::utf8::utf8ToFsPath;
+using gclient::utf8::writeFileBytes;
 
 std::string_view bootStateToString(BootState state) noexcept {
     switch (state) {
@@ -77,11 +80,7 @@ std::string normalizeComparePath(const fs::path& rawPath) {
         else ch = static_cast<char>(gclient::common::asciiLower(static_cast<unsigned char>(ch)));
 #endif
     }
-    while (s.size() > 1 && s.back() == '/') {
-        if (s.size() == 3 && s[1] == ':') break;
-        s.pop_back();
-    }
-    return s;
+    return std::string(stripTrailingSlashes(s, true));
 }
 
 bool isSameOrSubpathNormalized(std::string_view childNorm, std::string_view parentNorm) noexcept {
@@ -97,9 +96,7 @@ bool isStrictSubpathNormalized(std::string_view childNorm, std::string_view pare
 
 bool containsProtectedConvertedDirComponent(const fs::path& p) {
     for (const fs::path& part : p) {
-        if (equalsAsciiCI(fsPathToUtf8(part), "resources_axmol_converted")) {
-            return true;
-        }
+        if (equalsAsciiCI(fsPathToUtf8(part), "resources_axmol_converted")) return true;
     }
     return false;
 }
@@ -117,44 +114,24 @@ bool isReservedWindowsDeviceStem(std::string_view filename) noexcept {
            stem[3] >= '1' && stem[3] <= '9';
 }
 
-bool readBinaryTextFile(const fs::path& p, std::string& out) {
-    std::ifstream ifs(p, std::ios::in | std::ios::binary);
-    if (!ifs.is_open()) return false;
-    std::ostringstream oss;
-    oss << ifs.rdbuf();
-    out = oss.str();
-    return !ifs.bad();
-}
-
 #if GCLIENT_HTTP_HAS_CURL && !defined(GCLIENT_STANDALONE_BUILD)
 bool defaultCurlOrFileTransport(const std::string& rawUrl, const fs::path& destinationPath, std::string& errorOut) {
-    if (startsWithAsciiCI(rawUrl, "http://") || startsWithAsciiCI(rawUrl, "https://")) {
-        const std::string overrideBase = gclient::utf8::firstNonEmptyEnv(
-            {"KESTREL_UPDATE_URL", "GCLIENT_UPDATE_URL", "KESTREL_MAPI_URL"});
-        const std::string effectiveUrl = gclient::http::EndpointRewritePolicy::rewriteToBase(rawUrl, overrideBase);
-        const bool insecureTls = gclient::utf8::readEnvBool({"GCLIENT_INSECURE_TLS", "KESTREL_INSECURE_TLS"}, false);
-        const std::string caBundle = gclient::utf8::readEnvUtf8("CURL_CA_BUNDLE");
-        const auto resp = gclient::http::performCurlRequest(
-            effectiveUrl, nullptr, {}, 8000, 60000, !insecureTls, caBundle);
-        if (!resp.ok()) {
-            errorOut = !resp.error.empty()
-                ? resp.error
-                : ("HTTP status " + std::to_string(resp.statusCode));
-            return false;
-        }
-        std::ofstream ofs(destinationPath, std::ios::out | std::ios::binary | std::ios::trunc);
-        if (!ofs.is_open()) {
-            errorOut = "Failed to open staged destination file for write.";
-            return false;
-        }
-        ofs.write(resp.body.data(), static_cast<std::streamsize>(resp.body.size()));
-        if (!ofs.good()) {
-            errorOut = "Failed writing HTTP response body to staged file.";
-            return false;
-        }
-        return true;
+    if (!startsWithAsciiCI(rawUrl, "http://") && !startsWithAsciiCI(rawUrl, "https://")) return false;
+    const std::string overrideBase = gclient::utf8::firstNonEmptyEnv(
+        {"KESTREL_UPDATE_URL", "GCLIENT_UPDATE_URL", "KESTREL_MAPI_URL"});
+    const std::string effectiveUrl = gclient::http::EndpointRewritePolicy::rewriteToBase(rawUrl, overrideBase);
+    const bool insecureTls = gclient::utf8::readEnvBool({"GCLIENT_INSECURE_TLS", "KESTREL_INSECURE_TLS"}, false);
+    const auto resp = gclient::http::performCurlRequest(
+        effectiveUrl, nullptr, {}, 8000, 60000, !insecureTls, gclient::utf8::readEnvUtf8("CURL_CA_BUNDLE"));
+    if (!resp.ok()) {
+        errorOut = !resp.error.empty() ? resp.error : ("HTTP status " + std::to_string(resp.statusCode));
+        return false;
     }
-    return false;
+    if (!writeFileBytes(destinationPath, resp.body)) {
+        errorOut = "Failed writing HTTP response body to staged file.";
+        return false;
+    }
+    return true;
 }
 #endif
 
@@ -167,9 +144,7 @@ AtomicHotUpdater::CrossProcessLock::CrossProcessLock(const fs::path& patchRoot)
     m_mutexName = oss.str();
 }
 
-AtomicHotUpdater::CrossProcessLock::~CrossProcessLock() {
-    release();
-}
+AtomicHotUpdater::CrossProcessLock::~CrossProcessLock() { release(); }
 
 bool AtomicHotUpdater::CrossProcessLock::acquire(uint32_t timeoutMs, std::string& errorOut) {
     if (m_acquired) return true;
@@ -233,8 +208,7 @@ void AtomicHotUpdater::CrossProcessLock::release() {
     m_acquired = false;
 }
 
-AtomicHotUpdater::AtomicHotUpdater(HotUpdaterConfig config)
-    : m_config(std::move(config)) {
+AtomicHotUpdater::AtomicHotUpdater(HotUpdaterConfig config) : m_config(std::move(config)) {
 #if GCLIENT_HTTP_HAS_CURL && !defined(GCLIENT_STANDALONE_BUILD)
     m_transport = &defaultCurlOrFileTransport;
 #endif
@@ -291,13 +265,9 @@ bool AtomicHotUpdater::validatePatchRootIsolation(std::string& errorOut) const {
 }
 
 bool AtomicHotUpdater::isOverlayDirContainedInReleases(const fs::path& candidateDir) const {
-    if (candidateDir.empty() || containsProtectedConvertedDirComponent(candidateDir)) {
-        return false;
-    }
+    if (candidateDir.empty() || containsProtectedConvertedDirComponent(candidateDir)) return false;
     const std::string candNorm = normalizeComparePath(candidateDir);
-    if (!isStrictSubpathNormalized(candNorm, normalizeComparePath(releasesRoot()))) {
-        return false;
-    }
+    if (!isStrictSubpathNormalized(candNorm, normalizeComparePath(releasesRoot()))) return false;
     if (!m_config.baseResourcesDir.empty()) {
         const std::string baseNorm = normalizeComparePath(m_config.baseResourcesDir);
         if (!baseNorm.empty() &&
@@ -345,11 +315,10 @@ bool AtomicHotUpdater::validateDownloadedPayloadCompatibility(
         if (ifs.is_open()) {
             std::array<uint8_t, 5> hdr{};
             ifs.read(reinterpret_cast<char*>(hdr.data()), static_cast<std::streamsize>(hdr.size()));
-            if (ifs.gcount() >= 5 && hdr[0] == 0x1Bu && hdr[1] == 'L' && hdr[2] == 'J') {
-                if (hdr[3] < 0x02u || (hdr[4] & 0x08u) == 0u) {
-                    errorOut = "Rejected 32-bit (non-GC64) LuaJIT bytecode in x64 Axmol overlay: " + relativePath;
-                    return false;
-                }
+            if (ifs.gcount() >= 5 && hdr[0] == 0x1Bu && hdr[1] == 'L' && hdr[2] == 'J' &&
+                (hdr[3] < 0x02u || (hdr[4] & 0x08u) == 0u)) {
+                errorOut = "Rejected 32-bit (non-GC64) LuaJIT bytecode in x64 Axmol overlay: " + relativePath;
+                return false;
             }
         }
     }
@@ -373,10 +342,7 @@ bool AtomicHotUpdater::ensureDirectoryLayout(std::string& errorOut) const {
 StartupHealthResult AtomicHotUpdater::initializeAndCheckStartupHealth() {
     std::lock_guard<std::mutex> lock(m_mutex);
     StartupHealthResult result;
-
-    if (!ensureDirectoryLayout(result.diagnosticMessage)) {
-        return result;
-    }
+    if (!ensureDirectoryLayout(result.diagnosticMessage)) return result;
 
     CrossProcessLock procLock(m_config.patchRootDir);
     std::string lockErr;
@@ -390,8 +356,7 @@ StartupHealthResult AtomicHotUpdater::initializeAndCheckStartupHealth() {
 
     std::error_code ec;
     const fs::path activeFsPath = utf8ToFsPath(state.activeOverlayDir);
-    const bool activeOutsideReleases = !state.activeOverlayDir.empty() &&
-                                       !isOverlayDirContainedInReleases(activeFsPath);
+    const bool activeOutsideReleases = !state.activeOverlayDir.empty() && !isOverlayDirContainedInReleases(activeFsPath);
     const bool activeDirMissing = !state.activeOverlayDir.empty() && !fs::exists(activeFsPath, ec);
     const bool exceededBootFailures =
         state.bootState == BootState::PendingVerification &&
@@ -404,8 +369,7 @@ StartupHealthResult AtomicHotUpdater::initializeAndCheckStartupHealth() {
         ActiveOverlayState reverted = state;
         const fs::path prevFsPath = utf8ToFsPath(state.previousOverlayDir);
         const bool prevValid = !state.previousOverlayDir.empty() &&
-                               isOverlayDirContainedInReleases(prevFsPath) &&
-                               fs::exists(prevFsPath, ec);
+                               isOverlayDirContainedInReleases(prevFsPath) && fs::exists(prevFsPath, ec);
         reverted.activeVersion = prevValid ? state.previousVersion : "";
         reverted.activeOverlayDir = prevValid ? state.previousOverlayDir : "";
         reverted.previousVersion.clear();
@@ -449,7 +413,6 @@ StartupHealthResult AtomicHotUpdater::initializeAndCheckStartupHealth() {
 UpdateResult AtomicHotUpdater::confirmStartupSuccess() {
     std::lock_guard<std::mutex> lock(m_mutex);
     UpdateResult res;
-
     if (!validatePatchRootIsolation(res.message)) {
         res.status = UpdateStatus::InvalidPathTraversal;
         return res;
@@ -461,7 +424,6 @@ UpdateResult AtomicHotUpdater::confirmStartupSuccess() {
         res.message = "No active overlay manifest to confirm.";
         return res;
     }
-
     if (state.bootState == BootState::Confirmed && state.consecutiveBootFailures == 0) {
         res.status = UpdateStatus::Ok;
         res.activeVersion = state.activeVersion;
@@ -493,9 +455,7 @@ UpdateResult AtomicHotUpdater::confirmStartupSuccess() {
     return res;
 }
 
-UpdateStatus AtomicHotUpdater::checkCompatibility(
-    const PatchManifest& manifest,
-    std::string& reasonOut) const {
+UpdateStatus AtomicHotUpdater::checkCompatibility(const PatchManifest& manifest, std::string& reasonOut) const {
     if (manifest.patchVersion.empty() || !isValidVersionToken(manifest.patchVersion)) {
         reasonOut = "Invalid or empty patchVersion in manifest.";
         return UpdateStatus::InvalidManifest;
@@ -525,8 +485,7 @@ UpdateStatus AtomicHotUpdater::checkCompatibility(
         return UpdateStatus::IncompatibleDbSchema;
     }
     if (!req.minClientVersion.empty() && compareSemver(caps.clientVersion, req.minClientVersion) < 0) {
-        reasonOut = "Client version " + caps.clientVersion +
-                    " is older than patch minimum " + req.minClientVersion + ".";
+        reasonOut = "Client version " + caps.clientVersion + " is older than patch minimum " + req.minClientVersion + ".";
         return UpdateStatus::IncompatibleClientVersion;
     }
     for (const auto& symbol : req.requiredNativeBindings) {
@@ -548,9 +507,7 @@ UpdateStatus AtomicHotUpdater::checkCompatibility(
     return UpdateStatus::Ok;
 }
 
-UpdateResult AtomicHotUpdater::stagePatch(
-    const PatchManifest& manifest,
-    const StageProgressCallback& progressCb) {
+UpdateResult AtomicHotUpdater::stagePatch(const PatchManifest& manifest, const StageProgressCallback& progressCb) {
     std::lock_guard<std::mutex> lock(m_mutex);
     UpdateResult res;
 
@@ -606,8 +563,7 @@ UpdateResult AtomicHotUpdater::stagePatch(
 
     const fs::path stagingDir = stagingRoot() / (manifest.patchVersion + "_" + generateStagingNonce());
     const std::string stageNorm = normalizeComparePath(stagingDir);
-    const std::string stageRootNorm = normalizeComparePath(stagingRoot());
-    if (!isStrictSubpathNormalized(stageNorm, stageRootNorm)) {
+    if (!isStrictSubpathNormalized(stageNorm, normalizeComparePath(stagingRoot()))) {
         res.status = UpdateStatus::InvalidPathTraversal;
         res.message = "Staging path escaped staging/ root.";
         return res;
@@ -689,10 +645,7 @@ UpdateResult AtomicHotUpdater::stagePatch(
             res.status = UpdateStatus::IncompatibleNativeBinding;
             return res;
         }
-
-        if (progressCb) {
-            progressCb(i + 1, totalFiles, entry.relativePath);
-        }
+        if (progressCb) progressCb(i + 1, totalFiles, entry.relativePath);
     }
 
     CrossProcessLock procLock(m_config.patchRootDir);
@@ -713,8 +666,7 @@ UpdateResult AtomicHotUpdater::stagePatch(
     res.status = UpdateStatus::Ok;
     res.activeVersion = manifest.patchVersion;
     res.activeOverlayPath = targetReleaseDir;
-    res.message = "Staged and verified patch " + manifest.patchVersion +
-                  " (" + std::to_string(totalFiles) + " files).";
+    res.message = "Staged and verified patch " + manifest.patchVersion + " (" + std::to_string(totalFiles) + " files).";
     return res;
 }
 
@@ -756,8 +708,7 @@ UpdateResult AtomicHotUpdater::commitStagedPatch(const std::string& patchVersion
     const bool hadPrevState = loadActiveStateLocked(prevState);
     const fs::path oldOverlayDir =
         (hadPrevState && isOverlayDirContainedInReleases(utf8ToFsPath(prevState.activeOverlayDir)))
-            ? utf8ToFsPath(prevState.activeOverlayDir)
-            : fs::path{};
+            ? utf8ToFsPath(prevState.activeOverlayDir) : fs::path{};
 
     auto failAbort = [&](UpdateStatus st, std::string msg) -> UpdateResult {
         if (m_hooks.abortSwap) m_hooks.abortSwap(oldOverlayDir);
@@ -834,13 +785,9 @@ UpdateResult AtomicHotUpdater::commitStagedPatch(const std::string& patchVersion
     return res;
 }
 
-UpdateResult AtomicHotUpdater::applyPatch(
-    const PatchManifest& manifest,
-    const StageProgressCallback& progressCb) {
+UpdateResult AtomicHotUpdater::applyPatch(const PatchManifest& manifest, const StageProgressCallback& progressCb) {
     UpdateResult stageRes = stagePatch(manifest, progressCb);
-    if (!stageRes.ok() || stageRes.status == UpdateStatus::AlreadyUpToDate) {
-        return stageRes;
-    }
+    if (!stageRes.ok() || stageRes.status == UpdateStatus::AlreadyUpToDate) return stageRes;
     return commitStagedPatch(manifest.patchVersion);
 }
 
@@ -878,8 +825,7 @@ UpdateResult AtomicHotUpdater::rollbackToPrevious() {
     std::error_code ec;
     const fs::path prevFsPath = utf8ToFsPath(curState.previousOverlayDir);
     const bool prevValid = !curState.previousOverlayDir.empty() &&
-                           isOverlayDirContainedInReleases(prevFsPath) &&
-                           fs::exists(prevFsPath, ec);
+                           isOverlayDirContainedInReleases(prevFsPath) && fs::exists(prevFsPath, ec);
 
     ActiveOverlayState reverted = curState;
     reverted.activeVersion = prevValid ? curState.previousVersion : "";
@@ -948,8 +894,7 @@ size_t AtomicHotUpdater::pruneOldReleases(size_t keepCount) {
         }
     }
 
-    std::sort(candidates.begin(), candidates.end(),
-              [](const auto& a, const auto& b) { return a.first > b.first; });
+    std::sort(candidates.begin(), candidates.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
     for (size_t i = keepCount; i < candidates.size(); ++i) {
         if (!isDirectoryTreeUnlocked(candidates[i].second)) continue;
         std::error_code rmEc;
@@ -977,21 +922,16 @@ std::optional<fs::path> AtomicHotUpdater::getActiveOverlayPath() const {
 
 bool AtomicHotUpdater::loadActiveStateLocked(ActiveOverlayState& outState) const {
     std::string raw;
-    if (readBinaryTextFile(activeManifestPath(), raw) && parseOverlayStateJson(raw, outState)) {
-        return true;
-    }
-    if (!readBinaryTextFile(previousManifestPath(), raw) || !parseOverlayStateJson(raw, outState)) {
-        return false;
-    }
+    if (readFileBytes(activeManifestPath(), raw) && parseOverlayStateJson(raw, outState)) return true;
+    if (!readFileBytes(previousManifestPath(), raw) || !parseOverlayStateJson(raw, outState)) return false;
     std::string healErr;
     writeFileAtomically(activeManifestPath(), serializeOverlayStateJson(outState), healErr);
     return true;
 }
 
-bool AtomicHotUpdater::writeFileAtomically(
-    const fs::path& targetPath,
-    const std::string& contents,
-    std::string& errorOut) const {
+bool AtomicHotUpdater::writeFileAtomically(const fs::path& targetPath,
+                                           const std::string& contents,
+                                           std::string& errorOut) const {
     if (!validatePatchRootIsolation(errorOut)) return false;
     if (!isStrictSubpathNormalized(normalizeComparePath(targetPath), normalizeComparePath(m_config.patchRootDir)) ||
         containsProtectedConvertedDirComponent(targetPath)) {
@@ -1030,8 +970,7 @@ bool AtomicHotUpdater::writeFileAtomically(
             return true;
         }
         const DWORD moveErr = GetLastError();
-        if (moveErr != ERROR_SHARING_VIOLATION && moveErr != ERROR_ACCESS_DENIED &&
-            moveErr != ERROR_LOCK_VIOLATION) {
+        if (moveErr != ERROR_SHARING_VIOLATION && moveErr != ERROR_ACCESS_DENIED && moveErr != ERROR_LOCK_VIOLATION) {
             DeleteFileW(tmpPath.wstring().c_str());
             errorOut = "MoveFileExW failed: Win32 error " + std::to_string(moveErr);
             return false;
@@ -1070,18 +1009,13 @@ bool AtomicHotUpdater::writeFileAtomically(
 #endif
 }
 
-bool AtomicHotUpdater::probePathUnlockedWithRetry(
-    const fs::path& path,
-    std::string& errorOut) const {
+bool AtomicHotUpdater::probePathUnlockedWithRetry(const fs::path& path, std::string& errorOut) const {
 #ifdef _WIN32
     for (uint32_t attempt = 0; attempt <= m_config.lockProbeMaxRetries; ++attempt) {
         HANDLE h = CreateFileW(
             path.wstring().c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
             OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (h != INVALID_HANDLE_VALUE) {
-            CloseHandle(h);
-            return true;
-        }
+        if (h != INVALID_HANDLE_VALUE) { CloseHandle(h); return true; }
         const DWORD err = GetLastError();
         if (err == ERROR_FILE_NOT_FOUND) return true;
         if (err != ERROR_SHARING_VIOLATION && err != ERROR_LOCK_VIOLATION && err != ERROR_ACCESS_DENIED) {
@@ -1093,16 +1027,12 @@ bool AtomicHotUpdater::probePathUnlockedWithRetry(
     errorOut = "File remains locked after " + std::to_string(m_config.lockProbeMaxRetries) + " retries.";
     return false;
 #else
-    (void)path;
-    (void)errorOut;
+    (void)path; (void)errorOut;
     return true;
 #endif
 }
 
-bool AtomicHotUpdater::moveDirectoryAtomically(
-    const fs::path& srcDir,
-    const fs::path& dstDir,
-    std::string& errorOut) const {
+bool AtomicHotUpdater::moveDirectoryAtomically(const fs::path& srcDir, const fs::path& dstDir, std::string& errorOut) const {
     if (!validatePatchRootIsolation(errorOut)) return false;
     if (!isOverlayDirContainedInReleases(dstDir)) {
         errorOut = "Destination directory is outside releases/.";
@@ -1184,39 +1114,15 @@ bool AtomicHotUpdater::computeFileHash(
     HashAlgorithm algo,
     std::string& hexDigestOut,
     std::string& errorOut) {
-    std::ifstream ifs(filePath, std::ios::in | std::ios::binary);
-    if (!ifs.is_open()) {
-        errorOut = "Cannot open file for hashing: " + fsPathToUtf8(filePath);
-        return false;
+    const bool ok = (algo == HashAlgorithm::SHA256)
+        ? gclient::crypto::sha256FileHex(filePath, hexDigestOut)
+        : gclient::crypto::md5FileHex(filePath, hexDigestOut, false);
+    if (!ok) {
+        std::error_code ec;
+        errorOut = (fs::exists(filePath, ec) ? "I/O error while hashing file: "
+                                             : "Cannot open file for hashing: ") + fsPathToUtf8(filePath);
     }
-
-    char buf[32768];
-    if (algo == HashAlgorithm::SHA256) {
-        gclient::crypto::Sha256Stream sha;
-        while (ifs.good()) {
-            ifs.read(buf, sizeof(buf));
-            const auto n = ifs.gcount();
-            if (n > 0) sha.update(buf, static_cast<size_t>(n));
-        }
-        if (ifs.bad()) {
-            errorOut = "I/O error while hashing file: " + fsPathToUtf8(filePath);
-            return false;
-        }
-        hexDigestOut = gclient::crypto::hexEncode(sha.finish(), false);
-    } else {
-        gclient::crypto::Md5Stream md5;
-        while (ifs.good()) {
-            ifs.read(buf, sizeof(buf));
-            const auto n = ifs.gcount();
-            if (n > 0) md5.update(buf, static_cast<size_t>(n));
-        }
-        if (ifs.bad()) {
-            errorOut = "I/O error while hashing file: " + fsPathToUtf8(filePath);
-            return false;
-        }
-        hexDigestOut = gclient::crypto::hexEncode(md5.finish(), false);
-    }
-    return true;
+    return ok;
 }
 
 bool AtomicHotUpdater::isSafeRelativePath(const std::string& relativePath) {
@@ -1240,8 +1146,7 @@ bool AtomicHotUpdater::isSafeRelativePath(const std::string& relativePath) {
     bool sawAnyPart = false;
     for (const auto& part : p) {
         const std::string seg = fsPathToUtf8(part);
-        if (seg.empty() || seg == "." || seg == ".." ||
-            seg.back() == '.' || seg.back() == ' ' ||
+        if (seg.empty() || seg == "." || seg == ".." || seg.back() == '.' || seg.back() == ' ' ||
             isReservedWindowsDeviceStem(seg)) {
             return false;
         }
@@ -1259,12 +1164,10 @@ bool AtomicHotUpdater::isAxmolCompatibleRelativeAssetPath(const std::string& rel
 int AtomicHotUpdater::compareSemver(const std::string& lhs, const std::string& rhs) {
     auto parseParts = [](const std::string& v) {
         std::array<uint32_t, 3> parts = {0, 0, 0};
-        size_t idx = 0, start = 0;
-        while (idx < 3 && start < v.size()) {
+        for (size_t idx = 0, start = 0; idx < 3 && start < v.size();) {
             const size_t dot = v.find('.', start);
             const std::string_view tok = (dot == std::string::npos)
-                ? std::string_view(v).substr(start)
-                : std::string_view(v).substr(start, dot - start);
+                ? std::string_view(v).substr(start) : std::string_view(v).substr(start, dot - start);
             uint32_t num = 0;
             for (unsigned char c : tok) {
                 if (!std::isdigit(c)) break;
@@ -1276,8 +1179,7 @@ int AtomicHotUpdater::compareSemver(const std::string& lhs, const std::string& r
         }
         return parts;
     };
-    const auto a = parseParts(lhs);
-    const auto b = parseParts(rhs);
+    const auto a = parseParts(lhs), b = parseParts(rhs);
     for (size_t i = 0; i < 3; ++i) {
         if (a[i] != b[i]) return (a[i] < b[i]) ? -1 : 1;
     }

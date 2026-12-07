@@ -155,6 +155,7 @@ if n1>n2 then return 1 elseif n1<n2 then return-1 end
 end
 return 0
 end
+local _BDC={checkFilterData=function(_,b)if type(b)~="table"and type(b)~="userdata"then return false end if type(b.getOpenSwitchEnums)=="function"then local ok,sw=pcall(b.getOpenSwitchEnums,b)if not ok then return false end if type(sw)=="table"and next(sw)~=nil then local osd=g and g.mainData and g.mainData.openSwitchData if not osd then return false end for _,v in pairs(sw)do local ok2,r=pcall(osd.isAlreadyOpen,osd,v)if not ok2 or r==false then return false end end end end if type(b.isFunctionOpen)=="function"then local ok,r=pcall(b.isFunctionOpen,b)if not ok or r~=true then return false end end return true end,filterData=function(a,b)local c={}if type(b)=="table"then for _,e in pairs(b)do if a:checkFilterData(e)then c[#c+1]=e end end end return c end,checkDataAvialable=function(a,cb,list)local d,rem=a:filterData(list),0 local function done()if type(cb)=="function"then local f=cb;cb=nil;f()end end for _,f in pairs(d)do if f.isok~=true then rem=rem+1;f:initdata(function()rem=rem-1;if rem==0 then done()end end)end end if rem==0 then done()end end}
 function Bootstrap.initGlobals(opts)
 opts=opts or{}
 local mode=(opts.mode=="server")and"server"or"client"
@@ -185,6 +186,7 @@ g.__loaded[entryKey]=0
 if mode=="server"then
 g.__loaded["main_server"]=0
 end
+g.bindableDataChecker=g.bindableDataChecker or _BDC
 g.bootMode=mode
 g.bootStage="Stage 0: Runtime Shim & Paths"
 end
@@ -670,7 +672,7 @@ installRegistryPreloads()
 print(string.format("writePath%s",tostring(g.writablePath)))
 end
 installRegistryPreloads=function()
-pcall(require,"bootstrap.BootstrapConfig")
+pcall(function()local bc=require("bootstrap.BootstrapConfig");local pl=package and package.preload;if type(pl)=="table"then local f=function()return require("bootstrap.BootstrapConfig")end;pl["config.BootstrapConfig"]=pl["config.BootstrapConfig"]or f;pl["config/BootstrapConfig"]=pl["config/BootstrapConfig"]or f;pl["BootstrapConfig"]=pl["BootstrapConfig"]or f end;return bc end)
 pcall(function()
 local ok,pk=pcall(require,"packs.init")
 if not ok or type(pk)~="table"then ok,pk=pcall(require,"scripts.packs.init")end
@@ -797,7 +799,6 @@ protectedModules={
 ["compat_axmol_runtime"]=true,
 ["scripts/compat_axmol_runtime"]=true,
 ["scripts.compat_axmol_runtime"]=true,
-["Bootstrap"]=true,
 ["bootstrap/Bootstrap"]=true,
 ["bootstrap.Bootstrap"]=true,
 ["BootstrapConfig"]=true,
@@ -805,8 +806,6 @@ protectedModules={
 ["bootstrap.BootstrapConfig"]=true,
 ["config/BootstrapConfig"]=true,
 ["config.BootstrapConfig"]=true,
-["scripts/Bootstrap"]=true,
-["scripts.Bootstrap"]=true,
 ["CocosValueTypes"]=true,
 ["bootstrap/CocosValueTypes"]=true,
 ["bootstrap.CocosValueTypes"]=true,

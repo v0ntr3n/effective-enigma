@@ -19,6 +19,7 @@ pub mod world;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
+use parking_lot as _;
 
 use gserver_http::{
     spawn_http_server, GameServerEntry, HttpServerConfig, HttpServerHandle, MapiService,

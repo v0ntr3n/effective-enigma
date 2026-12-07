@@ -1,19 +1,19 @@
 #pragma once
-// ============================================================================
-// tests/TestHarness.h
-// Shared C++20 Test Runner, Timed Phase Harness, RAII Helpers & Assertion Macros
-// Used across test_cobalt_relay_e2e.cpp, test_win32_regression.cpp,
-// test_luajit_abi.cpp, and test_cocos2d_dll_init.cpp.
-// ============================================================================
+// Shared C++17/20 Test Runner, RAII Helpers, Loopback Socket & Lua VM Fixtures, and Assertions.
 
 #include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 #include <functional>
+#include <iterator>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -25,16 +25,9 @@ public:
     explicit ScopeExit(Fn&& fn) noexcept : fn_(std::forward<Fn>(fn)) {}
     ScopeExit(const ScopeExit&) = delete;
     ScopeExit& operator=(const ScopeExit&) = delete;
-    ScopeExit(ScopeExit&& other) noexcept : fn_(std::move(other.fn_)), active_(other.active_) {
-        other.active_ = false;
-    }
-    ~ScopeExit() noexcept {
-        if (active_) {
-            fn_();
-        }
-    }
+    ScopeExit(ScopeExit&& o) noexcept : fn_(std::move(o.fn_)), active_(o.active_) { o.active_ = false; }
+    ~ScopeExit() noexcept { if (active_) fn_(); }
     void release() noexcept { active_ = false; }
-
 private:
     Fn fn_;
     bool active_ = true;
@@ -47,32 +40,164 @@ template <typename Fn>
 
 struct ScopedTempDir {
     std::filesystem::path path;
-
     explicit ScopedTempDir(std::filesystem::path target, bool createNow = true)
         : path(std::move(target)) {
         std::error_code ec;
         std::filesystem::remove_all(path, ec);
-        if (createNow) {
-            std::filesystem::create_directories(path, ec);
-        }
+        if (createNow) std::filesystem::create_directories(path, ec);
     }
-
     ScopedTempDir(const ScopedTempDir&) = delete;
     ScopedTempDir& operator=(const ScopedTempDir&) = delete;
-
     ~ScopedTempDir() noexcept {
         std::error_code ec;
         std::filesystem::remove_all(path, ec);
     }
 };
 
+inline void writeBinaryFile(const std::filesystem::path& dst, std::string_view data) {
+    std::ofstream ofs(dst, std::ios::binary | std::ios::trunc);
+    ofs.write(data.data(), static_cast<std::streamsize>(data.size()));
+}
+
+inline std::vector<uint8_t> readBinaryBytes(const std::filesystem::path& src) {
+    std::ifstream ifs(src, std::ios::binary);
+    if (!ifs) throw std::runtime_error("unable to open file: " + src.string());
+    return std::vector<uint8_t>((std::istreambuf_iterator<char>(ifs)),
+                                std::istreambuf_iterator<char>());
+}
+
+#if defined(_WINSOCK2API_) || defined(_SYS_SOCKET_H) || defined(_SYS_SOCKET_H_)
+inline void closeSocketCrossPlatform(SOCKET fd) noexcept {
+    if (fd == INVALID_SOCKET) return;
+#ifdef _WIN32
+    ::closesocket(fd);
+#else
+    ::close(fd);
+#endif
+}
+
+struct ScopedSocket {
+    SOCKET fd = INVALID_SOCKET;
+    explicit ScopedSocket(SOCKET s = INVALID_SOCKET) noexcept : fd(s) {}
+    ScopedSocket(const ScopedSocket&) = delete;
+    ScopedSocket& operator=(const ScopedSocket&) = delete;
+    ScopedSocket(ScopedSocket&& o) noexcept : fd(o.fd) { o.fd = INVALID_SOCKET; }
+    ~ScopedSocket() noexcept { reset(); }
+    void reset(SOCKET next = INVALID_SOCKET) noexcept {
+        if (fd != INVALID_SOCKET) closeSocketCrossPlatform(fd);
+        fd = next;
+    }
+};
+
+struct LoopbackTcpListener {
+    ScopedSocket listenSock;
+    unsigned int port = 0;
+
+    bool bindEphemeral(int backlog = 4) {
+        listenSock.reset(::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP));
+        if (listenSock.fd == INVALID_SOCKET) return false;
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        addr.sin_port = htons(0);
+        if (::bind(listenSock.fd, reinterpret_cast<const sockaddr*>(&addr), sizeof(addr)) != 0 ||
+            ::listen(listenSock.fd, backlog) != 0) {
+            return false;
+        }
+#ifdef _WIN32
+        int addrLen = sizeof(addr);
+#else
+        socklen_t addrLen = sizeof(addr);
+#endif
+        if (::getsockname(listenSock.fd, reinterpret_cast<sockaddr*>(&addr), &addrLen) != 0) return false;
+        port = ntohs(addr.sin_port);
+        return port > 0;
+    }
+
+    ScopedSocket acceptOne() { return ScopedSocket(::accept(listenSock.fd, nullptr, nullptr)); }
+};
+
+inline ScopedSocket connectTcpSocket(const char* host, uint16_t port) {
+    ScopedSocket s(::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP));
+    if (s.fd == INVALID_SOCKET) return s;
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(port);
+    ::inet_pton(AF_INET, host, &addr.sin_addr);
+    if (::connect(s.fd, reinterpret_cast<const sockaddr*>(&addr), sizeof(addr)) != 0) s.reset();
+    return s;
+}
+
+inline bool sendAllSocket(SOCKET fd, std::string_view data) {
+    size_t sent = 0;
+    while (sent < data.size()) {
+#ifdef _WIN32
+        const auto chunk = static_cast<int>(data.size() - sent);
+#else
+        const auto chunk = data.size() - sent;
+#endif
+        const auto n = ::send(fd, data.data() + sent, chunk, 0);
+        if (n <= 0) return false;
+        sent += static_cast<size_t>(n);
+    }
+    return true;
+}
+
+inline std::string recvAllSocket(SOCKET fd) {
+    std::string raw;
+    char buf[4096];
+    for (;;) {
+        const auto n = ::recv(fd, buf, sizeof(buf), 0);
+        if (n <= 0) break;
+        raw.append(buf, static_cast<size_t>(n));
+    }
+    return raw;
+}
+#endif
+
+#if defined(LUA_VERSION_NUM)
+struct ScopedLuaVm {
+    lua_State* L = nullptr;
+
+    explicit ScopedLuaVm(void (*postOpen)(lua_State*) = nullptr) : L(luaL_newstate()) {
+        if (L != nullptr) {
+            luaL_openlibs(L);
+            if (postOpen != nullptr) postOpen(L);
+        }
+    }
+    ScopedLuaVm(const ScopedLuaVm&) = delete;
+    ScopedLuaVm& operator=(const ScopedLuaVm&) = delete;
+    ~ScopedLuaVm() noexcept { if (L != nullptr) lua_close(L); }
+
+    bool execChecked(const char* script, const char* errTag) const {
+        if (luaL_dostring(L, script) != 0) {
+            const char* err = lua_tostring(L, -1);
+            std::fprintf(stderr, "[%s] %s\n", errTag, err ? err : "(null)");
+            return false;
+        }
+        return true;
+    }
+
+    bool evalExpectString(const char* script, const char* expected, const char* tag) const {
+        if (luaL_loadstring(L, script) != 0 || lua_pcall(L, 0, 1, 0) != 0) {
+            std::fprintf(stderr, "[%s] %s\n", tag, lua_tostring(L, -1));
+            return false;
+        }
+        const char* actual = lua_tostring(L, -1);
+        const bool match = (actual != nullptr && std::strcmp(actual, expected) == 0);
+        lua_pop(L, 1);
+        return match && (lua_gettop(L) == 0);
+    }
+};
+#endif
+
 class TestSuite {
 public:
     explicit TestSuite(const char* bannerTitle = nullptr) {
         if (bannerTitle != nullptr) {
-            std::printf("======================================================================\n");
-            std::printf("%s\n", bannerTitle);
-            std::printf("======================================================================\n");
+            std::printf("======================================================================\n%s\n"
+                        "======================================================================\n",
+                        bannerTitle);
         }
     }
 
@@ -85,19 +210,12 @@ public:
         } catch (const std::exception& ex) {
             std::fprintf(stderr, "[EXCP] %s: %s\n", name, ex.what());
             std::fflush(stderr);
-            ok = false;
         } catch (...) {
             std::fprintf(stderr, "[EXCP] %s: unknown exception\n", name);
             std::fflush(stderr);
-            ok = false;
         }
-        if (ok) {
-            ++passed_;
-            std::printf("[ OK ] %s\n", name);
-        } else {
-            ++failed_;
-            std::printf("[FAIL] %s\n", name);
-        }
+        if (ok) { ++passed_; std::printf("[ OK ] %s\n", name); }
+        else    { ++failed_; std::printf("[FAIL] %s\n", name); }
         std::fflush(stdout);
         return ok;
     }
@@ -107,17 +225,17 @@ public:
     int exitCode() const noexcept { return (failed_ == 0) ? 0 : 1; }
 
     int finishWithBanner() const {
-        std::printf("======================================================================\n");
-        std::printf("Summary: %d passed, %d failed\n", passed_, failed_);
-        std::printf("======================================================================\n");
+        std::printf("======================================================================\n"
+                    "Summary: %d passed, %d failed\n"
+                    "======================================================================\n",
+                    passed_, failed_);
         std::fflush(stdout);
         return exitCode();
     }
 
     int finishCompact(const char* modeLabel = nullptr) const {
         if (modeLabel != nullptr && modeLabel[0] != '\0') {
-            std::printf("\n=== Summary: %d passed, %d failed (%s) ===\n",
-                        passed_, failed_, modeLabel);
+            std::printf("\n=== Summary: %d passed, %d failed (%s) ===\n", passed_, failed_, modeLabel);
         } else {
             std::printf("\n=== Summary: %d passed, %d failed ===\n", passed_, failed_);
         }
@@ -129,47 +247,6 @@ private:
     int passed_ = 0;
     int failed_ = 0;
 };
-
-struct PhaseRecord {
-    std::string name;
-    bool passed = false;
-    uint64_t durationMs = 0;
-    std::string detail;
-};
-
-template <typename StartHook>
-inline bool runTimedPhase(const char* phaseName,
-                          std::vector<PhaseRecord>& records,
-                          const std::function<bool(std::string&)>& fn,
-                          StartHook&& onStart) {
-    onStart(phaseName);
-    const auto t0 = std::chrono::steady_clock::now();
-    std::printf("[PHASE] %s ...\n", phaseName);
-    std::fflush(stdout);
-
-    std::string detail;
-    bool ok = false;
-    try {
-        ok = fn(detail);
-    } catch (const std::exception& ex) {
-        detail = std::string("std::exception: ") + ex.what();
-        ok = false;
-    } catch (...) {
-        detail = "unknown C++ exception";
-        ok = false;
-    }
-    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now() - t0);
-    const uint64_t dt = static_cast<uint64_t>(elapsed.count());
-    records.push_back(PhaseRecord{phaseName, ok, dt, detail});
-    std::printf("[%s] %s (%llu ms) %s\n",
-                ok ? " OK  " : "FAIL ",
-                phaseName,
-                static_cast<unsigned long long>(dt),
-                detail.c_str());
-    std::fflush(stdout);
-    return ok;
-}
 
 } // namespace gclient::test
 
@@ -225,11 +302,3 @@ inline bool runTimedPhase(const char* phaseName,
     } while (0)
 
 #define CHECK_ABI(cond) REQUIRE_TRUE(cond)
-
-#define PHASE_REQUIRE(cond, detailOut, msgExpr)                                            \
-    do {                                                                                   \
-        if (!(cond)) {                                                                     \
-            (detailOut) = (msgExpr);                                                       \
-            return false;                                                                  \
-        }                                                                                  \
-    } while (0)

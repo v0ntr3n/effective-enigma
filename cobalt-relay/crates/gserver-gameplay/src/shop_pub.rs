@@ -1,43 +1,37 @@
-//! Tavern Gacha (`raffle.*`, `tmRaffle.*`, `recruitment.*`, `chat.getLastMainPop` from
-//! `RaffleData.lua`, `RaffleProxy.lua`, `RaffleGetPanel.lua`, `RaffleVipPanel.lua`, `raffle.db`,
-//! `raffle_hot.db`, `hot.db`, `vip.db`, `current_config.db`), Secondary Raffle Engines
-//! (`godarmRaffle.*`, `heroLegendRaffle.*`, `activitySoulStoneRecruit.*`, `activityFamousRaffle.*`,
-//! `activityTopAnimalRecruit.*`, `raffleArm.*`), and Unified & Companion Shop Engines
-//! (`shop.*`, `tmShop.*`, `timeMachineTrader.*`, `babeltowerShop.*`, limit/weekend/score shops
-//! from `BaseShopData.lua`, `BaseShopProxy.lua`, `ShopItem.lua`, `shop.db`, `timeMachine_shop.db`).
+//! Tavern Gacha (`raffle.*`, `tmRaffle.*`, `recruitment.*`, `chat.getLastMainPop`),
+//! Parameterized Secondary Raffle Engines (`godarmRaffle.*`, `heroLegendRaffle.*`,
+//! `activity*Recruit.*`, `activityFamousRaffle.*`, `raffleArm.*`), and Unified Shop Engines.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::OnceLock;
 
 use crate::mail::{grant_rewards_to_player, RewardEntry};
-use crate::player::{BagState, PlayerState};
+use crate::player::{BagDelta, BagState, PlayerState};
 use crate::protocol::{push, DtoValue, PushPacket};
 
-/// Push topic emitted on every Pool 1 / Pool 2 Tavern draw (`ActRecruitmentProxy:onAddNum`).
 pub const PUSH_RECRUITMENT_ADD_NUM: &str = "sc.recruitment.addnum";
 
-/// Partitions S2C pushes around an RPC response per `vnsg2` client callback rules (`B-09`, `B-12`):
-/// - **Pre-response pushes** (`re.hero.new`, `bag.update`, `sc.recruitment.addnum`, etc.) MUST arrive
-///   BEFORE the RPC response so synchronous result panels (`RaffleRedHeroPanel`, `scanHandler`,
-///   `resetAllCostTips`, `updateFragNum`) see updated `HerosData` and `BagData`.
-/// - **Post-response pushes** (`user.updateUser` / `tmUser.updateUser`) MUST arrive AFTER the RPC
-///   response so local client `userdata:addCopper` / `spendManager` adjustments do not double-apply
-///   on top of absolute server currency totals.
-pub fn partition_pushes_around_response(
-    pushes: Vec<PushPacket>,
-) -> (Vec<PushPacket>, Vec<PushPacket>) {
-    let mut pre_response = Vec::new();
-    let mut post_response = Vec::new();
-    for pkt in pushes {
-        if pkt.callback_name == push::USER_UPDATE || pkt.callback_name == "tmUser.updateUser" {
-            post_response.push(pkt);
-        } else {
-            pre_response.push(pkt);
-        }
-    }
-    (pre_response, post_response)
+pub fn partition_pushes_around_response(pushes: Vec<PushPacket>) -> (Vec<PushPacket>, Vec<PushPacket>) {
+    pushes
+        .into_iter()
+        .partition(|p| p.callback_name != push::USER_UPDATE && p.callback_name != "tmUser.updateUser")
 }
 
-/// Deterministic `XorShift64*` PRNG (`#![forbid(unsafe_code)]`, zero external crates).
+fn dto_u32_set(s: &BTreeSet<u32>) -> DtoValue {
+    DtoValue::Array(s.iter().copied().map(DtoValue::from).collect())
+}
+
+fn parse_u32_set(m: &BTreeMap<String, DtoValue>, key: &str) -> BTreeSet<u32> {
+    m.get(key)
+        .and_then(DtoValue::as_array)
+        .map(|a| a.iter().filter_map(DtoValue::as_u32).collect())
+        .unwrap_or_default()
+}
+
+fn item_drop_dto(tid: u32, qty: u32) -> DtoValue {
+    DtoValue::map([("item", DtoValue::map([(tid.to_string(), DtoValue::from(qty))]))])
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rng64 {
     state: u64,
@@ -45,11 +39,8 @@ pub struct Rng64 {
 
 impl Rng64 {
     pub fn new(seed: u64) -> Self {
-        Self {
-            state: if seed == 0 { 0x9E37_79B9_7F4A_7C15 } else { seed },
-        }
+        Self { state: if seed == 0 { 0x9E37_79B9_7F4A_7C15 } else { seed } }
     }
-
     pub fn next_u64(&mut self) -> u64 {
         let mut x = self.state;
         x ^= x >> 12;
@@ -58,10 +49,11 @@ impl Rng64 {
         self.state = x;
         x.wrapping_mul(0x2545_F491_4F6C_DD1D)
     }
-
-    /// Uniformly samples in `0..bound` (`bound > 0`).
     pub fn gen_below(&mut self, bound: u32) -> u32 {
         (self.next_u64() % u64::from(bound.max(1))) as u32
+    }
+    fn pick<T: Copy>(&mut self, slice: &[T]) -> T {
+        slice[self.gen_below(slice.len() as u32) as usize]
     }
 }
 
@@ -73,16 +65,11 @@ fn next_midnight_ts(now_ts: u64) -> u64 {
 // 1. Main Tavern Recruitment (`raffle.*` / `tmRaffle.*` / `recruitment.*`)
 // ============================================================================
 
-/// Tavern recruitment pool IDs matching `raffle.db` rows `1..=4`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RafflePool {
-    /// Pool 1 (`Rút Chiến Tướng`): Green 42.5%, Blue 50.0%, Purple 7.5%, 300s free CD, token `16011`.
     Warrior = 1,
-    /// Pool 2 (`Rút Tướng` / Divine): Blue 65.2%, Purple 30.0%, Orange 4.8%, +10*boom luck/pull, token `16012` or `16013`.
     Divine = 2,
-    /// Pool 3 (`Rút Hạn Giờ` / Hot VIP): Hot/Sub-hot Hero Soul Frags (`50xxx`) & Items, +10*boom luck/pull, token `16013`.
     HotLimit = 3,
-    /// Pool 4 (`Rút Tướng Đỏ` / Red Hero): Red Hero Soul Frags (`50101..50402`), Orange Frags & Items, token `16013`.
     RedHero = 4,
 }
 
@@ -98,40 +85,20 @@ impl RafflePool {
     }
 }
 
-// Verified hero template pools from `raffle.db` & `timeMachine_hero.db`:
 const GREEN_HEROES: &[u32] = &[168, 169, 170, 263, 264, 365, 366, 464, 465];
 const BLUE_HEROES: &[u32] = &[153, 154, 155, 251, 253, 356, 357, 454, 455];
-const PURPLE_HEROES: &[u32] = &[
-    121, 122, 123, 124, 125, 220, 221, 222, 223, 320, 321, 322, 419, 420, 421,
-];
+const PURPLE_HEROES: &[u32] = &[121, 122, 123, 124, 125, 220, 221, 222, 223, 320, 321, 322, 419, 420, 421];
 const ORANGE_HEROES: &[u32] = &[106, 406, 314, 113, 203, 313, 310, 114, 410, 112, 208];
 
-/// Exact 36 choice heroes in `timeMachine_item_direct.json` row `29002` (Divine Luck thresholds `500` & `1000`).
 pub const DIVINE_CHEST_29002_HEROES: &[u32] = &[
     108, 110, 111, 112, 113, 114, 115, 117, 209, 210, 211, 212, 213, 215, 216, 217, 308, 309, 310,
     311, 313, 314, 315, 317, 408, 410, 411, 412, 413, 414, 415, 417, 105, 214, 316, 418,
 ];
-
-/// Exact 12 12-aptitude orange heroes in `timeMachine_item_direct.json` row `29003` (Divine Luck threshold `1500`).
-pub const DIVINE_CHEST_29003_HEROES: &[u32] = &[
-    106, 107, 109, 203, 207, 208, 306, 307, 312, 406, 407, 409,
-];
-
-/// Verified Red Hero Soul Fragment IDs (`raffle_hot.db` rows `13..=20` & `hot.db` `piece_id`).
-/// Fixes **B-06** (`20001..20008` in `raffle_red_hero.db` are Spine Lihui offset IDs, NOT fragments!).
-pub const RED_HERO_FRAGS: &[u32] = &[
-    50102, 50202, 50302, 50402, 50101, 50201, 50301, 50401,
-];
-
-/// Verified Hot VIP Orange Hero Soul Fragment IDs (`raffle_hot.db` rows `1..=12` & `hot.db` `piece_id`).
-/// Fixes **B-05** (`400xxx` does not exist and crashes `ItemFactory` Pet lookup!).
-pub const ORANGE_HERO_FRAGS: &[u32] = &[
-    50116, 50204, 50303, 50403, 50103, 50206, 50304, 50404, 50104, 50205, 50305, 50405,
-];
-
+pub const DIVINE_CHEST_29003_HEROES: &[u32] = &[106, 107, 109, 203, 207, 208, 306, 307, 312, 406, 407, 409];
+pub const RED_HERO_FRAGS: &[u32] = &[50102, 50202, 50302, 50402, 50101, 50201, 50301, 50401];
+pub const ORANGE_HERO_FRAGS: &[u32] = &[50116, 50204, 50303, 50403, 50103, 50206, 50304, 50404, 50104, 50205, 50305, 50405];
 const BONUS_ITEMS: &[u32] = &[17002, 22102, 22202];
 
-/// Verified rotation entry from `raffle_hot.db` + `hot.db`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HotRotationEntry {
     pub raffle_hot_id: u32,
@@ -141,55 +108,36 @@ pub struct HotRotationEntry {
     pub other2_frags: [u32; 7],
 }
 
-/// Looks up a Hot VIP rotation entry (`pos = 0..=11` -> `raffle_hot_id = 1..=12`).
-pub fn hot_rotation_entry(pos: u32) -> &'static HotRotationEntry {
-    &HOT_ROTATION_TABLE[(pos as usize) % HOT_ROTATION_TABLE.len()]
-}
-
-/// Looks up a Red Hero rotation entry (`pos = 0..=7` -> `raffle_hot_id = 13..=20`).
-pub fn red_rotation_entry(pos: u32) -> &'static HotRotationEntry {
-    &RED_ROTATION_TABLE[(pos as usize) % RED_ROTATION_TABLE.len()]
+const fn rot(id: u32, htid: u32, frag: u32, o1: [u32; 3], o2: [u32; 7]) -> HotRotationEntry {
+    HotRotationEntry { raffle_hot_id: id, main_htid: htid, main_frag_tid: frag, other1_frags: o1, other2_frags: o2 }
 }
 
 const WEI_O1: [u32; 3] = [50106, 50107, 50109];
 const SHU_O1: [u32; 3] = [50203, 50207, 50208];
 const WU_O1: [u32; 3] = [50312, 50307, 50306];
 const QUN_O1: [u32; 3] = [50409, 50406, 50407];
-
 const WEI_O2: [u32; 7] = [50108, 50110, 50111, 50112, 50113, 50114, 50115];
 const SHU_O2: [u32; 7] = [50209, 50210, 50211, 50212, 50213, 50215, 50216];
 const WU_O2: [u32; 7] = [50308, 50309, 50310, 50311, 50313, 50314, 50315];
 const QUN_O2: [u32; 7] = [50408, 50410, 50411, 50412, 50413, 50414, 50415];
 
-/// Exact 12 Hot VIP entries (`raffle.db[3].hot = [1..=12]`, `pos = 0..=11`) from `raffle_hot.json` + `hot.json`.
 const HOT_ROTATION_TABLE: [HotRotationEntry; 12] = [
-    HotRotationEntry { raffle_hot_id: 1, main_htid: 116, main_frag_tid: 50116, other1_frags: WEI_O1, other2_frags: WEI_O2 },
-    HotRotationEntry { raffle_hot_id: 2, main_htid: 204, main_frag_tid: 50204, other1_frags: SHU_O1, other2_frags: SHU_O2 },
-    HotRotationEntry { raffle_hot_id: 3, main_htid: 303, main_frag_tid: 50303, other1_frags: WU_O1, other2_frags: WU_O2 },
-    HotRotationEntry { raffle_hot_id: 4, main_htid: 403, main_frag_tid: 50403, other1_frags: QUN_O1, other2_frags: QUN_O2 },
-    HotRotationEntry { raffle_hot_id: 5, main_htid: 103, main_frag_tid: 50103, other1_frags: WEI_O1, other2_frags: WEI_O2 },
-    HotRotationEntry { raffle_hot_id: 6, main_htid: 206, main_frag_tid: 50206, other1_frags: SHU_O1, other2_frags: SHU_O2 },
-    HotRotationEntry { raffle_hot_id: 7, main_htid: 304, main_frag_tid: 50304, other1_frags: WU_O1, other2_frags: WU_O2 },
-    HotRotationEntry { raffle_hot_id: 8, main_htid: 404, main_frag_tid: 50404, other1_frags: QUN_O1, other2_frags: QUN_O2 },
-    HotRotationEntry { raffle_hot_id: 9, main_htid: 104, main_frag_tid: 50104, other1_frags: WEI_O1, other2_frags: WEI_O2 },
-    HotRotationEntry { raffle_hot_id: 10, main_htid: 205, main_frag_tid: 50205, other1_frags: SHU_O1, other2_frags: SHU_O2 },
-    HotRotationEntry { raffle_hot_id: 11, main_htid: 305, main_frag_tid: 50305, other1_frags: WU_O1, other2_frags: WU_O2 },
-    HotRotationEntry { raffle_hot_id: 12, main_htid: 405, main_frag_tid: 50405, other1_frags: QUN_O1, other2_frags: QUN_O2 },
+    rot(1, 116, 50116, WEI_O1, WEI_O2), rot(2, 204, 50204, SHU_O1, SHU_O2),
+    rot(3, 303, 50303, WU_O1, WU_O2),   rot(4, 403, 50403, QUN_O1, QUN_O2),
+    rot(5, 103, 50103, WEI_O1, WEI_O2), rot(6, 206, 50206, SHU_O1, SHU_O2),
+    rot(7, 304, 50304, WU_O1, WU_O2),   rot(8, 404, 50404, QUN_O1, QUN_O2),
+    rot(9, 104, 50104, WEI_O1, WEI_O2), rot(10, 205, 50205, SHU_O1, SHU_O2),
+    rot(11, 305, 50305, WU_O1, WU_O2),  rot(12, 405, 50405, QUN_O1, QUN_O2),
 ];
 
-/// Exact 8 Red Hero entries (`raffle.db[4].hot = [13..=20]`, `pos = 0..=7`) from `raffle_hot.json` + `hot.json`.
 const RED_ROTATION_TABLE: [HotRotationEntry; 8] = [
-    HotRotationEntry { raffle_hot_id: 13, main_htid: 102, main_frag_tid: 50102, other1_frags: WEI_O1, other2_frags: WEI_O2 },
-    HotRotationEntry { raffle_hot_id: 14, main_htid: 202, main_frag_tid: 50202, other1_frags: SHU_O1, other2_frags: SHU_O2 },
-    HotRotationEntry { raffle_hot_id: 15, main_htid: 302, main_frag_tid: 50302, other1_frags: WU_O1, other2_frags: WU_O2 },
-    HotRotationEntry { raffle_hot_id: 16, main_htid: 402, main_frag_tid: 50402, other1_frags: QUN_O1, other2_frags: QUN_O2 },
-    HotRotationEntry { raffle_hot_id: 17, main_htid: 101, main_frag_tid: 50101, other1_frags: WEI_O1, other2_frags: WEI_O2 },
-    HotRotationEntry { raffle_hot_id: 18, main_htid: 201, main_frag_tid: 50201, other1_frags: SHU_O1, other2_frags: SHU_O2 },
-    HotRotationEntry { raffle_hot_id: 19, main_htid: 301, main_frag_tid: 50301, other1_frags: WU_O1, other2_frags: WU_O2 },
-    HotRotationEntry { raffle_hot_id: 20, main_htid: 401, main_frag_tid: 50401, other1_frags: QUN_O1, other2_frags: QUN_O2 },
+    rot(13, 102, 50102, WEI_O1, WEI_O2), rot(14, 202, 50202, SHU_O1, SHU_O2),
+    rot(15, 302, 50302, WU_O1, WU_O2),   rot(16, 402, 50402, QUN_O1, QUN_O2),
+    rot(17, 101, 50101, WEI_O1, WEI_O2), rot(18, 201, 50201, SHU_O1, SHU_O2),
+    rot(19, 301, 50301, WU_O1, WU_O2),   rot(20, 401, 50401, QUN_O1, QUN_O2),
 ];
 
-/// `vip.db` `free_raffle_cd_release` subtracted from Pool 1's `300`s free draw cooldown (`B-17`).
+
 pub fn vip_free_raffle_cd_release(vip: u32) -> u64 {
     match vip {
         0 | 1 => 0,
@@ -202,45 +150,22 @@ pub fn vip_free_raffle_cd_release(vip: u32) -> u64 {
     }
 }
 
-/// `vip.db` `open_first_pick` (`0` for VIP 0..=4, `1` for VIP 5..=16) (`B-17`).
 pub const fn vip_open_first_pick(vip: u32) -> bool {
     vip >= 5
 }
 
-/// `vip.db` `limit_raffle_times` (`(hot_daily_cap, red_daily_cap)`) (`B-14`).
 pub const fn vip_limit_raffle_caps(vip: u32) -> (u32, u32) {
-    match vip {
-        0 => (30, 15),
-        1 => (40, 20),
-        2 => (50, 25),
-        3 => (60, 30),
-        4 => (70, 40),
-        5 => (80, 45),
-        6 => (90, 50),
-        7 => (100, 55),
-        8 => (110, 60),
-        9 => (125, 65),
-        10 => (140, 70),
-        11 => (160, 75),
-        12 => (180, 78),
-        13 => (200, 80),
-        _ => (200, 100),
-    }
+    const CAPS: [(u32, u32); 14] = [
+        (30, 15), (40, 20), (50, 25), (60, 30), (70, 40), (80, 45), (90, 50),
+        (100, 55), (110, 60), (125, 65), (140, 70), (160, 75), (180, 78), (200, 80),
+    ];
+    if (vip as usize) < CAPS.len() { CAPS[vip as usize] } else { (200, 100) }
 }
 
-/// `vip.db` `goldarm_recruit_times` / `heroLegend_recruit_times` (`50..=100`).
 pub const fn vip_secondary_recruit_cap(vip: u32) -> u32 {
-    match vip {
-        0 | 1 => 50,
-        2 | 3 => 60,
-        4 | 5 => 70,
-        6 | 7 => 80,
-        8 | 9 => 90,
-        _ => 100,
-    }
+    if vip >= 10 { 100 } else { 50 + (vip / 2) * 10 }
 }
 
-/// Marquee entry served by `chat.getLastMainPop` (`RaffleMessageItem`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RaffleMarqueeEntry {
     pub id: u64,
@@ -251,7 +176,6 @@ pub struct RaffleMarqueeEntry {
     pub item_tid: Option<u32>,
 }
 
-/// Per-player tavern gacha progression (`raffle.getInfo` + `recruitment.getInfo`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayerRaffleState {
     pub day_bucket: u64,
@@ -273,23 +197,17 @@ pub struct PlayerRaffleState {
     pub divine_luck: u32,
     pub hot_luck: u32,
     pub red_luck: u32,
-    /// Claimed Divine luck thresholds (`500`, `1000`, `1500`).
     pub claimed_divine_boxes: BTreeSet<u32>,
-    /// Claimed Hot VIP luck thresholds (`250`, `500`, `750`, `1000`).
     pub claimed_hot_boxes: BTreeSet<u32>,
-    /// Claimed Red Hero luck thresholds (`250`, `500`, `750`, `1000`).
     pub claimed_red_boxes: BTreeSet<u32>,
     pub hot_spot_index: u32,
     pub hot_refresh_count: u32,
     pub hot_num_today: u32,
     pub red_num_today: u32,
-    /// Two active Hot VIP slots: `(pos_0_to_11, [sub1_0_to_2, sub2_0_to_6])`.
     pub hot_va_hots: [(u32, [u32; 2]); 2],
     pub hot_next_pos: [u32; 2],
-    /// Two active Red Hero slots: `(pos_0_to_7, [sub1_0_to_2, sub2_0_to_6])`.
     pub red_va_hots: [(u32, [u32; 2]); 2],
     pub red_next_pos: [u32; 2],
-    /// Cumulative draws for `recruitment.getInfo` (`ActRecruitmentProxy`).
     pub recruitment_num: u32,
     pub claimed_recruitment_tiers: BTreeSet<u32>,
 }
@@ -334,17 +252,12 @@ impl Default for PlayerRaffleState {
 }
 
 impl PlayerRaffleState {
-    /// Applies midnight daily reset & 48h (`172_800`s) Hot/Red free recovery ticks (`RaffleData.lua`).
     pub fn sync_timers(&mut self, now_ts: u64) {
         let cur_day = now_ts / 86_400;
         if self.day_bucket == 0 {
             self.day_bucket = cur_day;
-            if self.warrior_get_free_time == 0 {
-                self.warrior_get_free_time = now_ts;
-            }
-            if self.divine_get_free_time == 0 {
-                self.divine_get_free_time = now_ts;
-            }
+            if self.warrior_get_free_time == 0 { self.warrior_get_free_time = now_ts; }
+            if self.divine_get_free_time == 0 { self.divine_get_free_time = now_ts; }
         } else if cur_day > self.day_bucket {
             self.day_bucket = cur_day;
             self.warrior_free_left_today = 5;
@@ -356,21 +269,13 @@ impl PlayerRaffleState {
             self.hot_num_today = 0;
             self.red_num_today = 0;
             self.hot_refresh_count = 0;
-            // Advance daily Hot & Red rotations
             self.hot_va_hots[0].0 = self.hot_next_pos[0] % 12;
             self.hot_va_hots[1].0 = self.hot_next_pos[1] % 12;
-            self.hot_next_pos = [
-                (self.hot_va_hots[0].0 + 2) % 12,
-                (self.hot_va_hots[1].0 + 2) % 12,
-            ];
+            self.hot_next_pos = [(self.hot_va_hots[0].0 + 2) % 12, (self.hot_va_hots[1].0 + 2) % 12];
             self.red_va_hots[0].0 = self.red_next_pos[0] % 8;
             self.red_va_hots[1].0 = self.red_next_pos[1] % 8;
-            self.red_next_pos = [
-                (self.red_va_hots[0].0 + 2) % 8,
-                (self.red_va_hots[1].0 + 2) % 8,
-            ];
+            self.red_next_pos = [(self.red_va_hots[0].0 + 2) % 8, (self.red_va_hots[1].0 + 2) % 8];
         }
-
         if self.divine_free_used_today > 0 && self.divine_free_ready_at > 0 && now_ts >= self.divine_free_ready_at {
             self.divine_free_used_today = 0;
             self.divine_free_ready_at = 0;
@@ -387,8 +292,6 @@ impl PlayerRaffleState {
     }
 }
 
-/// Tavern Gacha Engine (`raffle.*` / `tmRaffle.*` / `recruitment.*` / `chat.getLastMainPop`)
-/// implementing all 28 fixes from `raffle_gacha_audit.md`.
 #[derive(Debug, Clone)]
 pub struct TavernRaffleEngine {
     rng: Rng64,
@@ -403,252 +306,120 @@ impl TavernRaffleEngine {
     pub const TOKEN_RECRUIT_SEAL: u32 = 16013;
 
     pub fn new(seed: u64) -> Self {
-        Self {
-            rng: Rng64::new(seed),
-            states: BTreeMap::new(),
-            marquee_seq: 1,
-            marquee_log: Vec::new(),
-        }
+        Self { rng: Rng64::new(seed), states: BTreeMap::new(), marquee_seq: 1, marquee_log: Vec::new() }
     }
-
     pub fn state_mut(&mut self, uid: u64) -> &mut PlayerRaffleState {
         self.states.entry(uid).or_default()
     }
-
-    /// Exports `PlayerRaffleState` for WAL/profile persistence (`B-19`).
     pub fn export_state(&self, uid: u64) -> Option<PlayerRaffleState> {
         self.states.get(&uid).cloned()
     }
-
-    /// Restores `PlayerRaffleState` from WAL/profile persistence (`B-19`).
     pub fn import_state(&mut self, uid: u64, state: PlayerRaffleState) {
         self.states.insert(uid, state);
     }
 
-    fn record_marquee(
-        &mut self,
-        uname: &str,
-        now_ts: u64,
-        raffle_type: u32,
-        hero_htid: Option<u32>,
-        item_tid: Option<u32>,
-    ) {
+    fn record_marquee(&mut self, uname: &str, now_ts: u64, raffle_type: u32, hero_htid: Option<u32>, item_tid: Option<u32>) {
         let id = self.marquee_seq;
         self.marquee_seq += 1;
-        self.marquee_log.push(RaffleMarqueeEntry {
-            id,
-            uname: uname.to_owned(),
-            time: now_ts,
-            raffle_type,
-            hero_htid,
-            item_tid,
-        });
+        self.marquee_log.push(RaffleMarqueeEntry { id, uname: uname.to_owned(), time: now_ts, raffle_type, hero_htid, item_tid });
         if self.marquee_log.len() > 100 {
-            let excess = self.marquee_log.len() - 100;
-            self.marquee_log.drain(0..excess);
+            self.marquee_log.drain(0..self.marquee_log.len() - 100);
         }
     }
 
-    /// Returns exact `RaffleData:setRaffleInfo(data)` payload (`B-03`, `B-04`):
-    /// complete `raffle` subtable + `hot_raffle` + `red_raffle` with `hot_refresh_time > now_ts`.
     pub fn get_info(&mut self, uid: u64, now_ts: u64) -> DtoValue {
         let st = self.state_mut(uid);
         st.sync_timers(now_ts);
-
-        let primary_used = 5u32.saturating_sub(st.warrior_free_left_today);
-        let senior_used = if st.divine_free_used_today > 0 { 1u32 } else { 0u32 };
-        let hot_used = if st.hot_free_used > 0 { 1u32 } else { 0u32 };
-        let red_used = if st.red_free_used > 0 { 1u32 } else { 0u32 };
         let refresh_ts = next_midnight_ts(now_ts);
-
-        let va_senior: Vec<DtoValue> = st
-            .claimed_divine_boxes
-            .iter()
-            .copied()
-            .map(DtoValue::from)
-            .collect();
-        let va_hot: Vec<DtoValue> = st
-            .claimed_hot_boxes
-            .iter()
-            .copied()
-            .map(DtoValue::from)
-            .collect();
-        let va_red: Vec<DtoValue> = st
-            .claimed_red_boxes
-            .iter()
-            .copied()
-            .map(DtoValue::from)
-            .collect();
-
-        let raffle_sub = DtoValue::map([
-            ("primary_free_num", DtoValue::from(primary_used)),
-            ("primary_free_time", DtoValue::from(st.warrior_free_ready_at)),
-            ("primary_get_free_time", DtoValue::from(st.warrior_get_free_time)),
-            ("senior_free_num", DtoValue::from(senior_used)),
-            ("senior_free_time", DtoValue::from(st.divine_free_ready_at)),
-            ("senior_get_free_time", DtoValue::from(st.divine_get_free_time)),
-            ("primary_raffle_num", DtoValue::from(st.warrior_pity_counter)),
-            ("senior_raffle_num", DtoValue::from(st.divine_pity_counter)),
-            (
-                "senior_first_muti_raffle",
-                DtoValue::from(u32::from(st.first_divine_ten_used)),
-            ),
-            ("va_senior_luck_hero", DtoValue::Array(va_senior)),
-            ("senior_luck_num", DtoValue::from(st.divine_luck)),
-            ("hot_free_num", DtoValue::from(hot_used)),
-            ("hot_free_time", DtoValue::from(0u32)),
-            ("hot_get_free_time", DtoValue::from(st.hot_get_free_time)),
-            ("hot_luck_num", DtoValue::from(st.hot_luck)),
-            ("va_hot_luck_hero", DtoValue::Array(va_hot)),
-            ("hot_num_today", DtoValue::from(st.hot_num_today)),
-            ("red_free_num", DtoValue::from(red_used)),
-            ("red_free_time", DtoValue::from(0u32)),
-            ("red_get_free_time", DtoValue::from(st.red_get_free_time)),
-            ("red_luck_num", DtoValue::from(st.red_luck)),
-            ("va_red_luck_hero", DtoValue::Array(va_red)),
-            ("red_num_today", DtoValue::from(st.red_num_today)),
-        ]);
-
-        let hot_raffle = DtoValue::map([
-            (
-                "va_hots",
-                DtoValue::array(st.hot_va_hots.iter().map(|&(pos, hp)| {
+        let rot_dto = |slots: &[(u32, [u32; 2]); 2], next: &[u32; 2], m: u32| {
+            DtoValue::map([
+                ("va_hots", DtoValue::array(slots.iter().map(|&(pos, hp)| {
                     DtoValue::map([
-                        ("pos", DtoValue::from(pos % 12)),
-                        (
-                            "hot_pos",
-                            DtoValue::array([DtoValue::from(hp[0] % 3), DtoValue::from(hp[1] % 7)]),
-                        ),
+                        ("pos", DtoValue::from(pos % m)),
+                        ("hot_pos", DtoValue::array([DtoValue::from(hp[0] % 3), DtoValue::from(hp[1] % 7)])),
                     ])
-                })),
-            ),
-            (
-                "next_hot_pos",
-                DtoValue::array([
-                    DtoValue::from(st.hot_next_pos[0] % 12),
-                    DtoValue::from(st.hot_next_pos[1] % 12),
-                ]),
-            ),
-            ("hot_refresh_time", DtoValue::from(refresh_ts)),
-        ]);
-
-        let red_raffle = DtoValue::map([
-            (
-                "va_hots",
-                DtoValue::array(st.red_va_hots.iter().map(|&(pos, hp)| {
-                    DtoValue::map([
-                        ("pos", DtoValue::from(pos % 8)),
-                        (
-                            "hot_pos",
-                            DtoValue::array([DtoValue::from(hp[0] % 3), DtoValue::from(hp[1] % 7)]),
-                        ),
-                    ])
-                })),
-            ),
-            (
-                "next_hot_pos",
-                DtoValue::array([
-                    DtoValue::from(st.red_next_pos[0] % 8),
-                    DtoValue::from(st.red_next_pos[1] % 8),
-                ]),
-            ),
-            ("hot_refresh_time", DtoValue::from(refresh_ts)),
-        ]);
-
+                }))),
+                ("next_hot_pos", DtoValue::array([DtoValue::from(next[0] % m), DtoValue::from(next[1] % m)])),
+                ("hot_refresh_time", DtoValue::from(refresh_ts)),
+            ])
+        };
         DtoValue::map([
-            ("raffle", raffle_sub),
-            ("hot_raffle", hot_raffle),
-            ("red_raffle", red_raffle),
+            ("raffle", DtoValue::map([
+                ("primary_free_num", DtoValue::from(5u32.saturating_sub(st.warrior_free_left_today))),
+                ("primary_free_time", DtoValue::from(st.warrior_free_ready_at)),
+                ("primary_get_free_time", DtoValue::from(st.warrior_get_free_time)),
+                ("senior_free_num", DtoValue::from(u32::from(st.divine_free_used_today > 0))),
+                ("senior_free_time", DtoValue::from(st.divine_free_ready_at)),
+                ("senior_get_free_time", DtoValue::from(st.divine_get_free_time)),
+                ("primary_raffle_num", DtoValue::from(st.warrior_pity_counter)),
+                ("senior_raffle_num", DtoValue::from(st.divine_pity_counter)),
+                ("senior_first_muti_raffle", DtoValue::from(u32::from(st.first_divine_ten_used))),
+                ("va_senior_luck_hero", dto_u32_set(&st.claimed_divine_boxes)),
+                ("senior_luck_num", DtoValue::from(st.divine_luck)),
+                ("hot_free_num", DtoValue::from(u32::from(st.hot_free_used > 0))),
+                ("hot_free_time", DtoValue::from(0u32)),
+                ("hot_get_free_time", DtoValue::from(st.hot_get_free_time)),
+                ("hot_luck_num", DtoValue::from(st.hot_luck)),
+                ("va_hot_luck_hero", dto_u32_set(&st.claimed_hot_boxes)),
+                ("hot_num_today", DtoValue::from(st.hot_num_today)),
+                ("red_free_num", DtoValue::from(u32::from(st.red_free_used > 0))),
+                ("red_free_time", DtoValue::from(0u32)),
+                ("red_get_free_time", DtoValue::from(st.red_get_free_time)),
+                ("red_luck_num", DtoValue::from(st.red_luck)),
+                ("va_red_luck_hero", dto_u32_set(&st.claimed_red_boxes)),
+                ("red_num_today", DtoValue::from(st.red_num_today)),
+            ])),
+            ("hot_raffle", rot_dto(&st.hot_va_hots, &st.hot_next_pos, 12)),
+            ("red_raffle", rot_dto(&st.red_va_hots, &st.red_next_pos, 8)),
         ])
     }
 
     fn roll_warrior(rng: &mut Rng64, force_purple: bool) -> u32 {
         let seed = rng.next_u64();
         if force_purple {
-            if let Some(pick) = gserver_data::pick_authentic_raffle_hero("pity_purple", None, seed) {
-                return pick.htid;
-            }
-            return PURPLE_HEROES[rng.gen_below(PURPLE_HEROES.len() as u32) as usize];
+            return gserver_data::pick_authentic_raffle_hero("pity_purple", None, seed)
+                .map_or_else(|| rng.pick(PURPLE_HEROES), |p| p.htid);
         }
-        // `raffle_probability` row 1: Purple 7.5% (75/1000), Blue 50.0% (500/1000), Green 42.5% (425/1000)
-        // Drawn across the full authentic 223-hero `hero.db` Warrior pool.
         let r = rng.gen_below(1000);
         if r < 75 {
-            if let Some(pick) = gserver_data::pick_authentic_raffle_hero("pity_purple", None, seed) {
-                return pick.htid;
-            }
-            PURPLE_HEROES[rng.gen_below(PURPLE_HEROES.len() as u32) as usize]
+            gserver_data::pick_authentic_raffle_hero("pity_purple", None, seed)
+                .map_or_else(|| rng.pick(PURPLE_HEROES), |p| p.htid)
         } else if let Some(pick) = gserver_data::pick_authentic_raffle_hero("warrior", None, seed) {
             pick.htid
         } else if r < 575 {
-            BLUE_HEROES[rng.gen_below(BLUE_HEROES.len() as u32) as usize]
+            rng.pick(BLUE_HEROES)
         } else {
-            GREEN_HEROES[rng.gen_below(GREEN_HEROES.len() as u32) as usize]
+            rng.pick(GREEN_HEROES)
         }
     }
 
     fn roll_divine(rng: &mut Rng64, force_orange: bool) -> u32 {
         let seed = rng.next_u64();
         if force_orange {
-            if let Some(pick) = gserver_data::pick_authentic_raffle_hero("pity_orange", None, seed) {
-                return pick.htid;
-            }
-            return ORANGE_HEROES[rng.gen_below(ORANGE_HEROES.len() as u32) as usize];
+            return gserver_data::pick_authentic_raffle_hero("pity_orange", None, seed)
+                .map_or_else(|| rng.pick(ORANGE_HEROES), |p| p.htid);
         }
-        // `raffle_probability` row 2: Orange 4.8% (48/1000), Purple 30.0% (300/1000), Blue 65.2% (652/1000)
-        // Drawn across the full authentic 186-hero `hero.db` Famous/Divine pool.
         let r = rng.gen_below(1000);
         if r < 48 {
-            if let Some(pick) = gserver_data::pick_authentic_raffle_hero("pity_orange", None, seed) {
-                return pick.htid;
-            }
-            ORANGE_HEROES[rng.gen_below(ORANGE_HEROES.len() as u32) as usize]
+            gserver_data::pick_authentic_raffle_hero("pity_orange", None, seed)
+                .map_or_else(|| rng.pick(ORANGE_HEROES), |p| p.htid)
         } else if r < 348 {
-            if let Some(pick) = gserver_data::pick_authentic_raffle_hero("pity_purple", None, seed) {
-                return pick.htid;
-            }
-            PURPLE_HEROES[rng.gen_below(PURPLE_HEROES.len() as u32) as usize]
+            gserver_data::pick_authentic_raffle_hero("pity_purple", None, seed)
+                .map_or_else(|| rng.pick(PURPLE_HEROES), |p| p.htid)
         } else if let Some(pick) = gserver_data::pick_authentic_raffle_hero("famous", None, seed) {
             pick.htid
         } else {
-            BLUE_HEROES[rng.gen_below(BLUE_HEROES.len() as u32) as usize]
+            rng.pick(BLUE_HEROES)
         }
     }
 
-    /// Returns `(luck_gain, boom_mult)` from `raffle.db` row 2 `luck_boom = "1|7000, 2|2000, 4|1000"`.
-    fn roll_divine_luck(rng: &mut Rng64) -> (u32, u32) {
+    fn roll_luck(rng: &mut Rng64, t1: u32, t2: u32) -> (u32, u32) {
         let r = rng.gen_below(10_000);
-        let mult = if r < 7_000 {
-            1
-        } else if r < 9_000 {
-            2
-        } else {
-            4
-        };
+        let mult = if r < t1 { 1 } else if r < t2 { 2 } else { 4 };
         (10 * mult, mult)
     }
 
-    /// Returns `(luck_gain, boom_mult)` from `raffle.db` row 3 / `godarm.db` / `heroLegend_raffle.db`
-    /// `luck_boom = "1|8500, 2|1000, 4|500"`.
-    fn roll_8500_luck(rng: &mut Rng64) -> (u32, u32) {
-        let r = rng.gen_below(10_000);
-        let mult = if r < 8_500 {
-            1
-        } else if r < 9_500 {
-            2
-        } else {
-            4
-        };
-        (10 * mult, mult)
-    }
-
-    /// Executes `raffle.autoRaffle` (`args = [1]` at `level > 90`), consuming all `1..=5` remaining
-    /// Warrior free draws at once (`B-02`).
-    pub fn draw_auto_warrior(
-        &mut self,
-        player: &mut PlayerState,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn draw_auto_warrior(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let remaining = {
             let st = self.states.entry(player.uid).or_default();
             st.sync_timers(now_ts);
@@ -660,8 +431,6 @@ impl TavernRaffleEngine {
         self.draw_standard(player, RafflePool::Warrior, remaining, true, now_ts)
     }
 
-    /// Executes recruitment on Pool 1 (`Warrior`) or Pool 2 (`Divine`) supporting `1..=10` pulls
-    /// (`raffle.singleRaffle`, `raffle.autoRaffle`, `raffle.multiRaffle` — `B-01`, `B-02`, `B-11`, `B-12`, `B-17`, `B-18`).
     pub fn draw_standard(
         &mut self,
         player: &mut PlayerState,
@@ -670,197 +439,95 @@ impl TavernRaffleEngine {
         allow_free: bool,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if !(1..=10).contains(&count) {
-            return Err("invalid_draw_count");
-        }
-        if !matches!(pool, RafflePool::Warrior | RafflePool::Divine) {
-            return Err("unsupported_standard_pool");
-        }
+        if !(1..=10).contains(&count) { return Err("invalid_draw_count"); }
+        if !matches!(pool, RafflePool::Warrior | RafflePool::Divine) { return Err("unsupported_standard_pool"); }
 
-        let mut staged_player = player.clone();
-        let mut staged_st = self.states.entry(staged_player.uid).or_default().clone();
-        staged_st.sync_timers(now_ts);
+        let mut sp = player.clone();
+        let mut st = self.states.entry(sp.uid).or_default().clone();
+        st.sync_timers(now_ts);
+        let (mut bag_deltas, mut gold_spent) = (Vec::new(), false);
 
-        let mut bag_deltas = Vec::new();
-        let mut gold_spent = false;
-
-        match pool {
-            RafflePool::Warrior => {
-                if allow_free
-                    && staged_st.warrior_free_left_today >= count
-                    && now_ts >= staged_st.warrior_free_ready_at
-                {
-                    staged_st.warrior_free_left_today -= count;
-                    if count == 1 && staged_st.warrior_free_left_today > 0 {
-                        let cd =
-                            300u64.saturating_sub(vip_free_raffle_cd_release(staged_player.vip));
-                        staged_st.warrior_free_ready_at = now_ts + cd;
-                    } else if staged_st.warrior_free_left_today == 0 {
-                        staged_st.warrior_free_ready_at = next_midnight_ts(now_ts);
-                    }
-                } else if staged_player.bag.count_by_tid(Self::TOKEN_WARRIOR) >= count {
-                    bag_deltas.extend(
-                        staged_player
-                            .bag
-                            .consume_item(Self::TOKEN_WARRIOR, count)?,
-                    );
-                } else {
-                    return Err("not_enough_warrior_tokens");
+        if pool == RafflePool::Warrior {
+            if allow_free && st.warrior_free_left_today >= count && now_ts >= st.warrior_free_ready_at {
+                st.warrior_free_left_today -= count;
+                if count == 1 && st.warrior_free_left_today > 0 {
+                    st.warrior_free_ready_at = now_ts + 300u64.saturating_sub(vip_free_raffle_cd_release(sp.vip));
+                } else if st.warrior_free_left_today == 0 {
+                    st.warrior_free_ready_at = next_midnight_ts(now_ts);
                 }
+            } else if sp.bag.count_by_tid(Self::TOKEN_WARRIOR) >= count {
+                bag_deltas.extend(sp.bag.consume_item(Self::TOKEN_WARRIOR, count)?);
+            } else {
+                return Err("not_enough_warrior_tokens");
             }
-            RafflePool::Divine => {
-                if count == 1
-                    && allow_free
-                    && staged_st.divine_free_used_today == 0
-                    && now_ts >= staged_st.divine_free_ready_at
-                {
-                    staged_st.divine_free_used_today = 1;
-                    staged_st.divine_free_ready_at = next_midnight_ts(now_ts);
-                } else if staged_player.bag.count_by_tid(Self::TOKEN_DIVINE) >= count {
-                    bag_deltas.extend(staged_player.bag.consume_item(Self::TOKEN_DIVINE, count)?);
-                } else {
-                    // `raffle.db` row 2: 1x = 300 `16013`, 10x = 900 `16013` (first 10x at VIP >= 5) else 2850 `16013`
-                    let is_first_ten_discount = count == 10
-                        && !staged_st.first_divine_ten_used
-                        && vip_open_first_pick(staged_player.vip);
-                    let seal_cost: u32 = if count == 1 {
-                        300
-                    } else if is_first_ten_discount {
-                        900
-                    } else if count == 10 {
-                        2_850
-                    } else {
-                        300 * count
-                    };
-
-                    if staged_player.bag.count_by_tid(Self::TOKEN_RECRUIT_SEAL) >= seal_cost {
-                        bag_deltas.extend(
-                            staged_player
-                                .bag
-                                .consume_item(Self::TOKEN_RECRUIT_SEAL, seal_cost)?,
-                        );
-                        if count == 10 {
-                            staged_st.first_divine_ten_used = true;
-                        }
-                    } else if staged_player.gold >= i64::from(seal_cost) {
-                        staged_player.gold -= i64::from(seal_cost);
-                        gold_spent = true;
-                        if count == 10 {
-                            staged_st.first_divine_ten_used = true;
-                        }
-                    } else {
-                        return Err("not_enough_gold_or_tokens");
-                    }
-                }
-            }
-            _ => unreachable!(),
-        }
-
-        // Grant copper bonus from `raffle.db` (`copper_one = 1000/2000`, `copper_ten = 10000/20000`)
-        let unit_copper = if pool == RafflePool::Warrior { 1_000 } else { 2_000 };
-        let bonus_copper = unit_copper * i64::from(count);
-        staged_player.copper = staged_player
-            .copper
-            .saturating_add(bonus_copper)
-            .min(PlayerState::COPPER_CAP);
-
-        let mut pre_pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
-            pre_pushes.push(bp);
-        }
-
-        let mut reward_list = Vec::with_capacity(count as usize);
-        let mut last_boom = 0u32;
-        let mut boom_count = 0u32;
-        let mut marquee_heroes = Vec::new();
-
-        for _ in 0..count {
-            staged_st.recruitment_num = staged_st.recruitment_num.saturating_add(1);
-            let htid = match pool {
-                RafflePool::Warrior => {
-                    staged_st.warrior_pity_counter += 1;
-                    // `base_count = 1`: `(primary_raffle_num + 1) % 10 == 0` guarantees purple!
-                    let force = (staged_st.warrior_pity_counter + 1).is_multiple_of(10)
-                        || staged_st.warrior_pity_counter.is_multiple_of(10);
-                    Self::roll_warrior(&mut self.rng, force)
-                }
-                RafflePool::Divine => {
-                    staged_st.divine_pity_counter += 1;
-                    // `base_count = 3`: `(senior_raffle_num + 3) % 10 == 0` OR 10th pull guarantees orange!
-                    let force = (staged_st.divine_pity_counter + 3).is_multiple_of(10)
-                        || staged_st.divine_pity_counter.is_multiple_of(10);
-                    let (gain, mult) = Self::roll_divine_luck(&mut self.rng);
-                    staged_st.divine_luck = (staged_st.divine_luck + gain).min(1_500);
-                    last_boom = mult;
-                    if mult > 1 {
-                        boom_count += 1;
-                    }
-                    Self::roll_divine(&mut self.rng, force)
-                }
-                _ => unreachable!(),
-            };
-
-            let (hero, hero_push) = staged_player
-                .roster
-                .recruit_hero_to_bench(htid, 1, now_ts);
-            if hero.quality >= 5 {
-                marquee_heroes.push(hero.htid);
-            }
-            pre_pushes.push(hero_push);
-            reward_list.push(DtoValue::map([(
-                hero.htid.to_string(),
-                DtoValue::from(hero.hid),
-            )]));
-        }
-
-        let rtype = pool as u32;
-        for m_htid in marquee_heroes {
-            self.record_marquee(&staged_player.uname, now_ts, rtype, Some(m_htid), None);
-        }
-
-        // Recruitment event counter delta push (`ActRecruitmentProxy:onAddNum`)
-        pre_pushes.push(PushPacket::new(
-            PUSH_RECRUITMENT_ADD_NUM,
-            DtoValue::from(count),
-            now_ts,
-        ));
-
-        // `user.updateUser` placed AFTER `re.hero.new` and `bag.update` (`B-12`)
-        let mut user_fields = vec![
-            ("copper", DtoValue::from(staged_player.copper)),
-            ("fight_force", DtoValue::from(staged_player.fight_force())),
-        ];
-        if gold_spent {
-            user_fields.push(("gold", DtoValue::from(staged_player.gold)));
-        }
-        pre_pushes.push(PlayerState::build_user_update_push(user_fields, now_ts));
-
-        let cur_luck = staged_st.divine_luck;
-        self.states.insert(staged_player.uid, staged_st);
-        *player = staged_player;
-
-        let ret = if matches!(pool, RafflePool::Warrior) {
-            // Pool 1 (Warrior) has no luck gauge in raffle.db (`getMaxLuckNum(1)` is nil);
-            // omitting `senior_luck_num` lets `RaffleData:setCurLuckNumOfGod` return cleanly.
-            DtoValue::map([("reward", DtoValue::Array(reward_list))])
-        } else if count == 1 {
-            DtoValue::map([
-                ("reward", DtoValue::Array(reward_list)),
-                ("senior_luck_num", DtoValue::from(cur_luck)),
-                ("luck_boom", DtoValue::from(last_boom)),
-            ])
+        } else if count == 1 && allow_free && st.divine_free_used_today == 0 && now_ts >= st.divine_free_ready_at {
+            st.divine_free_used_today = 1;
+            st.divine_free_ready_at = next_midnight_ts(now_ts);
+        } else if sp.bag.count_by_tid(Self::TOKEN_DIVINE) >= count {
+            bag_deltas.extend(sp.bag.consume_item(Self::TOKEN_DIVINE, count)?);
         } else {
-            DtoValue::map([
-                ("reward", DtoValue::Array(reward_list)),
-                ("senior_luck_num", DtoValue::from(cur_luck)),
-                ("luck_boom_num", DtoValue::from(boom_count)),
-            ])
+            let disc = count == 10 && !st.first_divine_ten_used && vip_open_first_pick(sp.vip);
+            let seal_cost = if count == 1 { 300 } else if disc { 900 } else if count == 10 { 2_850 } else { 300 * count };
+            if sp.bag.count_by_tid(Self::TOKEN_RECRUIT_SEAL) >= seal_cost {
+                bag_deltas.extend(sp.bag.consume_item(Self::TOKEN_RECRUIT_SEAL, seal_cost)?);
+            } else if sp.gold >= i64::from(seal_cost) {
+                sp.gold -= i64::from(seal_cost);
+                gold_spent = true;
+            } else {
+                return Err("not_enough_gold_or_tokens");
+            }
+            if count == 10 { st.first_divine_ten_used = true; }
+        }
+
+        let unit_copper = if pool == RafflePool::Warrior { 1_000 } else { 2_000 };
+        sp.copper = sp.copper.saturating_add(unit_copper * i64::from(count)).min(PlayerState::COPPER_CAP);
+
+        let mut pushes = Vec::new();
+        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) { pushes.push(bp); }
+
+        let (mut reward_list, mut last_boom, mut boom_count, mut marquee_heroes) = (Vec::with_capacity(count as usize), 0u32, 0u32, Vec::new());
+        for _ in 0..count {
+            st.recruitment_num = st.recruitment_num.saturating_add(1);
+            let htid = if pool == RafflePool::Warrior {
+                st.warrior_pity_counter += 1;
+                let force = (st.warrior_pity_counter + 1).is_multiple_of(10) || st.warrior_pity_counter.is_multiple_of(10);
+                Self::roll_warrior(&mut self.rng, force)
+            } else {
+                st.divine_pity_counter += 1;
+                let force = (st.divine_pity_counter + 3).is_multiple_of(10) || st.divine_pity_counter.is_multiple_of(10);
+                let (gain, mult) = Self::roll_luck(&mut self.rng, 7_000, 9_000);
+                st.divine_luck = (st.divine_luck + gain).min(1_500);
+                last_boom = mult;
+                if mult > 1 { boom_count += 1; }
+                Self::roll_divine(&mut self.rng, force)
+            };
+            let (hero, hero_push) = sp.roster.recruit_hero_to_bench(htid, 1, now_ts);
+            if hero.quality >= 5 { marquee_heroes.push(hero.htid); }
+            pushes.push(hero_push);
+            reward_list.push(DtoValue::map([(hero.htid.to_string(), DtoValue::from(hero.hid))]));
+        }
+
+        for m_htid in marquee_heroes {
+            self.record_marquee(&sp.uname, now_ts, pool as u32, Some(m_htid), None);
+        }
+        pushes.push(PushPacket::new(PUSH_RECRUITMENT_ADD_NUM, DtoValue::from(count), now_ts));
+        let mut user_fields = vec![("copper", DtoValue::from(sp.copper)), ("fight_force", DtoValue::from(sp.fight_force()))];
+        if gold_spent { user_fields.push(("gold", DtoValue::from(sp.gold))); }
+        pushes.push(PlayerState::build_user_update_push(user_fields, now_ts));
+
+        let cur_luck = st.divine_luck;
+        self.states.insert(sp.uid, st);
+        *player = sp;
+
+        let ret = if pool == RafflePool::Warrior {
+            DtoValue::map([("reward", DtoValue::Array(reward_list))])
+        } else {
+            let boom_kv = if count == 1 { ("luck_boom", DtoValue::from(last_boom)) } else { ("luck_boom_num", DtoValue::from(boom_count)) };
+            DtoValue::map([("reward", DtoValue::Array(reward_list)), ("senior_luck_num", DtoValue::from(cur_luck)), boom_kv])
         };
-        Ok((ret, pre_pushes))
+        Ok((ret, pushes))
     }
 
-    /// Explicit Hot VIP / Red Hero draw taking 0-based `pos` (`0` or `1`) and `count` (`1` or `10`)
-    /// (`raffle.raffleHot`, `raffle.multiRaffleHot`, `raffle.raffleRed` — `B-05`, `B-06`, `B-13`, `B-14`).
     pub fn draw_hot_or_red(
         &mut self,
         player: &mut PlayerState,
@@ -869,268 +536,127 @@ impl TavernRaffleEngine {
         count: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if !matches!(pool, RafflePool::HotLimit | RafflePool::RedHero) || (count != 1 && count != 10)
-        {
+        if !matches!(pool, RafflePool::HotLimit | RafflePool::RedHero) || (count != 1 && count != 10) {
             return Err("invalid_limit_draw");
         }
+        let is_hot = pool == RafflePool::HotLimit;
         let slot_idx = (pos as usize) % 2;
-        let single_cost: u32 = if pool == RafflePool::HotLimit { 300 } else { 500 };
-        let needed_seal: u32 = if count == 1 { single_cost } else { 4_000 };
+        let needed_seal: u32 = if count == 1 { if is_hot { 300 } else { 500 } } else { 4_000 };
         let (hot_cap, red_cap) = vip_limit_raffle_caps(player.vip);
 
-        let mut staged_player = player.clone();
-        let mut staged_st = self.states.entry(staged_player.uid).or_default().clone();
-        staged_st.sync_timers(now_ts);
+        let mut sp = player.clone();
+        let mut st = self.states.entry(sp.uid).or_default().clone();
+        st.sync_timers(now_ts);
+        let (mut bag_deltas, mut spent_gold) = (Vec::new(), false);
 
-        let mut bag_deltas = Vec::new();
-        let mut spent_gold = false;
-
-        let is_free = match (pool, count) {
-            (RafflePool::HotLimit, 1) => {
-                staged_st.hot_free_used == 0 && now_ts >= staged_st.hot_free_ready_at
-            }
-            (RafflePool::RedHero, 1) => {
-                staged_st.red_free_used == 0 && now_ts >= staged_st.red_free_ready_at
-            }
-            _ => false,
+        let is_free = count == 1 && if is_hot {
+            st.hot_free_used == 0 && now_ts >= st.hot_free_ready_at
+        } else {
+            st.red_free_used == 0 && now_ts >= st.red_free_ready_at
         };
 
         if is_free {
-            if pool == RafflePool::HotLimit {
-                staged_st.hot_free_used = 1;
-                staged_st.hot_get_free_time = now_ts;
-                staged_st.hot_free_ready_at = now_ts + 172_800;
+            if is_hot {
+                (st.hot_free_used, st.hot_get_free_time, st.hot_free_ready_at) = (1, now_ts, now_ts + 172_800);
             } else {
-                staged_st.red_free_used = 1;
-                staged_st.red_get_free_time = now_ts;
-                staged_st.red_free_ready_at = now_ts + 172_800;
+                (st.red_free_used, st.red_get_free_time, st.red_free_ready_at) = (1, now_ts, now_ts + 172_800);
             }
         } else {
-            // Check VIP daily draw cap (`vip.db` `limit_raffle_times`)
-            if pool == RafflePool::HotLimit && staged_st.hot_num_today + count > hot_cap {
-                return Err("exceed_vip_hot_limit");
-            }
-            if pool == RafflePool::RedHero && staged_st.red_num_today + count > red_cap {
-                return Err("exceed_vip_red_limit");
-            }
-
-            if staged_player.bag.count_by_tid(Self::TOKEN_RECRUIT_SEAL) >= needed_seal {
-                bag_deltas.extend(
-                    staged_player
-                        .bag
-                        .consume_item(Self::TOKEN_RECRUIT_SEAL, needed_seal)?,
-                );
-            } else if staged_player.gold >= i64::from(needed_seal) {
-                staged_player.gold -= i64::from(needed_seal);
+            if is_hot && st.hot_num_today + count > hot_cap { return Err("exceed_vip_hot_limit"); }
+            if !is_hot && st.red_num_today + count > red_cap { return Err("exceed_vip_red_limit"); }
+            if sp.bag.count_by_tid(Self::TOKEN_RECRUIT_SEAL) >= needed_seal {
+                bag_deltas.extend(sp.bag.consume_item(Self::TOKEN_RECRUIT_SEAL, needed_seal)?);
+            } else if sp.gold >= i64::from(needed_seal) {
+                sp.gold -= i64::from(needed_seal);
                 spent_gold = true;
             } else {
                 return Err("not_enough_gold_or_seal");
             }
-
-            if pool == RafflePool::HotLimit {
-                staged_st.hot_num_today += count;
-            } else {
-                staged_st.red_num_today += count;
-            }
+            if is_hot { st.hot_num_today += count; } else { st.red_num_today += count; }
         }
 
-        let active_entry = if pool == RafflePool::HotLimit {
-            let (hot_pos, sub_pos) = staged_st.hot_va_hots[slot_idx];
-            (HOT_ROTATION_TABLE[(hot_pos as usize) % 12], sub_pos)
+        let (rot_entry, sub_pos) = if is_hot {
+            let (p, s) = st.hot_va_hots[slot_idx];
+            (HOT_ROTATION_TABLE[(p as usize) % 12], s)
         } else {
-            let (red_pos, sub_pos) = staged_st.red_va_hots[slot_idx];
-            (RED_ROTATION_TABLE[(red_pos as usize) % 8], sub_pos)
+            let (p, s) = st.red_va_hots[slot_idx];
+            (RED_ROTATION_TABLE[(p as usize) % 8], s)
         };
-
-        // Grant Copper bonus (`copper_one = 3000` for Hot single, `5000` for Red single)
-        let bonus_copper = if count == 1 {
-            if pool == RafflePool::HotLimit {
-                3_000i64
-            } else {
-                5_000i64
-            }
-        } else {
-            0i64
-        };
+        let bonus_copper = if count == 1 { if is_hot { 3_000i64 } else { 5_000i64 } } else { 0 };
         if bonus_copper > 0 {
-            staged_player.copper = staged_player
-                .copper
-                .saturating_add(bonus_copper)
-                .min(PlayerState::COPPER_CAP);
+            sp.copper = sp.copper.saturating_add(bonus_copper).min(PlayerState::COPPER_CAP);
         }
 
-        let (rot, sub_pos) = active_entry;
-        let sub1_frag = rot.other1_frags[(sub_pos[0] as usize) % 3];
-        let sub2_frag = rot.other2_frags[(sub_pos[1] as usize) % 7];
-
-        let mut reward_entries = Vec::with_capacity(count as usize);
-        let mut reward_dtos = Vec::with_capacity(count as usize);
-        let mut last_boom = 1u32;
-        let mut boom_count = 0u32;
+        let (sub1, sub2) = (rot_entry.other1_frags[(sub_pos[0] as usize) % 3], rot_entry.other2_frags[(sub_pos[1] as usize) % 7]);
+        let (mut reward_entries, mut reward_dtos, mut last_boom, mut boom_count) = (Vec::with_capacity(count as usize), Vec::with_capacity(count as usize), 1u32, 0u32);
+        let (p_main, p_s1, p_s2) = if is_hot { (35, 55, 75) } else { (50, 65, 80) };
 
         for _ in 0..count {
-            if pool == RafflePool::HotLimit {
-                let (gain, mult) = Self::roll_8500_luck(&mut self.rng);
-                staged_st.hot_luck = (staged_st.hot_luck + gain).min(1_000);
+            if is_hot {
+                let (gain, mult) = Self::roll_luck(&mut self.rng, 8_500, 9_500);
+                st.hot_luck = (st.hot_luck + gain).min(1_000);
                 last_boom = mult;
-                if mult > 1 {
-                    boom_count += 1;
-                }
-                let r = self.rng.gen_below(100);
-                let (tid, qty) = if r < 35 {
-                    (rot.main_frag_tid, 5)
-                } else if r < 55 {
-                    (sub1_frag, 3)
-                } else if r < 75 {
-                    (sub2_frag, 3)
-                } else {
-                    (
-                        BONUS_ITEMS[self.rng.gen_below(BONUS_ITEMS.len() as u32) as usize],
-                        2,
-                    )
-                };
-                reward_entries.push(RewardEntry::Item { tid, qty });
-                reward_dtos.push(DtoValue::map([(
-                    "item",
-                    DtoValue::map([(tid.to_string(), DtoValue::from(qty))]),
-                )]));
+                if mult > 1 { boom_count += 1; }
             } else {
-                staged_st.red_luck = (staged_st.red_luck + 10).min(1_000);
-                last_boom = 1;
-                let r = self.rng.gen_below(100);
-                let (tid, qty) = if r < 50 {
-                    (rot.main_frag_tid, 5)
-                } else if r < 65 {
-                    (sub1_frag, 3)
-                } else if r < 80 {
-                    (sub2_frag, 3)
-                } else {
-                    (
-                        BONUS_ITEMS[self.rng.gen_below(BONUS_ITEMS.len() as u32) as usize],
-                        2,
-                    )
-                };
-                reward_entries.push(RewardEntry::Item { tid, qty });
-                reward_dtos.push(DtoValue::map([(
-                    "item",
-                    DtoValue::map([(tid.to_string(), DtoValue::from(qty))]),
-                )]));
+                st.red_luck = (st.red_luck + 10).min(1_000);
             }
+            let r = self.rng.gen_below(100);
+            let (tid, qty) = if r < p_main { (rot_entry.main_frag_tid, 5) }
+                else if r < p_s1 { (sub1, 3) }
+                else if r < p_s2 { (sub2, 3) }
+                else { (self.rng.pick(BONUS_ITEMS), 2) };
+            reward_entries.push(RewardEntry::Item { tid, qty });
+            reward_dtos.push(item_drop_dto(tid, qty));
         }
 
-        let granted_pushes = grant_rewards_to_player(&mut staged_player, &reward_entries, now_ts)?;
-        let (mut pre_pushes, mut post_pushes) = partition_pushes_around_response(granted_pushes);
-        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
-            pre_pushes.insert(0, bp);
-        }
+        let granted = grant_rewards_to_player(&mut sp, &reward_entries, now_ts)?;
+        let (mut pre_pushes, mut post_pushes) = partition_pushes_around_response(granted);
+        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) { pre_pushes.insert(0, bp); }
         if spent_gold || bonus_copper > 0 {
-            let mut ufields = vec![("copper", DtoValue::from(staged_player.copper))];
-            if spent_gold {
-                ufields.push(("gold", DtoValue::from(staged_player.gold)));
-            }
+            let mut ufields = vec![("copper", DtoValue::from(sp.copper))];
+            if spent_gold { ufields.push(("gold", DtoValue::from(sp.gold))); }
             post_pushes.push(PlayerState::build_user_update_push(ufields, now_ts));
         }
         pre_pushes.extend(post_pushes);
 
-        let ret = match (pool, count) {
-            (RafflePool::HotLimit, 1) => DtoValue::map([
-                ("reward", DtoValue::Array(reward_dtos)),
-                ("hot_luck_num", DtoValue::from(staged_st.hot_luck)),
-                ("luck_num", DtoValue::from(staged_st.hot_luck)),
-                ("luck_boom", DtoValue::from(last_boom)),
-            ]),
-            (RafflePool::HotLimit, _) => DtoValue::map([
-                ("reward", DtoValue::Array(reward_dtos)),
-                ("luck_num", DtoValue::from(staged_st.hot_luck)),
-                ("hot_luck_num", DtoValue::from(staged_st.hot_luck)),
-                ("luck_boom_num", DtoValue::from(boom_count)),
-            ]),
-            (RafflePool::RedHero, _) => DtoValue::map([
-                ("reward", DtoValue::Array(reward_dtos)),
-                ("red_luck_num", DtoValue::from(staged_st.red_luck)),
-                ("luck_num", DtoValue::from(staged_st.red_luck)),
-                ("luck_boom", DtoValue::from(last_boom)),
-            ]),
-            _ => unreachable!(),
+        let ret = if is_hot {
+            let boom_kv = if count == 1 { ("luck_boom", DtoValue::from(last_boom)) } else { ("luck_boom_num", DtoValue::from(boom_count)) };
+            DtoValue::map([("reward", DtoValue::Array(reward_dtos)), ("hot_luck_num", DtoValue::from(st.hot_luck)), ("luck_num", DtoValue::from(st.hot_luck)), boom_kv])
+        } else {
+            DtoValue::map([("reward", DtoValue::Array(reward_dtos)), ("red_luck_num", DtoValue::from(st.red_luck)), ("luck_num", DtoValue::from(st.red_luck)), ("luck_boom", DtoValue::from(last_boom))])
         };
-        self.states.insert(staged_player.uid, staged_st);
-        *player = staged_player;
+        self.states.insert(sp.uid, st);
+        *player = sp;
         Ok((ret, pre_pushes))
     }
 
-    /// Backwards-compatible entry point called by `engine.rs` (`B-13`):
-    /// - When `pool == RedHero` and `count_or_pos == 0`: interprets `0` as 0-based `pos = 0, count = 1`
-    ///   (`RaffleVipPanelRed` sends `args = [0]` for slot 1 and `args = [1]` for slot 2!).
-    /// - When `pool == RedHero` and `count_or_pos == 1`: `pos = 1, count = 1`.
-    /// - When `count_or_pos == 10`: `pos = 0, count = 10`.
-    pub fn draw_limit_or_red(
-        &mut self,
-        player: &mut PlayerState,
-        pool: RafflePool,
-        count_or_pos: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn draw_limit_or_red(&mut self, player: &mut PlayerState, pool: RafflePool, count_or_pos: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         match (pool, count_or_pos) {
-            (RafflePool::RedHero, 0) => self.draw_hot_or_red(player, pool, 0, 1, now_ts),
-            (RafflePool::RedHero, 1) => self.draw_hot_or_red(player, pool, 1, 1, now_ts),
-            (_, 1) => self.draw_hot_or_red(player, pool, 0, 1, now_ts),
-            (_, 10) => self.draw_hot_or_red(player, pool, 0, 10, now_ts),
+            (RafflePool::RedHero, p @ (0 | 1)) => self.draw_hot_or_red(player, pool, p, 1, now_ts),
+            (_, c @ (1 | 10)) => self.draw_hot_or_red(player, pool, 0, c, now_ts),
             _ => Err("invalid_limit_draw"),
         }
     }
 
-    /// Buys recruitment seal tokens (`raffle.buyToken`, `args = [buy_num]` — `B-10`):
-    /// `current_config.db` `buy_token_cost = [1, 16013]` -> **1 Gold = 1 `16013` (`Quân Hưởng`)**!
-    pub fn buy_token(
-        &mut self,
-        player: &mut PlayerState,
-        qty: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn buy_token(&mut self, player: &mut PlayerState, qty: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         self.buy_token_by_tid(player, Self::TOKEN_RECRUIT_SEAL, qty, now_ts)
     }
 
-    /// Explicit 2-arg variant supporting `(tid, qty)` if a caller passes `{16013, qty}`.
-    pub fn buy_token_by_tid(
-        &mut self,
-        player: &mut PlayerState,
-        tid: u32,
-        qty: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if qty == 0 {
-            return Err("invalid_qty");
-        }
-        let target_tid = if tid == Self::TOKEN_DIVINE || tid == Self::TOKEN_RECRUIT_SEAL {
-            tid
-        } else {
-            Self::TOKEN_RECRUIT_SEAL
-        };
-        let cost = i64::from(qty); // 1 Gold per token (`B-10`)
-        if player.gold < cost {
-            return Err("not_enough_gold");
-        }
-        let mut staged_player = player.clone();
-        staged_player.gold -= cost;
-        let deltas = staged_player.bag.add_item(target_tid, qty, now_ts)?;
-        *player = staged_player;
+    pub fn buy_token_by_tid(&mut self, player: &mut PlayerState, tid: u32, qty: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        if qty == 0 { return Err("invalid_qty"); }
+        let target_tid = if tid == Self::TOKEN_DIVINE || tid == Self::TOKEN_RECRUIT_SEAL { tid } else { Self::TOKEN_RECRUIT_SEAL };
+        let cost = i64::from(qty);
+        if player.gold < cost { return Err("not_enough_gold"); }
+        let mut sp = player.clone();
+        sp.gold -= cost;
+        let deltas = sp.bag.add_item(target_tid, qty, now_ts)?;
+        *player = sp;
         let mut pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&deltas, now_ts) {
-            pushes.push(bp);
-        }
-        pushes.push(PlayerState::build_user_update_push(
-            [("gold", DtoValue::from(player.gold))],
-            now_ts,
-        ));
+        if let Some(bp) = BagState::build_update_push(&deltas, now_ts) { pushes.push(bp); }
+        pushes.push(PlayerState::build_user_update_push([("gold", DtoValue::from(player.gold))], now_ts));
         Ok((DtoValue::from("ok"), pushes))
     }
 
-    /// Claims a luck milestone box (`raffle.receiveLuckHeroGift` `{500|1000|1500, choice_idx}`,
-    /// `raffle.receiveHotLuckHeroGift` `{250|500|750|1000, hot_pos}`, or
-    /// `raffle.receiveRedLuckHeroGift` `{250|500|750|1000, red_pos}` — `B-15`).
-    ///
-    /// Returns **`DtoValue::Int(new_luck_num)`** (plain AMF3 integer, as required by
-    /// `RaffleProxy.lua:926, 945, 967`!). Also accepts legacy 1-based `1..=4` index for compatibility.
     pub fn receive_luck_box(
         &mut self,
         player: &mut PlayerState,
@@ -1139,1316 +665,689 @@ impl TavernRaffleEngine {
         choice_or_pos: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let mut staged_player = player.clone();
-        let mut staged_st = self.states.entry(staged_player.uid).or_default().clone();
-        staged_st.sync_timers(now_ts);
+        let mut sp = player.clone();
+        let mut st = self.states.entry(sp.uid).or_default().clone();
+        st.sync_timers(now_ts);
 
-        let (threshold, tier_idx, hot_frag_and_qty) = match pool {
+        let resolve_tier = |thresholds: &[u32]| -> Result<(u32, usize), &'static str> {
+            if let Some(pos) = thresholds.iter().position(|&t| t == luck_or_idx) {
+                Ok((luck_or_idx, pos))
+            } else if luck_or_idx >= 1 && (luck_or_idx as usize) <= thresholds.len() {
+                let pos = (luck_or_idx - 1) as usize;
+                Ok((thresholds[pos], pos))
+            } else {
+                Err("invalid_box_index")
+            }
+        };
+
+        let mut pushes = Vec::new();
+        let new_luck = match pool {
             RafflePool::Divine => {
-                let thresholds = [500u32, 1000, 1500];
-                let (req, idx) = if let Some(pos) = thresholds.iter().position(|&t| t == luck_or_idx)
-                {
-                    (luck_or_idx, pos)
-                } else if (1..=3).contains(&luck_or_idx) {
-                    let pos = (luck_or_idx - 1) as usize;
-                    (thresholds[pos], pos)
-                } else {
-                    return Err("invalid_box_index");
-                };
-                if staged_st.divine_luck < req {
-                    return Err("luck_not_enough");
+                let (req, _) = resolve_tier(&[500, 1000, 1500])?;
+                if st.divine_luck < req { return Err("luck_not_enough"); }
+                if !st.claimed_divine_boxes.insert(req) { return Err("box_already_claimed"); }
+                let choices = if req == 1500 { DIVINE_CHEST_29003_HEROES } else { DIVINE_CHEST_29002_HEROES };
+                let &htid = choices.get(choice_or_pos as usize).ok_or("invalid_hero_choice_index")?;
+                pushes.push(sp.roster.recruit_hero_to_bench(htid, 1, now_ts).1);
+                if st.claimed_divine_boxes.len() >= 3 {
+                    st.divine_luck = st.divine_luck.saturating_sub(1_500);
+                    st.claimed_divine_boxes.clear();
                 }
-                if staged_st.claimed_divine_boxes.contains(&req) {
-                    return Err("box_already_claimed");
-                }
-                staged_st.claimed_divine_boxes.insert(req);
-                (req, idx, None)
+                st.divine_luck
             }
-            RafflePool::HotLimit => {
-                let thresholds = [250u32, 500, 750, 1000];
-                let qtys = [10u32, 20, 30, 40];
-                let (req, idx) = if let Some(pos) = thresholds.iter().position(|&t| t == luck_or_idx)
-                {
-                    (luck_or_idx, pos)
-                } else if (1..=4).contains(&luck_or_idx) {
-                    let pos = (luck_or_idx - 1) as usize;
-                    (thresholds[pos], pos)
+            RafflePool::HotLimit | RafflePool::RedHero => {
+                let is_hot = pool == RafflePool::HotLimit;
+                let (req, idx) = resolve_tier(&[250, 500, 750, 1000])?;
+                let (cur_luck, claimed, frag_tid, qty) = if is_hot {
+                    let hp = (st.hot_va_hots[(choice_or_pos as usize) % 2].0 as usize) % 12;
+                    (&mut st.hot_luck, &mut st.claimed_hot_boxes, HOT_ROTATION_TABLE[hp].main_frag_tid, [10, 20, 30, 40][idx])
                 } else {
-                    return Err("invalid_box_index");
+                    let rp = (st.red_va_hots[(choice_or_pos as usize) % 2].0 as usize) % 8;
+                    (&mut st.red_luck, &mut st.claimed_red_boxes, RED_ROTATION_TABLE[rp].main_frag_tid, [20, 35, 45, 60][idx])
                 };
-                if staged_st.hot_luck < req {
-                    return Err("luck_not_enough");
+                if *cur_luck < req { return Err("luck_not_enough"); }
+                if !claimed.insert(req) { return Err("box_already_claimed"); }
+                let deltas = sp.bag.add_item(frag_tid, qty, now_ts)?;
+                if let Some(bp) = BagState::build_update_push(&deltas, now_ts) { pushes.push(bp); }
+                if claimed.len() >= 4 {
+                    *cur_luck = cur_luck.saturating_sub(1_000);
+                    claimed.clear();
                 }
-                if staged_st.claimed_hot_boxes.contains(&req) {
-                    return Err("box_already_claimed");
-                }
-                staged_st.claimed_hot_boxes.insert(req);
-                let slot = (choice_or_pos as usize) % 2;
-                let hot_pos = (staged_st.hot_va_hots[slot].0 as usize) % 12;
-                let frag_tid = HOT_ROTATION_TABLE[hot_pos].main_frag_tid;
-                (req, idx, Some((frag_tid, qtys[idx])))
-            }
-            RafflePool::RedHero => {
-                let thresholds = [250u32, 500, 750, 1000];
-                let qtys = [20u32, 35, 45, 60];
-                let (req, idx) = if let Some(pos) = thresholds.iter().position(|&t| t == luck_or_idx)
-                {
-                    (luck_or_idx, pos)
-                } else if (1..=4).contains(&luck_or_idx) {
-                    let pos = (luck_or_idx - 1) as usize;
-                    (thresholds[pos], pos)
-                } else {
-                    return Err("invalid_box_index");
-                };
-                if staged_st.red_luck < req {
-                    return Err("luck_not_enough");
-                }
-                if staged_st.claimed_red_boxes.contains(&req) {
-                    return Err("box_already_claimed");
-                }
-                staged_st.claimed_red_boxes.insert(req);
-                let slot = (choice_or_pos as usize) % 2;
-                let red_pos = (staged_st.red_va_hots[slot].0 as usize) % 8;
-                let frag_tid = RED_ROTATION_TABLE[red_pos].main_frag_tid;
-                (req, idx, Some((frag_tid, qtys[idx])))
+                *cur_luck
             }
             RafflePool::Warrior => return Err("pool_has_no_luck_box"),
         };
-        let _ = (threshold, tier_idx);
 
-        let mut pushes = Vec::new();
-        match pool {
-            RafflePool::Divine => {
-                // `29002` (36 choices) for 500 & 1000; `29003` (12 choices) for 1500 (`[5, htid, 1]`)
-                let choice_pool = if threshold == 1500 {
-                    DIVINE_CHEST_29003_HEROES
-                } else {
-                    DIVINE_CHEST_29002_HEROES
-                };
-                let chosen_htid = *choice_pool
-                    .get(choice_or_pos as usize)
-                    .ok_or("invalid_hero_choice_index")?;
-                let (_, hero_push) = staged_player
-                    .roster
-                    .recruit_hero_to_bench(chosen_htid, 1, now_ts);
-                pushes.push(hero_push);
-            }
-            RafflePool::HotLimit | RafflePool::RedHero => {
-                let (frag_tid, qty) = hot_frag_and_qty.unwrap();
-                let deltas = staged_player.bag.add_item(frag_tid, qty, now_ts)?;
-                if let Some(bp) = BagState::build_update_push(&deltas, now_ts) {
-                    pushes.push(bp);
-                }
-            }
-            RafflePool::Warrior => unreachable!(),
-        }
-
-        // Cycle reset once all milestones in the cycle are claimed (`-1500` Divine, `-1000` Hot/Red)
-        let new_luck = match pool {
-            RafflePool::Divine => {
-                if staged_st.claimed_divine_boxes.len() >= 3 {
-                    staged_st.divine_luck = staged_st.divine_luck.saturating_sub(1_500);
-                    staged_st.claimed_divine_boxes.clear();
-                }
-                staged_st.divine_luck
-            }
-            RafflePool::HotLimit => {
-                if staged_st.claimed_hot_boxes.len() >= 4 {
-                    staged_st.hot_luck = staged_st.hot_luck.saturating_sub(1_000);
-                    staged_st.claimed_hot_boxes.clear();
-                }
-                staged_st.hot_luck
-            }
-            RafflePool::RedHero => {
-                if staged_st.claimed_red_boxes.len() >= 4 {
-                    staged_st.red_luck = staged_st.red_luck.saturating_sub(1_000);
-                    staged_st.claimed_red_boxes.clear();
-                }
-                staged_st.red_luck
-            }
-            RafflePool::Warrior => 0,
-        };
-
-        self.states.insert(staged_player.uid, staged_st);
-        *player = staged_player;
+        self.states.insert(sp.uid, st);
+        *player = sp;
         Ok((DtoValue::from(new_luck), pushes))
     }
 
-    /// Backwards-compatible 1-arg wrapper delegating to [`Self::receive_luck_box`].
-    pub fn claim_luck_box(
-        &mut self,
-        player: &mut PlayerState,
-        pool: RafflePool,
-        box_idx: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        self.receive_luck_box(player, pool, box_idx, 0, now_ts)
-    }
 
-    /// Manual Hot VIP rotation (`raffle.refreshHotByHand` — `B-16`):
-    /// Stepped cost `[[1, 100], [2, 200], [999, 300]]` Gold from `raffle.db` row 3.
-    pub fn refresh_hot_by_hand(
-        &mut self,
-        player: &mut PlayerState,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let next_n = self
-            .states
-            .entry(player.uid)
-            .or_default()
-            .hot_refresh_count
-            + 1;
-        let cost: i64 = match next_n {
-            1 => 100,
-            2 => 200,
-            _ => 300,
-        };
-        if player.gold < cost {
-            return Err("not_enough_gold");
-        }
+    pub fn refresh_hot_by_hand(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let next_n = self.states.entry(player.uid).or_default().hot_refresh_count + 1;
+        let cost: i64 = match next_n { 1 => 100, 2 => 200, _ => 300 };
+        if player.gold < cost { return Err("not_enough_gold"); }
         player.gold -= cost;
-
         {
             let st = self.states.entry(player.uid).or_default();
             st.sync_timers(now_ts);
             st.hot_refresh_count = next_n;
-            let p0 = st.hot_next_pos[0] % 12;
-            let p1 = st.hot_next_pos[1] % 12;
-            let s10 = self.rng.gen_below(3);
-            let s20 = self.rng.gen_below(7);
-            let s11 = self.rng.gen_below(3);
-            let s21 = self.rng.gen_below(7);
-            st.hot_va_hots = [(p0, [s10, s20]), (p1, [s11, s21])];
+            let (p0, p1) = (st.hot_next_pos[0] % 12, st.hot_next_pos[1] % 12);
+            st.hot_va_hots = [
+                (p0, [self.rng.gen_below(3), self.rng.gen_below(7)]),
+                (p1, [self.rng.gen_below(3), self.rng.gen_below(7)]),
+            ];
             st.hot_next_pos = [(p0 + 2) % 12, (p1 + 2) % 12];
             st.hot_spot_index = p0;
         }
-
         let mut info = self.get_info(player.uid, now_ts);
         if let Some(hot_sub) = info.get("hot_raffle").cloned() {
-            if let (Some(va_hots), Some(next_pos), DtoValue::Map(map)) = (
-                hot_sub.get("va_hots").cloned(),
-                hot_sub.get("next_hot_pos").cloned(),
-                &mut info,
-            ) {
-                map.insert("va_hots".to_owned(), va_hots);
-                map.insert("next_hot_pos".to_owned(), next_pos);
+            if let (Some(vh), Some(np), DtoValue::Map(m)) = (hot_sub.get("va_hots").cloned(), hot_sub.get("next_hot_pos").cloned(), &mut info) {
+                m.insert("va_hots".into(), vh);
+                m.insert("next_hot_pos".into(), np);
             }
         }
-        let pushes = vec![PlayerState::build_user_update_push(
-            [("gold", DtoValue::from(player.gold))],
-            now_ts,
-        )];
-        Ok((info, pushes))
+        Ok((info, vec![PlayerState::build_user_update_push([("gold", DtoValue::from(player.gold))], now_ts)]))
     }
 
-    /// `recruitment.getInfo` (`B-20`): `{ num = <int>, reward = [<claimed_1_to_9>] }`.
     pub fn get_recruitment_info(&mut self, uid: u64) -> DtoValue {
         let st = self.state_mut(uid);
-        let claimed: Vec<DtoValue> = st
-            .claimed_recruitment_tiers
-            .iter()
-            .copied()
-            .map(DtoValue::from)
-            .collect();
-        DtoValue::map([
-            ("num", DtoValue::from(st.recruitment_num)),
-            ("reward", DtoValue::Array(claimed)),
-        ])
+        DtoValue::map([("num", DtoValue::from(st.recruitment_num)), ("reward", dto_u32_set(&st.claimed_recruitment_tiers))])
     }
 
-    /// `recruitment.receiveActiveReward` (`args = [tier_idx_1_to_9]` — `B-20`):
-    /// Verified against `activity_recruitment.json` `condition = [10, 20, 40, 60, 80, 100, 130, 160, 200]`.
-    pub fn receive_recruitment_reward(
-        &mut self,
-        player: &mut PlayerState,
-        tier_idx: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn receive_recruitment_reward(&mut self, player: &mut PlayerState, tier_idx: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         const CONDITIONS: [u32; 9] = [10, 20, 40, 60, 80, 100, 130, 160, 200];
-        if !(1..=9).contains(&tier_idx) {
-            return Err("invalid_recruitment_tier");
-        }
-        let req_num = CONDITIONS[(tier_idx - 1) as usize];
-        let mut staged_st = self.state_mut(player.uid).clone();
-        if staged_st.recruitment_num < req_num {
-            return Err("recruitment_num_not_enough");
-        }
-        if staged_st.claimed_recruitment_tiers.contains(&tier_idx) {
-            return Err("recruitment_reward_already_claimed");
-        }
-        staged_st.claimed_recruitment_tiers.insert(tier_idx);
-
-        let rewards: Vec<RewardEntry> = match tier_idx {
-            1 => vec![RewardEntry::Gold(100), RewardEntry::Item { tid: 16012, qty: 1 }],
-            2 => vec![RewardEntry::Gold(200), RewardEntry::Item { tid: 16012, qty: 2 }],
-            _ => vec![RewardEntry::Item { tid: 33006, qty: 1 }],
+        if !(1..=9).contains(&tier_idx) { return Err("invalid_recruitment_tier"); }
+        let mut st = self.state_mut(player.uid).clone();
+        if st.recruitment_num < CONDITIONS[(tier_idx - 1) as usize] { return Err("recruitment_num_not_enough"); }
+        if !st.claimed_recruitment_tiers.insert(tier_idx) { return Err("recruitment_reward_already_claimed"); }
+        let rewards: &[RewardEntry] = match tier_idx {
+            1 => &[RewardEntry::Gold(100), RewardEntry::Item { tid: 16012, qty: 1 }],
+            2 => &[RewardEntry::Gold(200), RewardEntry::Item { tid: 16012, qty: 2 }],
+            _ => &[RewardEntry::Item { tid: 33006, qty: 1 }],
         };
-        let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
-        self.states.insert(player.uid, staged_st);
+        let pushes = grant_rewards_to_player(player, rewards, now_ts)?;
+        self.states.insert(player.uid, st);
         Ok((DtoValue::from("ok"), pushes))
     }
 
-    /// `chat.getLastMainPop` (`args = [offset, limit]` — `B-21`).
     pub fn get_last_main_pop(&self, offset: usize, limit: usize) -> DtoValue {
-        let cap = limit.clamp(1, 50);
-        let items: Vec<DtoValue> = self
-            .marquee_log
-            .iter()
-            .rev()
-            .skip(offset)
-            .take(cap)
-            .map(|e| {
-                let mut va_item = BTreeMap::new();
-                if let Some(htid) = e.hero_htid {
-                    va_item.insert("1".to_owned(), DtoValue::array([DtoValue::from(htid)]));
-                }
-                if let Some(tid) = e.item_tid {
-                    va_item.insert("2".to_owned(), DtoValue::array([DtoValue::from(tid)]));
-                }
-                DtoValue::map([
-                    ("id", DtoValue::from(e.id)),
-                    ("uname", DtoValue::from(e.uname.as_str())),
-                    ("time", DtoValue::from(e.time)),
-                    ("raffle_type", DtoValue::from(e.raffle_type)),
-                    ("va_item", DtoValue::Map(va_item)),
-                ])
-            })
-            .collect();
-        DtoValue::Array(items)
+        DtoValue::Array(
+            self.marquee_log
+                .iter()
+                .rev()
+                .skip(offset)
+                .take(limit.clamp(1, 50))
+                .map(|e| {
+                    let mut va_item = BTreeMap::new();
+                    if let Some(h) = e.hero_htid { va_item.insert("1".into(), DtoValue::array([DtoValue::from(h)])); }
+                    if let Some(t) = e.item_tid { va_item.insert("2".into(), DtoValue::array([DtoValue::from(t)])); }
+                    DtoValue::map([
+                        ("id", DtoValue::from(e.id)),
+                        ("uname", DtoValue::from(e.uname.as_str())),
+                        ("time", DtoValue::from(e.time)),
+                        ("raffle_type", DtoValue::from(e.raffle_type)),
+                        ("va_item", DtoValue::Map(va_item)),
+                    ])
+                })
+                .collect(),
+        )
     }
 }
 
 // ============================================================================
-// 2. Secondary Gacha / Raffle Engines (`B-22` through `B-27`)
+// 2. Unified Parameterized Secondary Raffle Engine (`B-22..B-27`)
 // ============================================================================
 
-/// Extracts `boxId` from either `{ { boxId = 1..5 } }` (AMF3 Map arg) or `{ 1..5 }` (Int arg).
-pub fn extract_box_id_arg(args: &[DtoValue]) -> Option<u32> {
-    let first = args.first()?;
-    if let Some(id) = first.as_u32() {
-        return Some(id);
-    }
-    first.get("boxId").and_then(DtoValue::as_u32)
-}
 
 fn parse_optional_box_id_arg(args: &[DtoValue]) -> Result<u32, &'static str> {
-    let Some(first) = args.first() else {
-        return Ok(1);
-    };
-    if matches!(first, DtoValue::Null) {
-        return Ok(1);
-    }
+    let Some(first) = args.first() else { return Ok(1) };
+    if matches!(first, DtoValue::Null) { return Ok(1); }
     if let Some(inner) = first.get("boxId") {
-        return Ok(
-            crate::engine::parse_optional_positive_dto_u32(Some(inner), "invalid_box_id")?
-                .unwrap_or(1),
-        );
+        return Ok(crate::engine::parse_optional_positive_dto_u32(Some(inner), "invalid_box_id")?.unwrap_or(1));
     }
-    if matches!(first, DtoValue::Map(_)) {
-        return Ok(1);
-    }
-    Ok(
-        crate::engine::parse_optional_positive_dto_u32(Some(first), "invalid_box_id")?
-            .unwrap_or(1),
-    )
+    if matches!(first, DtoValue::Map(_)) { return Ok(1); }
+    Ok(crate::engine::parse_optional_positive_dto_u32(Some(first), "invalid_box_id")?.unwrap_or(1))
 }
 
-// --- 2.1 GodArm Raffle (`godarmRaffle.*` / `tmGodarmRaffle.*` — `B-22`) ---
-
-const GODARM_ORANGE_ITEMS: &[u32] = &[
-    500401, 500402, 500403, 500404, 500405, 500406, 500407, 500408,
-];
-const GODARM_PURPLE_ITEMS: &[u32] = &[
-    500301, 500302, 500304, 500305, 500306, 500307, 500308,
-];
-const GODARM_CHOICE_FRAGS: &[u32] = &[
-    3_500_401, 3_500_402, 3_500_403, 3_500_404, 3_500_405, 3_500_406, 3_500_407, 3_500_408,
-];
-
+/// Unified per-player state used by the parameterized secondary raffle engine.
 #[derive(Debug, Clone, Default)]
-pub struct PlayerGodArmRaffleState {
+pub struct SecondaryRaffleState {
     pub day_bucket: u64,
-    pub raffle_num: u32,
-    pub free_used: u32,
-    pub get_free_time: u64,
-    pub luck_num: u32,
-    pub gold_num_today: u32,
-    pub first_multi_used: bool,
-    pub claimed_luck_scores: BTreeSet<u32>,
-}
-
-#[derive(Debug, Clone)]
-pub struct GodArmRaffleEngine {
-    rng: Rng64,
-    states: BTreeMap<u64, PlayerGodArmRaffleState>,
-}
-
-impl GodArmRaffleEngine {
-    pub const TOKEN_GODARM: u32 = 19009;
-
-    pub fn new(seed: u64) -> Self {
-        Self {
-            rng: Rng64::new(seed ^ 0xA11C_E551),
-            states: BTreeMap::new(),
-        }
-    }
-
-    fn sync_state(&mut self, uid: u64, now_ts: u64) -> &mut PlayerGodArmRaffleState {
-        let st = self.states.entry(uid).or_default();
-        let day = now_ts / 86_400;
-        if st.day_bucket == 0 {
-            st.day_bucket = day;
-            st.get_free_time = now_ts;
-        } else if day > st.day_bucket {
-            st.day_bucket = day;
-            st.gold_num_today = 0;
-        }
-        // `godarm.db`: `refresh_day = 2` days (`172_800`s)
-        if st.free_used > 0 && now_ts >= st.get_free_time + 172_800 {
-            st.free_used = 0;
-            st.get_free_time = now_ts;
-        }
-        st
-    }
-
-    pub fn get_info(&mut self, uid: u64, now_ts: u64) -> DtoValue {
-        let st = self.sync_state(uid, now_ts);
-        let claimed: Vec<DtoValue> = st
-            .claimed_luck_scores
-            .iter()
-            .copied()
-            .map(DtoValue::from)
-            .collect();
-        DtoValue::map([
-            ("godarm_raffle_num", DtoValue::from(st.raffle_num)),
-            ("godarm_free_num", DtoValue::from(st.free_used)),
-            ("godarm_get_free_time", DtoValue::from(st.get_free_time)),
-            ("godarm_luck_num", DtoValue::from(st.luck_num)),
-            ("gold_num_today", DtoValue::from(st.gold_num_today)),
-            (
-                "godarm_first_muti_raffle",
-                DtoValue::from(u32::from(st.first_multi_used)),
-            ),
-            ("va_godarm_luck_hero", DtoValue::Array(claimed)),
-        ])
-    }
-
-    pub fn draw(
-        &mut self,
-        player: &mut PlayerState,
-        is_multi: bool,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        // `godarm.db`: `multi_raffle_number = 5`!
-        let count: u32 = if is_multi { 5 } else { 1 };
-        let gold_cost: i64 = if is_multi { 1_400 } else { 300 };
-        let vip_cap = vip_secondary_recruit_cap(player.vip);
-
-        let mut staged_player = player.clone();
-        let mut staged_st = self.sync_state(staged_player.uid, now_ts).clone();
-        let mut bag_deltas = Vec::new();
-        let mut spent_gold = false;
-
-        if !is_multi && staged_st.free_used == 0 {
-            staged_st.free_used = 1;
-            staged_st.get_free_time = now_ts;
-        } else if staged_player.bag.count_by_tid(Self::TOKEN_GODARM) >= count {
-            bag_deltas.extend(staged_player.bag.consume_item(Self::TOKEN_GODARM, count)?);
-        } else {
-            if staged_st.gold_num_today + count > vip_cap {
-                return Err("exceed_vip_godarm_limit");
-            }
-            if staged_player.gold < gold_cost {
-                return Err("not_enough_gold");
-            }
-            staged_player.gold -= gold_cost;
-            staged_st.gold_num_today += count;
-            if is_multi {
-                staged_st.first_multi_used = true;
-            }
-            spent_gold = true;
-        }
-
-        let bonus_copper = if is_multi { 10_000i64 } else { 2_000i64 };
-        staged_player.copper = (staged_player.copper + bonus_copper).min(PlayerState::COPPER_CAP);
-
-        let mut reward_dtos = Vec::with_capacity(count as usize);
-        let mut last_boom = 1u32;
-        let mut boom_count = 0u32;
-
-        for _ in 0..count {
-            staged_st.raffle_num += 1;
-            let force_high = (staged_st.raffle_num + 1).is_multiple_of(5)
-                || staged_st.raffle_num.is_multiple_of(5);
-            let (gain, mult) = TavernRaffleEngine::roll_8500_luck(&mut self.rng);
-            staged_st.luck_num = (staged_st.luck_num + gain).min(1_500);
-            last_boom = mult;
-            if mult > 1 {
-                boom_count += 1;
-            }
-            let (tid, qty) = if force_high {
-                let idx = self.rng.gen_below(GODARM_ORANGE_ITEMS.len() as u32) as usize;
-                (GODARM_ORANGE_ITEMS[idx], 1u32)
-            } else if self.rng.gen_below(100) < 40 {
-                let idx = self.rng.gen_below(GODARM_PURPLE_ITEMS.len() as u32) as usize;
-                (GODARM_PURPLE_ITEMS[idx], 1u32)
-            } else {
-                let idx = self.rng.gen_below(GODARM_CHOICE_FRAGS.len() as u32) as usize;
-                (GODARM_CHOICE_FRAGS[idx], 5u32)
-            };
-            bag_deltas.extend(staged_player.bag.add_item(tid, qty, now_ts)?);
-            reward_dtos.push(DtoValue::map([(
-                "item",
-                DtoValue::map([(tid.to_string(), DtoValue::from(qty))]),
-            )]));
-        }
-
-        let mut pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
-            pushes.push(bp);
-        }
-        let mut ufields = vec![("copper", DtoValue::from(staged_player.copper))];
-        if spent_gold {
-            ufields.push(("gold", DtoValue::from(staged_player.gold)));
-        }
-        pushes.push(PlayerState::build_user_update_push(ufields, now_ts));
-
-        let cur_luck = staged_st.luck_num;
-        self.states.insert(staged_player.uid, staged_st);
-        *player = staged_player;
-
-        let ret = if is_multi {
-            DtoValue::map([
-                ("reward", DtoValue::Array(reward_dtos)),
-                ("godarm_luck_num", DtoValue::from(cur_luck)),
-                ("luck_boom_num", DtoValue::from(boom_count)),
-            ])
-        } else {
-            DtoValue::map([
-                ("reward", DtoValue::Array(reward_dtos)),
-                ("godarm_luck_num", DtoValue::from(cur_luck)),
-                ("luck_boom", DtoValue::from(last_boom)),
-            ])
-        };
-        Ok((ret, pushes))
-    }
-
-    pub fn receive_luck_gift(
-        &mut self,
-        player: &mut PlayerState,
-        luck_score: u32,
-        choice_idx: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let req = match luck_score {
-            500 | 1000 | 1500 => luck_score,
-            1 => 500,
-            2 => 1000,
-            3 => 1500,
-            _ => return Err("invalid_godarm_luck_score"),
-        };
-        let frag_tid = *GODARM_CHOICE_FRAGS
-            .get(choice_idx as usize)
-            .ok_or("invalid_godarm_choice")?;
-        let qty = if req == 1500 { 40u32 } else { 30u32 };
-
-        let mut staged_player = player.clone();
-        let mut staged_st = self.sync_state(staged_player.uid, now_ts).clone();
-        if staged_st.luck_num < req {
-            return Err("luck_not_enough");
-        }
-        if staged_st.claimed_luck_scores.contains(&req) {
-            return Err("box_already_claimed");
-        }
-        staged_st.claimed_luck_scores.insert(req);
-        if staged_st.claimed_luck_scores.len() >= 3 {
-            staged_st.luck_num = staged_st.luck_num.saturating_sub(1_500);
-            staged_st.claimed_luck_scores.clear();
-        }
-        let new_luck = staged_st.luck_num;
-
-        let deltas = staged_player.bag.add_item(frag_tid, qty, now_ts)?;
-        self.states.insert(staged_player.uid, staged_st);
-        *player = staged_player;
-        let mut pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&deltas, now_ts) {
-            pushes.push(bp);
-        }
-        Ok((DtoValue::from(new_luck), pushes))
-    }
-}
-
-// --- 2.2 Hero Legend Raffle (`heroLegendRaffle.*` / `tmHeroLegendRaffle.*` — `B-23`) ---
-
-#[derive(Debug, Clone)]
-pub struct PlayerHeroLegendRaffleState {
-    pub day_bucket: u64,
-    pub free_remaining: u32,
-    pub today_num: u32,
-    pub lucky_num: u32,
-    pub idx_to_pity: u32,
-    pub claimed_boxes: BTreeSet<u32>,
-}
-
-impl Default for PlayerHeroLegendRaffleState {
-    fn default() -> Self {
-        Self {
-            day_bucket: 0,
-            free_remaining: 1, // `free_num` in `HeroLegendRaffleData` is REMAINING (`0..=1`)!
-            today_num: 0,
-            lucky_num: 0,
-            idx_to_pity: 9,
-            claimed_boxes: BTreeSet::new(),
-        }
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct HeroLegendRaffleEngine {
-    rng: Rng64,
-    states: BTreeMap<u64, PlayerHeroLegendRaffleState>,
-}
-
-impl HeroLegendRaffleEngine {
-    pub fn new(seed: u64) -> Self {
-        Self {
-            rng: Rng64::new(seed ^ 0xB22D_F662),
-            states: BTreeMap::new(),
-        }
-    }
-
-    fn sync_state(&mut self, uid: u64, now_ts: u64) -> &mut PlayerHeroLegendRaffleState {
-        let st = self.states.entry(uid).or_default();
-        let day = now_ts / 86_400;
-        if st.day_bucket == 0 {
-            st.day_bucket = day;
-        } else if day > st.day_bucket {
-            st.day_bucket = day;
-            st.free_remaining = 1;
-            st.today_num = 0;
-        }
-        st
-    }
-
-    pub fn get_info(&mut self, uid: u64, now_ts: u64) -> DtoValue {
-        let st = self.sync_state(uid, now_ts);
-        let lucky_box: Vec<DtoValue> = st
-            .claimed_boxes
-            .iter()
-            .copied()
-            .map(DtoValue::from)
-            .collect();
-        DtoValue::map([
-            ("lucky_box", DtoValue::Array(lucky_box)),
-            ("lucky_num", DtoValue::from(st.lucky_num)),
-            ("idx", DtoValue::from(st.idx_to_pity)),
-            ("free_num", DtoValue::from(st.free_remaining)),
-            ("today_num", DtoValue::from(st.today_num)),
-        ])
-    }
-
-    pub fn buy_token(
-        &mut self,
-        player: &mut PlayerState,
-        num: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if num == 0 || num > 100_000 {
-            return Err("invalid_buy_num");
-        }
-        let cost = i64::from(num);
-        if player.gold < cost {
-            return Err("not_enough_gold");
-        }
-        player.gold -= cost;
-        player.legend_book_coin = player.legend_book_coin.saturating_add(u64::from(num));
-        let push = PlayerState::build_user_update_push(
-            [
-                ("gold", DtoValue::from(player.gold)),
-                ("legend_book_coin", DtoValue::from(player.legend_book_coin)),
-            ],
-            now_ts,
-        );
-        Ok((DtoValue::from("ok"), vec![push]))
-    }
-
-    pub fn raffle(
-        &mut self,
-        player: &mut PlayerState,
-        times: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if times != 1 && times != 5 {
-            return Err("invalid_herolegend_times");
-        }
-        let all_cost: u64 = if times == 1 { 400 } else { 1_888 };
-        let vip_cap = vip_secondary_recruit_cap(player.vip);
-        let mut staged_player = player.clone();
-        let mut staged_st = self.sync_state(staged_player.uid, now_ts).clone();
-        let mut spent_currency = false;
-
-        if times == 1 && staged_st.free_remaining > 0 {
-            staged_st.free_remaining -= 1;
-        } else {
-            if staged_st.today_num + times > vip_cap {
-                return Err("exceed_vip_herolegend_limit");
-            }
-            let coin_part = staged_player.legend_book_coin.min(all_cost);
-            let gold_shortfall = (all_cost - coin_part) as i64;
-            if staged_player.gold < gold_shortfall {
-                return Err("not_enough_gold_or_legend_coin");
-            }
-            staged_player.legend_book_coin -= coin_part;
-            staged_player.gold -= gold_shortfall;
-            staged_st.today_num += times;
-            spent_currency = true;
-        }
-
-        let bonus_copper = if times == 1 { 10_000i64 } else { 50_000i64 };
-        staged_player.copper = (staged_player.copper + bonus_copper).min(PlayerState::COPPER_CAP);
-
-        let mut bag_deltas = Vec::new();
-        let mut reward_dtos = Vec::with_capacity(times as usize);
-        let mut max_boom = 1u32;
-
-        for _ in 0..times {
-            let (gain, mult) = TavernRaffleEngine::roll_8500_luck(&mut self.rng);
-            staged_st.lucky_num = (staged_st.lucky_num + gain).min(1_500);
-            if mult > max_boom {
-                max_boom = mult;
-            }
-            let force_high = staged_st.idx_to_pity == 0;
-            staged_st.idx_to_pity = if staged_st.idx_to_pity == 0 {
-                9
-            } else {
-                staged_st.idx_to_pity - 1
-            };
-            let tid = if force_high {
-                if self.rng.gen_below(100) < 25 {
-                    703_001 + self.rng.gen_below(8)
-                } else {
-                    702_001 + self.rng.gen_below(61)
-                }
-            } else {
-                701_001 + self.rng.gen_below(24)
-            };
-            bag_deltas.extend(staged_player.bag.add_item(tid, 1, now_ts)?);
-            reward_dtos.push(DtoValue::map([(
-                "item",
-                DtoValue::map([(tid.to_string(), DtoValue::from(1u32))]),
-            )]));
-        }
-
-        let mut pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
-            pushes.push(bp);
-        }
-        let mut ufields = vec![("copper", DtoValue::from(staged_player.copper))];
-        if spent_currency {
-            ufields.push(("gold", DtoValue::from(staged_player.gold)));
-            ufields.push((
-                "legend_book_coin",
-                DtoValue::from(staged_player.legend_book_coin),
-            ));
-        }
-        pushes.push(PlayerState::build_user_update_push(ufields, now_ts));
-
-        let lucky_num = staged_st.lucky_num;
-        self.states.insert(staged_player.uid, staged_st);
-        *player = staged_player;
-
-        let ret = DtoValue::map([
-            ("reward", DtoValue::Array(reward_dtos)),
-            ("lucky_num", DtoValue::from(lucky_num)),
-            ("boom", DtoValue::from(max_boom)),
-        ]);
-        Ok((ret, pushes))
-    }
-
-    pub fn receive_reward(
-        &mut self,
-        player: &mut PlayerState,
-        reward_id: u32,
-        choose_idx: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let (req_luck, tid) = match reward_id {
-            1 => {
-                if choose_idx >= 61 {
-                    return Err("invalid_herolegend_choice");
-                }
-                (500u32, 702_001 + choose_idx)
-            }
-            2 => {
-                if choose_idx >= 61 {
-                    return Err("invalid_herolegend_choice");
-                }
-                (1_000u32, 702_001 + choose_idx)
-            }
-            3 => {
-                if choose_idx >= 8 {
-                    return Err("invalid_herolegend_choice");
-                }
-                (1_500u32, 703_001 + choose_idx)
-            }
-            _ => return Err("invalid_herolegend_box"),
-        };
-
-        let mut staged_player = player.clone();
-        let mut staged_st = self.sync_state(staged_player.uid, now_ts).clone();
-        if staged_st.lucky_num < req_luck {
-            return Err("luck_not_enough");
-        }
-        if staged_st.claimed_boxes.contains(&reward_id) {
-            return Err("box_already_claimed");
-        }
-        staged_st.claimed_boxes.insert(reward_id);
-        if staged_st.claimed_boxes.len() >= 3 {
-            staged_st.lucky_num = staged_st.lucky_num.saturating_sub(1_500);
-            staged_st.claimed_boxes.clear();
-        }
-
-        let deltas = staged_player.bag.add_item(tid, 1, now_ts)?;
-        self.states.insert(staged_player.uid, staged_st);
-        *player = staged_player;
-        let mut pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&deltas, now_ts) {
-            pushes.push(bp);
-        }
-        Ok((DtoValue::from("ok"), pushes))
-    }
-}
-
-// --- 2.3 Activity Festival Recruit Engines (`SoulStone`, `FamousHero`, `TopAnimal` — `B-24..B-26`) ---
-
-#[derive(Debug, Clone, Default)]
-pub struct PlayerFestivalRaffleState {
-    pub day_bucket: u64,
-    pub gold_num: u32,
+    pub count: u32,
+    pub free_val: u32,
+    pub free_ts: u64,
     pub score: u32,
-    pub got_num: u32,
+    pub aux_u32: u32,
+    pub flag: bool,
     pub claimed_boxes: BTreeSet<u32>,
     pub claimed_tasks: BTreeSet<u32>,
 }
 
-/// Shared engine shape for `activitySoulStoneRecruit.*`, `activityFamousRaffle.*`, and `activityTopAnimalRecruit.*`.
-#[derive(Debug, Clone)]
-pub struct ActivityRecruitEngine {
-    rng: Rng64,
-    soul_stone: BTreeMap<u64, PlayerFestivalRaffleState>,
-    famous_hero: BTreeMap<u64, PlayerFestivalRaffleState>,
-    top_animal: BTreeMap<u64, PlayerFestivalRaffleState>,
+impl SecondaryRaffleState {
+    fn to_dto(&self) -> DtoValue {
+        DtoValue::map([
+            ("day_bucket", DtoValue::from(self.day_bucket)),
+            ("raffle_num", DtoValue::from(self.count)),
+            ("count", DtoValue::from(self.count)),
+            ("today_num", DtoValue::from(self.count)),
+            ("got_num", DtoValue::from(self.count)),
+            ("free_val", DtoValue::from(self.free_val)),
+            ("free_ts", DtoValue::from(self.free_ts)),
+            ("score", DtoValue::from(self.score)),
+            ("luck_num", DtoValue::from(self.score)),
+            ("lucky_num", DtoValue::from(self.score)),
+            ("point", DtoValue::from(self.score)),
+            ("aux_u32", DtoValue::from(self.aux_u32)),
+            ("flag", DtoValue::from(u32::from(self.flag))),
+            ("claimed_boxes", dto_u32_set(&self.claimed_boxes)),
+            ("claimed_tasks", dto_u32_set(&self.claimed_tasks)),
+        ])
+    }
+
+    fn from_dto(m: &BTreeMap<String, DtoValue>, def_free: u32, def_aux: u32) -> Self {
+        let u32_any = |keys: &[&str], def: u32| {
+            keys.iter().find_map(|k| m.get(*k).and_then(DtoValue::as_u32)).unwrap_or(def)
+        };
+        let boxes = ["claimed_boxes", "claimed_luck_scores"]
+            .iter()
+            .map(|k| parse_u32_set(m, k))
+            .find(|s| !s.is_empty())
+            .unwrap_or_default();
+        Self {
+            day_bucket: m.get("day_bucket").and_then(DtoValue::as_u64).unwrap_or(0),
+            count: u32_any(&["count", "raffle_num", "today_num", "got_num"], 0),
+            free_val: u32_any(&["free_val", "free_used", "free_remaining"], def_free),
+            free_ts: m.get("free_ts").or_else(|| m.get("get_free_time")).and_then(DtoValue::as_u64).unwrap_or(0),
+            score: u32_any(&["score", "luck_num", "lucky_num", "point"], 0),
+            aux_u32: u32_any(&["aux_u32", "gold_num_today", "idx_to_pity", "gold_num"], def_aux),
+            flag: u32_any(&["flag", "first_multi_used"], 0) != 0,
+            claimed_boxes: boxes,
+            claimed_tasks: parse_u32_set(m, "claimed_tasks"),
+        }
+    }
 }
+
+/// Shared parameterized engine powering `GodArmRaffleEngine`, `HeroLegendRaffleEngine`,
+/// `ActivityRecruitEngine`, and `LimitArmRaffleEngine`.
+#[derive(Debug, Clone)]
+pub struct ParameterizedSecondaryEngine {
+    rng: Rng64,
+    states: BTreeMap<(u64, u8), SecondaryRaffleState>,
+}
+
+impl ParameterizedSecondaryEngine {
+    fn new(seed: u64, salt: u64) -> Self {
+        Self { rng: Rng64::new(seed ^ salt), states: BTreeMap::new() }
+    }
+
+    fn entry_mut(&mut self, uid: u64, sub: u8, def_free: u32, def_aux: u32) -> &mut SecondaryRaffleState {
+        self.states.entry((uid, sub)).or_insert_with(|| SecondaryRaffleState {
+            free_val: def_free,
+            aux_u32: def_aux,
+            ..Default::default()
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn claim_box(
+        &mut self,
+        uid: u64,
+        sub: u8,
+        def_free: u32,
+        def_aux: u32,
+        player: &mut PlayerState,
+        box_key: u32,
+        req_score: u32,
+        score_err: &'static str,
+        cycle_len: Option<(usize, u32, bool)>,
+        round_cap: Option<u32>,
+        rewards: &[RewardEntry],
+        return_score: bool,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let mut st = self.entry_mut(uid, sub, def_free, def_aux).clone();
+        if let Some(cap) = round_cap {
+            if st.count >= cap { return Err("box_round_limit_reached"); }
+        }
+        if st.score < req_score { return Err(score_err); }
+        if !st.claimed_boxes.insert(box_key) { return Err("box_already_claimed"); }
+        if let Some((clen, csub, inc_round)) = cycle_len {
+            if st.claimed_boxes.len() >= clen {
+                st.score = st.score.saturating_sub(csub);
+                if inc_round { st.count += 1; }
+                st.claimed_boxes.clear();
+            }
+        }
+        let new_score = st.score;
+        let pushes = grant_rewards_to_player(player, rewards, now_ts)?;
+        self.states.insert((uid, sub), st);
+        Ok((if return_score { DtoValue::from(new_score) } else { DtoValue::from("ok") }, pushes))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_festival(
+        &mut self,
+        sub: u8,
+        player: &mut PlayerState,
+        count: u32,
+        token_tid: u32,
+        seal_mode: Option<bool>, // None = token fallback 300x seal, Some(true) = seal only, Some(false) = token only
+        err_code: &'static str,
+        score_mult: u32,
+        now_ts: u64,
+        mut roll_fn: impl FnMut(&mut Rng64, u32) -> (u32, u32),
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let mut sp = player.clone();
+        let mut st = self.entry_mut(sp.uid, sub, 0, 0).clone();
+        let seal_tid = TavernRaffleEngine::TOKEN_RECRUIT_SEAL;
+        let mut bag_deltas: Vec<BagDelta> = match seal_mode {
+            Some(true) => {
+                if sp.bag.count_by_tid(seal_tid) < 300 * count { return Err(err_code); }
+                sp.bag.consume_item(seal_tid, 300 * count)?
+            }
+            Some(false) => {
+                if sp.bag.count_by_tid(token_tid) < count { return Err(err_code); }
+                sp.bag.consume_item(token_tid, count)?
+            }
+            None if sp.bag.count_by_tid(token_tid) >= count => sp.bag.consume_item(token_tid, count)?,
+            None if sp.bag.count_by_tid(seal_tid) >= count * 300 => sp.bag.consume_item(seal_tid, count * 300)?,
+            None => return Err(err_code),
+        };
+        st.score = st.score.saturating_add(count * score_mult);
+        let mut drops = Vec::with_capacity(count as usize);
+        for i in 0..count {
+            let (tid, qty) = roll_fn(&mut self.rng, i);
+            bag_deltas.extend(sp.bag.add_item(tid, qty, now_ts)?);
+            drops.push(item_drop_dto(tid, qty));
+        }
+        self.states.insert((sp.uid, sub), st);
+        *player = sp;
+        let mut pushes = Vec::new();
+        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) { pushes.push(bp); }
+        Ok((DtoValue::Array(drops), pushes))
+    }
+
+    fn export_sub(&self, uid: u64, sub: u8) -> Option<DtoValue> {
+        self.states.get(&(uid, sub)).map(SecondaryRaffleState::to_dto)
+    }
+
+    fn import_sub(&mut self, uid: u64, sub: u8, m: &BTreeMap<String, DtoValue>, def_free: u32, def_aux: u32) {
+        self.states.insert((uid, sub), SecondaryRaffleState::from_dto(m, def_free, def_aux));
+    }
+}
+
+const GODARM_ORANGE_ITEMS: &[u32] = &[500401, 500402, 500403, 500404, 500405, 500406, 500407, 500408];
+const GODARM_PURPLE_ITEMS: &[u32] = &[500301, 500302, 500304, 500305, 500306, 500307, 500308];
+const GODARM_CHOICE_FRAGS: &[u32] = &[3_500_401, 3_500_402, 3_500_403, 3_500_404, 3_500_405, 3_500_406, 3_500_407, 3_500_408];
+
+pub type PlayerGodArmRaffleState = SecondaryRaffleState;
+pub type PlayerHeroLegendRaffleState = SecondaryRaffleState;
+pub type PlayerFestivalRaffleState = SecondaryRaffleState;
+pub type PlayerLimitArmState = SecondaryRaffleState;
+
+#[derive(Debug, Clone)]
+pub struct GodArmRaffleEngine(ParameterizedSecondaryEngine);
+
+impl GodArmRaffleEngine {
+    pub const TOKEN_GODARM: u32 = 19009;
+    pub fn new(seed: u64) -> Self { Self(ParameterizedSecondaryEngine::new(seed, 0xA11C_E551)) }
+
+    fn sync(&mut self, uid: u64, now_ts: u64) -> &mut SecondaryRaffleState {
+        let st = self.0.entry_mut(uid, 0, 0, 0);
+        let day = now_ts / 86_400;
+        if st.day_bucket == 0 {
+            (st.day_bucket, st.free_ts) = (day, now_ts);
+        } else if day > st.day_bucket {
+            (st.day_bucket, st.aux_u32) = (day, 0);
+        }
+        if st.free_val > 0 && now_ts >= st.free_ts + 172_800 {
+            (st.free_val, st.free_ts) = (0, now_ts);
+        }
+        st
+    }
+
+    pub fn get_info(&mut self, uid: u64, now_ts: u64) -> DtoValue {
+        let st = self.sync(uid, now_ts);
+        DtoValue::map([
+            ("godarm_raffle_num", DtoValue::from(st.count)),
+            ("godarm_free_num", DtoValue::from(st.free_val)),
+            ("godarm_get_free_time", DtoValue::from(st.free_ts)),
+            ("godarm_luck_num", DtoValue::from(st.score)),
+            ("gold_num_today", DtoValue::from(st.aux_u32)),
+            ("godarm_first_muti_raffle", DtoValue::from(u32::from(st.flag))),
+            ("va_godarm_luck_hero", dto_u32_set(&st.claimed_boxes)),
+        ])
+    }
+
+    pub fn draw(&mut self, player: &mut PlayerState, is_multi: bool, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let (count, gold_cost): (u32, i64) = if is_multi { (5, 1_400) } else { (1, 300) };
+        let mut sp = player.clone();
+        let mut st = self.sync(sp.uid, now_ts).clone();
+        let (mut bag_deltas, mut spent_gold) = (Vec::new(), false);
+
+        if !is_multi && st.free_val == 0 {
+            (st.free_val, st.free_ts) = (1, now_ts);
+        } else if sp.bag.count_by_tid(Self::TOKEN_GODARM) >= count {
+            bag_deltas.extend(sp.bag.consume_item(Self::TOKEN_GODARM, count)?);
+        } else {
+            if st.aux_u32 + count > vip_secondary_recruit_cap(sp.vip) { return Err("exceed_vip_godarm_limit"); }
+            if sp.gold < gold_cost { return Err("not_enough_gold"); }
+            sp.gold -= gold_cost;
+            st.aux_u32 += count;
+            if is_multi { st.flag = true; }
+            spent_gold = true;
+        }
+        sp.copper = (sp.copper + if is_multi { 10_000 } else { 2_000 }).min(PlayerState::COPPER_CAP);
+
+        let (mut reward_dtos, mut last_boom, mut boom_count) = (Vec::with_capacity(count as usize), 1u32, 0u32);
+        for _ in 0..count {
+            st.count += 1;
+            let force_high = (st.count + 1).is_multiple_of(5) || st.count.is_multiple_of(5);
+            let (gain, mult) = TavernRaffleEngine::roll_luck(&mut self.0.rng, 8_500, 9_500);
+            st.score = (st.score + gain).min(1_500);
+            last_boom = mult;
+            if mult > 1 { boom_count += 1; }
+            let (tid, qty) = if force_high { (self.0.rng.pick(GODARM_ORANGE_ITEMS), 1) }
+                else if self.0.rng.gen_below(100) < 40 { (self.0.rng.pick(GODARM_PURPLE_ITEMS), 1) }
+                else { (self.0.rng.pick(GODARM_CHOICE_FRAGS), 5) };
+            bag_deltas.extend(sp.bag.add_item(tid, qty, now_ts)?);
+            reward_dtos.push(item_drop_dto(tid, qty));
+        }
+
+        let mut pushes = Vec::new();
+        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) { pushes.push(bp); }
+        let mut ufields = vec![("copper", DtoValue::from(sp.copper))];
+        if spent_gold { ufields.push(("gold", DtoValue::from(sp.gold))); }
+        pushes.push(PlayerState::build_user_update_push(ufields, now_ts));
+
+        let cur_luck = st.score;
+        self.0.states.insert((sp.uid, 0), st);
+        *player = sp;
+        let boom_kv = if is_multi { ("luck_boom_num", DtoValue::from(boom_count)) } else { ("luck_boom", DtoValue::from(last_boom)) };
+        Ok((DtoValue::map([("reward", DtoValue::Array(reward_dtos)), ("godarm_luck_num", DtoValue::from(cur_luck)), boom_kv]), pushes))
+    }
+
+    pub fn receive_luck_gift(&mut self, player: &mut PlayerState, luck_score: u32, choice_idx: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let req = match luck_score {
+            500 | 1000 | 1500 => luck_score,
+            1..=3 => luck_score * 500,
+            _ => return Err("invalid_godarm_luck_score"),
+        };
+        let &frag_tid = GODARM_CHOICE_FRAGS.get(choice_idx as usize).ok_or("invalid_godarm_choice")?;
+        let _ = self.sync(player.uid, now_ts);
+        self.0.claim_box(
+            player.uid, 0, 0, 0, player, req, req, "luck_not_enough",
+            Some((3, 1_500, false)), None,
+            &[RewardEntry::Item { tid: frag_tid, qty: if req == 1500 { 40 } else { 30 } }],
+            true, now_ts,
+        )
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct HeroLegendRaffleEngine(ParameterizedSecondaryEngine);
+
+impl HeroLegendRaffleEngine {
+    pub fn new(seed: u64) -> Self { Self(ParameterizedSecondaryEngine::new(seed, 0xB22D_F662)) }
+
+    fn sync(&mut self, uid: u64, now_ts: u64) -> &mut SecondaryRaffleState {
+        let st = self.0.entry_mut(uid, 0, 1, 9);
+        let day = now_ts / 86_400;
+        if st.day_bucket == 0 {
+            st.day_bucket = day;
+        } else if day > st.day_bucket {
+            (st.day_bucket, st.free_val, st.count) = (day, 1, 0);
+        }
+        st
+    }
+
+    pub fn get_info(&mut self, uid: u64, now_ts: u64) -> DtoValue {
+        let st = self.sync(uid, now_ts);
+        DtoValue::map([
+            ("lucky_box", dto_u32_set(&st.claimed_boxes)),
+            ("lucky_num", DtoValue::from(st.score)),
+            ("idx", DtoValue::from(st.aux_u32)),
+            ("free_num", DtoValue::from(st.free_val)),
+            ("today_num", DtoValue::from(st.count)),
+        ])
+    }
+
+    pub fn buy_token(&mut self, player: &mut PlayerState, num: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        if num == 0 || num > 100_000 { return Err("invalid_buy_num"); }
+        let cost = i64::from(num);
+        if player.gold < cost { return Err("not_enough_gold"); }
+        player.gold -= cost;
+        player.legend_book_coin = player.legend_book_coin.saturating_add(u64::from(num));
+        let p = PlayerState::build_user_update_push([("gold", DtoValue::from(player.gold)), ("legend_book_coin", DtoValue::from(player.legend_book_coin))], now_ts);
+        Ok((DtoValue::from("ok"), vec![p]))
+    }
+
+    pub fn raffle(&mut self, player: &mut PlayerState, times: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        if times != 1 && times != 5 { return Err("invalid_herolegend_times"); }
+        let all_cost: u64 = if times == 1 { 400 } else { 1_888 };
+        let mut sp = player.clone();
+        let mut st = self.sync(sp.uid, now_ts).clone();
+        let mut spent_currency = false;
+
+        if times == 1 && st.free_val > 0 {
+            st.free_val -= 1;
+        } else {
+            if st.count + times > vip_secondary_recruit_cap(sp.vip) { return Err("exceed_vip_herolegend_limit"); }
+            let coin_part = sp.legend_book_coin.min(all_cost);
+            let shortfall = (all_cost - coin_part) as i64;
+            if sp.gold < shortfall { return Err("not_enough_gold_or_legend_coin"); }
+            sp.legend_book_coin -= coin_part;
+            sp.gold -= shortfall;
+            st.count += times;
+            spent_currency = true;
+        }
+        sp.copper = (sp.copper + if times == 1 { 10_000 } else { 50_000 }).min(PlayerState::COPPER_CAP);
+
+        let (mut bag_deltas, mut reward_dtos, mut max_boom) = (Vec::new(), Vec::with_capacity(times as usize), 1u32);
+        for _ in 0..times {
+            let (gain, mult) = TavernRaffleEngine::roll_luck(&mut self.0.rng, 8_500, 9_500);
+            st.score = (st.score + gain).min(1_500);
+            max_boom = max_boom.max(mult);
+            let force_high = st.aux_u32 == 0;
+            st.aux_u32 = if force_high { 9 } else { st.aux_u32 - 1 };
+            let tid = if force_high {
+                if self.0.rng.gen_below(100) < 25 { 703_001 + self.0.rng.gen_below(8) } else { 702_001 + self.0.rng.gen_below(61) }
+            } else {
+                701_001 + self.0.rng.gen_below(24)
+            };
+            bag_deltas.extend(sp.bag.add_item(tid, 1, now_ts)?);
+            reward_dtos.push(item_drop_dto(tid, 1));
+        }
+
+        let mut pushes = Vec::new();
+        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) { pushes.push(bp); }
+        let mut ufields = vec![("copper", DtoValue::from(sp.copper))];
+        if spent_currency {
+            ufields.push(("gold", DtoValue::from(sp.gold)));
+            ufields.push(("legend_book_coin", DtoValue::from(sp.legend_book_coin)));
+        }
+        pushes.push(PlayerState::build_user_update_push(ufields, now_ts));
+
+        let lucky_num = st.score;
+        self.0.states.insert((sp.uid, 0), st);
+        *player = sp;
+        Ok((DtoValue::map([("reward", DtoValue::Array(reward_dtos)), ("lucky_num", DtoValue::from(lucky_num)), ("boom", DtoValue::from(max_boom))]), pushes))
+    }
+
+    pub fn receive_reward(&mut self, player: &mut PlayerState, reward_id: u32, choose_idx: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let (req_luck, tid) = match reward_id {
+            1 | 2 if choose_idx < 61 => (reward_id * 500, 702_001 + choose_idx),
+            3 if choose_idx < 8 => (1_500, 703_001 + choose_idx),
+            1..=3 => return Err("invalid_herolegend_choice"),
+            _ => return Err("invalid_herolegend_box"),
+        };
+        let _ = self.sync(player.uid, now_ts);
+        self.0.claim_box(
+            player.uid, 0, 1, 9, player, reward_id, req_luck, "luck_not_enough",
+            Some((3, 1_500, false)), None, &[RewardEntry::Item { tid, qty: 1 }], false, now_ts,
+        )
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ActivityRecruitEngine(ParameterizedSecondaryEngine);
 
 impl ActivityRecruitEngine {
     pub const TOKEN_FAMOUS: u32 = 19074;
     pub const TOKEN_SOUL_STONE: u32 = 19144;
     pub const TOKEN_TOP_ANIMAL: u32 = 19207;
 
-    pub fn new(seed: u64) -> Self {
-        Self {
-            rng: Rng64::new(seed ^ 0xC33E_0773),
-            soul_stone: BTreeMap::new(),
-            famous_hero: BTreeMap::new(),
-            top_animal: BTreeMap::new(),
-        }
-    }
+    const SUB_SOUL: u8 = 0;
+    const SUB_FAMOUS: u8 = 1;
+    const SUB_ANIMAL: u8 = 2;
 
-    fn build_info_dto(st: &PlayerFestivalRaffleState, include_rounds: bool) -> DtoValue {
-        let mut va_box = BTreeMap::new();
-        for &b in &st.claimed_boxes {
-            va_box.insert(b.to_string(), DtoValue::from(true));
-        }
-        let mut map = BTreeMap::new();
-        map.insert("goldNum".to_owned(), DtoValue::from(st.gold_num));
-        map.insert("score".to_owned(), DtoValue::from(st.score));
-        map.insert("vaBox".to_owned(), DtoValue::Map(va_box));
-        map.insert("rechargeNum".to_owned(), DtoValue::from(0u32));
-        map.insert("todayRechargeNum".to_owned(), DtoValue::from(0u32));
-        map.insert("totalActivePoint".to_owned(), DtoValue::from(100u32));
-        map.insert("todayActivePoint".to_owned(), DtoValue::from(100u32));
-        map.insert("taskRewardStatus".to_owned(), DtoValue::Map(BTreeMap::new()));
+    pub fn new(seed: u64) -> Self { Self(ParameterizedSecondaryEngine::new(seed, 0xC33E_0773)) }
+
+    fn info_dto(&mut self, uid: u64, sub: u8, include_rounds: bool) -> DtoValue {
+        let st = self.0.entry_mut(uid, sub, 0, 0);
+        let va_box: BTreeMap<String, DtoValue> = st.claimed_boxes.iter().map(|b| (b.to_string(), DtoValue::from(true))).collect();
+        let mut m = BTreeMap::from([
+            ("goldNum".into(), DtoValue::from(st.aux_u32)),
+            ("score".into(), DtoValue::from(st.score)),
+            ("vaBox".into(), DtoValue::Map(va_box)),
+            ("rechargeNum".into(), DtoValue::from(0u32)),
+            ("todayRechargeNum".into(), DtoValue::from(0u32)),
+            ("totalActivePoint".into(), DtoValue::from(100u32)),
+            ("todayActivePoint".into(), DtoValue::from(100u32)),
+            ("taskRewardStatus".into(), DtoValue::Map(BTreeMap::new())),
+        ]);
         if include_rounds {
-            map.insert("gotNum".to_owned(), DtoValue::from(st.got_num));
-            map.insert("vaBuy".to_owned(), DtoValue::Map(BTreeMap::new()));
+            m.insert("gotNum".into(), DtoValue::from(st.count));
+            m.insert("vaBuy".into(), DtoValue::Map(BTreeMap::new()));
         }
-        DtoValue::Map(map)
+        DtoValue::Map(m)
     }
 
-    // --- Soul Stone (`activitySoulStoneRecruit.*` — `B-24`) ---
-    pub fn soul_stone_get_info(&mut self, uid: u64) -> DtoValue {
-        let st = self.soul_stone.entry(uid).or_default();
-        Self::build_info_dto(st, true)
+    pub fn soul_stone_get_info(&mut self, uid: u64) -> DtoValue { self.info_dto(uid, Self::SUB_SOUL, true) }
+    pub fn famous_get_info(&mut self, uid: u64) -> DtoValue { self.info_dto(uid, Self::SUB_FAMOUS, false) }
+    pub fn top_animal_get_info(&mut self, uid: u64) -> DtoValue { self.info_dto(uid, Self::SUB_ANIMAL, true) }
+
+    pub fn soul_stone_raffle(&mut self, player: &mut PlayerState, _pos: u32, is_ten: bool, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        const WHOLE: &[u32] = &[4_600_101, 4_600_102, 4_600_103, 4_600_104];
+        const FRAGS: &[u32] = &[4_700_110, 4_700_111, 4_700_112, 4_700_113, 4_700_401];
+        self.0.draw_festival(Self::SUB_SOUL, player, if is_ten { 10 } else { 1 }, Self::TOKEN_SOUL_STONE, None, "not_enough_soul_stone_tokens", 1, now_ts, |rng, i| {
+            if (is_ten && i == 9) || rng.gen_below(100) < 15 { (rng.pick(WHOLE), 1) } else { (rng.pick(FRAGS), 5) }
+        })
     }
 
-    pub fn soul_stone_raffle(
-        &mut self,
-        player: &mut PlayerState,
-        _pos: u32,
-        is_ten: bool,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let count: u32 = if is_ten { 10 } else { 1 };
-        let mut staged_player = player.clone();
-        let mut staged_st = self.soul_stone.entry(staged_player.uid).or_default().clone();
-        let mut bag_deltas = if staged_player.bag.count_by_tid(Self::TOKEN_SOUL_STONE) >= count {
-            staged_player
-                .bag
-                .consume_item(Self::TOKEN_SOUL_STONE, count)?
-        } else if staged_player
-            .bag
-            .count_by_tid(TavernRaffleEngine::TOKEN_RECRUIT_SEAL)
-            >= count * 300
-        {
-            staged_player
-                .bag
-                .consume_item(TavernRaffleEngine::TOKEN_RECRUIT_SEAL, count * 300)?
-        } else {
-            return Err("not_enough_soul_stone_tokens");
-        };
-
-        staged_st.score = staged_st.score.saturating_add(count);
-
-        const HUNSHI_WHOLE: &[u32] = &[4_600_101, 4_600_102, 4_600_103, 4_600_104];
-        const HUNSHI_FRAGS: &[u32] = &[4_700_110, 4_700_111, 4_700_112, 4_700_113, 4_700_401];
-        let mut drops = Vec::with_capacity(count as usize);
-        for i in 0..count {
-            let (tid, qty) = if (is_ten && i == 9) || self.rng.gen_below(100) < 15 {
-                (HUNSHI_WHOLE[self.rng.gen_below(HUNSHI_WHOLE.len() as u32) as usize], 1u32)
-            } else {
-                (HUNSHI_FRAGS[self.rng.gen_below(HUNSHI_FRAGS.len() as u32) as usize], 5u32)
-            };
-            bag_deltas.extend(staged_player.bag.add_item(tid, qty, now_ts)?);
-            drops.push(DtoValue::map([(
-                "item",
-                DtoValue::map([(tid.to_string(), DtoValue::from(qty))]),
-            )]));
-        }
-
-        self.soul_stone.insert(staged_player.uid, staged_st);
-        *player = staged_player;
-        let mut pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
-            pushes.push(bp);
-        }
-        Ok((DtoValue::Array(drops), pushes))
+    pub fn famous_raffle(&mut self, player: &mut PlayerState, pos: u32, use_type: u32, is_ten: bool, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let featured = RED_HERO_FRAGS[(pos.saturating_sub(1) as usize) % RED_HERO_FRAGS.len()];
+        let err = if use_type == 0 { "not_enough_recruit_seal" } else { "not_enough_famous_tokens" };
+        self.0.draw_festival(Self::SUB_FAMOUS, player, if is_ten { 10 } else { 1 }, Self::TOKEN_FAMOUS, Some(use_type == 0), err, 10, now_ts, |rng, _| {
+            if rng.gen_below(100) < 45 { (featured, 5) } else { (rng.pick(ORANGE_HERO_FRAGS), 5) }
+        })
     }
 
-    pub fn soul_stone_open_box(
-        &mut self,
-        player: &mut PlayerState,
-        box_id: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        const THRESHOLDS: [u32; 5] = [50, 100, 200, 300, 400];
-        if !(1..=5).contains(&box_id) {
-            return Err("invalid_box_id");
-        }
-        let req = THRESHOLDS[(box_id - 1) as usize];
-        let mut staged_st = self.soul_stone.entry(player.uid).or_default().clone();
-        if staged_st.got_num >= 4 {
-            return Err("box_round_limit_reached");
-        }
-        if staged_st.score < req {
-            return Err("score_not_enough");
-        }
-        if staged_st.claimed_boxes.contains(&box_id) {
-            return Err("box_already_claimed");
-        }
-        staged_st.claimed_boxes.insert(box_id);
-        if staged_st.claimed_boxes.len() >= 5 {
-            staged_st.score = staged_st.score.saturating_sub(400);
-            staged_st.got_num += 1;
-            staged_st.claimed_boxes.clear();
-        }
-        // Exact `activity_hunshi_recruit.json` `box_reward1..5`
-        let (extra_tid, extra_qty) = match box_id {
-            1 => (39238u32, 10u32),
-            2 => (39238, 20),
-            3 => (39238, 40),
-            4 => (39238, 80),
-            _ => (20080, 80),
-        };
-        let pushes = grant_rewards_to_player(
-            player,
-            &[
-                RewardEntry::Item {
-                    tid: Self::TOKEN_SOUL_STONE,
-                    qty: 10,
-                },
-                RewardEntry::Item {
-                    tid: extra_tid,
-                    qty: extra_qty,
-                },
-            ],
-            now_ts,
-        )?;
-        self.soul_stone.insert(player.uid, staged_st);
-        Ok((DtoValue::from("ok"), pushes))
+    pub fn top_animal_raffle(&mut self, player: &mut PlayerState, pos: u32, is_ten: bool, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let idx = pos.saturating_sub(1) % 2;
+        self.0.draw_festival(Self::SUB_ANIMAL, player, if is_ten { 10 } else { 1 }, Self::TOKEN_TOP_ANIMAL, None, "not_enough_top_animal_tokens", 1, now_ts, |rng, i| {
+            if (is_ten && i == 9) || rng.gen_below(100) < 10 { (5_400_001 + idx, 1) } else { (5_500_001 + idx, 5) }
+        })
     }
 
-    // --- Famous Hero (`activityFamousRaffle.*` — `B-25`) ---
-    pub fn famous_get_info(&mut self, uid: u64) -> DtoValue {
-        let st = self.famous_hero.entry(uid).or_default();
-        Self::build_info_dto(st, false)
+    pub fn soul_stone_open_box(&mut self, player: &mut PlayerState, box_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let &req = [50u32, 100, 200, 300, 400].get(box_id.wrapping_sub(1) as usize).ok_or("invalid_box_id")?;
+        let (etid, eqty) = match box_id { 1..=4 => (39238, 10 << (box_id - 1)), _ => (20080, 80) };
+        self.0.claim_box(
+            player.uid, Self::SUB_SOUL, 0, 0, player, box_id, req, "score_not_enough",
+            Some((5, 400, true)), Some(4),
+            &[RewardEntry::Item { tid: Self::TOKEN_SOUL_STONE, qty: 10 }, RewardEntry::Item { tid: etid, qty: eqty }],
+            false, now_ts,
+        )
     }
 
-    pub fn famous_raffle(
-        &mut self,
-        player: &mut PlayerState,
-        pos: u32,
-        use_type: u32,
-        is_ten: bool,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let count: u32 = if is_ten { 10 } else { 1 };
-        let mut staged_player = player.clone();
-        let mut staged_st = self.famous_hero.entry(staged_player.uid).or_default().clone();
-        let mut bag_deltas = if use_type == 0 {
-            let seal_cost = 300 * count;
-            if staged_player
-                .bag
-                .count_by_tid(TavernRaffleEngine::TOKEN_RECRUIT_SEAL)
-                < seal_cost
-            {
-                return Err("not_enough_recruit_seal");
-            }
-            staged_player
-                .bag
-                .consume_item(TavernRaffleEngine::TOKEN_RECRUIT_SEAL, seal_cost)?
-        } else {
-            if staged_player.bag.count_by_tid(Self::TOKEN_FAMOUS) < count {
-                return Err("not_enough_famous_tokens");
-            }
-            staged_player.bag.consume_item(Self::TOKEN_FAMOUS, count)?
-        };
-
-        staged_st.score = staged_st.score.saturating_add(count * 10);
-
-        let featured_frag = RED_HERO_FRAGS[(pos.saturating_sub(1) as usize) % RED_HERO_FRAGS.len()];
-        let mut drops = Vec::with_capacity(count as usize);
-        for _ in 0..count {
-            let (tid, qty) = if self.rng.gen_below(100) < 45 {
-                (featured_frag, 5u32)
-            } else {
-                (ORANGE_HERO_FRAGS[self.rng.gen_below(ORANGE_HERO_FRAGS.len() as u32) as usize], 5)
-            };
-            bag_deltas.extend(staged_player.bag.add_item(tid, qty, now_ts)?);
-            drops.push(DtoValue::map([(
-                "item",
-                DtoValue::map([(tid.to_string(), DtoValue::from(qty))]),
-            )]));
-        }
-
-        self.famous_hero.insert(staged_player.uid, staged_st);
-        *player = staged_player;
-        let mut pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
-            pushes.push(bp);
-        }
-        Ok((DtoValue::Array(drops), pushes))
-    }
-
-    pub fn famous_open_box(
-        &mut self,
-        player: &mut PlayerState,
-        box_id: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        const THRESHOLDS: [u32; 4] = [100, 300, 600, 1000];
-        if !(1..=4).contains(&box_id) {
-            return Err("invalid_box_id");
-        }
-        let req = THRESHOLDS[(box_id - 1) as usize];
-        let mut staged_st = self.famous_hero.entry(player.uid).or_default().clone();
-        if staged_st.score < req {
-            return Err("score_not_enough");
-        }
-        if staged_st.claimed_boxes.contains(&box_id) {
-            return Err("box_already_claimed");
-        }
-        staged_st.claimed_boxes.insert(box_id);
+    pub fn famous_open_box(&mut self, player: &mut PlayerState, box_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let &req = [100u32, 300, 600, 1000].get(box_id.wrapping_sub(1) as usize).ok_or("invalid_box_id")?;
         let frag_tid = RED_HERO_FRAGS[(box_id as usize) % RED_HERO_FRAGS.len()];
-        let pushes = grant_rewards_to_player(
-            player,
-            &[RewardEntry::Item {
-                tid: frag_tid,
-                qty: box_id * 10,
-            }],
-            now_ts,
-        )?;
-        self.famous_hero.insert(player.uid, staged_st);
-        Ok((DtoValue::from("ok"), pushes))
+        self.0.claim_box(
+            player.uid, Self::SUB_FAMOUS, 0, 0, player, box_id, req, "score_not_enough",
+            None, None, &[RewardEntry::Item { tid: frag_tid, qty: box_id * 10 }], false, now_ts,
+        )
     }
 
-    // --- Top Animal (`activityTopAnimalRecruit.*` — `B-26`) ---
-    pub fn top_animal_get_info(&mut self, uid: u64) -> DtoValue {
-        let st = self.top_animal.entry(uid).or_default();
-        Self::build_info_dto(st, true)
+    pub fn top_animal_open_box(&mut self, player: &mut PlayerState, box_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let &req = [50u32, 100, 200, 300, 400].get(box_id.wrapping_sub(1) as usize).ok_or("invalid_box_id")?;
+        self.0.claim_box(
+            player.uid, Self::SUB_ANIMAL, 0, 0, player, box_id, req, "score_not_enough",
+            Some((5, 400, true)), None,
+            &[RewardEntry::Item { tid: Self::TOKEN_TOP_ANIMAL, qty: 5 }, RewardEntry::Item { tid: 5_500_001, qty: box_id * 5 }],
+            false, now_ts,
+        )
     }
 
-    pub fn top_animal_raffle(
-        &mut self,
-        player: &mut PlayerState,
-        pos: u32,
-        is_ten: bool,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let count: u32 = if is_ten { 10 } else { 1 };
-        let mut staged_player = player.clone();
-        let mut staged_st = self.top_animal.entry(staged_player.uid).or_default().clone();
-        let mut bag_deltas = if staged_player.bag.count_by_tid(Self::TOKEN_TOP_ANIMAL) >= count {
-            staged_player
-                .bag
-                .consume_item(Self::TOKEN_TOP_ANIMAL, count)?
-        } else if staged_player
-            .bag
-            .count_by_tid(TavernRaffleEngine::TOKEN_RECRUIT_SEAL)
-            >= count * 300
-        {
-            staged_player
-                .bag
-                .consume_item(TavernRaffleEngine::TOKEN_RECRUIT_SEAL, count * 300)?
-        } else {
-            return Err("not_enough_top_animal_tokens");
+    pub fn claim_task_reward(&mut self, player: &mut PlayerState, token_tid: u32, task_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let sub = match token_tid {
+            Self::TOKEN_SOUL_STONE => Self::SUB_SOUL,
+            Self::TOKEN_TOP_ANIMAL => Self::SUB_ANIMAL,
+            _ => Self::SUB_FAMOUS,
         };
-
-        staged_st.score = staged_st.score.saturating_add(count);
-
-        // Verified in `topAnimal/item_topAnimal.json` (`5400001` Tỳ Hưu, `5400002` Nhai Tí)
-        // & `item_topAnimal_fragment.json` (`5500001`, `5500002`)
-        let animal_idx = (pos.saturating_sub(1)) % 2;
-        let whole_tid = 5_400_001 + animal_idx;
-        let frag_tid = 5_500_001 + animal_idx;
-        let mut drops = Vec::with_capacity(count as usize);
-        for i in 0..count {
-            let (tid, qty) = if (is_ten && i == 9) || self.rng.gen_below(100) < 10 {
-                (whole_tid, 1u32)
-            } else {
-                (frag_tid, 5u32)
-            };
-            bag_deltas.extend(staged_player.bag.add_item(tid, qty, now_ts)?);
-            drops.push(DtoValue::map([(
-                "item",
-                DtoValue::map([(tid.to_string(), DtoValue::from(qty))]),
-            )]));
-        }
-
-        self.top_animal.insert(staged_player.uid, staged_st);
-        *player = staged_player;
-        let mut pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
-            pushes.push(bp);
-        }
-        Ok((DtoValue::Array(drops), pushes))
+        let mut st = self.0.entry_mut(player.uid, sub, 0, 0).clone();
+        if !st.claimed_tasks.insert(task_id) { return Err("task_already_claimed"); }
+        let pushes = grant_rewards_to_player(player, &[RewardEntry::Item { tid: token_tid, qty: 2 }], now_ts)?;
+        self.0.states.insert((player.uid, sub), st);
+        Ok((DtoValue::array([DtoValue::array([DtoValue::from(4u32), DtoValue::from(token_tid), DtoValue::from(2u32)])]), pushes))
     }
-
-    pub fn top_animal_open_box(
-        &mut self,
-        player: &mut PlayerState,
-        box_id: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        const THRESHOLDS: [u32; 5] = [50, 100, 200, 300, 400];
-        if !(1..=5).contains(&box_id) {
-            return Err("invalid_box_id");
-        }
-        let req = THRESHOLDS[(box_id - 1) as usize];
-        let mut staged_st = self.top_animal.entry(player.uid).or_default().clone();
-        if staged_st.score < req {
-            return Err("score_not_enough");
-        }
-        if staged_st.claimed_boxes.contains(&box_id) {
-            return Err("box_already_claimed");
-        }
-        staged_st.claimed_boxes.insert(box_id);
-        if staged_st.claimed_boxes.len() >= 5 {
-            staged_st.score = staged_st.score.saturating_sub(400);
-            staged_st.got_num += 1;
-            staged_st.claimed_boxes.clear();
-        }
-        let pushes = grant_rewards_to_player(
-            player,
-            &[
-                RewardEntry::Item {
-                    tid: Self::TOKEN_TOP_ANIMAL,
-                    qty: 5,
-                },
-                RewardEntry::Item {
-                    tid: 5_500_001,
-                    qty: box_id * 5,
-                },
-            ],
-            now_ts,
-        )?;
-        self.top_animal.insert(player.uid, staged_st);
-        Ok((DtoValue::from("ok"), pushes))
-    }
-
-    pub fn claim_task_reward(
-        &mut self,
-        player: &mut PlayerState,
-        token_tid: u32,
-        task_id: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let mut staged_st = {
-            let map = match token_tid {
-                Self::TOKEN_SOUL_STONE => &mut self.soul_stone,
-                Self::TOKEN_TOP_ANIMAL => &mut self.top_animal,
-                _ => &mut self.famous_hero,
-            };
-            map.entry(player.uid).or_default().clone()
-        };
-        if staged_st.claimed_tasks.contains(&task_id) {
-            return Err("task_already_claimed");
-        }
-        staged_st.claimed_tasks.insert(task_id);
-        let pushes = grant_rewards_to_player(
-            player,
-            &[RewardEntry::Item {
-                tid: token_tid,
-                qty: 2,
-            }],
-            now_ts,
-        )?;
-        let map = match token_tid {
-            Self::TOKEN_SOUL_STONE => &mut self.soul_stone,
-            Self::TOKEN_TOP_ANIMAL => &mut self.top_animal,
-            _ => &mut self.famous_hero,
-        };
-        map.insert(player.uid, staged_st);
-        let fix_tb = DtoValue::array([DtoValue::array([
-            DtoValue::from(4u32),
-            DtoValue::from(token_tid),
-            DtoValue::from(2u32),
-        ])]);
-        Ok((fix_tb, pushes))
-    }
-}
-
-// --- 2.4 Limit Arm Recruit (`raffleArm.*` — `B-27`) ---
-
-#[derive(Debug, Clone, Default)]
-pub struct PlayerLimitArmState {
-    pub count: u32,
-    pub point: u32,
-    pub claimed_boxes: BTreeSet<u32>,
 }
 
 #[derive(Debug, Clone)]
-pub struct LimitArmRaffleEngine {
-    rng: Rng64,
-    states: BTreeMap<u64, PlayerLimitArmState>,
-}
+pub struct LimitArmRaffleEngine(ParameterizedSecondaryEngine);
 
 impl LimitArmRaffleEngine {
-    pub fn new(seed: u64) -> Self {
-        Self {
-            rng: Rng64::new(seed ^ 0xD44F_1884),
-            states: BTreeMap::new(),
-        }
-    }
+    pub fn new(seed: u64) -> Self { Self(ParameterizedSecondaryEngine::new(seed, 0xD44F_1884)) }
 
     pub fn get_info(&mut self, uid: u64) -> DtoValue {
-        let st = self.states.entry(uid).or_default();
-        let boxes: Vec<DtoValue> = st
-            .claimed_boxes
-            .iter()
-            .copied()
-            .map(DtoValue::from)
-            .collect();
+        let st = self.0.entry_mut(uid, 0, 0, 0);
         DtoValue::map([
             ("count", DtoValue::from(st.count)),
-            ("point", DtoValue::from(st.point)),
-            ("myRank", DtoValue::from(if st.point > 0 { 1u32 } else { 0u32 })),
+            ("point", DtoValue::from(st.score)),
+            ("myRank", DtoValue::from(u32::from(st.score > 0))),
             ("rank", DtoValue::Array(Vec::new())),
-            ("boxReward", DtoValue::Array(boxes)),
+            ("boxReward", dto_u32_set(&st.claimed_boxes)),
         ])
     }
 
-    pub fn raffle(
-        &mut self,
-        player: &mut PlayerState,
-        num: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if num != 1 && num != 10 {
-            return Err("invalid_arm_raffle_num");
-        }
+    pub fn raffle(&mut self, player: &mut PlayerState, num: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        if num != 1 && num != 10 { return Err("invalid_arm_raffle_num"); }
         let cost: i64 = if num == 1 { 280 } else { 2_680 };
-        if player.gold < cost {
-            return Err("not_enough_gold");
-        }
-        let mut staged_player = player.clone();
-        let mut staged_st = self.states.entry(staged_player.uid).or_default().clone();
-        staged_player.gold -= cost;
-        staged_st.count += num;
-        staged_st.point += num * 10;
+        if player.gold < cost { return Err("not_enough_gold"); }
+        let mut sp = player.clone();
+        let mut st = self.0.entry_mut(sp.uid, 0, 0, 0).clone();
+        sp.gold -= cost;
+        st.count += num;
+        st.score += num * 10;
 
         const ARM_FRAGS: &[u32] = &[3_145_001, 3_145_002, 3_145_003, 3_145_004];
-        let mut item_map = BTreeMap::new();
-        let mut bag_deltas = Vec::new();
+        let (mut item_map, mut bag_deltas) = (BTreeMap::new(), Vec::new());
         for _ in 0..num {
-            let tid = ARM_FRAGS[self.rng.gen_below(ARM_FRAGS.len() as u32) as usize];
-            bag_deltas.extend(staged_player.bag.add_item(tid, 2, now_ts)?);
-            let prev = item_map
-                .get(&tid.to_string())
-                .and_then(DtoValue::as_u32)
-                .unwrap_or(0);
+            let tid = self.0.rng.pick(ARM_FRAGS);
+            bag_deltas.extend(sp.bag.add_item(tid, 2, now_ts)?);
+            let prev = item_map.get(&tid.to_string()).and_then(DtoValue::as_u32).unwrap_or(0);
             item_map.insert(tid.to_string(), DtoValue::from(prev + 2));
         }
-
-        self.states.insert(staged_player.uid, staged_st);
-        *player = staged_player;
+        self.0.states.insert((sp.uid, 0), st);
+        *player = sp;
         let mut pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
-            pushes.push(bp);
-        }
-        pushes.push(PlayerState::build_user_update_push(
-            [("gold", DtoValue::from(player.gold))],
-            now_ts,
-        ));
-        let ret = DtoValue::map([
-            ("myRank", DtoValue::from(1u32)),
-            ("rank", DtoValue::Array(Vec::new())),
-            ("drop", DtoValue::map([("item", DtoValue::Map(item_map))])),
-        ]);
-        Ok((ret, pushes))
+        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) { pushes.push(bp); }
+        pushes.push(PlayerState::build_user_update_push([("gold", DtoValue::from(player.gold))], now_ts));
+        Ok((DtoValue::map([("myRank", DtoValue::from(1u32)), ("rank", DtoValue::Array(Vec::new())), ("drop", DtoValue::map([("item", DtoValue::Map(item_map))]))]), pushes))
     }
 
-    pub fn get_box_reward(
-        &mut self,
-        player: &mut PlayerState,
-        box_idx_0based: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        const REQ_POINTS: [u32; 4] = [50, 150, 300, 600];
-        let &req = REQ_POINTS
-            .get(box_idx_0based as usize)
-            .ok_or("invalid_arm_box")?;
-        let mut staged_st = self.states.entry(player.uid).or_default().clone();
-        if staged_st.point < req {
-            return Err("point_not_enough");
-        }
-        if staged_st.claimed_boxes.contains(&box_idx_0based) {
-            return Err("box_already_claimed");
-        }
-        staged_st.claimed_boxes.insert(box_idx_0based);
-        let pushes = grant_rewards_to_player(
-            player,
-            &[RewardEntry::Item {
-                tid: 3_145_001,
-                qty: 5 * (box_idx_0based + 1),
-            }],
-            now_ts,
-        )?;
-        self.states.insert(player.uid, staged_st);
-        Ok((DtoValue::from("ok"), pushes))
+    pub fn get_box_reward(&mut self, player: &mut PlayerState, box_idx_0based: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let &req = [50u32, 150, 300, 600].get(box_idx_0based as usize).ok_or("invalid_arm_box")?;
+        self.0.claim_box(
+            player.uid, 0, 0, 0, player, box_idx_0based, req, "point_not_enough",
+            None, None, &[RewardEntry::Item { tid: 3_145_001, qty: 5 * (box_idx_0based + 1) }], false, now_ts,
+        )
     }
 }
 
-/// Unified hub bundling all 6 secondary raffle engines (`B-22..B-28`) with a single RPC dispatcher.
 #[derive(Debug, Clone)]
 pub struct SecondaryRaffleHub {
     pub godarm: GodArmRaffleEngine,
@@ -2467,197 +1366,31 @@ impl SecondaryRaffleHub {
         }
     }
 
-    fn export_festival_state(st: &PlayerFestivalRaffleState) -> DtoValue {
-        let boxes: Vec<DtoValue> = st.claimed_boxes.iter().copied().map(DtoValue::from).collect();
-        let tasks: Vec<DtoValue> = st.claimed_tasks.iter().copied().map(DtoValue::from).collect();
-        DtoValue::map([
-            ("day_bucket", DtoValue::from(st.day_bucket)),
-            ("gold_num", DtoValue::from(st.gold_num)),
-            ("score", DtoValue::from(st.score)),
-            ("got_num", DtoValue::from(st.got_num)),
-            ("claimed_boxes", DtoValue::Array(boxes)),
-            ("claimed_tasks", DtoValue::Array(tasks)),
-        ])
-    }
-
-    fn import_festival_state(m: &BTreeMap<String, DtoValue>) -> PlayerFestivalRaffleState {
-        let mut st = PlayerFestivalRaffleState {
-            day_bucket: m.get("day_bucket").and_then(DtoValue::as_u64).unwrap_or(0),
-            gold_num: m.get("gold_num").and_then(DtoValue::as_u32).unwrap_or(0),
-            score: m.get("score").and_then(DtoValue::as_u32).unwrap_or(0),
-            got_num: m.get("got_num").and_then(DtoValue::as_u32).unwrap_or(0),
-            claimed_boxes: BTreeSet::new(),
-            claimed_tasks: BTreeSet::new(),
-        };
-        if let Some(arr) = m.get("claimed_boxes").and_then(DtoValue::as_array) {
-            for v in arr {
-                if let Some(id) = v.as_u32() {
-                    st.claimed_boxes.insert(id);
-                }
-            }
-        }
-        if let Some(arr) = m.get("claimed_tasks").and_then(DtoValue::as_array) {
-            for v in arr {
-                if let Some(id) = v.as_u32() {
-                    st.claimed_tasks.insert(id);
-                }
-            }
-        }
-        st
-    }
-
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
         let mut root = BTreeMap::new();
-        if let Some(st) = self.godarm.states.get(&uid) {
-            let claimed: Vec<DtoValue> = st
-                .claimed_luck_scores
-                .iter()
-                .copied()
-                .map(DtoValue::from)
-                .collect();
-            root.insert(
-                "godarm".into(),
-                DtoValue::map([
-                    ("day_bucket", DtoValue::from(st.day_bucket)),
-                    ("raffle_num", DtoValue::from(st.raffle_num)),
-                    ("free_used", DtoValue::from(st.free_used)),
-                    ("get_free_time", DtoValue::from(st.get_free_time)),
-                    ("luck_num", DtoValue::from(st.luck_num)),
-                    ("gold_num_today", DtoValue::from(st.gold_num_today)),
-                    ("first_multi_used", DtoValue::from(u32::from(st.first_multi_used))),
-                    ("claimed_luck_scores", DtoValue::Array(claimed)),
-                ]),
-            );
+        for (k, v) in [
+            ("godarm", self.godarm.0.export_sub(uid, 0)),
+            ("hero_legend", self.hero_legend.0.export_sub(uid, 0)),
+            ("soul_stone", self.festival.0.export_sub(uid, ActivityRecruitEngine::SUB_SOUL)),
+            ("famous_hero", self.festival.0.export_sub(uid, ActivityRecruitEngine::SUB_FAMOUS)),
+            ("top_animal", self.festival.0.export_sub(uid, ActivityRecruitEngine::SUB_ANIMAL)),
+            ("limit_arm", self.limit_arm.0.export_sub(uid, 0)),
+        ] {
+            if let Some(dto) = v { root.insert(k.into(), dto); }
         }
-        if let Some(st) = self.hero_legend.states.get(&uid) {
-            let boxes: Vec<DtoValue> = st.claimed_boxes.iter().copied().map(DtoValue::from).collect();
-            root.insert(
-                "hero_legend".into(),
-                DtoValue::map([
-                    ("day_bucket", DtoValue::from(st.day_bucket)),
-                    ("free_remaining", DtoValue::from(st.free_remaining)),
-                    ("today_num", DtoValue::from(st.today_num)),
-                    ("lucky_num", DtoValue::from(st.lucky_num)),
-                    ("idx_to_pity", DtoValue::from(st.idx_to_pity)),
-                    ("claimed_boxes", DtoValue::Array(boxes)),
-                ]),
-            );
-        }
-        if let Some(st) = self.festival.soul_stone.get(&uid) {
-            root.insert("soul_stone".into(), Self::export_festival_state(st));
-        }
-        if let Some(st) = self.festival.famous_hero.get(&uid) {
-            root.insert("famous_hero".into(), Self::export_festival_state(st));
-        }
-        if let Some(st) = self.festival.top_animal.get(&uid) {
-            root.insert("top_animal".into(), Self::export_festival_state(st));
-        }
-        if let Some(st) = self.limit_arm.states.get(&uid) {
-            let boxes: Vec<DtoValue> = st.claimed_boxes.iter().copied().map(DtoValue::from).collect();
-            root.insert(
-                "limit_arm".into(),
-                DtoValue::map([
-                    ("count", DtoValue::from(st.count)),
-                    ("point", DtoValue::from(st.point)),
-                    ("claimed_boxes", DtoValue::Array(boxes)),
-                ]),
-            );
-        }
-        if root.is_empty() {
-            None
-        } else {
-            Some(DtoValue::Map(root))
-        }
+        (!root.is_empty()).then_some(DtoValue::Map(root))
     }
 
     pub fn import_player_state(&mut self, uid: u64, val: &DtoValue) {
-        let Some(root) = val.as_map() else {
-            return;
-        };
-        if let Some(m) = root.get("godarm").and_then(DtoValue::as_map) {
-            let mut st = PlayerGodArmRaffleState {
-                day_bucket: m.get("day_bucket").and_then(DtoValue::as_u64).unwrap_or(0),
-                raffle_num: m.get("raffle_num").and_then(DtoValue::as_u32).unwrap_or(0),
-                free_used: m.get("free_used").and_then(DtoValue::as_u32).unwrap_or(0),
-                get_free_time: m.get("get_free_time").and_then(DtoValue::as_u64).unwrap_or(0),
-                luck_num: m.get("luck_num").and_then(DtoValue::as_u32).unwrap_or(0),
-                gold_num_today: m.get("gold_num_today").and_then(DtoValue::as_u32).unwrap_or(0),
-                first_multi_used: m
-                    .get("first_multi_used")
-                    .and_then(DtoValue::as_u32)
-                    .unwrap_or(0)
-                    != 0,
-                claimed_luck_scores: BTreeSet::new(),
-            };
-            if let Some(arr) = m.get("claimed_luck_scores").and_then(DtoValue::as_array) {
-                for v in arr {
-                    if let Some(id) = v.as_u32() {
-                        st.claimed_luck_scores.insert(id);
-                    }
-                }
-            }
-            self.godarm.states.insert(uid, st);
-        }
-        if let Some(m) = root.get("hero_legend").and_then(DtoValue::as_map) {
-            let mut st = PlayerHeroLegendRaffleState::default();
-            if let Some(v) = m.get("day_bucket").and_then(DtoValue::as_u64) {
-                st.day_bucket = v;
-            }
-            if let Some(v) = m.get("free_remaining").and_then(DtoValue::as_u32) {
-                st.free_remaining = v;
-            }
-            if let Some(v) = m.get("today_num").and_then(DtoValue::as_u32) {
-                st.today_num = v;
-            }
-            if let Some(v) = m.get("lucky_num").and_then(DtoValue::as_u32) {
-                st.lucky_num = v;
-            }
-            if let Some(v) = m.get("idx_to_pity").and_then(DtoValue::as_u32) {
-                st.idx_to_pity = v;
-            }
-            if let Some(arr) = m.get("claimed_boxes").and_then(DtoValue::as_array) {
-                for v in arr {
-                    if let Some(id) = v.as_u32() {
-                        st.claimed_boxes.insert(id);
-                    }
-                }
-            }
-            self.hero_legend.states.insert(uid, st);
-        }
-        if let Some(m) = root.get("soul_stone").and_then(DtoValue::as_map) {
-            self.festival
-                .soul_stone
-                .insert(uid, Self::import_festival_state(m));
-        }
-        if let Some(m) = root.get("famous_hero").and_then(DtoValue::as_map) {
-            self.festival
-                .famous_hero
-                .insert(uid, Self::import_festival_state(m));
-        }
-        if let Some(m) = root.get("top_animal").and_then(DtoValue::as_map) {
-            self.festival
-                .top_animal
-                .insert(uid, Self::import_festival_state(m));
-        }
-        if let Some(m) = root.get("limit_arm").and_then(DtoValue::as_map) {
-            let mut st = PlayerLimitArmState {
-                count: m.get("count").and_then(DtoValue::as_u32).unwrap_or(0),
-                point: m.get("point").and_then(DtoValue::as_u32).unwrap_or(0),
-                claimed_boxes: BTreeSet::new(),
-            };
-            if let Some(arr) = m.get("claimed_boxes").and_then(DtoValue::as_array) {
-                for v in arr {
-                    if let Some(id) = v.as_u32() {
-                        st.claimed_boxes.insert(id);
-                    }
-                }
-            }
-            self.limit_arm.states.insert(uid, st);
-        }
+        let Some(root) = val.as_map() else { return };
+        if let Some(m) = root.get("godarm").and_then(DtoValue::as_map) { self.godarm.0.import_sub(uid, 0, m, 0, 0); }
+        if let Some(m) = root.get("hero_legend").and_then(DtoValue::as_map) { self.hero_legend.0.import_sub(uid, 0, m, 1, 9); }
+        if let Some(m) = root.get("soul_stone").and_then(DtoValue::as_map) { self.festival.0.import_sub(uid, ActivityRecruitEngine::SUB_SOUL, m, 0, 0); }
+        if let Some(m) = root.get("famous_hero").and_then(DtoValue::as_map) { self.festival.0.import_sub(uid, ActivityRecruitEngine::SUB_FAMOUS, m, 0, 0); }
+        if let Some(m) = root.get("top_animal").and_then(DtoValue::as_map) { self.festival.0.import_sub(uid, ActivityRecruitEngine::SUB_ANIMAL, m, 0, 0); }
+        if let Some(m) = root.get("limit_arm").and_then(DtoValue::as_map) { self.limit_arm.0.import_sub(uid, 0, m, 0, 0); }
     }
 
-    /// Dispatches any `godarmRaffle.*`, `heroLegendRaffle.*`, `activitySoulStoneRecruit.*`,
-    /// `activityFamousRaffle.*`, `activityTopAnimalRecruit.*`, or `raffleArm.*` (including `tm*` variants).
     pub fn dispatch_rpc(
         &mut self,
         method: &str,
@@ -2665,227 +1398,66 @@ impl SecondaryRaffleHub {
         player: &mut PlayerState,
         now_ts: u64,
     ) -> Option<Result<(DtoValue, Vec<PushPacket>), &'static str>> {
-        match method {
-            "godarmRaffle.getInfo" | "tmGodarmRaffle.getInfo" => {
-                Some(Ok((self.godarm.get_info(player.uid, now_ts), Vec::new())))
-            }
-            "godarmRaffle.singleRaffle" | "tmGodarmRaffle.singleRaffle" => {
-                Some(self.godarm.draw(player, false, now_ts))
-            }
-            "godarmRaffle.multiRaffle" | "tmGodarmRaffle.multiRaffle" => {
-                Some(self.godarm.draw(player, true, now_ts))
-            }
-            "godarmRaffle.receiveLuckHeroGift" | "tmGodarmRaffle.receiveLuckHeroGift" => {
-                let score = match crate::engine::parse_optional_positive_dto_u32(
-                    args.first(),
-                    "invalid_godarm_luck_score",
-                ) {
-                    Err(code) => return Some(Err(code)),
-                    Ok(opt) => opt.unwrap_or(500),
-                };
-                let idx = match crate::engine::parse_optional_nonneg_dto_u32(
-                    args.get(1),
-                    "invalid_godarm_choice",
-                ) {
-                    Err(code) => return Some(Err(code)),
-                    Ok(opt) => opt.unwrap_or(0),
-                };
-                Some(self.godarm.receive_luck_gift(player, score, idx, now_ts))
-            }
+        let norm = method.strip_prefix("tm").and_then(|r| {
+            let mut c = r.chars();
+            let first = c.next()?;
+            first.is_ascii_uppercase().then(|| format!("{}{}", first.to_ascii_lowercase(), c.as_str()))
+        });
+        let m = norm.as_deref().unwrap_or(method);
+        let pos_u32 = |i: usize, def: u32, err: &'static str| crate::engine::parse_optional_positive_dto_u32(args.get(i), err).map(|o| o.unwrap_or(def));
+        let nonneg_u32 = |i: usize, def: u32, err: &'static str| crate::engine::parse_optional_nonneg_dto_u32(args.get(i), err).map(|o| o.unwrap_or(def));
 
-            "heroLegendRaffle.getInfo" | "tmHeroLegendRaffle.getInfo" => Some(Ok((
-                self.hero_legend.get_info(player.uid, now_ts),
-                Vec::new(),
-            ))),
-            "heroLegendRaffle.buyToken" | "tmHeroLegendRaffle.buyToken" => {
-                match crate::engine::parse_optional_positive_dto_u32(
-                    args.first(),
-                    "invalid_buy_num",
-                ) {
-                    Err(code) => Some(Err(code)),
-                    Ok(num_opt) => {
-                        Some(self.hero_legend.buy_token(player, num_opt.unwrap_or(1), now_ts))
-                    }
-                }
-            }
-            "heroLegendRaffle.raffle" | "tmHeroLegendRaffle.raffle" => {
-                match crate::engine::parse_optional_positive_dto_u32(
-                    args.first(),
-                    "invalid_raffle_num",
-                ) {
-                    Err(code) => Some(Err(code)),
-                    Ok(times_opt) => {
-                        Some(self.hero_legend.raffle(player, times_opt.unwrap_or(1), now_ts))
-                    }
-                }
-            }
-            "heroLegendRaffle.receiveReward" | "tmHeroLegendRaffle.receiveReward" => {
-                let rid = match crate::engine::parse_optional_positive_dto_u32(
-                    args.first(),
-                    "invalid_herolegend_box",
-                ) {
-                    Err(code) => return Some(Err(code)),
-                    Ok(opt) => opt.unwrap_or(1),
-                };
-                let cidx = match crate::engine::parse_optional_nonneg_dto_u32(
-                    args.get(1),
-                    "invalid_herolegend_choice",
-                ) {
-                    Err(code) => return Some(Err(code)),
-                    Ok(opt) => opt.unwrap_or(0),
-                };
-                Some(self.hero_legend.receive_reward(player, rid, cidx, now_ts))
-            }
-
-            "activitySoulStoneRecruit.getInfo" | "tmActivitySoulStoneRecruit.getInfo" => {
-                Some(Ok((self.festival.soul_stone_get_info(player.uid), Vec::new())))
-            }
-            "activitySoulStoneRecruit.raffle" | "tmActivitySoulStoneRecruit.raffle" => {
-                let pos = match crate::engine::parse_optional_positive_dto_u32(
-                    args.first(),
-                    "invalid_raffle_pos",
-                ) {
-                    Err(code) => return Some(Err(code)),
-                    Ok(opt) => opt.unwrap_or(1),
-                };
-                let is_ten = args.get(1).and_then(DtoValue::as_bool).unwrap_or(false);
-                Some(self.festival.soul_stone_raffle(player, pos, is_ten, now_ts))
-            }
-            "activitySoulStoneRecruit.openBox" | "tmActivitySoulStoneRecruit.openBox" => {
-                let box_id = match parse_optional_box_id_arg(args) {
-                    Err(code) => return Some(Err(code)),
-                    Ok(id) => id,
-                };
-                Some(self.festival.soul_stone_open_box(player, box_id, now_ts))
-            }
-            "activitySoulStoneRecruit.getTaskReward" | "tmActivitySoulStoneRecruit.getTaskReward" => {
-                let tid = match crate::engine::parse_optional_positive_dto_u32(
-                    args.first(),
-                    "invalid_task_id",
-                ) {
-                    Err(code) => return Some(Err(code)),
-                    Ok(opt) => opt.unwrap_or(1),
-                };
-                Some(self.festival.claim_task_reward(
-                    player,
-                    ActivityRecruitEngine::TOKEN_SOUL_STONE,
-                    tid,
-                    now_ts,
-                ))
-            }
-            "activitySoulStoneRecruit.useVoucher" | "tmActivitySoulStoneRecruit.useVoucher" => {
-                Some(Ok((DtoValue::from("ok"), Vec::new())))
-            }
-
-            "activityFamousRaffle.getInfo" | "tmActivityFamousRaffle.getInfo" => {
-                Some(Ok((self.festival.famous_get_info(player.uid), Vec::new())))
-            }
-            "activityFamousRaffle.raffle" | "tmActivityFamousRaffle.raffle" => {
-                let pos = match crate::engine::parse_optional_positive_dto_u32(
-                    args.first(),
-                    "invalid_raffle_pos",
-                ) {
-                    Err(code) => return Some(Err(code)),
-                    Ok(opt) => opt.unwrap_or(1),
-                };
-                let use_type = match crate::engine::parse_optional_nonneg_dto_u32(
-                    args.get(1),
-                    "invalid_use_type",
-                ) {
-                    Err(code) => return Some(Err(code)),
-                    Ok(opt) => opt.unwrap_or(1),
-                };
-                let is_ten = args.get(2).and_then(DtoValue::as_bool).unwrap_or(false);
-                Some(self.festival.famous_raffle(player, pos, use_type, is_ten, now_ts))
-            }
-            "activityFamousRaffle.openBox" | "tmActivityFamousRaffle.openBox" => {
-                let box_id = match parse_optional_box_id_arg(args) {
-                    Err(code) => return Some(Err(code)),
-                    Ok(id) => id,
-                };
-                Some(self.festival.famous_open_box(player, box_id, now_ts))
-            }
-            "activityFamousRaffle.getTaskReward" | "tmActivityFamousRaffle.getTaskReward" => {
-                let tid = match crate::engine::parse_optional_positive_dto_u32(
-                    args.first(),
-                    "invalid_task_id",
-                ) {
-                    Err(code) => return Some(Err(code)),
-                    Ok(opt) => opt.unwrap_or(1),
-                };
-                Some(self.festival.claim_task_reward(
-                    player,
-                    ActivityRecruitEngine::TOKEN_FAMOUS,
-                    tid,
-                    now_ts,
-                ))
-            }
-
-            "activityTopAnimalRecruit.getInfo" | "tmActivityTopAnimalRecruit.getInfo" => {
-                Some(Ok((self.festival.top_animal_get_info(player.uid), Vec::new())))
-            }
-            "activityTopAnimalRecruit.raffle" | "tmActivityTopAnimalRecruit.raffle" => {
-                let pos = match crate::engine::parse_optional_positive_dto_u32(
-                    args.first(),
-                    "invalid_raffle_pos",
-                ) {
-                    Err(code) => return Some(Err(code)),
-                    Ok(opt) => opt.unwrap_or(1),
-                };
-                let is_ten = args.get(1).and_then(DtoValue::as_bool).unwrap_or(false);
-                Some(self.festival.top_animal_raffle(player, pos, is_ten, now_ts))
-            }
-            "activityTopAnimalRecruit.openBox" | "tmActivityTopAnimalRecruit.openBox" => {
-                let box_id = match parse_optional_box_id_arg(args) {
-                    Err(code) => return Some(Err(code)),
-                    Ok(id) => id,
-                };
-                Some(self.festival.top_animal_open_box(player, box_id, now_ts))
-            }
-            "activityTopAnimalRecruit.getTaskReward" | "tmActivityTopAnimalRecruit.getTaskReward" => {
-                let tid = match crate::engine::parse_optional_positive_dto_u32(
-                    args.first(),
-                    "invalid_task_id",
-                ) {
-                    Err(code) => return Some(Err(code)),
-                    Ok(opt) => opt.unwrap_or(1),
-                };
-                Some(self.festival.claim_task_reward(
-                    player,
-                    ActivityRecruitEngine::TOKEN_TOP_ANIMAL,
-                    tid,
-                    now_ts,
-                ))
-            }
-            "activityTopAnimalRecruit.useVoucher" | "tmActivityTopAnimalRecruit.useVoucher" => Some(Ok((DtoValue::from("ok"), Vec::new()))),
-
-            "raffleArm.getInfo" | "tmRaffleArm.getInfo" => Some(Ok((self.limit_arm.get_info(player.uid), Vec::new()))),
-            "raffleArm.raffle" | "tmRaffleArm.raffle" => {
-                match crate::engine::parse_optional_positive_dto_u32(
-                    args.first(),
-                    "invalid_arm_raffle_num",
-                ) {
-                    Err(code) => Some(Err(code)),
-                    Ok(num_opt) => {
-                        Some(self.limit_arm.raffle(player, num_opt.unwrap_or(1), now_ts))
-                    }
-                }
-            }
-            "raffleArm.getBoxReward" | "tmRaffleArm.getBoxReward" => {
-                let idx = match crate::engine::parse_optional_nonneg_dto_u32(
-                    args.first(),
-                    "invalid_arm_box",
-                ) {
-                    Err(code) => return Some(Err(code)),
-                    Ok(opt) => opt.unwrap_or(0),
-                };
-                Some(self.limit_arm.get_box_reward(player, idx, now_ts))
-            }
-            "raffleArm.reciveRankReward" | "raffleArm.enter" | "raffleArm.leave" | "tmRaffleArm.reciveRankReward" | "tmRaffleArm.enter" | "tmRaffleArm.leave" => {
-                Some(Ok((DtoValue::from("ok"), Vec::new())))
-            }
-            _ => None,
-        }
+        let mut run = || -> Result<Option<(DtoValue, Vec<PushPacket>)>, &'static str> {
+            Ok(Some(match m {
+                "godarmRaffle.getInfo" => (self.godarm.get_info(player.uid, now_ts), Vec::new()),
+                "godarmRaffle.singleRaffle" => self.godarm.draw(player, false, now_ts)?,
+                "godarmRaffle.multiRaffle" => self.godarm.draw(player, true, now_ts)?,
+                "godarmRaffle.receiveLuckHeroGift" => self.godarm.receive_luck_gift(
+                    player, pos_u32(0, 500, "invalid_godarm_luck_score")?, nonneg_u32(1, 0, "invalid_godarm_choice")?, now_ts,
+                )?,
+                "heroLegendRaffle.getInfo" => (self.hero_legend.get_info(player.uid, now_ts), Vec::new()),
+                "heroLegendRaffle.buyToken" => self.hero_legend.buy_token(player, pos_u32(0, 1, "invalid_buy_num")?, now_ts)?,
+                "heroLegendRaffle.raffle" => self.hero_legend.raffle(player, pos_u32(0, 1, "invalid_raffle_num")?, now_ts)?,
+                "heroLegendRaffle.receiveReward" => self.hero_legend.receive_reward(
+                    player, pos_u32(0, 1, "invalid_herolegend_box")?, nonneg_u32(1, 0, "invalid_herolegend_choice")?, now_ts,
+                )?,
+                "activitySoulStoneRecruit.getInfo" => (self.festival.soul_stone_get_info(player.uid), Vec::new()),
+                "activitySoulStoneRecruit.raffle" => self.festival.soul_stone_raffle(
+                    player, pos_u32(0, 1, "invalid_raffle_pos")?, args.get(1).and_then(DtoValue::as_bool).unwrap_or(false), now_ts,
+                )?,
+                "activitySoulStoneRecruit.openBox" => self.festival.soul_stone_open_box(player, parse_optional_box_id_arg(args)?, now_ts)?,
+                "activitySoulStoneRecruit.getTaskReward" => self.festival.claim_task_reward(
+                    player, ActivityRecruitEngine::TOKEN_SOUL_STONE, pos_u32(0, 1, "invalid_task_id")?, now_ts,
+                )?,
+                "activityFamousRaffle.getInfo" => (self.festival.famous_get_info(player.uid), Vec::new()),
+                "activityFamousRaffle.raffle" => self.festival.famous_raffle(
+                    player, pos_u32(0, 1, "invalid_raffle_pos")?, nonneg_u32(1, 1, "invalid_use_type")?,
+                    args.get(2).and_then(DtoValue::as_bool).unwrap_or(false), now_ts,
+                )?,
+                "activityFamousRaffle.openBox" => self.festival.famous_open_box(player, parse_optional_box_id_arg(args)?, now_ts)?,
+                "activityFamousRaffle.getTaskReward" => self.festival.claim_task_reward(
+                    player, ActivityRecruitEngine::TOKEN_FAMOUS, pos_u32(0, 1, "invalid_task_id")?, now_ts,
+                )?,
+                "activityTopAnimalRecruit.getInfo" => (self.festival.top_animal_get_info(player.uid), Vec::new()),
+                "activityTopAnimalRecruit.raffle" => self.festival.top_animal_raffle(
+                    player, pos_u32(0, 1, "invalid_raffle_pos")?, args.get(1).and_then(DtoValue::as_bool).unwrap_or(false), now_ts,
+                )?,
+                "activityTopAnimalRecruit.openBox" => self.festival.top_animal_open_box(player, parse_optional_box_id_arg(args)?, now_ts)?,
+                "activityTopAnimalRecruit.getTaskReward" => self.festival.claim_task_reward(
+                    player, ActivityRecruitEngine::TOKEN_TOP_ANIMAL, pos_u32(0, 1, "invalid_task_id")?, now_ts,
+                )?,
+                "raffleArm.getInfo" => (self.limit_arm.get_info(player.uid), Vec::new()),
+                "raffleArm.raffle" => self.limit_arm.raffle(player, pos_u32(0, 1, "invalid_arm_raffle_num")?, now_ts)?,
+                "raffleArm.getBoxReward" => self.limit_arm.get_box_reward(player, nonneg_u32(0, 0, "invalid_arm_box")?, now_ts)?,
+                "activitySoulStoneRecruit.useVoucher"
+                | "activityTopAnimalRecruit.useVoucher"
+                | "raffleArm.reciveRankReward"
+                | "raffleArm.enter"
+                | "raffleArm.leave" => (DtoValue::from("ok"), Vec::new()),
+                _ => return Ok(None),
+            }))
+        };
+        run().transpose()
     }
 }
 
@@ -2893,10 +1465,7 @@ impl SecondaryRaffleHub {
 // 3. Unified `BaseShopData` Shop Subsystem (`shop.*` & `tmShop.*`, `shop_type` 1..=35)
 // ============================================================================
 
-/// Shop Refresh Token (`Lệnh Làm Mới`) from `shop_config.db` `refresh_item_id_num = [16001, 1]`.
 pub const SHOP_REFRESH_TOKEN_TID: u32 = 16001;
-
-/// `BaseShopProxy` `cos_type` constants (`ShopConst.lua`).
 pub const SHOP_REFRESH_TYPE_FREE: u32 = 1;
 pub const SHOP_REFRESH_TYPE_ITEM: u32 = 2;
 pub const SHOP_REFRESH_TYPE_MONEY: u32 = 3;
@@ -2921,7 +1490,6 @@ impl ShopCurrency {
             other => Self::PriceType(other),
         }
     }
-
     pub const fn price_type_id(self) -> u32 {
         match self {
             Self::Copper => 1,
@@ -2935,7 +1503,6 @@ impl ShopCurrency {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShopNeedItem {
-    /// `4 = ITEM` (`BagData`), `5 = HERO` (`HerosData` bench sacrifice in `ExchangeShop 27`).
     pub kind: u32,
     pub tid: u32,
     pub qty: u32,
@@ -2945,13 +1512,11 @@ pub struct ShopNeedItem {
 pub struct ShopOffer {
     pub idx: u32,
     pub id: u32,
-    /// `PriceTypeConst` reward kind: `4 = ITEM` (default), `5 = HERO`, `1 = COPPER`, `15 = HERO_SOUL`, `37 = STAR_SOUL`.
     pub reward_type: u32,
     pub item_tid: u32,
     pub item_qty: u32,
     pub currency: ShopCurrency,
     pub unit_price: u64,
-    /// `u32::MAX` represents `-1` (unlimited purchases in `ware_buy_limit`).
     pub max_buy: u32,
     pub bought: u32,
     pub need_item: Option<ShopNeedItem>,
@@ -2961,26 +1526,11 @@ pub struct ShopOffer {
 }
 
 impl ShopOffer {
-    /// Calculates effective purchase limit accounting for VIP (`vip_buy_increase` / `vip_lv_increase`)
-    /// and 5x `multiRefresh` (`ShopItem:getCanBuyNum`, `ShopItem.lua:212-235`).
     pub fn effective_max_buy(&self, vip: u32, is_multi: bool) -> u32 {
-        if self.max_buy == u32::MAX {
-            return u32::MAX;
-        }
-        let mut limit = if is_multi {
-            self.max_buy.saturating_mul(5)
-        } else {
-            self.max_buy
-        };
+        if self.max_buy == u32::MAX { return u32::MAX; }
+        let mut limit = if is_multi { self.max_buy.saturating_mul(5) } else { self.max_buy };
         if !self.vip_buy_table.is_empty() {
-            let mut extra = 0u32;
-            for &(v_lv, add) in self.vip_buy_table {
-                if vip <= v_lv {
-                    extra = add;
-                    break;
-                }
-                extra = add;
-            }
+            let extra = self.vip_buy_table.iter().find(|&&(v_lv, _)| vip <= v_lv).or_else(|| self.vip_buy_table.last()).map_or(0, |s| s.1);
             limit = limit.saturating_add(extra);
         } else if self.vip_lv_inc > 0 {
             limit = limit.saturating_add(vip.saturating_mul(self.vip_lv_inc));
@@ -2988,52 +1538,33 @@ impl ShopOffer {
         limit
     }
 
-    /// Computes exact total currency cost for buying `buy_num` more units starting from `self.bought`,
-    /// applying `GoldShop` stepped `increase_array` (`ShopItem:getCostMoney`) in O(`increase_steps.len()`).
-    /// Returns `None` if the total cost overflows `u64`.
     pub fn total_cost_for(&self, buy_num: u32) -> Option<u64> {
-        if buy_num == 0 {
-            return Some(0);
-        }
+        if buy_num == 0 { return Some(0); }
         if self.increase_steps.is_empty() {
-            let total = u128::from(self.unit_price).checked_mul(u128::from(buy_num))?;
-            return u64::try_from(total).ok();
+            return u64::try_from(u128::from(self.unit_price).checked_mul(u128::from(buy_num))?).ok();
         }
         let mut cursor = u64::from(self.bought);
         let end = cursor + u64::from(buy_num);
         let mut total = 0u128;
         for &(up_to, step_add) in self.increase_steps {
-            let step_end = if up_to == u32::MAX {
-                end
-            } else {
-                end.min(u64::from(up_to))
-            };
+            let step_end = if up_to == u32::MAX { end } else { end.min(u64::from(up_to)) };
             if cursor < step_end {
-                let count = u128::from(step_end - cursor);
                 let unit = u128::from(self.unit_price).checked_add(u128::from(step_add))?;
-                total = total.checked_add(count.checked_mul(unit)?)?;
+                total = total.checked_add(u128::from(step_end - cursor).checked_mul(unit)?)?;
                 cursor = step_end;
-                if cursor >= end {
-                    break;
-                }
+                if cursor >= end { break; }
             }
         }
         if cursor < end {
             let tail_add = self.increase_steps.last().map_or(0, |s| s.1);
-            let count = u128::from(end - cursor);
             let unit = u128::from(self.unit_price).checked_add(u128::from(tail_add))?;
-            total = total.checked_add(count.checked_mul(unit)?)?;
+            total = total.checked_add(u128::from(end - cursor).checked_mul(unit)?)?;
         }
         u64::try_from(total).ok()
     }
 
-    /// Emits exact `ShopItem:initShopData` wire fields (`idx`, `id`, and **`num`** — NOT only `buy_num`!).
     pub fn to_dto(&self) -> DtoValue {
-        let wire_max: i64 = if self.max_buy == u32::MAX {
-            -1
-        } else {
-            i64::from(self.max_buy)
-        };
+        let wire_max = if self.max_buy == u32::MAX { -1 } else { i64::from(self.max_buy) };
         DtoValue::map([
             ("idx", DtoValue::from(self.idx)),
             ("id", DtoValue::from(self.id)),
@@ -3047,89 +1578,92 @@ impl ShopOffer {
     }
 }
 
-/// Static DB ware row tuple: `(id, reward_type, tid, qty, price_type, base_price, limit, need_kind, need_tid, need_qty)`.
 type StaticWareRow = (u32, u32, u32, u32, u32, u64, i32, u32, u32, u32);
 
-const INC_STAMINA_PILL: &[(u32, u64)] = &[
-    (3, 0), (5, 10), (7, 20), (9, 30), (11, 40), (13, 50), (15, 60), (17, 70), (999, 80),
-];
-const INC_EXP_BOOK: &[(u32, u64)] = &[
-    (2, 0), (4, 10), (6, 20), (8, 30), (10, 40), (12, 50), (14, 60), (16, 70), (999, 80),
-];
-const INC_REVIVE: &[(u32, u64)] = &[
-    (1, 0), (2, 10), (3, 20), (4, 30), (5, 40), (6, 50), (7, 60), (8, 70), (9, 80), (10, 90),
-];
+const INC_STAMINA_PILL: &[(u32, u64)] = &[(3, 0), (5, 10), (7, 20), (9, 30), (11, 40), (13, 50), (15, 60), (17, 70), (999, 80)];
+const INC_EXP_BOOK: &[(u32, u64)] = &[(2, 0), (4, 10), (6, 20), (8, 30), (10, 40), (12, 50), (14, 60), (16, 70), (999, 80)];
+const INC_REVIVE: &[(u32, u64)] = &[(1, 0), (2, 10), (3, 20), (4, 30), (5, 40), (6, 50), (7, 60), (8, 70), (9, 80), (10, 90)];
 const INC_COMPASS: &[(u32, u64)] = &[
     (3, 0), (6, 10), (9, 20), (12, 30), (15, 40), (18, 50), (21, 60), (24, 70),
     (27, 80), (30, 90), (33, 100), (36, 110), (39, 120), (42, 130), (45, 140), (99_999, 150),
 ];
-const INC_REBEL_TOKEN: &[(u32, u64)] = &[
-    (5, 0), (10, 5), (20, 10), (30, 20), (40, 25), (999, 30),
-];
+const INC_REBEL_TOKEN: &[(u32, u64)] = &[(5, 0), (10, 5), (20, 10), (30, 20), (40, 25), (999, 30)];
 const INC_PET_BOX: &[(u32, u64)] = &[(1, 0), (2, 20), (999, 40)];
 
-const VIP_BUY_PILL: &[(u32, u32)] = &[
-    (0, 5), (1, 14), (2, 17), (3, 18), (4, 19), (5, 20), (6, 22), (7, 24), (8, 26),
-    (9, 28), (10, 30), (11, 32), (12, 34), (13, 36), (14, 38), (15, 40), (16, 42),
-];
-const VIP_BUY_GOLD_BOX: &[(u32, u32)] = &[
-    (0, 0), (1, 1), (2, 3), (3, 5), (4, 7), (5, 9), (6, 11), (7, 13), (8, 15),
-    (9, 17), (10, 19), (11, 21), (12, 23), (13, 25), (14, 27), (15, 29), (16, 31),
-];
-const VIP_BUY_EXP_BOOK: &[(u32, u32)] = &[
-    (0, 0), (1, 2), (2, 4), (3, 6), (4, 8), (5, 10), (6, 12), (7, 14), (8, 16),
-    (9, 18), (10, 20), (11, 22), (12, 24), (13, 26), (14, 28), (15, 30), (16, 32),
-];
-const VIP_BUY_BLUE_TREAS: &[(u32, u32)] = &[
-    (0, 0), (1, 4), (2, 8), (3, 12), (4, 16), (5, 20), (6, 24), (7, 28), (8, 32),
-    (9, 36), (10, 40), (11, 44), (12, 48), (13, 52), (14, 56), (15, 60), (16, 64),
-];
-const VIP_BUY_REBEL: &[(u32, u32)] = &[
-    (0, 0), (1, 5), (2, 10), (3, 15), (4, 20), (5, 25), (6, 30), (7, 35), (8, 40),
-    (9, 45), (10, 50), (11, 55), (12, 60), (13, 65), (14, 70), (15, 75), (16, 80),
-];
+const VIP_BUY_PILL: &[(u32, u32)] = &[(0, 5), (1, 14), (2, 17), (3, 18), (4, 19), (5, 20), (6, 22), (7, 24), (8, 26), (9, 28), (10, 30), (11, 32), (12, 34), (13, 36), (14, 38), (15, 40), (16, 42)];
+const VIP_BUY_GOLD_BOX: &[(u32, u32)] = &[(0, 0), (1, 1), (2, 3), (3, 5), (4, 7), (5, 9), (6, 11), (7, 13), (8, 15), (9, 17), (10, 19), (11, 21), (12, 23), (13, 25), (14, 27), (15, 29), (16, 31)];
+const VIP_BUY_EXP_BOOK: &[(u32, u32)] = &[(0, 0), (1, 2), (2, 4), (3, 6), (4, 8), (5, 10), (6, 12), (7, 14), (8, 16), (9, 18), (10, 20), (11, 22), (12, 24), (13, 26), (14, 28), (15, 30), (16, 32)];
+const VIP_BUY_BLUE_TREAS: &[(u32, u32)] = &[(0, 0), (1, 4), (2, 8), (3, 12), (4, 16), (5, 20), (6, 24), (7, 28), (8, 32), (9, 36), (10, 40), (11, 44), (12, 48), (13, 52), (14, 56), (15, 60), (16, 64)];
+const VIP_BUY_REBEL: &[(u32, u32)] = &[(0, 0), (1, 5), (2, 10), (3, 15), (4, 20), (5, 25), (6, 30), (7, 35), (8, 40), (9, 45), (10, 50), (11, 55), (12, 60), (13, 65), (14, 70), (15, 75), (16, 80)];
 
-/// Complete 31-item `GoldShop` (`shop_type = 8`, `gold_ware.json` rows `1..=31`).
+struct ShopStaticData {
+    wares: HashMap<(u32, bool, u32), StaticWareRow>,
+    catalogs: HashMap<u32, Vec<StaticWareRow>>,
+}
+
+fn shop_static_data() -> &'static ShopStaticData {
+    static DATA: OnceLock<ShopStaticData> = OnceLock::new();
+    DATA.get_or_init(|| {
+        let raw = crate::decode_zlib_str(include_bytes!("data/shop_wares.tsv.zlib"));
+        let (wares_part, cat_part) = raw.split_once("\n---CATALOG---\n").expect("catalog section in shop_wares.tsv.zlib");
+        let mut wares = HashMap::with_capacity(4096);
+        for line in wares_part.lines() {
+            let mut it = line.split('\t');
+            let (Some(st), Some(tm), Some(id), Some(rt), Some(tid), Some(qty), Some(pt), Some(pr), Some(lim)) = (
+                it.next().and_then(|s| s.parse().ok()),
+                it.next().and_then(|s| s.parse::<u8>().ok()),
+                it.next().and_then(|s| s.parse().ok()),
+                it.next().and_then(|s| s.parse().ok()),
+                it.next().and_then(|s| s.parse().ok()),
+                it.next().and_then(|s| s.parse().ok()),
+                it.next().and_then(|s| s.parse().ok()),
+                it.next().and_then(|s| s.parse().ok()),
+                it.next().and_then(|s| s.parse().ok()),
+            ) else { continue };
+            wares.insert((st, tm != 0, id), (id, rt, tid, qty, pt, pr, lim, 0, 0, 0));
+        }
+        let mut catalogs: HashMap<u32, Vec<StaticWareRow>> = HashMap::with_capacity(32);
+        for line in cat_part.lines() {
+            let mut it = line.split('\t');
+            let (Some(ck), Some(id), Some(rt), Some(tid), Some(qty), Some(pt), Some(pr), Some(lim), Some(nk), Some(ntid), Some(nqty)) = (
+                it.next().and_then(|s| s.parse().ok()),
+                it.next().and_then(|s| s.parse().ok()),
+                it.next().and_then(|s| s.parse().ok()),
+                it.next().and_then(|s| s.parse().ok()),
+                it.next().and_then(|s| s.parse().ok()),
+                it.next().and_then(|s| s.parse().ok()),
+                it.next().and_then(|s| s.parse().ok()),
+                it.next().and_then(|s| s.parse().ok()),
+                it.next().and_then(|s| s.parse().ok()),
+                it.next().and_then(|s| s.parse().ok()),
+                it.next().and_then(|s| s.parse().ok()),
+            ) else { continue };
+            catalogs.entry(ck).or_default().push((id, rt, tid, qty, pt, pr, lim, nk, ntid, nqty));
+        }
+        ShopStaticData { wares, catalogs }
+    })
+}
+
+fn catalog_rows_for_shop(shop_type: u32, is_time_machine: bool) -> &'static [StaticWareRow] {
+    let key = match (shop_type, is_time_machine) {
+        (7, true) => 107,
+        (11, _) | (18, _) => 18,
+        (st @ (2 | 3 | 5 | 7 | 9 | 10 | 12..=17 | 19..=32 | 34 | 35), _) => st,
+        _ => 2,
+    };
+    shop_static_data().catalogs.get(&key).map_or(&[], Vec::as_slice)
+}
+
 fn build_gold_shop_offers() -> Vec<ShopOffer> {
-    const GOLD_ROWS: &[StaticWareRow] = &[
-        (1, 4, 22102, 1, 2, 20, 5, 0, 0, 0),
-        (2, 4, 22202, 1, 2, 20, 5, 0, 0, 0),
-        (3, 4, 30003, 1, 2, 50, 1, 0, 0, 0),
-        (4, 4, 30002, 1, 2, 20, 10, 0, 0, 0),
-        (5, 4, 30001, 1, 2, 10, -1, 0, 0, 0),
-        (6, 4, 30006, 1, 2, 50, -1, 0, 0, 0),
-        (7, 4, 30005, 1, 2, 20, -1, 0, 0, 0),
-        (8, 4, 30004, 1, 2, 10, -1, 0, 0, 0),
-        (9, 4, 17003, 1, 2, 20, 5, 0, 0, 0),
-        (10, 4, 181002, 1, 2, 100, -1, 0, 0, 0),
-        (11, 4, 181001, 1, 2, 20, 10, 0, 0, 0),
-        (12, 4, 10012, 1, 2, 5, 500, 0, 0, 0),
-        (13, 4, 10204, 1, 2, 20, 200, 0, 0, 0),
-        (14, 4, 16001, 1, 2, 20, -1, 0, 0, 0),
-        (15, 4, 15003, 1, 2, 10, -1, 0, 0, 0),
-        (16, 4, 15004, 1, 2, 30, -1, 0, 0, 0),
-        (17, 4, 15005, 10, 2, 20, 200, 0, 0, 0),
-        (18, 4, 15006, 1, 2, 10, -1, 0, 0, 0),
-        (19, 4, 15102, 1, 2, 10, 5, 0, 0, 0),
-        (20, 4, 15007, 1, 2, 5, 10, 0, 0, 0),
-        (21, 4, 10014, 10, 2, 5, 50, 0, 0, 0),
-        (22, 4, 15008, 1, 2, 50, 50, 0, 0, 0),
-        (23, 4, 36002, 1, 2, 60, 10, 0, 0, 0),
-        (24, 4, 15103, 1, 2, 50, 100, 0, 0, 0),
-        (25, 4, 29237, 1, 2, 1000, 1, 0, 0, 0),
-        (26, 37, 0, 100, 2, 100, 8, 0, 0, 0),
-        (27, 4, 28601, 1, 67, 50, 10, 0, 0, 0),
-        (28, 4, 28602, 1, 68, 200, 10, 0, 0, 0),
-        (29, 4, 28603, 1, 69, 300, 10, 0, 0, 0),
-        (30, 4, 28604, 1, 70, 400, 10, 0, 0, 0),
-        (31, 4, 28605, 1, 71, 500, 10, 0, 0, 0),
-    ];
-
-    GOLD_ROWS
+    shop_static_data()
+        .catalogs
+        .get(&8)
+        .map_or(&[][..], Vec::as_slice)
         .iter()
         .enumerate()
-        .map(|(i, &(id, rtype, tid, qty, pt, price, lim, _, _, _))| {
-            let increase_steps: &'static [(u32, u64)] = match id {
+        .map(|(i, &row)| {
+            let mut o = offer_from_static_row((i as u32) + 1, row);
+            o.increase_steps = match o.id {
                 1 | 2 => INC_STAMINA_PILL,
                 9 => INC_EXP_BOOK,
                 18 => INC_REVIVE,
@@ -3138,7 +1672,7 @@ fn build_gold_shop_offers() -> Vec<ShopOffer> {
                 23 => INC_PET_BOX,
                 _ => &[],
             };
-            let vip_buy_table: &'static [(u32, u32)] = match id {
+            o.vip_buy_table = match o.id {
                 1 | 2 => VIP_BUY_PILL,
                 3 => VIP_BUY_GOLD_BOX,
                 9 => VIP_BUY_EXP_BOOK,
@@ -3146,731 +1680,11 @@ fn build_gold_shop_offers() -> Vec<ShopOffer> {
                 20 => VIP_BUY_REBEL,
                 _ => &[],
             };
-            let vip_lv_inc = match id {
-                4 => 5,
-                19 => 3,
-                _ => 0,
-            };
-            ShopOffer {
-                idx: (i as u32) + 1,
-                id,
-                reward_type: rtype,
-                item_tid: tid,
-                item_qty: qty,
-                currency: ShopCurrency::from_price_type(pt),
-                unit_price: price,
-                max_buy: if lim < 0 { u32::MAX } else { lim as u32 },
-                bought: 0,
-                need_item: None,
-                increase_steps,
-                vip_lv_inc,
-                vip_buy_table,
-            }
+            o.vip_lv_inc = match o.id { 4 => 5, 19 => 3, _ => 0 };
+            o
         })
         .collect()
 }
-
-// Verified DB ware catalogs extracted from `shop.db`, `devil.db`, `soaring.db`, `clanCrossServer.db`, `timeMachine_shop.db`:
-const WARE_ARENA_2: &[StaticWareRow] = &[
-    (1, 4, 50109, 5, 9, 1500, -1, 0, 0, 0),
-    (2, 4, 50207, 5, 9, 1500, -1, 0, 0, 0),
-    (3, 4, 50306, 5, 9, 1500, -1, 0, 0, 0),
-    (4, 4, 50406, 5, 9, 1500, -1, 0, 0, 0),
-    (5, 4, 50107, 5, 9, 1500, -1, 0, 0, 0),
-    (6, 4, 50208, 5, 9, 1500, -1, 0, 0, 0),
-    (7, 4, 50307, 5, 9, 1500, -1, 0, 0, 0),
-    (8, 4, 50407, 5, 9, 1500, -1, 0, 0, 0),
-    (9, 4, 29101, 5, 9, 1250, 16, 0, 0, 0),
-    (11, 4, 50311, 5, 9, 1500, -1, 0, 0, 0),
-    (12, 4, 50411, 5, 9, 1500, -1, 0, 0, 0),
-    (13, 4, 50109, 5, 9, 1500, -1, 0, 0, 0),
-    (14, 4, 50213, 5, 9, 1500, -1, 0, 0, 0),
-    (15, 4, 50313, 5, 9, 1500, -1, 0, 0, 0),
-    (16, 4, 50415, 5, 9, 1500, -1, 0, 0, 0),
-    (17, 4, 50110, 5, 9, 1500, -1, 0, 0, 0),
-    (18, 4, 50216, 5, 9, 1500, -1, 0, 0, 0),
-    (19, 4, 50309, 5, 9, 1500, -1, 0, 0, 0),
-    (20, 4, 50413, 5, 9, 1500, -1, 0, 0, 0),
-    (21, 4, 50108, 5, 9, 1500, -1, 0, 0, 0),
-    (22, 4, 50210, 5, 9, 1500, -1, 0, 0, 0),
-    (23, 4, 50308, 5, 9, 1500, -1, 0, 0, 0),
-    (24, 4, 10029, 1, 9, 200, 25, 0, 0, 0),
-    (25, 4, 10010, 1, 9, 10, 100, 0, 0, 0),
-    (26, 4, 10010, 10, 9, 100, 10, 0, 0, 0),
-    (27, 4, 10010, 100, 9, 1000, 1, 0, 0, 0),
-    (28, 4, 15005, 1, 9, 20, 100, 0, 0, 0),
-    (29, 4, 15005, 10, 9, 200, 10, 0, 0, 0),
-    (30, 4, 15005, 50, 9, 1000, 2, 0, 0, 0),
-    (31, 4, 10029, 5, 9, 1000, 5, 0, 0, 0),
-    (32, 37, 0, 100, 9, 1000, 5, 0, 0, 0),
-    (33, 4, 18213, 1, 9, 3000, 1, 0, 0, 0),
-    (34, 4, 27824, 1, 9, 500, 16, 0, 0, 0),
-    (35, 4, 18242, 1, 9, 3000, 1, 0, 0, 0),
-    (101, 4, 10010, 50, 9, 0, 1, 0, 0, 0),
-    (102, 1, 0, 100000, 9, 100, 1, 0, 0, 0),
-    (103, 4, 143002, 1, 9, 300, 1, 0, 0, 0),
-    (104, 4, 33011, 1, 9, 400, 1, 0, 0, 0),
-    (105, 2, 0, 300, 9, 300, 1, 0, 0, 0),
-    (106, 1, 0, 200000, 9, 200, 1, 0, 0, 0),
-    (107, 4, 113002, 1, 9, 300, 1, 0, 0, 0),
-    (108, 4, 17004, 5, 9, 400, 1, 0, 0, 0),
-    (109, 2, 0, 400, 9, 400, 1, 0, 0, 0),
-    (110, 1, 0, 300000, 9, 300, 1, 0, 0, 0),
-    (111, 4, 30002, 10, 9, 250, 1, 0, 0, 0),
-    (112, 4, 30005, 10, 9, 250, 1, 0, 0, 0),
-    (113, 4, 181002, 5, 9, 500, 1, 0, 0, 0),
-    (114, 2, 0, 500, 9, 500, 1, 0, 0, 0),
-    (115, 1, 0, 500000, 9, 500, 1, 0, 0, 0),
-    (116, 4, 30003, 5, 9, 250, 1, 0, 0, 0),
-    (117, 4, 30006, 5, 9, 250, 1, 0, 0, 0),
-    (118, 4, 33006, 1, 9, 2000, 1, 0, 0, 0),
-    (119, 2, 0, 800, 9, 800, 1, 0, 0, 0),
-    (120, 4, 195001, 1, 9, 500, 1, 0, 0, 0),
-    (121, 4, 185001, 1, 9, 500, 1, 0, 0, 0),
-    (122, 4, 144003, 1, 9, 1000, 1, 0, 0, 0),
-    (123, 4, 114003, 1, 9, 1000, 1, 0, 0, 0),
-];
-
-const WARE_SOUL_3: &[StaticWareRow] = &[
-    (10001, 4, 181001, 1, 2, 20, 1, 0, 0, 0),
-    (10002, 4, 181001, 1, 15, 20, 1, 0, 0, 0),
-    (10004, 4, 10010, 50, 2, 50, 1, 0, 0, 0),
-    (10005, 4, 50106, 2, 15, 200, 1, 0, 0, 0),
-    (10006, 4, 50203, 2, 15, 200, 1, 0, 0, 0),
-    (10007, 4, 50312, 2, 15, 200, 1, 0, 0, 0),
-    (10008, 4, 50406, 2, 15, 200, 1, 0, 0, 0),
-    (10024, 4, 17002, 1, 15, 12, 1, 0, 0, 0),
-    (40001, 5, 108, 1, 2, 2000, 1, 0, 0, 0),
-    (40002, 5, 108, 1, 15, 2000, 1, 0, 0, 0),
-];
-
-const WARE_CLAN_5: &[StaticWareRow] = &[
-    (1, 15, 0, 100, 17, 1000, 5, 0, 0, 0),
-    (2, 4, 10010, 100, 17, 1000, 5, 0, 0, 0),
-    (3, 4, 181002, 1, 17, 1000, 5, 0, 0, 0),
-    (4, 4, 15005, 50, 17, 1000, 5, 0, 0, 0),
-    (5, 4, 10204, 5, 17, 1000, 5, 0, 0, 0),
-    (6, 4, 10014, 200, 17, 1000, 5, 0, 0, 0),
-    (7, 4, 10012, 20, 17, 1000, 5, 0, 0, 0),
-    (8, 4, 10014, 300, 17, 1500, 5, 0, 0, 0),
-    (9, 4, 19003, 1, 17, 500, 10, 0, 0, 0),
-    (10, 5, 103, 1, 17, 50000, 1, 0, 0, 0),
-    (11, 4, 50106, 5, 17, 1500, 20, 0, 0, 0),
-    (12, 4, 50203, 5, 17, 1500, 20, 0, 0, 0),
-    (13, 4, 50312, 5, 17, 1500, 20, 0, 0, 0),
-    (14, 4, 50409, 5, 17, 1500, 20, 0, 0, 0),
-    (15, 4, 29101, 5, 17, 1250, 16, 0, 0, 0),
-    (16, 4, 10029, 1, 17, 200, 25, 0, 0, 0),
-    (17, 4, 10031, 1, 17, 200, 25, 0, 0, 0),
-    (18, 4, 19007, 1, 17, 200, 25, 0, 0, 0),
-    (19, 4, 19010, 1, 17, 100, 25, 0, 0, 0),
-    (20, 37, 0, 100, 17, 1000, 3, 0, 0, 0),
-    (21, 4, 18101, 100, 38, 10000, 100, 0, 0, 0),
-    (22, 4, 18209, 1, 17, 3000, 1, 0, 0, 0),
-    (23, 4, 18225, 1, 38, 2000, 20, 0, 0, 0),
-    (101, 4, 31003, 10, 17, 400, 1, 0, 0, 0),
-    (102, 4, 134003, 1, 17, 1000, 1, 0, 0, 0),
-    (103, 1, 0, 300000, 17, 300, 1, 0, 0, 0),
-    (104, 2, 0, 500, 17, 500, 1, 0, 0, 0),
-    (105, 4, 33003, 5, 17, 500, 1, 0, 0, 0),
-    (106, 4, 10014, 3000, 17, 1500, 1, 0, 0, 0),
-    (107, 4, 15005, 1000, 17, 2000, 1, 0, 0, 0),
-    (108, 2, 0, 1000, 17, 1000, 1, 0, 0, 0),
-    (109, 4, 27600, 40, 17, 2000, 1, 0, 0, 0),
-];
-
-const WARE_TOWER_7: &[StaticWareRow] = &[
-    (1, 4, 19002, 1, 10, 10, 10, 0, 0, 0),
-    (2, 4, 10201, 1, 10, 20, 100, 0, 0, 0),
-    (3, 4, 10202, 1, 10, 40, 60, 0, 0, 0),
-    (4, 4, 10203, 1, 10, 100, 40, 0, 0, 0),
-    (5, 4, 10204, 1, 10, 200, 20, 0, 0, 0),
-    (6, 4, 10012, 1, 10, 50, 500, 0, 0, 0),
-    (7, 4, 3113001, 1, 10, 100, -1, 0, 0, 0),
-    (8, 4, 3123001, 1, 10, 100, -1, 0, 0, 0),
-    (9, 4, 3133001, 1, 10, 100, -1, 0, 0, 0),
-    (10, 4, 3143001, 1, 10, 100, -1, 0, 0, 0),
-    (11, 4, 3113002, 1, 10, 150, -1, 0, 0, 0),
-    (12, 4, 3123002, 1, 10, 150, -1, 0, 0, 0),
-    (13, 4, 3133002, 1, 10, 150, -1, 0, 0, 0),
-    (14, 4, 3143002, 1, 10, 150, -1, 0, 0, 0),
-    (15, 4, 3114001, 1, 10, 200, -1, 4, 19002, 1),
-    (16, 4, 3124001, 1, 10, 200, -1, 4, 19002, 1),
-    (17, 4, 3134001, 1, 10, 200, -1, 4, 19002, 1),
-    (18, 4, 3144001, 1, 10, 200, -1, 4, 19002, 1),
-    (19, 4, 3114002, 1, 10, 400, -1, 4, 19002, 2),
-    (20, 4, 3124002, 1, 10, 400, -1, 4, 19002, 2),
-    (21, 4, 3134002, 1, 10, 400, -1, 4, 19002, 2),
-    (22, 4, 3144002, 1, 10, 400, -1, 4, 19002, 2),
-    (23, 4, 3114003, 1, 10, 350, -1, 0, 0, 0),
-    (24, 4, 3124003, 1, 10, 350, -1, 0, 0, 0),
-    (25, 4, 3134003, 1, 10, 350, -1, 0, 0, 0),
-    (26, 4, 3144003, 1, 10, 350, -1, 0, 0, 0),
-    (27, 4, 3115001, 1, 10, 400, -1, 4, 19002, 2),
-    (28, 4, 3125001, 1, 10, 400, -1, 4, 19002, 2),
-    (29, 4, 3135001, 1, 10, 400, -1, 4, 19002, 2),
-    (30, 4, 3145001, 1, 10, 400, -1, 4, 19002, 2),
-    (31, 4, 3115002, 1, 10, 900, -1, 4, 19002, 3),
-    (32, 4, 3125002, 1, 10, 900, -1, 4, 19002, 3),
-    (33, 4, 3135002, 1, 10, 900, -1, 4, 19002, 3),
-    (34, 4, 3145002, 1, 10, 900, -1, 4, 19002, 3),
-    (35, 4, 3115003, 1, 10, 1600, 50, 4, 19002, 4),
-    (36, 4, 3125003, 1, 10, 1600, 50, 4, 19002, 4),
-    (37, 4, 3135003, 1, 10, 1600, 50, 4, 19002, 4),
-    (38, 4, 3145003, 1, 10, 1600, 50, 4, 19002, 4),
-    (39, 4, 10301, 1, 10, 500, 8, 0, 0, 0),
-    (40, 4, 10302, 1, 10, 2000, 4, 0, 0, 0),
-    (41, 4, 10303, 1, 10, 5000, 2, 0, 0, 0),
-    (42, 4, 18217, 1, 10, 3000, 1, 0, 0, 0),
-    (43, 4, 10033, 10, 10, 0, -1, 4, 115004, 1),
-    (44, 4, 10034, 10, 10, 0, -1, 4, 125004, 1),
-    (45, 4, 10035, 10, 10, 0, -1, 4, 135004, 1),
-    (46, 4, 10036, 10, 10, 0, -1, 4, 145004, 1),
-    (47, 4, 10033, 15, 10, 0, -1, 4, 115005, 1),
-    (48, 4, 10034, 15, 10, 0, -1, 4, 125005, 1),
-    (49, 4, 10035, 15, 10, 0, -1, 4, 135005, 1),
-    (50, 4, 10036, 15, 10, 0, -1, 4, 145005, 1),
-    (51, 4, 18223, 1, 10, 3000, 2, 0, 0, 0),
-    (52, 4, 1200101, 1, 10, 100, -1, 4, 19013, 400),
-    (53, 4, 1200201, 1, 10, 100, -1, 4, 19013, 400),
-    (54, 4, 1200301, 1, 10, 100, -1, 4, 19013, 400),
-    (55, 4, 1200401, 1, 10, 100, -1, 4, 19013, 400),
-    (56, 4, 18229, 1, 10, 20, -1, 4, 19013, 20),
-    (57, 4, 19030, 1, 10, 500, 50, 0, 0, 0),
-    (58, 4, 19031, 1, 10, 1000, 30, 0, 0, 0),
-    (101, 1, 0, 100000, 10, 100, 1, 0, 0, 0),
-    (102, 4, 123002, 1, 10, 300, 1, 0, 0, 0),
-    (103, 2, 0, 300, 10, 300, 1, 0, 0, 0),
-    (104, 4, 133002, 1, 10, 300, 1, 0, 0, 0),
-    (105, 2, 0, 400, 10, 400, 1, 0, 0, 0),
-    (106, 4, 124003, 1, 10, 1000, 1, 0, 0, 0),
-    (107, 4, 10203, 50, 10, 500, 1, 0, 0, 0),
-    (108, 2, 0, 500, 10, 500, 1, 0, 0, 0),
-    (109, 4, 10204, 50, 10, 1000, 1, 0, 0, 0),
-    (110, 4, 10012, 200, 10, 1000, 1, 0, 0, 0),
-    (111, 2, 0, 500, 10, 500, 1, 0, 0, 0),
-    (112, 4, 10204, 80, 10, 1600, 1, 0, 0, 0),
-    (113, 4, 10012, 300, 10, 1500, 1, 0, 0, 0),
-    (114, 2, 0, 500, 10, 500, 1, 0, 0, 0),
-    (115, 4, 10204, 80, 10, 1600, 1, 0, 0, 0),
-    (116, 4, 10012, 300, 10, 1500, 1, 0, 0, 0),
-    (117, 2, 0, 1000, 10, 1000, 1, 0, 0, 0),
-    (118, 4, 10204, 100, 10, 2000, 1, 0, 0, 0),
-    (119, 4, 10012, 500, 10, 2500, 1, 0, 0, 0),
-    (120, 4, 10204, 100, 10, 2000, 1, 0, 0, 0),
-    (121, 4, 10012, 500, 10, 2500, 1, 0, 0, 0),
-    (122, 4, 19002, 30, 10, 1500, 1, 0, 0, 0),
-    (123, 4, 10204, 100, 10, 2000, 1, 0, 0, 0),
-    (124, 2, 0, 1000, 10, 1000, 1, 0, 0, 0),
-    (125, 4, 21143, 1, 10, 500, 5, 0, 0, 0),
-    (126, 4, 15304, 1, 10, 200, 5, 0, 0, 0),
-    (127, 4, 19124, 1, 10, 500, 20, 0, 0, 0),
-    (128, 4, 19121, 1, 10, 3000, 1, 0, 0, 0),
-];
-
-const WARE_WORLDBOSS_9: &[StaticWareRow] = &[
-    (1, 4, 304001, 5, 2, 500, 1, 0, 0, 0),
-    (2, 4, 304001, 5, 23, 500, 1, 0, 0, 0),
-    (3, 4, 304002, 5, 2, 500, 1, 0, 0, 0),
-    (4, 4, 304002, 5, 23, 500, 1, 0, 0, 0),
-    (5, 4, 304003, 5, 23, 500, 1, 0, 0, 0),
-    (6, 4, 304004, 5, 23, 500, 1, 0, 0, 0),
-];
-
-/// `AwakeShop` (`shop_type = 10`, `jewel_ware.json` — real IDs start at `365`, fixing the P0 `id=1..3` crash!).
-const WARE_AWAKE_10: &[StaticWareRow] = &[
-    (365, 4, 3305415, 5, 2, 162, 1, 0, 0, 0),
-    (366, 4, 3305415, 5, 23, 1287, 1, 0, 0, 0),
-    (367, 4, 3305415, 5, 2, 163, 1, 0, 0, 0),
-    (368, 4, 3305415, 5, 23, 1288, 1, 0, 0, 0),
-    (369, 4, 3305106, 5, 20, 800, 1, 0, 0, 0),
-    (370, 4, 3305207, 5, 20, 800, 1, 0, 0, 0),
-    (371, 4, 3305306, 5, 23, 1000, 1, 0, 0, 0),
-    (372, 4, 3305406, 5, 20, 800, 1, 0, 0, 0),
-];
-
-const WARE_MYSTERY_12: &[StaticWareRow] = &[
-    (1, 4, 50108, 20, 2, 500, 1, 0, 0, 0),
-    (2, 4, 50108, 20, 15, 500, 1, 0, 0, 0),
-    (3, 4, 50110, 20, 2, 500, 1, 0, 0, 0),
-    (4, 4, 50110, 20, 15, 500, 1, 0, 0, 0),
-    (5, 4, 50209, 20, 15, 500, 1, 0, 0, 0),
-    (6, 4, 50308, 20, 15, 500, 1, 0, 0, 0),
-    (7, 4, 50408, 20, 2, 500, 1, 0, 0, 0),
-    (8, 4, 50213, 20, 15, 500, 1, 0, 0, 0),
-];
-
-const WARE_RENOWN_13: &[StaticWareRow] = &[
-    (1, 4, 50116, 1, 27, 400, 20, 0, 0, 0),
-    (2, 4, 50204, 1, 27, 400, 20, 0, 0, 0),
-    (3, 4, 50304, 1, 27, 400, 20, 0, 0, 0),
-    (4, 4, 50403, 1, 27, 400, 20, 0, 0, 0),
-    (5, 4, 50103, 1, 27, 400, 20, 0, 0, 0),
-    (6, 4, 50206, 1, 27, 400, 20, 0, 0, 0),
-    (7, 4, 50303, 1, 27, 400, 20, 0, 0, 0),
-    (8, 4, 50404, 1, 27, 400, 20, 0, 0, 0),
-    (9, 4, 50104, 1, 27, 400, 20, 0, 0, 0),
-    (10, 4, 50205, 1, 27, 400, 20, 0, 0, 0),
-    (11, 4, 50305, 1, 27, 400, 20, 0, 0, 0),
-    (12, 4, 50405, 1, 27, 400, 20, 0, 0, 0),
-    (13, 4, 50109, 5, 9, 15000, -1, 0, 0, 0),
-    (14, 4, 50213, 5, 9, 15000, -1, 0, 0, 0),
-    (15, 4, 50313, 5, 9, 15000, -1, 0, 0, 0),
-    (16, 4, 50415, 5, 9, 15000, -1, 0, 0, 0),
-    (17, 4, 50110, 5, 9, 15000, -1, 0, 0, 0),
-    (18, 4, 50216, 5, 9, 15000, -1, 0, 0, 0),
-    (19, 4, 50309, 5, 9, 15000, -1, 0, 0, 0),
-    (20, 4, 50413, 5, 9, 15000, -1, 0, 0, 0),
-    (21, 4, 50108, 5, 9, 15000, -1, 0, 0, 0),
-    (22, 4, 50210, 5, 9, 15000, -1, 0, 0, 0),
-    (23, 4, 50308, 5, 9, 15000, -1, 0, 0, 0),
-    (24, 4, 28401, 1, 27, 500, 10, 0, 0, 0),
-    (25, 1, 0, 50000, 27, 500, 100, 0, 0, 0),
-    (26, 4, 15008, 1, 27, 500, 50, 0, 0, 0),
-    (28, 4, 32002, 1, 27, 25000, 1, 0, 0, 0),
-    (29, 4, 200003, 1, 27, 200, 20, 0, 0, 0),
-    (30, 4, 15005, 50, 9, 10000, 2, 0, 0, 0),
-    (31, 1, 0, 50000, 9, 5000, -1, 0, 0, 0),
-    (32, 4, 181001, 1, 9, 2000, 20, 0, 0, 0),
-];
-
-const WARE_PET_14: &[StaticWareRow] = &[
-    (10001, 4, 10016, 2, 28, 4, 1, 0, 0, 0),
-    (10002, 4, 10017, 2, 28, 10, 1, 0, 0, 0),
-    (10003, 4, 10018, 1, 28, 20, 1, 0, 0, 0),
-    (10004, 4, 10018, 2, 28, 40, 1, 0, 0, 0),
-    (10005, 4, 10016, 5, 2, 20, 1, 0, 0, 0),
-    (20001, 4, 3430001, 1, 28, 20, 1, 0, 0, 0),
-    (20002, 4, 3430001, 2, 28, 40, 1, 0, 0, 0),
-];
-
-const WARE_HONOUR_15: &[StaticWareRow] = &[
-    (1, 4, 50102, 1, 29, 50, 320, 0, 0, 0),
-    (2, 4, 50202, 1, 29, 50, 320, 0, 0, 0),
-    (3, 4, 50302, 1, 29, 50, 320, 0, 0, 0),
-    (4, 4, 50402, 1, 29, 50, 320, 0, 0, 0),
-    (5, 4, 50101, 1, 29, 50, 320, 0, 0, 0),
-    (6, 4, 50201, 1, 29, 50, 320, 0, 0, 0),
-    (7, 4, 50301, 1, 29, 50, 320, 0, 0, 0),
-    (8, 4, 50401, 1, 29, 50, 320, 0, 0, 0),
-    (9, 4, 50115, 5, 9, 1500, -1, 0, 0, 0),
-    (10, 4, 50207, 5, 9, 1500, -1, 0, 0, 0),
-    (11, 4, 50311, 5, 9, 1500, -1, 0, 0, 0),
-    (12, 4, 50411, 5, 9, 1500, -1, 0, 0, 0),
-    (13, 4, 50109, 5, 9, 1500, -1, 0, 0, 0),
-    (14, 4, 50213, 5, 9, 1500, -1, 0, 0, 0),
-    (15, 4, 50313, 5, 9, 1500, -1, 0, 0, 0),
-    (16, 4, 50415, 5, 9, 1500, -1, 0, 0, 0),
-    (17, 4, 50110, 5, 9, 1500, -1, 0, 0, 0),
-    (18, 4, 50216, 5, 9, 1500, -1, 0, 0, 0),
-    (19, 4, 50309, 5, 9, 1500, -1, 0, 0, 0),
-    (20, 4, 50413, 5, 9, 1500, -1, 0, 0, 0),
-    (21, 4, 28400, 1, 29, 100, 15, 0, 0, 0),
-    (22, 4, 10023, 1, 29, 100, 15, 0, 0, 0),
-    (23, 4, 10024, 1, 29, 100, 15, 0, 0, 0),
-    (24, 4, 10025, 1, 29, 100, 15, 0, 0, 0),
-    (25, 4, 10015, 1, 29, 5, 350, 0, 0, 0),
-    (26, 4, 10010, 10, 9, 100, 10, 0, 0, 0),
-    (27, 4, 10010, 100, 9, 1000, 1, 0, 0, 0),
-    (28, 4, 15005, 1, 9, 20, 100, 0, 0, 0),
-    (29, 4, 15005, 10, 9, 200, 10, 0, 0, 0),
-    (30, 4, 15005, 50, 9, 1000, 2, 0, 0, 0),
-    (31, 1, 0, 50000, 29, 50, 150, 0, 0, 0),
-    (32, 15, 0, 50, 29, 50, 150, 0, 0, 0),
-];
-
-const WARE_SOLO_16: &[StaticWareRow] = &[
-    (1, 4, 10021, 1, 32, 20, 50, 0, 0, 0),
-    (2, 4, 28400, 1, 32, 100, 10, 0, 0, 0),
-    (3, 4, 10026, 1, 32, 100, 100, 0, 0, 0),
-    (4, 4, 10027, 1, 32, 100, 100, 0, 0, 0),
-    (62, 4, 50412, 5, 32, 1500, -1, 0, 0, 0),
-];
-
-const WARE_CROSS_17: &[StaticWareRow] = &[
-    (1, 4, 10021, 1, 31, 200, 300, 0, 0, 0),
-    (2, 4, 10022, 1, 31, 1000, 20, 0, 0, 0),
-    (3, 4, 10023, 1, 31, 1000, 20, 0, 0, 0),
-    (4, 4, 10024, 1, 31, 1000, 20, 0, 0, 0),
-    (5, 4, 10025, 1, 31, 1000, 20, 0, 0, 0),
-    (6, 4, 18234, 1, 57, 50, -1, 0, 0, 0),
-    (7, 4, 19028, 1, 57, 300, 1, 0, 0, 0),
-    (8, 4, 50407, 5, 9, 1500, -1, 0, 0, 0),
-    (9, 4, 50115, 5, 9, 1500, -1, 0, 0, 0),
-    (10, 4, 50207, 5, 9, 1500, -1, 0, 0, 0),
-    (11, 4, 50311, 5, 9, 1500, -1, 0, 0, 0),
-    (12, 4, 50411, 5, 9, 1500, -1, 0, 0, 0),
-    (13, 4, 50109, 5, 9, 1500, -1, 0, 0, 0),
-    (14, 4, 50213, 5, 9, 1500, -1, 0, 0, 0),
-    (15, 4, 50313, 5, 9, 1500, -1, 0, 0, 0),
-    (16, 4, 50415, 5, 9, 1500, -1, 0, 0, 0),
-    (17, 4, 50110, 5, 9, 1500, -1, 0, 0, 0),
-    (18, 4, 50216, 5, 9, 1500, -1, 0, 0, 0),
-    (19, 4, 50309, 5, 9, 1500, -1, 0, 0, 0),
-    (20, 4, 50413, 5, 9, 1500, -1, 0, 0, 0),
-    (21, 4, 50108, 5, 9, 1500, -1, 0, 0, 0),
-    (22, 4, 50210, 5, 9, 1500, -1, 0, 0, 0),
-    (23, 4, 50308, 5, 9, 1500, -1, 0, 0, 0),
-    (24, 4, 50412, 5, 9, 1500, -1, 0, 0, 0),
-    (25, 4, 10015, 1, 29, 5, 50, 0, 0, 0),
-    (26, 4, 10010, 10, 9, 100, 10, 0, 0, 0),
-    (27, 4, 10010, 100, 9, 1000, 1, 0, 0, 0),
-    (28, 4, 15005, 1, 9, 20, 100, 0, 0, 0),
-    (29, 4, 15005, 10, 9, 200, 10, 0, 0, 0),
-    (30, 4, 15005, 50, 9, 1000, 2, 0, 0, 0),
-    (31, 1, 0, 50000, 29, 50, 20, 0, 0, 0),
-    (32, 15, 0, 50, 29, 50, 20, 0, 0, 0),
-    (33, 4, 27961, 1, 63, 300, 25, 0, 0, 0),
-    (34, 4, 27960, 1, 63, 200, 45, 0, 0, 0),
-    (35, 4, 27959, 1, 63, 150, 70, 0, 0, 0),
-    (36, 4, 19050, 1, 63, 10, 1000, 0, 0, 0),
-    (37, 4, 19051, 1, 63, 50, 200, 0, 0, 0),
-    (38, 4, 19052, 1, 63, 10, 2000, 0, 0, 0),
-    (39, 4, 19066, 1, 31, 500, 140, 0, 0, 0),
-];
-
-const WARE_GODARM_18: &[StaticWareRow] = &[
-    (1, 4, 19008, 1, 33, 10, 100, 0, 0, 0),
-    (2, 4, 19007, 1, 33, 20, 50, 0, 0, 0),
-    (3, 4, 19011, 1, 33, 50, 50, 0, 0, 0),
-    (4, 4, 3500102, 1, 33, 40, 10, 0, 0, 0),
-    (5, 4, 3500103, 1, 33, 40, 10, 0, 0, 0),
-    (6, 4, 3500104, 1, 33, 40, 10, 0, 0, 0),
-    (7, 4, 3500201, 1, 33, 60, 20, 0, 0, 0),
-    (8, 4, 3500202, 1, 33, 60, 20, 0, 0, 0),
-    (9, 4, 3500203, 1, 33, 60, 20, 0, 0, 0),
-    (10, 4, 3500204, 1, 33, 60, 20, 0, 0, 0),
-    (11, 4, 3500205, 1, 33, 60, 20, 0, 0, 0),
-    (12, 4, 3500206, 1, 33, 60, 20, 0, 0, 0),
-    (13, 4, 3500207, 1, 33, 60, 20, 0, 0, 0),
-    (14, 4, 3500208, 1, 33, 60, 20, 0, 0, 0),
-    (15, 4, 3500301, 1, 33, 100, 30, 0, 0, 0),
-    (16, 4, 3500302, 1, 33, 100, 30, 0, 0, 0),
-    (17, 4, 3500303, 1, 33, 100, 30, 0, 0, 0),
-    (18, 4, 3500304, 1, 33, 100, 30, 0, 0, 0),
-    (19, 4, 3500305, 1, 33, 100, 30, 0, 0, 0),
-    (20, 4, 3500306, 1, 33, 100, 30, 0, 0, 0),
-    (21, 4, 3500307, 1, 33, 100, 30, 0, 0, 0),
-    (22, 4, 3500308, 1, 33, 100, 30, 0, 0, 0),
-    (23, 4, 1100101, 1, 33, 100, -1, 4, 19012, 100),
-    (24, 4, 1100102, 1, 33, 100, -1, 4, 19012, 100),
-    (25, 4, 1100103, 1, 33, 100, -1, 4, 19012, 100),
-    (26, 4, 1100104, 1, 33, 100, -1, 4, 19012, 100),
-    (27, 4, 19032, 1, 33, 50, 20, 0, 0, 0),
-    (28, 4, 19087, 1, 33, 50, 20, 0, 0, 0),
-    (29, 4, 19118, 1, 33, 50, 20, 0, 0, 0),
-    (30, 4, 19159, 1, 33, 50, 20, 0, 0, 0),
-    (31, 4, 19235, 1, 33, 50, 20, 0, 0, 0),
-];
-
-const WARE_GODANIMAL_19: &[StaticWareRow] = &[
-    (10001, 4, 3601001, 2, 34, 200, 1, 0, 0, 0),
-    (10002, 4, 3601001, 5, 34, 500, 1, 0, 0, 0),
-    (10003, 4, 3601001, 10, 34, 1000, 1, 0, 0, 0),
-    (10004, 4, 3602001, 1, 34, 150, 1, 0, 0, 0),
-    (10005, 4, 3602001, 2, 34, 300, 1, 0, 0, 0),
-    (10006, 4, 3603001, 2, 34, 200, 1, 0, 0, 0),
-    (10007, 4, 3603001, 5, 34, 500, 1, 0, 0, 0),
-    (10024, 4, 3602001, 5, 2, 750, 1, 0, 0, 0),
-];
-
-const WARE_HEROLEGEND_20: &[StaticWareRow] = &[
-    (10001, 4, 701001, 1, 39, 200, 5, 0, 0, 0),
-    (10002, 4, 701002, 1, 39, 200, 5, 0, 0, 0),
-    (10003, 4, 701003, 1, 39, 200, 5, 0, 0, 0),
-    (10004, 4, 701004, 1, 39, 200, 5, 0, 0, 0),
-    (10005, 4, 702001, 1, 39, 800, 2, 0, 0, 0),
-    (10006, 4, 703001, 1, 39, 2000, 1, 0, 0, 0),
-];
-
-const WARE_BROCHURE_21: &[StaticWareRow] = &[
-    (10001, 4, 10032, 1, 46, 100, 1, 0, 0, 0),
-    (10002, 4, 10032, 2, 46, 200, 1, 0, 0, 0),
-    (10003, 4, 10032, 5, 46, 500, 1, 0, 0, 0),
-    (10004, 4, 10032, 1, 2, 100, 1, 0, 0, 0),
-    (40001, 4, 3803001, 5, 46, 400, 1, 0, 0, 0),
-    (40002, 4, 3803002, 5, 46, 400, 1, 0, 0, 0),
-    (40003, 4, 3803001, 5, 2, 400, 1, 0, 0, 0),
-];
-
-const WARE_GEM_22: &[StaticWareRow] = &[
-    (10001, 4, 10039, 1, 50, 20, 1, 0, 0, 0),
-    (10002, 4, 10040, 1, 50, 50, 1, 0, 0, 0),
-    (10003, 4, 10041, 1, 50, 100, 1, 0, 0, 0),
-    (10004, 4, 10042, 5, 50, 25, 1, 0, 0, 0),
-    (20001, 4, 10039, 1, 2, 20, 1, 0, 0, 0),
-    (20002, 4, 10040, 1, 2, 50, 1, 0, 0, 0),
-    (20003, 4, 10041, 1, 2, 100, 1, 0, 0, 0),
-];
-
-const WARE_BINGFU_23: &[StaticWareRow] = &[
-    (10001, 4, 10046, 2, 2, 20, 1, 0, 0, 0),
-    (10002, 4, 10046, 4, 2, 40, 1, 0, 0, 0),
-    (10003, 4, 10046, 6, 2, 60, 1, 0, 0, 0),
-    (10004, 4, 10047, 1, 2, 20, 1, 0, 0, 0),
-    (10023, 4, 10046, 2, 53, 20, 1, 0, 0, 0),
-    (10024, 4, 10048, 1, 53, 50, 1, 0, 0, 0),
-    (10025, 4, 1301001, 5, 53, 200, 1, 0, 0, 0),
-];
-
-const WARE_CLASSICWAR_24: &[StaticWareRow] = &[
-    (1, 4, 19044, 1, 61, 50, 100, 0, 0, 0),
-    (2, 4, 19045, 1, 61, 100, 50, 0, 0, 0),
-    (3, 4, 39229, 1, 61, 300, 50, 0, 0, 0),
-    (4, 4, 39230, 1, 61, 300, 50, 0, 0, 0),
-    (12, 4, 39229, 2, 61, 480, 2, 0, 0, 0),
-];
-
-const WARE_DEVIL_25: &[StaticWareRow] = &[
-    (1, 4, 19062, 1, 64, 50, 450, 0, 0, 0),
-    (2, 4, 19064, 1, 64, 300, 14, 0, 0, 0),
-    (3, 4, 19071, 1, 64, 50, 300, 0, 0, 0),
-    (4, 4, 19073, 1, 64, 300, 7, 0, 0, 0),
-    (9, 4, 19224, 1, 64, 300, 7, 0, 0, 0),
-];
-
-const WARE_NATIONALWAR_26: &[StaticWareRow] = &[
-    (1, 4, 19066, 1, 66, 500, 300, 0, 0, 0),
-    (2, 4, 19069, 1, 66, 3000, 14, 0, 0, 0),
-    (3, 4, 28040, 1, 66, 1000, 50, 0, 0, 0),
-    (4, 4, 28041, 1, 66, 2000, 30, 0, 0, 0),
-];
-
-/// `ExchangeShop` (`shop_type = 27`, `exchange_ware.json` — hero sacrifices `1..=8` & item exchanges `9..=38`).
-const WARE_EXCHANGE_27: &[StaticWareRow] = &[
-    (1, 4, 19081, 1, 10, 0, -1, 5, 101, 1),
-    (2, 4, 19081, 1, 10, 0, -1, 5, 102, 1),
-    (3, 4, 19081, 1, 10, 0, -1, 5, 201, 1),
-    (4, 4, 19081, 1, 10, 0, -1, 5, 202, 1),
-    (5, 4, 19081, 1, 10, 0, -1, 5, 301, 1),
-    (6, 4, 19081, 1, 10, 0, -1, 5, 302, 1),
-    (7, 4, 19081, 1, 10, 0, -1, 5, 401, 1),
-    (8, 4, 19081, 1, 10, 0, -1, 5, 402, 1),
-    (9, 4, 50101, 80, 10, 0, -1, 4, 19081, 1),
-    (10, 4, 50102, 80, 10, 0, -1, 4, 19081, 1),
-    (38, 4, 19114, 1, 10, 0, -1, 4, 1850013, 60),
-];
-
-const WARE_UNIFY_28: &[StaticWareRow] = &[
-    (1, 4, 19087, 1, 72, 75, 200, 0, 0, 0),
-    (2, 4, 19088, 1, 72, 75, 200, 0, 0, 0),
-    (3, 4, 28058, 1, 72, 75, 200, 0, 0, 0),
-    (4, 4, 29033, 1, 72, 150, 150, 0, 0, 0),
-    (9, 4, 27878, 1, 72, 315, 60, 0, 0, 0),
-];
-
-const WARE_FIRSTRIDE_29: &[StaticWareRow] = &[
-    (1, 4, 19092, 1, 77, 50, 200, 0, 0, 0),
-    (2, 4, 28686, 1, 77, 50, 200, 0, 0, 0),
-    (3, 4, 19071, 1, 77, 50, 200, 0, 0, 0),
-    (4, 4, 19102, 1, 77, 50, 200, 0, 0, 0),
-    (11, 4, 27878, 1, 77, 150, 60, 0, 0, 0),
-];
-
-const WARE_SOARING_30: &[StaticWareRow] = &[
-    (1, 4, 19107, 1, 78, 300, 7, 0, 0, 0),
-    (2, 4, 19108, 1, 78, 50, 300, 0, 0, 0),
-    (3, 4, 19110, 1, 78, 600, 7, 0, 0, 0),
-    (4, 4, 19111, 1, 78, 50, 70, 0, 0, 0),
-    (21, 4, 19237, 1, 78, 300, 10, 0, 0, 0),
-];
-
-const WARE_CROSS_CLAN_31: &[StaticWareRow] = &[
-    (1, 4, 19144, 20, 81, 2500, 1, 0, 0, 0),
-    (2, 4, 28653, 50, 81, 2500, 1, 0, 0, 0),
-    (3, 4, 10010, 20000, 81, 2500, 1, 0, 0, 0),
-    (4, 4, 24992, 50, 81, 3500, 1, 0, 0, 0),
-    (16, 4, 5320001, 1, 81, 150, 25, 0, 0, 0),
-];
-
-const WARE_QUSHUIYAN_32: &[StaticWareRow] = &[
-    (1, 4, 16012, 1, 82, 100, 10, 0, 0, 0),
-    (2, 4, 22102, 2, 82, 50, 20, 0, 0, 0),
-];
-
-const WARE_TM_TREASURE_34: &[StaticWareRow] = &[
-    (1, 4, 5201001, 1, 201, 50, 800, 0, 0, 0),
-    (2, 4, 5201002, 1, 201, 100, 400, 0, 0, 0),
-    (3, 4, 5201003, 1, 201, 15000, 4, 0, 0, 0),
-    (4, 4, 5201004, 1, 201, 25000, 3, 0, 0, 0),
-    (5, 4, 5201005, 1, 201, 35000, 2, 0, 0, 0),
-    (6, 4, 5201006, 1, 201, 45000, 1, 0, 0, 0),
-    (7, 4, 5201007, 1, 201, 55000, 1, 0, 0, 0),
-    (8, 4, 5201008, 1, 201, 500, 80, 0, 0, 0),
-    (9, 4, 5201009, 1, 201, 650, 60, 0, 0, 0),
-    (10, 4, 5201010, 1, 201, 500, 80, 0, 0, 0),
-    (11, 4, 5201011, 1, 201, 10000, 4, 0, 0, 0),
-    (12, 4, 5201012, 1, 201, 160, -1, 0, 0, 0),
-    (13, 4, 5201029, 1, 201, 600, 50, 0, 0, 0),
-    (14, 4, 5201014, 1, 201, 60, -1, 0, 0, 0),
-    (15, 4, 5201015, 1, 201, 400, -1, 0, 0, 0),
-    (16, 4, 5201016, 1, 201, 50, -1, 0, 0, 0),
-    (17, 4, 5201017, 1, 201, 60, -1, 0, 0, 0),
-    (18, 4, 5201018, 1, 201, 75, -1, 0, 0, 0),
-    (19, 4, 5201030, 1, 201, 100, -1, 0, 0, 0),
-    (20, 4, 5201036, 1, 201, 100, -1, 0, 0, 0),
-];
-
-const WARE_IRONGOLD_35: &[StaticWareRow] = &[
-    (1, 4, 19245, 1, 106, 50, 300, 0, 0, 0),
-    (2, 4, 19247, 1, 106, 300, 10, 0, 0, 0),
-    (3, 4, 19248, 1, 106, 50, 300, 0, 0, 0),
-    (4, 4, 19250, 1, 106, 300, 10, 0, 0, 0),
-];
-
-const WARE_TM_TOWER_7: &[StaticWareRow] = &[
-    (1, 1, 0, 50000000, 10, 10000, -1, 0, 0, 0),
-    (2, 4, 17004, 1000, 10, 20000, -1, 0, 0, 0),
-    (3, 4, 10010, 100000, 10, 10000, -1, 0, 0, 0),
-    (4, 4, 10029, 1000, 10, 10000, -1, 0, 0, 0),
-    (5, 4, 10031, 1000, 10, 10000, -1, 0, 0, 0),
-    (6, 4, 10204, 5000, 10, 20000, -1, 0, 0, 0),
-    (7, 4, 10021, 5000, 10, 20000, -1, 0, 0, 0),
-    (8, 4, 10022, 1000, 10, 20000, -1, 0, 0, 0),
-    (9, 4, 10023, 1000, 10, 20000, -1, 0, 0, 0),
-    (10, 4, 10024, 1000, 10, 20000, -1, 0, 0, 0),
-    (11, 4, 10025, 1000, 10, 20000, -1, 0, 0, 0),
-    (12, 4, 10033, 10, 10, 20000, -1, 0, 0, 0),
-    (13, 4, 10034, 10, 10, 20000, -1, 0, 0, 0),
-    (14, 4, 10035, 10, 10, 20000, -1, 0, 0, 0),
-    (15, 4, 10036, 10, 10, 20000, -1, 0, 0, 0),
-    (16, 4, 181002, 5000, 10, 20000, -1, 0, 0, 0),
-    (17, 4, 10012, 50000, 10, 20000, -1, 0, 0, 0),
-    (18, 4, 19007, 5000, 10, 20000, -1, 0, 0, 0),
-    (19, 4, 19008, 5000, 10, 20000, -1, 0, 0, 0),
-    (20, 4, 1100101, 10, 10, 20000, -1, 0, 0, 0),
-    (21, 4, 1100102, 10, 10, 20000, -1, 0, 0, 0),
-    (22, 4, 1100103, 10, 10, 20000, -1, 0, 0, 0),
-    (23, 4, 1100104, 10, 10, 20000, -1, 0, 0, 0),
-    (24, 4, 10014, 15000, 10, 20000, -1, 0, 0, 0),
-    (25, 4, 10028, 1000, 10, 20000, -1, 0, 0, 0),
-    (26, 4, 10026, 1000, 10, 20000, -1, 0, 0, 0),
-    (27, 4, 10027, 1000, 10, 20000, -1, 0, 0, 0),
-    (28, 4, 18201, 1000, 10, 12000, -1, 0, 0, 0),
-    (29, 4, 18209, 10, 10, 12000, -1, 0, 0, 0),
-    (30, 4, 18234, 1000, 10, 12000, -1, 0, 0, 0),
-    (31, 4, 19028, 10, 10, 20000, -1, 0, 0, 0),
-    (32, 4, 19062, 1000, 10, 12000, -1, 0, 0, 0),
-    (33, 4, 19064, 10, 10, 30000, -1, 0, 0, 0),
-    (34, 4, 18219, 1000, 10, 12000, -1, 0, 0, 0),
-    (35, 4, 18220, 1000, 10, 12000, -1, 0, 0, 0),
-    (36, 4, 18221, 1000, 10, 12000, -1, 0, 0, 0),
-    (37, 4, 18222, 1000, 10, 12000, -1, 0, 0, 0),
-    (38, 4, 18223, 10, 10, 12000, -1, 0, 0, 0),
-    (39, 4, 19038, 1000, 10, 20000, -1, 0, 0, 0),
-    (40, 4, 19039, 1000, 10, 20000, -1, 0, 0, 0),
-    (41, 4, 19040, 1000, 10, 20000, -1, 0, 0, 0),
-    (42, 4, 19041, 1000, 10, 20000, -1, 0, 0, 0),
-    (43, 4, 19043, 10, 10, 20000, -1, 0, 0, 0),
-    (44, 4, 19075, 1000, 10, 30000, -1, 0, 0, 0),
-    (45, 4, 19076, 1000, 10, 30000, -1, 0, 0, 0),
-    (46, 4, 19077, 1000, 10, 30000, -1, 0, 0, 0),
-    (47, 4, 19078, 1000, 10, 30000, -1, 0, 0, 0),
-    (48, 4, 19080, 10, 10, 30000, -1, 0, 0, 0),
-    (49, 4, 18215, 1000, 10, 4000, -1, 0, 0, 0),
-    (50, 4, 18216, 1000, 10, 4000, -1, 0, 0, 0),
-    (51, 4, 18217, 10, 10, 12000, -1, 0, 0, 0),
-    (52, 4, 18239, 1000, 10, 8000, -1, 0, 0, 0),
-    (53, 4, 18240, 1000, 10, 8000, -1, 0, 0, 0),
-    (54, 4, 18242, 10, 10, 16000, -1, 0, 0, 0),
-    (55, 4, 19083, 1000, 10, 12000, -1, 0, 0, 0),
-    (56, 4, 19084, 1000, 10, 12000, -1, 0, 0, 0),
-    (57, 4, 19086, 10, 10, 20000, -1, 0, 0, 0),
-    (58, 4, 19032, 1000, 10, 8000, -1, 0, 0, 0),
-    (59, 4, 19087, 1000, 10, 12000, -1, 0, 0, 0),
-    (60, 4, 18211, 1000, 10, 8000, -1, 0, 0, 0),
-    (61, 4, 18213, 10, 10, 12000, -1, 0, 0, 0),
-    (62, 4, 18236, 1000, 10, 12000, -1, 0, 0, 0),
-    (63, 4, 18238, 10, 10, 16000, -1, 0, 0, 0),
-    (64, 4, 19071, 1000, 10, 20000, -1, 0, 0, 0),
-    (65, 4, 19073, 10, 10, 20000, -1, 0, 0, 0),
-    (66, 4, 115004, 1, 10, 15000, -1, 0, 0, 0),
-    (67, 4, 125004, 1, 10, 15000, -1, 0, 0, 0),
-    (68, 4, 135004, 1, 10, 15000, -1, 0, 0, 0),
-    (69, 4, 145004, 1, 10, 15000, -1, 0, 0, 0),
-    (70, 4, 185001, 1, 10, 15000, -1, 0, 0, 0),
-    (71, 4, 185002, 1, 10, 15000, -1, 0, 0, 0),
-    (72, 4, 185003, 1, 10, 15000, -1, 0, 0, 0),
-    (73, 4, 185004, 1, 10, 15000, -1, 0, 0, 0),
-    (74, 4, 195001, 1, 10, 15000, -1, 0, 0, 0),
-    (75, 4, 195002, 1, 10, 15000, -1, 0, 0, 0),
-    (76, 4, 195003, 1, 10, 15000, -1, 0, 0, 0),
-    (77, 4, 195004, 1, 10, 15000, -1, 0, 0, 0),
-    (78, 4, 305010, 1, 10, 15000, -1, 0, 0, 0),
-    (79, 4, 305020, 1, 10, 15000, -1, 0, 0, 0),
-    (80, 4, 305103, 1, 10, 15000, -1, 0, 0, 0),
-    (81, 4, 305104, 1, 10, 15000, -1, 0, 0, 0),
-    (82, 4, 305106, 1, 10, 15000, -1, 0, 0, 0),
-    (83, 4, 305107, 1, 10, 15000, -1, 0, 0, 0),
-    (84, 4, 305109, 1, 10, 15000, -1, 0, 0, 0),
-    (85, 4, 305116, 1, 10, 15000, -1, 0, 0, 0),
-    (86, 4, 305203, 1, 10, 15000, -1, 0, 0, 0),
-    (87, 4, 305204, 1, 10, 15000, -1, 0, 0, 0),
-    (88, 4, 305205, 1, 10, 15000, -1, 0, 0, 0),
-    (89, 4, 305206, 1, 10, 15000, -1, 0, 0, 0),
-    (90, 4, 305207, 1, 10, 15000, -1, 0, 0, 0),
-    (91, 4, 305208, 1, 10, 15000, -1, 0, 0, 0),
-    (92, 4, 305303, 1, 10, 15000, -1, 0, 0, 0),
-    (93, 4, 305304, 1, 10, 15000, -1, 0, 0, 0),
-    (94, 4, 305305, 1, 10, 15000, -1, 0, 0, 0),
-    (95, 4, 305306, 1, 10, 15000, -1, 0, 0, 0),
-    (96, 4, 305307, 1, 10, 15000, -1, 0, 0, 0),
-    (97, 4, 305312, 1, 10, 15000, -1, 0, 0, 0),
-    (98, 4, 305403, 1, 10, 15000, -1, 0, 0, 0),
-    (99, 4, 305404, 1, 10, 15000, -1, 0, 0, 0),
-    (100, 4, 305405, 1, 10, 15000, -1, 0, 0, 0),
-    (101, 4, 305406, 1, 10, 15000, -1, 0, 0, 0),
-    (102, 4, 305407, 1, 10, 15000, -1, 0, 0, 0),
-    (103, 4, 305409, 1, 10, 15000, -1, 0, 0, 0),
-    (104, 4, 305101, 1, 10, 15000, -1, 0, 0, 0),
-    (105, 4, 305102, 1, 10, 15000, -1, 0, 0, 0),
-    (106, 4, 305201, 1, 10, 15000, -1, 0, 0, 0),
-    (107, 4, 305202, 1, 10, 15000, -1, 0, 0, 0),
-    (108, 4, 305301, 1, 10, 15000, -1, 0, 0, 0),
-    (109, 4, 305302, 1, 10, 15000, -1, 0, 0, 0),
-    (110, 4, 305401, 1, 10, 15000, -1, 0, 0, 0),
-    (111, 4, 305402, 1, 10, 15000, -1, 0, 0, 0),
-    (112, 4, 500401, 1, 10, 15000, -1, 0, 0, 0),
-    (113, 4, 500402, 1, 10, 15000, -1, 0, 0, 0),
-    (114, 4, 500403, 1, 10, 15000, -1, 0, 0, 0),
-    (115, 4, 500404, 1, 10, 15000, -1, 0, 0, 0),
-    (116, 4, 500405, 1, 10, 15000, -1, 0, 0, 0),
-    (117, 4, 500406, 1, 10, 15000, -1, 0, 0, 0),
-    (118, 4, 500407, 1, 10, 15000, -1, 0, 0, 0),
-    (119, 4, 500408, 1, 10, 15000, -1, 0, 0, 0),
-    (120, 4, 500501, 1, 10, 30000, -1, 0, 0, 0),
-    (121, 4, 500502, 1, 10, 30000, -1, 0, 0, 0),
-    (122, 4, 19108, 1000, 10, 30000, -1, 0, 0, 0),
-    (123, 4, 19110, 10, 10, 40000, -1, 0, 0, 0),
-    (124, 4, 19105, 1000, 10, 20000, -1, 0, 0, 0),
-    (125, 4, 19107, 10, 10, 20000, -1, 0, 0, 0),
-    (126, 4, 19115, 1000, 10, 10000, -1, 0, 0, 0),
-    (127, 4, 19117, 10, 10, 10000, -1, 0, 0, 0),
-    (128, 4, 19118, 1000, 10, 40000, -1, 0, 0, 0),
-    (129, 4, 19120, 10, 10, 40000, -1, 0, 0, 0),
-    (130, 4, 19111, 1000, 10, 40000, -1, 0, 0, 0),
-    (131, 4, 19113, 10, 10, 40000, -1, 0, 0, 0),
-    (901, 4, 115004, 1, 10, 1, 1, 0, 0, 0),
-    (902, 4, 125004, 1, 10, 1, 1, 0, 0, 0),
-    (903, 4, 135004, 1, 10, 1, 1, 0, 0, 0),
-    (904, 4, 145004, 1, 10, 1, 1, 0, 0, 0),
-    (905, 4, 195001, 1, 10, 1, 1, 0, 0, 0),
-    (906, 4, 185001, 1, 10, 1, 1, 0, 0, 0),
-    (907, 1, 0, 50000000, 10, 1, 1, 0, 0, 0),
-    (908, 4, 17004, 500, 10, 1, 1, 0, 0, 0),
-    (909, 4, 10010, 100000, 10, 1, 1, 0, 0, 0),
-    (910, 4, 10204, 2500, 10, 1, 1, 0, 0, 0),
-    (911, 4, 10021, 2500, 10, 1, 1, 0, 0, 0),
-    (912, 4, 10012, 25000, 10, 1, 1, 0, 0, 0),
-    (913, 4, 19007, 2500, 10, 1, 1, 0, 0, 0),
-    (914, 4, 19008, 2500, 10, 1, 1, 0, 0, 0),
-    (915, 4, 10014, 7500, 10, 1, 1, 0, 0, 0),
-    (916, 4, 10028, 500, 10, 1, 1, 0, 0, 0),
-    (917, 4, 500501, 1, 10, 1, 1, 0, 0, 0),
-    (918, 4, 500502, 1, 10, 1, 1, 0, 0, 0),
-    (919, 4, 305010, 1, 10, 1, 1, 0, 0, 0),
-    (920, 4, 305020, 1, 10, 1, 1, 0, 0, 0),
-];
 
 #[derive(Debug, Clone, Copy)]
 struct ShopTypeConfig {
@@ -3885,209 +1699,37 @@ struct ShopTypeConfig {
 }
 
 fn config_for_shop_type(shop_type: u32) -> ShopTypeConfig {
-    match shop_type {
-        1 => ShopTypeConfig {
-            is_random_refresh: true,
-            slot_count: 6,
-            free_upper_limit: 3,
-            free_cd_secs: 7_200,
-            refresh_token_qty: 1,
-            refresh_res_type: None,
-            refresh_price: 20,
-            daily_refresh_limit: 40,
-        },
-        3 => ShopTypeConfig {
-            is_random_refresh: true,
-            slot_count: 6,
-            free_upper_limit: 10,
-            free_cd_secs: 7_200,
-            refresh_token_qty: 1,
-            refresh_res_type: Some(15),
-            refresh_price: 20,
-            daily_refresh_limit: 40,
-        },
-        10 => ShopTypeConfig {
-            is_random_refresh: true,
-            slot_count: 6,
-            free_upper_limit: 10,
-            free_cd_secs: 7_200,
-            refresh_token_qty: 1,
-            refresh_res_type: Some(23),
-            refresh_price: 200,
-            daily_refresh_limit: 20,
-        },
-        12 => ShopTypeConfig {
-            is_random_refresh: true,
-            slot_count: 6,
-            free_upper_limit: 0,
-            free_cd_secs: 7_200,
-            refresh_token_qty: 2,
-            refresh_res_type: None,
-            refresh_price: 100,
-            daily_refresh_limit: 20,
-        },
-        14 => ShopTypeConfig {
-            is_random_refresh: true,
-            slot_count: 6,
-            free_upper_limit: 10,
-            free_cd_secs: 7_200,
-            refresh_token_qty: 1,
-            refresh_res_type: Some(28),
-            refresh_price: 20,
-            daily_refresh_limit: 18,
-        },
-        19 => ShopTypeConfig {
-            is_random_refresh: true,
-            slot_count: 8,
-            free_upper_limit: 10,
-            free_cd_secs: 7_200,
-            refresh_token_qty: 1,
-            refresh_res_type: Some(34),
-            refresh_price: 20,
-            daily_refresh_limit: 15,
-        },
-        21 => ShopTypeConfig {
-            is_random_refresh: true,
-            slot_count: 6,
-            free_upper_limit: 10,
-            free_cd_secs: 7_200,
-            refresh_token_qty: 1,
-            refresh_res_type: Some(46),
-            refresh_price: 20,
-            daily_refresh_limit: 20,
-        },
-        22 => ShopTypeConfig {
-            is_random_refresh: true,
-            slot_count: 6,
-            free_upper_limit: 10,
-            free_cd_secs: 21_600,
-            refresh_token_qty: 1,
-            refresh_res_type: Some(50),
-            refresh_price: 20,
-            daily_refresh_limit: 20,
-        },
-        23 => ShopTypeConfig {
-            is_random_refresh: true,
-            slot_count: 6,
-            free_upper_limit: 10,
-            free_cd_secs: 21_600,
-            refresh_token_qty: 1,
-            refresh_res_type: Some(53),
-            refresh_price: 20,
-            daily_refresh_limit: 30,
-        },
-        _ => ShopTypeConfig {
-            is_random_refresh: false,
-            slot_count: 0,
-            free_upper_limit: 0,
-            free_cd_secs: 86_400,
-            refresh_token_qty: 0,
-            refresh_res_type: None,
-            refresh_price: 20,
-            daily_refresh_limit: 20,
-        },
-    }
+    let (is_random_refresh, slot_count, free_upper_limit, free_cd_secs, refresh_token_qty, refresh_res_type, refresh_price, daily_refresh_limit) = match shop_type {
+        1  => (true,  6,  3,  7_200, 1, None,     20, 40),
+        3  => (true,  6, 10,  7_200, 1, Some(15), 20, 40),
+        10 => (true,  6, 10,  7_200, 1, Some(23), 200, 20),
+        12 => (true,  6,  0,  7_200, 2, None,    100, 20),
+        14 => (true,  6, 10,  7_200, 1, Some(28), 20, 18),
+        19 => (true,  8, 10,  7_200, 1, Some(34), 20, 15),
+        21 => (true,  6, 10,  7_200, 1, Some(46), 20, 20),
+        22 => (true,  6, 10, 21_600, 1, Some(50), 20, 20),
+        23 => (true,  6, 10, 21_600, 1, Some(53), 20, 30),
+        _  => (false, 0,  0, 86_400, 0, None,     20, 20),
+    };
+    ShopTypeConfig { is_random_refresh, slot_count, free_upper_limit, free_cd_secs, refresh_token_qty, refresh_res_type, refresh_price, daily_refresh_limit }
 }
 
 fn offer_from_static_row(idx: u32, row: StaticWareRow) -> ShopOffer {
-    let (id, rtype, tid, qty, pt, price, lim, nkind, ntid, nqty) = row;
+    let (id, reward_type, item_tid, item_qty, pt, unit_price, lim, nkind, ntid, nqty) = row;
     ShopOffer {
         idx,
         id,
-        reward_type: rtype,
-        item_tid: tid,
-        item_qty: qty,
+        reward_type,
+        item_tid,
+        item_qty,
         currency: ShopCurrency::from_price_type(pt),
-        unit_price: price,
+        unit_price,
         max_buy: if lim < 0 { u32::MAX } else { lim as u32 },
         bought: 0,
-        need_item: if nkind > 0 {
-            Some(ShopNeedItem {
-                kind: nkind,
-                tid: ntid,
-                qty: nqty,
-            })
-        } else {
-            None
-        },
+        need_item: (nkind > 0).then_some(ShopNeedItem { kind: nkind, tid: ntid, qty: nqty }),
         increase_steps: &[],
         vip_lv_inc: 0,
         vip_buy_table: &[],
-    }
-}
-
-static SHOP_WARES_TABLE: std::sync::OnceLock<
-    std::collections::HashMap<(u32, bool, u32), StaticWareRow>,
-> = std::sync::OnceLock::new();
-
-fn shop_wares_table() -> &'static std::collections::HashMap<(u32, bool, u32), StaticWareRow> {
-    SHOP_WARES_TABLE.get_or_init(|| {
-        let mut map = std::collections::HashMap::with_capacity(4096);
-        for line in include_str!("data/shop_wares.tsv").lines() {
-            let mut it = line.split('\t');
-            let (
-                Some(st),
-                Some(tm),
-                Some(id),
-                Some(rt),
-                Some(tid),
-                Some(qty),
-                Some(pt),
-                Some(pr),
-                Some(lim),
-            ) = (
-                it.next().and_then(|s| s.parse::<u32>().ok()),
-                it.next().and_then(|s| s.parse::<u8>().ok()),
-                it.next().and_then(|s| s.parse::<u32>().ok()),
-                it.next().and_then(|s| s.parse::<u32>().ok()),
-                it.next().and_then(|s| s.parse::<u32>().ok()),
-                it.next().and_then(|s| s.parse::<u32>().ok()),
-                it.next().and_then(|s| s.parse::<u32>().ok()),
-                it.next().and_then(|s| s.parse::<u64>().ok()),
-                it.next().and_then(|s| s.parse::<i32>().ok()),
-            )
-            else {
-                continue;
-            };
-            map.insert((st, tm != 0, id), (id, rt, tid, qty, pt, pr, lim, 0, 0, 0));
-        }
-        map
-    })
-}
-
-fn catalog_rows_for_shop(shop_type: u32, is_time_machine: bool) -> &'static [StaticWareRow] {
-    match (shop_type, is_time_machine) {
-        (7, true) => WARE_TM_TOWER_7,
-        (2, _) => WARE_ARENA_2,
-        (3, _) => WARE_SOUL_3,
-        (5, _) => WARE_CLAN_5,
-        (7, false) => WARE_TOWER_7,
-        (9, _) => WARE_WORLDBOSS_9,
-        (10, _) => WARE_AWAKE_10,
-        (11, _) | (18, _) => WARE_GODARM_18,
-        (12, _) => WARE_MYSTERY_12,
-        (13, _) => WARE_RENOWN_13,
-        (14, _) => WARE_PET_14,
-        (15, _) => WARE_HONOUR_15,
-        (16, _) => WARE_SOLO_16,
-        (17, _) => WARE_CROSS_17,
-        (19, _) => WARE_GODANIMAL_19,
-        (20, _) => WARE_HEROLEGEND_20,
-        (21, _) => WARE_BROCHURE_21,
-        (22, _) => WARE_GEM_22,
-        (23, _) => WARE_BINGFU_23,
-        (24, _) => WARE_CLASSICWAR_24,
-        (25, _) => WARE_DEVIL_25,
-        (26, _) => WARE_NATIONALWAR_26,
-        (27, _) => WARE_EXCHANGE_27,
-        (28, _) => WARE_UNIFY_28,
-        (29, _) => WARE_FIRSTRIDE_29,
-        (30, _) => WARE_SOARING_30,
-        (31, _) => WARE_CROSS_CLAN_31,
-        (32, _) => WARE_QUSHUIYAN_32,
-        (34, _) => WARE_TM_TREASURE_34,
-        (35, _) => WARE_IRONGOLD_35,
-        _ => WARE_ARENA_2,
     }
 }
 
@@ -4095,17 +1737,12 @@ fn catalog_rows_for_shop(shop_type: u32, is_time_machine: bool) -> &'static [Sta
 pub struct PlayerShopSheet {
     pub shop_type: u32,
     pub is_time_machine: bool,
-    /// Active Lua `goods_key`: `0` on initial `getInfo` (`va_shop[1]`), `1` after any `refresh` (`va_shop[2]`).
     pub goods_key_int: u32,
     pub goods_key: String,
     pub refresh_epoch: u64,
-    /// Timed accumulated free refreshes remaining (`free_num` in `BaseShopData.lua`).
     pub free_num: u32,
-    /// Daily `const_free_times` already used (`refresh_free_num` in `BaseShopData.lua`, starts at `0`!).
     pub refresh_free_num: u32,
-    /// Paid money/currency refreshes used today (`refresh_num`).
     pub refresh_num: u32,
-    /// Token (`16001`) refreshes used today (`refresh_item_num`).
     pub refresh_item_num: u32,
     pub last_free_num_time: u64,
     pub is_multi: bool,
@@ -4115,168 +1752,81 @@ pub struct PlayerShopSheet {
     pub offers: Vec<ShopOffer>,
 }
 
-/// Multi-tab unified shop engine (`shop.getInfo`, `shop.buy`, `shop.refresh`, `shop.multiRefresh`,
-/// `shop.quickBuy`, `shop.normalShopAutoBuy`, `tmShop.*`, `shop.open`).
 #[derive(Debug, Clone)]
 pub struct ShopEngine {
-    /// `(uid, encoded_shop_id) -> PlayerShopSheet`
     sheets: BTreeMap<(u64, u32), PlayerShopSheet>,
     rng: Rng64,
     seq: u64,
 }
 
 impl Default for ShopEngine {
-    fn default() -> Self {
-        Self::new()
-    }
+    fn default() -> Self { Self::new() }
 }
 
 impl ShopEngine {
     pub fn new() -> Self {
-        Self {
-            sheets: BTreeMap::new(),
-            rng: Rng64::new(0x5A09_CA7A_1065_BEEF),
-            seq: 0,
-        }
+        Self { sheets: BTreeMap::new(), rng: Rng64::new(0x5A09_CA7A_1065_BEEF), seq: 0 }
     }
 
     fn generate_offers(rng: &mut Rng64, shop_type: u32, is_time_machine: bool) -> Vec<ShopOffer> {
         if shop_type == 1 {
-            // Synthetic E2E shop (`shop_type = 1`, unused by client UI) preserves `101..103`
-            // plus authentic `ware.db` rows `1..=3` so E2E tests and DB lookups both succeed.
             return vec![
-                ShopOffer {
-                    idx: 1,
-                    id: 101,
-                    reward_type: 4,
-                    item_tid: 16011,
-                    item_qty: 1,
-                    currency: ShopCurrency::Copper,
-                    unit_price: 10_000,
-                    max_buy: 5,
-                    bought: 0,
-                    need_item: None,
-                    increase_steps: &[],
-                    vip_lv_inc: 0,
-                    vip_buy_table: &[],
-                },
-                ShopOffer {
-                    idx: 2,
-                    id: 102,
-                    reward_type: 4,
-                    item_tid: 16012,
-                    item_qty: 1,
-                    currency: ShopCurrency::Gold,
-                    unit_price: 250,
-                    max_buy: 3,
-                    bought: 0,
-                    need_item: None,
-                    increase_steps: &[],
-                    vip_lv_inc: 0,
-                    vip_buy_table: &[],
-                },
-                ShopOffer {
-                    idx: 3,
-                    id: 103,
-                    reward_type: 4,
-                    item_tid: 17002,
-                    item_qty: 5,
-                    currency: ShopCurrency::Gold,
-                    unit_price: 100,
-                    max_buy: 10,
-                    bought: 0,
-                    need_item: None,
-                    increase_steps: &[],
-                    vip_lv_inc: 0,
-                    vip_buy_table: &[],
-                },
-                offer_from_static_row(4, (1, 1, 0, 10000, 2, 10, 1, 0, 0, 0)),
-                offer_from_static_row(5, (2, 1, 0, 30000, 2, 30, 1, 0, 0, 0)),
-                offer_from_static_row(6, (3, 1, 0, 50000, 2, 50, 1, 0, 0, 0)),
+                offer_from_static_row(1, (101, 4, 16011, 1, 1, 10_000, 5, 0, 0, 0)),
+                offer_from_static_row(2, (102, 4, 16012, 1, 2, 250, 3, 0, 0, 0)),
+                offer_from_static_row(3, (103, 4, 17002, 5, 2, 100, 10, 0, 0, 0)),
+                offer_from_static_row(4, (1, 1, 0, 10_000, 2, 10, 1, 0, 0, 0)),
+                offer_from_static_row(5, (2, 1, 0, 30_000, 2, 30, 1, 0, 0, 0)),
+                offer_from_static_row(6, (3, 1, 0, 50_000, 2, 50, 1, 0, 0, 0)),
             ];
         }
-
-        if shop_type == 8 {
-            return build_gold_shop_offers();
-        }
-
+        if shop_type == 8 { return build_gold_shop_offers(); }
         let cfg = config_for_shop_type(shop_type);
         let pool = catalog_rows_for_shop(shop_type, is_time_machine);
         if cfg.is_random_refresh && pool.len() > cfg.slot_count && cfg.slot_count > 0 {
             let start = rng.gen_below(pool.len() as u32) as usize;
-            return (0..cfg.slot_count)
-                .map(|i| {
-                    let row = pool[(start + i) % pool.len()];
-                    offer_from_static_row((i as u32) + 1, row)
-                })
-                .collect();
+            return (0..cfg.slot_count).map(|i| offer_from_static_row((i as u32) + 1, pool[(start + i) % pool.len()])).collect();
         }
-
-        pool.iter()
-            .enumerate()
-            .map(|(i, &row)| offer_from_static_row((i as u32) + 1, row))
-            .collect()
+        pool.iter().enumerate().map(|(i, &row)| offer_from_static_row((i as u32) + 1, row)).collect()
     }
 
     fn sheet_map_key(shop_type: u32, is_tm: bool) -> u32 {
-        if is_tm {
-            shop_type | 0x8000_0000
-        } else {
-            shop_type
-        }
+        if is_tm { shop_type | 0x8000_0000 } else { shop_type }
     }
 
     fn normalize_free_timer(sheet: &mut PlayerShopSheet, cfg: ShopTypeConfig, now_ts: u64) {
-        if cfg.free_upper_limit == 0 || cfg.free_cd_secs == 0 {
-            sheet.free_num = 0;
-            if sheet.last_free_num_time == 0 || sheet.last_free_num_time > now_ts {
-                sheet.last_free_num_time = now_ts;
-            }
-            return;
-        }
         if sheet.last_free_num_time == 0 || sheet.last_free_num_time > now_ts {
             sheet.last_free_num_time = now_ts;
         }
-        if sheet.free_num >= cfg.free_upper_limit {
-            sheet.free_num = cfg.free_upper_limit;
-            sheet.last_free_num_time = now_ts;
+        if cfg.free_upper_limit == 0 || cfg.free_cd_secs == 0 {
+            sheet.free_num = 0;
             return;
         }
-        let elapsed = now_ts.saturating_sub(sheet.last_free_num_time);
-        let ticks = (elapsed / cfg.free_cd_secs) as u32;
+        if sheet.free_num >= cfg.free_upper_limit {
+            (sheet.free_num, sheet.last_free_num_time) = (cfg.free_upper_limit, now_ts);
+            return;
+        }
+        let ticks = (now_ts.saturating_sub(sheet.last_free_num_time) / cfg.free_cd_secs) as u32;
         if ticks > 0 {
-            sheet.free_num = sheet
-                .free_num
-                .saturating_add(ticks)
-                .min(cfg.free_upper_limit);
-            if sheet.free_num >= cfg.free_upper_limit {
-                sheet.last_free_num_time = now_ts;
+            sheet.free_num = sheet.free_num.saturating_add(ticks).min(cfg.free_upper_limit);
+            sheet.last_free_num_time = if sheet.free_num >= cfg.free_upper_limit {
+                now_ts
             } else {
-                sheet.last_free_num_time = sheet
-                    .last_free_num_time
-                    .saturating_add(u64::from(ticks) * cfg.free_cd_secs);
-            }
+                sheet.last_free_num_time.saturating_add(u64::from(ticks) * cfg.free_cd_secs)
+            };
         }
     }
 
-    fn ensure_sheet_ext(
-        &mut self,
-        uid: u64,
-        shop_type: u32,
-        is_time_machine: bool,
-        now_ts: u64,
-    ) -> &mut PlayerShopSheet {
+    fn ensure_sheet_ext(&mut self, uid: u64, shop_type: u32, is_time_machine: bool, now_ts: u64) -> &mut PlayerShopSheet {
         let key = Self::sheet_map_key(shop_type, is_time_machine);
         let cfg = config_for_shop_type(shop_type);
-        let rng = &mut self.rng;
-        let seq = &mut self.seq;
+        let (rng, seq) = (&mut self.rng, &mut self.seq);
         let sheet = self.sheets.entry((uid, key)).or_insert_with(|| {
             *seq += 1;
             PlayerShopSheet {
                 shop_type,
                 is_time_machine,
                 goods_key_int: 0,
-                goods_key: "0".to_owned(),
+                goods_key: "0".into(),
                 refresh_epoch: 0,
                 free_num: cfg.free_upper_limit,
                 refresh_free_num: 0,
@@ -4294,66 +1844,29 @@ impl ShopEngine {
         sheet
     }
 
-    /// Encodes `va_shop` as the exact 1-based nested array expected by `BaseShopData:getShopData()`
-    /// and `BaseShopData:updateData(va_shop, goods_key)`:
-    /// - `goods_key == 0` (`getInfo`): `va_shop = [ offers ]` (`va_shop[1]`)
-    /// - `goods_key == 1` (`refresh` / `multiRefresh`): `va_shop = [ [], offers ]` (`va_shop[2]`,
-    ///   taking the `if goods_key == 1 then updateDataAll` branch in `BaseShopData.lua`!).
     fn encode_va_shop(offers: &[ShopOffer], goods_key_int: u32) -> DtoValue {
-        let group: Vec<DtoValue> = offers.iter().map(ShopOffer::to_dto).collect();
-        let mut groups = Vec::with_capacity((goods_key_int as usize) + 1);
-        for _ in 0..goods_key_int {
-            groups.push(DtoValue::Array(Vec::new()));
-        }
-        groups.push(DtoValue::Array(group));
+        let mut groups = vec![DtoValue::Array(Vec::new()); goods_key_int as usize];
+        groups.push(DtoValue::Array(offers.iter().map(ShopOffer::to_dto).collect()));
         DtoValue::Array(groups)
     }
 
-    /// Encodes string-keyed `goods_list` map (`{ "1": OfferDto, "2": OfferDto, ... }`).
     fn encode_goods_list_map(offers: &[ShopOffer]) -> DtoValue {
-        let mut map = BTreeMap::new();
-        for offer in offers {
-            map.insert(offer.idx.to_string(), offer.to_dto());
-        }
-        DtoValue::Map(map)
+        DtoValue::Map(offers.iter().map(|o| (o.idx.to_string(), o.to_dto())).collect())
     }
 
-    /// Returns exact `BaseShopData:parseData` table (`shop.getInfo`, `args = [shopType]`).
     pub fn get_info(&mut self, uid: u64, shop_type: u32, now_ts: u64) -> DtoValue {
         self.get_info_ext(uid, shop_type, false, now_ts)
     }
 
-    /// Time-Machine-aware `getInfo` (`tmShop.getInfo` sets `is_time_machine = true` for `TowerShop 7` & `TreasureShop 34`).
-    pub fn get_info_ext(
-        &mut self,
-        uid: u64,
-        shop_type: u32,
-        is_time_machine: bool,
-        now_ts: u64,
-    ) -> DtoValue {
+    pub fn get_info_ext(&mut self, uid: u64, shop_type: u32, is_time_machine: bool, now_ts: u64) -> DtoValue {
         let cfg = config_for_shop_type(shop_type);
         let sheet = self.ensure_sheet_ext(uid, shop_type, is_time_machine, now_ts);
-        let va_shop = Self::encode_va_shop(&sheet.offers, sheet.goods_key_int);
-        let goods_list = Self::encode_goods_list_map(&sheet.offers);
-        // Preserve string `"0"` ONLY on synthetic `shop_type == 1` initial `getInfo` for legacy Rust E2E tests;
-        // emit strict integer `0`/`1` on all real client shops (`2..=35`) per `BaseShopData.lua`!
         let wire_goods_key = if shop_type == 1 && sheet.refresh_epoch == 0 {
             DtoValue::from(sheet.goods_key.as_str())
         } else {
             DtoValue::from(sheet.goods_key_int)
         };
-        let va_quick_buy = DtoValue::map([
-            (
-                "item",
-                DtoValue::array(sheet.quick_buy_items.iter().copied().map(DtoValue::from)),
-            ),
-            (
-                "hero",
-                DtoValue::array(sheet.quick_buy_heroes.iter().copied().map(DtoValue::from)),
-            ),
-        ]);
         let refresh_cd = now_ts + cfg.free_cd_secs;
-
         DtoValue::map([
             ("open", DtoValue::from(true)),
             ("open_time", DtoValue::from(now_ts)),
@@ -4369,18 +1882,17 @@ impl ShopEngine {
             ("last_free_num_time", DtoValue::from(sheet.last_free_num_time)),
             ("multi_tag", DtoValue::from(u32::from(sheet.is_multi))),
             ("point", DtoValue::from(0u32)),
-            ("va_shop", va_shop),
-            ("goods_list", goods_list),
-            ("va_quick_buy", va_quick_buy),
+            ("va_shop", Self::encode_va_shop(&sheet.offers, sheet.goods_key_int)),
+            ("goods_list", Self::encode_goods_list_map(&sheet.offers)),
+            ("va_quick_buy", DtoValue::map([
+                ("item", DtoValue::array(sheet.quick_buy_items.iter().copied().map(DtoValue::from))),
+                ("hero", DtoValue::array(sheet.quick_buy_heroes.iter().copied().map(DtoValue::from))),
+            ])),
             ("va_normal_auto_buy", DtoValue::Array(Vec::new())),
-            (
-                "normal_auto_buy_gold_limit",
-                DtoValue::from(sheet.normal_auto_buy_gold_limit),
-            ),
+            ("normal_auto_buy_gold_limit", DtoValue::from(sheet.normal_auto_buy_gold_limit)),
         ])
     }
 
-    /// Executes `shop.buy` (`args = [shopType, goodsKey, idx, id, buyNum]` -> `{ ret = "ok", arr_del_hid? }`).
     #[allow(clippy::too_many_arguments)]
     pub fn buy(
         &mut self,
@@ -4392,16 +1904,7 @@ impl ShopEngine {
         buy_num: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        self.buy_ext(
-            player,
-            shop_type,
-            false,
-            goods_key,
-            idx,
-            offer_id,
-            buy_num,
-            now_ts,
-        )
+        self.buy_ext(player, shop_type, false, goods_key, idx, offer_id, buy_num, now_ts)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -4416,55 +1919,33 @@ impl ShopEngine {
         buy_num: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if buy_num == 0 {
-            return Err("invalid_buy_num");
-        }
+        if buy_num == 0 { return Err("invalid_buy_num"); }
         let vip = player.vip;
-        let (matched_idx, offer_snapshot) = {
+        let (matched_idx, offer) = {
             let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
-            if !goods_key.is_empty()
-                && goods_key != sheet.goods_key
-                && goods_key != sheet.goods_key_int.to_string()
-            {
+            if !goods_key.is_empty() && goods_key != sheet.goods_key && goods_key != sheet.goods_key_int.to_string() {
                 return Err("stale_goods_key");
             }
-            let found_pos = sheet.offers.iter().position(|o| {
-                (o.idx == idx && (offer_id == 0 || o.id == offer_id))
-                    || (offer_id != 0 && (idx == offer_id || idx == 0) && o.id == offer_id)
-                    || (offer_id != 0 && o.id == offer_id)
+            let pos = sheet.offers.iter().position(|o| {
+                (o.idx == idx && (offer_id == 0 || o.id == offer_id)) || (offer_id != 0 && o.id == offer_id)
             });
-            let found = if let Some(pos) = found_pos {
-                &sheet.offers[pos]
+            let found = if let Some(p) = pos {
+                &sheet.offers[p]
             } else {
-                // Lazy-materialize authentic DB shop wares (e.g. Shop Vinh Dự reward tab
-                // ids 101..123, or any fixed-tab item from shop.db / timeMachine_shop.db)
-                // that weren't in the initial 8-slot preview sheet.
                 let lookup_id = if offer_id != 0 { offer_id } else { idx };
-                let table = shop_wares_table();
+                let table = &shop_static_data().wares;
                 let static_row = table
                     .get(&(shop_type, is_time_machine, lookup_id))
-                    .or_else(|| {
-                        if is_time_machine {
-                            table.get(&(shop_type, false, lookup_id))
-                        } else {
-                            None
-                        }
-                    })
+                    .or_else(|| is_time_machine.then(|| table.get(&(shop_type, false, lookup_id))).flatten())
                     .copied()
                     .ok_or("offer_not_found")?;
                 let next_idx = if idx != 0 && !sheet.offers.iter().any(|o| o.idx == idx) {
                     idx
                 } else {
-                    sheet
-                        .offers
-                        .iter()
-                        .map(|o| o.idx)
-                        .max()
-                        .unwrap_or(0)
-                        .saturating_add(1)
+                    sheet.offers.iter().map(|o| o.idx).max().unwrap_or(0).saturating_add(1)
                 };
                 sheet.offers.push(offer_from_static_row(next_idx, static_row));
-                sheet.offers.last().expect("just pushed offer")
+                sheet.offers.last().unwrap()
             };
             let max_buy = found.effective_max_buy(vip, sheet.is_multi);
             if max_buy != u32::MAX && found.bought.saturating_add(buy_num) > max_buy {
@@ -4473,19 +1954,11 @@ impl ShopEngine {
             (found.idx, found.clone())
         };
 
-        let total_qty = offer_snapshot
-            .item_qty
-            .checked_mul(buy_num)
-            .ok_or("exceed_buy_limit")?;
-        if offer_snapshot.reward_type == 5 && total_qty > 1_000 {
-            return Err("exceed_buy_limit");
-        }
-        let total_cost = offer_snapshot
-            .total_cost_for(buy_num)
-            .ok_or("price_overflow")?;
-        let price_type = offer_snapshot.currency.price_type_id();
+        let total_qty = offer.item_qty.checked_mul(buy_num).ok_or("exceed_buy_limit")?;
+        if offer.reward_type == 5 && total_qty > 1_000 { return Err("exceed_buy_limit"); }
+        let total_cost = offer.total_cost_for(buy_num).ok_or("price_overflow")?;
+        let price_type = offer.currency.price_type_id();
 
-        // Pre-flight check currency AND `need_item` BEFORE mutating anything!
         if total_cost > 0 && player.currency_by_price_type(price_type) < total_cost {
             return Err(match price_type {
                 1 => "not_enough_copper",
@@ -4495,106 +1968,51 @@ impl ShopEngine {
                 _ => "not_enough_currency",
             });
         }
-        let need_req_qty = if let Some(need) = offer_snapshot.need_item {
-            let req_qty = need.qty.checked_mul(buy_num).ok_or(if need.kind == 4 {
-                "not_enough_need_items"
-            } else {
-                "not_enough_sacrifice_heroes"
-            })?;
-            if need.kind == 4 && player.bag.count_by_tid(need.tid) < req_qty {
-                return Err("not_enough_need_items");
-            }
+        let need_req_qty = if let Some(need) = offer.need_item {
+            let err = if need.kind == 4 { "not_enough_need_items" } else { "not_enough_sacrifice_heroes" };
+            let req_qty = need.qty.checked_mul(buy_num).ok_or(err)?;
+            if need.kind == 4 && player.bag.count_by_tid(need.tid) < req_qty { return Err(err); }
             if need.kind == 5 {
-                let bench_count = player
-                    .roster
-                    .heroes
-                    .iter()
-                    .filter(|(&hid, h)| h.htid == need.tid && !player.roster.formation.contains(&hid))
-                    .count() as u32;
-                if bench_count < req_qty {
-                    return Err("not_enough_sacrifice_heroes");
-                }
+                let bench = player.roster.heroes.iter().filter(|(&hid, h)| h.htid == need.tid && !player.roster.formation.contains(&hid)).count() as u32;
+                if bench < req_qty { return Err(err); }
             }
             Some((need, req_qty))
         } else {
             None
         };
 
-        let mut staged_player = player.clone();
-        let mut user_delta = Vec::new();
-        let mut bag_deltas = Vec::new();
-        let mut pre_pushes = Vec::new();
-        let mut deleted_hids = Vec::new();
+        let mut sp = player.clone();
+        let (mut user_delta, mut bag_deltas, mut pre_pushes, mut deleted_hids) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
 
-        if let Some(field) = staged_player.spend_currency_by_price_type(price_type, total_cost)? {
+        if let Some(field) = sp.spend_currency_by_price_type(price_type, total_cost)? {
             user_delta.push(field);
         }
-
         if let Some((need, req_qty)) = need_req_qty {
-            if need.kind == 4 {
-                bag_deltas.extend(staged_player.bag.consume_item(need.tid, req_qty)?);
-            } else if need.kind == 5 {
-                deleted_hids = staged_player
-                    .roster
-                    .remove_bench_heroes_by_htid(need.tid, req_qty)?;
-            }
+            if need.kind == 4 { bag_deltas.extend(sp.bag.consume_item(need.tid, req_qty)?); }
+            else if need.kind == 5 { deleted_hids = sp.roster.remove_bench_heroes_by_htid(need.tid, req_qty)?; }
+        }
+        match offer.reward_type {
+            4 => bag_deltas.extend(sp.bag.add_item(offer.item_tid, total_qty, now_ts)?),
+            5 => for _ in 0..total_qty { pre_pushes.push(sp.roster.recruit_hero_to_bench(offer.item_tid, 1, now_ts).1); },
+            other_pt => if let Some(f) = sp.add_currency_by_price_type(other_pt, u64::from(total_qty)) { user_delta.push(f); },
         }
 
-        match offer_snapshot.reward_type {
-            4 => {
-                bag_deltas.extend(staged_player.bag.add_item(
-                    offer_snapshot.item_tid,
-                    total_qty,
-                    now_ts,
-                )?);
-            }
-            5 => {
-                for _ in 0..total_qty {
-                    let (_, hpkt) = staged_player.roster.recruit_hero_to_bench(
-                        offer_snapshot.item_tid,
-                        1,
-                        now_ts,
-                    );
-                    pre_pushes.push(hpkt);
-                }
-            }
-            other_pt => {
-                if let Some(field) =
-                    staged_player.add_currency_by_price_type(other_pt, u64::from(total_qty))
-                {
-                    user_delta.push(field);
-                }
-            }
+        if let Some(o) = self.ensure_sheet_ext(sp.uid, shop_type, is_time_machine, now_ts).offers.iter_mut().find(|o| o.idx == matched_idx) {
+            o.bought = o.bought.saturating_add(buy_num);
         }
+        *player = sp;
 
-        let sheet = self.ensure_sheet_ext(staged_player.uid, shop_type, is_time_machine, now_ts);
-        if let Some(offer) = sheet.offers.iter_mut().find(|o| o.idx == matched_idx) {
-            offer.bought = offer.bought.saturating_add(buy_num);
-        }
-        *player = staged_player;
-
-        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
-            pre_pushes.insert(0, bp);
-        }
-        if !user_delta.is_empty() {
-            pre_pushes.push(PlayerState::build_user_update_push(user_delta, now_ts));
-        }
+        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) { pre_pushes.insert(0, bp); }
+        if !user_delta.is_empty() { pre_pushes.push(PlayerState::build_user_update_push(user_delta, now_ts)); }
 
         let ret = if deleted_hids.is_empty() {
             DtoValue::map([("ret", DtoValue::from("ok"))])
         } else {
-            DtoValue::map([
-                ("ret", DtoValue::from("ok")),
-                (
-                    "arr_del_hid",
-                    DtoValue::array(deleted_hids.into_iter().map(DtoValue::from)),
-                ),
-            ])
+            DtoValue::map([("ret", DtoValue::from("ok")), ("arr_del_hid", DtoValue::array(deleted_hids.into_iter().map(DtoValue::from)))])
         };
         Ok((ret, pre_pushes))
     }
 
-    /// Executes a single refresh step, returning `(cos_type, bag_deltas, user_delta_opt)`.
     #[allow(clippy::type_complexity)]
     fn step_one_refresh(
         &mut self,
@@ -4602,17 +2020,14 @@ impl ShopEngine {
         shop_type: u32,
         is_time_machine: bool,
         now_ts: u64,
-    ) -> Result<(u32, Vec<crate::player::BagDelta>, Option<(&'static str, DtoValue)>), &'static str>
-    {
+    ) -> Result<(u32, Vec<BagDelta>, Option<(&'static str, DtoValue)>), &'static str> {
         let cfg = config_for_shop_type(shop_type);
         let max_paid = cfg.daily_refresh_limit + player.vip * 10;
         let (has_add_free, used_paid) = {
             let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
             (sheet.free_num > 0, sheet.refresh_num + sheet.refresh_item_num)
         };
-
-        let mut bag_deltas = Vec::new();
-        let mut user_field = None;
+        let (mut bag_deltas, mut user_field) = (Vec::new(), None);
 
         let cos_type = if has_add_free {
             let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
@@ -4620,34 +2035,19 @@ impl ShopEngine {
             sheet.last_free_num_time = now_ts;
             SHOP_REFRESH_TYPE_ADD_FREE
         } else {
-            if used_paid >= max_paid {
-                return Err("exceed_refresh_limit");
-            }
-            if cfg.refresh_token_qty > 0
-                && player.bag.count_by_tid(SHOP_REFRESH_TOKEN_TID) >= cfg.refresh_token_qty
-            {
-                bag_deltas.extend(
-                    player
-                        .bag
-                        .consume_item(SHOP_REFRESH_TOKEN_TID, cfg.refresh_token_qty)?,
-                );
-                let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
-                sheet.refresh_item_num += 1;
+            if used_paid >= max_paid { return Err("exceed_refresh_limit"); }
+            if cfg.refresh_token_qty > 0 && player.bag.count_by_tid(SHOP_REFRESH_TOKEN_TID) >= cfg.refresh_token_qty {
+                bag_deltas.extend(player.bag.consume_item(SHOP_REFRESH_TOKEN_TID, cfg.refresh_token_qty)?);
+                self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts).refresh_item_num += 1;
                 SHOP_REFRESH_TYPE_ITEM
-            } else if let Some(res_pt) = cfg
-                .refresh_res_type
-                .filter(|&pt| player.currency_by_price_type(pt) >= cfg.refresh_price)
-            {
-                user_field = player.spend_currency_by_price_type(res_pt, cfg.refresh_price)?;
-                let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
-                sheet.refresh_num += 1;
-                SHOP_REFRESH_TYPE_MONEY
             } else {
-                // Fallback to Gold (`20` Gold standard)
-                let gold_price = if shop_type == 10 { 20 } else { cfg.refresh_price };
-                user_field = player.spend_currency_by_price_type(2, gold_price)?;
-                let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
-                sheet.refresh_num += 1;
+                let (pt, price) = if let Some(res_pt) = cfg.refresh_res_type.filter(|&pt| player.currency_by_price_type(pt) >= cfg.refresh_price) {
+                    (res_pt, cfg.refresh_price)
+                } else {
+                    (2, if shop_type == 10 { 20 } else { cfg.refresh_price })
+                };
+                user_field = player.spend_currency_by_price_type(pt, price)?;
+                self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts).refresh_num += 1;
                 SHOP_REFRESH_TYPE_MONEY
             }
         };
@@ -4657,131 +2057,62 @@ impl ShopEngine {
         let new_offers = Self::generate_offers(&mut self.rng, shop_type, is_time_machine);
         let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
         sheet.refresh_epoch = next_seq;
-        // CRITICAL (`BaseShopData:updateData`): `goods_key == 1` (integer `1`) triggers `updateDataAll`
-        // and sets `shopItemsMap = va_shop[2]` without ever wiping the UI!
         sheet.goods_key_int = 1;
-        sheet.goods_key = if shop_type == 1 {
-            next_seq.to_string()
-        } else {
-            "1".to_owned()
-        };
+        sheet.goods_key = if shop_type == 1 { next_seq.to_string() } else { "1".into() };
         sheet.offers = new_offers;
-
         Ok((cos_type, bag_deltas, user_field))
     }
 
-    /// Executes `shop.refresh` (`args = [shopType]` -> `{ ret = "ok", cos_type, goods_key = 1, va_shop }`).
-    pub fn refresh(
-        &mut self,
-        player: &mut PlayerState,
-        shop_type: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+    pub fn refresh(&mut self, player: &mut PlayerState, shop_type: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         self.refresh_ext(player, shop_type, false, now_ts)
     }
 
-    pub fn refresh_ext(
-        &mut self,
-        player: &mut PlayerState,
-        shop_type: u32,
-        is_time_machine: bool,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let (cos_type, bag_deltas, user_field) =
-            self.step_one_refresh(player, shop_type, is_time_machine, now_ts)?;
-        let (va_shop, goods_list) = {
-            let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
-            sheet.is_multi = false;
-            (
-                Self::encode_va_shop(&sheet.offers, 1),
-                Self::encode_goods_list_map(&sheet.offers),
-            )
-        };
-
+    pub fn refresh_ext(&mut self, player: &mut PlayerState, shop_type: u32, is_time_machine: bool, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let (cos_type, bag_deltas, user_field) = self.step_one_refresh(player, shop_type, is_time_machine, now_ts)?;
+        let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
+        sheet.is_multi = false;
+        let (va_shop, goods_list) = (Self::encode_va_shop(&sheet.offers, 1), Self::encode_goods_list_map(&sheet.offers));
         let mut pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) {
-            pushes.push(bp);
-        }
-        if let Some(uf) = user_field {
-            pushes.push(PlayerState::build_user_update_push([uf], now_ts));
-        }
-
-        let ret = DtoValue::map([
-            ("ret", DtoValue::from("ok")),
-            ("cos_type", DtoValue::from(cos_type)),
-            ("goods_key", DtoValue::from(1u32)),
-            ("va_shop", va_shop),
-            ("goods_list", goods_list),
-        ]);
-        Ok((ret, pushes))
+        if let Some(bp) = BagState::build_update_push(&bag_deltas, now_ts) { pushes.push(bp); }
+        if let Some(uf) = user_field { pushes.push(PlayerState::build_user_update_push([uf], now_ts)); }
+        Ok((DtoValue::map([("ret", DtoValue::from("ok")), ("cos_type", DtoValue::from(cos_type)), ("goods_key", DtoValue::from(1u32)), ("va_shop", va_shop), ("goods_list", goods_list)]), pushes))
     }
 
-    /// Executes 5x `shop.multiRefresh` (`args = [shopType]` -> `{ ret = "ok", cos_type = [nFree, nItem, nMoney, nAddFree], goods_key = 1, va_shop }`).
-    pub fn multi_refresh(
-        &mut self,
-        player: &mut PlayerState,
-        shop_type: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let mut counts = [0u32; 4];
-        let mut all_bag_deltas = Vec::new();
-        let mut user_fields: BTreeMap<&'static str, DtoValue> = BTreeMap::new();
-        let mut staged_player = player.clone();
-        let sheet_key = (staged_player.uid, Self::sheet_map_key(shop_type, false));
+    pub fn multi_refresh(&mut self, player: &mut PlayerState, shop_type: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let (mut counts, mut all_bag_deltas, mut user_fields) = ([0u32; 4], Vec::new(), BTreeMap::new());
+        let mut sp = player.clone();
+        let sheet_key = (sp.uid, Self::sheet_map_key(shop_type, false));
         let prev_sheet = self.sheets.get(&sheet_key).cloned();
 
         for _ in 0..5 {
-            let (ct, bdeltas, ufield) =
-                match self.step_one_refresh(&mut staged_player, shop_type, false, now_ts) {
-                    Ok(v) => v,
-                    Err(e) => {
-                        if let Some(sh) = prev_sheet {
-                            self.sheets.insert(sheet_key, sh);
-                        } else {
-                            self.sheets.remove(&sheet_key);
-                        }
-                        return Err(e);
-                    }
-                };
-            if (1..=4).contains(&ct) {
-                counts[(ct - 1) as usize] += 1;
-            }
-            all_bag_deltas.extend(bdeltas);
-            if let Some((k, v)) = ufield {
-                user_fields.insert(k, v);
+            match self.step_one_refresh(&mut sp, shop_type, false, now_ts) {
+                Ok((ct, bdeltas, ufield)) => {
+                    if (1..=4).contains(&ct) { counts[(ct - 1) as usize] += 1; }
+                    all_bag_deltas.extend(bdeltas);
+                    if let Some((k, v)) = ufield { user_fields.insert(k, v); }
+                }
+                Err(e) => {
+                    if let Some(sh) = prev_sheet { self.sheets.insert(sheet_key, sh); } else { self.sheets.remove(&sheet_key); }
+                    return Err(e);
+                }
             }
         }
-        *player = staged_player;
-
-        let (va_shop, goods_list) = {
-            let sheet = self.ensure_sheet_ext(player.uid, shop_type, false, now_ts);
-            sheet.is_multi = true;
-            (
-                Self::encode_va_shop(&sheet.offers, 1),
-                Self::encode_goods_list_map(&sheet.offers),
-            )
-        };
-
+        *player = sp;
+        let sheet = self.ensure_sheet_ext(player.uid, shop_type, false, now_ts);
+        sheet.is_multi = true;
+        let (va_shop, goods_list) = (Self::encode_va_shop(&sheet.offers, 1), Self::encode_goods_list_map(&sheet.offers));
         let mut pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&all_bag_deltas, now_ts) {
-            pushes.push(bp);
-        }
-        if !user_fields.is_empty() {
-            pushes.push(PlayerState::build_user_update_push(user_fields, now_ts));
-        }
-
-        let cos_type_arr = DtoValue::array(counts.into_iter().map(DtoValue::from));
-        let ret = DtoValue::map([
+        if let Some(bp) = BagState::build_update_push(&all_bag_deltas, now_ts) { pushes.push(bp); }
+        if !user_fields.is_empty() { pushes.push(PlayerState::build_user_update_push(user_fields, now_ts)); }
+        Ok((DtoValue::map([
             ("ret", DtoValue::from("ok")),
-            ("cos_type", cos_type_arr),
+            ("cos_type", DtoValue::array(counts.into_iter().map(DtoValue::from))),
             ("goods_key", DtoValue::from(1u32)),
             ("va_shop", va_shop),
             ("goods_list", goods_list),
-        ]);
-        Ok((ret, pushes))
+        ]), pushes))
     }
 
-    /// Executes `shop.quickBuy` (`args = [shopType, itemTids, heroHtids, refreshMode, goldLimit, maxRefresh]`).
     #[allow(clippy::too_many_arguments)]
     pub fn quick_buy(
         &mut self,
@@ -4799,140 +2130,62 @@ impl ShopEngine {
             sheet.quick_buy_items = target_items.to_vec();
             sheet.quick_buy_heroes = target_heroes.to_vec();
         }
-
-        let mut cost_type_counts = [0u32; 4];
-        let mut refresh_done = 0u32;
-        let mut gold_spent_refresh = 0u64;
-        let mut resource_spent: BTreeMap<u32, u64> = BTreeMap::new();
-        let mut reward_items: BTreeMap<u32, u32> = BTreeMap::new();
-        let mut reward_heroes: BTreeMap<u32, u32> = BTreeMap::new();
-        let mut all_pushes = Vec::new();
+        let (mut cost_type_counts, mut refresh_done, mut gold_spent_refresh) = ([0u32; 4], 0u32, 0u64);
+        let (mut resource_spent, mut reward_items, mut reward_heroes, mut all_pushes) = (BTreeMap::<u32, u64>::new(), BTreeMap::<u32, u32>::new(), BTreeMap::<u32, u32>::new(), Vec::new());
         let cap = max_refresh.min(20);
 
         loop {
-            // Buy matching offers on the current sheet
-            let candidates: Vec<(u32, u32, u32, u32, u32, u64)> = {
+            let candidates: Vec<_> = {
                 let sheet = self.ensure_sheet_ext(player.uid, shop_type, false, now_ts);
-                sheet
-                    .offers
-                    .iter()
-                    .filter(|o| {
-                        let can_buy = o.bought < o.effective_max_buy(player.vip, sheet.is_multi);
-                        let wanted = (o.reward_type == 4 && target_items.contains(&o.item_tid))
-                            || (o.reward_type == 5 && target_heroes.contains(&o.item_tid));
-                        can_buy && wanted
-                    })
-                    .map(|o| {
-                        (
-                            o.idx,
-                            o.id,
-                            o.reward_type,
-                            o.item_tid,
-                            o.item_qty,
-                            o.currency.price_type_id() as u64,
-                        )
-                    })
+                sheet.offers.iter()
+                    .filter(|o| o.bought < o.effective_max_buy(player.vip, sheet.is_multi)
+                        && ((o.reward_type == 4 && target_items.contains(&o.item_tid)) || (o.reward_type == 5 && target_heroes.contains(&o.item_tid))))
+                    .map(|o| (o.idx, o.id, o.reward_type, o.item_tid, o.item_qty, o.currency.price_type_id()))
                     .collect()
             };
-
-            for (idx, id, rtype, tid, qty, pt_u64) in candidates {
-                let pt = pt_u64 as u32;
+            for (idx, id, rtype, tid, qty, pt) in candidates {
                 let before = player.currency_by_price_type(pt);
                 if let Ok((_, bp)) = self.buy_ext(player, shop_type, false, "", idx, id, 1, now_ts) {
-                    let after = player.currency_by_price_type(pt);
-                    let diff = before.saturating_sub(after);
-                    if pt == 2 {
-                        gold_spent_refresh += diff;
-                    } else if diff > 0 {
-                        *resource_spent.entry(pt).or_insert(0) += diff;
-                    }
-                    if rtype == 5 {
-                        *reward_heroes.entry(tid).or_insert(0) += qty;
-                    } else {
-                        *reward_items.entry(tid).or_insert(0) += qty;
-                    }
+                    let diff = before.saturating_sub(player.currency_by_price_type(pt));
+                    if pt == 2 { gold_spent_refresh += diff; }
+                    else if diff > 0 { *resource_spent.entry(pt).or_insert(0) += diff; }
+                    *if rtype == 5 { &mut reward_heroes } else { &mut reward_items }.entry(tid).or_insert(0) += qty;
                     all_pushes.extend(bp);
                 }
             }
-
-            if refresh_done >= cap {
-                break;
-            }
-            // `refresh_mode == 2` means free/token only (no Gold spend)
-            let sheet_has_free = self.ensure_sheet_ext(player.uid, shop_type, false, now_ts).free_num > 0;
-            let has_token = player.bag.count_by_tid(SHOP_REFRESH_TOKEN_TID) >= 1;
-            if !sheet_has_free
-                && !has_token
-                && (refresh_mode == 2 || gold_spent_refresh + 20 > gold_limit || player.gold < 20)
-            {
+            if refresh_done >= cap { break; }
+            let has_free = self.ensure_sheet_ext(player.uid, shop_type, false, now_ts).free_num > 0;
+            if !has_free && player.bag.count_by_tid(SHOP_REFRESH_TOKEN_TID) < 1 && (refresh_mode == 2 || gold_spent_refresh + 20 > gold_limit || player.gold < 20) {
                 break;
             }
             let before_gold = player.gold;
-            let Ok((ct, bdeltas, ufield)) = self.step_one_refresh(player, shop_type, false, now_ts) else {
-                break;
-            };
+            let Ok((ct, bdeltas, ufield)) = self.step_one_refresh(player, shop_type, false, now_ts) else { break };
             refresh_done += 1;
-            if (1..=4).contains(&ct) {
-                cost_type_counts[(ct - 1) as usize] += 1;
-            }
-            let g_diff = (before_gold - player.gold).max(0) as u64;
-            gold_spent_refresh += g_diff;
-            if let Some(bp) = BagState::build_update_push(&bdeltas, now_ts) {
-                all_pushes.push(bp);
-            }
-            if let Some(uf) = ufield {
-                all_pushes.push(PlayerState::build_user_update_push([uf], now_ts));
-            }
+            if (1..=4).contains(&ct) { cost_type_counts[(ct - 1) as usize] += 1; }
+            gold_spent_refresh += (before_gold - player.gold).max(0) as u64;
+            if let Some(bp) = BagState::build_update_push(&bdeltas, now_ts) { all_pushes.push(bp); }
+            if let Some(uf) = ufield { all_pushes.push(PlayerState::build_user_update_push([uf], now_ts)); }
         }
 
-        let va_shop = {
-            let sheet = self.ensure_sheet_ext(player.uid, shop_type, false, now_ts);
-            sheet.is_multi = false;
-            sheet.goods_key_int = 1;
-            Self::encode_va_shop(&sheet.offers, 1)
-        };
-
-        let mut res_map = BTreeMap::new();
-        for (pt, amt) in resource_spent {
-            res_map.insert(pt.to_string(), DtoValue::from(amt));
-        }
+        let sheet = self.ensure_sheet_ext(player.uid, shop_type, false, now_ts);
+        (sheet.is_multi, sheet.goods_key_int) = (false, 1);
+        let va_shop = Self::encode_va_shop(&sheet.offers, 1);
         let mut reward_map = BTreeMap::new();
-        if !reward_items.is_empty() {
-            let mut m = BTreeMap::new();
-            for (tid, q) in reward_items {
-                m.insert(tid.to_string(), DtoValue::from(q));
-            }
-            reward_map.insert("4".to_owned(), DtoValue::Map(m));
-        }
-        if !reward_heroes.is_empty() {
-            let mut m = BTreeMap::new();
-            for (htid, q) in reward_heroes {
-                m.insert(htid.to_string(), DtoValue::from(q));
-            }
-            reward_map.insert("5".to_owned(), DtoValue::Map(m));
-        }
-
-        let ret = DtoValue::map([
-            (
-                "costType",
-                DtoValue::array(cost_type_counts.into_iter().map(DtoValue::from)),
-            ),
+        if !reward_items.is_empty() { reward_map.insert("4".into(), DtoValue::Map(reward_items.into_iter().map(|(k, v)| (k.to_string(), DtoValue::from(v))).collect())); }
+        if !reward_heroes.is_empty() { reward_map.insert("5".into(), DtoValue::Map(reward_heroes.into_iter().map(|(k, v)| (k.to_string(), DtoValue::from(v))).collect())); }
+        Ok((DtoValue::map([
+            ("costType", DtoValue::array(cost_type_counts.into_iter().map(DtoValue::from))),
             ("refreshNum", DtoValue::from(refresh_done)),
             ("goods_key", DtoValue::from(1u32)),
             ("va_shop", va_shop),
-            (
-                "cost",
-                DtoValue::map([
-                    ("resource", DtoValue::Map(res_map)),
-                    ("gold", DtoValue::from(gold_spent_refresh)),
-                ]),
-            ),
+            ("cost", DtoValue::map([
+                ("resource", DtoValue::Map(resource_spent.into_iter().map(|(k, v)| (k.to_string(), DtoValue::from(v))).collect())),
+                ("gold", DtoValue::from(gold_spent_refresh)),
+            ])),
             ("reward", DtoValue::Map(reward_map)),
-        ]);
-        Ok((ret, all_pushes))
+        ]), all_pushes))
     }
 
-    /// Executes `shop.normalShopAutoBuy` (`args = [shopType, [[gid, dbId, num], ...], goldLimit]` -> `[[gid, boughtNum], ...]`).
     pub fn normal_shop_auto_buy(
         &mut self,
         player: &mut PlayerState,
@@ -4941,55 +2194,26 @@ impl ShopEngine {
         gold_limit: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        {
-            let sheet = self.ensure_sheet_ext(player.uid, shop_type, false, now_ts);
-            sheet.normal_auto_buy_gold_limit = gold_limit;
-        }
-        let mut gold_spent = 0u64;
-        let mut results = Vec::new();
-        let mut all_pushes = Vec::new();
+        self.ensure_sheet_ext(player.uid, shop_type, false, now_ts).normal_auto_buy_gold_limit = gold_limit;
+        let (mut gold_spent, mut results, mut all_pushes) = (0u64, Vec::new(), Vec::new());
 
         for &(gid, db_id, want_num) in quick_tb {
-            if want_num == 0 {
-                continue;
-            }
-            let max_affordable = {
+            if want_num == 0 { continue; }
+            let (idx, id, is_gold, buy_cnt) = {
                 let sheet = self.ensure_sheet_ext(player.uid, shop_type, false, now_ts);
-                let Some(offer) = sheet.offers.iter().find(|o| o.idx == gid || o.id == db_id) else {
-                    continue;
-                };
-                let rem_limit = offer
-                    .effective_max_buy(player.vip, sheet.is_multi)
-                    .saturating_sub(offer.bought);
-                let capped = want_num.min(rem_limit);
-                let mut allowed = 0u32;
-                let mut lo = 1u32;
-                let mut hi = capped;
+                let Some(offer) = sheet.offers.iter().find(|o| o.idx == gid || o.id == db_id) else { continue };
+                let (mut allowed, mut lo, mut hi) = (0u32, 1u32, want_num.min(offer.effective_max_buy(player.vip, sheet.is_multi).saturating_sub(offer.bought)));
                 while lo <= hi {
                     let mid = lo + (hi - lo) / 2;
-                    let fits = match offer.total_cost_for(mid) {
-                        Some(c) => {
-                            let within_gold = !(offer.currency == ShopCurrency::Gold
-                                && gold_limit > 0
-                                && gold_spent.saturating_add(c) > u64::from(gold_limit));
-                            let within_bal =
-                                player.currency_by_price_type(offer.currency.price_type_id()) >= c;
-                            let qty_fits = offer
-                                .item_qty
-                                .checked_mul(mid)
-                                .is_some_and(|tq| offer.reward_type != 5 || tq <= 1_000)
-                                && offer
-                                    .need_item
-                                    .is_none_or(|n| n.qty.checked_mul(mid).is_some());
-                            within_gold && within_bal && qty_fits
-                        }
-                        None => false,
-                    };
+                    let fits = offer.total_cost_for(mid).is_some_and(|c| {
+                        !(offer.currency == ShopCurrency::Gold && gold_limit > 0 && gold_spent.saturating_add(c) > u64::from(gold_limit))
+                            && player.currency_by_price_type(offer.currency.price_type_id()) >= c
+                            && offer.item_qty.checked_mul(mid).is_some_and(|tq| offer.reward_type != 5 || tq <= 1_000)
+                            && offer.need_item.is_none_or(|n| n.qty.checked_mul(mid).is_some())
+                    });
                     if fits {
                         allowed = mid;
-                        if mid == u32::MAX {
-                            break;
-                        }
+                        if mid == u32::MAX { break; }
                         lo = mid + 1;
                     } else {
                         hi = mid - 1;
@@ -4997,16 +2221,10 @@ impl ShopEngine {
                 }
                 (offer.idx, offer.id, offer.currency == ShopCurrency::Gold, allowed)
             };
-
-            let (idx, id, is_gold, buy_cnt) = max_affordable;
-            if buy_cnt == 0 {
-                continue;
-            }
+            if buy_cnt == 0 { continue; }
             let before_gold = player.gold;
             if let Ok((_, bp)) = self.buy_ext(player, shop_type, false, "", idx, id, buy_cnt, now_ts) {
-                if is_gold {
-                    gold_spent += (before_gold - player.gold).max(0) as u64;
-                }
+                if is_gold { gold_spent += (before_gold - player.gold).max(0) as u64; }
                 results.push(DtoValue::array([DtoValue::from(gid), DtoValue::from(buy_cnt)]));
                 all_pushes.extend(bp);
             }
@@ -5014,144 +2232,78 @@ impl ShopEngine {
         Ok((DtoValue::Array(results), all_pushes))
     }
 
-    /// Emits `shop.open` push (`CS_SHOP_PUSH_UPDATE`) when a timed mystery shop (`shop_type = 12`) triggers.
-    pub fn build_mystery_shop_open_push(shop_type: u32, close_ts: u64, now_ts: u64) -> PushPacket {
-        PushPacket::new(
-            push::SHOP_OPEN,
-            DtoValue::map([
-                ("shop_type", DtoValue::from(shop_type)),
-                ("shopType", DtoValue::from(shop_type)),
-                ("open_time", DtoValue::from(now_ts)),
-                ("close_time", DtoValue::from(close_ts)),
-            ]),
-            now_ts,
-        )
-    }
 
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
-        let mut sheet_arr = Vec::new();
-        for (&(u, _), sheet) in &self.sheets {
-            if u != uid {
-                continue;
-            }
-            let offers: Vec<DtoValue> = sheet
-                .offers
-                .iter()
-                .map(|o| {
-                    let need_arr = o.need_item.map_or(DtoValue::Null, |n| {
-                        DtoValue::array([
-                            DtoValue::from(n.kind),
-                            DtoValue::from(n.tid),
-                            DtoValue::from(n.qty),
-                        ])
-                    });
-                    DtoValue::map([
-                        ("idx", DtoValue::from(o.idx)),
-                        ("id", DtoValue::from(o.id)),
-                        ("reward_type", DtoValue::from(o.reward_type)),
-                        ("item_tid", DtoValue::from(o.item_tid)),
-                        ("item_qty", DtoValue::from(o.item_qty)),
-                        ("price_type", DtoValue::from(o.currency.price_type_id())),
-                        ("unit_price", DtoValue::from(o.unit_price)),
-                        ("max_buy", DtoValue::from(o.max_buy)),
-                        ("bought", DtoValue::from(o.bought)),
-                        ("need_item", need_arr),
-                    ])
-                })
-                .collect();
-            sheet_arr.push(DtoValue::map([
-                ("shop_type", DtoValue::from(sheet.shop_type)),
-                ("is_tm", DtoValue::Bool(sheet.is_time_machine)),
-                ("goods_key_int", DtoValue::from(sheet.goods_key_int)),
-                ("goods_key", DtoValue::from(sheet.goods_key.as_str())),
-                ("refresh_epoch", DtoValue::from(sheet.refresh_epoch)),
-                ("free_num", DtoValue::from(sheet.free_num)),
-                ("refresh_free_num", DtoValue::from(sheet.refresh_free_num)),
-                ("refresh_num", DtoValue::from(sheet.refresh_num)),
-                ("refresh_item_num", DtoValue::from(sheet.refresh_item_num)),
-                ("last_free_num_time", DtoValue::from(sheet.last_free_num_time)),
-                ("is_multi", DtoValue::Bool(sheet.is_multi)),
-                (
-                    "normal_auto_buy_gold_limit",
-                    DtoValue::from(sheet.normal_auto_buy_gold_limit),
-                ),
-                (
-                    "quick_buy_items",
-                    DtoValue::Array(sheet.quick_buy_items.iter().copied().map(DtoValue::from).collect()),
-                ),
-                (
-                    "quick_buy_heroes",
-                    DtoValue::Array(sheet.quick_buy_heroes.iter().copied().map(DtoValue::from).collect()),
-                ),
-                ("offers", DtoValue::Array(offers)),
-            ]));
-        }
-        if sheet_arr.is_empty() {
-            return None;
-        }
-        Some(DtoValue::Array(sheet_arr))
+        let sheet_arr: Vec<DtoValue> = self.sheets.iter()
+            .filter(|&(&(u, _), _)| u == uid)
+            .map(|(_, s)| {
+                let offers = s.offers.iter().map(|o| DtoValue::map([
+                    ("idx", DtoValue::from(o.idx)),
+                    ("id", DtoValue::from(o.id)),
+                    ("reward_type", DtoValue::from(o.reward_type)),
+                    ("item_tid", DtoValue::from(o.item_tid)),
+                    ("item_qty", DtoValue::from(o.item_qty)),
+                    ("price_type", DtoValue::from(o.currency.price_type_id())),
+                    ("unit_price", DtoValue::from(o.unit_price)),
+                    ("max_buy", DtoValue::from(o.max_buy)),
+                    ("bought", DtoValue::from(o.bought)),
+                    ("need_item", o.need_item.map_or(DtoValue::Null, |n| DtoValue::array([DtoValue::from(n.kind), DtoValue::from(n.tid), DtoValue::from(n.qty)]))),
+                ])).collect();
+                DtoValue::map([
+                    ("shop_type", DtoValue::from(s.shop_type)),
+                    ("is_tm", DtoValue::Bool(s.is_time_machine)),
+                    ("goods_key_int", DtoValue::from(s.goods_key_int)),
+                    ("goods_key", DtoValue::from(s.goods_key.as_str())),
+                    ("refresh_epoch", DtoValue::from(s.refresh_epoch)),
+                    ("free_num", DtoValue::from(s.free_num)),
+                    ("refresh_free_num", DtoValue::from(s.refresh_free_num)),
+                    ("refresh_num", DtoValue::from(s.refresh_num)),
+                    ("refresh_item_num", DtoValue::from(s.refresh_item_num)),
+                    ("last_free_num_time", DtoValue::from(s.last_free_num_time)),
+                    ("is_multi", DtoValue::Bool(s.is_multi)),
+                    ("normal_auto_buy_gold_limit", DtoValue::from(s.normal_auto_buy_gold_limit)),
+                    ("quick_buy_items", DtoValue::Array(s.quick_buy_items.iter().copied().map(DtoValue::from).collect())),
+                    ("quick_buy_heroes", DtoValue::Array(s.quick_buy_heroes.iter().copied().map(DtoValue::from).collect())),
+                    ("offers", DtoValue::Array(offers)),
+                ])
+            })
+            .collect();
+        (!sheet_arr.is_empty()).then_some(DtoValue::Array(sheet_arr))
     }
 
     pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
-        let Some(arr) = data.as_array() else {
-            return;
-        };
-        for item in arr {
-            let Some(m) = item.as_map() else {
-                continue;
-            };
+        let Some(arr) = data.as_array() else { return };
+        for m in arr.iter().filter_map(DtoValue::as_map) {
             let shop_type = m.get("shop_type").and_then(DtoValue::as_u32).unwrap_or(0);
-            if shop_type == 0 {
-                continue;
-            }
+            if shop_type == 0 { continue; }
             let is_tm = m.get("is_tm").and_then(DtoValue::as_bool).unwrap_or(false);
-            let gold_defaults = if shop_type == 8 {
-                build_gold_shop_offers()
-            } else {
-                Vec::new()
-            };
+            let gold_defaults = if shop_type == 8 { build_gold_shop_offers() } else { Vec::new() };
             let static_pool = catalog_rows_for_shop(shop_type, is_tm);
-
             let mut offers = Vec::new();
-            if let Some(off_arr) = m.get("offers").and_then(DtoValue::as_array) {
-                for ov in off_arr {
-                    let Some(om) = ov.as_map() else {
-                        continue;
-                    };
-                    let idx = om.get("idx").and_then(DtoValue::as_u32).unwrap_or(1);
-                    let id = om.get("id").and_then(DtoValue::as_u32).unwrap_or(0);
-                    let bought = om.get("bought").and_then(DtoValue::as_u32).unwrap_or(0);
-
-                    if let Some(mut base) = gold_defaults.iter().find(|o| o.id == id).cloned() {
-                        base.idx = idx;
-                        base.bought = bought;
-                        offers.push(base);
-                        continue;
-                    }
-                    if let Some(&row) = static_pool.iter().find(|r| r.0 == id) {
-                        let mut base = offer_from_static_row(idx, row);
-                        base.bought = bought;
-                        offers.push(base);
-                        continue;
-                    }
-                    let need_item = om
-                        .get("need_item")
-                        .and_then(DtoValue::as_array)
-                        .filter(|a| a.len() >= 3)
-                        .map(|a| ShopNeedItem {
-                            kind: a[0].as_u32().unwrap_or(4),
-                            tid: a[1].as_u32().unwrap_or(0),
-                            qty: a[2].as_u32().unwrap_or(0),
-                        });
+            for om in m.get("offers").and_then(DtoValue::as_array).into_iter().flatten().filter_map(DtoValue::as_map) {
+                let idx = om.get("idx").and_then(DtoValue::as_u32).unwrap_or(1);
+                let id = om.get("id").and_then(DtoValue::as_u32).unwrap_or(0);
+                let bought = om.get("bought").and_then(DtoValue::as_u32).unwrap_or(0);
+                if let Some(mut base) = gold_defaults.iter().find(|o| o.id == id).cloned() {
+                    (base.idx, base.bought) = (idx, bought);
+                    offers.push(base);
+                } else if let Some(&row) = static_pool.iter().find(|r| r.0 == id) {
+                    let mut base = offer_from_static_row(idx, row);
+                    base.bought = bought;
+                    offers.push(base);
+                } else {
+                    let need_item = om.get("need_item").and_then(DtoValue::as_array).filter(|a| a.len() >= 3).map(|a| ShopNeedItem {
+                        kind: a[0].as_u32().unwrap_or(4),
+                        tid: a[1].as_u32().unwrap_or(0),
+                        qty: a[2].as_u32().unwrap_or(0),
+                    });
                     offers.push(ShopOffer {
                         idx,
                         id,
                         reward_type: om.get("reward_type").and_then(DtoValue::as_u32).unwrap_or(4),
                         item_tid: om.get("item_tid").and_then(DtoValue::as_u32).unwrap_or(0),
                         item_qty: om.get("item_qty").and_then(DtoValue::as_u32).unwrap_or(1),
-                        currency: ShopCurrency::from_price_type(
-                            om.get("price_type").and_then(DtoValue::as_u32).unwrap_or(2),
-                        ),
+                        currency: ShopCurrency::from_price_type(om.get("price_type").and_then(DtoValue::as_u32).unwrap_or(2)),
                         unit_price: om.get("unit_price").and_then(DtoValue::as_u64).unwrap_or(0),
                         max_buy: om.get("max_buy").and_then(DtoValue::as_u32).unwrap_or(1),
                         bought,
@@ -5162,63 +2314,32 @@ impl ShopEngine {
                     });
                 }
             }
-
             let cfg = config_for_shop_type(shop_type);
-            let key = Self::sheet_map_key(shop_type, is_tm);
-            self.sheets.insert(
-                (uid, key),
-                PlayerShopSheet {
-                    shop_type,
-                    is_time_machine: is_tm,
-                    goods_key_int: m.get("goods_key_int").and_then(DtoValue::as_u32).unwrap_or(0),
-                    goods_key: m
-                        .get("goods_key")
-                        .and_then(DtoValue::as_str)
-                        .unwrap_or("0")
-                        .to_owned(),
-                    refresh_epoch: m.get("refresh_epoch").and_then(DtoValue::as_u64).unwrap_or(0),
-                    free_num: m
-                        .get("free_num")
-                        .and_then(DtoValue::as_u32)
-                        .unwrap_or(cfg.free_upper_limit),
-                    refresh_free_num: m
-                        .get("refresh_free_num")
-                        .and_then(DtoValue::as_u32)
-                        .unwrap_or(0),
-                    refresh_num: m.get("refresh_num").and_then(DtoValue::as_u32).unwrap_or(0),
-                    refresh_item_num: m
-                        .get("refresh_item_num")
-                        .and_then(DtoValue::as_u32)
-                        .unwrap_or(0),
-                    last_free_num_time: m
-                        .get("last_free_num_time")
-                        .and_then(DtoValue::as_u64)
-                        .unwrap_or(0),
-                    is_multi: m.get("is_multi").and_then(DtoValue::as_bool).unwrap_or(false),
-                    normal_auto_buy_gold_limit: m
-                        .get("normal_auto_buy_gold_limit")
-                        .and_then(DtoValue::as_u32)
-                        .unwrap_or(0),
-                    quick_buy_items: m
-                        .get("quick_buy_items")
-                        .and_then(DtoValue::as_array)
-                        .map(|a| a.iter().filter_map(DtoValue::as_u32).collect())
-                        .unwrap_or_default(),
-                    quick_buy_heroes: m
-                        .get("quick_buy_heroes")
-                        .and_then(DtoValue::as_array)
-                        .map(|a| a.iter().filter_map(DtoValue::as_u32).collect())
-                        .unwrap_or_default(),
-                    offers,
-                },
-            );
+            let u32_f = |k: &str, d: u32| m.get(k).and_then(DtoValue::as_u32).unwrap_or(d);
+            let vec_f = |k: &str| m.get(k).and_then(DtoValue::as_array).map(|a| a.iter().filter_map(DtoValue::as_u32).collect()).unwrap_or_default();
+            self.sheets.insert((uid, Self::sheet_map_key(shop_type, is_tm)), PlayerShopSheet {
+                shop_type,
+                is_time_machine: is_tm,
+                goods_key_int: u32_f("goods_key_int", 0),
+                goods_key: m.get("goods_key").and_then(DtoValue::as_str).unwrap_or("0").to_owned(),
+                refresh_epoch: m.get("refresh_epoch").and_then(DtoValue::as_u64).unwrap_or(0),
+                free_num: u32_f("free_num", cfg.free_upper_limit),
+                refresh_free_num: u32_f("refresh_free_num", 0),
+                refresh_num: u32_f("refresh_num", 0),
+                refresh_item_num: u32_f("refresh_item_num", 0),
+                last_free_num_time: m.get("last_free_num_time").and_then(DtoValue::as_u64).unwrap_or(0),
+                is_multi: m.get("is_multi").and_then(DtoValue::as_bool).unwrap_or(false),
+                normal_auto_buy_gold_limit: u32_f("normal_auto_buy_gold_limit", 0),
+                quick_buy_items: vec_f("quick_buy_items"),
+                quick_buy_heroes: vec_f("quick_buy_heroes"),
+                offers,
+            });
         }
     }
 }
 
 // ============================================================================
-// 4. Companion Non-`BaseShopData` Shops (`timeMachineTrader.*`, `babeltowerShop.*`,
-//    Limit / Discount / Weekend / Score Exchange Shops)
+// 4. Companion Non-`BaseShopData` Shops (`timeMachineTrader.*`, `babeltowerShop.*`, Activity Shops)
 // ============================================================================
 
 #[derive(Debug, Clone, Default)]
@@ -5231,191 +2352,103 @@ pub struct PlayerTraderShopState {
     pub daily_free_bought: u32,
 }
 
-/// Time Machine Trader Shop (`Hành Thương Thời Không` — `timeMachineTrader.*` from `TimeMachineTraderShopData.lua`).
 #[derive(Debug, Clone, Default)]
 pub struct TimeMachineTraderEngine {
     states: BTreeMap<u64, PlayerTraderShopState>,
 }
 
+const TRADER_NORMAL: [&[(u32, u32)]; 30] = [
+    &[(0, 50_000_000)], &[(17004, 500)], &[(10010, 100_000)], &[(10029, 2000)], &[(0, 50_000_000)],
+    &[(10204, 3000)], &[(10021, 3500)], &[(10022, 200), (10023, 200), (10024, 200), (10025, 200)],
+    &[(10033, 2), (10034, 2), (10035, 2), (10036, 2)], &[(181002, 4000)],
+    &[(10012, 50_000)], &[(19007, 5000)], &[(19008, 5000)], &[(10014, 20_000)], &[(10028, 1000)],
+    &[(18201, 2000)], &[(18234, 2000)], &[(19062, 2000)],
+    &[(18219, 500), (18220, 500), (18221, 500), (18222, 500)],
+    &[(19038, 200), (19039, 200), (19040, 200), (19041, 200)],
+    &[(19075, 400), (19076, 400), (19077, 400), (19078, 400)],
+    &[(18215, 2500), (18216, 2500)], &[(18239, 1500), (18240, 1500)], &[(19083, 3000), (19084, 3000)],
+    &[(19032, 2500)], &[(19087, 3000)], &[(18211, 3500)], &[(18236, 2000)], &[(19071, 4000)], &[(10015, 10_000)],
+];
+
+const TRADER_HIGH: [(u32, u32); 30] = [
+    (19181, 50), (19180, 50), (19180, 50), (19180, 50), (19178, 100),
+    (19178, 100), (19178, 100), (19178, 100), (19178, 100), (19179, 100),
+    (19179, 100), (19179, 100), (19179, 100), (19179, 100), (19179, 100),
+    (18210, 2), (18235, 2), (19063, 2), (18224, 2), (19042, 2),
+    (19079, 2), (18218, 2), (18241, 2), (19085, 2), (19181, 50),
+    (19181, 50), (18214, 2), (18237, 2), (19072, 2), (19181, 50),
+];
+
 impl TimeMachineTraderEngine {
-    pub fn new() -> Self {
-        Self::default()
-    }
+    pub fn new() -> Self { Self::default() }
 
     fn sync_day(&mut self, uid: u64, now_ts: u64) -> &mut PlayerTraderShopState {
         let st = self.states.entry(uid).or_default();
         let day = now_ts / 86_400;
         if st.day_bucket == 0 {
-            st.day_bucket = day;
-            st.fund_exp = 100; // Level 1 unlocked by default
+            (st.day_bucket, st.fund_exp) = (day, 100);
         } else if day > st.day_bucket {
-            st.day_bucket = day;
-            st.daily_free_bought = 0;
+            (st.day_bucket, st.daily_free_bought) = (day, 0);
         }
         st
     }
 
     pub fn get_info(&mut self, uid: u64, now_ts: u64) -> DtoValue {
         let st = self.sync_day(uid, now_ts);
-        let mut fund_info = BTreeMap::new();
-        for id in 1..=30u32 {
-            fund_info.insert(
-                id.to_string(),
-                DtoValue::map([
-                    ("normal", DtoValue::from(st.claimed_normal.contains(&id))),
-                    ("high", DtoValue::from(st.claimed_high.contains(&id))),
-                ]),
-            );
-        }
-        let mut gift_info = BTreeMap::new();
-        gift_info.insert("1".to_owned(), DtoValue::from(st.daily_free_bought));
-
+        let fund_info: BTreeMap<String, DtoValue> = (1..=30u32)
+            .map(|id| (id.to_string(), DtoValue::map([
+                ("normal", DtoValue::from(st.claimed_normal.contains(&id))),
+                ("high", DtoValue::from(st.claimed_high.contains(&id))),
+            ])))
+            .collect();
         DtoValue::map([
             ("fund_exp", DtoValue::from(st.fund_exp)),
             ("fund_high", DtoValue::from(st.fund_high)),
             ("fund_info", DtoValue::Map(fund_info)),
-            ("gift_info", DtoValue::Map(gift_info)),
+            ("gift_info", DtoValue::map([("1", DtoValue::from(st.daily_free_bought))])),
         ])
     }
 
-    /// Unlocks the paid High Fund track (`timeMachine_shop_fund` `reward2` chests) when the
-    /// player purchases `buy_type = 23, target_id = 30` (`Hành Thương -> Quỹ Cao Cấp`).
-    pub fn unlock_high_fund(&mut self, uid: u64, now_ts: u64) {
-        let st = self.sync_day(uid, now_ts);
-        st.fund_high = true;
-    }
-
-    /// Awards Hành Thương pass EXP (`100` per tier up to `3000` for tier 30).
+    pub fn unlock_high_fund(&mut self, uid: u64, now_ts: u64) { self.sync_day(uid, now_ts).fund_high = true; }
     pub fn add_fund_exp(&mut self, uid: u64, delta: u32, now_ts: u64) {
-        if delta == 0 {
-            return;
+        if delta > 0 {
+            let st = self.sync_day(uid, now_ts);
+            st.fund_exp = st.fund_exp.saturating_add(delta).min(3_000);
         }
-        let st = self.sync_day(uid, now_ts);
-        st.fund_exp = st.fund_exp.saturating_add(delta).min(3_000);
     }
 
-    /// `timeMachineTrader.buyFreeGift` (`args = [1]`, `timeMachine_shop_charge.json` `id = 1` -> `22102 x25`).
-    pub fn buy_free_gift(
-        &mut self,
-        player: &mut PlayerState,
-        gift_id: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if gift_id != 1 {
-            return Err("invalid_trader_gift");
-        }
-        let mut staged_st = self.sync_day(player.uid, now_ts).clone();
-        if staged_st.daily_free_bought >= 1 {
-            return Err("free_gift_already_claimed");
-        }
-        staged_st.daily_free_bought = 1;
-        let pushes = grant_rewards_to_player(
-            player,
-            &[RewardEntry::Item { tid: 22102, qty: 25 }],
-            now_ts,
-        )?;
-        self.states.insert(player.uid, staged_st);
+    pub fn buy_free_gift(&mut self, player: &mut PlayerState, gift_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        if gift_id != 1 { return Err("invalid_trader_gift"); }
+        let mut st = self.sync_day(player.uid, now_ts).clone();
+        if st.daily_free_bought >= 1 { return Err("free_gift_already_claimed"); }
+        st.daily_free_bought = 1;
+        let pushes = grant_rewards_to_player(player, &[RewardEntry::Item { tid: 22102, qty: 25 }], now_ts)?;
+        self.states.insert(player.uid, st);
         Ok((DtoValue::from("ok"), pushes))
     }
 
-    /// `timeMachineTrader.recvFundReward` (`args = [id]` `1..=30`, `timeMachine_shop_fund.json`).
-    pub fn recv_fund_reward(
-        &mut self,
-        player: &mut PlayerState,
-        fund_id: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if !(1..=30).contains(&fund_id) {
-            return Err("invalid_fund_id");
-        }
-        let req_exp = fund_id * 100;
-        let mut staged_st = self.sync_day(player.uid, now_ts).clone();
-        if staged_st.fund_exp < req_exp {
-            return Err("fund_exp_not_enough");
-        }
-        let grant_normal = !staged_st.claimed_normal.contains(&fund_id);
-        let grant_high = staged_st.fund_high && !staged_st.claimed_high.contains(&fund_id);
-        if !grant_normal && !grant_high {
-            return Err("fund_reward_already_claimed");
-        }
-        staged_st.claimed_normal.insert(fund_id);
-        if staged_st.fund_high {
-            staged_st.claimed_high.insert(fund_id);
-        }
+    pub fn recv_fund_reward(&mut self, player: &mut PlayerState, fund_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        if !(1..=30).contains(&fund_id) { return Err("invalid_fund_id"); }
+        let mut st = self.sync_day(player.uid, now_ts).clone();
+        if st.fund_exp < fund_id * 100 { return Err("fund_exp_not_enough"); }
+        let (grant_normal, grant_high) = (!st.claimed_normal.contains(&fund_id), st.fund_high && !st.claimed_high.contains(&fund_id));
+        if !grant_normal && !grant_high { return Err("fund_reward_already_claimed"); }
+        st.claimed_normal.insert(fund_id);
+        if st.fund_high { st.claimed_high.insert(fund_id); }
 
         let mut entries = Vec::new();
+        let idx = (fund_id - 1) as usize;
         if grant_normal {
-            match fund_id {
-                1 => { entries.push(RewardEntry::Copper(50000000)); }
-                2 => { entries.push(RewardEntry::Item { tid: 17004, qty: 500 }); }
-                3 => { entries.push(RewardEntry::Item { tid: 10010, qty: 100000 }); }
-                4 => { entries.push(RewardEntry::Item { tid: 10029, qty: 2000 }); }
-                5 => { entries.push(RewardEntry::Copper(50000000)); }
-                6 => { entries.push(RewardEntry::Item { tid: 10204, qty: 3000 }); }
-                7 => { entries.push(RewardEntry::Item { tid: 10021, qty: 3500 }); }
-                8 => { entries.push(RewardEntry::Item { tid: 10022, qty: 200 }); entries.push(RewardEntry::Item { tid: 10023, qty: 200 }); entries.push(RewardEntry::Item { tid: 10024, qty: 200 }); entries.push(RewardEntry::Item { tid: 10025, qty: 200 }); }
-                9 => { entries.push(RewardEntry::Item { tid: 10033, qty: 2 }); entries.push(RewardEntry::Item { tid: 10034, qty: 2 }); entries.push(RewardEntry::Item { tid: 10035, qty: 2 }); entries.push(RewardEntry::Item { tid: 10036, qty: 2 }); }
-                10 => { entries.push(RewardEntry::Item { tid: 181002, qty: 4000 }); }
-                11 => { entries.push(RewardEntry::Item { tid: 10012, qty: 50000 }); }
-                12 => { entries.push(RewardEntry::Item { tid: 19007, qty: 5000 }); }
-                13 => { entries.push(RewardEntry::Item { tid: 19008, qty: 5000 }); }
-                14 => { entries.push(RewardEntry::Item { tid: 10014, qty: 20000 }); }
-                15 => { entries.push(RewardEntry::Item { tid: 10028, qty: 1000 }); }
-                16 => { entries.push(RewardEntry::Item { tid: 18201, qty: 2000 }); }
-                17 => { entries.push(RewardEntry::Item { tid: 18234, qty: 2000 }); }
-                18 => { entries.push(RewardEntry::Item { tid: 19062, qty: 2000 }); }
-                19 => { entries.push(RewardEntry::Item { tid: 18219, qty: 500 }); entries.push(RewardEntry::Item { tid: 18220, qty: 500 }); entries.push(RewardEntry::Item { tid: 18221, qty: 500 }); entries.push(RewardEntry::Item { tid: 18222, qty: 500 }); }
-                20 => { entries.push(RewardEntry::Item { tid: 19038, qty: 200 }); entries.push(RewardEntry::Item { tid: 19039, qty: 200 }); entries.push(RewardEntry::Item { tid: 19040, qty: 200 }); entries.push(RewardEntry::Item { tid: 19041, qty: 200 }); }
-                21 => { entries.push(RewardEntry::Item { tid: 19075, qty: 400 }); entries.push(RewardEntry::Item { tid: 19076, qty: 400 }); entries.push(RewardEntry::Item { tid: 19077, qty: 400 }); entries.push(RewardEntry::Item { tid: 19078, qty: 400 }); }
-                22 => { entries.push(RewardEntry::Item { tid: 18215, qty: 2500 }); entries.push(RewardEntry::Item { tid: 18216, qty: 2500 }); }
-                23 => { entries.push(RewardEntry::Item { tid: 18239, qty: 1500 }); entries.push(RewardEntry::Item { tid: 18240, qty: 1500 }); }
-                24 => { entries.push(RewardEntry::Item { tid: 19083, qty: 3000 }); entries.push(RewardEntry::Item { tid: 19084, qty: 3000 }); }
-                25 => { entries.push(RewardEntry::Item { tid: 19032, qty: 2500 }); }
-                26 => { entries.push(RewardEntry::Item { tid: 19087, qty: 3000 }); }
-                27 => { entries.push(RewardEntry::Item { tid: 18211, qty: 3500 }); }
-                28 => { entries.push(RewardEntry::Item { tid: 18236, qty: 2000 }); }
-                29 => { entries.push(RewardEntry::Item { tid: 19071, qty: 4000 }); }
-                30 => { entries.push(RewardEntry::Item { tid: 10015, qty: 10000 }); }
-                _ => entries.push(RewardEntry::Item { tid: 10010, qty: 1000 }),
+            for &(tid, qty) in TRADER_NORMAL[idx] {
+                entries.push(if tid == 0 { RewardEntry::Copper(i64::from(qty)) } else { RewardEntry::Item { tid, qty } });
             }
         }
         if grant_high {
-            match fund_id {
-                1 => { entries.push(RewardEntry::Item { tid: 19181, qty: 50 }); }
-                2 => { entries.push(RewardEntry::Item { tid: 19180, qty: 50 }); }
-                3 => { entries.push(RewardEntry::Item { tid: 19180, qty: 50 }); }
-                4 => { entries.push(RewardEntry::Item { tid: 19180, qty: 50 }); }
-                5 => { entries.push(RewardEntry::Item { tid: 19178, qty: 100 }); }
-                6 => { entries.push(RewardEntry::Item { tid: 19178, qty: 100 }); }
-                7 => { entries.push(RewardEntry::Item { tid: 19178, qty: 100 }); }
-                8 => { entries.push(RewardEntry::Item { tid: 19178, qty: 100 }); }
-                9 => { entries.push(RewardEntry::Item { tid: 19178, qty: 100 }); }
-                10 => { entries.push(RewardEntry::Item { tid: 19179, qty: 100 }); }
-                11 => { entries.push(RewardEntry::Item { tid: 19179, qty: 100 }); }
-                12 => { entries.push(RewardEntry::Item { tid: 19179, qty: 100 }); }
-                13 => { entries.push(RewardEntry::Item { tid: 19179, qty: 100 }); }
-                14 => { entries.push(RewardEntry::Item { tid: 19179, qty: 100 }); }
-                15 => { entries.push(RewardEntry::Item { tid: 19179, qty: 100 }); }
-                16 => { entries.push(RewardEntry::Item { tid: 18210, qty: 2 }); }
-                17 => { entries.push(RewardEntry::Item { tid: 18235, qty: 2 }); }
-                18 => { entries.push(RewardEntry::Item { tid: 19063, qty: 2 }); }
-                19 => { entries.push(RewardEntry::Item { tid: 18224, qty: 2 }); }
-                20 => { entries.push(RewardEntry::Item { tid: 19042, qty: 2 }); }
-                21 => { entries.push(RewardEntry::Item { tid: 19079, qty: 2 }); }
-                22 => { entries.push(RewardEntry::Item { tid: 18218, qty: 2 }); }
-                23 => { entries.push(RewardEntry::Item { tid: 18241, qty: 2 }); }
-                24 => { entries.push(RewardEntry::Item { tid: 19085, qty: 2 }); }
-                25 => { entries.push(RewardEntry::Item { tid: 19181, qty: 50 }); }
-                26 => { entries.push(RewardEntry::Item { tid: 19181, qty: 50 }); }
-                27 => { entries.push(RewardEntry::Item { tid: 18214, qty: 2 }); }
-                28 => { entries.push(RewardEntry::Item { tid: 18237, qty: 2 }); }
-                29 => { entries.push(RewardEntry::Item { tid: 19072, qty: 2 }); }
-                30 => { entries.push(RewardEntry::Item { tid: 19181, qty: 50 }); }
-                _ => entries.push(RewardEntry::Item { tid: 19181, qty: 50 }),
-            }
+            let (tid, qty) = TRADER_HIGH[idx];
+            entries.push(RewardEntry::Item { tid, qty });
         }
         let pushes = grant_rewards_to_player(player, &entries, now_ts)?;
-        self.states.insert(player.uid, staged_st);
+        self.states.insert(player.uid, st);
         Ok((DtoValue::from("ok"), pushes))
     }
 
@@ -5425,248 +2458,102 @@ impl TimeMachineTraderEngine {
             ("day_bucket", DtoValue::from(st.day_bucket)),
             ("fund_exp", DtoValue::from(st.fund_exp)),
             ("fund_high", DtoValue::Bool(st.fund_high)),
-            (
-                "claimed_normal",
-                DtoValue::Array(st.claimed_normal.iter().copied().map(DtoValue::from).collect()),
-            ),
-            (
-                "claimed_high",
-                DtoValue::Array(st.claimed_high.iter().copied().map(DtoValue::from).collect()),
-            ),
+            ("claimed_normal", dto_u32_set(&st.claimed_normal)),
+            ("claimed_high", dto_u32_set(&st.claimed_high)),
             ("daily_free_bought", DtoValue::from(st.daily_free_bought)),
         ]))
     }
 
     pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
-        let Some(m) = data.as_map() else {
-            return;
-        };
-        let st = PlayerTraderShopState {
+        let Some(m) = data.as_map() else { return };
+        self.states.insert(uid, PlayerTraderShopState {
             day_bucket: m.get("day_bucket").and_then(DtoValue::as_u64).unwrap_or(0),
             fund_exp: m.get("fund_exp").and_then(DtoValue::as_u32).unwrap_or(100),
             fund_high: m.get("fund_high").and_then(DtoValue::as_bool).unwrap_or(false),
-            claimed_normal: m
-                .get("claimed_normal")
-                .and_then(DtoValue::as_array)
-                .map(|a| a.iter().filter_map(DtoValue::as_u32).collect())
-                .unwrap_or_default(),
-            claimed_high: m
-                .get("claimed_high")
-                .and_then(DtoValue::as_array)
-                .map(|a| a.iter().filter_map(DtoValue::as_u32).collect())
-                .unwrap_or_default(),
-            daily_free_bought: m
-                .get("daily_free_bought")
-                .and_then(DtoValue::as_u32)
-                .unwrap_or(0),
-        };
-        self.states.insert(uid, st);
+            claimed_normal: parse_u32_set(m, "claimed_normal"),
+            claimed_high: parse_u32_set(m, "claimed_high"),
+            daily_free_bought: m.get("daily_free_bought").and_then(DtoValue::as_u32).unwrap_or(0),
+        });
     }
 }
 
-/// Babel Tower Floor & Sweep Shop (`babeltowerShop.*` from `BabelTowerShopProxy.lua` & `babelTower_item.json`).
 #[derive(Debug, Clone, Default)]
 pub struct BabelTowerShopEngine {
-    /// `uid -> (goods_id -> bought_count)`
     bought: BTreeMap<u64, BTreeMap<u32, u32>>,
     scores: BTreeMap<u64, u64>,
 }
 
 impl BabelTowerShopEngine {
-    pub fn new() -> Self {
-        Self::default()
-    }
+    pub fn new() -> Self { Self::default() }
 
     fn item_price_and_score(goods_id: u32) -> (u64, u64) {
-        match goods_id {
-            1001..=1009 => (100, 100),
-            2001..=2024 => (150, 150),
-            3001..=3042 => (200, 200),
-            _ => (100, 100),
-        }
+        match goods_id { 2001..=2024 => (150, 150), 3001..=3042 => (200, 200), _ => (100, 100) }
     }
 
-    /// `babeltowerShop.getShopInfo` (`args = {}`).
     pub fn get_shop_info(&mut self, uid: u64) -> DtoValue {
-        let user_bought = self.bought.entry(uid).or_default();
-        let mut map = BTreeMap::new();
-        for &id in &[1001u32, 1002, 2001, 2017, 3001, 3041, 3042] {
-            let cnt = user_bought.get(&id).copied().unwrap_or(0);
-            map.insert(id.to_string(), DtoValue::from(cnt));
-        }
-        DtoValue::Map(map)
+        let ub = self.bought.entry(uid).or_default();
+        DtoValue::Map([1001u32, 1002, 2001, 2017, 3001, 3041, 3042].into_iter().map(|id| (id.to_string(), DtoValue::from(ub.get(&id).copied().unwrap_or(0)))).collect())
     }
 
-    /// `babeltowerShop.buy` (`args = [layer, floorIndex, goodsId, num]`).
-    pub fn buy_floor_item(
-        &mut self,
-        player: &mut PlayerState,
-        goods_id: u32,
-        num: u32,
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if num == 0 {
-            return Err("invalid_buy_num");
-        }
-        let (unit_gold, unit_score) = Self::item_price_and_score(goods_id);
-        let cost_u64 = unit_gold
-            .checked_mul(u64::from(num))
-            .ok_or("price_overflow")?;
-        let cost = i64::try_from(cost_u64).map_err(|_| "price_overflow")?;
-        let cur_bought = self
-            .bought
-            .get(&player.uid)
-            .and_then(|m| m.get(&goods_id))
-            .copied()
-            .unwrap_or(0);
-        let new_bought = cur_bought.checked_add(num).ok_or("buy_limit_reached")?;
-        let score_add = unit_score
-            .checked_mul(u64::from(num))
-            .ok_or("price_overflow")?;
-        let cur_score = self.scores.get(&player.uid).copied().unwrap_or(0);
-        let new_score = cur_score.checked_add(score_add).ok_or("price_overflow")?;
-
-        if player.gold < cost {
-            return Err("not_enough_gold");
-        }
-        player.gold -= cost;
-        self.bought
-            .entry(player.uid)
-            .or_default()
-            .insert(goods_id, new_bought);
-        self.scores.insert(player.uid, new_score);
-        let pushes = vec![PlayerState::build_user_update_push(
-            [("gold", DtoValue::from(player.gold))],
-            now_ts,
-        )];
-        Ok((DtoValue::from("ok"), pushes))
+    pub fn buy_floor_item(&mut self, player: &mut PlayerState, goods_id: u32, num: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.buy_sweep_goods(player, &[(goods_id, num)], now_ts)
     }
 
-    /// `babeltowerShop.buyGoods` (`args = [{ [goodsIdStr] = qty, ... }]`).
-    pub fn buy_sweep_goods(
-        &mut self,
-        player: &mut PlayerState,
-        buy_tb: &[(u32, u32)],
-        now_ts: u64,
-    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if buy_tb.is_empty() {
-            return Err("empty_buy_table");
-        }
-        let mut total_gold = 0u64;
-        let mut total_score = 0u64;
-        let mut staged_bought: BTreeMap<u32, u32> = BTreeMap::new();
-        {
-            let existing = self.bought.get(&player.uid);
-            for &(gid, qty) in buy_tb {
-                if qty == 0 {
-                    return Err("invalid_buy_num");
-                }
-                let (ug, us) = Self::item_price_and_score(gid);
-                let line_gold = ug.checked_mul(u64::from(qty)).ok_or("price_overflow")?;
-                let line_score = us.checked_mul(u64::from(qty)).ok_or("price_overflow")?;
-                total_gold = total_gold
-                    .checked_add(line_gold)
-                    .ok_or("price_overflow")?;
-                total_score = total_score
-                    .checked_add(line_score)
-                    .ok_or("price_overflow")?;
-                let cur_gid = staged_bought
-                    .get(&gid)
-                    .copied()
-                    .unwrap_or_else(|| existing.and_then(|m| m.get(&gid)).copied().unwrap_or(0));
-                let next_gid = cur_gid.checked_add(qty).ok_or("buy_limit_reached")?;
-                staged_bought.insert(gid, next_gid);
-            }
+    pub fn buy_sweep_goods(&mut self, player: &mut PlayerState, buy_tb: &[(u32, u32)], now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        if buy_tb.is_empty() { return Err("empty_buy_table"); }
+        let (mut total_gold, mut total_score, mut staged_bought) = (0u64, 0u64, BTreeMap::new());
+        let existing = self.bought.get(&player.uid);
+        for &(gid, qty) in buy_tb {
+            if qty == 0 { return Err("invalid_buy_num"); }
+            let (ug, us) = Self::item_price_and_score(gid);
+            total_gold = total_gold.checked_add(ug.checked_mul(u64::from(qty)).ok_or("price_overflow")?).ok_or("price_overflow")?;
+            total_score = total_score.checked_add(us.checked_mul(u64::from(qty)).ok_or("price_overflow")?).ok_or("price_overflow")?;
+            let cur = staged_bought.get(&gid).copied().unwrap_or_else(|| existing.and_then(|m| m.get(&gid)).copied().unwrap_or(0));
+            staged_bought.insert(gid, cur.checked_add(qty).ok_or("buy_limit_reached")?);
         }
         let cost = i64::try_from(total_gold).map_err(|_| "price_overflow")?;
-        let cur_score = self.scores.get(&player.uid).copied().unwrap_or(0);
-        let new_score = cur_score.checked_add(total_score).ok_or("price_overflow")?;
-        if player.gold < cost {
-            return Err("not_enough_gold");
-        }
+        let new_score = self.scores.get(&player.uid).copied().unwrap_or(0).checked_add(total_score).ok_or("price_overflow")?;
+        if player.gold < cost { return Err("not_enough_gold"); }
         player.gold -= cost;
-        let map = self.bought.entry(player.uid).or_default();
-        for (gid, cnt) in staged_bought {
-            map.insert(gid, cnt);
-        }
+        self.bought.entry(player.uid).or_default().extend(staged_bought);
         self.scores.insert(player.uid, new_score);
-        let pushes = vec![PlayerState::build_user_update_push(
-            [("gold", DtoValue::from(player.gold))],
-            now_ts,
-        )];
-        Ok((DtoValue::from("ok"), pushes))
+        Ok((DtoValue::from("ok"), vec![PlayerState::build_user_update_push([("gold", DtoValue::from(player.gold))], now_ts)]))
     }
 
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
-        let bought_map: BTreeMap<String, DtoValue> = self
-            .bought
-            .get(&uid)
-            .map(|m| {
-                m.iter()
-                    .map(|(&gid, &cnt)| (gid.to_string(), DtoValue::from(cnt)))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let bought_map: BTreeMap<String, DtoValue> = self.bought.get(&uid).map(|m| m.iter().map(|(&g, &c)| (g.to_string(), DtoValue::from(c))).collect()).unwrap_or_default();
         let score = self.scores.get(&uid).copied().unwrap_or(0);
-        if bought_map.is_empty() && score == 0 {
-            return None;
-        }
-        Some(DtoValue::map([
-            ("bought", DtoValue::Map(bought_map)),
-            ("score", DtoValue::from(score)),
-        ]))
+        (!bought_map.is_empty() || score != 0).then(|| DtoValue::map([("bought", DtoValue::Map(bought_map)), ("score", DtoValue::from(score))]))
     }
 
     pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
-        let Some(m) = data.as_map() else {
-            return;
-        };
+        let Some(m) = data.as_map() else { return };
         if let Some(bm) = m.get("bought").and_then(DtoValue::as_map) {
-            let mut map = BTreeMap::new();
-            for (k, v) in bm {
-                if let (Ok(gid), Some(cnt)) = (k.parse::<u32>(), v.as_u32()) {
-                    map.insert(gid, cnt);
-                }
-            }
-            if !map.is_empty() {
-                self.bought.insert(uid, map);
-            }
+            let map: BTreeMap<u32, u32> = bm.iter().filter_map(|(k, v)| Some((k.parse().ok()?, v.as_u32()?))).collect();
+            if !map.is_empty() { self.bought.insert(uid, map); }
         }
-        if let Some(v) = m.get("score").and_then(DtoValue::as_u64) {
-            if v > 0 {
-                self.scores.insert(uid, v);
-            }
+        if let Some(v) = m.get("score").and_then(DtoValue::as_u64).filter(|&v| v > 0) {
+            self.scores.insert(uid, v);
         }
     }
 }
 
-/// Activity Limit / Merge / Daily Discount, Weekend Gift & Score Exchange Shop Engine
-/// (`discount.*`, `mergeDiscount.*`, `weekGift.*`, `activityWeekGift.*`, `scoreShop.*`).
 #[derive(Debug, Clone, Default)]
 pub struct ActivityDiscountShopEngine {
-    /// `(uid, category, pack_id) -> bought_count`
     purchases: BTreeMap<(u64, &'static str, u32), u32>,
 }
 
 impl ActivityDiscountShopEngine {
-    pub fn new() -> Self {
-        Self::default()
-    }
+    pub fn new() -> Self { Self::default() }
 
     pub fn get_info(&self, uid: u64, category: &'static str) -> DtoValue {
-        let mut bought = BTreeMap::new();
-        for (&(u, cat, pid), &cnt) in &self.purchases {
-            if u == uid && cat == category {
-                bought.insert(pid.to_string(), DtoValue::from(cnt));
-            }
-        }
-        DtoValue::map([
-            ("ret", DtoValue::from("ok")),
-            ("buy_info", DtoValue::Map(bought)),
-        ])
+        let bought: BTreeMap<String, DtoValue> = self.purchases.iter()
+            .filter(|&(&(u, cat, _), _)| u == uid && cat == category)
+            .map(|(&(_, _, pid), &cnt)| (pid.to_string(), DtoValue::from(cnt)))
+            .collect();
+        DtoValue::map([("ret", DtoValue::from("ok")), ("buy_info", DtoValue::Map(bought))])
     }
 
-    /// Buys a limit/weekend/score pack (`category` in `{"limit", "weekend", "score"}`).
     #[allow(clippy::too_many_arguments)]
     pub fn buy_pack(
         &mut self,
@@ -5680,76 +2567,35 @@ impl ActivityDiscountShopEngine {
         reward_qty: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if qty == 0 {
-            return Err("invalid_qty");
-        }
-        let cur = self
-            .purchases
-            .get(&(player.uid, category, pack_id))
-            .copied()
-            .unwrap_or(0);
-        let next_cur = cur.checked_add(qty).ok_or("buy_limit_reached")?;
-        if next_cur > max_limit {
-            return Err("exceed_pack_limit");
-        }
-        let total_gold_u64 = unit_gold_cost
-            .checked_mul(u64::from(qty))
-            .ok_or("price_overflow")?;
-        let total_gold = i64::try_from(total_gold_u64).map_err(|_| "price_overflow")?;
-        if player.gold < total_gold {
-            return Err("not_enough_gold");
-        }
-        let total_reward_qty = reward_qty.checked_mul(qty).ok_or("buy_limit_reached")?;
-        let deltas = player.bag.add_item(reward_tid, total_reward_qty, now_ts)?;
+        if qty == 0 { return Err("invalid_qty"); }
+        let next_cur = self.purchases.get(&(player.uid, category, pack_id)).copied().unwrap_or(0).checked_add(qty).ok_or("buy_limit_reached")?;
+        if next_cur > max_limit { return Err("exceed_pack_limit"); }
+        let total_gold = i64::try_from(unit_gold_cost.checked_mul(u64::from(qty)).ok_or("price_overflow")?).map_err(|_| "price_overflow")?;
+        if player.gold < total_gold { return Err("not_enough_gold"); }
+        let deltas = player.bag.add_item(reward_tid, reward_qty.checked_mul(qty).ok_or("buy_limit_reached")?, now_ts)?;
         player.gold -= total_gold;
-        self.purchases
-            .insert((player.uid, category, pack_id), next_cur);
+        self.purchases.insert((player.uid, category, pack_id), next_cur);
         let mut pushes = Vec::new();
-        if let Some(bp) = BagState::build_update_push(&deltas, now_ts) {
-            pushes.push(bp);
-        }
-        pushes.push(PlayerState::build_user_update_push(
-            [("gold", DtoValue::from(player.gold))],
-            now_ts,
-        ));
+        if let Some(bp) = BagState::build_update_push(&deltas, now_ts) { pushes.push(bp); }
+        pushes.push(PlayerState::build_user_update_push([("gold", DtoValue::from(player.gold))], now_ts));
         Ok((DtoValue::from("ok"), pushes))
     }
 
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
         let mut by_cat: BTreeMap<String, BTreeMap<String, DtoValue>> = BTreeMap::new();
         for (&(u, cat, pid), &cnt) in &self.purchases {
-            if u == uid {
-                by_cat
-                    .entry(cat.to_owned())
-                    .or_default()
-                    .insert(pid.to_string(), DtoValue::from(cnt));
-            }
+            if u == uid { by_cat.entry(cat.to_owned()).or_default().insert(pid.to_string(), DtoValue::from(cnt)); }
         }
-        if by_cat.is_empty() {
-            return None;
-        }
-        Some(DtoValue::Map(
-            by_cat
-                .into_iter()
-                .map(|(cat, m)| (cat, DtoValue::Map(m)))
-                .collect(),
-        ))
+        (!by_cat.is_empty()).then(|| DtoValue::Map(by_cat.into_iter().map(|(c, m)| (c, DtoValue::Map(m))).collect()))
     }
 
     pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
-        let Some(m) = data.as_map() else {
-            return;
-        };
+        let Some(m) = data.as_map() else { return };
         for (cat, v) in m {
-            let cat_static: Option<&'static str> = match cat.as_str() {
-                "limit" => Some("limit"),
-                "weekend" => Some("weekend"),
-                "score" => Some("score"),
-                _ => None,
-            };
-            if let (Some(c), Some(pm)) = (cat_static, v.as_map()) {
-                for (pid_str, cnt_val) in pm {
-                    if let (Ok(pid), Some(cnt)) = (pid_str.parse::<u32>(), cnt_val.as_u32()) {
+            let cs = match cat.as_str() { "limit" => Some("limit"), "weekend" => Some("weekend"), "score" => Some("score"), _ => None };
+            if let (Some(c), Some(pm)) = (cs, v.as_map()) {
+                for (pid_s, cnt_v) in pm {
+                    if let (Ok(pid), Some(cnt)) = (pid_s.parse::<u32>(), cnt_v.as_u32()) {
                         self.purchases.insert((uid, c, pid), cnt);
                     }
                 }
@@ -5758,88 +2604,43 @@ impl ActivityDiscountShopEngine {
     }
 }
 
-// ============================================================================
-// 5. Comprehensive Unit Tests (`B-01..B-28`, Secondary Raffles & All Shops)
-// ============================================================================
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
     const NOW: u64 = 1_795_500_500;
-
     #[test]
     fn raffle_get_info_includes_hot_and_red_raffle_and_used_free_counts() {
         let mut eng = TavernRaffleEngine::new(7);
         let mut p = PlayerState::new(1, "Tester", 1);
-        p.level = 95;
-        p.vip = 10;
-
+        (p.level, p.vip) = (95, 10);
         let info0 = eng.get_info(1, NOW);
         let r0 = info0.get("raffle").unwrap();
-        assert_eq!(r0.get("primary_free_num").and_then(DtoValue::as_u32), Some(0));
-        assert_eq!(r0.get("senior_free_num").and_then(DtoValue::as_u32), Some(0));
-        assert_eq!(r0.get("hot_free_num").and_then(DtoValue::as_u32), Some(0));
-        assert_eq!(r0.get("red_free_num").and_then(DtoValue::as_u32), Some(0));
+        for k in ["primary_free_num", "senior_free_num", "hot_free_num", "red_free_num"] {
+            assert_eq!(r0.get(k).and_then(DtoValue::as_u32), Some(0));
+        }
         assert!(info0.get("hot_raffle").and_then(|h| h.get("va_hots")).is_some());
         assert!(info0.get("red_raffle").and_then(|h| h.get("va_hots")).is_some());
-        assert!(
-            info0
-                .get("hot_raffle")
-                .and_then(|h| h.get("hot_refresh_time"))
-                .and_then(DtoValue::as_u64)
-                .unwrap()
-                > NOW
-        );
-
-        // VIP 10 has 0s cooldown on Warrior free draws, and `autoRaffle` consumes all remaining free draws!
-        let (single_ret, _) = eng
-            .draw_standard(&mut p, RafflePool::Warrior, 1, true, NOW)
-            .unwrap();
-        assert_eq!(single_ret.get("reward").unwrap().as_array().unwrap().len(), 1);
-        let (auto_ret, _) = eng.draw_auto_warrior(&mut p, NOW + 1).unwrap();
-        assert_eq!(auto_ret.get("reward").unwrap().as_array().unwrap().len(), 4);
-
-        let info1 = eng.get_info(1, NOW + 2);
-        assert_eq!(
-            info1
-                .get("raffle")
-                .unwrap()
-                .get("primary_free_num")
-                .and_then(DtoValue::as_u32),
-            Some(5)
-        );
+        assert!(info0.get("hot_raffle").and_then(|h| h.get("hot_refresh_time")).and_then(DtoValue::as_u64).unwrap() > NOW);
+        let (s1, _) = eng.draw_standard(&mut p, RafflePool::Warrior, 1, true, NOW).unwrap();
+        assert_eq!(s1.get("reward").unwrap().as_array().unwrap().len(), 1);
+        let (ar, _) = eng.draw_auto_warrior(&mut p, NOW + 1).unwrap();
+        assert_eq!(ar.get("reward").unwrap().as_array().unwrap().len(), 4);
+        assert_eq!(eng.get_info(1, NOW + 2).get("raffle").unwrap().get("primary_free_num").and_then(DtoValue::as_u32), Some(5));
     }
-
     #[test]
     fn raffle_buy_token_1_gold_and_divine_consumes_16013_without_double_charging_gold() {
         let mut eng = TavernRaffleEngine::new(99);
         let mut p = PlayerState::new(2, "Whale", 1);
-        p.gold = 5_000;
-        p.vip = 5; // Unlocks `open_first_pick` 900 discount!
-
-        // Buy 900 `16013` seals at 1 Gold each (`B-10`)
+        (p.gold, p.vip) = (5_000, 5);
         let (bt_ret, bt_pushes) = eng.buy_token(&mut p, 900, NOW).unwrap();
-        assert_eq!(bt_ret.as_str(), Some("ok"));
-        assert_eq!(p.gold, 4_100);
-        assert_eq!(p.bag.count_by_tid(16013), 900);
+        assert_eq!((bt_ret.as_str(), p.gold, p.bag.count_by_tid(16013)), (Some("ok"), 4_100, 900));
         let (pre, post) = partition_pushes_around_response(bt_pushes);
-        assert_eq!(pre[0].callback_name, push::BAG_UPDATE);
-        assert_eq!(post[0].callback_name, push::USER_UPDATE);
-
-        // Divine 10-pull consumes `900 x 16013` and does NOT deduct `p.gold` a second time (`B-11`)!
-        let (ten_ret, ten_pushes) = eng
-            .draw_standard(&mut p, RafflePool::Divine, 10, false, NOW)
-            .unwrap();
-        assert_eq!(p.gold, 4_100, "must consume 16013, not deduct gold twice");
-        assert_eq!(p.bag.count_by_tid(16013), 0);
+        assert_eq!((pre[0].callback_name.as_str(), post[0].callback_name.as_str()), (push::BAG_UPDATE, push::USER_UPDATE));
+        let (ten_ret, ten_pushes) = eng.draw_standard(&mut p, RafflePool::Divine, 10, false, NOW).unwrap();
+        assert_eq!((p.gold, p.bag.count_by_tid(16013)), (4_100, 0));
         let rewards = ten_ret.get("reward").unwrap().as_array().unwrap();
         assert_eq!(rewards.len(), 10);
-        // Each reward entry is `{ [tostring(htid)] = hid }` (`B-01`)
-        for r in rewards {
-            let m = r.as_map().unwrap();
-            assert_eq!(m.len(), 1);
-        }
+        assert!(rewards.iter().all(|r| r.as_map().unwrap().len() == 1));
         assert!(ten_ret.get("senior_luck_num").and_then(DtoValue::as_u32).unwrap() >= 100);
         assert!(ten_ret.get("luck_boom_num").is_some());
         let (pre_draw, post_draw) = partition_pushes_around_response(ten_pushes);
@@ -5847,492 +2648,196 @@ mod tests {
         assert!(pre_draw.iter().any(|pk| pk.callback_name == push::BAG_UPDATE));
         assert_eq!(post_draw[0].callback_name, push::USER_UPDATE);
     }
-
     #[test]
     fn raffle_hot_and_red_fragments_pos0_and_luck_box_plain_int_cycle_reset() {
         let mut eng = TavernRaffleEngine::new(123);
         let mut p = PlayerState::new(3, "RedCollector", 1);
-        p.gold = 200_000;
-        p.vip = 14;
-
-        // `raffleRed({0})` (`pos = 0`) succeeds via `draw_limit_or_red(..., 0, ...)` (`B-13`)
-        // and drops valid `50xxx` soul fragments (`B-05`, `B-06`)!
-        let (red0, _) = eng
-            .draw_limit_or_red(&mut p, RafflePool::RedHero, 0, NOW)
-            .unwrap();
-        let drop0 = &red0.get("reward").unwrap().as_array().unwrap()[0];
-        let item_map = drop0.get("item").unwrap().as_map().unwrap();
-        let (tid_str, _) = item_map.iter().next().unwrap();
-        let tid: u32 = tid_str.parse().unwrap();
-        assert!(
-            (50_101..=50_499).contains(&tid) || BONUS_ITEMS.contains(&tid),
-            "unexpected red draw tid {tid}"
-        );
+        (p.gold, p.vip) = (200_000, 14);
+        let (red0, _) = eng.draw_limit_or_red(&mut p, RafflePool::RedHero, 0, NOW).unwrap();
+        let tid: u32 = red0.get("reward").unwrap().as_array().unwrap()[0].get("item").unwrap().as_map().unwrap().keys().next().unwrap().parse().unwrap();
+        assert!((50_101..=50_499).contains(&tid) || BONUS_ITEMS.contains(&tid));
         assert_eq!(red0.get("red_luck_num").and_then(DtoValue::as_u32), Some(10));
-
-        // Set Divine luck to 1500 and claim all 3 chests (500, 1000, 1500) -> plain integer + cycle reset!
         eng.state_mut(3).divine_luck = 1_500;
-        let (c1, _) = eng
-            .receive_luck_box(&mut p, RafflePool::Divine, 500, 0, NOW)
-            .unwrap();
-        assert_eq!(c1, DtoValue::from(1_500u32));
-        let (c2, _) = eng
-            .receive_luck_box(&mut p, RafflePool::Divine, 1_000, 1, NOW)
-            .unwrap();
-        assert_eq!(c2, DtoValue::from(1_500u32));
-        let (c3, _) = eng
-            .receive_luck_box(&mut p, RafflePool::Divine, 1_500, 11, NOW)
-            .unwrap();
-        assert_eq!(c3, DtoValue::from(0u32), "claiming all 3 chests resets cycle by -1500");
-
-        // Hot refresh stepped pricing 100 -> 200 -> 300 (`B-16`)
+        for (req, ch, exp) in [(500, 0, 1_500u32), (1_000, 1, 1_500), (1_500, 11, 0)] {
+            assert_eq!(eng.receive_luck_box(&mut p, RafflePool::Divine, req, ch, NOW).unwrap().0, DtoValue::from(exp));
+        }
         let g_before = p.gold;
         let _ = eng.refresh_hot_by_hand(&mut p, NOW).unwrap();
         assert_eq!(g_before - p.gold, 100);
         let _ = eng.refresh_hot_by_hand(&mut p, NOW).unwrap();
         assert_eq!(g_before - p.gold, 300);
     }
-
     #[test]
     fn secondary_raffle_hub_covers_godarm_herolegend_soulstone_famous_topanimal_and_arm() {
         let mut hub = SecondaryRaffleHub::new(555);
         let mut p = PlayerState::new(9, "AllModes", 1);
-        p.gold = 100_000;
-        p.legend_book_coin = 1_000;
-        p.bag.add_item(19074, 2, NOW).unwrap();
-        p.bag.add_item(19144, 12, NOW).unwrap();
-        p.bag.add_item(19207, 2, NOW).unwrap();
-
-        // 1. GodArm 5-pull (`multi_raffle_number = 5`)
+        (p.gold, p.legend_book_coin) = (100_000, 1_000);
+        for (tid, q) in [(19074, 2), (19144, 12), (19207, 2)] { p.bag.add_item(tid, q, NOW).unwrap(); }
         let (ga_info, _) = hub.dispatch_rpc("godarmRaffle.getInfo", &[], &mut p, NOW).unwrap().unwrap();
         assert_eq!(ga_info.get("godarm_free_num").and_then(DtoValue::as_u32), Some(0));
         let (ga_5, _) = hub.dispatch_rpc("godarmRaffle.multiRaffle", &[DtoValue::from(1u32)], &mut p, NOW).unwrap().unwrap();
         assert_eq!(ga_5.get("reward").unwrap().as_array().unwrap().len(), 5);
-
-        // 2. HeroLegend 5-pull (`1888` cost = `1000` legend_book_coin + `888` gold shortfall!)
         let gold_pre_hl = p.gold;
         let (hl_5, _) = hub.dispatch_rpc("heroLegendRaffle.raffle", &[DtoValue::from(5u32)], &mut p, NOW).unwrap().unwrap();
-        assert_eq!(p.legend_book_coin, 0);
-        assert_eq!(gold_pre_hl - p.gold, 888);
-        assert_eq!(hl_5.get("reward").unwrap().as_array().unwrap().len(), 5);
-
-        // 3. SoulStone 10-pull + `{ boxId = 1 }` Map arg `openBox`
-        let (ss_10, _) = hub
-            .dispatch_rpc(
-                "activitySoulStoneRecruit.raffle",
-                &[DtoValue::from(1u32), DtoValue::from(true)],
-                &mut p,
-                NOW,
-            )
-            .unwrap()
-            .unwrap();
+        assert_eq!((p.legend_book_coin, gold_pre_hl - p.gold, hl_5.get("reward").unwrap().as_array().unwrap().len()), (0, 888, 5));
+        let (ss_10, _) = hub.dispatch_rpc("activitySoulStoneRecruit.raffle", &[DtoValue::from(1u32), DtoValue::from(true)], &mut p, NOW).unwrap().unwrap();
         assert_eq!(ss_10.as_array().unwrap().len(), 10);
-        hub.festival.soul_stone.get_mut(&9).unwrap().score = 60;
-        let (ss_box, _) = hub
-            .dispatch_rpc(
-                "activitySoulStoneRecruit.openBox",
-                &[DtoValue::map([("boxId", DtoValue::from(1u32))])],
-                &mut p,
-                NOW,
-            )
-            .unwrap()
-            .unwrap();
+        hub.festival.0.entry_mut(9, ActivityRecruitEngine::SUB_SOUL, 0, 0).score = 60;
+        let (ss_box, _) = hub.dispatch_rpc("activitySoulStoneRecruit.openBox", &[DtoValue::map([("boxId", DtoValue::from(1u32))])], &mut p, NOW).unwrap().unwrap();
         assert_eq!(ss_box.as_str(), Some("ok"));
-
-        // 4. FamousHero, TopAnimal & LimitArm
-        assert!(hub
-            .dispatch_rpc(
-                "activityFamousRaffle.raffle",
-                &[DtoValue::from(1u32), DtoValue::from(1u32), DtoValue::from(false)],
-                &mut p,
-                NOW,
-            )
-            .unwrap()
-            .is_ok());
-        assert!(hub
-            .dispatch_rpc(
-                "activityTopAnimalRecruit.raffle",
-                &[DtoValue::from(1u32), DtoValue::from(false)],
-                &mut p,
-                NOW,
-            )
-            .unwrap()
-            .is_ok());
-        assert!(hub
-            .dispatch_rpc("raffleArm.raffle", &[DtoValue::from(1u32)], &mut p, NOW)
-            .unwrap()
-            .is_ok());
+        assert!(hub.dispatch_rpc("activityFamousRaffle.raffle", &[DtoValue::from(1u32), DtoValue::from(1u32), DtoValue::from(false)], &mut p, NOW).unwrap().is_ok());
+        assert!(hub.dispatch_rpc("activityTopAnimalRecruit.raffle", &[DtoValue::from(1u32), DtoValue::from(false)], &mut p, NOW).unwrap().is_ok());
+        assert!(hub.dispatch_rpc("raffleArm.raffle", &[DtoValue::from(1u32)], &mut p, NOW).unwrap().is_ok());
     }
-
     #[test]
     fn shop_engine_all_types_awake_365_gold_stepped_exchange_hero_and_refresh_key_1() {
         let mut shop = ShopEngine::new();
         let mut p = PlayerState::new(10, "Shopper", 1);
-        p.gold = 50_000;
-        p.vip = 2;
-        p.rebel_coin = 10_000;
-        p.awake_coin = 10_000;
-        p.hero_soul = 10_000;
-
-        // 1. `AwakeShop (10)`: real `jewel_ware` IDs >= 365, integer `goods_key = 0` on `getInfo`,
-        //    integer `goods_key = 1` + `va_shop[2]` on `refresh`!
+        (p.gold, p.vip, p.rebel_coin, p.awake_coin, p.hero_soul) = (50_000, 2, 10_000, 10_000, 10_000);
         let awake_info = shop.get_info(10, 10, NOW);
         assert_eq!(awake_info.get("goods_key"), Some(&DtoValue::from(0u32)));
-        let group1 = awake_info.get("va_shop").unwrap().as_array().unwrap()[0]
-            .as_array()
-            .unwrap();
-        assert_eq!(group1.len(), 6);
-        assert!(group1.iter().all(|it| it.get("id").and_then(DtoValue::as_u32).unwrap() >= 365));
-
+        let g1 = awake_info.get("va_shop").unwrap().as_array().unwrap()[0].as_array().unwrap();
+        assert_eq!(g1.len(), 6);
+        assert!(g1.iter().all(|it| it.get("id").and_then(DtoValue::as_u32).unwrap() >= 365));
         let (ref1, _) = shop.refresh(&mut p, 10, NOW).unwrap();
         assert_eq!(ref1.get("goods_key"), Some(&DtoValue::from(1u32)));
         assert_eq!(ref1.get("cos_type"), Some(&DtoValue::from(SHOP_REFRESH_TYPE_ADD_FREE)));
         assert_eq!(ref1.get("va_shop").unwrap().as_array().unwrap().len(), 2);
-
-        // 2. `GoldShop (8)` stepped pricing on Stamina Pill (`id = 1`, `22102`):
-        //    Units 1..=3 cost 20, units 4..=5 cost 30 -> buying 5 costs `20*3 + 30*2 = 120` Gold!
         let _ = shop.get_info(10, 8, NOW);
         let gold_before = p.gold;
-        let (_, _) = shop.buy(&mut p, 8, "0", 1, 1, 5, NOW).unwrap();
-        assert_eq!(gold_before - p.gold, 120);
-        assert_eq!(p.bag.count_by_tid(22102), 5);
-        // Verify `num` (NOT only `buy_num`) is populated on subsequent `getInfo`!
-        let gold_info2 = shop.get_info(10, 8, NOW);
-        let pill_dto = &gold_info2.get("va_shop").unwrap().as_array().unwrap()[0]
-            .as_array()
-            .unwrap()[0];
-        assert_eq!(pill_dto.get("num").and_then(DtoValue::as_u32), Some(5));
-
-        // 3. `ExchangeShop (27)` sacrifices bench hero `htid = 101` and returns `arr_del_hid`!
+        let _ = shop.buy(&mut p, 8, "0", 1, 1, 5, NOW).unwrap();
+        assert_eq!((gold_before - p.gold, p.bag.count_by_tid(22102)), (120, 5));
+        assert_eq!(shop.get_info(10, 8, NOW).get("va_shop").unwrap().as_array().unwrap()[0].as_array().unwrap()[0].get("num").and_then(DtoValue::as_u32), Some(5));
         let (sac_hero, _) = p.roster.recruit_hero_to_bench(101, 1, NOW);
         let (ex_ret, _) = shop.buy(&mut p, 27, "", 1, 1, 1, NOW).unwrap();
-        let del = ex_ret.get("arr_del_hid").unwrap().as_array().unwrap();
-        assert_eq!(del[0].as_u64(), Some(sac_hero.hid));
+        assert_eq!(ex_ret.get("arr_del_hid").unwrap().as_array().unwrap()[0].as_u64(), Some(sac_hero.hid));
         assert_eq!(p.bag.count_by_tid(19081), 1);
-
-        // 4. `multiRefresh`, `quickBuy`, `normalShopAutoBuy`, `TimeMachineTraderEngine`, `BabelTowerShopEngine`
-        let (mr, _) = shop.multi_refresh(&mut p, 3, NOW).unwrap();
-        assert_eq!(mr.get("goods_key"), Some(&DtoValue::from(1u32)));
-        let (qb, _) = shop
-            .quick_buy(&mut p, 3, &[181001, 17002], &[108], 1, 200, 3, NOW)
-            .unwrap();
-        assert!(qb.get("costType").is_some());
-
-        let (ab, _) = shop
-            .normal_shop_auto_buy(&mut p, 8, &[(2, 2, 2)], 200, NOW)
-            .unwrap();
-        assert_eq!(ab.as_array().unwrap().len(), 1);
+        assert_eq!(shop.multi_refresh(&mut p, 3, NOW).unwrap().0.get("goods_key"), Some(&DtoValue::from(1u32)));
+        assert!(shop.quick_buy(&mut p, 3, &[181001, 17002], &[108], 1, 200, 3, NOW).unwrap().0.get("costType").is_some());
+        assert_eq!(shop.normal_shop_auto_buy(&mut p, 8, &[(2, 2, 2)], 200, NOW).unwrap().0.as_array().unwrap().len(), 1);
         assert_eq!(p.bag.count_by_tid(22202), 2);
-
         let mut trader = TimeMachineTraderEngine::new();
         assert!(trader.get_info(10, NOW).get("fund_info").is_some());
-        let _ = trader.buy_free_gift(&mut p, 1, NOW).unwrap();
+        trader.buy_free_gift(&mut p, 1, NOW).unwrap();
         assert_eq!(p.bag.count_by_tid(22102), 30);
-
         let mut babel = BabelTowerShopEngine::new();
         assert!(babel.get_shop_info(10).as_map().is_some());
-        let _ = babel.buy_sweep_goods(&mut p, &[(1001, 2)], NOW).unwrap();
-
+        babel.buy_sweep_goods(&mut p, &[(1001, 2)], NOW).unwrap();
         let mut act_shop = ActivityDiscountShopEngine::new();
-        let _ = act_shop
-            .buy_pack(&mut p, "weekend", 1, 1, 188, 2, 16012, 5, NOW)
-            .unwrap();
+        act_shop.buy_pack(&mut p, "weekend", 1, 1, 188, 2, 16012, 5, NOW).unwrap();
         assert_eq!(p.bag.count_by_tid(16012), 5);
     }
-
     #[test]
     fn shop_free_refresh_timer_normalization_and_import_recovery() {
         let mut shop = ShopEngine::new();
         let mut p = PlayerState::new(77, "TimerShopper", 1);
         p.gold = 10_000;
-
-        // Use 1 free refresh on Shop 10 (upper=10, cd=7200) -> free_num=9, last_free_num_time=NOW
         let _ = shop.get_info(77, 10, NOW);
-        let _ = shop.refresh(&mut p, 10, NOW).unwrap();
-        // Advance 1.5 * 7200 = 10800s -> +1 tick recovered (free_num=10 -> capped, last_free_num_time = NOW+10800)
-        // Use 2 refreshes first so after 1 tick free_num=9 (<10) and we verify exact modulo timer!
-        let _ = shop.refresh(&mut p, 10, NOW + 100).unwrap();
-        let _ = shop.refresh(&mut p, 10, NOW + 200).unwrap();
+        for dt in [0, 100, 200] { shop.refresh(&mut p, 10, NOW + dt).unwrap(); }
         let after = NOW + 200 + 10_800;
         let info = shop.get_info(77, 10, after);
         assert_eq!(info.get("free_num").and_then(DtoValue::as_u32), Some(8));
-        let lft = info
-            .get("last_free_num_time")
-            .and_then(DtoValue::as_u64)
-            .unwrap();
-        assert_eq!(lft + 7_200 - after, 3_600, "free timer must always remain > 0");
-
-        // Import state with free_num=4 and stale/zero last_free_num_time -> normalized to now_ts!
-        let exported = shop.export_player_state(77).expect("shop export");
+        assert_eq!(info.get("last_free_num_time").and_then(DtoValue::as_u64).unwrap() + 7_200 - after, 3_600);
+        let exported = shop.export_player_state(77).unwrap();
         let mut shop2 = ShopEngine::new();
         shop2.import_player_state(77, &exported);
-        if let Some(sheet) = shop2.sheets.get_mut(&(77, 10)) {
-            sheet.free_num = 4;
-            sheet.last_free_num_time = 0;
-        }
+        let sheet = shop2.sheets.get_mut(&(77, 10)).unwrap();
+        (sheet.free_num, sheet.last_free_num_time) = (4, 0);
         let info2 = shop2.get_info(77, 10, after);
         assert_eq!(info2.get("free_num").and_then(DtoValue::as_u32), Some(4));
-        let lft2 = info2
-            .get("last_free_num_time")
-            .and_then(DtoValue::as_u64)
-            .unwrap();
-        assert_eq!(lft2, after);
-        assert!(lft2 + 7_200 > after);
+        assert_eq!(info2.get("last_free_num_time").and_then(DtoValue::as_u64), Some(after));
     }
-
     #[test]
     fn cb2_activity_shop_and_babel_shop_reject_u32_overflow_without_wrap() {
         let mut p = PlayerState::new(88, "WrapTester", 1);
         p.gold = i64::MAX / 2;
-
         let mut act = ActivityDiscountShopEngine::new();
-        act.buy_pack(&mut p, "score", 1, 1, 50, 20, 17002, 5, NOW)
-            .unwrap();
-        let gold_after_one = p.gold;
-        let bag_after_one = p.bag.count_by_tid(17002);
-        assert_eq!(bag_after_one, 5);
-        assert_eq!(
-            act.buy_pack(&mut p, "score", 1, u32::MAX, 50, 20, 17002, 5, NOW)
-                .unwrap_err(),
-            "buy_limit_reached"
-        );
-        // Even with max_limit = u32::MAX, cur + qty and reward_qty * qty must reject without wrap
-        assert_eq!(
-            act.buy_pack(&mut p, "score", 1, u32::MAX, 50, u32::MAX, 17002, 5, NOW)
-                .unwrap_err(),
-            "buy_limit_reached"
-        );
-        assert_eq!(p.gold, gold_after_one);
-        assert_eq!(p.bag.count_by_tid(17002), bag_after_one);
-
+        act.buy_pack(&mut p, "score", 1, 1, 50, 20, 17002, 5, NOW).unwrap();
+        let (gold1, bag1) = (p.gold, p.bag.count_by_tid(17002));
+        assert_eq!(bag1, 5);
+        for lim in [20, u32::MAX] {
+            assert_eq!(act.buy_pack(&mut p, "score", 1, u32::MAX, 50, lim, 17002, 5, NOW).unwrap_err(), "buy_limit_reached");
+        }
+        assert_eq!((p.gold, p.bag.count_by_tid(17002)), (gold1, bag1));
         let mut babel = BabelTowerShopEngine::new();
         babel.buy_floor_item(&mut p, 1001, 1, NOW).unwrap();
-        let gold_after_babel = p.gold;
-        assert_eq!(
-            babel.buy_floor_item(&mut p, 1001, u32::MAX, NOW).unwrap_err(),
-            "buy_limit_reached"
-        );
-        assert_eq!(
-            babel
-                .buy_sweep_goods(&mut p, &[(1001, u32::MAX)], NOW)
-                .unwrap_err(),
-            "buy_limit_reached"
-        );
-        assert_eq!(p.gold, gold_after_babel);
+        let gold_b = p.gold;
+        assert_eq!(babel.buy_floor_item(&mut p, 1001, u32::MAX, NOW).unwrap_err(), "buy_limit_reached");
+        assert_eq!(babel.buy_sweep_goods(&mut p, &[(1001, u32::MAX)], NOW).unwrap_err(), "buy_limit_reached");
+        assert_eq!(p.gold, gold_b);
     }
-
     #[test]
     fn new1_total_cost_for_closed_form_matches_stepped_and_handles_u32_max() {
-        fn brute_force_cost(offer: &ShopOffer, buy_num: u32) -> u64 {
-            let mut sum = 0u64;
-            for k in 1..=buy_num {
-                let nth = offer.bought.saturating_add(k);
-                let mut add = offer.increase_steps.last().map_or(0, |s| s.1);
-                for &(up_to, step_add) in offer.increase_steps {
-                    if nth <= up_to {
-                        add = step_add;
-                        break;
-                    }
-                }
-                sum += offer.unit_price + add;
-            }
-            sum
-        }
-
+        let brute = |o: &ShopOffer, n: u32| -> u64 {
+            (1..=n).map(|k| {
+                let nth = o.bought.saturating_add(k);
+                o.unit_price + o.increase_steps.iter().find(|&&(u, _)| nth <= u).or_else(|| o.increase_steps.last()).map_or(0, |s| s.1)
+            }).sum()
+        };
         let shadowed: &[(u32, u64)] = &[(5, 10), (3, 99), (10, 30)];
-        for steps in [
-            &[][..],
-            INC_STAMINA_PILL,
-            INC_EXP_BOOK,
-            INC_REVIVE,
-            INC_REBEL_TOKEN,
-            INC_PET_BOX,
-            shadowed,
-        ] {
+        for steps in [&[][..], INC_STAMINA_PILL, INC_EXP_BOOK, INC_REVIVE, INC_REBEL_TOKEN, INC_PET_BOX, shadowed] {
             for bought in 0..=15u32 {
-                let offer = ShopOffer {
-                    idx: 1,
-                    id: 1,
-                    reward_type: 4,
-                    item_tid: 22102,
-                    item_qty: 1,
-                    currency: ShopCurrency::Gold,
-                    unit_price: 20,
-                    max_buy: u32::MAX,
-                    bought,
-                    need_item: None,
-                    increase_steps: steps,
-                    vip_lv_inc: 0,
-                    vip_buy_table: &[],
-                };
-                for buy_num in 0..=25u32 {
-                    assert_eq!(
-                        offer.total_cost_for(buy_num),
-                        Some(brute_force_cost(&offer, buy_num)),
-                        "mismatch for bought={bought} buy_num={buy_num}"
-                    );
-                }
+                let mut o = offer_from_static_row(1, (1, 4, 22102, 1, 2, 20, -1, 0, 0, 0));
+                (o.bought, o.increase_steps) = (bought, steps);
+                for n in 0..=25u32 { assert_eq!(o.total_cost_for(n), Some(brute(&o, n))); }
             }
         }
-
-        // Exact GoldShop offer 18 (unit_price=10, INC_REVIVE, max_buy=u32::MAX) with u32::MAX
         let mut shop = ShopEngine::new();
         let mut p = PlayerState::new(101, "DosTester", 1);
         p.gold = 100_000;
         let _ = shop.get_info(101, 8, NOW);
         let t0 = std::time::Instant::now();
-        let res = shop.buy(&mut p, 8, "", 18, 18, u32::MAX, NOW);
-        assert_eq!(res.unwrap_err(), "not_enough_gold");
-        assert!(
-            t0.elapsed() < std::time::Duration::from_millis(50),
-            "u32::MAX shop.buy took {:?}",
-            t0.elapsed()
-        );
-        assert_eq!(p.gold, 100_000);
-
-        // u64 overflow returns None from total_cost_for and price_overflow from buy_ext
-        let overflow_offer = ShopOffer {
-            idx: 1,
-            id: 1,
-            reward_type: 4,
-            item_tid: 22102,
-            item_qty: 1,
-            currency: ShopCurrency::Gold,
-            unit_price: u64::MAX / 2,
-            max_buy: u32::MAX,
-            bought: 0,
-            need_item: None,
-            increase_steps: INC_REVIVE,
-            vip_lv_inc: 0,
-            vip_buy_table: &[],
-        };
-        assert_eq!(overflow_offer.total_cost_for(10), None);
-
-        // ExchangeShop offer 9 has item_qty=80, max_buy=u32::MAX -> checked_mul rejects u32::MAX
+        assert_eq!(shop.buy(&mut p, 8, "", 18, 18, u32::MAX, NOW).unwrap_err(), "not_enough_gold");
+        assert!(t0.elapsed() < std::time::Duration::from_millis(50) && p.gold == 100_000);
+        let mut ov = offer_from_static_row(1, (1, 4, 22102, 1, 2, u64::MAX / 2, -1, 0, 0, 0));
+        ov.increase_steps = INC_REVIVE;
+        assert_eq!(ov.total_cost_for(10), None);
         let _ = shop.get_info(101, 27, NOW);
-        assert_eq!(
-            shop.buy(&mut p, 27, "", 9, 9, u32::MAX, NOW).unwrap_err(),
-            "exceed_buy_limit"
-        );
-
-        // normal_shop_auto_buy with want_num=u32::MAX completes in <50ms via binary search
+        assert_eq!(shop.buy(&mut p, 27, "", 9, 9, u32::MAX, NOW).unwrap_err(), "exceed_buy_limit");
         let t1 = std::time::Instant::now();
         let _ = shop.normal_shop_auto_buy(&mut p, 8, &[(18, 18, u32::MAX)], 500, NOW);
         assert!(t1.elapsed() < std::time::Duration::from_millis(50));
     }
-
     #[test]
     fn new4_secondary_raffle_hub_rejects_invalid_and_negative_quantities() {
         let mut hub = SecondaryRaffleHub::new(999);
         let mut p = PlayerState::new(102, "RaffleTester", 1);
         p.gold = 50_000;
-        let gold_before = p.gold;
-
-        let bad_vals = [
-            DtoValue::from(0i32),
-            DtoValue::from(-5i32),
-            DtoValue::from("abc"),
-            DtoValue::from(1i64 << 32),
-            DtoValue::from((1i64 << 32) + 1),
-        ];
-        for bad in &bad_vals {
-            for m in ["heroLegendRaffle.buyToken", "tmHeroLegendRaffle.buyToken"] {
-                assert_eq!(
-                    hub.dispatch_rpc(m, std::slice::from_ref(bad), &mut p, NOW)
-                        .unwrap()
-                        .unwrap_err(),
-                    "invalid_buy_num",
-                    "{m} failed on {bad:?}"
-                );
-            }
-            for m in ["heroLegendRaffle.raffle", "tmHeroLegendRaffle.raffle"] {
-                assert_eq!(
-                    hub.dispatch_rpc(m, std::slice::from_ref(bad), &mut p, NOW)
-                        .unwrap()
-                        .unwrap_err(),
-                    "invalid_raffle_num",
-                    "{m} failed on {bad:?}"
-                );
-            }
-            for m in ["raffleArm.raffle", "tmRaffleArm.raffle"] {
-                assert_eq!(
-                    hub.dispatch_rpc(m, std::slice::from_ref(bad), &mut p, NOW)
-                        .unwrap()
-                        .unwrap_err(),
-                    "invalid_arm_raffle_num",
-                    "{m} failed on {bad:?}"
-                );
+        for bad in [DtoValue::from(0i32), DtoValue::from(-5i32), DtoValue::from("abc"), DtoValue::from(1i64 << 32), DtoValue::from((1i64 << 32) + 1)] {
+            for (methods, err) in [(["heroLegendRaffle.buyToken", "tmHeroLegendRaffle.buyToken"], "invalid_buy_num"),
+                (["heroLegendRaffle.raffle", "tmHeroLegendRaffle.raffle"], "invalid_raffle_num"),
+                (["raffleArm.raffle", "tmRaffleArm.raffle"], "invalid_arm_raffle_num")] {
+                for m in methods {
+                    assert_eq!(hub.dispatch_rpc(m, std::slice::from_ref(&bad), &mut p, NOW).unwrap().unwrap_err(), err);
+                }
             }
         }
-        assert_eq!(p.gold, gold_before);
+        assert_eq!(p.gold, 50_000);
     }
-
     #[test]
     fn rem1_shop_buy_and_raffles_are_atomic_on_bag_full() {
         let mut shop = ShopEngine::default();
         let mut p = PlayerState::new(103, "AtomicTester", 1);
-        p.gold = 1_000_000;
-        p.vip = 10;
+        (p.gold, p.vip) = (1_000_000, 10);
         let _ = shop.get_info(p.uid, 8, NOW);
-
-        let gold_before = p.gold;
-        let bag_before = p.bag.to_bag_info_dto();
-        let err = shop.buy_ext(&mut p, 8, false, "", 10, 10, 200, NOW).unwrap_err();
-        assert_eq!(err, "bag_full");
-        assert_eq!(p.gold, gold_before, "shop.buy_ext must preserve gold on bag_full");
-        assert_eq!(p.bag.to_bag_info_dto(), bag_before, "shop.buy_ext must preserve bag on bag_full");
-
-        // Subsequent valid purchase still works cleanly and deducts exact cost only
+        let (gold_before, bag_before) = (p.gold, p.bag.to_bag_info_dto());
+        assert_eq!(shop.buy_ext(&mut p, 8, false, "", 10, 10, 200, NOW).unwrap_err(), "bag_full");
+        assert_eq!((p.gold, p.bag.to_bag_info_dto()), (gold_before, bag_before));
         assert!(shop.buy_ext(&mut p, 8, false, "", 18, 18, 1, NOW).is_ok());
         assert_eq!(p.gold, gold_before - 10);
-
-        // Force zero capacity across all bag categories to test raffle/grant atomicity on bag_full
-        let mut p_full = PlayerState::new(104, "FullBagTester", 1);
-        p_full.gold = 500_000;
-        p_full.vip = 10;
-        for cat in crate::player::BagCategory::ALL {
-            p_full.bag.grid_max.insert(cat, 0);
-        }
-        let full_bag_before = p_full.bag.to_bag_info_dto();
-        let full_gold_before = p_full.gold;
-
-        let mut tavern = TavernRaffleEngine::new(77);
-        assert_eq!(
-            tavern.buy_token_by_tid(&mut p_full, 16_013, 10, NOW).unwrap_err(),
-            "bag_full"
-        );
-        assert_eq!(p_full.gold, full_gold_before);
-        assert_eq!(p_full.bag.to_bag_info_dto(), full_bag_before);
-
+        let mut pf = PlayerState::new(104, "FullBagTester", 1);
+        (pf.gold, pf.vip) = (500_000, 10);
+        for cat in crate::player::BagCategory::ALL { pf.bag.grid_max.insert(cat, 0); }
+        let (fbag, fgold) = (pf.bag.to_bag_info_dto(), pf.gold);
+        assert_eq!(TavernRaffleEngine::new(77).buy_token_by_tid(&mut pf, 16_013, 10, NOW).unwrap_err(), "bag_full");
+        assert_eq!((pf.gold, &pf.bag.to_bag_info_dto()), (fgold, &fbag));
         let mut hub = SecondaryRaffleHub::new(78);
-        assert_eq!(
-            hub.dispatch_rpc("godarmRaffle.singleRaffle", &[], &mut p_full, NOW)
-                .unwrap()
-                .unwrap_err(),
-            "bag_full"
-        );
-        assert_eq!(p_full.gold, full_gold_before);
-        assert_eq!(p_full.bag.to_bag_info_dto(), full_bag_before);
-        assert_eq!(hub.godarm.states.get(&p_full.uid).map_or(0, |s| s.raffle_num), 0);
-
-        assert_eq!(
-            hub.dispatch_rpc("heroLegendRaffle.raffle", &[DtoValue::from(1u32)], &mut p_full, NOW)
-                .unwrap()
-                .unwrap_err(),
-            "bag_full"
-        );
-        assert_eq!(p_full.gold, full_gold_before);
-        assert_eq!(p_full.bag.to_bag_info_dto(), full_bag_before);
-        assert_eq!(hub.hero_legend.states.get(&p_full.uid).map_or(0, |s| s.today_num), 0);
-
-        assert_eq!(
-            hub.dispatch_rpc("raffleArm.raffle", &[DtoValue::from(1u32)], &mut p_full, NOW)
-                .unwrap()
-                .unwrap_err(),
-            "bag_full"
-        );
-        assert_eq!(p_full.gold, full_gold_before);
-        assert_eq!(p_full.bag.to_bag_info_dto(), full_bag_before);
-        assert_eq!(hub.limit_arm.states.get(&p_full.uid).map_or(0, |s| s.count), 0);
+        for (m, args) in [("godarmRaffle.singleRaffle", &[][..]), ("heroLegendRaffle.raffle", &[DtoValue::from(1u32)]), ("raffleArm.raffle", &[DtoValue::from(1u32)])] {
+            assert_eq!(hub.dispatch_rpc(m, args, &mut pf, NOW).unwrap().unwrap_err(), "bag_full");
+            assert_eq!((pf.gold, &pf.bag.to_bag_info_dto()), (fgold, &fbag));
+        }
+        assert_eq!(hub.godarm.0.states.get(&(pf.uid, 0)).map_or(0, |s| s.count), 0);
+        assert_eq!(hub.hero_legend.0.states.get(&(pf.uid, 0)).map_or(0, |s| s.count), 0);
+        assert_eq!(hub.limit_arm.0.states.get(&(pf.uid, 0)).map_or(0, |s| s.count), 0);
     }
 }

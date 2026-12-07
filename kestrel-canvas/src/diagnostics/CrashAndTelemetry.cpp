@@ -1,7 +1,3 @@
-// ============================================================================
-// Game Client Win32 Port — Crash Handling, Rotating Logger & 30 FPS Telemetry
-// ============================================================================
-
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -10,6 +6,7 @@
 #endif
 
 #include "diagnostics/CrashAndTelemetry.h"
+#include "bindings/LuaBindTemplates.h"
 #include "common/KestrelUtf8.h"
 
 #ifdef _WIN32
@@ -53,22 +50,19 @@ namespace fs = std::filesystem;
 using gclient::utf8::fsPathToUtf8;
 using gclient::utf8::utf8ToFsPath;
 
-constexpr std::size_t kFrameWindowSize = 150; // 5 seconds at 30 FPS
+constexpr std::size_t kFrameWindowSize = 150;
 constexpr double kSlowFrameThresholdMs = 40.0;
 
 struct DiagnosticsState {
     std::mutex logMutex;
     std::mutex metricsMutex;
-
     DiagnosticsConfig config;
     std::atomic<bool> installed{false};
     std::atomic<bool> dumpInProgress{false};
-
     unsigned long pid = 0;
     FILE* logFile = nullptr;
     std::size_t currentLogBytes = 0;
     std::string activeLogPath;
-
 #ifdef _WIN32
     DWORD mainThreadId = 0;
     wchar_t activeLogPathWide[MAX_PATH] = {};
@@ -78,7 +72,6 @@ struct DiagnosticsState {
 #endif
     std::terminate_handler prevTerminateHandler = nullptr;
     std::atomic<lua_State*> luaState{nullptr};
-
     std::array<double, kFrameWindowSize> frameTimesMs{};
     std::size_t frameCursor = 0;
     std::size_t frameCountWindow = 0;
@@ -102,13 +95,11 @@ struct ScopedLuaMirrorGuard {
 };
 
 #ifdef _WIN32
-// Zero-heap-allocation UTF-16 -> UTF-8 helper strictly for SEH crash-handler safety.
 void wideToUtf8Fixed(const wchar_t* wide, char* outBuf, std::size_t outSize) noexcept {
     if (!outBuf || outSize == 0) return;
     outBuf[0] = '\0';
     if (!wide || *wide == L'\0') return;
-    const int written = ::WideCharToMultiByte(
-        CP_UTF8, 0, wide, -1, outBuf, static_cast<int>(outSize), nullptr, nullptr);
+    const int written = ::WideCharToMultiByte(CP_UTF8, 0, wide, -1, outBuf, static_cast<int>(outSize), nullptr, nullptr);
     outBuf[(written <= 0) ? 0 : (outSize - 1)] = '\0';
 }
 #endif
@@ -170,7 +161,6 @@ void rotateLogFilesLocked(DiagnosticsState& s) {
         std::fclose(s.logFile);
         s.logFile = nullptr;
     }
-
     const std::size_t backups = std::max<std::size_t>(1, s.config.maxLogBackups);
     std::error_code ec;
     fs::remove(utf8ToFsPath(s.activeLogPath + "." + std::to_string(backups)), ec);
@@ -184,17 +174,11 @@ void rotateLogFilesLocked(DiagnosticsState& s) {
 
     const fs::path activePath = utf8ToFsPath(s.activeLogPath);
     ec.clear();
-    if (fs::exists(activePath, ec)) {
-        fs::rename(activePath, utf8ToFsPath(s.activeLogPath + ".1"), ec);
-    }
+    if (fs::exists(activePath, ec)) fs::rename(activePath, utf8ToFsPath(s.activeLogPath + ".1"), ec);
     openLogFileLocked(s);
 }
 
 #ifdef _WIN32
-// ============================================================================
-// 100% Crash-Safe Win32 Exception Diagnostics (Static BSS, POD-Only SEH)
-// ============================================================================
-
 struct CrashModuleEntry {
     uintptr_t base;
     DWORD size;
@@ -220,10 +204,7 @@ char g_crashDumpPathUtf8[MAX_PATH * 3] = {};
 DWORD64 ptrToDword64NoSignExtend(const void* p) noexcept {
     return static_cast<DWORD64>(reinterpret_cast<uintptr_t>(p));
 }
-
-DWORD64 uptrToDword64NoSignExtend(uintptr_t v) noexcept {
-    return static_cast<DWORD64>(v);
-}
+DWORD64 uptrToDword64NoSignExtend(uintptr_t v) noexcept { return static_cast<DWORD64>(v); }
 
 const char* exceptionCodeToName(DWORD code) noexcept {
     switch (code) {
@@ -291,10 +272,9 @@ __attribute__((format(printf, 2, 3)))
 void crashWriteLine(HANDLE hLog, const char* fmt, ...) noexcept {
     char ts[40] = {};
     formatTimestamp(ts, sizeof(ts));
-    const unsigned long tid = static_cast<unsigned long>(::GetCurrentThreadId());
+    const auto tid = static_cast<unsigned long>(::GetCurrentThreadId());
 
-    int prefixLen = std::snprintf(
-        g_crashLineBuf, sizeof(g_crashLineBuf), "[%s] [FATAL] [T:%05lu] [Crash] ", ts, tid);
+    int prefixLen = std::snprintf(g_crashLineBuf, sizeof(g_crashLineBuf), "[%s] [FATAL] [T:%05lu] [Crash] ", ts, tid);
     if (prefixLen < 0) prefixLen = 0;
     else if (static_cast<std::size_t>(prefixLen) >= sizeof(g_crashLineBuf) - 2) {
         prefixLen = static_cast<int>(sizeof(g_crashLineBuf) - 2);
@@ -308,7 +288,7 @@ void crashWriteLine(HANDLE hLog, const char* fmt, ...) noexcept {
 
     std::size_t total = static_cast<std::size_t>(prefixLen);
     if (bodyLen > 0) {
-        const std::size_t added = static_cast<std::size_t>(bodyLen);
+        const auto added = static_cast<std::size_t>(bodyLen);
         total += (added < rem) ? added : (rem - 1);
     }
     if (total + 1 < sizeof(g_crashLineBuf)) {
@@ -330,16 +310,12 @@ void tryLockAndFlushStdioBuffer(DiagnosticsState* s) noexcept {
 }
 
 void sehTryFlushPendingLogBuffer(DiagnosticsState* s) {
-    __try {
-        tryLockAndFlushStdioBuffer(s);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-    }
+    __try { tryLockAndFlushStdioBuffer(s); } __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
 
 void snapshotLoadedModules() noexcept {
     g_crashModuleCount = 0;
-    HANDLE hSnap = ::CreateToolhelp32Snapshot(
-        TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, ::GetCurrentProcessId());
+    HANDLE hSnap = ::CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, ::GetCurrentProcessId());
     if (hSnap == INVALID_HANDLE_VALUE) return;
 
     std::memset(&g_crashMe32, 0, sizeof(g_crashMe32));
@@ -378,10 +354,7 @@ void crashLogRegisterAddress(HANDLE hLog, const char* regLabel, uintptr_t val) n
 void populateSymbolSearchPath() noexcept {
     g_crashExeDirWide[0] = L'\0';
     const DWORD n = ::GetModuleFileNameW(nullptr, g_crashExeDirWide, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) {
-        g_crashExeDirWide[0] = L'\0';
-        return;
-    }
+    if (n == 0 || n >= MAX_PATH) { g_crashExeDirWide[0] = L'\0'; return; }
     for (DWORD i = n; i > 0; --i) {
         if (g_crashExeDirWide[i - 1] == L'\\' || g_crashExeDirWide[i - 1] == L'/') {
             g_crashExeDirWide[i - 1] = L'\0';
@@ -396,7 +369,6 @@ void sehWalkNativeStack(HANDLE hLog, const CONTEXT* origCtx) {
         crashWriteLine(hLog, "  <ContextRecord is null; native stack walk unavailable>");
         return;
     }
-
     __try {
         g_crashWalkContext = *origCtx;
         HANDLE hProcess = ::GetCurrentProcess();
@@ -412,20 +384,15 @@ void sehWalkNativeStack(HANDLE hLog, const CONTEXT* origCtx) {
 #if defined(_M_IX86) || defined(__i386__)
         machineType = IMAGE_FILE_MACHINE_I386;
         frame.AddrPC.Offset    = uptrToDword64NoSignExtend(static_cast<uintptr_t>(g_crashWalkContext.Eip));
-        frame.AddrPC.Mode      = AddrModeFlat;
         frame.AddrFrame.Offset = uptrToDword64NoSignExtend(static_cast<uintptr_t>(g_crashWalkContext.Ebp));
-        frame.AddrFrame.Mode   = AddrModeFlat;
         frame.AddrStack.Offset = uptrToDword64NoSignExtend(static_cast<uintptr_t>(g_crashWalkContext.Esp));
-        frame.AddrStack.Mode   = AddrModeFlat;
 #elif defined(_M_X64) || defined(__x86_64__)
         machineType = IMAGE_FILE_MACHINE_AMD64;
         frame.AddrPC.Offset    = static_cast<DWORD64>(g_crashWalkContext.Rip);
-        frame.AddrPC.Mode      = AddrModeFlat;
         frame.AddrFrame.Offset = static_cast<DWORD64>(g_crashWalkContext.Rbp);
-        frame.AddrFrame.Mode   = AddrModeFlat;
         frame.AddrStack.Offset = static_cast<DWORD64>(g_crashWalkContext.Rsp);
-        frame.AddrStack.Mode   = AddrModeFlat;
 #endif
+        frame.AddrPC.Mode = frame.AddrFrame.Mode = frame.AddrStack.Mode = AddrModeFlat;
 
         for (int idx = 0; idx < kMaxNativeStackFrames; ++idx) {
             if (!::StackWalk64(machineType, hProcess, hThread, &frame, &g_crashWalkContext, nullptr,
@@ -435,7 +402,7 @@ void sehWalkNativeStack(HANDLE hLog, const CONTEXT* origCtx) {
             }
 
             const DWORD64 pc64 = frame.AddrPC.Offset;
-            const uintptr_t pcPtr = static_cast<uintptr_t>(pc64);
+            const auto pcPtr = static_cast<uintptr_t>(pc64);
             const CrashModuleEntry* mod = findCrashModule(pcPtr);
             const char* modName = mod ? mod->name : "<unknown>";
             const unsigned long long rva = mod ? static_cast<unsigned long long>(pcPtr - mod->base) : 0ULL;
@@ -476,7 +443,6 @@ void sehDumpLuaCallFrames(HANDLE hLog, lua_State* L) {
         crashWriteLine(hLog, "  <lua_State is null / detached>");
         return;
     }
-
     __try {
         int dumped = 0;
         for (int level = 0; level < kMaxLuaStackFrames; ++level) {
@@ -516,19 +482,13 @@ bool writeMinidumpInternal(EXCEPTION_POINTERS* exPtrs, wchar_t* outPath, std::si
                    s.dumpDirWide, s.appNameWide, s.pid,
                    st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
 
-    HANDLE hFile = ::CreateFileW(
-        dumpPath, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE hFile = ::CreateFileW(dumpPath, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     bool ok = false;
     if (hFile != INVALID_HANDLE_VALUE) {
-        MINIDUMP_EXCEPTION_INFORMATION mei{};
-        mei.ThreadId = ::GetCurrentThreadId();
-        mei.ExceptionPointers = exPtrs;
-        mei.ClientPointers = FALSE;
-
+        MINIDUMP_EXCEPTION_INFORMATION mei{::GetCurrentThreadId(), exPtrs, FALSE};
         DWORD dumpType = MiniDumpWithDataSegs | MiniDumpWithHandleData | MiniDumpWithThreadInfo |
                          MiniDumpWithUnloadedModules | MiniDumpWithIndirectlyReferencedMemory;
         if (s.config.enableFullMemoryDump) dumpType |= MiniDumpWithFullMemory;
-
         ok = ::MiniDumpWriteDump(::GetCurrentProcess(), static_cast<DWORD>(s.pid), hFile,
                                  static_cast<MINIDUMP_TYPE>(dumpType), exPtrs ? &mei : nullptr,
                                  nullptr, nullptr) == TRUE;
@@ -557,7 +517,7 @@ LONG WINAPI unhandledExceptionFilter(EXCEPTION_POINTERS* exPtrs) {
     const CONTEXT* ctx = exPtrs ? exPtrs->ContextRecord : nullptr;
     const DWORD code = er ? er->ExceptionCode : 0;
     const void* exAddrPtr = er ? er->ExceptionAddress : nullptr;
-    const uintptr_t exAddr = reinterpret_cast<uintptr_t>(exAddrPtr);
+    const auto exAddr = reinterpret_cast<uintptr_t>(exAddrPtr);
     const DWORD crashTid = ::GetCurrentThreadId();
     const DWORD mainTid = s.mainThreadId;
 
@@ -569,7 +529,7 @@ LONG WINAPI unhandledExceptionFilter(EXCEPTION_POINTERS* exPtrs) {
                    (crashTid == mainTid) ? "MAIN_THREAD" : "WORKER_THREAD");
 
     if (er && (code == EXCEPTION_ACCESS_VIOLATION || code == EXCEPTION_IN_PAGE_ERROR) && er->NumberParameters >= 2) {
-        const uintptr_t targetAddr = static_cast<uintptr_t>(er->ExceptionInformation[1]);
+        const auto targetAddr = static_cast<uintptr_t>(er->ExceptionInformation[1]);
         crashWriteLine(hLog, "Access Fault: op=%s target=0x%08llX hint=%s",
                        accessViolationOpName(er->ExceptionInformation[0]),
                        static_cast<unsigned long long>(uptrToDword64NoSignExtend(targetAddr)),
@@ -619,11 +579,8 @@ LONG WINAPI unhandledExceptionFilter(EXCEPTION_POINTERS* exPtrs) {
         crashWriteLine(hLog, "Native Call Stack (max %d frames):", kMaxNativeStackFrames);
         sehWalkNativeStack(hLog, ctx);
         crashWriteLine(hLog, "Active Lua Call Stack (max %d frames):", kMaxLuaStackFrames);
-        if (crashTid == mainTid) {
-            sehDumpLuaCallFrames(hLog, s.luaState.load(std::memory_order_acquire));
-        } else {
-            crashWriteLine(hLog, "  <skipped Lua stack walk on worker thread to avoid VM data race>");
-        }
+        if (crashTid == mainTid) sehDumpLuaCallFrames(hLog, s.luaState.load(std::memory_order_acquire));
+        else crashWriteLine(hLog, "  <skipped Lua stack walk on worker thread to avoid VM data race>");
     } else {
         crashWriteLine(hLog, "Native/Lua stack walk skipped due to EXCEPTION_STACK_OVERFLOW guard-page safety.");
     }
@@ -633,8 +590,7 @@ LONG WINAPI unhandledExceptionFilter(EXCEPTION_POINTERS* exPtrs) {
         const CrashModuleEntry& m = g_crashModules[i];
         const unsigned long long base64 = uptrToDword64NoSignExtend(m.base);
         crashWriteLine(hLog, "  [%02lu] 0x%08llX..0x%08llX size=0x%08lX %s",
-                       static_cast<unsigned long>(i), base64,
-                       base64 + static_cast<unsigned long long>(m.size),
+                       static_cast<unsigned long>(i), base64, base64 + static_cast<unsigned long long>(m.size),
                        static_cast<unsigned long>(m.size), m.name);
     }
 
@@ -662,7 +618,6 @@ LONG WINAPI unhandledExceptionFilter(EXCEPTION_POINTERS* exPtrs) {
 void onInvalidParameter(const wchar_t*, const wchar_t*, const wchar_t*, unsigned int, uintptr_t) {
     fatalDumpAndAbort("CRT invalid parameter handler triggered. Writing diagnostic minidump.", "crt_invalid_parameter");
 }
-
 void onPureCall() {
     fatalDumpAndAbort("CRT pure virtual function call detected. Writing diagnostic minidump.", "crt_purecall");
 }
@@ -691,37 +646,13 @@ bool hasAppDelegateLuaPrintShim(lua_State* L) {
 int luaPrintHandler(lua_State* L) {
     if (s_inLuaMirrorLog) return 0;
     ScopedLuaMirrorGuard mirrorGuard;
-
-    const int nargs = lua_gettop(L);
-    std::string out;
-    lua_getglobal(L, "tostring");
-    const bool hasToString = lua_isfunction(L, -1);
-    for (int i = 1; i <= nargs; ++i) {
-        if (i > 1) out.push_back('\t');
-        if (hasToString) {
-            lua_pushvalue(L, -1);
-            lua_pushvalue(L, i);
-            if (lua_pcall(L, 1, 1, 0) == 0) {
-                const char* s = lua_tostring(L, -1);
-                out.append(s ? s : "nil");
-            } else {
-                out.append("<tostring-err>");
-            }
-            lua_pop(L, 1);
-        } else {
-            const char* s = lua_tostring(L, i);
-            out.append(s ? s : "nil");
-        }
-    }
-    lua_pop(L, 1);
+    const std::string out = gclient::lua_bind::formatLuaArgsWithTostring(L);
     CrashAndTelemetry::log(LogLevel::Info, "Lua", "%s", out.c_str());
     return 0;
 }
 
 int luaPrintForwardingClosure(lua_State* L) {
-    if (!s_inLuaMirrorLog && !hasAppDelegateLuaPrintShim(L)) {
-        luaPrintHandler(L);
-    }
+    if (!s_inLuaMirrorLog && !hasAppDelegateLuaPrintShim(L)) luaPrintHandler(L);
     if (lua_isfunction(L, lua_upvalueindex(1))) {
         ScopedLuaMirrorGuard mirrorGuard;
         const int nargs = lua_gettop(L);
@@ -776,8 +707,7 @@ bool CrashAndTelemetry::install(const DiagnosticsConfig& config) {
     fs::create_directories(dumpDir, ec);
 
     const std::string appName = config.appName.empty() ? "gclient" : config.appName;
-    const std::string logName = appName + "_pid" + std::to_string(s.pid) + ".log";
-    s.activeLogPath = fsPathToUtf8(logDir / utf8ToFsPath(logName));
+    s.activeLogPath = fsPathToUtf8(logDir / utf8ToFsPath(appName + "_pid" + std::to_string(s.pid) + ".log"));
 
 #ifdef _WIN32
     ::wcsncpy_s(s.dumpDirWide, _countof(s.dumpDirWide), dumpDir.c_str(), _TRUNCATE);
@@ -799,8 +729,7 @@ bool CrashAndTelemetry::install(const DiagnosticsConfig& config) {
 
     const std::string dumpDirStr = fsPathToUtf8(dumpDir);
     log(LogLevel::Info, "Diagnostics",
-        "CrashAndTelemetry installed (log='%s', dumps='%s')",
-        s.activeLogPath.c_str(), dumpDirStr.c_str());
+        "CrashAndTelemetry installed (log='%s', dumps='%s')", s.activeLogPath.c_str(), dumpDirStr.c_str());
     return true;
 }
 
@@ -809,7 +738,6 @@ void CrashAndTelemetry::shutdown() {
     if (!s.installed.exchange(false)) return;
 
     flushLogs();
-
 #ifdef _WIN32
     if (s.prevExceptionFilter) {
         ::SetUnhandledExceptionFilter(s.prevExceptionFilter);
@@ -822,7 +750,6 @@ void CrashAndTelemetry::shutdown() {
     }
 
     s.luaState.store(nullptr, std::memory_order_release);
-
     std::lock_guard<std::mutex> lock(s.logMutex);
     if (s.logFile) {
         std::fclose(s.logFile);
@@ -830,9 +757,7 @@ void CrashAndTelemetry::shutdown() {
     }
 }
 
-void CrashAndTelemetry::clearLuaState() {
-    state().luaState.store(nullptr, std::memory_order_release);
-}
+void CrashAndTelemetry::clearLuaState() { state().luaState.store(nullptr, std::memory_order_release); }
 
 int CrashAndTelemetry::luaTracebackHandler(lua_State* L) {
     const char* errMsg = lua_tostring(L, 1);
@@ -845,9 +770,7 @@ int CrashAndTelemetry::luaTracebackHandler(lua_State* L) {
         if (lua_isfunction(L, -1)) {
             lua_pushstring(L, errMsg);
             lua_pushinteger(L, 2);
-            if (lua_pcall(L, 2, 1, 0) == 0 && lua_isstring(L, -1)) {
-                traceStr = lua_tostring(L, -1);
-            }
+            if (lua_pcall(L, 2, 1, 0) == 0 && lua_isstring(L, -1)) traceStr = lua_tostring(L, -1);
             lua_pop(L, 1);
         } else {
             lua_pop(L, 1);
@@ -876,9 +799,7 @@ void CrashAndTelemetry::installLuaHooks(lua_State* L) {
     lua_setglobal(L, "__GCLIENT_NATIVE_PRINT__");
 
     if (!hasAppDelegateLuaPrintShim(L)) {
-        installMirroredPrintGlobal(L, "print");
-        installMirroredPrintGlobal(L, "release_print");
-        installMirroredPrintGlobal(L, "CCLuaLog");
+        for (const char* fn : {"print", "release_print", "CCLuaLog"}) installMirroredPrintGlobal(L, fn);
     }
 
     lua_atpanic(L, &luaPanicHandler);
@@ -915,9 +836,7 @@ void CrashAndTelemetry::logV(LogLevel level, const char* category, const char* f
 
     std::string line;
     line.reserve(std::strlen(prefix) + body.size() + 2);
-    line.append(prefix);
-    line.append(body);
-    line.push_back('\n');
+    line.append(prefix).append(body).push_back('\n');
 
 #ifdef _WIN32
     ::OutputDebugStringA(line.c_str());
@@ -926,9 +845,7 @@ void CrashAndTelemetry::logV(LogLevel level, const char* category, const char* f
     DiagnosticsState& s = state();
     std::lock_guard<std::mutex> lock(s.logMutex);
     if (s.logFile) {
-        if (s.currentLogBytes + line.size() > s.config.maxLogFileBytes) {
-            rotateLogFilesLocked(s);
-        }
+        if (s.currentLogBytes + line.size() > s.config.maxLogFileBytes) rotateLogFilesLocked(s);
         if (s.logFile) {
             s.currentLogBytes += std::fwrite(line.data(), 1, line.size(), s.logFile);
             std::fflush(s.logFile);
@@ -964,8 +881,7 @@ void CrashAndTelemetry::recordFrame(float dtSeconds) {
         if (s.elapsedSinceFlushSec >= s.config.metricsFlushIntervalSec && s.frameCountWindow > 0) {
             s.elapsedSinceFlushSec = 0.0;
             std::vector<double> sorted(
-                s.frameTimesMs.begin(),
-                s.frameTimesMs.begin() + static_cast<std::ptrdiff_t>(s.frameCountWindow));
+                s.frameTimesMs.begin(), s.frameTimesMs.begin() + static_cast<std::ptrdiff_t>(s.frameCountWindow));
             std::sort(sorted.begin(), sorted.end());
 
             double sumMs = 0.0;

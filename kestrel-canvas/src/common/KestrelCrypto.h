@@ -1,7 +1,5 @@
 #pragma once
-// Header-only C++20 unified MD5, BabelTime salted XOR-MD5, SHA-1, SHA-256, Hex, and Zlib helpers.
-// Self-contained RFC 1321 MD5 & FIPS 180-4 SHA-256 + optional OpenSSL EVP SHA-1..SHA-512 & Zlib wrappers,
-// so every target compiles identically whether or not -lcrypto is linked.
+// Header-only C++20 unified MD5, BabelTime salted XOR-MD5, SHA-256, Hex, file hashing, and Zlib helpers.
 
 #include "common/KestrelBinaryReader.h"
 
@@ -25,13 +23,19 @@
 
 namespace gclient::crypto {
 
+constexpr int hexNibble(unsigned char c) noexcept {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
 inline std::string hexEncode(const void* data, size_t len, bool upper = false) {
     static constexpr char kLower[] = "0123456789abcdef";
     static constexpr char kUpper[] = "0123456789ABCDEF";
     const char* lut = upper ? kUpper : kLower;
     const auto* bytes = static_cast<const uint8_t*>(data);
-    std::string out;
-    out.resize(len * 2);
+    std::string out(len * 2, '\0');
     for (size_t i = 0; i < len; ++i) {
         out[i * 2]     = lut[(bytes[i] >> 4) & 0x0Fu];
         out[i * 2 + 1] = lut[bytes[i] & 0x0Fu];
@@ -45,17 +49,11 @@ inline std::string hexEncode(std::span<const uint8_t> bytes, bool upper = false)
 
 inline bool hexDecode(std::string_view hex, std::vector<uint8_t>& out) {
     if ((hex.size() & 1u) != 0) return false;
-    auto nibble = [](unsigned char c) -> int {
-        if (c >= '0' && c <= '9') return c - '0';
-        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-        return -1;
-    };
     out.clear();
     out.reserve(hex.size() / 2);
     for (size_t i = 0; i < hex.size(); i += 2) {
-        int hi = nibble(static_cast<unsigned char>(hex[i]));
-        int lo = nibble(static_cast<unsigned char>(hex[i + 1]));
+        const int hi = hexNibble(static_cast<unsigned char>(hex[i]));
+        const int lo = hexNibble(static_cast<unsigned char>(hex[i + 1]));
         if (hi < 0 || lo < 0) return false;
         out.push_back(static_cast<uint8_t>((hi << 4) | lo));
     }
@@ -67,35 +65,26 @@ public:
     constexpr Md5Stream() noexcept { reset(); }
 
     constexpr void reset() noexcept {
-        state_[0] = 0x67452301u;
-        state_[1] = 0xefcdab89u;
-        state_[2] = 0x98badcfeu;
-        state_[3] = 0x10325476u;
+        state_[0] = 0x67452301u; state_[1] = 0xefcdab89u;
+        state_[2] = 0x98badcfeu; state_[3] = 0x10325476u;
         bitCount_ = 0;
     }
 
     inline void update(const void* input, size_t len) noexcept {
         if (!input || len == 0) return;
         const auto* data = static_cast<const uint8_t*>(input);
-        size_t idx = static_cast<size_t>((bitCount_ >> 3) & 0x3Fu);
+        const size_t idx = static_cast<size_t>((bitCount_ >> 3) & 0x3Fu);
         bitCount_ += static_cast<uint64_t>(len) * 8ull;
         size_t i = 0;
         if (idx > 0) {
             const size_t fill = 64 - idx;
-            if (len < fill) {
-                std::memcpy(buffer_ + idx, data, len);
-                return;
-            }
+            if (len < fill) { std::memcpy(buffer_ + idx, data, len); return; }
             std::memcpy(buffer_ + idx, data, fill);
             transform(buffer_);
             i = fill;
         }
-        for (; i + 64 <= len; i += 64) {
-            transform(data + i);
-        }
-        if (i < len) {
-            std::memcpy(buffer_, data + i, len - i);
-        }
+        for (; i + 64 <= len; i += 64) transform(data + i);
+        if (i < len) std::memcpy(buffer_, data + i, len - i);
     }
 
     inline std::array<uint8_t, 16> finish() noexcept {
@@ -110,9 +99,7 @@ public:
         gclient::common::writeLE<uint64_t>(lenBytes, totalBits);
         update(lenBytes, 8);
         std::array<uint8_t, 16> digest{};
-        for (int i = 0; i < 4; ++i) {
-            gclient::common::writeLE<uint32_t>(digest.data() + i * 4, state_[i]);
-        }
+        for (int i = 0; i < 4; ++i) gclient::common::writeLE<uint32_t>(digest.data() + i * 4, state_[i]);
         return digest;
     }
 
@@ -147,11 +134,10 @@ private:
             else if (i < 32) { f = (d & b) | ((~d) & c); g = (5u * i + 1u) & 15u; }
             else if (i < 48) { f = b ^ c ^ d;            g = (3u * i + 5u) & 15u; }
             else             { f = c ^ (b | (~d));       g = (7u * i) & 15u; }
-            uint32_t tmp = d;
+            const uint32_t tmp = d;
             d = c;
             c = b;
-            uint32_t sum = a + f + kTab[i] + m[g];
-            b = b + std::rotl(sum, static_cast<int>(kShift[i]));
+            b = b + std::rotl(a + f + kTab[i] + m[g], static_cast<int>(kShift[i]));
             a = tmp;
         }
         state_[0] += a; state_[1] += b; state_[2] += c; state_[3] += d;
@@ -159,34 +145,13 @@ private:
 };
 
 inline std::array<uint8_t, 16> md5Raw(const void* data, size_t len) noexcept {
-    Md5Stream s;
-    s.update(data, len);
-    return s.finish();
+    Md5Stream s; s.update(data, len); return s.finish();
 }
-
-inline std::array<uint8_t, 16> md5Raw(std::string_view sv) noexcept {
-    return md5Raw(sv.data(), sv.size());
-}
-
+inline std::array<uint8_t, 16> md5Raw(std::string_view sv) noexcept { return md5Raw(sv.data(), sv.size()); }
 inline std::string md5Hex(const void* data, size_t len, bool upper = false) {
-    const auto d = md5Raw(data, len);
-    return hexEncode(d.data(), d.size(), upper);
+    const auto d = md5Raw(data, len); return hexEncode(d.data(), d.size(), upper);
 }
-
-inline std::string md5Hex(std::string_view sv, bool upper = false) {
-    return md5Hex(sv.data(), sv.size(), upper);
-}
-
-inline std::array<uint8_t, 16> babeltimeSaltedMd5(const uint8_t* body, size_t len) {
-    static constexpr uint8_t kSalt[9] = {'B','a','b','e','l','T','i','m','e'};
-    std::vector<uint8_t> buf(len + sizeof(kSalt));
-    if (len > 0 && body) std::memcpy(buf.data(), body, len);
-    std::memcpy(buf.data() + len, kSalt, sizeof(kSalt));
-    for (size_t i = 1; i + 1 < buf.size(); ++i) {
-        buf[i] ^= buf[i - 1];
-    }
-    return md5Raw(buf.data(), buf.size());
-}
+inline std::string md5Hex(std::string_view sv, bool upper = false) { return md5Hex(sv.data(), sv.size(), upper); }
 
 class Sha256Stream {
 public:
@@ -195,8 +160,7 @@ public:
     constexpr void reset() noexcept {
         state_[0] = 0x6a09e667u; state_[1] = 0xbb67ae85u; state_[2] = 0x3c6ef372u; state_[3] = 0xa54ff53au;
         state_[4] = 0x510e527fu; state_[5] = 0x9b05688cu; state_[6] = 0x1f83d9abu; state_[7] = 0x5be0cd19u;
-        bitLen_ = 0;
-        bufLen_ = 0;
+        bitLen_ = 0; bufLen_ = 0;
     }
 
     inline void update(const void* input, size_t len) noexcept {
@@ -204,11 +168,7 @@ public:
         const auto* data = static_cast<const uint8_t*>(input);
         for (size_t i = 0; i < len; ++i) {
             buffer_[bufLen_++] = data[i];
-            if (bufLen_ == 64) {
-                transform(buffer_);
-                bitLen_ += 512;
-                bufLen_ = 0;
-            }
+            if (bufLen_ == 64) { transform(buffer_); bitLen_ += 512; bufLen_ = 0; }
         }
     }
 
@@ -225,9 +185,7 @@ public:
         transform(buffer_);
         bufLen_ = 0;
         std::array<uint8_t, 32> out{};
-        for (int i = 0; i < 8; ++i) {
-            gclient::common::writeBE<uint32_t>(out.data() + i * 4, state_[i]);
-        }
+        for (int i = 0; i < 8; ++i) gclient::common::writeBE<uint32_t>(out.data() + i * 4, state_[i]);
         return out;
     }
 
@@ -251,19 +209,17 @@ private:
         uint32_t w[64];
         for (int i = 0; i < 16; ++i) w[i] = gclient::common::readBE<uint32_t>(block + i * 4);
         for (int i = 16; i < 64; ++i) {
-            uint32_t s0 = std::rotr(w[i - 15], 7) ^ std::rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
-            uint32_t s1 = std::rotr(w[i - 2], 17) ^ std::rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
+            const uint32_t s0 = std::rotr(w[i - 15], 7) ^ std::rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
+            const uint32_t s1 = std::rotr(w[i - 2], 17) ^ std::rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
             w[i] = w[i - 16] + s0 + w[i - 7] + s1;
         }
         uint32_t a = state_[0], b = state_[1], c = state_[2], d = state_[3];
         uint32_t e = state_[4], f = state_[5], g = state_[6], h = state_[7];
         for (int i = 0; i < 64; ++i) {
-            uint32_t S1 = std::rotr(e, 6) ^ std::rotr(e, 11) ^ std::rotr(e, 25);
-            uint32_t ch = (e & f) ^ ((~e) & g);
-            uint32_t temp1 = h + S1 + ch + k[i] + w[i];
-            uint32_t S0 = std::rotr(a, 2) ^ std::rotr(a, 13) ^ std::rotr(a, 22);
-            uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
-            uint32_t temp2 = S0 + maj;
+            const uint32_t S1 = std::rotr(e, 6) ^ std::rotr(e, 11) ^ std::rotr(e, 25);
+            const uint32_t temp1 = h + S1 + ((e & f) ^ ((~e) & g)) + k[i] + w[i];
+            const uint32_t S0 = std::rotr(a, 2) ^ std::rotr(a, 13) ^ std::rotr(a, 22);
+            const uint32_t temp2 = S0 + ((a & b) ^ (a & c) ^ (b & c));
             h = g; g = f; f = e; e = d + temp1;
             d = c; c = b; b = a; a = temp1 + temp2;
         }
@@ -273,24 +229,18 @@ private:
 };
 
 inline std::array<uint8_t, 32> sha256Raw(const void* data, size_t len) noexcept {
-    Sha256Stream s;
-    s.update(data, len);
-    return s.finish();
+    Sha256Stream s; s.update(data, len); return s.finish();
 }
-
 inline std::string sha256Hex(const void* data, size_t len, bool upper = false) {
-    const auto d = sha256Raw(data, len);
-    return hexEncode(d.data(), d.size(), upper);
+    const auto d = sha256Raw(data, len); return hexEncode(d.data(), d.size(), upper);
 }
+inline std::string sha256Hex(std::string_view sv, bool upper = false) { return sha256Hex(sv.data(), sv.size(), upper); }
 
-inline std::string sha256Hex(std::string_view sv, bool upper = false) {
-    return sha256Hex(sv.data(), sv.size(), upper);
-}
-
-inline bool sha256FileHex(const std::filesystem::path& filePath, std::string& outHex) {
+template <typename StreamT>
+inline bool hashFileHex(const std::filesystem::path& filePath, std::string& outHex, bool upper = false) {
     std::ifstream ifs(filePath, std::ios::binary);
     if (!ifs.is_open()) return false;
-    Sha256Stream s;
+    StreamT s;
     char buf[16384];
     while (ifs.good()) {
         ifs.read(buf, sizeof(buf));
@@ -299,21 +249,24 @@ inline bool sha256FileHex(const std::filesystem::path& filePath, std::string& ou
     }
     if (ifs.bad()) return false;
     const auto d = s.finish();
-    outHex = hexEncode(d.data(), d.size(), false);
+    outHex = hexEncode(d.data(), d.size(), upper);
     return true;
+}
+
+inline bool sha256FileHex(const std::filesystem::path& filePath, std::string& outHex) {
+    return hashFileHex<Sha256Stream>(filePath, outHex, false);
+}
+
+inline bool md5FileHex(const std::filesystem::path& filePath, std::string& outHex, bool upper = false) {
+    return hashFileHex<Md5Stream>(filePath, outHex, upper);
 }
 
 #if GCLIENT_CRYPTO_HAS_ZLIB
 inline bool zlibCompress(const void* data, size_t len, std::string& out, int level = Z_DEFAULT_COMPRESSION) {
     uLongf bound = compressBound(static_cast<uLong>(len));
     out.resize(bound);
-    int rc = compress2(
-        reinterpret_cast<Bytef*>(out.data()),
-        &bound,
-        static_cast<const Bytef*>(data),
-        static_cast<uLong>(len),
-        level);
-    if (rc != Z_OK) {
+    if (compress2(reinterpret_cast<Bytef*>(out.data()), &bound, static_cast<const Bytef*>(data),
+                  static_cast<uLong>(len), level) != Z_OK) {
         out.clear();
         return false;
     }
@@ -336,19 +289,12 @@ inline bool zlibDecompress(const void* data, size_t len, std::string& out, size_
         ret = inflate(&zs, Z_NO_FLUSH);
         const size_t produced = sizeof(chunk) - zs.avail_out;
         if (produced > 0) {
-            if (out.size() + produced > maxOutBytes) {
-                inflateEnd(&zs);
-                out.clear();
-                return false;
-            }
+            if (out.size() + produced > maxOutBytes) { inflateEnd(&zs); out.clear(); return false; }
             out.append(chunk, produced);
         }
     }
     inflateEnd(&zs);
-    if (ret != Z_STREAM_END) {
-        out.clear();
-        return false;
-    }
+    if (ret != Z_STREAM_END) { out.clear(); return false; }
     return true;
 }
 #endif

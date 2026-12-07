@@ -6,4 +6,6 @@ description = "Pure-Rust GServer (vnsg2) 0xFEFEFEFE asset/DB decryptor (bt_decry
 license = "MIT OR Apache-2.0"
 
 [dependencies]
+serde_json = { workspace = true }
+flate2 = { workspace = true }
 # Zero external dependencies! Builds and tests 100% offline with rustc/cargo stdlib only.

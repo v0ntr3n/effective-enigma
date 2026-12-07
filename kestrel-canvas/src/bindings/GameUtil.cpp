@@ -3,16 +3,10 @@
 #include "common/KestrelCrypto.h"
 #include "common/KestrelUtf8.h"
 
-#if defined(__has_include)
-#  if __has_include("net/LCPacket.h")
-#    include "net/LCPacket.h"
-#  elif __has_include("../net/LCPacket.h")
-#    include "../net/LCPacket.h"
-#  else
-#    include "net/LCPacket.h"
-#  endif
-#else
+#if __has_include("net/LCPacket.h")
 #  include "net/LCPacket.h"
+#else
+#  include "../net/LCPacket.h"
 #endif
 
 #include "support/zip_support/unzip.h"
@@ -49,6 +43,7 @@ namespace {
 
 using gclient::common::readBE;
 using gclient::common::readLE;
+using gclient::common::toForwardSlash;
 using gclient::common::writeBE;
 using gclient::utf8::fsPathToUtf8;
 using gclient::utf8::utf8ToFsPath;
@@ -57,21 +52,12 @@ fs::path cstrToPath(const char* utf8) {
     return (utf8 && *utf8) ? utf8ToFsPath(utf8) : fs::path{};
 }
 
-FILE* openFileRb(const fs::path& p) {
+FILE* openFileBinary(const fs::path& p, bool write) {
     if (p.empty()) return nullptr;
 #ifdef _WIN32
-    return ::_wfopen(p.c_str(), L"rb");
+    return ::_wfopen(p.c_str(), write ? L"wb" : L"rb");
 #else
-    return std::fopen(p.c_str(), "rb");
-#endif
-}
-
-FILE* openFileWb(const fs::path& p) {
-    if (p.empty()) return nullptr;
-#ifdef _WIN32
-    return ::_wfopen(p.c_str(), L"wb");
-#else
-    return std::fopen(p.c_str(), "wb");
+    return std::fopen(p.c_str(), write ? "wb" : "rb");
 #endif
 }
 
@@ -80,25 +66,14 @@ bool normalizeZipEntryRelativePath(const char* rawEntryName, fs::path& outRel, b
     outIsDir = false;
     if (!rawEntryName || !*rawEntryName) return false;
 
-    std::string normalized(rawEntryName);
-    std::replace(normalized.begin(), normalized.end(), '\\', '/');
-    if (!normalized.empty() && normalized.back() == '/') {
-        outIsDir = true;
-    }
-    while (!normalized.empty() && normalized.front() == '/') {
-        normalized.erase(normalized.begin());
-    }
-    while (!normalized.empty() && normalized.back() == '/') {
-        normalized.pop_back();
-    }
-    if (normalized.empty()) {
-        return outIsDir;
-    }
+    std::string normalized = toForwardSlash(rawEntryName);
+    if (!normalized.empty() && normalized.back() == '/') outIsDir = true;
+    while (!normalized.empty() && normalized.front() == '/') normalized.erase(normalized.begin());
+    while (!normalized.empty() && normalized.back() == '/') normalized.pop_back();
+    if (normalized.empty()) return outIsDir;
 
     const fs::path candidate = utf8ToFsPath(normalized);
-    if (candidate.empty() || candidate.is_absolute() || candidate.has_root_name()) {
-        return false;
-    }
+    if (candidate.empty() || candidate.is_absolute() || candidate.has_root_name()) return false;
     for (const fs::path& part : candidate) {
         if (part == "..") return false;
     }
@@ -122,10 +97,7 @@ int extractZipViaFileStream(FILE* zfp, const fs::path& baseDir) {
 
     size_t eocdPos = tailLen;
     for (size_t i = tailLen - 22; ; --i) {
-        if (readLE<uint32_t>(tail.data() + i) == 0x06054b50u) {
-            eocdPos = i;
-            break;
-        }
+        if (readLE<uint32_t>(tail.data() + i) == 0x06054b50u) { eocdPos = i; break; }
         if (i == 0) break;
     }
     if (eocdPos == tailLen) return GameUtil::EUnzipBadFile;
@@ -172,9 +144,7 @@ int extractZipViaFileStream(FILE* zfp, const fs::path& baseDir) {
 
         fs::path relPath;
         bool isDir = false;
-        if (!normalizeZipEntryRelativePath(entryName.c_str(), relPath, isDir)) {
-            return GameUtil::EUnzipBadFile;
-        }
+        if (!normalizeZipEntryRelativePath(entryName.c_str(), relPath, isDir)) return GameUtil::EUnzipBadFile;
         const fs::path targetPath = baseDir.empty() ? relPath : (baseDir / relPath);
         if (targetPath.empty()) continue;
 
@@ -186,8 +156,7 @@ int extractZipViaFileStream(FILE* zfp, const fs::path& baseDir) {
             continue;
         }
 
-        if (static_cast<size_t>(localHeaderOff) > fileLen ||
-            fileLen - static_cast<size_t>(localHeaderOff) < 30u) {
+        if (static_cast<size_t>(localHeaderOff) > fileLen || fileLen - static_cast<size_t>(localHeaderOff) < 30u) {
             return GameUtil::EUnzipBadFile;
         }
         uint8_t localHdr[30];
@@ -199,9 +168,7 @@ int extractZipViaFileStream(FILE* zfp, const fs::path& baseDir) {
         const size_t localHdrTotal =
             30u + static_cast<size_t>(readLE<uint16_t>(localHdr + 26)) +
             static_cast<size_t>(readLE<uint16_t>(localHdr + 28));
-        if (fileLen - static_cast<size_t>(localHeaderOff) < localHdrTotal) {
-            return GameUtil::EUnzipBadFile;
-        }
+        if (fileLen - static_cast<size_t>(localHeaderOff) < localHdrTotal) return GameUtil::EUnzipBadFile;
         const size_t dataOffset = static_cast<size_t>(localHeaderOff) + localHdrTotal;
         if (static_cast<size_t>(compSize) > fileLen - dataOffset ||
             std::fseek(zfp, static_cast<long>(dataOffset), SEEK_SET) != 0) {
@@ -209,40 +176,26 @@ int extractZipViaFileStream(FILE* zfp, const fs::path& baseDir) {
         }
 
         std::error_code ec;
-        if (const fs::path parent = targetPath.parent_path(); !parent.empty()) {
-            fs::create_directories(parent, ec);
-        }
-        FILE* fp = openFileWb(targetPath);
+        if (const fs::path parent = targetPath.parent_path(); !parent.empty()) fs::create_directories(parent, ec);
+        FILE* fp = openFileBinary(targetPath, true);
         if (!fp) return GameUtil::EUnzipBadFile;
 
         if (method == 0) {
-            size_t rem = compSize;
-            while (rem > 0) {
+            for (size_t rem = compSize; rem > 0;) {
                 const size_t chunk = std::min<size_t>(rem, sizeof(inBuf));
-                if (std::fread(inBuf, 1, chunk, zfp) != chunk) {
-                    std::fclose(fp);
-                    return GameUtil::EUnzipBadFile;
-                }
-                if (std::fwrite(inBuf, 1, chunk, fp) != chunk) {
-                    std::fclose(fp);
-                    return GameUtil::EUnzipOutOfStorage;
-                }
+                if (std::fread(inBuf, 1, chunk, zfp) != chunk) { std::fclose(fp); return GameUtil::EUnzipBadFile; }
+                if (std::fwrite(inBuf, 1, chunk, fp) != chunk) { std::fclose(fp); return GameUtil::EUnzipOutOfStorage; }
                 rem -= chunk;
             }
         } else if (method == 8) {
             z_stream strm{};
-            if (inflateInit2(&strm, -MAX_WBITS) != Z_OK) {
-                std::fclose(fp);
-                return GameUtil::EUnzipBadFile;
-            }
+            if (inflateInit2(&strm, -MAX_WBITS) != Z_OK) { std::fclose(fp); return GameUtil::EUnzipBadFile; }
             size_t rem = compSize;
             int zrc = Z_OK;
             while (rem > 0 && zrc != Z_STREAM_END) {
                 const size_t chunk = std::min<size_t>(rem, sizeof(inBuf));
                 if (std::fread(inBuf, 1, chunk, zfp) != chunk) {
-                    inflateEnd(&strm);
-                    std::fclose(fp);
-                    return GameUtil::EUnzipBadFile;
+                    inflateEnd(&strm); std::fclose(fp); return GameUtil::EUnzipBadFile;
                 }
                 rem -= chunk;
                 strm.next_in = inBuf;
@@ -252,23 +205,16 @@ int extractZipViaFileStream(FILE* zfp, const fs::path& baseDir) {
                     strm.avail_out = sizeof(outBuf);
                     zrc = inflate(&strm, Z_NO_FLUSH);
                     if (zrc != Z_OK && zrc != Z_STREAM_END) {
-                        inflateEnd(&strm);
-                        std::fclose(fp);
-                        return GameUtil::EUnzipBadFile;
+                        inflateEnd(&strm); std::fclose(fp); return GameUtil::EUnzipBadFile;
                     }
                     const size_t produced = sizeof(outBuf) - strm.avail_out;
                     if (produced > 0 && std::fwrite(outBuf, 1, produced, fp) != produced) {
-                        inflateEnd(&strm);
-                        std::fclose(fp);
-                        return GameUtil::EUnzipOutOfStorage;
+                        inflateEnd(&strm); std::fclose(fp); return GameUtil::EUnzipOutOfStorage;
                     }
                 } while (strm.avail_out == 0);
             }
             inflateEnd(&strm);
-            if (zrc != Z_STREAM_END && compSize > 0) {
-                std::fclose(fp);
-                return GameUtil::EUnzipBadFile;
-            }
+            if (zrc != Z_STREAM_END && compSize > 0) { std::fclose(fp); return GameUtil::EUnzipBadFile; }
         } else {
             std::fclose(fp);
             return GameUtil::EUnzipBadFile;
@@ -288,15 +234,11 @@ int GameUtil::rename(const char* oldPath, const char* newPath) {
     const std::wstring newW = gclient::utf8::utf8ToWide(newPath);
     if (oldW.empty() || newW.empty()) return -1;
     std::error_code ec;
-    if (const fs::path parent = fs::path(newW).parent_path(); !parent.empty()) {
-        fs::create_directories(parent, ec);
-    }
+    if (const fs::path parent = fs::path(newW).parent_path(); !parent.empty()) fs::create_directories(parent, ec);
     return ::MoveFileExW(oldW.c_str(), newW.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED) ? 0 : -1;
 #else
     std::error_code ec;
-    if (const fs::path parent = fs::path(newPath).parent_path(); !parent.empty()) {
-        fs::create_directories(parent, ec);
-    }
+    if (const fs::path parent = fs::path(newPath).parent_path(); !parent.empty()) fs::create_directories(parent, ec);
     return std::rename(oldPath, newPath);
 #endif
 }
@@ -356,9 +298,7 @@ CCArray* GameUtil::readdir(const char* path) {
     return arr;
 }
 
-int GameUtil::getDPI() {
-    return 160;
-}
+int GameUtil::getDPI() { return 160; }
 
 std::string GameUtil::getExternalStorageLocation() {
     return ax::FileUtils::getInstance()->getWritablePath();
@@ -368,19 +308,14 @@ int GameUtil::unzip(const char* zipPath, const char* dstDir) {
     const fs::path zipFsPath = cstrToPath(zipPath);
     if (zipFsPath.empty()) return EUnzipFileNotExist;
     std::error_code existEc;
-    if (!fs::exists(zipFsPath, existEc) || fs::is_directory(zipFsPath, existEc)) {
-        return EUnzipFileNotExist;
-    }
+    if (!fs::exists(zipFsPath, existEc) || fs::is_directory(zipFsPath, existEc)) return EUnzipFileNotExist;
 
     const fs::path baseDir = cstrToPath(dstDir);
     unzFile zf = nullptr;
 #ifdef _WIN32
     bool isPureAscii = true;
     for (const auto* p = reinterpret_cast<const unsigned char*>(zipPath); *p != '\0'; ++p) {
-        if (*p >= 0x80u) {
-            isPureAscii = false;
-            break;
-        }
+        if (*p >= 0x80u) { isPureAscii = false; break; }
     }
     if (isPureAscii) zf = unzOpen(zipPath);
 #else
@@ -388,7 +323,7 @@ int GameUtil::unzip(const char* zipPath, const char* dstDir) {
 #endif
 
     if (!zf) {
-        FILE* zfp = openFileRb(zipFsPath);
+        FILE* zfp = openFileBinary(zipFsPath, false);
         if (!zfp) return EUnzipFileNotExist;
         const int streamRes = extractZipViaFileStream(zfp, baseDir);
         std::fclose(zfp);
@@ -438,10 +373,8 @@ int GameUtil::unzip(const char* zipPath, const char* dstDir) {
                 return EUnzipBadFile;
             }
             std::error_code ec;
-            if (const fs::path parent = targetPath.parent_path(); !parent.empty()) {
-                fs::create_directories(parent, ec);
-            }
-            FILE* fp = openFileWb(targetPath);
+            if (const fs::path parent = targetPath.parent_path(); !parent.empty()) fs::create_directories(parent, ec);
+            FILE* fp = openFileBinary(targetPath, true);
             if (!fp) {
                 unzCloseCurrentFile(zf);
                 unzClose(zf);
@@ -457,14 +390,8 @@ int GameUtil::unzip(const char* zipPath, const char* dstDir) {
             }
             std::fclose(fp);
             unzCloseCurrentFile(zf);
-            if (writeFailed) {
-                unzClose(zf);
-                return EUnzipOutOfStorage;
-            }
-            if (n < 0) {
-                unzClose(zf);
-                return EUnzipBadFile;
-            }
+            if (writeFailed) { unzClose(zf); return EUnzipOutOfStorage; }
+            if (n < 0) { unzClose(zf); return EUnzipBadFile; }
         }
         if (i + 1 < gi.number_entry && unzGoToNextFile(zf) != UNZ_OK) {
             unzClose(zf);
@@ -480,8 +407,7 @@ std::string GameUtil::convertEncoding(const char* str, const char* /*encoding*/)
 }
 
 CCArray* GameUtil::getAssetFiles(const char* subDir) {
-    const std::string base = ax::FileUtils::getInstance()->fullPathForFilename(subDir ? subDir : "");
-    return readdir(base.c_str());
+    return readdir(ax::FileUtils::getInstance()->fullPathForFilename(subDir ? subDir : "").c_str());
 }
 
 bool GameUtil::checkRecordPermission() { return false; }
@@ -489,8 +415,8 @@ void GameUtil::installApk(const char* /*path*/) {}
 void GameUtil::setTimeZone(int /*tz*/) {}
 
 uint64_t GameUtil::getMicroSeconds() {
-    const auto now = std::chrono::steady_clock::now().time_since_epoch();
-    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(now).count());
+    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count());
 }
 
 std::string GameUtil::makeLCPacket(const std::string& data) {
@@ -505,9 +431,7 @@ uint32_t GameUtil::getU32(const std::string& data) {
 std::string GameUtil::writeU32(uint32_t val, char* optionalBuf) {
     std::string out(4, '\0');
     writeBE<uint32_t>(reinterpret_cast<uint8_t*>(out.data()), val);
-    if (optionalBuf) {
-        std::memcpy(optionalBuf, out.data(), 4);
-    }
+    if (optionalBuf) std::memcpy(optionalBuf, out.data(), 4);
     return out;
 }
 
@@ -521,17 +445,11 @@ std::string GameUtil::unzipData(const std::string& data) {
     if (data.empty()) return "";
     std::string out;
     if (gclient::crypto::zlibDecompress(data.data(), data.size(), out) ||
-        gclient::net::LCPacket::zlibDecompress(
-            reinterpret_cast<const uint8_t*>(data.data()), data.size(), out)) {
+        gclient::net::LCPacket::zlibDecompress(reinterpret_cast<const uint8_t*>(data.data()), data.size(), out)) {
         return out;
     }
     return "";
 }
 
-std::string GameUtil::urlEncode(const std::string& str) {
-    return gclient::utf8::urlEncode(str);
-}
-
-std::string GameUtil::urlDecode(const std::string& str) {
-    return gclient::utf8::urlDecode(str);
-}
+std::string GameUtil::urlEncode(const std::string& str) { return gclient::utf8::urlEncode(str); }
+std::string GameUtil::urlDecode(const std::string& str) { return gclient::utf8::urlDecode(str); }

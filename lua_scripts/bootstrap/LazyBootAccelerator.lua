@@ -308,7 +308,7 @@ local preload=package.preload
 local mt=getmetatable(preload)or{}
 mt.__index=function(t,k)
 if type(k)~="string"then return nil end
-if not _preloadInstalled.db and(string.find(k,"dbReader",1,true)~=nil)then
+if not _preloadInstalled.db and(string.find(k,"dbReader",1,true)~=nil or string.find(string.lower(k),"dbreader",1,true)~=nil)then
 _preloadInstalled.db=true
 pcall(function()require("game.dbReader.DbSchemaRegistry").installPreloads()end)
 local v=rawget(t,k)

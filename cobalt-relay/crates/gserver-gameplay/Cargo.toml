@@ -6,4 +6,6 @@ description = "Zero-dependency pure-Rust gameplay & GM command engine for GServe
 license = "MIT"
 
 [dependencies]
+serde_json = { workspace = true }
+flate2 = { workspace = true }
 gserver-data = { path = "../gserver-data" }

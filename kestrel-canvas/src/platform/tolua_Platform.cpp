@@ -16,12 +16,14 @@
 
 namespace {
 
+using gclient::lua_bind::ToluaConstDef;
 using gclient::lua_bind::bindFlexSingleton;
 using gclient::lua_bind::firstArgIndex;
 using gclient::lua_bind::optBool;
 using gclient::lua_bind::optFloat;
 using gclient::lua_bind::optInt;
 using gclient::lua_bind::optString;
+using gclient::lua_bind::pushFlexReturn;
 using gclient::lua_bind::registerMethodTable;
 
 struct LuaCallbackRegistry {
@@ -39,16 +41,13 @@ lua_State* resolveLiveMainLuaState(lua_State* fallbackState) {
 #if defined(GCLIENT_USE_COCOS2DX) && !defined(GCLIENT_STANDALONE_BUILD)
     if (auto* engine = ax::LuaEngine::getInstance()) {
         if (auto* stack = engine->getLuaStack()) {
-            if (lua_State* mainL = stack->getLuaState()) {
-                return mainL;
-            }
+            if (lua_State* mainL = stack->getLuaState()) return mainL;
         }
     }
 #endif
     return fallbackState;
 }
 
-// Unified traceback-protected pcall: expects [fn, arg1..argN] on top of stack and pops them all.
 void pcallWithTraceback(lua_State* L, int nargs, const char* contextTag, int eventId = -1) {
     const int fnSlot = lua_gettop(L) - nargs;
     int errfuncIdx = 0;
@@ -70,37 +69,24 @@ void pcallWithTraceback(lua_State* L, int nargs, const char* contextTag, int eve
         const char* err = lua_tostring(L, -1);
         if (eventId >= 0) {
             gclient::diagnostics::CrashAndTelemetry::log(
-                gclient::diagnostics::LogLevel::Error,
-                "tolua_Platform",
-                "%s (event=%d): %s",
-                contextTag,
-                eventId,
-                err ? err : "<unknown>");
+                gclient::diagnostics::LogLevel::Error, "tolua_Platform",
+                "%s (event=%d): %s", contextTag, eventId, err ? err : "<unknown>");
         } else {
             gclient::diagnostics::CrashAndTelemetry::log(
-                gclient::diagnostics::LogLevel::Error,
-                "tolua_Platform",
-                "%s: %s",
-                contextTag,
-                err ? err : "<unknown>");
+                gclient::diagnostics::LogLevel::Error, "tolua_Platform",
+                "%s: %s", contextTag, err ? err : "<unknown>");
         }
         gclient::diagnostics::CrashAndTelemetry::flushLogs();
         lua_pop(L, 1);
     }
-    if (errfuncIdx != 0) {
-        lua_remove(L, errfuncIdx);
-    }
+    if (errfuncIdx != 0) lua_remove(L, errfuncIdx);
 }
 
 void invokeLuaHandler(lua_State* L, int funcRef, int eventId, int statusCode, const std::string& payload) {
     (void)statusCode;
     gclient::diagnostics::CrashAndTelemetry::log(
-        gclient::diagnostics::LogLevel::Info,
-        "tolua_Platform",
-        "invokeLuaHandler event=%d funcRef=%d payload=%s",
-        eventId,
-        funcRef,
-        payload.c_str());
+        gclient::diagnostics::LogLevel::Info, "tolua_Platform",
+        "invokeLuaHandler event=%d funcRef=%d payload=%s", eventId, funcRef, payload.c_str());
     if (!L || funcRef == LUA_NOREF || funcRef == LUA_REFNIL) return;
     lua_rawgeti(L, LUA_REGISTRYINDEX, funcRef);
     if (!lua_isfunction(L, -1)) {
@@ -110,13 +96,6 @@ void invokeLuaHandler(lua_State* L, int funcRef, int eventId, int statusCode, co
     lua_pushinteger(L, eventId);
     lua_pushlstring(L, payload.data(), payload.size());
     pcallWithTraceback(L, 2, "Lua callback error", eventId);
-}
-
-void invokeInlineLuaCallbackJson(lua_State* L, int fnIdx, const char* jsonStr) {
-    if (!L || !lua_isfunction(L, fnIdx)) return;
-    lua_pushvalue(L, fnIdx);
-    lua_pushstring(L, jsonStr ? jsonStr : "{}");
-    pcallWithTraceback(L, 1, "Inline Lua callback error");
 }
 
 int readTableIntAt(lua_State* L, int tblIdx, int arrayIndex, int fallback = 0) {
@@ -176,19 +155,15 @@ int lua_MobileBridge_callStaticMethod(lua_State* L) {
     }
 
     gclient::diagnostics::CrashAndTelemetry::log(
-        gclient::diagnostics::LogLevel::Info,
-        "LuaBridge",
+        gclient::diagnostics::LogLevel::Info, "LuaBridge",
         "callStaticMethod class='%s' method='%s' sig='%s'",
-        className.c_str(),
-        methodName.c_str(),
-        sig.c_str());
+        className.c_str(), methodName.c_str(), sig.c_str());
 
     if (className.find("ZYWebView") != std::string::npos) {
         auto* plat = bt::Platform::getInstance();
         if (methodName == "displayWebView" || methodName == "showWebView") {
             plat->dispatchWebViewBridge(
-                "displayWebView",
-                readTableIntAt(L, argsIdx, 1), readTableIntAt(L, argsIdx, 2),
+                "displayWebView", readTableIntAt(L, argsIdx, 1), readTableIntAt(L, argsIdx, 2),
                 readTableIntAt(L, argsIdx, 3), readTableIntAt(L, argsIdx, 4), "");
         } else if (methodName == "updateURL" || methodName == "openURL" || methodName == "loadUrl") {
             plat->dispatchWebViewBridge("updateURL", 0, 0, 0, 0, readTableStringAt(L, argsIdx, 1, "url"));
@@ -206,11 +181,8 @@ int lua_MobileBridge_callStaticMethod(lua_State* L) {
             default:                                lua_pushstring(L, ""); return 2;
         }
     }
-    if (isNumericBridgeMethod(methodName)) {
-        lua_pushinteger(L, 0);
-        return 2;
-    }
-    lua_pushstring(L, "");
+    if (isNumericBridgeMethod(methodName)) lua_pushinteger(L, 0);
+    else lua_pushstring(L, "");
     return 2;
 }
 
@@ -227,15 +199,12 @@ int lua_MobileBridge_retainLuaFunction(lua_State* L) {
 
 int lua_MobileBridge_releaseLuaFunction(lua_State* L) {
     const int ref = optInt(L, firstArgIndex(L), LUA_NOREF);
-    if (ref != LUA_NOREF && ref != LUA_REFNIL && ref > 0) {
-        luaL_unref(L, LUA_REGISTRYINDEX, ref);
-    }
+    if (ref != LUA_NOREF && ref != LUA_REFNIL && ref > 0) luaL_unref(L, LUA_REGISTRYINDEX, ref);
     return 0;
 }
 
 void registerMobileLuaBridges(lua_State* L) {
     if (!L) return;
-
     static constexpr luaL_Reg kJavaBridgeRegs[] = {
         {"callStaticMethod",      lua_MobileBridge_callStaticMethod},
         {"retainLuaFunction",     lua_MobileBridge_retainLuaFunction},
@@ -251,36 +220,27 @@ void registerMobileLuaBridges(lua_State* L) {
         {"callStaticMethod", lua_MobileBridge_callStaticMethod},
     };
 
-    lua_newtable(L);
-    registerMethodTable(L, -1, kJavaBridgeRegs);
-    lua_setglobal(L, "CCLuaJavaBridge");
-
-    lua_newtable(L);
-    registerMethodTable(L, -1, kObjcBridgeRegs);
-    lua_setglobal(L, "CCLuaObjcBridge");
+    auto regGlobalTable = [&](const char* globalName, std::span<const luaL_Reg> regs) {
+        lua_newtable(L);
+        registerMethodTable(L, -1, regs);
+        lua_setglobal(L, globalName);
+    };
+    regGlobalTable("CCLuaJavaBridge", kJavaBridgeRegs);
+    regGlobalTable("CCLuaObjcBridge", kObjcBridgeRegs);
 
     for (const char* alias : {"luaj", "luaoc"}) {
         lua_getglobal(L, alias);
-        if (lua_isnil(L, -1)) {
-            lua_pop(L, 1);
-            lua_newtable(L);
-            registerMethodTable(L, -1, kShortBridgeRegs);
-            lua_setglobal(L, alias);
-        } else {
-            lua_pop(L, 1);
-        }
+        const bool isNil = lua_isnil(L, -1);
+        lua_pop(L, 1);
+        if (isNil) regGlobalTable(alias, kShortBridgeRegs);
     }
 }
 
-template <const char* GlobalName>
+template <gclient::lua_bind::FixedName GlobalName>
 int lua_ReturnNamedGlobal(lua_State* L) {
-    lua_getglobal(L, GlobalName);
+    lua_getglobal(L, GlobalName.c_str());
     return 1;
 }
-
-constexpr char kGlobalPlatform[] = "Platform";
-constexpr char kGlobalPluginManager[] = "PluginManager";
-constexpr char kGlobalNotificationManager[] = "NotificationManager";
 
 template <void (bt::Platform::*MemberFn)(const std::string&)>
 int bindPlatformJson(lua_State* L) {
@@ -306,22 +266,16 @@ int lua_Platform_initSDK(lua_State* L) {
     else if (base <= lua_gettop(L) && lua_isfunction(L, base)) fnIdx = base;
 
     if (fnIdx > 0) {
-        if (reg.primaryHandlerRef != LUA_NOREF) {
-            luaL_unref(L, LUA_REGISTRYINDEX, reg.primaryHandlerRef);
-        }
+        if (reg.primaryHandlerRef != LUA_NOREF) luaL_unref(L, LUA_REGISTRYINDEX, reg.primaryHandlerRef);
         lua_pushvalue(L, fnIdx);
         reg.primaryHandlerRef = luaL_ref(L, LUA_REGISTRYINDEX);
     }
 
     gclient::diagnostics::CrashAndTelemetry::log(
-        gclient::diagnostics::LogLevel::Info,
-        "tolua_Platform",
-        "lua_Platform_initSDK called (fnIdx=%d, json=%s)",
-        fnIdx,
-        jsonParam.c_str());
+        gclient::diagnostics::LogLevel::Info, "tolua_Platform",
+        "lua_Platform_initSDK called (fnIdx=%d, json=%s)", fnIdx, jsonParam.c_str());
     bt::Platform::getInstance()->initSDK(
-        jsonParam,
-        [](int eventId, int statusCode, const std::string& payload) {
+        jsonParam, [](int eventId, int statusCode, const std::string& payload) {
             auto& r = getLuaCallbacks();
             invokeLuaHandler(resolveLiveMainLuaState(r.fallbackState), r.primaryHandlerRef, eventId, statusCode, payload);
         });
@@ -359,19 +313,15 @@ int lua_Platform_setMainScreenBrightness(lua_State* L) {
 int lua_Platform_callUniversalFunctionWithBack(lua_State* L) {
     const int top = lua_gettop(L);
     const int base = firstArgIndex(L);
-    const std::string funcName = optString(L, base, "");
-    const std::string jsonParams = optString(L, base + 1, "{}");
-
-    int callbackIdx = -1;
+    bt::Platform::getInstance()->callUniversalFunctionWithBack(optString(L, base, ""), optString(L, base + 1, "{}"));
     for (int i = base; i <= top; ++i) {
         if (lua_isfunction(L, i)) {
-            callbackIdx = i;
+            lua_pushvalue(L, i);
+            lua_pushstring(L, "{}");
+            pcallWithTraceback(L, 1, "Inline Lua callback error");
             break;
         }
     }
-
-    bt::Platform::getInstance()->callUniversalFunctionWithBack(funcName, jsonParams);
-    if (callbackIdx > 0) invokeInlineLuaCallbackJson(L, callbackIdx, "{}");
     lua_pushstring(L, "{}");
     return 1;
 }
@@ -382,9 +332,7 @@ int lua_Platform_registeCallBackBySync(lua_State* L) {
     if (!reg.fallbackState) reg.fallbackState = L;
 
     if (base <= lua_gettop(L) && lua_isfunction(L, base)) {
-        if (reg.syncHandlerRef != LUA_NOREF) {
-            luaL_unref(L, LUA_REGISTRYINDEX, reg.syncHandlerRef);
-        }
+        if (reg.syncHandlerRef != LUA_NOREF) luaL_unref(L, LUA_REGISTRYINDEX, reg.syncHandlerRef);
         lua_pushvalue(L, base);
         reg.syncHandlerRef = luaL_ref(L, LUA_REGISTRYINDEX);
         bt::Platform::getInstance()->registeCallBackBySync(
@@ -396,12 +344,7 @@ int lua_Platform_registeCallBackBySync(lua_State* L) {
     return 0;
 }
 
-struct LuaConstEntry {
-    const char* name;
-    lua_Number value;
-};
-
-constexpr LuaConstEntry kPlatformConstants[] = {
+constexpr ToluaConstDef kPlatformConstants[] = {
     {"kCreateNewRole",        0.0},  {"kEnterTheGameHall",     1.0},  {"kLevelUp",              2.0},
     {"kInit",                 1.0},  {"kLogin",                2.0},  {"kGetServerlist",        3.0},
     {"kGetHash",              4.0},  {"kGetVersion",           5.0},  {"kPay",                  6.0},
@@ -416,7 +359,7 @@ constexpr LuaConstEntry kPlatformConstants[] = {
 };
 
 const luaL_Reg kPlatformMethods[] = {
-    {"getInstance",                   lua_ReturnNamedGlobal<kGlobalPlatform>},
+    {"getInstance",                   lua_ReturnNamedGlobal<"Platform">},
     {"tickLoop",                      bindFlexSingleton<&bt::Platform::getInstance, &bt::Platform::tickLoop>},
     {"initSDK",                       lua_Platform_initSDK},
     {"login",                         bindFlexSingleton<&bt::Platform::getInstance, &bt::Platform::login>},
@@ -491,9 +434,7 @@ int lua_StubNoOpClosure(lua_State* L) {
     const char* moduleName = lua_tostring(L, lua_upvalueindex(1));
     const char* methodName = lua_tostring(L, lua_upvalueindex(2));
     std::fprintf(stderr, "[tolua_Stub][%s] Dropped call '%s' safely ignored on Win32 (argc=%d)\n",
-                 moduleName ? moduleName : "Unknown",
-                 methodName ? methodName : "unknown",
-                 lua_gettop(L));
+                 moduleName ? moduleName : "Unknown", methodName ? methodName : "unknown", lua_gettop(L));
     return 0;
 }
 
@@ -513,32 +454,14 @@ int lua_PluginManager_loadPlugin(lua_State* L) {
     return 1;
 }
 
-int lua_PluginManager_callString(lua_State* L) {
-    std::fprintf(stderr, "[tolua_PluginManager] callStringFuncWithParam('%s') -> \"{}\"\n",
-                 optString(L, firstArgIndex(L), "").c_str());
-    lua_pushstring(L, "{}");
-    return 1;
+template <gclient::lua_bind::FixedName LogFmt, auto RetVal>
+int lua_StubReturnConst(lua_State* L) {
+    std::fprintf(stderr, LogFmt.c_str(), optString(L, firstArgIndex(L), "").c_str());
+    return pushFlexReturn(L, RetVal);
 }
 
-int lua_PluginManager_callInt(lua_State* L) {
-    std::fprintf(stderr, "[tolua_PluginManager] callIntFuncWithParam('%s') -> 0\n",
-                 optString(L, firstArgIndex(L), "").c_str());
-    lua_pushinteger(L, 0);
-    return 1;
-}
-
-int lua_PluginManager_callBool(lua_State* L) {
-    std::fprintf(stderr, "[tolua_PluginManager] callBoolFuncWithParam('%s') -> false\n",
-                 optString(L, firstArgIndex(L), "").c_str());
-    lua_pushboolean(L, 0);
-    return 1;
-}
-
-int lua_NotificationManager_getDeviceToken(lua_State* L) {
-    std::fprintf(stderr, "[tolua_NotificationManager] getDeviceToken() -> \"\"\n");
-    lua_pushstring(L, "");
-    return 1;
-}
+constexpr char kEmptyJson[] = "{}";
+constexpr char kEmptyStr[]  = "";
 
 void registerStubModule(lua_State* L, const char* moduleName, std::span<const luaL_Reg> methods) {
     lua_newtable(L);
@@ -586,11 +509,11 @@ int tolua_Platform_open(lua_State* L) {
 int tolua_PluginManager_open(lua_State* L) {
     if (!L) return 0;
     static constexpr luaL_Reg kMethods[] = {
-        {"getInstance",             lua_ReturnNamedGlobal<kGlobalPluginManager>},
+        {"getInstance",             lua_ReturnNamedGlobal<"PluginManager">},
         {"loadPlugin",              lua_PluginManager_loadPlugin},
-        {"callStringFuncWithParam", lua_PluginManager_callString},
-        {"callIntFuncWithParam",    lua_PluginManager_callInt},
-        {"callBoolFuncWithParam",   lua_PluginManager_callBool},
+        {"callStringFuncWithParam", lua_StubReturnConst<"[tolua_PluginManager] callStringFuncWithParam('%s') -> \"{}\"\n", kEmptyJson>},
+        {"callIntFuncWithParam",    lua_StubReturnConst<"[tolua_PluginManager] callIntFuncWithParam('%s') -> 0\n", 0>},
+        {"callBoolFuncWithParam",   lua_StubReturnConst<"[tolua_PluginManager] callBoolFuncWithParam('%s') -> false\n", false>},
     };
     registerStubModule(L, "PluginManager", kMethods);
     return 1;
@@ -599,8 +522,8 @@ int tolua_PluginManager_open(lua_State* L) {
 int tolua_NotificationManager_open(lua_State* L) {
     if (!L) return 0;
     static constexpr luaL_Reg kMethods[] = {
-        {"getInstance",    lua_ReturnNamedGlobal<kGlobalNotificationManager>},
-        {"getDeviceToken", lua_NotificationManager_getDeviceToken},
+        {"getInstance",    lua_ReturnNamedGlobal<"NotificationManager">},
+        {"getDeviceToken", lua_StubReturnConst<"[tolua_NotificationManager] getDeviceToken('%s') -> \"\"\n", kEmptyStr>},
     };
     registerStubModule(L, "NotificationManager", kMethods);
     return 1;

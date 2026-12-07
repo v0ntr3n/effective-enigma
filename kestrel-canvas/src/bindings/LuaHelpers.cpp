@@ -1,10 +1,5 @@
 // ============================================================================
 // LuaHelpers.cpp — Axmol v2.11.5 LTS (x64 C++20) Port
-//
-// Bridges Kestrel-Canvas Lua helpers, asset loader hooks (PbGuiLoader,
-// XmlbArmatureLoader, PlistbLoader), Spine 4.2 SkeletonAnimation (SpineLuaAnimation),
-// RichText, UI widget 2.2.6 extensions, NetworkResilienceHook, and clean
-// soft-restart callback/timer reset onto Axmol using LuaBindTemplates.h.
 // ============================================================================
 
 #include "bindings/LuaHelpers.h"
@@ -17,6 +12,7 @@
 #include "assets/PlistbLoader.h"
 #include "assets/SpineJsonCompat.h"
 #include "assets/XmlbArmatureLoader.h"
+#include "common/KestrelBinaryReader.h"
 #include "compat/Axmol226Compat.h"
 #include "diagnostics/CrashAndTelemetry.h"
 #include "diagnostics/UiDevToolsServer.h"
@@ -43,6 +39,7 @@ extern "C" {
 #include <mutex>
 #include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -134,12 +131,24 @@ inline void pushAxObj(lua_State* L, T* obj, const char* explicitType = nullptr) 
 inline void releaseEngineScriptHandler(int& handler) {
     if (handler != 0) {
         if (auto* mgr = ax::ScriptEngineManager::getInstance()) {
-            if (auto* eng = mgr->getScriptEngine()) {
-                eng->removeScriptHandler(handler);
-            }
+            if (auto* eng = mgr->getScriptEngine()) eng->removeScriptHandler(handler);
         }
         handler = 0;
     }
+}
+
+std::string resolveVietnameseTtfPath(std::string_view rawFn) {
+    auto* fu = ax::FileUtils::getInstance();
+    if (!fu) return {};
+    if (!rawFn.empty()) {
+        const std::string s(rawFn);
+        if (fu->isFileExist(s)) return s;
+        if (const std::string prefixed = "fonts/" + s; fu->isFileExist(prefixed)) return prefixed;
+    }
+    for (const char* cand : {"UTM-Cafeta.ttf", "fonts/UTM-Cafeta.ttf", "FZY4JW--GB1-0.ttf", "fonts/FZY4JW--GB1-0.ttf"}) {
+        if (fu->isFileExist(cand)) return cand;
+    }
+    return {};
 }
 
 bool readLuaColor3B(lua_State* L, int idx, ax::Color3B& out) {
@@ -194,7 +203,7 @@ bool readLuaVec2(lua_State* L, int idx, ax::Vec2& out) {
     return false;
 }
 
-bool readLuaRect(lua_State* L, int idx, ax::Rect& out) {
+bool readLuaRect(lua_State* L, int idx, ax::Rect& out, bool allowEmptyTable = false) {
     const int absIdx = lb::toAbsIndex(L, idx);
     if (lua_istable(L, absIdx)) {
         auto getNum = [&](int tblIdx, const char* k, int arrIdx, float& dst) -> bool {
@@ -206,25 +215,21 @@ bool readLuaRect(lua_State* L, int idx, ax::Rect& out) {
             return ok;
         };
         float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;
-        bool hasOrigin = getNum(absIdx, "x", 1, x) && getNum(absIdx, "y", 2, y);
-        bool hasSize   = getNum(absIdx, "width", 3, w) && getNum(absIdx, "height", 4, h);
-        if (!hasOrigin) {
-            lua_getfield(L, absIdx, "origin");
-            if (lua_istable(L, -1)) {
-                const int oIdx = lua_gettop(L);
-                hasOrigin = getNum(oIdx, "x", 1, x) && getNum(oIdx, "y", 2, y);
-            }
-            lua_pop(L, 1);
+        bool hasOrigin = getNum(absIdx, "x", 1, x) & getNum(absIdx, "y", 2, y);
+        bool hasSize   = getNum(absIdx, "width", 3, w) & getNum(absIdx, "height", 4, h);
+        lua_getfield(L, absIdx, "origin");
+        if (lua_istable(L, -1)) {
+            const int oIdx = lua_gettop(L);
+            hasOrigin = (getNum(oIdx, "x", 1, x) | getNum(oIdx, "y", 2, y)) || hasOrigin;
         }
-        if (!hasSize) {
-            lua_getfield(L, absIdx, "size");
-            if (lua_istable(L, -1)) {
-                const int sIdx = lua_gettop(L);
-                hasSize = getNum(sIdx, "width", 1, w) && getNum(sIdx, "height", 2, h);
-            }
-            lua_pop(L, 1);
+        lua_pop(L, 1);
+        lua_getfield(L, absIdx, "size");
+        if (lua_istable(L, -1)) {
+            const int sIdx = lua_gettop(L);
+            hasSize = (getNum(sIdx, "width", 1, w) | getNum(sIdx, "height", 2, h)) || hasSize;
         }
-        if (hasOrigin || hasSize) {
+        lua_pop(L, 1);
+        if (allowEmptyTable || hasOrigin || hasSize) {
             out = ax::Rect(x, y, w, h);
             return true;
         }
@@ -241,6 +246,10 @@ bool readLuaRect(lua_State* L, int idx, ax::Rect& out) {
     return false;
 }
 
+inline bool readLuaRectOpt(lua_State* L, int idx, ax::Rect& out) {
+    return (lua_gettop(L) >= idx && !lua_isnil(L, idx)) ? readLuaRect(L, idx, out, true) : false;
+}
+
 int callOriginalMethod(lua_State* L) {
     if (!lua_isfunction(L, lua_upvalueindex(1))) return 0;
     const int nargs = lua_gettop(L);
@@ -248,23 +257,6 @@ int callOriginalMethod(lua_State* L) {
     lua_insert(L, 1);
     lua_call(L, nargs, LUA_MULTRET);
     return lua_gettop(L);
-}
-
-void registerToluaClass(
-    lua_State* L,
-    const char* className,
-    const char* baseName,
-    std::span<const luaL_Reg> funcs)
-{
-    tolua_usertype(L, className);
-    tolua_cclass(L, className, className, baseName, nullptr);
-    if (!funcs.empty()) {
-        tolua_beginmodule(L, className);
-        for (const auto& f : funcs) {
-            if (f.name && f.func) tolua_function(L, f.name, f.func);
-        }
-        tolua_endmodule(L);
-    }
 }
 
 std::mutex                      g_luaFuncsNamesMutex;
@@ -382,23 +374,7 @@ CCStrokeLabel* CCStrokeLabel::create(const char* text, const char* fontName, int
     const std::string txt = text ? text : "";
     const std::string rawFn = (fontName && *fontName) ? fontName : "";
     const float fs = static_cast<float>(fontSize > 0 ? fontSize : 20);
-
-    auto* fu = ax::FileUtils::getInstance();
-    std::string resolvedTtf;
-    if (fu) {
-        if (!rawFn.empty() && fu->isFileExist(rawFn)) {
-            resolvedTtf = rawFn;
-        } else if (!rawFn.empty() && fu->isFileExist("fonts/" + rawFn)) {
-            resolvedTtf = "fonts/" + rawFn;
-        } else {
-            for (const char* cand : {"UTM-Cafeta.ttf", "fonts/UTM-Cafeta.ttf", "FZY4JW--GB1-0.ttf", "fonts/FZY4JW--GB1-0.ttf"}) {
-                if (fu->isFileExist(cand)) {
-                    resolvedTtf = cand;
-                    break;
-                }
-            }
-        }
-    }
+    const std::string resolvedTtf = resolveVietnameseTtfPath(rawFn);
 
     bool ok = false;
     if (!resolvedTtf.empty()) {
@@ -458,10 +434,6 @@ void SpriteBlur::draw(ax::Renderer* renderer, const ax::Mat4& transform, uint32_
     ax::Sprite::draw(renderer, transform, flags);
 }
 
-// ============================================================================
-// Lua Extension Entry Points (CCB & HTTP/Crypto)
-// ============================================================================
-
 int tolua_extensions_ccb_open(lua_State* /*tolua_S*/) { return 1; }
 
 extern "C" int luaopen_lua_extensions(lua_State* L) {
@@ -481,8 +453,7 @@ std::unordered_set<int> g_activeLuaScriptEntries;
 int hook_Scheduler_scheduleScriptFunc(lua_State* L) {
     const int nret = callOriginalMethod(L);
     if (nret >= 1 && lua_isnumber(L, -1)) {
-        const int entryId = static_cast<int>(lua_tointeger(L, -1));
-        if (entryId > 0) {
+        if (const int entryId = static_cast<int>(lua_tointeger(L, -1)); entryId > 0) {
             std::lock_guard<std::mutex> lock(g_luaScriptEntriesMutex);
             g_activeLuaScriptEntries.insert(entryId);
         }
@@ -524,11 +495,8 @@ bool doesAnyVariantExist(const std::string& rawPath) {
     }
 
     bool found = fu->isFileExist(norm);
-    if (!found) {
-        const std::string conv = gclient::compat::ResolveConvertedAssetPath(norm);
-        if (conv != norm) {
-            found = true; // ResolveConvertedAssetPath only returns conv != norm when conv exists
-        }
+    if (!found && gclient::compat::ResolveConvertedAssetPath(norm) != norm) {
+        found = true;
     }
     if (!found) {
         static constexpr std::pair<std::string_view, const char*> kBinAlts[] = {
@@ -546,9 +514,7 @@ bool doesAnyVariantExist(const std::string& rawPath) {
     if (cacheable) {
         std::lock_guard<std::mutex> lock(g_variantExistCacheMutex);
         if (g_variantExistCacheEpoch == curEpoch) {
-            if (g_variantExistCache.size() >= kMaxVariantExistCacheEntries) {
-                g_variantExistCache.clear();
-            }
+            if (g_variantExistCache.size() >= kMaxVariantExistCacheEntries) g_variantExistCache.clear();
             g_variantExistCache[norm] = found;
         }
     }
@@ -563,13 +529,9 @@ int hook_FileUtils_isFileExist(lua_State* L) {
 
 int hook_TextureCache_addImage(lua_State* L) {
     const char* path = lua_tostring(L, 2);
-    if (!path || !*path) {
-        lua_pushnil(L);
-        return 1;
-    }
+    if (!path || !*path) { lua_pushnil(L); return 1; }
     auto* cache = ax::Director::getInstance()->getTextureCache();
-    ax::Texture2D* tex = cache ? cache->addImage(gclient::compat::ResolveConvertedAssetPath(path)) : nullptr;
-    pushAxObj(L, tex, "ax.Texture2D");
+    pushAxObj(L, cache ? cache->addImage(gclient::compat::ResolveConvertedAssetPath(path)) : nullptr, "ax.Texture2D");
     return 1;
 }
 
@@ -601,24 +563,15 @@ int hook_SpriteFrameCache_addSpriteFrames(lua_State* L) {
         }
     }
 
-    // Always prefer PlistbLoader::AddSpriteFramesWithBinary first: it handles encrypted/plaintext
-    // binary .plistb AND XML .plist files while probing converted atlas extensions (.png/.dds/.webp)
-    // across both loose Windows Resources/ directories and KPAK200 archives.
-    if (gclient::assets::PlistbLoader::AddSpriteFramesWithBinary(plist, explicitTex)) {
-        return 0;
-    }
+    if (gclient::assets::PlistbLoader::AddSpriteFramesWithBinary(plist, explicitTex)) return 0;
 
     const std::string resolvedPlist = gclient::compat::ResolveConvertedAssetPath(plist);
     auto* fu = ax::FileUtils::getInstance();
     if (fu && fu->isFileExist(resolvedPlist) && resolvedPlist.ends_with(".plist")) {
         auto* sfc = ax::SpriteFrameCache::getInstance();
-        if (explicitTex) {
-            sfc->addSpriteFramesWithFile(resolvedPlist, explicitTex);
-        } else if (!explicitTexPath.empty()) {
-            sfc->addSpriteFramesWithFile(resolvedPlist, explicitTexPath);
-        } else {
-            sfc->addSpriteFramesWithFile(resolvedPlist);
-        }
+        if (explicitTex) sfc->addSpriteFramesWithFile(resolvedPlist, explicitTex);
+        else if (!explicitTexPath.empty()) sfc->addSpriteFramesWithFile(resolvedPlist, explicitTexPath);
+        else sfc->addSpriteFramesWithFile(resolvedPlist);
         return 0;
     }
 
@@ -629,13 +582,9 @@ int hook_SpriteFrameCache_addSpriteFrames(lua_State* L) {
 
 int hook_SpriteFrameCache_getSpriteFrameByName(lua_State* L) {
     const char* name = lua_tostring(L, 2);
-    if (!name || !*name) {
-        lua_pushnil(L);
-        return 1;
-    }
+    if (!name || !*name) { lua_pushnil(L); return 1; }
     const char* clean = (*name == '#') ? (name + 1) : name;
-    auto* sf = ax::SpriteFrameCache::getInstance()->getSpriteFrameByName(clean);
-    pushAxObj(L, sf, "ax.SpriteFrame");
+    pushAxObj(L, ax::SpriteFrameCache::getInstance()->getSpriteFrameByName(clean), "ax.SpriteFrame");
     return 1;
 }
 
@@ -652,10 +601,7 @@ int hook_SpriteFrameCache_removeSpriteFramesFromFile(lua_State* L) {
 
 int hook_GUIReader_widgetFromJsonFile(lua_State* L) {
     const char* fileName = lua_tostring(L, 2);
-    if (!fileName || !*fileName) {
-        lua_pushnil(L);
-        return 1;
-    }
+    if (!fileName || !*fileName) { lua_pushnil(L); return 1; }
     if (ax::ui::Widget* w = gclient::assets::PbGuiLoader::WidgetFromPbFile(fileName)) {
         pushAxObj(L, w);
         return 1;
@@ -798,11 +744,8 @@ int hook_ArmatureAnimation_playWithIndex(lua_State* L) {
     auto* anim = lb::getAxObject<cocostudio::ArmatureAnimation>(L, 1, "ccs.ArmatureAnimation");
     if (!anim || !anim->getAnimationData()) return 0;
     const int idx = static_cast<int>(luaL_optinteger(L, 2, 0));
-    const ssize_t count = anim->getMovementCount();
-    if (idx < 0 || idx >= count) return 0;
-    const int durationTo = static_cast<int>(luaL_optinteger(L, 3, -1));
-    const int loop = static_cast<int>(luaL_optinteger(L, 4, -1));
-    anim->playWithIndex(idx, durationTo, loop);
+    if (idx < 0 || idx >= anim->getMovementCount()) return 0;
+    anim->playWithIndex(idx, static_cast<int>(luaL_optinteger(L, 3, -1)), static_cast<int>(luaL_optinteger(L, 4, -1)));
     return 0;
 }
 
@@ -811,9 +754,7 @@ int hook_ArmatureAnimation_play(lua_State* L) {
     if (!anim || !anim->getAnimationData()) return 0;
     const char* name = lua_tostring(L, 2);
     if (!name || !*name || !anim->getAnimationData()->getMovement(name)) return 0;
-    const int durationTo = static_cast<int>(luaL_optinteger(L, 3, -1));
-    const int loop = static_cast<int>(luaL_optinteger(L, 4, -1));
-    anim->play(name, durationTo, loop);
+    anim->play(name, static_cast<int>(luaL_optinteger(L, 3, -1)), static_cast<int>(luaL_optinteger(L, 4, -1)));
     return 0;
 }
 
@@ -839,8 +780,8 @@ int hook_Armature_create(lua_State* L) {
                               : ax::extension::GClientArmature::create();
     } else {
         const char* name = lua_tostring(L, 2);
-        auto* parentBone = lb::getAxObject<cocostudio::Bone>(L, 3, "ccs.Bone");
-        arm = ax::extension::GClientArmature::create(name ? name : "", parentBone);
+        arm = ax::extension::GClientArmature::create(
+            name ? name : "", lb::getAxObject<cocostudio::Bone>(L, 3, "ccs.Bone"));
     }
     pushAxObj(L, arm, "ccs.Armature");
     return 1;
@@ -852,45 +793,6 @@ int hook_Director_getCurrentTime(lua_State* L) {
     return 1;
 }
 
-bool readLuaRectOpt(lua_State* L, int idx, ax::Rect& out) {
-    if (lua_gettop(L) < idx || lua_isnil(L, idx)) return false;
-    const int absIdx = lb::toAbsIndex(L, idx);
-    if (lua_istable(L, absIdx)) {
-        auto getNum = [&](const char* k, float defVal) -> float {
-            lua_getfield(L, absIdx, k);
-            const float v = lua_isnumber(L, -1) ? static_cast<float>(lua_tonumber(L, -1)) : defVal;
-            lua_pop(L, 1);
-            return v;
-        };
-        float rx = getNum("x", 0.0f), ry = getNum("y", 0.0f);
-        float rw = getNum("width", 0.0f), rh = getNum("height", 0.0f);
-        lua_getfield(L, absIdx, "origin");
-        if (lua_istable(L, -1)) {
-            lua_getfield(L, -1, "x"); if (lua_isnumber(L, -1)) rx = static_cast<float>(lua_tonumber(L, -1)); lua_pop(L, 1);
-            lua_getfield(L, -1, "y"); if (lua_isnumber(L, -1)) ry = static_cast<float>(lua_tonumber(L, -1)); lua_pop(L, 1);
-        }
-        lua_pop(L, 1);
-        lua_getfield(L, absIdx, "size");
-        if (lua_istable(L, -1)) {
-            lua_getfield(L, -1, "width");  if (lua_isnumber(L, -1)) rw = static_cast<float>(lua_tonumber(L, -1)); lua_pop(L, 1);
-            lua_getfield(L, -1, "height"); if (lua_isnumber(L, -1)) rh = static_cast<float>(lua_tonumber(L, -1)); lua_pop(L, 1);
-        }
-        lua_pop(L, 1);
-        out = ax::Rect(rx, ry, rw, rh);
-        return true;
-    }
-    tolua_Error err{};
-    if (tolua_isusertype(L, absIdx, "CCRect", 0, &err) ||
-        tolua_isusertype(L, absIdx, "ax.Rect", 0, &err)) {
-        if (auto* ptr = static_cast<ax::Rect*>(tolua_tousertype(L, absIdx, nullptr))) {
-            out = *ptr;
-            return true;
-        }
-    }
-    return false;
-}
-
-// --- Unified Safe Sprite & Scale9Sprite Creation Templates ---
 template <typename NodeT, lb::FixedName Tag>
 int hookCreateSpriteLike(lua_State* L) {
     if (lua_gettop(L) >= 2 && !lua_isnil(L, 2)) {
@@ -906,31 +808,22 @@ int hookCreateSpriteLike(lua_State* L) {
                     else if (hasR2)     obj = NodeT::create(resolved, r2);
                     else                obj = NodeT::create(resolved);
                 } else {
-                    if (hasR2) obj = NodeT::create(resolved, r2);
-                    else       obj = NodeT::create(resolved);
+                    obj = hasR2 ? NodeT::create(resolved, r2) : NodeT::create(resolved);
                 }
-                if (obj) {
-                    pushAxObj(L, obj, Tag.c_str());
-                    return 1;
-                }
+                if (obj) { pushAxObj(L, obj, Tag.c_str()); return 1; }
             }
             const char* frameKey = (*rawPath == '#') ? (rawPath + 1) : rawPath;
             if (auto* sf = ax::SpriteFrameCache::getInstance()->getSpriteFrameByName(frameKey)) {
                 NodeT* obj = nullptr;
                 if constexpr (std::is_same_v<NodeT, ax::ui::Scale9Sprite>) {
-                    if (hasR2) obj = NodeT::createWithSpriteFrame(sf, r2);
-                    else       obj = NodeT::createWithSpriteFrame(sf);
+                    obj = hasR2 ? NodeT::createWithSpriteFrame(sf, r2) : NodeT::createWithSpriteFrame(sf);
                 } else {
                     obj = NodeT::createWithSpriteFrame(sf);
                 }
-                if (obj) {
-                    pushAxObj(L, obj, Tag.c_str());
-                    return 1;
-                }
+                if (obj) { pushAxObj(L, obj, Tag.c_str()); return 1; }
             }
             NodeT* fallbackObj = NodeT::create();
-            gclient::diagnostics::UiDevToolsServer::tagMissingNodeVisual(
-                fallbackObj, "sprite_tex", rawPath);
+            gclient::diagnostics::UiDevToolsServer::tagMissingNodeVisual(fallbackObj, "sprite_tex", rawPath);
             pushAxObj(L, fallbackObj, Tag.c_str());
             return 1;
         }
@@ -959,8 +852,7 @@ int hookCreateWithFrameNameLike(lua_State* L) {
             }
         }
         NodeT* fallbackObj = NodeT::create();
-        gclient::diagnostics::UiDevToolsServer::tagMissingNodeVisual(
-            fallbackObj, "sprite_frame", cleanName);
+        gclient::diagnostics::UiDevToolsServer::tagMissingNodeVisual(fallbackObj, "sprite_frame", cleanName);
         pushAxObj(L, fallbackObj, Tag.c_str());
         return 1;
     }
@@ -968,7 +860,6 @@ int hookCreateWithFrameNameLike(lua_State* L) {
     return 1;
 }
 
-// --- Widget 2.2.6 Node / Child Anchor-Origin / Texture / Stroke Extensions ---
 std::string tryMatchSpriteFrameKey(const char* rawPath, bool allowBasenameFallback) {
     if (!rawPath || !*rawPath) return {};
     auto* sfc = ax::SpriteFrameCache::getInstance();
@@ -976,30 +867,21 @@ std::string tryMatchSpriteFrameKey(const char* rawPath, bool allowBasenameFallba
 
     const char* strippedHash = (*rawPath == '#') ? (rawPath + 1) : rawPath;
     if (!*strippedHash) return {};
-
-    if (sfc->getSpriteFrameByName(strippedHash) != nullptr) {
-        return std::string(strippedHash);
-    }
+    if (sfc->getSpriteFrameByName(strippedHash) != nullptr) return std::string(strippedHash);
 
     const std::string norm = gclient::assets::NormalizeAssetPath(strippedHash);
-    if (!norm.empty() && norm != strippedHash && sfc->getSpriteFrameByName(norm) != nullptr) {
-        return norm;
-    }
+    if (!norm.empty() && norm != strippedHash && sfc->getSpriteFrameByName(norm) != nullptr) return norm;
 
     if (norm.starts_with("res/")) {
         const std::string withoutRes = norm.substr(4);
-        if (!withoutRes.empty() && sfc->getSpriteFrameByName(withoutRes) != nullptr) {
-            return withoutRes;
-        }
+        if (!withoutRes.empty() && sfc->getSpriteFrameByName(withoutRes) != nullptr) return withoutRes;
     }
 
     if (allowBasenameFallback) {
         const size_t slash = norm.find_last_of('/');
         if (slash != std::string::npos && slash + 1 < norm.size()) {
             const std::string base = norm.substr(slash + 1);
-            if (sfc->getSpriteFrameByName(base) != nullptr) {
-                return base;
-            }
+            if (sfc->getSpriteFrameByName(base) != nullptr) return base;
         }
     }
     return {};
@@ -1016,8 +898,7 @@ ax::ui::Widget::TextureResType resolveWidgetTexArg(
         return ax::ui::Widget::TextureResType::LOCAL;
     }
     if (hasExplicitType && explicitTexType == 1) {
-        if (std::string plistKey = tryMatchSpriteFrameKey(rawPath, /*allowBasenameFallback=*/true);
-            !plistKey.empty()) {
+        if (std::string plistKey = tryMatchSpriteFrameKey(rawPath, true); !plistKey.empty()) {
             outPath = std::move(plistKey);
             return ax::ui::Widget::TextureResType::PLIST;
         }
@@ -1028,8 +909,7 @@ ax::ui::Widget::TextureResType resolveWidgetTexArg(
             outPath = resolved;
             return ax::ui::Widget::TextureResType::LOCAL;
         }
-        if (std::string plistKey = tryMatchSpriteFrameKey(rawPath, /*allowBasenameFallback=*/true);
-            !plistKey.empty()) {
+        if (std::string plistKey = tryMatchSpriteFrameKey(rawPath, true); !plistKey.empty()) {
             outPath = std::move(plistKey);
             return ax::ui::Widget::TextureResType::PLIST;
         }
@@ -1039,8 +919,7 @@ ax::ui::Widget::TextureResType resolveWidgetTexArg(
             : ax::ui::Widget::TextureResType::LOCAL;
     }
 
-    if (std::string plistKey = tryMatchSpriteFrameKey(rawPath, /*allowBasenameFallback=*/true);
-        !plistKey.empty()) {
+    if (std::string plistKey = tryMatchSpriteFrameKey(rawPath, true); !plistKey.empty()) {
         outPath = std::move(plistKey);
         return ax::ui::Widget::TextureResType::PLIST;
     }
@@ -1048,9 +927,6 @@ ax::ui::Widget::TextureResType resolveWidgetTexArg(
     return ax::ui::Widget::TextureResType::PLIST;
 }
 
-// Dedicated container for Cocos2d-x 2.2.6 `Widget:addNode(...)`:
-// Subclasses `ax::Node` (NOT `Widget`) and attaches via `self->ax::Node::addChild(...)` so `ProtectedNode::visit`
-// interleaves `addNode` nodes with sibling child `Widget`s by `(zOrder, orderOfArrival)`.
 class WidgetAddNodeOriginContainer final : public ax::Node {
 public:
     static WidgetAddNodeOriginContainer* create(bool trackParentAnchor) {
@@ -1077,9 +953,7 @@ public:
     void syncOriginWithParent() {
         if (!m_trackParentAnchor || !_parent) return;
         const ax::Vec2 target = _parent->getAnchorPointInPoints();
-        if (!getPosition().equals(target)) {
-            ax::Node::setPosition(target);
-        }
+        if (!getPosition().equals(target)) ax::Node::setPosition(target);
     }
 
     void visit(ax::Renderer* renderer, const ax::Mat4& parentTransform, uint32_t parentFlags) override {
@@ -1110,16 +984,9 @@ private:
     bool m_removingSelf      = false;
 };
 
-// Dedicated container for Lua `Widget:addChild(...)` on non-`Layout` `ax::ui::Widget`s (Issue #24):
-// 1. Places Lua-added children relative to `parent->getAnchorPointInPoints()` without mutating
-//    `child->getPosition()`, so both pre-`addChild` `setPosition(-350, -13)` (`MainLoading.lua`)
-//    and post-`addChild` `setPosition(-40, -40)` / `setPositionX(getPositionX() + 47)`
-//    (`ContestReportCell.lua`, `BagArmPanel.lua`) work identically to Cocos2d-x 2.2.6.
-// 2. Leaves `.pb` children created in C++ (`PbGuiLoader::CreateWidgetFromPb`) untouched in
-//    `parent->_children`, preventing any double-offset.
-// 3. Subclasses `ax::ui::Widget` (NOT `Layout`) so `Widget::propagateTouchEvent` /
-//    `interceptTouchEvent`, `isClippingParentContainsPoint`, `Helper::seekWidgetByName/Tag`,
-//    and `Widget:clone()` all work natively while Lua child/parent queries unwrap it transparently.
+// Container for Lua `Widget:addChild(...)` on non-`Layout` `ax::ui::Widget`s (Issue #24):
+// places Lua-added children relative to `parent->getAnchorPointInPoints()` without mutating
+// `child->getPosition()` or double-offsetting `.pb` children.
 class WidgetChildOriginContainer final : public ax::ui::Widget {
 public:
     static WidgetChildOriginContainer* create() {
@@ -1134,36 +1001,21 @@ public:
 
     bool init() override {
         if (!ax::ui::Widget::init()) return false;
-        ignoreContentAdaptWithSize(false);
-        _sizeType    = ax::ui::Widget::SizeType::PERCENT;
-        _sizePercent = ax::Vec2(1.0f, 1.0f);
-        setTouchEnabled(false);
-        setMouseEnabled(false);
-        setFocusEnabled(false);
-        setCascadeColorEnabled(true);
-        setCascadeOpacityEnabled(true);
-        setAnchorPoint(ax::Vec2::ZERO);
+        applyContainerDefaults();
         setContentSize(ax::Vec2::ZERO);
-        setTag(ax::Node::INVALID_TAG);
-        setName("");
         return true;
     }
 
     void setPosition(const ax::Vec2& pos) override {
-        const ax::Vec2 target = _parent ? _parent->getAnchorPointInPoints() : pos;
-        ax::ProtectedNode::setPosition(target);
+        ax::ProtectedNode::setPosition(_parent ? _parent->getAnchorPointInPoints() : pos);
     }
 
     void syncOriginWithParent() {
         if (!_parent) return;
         const ax::Vec2 targetOrigin = _parent->getAnchorPointInPoints();
-        if (!getPosition().equals(targetOrigin)) {
-            ax::ProtectedNode::setPosition(targetOrigin);
-        }
+        if (!getPosition().equals(targetOrigin)) ax::ProtectedNode::setPosition(targetOrigin);
         const ax::Vec2 parentSize = _parent->getContentSize();
-        if (!getContentSize().equals(parentSize)) {
-            setContentSize(parentSize);
-        }
+        if (!getContentSize().equals(parentSize)) setContentSize(parentSize);
         _sizeType    = ax::ui::Widget::SizeType::PERCENT;
         _sizePercent = ax::Vec2(1.0f, 1.0f);
     }
@@ -1194,23 +1046,9 @@ public:
     }
 
 protected:
-    ax::ui::Widget* createCloneInstance() override {
-        return WidgetChildOriginContainer::create();
-    }
+    ax::ui::Widget* createCloneInstance() override { return WidgetChildOriginContainer::create(); }
 
-    void copySpecialProperties(ax::ui::Widget* /*model*/) override {
-        ignoreContentAdaptWithSize(false);
-        _sizeType    = ax::ui::Widget::SizeType::PERCENT;
-        _sizePercent = ax::Vec2(1.0f, 1.0f);
-        setTouchEnabled(false);
-        setMouseEnabled(false);
-        setFocusEnabled(false);
-        setCascadeColorEnabled(true);
-        setCascadeOpacityEnabled(true);
-        setAnchorPoint(ax::Vec2::ZERO);
-        setTag(ax::Node::INVALID_TAG);
-        setName("");
-    }
+    void copySpecialProperties(ax::ui::Widget* /*model*/) override { applyContainerDefaults(); }
 
     void copyClonedWidgetChildren(ax::ui::Widget* model) override {
         if (!model) return;
@@ -1232,6 +1070,20 @@ protected:
 private:
     WidgetChildOriginContainer() = default;
 
+    void applyContainerDefaults() {
+        ignoreContentAdaptWithSize(false);
+        _sizeType    = ax::ui::Widget::SizeType::PERCENT;
+        _sizePercent = ax::Vec2(1.0f, 1.0f);
+        setTouchEnabled(false);
+        setMouseEnabled(false);
+        setFocusEnabled(false);
+        setCascadeColorEnabled(true);
+        setCascadeOpacityEnabled(true);
+        setAnchorPoint(ax::Vec2::ZERO);
+        setTag(ax::Node::INVALID_TAG);
+        setName("");
+    }
+
     bool m_removingSelf = false;
 };
 
@@ -1243,47 +1095,32 @@ inline bool isInternalOriginContainer(const ax::Node* node) noexcept {
 inline ax::Node* unwrapLogicalParent(ax::Node* node) noexcept {
     if (!node) return nullptr;
     ax::Node* p = node->getParent();
-    while (p && isInternalOriginContainer(p)) {
-        p = p->getParent();
-    }
+    while (p && isInternalOriginContainer(p)) p = p->getParent();
     return p;
 }
 
-inline bool getImageViewFlipXState(ax::ui::ImageView* iv) {
+template <bool IsY>
+inline bool getImageViewFlipState(ax::ui::ImageView* iv) {
     if (!iv) return false;
     if (auto* vr = iv->getVirtualRenderer()) {
-        if (vr->getScaleX() < 0.0f) return true;
-        if (auto* sp = dynamic_cast<ax::Sprite*>(vr); sp && sp->isFlippedX()) return true;
+        if ((IsY ? vr->getScaleY() : vr->getScaleX()) < 0.0f) return true;
+        if (auto* sp = dynamic_cast<ax::Sprite*>(vr); sp && (IsY ? sp->isFlippedY() : sp->isFlippedX())) return true;
     }
     return false;
 }
 
-inline bool getImageViewFlipYState(ax::ui::ImageView* iv) {
-    if (!iv) return false;
-    if (auto* vr = iv->getVirtualRenderer()) {
-        if (vr->getScaleY() < 0.0f) return true;
-        if (auto* sp = dynamic_cast<ax::Sprite*>(vr); sp && sp->isFlippedY()) return true;
-    }
-    return false;
-}
-
-inline void applyImageViewFlipXState(ax::ui::ImageView* iv, bool flip) {
+template <bool IsY>
+inline void applyImageViewFlipState(ax::ui::ImageView* iv, bool flip) {
     if (!iv) return;
     if (auto* vr = iv->getVirtualRenderer()) {
-        if (auto* sp = dynamic_cast<ax::Sprite*>(vr)) sp->setFlippedX(false);
-        const float mag = std::abs(vr->getScaleX());
-        const float base = (mag > 1e-5f) ? mag : 1.0f;
-        vr->setScaleX(flip ? -base : base);
-    }
-}
-
-inline void applyImageViewFlipYState(ax::ui::ImageView* iv, bool flip) {
-    if (!iv) return;
-    if (auto* vr = iv->getVirtualRenderer()) {
-        if (auto* sp = dynamic_cast<ax::Sprite*>(vr)) sp->setFlippedY(false);
-        const float mag = std::abs(vr->getScaleY());
-        const float base = (mag > 1e-5f) ? mag : 1.0f;
-        vr->setScaleY(flip ? -base : base);
+        if (auto* sp = dynamic_cast<ax::Sprite*>(vr)) {
+            if constexpr (IsY) sp->setFlippedY(false);
+            else sp->setFlippedX(false);
+        }
+        const float mag = std::abs(IsY ? vr->getScaleY() : vr->getScaleX());
+        const float signedScale = flip ? -((mag > 1e-5f) ? mag : 1.0f) : ((mag > 1e-5f) ? mag : 1.0f);
+        if constexpr (IsY) vr->setScaleY(signedScale);
+        else vr->setScaleX(signedScale);
     }
 }
 
@@ -1298,9 +1135,7 @@ inline void initScale9WithTransparent2x2(ax::ui::Scale9Sprite* s9) {
     if (!tex) {
         unsigned char texels[16] = {0};
         auto* img = new ax::Image();
-        if (img->initWithRawData(texels, sizeof(texels), 2, 2, 8)) {
-            tex = tc->addImage(img, kKey);
-        }
+        if (img->initWithRawData(texels, sizeof(texels), 2, 2, 8)) tex = tc->addImage(img, kKey);
         img->release();
     }
     if (tex) {
@@ -1310,16 +1145,20 @@ inline void initScale9WithTransparent2x2(ax::ui::Scale9Sprite* s9) {
     }
 }
 
+inline void ensureWordWrapOnText(ax::ui::Text* txt) {
+    if (!txt) return;
+    if (auto* ttf = dynamic_cast<ax::Label*>(txt->getVirtualRenderer())) {
+        ttf->setLineBreakWithoutSpace(false);
+    }
+}
+
 void repairClonedWidgetTree(const ax::ui::Widget* src, ax::ui::Widget* dst) {
     if (!src || !dst) return;
     if (src->getCallbackType() == "pb_placeholder_ignore_size" && dst->getCallbackType().empty()) {
         dst->setCallbackType(src->getCallbackType());
     }
-    if (auto* dstTxt = dynamic_cast<ax::ui::Text*>(dst)) {
-        if (auto* ttf = dynamic_cast<ax::Label*>(dstTxt->getVirtualRenderer())) {
-            ttf->setLineBreakWithoutSpace(false);
-        }
-    }
+    if (auto* dstTxt = dynamic_cast<ax::ui::Text*>(dst)) ensureWordWrapOnText(dstTxt);
+
     if (auto* dstCont = dynamic_cast<WidgetChildOriginContainer*>(dst)) {
         dstCont->syncOriginWithParent();
     } else if (auto* srcTf = dynamic_cast<const ax::ui::TextField*>(src)) {
@@ -1349,28 +1188,19 @@ void repairClonedWidgetTree(const ax::ui::Widget* src, ax::ui::Widget* dst) {
             } else {
                 initScale9WithTransparent2x2(dynamic_cast<ax::ui::Scale9Sprite*>(dstImg->getVirtualRenderer()));
             }
-            if (getImageViewFlipXState(mutSrc)) applyImageViewFlipXState(dstImg, true);
-            if (getImageViewFlipYState(mutSrc)) applyImageViewFlipYState(dstImg, true);
+            if (getImageViewFlipState<false>(mutSrc)) applyImageViewFlipState<false>(dstImg, true);
+            if (getImageViewFlipState<true>(mutSrc)) applyImageViewFlipState<true>(dstImg, true);
         }
-    } else if (auto* srcBtn = dynamic_cast<const ax::ui::Button*>(src)) {
+    } else if (dynamic_cast<const ax::ui::Button*>(src) != nullptr) {
         if (auto* dstBtn = dynamic_cast<ax::ui::Button*>(dst)) {
-            if (dstBtn->getNormalFile().file.empty()) {
-                initScale9WithTransparent2x2(dstBtn->getRendererNormal());
-            }
-            if (dstBtn->getPressedFile().file.empty()) {
-                initScale9WithTransparent2x2(dstBtn->getRendererClicked());
-            }
-            if (dstBtn->getDisabledFile().file.empty()) {
-                initScale9WithTransparent2x2(dstBtn->getRendererDisabled());
-            }
-            (void)srcBtn;
+            if (dstBtn->getNormalFile().file.empty()) initScale9WithTransparent2x2(dstBtn->getRendererNormal());
+            if (dstBtn->getPressedFile().file.empty()) initScale9WithTransparent2x2(dstBtn->getRendererClicked());
+            if (dstBtn->getDisabledFile().file.empty()) initScale9WithTransparent2x2(dstBtn->getRendererDisabled());
         }
     } else if (auto* srcLb = dynamic_cast<const ax::ui::LoadingBar*>(src)) {
         if (auto* dstLb = dynamic_cast<ax::ui::LoadingBar*>(dst)) {
             const auto rf = const_cast<ax::ui::LoadingBar*>(srcLb)->getRenderFile();
-            if (!rf.file.empty()) {
-                dstLb->loadTexture(rf.file, static_cast<ax::ui::Widget::TextureResType>(rf.type));
-            }
+            if (!rf.file.empty()) dstLb->loadTexture(rf.file, static_cast<ax::ui::Widget::TextureResType>(rf.type));
             if (srcLb->isScale9Enabled()) {
                 dstLb->setScale9Enabled(true);
                 dstLb->setCapInsets(srcLb->getCapInsets());
@@ -1382,13 +1212,9 @@ void repairClonedWidgetTree(const ax::ui::Widget* src, ax::ui::Widget* dst) {
     } else if (auto* srcSl = dynamic_cast<const ax::ui::Slider*>(src)) {
         if (auto* dstSl = dynamic_cast<ax::ui::Slider*>(dst)) {
             const auto bf = const_cast<ax::ui::Slider*>(srcSl)->getBackFile();
-            if (!bf.file.empty()) {
-                dstSl->loadBarTexture(bf.file, static_cast<ax::ui::Widget::TextureResType>(bf.type));
-            }
+            if (!bf.file.empty()) dstSl->loadBarTexture(bf.file, static_cast<ax::ui::Widget::TextureResType>(bf.type));
             const auto pf = const_cast<ax::ui::Slider*>(srcSl)->getProgressBarFile();
-            if (!pf.file.empty()) {
-                dstSl->loadProgressBarTexture(pf.file, static_cast<ax::ui::Widget::TextureResType>(pf.type));
-            }
+            if (!pf.file.empty()) dstSl->loadProgressBarTexture(pf.file, static_cast<ax::ui::Widget::TextureResType>(pf.type));
             if (srcSl->isScale9Enabled()) {
                 dstSl->setScale9Enabled(true);
                 dstSl->setCapInsetsBarRenderer(srcSl->getCapInsetsBarRenderer());
@@ -1411,17 +1237,14 @@ void repairClonedWidgetTree(const ax::ui::Widget* src, ax::ui::Widget* dst) {
         if (auto* dc = dynamic_cast<ax::ui::Widget*>(dcNode)) dstWidgetKids.push_back(dc);
     }
     const size_t n = std::min(srcWidgetKids.size(), dstWidgetKids.size());
-    for (size_t i = 0; i < n; ++i) {
-        repairClonedWidgetTree(srcWidgetKids[i], dstWidgetKids[i]);
-    }
+    for (size_t i = 0; i < n; ++i) repairClonedWidgetTree(srcWidgetKids[i], dstWidgetKids[i]);
 }
 
 int hook_Widget_clone(lua_State* L) {
     auto* self = lb::getAxObject<ax::ui::Widget>(L, 1);
     if (!self) {
         gclient::diagnostics::CrashAndTelemetry::log(
-            gclient::diagnostics::LogLevel::Warn,
-            "LuaHelpers",
+            gclient::diagnostics::LogLevel::Warn, "LuaHelpers",
             "Widget:clone() called on null/expired userdata — returning nil");
         lua_pushnil(L);
         return 1;
@@ -1436,7 +1259,6 @@ int hook_Widget_clone(lua_State* L) {
     return 1;
 }
 
-// --- CCArray-Compatible Lua Table Helper for getChildren() / getNodes() ---
 bool luaValuesMatchOrSameAxPtr(lua_State* L, int idx1, int idx2) {
     if (lua_rawequal(L, idx1, idx2)) return true;
     if (lua_type(L, idx1) == LUA_TUSERDATA && lua_type(L, idx2) == LUA_TUSERDATA) {
@@ -1453,99 +1275,57 @@ int luaCompatArr_count(lua_State* L) {
 }
 
 int luaCompatArr_objectAtIndex(lua_State* L) {
-    if (!lua_istable(L, 1)) {
-        lua_pushnil(L);
-        return 1;
-    }
-    const lua_Integer zeroIdx = lua_isnumber(L, 2) ? lua_tointeger(L, 2) : 0;
-    if (zeroIdx < 0) {
-        lua_pushnil(L);
-        return 1;
-    }
+    const lua_Integer zeroIdx = (lua_istable(L, 1) && lua_isnumber(L, 2)) ? lua_tointeger(L, 2) : -1;
+    if (!lua_istable(L, 1) || zeroIdx < 0) { lua_pushnil(L); return 1; }
     lua_rawgeti(L, 1, static_cast<int>(zeroIdx + 1));
     return 1;
 }
 
 int luaCompatArr_lastObject(lua_State* L) {
-    if (!lua_istable(L, 1)) {
-        lua_pushnil(L);
-        return 1;
-    }
-    const size_t len = lua_objlen(L, 1);
-    if (len == 0) {
-        lua_pushnil(L);
-        return 1;
-    }
+    const size_t len = lua_istable(L, 1) ? lua_objlen(L, 1) : 0;
+    if (len == 0) { lua_pushnil(L); return 1; }
     lua_rawgeti(L, 1, static_cast<int>(len));
     return 1;
 }
 
 int luaCompatArr_randomObject(lua_State* L) {
-    if (!lua_istable(L, 1)) {
-        lua_pushnil(L);
-        return 1;
-    }
-    const size_t len = lua_objlen(L, 1);
-    if (len == 0) {
-        lua_pushnil(L);
-        return 1;
-    }
-    const int pick = static_cast<int>((static_cast<size_t>(std::rand()) % len) + 1u);
-    lua_rawgeti(L, 1, pick);
+    const size_t len = lua_istable(L, 1) ? lua_objlen(L, 1) : 0;
+    if (len == 0) { lua_pushnil(L); return 1; }
+    lua_rawgeti(L, 1, static_cast<int>((static_cast<size_t>(std::rand()) % len) + 1u));
     return 1;
 }
 
-int luaCompatArr_containsObject(lua_State* L) {
-    if (!lua_istable(L, 1) || lua_isnoneornil(L, 2)) {
-        lua_pushboolean(L, 0);
-        return 1;
-    }
-    const size_t len = lua_objlen(L, 1);
-    for (size_t i = 1; i <= len; ++i) {
-        lua_rawgeti(L, 1, static_cast<int>(i));
-        const bool match = luaValuesMatchOrSameAxPtr(L, -1, 2);
-        lua_pop(L, 1);
-        if (match) {
-            lua_pushboolean(L, 1);
-            return 1;
+template <bool ReturnIndex>
+int luaCompatArr_findObject(lua_State* L) {
+    if (lua_istable(L, 1) && !lua_isnoneornil(L, 2)) {
+        const size_t len = lua_objlen(L, 1);
+        for (size_t i = 1; i <= len; ++i) {
+            lua_rawgeti(L, 1, static_cast<int>(i));
+            const bool match = luaValuesMatchOrSameAxPtr(L, -1, 2);
+            lua_pop(L, 1);
+            if (match) {
+                if constexpr (ReturnIndex) lua_pushinteger(L, static_cast<lua_Integer>(i - 1));
+                else lua_pushboolean(L, 1);
+                return 1;
+            }
         }
     }
-    lua_pushboolean(L, 0);
-    return 1;
-}
-
-int luaCompatArr_indexOfObject(lua_State* L) {
-    if (!lua_istable(L, 1) || lua_isnoneornil(L, 2)) {
-        lua_pushnil(L);
-        return 1;
-    }
-    const size_t len = lua_objlen(L, 1);
-    for (size_t i = 1; i <= len; ++i) {
-        lua_rawgeti(L, 1, static_cast<int>(i));
-        const bool match = luaValuesMatchOrSameAxPtr(L, -1, 2);
-        lua_pop(L, 1);
-        if (match) {
-            lua_pushinteger(L, static_cast<lua_Integer>(i - 1));
-            return 1;
-        }
-    }
-    lua_pushnil(L);
+    if constexpr (ReturnIndex) lua_pushnil(L);
+    else lua_pushboolean(L, 0);
     return 1;
 }
 
 int luaCompatArr_addObject(lua_State* L) {
     if (lua_istable(L, 1) && !lua_isnoneornil(L, 2)) {
-        const size_t len = lua_objlen(L, 1);
         lua_pushvalue(L, 2);
-        lua_rawseti(L, 1, static_cast<int>(len + 1));
+        lua_rawseti(L, 1, static_cast<int>(lua_objlen(L, 1) + 1));
     }
     return 0;
 }
 
 int luaCompatArr_removeLastObject(lua_State* L) {
     if (lua_istable(L, 1)) {
-        const size_t len = lua_objlen(L, 1);
-        if (len > 0) {
+        if (const size_t len = lua_objlen(L, 1); len > 0) {
             lua_pushnil(L);
             lua_rawseti(L, 1, static_cast<int>(len));
         }
@@ -1597,8 +1377,8 @@ void pushNodeListAsCompatArray(lua_State* L, const std::vector<ax::Node*>& items
             {"objectAtIndex",           luaCompatArr_objectAtIndex},
             {"lastObject",              luaCompatArr_lastObject},
             {"randomObject",            luaCompatArr_randomObject},
-            {"containsObject",          luaCompatArr_containsObject},
-            {"indexOfObject",           luaCompatArr_indexOfObject},
+            {"containsObject",          luaCompatArr_findObject<false>},
+            {"indexOfObject",           luaCompatArr_findObject<true>},
             {"addObject",               luaCompatArr_addObject},
             {"removeLastObject",        luaCompatArr_removeLastObject},
             {"removeAllObjects",        luaCompatArr_removeAllObjects},
@@ -1613,7 +1393,6 @@ void pushNodeListAsCompatArray(lua_State* L, const std::vector<ax::Node*>& items
     lua_setmetatable(L, -2);
 }
 
-// --- Widget:addNode / getNodes / removeNode Family ---
 WidgetAddNodeOriginContainer* getOrCreateAddNodeContainer(ax::ui::Widget* self, int zOrder) {
     if (!self) return nullptr;
     const auto& kids = self->getChildren();
@@ -1628,8 +1407,7 @@ WidgetAddNodeOriginContainer* getOrCreateAddNodeContainer(ax::ui::Widget* self, 
             break;
         }
     }
-    const bool trackAnchor = (dynamic_cast<ax::ui::Layout*>(self) == nullptr);
-    auto* cont = WidgetAddNodeOriginContainer::create(trackAnchor);
+    auto* cont = WidgetAddNodeOriginContainer::create(dynamic_cast<ax::ui::Layout*>(self) == nullptr);
     if (!cont) return nullptr;
     static_cast<ax::Node*>(self)->addChild(cont, zOrder, ax::Node::INVALID_TAG);
     cont->syncOriginWithParent();
@@ -1674,11 +1452,9 @@ int hook_Widget_removeNode(lua_State* L) {
     const bool cleanup = (lua_gettop(L) >= 3 && lua_isboolean(L, 3)) ? (lua_toboolean(L, 3) != 0) : true;
     const std::vector<ax::Node*> kidSnap(self->getChildren().begin(), self->getChildren().end());
     for (ax::Node* ch : kidSnap) {
-        if (auto* cont = dynamic_cast<WidgetAddNodeOriginContainer*>(ch)) {
-            if (child->getParent() == cont) {
-                cont->removeChild(child, cleanup);
-                return 0;
-            }
+        if (auto* cont = dynamic_cast<WidgetAddNodeOriginContainer*>(ch); cont && child->getParent() == cont) {
+            cont->removeChild(child, cleanup);
+            return 0;
         }
     }
     if (child->getParent() == self && dynamic_cast<ax::ui::Widget*>(child) == nullptr) {
@@ -1719,9 +1495,7 @@ int hook_Widget_removeAllNodes(lua_State* L) {
     }
     for (auto* cont : containers) {
         cont->removeAllChildrenWithCleanup(true);
-        if (cont->getParent() == self) {
-            self->removeChild(cont, true);
-        }
+        if (cont->getParent() == self) self->removeChild(cont, true);
         cont->release();
     }
     return 0;
@@ -1734,9 +1508,7 @@ ax::Node* findLiveNodeByTagInWidget(ax::ui::Widget* self, int tag) {
         if (auto* cont = dynamic_cast<WidgetAddNodeOriginContainer*>(ch)) {
             cont->sortAllChildren();
             for (ax::Node* inner : cont->getChildren()) {
-                if (inner && inner->getParent() == cont && inner->getTag() == tag) {
-                    return inner;
-                }
+                if (inner && inner->getParent() == cont && inner->getTag() == tag) return inner;
             }
         }
     }
@@ -1745,12 +1517,8 @@ ax::Node* findLiveNodeByTagInWidget(ax::ui::Widget* self, int tag) {
 
 int hook_Widget_getNodeByTag(lua_State* L) {
     auto* self = lb::getAxObject<ax::ui::Widget>(L, 1);
-    if (!self || lua_type(L, 2) != LUA_TNUMBER) {
-        lua_pushnil(L);
-        return 1;
-    }
-    const int tag = static_cast<int>(lua_tointeger(L, 2));
-    pushAxObj(L, findLiveNodeByTagInWidget(self, tag));
+    if (!self || lua_type(L, 2) != LUA_TNUMBER) { lua_pushnil(L); return 1; }
+    pushAxObj(L, findLiveNodeByTagInWidget(self, static_cast<int>(lua_tointeger(L, 2))));
     return 1;
 }
 
@@ -1763,9 +1531,7 @@ int hook_Widget_getNodes(lua_State* L) {
             if (auto* cont = dynamic_cast<WidgetAddNodeOriginContainer*>(ch)) {
                 cont->sortAllChildren();
                 for (ax::Node* inner : cont->getChildren()) {
-                    if (inner && inner->getParent() == cont) {
-                        liveNodes.push_back(inner);
-                    }
+                    if (inner && inner->getParent() == cont) liveNodes.push_back(inner);
                 }
             }
         }
@@ -1774,7 +1540,6 @@ int hook_Widget_getNodes(lua_State* L) {
     return 1;
 }
 
-// --- Issue #24: Widget:addChild / getChildren / removeChild / Parent / Helper Family ---
 void attachChildPreservingIdentity(
     ax::Node* targetParent,
     ax::Node* child,
@@ -1793,22 +1558,16 @@ void attachChildPreservingIdentity(
     auto doAdd = [&]() {
         if (hasNameArg || (!hasTagArg && !finalName.empty())) {
             targetParent->addChild(child, zOrder, finalName);
-            if (finalTag != ax::Node::INVALID_TAG) {
-                child->setTag(finalTag);
-            }
+            if (finalTag != ax::Node::INVALID_TAG) child->setTag(finalTag);
         } else {
             targetParent->addChild(child, zOrder, finalTag);
-            if (!finalName.empty()) {
-                child->setName(finalName);
-            }
+            if (!finalName.empty()) child->setName(finalName);
         }
     };
 
     ax::Node* effectiveContainer = targetParent;
-    if (auto* sv = dynamic_cast<ax::ui::ScrollView*>(targetParent)) {
-        if (sv->getInnerContainer()) {
-            effectiveContainer = sv->getInnerContainer();
-        }
+    if (auto* sv = dynamic_cast<ax::ui::ScrollView*>(targetParent); sv && sv->getInnerContainer()) {
+        effectiveContainer = sv->getInnerContainer();
     }
     if (child->getParent() == effectiveContainer) {
         effectiveContainer->reorderChild(child, zOrder);
@@ -1827,37 +1586,37 @@ void attachChildPreservingIdentity(
     }
 }
 
+inline void clampAddedWidgetHeaders(ax::Node* child, bool clampSmallToo) {
+    if (auto* wChild = dynamic_cast<ax::ui::Widget*>(child)) {
+        const ax::Vec2 csz = wChild->getContentSize();
+        if (csz.x >= 960.0f && csz.y >= 560.0f) {
+            gclient::assets::PbGuiLoader::ClampAllTopLeftHeaderTitles(wChild);
+        } else if (clampSmallToo) {
+            gclient::assets::PbGuiLoader::ClampTopLeftHeaderTitleClearOfBackButton(wChild);
+        }
+    }
+}
+
 int hook_Widget_addChild(lua_State* L) {
     auto* self = lb::getAxObject<ax::ui::Widget>(L, 1);
     auto* child = lb::getAxObject<ax::Node>(L, 2);
     if (!self || !child || child == self) return 0;
 
-    const int top = lua_gettop(L);
-    const int z = (top >= 3 && lua_type(L, 3) == LUA_TNUMBER)
-        ? static_cast<int>(lua_tointeger(L, 3))
-        : child->getLocalZOrder();
+    const int top         = lua_gettop(L);
+    const int z           = (top >= 3 && lua_type(L, 3) == LUA_TNUMBER)
+        ? static_cast<int>(lua_tointeger(L, 3)) : child->getLocalZOrder();
     const bool hasTagArg  = (top >= 4 && lua_type(L, 4) == LUA_TNUMBER);
     const int tagArg      = hasTagArg ? static_cast<int>(lua_tointeger(L, 4)) : child->getTag();
     const bool hasNameArg = (top >= 4 && lua_type(L, 4) == LUA_TSTRING);
     const char* nameArg   = hasNameArg ? lua_tostring(L, 4) : nullptr;
 
-    // 1. Layout subclasses (`Layout`, `ScrollView`, `ListView`, `PageView`, `HBox`, `VBox`,
-    //    `RelativeBox`) use bottom-left `(0, 0)` child origin in both 2.2.6 and Axmol.
     if (dynamic_cast<ax::ui::Layout*>(self) != nullptr) {
         attachChildPreservingIdentity(self, child, z, hasTagArg, tagArg, hasNameArg, nameArg);
-        if (auto* wChild = dynamic_cast<ax::ui::Widget*>(child)) {
-            const ax::Vec2 csz = wChild->getContentSize();
-            if (csz.x >= 960.0f && csz.y >= 560.0f) {
-                gclient::assets::PbGuiLoader::ClampAllTopLeftHeaderTitles(wChild);
-            } else {
-                gclient::assets::PbGuiLoader::ClampTopLeftHeaderTitleClearOfBackButton(wChild);
-            }
-        }
+        clampAddedWidgetHeaders(child, true);
         return 0;
     }
 
-    // 2. `.pb` children already attached directly to `self` in C++ (`PbGuiLoader::CreateWidgetFromPb`)
-    //    already have `+ parentAnchorOffset` baked in — NEVER wrap or double-offset them.
+    // Never double-offset `.pb` children already attached directly to `self` in C++.
     if (child->getParent() == self) {
         self->reorderChild(child, z);
         if (hasTagArg) child->setTag(tagArg);
@@ -1865,7 +1624,6 @@ int hook_Widget_addChild(lua_State* L) {
         return 0;
     }
 
-    // 3. Re-adding a Lua child already inside one of `self`'s `WidgetChildOriginContainer`s:
     if (auto* existingCont = dynamic_cast<WidgetChildOriginContainer*>(child->getParent());
         existingCont && existingCont->getParent() == self) {
         self->reorderChild(existingCont, z);
@@ -1876,9 +1634,6 @@ int hook_Widget_addChild(lua_State* L) {
         return 0;
     }
 
-    // 4. Non-`Layout` `Widget` (`ImageView`, `Button`, `LoadingBar`, `CheckBox`, `Slider`,
-    //    `Text`, `TextAtlas`, `TextBMFont`, `TextField`, etc.): attach inside an anchor-origin
-    //    container positioned at `self->getAnchorPointInPoints()`.
     if (auto* cont = WidgetChildOriginContainer::create()) {
         self->addChild(cont, z);
         cont->syncOriginWithParent();
@@ -1886,14 +1641,7 @@ int hook_Widget_addChild(lua_State* L) {
     } else {
         attachChildPreservingIdentity(self, child, z, hasTagArg, tagArg, hasNameArg, nameArg);
     }
-    if (auto* wChild = dynamic_cast<ax::ui::Widget*>(child)) {
-        const ax::Vec2 csz = wChild->getContentSize();
-        if (csz.x >= 960.0f && csz.y >= 560.0f) {
-            gclient::assets::PbGuiLoader::ClampAllTopLeftHeaderTitles(wChild);
-        } else {
-            gclient::assets::PbGuiLoader::ClampTopLeftHeaderTitleClearOfBackButton(wChild);
-        }
-    }
+    clampAddedWidgetHeaders(child, true);
     return 0;
 }
 
@@ -1901,29 +1649,19 @@ int hook_Widget_removeChild(lua_State* L) {
     auto* self = lb::getAxObject<ax::ui::Widget>(L, 1);
     auto* child = lb::getAxObject<ax::Node>(L, 2);
     if (!self || !child) return 0;
-    const bool cleanup = (lua_gettop(L) >= 3 && lua_isboolean(L, 3))
-        ? (lua_toboolean(L, 3) != 0)
-        : true;
+    const bool cleanup = (lua_gettop(L) >= 3 && lua_isboolean(L, 3)) ? (lua_toboolean(L, 3) != 0) : true;
 
     if (child->getParent() == self) {
         self->removeChild(child, cleanup);
-        return 0;
-    }
-    if (auto* sv = dynamic_cast<ax::ui::ScrollView*>(self)) {
-        if (sv->getInnerContainer() && child->getParent() == sv->getInnerContainer()) {
-            self->removeChild(child, cleanup);
-            return 0;
-        }
-    }
-    if (auto* cont = dynamic_cast<WidgetChildOriginContainer*>(child->getParent());
-        cont && cont->getParent() == self) {
+    } else if (auto* sv = dynamic_cast<ax::ui::ScrollView*>(self);
+               sv && sv->getInnerContainer() && child->getParent() == sv->getInnerContainer()) {
+        self->removeChild(child, cleanup);
+    } else if (auto* cont = dynamic_cast<WidgetChildOriginContainer*>(child->getParent());
+               cont && cont->getParent() == self) {
         cont->removeChild(child, cleanup);
-        return 0;
-    }
-    if (auto* nCont = dynamic_cast<WidgetAddNodeOriginContainer*>(child->getParent());
-        nCont && nCont->getParent() == self) {
+    } else if (auto* nCont = dynamic_cast<WidgetAddNodeOriginContainer*>(child->getParent());
+               nCont && nCont->getParent() == self) {
         nCont->removeChild(child, cleanup);
-        return 0;
     }
     return 0;
 }
@@ -1931,10 +1669,8 @@ int hook_Widget_removeChild(lua_State* L) {
 inline void sortWidgetLogicalChildren(ax::ui::Widget* self) {
     if (!self) return;
     self->sortAllChildren();
-    if (auto* sv = dynamic_cast<ax::ui::ScrollView*>(self)) {
-        if (sv->getInnerContainer()) {
-            sv->getInnerContainer()->sortAllChildren();
-        }
+    if (auto* sv = dynamic_cast<ax::ui::ScrollView*>(self); sv && sv->getInnerContainer()) {
+        sv->getInnerContainer()->sortAllChildren();
     }
 }
 
@@ -1943,9 +1679,7 @@ int hook_Widget_removeChildByTag(lua_State* L) {
     if (!self || lua_type(L, 2) != LUA_TNUMBER) return 0;
     const int tag = static_cast<int>(lua_tointeger(L, 2));
     if (tag == ax::Node::INVALID_TAG) return 0;
-    const bool cleanup = (lua_gettop(L) >= 3 && lua_isboolean(L, 3))
-        ? (lua_toboolean(L, 3) != 0)
-        : true;
+    const bool cleanup = (lua_gettop(L) >= 3 && lua_isboolean(L, 3)) ? (lua_toboolean(L, 3) != 0) : true;
 
     sortWidgetLogicalChildren(self);
     const std::vector<ax::Node*> kidsSnap(self->getChildren().begin(), self->getChildren().end());
@@ -1968,9 +1702,7 @@ int hook_Widget_removeChildByName(lua_State* L) {
     auto* self = lb::getAxObject<ax::ui::Widget>(L, 1);
     const char* name = lua_tostring(L, 2);
     if (!self || !name || !*name) return 0;
-    const bool cleanup = (lua_gettop(L) >= 3 && lua_isboolean(L, 3))
-        ? (lua_toboolean(L, 3) != 0)
-        : true;
+    const bool cleanup = (lua_gettop(L) >= 3 && lua_isboolean(L, 3)) ? (lua_toboolean(L, 3) != 0) : true;
 
     sortWidgetLogicalChildren(self);
     const std::vector<ax::Node*> kidsSnap(self->getChildren().begin(), self->getChildren().end());
@@ -1992,9 +1724,7 @@ int hook_Widget_removeChildByName(lua_State* L) {
 int hook_Widget_removeAllChildren(lua_State* L) {
     auto* self = lb::getAxObject<ax::ui::Widget>(L, 1);
     if (!self) return 0;
-    const bool cleanup = (lua_gettop(L) >= 2 && lua_isboolean(L, 2))
-        ? (lua_toboolean(L, 2) != 0)
-        : true;
+    const bool cleanup = (lua_gettop(L) >= 2 && lua_isboolean(L, 2)) ? (lua_toboolean(L, 2) != 0) : true;
 
     std::vector<WidgetChildOriginContainer*> containers;
     for (ax::Node* ch : self->getChildren()) {
@@ -2014,18 +1744,12 @@ int hook_Widget_removeAllChildren(lua_State* L) {
 int hook_Widget_getChildByName(lua_State* L) {
     auto* self = lb::getAxObject<ax::ui::Widget>(L, 1);
     const char* name = lua_tostring(L, 2);
-    if (!self || !name || !*name) {
-        lua_pushnil(L);
-        return 1;
-    }
+    if (!self || !name || !*name) { lua_pushnil(L); return 1; }
     sortWidgetLogicalChildren(self);
     for (ax::Node* ch : self->getChildren()) {
         if (!ch) continue;
         if (auto* cont = dynamic_cast<WidgetChildOriginContainer*>(ch)) {
-            if (ax::Node* found = cont->getChildByName(name)) {
-                pushAxObj(L, found);
-                return 1;
-            }
+            if (ax::Node* found = cont->getChildByName(name)) { pushAxObj(L, found); return 1; }
         } else if (!isInternalOriginContainer(ch) && ch->getName() == name) {
             pushAxObj(L, ch);
             return 1;
@@ -2037,53 +1761,45 @@ int hook_Widget_getChildByName(lua_State* L) {
 
 int hook_Widget_getChildByTag(lua_State* L) {
     auto* self = lb::getAxObject<ax::ui::Widget>(L, 1);
-    if (!self || lua_type(L, 2) != LUA_TNUMBER) {
-        lua_pushnil(L);
-        return 1;
-    }
+    if (!self || lua_type(L, 2) != LUA_TNUMBER) { lua_pushnil(L); return 1; }
     const int tag = static_cast<int>(lua_tointeger(L, 2));
-    if (tag == ax::Node::INVALID_TAG) {
-        lua_pushnil(L);
-        return 1;
-    }
+    if (tag == ax::Node::INVALID_TAG) { lua_pushnil(L); return 1; }
     sortWidgetLogicalChildren(self);
     for (ax::Node* ch : self->getChildren()) {
         if (!ch) continue;
         if (auto* cont = dynamic_cast<WidgetChildOriginContainer*>(ch)) {
-            if (ax::Node* found = cont->getChildByTag(tag)) {
-                pushAxObj(L, found);
-                return 1;
-            }
+            if (ax::Node* found = cont->getChildByTag(tag)) { pushAxObj(L, found); return 1; }
         } else if (!isInternalOriginContainer(ch) && ch->getTag() == tag) {
             pushAxObj(L, ch);
             return 1;
         }
     }
-    // Match 2.2.6 fallback: check live `addNode` children by tag if not in `_children`.
     pushAxObj(L, findLiveNodeByTagInWidget(self, tag));
     return 1;
 }
 
-int hook_Widget_getChildren(lua_State* L) {
-    auto* self = lb::getAxObject<ax::ui::Widget>(L, 1);
-    std::vector<ax::Node*> flatKids;
-    if (self) {
-        sortWidgetLogicalChildren(self);
-        flatKids.reserve(self->getChildren().size());
-        for (ax::Node* ch : self->getChildren()) {
-            if (!ch) continue;
-            if (auto* cont = dynamic_cast<WidgetChildOriginContainer*>(ch)) {
-                cont->sortAllChildren();
-                for (ax::Node* inner : cont->getChildren()) {
-                    if (inner && inner->getParent() == cont) {
-                        flatKids.push_back(inner);
-                    }
-                }
-            } else if (!isInternalOriginContainer(ch)) {
-                flatKids.push_back(ch);
+void collectFlattenedLogicalChildren(ax::Node* node, std::vector<ax::Node*>& flatKids) {
+    if (!node) return;
+    if (auto* w = dynamic_cast<ax::ui::Widget*>(node)) sortWidgetLogicalChildren(w);
+    else node->sortAllChildren();
+
+    flatKids.reserve(node->getChildren().size());
+    for (ax::Node* ch : node->getChildren()) {
+        if (!ch) continue;
+        if (auto* cont = dynamic_cast<WidgetChildOriginContainer*>(ch)) {
+            cont->sortAllChildren();
+            for (ax::Node* inner : cont->getChildren()) {
+                if (inner && inner->getParent() == cont) flatKids.push_back(inner);
             }
+        } else if (!isInternalOriginContainer(ch)) {
+            flatKids.push_back(ch);
         }
     }
+}
+
+int hook_Widget_getChildren(lua_State* L) {
+    std::vector<ax::Node*> flatKids;
+    collectFlattenedLogicalChildren(lb::getAxObject<ax::ui::Widget>(L, 1), flatKids);
     pushNodeListAsCompatArray(L, flatKids);
     return 1;
 }
@@ -2108,42 +1824,32 @@ int hook_Widget_getChildrenCount(lua_State* L) {
 }
 
 int hook_Node_getChildren(lua_State* L) {
-    if (lb::getAxObject<ax::ui::Widget>(L, 1)) {
-        return hook_Widget_getChildren(L);
-    }
-    auto* self = lb::getAxObject<ax::Node>(L, 1);
     std::vector<ax::Node*> flatKids;
-    if (self) {
-        self->sortAllChildren();
-        flatKids.reserve(self->getChildren().size());
-        for (ax::Node* ch : self->getChildren()) {
-            if (!ch) continue;
-            if (auto* cont = dynamic_cast<WidgetChildOriginContainer*>(ch)) {
-                cont->sortAllChildren();
-                for (ax::Node* inner : cont->getChildren()) {
-                    if (inner && inner->getParent() == cont) {
-                        flatKids.push_back(inner);
-                    }
-                }
-            } else if (!isInternalOriginContainer(ch)) {
-                flatKids.push_back(ch);
-            }
-        }
-    }
+    collectFlattenedLogicalChildren(lb::getAxObject<ax::Node>(L, 1), flatKids);
     pushNodeListAsCompatArray(L, flatKids);
     return 1;
 }
 
 int hook_Node_getParent(lua_State* L) {
-    auto* self = lb::getAxObject<ax::Node>(L, 1);
-    pushAxObj(L, unwrapLogicalParent(self));
+    pushAxObj(L, unwrapLogicalParent(lb::getAxObject<ax::Node>(L, 1)));
     return 1;
 }
 
 int hook_Widget_getWidgetParent(lua_State* L) {
-    auto* self = lb::getAxObject<ax::ui::Widget>(L, 1);
-    pushAxObj(L, dynamic_cast<ax::ui::Widget*>(unwrapLogicalParent(self)));
+    pushAxObj(L, dynamic_cast<ax::ui::Widget*>(unwrapLogicalParent(lb::getAxObject<ax::ui::Widget>(L, 1))));
     return 1;
+}
+
+void migrateAddNodeChildToZ(ax::ui::Widget* wParent, WidgetAddNodeOriginContainer* nCont, ax::Node* child, int z) {
+    if (auto* dstCont = getOrCreateAddNodeContainer(wParent, z); dstCont && dstCont != nCont) {
+        const int savedTag = child->getTag();
+        const std::string savedName(child->getName());
+        child->retain();
+        child->removeFromParentAndCleanup(false);
+        dstCont->addChild(child, z, savedTag);
+        if (!savedName.empty()) child->setName(savedName);
+        child->release();
+    }
 }
 
 int hook_Node_setLocalZOrder(lua_State* L) {
@@ -2153,25 +1859,14 @@ int hook_Node_setLocalZOrder(lua_State* L) {
     self->setLocalZOrder(z);
     if (auto* cCont = dynamic_cast<WidgetChildOriginContainer*>(self->getParent())) {
         if (cCont->getChildrenCount() <= 1) {
-            if (ax::Node* realParent = cCont->getParent()) {
-                realParent->reorderChild(cCont, z);
-            } else {
-                cCont->setLocalZOrder(z);
-            }
+            if (ax::Node* realParent = cCont->getParent()) realParent->reorderChild(cCont, z);
+            else cCont->setLocalZOrder(z);
         }
     } else if (auto* nCont = dynamic_cast<WidgetAddNodeOriginContainer*>(self->getParent())) {
         if (nCont->getChildrenCount() <= 1) {
             nCont->setLocalZOrder(z);
         } else if (auto* wParent = dynamic_cast<ax::ui::Widget*>(nCont->getParent())) {
-            if (auto* dstCont = getOrCreateAddNodeContainer(wParent, z); dstCont && dstCont != nCont) {
-                const int savedTag = self->getTag();
-                const std::string savedName(self->getName());
-                self->retain();
-                self->removeFromParentAndCleanup(false);
-                dstCont->addChild(self, z, savedTag);
-                if (!savedName.empty()) self->setName(savedName);
-                self->release();
-            }
+            migrateAddNodeChildToZ(wParent, nCont, self, z);
         }
     }
     return 0;
@@ -2185,35 +1880,20 @@ int hook_Node_reorderChild(lua_State* L) {
 
     if (child->getParent() == self) {
         self->reorderChild(child, z);
-        return 0;
-    }
-    if (auto* sv = dynamic_cast<ax::ui::ScrollView*>(self)) {
-        if (sv->getInnerContainer() && child->getParent() == sv->getInnerContainer()) {
-            sv->getInnerContainer()->reorderChild(child, z);
-            return 0;
-        }
-    }
-    if (auto* cCont = dynamic_cast<WidgetChildOriginContainer*>(child->getParent());
-        cCont && cCont->getParent() == self) {
+    } else if (auto* sv = dynamic_cast<ax::ui::ScrollView*>(self);
+               sv && sv->getInnerContainer() && child->getParent() == sv->getInnerContainer()) {
+        sv->getInnerContainer()->reorderChild(child, z);
+    } else if (auto* cCont = dynamic_cast<WidgetChildOriginContainer*>(child->getParent());
+               cCont && cCont->getParent() == self) {
         self->reorderChild(cCont, z);
         child->setLocalZOrder(z);
-        return 0;
-    }
-    if (auto* nCont = dynamic_cast<WidgetAddNodeOriginContainer*>(child->getParent());
-        nCont && nCont->getParent() == self) {
+    } else if (auto* nCont = dynamic_cast<WidgetAddNodeOriginContainer*>(child->getParent());
+               nCont && nCont->getParent() == self) {
         child->setLocalZOrder(z);
         if (nCont->getChildrenCount() <= 1) {
             nCont->setLocalZOrder(z);
         } else if (auto* wSelf = dynamic_cast<ax::ui::Widget*>(self)) {
-            if (auto* dstCont = getOrCreateAddNodeContainer(wSelf, z); dstCont && dstCont != nCont) {
-                const int savedTag = child->getTag();
-                const std::string savedName(child->getName());
-                child->retain();
-                child->removeFromParentAndCleanup(false);
-                dstCont->addChild(child, z, savedTag);
-                if (!savedName.empty()) child->setName(savedName);
-                child->release();
-            }
+            migrateAddNodeChildToZ(wSelf, nCont, child, z);
         }
     }
     return 0;
@@ -2222,9 +1902,7 @@ int hook_Node_reorderChild(lua_State* L) {
 int hook_Node_removeFromParentAndCleanup(lua_State* L) {
     auto* self = lb::getAxObject<ax::Node>(L, 1);
     if (!self) return 0;
-    const bool cleanup = (lua_gettop(L) >= 2 && lua_isboolean(L, 2))
-        ? (lua_toboolean(L, 2) != 0)
-        : true;
+    const bool cleanup = (lua_gettop(L) >= 2 && lua_isboolean(L, 2)) ? (lua_toboolean(L, 2) != 0) : true;
     self->removeFromParentAndCleanup(cleanup);
     return 0;
 }
@@ -2233,10 +1911,7 @@ int hook_Helper_seekWidgetByName(lua_State* L) {
     const int base = lb::firstArgIndex(L);
     auto* root = lb::getAxObject<ax::ui::Widget>(L, base);
     const char* name = lua_tostring(L, base + 1);
-    if (!root || !name || !*name) {
-        lua_pushnil(L);
-        return 1;
-    }
+    if (!root || !name || !*name) { lua_pushnil(L); return 1; }
     ax::ui::Widget* found = ax::ui::Helper::seekWidgetByName(root, name);
     if (found && isInternalOriginContainer(found)) found = nullptr;
     pushAxObj(L, found);
@@ -2246,15 +1921,9 @@ int hook_Helper_seekWidgetByName(lua_State* L) {
 int hook_Helper_seekWidgetByTag(lua_State* L) {
     const int base = lb::firstArgIndex(L);
     auto* root = lb::getAxObject<ax::ui::Widget>(L, base);
-    if (!root || lua_type(L, base + 1) != LUA_TNUMBER) {
-        lua_pushnil(L);
-        return 1;
-    }
+    if (!root || lua_type(L, base + 1) != LUA_TNUMBER) { lua_pushnil(L); return 1; }
     const int tag = static_cast<int>(lua_tointeger(L, base + 1));
-    if (tag == ax::Node::INVALID_TAG) {
-        lua_pushnil(L);
-        return 1;
-    }
+    if (tag == ax::Node::INVALID_TAG) { lua_pushnil(L); return 1; }
     ax::ui::Widget* found = ax::ui::Helper::seekWidgetByTag(root, tag);
     if (found && isInternalOriginContainer(found)) found = nullptr;
     pushAxObj(L, found);
@@ -2277,17 +1946,14 @@ inline void preparePlaceholderIgnoreSizeForTexLoad(ax::ui::Widget* w) {
     bool isScale9 = false;
     if (auto* iv = dynamic_cast<ax::ui::ImageView*>(w)) isScale9 = iv->isScale9Enabled();
     else if (auto* btn = dynamic_cast<ax::ui::Button*>(w)) isScale9 = btn->isScale9Enabled();
-    if (!isScale9) {
-        w->ignoreContentAdaptWithSize(true);
-    }
+    if (!isScale9) w->ignoreContentAdaptWithSize(true);
 }
 
 inline void reanchorNonLayoutPbChildrenAfterResize(ax::ui::Widget* w,
                                                    bool isNonLayout,
                                                    const ax::Vec2& oldAnchorPts) {
     if (!w || !isNonLayout) return;
-    const ax::Vec2 newAnchorPts = w->getAnchorPointInPoints();
-    const ax::Vec2 delta = newAnchorPts - oldAnchorPts;
+    const ax::Vec2 delta = w->getAnchorPointInPoints() - oldAnchorPts;
     if (std::abs(delta.x) <= 0.01f && std::abs(delta.y) <= 0.01f) return;
     for (ax::Node* childNode : w->getChildren()) {
         if (auto* wChild = dynamic_cast<ax::ui::Widget*>(childNode)) {
@@ -2303,11 +1969,8 @@ inline void reanchorNonLayoutPbChildrenAfterResize(ax::ui::Widget* w,
 
 int hook_Widget_ignoreContentAdaptWithSize(lua_State* L) {
     if (auto* self = lb::getAxObject<ax::ui::Widget>(L, 1)) {
-        const bool ignore = lb::optBool(L, 2, true);
-        if (self->getCallbackType() == "pb_placeholder_ignore_size") {
-            self->setCallbackType("");
-        }
-        self->ignoreContentAdaptWithSize(ignore);
+        if (self->getCallbackType() == "pb_placeholder_ignore_size") self->setCallbackType("");
+        self->ignoreContentAdaptWithSize(lb::optBool(L, 2, true));
     }
     return 0;
 }
@@ -2328,13 +1991,9 @@ int hookWidgetLoadTexImpl(lua_State* L, CallFn&& call, bool trackNormalVisual = 
             if (trackNormalVisual) gclient::diagnostics::UiDevToolsServer::clearMissingNodeVisual(self);
             const bool isNonLayout = trackNormalVisual && (dynamic_cast<ax::ui::Layout*>(self) == nullptr);
             const ax::Vec2 oldAnchorPts = isNonLayout ? self->getAnchorPointInPoints() : ax::Vec2::ZERO;
-            if (trackNormalVisual) {
-                preparePlaceholderIgnoreSizeForTexLoad(self);
-            }
+            if (trackNormalVisual) preparePlaceholderIgnoreSizeForTexLoad(self);
             call(self, path, rt);
-            if (isNonLayout) {
-                reanchorNonLayoutPbChildrenAfterResize(self, true, oldAnchorPts);
-            }
+            if (isNonLayout) reanchorNonLayoutPbChildrenAfterResize(self, true, oldAnchorPts);
         } else if (trackNormalVisual) {
             gclient::diagnostics::UiDevToolsServer::tagMissingNodeVisual(
                 self,
@@ -2351,10 +2010,9 @@ int hook_ImageView_create(lua_State* L) {
     if (orig) {
         const int nRet = orig(L);
         if (nRet >= 1) {
-            if (auto* iv = lb::getAxObject<ax::ui::ImageView>(L, -1)) {
-                if (nArgs <= 1 && iv->getRenderFile().file.empty()) {
-                    initScale9WithTransparent2x2(dynamic_cast<ax::ui::Scale9Sprite*>(iv->getVirtualRenderer()));
-                }
+            if (auto* iv = lb::getAxObject<ax::ui::ImageView>(L, -1);
+                iv && nArgs <= 1 && iv->getRenderFile().file.empty()) {
+                initScale9WithTransparent2x2(dynamic_cast<ax::ui::Scale9Sprite*>(iv->getVirtualRenderer()));
             }
         }
         return nRet;
@@ -2371,12 +2029,11 @@ int hook_Button_create(lua_State* L) {
     if (orig) {
         const int nRet = orig(L);
         if (nRet >= 1) {
-            if (auto* btn = lb::getAxObject<ax::ui::Button>(L, -1)) {
-                if (nArgs <= 1 && btn->getNormalFile().file.empty()) {
-                    initScale9WithTransparent2x2(btn->getRendererNormal());
-                    initScale9WithTransparent2x2(btn->getRendererClicked());
-                    initScale9WithTransparent2x2(btn->getRendererDisabled());
-                }
+            if (auto* btn = lb::getAxObject<ax::ui::Button>(L, -1);
+                btn && nArgs <= 1 && btn->getNormalFile().file.empty()) {
+                initScale9WithTransparent2x2(btn->getRendererNormal());
+                initScale9WithTransparent2x2(btn->getRendererClicked());
+                initScale9WithTransparent2x2(btn->getRendererDisabled());
             }
         }
         return nRet;
@@ -2391,64 +2048,49 @@ int hook_Button_create(lua_State* L) {
     return 1;
 }
 
+void syncListViewLayoutIfNonEmpty(ax::ui::ListView* lv) {
+    if (lv && !lv->getItems().empty()) {
+        lv->requestDoLayout();
+        lv->doLayout();
+    }
+}
+
 int hook_ListView_syncLayoutAndForward(lua_State* L) {
-    if (auto* lv = lb::getAxObject<ax::ui::ListView>(L, 1)) {
-        if (!lv->getItems().empty()) {
-            lv->requestDoLayout();
-            lv->doLayout();
-        }
-    }
-    if (lua_CFunction orig = lua_tocfunction(L, lua_upvalueindex(1))) {
-        return orig(L);
-    }
-    return 0;
+    syncListViewLayoutIfNonEmpty(lb::getAxObject<ax::ui::ListView>(L, 1));
+    lua_CFunction orig = lua_tocfunction(L, lua_upvalueindex(1));
+    return orig ? orig(L) : 0;
 }
 
 int hook_ListView_refreshView(lua_State* L) {
-    if (auto* lv = lb::getAxObject<ax::ui::ListView>(L, 1)) {
-        if (!lv->getItems().empty()) {
-            lv->requestDoLayout();
-            lv->doLayout();
-        }
-    }
+    syncListViewLayoutIfNonEmpty(lb::getAxObject<ax::ui::ListView>(L, 1));
     return 0;
 }
 
 int hook_ImageView_loadTexture(lua_State* L) {
     auto* self = lb::getAxObject<ax::ui::ImageView>(L, 1);
-    const bool prevFlipX = getImageViewFlipXState(self);
-    const bool prevFlipY = getImageViewFlipYState(self);
+    const bool prevFlipX = getImageViewFlipState<false>(self);
+    const bool prevFlipY = getImageViewFlipState<true>(self);
     const int rc = hookWidgetLoadTexImpl<ax::ui::ImageView>(
         L, [](auto* s, const std::string& p, auto rt) { s->loadTexture(p, rt); });
     if (self) {
-        if (prevFlipX) applyImageViewFlipXState(self, true);
-        if (prevFlipY) applyImageViewFlipYState(self, true);
+        if (prevFlipX) applyImageViewFlipState<false>(self, true);
+        if (prevFlipY) applyImageViewFlipState<true>(self, true);
         gclient::assets::PbGuiLoader::ClampTopLeftHeaderTitleClearOfBackButton(self);
     }
     return rc;
 }
 
-int hook_ImageView_setFlipX(lua_State* L) {
+template <bool IsY>
+int hook_ImageView_setFlip(lua_State* L) {
     if (auto* self = lb::getAxObject<ax::ui::ImageView>(L, 1)) {
-        applyImageViewFlipXState(self, lua_toboolean(L, 2) != 0);
+        applyImageViewFlipState<IsY>(self, lua_toboolean(L, 2) != 0);
     }
     return 0;
 }
 
-int hook_ImageView_setFlipY(lua_State* L) {
-    if (auto* self = lb::getAxObject<ax::ui::ImageView>(L, 1)) {
-        applyImageViewFlipYState(self, lua_toboolean(L, 2) != 0);
-    }
-    return 0;
-}
-
-int hook_ImageView_isFlipX(lua_State* L) {
-    lua_pushboolean(L, getImageViewFlipXState(lb::getAxObject<ax::ui::ImageView>(L, 1)) ? 1 : 0);
-    return 1;
-}
-
-int hook_ImageView_isFlipY(lua_State* L) {
-    lua_pushboolean(L, getImageViewFlipYState(lb::getAxObject<ax::ui::ImageView>(L, 1)) ? 1 : 0);
+template <bool IsY>
+int hook_ImageView_isFlip(lua_State* L) {
+    lua_pushboolean(L, getImageViewFlipState<IsY>(lb::getAxObject<ax::ui::ImageView>(L, 1)) ? 1 : 0);
     return 1;
 }
 
@@ -2475,15 +2117,7 @@ int hook_ImageView_setTextureRect(lua_State* L) {
     return 0;
 }
 
-int hook_BatchNode_create(lua_State* L) {
-    pushAxObj(L, ax::Node::create(), "ax.Node");
-    return 1;
-}
-
-int hook_SpriteBatchNode_create(lua_State* L) {
-    // Axmol 2.11.5 automatically batches ax::Sprite children under ax::Node via Renderer.
-    // Legacy ax::SpriteBatchNode::TextureAtlas fails to render when texture handles diverge
-    // across .pvr.ccz -> .png/.dds KPAK200 resolution or when nested inside ui::Widget.
+int hook_CreatePlainBatchNode(lua_State* L) {
     pushAxObj(L, ax::Node::create(), "ax.Node");
     return 1;
 }
@@ -2502,8 +2136,6 @@ int hook_SpriteBatchNode_addChild(lua_State* L) {
             self->addChild(sp, zOrder, tag);
             return 0;
         }
-        // If batch node is empty (e.g. created from legacy .pvr.ccz path or white fallback while
-        // sprite frames resolved to converted .png/.dds), adopt the sprite's texture cleanly.
         if (self->getChildren().empty()) {
             self->setTexture(sp->getTexture());
             self->addChild(sp, zOrder, tag);
@@ -2524,13 +2156,11 @@ int hook_SpriteBatchNode_removeChild(lua_State* L) {
     if (!self || !child) return 0;
     const bool cleanup = (lua_gettop(L) >= 3) ? lb::optBool(L, 3, true) : true;
     auto* sp = dynamic_cast<ax::Sprite*>(child);
-    if (sp && sp->getBatchNode() == self) {
-        self->removeChild(sp, cleanup);
-    } else {
-        self->ax::Node::removeChild(child, cleanup);
-    }
+    if (sp && sp->getBatchNode() == self) self->removeChild(sp, cleanup);
+    else self->ax::Node::removeChild(child, cleanup);
     return 0;
 }
+
 int hook_LoadingBar_loadTexture(lua_State* L) {
     return hookWidgetLoadTexImpl<ax::ui::LoadingBar>(L, [](auto* s, const std::string& p, auto rt) { s->loadTexture(p, rt); });
 }
@@ -2560,13 +2190,9 @@ int hook_Button_loadTextures(lua_State* L) {
                 if (isResolvedWidgetTexValid(path, rt)) {
                     if (trackNormal) gclient::diagnostics::UiDevToolsServer::clearMissingNodeVisual(self);
                     const ax::Vec2 oldAnchorPts = trackNormal ? self->getAnchorPointInPoints() : ax::Vec2::ZERO;
-                    if (trackNormal) {
-                        preparePlaceholderIgnoreSizeForTexLoad(self);
-                    }
+                    if (trackNormal) preparePlaceholderIgnoreSizeForTexLoad(self);
                     call(path, rt);
-                    if (trackNormal) {
-                        reanchorNonLayoutPbChildrenAfterResize(self, true, oldAnchorPts);
-                    }
+                    if (trackNormal) reanchorNonLayoutPbChildrenAfterResize(self, true, oldAnchorPts);
                 } else if (trackNormal) {
                     gclient::diagnostics::UiDevToolsServer::tagMissingNodeVisual(
                         self,
@@ -2602,9 +2228,7 @@ int hookEnableOutline(lua_State* L) {
 
 template <typename NodeT>
 int hookDisableOutline(lua_State* L) {
-    if (auto* self = lb::getAxObject<NodeT>(L, 1)) {
-        self->disableEffect(ax::LabelEffect::OUTLINE);
-    }
+    if (auto* self = lb::getAxObject<NodeT>(L, 1)) self->disableEffect(ax::LabelEffect::OUTLINE);
     return 0;
 }
 
@@ -2651,83 +2275,39 @@ int hook_Button_setTitleOffsetY(lua_State* L) {
 }
 
 const char* resolveCanonicalToluaTypeName(std::string_view rawName) noexcept {
-    struct TypeAlias {
-        std::string_view legacy;
-        const char*      canonical;
-    };
+    struct TypeAlias { std::string_view legacy; const char* canonical; };
     static constexpr TypeAlias kAliases[] = {
-        {"Widget", "axui.Widget"},
-        {"UIWidget", "axui.Widget"},
-        {"Layout", "axui.Layout"},
-        {"UILayout", "axui.Layout"},
-        {"Panel", "axui.Layout"},
-        {"UIPanel", "axui.Layout"},
-        {"Button", "axui.Button"},
-        {"UIButton", "axui.Button"},
-        {"TextButton", "axui.Button"},
-        {"CheckBox", "axui.CheckBox"},
-        {"UICheckBox", "axui.CheckBox"},
-        {"ImageView", "axui.ImageView"},
-        {"UIImageView", "axui.ImageView"},
-        {"LoadingBar", "axui.LoadingBar"},
-        {"UILoadingBar", "axui.LoadingBar"},
-        {"Slider", "axui.Slider"},
-        {"UISlider", "axui.Slider"},
-        {"TextField", "axui.TextField"},
-        {"UITextField", "axui.TextField"},
-        {"ScrollView", "axui.ScrollView"},
-        {"UIScrollView", "axui.ScrollView"},
-        {"DragPanel", "axui.ScrollView"},
-        {"ListView", "axui.ListView"},
-        {"UIListView", "axui.ListView"},
-        {"PageView", "axui.PageView"},
-        {"UIPageView", "axui.PageView"},
-        {"Label", "axui.Text"},
-        {"UILabel", "axui.Text"},
-        {"Text", "axui.Text"},
-        {"TextArea", "axui.Text"},
-        {"LabelAtlas", "axui.TextAtlas"},
-        {"UILabelAtlas", "axui.TextAtlas"},
-        {"TextAtlas", "axui.TextAtlas"},
-        {"LabelBMFont", "axui.TextBMFont"},
-        {"UILabelBMFont", "axui.TextBMFont"},
-        {"TextBMFont", "axui.TextBMFont"},
-        {"RichText", "RichText"},
-        {"UIRichText", "RichText"},
-        {"CCScale9Sprite", "axui.Scale9Sprite"},
-        {"Scale9Sprite", "axui.Scale9Sprite"},
-        {"CCEditBox", "axui.EditBox"},
-        {"EditBox", "axui.EditBox"},
-        {"CCLabelTTF", "ax.Label"},
-        {"CCLabelBMFont", "ax.Label"},
-        {"CCNode", "ax.Node"},
-        {"Node", "ax.Node"},
-        {"CCNodeRGBA", "ax.Node"},
-        {"CCLayer", "ax.Layer"},
-        {"Layer", "ax.Layer"},
-        {"CCLayerRGBA", "ax.Layer"},
-        {"CCLayerColor", "ax.LayerColor"},
-        {"CCLayerGradient", "ax.LayerGradient"},
-        {"CCScene", "ax.Scene"},
-        {"Scene", "ax.Scene"},
-        {"CCSprite", "ax.Sprite"},
-        {"Sprite", "ax.Sprite"},
-        {"CCSpriteBatchNode", "ax.SpriteBatchNode"},
-        {"SpriteBatchNode", "ax.SpriteBatchNode"},
-        {"CCProgressTimer", "ax.ProgressTimer"},
-        {"CCClippingNode", "ax.ClippingNode"},
-        {"CCTMXTiledMap", "ax.TMXTiledMap"},
-        {"CCParticleSystemQuad", "ax.ParticleSystemQuad"},
-        {"CCArmature", "ccs.Armature"},
-        {"Armature", "ccs.Armature"},
-        {"CCArmatureAnimation", "ccs.ArmatureAnimation"},
-        {"ArmatureAnimation", "ccs.ArmatureAnimation"},
-        {"CCBone", "ccs.Bone"},
-        {"Bone", "ccs.Bone"},
-        {"CCSkin", "ccs.Skin"},
-        {"Skin", "ccs.Skin"},
-        {"CCBatchNode", "ccs.BatchNode"},
-        {"BatchNode", "ccs.BatchNode"},
+        {"Widget", "axui.Widget"}, {"UIWidget", "axui.Widget"},
+        {"Layout", "axui.Layout"}, {"UILayout", "axui.Layout"}, {"Panel", "axui.Layout"}, {"UIPanel", "axui.Layout"},
+        {"Button", "axui.Button"}, {"UIButton", "axui.Button"}, {"TextButton", "axui.Button"},
+        {"CheckBox", "axui.CheckBox"}, {"UICheckBox", "axui.CheckBox"},
+        {"ImageView", "axui.ImageView"}, {"UIImageView", "axui.ImageView"},
+        {"LoadingBar", "axui.LoadingBar"}, {"UILoadingBar", "axui.LoadingBar"},
+        {"Slider", "axui.Slider"}, {"UISlider", "axui.Slider"},
+        {"TextField", "axui.TextField"}, {"UITextField", "axui.TextField"},
+        {"ScrollView", "axui.ScrollView"}, {"UIScrollView", "axui.ScrollView"}, {"DragPanel", "axui.ScrollView"},
+        {"ListView", "axui.ListView"}, {"UIListView", "axui.ListView"},
+        {"PageView", "axui.PageView"}, {"UIPageView", "axui.PageView"},
+        {"Label", "axui.Text"}, {"UILabel", "axui.Text"}, {"Text", "axui.Text"}, {"TextArea", "axui.Text"},
+        {"LabelAtlas", "axui.TextAtlas"}, {"UILabelAtlas", "axui.TextAtlas"}, {"TextAtlas", "axui.TextAtlas"},
+        {"LabelBMFont", "axui.TextBMFont"}, {"UILabelBMFont", "axui.TextBMFont"}, {"TextBMFont", "axui.TextBMFont"},
+        {"RichText", "RichText"}, {"UIRichText", "RichText"},
+        {"CCScale9Sprite", "axui.Scale9Sprite"}, {"Scale9Sprite", "axui.Scale9Sprite"},
+        {"CCEditBox", "axui.EditBox"}, {"EditBox", "axui.EditBox"},
+        {"CCLabelTTF", "ax.Label"}, {"CCLabelBMFont", "ax.Label"},
+        {"CCNode", "ax.Node"}, {"Node", "ax.Node"}, {"CCNodeRGBA", "ax.Node"},
+        {"CCLayer", "ax.Layer"}, {"Layer", "ax.Layer"}, {"CCLayerRGBA", "ax.Layer"},
+        {"CCLayerColor", "ax.LayerColor"}, {"CCLayerGradient", "ax.LayerGradient"},
+        {"CCScene", "ax.Scene"}, {"Scene", "ax.Scene"},
+        {"CCSprite", "ax.Sprite"}, {"Sprite", "ax.Sprite"},
+        {"CCSpriteBatchNode", "ax.SpriteBatchNode"}, {"SpriteBatchNode", "ax.SpriteBatchNode"},
+        {"CCProgressTimer", "ax.ProgressTimer"}, {"CCClippingNode", "ax.ClippingNode"},
+        {"CCTMXTiledMap", "ax.TMXTiledMap"}, {"CCParticleSystemQuad", "ax.ParticleSystemQuad"},
+        {"CCArmature", "ccs.Armature"}, {"Armature", "ccs.Armature"},
+        {"CCArmatureAnimation", "ccs.ArmatureAnimation"}, {"ArmatureAnimation", "ccs.ArmatureAnimation"},
+        {"CCBone", "ccs.Bone"}, {"Bone", "ccs.Bone"},
+        {"CCSkin", "ccs.Skin"}, {"Skin", "ccs.Skin"},
+        {"CCBatchNode", "ccs.BatchNode"}, {"BatchNode", "ccs.BatchNode"},
         {"UILayer", "TouchGroup"},
     };
     for (const auto& entry : kAliases) {
@@ -2736,30 +2316,13 @@ const char* resolveCanonicalToluaTypeName(std::string_view rawName) noexcept {
     return nullptr;
 }
 
-// Fixes Axmol tolua_bnd_cast stack bug (tolua_map.c:412 + tolua_push.c:25): when `target` has no
-// registered metatable in LUA_REGISTRYINDEX (e.g. Node::getDescription() -> "<Node | Tag = -1"),
-// `tolua_pushusertype_internal` returns without pushing anything and `tolua_bnd_cast` returns arg 2
-// (the typeName string!) instead of userdata. Maps legacy Cocos2d-x 2.2.6 class names, enforces RTTI
-// guards on Widget/SpriteBatchNode, and preserves valid userdata when `target` is unknown.
 int hook_tolua_cast(lua_State* L) {
-    if (lua_isnil(L, 1)) {
-        lua_pushnil(L);
-        return 1;
-    }
-    if (lua_type(L, 1) != LUA_TUSERDATA) {
-        lua_pushvalue(L, 1);
-        return 1;
-    }
+    if (lua_isnil(L, 1)) { lua_pushnil(L); return 1; }
+    if (lua_type(L, 1) != LUA_TUSERDATA) { lua_pushvalue(L, 1); return 1; }
     void* ptr = tolua_tousertype(L, 1, nullptr);
-    if (!ptr) {
-        lua_pushnil(L);
-        return 1;
-    }
+    if (!ptr) { lua_pushnil(L); return 1; }
     const char* rawTarget = lua_tostring(L, 2);
-    if (!rawTarget || !*rawTarget || rawTarget[0] == '<') {
-        lua_pushvalue(L, 1);
-        return 1;
-    }
+    if (!rawTarget || !*rawTarget || rawTarget[0] == '<') { lua_pushvalue(L, 1); return 1; }
 
     const char* mapped = resolveCanonicalToluaTypeName(rawTarget);
     const char* target = mapped ? mapped : rawTarget;
@@ -2770,11 +2333,7 @@ int hook_tolua_cast(lua_State* L) {
         if (target != rawTarget) {
             target = rawTarget;
             luaL_getmetatable(L, target);
-            if (!lua_istable(L, -1)) {
-                lua_pop(L, 1);
-                lua_pushvalue(L, 1);
-                return 1;
-            }
+            if (!lua_istable(L, -1)) { lua_pop(L, 1); lua_pushvalue(L, 1); return 1; }
             lua_pop(L, 1);
         } else {
             lua_pushvalue(L, 1);
@@ -2790,31 +2349,16 @@ int hook_tolua_cast(lua_State* L) {
         (tolua_isusertype(L, 1, "ax.Node", 0, &objErr) != 0) ||
         (tolua_isusertype(L, 1, "CCObject", 0, &objErr) != 0) ||
         (tolua_isusertype(L, 1, "CCNode", 0, &objErr) != 0);
+    if (!isAxObj) { lua_pushvalue(L, 1); return 1; }
+
+    auto* axObj = static_cast<ax::Object*>(ptr);
     const std::string_view tview(target);
-    if (!isAxObj) {
+    if ((tview == "axui.Scale9Sprite" && !dynamic_cast<ax::ui::Scale9Sprite*>(axObj)) ||
+        (tview != "axui.Scale9Sprite" && tview.starts_with("axui.") && !dynamic_cast<ax::ui::Widget*>(axObj)) ||
+        (tview == "RichText" && !dynamic_cast<ax::ui::RichText*>(axObj)) ||
+        (tview == "ax.SpriteBatchNode" && !dynamic_cast<ax::SpriteBatchNode*>(axObj))) {
         lua_pushvalue(L, 1);
         return 1;
-    }
-    if (tview == "axui.Scale9Sprite") {
-        if (!dynamic_cast<ax::ui::Scale9Sprite*>(static_cast<ax::Object*>(ptr))) {
-            lua_pushvalue(L, 1);
-            return 1;
-        }
-    } else if (tview.starts_with("axui.")) {
-        if (!dynamic_cast<ax::ui::Widget*>(static_cast<ax::Object*>(ptr))) {
-            lua_pushvalue(L, 1);
-            return 1;
-        }
-    } else if (tview == "RichText") {
-        if (!dynamic_cast<ax::ui::RichText*>(static_cast<ax::Object*>(ptr))) {
-            lua_pushvalue(L, 1);
-            return 1;
-        }
-    } else if (tview == "ax.SpriteBatchNode") {
-        if (!dynamic_cast<ax::SpriteBatchNode*>(static_cast<ax::Object*>(ptr))) {
-            lua_pushvalue(L, 1);
-            return 1;
-        }
     }
 
     const int topBefore = lua_gettop(L);
@@ -2837,19 +2381,10 @@ int hook_Text_enableShadow(lua_State* L) {
     return 0;
 }
 
-inline void ensureWordWrapOnText(ax::ui::Text* txt) {
-    if (!txt) return;
-    if (auto* ttf = dynamic_cast<ax::Label*>(txt->getVirtualRenderer())) {
-        ttf->setLineBreakWithoutSpace(false);
-    }
-}
-
 int hook_Text_create(lua_State* L) {
     if (lua_isfunction(L, lua_upvalueindex(1))) {
         const int nret = callOriginalMethod(L);
-        if (nret >= 1) {
-            ensureWordWrapOnText(lb::getAxObject<ax::ui::Text>(L, -1));
-        }
+        if (nret >= 1) ensureWordWrapOnText(lb::getAxObject<ax::ui::Text>(L, -1));
         return nret;
     }
     auto* txt = ax::ui::Text::create();
@@ -2878,9 +2413,7 @@ int hook_Text_forwardAndWordWrap(lua_State* L) {
 int hook_Label_createAndWordWrap(lua_State* L) {
     const int nret = callOriginalMethod(L);
     if (nret >= 1) {
-        if (auto* lbl = lb::getAxObject<ax::Label>(L, -1)) {
-            lbl->setLineBreakWithoutSpace(false);
-        }
+        if (auto* lbl = lb::getAxObject<ax::Label>(L, -1)) lbl->setLineBreakWithoutSpace(false);
     }
     return nret;
 }
@@ -2888,76 +2421,58 @@ int hook_Label_createAndWordWrap(lua_State* L) {
 int hook_Label_forwardAndWordWrap(lua_State* L) {
     auto* self = lb::getAxObject<ax::Label>(L, 1);
     const int nret = callOriginalMethod(L);
-    if (self) {
-        self->setLineBreakWithoutSpace(false);
-    }
+    if (self) self->setLineBreakWithoutSpace(false);
     return nret;
 }
 
 int hook_Node_addChild(lua_State* L) {
-    if (lb::getAxObject<ax::ui::Widget>(L, 1) != nullptr) {
-        return hook_Widget_addChild(L);
-    }
-    if (lb::getAxObject<ax::SpriteBatchNode>(L, 1) != nullptr) {
-        return hook_SpriteBatchNode_addChild(L);
-    }
+    if (lb::getAxObject<ax::ui::Widget>(L, 1) != nullptr) return hook_Widget_addChild(L);
+    if (lb::getAxObject<ax::SpriteBatchNode>(L, 1) != nullptr) return hook_SpriteBatchNode_addChild(L);
+
     auto* self  = lb::getAxObject<ax::Node>(L, 1);
     auto* child = lb::getAxObject<ax::Node>(L, 2);
     if (!self || !child || child == self) {
         if (self && !child) {
             gclient::diagnostics::CrashAndTelemetry::log(
-                gclient::diagnostics::LogLevel::Warn,
-                "LuaHelpers",
-                "Node:addChild ignored nil/invalid child on '%s'",
-                self->getName().data());
+                gclient::diagnostics::LogLevel::Warn, "LuaHelpers",
+                "Node:addChild ignored nil/invalid child on '%s'", self->getName().data());
         }
         return 0;
     }
     const int top         = lua_gettop(L);
     const int z           = (top >= 3 && lua_type(L, 3) == LUA_TNUMBER)
-        ? static_cast<int>(lua_tointeger(L, 3))
-        : child->getLocalZOrder();
+        ? static_cast<int>(lua_tointeger(L, 3)) : child->getLocalZOrder();
     const bool hasTagArg  = (top >= 4 && lua_type(L, 4) == LUA_TNUMBER);
     const int tagArg      = hasTagArg ? static_cast<int>(lua_tointeger(L, 4)) : child->getTag();
     const bool hasNameArg = (top >= 4 && lua_type(L, 4) == LUA_TSTRING);
     const char* nameArg   = hasNameArg ? lua_tostring(L, 4) : nullptr;
 
     attachChildPreservingIdentity(self, child, z, hasTagArg, tagArg, hasNameArg, nameArg);
-    if (auto* wChild = dynamic_cast<ax::ui::Widget*>(child)) {
-        const ax::Vec2 csz = wChild->getContentSize();
-        if (csz.x >= 960.0f && csz.y >= 560.0f) {
-            gclient::assets::PbGuiLoader::ClampAllTopLeftHeaderTitles(wChild);
-        }
-    }
+    clampAddedWidgetHeaders(child, false);
     return 0;
 }
 
 int hook_Node_removeChild(lua_State* L) {
-    if (lb::getAxObject<ax::ui::Widget>(L, 1) != nullptr) {
-        return hook_Widget_removeChild(L);
-    }
-    if (lb::getAxObject<ax::SpriteBatchNode>(L, 1) != nullptr) {
-        return hook_SpriteBatchNode_removeChild(L);
-    }
+    if (lb::getAxObject<ax::ui::Widget>(L, 1) != nullptr) return hook_Widget_removeChild(L);
+    if (lb::getAxObject<ax::SpriteBatchNode>(L, 1) != nullptr) return hook_SpriteBatchNode_removeChild(L);
+
     auto* self  = lb::getAxObject<ax::Node>(L, 1);
     auto* child = lb::getAxObject<ax::Node>(L, 2);
     if (!self || !child) return 0;
-    const bool cleanup = (lua_gettop(L) >= 3 && lua_isboolean(L, 3))
-        ? (lua_toboolean(L, 3) != 0)
-        : true;
-    if (child->getParent() == self) {
-        self->removeChild(child, cleanup);
-    }
+    const bool cleanup = (lua_gettop(L) >= 3 && lua_isboolean(L, 3)) ? (lua_toboolean(L, 3) != 0) : true;
+    if (child->getParent() == self) self->removeChild(child, cleanup);
     return 0;
 }
 
 void applyCompatShaderToNode(ax::Node* node, bool isGray, int depth = 0) {
     if (!node || depth > 5) return;
     if (auto* btn = dynamic_cast<ax::ui::Button*>(node)) {
-        if (auto* r = btn->getRendererNormal())   applyCompatShaderToNode(r, isGray, depth + 1);
-        if (auto* r = btn->getRendererClicked())  applyCompatShaderToNode(r, isGray, depth + 1);
-        if (auto* r = btn->getRendererDisabled()) applyCompatShaderToNode(r, isGray, depth + 1);
-        if (auto* r = btn->getTitleRenderer())    applyCompatShaderToNode(r, isGray, depth + 1);
+        for (ax::Node* r : {static_cast<ax::Node*>(btn->getRendererNormal()),
+                            static_cast<ax::Node*>(btn->getRendererClicked()),
+                            static_cast<ax::Node*>(btn->getRendererDisabled()),
+                            static_cast<ax::Node*>(btn->getTitleRenderer())}) {
+            if (r) applyCompatShaderToNode(r, isGray, depth + 1);
+        }
         return;
     }
 
@@ -2966,11 +2481,12 @@ void applyCompatShaderToNode(ax::Node* node, bool isGray, int depth = 0) {
         if (auto* vr = w->getVirtualRenderer(); vr && vr != node) target = vr;
     }
 
+    const auto prog = isGray ? ax::backend::ProgramType::GRAY_SCALE
+                             : ax::backend::ProgramType::POSITION_TEXTURE_COLOR;
     if (auto* s9 = dynamic_cast<ax::ui::Scale9Sprite*>(target)) {
         s9->setState(isGray ? ax::ui::Scale9Sprite::State::GRAY : ax::ui::Scale9Sprite::State::NORMAL);
     } else if (auto* sp = dynamic_cast<ax::Sprite*>(target)) {
-        sp->setProgramState(isGray ? ax::backend::ProgramType::GRAY_SCALE
-                                   : ax::backend::ProgramType::POSITION_TEXTURE_COLOR);
+        sp->setProgramState(prog);
     } else if (auto* bone = dynamic_cast<cocostudio::Bone*>(target)) {
         if (auto* disp = bone->getDisplayRenderNode(); disp && disp != target) {
             applyCompatShaderToNode(disp, isGray, depth + 1);
@@ -2979,24 +2495,19 @@ void applyCompatShaderToNode(ax::Node* node, bool isGray, int depth = 0) {
             if (child && child != target) applyCompatShaderToNode(child, isGray, depth + 1);
         }
     } else if (auto* arm = dynamic_cast<cocostudio::Armature*>(target)) {
-        for (const auto& kv : arm->getBoneDic()) {
-            if (kv.second) applyCompatShaderToNode(kv.second, isGray, depth + 1);
+        for (const auto& [_, childBone] : arm->getBoneDic()) {
+            if (childBone) applyCompatShaderToNode(childBone, isGray, depth + 1);
         }
     } else if (auto* skel = dynamic_cast<spine::SkeletonRenderer*>(target)) {
-        skel->setProgramState(isGray ? ax::backend::ProgramType::GRAY_SCALE
-                                     : ax::backend::ProgramType::POSITION_TEXTURE_COLOR);
+        skel->setProgramState(prog);
     }
 }
 
 int hook_Node_setShaderWithVertexShaderByteArray(lua_State* L) {
     if (auto* node = lb::getAxObject<ax::Node>(L, 1)) {
-        const char* fsh = lua_tostring(L, 3);
-        const std::string_view fsrc(fsh ? fsh : "");
-        const bool isGray = (fsrc.find("0.2126") != std::string_view::npos) ||
-                            (fsrc.find("0.7152") != std::string_view::npos) ||
-                            (fsrc.find("0.299") != std::string_view::npos) ||
-                            (fsrc.find("0.189") != std::string_view::npos) ||
-                            (fsrc == "GRAY");
+        const std::string_view fsrc(lua_tostring(L, 3) ? lua_tostring(L, 3) : "");
+        const bool isGray = (fsrc == "GRAY") ||
+            gclient::common::containsAnySubstring(fsrc, {"0.2126", "0.7152", "0.299", "0.189"});
         applyCompatShaderToNode(node, isGray, 0);
     }
     if (lua_gettop(L) >= 1) {
@@ -3031,7 +2542,7 @@ int hook_Node_getTextHeight(lua_State* L) {
 }
 
 // ============================================================================
-// RichText Bindings (Cocos2d-x 2.2.6 Global RichText/RichElement* -> ax::ui::RichText)
+// RichText Bindings
 // ============================================================================
 
 void readRichElemCommonArgs(lua_State* L, int& outTag, ax::Color3B& outColor, uint8_t& outOpacity) {
@@ -3049,21 +2560,7 @@ int lua_RichElementText_create(lua_State* L) {
     const char* text = lua_tostring(L, 5);
     const char* font = lua_tostring(L, 6);
     const std::string rawFont = (font && *font) ? font : "";
-    std::string resolvedFont;
-    if (auto* fu = ax::FileUtils::getInstance()) {
-        if (!rawFont.empty() && fu->isFileExist(rawFont)) {
-            resolvedFont = rawFont;
-        } else if (!rawFont.empty() && fu->isFileExist("fonts/" + rawFont)) {
-            resolvedFont = "fonts/" + rawFont;
-        } else {
-            for (const char* cand : {"UTM-Cafeta.ttf", "fonts/UTM-Cafeta.ttf", "FZY4JW--GB1-0.ttf", "fonts/FZY4JW--GB1-0.ttf"}) {
-                if (fu->isFileExist(cand)) {
-                    resolvedFont = cand;
-                    break;
-                }
-            }
-        }
-    }
+    std::string resolvedFont = resolveVietnameseTtfPath(rawFont);
     if (resolvedFont.empty()) resolvedFont = rawFont.empty() ? "Arial" : rawFont;
     const float fsize = lua_isnumber(L, 7) ? static_cast<float>(lua_tonumber(L, 7)) : 20.0f;
     pushAxObj(L, ax::ui::RichElementText::create(
@@ -3111,15 +2608,9 @@ public:
 
     void clampNonIgnoreCustomWidth() {
         if (!_ignoreSize) {
-            if (!std::isfinite(_customSize.width) || _customSize.width < 40.0f) {
-                _customSize.width = 40.0f;
-            }
-            if (!std::isfinite(_customSize.height) || _customSize.height < 0.0f) {
-                _customSize.height = 0.0f;
-            }
-            if (!std::isfinite(_contentSize.width) || _contentSize.width < 40.0f) {
-                _contentSize.width = _customSize.width;
-            }
+            if (!std::isfinite(_customSize.width) || _customSize.width < 40.0f) _customSize.width = 40.0f;
+            if (!std::isfinite(_customSize.height) || _customSize.height < 0.0f) _customSize.height = 0.0f;
+            if (!std::isfinite(_contentSize.width) || _contentSize.width < 40.0f) _contentSize.width = _customSize.width;
         }
     }
 
@@ -3182,16 +2673,16 @@ void registerRichTextBindingsInternal(lua_State* L) {
     tolua_module(L, nullptr, 0);
     tolua_beginmodule(L, nullptr);
 
-    registerToluaClass(L, "RichElement", "ax.Object", {});
+    lb::registerToluaClass(L, "RichElement", "ax.Object", {});
 
-    static constexpr luaL_Reg kTextCreate[] = {{"create", lua_RichElementText_create}};
-    static constexpr luaL_Reg kImgCreate[]  = {{"create", lua_RichElementImage_create}};
+    static constexpr luaL_Reg kTextCreate[]    = {{"create", lua_RichElementText_create}};
+    static constexpr luaL_Reg kImgCreate[]     = {{"create", lua_RichElementImage_create}};
     static constexpr luaL_Reg kCustCreate[]    = {{"create", lua_RichElementCustomNode_create}};
     static constexpr luaL_Reg kNewLineCreate[] = {{"create", lua_RichElementNewLine_create}};
-    registerToluaClass(L, "RichElementText", "RichElement", kTextCreate);
-    registerToluaClass(L, "RichElementImage", "RichElement", kImgCreate);
-    registerToluaClass(L, "RichElementCustomNode", "RichElement", kCustCreate);
-    registerToluaClass(L, "RichElementNewLine", "RichElement", kNewLineCreate);
+    lb::registerToluaClass(L, "RichElementText", "RichElement", kTextCreate);
+    lb::registerToluaClass(L, "RichElementImage", "RichElement", kImgCreate);
+    lb::registerToluaClass(L, "RichElementCustomNode", "RichElement", kCustCreate);
+    lb::registerToluaClass(L, "RichElementNewLine", "RichElement", kNewLineCreate);
 
     static constexpr luaL_Reg kRichTextFuncs[] = {
         {"create", lua_RichText_create},
@@ -3202,13 +2693,13 @@ void registerRichTextBindingsInternal(lua_State* L) {
         {"formatText", lua_RichText_formatText},
         {"getTextHeight", hook_Node_getTextHeight},
     };
-    registerToluaClass(L, "RichText", "axui.Widget", kRichTextFuncs);
+    lb::registerToluaClass(L, "RichText", "axui.Widget", kRichTextFuncs);
 
     tolua_endmodule(L);
 }
 
 // ============================================================================
-// SpineLuaAnimation (Powered by Axmol Spine 4.2 Runtime on Converted 4.1 Assets)
+// SpineLuaAnimation (Axmol Spine 4.2 Runtime on Converted 4.1 Assets)
 // ============================================================================
 
 class GClientSpineTextureLoader final : public spine::TextureLoader {
@@ -3223,15 +2714,11 @@ public:
         if (!texCache) return;
 
         const std::string rawTex = path.buffer() ? path.buffer() : "";
-        std::vector<std::string> baseList =
-            gclient::assets::PlistbLoader::ResolveSpriteSheetCandidates(rawTex, m_atlasFilePath);
         std::vector<std::string> candidates;
-        for (const std::string& base : baseList) {
-            for (const std::string& cand :
-                 gclient::assets::PlistbLoader::BuildTextureCandidatePaths(base)) {
-                if (std::find(candidates.begin(), candidates.end(), cand) == candidates.end()) {
-                    candidates.push_back(cand);
-                }
+        for (const std::string& base :
+             gclient::assets::PlistbLoader::ResolveSpriteSheetCandidates(rawTex, m_atlasFilePath)) {
+            for (const std::string& cand : gclient::assets::PlistbLoader::BuildTextureCandidatePaths(base)) {
+                gclient::common::appendUniqueString(candidates, cand);
             }
         }
 
@@ -3241,8 +2728,7 @@ public:
                 const std::string conv = gclient::compat::ResolveConvertedAssetPath(cand);
                 const std::string full = fu->fullPathForFilename(conv);
                 if (!full.empty() && fu->isFileExist(full)) {
-                    texture = texCache->addImage(full);
-                    if (texture) break;
+                    if ((texture = texCache->addImage(full)) != nullptr) break;
                 }
             }
         }
@@ -3264,12 +2750,9 @@ public:
                        ? ax::backend::SamplerAddressMode::CLAMP_TO_EDGE
                        : ax::backend::SamplerAddressMode::REPEAT;
         };
-        ax::Texture2D::TexParams texParams(
-            mapFilter(page.minFilter),
-            mapFilter(page.magFilter),
-            mapWrap(page.uWrap),
-            mapWrap(page.vWrap));
-        texture->setTexParameters(texParams);
+        texture->setTexParameters(ax::Texture2D::TexParams(
+            mapFilter(page.minFilter), mapFilter(page.magFilter),
+            mapWrap(page.uWrap), mapWrap(page.vWrap)));
 
         page.texture = texture;
         if (texture->getPixelsWide() > 0) page.width = texture->getPixelsWide();
@@ -3277,9 +2760,7 @@ public:
     }
 
     void unload(void* texture) override {
-        if (texture) {
-            static_cast<ax::Texture2D*>(texture)->release();
-        }
+        if (texture) static_cast<ax::Texture2D*>(texture)->release();
     }
 
 private:
@@ -3330,7 +2811,6 @@ bool ensureSpineAssetLoaded(CachedSpineAsset& entry) {
     if (entry.skeletonData != nullptr) return true;
     if (entry.loadAttempted) return false;
     entry.loadAttempted = true;
-
     if (entry.jsonPath.empty() || entry.atlasPath.empty()) return false;
 
     unsigned long atlasSize = 0;
@@ -3339,40 +2819,29 @@ bool ensureSpineAssetLoaded(CachedSpineAsset& entry) {
         gclient::assets::LoadAndDecryptFileData(entry.atlasPath, &atlasSize, &atlasDiag));
     if (!atlasBuf || atlasSize == 0) {
         gclient::diagnostics::CrashAndTelemetry::log(
-            gclient::diagnostics::LogLevel::Warn,
-            "Spine",
+            gclient::diagnostics::LogLevel::Warn, "Spine",
             "Spine atlas missing or unreadable: '%s' (for skeleton '%s')",
-            entry.atlasPath.c_str(),
-            entry.jsonPath.c_str());
+            entry.atlasPath.c_str(), entry.jsonPath.c_str());
         return false;
     }
 
     auto texLoader = std::make_unique<GClientSpineTextureLoader>(entry.atlasPath);
     auto atlas = std::make_unique<spine::Atlas>(
-        reinterpret_cast<const char*>(atlasBuf.get()),
-        static_cast<int>(atlasSize),
-        "",
-        texLoader.get(),
-        true);
+        reinterpret_cast<const char*>(atlasBuf.get()), static_cast<int>(atlasSize), "", texLoader.get(), true);
     atlasBuf.reset();
 
     auto& pages = atlas->getPages();
     if (pages.size() == 0) {
         gclient::diagnostics::CrashAndTelemetry::log(
-            gclient::diagnostics::LogLevel::Warn,
-            "Spine",
-            "Spine atlas parsed 0 pages: '%s'",
-            entry.atlasPath.c_str());
+            gclient::diagnostics::LogLevel::Warn, "Spine", "Spine atlas parsed 0 pages: '%s'", entry.atlasPath.c_str());
         return false;
     }
     for (size_t i = 0; i < pages.size(); ++i) {
         if (!pages[i] || pages[i]->texture == nullptr) {
             gclient::diagnostics::CrashAndTelemetry::log(
-                gclient::diagnostics::LogLevel::Warn,
-                "Spine",
+                gclient::diagnostics::LogLevel::Warn, "Spine",
                 "Spine atlas page texture missing in '%s' (page '%s')",
-                entry.atlasPath.c_str(),
-                (pages[i] && pages[i]->name.buffer()) ? pages[i]->name.buffer() : "");
+                entry.atlasPath.c_str(), (pages[i] && pages[i]->name.buffer()) ? pages[i]->name.buffer() : "");
             return false;
         }
     }
@@ -3383,22 +2852,16 @@ bool ensureSpineAssetLoaded(CachedSpineAsset& entry) {
         gclient::assets::LoadAndDecryptFileData(entry.jsonPath, &skelSize, &skelDiag));
     if (!skelBuf || skelSize == 0) {
         gclient::diagnostics::CrashAndTelemetry::log(
-            gclient::diagnostics::LogLevel::Warn,
-            "Spine",
-            "Spine skeleton missing or unreadable: '%s'",
-            entry.jsonPath.c_str());
+            gclient::diagnostics::LogLevel::Warn, "Spine", "Spine skeleton missing or unreadable: '%s'", entry.jsonPath.c_str());
         return false;
     }
 
     auto attachmentLoader = std::make_unique<spine::AxmolAtlasAttachmentLoader>(atlas.get());
     const float effScale = entry.scale > 0.0f ? entry.scale : 1.0f;
 
-    size_t bomOff = (skelSize >= 3 && skelBuf[0] == 0xEFu && skelBuf[1] == 0xBBu && skelBuf[2] == 0xBFu)
-                        ? 3u
-                        : 0u;
-    const std::string_view trimmed = gclient::common::trimAscii(std::string_view(
-        reinterpret_cast<const char*>(skelBuf.get() + bomOff),
-        static_cast<size_t>(skelSize) - bomOff));
+    const std::string_view rawPayload = gclient::common::stripUtf8Bom(
+        std::string_view(reinterpret_cast<const char*>(skelBuf.get()), static_cast<size_t>(skelSize)));
+    const std::string_view trimmed = gclient::common::trimAscii(rawPayload);
     const bool looksLikeJson =
         !gclient::common::endsWithAsciiCI(entry.jsonPath, ".skel") &&
         !trimmed.empty() && trimmed.front() == '{';
@@ -3406,32 +2869,22 @@ bool ensureSpineAssetLoaded(CachedSpineAsset& entry) {
     spine::SkeletonData* parsedData = nullptr;
     std::string parseError;
     if (looksLikeJson) {
-        const std::string_view rawJsonView(
-            reinterpret_cast<const char*>(skelBuf.get() + bomOff),
-            static_cast<size_t>(skelSize) - bomOff);
         std::string normalizedJson;
         gclient::assets::SpineJsonCompatReport compatReport;
-        const char* jsonPtr = nullptr;
-        if (gclient::assets::NormalizeSpineJsonFor42(rawJsonView, normalizedJson, &compatReport)) {
-            jsonPtr = normalizedJson.c_str();
+        if (gclient::assets::NormalizeSpineJsonFor42(rawPayload, normalizedJson, &compatReport)) {
             if (compatReport.versionRewritten) {
                 gclient::diagnostics::CrashAndTelemetry::log(
-                    gclient::diagnostics::LogLevel::Info,
-                    "Spine",
+                    gclient::diagnostics::LogLevel::Info, "Spine",
                     "Normalized Spine JSON '%s' from version '%s' to '%s' (bonesInherit=%zu, curves=%zu, legacy=%zu)",
                     entry.jsonPath.c_str(),
                     compatReport.sourceVersion.empty() ? "unspecified" : compatReport.sourceVersion.c_str(),
                     compatReport.targetVersion.c_str(),
-                    compatReport.bonesInheritFixed,
-                    compatReport.curvesNormalized,
-                    compatReport.legacyUpgrades);
+                    compatReport.bonesInheritFixed, compatReport.curvesNormalized, compatReport.legacyUpgrades);
             }
             spine::SkeletonJson jsonReader(attachmentLoader.get());
             jsonReader.setScale(effScale);
-            parsedData = jsonReader.readSkeletonData(jsonPtr);
-            if (!parsedData && jsonReader.getError().buffer()) {
-                parseError = jsonReader.getError().buffer();
-            }
+            parsedData = jsonReader.readSkeletonData(normalizedJson.c_str());
+            if (!parsedData && jsonReader.getError().buffer()) parseError = jsonReader.getError().buffer();
         } else {
             parseError = "Invalid or truncated Spine JSON payload";
         }
@@ -3439,19 +2892,15 @@ bool ensureSpineAssetLoaded(CachedSpineAsset& entry) {
         spine::SkeletonBinary binReader(attachmentLoader.get());
         binReader.setScale(effScale);
         parsedData = binReader.readSkeletonData(skelBuf.get(), static_cast<int>(skelSize));
-        if (!parsedData && binReader.getError().buffer()) {
-            parseError = binReader.getError().buffer();
-        }
+        if (!parsedData && binReader.getError().buffer()) parseError = binReader.getError().buffer();
     }
     skelBuf.reset();
 
     if (!parsedData) {
         gclient::diagnostics::CrashAndTelemetry::log(
-            gclient::diagnostics::LogLevel::Warn,
-            "Spine",
+            gclient::diagnostics::LogLevel::Warn, "Spine",
             "Failed to parse Spine skeleton '%s' (atlas '%s'): %s — using safe placeholder node",
-            entry.jsonPath.c_str(),
-            entry.atlasPath.c_str(),
+            entry.jsonPath.c_str(), entry.atlasPath.c_str(),
             parseError.empty() ? "incompatible or malformed skeleton data" : parseError.c_str());
         return false;
     }
@@ -3492,8 +2941,6 @@ void invokeSpineEventLuaHandler(
     lua_State* L = stack ? stack->getLuaState() : nullptr;
     if (!stack || !L) return;
 
-    // Cocos2d-x 2.2.6 SpineLuaAnimation FRAME_EVENT signature expected by HeroSpineSprite.lua:
-    // handler(trackIndex, { type="event", trackIndex=..., animation=..., eventData={ name, intValue, floatValue, stringValue } })
     stack->pushInt(trackIndex);
     lua_newtable(L);
     lua_pushstring(L, "event");                    lua_setfield(L, -2, "type");
@@ -3513,22 +2960,14 @@ class GClientSpineAnimation final : public spine::SkeletonAnimation {
 public:
     explicit GClientSpineAnimation(std::shared_ptr<CachedSpineAsset> asset = nullptr)
         : spine::SkeletonAnimation(), m_cachedAsset(std::move(asset)) {
-        // Explicitly zero-initialize all protected SkeletonRenderer & SkeletonAnimation
-        // fields left uninitialized by Axmol's default Spine constructors so placeholder
-        // instances are completely deterministic across update/draw/destruction.
-        _ownsSkeletonData       = false;
-        _ownsSkeleton           = false;
-        _ownsAtlas              = false;
-        _atlas                  = nullptr;
-        _attachmentLoader       = nullptr;
-        _premultipliedAlpha     = true;
-        _skeleton               = nullptr;
-        _clipper                = nullptr;
-        _twoColorTint           = false;
-        _state                  = nullptr;
-        _ownsAnimationStateData = false;
-        _updateOnlyIfVisible    = false;
-        _firstDraw              = false;
+        _ownsSkeletonData = _ownsSkeleton = _ownsAtlas = _twoColorTint = false;
+        _ownsAnimationStateData = _updateOnlyIfVisible = _firstDraw = false;
+        _atlas = nullptr;
+        _attachmentLoader = nullptr;
+        _premultipliedAlpha = true;
+        _skeleton = nullptr;
+        _clipper = nullptr;
+        _state = nullptr;
     }
 
     static GClientSpineAnimation* createPlaceholder() {
@@ -3538,13 +2977,11 @@ public:
         return dummy;
     }
 
-    static GClientSpineAnimation* createFromCachedAsset(
-        const std::shared_ptr<CachedSpineAsset>& asset)
-    {
+    static GClientSpineAnimation* createFromCachedAsset(const std::shared_ptr<CachedSpineAsset>& asset) {
         if (asset && ensureSpineAssetLoaded(*asset) && asset->skeletonData != nullptr) {
             auto* ret = new GClientSpineAnimation(asset);
             ret->ax::Node::init();
-            ret->initWithData(asset->skeletonData.get(), /*ownsSkeletonData=*/false);
+            ret->initWithData(asset->skeletonData.get(), false);
             if (ret->getSkeleton() != nullptr && ret->getState() != nullptr) {
                 ret->bindInternalListeners();
                 ret->autorelease();
@@ -3555,19 +2992,12 @@ public:
         return createPlaceholder();
     }
 
-    static GClientSpineAnimation* createSafe(
-        const std::string& jsonPath,
-        const std::string& atlasPath,
-        float scale)
-    {
+    static GClientSpineAnimation* createSafe(const std::string& jsonPath, const std::string& atlasPath, float scale) {
         const std::string rJson  = resolveSpinePath(jsonPath.c_str(), ".json");
         const std::string rAtlas = resolveSpinePath(atlasPath.c_str(), ".atlas");
-        if (rJson.empty() || rAtlas.empty()) {
-            return createPlaceholder();
-        }
+        if (rJson.empty() || rAtlas.empty()) return createPlaceholder();
         const float effScale = scale > 0.0f ? scale : 1.0f;
-        const std::string cacheKey =
-            "__file__:" + rJson + "|" + rAtlas + "|" + std::to_string(effScale);
+        const std::string cacheKey = "__file__:" + rJson + "|" + rAtlas + "|" + std::to_string(effScale);
         auto& slot = g_spineCache[cacheKey];
         if (!slot) {
             slot = std::make_shared<CachedSpineAsset>();
@@ -3598,8 +3028,7 @@ public:
     }
 
     ax::Rect getBoundingBox() const override {
-        if (!_skeleton) return ax::Rect::ZERO;
-        return spine::SkeletonAnimation::getBoundingBox();
+        return _skeleton ? spine::SkeletonAnimation::getBoundingBox() : ax::Rect::ZERO;
     }
 
     void setStartLuaHandler(int h) { releaseEngineScriptHandler(m_startHandler); m_startHandler = h; }
@@ -3610,8 +3039,9 @@ public:
     void triggerManualEvent(int trackIdx, const char* eventName, int intVal, float floatVal, const char* strVal) {
         const char* animName = "";
         if (getState()) {
-            if (spine::TrackEntry* cur = getState()->getCurrent(static_cast<size_t>((std::max)(0, trackIdx)))) {
-                if (cur->getAnimation()) animName = cur->getAnimation()->getName().buffer();
+            if (spine::TrackEntry* cur = getState()->getCurrent(static_cast<size_t>((std::max)(0, trackIdx)));
+                cur && cur->getAnimation()) {
+                animName = cur->getAnimation()->getName().buffer();
             }
         }
         invokeSpineEventLuaHandler(m_eventHandler, eventName, trackIdx, animName, intVal, floatVal, strVal);
@@ -3651,12 +3081,9 @@ private:
 
 int pushSpineTrackTable(lua_State* L, const char* animName, int track, bool loop) {
     lua_newtable(L);
-    lua_pushstring(L, animName ? animName : "");
-    lua_setfield(L, -2, "animationName");
-    lua_pushinteger(L, track);
-    lua_setfield(L, -2, "trackIndex");
-    lua_pushboolean(L, loop ? 1 : 0);
-    lua_setfield(L, -2, "loop");
+    lua_pushstring(L, animName ? animName : ""); lua_setfield(L, -2, "animationName");
+    lua_pushinteger(L, track);                   lua_setfield(L, -2, "trackIndex");
+    lua_pushboolean(L, loop ? 1 : 0);            lua_setfield(L, -2, "loop");
     return 1;
 }
 
@@ -3676,9 +3103,7 @@ int lua_Spine_setSkeletonDataToCache(lua_State* L) {
         asset->jsonPath  = resolveSpinePath(jsonPath, ".json");
         asset->atlasPath = resolveSpinePath(atlasPath, ".atlas");
         asset->scale     = scale > 0.0f ? scale : 1.0f;
-        if (ensureSpineAssetLoaded(*asset)) {
-            g_spineCache[modelId] = std::move(asset);
-        }
+        if (ensureSpineAssetLoaded(*asset)) g_spineCache[modelId] = std::move(asset);
     }
     return 0;
 }
@@ -3715,8 +3140,7 @@ int lua_Spine_removeAllSkeletonData(lua_State* /*L*/) {
 int lua_Spine_getAnimationCount(lua_State* L) {
     auto* self = lb::getAxObject<spine::SkeletonAnimation>(L, 1);
     const int count = (self && self->getSkeleton() && self->getSkeleton()->getData())
-        ? static_cast<int>(self->getSkeleton()->getData()->getAnimations().size())
-        : 0;
+        ? static_cast<int>(self->getSkeleton()->getData()->getAnimations().size()) : 0;
     lua_pushinteger(L, count);
     return 1;
 }
@@ -3745,8 +3169,7 @@ int luaSpineSetOrAddAnimation(lua_State* L) {
     if (self && name && self->getSkeleton() && self->getSkeleton()->getData() &&
         self->getSkeleton()->getData()->findAnimation(spine::String(name))) {
         if constexpr (IsAdd) {
-            const float delay = lua_isnumber(L, 5) ? static_cast<float>(lua_tonumber(L, 5)) : 0.0f;
-            self->addAnimation(track, name, loop, delay);
+            self->addAnimation(track, name, loop, lua_isnumber(L, 5) ? static_cast<float>(lua_tonumber(L, 5)) : 0.0f);
         } else {
             self->setAnimation(track, name, loop);
         }
@@ -3790,10 +3213,9 @@ int lua_Spine_getCurrent(lua_State* L) {
     auto* self = lb::getAxObject<spine::SkeletonAnimation>(L, 1);
     const int track = lua_isnumber(L, 2) ? (std::max)(0, static_cast<int>(lua_tointeger(L, 2))) : 0;
     if (self && self->getState()) {
-        if (spine::TrackEntry* cur = self->getState()->getCurrent(static_cast<size_t>(track))) {
-            if (cur->getAnimation()) {
-                return pushSpineTrackTable(L, cur->getAnimation()->getName().buffer(), track, cur->getLoop());
-            }
+        if (spine::TrackEntry* cur = self->getState()->getCurrent(static_cast<size_t>(track));
+            cur && cur->getAnimation()) {
+            return pushSpineTrackTable(L, cur->getAnimation()->getName().buffer(), track, cur->getLoop());
         }
     }
     lua_pushnil(L);
@@ -3857,9 +3279,7 @@ int lua_Spine_boundingBox(lua_State* L) {
         lua_pushnumber(L, box.origin.y);
         lua_pushnumber(L, box.size.width);
         lua_pushnumber(L, box.size.height);
-        if (lua_pcall(L, 4, 1, 0) == 0 && lua_istable(L, -1)) {
-            return 1;
-        }
+        if (lua_pcall(L, 4, 1, 0) == 0 && lua_istable(L, -1)) return 1;
     }
     lua_pop(L, 1);
     lua_newtable(L);
@@ -3953,7 +3373,7 @@ void registerSpineBindings(lua_State* L) {
         {"setCompleteListener", luaSpineSetListener<&GClientSpineAnimation::setCompleteLuaHandler>},
         {"setEventListener", luaSpineSetListener<&GClientSpineAnimation::setEventLuaHandler>},
     };
-    registerToluaClass(L, "SpineLuaAnimation", "ax.Node", kSpineFuncs);
+    lb::registerToluaClass(L, "SpineLuaAnimation", "ax.Node", kSpineFuncs);
     tolua_endmodule(L);
 
     lua_newtable(L);
@@ -3962,42 +3382,6 @@ void registerSpineBindings(lua_State* L) {
     lua_setfield(L, -3, "SpineLuaAnimation");
     lua_setfield(L, -2, "SkeletonAnimation");
     lua_setglobal(L, "spine");
-}
-
-void wrapMetatableMethods(lua_State* L, const char* typeName, std::span<const luaL_Reg> hooks) {
-    luaL_getmetatable(L, typeName);
-    if (lua_istable(L, -1)) {
-        for (const auto& h : hooks) {
-            if (!h.name || !h.func) continue;
-            lua_getfield(L, -1, h.name);
-            lua_pushstring(L, h.name);
-            lua_pushvalue(L, -2);
-            lua_remove(L, -3);
-            lua_pushcclosure(L, h.func, 1);
-            lua_rawset(L, -3);
-        }
-    }
-    lua_pop(L, 1);
-}
-
-void wrapExistingMetatableMethods(lua_State* L, const char* typeName, std::span<const luaL_Reg> hooks) {
-    luaL_getmetatable(L, typeName);
-    if (lua_istable(L, -1)) {
-        for (const auto& h : hooks) {
-            if (!h.name || !h.func) continue;
-            lua_getfield(L, -1, h.name);
-            if (!lua_isfunction(L, -1)) {
-                lua_pop(L, 1);
-                continue;
-            }
-            lua_pushstring(L, h.name);
-            lua_pushvalue(L, -2);
-            lua_remove(L, -3);
-            lua_pushcclosure(L, h.func, 1);
-            lua_rawset(L, -3);
-        }
-    }
-    lua_pop(L, 1);
 }
 
 } // namespace
@@ -4051,9 +3435,7 @@ void ResetLuaHelpersForSoftRestart(bool clearSpineCache) {
         }
         oldTimer->release();
     }
-    for (int ref : staleTimerRefs) {
-        releaseEngineScriptHandler(ref);
-    }
+    for (int ref : staleTimerRefs) releaseEngineScriptHandler(ref);
 
     std::vector<std::string> handlerNames;
     {
@@ -4067,9 +3449,7 @@ void ResetLuaHelpersForSoftRestart(bool clearSpineCache) {
     if (clearSpineCache) g_spineCache.clear();
 }
 
-void RegisterRichTextBindings(lua_State* L) {
-    registerRichTextBindingsInternal(L);
-}
+void RegisterRichTextBindings(lua_State* L) { registerRichTextBindingsInternal(L); }
 
 void InstallNetworkResilienceHook(lua_State* L) {
     gclient::bindings::InstallNetworkResilienceHookImpl(L);
@@ -4141,7 +3521,7 @@ void RegisterAssetLoaderHooks(lua_State* L) {
         {"getTextHeight", hook_Node_getTextHeight},
         {"setShaderWithVertexShaderByteArray", hook_Node_setShaderWithVertexShaderByteArray},
     };
-    static constexpr luaL_Reg kSpriteHooks[]   = {
+    static constexpr luaL_Reg kSpriteHooks[] = {
         {"create", hookCreateSpriteLike<ax::Sprite, "ax.Sprite">},
         {"createWithSpriteFrameName", hookCreateWithFrameNameLike<ax::Sprite, "ax.Sprite", true>},
     };
@@ -4155,34 +3535,36 @@ void RegisterAssetLoaderHooks(lua_State* L) {
         {"getTextHeight", hook_Node_getTextHeight},
     };
 
-    wrapMetatableMethods(L, "ax.FileUtils", kFileUtilsHooks);
-    wrapMetatableMethods(L, "ax.Scheduler", kSchedulerHooks);
-    wrapMetatableMethods(L, "ax.TextureCache", kTexCacheHooks);
-    wrapMetatableMethods(L, "ax.SpriteFrameCache", kSpriteFrameHooks);
-    wrapMetatableMethods(L, "ccs.GUIReader", kGuiReaderHooks);
-    wrapMetatableMethods(L, "ccs.SceneReader", kSceneReaderHooks);
-    wrapMetatableMethods(L, "ccs.ArmatureDataManager", kArmDataHooks);
-    wrapMetatableMethods(L, "ccs.ArmatureAnimation", kArmAnimHooks);
-    wrapMetatableMethods(L, "ccs.Armature", kArmatureHooks);
-    wrapMetatableMethods(L, "axui.Helper", kHelperHooks);
-    wrapMetatableMethods(L, "ax.Director", kDirectorHooks);
+    lb::wrapMetatableMethods(L, "ax.FileUtils", kFileUtilsHooks);
+    lb::wrapMetatableMethods(L, "ax.Scheduler", kSchedulerHooks);
+    lb::wrapMetatableMethods(L, "ax.TextureCache", kTexCacheHooks);
+    lb::wrapMetatableMethods(L, "ax.SpriteFrameCache", kSpriteFrameHooks);
+    lb::wrapMetatableMethods(L, "ccs.GUIReader", kGuiReaderHooks);
+    lb::wrapMetatableMethods(L, "ccs.SceneReader", kSceneReaderHooks);
+    lb::wrapMetatableMethods(L, "ccs.ArmatureDataManager", kArmDataHooks);
+    lb::wrapMetatableMethods(L, "ccs.ArmatureAnimation", kArmAnimHooks);
+    lb::wrapMetatableMethods(L, "ccs.Armature", kArmatureHooks);
+    lb::wrapMetatableMethods(L, "axui.Helper", kHelperHooks);
+    lb::wrapMetatableMethods(L, "ax.Director", kDirectorHooks);
+
     static constexpr luaL_Reg kRootShaderHooks[] = {
         {"setShaderWithVertexShaderByteArray", hook_Node_setShaderWithVertexShaderByteArray},
     };
     for (const char* rootMt : {"tolua_commonclass", "ax.Object", "CCObject"}) {
-        wrapMetatableMethods(L, rootMt, kRootShaderHooks);
+        lb::wrapMetatableMethods(L, rootMt, kRootShaderHooks);
     }
-    wrapMetatableMethods(L, "ax.Node", kNodeHooks);
+    lb::wrapMetatableMethods(L, "ax.Node", kNodeHooks);
     static constexpr luaL_Reg kNodeChildSafetyHooks[] = {
         {"addChild", hook_Node_addChild},
         {"removeChild", hook_Node_removeChild},
     };
     for (const char* nodeSubMt : {"ax.Layer", "ax.LayerColor", "ax.LayerGradient", "ax.Scene", "TouchGroup"}) {
-        wrapMetatableMethods(L, nodeSubMt, kNodeChildSafetyHooks);
+        lb::wrapMetatableMethods(L, nodeSubMt, kNodeChildSafetyHooks);
     }
-    wrapMetatableMethods(L, "ax.Sprite", kSpriteHooks);
-    wrapMetatableMethods(L, "axui.Scale9Sprite", kScale9Hooks);
-    wrapMetatableMethods(L, "ax.Label", kLabelHooks);
+    lb::wrapMetatableMethods(L, "ax.Sprite", kSpriteHooks);
+    lb::wrapMetatableMethods(L, "axui.Scale9Sprite", kScale9Hooks);
+    lb::wrapMetatableMethods(L, "ax.Label", kLabelHooks);
+
     static constexpr luaL_Reg kLabelWordWrapExistingHooks[] = {
         {"create", hook_Label_createAndWordWrap},
         {"createWithTTF", hook_Label_createAndWordWrap},
@@ -4190,7 +3572,7 @@ void RegisterAssetLoaderHooks(lua_State* L) {
         {"setString", hook_Label_forwardAndWordWrap},
         {"setDimensions", hook_Label_forwardAndWordWrap},
     };
-    wrapExistingMetatableMethods(L, "ax.Label", kLabelWordWrapExistingHooks);
+    lb::wrapMetatableMethods(L, "ax.Label", kLabelWordWrapExistingHooks, true);
 
     static constexpr luaL_Reg kWidgetCommonHooks[] = {
         {"clone", hook_Widget_clone},
@@ -4227,25 +3609,25 @@ void RegisterAssetLoaderHooks(lua_State* L) {
              "axui.Slider", "axui.TextField", "axui.ScrollView", "axui.ListView",
              "axui.PageView", "axui.HBox", "axui.VBox", "axui.RelativeBox",
              "axui.EditBox", "axui.TabHeader", "axui.TabControl", "axui.RichText"}) {
-        wrapMetatableMethods(L, t, kWidgetCommonHooks);
+        lb::wrapMetatableMethods(L, t, kWidgetCommonHooks);
     }
 
-    static constexpr luaL_Reg kImageViewHooks[]  = {
+    static constexpr luaL_Reg kImageViewHooks[] = {
         {"create", hook_ImageView_create},
         {"loadTexture", hook_ImageView_loadTexture},
-        {"setFlipX", hook_ImageView_setFlipX},
-        {"setFlippedX", hook_ImageView_setFlipX},
-        {"setFlipY", hook_ImageView_setFlipY},
-        {"setFlippedY", hook_ImageView_setFlipY},
-        {"isFlipX", hook_ImageView_isFlipX},
-        {"isFlippedX", hook_ImageView_isFlipX},
-        {"isFlipY", hook_ImageView_isFlipY},
-        {"isFlippedY", hook_ImageView_isFlipY},
+        {"setFlipX", hook_ImageView_setFlip<false>},
+        {"setFlippedX", hook_ImageView_setFlip<false>},
+        {"setFlipY", hook_ImageView_setFlip<true>},
+        {"setFlippedY", hook_ImageView_setFlip<true>},
+        {"isFlipX", hook_ImageView_isFlip<false>},
+        {"isFlippedX", hook_ImageView_isFlip<false>},
+        {"isFlipY", hook_ImageView_isFlip<true>},
+        {"isFlippedY", hook_ImageView_isFlip<true>},
         {"setTextureRect", hook_ImageView_setTextureRect},
     };
-    static constexpr luaL_Reg kBatchNodeHooks[] = {{"create", hook_BatchNode_create}};
+    static constexpr luaL_Reg kBatchNodeHooks[] = {{"create", hook_CreatePlainBatchNode}};
     static constexpr luaL_Reg kSpriteBatchNodeHooks[] = {
-        {"create", hook_SpriteBatchNode_create},
+        {"create", hook_CreatePlainBatchNode},
         {"addChild", hook_SpriteBatchNode_addChild},
         {"removeChild", hook_SpriteBatchNode_removeChild},
     };
@@ -4271,41 +3653,37 @@ void RegisterAssetLoaderHooks(lua_State* L) {
         {"enableShadow", hook_Text_enableShadow},
     };
 
-    wrapMetatableMethods(L, "axui.ImageView", kImageViewHooks);
-    wrapMetatableMethods(L, "ccs.BatchNode", kBatchNodeHooks);
-    wrapMetatableMethods(L, "ax.SpriteBatchNode", kSpriteBatchNodeHooks);
-    lua_getglobal(L, "ccs");
-    if (lua_istable(L, -1)) {
-        lua_getfield(L, -1, "BatchNode");
+    lb::wrapMetatableMethods(L, "axui.ImageView", kImageViewHooks);
+    lb::wrapMetatableMethods(L, "ccs.BatchNode", kBatchNodeHooks);
+    lb::wrapMetatableMethods(L, "ax.SpriteBatchNode", kSpriteBatchNodeHooks);
+
+    for (const auto& [nsName, clsName] : {std::pair{"ccs", "BatchNode"}, std::pair{"ax", "SpriteBatchNode"}}) {
+        lua_getglobal(L, nsName);
         if (lua_istable(L, -1)) {
-            lua_pushcfunction(L, hook_BatchNode_create);
-            lua_setfield(L, -2, "create");
+            lua_getfield(L, -1, clsName);
+            if (lua_istable(L, -1)) {
+                lua_pushcfunction(L, hook_CreatePlainBatchNode);
+                lua_setfield(L, -2, "create");
+            }
+            lua_pop(L, 1);
         }
         lua_pop(L, 1);
     }
-    lua_pop(L, 1);
-    lua_getglobal(L, "ax");
-    if (lua_istable(L, -1)) {
-        lua_getfield(L, -1, "SpriteBatchNode");
-        if (lua_istable(L, -1)) {
-            lua_pushcfunction(L, hook_SpriteBatchNode_create);
-            lua_setfield(L, -2, "create");
-        }
-        lua_pop(L, 1);
-    }
-    lua_pop(L, 1);
-    wrapMetatableMethods(L, "axui.LoadingBar", kLoadingBarHooks);
+
+    lb::wrapMetatableMethods(L, "axui.LoadingBar", kLoadingBarHooks);
     for (const char* t : {"axui.Layout", "axui.ScrollView", "axui.ListView", "axui.PageView"}) {
-        wrapMetatableMethods(L, t, kLayoutBgHooks);
+        lb::wrapMetatableMethods(L, t, kLayoutBgHooks);
     }
-    wrapMetatableMethods(L, "axui.Button", kButtonHooks);
-    wrapMetatableMethods(L, "axui.Text", kTextHooks);
+    lb::wrapMetatableMethods(L, "axui.Button", kButtonHooks);
+    lb::wrapMetatableMethods(L, "axui.Text", kTextHooks);
+
     static constexpr luaL_Reg kTextWordWrapExistingHooks[] = {
         {"setFontName", hook_Text_forwardAndWordWrap},
         {"setFontSize", hook_Text_forwardAndWordWrap},
         {"setTextAreaSize", hook_Text_forwardAndWordWrap},
     };
-    wrapExistingMetatableMethods(L, "axui.Text", kTextWordWrapExistingHooks);
+    lb::wrapMetatableMethods(L, "axui.Text", kTextWordWrapExistingHooks, true);
+
     static constexpr luaL_Reg kListViewHooks[] = {
         {"refreshView", hook_ListView_refreshView},
         {"doLayout", hook_ListView_refreshView},
@@ -4322,7 +3700,7 @@ void RegisterAssetLoaderHooks(lua_State* L) {
         {"getInnerContainer", hook_ListView_syncLayoutAndForward},
         {"getInnerContainerSize", hook_ListView_syncLayoutAndForward},
     };
-    wrapMetatableMethods(L, "axui.ListView", kListViewHooks);
+    lb::wrapMetatableMethods(L, "axui.ListView", kListViewHooks);
 
     lua_getglobal(L, "tolua");
     if (lua_istable(L, -1)) {
@@ -4332,7 +3710,7 @@ void RegisterAssetLoaderHooks(lua_State* L) {
     lua_pop(L, 1);
 
     registerRichTextBindingsInternal(L);
-    wrapMetatableMethods(L, "RichText", kWidgetCommonHooks);
+    lb::wrapMetatableMethods(L, "RichText", kWidgetCommonHooks);
     registerSpineBindings(L);
-    wrapMetatableMethods(L, "SpineLuaAnimation", kNodeHooks);
+    lb::wrapMetatableMethods(L, "SpineLuaAnimation", kNodeHooks);
 }

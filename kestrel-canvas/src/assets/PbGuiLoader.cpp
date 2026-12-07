@@ -30,33 +30,23 @@
 #include "diagnostics/UiDevToolsServer.h"
 #endif
 
-namespace gclient {
-namespace assets {
+namespace gclient::assets {
 
 #if defined(GCLIENT_ENABLE_COCOS2DX) || !defined(GCLIENT_STANDALONE_BUILD)
 namespace {
 
+using gclient::common::appendUniqueString;
+using gclient::common::containsAnySubstring;
 using gclient::common::endsWithAsciiCI;
+using gclient::common::looksLikePlaintextXml;
 using gclient::common::readLE;
-using gclient::common::startsWithAsciiCI;
+using gclient::common::stripUtf8Bom;
 using gclient::common::toLowerAscii;
 using gclient::common::trimAscii;
 
 enum class GuiWidgetKind {
-    GenericWidget,
-    Button,
-    CheckBox,
-    ImageView,
-    Label,
-    LabelAtlas,
-    LabelBMFont,
-    LoadingBar,
-    Slider,
-    TextField,
-    Layout,
-    ScrollView,
-    ListView,
-    PageView,
+    GenericWidget, Button, CheckBox, ImageView, Label, LabelAtlas, LabelBMFont,
+    LoadingBar, Slider, TextField, Layout, ScrollView, ListView, PageView,
 };
 
 GuiWidgetKind ClassifyWidgetClass(std::string_view cls) noexcept {
@@ -76,21 +66,16 @@ GuiWidgetKind ClassifyWidgetClass(std::string_view cls) noexcept {
     return GuiWidgetKind::GenericWidget;
 }
 
-void LogGuiWarn(const char* msg) {
-#if !defined(GCLIENT_STANDALONE_BUILD)
-    gclient::diagnostics::CrashAndTelemetry::log(
-        gclient::diagnostics::LogLevel::Warn, "PbGuiLoader", "%s", msg ? msg : "");
-#endif
-    cocos2d::CCLog("[PbGuiLoader][WARN] %s", msg ? msg : "");
-}
-
 void LogGuiWarnFmt(const char* fmt, ...) {
     char    msg[320];
     va_list args;
     va_start(args, fmt);
     std::vsnprintf(msg, sizeof(msg), fmt, args);
     va_end(args);
-    LogGuiWarn(msg);
+#if !defined(GCLIENT_STANDALONE_BUILD)
+    gclient::diagnostics::CrashAndTelemetry::log(gclient::diagnostics::LogLevel::Warn, "PbGuiLoader", "%s", msg);
+#endif
+    cocos2d::CCLog("[PbGuiLoader][WARN] %s", msg);
 }
 
 std::string ExtractDirectoryPrefix(const std::string& normalizedPath) {
@@ -105,34 +90,22 @@ std::string JoinBaseAndRelativePath(const std::string& baseDir, const std::strin
 
     const std::string normBase = NormalizeAssetPath(baseDir);
     if (normBase.empty() || normBase == ".") return normRel;
-    return NormalizeAssetPath(normBase.back() == '/' ? (normBase + normRel)
-                                                     : (normBase + "/" + normRel));
+    return NormalizeAssetPath(normBase.back() == '/' ? (normBase + normRel) : (normBase + "/" + normRel));
 }
 
 std::string StripLeadingDotDotSegments(const std::string& normalizedPath) {
     size_t pos = 0;
-    while (pos + 3 <= normalizedPath.size() && normalizedPath.compare(pos, 3, "../") == 0) {
-        pos += 3;
-    }
-    if (normalizedPath.compare(pos, std::string::npos, "..") == 0) return {};
-    return normalizedPath.substr(pos);
+    while (pos + 3 <= normalizedPath.size() && normalizedPath.compare(pos, 3, "../") == 0) pos += 3;
+    return (normalizedPath.compare(pos, std::string::npos, "..") == 0) ? std::string() : normalizedPath.substr(pos);
 }
 
-void AppendUniquePath(std::vector<std::string>& out, const std::string& candidate) {
-    if (!candidate.empty() && std::find(out.begin(), out.end(), candidate) == out.end()) {
-        out.push_back(candidate);
-    }
-}
-
-std::vector<std::string> BuildRelativeCandidatePaths(const std::string& rawRelPath,
-                                                     const std::string& baseDir) {
+std::vector<std::string> BuildRelativeCandidatePaths(const std::string& rawRelPath, const std::string& baseDir) {
     std::vector<std::string> out;
-    const std::string        normRel = NormalizeAssetPath(rawRelPath);
+    const std::string normRel = NormalizeAssetPath(rawRelPath);
     if (normRel.empty()) return out;
-
-    AppendUniquePath(out, JoinBaseAndRelativePath(baseDir, normRel));
-    AppendUniquePath(out, normRel);
-    AppendUniquePath(out, StripLeadingDotDotSegments(normRel));
+    appendUniqueString(out, JoinBaseAndRelativePath(baseDir, normRel));
+    appendUniqueString(out, normRel);
+    appendUniqueString(out, StripLeadingDotDotSegments(normRel));
     return out;
 }
 
@@ -148,16 +121,15 @@ bool DoesExactAssetFileExist(const std::string& candidatePath, std::string* outF
     return false;
 }
 
+bool IsNonTextureExtension(std::string_view p) noexcept {
+    return endsWithAsciiCI(p, ".fnt") || endsWithAsciiCI(p, ".pb") ||
+           endsWithAsciiCI(p, ".xmlb") || endsWithAsciiCI(p, ".tmx");
+}
+
 bool DoesAssetOrTextureVariantExist(const std::string& candidatePath) {
     if (DoesExactAssetFileExist(candidatePath)) return true;
-    if (endsWithAsciiCI(candidatePath, ".plist")) {
-        return DoesExactAssetFileExist(candidatePath + "b");
-    }
-    const std::string extLower = toLowerAscii(candidatePath);
-    if (extLower.ends_with(".fnt") || extLower.ends_with(".pb") || extLower.ends_with(".xmlb") ||
-        extLower.ends_with(".tmx")) {
-        return false;
-    }
+    if (endsWithAsciiCI(candidatePath, ".plist")) return DoesExactAssetFileExist(candidatePath + "b");
+    if (IsNonTextureExtension(candidatePath)) return false;
     for (const std::string& texCand : PlistbLoader::BuildTextureCandidatePaths(candidatePath)) {
         if (DoesExactAssetFileExist(texCand)) return true;
     }
@@ -170,9 +142,7 @@ std::string ResolveLocalAssetPath(const std::string& rawRelPath, const std::stri
     for (const std::string& cand : candidates) {
         if (DoesExactAssetFileExist(cand)) return cand;
         if (endsWithAsciiCI(cand, ".plist") && DoesExactAssetFileExist(cand + "b")) return cand;
-        const std::string extLower = toLowerAscii(cand);
-        if (!extLower.ends_with(".fnt") && !extLower.ends_with(".pb") &&
-            !extLower.ends_with(".xmlb") && !extLower.ends_with(".tmx")) {
+        if (!IsNonTextureExtension(cand)) {
             for (const std::string& texCand : PlistbLoader::BuildTextureCandidatePaths(cand)) {
                 if (DoesExactAssetFileExist(texCand)) return texCand;
             }
@@ -208,7 +178,7 @@ cocos2d::CCTexture2D* ProbeAndLoadTextureAcrossRoots(const std::string& rawTexPa
     std::vector<std::string> allCandidates;
     for (const std::string& b : BuildRelativeCandidatePaths(rawTexPath, baseDir)) {
         for (const std::string& tc : PlistbLoader::BuildTextureCandidatePaths(b)) {
-            AppendUniquePath(allCandidates, tc);
+            appendUniqueString(allCandidates, tc);
         }
     }
 
@@ -233,17 +203,11 @@ cocos2d::CCTexture2D* ProbeAndLoadTextureAcrossRoots(const std::string& rawTexPa
 }
 
 bool BufferLooksLikeXmlPlistDict(const uint8_t* data, size_t size) {
-    if (!data || size < 16 || IsBtEncryptedBuffer(data, size)) return false;
-    const size_t off =
-        (size >= 3 && data[0] == 0xEFu && data[1] == 0xBBu && data[2] == 0xBFu) ? 3u : 0u;
-    const std::string_view sv =
-        trimAscii(std::string_view(reinterpret_cast<const char*>(data + off), size - off));
-    if (!startsWithAsciiCI(sv, "<?xml") && !startsWithAsciiCI(sv, "<plist") &&
-        !startsWithAsciiCI(sv, "<!doctype") && !startsWithAsciiCI(sv, "<!--")) {
+    if (!data || size < 16 || IsBtEncryptedBuffer(data, size) || !looksLikePlaintextXml(data, size, false)) {
         return false;
     }
-    return sv.find("<plist") != std::string_view::npos &&
-           sv.find("<dict") != std::string_view::npos;
+    const std::string_view sv = trimAscii(stripUtf8Bom(std::string_view(reinterpret_cast<const char*>(data), size)));
+    return sv.find("<plist") != std::string_view::npos && sv.find("<dict") != std::string_view::npos;
 }
 
 std::string ExtractXmlKeyStringValue(const std::string& xml, const char* keyName) {
@@ -264,22 +228,14 @@ std::string ExtractXmlKeyStringValue(const std::string& xml, const char* keyName
     return (sClose == std::string::npos) ? std::string() : xml.substr(valStart, sClose - valStart);
 }
 
-bool VerifyValidXmlPlistOnDisk(const std::string& xmlCandidate,
-                               std::string* outXmlContent = nullptr) {
-    if (xmlCandidate.empty() || endsWithAsciiCI(xmlCandidate, ".plistb") ||
-        !DoesExactAssetFileExist(xmlCandidate)) {
+bool VerifyValidXmlPlistOnDisk(const std::string& xmlCandidate, std::string* outXmlContent = nullptr) {
+    if (xmlCandidate.empty() || endsWithAsciiCI(xmlCandidate, ".plistb") || !DoesExactAssetFileExist(xmlCandidate)) {
         return false;
     }
     unsigned long  sz  = 0;
     unsigned char* buf = LoadAndDecryptFileData(xmlCandidate, &sz, nullptr);
-    if (!buf || sz == 0) {
-        delete[] buf;
-        return false;
-    }
-    const bool ok = BufferLooksLikeXmlPlistDict(buf, static_cast<size_t>(sz));
-    if (ok && outXmlContent) {
-        outXmlContent->assign(reinterpret_cast<const char*>(buf), static_cast<size_t>(sz));
-    }
+    const bool ok = (buf && sz > 0) && BufferLooksLikeXmlPlistDict(buf, static_cast<size_t>(sz));
+    if (ok && outXmlContent) outXmlContent->assign(reinterpret_cast<const char*>(buf), static_cast<size_t>(sz));
     delete[] buf;
     return ok;
 }
@@ -288,7 +244,6 @@ std::vector<std::string> ExtractFntPageFiles(const uint8_t* data, size_t size) {
     std::vector<std::string> pages;
     if (!data || size < 4) return pages;
 
-    // Binary AngelCode BMFont v3 ("BMF\x03")
     if (data[0] == 'B' && data[1] == 'M' && data[2] == 'F' && data[3] == 3) {
         size_t off = 4;
         while (size - off >= 5u) {
@@ -302,13 +257,8 @@ std::vector<std::string> ExtractFntPageFiles(const uint8_t* data, size_t size) {
                     const uint8_t* start  = data + off + pOff;
                     const size_t   rem    = static_cast<size_t>(blockSize) - pOff;
                     const void*    nulPtr = std::memchr(start, '\0', rem);
-                    const size_t   sLen =
-                        nulPtr ? static_cast<size_t>(static_cast<const uint8_t*>(nulPtr) - start)
-                               : rem;
-                    if (sLen > 0) {
-                        AppendUniquePath(pages,
-                                         std::string(reinterpret_cast<const char*>(start), sLen));
-                    }
+                    const size_t   sLen   = nulPtr ? static_cast<size_t>(static_cast<const uint8_t*>(nulPtr) - start) : rem;
+                    if (sLen > 0) appendUniqueString(pages, std::string(reinterpret_cast<const char*>(start), sLen));
                     if (!nulPtr) break;
                     pOff += sLen + 1u;
                 }
@@ -319,12 +269,12 @@ std::vector<std::string> ExtractFntPageFiles(const uint8_t* data, size_t size) {
     }
 
     const std::string_view content(reinterpret_cast<const char*>(data), size);
-    size_t                 lineStart = 0;
+    size_t lineStart = 0;
     while (lineStart < content.size()) {
         size_t lineEnd = content.find('\n', lineStart);
         if (lineEnd == std::string_view::npos) lineEnd = content.size();
         const std::string_view line = content.substr(lineStart, lineEnd - lineStart);
-        lineStart                   = lineEnd + 1;
+        lineStart = lineEnd + 1;
 
         const size_t pagePos = line.find("page");
         if (pagePos == std::string_view::npos) continue;
@@ -339,7 +289,7 @@ std::vector<std::string> ExtractFntPageFiles(const uint8_t* data, size_t size) {
             const char   quote  = line[valPos++];
             const size_t endPos = line.find(quote, valPos);
             if (endPos != std::string_view::npos && endPos > valPos) {
-                AppendUniquePath(pages, std::string(line.substr(valPos, endPos - valPos)));
+                appendUniqueString(pages, std::string(line.substr(valPos, endPos - valPos)));
             }
         } else {
             size_t endPos = valPos;
@@ -347,17 +297,13 @@ std::vector<std::string> ExtractFntPageFiles(const uint8_t* data, size_t size) {
                    line[endPos] != '\r' && line[endPos] != '\n' && line[endPos] != '>') {
                 ++endPos;
             }
-            if (endPos > valPos) {
-                AppendUniquePath(pages, std::string(line.substr(valPos, endPos - valPos)));
-            }
+            if (endPos > valPos) appendUniqueString(pages, std::string(line.substr(valPos, endPos - valPos)));
         }
     }
     return pages;
 }
 
-std::string ResolveCsDataPath(const CSData& data,
-                              const std::string& baseDir,
-                              cocos2d::ui::TextureResType* outType) {
+std::string ResolveCsDataPath(const CSData& data, const std::string& baseDir, cocos2d::ui::TextureResType* outType) {
     const auto texType = static_cast<cocos2d::ui::TextureResType>(data.resourcetype());
     if (outType) *outType = texType;
     if (!data.has_path() || data.path().empty()) return {};
@@ -371,46 +317,38 @@ bool CanLoadWidgetTexture(const std::string& path, cocos2d::ui::TextureResType r
         auto* sfc = ax::SpriteFrameCache::getInstance();
         return sfc && sfc->getSpriteFrameByName(path.c_str()) != nullptr;
     }
-    return DoesAssetOrTextureVariantExist(path) ||
-           ProbeAndLoadTextureAcrossRoots(path, std::string()) != nullptr;
+    return DoesAssetOrTextureVariantExist(path) || ProbeAndLoadTextureAcrossRoots(path, std::string()) != nullptr;
 }
 
 template <typename Fn>
-void WithResolvedCsData(bool hasData,
-                        const CSData& data,
-                        const std::string& baseDir,
-                        Fn&& apply,
-                        bool requireLoadable = true,
-                        ax::Node* ownerNode = nullptr) {
+void WithResolvedCsData(bool hasData, const CSData& data, const std::string& baseDir, Fn&& apply,
+                        bool requireLoadable = true, ax::Node* ownerNode = nullptr) {
     if (!hasData) return;
     cocos2d::ui::TextureResType rt = cocos2d::ui::UI_TEX_TYPE_LOCAL;
     const std::string           p  = ResolveCsDataPath(data, baseDir, &rt);
     if (p.empty()) return;
-    if (!requireLoadable || CanLoadWidgetTexture(p, rt)) {
+
+    auto applyClean = [&](const char* pathStr, cocos2d::ui::TextureResType resType) {
 #if !defined(GCLIENT_STANDALONE_BUILD)
         gclient::diagnostics::UiDevToolsServer::clearMissingNodeVisual(ownerNode);
 #endif
-        apply(p.c_str(), rt);
+        apply(pathStr, resType);
+    };
+
+    if (!requireLoadable || CanLoadWidgetTexture(p, rt)) {
+        applyClean(p.c_str(), rt);
         return;
     }
-    // Fallback for textures packed into uiSourcePkg/*.plist atlases under basename
-    // (e.g. UI_main.plist stores "main_headBg.png" while .pb references "uiSource/main/main_headBg.png").
     if (auto* sfc = ax::SpriteFrameCache::getInstance()) {
         if (sfc->getSpriteFrameByName(p.c_str()) != nullptr) {
-#if !defined(GCLIENT_STANDALONE_BUILD)
-            gclient::diagnostics::UiDevToolsServer::clearMissingNodeVisual(ownerNode);
-#endif
-            apply(p.c_str(), cocos2d::ui::UI_TEX_TYPE_PLIST);
+            applyClean(p.c_str(), cocos2d::ui::UI_TEX_TYPE_PLIST);
             return;
         }
         const size_t slash = p.find_last_of("/\\");
         if (slash != std::string::npos && slash + 1 < p.size()) {
             const std::string base = p.substr(slash + 1);
             if (sfc->getSpriteFrameByName(base.c_str()) != nullptr) {
-#if !defined(GCLIENT_STANDALONE_BUILD)
-                gclient::diagnostics::UiDevToolsServer::clearMissingNodeVisual(ownerNode);
-#endif
-                apply(base.c_str(), cocos2d::ui::UI_TEX_TYPE_PLIST);
+                applyClean(base.c_str(), cocos2d::ui::UI_TEX_TYPE_PLIST);
                 return;
             }
         }
@@ -418,16 +356,12 @@ void WithResolvedCsData(bool hasData,
 #if !defined(GCLIENT_STANDALONE_BUILD)
     if (ownerNode) {
         gclient::diagnostics::UiDevToolsServer::tagMissingNodeVisual(
-            ownerNode,
-            (rt == cocos2d::ui::UI_TEX_TYPE_PLIST) ? "pb_plist_frame" : "pb_local_tex",
-            p);
+            ownerNode, (rt == cocos2d::ui::UI_TEX_TYPE_PLIST) ? "pb_plist_frame" : "pb_local_tex", p);
     }
 #endif
 }
 
-cocos2d::ccColor3B MakeOptColor3B(bool hasR, int32_t r,
-                                  bool hasG, int32_t g,
-                                  bool hasB, int32_t b) {
+cocos2d::ccColor3B MakeOptColor3B(bool hasR, int32_t r, bool hasG, int32_t g, bool hasB, int32_t b) {
     return cocos2d::ccc3(static_cast<GLubyte>(hasR ? r : 255),
                          static_cast<GLubyte>(hasG ? g : 255),
                          static_cast<GLubyte>(hasB ? b : 255));
@@ -445,10 +379,6 @@ cocos2d::ui::Margin MakeOptMargin(const CSLayoutParameter& lp) {
                                lp.has_margintop() ? lp.margintop() : 0.0f,
                                lp.has_marginright() ? lp.marginright() : 0.0f,
                                lp.has_margindown() ? lp.margindown() : 0.0f);
-}
-
-std::string SanitizeVietnameseUiText(const std::string& raw) {
-    return PbGuiLoader::NormalizeVietnameseUiText(raw);
 }
 
 std::string ResolveDefaultVietnameseTtf() {
@@ -481,9 +411,7 @@ std::string ResolveGuiFontName(const std::string& rawFont, const std::string& ba
 void FitButtonTitleToBounds(cocos2d::ui::Button* button) {
     if (!button) return;
     auto* titleRenderer = button->getTitleRenderer();
-    if (!titleRenderer) return;
-    const auto txt = button->getTitleText();
-    if (txt.empty()) return;
+    if (!titleRenderer || button->getTitleText().empty()) return;
 
     const cocos2d::CCSize btnSize = button->getContentSize();
     if (btnSize.width <= 28.0f || btnSize.height <= 14.0f) return;
@@ -491,15 +419,12 @@ void FitButtonTitleToBounds(cocos2d::ui::Button* button) {
     float leftIconRightEdge = 0.0f;
     for (auto* childObj : button->getChildren()) {
         auto* childNode = dynamic_cast<ax::Node*>(childObj);
-        if (!childNode || childNode == titleRenderer || !childNode->isVisible()) continue;
-        if (childNode->getLocalZOrder() < 0) continue;
-        const auto csz = childNode->getContentSize();
-        const float cw = csz.width * std::abs(childNode->getScaleX());
-        const float ch = csz.height * std::abs(childNode->getScaleY());
+        if (!childNode || childNode == titleRenderer || !childNode->isVisible() || childNode->getLocalZOrder() < 0) continue;
+        const auto  csz = childNode->getContentSize();
+        const float cw  = csz.width * std::abs(childNode->getScaleX());
+        const float ch  = csz.height * std::abs(childNode->getScaleY());
         if (cw <= 4.0f || cw >= btnSize.width * 0.6f || ch <= 4.0f) continue;
-        const float cx = childNode->getPositionX();
-        const float anchorX = childNode->getAnchorPoint().x;
-        const float leftEdge = cx - cw * anchorX;
+        const float leftEdge  = childNode->getPositionX() - cw * childNode->getAnchorPoint().x;
         const float rightEdge = leftEdge + cw;
         if (leftEdge >= -8.0f && rightEdge <= btnSize.width * 0.45f) {
             leftIconRightEdge = std::max(leftIconRightEdge, rightEdge);
@@ -510,60 +435,51 @@ void FitButtonTitleToBounds(cocos2d::ui::Button* button) {
     const float rawTextW = titleRenderer->getContentSize().width;
     if (rawTextW <= 1.0f) return;
 
-    const float padRight = 8.0f;
-    const float padLeft  = (leftIconRightEdge > 0.0f) ? (leftIconRightEdge + 4.0f) : 8.0f;
-    const float availW   = std::max(24.0f, btnSize.width - padLeft - padRight);
-
-    if (leftIconRightEdge > 0.0f) {
-        const float curLeft = btnSize.width * 0.5f - rawTextW * 0.5f;
-        if (curLeft < padLeft) {
-            titleRenderer->setPositionX(padLeft + availW * 0.5f);
-        }
+    const float padLeft = (leftIconRightEdge > 0.0f) ? (leftIconRightEdge + 4.0f) : 8.0f;
+    const float availW  = std::max(24.0f, btnSize.width - padLeft - 8.0f);
+    if (leftIconRightEdge > 0.0f && (btnSize.width * 0.5f - rawTextW * 0.5f) < padLeft) {
+        titleRenderer->setPositionX(padLeft + availW * 0.5f);
     }
-
-    if (rawTextW > availW) {
-        const float fitScale = std::clamp(availW / rawTextW, 0.58f, 1.0f);
-        titleRenderer->setScale(fitScale);
-    }
+    if (rawTextW > availW) titleRenderer->setScale(std::clamp(availW / rawTextW, 0.58f, 1.0f));
 }
 
 template <typename Scale9WidgetT>
 void ApplyScale9CapAndSize(Scale9WidgetT* widget, const CSOptions& opt) {
     if (!widget || !opt.has_scale9enable() || !opt.scale9enable()) return;
     widget->setCapInsets(MakeOptCapInsets(opt));
-    if (opt.has_scale9width() && opt.has_scale9height() &&
-        opt.scale9width() > 0.0f && opt.scale9height() > 0.0f) {
+    if (opt.has_scale9width() && opt.has_scale9height() && opt.scale9width() > 0.0f && opt.scale9height() > 0.0f) {
         widget->setContentSize(cocos2d::CCSize(opt.scale9width(), opt.scale9height()));
     } else if ((!opt.has_ignoresize() || !opt.ignoresize()) &&
-               opt.has_width() && opt.has_height() &&
-               opt.width() > 0.0f && opt.height() > 0.0f) {
+               opt.has_width() && opt.has_height() && opt.width() > 0.0f && opt.height() > 0.0f) {
         widget->setContentSize(cocos2d::CCSize(opt.width(), opt.height()));
     }
 }
 
-void SyncPercentSizeAndPosition(
-    cocos2d::ui::Widget* widget,
-    const CSOptions& opt,
-    bool onlyWhenPercentMode,
-    const cocos2d::CCPoint& parentAnchorOffset = cocos2d::CCPointZero) {
+void ApplyUnloadedPlaceholderSize(cocos2d::ui::Widget* widget, bool hasDataWithPath, const CSOptions& opt) {
+    if (!widget || !hasDataWithPath || !widget->getContentSize().equals(cocos2d::CCSizeZero)) return;
+    if (!opt.has_width() || !opt.has_height() || opt.width() <= 0.0f || opt.height() <= 0.0f) return;
+    const bool pbIgnoreSize = opt.has_ignoresize() ? opt.ignoresize() : true;
+    const bool pbScale9     = opt.has_scale9enable() && opt.scale9enable();
+    widget->ignoreContentAdaptWithSize(false);
+    widget->setContentSize(cocos2d::CCSize(opt.width(), opt.height()));
+    if (pbIgnoreSize && !pbScale9) widget->setCallbackType("pb_placeholder_ignore_size");
+}
+
+void SyncPercentSizeAndPosition(cocos2d::ui::Widget* widget, const CSOptions& opt, bool onlyWhenPercentMode,
+                                const cocos2d::CCPoint& parentAnchorOffset = cocos2d::CCPointZero) {
     if (!widget) return;
-    const bool applySize = onlyWhenPercentMode
-                               ? (opt.has_sizetype() && opt.sizetype() == 1)
-                               : (opt.has_sizepercentx() || opt.has_sizepercenty());
+    const bool applySize = onlyWhenPercentMode ? (opt.has_sizetype() && opt.sizetype() == 1)
+                                               : (opt.has_sizepercentx() || opt.has_sizepercenty());
     if (applySize) {
-        widget->setSizePercent(cocos2d::CCPoint(
-            opt.has_sizepercentx() ? opt.sizepercentx() : 0.0f,
-            opt.has_sizepercenty() ? opt.sizepercenty() : 0.0f));
+        widget->setSizePercent(cocos2d::CCPoint(opt.has_sizepercentx() ? opt.sizepercentx() : 0.0f,
+                                                opt.has_sizepercenty() ? opt.sizepercenty() : 0.0f));
         if (onlyWhenPercentMode) {
-            if (auto* childLayout = dynamic_cast<cocos2d::ui::Layout*>(widget)) {
-                TriggerLayoutPass(childLayout);
-            }
+            if (auto* childLayout = dynamic_cast<cocos2d::ui::Layout*>(widget)) TriggerLayoutPass(childLayout);
         }
     }
 
-    const bool applyPos = onlyWhenPercentMode
-                              ? (opt.has_positiontype() && opt.positiontype() == 1)
-                              : (opt.has_positionpercentx() || opt.has_positionpercenty());
+    const bool applyPos = onlyWhenPercentMode ? (opt.has_positiontype() && opt.positiontype() == 1)
+                                              : (opt.has_positionpercentx() || opt.has_positionpercenty());
     if (applyPos) {
         const float rawPctX = opt.has_positionpercentx() ? opt.positionpercentx() : 0.0f;
         const float rawPctY = opt.has_positionpercenty() ? opt.positionpercenty() : 0.0f;
@@ -575,21 +491,16 @@ void SyncPercentSizeAndPosition(
     if (onlyWhenPercentMode && (applySize || applyPos)) {
         if (auto* parentWidget = dynamic_cast<cocos2d::ui::Widget*>(widget->getParent())) {
             const auto pSize = parentWidget->getContentSize();
-            if (pSize.width > 0.0f && pSize.height > 0.0f) {
-                widget->updateSizeAndPosition(pSize);
-            }
+            if (pSize.width > 0.0f && pSize.height > 0.0f) widget->updateSizeAndPosition(pSize);
         }
     }
 }
 
 void ApplyBaseWidgetOptions(cocos2d::ui::Widget* widget, const CSOptions& opt) {
     if (!widget) return;
-
     if (opt.has_ignoresize()) widget->ignoreContentAdaptWithSize(opt.ignoresize());
     if (opt.has_sizetype()) widget->setSizeType(static_cast<cocos2d::ui::SizeType>(opt.sizetype()));
-    if (opt.has_positiontype()) {
-        widget->setPositionType(static_cast<cocos2d::ui::PositionType>(opt.positiontype()));
-    }
+    if (opt.has_positiontype()) widget->setPositionType(static_cast<cocos2d::ui::PositionType>(opt.positiontype()));
 
     if (opt.has_width() || opt.has_height()) {
         const auto cur = widget->getContentSize();
@@ -618,11 +529,9 @@ void ApplyBaseWidgetOptions(cocos2d::ui::Widget* widget, const CSOptions& opt) {
 
     if (opt.has_anchorpointx() || opt.has_anchorpointy()) {
         const auto curAnchor = widget->getAnchorPoint();
-        widget->setAnchorPoint(cocos2d::CCPoint(
-            opt.has_anchorpointx() ? opt.anchorpointx() : curAnchor.x,
-            opt.has_anchorpointy() ? opt.anchorpointy() : curAnchor.y));
+        widget->setAnchorPoint(cocos2d::CCPoint(opt.has_anchorpointx() ? opt.anchorpointx() : curAnchor.x,
+                                                opt.has_anchorpointy() ? opt.anchorpointy() : curAnchor.y));
     }
-
     if (opt.has_opacity()) widget->setOpacity(static_cast<GLubyte>(opt.opacity()));
     if (opt.has_colorr() || opt.has_colorg() || opt.has_colorb()) {
         widget->setColor(MakeOptColor3B(opt.has_colorr(), opt.colorr(),
@@ -634,9 +543,7 @@ void ApplyBaseWidgetOptions(cocos2d::ui::Widget* widget, const CSOptions& opt) {
         const CSLayoutParameter& lp = opt.layoutparameter();
         if (lp.type() == 1) {
             auto* linear = cocos2d::ui::LinearLayoutParameter::create();
-            if (lp.has_gravity()) {
-                linear->setGravity(static_cast<cocos2d::ui::LinearGravity>(lp.gravity()));
-            }
+            if (lp.has_gravity()) linear->setGravity(static_cast<cocos2d::ui::LinearGravity>(lp.gravity()));
             linear->setMargin(MakeOptMargin(lp));
             widget->setLayoutParameter(linear);
         } else if (lp.type() == 2) {
@@ -650,15 +557,11 @@ void ApplyBaseWidgetOptions(cocos2d::ui::Widget* widget, const CSOptions& opt) {
     }
 }
 
-void ApplyLayoutOptions(cocos2d::ui::Layout* layout,
-                        const CSOptions& opt,
-                        const std::string& baseDir) {
+void ApplyLayoutOptions(cocos2d::ui::Layout* layout, const CSOptions& opt, const std::string& baseDir) {
     if (!layout) return;
-
     if (opt.has_clipable()) layout->setClippingEnabled(opt.clipable());
     if (opt.has_colortype()) {
-        layout->setBackGroundColorType(
-            static_cast<cocos2d::ui::LayoutBackGroundColorType>(opt.colortype()));
+        layout->setBackGroundColorType(static_cast<cocos2d::ui::LayoutBackGroundColorType>(opt.colortype()));
     }
     if (opt.has_bgcolorr() || opt.has_bgcolorg() || opt.has_bgcolorb()) {
         layout->setBackGroundColor(MakeOptColor3B(opt.has_bgcolorr(), opt.bgcolorr(),
@@ -676,24 +579,17 @@ void ApplyLayoutOptions(cocos2d::ui::Layout* layout,
     }
     if (opt.has_vectorx() || opt.has_vectory()) {
         layout->setBackGroundColorVector(cocos2d::CCPoint(
-            opt.has_vectorx() ? opt.vectorx() : 0.0f,
-            opt.has_vectory() ? opt.vectory() : -1.0f));
+            opt.has_vectorx() ? opt.vectorx() : 0.0f, opt.has_vectory() ? opt.vectory() : -1.0f));
     }
-    if (opt.has_bgcoloropacity()) {
-        layout->setBackGroundColorOpacity(static_cast<GLubyte>(opt.bgcoloropacity()));
-    }
-    if (opt.has_backgroundscale9enable()) {
-        layout->setBackGroundImageScale9Enabled(opt.backgroundscale9enable());
-    }
+    if (opt.has_bgcoloropacity()) layout->setBackGroundColorOpacity(static_cast<GLubyte>(opt.bgcoloropacity()));
+    if (opt.has_backgroundscale9enable()) layout->setBackGroundImageScale9Enabled(opt.backgroundscale9enable());
     WithResolvedCsData(opt.has_backgroundimagedata(), opt.backgroundimagedata(), baseDir,
                        [&](const char* p, auto rt) { layout->setBackGroundImage(p, rt); },
                        /*requireLoadable=*/true, layout);
     if (opt.has_backgroundscale9enable() && opt.backgroundscale9enable()) {
         layout->setBackGroundImageCapInsets(MakeOptCapInsets(opt));
     }
-    if (opt.has_layouttype()) {
-        layout->setLayoutType(static_cast<cocos2d::ui::LayoutType>(opt.layouttype()));
-    }
+    if (opt.has_layouttype()) layout->setLayoutType(static_cast<cocos2d::ui::LayoutType>(opt.layouttype()));
     if (opt.has_adaptscreen() && opt.adaptscreen()) {
         layout->setContentSize(ax::Director::getInstance()->getWinSize());
     }
@@ -708,10 +604,7 @@ ax::Texture2D* GetOrCreateTransparentPlaceholderTex() {
     if (auto* existing = tc->getTextureForKey(kKey)) return existing;
     unsigned char texels[16] = {0};
     auto* img = new ax::Image();
-    ax::Texture2D* tex = nullptr;
-    if (img->initWithRawData(texels, sizeof(texels), 2, 2, 8)) {
-        tex = tc->addImage(img, kKey);
-    }
+    ax::Texture2D* tex = img->initWithRawData(texels, sizeof(texels), 2, 2, 8) ? tc->addImage(img, kKey) : nullptr;
     img->release();
     return tex;
 }
@@ -733,58 +626,36 @@ void SetScale9SafeRendererFlip(ax::Node* vr, bool hasFlipX, bool flipX, bool has
     }
     if (hasFlipX) {
         const float magX = std::abs(vr->getScaleX());
-        const float baseX = (magX > 1e-5f) ? magX : 1.0f;
-        vr->setScaleX(flipX ? -baseX : baseX);
+        vr->setScaleX(flipX ? -(magX > 1e-5f ? magX : 1.0f) : (magX > 1e-5f ? magX : 1.0f));
     }
     if (hasFlipY) {
         const float magY = std::abs(vr->getScaleY());
-        const float baseY = (magY > 1e-5f) ? magY : 1.0f;
-        vr->setScaleY(flipY ? -baseY : baseY);
+        vr->setScaleY(flipY ? -(magY > 1e-5f ? magY : 1.0f) : (magY > 1e-5f ? magY : 1.0f));
     }
 }
 
-void ApplyButtonOptions(cocos2d::ui::Button* button,
-                        const CSOptions& opt,
-                        const std::string& baseDir) {
+void ApplyButtonOptions(cocos2d::ui::Button* button, const CSOptions& opt, const std::string& baseDir) {
     if (!button) return;
     if (opt.has_scale9enable()) button->setScale9Enabled(opt.scale9enable());
 
     WithResolvedCsData(opt.has_normaldata(), opt.normaldata(), baseDir,
-                       [&](const char* p, auto rt) { button->loadTextureNormal(p, rt); },
-                       /*requireLoadable=*/true, button);
+                       [&](const char* p, auto rt) { button->loadTextureNormal(p, rt); }, true, button);
     WithResolvedCsData(opt.has_presseddata(), opt.presseddata(), baseDir,
                        [&](const char* p, auto rt) { button->loadTexturePressed(p, rt); });
-    // Note: CSGUI.proto field 31 is spelled `disbledData`.
     WithResolvedCsData(opt.has_disbleddata(), opt.disbleddata(), baseDir,
                        [&](const char* p, auto rt) { button->loadTextureDisabled(p, rt); });
 
-    if (button->getNormalFile().file.empty()) {
-        ReplaceWhiteWithTransparentIfUnloaded(button->getRendererNormal());
-    }
-    if (button->getPressedFile().file.empty()) {
-        ReplaceWhiteWithTransparentIfUnloaded(button->getRendererClicked());
-    }
-    if (button->getDisabledFile().file.empty()) {
-        ReplaceWhiteWithTransparentIfUnloaded(button->getRendererDisabled());
-    }
+    if (button->getNormalFile().file.empty())   ReplaceWhiteWithTransparentIfUnloaded(button->getRendererNormal());
+    if (button->getPressedFile().file.empty())  ReplaceWhiteWithTransparentIfUnloaded(button->getRendererClicked());
+    if (button->getDisabledFile().file.empty()) ReplaceWhiteWithTransparentIfUnloaded(button->getRendererDisabled());
 
     ApplyScale9CapAndSize(button, opt);
-    if (button->getContentSize().equals(cocos2d::CCSizeZero) &&
-        opt.has_normaldata() && !opt.normaldata().path().empty() &&
-        opt.has_width() && opt.has_height() && opt.width() > 0.0f && opt.height() > 0.0f) {
-        const bool pbIgnoreSize = opt.has_ignoresize() ? opt.ignoresize() : true;
-        const bool pbScale9 = opt.has_scale9enable() && opt.scale9enable();
-        button->ignoreContentAdaptWithSize(false);
-        button->setContentSize(cocos2d::CCSize(opt.width(), opt.height()));
-        if (pbIgnoreSize && !pbScale9) {
-            button->setCallbackType("pb_placeholder_ignore_size");
-        }
-    }
+    ApplyUnloadedPlaceholderSize(button, opt.has_normaldata() && !opt.normaldata().path().empty(), opt);
 
     const std::string resolvedBtnFont = ResolveGuiFontName(opt.has_fontname() ? opt.fontname() : std::string(), baseDir);
     if (!resolvedBtnFont.empty()) button->setTitleFontName(resolvedBtnFont.c_str());
     if (opt.has_fontsize()) button->setTitleFontSize(static_cast<float>(opt.fontsize()));
-    if (opt.has_text()) button->setTitleText(SanitizeVietnameseUiText(opt.text()));
+    if (opt.has_text()) button->setTitleText(PbGuiLoader::NormalizeVietnameseUiText(opt.text()));
     if (opt.has_textcolorr() || opt.has_textcolorg() || opt.has_textcolorb()) {
         button->setTitleColor(MakeOptColor3B(opt.has_textcolorr(), opt.textcolorr(),
                                              opt.has_textcolorg(), opt.textcolorg(),
@@ -792,13 +663,10 @@ void ApplyButtonOptions(cocos2d::ui::Button* button,
     }
 }
 
-void ApplyCheckBoxOptions(cocos2d::ui::CheckBox* cb,
-                          const CSOptions& opt,
-                          const std::string& baseDir) {
+void ApplyCheckBoxOptions(cocos2d::ui::CheckBox* cb, const CSOptions& opt, const std::string& baseDir) {
     if (!cb) return;
     WithResolvedCsData(opt.has_backgroundboxdata(), opt.backgroundboxdata(), baseDir,
-                       [&](const char* p, auto rt) { cb->loadTextureBackGround(p, rt); },
-                       /*requireLoadable=*/true, cb);
+                       [&](const char* p, auto rt) { cb->loadTextureBackGround(p, rt); }, true, cb);
     WithResolvedCsData(opt.has_backgroundboxselecteddata(), opt.backgroundboxselecteddata(), baseDir,
                        [&](const char* p, auto rt) { cb->loadTextureBackGroundSelected(p, rt); });
     WithResolvedCsData(opt.has_frontcrossdata(), opt.frontcrossdata(), baseDir,
@@ -809,13 +677,10 @@ void ApplyCheckBoxOptions(cocos2d::ui::CheckBox* cb,
                        [&](const char* p, auto rt) { cb->loadTextureFrontCrossDisabled(p, rt); });
 }
 
-void ApplyImageViewOptions(cocos2d::ui::ImageView* img,
-                           const CSOptions& opt,
-                           const std::string& baseDir) {
+void ApplyImageViewOptions(cocos2d::ui::ImageView* img, const CSOptions& opt, const std::string& baseDir) {
     if (!img) return;
     WithResolvedCsData(opt.has_filenamedata(), opt.filenamedata(), baseDir,
-                       [&](const char* p, auto rt) { img->loadTexture(p, rt); },
-                       /*requireLoadable=*/true, img);
+                       [&](const char* p, auto rt) { img->loadTexture(p, rt); }, true, img);
     if (img->getRenderFile().file.empty()) {
         ReplaceWhiteWithTransparentIfUnloaded(dynamic_cast<ax::ui::Scale9Sprite*>(img->getVirtualRenderer()));
     }
@@ -824,96 +689,65 @@ void ApplyImageViewOptions(cocos2d::ui::ImageView* img,
         ApplyScale9CapAndSize(img, opt);
     }
     if (opt.has_flipx() || opt.has_flipy()) {
-        SetScale9SafeRendererFlip(img->getVirtualRenderer(),
-                                  opt.has_flipx(), opt.flipx(),
-                                  opt.has_flipy(), opt.flipy());
+        SetScale9SafeRendererFlip(img->getVirtualRenderer(), opt.has_flipx(), opt.flipx(), opt.has_flipy(), opt.flipy());
     }
-    if (img->getContentSize().equals(cocos2d::CCSizeZero) &&
-        opt.has_filenamedata() && !opt.filenamedata().path().empty() &&
-        opt.has_width() && opt.has_height() && opt.width() > 0.0f && opt.height() > 0.0f) {
-        const bool pbIgnoreSize = opt.has_ignoresize() ? opt.ignoresize() : true;
-        const bool pbScale9 = opt.has_scale9enable() && opt.scale9enable();
-        img->ignoreContentAdaptWithSize(false);
-        img->setContentSize(cocos2d::CCSize(opt.width(), opt.height()));
-        if (pbIgnoreSize && !pbScale9) {
-            img->setCallbackType("pb_placeholder_ignore_size");
-        }
-    }
+    ApplyUnloadedPlaceholderSize(img, opt.has_filenamedata() && !opt.filenamedata().path().empty(), opt);
 }
 
 void ApplyLabelOptions(cocos2d::ui::Label* label, const CSOptions& opt) {
     if (!label) return;
-
     if (opt.has_touchscaleenable()) label->setTouchScaleChangeEnabled(opt.touchscaleenable());
     const int fontSize = (opt.has_fontsize() && opt.fontsize() > 0) ? opt.fontsize() : 20;
     const std::string resolvedLblFont = ResolveGuiFontName(opt.has_fontname() ? opt.fontname() : std::string());
     if (!resolvedLblFont.empty()) label->setFontName(resolvedLblFont);
     if (opt.has_fontsize()) label->setFontSize(opt.fontsize());
-    if (opt.has_halignment()) {
-        label->setTextHorizontalAlignment(static_cast<cocos2d::CCTextAlignment>(opt.halignment()));
-    }
-    if (opt.has_valignment()) {
-        label->setTextVerticalAlignment(
-            static_cast<cocos2d::CCVerticalTextAlignment>(opt.valignment()));
-    }
-    if (opt.has_text()) label->setString(SanitizeVietnameseUiText(opt.text()));
+    if (opt.has_halignment()) label->setTextHorizontalAlignment(static_cast<cocos2d::CCTextAlignment>(opt.halignment()));
+    if (opt.has_valignment()) label->setTextVerticalAlignment(static_cast<cocos2d::CCVerticalTextAlignment>(opt.valignment()));
+    if (opt.has_text()) label->setString(PbGuiLoader::NormalizeVietnameseUiText(opt.text()));
 
     const bool  optIgnoreSize = opt.has_ignoresize() ? opt.ignoresize() : true;
     float       areaW         = opt.has_areawidth() ? opt.areawidth() : 0.0f;
     float       areaH         = opt.has_areaheight() ? opt.areaheight() : 0.0f;
     const float optW          = opt.has_width() ? opt.width() : 0.0f;
     const float optH          = opt.has_height() ? opt.height() : 0.0f;
-
     if (!optIgnoreSize && areaW <= 0.0f && optW > 0.0f) areaW = optW;
     if (!optIgnoreSize && areaH <= 0.0f && optH > 0.0f) areaH = optH;
 
-    const float refHeight           = (areaH > 0.0f) ? areaH : optH;
-    const float singleLineThreshold = static_cast<float>(fontSize) * 1.6f;
-
-    if (areaW > 0.0f && refHeight > singleLineThreshold) {
-        const float minWordWrapW = static_cast<float>(fontSize) * 4.5f;
-        const float effectiveW   = (areaW < minWordWrapW) ? minWordWrapW : areaW;
-        const float narrowScale  = (areaW < static_cast<float>(fontSize) * 3.4f) ? 0.85f : 1.0f;
-        label->ignoreContentAdaptWithSize(true);
-        label->setTextAreaSize(cocos2d::CCSize(effectiveW, 0.0f));
+    auto syncTtfRenderer = [&](float dimW, float dimH, float scale) {
         if (auto* ttf = dynamic_cast<ax::Label*>(label->getVirtualRenderer())) {
             ttf->setLineBreakWithoutSpace(false);
-            ttf->setDimensions(effectiveW, 0.0f);
-            ttf->setScaleX(narrowScale);
-            ttf->setScaleY(narrowScale);
+            ttf->setDimensions(dimW, dimH);
+            ttf->setScaleX(scale);
+            ttf->setScaleY(scale);
         }
+    };
+
+    const float refHeight = (areaH > 0.0f) ? areaH : optH;
+    if (areaW > 0.0f && refHeight > static_cast<float>(fontSize) * 1.6f) {
+        const float effectiveW  = std::max(areaW, static_cast<float>(fontSize) * 4.5f);
+        const float narrowScale = (areaW < static_cast<float>(fontSize) * 3.4f) ? 0.85f : 1.0f;
+        label->ignoreContentAdaptWithSize(true);
+        label->setTextAreaSize(cocos2d::CCSize(effectiveW, 0.0f));
+        syncTtfRenderer(effectiveW, 0.0f, narrowScale);
     } else if (!optIgnoreSize && areaW > 0.0f && areaH > 0.0f) {
         label->ignoreContentAdaptWithSize(false);
         label->setTextAreaSize(cocos2d::CCSize(areaW, areaH));
         label->setContentSize(cocos2d::CCSize(areaW, areaH));
-        if (auto* ttf = dynamic_cast<ax::Label*>(label->getVirtualRenderer())) {
-            ttf->setLineBreakWithoutSpace(false);
-            ttf->setDimensions(areaW, areaH);
-            ttf->setScaleX(1.0f);
-            ttf->setScaleY(1.0f);
-        }
+        syncTtfRenderer(areaW, areaH, 1.0f);
     } else {
         label->ignoreContentAdaptWithSize(true);
         label->setTextAreaSize(cocos2d::CCSizeZero);
-        if (auto* ttf = dynamic_cast<ax::Label*>(label->getVirtualRenderer())) {
-            ttf->setLineBreakWithoutSpace(false);
-            ttf->setDimensions(0.0f, 0.0f);
-            ttf->setScaleX(1.0f);
-            ttf->setScaleY(1.0f);
-        }
+        syncTtfRenderer(0.0f, 0.0f, 1.0f);
     }
 }
 
-void ApplyLabelAtlasOptions(cocos2d::ui::LabelAtlas* atlas,
-                            const CSOptions& opt,
-                            const std::string& baseDir) {
+void ApplyLabelAtlasOptions(cocos2d::ui::LabelAtlas* atlas, const CSOptions& opt, const std::string& baseDir) {
     if (!atlas) return;
-
     const int itemW = opt.has_itemwidth() ? opt.itemwidth() : 0;
     const int itemH = opt.has_itemheight() ? opt.itemheight() : 0;
     if (itemW <= 0 || itemH <= 0) {
         if (opt.has_charmapfiledata() || opt.has_charmapfile()) {
-            LogGuiWarn("Skipping LabelAtlas::setProperty because itemWidth/itemHeight <= 0");
+            LogGuiWarnFmt("%s", "Skipping LabelAtlas::setProperty because itemWidth/itemHeight <= 0");
         }
         return;
     }
@@ -925,68 +759,45 @@ void ApplyLabelAtlasOptions(cocos2d::ui::LabelAtlas* atlas,
     if (rawCharMap.empty()) return;
 
     std::string           resolvedTexPath;
-    cocos2d::CCTexture2D* tex =
-        ProbeAndLoadTextureAcrossRoots(rawCharMap, baseDir, &resolvedTexPath);
+    cocos2d::CCTexture2D* tex = ProbeAndLoadTextureAcrossRoots(rawCharMap, baseDir, &resolvedTexPath);
     if (!tex) {
         LogGuiWarnFmt("Skipping LabelAtlas::setProperty: missing charMap texture '%s' (base '%s')",
-                      rawCharMap.c_str(),
-                      baseDir.c_str());
+                      rawCharMap.c_str(), baseDir.c_str());
         return;
     }
 
     const cocos2d::CCSize texSize = tex->getContentSize();
     if (!std::isfinite(texSize.width) || !std::isfinite(texSize.height) ||
         static_cast<int>(texSize.width) < itemW || static_cast<int>(texSize.height) < itemH) {
-        LogGuiWarnFmt(
-            "Skipping LabelAtlas::setProperty: charMap '%s' (%0.1fx%0.1f) smaller than cell (%dx%d)",
-            rawCharMap.c_str(),
-            texSize.width,
-            texSize.height,
-            itemW,
-            itemH);
+        LogGuiWarnFmt("Skipping LabelAtlas::setProperty: charMap '%s' (%0.1fx%0.1f) smaller than cell (%dx%d)",
+                      rawCharMap.c_str(), texSize.width, texSize.height, itemW, itemH);
         return;
     }
 
-    if (resolvedTexPath.empty()) {
-        resolvedTexPath = ResolveLocalAssetPath(rawCharMap, baseDir);
-    }
-
-    auto* fu       = ax::FileUtils::getInstance();
-    auto* texCache = ax::Director::getInstance()->getTextureCache();
-    if (fu && texCache) {
-        const std::string expectedKey = fu->fullPathForFilename(resolvedTexPath);
-        if (!expectedKey.empty()) {
-            TextureCacheAccessor::AliasTextureKey(texCache, expectedKey, tex);
+    if (resolvedTexPath.empty()) resolvedTexPath = ResolveLocalAssetPath(rawCharMap, baseDir);
+    if (auto* fu = ax::FileUtils::getInstance()) {
+        if (auto* texCache = ax::Director::getInstance()->getTextureCache()) {
+            const std::string expectedKey = fu->fullPathForFilename(resolvedTexPath);
+            if (!expectedKey.empty()) TextureCacheAccessor::AliasTextureKey(texCache, expectedKey, tex);
         }
     }
 
-    const std::string startChar =
-        (opt.has_startcharmap() && !opt.startcharmap().empty()) ? opt.startcharmap() : "0";
-    atlas->setProperty(
-        opt.has_stringvalue() ? opt.stringvalue() : "", resolvedTexPath, itemW, itemH, startChar);
+    const std::string startChar = (opt.has_startcharmap() && !opt.startcharmap().empty()) ? opt.startcharmap() : "0";
+    atlas->setProperty(opt.has_stringvalue() ? opt.stringvalue() : "", resolvedTexPath, itemW, itemH, startChar);
 }
 
-void ApplyLabelBMFontOptions(cocos2d::ui::LabelBMFont* bmfont,
-                             const CSOptions& opt,
-                             const std::string& baseDir) {
+void ApplyLabelBMFontOptions(cocos2d::ui::LabelBMFont* bmfont, const CSOptions& opt, const std::string& baseDir) {
     if (!bmfont) return;
-
     bool fntReady = false;
-    if (opt.has_filenamedata() && opt.filenamedata().has_path() &&
-        !opt.filenamedata().path().empty()) {
-        const std::string              rawFnt     = opt.filenamedata().path();
-        const std::vector<std::string> candidates = BuildRelativeCandidatePaths(rawFnt, baseDir);
-
-        std::string    chosenFnt;
-        unsigned long  fntSize = 0;
-        unsigned char* fntData = nullptr;
-        for (const std::string& cand : candidates) {
+    if (opt.has_filenamedata() && opt.filenamedata().has_path() && !opt.filenamedata().path().empty()) {
+        const std::string rawFnt = opt.filenamedata().path();
+        std::string       chosenFnt;
+        unsigned long     fntSize = 0;
+        unsigned char*    fntData = nullptr;
+        for (const std::string& cand : BuildRelativeCandidatePaths(rawFnt, baseDir)) {
             if (!DoesExactAssetFileExist(cand)) continue;
             fntData = LoadAndDecryptFileData(cand, &fntSize, nullptr);
-            if (fntData && fntSize > 0) {
-                chosenFnt = cand;
-                break;
-            }
+            if (fntData && fntSize > 0) { chosenFnt = cand; break; }
             delete[] fntData;
             fntData = nullptr;
             fntSize = 0;
@@ -995,81 +806,54 @@ void ApplyLabelBMFontOptions(cocos2d::ui::LabelBMFont* bmfont,
         if (!fntData || fntSize == 0) {
             delete[] fntData;
             LogGuiWarnFmt("Skipping LabelBMFont::setFntFile: missing or empty .fnt '%s' (base '%s')",
-                          rawFnt.c_str(),
-                          baseDir.c_str());
+                          rawFnt.c_str(), baseDir.c_str());
             return;
         }
 
-        const std::vector<std::string> pageFiles =
-            ExtractFntPageFiles(fntData, static_cast<size_t>(fntSize));
+        const std::vector<std::string> pageFiles = ExtractFntPageFiles(fntData, static_cast<size_t>(fntSize));
         delete[] fntData;
-
         if (pageFiles.empty()) {
-            LogGuiWarnFmt("Skipping LabelBMFont::setFntFile: no bitmap page entries in '%s'",
-                          chosenFnt.c_str());
+            LogGuiWarnFmt("Skipping LabelBMFont::setFntFile: no bitmap page entries in '%s'", chosenFnt.c_str());
             return;
         }
 
         const std::string fntDir   = ExtractDirectoryPrefix(chosenFnt);
         auto*             fu       = ax::FileUtils::getInstance();
         auto*             texCache = ax::Director::getInstance()->getTextureCache();
-
         for (const std::string& pageFile : pageFiles) {
             cocos2d::CCTexture2D* pageTex = ProbeAndLoadTextureAcrossRoots(pageFile, fntDir);
             if (!pageTex) {
                 LogGuiWarnFmt("Skipping LabelBMFont::setFntFile: missing page texture '%s' for '%s'",
-                              pageFile.c_str(),
-                              chosenFnt.c_str());
+                              pageFile.c_str(), chosenFnt.c_str());
                 return;
             }
             if (fu && texCache) {
-                const std::string expectedAtlasKey =
-                    fu->fullPathFromRelativeFile(pageFile, chosenFnt);
-                if (!expectedAtlasKey.empty()) {
-                    TextureCacheAccessor::AliasTextureKey(texCache, expectedAtlasKey, pageTex);
-                }
+                const std::string expectedAtlasKey = fu->fullPathFromRelativeFile(pageFile, chosenFnt);
+                if (!expectedAtlasKey.empty()) TextureCacheAccessor::AliasTextureKey(texCache, expectedAtlasKey, pageTex);
             }
         }
-
         bmfont->setFntFile(chosenFnt.c_str());
         fntReady = true;
     }
-
-    if (fntReady && opt.has_text()) {
-        bmfont->setString(opt.text().c_str());
-    }
+    if (fntReady && opt.has_text()) bmfont->setString(opt.text().c_str());
 }
 
-void ApplyLoadingBarOptions(cocos2d::ui::LoadingBar* bar,
-                            const CSOptions& opt,
-                            const std::string& baseDir) {
+void ApplyLoadingBarOptions(cocos2d::ui::LoadingBar* bar, const CSOptions& opt, const std::string& baseDir) {
     if (!bar) return;
-
     const cocos2d::CCSize preLoadSize  = bar->getContentSize();
     const bool            scale9Enable = opt.has_scale9enable() && opt.scale9enable();
 
-    float targetW = preLoadSize.width;
-    float targetH = preLoadSize.height;
-    if (scale9Enable && opt.has_scale9width() && opt.scale9width() > 0.0f) {
-        targetW = opt.scale9width();
-    } else if (opt.has_width() && opt.width() > 0.0f) {
-        targetW = opt.width();
-    } else if (opt.has_length() && opt.length() > 0.0f) {
-        targetW = opt.length();
-    }
-    if (scale9Enable && opt.has_scale9height() && opt.scale9height() > 0.0f) {
-        targetH = opt.scale9height();
-    } else if (opt.has_height() && opt.height() > 0.0f) {
-        targetH = opt.height();
-    }
+    float targetW = (scale9Enable && opt.has_scale9width() && opt.scale9width() > 0.0f) ? opt.scale9width()
+                  : (opt.has_width() && opt.width() > 0.0f) ? opt.width()
+                  : (opt.has_length() && opt.length() > 0.0f) ? opt.length()
+                  : preLoadSize.width;
+    float targetH = (scale9Enable && opt.has_scale9height() && opt.scale9height() > 0.0f) ? opt.scale9height()
+                  : (opt.has_height() && opt.height() > 0.0f) ? opt.height()
+                  : preLoadSize.height;
 
     if (opt.has_scale9enable()) bar->setScale9Enabled(scale9Enable);
-
-    WithResolvedCsData(opt.has_texturedata(),
-                       opt.texturedata(),
-                       baseDir,
-                       [&](const char* p, auto rt) { bar->loadTexture(p, rt); },
-                       /*requireLoadable=*/true, bar);
+    WithResolvedCsData(opt.has_texturedata(), opt.texturedata(), baseDir,
+                       [&](const char* p, auto rt) { bar->loadTexture(p, rt); }, true, bar);
 
     if (scale9Enable) {
         bar->setScale9Enabled(true);
@@ -1078,26 +862,20 @@ void ApplyLoadingBarOptions(cocos2d::ui::LoadingBar* bar,
         if (targetW <= 0.0f && cur.width > 0.0f) targetW = cur.width;
         if (targetH <= 0.0f && cur.height > 0.0f) targetH = cur.height;
         bar->setContentSize(cocos2d::CCSize(targetW, targetH));
-    } else {
-        const bool ignoreSize = opt.has_ignoresize() ? opt.ignoresize() : true;
-        if (!ignoreSize && (targetW > 0.0f || targetH > 0.0f)) {
-            const auto cur = bar->getContentSize();
-            bar->ignoreContentAdaptWithSize(false);
-            bar->setContentSize(cocos2d::CCSize((targetW > 0.0f) ? targetW : cur.width,
-                                                (targetH > 0.0f) ? targetH : cur.height));
-        }
+    } else if (!(opt.has_ignoresize() ? opt.ignoresize() : true) && (targetW > 0.0f || targetH > 0.0f)) {
+        const auto cur = bar->getContentSize();
+        bar->ignoreContentAdaptWithSize(false);
+        bar->setContentSize(cocos2d::CCSize((targetW > 0.0f) ? targetW : cur.width,
+                                            (targetH > 0.0f) ? targetH : cur.height));
     }
 
     if (opt.has_direction()) {
-        bar->setDirection(
-            static_cast<cocos2d::ui::LoadingBarType>(static_cast<int>(opt.direction())));
+        bar->setDirection(static_cast<cocos2d::ui::LoadingBarType>(static_cast<int>(opt.direction())));
     }
     if (opt.has_percent()) bar->setPercent(opt.percent());
 }
 
-void ApplySliderOptions(cocos2d::ui::Slider* slider,
-                        const CSOptions& opt,
-                        const std::string& baseDir) {
+void ApplySliderOptions(cocos2d::ui::Slider* slider, const CSOptions& opt, const std::string& baseDir) {
     if (!slider) return;
     if (opt.has_bartexturescale9enable()) slider->setScale9Enabled(opt.bartexturescale9enable());
 
@@ -1107,7 +885,6 @@ void ApplySliderOptions(cocos2d::ui::Slider* slider,
     } else if (opt.has_barfilename() && !opt.barfilename().empty()) {
         slider->loadBarTexture(ResolveLocalAssetPath(opt.barfilename(), baseDir).c_str());
     }
-
     WithResolvedCsData(opt.has_ballnormaldata(), opt.ballnormaldata(), baseDir,
                        [&](const char* p, auto rt) { slider->loadSlidBallTextureNormal(p, rt); });
     WithResolvedCsData(opt.has_ballpresseddata(), opt.ballpresseddata(), baseDir,
@@ -1133,8 +910,8 @@ void ApplyTextFieldOptions(cocos2d::ui::TextField* tf, const CSOptions& opt) {
     const std::string resolvedTfFont = ResolveGuiFontName(opt.has_fontname() ? opt.fontname() : std::string());
     if (!resolvedTfFont.empty()) tf->setFontName(resolvedTfFont);
     if (opt.has_fontsize()) tf->setFontSize(opt.fontsize());
-    if (opt.has_placeholder()) tf->setPlaceHolder(SanitizeVietnameseUiText(opt.placeholder()));
-    if (opt.has_text()) tf->setString(SanitizeVietnameseUiText(opt.text()));
+    if (opt.has_placeholder()) tf->setPlaceHolder(PbGuiLoader::NormalizeVietnameseUiText(opt.placeholder()));
+    if (opt.has_text()) tf->setString(PbGuiLoader::NormalizeVietnameseUiText(opt.text()));
     if (opt.has_maxlengthenable()) {
         tf->setMaxLengthEnabled(opt.maxlengthenable());
         if (opt.maxlengthenable() && opt.has_maxlength()) tf->setMaxLength(opt.maxlength());
@@ -1147,15 +924,10 @@ void ApplyTextFieldOptions(cocos2d::ui::TextField* tf, const CSOptions& opt) {
     }
 }
 
-void ApplyScrollViewOptions(cocos2d::ui::ScrollView* sv,
-                            const CSOptions& opt,
-                            const std::string& baseDir) {
+void ApplyScrollViewOptions(cocos2d::ui::ScrollView* sv, const CSOptions& opt, const std::string& baseDir) {
     if (!sv) return;
     ApplyLayoutOptions(sv, opt, baseDir);
-    if (opt.has_direction()) {
-        sv->setDirection(
-            static_cast<cocos2d::ui::SCROLLVIEW_DIR>(static_cast<int>(opt.direction())));
-    }
+    if (opt.has_direction()) sv->setDirection(static_cast<cocos2d::ui::SCROLLVIEW_DIR>(static_cast<int>(opt.direction())));
     if (opt.has_innerwidth() && opt.has_innerheight()) {
         sv->setInnerContainerSize(cocos2d::CCSize(opt.innerwidth(), opt.innerheight()));
     }
@@ -1163,14 +935,10 @@ void ApplyScrollViewOptions(cocos2d::ui::ScrollView* sv,
     sv->setScrollBarEnabled(false);
 }
 
-void ApplyListViewOptions(cocos2d::ui::ListView* lv,
-                          const CSOptions& opt,
-                          const std::string& baseDir) {
+void ApplyListViewOptions(cocos2d::ui::ListView* lv, const CSOptions& opt, const std::string& baseDir) {
     if (!lv) return;
     ApplyScrollViewOptions(lv, opt, baseDir);
-    if (opt.has_gravity()) {
-        lv->setGravity(static_cast<cocos2d::ui::ListViewGravity>(static_cast<int>(opt.gravity())));
-    }
+    if (opt.has_gravity()) lv->setGravity(static_cast<cocos2d::ui::ListViewGravity>(static_cast<int>(opt.gravity())));
     if (opt.has_itemmargin()) lv->setItemsMargin(opt.itemmargin());
 }
 
@@ -1221,9 +989,7 @@ struct WidgetActionGroup {
         for (auto& e : entries) {
             if (e.targetWidget == widget) {
                 if (e.actionObj && e.actionObj->isPlaying()) e.actionObj->stop();
-                if (e.actionNode && e.actionNode->getObject() == widget) {
-                    e.actionNode->setObject(nullptr);
-                }
+                if (e.actionNode && e.actionNode->getObject() == widget) e.actionNode->setObject(nullptr);
                 e.targetWidget = nullptr;
             }
         }
@@ -1236,11 +1002,8 @@ struct WidgetActionGroup {
             e.targetWidget = nullptr;
         }
         if (registeredKeys.empty()) return;
-        auto* actionMap =
-            ActionManagerExAccessor::GetActionMap(cocostudio::ActionManagerEx::getInstance());
-        if (!actionMap) return;
-        for (const std::string& key : registeredKeys) {
-            actionMap->erase(key);
+        if (auto* actionMap = ActionManagerExAccessor::GetActionMap(cocostudio::ActionManagerEx::getInstance())) {
+            for (const std::string& key : registeredKeys) actionMap->erase(key);
         }
         registeredKeys.clear();
     }
@@ -1257,11 +1020,8 @@ public:
     ~WidgetActionGuardComponent() override {
         for (const auto& group : m_groups) {
             if (!group) continue;
-            if (m_isRootGuard) {
-                group->detachAllAndEvictFromActionManager();
-            } else {
-                group->detachDestroyedWidget(m_ownerWidget);
-            }
+            if (m_isRootGuard) group->detachAllAndEvictFromActionManager();
+            else group->detachDestroyedWidget(m_ownerWidget);
         }
     }
 
@@ -1278,9 +1038,7 @@ public:
         }
     }
 
-    const std::vector<std::shared_ptr<WidgetActionGroup>>& groups() const noexcept {
-        return m_groups;
-    }
+    const std::vector<std::shared_ptr<WidgetActionGroup>>& groups() const noexcept { return m_groups; }
 
 private:
     ax::ui::Widget*                                 m_ownerWidget = nullptr;
@@ -1288,24 +1046,17 @@ private:
     std::vector<std::shared_ptr<WidgetActionGroup>> m_groups;
 };
 
-void AttachActionGuardToWidget(ax::ui::Widget* widget,
-                               bool isRootGuard,
-                               const std::shared_ptr<WidgetActionGroup>& group) {
+void AttachActionGuardToWidget(ax::ui::Widget* widget, bool isRootGuard, const std::shared_ptr<WidgetActionGroup>& group) {
     if (!widget || !group) return;
-    const char* compName =
-        isRootGuard ? "__gclient_action_root_guard__" : "__gclient_action_target_guard__";
-    if (auto* existing =
-            dynamic_cast<WidgetActionGuardComponent*>(widget->getComponent(compName))) {
+    const char* compName = isRootGuard ? "__gclient_action_root_guard__" : "__gclient_action_target_guard__";
+    if (auto* existing = dynamic_cast<WidgetActionGuardComponent*>(widget->getComponent(compName))) {
         existing->addGroup(group);
         return;
     }
     auto* guard = new WidgetActionGuardComponent(widget, isRootGuard, compName);
     guard->addGroup(group);
-    if (widget->addComponent(guard)) {
-        guard->release();
-    } else {
-        delete guard;
-    }
+    if (widget->addComponent(guard)) guard->release();
+    else delete guard;
 }
 
 ax::ui::Widget* SeekActionWidgetByActionTag(ax::ui::Widget* root, int actionTag) {
@@ -1313,9 +1064,7 @@ ax::ui::Widget* SeekActionWidgetByActionTag(ax::ui::Widget* root, int actionTag)
     if (root->getActionTag() == actionTag) return root;
     for (ax::Node* child : root->getChildren()) {
         if (auto* childWidget = dynamic_cast<ax::ui::Widget*>(child)) {
-            if (ax::ui::Widget* found = SeekActionWidgetByActionTag(childWidget, actionTag)) {
-                return found;
-            }
+            if (ax::ui::Widget* found = SeekActionWidgetByActionTag(childWidget, actionTag)) return found;
         }
     }
     return nullptr;
@@ -1323,17 +1072,15 @@ ax::ui::Widget* SeekActionWidgetByActionTag(ax::ui::Widget* root, int actionTag)
 
 std::vector<std::string> BuildActionDictionaryKeys(const std::string& sourceFileName) {
     std::vector<std::string> keys;
-    const std::string        normPath = NormalizeAssetPath(sourceFileName);
+    const std::string normPath = NormalizeAssetPath(sourceFileName);
     if (normPath.empty()) return keys;
-
-    const size_t      slashPos = normPath.find_last_of('/');
-    const std::string baseName =
-        (slashPos == std::string::npos) ? normPath : normPath.substr(slashPos + 1);
+    const size_t slashPos = normPath.find_last_of('/');
+    const std::string baseName = (slashPos == std::string::npos) ? normPath : normPath.substr(slashPos + 1);
     for (const std::string& scope : {baseName, normPath}) {
         if (scope.empty()) continue;
-        AppendUniquePath(keys, scope);
-        AppendUniquePath(keys, ReplaceFileExtension(scope, ".json"));
-        AppendUniquePath(keys, ReplaceFileExtension(scope, ".pb"));
+        appendUniqueString(keys, scope);
+        appendUniqueString(keys, ReplaceFileExtension(scope, ".json"));
+        appendUniqueString(keys, ReplaceFileExtension(scope, ".pb"));
     }
     return keys;
 }
@@ -1347,26 +1094,20 @@ void EmitActionFrame(cocostudio::ActionNode* actionNode, int frameId, int& ioSlo
     frame->release();
 }
 
-void RegisterGuiAnimations(const CSAnimation& anim,
-                           const std::string& sourceFileName,
-                           ax::ui::Widget* rootWidget) {
+void RegisterGuiAnimations(const CSAnimation& anim, const std::string& sourceFileName, ax::ui::Widget* rootWidget) {
     if (!rootWidget || anim.actionlist_size() == 0) return;
-
-    auto* actionMap =
-        ActionManagerExAccessor::GetActionMap(cocostudio::ActionManagerEx::getInstance());
+    auto* actionMap = ActionManagerExAccessor::GetActionMap(cocostudio::ActionManagerEx::getInstance());
     if (!actionMap) return;
 
     ax::Vector<cocostudio::ActionObject*> actionVec;
-    auto                                  group = std::make_shared<WidgetActionGroup>();
+    auto group = std::make_shared<WidgetActionGroup>();
     group->pbAnimation    = anim;
     group->sourceFileName = sourceFileName;
-    std::vector<ax::ui::Widget*>          boundTargets;
+    std::vector<ax::ui::Widget*> boundTargets;
 
     for (int i = 0; i < anim.actionlist_size(); ++i) {
         const CSAction& pbAction = anim.actionlist(i);
-        const float     unitTime = (pbAction.has_unittime() && pbAction.unittime() > 0.0f)
-                                       ? pbAction.unittime()
-                                       : (1.0f / 60.0f);
+        const float unitTime = (pbAction.has_unittime() && pbAction.unittime() > 0.0f) ? pbAction.unittime() : (1.0f / 60.0f);
         auto* actionObj = new cocostudio::ActionObject();
         actionObj->setName(pbAction.name().c_str());
         actionObj->setLoop(pbAction.loop());
@@ -1378,8 +1119,7 @@ void RegisterGuiAnimations(const CSAnimation& anim,
             actionNode->setActionTag(pbNode.actiontag());
             actionNode->setUnitTime(unitTime);
 
-            ax::ui::Widget* targetWidget =
-                SeekActionWidgetByActionTag(rootWidget, pbNode.actiontag());
+            ax::ui::Widget* targetWidget = SeekActionWidgetByActionTag(rootWidget, pbNode.actiontag());
             if (targetWidget) {
                 actionNode->setObject(targetWidget);
                 boundTargets.push_back(targetWidget);
@@ -1402,57 +1142,48 @@ void RegisterGuiAnimations(const CSAnimation& anim,
                             parentMoveOffset = parentW->getAnchorPointInPoints();
                         }
                     }
-                    EmitActionFrame<cocostudio::ActionMoveFrame>(
-                        actionNode, frameId, moveSlot, [&](auto* fr) {
-                            fr->setPosition(ax::Vec2(
-                                (pbFrame.has_positionx() ? pbFrame.positionx() : 0.0f) + parentMoveOffset.x,
-                                (pbFrame.has_positiony() ? pbFrame.positiony() : 0.0f) + parentMoveOffset.y));
-                        });
+                    EmitActionFrame<cocostudio::ActionMoveFrame>(actionNode, frameId, moveSlot, [&](auto* fr) {
+                        fr->setPosition(ax::Vec2(
+                            (pbFrame.has_positionx() ? pbFrame.positionx() : 0.0f) + parentMoveOffset.x,
+                            (pbFrame.has_positiony() ? pbFrame.positiony() : 0.0f) + parentMoveOffset.y));
+                    });
                 }
                 if (pbFrame.has_scalex() || pbFrame.has_scaley()) {
-                    EmitActionFrame<cocostudio::ActionScaleFrame>(
-                        actionNode, frameId, scaleSlot, [&](auto* fr) {
-                            fr->setScaleX(pbFrame.has_scalex() ? pbFrame.scalex() : 1.0f);
-                            fr->setScaleY(pbFrame.has_scaley() ? pbFrame.scaley() : 1.0f);
-                        });
+                    EmitActionFrame<cocostudio::ActionScaleFrame>(actionNode, frameId, scaleSlot, [&](auto* fr) {
+                        fr->setScaleX(pbFrame.has_scalex() ? pbFrame.scalex() : 1.0f);
+                        fr->setScaleY(pbFrame.has_scaley() ? pbFrame.scaley() : 1.0f);
+                    });
                 }
                 if (pbFrame.has_rotation()) {
-                    EmitActionFrame<cocostudio::ActionRotationFrame>(
-                        actionNode, frameId, rotSlot, [&](auto* fr) {
-                            fr->setRotation(pbFrame.rotation());
-                        });
+                    EmitActionFrame<cocostudio::ActionRotationFrame>(actionNode, frameId, rotSlot, [&](auto* fr) {
+                        fr->setRotation(pbFrame.rotation());
+                    });
                 }
                 if (pbFrame.has_opacity()) {
-                    EmitActionFrame<cocostudio::ActionFadeFrame>(
-                        actionNode, frameId, fadeSlot, [&](auto* fr) {
-                            fr->setOpacity(pbFrame.opacity());
-                        });
+                    EmitActionFrame<cocostudio::ActionFadeFrame>(actionNode, frameId, fadeSlot, [&](auto* fr) {
+                        fr->setOpacity(pbFrame.opacity());
+                    });
                 }
                 if (pbFrame.has_colorr() || pbFrame.has_colorg() || pbFrame.has_colorb()) {
-                    EmitActionFrame<cocostudio::ActionTintFrame>(
-                        actionNode, frameId, tintSlot, [&](auto* fr) {
-                            fr->setColor(MakeOptColor3B(pbFrame.has_colorr(), pbFrame.colorr(),
-                                                        pbFrame.has_colorg(), pbFrame.colorg(),
-                                                        pbFrame.has_colorb(), pbFrame.colorb()));
-                        });
+                    EmitActionFrame<cocostudio::ActionTintFrame>(actionNode, frameId, tintSlot, [&](auto* fr) {
+                        fr->setColor(MakeOptColor3B(pbFrame.has_colorr(), pbFrame.colorr(),
+                                                    pbFrame.has_colorg(), pbFrame.colorg(),
+                                                    pbFrame.has_colorb(), pbFrame.colorb()));
+                    });
                 }
             }
-
             actionObj->addActionNode(actionNode);
             actionNode->release();
         }
-
         actionVec.pushBack(actionObj);
         actionObj->release();
     }
 
     const std::vector<std::string> keys = BuildActionDictionaryKeys(sourceFileName);
-    group->registeredKeys               = keys;
+    group->registeredKeys = keys;
 
     AttachActionGuardToWidget(rootWidget, true, group);
-    for (ax::ui::Widget* targetWidget : boundTargets) {
-        AttachActionGuardToWidget(targetWidget, false, group);
-    }
+    for (ax::ui::Widget* targetWidget : boundTargets) AttachActionGuardToWidget(targetWidget, false, group);
 
     for (const std::string& key : keys) {
         if (auto it = actionMap->find(key); it != actionMap->end()) {
@@ -1464,9 +1195,7 @@ void RegisterGuiAnimations(const CSAnimation& anim,
     }
 }
 
-bool ValidateSceneParticlePlist(const std::string& rawPlistPath,
-                                const std::string& baseDir,
-                                std::string* outResolvedPlist) {
+bool ValidateSceneParticlePlist(const std::string& rawPlistPath, const std::string& baseDir, std::string* outResolvedPlist) {
     for (const std::string& cand : BuildRelativeCandidatePaths(rawPlistPath, baseDir)) {
         std::string xmlContent;
         if (!VerifyValidXmlPlistOnDisk(cand, &xmlContent)) continue;
@@ -1479,8 +1208,7 @@ bool ValidateSceneParticlePlist(const std::string& rawPlistPath,
                 !DoesAssetOrTextureVariantExist(JoinBaseAndRelativePath(plistDir, texFile)) &&
                 !DoesAssetOrTextureVariantExist(NormalizeAssetPath(texFile))) {
                 LogGuiWarnFmt("Skipping CCParticleSystemQuad '%s': missing particle texture '%s'",
-                              cand.c_str(),
-                              texFile.c_str());
+                              cand.c_str(), texFile.c_str());
                 return false;
             }
         }
@@ -1491,30 +1219,23 @@ bool ValidateSceneParticlePlist(const std::string& rawPlistPath,
 }
 
 void AddRenderComponent(cocos2d::CCNode* owner, cocos2d::CCNode* child, const std::string& name) {
-    if (owner && child) {
-        owner->addComponent(cocos2d::extension::CCComRender::create(child, name.c_str()));
-    }
+    if (owner && child) owner->addComponent(cocos2d::extension::CCComRender::create(child, name.c_str()));
 }
 
-void AttachSceneComponent(cocos2d::CCNode* node,
-                          const CSComponent& comp,
-                          const std::string& baseDir) {
+void AttachSceneComponent(cocos2d::CCNode* node, const CSComponent& comp, const std::string& baseDir) {
     if (!node) return;
-
     const std::string& cls      = comp.classname();
     const std::string& compName = comp.name();
 
-    std::string rawPath;
-    std::string rawPlist;
+    std::string rawPath, rawPlist;
     int32_t     resType = 0;
     if (comp.has_filedata()) {
         resType = comp.filedata().resourcetype();
-        if (comp.filedata().has_path()) rawPath = comp.filedata().path();
+        if (comp.filedata().has_path())  rawPath  = comp.filedata().path();
         if (comp.filedata().has_plist()) rawPlist = comp.filedata().plist();
     }
 
-    const std::string resPath =
-        (resType == 1) ? NormalizeAssetPath(rawPath) : ResolveLocalAssetPath(rawPath, baseDir);
+    const std::string resPath   = (resType == 1) ? NormalizeAssetPath(rawPath) : ResolveLocalAssetPath(rawPath, baseDir);
     const std::string plistPath = ResolveLocalAssetPath(rawPlist, baseDir);
 
     if (cls == "CCSprite") {
@@ -1527,8 +1248,7 @@ void AttachSceneComponent(cocos2d::CCNode* node,
                     sprite = cocos2d::CCSprite::createWithSpriteFrameName(resPath.c_str());
                 }
             }
-        } else if (!resPath.empty() &&
-                   CanLoadWidgetTexture(resPath, cocos2d::ui::UI_TEX_TYPE_LOCAL)) {
+        } else if (!resPath.empty() && CanLoadWidgetTexture(resPath, cocos2d::ui::UI_TEX_TYPE_LOCAL)) {
             sprite = cocos2d::CCSprite::create(resPath.c_str());
         }
         AddRenderComponent(node, sprite, compName);
@@ -1545,25 +1265,19 @@ void AttachSceneComponent(cocos2d::CCNode* node,
                     AddRenderComponent(node, ps, compName);
                 }
             } else {
-                LogGuiWarnFmt(
-                    "Skipping CCParticleSystemQuad::create: missing or invalid plist '%s' (base '%s')",
-                    rawPath.c_str(),
-                    baseDir.c_str());
+                LogGuiWarnFmt("Skipping CCParticleSystemQuad::create: missing or invalid plist '%s' (base '%s')",
+                              rawPath.c_str(), baseDir.c_str());
             }
         }
     } else if (cls == "CCArmature") {
         if (!resPath.empty()) {
-            if (!plistPath.empty()) {
-                XmlbArmatureLoader::AddDataFromXmlbFile(std::string(), plistPath, resPath);
-            } else {
-                XmlbArmatureLoader::AddDataFromXmlbFile(resPath, baseDir);
-            }
+            if (!plistPath.empty()) XmlbArmatureLoader::AddDataFromXmlbFile(std::string(), plistPath, resPath);
+            else XmlbArmatureLoader::AddDataFromXmlbFile(resPath, baseDir);
+
             const size_t slashPos = resPath.find_last_of('/');
             const size_t dotPos   = resPath.find_last_of('.');
             const size_t start    = (slashPos == std::string::npos) ? 0 : slashPos + 1;
-            const size_t len      = (dotPos == std::string::npos || dotPos < start)
-                                        ? std::string::npos
-                                        : (dotPos - start);
+            const size_t len      = (dotPos == std::string::npos || dotPos < start) ? std::string::npos : (dotPos - start);
             const std::string armName = resPath.substr(start, len);
 
             auto* armMgr = cocostudio::ArmatureDataManager::getInstance();
@@ -1571,23 +1285,20 @@ void AttachSceneComponent(cocos2d::CCNode* node,
                 if (auto* arm = cocos2d::extension::CCArmature::create(armName.c_str())) {
                     if (comp.has_selectedactionname() && !comp.selectedactionname().empty()) {
                         const std::string& actionName = comp.selectedactionname();
-                        auto*              anim       = arm->getAnimation();
-                        auto*              animData   = anim ? anim->getAnimationData() : nullptr;
-                        if (anim && animData &&
-                            animData->getMovement(actionName.c_str()) != nullptr) {
+                        auto* anim     = arm->getAnimation();
+                        auto* animData = anim ? anim->getAnimationData() : nullptr;
+                        if (anim && animData && animData->getMovement(actionName.c_str()) != nullptr) {
                             anim->play(actionName.c_str());
                         } else {
                             LogGuiWarnFmt("Skipping missing armature movement '%s' on '%s'",
-                                          actionName.c_str(),
-                                          armName.c_str());
+                                          actionName.c_str(), armName.c_str());
                         }
                     }
                     AddRenderComponent(node, arm, compName);
                 }
             } else {
                 LogGuiWarnFmt("Skipping CCArmature::create: armature '%s' not registered from '%s'",
-                              armName.c_str(),
-                              resPath.c_str());
+                              armName.c_str(), resPath.c_str());
             }
         }
     } else if (cls == "GUIComponent") {
@@ -1606,9 +1317,7 @@ void AttachSceneComponent(cocos2d::CCNode* node,
     } else if (cls == "CCComAttribute") {
         auto* attrComp = cocos2d::extension::CCComAttribute::create();
         attrComp->setName(compName.c_str());
-        if (!resPath.empty() && DoesExactAssetFileExist(resPath)) {
-            attrComp->parse(resPath.c_str());
-        }
+        if (!resPath.empty() && DoesExactAssetFileExist(resPath)) attrComp->parse(resPath.c_str());
         node->addComponent(attrComp);
     }
 }
@@ -1649,8 +1358,7 @@ cocos2d::ui::Widget* PbGuiLoader::CreateWidgetByClassName(const std::string& cla
 #endif
 }
 
-bool PbGuiLoader::LoadPlistSpriteFramesSafe(const std::string& plistPath,
-                                            const std::string& baseDir) {
+bool PbGuiLoader::LoadPlistSpriteFramesSafe(const std::string& plistPath, const std::string& baseDir) {
 #if defined(GCLIENT_ENABLE_COCOS2DX) || !defined(GCLIENT_STANDALONE_BUILD)
     if (plistPath.empty()) return false;
 
@@ -1659,10 +1367,8 @@ bool PbGuiLoader::LoadPlistSpriteFramesSafe(const std::string& plistPath,
     csData.set_path(plistPath);
 
     std::vector<std::string> candidates;
-    AppendUniquePath(candidates, ResolveCsDataPath(csData, baseDir, nullptr));
-    for (const std::string& c : BuildRelativeCandidatePaths(plistPath, baseDir)) {
-        AppendUniquePath(candidates, c);
-    }
+    appendUniqueString(candidates, ResolveCsDataPath(csData, baseDir, nullptr));
+    for (const std::string& c : BuildRelativeCandidatePaths(plistPath, baseDir)) appendUniqueString(candidates, c);
 
     for (const std::string& cand : candidates) {
         if (PlistbLoader::AddSpriteFramesWithBinary(cand)) return true;
@@ -1672,8 +1378,7 @@ bool PbGuiLoader::LoadPlistSpriteFramesSafe(const std::string& plistPath,
     if (!sfc) return false;
 
     for (const std::string& cand : candidates) {
-        const std::string xmlCand =
-            endsWithAsciiCI(cand, ".plistb") ? cand.substr(0, cand.size() - 1) : cand;
+        const std::string xmlCand = endsWithAsciiCI(cand, ".plistb") ? cand.substr(0, cand.size() - 1) : cand;
         if (!endsWithAsciiCI(xmlCand, ".plist")) continue;
 
         std::string xmlContent;
@@ -1684,27 +1389,21 @@ bool PbGuiLoader::LoadPlistSpriteFramesSafe(const std::string& plistPath,
 
         cocos2d::CCTexture2D* explicitTex = nullptr;
         if (!texName.empty()) {
-            explicitTex =
-                ProbeAndLoadTextureAcrossRoots(texName, ExtractDirectoryPrefix(xmlCand));
+            explicitTex = ProbeAndLoadTextureAcrossRoots(texName, ExtractDirectoryPrefix(xmlCand));
             if (!explicitTex) {
                 LogGuiWarnFmt("Skipping XML sprite sheet '%s': missing atlas texture '%s'",
-                              xmlCand.c_str(),
-                              texName.c_str());
+                              xmlCand.c_str(), texName.c_str());
                 continue;
             }
         }
 
-        if (explicitTex) {
-            sfc->addSpriteFramesWithFile(xmlCand.c_str(), explicitTex);
-        } else {
-            sfc->addSpriteFramesWithFile(xmlCand.c_str());
-        }
+        if (explicitTex) sfc->addSpriteFramesWithFile(xmlCand.c_str(), explicitTex);
+        else sfc->addSpriteFramesWithFile(xmlCand.c_str());
         return true;
     }
     return false;
 #else
-    (void)plistPath;
-    (void)baseDir;
+    (void)plistPath; (void)baseDir;
     return false;
 #endif
 }
@@ -1724,8 +1423,7 @@ cocos2d::ui::Widget* PbGuiLoader::WidgetFromPbFile(const std::string& fileName) 
         return nullptr;
     }
 
-    cocos2d::ui::Widget* widget =
-        WidgetFromPbBuffer(rawData, static_cast<size_t>(fileSize), baseDir, normInput);
+    cocos2d::ui::Widget* widget = WidgetFromPbBuffer(rawData, static_cast<size_t>(fileSize), baseDir, normInput);
     delete[] rawData;
     cocos2d::CCLog("widgetFromPbFile load %s end", pbPath.c_str());
     return widget;
@@ -1735,8 +1433,7 @@ cocos2d::ui::Widget* PbGuiLoader::WidgetFromPbFile(const std::string& fileName) 
 #endif
 }
 
-cocos2d::ui::Widget* PbGuiLoader::WidgetFromPbBuffer(const uint8_t* data,
-                                                     size_t size,
+cocos2d::ui::Widget* PbGuiLoader::WidgetFromPbBuffer(const uint8_t* data, size_t size,
                                                      const std::string& baseDir,
                                                      const std::string& sourceFileName) {
     if (!data || size == 0 || IsBtEncryptedBuffer(data, size)) return nullptr;
@@ -1751,90 +1448,54 @@ cocos2d::ui::Widget* PbGuiLoader::WidgetFromPbBuffer(const uint8_t* data,
     return CreateWidgetFromPbRoot(root, baseDir, sourceFileName);
 }
 
-cocos2d::ui::Widget* PbGuiLoader::CreateWidgetFromPbRoot(const CSGUIRoot& root,
-                                                         const std::string& baseDir,
+cocos2d::ui::Widget* PbGuiLoader::CreateWidgetFromPbRoot(const CSGUIRoot& root, const std::string& baseDir,
                                                          const std::string& sourceFileName) {
 #if defined(GCLIENT_ENABLE_COCOS2DX) || !defined(GCLIENT_STANDALONE_BUILD)
     const std::string normBaseDir = NormalizeAssetPath(baseDir);
-    for (int i = 0; i < root.textures_size(); ++i) {
-        LoadPlistSpriteFramesSafe(root.textures(i), normBaseDir);
-    }
+    for (int i = 0; i < root.textures_size(); ++i) LoadPlistSpriteFramesSafe(root.textures(i), normBaseDir);
     if (!root.has_widgettree()) return nullptr;
 
     cocos2d::ui::Widget* rootWidget = CreateWidgetFromPb(root.widgettree(), normBaseDir);
-    if (rootWidget) {
-        ClampAllTopLeftHeaderTitles(rootWidget);
-    }
-    if (root.has_animation()) {
-        RegisterGuiAnimations(root.animation(), sourceFileName, rootWidget);
-    }
+    if (rootWidget) ClampAllTopLeftHeaderTitles(rootWidget);
+    if (root.has_animation()) RegisterGuiAnimations(root.animation(), sourceFileName, rootWidget);
     return rootWidget;
 #else
-    (void)root;
-    (void)baseDir;
-    (void)sourceFileName;
+    (void)root; (void)baseDir; (void)sourceFileName;
     return nullptr;
 #endif
 }
 
-cocos2d::ui::Widget* PbGuiLoader::CreateWidgetFromPb(const CSWidget& pbWidget,
-                                                     const std::string& baseDir) {
+cocos2d::ui::Widget* PbGuiLoader::CreateWidgetFromPb(const CSWidget& pbWidget, const std::string& baseDir) {
 #if defined(GCLIENT_ENABLE_COCOS2DX) || !defined(GCLIENT_STANDALONE_BUILD)
-    const std::string   cls    = pbWidget.has_classname() ? pbWidget.classname() : "Widget";
-    const GuiWidgetKind kind   = ClassifyWidgetClass(cls);
-    const CSOptions&    opt    = pbWidget.options();
+    const std::string    cls    = pbWidget.has_classname() ? pbWidget.classname() : "Widget";
+    const GuiWidgetKind  kind   = ClassifyWidgetClass(cls);
+    const CSOptions&     opt    = pbWidget.options();
     cocos2d::ui::Widget* widget = CreateWidgetByClassName(cls);
     if (!widget) return nullptr;
 
     ApplyBaseWidgetOptions(widget, opt);
 
     switch (kind) {
-        case GuiWidgetKind::Button:
-            ApplyButtonOptions(static_cast<cocos2d::ui::Button*>(widget), opt, baseDir);
-            break;
-        case GuiWidgetKind::CheckBox:
-            ApplyCheckBoxOptions(static_cast<cocos2d::ui::CheckBox*>(widget), opt, baseDir);
-            break;
-        case GuiWidgetKind::ImageView:
-            ApplyImageViewOptions(static_cast<cocos2d::ui::ImageView*>(widget), opt, baseDir);
-            break;
-        case GuiWidgetKind::Label:
-            ApplyLabelOptions(static_cast<cocos2d::ui::Label*>(widget), opt);
-            break;
-        case GuiWidgetKind::LabelAtlas:
-            ApplyLabelAtlasOptions(static_cast<cocos2d::ui::LabelAtlas*>(widget), opt, baseDir);
-            break;
-        case GuiWidgetKind::LabelBMFont:
-            ApplyLabelBMFontOptions(static_cast<cocos2d::ui::LabelBMFont*>(widget), opt, baseDir);
-            break;
-        case GuiWidgetKind::LoadingBar:
-            ApplyLoadingBarOptions(static_cast<cocos2d::ui::LoadingBar*>(widget), opt, baseDir);
-            break;
-        case GuiWidgetKind::Slider:
-            ApplySliderOptions(static_cast<cocos2d::ui::Slider*>(widget), opt, baseDir);
-            break;
-        case GuiWidgetKind::TextField:
-            ApplyTextFieldOptions(static_cast<cocos2d::ui::TextField*>(widget), opt);
-            break;
+        case GuiWidgetKind::Button:      ApplyButtonOptions(static_cast<cocos2d::ui::Button*>(widget), opt, baseDir); break;
+        case GuiWidgetKind::CheckBox:    ApplyCheckBoxOptions(static_cast<cocos2d::ui::CheckBox*>(widget), opt, baseDir); break;
+        case GuiWidgetKind::ImageView:   ApplyImageViewOptions(static_cast<cocos2d::ui::ImageView*>(widget), opt, baseDir); break;
+        case GuiWidgetKind::Label:       ApplyLabelOptions(static_cast<cocos2d::ui::Label*>(widget), opt); break;
+        case GuiWidgetKind::LabelAtlas:  ApplyLabelAtlasOptions(static_cast<cocos2d::ui::LabelAtlas*>(widget), opt, baseDir); break;
+        case GuiWidgetKind::LabelBMFont: ApplyLabelBMFontOptions(static_cast<cocos2d::ui::LabelBMFont*>(widget), opt, baseDir); break;
+        case GuiWidgetKind::LoadingBar:  ApplyLoadingBarOptions(static_cast<cocos2d::ui::LoadingBar*>(widget), opt, baseDir); break;
+        case GuiWidgetKind::Slider:      ApplySliderOptions(static_cast<cocos2d::ui::Slider*>(widget), opt, baseDir); break;
+        case GuiWidgetKind::TextField:   ApplyTextFieldOptions(static_cast<cocos2d::ui::TextField*>(widget), opt); break;
         case GuiWidgetKind::Layout:
-        case GuiWidgetKind::PageView:
-            ApplyLayoutOptions(static_cast<cocos2d::ui::Layout*>(widget), opt, baseDir);
-            break;
-        case GuiWidgetKind::ScrollView:
-            ApplyScrollViewOptions(static_cast<cocos2d::ui::ScrollView*>(widget), opt, baseDir);
-            break;
-        case GuiWidgetKind::ListView:
-            ApplyListViewOptions(static_cast<cocos2d::ui::ListView*>(widget), opt, baseDir);
-            break;
-        case GuiWidgetKind::GenericWidget:
-            break;
+        case GuiWidgetKind::PageView:    ApplyLayoutOptions(static_cast<cocos2d::ui::Layout*>(widget), opt, baseDir); break;
+        case GuiWidgetKind::ScrollView:  ApplyScrollViewOptions(static_cast<cocos2d::ui::ScrollView*>(widget), opt, baseDir); break;
+        case GuiWidgetKind::ListView:    ApplyListViewOptions(static_cast<cocos2d::ui::ListView*>(widget), opt, baseDir); break;
+        case GuiWidgetKind::GenericWidget: break;
     }
 
     const bool parentIsNonLayout = (dynamic_cast<cocos2d::ui::Layout*>(widget) == nullptr);
     const cocos2d::CCSize  parentSize   = widget->getContentSize();
     const cocos2d::CCPoint parentAnchor = widget->getAnchorPoint();
-    const cocos2d::CCPoint parentAnchorOffset(parentSize.width * parentAnchor.x,
-                                              parentSize.height * parentAnchor.y);
+    const cocos2d::CCPoint parentAnchorOffset(parentSize.width * parentAnchor.x, parentSize.height * parentAnchor.y);
 
     for (int i = 0; i < pbWidget.children_size(); ++i) {
         const CSWidget&      childPb  = pbWidget.children(i);
@@ -1864,31 +1525,21 @@ cocos2d::ui::Widget* PbGuiLoader::CreateWidgetFromPb(const CSWidget& pbWidget,
                                                     child->getPositionY() + parentAnchorOffset.y));
             }
             widget->addChild(child);
-            SyncPercentSizeAndPosition(
-                child,
-                childOpt,
-                /*onlyWhenPercentMode=*/true,
-                parentIsNonLayout ? parentAnchor : cocos2d::CCPointZero);
-            if (parentIsNonLayout &&
-                child->getPositionType() != cocos2d::ui::PositionType::PERCENT &&
+            SyncPercentSizeAndPosition(child, childOpt, /*onlyWhenPercentMode=*/true,
+                                       parentIsNonLayout ? parentAnchor : cocos2d::CCPointZero);
+            if (parentIsNonLayout && child->getPositionType() != cocos2d::ui::PositionType::PERCENT &&
                 parentSize.width > 0.0f && parentSize.height > 0.0f) {
-                child->setPositionPercent(
-                    cocos2d::CCPoint(child->getPositionX() / parentSize.width,
-                                     child->getPositionY() / parentSize.height));
+                child->setPositionPercent(cocos2d::CCPoint(child->getPositionX() / parentSize.width,
+                                                           child->getPositionY() / parentSize.height));
             }
         }
     }
 
-    if (auto* layoutWidget = dynamic_cast<cocos2d::ui::Layout*>(widget)) {
-        TriggerLayoutPass(layoutWidget);
-    }
-    if (kind == GuiWidgetKind::Button) {
-        FitButtonTitleToBounds(static_cast<cocos2d::ui::Button*>(widget));
-    }
+    if (auto* layoutWidget = dynamic_cast<cocos2d::ui::Layout*>(widget)) TriggerLayoutPass(layoutWidget);
+    if (kind == GuiWidgetKind::Button) FitButtonTitleToBounds(static_cast<cocos2d::ui::Button*>(widget));
     return widget;
 #else
-    (void)pbWidget;
-    (void)baseDir;
+    (void)pbWidget; (void)baseDir;
     return nullptr;
 #endif
 }
@@ -1922,14 +1573,12 @@ cocos2d::CCNode* PbGuiLoader::SceneFromPbFile(const std::string& fileName) {
 #endif
 }
 
-cocos2d::CCNode* PbGuiLoader::CreateSceneFromPbRoot(const CSSceneRoot& root,
-                                                    const std::string& baseDir) {
+cocos2d::CCNode* PbGuiLoader::CreateSceneFromPbRoot(const CSSceneRoot& root, const std::string& baseDir) {
 #if defined(GCLIENT_ENABLE_COCOS2DX) || !defined(GCLIENT_STANDALONE_BUILD)
     auto* node = cocos2d::CCNode::create();
     if (!node) return nullptr;
 
-    node->setPosition(
-        cocos2d::CCPoint(static_cast<float>(root.x()), static_cast<float>(root.y())));
+    node->setPosition(cocos2d::CCPoint(static_cast<float>(root.x()), static_cast<float>(root.y())));
     node->setVisible(root.has_visible() ? root.visible() : true);
     if (root.has_objecttag()) node->setTag(root.objecttag());
     node->setLocalZOrder(root.zorder());
@@ -1937,28 +1586,22 @@ cocos2d::CCNode* PbGuiLoader::CreateSceneFromPbRoot(const CSSceneRoot& root,
     node->setScaleY(root.has_scaley() ? root.scaley() : 1.0f);
     node->setRotation(static_cast<float>(root.rotation()));
 
-    for (int i = 0; i < root.components_size(); ++i) {
-        AttachSceneComponent(node, root.components(i), baseDir);
-    }
+    for (int i = 0; i < root.components_size(); ++i) AttachSceneComponent(node, root.components(i), baseDir);
     for (int i = 0; i < root.gameobjects_size(); ++i) {
-        if (auto* child = CreateSceneFromPbRoot(root.gameobjects(i), baseDir)) {
-            node->addChild(child);
-        }
+        if (auto* child = CreateSceneFromPbRoot(root.gameobjects(i), baseDir)) node->addChild(child);
     }
     return node;
 #else
-    (void)root;
-    (void)baseDir;
+    (void)root; (void)baseDir;
     return nullptr;
 #endif
 }
 
-void PbGuiLoader::RebindClonedGuiAnimations(const cocos2d::ui::Widget* srcRoot,
-                                            cocos2d::ui::Widget* dstRoot) {
+void PbGuiLoader::RebindClonedGuiAnimations(const cocos2d::ui::Widget* srcRoot, cocos2d::ui::Widget* dstRoot) {
 #if defined(GCLIENT_ENABLE_COCOS2DX) || !defined(GCLIENT_STANDALONE_BUILD)
     if (!srcRoot || !dstRoot) return;
-    auto* comp = const_cast<cocos2d::ui::Widget*>(srcRoot)->getComponent("__gclient_action_root_guard__");
-    auto* guard = dynamic_cast<WidgetActionGuardComponent*>(comp);
+    auto* guard = dynamic_cast<WidgetActionGuardComponent*>(
+        const_cast<cocos2d::ui::Widget*>(srcRoot)->getComponent("__gclient_action_root_guard__"));
     if (!guard) return;
     for (const auto& grp : guard->groups()) {
         if (grp && grp->pbAnimation.actionlist_size() > 0) {
@@ -1966,8 +1609,7 @@ void PbGuiLoader::RebindClonedGuiAnimations(const cocos2d::ui::Widget* srcRoot,
         }
     }
 #else
-    (void)srcRoot;
-    (void)dstRoot;
+    (void)srcRoot; (void)dstRoot;
 #endif
 }
 
@@ -1975,12 +1617,8 @@ void PbGuiLoader::RebindClonedGuiAnimations(const cocos2d::ui::Widget* srcRoot,
 namespace {
 
 struct RootSpaceAabb {
-    float left   = 0.0f;
-    float right  = 0.0f;
-    float bottom = 0.0f;
-    float top    = 0.0f;
-    bool  valid  = false;
-
+    float left = 0.0f, right = 0.0f, bottom = 0.0f, top = 0.0f;
+    bool  valid = false;
     float width() const noexcept { return right - left; }
     float height() const noexcept { return top - bottom; }
     float centerY() const noexcept { return 0.5f * (bottom + top); }
@@ -1990,30 +1628,18 @@ RootSpaceAabb ComputeNodeAabbInRoot(ax::ui::Widget* root, ax::Node* node) {
     RootSpaceAabb out{};
     if (!root || !node) return out;
     const ax::Vec2 sz = node->getContentSize();
-    if (!std::isfinite(sz.x) || !std::isfinite(sz.y) || sz.x <= 0.0f || sz.y <= 0.0f) {
-        return out;
-    }
+    if (!std::isfinite(sz.x) || !std::isfinite(sz.y) || sz.x <= 0.0f || sz.y <= 0.0f) return out;
     const ax::Vec2 c00 = root->convertToNodeSpace(node->convertToWorldSpace(ax::Vec2(0.0f, 0.0f)));
     const ax::Vec2 c10 = root->convertToNodeSpace(node->convertToWorldSpace(ax::Vec2(sz.x, 0.0f)));
     const ax::Vec2 c01 = root->convertToNodeSpace(node->convertToWorldSpace(ax::Vec2(0.0f, sz.y)));
     const ax::Vec2 c11 = root->convertToNodeSpace(node->convertToWorldSpace(ax::Vec2(sz.x, sz.y)));
-    if (!std::isfinite(c00.x) || !std::isfinite(c00.y) ||
-        !std::isfinite(c11.x) || !std::isfinite(c11.y)) {
-        return out;
-    }
+    if (!std::isfinite(c00.x) || !std::isfinite(c00.y) || !std::isfinite(c11.x) || !std::isfinite(c11.y)) return out;
     out.left   = std::min({c00.x, c10.x, c01.x, c11.x});
     out.right  = std::max({c00.x, c10.x, c01.x, c11.x});
     out.bottom = std::min({c00.y, c10.y, c01.y, c11.y});
     out.top    = std::max({c00.y, c10.y, c01.y, c11.y});
     out.valid  = (out.width() > 0.5f && out.height() > 0.5f);
     return out;
-}
-
-bool ContainsAnySubstring(std::string_view hayLower, std::initializer_list<std::string_view> needles) {
-    for (std::string_view n : needles) {
-        if (!n.empty() && hayLower.find(n) != std::string_view::npos) return true;
-    }
-    return false;
 }
 
 bool IsDescendantOf(const ax::Node* node, const ax::Node* ancestor) noexcept {
@@ -2029,54 +1655,40 @@ ax::ui::Widget* FindFullScreenHeaderRoot(ax::ui::Widget* start) noexcept {
     for (ax::Node* p = start; p != nullptr; p = p->getParent()) {
         if (auto* w = dynamic_cast<ax::ui::Widget*>(p)) {
             const ax::Vec2 sz = w->getContentSize();
-            if (sz.x >= 960.0f && sz.y >= 560.0f) {
-                best = w;
-            }
+            if (sz.x >= 960.0f && sz.y >= 560.0f) best = w;
         }
     }
     return best;
 }
 
-bool FindTopLeftBackButton(ax::ui::Widget* root,
-                           ax::Node* cur,
-                           int depth,
-                           ax::ui::Button*& outBtn,
-                           RootSpaceAabb& outBox) {
+bool FindTopLeftBackButton(ax::ui::Widget* root, ax::Node* cur, int depth,
+                           ax::ui::Button*& outBtn, RootSpaceAabb& outBox) {
     if (!root || !cur || depth > 5 || !cur->isVisible()) return false;
     const float rootH = root->getContentSize().height;
     if (auto* btn = dynamic_cast<ax::ui::Button*>(cur)) {
         const RootSpaceAabb box = ComputeNodeAabbInRoot(root, btn);
-        if (box.valid &&
-            box.left >= -25.0f && box.left <= 45.0f &&
+        if (box.valid && box.left >= -25.0f && box.left <= 45.0f &&
             box.right >= 65.0f && box.right <= 170.0f &&
             box.width() >= 40.0f && box.width() <= 175.0f &&
             box.height() >= 30.0f && box.height() <= 110.0f &&
             box.centerY() >= rootH - 72.0f && box.centerY() <= rootH + 12.0f) {
-            const std::string nmLower = toLowerAscii(btn->getName());
+            const std::string nmLower   = toLowerAscii(btn->getName());
             const std::string fileLower = toLowerAscii(btn->getNormalFile().file);
-            const bool namedBack = ContainsAnySubstring(
-                nmLower, {"back", "exit", "close", "return", "quit", "fanhui", "leave"});
-            const bool texBack = ContainsAnySubstring(
-                fileLower, {"back", "exit", "close", "return", "fanhui"});
+            const bool namedBack = containsAnySubstring(nmLower, {"back", "exit", "close", "return", "quit", "fanhui", "leave"});
+            const bool texBack   = containsAnySubstring(fileLower, {"back", "exit", "close", "return", "fanhui"});
             const bool cornerPos = (box.left <= 18.0f && box.centerY() >= rootH - 58.0f);
-            if (namedBack || texBack || cornerPos) {
-                if (!outBtn || box.right > outBox.right) {
-                    outBtn = btn;
-                    outBox = box;
-                }
+            if ((namedBack || texBack || cornerPos) && (!outBtn || box.right > outBox.right)) {
+                outBtn = btn;
+                outBox = box;
             }
         }
     }
-    for (ax::Node* ch : cur->getChildren()) {
-        FindTopLeftBackButton(root, ch, depth + 1, outBtn, outBox);
-    }
+    for (ax::Node* ch : cur->getChildren()) FindTopLeftBackButton(root, ch, depth + 1, outBtn, outBox);
     return outBtn != nullptr;
 }
 
 bool IsEligibleTopLeftTitleWidget(ax::ui::Widget* candidate, const ax::ui::Button* backBtn) {
-    if (!candidate || !candidate->isVisible() || IsDescendantOf(candidate, backBtn)) {
-        return false;
-    }
+    if (!candidate || !candidate->isVisible() || IsDescendantOf(candidate, backBtn)) return false;
     for (const ax::Node* p = candidate->getParent(); p != nullptr; p = p->getParent()) {
         if (dynamic_cast<const ax::ui::Button*>(p) != nullptr ||
             dynamic_cast<const ax::ui::ScrollView*>(p) != nullptr) {
@@ -2085,7 +1697,7 @@ bool IsEligibleTopLeftTitleWidget(ax::ui::Widget* candidate, const ax::ui::Butto
     }
 
     const std::string nmLower = toLowerAscii(candidate->getName());
-    if (ContainsAnySubstring(nmLower, {
+    if (containsAnySubstring(nmLower, {
             "bg", "back", "close", "exit", "return", "btn", "button",
             "icon", "red", "point", "tip", "line", "frame", "bar",
             "num", "count", "lv", "level", "vip", "power", "fight",
@@ -2096,45 +1708,34 @@ bool IsEligibleTopLeftTitleWidget(ax::ui::Widget* candidate, const ax::ui::Butto
     if (auto* iv = dynamic_cast<ax::ui::ImageView*>(candidate)) {
         if (iv->isScale9Enabled()) return false;
         const std::string rfLower = toLowerAscii(iv->getRenderFile().file);
-        if (ContainsAnySubstring(rfLower, {
-                "bg", "_di.", "_di_", "back", "close", "exit", "frame",
-                "line", "red", "btn", "button", "icon", "bar"})) {
+        if (containsAnySubstring(rfLower, {"bg", "_di.", "_di_", "back", "close", "exit", "frame",
+                                           "line", "red", "btn", "button", "icon", "bar"})) {
             return false;
         }
-        const bool nameMatches = ContainsAnySubstring(
-            nmLower, {"title", "word", "name", "begin", "caption"});
-        const bool texMatches = ContainsAnySubstring(
-            rfLower, {"title", "/word/", "_word_"});
-        return nameMatches || texMatches;
+        return containsAnySubstring(nmLower, {"title", "word", "name", "begin", "caption"}) ||
+               containsAnySubstring(rfLower, {"title", "/word/", "_word_"});
     }
 
     if (auto* txt = dynamic_cast<ax::ui::Text*>(candidate)) {
         if (txt->getString().empty()) return false;
-        const bool nameMatches = ContainsAnySubstring(
-            nmLower, {"title", "name", "begin", "caption"});
-        return nameMatches || (txt->getFontSize() >= 22.0f);
+        return containsAnySubstring(nmLower, {"title", "name", "begin", "caption"}) || (txt->getFontSize() >= 22.0f);
     }
-
     return false;
 }
 
-void ClampSingleTitleAgainstBackBtn(ax::ui::Widget* root,
-                                    ax::ui::Widget* candidate,
-                                    const ax::ui::Button* backBtn,
-                                    const RootSpaceAabb& btnBox) {
-    if (!root || !candidate || !backBtn) return;
-    if (!IsEligibleTopLeftTitleWidget(candidate, backBtn)) return;
-
+void ClampSingleTitleAgainstBackBtn(ax::ui::Widget* root, ax::ui::Widget* candidate,
+                                    const ax::ui::Button* backBtn, const RootSpaceAabb& btnBox) {
+    if (!root || !candidate || !backBtn || !IsEligibleTopLeftTitleWidget(candidate, backBtn)) return;
     ax::Node* parent = candidate->getParent();
     if (!parent) return;
 
     const float rootH = root->getContentSize().height;
     const RootSpaceAabb wBox = ComputeNodeAabbInRoot(root, candidate);
-    if (!wBox.valid) return;
-    if (wBox.width() < 24.0f || wBox.width() > 480.0f) return;
-    if (wBox.height() < 10.0f || wBox.height() > 52.0f) return;
-    if (wBox.centerY() < rootH - 68.0f) return;
-    if (std::abs(wBox.centerY() - btnBox.centerY()) > 22.0f) return;
+    if (!wBox.valid || wBox.width() < 24.0f || wBox.width() > 480.0f ||
+        wBox.height() < 10.0f || wBox.height() > 52.0f ||
+        wBox.centerY() < rootH - 68.0f || std::abs(wBox.centerY() - btnBox.centerY()) > 22.0f) {
+        return;
+    }
 
     const float targetLeft = btnBox.right + 4.0f;
     if (wBox.left < 12.0f || wBox.left >= targetLeft - 0.5f) return;
@@ -2149,27 +1750,17 @@ void ClampSingleTitleAgainstBackBtn(ax::ui::Widget* root,
     candidate->setPositionX(newX);
     if (candidate->getPositionType() == ax::ui::Widget::PositionType::PERCENT) {
         const float pw = parent->getContentSize().width;
-        if (pw > 0.0f) {
-            candidate->setPositionPercent(
-                ax::Vec2(newX / pw, candidate->getPositionPercent().y));
-        }
+        if (pw > 0.0f) candidate->setPositionPercent(ax::Vec2(newX / pw, candidate->getPositionPercent().y));
     }
 }
 
-void WalkAndClampHeaderTitles(ax::ui::Widget* root,
-                              ax::Node* cur,
-                              int depth,
-                              const ax::ui::Button* backBtn,
-                              const RootSpaceAabb& btnBox) {
+void WalkAndClampHeaderTitles(ax::ui::Widget* root, ax::Node* cur, int depth,
+                              const ax::ui::Button* backBtn, const RootSpaceAabb& btnBox) {
     if (!cur || depth > 7) return;
-    if (auto* w = dynamic_cast<ax::ui::Widget*>(cur)) {
-        if (w != root) {
-            ClampSingleTitleAgainstBackBtn(root, w, backBtn, btnBox);
-        }
+    if (auto* w = dynamic_cast<ax::ui::Widget*>(cur); w && w != root) {
+        ClampSingleTitleAgainstBackBtn(root, w, backBtn, btnBox);
     }
-    for (ax::Node* ch : cur->getChildren()) {
-        WalkAndClampHeaderTitles(root, ch, depth + 1, backBtn, btnBox);
-    }
+    for (ax::Node* ch : cur->getChildren()) WalkAndClampHeaderTitles(root, ch, depth + 1, backBtn, btnBox);
 }
 
 } // namespace
@@ -2209,15 +1800,12 @@ void PbGuiLoader::ClampAllTopLeftHeaderTitles(cocos2d::ui::Widget* rootWidget) {
 
 std::string PbGuiLoader::NormalizeVietnameseUiText(std::string s) {
     if (s.empty()) return s;
-    bool hasHigh = false;
-    for (unsigned char c : s) {
-        if (c >= 0x80u) { hasHigh = true; break; }
-    }
+    const bool hasHigh = std::any_of(s.begin(), s.end(), [](unsigned char c) { return c >= 0x80u; });
     if (hasHigh) {
         std::string out;
         out.reserve(s.size() + 8);
         const size_t n = s.size();
-        for (size_t i = 0; i < n; ) {
+        for (size_t i = 0; i < n;) {
             const unsigned char b0 = static_cast<unsigned char>(s[i]);
             if (b0 == 0xC2u && i + 1 < n && static_cast<unsigned char>(s[i + 1]) == 0xB7u) {
                 out += " - ";
@@ -2225,51 +1813,21 @@ std::string PbGuiLoader::NormalizeVietnameseUiText(std::string s) {
             } else if (i + 2 < n) {
                 const unsigned char b1 = static_cast<unsigned char>(s[i + 1]);
                 const unsigned char b2 = static_cast<unsigned char>(s[i + 2]);
-                if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x81u) { // 、
-                    out += ", ";
-                    i += 3;
-                } else if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x82u) { // 。
-                    out += ". ";
-                    i += 3;
-                } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x9Au) { // ：
-                    out += ":";
-                    i += 3;
-                } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x8Cu) { // ，
-                    out += ", ";
-                    i += 3;
-                } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x81u) { // ！
-                    out += "!";
-                    i += 3;
-                } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x9Fu) { // ？
-                    out += "?";
-                    i += 3;
-                } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x9Bu) { // ；
-                    out += "; ";
-                    i += 3;
-                } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x88u) { // （
-                    out += "(";
-                    i += 3;
-                } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x89u) { // ）
-                    out += ")";
-                    i += 3;
-                } else if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x90u) { // 【
-                    out += "[";
-                    i += 3;
-                } else if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x91u) { // 】
-                    out += "]";
-                    i += 3;
-                } else if (b0 == 0xE3u && b1 == 0x80u && (b2 == 0x8Au || b2 == 0x8Bu)) { // 《 》
-                    out += "\"";
-                    i += 3;
-                } else if (b0 == 0xE2u && b1 == 0x80u && b2 == 0xBBu) { // ※
-                    out += "- ";
-                    i += 3;
-                } else if (b0 == 0xE2u && b1 == 0x80u && (b2 == 0x93u || b2 == 0x94u || b2 == 0xA2u)) { // – — •
-                    out += "-";
-                    i += 3;
-                } else {
-                    out.push_back(s[i++]);
-                }
+                if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x81u)      { out += ", "; i += 3; } // 、
+                else if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x82u) { out += ". "; i += 3; } // 。
+                else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x9Au) { out += ":";  i += 3; } // ：
+                else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x8Cu) { out += ", "; i += 3; } // ，
+                else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x81u) { out += "!";  i += 3; } // ！
+                else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x9Fu) { out += "?";  i += 3; } // ？
+                else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x9Bu) { out += "; "; i += 3; } // ；
+                else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x88u) { out += "(";  i += 3; } // （
+                else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x89u) { out += ")";  i += 3; } // ）
+                else if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x90u) { out += "[";  i += 3; } // 【
+                else if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x91u) { out += "]";  i += 3; } // 】
+                else if (b0 == 0xE3u && b1 == 0x80u && (b2 == 0x8Au || b2 == 0x8Bu)) { out += "\""; i += 3; } // 《 》
+                else if (b0 == 0xE2u && b1 == 0x80u && b2 == 0xBBu) { out += "- "; i += 3; } // ※
+                else if (b0 == 0xE2u && b1 == 0x80u && (b2 == 0x93u || b2 == 0x94u || b2 == 0xA2u)) { out += "-"; i += 3; } // – — •
+                else out.push_back(s[i++]);
             } else {
                 out.push_back(s[i++]);
             }
@@ -2304,5 +1862,4 @@ std::string PbGuiLoader::NormalizeVietnameseUiText(std::string s) {
     return s;
 }
 
-} // namespace assets
-} // namespace gclient
+} // namespace gclient::assets

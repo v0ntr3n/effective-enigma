@@ -1,9 +1,6 @@
-//! Compact runtime loader for M3 authentic game tables (`src/data/m3_tables.tsv`)
-//! replacing 9,898 lines of generated Rust static arrays.
+//! Compact runtime loader for M3 authentic game tables unpacked from `gserver_tables.bin.z`.
 
 use std::sync::LazyLock;
-
-const M3_TABLES_TSV: &str = include_str!("data/m3_tables.tsv");
 
 struct M3Tables {
     monster_skill_pairs: Vec<(u32, u32)>,
@@ -18,7 +15,7 @@ struct M3Tables {
 static TABLES: LazyLock<M3Tables> = LazyLock::new(|| {
     let mut t = M3Tables {
         monster_skill_pairs: Vec::with_capacity(384),
-        monster_skill_index: Vec::with_capacity(48_000),
+        monster_skill_index: Vec::with_capacity(27_100),
         stage_extra_monsters: Vec::with_capacity(24),
         function_node_rules: Vec::with_capacity(270),
         tm_function_node_rules: Vec::with_capacity(260),
@@ -26,7 +23,7 @@ static TABLES: LazyLock<M3Tables> = LazyLock::new(|| {
         tm_strongh_daily_limits: Vec::with_capacity(2_650),
     };
     let mut sec = "";
-    for raw in M3_TABLES_TSV.lines() {
+    for raw in crate::data_section("m3_tables.tsv").lines() {
         let line = raw.trim();
         if line.is_empty() {
             continue;
@@ -49,36 +46,29 @@ static TABLES: LazyLock<M3Tables> = LazyLock::new(|| {
             }
             "STAGE_EXTRA_MONSTERS" => {
                 if let (Some(sid), Some(mids)) = (it.next().and_then(|s| s.parse().ok()), it.next()) {
-                    let list = mids.split(',').filter_map(|s| s.parse().ok()).collect();
-                    t.stage_extra_monsters.push((sid, list));
+                    t.stage_extra_monsters.push((sid, mids.split(',').filter_map(|s| s.parse().ok()).collect()));
                 }
             }
-            "FUNCTION_NODE_RULES" => {
+            "FUNCTION_NODE_RULES" | "TM_FUNCTION_NODE_RULES" => {
                 if let (Some(a), Some(b), Some(c)) = (
                     it.next().and_then(|s| s.parse().ok()),
                     it.next().and_then(|s| s.parse().ok()),
                     it.next().and_then(|s| s.parse().ok()),
                 ) {
-                    t.function_node_rules.push((a, b, c));
+                    if sec == "FUNCTION_NODE_RULES" {
+                        t.function_node_rules.push((a, b, c));
+                    } else {
+                        t.tm_function_node_rules.push((a, b, c));
+                    }
                 }
             }
-            "TM_FUNCTION_NODE_RULES" => {
-                if let (Some(a), Some(b), Some(c)) = (
-                    it.next().and_then(|s| s.parse().ok()),
-                    it.next().and_then(|s| s.parse().ok()),
-                    it.next().and_then(|s| s.parse().ok()),
-                ) {
-                    t.tm_function_node_rules.push((a, b, c));
-                }
-            }
-            "STRONGH_DAILY_LIMITS" => {
+            "STRONGH_DAILY_LIMITS" | "TM_STRONGH_DAILY_LIMITS" => {
                 if let (Some(a), Some(b)) = (it.next().and_then(|s| s.parse().ok()), it.next().and_then(|s| s.parse().ok())) {
-                    t.strongh_daily_limits.push((a, b));
-                }
-            }
-            "TM_STRONGH_DAILY_LIMITS" => {
-                if let (Some(a), Some(b)) = (it.next().and_then(|s| s.parse().ok()), it.next().and_then(|s| s.parse().ok())) {
-                    t.tm_strongh_daily_limits.push((a, b));
+                    if sec == "STRONGH_DAILY_LIMITS" {
+                        t.strongh_daily_limits.push((a, b));
+                    } else {
+                        t.tm_strongh_daily_limits.push((a, b));
+                    }
                 }
             }
             _ => {}
