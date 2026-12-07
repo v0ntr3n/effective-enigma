@@ -366,9 +366,14 @@ a._right_country=nil
 a._use_type=nil
 end
 function getLeftSwapTimes(a)
-local b=a:getMaxSwapTimes()
-local c=a._have_swap_times or 0
-return b-c
+local b=tonumber(a:getMaxSwapTimes())or 0
+local raw=a._have_swap_times
+local c=0
+if type(raw)=="number"then c=raw
+elseif type(raw)=="string"then c=tonumber(raw)or 0
+elseif type(raw)=="table"then c=tonumber(raw.swap_num or raw.num or raw.count or raw[1])or 0
+end
+return math.max(0,b-c)
 end
 function getMaxSwapTimes(a)
 local b=g.databaseManager.currentConfigReader:getConfig()
@@ -1941,6 +1946,14 @@ a._list_adapter=nil
 a._lst_select_index=nil
 a._cur_select_index=nil
 a:removeNoter()
+if a._ownSwapRes then
+a._ownSwapRes=nil
+g.assetManager:removeRes("common/qizhiTX_qun")
+g.assetManager:removeRes("common/qizhiTX_wuguo")
+g.assetManager:removeRes("common/qizhiTX_shuguo")
+g.assetManager:removeRes("common/qizhiTX_weiguo")
+g.assetManager:removeRes("common/zhenyingzhuanhuanTX_xuanzhong")
+end
 super.dispose(a)
 end
 _B(_M,"removeNoter",864)
@@ -1955,6 +1968,14 @@ a:dataReady()
 end
 _B(_M,"addNoter",1459)
 function dataReady(a)
+if not(CCArmatureDataManager and CCArmatureDataManager:sharedArmatureDataManager():getAnimationData("qizhiTX_weiguo"))then
+a._ownSwapRes=true
+g.assetManager:loadRes("common/qizhiTX_qun")
+g.assetManager:loadRes("common/qizhiTX_wuguo")
+g.assetManager:loadRes("common/qizhiTX_shuguo")
+g.assetManager:loadRes("common/qizhiTX_weiguo")
+g.assetManager:loadRes("common/zhenyingzhuanhuanTX_xuanzhong")
+end
 a:initLayout()
 a:addNoter()
 a:refreshItems()

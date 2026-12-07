@@ -184,8 +184,9 @@ g.assetManager:addSpriteFrameByName("UI_cuplicate")
 super.ctor(a,b)
 a:_initLayout()
 a._timerId=g.timerManager:addTimer(0.5,a._motion2End,nil,1,a)
+c=type(c)=="table"and c or{}
 a.cb=c["cb"]
-a:_freshLayout(c.kind)
+a:_freshLayout(c.kind or CopyConsts.COPY_KIND_NORMAL)
 a._layout:setOpacity(128)
 g.uiEffectUtil:playFadeInAndMoveTo(a._layout,1,5,147,0)
 end
@@ -197,7 +198,7 @@ local d=function()
 a:close()
 end
 c:addObject(CCCallFunc:create(d))
-a._layout:runAction(CCSequence:create(c))
+if a._layout and not(tolua and tolua.isnull and tolua.isnull(a._layout))then a._layout:runAction(CCSequence:create(c))else a:close()end
 end
 function _freshLayout(a,b)
 local c=string.format("%s%s.png",g.resPathConst.PublicWordSource,a:_getNameImgByKind(b))

@@ -651,13 +651,11 @@ local b=a:isBoxRewardCanGet()
 if b then
 return b
 end
-local c=a:getLeftAttackTimes()
+local c=tonumber(a:getLeftAttackTimes())or 0
 if c>0 then
 return true
 end
-if a._requireIsOkForRed~=false then
 return false
-end
 end
 _B(_M,"updateRedState",2) end)
 _R("game/gamedata/base/BaseSingleRechargeData",function(...) module(...,_SC"BindableData",_PS)

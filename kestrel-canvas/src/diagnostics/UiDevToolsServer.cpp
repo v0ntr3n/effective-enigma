@@ -376,6 +376,62 @@ const char* inspectRendererSpriteFailure(ax::Sprite* sp,
     return nullptr;
 }
 
+bool isStretchableUtilityAsset(std::string_view asset) noexcept {
+    std::string lower(asset);
+    std::transform(lower.begin(), lower.end(), lower.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return lower.find("toumingtu") != std::string::npos ||
+           lower.find("zhezhao") != std::string::npos ||
+           lower.find("mask") != std::string::npos ||
+           lower.find("black") != std::string::npos ||
+           lower.find("heise") != std::string::npos ||
+           lower.find("blank") != std::string::npos ||
+           lower.find("shadow") != std::string::npos ||
+           lower.find("yinying") != std::string::npos ||
+           lower.find("fenge") != std::string::npos ||
+           lower.find("line") != std::string::npos ||
+           lower.find("progress") != std::string::npos;
+}
+
+std::string inspectNonScale9Distortion(ax::ui::Widget* w,
+                                       bool isScale9,
+                                       ax::Sprite* sp,
+                                       std::string_view asset) {
+    if (!w || isScale9 || !sp || asset.empty() || isPlaceholderEditorAsset(asset) ||
+        isStretchableUtilityAsset(asset)) {
+        return {};
+    }
+    const ax::Vec2 wsz = w->getContentSize();
+    const ax::Vec2 tsz = sp->getTextureRect().size;
+    if (wsz.width < 12.0f || wsz.height < 12.0f || tsz.width < 28.0f || tsz.height < 28.0f) {
+        return {};
+    }
+    const float texAr = tsz.width / tsz.height;
+    const float widAr = wsz.width / wsz.height;
+    const float arDiff = (std::max)(texAr / widAr, widAr / texAr);
+    if (std::abs(wsz.width - 80.0f) < 0.5f && std::abs(wsz.height - 80.0f) < 0.5f &&
+        (tsz.width >= 120.0f || tsz.height >= 120.0f) && arDiff > 1.18f) {
+        char buf[96];
+        std::snprintf(buf, sizeof(buf), "placeholder_80x80_squash(tex=%.0fx%.0f)", tsz.width, tsz.height);
+        return buf;
+    }
+    if (std::abs(wsz.width - 103.0f) < 0.5f && std::abs(wsz.height - 40.0f) < 0.5f &&
+        (tsz.width >= 140.0f || tsz.height >= 65.0f) && arDiff > 1.18f) {
+        char buf[96];
+        std::snprintf(buf, sizeof(buf), "placeholder_103x40_squash(tex=%.0fx%.0f)", tsz.width, tsz.height);
+        return buf;
+    }
+    if (!w->isIgnoreContentAdaptWithSize()) {
+        if (arDiff > 1.75f) {
+            char buf[112];
+            std::snprintf(buf, sizeof(buf), "non_scale9_aspect_distortion(wid=%.0fx%.0f,tex=%.0fx%.0f)",
+                          wsz.width, wsz.height, tsz.width, tsz.height);
+            return buf;
+        }
+    }
+    return {};
+}
+
 void walkVisualAuditTree(ax::Node* node,
                          const std::string& parentPath,
                          int depth,
@@ -428,6 +484,9 @@ void walkVisualAuditTree(ax::Node* node,
                 ax::Sprite* sp = s9 ? s9->getSprite() : dynamic_cast<ax::Sprite*>(img->getVirtualRenderer());
                 if (const char* why = inspectRendererSpriteFailure(sp, whiteTex, dummyTex)) {
                     recordIssue(why, rf.file);
+                } else if (std::string dist = inspectNonScale9Distortion(img, img->isScale9Enabled(), sp, rf.file);
+                           !dist.empty()) {
+                    recordIssue(std::move(dist), rf.file);
                 }
             }
         } else if (auto* btn = dynamic_cast<ax::ui::Button*>(node)) {
@@ -437,6 +496,9 @@ void walkVisualAuditTree(ax::Node* node,
                 ax::Sprite* sp = s9 ? s9->getSprite() : nullptr;
                 if (const char* why = inspectRendererSpriteFailure(sp, whiteTex, dummyTex)) {
                     recordIssue(why, nf.file);
+                } else if (std::string dist = inspectNonScale9Distortion(btn, btn->isScale9Enabled(), sp, nf.file);
+                           !dist.empty()) {
+                    recordIssue(std::move(dist), nf.file);
                 }
             }
         } else if (auto* bar = dynamic_cast<ax::ui::LoadingBar*>(node)) {

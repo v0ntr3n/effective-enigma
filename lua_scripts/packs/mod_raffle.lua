@@ -3291,6 +3291,7 @@ a._img_bg:setVisible(false)
 a:initList()
 end
 function setState(a,b)
+if not a._img_bg or not a._btn_open then return end
 if b then
 a._img_bg:setPosition(ccp(167,460))
 a._img_bg:setVisible(true)

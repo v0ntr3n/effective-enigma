@@ -633,8 +633,14 @@ a:clearRedPoint()
 a:removeArmature()
 a.img_icon:setVisible(true)
 a._data=b
+if b.title_icon and b.title_icon~=""then
 a.img_title:loadTexture(string.format("%s%s.png",g.resPathConst.Icon,b.title_icon))
+end
+if b.icon and b.icon~=""then
 a.img_icon:loadTexture(string.format("%s%s.png",g.resPathConst.Icon,b.icon))
+else
+a.img_icon:setVisible(false)
+end
 a:checkOpen()
 a:checkRedPoint()
 a:checkShowTip()

@@ -153,7 +153,7 @@ function _forceClearDataLoading(a)
 a._dataLoadingShowCount=0
 a._dataLoadingKeyMap={}
 if a._dataLoading then
-a._dataLoading:hide()
+if a._dataLoading and type(a._dataLoading.hide)=='function' then a._dataLoading:hide() end
 end
 a._dataLoading=nil
 a:_resetLoadingType(NONE_LOADING_TYPE)

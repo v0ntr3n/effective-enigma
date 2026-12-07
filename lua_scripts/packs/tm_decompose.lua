@@ -1370,18 +1370,18 @@ a.bt_refinery_yanwu:setTag(DecomposeConst.BUTTON_REFINERY_YANWU)
 a.bt_reborn_counsellorArm:setTag(DecomposeConst.BUTTON_REBORN_COUNSELLOR_ARM)
 a.bt_reborn_soulStone:setTag(DecomposeConst.BUTTON_REBORN_SOUL_STONE)
 a.bt_reborn_soulJade:setTag(DecomposeConst.BUTTON_REBORN_SOUL_JADE)
-a.bt_refinery_hero:setTitleText(string.format("%s%s",lang("decompose_hero"),lang("decompose_refinery_tip")))
-a.bt_refinery_arm:setTitleText(string.format("%s%s",lang("decompose_arm"),lang("decompose_refinery_tip")))
-a.bt_reborn_hero:setTitleText(string.format("%s%s",lang("decompose_hero"),lang("decompose_reborn_tip")))
-a.bt_reborn_arm:setTitleText(string.format("%s%s",lang("decompose_arm"),lang("decompose_reborn_tip")))
-a.bt_reborn_treasure:setTitleText(string.format("%s%s",lang("decompose_treasure"),lang("decompose_reborn_tip")))
-a.bt_compose_treasure:setTitleText(string.format("%s%s",lang("decompose_treasure"),lang("decompose_compose_tip")))
-a.bt_refinery_awake:setTitleText(string.format("%s%s",lang("decompose_awake"),lang("decompose_refinery_tip")))
-a.bt_reborn_awake:setTitleText(string.format("%s%s",lang("decompose_awake"),lang("decompose_reborn_tip")))
-a.bt_reborn_spirit:setTitleText(string.format("%s%s",lang("decompose_spirit"),lang("decompose_reborn_tip")))
-a.bt_refinery_pet:setTitleText(string.format("%s%s",lang("decompose_pet"),lang("decompose_refinery_tip")))
-a.bt_reborn_pet:setTitleText(string.format("%s%s",lang("decompose_pet"),lang("decompose_reborn_tip")))
-a.bt_refinery_spirit:setTitleText(string.format("%s%s",lang("decompose_spirit"),lang("decompose_refinery_tip")))
+a.bt_refinery_hero:setTitleText(string.format("%s %s",lang("decompose_hero"),lang("decompose_refinery_tip")))
+a.bt_refinery_arm:setTitleText(string.format("%s %s",lang("decompose_arm"),lang("decompose_refinery_tip")))
+a.bt_reborn_hero:setTitleText(string.format("%s %s",lang("decompose_hero"),lang("decompose_reborn_tip")))
+a.bt_reborn_arm:setTitleText(string.format("%s %s",lang("decompose_arm"),lang("decompose_reborn_tip")))
+a.bt_reborn_treasure:setTitleText(string.format("%s %s",lang("decompose_treasure"),lang("decompose_reborn_tip")))
+a.bt_compose_treasure:setTitleText(string.format("%s %s",lang("decompose_treasure"),lang("decompose_compose_tip")))
+a.bt_refinery_awake:setTitleText(string.format("%s %s",lang("decompose_awake"),lang("decompose_refinery_tip")))
+a.bt_reborn_awake:setTitleText(string.format("%s %s",lang("decompose_awake"),lang("decompose_reborn_tip")))
+a.bt_reborn_spirit:setTitleText(string.format("%s %s",lang("decompose_spirit"),lang("decompose_reborn_tip")))
+a.bt_refinery_pet:setTitleText(string.format("%s %s",lang("decompose_pet"),lang("decompose_refinery_tip")))
+a.bt_reborn_pet:setTitleText(string.format("%s %s",lang("decompose_pet"),lang("decompose_reborn_tip")))
+a.bt_refinery_spirit:setTitleText(string.format("%s %s",lang("decompose_spirit"),lang("decompose_refinery_tip")))
 a.bt_refinery_god:setTitleText(lang("ui_1818"))
 a.bt_reborn_god:setTitleText(lang("ui_1817"))
 a.bt_reborn_godAnimal:setTitleText(lang("ui_2082"))
@@ -1390,9 +1390,11 @@ a.bt_reborn_brochure:setTitleText(lang("ui_2543"))
 a.bt_refinery_brochure:setTitleText(lang("ui_2544"))
 a.bt_refinery_yanwu:setTitleText(lang("ui_4025"))
 a.bt_reborn_counsellorArm:setTitleText(lang("ui_4161"))
-a.bt_reborn_counsellorArm:setTitleFontSize(20)
 a.bt_reborn_soulStone:setTitleText(lang("ui_4271"))
 a.bt_reborn_soulJade:setTitleText(lang("ui_4724"))
+for _,_btn in ipairs({a.bt_refinery_hero,a.bt_refinery_arm,a.bt_reborn_hero,a.bt_reborn_arm,a.bt_reborn_treasure,a.bt_compose_treasure,a.bt_refinery_awake,a.bt_reborn_awake,a.bt_reborn_spirit,a.bt_refinery_pet,a.bt_reborn_pet,a.bt_refinery_spirit,a.bt_refinery_god,a.bt_reborn_god,a.bt_reborn_godAnimal,a.bt_refinery_godAnimal,a.bt_reborn_brochure,a.bt_refinery_brochure})do if _btn then _btn:setTitleFontSize(16)end end
+for _,_btn in ipairs({a.bt_refinery_yanwu,a.bt_reborn_soulStone,a.bt_reborn_soulJade})do if _btn then _btn:setTitleFontSize(15)end end
+if a.bt_reborn_counsellorArm then a.bt_reborn_counsellorArm:setTitleFontSize(13)end
 a.tabButtons=TabButtonList:new()
 a.tabButtons:setButtonTitleColorAndStroke(ccc3(0xbf,0xa2,0x75),ccc3(0x26,0x17,0x17),ccc3(0xff,0xff,0xff),ccc3(0x5c,0x33,0x20))
 a.tabButtons:setAllDefaultSound()
@@ -1484,27 +1486,17 @@ b[5]=false
 b[6]=false
 b[7]=false
 b[13]=false
-a:setSize(CCSize(100,a:getSize().height))
 local d=g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_48)
-if not d then
-b[5]=true
-a:setSize(CCSize(a:getSize().width-140*2,a:getSize().height))
-end
+if not d then b[5]=true end
 local e=g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_50)
-if not e then
-b[7]=true
-a:setSize(CCSize(a:getSize().width-140*2,a:getSize().height))
-end
+if not e then b[7]=true end
 local f=g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_51)
-if not f then
-b[6]=true
-a:setSize(CCSize(a:getSize().width-140*2,a:getSize().height))
-end
+if not f then b[6]=true end
 local h=g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_94)
-if(not h)or g.mainData_TM.userdata.godArm_close then
-b[13]=true
-a:setSize(CCSize(a:getSize().width-140*2,a:getSize().height))
-end
+if(not h)or g.mainData_TM.userdata.godArm_close then b[13]=true end
+local visCount=0
+for c=1,22 do if not b[c] then visCount=visCount+1 end end
+a:setSize(CCSize(math.max(155,visCount*152),a:getSize().height))
 if(next(b))then
 a.tabButtons:setBtnVisible(b)
 end

@@ -1972,16 +1972,32 @@ impl ServerWorld {
                 now_i64,
             ),
 
-            "guild.getGuildList" => Self::ok_reply(
-                req,
-                session,
-                Value::map([
-                    ("count", Value::Int(0)),
-                    ("offset", Value::Int(0)),
-                    ("data", Value::empty_array()),
-                ]),
-                now_i64,
-            ),
+            "guild.getGuildList" => {
+                let offset = req.args.first().and_then(Value::as_i64).unwrap_or(0).max(0) as usize;
+                let limit = req.args.get(1).and_then(Value::as_i64).unwrap_or(10).max(1) as usize;
+                let dto = guard.gameplay.cross_guild.get_guild_list(
+                    uid,
+                    offset,
+                    limit,
+                    None,
+                    &guard.gameplay.players,
+                );
+                Self::ok_reply(req, session, dto_to_amf3(&dto, true), now_i64)
+            }
+
+            "guild.getGuildListByName" => {
+                let offset = req.args.first().and_then(Value::as_i64).unwrap_or(0).max(0) as usize;
+                let limit = req.args.get(1).and_then(Value::as_i64).unwrap_or(10).max(1) as usize;
+                let query = req.args.get(2).and_then(Value::as_str).unwrap_or("");
+                let dto = guard.gameplay.cross_guild.get_guild_list(
+                    uid,
+                    offset,
+                    limit,
+                    Some(query),
+                    &guard.gameplay.players,
+                );
+                Self::ok_reply(req, session, dto_to_amf3(&dto, true), now_i64)
+            }
 
             "guildarmy.getInfo" => Self::ok_reply(
                 req,

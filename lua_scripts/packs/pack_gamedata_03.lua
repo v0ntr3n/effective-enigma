@@ -2192,9 +2192,10 @@ local index=v[1]*1000000+v[2]if not tmp[index]then reward[#reward+1]={v[1],v[2],
 end return reward end function getTaskIcon(self,day)local iconList={}local db=g.databaseManager.clanBattleThemeReader:getRowById(day)
 for i,v in ipairs(db.openAch)do local taskTmp=g.databaseManager.clanBattleAchievementReader:getRowById(v)
 if taskTmp.icon then iconList[#iconList+1]=taskTmp.icon end end return iconList end
-function isBoxRed(self)if self.day>0 then local db=g.databaseManager.clanBattleThemeReader:getRowById(self.day)
-for i,limit in ipairs(db.stepRewardLimit or{})do if self.score>=limit and not self.getBoxId[tostring(i)]then
-return true end end end return false end
+function isBoxRed(self)if(tonumber(self.day)or 0)>0 then local db=g.databaseManager.clanBattleThemeReader:getRowById(self.day)
+if type(db)=="table"then local _sc=tonumber(self.score)or 0 local _got=type(self.getBoxId)=="table"and self.getBoxId or{}
+for i,limit in ipairs(db.stepRewardLimit or{})do if _sc>=(tonumber(limit)or 0)and not _got[tostring(i)]then
+return true end end end end return false end
 function isBattle(self)if not self.phase then return false end return self.phase>SuperMapEmperConst.CLANBATTLE_PHASE.ACTIVITY6_PHASE and
 self.phase<SuperMapEmperConst.CLANBATTLE_PHASE.COMPETITION_BRAWL_DISPLAY_PHASE end
 function updateRedPoint(self)if self:isBoxRed()or self:isBattle()then return true end return false end
@@ -6856,7 +6857,7 @@ function myParseData(a)
 local b={}
 local c={}
 local d=false
-for e,f in ipairs(a._questionData)do
+for e,f in ipairs(type(a._questionData)=="table"and a._questionData or{})do
 if f.answer~=""then
 table.insert(b,f)
 d=true

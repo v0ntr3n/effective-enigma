@@ -108,11 +108,25 @@ f=RichElementCustomNode:create(0,ccc3(0xff,0xff,0xff),255,a:createExpressionByNa
 end
 e:pushBackElement(f)
 end
+local _autoHeight226=false
 if(c)then
-e:setSize(c)
+local _cw=tonumber(c.width)or 0
+local _ch=tonumber(c.height)or 0
+if _cw<40 then _cw=40 end
+if _ch<=0 then _ch=0 _autoHeight226=true end
+e:setSize(CCSize(_cw,_ch))
 e:ignoreContentAdaptWithSize(false)
 end
 e:formatText()
+if _autoHeight226 then
+local _rawSetAnchor=e.setAnchorPoint
+if _rawSetAnchor then
+_rawSetAnchor(e,ccp(0.5,1))
+e.setAnchorPoint=function(self,pt)
+if pt then _rawSetAnchor(self,ccp(pt.x,1-pt.y))end
+end
+end
+end
 return e
 end
 function hypertextToTable(a,b)

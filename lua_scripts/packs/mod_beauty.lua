@@ -824,7 +824,8 @@ else
 j=g.mainData.beautyData.trayGoldCharm
 a.labelDes:setText(lang("translate_4278"))
 end
-a.labelSkillCost:setText(j.."/"..i)
+j=tonumber(j)or 0 i=tonumber(i)or 0
+a.labelSkillCost:setText(tostring(j).."/"..tostring(i))
 if i<=j then
 a.labelSkillCost:setColor(ccc3(0xff,0xc8,0x5c))
 g.util.addLabelStroke(a.labelSkillCost,ccc3(0x9e,0x29,0x1b))

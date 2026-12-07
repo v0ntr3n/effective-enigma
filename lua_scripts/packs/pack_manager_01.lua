@@ -835,7 +835,7 @@ _BT(_M,"_linkTypeHunshiRaffle",7004)
 function _linkTypeActiveTaskShop(a)
 local b=g.moduleManager.moduleManagerController
 local c=b.panelManager
-if g.mainData.activeTaskShopData:isFunctionOpen()then
+if g.mainData and g.mainData.activeTaskShopData and g.mainData.activeTaskShopData:isFunctionOpen()then
 g.moduleManager.open(g.panelNameConst_TM.activeTaskShopMainPanel)
 else
 g.alertSuspend:showAlert(lang("translate_3754"))
@@ -7448,7 +7448,7 @@ _B(_M,"_linkTypeHunshiRaffle",7004)
 function _linkTypeActiveTaskShop(a)
 local b=g.moduleManager.moduleManagerController
 local c=b.panelManager
-if g.mainData.activeTaskShopData:isFunctionOpen()then
+if g.mainData and g.mainData.activeTaskShopData and g.mainData.activeTaskShopData:isFunctionOpen()then
 g.moduleManager.open(g.panelNameConst.activeTaskShopMainPanel)
 else
 g.alertSuspend:showAlert(lang("translate_3754"))

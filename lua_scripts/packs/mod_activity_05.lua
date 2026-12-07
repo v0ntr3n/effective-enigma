@@ -486,6 +486,7 @@ a.checkBox_tiaoguo:setSelectedState(a.proxy.isQuickAttack)
 a.checkBox_tiaoguo:addEventListenerCheckBox(b)
 end
 function setData(a,b)
+if type(b)~="table"or type(b["record"])~="table"then return end
 a.data=b
 a.record=b["record"]
 if a.record.monster then

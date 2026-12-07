@@ -1396,6 +1396,8 @@ sendNotification(g.noteConst.NOTE_LEGION_BATTLE_SCORE_REWARD,{key="score",isShow
 sendNotification(g.noteConst.NOTE_LEGION_BATTLE_MAN_NUM,{key="man",isShow=a:checkManRed()})
 end
 function addNewMan(a,b,c)
+if type(c)~="table"or c["pid"]==nil or c["serverid"]==nil then return end
+a.manInfoSimpleMap=a.manInfoSimpleMap or{}
 if a.manInfoSimpleMap[c["pid"].."&"..c["serverid"]]then
 return
 end
@@ -2149,14 +2151,13 @@ sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,
 sendNotification(g.nationalWarConst.NATIONAL_WAR_TASK_STATE_CHANGE)
 end
 function fixedTimeRefreshData(a)
-if not g.mainData.nationalWarData:nationalWarIsOpen()then
-Logger.showWarning("国战未开启！")
+if not g.mainData or not g.mainData.nationalWarData or not g.mainData.nationalWarData:nationalWarIsOpen()then
 return
 end
 end
 _B(_M,"getInfoChanged",87,"getInfo",86)
 function topLayerChange(a)
-if not g.mainData.nationalWarData:nationalWarIsOpen()then
+if not g.mainData or not g.mainData.nationalWarData or not g.mainData.nationalWarData:nationalWarIsOpen()then
 Logger.showWarning("国战未开启！")
 return
 end
@@ -4626,7 +4627,7 @@ self:creatRpNode()end self:push2FixedTimeRefreshData()end
 function fixedTimeRefreshData(self)self:resetState()g.network:sendMsg(self:methodName(),function(ret)if data=="not open"then
 return end self:parseData(ret)sendNotification(g.noteConst.ACT_SIX_YEAR_SHOP_REFRESH)end,{})end
 function initShopItems(self)for _,v in ipairs(self:getAllDbData())do local itemDto=self.ShopItemDto:new()
-itemDto:initData({item_id=v.id,buy_num=self.buyInfo[tostring(v.id)]or 0,itemDb=v,})table.insert(self.itemData,itemDto)
+itemDto:initData({item_id=v.id,buy_num=(type(self.buyInfo)=="table"and self.buyInfo[tostring(v.id)])or 0,itemDb=v,})table.insert(self.itemData,itemDto)
 end end function showRedPoint(self)if not self:checkIsShow()or self.isNotShowRed then return false end
 for _,v in pairs(self.itemData)do if v:isShowRedPoint()then return true end end return false end
 function regBagDataChange(self)self:refreshStage()end
@@ -4824,7 +4825,7 @@ a.buy_refresh_num=0
 a.attack_num=0
 a.buy_attack_num=0
 end
-function getLastfreeAttackNum(a)return a.config["fight_free"]+a.buy_attack_num-a.attack_num end
+function getLastfreeAttackNum(a)return(tonumber(a.config and a.config["fight_free"])or 0)+(tonumber(a.buy_attack_num)or 0)-(tonumber(a.attack_num)or 0)end
 function getLastRefreshNum(a)
 return a.config["refresh_free"]-a.free_refresh_num+
 g.databaseManager.vipReader:getValueByVipAndKey(g.mainData.userdata.vip,"soul_generals_refresh_times")-a.buy_refresh_num
@@ -9114,13 +9115,14 @@ d.canRecNum=0
 a:setTaskStatusByTaskId(b.id,TASK_STATUS.NOT_UNLOCK,d.canRecNum)
 else
 d.status=TASK_STATUS.CAN_REC
-d.canRecNum=d.canRecNum+1
+d.canRecNum=(tonumber(d.canRecNum)or 0)+1
 a:setTaskStatusByTaskId(b.id,TASK_STATUS.CAN_REC,d.canRecNum)
 end
 elseif b.type==TASK_TYPE.RECHARGE then
 local f,g=a:getOneRecharge(b.mission_requirements)
+g=tonumber(g)or 0
 a:resetOneRechargeDataByData(b.mission_requirements)
-d.canRecNum=d.canRecNum+g
+d.canRecNum=(tonumber(d.canRecNum)or 0)+g
 if d.canRecNum>0 then
 d.status=TASK_STATUS.CAN_REC
 else
@@ -9151,10 +9153,12 @@ function checkCanTaskRecByData(a,b)return a:getTaskStatusByTaskId(b.id)end
 _B(_M,"getShowBuyFlag",72)
 function getCurGoldNum(a)return a._raffle_info["goldNum"]end
 function getActStartTime(a)
-return g.festivalManager:getDb(g.festivalConst[a._timeFestivalConst]).startTime
+local _db=a._timeFestivalConst and g.festivalManager:getDb(g.festivalConst[a._timeFestivalConst])
+return _db and _db.startTime or 0
 end
 function getActEndTime(a)
-return g.festivalManager:getDb(g.festivalConst[a._timeFestivalConst]).endTime
+local _db=a._timeFestivalConst and g.festivalManager:getDb(g.festivalConst[a._timeFestivalConst])
+return _db and _db.endTime or 0
 end
 _B(_M,"getLeftRaffleTime",1488)
 function getInsideRewardDb(a)

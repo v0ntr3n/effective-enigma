@@ -3,8 +3,9 @@ _R("game/modules/quicken/QuickWindow",function()return function(...)
 module(...,seeall("lib.Class"),package.seeall)WINSIZE=CCDirector:sharedDirector():getWinSize()
 function createWindow(self)local iconPath=g.resPathConst.PublicSource.."bg/public_bg_quickenwindow_bg.png"
 self.new_more_icon=CCSprite:create(iconPath)g.layerManager.touchEffectLayer.quicken=self.new_more_icon
-self.new_more_icon:setAnchorPoint(CCPoint(0.5,0.5))self.new_more_icon:setVisible(false)self.new_more_icon:setOpacity(255*0.8)
-self.new_more_icon:setPosition(ccp(g.config.designSize.width*.5-100,WINSIZE.height-self.new_more_icon:getContentSize().height*0.5-8))
+self.new_more_icon:setAnchorPoint(CCPoint(0.5,0.5))self.new_more_icon:setScale(0.68)self.new_more_icon:setVisible(false)self.new_more_icon:setOpacity(255*0.8)
+self._dockPos=ccp(542,math.min(WINSIZE.height-26,608))
+self.new_more_icon:setPosition(self._dockPos)
 local iconPath=g.resPathConst.GameImage.."icon/item/quicken_window_off.png"self.new_more_icon_inner=CCSprite:create(iconPath)
 self.new_more_icon_inner:setAnchorPoint(CCPoint(0.5,0.5))self.new_more_icon_inner:setPosition(ccp(self.new_more_icon:getContentSize().width*.5,self.new_more_icon:getContentSize().height*.5))
 g.layerManager.touchEffectLayer.quicken_inner=self.new_more_icon_inner self.new_more_icon:addChild(self.new_more_icon_inner)
@@ -26,7 +27,7 @@ elseif eventType=="moved"then self.move_point={_x=x,_y=y}if self.new_more_icon.i
 self.new_more_icon:stopAllActions()self.new_more_icon:setPosition(ccp(x,y))self.new_more_icon.move=true
 self.new_more_icon:setOpacity(255)end elseif eventType=="ended"then if self.new_more_icon.move then if self.timeId~=-1 then
 self.timeId=g.timerManager:removeTimer(self.timeId)self.timeId=-1 end local onTime=function()local array=CCArray:create()
-array:addObject(CCMoveTo:create(0.1,ccp(g.config.designSize.width*.5-100,WINSIZE.height-self.new_more_icon:getContentSize().height*0.5-8)))
+array:addObject(CCMoveTo:create(0.1,self._dockPos or ccp(542,608)))
 array:addObject(CCCallFunc:create(function()self.new_more_icon:setOpacity(255*0.8)end))self.new_more_icon:runAction(CCSequence:create(array))
 end self.timeId=g.timerManager:addTimer(3,onTime,nil,1)else if self.new_more_icon.isContainsPoint and(not g.moduleManager:checkHasOpenPanel(g.panelNameConst.quickenPanel))then
 g.moduleManager.open(g.panelNameConst.quickenPanel)end end self.new_more_icon.isContainsPoint=false self.new_more_icon.move=false
@@ -34,10 +35,43 @@ end end self._rootLayout:registerScriptTouchHandler(onTouchTest,false,priority_l
 self._rootLayout:setTouchPriority(priority_layout)layer:addChild(self._rootLayout)end
 function getDistance(self,point1,point2)local point={x=point1 ._x-point2 ._x,y=point1 ._y-point2 ._y}
 return math.sqrt(point.x*point.x+point.y*point.y)end
+function _hasOverlayBlockingGear(self)
+local ok,blocked=pcall(function()
+local lm=g and g.layerManager
+if not lm then return false end
+local function hasVisibleChild(layer)
+if not layer or(tolua and tolua.isnull and tolua.isnull(layer))then return false end
+local ch=layer:getChildren()
+if not ch then return false end
+for i=0,ch:count()-1 do
+local n=ch:objectAtIndex(i)
+if n and not(tolua and tolua.isnull and tolua.isnull(n))and n:isVisible()then
+if not n.getChildrenCount or n:getChildrenCount()>0 then return true end
+end
+end
+return false
+end
+if hasVisibleChild(lm.panelLayer)then return true end
+local curScene=g.moduleManager and g.moduleManager.getCurrentSceneName and g.moduleManager.getCurrentSceneName()
+if curScene and curScene~="game.modules.main.MainScene"and curScene~="game.modules.fight.FightScene"then return true end
+return false
+end)
+return ok and blocked or false
+end
 function isShow(self)local level_limit=g.mainData.userdata.level>=g.databaseManager.currentConfigReader:getQuickenLevelLimit()
 local speed_open=CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN)local setting_visble=not CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.NOTE_TIME_SCALE_QUICK)
-return level_limit and speed_open and setting_visble end
+return level_limit and speed_open and setting_visble and(not self:_hasOverlayBlockingGear())end
 function show(self)if g.layerManager.touchEffectLayer.quicken then g.layerManager.touchEffectLayer.quicken:setVisible(self:isShow())
+end if not self._visGuardScheduled and CCDirector and CCDirector:sharedDirector()then
+self._visGuardScheduled=true
+CCDirector:sharedDirector():getScheduler():scheduleScriptFunc(function()
+if g and g.layerManager and g.layerManager.touchEffectLayer and g.layerManager.touchEffectLayer.quicken and not(tolua and tolua.isnull and tolua.isnull(g.layerManager.touchEffectLayer.quicken))then
+local want=self:isShow()
+if g.layerManager.touchEffectLayer.quicken:isVisible()~=want then
+g.layerManager.touchEffectLayer.quicken:setVisible(want)
+end
+end
+end,0.12,false)
 end end function addBindable(self)g.mainData.userdata:bindSetter("level",self.show,self)end
 function dispose(self)super.dispose(self)end
 end end,true)
@@ -46,6 +80,7 @@ function ctor(a,b,c)
 super.ctor(a)
 a.data=c
 a:initData()
+a:setBlackBg(true)
 a:setOutSideClose(true)
 a:initLayout()
 end
@@ -62,8 +97,10 @@ a.btn_start=a.panel:getUIByName("Button_start")
 a.btn_stop=a.panel:getUIByName("Button_stop")
 local b=CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.NOTE_TIME_SCALE_QUICK)
 a.gou:setVisible(b)
+if g.layerManager and g.layerManager.touchEffectLayer and g.layerManager.touchEffectLayer.quicken then
 g.layerManager.touchEffectLayer.quicken:setVisible(not b)
-a.quicken_lb_num=g.layerManager.touchEffectLayer.quicken_lb_num
+end
+a.quicken_lb_num=g.layerManager and g.layerManager.touchEffectLayer and g.layerManager.touchEffectLayer.quicken_lb_num
 a.panel:addEvent(a:createEventTable())
 a.panel:addTouchBeginSoundMap(a:createTabSound())
 a.speedNum=g.localDataManager:getNumber(g.pid..g.noteConst.NOTE_TIME_SCALE)or 0
@@ -104,7 +141,7 @@ function jianSuToMin(a)a.speedNum=1+a.diff a:setTimeScale()end
 function setTimeScale(a)
 local b=(a.speedNum-1)/a.diff
 b=math.ceil(b)
-a.quicken_lb_num:setText(b)
+if a.quicken_lb_num then a.quicken_lb_num:setText(b)end
 a.lb_num:setText("x"..b)
 g.localDataManager:setNumber(g.pid..g.noteConst.NOTE_TIME_SCALE,a.speedNum)
 local c=CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN)

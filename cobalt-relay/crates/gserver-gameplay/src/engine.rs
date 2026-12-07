@@ -2882,7 +2882,7 @@ impl GameplayEngine {
                         &self.players,
                     ))
                 }
-                "crossGuild.applyGuild" => {
+                "crossGuild.applyGuild" | "guild.applyGuild" => {
                     let gid =
                         parse_optional_nonneg_dto_u64(req.args.first(), "invalid_guild_id")?
                             .unwrap_or(0);
@@ -2890,13 +2890,13 @@ impl GameplayEngine {
                         .cross_guild
                         .apply_guild(&self.players[&uid], gid, now_ts))
                 }
-                "crossGuild.cancelApply" => {
+                "crossGuild.cancelApply" | "guild.cancelApply" => {
                     let gid =
                         parse_optional_nonneg_dto_u64(req.args.first(), "invalid_guild_id")?
                             .unwrap_or(0);
                     Ok(self.cross_guild.cancel_apply(uid, gid))
                 }
-                "crossGuild.createGuild" => {
+                "crossGuild.createGuild" | "guild.createGuild" => {
                     let name = dto_to_key_string(req.args.first());
                     let res = {
                         let player = self.players.get_mut(&uid).unwrap();

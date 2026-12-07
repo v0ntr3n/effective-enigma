@@ -44,7 +44,7 @@ removeNotification(g.noteConst_TM.NOTE_MAIN_ACTIVITY_NOTIFY_REFRESH,self)end
 function _levelChange(self)self:activityNotifyRefresh()end
 function initTown(self)self.town=MainTown:new({touchPriority=self:getTouchPriority()})self:addWidget(self.town)
 end function initUserInfo(self)self.userinfo=MainUserInfo:new()self:addWidget(self.userinfo)g.util:adapterNodePosition(self.userinfo,true)
-end function initManeyItem(self)self.maney=MainMoneyInfoItem:new()self.maney:setPosition(ccp(790,595))
+end function initManeyItem(self)self.maney=MainMoneyInfoItem:new()self.maney:setPosition(ccp(768,595))
 self:addWidget(self.maney)g.util:adapterNodePosition(self.maney,true)end
 function initMenu(self)self.menu=MainMenu:new()self:addWidget(self.menu)g.util:adapterNodePosition(self.menu,false)
 end function initFuncMenu(self)self.funcMenu=FuncMenu:new()self:addWidget(self.funcMenu)g.util:adapterNodePosition(self.funcMenu,true)
@@ -121,14 +121,15 @@ local c=g.localDataManager:getNumber("TimeMachineAdPanel"..g.pid)or 0
 a.CheckBox_selected:setSelectedState(g.timeUtil:checkTimeIsToday(c))
 a.CheckBox_selected:addEventListenerCheckBox(b)
 pcall(function()
-local cx=a.CheckBox_selected:getPositionX()
-if cx>760 then a.CheckBox_selected:setPositionX(760) end
-local kids=a.CheckBox_selected:getChildren()
-if kids then
-for idx=0,kids:count()-1 do
-local k=kids:objectAtIndex(idx)
-if k and k.setScale then k:setScale(0.86) end
+a.CheckBox_selected:setPositionX(838)
+local lblDes=UIHelper:seekWidgetByName(a.panel,"Label_des")
+if lblDes then
+lblDes:setAnchorPoint(ccp(1,0.5))
+lblDes:setPositionX(812)
+lblDes:setPositionY(a.CheckBox_selected:getPositionY())
 end
+if a.Label_content4_2 and a.Label_content4_2.setFontSize then
+a.Label_content4_2:setFontSize(16)
 end
 end)
 a.panel:addEvent(a:createTabEvent())
@@ -729,8 +730,8 @@ _B(_M,"ins",3539) end end,true)
 _R("game/game_TM/modules_TM/main/userInfo/MainUserInfo",function()return function(...)
 module(...,seeall("game.modules.main.userinfo.MainUserInfo"),package.seeall)local TMContext=require("core.TMContext")
 LessTimeLabelAdapter=require("ui.LessTimeLabelAdapter")
-function ctor(self)super.ctor(self)self:init()g.mainData.userdata:bindSetter("dress_id",self._fashionChange,self)
-end function init(self)self:initLayout()self:addBindable()self:addNoter()self:refreshUserHead()end
+function ctor(self)super.ctor(self)end
+function init(self)if self._tmHeadInited then return end self._tmHeadInited=true self:initLayout()self:addBindable()self:addNoter()self:refreshUserHead()g.mainData.userdata:bindSetter("dress_id",self._fashionChange,self)end
 function addNoter(self)regNotification(g.noteConst.USER_HEAD_CHANGE,self.refreshUserHead,self)
 regNotification(g.noteConst.USER_HEADFRAME_CHANGE,self.refreshUserHeadFrame,self)end
 function removeNoter(self)removeNotification(g.noteConst.USER_HEAD_CHANGE,self)removeNotification(g.noteConst.USER_HEADFRAME_CHANGE,self)

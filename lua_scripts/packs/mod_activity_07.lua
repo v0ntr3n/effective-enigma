@@ -367,6 +367,7 @@ a._tabButtonList:setButtons(b)
 end
 _B(_M,"addRedPoint",6530)
 function addBossSprite(a)
+if not a._dataClass or type(a._dataClass._webConfigData)~="table"or not a._dataClass._webConfigData.figure then return end
 local b=a._dataClass._webConfigData.figure
 a._bossArmature=g.spineSpriteManager:getLihuiSprite(b)
 a._bossArmature:setZOrder(-1)
@@ -3363,7 +3364,8 @@ if not _patchedRecheck4FanpaiziV1 then _patchedRecheck4FanpaiziV1=true function 
 _R("game/modules/activity/fanpaizi/FanpaiziProxy",function(...) module(...,_SC"BaseProxy",_PS)_ins=nil
 _B(_M,"ins",951,"ctor",1755)
 function updateRedPoint(a)g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_37]:clearState()g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_37)end
-function isShowRedPoint(a)if not g.festivalManager:isOpen(g.festivalConst.ACTIVITY_FANPAIZI)then return end if not a.data then if not a.dataInfo then a:getInfo(function(b)a.points=b.draw_point a.draw_num=b.draw_num a:updateRedPoint()end)end a.data=g.festivalManager:getDb(g.festivalConst.ACTIVITY_FANPAIZI):getRowById(1)g.network:regPushCallback("activityDraw.updatePoint",function(b)a.points=b.draw_point if a.updateFun then a.updateFun()end a:updateRedPoint()end)end isShow=math.min(a.data.draw_num_limit-a.draw_num,math.floor(a.points/a.data.draw_sxpend_integral))>0 return isShow end
+function isShowRedPoint(a)if not g.festivalManager:isOpen(g.festivalConst.ACTIVITY_FANPAIZI)then return end if not a.data then if not a.dataInfo then a:getInfo(function(b)a.points=b.draw_point a.draw_num=b.draw_num a:updateRedPoint()end)end a.data=g.festivalManager:getDb(g.festivalConst.ACTIVITY_FANPAIZI):getRowById(1)g.network:regPushCallback("activityDraw.updatePoint",function(b)a.points=b.draw_point if a.updateFun then a.updateFun()end a:updateRedPoint()end)end local _dn=tonumber(a.draw_num)or 0 local _pt=tonumber(a.points)or 0 local _cost=math.max(1,tonumber(a.data and a.data.draw_sxpend_integral)or 1)local _lim=tonumber(a.data and a.data.draw_num_limit)or 0
+isShow=math.min(_lim-_dn,math.floor(_pt/_cost))>0 return isShow end
 function getInfo(a,b)local c=function(c,d)a:onGetInfo(c,d,b)end g.network:sendMsg("activityDraw.getInfo",c)end
 function onGetInfo(a,b,c,d)a.dataInfo=b if d then d(b,c)end end
 function draw(a,b,c)g.network:sendMsg("activityDraw.draw",b,{c},true)end end)

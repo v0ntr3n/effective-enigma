@@ -188,7 +188,7 @@ g.moduleManager.open(g.panelNameConst.formationDetailViewEquipPanel,t)end
 function onButtonStarSoul(self)g.moduleManager.open(g.panelNameConst.starSoulFormationPanel)end
 function onButtonBreach(self)if(self.HeroProxy:ins():isCanEnterHeroUpgrade(self.heroInfo,true))then g.moduleManager.open(g.panelNameConst.heroUpgradePanel,self.heroInfo)
 end end function onButtonSpirit(self)if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_68,true)==false)then
-return end self.is_show_panel_spirit=not self.is_show_panel_spirit self.panel_arm:setVisible(not self.is_show_panel_spirit)
+return end if self.is_show_panel_yanwu then self.is_show_panel_yanwu=false if self.panel_yanwu then self.panel_yanwu:setVisible(false)end if self.button_yanwu then self.button_yanwu:loadTextureNormal("jsonUI/uiSource/yanwu/yanwu_in.png")end end self.is_show_panel_spirit=not self.is_show_panel_spirit self.panel_arm:setVisible(not self.is_show_panel_spirit)
 self.panel_spirit:setVisible(self.is_show_panel_spirit)self.button_equip_spirit:setVisible(self.is_show_panel_spirit)
 self.button_equip:setVisible(not self.is_show_panel_spirit)if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_117)==false)then
 self.panel_brochure:setVisible(false)else self.panel_brochure:setVisible(true)end if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_128)==false)then
@@ -207,7 +207,7 @@ self:updateButtonYanWu()self:updateSpiritRed()self:updateButtonFashionChange()se
 self:updateButtonTrain()self:updateButtonMorale()self:updateLabelJob()end
 function updateYanWuRed(self)end
 function onButtonYanWu(self)if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_195,true)==false)then
-return end self.is_show_panel_yanwu=not self.is_show_panel_yanwu self.panel_arm:setVisible(not self.is_show_panel_yanwu)
+return end if self.is_show_panel_spirit then self.is_show_panel_spirit=false if self.panel_spirit then self.panel_spirit:setVisible(false)end if self.button_equip_spirit then self.button_equip_spirit:setVisible(false)end if self.button_spirit then self.button_spirit:loadTextureNormal("jsonUI/publicSource/button/public_button_zhanhun_new.png")end end self.is_show_panel_yanwu=not self.is_show_panel_yanwu self.panel_arm:setVisible(not self.is_show_panel_yanwu)
 self.panel_yanwu:setVisible(self.is_show_panel_yanwu)self.button_equip:setVisible(not self.is_show_panel_yanwu)
 if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_117)==false)then self.panel_brochure:setVisible(false)
 else self.panel_brochure:setVisible(true)end if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_128)==false)then

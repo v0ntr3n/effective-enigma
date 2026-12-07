@@ -52,8 +52,8 @@ id=a._data[2][2],
 rewardData=a._data[2],
 canBuyNum=a._proxy:getExchangeCountById(a._id),
 priceType=a._data[1][1],
-priceId=a.data[1][2],
-priceNum=a.data[1][3],
+priceId=a._data[1][2],
+priceNum=a._data[1][3],
 sureCb=function(b)
 a._proxy:exchangeFireworkById(a._id,b.num,function()
 g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,{{a._data[2][1],a._data[2][2],a._data[2][3]*b.num}})

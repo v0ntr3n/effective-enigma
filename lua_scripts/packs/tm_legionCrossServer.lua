@@ -794,14 +794,23 @@ function setData(self,data,index)super.setData(self,data,index)self._data=data s
 end function updateCell(self)self:setAllBtnNotEnabled()if not self._data then return end local name=self._data["uname"]or" "
 local server_id=self._data.server_id local serverName=string.format(".s%s",server_id%10000)self._lb_name:setText(name..serverName)
 local level=self._data["level"]or" "self._lb_level:setText(tostring(level))local power=self._data["fight_force"]or 0
-self._lb_ability:setText(tostring(power))local total=self._data["sign_num"]or 0 self._lb_his_contri:setText(total)
+self._lb_ability:setText(" "..tostring(power))local total=self._data["sign_num"]or 0 self._lb_his_contri:setText(" "..tostring(total))
 local contri_type=self._data["contri_type"]or 0 local contri_str=not self._data["can_sign"]local contri_posy=41
 local contri_start_posx=340 if contri_str then self._lb_contri_1:setVisible(true)else self._lb_contri_1:setVisible(false)
 end local online=tonumber(self._data["status"]or 0)local linestr=" "if LegionCrossServerConst.ON_LINE==online then
 linestr=lang("legion_online")self._lb_line:setColor(ccc3(30,249,82))elseif LegionCrossServerConst.OFF_LINE==online then
 local off_time=self._data["logoff_time"]local cur_time=g.timeManager:getServerTime()linestr=g.timeUtil:getFormatPassTime(cur_time-off_time)
-self._lb_line:setColor(ccc3(0xbe,0xbe,0xbe))end self._lb_line:setText(linestr)local position=self._data["member_type"]
-local db_reader=g.databaseManager_TM.clanCrossServerPrivilegeReader:getInfoByPost(position)local head_bg_paths={}
+self._lb_line:setColor(ccc3(0xbe,0xbe,0xbe))end self._lb_line:setText(linestr)local position=tonumber(self._data["member_type"])or 0
+if position<1 or position>4 then position=3 end
+local _privReader=g.databaseManager_TM.clanCrossServerPrivilegeReader
+local _okPost,db_reader=pcall(_privReader.getInfoByPost,_privReader,position)
+if not _okPost or type(db_reader)~="table"then
+for _,_cand in ipairs({3,4,2,1})do
+local _ok2,_r2=pcall(_privReader.getInfoByPost,_privReader,_cand)
+if _ok2 and type(_r2)=="table"then db_reader=_r2 break end
+end
+db_reader=type(db_reader)=="table"and db_reader or{}
+end local head_bg_paths={}
 head_bg_paths[LegionCrossServerConst.LEADER]=string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_juexingjin")
 head_bg_paths[LegionCrossServerConst.VICE_LEADER]=string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_juexingyin")
 if LegionCrossServerConst.LEADER==tonumber(position)or LegionCrossServerConst.VICE_LEADER==tonumber(position)then
@@ -812,7 +821,7 @@ end local ismyself=false local pid=self._data["pid"]local server_id=self._data["
 local twopos=ccp(680,95)local threepos=ccp(680,40)if pid~=nil and g.mainData_TM.userdata.pid~=nil and tostring(g.mainData_TM.userdata.pid)==tostring(pid)and
 server_id~=nil and g.mainData_TM.userdata.server_id~=nil and(tonumber(server_id)or tostring(server_id))==(tonumber(g.mainData_TM.userdata.server_id)or tostring(g.mainData_TM.userdata.server_id))then
 ismyself=true self._btn_quit:setTouchEnabled(true)self._btn_quit:setVisible(true)self._btn_quit:setPosition(onepos)
-end local my_member_type=g.mainData_TM.legionCrossServerData:getGuildMemberType()if not ismyself then if LegionCrossServerConst.LEADER==tonumber(position)then
+end local my_member_type=tonumber(g.mainData_TM.legionCrossServerData:getGuildMemberType())or 3 if my_member_type<1 or my_member_type>4 then my_member_type=3 end if not ismyself then if LegionCrossServerConst.LEADER==tonumber(position)then
 self._btn_check:setTouchEnabled(true)self._btn_check:setVisible(true)self._btn_check:setPosition(twopos)
 self._btn_impeach:setTouchEnabled(true)self._btn_impeach:setVisible(true)self._btn_impeach:setPosition(threepos)
 else local cansubmemer=g.databaseManager_TM.clanCrossServerPrivilegeReader:canSubmember(my_member_type)if cansubmemer then

@@ -4035,9 +4035,10 @@ function rechargeChange(a)
 if not a:checkIsOpen()then
 return
 end
-local b=(g.mainData.userdata.gold_recharge_accum_all-a.cur_recharge_goldNum)
+if type(a.data)~="table"then return end
+local b=((tonumber(g.mainData.userdata.gold_recharge_accum_all)or 0)-(tonumber(a.cur_recharge_goldNum)or 0))
 a:setCurRechargeGoldNum(g.mainData.userdata.gold_recharge_accum_all)
-a.data.rechargeGold=a.data.rechargeGold+b
+a.data.rechargeGold=(tonumber(a.data.rechargeGold)or 0)+b
 sendNotification(g.noteConst.NOTE_ACT_4YEAR_MISSION_REFRESH_PANEL)
 end
 _B(_M,"setCurRechargeGoldNum",574)
@@ -4236,16 +4237,18 @@ end
 a:setInfo(c)
 end
 function dealData(a,b)
-a.info.recharge=b.recharge
+if type(b)~="table"then b={}end
+a.info=type(a.info)=="table"and a.info or{}
+a.info.recharge=tonumber(b.recharge)or 0
 a.info.freeReward={}
-for c,d in pairs(b.freeReward)do
-a.info.freeReward[tonumber(c)]=d
+for c,d in pairs(type(b.freeReward)=="table"and b.freeReward or{})do
+a.info.freeReward[tonumber(c)or c]=d
 end
 a.info.rechargeReward={}
-for e,f in pairs(b.rechargeReward)do
-a.info.rechargeReward[tonumber(e)]=f
+for e,f in pairs(type(b.rechargeReward)=="table"and b.rechargeReward or{})do
+a.info.rechargeReward[tonumber(e)or e]=f
 end
-a.info.activePoint=b.activePoint
+a.info.activePoint=tonumber(b.activePoint)or 0
 end
 function setInfo(a,b)a.info=b a:checkActiveCelebrationRP()end
 function getRechargeReward(a)
@@ -4350,7 +4353,9 @@ end
 end
 function refreshBuyInfo(a,b)
 a.all_buy_num={}
-for c=1,a.config.days do
+if type(a.config)~="table"then return end
+b=type(b)=="table"and b or{}
+for c=1,(tonumber(a.config.days)or 0)do
 a.all_buy_num[tostring(c)]=0
 if b[tostring(c)]then
 a.all_buy_num[tostring(c)]=b[tostring(c)]
@@ -4359,7 +4364,7 @@ end
 end
 function getAllBuys(a)
 local b=0
-for c,d in pairs(a.buy)do
+for c,d in pairs(type(a.buy)=="table"and a.buy or{})do
 if d>0 then
 b=b+1
 end
@@ -4698,8 +4703,8 @@ for index,id in ipairs(ids)do local tmp={}tmp.db=g.databaseManager.actBingoTaskR
 end return taskList end function getLocalDbData(self)table.sort(self.taskList,function(a,b)if self:getTaskState(a.db.id)~=self:getTaskState(b.db.id)then
 return self:getTaskState(a.db.id)<self:getTaskState(b.db.id)end return a.db.id<b.db.id end)return self.taskList
 end function setVaTask(self,id)self.taskReward[tostring(id)]=1 end
-function getTaskState(self,id)if self.taskReward[tostring(id)]then return 3 end local db=g.databaseManager.actBingoTaskRD:getRowById(id)
-local haveNum=self.task[tostring(id)]or 0 if haveNum>=db.num then return 1 end return 2 end
+function getTaskState(self,id)if type(self.taskReward)=="table"and self.taskReward[tostring(id)]then return 3 end local db=g.databaseManager.actBingoTaskRD:getRowById(id)
+local haveNum=(type(self.task)=="table"and tonumber(self.task[tostring(id)]))or 0 if db and haveNum>=(tonumber(db.num)or 0)then return 1 end return 2 end
 function setBingoReward(self,id)self.gridReward[tostring(id)]=1 end
 function getBingoRewardState(self,id)if self.gridReward[tostring(id)]then return 3 end local bingo={}
 local flag=true local b_id=1 for i=1,4 do if id>4 then b_id=self.bingoList[i][id-4].id else b_id=self.bingoList[id][i].id

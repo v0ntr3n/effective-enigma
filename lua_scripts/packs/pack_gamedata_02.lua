@@ -205,7 +205,8 @@ function getLoginRedPoint(a)
 if not a.act_day then return false end
 for b,c in ipairs(a:getLoginReader())do
 if c["days"]<=a.act_day then
-local d=a.login_info[tostring(c.id)]
+local d=type(a.login_info)=="table"and a.login_info[tostring(c.id)]or nil
+if type(d)~="table"then return false end
 if d.normal==false then return true end
 if a.high_status and d.high==false then return true end
 if a.rare_status and d.rare==false then return true end
@@ -507,7 +508,8 @@ if not a:actPhotoIsOpen()then
 Logger.showWarning("相机活动未开启！")
 return
 end
-a.info.score=a.info.score+b.data.diff_score
+if type(a.info)~="table"or type(b)~="table"or type(b.data)~="table"then return end
+a.info.score=(tonumber(a.info.score)or 0)+(tonumber(b.data.diff_score)or 0)
 a:setInfo(a.info)
 end
 function fixedTimeRefreshData(a)
@@ -586,8 +588,12 @@ end
 return false
 end
 function getScore(a)
-local b=(#a.info.va_photo)*a:getDbData()[1]["box3requirements"]
-return math.max(0,a.info.score-b)
+if type(a.info)~="table"then return 0 end
+local _db=a:getDbData()
+local _req=(type(_db)=="table"and _db[1]and tonumber(_db[1]["box3requirements"]))or 0
+local _vp=type(a.info.va_photo)=="table"and a.info.va_photo or{}
+local b=(#_vp)*_req
+return math.max(0,(tonumber(a.info.score)or 0)-b)
 end
 function checkBoxCanReceiveById(a,b)
 return a:getScore()>=a:getDbData()[1]["box"..b.."requirements"]
@@ -4820,8 +4826,9 @@ end
 function getRechargeList(a)
 local b=function()
 table.sort(a.rechargeList,function(b,c)
-local d=a._data.gift_list[tostring(b.id)]>=b.charge_buy_times
-local e=a._data.gift_list[tostring(c.id)]>=c.charge_buy_times
+local _gl=(type(a._data)=="table"and type(a._data.gift_list)=="table")and a._data.gift_list or{}
+local d=(tonumber(_gl[tostring(b.id)])or 0)>=(tonumber(b.charge_buy_times)or 0)
+local e=(tonumber(_gl[tostring(c.id)])or 0)>=(tonumber(c.charge_buy_times)or 0)
 if d and not e then
 return false
 elseif not d and e then
@@ -10759,8 +10766,8 @@ end
 return false
 end
 function checkGemComposePoint(a)
-local b=g.databaseManager.currentConfigReader:getGemOpenLevel()
-if not(g.mainData.userdata.level>=b)then
+local b=tonumber(g.databaseManager.currentConfigReader:getGemOpenLevel())or 999
+if not((tonumber(g.mainData.userdata and g.mainData.userdata.level)or 0)>=b)then
 return false
 end
 for c,d in pairs(a.bagGemMap)do

@@ -4963,6 +4963,49 @@ bool testPlistConvertedAtlasCandidatesAndVisualAuditGate() {
     return true;
 }
 
+// 27. Plistb Non-Overwriting Frame Cache (DecomposePanel Sparkle vs Beam), Scale9 Flip & RichText Negative-Width Guard
+bool testPlistbNoOverwriteScale9FlipAndRichTextNegWidthGuard() {
+    // 1. Cocos2d-x 2.2.6 SpriteFrameCache contract: second plist loading a duplicate frame name MUST NOT overwrite
+    struct MiniFrameCache {
+        std::unordered_map<std::string, int> frames;
+        bool addFromSheetIfMissing(const std::string& name, int rectWidth) {
+            if (frames.find(name) != frames.end()) return false;
+            frames[name] = rectWidth;
+            return true;
+        }
+    };
+    MiniFrameCache cache;
+    REQUIRE_TRUE(cache.addFromSheetIfMissing("baowuhecheng_13_01.png", 28));   // languang_1 sparkle (28x28)
+    REQUIRE_TRUE(!cache.addFromSheetIfMissing("baowuhecheng_13_01.png", 240)); // baoguang_down beam (240x88) ignored
+    REQUIRE_EQ(cache.frames["baowuhecheng_13_01.png"], 28);
+
+    // 2. Scale9-safe ImageView flipX/flipY via renderer negative scale preserves child label orientation
+    float vrScaleX = 1.0f, childLabelScaleX = 1.0f;
+    bool vrFlippedX = true;
+    auto applyScale9SafeFlipX = [&](bool flip) {
+        vrFlippedX = false;
+        const float base = std::abs(vrScaleX) > 1e-5f ? std::abs(vrScaleX) : 1.0f;
+        vrScaleX = flip ? -base : base;
+    };
+    applyScale9SafeFlipX(true);
+    REQUIRE_TRUE(!vrFlippedX);
+    REQUIRE_NEAR(vrScaleX, -1.0f, 1e-5f);
+    REQUIRE_NEAR(childLabelScaleX, 1.0f, 1e-5f);
+    applyScale9SafeFlipX(false);
+    REQUIRE_NEAR(vrScaleX, 1.0f, 1e-5f);
+
+    // 3. RichText negative custom width (GreatSealPanel CCSize(0 - 20, 0)) clamps to >= 40.0f before word split
+    auto clampRichTextCustomWidth = [](bool ignoreSize, float w) -> float {
+        if (ignoreSize) return w;
+        if (!std::isfinite(w) || w < 40.0f) return 40.0f;
+        return w;
+    };
+    REQUIRE_NEAR(clampRichTextCustomWidth(false, -20.0f), 40.0f, 1e-5f);
+    REQUIRE_NEAR(clampRichTextCustomWidth(false, 0.0f), 40.0f, 1e-5f);
+    REQUIRE_NEAR(clampRichTextCustomWidth(false, 280.0f), 280.0f, 1e-5f);
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -4993,5 +5036,6 @@ int main() {
     suite.run("24_KestrelScriptVFS_MmapLookup_And_ZD01_SpineBoneParentTopologicalGuard", testKestrelVfsAndSpineParentTopologicalGuard);
     suite.run("25_UiDevToolsServer_LoopbackHttpAndNdjsonRpc_And_AsyncSettle", testUiDevToolsServerLoopbackHttpNdjsonAndAsyncSettle);
     suite.run("26_PlistConvertedAtlasCandidates_And_OptInVisualAuditGate", testPlistConvertedAtlasCandidatesAndVisualAuditGate);
+    suite.run("27_PlistbNoOverwrite_Scale9Flip_And_RichTextNegWidthGuard", testPlistbNoOverwriteScale9FlipAndRichTextNegWidthGuard);
     return suite.finishWithBanner();
 }

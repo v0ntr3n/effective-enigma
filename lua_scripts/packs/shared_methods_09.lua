@@ -4050,6 +4050,7 @@ end
 return c
 end
 S[6432]=function(a,b,c)
+c=type(c)=="table"and c or{}
 a.delayOpen=10
 a._proxy=RaffleProxy:ins()
 a.flag_first=true
@@ -4318,7 +4319,7 @@ end)
 end
 S[6455]=function(a,b,c)super.ctor(a,b,c)a._resourcesUI=nil a.adapterInsMap={}a.item=c.item a.page=c.page or PAGE_INFO a.type=c.type or TYPE_DEFAULT a.is_other_view=c.is_other_view or false a.is_item_levelUp=false a.proxy=SoulStoneProxy:ins()a:dataReady()end
 S[6456]=function(a,b,c)
-if b.hero_legend_link then
+if b and b.hero_legend_link and HeroLegendCopyProxy and HeroLegendCopyProxy.checkChapterDataReadyByCopyId then
 if#b.hero_legend_link>0 then
 local d=#b.hero_legend_link
 local e=function()

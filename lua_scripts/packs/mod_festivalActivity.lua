@@ -22,6 +22,7 @@ a.isOVer=true
 FestivalActivityCell1 .festivalActivityIndex=c
 FestivalActivityCell2 .festivalActivityIndex=c
 FestivalActivityCell3 .festivalActivityIndex=c
+c=tonumber(c)or 1
 FestivalActivityCell4 .festivalActivityIndex=c
 a.activityKey=g.festivalConst["ACTIVITY_FESTIVAL"..c]
 a:initLayout()

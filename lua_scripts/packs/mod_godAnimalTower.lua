@@ -223,6 +223,7 @@ g.alertSuspend:showAlert(lang("translate_1127"))
 end
 return
 end
+if not a._data then return end
 if a._data.activate==false then
 g.alertSuspend:showAlert(lang("translate_1128"))
 else

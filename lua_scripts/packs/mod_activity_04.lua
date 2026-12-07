@@ -3008,7 +3008,9 @@ _B(_M,"_lessTimerChangeFunc",2689,"_lessTimerComplete",2120,"initBtnList",6959,"
 function rechargeGiftDataChange(a)a:resetItem()end
 _B(_M,"resetItem",3548)
 function updateLayer(a,b)
+if not a.dbData then return end
 local c=a.dbData:getRowById(b)
+if not c then return end
 local d=a.netData[tostring(b)]
 a.recharge_gold=0
 if d then
@@ -3143,7 +3145,9 @@ _B(_M,"_lessTimerChangeFunc",2689,"_lessTimerComplete",2120,"initBtnList",6959,"
 function rechargeGiftDataChange(a)a:resetItem()end
 _B(_M,"resetItem",3548)
 function updateLayer(a,b)
+if not a.dbData then return end
 local c=a.dbData:getRowById(b)
+if not c then return end
 local d=a.netData[tostring(b)]
 a.recharge_gold=0
 if d then

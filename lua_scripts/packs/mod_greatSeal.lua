@@ -917,7 +917,7 @@ k:setPositionX(j)
 a.label_name:addChild(k)
 local l=k:getSize().width
 if c==0 then
-a.label_name2:setText(lang("translate_4543")..lang("pet_2"))
+a.label_name2:setText(lang("translate_4543").." "..lang("pet_2"))
 l=0
 end
 a.label_name2:setPositionX(j+l+a.label_name:getPositionX())
@@ -927,6 +927,10 @@ if g.stringUtil.getShowStrLen(m)<=10 then
 a.label_des:setVisible(true)
 a.label_des:setText(m)
 else
+if not a._origLabelDesWidth or a._origLabelDesWidth<=40 then
+local _w=a.label_des and a.label_des.getSize and a.label_des:getSize().width or 0
+a._origLabelDesWidth=(_w and _w>40)and _w or 360
+end
 a.label_des:setText("")
 local n=string.format("<tp=1,c=%s,fs=18,>%s@|",e>=c and"2ff135"or"fff8d0",m)
 n="<>"..n
@@ -943,10 +947,11 @@ a.panel_attr:setVisible(false)
 end
 _B(_M,"createInstance",239,"getSkillValue",4143,"getSkillDes",6262)
 function _creatLabelDes(a,b)
-local c=a.label_des:getSize().width
+local c=(a._origLabelDesWidth and a._origLabelDesWidth>40)and a._origLabelDesWidth or a.label_des:getSize().width
+if not c or c<=60 then c=360 end
 local d=20
 local e,f=g.richTextUtil:hypertextToTable(b)
-local h=g.richTextUtil:createRichTextFromTable(e,CCSize(c-d,0),f)
+local h=g.richTextUtil:createRichTextFromTable(e,CCSize(math.max(40,c-d),0),f)
 h:setAnchorPoint(ccp(0,0))
 return h
 end end)

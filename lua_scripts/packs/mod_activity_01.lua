@@ -631,7 +631,8 @@ for c,d in ipairs(b)do
 local e=g.databaseManager.activityReader:getInfoById(d)
 if g.mainData.openSwitchData:isAlreadyOpen(e["function_node_id"])then
 if a:festivalActIsOpenByAid(e["id"])then
-e["isRedShow"]=g.actRedPointManager:getActBtnStateBykey(e["id"])
+local _okRp,_rpVal=pcall(g.actRedPointManager.getActBtnStateBykey,g.actRedPointManager,e["id"])
+e["isRedShow"]=_okRp and _rpVal or false
 e["isNew"]=a:getConfig(e["id"])
 e["isOpenTime"]=a:getActOpenTimeByAid(e["id"])
 table.insert(a.actTab,e)
@@ -2472,7 +2473,8 @@ g.moduleManager.open(g.panelNameConst.introductionPanel,157)
 end
 b["Button_dailyReward"]=function()
 local b=g.mainData.actAllServerGiftData:getCurDay()
-if g.mainData.actAllServerGiftData:getFreeArray()[tostring(b)]>0 then
+local _fa=g.mainData.actAllServerGiftData:getFreeArray()or{}
+if(tonumber(_fa[tostring(b)])or 0)>0 then
 g.alertSuspend:showAlert(lang("activity_binding_reward"))
 return
 end
@@ -2600,7 +2602,8 @@ function sendAllTaskRewardGet(a,b)
 if not g.mainData.actAllServerGiftData:isOpen()then
 return
 end
-local c=g.mainData.actAllServerGiftData:getSelfBuyArray()[tostring(a.selectDay)]>0
+local _sba=g.mainData.actAllServerGiftData:getSelfBuyArray()or{}
+local c=(tonumber(_sba[tostring(a.selectDay)])or 0)>0
 if not c then
 g.alertSuspend:showAlert(lang("translate_4495"))
 return

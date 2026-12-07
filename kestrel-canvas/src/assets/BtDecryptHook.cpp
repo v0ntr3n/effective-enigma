@@ -123,7 +123,7 @@ void TranscodeBc7DdsToPvr3IfNeeded(std::vector<uint8_t>& bytes) {
 
     Pvr3Hdr hdr{};
     hdr.version          = 0x03525650u; // "PVR\x03"
-    hdr.flags            = 0u;          // straight RGBA8; Axmol premultiplies on load
+    hdr.flags            = 0x02u;       // PVR3TextureFlag::PremultipliedAlpha (Axmol does NOT premultiply PVRv3 on load)
     hdr.pixelFormat      = 0x0808080861626772ULL; // PVR3TexturePixelFormat::RGBA8888
     hdr.colorSpace       = 0u;
     hdr.channelType      = 0u;
@@ -158,6 +158,20 @@ void TranscodeBc7DdsToPvr3IfNeeded(std::vector<uint8_t>& bytes) {
                         maxX * 4u);
                 }
             }
+        }
+    }
+
+    // Premultiply RGB by Alpha in-place so BlendFunc::ALPHA_PREMULTIPLIED and SCREEN/ADDITIVE armatures render cleanly
+    for (size_t i = 0; i < pixelBytes; i += 4u) {
+        const uint32_t a = dstPixels[i + 3u];
+        if (a == 0u) {
+            dstPixels[i + 0u] = 0u;
+            dstPixels[i + 1u] = 0u;
+            dstPixels[i + 2u] = 0u;
+        } else if (a < 255u) {
+            dstPixels[i + 0u] = static_cast<uint8_t>((dstPixels[i + 0u] * a + 127u) / 255u);
+            dstPixels[i + 1u] = static_cast<uint8_t>((dstPixels[i + 1u] * a + 127u) / 255u);
+            dstPixels[i + 2u] = static_cast<uint8_t>((dstPixels[i + 2u] * a + 127u) / 255u);
         }
     }
 

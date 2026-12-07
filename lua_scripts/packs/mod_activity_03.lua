@@ -2176,6 +2176,7 @@ end
 function backHandler(a)g.moduleManager.close(g.panelNameConst.activityHunshiRafflePanel)end
 _B(_M,"onTouchDetailAttrPanel",2,"heroClickHandler",36,"cutNewHero",5335)
 function openBox(a,b)
+if type(a.luck_info)~="table"or not a.luck_info[b]then return end
 local c=a.luck_info[b]
 local d=function()end
 g.moduleManager.open(g.panelNameConst.activityHunshiRaffleRewardPanel,{data=c,cb=d,pos=b,hot_pos=a.show_pos})

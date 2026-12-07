@@ -896,6 +896,9 @@ bool PlistbLoader::AddSpriteFramesWithBinary(const std::string& plistPath,
 
     for (const auto& rec : parsed.frames) {
         if (rec.frameName.empty()) continue;
+        if (targetCache->findFrame(rec.frameName) != nullptr) {
+            continue;
+        }
         auto* frame = new cocos2d::CCSpriteFrame();
         frame->initWithTexture(
             targetTexture,

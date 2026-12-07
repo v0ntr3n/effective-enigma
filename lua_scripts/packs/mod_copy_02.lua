@@ -829,7 +829,7 @@ function ctor(a)a._isAutoSpendTilidan=false a._isAutoFightRebel=false a._isFight
 function resetItemId(a,b,c)a._itemId=b goldShopProxy:checkDataAvialable(function()a:_checkDataReady(c)end)end
 function _checkDataReady(a,b)local c=TemplateItem:new()c:initData(a._itemId,0)local d=a._isFightElite and c.dbItem.strongh_link or c.dbItem.strongh_link_normal if not d or#d==0 then a:_caleCanSweepNum{}if b then b(a._lessSweepNum,a._maxNum)end return end local e={}for f,h in ipairs(d)do if g.mainData.copyData:checkCopyHasOpen(h)then table.insert(e,h)end end if#e==0 then a:_caleCanSweepNum(d)if b then b(a._lessSweepNum,a._maxNum)end return end local i=1 local function j()if i>#e then a:_caleCanSweepNum(d)if b then b(a._lessSweepNum,a._maxNum)end return end local c=e[i]i=i+1 local f=false local h=g.timerManager and g.timerManager:addTimer(3.0,function()if f then return end f=true j()end,nil,1)copyInfoDataController:checkChapterDataReadyByCopyId(c,function()if h and g.timerManager then pcall(function()g.timerManager:removeTimer(h)end)end if f then return end f=true j()end)end j()end
 function _caleCanSweepNum(a,b)a._maxNum=0 a._copySweepNum=0 a._rebelSweepNum=0 a._lessSweepNum=0 a._copyIds={}for c,d in ipairs(b)do local e,f=a:getCopyCanSweepNum(d)if f>0 then a._lessSweepNum=a._lessSweepNum+e a._maxNum=a._maxNum+f a._copyIds[#a._copyIds+1]={id=d}end end end
-function getNextCanSweepCopy(a)for b,c in ipairs(a._copyIds)do local d=c.id if a:getCopyCanSweepNum(d)>0 then return c end end return nil end
+function getNextCanSweepCopy(a)for b,c in ipairs(type(a._copyIds)=="table"and a._copyIds or{})do local d=c.id if a:getCopyCanSweepNum(d)>0 then return c end end return nil end
 function startSweep(a)a._isFirstSweep=true a._isSweepEnd=false if a:getIsAutoFightRebel()and not enRebelProxy:checkRebelItem()then return end local function b(a)g.moduleManager.open(g.panelNameConst.copyOneKeySweepPanel,{data={a}})end a:_onSweepCopy(b)end
 function _onEndSweep(a)sendNotification"CopyOneKeySweepProxy.sweepEnd"end
 function forceSweepEnd(a)a._isSweepEnd=true end
@@ -1215,11 +1215,11 @@ copyProxy:checkDataAvialable(function(...)self._tb=self:_groupOpenInfoTb(self._t
 copyProxy.curCopyChapterId=self._tb.copyChapterId end copyInfoDataController:checkChapterDataReady(self._tb.copyChapterId,ready,self)
 end)end function showPanel(self)super.showPanel(self)self._autoCopyInFlight=false self:_refreshAutoCopyBtn()self:_scheduleAutoCopy()
 end function _initAutoCopyBtn(self)if self._autoCopyBtn and(not(tolua and tolua.isnull and tolua.isnull(self._autoCopyBtn)))then
-self:_refreshAutoCopyBtn()return end local btn=Layout:create()btn:setSize(CCSize(156,40))btn:setAnchorPoint(ccp(0.5,0.5))
+self:_refreshAutoCopyBtn()return end local btn=Layout:create()btn:setSize(CCSize(134,32))btn:setAnchorPoint(ccp(0.5,0.5))
 btn:setBackGroundColorType(LAYOUT_COLOR_SOLID)btn:setBackGroundColorOpacity(220)btn:setTouchEnabled(true)
-local vis=g.config and g.config.visibleSize or CCDirector:sharedDirector():getVisibleSize()btn:setPosition(ccp(320,(vis.height or 640)-34))
+btn:setPosition(ccp(368,598))
 btn:setZOrder(99)local lbl=Label:create()lbl:setFontName(g.fontConst and g.fontConst.DEFAULT_FONT or"Arial")
-lbl:setFontSize(20)lbl:setPosition(ccp(78,20))lbl:setAnchorPoint(ccp(0.5,0.5))btn:addChild(lbl)self._autoCopyBtn=btn
+lbl:setFontSize(16)lbl:setPosition(ccp(67,16))lbl:setAnchorPoint(ccp(0.5,0.5))btn:addChild(lbl)self._autoCopyBtn=btn
 self._autoCopyLbl=lbl self._panel:addChild(btn)self:_refreshAutoCopyBtn()btn:addTouchEventListener(function(sender,eventType)
 if eventType==TOUCH_EVENT_ENDED then g._autoCopyEnabled=not g._autoCopyEnabled self:_refreshAutoCopyBtn()
 if g._autoCopyEnabled then self._autoCopyInFlight=false g.alertSuspend:showAlert("Đã BẬT Auto Phó Bản (Tự Skip)")self:_scheduleAutoCopy()else self._autoCopyInFlight=false g.alertSuspend:showAlert("Đã TẮT Auto Phó Bản")
@@ -2098,8 +2098,19 @@ self._lastBtn=nil self._selectSp=nil self._selectSpContainer=nil self._barragePr
 super.ctor(self)g.mainData.userdata:bindSetter("level",self._levelChange,self)end
 function upToTopLayer(self)if self._selectSp and self._selectSp.upToTopLayer then self._selectSp:upToTopLayer()
 end end function _levelChange(self)if self._selectSp then self._selectSp:recheckData()end end
-function showFinished(self)_copyProxy:checkDataAvialable(function()g.mainData.dailyCopyData:checkAllDailyCopyData(function()
-self:_initLayout()self:_jumpToShow()g.guideManager:register(self)self:_enterBarrageRoom()end)end)end
+function showFinished(self)_copyProxy:checkDataAvialable(function()
+if not self._panel then
+self:_initLayout()self:_jumpToShow()g.guideManager:register(self)self:_enterBarrageRoom()
+end
+if g.mainData and g.mainData.dailyCopyData then
+g.mainData.dailyCopyData:checkAllDailyCopyData(function()
+if self and self._panel and not(tolua and tolua.isnull and tolua.isnull(self._panel))then
+self:_resetRedPointDaily()
+if self._lastTabIndex==self.CopyConsts.COPY_KIND_DAILY and self._dailySp then self._dailySp:setData()end
+end
+end)
+end
+end)end
 function _jumpToShow(self)self._openChapterInfo=nil if self._args and self._args.openChapter then self._openChapterInfo=self._args.openChapter
 if g._autoCopyEnabled and self._openChapterInfo[2]then local nextChap=self._openChapterInfo[2]g.util:performWithDelay(self,function()
 if g._autoCopyEnabled and self and(not(tolua and tolua.isnull and tolua.isnull(self)))then g.moduleManager.open(g.panelNameConst.copyPanel,{copyChapterId=nextChap})

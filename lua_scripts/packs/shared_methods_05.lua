@@ -351,8 +351,10 @@ return a.battleReporteData:getKillDataByUid(a._city_id,a._round,b)
 end
 S[3116]=function(a,b)if(b)then a._icon:setOpacity(150)else a._icon:setOpacity(255)end end
 S[3117]=function(a,b)
-local c=a.dbShopItemReader[b]
-if c==nil then Logger.showFatal("请先设置ShopItem的读取器,详见本类的ctor方法")end
+local c=a.dbShopItemReader and a.dbShopItemReader[b]
+if c==nil and g and g.databaseManager then
+c=g.databaseManager.goldShopReader or g.databaseManager.arenaShopReader
+end
 return c
 end
 S[3118]=function(a,b)local c=a.rank local d=b.rank if c<d then return true else return false end end
@@ -2103,7 +2105,7 @@ a.menu=MainMenu:new()
 a:addWidget(a.menu)
 g.util:adapterNodePosition(a.menu,false)
 end
-S[3551]=function(a)a.panel_grow:setVisible(false)a.panel_attr:setVisible(true)a.selected=false a.img_arrow:setRotation(0)end
+S[3551]=function(a)if a.panel_grow then a.panel_grow:setVisible(false)end if a.panel_attr then a.panel_attr:setVisible(true)end a.selected=false if a.img_arrow then a.img_arrow:setRotation(0)end end
 S[3552]=function(a)
 a.proxy=nil
 a:_lessTimerComplete()

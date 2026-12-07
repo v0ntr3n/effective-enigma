@@ -5144,7 +5144,7 @@ end
 a._lb_leader:setText(a._data["leader_name"])
 a._lb_member:setText(c.."/")
 a._lb_max_member:setText(d)
-a._lb_des:setText(a.data["slogan"])
+a._lb_des:setText((a._data and a._data["slogan"])or(a.data and a.data["slogan"])or"")
 a._lb_name:setText(a._data["guild_name"])
 a._lb_level:setText(tostring(a._data["guild_level"]))
 local e=a._data["isApplied"]

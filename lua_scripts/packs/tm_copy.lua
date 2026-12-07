@@ -2607,7 +2607,17 @@ a._copyId=b
 a._dto=g.databaseManager.copyReader:getCopyInfoById(b)
 a:_initFragmantLayout()
 a._nameLbl:setText(a._dto.name)
-a.lb_combat_num:setText(a._dto.combat)
+local _lblCombatTitle=a._jsonUI and(UIHelper:seekWidgetByName(a._jsonUI,"Label_combat")or UIHelper:seekWidgetByName(a._jsonUI,"Label_combat_des"))
+if _lblCombatTitle and _lblCombatTitle.setText then
+_lblCombatTitle:setAnchorPoint(ccp(0.5,0.5))
+_lblCombatTitle:setPositionX(0)
+_lblCombatTitle:setFontSize(16)
+_lblCombatTitle:setText(string.format("LC: %s",tostring(a._dto.combat or 0)))
+a.lb_combat_num:setText("")
+a.lb_combat_num:setVisible(false)
+else
+a.lb_combat_num:setText(tostring(a._dto.combat or 0))
+end
 a._headHeight=0
 a._headScale=1
 if a._dto.icon and a._dto.icon~=""then a:_refreshHead()end

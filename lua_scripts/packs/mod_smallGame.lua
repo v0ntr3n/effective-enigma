@@ -433,13 +433,14 @@ local d=g.mainData.enterViewData:getGateDataById(b)
 g.network:sendMsg(
 g.netConst.CS_SMALLGAME_ENTERPASS,
 function(b,e)
-if b=="ok"then
+if b=="ok"or b==true or(type(b)=="table"and(b.ret=="ok"or b.err=="ok"or next(b)==nil))then
 a:timeScaleClose()
 if c then
 c()
 end
 else
-g.alertSuspend:showAlert(d.gate_normal_Db.des)
+local _msg=(d and d.gate_normal_Db and d.gate_normal_Db.des and d.gate_normal_Db.des~="")and d.gate_normal_Db.des or lang("zyl_bag_63")
+g.alertSuspend:showAlert(_msg)
 end
 end,
 {d.gate_id}
@@ -547,8 +548,12 @@ a.Button_start:setVisible(false)
 end
 end
 function initRewardList(a)
+if a.ListView_rewards and a.ListView_rewards.getSize then
+local _sz=a.ListView_rewards:getSize()
+if _sz and _sz.width<276 then a.ListView_rewards:setSize(CCSize(276,_sz.height))end
+end
 a._listViewAdapter=ListViewWithBaseCellAdapter:new()
-a._listViewAdapter:regUI(a.ListView_rewards,nil,80,5,1,80,0)
+a._listViewAdapter:regUI(a.ListView_rewards,nil,86,4,1,80,0)
 a._listViewAdapter:regCellCreater(a.cellCreaterFunc,a)
 end
 function cellCreaterFunc(a)

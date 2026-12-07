@@ -1048,8 +1048,10 @@ ax::ui::Widget::TextureResType resolveWidgetTexArg(
     return ax::ui::Widget::TextureResType::PLIST;
 }
 
-// Dedicated container for Cocos2d-x 2.2.6 `Widget:addNode(...)` (`_protectedChildren`):
-class WidgetAddNodeOriginContainer final : public ax::ui::Widget {
+// Dedicated container for Cocos2d-x 2.2.6 `Widget:addNode(...)`:
+// Subclasses `ax::Node` (NOT `Widget`) and attaches via `self->ax::Node::addChild(...)` so `ProtectedNode::visit`
+// interleaves `addNode` nodes with sibling child `Widget`s by `(zOrder, orderOfArrival)`.
+class WidgetAddNodeOriginContainer final : public ax::Node {
 public:
     static WidgetAddNodeOriginContainer* create(bool trackParentAnchor) {
         auto* ret = new WidgetAddNodeOriginContainer(trackParentAnchor);
@@ -1062,11 +1064,7 @@ public:
     }
 
     bool init() override {
-        if (!ax::ui::Widget::init()) return false;
-        ignoreContentAdaptWithSize(false);
-        setTouchEnabled(false);
-        setMouseEnabled(false);
-        setFocusEnabled(false);
+        if (!ax::Node::init()) return false;
         setCascadeColorEnabled(true);
         setCascadeOpacityEnabled(true);
         setAnchorPoint(ax::Vec2::ZERO);
@@ -1080,28 +1078,26 @@ public:
         if (!m_trackParentAnchor || !_parent) return;
         const ax::Vec2 target = _parent->getAnchorPointInPoints();
         if (!getPosition().equals(target)) {
-            ax::ProtectedNode::setPosition(target);
+            ax::Node::setPosition(target);
         }
     }
 
     void visit(ax::Renderer* renderer, const ax::Mat4& parentTransform, uint32_t parentFlags) override {
         syncOriginWithParent();
-        ax::ui::Widget::visit(renderer, parentTransform, parentFlags);
+        ax::Node::visit(renderer, parentTransform, parentFlags);
     }
 
     const ax::Mat4& getNodeToParentTransform() const override {
         const_cast<WidgetAddNodeOriginContainer*>(this)->syncOriginWithParent();
-        return ax::ui::Widget::getNodeToParentTransform();
+        return ax::Node::getNodeToParentTransform();
     }
 
     void removeChild(ax::Node* child, bool cleanup = true) override {
         this->retain();
-        ax::ui::Widget::removeChild(child, cleanup);
+        ax::Node::removeChild(child, cleanup);
         if (_children.empty() && _parent != nullptr && !m_removingSelf) {
-            if (auto* protParent = dynamic_cast<ax::ProtectedNode*>(_parent)) {
-                m_removingSelf = true;
-                protParent->removeProtectedChild(this, true);
-            }
+            m_removingSelf = true;
+            _parent->removeChild(this, true);
         }
         this->release();
     }
@@ -1253,8 +1249,72 @@ inline ax::Node* unwrapLogicalParent(ax::Node* node) noexcept {
     return p;
 }
 
+inline bool getImageViewFlipXState(ax::ui::ImageView* iv) {
+    if (!iv) return false;
+    if (auto* vr = iv->getVirtualRenderer()) {
+        if (vr->getScaleX() < 0.0f) return true;
+        if (auto* sp = dynamic_cast<ax::Sprite*>(vr); sp && sp->isFlippedX()) return true;
+    }
+    return false;
+}
+
+inline bool getImageViewFlipYState(ax::ui::ImageView* iv) {
+    if (!iv) return false;
+    if (auto* vr = iv->getVirtualRenderer()) {
+        if (vr->getScaleY() < 0.0f) return true;
+        if (auto* sp = dynamic_cast<ax::Sprite*>(vr); sp && sp->isFlippedY()) return true;
+    }
+    return false;
+}
+
+inline void applyImageViewFlipXState(ax::ui::ImageView* iv, bool flip) {
+    if (!iv) return;
+    if (auto* vr = iv->getVirtualRenderer()) {
+        if (auto* sp = dynamic_cast<ax::Sprite*>(vr)) sp->setFlippedX(false);
+        const float mag = std::abs(vr->getScaleX());
+        const float base = (mag > 1e-5f) ? mag : 1.0f;
+        vr->setScaleX(flip ? -base : base);
+    }
+}
+
+inline void applyImageViewFlipYState(ax::ui::ImageView* iv, bool flip) {
+    if (!iv) return;
+    if (auto* vr = iv->getVirtualRenderer()) {
+        if (auto* sp = dynamic_cast<ax::Sprite*>(vr)) sp->setFlippedY(false);
+        const float mag = std::abs(vr->getScaleY());
+        const float base = (mag > 1e-5f) ? mag : 1.0f;
+        vr->setScaleY(flip ? -base : base);
+    }
+}
+
+inline void initScale9WithTransparent2x2(ax::ui::Scale9Sprite* s9) {
+    if (!s9) return;
+    auto* dir = ax::Director::getInstance();
+    if (!dir || !dir->getRenderer()) return;
+    auto* tc = dir->getTextureCache();
+    if (!tc) return;
+    constexpr std::string_view kKey = "/kestrel-transparent-2x2";
+    ax::Texture2D* tex = tc->getTextureForKey(kKey);
+    if (!tex) {
+        unsigned char texels[16] = {0};
+        auto* img = new ax::Image();
+        if (img->initWithRawData(texels, sizeof(texels), 2, 2, 8)) {
+            tex = tc->addImage(img, kKey);
+        }
+        img->release();
+    }
+    if (tex) {
+        const auto prevType = s9->getRenderingType();
+        s9->initWithTexture(tex, ax::Rect(0.0f, 0.0f, 2.0f, 2.0f));
+        s9->setRenderingType(prevType);
+    }
+}
+
 void repairClonedWidgetTree(const ax::ui::Widget* src, ax::ui::Widget* dst) {
     if (!src || !dst) return;
+    if (src->getCallbackType() == "pb_placeholder_ignore_size" && dst->getCallbackType().empty()) {
+        dst->setCallbackType(src->getCallbackType());
+    }
     if (auto* dstCont = dynamic_cast<WidgetChildOriginContainer*>(dst)) {
         dstCont->syncOriginWithParent();
     } else if (auto* srcTf = dynamic_cast<const ax::ui::TextField*>(src)) {
@@ -1272,7 +1332,8 @@ void repairClonedWidgetTree(const ax::ui::Widget* src, ax::ui::Widget* dst) {
         }
     } else if (auto* srcImg = dynamic_cast<const ax::ui::ImageView*>(src)) {
         if (auto* dstImg = dynamic_cast<ax::ui::ImageView*>(dst)) {
-            const auto rf = const_cast<ax::ui::ImageView*>(srcImg)->getRenderFile();
+            auto* mutSrc = const_cast<ax::ui::ImageView*>(srcImg);
+            const auto rf = mutSrc->getRenderFile();
             if (!rf.file.empty()) {
                 dstImg->loadTexture(rf.file, static_cast<ax::ui::Widget::TextureResType>(rf.type));
                 if (srcImg->isScale9Enabled()) {
@@ -1280,7 +1341,24 @@ void repairClonedWidgetTree(const ax::ui::Widget* src, ax::ui::Widget* dst) {
                     dstImg->setCapInsets(srcImg->getCapInsets());
                     dstImg->setContentSize(srcImg->getContentSize());
                 }
+            } else {
+                initScale9WithTransparent2x2(dynamic_cast<ax::ui::Scale9Sprite*>(dstImg->getVirtualRenderer()));
             }
+            if (getImageViewFlipXState(mutSrc)) applyImageViewFlipXState(dstImg, true);
+            if (getImageViewFlipYState(mutSrc)) applyImageViewFlipYState(dstImg, true);
+        }
+    } else if (auto* srcBtn = dynamic_cast<const ax::ui::Button*>(src)) {
+        if (auto* dstBtn = dynamic_cast<ax::ui::Button*>(dst)) {
+            if (dstBtn->getNormalFile().file.empty()) {
+                initScale9WithTransparent2x2(dstBtn->getRendererNormal());
+            }
+            if (dstBtn->getPressedFile().file.empty()) {
+                initScale9WithTransparent2x2(dstBtn->getRendererClicked());
+            }
+            if (dstBtn->getDisabledFile().file.empty()) {
+                initScale9WithTransparent2x2(dstBtn->getRendererDisabled());
+            }
+            (void)srcBtn;
         }
     } else if (auto* srcLb = dynamic_cast<const ax::ui::LoadingBar*>(src)) {
         if (auto* dstLb = dynamic_cast<ax::ui::LoadingBar*>(dst)) {
@@ -1532,18 +1610,22 @@ void pushNodeListAsCompatArray(lua_State* L, const std::vector<ax::Node*>& items
 // --- Widget:addNode / getNodes / removeNode Family ---
 WidgetAddNodeOriginContainer* getOrCreateAddNodeContainer(ax::ui::Widget* self, int zOrder) {
     if (!self) return nullptr;
-    for (ax::Node* prot : self->getProtectedChildren()) {
-        if (auto* cont = dynamic_cast<WidgetAddNodeOriginContainer*>(prot)) {
-            if (cont->getLocalZOrder() == zOrder) {
+    const auto& kids = self->getChildren();
+    for (auto it = kids.rbegin(); it != kids.rend(); ++it) {
+        ax::Node* ch = *it;
+        if (!ch) continue;
+        if (ch->getLocalZOrder() == zOrder) {
+            if (auto* cont = dynamic_cast<WidgetAddNodeOriginContainer*>(ch)) {
                 cont->syncOriginWithParent();
                 return cont;
             }
+            break;
         }
     }
     const bool trackAnchor = (dynamic_cast<ax::ui::Layout*>(self) == nullptr);
     auto* cont = WidgetAddNodeOriginContainer::create(trackAnchor);
     if (!cont) return nullptr;
-    self->addProtectedChild(cont, zOrder, -1);
+    static_cast<ax::Node*>(self)->addChild(cont, zOrder, ax::Node::INVALID_TAG);
     cont->syncOriginWithParent();
     return cont;
 }
@@ -1574,7 +1656,7 @@ int hook_Widget_addNode(lua_State* L) {
             if (!savedName.empty()) child->setName(savedName);
         }
     } else {
-        self->addProtectedChild(child, z, tag);
+        static_cast<ax::Node*>(self)->addChild(child, z, tag);
     }
     return 0;
 }
@@ -1584,15 +1666,18 @@ int hook_Widget_removeNode(lua_State* L) {
     auto* child = lb::getAxObject<ax::Node>(L, 2);
     if (!self || !child) return 0;
     const bool cleanup = (lua_gettop(L) >= 3 && lua_isboolean(L, 3)) ? (lua_toboolean(L, 3) != 0) : true;
-    const std::vector<ax::Node*> protSnap(self->getProtectedChildren().begin(),
-                                          self->getProtectedChildren().end());
-    for (ax::Node* prot : protSnap) {
-        if (auto* cont = dynamic_cast<WidgetAddNodeOriginContainer*>(prot)) {
+    const std::vector<ax::Node*> kidSnap(self->getChildren().begin(), self->getChildren().end());
+    for (ax::Node* ch : kidSnap) {
+        if (auto* cont = dynamic_cast<WidgetAddNodeOriginContainer*>(ch)) {
             if (child->getParent() == cont) {
                 cont->removeChild(child, cleanup);
                 return 0;
             }
         }
+    }
+    if (child->getParent() == self && dynamic_cast<ax::ui::Widget*>(child) == nullptr) {
+        self->removeChild(child, cleanup);
+        return 0;
     }
     self->removeProtectedChild(child, cleanup);
     return 0;
@@ -1604,10 +1689,9 @@ int hook_Widget_removeNodeByTag(lua_State* L) {
     const int tag = static_cast<int>(lua_tointeger(L, 2));
     if (tag == ax::Node::INVALID_TAG) return 0;
     const bool cleanup = (lua_gettop(L) >= 3 && lua_isboolean(L, 3)) ? (lua_toboolean(L, 3) != 0) : true;
-    const std::vector<ax::Node*> protSnap(self->getProtectedChildren().begin(),
-                                          self->getProtectedChildren().end());
-    for (ax::Node* prot : protSnap) {
-        if (auto* cont = dynamic_cast<WidgetAddNodeOriginContainer*>(prot)) {
+    const std::vector<ax::Node*> kidSnap(self->getChildren().begin(), self->getChildren().end());
+    for (ax::Node* ch : kidSnap) {
+        if (auto* cont = dynamic_cast<WidgetAddNodeOriginContainer*>(ch)) {
             if (ax::Node* found = cont->getChildByTag(tag)) {
                 cont->removeChild(found, cleanup);
                 return 0;
@@ -1621,8 +1705,8 @@ int hook_Widget_removeAllNodes(lua_State* L) {
     auto* self = lb::getAxObject<ax::ui::Widget>(L, 1);
     if (!self) return 0;
     std::vector<WidgetAddNodeOriginContainer*> containers;
-    for (ax::Node* prot : self->getProtectedChildren()) {
-        if (auto* cont = dynamic_cast<WidgetAddNodeOriginContainer*>(prot)) {
+    for (ax::Node* ch : self->getChildren()) {
+        if (auto* cont = dynamic_cast<WidgetAddNodeOriginContainer*>(ch)) {
             cont->retain();
             containers.push_back(cont);
         }
@@ -1630,7 +1714,7 @@ int hook_Widget_removeAllNodes(lua_State* L) {
     for (auto* cont : containers) {
         cont->removeAllChildrenWithCleanup(true);
         if (cont->getParent() == self) {
-            self->removeProtectedChild(cont, true);
+            self->removeChild(cont, true);
         }
         cont->release();
     }
@@ -1639,13 +1723,13 @@ int hook_Widget_removeAllNodes(lua_State* L) {
 
 ax::Node* findLiveNodeByTagInWidget(ax::ui::Widget* self, int tag) {
     if (!self || tag == ax::Node::INVALID_TAG) return nullptr;
-    self->sortAllProtectedChildren();
-    for (ax::Node* prot : self->getProtectedChildren()) {
-        if (auto* cont = dynamic_cast<WidgetAddNodeOriginContainer*>(prot)) {
+    self->sortAllChildren();
+    for (ax::Node* ch : self->getChildren()) {
+        if (auto* cont = dynamic_cast<WidgetAddNodeOriginContainer*>(ch)) {
             cont->sortAllChildren();
-            for (ax::Node* ch : cont->getChildren()) {
-                if (ch && ch->getParent() == cont && ch->getTag() == tag) {
-                    return ch;
+            for (ax::Node* inner : cont->getChildren()) {
+                if (inner && inner->getParent() == cont && inner->getTag() == tag) {
+                    return inner;
                 }
             }
         }
@@ -1668,13 +1752,13 @@ int hook_Widget_getNodes(lua_State* L) {
     auto* self = lb::getAxObject<ax::ui::Widget>(L, 1);
     std::vector<ax::Node*> liveNodes;
     if (self) {
-        self->sortAllProtectedChildren();
-        for (ax::Node* prot : self->getProtectedChildren()) {
-            if (auto* cont = dynamic_cast<WidgetAddNodeOriginContainer*>(prot)) {
+        self->sortAllChildren();
+        for (ax::Node* ch : self->getChildren()) {
+            if (auto* cont = dynamic_cast<WidgetAddNodeOriginContainer*>(ch)) {
                 cont->sortAllChildren();
-                for (ax::Node* ch : cont->getChildren()) {
-                    if (ch && ch->getParent() == cont) {
-                        liveNodes.push_back(ch);
+                for (ax::Node* inner : cont->getChildren()) {
+                    if (inner && inner->getParent() == cont) {
+                        liveNodes.push_back(inner);
                     }
                 }
             }
@@ -2165,6 +2249,47 @@ inline bool isResolvedWidgetTexValid(const std::string& path, ax::ui::Widget::Te
     return fu && fu->isFileExist(path);
 }
 
+inline void preparePlaceholderIgnoreSizeForTexLoad(ax::ui::Widget* w) {
+    if (!w || w->getCallbackType() != "pb_placeholder_ignore_size") return;
+    w->setCallbackType("");
+    bool isScale9 = false;
+    if (auto* iv = dynamic_cast<ax::ui::ImageView*>(w)) isScale9 = iv->isScale9Enabled();
+    else if (auto* btn = dynamic_cast<ax::ui::Button*>(w)) isScale9 = btn->isScale9Enabled();
+    if (!isScale9) {
+        w->ignoreContentAdaptWithSize(true);
+    }
+}
+
+inline void reanchorNonLayoutPbChildrenAfterResize(ax::ui::Widget* w,
+                                                   bool isNonLayout,
+                                                   const ax::Vec2& oldAnchorPts) {
+    if (!w || !isNonLayout) return;
+    const ax::Vec2 newAnchorPts = w->getAnchorPointInPoints();
+    const ax::Vec2 delta = newAnchorPts - oldAnchorPts;
+    if (std::abs(delta.x) <= 0.01f && std::abs(delta.y) <= 0.01f) return;
+    for (ax::Node* childNode : w->getChildren()) {
+        if (auto* wChild = dynamic_cast<ax::ui::Widget*>(childNode)) {
+            if (auto* origCont = dynamic_cast<WidgetChildOriginContainer*>(wChild)) {
+                origCont->syncOriginWithParent();
+            } else if (!isInternalOriginContainer(wChild) &&
+                       wChild->getPositionType() != ax::ui::Widget::PositionType::PERCENT) {
+                wChild->setPosition(wChild->getPosition() + delta);
+            }
+        }
+    }
+}
+
+int hook_Widget_ignoreContentAdaptWithSize(lua_State* L) {
+    if (auto* self = lb::getAxObject<ax::ui::Widget>(L, 1)) {
+        const bool ignore = lb::optBool(L, 2, true);
+        if (self->getCallbackType() == "pb_placeholder_ignore_size") {
+            self->setCallbackType("");
+        }
+        self->ignoreContentAdaptWithSize(ignore);
+    }
+    return 0;
+}
+
 template <typename WidgetT, typename CallFn>
 int hookWidgetLoadTexImpl(lua_State* L, CallFn&& call, bool trackNormalVisual = true) {
     auto* self = lb::getAxObject<WidgetT>(L, 1);
@@ -2179,7 +2304,15 @@ int hookWidgetLoadTexImpl(lua_State* L, CallFn&& call, bool trackNormalVisual = 
     if (!path.empty()) {
         if (isResolvedWidgetTexValid(path, rt)) {
             if (trackNormalVisual) gclient::diagnostics::UiDevToolsServer::clearMissingNodeVisual(self);
+            const bool isNonLayout = trackNormalVisual && (dynamic_cast<ax::ui::Layout*>(self) == nullptr);
+            const ax::Vec2 oldAnchorPts = isNonLayout ? self->getAnchorPointInPoints() : ax::Vec2::ZERO;
+            if (trackNormalVisual) {
+                preparePlaceholderIgnoreSizeForTexLoad(self);
+            }
             call(self, path, rt);
+            if (isNonLayout) {
+                reanchorNonLayoutPbChildrenAfterResize(self, true, oldAnchorPts);
+            }
         } else if (trackNormalVisual) {
             gclient::diagnostics::UiDevToolsServer::tagMissingNodeVisual(
                 self,
@@ -2190,8 +2323,110 @@ int hookWidgetLoadTexImpl(lua_State* L, CallFn&& call, bool trackNormalVisual = 
     return 0;
 }
 
+int hook_ImageView_create(lua_State* L) {
+    lua_CFunction orig = lua_tocfunction(L, lua_upvalueindex(1));
+    const int nArgs = lua_gettop(L);
+    if (orig) {
+        const int nRet = orig(L);
+        if (nRet >= 1) {
+            if (auto* iv = lb::getAxObject<ax::ui::ImageView>(L, -1)) {
+                if (nArgs <= 1 && iv->getRenderFile().file.empty()) {
+                    initScale9WithTransparent2x2(dynamic_cast<ax::ui::Scale9Sprite*>(iv->getVirtualRenderer()));
+                }
+            }
+        }
+        return nRet;
+    }
+    auto* iv = ax::ui::ImageView::create();
+    if (iv) initScale9WithTransparent2x2(dynamic_cast<ax::ui::Scale9Sprite*>(iv->getVirtualRenderer()));
+    pushAxObj(L, iv, "axui.ImageView");
+    return 1;
+}
+
+int hook_Button_create(lua_State* L) {
+    lua_CFunction orig = lua_tocfunction(L, lua_upvalueindex(1));
+    const int nArgs = lua_gettop(L);
+    if (orig) {
+        const int nRet = orig(L);
+        if (nRet >= 1) {
+            if (auto* btn = lb::getAxObject<ax::ui::Button>(L, -1)) {
+                if (nArgs <= 1 && btn->getNormalFile().file.empty()) {
+                    initScale9WithTransparent2x2(btn->getRendererNormal());
+                    initScale9WithTransparent2x2(btn->getRendererClicked());
+                    initScale9WithTransparent2x2(btn->getRendererDisabled());
+                }
+            }
+        }
+        return nRet;
+    }
+    auto* btn = ax::ui::Button::create();
+    if (btn) {
+        initScale9WithTransparent2x2(btn->getRendererNormal());
+        initScale9WithTransparent2x2(btn->getRendererClicked());
+        initScale9WithTransparent2x2(btn->getRendererDisabled());
+    }
+    pushAxObj(L, btn, "axui.Button");
+    return 1;
+}
+
+int hook_ListView_syncLayoutAndForward(lua_State* L) {
+    if (auto* lv = lb::getAxObject<ax::ui::ListView>(L, 1)) {
+        if (!lv->getItems().empty()) {
+            lv->requestDoLayout();
+            lv->doLayout();
+        }
+    }
+    if (lua_CFunction orig = lua_tocfunction(L, lua_upvalueindex(1))) {
+        return orig(L);
+    }
+    return 0;
+}
+
+int hook_ListView_refreshView(lua_State* L) {
+    if (auto* lv = lb::getAxObject<ax::ui::ListView>(L, 1)) {
+        if (!lv->getItems().empty()) {
+            lv->requestDoLayout();
+            lv->doLayout();
+        }
+    }
+    return 0;
+}
+
 int hook_ImageView_loadTexture(lua_State* L) {
-    return hookWidgetLoadTexImpl<ax::ui::ImageView>(L, [](auto* s, const std::string& p, auto rt) { s->loadTexture(p, rt); });
+    auto* self = lb::getAxObject<ax::ui::ImageView>(L, 1);
+    const bool prevFlipX = getImageViewFlipXState(self);
+    const bool prevFlipY = getImageViewFlipYState(self);
+    const int rc = hookWidgetLoadTexImpl<ax::ui::ImageView>(
+        L, [](auto* s, const std::string& p, auto rt) { s->loadTexture(p, rt); });
+    if (self) {
+        if (prevFlipX) applyImageViewFlipXState(self, true);
+        if (prevFlipY) applyImageViewFlipYState(self, true);
+    }
+    return rc;
+}
+
+int hook_ImageView_setFlipX(lua_State* L) {
+    if (auto* self = lb::getAxObject<ax::ui::ImageView>(L, 1)) {
+        applyImageViewFlipXState(self, lua_toboolean(L, 2) != 0);
+    }
+    return 0;
+}
+
+int hook_ImageView_setFlipY(lua_State* L) {
+    if (auto* self = lb::getAxObject<ax::ui::ImageView>(L, 1)) {
+        applyImageViewFlipYState(self, lua_toboolean(L, 2) != 0);
+    }
+    return 0;
+}
+
+int hook_ImageView_isFlipX(lua_State* L) {
+    lua_pushboolean(L, getImageViewFlipXState(lb::getAxObject<ax::ui::ImageView>(L, 1)) ? 1 : 0);
+    return 1;
+}
+
+int hook_ImageView_isFlipY(lua_State* L) {
+    lua_pushboolean(L, getImageViewFlipYState(lb::getAxObject<ax::ui::ImageView>(L, 1)) ? 1 : 0);
+    return 1;
 }
 
 int hook_ImageView_setTextureRect(lua_State* L) {
@@ -2301,7 +2536,14 @@ int hook_Button_loadTextures(lua_State* L) {
             if (!path.empty()) {
                 if (isResolvedWidgetTexValid(path, rt)) {
                     if (trackNormal) gclient::diagnostics::UiDevToolsServer::clearMissingNodeVisual(self);
+                    const ax::Vec2 oldAnchorPts = trackNormal ? self->getAnchorPointInPoints() : ax::Vec2::ZERO;
+                    if (trackNormal) {
+                        preparePlaceholderIgnoreSizeForTexLoad(self);
+                    }
                     call(path, rt);
+                    if (trackNormal) {
+                        reanchorNonLayoutPbChildrenAfterResize(self, true, oldAnchorPts);
+                    }
                 } else if (trackNormal) {
                     gclient::diagnostics::UiDevToolsServer::tagMissingNodeVisual(
                         self,
@@ -2633,6 +2875,12 @@ int hook_Node_getTextHeight(lua_State* L) {
         return 1;
     }
     if (auto* rt = lb::getAxObject<ax::ui::RichText>(L, 1)) {
+        if (!rt->isIgnoreContentAdaptWithSize()) {
+            const ax::Vec2 sz = rt->getContentSize();
+            if (!(sz.width >= 40.0f)) {
+                rt->setContentSize(ax::Vec2(40.0f, std::isfinite(sz.height) ? (std::max)(0.0f, sz.height) : 0.0f));
+            }
+        }
         rt->formatText();
         lua_pushnumber(L, rt->getContentSize().height);
         return 1;
@@ -2711,9 +2959,63 @@ int lua_RichElementNewLine_create(lua_State* L) {
     return 1;
 }
 
+class GClientSafeRichText final : public ax::ui::RichText {
+public:
+    static GClientSafeRichText* create() {
+        auto* w = new GClientSafeRichText();
+        if (w->init()) {
+            w->setWrapMode(ax::ui::RichText::WRAP_PER_WORD);
+            w->autorelease();
+            return w;
+        }
+        AX_SAFE_DELETE(w);
+        return nullptr;
+    }
+
+    void clampNonIgnoreCustomWidth() {
+        if (!_ignoreSize) {
+            if (!std::isfinite(_customSize.width) || _customSize.width < 40.0f) {
+                _customSize.width = 40.0f;
+            }
+            if (!std::isfinite(_customSize.height) || _customSize.height < 0.0f) {
+                _customSize.height = 0.0f;
+            }
+            if (!std::isfinite(_contentSize.width) || _contentSize.width < 40.0f) {
+                _contentSize.width = _customSize.width;
+            }
+        }
+    }
+
+protected:
+    void onSizeChanged() override {
+        clampNonIgnoreCustomWidth();
+        ax::ui::RichText::onSizeChanged();
+    }
+
+    void adaptRenderers() override {
+        clampNonIgnoreCustomWidth();
+        ax::ui::RichText::adaptRenderers();
+    }
+};
+
 int lua_RichText_create(lua_State* L) {
-    pushAxObj(L, ax::ui::RichText::create(), "RichText");
+    pushAxObj(L, GClientSafeRichText::create(), "RichText");
     return 1;
+}
+
+int lua_RichText_formatText(lua_State* L) {
+    if (auto* self = lb::getAxObject<ax::ui::RichText>(L, 1)) {
+        if (auto* safe = dynamic_cast<GClientSafeRichText*>(self)) {
+            safe->clampNonIgnoreCustomWidth();
+        } else if (!self->isIgnoreContentAdaptWithSize()) {
+            const ax::Vec2 sz = self->getContentSize();
+            if (!(sz.width >= 40.0f)) {
+                self->setContentSize(ax::Vec2(40.0f, std::isfinite(sz.height) ? (std::max)(0.0f, sz.height) : 0.0f));
+            }
+        }
+        self->formatText();
+    }
+    return 0;
 }
 
 int lua_RichText_insertElement(lua_State* L) {
@@ -2760,7 +3062,7 @@ void registerRichTextBindingsInternal(lua_State* L) {
         {"pushBackElement", lua_RichText_pushBackElement},
         {"removeElement", lua_RichText_removeElement},
         {"setVerticalSpace", lb::bindAxMethod<&ax::ui::RichText::setVerticalSpace>},
-        {"formatText", lb::bindAxMethod<&ax::ui::RichText::formatText>},
+        {"formatText", lua_RichText_formatText},
         {"getTextHeight", hook_Node_getTextHeight},
     };
     registerToluaClass(L, "RichText", "axui.Widget", kRichTextFuncs);
@@ -3530,8 +3832,7 @@ void wrapMetatableMethods(lua_State* L, const char* typeName, std::span<const lu
     if (lua_istable(L, -1)) {
         for (const auto& h : hooks) {
             if (!h.name || !h.func) continue;
-            lua_pushstring(L, h.name);
-            lua_rawget(L, -2);
+            lua_getfield(L, -1, h.name);
             lua_pushstring(L, h.name);
             lua_pushvalue(L, -2);
             lua_remove(L, -3);
@@ -3719,6 +4020,7 @@ void RegisterAssetLoaderHooks(lua_State* L) {
 
     static constexpr luaL_Reg kWidgetCommonHooks[] = {
         {"clone", hook_Widget_clone},
+        {"ignoreContentAdaptWithSize", hook_Widget_ignoreContentAdaptWithSize},
         {"addChild", hook_Widget_addChild},
         {"removeChild", hook_Widget_removeChild},
         {"removeChildByTag", hook_Widget_removeChildByTag},
@@ -3755,7 +4057,16 @@ void RegisterAssetLoaderHooks(lua_State* L) {
     }
 
     static constexpr luaL_Reg kImageViewHooks[]  = {
+        {"create", hook_ImageView_create},
         {"loadTexture", hook_ImageView_loadTexture},
+        {"setFlipX", hook_ImageView_setFlipX},
+        {"setFlippedX", hook_ImageView_setFlipX},
+        {"setFlipY", hook_ImageView_setFlipY},
+        {"setFlippedY", hook_ImageView_setFlipY},
+        {"isFlipX", hook_ImageView_isFlipX},
+        {"isFlippedX", hook_ImageView_isFlipX},
+        {"isFlipY", hook_ImageView_isFlipY},
+        {"isFlippedY", hook_ImageView_isFlipY},
         {"setTextureRect", hook_ImageView_setTextureRect},
     };
     static constexpr luaL_Reg kBatchNodeHooks[] = {{"create", hook_BatchNode_create}};
@@ -3767,6 +4078,7 @@ void RegisterAssetLoaderHooks(lua_State* L) {
     static constexpr luaL_Reg kLoadingBarHooks[] = {{"loadTexture", hook_LoadingBar_loadTexture}};
     static constexpr luaL_Reg kLayoutBgHooks[]   = {{"setBackGroundImage", hook_Layout_setBackGroundImage}};
     static constexpr luaL_Reg kButtonHooks[]     = {
+        {"create", hook_Button_create},
         {"loadTextures", hook_Button_loadTextures},
         {"loadTextureNormal", hook_Button_loadTextureNormal},
         {"loadTexturePressed", hook_Button_loadTexturePressed},
@@ -3811,6 +4123,23 @@ void RegisterAssetLoaderHooks(lua_State* L) {
     }
     wrapMetatableMethods(L, "axui.Button", kButtonHooks);
     wrapMetatableMethods(L, "axui.Text", kTextHooks);
+    static constexpr luaL_Reg kListViewHooks[] = {
+        {"refreshView", hook_ListView_refreshView},
+        {"doLayout", hook_ListView_refreshView},
+        {"jumpToPercentHorizontal", hook_ListView_syncLayoutAndForward},
+        {"jumpToPercentVertical", hook_ListView_syncLayoutAndForward},
+        {"jumpToPercentBothDirection", hook_ListView_syncLayoutAndForward},
+        {"scrollToPercentHorizontal", hook_ListView_syncLayoutAndForward},
+        {"scrollToPercentVertical", hook_ListView_syncLayoutAndForward},
+        {"scrollToPercentBothDirection", hook_ListView_syncLayoutAndForward},
+        {"jumpToLeft", hook_ListView_syncLayoutAndForward},
+        {"jumpToRight", hook_ListView_syncLayoutAndForward},
+        {"jumpToTop", hook_ListView_syncLayoutAndForward},
+        {"jumpToBottom", hook_ListView_syncLayoutAndForward},
+        {"getInnerContainer", hook_ListView_syncLayoutAndForward},
+        {"getInnerContainerSize", hook_ListView_syncLayoutAndForward},
+    };
+    wrapMetatableMethods(L, "axui.ListView", kListViewHooks);
 
     lua_getglobal(L, "tolua");
     if (lua_istable(L, -1)) {

@@ -666,12 +666,7 @@ void ApplyBaseWidgetOptions(cocos2d::ui::Widget* widget, const CSOptions& opt) {
     if (opt.has_rotation()) widget->setRotation(opt.rotation());
     if (opt.has_visible()) widget->setVisible(opt.visible());
     if (opt.has_zorder()) widget->setLocalZOrder(opt.zorder());
-    if (auto* img = dynamic_cast<cocos2d::ui::ImageView*>(widget)) {
-        if (auto* vr = dynamic_cast<ax::Sprite*>(img->getVirtualRenderer())) {
-            if (opt.has_flipx()) vr->setFlippedX(opt.flipx());
-            if (opt.has_flipy()) vr->setFlippedY(opt.flipy());
-        }
-    } else {
+    if (dynamic_cast<cocos2d::ui::ImageView*>(widget) == nullptr) {
         if (opt.has_flipx()) widget->setFlippedX(opt.flipx());
         if (opt.has_flipy()) widget->setFlippedY(opt.flipy());
     }
@@ -759,6 +754,50 @@ void ApplyLayoutOptions(cocos2d::ui::Layout* layout,
     }
 }
 
+ax::Texture2D* GetOrCreateTransparentPlaceholderTex() {
+    auto* dir = ax::Director::getInstance();
+    if (!dir || !dir->getRenderer()) return nullptr;
+    auto* tc = dir->getTextureCache();
+    if (!tc) return nullptr;
+    constexpr std::string_view kKey = "/kestrel-transparent-2x2";
+    if (auto* existing = tc->getTextureForKey(kKey)) return existing;
+    unsigned char texels[16] = {0};
+    auto* img = new ax::Image();
+    ax::Texture2D* tex = nullptr;
+    if (img->initWithRawData(texels, sizeof(texels), 2, 2, 8)) {
+        tex = tc->addImage(img, kKey);
+    }
+    img->release();
+    return tex;
+}
+
+void ReplaceWhiteWithTransparentIfUnloaded(ax::ui::Scale9Sprite* s9) {
+    if (!s9) return;
+    if (ax::Texture2D* trans = GetOrCreateTransparentPlaceholderTex()) {
+        const auto prevType = s9->getRenderingType();
+        s9->initWithTexture(trans, ax::Rect(0.0f, 0.0f, 2.0f, 2.0f));
+        s9->setRenderingType(prevType);
+    }
+}
+
+void SetScale9SafeRendererFlip(ax::Node* vr, bool hasFlipX, bool flipX, bool hasFlipY, bool flipY) {
+    if (!vr) return;
+    if (auto* sp = dynamic_cast<ax::Sprite*>(vr)) {
+        if (hasFlipX) sp->setFlippedX(false);
+        if (hasFlipY) sp->setFlippedY(false);
+    }
+    if (hasFlipX) {
+        const float magX = std::abs(vr->getScaleX());
+        const float baseX = (magX > 1e-5f) ? magX : 1.0f;
+        vr->setScaleX(flipX ? -baseX : baseX);
+    }
+    if (hasFlipY) {
+        const float magY = std::abs(vr->getScaleY());
+        const float baseY = (magY > 1e-5f) ? magY : 1.0f;
+        vr->setScaleY(flipY ? -baseY : baseY);
+    }
+}
+
 void ApplyButtonOptions(cocos2d::ui::Button* button,
                         const CSOptions& opt,
                         const std::string& baseDir) {
@@ -774,12 +813,27 @@ void ApplyButtonOptions(cocos2d::ui::Button* button,
     WithResolvedCsData(opt.has_disbleddata(), opt.disbleddata(), baseDir,
                        [&](const char* p, auto rt) { button->loadTextureDisabled(p, rt); });
 
+    if (button->getNormalFile().file.empty()) {
+        ReplaceWhiteWithTransparentIfUnloaded(button->getRendererNormal());
+    }
+    if (button->getPressedFile().file.empty()) {
+        ReplaceWhiteWithTransparentIfUnloaded(button->getRendererClicked());
+    }
+    if (button->getDisabledFile().file.empty()) {
+        ReplaceWhiteWithTransparentIfUnloaded(button->getRendererDisabled());
+    }
+
     ApplyScale9CapAndSize(button, opt);
     if (button->getContentSize().equals(cocos2d::CCSizeZero) &&
         opt.has_normaldata() && !opt.normaldata().path().empty() &&
         opt.has_width() && opt.has_height() && opt.width() > 0.0f && opt.height() > 0.0f) {
+        const bool pbIgnoreSize = opt.has_ignoresize() ? opt.ignoresize() : true;
+        const bool pbScale9 = opt.has_scale9enable() && opt.scale9enable();
         button->ignoreContentAdaptWithSize(false);
         button->setContentSize(cocos2d::CCSize(opt.width(), opt.height()));
+        if (pbIgnoreSize && !pbScale9) {
+            button->setCallbackType("pb_placeholder_ignore_size");
+        }
     }
 
     const std::string resolvedBtnFont = ResolveGuiFontName(opt.has_fontname() ? opt.fontname() : std::string(), baseDir);
@@ -817,9 +871,17 @@ void ApplyImageViewOptions(cocos2d::ui::ImageView* img,
     WithResolvedCsData(opt.has_filenamedata(), opt.filenamedata(), baseDir,
                        [&](const char* p, auto rt) { img->loadTexture(p, rt); },
                        /*requireLoadable=*/true, img);
+    if (img->getRenderFile().file.empty()) {
+        ReplaceWhiteWithTransparentIfUnloaded(dynamic_cast<ax::ui::Scale9Sprite*>(img->getVirtualRenderer()));
+    }
     if (opt.has_scale9enable()) {
         img->setScale9Enabled(opt.scale9enable());
         ApplyScale9CapAndSize(img, opt);
+    }
+    if (opt.has_flipx() || opt.has_flipy()) {
+        SetScale9SafeRendererFlip(img->getVirtualRenderer(),
+                                  opt.has_flipx(), opt.flipx(),
+                                  opt.has_flipy(), opt.flipy());
     }
     if (img->getContentSize().equals(cocos2d::CCSizeZero) &&
         opt.has_filenamedata() && !opt.filenamedata().path().empty() &&

@@ -307,10 +307,11 @@ break
 end
 end
 end
-return b,c,a:getBagDBById(b)
+return b,c,(b and a:getBagDBById(b)or nil)
 end
 function openGridTips(a)
 local b,c,d=a:getGridStatus()
+if not b or not d then return true end
 local e=a:getCurrentOpenGridGold(c,d.buy_storage_price)
 local f=string.format(lang("zyl_bag_4"),e,d.buy_storage,BagConsts.BAGNAME[b])
 if d.buy_storage_limit<=c then

@@ -855,29 +855,6 @@ do
     end)
   end
 
-  if axui.ImageView then
-    local _origImgIgnore = axui.ImageView.ignoreContentAdaptWithSize
-    if _origImgIgnore then
-      _setCls(axui.ImageView, "ignoreContentAdaptWithSize", function(self, b)
-        if self.getCallbackType and self.setCallbackType and self:getCallbackType() == "pb_placeholder_ignore_size" then
-          self:setCallbackType("")
-        end
-        return _origImgIgnore(self, b)
-      end)
-    end
-    if axui.ImageView.loadTexture then
-      local _origImgLoad = axui.ImageView.loadTexture
-      _setCls(axui.ImageView, "loadTexture", function(self, tex, texType)
-        if _origImgIgnore and self.getCallbackType and self.setCallbackType and self:getCallbackType() == "pb_placeholder_ignore_size" then
-          self:setCallbackType("")
-          _origImgIgnore(self, true)
-        end
-        if texType ~= nil then return _origImgLoad(self, tex, texType) end
-        return _origImgLoad(self, tex)
-      end)
-    end
-  end
-
   if rawget(_G, "__KESTREL_UI_AUTOTEST_ENABLED__") then
     rawset(_G, "__KESTREL_UI_TOUCH_CBS__", rawget(_G, "__KESTREL_UI_TOUCH_CBS__") or setmetatable({}, { __mode = "k" }))
     rawset(_G, "__KESTREL_UI_CHECK_CBS__", rawget(_G, "__KESTREL_UI_CHECK_CBS__") or setmetatable({}, { __mode = "k" }))
