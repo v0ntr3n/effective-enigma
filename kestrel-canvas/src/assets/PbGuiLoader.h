@@ -81,6 +81,17 @@ public:
     // Re-binds cached CocoStudio GUI animations onto a cloned root Widget tree.
     static void RebindClonedGuiAnimations(const cocos2d::ui::Widget* srcRoot,
                                           cocos2d::ui::Widget* dstRoot);
+
+    // Shifts a top-left header title ImageView/Text right of an overlapping top-left
+    // Back/Exit Button inside a full-screen (>= 960x560) UI root widget.
+    static void ClampTopLeftHeaderTitleClearOfBackButton(cocos2d::ui::Widget* candidate);
+
+    // Walks a UI widget subtree and clamps any top-left header title overlapping
+    // the top-left Back/Exit Button.
+    static void ClampAllTopLeftHeaderTitles(cocos2d::ui::Widget* rootWidget);
+
+    // Repairs baked .pb / runtime concatenated Vietnamese UI typos & missing spaces.
+    static std::string NormalizeVietnameseUiText(std::string s);
 };
 
 } // namespace assets

@@ -1314,16 +1314,16 @@ a._img_copper=a._panel:getUIByName("Image_coin")
 a.panel_bottle=a._panel:getUIByName("Button_level")
 a.button_back=a._panel:getUIByName("Button_back")
 a._lb_class=a._panel:getUIByName("Label_pinji")
-a._lb_gift=a._panel:getUIByName("Label_attr_name_gift")
-a._lb_giftNum=a._panel:getUIByName("Label_attr_after_gift")
+a._lb_gift=UIHelper:seekWidgetByName(a._panel,"Label_attr_name_gift")
+a._lb_giftNum=UIHelper:seekWidgetByName(a._panel,"Label_attr_after_gift")
 a.panelThree=a._panel:getUIByName("Panel_3")
 a.giftRedPoint=a._panel:getUIByName("Image_redpoint")
 a.labelUp=a._panel:getUIByName("Label_up")
 g.util.addLabelStroke(a.labelUp,ccc3(0x9e,0x29,0x1b))
 g.util.addLabelStroke(a.label_level_before)
 g.util.addLabelStroke(a.label_level_after)
-g.util.addLabelStroke(a._lb_gift)
-g.util.addLabelStroke(a._lb_giftNum)
+if a._lb_gift then g.util.addLabelStroke(a._lb_gift)end
+if a._lb_giftNum then g.util.addLabelStroke(a._lb_giftNum)end
 g.util.addLabelStroke(a.label_attr_all)
 for d=1,6 do
 a["panel_rank"..d]=a._panel:getUIByName("Panel_effect"..d)
@@ -1331,7 +1331,7 @@ a["image_rankBg2"..d]=a._panel:getUIByName("Image_heartbg2_stone"..d)
 a["image_rankIcon2"..d]=a._panel:getUIByName("Image_"..d.."l")
 a["image_rankBg3"..d]=a._panel:getUIByName("Image_heartbg3_stone"..d)
 a["image_rankIcon3"..d]=a._panel:getUIByName("Image_"..d.."g")
-if a._floatPanelThree then
+if a._floatPanelThree and a.panelThree then
 a.UIEffectUtil:playFloat(a.panelThree,ccp(0,-5),ccp(0,5),2)
 end
 end
@@ -2257,16 +2257,16 @@ local e=a["panel_rank"..d]
 a.UIEffectUtil:playArmature("zijin_baoshiTX",nil,ccp(74,75),1,e,0,nil,nil,0.9)
 end
 else
-a._lb_gift=a._panel:getUIByName("Label_attr_name_gift")
-a._lb_giftNum=a._panel:getUIByName("Label_attr_after_gift")
-a.panelThree=a._panel:getUIByName("Panel_3")
-a.giftRedPoint=a._panel:getUIByName("Image_redpoint")
+a._lb_gift=a._panel:getWidgetByName("Label_attr_name_gift")and a._panel:getUIByName("Label_attr_name_gift")or nil
+a._lb_giftNum=(a._panel:getWidgetByName("Label_attr_after_gift")and a._panel:getUIByName("Label_attr_after_gift"))or(a._panel:getWidgetByName("Label_attr_gift")and a._panel:getUIByName("Label_attr_gift"))or nil
+a.panelThree=(a._panel:getWidgetByName("Panel_3")and a._panel:getUIByName("Panel_3"))or(a._panel:getWidgetByName("Panel_three")and a._panel:getUIByName("Panel_three"))or nil
+a.giftRedPoint=a._panel:getWidgetByName("Image_redpoint")and a._panel:getUIByName("Image_redpoint")or nil
 a.labelUp=a._panel:getUIByName("Label_up")
 g.util.addLabelStroke(a.labelUp,ccc3(0x9e,0x29,0x1b))
 g.util.addLabelStroke(a.label_level_before)
 g.util.addLabelStroke(a.label_level_after)
-g.util.addLabelStroke(a._lb_gift)
-g.util.addLabelStroke(a._lb_giftNum)
+if a._lb_gift then g.util.addLabelStroke(a._lb_gift)end
+if a._lb_giftNum then g.util.addLabelStroke(a._lb_giftNum)end
 g.util.addLabelStroke(a.label_attr_all)
 a:_initCtgExtraUI()
 for f=1,3 do
@@ -2425,8 +2425,8 @@ a.armBg:setTemplateId(a.arm["dbItem"]["id"])
 else
 a.armBg:setItemInfo(a.arm)
 end
-local b=a:_getHeroMountNode()
-b:addChild(a.armBg,1)
+local b=a:_getHeroMountNode()or UIHelper:seekWidgetByName(a._panel,"Panel_peishi")or UIHelper:seekWidgetByName(a._panel,"Panel_icon")or UIHelper:seekWidgetByName(a._panel,"Panel_treasure")or a._panel
+if b then b:addChild(a.armBg,1)end
 if a._armBgPosY~=nil then
 a.armBg:setPosition(ccp(0,a._armBgPosY))
 end

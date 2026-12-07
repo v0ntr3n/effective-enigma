@@ -427,7 +427,7 @@ S[2522]=function(a)a:initLayout()a:addNoter()a:refreshItems()a:setOutSideClose(t
 S[2523]=function(a)a:initLayout()a:setOutSideClose(true)a:updateList()a:addNoter()end
 S[2524]=function(a)a:initLayout()a:updateList()a:updateReward()a:setOutSideClose(true)end
 S[2525]=function(a)a:initlayout()a:addNoter()a:refreshUI()a:setOutSideClose(true)end
-S[2526]=function(a)a:removeArm()if(a._arm==nil)then return end a:updateListView()end
+S[2526]=function(a)a:removeArm()if(a._arm==nil)then return end a:updateListView()if a._list_view and a._list_view.jumpToTop then pcall(function()a._list_view:jumpToTop()end)end end
 S[2527]=function(a)a:removeEffect()a:removeNoter()a:removeRes()super.dispose(a)end
 S[2528]=function(a)a:removeItem()if(a.item==nil)then return end a:updateListView()end
 S[2529]=function(a)a:removeNoter()a.proxy=nil a.panel=nil super.dispose(a)end
@@ -796,11 +796,14 @@ local c=b.audio_reaction or 786
 AudioEngine.playEffectByID(c)
 end
 S[2742]=function(a)
-local b=a["dbItem"]["darkGold_open"]
-if b and b==1 then
-return true
+local tbl=a and a["dbItem"]
+if type(tbl)~="table"or tbl["darkGold_open"]~=1 then return false end
+local q=tonumber(a.quality or tbl.quality)or 0
+if q>0 then
+if q<6 then return false end
+if(tbl.gold_open==1 or tbl.if_gold==1)and q<7 then return false end
 end
-return false
+return true
 end
 S[2743]=function(a)
 local b=g.mainData.heroFormationData.heroUnionEncourageInfo

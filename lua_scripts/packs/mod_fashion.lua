@@ -790,8 +790,10 @@ a.Label_point=a.panel:getUIByName("Label_point")
 a.bookCells={}
 end
 function setData(a,b,c)
+if not b then return end
 a.data=b
-local d=b._data
+local d=b._data or b
+if type(d)~="table"or not d.suit_attr then return end
 a.logicData=d
 a.Label_point:setText(string.format(lang("translate_2618"),d.point))
 a.label_title:setText(d["name"])

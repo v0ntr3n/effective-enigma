@@ -2407,7 +2407,7 @@ a.top_rank=b["top_rank"]
 a.rank=b["rank"]
 a.uname=b["uname"]
 a.no_reward_num=b["no_reward_num"]
-a.record_title=g.databaseManager.worldTeamTitleReader:getRowById(b["team_title"])
+a.record_title=g.databaseManager.worldTeamTitleReader:getRowById(b["team_title"])or{title_name=""}
 a:initRewardBuyNumMax()
 end
 function initRewardBuyNumMax(a)

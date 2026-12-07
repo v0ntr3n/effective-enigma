@@ -458,7 +458,7 @@ local e=d:getBaseIds()
 for f,h in ipairs(e)do
 local i=d:getStrengthenAddByLevelAndIndex(c,f)
 local j=d:getStrengthenMaxAddByLevelAndIndex(c,f)
-local k=a.brochure_upgrade_map[f]
+local k=(a.brochure_upgrade_map and a.brochure_upgrade_map[f])or 0
 table.insert(b,{type=h,value=k,index=f,max=j,add=i})
 end
 return b
@@ -9368,6 +9368,11 @@ end
 if not a.registered then
 a:push2FixedTimeRefreshNoDelay()
 end
+a.completeNum=tonumber(a.completeNum)or 0
+a.freeRefreshNum=tonumber(a.freeRefreshNum)or 0
+a.normalRefreshNum=tonumber(a.normalRefreshNum)or 0
+a.ensureRefreshNum=tonumber(a.ensureRefreshNum)or 0
+a.err_code=a.err_code or"ok"
 if a.err_code=="no team"then
 return
 end

@@ -108,6 +108,7 @@ function ctor(a,b,c)
 super.ctor(a,b,c)
 a.proxy=a.ArmProxy:ins()
 a.proxy:setOriginalFormationAddAtt()
+if type(c)~="table"or not c[1]then return end
 a.arm=c[1]
 a.arm_type=a.arm["type"]
 a._arm_icon_x=0
@@ -373,6 +374,7 @@ a._btn_purpleGold:setVisible(false)
 a._btn_colorGold:setVisible(false)
 a._btn_trayGold:setVisible(false)
 a._btn_gildGold:setVisible(false)
+if a._btn_ironGold then a._btn_ironGold:setVisible(false)end
 return
 end
 if(g.mainData.userdata.red_arm_close)then
@@ -408,6 +410,7 @@ a._btn_gildGold:setVisible(a.arm:isCanUpGildGold()and ArmConst.OP_WASH~=a._type 
 a._btn_ironGold:setVisible(a.arm:isCanUpIronGold()and ArmConst.OP_WASH~=a._type and ArmConst.OP_RUNE~=a._type)
 else
 a._btn_gildGold:setVisible(false)
+if a._btn_ironGold then a._btn_ironGold:setVisible(false)end
 end
 if a.arm:isCanUpGold()then
 local b=a.ArmGoldProxy:ins()
@@ -490,6 +493,7 @@ end
 else
 a._btn_trayGold:setVisible(false)
 a._btn_gildGold:setVisible(false)
+if a._btn_ironGold then a._btn_ironGold:setVisible(false)end
 end
 end
 function initPanelData_awake(a)
@@ -771,7 +775,8 @@ a._btn_runeReborn:setVisible(ArmConst.OP_RUNE==a._type)
 a._btn_purpleGold:setVisible(a.arm:isCanUpPurpleGold()and not e and ArmConst.OP_RUNE~=a._type)
 a._btn_colorGold:setVisible(a.arm:isCanUpColorGold()and not e and ArmConst.OP_RUNE~=a._type)
 a._btn_trayGold:setVisible(a.arm:isCanUpTrayGold()and not e and ArmConst.OP_RUNE~=a._type)
-a._btn_gildGold:setVisible(a.arm:isCanUpGildGold()and not e and ArmConst.OP_RUNE~=a._type)
+a._btn_gildGold:setVisible(a._enableGildAndIronGold and a.arm:isCanUpGildGold()and not e and ArmConst.OP_RUNE~=a._type)
+if a._btn_ironGold then a._btn_ironGold:setVisible(a._enableGildAndIronGold and a.arm:isCanUpIronGold()and not e and ArmConst.OP_RUNE~=a._type)end
 end
 function addEventPanelTouch(a)
 local b=nil
@@ -1151,16 +1156,17 @@ end
 end
 end
 function onButtonIronGold(a)
+if not g.panelNameConst.armIronGoldPanel then return end
 local b=function()a:updateArm()end
 if ArmConst.isArm(a.arm_type)then
 if a.ArmIronGoldProxy:ins():isArmCanEnterIronGold(a.arm,true)then
 g.moduleManager.open(g.panelNameConst.armIronGoldPanel,{a.arm,b})
 end
-elseif ArmConst.isAwake(a.arm_type)then
+elseif ArmConst.isAwake(a.arm_type)and g.panelNameConst.awakeIronGoldPanel then
 if a.ArmIronGoldProxy:ins():isAwakeCanEnterIronGold(a.arm,true)then
 g.moduleManager.open(g.panelNameConst.awakeIronGoldPanel,{a.arm,b})
 end
-elseif ArmConst.isTreasure(a.arm_type)then
+elseif ArmConst.isTreasure(a.arm_type)and g.panelNameConst.treasureIronGoldPanel then
 if a.ArmIronGoldProxy:ins():isTreasureCanEnterIronGold(a.arm,true)then
 g.moduleManager.open(g.panelNameConst.treasureIronGoldPanel,{a.arm,b})
 end
@@ -1843,7 +1849,9 @@ local i=g.databaseManager.treasureInfoReader:getTreasureAdvanceItems(e,f)
 for j,k in pairs(i)do
 local l=k["id"]
 local m=k["num"]
+a._baowu_advance_cost_items=a._baowu_advance_cost_items or{}
 local n=a._baowu_advance_cost_items[l]
+if not n then n=(a.getTreasureMaterialNum and a:getTreasureMaterialNum(l,d))or g.mainData.bagData:getNumByTempId(l)or 0 end
 a._baowu_advance_cost_items[l]=math.max(n-m,0)
 end
 local o=b["level"]
@@ -4587,7 +4595,7 @@ function createEventTable(a)local b={}b.Button_advance=function()a:onButtonAdvan
 _B(_M,"createTabSound",1816) end)
 _R("game/modules/arm/component/BaoWuStrengthUIAdapter",function(...) module(...,seeall"lib.Class",_PS)ArmProxy=_RM"arm.ArmProxy"TreasureMaterialSlot=_RM"arm.component.TreasureMaterialSlot"ListViewWithBaseCellAdapter=require"ui.ListViewWithBaseCellAdapter"ArmAttCell=_RM"arm.component.ArmAttCell"FormationTipUtil=_RM"heroFormation.FormationTipUtil"ProgressBarAdapter=require"ui.progressBar.ProgressBarAdapter"UIEffectUtil=require"ui.UIEffectUtil"_arm=nil _proxy=nil _max_matrial_num=5 _matrial_temp=nil _is_animation=nil _add_level=nil _is_play_effect=nil _lst_exp_info=nil _lst_send_success=nil _bag_is_update=nil _cur_click_tag=nil
 _B(_M,"addNoter",3449,"removeNoter",2374,"dispose",7271,"ctor",5946,"initLayout",8289,"getMaterialSlot",2178,"creatMaterialSlot",3629,"initMaterialSlot",4593,"removeArm",6230,"setArm",1227)
-function addArm(a)a._is_play_effect=nil a._lst_send_success=true a._bag_is_update=true a:removeArm()if not a._arm then return end local b,c,d=a._arm:getReinforceExp()a._lst_exp_info={}a._lst_exp_info[1]=b a._lst_exp_info[2]=c a._lst_exp_info[3]=d a._lb_level:setText(string.format("%d",b))a._lb_cost:setText"0"local e=c.."/"..d a._progress_bar:setPercent(c/d*100)a._lb_exp:setText(e)a._progress_add_bar:setPercent(0)local f,h=a._arm:getNextStrengthGift()if f then a._img_gift:setVisible(true)local i=g.databaseManager.herogiftReader:getRowById(f)local j=string.format(lang"arm_gift_lock_level",h)local k=string.format("【%s】%s (%s)",i.name,i.des,j)a._lb_arm_gift:setText(k)else a._img_gift:setVisible(false)end a:playPlusAction(true)a:setAttr()sendNotification(g.noteConst.ARM_ADD_ATT_VISIBLE,false)end
+function addArm(a)a._is_play_effect=nil a._lst_send_success=true a._bag_is_update=true a:removeArm()if not a._arm then return end local b,c,d=a._arm:getReinforceExp()c=math.max(0,tonumber(c)or 0)d=math.max(1,tonumber(d)or 1)a._lst_exp_info={}a._lst_exp_info[1]=b a._lst_exp_info[2]=c a._lst_exp_info[3]=d a._lb_level:setText(string.format("%d",b))a._lb_cost:setText"0"local e=c.."/"..d a._progress_bar:setPercent(math.min(100,c/d*100))a._lb_exp:setText(e)a._progress_add_bar:setPercent(0)local f,h=a._arm:getNextStrengthGift()if f then a._img_gift:setVisible(true)local i=g.databaseManager.herogiftReader:getRowById(f)local j=string.format(lang"arm_gift_lock_level",h)local k=string.format("【%s】 %s (%s)",i.name,i.des,j)a._lb_arm_gift:setText(k)else a._img_gift:setVisible(false)end a:playPlusAction(true)a:setAttr()sendNotification(g.noteConst.ARM_ADD_ATT_VISIBLE,false)end
 _B(_M,"setAttr",7586,"addMateril",7333,"removeMateril",7016,"clearMaterial",4859,"calculateMaterilCost",8210,"setMaterialCloseVisible",4137,"onReinforceOk",8256,"bagUpdate",104,"playProgressEffect",598,"getStrengthExpByLevel",4530,"onButtonStrengthHandler",4928,"quickLevelup",7751,"autoAddMaterial",7943,"mSlotHandler",7265,"createEventTable",7275,"createTabSound",6468,"stopAnimation",6140,"startAnimation",3914,"getAddAnimation",5457,"playPlusAction",36,"playMaterialEffect",2,"playAdvanceCostFlyEffect",746,"refreshStrengthButton",5100) end)
 _R("game/modules/arm/component/TreasureMaterialItem",function(...) module(...,_SU"BaseListViewCell",_PS)
 ArmProxy=_RM"arm.ArmProxy"

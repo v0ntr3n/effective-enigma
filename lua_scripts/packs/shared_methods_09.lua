@@ -1141,11 +1141,12 @@ end
 d=a:getArmExpReward(e)
 return c,d
 end
-S[6129]=function(a,b)
-local c=150
-local d=15
+S[6129]=function(a,b,customLeft)
+local c=customLeft or 150
+local d=18
 local e,f=g.richTextUtil:hypertextToTable(b)
-local h=g.richTextUtil:createRichTextFromTable(e,CCSize(a._container:getSize().width-c-d,0),f)
+local w=math.max(150,a._container:getSize().width-c-d)
+local h=g.richTextUtil:createRichTextFromTable(e,CCSize(w,0),f)
 h:setAnchorPoint(ccp(0,0))
 return h
 end

@@ -156,9 +156,10 @@ local k=g.databaseManager_TM.treasureInfoReader:getTreasureAdvanceItems(e,j)
 for l,m in pairs(k)do
 local n=m["id"]
 local o=m["num"]
+a._baowu_advance_cost_items=a._baowu_advance_cost_items or{}
 local p=a._baowu_advance_cost_items[n]
 if not p then
-p=a:getTreasureMaterialNum(n,d)
+p=a:getTreasureMaterialNum(n,d)or 0
 end
 a._baowu_advance_cost_items[n]=math.max(p-o,0)
 end

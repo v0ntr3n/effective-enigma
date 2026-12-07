@@ -227,13 +227,13 @@ function isCanAwake(self,heroInfo,isShowAlert)if(heroInfo["quality"]<6)then retu
 if(isShowAlert)then g.alertSuspend:showAlert(lang("translate_972"))end return false end local awakeLimit=heroInfo:getAwakeLimit()
 if(awakeLimit)then if(awakeLimit[1]>heroInfo.evolve_level)then if(isShowAlert)then g.alertSuspend:showAlert(string.format(lang("translate_973"),awakeLimit[1]))end
 return false end if(awakeLimit[2]>heroInfo.level)then if(isShowAlert)then g.alertSuspend:showAlert(string.format(lang("translate_974"),awakeLimit[2]))end
-return false end end local index=heroInfo.awake_level_index+1 local awake_item_cost=heroInfo["record"]["awake_item_cost"][index]
-local item_id,item_num=awake_item_cost[1],awake_item_cost[2]if(item_num>g.mainData_TM.bagData:getNumByTempId(item_id))then
+return false end end local index=(heroInfo.awake_level_index or 0)+1 local awake_item_cost=(heroInfo["record"]["awake_item_cost"]or{})[index]
+if type(awake_item_cost)~="table"then return false end local item_id,item_num=awake_item_cost[1],awake_item_cost[2]if(item_num>g.mainData_TM.bagData:getNumByTempId(item_id))then
 if(isShowAlert)then g.moduleManager.open(g.panelNameConst_TM.bagGuidePanel,{type="item",data=item_id})end
-return false end if heroInfo["record"]["awake_new_item_id"]and#heroInfo["record"]["awake_new_item_id"]>0 then
+return false end if heroInfo["record"]["awake_new_item_id"]and#heroInfo["record"]["awake_new_item_id"]>=index then
 local awake_new_item_cost=heroInfo["record"]["awake_new_item_id"][index]local item_id,item_num=awake_new_item_cost[1],awake_new_item_cost[2]
 if(item_num>g.mainData_TM.bagData:getNumByTempId(item_id))then if(isShowAlert)then g.moduleManager.open(g.panelNameConst_TM.bagGuidePanel,{type="item",data=item_id})end
-return false end end if(#heroInfo["record"]["awake_hero_cost"]>0)then local awake_hero_cost=heroInfo["record"]["awake_hero_cost"][index]
+return false end end if(heroInfo["record"]["awake_hero_cost"]and#heroInfo["record"]["awake_hero_cost"]>=index)then local awake_hero_cost=heroInfo["record"]["awake_hero_cost"][index]
 local hero_id,hero_num=awake_hero_cost[1],awake_hero_cost[2]if(hero_num>g.mainData_TM.herosData:getProgressHeroNum(hero_id))then
 if(isShowAlert)then g.moduleManager.open(g.panelNameConst_TM.bagGuidePanel,{type="hero",data=hero_id})end
 return false end end return true end

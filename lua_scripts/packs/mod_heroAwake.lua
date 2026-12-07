@@ -532,10 +532,13 @@ local r=p[2]*c
 a:_addValue(q,r,f)
 end
 local s=c*(g.mainData.userdata.currentConfig["awake_rank_level"][2]-1)+d
-for t=1,s do
-local u=e["awake_level_up"][t]
+local alu=e["awake_level_up"]or{}
+for t=1,math.min(s,#alu)do
+local u=alu[t]
+if type(u)=="table"then
 local v,w=u[1],u[2]
 a:_addValue(v,w,f)
+end
 end
 for x,y in pairs(f)do
 f[x]=math.floor(y)
@@ -562,8 +565,8 @@ for f=1,4 do
 local h=c[f]
 local i=g.databaseManager.affixReader:getName(h)
 a.panel:getUIByName("Label_attr_name"..f):setText(i)
-a.panel:getUIByName("Label_attr_before"..f):setText(d[h])
-a.panel:getUIByName("Label_attr_after"..f):setText(e[h])
+a.panel:getUIByName("Label_attr_before"..f):setText(d[h]or 0)
+a.panel:getUIByName("Label_attr_after"..f):setText(e[h]or 0)
 end
 end
 _B(_M,"createInstance",239) end)

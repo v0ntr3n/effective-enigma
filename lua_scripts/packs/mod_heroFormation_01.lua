@@ -180,11 +180,11 @@ tab["Button_fashion"]=g.soundConst.SOUND_UI_NORMAL_CLICK tab["Button_hero"]=2 ta
 tab["Button_yanwu"]=2 tab["Button_spirit"]=2 tab["Button_equip_spirit"]=2 tab["Button_train"]=2 tab["Button_morale"]=2
 tab["Button_soulSkill"]=2 tab["Button_heroSkin"]=2 return tab end
 function onButtonTrain(self)self.image_train_xuanzhong:setVisible(true)local t={}t["callback_close"]=function()self.image_train_xuanzhong:setVisible(false)end
-t["heroInfo"]=self.heroInfo g.moduleManager.open(g.panelNameConst.formationDetailViewTrainPanel,t)end
+t["heroInfo"]=self.heroInfo local pnc=(TMContext and TMContext.isActive and TMContext.isActive()and g.panelNameConst_TM)or g.panelNameConst g.moduleManager.open(pnc.formationDetailViewTrainPanel,t)end
 function onButtonEquip(self)self.image_equip_xuanzhong:setVisible(true)local t={}t["callback_strength"]=function()self:onButtonStrength()end
 t["callback_armMaster"]=function()self:onButtonArmMaster()end t["callback_addArms"]=function()self:onButtonAddArms()end
 t["callback_close"]=function()self.image_equip_xuanzhong:setVisible(false)end t["heroInfo"]=self.heroInfo
-g.moduleManager.open(g.panelNameConst.formationDetailViewEquipPanel,t)end
+local pnc=(TMContext and TMContext.isActive and TMContext.isActive()and g.panelNameConst_TM)or g.panelNameConst g.moduleManager.open(pnc.formationDetailViewEquipPanel,t)end
 function onButtonStarSoul(self)g.moduleManager.open(g.panelNameConst.starSoulFormationPanel)end
 function onButtonBreach(self)if(self.HeroProxy:ins():isCanEnterHeroUpgrade(self.heroInfo,true))then g.moduleManager.open(g.panelNameConst.heroUpgradePanel,self.heroInfo)
 end end function onButtonSpirit(self)if(g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_68,true)==false)then
@@ -239,10 +239,10 @@ if(g.mainData.configData:getConfig("hero_show_lihui"))then self.button_hero:load
 else self.button_hero:loadTextureNormal("jsonUI/publicSource/button/public_button_lihui.png")end else
 self.button_hero:setVisible(false)end end
 function onTouchUnionPanel(self)g.guideManager:nextStep(self._guideDto)if(self.heroInfo and self.heroInfo:getUnionNum()>0)then
-g.moduleManager.open(g.panelNameConst.formationHeroUnion,self.heroInfo)end end
-function onTouchAuraPanel(self)g.moduleManager.open(g.panelNameConst.heroAuraPanel,self.heroInfo)end
-function onTouchCareerPanel(self)if(self.heroInfo)then g.moduleManager.open(g.panelNameConst.formationHeroCareer)
-end end function onTouchDetailAttrPanel(self)if(self.heroInfo)then g.moduleManager.open(g.panelNameConst.formationHeroDetailAttr,self.heroInfo)
+local pnc=(TMContext and TMContext.isActive and TMContext.isActive()and g.panelNameConst_TM)or g.panelNameConst g.moduleManager.open(pnc.formationHeroUnion,self.heroInfo)end end
+function onTouchAuraPanel(self)local pnc=(TMContext and TMContext.isActive and TMContext.isActive()and g.panelNameConst_TM)or g.panelNameConst g.moduleManager.open(pnc.heroAuraPanel,self.heroInfo)end
+function onTouchCareerPanel(self)if(self.heroInfo)then local pnc=(TMContext and TMContext.isActive and TMContext.isActive()and g.panelNameConst_TM)or g.panelNameConst g.moduleManager.open(pnc.formationHeroCareer)
+end end function onTouchDetailAttrPanel(self)if(self.heroInfo)then local pnc=(TMContext and TMContext.isActive and TMContext.isActive()and g.panelNameConst_TM)or g.panelNameConst g.moduleManager.open(pnc.formationHeroDetailAttr,self.heroInfo)
 end end function setCountryIcon(self)if(self.countryIcon==nil)then self.countryIcon=BaseCountryIcon:new()
 self.countryIcon:setPosition(ccp(10,2))self.countryIcon:setScale(0.65)self.panel_country:addChild(self.countryIcon)
 end self.countryIcon:setVisible(false)if(self.heroInfo)then self.countryIcon:setVisible(true)self.countryIcon:setId(self.heroInfo["record"]["country"])
@@ -395,12 +395,12 @@ end end function _creatSkillIcon(self,id)local icon=BaseSkillIcon:new()icon:setS
 return icon end function addSkillIcon(self)self:clearSkillIcon()local awake_arm_id=self.heroInfo.record["awake_arm"][1]
 if(awake_arm_id)then self.skill_slot3:setVisible(true)self.skill_slot1:setPositionX(55)self.skill_slot2:setPositionX(129)
 self.skill_Icon3=self.BaseItemIcon:new()self.skill_Icon3:setTemplateId(awake_arm_id,50)self.skill_Icon3:setPosition(ccp(-25,-25))
-self.skill_slot3:addChild(self.skill_Icon3,-1)self.skill_Icon3 .iconQuality:setVisible(false)g.floatTipsManager:regNode(self.skill_Icon3,g.floatTipsTypeConst.AWAKE_TYPE,{self.heroInfo})
+self.skill_slot3:addChild(self.skill_Icon3,1)self.skill_Icon3 .iconQuality:setVisible(false)g.floatTipsManager:regNode(self.skill_Icon3,g.floatTipsTypeConst.AWAKE_TYPE,{self.heroInfo})
 else self.skill_slot3:setVisible(false)self.skill_slot1:setPositionX(93)self.skill_slot2:setPositionX(165)
-end self.skill_Icon1=self:_creatSkillIcon(self.heroInfo:getCommonSkill())self.skill_slot1:addChild(self.skill_Icon1,-1)
-self.skill_Icon2=self:_creatSkillIcon(self.heroInfo:getAngrySkill())self.skill_slot2:addChild(self.skill_Icon2,-1)
+end self.skill_Icon1=self:_creatSkillIcon(self.heroInfo:getCommonSkill())self.skill_slot1:addChild(self.skill_Icon1,1)
+self.skill_Icon2=self:_creatSkillIcon(self.heroInfo:getAngrySkill())self.skill_slot2:addChild(self.skill_Icon2,1)
 end function updateAngrySkillIcon(self)if(self.skill_Icon2)then self.skill_Icon2:removeFromParentAndCleanup(true)
-self.skill_Icon2=nil end self.skill_Icon2=self:_creatSkillIcon(self.heroInfo:getAngrySkill())self.skill_slot2:addChild(self.skill_Icon2,-1)
+self.skill_Icon2=nil end self.skill_Icon2=self:_creatSkillIcon(self.heroInfo:getAngrySkill())self.skill_slot2:addChild(self.skill_Icon2,1)
 end function updateArmAwakeSkillIcon(self)local awake_arm_id=self.heroInfo.record["awake_arm"][1]if(awake_arm_id and self.skill_Icon3)then
 local isEnableAwakeArm,id=self.heroInfo:isEnableAwakeArm()if(isEnableAwakeArm)then self.skill_Icon3:setOpacity(255)
 self.skill_slot_armature:setVisible(true)else self.skill_Icon3:setOpacity(150)self.skill_slot_armature:setVisible(false)
@@ -442,7 +442,7 @@ end if is_dress then body_effect_list=nil end local data={type=g.modelConst.MT_N
 self.armature=g.actionDisplayManager:creatActionSprite(data)self.armature_x=160 self.armature:setPosition(ccp(self.armature_x,-80))
 self.armature:setScale(1.38)self.panel_hero:addNode(self.armature)self:playSkill()if(self.petArmatrueView)then
 self.petArmatrueView:setVisible(true)end end
-function playSkill(self)if(self.formationScene.playSkillMap[self.heroInfo["hid"]])then return end self.formationScene.playSkillMap[self.heroInfo["hid"]]=true
+function playSkill(self)if not self.formationScene then return end self.formationScene.playSkillMap=self.formationScene.playSkillMap or{}if(self.formationScene.playSkillMap[self.heroInfo["hid"]])then return end self.formationScene.playSkillMap[self.heroInfo["hid"]]=true
 local arr=CCArray:create()arr:addObject(CCDelayTime:create(1))local callback=function()self.armature:setCallBack(function()self:onPlaySkillFinish()end)
 if self.heroInfo["record"]["skill_show"]then self.armature:playArmature(g.fightConst.SKILL_ZHANSHI_)else
 self.armature:playArmature(g.fightConst.SKILL_ANGRY_)end end arr:addObject(CCCallFunc:create(callback))
@@ -783,7 +783,7 @@ function clear(self)g.fcChangeMotionItem:remove()g.tipsManager:removeAttributeCh
 self:removeRes()g.assetManager:removeSpriteFrame("jsonUI/uiSourcePkg/heroFormation")self.currentPosition=nil
 self:clearResourcesUI()self:removeNote()self:clearDetailView()self:clearUnionView()self:clearFormationView()
 self:clearFormationSlotItem()self:clearBuddyView()self:clearGodAnimalView()self:clearTopAnimalView()self:clearCounsellorView()
-if(self.broadcastView)then self.broadcastView:dispose()end end
+if(self.broadcastView)then self.broadcastView:dispose()self.broadcastView=nil end end
 function getGuideName(self)return"FormationScene"end
 function guideProcess(self,guideDto)self._guideDto=guideDto local nextStep=function()g.guideManager:nextStep(guideDto)
 end if guideDto.subFlag==2 or guideDto.subFlag==3 or guideDto.subFlag==21 then local index=guideDto.subFlag
@@ -1776,7 +1776,7 @@ a.proxy:sendGetHeroEvaluate(a.htid,function(b)b["praiseEids"]=toarray(b["praiseE
 end
 function initLayout(a)
 a.panel=g.baseJsonUI:new("UI_heroDetail_evaluate")
-a.panel:getUIByName("Panel_29"):setTouchEnabled(false)
+local p29=UIHelper:seekWidgetByName(a.panel,"Panel_29")if p29 then p29:setTouchEnabled(false)end
 a:addWidget(a.panel)
 a.panel:addEvent(a:createEventTable())
 a.panel:addTouchBeginSoundMap(a:createTabSound())

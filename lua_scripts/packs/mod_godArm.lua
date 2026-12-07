@@ -4609,6 +4609,12 @@ local k=g.databaseManager.affixReader:getName(j)
 local l=a.item:getTotalWashAttrByKey(j)
 a["label_attr"..i]:setText(string.format("%s",l))
 a["label_name"..i]:setText(string.format("%s:",k))
+local nm,vl=a["label_name"..i],a["label_attr"..i]
+if nm and vl and nm.getPositionX and nm.getContentSize then
+local nr=nm:getPositionX()+(1-(nm.getAnchorPoint and nm:getAnchorPoint().x or 0))*nm:getContentSize().width+6
+local vlL=vl:getPositionX()-(vl.getAnchorPoint and vl:getAnchorPoint().x or 0)*vl:getContentSize().width
+if vlL<nr then vl:setPositionX(vl:getPositionX()+(nr-vlL))end
+end
 end
 end
 function setDbItem(a,b)

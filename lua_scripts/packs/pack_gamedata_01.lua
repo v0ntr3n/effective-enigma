@@ -1249,10 +1249,10 @@ function getEncourageAttr(self,key)return self.heroUnionEncourageInfo:getAttr(ke
 function initBuddyRecordList(self)self.buddyRecordList={}local ids=g.databaseManager.buddyReader:getAllIds()
 for index,id in ipairs(ids)do self.buddyRecordList[index]=g.databaseManager.buddyReader:getRowById(id)end
 end function initGodAnimalData(self)if self["godAnimal"]then self.godAnimalData={}for k,v in pairs(self["godAnimal"])do
-self.godAnimalData[k]=g.itemFactory_TM:creatItem(v)self.godAnimalData[k].isNew=false self["protection_unionMap"][self.godAnimalData[k]:getPrototypeTid()]=true
-self.godAnimalData[k]:bindFormation(true)self.godAnimalData[k]:unbindFormation()self.godAnimalData[k]:bindFormation()
-self.godAnimalData[k]:setIndex(k)end for k,v in pairs(self["godAnimal"])do self.godAnimalData[k]:unionInfoInitState()
-self.godAnimalData[k]:_calculateUnionAttr()end end end
+local it=(v and v~=0)and g.itemFactory_TM:creatItem(v)or nil
+if it then self.godAnimalData[k]=it it.isNew=false self["protection_unionMap"][it:getPrototypeTid()]=true
+it:bindFormation(true)it:unbindFormation()it:bindFormation()it:setIndex(k)end end
+for k,it in pairs(self.godAnimalData)do it:unionInfoInitState()it:_calculateUnionAttr()end end end
 function getBuddyLevel(self,id)return self.buddyLevelInfo[id]or 0 end
 function setBuddyLevel(self,id,level)self.buddyLevelInfo[id]=level self:setAttrBuddyAddAllCalculateFlag()
 end function getHaveDownProtecionChange(self,old_items,new_item,index)if old_items and next(old_items)then

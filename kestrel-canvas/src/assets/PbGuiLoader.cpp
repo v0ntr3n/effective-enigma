@@ -448,62 +448,7 @@ cocos2d::ui::Margin MakeOptMargin(const CSLayoutParameter& lp) {
 }
 
 std::string SanitizeVietnameseUiText(const std::string& raw) {
-    if (raw.empty()) return raw;
-    bool hasHigh = false;
-    for (unsigned char c : raw) {
-        if (c >= 0x80u) { hasHigh = true; break; }
-    }
-    if (!hasHigh) return raw;
-
-    std::string out;
-    out.reserve(raw.size() + 8);
-    const size_t n = raw.size();
-    for (size_t i = 0; i < n; ) {
-        const unsigned char b0 = static_cast<unsigned char>(raw[i]);
-        if (b0 == 0xC2u && i + 1 < n && static_cast<unsigned char>(raw[i + 1]) == 0xB7u) {
-            out += " - ";
-            i += 2;
-        } else if (i + 2 < n) {
-            const unsigned char b1 = static_cast<unsigned char>(raw[i + 1]);
-            const unsigned char b2 = static_cast<unsigned char>(raw[i + 2]);
-            if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x81u) { // 、
-                out += ", ";
-                i += 3;
-            } else if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x82u) { // 。
-                out += ". ";
-                i += 3;
-            } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x9Au) { // ：
-                out += ": ";
-                i += 3;
-            } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x88u) { // （
-                out += "(";
-                i += 3;
-            } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x89u) { // ）
-                out += ")";
-                i += 3;
-            } else if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x90u) { // 【
-                out += "[";
-                i += 3;
-            } else if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x91u) { // 】
-                out += "]";
-                i += 3;
-            } else if (b0 == 0xE3u && b1 == 0x80u && (b2 == 0x8Au || b2 == 0x8Bu)) { // 《 》
-                out += "\"";
-                i += 3;
-            } else if (b0 == 0xE2u && b1 == 0x80u && b2 == 0xBBu) { // ※
-                out += "- ";
-                i += 3;
-            } else if (b0 == 0xE2u && b1 == 0x80u && (b2 == 0x93u || b2 == 0x94u || b2 == 0xA2u)) { // – — •
-                out += "-";
-                i += 3;
-            } else {
-                out.push_back(raw[i++]);
-            }
-        } else {
-            out.push_back(raw[i++]);
-        }
-    }
-    return out;
+    return PbGuiLoader::NormalizeVietnameseUiText(raw);
 }
 
 std::string ResolveDefaultVietnameseTtf() {
@@ -932,6 +877,7 @@ void ApplyLabelOptions(cocos2d::ui::Label* label, const CSOptions& opt) {
         label->ignoreContentAdaptWithSize(true);
         label->setTextAreaSize(cocos2d::CCSize(effectiveW, 0.0f));
         if (auto* ttf = dynamic_cast<ax::Label*>(label->getVirtualRenderer())) {
+            ttf->setLineBreakWithoutSpace(false);
             ttf->setDimensions(effectiveW, 0.0f);
             ttf->setScaleX(narrowScale);
             ttf->setScaleY(narrowScale);
@@ -941,6 +887,7 @@ void ApplyLabelOptions(cocos2d::ui::Label* label, const CSOptions& opt) {
         label->setTextAreaSize(cocos2d::CCSize(areaW, areaH));
         label->setContentSize(cocos2d::CCSize(areaW, areaH));
         if (auto* ttf = dynamic_cast<ax::Label*>(label->getVirtualRenderer())) {
+            ttf->setLineBreakWithoutSpace(false);
             ttf->setDimensions(areaW, areaH);
             ttf->setScaleX(1.0f);
             ttf->setScaleY(1.0f);
@@ -949,6 +896,7 @@ void ApplyLabelOptions(cocos2d::ui::Label* label, const CSOptions& opt) {
         label->ignoreContentAdaptWithSize(true);
         label->setTextAreaSize(cocos2d::CCSizeZero);
         if (auto* ttf = dynamic_cast<ax::Label*>(label->getVirtualRenderer())) {
+            ttf->setLineBreakWithoutSpace(false);
             ttf->setDimensions(0.0f, 0.0f);
             ttf->setScaleX(1.0f);
             ttf->setScaleY(1.0f);
@@ -1674,7 +1622,15 @@ cocos2d::ui::Widget* PbGuiLoader::CreateWidgetByClassName(const std::string& cla
         case GuiWidgetKind::Button:      return cocos2d::ui::Button::create();
         case GuiWidgetKind::CheckBox:    return cocos2d::ui::CheckBox::create();
         case GuiWidgetKind::ImageView:   return cocos2d::ui::ImageView::create();
-        case GuiWidgetKind::Label:       return cocos2d::ui::Label::create();
+        case GuiWidgetKind::Label: {
+            auto* lbl = cocos2d::ui::Label::create();
+            if (lbl) {
+                if (auto* ttf = dynamic_cast<ax::Label*>(lbl->getVirtualRenderer())) {
+                    ttf->setLineBreakWithoutSpace(false);
+                }
+            }
+            return lbl;
+        }
         case GuiWidgetKind::LabelAtlas:  return cocos2d::ui::LabelAtlas::create();
         case GuiWidgetKind::LabelBMFont: return cocos2d::ui::LabelBMFont::create();
         case GuiWidgetKind::LoadingBar:  return cocos2d::ui::LoadingBar::create();
@@ -1806,6 +1762,9 @@ cocos2d::ui::Widget* PbGuiLoader::CreateWidgetFromPbRoot(const CSGUIRoot& root,
     if (!root.has_widgettree()) return nullptr;
 
     cocos2d::ui::Widget* rootWidget = CreateWidgetFromPb(root.widgettree(), normBaseDir);
+    if (rootWidget) {
+        ClampAllTopLeftHeaderTitles(rootWidget);
+    }
     if (root.has_animation()) {
         RegisterGuiAnimations(root.animation(), sourceFileName, rootWidget);
     }
@@ -2010,6 +1969,339 @@ void PbGuiLoader::RebindClonedGuiAnimations(const cocos2d::ui::Widget* srcRoot,
     (void)srcRoot;
     (void)dstRoot;
 #endif
+}
+
+#if defined(GCLIENT_ENABLE_COCOS2DX) || !defined(GCLIENT_STANDALONE_BUILD)
+namespace {
+
+struct RootSpaceAabb {
+    float left   = 0.0f;
+    float right  = 0.0f;
+    float bottom = 0.0f;
+    float top    = 0.0f;
+    bool  valid  = false;
+
+    float width() const noexcept { return right - left; }
+    float height() const noexcept { return top - bottom; }
+    float centerY() const noexcept { return 0.5f * (bottom + top); }
+};
+
+RootSpaceAabb ComputeNodeAabbInRoot(ax::ui::Widget* root, ax::Node* node) {
+    RootSpaceAabb out{};
+    if (!root || !node) return out;
+    const ax::Vec2 sz = node->getContentSize();
+    if (!std::isfinite(sz.x) || !std::isfinite(sz.y) || sz.x <= 0.0f || sz.y <= 0.0f) {
+        return out;
+    }
+    const ax::Vec2 c00 = root->convertToNodeSpace(node->convertToWorldSpace(ax::Vec2(0.0f, 0.0f)));
+    const ax::Vec2 c10 = root->convertToNodeSpace(node->convertToWorldSpace(ax::Vec2(sz.x, 0.0f)));
+    const ax::Vec2 c01 = root->convertToNodeSpace(node->convertToWorldSpace(ax::Vec2(0.0f, sz.y)));
+    const ax::Vec2 c11 = root->convertToNodeSpace(node->convertToWorldSpace(ax::Vec2(sz.x, sz.y)));
+    if (!std::isfinite(c00.x) || !std::isfinite(c00.y) ||
+        !std::isfinite(c11.x) || !std::isfinite(c11.y)) {
+        return out;
+    }
+    out.left   = std::min({c00.x, c10.x, c01.x, c11.x});
+    out.right  = std::max({c00.x, c10.x, c01.x, c11.x});
+    out.bottom = std::min({c00.y, c10.y, c01.y, c11.y});
+    out.top    = std::max({c00.y, c10.y, c01.y, c11.y});
+    out.valid  = (out.width() > 0.5f && out.height() > 0.5f);
+    return out;
+}
+
+bool ContainsAnySubstring(std::string_view hayLower, std::initializer_list<std::string_view> needles) {
+    for (std::string_view n : needles) {
+        if (!n.empty() && hayLower.find(n) != std::string_view::npos) return true;
+    }
+    return false;
+}
+
+bool IsDescendantOf(const ax::Node* node, const ax::Node* ancestor) noexcept {
+    if (!node || !ancestor) return false;
+    for (const ax::Node* p = node; p != nullptr; p = p->getParent()) {
+        if (p == ancestor) return true;
+    }
+    return false;
+}
+
+ax::ui::Widget* FindFullScreenHeaderRoot(ax::ui::Widget* start) noexcept {
+    ax::ui::Widget* best = nullptr;
+    for (ax::Node* p = start; p != nullptr; p = p->getParent()) {
+        if (auto* w = dynamic_cast<ax::ui::Widget*>(p)) {
+            const ax::Vec2 sz = w->getContentSize();
+            if (sz.x >= 960.0f && sz.y >= 560.0f) {
+                best = w;
+            }
+        }
+    }
+    return best;
+}
+
+bool FindTopLeftBackButton(ax::ui::Widget* root,
+                           ax::Node* cur,
+                           int depth,
+                           ax::ui::Button*& outBtn,
+                           RootSpaceAabb& outBox) {
+    if (!root || !cur || depth > 5 || !cur->isVisible()) return false;
+    const float rootH = root->getContentSize().height;
+    if (auto* btn = dynamic_cast<ax::ui::Button*>(cur)) {
+        const RootSpaceAabb box = ComputeNodeAabbInRoot(root, btn);
+        if (box.valid &&
+            box.left >= -25.0f && box.left <= 45.0f &&
+            box.right >= 65.0f && box.right <= 170.0f &&
+            box.width() >= 40.0f && box.width() <= 175.0f &&
+            box.height() >= 30.0f && box.height() <= 110.0f &&
+            box.centerY() >= rootH - 72.0f && box.centerY() <= rootH + 12.0f) {
+            const std::string nmLower = toLowerAscii(btn->getName());
+            const std::string fileLower = toLowerAscii(btn->getNormalFile().file);
+            const bool namedBack = ContainsAnySubstring(
+                nmLower, {"back", "exit", "close", "return", "quit", "fanhui", "leave"});
+            const bool texBack = ContainsAnySubstring(
+                fileLower, {"back", "exit", "close", "return", "fanhui"});
+            const bool cornerPos = (box.left <= 18.0f && box.centerY() >= rootH - 58.0f);
+            if (namedBack || texBack || cornerPos) {
+                if (!outBtn || box.right > outBox.right) {
+                    outBtn = btn;
+                    outBox = box;
+                }
+            }
+        }
+    }
+    for (ax::Node* ch : cur->getChildren()) {
+        FindTopLeftBackButton(root, ch, depth + 1, outBtn, outBox);
+    }
+    return outBtn != nullptr;
+}
+
+bool IsEligibleTopLeftTitleWidget(ax::ui::Widget* candidate, const ax::ui::Button* backBtn) {
+    if (!candidate || !candidate->isVisible() || IsDescendantOf(candidate, backBtn)) {
+        return false;
+    }
+    for (const ax::Node* p = candidate->getParent(); p != nullptr; p = p->getParent()) {
+        if (dynamic_cast<const ax::ui::Button*>(p) != nullptr ||
+            dynamic_cast<const ax::ui::ScrollView*>(p) != nullptr) {
+            return false;
+        }
+    }
+
+    const std::string nmLower = toLowerAscii(candidate->getName());
+    if (ContainsAnySubstring(nmLower, {
+            "bg", "back", "close", "exit", "return", "btn", "button",
+            "icon", "red", "point", "tip", "line", "frame", "bar",
+            "num", "count", "lv", "level", "vip", "power", "fight",
+            "head", "avatar", "plus", "add", "money", "gold", "silver", "time"})) {
+        return false;
+    }
+
+    if (auto* iv = dynamic_cast<ax::ui::ImageView*>(candidate)) {
+        if (iv->isScale9Enabled()) return false;
+        const std::string rfLower = toLowerAscii(iv->getRenderFile().file);
+        if (ContainsAnySubstring(rfLower, {
+                "bg", "_di.", "_di_", "back", "close", "exit", "frame",
+                "line", "red", "btn", "button", "icon", "bar"})) {
+            return false;
+        }
+        const bool nameMatches = ContainsAnySubstring(
+            nmLower, {"title", "word", "name", "begin", "caption"});
+        const bool texMatches = ContainsAnySubstring(
+            rfLower, {"title", "/word/", "_word_"});
+        return nameMatches || texMatches;
+    }
+
+    if (auto* txt = dynamic_cast<ax::ui::Text*>(candidate)) {
+        if (txt->getString().empty()) return false;
+        const bool nameMatches = ContainsAnySubstring(
+            nmLower, {"title", "name", "begin", "caption"});
+        return nameMatches || (txt->getFontSize() >= 22.0f);
+    }
+
+    return false;
+}
+
+void ClampSingleTitleAgainstBackBtn(ax::ui::Widget* root,
+                                    ax::ui::Widget* candidate,
+                                    const ax::ui::Button* backBtn,
+                                    const RootSpaceAabb& btnBox) {
+    if (!root || !candidate || !backBtn) return;
+    if (!IsEligibleTopLeftTitleWidget(candidate, backBtn)) return;
+
+    ax::Node* parent = candidate->getParent();
+    if (!parent) return;
+
+    const float rootH = root->getContentSize().height;
+    const RootSpaceAabb wBox = ComputeNodeAabbInRoot(root, candidate);
+    if (!wBox.valid) return;
+    if (wBox.width() < 24.0f || wBox.width() > 480.0f) return;
+    if (wBox.height() < 10.0f || wBox.height() > 52.0f) return;
+    if (wBox.centerY() < rootH - 68.0f) return;
+    if (std::abs(wBox.centerY() - btnBox.centerY()) > 22.0f) return;
+
+    const float targetLeft = btnBox.right + 4.0f;
+    if (wBox.left < 12.0f || wBox.left >= targetLeft - 0.5f) return;
+
+    const float shiftRootX = targetLeft - wBox.left;
+    const ax::Vec2 p0 = parent->convertToNodeSpace(root->convertToWorldSpace(ax::Vec2(0.0f, 0.0f)));
+    const ax::Vec2 p1 = parent->convertToNodeSpace(root->convertToWorldSpace(ax::Vec2(shiftRootX, 0.0f)));
+    const float localDx = p1.x - p0.x;
+    if (!std::isfinite(localDx) || std::abs(localDx) <= 0.25f) return;
+
+    const float newX = candidate->getPositionX() + localDx;
+    candidate->setPositionX(newX);
+    if (candidate->getPositionType() == ax::ui::Widget::PositionType::PERCENT) {
+        const float pw = parent->getContentSize().width;
+        if (pw > 0.0f) {
+            candidate->setPositionPercent(
+                ax::Vec2(newX / pw, candidate->getPositionPercent().y));
+        }
+    }
+}
+
+void WalkAndClampHeaderTitles(ax::ui::Widget* root,
+                              ax::Node* cur,
+                              int depth,
+                              const ax::ui::Button* backBtn,
+                              const RootSpaceAabb& btnBox) {
+    if (!cur || depth > 7) return;
+    if (auto* w = dynamic_cast<ax::ui::Widget*>(cur)) {
+        if (w != root) {
+            ClampSingleTitleAgainstBackBtn(root, w, backBtn, btnBox);
+        }
+    }
+    for (ax::Node* ch : cur->getChildren()) {
+        WalkAndClampHeaderTitles(root, ch, depth + 1, backBtn, btnBox);
+    }
+}
+
+} // namespace
+#endif
+
+void PbGuiLoader::ClampTopLeftHeaderTitleClearOfBackButton(cocos2d::ui::Widget* candidate) {
+#if defined(GCLIENT_ENABLE_COCOS2DX) || !defined(GCLIENT_STANDALONE_BUILD)
+    if (!candidate) return;
+    ax::ui::Widget* root = FindFullScreenHeaderRoot(candidate);
+    if (!root) return;
+    ax::ui::Button* backBtn = nullptr;
+    RootSpaceAabb btnBox{};
+    if (!FindTopLeftBackButton(root, root, 0, backBtn, btnBox)) return;
+    ClampSingleTitleAgainstBackBtn(root, candidate, backBtn, btnBox);
+#else
+    (void)candidate;
+#endif
+}
+
+void PbGuiLoader::ClampAllTopLeftHeaderTitles(cocos2d::ui::Widget* rootWidget) {
+#if defined(GCLIENT_ENABLE_COCOS2DX) || !defined(GCLIENT_STANDALONE_BUILD)
+    if (!rootWidget) return;
+    ax::ui::Widget* root = FindFullScreenHeaderRoot(rootWidget);
+    if (!root) {
+        const ax::Vec2 sz = rootWidget->getContentSize();
+        if (sz.x < 960.0f || sz.y < 560.0f) return;
+        root = rootWidget;
+    }
+    ax::ui::Button* backBtn = nullptr;
+    RootSpaceAabb btnBox{};
+    if (!FindTopLeftBackButton(root, root, 0, backBtn, btnBox)) return;
+    WalkAndClampHeaderTitles(root, root, 0, backBtn, btnBox);
+#else
+    (void)rootWidget;
+#endif
+}
+
+std::string PbGuiLoader::NormalizeVietnameseUiText(std::string s) {
+    if (s.empty()) return s;
+    bool hasHigh = false;
+    for (unsigned char c : s) {
+        if (c >= 0x80u) { hasHigh = true; break; }
+    }
+    if (hasHigh) {
+        std::string out;
+        out.reserve(s.size() + 8);
+        const size_t n = s.size();
+        for (size_t i = 0; i < n; ) {
+            const unsigned char b0 = static_cast<unsigned char>(s[i]);
+            if (b0 == 0xC2u && i + 1 < n && static_cast<unsigned char>(s[i + 1]) == 0xB7u) {
+                out += " - ";
+                i += 2;
+            } else if (i + 2 < n) {
+                const unsigned char b1 = static_cast<unsigned char>(s[i + 1]);
+                const unsigned char b2 = static_cast<unsigned char>(s[i + 2]);
+                if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x81u) { // 、
+                    out += ", ";
+                    i += 3;
+                } else if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x82u) { // 。
+                    out += ". ";
+                    i += 3;
+                } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x9Au) { // ：
+                    out += ":";
+                    i += 3;
+                } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x8Cu) { // ，
+                    out += ", ";
+                    i += 3;
+                } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x81u) { // ！
+                    out += "!";
+                    i += 3;
+                } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x9Fu) { // ？
+                    out += "?";
+                    i += 3;
+                } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x9Bu) { // ；
+                    out += "; ";
+                    i += 3;
+                } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x88u) { // （
+                    out += "(";
+                    i += 3;
+                } else if (b0 == 0xEFu && b1 == 0xBCu && b2 == 0x89u) { // ）
+                    out += ")";
+                    i += 3;
+                } else if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x90u) { // 【
+                    out += "[";
+                    i += 3;
+                } else if (b0 == 0xE3u && b1 == 0x80u && b2 == 0x91u) { // 】
+                    out += "]";
+                    i += 3;
+                } else if (b0 == 0xE3u && b1 == 0x80u && (b2 == 0x8Au || b2 == 0x8Bu)) { // 《 》
+                    out += "\"";
+                    i += 3;
+                } else if (b0 == 0xE2u && b1 == 0x80u && b2 == 0xBBu) { // ※
+                    out += "- ";
+                    i += 3;
+                } else if (b0 == 0xE2u && b1 == 0x80u && (b2 == 0x93u || b2 == 0x94u || b2 == 0xA2u)) { // – — •
+                    out += "-";
+                    i += 3;
+                } else {
+                    out.push_back(s[i++]);
+                }
+            } else {
+                out.push_back(s[i++]);
+            }
+        }
+        s = std::move(out);
+    }
+    if (s == "Oh") return "0h";
+    if (s == "Os") return "0s";
+    static constexpr std::pair<std::string_view, std::string_view> kExactOrSubFixes[] = {
+        {"Nhấn vào vùng trống để tắt đí", "Nhấn vào vùng trống để tắt đi"},
+        {"tắt đí", "tắt đi"},
+        {"Tất cảHP", "Tất cả HP"},
+        {"Tất cảTấn công", "Tất cả Tấn công"},
+        {"Tất cảVật phòng", "Tất cả Vật phòng"},
+        {"Tất cảPháp phòng", "Tất cả Pháp phòng"},
+        {"Thiên Phú Am Kim", "Thiên Phú Ám Kim"},
+        {"Chi số HP", "Chỉ số HP"},
+        {"toàn bô tướng", "toàn bộ tướng"},
+        {"Mời khiên chiến", "Mời khiêu chiến"},
+        {"Thét lui", "Rút lui"},
+        {"Quá Á Quân", "Quà Á Quân"},
+        {"Tỉ lệ thấp:", "Tỉ lệ thắp:"},
+        {"nước nước", "nước"},
+    };
+    for (const auto& [bad, good] : kExactOrSubFixes) {
+        size_t pos = 0;
+        while ((pos = s.find(bad, pos)) != std::string::npos) {
+            s.replace(pos, bad.size(), good);
+            pos += good.size();
+        }
+    }
+    return s;
 }
 
 } // namespace assets

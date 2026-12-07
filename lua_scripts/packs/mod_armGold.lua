@@ -152,7 +152,7 @@ _B(_M,"getGoldRankMax",2844,"getGoldUpReader",270)
 function getEffectPos(a)return ccp(50,80)end
 function getName(a)return g.panelNameConst.armGoldPanel end
 function _initDarkGoldLayout(a)
-a.panel_arm=UIHelper:seekWidgetByName(a._panel,"Panel_wujianglihui")or UIHelper:seekWidgetByName(a._panel,"Panel_arm")
+a.panel_arm=UIHelper:seekWidgetByName(a._panel,"Panel_wujianglihui")or UIHelper:seekWidgetByName(a._panel,"Panel_arm")or UIHelper:seekWidgetByName(a._panel,"Panel_peishi")or UIHelper:seekWidgetByName(a._panel,"Panel_icon")or UIHelper:seekWidgetByName(a._panel,"Panel_treasure")
 a._lb_quality=a._panel:getUIByName("Label_rank")
 a._lb_class=a._panel:getUIByName("Label_pinji")
 a._lb_name=a._panel:getUIByName("Label_name")

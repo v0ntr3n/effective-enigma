@@ -58,7 +58,8 @@ a.imageIcon:setTouchEnabled(true)
 g.util:shader(a.imageIcon,0,true)
 end
 local d=a.itemInfo.progress_level
-if d>(g.mainData.generalBookData:getItemById(a.generalId).starExp[a.id]or 0)then
+local gbItem=a.generalId and g.mainData.generalBookData:getItemById(a.generalId)
+if d>((gbItem and gbItem.starExp and gbItem.starExp[a.id])or 0)then
 a.imageLvUp:setVisible(true)
 else
 a.imageLvUp:setVisible(false)

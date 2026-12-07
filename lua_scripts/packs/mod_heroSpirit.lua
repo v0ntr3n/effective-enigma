@@ -173,7 +173,7 @@ a.panel:addTouchBeginSoundMap(a:createTabSound())
 a.listView=a.panel:getUIByName("ListView_spirit")
 end
 function init(a)
-local b=SpiritBookData._suitData
+local b=(SpiritBookData and SpiritBookData._suitData)or{}
 for c,d in ipairs(b)do
 local e=SpiritBookItem:new()
 e:setData(d)

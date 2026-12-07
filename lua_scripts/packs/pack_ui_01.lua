@@ -3627,6 +3627,7 @@ a.currentBtn:setTouchEnabled(true)
 if a._defaultColor then a.currentBtn:setTitleColor(a._defaultColor)end
 if a._defaultStroke then a.currentBtn:enableTitleStroke(a._defaultStroke,1,true)end
 end
+if not b then return end
 b:setBright(false)
 b:setTouchEnabled(false)
 a.currentBtn=b

@@ -552,7 +552,7 @@ a._proxy=HalidomIdleProxy:ins()
 a._dataClass=g.mainData.halidomIdleData
 a._dbReader=g.databaseManager.halidomIdleWeeklyPlanReader:getRowById(1)
 a:initLayout()
-a.cbFun=c.cbFun
+a.cbFun=type(c)=="table"and c.cbFun or nil
 a:setOutSideClose(true)
 a:initData()
 a:addBindable()
@@ -616,7 +616,7 @@ a:setBuyGetList()
 a:setDailyGetList()
 a:setBtnState()
 local b=g.timeManager:getServerTime()
-local c=a._dataClass.card_end_time-b
+local c=(tonumber(a._dataClass.card_end_time)or 0)-b
 for d=1,4 do
 if c<1 then
 a["Label_con"..d]:setColor(ccc3(0x6b,0x37,0x18))

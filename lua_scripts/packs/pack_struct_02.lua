@@ -152,6 +152,12 @@ d=d..string.format("%s+%s",h,i)
 end
 end
 return d
+end
+function clearState(a)
+a.bindFormation=nil
+for _,f in ipairs(a.union_list or a.unionList or{})do
+f["state"]=false
+end
 end end)
 _R("game/struct/guide/GuideDto",function(...) module(...,seeall("lib.Class"),_PS)
 id=nil
@@ -2024,15 +2030,17 @@ local p=o[1]
 local q=o[2]*a.heroInfo["awake_rank"]
 a:_addValue(p,q)
 end
-for r=1,a.heroInfo["awake_level_attr_index"]do
-local s=b["awake_level_up"][r]
+for r=1,(a.heroInfo["awake_level_attr_index"]or 0)do
+local s=(b["awake_level_up"]or{})[r]
+if type(s)=="table"then
 local t,u=s[1],s[2]
 a:_addValue(t,u)
 end
-for v=1,a.heroInfo["gold_level_attr_index"]do
-local w=b["gold_data_id"][v]
-local x=g.databaseManager.heroGoldUpReader:getRowById(w)
-local y=x["gold_attrs"]or{}
+end
+for v=1,(a.heroInfo["gold_level_attr_index"]or 0)do
+local w=(b["gold_data_id"]or{})[v]
+local x=w and g.databaseManager.heroGoldUpReader:getRowById(w)
+local y=(x and x["gold_attrs"])or{}
 for z,A in pairs(y)do
 a:_addValue(A[1],A[2])
 end
@@ -2102,10 +2110,10 @@ end
 function _calculateGoldAttrsMap(a)
 local b=a.heroInfo["record"]
 a.gold_attrs_map={}
-for c=1,a.heroInfo["gold_level_attr_index"]do
-local d=b["gold_data_id"][c]
-local e=g.databaseManager.heroGoldUpReader:getRowById(d)
-local f=e["gold_attrs"]or{}
+for c=1,(a.heroInfo["gold_level_attr_index"]or 0)do
+local d=(b["gold_data_id"]or{})[c]
+local e=d and g.databaseManager.heroGoldUpReader:getRowById(d)
+local f=(e and e["gold_attrs"])or{}
 for h,i in pairs(f)do
 local j,k=i[1],i[2]
 a.gold_attrs_map[j]=(a.gold_attrs_map[j]or 0)+k
@@ -4570,18 +4578,17 @@ end
 end
 function _calculateStarAttr(a)
 a:_clearAttrMap(a.star_attrMap)
-for b=1,a.star_level_attr_index do
-local c=a.dbItem["star_lv_add"][b]
-local d=c[1]
-local e=c[2]
-local f={d,e}
-table.insert(a.star_attrMap,f)
+local starLvAdd=a.dbItem["star_lv_add"]or{}
+for b=1,(a.star_level_attr_index or 0)do
+local c=starLvAdd[b]
+if type(c)=="table"then
+table.insert(a.star_attrMap,{c[1],c[2]})
 end
-for g,h in ipairs(a.dbItem["star_rank_add"])do
-local i=h[1]
-local j=h[2]
-local k={i,j*a.star_rank}
-table.insert(a.star_attrMap,k)
+end
+for g,h in ipairs(a.dbItem["star_rank_add"]or{})do
+if type(h)=="table"then
+table.insert(a.star_attrMap,{h[1],h[2]*(a.star_rank or 0)})
+end
 end
 end
 function _calculateWashAttr(a)
@@ -8499,10 +8506,13 @@ local f={d,e*a.upgrade_level}
 table.insert(a.progress_attrMap,f)
 end
 a:_clearAttrMap(a.wash_max_value_map)
-for g=1,a.upgrade_level do
-local h=a.dbItem["wash_max_value"][g]
+local wmv=a.dbItem["wash_max_value"]or{}
+for g=1,math.min(a.upgrade_level or 0,#wmv)do
+local h=wmv[g]
+if type(h)=="table"then
 for i,j in ipairs(h)do
 a.wash_max_value_map[i]=(a.wash_max_value_map[i]or 0)+j
+end
 end
 end
 end
@@ -8683,10 +8693,12 @@ return true
 end
 end
 function getWashCostItem(a)
-if a.dbItem.wash_cost[a.upgrade_level+1]==nil then
-return 1
+local wc=a.dbItem.wash_cost or{}
+local entry=wc[(a.upgrade_level or 0)+1]or wc[#wc]
+if type(entry)~="table"then
+return{10015,1}
 end
-return{a.dbItem.wash_cost[a.upgrade_level+1][1],a.dbItem.wash_cost[a.upgrade_level+1][2]}
+return{entry[1],entry[2]}
 end
 function getSoundId(a)return a.dbItem["sound"]end
 function swapSetCalculateFlag(a)a:_calculateAttr()a:_setCalculateFlag()end

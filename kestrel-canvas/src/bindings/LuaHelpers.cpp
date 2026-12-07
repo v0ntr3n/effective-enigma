@@ -1315,6 +1315,11 @@ void repairClonedWidgetTree(const ax::ui::Widget* src, ax::ui::Widget* dst) {
     if (src->getCallbackType() == "pb_placeholder_ignore_size" && dst->getCallbackType().empty()) {
         dst->setCallbackType(src->getCallbackType());
     }
+    if (auto* dstTxt = dynamic_cast<ax::ui::Text*>(dst)) {
+        if (auto* ttf = dynamic_cast<ax::Label*>(dstTxt->getVirtualRenderer())) {
+            ttf->setLineBreakWithoutSpace(false);
+        }
+    }
     if (auto* dstCont = dynamic_cast<WidgetChildOriginContainer*>(dst)) {
         dstCont->syncOriginWithParent();
     } else if (auto* srcTf = dynamic_cast<const ax::ui::TextField*>(src)) {
@@ -1425,6 +1430,7 @@ int hook_Widget_clone(lua_State* L) {
     if (cloned) {
         repairClonedWidgetTree(self, cloned);
         gclient::assets::PbGuiLoader::RebindClonedGuiAnimations(self, cloned);
+        gclient::assets::PbGuiLoader::ClampAllTopLeftHeaderTitles(cloned);
     }
     pushAxObj(L, cloned);
     return 1;
@@ -1839,6 +1845,14 @@ int hook_Widget_addChild(lua_State* L) {
     //    `RelativeBox`) use bottom-left `(0, 0)` child origin in both 2.2.6 and Axmol.
     if (dynamic_cast<ax::ui::Layout*>(self) != nullptr) {
         attachChildPreservingIdentity(self, child, z, hasTagArg, tagArg, hasNameArg, nameArg);
+        if (auto* wChild = dynamic_cast<ax::ui::Widget*>(child)) {
+            const ax::Vec2 csz = wChild->getContentSize();
+            if (csz.x >= 960.0f && csz.y >= 560.0f) {
+                gclient::assets::PbGuiLoader::ClampAllTopLeftHeaderTitles(wChild);
+            } else {
+                gclient::assets::PbGuiLoader::ClampTopLeftHeaderTitleClearOfBackButton(wChild);
+            }
+        }
         return 0;
     }
 
@@ -1871,6 +1885,14 @@ int hook_Widget_addChild(lua_State* L) {
         attachChildPreservingIdentity(cont, child, z, hasTagArg, tagArg, hasNameArg, nameArg);
     } else {
         attachChildPreservingIdentity(self, child, z, hasTagArg, tagArg, hasNameArg, nameArg);
+    }
+    if (auto* wChild = dynamic_cast<ax::ui::Widget*>(child)) {
+        const ax::Vec2 csz = wChild->getContentSize();
+        if (csz.x >= 960.0f && csz.y >= 560.0f) {
+            gclient::assets::PbGuiLoader::ClampAllTopLeftHeaderTitles(wChild);
+        } else {
+            gclient::assets::PbGuiLoader::ClampTopLeftHeaderTitleClearOfBackButton(wChild);
+        }
     }
     return 0;
 }
@@ -2401,6 +2423,7 @@ int hook_ImageView_loadTexture(lua_State* L) {
     if (self) {
         if (prevFlipX) applyImageViewFlipXState(self, true);
         if (prevFlipY) applyImageViewFlipYState(self, true);
+        gclient::assets::PbGuiLoader::ClampTopLeftHeaderTitleClearOfBackButton(self);
     }
     return rc;
 }
@@ -2810,6 +2833,120 @@ int hook_Text_enableShadow(lua_State* L) {
         ax::Vec2 offset(2.0f, -2.0f);
         readLuaVec2(L, 3, offset);
         self->enableShadow(ax::Color4B(c.r, c.g, c.b, 255), offset);
+    }
+    return 0;
+}
+
+inline void ensureWordWrapOnText(ax::ui::Text* txt) {
+    if (!txt) return;
+    if (auto* ttf = dynamic_cast<ax::Label*>(txt->getVirtualRenderer())) {
+        ttf->setLineBreakWithoutSpace(false);
+    }
+}
+
+int hook_Text_create(lua_State* L) {
+    if (lua_isfunction(L, lua_upvalueindex(1))) {
+        const int nret = callOriginalMethod(L);
+        if (nret >= 1) {
+            ensureWordWrapOnText(lb::getAxObject<ax::ui::Text>(L, -1));
+        }
+        return nret;
+    }
+    auto* txt = ax::ui::Text::create();
+    ensureWordWrapOnText(txt);
+    pushAxObj(L, txt, "axui.Text");
+    return 1;
+}
+
+int hook_Text_setStringAndClamp(lua_State* L) {
+    auto* self = lb::getAxObject<ax::ui::Text>(L, 1);
+    if (!self) return 0;
+    const char* raw = lua_isnoneornil(L, 2) ? "" : lua_tostring(L, 2);
+    self->setString(gclient::assets::PbGuiLoader::NormalizeVietnameseUiText(raw ? raw : ""));
+    ensureWordWrapOnText(self);
+    gclient::assets::PbGuiLoader::ClampTopLeftHeaderTitleClearOfBackButton(self);
+    return 0;
+}
+
+int hook_Text_forwardAndWordWrap(lua_State* L) {
+    auto* self = lb::getAxObject<ax::ui::Text>(L, 1);
+    const int nret = callOriginalMethod(L);
+    ensureWordWrapOnText(self);
+    return nret;
+}
+
+int hook_Label_createAndWordWrap(lua_State* L) {
+    const int nret = callOriginalMethod(L);
+    if (nret >= 1) {
+        if (auto* lbl = lb::getAxObject<ax::Label>(L, -1)) {
+            lbl->setLineBreakWithoutSpace(false);
+        }
+    }
+    return nret;
+}
+
+int hook_Label_forwardAndWordWrap(lua_State* L) {
+    auto* self = lb::getAxObject<ax::Label>(L, 1);
+    const int nret = callOriginalMethod(L);
+    if (self) {
+        self->setLineBreakWithoutSpace(false);
+    }
+    return nret;
+}
+
+int hook_Node_addChild(lua_State* L) {
+    if (lb::getAxObject<ax::ui::Widget>(L, 1) != nullptr) {
+        return hook_Widget_addChild(L);
+    }
+    if (lb::getAxObject<ax::SpriteBatchNode>(L, 1) != nullptr) {
+        return hook_SpriteBatchNode_addChild(L);
+    }
+    auto* self  = lb::getAxObject<ax::Node>(L, 1);
+    auto* child = lb::getAxObject<ax::Node>(L, 2);
+    if (!self || !child || child == self) {
+        if (self && !child) {
+            gclient::diagnostics::CrashAndTelemetry::log(
+                gclient::diagnostics::LogLevel::Warn,
+                "LuaHelpers",
+                "Node:addChild ignored nil/invalid child on '%s'",
+                self->getName().data());
+        }
+        return 0;
+    }
+    const int top         = lua_gettop(L);
+    const int z           = (top >= 3 && lua_type(L, 3) == LUA_TNUMBER)
+        ? static_cast<int>(lua_tointeger(L, 3))
+        : child->getLocalZOrder();
+    const bool hasTagArg  = (top >= 4 && lua_type(L, 4) == LUA_TNUMBER);
+    const int tagArg      = hasTagArg ? static_cast<int>(lua_tointeger(L, 4)) : child->getTag();
+    const bool hasNameArg = (top >= 4 && lua_type(L, 4) == LUA_TSTRING);
+    const char* nameArg   = hasNameArg ? lua_tostring(L, 4) : nullptr;
+
+    attachChildPreservingIdentity(self, child, z, hasTagArg, tagArg, hasNameArg, nameArg);
+    if (auto* wChild = dynamic_cast<ax::ui::Widget*>(child)) {
+        const ax::Vec2 csz = wChild->getContentSize();
+        if (csz.x >= 960.0f && csz.y >= 560.0f) {
+            gclient::assets::PbGuiLoader::ClampAllTopLeftHeaderTitles(wChild);
+        }
+    }
+    return 0;
+}
+
+int hook_Node_removeChild(lua_State* L) {
+    if (lb::getAxObject<ax::ui::Widget>(L, 1) != nullptr) {
+        return hook_Widget_removeChild(L);
+    }
+    if (lb::getAxObject<ax::SpriteBatchNode>(L, 1) != nullptr) {
+        return hook_SpriteBatchNode_removeChild(L);
+    }
+    auto* self  = lb::getAxObject<ax::Node>(L, 1);
+    auto* child = lb::getAxObject<ax::Node>(L, 2);
+    if (!self || !child) return 0;
+    const bool cleanup = (lua_gettop(L) >= 3 && lua_isboolean(L, 3))
+        ? (lua_toboolean(L, 3) != 0)
+        : true;
+    if (child->getParent() == self) {
+        self->removeChild(child, cleanup);
     }
     return 0;
 }
@@ -3843,6 +3980,26 @@ void wrapMetatableMethods(lua_State* L, const char* typeName, std::span<const lu
     lua_pop(L, 1);
 }
 
+void wrapExistingMetatableMethods(lua_State* L, const char* typeName, std::span<const luaL_Reg> hooks) {
+    luaL_getmetatable(L, typeName);
+    if (lua_istable(L, -1)) {
+        for (const auto& h : hooks) {
+            if (!h.name || !h.func) continue;
+            lua_getfield(L, -1, h.name);
+            if (!lua_isfunction(L, -1)) {
+                lua_pop(L, 1);
+                continue;
+            }
+            lua_pushstring(L, h.name);
+            lua_pushvalue(L, -2);
+            lua_remove(L, -3);
+            lua_pushcclosure(L, h.func, 1);
+            lua_rawset(L, -3);
+        }
+    }
+    lua_pop(L, 1);
+}
+
 } // namespace
 
 // ============================================================================
@@ -3972,6 +4129,8 @@ void RegisterAssetLoaderHooks(lua_State* L) {
     };
     static constexpr luaL_Reg kDirectorHooks[] = {{"getCurrentTime", hook_Director_getCurrentTime}};
     static constexpr luaL_Reg kNodeHooks[]     = {
+        {"addChild", hook_Node_addChild},
+        {"removeChild", hook_Node_removeChild},
         {"getChildren", hook_Node_getChildren},
         {"getParent", hook_Node_getParent},
         {"setLocalZOrder", hook_Node_setLocalZOrder},
@@ -4014,9 +4173,24 @@ void RegisterAssetLoaderHooks(lua_State* L) {
         wrapMetatableMethods(L, rootMt, kRootShaderHooks);
     }
     wrapMetatableMethods(L, "ax.Node", kNodeHooks);
+    static constexpr luaL_Reg kNodeChildSafetyHooks[] = {
+        {"addChild", hook_Node_addChild},
+        {"removeChild", hook_Node_removeChild},
+    };
+    for (const char* nodeSubMt : {"ax.Layer", "ax.LayerColor", "ax.LayerGradient", "ax.Scene", "TouchGroup"}) {
+        wrapMetatableMethods(L, nodeSubMt, kNodeChildSafetyHooks);
+    }
     wrapMetatableMethods(L, "ax.Sprite", kSpriteHooks);
     wrapMetatableMethods(L, "axui.Scale9Sprite", kScale9Hooks);
     wrapMetatableMethods(L, "ax.Label", kLabelHooks);
+    static constexpr luaL_Reg kLabelWordWrapExistingHooks[] = {
+        {"create", hook_Label_createAndWordWrap},
+        {"createWithTTF", hook_Label_createAndWordWrap},
+        {"createWithSystemFont", hook_Label_createAndWordWrap},
+        {"setString", hook_Label_forwardAndWordWrap},
+        {"setDimensions", hook_Label_forwardAndWordWrap},
+    };
+    wrapExistingMetatableMethods(L, "ax.Label", kLabelWordWrapExistingHooks);
 
     static constexpr luaL_Reg kWidgetCommonHooks[] = {
         {"clone", hook_Widget_clone},
@@ -4089,6 +4263,9 @@ void RegisterAssetLoaderHooks(lua_State* L) {
         {"setTitleOffsetY", hook_Button_setTitleOffsetY},
     };
     static constexpr luaL_Reg kTextHooks[] = {
+        {"create", hook_Text_create},
+        {"setString", hook_Text_setStringAndClamp},
+        {"setText", hook_Text_setStringAndClamp},
         {"enableStroke", hookEnableOutline<ax::ui::Text>},
         {"disableStroke", hookDisableOutline<ax::ui::Text>},
         {"enableShadow", hook_Text_enableShadow},
@@ -4123,6 +4300,12 @@ void RegisterAssetLoaderHooks(lua_State* L) {
     }
     wrapMetatableMethods(L, "axui.Button", kButtonHooks);
     wrapMetatableMethods(L, "axui.Text", kTextHooks);
+    static constexpr luaL_Reg kTextWordWrapExistingHooks[] = {
+        {"setFontName", hook_Text_forwardAndWordWrap},
+        {"setFontSize", hook_Text_forwardAndWordWrap},
+        {"setTextAreaSize", hook_Text_forwardAndWordWrap},
+    };
+    wrapExistingMetatableMethods(L, "axui.Text", kTextWordWrapExistingHooks);
     static constexpr luaL_Reg kListViewHooks[] = {
         {"refreshView", hook_ListView_refreshView},
         {"doLayout", hook_ListView_refreshView},

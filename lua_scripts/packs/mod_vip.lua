@@ -44,6 +44,7 @@ a._proxy=VipProxy:ins()
 a:initLayout()
 end
 function initLayout(a)
+g.assetManager:addSpriteFrameByName("UI_vip")
 a._panel=g.baseJsonUI:new("UI_vip_first_recharge")
 a:addWidget(a._panel)
 a._panel:addEvent(a:createTabEvent())
@@ -949,7 +950,7 @@ end
 end
 end
 function buyHandler(a)
-local b=function()a._proxy:sendGetVipGift(a._current_level)end
+local b=function()local prx=a._proxy or VipProxy:ins()if prx then prx:sendGetVipGift(a._current_level)end end
 local c={
 cancelCb=nil,
 sureCb=b,

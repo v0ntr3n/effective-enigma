@@ -756,14 +756,15 @@ if(c)then g.alertSuspend:showAlert(string.format(lang("translate_974"),d[2]))end
 return false
 end
 end
-local e=b.awake_level_index+1
-local f=b["record"]["awake_item_cost"][e]
+local e=(b.awake_level_index or 0)+1
+local f=(b["record"]["awake_item_cost"]or{})[e]
+if type(f)~="table"then return false end
 local h,i=f[1],f[2]
 if(i>g.mainData.bagData:getNumByTempId(h))then
 if(c)then g.moduleManager.open(g.panelNameConst.bagGuidePanel,{type="item",data=h})end
 return false
 end
-if b["record"]["awake_new_item_id"]and#b["record"]["awake_new_item_id"]>0 then
+if b["record"]["awake_new_item_id"]and#b["record"]["awake_new_item_id"]>=e then
 local j=b["record"]["awake_new_item_id"][e]
 local k,l=j[1],j[2]
 if(l>g.mainData.bagData:getNumByTempId(k))then
@@ -771,7 +772,7 @@ if(c)then g.moduleManager.open(g.panelNameConst.bagGuidePanel,{type="item",data=
 return false
 end
 end
-if(#b["record"]["awake_hero_cost"]>0)then
+if(b["record"]["awake_hero_cost"]and#b["record"]["awake_hero_cost"]>=e)then
 local m=b["record"]["awake_hero_cost"][e]
 local n,o=m[1],m[2]
 if(o>g.mainData.herosData:getProgressHeroNum(n))then

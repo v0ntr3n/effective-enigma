@@ -4021,7 +4021,7 @@ function addNoter(a)regNotification(LegionConst.LEGION_APPOINT_NOTE,a.getAppoint
 function ctor(a,b,...)
 super.ctor(a)
 local c={...}
-a._data=c[1]
+a._data=type(c[1])=="table"and c[1]or{}
 a._proxy=LegionMemberProxy:ins()
 a:addNoter()
 a:initLayout()
@@ -4064,7 +4064,7 @@ _B(_M,"dispose",976,"clearData",170)
 function ctor(a,b,...)
 super.ctor(a)
 local c={...}
-a._data=c[1]
+a._data=type(c[1])=="table"and c[1]or{}
 a._proxy=LegionMemberProxy:ins()
 a:initLayout()
 a:setOutSideClose(true)
@@ -4087,6 +4087,11 @@ a._img_icon_bg=a._panel:getUIByName("Image_head")
 local f=a._data["fight_force"]or 0
 a._lb_ablity=a._panel:getUIByName("Label_ability")
 a._lb_ablity:setText(tostring(f))
+if d and a._lb_ablity and d.getPositionX and d.getContentSize then
+local zRight=d:getPositionX()+(1-(d.getAnchorPoint and d:getAnchorPoint().x or 0.5))*d:getContentSize().width+8
+local aLeft=a._lb_ablity:getPositionX()-(a._lb_ablity.getAnchorPoint and a._lb_ablity:getAnchorPoint().x or 0)*a._lb_ablity:getContentSize().width
+if aLeft<zRight then a._lb_ablity:setPositionX(a._lb_ablity:getPositionX()+(zRight-aLeft))end
+end
 local h=a._panel:getUIByName("Panel_vip_number")
 a._lb_vip=g.baseNumberImage:new(g.numberImageConst.VIP_TYPE,-3)
 h:addChild(a._lb_vip)
@@ -4118,7 +4123,7 @@ function setUserHead(a)
 local b=a._data.uid
 local c=a._data.utid
 if a and b and c then
-local d=a._data["quality"]
+local d=a._data["quality"]or 4
 local e=a._data["dress_id"]
 local f=a._data.avatar_id or 0
 local g=a._data.title_id

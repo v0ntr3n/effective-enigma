@@ -269,18 +269,22 @@ local d=heroGoldTaskData.top3List or{}
 a.playerTb[c]:setData(d[c],c)
 end
 else
-a.taskLimitLab:setText(string.format(lang("translate_1720"),heroGoldTaskData.completeNum,b.task_limit))
-if heroGoldTaskData.freeRefreshNum>=b.free_fresh then
+local compNum=tonumber(heroGoldTaskData.completeNum)or 0
+local freeRef=tonumber(heroGoldTaskData.freeRefreshNum)or 0
+local normRef=tonumber(heroGoldTaskData.normalRefreshNum)or 0
+local ensRef=tonumber(heroGoldTaskData.ensureRefreshNum)or 0
+a.taskLimitLab:setText(string.format(lang("translate_1720"),compNum,b.task_limit))
+if freeRef>=b.free_fresh then
 a.refreshFreeLab:setVisible(false)
 a.refreshCostLab:setVisible(true)
-local e=g.util.getYByX(b.gold_fresh,heroGoldTaskData.normalRefreshNum+1)[2]
+local e=g.util.getYByX(b.gold_fresh,normRef+1)[2]
 a.refreshCostLab:setText(e)
 else
 a.refreshFreeLab:setVisible(true)
 a.refreshCostLab:setVisible(false)
-a.refreshFreeLab:setText(string.format(lang("translate_1721"),b.free_fresh-heroGoldTaskData.freeRefreshNum,b.free_fresh))
+a.refreshFreeLab:setText(string.format(lang("translate_1721"),b.free_fresh-freeRef,b.free_fresh))
 end
-a.ensureNumLab:setText(b.ensure-heroGoldTaskData.ensureRefreshNum)
+a.ensureNumLab:setText(math.max(0,b.ensure-ensRef))
 a.dailyTaskPnl:setVisible(true)
 a.top3Pnl:setVisible(false)
 for f=1,3 do
@@ -544,7 +548,7 @@ end
 function enterPanel(a)
 if g.mainData.heroGoldTaskData.err_code=="no team"then
 g.alertSuspend:showAlert(lang("translate_3099"))
-elseif g.mainData.heroGoldTaskData.err_code=="ok"then
+else
 g.moduleManager.open(g.panelNameConst.heroGoldTaskPanel)
 end
 end end)
@@ -639,7 +643,7 @@ function refreshContent(a)
 a._img_legion_head:setVisible(false)
 a:removeHeadIcon()
 local b=ccc3(0x1d,0xd7,0xfd)
-local c=string.format(".s%s",a.data.server_id%10000)
+local c=string.format(".s%s",(tonumber(a.data.server_id)or 1)%10000)
 a._lb_name:setText(a.data.uname..c)
 b=ccc3(g.qualityColourConst.getColourByQualityId(a.data.quality))
 a._lb_score:setText(a.data.score)

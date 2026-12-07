@@ -976,14 +976,12 @@ local e=d:new(c)
 return e
 end
 S[4676]=function(a,b,c)
-local d=a.dbShopItemReader[b]
-local e=nil
+local d=a.dbShopItemReader and a.dbShopItemReader[b]
 if d==nil then
-Logger.showFatal("请先设置ShopItem的读取器,详见本类的ctor方法")
-else
-e=d:getRowById(c)
+local dbm=(TMContext and TMContext.isActive and TMContext.isActive()and g.databaseManager_TM)or g.databaseManager
+d=dbm and(dbm.normalGoodsReader or dbm.goodsReader)
 end
-return e
+return d and d:getRowById(c)or nil
 end
 S[4677]=function(a,b,c)
 local d=false

@@ -1218,6 +1218,7 @@ return d
 end
 _B(_M,"_initButtons",8278)
 function onBtnCallback(a,b)
+if not a._listViewAdapter then return end
 if b==g.shopConst.BT_SHOP then
 a.shopFlag=false
 a._listViewAdapter:resetData(a.proxy:getShopItemsByType(g.shopConst.BT_SHOP))

@@ -70,8 +70,12 @@ function dispose(self)removeNotification(g.noteConst_TM.MAIN_UI_VISIBLE,self)if 
 g.mainData_TM.userdata:unbindSetter("level",self)end self:removeNoter()self:removeNote()if self.menu then self.menu:dispose()end
 if self.activityMenu then self.activityMenu:dispose()end if self.town then self.town:dispose()end if self.userinfo then self.userinfo:dispose()end
 if self.maney then self.maney:dispose()end if self.funcMenu then self.funcMenu:dispose()end self.enChatProxy=nil
-if self.enCampaignProxy and self.enCampaignProxy.removeNoter then self.enCampaignProxy:removeNoter()end self.enCampaignProxy=nil self.proxy=nil self.visiTime=nil self.initer=nil super.dispose(self)if type(exitTimeMachine)=="function"then
-exitTimeMachine()elseif TMContext.isActive()then TMContext.exit()end end
+if self.enCampaignProxy and self.enCampaignProxy.removeNoter then self.enCampaignProxy:removeNoter()end self.enCampaignProxy=nil self.proxy=nil self.visiTime=nil self.initer=nil super.dispose(self)local nextSc=g.moduleManager and g.moduleManager._nextSceneName
+local stayingInTM=type(nextSc)=="string"and(nextSc:find("_TM")~=nil or(g.sceneNameConst_TM and nextSc==g.sceneNameConst_TM.formationScene))
+if not stayingInTM then
+if type(exitTimeMachine)=="function"then
+exitTimeMachine()elseif TMContext.isActive()then TMContext.exit()end
+end end
 end end,true)
 _R("game/game_TM/modules_TM/main/TimeMachineAdPanel",function(...) module(...,_SU"BasePanel",_PS)
 LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"
@@ -306,7 +310,7 @@ _BT(_M,"addNoter",1423,"removeNoter",837)
 function _setMenuRedPoint(a,b)
 local c=b.data
 if not c["isAct"]then return end
-local d=a.menuTab[c["key"]]
+local d=a.menuTab and a.menuTab[c["key"]]
 if d then
 d:showRedPoint(c["isShow"])
 d:showNewTips(c["isNew"])

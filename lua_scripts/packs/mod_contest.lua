@@ -279,7 +279,7 @@ end
 _B(_M,"_addTrigerTimer",4551)
 function _timerCallBack(a)
 local b,c=g.mainData.contestData:getTimerDesc()
-a.Label_stateTimeDes:setText(c.desc..":")
+a.Label_stateTimeDes:setText(((c and c.desc)or"")..":")
 a.Label_stateTime:setText(g.timeUtil:getTimeStringLongTime(b,true))
 local d=g.timeManager:getServerTime()-g.mainData.contestData:getFight32Time()
 a.fightCd=a.fightCd or g.databaseManager.contestConfigReader:getDbByKey("fight_cd")

@@ -1510,7 +1510,7 @@ function M.gm(params)
     end
     for i = 1, #cmds do
         local c = cmds[i]
-        g.network:sendMsg("chat.sendWorld", function() end, { 1, c })
+        g.network:sendMsg("chat.sendWorld", function() end, { c, 1, 0 })
     end
     return { ok = true, sent = #cmds }
 end
@@ -1835,7 +1835,7 @@ local function pollAsyncJobs()
                         local EnTM = require("game.game_TM.TM.EnTimeMachineProxy")
                         EnTM:ins():openTMMainScene()
                     end)
-                elseif (not job.triggeredCreate) and elapsed >= 1.2 and (curScene:find("selectHero") or curScene:find("SelectHero") or not curScene:find("_TM")) then
+                elseif (not job.triggeredCreate) and (curScene:find("selectHero") or curScene:find("SelectHero") or (elapsed >= 3.5 and not curScene:find("_TM"))) then
                     job.triggeredCreate = true
                     pcall(function()
                         local TMContext = require("core.TMContext")

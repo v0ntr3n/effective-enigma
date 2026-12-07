@@ -993,9 +993,10 @@ end
 function ctor(a,b,c)
 super.ctor(a,b,c)
 a._proxy=HeroPillProxy:ins()
+c=type(c)=="table"and c or{}
 a.pillSlotItem=c["pillSlotItem"]
 a.heroInfo=c["heroInfo"]
-a.pillItem=a.pillSlotItem.pillInfo
+a.pillItem=c["pillItem"]or(a.pillSlotItem and a.pillSlotItem.pillInfo)
 a.state=c["state"]
 a:initGuildButtons()
 a:regNote()

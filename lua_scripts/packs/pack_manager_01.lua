@@ -1459,7 +1459,7 @@ moduleMap[g.panelNameConst_TM.heroPurpleGoldAttrPanel]={openMode=self.moduleMana
 moduleMap[g.panelNameConst_TM.heroPurpleGoldOkPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroStoryDressPanel]={openMode=self.moduleManager.openPanel}
 moduleMap[g.panelNameConst_TM.gainItemListInfoPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.gainSignalItemShowPanel]={openMode=self.moduleManager.openPanel}
 moduleMap[g.panelNameConst_TM.gainItemListInfoSpecialPanel]={openMode=self.moduleManager.openPanel}
-moduleMap[g.panelNameConst_TM.playerTitleGuidePanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.heroStoryGuidePanel]={openMode=self.moduleManager.openPanel}
+moduleMap[g.panelNameConst_TM.playerTitleGuidePanel]={openMode=self.moduleManager.openPanel}if g.panelNameConst_TM.heroPanel then moduleMap[g.panelNameConst_TM.heroPanel]={openMode=self.moduleManager.openPanel,isFullScreen=true}end moduleMap[g.panelNameConst_TM.heroStoryGuidePanel]={openMode=self.moduleManager.openPanel}
 moduleMap[g.sceneNameConst_TM.fightReportScene]={openMode=self.moduleManager.openScene}moduleMap[g.panelNameConst_TM.friendMorePanel]={openMode=self.moduleManager.openPanel}
 moduleMap[g.panelNameConst_TM.ranklistFiendInfoPanel]={openMode=self.moduleManager.openPanel}moduleMap[g.panelNameConst_TM.selectHeroInfoTips]={openMode=self.moduleManager.openPanel}
 moduleMap[g.panelNameConst_TM.getRewardTip]={openMode=self.moduleManager.openPanel}moduleMap[g.sceneNameConst_TM.friendFightScene]={openMode=self.moduleManager.openScene}
@@ -8076,12 +8076,14 @@ end
 return true
 end
 function openScene(a,b,c,d,e)
+_nextSceneName=a
 local f=moduleMap[a]
 if d==nil then
 moduleManagerController:openScene(a,b,c,f.isNotShowSwitchLoading,e)
 else
 moduleManagerController:openScene(a,b,c,d,e)
 end
+_nextSceneName=nil
 sendNotification(g.noteConst.SCENE_CHANGE_NOTE)
 end
 function backScene()
@@ -8884,6 +8886,10 @@ moduleMap[g.panelNameConst.actMonsterNianCopyBoxPanel]={openMode=openPanel}
 moduleMap[g.panelNameConst.playerTitlePanel]={openMode=openPanel,switchNode=g.openSwitchConst.NODE_112,isFullScreen=true}
 moduleMap[g.panelNameConst.playerTitleGetPanel]={openMode=openPanel}
 moduleMap[g.panelNameConst.playerTitleFilterPanel]={openMode=openPanel}
+if g.panelNameConst.playerTitleGuidePanel then moduleMap[g.panelNameConst.playerTitleGuidePanel]={openMode=openPanel}end
+if g.panelNameConst.superMapEmperClickBuildingPanel then moduleMap[g.panelNameConst.superMapEmperClickBuildingPanel]={openMode=openPanel}end
+if g.panelNameConst.superMapEmperClickBuildingPanel_2 then moduleMap[g.panelNameConst.superMapEmperClickBuildingPanel_2]={openMode=openPanel}end
+if g.sceneNameConst.clanBattleBossMainScene then moduleMap[g.sceneNameConst.clanBattleBossMainScene]={openMode=openScene}end
 moduleMap[g.panelNameConst.heroTitleGetPanel]={openMode=openPanel}
 moduleMap[g.panelNameConst.heroTitleFilterPanel]={openMode=openPanel}
 moduleMap[g.panelNameConst.heroTitleInfoPanel]={openMode=openPanel}

@@ -58,7 +58,7 @@ return false
 end)
 return ok and blocked or false
 end
-function isShow(self)local level_limit=g.mainData.userdata.level>=g.databaseManager.currentConfigReader:getQuickenLevelLimit()
+function isShow(self)local level_limit=(tonumber(g.mainData and g.mainData.userdata and g.mainData.userdata.level)or 0)>=(tonumber(g.databaseManager.currentConfigReader:getQuickenLevelLimit())or 0)
 local speed_open=CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.NOTE_QUICK_OPEN)local setting_visble=not CCUserDefault:sharedUserDefault():getBoolForKey(g.pid..g.noteConst.NOTE_TIME_SCALE_QUICK)
 return level_limit and speed_open and setting_visble and(not self:_hasOverlayBlockingGear())end
 function show(self)if g.layerManager.touchEffectLayer.quicken then g.layerManager.touchEffectLayer.quicken:setVisible(self:isShow())

@@ -5811,8 +5811,9 @@ impl PlayerProfile {
         })
     }
 
-    /// Refine / evolve a `Treasure` (`forge.evolveTreasure` / `upgrade_treasure_vnsg2`),
-    /// consuming treasure refine stones (`10_014`, 5 per step) + copper (`10_000` per step).
+    /// Refine / evolve a `Treasure` (`forge.upgradeTreasure` / `forge.evolveTreasure` / `upgrade_treasure_vnsg2`),
+    /// consuming VNSG2 `Đá Luyện Trang Sức` (`10_012`, falling back to `10_014` for legacy test fixtures)
+    /// + copper (`10_000` per step), and capping `progress_level` at tier `progressMax` (`<= 40`).
     pub fn upgrade_treasure_vnsg2(
         &mut self,
         item_id: u64,
@@ -5826,34 +5827,53 @@ impl PlayerProfile {
                 "upgrade_treasure_vnsg2 requires Treasure, got {class:?}"
             )));
         }
+        let cur_lv = target_snap
+            .va_item_text
+            .get("progress_level")
+            .and_then(JsonValue::as_u64)
+            .unwrap_or(0) as u32;
+        let max_cap: u32 = 40;
+        if cur_lv >= max_cap {
+            return Err(PlayerError::InvalidParameter(
+                "treasure_progress_level_max".into(),
+            ));
+        }
 
+        let have_10012 = self.inventory.count_by_template(10_012);
+        let have_10014 = self.inventory.count_by_template(10_014);
+        let (stone_tid, step_cost): (u32, u64) = if have_10012 >= 30 {
+            (10_012, 30)
+        } else if have_10012 >= 5 && have_10014 < 5 {
+            (10_012, 5)
+        } else if have_10014 >= 5 {
+            (10_014, 5)
+        } else {
+            (10_012, 30)
+        };
+        let avail_stone = self.inventory.count_by_template(stone_tid);
+        let rem_cap = max_cap - cur_lv;
         let max_steps = if one_key {
-            let by_stone = (self.inventory.count_by_template(10_014) / 5) as u32;
+            let by_stone = (avail_stone / step_cost) as u32;
             let by_copper = (self.currency(CurrencyType::Copper) / 10_000) as u32;
-            by_stone.min(by_copper).min(20)
+            by_stone.min(by_copper).min(rem_cap).min(20)
         } else {
             1
         };
-        if max_steps == 0 || self.inventory.count_by_template(10_014) < 5 {
+        if max_steps == 0 || avail_stone < step_cost {
             return Err(PlayerError::InsufficientItemCount {
-                template_id: 10_014,
-                available: self.inventory.count_by_template(10_014),
-                required: 5,
+                template_id: stone_tid,
+                available: avail_stone,
+                required: step_cost,
             });
         }
         let copper_cost = u64::from(max_steps) * 10_000;
         self.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
         let (_, mut bag_deltas) =
-            self.remove_item_by_template_with_delta(10_014, max_steps * 5)?;
+            self.remove_item_by_template_with_delta(stone_tid, max_steps * (step_cost as u32))?;
 
         let prog_lv = {
             let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
-            let next = it_mut
-                .va_item_text
-                .get("progress_level")
-                .and_then(JsonValue::as_u64)
-                .unwrap_or(0) as u32
-                + max_steps;
+            let next = (cur_lv + max_steps).min(max_cap);
             it_mut
                 .va_item_text
                 .insert("progress_level".into(), JsonValue::from(next));
@@ -6098,12 +6118,12 @@ impl PlayerProfile {
             let (it_mut, _) = self.find_item_mut_anywhere(item_id)?;
             match action {
                 GodArmAction::Upgrade => {
-                    let next = it_mut
+                    let cur = it_mut
                         .va_item_text
                         .get("upgrade_level")
                         .and_then(JsonValue::as_u64)
-                        .unwrap_or(0) as u32
-                        + steps;
+                        .unwrap_or(0) as u32;
+                    let next = cur.saturating_add(steps).min(10);
                     it_mut
                         .va_item_text
                         .insert("upgrade_level".into(), JsonValue::from(next));

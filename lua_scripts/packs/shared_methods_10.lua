@@ -6816,7 +6816,7 @@ local c=a._data["att_num"]
 local d=a._data["add_value"]
 if b then
 local e=g.databaseManager.affixReader:getAffixNameById(b)
-a._lb_att_name:setText(e.."：")
+a._lb_att_name:setText(e..":")
 else
 a._lb_att_name:setText(" ")
 end

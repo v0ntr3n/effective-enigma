@@ -7609,6 +7609,7 @@ a.info.flag_for_client=true
 a:calculateScoreMap()
 end
 function setMap(a,b)
+if type(b)~="table"then return{va_map={},va_safe_map={}}end
 local c={}
 for d,e in pairs(b)do
 if d~="va_map"and d~="va_safe_map"then
@@ -7617,8 +7618,8 @@ end
 end
 c.va_map={}
 c.va_safe_map={}
-local f=b.va_map
-local g=b.va_safe_map
+local f=type(b.va_map)=="table"and b.va_map or{}
+local g=type(b.va_safe_map)=="table"and b.va_safe_map or{}
 for h,i in pairs(f)do
 c.va_map[h]=a:mapping(i)
 end

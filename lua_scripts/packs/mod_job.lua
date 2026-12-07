@@ -674,6 +674,7 @@ super.ctor(a,b,c)
 a._resourcesUI=nil
 a.adapterInsMap={}
 a.page=1
+c=type(c)=="table"and c or{}
 a.item=c["item"]
 a.type=c["type"]or TYPE_DEFAULT
 a.is_other_view=c["is_other_view"]or false

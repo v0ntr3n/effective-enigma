@@ -1806,7 +1806,7 @@ a._container:removeAllChildrenWithCleanup(true)
 local b=a.gift_data
 local c=a.progress_level
 local d=0
-local e=150
+local e=195
 local f=a:_getGiftNum()
 if(f==0)then
 local h=Label:create()
@@ -1840,16 +1840,18 @@ a._container:addChild(u)
 local v=t.des or t["short_des"]
 local w=string.format("<tp=1,c=%s,fs=22,>%s@|",r,v)
 if(n>c)then
-w=string.format("<tp=1,c=ffc85c,fs=22,>"..lang("translate_2202").."@|",n)..w
+w=string.format("<tp=1,c=ffc85c,fs=22,>"..lang("translate_2202").." @|",n)..w
 elseif n==0 and(not a.isActivate)then
-w=string.format("<tp=1,c=ffc85c,fs=22,>"..lang("translate_2203").."@|")..w
+w=string.format("<tp=1,c=ffc85c,fs=22,>"..lang("translate_2203").." @|")..w
 end
 w="<>"..w
-local x=a:_creatLabelDes(w)
+local nameRight=20+(u.getContentSize and u:getContentSize().width or 140)
+local colX=math.max(185,math.min(230,nameRight+10))
+local x=a:_creatLabelDes(w,colX)
 a._container:addChild(x)
-d=d+x:getTextHeight()+7
-u:setPosition(ccp(35,d))
-x:setPosition(ccp(e,d))
+d=d+math.max(x:getTextHeight(),28)+10
+u:setPosition(ccp(18,d))
+x:setPosition(ccp(colX,d))
 end
 d=d+3
 a.titlePanel:setPositionY(d)

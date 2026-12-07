@@ -404,16 +404,30 @@ end
 return false
 end
 end
+local _TIER_MIN_QUALITY={Gold=6,DarkGold=7,PurpleGold=8,ColorGold=9,TrayGold=10,GildGold=11,IronGold=12}
 function TieredProgressionMixin.defIsCanUp(a,b,c,d,e)
+local minQ=_TIER_MIN_QUALITY[b]or 6
 a["isCanUp"..b]=function(a)
-if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst[c])then
+local osd=(TMContext and TMContext.isActive and TMContext.isActive()and g.mainData_TM and g.mainData_TM.openSwitchData)or(g.mainData and g.mainData.openSwitchData)
+local osc=(TMContext and TMContext.isActive and TMContext.isActive()and g.openSwitchConst_TM)or g.openSwitchConst
+if osd and osc and osc[c]and not osd:isAlreadyOpen(osc[c])then
 return false
 end
-local b=a[d][e]
-if b and b==1 then
+local tbl=a[d]
+if type(tbl)~="table"or tbl[e]~=1 then
+return false
+end
+local q=tonumber(a.quality or(tbl and tbl.quality))or 0
+if q>0 then
+if q<6 then return false end
+if b=="DarkGold"then
+local hasGold=(tbl.gold_open==1 or tbl.if_gold==1 or tbl.hero_gold_open==1)
+if hasGold and q<7 then return false end
+elseif q<minQ then
+return false
+end
+end
 return true
-end
-return false
 end
 end
 function TieredProgressionMixin.defSetItemRankAndLevel(a,b,c,d,e)

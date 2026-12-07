@@ -105,7 +105,7 @@ local f=function(b,c)a:onSendMail(b,c,e)end
 g.network:sendMsg(g.netConst.CS_SEND_MAIL,f,{b,c,d})
 end
 function onSendMail(a,b,c,d)
-if b["ret"]==ok then
+if b=="ok"or(type(b)=="table"and b["ret"]=="ok")then
 if d then d()end
 end
 end
@@ -255,7 +255,7 @@ end function setLabel(self,text)self:removeText()local tab,tab2=g.richTextUtil:h
 self.label:setAnchorPoint(CCPoint(0,0))self:addChild(self.label)self.label:setPosition(ccp(150,15))end
 function removeText(self)if self.label then self.label:removeFromParentAndCleanup(true)self.label=nil end
 end function fillContent(self)self.content=self.mailTepData.mail_detail if self.content==nil or self.content==""then return""end
-for k,v in ipairs(self.va_extra.data)do for k2,v2 in pairs(v)do local exp="%["..k2 .."%]"if k2=="items_tpl"then v2=g.priceIconFactory:getNameByTable({g.priceTypeConst.ITEM,v2})end
+for k,v in ipairs((self.va_extra and self.va_extra.data)or{})do for k2,v2 in pairs(v)do local exp="%["..k2 .."%]"if k2=="items_tpl"then v2=g.priceIconFactory:getNameByTable({g.priceTypeConst.ITEM,tonumber(v2)or v2})or tostring(v2)end
 if k2=="mine_time_tpl"then v2=g.timeUtil:getTimeString(v2)end if k2=="brid"then self.brid=v2 end if k2=="robber"then self.robber=v2 end
 if k2=="pid"then self.pid=v2 end if k2=="robber_server_id"then self.robber_server_id=v2 v2=v2%10000 end
 self.content=string.gsub(self.content,exp,v2)end for index,color in ipairs(self.va_extra.color)do self.content=string.format(self.content,self:getColorStrByQid(color,index))

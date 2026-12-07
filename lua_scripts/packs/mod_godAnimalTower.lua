@@ -85,7 +85,7 @@ function _update(a,b)a._stronghLayer:setStrongh(b)a._stronghLayer:changeBoxStatu
 function getName(a)return g.sceneNameConst.godAnimalTowerScene end
 local function f()if not g or not g.timerManager or g.timerManager._fastRepeatingTimerShimmed then return end g.timerManager._fastRepeatingTimerShimmed=true local a=g.timerManager.addTimer g.timerManager.addTimer=function(b,c,d,e,f,g,h,i)if(f==nil or f==0)and d==nil and e~=nil then d=e if g==nil then g=h end end return a(b,c,d,e,f,g,h,i)end end
 _B(_M,"_onSceneAutoClimbTick",4863)
-function _initFastMenuBar(a)if not a.panel or not tolua.isnull(a._fastMenuNode)then return end f()if a._sceneAutoClimbTimerId then g.timerManager:removeTimer(a._sceneAutoClimbTimerId)a._sceneAutoClimbTimerId=nil end a._sceneAutoClimbTimerId=g.timerManager:addTimer(.12,nil,a._onSceneAutoClimbTick,0,nil,a)local b=Layout:create()b:setSize(CCSize(440,44))b:setAnchorPoint(ccp(.5,.5))b:setPosition(ccp(568,590))b:setTouchEnabled(false)a.panel:addChild(b,999)a._fastMenuNode=b local function c(a,c)local d=Layout:create()d:setBackGroundColorType(1)d:setBackGroundColor(ccc3(25,35,50))d:setBackGroundColorOpacity(210)d:setSize(CCSize(210,38))d:setAnchorPoint(ccp(0,0))d:setPosition(ccp(a,3))d:setTouchEnabled(true)local e=Label:create()e:setFontSize(18)e:setPosition(ccp(105,19))g.util.addLabelStroke(e,ccc3(0,0,0))d:addChild(e)d:addTouchEventListener(function(a,b)if b==TOUCH_EVENT_ENDED then AudioEngine.playEffectByID(g.soundConst.SOUND_UI_NORMAL_CLICK)c()end end)b:addChild(d)return d,e end a._btnAutoClimb,a._lblAutoClimb=c(0,function()local b=not a.proxy:getAutoClimb()if b then a.proxy:setSkipBattleScene(true)end a.proxy:setAutoClimb(b)a:_refreshFastMenuBar()end)a._btnSkipBattle,a._lblSkipBattle=c(220,function()local b=not a.proxy:getSkipBattleScene()a.proxy:setSkipBattleScene(b)if not b and a.proxy:getAutoClimb()then a.proxy:setAutoClimb(false)end a:_refreshFastMenuBar()end)a:_refreshFastMenuBar()end
+function _initFastMenuBar(a)if not a.panel or not tolua.isnull(a._fastMenuNode)then return end f()if a._sceneAutoClimbTimerId then g.timerManager:removeTimer(a._sceneAutoClimbTimerId)a._sceneAutoClimbTimerId=nil end a._sceneAutoClimbTimerId=g.timerManager:addTimer(.12,nil,a._onSceneAutoClimbTick,0,nil,a)local b=Layout:create()b:setSize(CCSize(440,44))b:setAnchorPoint(ccp(.5,.5))b:setPosition(ccp(568,544))b:setTouchEnabled(false)a.panel:addChild(b,999)a._fastMenuNode=b local function c(a,c)local d=Layout:create()d:setBackGroundColorType(1)d:setBackGroundColor(ccc3(25,35,50))d:setBackGroundColorOpacity(210)d:setSize(CCSize(210,38))d:setAnchorPoint(ccp(0,0))d:setPosition(ccp(a,3))d:setTouchEnabled(true)local e=Label:create()e:setFontSize(18)e:setPosition(ccp(105,19))g.util.addLabelStroke(e,ccc3(0,0,0))d:addChild(e)d:addTouchEventListener(function(a,b)if b==TOUCH_EVENT_ENDED then AudioEngine.playEffectByID(g.soundConst.SOUND_UI_NORMAL_CLICK)c()end end)b:addChild(d)return d,e end a._btnAutoClimb,a._lblAutoClimb=c(0,function()local b=not a.proxy:getAutoClimb()if b then a.proxy:setSkipBattleScene(true)end a.proxy:setAutoClimb(b)a:_refreshFastMenuBar()end)a._btnSkipBattle,a._lblSkipBattle=c(220,function()local b=not a.proxy:getSkipBattleScene()a.proxy:setSkipBattleScene(b)if not b and a.proxy:getAutoClimb()then a.proxy:setAutoClimb(false)end a:_refreshFastMenuBar()end)a:_refreshFastMenuBar()end
 _B(_M,"_refreshFastMenuBar",7476)
 if not _patchedRecheck5GatSceneV1 then _patchedRecheck5GatSceneV1=true local b=dataReady function dataReady(a,...)if a._isDisposed or tolua.isnull(a)or not a.proxy then return end return b(a,...)end local c=_update function _update(a,b)if a._isDisposed or tolua.isnull(a)or not a._stronghLayer then return end return c(a,b)end local d=dispose function dispose(a,...)a._isDisposed=true if a._resourcesUI and a._resourcesUI.dispose then pcall(a._resourcesUI.dispose,a._resourcesUI)a._resourcesUI=nil end return d(a,...)end end end end,true)
 _R("game/modules/godAnimalTower/component/GodAnimalManPanel",function(...) module(...,_SU"BasePanel",_PS)GodAnimalTowerProxy=_RM"godAnimalTower.GodAnimalTowerProxy"GodAnimalItemIcon=_RS"itemIcon.GodAnimalItemIcon"BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"HeroIconInfo=_RS"heroIcon.HeroIconInfo"
@@ -131,6 +131,8 @@ a.img_gray:setScaleX(-1)
 a:setSize(a.panel:getSize())
 a.panel:addEvent(a:createTabEvent())
 a.panel:addTouchBeginSoundMap(a:createTabSound())
+a.lb_name:setText("")
+a:setVisible(false)
 end
 function setBarStatus(a,b)
 local c=b.cur_hp/b.max_hp
@@ -184,7 +186,9 @@ function setCellInfo(a,b)
 a._data=b
 a.lb_name:setText(b.va_extra.uname)
 a.lb_fighting:setText(b.va_extra.fight_force)
-a:setPosition(ccp(b.dbItem["position"][1],b.dbItem["position"][2]))
+local pos=(b.dbItem and b.dbItem["position"])or{0,0}
+a:setPosition(ccp(pos[1]or 0,pos[2]or 0))
+a:setVisible(((pos[1]or 0)~=0 or(pos[2]or 0)~=0))
 a:create_npc(b.motion_id,a.img_dizuo)
 a:setNpcStatus(b)
 local c=g.mainData.godAnimalTowerData.cur_layer

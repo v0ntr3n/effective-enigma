@@ -2155,16 +2155,16 @@ pub fn try_handle_player_rpc(
             if let Some(bp) = build_bag_delta_env(&out.bag_deltas, is_tm, now_i64) {
                 pushes.push(bp);
             }
-            let crafted_arr: Vec<Value> = out
-                .created_items
-                .iter()
-                .map(|i| Value::Int(i.item_template_id as i32))
+            let mut counts_by_tid: BTreeMap<u32, u32> = BTreeMap::new();
+            for item in &out.created_items {
+                *counts_by_tid.entry(item.item_template_id).or_insert(0) += item.item_num.max(1);
+            }
+            let ret_entries: Vec<(String, Value)> = counts_by_tid
+                .into_iter()
+                .map(|(tid, cnt)| (tid.to_string(), Value::Int(cnt as i32)))
                 .collect();
             Some(Ok(PlayerRpcSuccess {
-                ret: Value::map([
-                    ("ret", Value::String("ok".into())),
-                    ("items", Value::dense_array(crafted_arr)),
-                ]),
+                ret: Value::map(ret_entries),
                 caller_pushes: pushes,
                 peer_pushes: Vec::new(),
                 refresh_roles_pid: None,

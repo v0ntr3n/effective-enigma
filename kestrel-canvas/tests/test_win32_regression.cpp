@@ -5006,6 +5006,104 @@ bool testPlistbNoOverwriteScale9FlipAndRichTextNegWidthGuard() {
     return true;
 }
 
+// 28. Header Title vs Top-Left Back Button Clamp (UI_armAndTreasure_main "Trang sức"), Vietnamese Word-Wrap, & Node::addChild(nil) Guard
+bool testHeaderTitleBackBtnClampWordWrapAndNodeNullChildGuard() {
+    // 1. Header title clamp geometry matching UI_armAndTreasure_main (1136x640, Button_back [0..119, 580..640],
+    //    Image_titleBg [48.5..297.5, 582.5..639.5], Image_title "Trang sức" [89..231, 594..630])
+    struct HeaderBox {
+        std::string name;
+        std::string file;
+        float left, right, bottom, top;
+        bool isScale9 = false;
+    };
+    const float rootW = 1136.0f, rootH = 640.0f;
+    const HeaderBox backBtn{"Button_back", "public_button_back.png", 0.0f, 119.0f, 580.0f, 640.0f, false};
+
+    auto computeHeaderShiftX = [&](const HeaderBox& cand) -> float {
+        if (rootW < 960.0f || rootH < 560.0f || cand.isScale9) return 0.0f;
+        const std::string nm = gclient::common::toLowerAscii(cand.name);
+        const std::string rf = gclient::common::toLowerAscii(cand.file);
+        if (nm.find("bg") != std::string::npos || rf.find("bg") != std::string::npos ||
+            nm.find("back") != std::string::npos || nm.find("exit") != std::string::npos) {
+            return 0.0f;
+        }
+        const bool isTitle = (nm.find("title") != std::string::npos || nm.find("begin") != std::string::npos ||
+                              rf.find("title") != std::string::npos || rf.find("/word/") != std::string::npos);
+        if (!isTitle) return 0.0f;
+        const float w = cand.right - cand.left;
+        const float h = cand.top - cand.bottom;
+        const float cy = 0.5f * (cand.bottom + cand.top);
+        const float btnCy = 0.5f * (backBtn.bottom + backBtn.top);
+        if (w < 24.0f || w > 480.0f || h < 10.0f || h > 52.0f) return 0.0f;
+        if (cy < rootH - 68.0f || std::abs(cy - btnCy) > 22.0f) return 0.0f;
+        const float targetLeft = backBtn.right + 4.0f;
+        if (cand.left < 12.0f || cand.left >= targetLeft - 0.5f) return 0.0f;
+        return targetLeft - cand.left;
+    };
+
+    HeaderBox titleBg{"Image_titleBg", "public_title_bg.png", 48.5f, 297.5f, 582.5f, 639.5f, false};
+    HeaderBox trangSucTitle{"Image_title", "jsonUI/publicSource/word/public_word_title_baowu.png", 89.0f, 231.0f, 594.0f, 630.0f, false};
+    HeaderBox collectionBegin{"Image_begin", "jsonUI/collection/word_collection.png", 115.0f, 222.0f, 591.0f, 629.0f, false};
+    HeaderBox subRowBadge{"Image_up", "jsonUI/publicSource/word/up.png", 53.5f, 102.5f, 554.5f, 581.5f, false};
+
+    REQUIRE_NEAR(computeHeaderShiftX(titleBg), 0.0f, 1e-5f);       // Ribbon background untouched
+    REQUIRE_NEAR(computeHeaderShiftX(subRowBadge), 0.0f, 1e-5f);   // Lower row badge untouched
+    const float dxTrangSuc = computeHeaderShiftX(trangSucTitle);
+    REQUIRE_NEAR(dxTrangSuc, 34.0f, 1e-5f);                        // 89.0 -> 123.0 (clears 119.0 Back button by 4px)
+    REQUIRE_NEAR(trangSucTitle.left + dxTrangSuc, 123.0f, 1e-5f);
+    REQUIRE_TRUE(trangSucTitle.right + dxTrangSuc < titleBg.right); // 265.0 < 297.5 (fits cleanly inside ribbon!)
+    REQUIRE_NEAR(computeHeaderShiftX(collectionBegin), 8.0f, 1e-5f); // 115.0 -> 123.0
+
+    // 2. Space-aware Vietnamese word-wrap contract (lineBreakWithoutSpaces == false):
+    //    "Pháp phòng:" and "Giảm Thương:" wrap at spaces instead of splitting mid-syllable
+    auto wrapSpaceDelimited = [](std::string_view text, size_t maxCols) {
+        std::vector<std::string> lines;
+        std::string cur;
+        size_t pos = 0;
+        while (pos < text.size()) {
+            const size_t sp = text.find(' ', pos);
+            const std::string_view tok = (sp == std::string_view::npos)
+                ? text.substr(pos)
+                : text.substr(pos, sp - pos);
+            if (cur.empty()) {
+                cur.assign(tok);
+            } else if (cur.size() + 1 + tok.size() <= maxCols) {
+                cur.push_back(' ');
+                cur.append(tok);
+            } else {
+                lines.push_back(std::move(cur));
+                cur.assign(tok);
+            }
+            if (sp == std::string_view::npos) break;
+            pos = sp + 1;
+        }
+        if (!cur.empty()) lines.push_back(std::move(cur));
+        return lines;
+    };
+    const auto wrapped = wrapSpaceDelimited("Tất cả tướng Pháp phòng +1200", 22);
+    REQUIRE_EQ(wrapped.size(), static_cast<size_t>(2));
+    REQUIRE_EQ(wrapped[0], std::string("Tất cả tướng"));
+    REQUIRE_EQ(wrapped[1], std::string("Pháp phòng +1200"));
+
+    // 3. Issue8Node::addChild(nullptr) & self-cycle & reparenting guard (mirrors hook_Node_addChild)
+    auto* parentA = new Issue8Node();
+    auto* parentB = new Issue8Node();
+    auto* child   = new Issue8Node();
+    parentA->addChild(nullptr);
+    parentA->addChild(parentA);
+    REQUIRE_EQ(parentA->children->count(), static_cast<size_t>(0));
+    parentA->addChild(child, 3, 77);
+    REQUIRE_EQ(child->getParent(), parentA);
+    parentB->addChild(child, 5, 88); // Safe reparent without double-parent crash
+    REQUIRE_EQ(parentA->children->count(), static_cast<size_t>(0));
+    REQUIRE_EQ(parentB->children->count(), static_cast<size_t>(1));
+    REQUIRE_EQ(child->getParent(), parentB);
+    child->release();
+    parentB->release();
+    parentA->release();
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -5037,5 +5135,6 @@ int main() {
     suite.run("25_UiDevToolsServer_LoopbackHttpAndNdjsonRpc_And_AsyncSettle", testUiDevToolsServerLoopbackHttpNdjsonAndAsyncSettle);
     suite.run("26_PlistConvertedAtlasCandidates_And_OptInVisualAuditGate", testPlistConvertedAtlasCandidatesAndVisualAuditGate);
     suite.run("27_PlistbNoOverwrite_Scale9Flip_And_RichTextNegWidthGuard", testPlistbNoOverwriteScale9FlipAndRichTextNegWidthGuard);
+    suite.run("28_HeaderTitleBackBtnClamp_TextWordWrap_And_NodeNullChildGuard", testHeaderTitleBackBtnClampWordWrapAndNodeNullChildGuard);
     return suite.finishWithBanner();
 }
