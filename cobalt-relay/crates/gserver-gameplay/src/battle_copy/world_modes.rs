@@ -1326,7 +1326,13 @@ impl DevilCopyEngine {
         }
         let brid = copy_engine.alloc_brid();
         let t1 = extract_player_combat_units(player);
-        let t2 = vec![CombatUnit::monster(97_000_002, 600_101, 0, stage_id)];
+        let devil_row = gserver_data::authentic_mode("devil", stage_id);
+        let t2 = match devil_row {
+            Some(row) if !row.monsters.is_empty() => {
+                build_authentic_mode_team2(&row.monsters, 97_000_002, stage_id * 10, 180_000_101)
+            }
+            _ => vec![CombatUnit::monster(97_000_002, 180_000_101, 0, stage_id * 10)],
+        };
         let u1 = build_user_battle_dto_with_utid(
             player.uid,
             &player.uname,
@@ -1550,7 +1556,13 @@ impl SoaringCopyEngine {
         }
         let brid = copy_engine.alloc_brid();
         let t1 = extract_player_combat_units(player);
-        let t2 = vec![CombatUnit::monster(98_000_002, 600_102, 0, stage_id)];
+        let soaring_row = gserver_data::authentic_mode("soaring", stage_id);
+        let t2 = match soaring_row {
+            Some(row) if !row.monsters.is_empty() => {
+                build_authentic_mode_team2(&row.monsters, 98_000_002, stage_id * 10, 180_000_101)
+            }
+            _ => vec![CombatUnit::monster(98_000_002, 180_000_101, 0, stage_id * 10)],
+        };
         let u1 = build_user_battle_dto_with_utid(
             player.uid,
             &player.uname,

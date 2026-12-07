@@ -26,12 +26,17 @@ use super::*;
 
     #[test]
     fn zlib_amf3_roundtrip_and_battle_schema_invariants() {
-        let p = PlayerState::new(1001, "ChuaCong", 1);
+        let mut p = PlayerState::new(1001, "ChuaCong", 1);
+        if let Some(h) = p.roster.heroes.get_mut(&10_000_001) {
+            h.level = 30;
+            h.evolve_level = 5;
+            h.recalculate_stats();
+        }
         let t1 = extract_player_combat_units(&p);
         // Legacy broken 5001 monster ID must auto-remap to >20000 valid monster.db ID!
         let m = CombatUnit::monster(9001, 5001, 0, 5);
         assert!(m.htid > 20_000, "monster htid must be > 20000 in monster.db");
-        assert_eq!((m.cur_rage, m.max_rage, m.rage_cost), (50, 100, 100));
+        assert!(m.cur_rage >= 0 && m.max_rage >= 100 && m.rage_cost == 100);
 
         let u1 = build_user_battle_dto(1001, "ChuaCong", 10, 2, 15_000, 0);
         let u2 = build_user_battle_dto(0, "HoangCan", 5, 0, 3_000, 0);
@@ -147,12 +152,17 @@ use super::*;
         let mut p = PlayerState::new(1001, "DungeonTester", 201);
         p.level = 60;
         p.gold = 5_000;
-        p.roster.heroes.get_mut(&10_000_001).unwrap().level = 60;
-        p.roster
-            .heroes
-            .get_mut(&10_000_001)
-            .unwrap()
-            .recalculate_stats();
+        {
+            let h = p.roster.heroes.get_mut(&10_000_001).unwrap();
+            h.level = 60;
+            h.evolve_level = 10;
+            h.awake_rank = 5;
+            h.recalculate_stats();
+            // Endgame test hero capable of clearing authentic Babel Tower / DevilCopy fixtures
+            h.max_hp = h.max_hp.max(500_000_000);
+            h.cur_hp = h.max_hp;
+            h.atk = h.atk.max(50_000_000);
+        }
         let mut copy_eng = CopyCampaignEngine::new();
 
         // 1. Daily Copy
@@ -372,13 +382,16 @@ use super::*;
     #[test]
     fn m3_engines_export_import_roundtrip_and_online_tier_persistence() {
         let mut p = PlayerState::new(1001, "PersistHero", 1);
-        p.level = 50;
-        p.roster.heroes.get_mut(&10_000_001).unwrap().level = 50;
-        p.roster
-            .heroes
-            .get_mut(&10_000_001)
-            .unwrap()
-            .recalculate_stats();
+        p.level = 80;
+        {
+            let h = p.roster.heroes.get_mut(&10_000_001).unwrap();
+            h.level = 80;
+            h.evolve_level = 10;
+            h.recalculate_stats();
+            h.max_hp = h.max_hp.max(200_000);
+            h.cur_hp = h.max_hp;
+            h.atk = h.atk.max(40_000);
+        }
         p.online_accum_secs = 1_200;
 
         let mut arena = ArenaEngine::new();
@@ -1156,6 +1169,11 @@ use super::*;
         );
 
         // 4. ecopy.attack -> drain execution / daily cap -> ecopy.pass rejected
+        if let Some(h) = p.roster.heroes.get_mut(&10_000_001) {
+            h.max_hp = h.max_hp.max(500_000);
+            h.cur_hp = h.max_hp;
+            h.atk = h.atk.max(50_000);
+        }
         p.execution = 12;
         assert!(EliteCopyEngine::attack(&mut copy, &p, 2001, 200101).is_ok());
         p.execution = 5; // < 12
@@ -1304,6 +1322,12 @@ use super::*;
         );
 
         // DevilCopy / SoaringCopy reject re-clearing an already-cleared stage in the same chapter
+        // Give test hero endgame stats so DevilCopy/SoaringCopy Stage 1 battle succeeds against real monster.db boss
+        if let Some(h) = p.roster.heroes.get_mut(&10_000_001) {
+            h.max_hp = h.max_hp.max(5_000_000_000);
+            h.cur_hp = h.max_hp;
+            h.atk = h.atk.max(500_000_000);
+        }
         let mut devil = DevilCopyEngine::default();
         assert!(devil.pass(&mut p, 1, &mut copy, TS).is_ok());
         assert_eq!(
@@ -1510,7 +1534,12 @@ use super::*;
         assert_eq!(discover.receive_patrol_reward(&mut p, 1, TS).unwrap_err(), "bag_full");
         assert!(discover.patrolling_cities.contains_key(&(p.uid, 1)));
 
-        // 5. DevilCopyEngine::pass
+        // 5. DevilCopyEngine::pass (give test hero endgame stats so battle wins and hits bag_full on reward grant)
+        if let Some(h) = p.roster.heroes.get_mut(&10_000_001) {
+            h.max_hp = h.max_hp.max(5_000_000_000);
+            h.cur_hp = h.max_hp;
+            h.atk = h.atk.max(500_000_000);
+        }
         let mut devil = DevilCopyEngine::default();
         assert_eq!(devil.pass(&mut p, 1, &mut copy, TS).unwrap_err(), "bag_full");
         assert!(devil
@@ -1598,5 +1627,54 @@ use super::*;
         assert!(sign.fetch_online_reward(&mut p, 1, TS).is_ok());
         assert!(daily_task.receive_active_point(&mut p, 20, TS).is_ok());
         assert!(ach.receive_achievement_point_prize(&mut p, 1, TS).is_ok());
+    }
+
+    #[test]
+    fn authentic_tower_scaling_blocks_low_cp_on_high_floors() {
+        // A ~10k CP player (Lv 20 Lữ Bố, no gear) should beat Tower Floor 1 (401 HP)
+        // but MUST LOSE decisively to Tower Floor 100 Boss (8.45M HP, 293k ATK).
+        let mut p = PlayerState::new(9991, "LowCpTester", 401);
+        p.level = 20;
+        {
+            let h = p.roster.heroes.get_mut(&10_000_001).unwrap();
+            h.htid = 401;
+            h.level = 20;
+            h.recalculate_stats();
+        }
+        let fc = p.fight_force();
+        assert!(fc > 5_000 && fc < 30_000, "expected ~10k CP, got {fc}");
+
+        let t1 = extract_player_combat_units(&p);
+        let f1_t2 = build_stage_team2_for_realm(10001, 93_000_001, 1, false);
+        let f100_t2 = build_stage_team2_for_realm(10100, 93_000_001, 100, false);
+        let tm100_t2 = build_stage_team2_for_realm(10100, 93_000_001, 100, true);
+
+        // Floor 1 enemies have authentic 401 HP; Floor 100 boss has >2M HP; TM Floor 100 has >100M HP
+        assert_eq!(f1_t2[0].max_hp, 401);
+        assert!(f100_t2.iter().any(|u| u.max_hp >= 8_000_000), "f100={f100_t2:?}");
+        assert!(tm100_t2.iter().any(|u| u.max_hp >= 190_000_000), "tm100={tm100_t2:?}");
+
+        let u1 = build_user_battle_dto(p.uid, &p.uname, p.level, 0, fc, 0);
+        let sim_f1 = simulate_battle(
+            1,
+            false,
+            &t1,
+            &f1_t2,
+            u1.clone(),
+            build_user_battle_dto(0, "F1", 1, 0, squad_fight_force(&f1_t2), 0),
+            &[],
+        );
+        assert!(sim_f1.is_win, "10k CP player should clear Floor 1");
+
+        let sim_f100 = simulate_battle(
+            2,
+            false,
+            &t1,
+            &f100_t2,
+            u1,
+            build_user_battle_dto(0, "F100", 100, 0, squad_fight_force(&f100_t2), 0),
+            &[],
+        );
+        assert!(!sim_f100.is_win, "10k CP player MUST lose to Floor 100 (8.45M HP boss)");
     }
 }

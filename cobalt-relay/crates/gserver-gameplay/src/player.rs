@@ -607,6 +607,7 @@ pub struct HeroInstance {
     pub upgrade_level: u32,
     pub awake_rank: u32,
     pub awake_level: u32,
+    pub gold_rank: u32,
     pub dress_id: u32,
     pub country: u32,
     pub quality: u32,
@@ -616,6 +617,10 @@ pub struct HeroInstance {
     pub pdef: i64,
     pub mdef: i64,
     pub speed: i64,
+    pub init_rage: i32,
+    pub max_rage: i32,
+    pub extra_attrs: BTreeMap<u32, i64>,
+    pub cached_fc: u64,
     pub normal_skill_id: u32,
     pub rage_skill_id: u32,
 }
@@ -653,14 +658,17 @@ impl HeroInstance {
                     2 // Green
                 }
             });
-        let q_mult = i64::from(quality);
-        let lv = i64::from(level.max(1));
-        let max_hp = 1_200 * q_mult + lv * 350 * q_mult;
-        let atk = 220 * q_mult + lv * 55 * q_mult;
-        let pdef = 110 * q_mult + lv * 28 * q_mult;
-        let mdef = 110 * q_mult + lv * 28 * q_mult;
-        let speed = 100 + q_mult * 15 + lv * 2;
         let lv_clamped = level.max(1);
+        let calc = gserver_data::combat_stats::compute_single_hero_stats(
+            &gserver_data::combat_stats::HeroCalcInput {
+                hid,
+                htid,
+                level: lv_clamped,
+                awake_rank,
+                ..Default::default()
+            },
+            false,
+        );
         let curve_id = if htid <= 36 {
             1
         } else {
@@ -681,39 +689,65 @@ impl HeroInstance {
             upgrade_level: 0,
             awake_rank,
             awake_level: 0,
+            gold_rank: 0,
             dress_id: 0,
             country,
             quality,
-            max_hp,
-            cur_hp: max_hp,
-            atk,
-            pdef,
-            mdef,
-            speed,
+            max_hp: calc.max_hp,
+            cur_hp: calc.max_hp,
+            atk: calc.atk,
+            pdef: calc.pdef,
+            mdef: calc.mdef,
+            speed: calc.speed,
+            init_rage: calc.init_rage,
+            max_rage: calc.max_rage,
+            extra_attrs: calc.extra_attrs,
+            cached_fc: calc.hero_fc,
             normal_skill_id: resolved_skills.normal_skill_id,
             rage_skill_id: resolved_skills.rage_skill_id,
         }
     }
 
     pub fn recalculate_stats(&mut self) {
-        let fresh =
-            Self::from_template_with_awake(self.hid, self.htid, self.level, self.awake_rank);
-        self.max_hp = fresh.max_hp;
-        self.cur_hp = fresh.max_hp;
-        self.atk = fresh.atk;
-        self.pdef = fresh.pdef;
-        self.mdef = fresh.mdef;
-        self.speed = fresh.speed;
-        self.normal_skill_id = fresh.normal_skill_id;
-        self.rage_skill_id = fresh.rage_skill_id;
+        let calc = gserver_data::combat_stats::compute_single_hero_stats(
+            &gserver_data::combat_stats::HeroCalcInput {
+                hid: self.hid,
+                htid: self.htid,
+                level: self.level.max(1),
+                evolve_level: self.evolve_level,
+                upgrade_level: self.upgrade_level,
+                awake_rank: self.awake_rank,
+                awake_level: self.awake_level,
+                gold_rank: self.gold_rank,
+                dress_id: self.dress_id,
+                ..Default::default()
+            },
+            false,
+        );
+        let resolved_skills =
+            gserver_data::resolve_hero_battle_skills_with_awake(self.htid, self.awake_rank);
+        self.max_hp = calc.max_hp;
+        self.cur_hp = calc.max_hp;
+        self.atk = calc.atk;
+        self.pdef = calc.pdef;
+        self.mdef = calc.mdef;
+        self.speed = calc.speed;
+        self.init_rage = calc.init_rage;
+        self.max_rage = calc.max_rage;
+        self.extra_attrs = calc.extra_attrs;
+        self.cached_fc = calc.hero_fc;
+        self.normal_skill_id = resolved_skills.normal_skill_id;
+        self.rage_skill_id = resolved_skills.rage_skill_id;
     }
 
     pub fn fight_force(&self) -> u64 {
-        (self.max_hp as u64 / 5)
-            + (self.atk as u64 * 4)
-            + (self.pdef as u64 * 2)
-            + (self.mdef as u64 * 2)
-            + (self.speed as u64 * 3)
+        if self.cached_fc > 0 {
+            return self.cached_fc;
+        }
+        (self.max_hp.max(0) as u64)
+            .saturating_add((self.atk.max(0) as u64).saturating_mul(10))
+            .saturating_add((self.pdef.max(0) as u64).saturating_mul(5))
+            .saturating_add((self.mdef.max(0) as u64).saturating_mul(5))
     }
 
     /// Builds exact `HeroInfoDto` expected by `HeroInfo:init` (`scripts/game/struct/hero/HeroInfo.lua:108-151`):

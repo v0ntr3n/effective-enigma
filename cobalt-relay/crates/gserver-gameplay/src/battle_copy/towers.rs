@@ -936,7 +936,7 @@ impl DotaTowerEngine {
         };
         let brid = copy_engine.alloc_brid();
         let t1 = extract_player_combat_units(player);
-        let t2 = build_stage_team2(strongh_id, 93_000_001, monster_lv);
+        let t2 = build_stage_team2_for_realm(strongh_id, 93_000_001, monster_lv, is_tm);
         let drops = if is_tm {
             match mode {
                 2 => vec![
@@ -977,7 +977,7 @@ impl DotaTowerEngine {
             &guard_name,
             monster_lv,
             0,
-            u64::from(monster_lv) * 2_000,
+            squad_fight_force(&t2),
             0,
         );
         let extra_monsters = build_stage_extra_monsters(strongh_id, &t1, monster_lv);

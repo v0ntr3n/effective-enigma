@@ -25,6 +25,7 @@
 pub mod authentic_db;
 pub mod bt_decrypt;
 pub mod bt_row;
+pub mod combat_stats;
 pub mod generated_consts;
 pub mod generated_hero_skills;
 pub mod generated_m3_tables;

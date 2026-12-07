@@ -1195,62 +1195,138 @@ impl PlayerProfile {
         200 + 10 * self.hero_bag_buy_times
     }
 
-    /// Recompute synthetic combat power (`fc` & `fight_force_max`) from deployed heroes and equipment.
-    pub fn recalculate_fight_force(&mut self) {
-        let mut total_fc = 0u64;
-        for (&slot, &hid) in &self.formation.position {
-            if let Some(hero) = self.heroes.get(&hid) {
-                let hero_power = 500u64
-                    + u64::from(hero.level) * 120
-                    + u64::from(hero.evolve_level) * 850
-                    + u64::from(hero.upgrade_level) * 600
-                    + u64::from(hero.awake_rank) * 1_500
-                    + u64::from(hero.awake_level) * 250
-                    + u64::from(hero.hero_star_level) * 180
-                    + u64::from(hero.gold_rank) * 2_000;
-                total_fc = total_fc.saturating_add(hero_power);
-            }
-            if let Some(eq_map) = self.formation.arming.get(&slot) {
-                for item in eq_map.values() {
-                    let reinf = item
-                        .va_item_text
-                        .get("reinforce_level")
-                        .and_then(|v| v.as_u64())
-                        .unwrap_or(1);
-                    let prog = item
-                        .va_item_text
-                        .get("progress_level")
-                        .or_else(|| item.va_item_text.get("upgrade_level"))
-                        .and_then(|v| v.as_u64())
-                        .unwrap_or(0);
-                    total_fc = total_fc.saturating_add(250 + reinf * 45 + prog * 180);
-                }
-            }
-            if let Some(sp_map) = self.formation.spirit.get(&slot) {
-                for item in sp_map.values() {
-                    let reinf = item
-                        .va_item_text
-                        .get("reinforce_level")
-                        .and_then(|v| v.as_u64())
-                        .unwrap_or(1);
-                    let prog = item
-                        .va_item_text
-                        .get("progress_level")
-                        .and_then(|v| v.as_u64())
-                        .unwrap_or(0);
-                    total_fc = total_fc.saturating_add(120 + reinf * 30 + prog * 100);
-                }
-            }
-        }
-        for item in self.formation.godanimal.values().flatten() {
-            let reinf = item
-                .va_item_text
-                .get("reinforce_level")
+    /// Converts an equipped [`BagItem`] into a [`gserver_data::combat_stats::EquipCalcInput`]
+    /// for official `AttrCalculateUtil`-compatible stat & fight-force calculation.
+    fn bag_item_to_equip_calc(item: &crate::BagItem) -> gserver_data::combat_stats::EquipCalcInput {
+        let u32_key = |k: &str| -> u32 {
+            item.va_item_text
+                .get(k)
                 .and_then(|v| v.as_u64())
-                .unwrap_or(1);
-            total_fc = total_fc.saturating_add(400 + reinf * 50);
+                .and_then(|n| u32::try_from(n).ok())
+                .unwrap_or(0)
+        };
+        let reinforce = u32_key("reinforce_level")
+            .max(u32_key("level"))
+            .max(1);
+        let progress = u32_key("progress_level");
+        let upgrade = u32_key("upgrade_level");
+        gserver_data::combat_stats::EquipCalcInput {
+            template_id: item.item_template_id,
+            reinforce_level: reinforce,
+            progress_level: progress,
+            upgrade_level: upgrade,
+            star_rank: u32_key("star_rank"),
+            star_level: u32_key("star_level"),
+            gold_rank: u32_key("gold_rank"),
+            gold_level: u32_key("gold_level"),
+            dark_gold_rank: u32_key("dark_gold_rank"),
+            dark_gold_level: u32_key("dark_gold_level"),
+            purple_gold_rank: u32_key("purple_gold_rank"),
+            purple_gold_level: u32_key("purple_gold_level"),
+            color_gold_rank: u32_key("color_gold_rank"),
+            color_gold_level: u32_key("color_gold_level"),
+            tray_gold_rank: u32_key("nirvana_gold_rank").max(u32_key("tray_gold_rank")),
+            tray_gold_level: u32_key("nirvana_gold_level").max(u32_key("tray_gold_level")),
+            gild_gold_rank: u32_key("gild_gold_rank"),
+            gild_gold_level: u32_key("gild_gold_level"),
         }
-        self.fc = total_fc;
+    }
+
+    /// Computes authentic official hero combat stats (`HeroAttrInfo` + `AttrCalculateUtil`)
+    /// and exact official squad fight-force (`AttrCalculateUtil:getTotalFc`) across all deployed
+    /// heroes, equipment, treasures, godarms, spirits, hero/equipment unions, gifts, and tiers.
+    pub fn compute_official_team_stats(
+        &self,
+        is_tm: bool,
+    ) -> gserver_data::combat_stats::TeamCalcOutput {
+        let mut hero_inputs = Vec::new();
+        for (&slot, &hid) in &self.formation.position {
+            if hid == 0 {
+                continue;
+            }
+            let Some(hero) = self.heroes.get(&hid) else {
+                continue;
+            };
+            let equips = self
+                .formation
+                .arming
+                .get(&slot)
+                .map(|m| m.values().map(Self::bag_item_to_equip_calc).collect())
+                .unwrap_or_default();
+            let spirits = self
+                .formation
+                .spirit
+                .get(&slot)
+                .map(|m| m.values().map(Self::bag_item_to_equip_calc).collect())
+                .unwrap_or_default();
+            hero_inputs.push(gserver_data::combat_stats::HeroCalcInput {
+                hid: hero.hid,
+                htid: hero.htid,
+                level: hero.level.max(1),
+                evolve_level: hero.evolve_level,
+                upgrade_level: hero.upgrade_level,
+                awake_rank: hero.awake_rank,
+                awake_level: hero.awake_level,
+                hero_star_level: hero.hero_star_level,
+                gold_rank: hero.gold_rank,
+                gold_level: hero.gold_level,
+                dark_gold_rank: hero.dark_gold_rank,
+                dark_gold_level: hero.dark_gold_level,
+                purple_gold_rank: hero.purple_gold_rank,
+                purple_gold_level: hero.purple_gold_level,
+                color_gold_rank: hero.color_gold_rank,
+                color_gold_level: hero.color_gold_level,
+                nirvana_gold_rank: hero.nirvana_gold_rank,
+                nirvana_gold_level: hero.nirvana_gold_level,
+                gild_gold_rank: hero.gild_gold_rank,
+                gild_gold_level: hero.gild_gold_level,
+                iron_gold_rank: hero.iron_gold_rank,
+                iron_gold_level: hero.iron_gold_level,
+                dress_id: hero.dress_id,
+                equips,
+                spirits,
+            });
+        }
+        let mut partner_htids = Vec::new();
+        for &hid in self
+            .formation
+            .partner
+            .values()
+            .chain(self.formation.buddy.values())
+        {
+            if let Some(h) = self.heroes.get(&hid) {
+                partner_htids.push(h.htid);
+            }
+        }
+        let god_animals = self
+            .formation
+            .godanimal
+            .values()
+            .flatten()
+            .map(|item| {
+                let reinf = item
+                    .va_item_text
+                    .get("reinforce_level")
+                    .and_then(|v| v.as_u64())
+                    .and_then(|n| u32::try_from(n).ok())
+                    .unwrap_or(1);
+                (item.item_template_id, reinf)
+            })
+            .collect();
+        let ctx = gserver_data::combat_stats::TeamCalcContext {
+            partner_htids,
+            protagonist_fashion_id: self.dress_id,
+            protagonist_fashion_level: 0,
+            owned_dress_ids: Vec::new(),
+            god_animals,
+        };
+        gserver_data::combat_stats::compute_team_hero_stats(&hero_inputs, &ctx, is_tm)
+    }
+
+    /// Recompute authentic official combat power (`fc` & `fight_force_max`) using `AttrCalculateUtil` weights.
+    pub fn recalculate_fight_force(&mut self) {
+        let out = self.compute_official_team_stats(false);
+        self.fc = out.total_fc;
         if self.fc > self.fight_force_max {
             self.fight_force_max = self.fc;
         }

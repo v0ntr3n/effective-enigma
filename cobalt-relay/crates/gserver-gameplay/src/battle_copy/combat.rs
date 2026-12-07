@@ -169,30 +169,39 @@ pub(super) fn is_valid_hero_template_id(htid: u32) -> bool {
 pub(super) static STAGE_MONSTERS_TABLE: std::sync::OnceLock<std::collections::HashMap<u32, Vec<(u32, u32)>>> =
     std::sync::OnceLock::new();
 
-pub(super) fn stage_monsters_table() -> &'static std::collections::HashMap<u32, Vec<(u32, u32)>> {
-    STAGE_MONSTERS_TABLE.get_or_init(|| {
-        let mut map = std::collections::HashMap::with_capacity(4800);
-        for line in include_str!("../data/stage_monsters.tsv").lines() {
-            let Some((sid_str, units_str)) = line.split_once('\t') else {
-                continue;
-            };
-            let Ok(sid) = sid_str.trim().parse::<u32>() else {
-                continue;
-            };
-            let mut units = Vec::new();
-            for pair in units_str.split(',') {
-                if let Some((h_str, p_str)) = pair.split_once(':') {
-                    if let (Ok(h), Ok(p)) = (h_str.parse::<u32>(), p_str.parse::<u32>()) {
-                        units.push((h, p));
-                    }
+static TM_STAGE_MONSTERS_TABLE: std::sync::OnceLock<std::collections::HashMap<u32, Vec<(u32, u32)>>> =
+    std::sync::OnceLock::new();
+
+pub(super) fn parse_stage_monsters_tsv(tsv: &str) -> std::collections::HashMap<u32, Vec<(u32, u32)>> {
+    let mut map = std::collections::HashMap::with_capacity(4800);
+    for line in tsv.lines() {
+        let Some((sid_str, units_str)) = line.split_once('\t') else {
+            continue;
+        };
+        let Ok(sid) = sid_str.trim().parse::<u32>() else {
+            continue;
+        };
+        let mut units = Vec::new();
+        for pair in units_str.split(',') {
+            if let Some((h_str, p_str)) = pair.split_once(':') {
+                if let (Ok(h), Ok(p)) = (h_str.parse::<u32>(), p_str.parse::<u32>()) {
+                    units.push((h, p));
                 }
             }
-            if !units.is_empty() {
-                map.insert(sid, units);
-            }
         }
-        map
-    })
+        if !units.is_empty() {
+            map.insert(sid, units);
+        }
+    }
+    map
+}
+
+pub(super) fn stage_monsters_table() -> &'static std::collections::HashMap<u32, Vec<(u32, u32)>> {
+    STAGE_MONSTERS_TABLE.get_or_init(|| parse_stage_monsters_tsv(include_str!("../data/stage_monsters.tsv")))
+}
+
+pub(super) fn tm_stage_monsters_table() -> &'static std::collections::HashMap<u32, Vec<(u32, u32)>> {
+    TM_STAGE_MONSTERS_TABLE.get_or_init(|| parse_stage_monsters_tsv(include_str!("../data/tm_stage_monsters.tsv")))
 }
 
 /// Resolves authentic monster `htid` pairs (`>= 100_001` in `monster.db` table `monster`) for a campaign stronghold.
@@ -219,10 +228,28 @@ pub fn stage_monster_htids(copy_id: u32) -> (u32, u32) {
     }
 }
 
-/// Builds the authentic enemy squad (`team2`) for any campaign / elite / daily / TM stage
+/// Builds the authentic enemy squad (`team2`) for any campaign / elite / daily / tower stage
 /// from the official `copy.db` + `copy_small.db` + `timeMachine_copy.db` + `team.db` tables.
 pub fn build_stage_team2(copy_id: u32, hid_base: u64, monster_lv: u32) -> Vec<CombatUnit> {
-    if let Some(entries) = stage_monsters_table().get(&copy_id) {
+    build_stage_team2_for_realm(copy_id, hid_base, monster_lv, false)
+}
+
+/// Realm-aware variant of [`build_stage_team2`] selecting `tm_stage_monsters.tsv` for Time Machine
+/// (`is_tm == true`) and `stage_monsters.tsv` for Main (`is_tm == false`).
+pub fn build_stage_team2_for_realm(
+    copy_id: u32,
+    hid_base: u64,
+    monster_lv: u32,
+    is_tm: bool,
+) -> Vec<CombatUnit> {
+    let entries = if is_tm {
+        tm_stage_monsters_table()
+            .get(&copy_id)
+            .or_else(|| stage_monsters_table().get(&copy_id))
+    } else {
+        stage_monsters_table().get(&copy_id)
+    };
+    if let Some(entries) = entries {
         return entries
             .iter()
             .enumerate()
@@ -236,6 +263,21 @@ pub fn build_stage_team2(copy_id: u32, hid_base: u64, monster_lv: u32) -> Vec<Co
         CombatUnit::monster(hid_base, m1, 0, monster_lv),
         CombatUnit::monster(hid_base + 1, m2, 1, monster_lv),
     ]
+}
+
+/// Computes the official fight-force estimate (`AttrCalculateUtil` weights) of a combat squad.
+pub fn squad_fight_force(units: &[CombatUnit]) -> u64 {
+    units.iter().fold(0u64, |acc, u| {
+        let hp = u.max_hp.max(0) as u64;
+        let atk = u.atk.max(0) as u64;
+        let pdef = u.pdef.max(0) as u64;
+        let mdef = u.mdef.max(0) as u64;
+        acc.saturating_add(
+            hp.saturating_add(atk.saturating_mul(10))
+                .saturating_add(pdef.saturating_mul(5))
+                .saturating_add(mdef.saturating_mul(5)),
+        )
+    })
 }
 
 /// Converts official Babeltime `type|id|qty` triples from `gserver-data::authentic_db`
@@ -385,6 +427,7 @@ pub struct CombatUnit {
     pub evolve_level: u32,
     pub awake_rank: u32,
     pub awake_level: u32,
+    pub gold_rank: u32,
     pub max_hp: i64,
     pub cur_hp: i64,
     pub atk: i64,
@@ -395,6 +438,7 @@ pub struct CombatUnit {
     pub cur_rage: i32,
     pub max_rage: i32,
     pub rage_cost: i32,
+    pub extra_attrs: BTreeMap<u32, i64>,
     pub normal_skill_id: u32,
     pub rage_skill_id: u32,
     pub damage_dealt: i64,
@@ -441,15 +485,17 @@ impl CombatUnit {
             evolve_level: hero.evolve_level,
             awake_rank: hero.awake_rank,
             awake_level: hero.awake_level,
+            gold_rank: hero.gold_rank,
             max_hp: hero.max_hp.max(1),
             cur_hp: hero.cur_hp.clamp(1, hero.max_hp.max(1)),
-            atk: hero.atk.max(10),
+            atk: hero.atk.max(1),
             pdef: hero.pdef.max(0),
             mdef: hero.mdef.max(0),
             speed: hero.speed.max(1),
-            cur_rage: 50,
-            max_rage: 100,
+            cur_rage: hero.init_rage,
+            max_rage: hero.max_rage.max(100),
             rage_cost: 100,
+            extra_attrs: hero.extra_attrs.clone(),
             normal_skill_id,
             rage_skill_id,
             damage_dealt: 0,
@@ -467,14 +513,91 @@ impl CombatUnit {
         } else {
             VALID_MONSTER_HTIDS[(htid as usize) % VALID_MONSTER_HTIDS.len()]
         };
-        let lv = i64::from(level.max(1));
-        let max_hp = 800 + lv * 260;
         let (normal_skill_id, rage_skill_id) =
             gserver_data::resolve_unit_or_monster_battle_skills(safe_htid);
         let country = gserver_data::hero_skill_entry_by_htid(safe_htid)
             .filter(|e| e.country > 0)
             .map(|e| u32::from(e.country))
             .unwrap_or(4);
+
+        // 1. Official monster.db stats (`monster` + `monster_tmpl` + `herogift`) — exact official HP/ATK/DEF/Rage/Crit/Hit/DmgAdd!
+        //    In official `team.db`, `show_level` is 1 because `monster.base_attrs` already stores the exact stage/floor stats.
+        if let Some(ms) = gserver_data::combat_stats::resolve_monster_stats(safe_htid, 1) {
+            return Self {
+                hid,
+                htid: safe_htid,
+                position: position.min(5),
+                level: level.max(1),
+                country,
+                dress_id: 0,
+                star_lv: ms.quality.max(1),
+                evolve_level: ms.evolve_level,
+                awake_rank: ms.awake_rank,
+                awake_level: 0,
+                gold_rank: ms.gold_rank,
+                max_hp: ms.max_hp.max(1),
+                cur_hp: ms.cur_hp.clamp(1, ms.max_hp.max(1)),
+                atk: ms.atk.max(1),
+                pdef: ms.pdef.max(0),
+                mdef: ms.mdef.max(0),
+                speed: ms.speed.max(1),
+                cur_rage: ms.init_rage,
+                max_rage: ms.max_rage.max(100),
+                rage_cost: 100,
+                extra_attrs: ms.extra_attrs,
+                normal_skill_id,
+                rage_skill_id,
+                damage_dealt: 0,
+                damage_taken: 0,
+                kills: 0,
+            };
+        }
+
+        // 2. Hero-template NPCs (e.g. Arena NPCs using hero htids like 310, 401): compute from official `hero.db` at `level`!
+        if gserver_data::combat_stats::hero_combat_row(safe_htid, false).is_some() {
+            let hs = gserver_data::combat_stats::compute_single_hero_stats(
+                &gserver_data::combat_stats::HeroCalcInput {
+                    hid,
+                    htid: safe_htid,
+                    level: level.max(1),
+                    evolve_level: level / 10,
+                    ..Default::default()
+                },
+                false,
+            );
+            return Self {
+                hid,
+                htid: safe_htid,
+                position: position.min(5),
+                level: level.max(1),
+                country,
+                dress_id: 0,
+                star_lv: 5,
+                evolve_level: level / 10,
+                awake_rank: 0,
+                awake_level: 0,
+                gold_rank: 0,
+                max_hp: hs.max_hp.max(1),
+                cur_hp: hs.max_hp.max(1),
+                atk: hs.atk.max(1),
+                pdef: hs.pdef.max(0),
+                mdef: hs.mdef.max(0),
+                speed: hs.speed.max(1),
+                cur_rage: hs.init_rage,
+                max_rage: hs.max_rage.max(100),
+                rage_cost: 100,
+                extra_attrs: hs.extra_attrs,
+                normal_skill_id,
+                rage_skill_id,
+                damage_dealt: 0,
+                damage_taken: 0,
+                kills: 0,
+            };
+        }
+
+        // 3. Synthetic fallback only for unmapped IDs not in monster.db or hero.db
+        let lv = i64::from(level.max(1));
+        let max_hp = 800 + lv * 260;
         Self {
             hid,
             htid: safe_htid,
@@ -486,6 +609,7 @@ impl CombatUnit {
             evolve_level: 0,
             awake_rank: 0,
             awake_level: 0,
+            gold_rank: 0,
             max_hp,
             cur_hp: max_hp,
             atk: 140 + lv * 40,
@@ -495,6 +619,7 @@ impl CombatUnit {
             cur_rage: 50,
             max_rage: 100,
             rage_cost: 100,
+            extra_attrs: BTreeMap::new(),
             normal_skill_id,
             rage_skill_id,
             damage_dealt: 0,
@@ -510,51 +635,56 @@ impl CombatUnit {
     /// Serializes a unit into the exact `BaseUnit:init(data)` + `PropertyKey.lua` schema
     /// (`vnsg2_playable_modes_audit.md` Section 1.3) so `UnitFactory:createUnit` never hits nil fields.
     pub fn to_unit_dto(&self) -> DtoValue {
-        DtoValue::map([
-            ("hid", DtoValue::from(self.hid)),
-            ("htid", DtoValue::from(self.htid)),
-            ("position", DtoValue::from(self.position.min(5))),
-            ("level", DtoValue::from(self.level.max(1))),
-            ("maxHp", DtoValue::from(self.max_hp.max(1))),
-            ("curHp", DtoValue::from(self.cur_hp.max(0))),
-            ("currHp", DtoValue::from(self.cur_hp.max(0))),
-            ("country", DtoValue::from(self.country.clamp(1, 4))),
-            ("maxRage", DtoValue::from(self.max_rage)),
-            ("curRage", DtoValue::from(self.cur_rage)),
-            ("rage", DtoValue::from(self.cur_rage)),
-            ("rage_cost", DtoValue::from(self.rage_cost)),
-            ("dress_id", DtoValue::from(self.dress_id)),
-            ("dress", DtoValue::from(self.dress_id)),
-            ("star_lv", DtoValue::from(self.star_lv)),
-            ("evolve_level", DtoValue::from(self.evolve_level)),
-            ("awake_rank", DtoValue::from(self.awake_rank)),
-            ("awake_level", DtoValue::from(self.awake_level)),
-            ("gold_rank", DtoValue::from(0u32)),
-            ("gold_level", DtoValue::from(0u32)),
-            ("normalSkill", DtoValue::from(self.normal_skill_id)),
-            ("rageSkill", DtoValue::from(self.rage_skill_id)),
-            (
-                "arrSkill",
-                DtoValue::array([
-                    DtoValue::array([DtoValue::from(self.normal_skill_id), DtoValue::from(1u32)]),
-                    DtoValue::array([DtoValue::from(self.rage_skill_id), DtoValue::from(1u32)]),
-                ]),
-            ),
-            ("ImmuneIds", DtoValue::array(Vec::<DtoValue>::new())),
-            // PropertyKey.map_config camelCase stat keys (`PropertyKey.lua` / `BaseUnit:init`)
-            ("hpBase", DtoValue::from(self.max_hp.max(1))),
-            ("meleeAtkBase", DtoValue::from(self.atk)),
-            ("magicAtkBase", DtoValue::from(self.atk)),
-            ("meleeDefBase", DtoValue::from(self.pdef)),
-            ("magicDefBase", DtoValue::from(self.mdef)),
-            ("generalAtkBase", DtoValue::from(self.atk)),
-            ("speedBase", DtoValue::from(self.speed)),
-            ("initRage", DtoValue::from(self.cur_rage)),
-            ("rageTop", DtoValue::from(self.max_rage)),
-            ("finalDamage", DtoValue::from((self.atk / 10).max(0))),
-            ("hit", DtoValue::from(10_000i32)),
-            ("crit", DtoValue::from(500i32)),
-        ])
+        let mut m = BTreeMap::new();
+        m.insert("hid".to_owned(), DtoValue::from(self.hid));
+        m.insert("htid".to_owned(), DtoValue::from(self.htid));
+        m.insert("position".to_owned(), DtoValue::from(self.position.min(5)));
+        m.insert("level".to_owned(), DtoValue::from(self.level.max(1)));
+        m.insert("maxHp".to_owned(), DtoValue::from(self.max_hp.max(1)));
+        m.insert("curHp".to_owned(), DtoValue::from(self.cur_hp.max(0)));
+        m.insert("currHp".to_owned(), DtoValue::from(self.cur_hp.max(0)));
+        m.insert("country".to_owned(), DtoValue::from(self.country.clamp(1, 4)));
+        m.insert("maxRage".to_owned(), DtoValue::from(self.max_rage));
+        m.insert("curRage".to_owned(), DtoValue::from(self.cur_rage));
+        m.insert("rage".to_owned(), DtoValue::from(self.cur_rage));
+        m.insert("rage_cost".to_owned(), DtoValue::from(self.rage_cost));
+        m.insert("dress_id".to_owned(), DtoValue::from(self.dress_id));
+        m.insert("dress".to_owned(), DtoValue::from(self.dress_id));
+        m.insert("star_lv".to_owned(), DtoValue::from(self.star_lv));
+        m.insert("evolve_level".to_owned(), DtoValue::from(self.evolve_level));
+        m.insert("awake_rank".to_owned(), DtoValue::from(self.awake_rank));
+        m.insert("awake_level".to_owned(), DtoValue::from(self.awake_level));
+        m.insert("gold_rank".to_owned(), DtoValue::from(self.gold_rank));
+        m.insert("gold_level".to_owned(), DtoValue::from(0u32));
+        m.insert("normalSkill".to_owned(), DtoValue::from(self.normal_skill_id));
+        m.insert("rageSkill".to_owned(), DtoValue::from(self.rage_skill_id));
+        m.insert(
+            "arrSkill".to_owned(),
+            DtoValue::array([
+                DtoValue::array([DtoValue::from(self.normal_skill_id), DtoValue::from(1u32)]),
+                DtoValue::array([DtoValue::from(self.rage_skill_id), DtoValue::from(1u32)]),
+            ]),
+        );
+        m.insert("ImmuneIds".to_owned(), DtoValue::array(Vec::<DtoValue>::new()));
+        // PropertyKey.map_config camelCase stat keys (`PropertyKey.lua` / `BaseUnit:init`).
+        // IMPORTANT: In `pack_battle.lua`, damage uses `(meleeAtkBase + generalAtkBase)` / `(magicAtkBase + generalAtkBase)`,
+        // so `generalAtkBase` carries the unit's attack (`affix 9`) while `meleeAtkBase`/`magicAtkBase` default to 0
+        // unless explicitly present in `extra_attrs`!
+        m.insert("hpBase".to_owned(), DtoValue::from(self.max_hp.max(1)));
+        m.insert("meleeAtkBase".to_owned(), DtoValue::from(0i64));
+        m.insert("magicAtkBase".to_owned(), DtoValue::from(0i64));
+        m.insert("meleeDefBase".to_owned(), DtoValue::from(self.pdef));
+        m.insert("magicDefBase".to_owned(), DtoValue::from(self.mdef));
+        m.insert("generalAtkBase".to_owned(), DtoValue::from(self.atk));
+        m.insert("speedBase".to_owned(), DtoValue::from(self.speed));
+        m.insert("initRage".to_owned(), DtoValue::from(self.cur_rage));
+        m.insert("rageTop".to_owned(), DtoValue::from(self.max_rage));
+        for (&affix_id, &val) in &self.extra_attrs {
+            if let Some(key) = gserver_data::combat_stats::property_key_name(affix_id) {
+                m.insert(key.to_owned(), DtoValue::from(val));
+            }
+        }
+        DtoValue::Map(m)
     }
 }
 

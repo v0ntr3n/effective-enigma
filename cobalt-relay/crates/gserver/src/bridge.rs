@@ -259,6 +259,68 @@ pub fn profile_to_gameplay_state_with_store(
     profile: &PlayerProfile,
     data_store: Option<&gserver_data::GameDataStore>,
 ) -> GameplayPlayer {
+    profile_to_gameplay_state_for_realm(profile, data_store, false)
+}
+
+/// Refreshes deployed hero combat stats (`max_hp`, `atk`, `pdef`, `mdef`, `speed`, `init_rage`,
+/// `max_rage`, `extra_attrs`, `cached_fc`, `gold_rank`, formation slots) on an existing
+/// `GameplayPlayer` from the authoritative `PlayerProfile` without touching guild or bag state.
+pub fn sync_profile_hero_combat_stats(
+    profile: &PlayerProfile,
+    gp: &mut GameplayPlayer,
+    is_tm: bool,
+) {
+    let team_calc = profile.compute_official_team_stats(is_tm);
+    gp.level = profile.level.max(1);
+    gp.dress_id = profile.dress_id;
+    gp.roster.formation = [0; 6];
+    for (&hid, hero) in &profile.heroes {
+        let gh = gp
+            .roster
+            .heroes
+            .entry(hid)
+            .or_insert_with(|| GameplayHero::from_template(hid, hero.htid, hero.level.max(1)));
+        gh.htid = hero.htid;
+        gh.level = hero.level.max(1);
+        gh.evolve_level = hero.evolve_level;
+        gh.upgrade_level = hero.upgrade_level;
+        gh.awake_rank = hero.awake_rank;
+        gh.awake_level = hero.awake_level;
+        gh.gold_rank = hero.gold_rank;
+        gh.dress_id = hero.dress_id;
+        if let Some(resolved_stats) = team_calc.heroes.get(&hid) {
+            gh.max_hp = resolved_stats.max_hp;
+            gh.cur_hp = resolved_stats.max_hp;
+            gh.atk = resolved_stats.atk;
+            gh.pdef = resolved_stats.pdef;
+            gh.mdef = resolved_stats.mdef;
+            gh.speed = resolved_stats.speed;
+            gh.init_rage = resolved_stats.init_rage;
+            gh.max_rage = resolved_stats.max_rage;
+            gh.extra_attrs = resolved_stats.extra_attrs.clone();
+            gh.cached_fc = resolved_stats.hero_fc;
+        } else {
+            gh.recalculate_stats();
+        }
+    }
+    for slot in 1..=6u8 {
+        if let Some(&hid) = profile.formation.position.get(&slot) {
+            if hid > 0 && gp.roster.heroes.contains_key(&hid) {
+                gp.roster.formation[(slot - 1) as usize] = hid;
+            }
+        }
+    }
+    if !gp.roster.formation.contains(&profile.protagonist_hid) && gp.roster.formation[0] == 0 {
+        gp.roster.formation[0] = profile.protagonist_hid;
+    }
+}
+
+/// Realm-aware variant of [`profile_to_gameplay_state_with_store`].
+pub fn profile_to_gameplay_state_for_realm(
+    profile: &PlayerProfile,
+    data_store: Option<&gserver_data::GameDataStore>,
+    is_tm: bool,
+) -> GameplayPlayer {
     let mut gp = GameplayPlayer::new(profile.uid, profile.uname.clone(), profile.utid);
     gp.pid = profile.pid.clone();
     gp.level = profile.level.max(1);
@@ -349,7 +411,9 @@ pub fn profile_to_gameplay_state_with_store(
     gp.server_open_time = profile.server_open_time.clone();
     gp.gm_enabled = true;
 
-    // Sync hero roster & 6-slot formation
+    // Sync hero roster & 6-slot formation with authentic official combat stats (equips, spirits,
+    // hero/arm unions, gifts, evolve, upgrade, awake, gold..irongold, fashion, dress).
+    let team_calc = profile.compute_official_team_stats(is_tm);
     gp.roster.heroes.clear();
     gp.roster.formation = [0; 6];
     let mut max_hid = profile.protagonist_hid;
@@ -376,8 +440,22 @@ pub fn profile_to_gameplay_state_with_store(
         gh.upgrade_level = hero.upgrade_level;
         gh.awake_rank = hero.awake_rank;
         gh.awake_level = hero.awake_level;
+        gh.gold_rank = hero.gold_rank;
         gh.dress_id = hero.dress_id;
-        gh.recalculate_stats();
+        if let Some(resolved_stats) = team_calc.heroes.get(&hid) {
+            gh.max_hp = resolved_stats.max_hp;
+            gh.cur_hp = resolved_stats.max_hp;
+            gh.atk = resolved_stats.atk;
+            gh.pdef = resolved_stats.pdef;
+            gh.mdef = resolved_stats.mdef;
+            gh.speed = resolved_stats.speed;
+            gh.init_rage = resolved_stats.init_rage;
+            gh.max_rage = resolved_stats.max_rage;
+            gh.extra_attrs = resolved_stats.extra_attrs.clone();
+            gh.cached_fc = resolved_stats.hero_fc;
+        } else {
+            gh.recalculate_stats();
+        }
         if let Some(ds) = data_store {
             let resolved = ds.resolve_hero_battle_skills(hero.htid, hero.awake_rank);
             gh.normal_skill_id = resolved.normal_skill_id;

@@ -29,7 +29,8 @@ use crate::bridge::{
     catalog_amf3_to_protocol, dto_to_amf3, dto_to_player_json, export_gameplay_engines_to_profile,
     export_raffle_state_to_profile, import_gameplay_engines_from_profile_with_options,
     import_raffle_state_from_profile, player_json_to_amf3, player_json_to_dto,
-    profile_to_gameplay_state_with_store, sync_gameplay_back_to_profile, to_gameplay_request,
+    profile_to_gameplay_state_for_realm, profile_to_gameplay_state_with_store,
+    sync_gameplay_back_to_profile, sync_profile_hero_combat_stats, to_gameplay_request,
     u64_to_amf3,
 };
 use crate::bxh_snapshot::{build_self_rank_entry, BxhSnapshot};
@@ -2936,15 +2937,20 @@ impl ServerWorld {
                     .is_some_and(|mp| mp.tm_profile.is_some())
                 {
                     if let Some(active_prof) = guard.store.get_player(uid).cloned() {
-                        let mut gp_p = profile_to_gameplay_state_with_store(
+                        let mut gp_p = profile_to_gameplay_state_for_realm(
                             &active_prof,
                             Some(&self.data_store),
+                            is_tm_rpc,
                         );
                         if let Some(prev) = guard.gameplay.players.get(&uid) {
                             gp_p.guild_id = prev.guild_id;
                             gp_p.cross_guild_id = prev.cross_guild_id;
                         }
                         guard.gameplay.players.insert(uid, gp_p);
+                    }
+                } else if let Some(active_prof) = guard.store.get_player(uid).cloned() {
+                    if let Some(gp_p) = guard.gameplay.players.get_mut(&uid) {
+                        sync_profile_hero_combat_stats(&active_prof, gp_p, is_tm_rpc);
                     }
                 }
                 let prev_events_ver = guard.gameplay.events_db.conf_version;

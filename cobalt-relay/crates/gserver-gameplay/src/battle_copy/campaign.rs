@@ -472,7 +472,7 @@ impl CopyCampaignEngine {
         };
 
         let team1 = extract_player_combat_units(player);
-        let team2 = build_stage_team2(copy_id, 90_000_001, monster_lv);
+        let team2 = build_stage_team2_for_realm(copy_id, 90_000_001, monster_lv, is_tm);
 
         let drops = build_authentic_stage_drops(copy_id, is_tm, player.level, brid);
 
@@ -490,7 +490,7 @@ impl CopyCampaignEngine {
             &format!("StageBoss_{copy_id}"),
             monster_lv,
             0,
-            u64::from(monster_lv) * 1_500,
+            squad_fight_force(&team2),
             0,
         );
 
