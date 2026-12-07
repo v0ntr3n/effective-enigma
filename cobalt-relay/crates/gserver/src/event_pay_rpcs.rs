@@ -6706,8 +6706,8 @@ pub fn try_handle_event_or_pay_rpc(
                         break;
                     }
                     let k = loc.to_string();
-                    if !prizes.contains_key(&k) {
-                        prizes.insert(k, PlayerJson::from(1u32));
+                    if let std::collections::btree_map::Entry::Vacant(e) = prizes.entry(k) {
+                        e.insert(PlayerJson::from(1u32));
                         opened.push(loc);
                     }
                 }
