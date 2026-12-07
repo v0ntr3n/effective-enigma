@@ -12609,17 +12609,10 @@ end
 S[8135]=function(a,b)
 local c=b.data.send_data
 if a._data.itemData==nil then return end
-local d=c["modfiy"][a._data.itemData.tempItemType]
-local e=c["add"][a._data.itemData.tempItemType]
-if e then
-if e[a._data.itemData.templateId]==nil then
-return
-end
-elseif d then
-if d[a._data.itemData.templateId]==nil then
-return
-end
-else
+local d=c["modfiy"]and c["modfiy"][a._data.itemData.tempItemType]
+local e=c["add"]and c["add"][a._data.itemData.tempItemType]
+local tid=a._data.itemData.templateId
+if not((e and e[tid]~=nil)or(d and d[tid]~=nil))then
 return
 end
 if a.icon then

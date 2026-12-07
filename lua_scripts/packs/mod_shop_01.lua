@@ -435,7 +435,8 @@ tab["Button_explain"]=g.soundConst.SOUND_UI_NORMAL_CLICK return tab end
 function _quickBuy(self)if self:refreshByDataBase()then g.moduleManager.open(g.panelNameConst.shopQuickPanel,{type=self._shopConfig.id,proxy=self.proxy,consume=self._shopConfig.consume_res_id})
 else g.moduleManager.open(g.panelNameConst.shopCommonQuickPanel,{type=self._shopConfig.id,proxy=self.proxy,callback=function()self:onCommonQuickBuy()end})
 end end function onCommonQuickBuy(self)local index=self.tabButtons.currentBtn:getTag()local data={}if index==g.shopConst.BT_SHOP then
-data=self.proxy:getItemsData()self._listViewAdapter:resetData(data)end end
+data=self.proxy:getItemsData()self._listViewAdapter:resetData(data)elseif index==g.shopConst.BT_REWARD and self._listViewAdapterReward then
+data=self.proxy:getRewardData()self._listViewAdapterReward:resetData(data)end end
 function _select(self)if self.proxy.select==false then self.proxy.select=true self.img_select:setVisible(true)
 else self.proxy.select=false self.img_select:setVisible(false)end end
 function onBtnCallback(self,type)if self.shopFlag==true and type==g.shopConst.BT_SHOP and self._listViewAdapter then
@@ -509,10 +510,10 @@ return end local buyNum=n.data.buyNum local showdata={self.currentSelect.rewardF
 if self.currentSelect.dbShopItem.ware_type==1 then AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)
 elseif self.currentSelect.dbShopItem.ware_type==0 then AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)
 end g.rewardListInfoManager:showInfo({showdata},nil,g.rewardListInfoManager.xinxianying)g.rewardManager:addRewardByFixSingleData(showdata,false)
-if self.currentSelect.rewardFormat[1]~=g.priceTypeConst.ITEM and self.currentSelect.rewardFormat[1]~=g.priceTypeConst.HERO then
-local index=self.tabButtons.currentBtn:getTag()local data={}if index==g.shopConst.BT_SHOP then data=self.proxy:getItemsData()
-self._listViewAdapter:resetData(data)elseif index==g.shopConst.BT_REWARD then data=self.proxy:getRewardData()
-self._listViewAdapterReward:resetData(data)end end self:checkRedPoint()end
+local index=self.tabButtons and self.tabButtons.currentBtn and self.tabButtons.currentBtn:getTag()
+if index==g.shopConst.BT_SHOP and self._listViewAdapter then self._listViewAdapter:resetData(self.proxy:getItemsData())
+elseif index==g.shopConst.BT_REWARD and self._listViewAdapterReward then self._listViewAdapterReward:resetData(self.proxy:getRewardData())end
+self:checkRedPoint()end
 function _sell(self,n)g.mainData.userdata:addCopper(n.data)g.moduleManager.close(g.panelNameConst.shopAutoSellPanel)
 end function getNextRefreshTime(self)local time_arr=self._shopConfig.refresh_time local nowTime=g.timeManager:getServerTime()
 local zeroTimeStamp=g.timeUtil:getToday0AmTimeStamp(nowTime)local now_str=g.timeUtil:getStrBySecond(nowTime-zeroTimeStamp)

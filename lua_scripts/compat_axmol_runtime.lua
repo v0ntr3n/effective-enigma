@@ -224,7 +224,9 @@ local function _mapAxmolScrollEvent(ev)local n=tonumber(ev)or 0 if n==9 or n==10
 return n end local _svMoveState=setmetatable({},{__mode="k"})local function _svStateOf(sv)local s=_svMoveState[sv]
 if not s then s={moveEnabled=true,savedDir=nil};_svMoveState[sv]=s end return s end
 local _rawScrollViewSetDir=axui.ScrollView and axui.ScrollView.setDirection
-local function _setDirKeepPos(self,dir)local ic=self.getInnerContainer and self:getInnerContainer()
+local _rawScrollViewGetDir=axui.ScrollView and axui.ScrollView.getDirection
+local function _setDirKeepPos(self,dir)if _rawScrollViewGetDir and _rawScrollViewGetDir(self)==dir then return end
+local ic=self.getInnerContainer and self:getInnerContainer()
 local px=ic and ic.getPositionX and ic:getPositionX()local py=ic and ic.getPositionY and ic:getPositionY()
 _rawScrollViewSetDir(self,dir)if ic and px~=nil and py~=nil and ic.setPosition then ic:setPosition(px,py)end end
 local function _withSavedScrollDir(self,fn,...)
@@ -256,9 +258,9 @@ local _svAnimDirMethods={{"scrollToPercentHorizontal","jumpToPercentHorizontal",
 if axui.ScrollView then
 local origSetDir=_rawScrollViewSetDir
 local origGetDir=axui.ScrollView.getDirection if origSetDir then _setClsMethod(axui.ScrollView,"setDirection",function(self,dir)
-local s=_svStateOf(self)s.savedDir=dir if not s.moveEnabled and not s._autoScrolling then return _setDirKeepPos(self,0)end return _setDirKeepPos(self,dir)
+local s=_svStateOf(self)if s.useTouchToggle then return _setDirKeepPos(self,dir)end s.savedDir=dir if not s.moveEnabled and not s._autoScrolling then return _setDirKeepPos(self,0)end return _setDirKeepPos(self,dir)
 end)end if origGetDir then _setClsMethod(axui.ScrollView,"getDirection",function(self)local s=_svStateOf(self)
-if not s.moveEnabled and s.savedDir~=nil then return s.savedDir end return origGetDir(self)end)end
+if not s.moveEnabled and not s.useTouchToggle and s.savedDir~=nil then return s.savedDir end return origGetDir(self)end)end
 _setClsMethod(axui.ScrollView,"setTouchMovedEnabled",function(self,b)local s=_svStateOf(self)local en=(b~=false)
 local wasAuto=s._autoScrolling s._autoScrolling=false s._autoScrollTok=(s._autoScrollTok or 0)+1
 if s.moveEnabled==en and not wasAuto then return end s.moveEnabled=en if origSetDir and origGetDir then if not en then
@@ -289,8 +291,9 @@ if origM and origM~=(axui.ScrollView and axui.ScrollView[spec[1]])then
 _setClsMethod(axui.ListView,spec[1],_wrapAnimatedScroll(origM,spec[2],spec[3],spec[4]))end end
 if axui.ListView.scrollToItem then local origSTI=axui.ListView.scrollToItem
 _setClsMethod(axui.ListView,"scrollToItem",_wrapAnimatedScroll(origSTI,"jumpToItem",4,1))end
-if axui.ScrollView and axui.ScrollView.setTouchMovedEnabled then _setClsMethod(axui.ListView,"setTouchMovedEnabled",axui.ScrollView.setTouchMovedEnabled)
-_setClsMethod(axui.ListView,"isTouchMovedEnabled",axui.ScrollView.isTouchMovedEnabled)end
+_setClsMethod(axui.ListView,"setTouchMovedEnabled",function(self,b)local s=_svStateOf(self)local en=(b~=false)
+s.useTouchToggle=true s.moveEnabled=en s.savedDir=nil s._autoScrolling=false if self.setTouchEnabled then self:setTouchEnabled(en)end end)
+if axui.ScrollView and axui.ScrollView.isTouchMovedEnabled then _setClsMethod(axui.ListView,"isTouchMovedEnabled",axui.ScrollView.isTouchMovedEnabled)end
 _installDefaults(axui.ListView,{refreshView=function(self)if self.forceDoLayout then self:forceDoLayout()
 elseif self.requestDoLayout then self:requestDoLayout()end end,getDirection=(axui.ScrollView and axui.ScrollView.getDirection)or function()return 1 end,
 addEventListenerListView=function(self,target,selector)if self.addEventListener then return self:addEventListener(function(sender,ev)
