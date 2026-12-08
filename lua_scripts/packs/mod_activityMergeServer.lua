@@ -8,7 +8,7 @@ end)end function dataReady(a)a.activityPanels={}a:initLayout()a:setBlackBg()a:ru
 )end _B(_M,"initResources",2898)function initLayout(a)a.panel=g.baseJsonUI:new("UI_activity_merge_commonMenu")a:addWidget(a.
 panel)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a.panel_show=a.panel:getUIByName(
 "Panel_show")a.ListView_list=a.panel:getUIByName("ListView_show")a:initList()end function run(a)local b=a.proxy:
-getAllActivityConfigData()a.openBtns=b a._listViewAdapter:resetData(b)local c,d=a:selectActivityItem(a.initId,b)a:
+getAllActivityConfigData()or{}a.openBtns=b a._listViewAdapter:resetData(b)if#b==0 then g.alertSuspend:showAlert(lang("translate_1330"))return end local c,d=a:selectActivityItem(a.initId,b)if not d then return end a:
 selectedIndex(c)a:setItem(d)end _B(_M,"selectActivityItem",4731)function addNoter(a)regNotification(g.noteConst.
 ACTIVITY_MERGE_REFRESH_ITEM,a.refreshItem,a)regNotification(g.activityConst.NOTE_ACTIVITY_MERGE_RED_POINT_SHOW_TIPS,a.
 showRedPoint,a)end function removeNoter(a)removeNotification(g.noteConst.ACTIVITY_MERGE_REFRESH_ITEM,a)removeNotification(g.

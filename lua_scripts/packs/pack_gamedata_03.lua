@@ -1743,7 +1743,7 @@ answer~=""then table.insert(b,f)d=true else table.insert(c,f)end end a._ansNum=#
 isShow=b,isAct=true})end function getRedPoint(a)return a._isRedPoint end end)_R("game/gamedata/GeneralBookData",function
 (...)module(...,seeall("game.gamedata.base.BaseArtifactEquipData"),_PS)GeneralBookItem=_RM"generalBook.GeneralBookItem"
 FormationTipUtil=_RM"heroFormation.FormationTipUtil"_itemClass=GeneralBookItem _mapField="generalBookMap"_infoReaderKey=
-"generalBookInfoReader"_csMethodConst="CS_GENERAL_BOOK_GETINFO"_toStringName="GeneralBookData"_redsGetterMethod=
+"generalBookInfoReader"_csMethodConst="CS_GENERAL_BOOK_GETINFO"_toStringName="GeneralBookData"_openSwitchNode="NODE_229"_redsGetterMethod=
 "getGeneralBooks"_initAttrMapInCtor=true _sortShowValueList=true function parseData(a,b)local c=toarray(b)a:
 _initArtifactItems()for d,e in pairs(c)do a.generalBookMap[d]:setData(e)end a.calculateFlag=true a:checkRedPoint()if not
 hasNotification(g.noteConst.NOTE_GENERAL_BOOK_BINGFU_REBORN,a)then regNotification(g.noteConst.
@@ -2698,7 +2698,7 @@ _task_list then for b,c in pairs(a._task_list)do c:resetTask()end end end _B(_M,
 jobName=b.name local c=toarray(b.va_skill)for d,e in pairs(c)do a.jobSkillMap[d]:setData(e)end local f=toarray(b.
 va_equip)for h,i in pairs(f)do a.jobSkillMap[i].formationPos=h end a.calculateFlag=true if g.mainData.halidomData.isok
 then a.isok=true g.mainData.halidomData:setCalculateFlag()end g.mainData.heroFormationData:calculateArmAttrGiftAddAll()a
-:checkRedPoint(true)end function init1(a)a:parseData({job=1,level=1,name=1,va_skill={},va_equip={}})a.isok=true end
+:checkRedPoint(true)end function init1(a)a:parseData({job=1,level=0,name=1,va_skill={},va_equip={}})a.isok=true end
 function getJobName(a)local b=g.databaseManager.jobListReader:getRowById(a.jobName or 1)return b.jobname end function
 initJobSkill(a,b)a.jobSkillMap={}local c=g.databaseManager.jobSkillReader:getAllIds()for d,e in ipairs(c)do local f=
 JobSkillItem:new()local h=g.databaseManager.jobSkillReader:getRowById(e)f:setDBItem(h)a.jobSkillMap[e]=f end end

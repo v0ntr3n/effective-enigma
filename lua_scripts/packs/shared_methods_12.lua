@@ -27,7 +27,7 @@ c=c+k[l]end end for o,p in pairs(a:getGodAnimalLevelExpReward(g.reinforce_exp))d
 else d[o]=d[o]+p end end end for q,r in pairs(a:getGodAnimalProgressExpReward(g.progress_exp))do if r>0 then if d[q]==
 nil then d[q]=r else d[q]=d[q]+r end end end if d[g.templateId]==nil then d[g.templateId]=1 else d[g.templateId]=d[g.
 templateId]+1 end if e[g.templateId]==nil then e[g.templateId]=1 else e[g.templateId]=e[g.templateId]+1 end end return c
-,d,e end S[8255]=function(a,b)local function c(c,d)if d==TOUCH_EVENT_BEGAN then a.slotTip=false if b.data["slot_id"]==0
+,d,e end S[8255]=function(a,b)local function c(c,d)if not b or not b.data then return end if d==TOUCH_EVENT_BEGAN then a.slotTip=false if b.data["slot_id"]==0
 and not a.slotTip then a.slotTip=true return end a.fix=c:convertToNodeSpace(tolua.cast(c:getTouchStartPos(),"CCPoint"))
 local e=a:creatDragTemp(b.data)DragManager:ins():setSourceUI(b)DragManager:ins():addItem(e)DragManager:ins():moveItem(c:
 convertToWorldSpace(ccp(0,0)))DragManager:ins():checkTouchOverSlot()elseif d==TOUCH_EVENT_ENDED then a:showAttrTips(b.
@@ -458,12 +458,12 @@ addChild(u)end local v=h local w=v*_labelHeight+_titleHeight+a._noteHeight a.pan
 ignoreAnchorPointForPosition(false)j:setAnchorPoint(ccp(0,0))j:setPositionX(0)j:setHorizontalAlignment(
 kCCTextAlignmentLeft)j:setVerticalAlignment(kCCTextAlignmentCenter)local k=CCLabelTTF:create("","",22)k:setColor(ccc3(
 0xFF,0xFF,0xFF))k:ignoreAnchorPointForPosition(false)k:setAnchorPoint(ccp(0,0))k:setPositionX(0)k:
-setHorizontalAlignment(kCCTextAlignmentLeft)k:setVerticalAlignment(kCCTextAlignmentCenter)if d then j:setString(b)k:
-setString(c)elseif e then j:setString(g.databaseManager.affixReader:getRowById(b)["display_name"]..":")k:setString(g.
-databaseManager.affixReader:getShowValue(b,c))elseif f then j:setString(b)local l=j:getContentSize().width local m=400 i
-=math.ceil(l/m)j:setDimensions(CCSizeMake(m,_labelHeight*i))k:setVisible(false)else j:setString(lang("translate_1060")..
-g.databaseManager.affixReader:getRowById(b)["display_name"]..":")k:setString(g.databaseManager.affixReader:getShowValue(
-b,c))end local n=Layout:create()n:setSize(CCSizeMake(200,30))n.num=i if f then n:setSize(CCSizeMake(j:getDimensions().
+setHorizontalAlignment(kCCTextAlignmentLeft)k:setVerticalAlignment(kCCTextAlignmentCenter)if d then j:setString(tostring(b or""))k:
+setString(tostring(c or""))elseif e then j:setString(tostring(g.databaseManager.affixReader:getRowById(b)["display_name"]..":"))k:setString(tostring(g.
+databaseManager.affixReader:getShowValue(b,c)))elseif f then j:setString(tostring(b or""))local l=j:getContentSize().width local m=400 i
+=math.ceil(l/m)j:setDimensions(CCSizeMake(m,_labelHeight*i))k:setVisible(false)else j:setString(tostring(lang("translate_1060")..
+g.databaseManager.affixReader:getRowById(b)["display_name"]..":"))k:setString(tostring(g.databaseManager.affixReader:getShowValue(
+b,c)))end local n=Layout:create()n:setSize(CCSizeMake(200,30))n.num=i if f then n:setSize(CCSizeMake(j:getDimensions().
 width,j:getDimensions().height))n.num=i end n:addNode(j)k:setPositionX(140)n:addNode(k)return n end S[8300]=function(a,b
 ,c)local d=b.red_get_attr_Map local e=b.red_get_attr_allMap local f=b.gold_get_attr_Map local g=b.gold_get_attr_allMap
 local h=b.darkGold_get_attr_Map or{}local i=b.darkGold_get_attr_allMap or{}local j=b.purpleGold_get_attr_Map or{}local k

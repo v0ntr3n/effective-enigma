@@ -557,7 +557,7 @@ getNumByTempId(b.dbItem.fragment_id[1][1])<b.dbItem.fragment_id[1][2]then g.aler
 g.network:sendMsg("halidom.composeHaildom",function(d,e)a:onActivate(d,e,c,b)end,{b.dbItem.id})end function onActivate(a,b,c,
 d,e)if b=="ok"then e:setActivate(true)if d then d()end FormationTipUtil:showFcTip()end end function leave(a,b,c)if b==a:
 getCurrentHalidomId()then if c then c()end return end g.network:sendMsg("halidom.leave",function(d,e)a:onLeave(d,e,c,b)end,{b
-})end function onLeave(a,b,c,d,e)if b=="ok"then g.mainData.halidomData.current_id=e d()end end end)_R(
+})end function onLeave(a,b,c,d,e)if b=="ok"then g.mainData.halidomData.current_id=e end if d then d()end end end)_R(
 "game/modules/halidom/main/HalidomMainScene",function(...)module(...,_SU"BaseScene",_PS)BagConsts=_RM"bag.BagConst.BagConsts"
 HalidomMainProxy=_RM"halidom.main.HalidomMainProxy"ListViewWithBaseCellAdapter=require"ui.ListViewWithBaseCellAdapter"
 ProgressBarWithUI=require"ui.progressBar.ProgressBarWithUI"HalidomLeftCell=_RM"halidom.main.component.HalidomLeftCell"

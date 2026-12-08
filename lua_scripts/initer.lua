@@ -141,7 +141,8 @@ or require("bootstrap.LazyBootAccelerator")
 g.locale=b.loadLocale(a)
 lang=function(a)
 if type(g.locale)=="table"and type(g.locale.get)=="function"then
-return g.locale.get(a)or a
+local v=g.locale.get(a)
+if v~=nil then return v end
 end
 return a
 end
@@ -150,6 +151,7 @@ function Initer.stage2_coreOopAndLocale()
 g.bootStage="Stage 2: Core OOP & Locale"
 require("lib.Class")
 setLocale()
+pcall(require,"core.TMContext")
 end
 function Initer.stage3_registries()
 g.bootStage="Stage 3: System/Const/Util/Data/Manager/UI Registries"

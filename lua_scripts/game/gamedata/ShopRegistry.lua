@@ -31,7 +31,7 @@ ShopSoulData={shopTypeKey="SHOP_TYPE_SOUL",shopTypeId=3,dbReader="shopSoulWareRe
 ShopSteryData={shopTypeKey="SHOP_TYPE_STERY",shopTypeId=12,dbReader="shopWareSteryReader",rpc="CS_SHOP_GETINFO",buyNoteKey="NOTE_SHOP_STERY_BUY",refreshNoteKey="NOTE_SHOP_STERY_REFRESH",bindBase=false,pureSpec=false,isTimedShop=true},
 ShopTowerData={shopTypeKey="SHOP_TYPE_TOWER",shopTypeId=7,dbReader="shopWareTowerReader",rpc="CS_SHOP_GETINFO",buyNoteKey="NOTE_SHOP_TOWER_BUY",refreshNoteKey="NOTE_SHOP_TOWER_REFRESH",bindBase=true,pureSpec=true,extraBinds={{"dotaData","normal_max_layer"}}},
 ShopUnifyWorldData={shopTypeKey="SHOP_TYPE_UNIFYWORLD",shopTypeId=28,dbReader="shopWareUnifyWorldReader",rpc="CS_SHOP_GETINFO",buyNoteKey="NOTE_UNIFYWORLD_BUY",refreshNoteKey="NOTE_UNIFYWORLD_REFRESH",bindBase=false,pureSpec=false,isTimedShop=true},
-ShopWorldBossData={shopTypeKey="SHOP_TYPE_WORLDBOSS",shopTypeId=9,dbReader="shopWareWorldBossReader",rpc=false,buyNoteKey="NOTE_SHOP_WORLDBOSS_BUY",refreshNoteKey="NOTE_SHOP_WORLDBOSS_REFRESH",bindBase=false,pureSpec=true,openSwitchEnums={},checkResult=false},
+ShopWorldBossData={shopTypeKey="SHOP_TYPE_WORLDBOSS",shopTypeId=9,dbReader="shopWareWorldBossReader",rpc="CS_SHOP_GETINFO",buyNoteKey="NOTE_SHOP_WORLDBOSS_BUY",refreshNoteKey="NOTE_SHOP_WORLDBOSS_REFRESH",bindBase=false,pureSpec=true},
 }
 local function _ensureNs(a)
 local b=_G

@@ -334,7 +334,7 @@ then item:setRedState(false)else local attack_state=g.mainData_TM.superMapCopyDa
 superMapCopyData:isOpen()item:setRedState(attack_state)end end end function updateAwakeCopyRed(self)if not self._build_items
 then return end local id=LegionCrossServerConst.LEGION_CROSS_SERVER_BUILD_TOWER_ID local item=self._build_items[id]if item
 then local state=g.mainData_TM.awakeCopyData:checkOnlyHaveAttackTimes()item:setRedState(state)end end function
-updateMemberRed(self)local state=g.mainData_TM.legionCrossServerMemberData:checkHasApply()self._img_member_red:setVisible(
+updateMemberRed(self)if not self._img_member_red then return end local state=g.mainData_TM.legionCrossServerMemberData:checkHasApply()self._img_member_red:setVisible(
 state)end function updateLegionBattleTip(self)local is_close=g.mainData_TM.userdata.guildwar_close local battle_is_open=false
 if not is_close then local fun_is_open=g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_1006)if
 fun_is_open then battle_is_open=true end end if not self._build_items then return end local id=LegionCrossServerConst.

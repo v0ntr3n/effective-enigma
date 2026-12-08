@@ -176,8 +176,8 @@ SOUND_SELECTED)end if c==CHECKBOX_STATE_EVENT_SELECTED then if a._proxy:getCanJu
 true)else a._check_jump:setSelectedState(false)end elseif c==CHECKBOX_STATE_EVENT_UNSELECTED then a._proxy:setIsJumpFight(
 false)end end a._check_jump=a._panel:getUIByName("CheckBox_choose")a._check_jump:addEventListenerCheckBox(c)a._check_jump:
 setSelectedState(a._proxy:getIsJumpFight())a:updateState()end function updateState(a)a.state,a.sec=g.mainData.crossBattleData
-:mainCheckState()if a.state==CrossBattleConst.STATE_BATTLE then a.box_info=g.mainData.crossBattleData:getRewardInfo()a.
-_max_num=a.box_info[#(a.box_info)]["need_num"]a:initBtns()a:updateEnemy()a:updateBox()a:updateAtkNum()a:updateAngry()a:
+:mainCheckState()if a.state==CrossBattleConst.STATE_BATTLE then a.box_info=g.mainData.crossBattleData:getRewardInfo()or{}a.
+_max_num=(#a.box_info>0 and a.box_info[#a.box_info]["need_num"])or 1 a:initBtns()a:updateEnemy()a:updateBox()a:updateAtkNum()a:updateAngry()a:
 initResources()a.pl_battle:setVisible(true)a.pl_hide:setVisible(false)a.pl_battle_top:setVisible(true)a.img_rank1:setVisible(
 false)a.img_rank2:setVisible(false)a.img_rank3:setVisible(false)a.btn_buzhen:setVisible(true)else a:updateEnemyHero()a.
 pl_battle:setVisible(false)a.pl_hide:setVisible(true)a.pl_battle_top:setVisible(false)a.img_rank1:setVisible(true)a.img_rank2

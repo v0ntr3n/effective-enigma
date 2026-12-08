@@ -88,10 +88,10 @@ getCellByCellTypeFromPool("4")if d~=nil then return d end d=ActThirtyDay4Cell:ne
 cell_5_Creater(a,b,c)local d=a._list_item_adapter:getCellByCellTypeFromPool("5")if d~=nil then return d end d=
 ActThirtyDay5Cell:new()d:setCellType("5")return d end function closeTimeLblAdapter(a)if a._time_adapter1 then a.
 _time_adapter1:dispose()a._time_adapter1=nil end if a._time_adapter2 then a._time_adapter2:dispose()a._time_adapter2=nil end
-end function getLessTime1(a)local b=a._proxy.activeTime[a.day]["active_end_time"]local c=g.mainData.userdata.
-open_carnival3_info local d=c["time"]local e=g.timeUtil:getToday0AmTimeStamp(d)local f=e+24*60*60*b return f-g.timeManager:
-getServerTime()end function getLessTime2(a)local b=a._proxy.activeTime[a.day]["reward_end_time"]local c=g.mainData.userdata.
-open_carnival3_info local d=c["time"]local e=g.timeUtil:getToday0AmTimeStamp(d)local f=e+24*60*60*b return f-g.timeManager:
+end function getLessTime1(a)local at=a._proxy.activeTime and a._proxy.activeTime[a.day]local b=(at and at["active_end_time"])or 30 local c=g.mainData.userdata.
+open_carnival3_info local d=(type(c)=="table"and tonumber(c["time"]))or g.timeManager:getServerTime()local e=g.timeUtil:getToday0AmTimeStamp(d)local f=e+24*60*60*b return f-g.timeManager:
+getServerTime()end function getLessTime2(a)local at=a._proxy.activeTime and a._proxy.activeTime[a.day]local b=(at and at["reward_end_time"])or 30 local c=g.mainData.userdata.
+open_carnival3_info local d=(type(c)=="table"and tonumber(c["time"]))or g.timeManager:getServerTime()local e=g.timeUtil:getToday0AmTimeStamp(d)local f=e+24*60*60*b return f-g.timeManager:
 getServerTime()end _B(_M,"lessTimerChangeFunc1",1050)function _lessTimerComplete1(a)a._time_adapter1:dispose()a:
 setLableState()end _B(_M,"lessTimerChangeFunc2",1050)function _lessTimerComplete2(a)a._time_adapter2:dispose()end _B(_M,
 "refreshList",2472)function dayBtnHandler(a,b)if not b then return end local c=b["data"]if c>a._proxy:getOpenServerDay()then
@@ -121,9 +121,9 @@ curRecharge=(g.mainData.userdata.gold_recharge_accum_all-a.last_recharge_accum)/
 checkActTimeOver(b)then return end for c=1,b do a:resetRechargeData(c)end a:clearStateByDay(b)a:getState()a.curRecharge=0
 sendNotification(g.noteConst.NOYR_ACT_OPEN_THIRTYDAY_REWARD_UPDATE)a.last_recharge_accum=g.mainData.userdata.
 gold_recharge_accum_all end _B(_M,"resetRechargeData",7450)function checkActGetRewardTimeOver(a)local b=a.activeTime[1].
-reward_end_time local c=g.timeManager:getServerTime()-1 local d=g.mainData.userdata.open_carnival3_info local e=d.time local
+reward_end_time local c=g.timeManager:getServerTime()-1 local d=g.mainData.userdata.open_carnival3_info local e=tonumber(d and d.time)or g.timeManager:getServerTime()local
 f=g.timeUtil:getToday0AmTimeStamp(e)local h=c-f return math.ceil(h/86400)>b end function checkActTimeOver(a,b)local c=a.
-activeTime[1].active_end_time local d=g.mainData.userdata.open_carnival3_info local e=d.time local f=g.timeManager:
+activeTime[1].active_end_time local d=g.mainData.userdata.open_carnival3_info local e=tonumber(d and d.time)or g.timeManager:getServerTime()local f=g.timeManager:
 getServerTime()-1 local h=g.timeUtil:getToday0AmTimeStamp(e)local i=f-h return math.ceil(i/86400)>c end function
 receiveActiveReward(a,b,c,d)if a:checkActGetRewardTimeOver()then g.alertSuspend:showAlert(lang"newYear_5")return end local e=
 function(e,f)a:onReceiveActiveReward(e,f,c,d,b)end g.network:sendMsg(g.netConst.CS_ACT_THIRTY_DAY_GET_ACTIVE_REWARD,e,{b,c},

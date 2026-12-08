@@ -13,6 +13,7 @@
 #include <GL/glext.h>
 #endif
 #include "bindings/NetworkResilienceHook.h"
+#include "compat/Lua226CompatShim.h"
 #include "diagnostics/CrashAndTelemetry.h"
 #include "diagnostics/UiDevToolsServer.h"
 #include "net/Amf3Module.h"
@@ -4577,6 +4578,295 @@ bool testHeaderTitleBackBtnClampWordWrapAndNodeNullChildGuard() {
     return true;
 }
 
+// 29. Wave-4 Critical Fixes: _sanitizeVnText 1-Arg Return, ax.Label/EditBox Strict Arity & Number Coercion,
+//     35s Heartbeat/Pong & switchLayer Cleanup, and CConnection 127.0.0.1 Loopback Connect/Reconnect
+bool testSanitizeVnTextSingleReturnLabelNumberAndLoopbackReconnect() {
+    // Part A: Verify _sanitizeVnText returns strictly 1 value and EditBox / ax.Label / Text wrappers enforce argc == 1 string
+    {
+        ScopedLuaVm vm;
+        lua_State* L = vm.L;
+        REQUIRE_TRUE(L != nullptr);
+
+        const char* setupStrictMocks = R"LUA(
+            local function strictOneStringSetter(field)
+                return function(self, ...)
+                    local n = select("#", ...)
+                    if n ~= 1 then
+                        error("wrong number of arguments: " .. tostring(n) .. ", was expecting 1", 2)
+                    end
+                    local v = select(1, ...)
+                    if type(v) ~= "string" then
+                        error("argument #2 is '" .. type(v) .. "'; 'string' expected", 2)
+                    end
+                    self[field] = v
+                end
+            end
+            ax = {
+                Label = {
+                    create = function() return {} end,
+                    createWithSystemFont = function(cls, txt) return { _str = txt } end,
+                    setString = strictOneStringSetter("_str"),
+                },
+            }
+            axui = {
+                Text = {
+                    setString = strictOneStringSetter("_str"),
+                    getString = function(self) return self._str end,
+                },
+                TextBMFont = {
+                    setString = strictOneStringSetter("_str"),
+                    getString = function(self) return self._str end,
+                },
+                TextField = {
+                    setString = strictOneStringSetter("_str"),
+                    setText   = strictOneStringSetter("_str"),
+                    getString = function(self) return self._str end,
+                },
+                TextAtlas = {
+                    setString = strictOneStringSetter("_str"),
+                    getString = function(self) return self._str end,
+                },
+                EditBox = {
+                    setPlaceHolder = strictOneStringSetter("_ph"),
+                    setText        = strictOneStringSetter("_txt"),
+                },
+                Button = {
+                    setTitleText = strictOneStringSetter("_title"),
+                },
+            }
+        )LUA";
+        REQUIRE_EQ(luaL_dostring(L, setupStrictMocks), 0);
+        REQUIRE_TRUE(gclient::compat::InstallLua226CompatShim(L));
+
+        const char* verifyCompat = R"LUA(
+            local san = rawget(_G, "__gclient_sanitize_vn_text")
+            assert(type(san) == "function", "missing __gclient_sanitize_vn_text")
+            assert(select("#", san("Nhập tên：abc・def")) == 1, "_sanitizeVnText returned >1 values")
+            assert(san("Nhập tên：abc・def") == "Nhập tên: abc - def")
+            assert(select("#", san("")) == 1)
+
+            local eb = setmetatable({}, { __index = axui.EditBox })
+            eb:setPlaceHolder("Nhập tên bang：tối đa 6 chữ", "extra_ignored_arg")
+            assert(eb._ph == "Nhập tên bang: tối đa 6 chữ", tostring(eb._ph))
+            eb:setPlaceHolder(nil)
+            assert(eb._ph == "")
+            eb:setText(98765, "extra_ignored_arg")
+            assert(eb._txt == "98765", tostring(eb._txt))
+
+            local lbl = setmetatable({}, { __index = CCLabelTTF })
+            lbl:setString(12345)
+            assert(lbl._str == "12345", tostring(lbl._str))
+            lbl:setString(0)
+            assert(lbl._str == "0", tostring(lbl._str))
+            lbl:setString(nil)
+            assert(lbl._str == "")
+            lbl:setText(54321, "extra")
+            assert(lbl._str == "54321")
+
+            local uiTxt = setmetatable({}, { __index = Label })
+            uiTxt:setString(67890)
+            assert(uiTxt._str == "67890")
+            uiTxt:setText(13579, "extra")
+            assert(uiTxt._str == "13579")
+
+            local bmf = setmetatable({}, { __index = axui.TextBMFont })
+            bmf:setString(2468)
+            assert(bmf._str == "2468")
+
+            local ta = setmetatable({}, { __index = axui.TextAtlas })
+            ta:setStringValue(777)
+            assert(ta._str == "777")
+
+            return "compat_arity_and_number_ok"
+        )LUA";
+        REQUIRE_TRUE(vm.evalExpectString(verifyCompat, "compat_arity_and_number_ok", "CompatArity"));
+    }
+
+    // Part B: Verify NetworkResilienceHook clears _awaitingPongSince on err=="ping", updates _lastSendTime,
+    //         and clears switchLayer (hideSwitchLoading) + dataLoading spinner on RPC error / _finishCheckDataAvailableSafe
+    {
+        ScopedLuaVm vm = makeAmf3LuaVm();
+        lua_State* L = vm.L;
+        REQUIRE_TRUE(L != nullptr);
+
+        const char* setupNet = R"LUA(
+            local amf3 = require("amf3")
+            _G._switchHiddenCount = 0
+            _G._forceClearedCount = 0
+            _G.g = {
+                loadingManager = {
+                    DATA_LOADING_TYPE = 1,
+                    _curLoadingType = 1,
+                    _dataLoadingShowCount = 1,
+                    _dataLoadingKeyMap = {},
+                    showDataLoading = function(self, k)
+                        if k then self._dataLoadingKeyMap[k] = (self._dataLoadingKeyMap[k] or 0) + 1
+                        else self._dataLoadingShowCount = (self._dataLoadingShowCount or 0) + 1 end
+                    end,
+                    hideDataLoading = function(self, k)
+                        if k then self._dataLoadingKeyMap[k] = nil
+                        else self._dataLoadingShowCount = math.max(0, (self._dataLoadingShowCount or 0) - 1) end
+                    end,
+                    _checkHasLoadingKey = function(self)
+                        for _, v in pairs(self._dataLoadingKeyMap) do if v and v > 0 then return true end end
+                        return false
+                    end,
+                    _forceClearDataLoading = function(self)
+                        self._dataLoadingShowCount = 0
+                        self._dataLoadingKeyMap = {}
+                        _G._forceClearedCount = _G._forceClearedCount + 1
+                    end,
+                    hideSwitchLoading = function(self)
+                        _G._switchHiddenCount = _G._switchHiddenCount + 1
+                    end,
+                },
+                network = {
+                    mId = 0,
+                    mToken = "tok_1",
+                    mContext = {},
+                    mConn = { send = function() return true end },
+                    sendMsg = function() end,
+                    onBodyData = function() end,
+                },
+            }
+            package.loaded["core.BaseProxy"] = {
+                _finishCheckDataAvailableSafe = function(self) self._finishedSafe = true end,
+                _moduleRequest = function(self)
+                    return g.network:sendMsg("statue.getInfo", function() end, {})
+                end,
+                _onModuleDataAvailable = function() end,
+            }
+        )LUA";
+        REQUIRE_EQ(luaL_dostring(L, setupNet), 0);
+        gclient::bindings::InstallNetworkResilienceHookImpl(L);
+
+        const char* verifyHeartbeatAndSwitchCleanup = R"LUA(
+            local amf3 = require("amf3")
+            local net = g.network
+            net._awaitingPongSince = os.time() - 9
+            net._lastRecvTime = 100
+            net._lastSendTime = 100
+
+            local cbKey = net:sendMsg("copy.getList", function() end, {})
+            assert(type(cbKey) == "string", "sendMsg failed")
+            assert(type(net._lastSendTime) == "number" and net._lastSendTime > 100, "_lastSendTime not updated")
+
+            -- Server replies with heartbeat pong: { err = "ping" }
+            local pongBlob = amf3.encode({ err = "ping" })
+            net:onBodyData(pongBlob, "\0\0\0\0\0\0\0\0")
+            assert(net._awaitingPongSince == nil, "_awaitingPongSince was NOT cleared by ping response!")
+            assert(type(net._lastRecvTime) == "number" and net._lastRecvTime > 100, "_lastRecvTime not updated on ping!")
+
+            -- Clear copy.getList cleanly
+            net:onBodyData(amf3.encode({ err = "ok", ret = {}, callback = { callbackName = cbKey } }), "\0\0\0\0\0\0\0\0")
+            assert(net._timestamp_last_send == nil, "_timestamp_last_send not cleared after last pending RPC finished")
+
+            -- Trigger proxy RPC failure while switchLoading + unkeyed dataLoading are active
+            local bp = package.loaded["core.BaseProxy"]
+            g.loadingManager._curLoadingType = 1
+            g.loadingManager._dataLoadingShowCount = 1
+            local failKey = bp:_moduleRequest()
+            assert(type(failKey) == "string")
+            net:onBodyData(amf3.encode({ err = "unsupported_method", callback = { callbackName = failKey } }), "\0\0\0\0\0\0\0\0")
+            assert(bp._finishedSafe == true, "_finishCheckDataAvailableSafe did not run")
+            assert(_G._switchHiddenCount >= 1, "hideSwitchLoading did not run on proxy RPC failure")
+            assert(_G._forceClearedCount >= 1, "_forceClearDataLoading did not clear stuck unkeyed spinner")
+
+            return "heartbeat_and_switch_cleanup_ok"
+        )LUA";
+        REQUIRE_TRUE(vm.evalExpectString(verifyHeartbeatAndSwitchCleanup, "heartbeat_and_switch_cleanup_ok", "Heartbeat35s"));
+    }
+
+    // Part C: Verify CConnection 127.0.0.1 loopback connect -> close -> reconnect (same object + fresh CNetwork connection)
+    {
+        using gclient::net::CConnection;
+        using gclient::net::CNetwork;
+        using gclient::net::LCPacket;
+
+        LoopbackTcpListener listener;
+        REQUIRE_TRUE(listener.bindEphemeral(8));
+        const unsigned int port = listener.port;
+
+        std::atomic<int> acceptedCount{0};
+        std::thread serverThread([&listener, &acceptedCount]() {
+            for (int round = 0; round < 3; ++round) {
+                ScopedSocket client = listener.acceptOne();
+                if (client.fd == INVALID_SOCKET) break;
+                char buf[256] = {};
+                const auto n = ::recv(client.fd, buf, sizeof(buf), 0);
+                if (n >= static_cast<int>(LCPacket::kTotalHeaderSize)) {
+                    LCPacket::DecodedPacket pkt{};
+                    if (LCPacket::parseLCPacket(buf, static_cast<size_t>(n), pkt)) {
+                        acceptedCount.fetch_add(1, std::memory_order_acq_rel);
+                        const std::string reply = LCPacket::makeLCPacket("ack:" + pkt.payload, false);
+                        ::send(client.fd, reply.data(), static_cast<int>(reply.size()), 0);
+                    }
+                }
+            }
+            listener.listenSock.reset();
+        });
+
+        CNetwork* net = CNetwork::sharedNetwork();
+        CConnection* conn1 = net->newConnection();
+        conn1->setHeaderSize(static_cast<int>(LCPacket::kTotalHeaderSize));
+
+        std::vector<std::string> replies;
+        auto attachBodyCb = [&replies](CConnection* c) {
+            c->setBodyCallback([&replies](const char* body, size_t bodyLen, const char* hdr, size_t hdrLen) {
+                std::string raw(hdr, hdrLen);
+                raw.append(body, bodyLen);
+                LCPacket::DecodedPacket dec{};
+                if (LCPacket::parseLCPacket(raw.data(), raw.size(), dec)) {
+                    replies.push_back(dec.payload);
+                }
+            });
+        };
+        attachBodyCb(conn1);
+
+        // Round 1: Initial connect on 127.0.0.1
+        REQUIRE_TRUE(conn1->connect("127.0.0.1", port));
+        REQUIRE_TRUE(conn1->send("round1", true));
+        auto waitReplies = [&](size_t targetCount) {
+            const auto dl = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+            while (replies.size() < targetCount && std::chrono::steady_clock::now() < dl) {
+                net->update(0.01f);
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+        };
+        waitReplies(1);
+        REQUIRE_EQ(replies.size(), static_cast<size_t>(1));
+        REQUIRE_EQ(replies[0], std::string("ack:round1"));
+
+        // Round 2: Close conn1 and reconnect on the SAME CConnection instance
+        conn1->close();
+        REQUIRE_EQ(conn1->getState(), CConnection::State::Closed);
+        REQUIRE_TRUE(conn1->connect("127.0.0.1", port));
+        REQUIRE_TRUE(conn1->send("round2_same_conn", true));
+        waitReplies(2);
+        REQUIRE_EQ(replies.size(), static_cast<size_t>(2));
+        REQUIRE_EQ(replies[1], std::string("ack:round2_same_conn"));
+        conn1->close();
+
+        // Round 3: Reconnect via fresh CNetwork::newConnection() (exact Network.lua:reConnect path)
+        CConnection* conn2 = net->newConnection();
+        conn2->setHeaderSize(static_cast<int>(LCPacket::kTotalHeaderSize));
+        attachBodyCb(conn2);
+        REQUIRE_TRUE(conn2->connect("127.0.0.1", port));
+        REQUIRE_TRUE(conn2->send("round3_fresh_conn", true));
+        waitReplies(3);
+
+        conn2->close();
+        serverThread.join();
+        CNetwork::destroySharedNetwork();
+
+        REQUIRE_EQ(acceptedCount.load(std::memory_order_acquire), 3);
+        REQUIRE_EQ(replies.size(), static_cast<size_t>(3));
+        REQUIRE_EQ(replies[2], std::string("ack:round3_fresh_conn"));
+    }
+
+    return true;
+}
+
 } // namespace
 
 int main() {
@@ -4609,5 +4899,6 @@ int main() {
     suite.run("26_PlistConvertedAtlasCandidates_And_OptInVisualAuditGate", testPlistConvertedAtlasCandidatesAndVisualAuditGate);
     suite.run("27_PlistbNoOverwrite_Scale9Flip_And_RichTextNegWidthGuard", testPlistbNoOverwriteScale9FlipAndRichTextNegWidthGuard);
     suite.run("28_HeaderTitleBackBtnClamp_TextWordWrap_And_NodeNullChildGuard", testHeaderTitleBackBtnClampWordWrapAndNodeNullChildGuard);
+    suite.run("29_SanitizeVnTextSingleReturn_LabelNumberCoercion_Heartbeat35s_And_LoopbackReconnect", testSanitizeVnTextSingleReturnLabelNumberAndLoopbackReconnect);
     return suite.finishWithBanner();
 }

@@ -239,11 +239,11 @@ a.panel:getSize().width,A))a:setSize(CCSizeMake(a.panel:getSize().width,A))end _
 0xce,0xba,0xad))j:ignoreAnchorPointForPosition(false)j:setAnchorPoint(ccp(0,0))j:setPositionX(0)j:setHorizontalAlignment(
 kCCTextAlignmentLeft)j:setVerticalAlignment(kCCTextAlignmentCenter)local k=CCLabelTTF:create("","",22)k:setColor(ccc3(0xFF,
 0xFF,0xFF))k:ignoreAnchorPointForPosition(false)k:setAnchorPoint(ccp(0,0))k:setPositionX(0)k:setHorizontalAlignment(
-kCCTextAlignmentLeft)k:setVerticalAlignment(kCCTextAlignmentCenter)if d then j:setString(b)k:setString(c)elseif e then j:
-setString(b)k:setString(c)k:setColor(ccc3(g.qualityColourConst.getColourByQualityId(h)))elseif f then j:setString(b)local l=j
+kCCTextAlignmentLeft)k:setVerticalAlignment(kCCTextAlignmentCenter)if d then j:setString(tostring(b or""))k:setString(tostring(c or""))elseif e then j:
+setString(tostring(b or""))k:setString(tostring(c or""))k:setColor(ccc3(g.qualityColourConst.getColourByQualityId(h)))elseif f then j:setString(tostring(b or""))local l=j
 :getContentSize().width local m=400 i=math.ceil(l/m)j:setDimensions(CCSizeMake(m,_labelHeight*i))k:setVisible(false)else j:
-setString(g.databaseManager.affixReader:getRowById(b)["display_name"]..":")k:setString(g.databaseManager.affixReader:
-getShowValue(b,c))end local n=Layout:create()n:setSize(CCSizeMake(200,30))n.num=i if f then n:setSize(CCSizeMake(j:
+setString(tostring(g.databaseManager.affixReader:getRowById(b)["display_name"]..":"))k:setString(tostring(g.databaseManager.affixReader:
+getShowValue(b,c)))end local n=Layout:create()n:setSize(CCSizeMake(200,30))n.num=i if f then n:setSize(CCSizeMake(j:
 getDimensions().width,j:getDimensions().height))n.num=i end n:addNode(j)k:setPositionX(140)n:addNode(k)return n end end)_A(
 "game/modules/heroYanWu/component/YanWuDetailInfo","game/modules/heroSoulJade/component/SoulStoneDetailInfo")_R(
 "game/modules/heroYanWu/component/YanWuInfoUIAdapter",function(...)module(...,seeall("lib.Class"),_PS)YanWuAttrItemGift=_RM

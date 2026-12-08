@@ -889,7 +889,7 @@ ListViewWithPageNavigatorAdapter=require
 "ui.LessTimeLabelAdapter"PageNavigator=require"ui.PageNavigatorUI"SoloConst=_RC"SoloConst"WorldMainBattleCell=_RM
 "worldSolo.components.worldMainBattle.WorldMainBattleCell"WorldMainBattleCell2=_RM
 "worldSolo.components.worldMainBattle.WorldMainBattleCell2"BarrageProxy=_RM("barrage.BarrageProxy"):ins()function ctor(a,b)
-super.ctor(a,b)a._isShow=b.isShow a._showRound=b.round if not a._isShow then g.mainData.worldMainBattleData:resetState()end a
+b=b or{}super.ctor(a,b)a._isShow=b.isShow a._showRound=b.round if not a._isShow then g.mainData.worldMainBattleData:resetState()end a
 .proxy=WorldMainBattleProxy:ins()a.proxy:checkDataAvialable(function(...)a:dataReady()end)end function dataReady(a)if a.
 _isShow then if g.mainData.worldMainBattleData.groupHistoryMap[a._showRound]then a:_init()else g.mainData.worldMainBattleData
 :getPromotionHistory(a._showRound,function()a:_init()end)end else a:_init()end local b=g.mainData.worldSoloData:getTeamId()if

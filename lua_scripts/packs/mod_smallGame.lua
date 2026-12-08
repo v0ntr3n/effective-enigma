@@ -56,7 +56,7 @@ camera_nodes)do if e and e.onCameraPosChange then local f,g=b,c e:onCameraPosCha
 )regNotification(g.noteConst.ENTER_VIEW_CLOSE_SMALLGAME,a.close,a)end function removeNoter(a)if hasNotification(g.noteConst.
 ENTER_VIEW_CLOSE_SMALLGAME,a)then removeNotification(g.noteConst.ENTER_VIEW_CLOSE_SMALLGAME,a)end end function ctor(a,b,c)
 super.ctor(a)a.proxy=EnterViewProxy:ins()a.isPlayAct=a:getPlayActState()a.smallGameConfig=g.databaseManager.
-smallGameConfigReader:getAllDbData()a.proxy:timeScaleClose()a.proxy:sendSmallGameEvent(1)g.mainData.enterViewData:resetState(
+smallGameConfigReader:getAllDbData()a.proxy:sendSmallGameEvent(1)g.mainData.enterViewData:resetState(
 )a.proxy:checkDataAvialable(function()a:dataReady()end)end _B(_M,"dataReady",2357,"loadRes",2,"removeRes",2)function
 _initLayout(a)a.panel=g.baseJsonUI:new("UI_gofood_intro")a:initWidgetVariables(a.panel)a:addWidget(a.panel)a.panel:addEvent(a
 :createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a:initPanel()end function createTabEvent(a)local b={}b[
@@ -64,7 +64,7 @@ _initLayout(a)a.panel=g.baseJsonUI:new("UI_gofood_intro")a:initWidgetVariables(a
 moduleManager.open(g.panelNameConst.introductionPanel,104)end b["Button_start"]=function()g.moduleManager.open(g.
 panelNameConst.enterViewChoosePanel)g.guideManager:nextStep(a._guideDto)end return b end function createTabSound(a)local b={}
 b["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK b["Button_more"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_start"]=g.
-soundConst.SOUND_UI_NORMAL_CLICK return b end function initPanel(a)a:initCartoonPos()end function initCartoonPos(a)if a.
+soundConst.SOUND_UI_NORMAL_CLICK return b end function initPanel(a)a:initCartoonPos()end function initCartoonPos(a)local ws=a.panel:getSize()local sc=math.min(1,1136/math.max(1136,ws.width or 1136))if sc<1 then a.panel:setAnchorPoint(ccp(0.5,0.5))a.panel:setPosition(ccp(568,320))a.panel:setScale(sc)end if a.
 isPlayAct==1 then for b=1,4 do local c=a.smallGameConfig[1]["manga_situation"..b][2]a["Image_comic"..b]:setPosition(ccp(c[1],
 c[2]))end g.guideManager:register(a)else for d=1,4 do local e=a.smallGameConfig[1]["manga_situation"..d][1]a["Image_comic"..d
 ]:setPosition(ccp(e[1],e[2]))end a.Button_back:setVisible(true)a:playAction()end end function playAction(a)a:playCartoonAct1(

@@ -2468,11 +2468,11 @@ getItemByTempId(a,b)local c={}if not a.tempNums or a.tempNums[b]==nil then retur
 do table.insert(c,e)end return c end _B(_M,"updateTempNums",6877,"regPushback",3807)function onpushReceiveData(a,b,c)a:
 updateItemTb(b[1])end _B(_M,"pushmethodName",291)function updateItemTb(a,b)local c={add={},modfiy={},remove={}}local d={
 }local e={}for f,h in pairs(toarray(b))do local i=a:getItemByGid(f)local j=h["item_template_id"]local k=e[a:
-getBagTypeByGid(tonumber(f))]if not k then k={}end if i==nil then if j~=nil then i=g.itemFactory:creatItem(h,f)i.
+getBagTypeByGid(tonumber(f))]if not k then k={}end if i==nil then if j~=nil then i=g.itemFactory:creatItem(h,f)if i then i.
 bag_type=a:getBagTypeByGid(f)if a.lastTime<i.time then i.isNew=true a.isNewTb[i.id]=i end a:addItemToMap(i)a:
 updateTempNums(i,"add")if c["add"][i.tempItemType]==nil then c["add"][i.tempItemType]={}end if c["add"][i.tempItemType][
 i.templateId]==nil then c["add"][i.tempItemType][i.templateId]=i.num end c["add"][i.tempItemType][i.templateId]=c["add"]
-[i.tempItemType][i.templateId]+i.num k["add"]=true end else if h["item_id"]==nil then a:removeItemFromMap(f)a:
+[i.tempItemType][i.templateId]+i.num k["add"]=true end end else if h["item_id"]==nil then a:removeItemFromMap(f)a:
 updateTempNums(i,"remove")a.isNewTb[i.id]=nil if c["remove"][i.tempItemType]==nil then c["remove"][i.tempItemType]={}end
 k["remove"]=true elseif h["item_id"]==i.id then i.num=h["item_num"]a.bagItemNumChange=true if c["modfiy"][i.tempItemType
 ]==nil then c["modfiy"][i.tempItemType]={}end if c["modfiy"][i.tempItemType][i.templateId]==nil then c["modfiy"][i.

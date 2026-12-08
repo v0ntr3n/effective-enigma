@@ -374,6 +374,8 @@ pub fn profile_to_gameplay_state_with_store(
         gh.exp = hero.exp.max(min_hero_exp);
         gh.evolve_level = hero.evolve_level;
         gh.upgrade_level = hero.upgrade_level;
+        gh.hero_star_level = hero.hero_star_level.max(1);
+        gh.hero_star_pos = hero.hero_star_pos;
         gh.awake_rank = hero.awake_rank;
         gh.awake_level = hero.awake_level;
         gh.dress_id = hero.dress_id;
@@ -438,6 +440,9 @@ pub fn profile_to_gameplay_state_with_store(
         }
     }
     gp.bag.set_next_item_id(max_item_id.max(1_000_001));
+
+    let squad_in = profile.build_squad_calc_input();
+    gserver_data::AuthenticGameDb::global().cache_player_squad_input(profile.uid, squad_in.is_tm, squad_in);
 
     gp
 }
@@ -636,6 +641,11 @@ pub fn sync_gameplay_back_to_profile(
     };
     profile.ban_chat_time = gp.chat_ban_until;
     profile.cross_guild_id = gp.cross_guild_id;
+    profile.guild_id = if gp.cross_guild_id > 0 {
+        gp.cross_guild_id
+    } else {
+        gp.guild_id
+    };
 
     // Sync removed/sacrificed heroes as well as newly summoned or leveled heroes
     profile
@@ -656,6 +666,13 @@ pub fn sync_gameplay_back_to_profile(
         if hid >= profile.next_hid {
             profile.next_hid = hid + 1;
         }
+    }
+    // Always keep the Protagonist hero's level/exp synchronized with `profile.level`
+    // (critical when GM `/level` updates `gp.level` in Main World or Time Machine!).
+    let protag_hid = profile.protagonist_hid;
+    if let Some(protag) = profile.heroes.get_mut(&protag_hid) {
+        protag.level = profile.level;
+        protag.exp = protag.exp.max(profile.exp);
     }
 
     // Sync 6-slot squad lineup without resurrecting unset companion slots

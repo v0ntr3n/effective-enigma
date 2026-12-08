@@ -192,8 +192,21 @@ int luaClearVisualErrors(lua_State* L) {
 
 #if !defined(GCLIENT_STANDALONE_BUILD)
 ax::Object* extractLiveAxObject(lua_State* L, int idx) noexcept {
-    if (!L || lua_type(L, idx) != LUA_TUSERDATA) return nullptr;
-    return static_cast<ax::Object*>(tolua_tousertype(L, idx, nullptr));
+    if (!L || idx == 0 || lua_gettop(L) < std::abs(idx) || lua_type(L, idx) != LUA_TUSERDATA) {
+        return nullptr;
+    }
+    if (lua_objlen(L, idx) < sizeof(void*)) return nullptr;
+    void* const* ubox = static_cast<void* const*>(lua_touserdata(L, idx));
+    if (!ubox || !*ubox) return nullptr;
+    if (!lua_getmetatable(L, idx)) return nullptr;
+    lua_pop(L, 1);
+
+    tolua_Error toluaErr{};
+    if (!tolua_isusertype(L, idx, "ax.Object", 0, &toluaErr)) {
+        return nullptr;
+    }
+    auto* obj = static_cast<ax::Object*>(*ubox);
+    return (obj && obj->getReferenceCount() > 0) ? obj : nullptr;
 }
 
 int luaObjPtr(lua_State* L) {
@@ -281,9 +294,47 @@ int luaSetCheckBoxState(lua_State* L) {
 
 int luaSetInputText(lua_State* L) {
     ax::Object* obj = extractLiveAxObject(L, 1);
-    const char* s = luaL_optstring(L, 2, "");
-    if (auto* tf = dynamic_cast<ax::ui::TextField*>(obj)) { tf->setString(s ? s : ""); lua_pushboolean(L, 1); return 1; }
-    if (auto* eb = dynamic_cast<ax::ui::EditBox*>(obj))   { eb->setText(s ? s : "");   lua_pushboolean(L, 1); return 1; }
+    if (!obj) {
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+
+    std::string text;
+    if (lua_gettop(L) >= 2 && !lua_isnil(L, 2)) {
+        const int t2 = lua_type(L, 2);
+        if (t2 == LUA_TSTRING) {
+            std::size_t len = 0;
+            const char* raw = lua_tolstring(L, 2, &len);
+            if (raw && len > 0) text.assign(raw, len);
+        } else if (t2 == LUA_TNUMBER) {
+            char numBuf[64];
+            const int n = std::snprintf(numBuf, sizeof(numBuf), "%.14g", lua_tonumber(L, 2));
+            if (n > 0) text.assign(numBuf, static_cast<std::size_t>(n));
+        } else if (t2 == LUA_TBOOLEAN) {
+            text = (lua_toboolean(L, 2) != 0) ? "true" : "false";
+        }
+    }
+
+    auto* node = dynamic_cast<ax::Node*>(obj);
+    if (!node || dynamic_cast<ax::ui::Button*>(node) != nullptr) {
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+    if (auto* eb = dynamic_cast<ax::ui::EditBox*>(node)) {
+        eb->setText(text.c_str());
+        lua_pushboolean(L, 1);
+        return 1;
+    }
+    if (auto* tf = dynamic_cast<ax::ui::TextField*>(node)) {
+        tf->setString(text);
+        lua_pushboolean(L, 1);
+        return 1;
+    }
+    if (auto* txt = dynamic_cast<ax::ui::Text*>(node)) {
+        txt->setString(text);
+        lua_pushboolean(L, 1);
+        return 1;
+    }
     lua_pushboolean(L, 0);
     return 1;
 }

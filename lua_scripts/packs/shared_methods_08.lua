@@ -422,10 +422,10 @@ new()a:addWidget(a._cur_adapter._panel)end end S[5504]=function(a)if a.sprite th
 removeFromParentAndCleanup(true)a.sprite=nil end if a.iconItem and not tolua.isnull(a.iconItem)then a.iconItem:
 setVisible(false)end a._data=nil end S[5505]=function(a)if not g.festivalManager:isOpen(g.festivalConst.
 ACTIVITY_TIME_MACHINE)then g.alertSuspend:showAlert(lang("newYear_5"))return end local b=function()a:resetData()end a.
-proxy:recvFundReward(a.data["id"],b)end S[5506]=function(a)local b=ArenaCsProxy._mainData.playerData[1]local c=g.
-databaseManager.heroReader:getRowById(b.utid)if c.sex==1 then AudioEngine.playEffectByID(g.soundConst.
+proxy:recvFundReward(a.data["id"],b)end S[5506]=function(a)local b=ArenaCsProxy._mainData and ArenaCsProxy._mainData.playerData and ArenaCsProxy._mainData.playerData[1]if not b then return end local c=g.
+databaseManager.heroReader:getRowById(b.utid)if not c then return end if c.sex==1 then AudioEngine.playEffectByID(g.soundConst.
 SOUND_ARENA_MAN_FIRST)else AudioEngine.playEffectByID(g.soundConst.SOUND_ARENA_WOMAN_FIRST)end end S[5507]=function(a)
-local b=a._raffle_info.boxList for c,d in pairs(b)do a._panel:getUIByName("Label_box"..c):setText(d.score)g.util.
+local b=(a._raffle_info and a._raffle_info.boxList)or{}for c,d in pairs(b)do a._panel:getUIByName("Label_box"..c):setText(d.score)g.util.
 addLabelStrokeHex(a._panel:getUIByName("Label_box"..c),"421f1b")end end S[5508]=function(a)local b=a.proxy:getCurHpById(
 a.record.id)>0 a:setGray(b)a.Panel_fire:setVisible(b)if b then a.heroSprite:playArmature(g.fightConst.STAND_)else a.
 heroSprite:stop()end end S[5509]=function(a)local b=function()if not g.festivalManager:isOpen(g.festivalConst.

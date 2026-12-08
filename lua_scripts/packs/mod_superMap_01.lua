@@ -69,8 +69,8 @@ SuperMapReviveItem=_RM"superMap.mapView.mapComponent.SuperMapReviveItem"SuperMap
 "superMap.mapView.mapComponent.SuperMapChatItem"SuperMapTimeItem=_RM"superMap.mapView.mapComponent.SuperMapTimeItem"
 SuperMapVictoryTipsItem=_RM"superMap.mapView.mapComponent.SuperMapVictoryTipsItem"_B(_M,"dispose",7509)function ctor(a)super.
 ctor(a)a.isWarnEnd=true a._proxy=a.SuperMapMapProxy:ins()a:addResCache()a:initTestData()a:initLayout()a:_addNoter()local b=
-function(b,c)if b["ret"]=="ok"then local d=function(b)g.mainData.superMapData:parseGiftInfo(b.guild_gift)g.mainData.
-superMapData:setSpeedUpCost(b.speed_up_cost)a:initScene()a:sceneReady()end g.mainData.superMapMapData:setLoginRet(b)a._proxy:
+function(b,c)if b["ret"]=="ok"then local d=function(b)if type(b)=="table"then if b.guild_gift then g.mainData.superMapData:parseGiftInfo(b.guild_gift)end if b.speed_up_cost then g.mainData.
+superMapData:setSpeedUpCost(b.speed_up_cost)end end local ok,err=pcall(a.initScene,a)if not ok then Logger.showWarning("[SuperMap] initScene fallback: %s",tostring(err))end a:sceneReady()end g.mainData.superMapMapData:setLoginRet(b)a._proxy:
 sendEnterMap(d,b)else local e=function()g.moduleManager.backScene()end g.alertManager:showConfirmAlert(lang("friend_20"),
 lang("translate_3602"),lang("friend_18"),e)a:sceneReady()end end a._proxy:loginSuperMap(b)end function regPushAllData(a)a.
 builderData=g.mainData.superMapMapData.builderData a.userData=g.mainData.superMapMapData.userData a.guildsData=g.mainData.

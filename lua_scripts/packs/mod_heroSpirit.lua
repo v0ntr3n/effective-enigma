@@ -447,8 +447,8 @@ true elseif(a["dbItem"]["if_exp"]<b["dbItem"]["if_exp"])then return false elseif
 "reinforce_level"])then return true elseif(a["reinforce_level"]>b["reinforce_level"])then return false elseif(a["total_exp"]<
 b["total_exp"])then return true elseif(a["total_exp"]>b["total_exp"])then return false elseif(a["dbItem"]["id"]<b["dbItem"][
 "id"])then return true elseif(a["dbItem"]["id"]>b["dbItem"]["id"])then return false end return false end function
-calculateCostByRedLevel(a,b)local c={}local d=b.red_cost_item[a]local e=b.red_cost_item_num[a]for f,g in ipairs(d)do table.
-insert(c,{g,e[f]})end return c end function calculateCostByGoldRank(a,b)local c={}local d=b.gold_cost_item[a]local e=b.
+calculateCostByRedLevel(a,b)local c={}local d=b and b.red_cost_item and b.red_cost_item[a]local e=b and b.red_cost_item_num and b.red_cost_item_num[a]if type(d)=="table"and type(e)=="table"then for f,g in ipairs(d)do table.
+insert(c,{g,e[f]})end end return c end function calculateCostByGoldRank(a,b)local c={}local d=b.gold_cost_item[a]local e=b.
 gold_cost_num[a]if type(d)=="number"then return{{d,e}}elseif type(d)=="table"then for f,g in ipairs(d)do table.insert(c,{g,e[
 f]})end end return c end function calculateCostByDarkGoldRank(a,b)local c={}local d=b.darkgold_cost_item[a]local e=b.
 darkgold_cost_num[a]if type(d)=="number"then return{{d,e}}elseif type(d)=="table"then for f,g in ipairs(d)do table.insert(c,{

@@ -147,7 +147,7 @@ pub struct MailMessage {
 impl MailMessage {
     pub fn to_dto(&self) -> DtoValue {
         let wire_mail_type = self.mail_type.wire_code();
-        let resolved_tpl = if wire_mail_type == 2 && self.template_id == 0 { 1 } else { self.template_id };
+        let resolved_tpl = self.template_id;
         let read_time = if self.is_read { self.recv_time.max(1) } else { 0 };
         let kv_map: BTreeMap<String, DtoValue> = self.va_extra.iter().map(|(k, v)| (k.clone(), DtoValue::from(v.as_str()))).collect();
         let data_arr = if kv_map.is_empty() { DtoValue::Array(Vec::new()) } else { DtoValue::array([DtoValue::Map(kv_map)]) };
@@ -243,7 +243,7 @@ impl RealmMailbox {
         *next_mid += 1;
         let mail = MailMessage {
             mid,
-            template_id: if template_id == 0 { 1 } else { template_id },
+            template_id,
             mail_type: MailType::System,
             sender_uid: 0,
             sender_uname: "System".into(),
@@ -553,7 +553,7 @@ fn mail_from_persist_dto(val: &DtoValue) -> Option<MailMessage> {
     let str_f = |k| m.get(k).and_then(DtoValue::as_str).unwrap_or("").to_owned();
     Some(MailMessage {
         mid,
-        template_id: m.get("template_id").and_then(DtoValue::as_u32).unwrap_or(1),
+        template_id: m.get("template_id").and_then(DtoValue::as_u32).unwrap_or(0),
         mail_type,
         sender_uid: m.get("sender_uid").and_then(DtoValue::as_u64).unwrap_or(0),
         sender_uname: str_f("sender_uname"),
@@ -710,7 +710,7 @@ mod tests {
         let mail_push = pushes.iter().find(|pk| pk.callback_name == push::MAIL_NEW).unwrap();
         assert!(mail_push.ret.as_map().is_some());
         assert_eq!(mail_push.ret.get("mail_type").and_then(DtoValue::as_u32), Some(2));
-        assert_eq!(mail_push.ret.get("template_id").and_then(DtoValue::as_u32), Some(1));
+        assert_eq!(mail_push.ret.get("template_id").and_then(DtoValue::as_u32), Some(0));
         assert_eq!(mail_push.ret.get("read_time").and_then(DtoValue::as_u64), Some(0));
         let va_extra = mail_push.ret.get("va_extra").unwrap();
         assert!(va_extra.get("data").and_then(DtoValue::as_array).is_some());

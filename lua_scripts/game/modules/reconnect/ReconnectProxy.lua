@@ -11,11 +11,15 @@ end g.SDKUtil.getVersionInfo(cb,g.scrVersion,g.pkgVersion)else callback_finish(f
 function login(self)if(self.is_restartGame)then return end if(g.loginProxy._is_otherDeviceLogin)then if g.isSDK then
 g.SDKUtil.logout()else self:showReconnectPanel(01,lang("translate_398"))end return end if(self.timeId)then
 g.timerManager:removeTimer(self.timeId)self.timeId=nil end if(self.count>=1)then self:showReconnectPanel(02)
-return end self.count=self.count+1 local login_result=g.network:connect(g.server.host,g.server.port)if(login_result)then
-local cb=function(result)if(result==true)then self:showReconnectPanel(03,lang("translate_399"))return end
-g.network.mToken="0"self:tryGetLoginHash()end self:checkVersion(cb)else self.timeId=g.timerManager:addTimer(1,function()self:login()end,nil,1,nil,nil,1)
-end end function tryGetLoginHash(self)local onGetHashOk=function()self:loginPid()end local onGetHashError=function()
-self:showReconnectPanel(05,lang("translate_400"))end g.loginProxy:getLoginHash(onGetHashOk,onGetHashError)
+return end self.count=self.count+1 local cb=function(result)if(result==true)then self:showReconnectPanel(03,lang("translate_399"))return end
+self:tryGetLoginHash()end self:checkVersion(cb)end
+function tryGetLoginHash(self)local onGetHashOk=function()
+local host=(g.loginHash and g.loginHash.host)or(g.server and g.server.host)or"127.0.0.1"
+local port=tonumber(g.loginHash and g.loginHash.port)or tonumber(g.server and g.server.port)or 8160
+if type(g.server)=="table"then g.server.host=host;g.server.port=port end
+local okConn=g.network:connect(host,port)
+if okConn then g.network.mToken="0";self:loginPid()else self.timeId=g.timerManager:addTimer(1,function()self:login()end,nil,1,nil,nil,1)end
+end local onGetHashError=function()self:showReconnectPanel(05,lang("translate_400"))end g.loginProxy:getLoginHash(onGetHashOk,onGetHashError)
 end local function _getMainNetConst()local ok,tmCtx=pcall(require,"core.TMContext")if ok and type(tmCtx)=="table"and type(tmCtx.getMain)=="function"then
 local mc=tmCtx.getMain("netConst")if type(mc)=="table"then return mc end end local gTbl=rawget(_G,"g")
 return type(gTbl)=="table"and gTbl.netConst or nil end local function _isTMModeActive()local ok,tmCtx=pcall(require,"core.TMContext")

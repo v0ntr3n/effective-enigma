@@ -1212,7 +1212,7 @@ setTouchEnabled(false)return b end function createCell2(a)local b=g.baseJsonUI:n
 washItem=nil super.dispose(a)end function updateGift(a,b)local c=g.databaseManager.counsellorWashReader if not a.washItem
 then a.washItem={}local d=a:createCell()a.washItem[0]=d a.listView:pushBackCustomItem(d)for e=1,a.heroInfo.dbItem.xilian_num
 do local f=a:createCell()table.insert(a.washItem,f)a.listView:pushBackCustomItem(f)end end local h=1 local i=0 local j=g.
-databaseManager.counsellorConfigReader:getRowById(1)for k=1,a.heroInfo.dbItem.xilian_num do if b[k].attr_id then local l=a.
+databaseManager.counsellorConfigReader:getRowById(1)for k=1,a.heroInfo.dbItem.xilian_num do if b and b[k]and b[k].attr_id then local l=a.
 washItem[h]:getUIByName("Label_att_name")local m=a.washItem[h]:getUIByName("Label_att_num")local n=g.databaseManager.
 counsellorWashReader:getRowById(b[k].attr_id).affix_id l:setText(g.databaseManager.counsellorWashReader:getRowById(b[k].
 attr_id).des)m:setText(g.databaseManager.affixReader:getShowValue(n,b[k].attr_num))local o=ccc3(g.qualityColourConst.

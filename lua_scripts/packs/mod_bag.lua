@@ -132,8 +132,8 @@ BagConsts[j[1]]if k~=nil and d==k then local l=j[2]h[l]=h[l]+1 break end end g.a
 "zyl_bag_10"),f.buy_storage,BagConsts.BAGNAMEMAP[d]))g.spendManager:spendByInfo(g.priceTypeConst.GOLD,e)sendNotification(g.
 noteConst.BAG_OPENSLOTCALL)end end _B(_M,"openGridmethodName",290,"getCurrentGridNumByBagType",1363,"getGridMaxNum",1362)
 function _onComposeSingle(a,b,c,d)if b=="ok"then g.moduleManager.open(g.panelNameConst.gainSignalItemShowPanel,{type=g.
-priceTypeConst.ITEM,id=d,number=c[2],})end end function _isOpenQuickComposeMulti(a)local b=g.mainData.userdata.currentConfig[
-"arm_compose_multi_openLv"]return g.mainData.userdata.level>=b[1]or g.mainData.userdata.vip>=b[2]end function
+priceTypeConst.ITEM,id=d,number=c[2],})end end function _isOpenQuickComposeMulti(a)local b=g.mainData.userdata.currentConfig and g.mainData.userdata.currentConfig[
+"arm_compose_multi_openLv"]if type(b)~="table"then return false end return g.mainData.userdata.level>=(b[1]or 999)or g.mainData.userdata.vip>=(b[2]or 999)end function
 _onQuickComposeMulti(a,b)if type(b)~="table"then return end local c={}if type(b.items)=="table"then local counts={}for _,tid
 in ipairs(b.items)do local id=tonumber(tid)if id and id>0 then counts[id]=(counts[id]or 0)+1 end end for id,cnt in pairs(
 counts)do table.insert(c,{g.priceTypeConst.ITEM,id,cnt})end else for d,e in pairs(b)do local id=tonumber(d)local cnt=

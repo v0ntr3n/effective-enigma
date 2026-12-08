@@ -215,7 +215,7 @@ devilCopyReader={"devil","devil_copy",true},devilConfigReader={"devil","devil_co
 devilCopyWareReader="ShopWareDevilCopyReader",soaringCopyReader={"soaring","soaring_copy",true},
 soaringConfigReader={"soaring","soaring_config",true},soaringCopyWareReader="ShopWareSoaringCopyReader",
 jobListReader=1,jobSkillReader={"job","job_skill",true},jobSkillFragmentInfoReader={"job","job_skill_fragments",true},
-crossServicedivReader={"cross_servicediv","cross_servicediv",true},activityFamousRaffleReader={"activityFamousRaffleReader","activity","activity_Famousraffle_insidereward",true},
+crossServicedivReader={"cross_servicediv","cross_servicediv",true},activityFamousRaffleReader={"activityFamousRaffleReader","activity","activity_Famousraffle_insidereward",true},famousherosummonReader={"activityFamousRaffleReader","activity","activity_Famousraffle_insidereward",true},
 actNewTKCeremonyTaskRD={"activity","activity_festival_TKCeremony_taskNew",true},worldChampionConfigReader=1,
 worldChampionGradeReader={"world_champion","world_champion_grade",true},worldChampionNpcReader={"world_champion","world_champion_npc",true},
 beautySkillReader=1,beautyReelReader={"beauty","beauty_levelup",true},actBingoTaskRD={"activity","activity_festival_4years_task",true},

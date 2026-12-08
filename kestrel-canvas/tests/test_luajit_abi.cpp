@@ -186,11 +186,16 @@ bool testLua226CompatShimRuntimeBridges() {
                 create = function() return { kind = "empty" } end,
                 createWithBMFont = function(cls, fnt, str) return { kind = "bmf", fnt = fnt, str = str } end,
                 createWithSystemFont = function(cls, str, fnt, sz) return { kind = "sys", str = str, fnt = fnt, sz = sz } end,
+                setString = function(self, ...) assert(select("#", ...) == 1 and type((...)) == "string"); self._s = (...) end,
             },
         }
         axui = {
-            Widget = { addTouchEventListener = function(self, cb) self._cb = cb end },
-            Text   = { setString = function(self, s) self._s = s end, getString = function(self) return self._s end },
+            Widget  = { addTouchEventListener = function(self, cb) self._cb = cb end },
+            Text    = { setString = function(self, ...) assert(select("#", ...) == 1 and type((...)) == "string"); self._s = (...) end, getString = function(self) return self._s end },
+            EditBox = {
+                setPlaceHolder = function(self, ...) assert(select("#", ...) == 1 and type((...)) == "string"); self._ph = (...) end,
+                setText        = function(self, ...) assert(select("#", ...) == 1 and type((...)) == "string"); self._txt = (...) end,
+            },
         }
         tolua = {
             cast = function(obj, typeName) return { casted = obj, targetType = typeName } end
@@ -241,6 +246,16 @@ bool testLua226CompatShimRuntimeBridges() {
         end)
         w._cb(w, TOUCH_EVENT_ENDED)
         assert(gotTarget == 77 and gotEvent == 2)
+
+        assert(select("#", __gclient_sanitize_vn_text("A：B·C・D")) == 1)
+        local eb = setmetatable({}, { __index = axui.EditBox })
+        eb:setPlaceHolder("Nhập tên：6 chữ", "extra")
+        assert(eb._ph == "Nhập tên: 6 chữ")
+        eb:setText(42, "extra")
+        assert(eb._txt == "42")
+        local lbl = setmetatable({}, { __index = ax.Label })
+        lbl:setString(12345)
+        assert(lbl._s == "12345")
 
         return "shim_verified"
     )LUA";

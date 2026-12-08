@@ -178,15 +178,63 @@ pub fn execute_gm_command(
             format!("[GM] VIP level set -> VIP {}", player.vip)
         }
         GmCommand::Level(lv) => {
+            let min_exp = gserver_data::authentic_exp_curve(1)
+                .map(|c| c.total_exp_for_level(lv))
+                .or_else(|| gserver_data::exp_curve_by_id(1).map(|c| c.total_exp_for_level(lv)))
+                .unwrap_or(0);
             player.level = lv;
-            player.exp = 0;
-            let main_hid = player.roster.formation[0];
+            player.exp = min_exp;
+            let main_hid = if player.roster.formation[0] != 0 {
+                player.roster.formation[0]
+            } else {
+                player
+                    .roster
+                    .heroes
+                    .iter()
+                    .find_map(|(&hid, h)| gserver_data::is_protagonist_htid(h.htid).then_some(hid))
+                    .unwrap_or(10_000_001)
+            };
+            let mut main_hero_dto = None;
             if let Some(h) = player.roster.heroes.get_mut(&main_hid) {
                 h.level = lv;
+                h.exp = min_exp;
                 h.recalculate_stats();
+                main_hero_dto = Some((main_hid, h.to_hero_dto()));
             }
             let ff = player.fight_force();
-            client_pushes.push(PlayerState::build_user_update_push([("level", DtoValue::from(lv)), ("exp", DtoValue::from(0u64)), ("fight_force", DtoValue::from(ff))], now_ts));
+            client_pushes.push(PlayerState::build_user_update_push(
+                [
+                    ("level", DtoValue::from(lv)),
+                    ("exp", DtoValue::from(min_exp)),
+                    ("exp_num", DtoValue::from(min_exp)),
+                    ("fight_force", DtoValue::from(ff)),
+                ],
+                now_ts,
+            ));
+            if let Some((mhid, hdto)) = main_hero_dto {
+                client_pushes.push(PushPacket::new(
+                    push::HERO_NEW,
+                    DtoValue::Map(std::collections::BTreeMap::from([(mhid.to_string(), hdto)])),
+                    now_ts,
+                ));
+            }
+            let mut unlocked: std::collections::BTreeSet<u32> = [
+                1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 18, 20, 24, 25, 30, 31, 32,
+                35, 36, 44, 48, 49, 51, 56, 57, 58, 62, 67, 122, 129, 168, 186, 200, 203, 209,
+                220, 221, 237, 239, 242, 244, 246, 247, 249, 250, 251, 252, 253, 254, 256, 262,
+            ]
+            .into_iter()
+            .collect();
+            for &(node_id, req_lv, _req_stage) in *gserver_data::FUNCTION_NODE_RULES {
+                if req_lv > 0 && req_lv < 999 && lv >= req_lv {
+                    unlocked.insert(node_id);
+                }
+            }
+            client_pushes.push(PushPacket::new(
+                push::SWITCH_NEW,
+                DtoValue::Array(unlocked.into_iter().map(DtoValue::from).collect()),
+                now_ts,
+            ));
             town_broadcasts.extend(town_mgr.sync_player_appearance(player, now_ts));
             format!("[GM] Level set -> Lv.{lv} (FightForce={ff})")
         }
@@ -207,7 +255,7 @@ pub fn execute_gm_command(
         GmCommand::Mail { tid, qty } => {
             let (mail, bundle, mail_pushes) = mail_center.send_system_mail(
                 player.uid,
-                1,
+                0,
                 "GM Gift Delivery",
                 format!("GM dispatched item {tid} x{qty} + 500 Gold to your Reward Center."),
                 vec![RewardEntry::Gold(500), RewardEntry::Item { tid, qty }],

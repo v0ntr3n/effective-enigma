@@ -93,7 +93,56 @@ local function _popNested(dotName, tbl)
   end
 end
 
-function P.sm(s) return seeall("game.modules." .. s) end
+function P.sm(s)
+  local baseInit = seeall("game.modules." .. s)
+  return function(modTbl)
+    baseInit(modTbl)
+    local sup = rawget(modTbl, "super")
+    if type(sup) == "table" and dumpFn and setfenvFn and debug and debug.getinfo then
+      local okCtx, TMContext = pcall(require, "core.TMContext")
+      if okCtx and type(TMContext) == "table" then
+        local env = P._tmEnvs[modTbl]
+        if not env then
+          env = setmetatable({ g = TMContext.gProxy }, { __index = modTbl, __newindex = modTbl })
+          P._tmEnvs[modTbl] = env
+        end
+        local grandSup = rawget(sup, "super")
+        local remap = TMContext._remapMainValueToTM
+        for rk, rv in pairs(sup) do
+          if type(rv) ~= "function" and rk ~= "_M" and rk ~= "_NAME" and rk ~= "_PACKAGE" and rk ~= "super" and rk ~= "_ins" and rawget(modTbl, rk) == nil then
+            if grandSup == nil or grandSup[rk] ~= rv then
+              modTbl[rk] = remap and remap(rk, rv) or rv
+            end
+          end
+        end
+        local bcMap = P._smBcCache
+        if not bcMap then bcMap = setmetatable({}, { __mode = "k" }); P._smBcCache = bcMap end
+        for k, fn in pairs(sup) do
+          if type(fn) == "function" and k ~= "new" and k ~= "create" and k ~= "extend" and k ~= "extend_table" and rawget(modTbl, k) == nil then
+            if grandSup == nil or grandSup[k] ~= fn then
+              local info = debug.getinfo(fn, "u")
+              if info and info.nups == 0 then
+                local bc = bcMap[fn]
+                if bc == nil then
+                  local okD, dumped = pcall(dumpFn, fn)
+                  bc = (okD and type(dumped) == "string") and dumped or false
+                  bcMap[fn] = bc
+                end
+                if bc then
+                  local cloned = loadstringFn(bc)
+                  if cloned then
+                    setfenvFn(cloned, env)
+                    modTbl[k] = cloned
+                  end
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+end
 function P.su(s) return seeall("ui." .. s) end
 function P.rm(s) return require("game.modules." .. s) end
 function P.rt(s) return require("game.game_TM.modules_TM." .. s) end

@@ -275,9 +275,9 @@ image_itemBg=a._panel:getUIByName("Image_item_bg")a.img_bottleEnd=a._panel:getUI
 _panel:getUIByName("Label_num3")a._lb_copper=a._panel:getUIByName("Label_num4")a._img_copper=a._panel:getUIByName(
 "Image_coin")a.panel_bottle=a._panel:getUIByName("Button_level")a.button_back=a._panel:getUIByName("Button_back")a.
 _lb_class=a._panel:getUIByName("Label_pinji")a._lb_gift=UIHelper:seekWidgetByName(a._panel,"Label_attr_name_gift")a.
-_lb_giftNum=UIHelper:seekWidgetByName(a._panel,"Label_attr_after_gift")a.panelThree=a._panel:getUIByName("Panel_3")a.
-giftRedPoint=a._panel:getUIByName("Image_redpoint")a.labelUp=a._panel:getUIByName("Label_up")g.util.addLabelStroke(a.
-labelUp,ccc3(0x9e,0x29,0x1b))g.util.addLabelStroke(a.label_level_before)g.util.addLabelStroke(a.label_level_after)if a.
+_lb_giftNum=UIHelper:seekWidgetByName(a._panel,"Label_attr_after_gift")a.panelThree=UIHelper:seekWidgetByName(a._panel,"Panel_3")a.
+giftRedPoint=UIHelper:seekWidgetByName(a._panel,"Image_redpoint")a.labelUp=UIHelper:seekWidgetByName(a._panel,"Label_up")if a.labelUp then g.util.addLabelStroke(a.
+labelUp,ccc3(0x9e,0x29,0x1b))end g.util.addLabelStroke(a.label_level_before)g.util.addLabelStroke(a.label_level_after)if a.
 _lb_gift then g.util.addLabelStroke(a._lb_gift)end if a._lb_giftNum then g.util.addLabelStroke(a._lb_giftNum)end g.util.
 addLabelStroke(a.label_attr_all)for d=1,6 do a["panel_rank"..d]=a._panel:getUIByName("Panel_effect"..d)a["image_rankBg2"
 ..d]=a._panel:getUIByName("Image_heartbg2_stone"..d)a["image_rankIcon2"..d]=a._panel:getUIByName("Image_"..d.."l")a[
@@ -1139,12 +1139,12 @@ _sightPanel:getContentSize())a._touchObj:setTouchEnabled(true)a:addChild(a._touc
 TiledMapTouchControl:new()a._touchControl:regTouchObject(a._touchObj,a:getMoveScaObj(),a._priority)a._touchControl:
 regTouchEventCall(a,a.onTouchesBegan,a.onTouchesMoved,a.onTouchesEnded)a._touchControl:regTouchAct(a,a._onMovingAct,a.
 _onScaleAct,a._onTouchPoint)a._touchControl:regBoundAct(a,a.getAdaptMapBound)end function getMoveScaObj(a)return a end
-function getMapScaRatio(a)return a:getMoveScaObj():getScale()end function setClickSwitch(a,b)a._touchControl.isClick=b
+function getMapScaRatio(a)return a:getMoveScaObj():getScale()end function setClickSwitch(a,b)if a._touchControl then a._touchControl.isClick=b end
 end _B(_M,"getAdaptMapBound",2)function setNoTouchPoint(a,b)a._noTouchPointFlag=b end function setIsNoStopMoving(a,b)a.
 _isNoStopMoving=b if a._touchControl then a._touchControl:setIsNoStopMoving(b)end end _B(_M,"onTouchesBegan",103,
 "onTouchesMoved",103)function onTouchesEnded(a,b,c)a._tiledCamera:resetCameraStartPos()end function _onMovingAct(a,b,c)a
-._tiledCamera:updateCameraPosForTouch(c)end function setScaleAct(a,b)a._touchControl:setScaleAct(b)a._tiledCamera:
-resetCameraStartPos()end function _onScaleAct(a,b,c,d,e)a:_pinWorldToScreen(b,c,d,e)a:onMapScaling(d,e)end function
+._tiledCamera:updateCameraPosForTouch(c)end function setScaleAct(a,b)if a._touchControl then a._touchControl:setScaleAct(b)end if a._tiledCamera then a._tiledCamera:
+resetCameraStartPos()end end function _onScaleAct(a,b,c,d,e)a:_pinWorldToScreen(b,c,d,e)a:onMapScaling(d,e)end function
 _pinWorldToScreen(a,b,c,d,e)local f=d-e local g=ccp(a:getPosition())a._bound=a:getAdaptMapBound()local h,i,j,k=a._bound.
 maxBound_x,a._bound.minBound_x,a._bound.maxBound_y,a._bound.minBound_y local l=ccp(g.x+b.x*f,g.y+b.y*f)if l.x>h then l.x
 =h end if l.x<i then l.x=i end if l.y>j then l.y=j end if l.y<k then l.y=k end a:setPosition(l)a:onMapMoving()end _B(_M,

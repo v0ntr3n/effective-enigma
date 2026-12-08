@@ -8,6 +8,7 @@ use std::sync::LazyLock;
 pub mod authentic_db;
 pub mod bt_decrypt;
 pub mod bt_row;
+pub mod combat_calc;
 pub mod generated_consts;
 pub mod generated_hero_skills;
 pub mod generated_m3_tables;
@@ -61,6 +62,12 @@ pub use bt_decrypt::{
     resolve_relative_asset_path, DecryptResult, DecryptStatus, BT_DECRYPT_HEADER_SIZE,
     BT_DECRYPT_MAGIC, BT_DEFAULT_KEY_TABLES, BT_KEY_TABLE_COUNT, BT_MAX_KEY_INDEX,
     BT_MAX_KEY_LENGTH,
+};
+pub use combat_calc::{
+    is_qa_test_hero_htid, per_add_affix, per_final_affix, percent_final_affix, AuthenticGameDb,
+    BuddyStatRow, BuddyUpgradeRow, DressHeroStatRow, EquipStatRow, EquippedItemInput,
+    FashionStatRow, HeroCalcInput, HeroCombatStats, HeroDestinyNodeRow, HeroGiftRow, HeroStatRow,
+    SquadCalcInput, SquadCalcOutput, SuitStatRow, UnionStatRow, COMBAT_KEY_LIST,
 };
 pub use generated_consts::{
     BAG_LIMITS, CURRENT_VERSION_LEVEL_LIMIT, DEFAULT_STARTER_TOWN_ID, GEAR_SUITS,

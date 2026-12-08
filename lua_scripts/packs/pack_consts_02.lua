@@ -1209,8 +1209,7 @@ treasureShopBuyPanel="game.game_TM.modules_TM.shop.treasureShop.TreasureShopBuyP
 "game.game_TM.modules_TM.worldChampion.WorldChampionPreViewFashionPanel",worldChampionZhuWeiPreRewardPanel=
 "game.game_TM.modules_TM.worldChampion.WorldChampionZhuWeiPreRewardPanel",},})end end,true)_R(
 "game/game_TM/consts_TM/SceneNameConst",function()return function(...)local TMContext=require("core.TMContext")module(
-...,const)TMContext.deriveConst(_M,"game.consts.SceneNameConst",{deleted={"mainScene_TM","superMapFodderBattleScene",
-"tmArenaFightScene","tmFriendFightScene",},overrides={clanBattleBossFightScene=
+...,const)TMContext.deriveConst(_M,"game.consts.SceneNameConst",{deleted={},overrides={clanBattleBossFightScene=
 "game.game_TM.modules_TM.fight.scene.ClanBattleBossFightScene",copyDailyFightScene=
 "game.modules.fight.scene.CopyDailyTimeFightScene",dotaEliteFightScene=
 "game.modules.fight.scene.DotaEliteFightTimeScene",dotaFightScene="game.modules.fight.scene.DotaFightTimeScene",

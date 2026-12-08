@@ -309,7 +309,7 @@ if self.addEventListener then return self:addEventListener(function(sender,ev)_i
 end)end end,})end if axui.TextField then _installDefaults(axui.TextField,{addEventListenerTextField=function(self,target,selector)
 if self.addEventListener then return self:addEventListener(function(sender,ev)_invokeLegacyWidgetCb(target,selector,sender,tonumber(ev)or 0)
 end)end end,})end do local _ccAliases={CCNode="Node",CCLayer="Layer",CCLayerColor="LayerColor",CCLayerGradient="LayerGradient",
-CCScene="Scene",CCSprite="Sprite",CCSpriteFrame="SpriteFrame",CCSpriteBatchNode="SpriteBatchNode",
+CCScene="Scene",CCSprite="Sprite",CCSpriteFrame="SpriteFrame",CCSpriteBatchNode="SpriteBatchNode",CCBatchNode="SpriteBatchNode",
 CCLabelTTF="Label",CCLabelBMFont="Label",CCLabelAtlas="LabelAtlas",CCProgressTimer="ProgressTimer",CCClippingNode="ClippingNode",CCDrawNode="DrawNode",
 CCRenderTexture="RenderTexture",CCMenu="Menu",CCMenuItem="MenuItem",CCMenuItemLabel="MenuItemLabel",CCMenuItemSprite="MenuItemSprite",CCMenuItemImage="MenuItemImage",
 CCTMXTiledMap="FastTMXTiledMap",CCParticleSystemQuad="ParticleSystemQuad",CCAction="Action",CCFiniteTimeAction="FiniteTimeAction",CCActionInterval="ActionInterval",
@@ -323,7 +323,7 @@ CCEaseBackIn="EaseBackIn",CCEaseBackOut="EaseBackOut",CCEaseBackInOut="EaseBackI
 CCEaseElasticIn="EaseElasticIn",CCEaseElasticOut="EaseElasticOut",CCEaseElasticInOut="EaseElasticInOut",
 CCEaseExponentialIn="EaseExponentialIn",CCEaseExponentialOut="EaseExponentialOut",CCEaseExponentialInOut="EaseExponentialInOut",
 }for ccName,axName in pairs(_ccAliases)do if rawget(_G,ccName)==nil and ax and ax[axName]~=nil then
-rawset(_G,ccName,ax[axName])end end end if ccs.ArmatureAnimation and ccs.ArmatureAnimation.play then
+rawset(_G,ccName,ax[axName])end end if rawget(_G,"CCBatchNode")==nil then rawset(_G,"CCBatchNode",rawget(_G,"CCSpriteBatchNode"))end end if ccs.ArmatureAnimation and ccs.ArmatureAnimation.play then
 local origArmPlay=ccs.ArmatureAnimation.play _setClsMethod(ccs.ArmatureAnimation,"play",function(self,name,durationTo,arg3,arg4)
 if arg4~=nil then return origArmPlay(self,name,durationTo or-1,arg4)end if arg3~=nil then return origArmPlay(self,name,durationTo or-1,arg3)end
 if durationTo~=nil then return origArmPlay(self,name,durationTo)end return origArmPlay(self,name)end)end

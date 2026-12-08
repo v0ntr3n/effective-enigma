@@ -788,7 +788,7 @@ initConfigData and a.initConfigData[b]or nil end return a.configData[b]end _B(_M
 a,b,c)a._isConfig=true local d=function(b,c)a:onSetVaConfig(b,c)end g.network:sendMsg(g.netConst_TM.
 CS_USER_SET_VA_CONFIG,d,{b,c})end _B(_M,"onSetVaConfig",5577)end)_R("game/game_TM/gamedata_TM/CopyData",function(...)
 module(...,seeall("game.gamedata.CopyData"),_PS)_isTM=true _autoAtk=false _isIgnoreFunctionOpen=false function
-checkCopyChapterHasOpen(a,b)b=tonumber(b)local c=a:_db().copyChapterReader:getCopyChapterInfoById(b)if c.requireChapters
+checkCopyChapterHasOpen(a,b)b=tonumber(b)if not b then return false end local c=a:_db().copyChapterReader:getCopyChapterInfoById(b)if not c then return false end if b==1001 then return true end if c.requireChapters
 and#c.requireChapters>0 then for d,e in ipairs(c.requireChapters)do if not a:checkCopyChapterIsFinished(e)then return
 false end end end if not a.normalChapterList and not a.eliteChapterList then return true end if a.normalChapterList[b]or
 (a.eliteChapterList and a.eliteChapterList[b])then return a:checkCopyChapterLevelLimit(b)or a:checkCopyChapterFcLimit(b)
@@ -1422,10 +1422,8 @@ ipairs(self["arming"])do local arm=armInfo["armingDetail"][tostring(7)]if(arm)th
 end function getAllPets(self)local t={}for index,armInfo in ipairs(self["arming"])do local arm=armInfo["armingDetail"][
 tostring(8)]if(arm)then table.insert(t,arm)end end return t end function getAllGodArms(self)local t={}for index,armInfo
 in ipairs(self["arming"])do local arm=armInfo["armingDetail"][tostring(9)]if(arm)then table.insert(t,arm)end end return
-t end function getAllYanWu(self)local t={}for index,yanWuInfo in ipairs(self["yanWu"])do for pos=1,g.mainData_TM.
-userdata.currentConfig["yanwu_num"]do local item=yanWuInfo:getItem(pos)if(item)then table.insert(t,item)end end end
-return t end function getAllYanWuSoul(self)local t={}for index,yanWuInfo in ipairs(self["yanWu"])do for pos=1,g.
-mainData_TM.userdata.currentConfig["yanwu_num"]do local item=yanWuInfo:getItem(pos)if(item)then for pos,yanWuSoulItem in
+t end function getAllYanWu(self)local t={}local md=(self._mainData and self:_mainData())or g.mainData local yn=(md and md.userdata and md.userdata.currentConfig and md.userdata.currentConfig["yanwu_num"])or 8 for index,yanWuInfo in ipairs(self["yanWu"])do for pos=1,yn do local item=yanWuInfo:getItem(pos)if(item)then table.insert(t,item)end end end
+return t end function getAllYanWuSoul(self)local t={}local md=(self._mainData and self:_mainData())or g.mainData local yn=(md and md.userdata and md.userdata.currentConfig and md.userdata.currentConfig["yanwu_num"])or 8 for index,yanWuInfo in ipairs(self["yanWu"])do for pos=1,yn do local item=yanWuInfo:getItem(pos)if(item)then for pos,yanWuSoulItem in
 pairs(item.yanwu_soul_slot_map or{})do table.insert(t,yanWuSoulItem)end end end end return t end function
 getAllSoulJade(self)local t={}for index,soulJadeInfo in ipairs(self["soulJade"])do local item=soulJadeInfo:getItem(1)if(
 item)then table.insert(t,item)end end return t end function getAllSoulStone(self)local t={}for index,soulStoneInfo in
@@ -1437,7 +1435,7 @@ return self["soulJadeQiGift"]or{}end function addSoulJadePowGift(self,giftId)sel
 newSoulPow self["soulPower"]=math.max(socre,0)end function calSoulJadePow(self,soulPow,newSoulPow)local socre=self[
 "soulJadeQi"]-soulPow+newSoulPow self["soulJadeQi"]=math.max(socre,0)end function addSoulPowGift(self,giftId)self[
 "soulPowerGift"][#self["soulPowerGift"]+1]=giftId end function getAllSpirits(self)local t={}for index,spiritInfo in
-ipairs(self["spirit"])do for pos=1,g.mainData_TM.userdata.currentConfig["spirit_open_num"]do local item=spiritInfo:
+ipairs(self["spirit"])do local sn=(g.mainData_TM and g.mainData_TM.userdata and g.mainData_TM.userdata.currentConfig and g.mainData_TM.userdata.currentConfig["spirit_open_num"])or 8 for pos=1,sn do local item=spiritInfo:
 getItem(pos)if(item)then table.insert(t,item)end end end return t end function getAllBingFus(self)local t={}for pos,info
 in ipairs(self["bingfu"])do table.insert(t,info:getItem(pos))end return t end function getAllBingShus(self)local t={}for
 pos,info in ipairs(self["bingShu"])do if info:getItem()then table.insert(t,info:getItem(pos))end end return t end

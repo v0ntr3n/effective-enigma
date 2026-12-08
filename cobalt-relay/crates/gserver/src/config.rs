@@ -4,7 +4,40 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use gserver_player::{StarterHeroSeed, StarterItemSeed, StarterPackConfig};
+
+/// Formats `unix_secs` as a 14-digit `"YYYYMMDD080000"` UTC date string so 7-day open-server
+/// activities (`ActStarLevelData:isopen()`, `ActStarRainData`, `OpenCarnival`) stay within
+/// their active window on newly booted servers.
+pub fn format_open_server_time_for_ts(unix_secs: u64) -> String {
+    // Howard Hinnant's civil_from_days algorithm (UTC)
+    let z = (unix_secs / 86_400) as i64 + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = (yoe as i64) + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = if m <= 2 { y + 1 } else { y };
+    format!("{:04}{:02}{:02}080000", year.clamp(2020, 9999), m, d)
+}
+
+/// Normalizes legacy hardcoded `server_open_time` defaults (`"20261124080000"` / `"20261124090000"`)
+/// or malformed `<14`-digit strings to today's `"YYYYMMDD080000"`.
+pub fn normalize_live_server_open_time(raw: &str, now_ts: u64) -> String {
+    if raw.len() < 14
+        || !raw.bytes().take(14).all(|b| b.is_ascii_digit())
+        || matches!(raw, "20261124080000" | "20261124090000")
+    {
+        format_open_server_time_for_ts(now_ts)
+    } else {
+        raw[..14].to_string()
+    }
+}
 
 /// Unified runtime configuration for both HTTP MAPI/Auth and TCP AMF3 Game Server listeners.
 #[derive(Clone, Debug)]
@@ -36,7 +69,12 @@ impl Default for DaemonConfig {
             copper: 10_000_000,
             execution: 300,
             energy: 150,
-            server_open_time: "20261124080000".to_string(),
+            server_open_time: format_open_server_time_for_ts(
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(1_796_000_000),
+            ),
             default_group_id: "2900161".to_string(),
             server_id: 2900161,
             companion_heroes: vec![

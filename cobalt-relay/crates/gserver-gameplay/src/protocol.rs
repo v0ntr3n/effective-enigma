@@ -137,6 +137,7 @@ pub mod push {
     pub const ARENA_DATA_REFRESH: &str = "re.arena.dataRefresh";
     pub const TM_ARENA_DATA_REFRESH: &str = "tmRe.arena.dataRefresh";
     pub const ACTIVITY_NEW_CONF: &str = "re.activity.newConf";
+    pub const SWITCH_NEW: &str = "sc.switch.newSwitch";
 }
 
 #[derive(Clone, PartialEq)]

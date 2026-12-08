@@ -917,6 +917,7 @@ fn reborn_kind_for_method(m: &str) -> Option<(RefineryRebornKind, bool, bool)> {
 
 #[derive(Clone, Copy)]
 enum HeroTierField {
+    Red,
     Gold,
     DarkGold,
     PurpleGold,
@@ -928,7 +929,12 @@ enum HeroTierField {
 
 impl HeroTierField {
     fn roll(self, h: &mut HeroInstance) {
+        if matches!(self, Self::Red) {
+            h.evolve_level = h.evolve_level.saturating_add(1);
+            return;
+        }
         let (rank, level) = match self {
+            Self::Red => unreachable!(),
             Self::Gold => (&mut h.gold_rank, &mut h.gold_level),
             Self::DarkGold => (&mut h.dark_gold_rank, &mut h.dark_gold_level),
             Self::PurpleGold => (&mut h.purple_gold_rank, &mut h.purple_gold_level),
@@ -952,6 +958,8 @@ struct QualityTierSpec {
     forge_tag: &'static str,
     hero_field: HeroTierField,
     equip_rank_key: &'static str,
+    equip_level_key: &'static str,
+    route_key: Option<&'static str>,
     gift_key: Option<&'static str>,
 }
 
@@ -961,6 +969,8 @@ const QUALITY_TIER_SPECS: &[QualityTierSpec] = &[
         forge_tag: "IronGold",
         hero_field: HeroTierField::IronGold,
         equip_rank_key: "iron_gold_rank",
+        equip_level_key: "iron_gold_level",
+        route_key: Some("iron_gold_route"),
         gift_key: Some("iron_gold_gift"),
     },
     QualityTierSpec {
@@ -968,6 +978,8 @@ const QUALITY_TIER_SPECS: &[QualityTierSpec] = &[
         forge_tag: "GildGold",
         hero_field: HeroTierField::GildGold,
         equip_rank_key: "gild_gold_rank",
+        equip_level_key: "gild_gold_level",
+        route_key: Some("gild_gold_route"),
         gift_key: Some("gild_gold_gift"),
     },
     QualityTierSpec {
@@ -975,6 +987,8 @@ const QUALITY_TIER_SPECS: &[QualityTierSpec] = &[
         forge_tag: "NirvanaGold",
         hero_field: HeroTierField::NirvanaGold,
         equip_rank_key: "nirvana_gold_rank",
+        equip_level_key: "nirvana_gold_level",
+        route_key: Some("nirvana_gold_route"),
         gift_key: Some("nirvana_gold_gift"),
     },
     QualityTierSpec {
@@ -982,6 +996,8 @@ const QUALITY_TIER_SPECS: &[QualityTierSpec] = &[
         forge_tag: "TrayGold",
         hero_field: HeroTierField::NirvanaGold,
         equip_rank_key: "nirvana_gold_rank",
+        equip_level_key: "nirvana_gold_level",
+        route_key: Some("nirvana_gold_route"),
         gift_key: Some("nirvana_gold_gift"),
     },
     QualityTierSpec {
@@ -989,6 +1005,8 @@ const QUALITY_TIER_SPECS: &[QualityTierSpec] = &[
         forge_tag: "ColorGold",
         hero_field: HeroTierField::ColorGold,
         equip_rank_key: "color_gold_rank",
+        equip_level_key: "color_gold_level",
+        route_key: Some("color_gold_route"),
         gift_key: Some("color_gold_gift"),
     },
     QualityTierSpec {
@@ -996,6 +1014,8 @@ const QUALITY_TIER_SPECS: &[QualityTierSpec] = &[
         forge_tag: "PurpleGold",
         hero_field: HeroTierField::PurpleGold,
         equip_rank_key: "purple_gold_rank",
+        equip_level_key: "purple_gold_level",
+        route_key: Some("purple_gold_route"),
         gift_key: None,
     },
     QualityTierSpec {
@@ -1003,6 +1023,17 @@ const QUALITY_TIER_SPECS: &[QualityTierSpec] = &[
         forge_tag: "DarkGold",
         hero_field: HeroTierField::DarkGold,
         equip_rank_key: "dark_gold_rank",
+        equip_level_key: "dark_gold_level",
+        route_key: None,
+        gift_key: None,
+    },
+    QualityTierSpec {
+        prefix: "heroRed.",
+        forge_tag: "Red",
+        hero_field: HeroTierField::Red,
+        equip_rank_key: "red_rank",
+        equip_level_key: "red_level",
+        route_key: None,
         gift_key: None,
     },
     QualityTierSpec {
@@ -1010,17 +1041,29 @@ const QUALITY_TIER_SPECS: &[QualityTierSpec] = &[
         forge_tag: "Gold",
         hero_field: HeroTierField::Gold,
         equip_rank_key: "gold_rank",
+        equip_level_key: "gold_level",
+        route_key: None,
         gift_key: None,
     },
 ];
 
 fn match_quality_tier(m: &str) -> Option<(&'static QualityTierSpec, bool)> {
-    if m.starts_with("forge.to") {
-        let spec = QUALITY_TIER_SPECS
+    if let Some(rest) = m
+        .strip_prefix("forge.to")
+        .or_else(|| m.strip_prefix("forge.oneKeyTo"))
+        .or_else(|| m.strip_prefix("forge.choose"))
+        .or_else(|| m.strip_prefix("forge.add"))
+        .or_else(|| m.strip_prefix("forge.reset"))
+    {
+        if let Some(spec) = QUALITY_TIER_SPECS
             .iter()
-            .find(|s| m.contains(s.forge_tag))
-            .unwrap_or(&QUALITY_TIER_SPECS[QUALITY_TIER_SPECS.len() - 1]);
-        return Some((spec, true));
+            .find(|s| rest.starts_with(s.forge_tag))
+        {
+            return Some((spec, true));
+        }
+        if m.starts_with("forge.to") || m.starts_with("forge.oneKeyTo") {
+            return Some((&QUALITY_TIER_SPECS[QUALITY_TIER_SPECS.len() - 1], true));
+        }
     }
     QUALITY_TIER_SPECS
         .iter()
@@ -1028,7 +1071,145 @@ fn match_quality_tier(m: &str) -> Option<(&'static QualityTierSpec, bool)> {
         .map(|s| (s, false))
 }
 
+fn apply_item_tier_promotion(
+    it: &mut BagItem,
+    spec: &QualityTierSpec,
+    m: &str,
+    arg1_u32: u32,
+) {
+    if m.starts_with("forge.choose") && m.contains("Route") {
+        let rk = spec.route_key.unwrap_or("color_gold_route");
+        it.va_item_text.insert(rk.into(), PlayerJson::from(arg1_u32.max(1)));
+        return;
+    }
+    if m.starts_with("forge.reset") && m.contains("Gift") {
+        if let Some(gk) = spec.gift_key {
+            it.va_item_text.insert(format!("va_{gk}"), PlayerJson::empty_object());
+        }
+        return;
+    }
+    if m.starts_with("forge.add") && m.contains("Gift") {
+        let gk = spec.gift_key.unwrap_or("color_gold_gift");
+        let va_key = format!("va_{gk}");
+        let mut gmap = it
+            .va_item_text
+            .get(&va_key)
+            .and_then(PlayerJson::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let k = arg1_u32.max(1).to_string();
+        let cur = gmap.get(&k).and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
+        gmap.insert(k, PlayerJson::from(cur.saturating_add(1)));
+        it.va_item_text.insert(va_key, PlayerJson::Object(gmap));
+        return;
+    }
+
+    let cur_rank = it
+        .va_item_text
+        .get(spec.equip_rank_key)
+        .and_then(PlayerJson::as_i64)
+        .unwrap_or(0)
+        .max(0) as u32;
+    let cur_level = it
+        .va_item_text
+        .get(spec.equip_level_key)
+        .and_then(PlayerJson::as_i64)
+        .unwrap_or(0)
+        .max(0) as u32;
+    let mut next_rank = cur_rank;
+    let mut next_level = cur_level.saturating_add(1);
+    if next_level >= 5 {
+        next_rank = next_rank.saturating_add(1);
+        next_level = 0;
+    } else {
+        next_rank = next_rank.max(1);
+    }
+
+    it.va_item_text
+        .insert(spec.equip_rank_key.into(), PlayerJson::from(next_rank));
+    it.va_item_text
+        .insert(spec.equip_level_key.into(), PlayerJson::from(next_level));
+    if let Some(rk) = spec.route_key {
+        it.va_item_text
+            .entry(rk.into())
+            .or_insert_with(|| PlayerJson::from(1u32));
+    }
+    match spec.forge_tag {
+        "Red" => {
+            it.va_item_text.insert("star_level".into(), PlayerJson::from(next_rank));
+            it.va_item_text.insert("godArm_red_rank".into(), PlayerJson::from(next_rank));
+            it.va_item_text.insert("godAnimal_red_rank".into(), PlayerJson::from(next_rank));
+            it.va_item_text.insert("godAnimal_red_level".into(), PlayerJson::from(next_level));
+            it.va_item_text.insert("topAnimal_red_rank".into(), PlayerJson::from(next_rank));
+            it.va_item_text.insert("topAnimal_red_level".into(), PlayerJson::from(next_level));
+        }
+        "Gold" => {
+            it.va_item_text.insert("godArm_gold_rank".into(), PlayerJson::from(next_rank));
+            it.va_item_text.insert("godAnimal_gold_rank".into(), PlayerJson::from(next_rank));
+            it.va_item_text.insert("godAnimal_gold_level".into(), PlayerJson::from(next_level));
+            it.va_item_text.insert("topAnimal_gold_rank".into(), PlayerJson::from(next_rank));
+            it.va_item_text.insert("topAnimal_gold_level".into(), PlayerJson::from(next_level));
+        }
+        _ => {}
+    }
+}
+
+fn promote_item_quality_tier_anywhere(
+    p: &mut PlayerProfile,
+    tid_u64: u64,
+    spec: &QualityTierSpec,
+    m: &str,
+    arg1_u32: u32,
+) -> Result<Vec<BagItem>, PlayerError> {
+    let mut bag_upserted = Vec::new();
+    let mut found = false;
+    if let Some(gid) = resolve_bag_gid(p, tid_u64) {
+        if let Some(bt) = BagType::from_gid(gid) {
+            if let Some(it) = p.inventory.bags.get_mut(&bt).and_then(|s| s.get_mut(&gid)) {
+                apply_item_tier_promotion(it, spec, m, arg1_u32);
+                bag_upserted.push(it.clone());
+                found = true;
+            }
+        }
+    }
+    if !found {
+        for sm in p
+            .formation
+            .arming
+            .values_mut()
+            .chain(p.formation.spirit.values_mut())
+        {
+            for it in sm.values_mut() {
+                if it.item_id == tid_u64 || (it.gid > 0 && u64::from(it.gid) == tid_u64) {
+                    apply_item_tier_promotion(it, spec, m, arg1_u32);
+                    found = true;
+                }
+            }
+        }
+    }
+    if !found {
+        for it in p
+            .formation
+            .godanimal
+            .values_mut()
+            .flatten()
+            .chain(p.formation.topanimal.values_mut().flatten())
+        {
+            if it.item_id == tid_u64 || (it.gid > 0 && u64::from(it.gid) == tid_u64) {
+                apply_item_tier_promotion(it, spec, m, arg1_u32);
+                found = true;
+            }
+        }
+    }
+    if !found {
+        return Err(PlayerError::ItemNotFound(tid_u64.to_string()));
+    }
+    p.recalculate_fight_force();
+    Ok(bag_upserted)
+}
+
 fn handle_quality_promotion(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> RpcResult {
+    let _ = bump_item_va_u32_anywhere;
     let (spec, is_forge_to) = match_quality_tier(m)?;
     let target = arg_i64(req, 0).unwrap_or(0);
     if target <= 0 {
@@ -1037,65 +1218,59 @@ fn handle_quality_promotion(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> 
     let tid_u64 = target as u64;
     let is_gift_add = m.contains("addHero") && m.ends_with("Gift");
     let is_gift_reset = m.contains("resetHero") && m.ends_with("Gift");
-    let equip_rank_key = if is_forge_to && m.contains("Red") && !m.contains("Gold") {
-        "red_rank"
-    } else {
-        spec.equip_rank_key
-    };
-    let gift_id_arg = arg_i64(req, 1).unwrap_or(1).max(1).to_string();
+    let is_item_aux = is_forge_to
+        && (m.starts_with("forge.choose")
+            || m.starts_with("forge.add")
+            || m.starts_with("forge.reset"));
+    let arg1_u32 = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
+    let gift_id_arg = arg1_u32.to_string();
     let now_ts = ctx.now_ts;
 
     ctx.mutate_sync(
         |p| {
-            let has_hero = p.heroes.contains_key(&tid_u64);
-            let has_bag = resolve_bag_gid(p, tid_u64).is_some_and(|gid| {
-                BagType::from_gid(gid)
-                    .is_some_and(|bt| p.inventory.bags.get(&bt).and_then(|s| s.get(&gid)).is_some())
-            });
-            let has_equipped = p
-                .formation
-                .arming
-                .values()
-                .any(|sm| sm.values().any(|it| it.item_id == tid_u64));
-            if !has_hero && !has_bag && !has_equipped {
+            let has_hero = !is_forge_to && p.heroes.contains_key(&tid_u64);
+            let has_item = resolve_any_item_id(p, tid_u64).is_some();
+            if !has_hero && !has_item && !p.heroes.contains_key(&tid_u64) {
                 return Err(if is_forge_to {
                     PlayerError::ItemNotFound(tid_u64.to_string())
                 } else {
                     PlayerError::HeroNotFound(tid_u64)
                 });
             }
-            if !is_gift_add && !is_gift_reset && m != "heroGold.activateTask" {
+            if !is_gift_add && !is_gift_reset && !is_item_aux && m != "heroGold.activateTask" {
                 p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
             }
-            if let Some(h) = p.heroes.get_mut(&tid_u64) {
-                if m == "heroGold.activateTask" {
-                    h.gold_status = 1;
-                } else if m == "heroGold.receiveTask" {
-                    h.gold_status = 2;
-                    h.gold_rank = h.gold_rank.max(1);
-                } else if is_gift_add || is_gift_reset {
-                    let tier_key = spec.gift_key.unwrap_or("color_gold_gift");
-                    let cfg_key = format!("hero_gift_{tid_u64}_{tier_key}");
-                    if is_gift_reset {
-                        p.va_config.insert(cfg_key, PlayerJson::empty_object());
+            if !is_forge_to || !has_item {
+                if let Some(h) = p.heroes.get_mut(&tid_u64) {
+                    if m == "heroGold.activateTask" {
+                        h.gold_status = 1;
+                    } else if m == "heroGold.receiveTask" {
+                        h.gold_status = 2;
+                        h.gold_rank = h.gold_rank.max(1);
+                    } else if is_gift_add || is_gift_reset {
+                        let tier_key = spec.gift_key.unwrap_or("color_gold_gift");
+                        let cfg_key = format!("hero_gift_{tid_u64}_{tier_key}");
+                        if is_gift_reset {
+                            p.va_config.insert(cfg_key, PlayerJson::empty_object());
+                        } else {
+                            let mut gmap = p
+                                .va_config
+                                .get(&cfg_key)
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
+                            let cur = gmap.get(&gift_id_arg).and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
+                            gmap.insert(gift_id_arg, PlayerJson::from(cur.saturating_add(1)));
+                            p.va_config.insert(cfg_key, PlayerJson::Object(gmap));
+                        }
                     } else {
-                        let mut gmap = p
-                            .va_config
-                            .get(&cfg_key)
-                            .and_then(PlayerJson::as_object)
-                            .cloned()
-                            .unwrap_or_default();
-                        let cur = gmap.get(&gift_id_arg).and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
-                        gmap.insert(gift_id_arg, PlayerJson::from(cur.saturating_add(1)));
-                        p.va_config.insert(cfg_key, PlayerJson::Object(gmap));
+                        spec.hero_field.roll(h);
                     }
-                } else {
-                    spec.hero_field.roll(h);
+                    p.recalculate_fight_force();
+                    return Ok((BagDelta::new(), ()));
                 }
-                p.recalculate_fight_force();
-                return Ok((BagDelta::new(), ()));
             }
-            let upserted = bump_item_va_u32_anywhere(p, tid_u64, equip_rank_key)?;
+            let upserted = promote_item_quality_tier_anywhere(p, tid_u64, spec, m, arg1_u32)?;
             Ok((bag_delta_from_upserted(upserted), ()))
         },
         |updated, ()| {
@@ -2406,9 +2581,24 @@ pub fn try_handle_player_rpc(
 
         "ploy.getInfo" => ctx.read_profile(|p| {
             let state = p.va_config.get("tm_ploy").and_then(PlayerJson::as_object);
-            let ploys = state.and_then(|s| s.get("ploys")).map(player_json_to_amf3).unwrap_or_else(Value::empty_array);
-            let slot = state.and_then(|s| s.get("slot")).map(player_json_to_amf3).unwrap_or_else(Value::empty_array);
-            vmap!("ploys" => ploys, "slot" => slot)
+            let ploys = state
+                .and_then(|s| s.get("ploys"))
+                .map(player_json_to_amf3)
+                .unwrap_or_else(Value::empty_array);
+            let raw_slot = state.and_then(|s| s.get("slot")).and_then(PlayerJson::as_object);
+            let slot_entries: Vec<(String, Value)> = (1..=5u32)
+                .map(|idx| {
+                    let k = idx.to_string();
+                    let pid = raw_slot
+                        .and_then(|m| m.get(&k))
+                        .and_then(PlayerJson::as_i64)
+                        .unwrap_or(0)
+                        .max(0) as i32;
+                    (k, Value::Int(pid))
+                })
+                .collect();
+            let slot_val = Value::map(slot_entries);
+            vmap!("ploys" => ploys, "slot" => slot_val.clone(), "slots" => slot_val)
         }),
 
         "ploy.getPloy" | "ploy.upgradePloy" | "ploy.equipPloy" | "ploy.removePloy" | "ploy.transPloy" => {
@@ -4154,6 +4344,536 @@ pub fn try_handle_player_rpc(
                 },
             )
         }
+
+        // ------------------------------------------------------------------
+        // SoulGeneral (`soulGeneral.*`), GeneralBook (`generalBook.*`), Job (`job.*`),
+        // Halidom (`halidom.*`), Statue (`statue.*`), Beauty (`beauty.*`) & SwapCountry
+        // ------------------------------------------------------------------
+        "soulGeneral.getInfo" => ctx.read_profile(|p| {
+            let st = p.va_config.get("soul_general").and_then(PlayerJson::as_object);
+            let get_i32 = |k: &str, def: i64| {
+                st.and_then(|m| m.get(k)).and_then(PlayerJson::as_i64).unwrap_or(def) as i32
+            };
+            // `soul_generals.db` valid IDs are 1..=5 (1 = Ha Hau Don). Never return 0 or nil!
+            let cur_id = get_i32("current_id", 1).clamp(1, 5);
+            vmap!(
+                "current_id" => cur_id,
+                "free_refresh_num" => get_i32("free_refresh_num", 0).max(0),
+                "buy_refresh_num" => get_i32("buy_refresh_num", 0).max(0),
+                "attack_num" => get_i32("attack_num", 0).max(0),
+                "buy_attack_num" => get_i32("buy_attack_num", 0).max(0),
+                "skip" => get_i32("skip", 0).clamp(0, 1),
+            )
+        }),
+
+        "soulGeneral.refresh" => ctx.mutate_sync_user(
+            |p| {
+                let mut st = p
+                    .va_config
+                    .get("soul_general")
+                    .and_then(PlayerJson::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                let cur = st
+                    .get("current_id")
+                    .and_then(PlayerJson::as_i64)
+                    .unwrap_or(1)
+                    .clamp(1, 5) as u32;
+                let next_id = (cur % 5) + 1;
+                let free_used = st
+                    .get("free_refresh_num")
+                    .and_then(PlayerJson::as_i64)
+                    .unwrap_or(0)
+                    .max(0) as u32;
+                if free_used < 5 {
+                    st.insert("free_refresh_num".into(), PlayerJson::from(free_used + 1));
+                } else {
+                    let buy_used = st
+                        .get("buy_refresh_num")
+                        .and_then(PlayerJson::as_i64)
+                        .unwrap_or(0)
+                        .max(0) as u32;
+                    st.insert("buy_refresh_num".into(), PlayerJson::from(buy_used + 1));
+                }
+                st.insert("current_id".into(), PlayerJson::from(next_id));
+                p.va_config.insert("soul_general".into(), PlayerJson::Object(st));
+                Ok(next_id)
+            },
+            |_, next_id| vmap!("ret" => "ok", "newId" => next_id as i32, "current_id" => next_id as i32),
+        ),
+
+        "soulGeneral.buyAttackNum" => {
+            let add_n = arg_i64(req, 0).unwrap_or(1).clamp(1, 50) as u32;
+            ctx.mutate_sync_user(
+                |p| {
+                    let mut st = p
+                        .va_config
+                        .get("soul_general")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let prev = st
+                        .get("buy_attack_num")
+                        .and_then(PlayerJson::as_i64)
+                        .unwrap_or(0)
+                        .max(0) as u32;
+                    st.insert("buy_attack_num".into(), PlayerJson::from(prev.saturating_add(add_n)));
+                    p.va_config.insert("soul_general".into(), PlayerJson::Object(st));
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
+        }
+
+        "soulGeneral.setIsSkip" => {
+            let skip = arg_i64(req, 0).unwrap_or(0).clamp(0, 1) as u32;
+            ctx.mutate_quiet(|p| {
+                let mut st = p
+                    .va_config
+                    .get("soul_general")
+                    .and_then(PlayerJson::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                st.insert("skip".into(), PlayerJson::from(skip));
+                p.va_config.insert("soul_general".into(), PlayerJson::Object(st));
+                Ok(Value::String("ok".into()))
+            })
+        }
+
+        "soulGeneral.attack" => {
+            let gp = ctx.gameplay.players.get(&uid).cloned().unwrap_or_else(|| {
+                let p = ctx.store.get_player(uid).expect("exists");
+                gserver_gameplay::player::PlayerState::new(uid, &p.uname, p.level)
+            });
+            let team1 = gserver_gameplay::battle_copy::extract_player_combat_units(&gp);
+            let team2 = gserver_gameplay::battle_copy::build_stage_team2(300_000, 9_300_000, gp.level);
+            let u1 = gserver_gameplay::battle_copy::build_user_battle_dto(
+                uid, &gp.uname, gp.level, gp.vip, gp.fight_force(), gp.utid,
+            );
+            let u2 = gserver_gameplay::battle_copy::build_user_battle_dto(
+                0, "SoulGeneral", gp.level, 0, 100_000, 109,
+            );
+            let battle_dto = gserver_gameplay::battle_copy::build_attack_server_dto(
+                300_000, true, &team1, &team2, u1, u2, &[],
+            );
+            let record_val = dto_to_amf3(&battle_dto, false)
+                .get_field("fightStr")
+                .cloned()
+                .unwrap_or_else(|| Value::String(String::new()));
+            ctx.mutate_sync(
+                |p| {
+                    let mut st = p
+                        .va_config
+                        .get("soul_general")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let cur = st
+                        .get("current_id")
+                        .and_then(PlayerJson::as_i64)
+                        .unwrap_or(1)
+                        .clamp(1, 5) as u32;
+                    let next_id = (cur % 5) + 1;
+                    let atk = st
+                        .get("attack_num")
+                        .and_then(PlayerJson::as_i64)
+                        .unwrap_or(0)
+                        .max(0) as u32;
+                    st.insert("attack_num".into(), PlayerJson::from(atk + 1));
+                    st.insert("current_id".into(), PlayerJson::from(next_id));
+                    p.va_config.insert("soul_general".into(), PlayerJson::Object(st));
+                    p.grant_currency(CurrencyType::Copper, 10_000, now_ts);
+                    Ok((BagDelta::new(), next_id))
+                },
+                |_, next_id| {
+                    vmap!(
+                        "ret" => "ok",
+                        "state" => 1,
+                        "curId" => next_id as i32,
+                        "record" => record_val,
+                        "drop" => vmap!("copper" => 10_000i32, "item" => Value::empty_array()),
+                    )
+                },
+            )
+        }
+
+        "generalBook.getInfo" => ctx.read_profile(|p| {
+            // Default `level => 0` for all 3 books when un-upgraded so `GeneralBookInfoReader:getLevelAttr`
+            // uses `levelData[id][0] = {}` (`+0` phantom fight force) while keeping `attrList = {}` non-nil!
+            let books = p.va_config.get("general_book").and_then(PlayerJson::as_object);
+            Value::map((1..=3u32).map(|book_id| {
+                let k = book_id.to_string();
+                let sub = books.and_then(|m| m.get(&k)).and_then(PlayerJson::as_object);
+                let lv = sub
+                    .and_then(|s| s.get("level"))
+                    .and_then(PlayerJson::as_i64)
+                    .unwrap_or(0)
+                    .max(0) as i32;
+                let total_exp = sub
+                    .and_then(|s| s.get("total_exp"))
+                    .and_then(PlayerJson::as_i64)
+                    .unwrap_or(0)
+                    .max(0) as i32;
+                let star_exp = sub
+                    .and_then(|s| s.get("star_exp"))
+                    .map(player_json_to_amf3)
+                    .unwrap_or_else(Value::empty_array);
+                (
+                    k,
+                    vmap!("level" => lv, "total_exp" => total_exp, "star_exp" => star_exp),
+                )
+            }))
+        }),
+
+        "generalBook.levelUpUseItem" | "generalBook.levelUpByStar" => {
+            let book_id = arg_i64(req, 0).unwrap_or(1).clamp(1, 3) as u32;
+            ctx.mutate_sync_user(
+                |p| {
+                    let mut books = p
+                        .va_config
+                        .get("general_book")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let k = book_id.to_string();
+                    let mut sub = books
+                        .get(&k)
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let next_lv = sub
+                        .get("level")
+                        .and_then(PlayerJson::as_i64)
+                        .unwrap_or(0)
+                        .max(0)
+                        .saturating_add(1) as u32;
+                    let next_exp = sub
+                        .get("total_exp")
+                        .and_then(PlayerJson::as_i64)
+                        .unwrap_or(0)
+                        .max(0)
+                        .saturating_add(100) as u32;
+                    sub.insert("level".into(), PlayerJson::from(next_lv));
+                    sub.insert("total_exp".into(), PlayerJson::from(next_exp));
+                    books.insert(k, PlayerJson::Object(sub));
+                    p.va_config.insert("general_book".into(), PlayerJson::Object(books));
+                    p.recalculate_fight_force();
+                    Ok((next_lv, next_exp))
+                },
+                |_, (lv, exp)| {
+                    vmap!(
+                        "ret" => "ok",
+                        "level" => lv as i32,
+                        "total_exp" => exp as i32,
+                        "star_exp" => Value::empty_array(),
+                    )
+                },
+            )
+        }
+
+        "job.getInfo" => ctx.read_profile(|p| {
+            // Default `job => 1, level => 0, name => 1` so `jobListReader:getRowById(1)` succeeds in
+            // `JobMainPanel` / `JobUpPanel` while `d = jobSubLevel = 0` contributes `+0` phantom LC!
+            let st = p.va_config.get("job_state").and_then(PlayerJson::as_object);
+            let job_id = st
+                .and_then(|m| m.get("job"))
+                .and_then(PlayerJson::as_i64)
+                .unwrap_or(1)
+                .max(1) as i32;
+            let lv = st
+                .and_then(|m| m.get("level"))
+                .and_then(PlayerJson::as_i64)
+                .unwrap_or(0)
+                .max(0) as i32;
+            let name_id = st
+                .and_then(|m| m.get("name"))
+                .and_then(PlayerJson::as_i64)
+                .unwrap_or(i64::from(job_id))
+                .max(1) as i32;
+            let va_skill = st
+                .and_then(|m| m.get("va_skill"))
+                .map(player_json_to_amf3)
+                .unwrap_or_else(Value::empty_array);
+            let va_equip = st
+                .and_then(|m| m.get("va_equip"))
+                .map(player_json_to_amf3)
+                .unwrap_or_else(Value::empty_array);
+            vmap!(
+                "job" => job_id,
+                "level" => lv,
+                "name" => name_id,
+                "va_skill" => va_skill,
+                "va_equip" => va_equip,
+            )
+        }),
+
+        "job.upgrade"
+        | "job.setName"
+        | "job.getSkill"
+        | "job.upgradeSkill"
+        | "job.setSkill"
+        | "job.unLoad"
+        | "job.resetSkill" => {
+            let a0 = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            let a1 = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
+            ctx.mutate_sync_user(
+                |p| {
+                    let mut st = p
+                        .va_config
+                        .get("job_state")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    match m {
+                        "job.upgrade" => {
+                            let mut job_id = st.get("job").and_then(PlayerJson::as_i64).unwrap_or(1).max(1) as u32;
+                            let mut lv = st.get("level").and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
+                            lv += 1;
+                            if lv >= 3 && job_id < 87 {
+                                job_id += 1;
+                                lv = 0;
+                            }
+                            st.insert("job".into(), PlayerJson::from(job_id));
+                            st.insert("level".into(), PlayerJson::from(lv));
+                            st.insert("name".into(), PlayerJson::from(job_id));
+                        }
+                        "job.setName" => {
+                            st.insert("name".into(), PlayerJson::from(a0.min(87)));
+                        }
+                        "job.getSkill" | "job.upgradeSkill" => {
+                            let mut sk = st
+                                .get("va_skill")
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
+                            let k = a0.to_string();
+                            let cur = sk.get(&k).and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
+                            sk.insert(k, PlayerJson::from(cur + 1));
+                            st.insert("va_skill".into(), PlayerJson::Object(sk));
+                        }
+                        "job.setSkill" => {
+                            let mut eq = st
+                                .get("va_equip")
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
+                            eq.insert(a0.to_string(), PlayerJson::from(a1));
+                            st.insert("va_equip".into(), PlayerJson::Object(eq));
+                        }
+                        "job.unLoad" => {
+                            let mut eq = st
+                                .get("va_equip")
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
+                            eq.remove(&a0.to_string());
+                            st.insert("va_equip".into(), PlayerJson::Object(eq));
+                        }
+                        _ => {
+                            let mut sk = st
+                                .get("va_skill")
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
+                            sk.insert(a0.to_string(), PlayerJson::from(1u32));
+                            st.insert("va_skill".into(), PlayerJson::Object(sk));
+                        }
+                    }
+                    p.va_config.insert("job_state".into(), PlayerJson::Object(st));
+                    p.recalculate_fight_force();
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
+        }
+
+        "halidom.getInfo" => ctx.read_profile(|p| {
+            let st = p.va_config.get("halidom_state").and_then(PlayerJson::as_object);
+            let cur = st
+                .and_then(|m| m.get("current"))
+                .and_then(PlayerJson::as_i64)
+                .unwrap_or(1)
+                .max(1) as i32;
+            let info = st
+                .and_then(|m| m.get("halidomInfo"))
+                .map(player_json_to_amf3)
+                .unwrap_or_else(Value::empty_array);
+            vmap!("current" => cur, "halidomInfo" => info)
+        }),
+
+        "halidom.leave" | "halidom.composeHaildom" => {
+            let hid = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            ctx.mutate_quiet(|p| {
+                let mut st = p
+                    .va_config
+                    .get("halidom_state")
+                    .and_then(PlayerJson::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                if m == "halidom.leave" {
+                    st.insert("current".into(), PlayerJson::from(hid));
+                } else {
+                    let mut info = st
+                        .get("halidomInfo")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    info.entry(hid.to_string()).or_insert_with(|| {
+                        PlayerJson::Object(BTreeMap::from([
+                            ("id".into(), PlayerJson::from(hid)),
+                            ("level".into(), PlayerJson::from(1u32)),
+                            ("progress".into(), PlayerJson::from(0u32)),
+                        ]))
+                    });
+                    st.insert("halidomInfo".into(), PlayerJson::Object(info));
+                }
+                p.va_config.insert("halidom_state".into(), PlayerJson::Object(st));
+                Ok(Value::String("ok".into()))
+            })
+        }
+
+        "statue.getInfo" => ctx.read_profile(|p| {
+            p.va_config
+                .get("statue_state")
+                .map(player_json_to_amf3)
+                .unwrap_or_else(Value::empty_array)
+        }),
+
+        "statue.light" | "statue.break" | "statue.upgrade" => {
+            let sid = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            ctx.mutate_sync_user(
+                |p| {
+                    let mut st = p
+                        .va_config
+                        .get("statue_state")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let k = sid.to_string();
+                    let mut row = st
+                        .get(&k)
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_else(|| {
+                            BTreeMap::from([
+                                ("id".into(), PlayerJson::from(sid)),
+                                ("level".into(), PlayerJson::from(0u32)),
+                                ("star".into(), PlayerJson::from(0u32)),
+                            ])
+                        });
+                    if m == "statue.upgrade" {
+                        let star = row.get("star").and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
+                        row.insert("star".into(), PlayerJson::from(star + 1));
+                    } else {
+                        let lv = row.get("level").and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
+                        row.insert("level".into(), PlayerJson::from(lv + 1));
+                    }
+                    let out_json = PlayerJson::Object(row);
+                    st.insert(k, out_json.clone());
+                    p.va_config.insert("statue_state".into(), PlayerJson::Object(st));
+                    Ok(out_json)
+                },
+                |_, out_json| player_json_to_amf3(&out_json),
+            )
+        }
+
+        "beauty.getInfo" => ctx.read_profile(|p| {
+            let st = p.va_config.get("beauty_state").and_then(PlayerJson::as_object);
+            let get_i32 = |k: &str, def: i64| {
+                st.and_then(|m| m.get(k)).and_then(PlayerJson::as_i64).unwrap_or(def) as i32
+            };
+            let sub_amf = |k: &str| {
+                st.and_then(|m| m.get(k))
+                    .map(player_json_to_amf3)
+                    .unwrap_or_else(Value::empty_array)
+            };
+            vmap!(
+                "red_charm_point" => get_i32("red_charm_point", 0),
+                "gold_charm_point" => get_i32("gold_charm_point", 0),
+                "dark_gold_charm_point" => get_i32("dark_gold_charm_point", 0),
+                "purple_gold_charm_point" => get_i32("purple_gold_charm_point", 0),
+                "color_gold_charm_point" => get_i32("color_gold_charm_point", 0),
+                "nirvana_gold_charm_point" => get_i32("nirvana_gold_charm_point", 0),
+                "red_background_pic" => get_i32("red_background_pic", -1),
+                "gold_background_pic" => get_i32("gold_background_pic", -1),
+                "dark_gold_background_pic" => get_i32("dark_gold_background_pic", -1),
+                "purple_gold_background_pic" => get_i32("purple_gold_background_pic", -1),
+                "color_gold_background_pic" => get_i32("color_gold_background_pic", -1),
+                "nirvana_gold_background_pic" => get_i32("nirvana_gold_background_pic", -1),
+                "va_skill" => sub_amf("va_skill"),
+                "va_reset" => sub_amf("va_reset"),
+                "va_reel" => sub_amf("va_reel"),
+                "keepsake_info" => sub_amf("keepsake_info"),
+            )
+        }),
+
+        "beauty.upgradeReel"
+        | "beauty.upgradeSkill"
+        | "beauty.setBackgroud"
+        | "beauty.resetSkill"
+        | "beauty.forge"
+        | "beauty.upgrade"
+        | "beauty.star"
+        | "beauty.quality" => {
+            let id_arg = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            ctx.mutate_quiet(|p| {
+                let mut st = p
+                    .va_config
+                    .get("beauty_state")
+                    .and_then(PlayerJson::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                let k = id_arg.to_string();
+                match m {
+                    "beauty.upgradeReel" => {
+                        let mut sub = st.get("va_reel").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                        let cur = sub.get(&k).and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
+                        sub.insert(k, PlayerJson::from(cur + 1));
+                        st.insert("va_reel".into(), PlayerJson::Object(sub));
+                    }
+                    "beauty.upgradeSkill" => {
+                        let mut sub = st.get("va_skill").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                        let cur = sub.get(&k).and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
+                        sub.insert(k, PlayerJson::from(cur + 1));
+                        st.insert("va_skill".into(), PlayerJson::Object(sub));
+                    }
+                    "beauty.setBackgroud" => {
+                        st.insert("red_background_pic".into(), PlayerJson::from(id_arg));
+                    }
+                    "beauty.resetSkill" => {
+                        let mut sub = st.get("va_skill").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                        sub.insert(k, PlayerJson::from(0u32));
+                        st.insert("va_skill".into(), PlayerJson::Object(sub));
+                    }
+                    _ => {
+                        let mut ks = st.get("keepsake_info").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                        let mut item = ks.get(&k).and_then(PlayerJson::as_object).cloned().unwrap_or_default();
+                        let field = match m {
+                            "beauty.forge" => "forge",
+                            "beauty.upgrade" => "upgrade",
+                            "beauty.star" => "star",
+                            _ => "up_quality_num",
+                        };
+                        let cur = item.get(field).and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
+                        item.insert(field.into(), PlayerJson::from(cur + 1));
+                        ks.insert(k, PlayerJson::Object(item));
+                        st.insert("keepsake_info".into(), PlayerJson::Object(ks));
+                    }
+                }
+                p.va_config.insert("beauty_state".into(), PlayerJson::Object(st));
+                Ok(Value::String("ok".into()))
+            })
+        }
+
+        "newswap.getSwapCountryNum" => ctx.read_profile(|p| {
+            let used = p
+                .va_config
+                .get("swap_country_num")
+                .and_then(PlayerJson::as_i64)
+                .unwrap_or(0)
+                .max(0) as i32;
+            Value::Int(used)
+        }),
 
         _ => crate::event_pay_rpcs::try_handle_event_or_pay_rpc(
             ctx.store, ctx.gameplay, ctx.data_store, uid, req, m, is_tm, now_ts,

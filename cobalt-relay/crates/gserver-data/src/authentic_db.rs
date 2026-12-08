@@ -443,7 +443,7 @@ pub fn authentic_raffle_pools() -> &'static BTreeMap<String, Vec<AuthenticRaffle
             let p: Vec<&str> = line.split('\t').collect();
             if p.len() >= 5 {
                 if let Ok(htid) = p[1].parse::<u32>() {
-                    if crate::templates::is_valid_hero_htid(htid) {
+                    if crate::templates::is_valid_hero_htid(htid) && !crate::combat_calc::is_qa_test_hero_htid(htid) {
                         m.entry(p[0].to_owned()).or_default().push(AuthenticRaffleEntry {
                             htid,
                             quality: p[2].parse().unwrap_or(4),
@@ -527,6 +527,15 @@ mod tests {
         for pool in ["warrior", "famous", "pity_purple", "pity_orange", "hot", "red"] {
             let pick = pick_authentic_raffle_hero(pool, None, 12345).expect("raffle pick");
             assert!(authentic_hero(pick.htid).is_some());
+        }
+        for (pool_name, entries) in authentic_raffle_pools() {
+            for e in entries {
+                assert!(
+                    !crate::combat_calc::is_qa_test_hero_htid(e.htid),
+                    "QA test hero htid={} leaked into raffle pool {pool_name}",
+                    e.htid
+                );
+            }
         }
     }
 }

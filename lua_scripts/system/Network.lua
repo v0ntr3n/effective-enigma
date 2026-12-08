@@ -142,7 +142,7 @@ end self:_refreshOldestSendTimestamp()if type(gTbl)=="table"and gTbl.isDebug the
 end end if type(callback)=="function"then xpcall(function()callback(ret.ret,args)end,_safeTraceback)end
 self:_safeHideDataLoading(callbackName)elseif ret.err=="ok"and(callbackName=="user.stat"or callbackName=="user.guideEvent")then
 else print(string.format("callbackName:%s, err:%s",tostring(callbackName),tostring(ret.err)))if ret.err~="ok"then
-if callbackName~=nil then self:_safeHideDataLoading(callbackName)if context and context[3]==nil then self.mContext[callbackName]=nil
+if type(gTbl)=="table"and gTbl.loadingManager and type(gTbl.loadingManager.hideSwitchLoading)=="function"then pcall(gTbl.loadingManager.hideSwitchLoading,gTbl.loadingManager)end if callbackName~=nil then self:_safeHideDataLoading(callbackName)if context and context[3]==nil then self.mContext[callbackName]=nil
 if type(self._timestamp_map)=="table"then self._timestamp_map[callbackName]=nil end end end self:_refreshOldestSendTimestamp()
 local errStr=tostring(ret.err)local cbStr=tostring(callbackName):gsub("_%d+$","")
 local isCopyRpc=(cbStr=="copy.attack"or cbStr=="copy.pass"or cbStr=="copy.sweep"or cbStr=="ecopy.attack"or cbStr=="ecopy.pass"or cbStr=="ecopy.sweep")

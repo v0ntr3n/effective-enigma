@@ -623,9 +623,9 @@ RaffleMessageItem:new(5)a:addWidget(a.RaffleMessageItem)a.RaffleMessageItem:setP
 a)local b=g.mainData.actFamousraffleData:getCostDataByType(1)local c=b[2]local d=g.mainData.bagData:getNumByTempId(c)a.
 _lb_token:setText(d)local e=g.mainData.actFamousraffleData:getCostDataByType(2)local f=e[2]local h=g.mainData.bagData:
 getNumByTempId(f)a._lb_choukatoken:setText(h)end _B(_M,"stopAudio",1476,"playAudio",3487)function getName(a)return g.
-panelNameConst.rafflePanelNewHero end function initData(a)a._raffle_info=g.mainData.actFamousraffleData:getRaffleInfo()a.
-_max_luck=a._raffle_info.luckTop a._cur_luck=a._raffle_info.curScore a._hero_list=a._raffle_info.heroList a._hero_list_name=a
-._raffle_info.heroListName a.max_page=#a._hero_list or 0 end function initLayout(a)a._panel=g.baseJsonUI:new(
+panelNameConst.rafflePanelNewHero end function initData(a)a._raffle_info=g.mainData.actFamousraffleData:getRaffleInfo()or{}a.
+_max_luck=a._raffle_info.luckTop or 100 a._cur_luck=a._raffle_info.curScore or 0 a._hero_list=a._raffle_info.heroList or{}a._hero_list_name=a
+._raffle_info.heroListName or{}a.max_page=#a._hero_list end function initLayout(a)a._panel=g.baseJsonUI:new(
 "UI_activity_Famousraffle_main")a:addWidget(a._panel)a.pl_show=a._panel:getUIByName("Panel_show")a._panel:addEvent(a:
 createEventTable())a._panel:addTouchBeginSoundMap(a:createTabSound())a._btn_back=a._panel:getUIByName("Button_back")a.
 _btn_buy=a._panel:getUIByName("Button_buy")a._btn_token_one=a._panel:getUIByName("Button_recruit1")a._btn_token_ten=a._panel:

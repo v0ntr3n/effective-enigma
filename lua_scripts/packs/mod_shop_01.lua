@@ -3,8 +3,8 @@ local _P=require("packs.init")local _R=_P.r local _A=_P.a local _B=_P.b local _P
 )module(...,_SU"BasePanel",_PS)_B(_M,"ctor",1532,"initLayout",2,"_addNoter",3481,"_removeNoter",2824,"_updateHasNum",2,
 "getBuyTimes",7219,"getBuyNums",7551,"getHasPrice",7825,"getPriceStatus",3869,"getPrice",6382,"getVipPrice",5948,
 "shopBuyByNum",7665,"dispose",1554,"getName",207)end)_R("game/modules/shop/BaseShopPanel",function(...)module(...,_SU
-"BasePanel",_PS)_B(_M,"ctor",944)function panelReady(a)super.panelReady(a)end function playShopSound(a)local b=g.shopManager:
-findDBShopConfigById(a.panel.proxy.shopType).sound_id if(b)then a.soundId=AudioEngine.playEffectByID(b)end end _B(_M,
+"BasePanel",_PS)_B(_M,"ctor",944)function panelReady(a)super.panelReady(a)end function playShopSound(a)local cfg=a.panel and a.panel.proxy and g.shopManager:
+findDBShopConfigById(a.panel.proxy.shopType)local b=cfg and cfg.sound_id if(b)then a.soundId=AudioEngine.playEffectByID(b)end end _B(_M,
 "removeShopSound",2585)function dispose(a)a:removeShopSound()super.dispose(a)end _B(_M,"getName",207)end)_R(
 "game/modules/shop/BaseShopProxy",function()return function(...)module(...,seeall("core.BaseProxy"),package.seeall)
 ShopCommonQuickItem=require("game.modules.shop.components.item.ShopCommonQuickItem")function ins(self)self._ins=self._ins or
@@ -1117,7 +1117,7 @@ dispose()end if self.showLVA then self.showLVA:dispose()end super.clear(self)end
 getGuideName(a)return"ShopRewardTip"end _B(_M,"unregGuide",635,"nextGuide",833,"regGuide",634,"guideProcess",556,
 "_guideLogic",7915,"guideClear",4688)end)_R("game/modules/shop/components/shopAutoSell/ShopAutoSellPanel",function(...
 )module(...,_SU"BasePanel",_PS)AutoSellIcon=_RS"itemIcon.AutoSellIcon"TemplateItem=_RS"item.TemplateItem"ShopAutoSellProxy=
-_RM"shop.shopAutoSell.ShopAutoSellProxy"function ctor(a,b,...)super.ctor(a,b,...)a.proxy=ShopAutoSellProxy:ins()local c={...}
+_RM"shop.components.shopAutoSell.ShopAutoSellProxy"function ctor(a,b,...)super.ctor(a,b,...)a.proxy=ShopAutoSellProxy:ins()local c={...}
 a.proxy.sellGoodsTb=c[1]a.proxy:parseDataToTmp(a.proxy.sellGoodsTb)a:initLayout()end function initLayout(a)a._cocosPanel=g.
 baseJsonUI:new("UI_Shop_Auto_Sell")a._cocosPanel:setAnchorPoint(ccp(0,1))a._cocosPanel:setPositionY(a._cocosPanel:
 getPositionY()+a._cocosPanel:getSize().height)a._showPanel=a._cocosPanel:getUIByName("Panel_show")a._showPanel:

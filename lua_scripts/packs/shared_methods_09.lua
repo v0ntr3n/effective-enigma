@@ -606,8 +606,8 @@ dbItem.en_id local h=0 local i i=e for j=b,i do h=h+g.databaseManager.levelUpExp
 addCollectionAttr(h)end end end end S[6279]=function(a)local b=a:getCollectionGodAnimalStaticData()for c,d in ipairs(b)
 do if a:unlockGodAnimalById(d.id)then a:addCollectionAttr(d.active_attr_all)for e,f in ipairs(d.active_gift)do local h=g
 .databaseManager.herogiftReader:getRowById(f).attri_ids a:addCollectionAttr(h)end end end end S[6280]=function(a)local b
-=g.mainData.unifyWorldData:calculateScoreMap()a._lb_lian_score:setText(b["1"]..(a.proxy:getInfo().country_id==1 and lang
-"translate_2991"or""))a._lb_dong_score:setText(b["2"]..(a.proxy:getInfo().country_id==2 and lang"translate_2991"or""))
+=g.mainData.unifyWorldData:calculateScoreMap()or{}local cid=(a.proxy:getInfo()and a.proxy:getInfo().country_id)or 0 a._lb_lian_score:setText(tostring(b["1"]or b[1]or 0)..(cid==1 and lang
+"translate_2991"or""))a._lb_dong_score:setText(tostring(b["2"]or b[2]or 0)..(cid==2 and lang"translate_2991"or""))
 end S[6281]=function(a)local b=g.resPathConst.PublicSource.."icon/public_icon_redPoint.png"a.icon=ImageView:create()a.
 icon:setAnchorPoint(CCPoint(0,0));a.icon:loadTexture(b)a.icon:setPosition(ccp(295,160))a.panel:addChild(a.icon)a.icon:
 setVisible(false)end S[6282]=function(a)local b={}b.Button_back=function()a:close()end b.Button_left=function()a:

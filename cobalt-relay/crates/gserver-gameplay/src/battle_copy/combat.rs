@@ -184,12 +184,18 @@ pub struct CombatUnit {
     pub evolve_level: u32,
     pub awake_rank: u32,
     pub awake_level: u32,
+    pub atk_type: u8,
     pub max_hp: i64,
     pub cur_hp: i64,
     pub atk: i64,
     pub pdef: i64,
     pub mdef: i64,
     pub speed: i64,
+    pub final_dmg: i64,
+    pub final_avoid: i64,
+    pub hit: i64,
+    pub crit: i64,
+    pub dodge: i64,
     pub cur_rage: i32,
     pub max_rage: i32,
     pub rage_cost: i32,
@@ -202,30 +208,54 @@ pub struct CombatUnit {
 
 impl CombatUnit {
     pub fn from_hero(hero: &HeroInstance, position: u32) -> Self {
+        let st = gserver_data::AuthenticGameDb::global()
+            .compute_single_hero(&hero.to_calc_input(), false);
+        Self::from_hero_with_stats(hero, &st, position)
+    }
+
+    pub fn from_hero_with_stats(
+        hero: &HeroInstance,
+        st: &gserver_data::HeroCombatStats,
+        position: u32,
+    ) -> Self {
         let safe_htid = if is_valid_hero_template_id(hero.htid) || hero.htid > 20_000 { hero.htid } else { 1 };
         let canonical = gserver_data::resolve_hero_battle_skills_with_awake(safe_htid, hero.awake_rank);
         let stale = hero.normal_skill_id == gserver_data::FALLBACK_NORMAL_SKILL_ID
             && hero.rage_skill_id == gserver_data::FALLBACK_RAGE_SKILL_ID
             && !canonical.used_any_fallback();
         let pick = |sid, def| if !stale && sid > 0 && gserver_data::is_validated_skill_id(sid) { sid } else { def };
-        let max_hp = hero.max_hp.max(1);
+        let max_hp = st.max_hp.max(1);
+        let cur_hp = if hero.cur_hp <= 0 {
+            0
+        } else if hero.cur_hp < hero.max_hp {
+            ((i128::from(hero.cur_hp) * i128::from(max_hp)) / i128::from(hero.max_hp.max(1))) as i64
+        } else {
+            max_hp
+        }
+        .clamp(1, max_hp);
         Self {
             hid: hero.hid,
             htid: safe_htid,
             position: position.min(5),
             level: hero.level.max(1),
             country: hero.country.clamp(1, 4),
-            dress_id: 0,
-            star_lv: hero.quality.max(1),
+            dress_id: hero.dress_id,
+            star_lv: u32::from(st.star_lv).max(hero.quality.max(1)),
             evolve_level: hero.evolve_level,
             awake_rank: hero.awake_rank,
             awake_level: hero.awake_level,
+            atk_type: st.atk_type,
             max_hp,
-            cur_hp: hero.cur_hp.clamp(1, max_hp),
-            atk: hero.atk.max(10),
-            pdef: hero.pdef.max(0),
-            mdef: hero.mdef.max(0),
-            speed: hero.speed.max(1),
+            cur_hp,
+            atk: st.effective_atk.max(10),
+            pdef: st.pdef.max(0),
+            mdef: st.mdef.max(0),
+            speed: st.speed.max(1),
+            final_dmg: st.final_dmg,
+            final_avoid: st.final_avoid,
+            hit: st.hit.max(1_000),
+            crit: st.crit.max(0),
+            dodge: st.dodge.max(0),
             cur_rage: 50,
             max_rage: 100,
             rage_cost: 100,
@@ -244,9 +274,12 @@ impl CombatUnit {
             VALID_MONSTER_HTIDS[(htid as usize) % VALID_MONSTER_HTIDS.len()]
         };
         let lv = i64::from(level.max(1));
-        let max_hp = 800 + lv * 260;
+        let max_hp = 80 + lv * 22;
         let (normal_skill_id, rage_skill_id) = gserver_data::resolve_unit_or_monster_battle_skills(safe_htid);
         let country = gserver_data::hero_skill_entry_by_htid(safe_htid).filter(|e| e.country > 0).map_or(4, |e| u32::from(e.country));
+        let atk_type = gserver_data::AuthenticGameDb::global()
+            .hero_row(safe_htid, false)
+            .map_or(1, |r| r.atk_type);
         Self {
             hid,
             htid: safe_htid,
@@ -258,12 +291,18 @@ impl CombatUnit {
             evolve_level: 0,
             awake_rank: 0,
             awake_level: 0,
+            atk_type,
             max_hp,
             cur_hp: max_hp,
-            atk: 140 + lv * 40,
-            pdef: 60 + lv * 18,
-            mdef: 60 + lv * 18,
+            atk: 10 + lv * 2,
+            pdef: 3 + lv / 2,
+            mdef: 3 + lv / 2,
             speed: 85 + lv,
+            final_dmg: 0,
+            final_avoid: 0,
+            hit: 10_000,
+            crit: 0,
+            dodge: 0,
             cur_rage: 50,
             max_rage: 100,
             rage_cost: 100,
@@ -318,9 +357,11 @@ impl CombatUnit {
             ("speedBase", DtoValue::from(self.speed)),
             ("initRage", DtoValue::from(self.cur_rage)),
             ("rageTop", DtoValue::from(self.max_rage)),
-            ("finalDamage", DtoValue::from((self.atk / 10).max(0))),
-            ("hit", DtoValue::from(10_000i32)),
-            ("crit", DtoValue::from(500i32)),
+            ("finalDamage", DtoValue::from(self.final_dmg.max(0))),
+            ("finalAvoid", DtoValue::from(self.final_avoid.max(0))),
+            ("hit", DtoValue::from(self.hit)),
+            ("crit", DtoValue::from(self.crit)),
+            ("dodge", DtoValue::from(self.dodge)),
         ])
     }
 }
@@ -499,8 +540,10 @@ fn execute_slot_strike(
         a.cur_rage = (a.cur_rage + 50).min(a.max_rage);
         (a.normal_skill_id, 1u32)
     };
-    let base_dmg = (a.atk - d.pdef / 2).max(a.atk / 5).max(1);
-    let dmg = if use_rage { base_dmg * rage_mult_tenths / 10 } else { base_dmg };
+    let def_stat = if a.atk_type == 2 { d.mdef } else { d.pdef };
+    let base_dmg = (a.atk - def_stat / 2).max(a.atk / 5).max(1);
+    let scaled_dmg = if use_rage { base_dmg * rage_mult_tenths / 10 } else { base_dmg };
+    let dmg = (scaled_dmg + a.final_dmg - d.final_avoid).max(1);
     d.cur_hp = (d.cur_hp - dmg).max(0);
     a.damage_dealt += dmg;
     d.damage_taken += dmg;
@@ -695,13 +738,21 @@ pub fn simulate_battle_with_extra(
 }
 
 pub fn extract_player_combat_units(player: &PlayerState) -> Vec<CombatUnit> {
+    let squad_out = player.compute_squad_combat_output();
     let mut units: Vec<CombatUnit> = player
         .roster
         .formation
         .iter()
         .enumerate()
         .filter(|&(_, &hid)| hid != 0)
-        .filter_map(|(slot, hid)| Some(CombatUnit::from_hero(player.roster.heroes.get(hid)?, slot as u32)))
+        .filter_map(|(slot, hid)| {
+            let hero = player.roster.heroes.get(hid)?;
+            if let Some(ref st) = squad_out.slot_stats[slot] {
+                Some(CombatUnit::from_hero_with_stats(hero, st, slot as u32))
+            } else {
+                Some(CombatUnit::from_hero(hero, slot as u32))
+            }
+        })
         .collect();
     if units.is_empty() {
         units.push(CombatUnit::from_hero(&HeroInstance::from_template(10_000_001, player.utid.max(1), player.level.max(1)), 0));

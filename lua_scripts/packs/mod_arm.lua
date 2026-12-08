@@ -633,7 +633,7 @@ then local x=-o*0.5 for y,z in pairs(n)do z:setPositionX(x)end end h.height=j+k*
 ._show_pos.y-40-h.height)e:setPosition(A)a._panel:addChild(e,3)return e end function showMidTipPanel(a,b)if not b then return
 end if not a._panel then return end local c=28 local d=g.richTextUtil:createRichTextFromTable(b)local e=ccp(a._show_pos.x,a.
 _show_pos.y-50)d:setPosition(e)a._panel:addChild(d,3)return d end end)_R("game/modules/arm/ArmUtil",function(...)module(...,
-seeall("lib.Class"),_PS)_B(_M,"sortArm",7131)function getArmUnionNum(a,b,c)local d=b.type local e=0 local f=c["unionInfo"][
+seeall("lib.Class"),_PS)_B(_M,"sortArm",7131)function getArmUnionNum(a,b,c)if not b or not c or not c["unionInfo"]or not c["unionInfo"]["union_arm_list_type"]then return 0 end local d=b.type local e=0 local f=c["unionInfo"][
 "union_arm_list_type"][d]if(f)then for g,h in ipairs(f)do for i,j in ipairs(h["record"]["use_ids"])do if(b["templateId"]==j
 and b:isCanActivateUnion(g))then e=e+1 end end end end return e end function sortArmAndUnion(a,b)if(a["dbItem"]["quality"]>b[
 "dbItem"]["quality"])then return true elseif(a["dbItem"]["quality"]<b["dbItem"]["quality"])then return false elseif(a[

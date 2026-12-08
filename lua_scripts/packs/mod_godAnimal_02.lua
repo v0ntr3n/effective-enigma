@@ -22,7 +22,7 @@ getSize())end _B(_M,"setData",36,"dispose",224)end)_R("game/modules/godAnimal/tr
 )module(...,seeall("lib.Class"),_PS)function getTrayGoldAttr(a,b,c,d)local e=b["dbItem"]local f={}local h=g.mainData.userdata
 .currentConfig["godAnimal_trayGold_number"]if c==h[1]then d=0 end local i=c*(h[2])+d local j=b.route or 0 for k=1,i do local
 l=k local m=g.databaseManager.godAnimalTrayGoldUpReader:getRowById(l)local n=m["trayGold_atts"]or{}for o,p in pairs(n)do a:
-_addValue(p[1],p[2],f)end local q=m["attrs"..b.origin_quality]or{}for r,s in pairs(q)do a:_addValue(s[1],s[2],f)end end local
+_addValue(p[1],p[2],f)end local q=(m and m["attrs"..tostring(b.origin_quality or(e and e.quality)or 7)])or{}for r,s in pairs(q)do a:_addValue(s[1],s[2],f)end end local
 t={}for u,v in pairs(f)do f[u]=math.floor(v)local w={}w[1]=u w[2]=math.floor(v)table.insert(t,w)end local x=function(a,b)
 return a[1]<=b[1]end table.sort(t,x)return t,f end _B(_M,"_addValue",2891)end)_R(
 "game/modules/godAnimal/upRedAndGold/GodAnimalGoldAttrPanel",function(...)module(...,_SU"BasePanel",_PS)

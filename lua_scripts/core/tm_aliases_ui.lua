@@ -1,4 +1,6 @@
 return {
+["game/game_TM/ui_TM/itemsTipsUI/awake/AwakeInfoPanel"]="ui/itemsTipsUI/awake/AwakeInfoPanel",
+["game/game_TM/ui_TM/itemsTipsUI/arm/ArmInfoPanel"]="ui/itemsTipsUI/arm/ArmInfoPanel",
 ["game/game_TM/ui_TM/BaseGuideCell"]="ui/BaseGuideCell",
 ["game/game_TM/ui_TM/BaseItemBatchUsePanel"]="ui/BaseItemBatchUsePanel",
 ["game/game_TM/ui_TM/BaseItemBatchUsePanel2"]="ui/BaseItemBatchUsePanel2",

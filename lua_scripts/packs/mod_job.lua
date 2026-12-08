@@ -295,8 +295,8 @@ new().panel)a.panelPreviewOut:setVisible(false)a._listViewAdapterRank=ListViewWi
 :regUI(a._listViewRank,JobRankCell,260,150,1,160,0)a._listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:
 regUI(a._listView,JobLevelCell,280,0,1,160,0)a._listViewAdapterInfo=ListViewWithBaseCellAdapter:new()a._listViewAdapterInfo:
 regUI(a._listViewInfo,JobInfoCell,41,9,2,330,30)a._listViewAdapterInfo:regCellSelectedCallBack(a._onCellSelected,a)a:
-initSlot()end function init(a,b)local c=g.mainData.jobData.jobName a.selectedRank=g.databaseManager.jobListReader:getRowById(
-c).jobtier a.index=b a.tabButtons:setDefaultSelect(a.btnIndex[b])a.onBtnIndex[b](a)end function _initButtons(a)a.tabButtons=
+initSlot()end function init(a,b)local c=tonumber(g.mainData.jobData.jobName)local row=(c and c>0 and g.databaseManager.jobListReader:getRowById(
+c))or g.databaseManager.jobListReader:getRowById(1)a.selectedRank=(row and row.jobtier)or 1 a.index=b a.tabButtons:setDefaultSelect(a.btnIndex[b])a.onBtnIndex[b](a)end function _initButtons(a)a.tabButtons=
 TabButtonList:new()a.tabButtons:setButtonTitleColorAndStroke(ccc3(0xbf,0xa2,0x75),ccc3(0x26,0x17,0x17),ccc3(0xff,0xff,0xff),
 ccc3(0x5c,0x33,0x20))local b={[a._btnInfo]=5,[a._btnLevelUp]=5}a.tabButtons:setTouchBeginSoundMap(b)local c={}c[a._btnInfo]=
 function()a:_onBtnInfo()end c[a._btnLevelUp]=function()a:_onBtnLevelUp()end a.tabButtons:setButtons(c)a.tabButtons:

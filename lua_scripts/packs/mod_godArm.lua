@@ -279,7 +279,7 @@ _levelFmtLangKey="translate_4242"_upReaderKey="godArmGildGoldUpReader"_giftPoint
 =true _allAttrsField="gildGold_all_atts"_specialAttrLangKey="translate_4243"_condMaxLangKey="translate_4244"
 _condPrereqLangKey="translate_4259"_giftRedPointMethod="isGildGoldGiftRedPoint"_setCanUpMethod="setCanGildGoldUp"
 _showOkMethod="showUpGildGoldOkPanel"_onButtonUpMethod="onButtonGildGold"_sendUpMethod="sendGodArmToGildGold"_beforeIdField=
-"before_gildGold"_okPanelNameKey="awakeGildGoldOkPanel"_yulanPanelNameKey="armGildGoldNewArmPanel"_attrPanelNameKey=
+"before_gildGold"_okPanelNameKey="awakeGildGoldOkPanel"_yulanPanelNameKey="awakeGildGoldNewArmPanel"_attrPanelNameKey=
 "armGildGoldAttrPanel"_attrUnionField="gildGold_union1"_attrUnionArgKey="gildGold_union"_routeValField="gildGoldRoute"
 _routePanelNameKey="godArmGildGoldRoutePanel"_giftPanelNameKey="godArmGildGoldGiftPanel"function getJsonName(a)return
 "UI_godarm_gildGold_main"end function getName(a)return g.panelNameConst.godArmGildGoldPanel end function _initCtgExtraUI(a)a.
@@ -1176,8 +1176,8 @@ local f=a.panel:getUIByName("Button_realwashattr4")a.tabButtons=TabButtonList:ne
 ccc3(0xbf,0xa2,0x75),ccc3(0x26,0x17,0x17),ccc3(0xff,0xff,0xff),ccc3(0x5c,0x33,0x20))a.tabButtons:setAllDefaultSound()local g=
 {c,d,e,f}a.btnList=g local h={}h[c]=function()a:_tabBtnsHandler(1)end h[d]=function()a:_tabBtnsHandler(2)end h[e]=function()a
 :_tabBtnsHandler(3)end h[f]=function()a:_tabBtnsHandler(4)end a.tabButtons:setButtons(h)a.tabButtons:setBtnList(g)a.
-tabButtons:setDefaultSelect(a.btnList[1])a:_tabBtnsHandler(1)end function _tabBtnsHandler(a,b)local c=a.proxy.
-godArm_realwash_config["weapon_attr"][b]a._listViewAdapter:resetData(c)end _B(_M,"dispose",2114)function getName(a)return g.
+tabButtons:setDefaultSelect(a.btnList[1])a:_tabBtnsHandler(1)end function _tabBtnsHandler(a,b)local cfg=a.proxy and a.proxy.
+godArm_realwash_config local c=(cfg and cfg["weapon_attr"]and cfg["weapon_attr"][b])or{}a._listViewAdapter:resetData(c)end _B(_M,"dispose",2114)function getName(a)return g.
 panelNameConst.godArmWashNotePanel end end)_R("game/modules/godArm/component/GodArmWashUIAdapter",function(...)module(...,
 seeall"lib.Class",_PS)GodArmProxy=_RM"godArm.GodArmProxy"TemplateItem=_RS"item.TemplateItem"BaseItemBigIcon=_RS
 "itemIcon.BaseItemBigIcon"FormationTipUtil=_RM"heroFormation.FormationTipUtil"ArmSucessEffectUtil=_RM

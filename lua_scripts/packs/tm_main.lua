@@ -60,10 +60,7 @@ userdata:unbindSetter("level",self)end self:removeNoter()self:removeNote()if sel
 activityMenu then self.activityMenu:dispose()end if self.town then self.town:dispose()end if self.userinfo then self.userinfo
 :dispose()end if self.maney then self.maney:dispose()end if self.funcMenu then self.funcMenu:dispose()end self.enChatProxy=
 nil if self.enCampaignProxy and self.enCampaignProxy.removeNoter then self.enCampaignProxy:removeNoter()end self.
-enCampaignProxy=nil self.proxy=nil self.visiTime=nil self.initer=nil super.dispose(self)local nextSc=g.moduleManager and g.
-moduleManager._nextSceneName local stayingInTM=type(nextSc)=="string"and(nextSc:find("_TM")~=nil or(g.sceneNameConst_TM and
-nextSc==g.sceneNameConst_TM.formationScene))if not stayingInTM then if type(exitTimeMachine)=="function"then exitTimeMachine(
-)elseif TMContext.isActive()then TMContext.exit()end end end end end,true)_R(
+enCampaignProxy=nil self.proxy=nil self.visiTime=nil self.initer=nil super.dispose(self)local nextSc=g.moduleManager and(g.moduleManager._nextSceneName or g.moduleManager._lastOpenedSceneName)local leavingToMain=(nextSc=="game.modules.main.MainScene"or nextSc=="game.modules.login.LoginServerScene")if leavingToMain then if type(exitTimeMachine)=="function"then exitTimeMachine()elseif TMContext.isActive()then TMContext.exit()end end end end end,true)_R(
 "game/game_TM/modules_TM/main/TimeMachineAdPanel",function(...)module(...,_SU"BasePanel",_PS)LessTimeLabelAdapter=_RU
 "LessTimeLabelAdapter"SuperMapConst=require("game.game_TM.consts_TM.SuperMapConst")SuperMapTimeUtil=_RT
 "superMap.enterView.SuperMapTimeUtil"function ctor(a,b)super.ctor(a,b)a:initLayout()a:initData()a:setOutSideClose(true)end
@@ -161,10 +158,10 @@ modelConst.MT_NORMALEFFECT b.motion_id="jiemianTX_yuanbao"b.path="main/"a.goldSp
 "execution",a)if a.copperSprite then a.copperSprite:dispose()a.copperSprite:removeFromParentAndCleanup(true)end if a.resource
 then a.resource:removeFromParentAndCleanup(true)end super.dispose(a)end end)_R("game/game_TM/modules_TM/main/menu/FuncMenu",
 function(...)module(...,_SM"main.menu.FuncMenu",_PS)_M=getfenv(1)FuncMenuProxy=_RT"main.menu.FuncMenuProxy"MainMenuBtn=_RT
-"main.menu.MainMenuBtn"MenuButtonDto=_RT"main.menu.MenuButtonDto"function init(a)for b,c in ipairs(a.proxy:getMenulistLeft())
+"main.menu.MainMenuBtn"MenuButtonDto=_RT"main.menu.MenuButtonDto"function init(a)a.menuTab=a.menuTab or{}for b,c in ipairs(a.proxy:getMenulistLeft())
 do local d=300-((b-1)*95)a:initMenuBtn(c,ccp(50,d))end end _B(_M,"addNoter",1423,"removeNoter",837)function _setMenuRedPoint(
-a,b)local c=b.data if c["isAct"]then return end local d=a.menuTab[c["key"]]if d then d:showRedPoint(c["isShow"])d:
-showNewTips(c["isNew"])d:showNum(c["num"])return end end function initMenuBtn(a,b,c)local d=MainMenuBtn:new(b)local e=
+a,b)local c=b.data if c["isAct"]or not a.menuTab then return end local d=a.menuTab[c["key"]]if d then d:showRedPoint(c["isShow"])d:
+showNewTips(c["isNew"])d:showNum(c["num"])return end end function initMenuBtn(a,b,c)a.menuTab=a.menuTab or{}local d=MainMenuBtn:new(b)local e=
 MenuButtonDto:new()e:setData(b)a.menuTab[e["btnName"]]=d d:setPosition(c)d:setSecondaryListCb(function(b)a:openSecondaryList(
 b)end)local f=g.mainRedPointManager_TM:checkRedPointTypeById(e["btnName"])d:showRedPoint(f["isShow"])d:showNewTips(f["isNew"]
 )d:showNum(f["num"])a:addChild(d)end function openSecondary(a)a.isOpenSecondary=true a.isPalyMotion=true a:
@@ -178,10 +175,10 @@ false then return end a.isOpenSecondary=false a.isPalyMotion=true local b=a.prox
 do local e=MainMenuBtn:new(d)local f=MenuButtonDto:new()f:setData(d)a.menuTab[f["btnName"]]=nil end local g=function()a:
 setMenuOutSideClose(false)if a.simg_bg then a.simg_bg:removeFromParentAndCleanup(true)a.simg_bg=nil a.isPalyMotion=false end
 end local h=CCArray:create()h:addObject(CCScaleBy:create(a.duration,0.1,1))h:addObject(CCCallFunc:create(g))a.simg_bg:
-runAction(CCSequence:create(h))end function dispose(a)a:clearMenuRootLayout()a:removeNoter()for b,c in pairs(a.menuTab)do c:
+runAction(CCSequence:create(h))end function dispose(a)a:clearMenuRootLayout()a:removeNoter()for b,c in pairs(a.menuTab or{})do c:
 dispose()end a.menuTab={}a.openSecondaryTab={}super.super.dispose(a)end end)_R("game/game_TM/modules_TM/main/menu/MainMenu",
 function(...)module(...,_SM"main.menu.MainMenu",_PS)MainMenuProxy=_RT"main.menu.MainMenuProxy"MainMenuBtn=_RT
-"main.menu.MainMenuBtn"MenuButtonDto=_RT"main.menu.MenuButtonDto"function init(a)a.proxy=MainMenuProxy:ins()a.btnData=a.proxy
+"main.menu.MainMenuBtn"MenuButtonDto=_RT"main.menu.MenuButtonDto"function init(a)a.menuTab=a.menuTab or{}a.proxy=MainMenuProxy:ins()a.btnData=a.proxy
 :getMenulistBottom2()a.btnBtns={}a.bagBtns={}a.isOpen=false a.isOpenBag=false a.isPalyBag=false a:initLayer()a:initBtns()a:
 initRightBtn()a:initRedPoint()a:setRpState()a:setERpState()a:addNoter()end function createTabEvent(a)local b={}b["Panel_more"
 ]=function()if a.isOpenBag then a:openSecondaryList()else a:onMore()end end b["Button_chat"]=function()g.moduleManager.open(g
@@ -190,12 +187,12 @@ initRightBtn()a:initRedPoint()a:setRpState()a:setERpState()a:addNoter()end funct
 _setMenuRedPoint,a)regNotification(g.menuConst_TM.NOTE_MAIN_MENU_BUTTON_RESET,a.resetMenuButton,a)end function removeNoter(a
 )removeNotification("NOTE_MAIN_TOWN_MORE_BUTTON_BACK",a)removeNotification(g.menuConst_TM.NOTE_TOWN_MAIN_MENU_SHOW_RED_POINT,
 a)removeNotification(g.menuConst_TM.NOTE_MAIN_MENU_BUTTON_RESET,a)end function _setMenuRedPoint(a,b)local c=b.data if c[
-"isAct"]then return end local d=a.menuTab[c["key"]]if d then d:showRedPoint(c["isShow"])d:showNewTips(c["isNew"])d:showNum(c[
+"isAct"]then return end local d=a.menuTab and a.menuTab[c["key"]]if d then d:showRedPoint(c["isShow"])d:showNewTips(c["isNew"])d:showNum(c[
 "num"])return end if a.isOpen==false then a:setRpState()else if a.btnBtns[c["key"]]then a.btnBtns[c["key"]]:showRedPoint(c[
 "isShow"])a.btnBtns[c["key"]]:showNewTips(c["isNew"])a.btnBtns[c["key"]]:showNum(c["num"])end end if a.isOpenBag==false then
 a:setERpState()a:setLRpState()else if a.bagBtns[c["key"]]then a.bagBtns[c["key"]]:showRedPoint(c["isShow"])a.bagBtns[c["key"]
 ]:showNewTips(c["isNew"])a.bagBtns[c["key"]]:showNum(c["num"])end end end function resetMenuButton(a)for b,c in pairs(a.
-menuTab)do if c then c:dispose()c:removeFromParentAndCleanup(true)end end a.menuTab={}a:initRightBtn()end end)_R(
+menuTab or{})do if c then c:dispose()c:removeFromParentAndCleanup(true)end end a.menuTab={}a:initRightBtn()end end)_R(
 "game/game_TM/modules_TM/main/menu/MainMenuBtn",function(...)module(...,_SM"main.menu.MainMenuBtn",_PS)_M=getfenv(1)
 MainMenuProxy=_RT"main.menu.MainMenuProxy"MenuButtonDto=_RT"main.menu.MenuButtonDto"function initShouchongTX(a)if a.dto[
 "btnName"]~=g.menuConst_TM.MAIN_MENU_SHOUCHONG then return end a:addEffectTipsByName("shouchongTX",ccp(-6,-17))end function

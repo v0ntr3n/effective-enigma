@@ -205,8 +205,7 @@ function updateRankRedPoint(self)local isShow=false if g.mainData_TM.dotaData._i
 mainData_TM.dotaData:checkRankRedPoint()if not isShow then isShow=g.mainData_TM.dotaData:checkDayRedPoint()end end self.
 _redRank:setVisible(isShow)end end end,true)_R("game/game_TM/modules_TM/dota/box/DotaBoxRewardPanel",function(...)module(...,
 _SM"dota.box.DotaBoxRewardPanel",_PS)DotaProxy=_RT"dota.DotaProxy"DotaConst=_RT"dota.DotaConst.DotaConst"DotaBoxRewardCell=
-_RT"dota.box.DotaBoxRewardCell"function _init(a,b)if a.proxy:getIsOpen()==DotaConst.BOX_UNOPEN then local c=a.proxy:
-getOpenBoxNum()local d=g.databaseManager.vipReader:getDotaBoxOpenTimes(0)local e=a.proxy:getOpenBoxPrice(c)if b==nil then if
+_RT"dota.box.DotaBoxRewardCell"function _init(a,b)if a.proxy:getIsOpen()==DotaConst.BOX_UNOPEN then local c=(a.proxy.getOpenBoxNum and a.proxy:getOpenBoxNum())or(0)local d=g.databaseManager.vipReader:getDotaBoxOpenTimes(0)local e=a.proxy:getOpenBoxPrice(c)if b==nil then if
 c>0 then b=a.proxy:getBoxDropItemsByIndex(c)else b={}end end a.lb_left:setText(string.format(lang("translate_198"),d-c))a.
 lb_gold:setText(e)a.bt_open:setVisible(true)a.bt_back:setVisible(true)a.img_gold:setVisible(true)a.lb_gold:setVisible(true)a.
 img_box:setVisible(false)a.listview:setVisible(true)a:setListViewPos(b)a._listViewAdapter:resetData(b)if c==0 then a.img_box:

@@ -128,8 +128,8 @@ isShow=b,isAct=true})end function refreshDatas(a,b)if not b.data then return end
 "table"then a:updateAchievementCompleteNum(d.achieve_id,d.data[2])else a:updateAchievementCompleteNum(d.achieve_id,d.data)end
 end sendNotification(g.netConst.CS_ACTIVITY_OPEN_CARNIVAL_RECEIVE_ACTIVE_REWARD)end function updateAchievementCompleteNum(a,b
 ,c)if a.achievementList[b]then a.achievementList[b].number=c local d=ActSevenDayDTO:new(b)if d.targetNum<=c then a.
-achievementList[b].isGet=1 end end end function initAchievementList(a)for b,c in pairs(a.datas)do a:setAchievementList(c.
-active_one)a:setAchievementList(c.active_two)a:setAchievementList(c.active_three)end end _B(_M,"setAchievementList",3625,
+achievementList[b].isGet=1 end end end function initAchievementList(a)for b,c in pairs(a.datas or{})do if type(c)=="table"then a:setAchievementList(c.
+active_one)a:setAchievementList(c.active_two)a:setAchievementList(c.active_three)end end end _B(_M,"setAchievementList",3625,
 "getOpenServerDay",2977)function initListData(a)a.listData={}local b=g.databaseManager and(g.databaseManager.
 activityOpenCarnival or g.databaseManager.activityOpenCarnivalReader)if not b then return end for c=1,7 do local d=b:
 getRowById(c)a.activeTime[c]={active_end_time=d.active_end_time,reward_end_time=d.reward_end_time}a.listData[c]={}a.listData[

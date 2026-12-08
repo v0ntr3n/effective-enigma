@@ -416,8 +416,8 @@ _B(_M,"getCurActivityByKey",754,"isNotShowNewByActId",4656,"setShowNewByActId",5
 c=g.actEightYearsRedManager:getRedCheckFuns()if c[b]then return c[b]()end return false end function getIndexActivityById(a,b)
 for c,d in ipairs(a.actTab)do if tonumber(b)==tonumber(d.id)then return c end end end function getAllActivityList(a)if g.
 mainData.actEightYearsData:getCurActDay()==7 and not a.isSevenDay then a.actTab={}end if#a.actTab>0 then return a.actTab end
-if g.festivalManager:isOpen(g.festivalConst.ACTIVITY_8YEARS)then local b=g.databaseManager.activityEightYearsPageformReader:
-getAllIds()local c=g.festivalManager:getDb(g.festivalConst.ACTIVITY_8YEARS):getRowById(1)local d=c.tab_openID if g.mainData.
+local db8=g.festivalManager:getDb(g.festivalConst.ACTIVITY_8YEARS)if g.festivalManager:isOpen(g.festivalConst.ACTIVITY_8YEARS)and db8 then local b=g.databaseManager.activityEightYearsPageformReader:
+getAllIds()local c=db8:getRowById(1)local d=c.tab_openID if g.mainData.
 actEightYearsData:getCurActDay()==7 then d=c.seven_open if not a.isSevenDay then a.pageId=1 a.activityId=c.seven_open[1]a.
 isSevenDay=true end end for e,f in ipairs(d)do local h=g.databaseManager.activityEightYearsPageformReader:getRowById(f)a.
 actTab[#a.actTab+1]=h end end Logger.showInfo("====8周年活动开启数据 = %s",a.actTab)return a.actTab end function

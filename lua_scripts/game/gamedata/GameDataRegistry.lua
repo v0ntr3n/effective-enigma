@@ -95,6 +95,8 @@ local _RAW_TM={
 {"heroUnlockData","@tm.HeroUnlockData",tmOnly=true},{"treasureData","@tm.treasureData.TreasureData",tmOnly=true},
 {"shopTreasureData","@tm.shopData.ShopTreasureData",tmOnly=true},{"cleanBattleBossData","@tm.CleanBattleBossData"},
 {"ployData","@tm.PloyData"},{"greatSealData","@tm.GreatSealData"},
+"legionBattleData","legionBattleSignData","legionBattleFightData",
+{"legionBattleReporteData","game.gamedata.LegionBattleReportData"},"mapManData",
 }
 local function _expandMod(a,b)
 if b==nil then

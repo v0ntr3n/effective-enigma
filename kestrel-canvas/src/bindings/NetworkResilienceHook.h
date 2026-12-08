@@ -90,12 +90,24 @@ do
     end
   end
 
-  local function _hideIdleLoadingOverlays()
-    local lm = g and g.loadingManager
-    if type(lm) == "table" and not _isUnderMainLoading(lm) then
-      if type(lm.hideSwitchLoading) == "function" then xpcall(function() lm:hideSwitchLoading() end, _tbHandler) end
-      if lm._curLoadingType == (lm.DATA_LOADING_TYPE or 1) and type(lm.hideDataLoading) == "function" then
-        xpcall(function() lm:hideDataLoading() end, _tbHandler)
+)LUA",
+        R"LUA(  local function _hideIdleLoadingOverlays()
+    for _, lmKey in ipairs({ "loadingManager", "loadingManager_TM" }) do
+      local lm = g and g[lmKey]
+      if type(lm) == "table" and not _isUnderMainLoading(lm) then
+        if type(lm.hideSwitchLoading) == "function" then xpcall(function() lm:hideSwitchLoading() end, _tbHandler) end
+        if lm._curLoadingType == (lm.DATA_LOADING_TYPE or 1) then
+          local hasKey = false
+          if type(lm._checkHasLoadingKey) == "function" then
+            local okK, resK = pcall(lm._checkHasLoadingKey, lm)
+            hasKey = (okK and resK == true)
+          end
+          if not hasKey and type(lm._forceClearDataLoading) == "function" then
+            xpcall(function() lm:_forceClearDataLoading() end, _tbHandler)
+          elseif type(lm.hideDataLoading) == "function" then
+            xpcall(function() lm:hideDataLoading() end, _tbHandler)
+          end
+        end
       end
     end
   end
@@ -189,6 +201,7 @@ do
     else
       proxy._isCheckingData, proxy._numUnavailable, proxy.dataAvialableCallback = false, 0, nil
     end
+    _hideIdleLoadingOverlays()
   end
 
   local function _notifyRequestFailure(netSelf, ctx, errReason)
@@ -231,7 +244,14 @@ do
     if not cbKey or type(netSelf) ~= "table" then return end
     _cancelInFlightWatchdog(netSelf, cbKey)
     if type(netSelf.mContext) == "table" then netSelf.mContext[cbKey] = nil end
-    if type(netSelf._timestamp_map) == "table" then netSelf._timestamp_map[cbKey] = nil end
+    if type(netSelf._timestamp_map) == "table" then
+      netSelf._timestamp_map[cbKey] = nil
+      local oldest = nil
+      for _, ts in pairs(netSelf._timestamp_map) do
+        if type(ts) == "number" and (oldest == nil or ts < oldest) then oldest = ts end
+      end
+      netSelf._timestamp_last_send = oldest
+    end
   end
 
   local function _applyEnvelopeTokenAndTime(netSelf, tok, ts, isPrimary)
@@ -299,7 +319,7 @@ do
       if g and g.networkUtil and type(g.networkUtil.stop) == "function" then
         xpcall(function() g.networkUtil:stop() end, _tbHandler)
       end
-      self.mConn, self._timestamp_map, self._timestamp_last_send = nil, {}, nil
+      self.mConn, self._timestamp_map, self._timestamp_last_send, self._awaitingPongSince = nil, {}, nil, nil
 
       local closedKey = self.kETClosedEvent or "Network.onClosed"
       if type(self.mContext) == "table" and type(self.mContext[closedKey]) == "table" and type(self.mContext[closedKey][1]) == "function" then
@@ -394,6 +414,7 @@ do
         ctxEntry._onNetErrorCb = function(reason)
           if type(prevErr) == "function" then xpcall(function() prevErr(reason) end, _tbHandler) end
           xpcall(function() proxyOwner:_finishCheckDataAvailableSafe(proxyGen) end, _tbHandler)
+          _hideIdleLoadingOverlays()
         end
       end
 
@@ -409,6 +430,7 @@ do
         if isPrimary then _safeHideDataLoadingKey(callbackName) end
         if proxyOwner then proxyOwner._lastModuleSendSkipped = true end
         _notifyRequestFailure(self, ctxEntry, reason)
+        if isPrimary then _hideIdleLoadingOverlays() end
       end
 
       if isPrimary and g and g.networkUtil and type(g.networkUtil.start) == "function" then
@@ -450,6 +472,7 @@ do
         cleanupFailedSend("send_failed")
         return nil
       end
+      self._lastSendTime = os.time()
 
       if g and g.isDebug and g.util and type(g.util.tableToString) == "function" and type(print) == "function" then
         pcall(function() print("clint ================> server", callbackName, g.util:tableToString(args)) end)
@@ -459,6 +482,9 @@ do
 )LUA",
         R"LUA(
     target.onBodyData = function(self, body, head)
+      local nowTs = os.time()
+      self._lastRecvTime = nowTs
+      self._awaitingPongSince = nil
       self._inOnBodyDataDepth = (self._inOnBodyDataDepth or 0) + 1
       local function failBody(msg)
         if msg then _emitCCLuaLog(_formatTraceback(msg, 2)) end
@@ -537,6 +563,8 @@ do
             if type(ret) ~= "table" then return end
 )LUA",
         R"LUA(            if g and g.isDebug and g.util and type(g.util.dump) == "function" then pcall(g.util.dump, ret) end
+            self._lastRecvTime = os.time()
+            self._awaitingPongSince = nil
             if ret.err == "ping" then return end
 
             _applyEnvelopeTokenAndTime(self, data.token == nil and ret.token or nil, data.time == nil and ret.time or nil, isPrimary)
@@ -586,6 +614,7 @@ do
                   pcall(CCMessageBox, msg, prefix .. tostring(ret.err))
                 end
                 if context ~= nil then _notifyRequestFailure(self, context, ret.err) end
+                if isPrimary then _hideIdleLoadingOverlays() end
               elseif isPrimary and callbackName ~= nil then
                 hidLoadingForSub = true
                 _safeHideDataLoadingKey(callbackName)
@@ -766,6 +795,16 @@ do
           end
           if not ok then _resetProxyOnFailure(self, nil) end
           return res
+        end
+      end
+)LUA",
+        R"LUA(      if type(bpMod._finishCheckDataAvailableSafe) == "function" then
+        local origFinishSafe = bpMod._finishCheckDataAvailableSafe
+        bpMod._finishCheckDataAvailableSafe = function(self, ...)
+          local argc, argv = select("#", ...), { ... }
+          local ok, res = xpcall(function() return origFinishSafe(self, _unpack(argv, 1, argc)) end, _tbHandler)
+          _hideIdleLoadingOverlays()
+          return ok and res or nil
         end
       end
       if type(bpMod._onModuleDataAvailable) == "function" then

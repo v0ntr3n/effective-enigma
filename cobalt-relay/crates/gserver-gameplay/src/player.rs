@@ -137,15 +137,30 @@ impl BagCategory {
     }
 }
 
-fn default_va_item_text_dto(cat: BagCategory) -> DtoValue {
+fn default_va_item_text_dto(cat: BagCategory, tid: u32) -> DtoValue {
     match cat {
+        BagCategory::GodAnimal | BagCategory::TopAnimal => {
+            let origin_q = u32::from(gserver_data::AuthenticGameDb::global().item_origin_quality(tid));
+            DtoValue::map([
+                ("reinforce_level", DtoValue::from(1u32)),
+                ("reinforce_exp", DtoValue::from(0u32)),
+                ("reinforce_cost", DtoValue::from(0u32)),
+                ("progress_level", DtoValue::from(0u32)),
+                ("progress_exp", DtoValue::from(0u32)),
+                ("star_level", DtoValue::from(0u32)),
+                ("rune_id", DtoValue::from(0u32)),
+                ("route", DtoValue::from(0u32)),
+                ("purple_gold_route", DtoValue::from(0u32)),
+                ("color_gold_route", DtoValue::from(0u32)),
+                ("nirvana_gold_route", DtoValue::from(0u32)),
+                ("origin_quality", DtoValue::from(origin_q)),
+            ])
+        }
         BagCategory::Arm
         | BagCategory::Treasure
         | BagCategory::Awake
         | BagCategory::Pet
         | BagCategory::GodArm
-        | BagCategory::GodAnimal
-        | BagCategory::TopAnimal
         | BagCategory::Spirit => DtoValue::map([
             ("reinforce_level", DtoValue::from(1u32)),
             ("reinforce_exp", DtoValue::from(0u32)),
@@ -175,7 +190,7 @@ impl BagItem {
             ("item_template_id", DtoValue::from(self.item_template_id)),
             ("item_num", DtoValue::from(self.item_num)),
             ("item_time", DtoValue::from(self.item_time)),
-            ("va_item_text", default_va_item_text_dto(BagCategory::from_template_id(self.item_template_id))),
+            ("va_item_text", default_va_item_text_dto(BagCategory::from_template_id(self.item_template_id), self.item_template_id)),
         ])
     }
 }
@@ -345,19 +360,26 @@ pub struct HeroInstance {
     pub exp: u64,
     pub evolve_level: u32,
     pub upgrade_level: u32,
+    pub hero_star_level: u32,
+    pub hero_star_pos: u32,
     pub awake_rank: u32,
     pub awake_level: u32,
     pub dress_id: u32,
     pub country: u32,
     pub quality: u32,
+    pub atk_type: u8,
     pub max_hp: i64,
     pub cur_hp: i64,
     pub atk: i64,
     pub pdef: i64,
     pub mdef: i64,
     pub speed: i64,
+    pub final_dmg: i64,
+    pub final_avoid: i64,
     pub normal_skill_id: u32,
     pub rage_skill_id: u32,
+    pub equipped_arms: Vec<gserver_data::EquippedItemInput>,
+    pub equipped_spirits: Vec<gserver_data::EquippedItemInput>,
 }
 
 impl HeroInstance {
@@ -391,50 +413,107 @@ impl HeroInstance {
                     2
                 }
             });
-        let q_mult = i64::from(quality);
         let lv_clamped = level.max(1);
-        let lv = i64::from(lv_clamped);
-        let max_hp = 1_200 * q_mult + lv * 350 * q_mult;
-        let curve_id = if htid <= 36 { 1 } else { gserver_data::hero_by_htid(htid).map_or(2, |h| h.exp_curve_id) };
-        let init_exp = gserver_data::exp_curve_by_id(curve_id).map_or(0, |c| c.total_exp_for_level(lv_clamped));
+        let curve_id = if htid <= 36 {
+            1
+        } else {
+            gserver_data::authentic_hero(htid)
+                .map(|h| h.exp_id)
+                .or_else(|| gserver_data::hero_by_htid(htid).map(|h| h.exp_curve_id))
+                .unwrap_or(2)
+        };
+        let init_exp = gserver_data::authentic_exp_curve(curve_id)
+            .map(|c| c.total_exp_for_level(lv_clamped))
+            .or_else(|| gserver_data::exp_curve_by_id(curve_id).map(|c| c.total_exp_for_level(lv_clamped)))
+            .unwrap_or(0);
         let skills = gserver_data::resolve_hero_battle_skills_with_awake(htid, awake_rank);
-        Self {
+        let mut inst = Self {
             hid,
             htid,
             level: lv_clamped,
             exp: init_exp,
             evolve_level: 0,
             upgrade_level: 0,
+            hero_star_level: 1,
+            hero_star_pos: 0,
             awake_rank,
             awake_level: 0,
             dress_id: 0,
             country,
             quality,
-            max_hp,
-            cur_hp: max_hp,
-            atk: 220 * q_mult + lv * 55 * q_mult,
-            pdef: 110 * q_mult + lv * 28 * q_mult,
-            mdef: 110 * q_mult + lv * 28 * q_mult,
-            speed: 100 + q_mult * 15 + lv * 2,
+            atk_type: 1,
+            max_hp: 400,
+            cur_hp: 400,
+            atk: 40,
+            pdef: 15,
+            mdef: 15,
+            speed: 100,
+            final_dmg: 0,
+            final_avoid: 0,
             normal_skill_id: skills.normal_skill_id,
             rage_skill_id: skills.rage_skill_id,
+            equipped_arms: Vec::new(),
+            equipped_spirits: Vec::new(),
+        };
+        inst.recalculate_stats();
+        inst
+    }
+
+    pub fn to_calc_input(&self) -> gserver_data::HeroCalcInput {
+        let mut h = gserver_data::HeroCalcInput::basic(self.hid, self.htid, self.level.max(1));
+        h.country = self.country.clamp(1, 4) as u8;
+        h.evolve_level = self.evolve_level;
+        h.upgrade_level = self.upgrade_level;
+        h.hero_star_level = self.hero_star_level.max(1);
+        h.hero_star_pos = self.hero_star_pos;
+        h.awake_rank = self.awake_rank;
+        h.awake_level = self.awake_level;
+        h.dress_id = self.dress_id;
+        h.arms = self.equipped_arms.clone();
+        h.spirits = self.equipped_spirits.clone();
+        h
+    }
+
+    pub fn equip_item(&mut self, item: gserver_data::EquippedItemInput) {
+        let is_spirit = gserver_data::AuthenticGameDb::global()
+            .equip_row(item.item_template_id)
+            .is_some_and(|r| r.kind == 6);
+        if is_spirit {
+            if item.subslot > 0 {
+                self.equipped_spirits.retain(|x| x.subslot != item.subslot);
+            }
+            self.equipped_spirits.push(item);
+        } else {
+            if item.subslot > 0 {
+                self.equipped_arms.retain(|x| x.subslot != item.subslot);
+            }
+            self.equipped_arms.push(item);
         }
+        self.recalculate_stats();
     }
 
     pub fn recalculate_stats(&mut self) {
-        let fresh = Self::from_template_with_awake(self.hid, self.htid, self.level, self.awake_rank);
-        self.max_hp = fresh.max_hp;
-        self.cur_hp = fresh.max_hp;
-        self.atk = fresh.atk;
-        self.pdef = fresh.pdef;
-        self.mdef = fresh.mdef;
-        self.speed = fresh.speed;
-        self.normal_skill_id = fresh.normal_skill_id;
-        self.rage_skill_id = fresh.rage_skill_id;
+        let db = gserver_data::AuthenticGameDb::global();
+        let st = db.compute_single_hero(&self.to_calc_input(), false);
+        self.atk_type = st.atk_type;
+        self.quality = u32::from(st.quality).max(self.quality.min(1));
+        self.max_hp = st.max_hp.max(1);
+        self.cur_hp = self.max_hp;
+        self.atk = st.effective_atk.max(10);
+        self.pdef = st.pdef.max(0);
+        self.mdef = st.mdef.max(0);
+        self.speed = st.speed.max(1);
+        self.final_dmg = st.final_dmg;
+        self.final_avoid = st.final_avoid;
+        let skills = gserver_data::resolve_hero_battle_skills_with_awake(self.htid, self.awake_rank);
+        self.normal_skill_id = skills.normal_skill_id;
+        self.rage_skill_id = skills.rage_skill_id;
     }
 
     pub fn fight_force(&self) -> u64 {
-        (self.max_hp as u64 / 5) + (self.atk as u64 * 4) + (self.pdef as u64 * 2) + (self.mdef as u64 * 2) + (self.speed as u64 * 3)
+        gserver_data::AuthenticGameDb::global()
+            .compute_single_hero(&self.to_calc_input(), false)
+            .fight_force
     }
 
     pub fn to_hero_dto(&self) -> DtoValue {
@@ -448,7 +527,8 @@ impl HeroInstance {
             ("awake_rank".to_owned(), DtoValue::from(self.awake_rank)),
             ("awake_level".to_owned(), DtoValue::from(self.awake_level)),
             ("dress_id".to_owned(), DtoValue::from(self.dress_id)),
-            ("hero_star_level".to_owned(), DtoValue::from(1u32)),
+            ("hero_star_level".to_owned(), DtoValue::from(self.hero_star_level.max(1))),
+            ("hero_star_pos".to_owned(), DtoValue::from(self.hero_star_pos)),
             (
                 "va_hero".to_owned(),
                 DtoValue::map([
@@ -460,7 +540,7 @@ impl HeroInstance {
             ),
         ]);
         for k in [
-            "soul", "hero_star_pos", "gold_rank", "gold_level", "gold_status", "dark_gold_rank",
+            "soul", "gold_rank", "gold_level", "gold_status", "dark_gold_rank",
             "dark_gold_level", "purple_gold_rank", "purple_gold_level", "color_gold_rank",
             "color_gold_level", "nirvana_gold_rank", "nirvana_gold_level", "gild_gold_rank",
             "gild_gold_level", "iron_gold_rank", "iron_gold_level", "hero_pill_rank",
@@ -549,12 +629,62 @@ impl HeroRoster {
         count
     }
 
+    pub fn build_squad_calc_input(&self, uid: u64, is_tm: bool) -> gserver_data::SquadCalcInput {
+        let db = gserver_data::AuthenticGameDb::global();
+        let mut squad = db
+            .cached_player_squad_input(uid, is_tm)
+            .unwrap_or_else(|| gserver_data::SquadCalcInput {
+                is_tm,
+                ..gserver_data::SquadCalcInput::default()
+            });
+        for (idx, &hid) in self.formation.iter().enumerate() {
+            if hid == 0 {
+                squad.slots[idx] = None;
+                continue;
+            }
+            let Some(live_hero) = self.heroes.get(&hid) else {
+                squad.slots[idx] = None;
+                continue;
+            };
+            let mut h_in = live_hero.to_calc_input();
+            if let Some(prev_slot) = squad.slots[idx].take() {
+                if h_in.arms.is_empty() {
+                    h_in.arms = prev_slot.arms;
+                }
+                if h_in.spirits.is_empty() {
+                    h_in.spirits = prev_slot.spirits;
+                }
+                if h_in.extra_equips.is_empty() {
+                    h_in.extra_equips = prev_slot.extra_equips;
+                }
+                if prev_slot.hid == hid {
+                    h_in.hero_star_level = h_in.hero_star_level.max(prev_slot.hero_star_level);
+                    h_in.hero_star_pos = h_in.hero_star_pos.max(prev_slot.hero_star_pos);
+                    h_in.gold_rank = prev_slot.gold_rank;
+                    h_in.gold_level = prev_slot.gold_level;
+                    h_in.dark_gold_rank = prev_slot.dark_gold_rank;
+                    h_in.purple_gold_rank = prev_slot.purple_gold_rank;
+                    h_in.color_gold_rank = prev_slot.color_gold_rank;
+                    h_in.nirvana_gold_rank = prev_slot.nirvana_gold_rank;
+                    h_in.gild_gold_rank = prev_slot.gild_gold_rank;
+                    h_in.iron_gold_rank = prev_slot.iron_gold_rank;
+                    if h_in.wash_attrs.is_empty() {
+                        h_in.wash_attrs = prev_slot.wash_attrs;
+                    }
+                }
+            }
+            squad.slots[idx] = Some(h_in);
+        }
+        squad
+    }
+
+    pub fn compute_squad_combat_output(&self, uid: u64, is_tm: bool) -> gserver_data::SquadCalcOutput {
+        let input = self.build_squad_calc_input(uid, is_tm);
+        gserver_data::AuthenticGameDb::global().compute_squad(&input)
+    }
+
     pub fn total_fight_force(&self) -> u64 {
-        self.formation
-            .iter()
-            .filter_map(|&hid| (hid != 0).then(|| self.heroes.get(&hid)).flatten())
-            .map(HeroInstance::fight_force)
-            .sum()
+        self.compute_squad_combat_output(0, false).total_fight_force
     }
 
     pub fn to_all_heroes_dto(&self) -> DtoValue {
@@ -819,7 +949,18 @@ impl PlayerState {
         for_u64_currencies!(zero_fields)
     }
 
-    pub fn fight_force(&self) -> u64 { self.roster.total_fight_force() }
+    pub fn compute_squad_combat_output(&self) -> gserver_data::SquadCalcOutput {
+        let is_tm = self.uid >= 1_000_000_000;
+        self.roster.compute_squad_combat_output(self.uid, is_tm)
+    }
+
+    pub fn recompute_fight_force(&self) -> u64 {
+        self.compute_squad_combat_output().total_fight_force
+    }
+
+    pub fn fight_force(&self) -> u64 {
+        self.recompute_fight_force()
+    }
 
     pub fn currency_by_price_type(&self, price_type: u32) -> u64 {
         macro_rules! get_curr {

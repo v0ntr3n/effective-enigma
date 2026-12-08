@@ -335,8 +335,10 @@ AudioEngine.playEffectByID(428)end end g.network:ins():regPushCallback("re.dress
 function regScUpdateUser(self)local fun=function(ret)self:onUpdateUser(ret)end g.network:ins():regPushCallback(g.netConst.SC_USER_UPDATEUSER,fun,true)
 end function onUpdateUser(self,ret)if ret~=nil then local newRecharge=ret["gold_recharge_accum_all"]local oldRecharge
 if newRecharge then oldRecharge=self["gold_recharge_accum_all"]sendNotification(g.noteConst.USER_DATA_RECHARGE,{old=oldRecharge,add=newRecharge-oldRecharge})
-end for k,v in pairs(ret)do if k=="fc"then elseif k=="fight_force_max"then local curMax=tonumber(self.fight_force_max)or 0
+end local prevLv=tonumber(self.level)or 1 local nextLv=nil
+for k,v in pairs(ret)do if k=="fc"then elseif k=="level"then nextLv=tonumber(v)or prevLv;self.level=nextLv elseif k=="fight_force_max"then local curMax=tonumber(self.fight_force_max)or 0
 local newMax=tonumber(v)or 0 if newMax>curMax then self.fight_force_max=newMax end else self[k]=v end end
+if nextLv and nextLv~=prevLv then self:setLevel(nextLv)local md=self:_mainData()local hd=md and md.herosData local major=hd and hd.getMajorHeroInfo and hd:getMajorHeroInfo()if major then major.level=self.level;if major.setCalculateFlag then pcall(major.setCalculateFlag,major)end end if md and md.heroFormationData and md.heroFormationData.setCalculateFlag then pcall(md.heroFormationData.setCalculateFlag,md.heroFormationData)end self:updateFc()end
 end sendNotification(g.noteConst.USER_DATA_CHANGE)end
 function initExecutionTime(self)self.e_timeId=-1 self.e_interval=nil local record=self:_db().currentConfigReader:getConfig()
 self.stamia_recover_limit=record["stamia_recover_limit"]or{}self.stamia_recovertime=record["stamia_recovertime"]

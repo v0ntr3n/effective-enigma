@@ -468,10 +468,10 @@ function setData(a,b,c)a._data=b a._index=c end end)_R("game/modules/chickenCity
 "createInstance",198)function dispose(a)a:_clearAreaItem()super.dispose(a)end function ctor(a,b)super.ctor(a)a._accountDto=b
 a:_initLayer()a:_setBg()a:_setArea()end function _initLayer(a)a._bgLayer=CCLayer:create()a._areaLayer=CCLayer:create()a:
 addChild(a._bgLayer,1)a:addChild(a._areaLayer,2)local b=a:getTouchPriority()a._bgLayer:setTouchPriority(b-1)a._areaLayer:
-setTouchPriority(b-2)end function _setBg(a)local b,c=0,0 for d,e in ipairs(a._accountDto.mapPicUrlTb)do local f=ImageView:
+setTouchPriority(b-2)end function _setBg(a)local b,c=0,0 for d,e in ipairs((a._accountDto and a._accountDto.mapPicUrlTb)or{})do local f=ImageView:
 create()f:setAnchorPoint(ccp(0.5,0.5))f:loadTexture(e)a._bgLayer:addChild(f)f:setPositionX(b+f:getSize().width/2)f:
 setPositionY(f:getSize().height/2)b=f:getSize().width+b c=f:getSize().height end a:setContentSize(CCSize(b,c))a._width=b a.
-_height=c end function _setArea(a)a._areaItemMap={}for b,c in pairs(a._accountDto.areaDataMap)do local d=ChickenAreaItem:new(
+_height=c end function _setArea(a)a._areaItemMap={}for b,c in pairs((a._accountDto and a._accountDto.areaDataMap)or{})do local d=ChickenAreaItem:new(
 {areaDto=c,mapType=a._accountDto.mapType})a._areaItemMap[b]=d a._areaLayer:addChild(d)d:freshStateByMapType(a._accountDto.
 mapType)local e=a._areaLayer:convertToNodeSpace(ccp(c.record.city_loaction[1],c.record.city_loaction[2]))d:setPosition(e)d:
 setMaskPosition()end end function changeMapType(a,b)a._accountDto.mapType=b for c,d in pairs(a._areaItemMap)do d:

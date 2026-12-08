@@ -242,7 +242,7 @@ end S[3260]=function(a,b)local c={}for d,e in ipairs(b)do c[d]=e end return c en
 in pairs(b)do c[d]=e end return c end S[3262]=function(a,b,c)super.ctor(a)a._data=c a:_initLayout()a:setOutSideClose(
 true)end S[3263]=function(a,b,c)super.ctor(a)a.canBuyTimes=c a.tmpData={}a:init()end S[3264]=function(a,b,c)super.ctor(a
 )a.cbFun=c a:initLayout()a:setOutSideClose(true)end S[3265]=function(a,b,c)super.ctor(a)a.data=c a:setOutSideClose(true)
-a:initLayout()end S[3266]=function(a,b,c)super.ctor(a)a.heroInfo=c a:initLayout()a:setOutSideClose(true)end S[3267]=S[2]
+a:initLayout()end S[3266]=function(a,b,c)super.ctor(a)local md=(_G.TMContext and _G.TMContext.isActive and _G.TMContext.isActive()and g.mainData_TM)or g.mainData a.heroInfo=c or(md and md.heroFormationData and md.heroFormationData.getHeroInfo and md.heroFormationData:getHeroInfo(1))or(md and md.herosData and md.herosData:getMajorHeroInfo())a:initLayout()a:setOutSideClose(true)end S[3267]=S[2]
 S[3268]=function(a,b,c)super.ctor(a)a:initLayout()a:setOutSideClose(true)a:addDataToUI()end S[3269]=function(a,b,c)super
 .ctor(a)a:initLayout()a:setOutSideClose(true)a:init()end S[3270]=function(a,b,c)super.ctor(a,b)a.rebelProxy=RebelProxy:
 ins()a:initPanel()end S[3271]=function(a,b,c)super.ctor(a,b)a.robGrainProxy=RobGrainProxy:ins()a:initPanel()end S[3272]=

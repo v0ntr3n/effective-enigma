@@ -1,6 +1,6 @@
 local _P=require("packs.init")local _R=_P.r local _B=_P.b local _BT=_P.bt local _PS=package.seeall local _SM=_P.sm local _SU=
 _P.su local _SC=_P.sc local _RM=_P.rm local _RT=_P.rt local _RS=_P.rs local _RU=_P.ru _R(
-"game/game_TM/modules_TM/worldChampion/EnWorldChampionProxy",function(...)module(...,_SC"BaseProxy",_PS)POP_DATA_LEN=20 _B(_M
+"game/game_TM/modules_TM/worldChampion/EnWorldChampionProxy",function(...)module(...,_SC"BaseProxy_TM",_PS)POP_DATA_LEN=20 _B(_M
 ,"ins",951)WorldChampionConst=require("game.game_TM.consts_TM.WorldChampionConst")WorldChampionProxy=_RT(
 "worldChampion.WorldChampionProxy"):ins()function enterEndPanel(a,b)g.moduleManager.open(g.panelNameConst_TM.
 worldChampionEndPanel_Show)if not b then a:showFashionPanel()end end function enterPanel(a,b)if b then g.mainData_TM.

@@ -112,8 +112,8 @@ equipSkill()end b["Button_reset"]=function()a:decompose()end b["Button_check"]=f
 panelNameConst.starSoulSkillPanel)end b["Button_attribute"]=function()g.moduleManager.open(g.panelNameConst.starSoulAttrPanel
 )end b["Button_state"]=function()g.moduleManager.open(g.panelNameConst.introductionPanel,30)end return b end function
 decompose(a)if not g.mainData.starSoulData:checkCanReset()then g.alertSuspend:showAlert(lang("translate_1423"))else g.
-moduleManager.open(g.panelNameConst.decomposeStarSoul)end end function equipSkill(a)local b=a.proxy:getSkillDataByPageId(a.
-currentSelected.dbItem["id"])if b.status==0 then g.alertSuspend:showAlert(lang("translate_1175"))elseif b.status==1 then
+moduleManager.open(g.panelNameConst.decomposeStarSoul)end end function equipSkill(a)if not a.currentSelected or not a.currentSelected.dbItem then return end local b=a.proxy:getSkillDataByPageId(a.
+currentSelected.dbItem["id"])if not b then return end if b.status==0 then g.alertSuspend:showAlert(lang("translate_1175"))elseif b.status==1 then
 local c=function()a:_update()a._listViewPageAdapter:resetData(a.proxy:getStarSoulPageData())a._listViewPageAdapter:
 selectedIndex(a.currentSelected["dbItem"]["id"])end if a._have_equiped then a.proxy:takeOffSkill(b,c)else a.proxy:equipSkill(
 b,c)a._effect_util:playSucessEffect("zhuangbei",0)end end end function createTabSound(a)local b={}b["Button_back"]=g.

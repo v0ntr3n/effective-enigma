@@ -1489,3 +1489,78 @@ fn test_rem7_add_top_animal_enforces_item_class_and_normalizes_count() {
     assert_eq!(p.formation.topanimal.get(&1), Some(&None));
     assert_eq!(p.inventory.count_by_template(5_400_001), 1);
 }
+
+
+#[test]
+fn test_fixer2_db_fight_force_extended_currencies_and_godanimal_route() {
+    let cfg = StarterPackConfig {
+        initial_level: 200,
+        companion_heroes: Vec::new(),
+        starter_items: Vec::new(),
+        ..StarterPackConfig::default()
+    };
+    let mut p = PlayerProfile::new_character(59_001, "pid_f2", "2900161", 1, "Fixer2Test", 1_700_000_000, &cfg).unwrap();
+    p.grant_currency(CurrencyType::Copper, 90_000_000, 1_700_000_000);
+    let base_fc = p.fc;
+    assert_eq!(base_fc, 14_880, "Lv.200 protagonist naked LC must match DB 14,880");
+
+    // Equip Iron-Gold/Gild-Gold weapon 169101 -> must increase fight_force by > 4,000,000!
+    let w_item = p.add_item(169_101, 1, 1_700_000_001).unwrap()[0].clone();
+    p.add_arming(1, EquipSlotType::Weapon, w_item.item_id).unwrap();
+    let fc_after_169101 = p.fc;
+    assert!(
+        fc_after_169101 - base_fc > 4_000_000,
+        "Weapon 169101 must add > 4M LC, got delta={}",
+        fc_after_169101 - base_fc
+    );
+
+    // Reinforce weapon 169101 -> increases fight_force by 48 * 10 * 5 = +2,400 LC!
+    p.reinforce_arm_vnsg2(w_item.item_id, false, 1_700_000_002).unwrap();
+    let fc_after_reinf = p.fc;
+    assert_eq!(fc_after_reinf - fc_after_169101, 2_400);
+
+    // Equip & refine treasure 185001 (+1 progress_level adds +100 base ATK & +2% ATK)
+    p.add_item(185_001, 5, 1_700_000_003).unwrap();
+    p.add_item(10_012, 500, 1_700_000_003).unwrap();
+    let tr_id = p.inventory.bags.values().flat_map(|m| m.values()).find(|i| i.item_template_id == 185_001).unwrap().item_id;
+    p.add_arming(1, EquipSlotType::AttackTreasure, tr_id).unwrap();
+    let fc_with_tr = p.fc;
+    p.upgrade_treasure_vnsg2(tr_id, false, 1_700_000_004).unwrap();
+    let fc_after_refine = p.fc;
+    assert!(fc_after_refine > fc_with_tr);
+
+    // Upgrade protagonist hero_star_pos (0 -> 1) -> must increase LC (no longer +0!)
+    p.add_item(15_005, 500, 1_700_000_005).unwrap();
+    p.upgrade_hero_star(p.protagonist_hid, false, 1_700_000_005).unwrap();
+    assert_eq!(p.heroes[&p.protagonist_hid].hero_star_pos, 1);
+    let fc_after_star_pos = p.fc;
+    assert_eq!(fc_after_star_pos - fc_after_refine, 102);
+
+    // Partner bond & Buddy support trigger recalculate_fight_force via formation.rs
+    let sima_hid = p.summon_hero(102, 100).unwrap();
+    let cao_hid = p.summon_hero(103, 100).unwrap();
+    p.set_squad_slot(2, sima_hid).unwrap();
+    let fc_before_partner = p.fc;
+    p.open_partner(1, 0, 1_700_000_006).unwrap();
+    p.open_buddy(1, 0, 1_700_000_006).unwrap();
+    p.set_buddy(1, cao_hid).unwrap();
+    assert!(p.fc > fc_before_partner, "setBuddy must increase team fight_force");
+
+    // GodAnimal va_item_text has route=0 and origin_quality=6
+    let ga = p.add_item(604_001, 1, 1_700_000_007).unwrap()[0].clone();
+    assert_eq!(ga.va_item_text.get("route").and_then(JsonValue::as_u64), Some(0));
+    assert_eq!(ga.va_item_text.get("origin_quality").and_then(JsonValue::as_u64), Some(6));
+
+    // Extended currencies & open_carnival3_info in both getUser and updateUser
+    p.va_config.insert("_ext_huntdeer_coin".into(), JsonValue::from(111u64));
+    p.va_config.insert("_ext_bingfu_coin".into(), JsonValue::from(222u64));
+    p.va_config.insert("_ext_star_soul".into(), JsonValue::from(333u64));
+    p.va_config.insert("_ext_darkgold_coin".into(), JsonValue::from(444u64));
+    for wire in [p.to_vnsg2_get_user(), p.to_vnsg2_user_update()] {
+        assert_eq!(wire.get("huntdeer_coin").and_then(JsonValue::as_u64), Some(111));
+        assert_eq!(wire.get("bingfu_coin").and_then(JsonValue::as_u64), Some(222));
+        assert_eq!(wire.get("star_soul").and_then(JsonValue::as_u64), Some(333));
+        assert_eq!(wire.get("darkgold_coin").and_then(JsonValue::as_u64), Some(444));
+        assert!(wire.get("open_carnival3_info").and_then(JsonValue::as_object).is_some());
+    }
+}

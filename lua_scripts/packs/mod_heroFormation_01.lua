@@ -869,8 +869,8 @@ _PS)DetailAttrItemCommon=_RM"heroFormation.component.detailAttr.DetailAttrItemCo
 "heroFormation.component.detailAttr.DetailAttrItemSenior"DetailAttrItemSuper=_RM
 "heroFormation.component.detailAttr.DetailAttrItemSuper"_B(_M,"ctor",3266)function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_heroDetailAttr_panel")a:addWidget(a.panel)a.listView=a.panel:getUIByName("ListView_attr")local b=DetailAttrItemCommon:
-new()b:setHeroInfo(a.heroInfo)a.listView:pushBackCustomItem(b)b=DetailAttrItemSenior:new()b:setHeroInfo(a.heroInfo)a.listView
-:pushBackCustomItem(b)b=DetailAttrItemSuper:new()b:setHeroInfo(a.heroInfo)a.listView:pushBackCustomItem(b)end function
+new()a._c1=b if a.heroInfo then b:setHeroInfo(a.heroInfo)end a.listView:pushBackCustomItem(b)b=DetailAttrItemSenior:new()a._c2=b if a.heroInfo then b:setHeroInfo(a.heroInfo)end a.listView
+:pushBackCustomItem(b)b=DetailAttrItemSuper:new()a._c3=b if a.heroInfo then b:setHeroInfo(a.heroInfo)end a.listView:pushBackCustomItem(b)end function reOpen(a,c)local md=(_G.TMContext and _G.TMContext.isActive and _G.TMContext.isActive()and g.mainData_TM)or g.mainData a.heroInfo=c or a.heroInfo or(md and md.heroFormationData and md.heroFormationData.getHeroInfo and md.heroFormationData:getHeroInfo(1))or(md and md.herosData and md.herosData:getMajorHeroInfo())if a.heroInfo and a.listView then a.listView:removeAllItems()local b=DetailAttrItemCommon:new()a._c1=b b:setHeroInfo(a.heroInfo)a.listView:pushBackCustomItem(b)b=DetailAttrItemSenior:new()a._c2=b b:setHeroInfo(a.heroInfo)a.listView:pushBackCustomItem(b)b=DetailAttrItemSuper:new()a._c3=b b:setHeroInfo(a.heroInfo)a.listView:pushBackCustomItem(b)end end function
 getName(a)return g.panelNameConst.formationHeroDetailAttr end end)_R("game/modules/heroFormation/HeroDetailPanel",function()
 return function(...)module(...,seeall("ui.BasePanel"),package.seeall)HeroAttrUIAdapter=require(
 "game.modules.heroFormation.component.attr.HeroAttrUIAdapter")HeroLvUpUIAdapter=require(

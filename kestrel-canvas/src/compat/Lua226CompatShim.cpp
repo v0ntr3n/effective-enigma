@@ -723,8 +723,14 @@ do
     if type(s) ~= "string" or s == "" then return s end
     s = s:gsub("\227\128\129", ", "):gsub("\227\128\130", ". "):gsub("\239\188\154", ": ")
     s = s:gsub("\239\188\136", "("):gsub("\239\188\137", ")"):gsub("\227\128\144", "["):gsub("\227\128\145", "]")
-    return s:gsub("\226\128\187", "- "):gsub("\194\183", " - "):gsub("\226\128\162", "-")
+    local out = s:gsub("\226\128\187", "- "):gsub("\194\183", " - "):gsub("\227\131\187", " - "):gsub("\226\128\162", "-")
+    return out
   end
+  local function _toCleanStr(v)
+    local out = _sanitizeVnText(tostring(v or ""))
+    return out
+  end
+  rawset(_G, "__gclient_sanitize_vn_text", _sanitizeVnText)
   local _cachedVnTtf = nil
   local function _resolveVnFont(fn)
     fn = tostring(fn or "")
@@ -766,9 +772,14 @@ do
     end)
     if ax.Label.setString then
       local _origLblSetStr = ax.Label.setString
-      _setCls(ax.Label, "setString", function(self, s) return _origLblSetStr(self, _sanitizeVnText(tostring(s or ""))) end)
+      _setCls(ax.Label, "setString", function(self, s)
+        local clean = _toCleanStr(s)
+        return _origLblSetStr(self, clean)
+      end)
+      _defCls(ax.Label, "setText", ax.Label.setString)
     end
-  end
+  end)LUA",
+    R"LUA(
 
   if axui.Button and axui.Button.setTitleText then
     local _origBtnSetTitle = axui.Button.setTitleText
@@ -844,31 +855,35 @@ do
         if cls.create then
           local _origCreateW = cls.create
           _setCls(cls, "create", function(c, s, fn, fs)
-            if s ~= nil then return _origCreateW(c, _sanitizeVnText(tostring(s)), _resolveVnFont(fn), tonumber(fs) or 20) end
+            if s ~= nil then
+              local clean = _toCleanStr(s)
+              return _origCreateW(c, clean, _resolveVnFont(fn), tonumber(fs) or 20)
+            end
             local w = _origCreateW(c)
             if w and w.setFontName then pcall(w.setFontName, w, _resolveVnFont("")) end
             return w
           end)
         end
-        if cls.setString then
-          local _origSetS = cls.setString
-          _setCls(cls, "setString", function(self, s)
-            if self.getFontName and self.setFontName then
-              local cf = self:getFontName() or ""
-              if cf == "" or cf == "Thonburi" or not cf:lower():match("%.ttf$") then
-                pcall(self.setFontName, self, _resolveVnFont(cf))
-              end
-            end
-            return _origSetS(self, _sanitizeVnText(tostring(s or "")))
-          end)
-        end
       end
-      _defCls(cls, "setText",        cls.setString)
+      if cls.setString then
+        local _origSetS = cls.setString
+        _setCls(cls, "setString", function(self, s)
+          if name ~= "TextBMFont" and self.getFontName and self.setFontName then
+            local cf = self:getFontName() or ""
+            if cf == "" or cf == "Thonburi" or not cf:lower():match("%.ttf$") then
+              pcall(self.setFontName, self, _resolveVnFont(cf))
+            end
+          end
+          local clean = _toCleanStr(s)
+          return _origSetS(self, clean)
+        end)
+      end
+      if cls.setString then _setCls(cls, "setText", cls.setString) end
       _defCls(cls, "getStringValue", cls.getString)
     end
   end
-
-  if axui.EditBox then
+)LUA",
+    R"LUA(  if axui.EditBox then
     if axui.EditBox.create then
       local _origEbCreate = axui.EditBox.create
       _setCls(axui.EditBox, "create", function(c, sz, bg, pBg, dBg)
@@ -891,13 +906,31 @@ do
       local _origEbSetPh = axui.EditBox.setPlaceHolder
       _setCls(axui.EditBox, "setPlaceHolder", function(self, s)
         if self.setPlaceholderFontName then pcall(self.setPlaceholderFontName, self, _resolveVnFont("")) end
-        return _origEbSetPh(self, _sanitizeVnText(tostring(s or "")))
+        local clean = _toCleanStr(s)
+        return _origEbSetPh(self, clean)
       end)
+    end
+    if axui.EditBox.setText then
+      local _origEbSetTxt = axui.EditBox.setText
+      _setCls(axui.EditBox, "setText", function(self, s)
+        if self.setFontName then pcall(self.setFontName, self, _resolveVnFont("")) end
+        local clean = _toCleanStr(s)
+        return _origEbSetTxt(self, clean)
+      end)
+      _defCls(axui.EditBox, "setString", axui.EditBox.setText)
     end
   end
 
   if axui.TextAtlas then
-    _defCls(axui.TextAtlas, "setStringValue", axui.TextAtlas.setString)
+    if axui.TextAtlas.setString then
+      local _origTaSetS = axui.TextAtlas.setString
+      _setCls(axui.TextAtlas, "setString", function(self, s)
+        local clean = _toCleanStr(s)
+        return _origTaSetS(self, clean)
+      end)
+    end
+    _setCls(axui.TextAtlas, "setStringValue", axui.TextAtlas.setString)
+    _defCls(axui.TextAtlas, "setText", axui.TextAtlas.setString)
     _defCls(axui.TextAtlas, "getStringValue", axui.TextAtlas.getString)
   end
   if axui.CheckBox then

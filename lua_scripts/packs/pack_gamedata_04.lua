@@ -338,8 +338,7 @@ sendNotification(g.noteConst.MAIL_NEW_LOADED)end function saveMailList(a)if a.li
 then return end local b=#a.list_original table.sort(a.list_original,function(a,b)return a.recv_time<b.recv_time end)a:
 resetList()local c=g.mainData.friendData:getBlackListUidMap()for d,e in ipairs(a.list_original)do if e.mail_type==g.
 mailConst.MAIL_PLAYER then if(not c[e["sender_uid"]])then table.insert(a.list_all,1,e)table.insert(a.list_player,1,e)end
-elseif e.mail_type==g.mailConst.MAIL_SYSTEM then local f=g.databaseManager.mailReader:getRowById(e.template_id)[
-"mail_type"]if g.mailConst.MAIN_TYPE_SYSTEM==f then table.insert(a.list_sys,1,e)elseif g.mailConst.MAIN_TYPE_BATTLE==f
+elseif e.mail_type==g.mailConst.MAIL_SYSTEM then local tid=tonumber(e.template_id)local row=(tid and tid>0)and g.databaseManager.mailReader:getRowById(tid)local f=(row and row["mail_type"])or g.mailConst.MAIN_TYPE_SYSTEM if g.mailConst.MAIN_TYPE_SYSTEM==f then table.insert(a.list_sys,1,e)elseif g.mailConst.MAIN_TYPE_BATTLE==f
 then table.insert(a.list_battle,1,e)elseif g.mailConst.MAIN_TYPE_PLAYER==f then table.insert(a.list_player,1,e)end table
 .insert(a.list_all,1,e)end end end function onRpNodeRootChange(a,b)sendNotification(g.menuConst.
 NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_YOUJIAN,isShow=b})end function creatRpNode(a)a.rpNode_root=

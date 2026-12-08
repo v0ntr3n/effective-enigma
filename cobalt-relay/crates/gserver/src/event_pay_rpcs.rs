@@ -879,12 +879,177 @@ fn build_month_card_info_value(profile: &PlayerProfile, now_ts: u64) -> Value {
 fn build_single_recharge_value(profile: &PlayerProfile) -> Value {
     let single = get_sub_obj(profile, "act_single_recharge");
     let mut entries = vec![("level".to_string(), Value::Int(profile.level.max(1) as i32))];
-    for &req_rmb in &[6u64, 30, 98, 198, 328, 648] {
+    for &req_rmb in &[6u64, 8, 20, 30, 40, 80, 98, 198, 200, 328, 400, 600, 648, 2000] {
         let k = req_rmb.to_string();
         let sub = obj_nested(&single, &k);
-        entries.push((k, vmap!("max_num" => obj_u64(&sub, "max_num", 0) as i32, "now_num" => obj_u64(&sub, "now_num", 0) as i32)));
+        entries.push((
+            k,
+            vmap!(
+                "max_num" => obj_u64(&sub, "max_num", 0) as i32,
+                "now_num" => obj_u64(&sub, "now_num", 0) as i32,
+            ),
+        ));
     }
     Value::map(entries)
+}
+
+fn build_open_carnival_achieve_value(
+    profile: &PlayerProfile,
+    state_key: &str,
+    max_days: u32,
+) -> Value {
+    // CRITICAL (`mod_activitySevenDay.lua:131,159`, `mod_activitySevenDayTwo`, `mod_actThirtyDay`):
+    // Top-level payload MUST be a map of day strings `"1"`..`"max_days"` where EVERY value is a Table!
+    // Never insert flat scalar fields (`"day": 7`, `"active_point": 100`, `"ret": "ok"`) at top level!
+    let st = get_sub_obj(profile, state_key);
+    let daily_claimed = obj_nested(&st, "daily_claimed");
+    let discount_claimed = obj_nested(&st, "discount_claimed");
+    let recharge_claimed = obj_nested(&st, "recharge_claimed");
+    let rmb = (profile.gold_recharge_accum_all / 10) as i32;
+
+    Value::map((1..=max_days).map(|day| {
+        let dk = day.to_string();
+        let is_daily = if obj_u64(&daily_claimed, &dk, 0) > 0 { 1 } else { 0 };
+        let is_disc = if obj_u64(&discount_claimed, &dk, 0) > 0 { 1 } else { 0 };
+        let day_rech = json_u32_array_to_amf(recharge_claimed.get(&dk));
+        (
+            dk,
+            vmap!(
+                "daily_reward" => is_daily,
+                "discount" => is_disc,
+                "recharge" => vmap!(
+                    "reward" => day_rech,
+                    "recharge_num" => rmb,
+                ),
+                "active_one" => Value::empty_array(),
+                "active_two" => Value::empty_array(),
+                "active_three" => Value::empty_array(),
+            ),
+        )
+    }))
+}
+
+fn build_double_gift_info_value(profile: &PlayerProfile) -> Value {
+    let st = get_sub_obj(profile, "act_double_gift");
+    let vouchers = obj_nested(&st, "vouchers");
+    let exchanged = obj_nested(&st, "exchanged");
+    let score = obj_u64(&st, "integral_num", obj_u64(&st, "total_score", 0)) as i32;
+    let gold_num = obj_u64(&st, "gold_num", profile.gold_recharge_accum_all);
+    let gift_items: Vec<Value> = (1..=32u32)
+        .map(|idx| {
+            let k = idx.to_string();
+            let is_buy = if obj_u64(&vouchers, &k, 0) > 0 { 1 } else { 0 };
+            let is_ex = if obj_u64(&exchanged, &k, 0) > 0 { 1 } else { 0 };
+            vmap!("is_buy" => is_buy, "is_exchange" => is_ex)
+        })
+        .collect();
+    vmap!(
+        "total_score" => score,
+        "integral_num" => score,
+        "total_pay" => u64_to_amf3(gold_num),
+        "gold_num" => u64_to_amf3(gold_num),
+        "gift_data" => Value::dense_array(gift_items),
+        "score_data" => Value::empty_array(),
+        "reward_list" => Value::empty_array(),
+    )
+}
+
+fn build_festival_activity_info_value(profile: &PlayerProfile) -> Value {
+    let st = get_sub_obj(profile, "act_festival_activity");
+    let rmb_num = (profile.gold_recharge_accum_all / 100) as i32;
+    Value::map((1..=10u32).map(|grp| {
+        let gk = grp.to_string();
+        let g_st = obj_nested(&st, &gk);
+        let login_map = obj_nested(&g_st, "va_login");
+        let task_claimed = obj_nested(&g_st, "va_task");
+        let disc_map = obj_nested(&g_st, "va_discount");
+        let exch_map = obj_nested(&g_st, "va_exchange");
+        let rech_saved = obj_nested(&g_st, "va_recharge");
+
+        let va_recharge = Value::map((1..=64u32).map(|id| {
+            let ik = id.to_string();
+            let r_sub = obj_nested(&rech_saved, &ik);
+            let recv_n = obj_u64(&r_sub, "received_num", 0) as i32;
+            let rech_n = obj_u64(&r_sub, "recharged_num", 0) as i32;
+            (
+                ik,
+                vmap!(
+                    "received_num" => recv_n,
+                    "recharged_num" => rech_n.max(if rmb_num > 0 { 1 } else { 0 }),
+                ),
+            )
+        }));
+
+        let mut task_entries: Vec<(String, Value)> = vec![("num".into(), Value::empty_array())];
+        for (tk, tv) in &task_claimed {
+            if tk != "num" {
+                task_entries.push((tk.clone(), player_json_to_amf3(tv)));
+            }
+        }
+
+        (
+            gk,
+            vmap!(
+                "va_login" => player_json_to_amf3(&PlayerJson::Object(login_map)),
+                "va_recharge" => va_recharge,
+                "va_task" => Value::map(task_entries),
+                "va_discount" => player_json_to_amf3(&PlayerJson::Object(disc_map)),
+                "va_exchange" => player_json_to_amf3(&PlayerJson::Object(exch_map)),
+            ),
+        )
+    }))
+}
+
+fn build_xilian_act_info_value(profile: &PlayerProfile, state_key: &str) -> Value {
+    let st = get_sub_obj(profile, state_key);
+    let saved_tasks = obj_nested(&st, "task_list");
+    let saved_ach = obj_nested(&st, "achievement_list");
+    let saved_gifts = obj_nested(&st, "gift_list");
+    let saved_tot = obj_nested(&st, "total_recharge_list");
+    let saved_boxes = obj_nested(&st, "score_box_list");
+
+    let task_list = Value::map((1..=60u32).map(|id| {
+        let k = id.to_string();
+        let sub = obj_nested(&saved_tasks, &k);
+        (
+            k,
+            vmap!(
+                "rate" => obj_u64(&sub, "rate", 0) as i32,
+                "status" => obj_u64(&sub, "status", 1).max(1) as i32,
+            ),
+        )
+    }));
+    let achievement_list = Value::map((1..=60u32).map(|id| {
+        let k = id.to_string();
+        (k.clone(), Value::Int(obj_u64(&saved_ach, &k, 1).max(1) as i32))
+    }));
+    let gift_list = Value::map((1..=40u32).map(|id| {
+        let k = id.to_string();
+        (k.clone(), Value::Int(obj_u64(&saved_gifts, &k, 0) as i32))
+    }));
+    let total_recharge_list = Value::map((1..=30u32).map(|id| {
+        let k = id.to_string();
+        (k.clone(), Value::Int(obj_u64(&saved_tot, &k, 1).max(1) as i32))
+    }));
+
+    let total_score = obj_u64(&st, "total_score", 0) as i32;
+    let use_score = obj_u64(&st, "use_score", 0) as i32;
+    vmap!(
+        "use_score" => use_score,
+        "total_score" => total_score,
+        "score" => (total_score - use_score).max(0),
+        "next_box_id" => obj_u64(&st, "next_box_id", 1).max(1) as i32,
+        "score_box_round" => obj_u64(&st, "score_box_round", 1).max(1) as i32,
+        "score_box_list" => player_json_to_amf3(&PlayerJson::Object(saved_boxes)),
+        "task_list" => task_list,
+        "achievement_list" => achievement_list,
+        "gift_list" => gift_list,
+        "fund_high" => obj_bool(&st, "fund_high", false),
+        "activity_day" => obj_u64(&st, "activity_day", 1).max(1) as i32,
+        "fund_info" => Value::dense_array(vec![Value::empty_array(), Value::empty_array()]),
+        "charge_num" => (profile.gold_recharge_accum_all / 10) as i32,
+        "total_recharge_list" => total_recharge_list,
+    )
 }
 
 fn build_sign_info_value(profile: &PlayerProfile, now_ts: u64) -> Value {
@@ -1019,7 +1184,6 @@ enum FieldSpec {
     Nested(&'static str),
     NestedEmptyObjs(&'static str, &'static [&'static str]),
     NestedDefaults(&'static str, &'static [(&'static str, u32)]),
-    OptMap(&'static str),
     U32Arr(&'static str),
     NestedLen(&'static str),
     TopEventU64(&'static str, u64),
@@ -1056,7 +1220,6 @@ impl FieldSpec {
                 }
                 player_json_to_amf3(&PlayerJson::Object(m))
             }
-            Self::OptMap(k) => st.get(k).map(player_json_to_amf3).unwrap_or_else(Value::empty_array),
             Self::U32Arr(k) => json_u32_array_to_amf(st.get(k)),
             Self::NestedLen(k) => Value::Int(obj_nested(st, k).len() as i32),
             Self::TopEventU64(k, def) => u64_to_amf3(profile.event_state.get(k).and_then(PlayerJson::as_u64).unwrap_or(def)),
@@ -1120,12 +1283,7 @@ const MONTHLY_PASS_FIELDS: &[(&str, FieldSpec)] = &[
     ("vaScore", FieldSpec::Nested("vaScore")),
     ("vaTask", FieldSpec::Nested("vaTask")),
 ];
-const CARNIVAL_ACHIEVE_FIELDS: &[(&str, FieldSpec)] = &[
-    ("ret", FieldSpec::ConstStr("ok")),
-    ("day", FieldSpec::ConstInt(7)),
-    ("active_point", FieldSpec::Int("active_point", 100, 0)),
-    ("claimed", FieldSpec::OptMap("claimed")),
-];
+
 const RECHARGE_DOUBLE_GIFT_FIELDS: &[(&str, FieldSpec)] = &[
     ("ret", FieldSpec::ConstStr("ok")),
     ("recharge_num", FieldSpec::RechargeDiv10),
@@ -1388,9 +1546,7 @@ const EVENT_INFO_SPECS: &[EventInfoSpec] = &[
             ("reset_count", FieldSpec::Int("reset_count", 0, 0)),
         ],
     },
-    EventInfoSpec { methods: &["opencarnival.getOpenAchieve"], state_key: "open_carnival_1", fields: CARNIVAL_ACHIEVE_FIELDS },
-    EventInfoSpec { methods: &["opencarnivaltwo.getOpenAchieve"], state_key: "open_carnival_2", fields: CARNIVAL_ACHIEVE_FIELDS },
-    EventInfoSpec { methods: &["opencarnivalthree.getOpenAchieve"], state_key: "open_carnival_3", fields: CARNIVAL_ACHIEVE_FIELDS },
+    // `opencarnival*.getOpenAchieve` handled in `try_handle_declarative_info` with pure day-table maps!
 ];
 
 fn build_consume_info_value(p: &PlayerProfile) -> Value {
@@ -1448,9 +1604,102 @@ fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
         "discount.getInfo" | "mergeDiscount.getInfo" => {
             ctx.read_profile(|p| player_json_to_amf3(&PlayerJson::Object(get_sub_obj(p, "festival_discount"))))
         }
-        "activityDoubleGift.getInfo" => {
-            ctx.read_profile(|p| player_json_to_amf3(&PlayerJson::Object(get_sub_obj(p, "act_double_gift"))))
+        "activityDoubleGift.getInfo" => ctx.read_profile(build_double_gift_info_value),
+        "opencarnival.getOpenAchieve" => {
+            ctx.read_profile(|p| build_open_carnival_achieve_value(p, "open_carnival_1", 7))
         }
+        "opencarnivaltwo.getOpenAchieve" => {
+            ctx.read_profile(|p| build_open_carnival_achieve_value(p, "open_carnival_2", 14))
+        }
+        "opencarnivalthree.getOpenAchieve" => {
+            ctx.read_profile(|p| build_open_carnival_achieve_value(p, "open_carnival_3", 30))
+        }
+        "festivalActivity.getInfo" => ctx.read_profile(build_festival_activity_info_value),
+        "activityAnniversary6Boss.getInfo" => ctx.read_profile(|p| {
+            let st = get_sub_obj(p, "act_anniv6_boss");
+            vmap!(
+                "defeat_num" => obj_u64(&st, "defeat_num", 0) as i32,
+                "buy_num" => obj_u64(&st, "buy_num", 0) as i32,
+                "va_copy" => vmap!(
+                    "va_cur_hp" => vmap!("1" => 1_000_000),
+                    "va_max_hp" => vmap!("1" => 1_000_000),
+                    "va_player_extra" => Value::empty_array(),
+                ),
+            )
+        }),
+        "activityDream.getInfo" => ctx.read_profile(|p| {
+            let st = get_sub_obj(p, "act_dream");
+            vmap!(
+                "curReward" => obj_u64(&st, "curReward", 1).max(1) as i32,
+                "curStatus" => obj_u64(&st, "curStatus", 0) as i32,
+            )
+        }),
+        "activityHunShiXiLianAct.getInfo" => {
+            ctx.read_profile(|p| build_xilian_act_info_value(p, "act_hunshi_xilian"))
+        }
+        "activityCounsellorXiLian.getInfo" | "activityCounsellorXiLian.getTaskAndAchList" => {
+            ctx.read_profile(|p| build_xilian_act_info_value(p, "act_counsellor_xilian"))
+        }
+        "activityHunShiXiLianAct.getRankList" | "activityCounsellorXiLian.getRankList" => {
+            ctx.read_profile(|_p| {
+                vmap!(
+                    "my_rank" => 1,
+                    "my_score" => 0,
+                    "rank_list" => Value::empty_array(),
+                    "soul_power_list" => Value::empty_array(),
+                    "strategy_rank_list" => Value::empty_array(),
+                )
+            })
+        }
+        "activityRechargeGiftDraw.getInfo" => ctx.read_profile(|p| {
+            let st = get_sub_obj(p, "act_recharge_gift_draw");
+            let saved_gifts = obj_nested(&st, "gift_list");
+            let saved_status = obj_nested(&st, "reward_status");
+            let gift_list = Value::map((1..=30u32).map(|i| {
+                let k = i.to_string();
+                (k.clone(), Value::Int(obj_u64(&saved_gifts, &k, 1).max(1) as i32))
+            }));
+            let reward_status = Value::map((1..=30u32).map(|i| {
+                let k = i.to_string();
+                (k.clone(), Value::Int(obj_u64(&saved_status, &k, 1).max(1) as i32))
+            }));
+            let reward_list = Value::map((1..=30u32).map(|i| (i.to_string(), Value::empty_array())));
+            vmap!(
+                "daily_box" => obj_u64(&st, "daily_box", 1).max(1) as i32,
+                "server_list" => vmap!(p.server_id.to_string() => format!("S161.Võ Xương ({})", p.group_id)),
+                "gift_list" => gift_list,
+                "reward_status" => reward_status,
+                "reward_list" => reward_list,
+            )
+        }),
+        "activityActiveCelebration.getInfo" => ctx.read_profile(|p| {
+            let st = get_sub_obj(p, "act_active_celebration");
+            let free_saved = obj_nested(&st, "freeReward");
+            let rech_saved = obj_nested(&st, "rechargeReward");
+            let free_rw = Value::map((1..=35u32).map(|i| {
+                let k = i.to_string();
+                (k.clone(), Value::Int(obj_u64(&free_saved, &k, 0) as i32))
+            }));
+            let rech_rw = Value::map((1..=35u32).map(|i| {
+                let k = i.to_string();
+                (k.clone(), Value::Int(obj_u64(&rech_saved, &k, 0) as i32))
+            }));
+            vmap!(
+                "recharge" => obj_u64(&st, "recharge", 0) as i32,
+                "activePoint" => obj_u64(&st, "activePoint", 0) as i32,
+                "freeReward" => free_rw,
+                "rechargeReward" => rech_rw,
+            )
+        }),
+        "activityTopAnimalRecharge.getInfo" => ctx.read_profile(|p| {
+            let st = get_sub_obj(p, "act_top_animal_recharge");
+            let saved = obj_nested(&st, "recharge");
+            let rech_map = Value::map((1..=30u32).map(|i| {
+                let k = i.to_string();
+                (k.clone(), Value::Int(obj_u64(&saved, &k, 0) as i32))
+            }));
+            vmap!("ret" => "ok", "recharge" => rech_map)
+        }),
         "levelRecharge.getInfo" => {
             ctx.read_profile(|p| player_json_to_amf3(&PlayerJson::Object(get_sub_obj(p, "level_recharge"))))
         }
@@ -1512,7 +1761,7 @@ fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
         "monthCard.getInfo" => ctx.read_profile(|p| build_month_card_info_value(p, now_ts)),
         "consume.getInfo" => ctx.read_profile(build_consume_info_value),
         "recharge.getInfo" | "activityRecharge2.getInfo" => ctx.read_profile(build_accum_recharge_value),
-        "activityRechargeReward.getInfo" | "activityRechargeReward2.getInfo" | "activityRechargeRewardNew.getInfo" => {
+        "activityRechargeReward.getInfo" | "activityRechargeReward2.getInfo" | "activityRechargeRewardNew.getInfo" | "activitySingleRecharge.getInfo" => {
             ctx.read_profile(build_single_recharge_value)
         }
         "activityActiveTaskShop.getShopInfo" | "activityActiveTaskShop.getInfo" => ctx.read_profile(build_active_task_shop_shop_info),
@@ -4237,7 +4486,8 @@ pub fn try_handle_event_or_pay_rpc(
                 "open_carnival_1"
             };
             let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
-            let claim_key = format!("{m}_{rid}");
+            let arg1 = req.args.get(1).and_then(Value::as_i64).unwrap_or(0).max(0) as u32;
+            let claim_key = if arg1 > 0 { format!("{m}_{rid}_{arg1}") } else { format!("{m}_{rid}") };
             ctx.mutate_sync_ok(|p| {
                 let mut st = get_sub_obj(p, key);
                 let mut claimed = obj_nested(&st, "claimed");
@@ -4246,7 +4496,26 @@ pub fn try_handle_event_or_pay_rpc(
                 }
                 claimed.insert(claim_key, PlayerJson::from(1u32));
                 st.insert("claimed".into(), PlayerJson::Object(claimed));
-                st.insert("active_point".into(), PlayerJson::from(obj_u64(&st, "active_point", 100).saturating_add(20)));
+                if m.ends_with(".receiveDailyReward") {
+                    let mut dc = obj_nested(&st, "daily_claimed");
+                    dc.insert(rid.to_string(), PlayerJson::from(1u32));
+                    st.insert("daily_claimed".into(), PlayerJson::Object(dc));
+                } else if m.ends_with(".receiveDiscountReward") || m.ends_with(".buyDiscount") {
+                    let mut dsc = obj_nested(&st, "discount_claimed");
+                    dsc.insert(rid.to_string(), PlayerJson::from(1u32));
+                    st.insert("discount_claimed".into(), PlayerJson::Object(dsc));
+                } else if m.ends_with(".receiveRechargeReward") {
+                    let mut rc = obj_nested(&st, "recharge_claimed");
+                    let dk = rid.to_string();
+                    let mut arr = rc
+                        .get(&dk)
+                        .and_then(PlayerJson::as_array)
+                        .map(<[PlayerJson]>::to_vec)
+                        .unwrap_or_default();
+                    arr.push(PlayerJson::from(arg1.max(1)));
+                    rc.insert(dk, PlayerJson::Array(arr));
+                    st.insert("recharge_claimed".into(), PlayerJson::Object(rc));
+                }
                 set_sub_obj(p, key, st);
                 Ok(grant_triplets(p, &[(2, 0, 200), (1, 0, 100_000), (4, 16_012, 2)], now_ts)?.0)
             })
@@ -4314,7 +4583,26 @@ pub fn try_handle_event_or_pay_rpc(
         | "activity4YearBonFire.receiveServerReward"
         | "activityFestivalCeremony.fetchRechargeReward"
         | "activityFestivalCeremony.fetchScoreReward"
-        | "activityFestivalCeremony.oneKeyFetchReward" => {
+        | "activityFestivalCeremony.oneKeyFetchReward"
+        | "festivalActivity.receiveReward"
+        | "activityDream.receiveReward"
+        | "activityDream.useVoucher"
+        | "activityHunShiXiLianAct.recvScoreBox"
+        | "activityHunShiXiLianAct.recvTaskReward"
+        | "activityHunShiXiLianAct.useVoucher"
+        | "activityCounsellorXiLian.recvScoreBox"
+        | "activityCounsellorXiLian.recvTaskReward"
+        | "activityCounsellorXiLian.buyFreeGift"
+        | "activityCounsellorXiLian.useVoucher"
+        | "activityCounsellorXiLian.recvFundReward"
+        | "activityCounsellorXiLian.recvChargeReward"
+        | "activityRechargeGiftDraw.receiveDailyBox"
+        | "activityRechargeGiftDraw.receiveGiftReward"
+        | "activityRechargeGiftDraw.receiveFinalReward"
+        | "activityActiveCelebration.recReward"
+        | "activityActiveCelebration.recAllReward"
+        | "activityActiveCelebration.useVoucher"
+        | "activityTopAnimalRecharge.useVoucher" => {
             let arg_id = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
             let prefix = m.split('.').next().unwrap_or(m);
             let is_rep = matches!(

@@ -27,7 +27,7 @@ checkBox_tiaoguo=a.panel:getUIByName("CheckBox_tiaoguo")local function b(b,c)Aud
 SOUND_SELECTED)local d=a.checkBox_tiaoguo:getSelectedState()local e=nil if(d==true)then e=1 else e=0 end a.proxy:
 sendSetIsSkip(e,function()a:updateCheckBox()end)end a.checkBox_tiaoguo:addEventListenerCheckBox(b)a:updateCheckBox()end
 function updateCheckBox(a)a.checkBox_tiaoguo:setSelectedState(g.mainData.soulGeneralData["skip"]==1)end function
-updateCurrentId(a)a.record=g.databaseManager.soulGeneralReader:getRowById(g.mainData.soulGeneralData.current_id)a.label_name:
+updateCurrentId(a)local cid=tonumber(g.mainData.soulGeneralData.current_id)a.record=(cid and g.databaseManager.soulGeneralReader:getRowById(cid))or g.databaseManager.soulGeneralReader:getRowById(g.databaseManager.soulGeneralReader:getAllIds()[1])if not a.record then return end a.label_name:
 setText(a.record["name"])local b,c,d=g.qualityColourConst.getColourByQualityId(a.record["quality"])a.label_name:setColor(
 ccc3(b,c,d))a:addLihui()a:updateReward()end function updateRefreshNum(a)a.label_refresh:setText(g.mainData.soulGeneralData:
 getLastRefreshNum())if(g.mainData.soulGeneralData:isHaveFreeRefreshNum())then a.panel_free:setVisible(true)a.

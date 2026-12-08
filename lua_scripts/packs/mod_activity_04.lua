@@ -1392,7 +1392,7 @@ b=function()if not g.festivalManager:isOpen(g.festivalConst.ACTIVITY_RECHARGE_RE
 :onChooseCall({data=b})end})else a:getReward()end end g.festivalManager:updateRemoteCsv(b)end _B(_M,"getReward",7385)function
 setData(a,b,c)super.setData(a,b,c)a.index=c local d=a.proxy:getNetData()a.reward=b["reward"]a.charge_require=b[
 "charge_require"]a.recharge_num=b["recharge_num"]a.ware_buy_type=b["ware_buy_type"]a.discount=b["discount"]a.cbFn=b["cbFn"]a.
-Label_num:setText(a.charge_require*10)local e=d[tostring(a.charge_require)]["now_num"]a.Label_rechargeNum:setText(string.
+Label_num:setText(a.charge_require*10)local rowD=type(d)=="table"and(d[tostring(a.charge_require)]or d[tonumber(a.charge_require)])local e=(type(rowD)=="table"and tonumber(rowD["now_num"]))or(0) a.Label_rechargeNum:setText(string.
 format("%s/%s",a.recharge_num-e,a.recharge_num))a.items={}for f,g in ipairs(a.reward)do local h={reward=g,max=#a.reward,type=
 a.ware_buy_type}a.items[f]=h end a._listViewAdapter:resetData(a.items)a.lb_discount:setText(string.format(lang(
 "activity_actVIP_3"),a.discount))a:setBtnState()local i=a.discount>0 a.img_discount:setVisible(i)a.lb_discount:setVisible(i)

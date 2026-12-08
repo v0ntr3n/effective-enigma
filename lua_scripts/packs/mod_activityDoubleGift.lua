@@ -14,12 +14,12 @@ new("UI_activity_double_gift_main")a:initWidgetVariables(a.layout)a:addWidget(a.
 addLabelStrokeHex(a.Label_score,"910f00")g.util.addLabelStrokeHex(a.Label_score2,"910f00")g.util.addLabelStrokeHex(a.
 Label_score3,"910f00")end function initListView(a)a.ListView_task=a.layout:getUIByName("ListView_quest")a.
 _listViewTaskAdapter=ListViewWithBaseCellAdapter:new()a._listViewTaskAdapter:regUI(a.ListView_task,ActDoubleGiftCell1,277,5,1
-,448,0)end function refreshUI(a)local b=a.proxy:getPayListData()a._listViewTaskAdapter:resetData(b)a.Label_score:setText(
-string.format(lang("translate_3339"),a.proxy:getTotalScore()))end _B(_M,"removeListView",2116)function dispose(a)a:
+,448,0)end function refreshUI(a)local b=a.proxy:getPayListData()or{}a._listViewTaskAdapter:resetData(b)a.Label_score:setText(
+string.format(lang("translate_3339"),a.proxy:getTotalScore()or 0))end _B(_M,"removeListView",2116)function dispose(a)a:
 removeNoter()a:removeListView()a:removeRes()super.dispose(a)end end)_R("game/modules/activityDoubleGift/ActDoubleGiftProxy",
 function(...)module(...,_SC"BaseProxy",_PS)_B(_M,"ins",951,"ctor",223)function essentialData(a)return{g.mainData.
-actDoubleGiftData}end function getActStageForTime(a)local b=g.timeManager:getServerTime()local c=g.mainData.actDoubleGiftData
-:getWebDbData().endTime return c-b end function getPayListData(a)return g.mainData.actDoubleGiftData.gift_data end function
+actDoubleGiftData}end function getActStageForTime(a)local b=g.timeManager:getServerTime()local w=g.mainData.actDoubleGiftData
+:getWebDbData()local c=(w and tonumber(w.endTime))or(b+86400)return c-b end function getPayListData(a)return g.mainData.actDoubleGiftData.gift_data end function
 getScoreListData(a)local b=g.mainData.actDoubleGiftData.score_data local c={}for d=#b,1,-1 do if b[d]:isGotten()then table.
 insert(c,b[d])else table.insert(c,1,b[d])end end return c end function getTotalScore(a)return g.mainData.actDoubleGiftData.
 total_score end function getTotalPay(a)return g.mainData.actDoubleGiftData.total_pay end function useVoucher(a,b)if not g.

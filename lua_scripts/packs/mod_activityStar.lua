@@ -142,7 +142,7 @@ showInfo("self.start_time,self.end_time--%s,%s",a.start_time,a.end_time)a:initla
 ,"cdTimeUpdate",4429,"cdTimerClose",2)function initlayout(a)a.panel=g.baseJsonUI:new("UI_starPlay_sign")a:addChild(a.panel)a.
 ListView_rewardList=a.panel:getUIByName("ListView_show")a.tfd_time=a.panel:getUIByName("Label_time")a._listViewAdapter=
 ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.ListView_rewardList,ActSignCell,166,5,1,166,0)g.util.
-addLabelStrokeHex(a.tfd_time,"000000")a:refreshList()end function refreshList(a)local b=a.starLevelData a:sortByGet(b)a.
+addLabelStrokeHex(a.tfd_time,"000000")a:refreshList()end function refreshList(a)local b=a.starLevelData or{}a:sortByGet(b)a.
 _listViewAdapter:resetData(b)end function sortByGet(a,b)table.sort(b,function(a,b)if a.receive_stat>b.receive_stat then
 return true elseif a.receive_stat==b.receive_stat then if a.lv<b.lv then return true else return false end else return false
 end end)end _B(_M,"createInstance",239)function dispose(a)if a._cd_timer then g.timerManager:removeTimer(a._cd_timer)end a.
@@ -160,10 +160,10 @@ getDateByTime(a.end_time)Logger.showInfo("timeTab2--%s",d)local f=string.format(
 string.format(lang("act_star_act_time"),d,f))a.pl_left:setVisible(false)a.btn_get:setVisible(false)end function
 createTabEvent(a)local b={}b["Button_have"]=function()a:rain()end return b end function createTabSound(a)local b={}b[
 "Button_have"]=g.soundConst.SOUND_CHICKKEN_BTN return b end function rain(a)a.proxy:rain(function()a:setRain()end)end
-function setRain(a)local b=a.proxy:getIsRain()a.rainId=g.mainData.starRainData:getCurRainStartAndEndTimeTimeItem()local c=a.
+function setRain(a)local b=a.proxy:getIsRain()a.rainId=g.mainData.starRainData:getCurRainStartAndEndTimeTimeItem()local c=a.rainId and a.
 proxy:getRainDataById(a.rainId)Logger.showInfo("setrain--%s,%s",c,b)if b==true then a.pl_left:setVisible(false)a.btn_get:
 setVisible(true)else a:initTimerRain(c)a.pl_left:setVisible(true)a.btn_get:setVisible(false)end end function initTimerRain(a,
-b)a.cur_time=g.timeManager:getServerTime()a.lasttime=g.mainData.starRainData:getNextInterval()a:cdTimeUpdateRain()a.
+b)a.cur_time=g.timeManager:getServerTime()a.lasttime=tonumber(g.mainData.starRainData:getNextInterval())or 0 if a.lasttime<=0 then a.tfd_left_time:setVisible(false)return end a:cdTimeUpdateRain()a.
 tfd_left_time:setVisible(true)Logger.showInfo("self.lasttime--%s",a.lasttime)if not a._cd_timer_rain then a._cd_timer_rain=g.
 timerManager:addTimer(1,function()a:cdTimeUpdateRain()end,function()a:cdTimerCloseRain()end,a.lasttime,nil,nil,0)end end
 function cdTimeUpdateRain(a)a.tfd_left_time:setText(string.format("%s",g.timeUtil:getTimeString(a.lasttime)))a.lasttime=a.

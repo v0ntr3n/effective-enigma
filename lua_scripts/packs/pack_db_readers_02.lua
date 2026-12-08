@@ -440,7 +440,7 @@ c end function getDBNameConfig(a)return{databaseName="item",tableName="item_yanw
 "game/dbReader/activityFamousRaffleReader",function(...)module(...,seeall("game.dbReader.BaseDBReader"),_PS)_B(_M,"ctor"
 ,950)function getDBNameConfig(a)return{databaseName="activity",tableName="activity_Famousraffle_insidereward"}end
 function getInfoById(a,b)if not b then b=1 end local c=a:getRowById(b)return c end function getDataByString(a,b,c)local
-d=a:getInfoById(c)return d[b]end function getAllType(a)local b={}local c=a:getAllIds()for d=1,#c do local e=a:
+d=a:getInfoById(c)return d[b]end function getDataByStr(a,b,c)local d=a:getInfoById(c)return d and d[b]or nil end function getAllType(a)local b={}local c=a:getAllIds()for d=1,#c do local e=a:
 getInfoById(c[d])if not b[e.type]then b[e.type]={}end table.insert(b[e.type],e)end return b end end)_R(
 "game/game_TM/dbReader_TM/CopyChapterReader",function(...)module(...,seeall("game.dbReader.BaseDBReader"),_PS)
 CopyChapterDto=_RS"copy.CopyChapterDto"CommonDbReader=_RB"CommonDbReader"_B(_M,"ctor",7226)function

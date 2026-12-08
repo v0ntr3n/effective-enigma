@@ -5253,3 +5253,273 @@ fn audit_nine_engines_cold_restart_and_currency_atomicity() {
     }
 }
 
+
+#[test]
+fn live_bot_6_reports_all_5_critical_deliverables_strict_e2e() {
+    let (_tmp, _cfg, server) = boot_strict("live_bot_6_reports_strict_e2e");
+    let ticket = strict_auth_account(server.http_addr, "fixer3_bot_audit", "TamQuoc@2026");
+
+    let mut client = StrictWireClient::connect(server.tcp_addr);
+    client.ok("user.login", vargs![ticket.login_map()]);
+    client.ok_str("user.createUser", vargs![1, "Fixer3Audit"], "ok");
+    let before = client.ok("user.getUserBeforLogin", vargs![]);
+    let uid = before.i64("uid").expect("uid") as u64;
+    client.ok_str("user.userLogin", vargs![uid as i32], "ok");
+    let u0 = client.ok("user.getUser", vargs![]);
+    assert_eq!(u0.i64("level"), Some(10));
+
+    // Deliverable 1: generalBook & job default level=0 (+0 phantom LC), switch 163 locked at Lv10
+    let gb = client.ok("generalBook.getInfo", vargs![]);
+    for bid in ["1", "2", "3"] {
+        assert_eq!(
+            gb.get_field(bid).and_then(|b| b.i64("level")),
+            Some(0),
+            "generalBook {bid} must default to level=0"
+        );
+    }
+    let jb = client.ok("job.getInfo", vargs![]);
+    assert_eq!(jb.i64("job"), Some(1));
+    assert_eq!(jb.i64("level"), Some(0));
+    assert_eq!(jb.i64("name"), Some(1));
+
+    let sw10 = client.ok("switchfunc.getSwitch", vargs![]);
+    let Value::Array { dense: sw10_arr, .. } = sw10 else {
+        panic!("switchfunc.getSwitch must return dense array");
+    };
+    assert!(
+        !sw10_arr.iter().any(|v| v.as_i64() == Some(163)),
+        "switch 163 must NOT be unlocked at Lv10"
+    );
+
+    // Deliverable 2: Welcome mail template_id == 0, ReconnectProxy loginHash reuse, and guild.getMemberInfo
+    let mails = client.ok("mail.getMailBoxList", vargs![0, 20, "true"]);
+    if let Some(Value::Array { dense: list, .. }) = mails.get_field("list") {
+        if let Some(first_mail) = list.first() {
+            assert_eq!(
+                first_mail.i64("template_id"),
+                Some(0),
+                "welcome mail template_id must be 0 instead of 1 ('Bảo Vật Bị Đoạt')"
+            );
+        }
+    }
+
+    // ReconnectProxy: reconnect on a new TCP socket using the exact same valid loginHash after userLogin
+    let mut reconn = StrictWireClient::connect(server.tcp_addr);
+    reconn.ok("user.login", vargs![ticket.login_map()]);
+    reconn.ok_str("user.userLogin", vargs![uid as i32], "ok");
+    drop(reconn);
+
+    // Before creating a guild -> "not_In_Guild"; after guild.createGuild -> real member map!
+    let gm_before = client.ok("guild.getMemberInfo", vargs![uid as i32]);
+    assert_eq!(gm_before.as_str(), Some("not_In_Guild"));
+    let cg_res = client.ok("guild.createGuild", vargs!["LongHo", 0, "Khẩu hiệu", "Thông báo", ""]);
+    assert_eq!(cg_res.str_f("ret"), Some("ok"));
+    let gm_after = client.ok("guild.getMemberInfo", vargs![uid as i32]);
+    assert!(
+        gm_after.get_field("guild_id").and_then(Value::as_i64).unwrap_or(0) > 0,
+        "guild.getMemberInfo must return member map after guild.createGuild, got: {:?}",
+        gm_after
+    );
+    let u_guild = client.ok("user.getUser", vargs![]);
+    assert!(u_guild.i64("guild_id").unwrap_or(0) > 0);
+
+    // Level up Main World to 120 -> switch 163 unlocks & Protagonist hero level syncs to 120
+    client.ok("chat.sendWorld", vargs![1, "/level 120"]);
+    let sw120 = client.ok("switchfunc.getSwitch", vargs![]);
+    if let Value::Array { dense: sw120_arr, .. } = sw120 {
+        assert!(
+            sw120_arr.iter().any(|v| v.as_i64() == Some(163)),
+            "switch 163 must unlock at Lv120 (>= Lv115)"
+        );
+    }
+    let pos120 = client.ok("formation.getPositionInfo", vargs![]);
+    let protag_lv = pos120
+        .get_field("allHeros")
+        .and_then(|ah| match ah {
+            Value::Object(m) => m.iter().map(|(_, v)| v).find(|h| h.i64("htid") == Some(1)).and_then(|h| h.i64("level")),
+            Value::Array { assoc, .. } => assoc
+                .iter()
+                .map(|(_, h)| h)
+                .find(|h| h.i64("htid") == Some(1))
+                .and_then(|h| h.i64("level")),
+            _ => None,
+        });
+    assert_eq!(protag_lv, Some(120), "Main World protagonist hero level must sync to 120");
+
+    // Enter Time Machine, create TM character, run `chat.sendWorld` `/level 88` while in TM session!
+    client.ok_str("tmUser.createUser", vargs![1, 109], "ok");
+    let tm_enter = client.ok("tmUser.enter", vargs![]);
+    assert_eq!(tm_enter.i64("level"), Some(1));
+    client.ok("chat.sendWorld", vargs![1, "/level 88"]);
+    let tm_u88 = client.ok("tmUser.getUser", vargs![]);
+    assert_eq!(tm_u88.i64("level"), Some(88), "active TM session chat.sendWorld /level 88 must update TM profile");
+    // Return to Main World (`user.getUser` resets session.is_tm = false) and verify Main World stayed Lv120!
+    let main_u120 = client.ok("user.getUser", vargs![]);
+    assert_eq!(main_u120.i64("level"), Some(120), "Main World level must remain 120");
+
+    // Deliverable 3: forge.toRedArm vs forge.toGoldArm, ploy.getInfo (`slots` + `slot`), soulGeneral.getInfo (`current_id` 1..=5)
+    let bag = client.ok("bag.bagInfo", vargs![]);
+    let arm_item_id = bag
+        .get_field("arm")
+        .and_then(|arm_bag| match arm_bag {
+            Value::Object(m) => m.iter().map(|(_, v)| v).next().and_then(|it| it.i64("item_id")),
+            Value::Array { assoc, .. } => assoc.first().and_then(|(_, it)| it.i64("item_id")),
+            _ => None,
+        })
+        .expect("starter arm item_id");
+    client.ok_str("forge.toRedArm", vargs![arm_item_id as i32], "ok");
+    let bag_after_red = client.ok("bag.bagInfo", vargs![]);
+    let arm_va = bag_after_red
+        .get_field("arm")
+        .and_then(|arm_bag| match arm_bag {
+            Value::Object(m) => m.iter().map(|(_, v)| v).find(|it| it.i64("item_id") == Some(arm_item_id)),
+            Value::Array { assoc, .. } => assoc
+                .iter()
+                .map(|(_, it)| it)
+                .find(|it| it.i64("item_id") == Some(arm_item_id)),
+            _ => None,
+        })
+        .and_then(|it| it.get_field("va_item_text"))
+        .expect("arm va_item_text");
+    assert_eq!(arm_va.i64("red_rank"), Some(1));
+    assert_eq!(arm_va.i64("red_level"), Some(1));
+    assert_ne!(arm_va.i64("gold_rank"), Some(1), "forge.toRedArm must NOT mutate gold_rank");
+
+    let ploy = client.ok("ploy.getInfo", vargs![]);
+    assert!(ploy.get_field("slot").is_some(), "ploy.getInfo must include slot");
+    assert!(
+        ploy.get_field("slots").and_then(|s| s.get_field("1")).is_some(),
+        "ploy.getInfo must include slots['1']"
+    );
+
+    let sg = client.ok("soulGeneral.getInfo", vargs![]);
+    let cid = sg.i64("current_id").unwrap_or(0);
+    assert!((1..=5).contains(&cid), "soulGeneral.getInfo current_id must be in 1..=5, got {cid}");
+    let sg_ref = client.ok("soulGeneral.refresh", vargs![]);
+    let new_cid = sg_ref.i64("newId").unwrap_or(0);
+    assert!((1..=5).contains(&new_cid));
+
+    // Deliverable 4: OpenCarnival pure day-table schema, VNG singleRecharge tiers, DoubleGift, ActivityBack, EnvelopRain, & 8 Event RPCs
+    for (oc_m, expected_day) in [
+        ("opencarnival.getOpenAchieve", "7"),
+        ("opencarnivaltwo.getOpenAchieve", "14"),
+        ("opencarnivalthree.getOpenAchieve", "30"),
+    ] {
+        let oc = client.ok(oc_m, vargs![]);
+        assert!(oc.get_field("day").is_none(), "{oc_m} must NOT contain flat scalar 'day'");
+        assert!(oc.get_field("active_point").is_none(), "{oc_m} must NOT contain flat scalar 'active_point'");
+        assert!(oc.get_field("ret").is_none(), "{oc_m} must NOT contain flat scalar 'ret'");
+        assert!(
+            oc.get_field("1").and_then(|d| d.get_field("active_one")).is_some(),
+            "{oc_m} day '1' must be a table with active_one"
+        );
+        assert!(oc.get_field(expected_day).is_some(), "{oc_m} must contain day {expected_day}");
+    }
+
+    let sr = client.ok("activitySingleRecharge.getInfo", vargs![]);
+    for tier in ["6", "8", "20", "30", "40", "80", "98", "198", "200", "328", "400", "600", "648", "2000"] {
+        assert!(sr.get_field(tier).is_some(), "singleRecharge missing tier {tier}");
+    }
+
+    let dg = client.ok("activityDoubleGift.getInfo", vargs![]);
+    assert_eq!(dg.i64("total_score"), Some(0));
+    assert!(dg.get_field("gift_data").is_some());
+
+    let ab = client.ok("activityBack.getInfo", vargs![]);
+    assert_eq!(ab.get_field("ret"), Some(&Value::Bool(false)));
+    assert!(ab.get_field("backData").is_some());
+
+    let er = client.ok("envelopRain.getInfo", vargs![]);
+    assert!(matches!(er, Value::Bool(_)));
+
+    for ev_rpc in [
+        "festivalActivity.getInfo",
+        "activityAnniversary6Boss.getInfo",
+        "activityDream.getInfo",
+        "activityHunShiXiLianAct.getInfo",
+        "activityCounsellorXiLian.getInfo",
+        "activityRechargeGiftDraw.getInfo",
+        "activityActiveCelebration.getInfo",
+        "activityTopAnimalRecharge.getInfo",
+    ] {
+        let _ = client.ok(ev_rpc, vargs![]);
+    }
+
+    // Deliverable 5: All 38 Special Copy / World / PvP / Cross-Server / Lv200 RPCs + worldarena / worldperson / unify DTOs
+    let wa = client.ok("worldarena.getWorldArenaInfo", vargs![]);
+    for tf in [
+        "signup_bgn_time",
+        "signup_end_time",
+        "signup_time",
+        "attack_bgn_time",
+        "attack_end_time",
+        "period_bgn_time",
+        "period_end_time",
+    ] {
+        assert!(wa.get_field(tf).is_some(), "worldarena.getWorldArenaInfo missing {tf}");
+    }
+
+    let wp = client.ok("worldperson.getInfo", vargs![]);
+    assert_eq!(wp.str_f("stage"), Some("battle"));
+    assert!(wp.get_field("enemies").is_some());
+    assert!(wp.get_field("fetch_win_reward_info").is_some());
+
+    let uf = client.ok("unify.getInfo", vargs![]);
+    assert_eq!(uf.i64("country_id"), Some(1));
+    assert_eq!(
+        uf.get_field("country_battle_occupy_score_arr").and_then(|m| m.i64("1")),
+        Some(0)
+    );
+    assert_eq!(
+        uf.get_field("country_battle_occupy_score_arr").and_then(|m| m.i64("2")),
+        Some(0)
+    );
+
+    let all_38_rpcs: &[(&str, Vec<Value>)] = &[
+        ("pillCopy.getBaseInfo", vec![]),
+        ("pillCopy.getCopy", vec![Value::Int(1)]),
+        ("darkGoldCopy.getBaseInfo", vec![]),
+        ("darkGoldCopy.getCopy", vec![Value::Int(1)]),
+        ("jointSkillCopy.getBaseInfo", vec![]),
+        ("jointSkillCopy.getCopy", vec![Value::Int(1)]),
+        ("statueCopy.getBaseInfo", vec![]),
+        ("statueCopy.getCopy", vec![Value::Int(1)]),
+        ("heroLegendCopy.getCopy", vec![Value::Int(1)]),
+        ("kingRoad.getStronghInfo", vec![Value::Int(1)]),
+        ("activityMonsterNian.getStronghInfo", vec![Value::Int(1)]),
+        ("team.enter", vec![Value::Int(1)]),
+        ("crossGuildCopy.getInfo", vec![]),
+        ("crossGuildCopy.userEnter", vec![]),
+        ("guildWar.getCityList", vec![]),
+        ("guildWar.leaveHall", vec![]),
+        ("clanRobGrain.getMapData", vec![]),
+        ("boss.enter", vec![]),
+        ("lordwar.getMyteamInfo", vec![]),
+        ("lordwar.enterLordwar", vec![]),
+        ("messageBoard.getMessageRecord", vec![Value::Int(1)]),
+        ("worldteam.getWorldTeamInfo", vec![]),
+        ("unify.getBaseInfo", vec![]),
+        ("unify.enterUnify", vec![]),
+        ("unify.getInfo", vec![]),
+        ("countryWar.getInfo", vec![]),
+        ("countryWar.getTaskInfo", vec![]),
+        ("huntDeer.enterHall", vec![]),
+        ("fodderBattle.getHostInfo", vec![]),
+        ("crossGuildWarDev.getHostInfo", vec![]),
+        ("crossCrazyWar.getHostInfo", vec![]),
+        ("heroGoldTask.getInfo", vec![]),
+        ("beauty.getInfo", vec![]),
+        ("firstRide.getBaseInfo", vec![]),
+        ("firstRide.getTaskInfo", vec![]),
+        ("halidom.leave", vec![Value::Int(1)]),
+        ("newswap.getSwapCountryNum", vec![]),
+        ("statue.getInfo", vec![]),
+    ];
+    for (m, args) in all_38_rpcs {
+        let resp = client.call_rpc(m, args.clone(), false);
+        assert_eq!(resp.err, "ok", "{m} failed under --strict-rpc: err={}", resp.err);
+    }
+
+    drop(client);
+    server.shutdown();
+}

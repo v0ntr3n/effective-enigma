@@ -31,10 +31,10 @@ ipairs(f)do if j[2]>(d[j[1]]or 0)then table.insert(h,{j[1],j[2]-(d[j[1]]or 0)})e
 d=nil if b>0 then a._effect_util:playSucessEffect("shengji",b,c)else a._effect_util:playSucessEffect("shengji",b)end end end
 function dispose(a)super.dispose(a)a:removeNoter()if not tolua.isnull(a._star)then a._star:dispose()a._star=nil end end end
 )_R("game/modules/generalBook/GeneralBookItem",function(...)module(...,seeall("lib.Class"),_PS)function ctor(a,...)super.
-ctor(a,...)a.attrMap={}a.starExp={}a.reinforce_level=1 a.reinforce_exp=0 end function setData(a,b)a.reinforce_level=b.level a
-.reinforce_exp=b.total_exp a.starExp={}for c,d in pairs(b.star_exp or{})do a.starExp[tonumber(c)]=d end a:_calculateAttr()end
+ctor(a,...)a.attrMap={}a.attrList={}a.starExp={}a.reinforce_level=0 a.reinforce_exp=0 end function setData(a,b)a.reinforce_level=tonumber(b and b.level)or 0 a
+.reinforce_exp=tonumber(b and b.total_exp)or 0 a.starExp={}for c,d in pairs((b and b.star_exp)or{})do a.starExp[tonumber(c)]=d end a:_calculateAttr()end
 _B(_M,"setDBItem",576,"getAttr",1045)function _calculateAttr(a)a.attrMap={}local b=a.dbItem.attr_type for c,d in pairs(g.
-databaseManager.generalBookInfoReader:getLevelAttr(b,a.reinforce_level))do a.attrMap[c]=(a.attrMap[c]or 0)+d end a.attrList=g
+databaseManager.generalBookInfoReader:getLevelAttr(b,a.reinforce_level)or{})do a.attrMap[c]=(a.attrMap[c]or 0)+d end a.attrList=g
 .attrUtil:getAttrList(a.attrMap)table.sort(a.attrList,function(a,b)if(a[1]>101)and(b[1]>101)and(a[1]<120)and(b[1]<120)or((a[1
 ]<20)and(b[1]<20))then return(a[1]%10%7)<(b[1]%10%7)elseif(a[1]<=101 or a[1]>=120)and(b[1]<=100 or b[1]>=120)then return a[1]
 <b[1]else return(a[1]>101)and(a[1]<120)end end)g.mainData.generalBookData:setCalculateFlag()end function getNextLevelAttr(a,b
@@ -50,7 +50,7 @@ local c=a.dbItem.bingfu_id local d=0 for e,f in ipairs(c)do local h=g.mainData.b
 getProgressMax()then d=d+1 end end local i=a.dbItem.lv_condition for j,k in ipairs(i)do if a.reinforce_level>=k[1]and d<k[2]
 then if b then g.alertSuspend:showAlert(string.format(lang("translate_3911"),k[2],lang("quality_"..a.dbItem.quality)))end
 return false end end return true end function getReinforceAdd(a,b)local c={}local d=a.dbItem.attr_type local e=g.
-databaseManager.generalBookInfoReader:getLevelAttr(d,a.reinforce_level)local f=g.databaseManager.generalBookInfoReader:
+databaseManager.generalBookInfoReader:getLevelAttr(d,a.reinforce_level)or{}local f=g.databaseManager.generalBookInfoReader:
 getLevelAttr(d,a.reinforce_level+1)if not(f)then return{}end for h,i in pairs(f)do c[h]=i-(e[h]or 0)end local j=g.attrUtil:
 getAttrList(c)table.sort(j,function(a,b)if(a[1]>101)and(b[1]>101)and(a[1]<120)and(b[1]<120)or((a[1]<20)and(b[1]<20))then
 return(a[1]%10%7)<(b[1]%10%7)elseif(a[1]<=101 or a[1]>=120)and(b[1]<=100 or b[1]>=120)then return a[1]<b[1]else return(a[1]>

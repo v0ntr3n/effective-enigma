@@ -78,17 +78,16 @@ rpNode_3:clearState()sendNotification(NOTE_BACK_RECEIVELOGIN)if e then e()end en
 )if not g.mainData.activityBackData.backData["va_gift"][tostring(d)]then g.mainData.activityBackData.backData["va_gift"][
 tostring(d)]=0 end g.mainData.activityBackData.backData["va_gift"][tostring(d)]=g.mainData.activityBackData.backData[
 "va_gift"][tostring(d)]+e if f then f()end end function getActOverTime(a)if not g.mainData.activityBackData.isOpen then
-return 0 end local b=g.mainData.activityBackData.backData["start_time"]local c=g.timeUtil:getToday0AmTimeStamp(b)local d=a:
+return 0 end local bd=g.mainData.activityBackData.backData or{}local b=tonumber(bd["start_time"])or g.timeManager:getServerTime()local c=g.timeUtil:getToday0AmTimeStamp(b)local d=a:
 getLoginMaxNum()*86400 local e=g.timeManager:getServerTime()return c+d-e end function checkActTimeIsOver(a)return a:
-getActOverTime()<=0 end function checkRechargeIsGetById(a,b)local c=g.mainData.activityBackData.backData["va_recharge"]if c
-then for d,e in ipairs(c)do if e==b then return true end end end return false end function checkLoginIsGetById(a,b)local c=g.
-mainData.activityBackData.backData["va_login"]if c and c[b]then for d,e in ipairs(c)do if e==b then return true end end end
-return false end function getGiftNumById(a,b)local c=g.mainData.activityBackData.backData["va_gift"]if c then return c[
-tostring(b)]or 0 end return 0 end function getLoginNum(a)local b=g.mainData.activityBackData.backData["login_num"]return b or
-1 end function getLoginMaxNum(a)return a.getCostByTimes(a:getConfigData()["activity_time"],g.mainData.activityBackData.
-backData["logoff_days"])end function getCostByTimes(a,b)for c,d in ipairs(a)do if b<=d[1]then return d[2]end end return nil
-end function getRechargeNum(a)local b=g.mainData.activityBackData.backData["recharge_num"]return b or 0 end function
-getLogoffDay(a)local b=g.mainData.activityBackData.backData["logoff_days"]return b-a:getConfigData()["open_time"]end end)_R(
+getActOverTime()<=0 end function checkRechargeIsGetById(a,b)local c=(g.mainData.activityBackData.backData or{})["va_recharge"]if c
+then for d,e in ipairs(c)do if e==b then return true end end end return false end function checkLoginIsGetById(a,b)local c=(g.
+mainData.activityBackData.backData or{})["va_login"]if c and c[b]then for d,e in ipairs(c)do if e==b then return true end end end
+return false end function getGiftNumById(a,b)local c=(g.mainData.activityBackData.backData or{})["va_gift"]if c then return c[
+tostring(b)]or 0 end return 0 end function getLoginNum(a)local b=(g.mainData.activityBackData.backData or{})["login_num"]return b or
+1 end function getLoginMaxNum(a)local cfg=a:getConfigData()local bd=g.mainData.activityBackData.backData or{}return(cfg and a.getCostByTimes(cfg["activity_time"]or{},tonumber(bd["logoff_days"])or 0))or 7 end function getCostByTimes(a,b)for c,d in ipairs(a)do if b<=d[1]then return d[2]end end return nil
+end function getRechargeNum(a)local b=(g.mainData.activityBackData.backData or{})["recharge_num"]return b or 0 end function
+getLogoffDay(a)local bd=g.mainData.activityBackData.backData or{}local b=tonumber(bd["logoff_days"])or 0 local cfg=a:getConfigData()return math.max(0,b-((cfg and tonumber(cfg["open_time"]))or 0))end end)_R(
 "game/modules/activityBack/cell/ActivityBackGiftCell",function(...)module(...,_SU"BaseListViewCell",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ActivityBackItemCell=_RM"activityBack.cell.ActivityBackItemCell"
 ActivityBackProxy=_RM"activityBack.ActivityBackProxy"_B(_M,"ctor",3056)function initlayout(a)a.panel=g.baseJsonUI:new(

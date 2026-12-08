@@ -575,6 +575,7 @@ if(GCLIENT_BUILD_TESTS)
             src/assets/PlistbLoader.cpp
             src/assets/SpineJsonCompat.cpp
             src/assets/XmlbArmatureLoader.cpp
+            src/compat/Lua226CompatShim.cpp
             src/net/Amf3Module.cpp
             src/net/LCPacket.cpp
             src/net/CConnection.cpp

@@ -121,7 +121,7 @@ item_gift)a.item_gift=BingShuMainItemGift:new()a.item_gift:setItem2(b)a.listView
 bingShuInfoReader:getAllIds())do local e=a.proxy:getBingShuDataById(d)table.insert(b,e)end return b end function
 _initListView(a)a._listViewLeftAdapter=ListViewWithBaseCellAdapter:new()a._listViewLeftAdapter:regUI(a.listview_left,
 BingShuLeftCell,140,0,0,125,0)a._listViewLeftAdapter:regScorllViewEventCb(a.cellArrow,a)end _B(_M,"cellArrow",5557)function
-reborn(a)if not a.currentData.isActivate then g.alertSuspend:showAlert(lang"translate_1740")return end if not(a.currentData.
+reborn(a)if not a.currentData or not a.currentData.isActivate then g.alertSuspend:showAlert(lang"translate_1740")return end if not(a.currentData.
 reinforce_exp>0)then g.alertSuspend:showAlert(lang"translate_1741")return end if a.currentData:getHeroInfo()then g.
 alertSuspend:showAlert(lang"translate_2110")return end local b=a.proxy:getRebornReward(a.currentData)local c=a.currentData.
 dbItem.bingshu_renascence_cost[1][1]local d=a.currentData.dbItem.bingshu_renascence_cost[1][3]local e=function()local e=
@@ -208,7 +208,7 @@ sort(d)return d else return c end end function getBingShuDataById(a,b)return g.m
 sort(a,b)table.sort(b,function(b,c)local d=a:getBingShuDataById(b)local e=a:getBingShuDataById(c)local f=d:getHeroInfo()local
 g=e:getHeroInfo()if f and g==nil then return true elseif f==nil and g then return false end if d.dbItem.quality~=e.dbItem.
 quality then return d.dbItem.quality>e.dbItem.quality end if d.dbItem.id~=e.dbItem.id then return d.dbItem.id<e.dbItem.id end
-end)end function activate(a,b,c)if g.mainData.bagData:getNumByTempId(b.dbItem.fragment_id[1][1])<b.dbItem.fragment_id[1][2]
+end)end function activate(a,b,c)if not b or not b.dbItem or not b.dbItem.fragment_id or not b.dbItem.fragment_id[1]then return end if g.mainData.bagData:getNumByTempId(b.dbItem.fragment_id[1][1])<b.dbItem.fragment_id[1][2]
 then g.alertSuspend:showAlert(lang("ui_771"))return end g.network:sendMsg(g.netConst.CS_BINGSHU_COMPOSE,function(d,e)a:
 onActivate(d,e,c,b)end,{b.dbItem.id})end function onActivate(a,b,c,d,e)if b then e:setData(b)if d then d()end end end
 function getRebornReward(a,b)local c={}local d=a:getBingShuExpReward(b)c=a:combineMap(d,c)local e={}local f=0 local h,i=b:

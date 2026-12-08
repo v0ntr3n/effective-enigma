@@ -61,11 +61,11 @@ setVisible(true)else a.Image_activate:setVisible(false)a.Button_buy:setVisible(t
 _listFundViewAdapter=ListViewWithBaseCellAdapter:new()a._listFundViewAdapter:regUI(a.ListView_reward,ShopFundCell,95,0,1,95,0
 )end function initGiftList(a,b)a._listGiftViewAdapter=ListViewWithBaseCellAdapter:new()a._listGiftViewAdapter:regUI(a.
 ListView_gift,ShopGiftCell,120,5,1,120,0)end function createHeadEvent(a)local b={}b["Button_exit"]=function()a:close()end b[
-"Button_introduction"]=function()g.moduleManager.open(g.panelNameConst.introductionPanel,1)end b["Button_buy"]=function()g.
+"Button_introduction"]=function()g.moduleManager.open((g.panelNameConst_TM and g.panelNameConst_TM.introductionPanel or g.panelNameConst.introductionPanel),1)end b["Button_buy"]=function()g.
 moduleManager.open(g.panelNameConst_TM.traderShopBuyTipsPanel)end return b end function createTabSound(a)local b={}b[
 "Button_exit"]=g.soundConst.SOUND_UI_NORMAL_BACK b["Button_introduction"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_buy"]=
 g.soundConst.SOUND_UI_NORMAL_CLICK return b end function getName(a)return g.panelNameConst_TM.traderShopPanel end end)_R(
-"game/game_TM/modules_TM/traderShop/TraderShopProxy",function(...)module(...,_SC"BaseProxy",_PS)_B(_M,"ins",951,"ctor",223)
+"game/game_TM/modules_TM/traderShop/TraderShopProxy",function(...)module(...,_SC"BaseProxy_TM",_PS)_B(_M,"ins",951,"ctor",223)
 function essentialData(a)return{g.mainData_TM.timeMachineTraderShopData}end _BT(_M,"getFundData",5638,"getChargeData",5635)
 function getFundLevel(a)a.fundLv=0 for b,c in ipairs(a:getFundData())do if c.exp<=g.mainData_TM.timeMachineTraderShopData.
 fund_exp then a.fundLv=c.level end end return a.fundLv end function recvFundReward(a,b,c)local d=function(d,e)a:

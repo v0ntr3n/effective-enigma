@@ -397,8 +397,8 @@ nil,1)a["effect"..c]:setOpacity(0)end for d=1,a.arm["ironGold_rank"]do local e=a
 "jewel_ironGold_TX_fully",nil,ccp(70,70),1,e,0,nil,nil,1)a["effect"..d]:setOpacity(255)end UIEffectUtil:playArmature(
 "jewel_ironGold_TX_bg",nil,ccp(0,0),1,a.panelBgEffect)end function hideUI(a)a.select_level=a.arm["ironGold_level"]+1 a:
 initSlot()a:updateMaterials()a:updateValue()end _B(_M,"reOpen",827,"showFinished",1030,"initSlot",4161)function addArmBg(a)a.
-armBg=BaseItemBigIcon:new()a.armBg:setItemInfo(a.arm)a._panel_hero:addChild(a.armBg,1)a.armBg.effectTreasureSpriteDown:
-setVisible(false)a.armBg.effectTreasureSpriteUp:setVisible(false)a.armBg:playFloat()end function updateLihuiSprite(a,b)if b
+armBg=BaseItemBigIcon:new()a.armBg:setItemInfo(a.arm)a._panel_hero:addChild(a.armBg,1)if a.armBg.effectTreasureSpriteDown then a.armBg.effectTreasureSpriteDown:
+setVisible(false)end if a.armBg.effectTreasureSpriteUp then a.armBg.effectTreasureSpriteUp:setVisible(false)end a.armBg:playFloat()end function updateLihuiSprite(a,b)if b
 then sendNotification(g.noteConst.ARM_TO_GOLD_OK,a.arm)end if(b or a.arm:isIronGoldMax())then if a.armBg then a.armBg:
 dispose()a.armBg:removeFromParentAndCleanup(true)a.armBg=nil end a.armBg=nil a:addArmBg()end end function updateMaterials(a)
 if(a.arm:isIronGoldMax())then a.panel_item1:setVisible(false)a.label_num1:setVisible(false)a.panel_item2:setVisible(false)a.

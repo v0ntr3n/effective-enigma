@@ -15,7 +15,10 @@ use gserver_gameplay::engine::GameplayEngine;
 use gserver_gameplay::festival_conf::OfficialEventRecord;
 use gserver_gameplay::mail::RewardEntry;
 use gserver_gameplay::town::TownRoomManager;
-use gserver_http::{AccountPersistence, MapiService, PersistedAccount, RoleSummary};
+use gserver_gameplay::protocol::DtoValue;
+use gserver_http::{
+    AccountPersistence, IssuedGameHash, MapiService, PersistedAccount, RoleSummary,
+};
 use gserver_player::{
     is_valid_battle_grid_cell, Account, EventCatalogRow, JsonValue as PlayerJson, PlayerProfile,
     PlayerStore,
@@ -36,6 +39,20 @@ use crate::bxh_snapshot::{build_self_rank_entry, BxhSnapshot};
 use crate::config::DaemonConfig;
 use crate::player_rpcs::{normalize_player_method, try_handle_player_rpc};
 
+macro_rules! vmap {
+    ($($k:expr => $v:expr),* $(,)?) => {
+        Value::map([$(($k, StageBVal::into_val($v))),*])
+    };
+}
+
+trait StageBVal {
+    fn into_val(self) -> Value;
+}
+impl StageBVal for Value { fn into_val(self) -> Value { self } }
+impl StageBVal for i32 { fn into_val(self) -> Value { Value::Int(self) } }
+impl StageBVal for bool { fn into_val(self) -> Value { Value::Bool(self) } }
+impl StageBVal for &str { fn into_val(self) -> Value { Value::String(self.to_string()) } }
+
 /// Per-TCP-connection session state tracked across RPCs.
 #[derive(Debug, Default, Clone)]
 pub struct ConnectionSession {
@@ -47,6 +64,14 @@ pub struct ConnectionSession {
     pub is_tm: bool,
     pub is_royal_city: bool,
     pub is_secondary_channel: bool,
+}
+
+#[derive(Debug, Clone)]
+struct ReconnectTicketState {
+    ticket: IssuedGameHash,
+    active_conns: usize,
+    user_logged_in: bool,
+    reconnect_expires_at: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -86,6 +111,8 @@ struct WorldInner {
     evaluates: BTreeMap<u32, Vec<HeroEvalEntry>>,
     eval_seq: u32,
     secondary_grants: Vec<SecondaryGatewayGrant>,
+    reconnect_tickets: HashMap<String, ReconnectTicketState>,
+    session_login_hashes: HashMap<String, String>,
 }
 
 struct WorldMapiPersistence(Weak<ServerWorld>);
@@ -251,6 +278,8 @@ impl ServerWorld {
                 evaluates: BTreeMap::new(),
                 eval_seq: 0,
                 secondary_grants: Vec::new(),
+                reconnect_tickets: HashMap::new(),
+                session_login_hashes: HashMap::new(),
             }),
         });
         mapi.set_persistence(Arc::new(WorldMapiPersistence(Arc::downgrade(&world))));
@@ -353,6 +382,15 @@ impl ServerWorld {
         session: &ConnectionSession,
         writer: &Arc<Mutex<TcpStream>>,
     ) {
+        if !session.session_token.is_empty() {
+            if let Ok(mut guard) = self.inner.lock() {
+                if let Some(vh) = guard.session_login_hashes.remove(&session.session_token) {
+                    if let Some(entry) = guard.reconnect_tickets.get_mut(&vh) {
+                        entry.active_conns = entry.active_conns.saturating_sub(1);
+                    }
+                }
+            }
+        }
         let Some(uid) = session.logged_in_uid else {
             return;
         };
@@ -506,19 +544,74 @@ impl ServerWorld {
                     None => req.args.get(1).and_then(Value::as_str),
                 };
 
-                if self.config.verify_tickets
-                    && self
-                        .mapi
-                        .consume_issued_game_hash(
-                            hash,
-                            &pid,
-                            qid_opt.as_deref(),
-                            server_id_opt,
-                            uuid_opt,
-                        )
-                        .is_none()
-                {
-                    return Self::err_reply(req, "invalid_login_hash", now_i64);
+                let prev_session_hash = (!session.session_token.is_empty())
+                    .then(|| guard.session_login_hashes.get(&session.session_token).cloned())
+                    .flatten();
+                if self.config.verify_tickets {
+                    guard
+                        .reconnect_tickets
+                        .retain(|_, st| now_i64 <= st.reconnect_expires_at);
+                    if let Some(fresh_ticket) = self.mapi.consume_issued_game_hash(
+                        hash,
+                        &pid,
+                        qid_opt.as_deref(),
+                        server_id_opt,
+                        uuid_opt,
+                    ) {
+                        if let Some(ref prev_h) = prev_session_hash {
+                            if let Some(prev_st) = guard.reconnect_tickets.get_mut(prev_h) {
+                                prev_st.active_conns = prev_st.active_conns.saturating_sub(1);
+                            }
+                        }
+                        // Supersede any older cached hashes for this account when a fresh MAPI hash is issued
+                        guard
+                            .reconnect_tickets
+                            .retain(|k, st| st.ticket.pid != pid || k == hash);
+                        let exp = fresh_ticket.expires_at;
+                        guard.reconnect_tickets.insert(
+                            hash.to_string(),
+                            ReconnectTicketState {
+                                ticket: fresh_ticket,
+                                active_conns: 1,
+                                user_logged_in: false,
+                                reconnect_expires_at: exp,
+                            },
+                        );
+                    } else {
+                        let same_session = prev_session_hash.as_deref() == Some(hash);
+                        let allowed_reconnect = !hash.is_empty()
+                            && guard.reconnect_tickets.get(hash).is_some_and(|st| {
+                                let t = &st.ticket;
+                                let bindings_ok = now_i64 <= st.reconnect_expires_at
+                                    && t.pid == pid
+                                    && (t.qid.is_empty()
+                                        || qid_opt.as_deref() == Some(t.qid.as_str()))
+                                    && server_id_opt
+                                        .is_some_and(|sid| sid == t.server_id || sid == t.group_id)
+                                    && if t.uuid.is_empty() {
+                                        !uuid_opt.is_some_and(|u| !u.is_empty())
+                                    } else {
+                                        uuid_opt == Some(t.uuid.as_str())
+                                    };
+                                bindings_ok
+                                    && (same_session || st.user_logged_in || st.active_conns == 0)
+                            });
+                        if !allowed_reconnect {
+                            return Self::err_reply(req, "invalid_login_hash", now_i64);
+                        }
+                        if !same_session {
+                            if let Some(ref prev_h) = prev_session_hash {
+                                if let Some(prev_st) = guard.reconnect_tickets.get_mut(prev_h) {
+                                    prev_st.active_conns = prev_st.active_conns.saturating_sub(1);
+                                }
+                            }
+                            if let Some(st) = guard.reconnect_tickets.get_mut(hash) {
+                                st.active_conns = st.active_conns.saturating_add(1);
+                                st.reconnect_expires_at =
+                                    st.reconnect_expires_at.max(now_i64 + 86_400);
+                            }
+                        }
+                    }
                 }
 
                 let qid = qid_opt.unwrap_or_else(|| pid.clone());
@@ -554,6 +647,12 @@ impl ServerWorld {
                 } else {
                     group_id
                 };
+                if !session.session_token.is_empty() {
+                    guard.session_login_hashes.remove(&session.session_token);
+                }
+                if !hash.is_empty() {
+                    guard.session_login_hashes.insert(tok.clone(), hash.to_string());
+                }
                 session.session_token = tok.clone();
                 session.logged_in_uid = None;
                 session.is_royal_city = false;
@@ -708,7 +807,7 @@ impl ServerWorld {
                         // Seed welcome starter gift in MailBox & Reward Center (`reward.getRewardList`)
                         let _ = guard.gameplay.mail_center.send_system_mail(
                             uid,
-                            1,
+                            0,
                             "Quà Chào Mừng Chúa Công GServer",
                             "Chúc Chúa Công chinh phạt Tam Quốc bách chiến bách thắng!",
                             vec![
@@ -805,6 +904,13 @@ impl ServerWorld {
                     Ok(status_str) => {
                         if status_str == "ok" {
                             session.logged_in_uid = Some(resolved_uid);
+                            if let Some(vh) = guard.session_login_hashes.get(&session.session_token).cloned() {
+                                if let Some(st) = guard.reconnect_tickets.get_mut(&vh) {
+                                    st.user_logged_in = true;
+                                    st.reconnect_expires_at =
+                                        st.reconnect_expires_at.max(now_i64 + 86_400);
+                                }
+                            }
                             if req_is_tm {
                                 session.is_tm = true;
                             }
@@ -819,8 +925,13 @@ impl ServerWorld {
                 }
             }
 
-            "imperialcity.login" | "crossGuildWar.login" => {
-                let is_super_map = norm_world_method == "crossGuildWar.login";
+            "imperialcity.login"
+            | "crossGuildWar.login"
+            | "fodderBattle.login"
+            | "crossGuildWarDev.login"
+            | "crossCrazyWar.login"
+            | "firstRide.login" => {
+                let is_super_map = norm_world_method != "imperialcity.login";
                 let server_id_str = req
                     .args
                     .first()
@@ -981,12 +1092,32 @@ impl ServerWorld {
             return Self::err_reply(req, "secondary_channel_forbidden", now_i64);
         }
 
-        let is_tm_rpc = req_is_tm || req.method.starts_with("timeMachine") || req.method.starts_with("traderShop.") || req.method.starts_with("ployGift.");
-        if is_tm_rpc {
+        let has_tm_profile = guard
+            .store
+            .get_main_player(uid)
+            .is_some_and(|mp| mp.tm_profile.is_some());
+        let chat_has_tm_prefix = norm_world_method.starts_with("chat.")
+            && req.args.iter().any(|a| {
+                a.as_str().is_some_and(|s| {
+                    let trimmed = s.trim_start();
+                    trimmed.starts_with("/tm ") || trimmed.starts_with("/TM ")
+                })
+            });
+        let explicit_tm_rpc = req_is_tm
+            || req.method.starts_with("timeMachine")
+            || req.method.starts_with("traderShop.")
+            || req.method.starts_with("ployGift.");
+        if explicit_tm_rpc {
             session.is_tm = true;
-        } else if req.method == "user.getUser" {
+        } else if !norm_world_method.starts_with("chat.")
+            && !norm_world_method.starts_with("barrage.")
+        {
             session.is_tm = false;
         }
+        let is_tm_rpc = explicit_tm_rpc
+            || (norm_world_method.starts_with("chat.")
+                && has_tm_profile
+                && (session.is_tm || chat_has_tm_prefix));
         guard.store.set_tm_scope(is_tm_rpc);
 
         // Check `PlayerStore`-backed progression, bag, hero, squad, arming, forge & extended RPCs
@@ -1046,11 +1177,21 @@ impl ServerWorld {
                     return Self::ok_reply(req, session, Value::map([("ret", Value::String("no_user".into()))]), now_i64);
                 }
                 let live_cg_id = guard.gameplay.cross_guild.get_guild_for_player(uid).map_or(0, |g| g.guild_id);
+                let live_sot = crate::config::normalize_live_server_open_time(&profile.server_open_time, now_ts);
                 let mut user_json = profile.to_vnsg2_get_user();
                 if let PlayerJson::Object(ref mut map) = user_json {
+                    map.insert("server_open_time".to_string(), PlayerJson::Str(live_sot));
                     map.insert("fight_force_max".to_string(), PlayerJson::UInt(profile.fight_force_max));
+                    map.insert("guild_id".to_string(), PlayerJson::from(live_cg_id));
                     map.insert("cross_guild_id".to_string(), PlayerJson::from(live_cg_id));
                     map.insert("tm_cross_guild_id".to_string(), PlayerJson::from(live_cg_id));
+                    map.insert(
+                        "open_carnival3_info".to_string(),
+                        PlayerJson::Object(BTreeMap::from([(
+                            "time".to_string(),
+                            PlayerJson::from(profile.create_time.max(1)),
+                        )])),
+                    );
                     map.remove("hero_position_map");
                     map.remove("hero_partner_map");
                     if is_enter {
@@ -1068,9 +1209,11 @@ impl ServerWorld {
                 let _player_vip = profile.vip;
                 let cleared = guard.gameplay.copy.cleared_stage_ids(uid, req_is_tm);
 
+                // NOTE: Switch 163 ("Chức vị", require_lv = 115 in function_node.db) MUST NOT be
+                // hardcoded here — it unlocks dynamically via `FUNCTION_NODE_RULES` once `player_lv >= 115`!
                 let mut unlocked_set: BTreeSet<u32> = [
                     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 18, 20, 24, 25, 30, 31, 32,
-                    35, 36, 44, 48, 49, 51, 56, 57, 58, 62, 67, 122, 129, 163, 168, 186, 200, 203,
+                    35, 36, 44, 48, 49, 51, 56, 57, 58, 62, 67, 122, 129, 168, 186, 200, 203,
                     209, 220, 221, 237, 239, 242, 244, 246, 247, 249, 250, 251, 252, 253, 254, 256,
                     262,
                 ]
@@ -1870,10 +2013,227 @@ impl ServerWorld {
                 Self::ok_reply(req, session, Value::empty_array(), now_i64)
             }
 
+            "envelopRain.receiveGold" => {
+                let _ = guard.store.mutate_player(uid, now_ts, |p| {
+                    p.grant_currency(gserver_player::CurrencyType::Gold, 188, now_ts);
+                    Ok(())
+                });
+                if let Some(gp) = guard.gameplay.players.get_mut(&uid) {
+                    gp.gold = gp.gold.saturating_add(188);
+                }
+                Self::ok_reply(req, session, Value::Int(188), now_i64)
+            }
+
+            "worldteam.getWorldTeamInfo" => {
+                let (uname, htid, fc, lv) = guard.store.get_player(uid).map_or_else(
+                    || ("ChuaCong".to_string(), 1i32, 1_000u64, 1i32),
+                    |p| (p.uname.clone(), p.utid.max(1) as i32, p.fc, p.level.max(1) as i32),
+                );
+                let time_cfg = Value::map([
+                    ("period_bgn_time", u64_to_amf3(now_ts.saturating_sub(86_400))),
+                    ("attack_bgn_time", u64_to_amf3(now_ts.saturating_sub(3_600))),
+                    ("attack_end_time", u64_to_amf3(now_ts + 5 * 86_400)),
+                    ("reward_end_time", u64_to_amf3(now_ts + 6 * 86_400)),
+                    ("period_end_time", u64_to_amf3(now_ts + 7 * 86_400)),
+                ]);
+                Self::ok_reply(
+                    req,
+                    session,
+                    Value::map([
+                        ("ret", Value::String("ok".into())),
+                        ("uname", Value::String(uname)),
+                        ("htid", Value::Int(htid)),
+                        ("fight_force", u64_to_amf3(fc)),
+                        ("buy_num", Value::Int(0)),
+                        ("gift", Value::empty_array()),
+                        ("invite_time", Value::Int(0)),
+                        ("point", Value::Int(0)),
+                        ("reward_info", Value::empty_array()),
+                        ("reward_num", Value::Int(0)),
+                        ("no_reward_num", Value::Int(0)),
+                        ("team_title", Value::Int(1)),
+                        ("today_level", Value::Int(lv)),
+                        ("top_rank", Value::Int(0)),
+                        ("rank", Value::Int(0)),
+                        (
+                            "myTeamInfo",
+                            Value::map([
+                                ("ret", Value::String("no".into())),
+                                ("team_info", Value::empty_array()),
+                            ]),
+                        ),
+                        ("time_config", time_cfg),
+                    ]),
+                    now_i64,
+                )
+            }
+
+            "unify.getBaseInfo" | "unify.getInfo" => {
+                let fc = guard.store.get_player(uid).map_or(100_000u64, |p| p.fc);
+                let score_pair = vmap! { "1" => 0, "2" => 0 };
+                let ret_val = vmap! {
+                    "ret" => "ok",
+                    "country_id" => 1,
+                    "country_rank" => 1,
+                    "total_rank" => 1,
+                    "total_score" => 0,
+                    "battle_score" => 0,
+                    "occupy_score" => 0,
+                    "power" => 100,
+                    "fight_force" => u64_to_amf3(fc),
+                    "unify_food" => 10,
+                    "unify_food_time" => u64_to_amf3(now_ts),
+                    "unify_decree" => 10,
+                    "unify_decree_time" => u64_to_amf3(now_ts),
+                    "buy_unify_food_accum" => 0,
+                    "buy_unify_food_fast_accum" => 0,
+                    "buy_unify_decree_accum" => 0,
+                    "buy_unify_decree_fast_accum" => 0,
+                    "like_use_num" => 0,
+                    "country_battle_occupy_score_arr" => score_pair.clone(),
+                    "country_total_score_arr" => score_pair.clone(),
+                    "va_buff_score" => score_pair,
+                    "va_buff_attack" => vmap! { "1" => Value::empty_array(), "2" => Value::empty_array() },
+                    "va_buff_attack_user" => Value::empty_array(),
+                    "va_map" => Value::empty_array(),
+                    "va_safe_map" => Value::empty_array(),
+                };
+                Self::ok_reply(req, session, ret_val, now_i64)
+            }
+
+            "unify.getCountryInfo" => {
+                let fc = guard.store.get_player(uid).map_or(100_000u64, |p| p.fc);
+                let ret_val = vmap! {
+                    "1" => vmap! { "fight_force" => u64_to_amf3(fc) },
+                    "2" => vmap! { "fight_force" => u64_to_amf3(fc) },
+                };
+                Self::ok_reply(req, session, ret_val, now_i64)
+            }
+
+            "countryWar.getInfo" => {
+                let (pid_s, uname_s, sid_i32) = guard.store.get_player(uid).map_or_else(
+                    || ("0".to_string(), "ChuaCong".to_string(), 2_900_161i32),
+                    |p| (p.pid.clone(), p.uname.clone(), p.server_id as i32),
+                );
+                // Populate dense city slots 1..=60: only city 1 (starter capital) belongs to
+                // `country_id = 1` so `getMyNationalPowerNum`/`getMyNationalMinuteReward` only index
+                // `getDbCityData()[1]`, while every `getCityInfoByCityId(id)` returns a valid entry!
+                let all_city: Vec<Value> = (1..=60i32)
+                    .map(|cid| {
+                        let ctry = if cid == 1 { 1 } else { ((cid - 2) % 3) + 2 };
+                        vmap! {
+                            "city_id" => cid,
+                            "country_id" => ctry,
+                            "battling" => 0,
+                            "can_declare" => if cid == 1 { 0 } else { 1 },
+                            "can_defend" => if cid == 1 { 1 } else { 0 },
+                            "declaring" => 0,
+                            "defending" => 0,
+                            "enemy" => if cid == 1 { 0 } else { 1 },
+                            "declare_member_num" => 0,
+                            "defend_member_num" => 0,
+                        }
+                    })
+                    .collect();
+                let ret_val = vmap! {
+                    "user" => vmap! {
+                        "country_id" => 1,
+                        "city_id" => 1,
+                        "score_rank" => 1,
+                        "leader_pid" => pid_s.as_str(),
+                        "leader_name" => uname_s.as_str(),
+                        "leader_server_id" => sid_i32,
+                    },
+                    "allCity" => Value::dense_array(all_city),
+                };
+                Self::ok_reply(req, session, ret_val, now_i64)
+            }
+
+            "crossGuildCopy.getInfo" => {
+                let ret_val = vmap! {
+                    "canChallenge" => false,
+                    "canReceiveCityId" => 0,
+                    "receivedCityId" => Value::empty_array(),
+                    "energy" => 100,
+                    "Power" => 100,
+                    "deadNum" => 0,
+                    "Uid" => u64_to_amf3(uid),
+                };
+                Self::ok_reply(req, session, ret_val, now_i64)
+            }
+
+            "crossGuildCopy.userEnter"
+            | "fodderBattle.userEnter"
+            | "crossGuildWarDev.userEnter"
+            | "crossCrazyWar.userEnter" => {
+                let (uname_s, utid_i, lv_i, vip_i, fc_u, sid_i, dress_i, avatar_i, gid_u) =
+                    guard.store.get_player(uid).map_or_else(
+                        || ("ChuaCong".to_string(), 1i32, 1i32, 0i32, 100_000u64, 2_900_161i32, 1i32, 0i32, 0u64),
+                        |p| {
+                            let cg_id = guard
+                                .gameplay
+                                .cross_guild
+                                .get_guild_for_player(uid)
+                                .map_or(p.cross_guild_id.max(p.guild_id), |g| g.guild_id);
+                            (
+                                p.uname.clone(),
+                                p.utid.max(1) as i32,
+                                p.level.max(1) as i32,
+                                p.vip as i32,
+                                p.fc,
+                                p.server_id as i32,
+                                p.dress_id.max(1) as i32,
+                                p.avatar_id as i32,
+                                cg_id,
+                            )
+                        },
+                    );
+                let self_info = vmap! {
+                    "BaseUserInfo" => vmap! {
+                        "Uid" => u64_to_amf3(uid),
+                        "Uname" => uname_s.as_str(),
+                        "Utid" => utid_i,
+                        "Level" => lv_i,
+                        "Vip" => vip_i,
+                        "FightForce" => u64_to_amf3(fc_u),
+                        "ServerId" => sid_i,
+                        "DressId" => dress_i,
+                        "AvatarId" => avatar_i,
+                        "GuildId" => u64_to_amf3(gid_u),
+                    },
+                    "BaseUserWarInfo" => vmap! {
+                        "Pos" => 1,
+                        "State" => 0,
+                        "Energy" => 100,
+                        "Power" => 100,
+                        "Points" => 0,
+                    },
+                    "FreeReviveNum" => 0,
+                    "ReviveReduction" => 0,
+                };
+                let ret_val = vmap! {
+                    "err" => 0,
+                    "ret" => "ok",
+                    "BattleField" => vmap! { "MapId" => 1, "Phase" => 1 },
+                    "SelfUserInfo" => self_info,
+                    "UserList" => Value::empty_array(),
+                    "BuildList" => Value::empty_array(),
+                    "JoinGuildInfo" => Value::empty_array(),
+                };
+                Self::ok_reply(req, session, ret_val, now_i64)
+            }
+
             "imperialcity.getImperialCityHost"
             | "imperialcity.getEnterInfo"
-            | "crossGuildWar.getHostInfo" => {
-                let is_super_map = norm_world_method == "crossGuildWar.getHostInfo";
+            | "crossGuildWar.getHostInfo"
+            | "fodderBattle.getHostInfo"
+            | "crossGuildWarDev.getHostInfo"
+            | "crossCrazyWar.getHostInfo"
+            | "firstRide.getHost" => {
+                let is_super_map = !matches!(
+                    norm_world_method.as_str(),
+                    "imperialcity.getImperialCityHost" | "imperialcity.getEnterInfo"
+                );
                 let pid_for_grant = session
                     .authenticated_pid
                     .clone()
@@ -1924,7 +2284,61 @@ impl ServerWorld {
 
             _ => {
                 // Route all Town, Chat/GM, Mail, Reward, Raffle, Shop, Copy/Battle, Arena, Sign & Online RPCs!
-                let gp_req = to_gameplay_request(req);
+                {
+                    let WorldInner {
+                        ref store,
+                        ref mut gameplay,
+                        ..
+                    } = *guard;
+                    ensure_player_loaded_in_gameplay(store, gameplay, &self.data_store, uid);
+                }
+                let mut gp_req = to_gameplay_request(req);
+                if chat_has_tm_prefix {
+                    for arg in &mut gp_req.args {
+                        if let DtoValue::Str(ref mut s) = arg {
+                            let trimmed = s.trim_start();
+                            if let Some(rest) = trimmed
+                                .strip_prefix("/tm ")
+                                .or_else(|| trimmed.strip_prefix("/TM "))
+                            {
+                                *s = rest.trim_start().to_string();
+                            }
+                        }
+                    }
+                }
+                if is_tm_rpc && gp_req.method == "chat.sendWorld" {
+                    gp_req.method = "tmChat.sendWorld".to_string();
+                } else if let Some(rest) = norm_world_method.strip_prefix("guild.") {
+                    gp_req.method = if is_tm_rpc {
+                        format!("tmCrossGuild.{rest}")
+                    } else {
+                        format!("crossGuild.{rest}")
+                    };
+                    if rest == "getMemberInfo" && req.args.len() == 1 {
+                        if let Some(target_uid) = req
+                            .args
+                            .first()
+                            .and_then(Value::as_i64)
+                            .filter(|&n| n > 0)
+                            .map(|n| n as u64)
+                        {
+                            if target_uid == uid {
+                                gp_req.args.clear();
+                            } else if let Some(tp) = guard.store.get_player(target_uid) {
+                                gp_req.args = vec![
+                                    DtoValue::from(tp.server_id),
+                                    DtoValue::from(tp.pid.clone()),
+                                ];
+                            }
+                        }
+                    }
+                } else if let Some(rest) = norm_world_method.strip_prefix("guildTech.") {
+                    gp_req.method = if is_tm_rpc {
+                        format!("tmCrossGuildTech.{rest}")
+                    } else {
+                        format!("crossGuildTech.{rest}")
+                    };
+                }
                 if norm_world_method.starts_with("chat.")
                     && req.args.iter().any(|a| {
                         a.as_str()
@@ -1962,8 +2376,42 @@ impl ServerWorld {
                         guard.gameplay.players.insert(uid, gp_p);
                     }
                 }
+                // Regular Lv30 `guild.createGuild` costs 500 Gold (arg1==1) or 500,000 Copper (arg1==0),
+                // whereas `CrossGuildEngine::BUILD_COST_COPPER` is 500,000,000 for Lv120 CrossGuild.
+                let mut regular_guild_create_snapshot: Option<(i64, i64, i64)> = None;
+                if norm_world_method == "guild.createGuild" {
+                    let use_gold = req.args.get(1).and_then(Value::as_i64) == Some(1);
+                    if let Some(gp_p) = guard.gameplay.players.get_mut(&uid) {
+                        let orig_gold = gp_p.gold;
+                        let orig_copper = gp_p.copper;
+                        if use_gold {
+                            if orig_gold < 500 {
+                                return Self::err_reply(req, "insufficient_currency:gold", now_i64);
+                            }
+                            gp_p.gold -= 500;
+                            gp_p.copper = orig_copper.saturating_add(500_000_000);
+                            regular_guild_create_snapshot = Some((orig_gold, orig_copper, orig_copper));
+                        } else if (500_000..500_000_000).contains(&orig_copper) {
+                            let target_copper = orig_copper - 500_000;
+                            gp_p.copper = target_copper.saturating_add(500_000_000);
+                            regular_guild_create_snapshot = Some((orig_gold, orig_copper, target_copper));
+                        }
+                    }
+                }
                 let prev_events_ver = guard.gameplay.events_db.conf_version;
                 let outcome = guard.gameplay.dispatch(uid, &gp_req, now_ts);
+                if let Some((orig_gold, orig_copper, expected_after_copper)) = regular_guild_create_snapshot {
+                    let created_ok = outcome.response.err == "ok"
+                        && outcome.response.ret.get("ret").and_then(|v| v.as_str()) == Some("ok");
+                    if let Some(gp_p) = guard.gameplay.players.get_mut(&uid) {
+                        if created_ok {
+                            gp_p.copper = expected_after_copper;
+                        } else {
+                            gp_p.gold = orig_gold;
+                            gp_p.copper = orig_copper;
+                        }
+                    }
+                }
                 if guard.gameplay.events_db.conf_version != prev_events_ver {
                     let rendered = guard.gameplay.events_db.to_persisted_json(now_ts);
                     let _ = guard.store.set_kv_json("events_schedule", &rendered, now_ts);
@@ -2042,12 +2490,35 @@ impl ServerWorld {
                 .with_token(session.session_token.clone())
                 .with_time(now_i64);
 
+                let live_cg_id_for_push = guard
+                    .gameplay
+                    .cross_guild
+                    .get_guild_for_player(uid)
+                    .map_or(0, |g| g.guild_id);
+                let synced_user_update = guard.store.get_player(uid).map(|p| {
+                    let mut uj = p.to_vnsg2_user_update();
+                    if let PlayerJson::Object(ref mut m) = uj {
+                        m.insert("guild_id".to_string(), PlayerJson::from(live_cg_id_for_push));
+                        m.insert("cross_guild_id".to_string(), PlayerJson::from(live_cg_id_for_push));
+                        m.insert("tm_cross_guild_id".to_string(), PlayerJson::from(live_cg_id_for_push));
+                    }
+                    player_json_to_amf3(&uj)
+                });
                 let converted_pushes: Vec<S2cEnvelope> = outcome
                     .client_pushes
                     .into_iter()
                     .map(|cp| {
-                        S2cEnvelope::push(cp.callback_name, dto_to_amf3(&cp.ret, true))
-                            .with_time(cp.time as i64)
+                        let payload = if matches!(
+                            cp.callback_name.as_str(),
+                            "user.updateUser" | "tmUser.updateUser"
+                        ) {
+                            synced_user_update
+                                .clone()
+                                .unwrap_or_else(|| dto_to_amf3(&cp.ret, true))
+                        } else {
+                            dto_to_amf3(&cp.ret, true)
+                        };
+                        S2cEnvelope::push(cp.callback_name, payload).with_time(cp.time as i64)
                     })
                     .collect();
                 let caller_envelopes = assemble_ordered_caller_envelopes(main_env, converted_pushes);
@@ -2180,6 +2651,11 @@ fn is_allowed_secondary_rpc(norm_method: &str) -> bool {
         || norm_method.starts_with("town.")
         || norm_method.starts_with("barrage.")
         || norm_method.starts_with("crossGuildWar.")
+        || norm_method.starts_with("crossGuildWarDev.")
+        || norm_method.starts_with("crossCrazyWar.")
+        || norm_method.starts_with("crossGuildCopy.")
+        || norm_method.starts_with("fodderBattle.")
+        || norm_method.starts_with("firstRide.")
         || norm_method.starts_with("guildWar.")
         || norm_method.starts_with("royalcity.")
         || norm_method.starts_with("formation.getOther")
@@ -2188,56 +2664,78 @@ fn is_allowed_secondary_rpc(norm_method: &str) -> bool {
 }
 
 fn is_mutating_cross_guild_method(norm_method: &str) -> bool {
-    matches!(
-        norm_method,
-        "crossGuild.applyGuild"
-            | "crossGuild.cancelApply"
-            | "crossGuild.createGuild"
-            | "crossGuild.sign"
-            | "crossGuild.quitGuild"
-            | "crossGuild.dismiss"
-            | "crossGuild.agreeApply"
-            | "crossGuild.refuseApply"
-            | "crossGuild.refuseAllApply"
-            | "crossGuild.kickMember"
-            | "crossGuild.setMemberType"
-            | "crossGuild.transPresident"
-            | "crossGuild.impeach"
-            | "crossGuild.modifyPost"
-            | "crossGuild.modifySlogan"
-            | "crossGuild.modifyName"
-            | "crossGuild.modifyPassWd"
-            | "crossGuild.modifyQQ"
-            | "crossGuild.modifyIcon"
-            | "crossGuild.contribute"
-            | "crossGuild.getReward"
-            | "crossGuildTech.levelUp"
-    )
+    let sub = norm_method
+        .strip_prefix("crossGuild.")
+        .or_else(|| norm_method.strip_prefix("guild."));
+    if let Some(action) = sub {
+        return matches!(
+            action,
+            "applyGuild"
+                | "cancelApply"
+                | "createGuild"
+                | "sign"
+                | "quitGuild"
+                | "dismiss"
+                | "agreeApply"
+                | "refuseApply"
+                | "refuseAllApply"
+                | "kickMember"
+                | "setMemberType"
+                | "transPresident"
+                | "impeach"
+                | "modifyPost"
+                | "modifySlogan"
+                | "modifyName"
+                | "modifyPassWd"
+                | "modifyQQ"
+                | "modifyIcon"
+                | "contribute"
+                | "getReward"
+        );
+    }
+    matches!(norm_method, "crossGuildTech.levelUp" | "guildTech.levelUp")
 }
 
-macro_rules! vmap {
-    ($($k:expr => $v:expr),* $(,)?) => {
-        Value::map([$(($k, StageBVal::into_val($v))),*])
-    };
-}
 
-trait StageBVal {
-    fn into_val(self) -> Value;
-}
-impl StageBVal for Value { fn into_val(self) -> Value { self } }
-impl StageBVal for i32 { fn into_val(self) -> Value { Value::Int(self) } }
-impl StageBVal for bool { fn into_val(self) -> Value { Value::Bool(self) } }
-impl StageBVal for &str { fn into_val(self) -> Value { Value::String(self.to_string()) } }
 
 const STAGE_B_EMPTY_ARRAY_METHODS: &[&str] = &[
     "friendEnergy.getReceiveEnergyList", "friend.getRequestFriendList", "friend.getRecommendFriendList",
     "friend.getBlackList", "friend.findFriend", "lordwar.getTempleInfo", "crossClanBattle.getTempleInfo",
-    "activityAnswer.getInfo", "bingfu.getInfo", "heroSkin.getAllHeroSkin", "share.getSharedInfo",
+    "activityAnswer.getInfo", "bingfu.getInfo", "bingshu.getInfo", "activityRechargeGiftOpen.getInfo", "heroSkin.getAllHeroSkin", "share.getSharedInfo",
     "returnServerSign.getInfo", "activityLoginGiveGold.getInfo", "activityPower.getInfo", "joss.getJossInfo",
     "clanRobGrain.getMyInfo", "huntDeer.getInfo", "activityTKCeremony.getBaseInfo",
     "activityFestivalLanternriddle.getInfo", "activityTimeLimitGift.getInfo", "activityPhoto.getInfo",
     "activityForwardPurchase.getInfo", "barrage.getBarrageRecord", "heroLegend.getInfo",
     "survival.getInfo", "happyLottery.getInfo", "furnacesTreasures.getInfo",
+    // Special Copy / World / PvP / Cross-Server empty-table & list routes
+    "kingRoad.getStronghInfo", "kingRoad.getRank",
+    "activityMonsterNian.getStronghInfo",
+    "team.enter",
+    "guildWar.getCityList", "guildWar.getAllSignupNum", "guildWar.getGuildSignUpList",
+    "guildWar.getSignUpList", "guildWar.getWarInfo", "guildWar.getLastWarInfo",
+    "clanRobGrain.refreshMap", "clanRobGrain.getInviteList", "clanRobGrain.getRankListInfo",
+    "clanRobGrain.getCanOfferListInfo", "clanRobGrain.getOfferList",
+    "boss.getTotalTop", "boss.getMaxTop",
+    "lordwar.getMyteamInfo", "lordwar.getMySupport", "lordwar.getMyRecord",
+    "lordwar.getSupportSucTop", "lordwar.serverReward", "lordwar.recordAdInfo",
+    "worldteam.getRankList", "worldteam.getGuildMember",
+    "unify.getWorldLastMsgs", "unify.getTopInfo", "unify.getRank", "unify.getSoloInfo",
+    "unify.getSoloApplyList", "unify.getUserRecord", "unify.getCountryRecord",
+    "unify.getBuffRecord", "unify.getCountryHomeUser",
+    "countryWar.getTaskInfo", "countryWar.getWorldLastMsgs", "countryWar.getDamageRank",
+    "countryWar.getKillRank", "countryWar.getDefendRank", "countryWar.getWorldLog",
+    "countryWar.getPersonalLog", "countryWar.getCountryInfo",
+    "huntDeer.getTop", "huntDeer.getUserRankList", "huntDeer.getGuildRankList", "huntDeer.getSelfBr",
+    "heroGoldTask.getRankList", "heroGoldTask.getTop3",
+    "firstRide.getTaskInfo", "firstRide.getRoomList", "firstRide.getInviteList",
+    "firstRide.getWorshipInfo", "firstRide.getRankList", "firstRide.getAllRankList",
+    "firstRide.getCampRankList", "firstRide.getMyEncourage", "firstRide.getEncourageCountry",
+    "firstRide.getEncouragePerson",
+    "crossGuildCopy.getTaskInfo", "crossGuildCopy.getGuildRankList", "crossGuildCopy.getJointMemberList",
+    "fodderBattle.getSchedule", "fodderBattle.getBattleMember", "fodderBattle.getTaskInfo",
+    "fodderBattle.getJointMemberList", "fodderBattle.getBattleLogListMain",
+    "crossGuildWarDev.getJointMemberList",
+    "crossCrazyWar.getJointMemberList",
 ];
 
 /// Declarative Stage B static & time-anchored `*.getInfo` stub dispatcher.
@@ -2247,17 +2745,60 @@ fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> Option<Value
     }
     let ea = Value::empty_array;
     Some(match method {
-        "barrage.enterRoom" | "barrage.leaveRoom" | "barrage.set" => Value::Bool(true),
-        "envelopRain.getInfo" => Value::Bool(false),
-        "activityRechargeRebate.recieveReward" | "friend.refuseAllFriend" => Value::String("ok".into()),
+        "barrage.enterRoom" | "barrage.leaveRoom" | "barrage.set" | "messageBoard.sendMessage" => Value::Bool(true),
+        "envelopRain.getInfo" => {
+            // `starPlay.db` `activity_red_packet` windows: 12:00..12:30 (43200..45000) & 18:00..18:30 (64800..66600)
+            let sec_of_day = now_ts % 86_400;
+            let in_window = (43_200..45_000).contains(&sec_of_day) || (64_800..66_600).contains(&sec_of_day);
+            Value::Bool(in_window)
+        }
+        "activityRechargeRebate.recieveReward"
+        | "friend.refuseAllFriend"
+        | "guildWar.leaveHall"
+        | "boss.enter"
+        | "boss.leave"
+        | "boss.setIsOutLine"
+        | "lordwar.enterLordwar"
+        | "lordwar.leaveLordwar"
+        | "messageBoard.leave"
+        | "messageBoard.sendCrossPersonal"
+        | "unify.enterUnify"
+        | "unify.leaveUnify"
+        | "countryWar.enterCountryWar"
+        | "countryWar.leaveCountryWar"
+        | "huntDeer.leave"
+        | "firstRide.leave"
+        | "firstRide.leaveRoom"
+        | "team.leave"
+        | "team.quit"
+        | "pillCopy.buyAttackTimes"
+        | "pillCopy.fetchPrize"
+        | "pillCopy.fetchBoxReward"
+        | "darkGoldCopy.buyAttackTimes"
+        | "darkGoldCopy.fetchPrize"
+        | "darkGoldCopy.fetchBoxReward"
+        | "jointSkillCopy.buyAttackTimes"
+        | "jointSkillCopy.fetchPrize"
+        | "jointSkillCopy.fetchBoxReward"
+        | "statueCopy.buyAttackTimes"
+        | "statueCopy.fetchPrize"
+        | "heroLegendCopy.fetchPrize"
+        | "heroLegendCopy.fetchBoxReward"
+        | "kingRoad.getReward"
+        | "activityRechargeGiftOpen.receiveRechargeGiftOpen"
+        | "smallgame.smallGameEvent"
+        | "smallgame.enterPass"
+        | "smallgame.finishPass"
+        | "smallgame.leavePass"
+        | "survival.enterSurvival"
+        | "survival.leaveSurvival"
+        | "activityMonsterNian.fetchReward" => Value::String("ok".into()),
         "godAnimalAdventure.getInfo" => Value::String("not open".into()),
-        "guild.getMemberInfo" => Value::String("not_In_Guild".into()),
         "smallgame.getInfo" => catalog_amf3_to_protocol(&EnterViewSnapshot::default().to_amf3()),
         "barrage.get" => catalog_amf3_to_protocol(&BarrageState::default().to_amf3()),
         "activityRechargeRebate.getLotteryReward" => {
             Value::dense_array(vec![Value::Int(((now_i64.unsigned_abs() % 10) + 1) as i32), Value::Int(1)])
         }
-        "halidom.getInfo" => vmap! { "current" => 1, "halidomInfo" => ea() },
         "lordwar.getLordInfo" | "crossClanBattle.getInfo" | "crossClanBattle.getMyInfo" => vmap! { "ret" => "no", "round" => 0 },
         "crossClanBattle.getPromotionInfo" => vmap! { "arrProGuild" => ea(), "round" => 0, "status" => 0, "subRound" => 0 },
         "shareInvite.getInfo" | "activityShareInvite.getInfo" => vmap! { "va_rec_share" => ea(), "va_rec_invite" => ea() },
@@ -2292,10 +2833,7 @@ fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> Option<Value
             ]);
             Value::map(entries)
         }
-        "generalBook.getInfo" => Value::map((1..=3).map(|i| {
-            (i.to_string(), vmap! { "level" => 1, "total_exp" => 0, "star_exp" => ea() })
-        })),
-        "job.getInfo" => vmap! { "job" => 1, "level" => 1, "name" => 1, "va_skill" => ea(), "va_equip" => ea() },
+
         "dressBrightBook.getInfo" => vmap! {
             "attr_list" => ea(), "book_list" => Value::map((1..=12).map(|id| (id.to_string(), ea())))
         },
@@ -2303,6 +2841,15 @@ fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> Option<Value
             "reward" => 0, "today" => Value::dense_array(vec![Value::Int(1), Value::Int(2), Value::Int(3)])
         },
         "kingRoad.getInfo" => vmap! { "va_copy" => ea(), "pass_num" => 0 },
+        "babeltower.getCrossRank" | "babeltower.getInnerRank" => vmap! {
+            "my_cross_rank" => 0, "my_inner_rank" => 0, "rank_info" => ea()
+        },
+        "guildcopy.getGuildCopyInfo" => vmap! {
+            "farthestCopy" => 0, "resetCopyCount" => 0, "atkNum" => 0, "atkbuyNum" => 0,
+            "isAllFight" => false, "userBoxReward" => ea(), "passInfo" => ea(),
+            "last_box_num" => ea(), "stronghInfo" => ea(), "userBoxOldReward" => ea(),
+            "last_box_num_old" => ea(), "autoReset" => 0
+        },
         "guildarmy.getInfo" => vmap! {
             "user" => vmap! { "score" => 0, "stop_num" => 0, "va_score_reward" => ea() }, "army" => ea()
         },
@@ -2312,12 +2859,49 @@ fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> Option<Value
             }]),
             "world" => Value::dense_array(vec![vmap! { "weight" => 0 }]),
         },
-        "worldarena.getWorldArenaState" => vmap! { "isClose" => true },
+        "worldarena.getWorldArenaState" => vmap! { "isClose" => false, "stage" => "signup" },
         "worldarena.getWorldArenaInfo" => vmap! {
-            "isClose" => true, "stage" => "before_signup", "atk_num" => 10,
-            "last_recover_time" => u64_to_amf3(now_ts), "silver_reset_num" => 0,
+            "ret" => "ok",
+            "isClose" => false,
+            "stage" => "signup",
+            "team_id" => 1,
+            "room_id" => 1,
+            "signup_num" => 0,
+            "signup_time" => 0,
+            "period_bgn_time" => u64_to_amf3(now_ts.saturating_sub(3_600)),
+            "signup_bgn_time" => u64_to_amf3(now_ts.saturating_sub(1_800)),
+            "auto_signup_bgn_time" => u64_to_amf3(now_ts + 3_600),
+            "signup_end_time" => u64_to_amf3(now_ts + 7_200),
+            "attack_bgn_time" => u64_to_amf3(now_ts + 10_800),
+            "attack_end_time" => u64_to_amf3(now_ts + 86_400),
+            "reward_bgn_time" => u64_to_amf3(now_ts + 90_000),
+            "reward_end_time" => u64_to_amf3(now_ts + 172_800),
+            "period_end_time" => u64_to_amf3(now_ts + 172_800),
+            "cd_duration_before_end" => 0,
+            "atk_num" => 10,
+            "buy_atk_num" => 0,
+            "last_recover_time" => u64_to_amf3(now_ts),
+            "silver_reset_num" => 0,
+            "gold_reset_num" => 0,
             "last_silver_reset_time" => u64_to_amf3(now_ts),
-            "extra" => vmap! { "player" => ea(), "topPlayer" => ea() },
+            "kill_num" => 0,
+            "cur_conti_num" => 0,
+            "max_conti_num" => 0,
+            "last_attack_time" => 0,
+            "pos" => ea(),
+            "extra" => vmap! {
+                "update_fmt_time" => u64_to_amf3(now_ts),
+                "atk_num" => 10,
+                "buy_atk_num" => 0,
+                "silver_reset_num" => 0,
+                "gold_reset_num" => 0,
+                "kill_num" => 0,
+                "cur_conti_num" => 0,
+                "max_conti_num" => 0,
+                "last_attack_time" => 0,
+                "player" => ea(),
+                "topPlayer" => ea(),
+            },
         },
         "book.getAllData" => vmap! { "va_tids" => ea(), "va_progress" => ea(), "reset_count" => 0 },
         "book.getBaseData" => vmap! { "va_tids" => ea() },
@@ -2334,7 +2918,20 @@ fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> Option<Value
             "ret" => "no", "score" => 0, "max_score" => 0, "reward_time" => 0,
             "inner_rank" => 0, "cross_rank" => 0, "point" => 0, "is_skip" => 0,
         },
-        "worldperson.getInfo" => vmap! { "stage" => "cult", "topList" => ea() },
+        "worldperson.getInfo" => vmap! {
+            "stage" => "battle",
+            "enemies" => ea(),
+            "topList" => ea(),
+            "win_num" => 0,
+            "atk_num" => 10,
+            "is_angry" => 0,
+            "refresh_num" => 0,
+            "buy_angry_num" => 0,
+            "buy_atk_num" => 0,
+            "fetch_win_reward_info" => ea(),
+            "score" => 0,
+            "hero_max_fight_force" => 100_000,
+        },
         "godarmMonster.getInfo" => vmap! { "total_count" => 0, "max_layer" => 0, "buy_count" => 0, "attack_count" => 0, "last_layer" => 0 },
         "contest.getContestInfo" => vmap! { "ret" => "data_empty" },
         "animalCopy.getInfo" => vmap! {
@@ -2359,7 +2956,114 @@ fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> Option<Value
             "taskData" => ea(), "rechargeData" => ea(), "exchangeData" => ea(),
             "resetNum" => 0, "signIn" => false, "score" => 0, "chestIndex" => 0,
         },
-        "activityBack.getInfo" => vmap! { "ret" => false },
+        "activityBack.getInfo" => vmap! {
+            "ret" => false,
+            "backData" => vmap! {
+                "ret" => false,
+                "logoff_days" => 0,
+                "login_num" => 1,
+                "recharge_num" => 0,
+                "start_time" => u64_to_amf3(now_ts),
+                "va_login" => ea(),
+                "va_recharge" => ea(),
+                "va_gift" => ea(),
+            },
+        },
+        "pillCopy.getBaseInfo"
+        | "darkGoldCopy.getBaseInfo"
+        | "jointSkillCopy.getBaseInfo"
+        | "statueCopy.getBaseInfo" => vmap! { "buy_num" => 0, "left_num" => 3, "va_copy" => ea() },
+        "pillCopy.getCopy"
+        | "darkGoldCopy.getCopy"
+        | "jointSkillCopy.getCopy"
+        | "statueCopy.getCopy"
+        | "heroLegendCopy.getCopy" => vmap! { "va_copy" => ea() },
+        "clanRobGrain.getMapData" => vmap! { "guild_grain" => 0, "cars" => ea() },
+        "messageBoard.getMessageRecord" => vmap! { "count" => 0, "message" => ea() },
+        "huntDeer.enterHall" => vmap! {
+            "city_id" => 1,
+            "position" => 1,
+            "converge_city_id" => 1,
+            "score" => 0,
+            "score_guild" => 0,
+            "arr_city" => ea(),
+            "va_enemy" => ea(),
+        },
+        "heroGoldTask.getInfo" => vmap! {
+            "err_code" => "ok",
+            "completeNum" => 0,
+            "freeRefreshNum" => 0,
+            "normalRefreshNum" => 0,
+            "ensureRefreshNum" => 0,
+            "currentTask" => 0,
+            "top3Available" => 0,
+            "top3List" => ea(),
+            "taskTable" => Value::dense_array(
+                (1..=3i32).map(|id| vmap! { "id" => id, "progress" => 0, "status" => 0 }).collect()
+            ),
+            "weeklyTask" => ea(),
+        },
+        "firstRide.getBaseInfo" | "firstRide.getInfo" => vmap! {
+            "my_country_id" => 1,
+            "isEnrolled" => false,
+            "isAutoEnroll" => false,
+            "isLeader" => false,
+            "isReady" => false,
+            "squadId" => 0,
+            "posId" => 0,
+            "refuse_invitation" => false,
+            "lastInviteTime" => 0,
+            "my_camp_rank" => 0,
+            "my_final_all_rank" => 0,
+            "my_final_score" => 0,
+            "my_final" => 0,
+            "squadInfo" => ea(),
+            "cheerInfo" => ea(),
+            "task" => ea(),
+            "vs" => vmap! {
+                "left" => vmap! { "country" => Value::dense_array(vec![Value::Int(1), Value::Int(2)]) },
+                "right" => vmap! { "country" => Value::dense_array(vec![Value::Int(3), Value::Int(4)]) },
+            },
+        },
+        "countryWar.getCountryRank" => Value::dense_array(
+            (1..=4i32).map(|cid| vmap! { "country_id" => cid, "score" => 0 }).collect()
+        ),
+        "guildWar.getBaseData" => vmap! { "round" => 0, "status" => 0, "session" => 1 },
+        "guildWar.enterHall" => ea(),
+        "guildWar.getCurGuildSignUpList" => vmap! { "cityInfo" => ea() },
+        "guildWar.isHaveCaputured" => Value::Bool(false),
+        "crossGuildCopy.getBaseInfo"
+        | "fodderBattle.getBaseInfo"
+        | "fodderBattle.getInfo"
+        | "crossGuildWarDev.getBaseInfo"
+        | "crossGuildWarDev.getInfo"
+        | "crossCrazyWar.getBaseInfo"
+        | "crossCrazyWar.getInfo" => vmap! {
+            "status" => 1,
+            "stage" => 1,
+            "itemBuyNum" => ea(),
+            "buy_info" => ea(),
+            "guild_gift" => ea(),
+        },
+        "crossGuildCopy.userLeave"
+        | "crossGuildCopy.justPlay"
+        | "fodderBattle.userLeave"
+        | "fodderBattle.justPlay"
+        | "crossGuildWarDev.userLeave"
+        | "crossGuildWarDev.justPlay"
+        | "crossCrazyWar.userLeave"
+        | "crossCrazyWar.justPlay" => vmap! { "err" => 0, "ret" => "ok", "ReviveReduction" => 0 },
+        "crossGuildCopy.GetGuildBattleLog"
+        | "crossGuildCopy.getGuildBattleLog"
+        | "fodderBattle.getGuildBattleLog"
+        | "crossGuildWarDev.getGuildBattleLog"
+        | "crossCrazyWar.getGuildBattleLog" => vmap! {
+            "err" => 0,
+            "GuildUserList" => ea(),
+            "RivalUserList" => ea(),
+            "ret" => vmap! { "GuildUserList" => ea(), "RivalUserList" => ea() },
+        },
+        "crossGuildCopy.getProceedInfo" => vmap! { "err" => 0, "ret" => ea() },
         "activityFestivalCeremony.getInfo" => vmap! {
             "score_num" => 0, "recharge_num" => 0, "dt_score_time" => 0, "va_score" => ea(), "va_recharge" => ea(),
         },

@@ -638,8 +638,43 @@ impl GameplayEngine {
                         }
                         push_res!(self.babel_shop.buy_sweep_goods(self.players.get_mut(&uid).unwrap(), &buy_tb, now_ts))
                     }
-                    "limitShop.getInfo" | "discount.getInfo" | "mergeDiscount.getInfo" | "dailyDiscount.getInfo" | "activityBusinessman.getInfo" => {
+                    "limitShop.getInfo" | "discount.getInfo" | "mergeDiscount.getInfo" | "dailyDiscount.getInfo" => {
                         Ok(self.activity_shop.get_info(uid, "limit"))
+                    }
+                    "activityBusinessman.getInfo" => {
+                        let base = self.activity_shop.get_info(uid, "businessman");
+                        let va_buy = base.get("va_buy").cloned().unwrap_or_else(|| DtoValue::Map(BTreeMap::new()));
+                        let va_discount_info = DtoValue::Map(
+                            (1..=12u32).map(|i| (i.to_string(), DtoValue::from(0u32))).collect(),
+                        );
+                        let mut m = BTreeMap::from([
+                            ("schedule".to_owned(), DtoValue::from(0u32)),
+                            ("va_discount_buy".to_owned(), va_buy),
+                            ("va_discount_info".to_owned(), va_discount_info),
+                            ("va_all".to_owned(), DtoValue::Map(BTreeMap::new())),
+                            ("all_num".to_owned(), DtoValue::from(0u32)),
+                            ("recharge_id".to_owned(), DtoValue::from(0u32)),
+                            ("recharge_num".to_owned(), DtoValue::from(0u32)),
+                            ("schedule_full_time".to_owned(), DtoValue::from(0u64)),
+                        ]);
+                        for i in 1..=12u32 {
+                            m.insert(format!("discount_num_{i}"), DtoValue::from(0u32));
+                        }
+                        Ok(DtoValue::Map(m))
+                    }
+                    "activityBusinessman.buyDiscount" => {
+                        let mut m = BTreeMap::from([
+                            ("all_num".to_owned(), DtoValue::from(1u32)),
+                            ("recharge_id".to_owned(), DtoValue::from(0u32)),
+                            ("schedule_full_time".to_owned(), DtoValue::from(0u64)),
+                        ]);
+                        for i in 1..=12u32 {
+                            m.insert(format!("discount_num_{i}"), DtoValue::from(1u32));
+                        }
+                        Ok(DtoValue::Map(m))
+                    }
+                    "activityBusinessman.getReward" | "activityBusinessman.receiveRechargeGold" => {
+                        Ok(DtoValue::from("ok"))
                     }
                     "weekendShop.getInfo" | "weekGift.getInfo" | "activityWeekGift.getInfo" => Ok(self.activity_shop.get_info(uid, "weekend")),
                     "scoreShop.getInfo" | "activityAnniversary6Shop.getInfo" => Ok(self.activity_shop.get_info(uid, "score")),
@@ -898,7 +933,7 @@ impl GameplayEngine {
 
                     // --- Babel Tower (`babeltower.*`) ---
                     "babeltower.getBabeltowerInfo" | "babeltower.getInfo" => Ok(self.babel_tower.get_babeltower_info(uid, now_ts)),
-                    "babeltower.getBagInfo" => Ok(self.babel_tower.get_bag_info(uid)),
+                    "babeltower.getBagInfo" | "babeltowerBag.getInfo" => Ok(self.babel_tower.get_bag_info(uid)),
                     "babeltower.setIdx" => self.babel_tower.set_idx(uid, pos_u32(0, 1, "invalid_floor")?, nonneg_u32(1, 1, "invalid_idx")?),
                     "babeltower.attack" | "babeltower.enterLevel" => {
                         let (fl, idx) = (pos_u32(0, 1, "invalid_floor")?, nonneg_u32(1, 1, "invalid_idx")?);
@@ -1327,7 +1362,7 @@ impl GameplayEngine {
                         let target_pid = dto_to_key_string(req.args.get(1));
                         Ok(self.cross_guild.get_member_info(uid, target_sid, (!target_pid.is_empty()).then_some(target_pid.as_str()), &self.players, now_ts))
                     }
-                    "crossGuild.getGuildApplyList" => {
+                    "crossGuild.getGuildApplyList" | "guild.getGuildApplyList" => {
                         let offset = req.args.first().and_then(DtoValue::as_u64).unwrap_or(0) as usize;
                         let limit = req.args.get(1).and_then(DtoValue::as_u64).unwrap_or(10) as usize;
                         Ok(self.cross_guild.get_guild_apply_list(uid, offset, limit))

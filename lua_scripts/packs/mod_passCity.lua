@@ -98,7 +98,7 @@ SOUND_SELECTED)a.selected=not a.selected local d=a._proxy:changeChooseHero(a.ind
 setVisible(a.selected)end end end b:setTouchEnabled(not a.hero_info.is_dead)b:addTouchEventListener(d)end _B(_M,"updateCell",
 7326,"clearArmature",4622)end)_R("game/modules/passCity/PassCityProxy",function(...)module(...,_SC"BaseProxy",_PS)
 PassCityConst=_RC"PassCityConst"fightProxy=require("game.battle.fight.FightProxy"):ins()_B(_M,"ins",951)function ctor(a)super
-.ctor(a)a.isSpendTips=true end _B(_M,"_moduleRequestMethodName",3,"_moduleRequestArgs",37)function essentialData(a)return{g.
+.ctor(a)a.isSpendTips=true a._autoPassCity=false a._targetDiff=3 a._skipBattleScene=false end function isAutoPassCity(a)return a._autoPassCity==true end function setAutoPassCity(a,b)a._autoPassCity=(b==true)end function getTargetDifficulty(a)return a._targetDiff or 3 end function cycleTargetDifficulty(a)local b=a:getTargetDifficulty()a._targetDiff=(b%3)+1 return a._targetDiff end function isSkipBattleScene(a)return a._skipBattleScene==true end function setSkipBattleScene(a,b)a._skipBattleScene=(b==true)end function _setBusyState(a,b)local c=(b==true)a._autoBusy=c a._autoFightBusy=c a._autoBusySince=c and os.clock()or nil end function autoSelectHeroesForBattle(a)local b=g.mainData.passCityData if not b then return end local c=b:getCurPointInfo()local d=(c and tonumber(c.battle_num))or 1 local e=b:getTeamInfo()or{}local f=0 for _,h in ipairs(e)do if not h.is_dead and f<d then h.is_choosed=true f=f+1 else h.is_choosed=false end end sendNotification(g.noteConst.PASS_CHANGE_CHOOSE_HERO)end _B(_M,"_moduleRequestMethodName",3,"_moduleRequestArgs",37)function essentialData(a)return{g.
 mainData.bagData,g.mainData.passCityData}end _B(_M,"parseData",36)function changeChooseHero(a,b,c)local d=g.mainData.
 passCityData:getCurPointInfo()local e=g.mainData.passCityData:getTeamInfo()local f=d.battle_num local h=0 for i,j in pairs(e)
 do if j.is_choosed==true then h=h+1 end end if h>=f and c==true then g.alertSuspend:showAlert(lang("qw_13"))return false else
@@ -109,11 +109,11 @@ end function enterPassCity(a)if a:getState()==PassCityConst.STATE_PREPARE then g
 passCityReadyPanel)else g.moduleManager.open(g.sceneNameConst.passCityScene,nil,true)end end function getState(a)Logger.
 showInfo("g.mainData.passCityData:getState()--%s",g.mainData.passCityData:getState())return g.mainData.passCityData:getState(
 )end function fight(a,b,c)if g.mainData.passCityData:getIsGoThrough()==true then g.alertSuspend:showAlert(lang(
-"translate_1038"))return end local d=g.mainData.passCityData:getCurPointInfo()if g.mainData.userdata.level<d.lv_require then
-g.alertSuspend:showAlert(lang("qw_15"))return end local e=g.mainData.passCityData:getTeamInfo()local f={}local h=1 for i,j in
+"translate_1038"))return false end local d=g.mainData.passCityData:getCurPointInfo()if g.mainData.userdata.level<d.lv_require then
+g.alertSuspend:showAlert(lang("qw_15"))return false end local e=g.mainData.passCityData:getTeamInfo()local f={}local h=1 for i,j in
 pairs(e)do if j.is_choosed==true then f[h]=j.hid h=h+1 end end if next(f)==nil then g.alertSuspend:showAlert(lang("qw_16"))
-return end g.network:sendMsg(g.netConst.CS_PASSCITY_ATTACK,function(b)a:_fightCb(posMap,b,d,c);g.loadingManager:
-hideDataLoading()end,{f})end function _fightCb(a,b,c,d,e)fightProxy:clearData()fightProxy:setFightData(c)local f=g.
+return false end a:_setBusyState(true)g.network:sendMsg(g.netConst.CS_PASSCITY_ATTACK,function(b)a:_fightCb(posMap,b,d,c);g.loadingManager:
+hideDataLoading()end,{f})return true end function _fightCb(a,b,c,d,e)if a:isSkipBattleScene()or a._quickOneStage then a:fightResultCb(function(r)a:_setBusyState(false)local ok=type(r)=="table"and r.battle_Result==1 if ok then local rw=d and d.reward or{}local mult=g.mainData.passCityData:getActMultiple()local res={}for i=1,#rw do res[i]={rw[i][1],rw[i][2],g.util:safeFloor(rw[i][3]*mult*g.mainData.passCityData:bookAdd(rw[i][1]))}end g.rewardManager:addRewardsByFixTb(res,false)if r.drop then local _,fx=g.util:parseDrops(r.drop)if fx then g.rewardManager:addRewardsByFixTb(fx,false)end end a:updateHpAndRage(r.state or{})a:passCitySuc()g.mainData.passCityData:resetOnteamHeroAfterBattle()else if type(r)=="table"and r.state then a:updateHpAndRage(r.state)g.mainData.passCityData:resetOnteamHeroAfterBattle()end end if a._scenePostFightCb then a._scenePostFightCb(ok)end end,"")return end fightProxy:clearData()fightProxy:setFightData(c)local f=g.
 databaseManager.copyReader:getCopyInfoById(d.strongh_id)local h=f._fightInfo local i=f.attackControls local j=false if g.
 databaseManager.vipReader:getPassCityCanPass(g.mainData.userdata.vip)==1 or g.mainData.passCityData:getHighestPoint()>=g.
 mainData.passCityData:getCurPoint()then j=true end fightProxy:setFightBaseData({bgPic=h.pic,bgSound=h.music,appearance_type=h
@@ -426,7 +426,7 @@ setTouchEnabled(false)a._panel:addChild(b)a._autoMenuBar=b local function c(a,c,
 CCSize(c,38))h:setBackGroundColorType(LAYOUT_COLOR_SOLID)h:setBackGroundColor(d)h:setBackGroundColorOpacity(230)h:
 setPosition(ccp(a,2))h:setZOrder(10)h:setTouchEnabled(true)local i=CCLayerColor:create(ccc4(e.r,e.g,e.b,240),c+4,42)i:
 setPosition(ccp(-2,-2))i:setZOrder(-2)h:addNode(i,-2)local j=CCLayerColor:create(ccc4(d.r,d.g,d.b,230),c,38)j:setPosition(
-ccp(0,0))j:setZOrder(-1)h:addNode(j,-1)local k=Label:create()k:setFontSize(18)k:setAnchorPoint(ccp(.5,.5))k:setPosition(ccp(c
+ccp(0,0))j:setZOrder(-1)h:addNode(j,-1)local k=Label:create()k:setFontName("UTM-Cafeta.ttf")k:setFontSize(18)k:setAnchorPoint(ccp(.5,.5))k:setPosition(ccp(c
 *.5,19))k:setZOrder(5)pcall(function()g.util.addLabelStroke(k,ccc3(0,0,0))end)h:addChild(k)h:addTouchEventListener(function(a
 ,b)if b==TOUCH_EVENT_ENDED then AudioEngine.playEffectByID(g.soundConst.SOUND_UI_NORMAL_CLICK)f()end end)b:addChild(h)return{
 btn=h,lbl=k,bg=j,border=i}end a._uiBtnAuto=c(0,225,ccc3(22,28,42),ccc3(235,190,60),function()a:_onToggleAutoPassCity()end)a.

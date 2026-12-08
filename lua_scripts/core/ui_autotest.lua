@@ -1450,6 +1450,7 @@ function M.close_all_panels()
         if g and g.alertManager and type(g.alertManager.closeAllAlert) == "function" then
             g.alertManager:closeAllAlert()
         end
+        if g and g.loadingManager then if g.loadingManager.hideSwitchLoading then pcall(g.loadingManager.hideSwitchLoading, g.loadingManager) end if g.loadingManager.hideDataLoading then pcall(g.loadingManager.hideDataLoading, g.loadingManager) end end
     end)
     restoreMainLayersVisible()
     return { ok = true, cur_scene = getCurSceneName() }
@@ -1822,6 +1823,7 @@ local function pollAsyncJobs()
                     remaining[#remaining + 1] = job
                 end
             elseif elapsed >= job.timeoutSec then
+                if not curScene:find("_TM") then pcall(function() require("core.TMContext").exit() end) end
                 local res = buildSettleResult({ ok = false, error = "enter_tm_timeout", cur_scene = curScene }, job.baseline, true)
                 completed[#completed + 1] = {
                     conn_id = job.connId,

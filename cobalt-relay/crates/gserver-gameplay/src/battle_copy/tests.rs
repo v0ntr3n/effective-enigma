@@ -824,4 +824,92 @@ mod unit_tests {
         assert_eq!((p.bag.count_by_tid(19_186), arena.tm_atk_num.get(&p.uid).copied()), (1, Some(3)));
         assert!(sign.fetch_online_reward(&mut p, 1, TS).is_ok() && daily_task.receive_active_point(&mut p, 20, TS).is_ok() && ach.receive_achievement_point_prize(&mut p, 1, TS).is_ok());
     }
+
+    #[test]
+    fn fixer2_combat_unit_gear_pdef_vs_mdef_gm_arena_and_events() {
+        use crate::chat_gm::{execute_gm_command, parse_gm_command};
+        use crate::engine::GameplayEngine;
+        use crate::mail::MailAndRewardCenter;
+        use crate::protocol::RpcRequest;
+        use crate::town::TownRoomManager;
+
+        // 1. CombatUnit receives 169101 (+800,000 PDEF, +1,960 ATK) and distinguishes pdef vs mdef!
+        let mut p = make_lv_player(88_001, "CombatFix2", 1, 200);
+        let naked_ff = p.fight_force();
+        let naked_unit = extract_player_combat_units(&p)[0].clone();
+        assert_eq!(naked_ff, 14_880);
+        assert_eq!(naked_unit.pdef, 214);
+
+        p.roster.heroes.get_mut(&10_000_001).unwrap().equip_item(gserver_data::EquippedItemInput {
+            subslot: 1,
+            ..gserver_data::EquippedItemInput::new(169_101, 1, 0)
+        });
+        let geared_ff = p.fight_force();
+        let geared_unit = extract_player_combat_units(&p)[0].clone();
+        assert!(geared_ff - naked_ff > 4_000_000);
+        assert_eq!(geared_unit.pdef, 800_214);
+        assert_eq!(geared_unit.mdef, 214);
+
+        // Physical attacker (atk_type=1) vs geared_unit (pdef=800,214) deals minimum floor damage,
+        // whereas Magical attacker (htid=102 Sima Yi, atk_type=2) targets mdef=214 and deals full damage!
+        let mut phy_hero = crate::player::HeroInstance::from_template(20_001, 201, 100);
+        phy_hero.atk_type = 1;
+        let phy_attacker = CombatUnit::from_hero(&phy_hero, 0);
+        let mag_hero = crate::player::HeroInstance::from_template(20_002, 102, 100);
+        let mag_attacker = CombatUnit::from_hero(&mag_hero, 0);
+        assert_eq!(mag_attacker.atk_type, 2);
+
+        let sim_phy = simulate_battle(1, true, std::slice::from_ref(&phy_attacker), std::slice::from_ref(&geared_unit), DtoValue::Null, DtoValue::Null, &[]);
+        let sim_mag = simulate_battle(2, true, std::slice::from_ref(&mag_attacker), std::slice::from_ref(&geared_unit), DtoValue::Null, DtoValue::Null, &[]);
+        let first_phy_dmg = sim_phy.steps.iter().find(|s| s.attacker_hid == 20_001).unwrap().damage;
+        let first_mag_dmg = sim_mag.steps.iter().find(|s| s.attacker_hid == 20_002).unwrap().damage;
+        assert!(first_mag_dmg > first_phy_dmg * 3, "Magical attacker targeting low mdef must deal far more than Physical attacker hitting 800k pdef ({first_mag_dmg} vs {first_phy_dmg})");
+
+        // 2. GM /level 120 updates exp > 0, pushes HERO_NEW + sc.switch.newSwitch, and /mail uses template_id == 0
+        let mut town = TownRoomManager::new();
+        let mut mail_c = MailAndRewardCenter::new();
+        let lv_res = execute_gm_command(parse_gm_command("/level 120").unwrap(), &mut p, &mut mail_c, &mut town, TS).unwrap();
+        assert!(p.exp > 0 && p.roster.heroes[&10_000_001].exp == p.exp);
+        assert!(lv_res.client_pushes.iter().any(|pk| pk.callback_name == push::HERO_NEW));
+        assert!(lv_res.client_pushes.iter().any(|pk| pk.callback_name == push::SWITCH_NEW));
+        execute_gm_command(parse_gm_command("/mail 10010 5").unwrap(), &mut p, &mut mail_c, &mut town, TS).unwrap();
+        let mailbox = mail_c.get_mail_list(p.uid);
+        let first_tmpl = mailbox.as_array().and_then(|a| a.first()).and_then(|m| m.get("template_id")).and_then(DtoValue::as_u32);
+        assert_eq!(first_tmpl, Some(0));
+
+        // 3. GodAnimal BagItem DTO has route=0 & origin_quality=6
+        let deltas = p.bag.add_item(604_001, 1, TS).unwrap();
+        let ga_dto = deltas[0].clone();
+        if let crate::player::BagDelta::Upsert(it) = ga_dto {
+            let va = it.to_dto().get("va_item_text").cloned().unwrap();
+            assert_eq!(va.get("route").and_then(DtoValue::as_u32), Some(0));
+            assert_eq!(va.get("origin_quality").and_then(DtoValue::as_u32), Some(6));
+        }
+
+        // 4. Arena opponents never duplicate my_pos; DevilCopy va_player_extra has uname/utid/server_id
+        let mut arena = ArenaEngine::new();
+        let enter = arena.enter_arena(&p);
+        let my_pos = enter.get("position").and_then(DtoValue::as_u32).unwrap();
+        let opps = enter.get("res").and_then(|r| r.get("opponents")).and_then(DtoValue::as_array).unwrap();
+        assert!(opps.iter().all(|o| o.get("position").and_then(DtoValue::as_u32) != Some(my_pos)));
+
+        let devil = DevilCopyEngine::default().get_info(p.uid);
+        let p_extra = devil.get("va_copy").and_then(|v| v.get("1")).and_then(|e| e.get("va_player_extra")).unwrap();
+        assert!(p_extra.get("uname").and_then(DtoValue::as_str).is_some());
+        assert_eq!(p_extra.get("utid").and_then(DtoValue::as_u32), Some(1));
+        assert_eq!(p_extra.get("server_id").and_then(DtoValue::as_u32), Some(10_001));
+
+        // 5. GameplayEngine RPC aliases & DTOs: guild.getGuildApplyList, activityBusinessman.getInfo, ActivityRecruit boxList/heroList
+        let mut eng = GameplayEngine::new(42);
+        eng.register_player(p);
+        let g_apply = eng.dispatch(88_001, &RpcRequest::new("guild.getGuildApplyList", vec![], 1), TS);
+        assert_eq!(g_apply.response.err, "ok");
+        let bus = eng.dispatch(88_001, &RpcRequest::new("activityBusinessman.getInfo", vec![], 2), TS);
+        assert!(bus.response.ret.get("schedule").is_some() && bus.response.ret.get("va_discount_info").is_some());
+        for m_name in ["activityFamousRaffle.getInfo", "activityTopAnimalRecruit.getInfo"] {
+            let rec = eng.dispatch(88_001, &RpcRequest::new(m_name, vec![], 3), TS);
+            assert!(rec.response.ret.get("boxList").and_then(DtoValue::as_array).is_some_and(|a| !a.is_empty()));
+            assert!(rec.response.ret.get("heroList").and_then(DtoValue::as_array).is_some_and(|a| !a.is_empty()));
+        }
+    }
 }

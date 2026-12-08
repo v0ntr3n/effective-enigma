@@ -131,10 +131,7 @@ showSwitchLoading()end if e then g.loadingManager:showDataLoading("copyProxyFigh
 getAttackDataFromServer(a.curCopyChapterId,a.curCopyId,k)end a:setNeedCheckFightEndPlot(false)l()end function
 _getCopyPointBoxRewardCb(a,b,c,d,e)if b=="ok"then local f=g.mainData_TM.copyData:getCopyInfoDto(c.id)f.boxRewardIsGot=true g.
 rewardManager_TM:addRewardsByFixTb(c.boxReward,false)g.moduleManager.open(g.panelNameConst_TM.gainItemListInfoPanel,c.
-boxReward)if d then d(e)end end end function essentialData(a)return{g.mainData_TM.userdata,g.mainData.halidomData,g.mainData.
-heroSkinData,g.mainData.bingFuData,g.mainData_TM.copyData,g.mainData.eliteCopyData,g.mainData_TM.bagData,g.mainData_TM.
-herosData,g.mainData_TM.heroFormationData,g.mainData.rebelData,g.mainData.shopSteryData,g.mainData_TM.
-timeMachineTraderShopData}end function autoAttack(a,b)local c,d=g.mainData_TM.copyData:getAutoAtkNextCopyId(a.curCopyId)if
+boxReward)if d then d(e)end end end function essentialData(a)return{g.mainData_TM.userdata,g.mainData_TM.copyData}end function autoAttack(a,b)local c,d=g.mainData_TM.copyData:getAutoAtkNextCopyId(a.curCopyId)if
 not c then g.alertSuspend:showAlert(lang("translate_4481"))g.mainData_TM.copyData._autoAtk=false return end local e=true
 local f=a:getExecution()local h=g.databaseManager_TM.copyReader:getCopyInfoById(c)if f<h.executionSpendSuccess then e=false
 end if d then sendNotification(CopyNote.COPY_TM_COPY_CHAPTER_CHANGE,{newChapterId=h.chapterId})end if not e then g.
@@ -546,7 +543,7 @@ COPY_SUCCESS_WIN_LVUP_STAR)g.assetManager:loadRes(COPY_SUCCESS_WIN_LVUP_EXP)g.as
 COPY_SUCCESS_WIN_LVUP_EXP_DOWN)g.assetManager:loadRes(COPY_SUCCESS_WIN_LVUP_EXP_UP)g.assetManager:loadRes(
 COPY_SUCCESS_WIN_ITEM)a._panel=g.baseJsonUI:new("UI_cuplicate_JieSuan")a:addWidget(a._panel)g.util.dump(debug.traceback(),
 "debug.tracebackdebug.traceback")a._successSpritePanel=a._panel:getUIByName("Panel_cell")a._list=a._panel:getUIByName(
-"ListView_itemList")local f=a._list:getPositionY()if a._data.type==ONE_KEY_PASS_TYPE.TYPE_DAILY_COPY then f=f+80 end a._list:
+"ListView_itemList")local f=a._list:getPositionY()a._data=a._data or{}if a._data.type==ONE_KEY_PASS_TYPE.TYPE_DAILY_COPY then f=f+80 end a._list:
 setPositionY(f)a._listViewAdapter_item=ListViewWithBaseCellAdapter:new()a._listViewAdapter_item:regUI(a._panel:getUIByName(
 "ListView_itemList"),DropItemCell,80,15)a._blackBg=a._panel:getUIByName("Image_bgBlack")a._heroIconPanel=a._panel:
 getUIByName("Panel_hero")a._heroIconPanel:removeAllChildrenWithCleanup(true)a._titlePanel=a._panel:getUIByName("Panel_title")
@@ -756,7 +753,7 @@ ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"DropItemCell=_RT"cop
 "_initItemContainer",2289,"_initLayout",8205,"_createEvents",2611,"_createTabSound",1933)function _getRewardHandler(a)proxy:
 getCopyPointBoxReward(a._dto.id,function()a:_refreshLayout()if a._gotRewardCb then a._gotRewardCb()end a:close()end)end _B(_M
 ,"addNoter",2,"removeNoter",2,"clear",2)_BT(_M,"getName",389)end)_R("game/game_TM/modules_TM/copy/copyPanel/CopyPointItem",
-function(...)module(...,_SM"copy.copyPanel.CopyPointItem",_PS)proxy=_RT("copy.CopyProxy"):ins()CopyProxy=_RT"copy.CopyProxy"
+function(...)module(...,_SM"copy.copyPanel.CopyPointItem",_PS)super=super.super proxy=_RT("copy.CopyProxy"):ins()CopyProxy=_RT"copy.CopyProxy"
 CopyDialog=_RT"copy.common.CopyDialog"_B(_M,"addNoter",2,"removeNoter",2,"updateGuide",2)function _initLayout(a)a._jsonUI=g.
 baseJsonUI:new("UI_timeMachine_cuplicate_judian")a:addChild(a._jsonUI)a._nameLbl=a._jsonUI:getUIByName("Label_name")g.util.
 addLabelStroke(a._nameLbl)a._headPanel=a._jsonUI:getUIByName("Panel_army")a._headImg=ImageView:create()a._headPanel:addChild(
@@ -830,7 +827,7 @@ g.assetManager:loadRes(CHAPTER_ARMATURE_7)g.assetManager:loadRes(COPY_SWORD_ARMA
 format("%s%s",CHAPTER_TX_PATH,CHAPTER_FRESHER_REWARD_UP_TX))g.assetManager:loadRes(string.format("%s%s",CHAPTER_TX_PATH,
 CHAPTER_FRESHER_REWARD_DOWN_TX))g.assetManager:loadRes(POINT_ARMATURE)g.assetManager:addSpriteFrameByName("UI_cuplicate")a.
 _args=c a._lastBtn=nil a._selectSp=nil a._selectSpContainer=nil super.super.ctor(a)g.mainData_TM.userdata:bindSetter("level",
-a._levelChange,a)end function showFinished(a)_copyProxy:checkDataAvialable(function()a:_initLayout()a:_jumpToShow()end)end
+a._levelChange,a)end function showFinished(a)_copyProxy:checkDataAvialable(function()if tolua.isnull(a)then return end a:_initLayout()a:_jumpToShow()end)end
 function _initLayout(a)g.stat.sendStat(g.pointConst.POINT_COPYSELECT)sendNotification(g.noteConst_TM.MAIN_UI_VISIBLE,false)a.
 _panel=g.baseJsonUI:new("UI_timeMachine_cuplicate_choose")a:addWidget(a._panel)a._selectSpContainer=a._panel:getUIByName(
 "Panel_bg")a._btnElite=a._panel:getUIByName("Button_elite")a._btnNormal=a._panel:getUIByName("Button_normal")a._btnDaily=a.
@@ -847,12 +844,12 @@ COPY_GET_FRESHER_REWARD,a)then regNotification(CopyConsts.COPY_GET_FRESHER_REWAR
 panelReady()end function _copyTabsHandler(a,b)local c=true if b~=a._lastTabIndex then c=false if b==CopyConsts.
 COPY_KIND_NORMAL then a._lastBtn=a._btnNormal a:_initNormalSelectSp({type=CopyConsts.COPY_TYPE_1})a._titleImg:loadTexture(
 string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_title_putongfuben"))a._fresherRewardBgImg:setVisible(
-false)elseif b==CopyConsts.COPY_KIND_ELITE then if not g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_21,
+false)elseif b==CopyConsts.COPY_KIND_ELITE then if not g.mainData_TM.openSwitchData:isAlreadyOpen((g.openSwitchConst_TM and g.openSwitchConst_TM.NODE_21 or g.openSwitchConst.NODE_21),
 true)then if a._lastBtn==nil then a._lastBtn=a._btnNormal a:_copyTabsHandler(CopyConsts.COPY_KIND_NORMAL)end a._tabButtons:
 setDefaultSelect(a._lastBtn)return else a:_initNormalSelectSp({type=CopyConsts.COPY_TYPE_2})a._lastBtn=a._btnElite a.
 _titleImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_title_jingyingfuben"))end a.
 _fresherRewardBgImg:setVisible(false)elseif b==CopyConsts.COPY_KIND_DAILY then if not g.mainData_TM.openSwitchData:
-isAlreadyOpen(g.openSwitchConst.NODE_27,true)then if a._lastBtn==nil then a._lastBtn=a._btnNormal a:_copyTabsHandler(
+isAlreadyOpen((g.openSwitchConst_TM and g.openSwitchConst_TM.NODE_27 or g.openSwitchConst.NODE_27),true)then if a._lastBtn==nil then a._lastBtn=a._btnNormal a:_copyTabsHandler(
 CopyConsts.COPY_KIND_NORMAL)end a._tabButtons:setDefaultSelect(a._lastBtn)return else a:_initDailySelectSp()a._lastBtn=a.
 _btnDaily a._titleImg:loadTexture(string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_title_richangfuben"))
 end a._fresherRewardBgImg:setVisible(false)else Logger.showTrace("CopySelectPanel._copyTabsHandler没有找到的类型"..b)
@@ -882,7 +879,7 @@ removeNotification(g.noteConst_TM.NOTE_COPY_SELECT_MOVE_ENABLE,a)end if hasNotif
 then removeNotification(CopyNote.COPY_TM_COPY_ONEKEY_PASS,a)end if hasNotification(CopyNote.COPY_PANEL_CLOSE,a)then
 removeNotification(CopyNote.COPY_PANEL_CLOSE,a)end end function oneSweepHandle(a)a:_initNormalSelectSp({type=CopyConsts.
 COPY_TYPE_1})end end)_R("game/game_TM/modules_TM/copy/copySelectPanel/DailyCopySelectSprite",function(...)module(...,_SM
-"copy.copySelectPanel.DailyCopySelectSprite",_PS)_M=getfenv(1)ListItem=_RT"copy.dailyCopy.DailyCopySelectListItem"
+"copy.copySelectPanel.DailyCopySelectSprite",_PS)super=super.super _M=getfenv(1)ListItem=_RT"copy.dailyCopy.DailyCopySelectListItem"
 DailyCopyListItem=_RT"copy.dailyCopy.DailyCopyListItem"proxy=_RT("copy.dailyCopy.DailyCopyProxy"):ins()ResourcesFreeCombineUI
 =_RT"uiModule.ResourcesFreeCombineUI"CopyNote=require("game.game_TM.consts_TM.CopyNote")function ctor(a,b)super.ctor(a,b)g.
 assetManager:loadRes(DAILY_COPY_OPEN_ARMATURE)a._options=b a.btnTouchTag=false a._layout=g.baseJsonUI:new(
@@ -928,7 +925,7 @@ and m or{}a._noDropLbl:setVisible(#m==0)a._listViewAdapter:resetData(m)a._copper
 then a._bgImg:stopAllActions()a._bgImg:setOpacity(255)a._bgImg:setVisible(true)end local o=a._listViewAdapter:getShowAllCell(
 )for p,q in ipairs(o or{})do local r=q and q:getItemContainer()if r then r:setVisible(true)r:stopAllActions()end end end end
 end)_R("game/game_TM/modules_TM/copy/copySweep/CopySweepPanel",function(...)module(...,_SM"copy.copySweep.CopySweepPanel",_PS
-)_M=getfenv(1)CopySweepItem=_RT"copy.copySweep.CopySweepItem"CopySweepItem_total=_RT"copy.copySweep.CopySweepItem_total"
+)super=super.super _M=getfenv(1)CopySweepItem=_RT"copy.copySweep.CopySweepItem"CopySweepItem_total=_RT"copy.copySweep.CopySweepItem_total"
 CopyProxy=_RT"copy.CopyProxy"function ctor(a,b,c)g.assetManager:loadRes(TX_URL1)g.assetManager:loadRes(
 wupinhuode_huodejiangli_down1)a._proxy=CopyProxy:ins()super.ctor(a,b)a._panel=nil a._needAddNum=c.needAddNum a._isSweepAll=c.
 isSweepAll a._data=c.data a._copyId=c.copyId a:_initLayout()a:setBlackBg()a:addNoter()end function _recircleTimer(a)a:

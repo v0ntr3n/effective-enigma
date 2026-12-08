@@ -1452,8 +1452,8 @@ colorHash[b.coorId]=nil end local e=a:getSpritePath(c)d=CCSprite:createWithSprit
 getSpritePos(b))a.batchNode:addChild(d)a.colorHash[b.coorId]={sp=d,count=1,guildId=c}end return d end S[7817]=function(a
 )a.isSMViewHide=not a.isSMViewHide local b="clanContend_shouqi"if a.isSMViewHide then b="clanContend_shouqi2"end a.
 Button_shouhui:loadTextures(string.format("%s%s%s.png",g.resPathConst.UiSource,"clanContend/",b),"","",UI_TEX_TYPE_LOCAL
-)a.btnsItem:moveHide(a.isSMViewHide)a.smView:moveHide(a.isSMViewHide)local c=nil if a.isSMViewHide then c=function()a.
-Panel_left_adapter:setVisible(false)a.Panel_right_adapter:setVisible(false)a.smView:refreshEffect(true)end g.
+)if a.btnsItem then a.btnsItem:moveHide(a.isSMViewHide)end if a.smView then a.smView:moveHide(a.isSMViewHide)end local c=nil if a.isSMViewHide then c=function()a.
+Panel_left_adapter:setVisible(false)a.Panel_right_adapter:setVisible(false)if a.smView then a.smView:refreshEffect(true)end end g.
 uiEffectUtil:playMoveTo(a.Panel_left_adapter,1,10,ccp(-400,0),c)else a.Panel_left_adapter:setVisible(true)a.
 Panel_right_adapter:setVisible(true)g.uiEffectUtil:playMoveTo(a.Panel_left_adapter,1,10,ccp(a.lx,a.ly))end end S[7818]=
 function(a,b,c)super.setData(a,b,c)a._data=b a._hasSoulStone=a:checkHasSoulStone()a.lb_name:setText(b.dbItem.name)a.
@@ -1697,9 +1697,9 @@ formationPos,a.item.yanWuPos)a.image_red:setVisible(c)end a.label_name:setText(b
 getColourByQualityId(b.quality))a.label_name:setColor(d)if a.is_other_view then a.label_owner:setText" "else local e=a.
 item:getHeroInfo()if e then local f=e:getName()a.label_owner:setText(string.format(lang"arm_equiped_hero",f))else a.
 label_owner:setText" "end end a:addYanWuBg()a:_checkRedPoint()end S[7866]=function(a)local b=a.proxy:getPlayerInfoById(a
-.record.id)local c={}c.type=g.modelConst.MT_NORMALEFFECT local d=b["dress_id"]local e=g.databaseManager.heroReader:
-getRowById(b.utid)local f=e["motion_id"]if(d)then local h=(a.record["isProtagonist"]==1)if(h)then local i=g.
-databaseManager.fashionReader:getRowById(d)f=i["model"][i.sex]end end c.motion_id=f c.path="hero/"local j=g.
+.record.id)if not b then return end local c={}c.type=g.modelConst.MT_NORMALEFFECT local d=tonumber(b["dress_id"])local ut=tonumber(b.utid)local e=(ut and ut>0 and g.databaseManager.heroReader:
+getRowById(ut))or g.databaseManager.heroReader:getRowById(1)local f=e["motion_id"]if(d and d>0)then local h=(a.record["isProtagonist"]==1)if(h)then local i=g.
+databaseManager.fashionReader:getRowById(d)if i and i["model"]then f=i["model"][i.sex]or f end end end c.motion_id=f c.path="hero/"local j=g.
 actionDisplayManager:getActionSprite(c)j:playArmature(g.fightConst.STAND_)j:dispose()a.Panel_player:addNode(j)j:
 setScale(0.8)a.heroSprite=j a.Label_name:setText(string.format("S%s.%s",b["server_id"]%10000,b.uname))end S[7867]=
 function(a,b,c)super.setData(a,b,c)a._data=b a._type=b.tempItemType a.lb_name:setText(b.dbItem.name)a.lb_name:setColor(
@@ -3334,13 +3334,12 @@ setText(a._data.price1)end S[8136]=function(a,b)local c={}if b and next(b)~=nil 
 databaseManager.superMapOnHookReader:getRowById(tonumber(d))local h=math.min(f.build_num,e)for i,j in ipairs(f.onHook)do
 local k=j[2]local l={j[1],j[2],j[3]*h}if c[k]and c[k][2]==j[2]and j[1]==c[k][1]then c[k][3]=c[k][3]+j[3]*h l[3]=c[k][3]+
 j[3]*h else c[k]={j[1],j[2],j[3]*h}end end end end local m={}for n,o in pairs(c)do local p={o[1],o[2],o[3]}table.insert(
-m,p)end local q=g.util:mergeRewards(m)or{}return q end S[8137]=function(a)local b=a.arm["dbItem"]["red_cost"]for c,d in
+m,p)end local q=g.util:mergeRewards(m)or{}return q end S[8137]=function(a)local b=a.arm["dbItem"]["red_cost"]or{}for c,d in
 ipairs(b)do local e=g.itemFactory:getRecord(d[1])a["slot"..c]:addContent(d[1])a[string.format("label_icon%s_name",c)]:
-setText(e["name"])a[string.format("label_icon%s_num",c)]:setText(string.format("%s/%s",g.mainData.bagData:
+setText(e and e["name"]or"")a[string.format("label_icon%s_num",c)]:setText(string.format("%s/%s",g.mainData.bagData:
 getNumByTempId(d[1]),d[2]))local f=g.mainData.bagData:getNumByTempId(d[1])<d[2]if(f)then a[string.format(
 "label_icon%s_num",c)]:setColor(ccc3(0xdc,0x37,0x37))else a[string.format("label_icon%s_num",c)]:setColor(ccc3(0xff,0xf8
-,0xd0))end end a.label_cost_num:setText(a.arm["dbItem"]["red_cost_coin"])local h=g.mainData.userdata.copper<a.arm[
-"dbItem"]["red_cost_coin"]if(h)then a.label_cost_num:setColor(ccc3(0xdc,0x37,0x37))else a.label_cost_num:setColor(ccc3(
+,0xd0))end end local rc=tonumber(a.arm["dbItem"]["red_cost_coin"])or 0 a.label_cost_num:setText(rc)local h=g.mainData.userdata.copper<rc if(h)then a.label_cost_num:setColor(ccc3(0xdc,0x37,0x37))else a.label_cost_num:setColor(ccc3(
 0xff,0xf8,0xd0))end end S[8138]=function(a)a.npcData={}local b={}for c,d in ipairs(a.teamInfo["monsters"])do if d[1]~=a.
 record.monster then table.insert(b,d)end end for e=1,5 do local f=a["image_hero"..e]local h=a["lb_heroName"..e]if(b[e])
 then local i=g.priceIconFactory:createIconById(g.priceTypeConst.MONSTER,b[e][1],nil,g.priceTypeConst.TYPE_4)f:addChild(i

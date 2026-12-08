@@ -321,7 +321,7 @@ local c=function(a)if type(a)=="table"and tostring(a.errornu)=="0"and type(a.dat
 then local d=g.localDataManager:getValueForSDK(g.localDataConst.agreementData)local e={}if tostring(d)~="null"and d~=""then e
 =_safeJsonDecode(d)or{}end if e[g.token]and e[g.token]==c.version then b()elseif g.platformUtil:compareVersion(g.pkgVersion,
 "1.4.967")==1 then g.moduleManager.open(g.panelNameConst.loginAgreementPanel,{agreementData=e,agreeInfo=c,cb=b,isShow=false})
-else b()end else b()end else b()end end g.SDKUtil.checkAgreement(c)else b()end end function getLoginHash(a,b,c)if g.
+else b()end else b()end else b()end end g.SDKUtil.checkAgreement(c)else b()end end local function _syncSrv(b)return function()if type(g.server)=="table"and type(g.loginHash)=="table"then if tonumber(g.loginHash.port)then g.server.port=tonumber(g.loginHash.port)end if type(g.loginHash.host)=="string"and g.loginHash.host~=""then g.server.host=g.loginHash.host end end if b then b()end end end function getLoginHash(a,b,c)b=_syncSrv(b)if g.
 isQASimulation then local d={openDateTime=g.server and g.server.openDateTime or BootstrapConfig.DEFAULT_OPEN_TIMESTAMP,
 serverID=g.server and g.server.groupid or BootstrapConfig.getDefaultGroupId(),group_id=g.server and g.server.groupid or
 BootstrapConfig.getDefaultGroupId(),plosgn=g.QAtestData and g.QAtestData.plosgn or 2,pid=g.pid,}local e=function(a)local c=

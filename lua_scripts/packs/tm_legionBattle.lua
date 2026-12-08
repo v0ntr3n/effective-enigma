@@ -372,8 +372,7 @@ local d=c[b]if not d then return end return d["attack_pos_info"],d["defend_pos_i
 local c=a._attack_info["round_info"]if not c then return{},{}end local d=c[b]if not d then return{},{}end return d[
 "attack_death_info"],d["defend_death_info"]end function getHpInfoByRound(a,b)local c=a._attack_info["round_info"]if not c
 then return{},{}end local d=c[b]if not d then return{},{}end return d["attack_hp"],a._attack_info["attack_max_hp"],d[
-"defend_hp"],a._attack_info["defend_max_hp"]end function updateBaseLayer(a)local b=nil if a._lst_fight then b=g.mainData.
-legionBattleData:getLstWarInfoByCityId(a._city_id)else b=g.mainData.legionBattleData:getWarInfoByCityId(a._city_id)end if b
+"defend_hp"],a._attack_info["defend_max_hp"]end function updateBaseLayer(a)local lbd=(g.mainData_TM and g.mainData_TM.legionBattleData)or(g.mainData and g.mainData.legionBattleData)if not lbd then return end local b=nil if a._lst_fight then b=lbd:getLstWarInfoByCityId(a._city_id)else b=lbd:getWarInfoByCityId(a._city_id)end if b
 and b[a._round]then local c=b[a._round]local d=c["attack_guildname"]local e=c["defend_guildname"]a._lb_my_legion:setText(d)a.
 _lb_enemy_legion:setText(e)end end _B(_M,"startNewFight",7080)_BT(_M,"showFightEndPanel",6824)function
 recieveReportDataNoter(a,b)a:startNewFight()end _B(_M,"receiveNewFightNoter",36,"receiveFightEnd",36,"closeHandler",531)_BT(

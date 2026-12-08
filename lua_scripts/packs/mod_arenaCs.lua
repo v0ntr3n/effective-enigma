@@ -59,7 +59,7 @@ then a.applyBtn:setTouchEnabled(false)g.util:shader(a.applyBtn,1,true)b=0 end a.
 :regInfo(a.remainTime)a.remainTimer:setLessTime(b)a.applyBtn:loadTextureNormal(string.format(
 "%sbutton/public_button_baoming.png",g.resPathConst.PublicSource))else a.applyNum:setText(c.signup_num)a.applyPnl:setVisible(
 false)a.dividePnl:setVisible(true)g.util:shader(a.applyBtn,1,true)a.timeDes:setText(lang"arenaCs_2")a.remainTimer:regInfo(a.
-remainTime,nil,nil,a.divideStageTimerHandler,a)b=ArenaCsData.attack_bgn_time-g.timeManager:getServerTime()a.remainTimer:
+remainTime,nil,nil,a.divideStageTimerHandler,a)b=math.max(0,(tonumber(ArenaCsData.attack_bgn_time)or 0)-g.timeManager:getServerTime())a.remainTimer:
 setLessTime(b)a.applyBtn:setTouchEnabled(false)a.applyBtn:loadTextureNormal(string.format(
 "%sbutton/public_button_yibaoming.png",g.resPathConst.PublicSource))end end function createTabEvent(a)local b=function()local
 a=1479721125 local b={ret='ok',stage='attack',team_id=10,room_id=10,pid=123456,signup_time=a,period_bgn_time=a-10,
@@ -259,9 +259,9 @@ string.format(lang"arenaCs_4",b.silver_reset_cost[1][2]/10000))a.goldCostLab:set
 onRefreshMyInfo()a.sResetNum:setText(string.format(lang"arenaCs_5",b.silver_reset_cost[1][1]-ArenaCsProxy._mainData.
 silver_reset_num))a.reportRedP:setVisible(ArenaCsData.bDefeat)a.panel:addEvent(a:createTabEvent())a.panel:
 addTouchBeginSoundMap(a:createTabSound())a.msgLVA:resetData(ArenaCsProxy._msgData)a:setRankAndRewardData()local e=
-ArenaCsProxy._mainData.playerData a.LVSize=a.playerLV:getSize()local f=#e*174+607-a.LVSize.height local h=function(b,c)if c==
+ArenaCsProxy._mainData.playerData or{}a.LVSize=a.playerLV:getSize()local f=math.max(1,#e*174+607-a.LVSize.height)local h=function(b,c)if c==
 SCROLLVIEW_EVENT_SCROLL_TO_TOP then a:playFirstVoice()end end local i=function(...)a.playerLVA:regScorllViewEventCb(h)a:
-regNote()a:sceneReady()end a.playerLVA:setDataAndJumpToPercent(e,(ArenaCsProxy._mainData.myTablePos*174-174)/f*100,i)end
+regNote()a:sceneReady()end a.playerLVA:setDataAndJumpToPercent(e,((tonumber(ArenaCsProxy._mainData.myTablePos)or 1)*174-174)/f*100,i)end
 function createTabEvent(a)local b={}b.Button_back=function()ArenaCsProxy:sendLeaveWorldArena()end b.Button_formation=function
 ()g.moduleManager.open(g.panelNameConst.formationPanel)end b.Button_rankList=function()g.moduleManager.open(g.panelNameConst.
 ranklistPanel,{g.ranklistConst.ARENACS})end b.Button_rewardPreview=function()g.moduleManager.open(g.panelNameConst.

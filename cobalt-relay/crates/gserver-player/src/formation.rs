@@ -185,6 +185,33 @@ impl FormationState {
         self.position.iter().find_map(|(&slot, &h)| (h == hid).then_some(slot))
     }
 
+    pub fn update_partner_slot_and_recalc(profile: &mut PlayerProfile, slot: u8, hid: u64) -> Option<u64> {
+        let prev = profile.formation.partner.insert(slot, hid);
+        profile.recalculate_fight_force();
+        prev
+    }
+
+    pub fn clear_partner_slots_and_recalc(profile: &mut PlayerProfile, slots: &[u8]) -> Vec<u64> {
+        let mut removed = Vec::new();
+        for &s in slots {
+            if let Some(val) = profile.formation.partner.get_mut(&s).filter(|&&mut v| v > 0) {
+                removed.push(*val);
+                *val = 0;
+            }
+        }
+        profile.recalculate_fight_force();
+        removed
+    }
+
+    pub fn update_buddy_slot_and_recalc(profile: &mut PlayerProfile, slot: u8, hid: u64) -> Option<u64> {
+        if hid > 0 {
+            profile.formation.buddy_level_info.entry(slot).or_insert(1);
+        }
+        let prev = profile.formation.buddy.insert(slot, hid);
+        profile.recalculate_fight_force();
+        prev
+    }
+
     pub fn sync_grid_with_squad(&mut self) {
         let active_hids: Vec<u64> = self.position.values().copied().collect();
         let mut seen = Vec::with_capacity(6);
@@ -354,12 +381,12 @@ impl FormationState {
                     if sk > 0 { arr_skill.insert(sk.to_string(), JsonValue::from(1u32)); }
                 }
                 hm.insert("arrSkill".into(), JsonValue::Object(arr_skill));
-                let (lv, ev) = (u64::from(hero.level), u64::from(hero.evolve_level));
+                let st = profile.compute_single_hero_combat_stats(hero);
                 hm.insert("heroAttr".into(), jobj! {
-                    "hpBase" => 1_000 + lv * 200 + ev * 500,
-                    "meleeDefBase" => 100 + lv * 20 + ev * 50,
-                    "magicDefBase" => 100 + lv * 20 + ev * 50,
-                    "generalAtkBase" => 200 + lv * 40 + ev * 100,
+                    "hpBase" => st.max_hp,
+                    "meleeDefBase" => st.pdef,
+                    "magicDefBase" => st.mdef,
+                    "generalAtkBase" => st.effective_atk,
                 });
                 let slot = self.squad_slot_of(hid);
                 let equip_obj = slot.and_then(|s| self.arming.get(&s))

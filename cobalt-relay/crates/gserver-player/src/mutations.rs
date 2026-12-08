@@ -1018,7 +1018,7 @@ impl PlayerProfile {
         let daily = self.inventory.daily_use.entry(tid).or_insert(0);
         *daily = daily.saturating_add(count);
         if matches!(classify_template_id(tid), Ok((ItemClass::Dress, _))) {
-            self.dress_info.entry(tid).or_insert(1);
+            self.dress_info.entry(tid).or_insert(1); self.recalculate_fight_force();
         }
 
         let mut drop_map: BTreeMap<String, JsonValue> = BTreeMap::new();
@@ -1059,7 +1059,7 @@ impl PlayerProfile {
                     add_scalar(&mut drop_map, "recharge_count", amount);
                 }
                 26 if tpl_id > 0 => {
-                    self.dress_info.entry(tpl_id).or_insert(1);
+                    self.dress_info.entry(tpl_id).or_insert(1); self.recalculate_fight_force();
                     *sub_drops.entry("dress").or_default().entry(tpl_id.to_string()).or_insert(0) += amount;
                 }
                 35 if tpl_id > 0 => {
@@ -1460,7 +1460,7 @@ impl PlayerProfile {
                     *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += u64::from(lv - 1) * 10_000;
                     if !preview_only {
                         self.consume_currency(CurrencyType::Gold, REBORN_GOLD_COST, now_ts)?;
-                        self.dress_info.insert(fid, 1);
+                        self.dress_info.insert(fid, 1); self.recalculate_fight_force();
                     }
                 }
             }
@@ -1971,7 +1971,11 @@ impl PlayerProfile {
             return Err(PlayerError::InvalidFormationSlot(format!("{label} slot must be in 1..={max_slot}, got {slot}")));
         }
         if hid == 0 {
-            let prev = if is_buddy { self.formation.buddy.insert(slot, 0) } else { self.formation.partner.insert(slot, 0) };
+            let prev = if is_buddy {
+                crate::formation::FormationState::update_buddy_slot_and_recalc(self, slot, 0)
+            } else {
+                crate::formation::FormationState::update_partner_slot_and_recalc(self, slot, 0)
+            };
             self.bump_revision();
             return Ok(prev);
         }
@@ -1985,10 +1989,9 @@ impl PlayerProfile {
         }
         self.ensure_unique_htid_for_deployment(hid, None, (!is_buddy).then_some(slot), is_buddy.then_some(slot))?;
         let prev = if is_buddy {
-            self.formation.buddy_level_info.entry(slot).or_insert(1);
-            self.formation.buddy.insert(slot, hid)
+            crate::formation::FormationState::update_buddy_slot_and_recalc(self, slot, hid)
         } else {
-            self.formation.partner.insert(slot, hid)
+            crate::formation::FormationState::update_partner_slot_and_recalc(self, slot, hid)
         };
         self.bump_revision();
         Ok(prev)
@@ -2010,16 +2013,12 @@ impl PlayerProfile {
 
     pub fn unset_multi_partner(&mut self, slots: Option<&[u8]>) -> Result<Vec<u64>> {
         let targets: Vec<u8> = slots.map_or_else(|| self.formation.partner.keys().copied().collect(), <[u8]>::to_vec);
-        let mut removed = Vec::new();
-        for s in targets {
+        for &s in &targets {
             if !(1..=12).contains(&s) {
                 return Err(PlayerError::InvalidFormationSlot(format!("partner slot must be in 1..=12, got {s}")));
             }
-            if let Some(val) = self.formation.partner.get_mut(&s).filter(|&&mut v| v > 0) {
-                removed.push(*val);
-                *val = 0;
-            }
         }
+        let removed = crate::formation::FormationState::clear_partner_slots_and_recalc(self, &targets);
         self.bump_revision();
         Ok(removed)
     }

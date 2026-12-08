@@ -141,11 +141,7 @@ S[2431]=function(a)local b,c=a:getCurGiftNeedLevel()a._last_gift_id=b a._last_gi
 local b,c=g.databaseManager.currentConfigReader:getBuyTokenCost()a:openBuyTokenPanel(c)end S[2433]=function(a)local b=a.
 _dataClass._rechargeDbReader:getAllIds()a._listView:resetData(b)end S[2434]=function(a)local b=a._pageNavigator:
 getCurrentPage()a:shopBuyByNum(a.currentItem,b)end S[2435]=S[2]S[2436]=function(a)local b=g.mainData.configData:
-getConfig"unifyWorldPowerOpen"a.img_redpoint_bingli:setVisible(not b)end S[2437]=function(a)local b=g.mainData.
-legionCrossServerData._member_info.can_sign a._img_sign_red:setVisible(b)end S[2438]=function(a)local b=g.mainData.
-legionCrossServerData:getGuildName()a._lb_legion_name:setText(b)end S[2439]=function(a)local b=g.mainData.
-legionCrossServerMemberData:checkHasApply()a._img_apply_red:setVisible(b)end S[2440]=function(a)local b=g.mainData.
-legionCrossServerMemberData:checkHasApply()a._img_member_red:setVisible(b)end S[2441]=function(a)local b=g.recordUtil.
+getConfig"unifyWorldPowerOpen"a.img_redpoint_bingli:setVisible(not b)end S[2437]=function(a)local md=(_G.TMContext and _G.TMContext.isActive and _G.TMContext.isActive()and g.mainData_TM)or g.mainData local mi=md.legionCrossServerData and md.legionCrossServerData._member_info local b=(mi and mi.can_sign)and true or false if a._img_sign_red then a._img_sign_red:setVisible(b)end end S[2438]=function(a)local md=(_G.TMContext and _G.TMContext.isActive and _G.TMContext.isActive()and g.mainData_TM)or g.mainData local b=(md.legionCrossServerData and md.legionCrossServerData:getGuildName())or""if a._lb_legion_name then a._lb_legion_name:setText(b)end end S[2439]=function(a)local md=(_G.TMContext and _G.TMContext.isActive and _G.TMContext.isActive()and g.mainData_TM)or g.mainData local b=(md.legionCrossServerMemberData and md.legionCrossServerMemberData:checkHasApply())and true or false if a._img_apply_red then a._img_apply_red:setVisible(b)end end S[2440]=function(a)local md=(_G.TMContext and _G.TMContext.isActive and _G.TMContext.isActive()and g.mainData_TM)or g.mainData local b=(md.legionCrossServerMemberData and md.legionCrossServerMemberData:checkHasApply())and true or false if a._img_member_red then a._img_member_red:setVisible(b)end end S[2441]=function(a)local b=g.recordUtil.
 getCurVoiceLevel()a.voiceShader.volumeBar:setPercentage(b)end S[2442]=function(a)local b=string.format("%s.png",a.
 imgName)return CCSprite:createWithSpriteFrameName(b)end S[2443]=function(a)local b={}b.Button_advance=function()a:
 _lvUpHandler()end return b end S[2444]=function(a)local b={}b.Button_check=function()a:_btnCheck()end return b end S[
@@ -327,8 +323,8 @@ a,b)if a._listViewAdapter then a._listViewAdapter:resetData(a:checkStronghLink(b
 "rpNode_"..b]then a["rpNode_"..b]:clearState()end end S[2675]=function(a,b)if b then b:dispose()b:
 removeFromParentAndCleanup(true)b=nil end return end S[2676]=function(a,b)local c=a.proxy:getRewardViewDataByType(b)a.
 _listViewAdapter:resetData(c)end S[2677]=function(a,b)local c=a:getChapterInfoById(b)if c then return c:
-getAllShowStronghIds()end end S[2678]=function(a,b)local c=a:getDataByDay(b).active_one a:sortByGet(c)return c end S[
-2679]=function(a,b)local c=a:getDataByDay(b).active_three a:sortByGet(c)return c end S[2680]=function(a,b)local c=a:
+getAllShowStronghIds()end end S[2678]=function(a,b)local d=a:getDataByDay(b)local c=(d and d.active_one)or{}a:sortByGet(c)return c end S[
+2679]=function(a,b)local d=a:getDataByDay(b)local c=(d and d.active_three)or{}a:sortByGet(c)return c end S[2680]=function(a,b)local c=a:
 getDoBattleIndex(b)table.remove(a.DoBattleQueue,c)end S[2681]=function(a,b)local c=a:getRechargeTimeByType(b)if c and c>
 0 then return true end end S[2682]=function(a,b)local c=b.data["num"]*10 or 0 a:rechargeChange(c)end S[2683]=function(a,
 b)local c=b["data"]a.proxy:sendSetPartnerRequest(a.currentPosition,c)end S[2684]=function(a,b)local c=g.databaseManager.

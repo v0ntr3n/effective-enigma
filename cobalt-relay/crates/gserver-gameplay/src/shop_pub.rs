@@ -1208,10 +1208,52 @@ impl ActivityRecruitEngine {
     fn info_dto(&mut self, uid: u64, sub: u8, include_rounds: bool) -> DtoValue {
         let st = self.0.entry_mut(uid, sub, 0, 0);
         let va_box: BTreeMap<String, DtoValue> = st.claimed_boxes.iter().map(|b| (b.to_string(), DtoValue::from(true))).collect();
+        let (thresholds, reward_tid, hero_ids, hero_names, luck_top): (&[u32], u32, &[u32], &str, u32) = match sub {
+            Self::SUB_FAMOUS => (&[30, 60, 120, 200], 50_101, &[904, 901], "Bàng Đức,Lữ Linh Khởi", 200),
+            Self::SUB_ANIMAL => (&[50, 100, 200, 300, 400], 5_500_001, &[5_400_001, 5_400_002], "Côn Bằng,Chúc Long", 400),
+            _ => (&[50, 100, 200, 300, 400], 39_238, &[4_600_101, 4_600_102, 4_600_103, 4_600_104], "Hồn Thạch", 400),
+        };
+        let box_list: Vec<DtoValue> = thresholds
+            .iter()
+            .enumerate()
+            .map(|(idx, &need_score)| {
+                let box_id = (idx + 1) as u32;
+                let state: i32 = if st.claimed_boxes.contains(&box_id) {
+                    -1
+                } else if st.score >= need_score {
+                    1
+                } else {
+                    0
+                };
+                DtoValue::map([
+                    ("id", DtoValue::from(box_id)),
+                    ("needScore", DtoValue::from(need_score)),
+                    ("score", DtoValue::from(need_score)),
+                    ("state", DtoValue::from(state)),
+                    (
+                        "rewards",
+                        DtoValue::array([DtoValue::array([
+                            DtoValue::from(7u32),
+                            DtoValue::from(reward_tid),
+                            DtoValue::from(10u32),
+                        ])]),
+                    ),
+                ])
+            })
+            .collect();
+        let hero_list = DtoValue::Array(hero_ids.iter().copied().map(DtoValue::from).collect());
         let mut m = BTreeMap::from([
             ("goldNum".into(), DtoValue::from(st.aux_u32)),
+            ("dailygoldsummon".into(), DtoValue::from(20u32)),
             ("score".into(), DtoValue::from(st.score)),
+            ("curScore".into(), DtoValue::from(st.score)),
+            ("luckTop".into(), DtoValue::from(luck_top)),
+            ("eachScore".into(), DtoValue::from(10u32)),
+            ("boxNumLimit".into(), DtoValue::from(5u32)),
             ("vaBox".into(), DtoValue::Map(va_box)),
+            ("boxList".into(), DtoValue::Array(box_list)),
+            ("heroList".into(), hero_list),
+            ("heroListName".into(), DtoValue::from(hero_names)),
             ("rechargeNum".into(), DtoValue::from(0u32)),
             ("todayRechargeNum".into(), DtoValue::from(0u32)),
             ("totalActivePoint".into(), DtoValue::from(100u32)),

@@ -3267,18 +3267,16 @@ moduleManagerController or require("game.manager.ModuleManagerController"):new()
 moduleManagerController:forceCloseAllPanelByName(a)end function forceCloseAllPanel(a)moduleManagerController:
 forceCloseAllPanel()end function getAllPriorityInfo()return moduleManagerController:getAllPriorityInfo()end function
 getTopPanelOrSceneName()return moduleManagerController:getTopPanelOrSceneName()end function open(a,b,c,d,e)initData()if
-a==nil then Logger.showFatal("打开的界面名称不能为nil");return false end local f=moduleMap[a]if f==nil then Logger.showFatal(
+a==nil then Logger.showFatal("打开的界面名称不能为nil");return false end if g and g.panelNameConst and a==g.panelNameConst.actMonsterNianPanel and g.sceneNameConst and g.sceneNameConst.actMonsterNianScene then a=g.sceneNameConst.actMonsterNianScene elseif g and g.sceneNameConst and a==g.sceneNameConst.robTreasureScene and g.panelNameConst and g.panelNameConst.bagTreasurePanel then a=g.panelNameConst.bagTreasurePanel end local f=moduleMap[a]if f==nil then Logger.showFatal(
 "ModuleManager中没有找到面板的配置，名字为："..a);return false end if moduleManagerController:checkSwitchNode(f.switchNode)==false then
-return false end local g=f.openMode if g~=nil then g(a,b,c,d,e)return true end Logger.showFatal("没有找到面板，名字为："..tostring(
+return false end local okMod,modOrErr=pcall(require,a)if not okMod then Logger.showWarning("[ModuleManager] unshipped module %s: %s",tostring(a),tostring(modOrErr))if g and g.alertSuspend then g.alertSuspend:showAlert(lang("activity_11"))end return false end local fn=f.openMode if fn~=nil then fn(a,b,c,d,e)return true end Logger.showFatal("没有找到面板，名字为："..tostring(
 a).."请在MouduleManager的initdata中添加,并检查物理路径是否正确")end function close(a)if a==nil then Logger.showFatal("关闭的界面名称不能为nil");
 return false end local b=moduleMap[a]if b==nil then Logger.showFatal("没有找到面板，名字为："..a);return false end local c=b.
 openMode if c~=nil then moduleManagerController:closePanel(a)return true end Logger.showFatal("没有找到面板，名字为："..a)return
 false end function checkHasOpenPanel(a,b)return moduleManagerController:checkHasOpenPanel(b)end function
 checkIsFullScreenPanel(a)return moduleMap[a].isFullScreen end function checkCanShowBarrage(a,b)if b then if
 checkIsFullScreenPanel(a)then return moduleMap[a].notLeaveBarrage end else return moduleMap[a].notLeaveBarrage end
-return true end function openScene(a,b,c,d,e)_nextSceneName=a local f=moduleMap[a]if d==nil then moduleManagerController
-:openScene(a,b,c,f.isNotShowSwitchLoading,e)else moduleManagerController:openScene(a,b,c,d,e)end _nextSceneName=nil
-sendNotification(g.noteConst.SCENE_CHANGE_NOTE)end function backScene()moduleManagerController:backScene()
+return true end function openScene(a,b,c,d,e)_nextSceneName=a;_lastOpenedSceneName=a local f=moduleMap[a]if not f then _nextSceneName=nil;if g and g.loadingManager and g.loadingManager.hideSwitchLoading then pcall(g.loadingManager.hideSwitchLoading,g.loadingManager)end return false end local ok,err=xpcall(function()if d==nil then moduleManagerController:openScene(a,b,c,f.isNotShowSwitchLoading,e)else moduleManagerController:openScene(a,b,c,d,e)end end,__G__TRACKBACK__ or debug.traceback)_nextSceneName=nil if not ok and g and g.loadingManager and g.loadingManager.hideSwitchLoading then pcall(g.loadingManager.hideSwitchLoading,g.loadingManager)end sendNotification(g.noteConst.SCENE_CHANGE_NOTE)end function backScene()moduleManagerController:backScene()
 sendNotification(g.noteConst.SCENE_CHANGE_NOTE)end function openPanel(a,b)moduleManagerController:openPanel(a,b)end
 function popupPanel(a,b)moduleManagerController:popupPanel(a,b)end function initData()if moduleMap~=nil then return true
 end moduleMap=moduleMap or{}moduleMap[g.sceneNameConst.mainScene]={openMode=openScene,isNotShowSwitchLoading=true}
@@ -4620,8 +4618,8 @@ if not i then f:resetVisibleStatus(true)end if g.moduleManager.checkIsFullScreen
 d then local j=sceneManager:getCurrentScene()if j then local k=j:isVisible()j:setVisible(true)if not k then j:
 resetVisibleStatus(true)end end end end function closePanel(a,b)panelManager:close(b)a:_removeFromOpenList(b)if
 bgMusicManager:checkHasMusicByModuleName(b)then a:_recaleBgMusic()end a:_resetClosePanelFullScreenStatus(b)a:
-_checkSceneUpToTop()end function _checkSceneUpToTop(a)local b=sceneManager:getCurrentScene()local c=sceneManager:
-getSceneNameByScene(b)local d=panelManager:getAllPanelByCurScene(c,false)if#d<1 then b:upToTop()end end function
+_checkSceneUpToTop()end function _checkSceneUpToTop(a)local b=sceneManager:getCurrentScene()if not b then return end local c=sceneManager:
+getSceneNameByScene(b)local d=panelManager:getAllPanelByCurScene(c,false)if#d<1 and b.upToTop then b:upToTop()end end function
 _recaleBgMusic(a)local b=a:getCurSceneName()local c=panelManager:getAllPanelByCurScene(b)for d,e in ipairs(c)do local f=
 e:getName()if bgMusicManager:checkHasMusicByModuleName(f)then return bgMusicManager:playMusic(f,e)end end bgMusicManager
 :playMusic(b,sceneManager:getCurrentScene())end function checkSwitchNode(a,b)if b==nil then return true end return g.
@@ -4940,13 +4938,13 @@ end if a:_checkIsOpened(b)then while true do local h=a.sceneMap[#a.sceneMap]loca
 remove(a.sceneMap,#a.sceneMap)if i~=nil and not(tolua and tolua.isnull and tolua.isnull(i))then i:dispose()i=tolua.cast(
 i,"CCLayer")if i~=nil and not(tolua and tolua.isnull and tolua.isnull(i))then i:removeFromParentAndCleanup(true)end i=
 nil end else a:setCurrentScene(i,h.path)a.currentScene:backScene()i:setVisible(true)i:setTouchEnabled(true)break end end
-return false end a.currentSceneName=b a._isCb=false a._isEnterShown=false local function j()a._isCb=true if a.
+return false end local prevName=a.currentSceneName a.currentSceneName=b a._isCb=false a._isEnterShown=false local function j()a._isCb=true if a.
 _isEnterShown then a._isEnterShown=false a:_sceneChangedCb(d)if f then f()end CCTextureCache:sharedTextureCache():
 removeUnusedTextures()end end local function k()local f=require(b):new(c,j)g.layerManager.sceneLayer:addChild(f,999)
 local h=nil if d~=true then h=g.touchPriorityManager:getPriorityByType(g.touchPriorityManager.SCENELAYER)else h=g.
 touchPriorityManager:getPriorityByType(g.touchPriorityManager.SCENELAYER)-#a.sceneMap*4 end f:setTouchPriorityForSelf(h)
 a.sceneMap[#a.sceneMap+1]={path=b,scene=f}f:enterShow(c)a._isEnterShown=true if not e or a._isCb then j()end end if not
-e then g.loadingManager:showSwitchLoading()k()else g.loadingManager:showDataLoading()k()end return true end function
+e then g.loadingManager:showSwitchLoading()else g.loadingManager:showDataLoading()end local okK,errK=xpcall(k,__G__TRACKBACK__ or debug.traceback)if not okK then a.currentSceneName=prevName if g.loadingManager.hideSwitchLoading then pcall(g.loadingManager.hideSwitchLoading,g.loadingManager)end if g.loadingManager.hideDataLoading then pcall(g.loadingManager.hideDataLoading,g.loadingManager)end error(errK)end return true end function
 getSceneNameByScene(a,b)for c,d in ipairs(a.sceneMap)do if d.scene==b then return d.path end end return""end function
 _sceneChangedCb(a,b)if b~=true then a:disposeCurrentScene()else a:hideCurrentScene()end local c=a.sceneMap[#a.sceneMap]a
 :setCurrentScene(c.scene,c.path)end function _checkIsOpened(a,b)for c,d in ipairs(a.sceneMap)do if d.path==b then return
@@ -4969,7 +4967,7 @@ c.link="https://play.google.com/store/apps/details?id=com.gs2.omg"end c.title=la
 "http://image-omg3q.g6.zing.vn/web/sg2/facebook/sharefb2.png"if g.config.currentOS==g.config.TargetIOS then c.type="1"
 end if b==g.shareConst.SHARE_TYPE_TAOYUAN then end return c end end)_R("game/manager/ShopManager",function(...)module(
 ...,seeall("lib.Class"),_PS)dbShopConfig=nil isQuickBuyConfirm=nil _ins=nil _B(_M,"ins",951,"new",2893)function ctor(a,
-...)super.ctor(a,...)a.isQuickBuyConfirm=true a.dbShopConfig=g.databaseManager.shopConfigReader:getAllShopConfig()a.
+...)super.ctor(a,...)a.isQuickBuyConfirm=true a.dbShopConfig=g.databaseManager.shopConfigReader:getAllShopConfig()if a.dbShopConfig and a.dbShopConfig[9]==nil and a.dbShopConfig[10]then local w={}for k,v in pairs(a.dbShopConfig[10])do w[k]=v end w.id=9 w.sort_id=nil w.function_node_id=nil w.use_ware="world_boss_ware"w.effect="shangpinTX_gongxun"a.dbShopConfig[9]=w end a.
 dbShopItemReader={}a.shopPanels={}a.shopBuyPanel={}a.dbShopItemReader[g.shopConst.SHOP_TYPE_STERY]=g.databaseManager.
 shopWareSteryReader a.dbShopItemReader[g.shopConst.SHOP_TYPE_ARENA]=g.databaseManager.shopWareArenaReader a.
 dbShopItemReader[g.shopConst.SHOP_TYPE_SOUL]=g.databaseManager.shopSoulWareReader a.dbShopItemReader[g.shopConst.

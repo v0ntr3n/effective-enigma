@@ -159,16 +159,14 @@ getCanTouchProgress(a,b)local c,d,e=b:getProgressExp()if(c>=b:getProgressMax())t
 reinforce_level<b["dbItem"]["progress_need_level"][b.progress_level+1]then if(isShowAlert)then g.alertSuspend:showAlert(lang(
 "pet_10"))end return false,"strenth_level_not_enough"end local f=e-d local h=0 for i=1,3 do local j=a.progressItemList[i]
 local k=g.mainData.bagData:getNumByTempId(j)local l=ItemFactory:getRecord(j)h=h+l["enhance_provide_exp"]*k end if h==0 then
-return false,"item_limit"end return true end _B(_M,"getGodAnimalItemMaterialNum",1615)function getStateRankData(a,b)local c={
-}if b["dbItem"]["quality"]==g.itemQualityConst.ITEN_QUALITY_ORANGE then c["rank_limit"]=g.mainData.userdata.currentConfig[
+return false,"item_limit"end return true end _B(_M,"getGodAnimalItemMaterialNum",1615)function getStateRankData(a,b)local c={level=0,rank=0,rank_index=0,flag=3,rank_limit={0,0}
+}if not b or not b["dbItem"]then return c end if b["dbItem"]["quality"]==g.itemQualityConst.ITEN_QUALITY_ORANGE then c["rank_limit"]=g.mainData.userdata.currentConfig[
 "godAnimal_red_number"]c["cost_item"]=b["dbItem"]["red_cost"]c["cost_num"]=b["dbItem"]["red_cost_num"]c["cost_coin_num"]=b[
-"dbItem"]["red_cost_coin_num"]c["rank"]=b.red_rank c["rank_index"]=b.red_rank*c["rank_limit"][2]c["level"]=b.red_level c[
+"dbItem"]["red_cost_coin_num"]c["rank"]=b.red_rank or 0 c["rank_index"]=(b.red_rank or 0)*c["rank_limit"][2]c["level"]=b.red_level or 0 c[
 "flag"]=1 elseif b["dbItem"]["quality"]==g.itemQualityConst.ITEN_QUALITY_RED then c["rank_limit"]=g.mainData.userdata.
 currentConfig["godAnimal_gold_number"]c["cost_item"]=b["dbItem"]["gold_cost"]c["cost_num"]=b["dbItem"]["gold_cost_num"]c[
-"cost_coin_num"]=b["dbItem"]["gold_cost_coin_num"]c["rank"]=b.gold_rank c["rank_index"]=b.gold_rank*c["rank_limit"][2]c[
-"level"]=b.gold_level c["flag"]=2 elseif b["dbItem"]["quality"]==g.itemQualityConst.ITEN_QUALITY_GOLD then c["level"]=0 c[
-"rank"]=0 c["flag"]=3 elseif b["dbItem"]["quality"]>=g.itemQualityConst.ITEN_QUALITY_DARK_GOLD then c["level"]=0 c["rank"]=0
-c["flag"]=3 end return c end function getNoOperationGodAnimal(a,b)local c=g.mainData.bagData:getGodAnimals()local d={}for e,f
+"cost_coin_num"]=b["dbItem"]["gold_cost_coin_num"]c["rank"]=b.gold_rank or 0 c["rank_index"]=(b.gold_rank or 0)*c["rank_limit"][2]c[
+"level"]=b.gold_level or 0 c["flag"]=2 end return c end function getNoOperationGodAnimal(a,b)local c=g.mainData.bagData:getGodAnimals()local d={}for e,f
 in ipairs(c)do if(b==f["templateId"])and(not f:isReinforced())and(not f:isProgressed())and(f.star_level==0)then table.insert(
 d,f)end end return d end function sendGodAnimalToRedGold(a,b,c,d)if GodAnimalRedAndGoldUtil:isGodAnimalCanToRedGold(b,c,true)
 ==false then return false end local e local f=c.flag if f==1 then e="forge.toRedGodAnimal"else e="forge.toGoldGodAnimal"end g

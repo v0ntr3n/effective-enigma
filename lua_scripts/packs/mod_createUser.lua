@@ -31,7 +31,7 @@ nanzhuchuchangTX_zi)g.assetManager:loadRes(dengluxuanjueTX_01)g.assetManager:loa
 removeRes(a)g.assetManager:removeRes(nvzhuchuchangTX_zi)g.assetManager:removeRes(nanzhuchuchangTX_zi)g.assetManager:
 removeRes(dengluxuanjueTX_01)g.assetManager:removeRes(dengluxuanjueTX_02)end function initInput(a)local b=CCSizeMake(240,50)
 local c=CCSizeMake(b.width,b.height)local d=g.resPathConst.PublicSource.."bg/public_bg_inputBg.png"a.inputBox=CCEditBox:
-create(c,CCScale9Sprite:create(d))a.inputBox:setAnchorPoint(CCPoint(0,0));a.inputBox:setPlaceHolder(lang("createUser_4"))a.
+create(c,CCScale9Sprite:create(d))a.inputBox:setAnchorPoint(CCPoint(0,0));a.inputBox:setPlaceHolder((lang("createUser_4")))a.
 inputBox:setPlaceholderFontColor(ccc3(0xce,0xba,0xad))a.inputBox:setFontColor(ccc3(0xff,0xff,0xff))a.inputBox:setMaxLength(15
 )a.inputBox:setInputFlag(kEditBoxInputFlagInitialCapsWord)a.inputBox:setReturnType(kKeyboardReturnTypeSend)a.inputBox:
 setTouchPriority(-128)local e=function()local b=a.inputBox:getText()local c=250/2-(10*#b)/2 if c<30 then c=30 end if#b==0

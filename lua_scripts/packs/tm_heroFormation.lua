@@ -6,7 +6,7 @@ getAttr(a,b,c)local d if b.formationPos then d=g.mainData_TM.heroFormationData:g
 AttrConst.per_add_map[c]local f=b:getAttr(c)f=f+g.mainData_TM.heroTitleData:getEquipAttr(b.record.prototype,c)if d then f=f+d
 :getAttr(c)+a:getGiftAddAllAttr(c,b.record)local h=a._teamAttrCache and a._teamAttrCache.base[c]if h==nil then h=g.
 mainData_TM.astrolabeData:getAttr(c)h=h+a:getMasterGongMingAttr(c)h=h+a:getCollectionUnlockAttr(c,b)h=h+g.mainData_TM.
-playerTitleData:getAttr(c)h=h+g.mainData_TM.heroFormationData:getAttrPetGiftAddAll(c)h=h+g.mainData_TM.heroFormationData:
+playerTitleData:getAttr(c)h=h+g.mainData_TM.heroFormationData:getAttrPetGiftAddAll(c)+(g.mainData_TM.heroFormationData.getTopAnimalAddAttr and g.mainData_TM.heroFormationData:getTopAnimalAddAttr(c)or(0))+(g.mainData_TM.heroFormationData.getGodAnimalAddAttr and g.mainData_TM.heroFormationData:getGodAnimalAddAttr(c)or(0))h=h+g.mainData_TM.heroFormationData:
 getHeroGoldAttrAddAll(c)h=h+g.mainData_TM.heroFormationData:getHeroDarkGoldAttrAddAll(c)h=h+g.mainData_TM.heroFormationData:
 getHeroPurpleGoldAttrAddAll(c)h=h+g.mainData_TM.heroFormationData:getHeroColorGoldAttrAddAll(c)h=h+g.mainData_TM.
 heroFormationData:getHeroTrayGoldAttrAddAll(c)h=h+g.mainData_TM.heroFormationData:getHeroGildGoldAttrAddAll(c)h=h+g.
@@ -20,7 +20,7 @@ getMainHeroAttr(c)end local i=1 if e then i=b:getAttr(e)/10000+1 i=i+g.mainData_
 prototype,e)/10000 if d then i=i+d:getAttr(e)/10000+a:getGiftAddAllAttr(e,b.record)/10000 local j=a._teamAttrCache and a.
 _teamAttrCache.per[e]if j==nil then j=g.mainData_TM.astrolabeData:getAttr(e)/10000 j=j+a:getMasterGongMingAttr(e)/10000 j=j+a
 :getCollectionUnlockAttr(e,b)/10000 j=j+g.mainData_TM.playerTitleData:getAttr(e)/10000 j=j+g.mainData_TM.heroFormationData:
-getAttrPetGiftAddAll(e)/10000 j=j+g.mainData_TM.heroFormationData:getHeroGoldAttrAddAll(e)/10000 j=j+g.mainData_TM.
+getAttrPetGiftAddAll(e)/10000+((g.mainData_TM.heroFormationData.getTopAnimalAddAttr and g.mainData_TM.heroFormationData:getTopAnimalAddAttr(e)or(0))/10000)+((g.mainData_TM.heroFormationData.getGodAnimalAddAttr and g.mainData_TM.heroFormationData:getGodAnimalAddAttr(e)or(0))/10000) j=j+g.mainData_TM.heroFormationData:getHeroGoldAttrAddAll(e)/10000 j=j+g.mainData_TM.
 heroFormationData:getHeroDarkGoldAttrAddAll(e)/10000 j=j+g.mainData_TM.heroFormationData:getHeroPurpleGoldAttrAddAll(e)/10000
 j=j+g.mainData_TM.heroFormationData:getHeroColorGoldAttrAddAll(e)/10000 j=j+g.mainData_TM.heroFormationData:
 getHeroTrayGoldAttrAddAll(e)/10000 j=j+g.mainData_TM.heroFormationData:getHeroGildGoldAttrAddAll(e)/10000 j=j+g.mainData_TM.
@@ -35,7 +35,7 @@ per_final_map[c]if l then k=b:getAttr(l)k=k+g.mainData_TM.heroTitleData:getEquip
 getAttr(l)+a:getGiftAddAllAttr(l,b.record)k=k+g.mainData_TM.heroFormationData.formationBookInfo:getAttr(b.hid,l)local m=a.
 _teamAttrCache and a._teamAttrCache.final[l]if m==nil then m=a:getCollectionUnlockAttr(l,b)m=m+g.mainData_TM.
 heroFormationData:getAttrProtectionAddall(l)m=m+g.mainData_TM.playerTitleData:getAttr(l)m=m+a:getMasterGongMingAttr(l)m=m+g.
-mainData_TM.heroFormationData:getAttrPetGiftAddAll(l)m=m+g.mainData_TM.heroFormationData:getHeroGoldAttrAddAll(l)m=m+g.
+mainData_TM.heroFormationData:getAttrPetGiftAddAll(l)+(g.mainData_TM.heroFormationData.getTopAnimalAddAttr and g.mainData_TM.heroFormationData:getTopAnimalAddAttr(l)or(0))+(g.mainData_TM.heroFormationData.getGodAnimalAddAttr and g.mainData_TM.heroFormationData:getGodAnimalAddAttr(l)or(0))m=m+g.mainData_TM.heroFormationData:getHeroGoldAttrAddAll(l)m=m+g.
 mainData_TM.heroFormationData:getHeroDarkGoldAttrAddAll(l)m=m+g.mainData_TM.heroFormationData:getHeroPurpleGoldAttrAddAll(l)m
 =m+g.mainData_TM.heroFormationData:getHeroColorGoldAttrAddAll(l)m=m+g.mainData_TM.heroFormationData:
 getHeroTrayGoldAttrAddAll(l)m=m+g.mainData_TM.heroFormationData:getHeroGildGoldAttrAddAll(l)m=m+g.mainData_TM.
@@ -48,7 +48,7 @@ playerTitleData:getMainHeroAttr(l)end end local n=1 local o=AttrConst.percent_fi
 n+g.mainData_TM.heroTitleData:getEquipAttr(b.record.prototype,o)/10000 if d then n=n+d:getAttr(o)/10000+a:getGiftAddAllAttr(o
 ,b.record)/10000 local p=a._teamAttrCache and a._teamAttrCache.per_final[o]if p==nil then p=g.mainData_TM.astrolabeData:
 getAttr(o)/10000 p=p+a:getMasterGongMingAttr(o)/10000 p=p+a:getCollectionUnlockAttr(o,b)/10000 p=p+g.mainData_TM.
-playerTitleData:getAttr(o)/10000 p=p+g.mainData_TM.heroFormationData:getAttrPetGiftAddAll(o)/10000 p=p+g.mainData_TM.
+playerTitleData:getAttr(o)/10000 p=p+g.mainData_TM.heroFormationData:getAttrPetGiftAddAll(o)/10000+((g.mainData_TM.heroFormationData.getTopAnimalAddAttr and g.mainData_TM.heroFormationData:getTopAnimalAddAttr(o)or(0))/10000)+((g.mainData_TM.heroFormationData.getGodAnimalAddAttr and g.mainData_TM.heroFormationData:getGodAnimalAddAttr(o)or(0))/10000) p=p+g.mainData_TM.
 heroFormationData:getHeroGoldAttrAddAll(o)/10000 p=p+g.mainData_TM.heroFormationData:getHeroDarkGoldAttrAddAll(o)/10000 p=p+g
 .mainData_TM.heroFormationData:getHeroPurpleGoldAttrAddAll(o)/10000 p=p+g.mainData_TM.heroFormationData:
 getHeroColorGoldAttrAddAll(o)/10000 p=p+g.mainData_TM.heroFormationData:getHeroTrayGoldAttrAddAll(o)/10000 p=p+g.mainData_TM.
@@ -61,43 +61,35 @@ mainData_TM.greatSealData:getAttr(o)/10000 if a._teamAttrCache then a._teamAttrC
 isProtagonist then n=n+g.mainData_TM.astrolabeData:getMajorAttr(o)/10000+a:getFashionAttr(o)/10000+g.mainData_TM.
 playerTitleData:getMainHeroAttr(o)/10000 end end local q=(f*i+k)*n return math.floor(q),q,f,i end function getHunshiTechAttr(
 a,b)if not g.mainData_TM.legionCrossServerData:getGuildID()then return 0 end return g.mainData_TM.hunshiTechData:getAttr(b)
-end function getHeroLegendBookAttr(a,b)local c=g.mainData.heroLegendBookData:getAttr(b)local d=g.mainData.heroLegendBookData:
-getPercentAttr(b)+g.mainData.heroLegendBookData:getMasterAttr(b)+g.mainData.heroLegendBookData:getHalidomAddPer(b)return c*(1
-+d/10000)end function getMasterGongMingAttr(a,b)return g.mainData_TM.heroFormationData.masterInfo:getAttr(b)or 0 end function
+end function getHeroLegendBookAttr(a,b)local hd=g.mainData_TM and g.mainData_TM.heroLegendBookData if not hd then return(0)end local c=hd:getAttr(b)local d=hd:getPercentAttr(b)+hd:getMasterAttr(b)+hd:getHalidomAddPer(b)return c*(1+d/10000)end function getMasterGongMingAttr(a,b)return g.mainData_TM.heroFormationData.masterInfo:getAttr(b)or 0 end function
 getGodAnimalBookAttr(a,b)if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_102)==false then return 0
-end return g.mainData.godAnimalBookData:getAttr(b)end function getFashionAttr(a,b)if g.mainData_TM.openSwitchData:
+end return(g.mainData_TM.godAnimalBookData and g.mainData_TM.godAnimalBookData:getAttr(b))or(0)end function getFashionAttr(a,b)if g.mainData_TM.openSwitchData:
 isAlreadyOpen(g.openSwitchConst_TM.NODE_67)==false then return 0 end return g.mainData_TM.userdata.dress_attrMap[b]or 0 end
 function getHeroDressBookAttr(a,b,c)return g.mainData_TM.heroDressData:getAttr(b,c)end function getStoryHeroDressBookAttr(a,b
 ,c)return g.mainData_TM.heroDressData:getAttrStory(b,c)end function getFamousHeroBookAttr(a,b,c)return g.
 famousHeroBookManager:getFamousHeroAttr(b,c)end function getCollectionUnlockAttr(a,b,c)if not g.mainData_TM or not g.
 mainData_TM.openSwitchData or g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_235)==false then return 0
 end local d=g.mainData_TM.collectionData if not d or not d.getCollectionAttr then return 0 end local e,f=pcall(d.
-getCollectionAttr,d,b,c)return(e and type(f)=="number"and f)or 0 end function getQuarterAttr(a,b,c)return g.mainData.
-actQuarterData:getQuarterAttr(b,c)end function getFashionBookAttr(a,b)if g.mainData_TM.openSwitchData:isAlreadyOpen(g.
+getCollectionAttr,d,b,c)return(e and type(f)=="number"and f)or 0 end function getQuarterAttr(a,b,c)return(g.mainData_TM.actQuarterData and g.mainData_TM.actQuarterData:getQuarterAttr(b,c))or(0)end function getFashionBookAttr(a,b)if g.mainData_TM.openSwitchData:isAlreadyOpen(g.
 openSwitchConst_TM.NODE_67)==false then return 0 end return g.mainData_TM.fashionData:getAttr(b)end function getPetBookAttr(a
-,b)if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_74)==false then return 0 end return g.mainData.
-petBookData:getAttr(b)end function getGodArmBookAttr(a,b)if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.
-NODE_94)==false then return 0 end return g.mainData.godArmBookData:getAttr(b)end function getBingFuBookAttr(a,b)if g.
-mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_128)==false then return 0 end return g.mainData.
-bingFuBookData:getAttr(b)end function getBuddyAddAllAttr(a,b)local c=g.mainData_TM.heroFormationData:getAttrBuddyAddAll()
+,b)if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_74)==false then return 0 end return(g.mainData_TM.petBookData and g.mainData_TM.petBookData:getAttr(b))or(0)end function getGodArmBookAttr(a,b)if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.
+NODE_94)==false then return 0 end return(g.mainData_TM.godArmBookData and g.mainData_TM.godArmBookData:getAttr(b))or(0)end function getBingFuBookAttr(a,b)if g.
+mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_128)==false then return 0 end return(g.mainData_TM.bingFuBookData and g.mainData_TM.bingFuBookData:getAttr(b))or(0)end function getBuddyAddAllAttr(a,b)local c=g.mainData_TM.heroFormationData:getAttrBuddyAddAll()
 return c[b]or 0 end function getAttrBrochureGiftAddAll(a,b)if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM
 .NODE_117)==false then return 0 end local c=g.mainData_TM.heroFormationData:getAttrBrochureGiftAddAll()return c[b]or 0 end
 function isGiftAddAllAttrValid(a,b,c)if b==1 then return true elseif b==2 then if c.country==1 then return true end elseif b
 ==3 then if c.country==2 then return true end elseif b==4 then if c.country==3 then return true end elseif b==5 then if c.
 country==4 then return true end elseif b==6 then if c.sex==2 then return true end elseif b==7 then if c.sex==1 then return
-true end end return false end function getEquipmentStoreAttr(a,b)local c=g.mainData.equipmentStoreData:getAttr(b)return c end
+true end end return false end function getEquipmentStoreAttr(a,b)local d=g.mainData_TM and g.mainData_TM.equipmentStoreData return(d and d:getAttr(b))or(0) end
 function getGodArmWashGroupAttr(a,b)if a._teamAttrCache and a._teamAttrCache.wash then local c=a._teamAttrCache.wash[b]if c~=
 nil then return c end end local d=0 for e,f in ipairs(g.mainData_TM.heroFormationData.arming)do local h=f:getArm(9)if h then
 d=d+(h.wash_group_attrMap[b]or 0)end end if a._teamAttrCache and a._teamAttrCache.wash then a._teamAttrCache.wash[b]=d end
 return d end function getBrochureUpgradeAttr(a,b)if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_117)
-==false then return 0 end return g.mainData.brochureUpgradeData:getAttr(b)or 0 end function getHalidomAttr(a,b)if g.
-mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_120)==false then return 0 end return g.mainData.
-halidomData:getAttr(b)or 0 end function getStatueAttr(a,b)if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.
-NODE_154)==false then return 0 end if not g.mainData.statueData.isok then g.mainData.statueData:parseData{}g.mainData.
-statueData.isok=true end return g.mainData.statueData:getAttr(b)or 0 end function getHeroTitleAttr(a,b,c)return g.mainData_TM
+==false then return 0 end return(g.mainData_TM.brochureUpgradeData and g.mainData_TM.brochureUpgradeData:getAttr(b))or(0) end function getHalidomAttr(a,b)if g.
+mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_120)==false then return 0 end return(g.mainData_TM.halidomData and g.mainData_TM.halidomData:getAttr(b))or(0) end function getStatueAttr(a,b)if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.
+NODE_154)==false then return 0 end local sd=g.mainData_TM and g.mainData_TM.statueData if not sd then return(0)end if not sd.isok then sd:parseData{}sd.isok=true end return sd:getAttr(b)or(0) end function getHeroTitleAttr(a,b,c)return g.mainData_TM
 .heroTitleData:getAttr(c)end function getJobAttr(a,b)if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.
-NODE_163)==false then return 0 end if not g.mainData.jobData.isok then g.mainData.jobData:init1()end return g.mainData.
-jobData:getAttr(b)end function getPureAttr(a,b,c)local d local e local f local h local i local j local k local l local m if b
+NODE_163)==false then return 0 end local jd=g.mainData_TM and g.mainData_TM.jobData if not jd then return(0)end if not jd.isok then jd:init1()end return jd:getAttr(b)or(0)end function getPureAttr(a,b,c)local d local e local f local h local i local j local k local l local m if b
 .formationPos then d=g.mainData_TM.heroFormationData:getArmInfo(b.formationPos)m=g.mainData_TM.heroFormationData:
 getMoraleCalculateData()end local n=b:getAttr(c)n=n+g.mainData_TM.heroTitleData:getEquipAttr(b.record.prototype,c)if d then n
 =n+d:getAttr(c)+g.mainData_TM.astrolabeData:getAttr(c)+a:getGiftAddAllAttr(c,b.record)n=n+a:getMasterGongMingAttr(c)n=n+a:
@@ -126,7 +118,7 @@ getTotalFc(a)a._teamAttrCache={base={},per={},final={},per_final={},wash={},gift
 function()local d=g.mainData_TM and g.mainData_TM.heroFormationData if d and type(d.position)=="table"then for e,f in pairs(d
 .position)do local h=d:getHeroInfo(e)if h then local i,j=a:getFc(h)b=b+i a:_saveAttr(c,j)end end end end)a._teamAttrCache=nil
 if not d and Logger and Logger.showError then pcall(Logger.showError,tostring(e))end local f,h=pcall(a.getGodAnimalFc,a)if f
-and type(h)=="number"then b=b+h end return math.floor(b/10000),c end function _saveAttr(a,b,c)for d=1,9 do local e=b[d]or 0
+and type(h)=="number"then b=b+h end local f2,h2=pcall(a.getTopAnimalFc,a)if f2 and type(h2)=="number"then b=b+h2 end return math.floor(b/10000),c end function _saveAttr(a,b,c)for d=1,9 do local e=b[d]or 0
 local f=c[d]or 0 b[d]=e+f end end function getAttrMapFc(a,b)local c=0 for d,e in ipairs(key_list)do local f=b[e]or 0 local h=
 AttrConst.per_final_map[e]if h then f=f+(b[h]or 0)end local i=f*(g.databaseManager.heroInterfaceReader:getCombatMultiValue(e)
 or 0)c=c+i end return c/10000 end if not _patchedCrash6AttrCalcTmV2 then _patchedCrash6AttrCalcTmV2=true function
@@ -150,7 +142,7 @@ tonumber(j)or 0 return math.floor(j),j,j,1 end local f=getPureAttr function getP
 select(2,pcall(b.getAttr,b,c)))or 0 return tonumber(g)or 0 end local i=getFc function getFc(a,b)if type(b)~="table"and type(b
 )~="userdata"then return 0,{}end local c,d,e=pcall(i,a,b)if c and type(d)=="number"then return d,type(e)=="table"and e or{}
 end return 0,{}end local a=getShowAttrMap function getShowAttrMap(b,c)if not a then return{}end local d,e=pcall(a,b,c)if d
-and type(e)=="table"then return e end return{}end end end end,true)_R(
+and type(e)=="table"then return e end return{}end function getTopAnimalFc(a)local b=0 local c=g.mainData_TM and g.mainData_TM.heroFormationData and g.mainData_TM.heroFormationData.topAnimalData if type(c)~="table"then return(0)end for d,e in pairs(c)do if e and e.getAttr then for f,h in ipairs(key_list)do local i=e:getAttr(h)or(0)local j=1 local k=0 local l=AttrConst.per_add_map[h]local m=AttrConst.per_final_map[h]if l then j=j+(e:getAttr(l)or(0))/10000 end if m then k=k+(e:getAttr(m)or(0))end local n=i*j+k b=b+n*((g.databaseManager and g.databaseManager.heroInterfaceReader and g.databaseManager.heroInterfaceReader:getCombatMultiValue(h))or(0))end end end return b end end end end,true)_R(
 "game/game_TM/modules_TM/heroFormation/FormationDetailView",function(...)module(...,_SM"heroFormation.FormationDetailView",
 _PS)_M=getfenv(1)HeroArmSlotGroup=_RT"heroFormation.component.HeroArmSlotGroup"FormationProxy=_RT"formation.FormationProxy"
 ArmProxy=_RT"arm.ArmProxy"AttrCalculateUtil=_RT"heroFormation.AttrCalculateUtil"BaseItemIcon=require(
@@ -430,13 +422,13 @@ getAllSpirits()for o,p in pairs(n)do if(p["formationPos"]~=b)then if(i[p["affix_
 _M,"getPositionSpiritRpState",4559,"isFormationHaveSpiritToFit",5383,"_getPositionHaveSpiritToFit",5520)_B(_M,
 "isSpiritCanProgress",2866)_BT(_M,"_getPositionHaveSpiritToProgress",5908,"isCanOpenUnionByIndex",6126,"isCanOpenUnion",6522,
 "isHaveBetterBrochure",7093)_B(_M,"_compareOldBrochureWithNewBrochures",3764)function isHaveBetterBingFu(a,b)local c={}local
-d=g.mainData_TM.heroFormationData:getBingFuInfo(b)local e=d:getItem()for f,h in pairs(g.mainData.bingFuData.bingFuMap)do if(h
+d=g.mainData_TM.heroFormationData:getBingFuInfo(b)local e=d:getItem()for f,h in pairs((g.mainData_TM.bingFuData and g.mainData_TM.bingFuData.bingFuMap)or{})do if(h
 .isActivate and(not h.formationPos))then table.insert(c,h)end end if(e==nil)then return#c>0 else if(#c>0)then return a:
 _compareOldBingFuWithNewBingFus(e,c)else return false end end end function isHaveBetterBingShu(a,b)local c={}local d=g.
-mainData_TM.heroFormationData:getBingShuInfo(b)local e=d:getItem()for f,h in pairs(g.mainData.bingShuData.bingShuMap)do if(h.
+mainData_TM.heroFormationData:getBingShuInfo(b)local e=d:getItem()for f,h in pairs((g.mainData_TM.bingShuData and g.mainData_TM.bingShuData.bingShuMap)or{})do if(h.
 isActivate and(not h.formationPos))then table.insert(c,h)end end if(e==nil)then return#c>0 end return false end function
 isHaveBetterJobSkill(a,b)local c={}local d=g.mainData_TM.heroFormationData:getJobSkillInfo(b)local e=d:getItem()for f,h in
-pairs(g.mainData.jobData.jobSkillMap)do if(h.isActivate and(not h.formationPos))then table.insert(c,h)end end if(e==nil)then
+pairs((g.mainData_TM.jobData and g.mainData_TM.jobData.jobSkillMap)or{})do if(h.isActivate and(not h.formationPos))then table.insert(c,h)end end if(e==nil)then
 return#c>0 end return false end _B(_M,"_compareOldBingFuWithNewBingFus",3763,"isArmCanEvolve",5708)end)_R(
 "game/game_TM/modules_TM/heroFormation/HeroDetailPanel",function()return function(...)module(...,seeall(
 "game.modules.heroFormation.HeroDetailPanel"),package.seeall)HeroAttrUIAdapter=require(
@@ -461,7 +453,7 @@ PAGE_WASH]={15,{g.priceTypeConst.ITEM,10030},{g.priceTypeConst.ITEM,19070}},}fun
 button_jointSkill:setVisible(false)self.image_jointSkillRed:setVisible(false)if not self.heroInfo then return end if self.
 currentAdapterPage==PAGE_WASH then return end local jointSkill_open=g.mainData_TM.openSwitchData:isAlreadyOpen(g.
 openSwitchConst_TM.NODE_131)if jointSkill_open and self.heroInfo.quality>=7 and self.heroInfo.record["jointskill_open"]then
-self.button_jointSkill:setVisible(false)local jointSkillMgr=g.mainData and g.mainData.jointSkillData if jointSkillMgr then
+self.button_jointSkill:setVisible(false)local jointSkillMgr=g.mainData_TM and g.mainData_TM.jointSkillData if jointSkillMgr then
 local jointSkillItem=jointSkillMgr:getJointSkillItem(self.heroInfo.htid)if jointSkillItem then self.image_jointSkillRed:
 setVisible(false)end end end end function updateButtonDarkGold(self)self.button_darkGold:setVisible(false)self.
 image_darkGoldRed:setVisible(false)if not self.heroInfo then return end if not g.mainData_TM.openSwitchData:isAlreadyOpen(g.
@@ -910,14 +902,14 @@ _first_cost_type="item"else self.image_cost:loadTexture(g.priceIconFactory_TM:ge
 setText(wash_use[3])self._first_cost_type="money"end self.img_cost2:loadTexture(g.priceIconFactory_TM:getPriceIconPath(
 use_gold[1]))self.label_cost2:setText(use_gold[3])if self._select_cost_type==COST_ITEM then self.useType=self.
 _first_cost_type else self.useType="money"end end function updateBox(self)if not self.isProWash then return end local index=
-self.select_attr_index local need=self.proxy.heroWashConfig["lucky_reward_limit"..index]local current=g.mainData.heroWashData
-:getHeroWashLuckyNum(index)local boxStatus=g.mainData.heroWashData:getHeroWashBoxStatus(index)for i=1,2 do self["box"..i]:
+self.select_attr_index local need=self.proxy.heroWashConfig["lucky_reward_limit"..index]local current=g.mainData_TM.heroWashData
+:getHeroWashLuckyNum(index)local boxStatus=g.mainData_TM.heroWashData:getHeroWashBoxStatus(index)for i=1,2 do self["box"..i]:
 setTouchEnabled(not boxStatus[i])self["lb_box"..i]:setText(need[i])if current<need[i]then self["box"..i]:setBright(true)self[
 "boxEffect"..i]:setVisible(false)else self["box"..i]:setBright(false)if boxStatus[i]then self["box"..i]:loadTextureDisabled(
 string.format("%spublic_box_%s_open.png",g.resPathConst.PublicSourceBox,i+2))self["boxEffect"..i]:setVisible(false)else self[
 "box"..i]:loadTextureDisabled(string.format("%spublic_box_%s_full.png",g.resPathConst.PublicSourceBox,i+2))self["boxEffect"..
 i]:setVisible(true)end end end self.label_lucky:setText(current)local progress=current/need[2]self.bar:setPercent(progress*
-100)local time=g.mainData.heroWashData:getHeroWashWashTime(index)local currentVipLevel=tonumber(g.mainData_TM.userdata.vip or
+100)local time=g.mainData_TM.heroWashData:getHeroWashWashTime(index)local currentVipLevel=tonumber(g.mainData_TM.userdata.vip or
 0)local limit=g.databaseManager.vipReader:getHeroHighWashGoldTimes(currentVipLevel)self.label_goldTip:setText(string.format(
 lang("translate_2814"),limit[index-2]-time))end function checkHeroAvailable(self,heroInfo)return HeroProxy:ins():
 checkOpenWash(heroInfo)end end end,true)_R("game/game_TM/modules_TM/heroFormation/component/HeroYanWuSlotGroup",function(...

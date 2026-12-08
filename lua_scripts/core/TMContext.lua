@@ -358,6 +358,51 @@ end
 end
 return true
 end
+local function _mainDotToTmDot(name)
+if type(name)~="string"then return nil end
+if string.sub(name,1,13)=="game.modules."then return"game.game_TM.modules_TM."..string.sub(name,14)end
+if string.sub(name,1,12)=="game.struct."then return"game.game_TM.struct_TM."..string.sub(name,13)end
+if string.sub(name,1,14)=="game.gamedata."then return"game.game_TM.gamedata_TM."..string.sub(name,15)end
+if string.sub(name,1,14)=="game.dbReader."then return"game.game_TM.dbReader_TM."..string.sub(name,15)end
+if string.sub(name,1,3)=="ui."then return"game.game_TM.ui_TM."..string.sub(name,4)end
+return nil
+end
+local function _hasTmModule(tmDot)
+if not tmDot then return false end
+local tmSlash=string.gsub(tmDot,"%.","/")
+if TMContext._aliasRegistry[tmDot]or TMContext._aliasRegistry[tmSlash]or package.preload[tmDot]or package.preload[tmSlash]or package.loaded[tmDot]or package.loaded[tmSlash]then return true end
+local P=rawget(_G,"__KESTREL_PACKS_CACHE__")
+if type(P)=="table"and P._ciLoaders and P._ciLoaders[string.lower(tmSlash)]then return true end
+return false
+end
+function TMContext._remapMainValueToTM(k,v)
+if k=="itemFactory"then
+local gTbl=rawget(_G,"g")
+if type(gTbl)=="table"and gTbl.itemFactory_TM then return gTbl.itemFactory_TM end
+end
+if type(v)~="table"then return v end
+if rawget(v,"_M")==v and type(rawget(v,"_NAME"))=="string"then
+local tmDot=_mainDotToTmDot(string.gsub(rawget(v,"_NAME"),"/","."))
+if _hasTmModule(tmDot)then
+local ok,tmMod=pcall(require,tmDot)
+if ok and type(tmMod)=="table"then return tmMod end
+end
+return v
+end
+local mt=getmetatable(v)
+local cls=(type(mt)=="table"and type(mt.__index)=="table"and mt.__index)or rawget(v,"class")
+if type(cls)=="table"and type(rawget(cls,"_NAME"))=="string"then
+local tmDot=_mainDotToTmDot(string.gsub(rawget(cls,"_NAME"),"/","."))
+if _hasTmModule(tmDot)then
+local ok,tmCls=pcall(require,tmDot)
+if ok and type(tmCls)=="table"and type(tmCls.ins)=="function"then
+local okIns,tmIns=pcall(tmCls.ins,tmCls)
+if okIns and tmIns~=nil then return tmIns end
+end
+end
+end
+return v
+end
 local function _registerSingleAlias(tmSpec,specOrBase)
 local tmDot,tmSlash=_normalizeSpec(tmSpec)
 local extSpec=type(specOrBase)=="table"and specOrBase or nil
@@ -428,7 +473,7 @@ end
 for k,v in pairs(baseMod)do
 if type(v)~="function"and k~="_M"and k~="_NAME"and k~="_PACKAGE"and k~="super"and k~="_ins"then
 if baseSup==nil or baseSup[k]~=v then
-modTbl[k]=v
+modTbl[k]=TMContext._remapMainValueToTM(k,v)
 end
 end
 end
@@ -450,7 +495,7 @@ end
 end
 end
 local fnEnv=modTbl
-if extSpec and extSpec.gp then
+if not extSpec or extSpec.gp~=false then
 fnEnv=setmetatable({g=TMContext.gProxy},{__index=modTbl,__newindex=modTbl})
 end
 for k,v in pairs(baseMod)do

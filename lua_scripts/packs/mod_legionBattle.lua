@@ -1455,7 +1455,7 @@ mainData.legionBattleReporteData:getUserInfoByIndex(a._city_id,a._round,b,c)end 
 legionBattleReporteData:getTeamNumber(a._city_id,a._round,b)end function getTeamKey(a,b)return g.mainData.
 legionBattleReporteData:getKeyDataByCityAndRound(a._city_id,a._round,b)or{}end function getStreakNumberByUid(a,b)local c=g.
 mainData.legionBattleReporteData:getStreakDataByUid(a._city_id,a._round,b)if c then return c["streak"]end end function
-getStreakData(a)return g.mainData.legionBattleReporteData:getStreakDataByCityAndRound(a._city_id,a._round)end _B(_M,
+getStreakData(a)return g.mainData.legionBattleReporteData:getStreakDataByCityAndRound(a._city_id,a._round)or{}end _B(_M,
 "getShowStreakRankData",8111)function getAttackInfoByFightNum(a,b)if not b then return end return g.mainData.
 legionBattleReporteData:getAttackInfoByFightNum(a._city_id,a._round,b)end function getKillDataByUid(a,b)if not b then return
 end return g.mainData.legionBattleReporteData:getKillDataByUid(a._city_id,a._round,b)end end)_R(

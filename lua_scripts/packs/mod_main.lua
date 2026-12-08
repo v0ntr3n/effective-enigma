@@ -111,7 +111,7 @@ getOpenServerDay(a)local b=0 local c=g.timeManager:getServerTime()local d=c-a.se
 function checkQiRiButttonShow2(a)if g.mainData.userdata.open_carnival2_close then return false end local b=a:
 getOpenServerDay()local c=g.databaseManager.activityOpenCarnival2:getRowById(1)if b<c["day"]then return false end if b>c[
 "reward_end_time"]then return false end return true end function checkQiRiButttonShow3(a)local b=g.mainData.userdata.
-open_carnival3_info if not b or b["close"]then return false end local c=b["time"]local d=g.timeManager:getServerTime()-1
+open_carnival3_info if not b or b["close"]then return false end local c=tonumber(b["time"])if not c then return false end local d=g.timeManager:getServerTime()-1
 local e=d-c local f=math.ceil(e/(24*60*60))local h=g.databaseManager.activityOpenCarnival3:getRowById(1)if f<0 then return
 false end if f>h["reward_end_time"]then return false end return true end _B(_M,"ins",951)end)_R("game/modules/main/MainScene"
 ,function()return function(...)module(...,seeall("ui.BaseScene"),package.seeall)MainMenu=require(
@@ -816,7 +816,7 @@ function checkFestivalOnline(a)if g.festivalManager:isOpen(g.festivalConst.FESTI
 :getTimeLessSec()return b~=nil else return false end end _B(_M,"checkOpenOnline",5934,"checkQiRiButttonShow",4104)function
 checkQiRiButttonShow2(a)local b=a:getOpenServerDay()local c=g.databaseManager.activityOpenCarnival2:getRowById(1)if b<c["day"
 ]-1 then return false end if b>c["reward_end_time"]then return false end return true end function checkQiRiButttonShow3(a)
-local b=g.mainData.userdata.open_carnival3_info if not b or b["close"]then return false end local c=b["time"]local d=g.
+local b=g.mainData.userdata.open_carnival3_info if not b or b["close"]then return false end local c=tonumber(b["time"])if not c then return false end local d=g.
 timeManager:getServerTime()-1 local e=d-c local f=math.ceil(e/(86400))local h=g.databaseManager.activityOpenCarnival3:
 getRowById(1)if f<0 then return false end if f>h["reward_end_time"]then return false end return true end function
 getOpenServerDay(a)local b=0 local c=g.timeManager:getServerTime()local d=c-g.timeUtil:getToday0AmTimeStamp(a.second)return

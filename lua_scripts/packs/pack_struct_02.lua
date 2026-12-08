@@ -406,8 +406,7 @@ updateColorGoldGiftMap()a:updateTrayGoldGiftMap()a:updateGildGoldGiftMap()if not
 updateIronGoldGiftMap()end end function setCalculateFlag(a)a.calculateFlag=true a:setAttrBuddyAddAllCalculateFlag()a.
 gold_attrAllMap=nil a.darkGold_attrAllMap=nil a.purpleGold_attrAllMap=nil a.colorGold_attrAllMap=nil a.
 trayGold_attrAllMap=nil a.gildGold_attrAllMap=nil if not a:_isTMMode()then a.ironGold_attrAllMap=nil end a.
-aura_attrAllMap=nil end function setAttrBuddyAddAllCalculateFlag(a)if(a.heroInfo["buddyPos"])then g.mainData.
-heroFormationData:setAttrBuddyAddAllCalculateFlag()end end function _calculateAttr(a)if(a.calculateFlag==true)then a.
+aura_attrAllMap=nil end function setAttrBuddyAddAllCalculateFlag(a)if(a.heroInfo["buddyPos"])then local md=(a:_isTMMode()and g.mainData_TM)or g.mainData;if md and md.heroFormationData then md.heroFormationData:setAttrBuddyAddAllCalculateFlag()end end end function _calculateAttr(a)if(a.calculateFlag==true)then a.
 attrMap={}a.replace_anger_skill=nil a.morale=0 a.purpleGoldMorale=0 a:_calculateStarAttr()a:_calculateBaseAttr()a:
 _calculateGiftAttr()a:_calculateUnionAttr()a:_calculateAwakeAttr()a:_calculateWashAttr()a:_caculateGoldAttrAllMap()a:
 _caculateDarkGoldAttrAllMap()a:_caculatePurpleGoldAttrAllMap()a:_caculateColorGoldAttrAllMap()a:

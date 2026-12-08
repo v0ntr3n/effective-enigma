@@ -201,7 +201,12 @@ impl ArenaEngine {
     fn top10_and_opponents(&self, my_pos: u32) -> (Vec<DtoValue>, Vec<DtoValue>) {
         let top10 = self.ladder.range(1..=10).map(|(_, c)| c.to_dto()).collect();
         let start = my_pos.saturating_sub(4).max(1);
-        let opponents = self.ladder.range(start..=(my_pos + 2).max(start)).map(|(_, c)| c.to_dto()).collect();
+        let opponents = self
+            .ladder
+            .range(start..=(my_pos + 3).max(start))
+            .filter(|(&pos, _)| pos != my_pos)
+            .map(|(_, c)| c.to_dto())
+            .collect();
         (top10, opponents)
     }
 

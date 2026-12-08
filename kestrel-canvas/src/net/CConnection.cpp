@@ -510,6 +510,9 @@ bool CConnection::connect(const char* host, unsigned int port) {
         return false;
     }
 
+    epoch_.fetch_add(1u, std::memory_order_acq_rel);
+    state_.store(State::Connecting, std::memory_order_release);
+
     SOCKET newSock = INVALID_SOCKET;
     int lastErr = 0;
     bool connectedImmediately = false;
@@ -533,12 +536,16 @@ bool CConnection::connect(const char* host, unsigned int port) {
         ::freeaddrinfo(addrList);
 
         if (!tryStartNextEndpointLocked(newSock, lastErr, connectedImmediately)) {
+            fallbackEndpoints_.clear();
+            state_.store(State::Disconnected, std::memory_order_release);
             trace_.record("CONNECT_ERROR", lastErr, 0, port);
             return false;
         }
+        if (connectedImmediately) {
+            fallbackEndpoints_.clear();
+        }
     }
 
-    epoch_.fetch_add(1u, std::memory_order_acq_rel);
     closeNotified_ = false;
     currentHeader_.assign(static_cast<size_t>(headerSize_), 0);
     resetRecvFraming(recvBuffer_, recvReadOffset_, hasPendingHeader_, expectedBodyLength_);
@@ -554,12 +561,17 @@ bool CConnection::connect(const char* host, unsigned int port) {
 
     if (connectedImmediately) {
         State expectedState = State::Connecting;
-    if (!state_.compare_exchange_strong(expectedState, State::Connected, std::memory_order_acq_rel)) {
-        return false;
-    }
+        if (!state_.compare_exchange_strong(expectedState, State::Connected, std::memory_order_acq_rel)) {
+            closeSocketHandle();
+            return false;
+        }
         trace_.record("CONNECT_OK", 0, 0, port);
     } else {
-        state_.store(State::Connecting, std::memory_order_release);
+        State expectedState = State::Connecting;
+        if (!state_.compare_exchange_strong(expectedState, State::Connecting, std::memory_order_acq_rel)) {
+            closeSocketHandle();
+            return false;
+        }
         trace_.record("CONNECT_PENDING", lastErr, 0, port);
     }
 

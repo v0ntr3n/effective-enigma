@@ -302,7 +302,7 @@ e.washCost>0 then c=c+e.washCost[1][3]end end return c end S[4726]=S[2]S[4727]=f
 callback_close=c["callback_close"]a.heroInfo=c["heroInfo"]a:initLayout()a:setOutSideClose(true,true,true)end S[4729]=
 function(a,b,c)super.ctor(a,b,c)a.item=c.itemData a.pos=c.pos print("yxw print ---- self.pos",a.pos)a:_initLayout()end S
 [4730]=function(a,b,c)super.ctor(a,b,c)a.proxy=LegionCrossServerProxy:ins()a._data=g.databaseManager.clanIconReader:
-getAllIds()a:init()end S[4731]=function(a,b,c)for d,e in ipairs(c)do if b==e["id"]then return d,e["id"]end end return 1,
+getAllIds()a:init()end S[4731]=function(a,b,c)if type(c)~="table"or#c==0 then return 1,nil end for d,e in ipairs(c)do if b==e["id"]then return d,e["id"]end end return 1,
 c[1]["id"]end S[4732]=function(a,b,c)local d=g.mainData.heroFormationData.formationBookInfo:isIdOpen(b)if(c and not d)
 then g.alertSuspend:showAlert(lang("translate_2057"))end return d end S[4733]=function(a,b,c)local d={}d.type=g.
 modelConst.MT_NORMALEFFECT d.motion_id=b d.path=c local e=g.actionDisplayManager:getActionSprite(d)return e end S[4734]=

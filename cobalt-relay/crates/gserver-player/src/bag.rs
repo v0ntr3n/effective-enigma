@@ -291,11 +291,23 @@ pub fn default_va_item_text(class: ItemClass) -> BTreeMap<String, JsonValue> {
         ItemClass::Spirit => set_u32(&mut m, &[("reinforce_level", 1), ("reinforce_exp", 0), ("progress_level", 0), ("total_exp", 0), ("gold_rank", 0), ("dark_gold_rank", 0), ("purple_gold_rank", 0)]),
         ItemClass::Dress => set_u32(&mut m, &[("dress_level", 1), ("reinforce_level", 1), ("progress_level", 0), ("exp", 0)]),
         ItemClass::GodAnimal => {
-            set_u32(&mut m, &[("reinforce_level", 1), ("reinforce_exp", 0), ("reinforce_cost", 0), ("star_level", 0), ("progress_level", 0), ("progress_exp", 0), ("godAnimal_red_rank", 0), ("godAnimal_red_level", 0)]);
+            set_u32(&mut m, &[
+                ("reinforce_level", 1), ("reinforce_exp", 0), ("reinforce_cost", 0),
+                ("star_level", 0), ("progress_level", 0), ("progress_exp", 0),
+                ("godAnimal_red_rank", 0), ("godAnimal_red_level", 0),
+                ("route", 0), ("purple_gold_route", 0), ("color_gold_route", 0), ("nirvana_gold_route", 0),
+                ("origin_quality", 6),
+            ]);
             set_gold(&mut m);
         }
         ItemClass::TopAnimal => {
-            set_u32(&mut m, &[("reinforce_level", 1), ("reinforce_exp", 0), ("reinforce_cost", 0), ("star_level", 0), ("progress_level", 0), ("progress_exp", 0), ("topAnimal_red_rank", 0), ("topAnimal_red_level", 0)]);
+            set_u32(&mut m, &[
+                ("reinforce_level", 1), ("reinforce_exp", 0), ("reinforce_cost", 0),
+                ("star_level", 0), ("progress_level", 0), ("progress_exp", 0),
+                ("topAnimal_red_rank", 0), ("topAnimal_red_level", 0),
+                ("route", 0), ("purple_gold_route", 0), ("color_gold_route", 0), ("nirvana_gold_route", 0),
+                ("origin_quality", 11),
+            ]);
             set_gold(&mut m);
         }
         ItemClass::Brochure => {
@@ -336,7 +348,13 @@ pub struct BagItem {
 impl BagItem {
     pub fn new(gid: u32, item_id: u64, item_template_id: u32, item_num: u32, item_time: u64) -> Result<Self> {
         let (class, _) = classify_template_id(item_template_id)?;
-        Ok(Self { gid, item_id, item_template_id, item_num, item_time, item_bind: 0, va_item_text: default_va_item_text(class) })
+        let mut va_item_text = default_va_item_text(class);
+        if matches!(class, ItemClass::GodAnimal | ItemClass::TopAnimal) {
+            let origin_q = u32::from(gserver_data::AuthenticGameDb::global().item_origin_quality(item_template_id));
+            va_item_text.insert("origin_quality".into(), JsonValue::from(origin_q));
+            va_item_text.entry("route".into()).or_insert(JsonValue::Int(0));
+        }
+        Ok(Self { gid, item_id, item_template_id, item_num, item_time, item_bind: 0, va_item_text })
     }
 
     pub fn is_locked(&self) -> bool {
@@ -345,6 +363,13 @@ impl BagItem {
     }
 
     pub fn to_wire_json(&self) -> JsonValue {
+        let mut va = self.va_item_text.clone();
+        if matches!(classify_template_id(self.item_template_id), Ok((ItemClass::GodAnimal | ItemClass::TopAnimal, _))) {
+            va.entry("route".into()).or_insert(JsonValue::Int(0));
+            va.entry("origin_quality".into()).or_insert_with(|| {
+                JsonValue::from(u32::from(gserver_data::AuthenticGameDb::global().item_origin_quality(self.item_template_id)))
+            });
+        }
         jobj! {
             "gid" => self.gid,
             "item_id" => self.item_id,
@@ -352,7 +377,7 @@ impl BagItem {
             "item_num" => self.item_num,
             "item_time" => self.item_time,
             "item_bind" => self.item_bind,
-            "va_item_text" => JsonValue::Object(self.va_item_text.clone()),
+            "va_item_text" => JsonValue::Object(va),
         }
     }
 

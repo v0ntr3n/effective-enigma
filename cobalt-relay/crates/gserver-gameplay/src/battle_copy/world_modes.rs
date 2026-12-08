@@ -769,6 +769,9 @@ pub(super) fn build_boss_rush_va_copy(cleared: &BTreeSet<u32>, label: &str) -> D
                         "va_player_extra",
                         DtoValue::map([
                             ("name", DtoValue::from(format!("{label}_{id}"))),
+                            ("uname", DtoValue::from(format!("{label}_{id}"))),
+                            ("utid", DtoValue::from(1u32)),
+                            ("server_id", DtoValue::from(10_001u32)),
                             ("quality", DtoValue::from(6u32)),
                             ("fight_force", DtoValue::from(u64::from(id) * 50_000)),
                         ]),

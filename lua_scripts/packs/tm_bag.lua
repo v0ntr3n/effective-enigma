@@ -367,7 +367,7 @@ self.img_status:loadTexture(g.resPathConst.UI_BAG_HERO.."yishangzhen.png")elseif
 loadTexture(g.resPathConst.UI_BAG_HERO.."xiaohuoban.png")elseif data.buddyPos then self.img_status:loadTexture(g.resPathConst
 .UI_BAG_HERO.."zhuzhenjun.png")end else if g.mainData_TM.heroFormationData:isUnionNeedHero(data.record.id)then self.
 img_status:loadTexture(g.resPathConst.UI_BAG_HERO.."jiban.png")self.img_status:setVisible(true)if data.isNew then self.
-img_status:setVisible(false)end else self.img_status:setVisible(false)end end self.panel_unlock:setVisible(false)self:
+img_status:setVisible(false)end else self.img_status:setVisible(false)end end self.panel_unlock:setVisible(false)if self.panel_attr then self.panel_attr:setVisible(true)end self:
 addItemIcon(data)else self.lb_name:setText(data.record.name)self.lb_name:setColor(ccc3(g.qualityColourConst.
 getColourByQualityId(data.record.init_quality)))self.lb_attr:setText(data.record.qualification)self.lb_level:setText("1")self
 :addItemIcon2(data)self.img_status:setVisible(false)local htid=data.record.prototype local status=g.mainData_TM.
@@ -376,7 +376,7 @@ heroUnlockData:getHeroStatus(htid)self.panel_unlock:setVisible(true)self.img_loc
 img_activation:setVisible(status==1)self.effect_activation:setVisible(status==1)self.img_unlockBg:setVisible(true)local des=
 ""if type(data.record.achievement_id)=="table"then for k,v in ipairs(data.record.achievement_id)do local unlockRecord=g.
 databaseManager_TM.heroUnlockReader:getRowById(v)if unlockRecord then if des~=""then des=des.."\n"end des=des..tostring(
-unlockRecord.name or"")end end end self.lb_condition:setText(des)end end function addItemIcon(self,itemInfo)if self.itemIcon
+unlockRecord.name or"")end end end self.lb_condition:setText(status==1 and""or des)if self.panel_attr then self.panel_attr:setVisible(false)end end end function addItemIcon(self,itemInfo)if self.itemIcon
 ==nil then self.itemIcon=BaseHeroIcon:new()self.itemIcon:setHeroInfo(itemInfo)self.itemIcon:showNewTip()self.img_icon:
 addChild(self.itemIcon)self.itemIcon:setTouchEnabled(true)self.itemIcon:addTouchEventListener(function(sender,eventType)self:
 iconSelected(sender,eventType)end)else self.itemIcon:removeFromParentAndCleanup(true)self.itemIcon=nil self:addItemIcon(
@@ -670,7 +670,7 @@ heroTitleData.titleData[b[2]].data~=0 a.imageIsHave:setVisible(l)local m=g.datab
 priceIconFactory_TM:getPriceQualityByTypeAndID(c,0)or 1 end a.lb_name:setText(d)a.lb_name:setColor(ccc3(g.qualityColourConst.
 getColourByQualityId(e)))else a:removeChild(a.itemIcon)a:removeChild(a.imageIsHave)a.itemIcon=nil a.imageIsHave=nil a:
 addItemIcon(b)end end end)_R("game/game_TM/modules_TM/bag/components/bagItemChoose/BagItemChoosePanel",function(...)module(
-...,_SM"bag.components.bagItemChoose.BagItemChoosePanel",_PS)_M=getfenv(1)BagChooseCell=_RT
+...,_SM"bag.components.bagItemChoose.BagItemChoosePanel",_PS)super=super.super _M=getfenv(1)BagChooseCell=_RT
 "bag.components.bagItemChoose.BagChooseCell"BagChooseProxy=_RT"bag.components.bagItemChoose.BagChooseProxy"function ctor(a,b,
 c)super.ctor(a,b,c)a.proxy=BagChooseProxy:ins()a._data=c.data a._id=c.id a._sureCb=c.sureCb a._num=c.num or 1 a.
 select_max_num=c.select_max_num a.flag=c.flag a:init()end function dispose(a)a.proxy.itemChoose={}a.proxy=nil a.

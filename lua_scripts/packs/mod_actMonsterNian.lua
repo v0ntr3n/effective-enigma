@@ -63,8 +63,8 @@ enDialogProxy:showDialog(g.mainData.userdata.currentConfig.monster_nian_first_di
 _panel=g.baseJsonUI:new("UI_monster_nian_choose")a:addWidget(a._panel)a._selectSpContainer=a._panel:getUIByName("Panel_bg")a.
 _btnBack=a._panel:getUIByName("Button_back")a.restTimeLab=a._panel:getUIByName("Label_rest_time")a.restTimer=
 LessTimeLabelAdapter2:new()a.restTimer:regInfo(a.restTimeLab,a.actTimerFunc,a,a.actTimerComplete,a)a._panel:addEvent(a:
-createEventTab())a._panel:addTouchBeginSoundMap(a:createSoundTab())a._normalSp=nil a:initNormalSelectSp({type=2})local b=g.
-festivalManager:getDb(g.festivalConst.ACTIVITY_ACT_MONSTER_NIAN).endTime or 0 local c=g.timeManager:getServerTime()local d=b-
+createEventTab())a._panel:addTouchBeginSoundMap(a:createSoundTab())a._normalSp=nil a:initNormalSelectSp({type=2})local db=g.
+festivalManager:getDb(g.festivalConst.ACTIVITY_ACT_MONSTER_NIAN)local b=(db and db.endTime)or 0 local c=g.timeManager:getServerTime()local d=b-
 c if d<=0 then a.restTimeLab:setText(lang("newYear_5"))else a.restTimer:setLessTime(d)end end function actTimerFunc(a,b)a.
 restTimeLab:setText(string.format(lang("translate_2072"),g.timeUtil:getTimeString(b)))end function actTimerComplete(a,b)a.
 restTimeLab:setText(lang("newYear_5"))end function initNormalSelectSp(a,b)if not a._normalSp then a._normalSp=
