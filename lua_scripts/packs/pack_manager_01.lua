@@ -2590,13 +2590,13 @@ if not copyProxy:checkOpenNewCopy()then self:_checkRebel()else copyProxy:clearRe
 checkHasPassChapterMotion(cb)end function _levelChange(self)if self.curLv==g.mainData.userdata.level then self:
 _checkCopyDialog(function()self:_checkOpenNewCopyChapter()end)return end copyProxy:clearRebel()self._guideNodeId=nil
 self.newLv=g.mainData.userdata.level self:levelRewardOpenPanel()sendNotification(g.noteConst.LEVEL_CHANGE_NOTE,{lv=self.
-newLv})end function levelRewardOpenPanel(self)if self.newLv>self.curLv then if self.newLv==6 then g.SDKUtil.trackEvent(
+newLv})end function levelRewardOpenPanel(self)local okAdh,adh=pcall(require,"core.AutoDungeonHelper")if okAdh and adh and adh.isAnyAutoActive()then self.curLv=self.newLv return end if self.newLv>self.curLv then if self.newLv==6 then g.SDKUtil.trackEvent(
 "level_6",{uid=g.loginHash.qid,role_id=g.mainData.userdata.pid,server_id=g.mainData.userdata.server_id})end local tab=g.
 databaseManager.levelRewardReader:getIdsByConditionStr(string.format('id == "%s"',self.newLv))if#tab>0 then g.
 moduleManager.open(g.panelNameConst.levelRewardPanel,self.newLv)else Logger.showFatal("=.=策划大神，level_reward表中木有找到等级："..
 self.newLv)end end end function _levelRewardEnd(self)local function cb()local endCb=function()sendNotification(g.
 noteConst.LEVELREWARD_CLOSE_PANEL)end self:_checkRebel(endCb)end copyProxy:checkHasPassChapterMotion(cb)end function
-functionOpenPanel(self)if self.sceneNotShowTab[g.moduleManager:getCurrentSceneName()]then return end self.switchOpen=
+functionOpenPanel(self)local okAdh,adh=pcall(require,"core.AutoDungeonHelper")if okAdh and adh and adh.isAnyAutoActive()then self.switchOpen=false self.switchArray={}self.curLv=self.newLv return end if self.sceneNotShowTab[g.moduleManager:getCurrentSceneName()]then return end self.switchOpen=
 false if self.curLv==g.mainData.userdata.level and#self.switchArray==0 then self:_checkCopyDialog(function()self:
 _checkOpenNewCopyChapter()end)self:_levelRewardEnd()return end self.curLv=self.newLv local function cb()if g.mainData.
 limitLvGiftData:getDbDataByLv(g.mainData.userdata.level)then copyProxy:clearRebel()copyProxy:fightForceClose()g.

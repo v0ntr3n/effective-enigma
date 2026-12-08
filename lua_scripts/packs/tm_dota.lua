@@ -132,7 +132,7 @@ NOTE_DOTA_TIME_UPDATE_STATE,self)end if hasNotification(g.noteConst_TM.NOTE_TM_D
 g.noteConst_TM.NOTE_TM_DOTA_REFRESHFREE,self)end if hasNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESH_RANKREWARD,self)then
 removeNotification(g.noteConst_TM.NOTE_TM_DOTA_REFRESH_RANKREWARD,self)end end function dataReady(self)self:addNoter()self:
 setBind()self:loadEffect()self:_initLayout()self:update()self:initResourcesUI()self:_addBgEffect()self:sceneReady()self:
-getRankInfo()self:setStarItems()self:updateRankRedPoint()end function getRankInfo(self)self.proxy:sendRankInfo(function()self
+getRankInfo()self:setStarItems()self:updateRankRedPoint()self:_scheduleAutoDota(0.25)end function getRankInfo(self)self.proxy:sendRankInfo(function()self
 :updateRankRedPoint()end)end function _initLayout(self)g.assetManager:addSpriteFrameByName("dota")self.panel=g.baseJsonUI:
 new("UI_timeMachine_dota_main")self.lb_word1=self.panel:getUIByName("Label_word1")self.lb_word2=self.panel:getUIByName(
 "Label_word2")self.lb_resetPrice=self.panel:getUIByName("Label_resetPrice")self.lb_silver=self.panel:getUIByName(
@@ -151,7 +151,7 @@ self._redRank=self.panel:getUIByName("Image_rank_red")self:addWidget(self.panel)
 0,0))g.util.addLabelStroke(self.lb_resetTimes,ccc3(0,0,0))g.util.addLabelStroke(self.lb_resetLabel,ccc3(0,0,0))g.util.
 addLabelStroke(self.lb_resetPrice,ccc3(0,0,0))self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self
 :createTabSound())self.lb_xuanTieName:setText(lang("dota_source_tower_coin"))self:checkRewardPoint()self:
-checkEliteTimesPoint()self:checkPurgatoryTimesPoint()end function createTabEvent(self)local tab={}tab["Button_back"]=function
+checkEliteTimesPoint()self:checkPurgatoryTimesPoint()self:_initAutoDotaBtn()end function createTabEvent(self)local tab={}tab["Button_back"]=function
 ()g.moduleManager.backScene()end tab["Button_reset"]=function()self:reset()end tab["Button_sweep"]=function()self:sweeping()
 end tab["Button_add"]=function()self:addAttackTimes()end tab["Button_joss"]=function()g.linkTargetManager:linkById(138)end
 tab["Button_purgatory"]=function()self:purgatory()end tab["Button_elite"]=function()self:elite()end tab["Button_formation"]=
@@ -166,7 +166,7 @@ SOUND_UI_DIANJIBAOXIANG tab["Button_elite"]=g.soundConst.SOUND_JIAOFEI tab["Butt
 tab["Button_formation"]=g.soundConst.SOUND_TX_UI_BUZHEN tab["Button_add"]=g.soundConst.SOUND_CHAT_SEND_BTN tab["Button_help"]
 =g.soundConst.SOUND_CHAT_SEND_BTN return tab end function initResourcesUI(self)self._resourcesUI=ResourcesFreeCombineUI:new()
 self:addChild(self._resourcesUI)self._resourcesUI:regInfo({g.priceTypeConst.EXECUTION,g.priceTypeConst.COPPER})end function
-chapterChange(self)local name="chuchangyunTX"local armature=CCArmature:create(name)armature.name=name armature:setPosition(
+chapterChange(self)if self:_isAutoDotaOn()then self.proxy.isAction=false self:update()self:_scheduleAutoDota(0.15)return end local name="chuchangyunTX"local armature=CCArmature:create(name)armature.name=name armature:setPosition(
 ccp(568,320))self:addChild(armature)local callback=function()self.proxy.isAction=false self:update()end self:_clearStrongh()g
 .util:armatureNamesPlayBackCall(armature,{{"chuchangyunTX_he",1000008},{"chuchangyunTX_kai",1000007}},callback)end function
 updateResetTimes(self)if tolua.isnull(self.panel)then return end self.panel_reset:setVisible(true)self.lb_resetPrice:setText(

@@ -99,7 +99,7 @@ end)_R("game/modules/copy/CopyFightProxy",function(...)module(...,_SC"BaseProxy"
 951)_type=0 _B(_M,"essentialData",1492,"copyfightDataByType",2328)_B(_M,"checkFightData",2318,"prepareFightData",3198)
 function getAttackDataFromServer(a,b,c,d)if d==nil or type(d)~="function"then return end if c==GuideConst.FIRST_COPY_ID then
 g.network:sendMsg(g.netConst.CS_USER_BEFORE_LOGIN_FIGHT,function(b)a._drops=(type(b)=="table")and b.drop or nil d(b)end,{})
-else g.network:sendMsg(g.netConst.CS_COPY_ATTACK,function(b)a._drops=(type(b)=="table")and b.drop or nil d(b)end,{b,c})end
+else local function doAtk()g.network:sendMsg(g.netConst.CS_COPY_ATTACK,function(r)a._drops=(type(r)=="table")and r.drop or nil d(r)end,{b,c})end local c102=(not a._synced100101 and tonumber(b)==1001 and tonumber(c)==100102 and g and g.mainData and g.mainData.copyData)and g.mainData.copyData:getCopyInfoDto(100102)or nil if(not a._synced100101)and tonumber(b)==1001 and tonumber(c)==100102 and(not c102 or(tonumber(c102.starNum)or 0)==0)then a._synced100101=true g.network:sendMsg(g.netConst.CS_COPY_ATTACK,function(atk101)local adh=require("core.AutoDungeonHelper")local fp=require("game.battle.fight.FightProxy"):ins()local _,_,z101=adh.simulateBattleInPlace(fp,atk101,{isJump=true,hideFightEffect=true},nil)g.network:sendMsg(g.netConst.CS_COPY_PASS,function(p101)local stGain=(type(p101)=="table"and tonumber(p101.star))or 3 local c101=g.mainData.copyData:getCopyInfoDto(100101)if c101 and(tonumber(c101.starNum)or 0)==0 then c101:resetStarNum(stGain)end doAtk()end,{1001,100101,z101 or{}})end,{1001,100101})else doAtk()end end
 end function getAttackDrops(a)return a._drops end function setAttackDrops(a,b)a._drops=b end _B(_M,"getFormationHeros",5211)
 end)_R("game/modules/copy/CopyFresherRewardPanel",function(...)module(...,_SU"BasePanel",_PS)CopyConsts=_RM"copy.CopyConsts"
 _copyProxy=_RM("copy.CopyProxy"):ins()TemplateItem=_RS"item.TemplateItem"TemplateItemFullScreenTips=_RU
@@ -226,7 +226,7 @@ executionSpendSuccess-h.executionSpendFailed)a._newCanFightCopyIds=g.mainData.co
 :getCopyExp()a._newPassCopyId=a.curCopyId a:sendNewPassCopyId()if not f then g.mainData.heroFormationData:addExp2MajorHero(j)
 end else end a:reduceCopyLessTimes(a.curCopyId,1)if e then local q=a:caleDropsCopperNum(e)g.mainData.userdata:addCopper(q)end
 local r=function()if d then if k then l=0 for a=1,3 do l=l+k:getBitValueByIndex(a)end end d(l,j,k,c)end end if m then a:
-_dealEliteStarReward(h,n)g.moduleManager.open(g.panelNameConst.copyStarRewardPanel,{id=a.curCopyId,backCb=r})else r()end end
+_dealEliteStarReward(h,n)if g._autoCopyEnabled then r()else g.moduleManager.open(g.panelNameConst.copyStarRewardPanel,{id=a.curCopyId,backCb=r})end else r()end end
 function _dealEliteStarReward(a,b,c)for d,e in ipairs(c.starIndexChangeArr)do local f=b.starConditionRewardArr[e]g.
 rewardManager:addRewardsByFixTb(f,false)end end function getCopyExp(a)local b=g.databaseManager.copyReader:getCopyInfoById(a.
 curCopyId)return b["exp_1"],b["exp_1_hero"]*tonumber(g.mainData.userdata.level)end function _addChapterStarNum(a,b,c)if c<1
@@ -280,21 +280,7 @@ databaseManager.copyReader:getCopyInfoById(b)local d=a:getExecution()if d<c.exec
 "shen_53"));return false end local e=c.levelLimit if e and e>g.mainData.userdata.level then g.alertSuspend:showAlert(string.
 format(lang("shen_84"),e))return false end local f=a:isFirstFight(b)local h=nil if f then h=c.dropItems_first else h=c.
 dropItems end for i,j in ipairs(h)do if g.mainData.bagData:checkBagIsFullByTid(j)then return false end end return true end
-function _attackCdAlert(a)g.tipsManager:showAlertSuspend(lang("shen_85"))end function _simulateCopyBattleInPlace(a,d,baseData
-,opType)local e,f local origSend=_G.sendNotification local ok=pcall(function()_G.__script_args=_G.__script_args or{}require(
-"game.battle.fight.FightConfig")local FightOperateLogic=require("game.battle.fight.FightOperateLogic")_G.FightReportCreater=
-_G.FightReportCreater or require("game.battle.fight.FightReportCreater"):ins()_G.FightUtils=_G.FightUtils or require(
-"game.battle.fight.FightUtils"):ins()_G.FightTargetsSelecter=_G.FightTargetsSelecter or require(
-"game.battle.fight.FightTargetsSelecter"):ins()fightProxy:clearData()fightProxy:setFightData(d)fightProxy:setFightBaseData(
-baseData)fightProxy:setFightOperateType(opType)FightUtils:clearData()if type(d)=="table"and d.brid then FightUtils:
-setFightLogKeyById(d.brid)end FightReportCreater:clearData()FightReportCreater:insertServerData(d)FightReportCreater:
-insertFightBaseData(fightProxy._fightBaseData)FightReportCreater:insertRageQueue({attackRoundNum=0,skillIndex=0,fireRageType=
-0,isUserJump=true})local rep=FightReportCreater:getReport()rep.isUserJump=true _G.IS_SERVER=true _G.IS_CLIENTTEST=true _G.
-sendNotification=function()end fightProxy:clearData()fightProxy:decodeFightReport(rep,true)local oldLog=FightUtils.
-FightLogInfo local logic=FightOperateLogic:new()FightUtils.FightLogInfo=oldLog _G._FIGHTLOGIC=logic collectgarbage("stop")
-logic:start()collectgarbage("restart")collectgarbage("collect")e=FightReportCreater:getReport()e.isUserJump=true logic:stop()
-_G._FIGHTLOGIC=nil _G.IS_SERVER=false _G.IS_CLIENTTEST=false _G.sendNotification=origSend f=GameUtil:zipData(amf3.encode(e))
-end)_G._FIGHTLOGIC=nil _G.IS_SERVER=false _G.IS_CLIENTTEST=false _G.sendNotification=origSend return ok,e,f end function
+function _attackCdAlert(a)g.tipsManager:showAlertSuspend(lang("shen_85"))end function _simulateCopyBattleInPlace(a,d,baseData,opType)local adh=require("core.AutoDungeonHelper")local ok,rep,zipBytes=adh.simulateBattleInPlace(fightProxy,d,baseData,opType)return ok,rep,zipBytes end function
 fightById(a,b,c,d,e)local f=a._lastAttackTime or 0 if(b~=GuideConst.FIRST_COPY_ID)then if a:getCopyStarNum(b)==0 and a.
 _lastAttackId~=b then local h=g.databaseManager.currentConfigReader:getCopyFightCd()if g.mainData.userdata.level<=h[1][1]and
 g.timeManager:getServerTime()-f<h[1][2]then if g._autoCopyEnabled then sendNotification("AUTO_COPY_SKIP_DONE",{retry=true,

@@ -545,8 +545,7 @@ end S[3556]=S[2]S[3557]=function(a)a:_clearTyperEndTimer()if a._lbl then a._lbl:
 end S[3558]=function(a)a:_removeNote()if a._list_adapter then a._list_adapter:dispose()end a._list_adapter=nil super.
 dispose(a)end S[3559]=function(a)a:removeNoter()if a.richText then a.richText:removeFromParentAndCleanup(true)a.richText
 =nil end super:dispose()end S[3560]=function(a)a:removeRes()a:removeNote()if a.mainLVA then a.mainLVA:dispose()end super
-.clear(a)end S[3561]=function(a)g.loadingManager:showDataLoading()a._barrageProxy:enterRoom(1,function()g.loadingManager
-:hideDataLoading()end,true)end S[3562]=function(a)g.moduleManager.open(g.panelNameConst.formationHeroDetail,{a.heroInfo[
+.clear(a)end S[3561]=function(a)if rawget(_G,"IS_IN_TM")==true or not a or not a._barrageProxy then return end g.loadingManager:showDataLoading()a._barrageProxy:enterRoom(1,function()g.loadingManager:hideDataLoading()end,true)end S[3562]=function(a)g.moduleManager.open(g.panelNameConst.formationHeroDetail,{a.heroInfo[
 "hid"],0,["is_show_only_page_info"]=true})end S[3563]=function(a)g.moduleManager.open(g.panelNameConst.ployDetailPanel,{
 item=g.mainData.ployData.ployItemMap[a.id]})end S[3564]=function(a)g.network:sendMsg(a:methodName(),function(b,c)a:
 parseData(b)end,{})end S[3565]=function(a)super.backScene(a)if a._normalSp then a._normalSp:recheckData()end a._bgSound=

@@ -722,7 +722,10 @@ impl DotaTowerEngine {
             &drops,
             build_stage_extra_monsters(strongh_id, &t1, monster_lv),
         );
-        let server_dto = sim.server_attack_dto.clone();
+        let mut server_dto = sim.server_attack_dto.clone();
+        if let DtoValue::Map(ref mut m) = server_dto {
+            m.insert("appraisal".to_owned(), DtoValue::from(sim.appraisal));
+        }
         self.pending_battles.insert(
             (player.uid, mode),
             PendingDotaBattle {

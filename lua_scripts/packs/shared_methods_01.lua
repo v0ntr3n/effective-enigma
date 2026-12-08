@@ -246,7 +246,7 @@ function(a)return g.sceneNameConst.normalFightReportScene end S[511]=function(a)
 getLeftAttackTimes()end S[512]=function(a)return jointSkillCopyStronghProxy:getStronghId()end S[513]=function(a)return
 pillCopyData:getLeftAttackTimes()end S[514]=function(a)return pillCopyStronghProxy:getStronghId()end S[515]=function(a)
 return{a._chapter_id}end S[516]=function(a)return{0,PGGE_REQUEST_NUM}end S[517]=function(a,b,c)return false end S[518]=
-function(a,b,c)return 1 end S[519]=function(a,b,c,d)end S[520]=function(a)a._barrageProxy:leaveRoom()end S[521]=function
+function(a,b,c)return 1 end S[519]=function(a,b,c,d)end S[520]=function(a)if rawget(_G,"IS_IN_TM")==true or not a or not a._barrageProxy then return end a._barrageProxy:leaveRoom()end S[521]=function
 (a)a._proxy:doImpeachment()end S[522]=function(a)a._proxy:dorefuseAllApply()end S[523]=function(a)a._timeLblAdapter:
 dispose()end S[524]=function(a)a._timeLblAdapter1:dispose()end S[525]=function(a)a._tree:render()end S[526]=function(a)a
 .heroUnionEncourageInfo:setDirty()end S[527]=function(a)a.proxy.timeRefreshFlag=true end S[528]=function(a)a.proxy:

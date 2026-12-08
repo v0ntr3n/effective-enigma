@@ -326,6 +326,7 @@ end
 TMContext._savedMainGlobals={}
 TMContext._savedKeys={}
 rawset(_G,"IS_IN_TM",false)
+if type(g)=="table" then rawset(g,"_autoTmCopyEnabled",false); rawset(g,"_autoTmDotaEnabled",false) end
 return true
 end
 function TMContext.withMainGlobals(fn,...)

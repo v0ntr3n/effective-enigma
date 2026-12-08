@@ -145,18 +145,30 @@ else print(string.format("callbackName:%s, err:%s",tostring(callbackName),tostri
 if type(gTbl)=="table"and gTbl.loadingManager and type(gTbl.loadingManager.hideSwitchLoading)=="function"then pcall(gTbl.loadingManager.hideSwitchLoading,gTbl.loadingManager)end if callbackName~=nil then self:_safeHideDataLoading(callbackName)if context and context[3]==nil then self.mContext[callbackName]=nil
 if type(self._timestamp_map)=="table"then self._timestamp_map[callbackName]=nil end end end self:_refreshOldestSendTimestamp()
 local errStr=tostring(ret.err)local cbStr=tostring(callbackName):gsub("_%d+$","")
-local isCopyRpc=(cbStr=="copy.attack"or cbStr=="copy.pass"or cbStr=="copy.sweep"or cbStr=="ecopy.attack"or cbStr=="ecopy.pass"or cbStr=="ecopy.sweep")
-if isCopyRpc and((type(gTbl)=="table"and gTbl._autoCopyEnabled)or errStr=="not_enough_execution")then
+local isMainCopyRpc=(cbStr=="copy.attack"or cbStr=="copy.pass"or cbStr=="copy.sweep"or cbStr=="ecopy.attack"or cbStr=="ecopy.pass"or cbStr=="ecopy.sweep")
+local isTmCopyRpc=(cbStr=="timeMachineCopy.attack"or cbStr=="timeMachineCopy.pass"or cbStr=="timeMachineCopy.sweep"or cbStr=="tmCopy.attack"or cbStr=="tmCopy.pass"or cbStr=="tmCopy.sweep")
+local isPillRpc=string.find(cbStr,"^pillCopy%.")~=nil
+local isDgRpc=string.find(cbStr,"^darkGoldCopy%.")~=nil
+local isStatueRpc=string.find(cbStr,"^statueCopy%.")~=nil
+local autoNote=nil
+local autoKey=nil
+if isMainCopyRpc and((type(gTbl)=="table"and gTbl._autoCopyEnabled)or errStr=="not_enough_execution")then autoKey="_autoCopyEnabled";autoNote="AUTO_COPY_SKIP_DONE"
+elseif isTmCopyRpc and(type(gTbl)=="table"and gTbl._autoTmCopyEnabled)then autoKey="_autoTmCopyEnabled";autoNote="AUTO_TM_COPY_SKIP_DONE"
+elseif isPillRpc and(type(gTbl)=="table"and gTbl._autoPillCopyEnabled)then autoKey="_autoPillCopyEnabled";autoNote="AUTO_PILLCOPY_SKIP_DONE"
+elseif isDgRpc and(type(gTbl)=="table"and gTbl._autoDarkGoldCopyEnabled)then autoKey="_autoDarkGoldCopyEnabled";autoNote="AUTO_DARKGOLDCOPY_SKIP_DONE"
+elseif isStatueRpc and(type(gTbl)=="table"and gTbl._autoStatueCopyEnabled)then autoKey="_autoStatueCopyEnabled";autoNote="AUTO_STATUECOPY_SKIP_DONE"
+end
+if autoKey~=nil then
 if type(gTbl)=="table"then
 if gTbl.loadingManager and type(gTbl.loadingManager.hideSwitchLoading)=="function"then pcall(gTbl.loadingManager.hideSwitchLoading,gTbl.loadingManager)end
-local wasAuto=gTbl._autoCopyEnabled
-gTbl._autoCopyEnabled=false
+local wasAuto=gTbl[autoKey]
+gTbl[autoKey]=false
 if gTbl.alertSuspend and type(gTbl.alertSuspend.showAlert)=="function"then
-local tip=(errStr=="not_enough_execution")and(wasAuto and"Auto PB dừng: Hết thể lực!"or"Không đủ thể lực!")or(errStr=="attack_limit_reached"and"Auto PB dừng: Hết lượt đánh!"or("Auto PB dừng: "..errStr))
+local tip=(errStr=="not_enough_execution")and(wasAuto and"Auto PB dừng: Hết thể lực!"or"Không đủ thể lực!")or((errStr=="attack_limit_reached"or errStr=="no_attack_times")and"Auto PB dừng: Hết lượt đánh!"or("Auto PB dừng: "..errStr))
 pcall(gTbl.alertSuspend.showAlert,gTbl.alertSuspend,tip)
 end
 end
-if type(sendNotification)=="function"then pcall(sendNotification,"AUTO_COPY_SKIP_DONE",{success=false,stopped=true,err=errStr})end
+if autoNote and type(sendNotification)=="function"then pcall(sendNotification,autoNote,{success=false,stopped=true,err=errStr})end
 else
 local hostVal=(type(gTbl)=="table"and gTbl.host)or self.mHost or""local pidVal=(type(gTbl)=="table"and gTbl.pid)or""
 local msg=string.format("callbackName: %s\nhost:%s\npid:%s\ntoken:%s\nerr: %s",tostring(callbackName),
