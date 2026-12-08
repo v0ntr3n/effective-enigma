@@ -1,5 +1,5 @@
 local _P=require("packs.init")local _R=_P.r local _B=_P.b local _BT=_P.bt local _PS=package.seeall local _RM=_P.rm local
-_RT=_P.rt local _RS=_P.rs local _RC=_P.rc local _RU=_P.ru _R("game/game_TM/manager_TM/BagManager",function(...)module(
+_RT=_P.rt local _RS=_P.rs local _RC=_P.rc local _RU=_P.ru local function _isTMActive()local ok,tmc=pcall(require,"core.TMContext")if ok and type(tmc)=="table"then if type(tmc.isInTM)=="function"and tmc.isInTM()then return true end if type(tmc.isActive)=="function"and tmc.isActive()then return true end end local gTbl=rawget(_G,"g")return(type(gTbl)=="table"and gTbl.isTM==true)or rawget(_G,"IS_IN_TM")==true end local function _exitTMBeforeMain()if not _isTMActive()then return end local okP,mp=pcall(require,"game.game_TM.modules_TM.main.MainProxy")if okP and type(mp)=="table"and type(mp.ins)=="function"then local okI,insObj=pcall(mp.ins,mp)if okI and insObj and type(insObj.exitTimeMachine)=="function"then pcall(insObj.exitTimeMachine,insObj)end end if _isTMActive()then if type(_G.exitTimeMachine)=="function"then pcall(_G.exitTimeMachine)end local ok,tmc=pcall(require,"core.TMContext")if ok and type(tmc)=="table"and type(tmc.exit)=="function"then tmc.exit()end end end local function _isMainlineRootScene(sc)return sc=="game.modules.main.MainScene"or sc=="game.modules.login.LoginServerScene"or sc=="game.modules.login.LoginBackgroundScene"or sc=="game.modules.login.LoginSuperScene"end _R("game/game_TM/manager_TM/BagManager",function(...)module(
 ...,seeall("lib.Class"),_PS)BagConsts=_RM"bag.BagConst.BagConsts"dbBagConfig=nil _ins=nil _B(_M,"ins",951,"new",2893)
 function ctor(a,...)super.ctor(a,...)a.dbBagConfig=g.databaseManager_TM.bagDBReader:getAllBagConfig()a.bagPanels={}a.
 bagPanels[BagConsts.DB_BAG_ITEM]={g.panelNameConst_TM.bagItemPanel,1}a.bagPanels[BagConsts.DB_BAG_ARM]={g.
@@ -14,11 +14,9 @@ panelNameConst_TM.bagGodPanel,1}a.bagPanels[BagConsts.DB_BAG_GOD_FRAGMENT]={g.pa
 bagPanels[BagConsts.DB_BAG_GOD_ANIMAL]={g.panelNameConst_TM.bagGodAnimalPanel,1}a.bagPanels[BagConsts.
 DB_BAG_GOD_ANIMAL_FRAGMENT]={g.panelNameConst_TM.bagGodAnimalPanel,2}a.bagPanels[BagConsts.DB_BAG_HERO_LEGEND]={g.
 panelNameConst_TM.bagHeroLegendPanel,1}a.bagPanels[BagConsts.DB_BAG_HERO_LEGEND_FRAGMENT]={g.panelNameConst_TM.
-bagHeroLegendPanel,2}a.bagPanels[BagConsts.DB_BAG_GEM]={g.panelNameConst_TM.bagGemPanel,1}a.bagPanels[BagConsts.
-DB_BAG_YANWU]={g.panelNameConst_TM.bagYanWuPanel,1}a.bagPanels[BagConsts.DB_BAG_YANWU_SOUL]={g.panelNameConst_TM.
-bagYanWuPanel,3}a.bagPanels[BagConsts.DB_BAG_COUNSELLOR_ARM]={g.panelNameConst_TM.bagCounsellorArmPanel,3}a.openSwitchTb
+bagHeroLegendPanel,2}a.bagPanels[BagConsts.DB_BAG_GEM]={g.panelNameConst_TM.bagGemPanel,1}a.openSwitchTb
 ={}a.openSwitchTb[BagConsts.DB_BAG_PET]=g.openSwitchConst.NODE_74 a.openSwitchTb[BagConsts.DB_BAG_GOD]=g.openSwitchConst
-.NODE_94 end function findDbBagConfigById(a,b)return a.dbBagConfig[b]end _BT(_M,"openBagById",6789)end)_R(
+.NODE_94 end function findDbBagConfigById(a,b)return a.dbBagConfig[b]end function openBagById(a,b)if a.openSwitchTb[b]then if not g.mainData_TM.openSwitchData:isAlreadyOpen(a.openSwitchTb[b],true)then return false end end if b==nil then b=BagConsts.DB_BAG_ITEM end local entry=a.bagPanels[b]if not entry or not entry[1]then if g and g.alertSuspend then g.alertSuspend:showAlert(lang("openfunc_1"))end return false end g.moduleManager.open(entry[1],{index=entry[2]})return true end end)_R(
 "game/game_TM/manager_TM/BattleManager",function(...)module(...,seeall("game.manager.BattleManager"),_PS)_isTM=true _ins
 =nil _M=getfenv(1)_B(_M,"ins",4937)function createCopyJumpData(a)local b=g.mainData_TM.userdata local c=b.currentConfig[
 "copy_jump1"]local d=b.currentConfig["copy_jump2"]local e=b.currentConfig["copy_jump_lv"]local f=nil if b.level>=c[2]
@@ -85,43 +83,29 @@ LinkTargetTypeConst=require("game.game_TM.consts_TM.LinkTargetTypeConst")TownCon
 "_linkTypeCopyFirstNotFullStar",2095)function _linkTypeEliteCopyChapterSelect(a,b)if g.mainData_TM.openSwitchData:
 isAlreadyOpen(g.openSwitchConst.NODE_21,true)then g.moduleManager.open(g.panelNameConst_TM.copySelectPanel,{copyKind=
 CopyConsts.COPY_KIND_ELITE,openChapterId=b})end end function _linkTypeEliteCopyId(a,b)if g.mainData_TM.openSwitchData:
-isAlreadyOpen(g.openSwitchConst.NODE_21,true)then a:_linkTypeCopyId(b)end end _B(_M,"_linkTypeArena",3003,
+isAlreadyOpen(g.openSwitchConst.NODE_21,true)then a:_linkTypeCopyId(b)end end function _linkTypeArena(a)return a:_blockMainlineTarget()end _B(_M,
 "_linkTypeWorldBoss",2)_BT(_M,"_linkTypeMonster",1162,"_linkTypeTower",4353)function _linkDotaPurgatory(a)if not g.
-mainData.dotaData:isOpen()then local b=g.databaseManager.dotaConfigReader:getPurgatoryOpenLv()g.alertSuspend:showAlert(
-string.format(lang("translate_357"),b))return end g.moduleManager.open(g.sceneNameConst.dotaScene,nil,true)g.
-moduleManager.open(g.panelNameConst_TM.dotaPurgatoryPanel,nil,true)end _B(_M,"_linkTypeTrade",1742)_BT(_M,
+mainData_TM.dotaData:isOpen()then local b=g.databaseManager_TM.dotaConfigReader:getPurgatoryOpenLv()g.alertSuspend:showAlert(
+string.format(lang("translate_357"),b))return end g.moduleManager.open(g.sceneNameConst_TM.dotaScene,nil,true)g.
+moduleManager.open(g.panelNameConst_TM.dotaPurgatoryPanel,nil,true)end function _linkTypeTrade(a)return a:_blockMainlineTarget()end _BT(_M,
 "_linkTypeHero",1152)_B(_M,"_linkTypeHeroStrongth",203)_BT(_M,"_linkTypeHeroProgress",1119)_B(_M,"_linkTypeHeroDevelop",
-202,"_linkTypeHeroSworn",204)_BT(_M,"_linkTypeDaytask",1121,"_linkTypeAchievement",2104)_B(_M,"_linkTypeCelebrity",1725)
+202,"_linkTypeHeroSworn",204)_BT(_M,"_linkTypeDaytask",1121,"_linkTypeAchievement",2104)function _linkTypeCelebrity(a)return a:_blockMainlineTarget()end 
 _BT(_M,"_linkTypeHandbook",1151)_B(_M,"_linkTypeHandbookId",201)function _linkTypeBag(a,b)g.bagManager_TM:openBagById(b)
 end _BT(_M,"_linkTypeItemBag",1116,"_linkTypeBagEnd",2210)_B(_M,"_linkTypePlunder",205)_BT(_M,"_linkTypeDrink",1137,
-"_linkTypePosition",1168,"_linkTypeRefinery",942,"_linkTypeReborn",2218)function _linkTypeSmithyForge(a)local b=
-TownConst.BUILDING_TYPE_SMITHY local c=g.mainData.townData:getFirstBuildingIDByType(b)if c then local d=g.mainData.
-townData:getBuildingInfo(b,c)g.moduleManager.open(g.panelNameConst_TM.mainBaseUpgradePanel,{dto=d,page=TownConst.
-TOWN_PAGE_OTHER_2})else g.alertSuspend:showAlert(lang("translate_46"))end end _BT(_M,"_linkTypeBuildingList",1182)_B(_M,
-"_linkTypeTown",206)function _linkTypeMainbaseLevy(a)local b=g.mainData.townData:getBuildingInfo(TownConst.
-BUILDING_TYPE_MAINBASE,1)g.moduleManager.open(g.panelNameConst_TM.mainBaseUpgradePanel,{dto=b,page=TownConst.
-TOWN_PAGE_OTHER_1})end _BT(_M,"_linkTypeMainbaseAffair",1181)function _linkTypeWorkshopMake(a)local b=TownConst.
-BUILDING_TYPE_WORKSHOP local c=g.mainData.townData:getFirstBuildingIDByType(b)if c then local d=g.mainData.townData:
-getBuildingInfo(b,c)g.moduleManager.open(g.panelNameConst_TM.workShopUpgradePanel,{dto=d,page=TownConst.
-TOWN_PAGE_OTHER_1})else g.alertSuspend:showAlert(lang("translate_47"))end end function _linkTypeLevy(a)a:
-_linkTypeMainbaseLevy()end function _linkTypeAffaire(a)a:_linkTypeMainbaseAffair()end _BT(_M,"_linkTypeLegionJoin",1160)
+"_linkTypePosition",1168,"_linkTypeRefinery",942,"_linkTypeReborn",2218)function _linkTypeSmithyForge(a)return a:_blockMainlineTarget()end _BT(_M,"_linkTypeBuildingList",1182)_B(_M,"_linkTypeTown",206)function _linkTypeMainbaseLevy(a)return a:_blockMainlineTarget()end function _linkTypeMainbaseAffair(a)return a:_blockMainlineTarget()end function _linkTypeWorkshopMake(a)return a:_blockMainlineTarget()end function _linkTypeLevy(a)return a:_blockMainlineTarget()end function _linkTypeAffaire(a)return a:_blockMainlineTarget()end function _linkTypeLegionJoin(a)return a:_blockMainlineTarget()end 
 function _linkTypeLegionCrossServer(a)if not g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_210,
 true)then return end if g.mainData_TM.legionCrossServerData:getGuildID()then g.moduleManager.open(g.sceneNameConst_TM.
 legionCrossServerScene,nil,true)else g.moduleManager.open(g.panelNameConst_TM.legionCrossServerJoinPanel)end end _B(_M,
-"_linkTypeFindNpc",1850)function _linkTypeShop(a,b)g.shopManager:openShopById(b)end _B(_M,"_linkTypeEquipStrong",693,
-"_linkTypeEquipAdvance",692)_BT(_M,"_linkTypeRaffle",1170,"_linkTypeCampaign",1125,"_linkTypeFormation",1728)_B(_M,
-"_linkTypeShopSelect",36)_BT(_M,"_linkTypeRecharge",1189,"_linkTypeFriend",1145,"_linkTypeEquipBag",1111,
-"_linkTypeHeroBag",1119)_B(_M,"_linkTypeActivity",2)_BT(_M,"_linkTypeReward",1174)function _linkTypeAstrolabe(a)if g.
+"_linkTypeFindNpc",1850)function _linkTypeShop(a,b)(g.shopManager_TM or g.shopManager):openShopById(b)end _B(_M,"_linkTypeEquipStrong",693,
+"_linkTypeEquipAdvance",692)function _linkTypeRaffle(a)return a:_blockMainlineTarget()end _BT(_M,"_linkTypeCampaign",1125,"_linkTypeFormation",1728)_B(_M,
+"_linkTypeShopSelect",36)function _linkTypeRecharge(a)return a:_blockMainlineTarget()end _BT(_M,"_linkTypeFriend",1145,"_linkTypeEquipBag",1111,
+"_linkTypeHeroBag",1119)_B(_M,"_linkTypeActivity",2)function _linkTypeReward(a)return a:_blockMainlineTarget()end function _linkTypeAstrolabe(a)if g.
 mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst_TM.NODE_20,true)then g.moduleManager.open(g.panelNameConst_TM
-.astrolabePanel)end end _BT(_M,"_linkType7dayActivity",1105)_B(_M,"_linkType7dayActivity2",1815,"_linkTypeRobTreasure",
-1738)_BT(_M,"_linkTypeActivityBox",2086,"_linkTypeActivithGrowth",2092,"_linkTypeDailyCopy",2365,
-"_linkTypeCopySelectPanel",6693,"_linkTypeGM",1146)function _linkTypeFiendBoss(a)if g.mainData_TM.userdata.fiend_close==
-true then g.alertSuspend:showAlert(lang("shen_2"))return end g.moduleManager.open(g.sceneNameConst.bossScene,nil,true)
-end _B(_M,"_linkTypeRebel",1737)_BT(_M,"_linkTypeJiangxin",4209)_B(_M,"_linkTypeMainScene",1191)_BT(_M,
-"_linkTypeRankList",1172,"_linkTypeRankListById",2476)_B(_M,"_linkTypeMine",1736)_BT(_M,"_linkTypeMail",2366)_B(_M,
-"_linkTypeLegionScene",1812)_BT(_M,"_linkTypeOnlineReward",2088)_B(_M,"_linkTypeDiscover",6519)_BT(_M,
-"_linkTypeOnlineReward1",1164,"_linkTypeOnlineReward2",1163,"_linkTypeOnlineReward3",1165)function
-_linkTypeTreasureCompose(a)g.decomposeManager:openLinkById(6)end _BT(_M,"_linkTypeTreasureBag",1909,
+.astrolabePanel)end end function _linkType7dayActivity(a)return a:_blockMainlineTarget()end function _linkType7dayActivity2(a)return a:_blockMainlineTarget()end function _linkTypeRobTreasure(a)return a:_blockMainlineTarget()end function _linkTypeActivityBox(a)return a:_blockMainlineTarget()end function _linkTypeActivithGrowth(a)return a:_blockMainlineTarget()end _BT(_M,"_linkTypeDailyCopy",2365,
+"_linkTypeCopySelectPanel",6693)function _linkTypeGM(a)return a:_blockMainlineTarget()end function _linkTypeFiendBoss(a)return a:_blockMainlineTarget()
+end function _linkTypeRebel(a)return a:_blockMainlineTarget()end _BT(_M,"_linkTypeJiangxin",4209)function _linkTypeMainScene(a)g.moduleManager.open(g.sceneNameConst_TM.mainScene)end _BT(_M,
+"_linkTypeRankList",1172,"_linkTypeRankListById",2476)function _linkTypeMine(a)return a:_blockMainlineTarget()end function _linkTypeMail(a)return a:_blockMainlineTarget()end function _linkTypeLegionScene(a)return a:_blockMainlineTarget()end function _linkTypeOnlineReward(a)return a:_blockMainlineTarget()end function _linkTypeDiscover(a)return a:_blockMainlineTarget()end function _linkTypeOnlineReward1(a)return a:_blockMainlineTarget()end function _linkTypeOnlineReward2(a)return a:_blockMainlineTarget()end function _linkTypeOnlineReward3(a)return a:_blockMainlineTarget()end function
+_linkTypeTreasureCompose(a)(g.decomposeManager_TM or g.decomposeManager):openLinkById(6)end _BT(_M,"_linkTypeTreasureBag",1909,
 "_linkTypeAwakeTreasureBag",1907,"_linkTypeOpenBox",1166,"_linkTypeFormationReccomend",2102,"_linkTypeLimitLvGift",2166,
 "_linkTypeBuyCoin",1506,"_linkTypeFcStrengthen",1509,"_linkTypeOpenFunc",2477,"_linkTypeFirstGift",2473,"_linkTypeSwap",
 1845,"_linkTypeRaffleVip",1508,"_linkTypeDelFeedback",1505)function _linkTypeActStar(a)if g.mainData.starLevelData:
@@ -147,7 +131,7 @@ _linkTypeGodArmBag(a)if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchC
 "game.modules.bag.BagConst.BagConsts")g.bagManager_TM:openBagById(b.DB_BAG_GOD)end end _BT(_M,"_linkTypeGodArmCopy",1148
 ,"_linkTypeActivity45",2090,"_linkTypeGodArmRaffle",1149)function _linkTypeRaffleReview(a)g.moduleManager.open(g.
 panelNameConst_TM.raffleReviewPanel,{type=2,heroIds=g.mainData.heroBookData:getRecoIds()})end _BT(_M,
-"_linkTypeGodArmBook",2099,"_linkTypeSwapRed",1178,"_linkTypeMainHandBook",2096,"_linkTypeFashionBook",2100)_B(_M,
+"_linkTypeGodArmBook",2099,"_linkTypeSwapRed",1178,"_linkTypeMainHandBook",2096)function _linkTypeFashionBook(a)g.moduleManager.open(g.panelNameConst_TM.fashionBookPanel)end _B(_M,
 "_linkTypeAwakeCopy",1809)_BT(_M,"_linkTypeAwakeCopyMyinvite",1109)_B(_M,"_linkTypeTopKing",1741)function _linkTypeJoss(
 a)if g.mainData_TM.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_101,true)then g.moduleManager.open(g.
 sceneNameConst.jossScene,nil,true)end end function _linkTypeGodAnimalBag(a)if g.mainData_TM.openSwitchData:
@@ -515,7 +499,7 @@ _linkTreasureBox a._linkMap[LinkTargetTypeConst.TARGET_TYPE_TM_TREASURE]=a._link
 TARGET_TYPE_TM_TREASURE_SHOP]=a._linkTreasureShop a._linkMap[LinkTargetTypeConst.TARGET_TYPE_TM_LEGION_BOSS]=a.
 _linkTypeCleanBattleBoss a._linkMap[LinkTargetTypeConst.TARGET_TYPE_TM_SUPERMAP]=a._linkTMSuperMap a._linkMap[
 LinkTargetTypeConst.TARGET_TYPE_TM_PLOYGIFT]=a._linkTMPloyGift a._linkMap[LinkTargetTypeConst.TARGET_TYPE_TM_AD]=a.
-_linkTMAD end _B(_M,"link",5187,"linkById",5441,"getLinkType",1259,"getFindNpcType",38)end)_R(
+_linkTMAD a._tmAllowedTargets={[LinkTargetTypeConst.TARGET_TYPE_5]=true,[LinkTargetTypeConst.TARGET_TYPE_6]=true,[LinkTargetTypeConst.TARGET_TYPE_COPY]=true,[LinkTargetTypeConst.TARGET_TYPE_COPY_CHAPTER]=true,[LinkTargetTypeConst.TARGET_TYPE_COPY_ID]=true,[LinkTargetTypeConst.TARGET_TYPE_COPY_FIRST_NOT_FULL_STAR]=true,[LinkTargetTypeConst.TARGET_TYPE_ELITE_CHAPTER_SELECT]=true,[LinkTargetTypeConst.TARGET_TYPE_ELITE_COPY]=true,[LinkTargetTypeConst.TARGET_TYPE_DAILY_COPY]=true,[LinkTargetTypeConst.TARGET_TYPE_COPY_SELECT]=true,[LinkTargetTypeConst.TARGET_TYPE_TOWER]=true,[LinkTargetTypeConst.TARGET_DOTA_PURGATORY]=true,[LinkTargetTypeConst.TARGET_TYPE_HERO]=true,[LinkTargetTypeConst.TARGET_TYPE_HERO_PROGRESS]=true,[LinkTargetTypeConst.TARGET_TYPE_DAYTASK]=true,[LinkTargetTypeConst.TARGET_TYPE_BAG]=true,[LinkTargetTypeConst.TARGET_TYPE_ITEM_BAG]=true,[LinkTargetTypeConst.TARGET_TYPE_EQUIP_BAG]=true,[LinkTargetTypeConst.TARGET_TYPE_HERO_BAG]=true,[LinkTargetTypeConst.TARGET_TYPE_TREASURE_BAG]=true,[LinkTargetTypeConst.TARGET_TYPE_AWAKE_TREASURE_BAG]=true,[LinkTargetTypeConst.TARGET_TYPE_PET_BAG]=true,[LinkTargetTypeConst.TARGET_TYPE_GOD_ARM_BAG]=true,[LinkTargetTypeConst.TARGET_TYPE_REFINERY]=true,[LinkTargetTypeConst.TARGET_TYPE_TREASURE_COMPOSE]=true,[LinkTargetTypeConst.TARGET_TYPE_FORMATION]=true,[LinkTargetTypeConst.TARGET_TYPE_JIANGXIN]=true,[LinkTargetTypeConst.TARGET_TYPE_FIND_NPC]=true,[LinkTargetTypeConst.TARGET_TYPE_SHOP]=true,[LinkTargetTypeConst.TARGET_TYPE_SHOP_SELECT]=true,[LinkTargetTypeConst.TARGET_TYPE_CAMPAIGN]=true,[LinkTargetTypeConst.TARGET_TYPE_FRIEND]=true,[LinkTargetTypeConst.TARGET_TYPE_ASTROLABE]=true,[LinkTargetTypeConst.TARGET_TYPE_MAIN_SCENE]=true,[LinkTargetTypeConst.TARGET_TYPE_RANKLIST]=true,[LinkTargetTypeConst.TARGET_TYPE_RANKLIST_BY_ID]=true,[LinkTargetTypeConst.TARGET_TYPE_PLAYER_TITLE]=true,[LinkTargetTypeConst.TARGET_TYPE_COLLECTION]=true,[LinkTargetTypeConst.TARGET_TYPE_PLOY_MAIN]=true,[LinkTargetTypeConst.TARGET_GREAT_SEAL]=true,[LinkTargetTypeConst.TARGET_TYPE_FASHION_BOOK]=true,[LinkTargetTypeConst.TARGET_TYPE_LEGION_CROSS_SERVER]=true,[LinkTargetTypeConst.TARGET_TYPE_LEGIONCROSS_FREIGHT]=true,[LinkTargetTypeConst.TARGET_TYPE_LEGIONCROSS_FREIGHT_BUY]=true,[LinkTargetTypeConst.TARGET_TYPE_TM_ARENA]=true,[LinkTargetTypeConst.TARGET_TYPE_WORLDCHAMPION]=true,[LinkTargetTypeConst.TARGET_TYPE_TIMEMACHINE_SHOP]=true,[LinkTargetTypeConst.TARGET_TYPE_TM_TRADERSHOP]=true,[LinkTargetTypeConst.TARGET_TYPE_TM_KAIBAOXIANG]=true,[LinkTargetTypeConst.TARGET_TYPE_TM_TREASURE]=true,[LinkTargetTypeConst.TARGET_TYPE_TM_TREASURE_SHOP]=true,[LinkTargetTypeConst.TARGET_TYPE_TM_LEGION_BOSS]=true,[LinkTargetTypeConst.TARGET_TYPE_TM_SUPERMAP]=true,[LinkTargetTypeConst.TARGET_TYPE_TM_PLOYGIFT]=true,[LinkTargetTypeConst.TARGET_TYPE_TM_AD]=true,}end function _blockMainlineTarget(a)if g and g.alertSuspend then g.alertSuspend:showAlert(lang("openfunc_1"))end return false end function link(a,b,c,d)if not b then return false end if not(a._tmAllowedTargets and a._tmAllowedTargets[b])then return a:_blockMainlineTarget()end local e=a._linkMap and a._linkMap[b]if not e then return a:_blockMainlineTarget()end e(a,c,d)if b~=LinkTargetTypeConst.TARGET_TYPE_ARENA and d then d()end return true end function linkById(a,b,c,d)if b==nil then return false end local e=LinkTargetTypeConst.TARGET_TYPE_IDS[tonumber(b)or b]if e==nil then return a:_blockMainlineTarget()end return a:link(e,c,d)end function gotoTarget(a,b,c,d)if type(b)=="number"or tonumber(b)~=nil then return a:linkById(tonumber(b)or b,c,d)end return a:link(b,c,d)end _B(_M,"getLinkType",1259,"getFindNpcType",38)end)_R(
 "game/game_TM/manager_TM/MainRedPointManager",function(...)module(...,seeall("game.manager.MainRedPointManager"),_PS)
 _isTM=true _ins=nil _M=getfenv(1)_B(_M,"ins",4937)function onBagChange(a)g.mainData_TM.ployData:checkRedPoint()g.
 mainData_TM.collectionData:checkRedPoint()g.mainData_TM.greatSealData:checkRedPoint(true)end end)_R(
@@ -1110,10 +1094,9 @@ shopConst.SHOP_TYPE_TOWER]=g.panelNameConst_TM.towerShopPanel a.shopPanels[g.sho
 panelNameConst_TM.treasureShopPanel a.shopBuyPanel[g.shopConst.SHOP_TYPE_TOWER]=g.panelNameConst_TM.towerShopBuyPanel a.
 shopBuyPanel[g.shopConst_TM.SHOP_TYPE_TREASURE]=g.panelNameConst_TM.treasureShopBuyPanel end function
 findDBShopConfigById(a,b)return a.dbShopConfig[b]end _B(_M,"findDBShopItem",4676,"getDBShopItems",3117)function
-openShopById(a,b)local c=a:findDBShopConfigById(b)if c==nil then b=g.shopConst.SHOP_TYPE_GOLD c=a:findDBShopConfigById(b
-)end if c.function_node_id and c.function_node_id~=156 then if not g.mainData_TM.openSwitchData:isAlreadyOpen(c.
-function_node_id,true)then return false end end if c.shop_type==g.shopConst.SHOP_TYPE_2 then g.linkTargetManager:
-linkById(c.shop_link_target_id)else g.moduleManager.open(a.shopPanels[b],nil,true)end return true end function
+openShopById(a,b)local c=a:findDBShopConfigById(b)if c==nil then if g and g.alertSuspend then g.alertSuspend:showAlert(lang("openfunc_1"))end return false end if c.function_node_id and c.function_node_id~=156 then if not g.mainData_TM.openSwitchData:isAlreadyOpen(c.
+function_node_id,true)then return false end end if c.shop_type==g.shopConst.SHOP_TYPE_2 then (g.linkTargetManager_TM or g.linkTargetManager):
+linkById(c.shop_link_target_id)else if not a.shopPanels[b]then if g and g.alertSuspend then g.alertSuspend:showAlert(lang("openfunc_1"))end return false end g.moduleManager.open(a.shopPanels[b],nil,true)end return true end function
 getShopEnterData(a)local b={}for c,d in pairs(a.dbShopConfig)do if d.sort_id then table.insert(b,d)end end table.sort(b,
 function(a,b)if a.sort_id~=b.sort_id then return a.sort_id<b.sort_id end end)return b end function getShopRes(a,b)if b==
 g.shopConst.SHOP_TYPE_ARENA then return g.priceTypeConst.ARENA_COIN elseif b==g.shopConst.SHOP_TYPE_SOUL then return g.
@@ -1685,8 +1668,8 @@ true a._quitConfig[g.sceneNameConst.loginServerScene]=true end function continue
 moduleManagerController local c=g.moduleManager:getCurrentSceneName()local d=b.panelManager:getAllPanelByCurScene(c,true
 )local e=d[1]if e then local f=e:getName()if a._pauseConfig[f]then return true end if e.backKeyclosePanel then e:
 backKeyclosePanel()elseif e.close then e:close()else if f then g.moduleManager.close(f)end end else d=b.sceneManager.
-sceneMap if a._pauseConfig[c]then if a._quitConfig[c]then return false else return true end else if(not d)or#d<=1 then g
-.moduleManager.open(g.sceneNameConst.mainScene)else local h=b.sceneManager:getCurrentScene()if h and h.backKeycloseScene
+sceneMap if a._pauseConfig[c]then if a._quitConfig[c]then return false else return true end else if(not d)or#d<=1 then _exitTMBeforeMain()g
+.moduleManager.open((g.sceneNameConst and g.sceneNameConst.mainScene)or"game.modules.main.MainScene")else local prevEntry=d[#d-1]local prevPath=prevEntry and prevEntry.path if _isMainlineRootScene(prevPath)then _exitTMBeforeMain()end local h=b.sceneManager:getCurrentScene()if h and h.backKeycloseScene
 then h:backKeycloseScene()else g.moduleManager.backScene()end end end end return true end function ctor(a)super.ctor(a)a
 ._exitTime=0 a._isPause=false a:_initPauseConfig()a:_initQuitConfig()a:addNoter()end function addNoter(a)
 regNotification(g.noteConst.NOTE_BACK_KEY_CLICK,a.KeyBackHandler,a)end function KeyBackHandler(a,b)if b.data==
@@ -3266,17 +3249,17 @@ menuConst sendNotification(f.NOTE_TOWN_MAIN_MENU_SHOW_RED_POINT,a.redPointTab[c[
 moduleManagerController or require("game.manager.ModuleManagerController"):new()function forceCloseAllPanelByName(a)
 moduleManagerController:forceCloseAllPanelByName(a)end function forceCloseAllPanel(a)moduleManagerController:
 forceCloseAllPanel()end function getAllPriorityInfo()return moduleManagerController:getAllPriorityInfo()end function
-getTopPanelOrSceneName()return moduleManagerController:getTopPanelOrSceneName()end function open(a,b,c,d,e)initData()if
+getTopPanelOrSceneName()return moduleManagerController:getTopPanelOrSceneName()end local function _isAllowedTMScene(sc)return type(sc)=="string"and(string.find(sc,"^game%.game_TM%.")~=nil or string.find(sc,"^game%.modules%.fight%.scene%.")~=nil or(moduleMap_TM~=nil and moduleMap_TM[sc]~=nil)or sc=="game.modules.test.MainTestScene")end function open(a,b,c,d,e)if _isMainlineRootScene(a)then _exitTMBeforeMain()end initData()if
 a==nil then Logger.showFatal("打开的界面名称不能为nil");return false end if g and g.panelNameConst and a==g.panelNameConst.actMonsterNianPanel and g.sceneNameConst and g.sceneNameConst.actMonsterNianScene then a=g.sceneNameConst.actMonsterNianScene elseif g and g.sceneNameConst and a==g.sceneNameConst.robTreasureScene and g.panelNameConst and g.panelNameConst.bagTreasurePanel then a=g.panelNameConst.bagTreasurePanel end local f=moduleMap[a]if f==nil then Logger.showFatal(
-"ModuleManager中没有找到面板的配置，名字为："..a);return false end if moduleManagerController:checkSwitchNode(f.switchNode)==false then
-return false end local okMod,modOrErr=pcall(require,a)if not okMod then Logger.showWarning("[ModuleManager] unshipped module %s: %s",tostring(a),tostring(modOrErr))if g and g.alertSuspend then g.alertSuspend:showAlert(lang("activity_11"))end return false end local fn=f.openMode if fn~=nil then fn(a,b,c,d,e)return true end Logger.showFatal("没有找到面板，名字为："..tostring(
+"ModuleManager中没有找到面板的配置，名字为："..a);return false end if _isTMActive()and f.openMode==openScene and not _isAllowedTMScene(a)then if g and g.alertSuspend then g.alertSuspend:showAlert(lang("openfunc_1"))end return false end if moduleManagerController:checkSwitchNode(f.switchNode)==false then
+return false end local okMod,modOrErr=pcall(require,a)if not okMod then Logger.showWarning("[ModuleManager] unshipped module %s: %s",tostring(a),tostring(modOrErr))if g and g.alertSuspend then g.alertSuspend:showAlert(lang("activity_11"))end return false end local fn=f.openMode if fn~=nil then local r=fn(a,b,c,d,e)if r==false then return false end return true end Logger.showFatal("没有找到面板，名字为："..tostring(
 a).."请在MouduleManager的initdata中添加,并检查物理路径是否正确")end function close(a)if a==nil then Logger.showFatal("关闭的界面名称不能为nil");
 return false end local b=moduleMap[a]if b==nil then Logger.showFatal("没有找到面板，名字为："..a);return false end local c=b.
 openMode if c~=nil then moduleManagerController:closePanel(a)return true end Logger.showFatal("没有找到面板，名字为："..a)return
 false end function checkHasOpenPanel(a,b)return moduleManagerController:checkHasOpenPanel(b)end function
 checkIsFullScreenPanel(a)return moduleMap[a].isFullScreen end function checkCanShowBarrage(a,b)if b then if
 checkIsFullScreenPanel(a)then return moduleMap[a].notLeaveBarrage end else return moduleMap[a].notLeaveBarrage end
-return true end function openScene(a,b,c,d,e)_nextSceneName=a;_lastOpenedSceneName=a local f=moduleMap[a]if not f then _nextSceneName=nil;if g and g.loadingManager and g.loadingManager.hideSwitchLoading then pcall(g.loadingManager.hideSwitchLoading,g.loadingManager)end return false end local ok,err=xpcall(function()if d==nil then moduleManagerController:openScene(a,b,c,f.isNotShowSwitchLoading,e)else moduleManagerController:openScene(a,b,c,d,e)end end,__G__TRACKBACK__ or debug.traceback)_nextSceneName=nil if not ok and g and g.loadingManager and g.loadingManager.hideSwitchLoading then pcall(g.loadingManager.hideSwitchLoading,g.loadingManager)end sendNotification(g.noteConst.SCENE_CHANGE_NOTE)end function backScene()moduleManagerController:backScene()
+return true end function openScene(a,b,c,d,e)if _isMainlineRootScene(a)then _exitTMBeforeMain()elseif _isTMActive()and not _isAllowedTMScene(a)then if g and g.alertSuspend then g.alertSuspend:showAlert(lang("openfunc_1"))end return false end _nextSceneName=a;_lastOpenedSceneName=a local f=moduleMap[a]if not f then _nextSceneName=nil;if g and g.loadingManager and g.loadingManager.hideSwitchLoading then pcall(g.loadingManager.hideSwitchLoading,g.loadingManager)end return false end local ok,err=xpcall(function()if d==nil then moduleManagerController:openScene(a,b,c,f.isNotShowSwitchLoading,e)else moduleManagerController:openScene(a,b,c,d,e)end end,__G__TRACKBACK__ or debug.traceback)_nextSceneName=nil if not ok and g and g.loadingManager and g.loadingManager.hideSwitchLoading then pcall(g.loadingManager.hideSwitchLoading,g.loadingManager)end sendNotification(g.noteConst.SCENE_CHANGE_NOTE)end function backScene()moduleManagerController:backScene()
 sendNotification(g.noteConst.SCENE_CHANGE_NOTE)end function openPanel(a,b)moduleManagerController:openPanel(a,b)end
 function popupPanel(a,b)moduleManagerController:popupPanel(a,b)end function initData()if moduleMap~=nil then return true
 end moduleMap=moduleMap or{}moduleMap[g.sceneNameConst.mainScene]={openMode=openScene,isNotShowSwitchLoading=true}
@@ -4563,7 +4546,7 @@ conflictMap+1]={g.panelNameConst.copyInfo,g.panelNameConst.copySweepPanel}confli
 copyOneKeySweepPanel,g.panelNameConst.bagGuidePanel}conflictMap[#conflictMap+1]={g.panelNameConst.copyOneKeySweepPanel,g
 .panelNameConst.copyOneKeySweepConfigPanel}moduleManagerController:regConflictMap(conflictMap)end function
 getCurrentSceneName(a)return moduleManagerController:getCurSceneName()end moduleMap_TM=nil conflictMap_TM=nil function
-initTMData(a,b,c)initTMModuleMap(b)_initTMConflictData(c)end function initTMModuleMap(a)if moduleMap_TM~=nil then return
+initTMData(a,b,c)if moduleMap==nil then initData()end if conflictMap==nil then _initConflictData()end initTMModuleMap(b)_initTMConflictData(c)end function initTMModuleMap(a)if moduleMap_TM~=nil then return
 true end moduleMap_TM={}for b,c in pairs(a)do moduleMap_TM[b]=c moduleMap[b]=c end end function _initTMConflictData(a)if
 conflictMap_TM~=nil then return true end conflictMap_TM={}for b,c in pairs(a)do conflictMap_TM[b]=c conflictMap[b]=c end
 moduleManagerController:addRegConflictMap(conflictMap_TM)end _B(_M,"uninstallTMData",2)end)_R(
@@ -4933,7 +4916,7 @@ MAIN_MENU_HUANGCHENG,isShow=d})end function clearState(a)sendNotification(g.menu
 "lib.Class"),_PS)currentScene=nil sceneMap=nil currentSceneName=nil function new(a)local b=super.new(a)b.sceneMap={}
 return b end function getAllPriorityInfo(a)local b={}for c,d in ipairs(a.sceneMap)do local e=d.scene b[#b+1]=string.
 format("----%s====%d",d.path,e:getTouchPriority())end return b end function fixedTimeRefreshView(a)for b,c in ipairs(a.
-sceneMap)do c.scene:fixedTimeRefreshView()end end function open(a,b,c,d,e,f)if a.currentSceneName==b then return false
+sceneMap)do c.scene:fixedTimeRefreshView()end end function open(a,b,c,d,e,f)if _isMainlineRootScene(b)then _exitTMBeforeMain()end if a.currentSceneName==b then return false
 end if a:_checkIsOpened(b)then while true do local h=a.sceneMap[#a.sceneMap]local i=h.scene if h.path~=b then table.
 remove(a.sceneMap,#a.sceneMap)if i~=nil and not(tolua and tolua.isnull and tolua.isnull(i))then i:dispose()i=tolua.cast(
 i,"CCLayer")if i~=nil and not(tolua and tolua.isnull and tolua.isnull(i))then i:removeFromParentAndCleanup(true)end i=
@@ -4951,8 +4934,8 @@ _sceneChangedCb(a,b)if b~=true then a:disposeCurrentScene()else a:hideCurrentSce
 true end end return false end function setCurrentScene(a,b,c)a.currentScene=b a.currentSceneName=c end function
 getCurrentScene(a)return a.currentScene end function getCurrentSceneName(a)return a.currentSceneName end function
 hideCurrentScene(a)if a.currentScene then a.currentScene:hideScene()a.currentScene:setVisible(false)a.currentScene:
-setTouchEnabled(false)end end function closeCurrentScene(a)a:disposeCurrentScene()if#a.sceneMap>0 then local b=a.
-sceneMap[#a.sceneMap]a:setCurrentScene(b.scene,b.path)b.scene:setVisible(true)b.scene:setTouchEnabled(true)a.
+setTouchEnabled(false)end end function closeCurrentScene(a)local nextEntry=(#a.sceneMap>1)and a.sceneMap[#a.sceneMap-1]or nil if nextEntry and _isMainlineRootScene(nextEntry.path)then _exitTMBeforeMain()end a:disposeCurrentScene()if#a.sceneMap>0 then local b=a.
+sceneMap[#a.sceneMap]if _isMainlineRootScene(b.path)then _exitTMBeforeMain()end a:setCurrentScene(b.scene,b.path)b.scene:setVisible(true)b.scene:setTouchEnabled(true)a.
 currentScene:backScene()else Logger.showFatal("已经没有可显示的scene，设计出错啦，终于见底了吧！！！")end end function disposeCurrentScene(a)if
 a.currentScene~=nil then for b=#a.sceneMap,1,-1 do if a.currentScene==a.sceneMap[b].scene then table.remove(a.sceneMap,b
 )end end if not(tolua and tolua.isnull and tolua.isnull(a.currentScene))then a.currentScene:dispose()end local c=tolua.

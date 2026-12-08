@@ -2129,6 +2129,8 @@ pub fn try_handle_event_or_pay_rpc(
     now_ts: u64,
 ) -> Option<Result<PlayerRpcSuccess, String>> {
     let now_i64 = now_ts as i64;
+    let prev_tm_scope = store.is_tm_scope();
+    let is_tm = is_tm || prev_tm_scope;
     let mut ctx = RpcCtx {
         store,
         gameplay,
@@ -2150,18 +2152,34 @@ pub fn try_handle_event_or_pay_rpc(
         "activity.getActivityConf" => rpc_ok(dto_to_amf3(&ctx.gameplay.events_db.build_activity_conf_dto(now_ts), false)),
 
         "ployGift.getInfo" | "tmPloyGift.getInfo" => {
-            ctx.store.set_tm_scope(true);
-            ctx.read_profile(|p| {
-                let saved = p.va_config.get("tm_ploy_gift_buy_info").and_then(PlayerJson::as_object);
+            let has_tm = ctx
+                .store
+                .get_main_player(uid)
+                .is_some_and(|mp| mp.tm_profile.is_some());
+            if prev_tm_scope && !has_tm {
+                return rpc_err("tm_user_not_created");
+            }
+            if has_tm {
+                ctx.store.set_tm_scope(true);
+                let out = ctx.read_profile(|p| {
+                    let saved = p.va_config.get("tm_ploy_gift_buy_info").and_then(PlayerJson::as_object);
+                    let buy_info: Vec<(String, Value)> = (1u32..=31)
+                        .map(|id| {
+                            let k = id.to_string();
+                            let cnt = saved.and_then(|m| m.get(&k)).and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
+                            (k, Value::Int(cnt))
+                        })
+                        .collect();
+                    vmap!("buy_info" => Value::map(buy_info))
+                });
+                ctx.store.set_tm_scope(prev_tm_scope);
+                out
+            } else {
                 let buy_info: Vec<(String, Value)> = (1u32..=31)
-                    .map(|id| {
-                        let k = id.to_string();
-                        let cnt = saved.and_then(|m| m.get(&k)).and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
-                        (k, Value::Int(cnt))
-                    })
+                    .map(|id| (id.to_string(), Value::Int(0)))
                     .collect();
-                vmap!("buy_info" => Value::map(buy_info))
-            })
+                rpc_ok(vmap!("buy_info" => Value::map(buy_info)))
+            }
         }
 
         "activityWeekGift.getInfo" => ctx.mutate_quiet(|p| {
@@ -2198,8 +2216,13 @@ pub fn try_handle_event_or_pay_rpc(
         // ====================================================================
         "pay.instantBuy" => {
             let params = parse_instant_buy_params(req);
+            let has_tm = ctx
+                .store
+                .get_main_player(uid)
+                .is_some_and(|mp| mp.tm_profile.is_some());
             let effective_is_tm = is_tm || matches!(params.buy_type, 23 | 26 | 31);
-            ctx.store.set_tm_scope(effective_is_tm);
+            let target_tm_scope = prev_tm_scope || (effective_is_tm && has_tm);
+            ctx.store.set_tm_scope(target_tm_scope);
             let gold_equiv = resolve_instant_buy_nb(&params, effective_is_tm).max(1);
             let mut delta = BagDelta::new();
             let mut summoned_hids = Vec::new();
@@ -2424,7 +2447,12 @@ pub fn try_handle_event_or_pay_rpc(
                 }
                 Ok(())
             }) {
-                return rpc_err(map_player_err(e));
+                ctx.store.set_tm_scope(prev_tm_scope);
+                let code = e
+                    .wire_error_code()
+                    .map(ToOwned::to_owned)
+                    .unwrap_or_else(|| map_player_err(e));
+                return rpc_err(code);
             }
 
             if unlocked_tm_high_fund {
@@ -2439,7 +2467,12 @@ pub fn try_handle_event_or_pay_rpc(
             }
 
             resync_gameplay_with_store(ctx.store, ctx.gameplay, ctx.data_store, uid);
-            let updated = ctx.store.get_player(uid).expect("exists");
+            let Some(updated) = ctx.store.get_player(uid).cloned() else {
+                ctx.store.set_tm_scope(prev_tm_scope);
+                return rpc_err("tm_user_not_created");
+            };
+            let updated = &updated;
+            ctx.store.set_tm_scope(prev_tm_scope);
             let pid = updated.pid.clone();
             let mut pushes = Vec::new();
             if let Some(hp) = build_new_heroes_env(updated, &summoned_hids, effective_is_tm, now_i64) {

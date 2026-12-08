@@ -14,8 +14,8 @@ struct M3Tables {
 
 static TABLES: LazyLock<M3Tables> = LazyLock::new(|| {
     let mut t = M3Tables {
-        monster_skill_pairs: Vec::with_capacity(384),
-        monster_skill_index: Vec::with_capacity(27_100),
+        monster_skill_pairs: Vec::with_capacity(400),
+        monster_skill_index: Vec::with_capacity(48_000),
         stage_extra_monsters: Vec::with_capacity(24),
         function_node_rules: Vec::with_capacity(270),
         tm_function_node_rules: Vec::with_capacity(260),
@@ -35,18 +35,28 @@ static TABLES: LazyLock<M3Tables> = LazyLock::new(|| {
         let mut it = line.split('\t');
         match sec {
             "MONSTER_SKILL_PAIRS" => {
-                if let (Some(a), Some(b)) = (it.next().and_then(|s| s.parse().ok()), it.next().and_then(|s| s.parse().ok())) {
+                if let (Some(a), Some(b)) = (
+                    it.next().and_then(|s| s.parse().ok()),
+                    it.next().and_then(|s| s.parse().ok()),
+                ) {
                     t.monster_skill_pairs.push((a, b));
                 }
             }
             "MONSTER_SKILL_INDEX" => {
-                if let (Some(a), Some(b)) = (it.next().and_then(|s| s.parse().ok()), it.next().and_then(|s| s.parse().ok())) {
+                if let (Some(a), Some(b)) = (
+                    it.next().and_then(|s| s.parse().ok()),
+                    it.next().and_then(|s| s.parse().ok()),
+                ) {
                     t.monster_skill_index.push((a, b));
                 }
             }
             "STAGE_EXTRA_MONSTERS" => {
-                if let (Some(sid), Some(mids)) = (it.next().and_then(|s| s.parse().ok()), it.next()) {
-                    t.stage_extra_monsters.push((sid, mids.split(',').filter_map(|s| s.parse().ok()).collect()));
+                if let (Some(sid), Some(mids)) = (it.next().and_then(|s| s.parse().ok()), it.next())
+                {
+                    t.stage_extra_monsters.push((
+                        sid,
+                        mids.split(',').filter_map(|s| s.parse().ok()).collect(),
+                    ));
                 }
             }
             "FUNCTION_NODE_RULES" | "TM_FUNCTION_NODE_RULES" => {
@@ -63,7 +73,10 @@ static TABLES: LazyLock<M3Tables> = LazyLock::new(|| {
                 }
             }
             "STRONGH_DAILY_LIMITS" | "TM_STRONGH_DAILY_LIMITS" => {
-                if let (Some(a), Some(b)) = (it.next().and_then(|s| s.parse().ok()), it.next().and_then(|s| s.parse().ok())) {
+                if let (Some(a), Some(b)) = (
+                    it.next().and_then(|s| s.parse().ok()),
+                    it.next().and_then(|s| s.parse().ok()),
+                ) {
                     if sec == "STRONGH_DAILY_LIMITS" {
                         t.strongh_daily_limits.push((a, b));
                     } else {

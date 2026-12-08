@@ -36,6 +36,7 @@
 #include "diagnostics/CrashAndTelemetry.h"
 #include "diagnostics/UiDevToolsServer.h"
 #include "net/CNetwork.h"
+#include "platform/AccountAuthProvider.h"
 #include "platform/BTPlatform.h"
 #include "ui/Win32DesktopBridge.h"
 #include "ui/ZYWebViewWin32.h"
@@ -628,10 +629,65 @@ void AppDelegate::applicationWillQuit() {
     stopNativeSubsystemsBeforeDirectorReset();
 }
 
-void AppDelegate::restartGame() {
+void AppDelegate::restartGame(bool clearAuth) {
+    if (clearAuth) {
+        m_pendingClearAuth.store(true, std::memory_order_release);
+        clearAuthSession();
+    }
     m_pendingSoftRestart.store(true, std::memory_order_release);
     diagnostics::CrashAndTelemetry::log(
-        diagnostics::LogLevel::Info, "AppDelegate", "Soft restart scheduled via AppDelegate::restartGame()");
+        diagnostics::LogLevel::Info, "AppDelegate",
+        "Soft restart scheduled via AppDelegate::restartGame(clearAuth=%d)", clearAuth ? 1 : 0);
+}
+
+void AppDelegate::clearAuthSession() {
+    m_config.pid.clear();
+    m_config.sessionToken.clear();
+    for (const char* key : {"KESTREL_PID", "COBALT_PID", "GCLIENT_PID", "GCLIENT_ACCOUNT_PID",
+                            "KESTREL_TOKEN", "COBALT_TOKEN", "GCLIENT_TOKEN", "GCLIENT_ACCOUNT_TOKEN"}) {
+        m_config.bootstrapEnv.erase(key);
+    }
+    if (bt::Platform* platform = bt::Platform::getInstance()) {
+        platform->clearAuthSession(false);
+    }
+    if (auto* engine = ax::LuaEngine::getInstance(); engine && engine->getLuaStack()) {
+        if (lua_State* L = engine->getLuaStack()->getLuaState()) {
+            installKestrelBootstrapTable(L);
+            lua_pushboolean(L, 1);
+            lua_setglobal(L, "__KESTREL_AUTH_CLEARED__");
+        }
+    }
+}
+
+void AppDelegate::syncAuthSession(const std::string& pid,
+                                  const std::string& token,
+                                  const std::string& username) {
+    if (pid.empty()) {
+        clearAuthSession();
+        return;
+    }
+    m_config.pid = pid;
+    if (!token.empty()) m_config.sessionToken = token;
+    m_config.bootstrapEnv["GCLIENT_ACCOUNT_PID"] = pid;
+    if (m_config.bootstrapEnv.count("KESTREL_PID")) m_config.bootstrapEnv["KESTREL_PID"] = pid;
+    if (m_config.bootstrapEnv.count("COBALT_PID"))  m_config.bootstrapEnv["COBALT_PID"]  = pid;
+    if (m_config.bootstrapEnv.count("GCLIENT_PID")) m_config.bootstrapEnv["GCLIENT_PID"] = pid;
+    if (!token.empty()) {
+        m_config.bootstrapEnv["GCLIENT_ACCOUNT_TOKEN"] = token;
+        if (m_config.bootstrapEnv.count("KESTREL_TOKEN")) m_config.bootstrapEnv["KESTREL_TOKEN"] = token;
+        if (m_config.bootstrapEnv.count("COBALT_TOKEN"))  m_config.bootstrapEnv["COBALT_TOKEN"]  = token;
+        if (m_config.bootstrapEnv.count("GCLIENT_TOKEN")) m_config.bootstrapEnv["GCLIENT_TOKEN"] = token;
+    }
+    if (bt::Platform* platform = bt::Platform::getInstance()) {
+        platform->syncAccountSession(pid, token, username, true);
+    }
+    if (auto* engine = ax::LuaEngine::getInstance(); engine && engine->getLuaStack()) {
+        if (lua_State* L = engine->getLuaStack()->getLuaState()) {
+            installKestrelBootstrapTable(L);
+            lua_pushnil(L);
+            lua_setglobal(L, "__KESTREL_AUTH_CLEARED__");
+        }
+    }
 }
 
 bool AppDelegate::executeHeadlessAssetValidation() {
@@ -1146,12 +1202,84 @@ void AppDelegate::registerLuaBindings(lua_State* L) {
         return 0;
     });
 
-    const lua_CFunction requestRestartFn = [](lua_State*) -> int {
-        if (AppDelegate* app = AppDelegate::activeInstance()) app->restartGame();
+    const lua_CFunction requestRestartFn = [](lua_State* s) -> int {
+        bool clearAuth = false;
+        if (s && lua_gettop(s) >= 1) {
+            if (lua_istable(s, 1)) {
+                lua_getfield(s, 1, "clearAuth");
+                clearAuth = lua_toboolean(s, -1) != 0;
+                lua_pop(s, 1);
+            } else if (lua_isboolean(s, 1)) {
+                clearAuth = lua_toboolean(s, 1) != 0;
+            }
+        }
+        if (AppDelegate* app = AppDelegate::activeInstance()) app->restartGame(clearAuth);
+        else if (clearAuth) {
+            if (bt::Platform* plat = bt::Platform::getInstance()) plat->clearAuthSession(false);
+        }
         return 0;
     };
     setGlobalFn("__KESTREL_RESTART_GAME__", requestRestartFn);
     setGlobalFn("restartGame", requestRestartFn);
+
+    setGlobalFn("__KESTREL_CLEAR_AUTH_SESSION__", [](lua_State* s) -> int {
+        if (AppDelegate* app = AppDelegate::activeInstance()) {
+            app->clearAuthSession();
+        } else {
+            if (bt::Platform* plat = bt::Platform::getInstance()) plat->clearAuthSession(false);
+            if (s) {
+                lua_pushboolean(s, 1);
+                lua_setglobal(s, "__KESTREL_AUTH_CLEARED__");
+            }
+        }
+        return 0;
+    });
+
+    setGlobalFn("__KESTREL_SYNC_AUTH_SESSION__", [](lua_State* s) -> int {
+        const std::string pid  = gclient::lua_bind::optCString(s, 1, "");
+        const std::string tok  = gclient::lua_bind::optCString(s, 2, "");
+        const std::string user = gclient::lua_bind::optCString(s, 3, "");
+        if (AppDelegate* app = AppDelegate::activeInstance()) {
+            app->syncAuthSession(pid, tok, user);
+        } else {
+            if (bt::Platform* plat = bt::Platform::getInstance()) {
+                plat->syncAccountSession(pid, tok, user, true);
+            }
+            if (s) {
+                lua_pushnil(s);
+                lua_setglobal(s, "__KESTREL_AUTH_CLEARED__");
+            }
+        }
+        return 0;
+    });
+
+    setGlobalFn("__KESTREL_SIGN_ACCOUNT_AUTH__", [](lua_State* s) -> int {
+        const std::string username = gclient::lua_bind::optCString(s, 1, "");
+        const std::string password = gclient::lua_bind::optCString(s, 2, "");
+        std::string ts = gclient::lua_bind::optCString(s, 3, "");
+        if (ts.empty()) {
+            ts = std::to_string(std::chrono::duration_cast<std::chrono::seconds>(
+                std::chrono::system_clock::now().time_since_epoch()).count());
+        }
+        std::string passMd5, gameId, sig;
+        bt::AccountAuthProvider* accProv = nullptr;
+        std::shared_ptr<bt::IAuthProvider> provHolder;
+        if (bt::Platform* plat = bt::Platform::getInstance()) {
+            provHolder = plat->getAuthProvider();
+            accProv = dynamic_cast<bt::AccountAuthProvider*>(provHolder.get());
+        }
+        if (accProv) {
+            sig = accProv->computeAccountAuthSignature(username, password, ts, &passMd5, &gameId);
+        } else {
+            bt::AccountAuthProvider tmpProv;
+            sig = tmpProv.computeAccountAuthSignature(username, password, ts, &passMd5, &gameId);
+        }
+        lua_pushlstring(s, sig.data(), sig.size());
+        lua_pushlstring(s, passMd5.data(), passMd5.size());
+        lua_pushlstring(s, gameId.data(), gameId.size());
+        lua_pushlstring(s, ts.data(), ts.size());
+        return 4;
+    });
 
     static constexpr const char* kLuaBootstrapShim = R"LUA(
         do
@@ -1413,10 +1541,13 @@ int AppDelegate::executeBootstrapScript(ax::LuaEngine* engine, const std::string
 }
 
 void AppDelegate::performSoftRestart() {
+    const bool clearAuth = m_pendingClearAuth.exchange(false, std::memory_order_acq_rel);
+    if (clearAuth) clearAuthSession();
     const uint32_t restartNum = m_restartCount.fetch_add(1, std::memory_order_acq_rel) + 1;
     diagnostics::CrashAndTelemetry::log(
         diagnostics::LogLevel::Info, "AppDelegate",
-        "Executing soft restart #%u (skipHotupdate=%d)", restartNum, m_config.skipHotupdate ? 1 : 0);
+        "Executing soft restart #%u (skipHotupdate=%d, clearAuth=%d)",
+        restartNum, m_config.skipHotupdate ? 1 : 0, clearAuth ? 1 : 0);
 
     if (auto* audio = CocosDenshion::SimpleAudioEngine::sharedEngine()) {
         audio->stopAllEffects();
@@ -1468,6 +1599,7 @@ void AppDelegate::performSoftRestart() {
             for i = 1, #toRemove do package.loaded[toRemove[i]] = nil end
           end
           rawset(_G, "g", nil)
+          rawset(_G, "IS_IN_TM", false)
           rawset(_G, "__KESTREL_SERVER_KEEPALIVE__", nil)
           rawset(_G, "__KESTREL_SERVER_TICK__", nil)
         end
@@ -1480,6 +1612,11 @@ void AppDelegate::performSoftRestart() {
         lua_pop(L, 1);
     }
 
+    if (clearAuth) {
+        installKestrelBootstrapTable(L);
+        lua_pushboolean(L, 1);
+        lua_setglobal(L, "__KESTREL_AUTH_CLEARED__");
+    }
     lua_gc(L, LUA_GCCOLLECT, 0);
     lua_settop(L, 0);
 
@@ -1636,6 +1773,7 @@ bool AppDelegate::applicationDidFinishLaunching() {
 
     gclient::ui::Win32DesktopBridge::instance().setInitialMuted(m_config.muteAudio);
     if (m_config.muteAudio) {
+        CocosDenshion::SimpleAudioEngine::setBackendDisabled(true);
         if (auto* audio = CocosDenshion::SimpleAudioEngine::sharedEngine()) {
             audio->setBackgroundMusicVolume(0.0f);
             audio->setEffectsVolume(0.0f);

@@ -255,11 +255,31 @@ pub fn profile_to_gameplay_state(profile: &PlayerProfile) -> GameplayPlayer {
 /// Hydrates a `GameplayEngine` `PlayerState` from a persistent `PlayerProfile`,
 /// preserving authentic `10_001..=740_000` GIDs (`B-08`), all `PriceTypeConst` currencies,
 /// expanded sub-bag capacities, and hero battle skills.
+pub fn profile_to_gameplay_state_with_realm(
+    profile: &PlayerProfile,
+    data_store: Option<&gserver_data::GameDataStore>,
+    force_tm_scope: bool,
+) -> GameplayPlayer {
+    let mut gp = profile_to_gameplay_state_with_store(profile, data_store);
+    if force_tm_scope && !gp.is_tm {
+        gp.is_tm = true;
+        let mut squad_in = profile.build_squad_calc_input();
+        squad_in.is_tm = true;
+        gserver_data::AuthenticGameDb::global().cache_player_squad_input(
+            profile.uid,
+            true,
+            squad_in,
+        );
+    }
+    gp
+}
+
 pub fn profile_to_gameplay_state_with_store(
     profile: &PlayerProfile,
     data_store: Option<&gserver_data::GameDataStore>,
 ) -> GameplayPlayer {
     let mut gp = GameplayPlayer::new(profile.uid, profile.uname.clone(), profile.utid);
+    gp.is_tm = profile.is_tm_profile();
     gp.pid = profile.pid.clone();
     gp.level = profile.level.max(1);
     let min_player_exp = gserver_data::exp_curve_by_id(1)
@@ -441,8 +461,9 @@ pub fn profile_to_gameplay_state_with_store(
     }
     gp.bag.set_next_item_id(max_item_id.max(1_000_001));
 
-    let squad_in = profile.build_squad_calc_input();
-    gserver_data::AuthenticGameDb::global().cache_player_squad_input(profile.uid, squad_in.is_tm, squad_in);
+    let mut squad_in = profile.build_squad_calc_input();
+    squad_in.is_tm = gp.is_tm;
+    gserver_data::AuthenticGameDb::global().cache_player_squad_input(profile.uid, gp.is_tm, squad_in);
 
     gp
 }
@@ -672,7 +693,7 @@ pub fn sync_gameplay_back_to_profile(
     let protag_hid = profile.protagonist_hid;
     if let Some(protag) = profile.heroes.get_mut(&protag_hid) {
         protag.level = profile.level;
-        protag.exp = protag.exp.max(profile.exp);
+        protag.exp = profile.exp;
     }
 
     // Sync 6-slot squad lineup without resurrecting unset companion slots
@@ -739,6 +760,13 @@ pub fn sync_gameplay_back_to_profile(
     }
 
     profile.recalculate_fight_force();
+    let mut squad_in = profile.build_squad_calc_input();
+    squad_in.is_tm = profile.is_tm_profile() || gp.is_tm;
+    gserver_data::AuthenticGameDb::global().cache_player_squad_input(
+        profile.uid,
+        squad_in.is_tm,
+        squad_in,
+    );
 }
 
 // ============================================================================
@@ -1005,11 +1033,43 @@ pub fn export_gameplay_engines_to_profile(
     uid: u64,
     profile: &mut PlayerProfile,
 ) {
-    let entries: [(&str, Option<DtoValue>); 28] = [
+    if profile.is_tm_profile() {
+        let tm_entries: [(&str, Option<DtoValue>); 12] = [
+            ("gp_shop", gameplay.shop.export_player_state_for_realm(uid, true)),
+            ("gp_trader_shop", gameplay.trader_shop.export_player_state(uid)),
+            ("gp_secondary_raffle", gameplay.tm_secondary_raffle.export_player_state(uid)),
+            ("gp_sign_online", gameplay.tm_sign_online.export_player_state(uid)),
+            ("gp_daily_task", gameplay.tm_daily_task.export_player_state(uid)),
+            ("gp_achievements", gameplay.tm_achievements.export_player_state(uid)),
+            ("gp_eat_chicken", gameplay.tm_eat_chicken.export_player_state(uid)),
+            ("gp_find_back", gameplay.tm_find_back.export_player_state(uid)),
+            ("gp_tm_daily_copy", gameplay.tm_daily_copy.export_player_state(uid)),
+            ("gp_tm_dota", gameplay.tm_dota_tower.export_player_state(uid)),
+            ("gp_tm_progress", gameplay.tm_progress.export_player_state(uid)),
+            ("gp_tm_treasure_box", gameplay.tm_treasure_box.export_player_state(uid)),
+        ];
+        for (key, val_opt) in tm_entries {
+            if let Some(val) = val_opt {
+                profile
+                    .raffle_state
+                    .insert(key.to_owned(), dto_to_player_json(&val));
+            } else {
+                profile.raffle_state.remove(key);
+            }
+        }
+        return;
+    }
+
+    let has_dedicated_tm = profile.tm_profile.is_some();
+    let shop_dto = if has_dedicated_tm {
+        gameplay.shop.export_player_state_for_realm(uid, false)
+    } else {
+        gameplay.shop.export_player_state(uid)
+    };
+    let main_entries: [(&str, Option<DtoValue>); 23] = [
         ("gp_arena", gameplay.arena.export_player_state(uid)),
         ("gp_mail", gameplay.mail_center.export_player_state(uid)),
-        ("gp_shop", gameplay.shop.export_player_state(uid)),
-        ("gp_trader_shop", gameplay.trader_shop.export_player_state(uid)),
+        ("gp_shop", shop_dto),
         ("gp_babel_shop", gameplay.babel_shop.export_player_state(uid)),
         ("gp_activity_shop", gameplay.activity_shop.export_player_state(uid)),
         ("gp_secondary_raffle", gameplay.secondary_raffle.export_player_state(uid)),
@@ -1019,35 +1079,43 @@ pub fn export_gameplay_engines_to_profile(
         ("gp_eat_chicken", gameplay.eat_chicken.export_player_state(uid)),
         ("gp_find_back", gameplay.find_back.export_player_state(uid)),
         ("gp_daily_copy", gameplay.daily_copy.export_player_state(uid)),
-        ("gp_tm_daily_copy", gameplay.tm_daily_copy.export_player_state(uid)),
         ("gp_babel_tower", gameplay.babel_tower.export_player_state(uid)),
         ("gp_dota", gameplay.dota_tower.export_player_state(uid)),
-        ("gp_tm_dota", gameplay.tm_dota_tower.export_player_state(uid)),
         ("gp_awake_copy", gameplay.awake_copy.export_player_state(uid)),
         ("gp_world_boss_rebel", gameplay.world_boss_rebel.export_player_state(uid)),
         ("gp_discover", gameplay.discover.export_player_state(uid)),
         ("gp_devil_copy", gameplay.devil_copy.export_player_state(uid)),
         ("gp_soaring_copy", gameplay.soaring_copy.export_player_state(uid)),
-        ("gp_tm_progress", gameplay.tm_progress.export_player_state(uid)),
-        (
-            "gp_tm_treasure_box",
-            gameplay.tm_treasure_box.export_player_state(uid),
-        ),
         ("gp_hero_book", gameplay.hero_book.export_player_state(uid)),
-        (
-            "gp_super_map_tasks",
-            gameplay.super_map_tasks.export_player_state(uid),
-        ),
+        ("gp_super_map_tasks", gameplay.super_map_tasks.export_player_state(uid)),
         ("gp_super_map", gameplay.super_map.export_player_state(uid)),
         ("gp_cross_guild", gameplay.cross_guild.export_player_state(uid)),
     ];
-    for (key, val_opt) in entries {
+    for (key, val_opt) in main_entries {
         if let Some(val) = val_opt {
             profile
                 .raffle_state
                 .insert(key.to_owned(), dto_to_player_json(&val));
         } else {
             profile.raffle_state.remove(key);
+        }
+    }
+    if !has_dedicated_tm {
+        let legacy_tm_entries: [(&str, Option<DtoValue>); 5] = [
+            ("gp_trader_shop", gameplay.trader_shop.export_player_state(uid)),
+            ("gp_tm_daily_copy", gameplay.tm_daily_copy.export_player_state(uid)),
+            ("gp_tm_dota", gameplay.tm_dota_tower.export_player_state(uid)),
+            ("gp_tm_progress", gameplay.tm_progress.export_player_state(uid)),
+            ("gp_tm_treasure_box", gameplay.tm_treasure_box.export_player_state(uid)),
+        ];
+        for (key, val_opt) in legacy_tm_entries {
+            if let Some(val) = val_opt {
+                profile
+                    .raffle_state
+                    .insert(key.to_owned(), dto_to_player_json(&val));
+            } else {
+                profile.raffle_state.remove(key);
+            }
         }
     }
 }
@@ -1070,6 +1138,68 @@ pub fn import_gameplay_engines_from_profile_with_options(
     import_cross_guild: bool,
 ) {
     let uid = profile.uid;
+    if profile.is_tm_profile() {
+        if let Some(v) = profile.raffle_state.get("gp_shop") {
+            gameplay.shop.import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_trader_shop") {
+            gameplay
+                .trader_shop
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_secondary_raffle") {
+            gameplay
+                .tm_secondary_raffle
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_sign_online") {
+            gameplay
+                .tm_sign_online
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_daily_task") {
+            gameplay
+                .tm_daily_task
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_achievements") {
+            gameplay
+                .tm_achievements
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_eat_chicken") {
+            gameplay
+                .tm_eat_chicken
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_find_back") {
+            gameplay
+                .tm_find_back
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_tm_daily_copy") {
+            gameplay
+                .tm_daily_copy
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_tm_dota") {
+            gameplay
+                .tm_dota_tower
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_tm_progress") {
+            gameplay
+                .tm_progress
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_tm_treasure_box") {
+            gameplay
+                .tm_treasure_box
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        return;
+    }
+
     if let Some(idx) = profile
         .va_config
         .get("fresher_reward_index")
@@ -1094,11 +1224,6 @@ pub fn import_gameplay_engines_from_profile_with_options(
     }
     if let Some(v) = profile.raffle_state.get("gp_shop") {
         gameplay.shop.import_player_state(uid, &player_json_to_dto(v));
-    }
-    if let Some(v) = profile.raffle_state.get("gp_trader_shop") {
-        gameplay
-            .trader_shop
-            .import_player_state(uid, &player_json_to_dto(v));
     }
     if let Some(v) = profile.raffle_state.get("gp_babel_shop") {
         gameplay
@@ -1145,11 +1270,6 @@ pub fn import_gameplay_engines_from_profile_with_options(
             .daily_copy
             .import_player_state(uid, &player_json_to_dto(v));
     }
-    if let Some(v) = profile.raffle_state.get("gp_tm_daily_copy") {
-        gameplay
-            .tm_daily_copy
-            .import_player_state(uid, &player_json_to_dto(v));
-    }
     if let Some(v) = profile.raffle_state.get("gp_babel_tower") {
         gameplay
             .babel_tower
@@ -1158,11 +1278,6 @@ pub fn import_gameplay_engines_from_profile_with_options(
     if let Some(v) = profile.raffle_state.get("gp_dota") {
         gameplay
             .dota_tower
-            .import_player_state(uid, &player_json_to_dto(v));
-    }
-    if let Some(v) = profile.raffle_state.get("gp_tm_dota") {
-        gameplay
-            .tm_dota_tower
             .import_player_state(uid, &player_json_to_dto(v));
     }
     if let Some(v) = profile.raffle_state.get("gp_awake_copy") {
@@ -1190,16 +1305,6 @@ pub fn import_gameplay_engines_from_profile_with_options(
             .soaring_copy
             .import_player_state(uid, &player_json_to_dto(v));
     }
-    if let Some(v) = profile.raffle_state.get("gp_tm_progress") {
-        gameplay
-            .tm_progress
-            .import_player_state(uid, &player_json_to_dto(v));
-    }
-    if let Some(v) = profile.raffle_state.get("gp_tm_treasure_box") {
-        gameplay
-            .tm_treasure_box
-            .import_player_state(uid, &player_json_to_dto(v));
-    }
     if let Some(v) = profile.raffle_state.get("gp_hero_book") {
         gameplay
             .hero_book
@@ -1214,6 +1319,33 @@ pub fn import_gameplay_engines_from_profile_with_options(
         gameplay
             .super_map
             .import_player_state(uid, &player_json_to_dto(v));
+    }
+    if profile.tm_profile.is_none() {
+        if let Some(v) = profile.raffle_state.get("gp_trader_shop") {
+            gameplay
+                .trader_shop
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_tm_daily_copy") {
+            gameplay
+                .tm_daily_copy
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_tm_dota") {
+            gameplay
+                .tm_dota_tower
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_tm_progress") {
+            gameplay
+                .tm_progress
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
+        if let Some(v) = profile.raffle_state.get("gp_tm_treasure_box") {
+            gameplay
+                .tm_treasure_box
+                .import_player_state(uid, &player_json_to_dto(v));
+        }
     }
     if import_cross_guild {
         if let Some(v) = profile.raffle_state.get("gp_cross_guild") {

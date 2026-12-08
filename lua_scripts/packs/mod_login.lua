@@ -143,7 +143,7 @@ getDefaultPid=function()return"636df6782106606d"end,getHttpBaseUrl=function()ret
 "UI_login_login")a:addWidget(a.panel)a:initComp()end function initComp(a)local b=a.panel:getUIByName("Button_register")local
 c=a.panel:getUIByName("Button_login")local d=a.panel:getUIByName("Image_idBg")local e=a.panel:getUIByName("Image_passwordBg")
 b:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)c:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)local f=""if g.pid~=nil and g
-.pid~=0 and tostring(g.pid)~=""then f=tostring(g.pid)else f=BootstrapConfig.getDefaultPid()end local h=CCSizeMake(
+.pid~=0 and tostring(g.pid)~=""then f=tostring(g.pid)elseif rawget(_G,"__KESTREL_AUTH_CLEARED__")~=true then f=BootstrapConfig.getDefaultPid()end local h=CCSizeMake(
 INPUTBOXCONST1.w,INPUTBOXCONST1.h)local i=string.format("%schat_inputBg.png",g.resPathConst.UI_CHAT)a.idInputField=CCEditBox:
 create(h,CCScale9Sprite:create(i,CCRect(0,0,4,4),CCRect(1,1,2,2)))a.idInputField:setPlaceHolder(lang("login_5"))a.
 idInputField:setText(f)a.idInputField:setFont(BootstrapConfig.getDefaultFontName(),24)a.idInputField:setMaxLength(64)a.
@@ -157,14 +157,7 @@ kEditBoxInputFlagPassword)e:addNode(a.passwardInputField)a.passwardInputField:se
 passwardInputField:setAnchorPoint(ccp(0.5,0.5))a.passwardInputField:setPosition(0,0)local j={Button_login=function()a:
 loginHandler(false)end,Button_register=function()a:loginHandler(true)end,}a.panel:addEvent(j)j={Button_login=g.soundConst.
 SOUND_UI_NORMAL_CLICK,Button_register=g.soundConst.SOUND_UI_NORMAL_CLICK,}a.panel:addTouchBeginSoundMap(j)end function
-loginHandler(a,b)local c=a.idInputField:getText()or""local d=a.passwardInputField:getText()or""if c~=""and d~=""and g.http
-and type(g.http.post)=="function"then local e=b and(BootstrapConfig.getHttpBaseUrl().."/api/login/register")or(
-BootstrapConfig.getHttpBaseUrl().."/api/login/auth/account")local f=function(a)if cjson and type(cjson.decode)=="function"and
-type(a)=="string"and a~=""then local b,d=pcall(cjson.decode,a)if b and type(d)=="table"then if tostring(d.errornu)=="0"and(d.
-pid or d.uid)then g.sdkLoginData=d g.token=d.token or d.sessionID or g.token LoginProxy:setTestAccount(tostring(d.pid or d.
-uid))return elseif d.errordesc or d.message then g.tipsManager:showTextTips(tostring(d.errordesc or d.message))return end end
-end LoginProxy:setTestAccount(c)end local h=function()LoginProxy:setTestAccount(c)end g.http:post(e,{username=c,password=d},f
-,h,{isShowLoading=true})return end LoginProxy:setTestAccount(c)end function setTouchPriorityForSelf(a,b)super.
+loginHandler(a,b)local c=tostring(a.idInputField:getText()or""):gsub("^%s+",""):gsub("%s+$","")local d=tostring(a.passwardInputField:getText()or"")if c~=""and d~=""and g.http and type(g.http.post)=="function"then local e=b and(BootstrapConfig.getHttpBaseUrl().."/api/login/register")or(BootstrapConfig.getHttpBaseUrl().."/api/login/auth/account")local postParams={username=c,password=d,u=c}local signFn=rawget(_G,"__KESTREL_SIGN_ACCOUNT_AUTH__")if not b and type(signFn)=="function"then local okS,sig,pwMd5,gameId,ts=pcall(signFn,c,d)if okS and type(sig)=="string"and sig~=""then postParams.p=pwMd5;postParams.sig=sig;postParams.gameID=gameId;postParams.timestamp=ts;postParams.ver="v2.0"end end local f=function(respStr)if cjson and type(cjson.decode)=="function"and type(respStr)=="string"and respStr~=""then local okJ,resp=pcall(cjson.decode,respStr)if okJ and type(resp)=="table"then local rc=tostring(resp.returnCode or"")local en=tostring(resp.errornu or"")local resolvedPid=resp.pid or resp.uid or resp.userID if(en=="0"or rc=="1"or rc=="2")and resolvedPid~=nil and tostring(resolvedPid)~=""then local pidStr=tostring(resolvedPid)local tokStr=tostring(resp.sessionID or resp.token or g.token or"")local usrStr=tostring(resp.accountName or c or pidStr)g.sdkLoginData=resp;g.token=tokStr;g.loginHash=nil if g.SDKUtil and type(g.SDKUtil.syncAuthSession)=="function"then g.SDKUtil.syncAuthSession(pidStr,tokStr,usrStr)end LoginProxy:setTestAccount(pidStr,tokStr,usrStr)return elseif resp.errordesc or resp.message then g.tipsManager:showTextTips(tostring(resp.errordesc or resp.message))return end end end LoginProxy:setTestAccount(c)end local h=function()LoginProxy:setTestAccount(c)end g.http:post(e,postParams,f,h,{isShowLoading=true})return end LoginProxy:setTestAccount(c)end function setTouchPriorityForSelf(a,b)super.
 setTouchPriorityForSelf(a,b)a.idInputField:setTouchPriority(b)a.passwardInputField:setTouchPriority(b)end function getName(a)
 return g.panelNameConst.loginLoginPanel end _B(_M,"clear",221)end end,true)_R("game/modules/login/LoginLoginedServerItem",
 function()return function(...)module(...,_SU"BaseListViewCell",_PS)local okBoot,BootstrapConfig=pcall(require,
@@ -267,14 +260,13 @@ checkGameVersion(d)end function onEnterBackground(a)g.SDKUtil.pause()end functio
 BootstrapConfig.getDefaultToken()if g.isQASimulation and type(g.QAtestData)=="table"then g.pid=g.QAtestData.pid g.recallOk=0
 if b then b()end return end if g.isSDK then if g.pid and g.pid~=""and g.pid~=0 then a:getLoginedServerInfo(b)else local c=
 function(c)if type(c)=="table"and tostring(c.errornu)=="0"then g.sdkLoginData=c g.pid=c.uid or c.pid g.recallOk=tonumber(c.
-recallOk)or 0 g.token=c.token or c.sessionID or BootstrapConfig.getDefaultToken()g.protocolStatus=c.protocolStatus if g.
+recallOk)or 0 g.token=c.token or c.sessionID or BootstrapConfig.getDefaultToken()g.loginHash=nil if g.SDKUtil and type(g.SDKUtil.syncAuthSession)=="function"and g.pid then g.SDKUtil.syncAuthSession(tostring(g.pid),tostring(g.token or""),tostring(c.accountName or c.username or g.pid))end g.protocolStatus=c.protocolStatus if g.
 protocolStatus=="1"or g.protocolStatus=="2"then g.localDataManager:setValue(BootstrapConfig.getProtocolStatusKey(g.pid),g.
 protocolStatus)end if g.config.currentOS=="ios"and(not g.SDKUtil.getAppleReviewState())then g.SDKUtil.showToolBar()end a:
 getLoginedServerInfo(b)elseif BootstrapConfig.isDevFallbackEnabled()then Logger.showTrace(
 "[Bootstrap] SDK login offline in dev mode; seeding local cobalt-relay dev session")local d=BootstrapConfig.
 buildFallbackLoginData(a:getTestAccount())g.sdkLoginData=d g.pid=d.uid g.recallOk=0 g.token=d.token a:getLoginedServerInfo(b)
-end end g.SDKUtil.login(c)end else local d=a:getTestAccount()if d==nil or d==0 or d==""then d=BootstrapConfig.getDefaultPid()
-end g.sdkLoginData=BootstrapConfig.buildFallbackLoginData(d)g.pid=d g.recallOk=0 if b then b()end end end function
+end end g.SDKUtil.login(c)end else if rawget(_G,"__KESTREL_AUTH_CLEARED__")==true and(g.pid==nil or g.pid==0 or g.pid=="")then g.moduleManager.open(g.panelNameConst.loginLoginPanel)if b then b()end return end local d=a:getTestAccount()if d==nil or d==0 or d==""then d=BootstrapConfig.getDefaultPid()end g.sdkLoginData=BootstrapConfig.buildFallbackLoginData(d)g.pid=d g.recallOk=0 if g.SDKUtil and type(g.SDKUtil.syncAuthSession)=="function"and d then g.SDKUtil.syncAuthSession(tostring(d),tostring(g.token or(g.sdkLoginData and g.sdkLoginData.token)or""),tostring(d))end if b then b()end end end function
 checkGameVersion(a,b)if g.isRefresh then APPLICATION:startCheckAndUpdate(b)else if type(g.pkgVer)=="table"then g.pkgVersion=g
 .pkgVer.package or BootstrapConfig.DEFAULT_PACKAGE_VERSION g.scrVersion=g.pkgVer.script or BootstrapConfig.
 DEFAULT_SCRIPT_VERSION else g.pkgVersion=g.pkgVersion or BootstrapConfig.DEFAULT_PACKAGE_VERSION g.scrVersion=g.scrVersion or
@@ -359,9 +351,7 @@ _defaultServer or 0 if f~=0 then if g.pid then for h,i in ipairs(a._defaultServe
 =i[2]break end end else b=a._defaultServer[f][2]end end if b then for j,k in ipairs(e)do if tonumber(k.groupid)==tonumber(b)
 then c=k break end end end end local l=#d if not c then if l==0 then c=BootstrapConfig.isDevFallbackEnabled()and
 BootstrapConfig.buildCobaltServerEntry()or{name=lang("login_11"),hot=1}else local m=l>6 and 6 or l for n=1,m do local o=d[n]
-if o and o.tj==1 then c=o break end end if not c then c=d[1]end end end return c end function setTestAccount(a,b)if b==nil or
-b==""then g.tipsManager:showTextTips(lang("login_12"))else g.moduleManager.close(g.panelNameConst.loginLoginPanel)g.pid=b
-sendNotification(g.noteConst.LOGIN_ACCOUNT_CHANGED)sendNotification(g.noteConst.LOGIN_USERINFO_REFRESH)end end function
+if o and o.tj==1 then c=o break end end if not c then c=d[1]end end end return c end function setTestAccount(a,b,optToken,optUser)if b==nil or b==""then g.tipsManager:showTextTips(lang("login_12"))else local newPid=tostring(b)local changed=(tostring(g.pid or"")~=newPid)rawset(_G,"__KESTREL_AUTH_CLEARED__",nil)g.moduleManager.close(g.panelNameConst.loginLoginPanel)g.pid=b if changed then g.loginHash=nil end local tok=(type(optToken)=="string"and optToken~=""and optToken)or(not changed and type(g.token)=="string"and g.token~=""and g.token)or BootstrapConfig.getDefaultToken()g.token=tok if type(g.sdkLoginData)~="table"or tostring(g.sdkLoginData.pid or g.sdkLoginData.uid or g.sdkLoginData.userID or"")~=newPid then g.sdkLoginData=BootstrapConfig.buildFallbackLoginData(newPid)g.sdkLoginData.token=tok end if g.localDataManager and g.localDataConst and g.localDataConst.loginId then local numPid=tonumber(b)if numPid~=nil and tostring(numPid)==newPid then g.localDataManager:setNumber(g.localDataConst.loginId,numPid)else g.localDataManager:setString(g.localDataConst.loginId,newPid)end end if g.SDKUtil and type(g.SDKUtil.syncAuthSession)=="function"then g.SDKUtil.syncAuthSession(newPid,tok,tostring(optUser or newPid))end if g.isSDK then a:getLoginedServerInfo(function()a:setServer(a:getLastServer())end)end sendNotification(g.noteConst.LOGIN_ACCOUNT_CHANGED)sendNotification(g.noteConst.LOGIN_USERINFO_REFRESH)end end function
 setServer(a,b)if b==nil then return end g.server=b sendNotification(g.noteConst.LOGIN_SERVER_CHANGED)end function
 getServerDataById(a,b)if b==nil or type(a._serverList)~="table"then return nil end for c,d in ipairs(a._serverList)do if
 tonumber(d.groupid)==tonumber(b)then return d end end return nil end function login(a)local b=function()local b=function()

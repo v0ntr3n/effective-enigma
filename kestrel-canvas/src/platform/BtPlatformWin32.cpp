@@ -718,6 +718,12 @@ void Platform::startLoginAttempt(bool allowInteractiveRetryOnExpiredCache) {
 
 void Platform::logout() {
     log("debug", "logout");
+    clearAuthSession(true);
+}
+
+void Platform::clearAuthSession(bool emitLogoutCallback) {
+    log("debug", emitLogoutCallback ? "clearAuthSession(emitLogoutCallback=true)"
+                                     : "clearAuthSession(emitLogoutCallback=false)");
     std::shared_ptr<IAuthProvider> provider;
     {
         std::lock_guard<std::recursive_mutex> lock(stateMutex_);
@@ -737,13 +743,46 @@ void Platform::logout() {
 
     static constexpr const char* kLogoutOkJson = "{\"errornu\":\"0\",\"errordesc\":\"ok\",\"code\":0}";
     if (provider) {
-        provider->logout([this](bool ok) {
-            if (!shuttingDown_.load()) {
-                receiveCallBack(kLogout, ok ? kHttpSuccess : kHttpFailed, kLogoutOkJson);
-            }
-        });
-    } else {
+        if (emitLogoutCallback) {
+            provider->logout([this](bool ok) {
+                if (!shuttingDown_.load()) {
+                    receiveCallBack(kLogout, ok ? kHttpSuccess : kHttpFailed, kLogoutOkJson);
+                }
+            });
+        } else {
+            provider->logout(nullptr);
+        }
+    } else if (emitLogoutCallback) {
         receiveCallBack(kLogout, kHttpSuccess, kLogoutOkJson);
+    }
+}
+
+void Platform::syncAccountSession(const std::string& pid,
+                                  const std::string& token,
+                                  const std::string& username,
+                                  bool persistToDisk) {
+    if (pid.empty()) {
+        clearAuthSession(false);
+        return;
+    }
+    std::shared_ptr<IAuthProvider> provider;
+    {
+        std::lock_guard<std::recursive_mutex> lock(stateMutex_);
+        provider = authProvider_;
+        pid_ = pid;
+        if (!token.empty()) sessionToken_ = token;
+        isLogined_ = true;
+        isLoggingIn_ = false;
+    }
+    AuthSession sess;
+    sess.pid = pid;
+    sess.token = token;
+    sess.username = username.empty() ? pid : username;
+    sess.authenticated = true;
+    if (auto* accProv = dynamic_cast<AccountAuthProvider*>(provider.get())) {
+        accProv->updateSession(sess, persistToDisk);
+    } else if (auto* extProv = dynamic_cast<ExternalBrokerAuthProvider*>(provider.get())) {
+        extProv->injectSession(sess);
     }
 }
 
@@ -1017,13 +1056,38 @@ std::string Platform::getLocaleInfo() const {
 
 void Platform::setSimulationInfo(const std::string& jsonInfo) {
     const auto kv = parseFlatJsonObject(jsonInfo);
-    std::lock_guard<std::recursive_mutex> lock(stateMutex_);
-    if (auto it = kv.find("pid"); it != kv.end() && !it->second.empty()) {
-        pid_ = it->second;
-        isLogined_ = true;
+    std::string syncPid;
+    std::string syncTok;
+    std::string syncUser;
+    bool doSync = false;
+    {
+        std::lock_guard<std::recursive_mutex> lock(stateMutex_);
+        if (auto it = kv.find("pid"); it != kv.end() && !it->second.empty()) {
+            pid_ = it->second;
+            isLogined_ = true;
+            syncPid = it->second;
+        }
+        if (auto it = kv.find("token"); it != kv.end() && !it->second.empty()) {
+            sessionToken_ = it->second;
+            syncTok = it->second;
+            doSync = true;
+        } else if (auto itSid = kv.find("sessionID"); itSid != kv.end() && !itSid->second.empty()) {
+            sessionToken_ = itSid->second;
+            syncTok = itSid->second;
+            doSync = true;
+        }
+        if (auto itU = kv.find("username"); itU != kv.end() && !itU->second.empty()) {
+            syncUser = itU->second;
+        }
+        if (auto itSync = kv.find("syncAuth"); itSync != kv.end() && itSync->second == "1") {
+            doSync = true;
+        }
+        if (auto it = kv.find("simulateHashHost"); it != kv.end() && !it->second.empty()) {
+            simulationHashHost_ = it->second;
+        }
     }
-    if (auto it = kv.find("simulateHashHost"); it != kv.end() && !it->second.empty()) {
-        simulationHashHost_ = it->second;
+    if (doSync && !syncPid.empty()) {
+        syncAccountSession(syncPid, syncTok, syncUser, true);
     }
 }
 
@@ -1145,6 +1209,19 @@ void Platform::openUrl(const std::string& url) {
 }
 
 void Platform::callUniversalFunction(const std::string& funcName, const std::string& jsonParams) {
+    if (funcName == "syncAccountSession") {
+        const auto kv = parseFlatJsonObject(jsonParams);
+        const std::string pid = kv.count("pid") ? kv.at("pid") : (kv.count("uid") ? kv.at("uid") : std::string{});
+        const std::string tok = kv.count("token") ? kv.at("token") : (kv.count("sessionID") ? kv.at("sessionID") : std::string{});
+        const std::string usr = kv.count("username") ? kv.at("username") : (kv.count("accountName") ? kv.at("accountName") : pid);
+        const bool persist = !kv.count("persist") || (kv.at("persist") != "0" && kv.at("persist") != "false");
+        syncAccountSession(pid, tok, usr, persist);
+        return;
+    }
+    if (funcName == "clearAccountSession") {
+        clearAuthSession(false);
+        return;
+    }
     invokeCapabilityShim(funcName.empty() ? "callUniversalFunction" : funcName, jsonParams);
 }
 

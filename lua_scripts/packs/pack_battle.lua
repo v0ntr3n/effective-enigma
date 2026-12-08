@@ -911,9 +911,9 @@ self.hasGildTable[2]do self.hasGildTable[2][i].hasTrigergildCurSkill=false end e
 "game.battle.unit.HeroUnit")SkillFactory=require("game.battle.skill.SkillFactory")UnitFactory=require(
 "game.battle.unit.UnitFactory")_ins=nil _fightData=nil _fightData_record=nil _fight_test_state=false _fight_ui_visible=
 true local boolKey={hideFightEffect=true,isDialog=true,isJump=true,isHidePauseBtn=true,isShowBarrage=true,
-isShowBarrageBtn=true,isNeedRoundData=true}function ins(a)_ins=_ins or a:new()_ins._fightBaseData=_ins._fightBaseData or
-{}return _ins end function setFightBaseData(a,b)b=b or{}a._fightBaseData=a._fightBaseData or{}for c,d in pairs(b)do if(
-boolKey[c])then a._fightBaseData[c]=(d==true or d==1)else a._fightBaseData[c]=d end end a._fightBaseData.bgPic=a.
+isShowBarrageBtn=true,isNeedRoundData=true,isTimeMachineAtt=true}function ins(a)_ins=_ins or a:new()_ins._fightBaseData=_ins._fightBaseData or
+{}return _ins end function setFightBaseData(a,b)b=b or{}a._fightBaseData=a._fightBaseData or{}a._fightBaseData.isTimeMachineAtt=false a.isTimeMachineAtt=false if _M~=a and type(rawget(_M,"_fightBaseData"))=="table"then _M._fightBaseData.isTimeMachineAtt=false end for c,d in pairs(b)do if(
+boolKey[c])then a._fightBaseData[c]=(d==true or d==1)else a._fightBaseData[c]=d end end a.isTimeMachineAtt=(a._fightBaseData.isTimeMachineAtt==true)a._fightBaseData.bgPic=a.
 _fightBaseData.bgPic or{}a._fightBaseData.appearance_type=a._fightBaseData.appearance_type or{}a._fightBaseData.
 fightCondition=a._fightBaseData.fightCondition or{}a._fightBaseData.showHero=a._fightBaseData.showHero or{}a.
 _fightBaseData.isforceTimeScale1=((a._fightBaseData.isforceTimeScale1==true)and{true}or{false})[1]end function
@@ -982,9 +982,9 @@ _fightData_record.fightBaseData.isDialog a._fightBaseData.isJump=a._fightData_re
 _fightBaseData.showHero=a._fightData_record.fightBaseData.showHero or{}a._fightBaseData.hideFightEffect=a.
 _fightData_record.fightBaseData.hideFightEffect a._fightBaseData.isShowBarrage=a._fightData_record.fightBaseData.
 isShowBarrage a._fightBaseData.isShowBarrageBtn=a._fightData_record.fightBaseData.isShowBarrageBtn a._fightBaseData.
-isNeedRoundData=a._fightData_record.fightBaseData.isNeedRoundData end end function isSuccessFight(a)return a.
+isNeedRoundData=a._fightData_record.fightBaseData.isNeedRoundData a._fightBaseData.isTimeMachineAtt=(a._fightData_record.fightBaseData.isTimeMachineAtt==true or a._fightData_record.fightBaseData.isTimeMachineAtt==1)a.isTimeMachineAtt=a._fightBaseData.isTimeMachineAtt end end function isSuccessFight(a)return a.
 _fightData_record.appraisal==50 end function getAttackerQuene(a)if(not a._fightData_record)then return nil end return a.
-_fightData_record.rageQueue end function clearData(a)a._fightData=nil a._fightData_record=nil a._fightBaseData={}a.
+_fightData_record.rageQueue end function clearData(a)a._fightData=nil a._fightData_record=nil a.isTimeMachineAtt=false a._fightBaseData={isTimeMachineAtt=false}if _M~=a then rawset(_M,"isTimeMachineAtt",false)if type(rawget(_M,"_fightBaseData"))=="table"then _M._fightBaseData.isTimeMachineAtt=false end end a.
 operateTypeArray=nil a.statisticalDataInfo=nil end function sendGetBattleInfoRequset(a,b,c)g.network:sendMsg(
 "battle.testGetTokenBattle",function(b,d)a:onGetBattleInfoResponse(b,d,c)end,{brid=b,token=g.network.mToken})end
 function onGetBattleInfoResponse(a,b,c,d)local e=a:_creatBattleInfo(b)if(d)then d(e)end end function _creatBattleInfo(a,

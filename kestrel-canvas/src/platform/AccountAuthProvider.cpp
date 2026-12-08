@@ -740,16 +740,27 @@ void AccountAuthProvider::login(AuthCallback onComplete) {
 
     purgePoisonedLocalAppDataSession();
 
-    const std::string envPid = readEnvUtf8("GCLIENT_ACCOUNT_PID");
-    const std::string envTok = readEnvUtf8("GCLIENT_ACCOUNT_TOKEN");
-    if (!envPid.empty() && !envTok.empty()) {
-        AuthResult res{true, false, 0, {}, AuthSession{envPid, envTok, envPid, {}, true, 0}};
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            session_ = res.session;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (session_.authenticated && !session_.pid.empty() && !session_.token.empty()) {
+            AuthResult res{true, true, 0, {}, session_};
+            completeInFlightLogin(std::move(onComplete), res);
+            return;
         }
-        completeInFlightLogin(std::move(onComplete), res);
-        return;
+    }
+
+    if (!envSessionCleared_.load(std::memory_order_acquire)) {
+        const std::string envPid = readEnvUtf8("GCLIENT_ACCOUNT_PID");
+        const std::string envTok = readEnvUtf8("GCLIENT_ACCOUNT_TOKEN");
+        if (!envPid.empty() && !envTok.empty()) {
+            AuthResult res{true, false, 0, {}, AuthSession{envPid, envTok, envPid, {}, true, 0}};
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                session_ = res.session;
+            }
+            completeInFlightLogin(std::move(onComplete), res);
+            return;
+        }
     }
 
     if (AuthSession cached; tryLoadCachedSession(cached)) {
@@ -803,6 +814,7 @@ void AccountAuthProvider::login(AuthCallback onComplete) {
 
 void AccountAuthProvider::logout(LogoutCallback onComplete) {
     cancelPendingLogin();
+    envSessionCleared_.store(true, std::memory_order_release);
     {
         std::lock_guard<std::mutex> lock(mutex_);
         session_ = AuthSession{};
@@ -810,6 +822,35 @@ void AccountAuthProvider::logout(LogoutCallback onComplete) {
     clearCachedSession();
     purgePoisonedLocalAppDataSession();
     if (onComplete) onComplete(true);
+}
+
+void AccountAuthProvider::updateSession(const AuthSession& session, bool persistToDisk) {
+    cancelPendingLogin();
+    envSessionCleared_.store(true, std::memory_order_release);
+    AuthSession normalized = session;
+    normalized.authenticated = !normalized.pid.empty();
+    if (normalized.username.empty()) normalized.username = normalized.pid;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        session_ = normalized;
+    }
+    if (!normalized.authenticated) {
+        clearCachedSession();
+    } else if (persistToDisk && !normalized.token.empty() && !isOfflineStubToken(normalized.token)) {
+        saveCachedSession(normalized);
+    }
+}
+
+std::string AccountAuthProvider::computeAccountAuthSignature(const std::string& username,
+                                                             const std::string& password,
+                                                             const std::string& timestamp,
+                                                             std::string* outPassMd5,
+                                                             std::string* outGameId) const {
+    const Config cfg = resolveEffectiveAuthConfig(getConfig());
+    const std::string passMd5 = md5Hex(password, false);
+    if (outPassMd5) *outPassMd5 = passMd5;
+    if (outGameId) *outGameId = cfg.gtsdkGameId;
+    return md5Hex(cfg.ghk + cfg.gtsdkGameId + username + passMd5 + timestamp, false);
 }
 
 bool AccountAuthProvider::isAuthenticated() const {

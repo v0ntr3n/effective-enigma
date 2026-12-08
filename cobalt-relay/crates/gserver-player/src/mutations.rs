@@ -4,7 +4,11 @@ use crate::bag::{classify_template_id, default_va_item_text, BagDelta, BagItem, 
 use crate::error::{PlayerError, Result};
 use crate::formation::{is_valid_battle_grid_cell, EquipSlotType, DEFAULT_SQUAD_TO_GRID};
 use crate::json::{jobj, JsonValue};
-use crate::models::{CurrencyType, HeroInstance, PlayerProfile, StarterItemSeed, MAX_LUA_SAFE_INT};
+use crate::models::{
+    is_authentic_item_pill_tid, normalize_pill_rank_and_level, pill_config_cost_items,
+    pill_config_id_for_rank_level, pill_config_level_stone_cost, CurrencyType, HeroInstance,
+    PlayerProfile, StarterItemSeed, MAX_LUA_SAFE_INT,
+};
 use crate::treasure_exp::{
     treasure_level_for_total_exp, treasure_provide_exp_and_copper, treasure_total_exp_for_level,
 };
@@ -1423,11 +1427,26 @@ impl PlayerProfile {
             }
             RefineryRebornKind::HeroPill => {
                 let hero = self.heroes.get(&target_id).ok_or(PlayerError::HeroNotFound(target_id))?;
-                let pill_cnt = hero.hero_pill_rank * 5 + hero.hero_pill_level + (hero.va_inlay.len() as u32);
+                let (norm_rank, norm_level, cur_cfg_id, _, cur_pill_map) = hero.normalized_pill_view();
+                let level_steps = if norm_rank >= 7 { 35 } else { norm_rank * 5 + norm_level };
+                let pill_cnt = level_steps + (cur_pill_map.len() as u32);
                 if pill_cnt == 0 {
                     return Err(PlayerError::InvalidParameter("hero has no inlaid pills to reborn".into()));
                 }
-                *reward_items.entry(1_200_101).or_insert(0) += pill_cnt;
+                if level_steps > 0 {
+                    *reward_items.entry(1_200_101).or_insert(0) += level_steps;
+                }
+                let cur_costs = pill_config_cost_items(cur_cfg_id);
+                for (pos_str, val) in &cur_pill_map {
+                    let pos = pos_str.parse::<usize>().unwrap_or(1).clamp(1, cur_costs.len());
+                    let fallback_tid = cur_costs[pos - 1].0;
+                    let pill_tid = val
+                        .as_u64()
+                        .and_then(|v| u32::try_from(v).ok())
+                        .filter(|&t| is_authentic_item_pill_tid(t))
+                        .unwrap_or(fallback_tid);
+                    *reward_items.entry(pill_tid).or_insert(0) += 1;
+                }
                 *reward_currencies.entry(CurrencyType::Copper).or_insert(0) += u64::from(pill_cnt) * 5_000;
                 if !preview_only {
                     self.consume_currency(CurrencyType::Gold, REBORN_GOLD_COST, now_ts)?;
@@ -3166,5 +3185,157 @@ impl PlayerProfile {
         let removed = self.va_config.remove(key);
         if removed.is_some() { self.bump_revision(); }
         removed
+    }
+}
+
+impl PlayerProfile {
+    /// Inlays a single `pill.db` (`pill_config` `1..=35`) slot `1..=#cost_item` on `hid`,
+    /// deducting the authentic `item_pill` (`1200101..=1200405`) from bag when present.
+    pub fn hero_pill_inlay(&mut self, hid: u64, req_pos: Option<u32>, _now_ts: u64) -> Result<(u32, u32, BagDelta)> {
+        let (mut rank, mut level, mut cfg_id, _, mut cur_map) = {
+            let h = self.heroes.get(&hid).ok_or(PlayerError::HeroNotFound(hid))?;
+            h.normalized_pill_view()
+        };
+        if rank >= 7 {
+            return Err(PlayerError::InvalidParameter("hero pill already at max rank 7".into()));
+        }
+        let mut costs = pill_config_cost_items(cfg_id);
+        let pos = match req_pos {
+            Some(p) => {
+                if p == 0 || (p as usize) > costs.len() {
+                    return Err(PlayerError::InvalidParameter(format!(
+                        "invalid pill slot pos={p} for pill_config id={cfg_id} (slots=1..={})",
+                        costs.len()
+                    )));
+                }
+                p
+            }
+            None => {
+                if let Some(free_pos) = (1..=costs.len() as u32).find(|p| !cur_map.contains_key(&p.to_string())) {
+                    free_pos
+                } else {
+                    // Legacy 1-arg `heroPill.addPill(hid)`: if all slots in current level are inlaid,
+                    // auto-advance one level (`pill_number = [7, 5]`) and inlay slot 1 of the next config!
+                    let (nr, nl) = normalize_pill_rank_and_level(rank, level + 1);
+                    if nr >= 7 {
+                        let h = self.heroes.get_mut(&hid).expect("verified");
+                        h.hero_pill_rank = 7;
+                        h.hero_pill_level = 0;
+                        h.va_inlay.clear();
+                        self.recalculate_fight_force();
+                        self.bump_revision();
+                        return Ok((35, 1, BagDelta::new()));
+                    }
+                    rank = nr;
+                    level = nl;
+                    cfg_id = pill_config_id_for_rank_level(rank, level);
+                    costs = pill_config_cost_items(cfg_id);
+                    cur_map.clear();
+                    1
+                }
+            }
+        };
+
+        let (pill_tid, req_cnt) = costs[(pos - 1) as usize];
+        let mut delta = BagDelta::new();
+        if !cur_map.contains_key(&pos.to_string()) && self.inventory.count_by_template(pill_tid) >= u64::from(req_cnt) {
+            delta.merge(self.remove_item_by_template_with_delta(pill_tid, req_cnt)?.1);
+        }
+        cur_map.insert(pos.to_string(), JsonValue::from(pill_tid));
+        if let Some(h) = self.heroes.get_mut(&hid) {
+            h.hero_pill_rank = rank;
+            h.hero_pill_level = level;
+            h.va_inlay = cur_map;
+        }
+        self.recalculate_fight_force();
+        self.bump_revision();
+        Ok((cfg_id, pos, delta))
+    }
+
+    /// One-key inlays all remaining slots `1..=#cost_item` of the hero's current `pill_config` (`1..=35`).
+    pub fn hero_pill_inlay_onekey(&mut self, hid: u64, _now_ts: u64) -> Result<(u32, Vec<u32>, BagDelta)> {
+        let (rank, level, cfg_id, _, mut cur_map) = {
+            let h = self.heroes.get(&hid).ok_or(PlayerError::HeroNotFound(hid))?;
+            h.normalized_pill_view()
+        };
+        if rank >= 7 {
+            return Ok((35, Vec::new(), BagDelta::new()));
+        }
+        let costs = pill_config_cost_items(cfg_id);
+        let mut inlaid_now = Vec::new();
+        let mut delta = BagDelta::new();
+        for (idx, &(pill_tid, req_cnt)) in costs.iter().enumerate() {
+            let pos = (idx + 1) as u32;
+            let k = pos.to_string();
+            if cur_map.contains_key(&k) {
+                continue;
+            }
+            if self.inventory.count_by_template(pill_tid) >= u64::from(req_cnt) {
+                delta.merge(self.remove_item_by_template_with_delta(pill_tid, req_cnt)?.1);
+            }
+            cur_map.insert(k, JsonValue::from(pill_tid));
+            inlaid_now.push(pos);
+        }
+        if let Some(h) = self.heroes.get_mut(&hid) {
+            h.hero_pill_rank = rank;
+            h.hero_pill_level = level;
+            h.va_inlay = cur_map;
+        }
+        self.recalculate_fight_force();
+        self.bump_revision();
+        Ok((cfg_id, inlaid_now, delta))
+    }
+
+    /// Promotes hero pill level (`pill_number = [7, 5]`: 5 levels `0..=4` per rank `0..=6`, max `(7, 0)` -> `pill_config` 35),
+    /// clearing `va_inlay` and deducting `level_cost` (`10029`) when available.
+    pub fn hero_pill_promote(&mut self, hid: u64, _now_ts: u64) -> Result<(u32, u32, u32, BagDelta)> {
+        let (rank, level, cfg_id, _, _) = {
+            let h = self.heroes.get(&hid).ok_or(PlayerError::HeroNotFound(hid))?;
+            h.normalized_pill_view()
+        };
+        if rank >= 7 {
+            return Ok((7, 0, 35, BagDelta::new()));
+        }
+        let mut delta = BagDelta::new();
+        let stone_cost = pill_config_level_stone_cost(cfg_id);
+        if stone_cost > 0 && self.inventory.count_by_template(10_029) >= u64::from(stone_cost) {
+            delta.merge(self.remove_item_by_template_with_delta(10_029, stone_cost)?.1);
+        }
+        let (next_rank, next_level) = normalize_pill_rank_and_level(rank, level + 1);
+        let next_cfg_id = pill_config_id_for_rank_level(next_rank, next_level);
+        if let Some(h) = self.heroes.get_mut(&hid) {
+            h.hero_pill_rank = next_rank;
+            h.hero_pill_level = next_level;
+            h.va_inlay.clear();
+        }
+        self.recalculate_fight_force();
+        self.bump_revision();
+        Ok((next_rank, next_level, next_cfg_id, delta))
+    }
+
+    /// Composes `item_pill` (`1200101..=1200405`) using `compose_count = 2` (`before_id -> target_id`).
+    pub fn hero_pill_compose(&mut self, pill_tid: u32, one_key: bool, now_ts: u64) -> Result<BagDelta> {
+        if !is_authentic_item_pill_tid(pill_tid) {
+            return Ok(BagDelta::new());
+        }
+        let grade = pill_tid % 100;
+        let (src_tid, dst_tid) = if grade >= 2 {
+            (pill_tid - 1, pill_tid)
+        } else {
+            (pill_tid, pill_tid + 1)
+        };
+        let avail = self.inventory.count_by_template(src_tid);
+        if avail < 2 {
+            return Ok(BagDelta::new());
+        }
+        let crafts = if one_key {
+            u32::try_from(avail / 2).unwrap_or(1).max(1)
+        } else {
+            1
+        };
+        let mut delta = self.remove_item_by_template_with_delta(src_tid, crafts * 2)?.1;
+        delta.merge(self.add_item_with_delta(dst_tid, crafts, now_ts)?.1);
+        self.bump_revision();
+        Ok(delta)
     }
 }

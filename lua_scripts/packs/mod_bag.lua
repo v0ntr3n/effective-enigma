@@ -411,7 +411,7 @@ for c,d in pairs(g.mainData.bagData.bagHeroLegendMap)do if d.dbItem.sell and d.d
 return b end function getSalesFragments(a)local b={}for c,d in pairs(g.mainData.bagData.bagHeroLegendFragmentMap)do if d.
 dbItem.sell and d.dbItem.sell==1 then table.insert(b,d)end end return b end end)_R("game/modules/bag/bagItem/BagItemCell",
 function()return function(...)module(...,seeall("ui.BaseListViewCell"),package.seeall)BagItemProxy=require(
-"game.modules.bag.bagItem.BagItemProxy")LessTimeLabelAdapter=require("ui.LessTimeLabelAdapter")bagData=g.mainData.bagData
+"game.modules.bag.bagItem.BagItemProxy")LessTimeLabelAdapter=require("ui.LessTimeLabelAdapter")
 function ctor(self)super.ctor(self)self.proxy=BagItemProxy:ins()self.panel=g.baseJsonUI:new("UI_Bag_ItemCell")self.bt=self.
 panel:getUIByName("Button_use")self.lb_name=self.panel:getUIByName("Label_name")self.lb_info=self.panel:getUIByName(
 "Label_describe")self.img_icon=self.panel:getUIByName("Image_icon")self.lb_time=self.panel:getUIByName("Label_time")self.
@@ -431,14 +431,14 @@ format(lang("translate_3146"),self._data.dbItem.level,(self._data.dbItem.user_le
 dbItem.level then if g.mainData.userdata.level<self._data.dbItem.level then g.alertSuspend:showAlert(string.format(lang(
 "zyl_bag_11"),self._data.dbItem.level))return end end if self._data.dbItem.user_level_max then if g.mainData.userdata.level>=
 self._data.dbItem.user_level_max then g.alertSuspend:showAlert(string.format(lang("translate_3147"),self._data.dbItem.
-user_level_max))return end end local daily_limit=self._data.dbItem.daily_limit if daily_limit and(bagData.daily_use[self.
+user_level_max))return end end local daily_limit=self._data.dbItem.daily_limit if daily_limit and(g.mainData.bagData.daily_use[self.
 _data.templateId]or 0)>=daily_limit then g.alertSuspend:showAlert(string.format(lang("translate_2204"),daily_limit))return
 end if self:checkIsDelay(self._data)then return end if self.proxy:checkIsExpire(self._data)then g.alertSuspend:showAlert(
 lang("translate_2713"))return end if#self._data.dbItem.choose<1 then if self._data.num>1 and(not self._data.dbItem.limit_use)
 then g.moduleManager.open(g.panelNameConst.baseItemBatchUsePanel,{data=self._data,cb=function(currentNum)local callback=
 function()g.moduleManager.close(g.panelNameConst.baseItemBatchUsePanel)end self.proxy:useGoods(self._data.id,currentNum,{},
 true,callback,self._data.dbItem.new_year_id)end,calcuUseMax=function()return self.proxy:calcuUseMax(self._data.dbItem)end})
-else local daily_limit=self._data.dbItem.daily_limit local callback=nil local daily_use=bagData.daily_use local tid=self.
+else local daily_limit=self._data.dbItem.daily_limit local callback=nil local daily_use=g.mainData.bagData.daily_use local tid=self.
 _data.templateId if daily_limit then callback=function()daily_use[tid]=(daily_use[tid]or 0)+1 end end self.proxy:useGoods(
 self._data.id,1,{},nil,callback,self._data.dbItem.new_year_id)end else g.moduleManager.open(g.panelNameConst.
 bagItemChoosePanel,{data=self._data.dbItem.choose,id=self._data.id,num=self._data.num,select_max_num=self._data.dbItem.

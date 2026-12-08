@@ -54,6 +54,7 @@ pub struct BabelTowerEngine {
 impl BabelTowerEngine {
     pub const MAX_FLOOR: u32 = 100;
     pub const SCORE_PER_FLOOR: u32 = 100;
+    pub const BASE_DEFEAT_LIMIT: u32 = 3;
 
     fn build_floor_info_dto(floor: u32) -> DtoValue {
         let npc = |ty: u32, id: u32, extra: DtoValue| DtoValue::map([("type", DtoValue::from(ty)), ("npc", DtoValue::from(id)), ("extra", extra)]);
@@ -109,14 +110,28 @@ impl BabelTowerEngine {
         DtoValue::Map(st.bag_items.iter().filter(|(_, &cnt)| cnt > 0).map(|(&tid, &cnt)| (tid.to_string(), DtoValue::from(cnt))).collect())
     }
 
+    fn validate_active_floor(st: &BabelPlayerState, floor: u32) -> Result<(), &'static str> {
+        if st.is_over != 0 {
+            return Err("tower_completed");
+        }
+        if floor > Self::MAX_FLOOR {
+            return Err("invalid_floor");
+        }
+        if floor != 0 && floor != st.floor {
+            return Err("floor_mismatch");
+        }
+        if st.floor > st.last_max_floor.saturating_add(1) {
+            return Err("floor_locked");
+        }
+        Ok(())
+    }
+
     pub fn set_idx(&mut self, uid: u64, floor: u32, idx: u32) -> Result<DtoValue, &'static str> {
         if !(1..=5).contains(&idx) {
             return Err("invalid_npc_idx");
         }
         let st = self.players.entry(uid).or_default();
-        if floor != 0 && floor != st.floor {
-            return Err("floor_mismatch");
-        }
+        Self::validate_active_floor(st, floor)?;
         st.idx = idx;
         Ok(DtoValue::from("ok"))
     }
@@ -134,8 +149,9 @@ impl BabelTowerEngine {
         }
         let cur_floor = {
             let st = self.players.entry(player.uid).or_default();
-            if floor != 0 && floor != st.floor {
-                return Err("floor_mismatch");
+            Self::validate_active_floor(st, floor)?;
+            if st.attack_num >= Self::BASE_DEFEAT_LIMIT.saturating_add(st.buy_attack_num) {
+                return Err("attack_limit_reached");
             }
             st.floor
         };
@@ -154,17 +170,21 @@ impl BabelTowerEngine {
         let (report_blob, is_win) = (sim.to_amf3_report_bytes(), sim.is_win);
         copy_engine.record_battle(sim);
 
-        let st = self.players.entry(player.uid).or_default();
         let mut pushes = Vec::new();
         let result_str = if is_win {
+            pushes = grant_rewards_to_player(player, &[RewardEntry::Copper(10_000)], now_ts)?;
+            let st = self.players.entry(player.uid).or_default();
             st.passed_idx.insert(idx);
             st.pass_tag = 1;
             st.last_max_floor = st.last_max_floor.max(cur_floor);
             *st.bag_items.entry(1001).or_insert(0) += 1;
-            pushes = grant_rewards_to_player(player, &[RewardEntry::Copper(10_000)], now_ts)?;
             "success"
         } else {
+            let st = self.players.entry(player.uid).or_default();
             st.attack_num += 1;
+            if st.unused_buy_num > 0 && st.attack_num > Self::BASE_DEFEAT_LIMIT {
+                st.unused_buy_num -= 1;
+            }
             st.idx = 0;
             st.attr_buffs.clear();
             "fail"
@@ -182,9 +202,7 @@ impl BabelTowerEngine {
 
     pub fn pass_floor(&mut self, uid: u64, floor: u32) -> Result<DtoValue, &'static str> {
         let st = self.players.entry(uid).or_default();
-        if floor != 0 && floor != st.floor {
-            return Err("floor_mismatch");
-        }
+        Self::validate_active_floor(st, floor)?;
         if st.pass_tag == 0 {
             return Err("floor_not_passed");
         }
@@ -203,17 +221,22 @@ impl BabelTowerEngine {
     }
 
     pub fn answer(&mut self, player: &mut PlayerState, floor: u32, idx: u32, choice: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let st = self.players.entry(player.uid).or_default();
-        if floor != 0 && floor != st.floor {
-            return Err("floor_mismatch");
+        if !(1..=5).contains(&idx) {
+            return Err("invalid_npc_idx");
+        }
+        {
+            let st = self.players.entry(player.uid).or_default();
+            Self::validate_active_floor(st, floor)?;
         }
         if choice == 1 {
+            let pushes = grant_rewards_to_player(player, &[RewardEntry::Copper(8_000)], now_ts)?;
+            let st = self.players.entry(player.uid).or_default();
             st.passed_idx.insert(idx);
             st.pass_tag = 1;
             st.last_max_floor = st.last_max_floor.max(st.floor);
-            let pushes = grant_rewards_to_player(player, &[RewardEntry::Copper(8_000)], now_ts)?;
             Ok((DtoValue::map([("result", DtoValue::from("success")), ("reward", DtoValue::map([("copper", DtoValue::from(8_000i64))]))]), pushes))
         } else {
+            let st = self.players.entry(player.uid).or_default();
             st.attack_num += 1;
             st.idx = 0;
             st.attr_buffs.clear();
@@ -225,17 +248,20 @@ impl BabelTowerEngine {
         if !(1..=5).contains(&idx) {
             return Err("invalid_npc_idx");
         }
-        let st = self.players.entry(player.uid).or_default();
-        if floor != 0 && floor != st.floor {
-            return Err("floor_mismatch");
+        {
+            let st = self.players.entry(player.uid).or_default();
+            Self::validate_active_floor(st, floor)?;
         }
-        st.passed_idx.insert(idx);
         let mut pushes = Vec::new();
         if idx == 4 {
+            pushes = grant_rewards_to_player(player, &[RewardEntry::Copper(12_000)], now_ts)?;
+            let st = self.players.entry(player.uid).or_default();
+            st.passed_idx.insert(idx);
             st.pass_tag = 1;
             st.last_max_floor = st.last_max_floor.max(st.floor);
-            pushes = grant_rewards_to_player(player, &[RewardEntry::Copper(12_000)], now_ts)?;
         } else {
+            let st = self.players.entry(player.uid).or_default();
+            st.passed_idx.insert(idx);
             *st.attr_buffs.entry(1001).or_insert(0) += 1;
             st.idx = 0;
         }
@@ -243,16 +269,25 @@ impl BabelTowerEngine {
     }
 
     pub fn sweep(&mut self, player: &mut PlayerState, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let target_floor = {
+            let st = self.players.entry(player.uid).or_default();
+            if st.last_max_floor == 0 {
+                return Err("nothing_to_sweep");
+            }
+            if st.is_sweep != 0 {
+                return Err("already_swept");
+            }
+            st.last_max_floor
+        };
+        let copper_gain = i64::from(target_floor) * 10_000;
+        let pushes = grant_rewards_to_player(player, &[RewardEntry::Copper(copper_gain)], now_ts)?;
         let st = self.players.entry(player.uid).or_default();
-        let target_floor = st.last_max_floor.max(1);
         st.floor = target_floor;
         st.pass_tag = 1;
         st.is_sweep = 1;
         st.score = st.score.max(target_floor * Self::SCORE_PER_FLOOR);
-        let copper_gain = i64::from(target_floor) * 10_000;
         *st.bag_items.entry(1001).or_insert(0) += target_floor;
         let score = st.score;
-        let pushes = grant_rewards_to_player(player, &[RewardEntry::Copper(copper_gain)], now_ts)?;
         Ok((
             DtoValue::map([
                 ("ret", DtoValue::from("ok")),
@@ -269,6 +304,7 @@ impl BabelTowerEngine {
         st.floor = 1;
         st.pass_tag = 0;
         st.idx = 0;
+        st.is_sweep = 0;
         st.is_over = 0;
         st.passed_idx.clear();
         st.attr_buffs.clear();
@@ -296,56 +332,77 @@ impl BabelTowerEngine {
     }
 
     pub fn receive_reward(&mut self, player: &mut PlayerState, reward_type: u32, target_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let st = self.players.entry(player.uid).or_default();
-        match reward_type {
-            1 => {
-                if target_id == 0 || !(st.floor > target_id || (st.floor == target_id && st.pass_tag == 1)) {
-                    return Err("floor_reward_locked");
+        {
+            let st = self.players.entry(player.uid).or_default();
+            match reward_type {
+                1 => {
+                    if target_id == 0 || !(st.floor > target_id || (st.floor == target_id && st.pass_tag == 1) || st.last_max_floor >= target_id) {
+                        return Err("floor_reward_locked");
+                    }
+                    if st.claimed_floor_rewards.contains(&target_id) {
+                        return Err("already_claimed");
+                    }
                 }
-                if !st.claimed_floor_rewards.insert(target_id) {
-                    return Err("already_claimed");
+                2 => {
+                    if target_id == 0 || st.score < target_id {
+                        return Err("score_reward_locked");
+                    }
+                    if st.claimed_score_rewards.contains(&target_id) {
+                        return Err("already_claimed");
+                    }
                 }
+                _ => return Err("invalid_reward_type"),
             }
-            2 => {
-                if target_id == 0 || st.score < target_id {
-                    return Err("score_reward_locked");
-                }
-                if !st.claimed_score_rewards.insert(target_id) {
-                    return Err("already_claimed");
-                }
-            }
-            _ => return Err("invalid_reward_type"),
         }
         let pushes = grant_rewards_to_player(player, &[RewardEntry::Gold(50), RewardEntry::Copper(20_000)], now_ts)?;
+        let st = self.players.entry(player.uid).or_default();
+        if reward_type == 1 {
+            st.claimed_floor_rewards.insert(target_id);
+        } else {
+            st.claimed_score_rewards.insert(target_id);
+        }
         Ok((DtoValue::from("ok"), pushes))
     }
 
     pub fn auto_receive_reward(&mut self, player: &mut PlayerState, reward_type: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        let st = self.players.entry(player.uid).or_default();
-        let mut claimed_now = Vec::new();
-        match reward_type {
-            1 => {
-                let max_cleared = if st.pass_tag == 1 { st.floor } else { st.floor.saturating_sub(1) };
-                for fl in 1..=max_cleared {
-                    if st.claimed_floor_rewards.insert(fl) {
-                        claimed_now.push(fl);
+        let claimed_now = {
+            let st = self.players.entry(player.uid).or_default();
+            let mut list = Vec::new();
+            match reward_type {
+                1 => {
+                    let max_cleared = if st.pass_tag == 1 { st.floor } else { st.floor.saturating_sub(1) }.max(st.last_max_floor);
+                    for fl in 1..=max_cleared {
+                        if !st.claimed_floor_rewards.contains(&fl) {
+                            list.push(fl);
+                        }
                     }
                 }
-            }
-            2 => {
-                for step in 1..=(st.score / 100) {
-                    if st.claimed_score_rewards.insert(step * 100) {
-                        claimed_now.push(step * 100);
+                2 => {
+                    for step in 1..=(st.score / 100) {
+                        let sc = step * 100;
+                        if !st.claimed_score_rewards.contains(&sc) {
+                            list.push(sc);
+                        }
                     }
                 }
+                _ => return Err("invalid_reward_type"),
             }
-            _ => return Err("invalid_reward_type"),
-        }
+            list
+        };
         let pushes = if claimed_now.is_empty() {
             Vec::new()
         } else {
             let n = claimed_now.len() as i64;
-            grant_rewards_to_player(player, &[RewardEntry::Gold(50 * n), RewardEntry::Copper(20_000 * n)], now_ts)?
+            let p = grant_rewards_to_player(player, &[RewardEntry::Gold(50 * n), RewardEntry::Copper(20_000 * n)], now_ts)?;
+            let st = self.players.entry(player.uid).or_default();
+            for &id in &claimed_now {
+                if reward_type == 1 {
+                    st.claimed_floor_rewards.insert(id);
+                } else {
+                    st.claimed_score_rewards.insert(id);
+                }
+            }
+            p
         };
         Ok((DtoValue::map([("receive", DtoValue::Array(claimed_now.into_iter().map(DtoValue::from).collect()))]), pushes))
     }
@@ -453,6 +510,15 @@ impl Default for DotaPlayerState {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct PendingDotaBattle {
+    pub mode: u32,
+    pub layer_id: u32,
+    pub is_tm: bool,
+    pub brid: u64,
+    pub is_win: bool,
+}
+
 pub(super) fn parse_server_id_num(server_id: &str) -> u32 {
     server_id.strip_prefix("game").unwrap_or(server_id).parse::<u32>().unwrap_or(2_900_161)
 }
@@ -491,22 +557,77 @@ pub(super) fn dota_rank_rewards_for(stage: u32, rank: u32) -> Vec<RewardEntry> {
 #[derive(Debug, Clone, Default)]
 pub struct DotaTowerEngine {
     pub(super) players: BTreeMap<u64, DotaPlayerState>,
+    pub(super) pending_battles: BTreeMap<(u64, u32), PendingDotaBattle>,
 }
 
 impl DotaTowerEngine {
     pub const MAX_NORMAL_LAYER: u32 = 270;
     pub const MAX_TM_NORMAL_LAYER: u32 = 310;
+    pub const MAX_ELITE_LAYER: u32 = 36;
+    pub const MAX_PURGATORY_LAYER: u32 = 26;
     pub const DEFEAT_LIMIT: u32 = 10;
+    pub const ELITE_DAILY_FREE_LIMIT: u32 = 3;
+    pub const PURGATORY_DAILY_FREE_LIMIT: u32 = 3;
 
     pub fn max_normal_layer(&self, uid: u64) -> u32 {
         self.players.get(&uid).map_or(0, |st| st.normal_max_layer)
     }
 
+    pub const fn is_box_floor(layer_id: u32) -> bool {
+        layer_id > 0 && layer_id.is_multiple_of(5)
+    }
+
+    fn mode_bounds(mode: u32, is_tm: bool) -> (u32, u32) {
+        match mode {
+            1 => (20_000, Self::MAX_ELITE_LAYER),
+            2 => (30_000, Self::MAX_PURGATORY_LAYER),
+            _ => (10_000, if is_tm { Self::MAX_TM_NORMAL_LAYER } else { Self::MAX_NORMAL_LAYER }),
+        }
+    }
+
+    fn normalize_layer_id(mode: u32, raw_layer_id: u32, is_tm: bool) -> Result<u32, &'static str> {
+        let (base_strongh, max_layer) = Self::mode_bounds(mode, is_tm);
+        let layer_id = if raw_layer_id > base_strongh && raw_layer_id <= base_strongh + max_layer {
+            raw_layer_id - base_strongh
+        } else {
+            raw_layer_id
+        };
+        if layer_id == 0 || layer_id > max_layer {
+            return Err("invalid_tower_layer");
+        }
+        Ok(layer_id)
+    }
+
+    fn check_sequential_layer(st: &DotaPlayerState, mode: u32, layer_id: u32) -> Result<(), &'static str> {
+        let allowed = match mode {
+            1 => layer_id <= st.elite_max_layer.saturating_add(1),
+            2 => layer_id <= st.purgatory_max_layer.saturating_add(1),
+            _ => layer_id <= st.normal_max_layer.saturating_add(1) && layer_id <= st.normal_layer.saturating_add(1),
+        };
+        if !allowed {
+            return Err("layer_locked");
+        }
+        Ok(())
+    }
+
+    fn can_one_key_pass_floor(player_fc: u64, layer_id: u32, is_tm: bool) -> bool {
+        let strongh_id = 10_000 + layer_id;
+        let db = gserver_data::AuthenticGameDb::global();
+        let stage_combat = db
+            .stage_combat_power(strongh_id, is_tm)
+            .unwrap_or_else(|| u64::from(layer_id) * if is_tm { 2_500 } else { 1_500 });
+        let one_key_pass_per = u64::from(db.dota_one_key_pass_per(layer_id, is_tm));
+        // Exact integer predicate matching `tm_dota.lua:241-244`:
+        // `player.fight_force() > stage_combat * (10000 + oneKeyPassPer) / 10000`
+        let threshold = (u128::from(stage_combat) * u128::from(10_000 + one_key_pass_per)) / 10_000;
+        u128::from(player_fc) > threshold
+    }
+
     pub fn get_info(&mut self, uid: u64) -> DtoValue {
         let st = self.players.entry(uid).or_default();
         let normal_lives = (Self::DEFEAT_LIMIT + st.normal_buy_attack_num).saturating_sub(st.defeat_num + st.normal_buy_attack_num_used);
-        let elite_lives = (3 + st.elite_buy_attack_num).saturating_sub(st.elite_attack_num);
-        let purgatory_lives = (3 + st.purgatory_buy_time).saturating_sub(st.purgatory_attack_time);
+        let elite_lives = (Self::ELITE_DAILY_FREE_LIMIT + st.elite_buy_attack_num).saturating_sub(st.elite_attack_num);
+        let purgatory_lives = (Self::PURGATORY_DAILY_FREE_LIMIT + st.purgatory_buy_time).saturating_sub(st.purgatory_attack_time);
         DtoValue::map([
             ("normal_layer", DtoValue::from(st.normal_layer)),
             ("normal_max_layer", DtoValue::from(st.normal_max_layer)),
@@ -550,42 +671,32 @@ impl DotaTowerEngine {
         is_tm: bool,
         copy_engine: &mut CopyCampaignEngine,
     ) -> Result<DtoValue, &'static str> {
-        let (base_strongh, max_layer) = match mode {
-            1 => (20_000u32, 36u32),
-            2 => (30_000u32, 26u32),
-            _ => (10_000u32, if is_tm { Self::MAX_TM_NORMAL_LAYER } else { Self::MAX_NORMAL_LAYER }),
-        };
-        let layer_id = if raw_layer_id > base_strongh && raw_layer_id <= base_strongh + max_layer { raw_layer_id - base_strongh } else { raw_layer_id };
-        if layer_id == 0 || layer_id > max_layer {
-            return Err("invalid_tower_layer");
+        let (base_strongh, _) = Self::mode_bounds(mode, is_tm);
+        let layer_id = Self::normalize_layer_id(mode, raw_layer_id, is_tm)?;
+        {
+            let cur_st = self.players.get(&player.uid).cloned().unwrap_or_default();
+            Self::check_sequential_layer(&cur_st, mode, layer_id)?;
+            let lives = match mode {
+                1 => (Self::ELITE_DAILY_FREE_LIMIT + cur_st.elite_buy_attack_num).saturating_sub(cur_st.elite_attack_num),
+                2 => (Self::PURGATORY_DAILY_FREE_LIMIT + cur_st.purgatory_buy_time).saturating_sub(cur_st.purgatory_attack_time),
+                _ => (Self::DEFEAT_LIMIT + cur_st.normal_buy_attack_num).saturating_sub(cur_st.defeat_num + cur_st.normal_buy_attack_num_used),
+            };
+            if lives == 0 {
+                return Err("dota_no_lives");
+            }
         }
         let st = self.players.entry(player.uid).or_default();
-        let lives = match mode {
-            1 => {
-                let l = (3 + st.elite_buy_attack_num).saturating_sub(st.elite_attack_num);
-                if l > 0 { st.elite_cur_layer = layer_id; }
-                l
-            }
-            2 => {
-                let l = (3 + st.purgatory_buy_time).saturating_sub(st.purgatory_attack_time);
-                if l > 0 { st.purgatory_last_layer = layer_id; }
-                l
-            }
-            _ => {
-                let l = (Self::DEFEAT_LIMIT + st.normal_buy_attack_num).saturating_sub(st.defeat_num + st.normal_buy_attack_num_used);
-                if l > 0 { st.normal_max_attack_layer = st.normal_max_attack_layer.max(layer_id); }
-                l
-            }
-        };
-        if lives == 0 {
-            return Err("dota_no_lives");
+        match mode {
+            1 => st.elite_cur_layer = layer_id,
+            2 => st.purgatory_last_layer = layer_id,
+            _ => st.normal_max_attack_layer = st.normal_max_attack_layer.max(layer_id),
         }
 
         let strongh_id = base_strongh + layer_id;
         let monster_lv = match mode { 1 => (layer_id * 5).max(5), 2 => (layer_id * 8).max(20), _ => layer_id.max(1) };
         let brid = copy_engine.alloc_brid();
         let t1 = extract_player_combat_units(player);
-        let t2 = build_stage_team2(strongh_id, 93_000_001, monster_lv);
+        let t2 = build_stage_team2_ext(strongh_id, is_tm, 93_000_001, monster_lv);
         let drops = if is_tm {
             match mode {
                 2 => vec![RewardEntry::Item { tid: 19179, qty: 2 }, RewardEntry::Item { tid: 19181, qty: 2 }],
@@ -612,6 +723,16 @@ impl DotaTowerEngine {
             build_stage_extra_monsters(strongh_id, &t1, monster_lv),
         );
         let server_dto = sim.server_attack_dto.clone();
+        self.pending_battles.insert(
+            (player.uid, mode),
+            PendingDotaBattle {
+                mode,
+                layer_id,
+                is_tm,
+                brid,
+                is_win: sim.is_win,
+            },
+        );
         copy_engine.record_battle(sim);
         Ok(server_dto)
     }
@@ -620,38 +741,69 @@ impl DotaTowerEngine {
         &mut self,
         player: &mut PlayerState,
         mode: u32,
-        layer_id: u32,
+        raw_layer_id: u32,
         is_win: bool,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        if layer_id == 0 {
-            return Err("invalid_tower_layer");
-        }
+        let pending_opt = self.pending_battles.get(&(player.uid, mode)).cloned();
+        let is_tm = pending_opt.as_ref().map_or(player.is_tm, |p| p.is_tm);
+        let layer_id = Self::normalize_layer_id(mode, raw_layer_id, is_tm)?;
+        let cur_st = self.players.get(&player.uid).cloned().unwrap_or_default();
+        Self::check_sequential_layer(&cur_st, mode, layer_id)?;
+
+        let Some(pending) = pending_opt.filter(|p| p.layer_id == layer_id && p.mode == mode) else {
+            return Err("no_pending_battle");
+        };
+
         if !is_win {
+            self.pending_battles.remove(&(player.uid, mode));
             if mode == 0 {
                 self.players.entry(player.uid).or_default().defeat_num += 1;
             }
             return Ok((DtoValue::from("fail"), Vec::new()));
         }
-        let mut st = self.players.get(&player.uid).cloned().unwrap_or_default();
+        if !pending.is_win {
+            self.pending_battles.remove(&(player.uid, mode));
+            if mode == 0 {
+                self.players.entry(player.uid).or_default().defeat_num += 1;
+            }
+            return Err("battle_lost");
+        }
+
+        let mut st = cur_st;
         match mode {
             0 => {
+                let lives = (Self::DEFEAT_LIMIT + st.normal_buy_attack_num).saturating_sub(st.defeat_num + st.normal_buy_attack_num_used);
+                if lives == 0 {
+                    return Err("dota_no_lives");
+                }
                 st.normal_layer = st.normal_layer.max(layer_id);
                 st.normal_max_layer = st.normal_max_layer.max(layer_id);
                 st.is_open = 0;
             }
             1 => {
+                if st.elite_attack_num >= Self::ELITE_DAILY_FREE_LIMIT + st.elite_buy_attack_num {
+                    return Err("dota_no_lives");
+                }
                 st.elite_attack_num += 1;
                 st.elite_cur_layer = layer_id;
                 st.elite_max_layer = st.elite_max_layer.max(layer_id);
             }
             _ => {
+                if st.purgatory_attack_time >= Self::PURGATORY_DAILY_FREE_LIMIT + st.purgatory_buy_time {
+                    return Err("dota_no_lives");
+                }
                 st.purgatory_attack_time += 1;
                 st.purgatory_last_layer = layer_id;
                 st.purgatory_max_layer = st.purgatory_max_layer.max(layer_id);
             }
         }
-        let mut pushes = grant_rewards_to_player(player, &[RewardEntry::Copper(50_000 + i64::from(layer_id) * 5_000), RewardEntry::Item { tid: 17002, qty: 1 }], now_ts)?;
+        let mut pushes = grant_rewards_to_player(
+            player,
+            &[RewardEntry::Copper(50_000 + i64::from(layer_id) * 5_000), RewardEntry::Item { tid: 17002, qty: 1 }],
+            now_ts,
+        )?;
+        self.pending_battles.remove(&(player.uid, mode));
         self.players.insert(player.uid, st);
         if let Some(field) = player.add_currency_by_price_type(10, 500 + u64::from(layer_id) * 50) {
             pushes.push(PlayerState::build_user_update_push([field], now_ts));
@@ -666,10 +818,14 @@ impl DotaTowerEngine {
     pub fn open_box_ext(&mut self, player: &mut PlayerState, is_tm: bool, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let max_layer = if is_tm { Self::MAX_TM_NORMAL_LAYER } else { Self::MAX_NORMAL_LAYER };
         let mut st = self.players.get(&player.uid).cloned().unwrap_or_default();
-        st.is_open = 1;
-        st.normal_layer = (st.normal_layer + 1).min(max_layer);
-        st.normal_max_layer = st.normal_max_layer.max(st.normal_layer);
+        if st.normal_layer == 0 || st.normal_layer > max_layer || !Self::is_box_floor(st.normal_layer) {
+            return Err("box_not_available");
+        }
+        if st.is_open != 0 {
+            return Err("box_already_opened");
+        }
         let mut pushes = grant_rewards_to_player(player, &[RewardEntry::Gold(30), RewardEntry::Item { tid: 30002, qty: 1 }], now_ts)?;
+        st.is_open = 1;
         self.players.insert(player.uid, st);
         if let Some(field) = player.add_currency_by_price_type(10, 1_000) {
             pushes.push(PlayerState::build_user_update_push([field], now_ts));
@@ -680,10 +836,31 @@ impl DotaTowerEngine {
     pub fn sweep(&mut self, player: &mut PlayerState, mode: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let mut st = self.players.get(&player.uid).cloned().unwrap_or_default();
         match mode {
-            0 if st.normal_layer < st.normal_max_layer => st.normal_layer += 1,
-            1 if st.elite_max_layer > 0 => st.elite_attack_num += 1,
-            2.. if st.purgatory_max_layer > 0 => st.purgatory_attack_time += 1,
-            _ => return Err("nothing_to_sweep"),
+            0 => {
+                if st.normal_layer >= st.normal_max_layer {
+                    return Err("nothing_to_sweep");
+                }
+                st.normal_layer += 1;
+                st.is_open = 0;
+            }
+            1 => {
+                if st.elite_max_layer == 0 {
+                    return Err("nothing_to_sweep");
+                }
+                if st.elite_attack_num >= Self::ELITE_DAILY_FREE_LIMIT.saturating_add(st.elite_buy_attack_num) {
+                    return Err("attack_limit_reached");
+                }
+                st.elite_attack_num += 1;
+            }
+            _ => {
+                if st.purgatory_max_layer == 0 {
+                    return Err("nothing_to_sweep");
+                }
+                if st.purgatory_attack_time >= Self::PURGATORY_DAILY_FREE_LIMIT.saturating_add(st.purgatory_buy_time) {
+                    return Err("attack_limit_reached");
+                }
+                st.purgatory_attack_time += 1;
+            }
         }
         let mut pushes = grant_rewards_to_player(player, &[RewardEntry::Copper(60_000)], now_ts)?;
         self.players.insert(player.uid, st);
@@ -704,6 +881,7 @@ impl DotaTowerEngine {
         st.normal_layer = 0;
         st.defeat_num = 0;
         st.is_open = 0;
+        self.pending_battles.remove(&(player.uid, 0));
         let pushes = if cost > 0 { vec![PlayerState::build_user_update_push([("gold", DtoValue::from(player.gold))], now_ts)] } else { Vec::new() };
         Ok((DtoValue::from("ok"), pushes))
     }
@@ -738,7 +916,7 @@ impl DotaTowerEngine {
         for floor in (start_exclusive + 1)..=end_inclusive {
             copper += 50_000 + i64::from(floor) * 5_000;
             tower_coin += 500 + u64::from(floor) * 50;
-            if floor % 5 == 0 {
+            if Self::is_box_floor(floor) {
                 keys += key_per_box;
             }
         }
@@ -771,12 +949,27 @@ impl DotaTowerEngine {
     pub fn one_key_sweep_normal_tower(&mut self, player: &mut PlayerState, is_tm: bool, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let max_cap = if is_tm { Self::MAX_TM_NORMAL_LAYER } else { Self::MAX_NORMAL_LAYER };
         let mut st = self.players.get(&player.uid).cloned().unwrap_or_default();
+        if st.normal_layer >= max_cap {
+            return Err("nothing_to_sweep");
+        }
+
+        let player_fc = player.fight_force();
         let end_layer = if st.normal_layer < st.normal_max_layer {
             st.normal_max_layer.min(max_cap)
-        } else if st.normal_layer < max_cap {
-            (st.normal_layer + 5).min(max_cap)
         } else {
-            return Err("nothing_to_sweep");
+            let step_cap = (st.normal_layer + 5).min(max_cap);
+            let mut cur = st.normal_layer;
+            for fl in (st.normal_layer + 1)..=step_cap {
+                if Self::can_one_key_pass_floor(player_fc, fl, is_tm) {
+                    cur = fl;
+                } else {
+                    break;
+                }
+            }
+            if cur == st.normal_layer {
+                return Err("fight_force_not_enough");
+            }
+            cur
         };
 
         let (total_copper, total_tower_coin, box_key_qty) = Self::accum_floor_rewards(st.normal_layer, end_layer, 20);
@@ -786,7 +979,11 @@ impl DotaTowerEngine {
         st.is_open = 0;
 
         let dota_entries = vec![RewardEntry::TowerCoin(total_tower_coin), RewardEntry::Copper(total_copper)];
-        let box_entries: Vec<RewardEntry> = if box_key_qty > 0 { vec![RewardEntry::Item { tid: 19_178, qty: box_key_qty }] } else { Vec::new() };
+        let box_entries: Vec<RewardEntry> = if box_key_qty > 0 {
+            vec![RewardEntry::Item { tid: 19_178, qty: box_key_qty }]
+        } else {
+            Vec::new()
+        };
         let mut all_grants = dota_entries.clone();
         all_grants.extend_from_slice(&box_entries);
         let pushes = grant_rewards_to_player(player, &all_grants, now_ts)?;
@@ -983,6 +1180,9 @@ impl AwakeCopyEngine {
         copy_engine: &mut CopyCampaignEngine,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        if copy_id == 0 {
+            return Err("invalid_copy_stage");
+        }
         let cur_atk = self.left_attack_num.get(&player.uid).copied().unwrap_or(3);
         if cur_atk == 0 {
             return Err("awake_copy_no_attempts");
@@ -992,12 +1192,27 @@ impl AwakeCopyEngine {
         let awake_row = gserver_data::authentic_mode("awake", copy_id);
         let t2 = match awake_row {
             Some(row) if !row.monsters.is_empty() => build_authentic_mode_team2(&row.monsters, 94_000_001, player.level.max(1), 101_011),
-            _ => build_stage_team2(copy_id, 94_000_001, player.level.max(1)),
+            _ => build_stage_team2_ext(copy_id, player.is_tm, 94_000_001, player.level.max(1)),
         };
         let u1 = build_user_battle_dto_with_utid(player.uid, &player.uname, player.utid, player.level, player.vip, player.fight_force(), player.dress_id);
         let boss_name = awake_row.map(|r| r.extra.as_str()).filter(|s| !s.is_empty()).unwrap_or("Giác Tỉnh Thủ Lĩnh");
         let sim = simulate_battle(brid, false, &t1, &t2, u1, build_user_battle_dto(0, boss_name, player.level.max(1), 0, 10_000, 0), &[]);
-        let report_blob = sim.to_amf3_report_bytes();
+        let (is_win, report_blob) = (sim.is_win, sim.to_amf3_report_bytes());
+        copy_engine.record_battle(sim);
+
+        if !is_win {
+            return Ok((
+                DtoValue::map([
+                    ("ret", DtoValue::from("fail")),
+                    ("result", DtoValue::from(0u32)),
+                    ("isWin", DtoValue::from(false)),
+                    ("brid", DtoValue::from(brid)),
+                    ("fightRet", DtoValue::Bytes(report_blob)),
+                    ("drop", build_copy_drop_dto(&[])),
+                ]),
+                Vec::new(),
+            ));
+        }
 
         let mut rewards = awake_row.map(|r| authentic_triples_to_rewards(&r.rewards)).unwrap_or_default();
         if rewards.is_empty() {
@@ -1006,12 +1221,13 @@ impl AwakeCopyEngine {
             rewards.push(RewardEntry::Copper(25_000));
         }
         let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
-        copy_engine.record_battle(sim);
         self.left_attack_num.insert(player.uid, cur_atk - 1);
-        self.passed.entry(player.uid).or_default().insert(copy_id.max(1));
+        self.passed.entry(player.uid).or_default().insert(copy_id);
         Ok((
             DtoValue::map([
                 ("ret", DtoValue::from("ok")),
+                ("result", DtoValue::from(1u32)),
+                ("isWin", DtoValue::from(true)),
                 ("brid", DtoValue::from(brid)),
                 ("fightRet", DtoValue::Bytes(report_blob)),
                 ("drop", build_copy_drop_dto(&rewards)),

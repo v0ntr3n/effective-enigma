@@ -353,8 +353,180 @@ impl FormationState {
         }
     }
 
+    /// Builds a fully hydrated `bag.bagInfo` projection containing every item currently equipped
+    /// on this formation across all VNSG2 & classic sub-table aliases (`arm`, `treas`/`treasure`,
+    /// `godarm`/`god_arm`, `fightSoul`/`spirit`, `pocket`/`brochure`, `tally`, `chariot`, `pet`, etc.).
+    pub fn build_other_equipped_bag_info(&self) -> JsonValue {
+        let mut root = BTreeMap::new();
+        let mut next_synthetic_gid: BTreeMap<&'static str, u32> = BTreeMap::new();
+        let mut push_equipped = |item: &BagItem| {
+            let Ok((_, bt)) = crate::bag::classify_template_id(item.item_template_id) else {
+                return;
+            };
+            let key = bt.vnsg2_key();
+            let gid_counter = next_synthetic_gid.entry(key).or_insert_with(|| bt.grid_start());
+            let gid = if item.gid >= bt.grid_start() && item.gid <= bt.grid_end() {
+                item.gid
+            } else {
+                let g = *gid_counter;
+                *gid_counter = gid_counter.saturating_add(1);
+                g
+            };
+            let mut cloned = item.clone();
+            cloned.gid = gid;
+            if let Some(JsonValue::Object(sub)) = root.get_mut(key) {
+                sub.insert(gid.to_string(), cloned.to_wire_json());
+            } else {
+                root.insert(
+                    key.into(),
+                    JsonValue::Object(BTreeMap::from([(gid.to_string(), cloned.to_wire_json())])),
+                );
+            }
+        };
+
+        for sub in self.arming.values() {
+            for item in sub.values() {
+                push_equipped(item);
+            }
+        }
+        for sub in self.spirit.values() {
+            for item in sub.values() {
+                push_equipped(item);
+            }
+        }
+        for sub in self.yan_wu.values() {
+            for item in sub.values() {
+                push_equipped(item);
+            }
+        }
+        for sub in self.brochure.values() {
+            for item in sub.values() {
+                push_equipped(item);
+            }
+        }
+        for item in self.godanimal.values().flatten() {
+            push_equipped(item);
+        }
+        for item in self.topanimal.values().flatten() {
+            push_equipped(item);
+        }
+        for item in self.soul_stone.values() {
+            push_equipped(item);
+        }
+        for item in self.soul_jade.values() {
+            push_equipped(item);
+        }
+
+        crate::bag::InventoryState::hydrate_bag_info_subtables(&mut root);
+        JsonValue::Object(root)
+    }
+
     pub fn to_vnsg2_other_position_info(&self, profile: &PlayerProfile) -> JsonValue {
-        let user_entry = jobj! {
+        let mut user_map = BTreeMap::from([
+            ("uid".into(), JsonValue::from(profile.uid)),
+            ("pid".into(), JsonValue::from(profile.pid.clone())),
+            ("server_id".into(), JsonValue::from(profile.server_id)),
+            ("uname".into(), JsonValue::from(profile.uname.clone())),
+            ("utid".into(), JsonValue::from(profile.utid)),
+            ("level".into(), JsonValue::from(profile.level)),
+            ("vip".into(), JsonValue::from(profile.vip)),
+            ("avatar_id".into(), JsonValue::from(profile.avatar_id)),
+            ("fc".into(), JsonValue::from(profile.fc)),
+            ("fight_force".into(), JsonValue::from(profile.fc)),
+            ("guild_id".into(), JsonValue::from(profile.guild_id)),
+        ]);
+        // Only emit `dress_id` inside `userInfo` when `> 0`: in Lua, `0` is truthy so
+        // `if self.userInfo.dress_id` would index `fashionReader:getRowById(0)` -> `nil` crash!
+        if profile.dress_id > 0 {
+            user_map.insert("dress_id".into(), JsonValue::from(profile.dress_id));
+        }
+        let user_entry = JsonValue::Object(user_map);
+
+        let mut pos_obj = BTreeMap::new();
+        let mut classic_squad = Vec::with_capacity(6);
+        for s in 1..=6u8 {
+            let hid = self
+                .position
+                .get(&s)
+                .copied()
+                .filter(|&h| h > 0 && profile.heroes.contains_key(&h))
+                .unwrap_or(0);
+            classic_squad.push(JsonValue::from(hid));
+            if hid > 0 {
+                pos_obj.insert(s.to_string(), JsonValue::from(hid));
+            }
+        }
+        let (partner_val, arr_little_friend) = Self::serialize_support_map(&self.partner, 6, &profile.heroes);
+        let (buddy_val, _) = Self::serialize_support_map(&self.buddy, 8, &profile.heroes);
+
+        let mut all_heros = BTreeMap::new();
+        let mut arr_hero = BTreeMap::new();
+        let mut pill_overview = BTreeMap::new();
+        for (&hid, hero) in &profile.heroes {
+            let mut h_val = hero.to_vnsg2_hero_info();
+            let slot = self.squad_slot_of(hid);
+            if let JsonValue::Object(ref mut hm) = h_val {
+                let (normal_sk, rage_sk) = hero.battle_skill_ids();
+                let mut arr_skill = BTreeMap::new();
+                for sk in [normal_sk, rage_sk] {
+                    if sk > 0 {
+                        arr_skill.insert(sk.to_string(), JsonValue::from(1u32));
+                    }
+                }
+                hm.insert("arrSkill".into(), JsonValue::Object(arr_skill));
+                let st = profile.compute_single_hero_combat_stats(hero);
+                hm.insert("hero_fight_force".into(), JsonValue::from(st.fight_force));
+                hm.insert(
+                    "heroAttr".into(),
+                    jobj! {
+                        "hpBase" => st.max_hp,
+                        "meleeDefBase" => st.pdef,
+                        "magicDefBase" => st.mdef,
+                        "generalAtkBase" => st.effective_atk,
+                        "physicalAtkBase" => st.effective_atk,
+                        "magicAtkBase" => st.effective_atk,
+                    },
+                );
+                let equip_obj = slot
+                    .and_then(|s| self.arming.get(&s))
+                    .map(|m| m.iter().map(|(k, it)| (k.to_string(), it.to_wire_json())).collect())
+                    .unwrap_or_default();
+                hm.insert("equip".into(), JsonValue::Object(equip_obj));
+                hm.insert("spirit".into(), Self::build_subslot_dict(slot.and_then(|s| self.spirit.get(&s)), 6));
+                hm.insert("yanWu".into(), Self::build_subslot_dict(slot.and_then(|s| self.yan_wu.get(&s)), 4));
+                hm.insert("brochure".into(), Self::build_subslot_dict(slot.and_then(|s| self.brochure.get(&s)), 6));
+            }
+            if let Some(s) = slot {
+                arr_hero.insert(s.to_string(), h_val.clone());
+                pill_overview.insert(hid.to_string(), hero.to_vnsg2_pill_summary());
+            } else if hero.hero_pill_rank > 0 || hero.hero_pill_level > 0 || !hero.va_inlay.is_empty() {
+                pill_overview.insert(hid.to_string(), hero.to_vnsg2_pill_summary());
+            }
+            all_heros.insert(hid.to_string(), h_val);
+        }
+
+        let single_slots = |m: &BTreeMap<u8, BagItem>| {
+            JsonValue::Object(
+                (1..=6u8)
+                    .map(|s| (s.to_string(), m.get(&s).map_or_else(JsonValue::empty_object, BagItem::to_wire_json)))
+                    .collect(),
+            )
+        };
+        let bingfu_obj: BTreeMap<String, JsonValue> = self
+            .bingfu
+            .iter()
+            .filter(|(_, &tid)| tid > 0)
+            .map(|(pos, &tid)| (pos.to_string(), jobj! { "tid" => tid, "star" => 0u32 }))
+            .collect();
+        let bingshu_obj: BTreeMap<String, JsonValue> = self
+            .bingshu
+            .iter()
+            .filter(|(_, &tid)| tid > 0)
+            .map(|(pos, &tid)| (pos.to_string(), jobj! { "tid" => tid, "star" => 0u32 }))
+            .collect();
+
+        jobj! {
+            "userInfo" => JsonValue::Object(BTreeMap::from([(profile.uid.to_string(), user_entry)])),
             "uid" => profile.uid,
             "uname" => profile.uname.clone(),
             "utid" => profile.utid,
@@ -363,68 +535,28 @@ impl FormationState {
             "dress_id" => profile.dress_id,
             "fc" => profile.fc,
             "fight_force" => profile.fc,
-            "guild_id" => profile.guild_id,
-        };
-        let pos_obj = (1..=6u8)
-            .filter_map(|s| self.position.get(&s).copied().filter(|&h| h > 0 && profile.heroes.contains_key(&h)).map(|h| (s.to_string(), JsonValue::from(h))))
-            .collect();
-        let (partner_val, _) = Self::serialize_support_map(&self.partner, 6, &profile.heroes);
-        let (buddy_val, _) = Self::serialize_support_map(&self.buddy, 8, &profile.heroes);
-
-        let mut all_heros = BTreeMap::new();
-        for (&hid, hero) in &profile.heroes {
-            let mut h_val = hero.to_vnsg2_hero_info();
-            if let JsonValue::Object(ref mut hm) = h_val {
-                let (normal_sk, rage_sk) = hero.battle_skill_ids();
-                let mut arr_skill = BTreeMap::new();
-                for sk in [normal_sk, rage_sk] {
-                    if sk > 0 { arr_skill.insert(sk.to_string(), JsonValue::from(1u32)); }
-                }
-                hm.insert("arrSkill".into(), JsonValue::Object(arr_skill));
-                let st = profile.compute_single_hero_combat_stats(hero);
-                hm.insert("heroAttr".into(), jobj! {
-                    "hpBase" => st.max_hp,
-                    "meleeDefBase" => st.pdef,
-                    "magicDefBase" => st.mdef,
-                    "generalAtkBase" => st.effective_atk,
-                });
-                let slot = self.squad_slot_of(hid);
-                let equip_obj = slot.and_then(|s| self.arming.get(&s))
-                    .map(|m| m.iter().map(|(k, it)| (k.to_string(), it.to_wire_json())).collect())
-                    .unwrap_or_default();
-                hm.insert("equip".into(), JsonValue::Object(equip_obj));
-                hm.insert("spirit".into(), Self::build_subslot_dict(slot.and_then(|s| self.spirit.get(&s)), 6));
-                hm.insert("yanWu".into(), Self::build_subslot_dict(slot.and_then(|s| self.yan_wu.get(&s)), 4));
-                hm.insert("brochure".into(), Self::build_subslot_dict(slot.and_then(|s| self.brochure.get(&s)), 6));
-            }
-            all_heros.insert(hid.to_string(), h_val);
-        }
-
-        let single_slots = |m: &BTreeMap<u8, BagItem>| JsonValue::Object(
-            (1..=6u8).map(|s| (s.to_string(), m.get(&s).map_or_else(JsonValue::empty_object, BagItem::to_wire_json))).collect()
-        );
-
-        jobj! {
-            "userInfo" => JsonValue::Object(BTreeMap::from([(profile.uid.to_string(), user_entry)])),
-            "uid" => profile.uid,
-            "uname" => profile.uname.clone(),
-            "level" => profile.level,
-            "vip" => profile.vip,
-            "fight_force" => profile.fc,
             "position" => JsonValue::Object(pos_obj),
-            "partner" => partner_val,
+            "squad" => JsonValue::Array(classic_squad),
+            "arrHero" => JsonValue::Object(arr_hero),
+            "partner" => partner_val.clone(),
+            "littleFriend" => partner_val,
+            "arrLittleFriend" => JsonValue::Array(arr_little_friend),
             "buddy" => buddy_val,
+            "attrExtra" => map_to_obj(&self.attr_extra),
+            "pill" => JsonValue::Object(pill_overview),
+            "bagInfo" => self.build_other_equipped_bag_info(),
             "godanimal" => Self::serialize_animal_map(&self.godanimal, false),
             "topanimal" => Self::serialize_animal_map(&self.topanimal, false),
             "allHeros" => JsonValue::Object(all_heros),
             "soulStone" => single_slots(&self.soul_stone),
             "soulJade" => single_slots(&self.soul_jade),
-            "bingfu" => JsonValue::empty_object(),
-            "bingshu" => JsonValue::empty_object(),
+            "bingfu" => JsonValue::Object(bingfu_obj),
+            "bingshu" => JsonValue::Object(bingshu_obj),
             "jobSkill" => JsonValue::empty_object(),
             "arrCounsellor" => JsonValue::empty_object(),
             "morePowerOpenCount" => self.more_power_open_count,
             "morale" => 0u32,
+            "job" => jobj! { "level" => 0u32, "name" => "" },
         }
     }
 
@@ -569,5 +701,114 @@ impl FormationState {
             state.sync_grid_with_squad();
         }
         Ok(state)
+    }
+}
+
+#[cfg(test)]
+mod pillar31_tests {
+    use crate::bag::InventoryState;
+    use crate::models::{
+        is_authentic_item_pill_tid, pill_config_cost_items, pill_config_id_for_rank_level,
+        PlayerProfile, StarterPackConfig,
+    };
+
+    #[test]
+    fn other_position_info_hydrates_all_bag_subtables_and_omits_zero_dress_id() {
+        let cfg = StarterPackConfig::default();
+        let mut p = PlayerProfile::new_character(
+            88_001,
+            "pid_other_88001",
+            "2900161",
+            1,
+            "TriệuVân",
+            1_700_000_000,
+            &cfg,
+        )
+        .expect("new character");
+        p.dress_id = 0;
+
+        // Equip weapon 101_101 on slot 1 and inlay authentic pills on protagonist
+        let wpn = p.add_item(101_101, 1, 1_700_000_010).expect("add weapon")[0].clone();
+        p.equip_item(1, crate::EquipSlotType::Weapon, wpn.gid).expect("equip weapon");
+        let main_hid = p.protagonist_hid;
+        p.add_item(1_200_301, 2, 1_700_000_010).expect("add pill 1200301");
+        let (cfg_id, pos, _) = p
+            .hero_pill_inlay(main_hid, Some(1), 1_700_000_020)
+            .expect("inlay slot 1");
+        assert_eq!(cfg_id, 1);
+        assert_eq!(pos, 1);
+        assert_eq!(p.inventory.count_by_template(1_200_301), 1);
+
+        let dto = p.to_vnsg2_other_position_info();
+        let root = dto.as_object().expect("root object");
+
+        // userInfo[uid] must omit dress_id when 0 so Lua fashionReader:getRowById never receives 0
+        let uinfo = root
+            .get("userInfo")
+            .and_then(|v| v.get("88001"))
+            .and_then(|v| v.as_object())
+            .expect("userInfo entry");
+        assert!(!uinfo.contains_key("dress_id"), "dress_id == 0 must not be emitted in userInfo");
+        assert_eq!(root.get("uname").and_then(|v| v.as_str()), Some("TriệuVân"));
+
+        // Must carry VNSG2 + classic keys: arrHero, squad, littleFriend, attrExtra, pill, bagInfo
+        assert!(root.get("arrHero").and_then(|v| v.as_object()).is_some_and(|m| !m.is_empty()));
+        assert_eq!(root.get("squad").and_then(|v| v.as_array()).map(|a| a.len()), Some(6));
+        assert!(root.get("littleFriend").and_then(|v| v.as_object()).is_some());
+        assert!(root.get("attrExtra").and_then(|v| v.as_object()).is_some());
+
+        // Pill summary must reference authentic pill_config 1..=35 and authentic item_pill TIDs
+        let pill_entry = root
+            .get("pill")
+            .and_then(|v| v.get(&main_hid.to_string()))
+            .expect("protagonist pill summary");
+        assert_eq!(pill_entry.get("config_id").and_then(|v| v.as_u64()), Some(1));
+        let inlaid_tid = pill_entry
+            .get("items")
+            .and_then(|v| v.get("1"))
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0) as u32;
+        assert!(is_authentic_item_pill_tid(inlaid_tid));
+
+        // bagInfo must hydrate all sub-tables so pack_gamedata / ArenaScene never hit nil
+        let bag_info = root.get("bagInfo").and_then(|v| v.as_object()).expect("bagInfo object");
+        for sub in [
+            "arm", "treas", "treasure", "godarm", "god_arm", "fightSoul", "spirit",
+            "pocket", "brochure", "tally", "bingfu_fragment", "chariot", "pet",
+            "awake", "god_animal", "godanimal", "top_animal", "topanimal", "props", "item",
+            "gridStart", "gridMaxNum", "gridOpenTimes",
+        ] {
+            assert!(
+                bag_info.get(sub).and_then(|v| v.as_object()).is_some(),
+                "bagInfo.{sub} must be hydrated non-nil object"
+            );
+        }
+        assert!(
+            !bag_info.get("arm").and_then(|v| v.as_object()).unwrap().is_empty(),
+            "equipped weapon must be projected into opponent bagInfo.arm"
+        );
+    }
+
+    #[test]
+    fn pill_config_progression_and_compose_match_authentic_db() {
+        for cfg_id in 1..=35 {
+            let costs = pill_config_cost_items(cfg_id);
+            assert!((2..=5).contains(&costs.len()));
+            for &(tid, cnt) in costs {
+                assert!(is_authentic_item_pill_tid(tid));
+                assert_eq!(cnt, 1);
+            }
+        }
+        assert_eq!(pill_config_id_for_rank_level(0, 0), 1);
+        assert_eq!(pill_config_id_for_rank_level(0, 4), 5);
+        assert_eq!(pill_config_id_for_rank_level(1, 0), 6);
+        assert_eq!(pill_config_id_for_rank_level(6, 4), 35);
+        assert_eq!(pill_config_id_for_rank_level(7, 0), 35);
+
+        let inv = InventoryState::new().to_vnsg2_bag_info();
+        let inv_map = inv.as_object().expect("bagInfo");
+        for sub in ["arm", "treas", "godarm", "fightSoul", "pocket", "tally", "chariot", "pet"] {
+            assert!(inv_map.get(sub).and_then(|v| v.as_object()).is_some());
+        }
     }
 }

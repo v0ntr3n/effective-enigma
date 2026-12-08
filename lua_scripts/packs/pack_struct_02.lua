@@ -991,7 +991,7 @@ i)do local w for x,y in pairs(v)do w=x end if w==r then t=u end end if t==-1 the
 s end a:_addAttr(r,s,a.attrMap_grow_attrs)end end a.attr_show_list[f]=i for z,A in ipairs(d["grow_basis_attrs"])do local
 B,C=A[1],A[2]*(g+h)a:_addAttr(B,C,a.attrMap_grow_basis_attrs)end end a:_calculateStarAttr()a:_calculateGiftAttr()a.
 calculateFlag=false end end function _calculateStarAttr(a)for b,c in pairs(a.attrMap_grow_attrs)do a:_addAttr(b,c,a.
-attrMap)end end function getBasicPerAdd(a,b)if(a.attrMap_grow_basis_attrs[b])then return a.attrMap_grow_basis_attrs[b]/
+attrMap)end end function getBasicPerAdd(a,b)a:_calculateAttr()if(a.attrMap_grow_basis_attrs and a.attrMap_grow_basis_attrs[b])then return a.attrMap_grow_basis_attrs[b]/
 10000 end return 0 end function _calculateGiftAttr(a)for b,c in ipairs(a.heroInfo["record"]["hero_destiny_gift"])do
 local d,e=c[1],c[2]if(a.heroInfo["star_level"]<d)then break end local f=g.databaseManager.herogiftReader:getRowById(e)
 for h,i in ipairs(f["attri_ids"])do a:_addAttr(i[1],i[2],a.attrMap)end a:_addGrowSkill(f["grow_angerSkill"]or 0)end end

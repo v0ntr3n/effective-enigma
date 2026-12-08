@@ -241,6 +241,14 @@ impl DaemonConfig {
                 "strict_auth_token" => if let Some(b) = as_bool(val) { self.strict_auth_token = b; },
                 "verify_tickets" => if let Some(b) = as_bool(val) { self.verify_tickets = b; },
                 "strict_rpc" => if let Some(b) = as_bool(val) { self.strict_rpc = b; },
+                "strict_all" => if let Some(b) = as_bool(val) {
+                    self.strict_session = b;
+                    self.strict_sign = b;
+                    self.strict_auth_sig = b;
+                    self.strict_auth_token = b;
+                    self.verify_tickets = b;
+                    self.strict_rpc = b;
+                },
                 "compress_s2c_threshold" => if let Some(n) = as_u64(val) { self.compress_s2c_threshold = n as usize; },
                 "starter_level" => if let Some(n) = as_u64(val) { self.starter.initial_level = (n as u32).max(1); },
                 "starter_vip" => if let Some(n) = as_u64(val) { self.starter.initial_vip = n as u32; },

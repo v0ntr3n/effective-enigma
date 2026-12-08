@@ -66,6 +66,12 @@ public:
     bool tryLoadCachedSession(AuthSession& outSession) const;
     void saveCachedSession(const AuthSession& session) const;
     void clearCachedSession() const;
+    void updateSession(const AuthSession& session, bool persistToDisk = true);
+    std::string computeAccountAuthSignature(const std::string& username,
+                                            const std::string& password,
+                                            const std::string& timestamp,
+                                            std::string* outPassMd5 = nullptr,
+                                            std::string* outGameId = nullptr) const;
 
 private:
     void cancelPendingLogin();
@@ -79,6 +85,7 @@ private:
 
     std::atomic<bool> loginInProgress_{false};
     std::atomic<bool> cancelRequested_{false};
+    std::atomic<bool> envSessionCleared_{false};
     std::thread workerThread_;
 
     std::mutex callbackMutex_;

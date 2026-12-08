@@ -1564,3 +1564,106 @@ fn test_fixer2_db_fight_force_extended_currencies_and_godanimal_route() {
         assert!(wire.get("open_carnival3_info").and_then(JsonValue::as_object).is_some());
     }
 }
+
+#[test]
+fn test_pillar_2_2_1_tm_scope_hard_isolation_no_mainline_fallback() {
+    let dir = TempTestDir::new("tm_scope_hard_isolation");
+    let data_dir = dir.path.join("data");
+    let mut store = PlayerStore::open(&data_dir, StarterPackConfig::default()).unwrap();
+    store
+        .register_account("pid_tm_iso_1", "qid_tm_1", "tm_iso_user_1", "tok1", 1_700_000_000)
+        .unwrap();
+    store
+        .register_account("pid_tm_iso_2", "qid_tm_2", "tm_iso_user_2", "tok2", 1_700_000_000)
+        .unwrap();
+    let p1 = store
+        .create_character("pid_tm_iso_1", "2900161", 1, "MainlineHeroA", 1_700_000_001)
+        .unwrap();
+    let p2 = store
+        .create_character("pid_tm_iso_2", "2900161", 2, "MainlineHeroB", 1_700_000_002)
+        .unwrap();
+
+    // Advance p1 on Mainline
+    store
+        .mutate_player(p1.uid, 1_700_000_010, |mp| {
+            mp.level = 120;
+            mp.grant_currency(CurrencyType::Gold, 100_000, 1_700_000_010);
+            mp.grant_currency(CurrencyType::Copper, 25_000_000, 1_700_000_010);
+            Ok(())
+        })
+        .unwrap();
+    let main_gold_before = store.get_player(p1.uid).unwrap().currency(CurrencyType::Gold);
+    let main_copper_before = store.get_player(p1.uid).unwrap().currency(CurrencyType::Copper);
+
+    // Enable tm_scope BEFORE creating tm_profile
+    store.set_tm_scope(true);
+    assert!(store.is_tm_scope());
+
+    // 1. get_player MUST return None when tm_profile is None (no Mainline fallback!)
+    assert!(store.get_player(p1.uid).is_none());
+    assert!(store.get_player(p2.uid).is_none());
+    assert!(store.get_player_for_account("pid_tm_iso_1", "2900161").is_none());
+
+    // 2. all_players under tm_scope == true MUST NOT return Mainline profiles without tm_profile
+    assert_eq!(store.all_players().count(), 0);
+
+    // 3. mutate_player under tm_scope == true without tm_profile MUST fail with TmUserNotCreated ("tm_user_not_created")
+    //    and leave Mainline untouched!
+    let err = store
+        .mutate_player(p1.uid, 1_700_000_020, |tm| {
+            tm.level = 99;
+            tm.grant_currency(CurrencyType::Gold, 999_999, 1_700_000_020);
+            Ok(())
+        })
+        .unwrap_err();
+    assert!(matches!(err, PlayerError::TmUserNotCreated(u) if u == p1.uid));
+    assert_eq!(err.to_string(), "tm_user_not_created");
+    assert_eq!(err.wire_error_code(), Some("tm_user_not_created"));
+
+    // Verify Mainline was completely untouched
+    let main_p1 = store.get_main_player(p1.uid).unwrap();
+    assert_eq!(main_p1.level, 120);
+    assert_eq!(main_p1.currency(CurrencyType::Gold), main_gold_before);
+    assert_eq!(main_p1.currency(CurrencyType::Copper), main_copper_before);
+
+    // 4. create_tm_character MUST initialize tm_profile directly even while tm_scope == true
+    let tm_created = store.create_tm_character(p1.uid, 109, 1_700_000_030).unwrap();
+    assert!(tm_created.is_tm_profile());
+    assert_eq!(tm_created.level, 1);
+
+    // Now get_player(p1.uid) returns tm_profile, get_player(p2.uid) is still None, and all_players() yields only p1's tm_profile!
+    let tm_p1 = store.get_player(p1.uid).expect("tm_profile now exists");
+    assert!(tm_p1.is_tm_profile());
+    assert_eq!(tm_p1.level, 1);
+    assert!(store.get_player(p2.uid).is_none());
+    let tm_all: Vec<_> = store.all_players().collect();
+    assert_eq!(tm_all.len(), 1);
+    assert_eq!(tm_all[0].uid, p1.uid);
+    assert!(tm_all[0].is_tm_profile());
+
+    // Mutate TM profile and verify Mainline currencies/level remain isolated across WAL reopen
+    store
+        .mutate_player(p1.uid, 1_700_000_040, |tm| {
+            tm.level = 55;
+            tm.consume_currency(CurrencyType::Gold, 10_000, 1_700_000_040)?;
+            tm.grant_currency(CurrencyType::Copper, 777_000, 1_700_000_040);
+            Ok(())
+        })
+        .unwrap();
+
+    drop(store);
+    let mut reopened = PlayerStore::open(&data_dir, StarterPackConfig::default()).unwrap();
+    let main_re = reopened.get_player(p1.uid).unwrap();
+    assert!(!main_re.is_tm_profile());
+    assert_eq!(main_re.level, 120);
+    assert_eq!(main_re.currency(CurrencyType::Gold), main_gold_before);
+    assert_eq!(main_re.currency(CurrencyType::Copper), main_copper_before);
+
+    reopened.set_tm_scope(true);
+    let tm_re = reopened.get_player(p1.uid).unwrap();
+    assert!(tm_re.is_tm_profile());
+    assert_eq!(tm_re.level, 55);
+    assert_eq!(tm_re.currency(CurrencyType::Gold), main_gold_before - 10_000);
+    assert_eq!(tm_re.currency(CurrencyType::Copper), 50_000 + 777_000);
+    assert!(reopened.get_player(p2.uid).is_none());
+}

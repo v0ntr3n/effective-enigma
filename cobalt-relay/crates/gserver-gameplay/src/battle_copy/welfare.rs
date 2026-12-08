@@ -43,6 +43,18 @@ impl SignAndOnlineService {
         }
     }
 
+    pub fn clear_player_state(&mut self, uid: u64) {
+        self.sign_days.remove(&uid);
+        self.last_sign_day_bucket.remove(&uid);
+        self.last_sign_timestamps.remove(&uid);
+        self.last_sign_vip_claimed.remove(&uid);
+        self.acc_sign_claimed.remove(&uid);
+        self.recharge_sign_claimed.remove(&uid);
+        self.super_checkin_days.remove(&uid);
+        self.super_checkin_acc.remove(&uid);
+        self.claimed_online_tiers.remove(&uid);
+    }
+
     pub fn get_sign_info(&self, uid: u64, now_ts: u64) -> DtoValue {
         self.get_sign_info_with_recharge(uid, 0, now_ts)
     }
@@ -310,6 +322,13 @@ impl DailyTaskEngine {
         }
     }
 
+    pub fn clear_player_state(&mut self, uid: u64) {
+        self.tasks.remove(&uid);
+        self.active_points.remove(&uid);
+        self.claimed_score_boxes.remove(&uid);
+        self.completed_main_tasks.remove(&uid);
+    }
+
     pub fn record_progress(&mut self, uid: u64, task_id: u32, add_num: u32, target: u32) {
         self.ensure_seeded(uid);
         let entry = self
@@ -499,6 +518,12 @@ pub struct AchievementEngine {
 }
 
 impl AchievementEngine {
+    pub fn clear_player_state(&mut self, uid: u64) {
+        self.progress.remove(&uid);
+        self.points.remove(&uid);
+        self.claimed_boxes.remove(&uid);
+    }
+
     pub fn record_achievement(&mut self, uid: u64, achieve_id: u32, progress_val: u32) {
         let entry = self.progress.entry(uid).or_default().entry(achieve_id).or_insert((0, 0));
         entry.0 = entry.0.max(progress_val);
@@ -615,6 +640,10 @@ impl EatChickenService {
         }
     }
 
+    pub fn clear_player_state(&mut self, uid: u64) {
+        self.eaten_slots.retain(|&(u, _, _)| u != uid);
+    }
+
     pub fn get_info(&self, uid: u64, now_ts: u64) -> DtoValue {
         DtoValue::Bool(!self.eaten_slots.contains(&(uid, now_ts / 86_400, Self::window_for_timestamp(now_ts).max(1))))
     }
@@ -722,6 +751,10 @@ impl FindBackEngine {
             }
         }
         st
+    }
+
+    pub fn clear_player_state(&mut self, uid: u64) {
+        self.players.remove(&uid);
     }
 
     pub fn get_info(&mut self, player: &PlayerState, now_ts: u64) -> DtoValue {

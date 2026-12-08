@@ -93,79 +93,126 @@ local function _popNested(dotName, tbl)
   end
 end
 
-function P.sm(s)
-  local baseInit = seeall("game.modules." .. s)
+local function _getTMContext()
+  local loaded = package.loaded["core.TMContext"] or package.loaded["core/TMContext"] or rawget(_G, "TMContext")
+  if type(loaded) == "table" then
+    return loaded
+  end
+  local ok, ctx = pcall(require, "core.TMContext")
+  if ok and type(ctx) == "table" then
+    return ctx
+  end
+  return nil
+end
+
+local function _isTmModuleName(modName)
+  if type(modName) ~= "string" then return false end
+  return string.find(modName, "game.game_TM.", 1, true) ~= nil
+    or string.find(modName, "game/game_TM/", 1, true) ~= nil
+end
+
+local function _requireMain(modPath)
+  local slashPath = string.gsub(modPath, "%.", "/")
+  local loaded = package.loaded[modPath] or package.loaded[slashPath]
+  if loaded ~= nil then
+    return loaded
+  end
+  local ctx = _getTMContext()
+  if ctx and type(ctx.withMainGlobals) == "function" then
+    return ctx.withMainGlobals(require, modPath)
+  end
+  return require(modPath)
+end
+
+local function _makeMainBaseExtender(baseModPath)
+  local baseInit = seeall(baseModPath)
   return function(modTbl)
-    baseInit(modTbl)
-    local sup = rawget(modTbl, "super")
-    if type(sup) == "table" and dumpFn and setfenvFn and debug and debug.getinfo then
-      local okCtx, TMContext = pcall(require, "core.TMContext")
-      if okCtx and type(TMContext) == "table" then
-        local env = P._tmEnvs[modTbl]
-        if not env then
-          env = setmetatable({ g = TMContext.gProxy }, { __index = modTbl, __newindex = modTbl })
-          P._tmEnvs[modTbl] = env
-        end
-        local grandSup = rawget(sup, "super")
-        local remap = TMContext._remapMainValueToTM
-        for rk, rv in pairs(sup) do
-          if type(rv) ~= "function" and rk ~= "_M" and rk ~= "_NAME" and rk ~= "_PACKAGE" and rk ~= "super" and rk ~= "_ins" and rawget(modTbl, rk) == nil then
-            if grandSup == nil or grandSup[rk] ~= rv then
-              modTbl[rk] = remap and remap(rk, rv) or rv
-            end
-          end
-        end
-        local bcMap = P._smBcCache
-        if not bcMap then bcMap = setmetatable({}, { __mode = "k" }); P._smBcCache = bcMap end
-        for k, fn in pairs(sup) do
-          if type(fn) == "function" and k ~= "new" and k ~= "create" and k ~= "extend" and k ~= "extend_table" and rawget(modTbl, k) == nil then
-            if grandSup == nil or grandSup[k] ~= fn then
-              local info = debug.getinfo(fn, "u")
-              if info and info.nups == 0 then
-                local bc = bcMap[fn]
-                if bc == nil then
-                  local okD, dumped = pcall(dumpFn, fn)
-                  bc = (okD and type(dumped) == "string") and dumped or false
-                  bcMap[fn] = bc
-                end
-                if bc then
-                  local cloned = loadstringFn(bc)
-                  if cloned then
-                    setfenvFn(cloned, env)
-                    modTbl[k] = cloned
-                  end
-                end
-              end
-            end
-          end
+    local preExisting = {}
+    if type(modTbl) == "table" then
+      for k, v in pairs(modTbl) do
+        if k ~= "_M" and k ~= "_NAME" and k ~= "_PACKAGE" then
+          preExisting[k] = v
         end
       end
     end
+    local ctx = _getTMContext()
+    if ctx and type(ctx.withMainGlobals) == "function" then
+      ctx.withMainGlobals(baseInit, modTbl)
+    else
+      baseInit(modTbl)
+    end
+    local sup = type(modTbl) == "table" and rawget(modTbl, "super") or nil
+    if type(sup) == "table" and ctx then
+      if _isTmModuleName(rawget(modTbl, "_NAME")) then
+        if type(ctx.gProxy) == "table" and rawget(modTbl, "g") == nil then
+          rawset(modTbl, "g", ctx.gProxy)
+        end
+        if type(ctx._bindInheritedChain) == "function" then
+          ctx._bindInheritedChain(modTbl, sup, {
+            useGProxy = true,
+            remapFields = true,
+            clearRemovedFromSuper = false,
+            directSuper = sup,
+            preExisting = preExisting,
+          })
+        end
+      end
+      if type(ctx._isolateSingleton) == "function" then
+        ctx._isolateSingleton(modTbl, sup)
+      else
+        rawset(modTbl, "_ins", nil)
+      end
+    elseif type(modTbl) == "table" then
+      rawset(modTbl, "_ins", nil)
+    end
   end
 end
-function P.su(s) return seeall("ui." .. s) end
-function P.rm(s) return require("game.modules." .. s) end
+
+local function _makeIsolatedInsFn(modTbl)
+  return function(self, ...)
+    local target = (type(self) == "table" and self) or modTbl
+    local inst = rawget(target, "_ins")
+    if inst == nil or (type(inst) == "table" and rawget(inst, "_isDisposed") == true) then
+      if type(target.new) == "function" then
+        inst = target:new(...)
+      elseif type(modTbl.new) == "function" then
+        inst = modTbl:new(...)
+      end
+      rawset(target, "_ins", inst)
+    end
+    return inst
+  end
+end
+
+function P.sm(s) return _makeMainBaseExtender("game.modules." .. s) end
+function P.su(s) return _makeMainBaseExtender("ui." .. s) end
+function P.sc(s) return _makeMainBaseExtender("core." .. s) end
+function P.rm(s) return _requireMain("game.modules." .. s) end
 function P.rt(s) return require("game.game_TM.modules_TM." .. s) end
-function P.rs(s) return require("game.struct." .. s) end
-function P.rc(s) return require("game.consts." .. s) end
-function P.sc(s) return seeall("core." .. s) end
-function P.rd(s) return require("game.gamedata." .. s) end
-function P.rb(s) return require("game.dbReader." .. s) end
-function P.ru(s) return require("ui." .. s) end
+function P.rs(s) return _requireMain("game.struct." .. s) end
+function P.rc(s) return _requireMain("game.consts." .. s) end
+function P.rd(s) return _requireMain("game.gamedata." .. s) end
+function P.rb(s) return _requireMain("game.dbReader." .. s) end
+function P.ru(s) return _requireMain("ui." .. s) end
 
 function P.b(modTbl, ...)
   local bcCache = P._bc
   for i = 1, select("#", ...), 2 do
     local name = select(i, ...)
     local id = select(i + 1, ...)
-    local bc = bcCache[id]
-    if not bc then
-      bc = dumpFn(_ensureShardForPid(id))
-      bcCache[id] = bc
+    if name == "ins" and (id == 951 or id == 3539) then
+      rawset(modTbl, "_ins", nil)
+      modTbl[name] = _makeIsolatedInsFn(modTbl)
+    else
+      local bc = bcCache[id]
+      if not bc then
+        bc = dumpFn(_ensureShardForPid(id))
+        bcCache[id] = bc
+      end
+      local fn = loadstringFn(bc)
+      setfenvFn(fn, modTbl)
+      modTbl[name] = fn
     end
-    local fn = loadstringFn(bc)
-    setfenvFn(fn, modTbl)
-    modTbl[name] = fn
   end
 end
 
@@ -180,14 +227,19 @@ function P.bt(modTbl, ...)
   for i = 1, select("#", ...), 2 do
     local name = select(i, ...)
     local id = select(i + 1, ...)
-    local bc = bcCache[id]
-    if not bc then
-      bc = dumpFn(_ensureShardForPid(id))
-      bcCache[id] = bc
+    if name == "ins" and (id == 951 or id == 3539) then
+      rawset(modTbl, "_ins", nil)
+      modTbl[name] = _makeIsolatedInsFn(modTbl)
+    else
+      local bc = bcCache[id]
+      if not bc then
+        bc = dumpFn(_ensureShardForPid(id))
+        bcCache[id] = bc
+      end
+      local fn = loadstringFn(bc)
+      setfenvFn(fn, env)
+      modTbl[name] = fn
     end
-    local fn = loadstringFn(bc)
-    setfenvFn(fn, env)
-    modTbl[name] = fn
   end
 end
 

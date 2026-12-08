@@ -573,10 +573,7 @@ bt_compose:setTitleText(lang"ui_216")a.redImage=a.panel:getUIByName"Image_red"a:
 bt_autoAdd:setTitleOffsetY(1)a.bt_compose:setTitleOffsetY(1)end _B(_M,"plusAction",192)function createEventTable(a)local b={}
 b.Image_add1=function()a:slotHandler()end b.Image_add2=function()a:slotHandler()end b.Image_add3=function()a:slotHandler()end
 b.Image_add4=function()a:slotHandler()end b.Image_add5=function()a:slotHandler()end b.Button_autoAdd=function()a:autoHandler(
-)a:nextGuide()end b.Button_compose=function()a:compose_status()a:nextGuide()end b.Button_jiaofei=function()a:nextGuide(
-)sendNotification(g.noteConst.NOTE_DISCOVER_START_MOVE)if g.guideManager:getMainGuideRunningState()==true then local b=g.
-databaseManager.discoverChooseReader:getFisrtChapterId()g.moduleManager.open(g.sceneNameConst.discoverAttackScene,b,true)else
-g.moduleManager.open(g.sceneNameConst.discoverScene,nil,true)end g.guideManager:setMainGuideRunningState(false)end b.
+)a:nextGuide()end b.Button_compose=function()a:compose_status()a:nextGuide()end b.Button_jiaofei=function()a:nextGuide()if g and g.alertSuspend then g.alertSuspend:showAlert(lang("openfunc_1"))end end b.
 Button_more=function()a:goMore()end return b end function createTabSound(a)local b={}b.Image_add1=g.soundConst.
 SOUND_UI_NORMAL_CLICK b.Image_add2=g.soundConst.SOUND_UI_NORMAL_CLICK b.Image_add3=g.soundConst.SOUND_UI_NORMAL_CLICK b.
 Image_add4=g.soundConst.SOUND_UI_NORMAL_CLICK b.Image_add5=g.soundConst.SOUND_UI_NORMAL_CLICK b.Button_autoAdd=g.soundConst.

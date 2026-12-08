@@ -16,7 +16,7 @@ mainData_TM.heroUnlockData,g.mainData_TM.worldChampionData,g.mainData_TM.legionC
 legionCrossServerData,g.mainData_TM.treasureData,g.mainData_TM.superMapTaskData,g.mainData_TM.cleanBattleBossData,g.
 mainData_TM.legionCrossFreightData,g.mainData_TM.hunshiTechData,g.mainData_TM.legionCrossServerRenameData,g.mainData_TM.
 greatSealData,}end function parseData(self,ret)if g.mainData_TM and g.mainData_TM.userdata then pcall(function()g.mainData_TM
-.userdata:updateFc()end)end end function exitTimeMachine(self)end end end,true)_R("game/game_TM/modules_TM/main/MainScene",
+.userdata:updateFc()end)end end function exitTimeMachine(self)local ok,TMContext=pcall(require,"core.TMContext")if g and g.netConst_TM and g.netConst_TM.CS_USER_LEAVE then local net=(ok and type(TMContext)=="table"and TMContext.get and TMContext.get("network"))or(g and(g.network_TM or g.network))if net and type(net.sendMsg)=="function"then pcall(net.sendMsg,net,g.netConst_TM.CS_USER_LEAVE,function()end,nil,true)end end if type(self)=="table"then self.switchArray={}end if type(_G.exitTimeMachine)=="function"then _G.exitTimeMachine()end if ok and type(TMContext)=="table"and type(TMContext.exit)=="function"then TMContext.exit()end end end end,true)_R("game/game_TM/modules_TM/main/MainScene",
 function()return function(...)module(...,seeall("ui.BaseScene"),package.seeall)local TMContext=require("core.TMContext")
 MainTown=require("game.game_TM.modules_TM.main.town.MainTown")MainMenu=require("game.game_TM.modules_TM.main.menu.MainMenu")
 ActivityMenu=require("game.game_TM.modules_TM.main.activityMenu.ActivityMenu")FuncMenu=require(
@@ -60,7 +60,7 @@ userdata:unbindSetter("level",self)end self:removeNoter()self:removeNote()if sel
 activityMenu then self.activityMenu:dispose()end if self.town then self.town:dispose()end if self.userinfo then self.userinfo
 :dispose()end if self.maney then self.maney:dispose()end if self.funcMenu then self.funcMenu:dispose()end self.enChatProxy=
 nil if self.enCampaignProxy and self.enCampaignProxy.removeNoter then self.enCampaignProxy:removeNoter()end self.
-enCampaignProxy=nil self.proxy=nil self.visiTime=nil self.initer=nil super.dispose(self)local nextSc=g.moduleManager and(g.moduleManager._nextSceneName or g.moduleManager._lastOpenedSceneName)local leavingToMain=(nextSc=="game.modules.main.MainScene"or nextSc=="game.modules.login.LoginServerScene")if leavingToMain then if type(exitTimeMachine)=="function"then exitTimeMachine()elseif TMContext.isActive()then TMContext.exit()end end end end end,true)_R(
+enCampaignProxy=nil self.proxy=nil self.visiTime=nil self.initer=nil super.dispose(self)local mm=g and g.moduleManager local sm=mm and mm.moduleManagerController and mm.moduleManagerController.sceneManager local topEntry=sm and sm.sceneMap and sm.sceneMap[#sm.sceneMap]local nextSc=(mm and mm._nextSceneName)or(topEntry and topEntry.path)local leavingToMain=(nextSc==nil or nextSc=="game.modules.main.MainScene"or nextSc=="game.modules.login.LoginServerScene")if leavingToMain then local okP,mp=pcall(require,"game.game_TM.modules_TM.main.MainProxy")if okP and type(mp)=="table"and type(mp.ins)=="function"then mp:ins():exitTimeMachine()else if type(_G.exitTimeMachine)=="function"then _G.exitTimeMachine()end if(TMContext.isInTM and TMContext.isInTM())or(TMContext.isActive and TMContext.isActive())then TMContext.exit()end end end end end end,true)_R(
 "game/game_TM/modules_TM/main/TimeMachineAdPanel",function(...)module(...,_SU"BasePanel",_PS)LessTimeLabelAdapter=_RU
 "LessTimeLabelAdapter"SuperMapConst=require("game.game_TM.consts_TM.SuperMapConst")SuperMapTimeUtil=_RT
 "superMap.enterView.SuperMapTimeUtil"function ctor(a,b)super.ctor(a,b)a:initLayout()a:initData()a:setOutSideClose(true)end
@@ -224,13 +224,13 @@ SecondaryBtns={}a.SecondaryBtns[g.menuConst_TM.MAIN_MENU_BIG_BAG]=function()retu
 MainTownNpcItem=_RT"main.town.MainTownNpcItem"_B(_M,"addFireworkButton",2)function _getNowSceneConfig(a,b)return g.
 databaseManager.mainTownSceneReader:getNowConfig_TM(b)end function init(a)a.heroTable={}a:addBindable()a:addNoter()a.
 heroShowLihui=g.mainData.configData:getConfig("hero_show_lihui")if a.heroShowLihui then a:initRotateList()else a:initLineUp()
-end a:refreshScene()g.guideManager:register(a)end function addNoter(a)regNotification(g.noteConst.FORMATION_HERO_LEVEL_UP,a.
-refreshFormationHeroLv,a)regNotification(g.noteConst.NOTE_USER_HERO_CHANGE,a.onHeroChange,a)regNotification(g.noteConst.
-FORMATION_HERO_ON_OK,a.onHeroPosChange,a)end function removeNoter(a)removeNotification(g.noteConst.FORMATION_HERO_LEVEL_UP,a
-)removeNotification(g.noteConst.NOTE_USER_HERO_CHANGE,a)removeNotification(g.noteConst.FORMATION_HERO_ON_OK,a)end function
-addBindable(a)g.mainData.userdata:bindSetter("level",a._levelChange,a)g.mainData.userdata:bindSetter("uname",a._unameChange,a
-)g.mainData.userdata:bindSetter("utid",a._utidChange,a)end function removeBindable(a)g.mainData.userdata:unbindSetter("level"
-,a)g.mainData.userdata:unbindSetter("uname",a)g.mainData.userdata:unbindSetter("utid",a)end end)_R(
+end a:refreshScene()g.guideManager:register(a)end function addNoter(a)local nc=g.noteConst_TM or g.noteConst regNotification(nc.FORMATION_HERO_LEVEL_UP,a.
+refreshFormationHeroLv,a)regNotification(nc.NOTE_USER_HERO_CHANGE,a.onHeroChange,a)regNotification(nc.
+FORMATION_HERO_ON_OK,a.onHeroPosChange,a)end function removeNoter(a)local nc=g.noteConst_TM or g.noteConst removeNotification(nc.FORMATION_HERO_LEVEL_UP,a
+)removeNotification(nc.NOTE_USER_HERO_CHANGE,a)removeNotification(nc.FORMATION_HERO_ON_OK,a)end function
+addBindable(a)local u=(g.mainData_TM and g.mainData_TM.userdata)or(g.mainData and g.mainData.userdata)if not u then return end u:bindSetter("level",a._levelChange,a)u:bindSetter("uname",a._unameChange,a
+)u:bindSetter("utid",a._utidChange,a)end function removeBindable(a)local u=(g.mainData_TM and g.mainData_TM.userdata)or(g.mainData and g.mainData.userdata)if not u then return end u:unbindSetter("level"
+,a)u:unbindSetter("uname",a)u:unbindSetter("utid",a)end end)_R(
 "game/game_TM/modules_TM/main/town/MainTownProxy",function()return function(...)module(...,_SM"main.town.MainTownProxy",_PS)
 local _BaseProxy_TM=require("core.BaseProxy_TM")_getMainData=_BaseProxy_TM._getMainData _getDatabaseManager=_BaseProxy_TM.
 _getDatabaseManager _getNetwork=_BaseProxy_TM._getNetwork _getOpenSwitchData=_BaseProxy_TM._getOpenSwitchData _M=getfenv(1
@@ -238,9 +238,9 @@ _getDatabaseManager _getNetwork=_BaseProxy_TM._getNetwork _getOpenSwitchData=_Ba
 ...,seeall("game.modules.main.userinfo.MainUserInfo"),package.seeall)local TMContext=require("core.TMContext")
 LessTimeLabelAdapter=require("ui.LessTimeLabelAdapter")function ctor(self)super.ctor(self)end function init(self)if self.
 _tmHeadInited then return end self._tmHeadInited=true self:initLayout()self:addBindable()self:addNoter()self:refreshUserHead(
-)g.mainData.userdata:bindSetter("dress_id",self._fashionChange,self)end function addNoter(self)regNotification(g.noteConst.
-USER_HEAD_CHANGE,self.refreshUserHead,self)regNotification(g.noteConst.USER_HEADFRAME_CHANGE,self.refreshUserHeadFrame,self)
-end function removeNoter(self)removeNotification(g.noteConst.USER_HEAD_CHANGE,self)removeNotification(g.noteConst.
+)local u=(g.mainData_TM and g.mainData_TM.userdata)or(g.mainData and g.mainData.userdata)if u then u:bindSetter("dress_id",self._fashionChange,self)end end function addNoter(self)local nc=g.noteConst_TM or g.noteConst regNotification(nc.
+USER_HEAD_CHANGE,self.refreshUserHead,self)regNotification(nc.USER_HEADFRAME_CHANGE,self.refreshUserHeadFrame,self)
+end function removeNoter(self)local nc=g.noteConst_TM or g.noteConst removeNotification(nc.USER_HEAD_CHANGE,self)removeNotification(nc.
 USER_HEADFRAME_CHANGE,self)end function refreshUserHead(self,note)local heroInfo=g.mainData.herosData:getMajorHeroInfo()local
 image=g.userHeadManager:getUserHead(g.pid,nil,99,99,g.mainData.userdata.utid,NOTE_USERHEAD,heroInfo:getQuality(),g.mainData.
 userdata.dress_id)self:addHead(image)end function initLayout(self)self.panel=g.baseJsonUI:new("UI_main_head_tm")self.panel:
@@ -256,15 +256,14 @@ self.label_level,ccc3(0x52,0X42,0x42))g.util.addLabelStroke(self.label_name,ccc3
 self.panel:getUIByName("ProgressBar_exp"))self.label_exp=self.panel:getUIByName("Label_exp_number")g.util.addLabelStroke(self
 .label_exp,ccc3(0,0,0))g.util.addLabelStroke(self.label_level,ccc3(0,0,0))local gap=0 self.zhandouliNumber=g.baseNumberImage:
 new(g.numberImageConst.BATTLE_TYPE,gap)self.zhandouliNumber:setPosition(ccp(1,0))self.panel_battle:addChild(self.
-zhandouliNumber)self:upData()self:addTime()end function addBindable(self)g.mainData.userdata:bindSetter("level",self.
-_levelChange,self)g.mainData.userdata:bindSetter("uname",self._unameChange,self)g.mainData.userdata:bindSetter("utid",self.
-_utidChange,self)g.mainData.userdata:bindSetter("exp",self._expChange,self)g.mainData.userdata:bindSetter("fc",self._fcChange
-,self)end function removeBindable(self)g.mainData.userdata:unbindSetter("level",self)g.mainData.userdata:unbindSetter("uname"
-,self)g.mainData.userdata:unbindSetter("utid",self)g.mainData.userdata:unbindSetter("exp",self)g.mainData.userdata:
+zhandouliNumber)self:upData()self:addTime()end function addBindable(self)local u=(g.mainData_TM and g.mainData_TM.userdata)or(g.mainData and g.mainData.userdata)if not u then return end u:bindSetter("level",self.
+_levelChange,self)u:bindSetter("uname",self._unameChange,self)u:bindSetter("utid",self.
+_utidChange,self)u:bindSetter("exp",self._expChange,self)u:bindSetter("fc",self._fcChange
+,self)end function removeBindable(self)local u=(g.mainData_TM and g.mainData_TM.userdata)or(g.mainData and g.mainData.userdata)if not u then return end u:unbindSetter("level",self)u:unbindSetter("uname"
+,self)u:unbindSetter("utid",self)u:unbindSetter("exp",self)u:
 unbindSetter("fc",self)end function createTabEvent(self)local tab={}tab["Panel_touch"]=function()if g.mainData.openSwitchData
 :isAlreadyOpen(g.openSwitchConst.NODE_106,true)then g.moduleManager.open(g.panelNameConst.userInfoPanel)end end tab[
-"Button_change"]=function()self:onButtonChangeHero()end tab["Button_fanhui"]=function()g.moduleManager.backScene()if
-TMContext.isActive()then if type(exitTimeMachine)=="function"then exitTimeMachine()else TMContext.exit()end end end return
+"Button_change"]=function()self:onButtonChangeHero()end tab["Button_fanhui"]=function()local okP,mp=pcall(require,"game.game_TM.modules_TM.main.MainProxy")if okP and type(mp)=="table"and type(mp.ins)=="function"then mp:ins():exitTimeMachine()else if type(_G.exitTimeMachine)=="function"then _G.exitTimeMachine()end TMContext.exit()end local sm=g.moduleManager and g.moduleManager.moduleManagerController and g.moduleManager.moduleManagerController.sceneManager if sm and sm.sceneMap and#sm.sceneMap<=1 then g.moduleManager.open((g.sceneNameConst and g.sceneNameConst.mainScene)or"game.modules.main.MainScene")else g.moduleManager.backScene()end end return
 tab end function createTabSound(self)local tab={}tab["Panel_touch"]=g.soundConst.SOUND_TX_HEROINFO_BTN tab["Button_change"]=g
 .soundConst.SOUND_TX_HEROINFO_BTN tab["Button_fanhui"]=g.soundConst.SOUND_TX_HEROINFO_BTN return tab end function _vipChange(
 self)end function upData(self)self.label_name:setText(g.mainData.userdata.uname)self.label_level:setText(string.format(lang(
@@ -274,17 +273,4 @@ timeMachineData:getTmWorldChampionShowTime()local readEndTime=actEndTime-showTim
 Label_time2:setText(g.timeUtil:getTimeString(lessTime))self._timeLblAdapter=LessTimeLabelAdapter:new()self._timeLblAdapter:
 regInfo(self.Label_time2,self._lessTimerChangeFunc,self,self._lessTimerComplete,self)self._timeLblAdapter:setLessTime(
 lessTime)end function _lessTimerChangeFunc(self,sec)return g.timeUtil:getTimeStringLongTime(sec)end function
-_lessTimerComplete(self)if self.removeTime then self:removeTime()end for _=1,32 do local curScene=g.moduleManager.
-getCurrentSceneName()local _ms=(TMContext.getMain("sceneNameConst")and TMContext.getMain("sceneNameConst").mainScene)or
-"game.modules.main.MainScene"if curScene==_ms then g.moduleManager.forceCloseAllPanel()break end g.moduleManager.backScene()
-if g.moduleManager.getCurrentSceneName()==curScene then break end end local config=g.databaseManager and g.databaseManager.
-currentConfigReader and g.databaseManager.currentConfigReader:getConfig()or nil local exitDes=config and config.tm_exit_des
-or nil if exitDes==nil then local mainDb=TMContext.getMain("databaseManager")if mainDb==nil then local ok,mainCls=pcall(
-require,"game.manager.DatabaseManager")if ok and type(mainCls)=="table"and type(mainCls.ins)=="function"then local okIns,
-insObj=pcall(mainCls.ins,mainCls)if okIns then mainDb=insObj end end end local mainConfig=mainDb and mainDb.
-currentConfigReader and mainDb.currentConfigReader:getConfig()or nil exitDes=mainConfig and mainConfig.tm_exit_des or nil end
-if exitDes~=nil then g.alertManager:showConfirmAlert(lang("friend_20"),exitDes,lang("friend_18"),nil)end if type(
-exitTimeMachine)=="function"then exitTimeMachine()else TMContext.exit()end end function removeTime(self)if self.
-_timeLblAdapter then self._timeLblAdapter:dispose()self._timeLblAdapter=nil end end function dispose(self)if self.removeTime
-then self:removeTime()end g.mainData.userdata:unbindSetter("dress_id",self)self:removeUserHead()self:removeNoter()self:
-removeBindable()self._scorePro:dispose()self.useravatarbox:dispose()self.panel=nil super.dispose(self)end end end,true)
+_lessTimerComplete(self)if self.removeTime then self:removeTime()end local tmDb=g.databaseManager_TM or g.databaseManager local config=tmDb and tmDb.currentConfigReader and tmDb.currentConfigReader:getConfig()or nil local exitDes=config and config.tm_exit_des or nil if exitDes==nil then local mainDb=TMContext.getMain("databaseManager")if mainDb==nil then local ok,mainCls=pcall(require,"game.manager.DatabaseManager")if ok and type(mainCls)=="table"and type(mainCls.ins)=="function"then local okIns,insObj=pcall(mainCls.ins,mainCls)if okIns then mainDb=insObj end end end local mainConfig=mainDb and mainDb.currentConfigReader and mainDb.currentConfigReader:getConfig()or nil exitDes=mainConfig and mainConfig.tm_exit_des or nil end local _ms=(TMContext.getMain("sceneNameConst")and TMContext.getMain("sceneNameConst").mainScene)or"game.modules.main.MainScene"local okP,mp=pcall(require,"game.game_TM.modules_TM.main.MainProxy")if okP and type(mp)=="table"and type(mp.ins)=="function"then mp:ins():exitTimeMachine()else if type(_G.exitTimeMachine)=="function"then _G.exitTimeMachine()end TMContext.exit()end for _=1,32 do local curScene=g.moduleManager:getCurrentSceneName()if curScene==_ms then g.moduleManager.forceCloseAllPanel()local sm=g.moduleManager.moduleManagerController and g.moduleManager.moduleManagerController.sceneManager local cs=sm and sm:getCurrentScene()if cs then if cs.setVisible then cs:setVisible(true)end if cs.resetVisibleStatus then cs:resetVisibleStatus(true)end if cs.upToTop then cs:upToTop()end end break end local sm=g.moduleManager.moduleManagerController and g.moduleManager.moduleManagerController.sceneManager if not sm or not sm.sceneMap or#sm.sceneMap<=1 then g.moduleManager.forceCloseAllPanel()g.moduleManager.open(_ms)break end g.moduleManager.backScene()if g.moduleManager:getCurrentSceneName()==curScene then g.moduleManager.open(_ms)break end end if exitDes~=nil then g.alertManager:showConfirmAlert(lang("friend_20"),exitDes,lang("friend_18"),nil)end end function removeTime(self)if self._timeLblAdapter then self._timeLblAdapter:dispose()self._timeLblAdapter=nil end end function dispose(self)if self.removeTime then self:removeTime()end local u=(g.mainData_TM and g.mainData_TM.userdata)or(g.mainData and g.mainData.userdata)if u then u:unbindSetter("dress_id",self)end self:removeUserHead()self:removeNoter()self:removeBindable()self._scorePro:dispose()self.useravatarbox:dispose()self.panel=nil super.dispose(self)end end end,true)

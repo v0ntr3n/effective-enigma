@@ -53,7 +53,7 @@ panel:getUIByName("Button_left")self.Button_right=self.panel:getUIByName("Button
 initRotateList()end function createTabSound(self)local tab={}tab["Button_left"]=g.soundConst.SOUND_CREATEUSER_GENDER tab[
 "Button_right"]=g.soundConst.SOUND_CREATEUSER_GENDER tab["Button_select"]=g.soundConst.SOUND_LOGIN_LOGIN tab["Button_exit"]=g
 .soundConst.SOUND_LOGIN_LOGIN return tab end function createHeadEvent(self)local tab={}tab["Button_left"]=function()self:
-clickHero1()end tab["Button_right"]=function()self:clickHero2()end tab["Button_exit"]=function()TMContext.exit()self:close()
+clickHero1()end tab["Button_right"]=function()self:clickHero2()end tab["Button_exit"]=function()self:_exitTMIfNonTMScene()self:close()
 end tab["Button_select"]=function()self:selectHero()end return tab end function selectHero(self)local cbFun=function(ret)if
 ret=="err"or(type(ret)=="table"and(ret.ret=="err"or ret.ret=="error"))then return end TMContext.exit()self:close()require(
 "game.game_TM.TM.EnTimeMachineProxy"):ins():openTMMainScene()end self.selectedIndex=self._listItemAdapter:getSelectedIndex()
@@ -72,7 +72,7 @@ _moveCb,self,self._moveEndCb,self)local round_leng={400,95}self._listItemAdapter
 round_leng[2])self:initAllHeroInfo()end function initAllHeroInfo(self)local len=4 local sort=self.dbdata["Choose_hero"]for i=
 1,len do local heroInfo=g.databaseManager_TM.heroReader:getInfoById(sort[i])local data={index=sort[i],heroInfo=heroInfo}self.
 heroTable[i]=data end self._listItemAdapter:resetData(self.heroTable)self._listItemAdapter:jumpToIndex(self.selectedIndex or
-3)end function getName(self)return g.panelNameConst_TM.selectHeroPanel end end end,true)_R(
+3)end function _exitTMIfNonTMScene(self)local mm=g and g.moduleManager local sc=(mm and mm._nextSceneName)or(mm and mm.getCurrentSceneName and mm:getCurrentSceneName())or""if type(sc)=="string"and(string.find(sc,"game_TM",1,true)or string.find(sc,"^game%.modules%.fight%.scene%..*Time.*Scene$"))then return end if type(_G.exitTimeMachine)=="function"then _G.exitTimeMachine()end if(TMContext.isInTM and TMContext.isInTM())or(TMContext.isActive and TMContext.isActive())then TMContext.exit()end end function dispose(self)super.dispose(self)self:_exitTMIfNonTMScene()end function getName(self)return g.panelNameConst_TM.selectHeroPanel end end end,true)_R(
 "game/game_TM/modules_TM/selectHero/SelectHeroProxy",function(...)module(...,_SC"BaseProxy",_PS)_B(_M,"ins",951)function
 ctor(a)a.selectedIndex=nil end function createUser(a,b,c)local d=function(a,b)c(a,b)end g.network:sendMsg(g.netConst_TM.
 CS_USER_CREATEUSER,d,{b})end end)

@@ -59,6 +59,7 @@ impl ArenaCompetitor {
 pub struct ArenaEngine {
     pub(super) ladder: BTreeMap<u32, ArenaCompetitor>,
     pub(super) uid_to_pos: BTreeMap<u64, u32>,
+    pub(super) player_snapshots: BTreeMap<u64, PlayerState>,
     pub(super) history_min_pos: BTreeMap<u64, u32>,
     pub(super) attacks_used: BTreeMap<u64, u32>,
     pub(super) attacks_bought: BTreeMap<u64, u32>,
@@ -82,29 +83,33 @@ impl ArenaEngine {
     pub const BUY_TIMES_PER_PACK: u32 = 5;
     const GUARD_HTIDS: [u32; 15] = [401, 201, 101, 301, 204, 106, 312, 406, 107, 207, 304, 403, 116, 314, 310];
 
+    fn default_guard_competitor(pos: u32) -> ArenaCompetitor {
+        let clamped = pos.clamp(1, 15);
+        let npc_uid = u64::from(clamped);
+        ArenaCompetitor {
+            uid: npc_uid,
+            uname: format!("ArenaGuard_{clamped}"),
+            level: 10 + clamped * 2,
+            fight_force: 3_000 + u64::from(16 - clamped) * 1_200,
+            position: clamped,
+            is_npc: true,
+            utid: 1 + (npc_uid % 2) as u32,
+            lead_htid: Self::GUARD_HTIDS[(clamped - 1) as usize],
+        }
+    }
+
     pub fn new() -> Self {
         let mut ladder = BTreeMap::new();
         let mut uid_to_pos = BTreeMap::new();
         for pos in 1..=15u32 {
-            let npc_uid = u64::from(pos);
-            ladder.insert(
-                pos,
-                ArenaCompetitor {
-                    uid: npc_uid,
-                    uname: format!("ArenaGuard_{pos}"),
-                    level: 10 + pos * 2,
-                    fight_force: 3_000 + u64::from(16 - pos) * 1_200,
-                    position: pos,
-                    is_npc: true,
-                    utid: 1 + (npc_uid % 2) as u32,
-                    lead_htid: Self::GUARD_HTIDS[(pos - 1) as usize],
-                },
-            );
-            uid_to_pos.insert(npc_uid, pos);
+            let guard = Self::default_guard_competitor(pos);
+            uid_to_pos.insert(guard.uid, pos);
+            ladder.insert(pos, guard);
         }
         Self {
             ladder,
             uid_to_pos,
+            player_snapshots: BTreeMap::new(),
             history_min_pos: BTreeMap::new(),
             attacks_used: BTreeMap::new(),
             attacks_bought: BTreeMap::new(),
@@ -131,6 +136,16 @@ impl ArenaEngine {
             .map(|h| h.htid)
             .filter(|&htid| htid > 0)
             .unwrap_or_else(|| player.utid.max(1))
+    }
+
+    pub fn sync_player_snapshot(&mut self, player: &PlayerState) {
+        self.player_snapshots.insert(player.uid, player.clone());
+    }
+
+    pub fn sync_players(&mut self, all_players: &BTreeMap<u64, PlayerState>) {
+        for (&uid, p) in all_players {
+            self.player_snapshots.insert(uid, p.clone());
+        }
     }
 
     pub fn seed_competitors_with_htid(&mut self, entries: Vec<(u64, String, u32, u64, u32, u32)>) {
@@ -166,6 +181,7 @@ impl ArenaEngine {
     }
 
     pub fn ensure_registered(&mut self, player: &PlayerState) -> u32 {
+        self.player_snapshots.insert(player.uid, player.clone());
         let lead_htid = Self::resolve_player_lead_htid(player);
         let utid = normalize_protagonist_utid(player.utid, player.uid);
         if let Some(&pos) = self.uid_to_pos.get(&player.uid) {
@@ -173,6 +189,7 @@ impl ArenaEngine {
                 entry.uname = player.uname.clone();
                 entry.level = player.level;
                 entry.fight_force = player.fight_force();
+                entry.is_npc = false;
                 entry.utid = utid;
                 entry.lead_htid = lead_htid;
             }
@@ -196,6 +213,47 @@ impl ArenaEngine {
         self.uid_to_pos.insert(player.uid, next_pos);
         self.history_min_pos.insert(player.uid, next_pos);
         next_pos
+    }
+
+    fn resolve_defender_party(
+        &self,
+        defender: &ArenaCompetitor,
+        all_players: Option<&BTreeMap<u64, PlayerState>>,
+        guard_hid_base: u64,
+    ) -> (Vec<CombatUnit>, DtoValue, u64) {
+        let live_player = all_players
+            .and_then(|m| m.get(&defender.uid))
+            .or_else(|| (!defender.is_npc).then(|| self.player_snapshots.get(&defender.uid)).flatten())
+            .or_else(|| self.player_snapshots.get(&defender.uid));
+
+        if let Some(def_p) = live_player {
+            let def_fc = def_p.fight_force();
+            let units = extract_player_combat_units(def_p);
+            let u2 = build_user_battle_dto_with_utid(
+                def_p.uid,
+                &def_p.uname,
+                def_p.utid,
+                def_p.level,
+                def_p.vip,
+                def_fc,
+                def_p.dress_id,
+            );
+            (units, u2, def_fc)
+        } else {
+            let def_htid = if defender.lead_htid > 0 { defender.lead_htid } else { 310 };
+            let def_fc = defender.fight_force.max(500);
+            let units = build_scaled_guard_team(guard_hid_base, def_htid, defender.level.max(1), def_fc);
+            let u2 = build_user_battle_dto_with_utid(
+                defender.uid,
+                &defender.uname,
+                defender.protagonist_utid(),
+                defender.level.max(1),
+                0,
+                def_fc,
+                0,
+            );
+            (units, u2, def_fc)
+        }
     }
 
     fn top10_and_opponents(&self, my_pos: u32) -> (Vec<DtoValue>, Vec<DtoValue>) {
@@ -298,8 +356,33 @@ impl ArenaEngine {
         copy_engine: &mut CopyCampaignEngine,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>, Vec<(u64, PushPacket)>), &'static str> {
+        self.challenge_internal(player, target_pos, None, copy_engine, now_ts)
+    }
+
+    #[allow(clippy::type_complexity)]
+    pub fn challenge_with_players(
+        &mut self,
+        player: &mut PlayerState,
+        target_pos: u32,
+        all_players: &BTreeMap<u64, PlayerState>,
+        copy_engine: &mut CopyCampaignEngine,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>, Vec<(u64, PushPacket)>), &'static str> {
+        self.sync_players(all_players);
+        self.challenge_internal(player, target_pos, Some(all_players), copy_engine, now_ts)
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn challenge_internal(
+        &mut self,
+        player: &mut PlayerState,
+        target_pos: u32,
+        all_players: Option<&BTreeMap<u64, PlayerState>>,
+        copy_engine: &mut CopyCampaignEngine,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>, Vec<(u64, PushPacket)>), &'static str> {
         let my_pos = self.ensure_registered(player);
-        if my_pos == target_pos {
+        if my_pos == target_pos || (target_pos <= 10 && my_pos > 20) {
             return Err("position_err");
         }
         let Some(defender) = self.ladder.get(&target_pos).cloned() else {
@@ -312,10 +395,16 @@ impl ArenaEngine {
 
         let brid = copy_engine.alloc_brid();
         let t1 = extract_player_combat_units(player);
-        let def_htid = if defender.lead_htid > 0 { defender.lead_htid } else { 310 };
-        let t2 = vec![CombatUnit::monster(defender.uid.max(800_001), def_htid, 0, defender.level)];
-        let u1 = build_user_battle_dto_with_utid(player.uid, &player.uname, player.utid, player.level, player.vip, player.fight_force(), player.dress_id);
-        let u2 = build_user_battle_dto_with_utid(defender.uid, &defender.uname, defender.protagonist_utid(), defender.level, 0, defender.fight_force, 0);
+        let (t2, u2, def_fc) = self.resolve_defender_party(&defender, all_players, defender.uid.max(800_001));
+        let u1 = build_user_battle_dto_with_utid(
+            player.uid,
+            &player.uname,
+            player.utid,
+            player.level,
+            player.vip,
+            player.fight_force(),
+            player.dress_id,
+        );
         let sim = simulate_battle(brid, true, &t1, &t2, u1, u2, &[]);
         let report_blob = sim.to_amf3_report_bytes();
         let server_data_dto = sim.server_attack_dto.clone();
@@ -323,6 +412,7 @@ impl ArenaEngine {
 
         let rewards = [RewardEntry::ArenaCoin(if won { 50 } else { 25 }), RewardEntry::Copper(5_000)];
         let self_pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
+        self.player_snapshots.insert(player.uid, player.clone());
         copy_engine.record_battle(sim);
 
         *self.attacks_used.entry(player.uid).or_insert(0) += 1;
@@ -371,7 +461,7 @@ impl ArenaEngine {
             ("position", DtoValue::from(new_pos)),
             ("rank", DtoValue::from(new_pos)),
             ("rank_change", DtoValue::from(my_pos.saturating_sub(new_pos))),
-            ("oppo_fight_force", DtoValue::from(defender.fight_force)),
+            ("oppo_fight_force", DtoValue::from(def_fc)),
             ("top10", DtoValue::Array(top10)),
             ("opponents", DtoValue::Array(opponents)),
             ("draw", draw.clone()),
@@ -392,12 +482,12 @@ impl ArenaEngine {
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let my_pos = self.ensure_registered(player);
-        if my_pos == target_pos {
+        if my_pos == target_pos || (target_pos <= 10 && my_pos > 20) {
             return Err("position_err");
         }
-        if !self.ladder.contains_key(&target_pos) {
+        let Some(defender) = self.ladder.get(&target_pos).cloned() else {
             return Err("opponents_err");
-        }
+        };
         if count == 0 {
             return Err("invalid_sweep_count");
         }
@@ -406,15 +496,47 @@ impl ArenaEngine {
         if used.saturating_add(n) > max_today {
             return Err("attack_limit_reached");
         }
+
+        let def_fc = self
+            .player_snapshots
+            .get(&defender.uid)
+            .map_or(defender.fight_force, PlayerState::fight_force);
+        // Authentic `mod_arena.lua` sweep / quickChallenge rule:
+        // Sweeping a lower-ranked opponent (`target_pos > my_pos`) or an opponent whose `fight_force <= player.fight_force()` wins;
+        // sweeping a higher-ranked opponent with strictly higher `fight_force` loses (`result = 0`, consolation ArenaCoin only).
+        let won = (target_pos > my_pos && player.fight_force().saturating_mul(2) >= def_fc)
+            || player.fight_force() >= def_fc;
+        let res_code = u32::from(won);
         let draw = Self::build_flop_draw_dto();
-        let rounds: Vec<DtoValue> = (0..n).map(|_| DtoValue::map([("result", DtoValue::from(1u32)), ("draw", draw.clone())])).collect();
-        let rewards = [RewardEntry::ArenaCoin(50 * u64::from(n)), RewardEntry::Copper(5_000 * i64::from(n))];
+        let rounds: Vec<DtoValue> = (0..n)
+            .map(|_| DtoValue::map([("result", DtoValue::from(res_code)), ("draw", draw.clone())]))
+            .collect();
+        let coin_per_round = if won { 50u64 } else { 25u64 };
+        let rewards = [
+            RewardEntry::ArenaCoin(coin_per_round * u64::from(n)),
+            RewardEntry::Copper(5_000 * i64::from(n)),
+        ];
         let pushes = grant_rewards_to_player(player, &rewards, now_ts)?;
+        self.player_snapshots.insert(player.uid, player.clone());
         self.attacks_used.insert(player.uid, used + n);
-        *self.wins_today.entry(player.uid).or_insert(0) = self.wins_today.get(&player.uid).copied().unwrap_or(0).saturating_add(n);
+        if won {
+            *self.wins_today.entry(player.uid).or_insert(0) = self
+                .wins_today
+                .get(&player.uid)
+                .copied()
+                .unwrap_or(0)
+                .saturating_add(n);
+        }
         let ret = DtoValue::map([
             ("ret", DtoValue::from("ok")),
-            ("res", DtoValue::map([("result", DtoValue::from(1u32)), ("draw", draw), ("rounds", DtoValue::Array(rounds.clone()))])),
+            (
+                "res",
+                DtoValue::map([
+                    ("result", DtoValue::from(res_code)),
+                    ("draw", draw),
+                    ("rounds", DtoValue::Array(rounds.clone())),
+                ]),
+            ),
             ("rounds", DtoValue::Array(rounds)),
         ]);
         Ok((ret, pushes))
@@ -535,7 +657,11 @@ impl ArenaEngine {
         all_players: &BTreeMap<u64, PlayerState>,
     ) -> (u64, String, u32, u64, u32, Vec<CombatUnit>) {
         let parsed_uid = target_pid_or_uid.strip_prefix("pid_").unwrap_or(target_pid_or_uid).parse::<u64>().ok();
-        if let Some(other) = parsed_uid.and_then(|id| all_players.get(&id)).or_else(|| all_players.values().find(|p| p.pid == target_pid_or_uid)) {
+        if let Some(other) = parsed_uid
+            .and_then(|id| all_players.get(&id).or_else(|| self.player_snapshots.get(&id)))
+            .or_else(|| all_players.values().find(|p| p.pid == target_pid_or_uid))
+            .or_else(|| self.player_snapshots.values().find(|p| p.pid == target_pid_or_uid))
+        {
             return (
                 other.uid,
                 other.uname.clone(),
@@ -555,17 +681,18 @@ impl ArenaEngine {
             } else {
                 890_000 + u64::from(pos % 200)
             };
+            let def_fc = comp.fight_force.max(500);
             return (
                 comp.uid,
                 comp.uname.clone(),
                 comp.level.max(1),
-                comp.fight_force,
+                def_fc,
                 comp.lead_htid.max(1),
-                vec![CombatUnit::monster(monster_hid, comp.lead_htid.max(1), 0, comp.level.max(1))],
+                build_scaled_guard_team(monster_hid, comp.lead_htid.max(1), comp.level.max(1), def_fc),
             );
         }
         let lvl = fallback_level.max(1);
-        (1, "Lôi Chủ Thời Không".to_owned(), lvl, 8_000, 401, vec![CombatUnit::monster(890_001, 401, 0, lvl)])
+        (1, "Lôi Chủ Thời Không".to_owned(), lvl, 8_000, 401, build_scaled_guard_team(890_001, 401, lvl, 8_000))
     }
 
     fn tm_battle_dto(brid: u64, is_win: bool, report_blob: Vec<u8>) -> DtoValue {
@@ -585,6 +712,8 @@ impl ArenaEngine {
         copy_engine: &mut CopyCampaignEngine,
         _now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.sync_players(all_players);
+        self.sync_player_snapshot(player);
         let brid = copy_engine.alloc_brid();
         let t1 = extract_player_combat_units(player);
         let (t_uid, t_name, t_level, t_fc, _, t2) = self.resolve_tm_target(target_pid, player.level, all_players);
@@ -603,6 +732,7 @@ impl ArenaEngine {
         copy_engine: &mut CopyCampaignEngine,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.sync_players(all_players);
         let mut staged = player.clone();
         let mut pushes = Vec::new();
         if self.tm_atk_num.get(&staged.uid).copied().unwrap_or(0) >= 2 {
@@ -627,6 +757,7 @@ impl ArenaEngine {
             now_ts,
         )?);
         *player = staged;
+        self.sync_player_snapshot(player);
         copy_engine.record_battle(sim);
         *self.tm_atk_num.entry(player.uid).or_insert(0) += 1;
         if is_win {
@@ -641,19 +772,36 @@ impl ArenaEngine {
         copy_engine: &mut CopyCampaignEngine,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let _ = self.ensure_registered(player);
         let brid = copy_engine.alloc_brid();
         let t1 = extract_player_combat_units(player);
-        let t2 = vec![CombatUnit::monster(890_001, 401, 0, player.level.max(1))];
-        let u1 = build_user_battle_dto_with_utid(player.uid, &player.uname, player.utid, player.level, player.vip, player.fight_force(), player.dress_id);
-        let sim = simulate_battle(brid, true, &t1, &t2, u1, build_user_battle_dto(1, "Lôi Chủ Thời Không", player.level.max(1), 0, 8_000, 0), &[]);
+        let target_comp = self
+            .ladder
+            .values()
+            .find(|c| c.uid != player.uid)
+            .cloned()
+            .unwrap_or_else(|| Self::default_guard_competitor(1));
+        let (t2, u2, _) = self.resolve_defender_party(&target_comp, None, 890_001);
+        let u1 = build_user_battle_dto_with_utid(
+            player.uid,
+            &player.uname,
+            player.utid,
+            player.level,
+            player.vip,
+            player.fight_force(),
+            player.dress_id,
+        );
+        let sim = simulate_battle(brid, true, &t1, &t2, u1, u2, &[]);
         let (blob, is_win) = (sim.to_amf3_report_bytes(), sim.is_win);
         let pushes = grant_rewards_to_player(player, &[RewardEntry::ArenaCoin(60), RewardEntry::Copper(10_000)], now_ts)?;
+        self.sync_player_snapshot(player);
         copy_engine.record_battle(sim);
         *self.tm_atk_num.entry(player.uid).or_insert(0) += 1;
         Ok((Self::tm_battle_dto(brid, is_win, blob), pushes))
     }
 
     pub fn tm_get_defend_rank(&mut self, player: &PlayerState, all_players: &BTreeMap<u64, PlayerState>) -> DtoValue {
+        self.sync_players(all_players);
         let _ = self.ensure_registered(player);
         let server_num = parse_server_id_num(&player.server_id);
         let mut entries: Vec<(u64, u32, String, u32, u64, u32, u32, String)> = self
@@ -765,24 +913,44 @@ impl ArenaEngine {
         Ok((DtoValue::from("ok"), pushes))
     }
 
-    pub fn build_other_formation_dto(
-        &self,
-        target_pid_or_uid: &str,
-        fallback_player: &PlayerState,
-        all_players: &BTreeMap<u64, PlayerState>,
+    fn assemble_vnsg2_formation_dto(
+        uid: u64,
+        pid: String,
+        uname: String,
+        level: u32,
+        utid: u32,
+        fc: u64,
+        vip: u32,
+        dress_id: u32,
+        avatar_id: u32,
+        slot_heroes: &[(u8, HeroInstance, CombatUnit)],
+        is_tm: bool,
     ) -> DtoValue {
         let empty_subslots = |count: u8| -> DtoValue {
             DtoValue::Map((1..=count).map(|sub| (sub.to_string(), DtoValue::Map(BTreeMap::new()))).collect())
         };
-        let enrich_hero_dto = |hero: &HeroInstance| -> DtoValue {
+        let empty_six_arr = || -> DtoValue {
+            DtoValue::Array((0..6).map(|_| DtoValue::Map(BTreeMap::new())).collect())
+        };
+
+        let mut pos_map = BTreeMap::new();
+        let mut arr_hero = BTreeMap::new();
+        let mut all_heros = BTreeMap::new();
+        let mut squad_vec = vec![DtoValue::from(0u64); 6];
+
+        for (slot_1based, hero, unit) in slot_heroes {
+            let s_idx = (*slot_1based).clamp(1, 6);
+            squad_vec[(s_idx - 1) as usize] = DtoValue::from(hero.hid);
+            pos_map.insert(s_idx.to_string(), DtoValue::from(hero.hid));
+
             let mut hdto = hero.to_hero_dto();
             if let DtoValue::Map(ref mut hm) = hdto {
                 let mut arr_skill = BTreeMap::new();
-                if hero.normal_skill_id > 0 {
-                    arr_skill.insert(hero.normal_skill_id.to_string(), DtoValue::from(1u32));
+                if unit.normal_skill_id > 0 {
+                    arr_skill.insert(unit.normal_skill_id.to_string(), DtoValue::from(1u32));
                 }
-                if hero.rage_skill_id > 0 {
-                    arr_skill.insert(hero.rage_skill_id.to_string(), DtoValue::from(1u32));
+                if unit.rage_skill_id > 0 {
+                    arr_skill.insert(unit.rage_skill_id.to_string(), DtoValue::from(1u32));
                 }
                 hm.insert("equip".to_owned(), DtoValue::Map(BTreeMap::new()));
                 hm.insert("spirit".to_owned(), empty_subslots(6));
@@ -792,109 +960,188 @@ impl ArenaEngine {
                 hm.insert(
                     "heroAttr".to_owned(),
                     DtoValue::map([
-                        ("hpBase", DtoValue::from(hero.max_hp.max(1_000))),
-                        ("meleeDefBase", DtoValue::from(hero.pdef.max(100))),
-                        ("magicDefBase", DtoValue::from(hero.mdef.max(100))),
-                        ("generalAtkBase", DtoValue::from(hero.atk.max(200))),
+                        ("hpBase", DtoValue::from(unit.max_hp.max(1))),
+                        ("meleeAtkBase", DtoValue::from(unit.melee_atk.max(0))),
+                        ("magicAtkBase", DtoValue::from(unit.magic_atk.max(0))),
+                        ("meleeDefBase", DtoValue::from(unit.pdef.max(0))),
+                        ("magicDefBase", DtoValue::from(unit.mdef.max(0))),
+                        ("generalAtkBase", DtoValue::from(unit.gen_atk.max(unit.atk).max(1))),
                     ]),
                 );
             }
-            hdto
-        };
-        let build_user_map = |uid: u64, pid: String, uname: String, lv: u32, utid: u32, fc: u64, vip: u32, dress_id: u32, avatar_id: u32| {
-            BTreeMap::from([(
-                uid.to_string(),
-                DtoValue::map([
-                    ("uid", DtoValue::from(uid)),
-                    ("pid", DtoValue::from(pid)),
-                    ("uname", DtoValue::from(uname)),
-                    ("level", DtoValue::from(lv)),
-                    ("utid", DtoValue::from(utid)),
-                    ("fc", DtoValue::from(fc)),
-                    ("fight_force", DtoValue::from(fc)),
-                    ("vip", DtoValue::from(vip)),
-                    ("dress_id", DtoValue::from(dress_id)),
-                    ("quality", DtoValue::from(5u32)),
-                    ("avatar_id", DtoValue::from(avatar_id)),
-                    ("guild_id", DtoValue::from(0u64)),
-                    ("guild_name", DtoValue::from("")),
-                ]),
-            )])
-        };
+            arr_hero.insert(s_idx.to_string(), hdto.clone());
+            all_heros.insert(hero.hid.to_string(), hdto);
+        }
 
-        let parsed_uid = target_pid_or_uid.strip_prefix("pid_").unwrap_or(target_pid_or_uid).parse::<u64>().ok();
-        let (user_info, mut pos_map, mut all_heros, syn_htid, syn_lv) = if let Some(other) = parsed_uid
+        let user_entry = DtoValue::map([
+            ("uid", DtoValue::from(uid)),
+            ("pid", DtoValue::from(pid)),
+            ("uname", DtoValue::from(uname.as_str())),
+            ("level", DtoValue::from(level.max(1))),
+            ("utid", DtoValue::from(utid)),
+            ("fc", DtoValue::from(fc)),
+            ("fight_force", DtoValue::from(fc)),
+            ("vip", DtoValue::from(vip)),
+            ("dress_id", DtoValue::from(dress_id)),
+            ("quality", DtoValue::from(5u32)),
+            ("avatar_id", DtoValue::from(avatar_id)),
+            ("guild_id", DtoValue::from(0u64)),
+            ("guild_name", DtoValue::from("")),
+        ]);
+        let user_info = BTreeMap::from([(uid.to_string(), user_entry)]);
+
+        let bag_info = DtoValue::map([
+            ("arm", DtoValue::Map(BTreeMap::new())),
+            ("treas", DtoValue::Map(BTreeMap::new())),
+            ("godwp", DtoValue::Map(BTreeMap::new())),
+            ("pet", DtoValue::Map(BTreeMap::new())),
+            ("jewel", DtoValue::Map(BTreeMap::new())),
+            ("spirit", DtoValue::Map(BTreeMap::new())),
+        ]);
+
+        let mut root = BTreeMap::from([
+            ("userInfo".to_owned(), DtoValue::Map(user_info)),
+            ("uid".to_owned(), DtoValue::from(uid)),
+            ("uname".to_owned(), DtoValue::from(uname)),
+            ("utid".to_owned(), DtoValue::from(utid)),
+            ("level".to_owned(), DtoValue::from(level.max(1))),
+            ("vip".to_owned(), DtoValue::from(vip)),
+            ("dress_id".to_owned(), DtoValue::from(dress_id)),
+            ("fc".to_owned(), DtoValue::from(fc)),
+            ("fight_force".to_owned(), DtoValue::from(fc)),
+            ("position".to_owned(), DtoValue::Map(pos_map)),
+            ("squad".to_owned(), DtoValue::Array(squad_vec)),
+            ("arrHero".to_owned(), DtoValue::Map(arr_hero)),
+            ("allHeros".to_owned(), DtoValue::Map(all_heros)),
+            ("bagInfo".to_owned(), bag_info),
+            ("arming".to_owned(), empty_six_arr()),
+            ("spirit".to_owned(), empty_six_arr()),
+            ("yanWu".to_owned(), empty_six_arr()),
+            ("brochure".to_owned(), empty_six_arr()),
+            ("soulSkill".to_owned(), empty_six_arr()),
+            ("arrLittleFriend".to_owned(), DtoValue::Array(Vec::new())),
+            ("partner".to_owned(), DtoValue::Map(BTreeMap::new())),
+            ("buddy".to_owned(), DtoValue::Map(BTreeMap::new())),
+            ("buddyLevelInfo".to_owned(), DtoValue::Map(BTreeMap::new())),
+            ("godanimal".to_owned(), DtoValue::Map(BTreeMap::new())),
+            ("soulStone".to_owned(), empty_subslots(6)),
+            ("soulJade".to_owned(), empty_subslots(6)),
+            ("bingfu".to_owned(), DtoValue::Map(BTreeMap::new())),
+            ("bingshu".to_owned(), DtoValue::Map(BTreeMap::new())),
+            ("jobSkill".to_owned(), DtoValue::Map(BTreeMap::new())),
+            ("arrCounsellor".to_owned(), DtoValue::Map(BTreeMap::new())),
+            ("morePowerOpenCount".to_owned(), DtoValue::from(0u32)),
+            ("morale".to_owned(), DtoValue::from(0u32)),
+        ]);
+        if !is_tm {
+            root.insert("topanimal".to_owned(), DtoValue::Map(BTreeMap::new()));
+        }
+        DtoValue::Map(root)
+    }
+
+    fn build_formation_dto_for_player(other: &PlayerState, is_tm: bool) -> DtoValue {
+        let units = extract_player_combat_units(other);
+        let mut slot_heroes = Vec::new();
+        for (slot_idx, &hid) in other.roster.formation.iter().enumerate() {
+            if hid != 0 {
+                if let Some(hero) = other.roster.heroes.get(&hid) {
+                    let unit = units
+                        .iter()
+                        .find(|u| u.hid == hid)
+                        .cloned()
+                        .unwrap_or_else(|| CombatUnit::from_hero(hero, slot_idx as u32));
+                    slot_heroes.push(((slot_idx + 1) as u8, hero.clone(), unit));
+                }
+            }
+        }
+        if slot_heroes.is_empty() {
+            let syn_hid = 90_000_001u64;
+            let syn_hero = HeroInstance::from_template(syn_hid, other.utid.max(1), other.level.max(1));
+            let syn_unit = CombatUnit::from_hero(&syn_hero, 0);
+            slot_heroes.push((1, syn_hero, syn_unit));
+        }
+        let fc = other.fight_force();
+        Self::assemble_vnsg2_formation_dto(
+            other.uid,
+            other.pid.clone(),
+            other.uname.clone(),
+            other.level.max(1),
+            normalize_protagonist_utid(other.utid, other.uid),
+            fc,
+            other.vip,
+            other.dress_id,
+            other.utid.max(1),
+            &slot_heroes,
+            is_tm,
+        )
+    }
+
+    pub fn build_other_formation_dto(&self, target_uid: u64, is_tm: bool) -> Option<DtoValue> {
+        if target_uid == 0 {
+            return None;
+        }
+        if let Some(other) = self.player_snapshots.get(&target_uid) {
+            return Some(Self::build_formation_dto_for_player(other, is_tm));
+        }
+        let comp = if let Some(&pos) = self.uid_to_pos.get(&target_uid) {
+            self.ladder.get(&pos).cloned()
+        } else if (1..=15).contains(&target_uid) {
+            Some(Self::default_guard_competitor(target_uid as u32))
+        } else {
+            None
+        }?;
+
+        let syn_hid = 90_000_000u64 + comp.uid;
+        let lead_htid = if is_valid_hero_template_id(comp.lead_htid) { comp.lead_htid } else { 310 };
+        let scaled_unit = build_scaled_guard_team(syn_hid, lead_htid, comp.level.max(1), comp.fight_force.max(500))
+            .into_iter()
+            .next()
+            .unwrap();
+        let mut syn_hero = HeroInstance::from_template(syn_hid, lead_htid, comp.level.max(1));
+        syn_hero.max_hp = scaled_unit.max_hp;
+        syn_hero.cur_hp = scaled_unit.cur_hp;
+        syn_hero.atk = scaled_unit.atk;
+        syn_hero.pdef = scaled_unit.pdef;
+        syn_hero.mdef = scaled_unit.mdef;
+
+        Some(Self::assemble_vnsg2_formation_dto(
+            comp.uid,
+            format!("pid_{}", comp.uid),
+            comp.uname.clone(),
+            comp.level.max(1),
+            comp.protagonist_utid(),
+            comp.fight_force,
+            0,
+            0,
+            lead_htid,
+            &[(1, syn_hero, scaled_unit)],
+            is_tm,
+        ))
+    }
+
+    pub fn build_other_formation_for_target(
+        &self,
+        target_pid_or_uid: &str,
+        fallback_player: &PlayerState,
+        all_players: &BTreeMap<u64, PlayerState>,
+        is_tm: bool,
+    ) -> DtoValue {
+        let parsed_uid = target_pid_or_uid
+            .strip_prefix("pid_")
+            .unwrap_or(target_pid_or_uid)
+            .parse::<u64>()
+            .ok();
+        if let Some(other) = parsed_uid
             .and_then(|id| all_players.get(&id))
             .or_else(|| all_players.values().find(|p| p.pid == target_pid_or_uid))
         {
-            let mut pos_map = BTreeMap::new();
-            let mut all_heros = BTreeMap::new();
-            for (slot_idx, &hid) in other.roster.formation.iter().enumerate() {
-                if hid != 0 {
-                    if let Some(hero) = other.roster.heroes.get(&hid) {
-                        pos_map.insert((slot_idx + 1).to_string(), DtoValue::from(hid));
-                        all_heros.insert(hid.to_string(), enrich_hero_dto(hero));
-                    }
-                }
-            }
-            let fc = other.fight_force();
-            (
-                build_user_map(
-                    other.uid,
-                    other.pid.clone(),
-                    other.uname.clone(),
-                    other.level,
-                    normalize_protagonist_utid(other.utid, other.uid),
-                    fc,
-                    other.vip,
-                    other.dress_id,
-                    other.utid.max(1),
-                ),
-                pos_map,
-                all_heros,
-                other.utid.max(1),
-                other.level.max(1),
-            )
-        } else {
-            let (t_uid, t_name, t_level, t_fc, t_utid, t_htid) = parsed_uid
-                .and_then(|id| self.uid_to_pos.get(&id).and_then(|pos| self.ladder.get(pos)))
-                .or_else(|| self.ladder.get(&1))
-                .map_or_else(
-                    || (1u64, "Lôi Chủ Thời Không".to_owned(), fallback_player.level.max(1), 8_000u64, 1u32, 401u32),
-                    |c| (c.uid, c.uname.clone(), c.level.max(1), c.fight_force, c.protagonist_utid(), c.lead_htid.max(1)),
-                );
-            (
-                build_user_map(t_uid, format!("pid_{t_uid}"), t_name, t_level, t_utid, t_fc, 0, 1, t_htid),
-                BTreeMap::new(),
-                BTreeMap::new(),
-                t_htid,
-                t_level,
-            )
-        };
-
-        if all_heros.is_empty() {
-            let syn_hid = 90_000_001u64;
-            pos_map.insert("1".to_owned(), DtoValue::from(syn_hid));
-            all_heros.insert(syn_hid.to_string(), enrich_hero_dto(&HeroInstance::from_template(syn_hid, syn_htid, syn_lv)));
+            return Self::build_formation_dto_for_player(other, is_tm);
         }
-
-        DtoValue::map([
-            ("userInfo", DtoValue::Map(user_info)),
-            ("position", DtoValue::Map(pos_map)),
-            ("partner", DtoValue::Map(BTreeMap::new())),
-            ("buddy", DtoValue::Map(BTreeMap::new())),
-            ("godanimal", DtoValue::Map(BTreeMap::new())),
-            ("topanimal", DtoValue::Map(BTreeMap::new())),
-            ("soulStone", empty_subslots(6)),
-            ("soulJade", empty_subslots(6)),
-            ("bingfu", DtoValue::Map(BTreeMap::new())),
-            ("bingshu", DtoValue::Map(BTreeMap::new())),
-            ("jobSkill", DtoValue::Map(BTreeMap::new())),
-            ("arrCounsellor", DtoValue::Map(BTreeMap::new())),
-            ("morePowerOpenCount", DtoValue::from(0u32)),
-            ("morale", DtoValue::from(0u32)),
-            ("allHeros", DtoValue::Map(all_heros)),
-        ])
+        if let Some(dto) = parsed_uid.and_then(|id| self.build_other_formation_dto(id, is_tm)) {
+            return dto;
+        }
+        self.build_other_formation_dto(1, is_tm)
+            .unwrap_or_else(|| Self::build_formation_dto_for_player(fallback_player, is_tm))
     }
 
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {

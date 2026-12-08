@@ -174,8 +174,7 @@ TYPE_BG_MUSIC,d)end a.checkBox_bgMusic:eventHandler(b)local c=function(b,c)local
 moduleManager.open(g.panelNameConst.gameMasterPanel)end b["Button_user_center"]=function()g.SDKUtil.enterUserCenter()end b[
 "Button_real"]=function()g.SDKUtil.verifyIdentity()end b["Button_clean"]=function()local b=lang("translate_1050")local c=
 function()a:removeDir()end local d=lang("friend_18")local e=nil local f=lang("friend_19")local h=lang("translate_1051")g.
-alertManager:showAlert(b,c,d,e,f,h)end b["Button_out"]=function()g.layerManager.touchEffectLayer.quicken:setVisible(false)if
-g.isSDK then g.SDKUtil.logout()else g.network:close()restartGame()end end b["Button_user_tieba"]=function()a:onTieBa()end b[
+alertManager:showAlert(b,c,d,e,f,h)end b["Button_out"]=function()if g and g.layerManager and g.layerManager.touchEffectLayer and g.layerManager.touchEffectLayer.quicken and not(tolua and tolua.isnull and tolua.isnull(g.layerManager.touchEffectLayer.quicken))then g.layerManager.touchEffectLayer.quicken:setVisible(false)end pcall(function()require("core.TMContext").exit()end)rawset(_G,"IS_IN_TM",false)if g and g.isSDK and g.SDKUtil and type(g.SDKUtil.logout)=="function"then g.SDKUtil.logout()else if g and g.SDKUtil and type(g.SDKUtil.clearAuthSession)=="function"then g.SDKUtil.clearAuthSession()end if g and g.network then g.network:close()end restartGame({clearAuth=true})end end b["Button_user_tieba"]=function()a:onTieBa()end b[
 "Button_quicken"]=function()a:quicken()end b["Button_delete"]=function()a:deleteAccount()end return b end function
 createTabSound(a)local b={}b["Button_notice"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_GM"]=g.soundConst.
 SOUND_UI_NORMAL_CLICK b["Button_out"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_user_center"]=g.soundConst.
@@ -186,8 +185,7 @@ SOUND_UI_NORMAL_CLICK b["Button_delete"]=g.soundConst.SOUND_UI_NORMAL_CLICK retu
 "https://tieba.baidu.com/mo/q/wise-grow-operate/downloadMidPage?bgImg=6&wakeupConf=6&autoClick=0&isDown=0&isAppstore=1&downInfo=6&source=6"
 b.webW=c.width b.webH=c.height b.webPx=0 b.webPy=0 b.showCloseBtn="1"b.showBg="0"g.SDKUtil.openCustomWebView(b)end function
 removeDir(a)g.util:removeDir(g.writablePath.."Resources")BTUtil:exitNow()end _B(_M,"createInstance",239)function
-deleteAccount(a)local b=function(a)local b=lang("translate_3391")if tonumber(a.errornu)==0 then if g.isSDK then g.SDKUtil.
-logout()else g.network:close()restartGame()end return end g.tipsManager:showTextTips(b)end g.SDKUtil.deleteAccount(b)end
+deleteAccount(a)local b=function(a)local b=lang("translate_3391")if type(a)=="table"and tonumber(a.errornu)==0 then pcall(function()require("core.TMContext").exit()end)rawset(_G,"IS_IN_TM",false)if g and g.isSDK and g.SDKUtil and type(g.SDKUtil.logout)=="function"then g.SDKUtil.logout()else if g and g.SDKUtil and type(g.SDKUtil.clearAuthSession)=="function"then g.SDKUtil.clearAuthSession()end if g and g.network then g.network:close()end restartGame({clearAuth=true})end return end g.tipsManager:showTextTips(b)end g.SDKUtil.deleteAccount(b)end
 function quicken(a)g.moduleManager.open(g.panelNameConst.quickenPanel)end function quickenBtnShow(a)local b=g.mainData.
 userdata.level>=g.databaseManager.currentConfigReader:getQuickenLevelLimit()a.Button_quicken:setVisible(b)end function
 addBindable(a)g.mainData.userdata:bindSetter("level",a.quickenBtnShow,a)end function dispose(a)a.panel=nil a.proxy=nil g.

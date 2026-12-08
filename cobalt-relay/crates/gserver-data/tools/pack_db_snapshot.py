@@ -2,8 +2,13 @@
 """
 Unified GServer (`vnsg2`) database snapshot packer & compact `generated_consts.rs` generator.
 Consolidates `generate_authentic_db.py`, `generate_hero_skills.py`, `generate_m3_tables.py`,
-and extracts authentic combat stat tables (`authentic_combat_stats.tsv`) from `omg3q_assets.pak`:
-  - Filters dead unreferenced monster rows from `MONSTER_SKILL_INDEX`.
+and extracts authentic combat stat & monster/stage tables (`authentic_combat_stats.tsv`) from `omg3q_assets.pak`:
+  - Packs all 47,921 valid `monster.db` + `monster_tmpl` rows (including 241 `u64` IDs > `u32::MAX`),
+    applying BabelTower 3-tuple split, PassCity null-tuple skip, ordered duplicate affix override,
+    `herogift.db` (`gift_type == 1`) inheritance, and dynamic monster tagging (`Rebel`/`Devil`/`Soaring`).
+  - Packs 4-tier Time Machine (`timeMachine_strongh`) & Mainline (`copy.db` / `babelTower.db`) stage monsters,
+    `combat` / `recommend_fc` gate powers, `dota_one_key_pass_per`, `skill.db` channels, and `devil`/`soaring` scales.
+  - Rebuilds `MONSTER_SKILL_PAIRS` and `MONSTER_SKILL_INDEX` across all 47,921 valid monsters.
   - Purges internal QA test heroes (`htid == 518` and `905..=909`) from `authentic_raffle.tsv`.
   - Extracts DB-authentic 4-layer hero/equipment/destiny/suit/union/fashion/buddy stat tables.
   - Packs all 15 embedded tables/JSON into zlib-compressed `src/data/gserver_tables.bin.z`.
@@ -14,8 +19,6 @@ from __future__ import annotations
 import argparse
 import ctypes
 import json
-import os
-import re
 import sqlite3
 import struct
 import sys
@@ -30,6 +33,7 @@ SNAPSHOT_PATH = CRATE_DIR / "src/data/gserver_tables.bin.z"
 DEFAULT_PAK_PATH = Path("/home/spark/live_resources/omg3q_assets.pak")
 
 QA_TEST_HERO_HTIDS = {518, 905, 906, 907, 908, 909}
+TEAM_GRID_POS_MAP = {3: 0, 6: 1, 9: 2, 2: 3, 5: 4, 8: 5, 1: 0, 4: 1, 7: 2}
 
 SECTION_FILES = [
     ("m3_tables.tsv", "src/data/m3_tables.tsv"),
@@ -234,14 +238,57 @@ def _extract_union_ids(val: Any) -> list[int]:
             if isinstance(elem, int) and elem > 0:
                 out.append(elem)
             elif isinstance(elem, list) and len(elem) >= 2:
-                # `[subslot_type, union_id1, union_id2, ...]`
                 for sub in elem[1:]:
                     if isinstance(sub, int) and sub > 0:
                         out.append(sub)
     return out
 
 
-def extract_authentic_combat_stats(pak_path: Path) -> str:
+def _extract_strongh_tids(raw_team_id: Any) -> list[int]:
+    if not raw_team_id:
+        return []
+    if isinstance(raw_team_id, int):
+        return [raw_team_id] if raw_team_id > 0 else []
+    out: list[int] = []
+    if isinstance(raw_team_id, list):
+        if len(raw_team_id) == 2 and isinstance(raw_team_id[0], int) and isinstance(raw_team_id[1], int) and raw_team_id[0] <= 10 and raw_team_id[1] >= 100:
+            return [raw_team_id[1]]
+        for elem in raw_team_id:
+            if isinstance(elem, list) and len(elem) >= 2 and isinstance(elem[1], int) and elem[1] > 0:
+                out.append(elem[1])
+            elif isinstance(elem, int) and elem > 0:
+                out.append(elem)
+    return out
+
+
+def _resolve_team_db_row(tid: int, team_tbl: dict[int, dict[str, Any]], valid_monsters: set[int]) -> list[tuple[int, int]]:
+    tr = team_tbl.get(tid)
+    if not tr:
+        return []
+    mons: list[tuple[int, int]] = []
+    for pair in (tr.get("monsters") or []):
+        if isinstance(pair, list) and len(pair) >= 2 and isinstance(pair[0], int) and isinstance(pair[1], int):
+            mid = pair[0]
+            if mid != 20000000 and mid in valid_monsters:
+                mons.append((mid, TEAM_GRID_POS_MAP.get(pair[1], 0)))
+    if mons:
+        return mons
+    for idx, om in enumerate(_norm_ints(tr.get("other_monsters"))[:6]):
+        if om != 20000000 and om in valid_monsters:
+            mons.append((om, idx))
+    return mons
+
+
+def _eval_monster_attr(attrs: dict[int, int], base_k: int, pct_k: int = 0, fin_k: int = 0) -> int:
+    base_v = attrs.get(base_k, 0)
+    pct_v = attrs.get(pct_k, 0) if pct_k else 0
+    fin_v = attrs.get(fin_k, 0) if fin_k else 0
+    if pct_v == 0 and fin_v == 0:
+        return base_v
+    return int(base_v * (10000 + pct_v) // 10000 + fin_v)
+
+
+def extract_authentic_combat_and_m3(pak_path: Path, existing_m3_text: str) -> tuple[str, str]:
     loader = KPakDbLoader(pak_path)
     try:
         lines: list[str] = []
@@ -252,7 +299,6 @@ def extract_authentic_combat_stats(pak_path: Path) -> str:
         for k, w in _norm_pairs(hi.get("combat_multi")):
             lines.append(f"{k}\t{w}")
 
-        # Track referenced herogifts so we keep [HEROGIFT] ultra-compact!
         referenced_gifts: set[int] = set()
 
         def emit_hero_table(section_header: str, rows: dict[int, dict[str, Any]]) -> None:
@@ -325,9 +371,8 @@ def extract_authentic_combat_stats(pak_path: Path) -> str:
                 ])
             )
 
-        # 3. [EQUIP] across all equipment tables
+        # 3. [EQUIP]
         lines.append("[EQUIP]")
-        # kind: 1=arm, 2=treasure, 3=jewel, 4=pet, 5=godarm, 6=spirit, 7=godAnimal, 8=topAnimal, 9=hunshi, 10=gem
         equip_specs = [
             (1, "item.db", "item_arm"),
             (2, "item.db", "item_treasure"),
@@ -349,14 +394,9 @@ def extract_authentic_combat_stats(pak_path: Path) -> str:
                 qual = int(r.get("quality") or 1)
                 base_s = _fmt_pairs(r.get("base_ids") if kind != 10 else r.get("attr"))
                 grow_s = _fmt_pairs(r.get("grow_ids") if kind != 5 else r.get("upgrade_add"))
-                prog_s = _fmt_pairs(
-                    r.get("progress_add")
-                    if kind not in (7, 8)
-                    else r.get("progress_ids")
-                )
+                prog_s = _fmt_pairs(r.get("progress_add") if kind not in (7, 8) else r.get("progress_ids"))
                 star_s = ""
                 if kind == 1:
-                    # star_lv_add is array of [affix, val] per star step
                     star_s = _fmt_pairs(r.get("star_lv_add"))
                 elif kind in (2, 3):
                     star_s = _fmt_pairs(r.get("star_add"))
@@ -455,7 +495,7 @@ def extract_authentic_combat_stats(pak_path: Path) -> str:
             if base_s or per_s:
                 lines.append(f"{did}\t{base_s}\t{per_s}")
 
-        # 8. [DESTINY_NODE] (Astrolabe)
+        # 8. [DESTINY_NODE]
         dnodes = loader.load_table("destiny.db", "destiny")
         lines.append("[DESTINY_NODE]")
         for nid in sorted(dnodes.keys()):
@@ -481,7 +521,7 @@ def extract_authentic_combat_stats(pak_path: Path) -> str:
             u = b_up[uid]
             lines.append(f"{uid}\t{int(u.get('lv') or 1)}\t{_fmt_pairs(u.get('attr_plus_pencent'))}")
 
-        # 10. [LV_UP_MASTER] (rows 1..=6 for arm/treasure reinforce/progress/red resonance)
+        # 10. [LV_UP_MASTER]
         lvm = loader.load_table("lv_up_master.db", "lv_up_master")
         lines.append("[LV_UP_MASTER]")
         for mid in [1, 2, 3, 4]:
@@ -495,7 +535,7 @@ def extract_authentic_combat_stats(pak_path: Path) -> str:
                         tier_strs.append(f"{req_lv}@{'|'.join(ap.split(','))}")
                 lines.append(f"{mid}\t{';'.join(tier_strs)}")
 
-        # 11. [HEROGIFT] (only referenced gifts or gifts with non-empty stats)
+        # 11. [HEROGIFT]
         gifts = loader.load_table("herogift.db", "herogift")
         lines.append("[HEROGIFT]")
         for gid in sorted(referenced_gifts):
@@ -508,7 +548,337 @@ def extract_authentic_combat_stats(pak_path: Path) -> str:
             if attri_s or all_s:
                 lines.append(f"{gid}\t{attri_s}\t{all_type}\t{all_s}")
 
-        return "\n".join(lines) + "\n"
+        # 12. [SKILL_CHANNEL] (`skill.db:skill[skill_id].channel`)
+        skills = loader.load_table("skill.db", "skill")
+        lines.append("[SKILL_CHANNEL]")
+        for skid in sorted(skills.keys()):
+            ch = int(skills[skid].get("channel") or 1)
+            if ch != 1:
+                lines.append(f"{skid}\t{ch}")
+            else:
+                lines.append(f"{skid}\t1")
+
+        # 13. [DOTA_ONE_KEY_PASS] (`current_config.db` & `timeMachine_current_config.db`)
+        cc_main = loader.load_table("current_config.db")[1]
+        cc_tm = loader.load_table("timeMachine_current_config.db")[1]
+        lines.append("[DOTA_ONE_KEY_PASS]")
+        for flag, cc_row in [(0, cc_main), (1, cc_tm)]:
+            mu = _norm_ints(cc_row.get("match_up"))
+            copy_bp = mu[0] if len(mu) >= 1 else 3000
+            dota_bp = mu[1] if len(mu) >= 2 else copy_bp
+            limit_layer = int(cc_row.get("match_up_limit") or 0)
+            lines.append(f"{flag}\t{dota_bp}\t{copy_bp}\t{limit_layer}")
+
+        # 14. [DEVIL_SOARING_SCALE] (`devil.db:devil_copy` & `soaring.db:soaring_copy`)
+        devil_copies = loader.load_table("devil.db", "devil_copy")
+        soaring_copies = loader.load_table("soaring.db", "soaring_copy")
+        lines.append("[DEVIL_SOARING_SCALE]")
+        for is_soar, tbl in [(0, devil_copies), (1, soaring_copies)]:
+            for cid in sorted(tbl.keys()):
+                row = tbl[cid]
+                ba_s = _fmt_pairs(row.get("base_attrs"))
+                fr = _norm_ints(row.get("Fighting_range"))
+                if len(fr) >= 2:
+                    fr_pct = (fr[0] + fr[1]) // 2
+                elif len(fr) == 1:
+                    fr_pct = fr[0]
+                else:
+                    fr_pct = 0
+                lines.append(f"{is_soar}\t{cid}\t{fr_pct}\t{ba_s}")
+
+        # 15. [MONSTER] (`monster.db`: 47,922 `monster` - 1 dummy `20000000` = 47,921 records + 1,991 `monster_tmpl`)
+        monsters = loader.load_table("monster.db", "monster")
+        monster_tmpls = loader.load_table("monster.db", "monster_tmpl")
+        team_tbl = loader.load_table("team.db", "team")
+        sh_main = loader.load_table("copy.db", "strongh")
+        sh_tm = loader.load_table("timeMachine_copy.db", "timeMachine_strongh")
+
+        valid_monster_ids = {mid for mid in monsters.keys() if mid != 20000000}
+
+        # Derive monster display level from `team.db:show_level` / strongh `show_lv` when available
+        monster_level_hint: dict[int, int] = {}
+        for tr in team_tbl.values():
+            slv = int(tr.get("show_level") or 0)
+            if slv > 0:
+                for pair in (tr.get("monsters") or []):
+                    if isinstance(pair, list) and pair and isinstance(pair[0], int):
+                        monster_level_hint[pair[0]] = slv
+
+        # Build 4-tier Time Machine (`is_tm = 1`) and Mainline (`is_tm = 0`) stage resolutions
+        tm_stages: dict[int, tuple[int, list[tuple[int, int]]]] = {}
+        for sid in sorted(sh_tm.keys()):
+            r = sh_tm[sid]
+            cp = int(r.get("combat") or r.get("recommend_fc") or 0)
+            slv = int(r.get("show_lv") or r.get("level_require") or 1)
+            mons: list[tuple[int, int]] = []
+            # Tier (1): TM Dota Normal Floors 121..=310 (`strongh_id` 10121..=10310)
+            if 10121 <= sid <= 10310:
+                floor = sid - 10000
+                prefix = 381300 + (floor - 120)
+                for slot in range(1, 7):
+                    mid = prefix * 100 + 10 + slot
+                    if mid in valid_monster_ids:
+                        mons.append((mid, slot - 1))
+            # Tier (2): TM Dota Purgatory Floors 1..=26 (`strongh_id` 30001..=30026)
+            elif 30001 <= sid <= 30026:
+                floor = sid - 30000
+                for slot in range(1, 7):
+                    mid = 30_000_000 + (floor - 1) * 6 + slot
+                    if mid in valid_monster_ids:
+                        mons.append((mid, slot - 1))
+            else:
+                # Tier (3): Direct `team_id * 10 + slot` in `monster.db` (NEVER query `team.db` first for TM!)
+                tids = _extract_strongh_tids(r.get("team_id"))
+                for tid in tids:
+                    direct = [(tid * 10 + slot, slot - 1) for slot in range(1, 7) if (tid * 10 + slot) in valid_monster_ids]
+                    if direct:
+                        mons = direct
+                        break
+                # Tier (4): Fallback to `team.db[tid]` (679 TM Elite Copy waves `200101..`)
+                if not mons:
+                    for tid in tids:
+                        t_mons = _resolve_team_db_row(tid, team_tbl, valid_monster_ids)
+                        if t_mons:
+                            mons = t_mons
+                            break
+            for mid, _ in mons:
+                if mid not in monster_level_hint and slv > 0:
+                    monster_level_hint[mid] = slv
+            if mons or cp > 0:
+                tm_stages[sid] = (cp, mons)
+
+        dsh_tm = loader.load_table("timeMachine_copy_small.db", "timeMachine_daily_strongh")
+        for dsid in sorted(dsh_tm.keys()):
+            if dsid not in tm_stages:
+                target_sid = int(dsh_tm[dsid].get("strongh_id") or 0)
+                if target_sid in tm_stages:
+                    tm_stages[dsid] = tm_stages[target_sid]
+
+        main_stages: dict[int, tuple[int, list[tuple[int, int]]]] = {}
+        for sid in sorted(sh_main.keys()):
+            r = sh_main[sid]
+            cp = int(r.get("combat") or r.get("recommend_fc") or 0)
+            slv = int(r.get("show_lv") or r.get("level_require") or 1)
+            mons = []
+            tids = _extract_strongh_tids(r.get("team_id"))
+            for tid in tids:
+                t_mons = _resolve_team_db_row(tid, team_tbl, valid_monster_ids)
+                if t_mons:
+                    mons = t_mons
+                    break
+            if not mons:
+                for tid in tids:
+                    direct = [(tid * 10 + slot, slot - 1) for slot in range(1, 7) if (tid * 10 + slot) in valid_monster_ids]
+                    if direct:
+                        mons = direct
+                        break
+            for mid, _ in mons:
+                if mid not in monster_level_hint and slv > 0:
+                    monster_level_hint[mid] = slv
+            if mons or cp > 0:
+                main_stages[sid] = (cp, mons)
+
+        dsh_main = loader.load_table("copy_small.db", "daily_strongh")
+        for dsid in sorted(dsh_main.keys()):
+            if dsid not in main_stages:
+                target_sid = int(dsh_main[dsid].get("strongh_id") or 0)
+                if target_sid in main_stages:
+                    main_stages[dsid] = main_stages[target_sid]
+
+        babel_cfg = loader.load_table("babelTower.db", "babelTower_config")
+        for floor in sorted(babel_cfg.keys()):
+            if floor not in main_stages:
+                b_row = babel_cfg[floor]
+                b_cp = int(b_row.get("pve_fight") or 0)
+                b_mons: list[tuple[int, int]] = []
+                for tid in _norm_ints(b_row.get("team_id")):
+                    b_mons = _resolve_team_db_row(tid, team_tbl, valid_monster_ids)
+                    if b_mons:
+                        break
+                if b_mons or b_cp > 0:
+                    main_stages[floor] = (b_cp, b_mons)
+
+        lines.append("[STAGE_MONSTERS]")
+        for is_tm_flag, st_map in [(0, main_stages), (1, tm_stages)]:
+            for sid in sorted(st_map.keys()):
+                cp, mons = st_map[sid]
+                mons_s = ",".join(f"{mid}:{pos}" for mid, pos in mons)
+                lines.append(f"{is_tm_flag}\t{sid}\t{cp}\t{mons_s}")
+
+        # Pack all 47,921 valid `monster.db` records + rebuild complete M3 monster skill tables
+        lines.append("[MONSTER]")
+        skill_pair_to_idx: dict[tuple[int, int], int] = {}
+        skill_pairs_list: list[tuple[int, int]] = []
+        monster_skill_index_lines: list[str] = []
+
+        for mid in sorted(valid_monster_ids):
+            r = monsters[mid]
+            pid = int(r.get("prototype_id") or 0)
+            t = monster_tmpls.get(pid, {})
+
+            # Seed canonical defaults, inherit `tmpl.base_attrs`, then override in order with `monster.base_attrs`
+            attrs: dict[int, int] = {6: 70, 7: 70, 8: 70, 27: 0, 28: 100, 40: 5000, 42: 5000}
+            for tup in (t.get("base_attrs") or []):
+                if isinstance(tup, list) and len(tup) == 2 and tup[0] is not None and tup[1] is not None:
+                    attrs[int(tup[0])] = int(tup[1])
+
+            for tup in (r.get("base_attrs") or []):
+                if not isinstance(tup, list):
+                    continue
+                # Rule (a): Split 228 merged 3-element tuples in BabelTower (`80000001..80000228`)
+                if len(tup) == 3 and tup[0] == 27 and isinstance(tup[1], int) and isinstance(tup[2], int):
+                    attrs[27] = tup[1] // 100
+                    attrs[34] = tup[2]
+                # Rule (b) & (c): Skip `[27, None]` nulls in PassCity (`14010112..`) and override duplicate keys in order
+                elif len(tup) == 2 and tup[0] is not None and tup[1] is not None:
+                    attrs[int(tup[0])] = int(tup[1])
+
+            com_atk = int(r.get("com_atk") or t.get("com_atk") or 0)
+            angry_atk = int(r.get("angry_atk") or t.get("angry_atk") or 0)
+            country = int(t.get("country") if t.get("country") is not None else 4)
+            career = int(t.get("career") if t.get("career") is not None else 1)
+            is_prot = 1 if int(t.get("isProtagonist") or 0) == 1 else 0
+
+            immune: list[int] = []
+            for x in _norm_ints(t.get("immune_buff_condition_ids")):
+                if x not in immune:
+                    immune.append(x)
+
+            raw_passives = r.get("passive_ids") if r.get("passive_ids") else t.get("passive_ids")
+            passives: list[int] = []
+            for x in _norm_ints(raw_passives):
+                if x not in passives:
+                    passives.append(x)
+
+            eff_gifts = r.get("gift_ids") if r.get("gift_ids") else (t.get("gift_ids") or [])
+            plv_raw = r.get("progress_level") if r.get("progress_level") is not None else t.get("progress_level")
+            plv = int(plv_raw or 0)
+            for pair in eff_gifts:
+                if isinstance(pair, list) and len(pair) >= 2 and isinstance(pair[0], int) and isinstance(pair[1], int):
+                    req_lv, gid = pair[0], pair[1]
+                    if plv >= req_lv:
+                        g = gifts.get(gid)
+                        if not g:
+                            continue
+                        if g.get("gift_type") == 1:
+                            for ak, av in _norm_pairs(g.get("attri_ids")):
+                                attrs[ak] = attrs.get(ak, 0) + av
+                            for ps in _norm_ints(g.get("add_passive_skill")):
+                                if ps not in passives:
+                                    passives.append(ps)
+                        for imm_id in _norm_ints(g.get("immune_id")):
+                            if imm_id not in immune:
+                                immune.append(imm_id)
+
+            max_hp = _eval_monster_attr(attrs, 1, 11, 111)
+            melee_atk = _eval_monster_attr(attrs, 2, 12, 0)
+            magic_atk = _eval_monster_attr(attrs, 3, 13, 0)
+            pdef = _eval_monster_attr(attrs, 4, 14, 114)
+            mdef = _eval_monster_attr(attrs, 5, 15, 115)
+            lead = _eval_monster_attr(attrs, 6, 16, 0)
+            force = _eval_monster_attr(attrs, 7, 17, 0)
+            intellect = _eval_monster_attr(attrs, 8, 18, 0)
+            gen_atk = _eval_monster_attr(attrs, 9, 19, 109)
+            speed = _eval_monster_attr(attrs, 10, 20, 0)
+
+            # Fold 49/50 (`rageAtk*`) into 138/139 (`newrageAtk*`) and 47/48 (`comAtk*`) into 140/141 (`newcomAtk*`)
+            new_rage_dmg = attrs.get(138, 0) + attrs.get(49, 0)
+            new_rage_undmg = attrs.get(139, 0) + attrs.get(50, 0)
+            new_com_dmg = attrs.get(140, 0) + attrs.get(47, 0)
+            new_com_undmg = attrs.get(141, 0) + attrs.get(48, 0)
+
+            c_ch = int((skills.get(com_atk) or {}).get("channel") or 0)
+            a_ch = int((skills.get(angry_atk) or {}).get("channel") or 0)
+            atk_type = c_ch if c_ch in (1, 2, 3) else (a_ch if a_ch in (1, 2, 3) else (c_ch or a_ch or 1))
+
+            # Rule (d): Tag dynamic placeholder rows (`1`=Rebel, `2`=Devil, `3`=Soaring)
+            dyn_kind = 0
+            if 16010111 <= mid <= 16480115:
+                dyn_kind = 1
+            elif 180000101 <= mid <= 180000606:
+                dyn_kind = 2
+            elif 190000101 <= mid <= 190000606:
+                dyn_kind = 3
+
+            lv = monster_level_hint.get(mid, max(1, plv))
+
+            extra_pairs: list[str] = []
+            for k, val, def_val in [
+                (2, melee_atk, 0),
+                (3, magic_atk, 0),
+                (10, speed, 0),
+                (6, lead, 70),
+                (7, force, 70),
+                (8, intellect, 70),
+                (27, attrs.get(27, 0), 0),
+                (28, attrs.get(28, 100), 100),
+                (32, attrs.get(32, 0), 0),
+                (33, attrs.get(33, 0), 0),
+                (34, attrs.get(34, 0) + attrs.get(81, 0), 0),
+                (35, attrs.get(35, 0), 0),
+                (36, attrs.get(36, 0), 0),
+                (37, attrs.get(37, 0), 0),
+                (38, attrs.get(38, 0), 0),
+                (39, attrs.get(39, 0), 0),
+                (40, attrs.get(40, 5000), 5000),
+                (42, attrs.get(42, 5000), 5000),
+                (51, attrs.get(51, 0), 0),
+                (52, attrs.get(52, 0), 0),
+                (98, attrs.get(98, 0), 0),
+                (99, attrs.get(99, 0), 0),
+                (100, attrs.get(100, 0), 0),
+                (101, attrs.get(101, 0), 0),
+                (126, attrs.get(126, 0), 0),
+                (183, attrs.get(183, 0), 0),
+                (138, new_rage_dmg, 0),
+                (139, new_rage_undmg, 0),
+                (140, new_com_dmg, 0),
+                (141, new_com_undmg, 0),
+            ]:
+                if val != def_val:
+                    extra_pairs.append(f"{k}:{val}")
+
+            lines.append(
+                "\t".join([
+                    str(mid),
+                    str(pid),
+                    str(lv),
+                    f"{country},{career},{is_prot},{atk_type},{dyn_kind}",
+                    f"{com_atk},{angry_atk}",
+                    f"{max_hp},{gen_atk},{pdef},{mdef}",
+                    ",".join(extra_pairs),
+                    ",".join(str(x) for x in immune),
+                    ",".join(str(x) for x in passives),
+                ])
+            )
+
+            sp = (com_atk if com_atk > 0 else 102, angry_atk if angry_atk > 0 else 101)
+            pidx = skill_pair_to_idx.get(sp)
+            if pidx is None:
+                pidx = len(skill_pairs_list)
+                skill_pair_to_idx[sp] = pidx
+                skill_pairs_list.append(sp)
+            monster_skill_index_lines.append(f"{mid}\t{pidx}")
+
+        # Rebuild `m3_tables.tsv` keeping non-monster sections intact while upgrading
+        # `[MONSTER_SKILL_PAIRS]` + `[MONSTER_SKILL_INDEX]` to cover all 47,921 valid `u64` monsters!
+        m3_out: list[str] = ["[MONSTER_SKILL_PAIRS]"]
+        for ca, aa in skill_pairs_list:
+            m3_out.append(f"{ca}\t{aa}")
+        m3_out.append("[MONSTER_SKILL_INDEX]")
+        m3_out.extend(monster_skill_index_lines)
+
+        cur_sec = ""
+        for raw_line in existing_m3_text.splitlines():
+            s = raw_line.strip()
+            if s.startswith("[") and s.endswith("]"):
+                cur_sec = s[1:-1]
+                if cur_sec not in ("MONSTER_SKILL_PAIRS", "MONSTER_SKILL_INDEX"):
+                    m3_out.append(s)
+            elif cur_sec not in ("MONSTER_SKILL_PAIRS", "MONSTER_SKILL_INDEX", ""):
+                m3_out.append(raw_line)
+
+        return "\n".join(lines) + "\n", "\n".join(m3_out) + "\n"
     finally:
         loader.close()
 
@@ -526,53 +896,6 @@ def filter_qa_test_raffle(raffle_tsv: str) -> tuple[str, int]:
             continue
         out.append(line)
     return "\n".join(out) + "\n", dropped
-
-
-def collect_live_monster_ids(sections: dict[str, str]) -> set[int]:
-    live: set[int] = set()
-    sm = RELAY_DIR / "crates/gserver-gameplay/src/data/stage_monsters.tsv"
-    if sm.exists():
-        for line in sm.read_text(encoding="utf-8").splitlines():
-            parts = line.split("\t")
-            if len(parts) >= 2:
-                live.update(int(t.split(":")[0]) for t in parts[1].split(",") if ":" in t)
-    for key, col in (("authentic_discover.tsv", 6), ("authentic_modes.tsv", 3)):
-        for line in sections[key].splitlines()[1:]:
-            ps = line.split("\t")
-            if len(ps) > col:
-                live.update(int(t.split(":")[0]) for t in ps[col].split(",") if ":" in t)
-    sec = ""
-    for raw in sections["m3_tables.tsv"].splitlines():
-        s = raw.strip()
-        if s.startswith("[") and s.endswith("]"):
-            sec = s[1:-1]
-        elif sec == "STAGE_EXTRA_MONSTERS" and "\t" in s:
-            live.update(int(x) for x in s.split("\t")[1].split(",") if x.isdigit())
-    for rs in RELAY_DIR.glob("crates/**/*.rs"):
-        for tok in re.findall(r"\b\d[\d_]*\b", rs.read_text(encoding="utf-8")):
-            v = int(tok.replace("_", ""))
-            if v >= 100_000:
-                live.add(v)
-    return live
-
-
-def prune_m3_monsters(m3_text: str, live: set[int]) -> tuple[str, int, int]:
-    out, sec, kept, dropped = [], "", 0, 0
-    for raw in m3_text.splitlines():
-        s = raw.strip()
-        if s.startswith("[") and s.endswith("]"):
-            sec = s[1:-1]
-            out.append(s)
-        elif sec == "MONSTER_SKILL_INDEX" and "\t" in s:
-            mid = int(s.split("\t", 1)[0])
-            if mid in live:
-                out.append(s)
-                kept += 1
-            else:
-                dropped += 1
-        else:
-            out.append(raw)
-    return "\n".join(out) + "\n", kept, dropped
 
 
 def q(s: str) -> str:
@@ -691,13 +1014,14 @@ def main() -> int:
 
     if args.pak.exists():
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        sections["authentic_combat_stats.tsv"] = extract_authentic_combat_stats(args.pak)
+        sections["authentic_combat_stats.tsv"], sections["m3_tables.tsv"] = extract_authentic_combat_and_m3(
+            args.pak,
+            sections["m3_tables.tsv"],
+        )
     elif "authentic_combat_stats.tsv" not in sections:
         raise FileNotFoundError(f"Missing both {args.pak} and embedded authentic_combat_stats.tsv")
 
     sections["authentic_raffle.tsv"], dropped_qa = filter_qa_test_raffle(sections["authentic_raffle.tsv"])
-    live = collect_live_monster_ids(sections)
-    sections["m3_tables.tsv"], kept, dropped = prune_m3_monsters(sections["m3_tables.tsv"], live)
     SNAPSHOT_PATH.parent.mkdir(parents=True, exist_ok=True)
     blob = pack_sections(sections)
     SNAPSHOT_PATH.write_bytes(blob)
@@ -705,7 +1029,7 @@ def main() -> int:
     (CRATE_DIR / "src/generated_consts.rs").write_text(consts_rs, encoding="utf-8")
     print(
         f"Packed {SNAPSHOT_PATH.name} ({len(blob):,} B); combat_stats={len(sections['authentic_combat_stats.tsv']):,} B; "
-        f"qa_raffle_dropped={dropped_qa}; monsters kept={kept}, dropped={dropped}"
+        f"m3_tables={len(sections['m3_tables.tsv']):,} B; qa_raffle_dropped={dropped_qa}"
     )
     return 0
 

@@ -1,5 +1,5 @@
 local _P=require("packs.init")local _R=_P.r local _B=_P.b local _BT=_P.bt local _PS=package.seeall local _SM=_P.sm local _SU=
-_P.su local _SC=_P.sc local _RM=_P.rm local _RT=_P.rt local _RS=_P.rs local _RU=_P.ru _R(
+_P.su local _SC=_P.sc local _RM=_P.rm local _RT=_P.rt local _RS=_P.rs local _RU=_P.ru local function _wcExitTMIfNonTMScene(selfPanel)local ok,TMContext=pcall(require,"core.TMContext")local active=(ok and type(TMContext)=="table")and((TMContext.isInTM and TMContext.isInTM())or(TMContext.isActive and TMContext.isActive()))or(g and g.isTM==true)if not active then return end local mm=g and g.moduleManager local sc=(mm and mm._nextSceneName)or(mm and mm.getCurrentSceneName and mm:getCurrentSceneName())or""if type(sc)=="string"and(string.find(sc,"game_TM",1,true)or string.find(sc,"^game%.modules%.fight%.scene%..*Time.*Scene$"))then return end local pm=mm and mm.moduleManagerController and mm.moduleManagerController.panelManager if pm and type(pm.panelMap)=="table"then for pName,entry in pairs(pm.panelMap)do local pObj=type(entry)=="table"and entry.panel or nil if pObj~=nil and pObj~=selfPanel and not(tolua and tolua.isnull and tolua.isnull(pObj))then if type(pName)=="string"and string.find(pName,"game_TM",1,true)then return end end end end if type(_G.exitTimeMachine)=="function"then _G.exitTimeMachine()end if ok and type(TMContext)=="table"and type(TMContext.exit)=="function"then TMContext.exit()end end _R(
 "game/game_TM/modules_TM/worldChampion/EnWorldChampionProxy",function(...)module(...,_SC"BaseProxy_TM",_PS)POP_DATA_LEN=20 _B(_M
 ,"ins",951)WorldChampionConst=require("game.game_TM.consts_TM.WorldChampionConst")WorldChampionProxy=_RT(
 "worldChampion.WorldChampionProxy"):ins()function enterEndPanel(a,b)g.moduleManager.open(g.panelNameConst_TM.
@@ -26,10 +26,10 @@ worldChampionFashionAutoPopDate,cjson.encode(a.AutoPopData))end end)_R(
 "game/game_TM/modules_TM/worldChampion/WorldChampionEndPanel",function(...)module(...,_SU"BasePanel",_PS)
 WorldChampionEndHeroItem=_RT"worldChampion.compnent.WorldChampionEndHeroItem"WorldChampionProxy=_RT
 "worldChampion.WorldChampionProxy"WorldChampionHeroDto=require("game.game_TM.struct_TM.worldChampion.WorldChampionHeroDto"
-)_BT(_M,"getName",497)_B(_M,"dispose",4983,"_addNote",835,"_removeNote",217,"ctor",2400)_BT(_M,"_initLayout",8232)_B(_M,
+)_BT(_M,"getName",497)function dispose(a)if a._timerId then g.timerManager:removeTimer(a._timerId)a._timerId=nil end a:_removeNote()if a.rankListItem then a.rankListItem:dispose()end super.dispose(a)_wcExitTMIfNonTMScene(a)end _B(_M,"_addNote",835,"_removeNote",217,"ctor",2400)_BT(_M,"_initLayout",8232)_B(_M,
 "initRankListItem",3030,"setMenuOutSideClose",7588,"clearMenuRootLayout",2234,"showFinished",4324,"_refreshPanel",6496,
 "resetBtnPraisestate",2,"_setHeroShow",7114,"_addTimer",3604)_BT(_M,"setPlayerTitle",8057)_BT(_M,"_timerCallBack",4865)_B(_M,
-"moveRankListItem",7408)function _creatEventTb(a)local b={}b.Button_close=function()a:close()end b.Button_huigu=function()g.
+"moveRankListItem",7408)function _creatEventTb(a)local b={}b.Button_close=function()_wcExitTMIfNonTMScene(a)a:close()end b.Button_huigu=function()g.
 moduleManager.open(g.panelNameConst_TM.worldChampionHuiGuPanel,{index=1,maxIndex=2,minIndex=1})end b.Button_reward=function()
 g.moduleManager.open(g.panelNameConst_TM.worldChampionPreRewardTMViewPanel)end b.Button_rank_list=function()a:
 moveRankListItem(true)a.panel_seat:setVisible(true)end b.Button_rank_listup=function()a:moveRankListItem(false)end b.
@@ -38,13 +38,13 @@ Button_treasure_shop=function()a:onTreasureShop()end b.Button_juncang=function()
 "game/game_TM/modules_TM/worldChampion/WorldChampionEndPanel_Show",function(...)module(...,_SU"BasePanel",_PS)
 WorldChampionEndHeroItem=_RT"worldChampion.compnent.WorldChampionEndHeroItem"WorldChampionProxy=_RT
 "worldChampion.WorldChampionProxy"WorldChampionHeroDto=require("game.game_TM.struct_TM.worldChampion.WorldChampionHeroDto")
-function getName(a)return g.panelNameConst_TM.worldChampionEndPanel_Show end _B(_M,"dispose",4983,"_addNote",835,
+function getName(a)return g.panelNameConst_TM.worldChampionEndPanel_Show end function dispose(a)if a._timerId then g.timerManager:removeTimer(a._timerId)a._timerId=nil end a:_removeNote()if a.rankListItem then a.rankListItem:dispose()end super.dispose(a)_wcExitTMIfNonTMScene(a)end _B(_M,"_addNote",835,
 "_removeNote",217,"ctor",2400)_BT(_M,"_initLayout",8232)_B(_M,"initRankListItem",3030,"setMenuOutSideClose",7588,
 "clearMenuRootLayout",2234,"showFinished",4324,"_refreshPanel",6496,"resetBtnPraisestate",2,"_setHeroShow",7114,"_addTimer",
 3604)_BT(_M,"setPlayerTitle",8057)function _timerCallBack(a)local b=g.mainData.timeMachineData:getTmEndTime()local c=g.
 timeManager:getServerTime()local d=b-c local e={}e.desc=lang("translate_4324")a.Label_timeDes:setText(e.desc..":")a.
 Label_time:setText(g.timeUtil:getTimeStringLongTime(d,true))end _B(_M,"moveRankListItem",7408)function _creatEventTb(a)local
-b={}b.Button_close=function()a:close()end b.Button_huigu=function()if not g.mainData_TM.worldChampionData:contestIsOpen()and
+b={}b.Button_close=function()_wcExitTMIfNonTMScene(a)a:close()end b.Button_huigu=function()if not g.mainData_TM.worldChampionData:contestIsOpen()and
 g.mainData_TM.worldChampionData:getShowStage()then g.alertSuspend:showAlert(lang("translate_4381"))return end g.moduleManager
 .open(g.panelNameConst_TM.worldChampionHuiGuPanel,{index=1,maxIndex=2,minIndex=1})end b.Button_reward=function()g.
 moduleManager.open(g.panelNameConst_TM.worldChampionPreRewardTMViewPanel)end b.Button_rank_list=function()a:moveRankListItem(
@@ -61,7 +61,7 @@ WorldChampionGet32Item,groupNum=8},[c.CONTEST_TIME_STATE_GET4]={class=a.WorldCha
 CONTEST_TIME_STATE_GET2]={class=a.WorldChampionGet8Item,groupNum=0},[c.CONTEST_TIME_STATE_GET1]={class=a.
 WorldChampionGet8Item,groupNum=0},[c.CONTEST_TIME_STATE_END]={class=a.WorldChampionGet8Item,groupNum=0},}end return a.
 _itemMap[b]end function dispose(a)if a._fightItems then for b,c in pairs(a._fightItems)do c:dispose()end end a._fightItems=
-nil super.dispose(a)end function ctor(a)super.ctor(a)a._proxy=a.WorldChampionProxy:ins()a._curGrade=a._proxy:getCurGrade()end
+nil super.dispose(a)_wcExitTMIfNonTMScene(a)end function ctor(a)super.ctor(a)a._proxy=a.WorldChampionProxy:ins()a._curGrade=a._proxy:getCurGrade()end
 _B(_M,"_addNote",2,"_removeNote",2)function _initLayout(a)a.panel=g.baseJsonUI:new("UI_world_champion_promotion32qiang_tm")a:
 addWidget(a.panel)a.panel:addEvent(a:_creatEventTb())a.panel:addTouchBeginSoundMap(a:_creatEventSoundTb())a.Button_zhuwei=a.
 panel:getUIByName("Button_zhuwei")a.Button_huigu=a.panel:getUIByName("Button_huigu")a.Button_updateZhanli=a.panel:
@@ -76,7 +76,7 @@ _curGrade)["rank_name"])end _B(_M,"setDefaultSelect",3434)function _freshTabBtnV
 getState())for c=1,8 do a["Button_group"..c]:setVisible(c<=b.groupNum)end end _B(_M,"freshHeroItem",5550)function
 _getFightItem(a,b)a._fightItems=a._fightItems or{}if not a._fightItems[b]then local c=a:_getItemByTimeState(b).class:new()a.
 Panel_bg:addChild(c)a._fightItems[b]=c end return a._fightItems[b]end function addTimer(a)a:_startSecTimer()end function
-_timerCallBack(a)a:_updateScheduleTimerLabels(a.Label_timeDes,a.Label_time)end _BT(_M,"getState",1223)_B(_M,"btnReturn",143,
+_timerCallBack(a)a:_updateScheduleTimerLabels(a.Label_timeDes,a.Label_time)end _BT(_M,"getState",1223)function btnReturn(a)_wcExitTMIfNonTMScene(a)a:close()end _B(_M,
 "btnZhuwei",2,"btnHuigu",2,"btnUpdatePower",2)function btnShuoming(a)g.moduleManager.open(g.panelNameConst_TM.
 introductionPanel,138)end _B(_M,"freshRedPoint",1282)function _creatEventTb(a)return{Button_return=function()a:btnReturn()end
 ,Button_zhuwei=function()a:btnZhuwei()end,Button_huigu=function()a:btnHuigu(a.WorldChampionConst.CONTEST_TIME_STATE_GET16)end
@@ -97,7 +97,7 @@ freshRedPoint,a)super._addNote(a)end function _removeNote(a)removeNotification("
 "freshRedPoint",3811)_BT(_M,"btnHuigu",3504)end)_R("game/game_TM/modules_TM/worldChampion/WorldChampionGetMainPanel",function
 (...)module(...,seeall("game.game_TM.modules_TM.worldChampion.WorldChampionPanelBase"),_PS)WorldChampionHeroItem=_RT
 "worldChampion.compnent.WorldChampionHeroItem"PAGE_NUM=8 PAGE_HASNUM=8 function dispose(a)a.proxy=nil a:_removeNote()a:
-_crlaerHero()super.dispose(a)end function ctor(a,b,c)super.ctor(a,b,c)a.proxy=a.WorldChampionProxy:ins()a.proxy:
+_crlaerHero()super.dispose(a)_wcExitTMIfNonTMScene(a)end function ctor(a,b,c)super.ctor(a,b,c)a.proxy=a.WorldChampionProxy:ins()a.proxy:
 checkDataAvialable(function(...)a:dataReady()end)end _B(_M,"dataReady",3653)function _addNote(a)regNotification(
 "tm_note_worldChampion_delay_finish",a._noteDelayFinishHandler,a)regNotification("tm_worldChampion.refreshGetMainPanel",a.
 _refreshPanel,a)regNotification("tm_note_worldchampion_frseh32pageinfo",a._freshHeroShow,a)g.network:regPushCallback(
@@ -126,7 +126,7 @@ _B(_M,"_freshBtnVisible",2894)function _freshHeroShow(a)local b=(a._cruPage-1)*P
 local d=g.mainData_TM.worldChampionData:getHeroData()a:_crlaerHero()a._heroItemMap={}local e=0 for f=b,c do local h=a.
 WorldChampionHeroItem:new()h:resetData(d[f])e=e+1 a.panel:getUIByName("Panel_order"..e):addChild(h)a._heroItemMap[f]=h end
 end _B(_M,"_crlaerHero",5372,"_btnUpdatePower",2808)_BT(_M,"_noteDelayFinishHandler",1886)function createTabEvent(a)local b={
-Button_close=function()a:close()end,Button_updateZhanli=function()a:_btnUpdatePower()end,Button_intro=function()g.
+Button_close=function()_wcExitTMIfNonTMScene(a)a:close()end,Button_updateZhanli=function()a:_btnUpdatePower()end,Button_intro=function()g.
 moduleManager.open(g.panelNameConst_TM.introductionPanel,138)end,Button_report=function()g.moduleManager.open(g.
 panelNameConst_TM.worldChampionZhanjiPanel)end,Button_backward=function()a:_goTargetPage(a._cruPage+1)end,Button_forward=
 function()a:_goTargetPage(a._cruPage-1)end,Button_rank=function()a:rankList()end,Button_rank_list=function()a:
@@ -143,7 +143,7 @@ Button_reward=b,}for d=1,8 do c["Image_bg"..d]=b end return c end _BT(_M,"getNam
 CONTEST_TIME_STATE_GET1,WorldChampionConst.CONTEST_TIME_STATE_GET16}_BT(_M,"getName",501)_B(_M,"dispose",972,"ctor",4518)
 function _addNote(a)regNotification("tm_worldChampion.refreshGetMainPanel",a._refreshPanel,a)super._addNote(a)end function
 _removeNote(a)removeNotification("tm_worldChampion.refreshGetMainPanel",a)super._removeNote(a)end _B(_M,"showFinished",4682,
-"_refreshPanel",5997,"_initPanel",4145,"getState",535,"freshRedPoint",1282,"btnReturn",4927,"btnHuigu",4717)end)_R(
+"_refreshPanel",5997,"_initPanel",4145,"getState",535,"freshRedPoint",1282,"btnHuigu",4717)function btnReturn(a)if a._index==a._minIndex then _wcExitTMIfNonTMScene(a)a:close()else a._index=a._index-1 a:freshHeroItem()a.Button_huigu:setVisible(a._index<a._maxIndex)end end end)_R(
 "game/game_TM/modules_TM/worldChampion/WorldChampionPanelBase",function(...)module(...,_SU"BasePanel",_PS)WorldChampionProxy=
 _RT"worldChampion.WorldChampionProxy"WorldChampionRankListItem=_RT"worldChampion.compnent.WorldChampionRankListItem"function
 _bindRankSeatWidgets(a)a.Button_rank_listup=a.panel:getUIByName("Button_rank_listup")a.Button_rank_listup:setVisible(false)a.
@@ -161,7 +161,7 @@ local d=b and(a.panel_seat_init_pos_y-240)or a.panel_seat_init_pos_y if b then a
 moveRankListItem(false)end)end g.uiEffectUtil:playMoveTo(a.panel_seat,1,10,ccp(a.panel_seat:getPositionX(),d),c)end _B(_M,
 "_startSecTimer",3604)function _updateScheduleTimerLabels(a,b,c)local d,e=g.mainData_TM.worldChampionData:getTimerDesc()b:
 setText(e.desc..":")c:setText(g.timeUtil:getTimeStringLongTime(d,true))end function dispose(a)if a._timerId then g.
-timerManager:removeTimer(a._timerId)a._timerId=nil end if a.rankListItem then a.rankListItem:dispose()end super.dispose(a)end
+timerManager:removeTimer(a._timerId)a._timerId=nil end if a.rankListItem then a.rankListItem:dispose()end super.dispose(a)_wcExitTMIfNonTMScene(a)end
 end)_R("game/game_TM/modules_TM/worldChampion/WorldChampionPreRewardTMViewPanel",function(...)module(...,_SU"BasePanel",_PS)
 WorldChampionPreRewardTMCell=_RT"worldChampion.compnent.WorldChampionPreRewardTMCell"ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"function ctor(a,b,c)super.ctor(a)a:_initData()a:_initLayout()a:setOutSideClose(true)a:
@@ -194,7 +194,7 @@ local b={}b["Image_bgSelect"]=g.soundConst.SOUND_SELECTED b["Button_close"]=g.so
 selected(a)a._isSelect=not a._isSelect a.Image_select:setVisible(a._isSelect)end function getName(a)return g.
 panelNameConst_TM.worldChampionPreViewFashionPanel end function dispose(a)a:removeNoter()if a._isSelect then
 EnWorldChampionProxy=require("game.game_TM.modules_TM.worldChampion.EnWorldChampionProxy"):ins()EnWorldChampionProxy:
-savePopDate()end a._isSelect=nil super.dispose(a)end end)_R("game/game_TM/modules_TM/worldChampion/WorldChampionProxy",
+savePopDate()end a._isSelect=nil super.dispose(a)_wcExitTMIfNonTMScene(a)end end)_R("game/game_TM/modules_TM/worldChampion/WorldChampionProxy",
 function(...)module(...,_SC"BaseProxy_TM",_PS)CopyAccountDto=_RS"copy.CopyAccountDto"WorldChampionConst=require(
 "game.game_TM.consts_TM.WorldChampionConst")FormationProxy=_RT"formation.FormationProxy"_B(_M,"ins",951)_BT(_M,
 "essentialData",686)function ctor(a)super.ctor(a)a.isShowEnterPanel=false a.curGrade=nil end _BT(_M,"setCurGrade",2018)

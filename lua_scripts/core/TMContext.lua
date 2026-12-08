@@ -46,6 +46,23 @@ menuConst=true,
 shopConst=true,
 superMapConst=true,
 }
+local ROOT_STOP_NAMES={
+["lib.Class"]=true,["lib/Class"]=true,
+["ui.BaseUI"]=true,["ui/BaseUI"]=true,
+["ui.BasePanel"]=true,["ui/BasePanel"]=true,
+["ui.BaseScene"]=true,["ui/BaseScene"]=true,
+["ui.BaseListViewCell"]=true,["ui/BaseListViewCell"]=true,
+["core.BaseProxy"]=true,["core/BaseProxy"]=true,
+["core.BaseProxy_TM"]=true,["core/BaseProxy_TM"]=true,
+}
+local SKIP_FIELD_KEYS={
+_M=true,_NAME=true,_PACKAGE=true,super=true,_ins=true,__type=true,
+}
+local SKIP_FN_KEYS={
+new=true,create=true,createInstance=true,extend=true,extend_table=true,
+define=true,ins=true,clearUserData=true,_dealGetterAndSetterMap=true,
+getGetterAndSetterList=true,
+}
 TMContext.DEFAULT_ALIAS_MODULES={
 "core.tm_aliases_modules",
 "core.tm_aliases_struct_data",
@@ -58,9 +75,12 @@ TMContext._bridgedMainDataFields=TMContext._bridgedMainDataFields or{}
 TMContext._aliasRegistry=TMContext._aliasRegistry or{}
 TMContext._aliasModuleCache=TMContext._aliasModuleCache or{}
 TMContext._serviceSet=TMContext._serviceSet or{}
+TMContext._mainGlobalsDepth=TMContext._mainGlobalsDepth or 0
+TMContext._pushGuardDepth=TMContext._pushGuardDepth or 0
 for i=1,#TMContext.SERVICES do
 TMContext._serviceSet[TMContext.SERVICES[i]]=true
 end
+local unpackFn=unpack or table.unpack
 local function _normalizeSpec(spec)
 if type(spec)~="string"then
 return nil,nil
@@ -79,6 +99,12 @@ local dotForm=string.gsub(clean,"/",".")
 dotForm=string.gsub(dotForm,"%.+",".")
 local slashForm=string.gsub(dotForm,"%.","/")
 return dotForm,slashForm
+end
+local function _isTmModuleSpec(spec)
+if type(spec)~="string"then return false end
+return string.find(spec,"game.game_TM.",1,true)~=nil
+or string.find(spec,"game/game_TM/",1,true)~=nil
+or string.find(spec,"^@tm%.")~=nil
 end
 local function _getNestedGlobal(dotName)
 local cur=_G
@@ -114,12 +140,12 @@ end
 rawset(cur,segments[#segments],modTbl)
 end
 local function _applyPackageSeeall(modTbl)
-if type(package)=="table"and type(package.seeall)=="function"then
+local mt=getmetatable(modTbl)
+local prevIndex=mt and mt.__index or nil
+if prevIndex==nil and type(package)=="table"and type(package.seeall)=="function"then
 package.seeall(modTbl)
 return
 end
-local mt=getmetatable(modTbl)
-local prevIndex=mt and mt.__index or nil
 if prevIndex==nil or prevIndex==_G then
 local nextMt=mt or{}
 nextMt.__index=_G
@@ -201,7 +227,7 @@ TMContext._constFallbacks={}
 end
 function TMContext.isActive()
 local gTbl=rawget(_G,"g")
-return(type(gTbl)=="table"and gTbl.isTM==true)or rawget(_G,"IS_IN_TM")==true
+return(type(gTbl)=="table"and rawget(gTbl,"isTM")==true)or rawget(_G,"IS_IN_TM")==true
 end
 function TMContext.get(serviceName)
 if type(serviceName)~="string"or serviceName==""then
@@ -212,7 +238,10 @@ if type(gTbl)~="table"then
 return nil
 end
 if TMContext.isActive()then
-local tmVal=gTbl[serviceName.."_TM"]
+local tmVal=rawget(gTbl,serviceName.."_TM")
+if tmVal==nil then
+tmVal=gTbl[serviceName.."_TM"]
+end
 if tmVal~=nil then
 return tmVal
 end
@@ -248,16 +277,21 @@ if type(gTbl)~="table"then
 gTbl={}
 rawset(_G,"g",gTbl)
 end
-gTbl.isTM=true
+rawset(gTbl,"isTM",true)
 rawset(_G,"IS_IN_TM",true)
-gTbl.tmContext=TMContext
+rawset(gTbl,"tmContext",TMContext)
+local lba=package.loaded["bootstrap.LazyBootAccelerator"]or package.loaded["bootstrap/LazyBootAccelerator"]
 for i=1,#TMContext.SERVICES do
 local key=TMContext.SERVICES[i]
-local tmVal=gTbl[key.."_TM"]
+local tmVal=rawget(gTbl,key.."_TM")
 if tmVal~=nil then
 if not TMContext._savedKeys[key]then
 TMContext._savedKeys[key]=true
-TMContext._savedMainGlobals[key]=gTbl[key]
+local curMain=rawget(gTbl,key)
+if curMain==nil and CONST_SERVICES[key]and not(lba and lba.isSuppressed and lba.isSuppressed())then
+curMain=gTbl[key]
+end
+TMContext._savedMainGlobals[key]=curMain
 end
 local mainVal=TMContext._savedMainGlobals[key]
 if key=="mainData"and type(tmVal)=="table"and type(mainVal)=="table"then
@@ -266,10 +300,10 @@ rawset(tmVal,"timeMachineData",mainVal.timeMachineData)
 TMContext._bridgedMainDataFields.timeMachineData=tmVal
 end
 end
-if CONST_SERVICES[key]then
+if CONST_SERVICES[key]and type(mainVal)=="table"then
 _attachConstFallback(tmVal,mainVal)
 end
-gTbl[key]=tmVal
+rawset(gTbl,key,tmVal)
 end
 end
 return true
@@ -285,14 +319,200 @@ TMContext._bridgedMainDataFields={}
 local gTbl=rawget(_G,"g")
 if type(gTbl)=="table"then
 for key in pairs(TMContext._savedKeys)do
-gTbl[key]=TMContext._savedMainGlobals[key]
+rawset(gTbl,key,TMContext._savedMainGlobals[key])
 end
-gTbl.isTM=false
+rawset(gTbl,"isTM",false)
 end
 TMContext._savedMainGlobals={}
 TMContext._savedKeys={}
 rawset(_G,"IS_IN_TM",false)
 return true
+end
+function TMContext.withMainGlobals(fn,...)
+if type(fn)~="function"then
+return nil
+end
+local gTbl=rawget(_G,"g")
+local isTmActive=TMContext.isActive()
+if not isTmActive and(TMContext._mainGlobalsDepth>0 or next(TMContext._savedKeys)==nil)then
+return fn(...)
+end
+if type(gTbl)~="table"then
+local prevGlobalFlag=rawget(_G,"IS_IN_TM")
+rawset(_G,"IS_IN_TM",false)
+TMContext._mainGlobalsDepth=TMContext._mainGlobalsDepth+1
+local nArgs=select("#",...)
+local args={...}
+local results,nRes=nil,0
+local function packRes(...)
+nRes=select("#",...)
+results={...}
+end
+local ok,err=xpcall(function()
+packRes(fn(unpackFn(args,1,nArgs)))
+end,debug.traceback)
+TMContext._mainGlobalsDepth=TMContext._mainGlobalsDepth-1
+rawset(_G,"IS_IN_TM",prevGlobalFlag)
+if not ok then error(err,2)end
+return unpackFn(results,1,nRes)
+end
+local prevGIsTM=rawget(gTbl,"isTM")
+local prevGlobalIsTM=rawget(_G,"IS_IN_TM")
+local watchedKeys={}
+local prevTmVals={}
+for i=1,#TMContext.SERVICES do
+local key=TMContext.SERVICES[i]
+local tmCandidate=rawget(gTbl,key.."_TM")
+local curRaw=rawget(gTbl,key)
+if TMContext._savedKeys[key]or(tmCandidate~=nil and curRaw==tmCandidate)then
+watchedKeys[#watchedKeys+1]=key
+prevTmVals[key]=curRaw
+local mainVal=TMContext._savedMainGlobals[key]
+rawset(gTbl,key,mainVal)
+end
+end
+rawset(gTbl,"isTM",false)
+rawset(_G,"IS_IN_TM",false)
+TMContext._mainGlobalsDepth=TMContext._mainGlobalsDepth+1
+local nArgs=select("#",...)
+local args={...}
+local results,nRes=nil,0
+local function packRes(...)
+nRes=select("#",...)
+results={...}
+end
+local ok,err=xpcall(function()
+packRes(fn(unpackFn(args,1,nArgs)))
+end,debug.traceback)
+TMContext._mainGlobalsDepth=TMContext._mainGlobalsDepth-1
+for i=1,#watchedKeys do
+local key=watchedKeys[i]
+local curVal=rawget(gTbl,key)
+local tmVal=prevTmVals[key]
+if curVal~=nil and curVal~=tmVal and TMContext._savedMainGlobals[key]==nil then
+TMContext._savedKeys[key]=true
+TMContext._savedMainGlobals[key]=curVal
+if CONST_SERVICES[key]and type(tmVal)=="table"and type(curVal)=="table"then
+_attachConstFallback(tmVal,curVal)
+end
+end
+rawset(gTbl,key,tmVal)
+end
+rawset(gTbl,"isTM",prevGIsTM)
+rawset(_G,"IS_IN_TM",prevGlobalIsTM)
+if not ok then
+error(err,2)
+end
+return unpackFn(results,1,nRes)
+end
+local function _getMainNetConstValueSet()
+if type(TMContext._mainNetConstValues)=="table"then
+return TMContext._mainNetConstValues
+end
+local mainNet=TMContext.getMain("netConst")
+if type(mainNet)~="table"then
+local okN,modN=pcall(function()
+return package.loaded["game.consts.NetConst"]or package.loaded["game/consts/NetConst"]
+end)
+if okN and type(modN)=="table"then mainNet=modN end
+end
+if type(mainNet)~="table"then
+return nil
+end
+local entries=TMContext.extractConstEntries(mainNet)
+local set={}
+local count=0
+for _,v in pairs(entries)do
+if type(v)=="string"and v~=""then
+set[v]=true
+count=count+1
+end
+end
+if count>0 then
+TMContext._mainNetConstValues=set
+return set
+end
+return nil
+end
+function TMContext.isMainlinePushMethod(method,netObj)
+if type(method)~="string"or method==""then
+return false
+end
+local lba=package.loaded["bootstrap.LazyBootAccelerator"]or package.loaded["bootstrap/LazyBootAccelerator"]
+if type(lba)=="table"then
+if type(lba.PUSH_TO_TM_SLOTS)=="table"and lba.PUSH_TO_TM_SLOTS[method]~=nil then
+return false
+end
+if type(lba.PUSH_TO_MAIN_SLOTS)=="table"and lba.PUSH_TO_MAIN_SLOTS[method]~=nil then
+return true
+end
+end
+local lc=string.lower(method)
+local hasTmMarker=(string.find(lc,"tm",1,true)~=nil)or(string.find(lc,"timemachine",1,true)~=nil)
+local mainSet=_getMainNetConstValueSet()
+if type(mainSet)=="table"and mainSet[method]==true then
+return true
+end
+if not hasTmMarker then
+local net=netObj
+if type(net)~="table"then
+local gTbl=rawget(_G,"g")
+net=type(gTbl)=="table"and rawget(gTbl,"network")or nil
+end
+if type(net)=="table"then
+if type(net.hasPushCallback)=="function"and net:hasPushCallback(method)then
+return true
+end
+if type(net.mContext)=="table"and rawget(net.mContext,method)~=nil then
+return true
+end
+end
+end
+return false
+end
+function TMContext.withProtectedMainlinePushes(fn,...)
+if type(fn)~="function"then
+return nil
+end
+local gTbl=rawget(_G,"g")
+local net=type(gTbl)=="table"and(TMContext.getMain("network")or rawget(gTbl,"network"))or nil
+if type(net)=="table"and type(net.ins)=="function"and rawget(net,"mContext")==nil then
+local okI,netIns=pcall(net.ins,net)
+if okI and type(netIns)=="table"then net=netIns end
+end
+if type(net)~="table"or type(net.regPushCallback)~="function"or TMContext._pushGuardDepth>0 then
+return fn(...)
+end
+local hadRawReg=rawget(net,"regPushCallback")~=nil
+local origReg=net.regPushCallback
+rawset(net,"regPushCallback",function(selfNet,method,callback,isForce)
+local targetNet=(type(selfNet)=="table"and selfNet)or net
+if TMContext.isMainlinePushMethod(method,targetNet)then
+return
+end
+return origReg(targetNet,method,callback,isForce)
+end)
+TMContext._pushGuardDepth=TMContext._pushGuardDepth+1
+local nArgs=select("#",...)
+local args={...}
+local results,nRes=nil,0
+local function packRes(...)
+nRes=select("#",...)
+results={...}
+end
+local ok,err=xpcall(function()
+packRes(fn(unpackFn(args,1,nArgs)))
+end,debug.traceback)
+TMContext._pushGuardDepth=TMContext._pushGuardDepth-1
+if hadRawReg then
+rawset(net,"regPushCallback",origReg)
+else
+rawset(net,"regPushCallback",nil)
+end
+if not ok then
+error(err,2)
+end
+return unpackFn(results,1,nRes)
 end
 local function _requireModuleFlexible(dotName,slashName)
 local ok,mod=pcall(require,dotName)
@@ -307,13 +527,26 @@ end
 end
 error(tostring(mod),2)
 end
+local function _requireMainOrTmFlexible(spec)
+local dotName,slashName=_normalizeSpec(spec)
+if not dotName then
+error("Invalid module spec: "..tostring(spec),2)
+end
+if _isTmModuleSpec(dotName)then
+return _requireModuleFlexible(dotName,slashName)
+end
+return TMContext.withMainGlobals(_requireModuleFlexible,dotName,slashName)
+end
 TMContext._fnDumpCache=TMContext._fnDumpCache or setmetatable({},{__mode="k"})
 TMContext.gProxy=TMContext.gProxy or setmetatable({},{
 __index=function(_,k)
 local gTbl=rawget(_G,"g")
 if type(gTbl)~="table"then return nil end
 if TMContext._serviceSet[k]then
-local tmVal=gTbl[k.."_TM"]
+local tmVal=rawget(gTbl,k.."_TM")
+if tmVal==nil then
+tmVal=gTbl[k.."_TM"]
+end
 if tmVal~=nil then return tmVal end
 end
 return gTbl[k]
@@ -349,7 +582,7 @@ local function _allOwnFunctionsZeroUpval(baseMod)
 if not(debug and debug.getinfo)then return false end
 local sup=rawget(baseMod,"super")
 for k,v in pairs(baseMod)do
-if type(v)=="function"and(sup==nil or sup[k]~=v)then
+if type(v)=="function"and not SKIP_FN_KEYS[k]and(sup==nil or sup[k]~=v)then
 local info=debug.getinfo(v,"u")
 if not info or info.nups~=0 then
 return false
@@ -357,6 +590,45 @@ end
 end
 end
 return true
+end
+function TMContext._isolateSingleton(cls,refCls)
+if type(cls)~="table"then
+return
+end
+rawset(cls,"_ins",nil)
+local origIns=rawget(cls,"ins")
+if type(origIns)~="function"then
+local okI,inhIns=pcall(function()return cls.ins end)
+if okI and type(inhIns)=="function"then
+origIns=inhIns
+end
+end
+if type(origIns)~="function"and type(refCls)=="table"then
+local okR,refIns=pcall(function()return refCls.ins end)
+if okR and type(refIns)=="function"then
+origIns=refIns
+end
+end
+if type(origIns)=="function"then
+rawset(cls,"ins",function(self,...)
+local target=(type(self)=="table"and self)or cls
+local inst=rawget(target,"_ins")
+if inst==nil or(type(inst)=="table"and rawget(inst,"_isDisposed")==true)then
+if type(target.new)=="function"then
+inst=target:new(...)
+elseif type(cls.new)=="function"then
+inst=cls:new(...)
+else
+inst=setmetatable({},{__index=target})
+if type(target.ctor)=="function"then
+target.ctor(inst,...)
+end
+end
+rawset(target,"_ins",inst)
+end
+return inst
+end)
+end
 end
 local function _mainDotToTmDot(name)
 if type(name)~="string"then return nil end
@@ -376,9 +648,10 @@ if type(P)=="table"and P._ciLoaders and P._ciLoaders[string.lower(tmSlash)]then 
 return false
 end
 function TMContext._remapMainValueToTM(k,v)
-if k=="itemFactory"then
+if type(k)=="string"and TMContext._serviceSet[k]then
 local gTbl=rawget(_G,"g")
-if type(gTbl)=="table"and gTbl.itemFactory_TM then return gTbl.itemFactory_TM end
+local tmSvc=type(gTbl)=="table"and rawget(gTbl,k.."_TM")or nil
+if tmSvc~=nil then return tmSvc end
 end
 if type(v)~="table"then return v end
 if rawget(v,"_M")==v and type(rawget(v,"_NAME"))=="string"then
@@ -388,6 +661,21 @@ local ok,tmMod=pcall(require,tmDot)
 if ok and type(tmMod)=="table"then return tmMod end
 end
 return v
+end
+local mainMD=TMContext.getMain("mainData")
+if type(mainMD)=="table"and type(rawget(mainMD,"_slotByObj"))=="table"then
+local slotName=mainMD._slotByObj[v]
+if type(slotName)=="string"then
+local gTbl=rawget(_G,"g")
+local tmMD=type(gTbl)=="table"and rawget(gTbl,"mainData_TM")or nil
+if type(tmMD)=="table"then
+local okReg,GDR=pcall(require,"game.gamedata.GameDataRegistry")
+if okReg and type(GDR)=="table"and GDR.getSlotDescriptor(slotName,true)~=nil then
+local tmSlot=tmMD[slotName]
+if tmSlot~=nil then return tmSlot end
+end
+end
+end
 end
 local mt=getmetatable(v)
 local cls=(type(mt)=="table"and type(mt.__index)=="table"and mt.__index)or rawget(v,"class")
@@ -402,6 +690,144 @@ end
 end
 end
 return v
+end
+function TMContext._bindInheritedChain(modTbl,startCls,opts)
+if type(modTbl)~="table"or type(startCls)~="table"then
+return
+end
+opts=opts or{}
+local useGProxy=(opts.useGProxy~=false)
+local remapFields=(opts.remapFields~=false)
+local preExisting=opts.preExisting
+local directSuper=opts.directSuper
+local chain={}
+local seen={}
+local cur=startCls
+while type(cur)=="table"and not seen[cur]do
+local cName=rawget(cur,"_NAME")
+if type(cName)=="string"and ROOT_STOP_NAMES[cName]then
+break
+end
+seen[cur]=true
+chain[#chain+1]=cur
+cur=rawget(cur,"super")
+end
+if#chain==0 then
+if type(directSuper)=="table"and opts.keepModSuper~=true then
+modTbl.super=directSuper
+end
+return
+end
+local superViews={}
+local ownerEnvs={}
+for idx=#chain,1,-1 do
+local cls=chain[idx]
+local rawSup=rawget(cls,"super")
+local nextSup=(type(rawSup)=="table"and superViews[rawSup])or rawSup
+local envBase={}
+if useGProxy then
+envBase.g=TMContext.gProxy
+end
+if nextSup~=nil then
+envBase.super=nextSup
+end
+local ownerEnv=setmetatable(envBase,{
+__index=modTbl,
+__newindex=modTbl,
+})
+ownerEnvs[cls]=ownerEnv
+local sv={super=nextSup}
+superViews[cls]=sv
+for k,v in pairs(cls)do
+if type(v)=="function"and not SKIP_FN_KEYS[k]then
+local isOwn=(rawSup==nil)or(rawget(rawSup,k)~=v and rawSup[k]~=v)
+if isOwn then
+local cloned=_cloneZeroUpvalueFn(v,ownerEnv)
+if cloned then
+rawset(sv,k,cloned)
+end
+end
+end
+end
+setmetatable(sv,{
+__index=function(_,k)
+if type(nextSup)=="table"then
+local svVal=nextSup[k]
+if svVal~=nil then return svVal end
+end
+return cls[k]
+end,
+})
+end
+local startSup=rawget(startCls,"super")
+local startMt=getmetatable(startCls)
+local isProtoInherit=(type(startMt)=="table"and startSup~=nil and startMt.__index==startSup)
+local handled={}
+for idx=1,#chain do
+local cls=chain[idx]
+for k,v in pairs(cls)do
+if not SKIP_FIELD_KEYS[k]and not handled[k]and not(preExisting and preExisting[k]~=nil)then
+if idx>1 and not isProtoInherit and rawget(startCls,k)==nil then
+handled[k]=true
+if opts.clearRemovedFromSuper then
+modTbl[k]=nil
+end
+else
+handled[k]=true
+local ownerCls=cls
+local p=rawget(ownerCls,"super")
+local depthGuard=0
+while type(p)=="table"and depthGuard<32 do
+depthGuard=depthGuard+1
+if rawget(p,k)==v then
+ownerCls=p
+p=rawget(ownerCls,"super")
+else
+break
+end
+end
+local ownerName=rawget(ownerCls,"_NAME")
+if not(type(ownerName)=="string"and ROOT_STOP_NAMES[ownerName])then
+if type(v)=="function"then
+if not SKIP_FN_KEYS[k]then
+local ownerSv=superViews[ownerCls]
+local cloned=(ownerSv and rawget(ownerSv,k))or _cloneZeroUpvalueFn(v,ownerEnvs[ownerCls]or ownerEnvs[cls])
+modTbl[k]=cloned or v
+end
+elseif remapFields then
+modTbl[k]=TMContext._remapMainValueToTM(k,v)
+end
+end
+end
+end
+end
+end
+if opts.keepModSuper~=true and type(directSuper)=="table"then
+modTbl.super=superViews[directSuper]or directSuper
+end
+return ownerEnvs[chain[1]]
+end
+local function _applyExtStatements(modTbl,stmts)
+if type(stmts)~="table"then return end
+for i=1,#stmts,3 do
+local var,kind,val=stmts[i],stmts[i+1],stmts[i+2]
+if kind==0 then
+modTbl[var]=nil
+elseif kind==1 then
+modTbl[var]=_requireMainOrTmFlexible(val)
+elseif kind==2 then
+local depMod=_requireMainOrTmFlexible(val)
+if _isTmModuleSpec(val)then
+modTbl[var]=depMod:ins()
+else
+modTbl[var]=TMContext.withMainGlobals(function()return depMod:ins()end)
+end
+elseif kind==3 then
+modTbl[var]={}
+else
+modTbl[var]=val
+end
+end
 end
 local function _registerSingleAlias(tmSpec,specOrBase)
 local tmDot,tmSlash=_normalizeSpec(tmSpec)
@@ -427,6 +853,12 @@ return cached
 end
 local existing=_getNestedGlobal(tmDot)
 local modTbl=(type(existing)=="table"and existing)or{}
+local preExisting={}
+for k,v in pairs(modTbl)do
+if k~="_M"and k~="_NAME"and k~="_PACKAGE"then
+preExisting[k]=v
+end
+end
 local pkgPrefix=string.match(tmDot,"^(.*%.)")or""
 modTbl._M=modTbl
 modTbl._NAME=tmDot
@@ -444,93 +876,119 @@ if type(gTbl)=="table"and type(gTbl.__loaded)=="table"then
 if gTbl.__loaded[tmSlash]==nil then gTbl.__loaded[tmSlash]=0 end
 if gTbl.__loaded[tmDot]==nil then gTbl.__loaded[tmDot]=0 end
 end
-local baseMod=_requireModuleFlexible(baseDot,baseSlash)
+local baseMod=TMContext.withMainGlobals(_requireModuleFlexible,baseDot,baseSlash)
+local usedExtendTable=false
 if type(baseMod)=="table"then
 package.loaded[baseDot]=package.loaded[baseDot]or baseMod
 package.loaded[baseSlash]=package.loaded[baseSlash]or baseMod
 local baseSup=rawget(baseMod,"super")
 local canRebindFenv=(extSpec~=nil)or _allOwnFunctionsZeroUpval(baseMod)
+local useGProxy=(not extSpec)or(extSpec.gp~=false)
 if canRebindFenv then
 local seeallFn=rawget(_G,"seeall")
 local parentSpec=extSpec and extSpec.p or nil
+local hasCustomTmParent=type(parentSpec)=="string"and parentSpec~=""and _isTmModuleSpec(parentSpec)
 if type(parentSpec)=="string"and parentSpec~=""then
+if hasCustomTmParent then
 if type(seeallFn)=="function"then
 seeallFn(parentSpec)(modTbl)
+usedExtendTable=true
 else
-_requireModuleFlexible(_normalizeSpec(parentSpec)):extend_table(tmDot,modTbl)
+local pMod=_requireMainOrTmFlexible(parentSpec)
+if type(pMod)=="table"and type(pMod.extend_table)=="function"then
+pMod:extend_table(tmDot,modTbl)
+usedExtendTable=true
+end
+end
+else
+TMContext.withMainGlobals(function()
+if type(seeallFn)=="function"then
+seeallFn(parentSpec)(modTbl)
+usedExtendTable=true
+else
+local pMod=_requireModuleFlexible(_normalizeSpec(parentSpec))
+if type(pMod)=="table"and type(pMod.extend_table)=="function"then
+pMod:extend_table(tmDot,modTbl)
+usedExtendTable=true
+end
+end
+end)
 end
 elseif type(baseSup)=="table"and type(baseSup.extend_table)=="function"then
+TMContext.withMainGlobals(function()
 baseSup:extend_table(tmDot,modTbl)
+end)
+usedExtendTable=true
 end
+if hasCustomTmParent then
 if not extSpec or extSpec.s==nil then
-if type(baseSup)=="table"then
-for k in pairs(baseSup)do
-if k~="_M"and k~="_NAME"and k~="_PACKAGE"and k~="super"and k~="_ins"and rawget(baseMod,k)==nil then
-modTbl[k]=nil
-end
-end
-end
 for k,v in pairs(baseMod)do
-if type(v)~="function"and k~="_M"and k~="_NAME"and k~="_PACKAGE"and k~="super"and k~="_ins"then
+if type(v)~="function"and not SKIP_FIELD_KEYS[k]and preExisting[k]==nil then
 if baseSup==nil or baseSup[k]~=v then
 modTbl[k]=TMContext._remapMainValueToTM(k,v)
 end
 end
 end
 else
-local stmts=extSpec.s
-for i=1,#stmts,3 do
-local var,kind,val=stmts[i],stmts[i+1],stmts[i+2]
-if kind==0 then
-modTbl[var]=nil
-elseif kind==1 then
-modTbl[var]=require(val)
-elseif kind==2 then
-modTbl[var]=require(val):ins()
-elseif kind==3 then
-modTbl[var]={}
-else
-modTbl[var]=val
-end
-end
+_applyExtStatements(modTbl,extSpec.s)
 end
 local fnEnv=modTbl
-if not extSpec or extSpec.gp~=false then
+if useGProxy then
 fnEnv=setmetatable({g=TMContext.gProxy},{__index=modTbl,__newindex=modTbl})
 end
 for k,v in pairs(baseMod)do
-if type(v)=="function"and(baseSup==nil or baseSup[k]~=v)then
+if type(v)=="function"and not SKIP_FN_KEYS[k]and(baseSup==nil or baseSup[k]~=v)then
 modTbl[k]=_cloneZeroUpvalueFn(v,fnEnv)or v
+end
+end
+else
+local effectiveSup=(type(parentSpec)=="string"and parentSpec~="")and rawget(modTbl,"super")or baseSup
+TMContext._bindInheritedChain(modTbl,baseMod,{
+useGProxy=useGProxy,
+remapFields=(not extSpec or extSpec.s==nil),
+clearRemovedFromSuper=(not extSpec or extSpec.s==nil),
+directSuper=effectiveSup,
+preExisting=preExisting,
+})
+if extSpec and extSpec.s~=nil then
+_applyExtStatements(modTbl,extSpec.s)
 end
 end
 else
 local seeallFn=rawget(_G,"seeall")
 if type(seeallFn)=="function"and type(baseMod.extend_table)=="function"then
+TMContext.withMainGlobals(function()
 seeallFn(baseDot)(modTbl)
+end)
+usedExtendTable=true
 elseif type(baseMod.extend_table)=="function"then
+TMContext.withMainGlobals(function()
 baseMod:extend_table(tmDot,modTbl)
+end)
+usedExtendTable=true
 else
 for k,v in pairs(baseMod)do
-if k~="_M"and k~="_NAME"and k~="_PACKAGE"then
+if k~="_M"and k~="_NAME"and k~="_PACKAGE"and k~="_ins"then
 modTbl[k]=v
 end
 end
 modTbl.super=baseMod
 end
-if type(rawget(baseMod,"ins"))=="function"and type(modTbl.new)=="function"then
-modTbl._ins=nil
-modTbl.ins=function(self)
-local cls=(type(self)=="table"and self)or modTbl
-if rawget(cls,"_ins")==nil then
-rawset(cls,"_ins",cls:new())
+TMContext._bindInheritedChain(modTbl,baseMod,{
+useGProxy=useGProxy,
+remapFields=true,
+clearRemovedFromSuper=false,
+directSuper=baseMod,
+preExisting=preExisting,
+})
 end
-return rawget(cls,"_ins")
-end
-end
-end
+TMContext._isolateSingleton(modTbl,baseMod)
 modTbl._M=modTbl
 modTbl._NAME=tmDot
 modTbl._PACKAGE=pkgPrefix
+end
+if not usedExtendTable and type(rawget(modTbl,"super"))=="table"and getmetatable(modTbl)==nil then
+setmetatable(modTbl,{__index=rawget(modTbl,"super")})
 end
 _applyPackageSeeall(modTbl)
 return modTbl
@@ -641,7 +1099,7 @@ return entries
 end
 function TMContext.deriveConst(targetMod,baseModulePath,opts)
 opts=opts or{}
-local baseMod=require(baseModulePath)
+local baseMod=TMContext.withMainGlobals(require,baseModulePath)
 local merged=TMContext.extractConstEntries(baseMod)
 if type(opts.deleted)=="table"then
 for k,v in pairs(opts.deleted)do

@@ -184,6 +184,11 @@ public:
     // Authentication
     void login();
     void logout();
+    void clearAuthSession(bool emitLogoutCallback = false);
+    void syncAccountSession(const std::string& pid,
+                            const std::string& token,
+                            const std::string& username = "",
+                            bool persistToDisk = true);
     bool isLogined() const;
 
     // URL, host, signing & config accessors

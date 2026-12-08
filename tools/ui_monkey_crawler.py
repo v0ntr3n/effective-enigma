@@ -23,6 +23,10 @@ import json
 import os
 import pathlib
 import re
+try:
+    import resource
+except ImportError:
+    resource = None  # type: ignore
 import shutil
 import signal
 import socket
@@ -103,7 +107,7 @@ class UiDevToolsClient:
 SKIP_PANEL_KEY_RE = re.compile(
     r"(?:test|debug|leoTest|cropper|login|createUser|startupLogo|startupLoading|"
     r"fightNumber|sdk|webview|notice|bindPhone|share|apple|qrCode|video|recordPlay|"
-    r"chatCheckQuestion|chatPlayerDetail|dailyCopy|legionAnnouncement|legionCheckMember|legionCopy|legionCross|legionBattle|legionMember|legionPassword|legionResetPassword|legionSetting|legionStrongh|playerTitlePanel|^arm(?!ColorGoldRoute)|GameAssistantFiltrate)",
+    r"chatCheckQuestion|chatPlayerDetail|dailyCopy|legionAnnouncement|legionCheckMember|legionCopy|legionCross|legionBattle|legionMember|legionPassword|legionResetPassword|legionSetting|legionStrongh|playerTitlePanel|^arm(?!ColorGoldRoute)|^awake(?!ColorGoldRoute|Copy)|GameAssistantFiltrate|fcStrengthenPanel)",
     re.IGNORECASE,
 )
 
@@ -226,12 +230,21 @@ class ManagedStack:
 
         gserver_log = self.work_dir / "gserver.log"
         gserver_out = gserver_log.open("w", encoding="utf-8")
+        def _disable_core_dump() -> None:
+            if resource is not None:
+                try:
+                    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+                except Exception:
+                    pass
+
+        _disable_core_dump()
         self.gserver_proc = subprocess.Popen(
             [str(self.gserver_bin), "--config", str(server_toml), "--print-bound-addrs"],
             cwd=str(self.repo_root),
             stdout=gserver_out,
             stderr=subprocess.STDOUT,
             start_new_session=True,
+            preexec_fn=_disable_core_dump if os.name != "nt" else None,
         )
 
         ready_re = re.compile(r"GSERVER_READY\s+http=(\S+)\s+tcp=(\S+)")
@@ -256,6 +269,9 @@ class ManagedStack:
 
         env = os.environ.copy()
         env["TMPDIR"] = str(xvfb_tmp)
+        env["ALSOFT_DRIVERS"] = "null"
+        env["SDL_AUDIODRIVER"] = "dummy"
+        env["KESTREL_MUTE"] = "1"
         env["GCLIENT_AUTH_URL"] = f"http://{self.http_addr}"
         env["GCLIENT_HEADLESS"] = "1"
         env["GCLIENT_AUTO_GUEST"] = "1"
@@ -292,6 +308,7 @@ class ManagedStack:
             stdout=gclient_out,
             stderr=subprocess.STDOUT,
             start_new_session=True,
+            preexec_fn=_disable_core_dump if os.name != "nt" else None,
         )
 
         dt_deadline = time.time() + 40.0
@@ -452,10 +469,14 @@ def run_dfs_crawl(
             r"famousHeroBookPanel|changeHeadFramePanel|legionJoinPanel|legionCreatePanel|tmArenaMainPanel|dotaMainPanel)$",
             re.IGNORECASE,
         )
-        SUBDIALOG_RE = re.compile(r"(BuyPanel|TipPanel|TipsPanel|RewardPanel|PreviewPanel|RulePanel|LogPanel|DetailPanel|ChoosePanel|OtherPanel|OkPanel|LightenPanel|AttrPanel|PopPanel)$")
+        SUBDIALOG_RE = re.compile(r"(BuyPanel|TipPanel|TipsPanel|RewardPanel|PreviewPanel|RulePanel|LogPanel|DetailPanel|ChoosePanel|OtherPanel|OkPanel|LightenPanel|AttrPanel|PopPanel|FullTip|Compose|BatchUsePanel|FragmentSellPanel|GuidePanel)$")
+        def _is_subdialog(e: Dict[str, Any]) -> bool:
+            k = str(e.get("key") or "")
+            m = str(e.get("module") or "")
+            return bool(SUBDIALOG_RE.search(k) or ".components." in m or "/components/" in m)
         candidates.sort(key=lambda e: (
-            0 if PRIORITY_RE.search(str(e.get("key") or "")) and not SUBDIALOG_RE.search(str(e.get("key") or "")) else
-            (2 if SUBDIALOG_RE.search(str(e.get("key") or "")) else 1),
+            0 if PRIORITY_RE.search(str(e.get("key") or "")) and not _is_subdialog(e) else
+            (2 if _is_subdialog(e) else 1),
             str(e.get("key") or ""),
         ))
         selected_panels = candidates[:max_panels]
@@ -771,8 +792,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p_crawl.add_argument("--spawn", action="store_true", help="Auto-spawn fresh gserver + headless GCLIENT")
     p_crawl.add_argument("--work-dir", default=None, help="Working directory for spawned gserver/GCLIENT logs & DB")
     p_crawl.add_argument("--gserver-bin", default=os.environ.get("GSERVER_BIN", "/home/spark/cargo_target/debug/gserver"))
-    p_crawl.add_argument("--gclient-bin", default=os.environ.get("GCLIENT_BIN", "/home/spark/kestrel_build/bin/gclient/GCLIENT"))
-    p_crawl.add_argument("--resources-dir", default=os.environ.get("KESTREL_RESOURCES_DIR", "/home/spark/live_resources"))
+    p_crawl.add_argument("--gclient-bin", default=os.environ.get("GCLIENT_BIN", "/home/spark/enigma_shared/kestrel_build/bin/gclient/GCLIENT"))
+    p_crawl.add_argument("--resources-dir", default=os.environ.get("KESTREL_RESOURCES_DIR", "/home/spark/enigma_shared/live_resources"))
     p_crawl.add_argument("--syslibs-dir", default=os.environ.get("GCLIENT_SYSLIBS_DIR", "/home/spark/tmp_build/live_test_audit/syslibs/usr/lib/x86_64-linux-gnu"))
     p_crawl.add_argument("--filter", default=None, help="Regex filter on panel key/module")
     p_crawl.add_argument("--max-panels", type=int, default=30, help="Max panels per mode (MAIN / TM)")
@@ -804,7 +825,11 @@ def main() -> int:
                     wdir = pathlib.Path(args.work_dir).resolve()
                     wdir.mkdir(parents=True, exist_ok=True)
                 else:
-                    base_tmp = pathlib.Path(os.environ.get("TMPDIR") or (pathlib.Path.home() / "tmp_build"))
+                    raw_tmp = os.environ.get("KESTREL_TEST_ROOT") or os.environ.get("TMPDIR") or ""
+                    if not raw_tmp or raw_tmp == "/tmp" or raw_tmp.startswith("/tmp/"):
+                        base_tmp = pathlib.Path("/home/spark/enigma_shared/test_runs")
+                    else:
+                        base_tmp = pathlib.Path(raw_tmp)
                     base_tmp.mkdir(parents=True, exist_ok=True)
                     wdir = pathlib.Path(tempfile.mkdtemp(prefix="ui_crawler_", dir=str(base_tmp)))
 

@@ -1738,7 +1738,7 @@ tonumber(b["fight_force"])a.defence=tonumber(b["defence"])a.guild_id=tonumber(b[
 fight_force=tonumber(b[4])a.defence=tonumber(b[5])a.guild_icon=tonumber(b[6])end end)_R(
 "game/modules/legionBattle/map/item/ManPVPEnemyListItem",function(...)module(...,_SU"BaseListViewCell",_PS)ManPVPProxy=_RM(
 "legionBattle.map.man.ManPVPProxy"):ins()BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"HeroInfo=_RS"hero.HeroInfo"HeroIconInfo=_RS
-"heroIcon.HeroIconInfo"MapManData=g.mainData.mapManData function ctor(a,b)super.ctor(a,b)a.panel=g.baseJsonUI:new(
+"heroIcon.HeroIconInfo"function ctor(a,b)super.ctor(a,b)a.panel=g.baseJsonUI:new(
 "UI_clanBattle_enemyList_cell")a:addChild(a.panel)a.name=a.panel:getUIByName("Label_name")a.fc=a.panel:getUIByName(
 "Label_zhanli")a.stopBtn=a.panel:getUIByName("Button_stop")a.challengeBtn=a.panel:getUIByName("Button_challenge")a.heroUI={}
 for c=1,5 do local d={}d.profile=a.panel:getUIByName("Image_profile"..c)d.name=a.panel:getUIByName("Label_name"..c)a.heroUI[c
@@ -1752,7 +1752,7 @@ showAlert(lang("legion_map_9"))return end ManPVPProxy:attack(function(c)g.battle
 LEGION_MAN_FIGHT,{ret=c,info=a.data,isShowBarrage=false,isShowBarrageBtn=true,bgPic={b.pic[math.random(3)]},isJump=
 ManPVPProxy:checkCanJump(),isFirst=a.data.isFirst})end,{a.data.pid,a.data.serverid})end function createTabSound(a)local b={}b
 ["Button_stop"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_challenge"]=g.soundConst.SOUND_UI_NORMAL_CLICK return b end
-function setData(a,b,c)super.setData(a,b,c)local d=MapManData.manInfoMap[b.key]a.name:setText(b.uname)a.name:setColor(ccc3(g.
+function setData(a,b,c)super.setData(a,b,c)local d=g.mainData.mapManData.manInfoMap[b.key]a.name:setText(b.uname)a.name:setColor(ccc3(g.
 qualityColourConst.getColourByQualityId(b.quality)))a.fc:setText(tonumber(d.fight_force))local e={}for f,h in pairs(d.
 va_formation.allHeros)do table.insert(e,h)end table.sort(e,function(a,b)return a.hid<b.hid end)for i=1,5 do local j=a.heroUI[
 i]local k=e[i+1]if k then j.profile:setVisible(true)local l=g.databaseManager.heroReader:getRowById(k.htid)local m=
@@ -1773,13 +1773,13 @@ function setData(a,b,c,d,e,f)a.id=b a.score=c a.reward=d a.isGain=e a.canGain=fa
 function setScoreBind(a)g.mainData.mapManData:bindSetter("score",a.scoreStatus,a)end function scoreStatus(a)if not a.canGain
 then if g.mainData.mapManData.score>=a.score then a.canGain=true end end end end)_R(
 "game/modules/legionBattle/map/man/ManPVPEnemyListPanel",function(...)module(...,_SU"BasePanel",_PS)ManPVPProxy=_RM
-"legionBattle.map.man.ManPVPProxy"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"MapManData=g.mainData.
-mapManData ManPVPEnemyListItem=_RM"legionBattle.map.item.ManPVPEnemyListItem"function ctor(a,b,c)super.ctor(a,b)a.initData=c
+"legionBattle.map.man.ManPVPProxy"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
+ManPVPEnemyListItem=_RM"legionBattle.map.item.ManPVPEnemyListItem"function ctor(a,b,c)super.ctor(a,b)a.initData=c
 a:initPanel()a:setDataToUI()a:addNote()a:setOutSideClose(true,true)end function initPanel(a)a:setBlackBg()a.panel=g.
 baseJsonUI:new("UI_clanBattle_enemyList")a:addWidget(a.panel)a:initComp()end function initComp(a)local b=a.panel:getUIByName(
 "ListView_show")b:setDirection(1)b:setTouchEnabled(true)b:setBounceEnabled(true)a.showLVA=ListViewWithBaseCellAdapter:new()a.
 showLVA:regUI(b,ManPVPEnemyListItem,154,10,1,864,0)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:
-createTabSound())end function setDataToUI(a)local b={}for c,d in pairs(MapManData.manInfoSimpleMap)do table.insert(b,d)end
+createTabSound())end function setDataToUI(a)local b={}for c,d in pairs(g.mainData.mapManData.manInfoSimpleMap)do table.insert(b,d)end
 local e=function(a,b)return a.index<b.index end table.sort(b,e)a.showLVA:resetData(b)a.manList=b end function removeNote(a)if
 hasNotification(g.noteConst.NOTE_LEGION_BATTLE_CLEAR_MAN,a)then removeNotification(g.noteConst.NOTE_LEGION_BATTLE_CLEAR_MAN,a
 )end end function addNote(a)regNotification(g.noteConst.NOTE_LEGION_BATTLE_CLEAR_MAN,a.setDataToUI,a)end _B(_M,

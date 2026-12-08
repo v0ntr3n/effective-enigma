@@ -184,16 +184,7 @@ pub fn execute_gm_command(
                 .unwrap_or(0);
             player.level = lv;
             player.exp = min_exp;
-            let main_hid = if player.roster.formation[0] != 0 {
-                player.roster.formation[0]
-            } else {
-                player
-                    .roster
-                    .heroes
-                    .iter()
-                    .find_map(|(&hid, h)| gserver_data::is_protagonist_htid(h.htid).then_some(hid))
-                    .unwrap_or(10_000_001)
-            };
+            let main_hid = player.protagonist_hid();
             let mut main_hero_dto = None;
             if let Some(h) = player.roster.heroes.get_mut(&main_hid) {
                 h.level = lv;
@@ -537,5 +528,36 @@ mod tests {
         p.gold = 500;
         execute_gm_command(GmCommand::Recharge(u64::MAX), &mut p, &mut mail, &mut town, 1_700_000_004).unwrap();
         assert_eq!(p.gold, i64::MAX);
+    }
+
+    #[test]
+    fn gm_level_updates_protagonist_in_place_even_when_moved_slots_and_preserves_arms() {
+        let mut p = PlayerState::new(8888, "ProtagSlot3", 1);
+        let (comp, _) = p.roster.recruit_hero_to_bench(102, 10, 1_700_000_000);
+        // Move companion to slot 0 and protagonist to slot 2 (0-indexed)
+        let protag_hid = p.protagonist_hid();
+        p.roster.formation[0] = comp.hid;
+        p.roster.formation[2] = protag_hid;
+        p.roster.heroes.get_mut(&protag_hid).unwrap().equip_item(gserver_data::EquippedItemInput {
+            item_template_id: 169_101,
+            subslot: 1,
+            reinforce_level: 10,
+            progress_level: 0,
+            star_level: 0,
+            gem_tids: Vec::new(),
+            wash_attrs: Vec::new(),
+            ..Default::default()
+        });
+        let fc_before = p.fight_force();
+        let (mut mail, mut town) = (MailAndRewardCenter::new(), TownRoomManager::new());
+        execute_gm_command(GmCommand::Level(100), &mut p, &mut mail, &mut town, 1_700_000_010).unwrap();
+
+        assert_eq!(p.level, 100);
+        assert_eq!(p.roster.heroes[&protag_hid].level, 100);
+        assert_eq!(p.roster.heroes[&comp.hid].level, 10, "companion in slot 1 must not be leveled by /level");
+        assert_eq!(p.roster.formation[0], comp.hid);
+        assert_eq!(p.roster.formation[2], protag_hid);
+        assert_eq!(p.roster.heroes[&protag_hid].equipped_arms.len(), 1, "equipped weapon must be preserved in place");
+        assert!(p.fight_force() > fc_before);
     }
 }

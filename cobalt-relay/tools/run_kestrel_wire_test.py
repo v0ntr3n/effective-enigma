@@ -104,7 +104,9 @@ def main() -> int:
         print("[FAIL] No C++ compiler (g++ / clang++) found on PATH.", file=sys.stderr)
         return 1
 
-    with tempfile.TemporaryDirectory(prefix="cobalt_kestrel_wire_") as tmp_s:
+    wire_tmp_base = relay_root.parent.parent / "test_runs"
+    wire_tmp_base.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="cobalt_kestrel_wire_", dir=str(wire_tmp_base)) as tmp_s:
         kestrel_dir = resolve_kestrel_dir(args.kestrel_dir, relay_root, Path(tmp_s), args.auto_clone_kestrel)
         if kestrel_dir is None:
             if args.skip_if_missing:

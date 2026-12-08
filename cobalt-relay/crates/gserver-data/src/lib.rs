@@ -66,7 +66,7 @@ pub use bt_decrypt::{
 pub use combat_calc::{
     is_qa_test_hero_htid, per_add_affix, per_final_affix, percent_final_affix, AuthenticGameDb,
     BuddyStatRow, BuddyUpgradeRow, DressHeroStatRow, EquipStatRow, EquippedItemInput,
-    FashionStatRow, HeroCalcInput, HeroCombatStats, HeroDestinyNodeRow, HeroGiftRow, HeroStatRow,
+    FashionStatRow, HeroCalcInput, HeroCombatStats, HeroDestinyNodeRow, MonsterCombatRecord, HeroGiftRow, HeroStatRow,
     SquadCalcInput, SquadCalcOutput, SuitStatRow, UnionStatRow, COMBAT_KEY_LIST,
 };
 pub use generated_consts::{

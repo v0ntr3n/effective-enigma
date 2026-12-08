@@ -506,10 +506,17 @@ impl Default for SuperMapPlayerState {
 #[derive(Debug, Clone, Default)]
 pub struct SuperMapEngine {
     pub(super) players: BTreeMap<u64, SuperMapPlayerState>,
+    pub(super) player_snapshots: BTreeMap<u64, PlayerState>,
 }
 
 impl SuperMapEngine {
     pub fn new() -> Self { Self::default() }
+
+    pub fn sync_players(&mut self, all_players: &BTreeMap<u64, PlayerState>) {
+        for (&uid, p) in all_players {
+            self.player_snapshots.insert(uid, p.clone());
+        }
+    }
 
     fn effective_guild_id(p: &PlayerState) -> u64 {
         if p.cross_guild_id > 0 { p.cross_guild_id } else if p.guild_id > 0 { p.guild_id } else { 10_000 + (p.uid % 10_000) }
@@ -618,6 +625,8 @@ impl SuperMapEngine {
     }
 
     pub fn user_enter(&mut self, player: &PlayerState, all_players: &BTreeMap<u64, PlayerState>, now_ts: u64) -> (DtoValue, Vec<PushPacket>) {
+        self.sync_players(all_players);
+        self.player_snapshots.insert(player.uid, player.clone());
         let st = self.players.entry(player.uid).or_default();
         st.in_map = true;
         if st.proceed_start_time == 0 {
@@ -720,12 +729,76 @@ impl SuperMapEngine {
         copy_engine: &mut CopyCampaignEngine,
         now_ts: u64,
     ) -> (DtoValue, Vec<PushPacket>) {
+        self.challenge_internal(player, target_uid, None, copy_engine, now_ts)
+    }
+
+    pub fn challenge_with_players(
+        &mut self,
+        player: &mut PlayerState,
+        target_uid: u64,
+        all_players: &BTreeMap<u64, PlayerState>,
+        copy_engine: &mut CopyCampaignEngine,
+        now_ts: u64,
+    ) -> (DtoValue, Vec<PushPacket>) {
+        self.sync_players(all_players);
+        self.challenge_internal(player, target_uid, Some(all_players), copy_engine, now_ts)
+    }
+
+    fn challenge_internal(
+        &mut self,
+        player: &mut PlayerState,
+        target_uid: u64,
+        all_players: Option<&BTreeMap<u64, PlayerState>>,
+        copy_engine: &mut CopyCampaignEngine,
+        now_ts: u64,
+    ) -> (DtoValue, Vec<PushPacket>) {
+        self.player_snapshots.insert(player.uid, player.clone());
         let brid = copy_engine.alloc_brid();
         let t1 = extract_player_combat_units(player);
-        let t2 = vec![CombatUnit::monster(90_000_001, 100_101, 0, player.level.max(1))];
-        let u1 = build_user_battle_dto_with_utid(player.uid, &player.uname, player.utid, player.level, player.vip, player.fight_force(), player.dress_id);
-        let u2 = build_user_battle_dto(target_uid, if target_uid == 0 { "Thủ Vệ Thành Trì" } else { "Đối Thủ Bá Nghiệp" }, player.level.max(1), 0, player.fight_force() / 2, 0);
-        let sim = simulate_battle(brid, false, &t1, &t2, u1, u2, &[]);
+        let u1 = build_user_battle_dto_with_utid(
+            player.uid,
+            &player.uname,
+            player.utid,
+            player.level,
+            player.vip,
+            player.fight_force(),
+            player.dress_id,
+        );
+
+        let is_pvp = target_uid != 0;
+        let (t2, u2) = if is_pvp {
+            let real_def = all_players
+                .and_then(|m| m.get(&target_uid))
+                .or_else(|| self.player_snapshots.get(&target_uid));
+            if let Some(def_p) = real_def {
+                (
+                    extract_player_combat_units(def_p),
+                    build_user_battle_dto_with_utid(
+                        def_p.uid,
+                        &def_p.uname,
+                        def_p.utid,
+                        def_p.level,
+                        def_p.vip,
+                        def_p.fight_force(),
+                        def_p.dress_id,
+                    ),
+                )
+            } else {
+                let guard_fc = (player.fight_force() * 4 / 5).max(1_000);
+                (
+                    build_scaled_guard_team(90_000_001, 401, player.level.max(1), guard_fc),
+                    build_user_battle_dto(target_uid, "Đối Thủ Bá Nghiệp", player.level.max(1), 0, guard_fc, 0),
+                )
+            }
+        } else {
+            let guard_fc = (player.fight_force() / 2).max(1_000);
+            (
+                build_scaled_guard_team(90_000_001, 310, player.level.max(1), guard_fc),
+                build_user_battle_dto(0, "Thủ Vệ Thành Trì", player.level.max(1), 0, guard_fc, 0),
+            )
+        };
+
+        let sim = simulate_battle(brid, is_pvp, &t1, &t2, u1, u2, &[]);
         let is_win = sim.is_win;
         copy_engine.record_battle(sim);
 
@@ -756,6 +829,7 @@ impl SuperMapEngine {
     }
 
     pub fn register(&mut self, player: &PlayerState) -> DtoValue {
+        self.player_snapshots.insert(player.uid, player.clone());
         let st = self.players.entry(player.uid).or_default();
         let ret_status = if st.registered { "have_reg" } else { "ok" };
         st.registered = true;

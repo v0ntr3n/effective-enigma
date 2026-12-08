@@ -1,3 +1,4 @@
+#include <atomic>
 #include "compat/Axmol226Compat.h"
 #include "assets/BtDecryptHook.h"
 #include "common/KestrelBinaryReader.h"
@@ -424,6 +425,7 @@ namespace CocosDenshion {
 
 namespace {
 SimpleAudioEngine* g_sharedSimpleAudio = nullptr;
+std::atomic<bool>  g_audioBackendDisabled{false};
 } // namespace
 
 SimpleAudioEngine* SimpleAudioEngine::getInstance() {
@@ -431,14 +433,32 @@ SimpleAudioEngine* SimpleAudioEngine::getInstance() {
     return g_sharedSimpleAudio;
 }
 
+void SimpleAudioEngine::setBackendDisabled(bool disabled) {
+    g_audioBackendDisabled.store(disabled, std::memory_order_release);
+    if (disabled) {
+        ax::AudioEngine::setEnabled(false);
+    } else {
+        ax::AudioEngine::setEnabled(true);
+    }
+}
+
+bool SimpleAudioEngine::isBackendDisabled() {
+    return g_audioBackendDisabled.load(std::memory_order_acquire);
+}
+
 void SimpleAudioEngine::end() {
+    const bool disabled = isBackendDisabled();
     if (g_sharedSimpleAudio) {
-        g_sharedSimpleAudio->stopAllEffects();
-        g_sharedSimpleAudio->stopBackgroundMusic(true);
+        if (!disabled) {
+            g_sharedSimpleAudio->stopAllEffects();
+            g_sharedSimpleAudio->stopBackgroundMusic(true);
+        }
         delete g_sharedSimpleAudio;
         g_sharedSimpleAudio = nullptr;
     }
-    ax::AudioEngine::end();
+    if (!disabled) {
+        ax::AudioEngine::end();
+    }
 }
 
 std::string SimpleAudioEngine::resolveAudioPath(const char* rawPath) const {
@@ -455,10 +475,17 @@ std::string SimpleAudioEngine::resolveAudioPath(const char* rawPath) const {
 }
 
 void SimpleAudioEngine::preloadBackgroundMusic(const char* filePath) {
+    if (isBackendDisabled()) return;
     if (const std::string p = resolveAudioPath(filePath); !p.empty()) ax::AudioEngine::preload(p);
 }
 
 void SimpleAudioEngine::playBackgroundMusic(const char* filePath, bool loop) {
+    if (isBackendDisabled()) {
+        m_bgFilePath = filePath ? filePath : "";
+        m_bgLoop     = loop;
+        m_bgAudioId  = ax::AudioEngine::INVALID_AUDIO_ID;
+        return;
+    }
     const std::string p = resolveAudioPath(filePath);
     if (p.empty()) return;
     if (m_bgAudioId != ax::AudioEngine::INVALID_AUDIO_ID) {
@@ -471,6 +498,11 @@ void SimpleAudioEngine::playBackgroundMusic(const char* filePath, bool loop) {
 }
 
 void SimpleAudioEngine::stopBackgroundMusic(bool releaseData) {
+    if (isBackendDisabled()) {
+        m_bgAudioId = ax::AudioEngine::INVALID_AUDIO_ID;
+        if (releaseData) m_bgFilePath.clear();
+        return;
+    }
     if (m_bgAudioId != ax::AudioEngine::INVALID_AUDIO_ID) {
         ax::AudioEngine::stop(m_bgAudioId);
         m_bgAudioId = ax::AudioEngine::INVALID_AUDIO_ID;
@@ -479,30 +511,36 @@ void SimpleAudioEngine::stopBackgroundMusic(bool releaseData) {
 }
 
 void SimpleAudioEngine::pauseBackgroundMusic() {
+    if (isBackendDisabled()) return;
     if (m_bgAudioId != ax::AudioEngine::INVALID_AUDIO_ID) ax::AudioEngine::pause(m_bgAudioId);
 }
 
 void SimpleAudioEngine::resumeBackgroundMusic() {
+    if (isBackendDisabled()) return;
     if (m_bgAudioId != ax::AudioEngine::INVALID_AUDIO_ID) ax::AudioEngine::resume(m_bgAudioId);
 }
 
 void SimpleAudioEngine::rewindBackgroundMusic() {
+    if (isBackendDisabled()) return;
     if (m_bgAudioId != ax::AudioEngine::INVALID_AUDIO_ID) ax::AudioEngine::setCurrentTime(m_bgAudioId, 0.0f);
     else if (!m_bgFilePath.empty()) playBackgroundMusic(m_bgFilePath.c_str(), m_bgLoop);
 }
 
 bool SimpleAudioEngine::isBackgroundMusicPlaying() {
+    if (isBackendDisabled()) return false;
     return m_bgAudioId != ax::AudioEngine::INVALID_AUDIO_ID &&
            ax::AudioEngine::getState(m_bgAudioId) == ax::AudioEngine::AudioState::PLAYING;
 }
 
 void SimpleAudioEngine::setBackgroundMusicVolume(float volume) {
     m_musicVolume = std::clamp(volume, 0.0f, 1.0f);
+    if (isBackendDisabled()) return;
     if (m_bgAudioId != ax::AudioEngine::INVALID_AUDIO_ID) ax::AudioEngine::setVolume(m_bgAudioId, m_musicVolume);
 }
 
 void SimpleAudioEngine::setEffectsVolume(float volume) {
     m_effectsVolume = std::clamp(volume, 0.0f, 1.0f);
+    if (isBackendDisabled()) return;
     for (int id : m_activeEffectIds) {
         if (ax::AudioEngine::getState(id) != ax::AudioEngine::AudioState::ERROR) {
             ax::AudioEngine::setVolume(id, m_effectsVolume);
@@ -512,6 +550,7 @@ void SimpleAudioEngine::setEffectsVolume(float volume) {
 
 unsigned int SimpleAudioEngine::playEffect(const char* filePath, bool loop,
                                            float /*pitch*/, float /*pan*/, float gain) {
+    if (isBackendDisabled()) return static_cast<unsigned int>(ax::AudioEngine::INVALID_AUDIO_ID);
     const std::string p = resolveAudioPath(filePath);
     if (p.empty()) return static_cast<unsigned int>(ax::AudioEngine::INVALID_AUDIO_ID);
     const int id = ax::AudioEngine::play2d(p, loop, std::clamp(m_effectsVolume * gain, 0.0f, 1.0f));
@@ -524,25 +563,43 @@ unsigned int SimpleAudioEngine::playEffect(const char* filePath, bool loop,
     return static_cast<unsigned int>(id);
 }
 
-void SimpleAudioEngine::pauseEffect(unsigned int soundId) { ax::AudioEngine::pause(static_cast<int>(soundId)); }
-void SimpleAudioEngine::pauseAllEffects() { for (int id : m_activeEffectIds) ax::AudioEngine::pause(id); }
-void SimpleAudioEngine::resumeEffect(unsigned int soundId) { ax::AudioEngine::resume(static_cast<int>(soundId)); }
-void SimpleAudioEngine::resumeAllEffects() { for (int id : m_activeEffectIds) ax::AudioEngine::resume(id); }
+void SimpleAudioEngine::pauseEffect(unsigned int soundId) {
+    if (isBackendDisabled()) return;
+    ax::AudioEngine::pause(static_cast<int>(soundId));
+}
+void SimpleAudioEngine::pauseAllEffects() {
+    if (isBackendDisabled()) return;
+    for (int id : m_activeEffectIds) ax::AudioEngine::pause(id);
+}
+void SimpleAudioEngine::resumeEffect(unsigned int soundId) {
+    if (isBackendDisabled()) return;
+    ax::AudioEngine::resume(static_cast<int>(soundId));
+}
+void SimpleAudioEngine::resumeAllEffects() {
+    if (isBackendDisabled()) return;
+    for (int id : m_activeEffectIds) ax::AudioEngine::resume(id);
+}
 
 void SimpleAudioEngine::stopEffect(unsigned int soundId) {
     const int id = static_cast<int>(soundId);
-    ax::AudioEngine::stop(id);
+    if (!isBackendDisabled()) ax::AudioEngine::stop(id);
     std::erase(m_activeEffectIds, id);
 }
 
 void SimpleAudioEngine::stopAllEffects() {
-    for (int id : m_activeEffectIds) ax::AudioEngine::stop(id);
+    if (!isBackendDisabled()) {
+        for (int id : m_activeEffectIds) ax::AudioEngine::stop(id);
+    }
     m_activeEffectIds.clear();
 }
 
-void SimpleAudioEngine::preloadEffect(const char* filePath) { preloadBackgroundMusic(filePath); }
+void SimpleAudioEngine::preloadEffect(const char* filePath) {
+    if (isBackendDisabled()) return;
+    preloadBackgroundMusic(filePath);
+}
 
 void SimpleAudioEngine::unloadEffect(const char* filePath) {
+    if (isBackendDisabled()) return;
     if (const std::string p = resolveAudioPath(filePath); !p.empty()) ax::AudioEngine::uncache(p);
 }
 

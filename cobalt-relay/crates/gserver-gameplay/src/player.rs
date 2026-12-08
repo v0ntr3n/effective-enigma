@@ -772,6 +772,7 @@ macro_rules! for_u64_currencies {
 #[derive(Debug, Clone)]
 pub struct PlayerState {
     pub uid: u64,
+    pub is_tm: bool,
     pub pid: String,
     pub uname: String,
     pub utid: u32,
@@ -906,6 +907,7 @@ impl PlayerState {
             ($(($field:ident, $wire:literal, $pat:pat, $add:literal, $dto:literal)),+ $(,)?) => {
                 Self {
                     uid,
+                    is_tm: uid >= 1_000_000_000,
                     pid: format!("pid_{uid}"),
                     uname: uname.into(),
                     utid,
@@ -949,9 +951,30 @@ impl PlayerState {
         for_u64_currencies!(zero_fields)
     }
 
+    pub fn new_tm(uid: u64, uname: impl Into<String>, utid: u32) -> Self {
+        Self::new(uid, uname, utid).with_is_tm(true)
+    }
+
+    pub const fn with_is_tm(mut self, is_tm: bool) -> Self {
+        self.is_tm = is_tm;
+        self
+    }
+
+    pub const fn realm_key(&self) -> (u64, bool) {
+        (self.uid, self.is_tm)
+    }
+
+    pub fn protagonist_hid(&self) -> u64 {
+        self.roster
+            .heroes
+            .iter()
+            .find_map(|(&hid, h)| gserver_data::is_protagonist_htid(h.htid).then_some(hid))
+            .or_else(|| (self.roster.formation[0] != 0).then_some(self.roster.formation[0]))
+            .unwrap_or(10_000_001)
+    }
+
     pub fn compute_squad_combat_output(&self) -> gserver_data::SquadCalcOutput {
-        let is_tm = self.uid >= 1_000_000_000;
-        self.roster.compute_squad_combat_output(self.uid, is_tm)
+        self.roster.compute_squad_combat_output(self.uid, self.is_tm)
     }
 
     pub fn recompute_fight_force(&self) -> u64 {

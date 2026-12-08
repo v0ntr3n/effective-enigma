@@ -317,6 +317,9 @@ impl TavernRaffleEngine {
     pub fn import_state(&mut self, uid: u64, state: PlayerRaffleState) {
         self.states.insert(uid, state);
     }
+    pub fn clear_player_state(&mut self, uid: u64) {
+        self.states.remove(&uid);
+    }
 
     fn record_marquee(&mut self, uname: &str, now_ts: u64, raffle_type: u32, hero_htid: Option<u32>, item_tid: Option<u32>) {
         let id = self.marquee_seq;
@@ -1423,6 +1426,15 @@ impl SecondaryRaffleHub {
         (!root.is_empty()).then_some(DtoValue::Map(root))
     }
 
+    pub fn clear_player_state(&mut self, uid: u64) {
+        for sub in 0..=4 {
+            self.godarm.0.states.remove(&(uid, sub));
+            self.hero_legend.0.states.remove(&(uid, sub));
+            self.festival.0.states.remove(&(uid, sub));
+            self.limit_arm.0.states.remove(&(uid, sub));
+        }
+    }
+
     pub fn import_player_state(&mut self, uid: u64, val: &DtoValue) {
         let Some(root) = val.as_map() else { return };
         if let Some(m) = root.get("godarm").and_then(DtoValue::as_map) { self.godarm.0.import_sub(uid, 0, m, 0, 0); }
@@ -1946,7 +1958,8 @@ impl ShopEngine {
         buy_num: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        self.buy_ext(player, shop_type, false, goods_key, idx, offer_id, buy_num, now_ts)
+        let is_tm = player.is_tm;
+        self.buy_ext(player, shop_type, is_tm, goods_key, idx, offer_id, buy_num, now_ts)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -2106,7 +2119,8 @@ impl ShopEngine {
     }
 
     pub fn refresh(&mut self, player: &mut PlayerState, shop_type: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        self.refresh_ext(player, shop_type, false, now_ts)
+        let is_tm = player.is_tm;
+        self.refresh_ext(player, shop_type, is_tm, now_ts)
     }
 
     pub fn refresh_ext(&mut self, player: &mut PlayerState, shop_type: u32, is_time_machine: bool, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
@@ -2121,13 +2135,18 @@ impl ShopEngine {
     }
 
     pub fn multi_refresh(&mut self, player: &mut PlayerState, shop_type: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let is_tm = player.is_tm;
+        self.multi_refresh_ext(player, shop_type, is_tm, now_ts)
+    }
+
+    pub fn multi_refresh_ext(&mut self, player: &mut PlayerState, shop_type: u32, is_time_machine: bool, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let (mut counts, mut all_bag_deltas, mut user_fields) = ([0u32; 4], Vec::new(), BTreeMap::new());
         let mut sp = player.clone();
-        let sheet_key = (sp.uid, Self::sheet_map_key(shop_type, false));
+        let sheet_key = (sp.uid, Self::sheet_map_key(shop_type, is_time_machine));
         let prev_sheet = self.sheets.get(&sheet_key).cloned();
 
         for _ in 0..5 {
-            match self.step_one_refresh(&mut sp, shop_type, false, now_ts) {
+            match self.step_one_refresh(&mut sp, shop_type, is_time_machine, now_ts) {
                 Ok((ct, bdeltas, ufield)) => {
                     if (1..=4).contains(&ct) { counts[(ct - 1) as usize] += 1; }
                     all_bag_deltas.extend(bdeltas);
@@ -2140,7 +2159,7 @@ impl ShopEngine {
             }
         }
         *player = sp;
-        let sheet = self.ensure_sheet_ext(player.uid, shop_type, false, now_ts);
+        let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
         sheet.is_multi = true;
         let (va_shop, goods_list) = (Self::encode_va_shop(&sheet.offers, 1), Self::encode_goods_list_map(&sheet.offers));
         let mut pushes = Vec::new();
@@ -2167,8 +2186,25 @@ impl ShopEngine {
         max_refresh: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        let is_tm = player.is_tm;
+        self.quick_buy_ext(player, shop_type, is_tm, target_items, target_heroes, refresh_mode, gold_limit, max_refresh, now_ts)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn quick_buy_ext(
+        &mut self,
+        player: &mut PlayerState,
+        shop_type: u32,
+        is_time_machine: bool,
+        target_items: &[u32],
+        target_heroes: &[u32],
+        refresh_mode: u32,
+        gold_limit: u64,
+        max_refresh: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         {
-            let sheet = self.ensure_sheet_ext(player.uid, shop_type, false, now_ts);
+            let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
             sheet.quick_buy_items = target_items.to_vec();
             sheet.quick_buy_heroes = target_heroes.to_vec();
         }
@@ -2178,7 +2214,7 @@ impl ShopEngine {
 
         loop {
             let candidates: Vec<_> = {
-                let sheet = self.ensure_sheet_ext(player.uid, shop_type, false, now_ts);
+                let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
                 sheet.offers.iter()
                     .filter(|o| o.bought < o.effective_max_buy(player.vip, sheet.is_multi)
                         && ((o.reward_type == 4 && target_items.contains(&o.item_tid)) || (o.reward_type == 5 && target_heroes.contains(&o.item_tid))))
@@ -2187,7 +2223,7 @@ impl ShopEngine {
             };
             for (idx, id, rtype, tid, qty, pt) in candidates {
                 let before = player.currency_by_price_type(pt);
-                if let Ok((_, bp)) = self.buy_ext(player, shop_type, false, "", idx, id, 1, now_ts) {
+                if let Ok((_, bp)) = self.buy_ext(player, shop_type, is_time_machine, "", idx, id, 1, now_ts) {
                     let diff = before.saturating_sub(player.currency_by_price_type(pt));
                     if pt == 2 { gold_spent_refresh += diff; }
                     else if diff > 0 { *resource_spent.entry(pt).or_insert(0) += diff; }
@@ -2196,12 +2232,12 @@ impl ShopEngine {
                 }
             }
             if refresh_done >= cap { break; }
-            let has_free = self.ensure_sheet_ext(player.uid, shop_type, false, now_ts).free_num > 0;
+            let has_free = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts).free_num > 0;
             if !has_free && player.bag.count_by_tid(SHOP_REFRESH_TOKEN_TID) < 1 && (refresh_mode == 2 || gold_spent_refresh + 20 > gold_limit || player.gold < 20) {
                 break;
             }
             let before_gold = player.gold;
-            let Ok((ct, bdeltas, ufield)) = self.step_one_refresh(player, shop_type, false, now_ts) else { break };
+            let Ok((ct, bdeltas, ufield)) = self.step_one_refresh(player, shop_type, is_time_machine, now_ts) else { break };
             refresh_done += 1;
             if (1..=4).contains(&ct) { cost_type_counts[(ct - 1) as usize] += 1; }
             gold_spent_refresh += (before_gold - player.gold).max(0) as u64;
@@ -2209,7 +2245,7 @@ impl ShopEngine {
             if let Some(uf) = ufield { all_pushes.push(PlayerState::build_user_update_push([uf], now_ts)); }
         }
 
-        let sheet = self.ensure_sheet_ext(player.uid, shop_type, false, now_ts);
+        let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
         (sheet.is_multi, sheet.goods_key_int) = (false, 1);
         let va_shop = Self::encode_va_shop(&sheet.offers, 1);
         let mut reward_map = BTreeMap::new();
@@ -2236,13 +2272,26 @@ impl ShopEngine {
         gold_limit: u32,
         now_ts: u64,
     ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
-        self.ensure_sheet_ext(player.uid, shop_type, false, now_ts).normal_auto_buy_gold_limit = gold_limit;
+        let is_tm = player.is_tm;
+        self.normal_shop_auto_buy_ext(player, shop_type, is_tm, quick_tb, gold_limit, now_ts)
+    }
+
+    pub fn normal_shop_auto_buy_ext(
+        &mut self,
+        player: &mut PlayerState,
+        shop_type: u32,
+        is_time_machine: bool,
+        quick_tb: &[(u32, u32, u32)],
+        gold_limit: u32,
+        now_ts: u64,
+    ) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
+        self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts).normal_auto_buy_gold_limit = gold_limit;
         let (mut gold_spent, mut results, mut all_pushes) = (0u64, Vec::new(), Vec::new());
 
         for &(gid, db_id, want_num) in quick_tb {
             if want_num == 0 { continue; }
             let (idx, id, is_gold, buy_cnt) = {
-                let sheet = self.ensure_sheet_ext(player.uid, shop_type, false, now_ts);
+                let sheet = self.ensure_sheet_ext(player.uid, shop_type, is_time_machine, now_ts);
                 let Some(offer) = sheet.offers.iter().find(|o| o.idx == gid || o.id == db_id) else { continue };
                 let (mut allowed, mut lo, mut hi) = (0u32, 1u32, want_num.min(offer.effective_max_buy(player.vip, sheet.is_multi).saturating_sub(offer.bought)));
                 while lo <= hi {
@@ -2265,7 +2314,7 @@ impl ShopEngine {
             };
             if buy_cnt == 0 { continue; }
             let before_gold = player.gold;
-            if let Ok((_, bp)) = self.buy_ext(player, shop_type, false, "", idx, id, buy_cnt, now_ts) {
+            if let Ok((_, bp)) = self.buy_ext(player, shop_type, is_time_machine, "", idx, id, buy_cnt, now_ts) {
                 if is_gold { gold_spent += (before_gold - player.gold).max(0) as u64; }
                 results.push(DtoValue::array([DtoValue::from(gid), DtoValue::from(buy_cnt)]));
                 all_pushes.extend(bp);
@@ -2274,10 +2323,21 @@ impl ShopEngine {
         Ok((DtoValue::Array(results), all_pushes))
     }
 
+    pub fn clear_player_realm_state(&mut self, uid: u64, is_tm: bool) {
+        self.sheets.retain(|&(u, _), s| !(u == uid && s.is_time_machine == is_tm));
+    }
 
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
+        self.export_player_state_filtered(uid, None)
+    }
+
+    pub fn export_player_state_for_realm(&self, uid: u64, is_tm: bool) -> Option<DtoValue> {
+        self.export_player_state_filtered(uid, Some(is_tm))
+    }
+
+    fn export_player_state_filtered(&self, uid: u64, realm_filter: Option<bool>) -> Option<DtoValue> {
         let sheet_arr: Vec<DtoValue> = self.sheets.iter()
-            .filter(|&(&(u, _), _)| u == uid)
+            .filter(|&(&(u, _), s)| u == uid && realm_filter.is_none_or(|tm| s.is_time_machine == tm))
             .map(|(_, s)| {
                 let offers = s.offers.iter().map(|o| DtoValue::map([
                     ("idx", DtoValue::from(o.idx)),

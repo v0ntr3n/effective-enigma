@@ -257,13 +257,13 @@ createLable(self,str)local label=Label:create()label:setFontSize(63)label:setCol
 CCPoint(0.5,.5))label:setTextHorizontalAlignment(2)label:setPosition(ccp(0,0))label:setText(str)return label end function
 backScene(self)MainTownBarrageProxy:enterRoom()super.backScene(self)if self.town then self.town:backScene()end self:
 checkNewBtnIsOpen()self:checkModulesData()if self.activityMenu then self.activityMenu:backScene()end if self.mainHeroDialog
-then self.mainHeroDialog:backScene()end if self.userinfo then self.userinfo:backUI()end if self.newMoreBtn then self.
+then self.mainHeroDialog:backScene()end if self.userinfo then self.userinfo:backUI()end if self.maneyItem then self.maneyItem:backUI()end if self.newMoreBtn then self.
 newMoreBtn:backUI()end self.visiTime=0 self:regGuide()if self.tipsMenuBtn then self.tipsMenuBtn:backUI()end self:
 activityNotifyRefresh()g.mainData.userdata:updateFc()end function hideScene(self)MainTownBarrageProxy:leaveRoom()super.
 hideScene(self)if self.town then self.town:hideScene()end if self.activityMenu then self.activityMenu:hideScene()end if self.
-mainHeroDialog then self.mainHeroDialog:hideScene()end if self.userinfo then self.userinfo:hideUI()end if self.newMoreBtn
+mainHeroDialog then self.mainHeroDialog:hideScene()end if self.userinfo then self.userinfo:hideUI()end if self.maneyItem then self.maneyItem:hideUI()end if self.newMoreBtn
 then self.newMoreBtn:hideUI()end end function resetVisibleStatus(self,b)super.resetVisibleStatus(self,b)if self.town then self.town:
-resetVisibleStatus(b)end end function upToTop(self)super.upToTop(self)g.envelopeRainComponent:showEnvelopeRain()g.
+resetVisibleStatus(b)end end function upToTop(self)super.upToTop(self)if self.maneyItem and self.maneyItem.backUI then self.maneyItem:backUI()end g.envelopeRainComponent:showEnvelopeRain()g.
 avoidAddictionComp:showAddictionAlert()self:checkFireworkNote()end function showNewMoreBtn(self)self.newMoreBtn:
 showNewMoreBtn()end function checkFireworkNote(self)if g.mainData and g.mainData.activityFireworkData and g.mainData.
 activityFireworkData:checkIsOpen()then if g.mainData.activityFireworkData and g.mainData.activityFireworkData:
@@ -1058,17 +1058,12 @@ SOUND_BAG_OPEN_GRID_BTN a.resource:addTouchBeginSoundMap(c)a.label_execution=a.r
 =a.resource:getUIByName("Label_silver")a.label_gold=a.resource:getUIByName("Label_gold")a.image_silver=a.resource:
 getUIByName("Image_silver")a.image_gold=a.resource:getUIByName("Image_gold")a.Panel_4=a.resource:getUIByName("Panel_4")g.util
 .addLabelStroke(a.label_silver,ccc3(0,0,0))g.util.addLabelStroke(a.label_gold,ccc3(0,0,0))g.util.addLabelStroke(a.
-label_execution,ccc3(0,0,0))g.mainData.userdata:bindSetter("copper",a._copperChange,a)g.mainData.userdata:bindSetter("gold",a
-._goldChange,a)g.mainData.userdata:bindSetter("execution",a._executionChange,a)a:_copperChange()a:_goldChange()a:
-_executionChange()a:copperEffect()a:goldEffect()local d=function()local b=function()a.copperSprite:play()end g.util:
+label_execution,ccc3(0,0,0))a:addBindable()a:upData()a:copperEffect()a:goldEffect()local d=function()local b=function()a.copperSprite:play()end g.util:
 performWithDelay(a.copperSprite,b,5)end a.copperSprite:setCallBack(function()d()a.copperSprite:stop()end)local e=function()
 local b=function()a.goldSprite:play()end g.util:performWithDelay(a.goldSprite,b,7)end a.goldSprite:setCallBack(function()e()a
 .goldSprite:stop()end)end _B(_M,"copperEffect",6016)function goldEffect(a)local b={}b.type=g.modelConst.MT_NORMALEFFECT b.
 motion_id="jiemianTX_yuanbao"b.path="main/"a.goldSprite=g.actionDisplayManager:getActionSprite(b)a.goldSprite:setPosition(
-ccp(0,0))a.image_gold:addNode(a.goldSprite)a.goldSprite:play()end _B(_M,"_copperChange",3086)function _goldChange(a)local b=g
-.mainData.userdata.gold a.label_gold:setText(g.util.convertNumToShortStr(b))end _B(_M,"_executionChange",4871,
-"createInstance",239)function dispose(a)g.mainData.userdata:unbindSetter("copper",a)g.mainData.userdata:unbindSetter("gold",a
-)g.mainData.userdata:unbindSetter("execution",a)if a.copperSprite then a.copperSprite:dispose()a.copperSprite:
+ccp(0,0))a.image_gold:addNode(a.goldSprite)a.goldSprite:play()end function _getMainUserdata(a)local ok,tmc=pcall(require,"core.TMContext")if ok and type(tmc)=="table"and type(tmc.getMain)=="function"then local md=tmc.getMain("mainData")if md and md.userdata then return md.userdata end end return g and g.mainData and g.mainData.userdata or nil end function removeBindable(a)local u=a._boundUserdata if u then u:unbindSetter("copper",a)u:unbindSetter("gold",a)u:unbindSetter("execution",a)a._boundUserdata=nil end local mu=a:_getMainUserdata()if mu and mu~=u then mu:unbindSetter("copper",a)mu:unbindSetter("gold",a)mu:unbindSetter("execution",a)end if g and g.mainData_TM and g.mainData_TM.userdata and g.mainData_TM.userdata~=u and g.mainData_TM.userdata~=mu then g.mainData_TM.userdata:unbindSetter("copper",a)g.mainData_TM.userdata:unbindSetter("gold",a)g.mainData_TM.userdata:unbindSetter("execution",a)end end function addBindable(a)a:removeBindable()local u=a:_getMainUserdata()if u then a._boundUserdata=u u:bindSetter("copper",a._copperChange,a)u:bindSetter("gold",a._goldChange,a)u:bindSetter("execution",a._executionChange,a)end end function _copperChange(a)local u=a:_getMainUserdata()if u and a.label_silver then a.label_silver:setText(g.util.convertNumToShortStr(u.copper))end end function _goldChange(a)local u=a:_getMainUserdata()if u and a.label_gold then a.label_gold:setText(g.util.convertNumToShortStr(u.gold))end end function _executionChange(a)local u=a:_getMainUserdata()if u and a.label_execution then a.label_execution:setText(string.format("%s/%s",u.execution,u:excuLimit()))end end function upData(a)a:_copperChange()a:_goldChange()a:_executionChange()end function hideUI(a)a:removeBindable()end function backUI(a)a:addBindable()a:upData()end _B(_M,"createInstance",239)function dispose(a)a:removeBindable()if a.copperSprite then a.copperSprite:dispose()a.copperSprite:
 removeFromParentAndCleanup(true)end if a.goldSprite then a.goldSprite:dispose()a.goldSprite:removeFromParentAndCleanup(true)
 end if a.resource then a.resource:removeFromParentAndCleanup(true)end super.dispose(a)end end)_R(
 "game/modules/main/menu/BaseOverflowTipsMenu",function()return function(...)module(...,_SU"BaseUI",_PS)MainMenuProxy=_RM
@@ -1802,12 +1797,7 @@ label_name,ccc3(0,0,0))a._scorePro=ProgressBarWithUI:new(a.panel:getUIByName("Pr
 getUIByName("Label_exp_number")g.util.addLabelStroke(a.label_exp,ccc3(0,0,0))g.util.addLabelStroke(a.label_level,ccc3(0,0,0))
 local b=0 a.vipNumber=g.baseNumberImage:new(g.numberImageConst.VIP_TYPE,-3)a.vipNumber:setPosition(ccp(2,0))a.panel_vip:
 addChild(a.vipNumber)a.zhandouliNumber=g.baseNumberImage:new(g.numberImageConst.BATTLE_TYPE,b)a.zhandouliNumber:setPosition(
-ccp(1,0))a.panel_battle:addChild(a.zhandouliNumber)a:upData()end function addBindable(a)g.mainData.userdata:bindSetter(
-"level",a._levelChange,a)g.mainData.userdata:bindSetter("vip",a._vipChange,a)g.mainData.userdata:bindSetter("uname",a.
-_unameChange,a)g.mainData.userdata:bindSetter("utid",a._utidChange,a)g.mainData.userdata:bindSetter("exp",a._expChange,a)g.
-mainData.userdata:bindSetter("fc",a._fcChange,a)end function removeBindable(a)g.mainData.userdata:unbindSetter("level",a)g.
-mainData.userdata:unbindSetter("vip",a)g.mainData.userdata:unbindSetter("uname",a)g.mainData.userdata:unbindSetter("utid",a)g
-.mainData.userdata:unbindSetter("exp",a)g.mainData.userdata:unbindSetter("fc",a)end function _fashionChange(a)a:
+ccp(1,0))a.panel_battle:addChild(a.zhandouliNumber)a:upData()end function _getMainUserdata(a)local ok,tmc=pcall(require,"core.TMContext")if ok and type(tmc)=="table"and type(tmc.getMain)=="function"then local md=tmc.getMain("mainData")if md and md.userdata then return md.userdata end end return g and g.mainData and g.mainData.userdata or nil end function removeBindable(a)local u=a._boundUserdata or a:_getMainUserdata()a._boundUserdata=nil if u then u:unbindSetter("level",a)u:unbindSetter("vip",a)u:unbindSetter("uname",a)u:unbindSetter("utid",a)u:unbindSetter("exp",a)u:unbindSetter("fc",a)end end function addBindable(a)a:removeBindable()local u=a:_getMainUserdata()if not u then return end a._boundUserdata=u u:bindSetter("level",a._levelChange,a)u:bindSetter("vip",a._vipChange,a)u:bindSetter("uname",a._unameChange,a)u:bindSetter("utid",a._utidChange,a)u:bindSetter("exp",a._expChange,a)u:bindSetter("fc",a._fcChange,a)end function _fashionChange(a)a:
 refreshUserHead()end function _utidChange(a)a:refreshUserHead()end function createTabEvent(a)local b={}b["Panel_touch"]=
 function()g.stat.sendStat(g.pointConst.POINT_MAIN_HEAD)g.moduleManager.open(g.panelNameConst.userInfoPanel)end b[
 "Button_change"]=function()a:onButtonChangeHero()end return b end function onButtonChangeHero(a)g.mainData.configData:
@@ -1822,8 +1812,7 @@ _expChange()end function _vipChange(a)a.vipNumber:setText(g.mainData.userdata.vi
 mainData.herosData:getMajorHeroInfo()local c,d,e=b:getExpInfo()local f=d/e*100 a.label_exp:setText(math.floor(f).."%")a.
 _scorePro:setPercent(f)end function upData(a)a.label_name:setText(g.mainData.userdata.uname)a.vipNumber:setText(g.mainData.
 userdata.vip)a.label_level:setText(string.format(lang("boss_14"),g.mainData.userdata.level))a:_expChange()a:_fcChange()end
-function _fcChange(a)a.zhandouliNumber:setText(g.mainData.userdata.fc)end _B(_M,"createInstance",239)function dispose(a)g.
-mainData.userdata:unbindSetter("dress_id",a)a:removeUserHead()a:removeNoter()a:removeBindable()a._scorePro:dispose()a.
+function _fcChange(a)a.zhandouliNumber:setText(g.mainData.userdata.fc)end _B(_M,"createInstance",239)function dispose(a)local u=a._boundUserdata or a:_getMainUserdata()if u then u:unbindSetter("dress_id",a)end a:removeUserHead()a:removeNoter()a:removeBindable()a._scorePro:dispose()a.
 useravatarbox:dispose()a.panel=nil super.dispose(a)end end)_R("game/modules/main/userinfo/MainUserInfoProxy",function(...
 )module(...,_SC"BaseProxy",_PS)_B(_M,"ins",951,"essentialData",37)function getEnergy(a)return g.mainData.userdata.energy end
 function getEnergyLimit(a)return g.mainData.userdata:energyLimit()end end)

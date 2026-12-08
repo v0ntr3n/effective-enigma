@@ -51,36 +51,36 @@ onSetResponse(c,d,b)end,{totable(a.listTemp)})end _B(_M,"onSetResponse",3422,"up
 sendGetOtherPositionInfo(a,b,c)g.network:sendMsg("formation.getOtherPositionInfo",function(b,d)a:onGetOtherPositionInfo(b,d,c
 )end,{b})end _B(_M,"onGetOtherPositionInfo",4735,"sendGetOtherPositionInfoByMethod",3752)function sendGetHerosRequest(a,b,c)g
 .network:sendMsg(g.netConst.CS_FORMATION_GET_HEROS,function(b,d)a:onGetHerosRespose(b,d,c)end,{b})end function
-onGetHerosRespose(a,b,c,d)d(b)end function sendUnsetHeroFromPositionRequest(a,b)local c=g.databaseManager.currentConfigReader
+onGetHerosRespose(a,b,c,d)d(b)end function sendUnsetHeroFromPositionRequest(a,b)if not b then return end local c=g.databaseManager.currentConfigReader
 :getConfig()if(g.mainData.userdata.level<c["discharge_level_limit"])then g.alertSuspend:showAlert(string.format(lang(
-"formation_7"),c["discharge_level_limit"]))return end local d=b:getArmInfo()for e=1,9 do local f=d:getArm(e)if(f)then if(g.
-mainData.bagData:checkBagIsFullByTid(f["dbItem"]["id"]))then return end end end local h=b:getSpiritInfo()for i=1,6 do local j
-=h:getItem(i)if(j)then if(g.mainData.bagData:checkBagIsFullByTid(j["dbItem"]["id"]))then return end end end local k=b:
-getBrochureInfo()for l,m in pairs(k.brochureDetail)do if(g.mainData.bagData:checkBagIsFullByTid(m["dbItem"]["id"]))then
-return end end local n=b.getSoulSkillInfo and b:getSoulSkillInfo()local o=b:getBingFuInfo()local p=b:getBingShuInfo()local q=
-b:getJobSkillInfo()local r=b:getYanWuInfo()local s=b:getSoulStoneInfo()local t=b:getSoulJadeInfo()local u=b:getSkinInfo()for
-v=1,4 do local w=r:getItem(v)if(w)then if(g.mainData.bagData:checkBagIsFullByTid(w["dbItem"]["id"]))then return end if w:
-haveYanWuSouls()and g.mainData.bagData:bagIsFullByBagType(BagConsts.BAG_YANWU_SOUL)then return end end end g.network:sendMsg(
+"formation_7"),c["discharge_level_limit"]))return end local d=b.getArmInfo and b:getArmInfo()or nil if d then for e=1,9 do local f=d:getArm(e)if(f and f["dbItem"])then if(g.
+mainData.bagData:checkBagIsFullByTid(f["dbItem"]["id"]))then return end end end end local h=b.getSpiritInfo and b:getSpiritInfo()or nil if h then for i=1,6 do local j
+=h:getItem(i)if(j and j["dbItem"])then if(g.mainData.bagData:checkBagIsFullByTid(j["dbItem"]["id"]))then return end end end end local k=b.getBrochureInfo and b:
+getBrochureInfo()or nil if k and k.brochureDetail then for l,m in pairs(k.brochureDetail)do if(m and m["dbItem"]and g.mainData.bagData:checkBagIsFullByTid(m["dbItem"]["id"]))then
+return end end end local n=b.getSoulSkillInfo and b:getSoulSkillInfo()local o=b.getBingFuInfo and b:getBingFuInfo()local p=b.getBingShuInfo and b:getBingShuInfo()local q=
+b.getJobSkillInfo and b:getJobSkillInfo()local r=b.getYanWuInfo and b:getYanWuInfo()local s=b.getSoulStoneInfo and b:getSoulStoneInfo()local t=b.getSoulJadeInfo and b:getSoulJadeInfo()local u=b.getSkinInfo and b:getSkinInfo()if r then for
+v=1,4 do local w=r:getItem(v)if(w and w["dbItem"])then if(g.mainData.bagData:checkBagIsFullByTid(w["dbItem"]["id"]))then return end if w:
+haveYanWuSouls()and g.mainData.bagData:bagIsFullByBagType(BagConsts.BAG_YANWU_SOUL)then return end end end end g.network:sendMsg(
 "formation.unsetHeroFromPosition",function(b,c)a:onUnsetHeroFromPositionResponse(b,c,d,h,k,o,n,p,q,r,s,t,u)end,{b[
 "formationPos"]})end function onUnsetHeroFromPositionResponse(a,b,c,d,e,f,h,i,j,k,l,m,n,o)if(b==true)then if o and o:getItem(
 )and o:getItem().formationPos then g.mainData.heroSkinData:clearNewSkinInfo(o.id)o:removeAllItem()end g.mainData.
-heroFormationData:setHero2Position(c[1],c[2])d:removeAllArm()e:removeAllItem()f:removeAllItem()h:removeAllItem()if l then l:
+heroFormationData:setHero2Position(c[1],c[2])if d then d:removeAllArm()end if e then e:removeAllItem()end if f then f:removeAllItem()end if h then h:removeAllItem()end if l then l:
 removeAllItem()end if i then i:removeAllItem()end if j then j:removeAllItem()end if k then k:removeAllItem()end if m then m:
 removeAllItem()end if n then n:removeAllItem()end g.mainData.heroFormationData:updateArmUnionMap(c[1])sendNotification(g.
 noteConst.FORMATION_HERO_ON_OK,c)g.mainData.jointSkillData:updateJointSkillState()FormationTipUtil:showFcTip()g.mainData.
 heroSkinData:checkRedPoint()end end function transHeroPos(a,b,c)g.network:sendMsg("formation.transHero",function(b,c)a:
 onTransHeroPos(b,c)end,{b,c})end function onTransHeroPos(a,b,c)if(b==true)then local d,e=c[1],c[2]local f=g.mainData.
-heroFormationData:getHeroInfo(d)local h=g.mainData.heroFormationData:getHeroInfo(e)local i,j=f["hid"],h["hid"]function
+heroFormationData:getHeroInfo(d)local h=g.mainData.heroFormationData:getHeroInfo(e)local i,j=f and f["hid"]or 0,h and h["hid"]or 0 function
 unSkin(a)if a and a:getItem()and a:getItem().formationPos then g.mainData.heroSkinData:clearNewSkinInfo(a.id)a:removeAllItem(
 )end end if f then local k=f:getSkinInfo()unSkin(k)end if h then local l=h:getSkinInfo()unSkin(l)end local m,n=
 AttrCalculateUtil:getTotalFc()local o=g.mainData.heroFormationData:swapHeroPosition(d,e)local p,q=AttrCalculateUtil:
 getTotalFc()local r=AttrCalculateUtil:getAttrMapDis(n,q,{1,9,4,5})g.tipsManager:showAttributeChangeTips({["attr"]=r,["union"]
 =o,["gap"]=-50})FormationTipUtil:showFcTip()sendNotification(g.noteConst.FORMATION_HERO_ON_OK,{e,i})sendNotification(g.
 noteConst.FORMATION_HERO_ON_OK,{d,j})g.mainData.jointSkillData:updateJointSkillState()g.mainData.heroSkinData:checkRedPoint()
-end end _B(_M,"checkNewHeroCanAddSoulStone",5291)function sendSetHero2PositionRequest(a,b,c)local d=g.mainData.herosData:
-getHeroInfo(c)local e=g.mainData.heroFormationData:getHeroInfo(b)a:checkNewHeroCanAddSoulStone(e,d)if(g.mainData.
-heroFormationData:isformationHaveHtid(d["record"]["prototype"]))then if(e==nil or d["record"]["prototype"]~=e["record"][
-"prototype"])then local f=string.format(lang("formation_8"),d.record["name"])g.alertSuspend:showAlert(f)return end end g.
+end end _B(_M,"checkNewHeroCanAddSoulStone",5291)function sendSetHero2PositionRequest(a,b,c)local d=g.mainData and g.mainData.herosData and g.mainData.herosData:
+getHeroInfo(c)if not d or not d["record"]then return end local e=g.mainData.heroFormationData and g.mainData.heroFormationData:getHeroInfo(b)a:checkNewHeroCanAddSoulStone(e,d)if(g.mainData.
+heroFormationData:isformationHaveHtid(d["record"]["prototype"]))then if(e==nil or not e["record"]or d["record"]["prototype"]~=e["record"][
+"prototype"])then local f=string.format(lang("formation_8"),d.record["name"]or"")g.alertSuspend:showAlert(f)return end end g.
 network:sendMsg(g.netConst.CS_FORMATION_SET_HERO_TO_POSITION,function(b,c)a:recevieSetHero2PositionResponse(b,c)end,{b,c})end
 function recevieSetHero2PositionResponse(a,b,c)if(b==true)then g.guideManager:register(a)if c[1]then local d=g.mainData.
 heroFormationData:getSkinInfo(c[1])if d and d:getItem()and d:getItem().formationPos then g.mainData.heroSkinData:
@@ -91,11 +91,11 @@ AttrCalculateUtil:getAttrMapDis(f,e,{1,9,4,5})local j=g.mainData.heroFormationDa
 ipairs(j)do local n=true for o,p in ipairs(h)do if m==p then n=false break end end if n then local q=g.databaseManager.
 heroAuraReader:getRowById(m)local r=g.mainData.heroFormationData:getHeroInfoByPrototype(q["group_user_id"])local s=""for t,u
 in ipairs(q["attributes"])do local v=g.databaseManager.affixReader:getName(u[1])local w=g.databaseManager.affixReader:
-getShowValue(u[1],u[2])if(t>1)then s=s..","end s=s..string.format(lang("translate_2873"),v,w)end table.insert(k,{r["record"][
-"name"],q["name"],s})end end g.tipsManager:showAttributeChangeTips({["attr"]=i,["union"]=a,["add_aura"]=k,["gap"]=-50})
+getShowValue(u[1],u[2])if(t>1)then s=s..","end s=s..string.format(lang("translate_2873"),v,w)end if r and r["record"]then table.insert(k,{r["record"][
+"name"],q["name"],s})end end end g.tipsManager:showAttributeChangeTips({["attr"]=i,["union"]=a,["add_aura"]=k,["gap"]=-50})
 FormationTipUtil:showFcTip()sendNotification(g.noteConst.FORMATION_HERO_ON_OK,c)g.mainData.jointSkillData:
 updateJointSkillState()g.mainData.heroSkinData:checkRedPoint()end a:sendGetRequset(i)end end _B(_M,"getCurrentArms",5670)
-function sendAddArmingRequest(a,b,c,d)if(d["if_exp"]==1)then return end if(d["dbItem"]["if_not_equip"]==1)then return end a:
+function sendAddArmingRequest(a,b,c,d)if not d or(d["if_exp"]==1)then return end if(d["dbItem"]and d["dbItem"]["if_not_equip"]==1)then return end a:
 getCurrentArms(b)g.network:sendMsg(g.netConst.CS_FORMATION_ADD_ARM,function(c,e)a:onAddArmingResponse(c,e,b,{d})end,{b,c,d[
 "id"]})end function onAddArmingResponse(a,b,c,d,e)g.guideManager:register(a)local f=g.mainData.heroFormationData:getArmInfo(d
 )local h=g.mainData.heroFormationData:getHeroInfo(d)local i=AttrCalculateUtil:getShowAttrMap(h)local j={}local k=nil local l=

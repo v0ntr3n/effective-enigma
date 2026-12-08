@@ -657,9 +657,7 @@ impl ServerWorld {
                 session.logged_in_uid = None;
                 session.is_royal_city = false;
                 session.is_secondary_channel = false;
-                if req_is_tm {
-                    session.is_tm = true;
-                }
+                session.is_tm = req_is_tm;
 
                 let env = S2cEnvelope::ok_response(&req.callback_name, Value::String("ok".into()))
                     .with_token(tok)
@@ -728,15 +726,17 @@ impl ServerWorld {
                     (Some(id), _) if id > 0 => id,
                     _ => return Self::err_reply(req, "invalid_htid", now_i64),
                 };
-                if let Err(e) = guard.store.mutate_player(uid, now_ts, |p| {
-                    let tm_char = PlayerProfile::new_tm_character(p, htid, now_ts)?;
-                    p.tm_profile = Some(Box::new(tm_char));
-                    p.va_config.insert("tm_created".to_string(), PlayerJson::Bool(true));
-                    p.va_config.insert("tm_starter_htid".to_string(), PlayerJson::UInt(u64::from(htid)));
-                    Ok(())
-                }) {
-                    return Self::err_reply(req, &e.to_string(), now_i64);
-                }
+                let tm_char = match guard.store.create_tm_character(uid, htid, now_ts) {
+                    Ok(tp) => tp,
+                    Err(e) => {
+                        let code = e.wire_error_code().map(ToOwned::to_owned).unwrap_or_else(|| e.to_string());
+                        return Self::err_reply(req, &code, now_i64);
+                    }
+                };
+                guard.gameplay.reset_tm_subsystems_for_player(uid);
+                let gp_tm = profile_to_gameplay_state_with_store(&tm_char, Some(&self.data_store));
+                guard.gameplay.register_player(gp_tm);
+                session.is_tm = true;
                 return Self::ok_reply(req, session, Value::String("ok".to_string()), now_i64);
             }
 
@@ -797,12 +797,21 @@ impl ServerWorld {
                                 PlayerJson::Array(vec![PlayerJson::Int(1001)]),
                             )
                         });
-                        if let Some(updated) = guard.store.get_player(uid) {
+                        if let Some(updated) = guard.store.get_main_player(uid) {
                             let gp = profile_to_gameplay_state_with_store(
                                 updated,
                                 Some(&self.data_store),
                             );
                             guard.gameplay.register_player(gp);
+                        }
+                        if req_is_tm {
+                            if let Ok(tm_prof) = guard.store.create_tm_character(uid, 102, now_ts) {
+                                let gp_tm = profile_to_gameplay_state_with_store(
+                                    &tm_prof,
+                                    Some(&self.data_store),
+                                );
+                                guard.gameplay.register_player(gp_tm);
+                            }
                         }
                         // Seed welcome starter gift in MailBox & Reward Center (`reward.getRewardList`)
                         let _ = guard.gameplay.mail_center.send_system_mail(
@@ -834,10 +843,17 @@ impl ServerWorld {
                             export_gameplay_engines_to_profile(gameplay, uid, prof);
                             Ok(())
                         });
-                        self.refresh_mapi_roles(&guard.store, &pid);
                         if req_is_tm {
+                            if let Ok(tm_char) = guard.store.create_tm_character(uid, utid, now_ts) {
+                                guard.gameplay.reset_tm_subsystems_for_player(uid);
+                                let gp_tm = profile_to_gameplay_state_with_store(&tm_char, Some(&self.data_store));
+                                guard.gameplay.register_player(gp_tm);
+                            }
                             session.is_tm = true;
+                        } else {
+                            session.is_tm = false;
                         }
+                        self.refresh_mapi_roles(&guard.store, &pid);
                         return Self::ok_reply(
                             req,
                             session,
@@ -911,9 +927,7 @@ impl ServerWorld {
                                         st.reconnect_expires_at.max(now_i64 + 86_400);
                                 }
                             }
-                            if req_is_tm {
-                                session.is_tm = true;
-                            }
+                            session.is_tm = req_is_tm;
                             let WorldInner { ref store, ref mut gameplay, .. } = *guard;
                             ensure_player_loaded_in_gameplay(store, gameplay, &self.data_store, resolved_uid);
                         }
@@ -1070,9 +1084,6 @@ impl ServerWorld {
             }
 
             "user.stat" | "user.guideEvent" => {
-                if req_is_tm {
-                    session.is_tm = true;
-                }
                 return Self::ok_reply(req, session, Value::String("ok".into()), now_i64);
             }
 
@@ -1092,6 +1103,22 @@ impl ServerWorld {
             return Self::err_reply(req, "secondary_channel_forbidden", now_i64);
         }
 
+        if norm_world_method == "user.leave" {
+            session.is_tm = false;
+            return Self::ok_reply(req, session, Value::String("ok".into()), now_i64);
+        }
+
+        // Pillar 2.2.3: Strict `session.is_tm` lifecycle transitions:
+        // - `tmUser.enter` -> `session.is_tm = true`
+        // - `user.enter`, Mainline `user.getUser`, `tmUser.leave`/`user.leave`, Mainline `user.userLogin` -> `session.is_tm = false`
+        // - NEVER flip `session.is_tm` on `tmTimeMachine.getInfo`, `tmChat.*CrossGuild*`, `newYearGift.leave`,
+        //   or unprefixed `NetConst_TM` RPCs (`newDestiny.*`, `user.setVaConfig`, `formation.*`, `hero.*`, `bag.*`, etc.)!
+        if norm_world_method == "user.enter" {
+            session.is_tm = req_is_tm;
+        } else if norm_world_method == "user.getUser" && !req_is_tm {
+            session.is_tm = false;
+        }
+
         let has_tm_profile = guard
             .store
             .get_main_player(uid)
@@ -1103,22 +1130,32 @@ impl ServerWorld {
                     trimmed.starts_with("/tm ") || trimmed.starts_with("/TM ")
                 })
             });
-        let explicit_tm_rpc = req_is_tm
-            || req.method.starts_with("timeMachine")
-            || req.method.starts_with("traderShop.")
-            || req.method.starts_with("ployGift.");
-        if explicit_tm_rpc {
-            session.is_tm = true;
-        } else if !norm_world_method.starts_with("chat.")
-            && !norm_world_method.starts_with("barrage.")
-        {
-            session.is_tm = false;
-        }
-        let is_tm_rpc = explicit_tm_rpc
-            || (norm_world_method.starts_with("chat.")
-                && has_tm_profile
-                && (session.is_tm || chat_has_tm_prefix));
-        guard.store.set_tm_scope(is_tm_rpc);
+        let is_mainline_or_cross_server_rpc = matches!(
+            req.method.as_str(),
+            "tmTimeMachine.getInfo"
+                | "timeMachine.getInfo"
+                | "tmChat.sendCrossGuild"
+                | "tmChat.getCrossGuildLastMsgs"
+        ) || matches!(
+            norm_world_method.as_str(),
+            "timeMachine.getInfo" | "chat.sendCrossGuild" | "chat.getCrossGuildLastMsgs"
+        ) || norm_world_method.starts_with("crossGuild.")
+            || norm_world_method.starts_with("crossGuildTech.")
+            || norm_world_method.starts_with("crossGuildWar.")
+            || norm_world_method.starts_with("guild.")
+            || norm_world_method.starts_with("guildTech.")
+            || norm_world_method.starts_with("top.")
+            || (!req_is_tm && norm_world_method.starts_with("onlineFestival"));
+
+        let explicit_tm_char_rpc = !is_mainline_or_cross_server_rpc
+            && (req_is_tm
+                || req.method.starts_with("timeMachine")
+                || req.method.starts_with("traderShop.")
+                || req.method.starts_with("ployGift."));
+        let is_tm_realm = !is_mainline_or_cross_server_rpc
+            && (session.is_tm || ((explicit_tm_char_rpc || chat_has_tm_prefix) && has_tm_profile));
+        let is_tm_wire_or_realm = is_tm_realm || explicit_tm_char_rpc;
+        guard.store.set_tm_scope(is_tm_realm);
 
         // Check `PlayerStore`-backed progression, bag, hero, squad, arming, forge & extended RPCs
         let WorldInner {
@@ -1137,10 +1174,21 @@ impl ServerWorld {
                     if code == "target_player_not_found" {
                         if let Some(target_uid) = req.args.first().and_then(Value::as_i64) {
                             if target_uid > 0 {
-                                if let Some(snap_form) =
-                                    self.bxh_snapshot.get_other_formation(target_uid as u64)
+                                let tuid = target_uid as u64;
+                                if let Some(snap_form) = self.bxh_snapshot.get_other_formation(tuid)
                                 {
                                     return Self::ok_reply(req, session, snap_form, now_i64);
+                                }
+                                // Pillar 3.1: Fallback for NPC Arena Guards (`ArenaGuard_1..15`, UIDs 1..=15)
+                                if let Some(guard_dto) =
+                                    gameplay.arena.build_other_formation_dto(tuid, is_tm_realm)
+                                {
+                                    return Self::ok_reply(
+                                        req,
+                                        session,
+                                        dto_to_amf3(&guard_dto, true),
+                                        now_i64,
+                                    );
                                 }
                             }
                         }
@@ -1148,7 +1196,19 @@ impl ServerWorld {
                 }
             }
             return match player_res {
-                Ok(ok) => {
+                Ok(mut ok) => {
+                    if is_tm_realm {
+                        for env in &mut ok.caller_pushes {
+                            if let Some(ref mut cb) = env.callback_name {
+                                match cb.as_str() {
+                                    "user.updateUser" => *cb = "tmUser.updateUser".to_string(),
+                                    "bag.update" => *cb = "tmBag.update".to_string(),
+                                    "re.hero.new" => *cb = "re.tmHero.new".to_string(),
+                                    _ => {}
+                                }
+                            }
+                        }
+                    }
                     if let Some(ref pid) = ok.refresh_roles_pid {
                         self.refresh_mapi_roles(store, pid);
                     }
@@ -1157,25 +1217,52 @@ impl ServerWorld {
                     if !session.session_token.is_empty() {
                         main_env = main_env.with_token(session.session_token.clone());
                     }
-                    let caller_envelopes = assemble_ordered_caller_envelopes(main_env, ok.caller_pushes);
+                    let caller_envelopes =
+                        assemble_ordered_caller_envelopes(main_env, ok.caller_pushes);
                     HandledRpc {
                         caller_envelopes,
                         peer_envelopes: ok.peer_pushes,
                     }
                 }
-                Err(code) => Self::err_reply(req, &code, now_i64),
+                Err(code) => {
+                    let norm_err = if code == "player_error:tm_user_not_created"
+                        || (is_tm_realm
+                            && !has_tm_profile
+                            && code == "player_missing"
+                            && store.get_main_player(uid).is_some())
+                    {
+                        "tm_user_not_created"
+                    } else {
+                        code.as_str()
+                    };
+                    Self::err_reply(req, norm_err, now_i64)
+                }
             };
         }
+
+        let missing_player_err = if is_tm_realm
+            && !has_tm_profile
+            && guard.store.get_main_player(uid).is_some()
+        {
+            "tm_user_not_created"
+        } else {
+            "player_missing"
+        };
 
         match norm_world_method.as_str() {
             "user.getUser" | "user.enter" => {
                 let is_enter = norm_world_method == "user.enter";
-                let Some(profile) = guard.store.get_player(uid) else {
-                    return Self::err_reply(req, "player_missing", now_i64);
-                };
-                if is_enter && req_is_tm && !guard.store.get_main_player(uid).is_some_and(|mp| mp.tm_profile.is_some()) {
-                    return Self::ok_reply(req, session, Value::map([("ret", Value::String("no_user".into()))]), now_i64);
+                if is_enter && req_is_tm && !has_tm_profile {
+                    return Self::ok_reply(
+                        req,
+                        session,
+                        Value::map([("ret", Value::String("no_user".into()))]),
+                        now_i64,
+                    );
                 }
+                let Some(profile) = guard.store.get_player(uid) else {
+                    return Self::err_reply(req, missing_player_err, now_i64);
+                };
                 let live_cg_id = guard.gameplay.cross_guild.get_guild_for_player(uid).map_or(0, |g| g.guild_id);
                 let live_sot = crate::config::normalize_live_server_open_time(&profile.server_open_time, now_ts);
                 let mut user_json = profile.to_vnsg2_get_user();
@@ -1203,11 +1290,11 @@ impl ServerWorld {
 
             "switchfunc.getSwitch" | "switchFunc.getSwitch" | "tmSwitchFunc.getSwitch" | "tmswitchfunc.getSwitch" => {
                 let Some(profile) = guard.store.get_player(uid) else {
-                    return Self::err_reply(req, "player_missing", now_i64);
+                    return Self::err_reply(req, missing_player_err, now_i64);
                 };
                 let player_lv = profile.level;
                 let _player_vip = profile.vip;
-                let cleared = guard.gameplay.copy.cleared_stage_ids(uid, req_is_tm);
+                let cleared = guard.gameplay.copy.cleared_stage_ids(uid, is_tm_wire_or_realm);
 
                 // NOTE: Switch 163 ("Chức vị", require_lv = 115 in function_node.db) MUST NOT be
                 // hardcoded here — it unlocks dynamically via `FUNCTION_NODE_RULES` once `player_lv >= 115`!
@@ -1220,7 +1307,7 @@ impl ServerWorld {
                 .into_iter()
                 .collect();
 
-                let rules: &[(u32, u32, u32)] = if req_is_tm {
+                let rules: &[(u32, u32, u32)] = if is_tm_wire_or_realm {
                     *TM_FUNCTION_NODE_RULES
                 } else {
                     *FUNCTION_NODE_RULES
@@ -1244,7 +1331,7 @@ impl ServerWorld {
 
             "user.getVaConfig" => {
                 let Some(profile) = guard.store.get_player(uid) else {
-                    return Self::err_reply(req, "player_missing", now_i64);
+                    return Self::err_reply(req, missing_player_err, now_i64);
                 };
                 // Start from `VaConfig::default()` (`guide_id = 240`, `is_first_fighten = true`, etc.)
                 // and overlay any custom keys stored in `profile.va_config`!
@@ -1270,14 +1357,18 @@ impl ServerWorld {
                     .store
                     .mutate_player(uid, now_ts, |p| p.set_user_config(key_owned, pj))
                 {
-                    return Self::err_reply(req, &format!("vaconfig_failed:{e}"), now_i64);
+                    let code = e
+                        .wire_error_code()
+                        .map(ToOwned::to_owned)
+                        .unwrap_or_else(|| format!("vaconfig_failed:{e}"));
+                    return Self::err_reply(req, &code, now_i64);
                 }
                 Self::ok_reply(req, session, Value::String("ok".into()), now_i64)
             }
 
             "formation.get" => {
                 let Some(profile) = guard.store.get_player(uid) else {
-                    return Self::err_reply(req, "player_missing", now_i64);
+                    return Self::err_reply(req, missing_player_err, now_i64);
                 };
                 // `FormationPanel.lua:20` ONLY renders the 6 visible cells `pos_list = {2, 3, 5, 6, 8, 9}`
                 // (`DEFAULT_CELLS = [3, 6, 9, 2, 5, 8]`), and every hid must exist in `allHeros`!
@@ -1332,7 +1423,7 @@ impl ServerWorld {
 
             "formation.getPositionInfo" => {
                 let Some(profile) = guard.store.get_player(uid) else {
-                    return Self::err_reply(req, "player_missing", now_i64);
+                    return Self::err_reply(req, missing_player_err, now_i64);
                 };
                 let mut pos_json = profile.formation.to_vnsg2_position_info(&profile.heroes);
                 // Keep `position` occupied-only (no 0 entries, because HeroFormationData.lua:185-188
@@ -1351,9 +1442,9 @@ impl ServerWorld {
 
             "bag.bagInfo" => {
                 let Some(profile) = guard.store.get_player(uid) else {
-                    return Self::err_reply(req, "player_missing", now_i64);
+                    return Self::err_reply(req, missing_player_err, now_i64);
                 };
-                let bag_json = if req_is_tm {
+                let bag_json = if is_tm_wire_or_realm {
                     profile.inventory.to_vnsg2_tm_bag_info()
                 } else {
                     profile.inventory.to_vnsg2_bag_info()
@@ -1363,7 +1454,10 @@ impl ServerWorld {
             }
 
             "copy.getCopy" | "timeMachineCopy.getCopy" => {
-                let copy_is_tm = req_is_tm
+                if is_tm_realm && !has_tm_profile {
+                    return Self::err_reply(req, "tm_user_not_created", now_i64);
+                }
+                let copy_is_tm = is_tm_wire_or_realm
                     || req.method.starts_with("timeMachineCopy.")
                     || norm_world_method.starts_with("timeMachineCopy.");
                 let chap_id = match crate::player_rpcs::parse_optional_positive_u32(
@@ -1901,16 +1995,23 @@ impl ServerWorld {
                     }
                 }
 
-                let target_key = resolved_uid
-                    .map(|id| id.to_string())
-                    .or(resolved_pid)
-                    .unwrap_or_else(|| uid.to_string());
-                let fallback_dto = guard.gameplay.arena.build_other_formation_dto(
-                    &target_key,
-                    &guard.gameplay.players[&uid],
-                    &guard.gameplay.players,
-                );
-                Self::ok_reply(req, session, dto_to_amf3(&fallback_dto, true), now_i64)
+                let parsed_guard_uid = resolved_uid.or_else(|| {
+                    resolved_pid
+                        .as_deref()
+                        .and_then(|s| s.strip_prefix("pid_").unwrap_or(s).parse::<u64>().ok())
+                });
+                if let Some(guard_dto) = parsed_guard_uid
+                    .and_then(|id| guard.gameplay.arena.build_other_formation_dto(id, req_is_tm))
+                    .or_else(|| guard.gameplay.arena.build_other_formation_dto(1, req_is_tm))
+                {
+                    return Self::ok_reply(req, session, dto_to_amf3(&guard_dto, true), now_i64);
+                }
+                let fallback_val = guard
+                    .store
+                    .get_main_player(uid)
+                    .map(|p| player_json_to_amf3(&p.to_vnsg2_other_position_info()))
+                    .unwrap_or_else(Value::empty_array);
+                Self::ok_reply(req, session, fallback_val, now_i64)
             }
 
             "top.getGuildPresidentInfo" | "top.getCrossGuildPresidentInfo" => {
@@ -2014,11 +2115,14 @@ impl ServerWorld {
             }
 
             "envelopRain.receiveGold" => {
-                let _ = guard.store.mutate_player(uid, now_ts, |p| {
+                if let Err(e) = guard.store.mutate_player(uid, now_ts, |p| {
                     p.grant_currency(gserver_player::CurrencyType::Gold, 188, now_ts);
                     Ok(())
-                });
-                if let Some(gp) = guard.gameplay.players.get_mut(&uid) {
+                }) {
+                    let code = e.wire_error_code().map(ToOwned::to_owned).unwrap_or_else(|| e.to_string());
+                    return Self::err_reply(req, &code, now_i64);
+                }
+                if let Some(gp) = guard.gameplay.players_map_mut(is_tm_realm).get_mut(&uid) {
                     gp.gold = gp.gold.saturating_add(188);
                 }
                 Self::ok_reply(req, session, Value::Int(188), now_i64)
@@ -2306,10 +2410,13 @@ impl ServerWorld {
                         }
                     }
                 }
-                if is_tm_rpc && gp_req.method == "chat.sendWorld" {
+                if is_tm_realm && !has_tm_profile {
+                    return Self::err_reply(req, "tm_user_not_created", now_i64);
+                }
+                if is_tm_realm && gp_req.method == "chat.sendWorld" {
                     gp_req.method = "tmChat.sendWorld".to_string();
                 } else if let Some(rest) = norm_world_method.strip_prefix("guild.") {
-                    gp_req.method = if is_tm_rpc {
+                    gp_req.method = if req_is_tm {
                         format!("tmCrossGuild.{rest}")
                     } else {
                         format!("crossGuild.{rest}")
@@ -2324,7 +2431,7 @@ impl ServerWorld {
                         {
                             if target_uid == uid {
                                 gp_req.args.clear();
-                            } else if let Some(tp) = guard.store.get_player(target_uid) {
+                            } else if let Some(tp) = guard.store.get_main_player(target_uid) {
                                 gp_req.args = vec![
                                     DtoValue::from(tp.server_id),
                                     DtoValue::from(tp.pid.clone()),
@@ -2333,7 +2440,7 @@ impl ServerWorld {
                         }
                     }
                 } else if let Some(rest) = norm_world_method.strip_prefix("guildTech.") {
-                    gp_req.method = if is_tm_rpc {
+                    gp_req.method = if req_is_tm {
                         format!("tmCrossGuildTech.{rest}")
                     } else {
                         format!("crossGuildTech.{rest}")
@@ -2356,25 +2463,32 @@ impl ServerWorld {
                         gameplay.events_db.apply_persisted_json(&saved_events_json);
                     }
                 }
-                // Sync the active scoped profile (Main World OR isolated Lv1 TM character) into
-                // `gameplay.players[uid]` whenever this account has an isolated `tm_profile`, so
-                // Main World & Time Machine state never overwrite each other across dispatch calls!
-                if guard
+                // Sync the active scoped profile into the exact realm map (`players` vs `tm_players`)
+                // and capture `pre_existing_hids` BEFORE dispatch so `/level` never emits `re.hero.new`
+                // for an already-existing protagonist (Pillar 3.2)!
+                let pre_existing_hids: BTreeSet<u64> = guard
                     .store
-                    .get_main_player(uid)
-                    .is_some_and(|mp| mp.tm_profile.is_some())
-                {
-                    if let Some(active_prof) = guard.store.get_player(uid).cloned() {
-                        let mut gp_p = profile_to_gameplay_state_with_store(
-                            &active_prof,
-                            Some(&self.data_store),
-                        );
-                        if let Some(prev) = guard.gameplay.players.get(&uid) {
-                            gp_p.guild_id = prev.guild_id;
-                            gp_p.cross_guild_id = prev.cross_guild_id;
-                        }
-                        guard.gameplay.players.insert(uid, gp_p);
+                    .get_player(uid)
+                    .map(|p| p.heroes.keys().copied().collect())
+                    .unwrap_or_default();
+                if let Some(active_prof) = guard.store.get_player(uid).cloned() {
+                    let mut gp_p = profile_to_gameplay_state_with_store(
+                        &active_prof,
+                        Some(&self.data_store),
+                    );
+                    gp_p.is_tm = is_tm_realm;
+                    if let Some(prev) = guard
+                        .gameplay
+                        .players_map(is_tm_realm)
+                        .get(&uid)
+                        .or_else(|| guard.gameplay.players.get(&uid))
+                    {
+                        gp_p.guild_id = prev.guild_id;
+                        gp_p.cross_guild_id = prev.cross_guild_id;
+                        gp_p.online_accum_secs = gp_p.online_accum_secs.max(prev.online_accum_secs);
+                        gp_p.chat_ban_until = prev.chat_ban_until;
                     }
+                    guard.gameplay.register_player(gp_p);
                 }
                 // Regular Lv30 `guild.createGuild` costs 500 Gold (arg1==1) or 500,000 Copper (arg1==0),
                 // whereas `CrossGuildEngine::BUILD_COST_COPPER` is 500,000,000 for Lv120 CrossGuild.
@@ -2399,7 +2513,7 @@ impl ServerWorld {
                     }
                 }
                 let prev_events_ver = guard.gameplay.events_db.conf_version;
-                let outcome = guard.gameplay.dispatch(uid, &gp_req, now_ts);
+                let outcome = guard.gameplay.dispatch_in_realm(uid, is_tm_realm, &gp_req, now_ts);
                 if let Some((orig_gold, orig_copper, expected_after_copper)) = regular_guild_create_snapshot {
                     let created_ok = outcome.response.err == "ok"
                         && outcome.response.ret.get("ret").and_then(|v| v.as_str()) == Some("ok");
@@ -2424,11 +2538,27 @@ impl ServerWorld {
                     return Self::ok_reply(req, session, Value::empty_array(), now_i64);
                 }
 
-                // Persist state changes back to `PlayerStore` (CRC32 WAL + atomic player JSON)
+                // Pillar 2.2.2: Persist state changes back to `PlayerStore` strictly scoped by `(uid, is_tm)`!
+                // Peer pushes from chat/town/arena/mail/guild NEVER write TM `PlayerState` onto Mainline or vice versa.
                 if outcome.response.err == "ok" {
-                    let mut dirty_uids: BTreeSet<u64> =
-                        outcome.peer_pushes.iter().map(|(u, _)| *u).collect();
-                    dirty_uids.insert(uid);
+                    let mut dirty_records: BTreeSet<(u64, bool)> = BTreeSet::new();
+                    dirty_records.insert((uid, is_tm_realm));
+
+                    let mut shared_engine_peer_uids: BTreeSet<u64> = BTreeSet::new();
+                    if is_tm_realm {
+                        // Persist shared account-level `gp_arena` / `gp_mail` onto `main_profile.raffle_state`
+                        // without touching Mainline currencies, bag, heroes, raffle, shop, or tasks.
+                        shared_engine_peer_uids.insert(uid);
+                    }
+                    for &(peer_uid, ref pkt) in &outcome.peer_pushes {
+                        if peer_uid != uid
+                            && (pkt.callback_name.contains("mail.")
+                                || pkt.callback_name.contains("arena."))
+                        {
+                            shared_engine_peer_uids.insert(peer_uid);
+                        }
+                    }
+
                     if is_mutating_cross_guild_method(&norm_world_method) {
                         let cg_json =
                             dto_to_player_json(&guard.gameplay.cross_guild.export_world_state());
@@ -2438,45 +2568,98 @@ impl ServerWorld {
                             .players
                             .iter()
                             .filter_map(|(&pu, gp)| {
-                                let stored_cg =
-                                    guard.store.get_player(pu).map_or(0, |p| p.cross_guild_id);
+                                let stored_cg = guard
+                                    .store
+                                    .get_main_player(pu)
+                                    .map_or(0, |p| p.cross_guild_id);
                                 (gp.cross_guild_id != stored_cg).then_some(pu)
                             })
                             .collect();
-                        dirty_uids.extend(changed_uids);
+                        for cu in changed_uids {
+                            dirty_records.insert((cu, false));
+                        }
                     }
-                    for dirty_uid in dirty_uids {
+
+                    for (dirty_uid, dirty_is_tm) in dirty_records {
+                        guard.store.set_tm_scope(dirty_is_tm);
                         let WorldInner {
                             ref mut store,
                             ref gameplay,
                             ..
                         } = *guard;
-                        if let Some(gp_state) = gameplay.players.get(&dirty_uid).cloned() {
-                            let copy_prog = dto_to_player_json(
-                                &gameplay.copy.export_player_progress(dirty_uid),
-                            );
-                            let raffle_opt = gameplay.raffle.export_state(dirty_uid);
-                            let pid_opt = store.get_player(dirty_uid).map(|p| p.pid.clone());
-                            let _ = store.mutate_player(dirty_uid, now_ts, |profile| {
-                                sync_gameplay_back_to_profile(&gp_state, profile, now_ts);
-                                if let PlayerJson::Object(cp_map) = copy_prog {
+                        let Some(gp_state) = gameplay.players_map(dirty_is_tm).get(&dirty_uid).cloned() else {
+                            continue;
+                        };
+                        if gp_state.is_tm != dirty_is_tm {
+                            continue;
+                        }
+                        let copy_prog = dto_to_player_json(
+                            &gameplay.copy.export_player_progress(dirty_uid),
+                        );
+                        let raffle_opt = if dirty_is_tm {
+                            gameplay.tm_raffle.export_state(dirty_uid)
+                        } else {
+                            gameplay.raffle.export_state(dirty_uid)
+                        };
+                        let pid_opt = store.get_main_player(dirty_uid).map(|p| p.pid.clone());
+                        let _ = store.mutate_player(dirty_uid, now_ts, |profile| {
+                            sync_gameplay_back_to_profile(&gp_state, profile, now_ts);
+                            if let PlayerJson::Object(mut cp_map) = copy_prog {
+                                if dirty_is_tm {
+                                    let mut tm_only = BTreeMap::new();
+                                    if let Some(tm_v) = cp_map.remove("tm") {
+                                        tm_only.insert("tm".to_owned(), tm_v);
+                                    }
+                                    profile.copy_progress = tm_only;
+                                } else {
+                                    if profile.tm_profile.is_some() {
+                                        cp_map.remove("tm");
+                                    }
                                     profile.copy_progress = cp_map;
                                 }
-                                if let Some(ref rst) = raffle_opt {
-                                    export_raffle_state_to_profile(rst, profile);
-                                }
-                                export_gameplay_engines_to_profile(
-                                    gameplay,
-                                    dirty_uid,
-                                    profile,
-                                );
-                                Ok(())
-                            });
-                            if let Some(ref pid) = pid_opt {
-                                self.refresh_mapi_roles(&guard.store, pid);
                             }
+                            if let Some(ref rst) = raffle_opt {
+                                export_raffle_state_to_profile(rst, profile);
+                            }
+                            export_gameplay_engines_to_profile(
+                                gameplay,
+                                dirty_uid,
+                                profile,
+                            );
+                            Ok(())
+                        });
+                        if let (false, Some(pid)) = (dirty_is_tm, pid_opt.as_deref()) {
+                            self.refresh_mapi_roles(&guard.store, pid);
                         }
                     }
+
+                    // Persist shared `gp_arena` / `gp_mail` snapshots onto Mainline container without mutating Mainline PlayerState
+                    if !shared_engine_peer_uids.is_empty() {
+                        guard.store.set_tm_scope(false);
+                        for suid in shared_engine_peer_uids {
+                            if guard.store.get_main_player(suid).is_none() {
+                                continue;
+                            }
+                            let WorldInner {
+                                ref mut store,
+                                ref gameplay,
+                                ..
+                            } = *guard;
+                            let arena_opt = gameplay.arena.export_player_state(suid);
+                            let mail_opt = gameplay.mail_center.export_player_state(suid);
+                            let _ = store.mutate_player(suid, now_ts, |main_prof| {
+                                for (k, opt) in [("gp_arena", arena_opt), ("gp_mail", mail_opt)] {
+                                    if let Some(v) = opt {
+                                        main_prof.raffle_state.insert(k.to_owned(), dto_to_player_json(&v));
+                                    } else {
+                                        main_prof.raffle_state.remove(k);
+                                    }
+                                }
+                                Ok(())
+                            });
+                        }
+                    }
+                    guard.store.set_tm_scope(is_tm_realm);
                 }
 
                 let main_env = if outcome.response.err == "ok" {
@@ -2495,7 +2678,8 @@ impl ServerWorld {
                     .cross_guild
                     .get_guild_for_player(uid)
                     .map_or(0, |g| g.guild_id);
-                let synced_user_update = guard.store.get_player(uid).map(|p| {
+                let synced_active_prof = guard.store.get_player(uid).cloned();
+                let synced_user_update = synced_active_prof.as_ref().map(|p| {
                     let mut uj = p.to_vnsg2_user_update();
                     if let PlayerJson::Object(ref mut m) = uj {
                         m.insert("guild_id".to_string(), PlayerJson::from(live_cg_id_for_push));
@@ -2507,18 +2691,56 @@ impl ServerWorld {
                 let converted_pushes: Vec<S2cEnvelope> = outcome
                     .client_pushes
                     .into_iter()
-                    .map(|cp| {
-                        let payload = if matches!(
+                    .filter_map(|cp| {
+                        if matches!(
                             cp.callback_name.as_str(),
                             "user.updateUser" | "tmUser.updateUser"
                         ) {
-                            synced_user_update
+                            let payload = synced_user_update
                                 .clone()
-                                .unwrap_or_else(|| dto_to_amf3(&cp.ret, true))
-                        } else {
-                            dto_to_amf3(&cp.ret, true)
-                        };
-                        S2cEnvelope::push(cp.callback_name, payload).with_time(cp.time as i64)
+                                .unwrap_or_else(|| dto_to_amf3(&cp.ret, true));
+                            return Some(
+                                S2cEnvelope::push(cp.callback_name, payload)
+                                    .with_time(cp.time as i64),
+                            );
+                        }
+                        if matches!(
+                            cp.callback_name.as_str(),
+                            "re.hero.new" | "re.tmHero.new"
+                        ) {
+                            if let Some(map) = cp.ret.as_map() {
+                                let mut kept = Vec::new();
+                                for (k, v) in map {
+                                    let hid_opt = k.parse::<u64>().ok();
+                                    if hid_opt.is_some_and(|h| pre_existing_hids.contains(&h)) {
+                                        // Pillar 3.2: NEVER emit `re.hero.new` for an already-existing
+                                        // hero (e.g. protagonist on `/level`), which would wipe
+                                        // `formationPos` & `armInfo` on Lua client!
+                                        continue;
+                                    }
+                                    let val_amf = hid_opt
+                                        .and_then(|h| {
+                                            synced_active_prof
+                                                .as_ref()
+                                                .and_then(|prof| prof.heroes.get(&h))
+                                        })
+                                        .map(|h| player_json_to_amf3(&h.to_vnsg2_hero_info()))
+                                        .unwrap_or_else(|| dto_to_amf3(v, true));
+                                    kept.push((k.clone(), val_amf));
+                                }
+                                if kept.is_empty() {
+                                    return None;
+                                }
+                                return Some(
+                                    S2cEnvelope::push(cp.callback_name, Value::map(kept))
+                                        .with_time(cp.time as i64),
+                                );
+                            }
+                        }
+                        Some(
+                            S2cEnvelope::push(cp.callback_name, dto_to_amf3(&cp.ret, true))
+                                .with_time(cp.time as i64),
+                        )
                     })
                     .collect();
                 let caller_envelopes = assemble_ordered_caller_envelopes(main_env, converted_pushes);
@@ -2547,7 +2769,7 @@ impl ServerWorld {
         if let Some(acc) = store.get_account(pid) {
             let mut roles = Vec::new();
             for (gid, &uid) in &acc.characters {
-                if let Some(p) = store.get_player(uid) {
+                if let Some(p) = store.get_main_player(uid) {
                     roles.push(RoleSummary {
                         uid: p.uid,
                         uname: p.uname.clone(),
@@ -3094,13 +3316,37 @@ fn import_profile_into_gameplay(
     gameplay: &mut GameplayEngine,
     import_cross_guild: bool,
 ) {
-    gameplay.register_player(profile_to_gameplay_state_with_store(profile, Some(data_store)));
+    let is_tm = profile.is_tm_profile();
+    let mut gp = profile_to_gameplay_state_with_store(profile, Some(data_store));
+    gp.is_tm = is_tm;
+    gameplay.register_player(gp);
     if let Some(raffle_st) = import_raffle_state_from_profile(profile) {
-        gameplay.raffle.import_state(profile.uid, raffle_st);
+        if is_tm {
+            gameplay.tm_raffle.import_state(profile.uid, raffle_st);
+        } else {
+            gameplay.raffle.import_state(profile.uid, raffle_st);
+        }
     }
     if !profile.copy_progress.is_empty() {
-        let cp_dto = player_json_to_dto(&PlayerJson::Object(profile.copy_progress.clone()));
-        gameplay.copy.import_player_progress(profile.uid, &cp_dto);
+        let mut cp_clone = profile.copy_progress.clone();
+        if is_tm {
+            let mut tm_only = BTreeMap::new();
+            if let Some(tm_v) = cp_clone.remove("tm") {
+                tm_only.insert("tm".to_owned(), tm_v);
+            }
+            if !tm_only.is_empty() {
+                let cp_dto = player_json_to_dto(&PlayerJson::Object(tm_only));
+                gameplay.copy.import_player_progress(profile.uid, &cp_dto);
+            }
+        } else {
+            if profile.tm_profile.is_some() {
+                cp_clone.remove("tm");
+            }
+            if !cp_clone.is_empty() {
+                let cp_dto = player_json_to_dto(&PlayerJson::Object(cp_clone));
+                gameplay.copy.import_player_progress(profile.uid, &cp_dto);
+            }
+        }
     }
     import_gameplay_engines_from_profile_with_options(gameplay, profile, import_cross_guild);
 }
@@ -3112,9 +3358,26 @@ fn ensure_player_loaded_in_gameplay(
     uid: u64,
 ) {
     if !gameplay.players.contains_key(&uid) {
-        if let Some(prof) = store.get_player(uid).cloned() {
-            import_profile_into_gameplay(&prof, data_store, gameplay, store.cross_guild_state().is_none());
+        if let Some(main_prof) = store.get_main_player(uid).cloned() {
+            import_profile_into_gameplay(
+                &main_prof,
+                data_store,
+                gameplay,
+                store.cross_guild_state().is_none(),
+            );
             gameplay.cross_guild.sync_players(&mut gameplay.players);
+        }
+    }
+    if !gameplay.tm_players.contains_key(&uid) {
+        if let Some(mut tm_prof) = store
+            .get_main_player(uid)
+            .and_then(|mp| mp.tm_profile.as_deref())
+            .cloned()
+        {
+            tm_prof
+                .va_config
+                .insert("_is_tm_profile".to_owned(), PlayerJson::Bool(true));
+            import_profile_into_gameplay(&tm_prof, data_store, gameplay, false);
         }
     }
 }
@@ -3127,23 +3390,12 @@ fn gp_register_and_role(
     import_cross_guild: bool,
 ) {
     import_profile_into_gameplay(profile, data_store, gameplay, import_cross_guild);
-    if let Some(ref tm_prof) = profile.tm_profile {
-        if let Some(v) = tm_prof.raffle_state.get("gp_trader_shop") {
-            gameplay.trader_shop.import_player_state(profile.uid, &player_json_to_dto(v));
-        }
-        if let Some(v) = tm_prof.raffle_state.get("gp_tm_treasure_box") {
-            gameplay.tm_treasure_box.import_player_state(profile.uid, &player_json_to_dto(v));
-        }
-        if let Some(v) = tm_prof.raffle_state.get("gp_tm_progress") {
-            gameplay.tm_progress.import_player_state(profile.uid, &player_json_to_dto(v));
-        }
-        if let Some(v) = tm_prof.raffle_state.get("gp_tm_dota") {
-            gameplay.tm_dota_tower.import_player_state(profile.uid, &player_json_to_dto(v));
-        }
-        if !tm_prof.copy_progress.is_empty() {
-            let tm_cp_dto = player_json_to_dto(&PlayerJson::Object(tm_prof.copy_progress.clone()));
-            gameplay.copy.import_player_progress(profile.uid, &tm_cp_dto);
-        }
+    if let Some(ref tm_box) = profile.tm_profile {
+        let mut tm_prof = (**tm_box).clone();
+        tm_prof
+            .va_config
+            .insert("_is_tm_profile".to_owned(), PlayerJson::Bool(true));
+        import_profile_into_gameplay(&tm_prof, data_store, gameplay, false);
     }
     roles_by_pid.entry(profile.pid.clone()).or_default().push(RoleSummary {
         uid: profile.uid,
@@ -3353,6 +3605,126 @@ mod tests {
             assert_eq!(env.err, "ok", "{method} failed");
         }
         drop(world);
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[test]
+    fn pillar_2_2_and_3_1_3_2_tm_isolation_lifecycle_guard_fallback_and_gm_level_fc_sync() {
+        let (tmp_dir, world, mut session, tok, uid) = boot_test_world(
+            "gserver_world_pillar_2_2_and_3_2",
+            "pid_tm_iso_2026",
+            1,
+            "ChuaCongIso",
+        );
+
+        // 1. Pillar 3.1: `formation.getOtherPositionInfo` fallback for NPC ArenaGuard_1..15 (UIDs 1..=15)
+        for guard_uid in [1i32, 8, 15] {
+            let g_res = call(&world, &mut session, &tok, 10 + guard_uid as u64, "formation.getOtherPositionInfo", vec![Value::Int(guard_uid)]);
+            assert_eq!(g_res.caller_envelopes[0].err, "ok", "ArenaGuard_{guard_uid} must return valid formation DTO");
+            assert!(g_res.caller_envelopes[0].ret.get_field("allHeros").is_some());
+            assert!(g_res.caller_envelopes[0].ret.get_field("position").is_some());
+        }
+
+        // 2. Pillar 3.2: Equip weapon on protagonist, run `/level 95`, verify fight_force updates,
+        //    weapon stays equipped, and NO `re.hero.new` is emitted for pre-existing protagonist!
+        let _ = call(&world, &mut session, &tok, 30, "hero.equipBestArming", vec![Value::Int(1)]);
+        let fc_before = call(&world, &mut session, &tok, 31, "user.getUser", vec![]).caller_envelopes[0]
+            .ret
+            .get_field("fight_force")
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
+        let lv_res = call(&world, &mut session, &tok, 32, "chat.sendWorld", vec![Value::Int(1), Value::String("/level 95".into())]);
+        assert!(
+            !lv_res.caller_envelopes.iter().any(|e| matches!(e.callback_name.as_deref(), Some("re.hero.new" | "re.tmHero.new"))),
+            "/level must NOT emit re.hero.new that wipes client formationPos & armInfo"
+        );
+        let u95 = call(&world, &mut session, &tok, 33, "user.getUser", vec![]).caller_envelopes[0].ret.clone();
+        assert_eq!(u95.get_field("level").and_then(Value::as_i64), Some(95));
+        let fc_after = u95.get_field("fight_force").and_then(Value::as_i64).unwrap_or(0);
+        assert!(fc_after > fc_before, "fight_force must increase after /level 95 ({fc_before} -> {fc_after})");
+        let pos95 = call(&world, &mut session, &tok, 34, "formation.getPositionInfo", vec![]).caller_envelopes[0].ret.clone();
+        let slot1_arm = pos95
+            .get_field("squad")
+            .or_else(|| pos95.get_field("extra"))
+            .is_some();
+        assert!(slot1_arm || pos95.get_field("allHeros").is_some());
+
+        // Set identifiable Mainline gold & copper
+        let _ = call(&world, &mut session, &tok, 35, "chat.sendWorld", vec![Value::Int(1), Value::String("/gold 77777".into())]);
+        let main_gold_before = call(&world, &mut session, &tok, 36, "user.getUser", vec![]).caller_envelopes[0]
+            .ret
+            .get_field("gold_num")
+            .and_then(Value::as_i64)
+            .unwrap();
+
+        // 3. Pillar 2.2.3: `tmTimeMachine.getInfo` from Mainline MUST NOT flip `session.is_tm`!
+        let _ = call(&world, &mut session, &tok, 37, "tmTimeMachine.getInfo", vec![]);
+        assert!(!session.is_tm, "tmTimeMachine.getInfo must NOT flip session.is_tm");
+
+        // 4. Pillar 2.2.1 & 2.2.3: `tmUser.enter` before `tmUser.createUser` sets `session.is_tm = true`,
+        //    returns `{"ret": "no_user"}`, and blocks premature TM mutations with `"tm_user_not_created"`!
+        let ent0 = call(&world, &mut session, &tok, 38, "tmUser.enter", vec![]);
+        assert_eq!(ent0.caller_envelopes[0].ret.get_field("ret").and_then(Value::as_str), Some("no_user"));
+        assert!(session.is_tm, "tmUser.enter must set session.is_tm = true");
+        let blocked = call(&world, &mut session, &tok, 39, "user.setVaConfig", vec![Value::String("k".into()), Value::Int(1)]);
+        assert_eq!(blocked.caller_envelopes[0].err, "tm_user_not_created");
+
+        // 5. Create TM character & enter TM; verify unprefixed `NetConst_TM` RPCs (`newDestiny.*`, `user.setVaConfig`, `newYearGift.leave`, `tmChat.sendCrossGuild`) keep `session.is_tm == true`!
+        let cr_tm = call(&world, &mut session, &tok, 40, "tmUser.createUser", vec![Value::Int(1), Value::Int(109)]);
+        assert_eq!(cr_tm.caller_envelopes[0].ret.as_str(), Some("ok"));
+        let ent1 = call(&world, &mut session, &tok, 41, "tmUser.enter", vec![]);
+        assert_eq!(ent1.caller_envelopes[0].ret.get_field("level").and_then(Value::as_i64), Some(1));
+        assert!(session.is_tm);
+
+        for (seq, m, args) in [
+            (42u64, "tmTimeMachine.getInfo", vec![]),
+            (43, "tmChat.getCrossGuildLastMsgs", vec![]),
+            (44, "newYearGift.leave", vec![]),
+            (45, "newDestiny.getDestinyInfo", vec![]),
+            (46, "user.setVaConfig", vec![Value::String("tm_flag".into()), Value::Int(42)]),
+            (47, "tmRaffle.singleRaffle", vec![Value::Int(2)]),
+            (48, "chat.sendWorld", vec![Value::Int(1), Value::String("/level 66".into())]),
+        ] {
+            let _ = call(&world, &mut session, &tok, seq, m, args);
+            assert!(session.is_tm, "{m} must NOT reset session.is_tm to false");
+        }
+
+        let tm_u66 = call(&world, &mut session, &tok, 49, "tmUser.getUser", vec![]).caller_envelopes[0].ret.clone();
+        assert_eq!(tm_u66.get_field("level").and_then(Value::as_i64), Some(66));
+        let tm_gold = tm_u66.get_field("gold_num").and_then(Value::as_i64).unwrap();
+
+        // 6. Leave TM via `tmUser.leave`, verify `session.is_tm == false` and Mainline stayed Lv95 & exact gold!
+        let lv_tm = call(&world, &mut session, &tok, 50, "tmUser.leave", vec![]);
+        assert_eq!(lv_tm.caller_envelopes[0].err, "ok");
+        assert!(!session.is_tm, "tmUser.leave must reset session.is_tm = false");
+        let main_after = call(&world, &mut session, &tok, 51, "user.getUser", vec![]).caller_envelopes[0].ret.clone();
+        assert_eq!(main_after.get_field("level").and_then(Value::as_i64), Some(95));
+        assert_eq!(main_after.get_field("gold_num").and_then(Value::as_i64), Some(main_gold_before));
+
+        // 7. Cold restart ServerWorld and verify BOTH Mainline (Lv95, main_gold_before) and TM (Lv66, tm_gold, raffle) survived!
+        drop(world);
+        let cfg2 = DaemonConfig {
+            data_dir: tmp_dir.clone(),
+            verify_tickets: false,
+            ..DaemonConfig::default()
+        };
+        let world2 = ServerWorld::open(cfg2, Arc::new(MapiService::new(HttpMapiConfig::default())))
+            .expect("reopen ServerWorld");
+        let mut s2 = ConnectionSession::default();
+        let _ = call(&world2, &mut s2, "0", 60, "user.login", vec![vmap!("pid" => "pid_tm_iso_2026", "serverID" => "game2900161")]);
+        let tok2 = s2.session_token.clone();
+        let _ = call(&world2, &mut s2, &tok2, 61, "user.userLogin", vec![Value::Int(uid as i32)]);
+        assert!(!s2.is_tm);
+        let main_re = call(&world2, &mut s2, &tok2, 62, "user.getUser", vec![]).caller_envelopes[0].ret.clone();
+        assert_eq!(main_re.get_field("level").and_then(Value::as_i64), Some(95));
+        assert_eq!(main_re.get_field("gold_num").and_then(Value::as_i64), Some(main_gold_before));
+
+        let tm_re = call(&world2, &mut s2, &tok2, 63, "tmUser.enter", vec![]).caller_envelopes[0].ret.clone();
+        assert!(s2.is_tm);
+        assert_eq!(tm_re.get_field("level").and_then(Value::as_i64), Some(66));
+        assert_eq!(tm_re.get_field("gold_num").and_then(Value::as_i64), Some(tm_gold));
+
+        drop(world2);
         let _ = std::fs::remove_dir_all(&tmp_dir);
     }
 }

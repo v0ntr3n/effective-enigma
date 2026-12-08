@@ -268,6 +268,69 @@ LazyBootAccelerator.EAGER_LISTENER_TM_SLOTS={
 ["treasureData"]=true,
 ["ployData"]=true,
 }
+local function _getTMContextLoaded()
+local ctx=package.loaded["core.TMContext"]or package.loaded["core/TMContext"]or rawget(_G,"TMContext")
+if type(ctx)=="table"then return ctx end
+return nil
+end
+local function _runWithMainGlobals(fn)
+local ctx=_getTMContextLoaded()
+if ctx and type(ctx.withMainGlobals)=="function"then
+return ctx.withMainGlobals(fn)
+end
+return fn()
+end
+local function _runInProtectedTMContext(fn)
+local ctx=_getTMContextLoaded()
+if not ctx then
+return fn()
+end
+local wasActive=ctx.isActive()
+if not wasActive then
+ctx.enter()
+end
+local ok,res=xpcall(function()
+if type(ctx.withProtectedMainlinePushes)=="function"then
+return ctx.withProtectedMainlinePushes(fn)
+end
+return fn()
+end,debug.traceback)
+if not wasActive then
+ctx.exit()
+end
+if not ok then
+error(res,2)
+end
+return res
+end
+local function _resolveMainDataMain(gTbl)
+local ctx=_getTMContextLoaded()
+local mdMain=ctx and ctx.getMain and ctx.getMain("mainData")or nil
+if type(mdMain)~="table"and type(gTbl)=="table"then
+local cand=rawget(gTbl,"mainData")
+if type(cand)=="table"and cand._isTM~=true then
+mdMain=cand
+end
+end
+if type(mdMain)=="table"and mdMain._isTM~=true then
+return mdMain
+end
+return nil
+end
+local function _resolveMainDataTM(gTbl)
+if type(gTbl)~="table"then
+return nil
+end
+local mdTM=rawget(gTbl,"mainData_TM")
+if type(mdTM)=="table"and mdTM._isTM==true then
+return mdTM
+end
+local cur=rawget(gTbl,"mainData")
+if type(cur)=="table"and cur._isTM==true then
+return cur
+end
+return nil
+end
 function LazyBootAccelerator.getMode()
 local gTbl=rawget(_G,"g")
 if type(gTbl)=="table"then
@@ -338,20 +401,34 @@ end
 _materializing[key]=true
 local prevSuppress=_suppressCount
 _suppressCount=0
+local isTMKey=(type(key)=="string"and string.sub(key,-3)=="_TM")
 local ok,val=xpcall(function()
+local function buildVal()
 local mod=require(spec.mod)
 if spec.kind=="ins"then
 return mod:ins()
 end
 return mod
+end
+if isTMKey then
+return _runInProtectedTMContext(buildVal)
+end
+return _runWithMainGlobals(function()
+local created=buildVal()
+_lazyRegistry[key]=nil
+rawset(gTbl,key,created)
+return created
+end)
 end,debug.traceback)
 _suppressCount=prevSuppress
 _materializing[key]=nil
 if not ok then
 error(val,2)
 end
+if isTMKey then
 _lazyRegistry[key]=nil
 rawset(gTbl,key,val)
+end
 return val
 end
 function LazyBootAccelerator.installOnG(gTbl)
@@ -414,12 +491,10 @@ rawset(gTbl,key,nil)
 elseif e[4]==true then
 _lazyRegistry[key]={kind=kind,mod=modPath}
 local okE,valE=pcall(function()
-if kind=="ins"then return require(modPath):ins()end
-return require(modPath)
+return _materializeGKey(gTbl,key)
 end)
 if okE and valE~=nil then
 _lazyRegistry[key]=nil
-rawset(gTbl,key,valE)
 end
 else
 _lazyRegistry[key]={kind=kind,mod=modPath}
@@ -464,20 +539,27 @@ return
 end
 local mgrTargets=LazyBootAccelerator.PUSH_TO_MANAGERS[callbackName]
 if mgrTargets then
+_runWithMainGlobals(function()
 _ensureManagers(gTbl,mgrTargets)
+end)
 end
-if rawget(gTbl,"isTM")==true then
 local tmSlots=LazyBootAccelerator.PUSH_TO_TM_SLOTS[callbackName]
 if tmSlots then
-local mdTM=rawget(gTbl,"mainData_TM")or rawget(gTbl,"mainData")
+local mdTM=_resolveMainDataTM(gTbl)
+if mdTM then
+_runInProtectedTMContext(function()
 _ensureMainDataSlots(mdTM,tmSlots)
+end)
 end
 end
 local mainSlots=LazyBootAccelerator.PUSH_TO_MAIN_SLOTS[callbackName]
 if mainSlots then
-local tmSaved=rawget(_G,"TMContext")and TMContext._savedMainGlobals and TMContext._savedMainGlobals.mainData
-local mdMain=tmSaved or rawget(gTbl,"mainData")
+local mdMain=_resolveMainDataMain(gTbl)
+if mdMain then
+_runWithMainGlobals(function()
 _ensureMainDataSlots(mdMain,mainSlots)
+end)
+end
 end
 end
 function LazyBootAccelerator.ensureNotificationTargets(command)
@@ -490,20 +572,27 @@ return
 end
 local mgrTargets=LazyBootAccelerator.NOTE_TO_MANAGERS[command]
 if mgrTargets then
+_runWithMainGlobals(function()
 _ensureManagers(gTbl,mgrTargets)
+end)
 end
-if rawget(gTbl,"isTM")==true then
 local tmSlots=LazyBootAccelerator.NOTE_TO_TM_SLOTS[command]
-if tmSlots then
-local mdTM=rawget(gTbl,"mainData_TM")or rawget(gTbl,"mainData")
+if tmSlots and rawget(gTbl,"isTM")==true then
+local mdTM=_resolveMainDataTM(gTbl)
+if mdTM then
+_runInProtectedTMContext(function()
 _ensureMainDataSlots(mdTM,tmSlots)
+end)
 end
 end
 local mainSlots=LazyBootAccelerator.NOTE_TO_MAIN_SLOTS[command]
 if mainSlots then
-local tmSaved=rawget(_G,"TMContext")and TMContext._savedMainGlobals and TMContext._savedMainGlobals.mainData
-local mdMain=tmSaved or rawget(gTbl,"mainData")
+local mdMain=_resolveMainDataMain(gTbl)
+if mdMain then
+_runWithMainGlobals(function()
 _ensureMainDataSlots(mdMain,mainSlots)
+end)
+end
 end
 end
 function LazyBootAccelerator.loadLocale(localeName)

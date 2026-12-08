@@ -180,7 +180,7 @@ and entry.context._showLoading==true then pcall(gTbl.loadingManager.showDataLoad
 end end end self:_refreshOldestSendTimestamp()if self:_isPrimaryNetwork()and type(gTbl)=="table"and gTbl.networkUtil and type(gTbl.networkUtil.start)=="function"then
 pcall(gTbl.networkUtil.start,gTbl.networkUtil)end if type(queuedUnused)=="table"then for i=1,#queuedUnused do
 local msg=queuedUnused[i]if self.mConn==nil then local remaining={}for j=i,#queuedUnused do remaining[#remaining+1]=queuedUnused[j]
-end self.msgs_unused=remaining self:showReconnectPanel()return end self:sendMsg(msg[1],msg[2],msg[3],msg[4])
+end self.msgs_unused=remaining self:showReconnectPanel()return end if type(msg)=="table"then self._activeBindableDataOwner=msg._bdOwner;self._activeBindableDataErrorCb=msg._bdErrCb;self._activeProxyRequestOwner=msg._proxyOwner;self._activeProxyRequestGen=msg._proxyGen;self:sendMsg(msg[1],msg[2],msg[3],msg[4])self._activeBindableDataOwner=nil;self._activeBindableDataErrorCb=nil;self._activeProxyRequestOwner=nil;self._activeProxyRequestGen=nil end
 end end end function flushPendingQueue(self,preservePushCallbacks)self.msgs_unused=nil if type(self.mContext)=="table"then
 if preservePushCallbacks then local toRemove={}for name,context in pairs(self.mContext)do if type(context)~="table"or context[3]==nil then
 toRemove[#toRemove+1]=name end end for i=1,#toRemove do local name=toRemove[i]self:_safeHideDataLoading(name)
@@ -194,12 +194,12 @@ local gTbl=rawget(_G,"g")if type(gTbl)=="table"and gTbl.loadingManager and type(
 gTbl.loadingManager:showReconnectLoading()end ReconnectProxy:ins():start(des)end
 function sendMsg(self,method,callback,args,isNotShowLoading)if self._isDisposed then return nil end local methodName=type(method)=="table"and method[#method]or method
 if type(methodName)~="string"or methodName==""then return nil end local gTbl=rawget(_G,"g")local isPrimary=self:_isPrimaryNetwork()
-if self.mConn==nil then self.msgs_unused=self.msgs_unused or{}table.insert(self.msgs_unused,{methodName,callback,args,isNotShowLoading})
+self._lastSendQueuedForReconnect=false if self.mConn==nil then self.msgs_unused=self.msgs_unused or{}table.insert(self.msgs_unused,{methodName,callback,args,isNotShowLoading,_bdOwner=self._activeBindableDataOwner,_bdErrCb=self._activeBindableDataErrorCb,_proxyOwner=self._activeProxyRequestOwner,_proxyGen=self._activeProxyRequestGen})self._lastSendQueuedForReconnect=true
 if isPrimary then local lm=type(gTbl)=="table"and gTbl.loadingManager or nil if type(lm)=="table"then if type(lm.hideSwitchLoading)=="function"then
 pcall(lm.hideSwitchLoading,lm)end if type(lm.hideDataLoading)=="function"then pcall(lm.hideDataLoading,lm)
 end end if#self.msgs_unused<=1 then self:goReconnect("sendMsg:"..methodName)end end return nil end if isPrimary then
 local okRp,rpMod=pcall(require,"game.modules.reconnect.ReconnectProxy")if okRp and type(rpMod)=="table"and type(rpMod.ins)=="function"then
-local proxy=rpMod:ins()if proxy and proxy:isBanSendMsg(methodName)then return nil end end end local amf3Mod=_resolveAmf3()
+local proxy=rpMod:ins()if proxy and proxy:isBanSendMsg(methodName)then self.msgs_unused=self.msgs_unused or{}table.insert(self.msgs_unused,{methodName,callback,args,isNotShowLoading,_bdOwner=self._activeBindableDataOwner,_bdErrCb=self._activeBindableDataErrorCb,_proxyOwner=self._activeProxyRequestOwner,_proxyGen=self._activeProxyRequestGen})self._lastSendQueuedForReconnect=true return nil end end end local amf3Mod=_resolveAmf3()
 if type(amf3Mod)~="table"or type(amf3Mod.encode)~="function"then return nil end self.mId=(self.mId or 0)+1
 self._rpcSeq=(self._rpcSeq or 0)+1 local callbackName=methodName.."_"..tostring(self.mId)local showLoading=(isNotShowLoading~=true)
 if showLoading and isPrimary and type(gTbl)=="table"and gTbl.loadingManager and type(gTbl.loadingManager.showDataLoading)=="function"then

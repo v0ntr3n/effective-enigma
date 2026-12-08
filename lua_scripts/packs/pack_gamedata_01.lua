@@ -1532,9 +1532,9 @@ MoraleCalculateData:ins()end end end,true)_R("game/game_TM/gamedata_TM/HeroSkinD
 "BindableData",_PS)HeroSkinItem=_RS"item.HeroSkinItem"AttrConst=_RC"AttrConst"isInitPush=nil _B(_M,"ctor",950,
 "methodName",2)function parseData(a,b)a.skinMap=a:_initHeroSkin()a.skinMapNew={}local c=toarray(b)for d,e in pairs(c)do
 if type(e)=="table"and e["skin_id"]and a.skinMap[e["skin_id"]]then a.skinMap[e["skin_id"]]:setData(e)end end a:
-checkRedPoint()if not a.isInitPush then a:regPush()end end function regPush(a)local b=function(b)for c,d in pairs(b)do d
-=tonumber(d)local e=a.skinMap[d]e:setActivate(true)a.skinMapNew[d]=true AudioEngine.playEffectByID(428)end a:
-checkRedPoint()end g.network:ins():regPushCallback(g.netConst.SC_HEROSKIN_PUSH_ADD,b,true)a.isInitPush=true end _B(_M,
+checkRedPoint()if not a.isInitPush then a:regPush()end end function regPush(a)local gTbl=rawget(_G,"g")or g local tmNet=type(gTbl)=="table"and rawget(gTbl,"netConst_TM")or nillocal mt=type(tmNet)=="table"and getmetatable(tmNet)or nil local store=type(mt)=="table"and rawget(mt,"__const_store")or nil local cmd=(type(store)=="table"and rawget(store,"SC_HEROSKIN_PUSH_ADD"))or(type(tmNet)=="table"and rawget(tmNet,"SC_HEROSKIN_PUSH_ADD"))or nil local ctx=rawget(_G,"TMContext")local mainNet=ctx and ctx.getMain and ctx.getMain("netConst")or nil local mainCmd=(type(mainNet)=="table"and mainNet.SC_HEROSKIN_PUSH_ADD)or"re.heroSkin.addSkin"if type(cmd)=="string"and cmd~=""and cmd~=mainCmd then local b=function(b)for c,d in pairs(b)do d
+=tonumber(d)local e=a.skinMap[d]if e then e:setActivate(true)end a.skinMapNew[d]=true AudioEngine.playEffectByID(428)end a:
+checkRedPoint()end local net=g.network:ins()if not(type(net.hasPushCallback)=="function"and net:hasPushCallback(cmd))then net:regPushCallback(cmd,b,false)end end a.isInitPush=true end _B(_M,
 "_initHeroSkin",6245)function getSkinById(a,b)return a.skinMap[b]end function getSkins(a)return a.skinMap end function
 getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_246}end _B(_M,"isFunctionOpen",267)function isOpen(a,b)do return
 false end if g.SDKUtil.getAppleReviewState()then return false end if g.mainData_TM.userdata.level>=g.databaseManager.
@@ -1543,7 +1543,7 @@ then return true end if b then g.alertSuspend:showAlert(lang("translate_4260"))e
 return"HeroSkinData"end _B(_M,"checkIsNew",3938,"clearNewSkinInfo",3108)function getSkinsNew(a)return a.skinMapNew end
 function getRedState(a)if not a:isOpen()then return false end if a:checkIsNew()>0 then return true end for b,c in pairs(
 a.skinMap or{})do if c.isActivate and c:isSkinCanLevelUp()then return true end end return false end function
-checkRedPoint(a)sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_WUJIANG,isShow=a:
+checkRedPoint(a)local gTbl=rawget(_G,"g")or g local mc=(type(gTbl)=="table"and rawget(gTbl,"menuConst_TM"))or g.menuConst sendNotification(mc.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=mc.MAIN_MENU_WUJIANG,isShow=a:
 getRedState()})end end)_R("game/game_TM/gamedata_TM/HeroTitleData",function(...)module(...,_SC"BindableData",_PS)
 AdRpNode=_RS"redPoint.AdRpNode"_B(_M,"ctor",3683)function toString(a)return"heroTitleData_TM"end _BT(_M,"methodName",311
 )function parseData(a,b)if type(b)~="table"then return end a.equipTitle={}for c,d in pairs(type(b.equipTitle)=="table"
@@ -2032,7 +2032,7 @@ selfReward,a.id)end a.isGet=b end function getRewardState(a,b)local c=g.mainData
 or 0 if a:isGetGet()then a.state=RewardState.RECEIVED elseif c>=(a.db and a.db.num or 0)then a.state=RewardState.
 CAN_RECEIVE else a.state=RewardState.NOT_ACHIEVED end return a.state end function isShowRedPoint(a)return a:
 getRewardState()==RewardState.CAN_RECEIVE end end)_R("game/game_TM/gamedata_TM/MainData",function(...)module(...,seeall(
-"game.gamedata.MainData"),_PS)_M=getfenv(1)_isTM=true end)_R("game/game_TM/gamedata_TM/OpenSwitchData",function(...)
+"game.gamedata.MainData"),_PS)_M=getfenv(1)_isTM=true function creatData(self,path,fieldName)local ctx=package.loaded["core.TMContext"]or package.loaded["core/TMContext"]or rawget(_G,"TMContext")if type(ctx)~="table"then return super.creatData(self,path,fieldName)end local wasActive=ctx.isActive()if not wasActive then ctx.enter()end local ok,res=xpcall(function()if type(ctx.withProtectedMainlinePushes)=="function"then return ctx.withProtectedMainlinePushes(function()return super.creatData(self,path,fieldName)end)end return super.creatData(self,path,fieldName)end,debug.traceback)if not wasActive then ctx.exit()end if not ok then error(res,2)end return res end end)_R("game/game_TM/gamedata_TM/OpenSwitchData",function(...)
 module(...,seeall("game.gamedata.OpenSwitchData"),_PS)_isTM=true function addBindable(a)local b=a:_mainData()a._curLevel
 =b.userdata.level b.userdata:bindSetter("level",a.openSwitchByLvl,a)end end)_R(
 "game/game_TM/gamedata_TM/PlayerTitleData",function(...)module(...,_SC"BindableData",_PS)FormationTipUtil=_RT

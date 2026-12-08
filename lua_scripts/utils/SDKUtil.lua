@@ -244,6 +244,9 @@ end
 if a==kInit then
 asynCallback(a,c)
 elseif a==kLogin then
+if type(c)=="table"and tostring(c.errornu)=="0"and(c.uid or c.pid)then
+syncAuthSession(tostring(c.uid or c.pid),tostring(c.token or c.sessionID or""),tostring(c.accountName or c.username or c.uid or c.pid))
+end
 asynCallback(a,c)
 elseif a==kGetServerlist then
 asynCallback(a,c)
@@ -254,9 +257,9 @@ asynCallback(a,c)
 elseif a==kPay then
 elseif a==kQuit then
 elseif a==kLogout then
-g.pid=nil
-if g.bLogoutRestart then
-restartGame()
+clearAuthSession()
+if g and g.bLogoutRestart then
+restartGame({clearAuth=true})
 else
 asynCallback(a,c)
 end
@@ -319,12 +322,79 @@ end
 setAsynCallback(kLogin,a)
 b:login()
 end
+function clearAuthSession()
+pcall(function()require("core.TMContext").exit()end)
+rawset(_G,"IS_IN_TM",false)
+rawset(_G,"__KESTREL_AUTH_CLEARED__",true)
+rawset(_G,"__KESTREL_BOOTSTRAP_CONFIG__",nil)
+if type(_G.g_protect)=="table"then
+_G.g_protect.pid=nil
+_G.g_protect.recallOk=nil
+_G.g_protect.sdkLoginData=nil
+_G.g_protect.token=nil
+end
+if type(g)=="table"then
+g.pid=nil
+g.token=nil
+g.sdkLoginData=nil
+g.loginHash=nil
+g.isTM=false
+pcall(function()
+if g.localDataManager and g.localDataConst and g.localDataConst.loginId then
+g.localDataManager:setString(g.localDataConst.loginId,"")
+end
+end)
+end
+pcall(function()
+if CCUserDefault and CCUserDefault.sharedUserDefault then
+local ud=CCUserDefault:sharedUserDefault()
+if ud then
+ud:setStringForKey("auto_login_token","")
+ud:setStringForKey("session_token","")
+ud:flush()
+end
+end
+end)
+local cppClear=rawget(_G,"__KESTREL_CLEAR_AUTH_SESSION__")
+if type(cppClear)=="function"then pcall(cppClear)end
+local sdk=_resolveSDK()
+if _hasSdkMethod(sdk,"callUniversalFunction")then
+pcall(function()sdk:callUniversalFunction("clearAccountSession","{}")end)
+end
+end
+function syncAuthSession(pid,token,username)
+local pidStr=(pid~=nil and pid~=0)and tostring(pid)or""
+if pidStr==""then
+clearAuthSession()
+return
+end
+local tokStr=tostring(token or(type(g)=="table"and g.token)or"")
+local usrStr=tostring((username~=nil and tostring(username)~="")and username or pidStr)
+rawset(_G,"__KESTREL_AUTH_CLEARED__",nil)
+if type(g)=="table"then
+g.pid=pidStr
+if tokStr~=""then g.token=tokStr end
+end
+local cppSync=rawget(_G,"__KESTREL_SYNC_AUTH_SESSION__")
+if type(cppSync)=="function"then pcall(cppSync,pidStr,tokStr,usrStr)end
+local sdk=_resolveSDK()
+local payload=_safeJsonEncode({pid=pidStr,token=tokStr,username=usrStr,syncAuth="1"})
+if _hasSdkMethod(sdk,"callUniversalFunction")then
+pcall(function()sdk:callUniversalFunction("syncAccountSession",payload)end)
+elseif _hasSdkMethod(sdk,"setSimulationInfo")then
+pcall(function()sdk:setSimulationInfo(payload)end)
+end
+end
 function logout(a)
+pcall(function()require("core.TMContext").exit()end)
+rawset(_G,"IS_IN_TM",false)
 local b=_resolveSDK()
 if not _hasSdkMethod(b,"logout")then
-g.pid=nil
+clearAuthSession()
 if a then
 a({errornu="0",errordesc="ok"})
+elseif g and g.bLogoutRestart then
+restartGame({clearAuth=true})
 end
 return
 end

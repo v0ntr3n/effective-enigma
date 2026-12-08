@@ -1094,6 +1094,20 @@ function Bootstrap.teardownForRelogin(opts)
 opts=opts or{}
 local isFullRestart=(opts.isRestart==true)
 local preservePush=not isFullRestart
+pcall(function()
+local tm=package.loaded["core.TMContext"]or package.loaded["core/TMContext"]or require("core.TMContext")
+if type(tm)=="table"and type(tm.exit)=="function"then tm.exit()end
+end)
+rawset(_G,"IS_IN_TM",false)
+if type(g)=="table"then
+g.isTM=false
+if opts.clearAuth then
+g.pid=nil
+g.token=nil
+g.sdkLoginData=nil
+g.loginHash=nil
+end
+end
 if g and g.networkUtil then
 pcall(function()g.networkUtil:stop()end)
 if g.networkUtil.timeId and g.timerManager and g.timerManager.removeTimer then
@@ -1107,17 +1121,22 @@ if type(reconnMod)=="table"then
 local rIns=rawget(reconnMod,"_ins")
 if type(rIns)=="table"then
 if isFullRestart then rIns.is_restartGame=true end
-rIns.is_connecting=nil
+rIns.is_connecting=false
 rIns.count=0
-if rIns.timeId and g and g.timerManager and g.timerManager.removeTimer then
-pcall(function()g.timerManager:removeTimer(rIns.timeId)end)
-rIns.timeId=nil
+for _,tf in ipairs({"timeId","_tmEnterTimeoutId","_handshakeWatchdogId"})do
+if rIns[tf]and g and g.timerManager and g.timerManager.removeTimer then
+pcall(function()g.timerManager:removeTimer(rIns[tf])end)
+rIns[tf]=nil
+end
 end
 end
 end
 if g and g.network then
 Bootstrap.closeSocketSingleton(g.network,preservePush)
 if not isFullRestart then g.network.mToken="0"end
+end
+if g and type(g.network_TM)=="table"and g.network_TM~=g.network then
+Bootstrap.closeSocketSingleton(g.network_TM,preservePush)
 end
 local auxNetPaths={
 "game/modules/royalCity/RoyalCityNetwork","game.modules.royalCity.RoyalCityNetwork",
@@ -1230,7 +1249,28 @@ if okDir and dir and dir.getRunningScene then
 local okSc,runningScene=pcall(dir.getRunningScene,dir)
 if okSc and _isValidCCObject(runningScene)then
 pcall(runningScene.stopAllActions,runningScene)
-pcall(runningScene.removeAllChildrenWithCleanup,runningScene,true)
+local okCam,defCam=pcall(function()return runningScene.getDefaultCamera and runningScene:getDefaultCamera()or nil end)
+if not okCam then defCam=nil end
+local okCh,children=pcall(function()return runningScene.getChildren and runningScene:getChildren()or nil end)
+if okCh and type(children)=="table"then
+local toRemove={}
+for i=1,#children do
+local ch=children[i]
+local tp=(tolua and tolua.type and tolua.type(ch))or""
+if ch~=nil and ch~=defCam and not string.find(tostring(tp),"Camera",1,true)then
+toRemove[#toRemove+1]=ch
+end
+end
+for i=1,#toRemove do
+pcall(function()
+if toRemove[i].removeFromParentAndCleanup then
+toRemove[i]:removeFromParentAndCleanup(true)
+elseif toRemove[i].removeFromParent then
+toRemove[i]:removeFromParent(true)
+end
+end)
+end
+end
 end
 end
 end
@@ -1238,6 +1278,11 @@ end
 function Bootstrap.purgeAllCaches()
 _G.IS_SERVER=false
 _G.IS_CLIENTTEST=false
+_G.IS_IN_TM=false
+pcall(function()
+local tm=package.loaded["core.TMContext"]or package.loaded["core/TMContext"]or require("core.TMContext")
+if type(tm)=="table"and type(tm.exit)=="function"then tm.exit()end
+end)
 if g and g.spineSpriteManager then
 local ssm=g.spineSpriteManager
 if type(ssm._spineMap)=="table"then
@@ -1366,7 +1411,7 @@ end
 if rawget(_G,"AudioEngine")and type(AudioEngine.kill)=="function"then
 pcall(AudioEngine.kill)
 end
-Bootstrap.teardownForRelogin({isRestart=true})
+Bootstrap.teardownForRelogin({isRestart=true,clearAuth=(opts.clearAuth==true)})
 Bootstrap.unscheduleAllScriptTimers()
 Bootstrap.unregisterTrackedScriptObservers()
 Bootstrap.clearLuaNotifications()
@@ -1389,8 +1434,27 @@ opts=opts or{}
 Bootstrap.installRuntimeHooks()
 if _S.restarting then return false end
 _S.restarting=true
+pcall(function()
+local tm=package.loaded["core.TMContext"]or package.loaded["core/TMContext"]or require("core.TMContext")
+if type(tm)=="table"and type(tm.exit)=="function"then tm.exit()end
+end)
+rawset(_G,"IS_IN_TM",false)
 _G.g_protect=_G.g_protect or{}
-if g and not opts.clearAuth then
+if opts.clearAuth then
+_G.g_protect.pid=nil
+_G.g_protect.recallOk=nil
+_G.g_protect.sdkLoginData=nil
+_G.g_protect.token=nil
+if g and g.SDKUtil and type(g.SDKUtil.clearAuthSession)=="function"then
+pcall(g.SDKUtil.clearAuthSession)
+else
+rawset(_G,"__KESTREL_AUTH_CLEARED__",true)
+rawset(_G,"__KESTREL_BOOTSTRAP_CONFIG__",nil)
+if type(g)=="table"then g.pid=nil;g.token=nil;g.sdkLoginData=nil;g.loginHash=nil;g.isTM=false end
+local cppClear=rawget(_G,"__KESTREL_CLEAR_AUTH_SESSION__")
+if type(cppClear)=="function"then pcall(cppClear)end
+end
+elseif g then
 g_protect.pid=g.pid
 g_protect.recallOk=g.recallOk
 g_protect.sdkLoginData=g.sdkLoginData

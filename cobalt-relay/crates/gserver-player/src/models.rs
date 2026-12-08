@@ -344,6 +344,83 @@ pub struct HeroInstance {
     pub va_inlay: BTreeMap<String, JsonValue>,
 }
 
+/// Authentic `pill.db` (`pill_config` IDs `1..=35`, `pill_number = [7, 5]` in `current_config.db`):
+/// `(cost_items: &[(pill_item_tid, count)], level_stone_cost_10029)`.
+pub const AUTHENTIC_PILL_CONFIGS: [(&[(u32, u32)], u32); 35] = [
+    (&[(1_200_301, 1), (1_200_401, 1)], 100),                                                 // id=1  (rank 0, lv 0)
+    (&[(1_200_201, 1), (1_200_201, 1)], 100),                                                 // id=2  (rank 0, lv 1)
+    (&[(1_200_101, 1), (1_200_401, 1)], 200),                                                 // id=3  (rank 0, lv 2)
+    (&[(1_200_201, 1), (1_200_201, 1)], 200),                                                 // id=4  (rank 0, lv 3)
+    (&[(1_200_101, 1), (1_200_201, 1), (1_200_301, 1)], 0),                                   // id=5  (rank 0, lv 4)
+    (&[(1_200_202, 1), (1_200_301, 1)], 100),                                                 // id=6  (rank 1, lv 0)
+    (&[(1_200_202, 1), (1_200_401, 1)], 100),                                                 // id=7  (rank 1, lv 1)
+    (&[(1_200_202, 1), (1_200_201, 1), (1_200_302, 1)], 200),                                 // id=8  (rank 1, lv 2)
+    (&[(1_200_102, 1), (1_200_101, 1), (1_200_402, 1)], 200),                                 // id=9  (rank 1, lv 3)
+    (&[(1_200_102, 1), (1_200_202, 1), (1_200_301, 1), (1_200_401, 1)], 0),                   // id=10 (rank 1, lv 4)
+    (&[(1_200_203, 1), (1_200_302, 1)], 100),                                                 // id=11 (rank 2, lv 0)
+    (&[(1_200_203, 1), (1_200_402, 1)], 100),                                                 // id=12 (rank 2, lv 1)
+    (&[(1_200_203, 1), (1_200_202, 1), (1_200_303, 1)], 200),                                 // id=13 (rank 2, lv 2)
+    (&[(1_200_103, 1), (1_200_102, 1), (1_200_403, 1)], 200),                                 // id=14 (rank 2, lv 3)
+    (&[(1_200_103, 1), (1_200_203, 1), (1_200_302, 1), (1_200_402, 1)], 0),                   // id=15 (rank 2, lv 4)
+    (&[(1_200_304, 1), (1_200_203, 1), (1_200_302, 1)], 100),                                 // id=16 (rank 3, lv 0)
+    (&[(1_200_404, 1), (1_200_203, 1), (1_200_402, 1)], 100),                                 // id=17 (rank 3, lv 1)
+    (&[(1_200_204, 1), (1_200_203, 1), (1_200_202, 1), (1_200_303, 1)], 200),                 // id=18 (rank 3, lv 2)
+    (&[(1_200_104, 1), (1_200_103, 1), (1_200_102, 1), (1_200_403, 1)], 200),                 // id=19 (rank 3, lv 3)
+    (&[(1_200_104, 1), (1_200_204, 1), (1_200_202, 1), (1_200_302, 1), (1_200_402, 1)], 0),   // id=20 (rank 3, lv 4)
+    (&[(1_200_305, 1), (1_200_203, 1), (1_200_302, 1)], 100),                                 // id=21 (rank 4, lv 0)
+    (&[(1_200_405, 1), (1_200_203, 1), (1_200_402, 1)], 100),                                 // id=22 (rank 4, lv 1)
+    (&[(1_200_205, 1), (1_200_203, 1), (1_200_202, 1), (1_200_303, 1)], 200),                 // id=23 (rank 4, lv 2)
+    (&[(1_200_105, 1), (1_200_103, 1), (1_200_102, 1), (1_200_403, 1)], 200),                 // id=24 (rank 4, lv 3)
+    (&[(1_200_105, 1), (1_200_205, 1), (1_200_203, 1), (1_200_303, 1), (1_200_403, 1)], 0),   // id=25 (rank 4, lv 4)
+    (&[(1_200_305, 1), (1_200_103, 1), (1_200_302, 1)], 100),                                 // id=26 (rank 5, lv 0)
+    (&[(1_200_405, 1), (1_200_103, 1), (1_200_402, 1)], 100),                                 // id=27 (rank 5, lv 1)
+    (&[(1_200_205, 1), (1_200_203, 1), (1_200_202, 1), (1_200_303, 1)], 200),                 // id=28 (rank 5, lv 2)
+    (&[(1_200_105, 1), (1_200_103, 1), (1_200_102, 1), (1_200_403, 1)], 200),                 // id=29 (rank 5, lv 3)
+    (&[(1_200_305, 1), (1_200_205, 1), (1_200_203, 1), (1_200_303, 1), (1_200_403, 1)], 0),   // id=30 (rank 5, lv 4)
+    (&[(1_200_305, 1), (1_200_103, 1), (1_200_302, 1)], 100),                                 // id=31 (rank 6, lv 0)
+    (&[(1_200_405, 1), (1_200_103, 1), (1_200_402, 1)], 100),                                 // id=32 (rank 6, lv 1)
+    (&[(1_200_205, 1), (1_200_203, 1), (1_200_202, 1), (1_200_303, 1)], 200),                 // id=33 (rank 6, lv 2)
+    (&[(1_200_105, 1), (1_200_103, 1), (1_200_102, 1), (1_200_403, 1)], 200),                 // id=34 (rank 6, lv 3)
+    (&[(1_200_405, 1), (1_200_205, 1), (1_200_203, 1), (1_200_303, 1), (1_200_403, 1)], 0),   // id=35 (rank 6, lv 4 / max rank 7)
+];
+
+pub const fn normalize_pill_rank_and_level(rank: u32, level: u32) -> (u32, u32) {
+    let total_steps = rank.saturating_mul(5).saturating_add(level);
+    if total_steps >= 35 {
+        (7, 0)
+    } else {
+        (total_steps / 5, total_steps % 5)
+    }
+}
+
+pub const fn pill_config_id_for_rank_level(rank: u32, level: u32) -> u32 {
+    let (r, l) = normalize_pill_rank_and_level(rank, level);
+    if r >= 7 {
+        35
+    } else {
+        r * 5 + l + 1
+    }
+}
+
+pub fn pill_config_cost_items(config_id: u32) -> &'static [(u32, u32)] {
+    let idx = config_id.clamp(1, 35) as usize - 1;
+    AUTHENTIC_PILL_CONFIGS[idx].0
+}
+
+pub fn pill_config_level_stone_cost(config_id: u32) -> u32 {
+    let idx = config_id.clamp(1, 35) as usize - 1;
+    AUTHENTIC_PILL_CONFIGS[idx].1
+}
+
+pub const fn is_authentic_item_pill_tid(tid: u32) -> bool {
+    if tid < 1_200_101 || tid > 1_200_405 {
+        return false;
+    }
+    let pill_type = (tid - 1_200_000) / 100;
+    let grade = tid % 100;
+    pill_type >= 1 && pill_type <= 4 && grade >= 1 && grade <= 5
+}
+
 impl HeroInstance {
     pub fn min_total_exp_for_level(htid: u32, level: u32) -> u64 {
         let curve_id = if htid <= 36 {
@@ -386,8 +463,49 @@ impl HeroInstance {
         (res.normal_skill_id, res.rage_skill_id)
     }
 
+    /// Returns `(norm_rank, norm_level, pill_config_id_1_to_35, inlaid_slot_positions, slot_to_pill_tid_map)`
+    /// guaranteed to contain only valid `pill.db` (`pill_config` 1..=35) and `item_pill` (`1200101..=1200405`) IDs.
+    pub fn normalized_pill_view(&self) -> (u32, u32, u32, Vec<JsonValue>, BTreeMap<String, JsonValue>) {
+        let (rank, level) = normalize_pill_rank_and_level(self.hero_pill_rank, self.hero_pill_level);
+        let cfg_id = pill_config_id_for_rank_level(rank, level);
+        let cost_items = pill_config_cost_items(cfg_id);
+        let max_slots = cost_items.len() as u32;
+        let mut slot_positions = Vec::new();
+        let mut pill_map = BTreeMap::new();
+        if rank < 7 {
+            for pos in 1..=max_slots {
+                let k = pos.to_string();
+                if let Some(existing) = self.va_inlay.get(&k) {
+                    let default_tid = cost_items[(pos - 1) as usize].0;
+                    let valid_tid = existing
+                        .as_u64()
+                        .and_then(|v| u32::try_from(v).ok())
+                        .filter(|&tid| is_authentic_item_pill_tid(tid))
+                        .unwrap_or(default_tid);
+                    slot_positions.push(JsonValue::from(pos));
+                    pill_map.insert(k, JsonValue::from(valid_tid));
+                }
+            }
+        }
+        (rank, level, cfg_id, slot_positions, pill_map)
+    }
+
+    pub fn to_vnsg2_pill_summary(&self) -> JsonValue {
+        let (rank, level, cfg_id, slots, pill_map) = self.normalized_pill_view();
+        jobj! {
+            "config_id" => cfg_id,
+            "pill_id" => cfg_id,
+            "rank" => rank,
+            "level" => level,
+            "va_inlay" => JsonValue::Array(slots),
+            "items" => JsonValue::Object(pill_map),
+        }
+    }
+
     pub fn to_vnsg2_hero_info(&self) -> JsonValue {
         let exp = self.exp.max(Self::min_total_exp_for_level(self.htid, self.level));
+        let (norm_pill_rank, norm_pill_level, pill_cfg_id, norm_inlay_slots, norm_pill_map) =
+            self.normalized_pill_view();
         let mut dress_obj = BTreeMap::new();
         if self.dress_id > 0 {
             dress_obj.insert("1".into(), JsonValue::from(self.dress_id));
@@ -428,14 +546,16 @@ impl HeroInstance {
             "iron_gold_rank" => self.iron_gold_rank,
             "iron_gold_level" => self.iron_gold_level,
             "va_iron_gold_gift" => JsonValue::empty_object(),
-            "hero_pill_rank" => self.hero_pill_rank,
-            "hero_pill_level" => self.hero_pill_level,
-            "pill" => JsonValue::Object(self.va_inlay.clone()),
+            "hero_pill_rank" => norm_pill_rank,
+            "hero_pill_level" => norm_pill_level,
+            "pill_config_id" => pill_cfg_id,
+            "pill" => JsonValue::Object(norm_pill_map.clone()),
             "va_fail_reward" => JsonValue::Object(self.va_fail_reward.clone()),
             "va_use_wash" => JsonValue::Object(self.va_use_wash.clone()),
             "va_last_wash" => JsonValue::Object(self.va_last_wash.clone()),
             "va_wash_count" => JsonValue::Object(self.va_wash_count.clone()),
-            "va_inlay" => JsonValue::Object(self.va_inlay.clone()),
+            "va_inlay" => JsonValue::Object(norm_pill_map),
+            "va_inlay_slots" => JsonValue::Array(norm_inlay_slots),
             "va_hero" => jobj! {
                 "star" => jobj! { "level" => self.hero_star_level.max(1), "progress" => self.hero_star_pos },
                 "wash" => jobj! {
@@ -459,10 +579,57 @@ impl HeroInstance {
             255 => r.opt_u8("lock", 0)?,
             v => v,
         };
-        let va_inlay = match r.opt_obj("va_inlay")? {
-            Some(m) if !m.is_empty() => m.clone(),
-            _ => r.opt_obj("pill")?.cloned().unwrap_or_default(),
-        };
+        let raw_rank = r.opt_u32("hero_pill_rank", 0)?;
+        let raw_level = r.opt_u32("hero_pill_level", 0)?;
+        let (norm_pill_rank, norm_pill_level) = normalize_pill_rank_and_level(raw_rank, raw_level);
+        let cfg_id = pill_config_id_for_rank_level(norm_pill_rank, norm_pill_level);
+        let cost_items = pill_config_cost_items(cfg_id);
+        let mut va_inlay = BTreeMap::new();
+        if let Some(pill_obj) = r.raw().get("pill").and_then(JsonValue::as_object) {
+            for (k, v) in pill_obj {
+                if let Ok(pos) = k.parse::<u32>() {
+                    if pos >= 1 && (pos as usize) <= cost_items.len() {
+                        let default_tid = cost_items[(pos - 1) as usize].0;
+                        let tid = v
+                            .as_u64()
+                            .and_then(|n| u32::try_from(n).ok())
+                            .filter(|&t| is_authentic_item_pill_tid(t))
+                            .unwrap_or(default_tid);
+                        va_inlay.insert(pos.to_string(), JsonValue::from(tid));
+                    }
+                }
+            }
+        }
+        if va_inlay.is_empty() {
+            match r.raw().get("va_inlay") {
+                Some(JsonValue::Object(m)) => {
+                    for (k, v) in m {
+                        if let Ok(pos) = k.parse::<u32>() {
+                            if pos >= 1 && (pos as usize) <= cost_items.len() {
+                                let default_tid = cost_items[(pos - 1) as usize].0;
+                                let tid = v
+                                    .as_u64()
+                                    .and_then(|n| u32::try_from(n).ok())
+                                    .filter(|&t| is_authentic_item_pill_tid(t))
+                                    .unwrap_or(default_tid);
+                                va_inlay.insert(pos.to_string(), JsonValue::from(tid));
+                            }
+                        }
+                    }
+                }
+                Some(JsonValue::Array(arr)) => {
+                    for v in arr {
+                        if let Some(pos) = v.as_u64().and_then(|n| u32::try_from(n).ok()) {
+                            if pos >= 1 && (pos as usize) <= cost_items.len() {
+                                let default_tid = cost_items[(pos - 1) as usize].0;
+                                va_inlay.insert(pos.to_string(), JsonValue::from(default_tid));
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
         let mut wash_times = r.opt_u32("wash_times", 0)?;
         if wash_times == 0 {
             if let Some(t) = r.opt_obj("va_hero")?.and_then(|vh| vh.get("wash")).and_then(|w| w.get("times")).and_then(JsonValue::as_u64) {
@@ -499,8 +666,8 @@ impl HeroInstance {
             gild_gold_level: r.opt_u32("gild_gold_level", 0)?,
             iron_gold_rank: r.opt_u32("iron_gold_rank", 0)?,
             iron_gold_level: r.opt_u32("iron_gold_level", 0)?,
-            hero_pill_rank: r.opt_u32("hero_pill_rank", 0)?,
-            hero_pill_level: r.opt_u32("hero_pill_level", 0)?,
+            hero_pill_rank: norm_pill_rank,
+            hero_pill_level: norm_pill_level,
             wash_times,
             talent,
             va_fail_reward: r.opt_obj("va_fail_reward")?.cloned().unwrap_or_default(),

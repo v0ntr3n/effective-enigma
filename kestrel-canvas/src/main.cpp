@@ -16,10 +16,12 @@
 #include <fcntl.h>
 #include <stdlib.h>
 #else
+#include <sys/resource.h>
 #include <unistd.h>
 #endif
 
 #include "AppDelegate.h"
+#include "compat/Axmol226Compat.h"
 #include "common/KestrelBinaryReader.h"
 #include "common/KestrelUtf8.h"
 #include "diagnostics/CrashAndTelemetry.h"
@@ -350,6 +352,14 @@ gclient::AppConfig parseArgs(const std::vector<std::string>& args) {
     if (cfg.gamePort > 0) writeEnvUtf8("KESTREL_GAME_PORT", std::to_string(cfg.gamePort));
     if (cfg.devtoolsPort >= 0) writeEnvUtf8("KESTREL_DEVTOOLS_PORT", std::to_string(cfg.devtoolsPort));
     if (!cfg.devtoolsPortFile.empty()) writeEnvUtf8("KESTREL_DEVTOOLS_PORT_FILE", cfg.devtoolsPortFile);
+    if (cfg.muteAudio) {
+        writeEnvUtf8("KESTREL_MUTE", "1");
+        writeEnvUtf8("GCLIENT_MUTE", "1");
+#ifndef _WIN32
+        writeEnvUtf8("ALSOFT_DRIVERS", "null");
+        writeEnvUtf8("SDL_AUDIODRIVER", "dummy");
+#endif
+    }
     if (cfg.skipHotupdate) writeEnvUtf8("KESTREL_SKIP_HOTUPDATE", "1");
     if (cfg.headlessServer) {
         writeEnvUtf8("KESTREL_HEADLESS_SERVER", "1");
@@ -429,6 +439,21 @@ bool prepareIsolatedStorage(gclient::AppConfig& cfg) {
 }
 
 int runKestrelClient(gclient::AppConfig config) {
+#ifndef _WIN32
+    if (config.muteAudio || isHeadlessOrNonInteractive(config)) {
+        struct rlimit rl{0, 0};
+        (void)::setrlimit(RLIMIT_CORE, &rl);
+    }
+    if (config.muteAudio) {
+        writeEnvUtf8("ALSOFT_DRIVERS", "null");
+        writeEnvUtf8("SDL_AUDIODRIVER", "dummy");
+        CocosDenshion::SimpleAudioEngine::setBackendDisabled(true);
+    }
+#else
+    if (config.muteAudio) {
+        CocosDenshion::SimpleAudioEngine::setBackendDisabled(true);
+    }
+#endif
     if (!prepareIsolatedStorage(config)) {
         releaseProfileSlotLock();
         return EXIT_FAILURE;

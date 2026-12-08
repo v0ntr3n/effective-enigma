@@ -78,7 +78,11 @@ public:
     bool executeHeadlessServer();
 
     // Schedule a Lua soft restart on the next frame tick
-    void restartGame();
+    void restartGame(bool clearAuth = false);
+    void clearAuthSession();
+    void syncAuthSession(const std::string& pid,
+                         const std::string& token,
+                         const std::string& username = "");
 
     // Explicit ordered teardown (safe & idempotent; called prior to telemetry shutdown)
     void shutdown();
@@ -149,6 +153,7 @@ private:
     std::atomic<bool>           m_pendingForeground{false};
     std::atomic<bool>           m_pendingBackground{false};
     std::atomic<bool>           m_pendingSoftRestart{false};
+    std::atomic<bool>           m_pendingClearAuth{false};
     std::atomic<uint32_t>       m_restartCount{0};
 };
 

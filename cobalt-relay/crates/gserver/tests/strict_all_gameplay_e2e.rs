@@ -1067,10 +1067,16 @@ fn wave2_raffle_shops_vip_and_s2c_ordering_e2e() {
     let arena_coin_after = client.call_rpc("user.getUser", vargs![], false).ret.i64("arena_coin").unwrap_or(0);
     assert_eq!(arena_coin_before - arena_coin_after, 1500, "spent arena_coin must sync back to PlayerStore without.max() resurrection");
 
-    // 4d. Earn `tower_num` via `dota.pass`, then spend in `tmShop` (`TowerShop = 7`)!
+    // 4d. Earn `tower_num` via sequential `dota.pass` (1..=5 -> box floor 5), then spend in `tmShop` (`TowerShop = 7`)!
+    client.gms(&["/level 100", "/hero 102", "/hero 201", "/hero 301"]);
+    client.err("dota.openBox", vargs![], "box_not_available");
+    for fl in 1..=5 {
+        client.ok_all(&[
+            ("dota.attack", vargs![fl]),
+            ("dota.pass", vargs![fl, true]),
+        ]);
+    }
     client.ok_all(&[
-        ("dota.attack", vargs![1]),
-        ("dota.pass", vargs![1, true]),
         ("dota.openBox", vargs![]),
         ("dota.reset", vargs![]),
         ("dota.sweep", vargs![]),
@@ -1449,7 +1455,19 @@ fn wave2_all_playable_modes_pipelined_resilience_and_b08_b19_restart_e2e() {
 
     let (mut client, uid, _) = wave2_login_and_enter(server.http_addr, server.tcp_addr, "w2_modes_gamma", 1, "LữBốW2Play", None);
 
-    client.gms(&["/level 95", "/vip 12", "/gold 500000", "/silver 20000000", "/item 22102 30", "/mail 17002 5"]);
+    client.gms(&[
+        "/level 95", "/vip 12", "/gold 500000", "/silver 20000000",
+        "/item 22102 30", "/mail 17002 5", "/hero 102", "/hero 201", "/hero 301",
+        "/item 169101 3", "/item 169102 3", "/item 169103 3", "/item 169104 3",
+    ]);
+    // Equip 4-piece Gild-Gold suits onto deployed slots 1..=3 so companions survive real monster.db hits with 3 stars
+    for slot in 1..=3i32 {
+        for (sub, tid) in [(1i32, 169_101i64), (2, 169_102), (3, 169_103), (4, 169_104)] {
+            let cur_bag = client.call_rpc("bag.bagInfo", vargs![], false).ret;
+            let (_g, arm_id) = find_bag_entry_by_tid(&cur_bag, "arm", tid).expect("16910x in bag");
+            client.ok("formation.addArming", vargs![slot, sub, arm_id as i32]);
+        }
+    }
     // Top up execution via stamina pills for full campaign + dungeon runs
     let bag_init = client.call_rpc("bag.bagInfo", vargs![], false).ret;
     let (gid_pill, _) = find_bag_entry_by_tid(&bag_init, "item", 22_102).unwrap();
@@ -1521,11 +1539,12 @@ fn wave2_all_playable_modes_pipelined_resilience_and_b08_b19_restart_e2e() {
         ("babeltower.sweep", vargs![]),
     ]);
 
-    // Dota Tower & Purgatory
+    // Dota Tower & Purgatory (box floor is 5; floor 1 has no box)
+    client.ok("dota.getInfo", vargs![]);
+    for fl in 1..=5 {
+        client.ok_all(&[("dota.attack", vargs![fl]), ("dota.pass", vargs![fl, true])]);
+    }
     client.ok_all(&[
-        ("dota.getInfo", vargs![]),
-        ("dota.attack", vargs![1]),
-        ("dota.pass", vargs![1, true]),
         ("dota.openBox", vargs![]),
         ("dota.buyAtkNum", vargs![1]),
         ("dota.reset", vargs![]),
@@ -1560,6 +1579,7 @@ fn wave2_all_playable_modes_pipelined_resilience_and_b08_b19_restart_e2e() {
         ("discover.getRewardCity", vargs![]),
         ("discover.getDiscover", vargs![1]),
         ("discover.attack", vargs![1]),
+        ("discover.attackBoss", vargs![1]),
         ("discover.pass", vargs![1]),
         ("discover.patrol", vargs![1]),
         ("discover.receivePatrolReward", vargs![1]),
@@ -2482,6 +2502,7 @@ fn m3_core_gameplay_hardening_all_rpcs_dual_socket_and_wal_restart_e2e() {
         ("onlineFestivalReset.getInfo", vargs![]),
         ("onlineFestivalReset.receive", vargs![1]),
     ]);
+    client.ok_str("tmUser.leave", vargs![], "ok");
 
     let ev_id = client.call_rpc("evaluate.doEvaluate", vargs![201, "Triệu Vân quá mạnh"], false).ret.as_i64().expect("eval id");
     client.ok_str("evaluate.praise", vargs![ev_id as i32], "ok");
@@ -2622,8 +2643,9 @@ fn m3_iter2_timers_babel_recover_reward_and_lv1_to_lv90_essential_rpcs_strict_al
     let npc5 = npc_info.get_field("5").and_then(|n| n.get_field("npc")).and_then(Value::as_i64);
     assert_eq!((npc3, npc4, npc5), (Some(38), Some(46), Some(74)));
 
-    // DotaTower normal cap 270
-    client.ok("dota.attack", vargs![270]);
+    // DotaTower normal cap 270 & sequential frontier gate
+    client.ok("dota.attack", vargs![1]);
+    client.err("dota.attack", vargs![270], "layer_locked");
     client.err("dota.attack", vargs![271], "invalid_tower_layer");
 
     // FindBack (`recoverReward.*`): getInfo -> recover (type 1) -> recoverAll (type 2) -> persisted empty
@@ -2763,10 +2785,27 @@ fn m3_iter3_time_machine_and_dota_strict_all() {
     assert!(dota_info.get_field("normal_now_attack_num").is_some());
     assert!(dota_info.get_field("elite_now_attack_num").is_some());
 
-    client.ok("dota.attackNormalTower", vargs![20]);
-    // DotaProxy.lua sends { layer, battleInfo, isWin } (3 args)
+    client.gms(&[
+        "/level 150", "/hero 102", "/hero 201", "/hero 301",
+        "/item 169101 3", "/item 169102 3", "/item 169103 3", "/item 169104 3",
+    ]);
+    for slot in 1..=3i32 {
+        for (sub, tid) in [(1i32, 169_101i64), (2, 169_102), (3, 169_103), (4, 169_104)] {
+            let bag_iter3 = client.call_rpc("bag.bagInfo", vargs![], false).ret;
+            if let Some((_g, arm_id)) = find_bag_entry_by_tid(&bag_iter3, "arm", tid) {
+                client.ok("formation.addArming", vargs![slot, sub, arm_id as i32]);
+            }
+        }
+    }
+    client.err("dota.attackNormalTower", vargs![20], "layer_locked");
+    for fl in 1..=20 {
+        client.ok("dota.attackNormalTower", vargs![fl]);
+        client.ok("dota.resultNormalTower", vargs![fl, Value::empty_array(), true]);
+        if fl % 5 == 0 && fl < 20 {
+            client.ok("dota.openBoxReward", vargs![]);
+        }
+    }
     client.ok_all(&[
-        ("dota.resultNormalTower", vargs![20, Value::empty_array(), true]),
         ("dota.openBoxReward", vargs![]),
         ("dota.attackEliteTower", vargs![1]),
         ("dota.passEliteTower", vargs![1]),
@@ -2836,11 +2875,17 @@ fn m3_iter3_time_machine_and_dota_strict_all() {
     assert!(tm_onekey.get_field("reward").is_some());
     assert!(tm_onekey.get_field("list").and_then(|l| l.get_field("copyData")).is_some());
 
-    // 5. tmProgress.getInfo & tmProgress.receiveReward (advance TM Dota to layer 21 => "3" == 10021 => ID 301 eligible!)
-    client.ok_all(&[
-        ("tmDota.attackNormalTower", vargs![21]),
-        ("tmDota.resultNormalTower", vargs![21, Value::empty_array(), true]),
-    ]);
+    // 5. tmProgress.getInfo & tmProgress.receiveReward (advance TM Dota sequentially from 5 -> 21 => "3" == 10021 => ID 301 eligible!)
+    client.ok("tmDota.openBoxReward", vargs![]);
+    for fl in 6..=21 {
+        client.ok_all(&[
+            ("tmDota.attackNormalTower", vargs![fl]),
+            ("tmDota.resultNormalTower", vargs![fl, Value::empty_array(), true]),
+        ]);
+        if fl % 5 == 0 {
+            client.ok("tmDota.openBoxReward", vargs![]);
+        }
+    }
     let prog = client.ok("tmProgress.getInfo", vargs![]);
     assert_eq!(prog.get_field("data").and_then(|d| d.get_field("3")).and_then(Value::as_i64), Some(10021));
     client.ok_str("tmProgress.receiveReward", vargs![301], "ok");

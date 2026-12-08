@@ -13,6 +13,7 @@ pub enum PlayerError {
     AccountNotFound(String),
     CharacterAlreadyExists { pid: String, group_id: String, uid: u64 },
     CharacterNotFound(u64),
+    TmUserNotCreated(u64),
     HeroNotFound(u64),
     InsufficientCurrency { currency: &'static str, available: u64, required: u64 },
     ItemNotFound(String),
@@ -25,6 +26,15 @@ pub enum PlayerError {
     ProtagonistCannotBeRemoved { hid: u64 },
     EquipTypeMismatch { slot_type: u8, item_template_id: u32 },
     ResourceLockedOrDeployed(String),
+}
+
+impl PlayerError {
+    pub const fn wire_error_code(&self) -> Option<&'static str> {
+        match self {
+            Self::TmUserNotCreated(_) => Some("tm_user_not_created"),
+            _ => None,
+        }
+    }
 }
 
 impl fmt::Display for PlayerError {
@@ -41,6 +51,7 @@ impl fmt::Display for PlayerError {
                 write!(f, "character already exists for pid={pid} in group={group_id} (uid={uid})")
             }
             Self::CharacterNotFound(uid) => write!(f, "character not found: uid={uid}"),
+            Self::TmUserNotCreated(_) => write!(f, "tm_user_not_created"),
             Self::HeroNotFound(hid) => write!(f, "hero not found: hid={hid}"),
             Self::InsufficientCurrency { currency, available, required } => {
                 write!(f, "insufficient {currency}: available={available}, required={required}")

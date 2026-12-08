@@ -438,6 +438,8 @@ class SimpleAudioEngine : public ax::Object {
 public:
     static SimpleAudioEngine* getInstance();
     static SimpleAudioEngine* sharedEngine() { return getInstance(); }
+    static void setBackendDisabled(bool disabled);
+    static bool isBackendDisabled();
     static void end();
 
     void preloadBackgroundMusic(const char* filePath);
@@ -446,7 +448,7 @@ public:
     void pauseBackgroundMusic();
     void resumeBackgroundMusic();
     void rewindBackgroundMusic();
-    bool willPlayBackgroundMusic() { return true; }
+    bool willPlayBackgroundMusic() { return !isBackendDisabled(); }
     bool isBackgroundMusicPlaying();
 
     float getBackgroundMusicVolume() const { return m_musicVolume; }

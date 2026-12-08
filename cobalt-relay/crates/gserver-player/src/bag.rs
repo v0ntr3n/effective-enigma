@@ -88,8 +88,15 @@ impl BagType {
             "godarmFrag" | "godFrag" => Self::GodArmFragment,
             "halidomFrag" => Self::HalidomFragment,
             "rune" => Self::Gem,
-            "godAnimal" => Self::GodAnimal,
-            "godAnimalFrag" => Self::GodAnimalFragment,
+            "godAnimal" | "godanimal" => Self::GodAnimal,
+            "godAnimalFrag" | "godanimalFrag" => Self::GodAnimalFragment,
+            "fightSoul" => Self::Spirit,
+            "pocket" => Self::Brochure,
+            "tally" | "tallyFrag" => Self::BingFuFragment,
+            "job_skill_fragment" => Self::JobSkillFragment,
+            "bag_ware_house" => Self::WareHouse,
+            "topanimal" => Self::TopAnimal,
+            "topanimalFrag" => Self::TopAnimalFragment,
             "heroLegend" => Self::HeroLegend,
             "heroLegendFrag" => Self::HeroLegendFragment,
             "brochureFrag" => Self::BrochureFragment,
@@ -563,14 +570,95 @@ impl InventoryState {
             root.insert(key.into(), JsonValue::Object(sub_obj));
         }
 
-        for (alias, src) in [("props", "item"), ("heroFrag", "soul"), ("treas", "treasure"), ("armFrag", "fragment"), ("godarm", "god_arm"), ("rune", "gem")] {
-            root.insert(alias.into(), root.get(src).cloned().unwrap_or_else(JsonValue::empty_object));
-        }
-        root.insert("dress".into(), JsonValue::empty_object());
         root.insert("gridStart".into(), JsonValue::Object(grid_start));
         root.insert("gridMaxNum".into(), JsonValue::Object(grid_max));
         root.insert("gridOpenTimes".into(), JsonValue::Object(grid_open));
+        Self::hydrate_bag_info_subtables(&mut root);
         JsonValue::Object(root)
+    }
+
+    /// Hydrates all VNSG2 & classic equipment/bag sub-tables (`arm`, `treas`, `treasure`,
+    /// `godarm`, `god_arm`, `fightSoul`, `spirit`, `pocket`, `brochure`, `tally`, `chariot`,
+    /// `pet`, `awake`, `god_animal`, `top_animal`, `props`, `item`, etc.) and mirrors their
+    /// grid metadata so opponent/arena/ranking formation inspection never hits nil sub-tables.
+    pub fn hydrate_bag_info_subtables(root: &mut BTreeMap<String, JsonValue>) {
+        const ALIASES: &[(&str, &str)] = &[
+            ("props", "item"),
+            ("heroFrag", "soul"),
+            ("treas", "treasure"),
+            ("armFrag", "fragment"),
+            ("awakeFrag", "awake_fragment"),
+            ("treasFrag", "treasure_fragment"),
+            ("petFrag", "pet_fragment"),
+            ("godarm", "god_arm"),
+            ("godarmFrag", "god_arm_fragment"),
+            ("fightSoul", "spirit"),
+            ("pocket", "brochure"),
+            ("tally", "bingfu_fragment"),
+            ("tallyFrag", "bingfu_fragment"),
+            ("rune", "gem"),
+            ("godanimal", "god_animal"),
+            ("godAnimal", "god_animal"),
+            ("topanimal", "top_animal"),
+            ("topAnimal", "top_animal"),
+            ("counsellor_arm", "counsellor_equip"),
+            ("counsellor_arm_fragment", "counsellor_equip_fragment"),
+            ("job_skill_fragment", "jobskill_fragment"),
+            ("bag_ware_house", "ware_house"),
+        ];
+
+        for bag in BagType::ALL {
+            root.entry(bag.vnsg2_key().into())
+                .or_insert_with(JsonValue::empty_object);
+        }
+        for &(alias, src) in ALIASES {
+            let val = root.get(src).cloned().unwrap_or_else(JsonValue::empty_object);
+            root.entry(alias.into()).or_insert(val);
+        }
+        for empty_sub in ["dress", "chariot", "chariotFrag"] {
+            root.entry(empty_sub.into()).or_insert_with(JsonValue::empty_object);
+        }
+        root.entry("daily_use".into()).or_insert_with(JsonValue::empty_object);
+
+        for (meta_key, default_fn) in [
+            ("gridStart", BagType::grid_start as fn(BagType) -> u32),
+            ("gridMaxNum", BagType::default_max_grids as fn(BagType) -> u32),
+        ] {
+            let mut meta = root
+                .get(meta_key)
+                .and_then(JsonValue::as_object)
+                .cloned()
+                .unwrap_or_default();
+            for bag in BagType::ALL {
+                meta.entry(bag.vnsg2_key().into())
+                    .or_insert_with(|| JsonValue::from(default_fn(bag)));
+            }
+            for &(alias, src) in ALIASES {
+                if let Some(v) = meta.get(src).cloned() {
+                    meta.entry(alias.into()).or_insert(v);
+                }
+            }
+            meta.entry("chariot".into()).or_insert_with(|| JsonValue::from(200u32));
+            root.insert(meta_key.into(), JsonValue::Object(meta));
+        }
+
+        let mut open_meta = root
+            .get("gridOpenTimes")
+            .and_then(JsonValue::as_object)
+            .cloned()
+            .unwrap_or_default();
+        for bag in BagType::ALL {
+            open_meta
+                .entry(bag.vnsg2_key().into())
+                .or_insert_with(|| JsonValue::from(0u32));
+        }
+        for &(alias, src) in ALIASES {
+            if let Some(v) = open_meta.get(src).cloned() {
+                open_meta.entry(alias.into()).or_insert(v);
+            }
+        }
+        open_meta.entry("chariot".into()).or_insert_with(|| JsonValue::from(0u32));
+        root.insert("gridOpenTimes".into(), JsonValue::Object(open_meta));
     }
 
     pub fn to_storage_json(&self) -> JsonValue {

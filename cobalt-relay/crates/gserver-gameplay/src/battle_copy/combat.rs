@@ -10,6 +10,38 @@ use crate::mail::RewardEntry;
 use crate::player::{HeroInstance, PlayerState};
 use crate::protocol::{decode_amf3, encode_amf3, DtoValue};
 
+pub const DUMMY_MONSTER_ID: u64 = 20_000_000;
+
+pub const fn is_dummy_monster_id(id: u64) -> bool {
+    id == 0 || id == DUMMY_MONSTER_ID
+}
+
+pub trait IntoMonsterHtid {
+    fn into_monster_htid(self) -> u64;
+}
+
+impl IntoMonsterHtid for u64 {
+    fn into_monster_htid(self) -> u64 { self }
+}
+impl IntoMonsterHtid for u32 {
+    fn into_monster_htid(self) -> u64 { u64::from(self) }
+}
+impl IntoMonsterHtid for u16 {
+    fn into_monster_htid(self) -> u64 { u64::from(self) }
+}
+impl IntoMonsterHtid for u8 {
+    fn into_monster_htid(self) -> u64 { u64::from(self) }
+}
+impl IntoMonsterHtid for usize {
+    fn into_monster_htid(self) -> u64 { self as u64 }
+}
+impl IntoMonsterHtid for i32 {
+    fn into_monster_htid(self) -> u64 { self.max(0) as u64 }
+}
+impl IntoMonsterHtid for i64 {
+    fn into_monster_htid(self) -> u64 { self.max(0) as u64 }
+}
+
 pub fn encode_zlib_amf3(val: &DtoValue) -> Vec<u8> {
     let raw = encode_amf3(val);
     let mut enc = ZlibEncoder::new(Vec::with_capacity(raw.len() + 32), Compression::default());
@@ -37,18 +69,19 @@ pub(super) fn is_valid_hero_template_id(htid: u32) -> bool {
             || gserver_data::find_inherited_tier_skill_entry(htid).is_some())
 }
 
-pub(super) static STAGE_MONSTERS_TABLE: OnceLock<HashMap<u32, Vec<(u32, u32)>>> = OnceLock::new();
+pub(super) static STAGE_MONSTERS_TABLE: OnceLock<HashMap<u32, Vec<(u64, u32)>>> = OnceLock::new();
 
-pub(super) fn stage_monsters_table() -> &'static HashMap<u32, Vec<(u32, u32)>> {
+pub(super) fn stage_monsters_table() -> &'static HashMap<u32, Vec<(u64, u32)>> {
     STAGE_MONSTERS_TABLE.get_or_init(|| {
         let mut map = HashMap::with_capacity(4800);
         for line in crate::decode_zlib_str(include_bytes!("../data/stage_monsters.tsv.zlib")).lines() {
             let Some((sid_str, units_str)) = line.split_once('\t') else { continue; };
             let Ok(sid) = sid_str.trim().parse::<u32>() else { continue; };
-            let units: Vec<(u32, u32)> = units_str
+            let units: Vec<(u64, u32)> = units_str
                 .split(',')
                 .filter_map(|p| p.split_once(':'))
-                .filter_map(|(h, p)| Some((h.parse().ok()?, p.parse().ok()?)))
+                .filter_map(|(h, p)| Some((h.parse::<u64>().ok()?, p.parse::<u32>().ok()?)))
+                .filter(|&(mid, _)| !is_dummy_monster_id(mid))
                 .collect();
             if !units.is_empty() {
                 map.insert(sid, units);
@@ -60,16 +93,21 @@ pub(super) fn stage_monsters_table() -> &'static HashMap<u32, Vec<(u32, u32)>> {
 
 pub fn stage_monster_htids(copy_id: u32) -> (u32, u32) {
     if let Some(entries) = stage_monsters_table().get(&copy_id) {
-        if entries.len() >= 2 {
-            return (entries[0].0, entries[1].0);
-        } else if let Some(&(first, _)) = entries.first() {
+        let valid: Vec<u32> = entries
+            .iter()
+            .filter_map(|&(m, _)| u32::try_from(m).ok())
+            .filter(|&m| !is_dummy_monster_id(u64::from(m)))
+            .collect();
+        if valid.len() >= 2 {
+            return (valid[0], valid[1]);
+        } else if let Some(&first) = valid.first() {
             return (first, first);
         }
     }
     match copy_id {
         100_001 => (100_001, 100_002),
-        100_101 => (1_010_111, 1_010_113),
-        100_102 => (1_020_111, 1_020_113),
+        100_101 => (10_010_112, 10_010_115),
+        100_102 => (10_010_212, 10_010_215),
         100_103 => (1_030_111, 1_030_113),
         100_105 => (1_050_111, 1_050_113),
         100_106 => (1_040_111, 1_040_113),
@@ -81,15 +119,38 @@ pub fn stage_monster_htids(copy_id: u32) -> (u32, u32) {
 }
 
 pub fn build_stage_team2(copy_id: u32, hid_base: u64, monster_lv: u32) -> Vec<CombatUnit> {
+    build_stage_team2_ext(copy_id, false, hid_base, monster_lv)
+}
+
+pub fn build_stage_team2_ext(copy_id: u32, is_tm: bool, hid_base: u64, monster_lv: u32) -> Vec<CombatUnit> {
+    let db_monsters: Vec<(u64, u8)> = gserver_data::AuthenticGameDb::global()
+        .resolve_stage_monsters(copy_id, is_tm)
+        .into_iter()
+        .filter(|&(mid, _)| !is_dummy_monster_id(mid))
+        .collect();
+    if !db_monsters.is_empty() {
+        return db_monsters
+            .into_iter()
+            .enumerate()
+            .map(|(idx, (mid, pos))| CombatUnit::monster(hid_base + idx as u64, mid, u32::from(pos), monster_lv))
+            .collect();
+    }
     if let Some(entries) = stage_monsters_table().get(&copy_id) {
-        return entries
+        let units: Vec<CombatUnit> = entries
             .iter()
+            .filter(|&&(mid, _)| !is_dummy_monster_id(mid))
             .enumerate()
             .map(|(idx, &(htid, pos))| CombatUnit::monster(hid_base + idx as u64, htid, pos, monster_lv))
             .collect();
+        if !units.is_empty() {
+            return units;
+        }
     }
     let (m1, m2) = stage_monster_htids(copy_id);
-    vec![CombatUnit::monster(hid_base, m1, 0, monster_lv), CombatUnit::monster(hid_base + 1, m2, 1, monster_lv)]
+    vec![
+        CombatUnit::monster(hid_base, m1, 0, monster_lv),
+        CombatUnit::monster(hid_base + 1, m2, 1, monster_lv),
+    ]
 }
 
 pub fn authentic_triples_to_rewards(triples: &[gserver_data::AuthenticRewardTriple]) -> Vec<RewardEntry> {
@@ -116,15 +177,176 @@ pub fn authentic_triples_to_rewards(triples: &[gserver_data::AuthenticRewardTrip
     out
 }
 
-pub fn build_authentic_mode_team2(monsters: &[(u32, u8)], hid_base: u64, monster_lv: u32, fallback_htid: u32) -> Vec<CombatUnit> {
-    if !monsters.is_empty() {
-        return monsters
-            .iter()
+pub fn build_authentic_mode_team2(
+    monsters: &[(u32, u8)],
+    hid_base: u64,
+    monster_lv: u32,
+    fallback_htid: u32,
+) -> Vec<CombatUnit> {
+    let filtered: Vec<(u64, u8)> = monsters
+        .iter()
+        .map(|&(mid, pos)| (u64::from(mid), pos))
+        .filter(|&(mid, _)| !is_dummy_monster_id(mid))
+        .collect();
+    if !filtered.is_empty() {
+        return filtered
+            .into_iter()
             .enumerate()
-            .map(|(idx, &(htid, pos))| CombatUnit::monster(hid_base + idx as u64, htid, u32::from(pos), monster_lv.max(1)))
+            .map(|(idx, (htid, pos))| CombatUnit::monster(hid_base + idx as u64, htid, u32::from(pos), monster_lv.max(1)))
             .collect();
     }
-    vec![CombatUnit::monster(hid_base, fallback_htid, 0, monster_lv.max(1))]
+    let fb = if is_dummy_monster_id(u64::from(fallback_htid)) { 1_010_111 } else { fallback_htid };
+    vec![CombatUnit::monster(hid_base, fb, 0, monster_lv.max(1))]
+}
+
+fn default_devil_soaring_scale(copy_id: u32) -> (Vec<(u16, i64)>, u32) {
+    match copy_id {
+        1 => (vec![(1, 1_500), (9, 300), (4, 300), (5, 300)], 0),
+        2 => (vec![(1, 2_000), (9, 400), (4, 400), (5, 400)], 0),
+        3 => (Vec::new(), 6_500),
+        4 => (vec![(1, 2_500), (9, 500), (4, 500), (5, 500)], 0),
+        5 => (vec![(1, 3_000), (9, 600), (4, 600), (5, 600)], 0),
+        6 => (Vec::new(), 7_500),
+        7 => (vec![(1, 4_000), (9, 700), (4, 700), (5, 700)], 0),
+        8 => (vec![(1, 5_000), (9, 800), (4, 800), (5, 800)], 0),
+        9 => (Vec::new(), 9_000),
+        _ => (vec![(1, 6_000), (9, 600), (4, 1_000), (5, 1_000)], 0),
+    }
+}
+
+pub fn build_devil_soaring_team2(
+    copy_id: u32,
+    is_soaring: bool,
+    team1: &[CombatUnit],
+    hid_base: u64,
+    fallback_htid: u64,
+) -> Vec<CombatUnit> {
+    let db = gserver_data::AuthenticGameDb::global();
+    let (base_attrs, fighting_range) = db
+        .devil_soaring_scale(copy_id, is_soaring)
+        .unwrap_or_else(|| default_devil_soaring_scale(copy_id));
+
+    let mode_key = if is_soaring { "soaring" } else { "devil" };
+    let mode_monsters: Vec<(u64, u8)> = gserver_data::authentic_mode(mode_key, copy_id)
+        .map(|r| {
+            r.monsters
+                .iter()
+                .map(|&(m, p)| (u64::from(m), p))
+                .filter(|&(m, _)| !is_dummy_monster_id(m))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+
+    // Mirror stages (`Fighting_range` > 0): mirror `%` of player's combat squad!
+    if fighting_range > 0 && !team1.is_empty() {
+        let ratio_bp: i128 = if fighting_range <= 300 {
+            i128::from(fighting_range) * 100
+        } else {
+            i128::from(fighting_range)
+        };
+        let scale_stat = |v: i64, floor: i64| -> i64 {
+            (((i128::from(v) * ratio_bp) / 10_000) as i64).max(floor)
+        };
+        return team1
+            .iter()
+            .enumerate()
+            .map(|(idx, src)| {
+                let mut mirrored = src.clone();
+                mirrored.hid = hid_base + idx as u64;
+                if let Some(&(m_htid, m_pos)) = mode_monsters.get(idx) {
+                    mirrored.htid = m_htid;
+                    mirrored.position = u32::from(m_pos).min(5);
+                }
+                mirrored.max_hp = scale_stat(src.max_hp, 100);
+                mirrored.cur_hp = mirrored.max_hp;
+                mirrored.melee_atk = scale_stat(src.melee_atk, 0);
+                mirrored.magic_atk = scale_stat(src.magic_atk, 0);
+                mirrored.gen_atk = scale_stat(src.gen_atk, 0);
+                mirrored.atk = scale_stat(src.atk, 10);
+                mirrored.pdef = scale_stat(src.pdef, 0);
+                mirrored.mdef = scale_stat(src.mdef, 0);
+                mirrored.lead = scale_stat(src.lead, 1);
+                mirrored.force = scale_stat(src.force, 1);
+                mirrored.intellect = scale_stat(src.intellect, 1);
+                mirrored.damage_dealt = 0;
+                mirrored.damage_taken = 0;
+                mirrored.cure_done = 0;
+                mirrored.kills = 0;
+                mirrored
+            })
+            .collect();
+    }
+
+    let mut units: Vec<CombatUnit> = if !mode_monsters.is_empty() {
+        mode_monsters
+            .iter()
+            .enumerate()
+            .map(|(idx, &(mid, pos))| CombatUnit::monster(hid_base + idx as u64, mid, u32::from(pos), copy_id * 10))
+            .collect()
+    } else {
+        let default_dyn_id = if is_soaring {
+            190_000_000 + u64::from(copy_id.min(7)) * 100 + 5
+        } else {
+            180_000_000 + u64::from(copy_id.min(7)) * 100 + 5
+        };
+        let fb = if is_dummy_monster_id(fallback_htid) { default_dyn_id } else { fallback_htid };
+        vec![CombatUnit::monster(hid_base, fb, 0, copy_id * 10)]
+    };
+
+    if !base_attrs.is_empty() {
+        for u in &mut units {
+            let is_dyn = is_devil_or_soaring_dynamic_id(u.htid) || u.max_hp <= 10;
+            if is_dyn {
+                u.apply_base_attr_overrides(&base_attrs);
+            }
+        }
+    }
+    units
+}
+
+pub const fn is_rebel_dynamic_id(htid: u64) -> bool {
+    htid >= 16_010_111 && htid <= 16_480_115
+}
+
+pub const fn is_devil_or_soaring_dynamic_id(htid: u64) -> bool {
+    (htid >= 180_000_101 && htid <= 180_000_706) || (htid >= 190_000_101 && htid <= 190_000_706)
+}
+
+pub fn build_scaled_guard_team(
+    base_hid: u64,
+    lead_htid: u32,
+    level: u32,
+    target_fight_force: u64,
+) -> Vec<CombatUnit> {
+    let safe_htid = if is_valid_hero_template_id(lead_htid) { lead_htid } else { 310 };
+    let mut unit = CombatUnit::monster(base_hid, safe_htid, 0, level.max(1));
+    let intrinsic_fc = gserver_data::AuthenticGameDb::global()
+        .hero_row(safe_htid, false)
+        .map(|_| {
+            gserver_data::AuthenticGameDb::global()
+                .compute_single_hero(&gserver_data::HeroCalcInput::basic(base_hid, safe_htid, level.max(1)), false)
+                .fight_force
+        })
+        .unwrap_or_else(|| {
+            (unit.max_hp.max(1) + unit.atk.max(1) * 10 + (unit.pdef.max(0) + unit.mdef.max(0)) * 5) as u64
+        })
+        .max(100);
+    let target_fc = target_fight_force.max(100);
+    let scale = |v: i64, min_v: i64| -> i64 {
+        (((i128::from(v) * i128::from(target_fc)) / i128::from(intrinsic_fc)) as i64).max(min_v)
+    };
+    unit.max_hp = scale(unit.max_hp, 50);
+    unit.cur_hp = unit.max_hp;
+    unit.melee_atk = scale(unit.melee_atk, 0);
+    unit.magic_atk = scale(unit.magic_atk, 0);
+    unit.gen_atk = scale(unit.gen_atk, 0);
+    unit.atk = scale(unit.atk, 10);
+    if unit.melee_atk == 0 && unit.magic_atk == 0 && unit.gen_atk == 0 {
+        unit.gen_atk = unit.atk;
+    }
+    unit.pdef = scale(unit.pdef, 0);
+    unit.mdef = scale(unit.mdef, 0);
+    vec![unit]
 }
 
 pub fn build_authentic_stage_drops(copy_id: u32, is_tm: bool, player_level: u32, seed: u64) -> Vec<RewardEntry> {
@@ -175,7 +397,9 @@ pub fn build_authentic_stage_drops(copy_id: u32, is_tm: bool, player_level: u32,
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CombatUnit {
     pub hid: u64,
-    pub htid: u32,
+    pub htid: u64,
+    pub prototype_id: u32,
+    pub is_protagonist: bool,
     pub position: u32,
     pub level: u32,
     pub country: u32,
@@ -188,14 +412,39 @@ pub struct CombatUnit {
     pub max_hp: i64,
     pub cur_hp: i64,
     pub atk: i64,
+    pub melee_atk: i64,
+    pub magic_atk: i64,
+    pub gen_atk: i64,
     pub pdef: i64,
     pub mdef: i64,
+    pub lead: i64,
+    pub force: i64,
+    pub intellect: i64,
     pub speed: i64,
     pub final_dmg: i64,
     pub final_avoid: i64,
     pub hit: i64,
+    pub hit_bonus: i64,
     pub crit: i64,
+    pub parry: i64,
     pub dodge: i64,
+    pub crit_resist: i64,
+    pub parry_resist: i64,
+    pub parry_undamage_ratio: i64,
+    pub crit_damage_ratio: i64,
+    pub final_damage_add: i64,
+    pub final_undamage_add: i64,
+    pub pvp_dmg_bp: i64,
+    pub pvp_avoid_bp: i64,
+    pub pve_dmg_bp: i64,
+    pub pve_avoid_bp: i64,
+    pub angryness_resis: i64,
+    pub new_rage_atk_dmg_add: i64,
+    pub new_rage_atk_undmg_add: i64,
+    pub new_com_atk_dmg_add: i64,
+    pub new_com_atk_undmg_add: i64,
+    pub ignore_deduction_blood: i64,
+    pub immune_ids: Vec<u32>,
     pub cur_rage: i32,
     pub max_rage: i32,
     pub rage_cost: i32,
@@ -203,6 +452,7 @@ pub struct CombatUnit {
     pub rage_skill_id: u32,
     pub damage_dealt: i64,
     pub damage_taken: i64,
+    pub cure_done: i64,
     pub kills: u32,
 }
 
@@ -233,9 +483,14 @@ impl CombatUnit {
             max_hp
         }
         .clamp(1, max_hp);
+        let manual_atk_bonus = (hero.atk - st.effective_atk).max(0);
+        let gen_atk = st.gen_atk + manual_atk_bonus;
+        let effective_atk = st.effective_atk.max(10) + manual_atk_bonus;
         Self {
             hid: hero.hid,
-            htid: safe_htid,
+            htid: u64::from(safe_htid),
+            prototype_id: safe_htid,
+            is_protagonist: gserver_data::is_protagonist_htid(safe_htid),
             position: position.min(5),
             level: hero.level.max(1),
             country: hero.country.clamp(1, 4),
@@ -247,15 +502,40 @@ impl CombatUnit {
             atk_type: st.atk_type,
             max_hp,
             cur_hp,
-            atk: st.effective_atk.max(10),
+            atk: effective_atk,
+            melee_atk: st.phy_atk,
+            magic_atk: st.mag_atk,
+            gen_atk,
             pdef: st.pdef.max(0),
             mdef: st.mdef.max(0),
+            lead: st.lead.max(1),
+            force: st.force.max(1),
+            intellect: st.intellect.max(1),
             speed: st.speed.max(1),
             final_dmg: st.final_dmg,
             final_avoid: st.final_avoid,
             hit: st.hit.max(1_000),
+            hit_bonus: st.hit_bonus,
             crit: st.crit.max(0),
+            parry: st.parry.max(0),
             dodge: st.dodge.max(0),
+            crit_resist: st.crit_resist.max(0),
+            parry_resist: st.parry_resist.max(0),
+            parry_undamage_ratio: if st.parry_undamage_ratio > 0 { st.parry_undamage_ratio } else { 5_000 },
+            crit_damage_ratio: if st.crit_damage_ratio > 0 { st.crit_damage_ratio } else { 5_000 },
+            final_damage_add: st.final_damage_add,
+            final_undamage_add: st.final_undamage_add,
+            pvp_dmg_bp: st.pvp_dmg_bp,
+            pvp_avoid_bp: st.pvp_avoid_bp,
+            pve_dmg_bp: st.pve_dmg_bp,
+            pve_avoid_bp: st.pve_avoid_bp,
+            angryness_resis: st.angryness_resis,
+            new_rage_atk_dmg_add: st.new_rage_atk_dmg_add,
+            new_rage_atk_undmg_add: st.new_rage_atk_undmg_add,
+            new_com_atk_dmg_add: st.new_com_atk_dmg_add,
+            new_com_atk_undmg_add: st.new_com_atk_undmg_add,
+            ignore_deduction_blood: st.ignore_deduction_blood,
+            immune_ids: st.immune_ids.clone(),
             cur_rage: 50,
             max_rage: 100,
             rage_cost: 100,
@@ -263,26 +543,221 @@ impl CombatUnit {
             rage_skill_id: pick(hero.rage_skill_id, canonical.rage_skill_id),
             damage_dealt: 0,
             damage_taken: 0,
+            cure_done: 0,
             kills: 0,
         }
     }
 
-    pub fn monster(hid: u64, htid: u32, position: u32, level: u32) -> Self {
-        let safe_htid = if is_valid_hero_template_id(htid) || htid >= 100_001 {
-            htid
+    pub fn apply_base_attr_overrides(&mut self, base_attrs: &[(u16, i64)]) {
+        for &(affix, val) in base_attrs {
+            match affix {
+                1 => {
+                    self.max_hp = val.max(1);
+                    self.cur_hp = self.max_hp;
+                }
+                2 => self.melee_atk = val.max(0),
+                3 => self.magic_atk = val.max(0),
+                4 => self.pdef = val.max(0),
+                5 => self.mdef = val.max(0),
+                6 => self.lead = val.max(0),
+                7 => self.force = val.max(0),
+                8 => self.intellect = val.max(0),
+                9 => self.gen_atk = val.max(0),
+                10 => self.speed = val.max(1),
+                27 => self.cur_rage = val.clamp(0, 1_000) as i32,
+                28 => self.max_rage = val.clamp(100, 1_000) as i32,
+                32 => self.final_dmg = val,
+                33 => self.final_avoid = val,
+                34 => {
+                    self.hit_bonus = val;
+                    self.hit = (10_000 + val).max(1_000);
+                }
+                35 => self.crit = val.max(0),
+                36 => self.parry = val.max(0),
+                37 => self.dodge = val.max(0),
+                38 => self.crit_resist = val.max(0),
+                39 => self.parry_resist = val.max(0),
+                40 => self.parry_undamage_ratio = val.max(0),
+                42 => self.crit_damage_ratio = val.max(0),
+                47 | 140 => self.new_com_atk_dmg_add += val,
+                48 | 141 => self.new_com_atk_undmg_add += val,
+                49 | 138 => self.new_rage_atk_dmg_add += val,
+                50 | 139 => self.new_rage_atk_undmg_add += val,
+                51 => self.final_damage_add = val,
+                52 => self.final_undamage_add = val,
+                _ => {}
+            }
+        }
+        let spec = if self.atk_type == 2 { self.magic_atk } else { self.melee_atk };
+        self.atk = (self.gen_atk + spec).max(1);
+    }
+
+    fn apply_rebel_level_scaling(&mut self, player_level: u32, rec_level: u32) {
+        let eff_lv = player_level.max(30);
+        self.level = eff_lv;
+        if self.max_hp > 100 && rec_level > 0 {
+            let num = i128::from(eff_lv);
+            let den = i128::from(rec_level.max(1));
+            let sc = |v: i64, floor: i64| (((i128::from(v) * num) / den) as i64).max(floor);
+            self.max_hp = sc(self.max_hp, 500);
+            self.cur_hp = self.max_hp;
+            self.melee_atk = sc(self.melee_atk, 0);
+            self.magic_atk = sc(self.magic_atk, 0);
+            self.gen_atk = sc(self.gen_atk, 0);
+            self.atk = sc(self.atk, 30);
+            self.pdef = sc(self.pdef, 10);
+            self.mdef = sc(self.mdef, 10);
         } else {
-            VALID_MONSTER_HTIDS[(htid as usize) % VALID_MONSTER_HTIDS.len()]
+            let tier = (((self.htid / 10_000) % 100) as i64).clamp(1, 48);
+            let qual = ((tier - 1) % 4) + 2;
+            let lv = i64::from(eff_lv);
+            self.max_hp = lv * 360 * qual;
+            self.cur_hp = self.max_hp;
+            self.melee_atk = 0;
+            self.magic_atk = 0;
+            self.gen_atk = lv * 28 * qual;
+            self.atk = self.gen_atk;
+            self.pdef = lv * 10 * qual;
+            self.mdef = lv * 10 * qual;
+        }
+    }
+
+    pub fn monster<H: IntoMonsterHtid>(hid: u64, htid: H, position: u32, level: u32) -> Self {
+        let raw_htid = htid.into_monster_htid();
+        let db = gserver_data::AuthenticGameDb::global();
+
+        let direct_rec = db.monster_record(raw_htid);
+        let safe_htid = if direct_rec.is_some()
+            || u32::try_from(raw_htid).ok().is_some_and(is_valid_hero_template_id)
+            || raw_htid >= 100_001
+        {
+            raw_htid
+        } else {
+            u64::from(VALID_MONSTER_HTIDS[(raw_htid as usize) % VALID_MONSTER_HTIDS.len()])
         };
+
+        // 1. Authentic `monster.db` + `monster_tmpl` record (only when `raw_htid` exists in `monster.db`)
+        if let Some(rec) = direct_rec {
+            let (fb_norm, fb_rage) = gserver_data::resolve_unit_or_monster_battle_skills_u64(safe_htid);
+            let normal_skill_id = if rec.com_atk > 0 { rec.com_atk } else { fb_norm };
+            let rage_skill_id = if rec.angry_atk > 0 { rec.angry_atk } else { fb_rage };
+            let spec_atk = if rec.atk_type == 2 { rec.magic_atk } else { rec.melee_atk };
+            let eff_atk = (rec.gen_atk + spec_atk).max(1);
+            let max_rage = rec.max_rage.max(100);
+            let init_rage = rec.init_rage.clamp(0, max_rage);
+            let max_hp = rec.max_hp.max(1);
+            let mut unit = Self {
+                hid,
+                htid: rec.id,
+                prototype_id: rec.prototype_id,
+                is_protagonist: rec.is_protagonist,
+                position: position.min(5),
+                level: if rec.level > 0 { rec.level } else { level.max(1) },
+                country: u32::from(rec.country).clamp(1, 4),
+                dress_id: 0,
+                star_lv: 3,
+                evolve_level: 0,
+                awake_rank: 0,
+                awake_level: 0,
+                atk_type: rec.atk_type.max(1),
+                max_hp,
+                cur_hp: max_hp,
+                atk: eff_atk,
+                melee_atk: rec.melee_atk,
+                magic_atk: rec.magic_atk,
+                gen_atk: rec.gen_atk,
+                pdef: rec.pdef.max(0),
+                mdef: rec.mdef.max(0),
+                lead: rec.lead.max(1),
+                force: rec.force.max(1),
+                intellect: rec.intellect.max(1),
+                speed: rec.speed.max(1),
+                final_dmg: rec.final_dmg,
+                final_avoid: rec.final_undamage,
+                hit: (10_000 + rec.hit_bonus).max(1_000),
+                hit_bonus: rec.hit_bonus,
+                crit: rec.crit.max(0),
+                parry: rec.parry.max(0),
+                dodge: rec.dodge.max(0),
+                crit_resist: rec.crit_resist.max(0),
+                parry_resist: rec.parry_resist.max(0),
+                parry_undamage_ratio: if rec.parry_undamage_ratio > 0 { rec.parry_undamage_ratio } else { 5_000 },
+                crit_damage_ratio: if rec.crit_damage_ratio > 0 { rec.crit_damage_ratio } else { 5_000 },
+                final_damage_add: rec.final_damage_add,
+                final_undamage_add: rec.final_undamage_add,
+                pvp_dmg_bp: rec.pvp_dmg_bp,
+                pvp_avoid_bp: rec.pvp_avoid_bp,
+                pve_dmg_bp: rec.pve_dmg_bp,
+                pve_avoid_bp: rec.pve_avoid_bp,
+                angryness_resis: rec.angryness_resis,
+                new_rage_atk_dmg_add: rec.new_rage_atk_dmg_add,
+                new_rage_atk_undmg_add: rec.new_rage_atk_undmg_add,
+                new_com_atk_dmg_add: rec.new_com_atk_dmg_add,
+                new_com_atk_undmg_add: rec.new_com_atk_undmg_add,
+                ignore_deduction_blood: rec.ignore_deduction_blood,
+                immune_ids: rec.immune_ids.clone(),
+                cur_rage: init_rage,
+                max_rage,
+                rage_cost: 100,
+                normal_skill_id,
+                rage_skill_id,
+                damage_dealt: 0,
+                damage_taken: 0,
+                cure_done: 0,
+                kills: 0,
+            };
+            if rec.dynamic_kind == 1 || is_rebel_dynamic_id(rec.id) {
+                unit.apply_rebel_level_scaling(level, rec.level);
+            } else if rec.dynamic_kind == 2 || rec.dynamic_kind == 3 || is_devil_or_soaring_dynamic_id(rec.id) {
+                let stage_hint = (((rec.id / 100) % 100) as u32).clamp(1, 10);
+                let is_soar = rec.dynamic_kind == 3 || rec.id >= 190_000_000;
+                let (ov_attrs, _) = db
+                    .devil_soaring_scale(stage_hint, is_soar)
+                    .unwrap_or_else(|| default_devil_soaring_scale(stage_hint));
+                if !ov_attrs.is_empty() && unit.max_hp <= 10 {
+                    unit.apply_base_attr_overrides(&ov_attrs);
+                }
+            }
+            return unit;
+        }
+
+        // 2. Hero template used as NPC / ArenaGuard / Babel defender (`1..=20_000`)
+        if let Ok(hero_htid) = u32::try_from(safe_htid) {
+            if hero_htid <= 20_000 && db.hero_row(hero_htid, false).is_some() {
+                let tmpl = HeroInstance::from_template(hid, hero_htid, level.max(1));
+                return Self::from_hero(&tmpl, position);
+            }
+        }
+
+        // 3. Structured authentic fallback when `monster_record` is absent
         let lv = i64::from(level.max(1));
-        let max_hp = 80 + lv * 22;
-        let (normal_skill_id, rage_skill_id) = gserver_data::resolve_unit_or_monster_battle_skills(safe_htid);
-        let country = gserver_data::hero_skill_entry_by_htid(safe_htid).filter(|e| e.country > 0).map_or(4, |e| u32::from(e.country));
-        let atk_type = gserver_data::AuthenticGameDb::global()
-            .hero_row(safe_htid, false)
-            .map_or(1, |r| r.atk_type);
-        Self {
+        let skill_lookup_id = u32::try_from(safe_htid).unwrap_or_else(|_| {
+            VALID_MONSTER_HTIDS[(safe_htid as usize) % VALID_MONSTER_HTIDS.len()]
+        });
+        let (normal_skill_id, rage_skill_id) = gserver_data::resolve_unit_or_monster_battle_skills_u64(safe_htid);
+        let country = gserver_data::hero_skill_entry_by_htid(skill_lookup_id)
+            .filter(|e| e.country > 0)
+            .map_or(4, |e| u32::from(e.country));
+        let atk_type = db.hero_row(skill_lookup_id, false).map_or(1, |r| r.atk_type);
+
+        let (max_hp, gen_atk, pdef, mdef) = if safe_htid == 500_101 {
+            // World Boss TG 1 (`monster.db` id 500101: HP 500,000, ATK 999,999)
+            (500_000, 999_999, 1_200, 1_200)
+        } else if (10_010_100..=10_010_199).contains(&safe_htid) {
+            (100, 30, 5, 5)
+        } else if (10_010_200..=10_010_299).contains(&safe_htid) {
+            (250, 45, 8, 8)
+        } else if (50_000_000..=59_999_999).contains(&safe_htid) {
+            (150_000 + lv * 12_000, 15_000 + lv * 1_000, 3_500 + lv * 200, 3_500 + lv * 200)
+        } else {
+            (90 + lv * 32, 14 + lv * 4, 4 + lv * 2, 4 + lv * 2)
+        };
+
+        let mut unit = Self {
             hid,
             htid: safe_htid,
+            prototype_id: skill_lookup_id,
+            is_protagonist: false,
             position: position.min(5),
             level: level.max(1),
             country,
@@ -294,15 +769,40 @@ impl CombatUnit {
             atk_type,
             max_hp,
             cur_hp: max_hp,
-            atk: 10 + lv * 2,
-            pdef: 3 + lv / 2,
-            mdef: 3 + lv / 2,
+            atk: gen_atk,
+            melee_atk: 0,
+            magic_atk: 0,
+            gen_atk,
+            pdef,
+            mdef,
+            lead: 70,
+            force: 70,
+            intellect: 70,
             speed: 85 + lv,
             final_dmg: 0,
             final_avoid: 0,
             hit: 10_000,
+            hit_bonus: 0,
             crit: 0,
+            parry: 0,
             dodge: 0,
+            crit_resist: 0,
+            parry_resist: 0,
+            parry_undamage_ratio: 5_000,
+            crit_damage_ratio: 5_000,
+            final_damage_add: 0,
+            final_undamage_add: 0,
+            pvp_dmg_bp: 0,
+            pvp_avoid_bp: 0,
+            pve_dmg_bp: 0,
+            pve_avoid_bp: 0,
+            angryness_resis: 0,
+            new_rage_atk_dmg_add: 0,
+            new_rage_atk_undmg_add: 0,
+            new_com_atk_dmg_add: 0,
+            new_com_atk_undmg_add: 0,
+            ignore_deduction_blood: 0,
+            immune_ids: Vec::new(),
             cur_rage: 50,
             max_rage: 100,
             rage_cost: 100,
@@ -310,16 +810,31 @@ impl CombatUnit {
             rage_skill_id,
             damage_dealt: 0,
             damage_taken: 0,
+            cure_done: 0,
             kills: 0,
+        };
+        if is_rebel_dynamic_id(safe_htid) {
+            unit.apply_rebel_level_scaling(level, 0);
+        } else if is_devil_or_soaring_dynamic_id(safe_htid) {
+            let stage_hint = (((safe_htid / 100) % 100) as u32).clamp(1, 10);
+            let is_soar = safe_htid >= 190_000_000;
+            let (ov_attrs, _) = db
+                .devil_soaring_scale(stage_hint, is_soar)
+                .unwrap_or_else(|| default_devil_soaring_scale(stage_hint));
+            if !ov_attrs.is_empty() {
+                unit.apply_base_attr_overrides(&ov_attrs);
+            }
         }
+        unit
     }
 
     pub fn is_alive(&self) -> bool { self.cur_hp > 0 }
 
     pub fn to_unit_dto(&self) -> DtoValue {
+        let immune_dto: Vec<DtoValue> = self.immune_ids.iter().copied().map(DtoValue::from).collect();
         DtoValue::map([
             ("hid", DtoValue::from(self.hid)),
-            ("htid", DtoValue::from(self.htid)),
+            ("htid", DtoValue::from(self.htid as i64)),
             ("position", DtoValue::from(self.position.min(5))),
             ("level", DtoValue::from(self.level.max(1))),
             ("maxHp", DtoValue::from(self.max_hp.max(1))),
@@ -347,21 +862,45 @@ impl CombatUnit {
                     DtoValue::array([DtoValue::from(self.rage_skill_id), DtoValue::from(1u32)]),
                 ]),
             ),
-            ("ImmuneIds", DtoValue::array(Vec::<DtoValue>::new())),
+            ("ImmuneIds", DtoValue::Array(immune_dto)),
             ("hpBase", DtoValue::from(self.max_hp.max(1))),
-            ("meleeAtkBase", DtoValue::from(self.atk)),
-            ("magicAtkBase", DtoValue::from(self.atk)),
+            ("meleeAtkBase", DtoValue::from(self.melee_atk)),
+            ("magicAtkBase", DtoValue::from(self.magic_atk)),
             ("meleeDefBase", DtoValue::from(self.pdef)),
             ("magicDefBase", DtoValue::from(self.mdef)),
-            ("generalAtkBase", DtoValue::from(self.atk)),
+            ("leadBase", DtoValue::from(self.lead)),
+            ("forceBase", DtoValue::from(self.force)),
+            ("intellectBase", DtoValue::from(self.intellect)),
+            ("generalAtkBase", DtoValue::from(self.gen_atk)),
             ("speedBase", DtoValue::from(self.speed)),
             ("initRage", DtoValue::from(self.cur_rage)),
             ("rageTop", DtoValue::from(self.max_rage)),
             ("finalDamage", DtoValue::from(self.final_dmg.max(0))),
-            ("finalAvoid", DtoValue::from(self.final_avoid.max(0))),
-            ("hit", DtoValue::from(self.hit)),
+            ("finalUndamage", DtoValue::from(self.final_avoid.max(0))),
+            ("hit", DtoValue::from(self.hit_bonus)),
             ("crit", DtoValue::from(self.crit)),
+            ("parry", DtoValue::from(self.parry)),
             ("dodge", DtoValue::from(self.dodge)),
+            ("critResist", DtoValue::from(self.crit_resist)),
+            ("parryResist", DtoValue::from(self.parry_resist)),
+            ("parryUndamageRatio", DtoValue::from(self.parry_undamage_ratio)),
+            ("critDamageRatio", DtoValue::from(self.crit_damage_ratio)),
+            ("comAtkDamageAdd", DtoValue::from(0i64)),
+            ("comAtkUndamageAdd", DtoValue::from(0i64)),
+            ("rageAtkDamageAdd", DtoValue::from(0i64)),
+            ("rageAtkUndamageAdd", DtoValue::from(0i64)),
+            ("newrageAtkDamageAdd", DtoValue::from(self.new_rage_atk_dmg_add)),
+            ("newrageAtkUndamageAdd", DtoValue::from(self.new_rage_atk_undmg_add)),
+            ("newcomAtkDamageAdd", DtoValue::from(self.new_com_atk_dmg_add)),
+            ("newcomAtkUndamageAdd", DtoValue::from(self.new_com_atk_undmg_add)),
+            ("finalDamageAdd", DtoValue::from(self.final_damage_add)),
+            ("finalUndamageAdd", DtoValue::from(self.final_undamage_add)),
+            ("pvpDamageAdd", DtoValue::from(self.pvp_dmg_bp)),
+            ("pvpUndamageAdd", DtoValue::from(self.pvp_avoid_bp)),
+            ("pveDamageAdd", DtoValue::from(self.pve_dmg_bp)),
+            ("pveUndamageAdd", DtoValue::from(self.pve_avoid_bp)),
+            ("angryness_resis", DtoValue::from(self.angryness_resis)),
+            ("ignore_deduction_blood", DtoValue::from(self.ignore_deduction_blood)),
         ])
     }
 }
@@ -434,8 +973,15 @@ pub(super) fn ensure_disjoint_team_hids(team1: &[CombatUnit], team2: &[CombatUni
 pub fn build_stage_extra_monsters(stage_id: u32, team1_units: &[CombatUnit], monster_lv: u32) -> BTreeMap<String, DtoValue> {
     let mut extra = BTreeMap::new();
     for &mid in gserver_data::stage_extra_monsters(stage_id) {
+        if is_dummy_monster_id(u64::from(mid)) {
+            continue;
+        }
         if mid == 1 {
-            if let Some(hero) = team1_units.iter().find(|u| gserver_data::is_protagonist_htid(u.htid)).or_else(|| team1_units.first()) {
+            if let Some(hero) = team1_units
+                .iter()
+                .find(|u| u.is_protagonist || u32::try_from(u.htid).ok().is_some_and(gserver_data::is_protagonist_htid))
+                .or_else(|| team1_units.first())
+            {
                 extra.insert(hero.hid.to_string(), hero.to_unit_dto());
             }
         } else {
@@ -505,6 +1051,35 @@ pub fn build_attack_server_dto_with_extra(
     ])
 }
 
+struct BattleRng {
+    state: u64,
+}
+
+impl BattleRng {
+    fn new(brid: u64) -> Self {
+        let s = ((brid.wrapping_mul(1_103_515_245).wrapping_add(12_345)) & 0x7FFF_FFFF).max(1);
+        Self { state: s }
+    }
+
+    fn next_bp(&mut self) -> i64 {
+        self.state = (self.state.wrapping_mul(1_103_515_245).wrapping_add(12_345)) & 0x7FFF_FFFF;
+        (self.state % 10_000) as i64
+    }
+}
+
+fn resolve_effective_skill_channel(skill_id: u32, unit_atk_type: u8) -> u8 {
+    let db = gserver_data::AuthenticGameDb::global();
+    let ch = db.skill_channel(skill_id);
+    if ch != 1 {
+        return ch;
+    }
+    // When `skill_channel` is still on the stub (Sima Yi's spell `10201` returns `1`), honor `unit_atk_type`.
+    if db.skill_channel(10_201) == 1 && unit_atk_type >= 2 {
+        return unit_atk_type.clamp(1, 5);
+    }
+    1
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn simulate_battle(
     brid: u64,
@@ -518,36 +1093,186 @@ pub fn simulate_battle(
     simulate_battle_with_extra(brid, is_pvp, initial_team1, initial_team2, user1_dto, user2_dto, drops, BTreeMap::new())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn execute_slot_strike(
     attackers: &mut [CombatUnit],
     defenders: &mut [CombatUnit],
     slot: usize,
-    rage_mult_tenths: i64,
+    rage_mult_bp: i64,
+    is_pvp: bool,
     round: u32,
     attack_round_counter: &mut u32,
+    rng: &mut BattleRng,
     steps: &mut Vec<BattleStep>,
 ) {
     let Some(a_idx) = attackers.iter().position(|u| u.is_alive() && u.position as usize == slot) else { return; };
-    let Some(d_idx) = defenders.iter().position(CombatUnit::is_alive) else { return; };
+    if !defenders.iter().any(CombatUnit::is_alive) {
+        return;
+    }
+
+    let (use_rage, skill_id, skill_index, channel) = {
+        let a = &mut attackers[a_idx];
+        let rage_ready = a.cur_rage >= a.rage_cost && a.rage_skill_id > 0;
+        let (sid, sidx) = if rage_ready {
+            a.cur_rage -= a.rage_cost;
+            (a.rage_skill_id, 2u32)
+        } else {
+            a.cur_rage = (a.cur_rage + 50).min(a.max_rage);
+            (a.normal_skill_id, 1u32)
+        };
+        let ch = resolve_effective_skill_channel(sid, a.atk_type);
+        (rage_ready, sid, sidx, ch)
+    };
+
     *attack_round_counter += 1;
+
+    // Channel 3: Heal lowest-HP% living ally (`UnitCalculator:_getActualCure`)
+    if channel == 3 {
+        let target_idx = attackers
+            .iter()
+            .enumerate()
+            .filter(|(_, u)| u.is_alive())
+            .min_by_key(|(_, u)| (i128::from(u.cur_hp) * 10_000) / i128::from(u.max_hp.max(1)))
+            .map(|(i, _)| i)
+            .unwrap_or(a_idx);
+        let caster = &attackers[a_idx];
+        let raw_atk = (caster.magic_atk.max(caster.melee_atk) + caster.gen_atk).max(caster.atk).max(1);
+        let mult_bp = if use_rage { 14_000i128 } else { 9_000i128 };
+        let cure = (((i128::from(raw_atk) * mult_bp) / 10_000) as i64).max(1);
+        let attacker_hid = caster.hid;
+        attackers[a_idx].cure_done += cure;
+        let ally = &mut attackers[target_idx];
+        ally.cur_hp = (ally.cur_hp + cure).min(ally.max_hp);
+        let defender_hid = ally.hid;
+        let hp_after = ally.cur_hp;
+        steps.push(BattleStep {
+            round,
+            attack_round: *attack_round_counter,
+            attacker_hid,
+            defender_hid,
+            skill_id,
+            skill_index,
+            is_rage_skill: use_rage,
+            damage: 0,
+            defender_hp_after: hp_after,
+        });
+        return;
+    }
+
+    // Channel 4 | 5: Buff / Rage recovery for ally (`UnitCalculator:determineAttack`)
+    if channel == 4 || channel == 5 {
+        let target_idx = attackers
+            .iter()
+            .enumerate()
+            .filter(|(_, u)| u.is_alive())
+            .min_by_key(|(_, u)| u.cur_rage)
+            .map(|(i, _)| i)
+            .unwrap_or(a_idx);
+        let attacker_hid = attackers[a_idx].hid;
+        let ally = &mut attackers[target_idx];
+        ally.cur_rage = (ally.cur_rage + if use_rage { 50 } else { 25 }).min(ally.max_rage);
+        let boost = (ally.atk / 20).max(1);
+        ally.gen_atk += boost;
+        ally.atk += boost;
+        let defender_hid = ally.hid;
+        let hp_after = ally.cur_hp;
+        steps.push(BattleStep {
+            round,
+            attack_round: *attack_round_counter,
+            attacker_hid,
+            defender_hid,
+            skill_id,
+            skill_index,
+            is_rage_skill: use_rage,
+            damage: 0,
+            defender_hp_after: hp_after,
+        });
+        return;
+    }
+
+    // Channel 1 (Physical) or Channel 2 (Magical) matching `pack_battle.lua:3540-3602`
+    let Some(d_idx) = defenders.iter().position(CombatUnit::is_alive) else { return; };
     let a = &mut attackers[a_idx];
     let d = &mut defenders[d_idx];
-    let use_rage = a.cur_rage >= a.rage_cost;
-    let (skill_id, skill_index) = if use_rage {
-        a.cur_rage -= a.rage_cost;
-        (a.rage_skill_id, 2u32)
+
+    let hit_rate_bp = (10_000 + a.hit_bonus - d.dodge).clamp(2_000, 10_000);
+    let is_hit = hit_rate_bp >= 10_000 || rng.next_bp() < hit_rate_bp;
+
+    let dmg = if !is_hit {
+        0
     } else {
-        a.cur_rage = (a.cur_rage + 50).min(a.max_rage);
-        (a.normal_skill_id, 1u32)
+        let crit_rate_bp = (a.crit - d.crit_resist).clamp(0, 8_000);
+        let is_crit = crit_rate_bp > 0 && rng.next_bp() < crit_rate_bp;
+
+        let parry_rate_bp = (d.parry - a.parry_resist).clamp(0, 8_000);
+        let is_parry = parry_rate_bp > 0 && rng.next_bp() < parry_rate_bp;
+
+        let skill_pct_bp: i128 = if use_rage { i128::from(rage_mult_bp) } else { 10_000 };
+        let (chan_atk, chan_def, stat_diff_bp) = if channel == 2 {
+            let catk = (a.magic_atk + a.gen_atk).max(if a.magic_atk == 0 && a.gen_atk == 0 { a.atk } else { 1 });
+            let sdiff = ((a.intellect - d.intellect) * 5 + (a.lead - d.lead) * 5).clamp(-5_000, 5_000);
+            (catk, d.mdef, sdiff)
+        } else {
+            let catk = (a.melee_atk + a.gen_atk).max(if a.melee_atk == 0 && a.gen_atk == 0 { a.atk } else { 1 });
+            let sdiff = ((a.force - d.force) * 5 + (a.lead - d.lead) * 5).clamp(-5_000, 5_000);
+            (catk, d.pdef, sdiff)
+        };
+
+        // `_getSkillValue`: q = skill_pct * (atk - def), shatter floor u = r * 5% * crit * parry
+        let q: i128 = (i128::from(chan_atk - chan_def) * skill_pct_bp) / 10_000;
+        let r: i128 = (i128::from(chan_atk.max(1)) * skill_pct_bp) / 10_000;
+        let mut u_floor: i128 = (r * 500) / 10_000;
+        if is_crit {
+            u_floor = (u_floor * 15_000) / 10_000;
+        }
+        if is_parry {
+            u_floor = (u_floor * 5_000) / 10_000;
+        }
+        let shatter_floor = (u_floor as i64).max(1);
+
+        // `_getPhysicalDamage` / `_getSpellDamage`
+        let l: i128 = (q * i128::from(10_000 + stat_diff_bp)) / 10_000;
+
+        // `_getfinalFactor` & `_getSkillFactor` (`98..101`, `51..52`, `138..141`)
+        let mode_bp = if is_pvp {
+            (a.pvp_dmg_bp - d.pvp_avoid_bp).clamp(-8_000, 8_000)
+        } else {
+            (a.pve_dmg_bp - d.pve_avoid_bp).clamp(-8_000, 8_000)
+        };
+        let base_factor_bp = (10_000 + mode_bp + (a.final_damage_add - d.final_undamage_add)).max(0);
+        let skill_factor_bp = (10_000
+            + if use_rage {
+                a.new_rage_atk_dmg_add - d.new_rage_atk_undmg_add
+            } else {
+                a.new_com_atk_dmg_add - d.new_com_atk_undmg_add
+            })
+        .max(0);
+
+        let mut g_bp: i128 = (i128::from(base_factor_bp) * i128::from(skill_factor_bp)) / 10_000;
+        if is_pvp {
+            g_bp = g_bp.clamp(5_000, 20_000);
+        }
+        if is_crit {
+            let crit_add = if a.crit_damage_ratio > 0 { a.crit_damage_ratio } else { 5_000 };
+            g_bp = (g_bp * i128::from((10_000 + crit_add).max(10_000))) / 10_000;
+        }
+        if is_parry {
+            let parry_red = if d.parry_undamage_ratio > 0 { d.parry_undamage_ratio } else { 5_000 };
+            g_bp = (g_bp * i128::from((10_000 - parry_red).max(2_500))) / 10_000;
+        }
+
+        let n = ((l * g_bp) / 10_000) as i64 + a.final_dmg - d.final_avoid;
+        if q <= 0 {
+            shatter_floor
+        } else {
+            n.max(shatter_floor).max(1)
+        }
     };
-    let def_stat = if a.atk_type == 2 { d.mdef } else { d.pdef };
-    let base_dmg = (a.atk - def_stat / 2).max(a.atk / 5).max(1);
-    let scaled_dmg = if use_rage { base_dmg * rage_mult_tenths / 10 } else { base_dmg };
-    let dmg = (scaled_dmg + a.final_dmg - d.final_avoid).max(1);
+
     d.cur_hp = (d.cur_hp - dmg).max(0);
     a.damage_dealt += dmg;
     d.damage_taken += dmg;
-    if d.cur_hp == 0 {
+    if d.cur_hp == 0 && dmg > 0 {
         a.kills += 1;
     }
     steps.push(BattleStep {
@@ -579,15 +1304,16 @@ pub fn simulate_battle_with_extra(
 
     let (mut t1, mut t2, mut steps) = (initial_team1.to_vec(), safe_initial_t2, Vec::new());
     let (mut round, mut attack_round_counter) = (0u32, 0u32);
+    let mut rng = BattleRng::new(brid);
 
     while round < 20 && t1.iter().any(CombatUnit::is_alive) && t2.iter().any(CombatUnit::is_alive) {
         round += 1;
         for slot in 0..6usize {
-            execute_slot_strike(&mut t1, &mut t2, slot, 22, round, &mut attack_round_counter, &mut steps);
+            execute_slot_strike(&mut t1, &mut t2, slot, 22_000, is_pvp, round, &mut attack_round_counter, &mut rng, &mut steps);
             if !t2.iter().any(CombatUnit::is_alive) {
                 break;
             }
-            execute_slot_strike(&mut t2, &mut t1, slot, 20, round, &mut attack_round_counter, &mut steps);
+            execute_slot_strike(&mut t2, &mut t1, slot, 20_000, is_pvp, round, &mut attack_round_counter, &mut rng, &mut steps);
             if !t1.iter().any(CombatUnit::is_alive) {
                 break;
             }
@@ -651,6 +1377,7 @@ pub fn simulate_battle_with_extra(
                 .map(|u| {
                     DtoValue::map([
                         ("hid", DtoValue::from(u.hid)),
+                        ("htid", DtoValue::from(u.htid as i64)),
                         ("curHp", DtoValue::from(u.cur_hp)),
                         ("maxHp", DtoValue::from(u.max_hp)),
                         ("costHp", DtoValue::from((u.max_hp - u.cur_hp).max(0))),
@@ -677,24 +1404,29 @@ pub fn simulate_battle_with_extra(
 
     let build_stat_team = |units: &[CombatUnit], is_enemy: bool| {
         let all_damage: i64 = units.iter().map(|u| u.damage_dealt).sum();
+        let all_cure: i64 = units.iter().map(|u| u.cure_done).sum();
         let info = units
             .iter()
             .map(|u| {
                 DtoValue::map([
                     ("isEnemy", DtoValue::from(is_enemy)),
                     ("hid", DtoValue::from(u.hid)),
-                    ("htid", DtoValue::from(u.htid)),
+                    ("htid", DtoValue::from(u.htid as i64)),
                     ("dress_id", DtoValue::from(u.dress_id)),
                     ("awake_rank", DtoValue::from(u.awake_rank)),
                     ("awake_level", DtoValue::from(u.awake_level)),
-                    ("numOfCure", DtoValue::from(0i64)),
+                    ("numOfCure", DtoValue::from(u.cure_done)),
                     ("numOfDamage", DtoValue::from(u.damage_dealt)),
                     ("numOfBeDamage", DtoValue::from(u.damage_taken)),
                     ("numOfKill", DtoValue::from(u.kills)),
                 ])
             })
             .collect();
-        DtoValue::map([("allCure", DtoValue::from(0i64)), ("allDamage", DtoValue::from(all_damage)), ("info", DtoValue::Array(info))])
+        DtoValue::map([
+            ("allCure", DtoValue::from(all_cure)),
+            ("allDamage", DtoValue::from(all_damage)),
+            ("info", DtoValue::Array(info)),
+        ])
     };
 
     let fight_report_dto = DtoValue::map([
@@ -738,7 +1470,13 @@ pub fn simulate_battle_with_extra(
 }
 
 pub fn extract_player_combat_units(player: &PlayerState) -> Vec<CombatUnit> {
-    let squad_out = player.compute_squad_combat_output();
+    let mut squad_in = player.roster.build_squad_calc_input(player.uid, player.is_tm);
+    if let Some(ref mut lead_slot) = squad_in.slots[0] {
+        if lead_slot.level < player.level {
+            lead_slot.level = player.level;
+        }
+    }
+    let squad_out = gserver_data::AuthenticGameDb::global().compute_squad(&squad_in);
     let mut units: Vec<CombatUnit> = player
         .roster
         .formation
@@ -747,15 +1485,26 @@ pub fn extract_player_combat_units(player: &PlayerState) -> Vec<CombatUnit> {
         .filter(|&(_, &hid)| hid != 0)
         .filter_map(|(slot, hid)| {
             let hero = player.roster.heroes.get(hid)?;
-            if let Some(ref st) = squad_out.slot_stats[slot] {
-                Some(CombatUnit::from_hero_with_stats(hero, st, slot as u32))
+            let mut synced_hero;
+            let hero_ref = if slot == 0 && hero.level < player.level {
+                synced_hero = hero.clone();
+                synced_hero.level = player.level;
+                &synced_hero
             } else {
-                Some(CombatUnit::from_hero(hero, slot as u32))
+                hero
+            };
+            if let Some(ref st) = squad_out.slot_stats[slot] {
+                Some(CombatUnit::from_hero_with_stats(hero_ref, st, slot as u32))
+            } else {
+                Some(CombatUnit::from_hero(hero_ref, slot as u32))
             }
         })
         .collect();
     if units.is_empty() {
-        units.push(CombatUnit::from_hero(&HeroInstance::from_template(10_000_001, player.utid.max(1), player.level.max(1)), 0));
+        units.push(CombatUnit::from_hero(
+            &HeroInstance::from_template(10_000_001, player.utid.max(1), player.level.max(1)),
+            0,
+        ));
     }
     units
 }

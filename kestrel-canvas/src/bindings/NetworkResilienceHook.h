@@ -291,6 +291,8 @@ do
 
     local origRegPush = rawget(target, "_origCleanRegPushCallback") or target.regPushCallback
     rawset(target, "_origCleanRegPushCallback", origRegPush)
+    local origSendUnused = rawget(target, "_origCleanSendUnusedMsg") or target.sendUnusedMsg
+    rawset(target, "_origCleanSendUnusedMsg", origSendUnused)
 
     if type(target.mContext) == "table" then
       for _, ctx in pairs(target.mContext) do
@@ -367,9 +369,11 @@ do
       local methodStr = type(method) == "table" and method[#method] or method
       if type(methodStr) ~= "string" or methodStr == "" then return abortEarly("invalid_method") end
 
+      self._lastSendQueuedForReconnect = false
       if self.mConn == nil then
         self.msgs_unused = self.msgs_unused or {}
-        table.insert(self.msgs_unused, { methodStr, callback, args, isNotShowLoading })
+        table.insert(self.msgs_unused, { methodStr, callback, args, isNotShowLoading, _bdOwner = bdOwner, _bdErrCb = bdErrCb, _proxyOwner = proxyOwner, _proxyGen = proxyGen })
+        self._lastSendQueuedForReconnect = true
         if isPrimary then
           _reconcileLoadingKeys(self, false)
           _hideIdleLoadingOverlays()
@@ -386,7 +390,12 @@ do
           local okIns, rpIns = pcall(rpMod.ins, rpMod)
           if okIns and type(rpIns) == "table" and type(rpIns.isBanSendMsg) == "function" then
             local okBan, isBanned = pcall(rpIns.isBanSendMsg, rpIns, methodStr)
-            if okBan and isBanned then return abortEarly("banned_during_reconnect") end
+            if okBan and isBanned then
+              self.msgs_unused = self.msgs_unused or {}
+              table.insert(self.msgs_unused, { methodStr, callback, args, isNotShowLoading, _bdOwner = bdOwner, _bdErrCb = bdErrCb, _proxyOwner = proxyOwner, _proxyGen = proxyGen })
+              self._lastSendQueuedForReconnect = true
+              return nil
+            end
           end
         end
       end
@@ -478,6 +487,30 @@ do
         pcall(function() print("clint ================> server", callbackName, g.util:tableToString(args)) end)
       end
       return callbackName
+    end
+
+    target.sendUnusedMsg = function(self)
+      if type(origSendUnused) == "function" then
+        return origSendUnused(self)
+      end
+      local queued = self.msgs_unused
+      if type(queued) ~= "table" or #queued == 0 then
+        self.msgs_unused = {}
+        return
+      end
+      self.msgs_unused = {}
+      for i = 1, #queued do
+        local item = queued[i]
+        if type(item) == "table" and item[1] ~= nil then
+          self._activeBindableDataOwner = item._bdOwner
+          self._activeBindableDataErrorCb = item._bdErrCb
+          self._activeProxyRequestOwner = item._proxyOwner
+          self._activeProxyRequestGen = item._proxyGen
+          xpcall(function() self:sendMsg(item[1], item[2], item[3], item[4]) end, _tbHandler)
+          self._activeBindableDataOwner, self._activeBindableDataErrorCb = nil, nil
+          self._activeProxyRequestOwner, self._activeProxyRequestGen = nil, nil
+        end
+      end
     end
 )LUA",
         R"LUA(
@@ -721,7 +754,7 @@ do
       if type(ctx) == "table" then
         ctx._bdOwner = self
         if ctx._onNetErrorCb == nil then ctx._onNetErrorCb = onFail end
-      elseif net.mConn ~= nil or type(net.goReconnect) ~= "function" then
+      elseif not net._lastSendQueuedForReconnect and (net.mConn ~= nil or type(net.goReconnect) ~= "function") then
         onFail()
       end
     end

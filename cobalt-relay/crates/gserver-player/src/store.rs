@@ -207,6 +207,17 @@ impl PlayerStore {
         }
 
         for (&uid, player) in &mut players {
+            if let Some(ref mut tm) = player.tm_profile {
+                if tm.va_config.get("_is_tm_profile").and_then(JsonValue::as_bool) != Some(true) {
+                    tm.va_config.insert("_is_tm_profile".to_string(), JsonValue::Bool(true));
+                    if !dirty_player_uids.contains(&uid) { dirty_player_uids.push(uid); }
+                    needs_turso_sync = true;
+                }
+                if tm.normalize_treasure_reinforce_exp() {
+                    if !dirty_player_uids.contains(&uid) { dirty_player_uids.push(uid); }
+                    needs_turso_sync = true;
+                }
+            }
             if player.normalize_treasure_reinforce_exp() {
                 if !dirty_player_uids.contains(&uid) { dirty_player_uids.push(uid); }
                 needs_turso_sync = true;
@@ -277,15 +288,19 @@ impl PlayerStore {
     pub fn get_account(&self, pid: &str) -> Option<&Account> { self.accounts.get(pid) }
     pub fn find_account_by_username(&self, username: &str) -> Option<&Account> { self.accounts.values().find(|a| a.username == username) }
     pub fn find_account_by_username_ci(&self, username: &str) -> Option<&Account> { self.accounts.values().find(|a| a.username.eq_ignore_ascii_case(username)) }
+    pub const fn is_tm_scope(&self) -> bool { self.tm_scope }
     pub fn set_tm_scope(&mut self, active: bool) { self.tm_scope = active; }
     pub fn get_main_player(&self, uid: u64) -> Option<&PlayerProfile> { self.players.get(&uid) }
 
     pub fn get_player(&self, uid: u64) -> Option<&PlayerProfile> {
         let p = self.players.get(&uid)?;
         if self.tm_scope {
-            if let Some(ref tm) = p.tm_profile { return Some(tm.as_ref()); }
+            if p.uid >= 1_000_000_000 {
+                return Some(p);
+            }
+            return p.tm_profile.as_deref();
         }
-        Some(p)
+        (p.uid < 1_000_000_000).then_some(p)
     }
 
     pub fn all_players(&self) -> impl Iterator<Item = &PlayerProfile> {
@@ -293,11 +308,12 @@ impl PlayerStore {
         self.players.values().filter_map(move |p| {
             if tm_scope {
                 if p.uid >= 1_000_000_000 {
-                    (!players_ref.get(&(p.uid - 1_000_000_000)).is_some_and(|mp| mp.tm_profile.is_some())).then_some(p)
-                } else if let Some(ref tm) = p.tm_profile {
-                    Some(tm.as_ref())
+                    (!players_ref
+                        .get(&(p.uid - 1_000_000_000))
+                        .is_some_and(|mp| mp.tm_profile.is_some()))
+                    .then_some(p)
                 } else {
-                    (!players_ref.contains_key(&(1_000_000_000 + p.uid))).then_some(p)
+                    p.tm_profile.as_deref()
                 }
             } else {
                 (p.uid < 1_000_000_000).then_some(p)
@@ -307,7 +323,15 @@ impl PlayerStore {
 
     pub fn get_player_for_account(&self, pid: &str, group_id: &str) -> Option<&PlayerProfile> {
         let uid = self.accounts.get(pid)?.characters.get(group_id).copied()?;
-        (self.tm_scope || uid < 1_000_000_000).then(|| self.players.get(&uid)).flatten()
+        if self.tm_scope {
+            return self.get_player(uid);
+        }
+        (uid < 1_000_000_000).then(|| self.players.get(&uid)).flatten()
+    }
+
+    pub fn get_main_player_for_account(&self, pid: &str, group_id: &str) -> Option<&PlayerProfile> {
+        let uid = self.accounts.get(pid)?.characters.get(group_id).copied()?;
+        (uid < 1_000_000_000).then(|| self.players.get(&uid)).flatten()
     }
 
     pub fn get_user_before_login(&self, pid: &str, group_id: &str) -> Result<JsonValue> {
@@ -421,18 +445,64 @@ impl PlayerStore {
         Ok(profile)
     }
 
+    /// Initializes `tm_profile` directly on the player container record (`tmUser.createUser`)
+    /// without going through `mutate_player`, so it succeeds even when `tm_scope == true` and
+    /// `working.tm_profile` is currently `None`.
+    pub fn create_tm_character(&mut self, uid: u64, starter_htid: u32, now_ts: u64) -> Result<PlayerProfile> {
+        let mut working = self.players.get(&uid).cloned().ok_or(PlayerError::CharacterNotFound(uid))?;
+        let prev_rev = working.revision;
+        let mut tm_char = PlayerProfile::new_tm_character(&working, starter_htid, now_ts)?;
+        let _ = tm_char.set_user_config("guide_id", JsonValue::Int(240));
+        let _ = tm_char.set_user_config("is_first_fighten", JsonValue::Bool(true));
+        let _ = tm_char.set_user_config(
+            "opened_copy_chapters",
+            JsonValue::Array(vec![JsonValue::Int(1001)]),
+        );
+        tm_char.va_config.insert("_is_tm_profile".to_string(), JsonValue::Bool(true));
+        working.tm_profile = Some(Box::new(tm_char.clone()));
+        working.va_config.insert("tm_created".to_string(), JsonValue::Bool(true));
+        working.va_config.insert("tm_starter_htid".to_string(), JsonValue::UInt(u64::from(starter_htid)));
+        working.revision = prev_rev.saturating_add(1);
+
+        self.turso.upsert_player(&working, now_ts)?;
+        if let Some(ref mut wal) = self.wal {
+            wal.append(now_ts, WalOp::UpsertPlayer(Box::new(working.clone())))?;
+        }
+        if !self.turso_only {
+            self.write_player_snapshot(&working)?;
+        }
+        self.players.insert(uid, working);
+        self.maybe_auto_compact_wal(now_ts)?;
+        Ok(tm_char)
+    }
+
     pub fn record_user_login(&mut self, uid: u64, now_ts: u64) -> Result<String> {
         let pid = self.players.get(&uid).map(|p| p.pid.clone()).ok_or(PlayerError::CharacterNotFound(uid))?;
         if let Some(acc) = self.accounts.get(&pid).filter(|a| a.is_banned(now_ts)) {
             return Ok(format!("ban:{}:{}", acc.banned_until, acc.ban_reason.as_deref().unwrap_or("suspended")));
         }
-        self.mutate_player(uid, now_ts, |player| {
-            player.tick_stamina_recovery(now_ts);
-            player.last_login_time = player.login_time;
-            player.login_time = now_ts;
-            player.revision = player.revision.saturating_add(1);
-            Ok(())
-        })?;
+        let mut working = self.players.get(&uid).cloned().ok_or(PlayerError::CharacterNotFound(uid))?;
+        let prev_rev = working.revision;
+        working.tick_stamina_recovery(now_ts);
+        working.last_login_time = working.login_time;
+        working.login_time = now_ts;
+        if let Some(ref mut tm) = working.tm_profile {
+            tm.tick_stamina_recovery(now_ts);
+            tm.last_login_time = tm.login_time;
+            tm.login_time = now_ts;
+            tm.revision = tm.revision.saturating_add(1);
+        }
+        working.revision = prev_rev.saturating_add(1);
+
+        self.turso.upsert_player(&working, now_ts)?;
+        if let Some(ref mut wal) = self.wal {
+            wal.append(now_ts, WalOp::UpsertPlayer(Box::new(working.clone())))?;
+        }
+        if !self.turso_only {
+            self.write_player_snapshot(&working)?;
+        }
+        self.players.insert(uid, working);
+        self.maybe_auto_compact_wal(now_ts)?;
         Ok("ok".into())
     }
 
@@ -442,9 +512,21 @@ impl PlayerStore {
     {
         let mut working = self.players.get(&uid).cloned().ok_or(PlayerError::CharacterNotFound(uid))?;
         let prev_rev = working.revision;
-        let out = match (&mut working.tm_profile, self.tm_scope) {
-            (Some(ref mut tm), true) => f(tm.as_mut())?,
-            _ => f(&mut working)?,
+        let out = if self.tm_scope {
+            if working.uid >= 1_000_000_000 {
+                f(&mut working)?
+            } else if let Some(ref mut tm) = working.tm_profile {
+                let prev_tm_rev = tm.revision;
+                let res = f(tm.as_mut())?;
+                if tm.revision <= prev_tm_rev {
+                    tm.revision = prev_tm_rev + 1;
+                }
+                res
+            } else {
+                return Err(PlayerError::TmUserNotCreated(uid));
+            }
+        } else {
+            f(&mut working)?
         };
         if working.revision <= prev_rev { working.revision = prev_rev + 1; }
 

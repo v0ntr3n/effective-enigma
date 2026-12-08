@@ -1035,3 +1035,61 @@ fn test_31_strongh_daily_limits_generated_for_main_and_tm() {
     assert_eq!(strongh_daily_limit(100101, true), Some(99));
     assert_eq!(strongh_daily_limit(999_999_999, false), None);
 }
+
+#[test]
+fn test_32_pillar_1_1_authentic_monster_and_tm_stage_resolution() {
+    use gserver_data::{
+        monster_skills_by_id, resolve_unit_or_monster_battle_skills_u64, AuthenticGameDb,
+        MONSTER_SKILL_INDEX,
+    };
+
+    let db = AuthenticGameDb::global();
+
+    // All 47,921 valid monster.db rows (including 241 u64 rows > u32::MAX) are indexed
+    assert_eq!(MONSTER_SKILL_INDEX.len(), 47_921);
+    assert_eq!(monster_skills_by_id(10_001_010_101), Some((20_003_102, 20_003_101)));
+    assert_eq!(
+        resolve_unit_or_monster_battle_skills_u64(10_001_010_101),
+        (20_003_102, 20_003_101)
+    );
+    let m_u64 = db.monster_record(10_001_010_101).expect("u64 Nian monster");
+    assert_eq!(m_u64.id, 10_001_010_101);
+    assert_eq!(m_u64.max_hp, 3_802);
+
+    // Sanitization rules: BabelTower 80000001 split (27, 34), PassCity 14010112 null skip, dummy 20000000 excluded
+    let babel = db.monster_record(80_000_001).expect("BabelTower 80000001");
+    assert_eq!(babel.init_rage, 100);
+    assert_eq!(babel.hit_bonus, 8_861);
+    let pass_city = db.monster_record(14_010_112).expect("PassCity 14010112");
+    assert_eq!(pass_city.init_rage, 0);
+    assert!(db.monster_record(20_000_000).is_none());
+
+    // 4-tier TM stage monster resolution (no Mainline team.db collision!)
+    let tm_10111 = db.resolve_stage_monsters(10_111, true);
+    assert_eq!(tm_10111.len(), 6);
+    assert_eq!(tm_10111[0], (38_120_111, 0));
+    assert_eq!(tm_10111[5], (38_120_116, 5));
+    let m_38120111 = db.monster_record(38_120_111).expect("TM Dota 10111 monster");
+    assert_eq!(m_38120111.max_hp, 124_360_752);
+    assert_eq!(m_38120111.gen_atk, 4_981_118);
+    assert_eq!(m_38120111.pdef, 642_473);
+    assert_eq!(m_38120111.mdef, 642_473);
+
+    // TM Dota Normal 10121, Purgatory 30001, TM Elite 200101, Daily Copy 1001
+    let tm_10121 = db.resolve_stage_monsters(10_121, true);
+    assert_eq!(tm_10121[0], (38_130_111, 0));
+    let tm_30001 = db.resolve_stage_monsters(30_001, true);
+    assert_eq!(tm_30001[0], (30_000_001, 0));
+    let tm_200101 = db.resolve_stage_monsters(200_101, true);
+    assert_eq!(tm_200101[0], (20_010_111, 0));
+    assert!(!db.resolve_stage_monsters(1_001, true).is_empty());
+
+    // Public AuthenticGameDb methods: stage_combat_power, dota_one_key_pass_per, skill_channel, devil_soaring_scale
+    assert_eq!(db.stage_combat_power(10_111, true), Some(290_108_052));
+    assert_eq!(db.stage_combat_power(100_101, true), Some(7_000));
+    assert_eq!(db.stage_combat_power(100_101, false), Some(1_000));
+    assert_eq!(db.dota_one_key_pass_per(111, true), 3_000);
+    assert_eq!(db.skill_channel(100_801), 2);
+    assert!(db.devil_soaring_scale(1, false).is_some());
+    assert!(db.devil_soaring_scale(9, true).is_some());
+}

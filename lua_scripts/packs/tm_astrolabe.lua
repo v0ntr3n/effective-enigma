@@ -115,7 +115,7 @@ FIGHT_BAOJI,0)c:setText(b)else c=ImageView:create()c:setAnchorPoint(ccp(0,0))c:l
 "_clearTitleImgMap",3591)_BT(_M,"dispose",7921)function _createEvents(a)local b={}b["Button_back"]=function()g.stat.sendStat(
 g.pointConst.POINT_GUANBITIANMING);a:nextGuide()a:close()end b["Button_attribute"]=function()a:_attrBtnHandler()end b[
 "Button_lighten"]=function()a:_lightBtnHandler()end b["Button_auto"]=function()a:_lightBtnAutoHandler()end b[
-"Button_starSoul"]=function()g.moduleManager.open(g.sceneNameConst.starSoulScene,nil,true)end return b end function
+"Button_starSoul"]=function()if g and g.alertSuspend then g.alertSuspend:showAlert(lang("openfunc_1"))end end return b end function
 _createTabSound(a)local b={}b["Button_back"]=g.soundConst.SOUND_UI_NORMAL_BACK b["Button_attribute"]=g.soundConst.
 SOUND_UI_NORMAL_CLICK b["Button_lighten"]=58 b["Button_auto"]=58 b["Button_starSoul"]=g.soundConst.SOUND_UI_NORMAL_CLICK
 return b end _BT(_M,"getName",349)function getGuideName(a)return"AstrolabePanel"end _B(_M,"unregGuide",635,"nextGuide",833,

@@ -19,6 +19,37 @@ mod unit_tests {
         p
     }
 
+    fn make_geared_lv_player(uid: u64, name: &str, utid: u32, lv: u32) -> PlayerState {
+        let mut p = make_lv_player(uid, name, utid, lv);
+        let equip_full_set = |h: &mut crate::player::HeroInstance| {
+            for (subslot, tid) in [(1u8, 169_101u32), (2, 169_102), (3, 169_103), (4, 169_104)] {
+                h.equip_item(gserver_data::EquippedItemInput {
+                    subslot,
+                    reinforce_level: 100,
+                    ..gserver_data::EquippedItemInput::new(tid, 100, 10)
+                });
+            }
+            h.equip_item(gserver_data::EquippedItemInput {
+                subslot: 5,
+                reinforce_level: 40,
+                ..gserver_data::EquippedItemInput::new(185_001, 40, 5)
+            });
+            h.evolve_level = 10;
+            h.recalculate_stats();
+        };
+        if let Some(h) = p.roster.heroes.get_mut(&10_000_001) {
+            equip_full_set(h);
+        }
+        for (idx, htid) in [101u32, 201, 301, 401, 102].into_iter().enumerate() {
+            let (recruited, _) = p.roster.recruit_hero(htid, lv, TS);
+            if let Some(rh) = p.roster.heroes.get_mut(&recruited.hid) {
+                equip_full_set(rh);
+            }
+            p.roster.formation[idx + 1] = recruited.hid;
+        }
+        p
+    }
+
     #[test]
     fn zlib_amf3_roundtrip_and_battle_schema_invariants() {
         let p = PlayerState::new(1001, "ChuaCong", 1);
@@ -71,7 +102,7 @@ mod unit_tests {
 
     #[test]
     fn daily_copy_babel_dota_rebel_discover_devil_soaring_engines() {
-        let mut p = make_lv_player(1001, "DungeonTester", 201, 60);
+        let mut p = make_geared_lv_player(1001, "DungeonTester", 1, 100);
         p.gold = 5_000;
         let mut copy_eng = CopyCampaignEngine::new();
 
@@ -99,8 +130,10 @@ mod unit_tests {
 
         let mut boss_rebel = WorldBossAndRebelEngine::new();
         let r_info = boss_rebel.get_rebel_info(&p, TS);
-        assert_eq!(r_info.get("level_record").and_then(DtoValue::as_u32), Some(60));
+        assert_eq!(r_info.get("level_record").and_then(DtoValue::as_u32), Some(100));
         assert!(r_info.get("damage_reward").and_then(DtoValue::as_array).is_some() && r_info.get("self_rebel").and_then(|sr| sr.get("va_reward")).is_some());
+        let entered_rebel = boss_rebel.enter_rebel(&p);
+        assert!(!entered_rebel.get("rebel").and_then(DtoValue::as_array).unwrap().is_empty());
         boss_rebel.attack_rebel(&mut p, 1, 1, &mut copy_eng, TS).unwrap();
         assert!(boss_rebel.get_boss_data(&p, TS).get("atker").is_some());
         let boss_fiend = boss_rebel.get_boss_fiend_info(&p, TS);
@@ -113,7 +146,7 @@ mod unit_tests {
 
         let mut awake = AwakeCopyEngine::default();
         assert!(awake.get_info(1001).get("pass_str").is_some());
-        awake.quick_battle(&mut p, 1, &mut copy_eng, TS).unwrap();
+        awake.quick_battle(&mut p, 500_001, &mut copy_eng, TS).unwrap();
 
         let mut disc = DiscoverEngine::default();
         let disc_info = disc.get_discover(1001, 1);
@@ -138,10 +171,12 @@ mod unit_tests {
 
         let mut devil = DevilCopyEngine::default();
         assert!(devil.get_info(1001).get("va_copy").is_some());
+        devil.attack(&p, 1, &mut copy_eng).unwrap();
         devil.pass(&mut p, 1, &mut copy_eng, TS).unwrap();
 
         let mut soaring = SoaringCopyEngine::default();
         assert!(soaring.get_info(1001).get("va_copy").is_some());
+        soaring.attack(&p, 1, &mut copy_eng).unwrap();
         soaring.pass(&mut p, 1, &mut copy_eng, TS).unwrap();
     }
 
@@ -191,7 +226,7 @@ mod unit_tests {
 
     #[test]
     fn m3_engines_export_import_roundtrip_and_online_tier_persistence() {
-        let mut p = make_lv_player(1001, "PersistHero", 1, 50);
+        let mut p = make_geared_lv_player(1001, "PersistHero", 1, 50);
         p.online_accum_secs = 1_200;
 
         let (mut arena, mut cp) = (ArenaEngine::new(), CopyCampaignEngine::new());
@@ -231,7 +266,7 @@ mod unit_tests {
 
     #[test]
     fn rebel_timer_normalization_babel_ids_dota_cap_and_find_back() {
-        let mut p = make_lv_player(2002, "HardenedHero", 1, 50);
+        let mut p = make_geared_lv_player(2002, "HardenedHero", 1, 50);
         p.gold = 5_000;
         p.copper = 1_000_000;
         let mut cp = CopyCampaignEngine::new();
@@ -255,25 +290,40 @@ mod unit_tests {
         assert_eq!(npcs, vec![1, 2, 38, 46, 74]);
 
         let mut dota = DotaTowerEngine::default();
+        // Out-of-order jump is rejected by sequential gate
+        assert_eq!(dota.attack_ext(&p, 2, false, &mut cp).unwrap_err(), "layer_locked");
+        dota.players.entry(p.uid).or_default().normal_layer = 269;
+        dota.players.entry(p.uid).or_default().normal_max_layer = 269;
         assert!(dota.attack_ext(&p, 270, false, &mut cp).is_ok());
         assert_eq!(dota.attack_ext(&p, 271, false, &mut cp).unwrap_err(), "invalid_tower_layer");
-        assert!(dota.attack_ext(&p, 271, true, &mut cp).is_ok() && dota.attack_ext(&p, 310, true, &mut cp).is_ok());
+
+        dota.players.entry(p.uid).or_default().normal_layer = 309;
+        dota.players.entry(p.uid).or_default().normal_max_layer = 309;
+        assert!(dota.attack_ext(&p, 310, true, &mut cp).is_ok());
         assert_eq!(dota.attack_ext(&p, 311, true, &mut cp).unwrap_err(), "invalid_tower_layer");
 
-        let extract_t2_htids = |dto: &DtoValue| -> Vec<u32> {
+        let extract_t2_htids = |dto: &DtoValue| -> Vec<u64> {
             dto.get("battleInfo").and_then(|b| b.get("arrTeam2")).and_then(DtoValue::as_array).and_then(|a| a.first()).and_then(|t| t.get("arrHero")).and_then(DtoValue::as_map)
-                .map(|hs| hs.values().filter_map(|h| h.get("htid").and_then(DtoValue::as_u32)).collect()).unwrap_or_default()
+                .map(|hs| hs.values().filter_map(|h| h.get("htid").and_then(DtoValue::as_u64)).collect()).unwrap_or_default()
         };
+        dota.players.entry(p.uid).or_default().normal_layer = 2;
+        dota.players.entry(p.uid).or_default().normal_max_layer = 10;
         let fl3 = extract_t2_htids(&dota.attack_mode(&p, 0, 3, false, &mut cp).unwrap());
         assert!(fl3.len() == 6 && fl3.contains(&18_010_315));
+        dota.players.entry(p.uid).or_default().normal_layer = 4;
         assert_eq!(extract_t2_htids(&dota.attack_mode(&p, 0, 5, false, &mut cp).unwrap()), vec![18_010_512]);
+        dota.players.entry(p.uid).or_default().normal_layer = 9;
         let fl10 = extract_t2_htids(&dota.attack_mode(&p, 0, 10, false, &mut cp).unwrap());
         assert!(fl10.len() == 6 && fl10.contains(&18_011_015));
+
         let el1 = extract_t2_htids(&dota.attack_mode(&p, 1, 1, false, &mut cp).unwrap());
         assert!(el1.len() == 5 && el1.contains(&18_211_115));
+        dota.players.entry(p.uid).or_default().elite_max_layer = 1;
         assert!(extract_t2_htids(&dota.attack_mode(&p, 1, 2, false, &mut cp).unwrap()).contains(&18_220_115));
+
         let pg1 = extract_t2_htids(&dota.attack_mode(&p, 2, 1, false, &mut cp).unwrap());
         assert!(pg1.len() == 6 && pg1.contains(&50_000_005));
+        dota.players.entry(p.uid).or_default().purgatory_max_layer = 1;
         assert!(extract_t2_htids(&dota.attack_mode(&p, 2, 2, false, &mut cp).unwrap()).contains(&50_000_011));
 
         let mut fb = FindBackEngine::default();
@@ -312,17 +362,26 @@ mod unit_tests {
         let mut target = PlayerState::new(9012, "OtherFormation", 1);
         target.level = 42;
         target.roster.formation = [10_000_001, 0, 0, 0, 0, 0];
-        let all_players = BTreeMap::from([(target.uid, target.clone())]);
 
-        let arena = ArenaEngine::new();
-        let dto = arena.build_other_formation_dto("9012", &target, &all_players);
+        let mut arena = ArenaEngine::new();
+        arena.sync_player_snapshot(&target);
+        let dto = arena.build_other_formation_dto(9012, false).expect("registered snapshot player");
         let pos = dto.get("position").and_then(DtoValue::as_map).unwrap();
         assert_eq!(pos.get("1").and_then(DtoValue::as_u64), Some(10_000_001));
         for k in ["0", "2", "3", "4", "5", "6"] { assert!(pos.get(k).is_none()); }
-        for k in ["soulStone", "soulJade", "topanimal"] { assert!(dto.get(k).is_some()); }
+        for k in ["soulStone", "soulJade", "topanimal", "bagInfo", "arrHero", "squad"] { assert!(dto.get(k).is_some()); }
 
-        let bot_pos = arena.build_other_formation_dto("999999", &target, &all_players).get("position").and_then(DtoValue::as_map).cloned().unwrap();
-        assert!(bot_pos.len() == 1 && bot_pos.get("1").and_then(DtoValue::as_u64).unwrap_or(0) > 0 && !bot_pos.contains_key("2"));
+        for guard_uid in 1..=15u64 {
+            let g_dto = arena.build_other_formation_dto(guard_uid, false).expect("ArenaGuard_1..15");
+            let g_pos = g_dto.get("position").and_then(DtoValue::as_map).unwrap();
+            assert_eq!(g_pos.len(), 1);
+            assert!(g_pos.get("1").and_then(DtoValue::as_u64).unwrap_or(0) > 0);
+            assert!(g_dto.get("bagInfo").is_some() && g_dto.get("arrHero").is_some() && g_dto.get("squad").is_some());
+            let tm_dto = arena.build_other_formation_dto(guard_uid, true).expect("TM ArenaGuard");
+            assert!(tm_dto.get("topanimal").is_none());
+        }
+        assert!(arena.build_other_formation_dto(0, false).is_none());
+        assert!(arena.build_other_formation_dto(999_999, false).is_none());
     }
 
     #[test]
@@ -383,7 +442,7 @@ mod unit_tests {
 
     #[test]
     fn test_copy_campaign_main_vs_tm_isolation_and_wal_roundtrip() {
-        let mut p = make_lv_player(9021, "IsoHero", 1, 80);
+        let mut p = make_geared_lv_player(9021, "IsoHero", 1, 80);
         p.execution = 2_000;
         let mut copy = CopyCampaignEngine::new();
         assert!(copy.attack_stage(&p, 1001, 100101, false).is_ok() && copy.pass_stage(&mut p, 1001, 100101, TS).is_ok());
@@ -450,9 +509,7 @@ mod unit_tests {
 
     #[test]
     fn test_build_other_formation_dto_uses_property_key_names() {
-        let p = PlayerState::new(9101, "FormCheck", 1);
-        let all_players = BTreeMap::from([(p.uid, p.clone())]);
-        let dto = ArenaEngine::new().build_other_formation_dto(&p.uid.to_string(), &p, &all_players);
+        let dto = ArenaEngine::new().build_other_formation_dto(1, false).expect("ArenaGuard_1");
         let all_heros = dto.get("allHeros").and_then(DtoValue::as_map).unwrap();
         assert!(!all_heros.is_empty());
         for hero_val in all_heros.values() {
@@ -505,7 +562,7 @@ mod unit_tests {
 
     #[test]
     fn test_copy_progression_gates_reject_locked_stages_and_chapters() {
-        let mut p = make_lv_player(9201, "GateHero", 1, 50);
+        let mut p = make_geared_lv_player(9201, "GateHero", 1, 50);
         p.execution = 500;
         let mut copy = CopyCampaignEngine::new();
         assert_eq!(copy.attack_stage(&p, 1001, 100102, false).unwrap_err(), "stage_locked");
@@ -573,7 +630,7 @@ mod unit_tests {
 
     #[test]
     fn cb1_copy_pass_tm_pass_and_ecopy_pass_reject_stale_pending_when_exec_or_daily_cap_exhausted() {
-        let mut p = make_lv_player(9301, "Cb1Hero", 1, 30);
+        let mut p = make_geared_lv_player(9301, "Cb1Hero", 1, 50);
         p.execution = 6;
         let mut copy = CopyCampaignEngine::new();
         assert!(copy.attack_stage(&p, 1001, 100101, false).is_ok());
@@ -655,7 +712,7 @@ mod unit_tests {
 
     #[test]
     fn cb3_arena_challenge_and_sweep_enforce_daily_limit_until_bought() {
-        let mut p = make_lv_player(9303, "ArenaCapTester", 201, 50);
+        let mut p = make_geared_lv_player(9303, "ArenaCapTester", 201, 50);
         p.gold = 1_000;
         let (mut copy, mut arena) = (CopyCampaignEngine::new(), ArenaEngine::new());
 
@@ -678,10 +735,10 @@ mod unit_tests {
         assert_eq!(arena.challenge(&mut p, if my_pos == 1 { 2 } else { my_pos - 1 }, &mut copy, TS).unwrap_err(), "attack_limit_reached");
 
         let mut devil = DevilCopyEngine::default();
-        assert!(devil.pass(&mut p, 1, &mut copy, TS).is_ok());
+        assert!(devil.attack(&p, 1, &mut copy).is_ok() && devil.pass(&mut p, 1, &mut copy, TS).is_ok());
         assert_eq!(devil.pass(&mut p, 1, &mut copy, TS).unwrap_err(), "stage_already_cleared");
         let mut soaring = SoaringCopyEngine::default();
-        assert!(soaring.pass(&mut p, 1, &mut copy, TS).is_ok());
+        assert!(soaring.attack(&p, 1, &mut copy).is_ok() && soaring.pass(&mut p, 1, &mut copy, TS).is_ok());
         assert_eq!(soaring.pass(&mut p, 1, &mut copy, TS).unwrap_err(), "stage_already_cleared");
     }
 
@@ -723,7 +780,7 @@ mod unit_tests {
     #[test]
     fn rem5_daily_copy_pass_and_sweep_are_atomic_on_bag_full() {
         let (mut copy, mut daily) = (CopyCampaignEngine::default(), DailyCopyEngine::default());
-        let mut p = make_lv_player(888, "DailyCopyAtomicTester", 1, 50);
+        let mut p = make_geared_lv_player(888, "DailyCopyAtomicTester", 1, 50);
         p.gold = 50_000;
         p.bag.grid_max.insert(BagCategory::Treasure, 200);
         assert!(p.bag.add_item(181_002, 200, TS).is_ok() && p.bag.is_category_full(BagCategory::Treasure));
@@ -759,7 +816,7 @@ mod unit_tests {
     #[test]
     fn rem5_all_battle_copy_siblings_are_atomic_on_bag_full() {
         let mut copy = CopyCampaignEngine::default();
-        let mut p = make_lv_player(889, "SiblingAtomicTester", 1, 60);
+        let mut p = make_geared_lv_player(889, "SiblingAtomicTester", 1, 60);
         p.gold = 50_000;
         p.online_accum_secs = 20_000;
         assert!(p.bag.add_item(19_186, 2, TS).is_ok());
@@ -769,18 +826,25 @@ mod unit_tests {
         assert_eq!(copy.fresher_reward_index.get(&p.uid).copied().unwrap_or(0), 0);
 
         let mut dota = DotaTowerEngine::default();
-        assert_eq!(dota.pass(&mut p, 0, 5, true, TS).unwrap_err(), "bag_full");
-        assert!(!dota.players.contains_key(&p.uid));
-        assert_eq!(dota.open_box_ext(&mut p, false, TS).unwrap_err(), "bag_full");
-        assert!(!dota.players.contains_key(&p.uid));
+        assert!(dota.attack(&p, 1, &mut copy).is_ok());
+        assert_eq!(dota.pass(&mut p, 0, 1, true, TS).unwrap_err(), "bag_full");
+        assert_eq!(dota.players[&p.uid].normal_layer, 0);
+        assert!(dota.pending_battles.contains_key(&(p.uid, 0)));
+
+        dota.players.entry(p.uid).or_default().normal_layer = 5;
         dota.players.entry(p.uid).or_default().normal_max_layer = 5;
+        dota.players.entry(p.uid).or_default().is_open = 0;
+        assert_eq!(dota.open_box_ext(&mut p, false, TS).unwrap_err(), "bag_full");
+        assert_eq!(dota.players[&p.uid].is_open, 0);
+
+        dota.players.entry(p.uid).or_default().normal_layer = 0;
         assert_eq!(dota.quick_sweep(&mut p, false, TS).unwrap_err(), "bag_full");
         assert_eq!(dota.players[&p.uid].normal_layer, 0);
         assert_eq!(dota.one_key_sweep_normal_tower(&mut p, true, TS).unwrap_err(), "bag_full");
         assert_eq!(dota.players[&p.uid].normal_layer, 0);
 
         let mut awake = AwakeCopyEngine::default();
-        assert_eq!(awake.quick_battle(&mut p, 1, &mut copy, TS).unwrap_err(), "bag_full");
+        assert_eq!(awake.quick_battle(&mut p, 500_001, &mut copy, TS).unwrap_err(), "bag_full");
         assert!(awake.left_attack_num.get(&p.uid).copied().unwrap_or(3) == 3 && awake.passed.get(&p.uid).is_none_or(|s| s.is_empty()));
 
         let mut discover = DiscoverEngine::default();
@@ -789,6 +853,7 @@ mod unit_tests {
         assert!(discover.patrolling_cities.contains_key(&(p.uid, 1)));
 
         let mut devil = DevilCopyEngine::default();
+        assert!(devil.attack(&p, 1, &mut copy).is_ok());
         assert_eq!(devil.pass(&mut p, 1, &mut copy, TS).unwrap_err(), "bag_full");
         assert!(devil.states.get(&p.uid).is_none_or(|s| s.cleared_ids.is_empty()));
 
@@ -833,7 +898,6 @@ mod unit_tests {
         use crate::protocol::RpcRequest;
         use crate::town::TownRoomManager;
 
-        // 1. CombatUnit receives 169101 (+800,000 PDEF, +1,960 ATK) and distinguishes pdef vs mdef!
         let mut p = make_lv_player(88_001, "CombatFix2", 1, 200);
         let naked_ff = p.fight_force();
         let naked_unit = extract_player_combat_units(&p)[0].clone();
@@ -850,8 +914,6 @@ mod unit_tests {
         assert_eq!(geared_unit.pdef, 800_214);
         assert_eq!(geared_unit.mdef, 214);
 
-        // Physical attacker (atk_type=1) vs geared_unit (pdef=800,214) deals minimum floor damage,
-        // whereas Magical attacker (htid=102 Sima Yi, atk_type=2) targets mdef=214 and deals full damage!
         let mut phy_hero = crate::player::HeroInstance::from_template(20_001, 201, 100);
         phy_hero.atk_type = 1;
         let phy_attacker = CombatUnit::from_hero(&phy_hero, 0);
@@ -865,7 +927,6 @@ mod unit_tests {
         let first_mag_dmg = sim_mag.steps.iter().find(|s| s.attacker_hid == 20_002).unwrap().damage;
         assert!(first_mag_dmg > first_phy_dmg * 3, "Magical attacker targeting low mdef must deal far more than Physical attacker hitting 800k pdef ({first_mag_dmg} vs {first_phy_dmg})");
 
-        // 2. GM /level 120 updates exp > 0, pushes HERO_NEW + sc.switch.newSwitch, and /mail uses template_id == 0
         let mut town = TownRoomManager::new();
         let mut mail_c = MailAndRewardCenter::new();
         let lv_res = execute_gm_command(parse_gm_command("/level 120").unwrap(), &mut p, &mut mail_c, &mut town, TS).unwrap();
@@ -877,7 +938,6 @@ mod unit_tests {
         let first_tmpl = mailbox.as_array().and_then(|a| a.first()).and_then(|m| m.get("template_id")).and_then(DtoValue::as_u32);
         assert_eq!(first_tmpl, Some(0));
 
-        // 3. GodAnimal BagItem DTO has route=0 & origin_quality=6
         let deltas = p.bag.add_item(604_001, 1, TS).unwrap();
         let ga_dto = deltas[0].clone();
         if let crate::player::BagDelta::Upsert(it) = ga_dto {
@@ -886,7 +946,6 @@ mod unit_tests {
             assert_eq!(va.get("origin_quality").and_then(DtoValue::as_u32), Some(6));
         }
 
-        // 4. Arena opponents never duplicate my_pos; DevilCopy va_player_extra has uname/utid/server_id
         let mut arena = ArenaEngine::new();
         let enter = arena.enter_arena(&p);
         let my_pos = enter.get("position").and_then(DtoValue::as_u32).unwrap();
@@ -899,7 +958,6 @@ mod unit_tests {
         assert_eq!(p_extra.get("utid").and_then(DtoValue::as_u32), Some(1));
         assert_eq!(p_extra.get("server_id").and_then(DtoValue::as_u32), Some(10_001));
 
-        // 5. GameplayEngine RPC aliases & DTOs: guild.getGuildApplyList, activityBusinessman.getInfo, ActivityRecruit boxList/heroList
         let mut eng = GameplayEngine::new(42);
         eng.register_player(p);
         let g_apply = eng.dispatch(88_001, &RpcRequest::new("guild.getGuildApplyList", vec![], 1), TS);
@@ -911,5 +969,286 @@ mod unit_tests {
             assert!(rec.response.ret.get("boxList").and_then(DtoValue::as_array).is_some_and(|a| !a.is_empty()));
             assert!(rec.response.ret.get("heroList").and_then(DtoValue::as_array).is_some_and(|a| !a.is_empty()));
         }
+    }
+
+    #[test]
+    fn pillar_1_2_u64_monster_stats_dummy_filter_wire_fixes_and_unit_calculator() {
+        // 1. Dummy 20_000_000 filtered out of stage & mode spawns
+        assert!(is_dummy_monster_id(20_000_000));
+        let filtered_team = build_authentic_mode_team2(&[(20_000_000, 0), (10_010_112, 2)], 90_001, 1, 10_010_112);
+        assert_eq!(filtered_team.len(), 1);
+        assert_eq!(filtered_team[0].htid, 10_010_112);
+
+        // 2. u64 > u32::MAX monster (`10001010101` actMonsterNian.db) roundtrips via AMF3 Int64
+        let nian = CombatUnit::monster(99_001, 10_001_010_101u64, 0, 30);
+        assert_eq!(nian.htid, 10_001_010_101u64);
+        assert_eq!((nian.max_hp, nian.gen_atk, nian.normal_skill_id, nian.rage_skill_id), (3_802, 422, 20_003_102, 20_003_101));
+        let nian_dto = nian.to_unit_dto();
+        assert_eq!(nian_dto.get("htid").and_then(DtoValue::as_i64), Some(10_001_010_101i64));
+
+        let p = make_geared_lv_player(77_001, "NianSlayer", 1, 60);
+        let t1 = extract_player_combat_units(&p);
+        let sim_nian = simulate_battle(555_001, false, &t1, std::slice::from_ref(&nian), DtoValue::Null, DtoValue::Null, &[]);
+        let decoded_nian = decode_zlib_amf3(&sim_nian.to_zlib_amf3_report_bytes()).unwrap();
+        let stat_t2_htid = decoded_nian
+            .get("statisticalDataInfo")
+            .and_then(|s| s.get("team2"))
+            .and_then(|t| t.get("info"))
+            .and_then(DtoValue::as_array)
+            .and_then(|a| a.first())
+            .and_then(|u| u.get("htid"))
+            .and_then(DtoValue::as_i64);
+        assert_eq!(stat_t2_htid, Some(10_001_010_101i64));
+        let res_t2_htid = decoded_nian
+            .get("heroResoultInfo")
+            .and_then(DtoValue::as_array)
+            .and_then(|a| a.first())
+            .and_then(|m| m.get("team2"))
+            .and_then(DtoValue::as_array)
+            .and_then(|a| a.first())
+            .and_then(|u| u.get("htid"))
+            .and_then(DtoValue::as_i64);
+        assert_eq!(res_t2_htid, Some(10_001_010_101i64));
+
+        // 3. Dynamic Rebel (`16010111`) scales by `player_level.max(30)` & Devil/Soaring `devil_soaring_scale`
+        let reb_10 = CombatUnit::monster(91_001, 16_010_111u64, 0, 10);
+        let reb_30 = CombatUnit::monster(91_002, 16_010_111u64, 0, 30);
+        let reb_90 = CombatUnit::monster(91_003, 16_010_111u64, 0, 90);
+        assert_eq!(reb_10.max_hp, reb_30.max_hp);
+        assert!(reb_90.max_hp > reb_30.max_hp * 2);
+
+        let devil_s1 = build_devil_soaring_team2(1, false, &t1, 97_001, 180_000_105);
+        assert_eq!(devil_s1[0].max_hp, 1_500);
+        assert_eq!(devil_s1[0].gen_atk, 300);
+        let devil_s3_mirror = build_devil_soaring_team2(3, false, &t1, 97_101, 180_000_105);
+        assert_eq!(devil_s3_mirror.len(), t1.len());
+        assert_eq!(devil_s3_mirror[0].max_hp, (t1[0].max_hp * 6_500) / 10_000);
+        let soar_s9_mirror = build_devil_soaring_team2(9, true, &t1, 98_101, 190_000_105);
+        assert_eq!(soar_s9_mirror[0].max_hp, (t1[0].max_hp * 9_000) / 10_000);
+
+        // 4. All 4 mandatory `to_unit_dto()` wire/formula fixes (`BabelTower 80000001` & Hero)
+        let babel_m = CombatUnit::monster(92_001, 80_000_001u64, 0, 50);
+        let b_dto = babel_m.to_unit_dto();
+        // (1) Distinct meleeAtkBase, magicAtkBase, generalAtkBase (no 2x double-counted ATK!)
+        let m_atk = b_dto.get("meleeAtkBase").and_then(DtoValue::as_i64).unwrap();
+        let mg_atk = b_dto.get("magicAtkBase").and_then(DtoValue::as_i64).unwrap();
+        let g_atk = b_dto.get("generalAtkBase").and_then(DtoValue::as_i64).unwrap();
+        assert_eq!((m_atk, mg_atk, g_atk), (0, 0, 36_456));
+        // (2) `finalUndamage` present, `finalAvoid` absent
+        assert!(b_dto.get("finalUndamage").is_some() && b_dto.get("finalAvoid").is_none());
+        // (3) `hit` is pure `hit_bonus` (`8861`), NOT `+ 10000` (`18861`)
+        assert_eq!(b_dto.get("hit").and_then(DtoValue::as_i64), Some(8_861));
+        // (4) `47..50` emitted as `0`, folded into `newcomAtk*` / `newrageAtk*` (`138..141`)
+        for zero_k in ["comAtkDamageAdd", "comAtkUndamageAdd", "rageAtkDamageAdd", "rageAtkUndamageAdd"] {
+            assert_eq!(b_dto.get(zero_k).and_then(DtoValue::as_i64), Some(0));
+        }
+        assert_eq!(b_dto.get("newcomAtkDamageAdd").and_then(DtoValue::as_i64), Some(1_480));
+        assert_eq!(b_dto.get("newrageAtkDamageAdd").and_then(DtoValue::as_i64), Some(300));
+        for req_k in ["leadBase", "forceBase", "intellectBase", "parry", "dodge", "critResist", "parryResist", "parryUndamageRatio", "critDamageRatio", "finalDamageAdd", "finalUndamageAdd", "angryness_resis", "ignore_deduction_blood", "ImmuneIds"] {
+            assert!(b_dto.get(req_k).is_some(), "missing PropertyKey {req_k}");
+        }
+
+        // 5. UnitCalculator channel 3 (heal `42601`) and channel 5 (buff `42602`) + crit/parry/dodge
+        let mut wounded = CombatUnit::monster(81_001, 10_010_112u64, 0, 1);
+        wounded.max_hp = 5_000;
+        wounded.cur_hp = 500;
+        let mut healer = CombatUnit::monster(81_002, 10_010_112u64, 1, 1);
+        healer.gen_atk = 1_000;
+        healer.atk = 1_000;
+        healer.normal_skill_id = 42_601; // channel 3 heal
+        healer.rage_skill_id = 42_602;   // channel 5 buff
+        healer.cur_rage = 0;
+        let mut dummy_enemy = CombatUnit::monster(82_001, 10_010_112u64, 0, 1);
+        dummy_enemy.max_hp = 50_000;
+        dummy_enemy.cur_hp = 50_000;
+        dummy_enemy.gen_atk = 1;
+        dummy_enemy.atk = 1;
+        dummy_enemy.dodge = 50_000; // high dodge tests miss path on wounded's physical swing!
+
+        let sim_heal = simulate_battle(999_111, false, &[wounded, healer], &[dummy_enemy], DtoValue::Null, DtoValue::Null, &[]);
+        let all_cure = sim_heal
+            .fight_report_dto
+            .get("statisticalDataInfo")
+            .and_then(|s| s.get("team1"))
+            .and_then(|t| t.get("allCure"))
+            .and_then(DtoValue::as_i64)
+            .unwrap_or(0);
+        assert!(all_cure >= 900, "Channel 3 skill 42601 must heal wounded ally and record allCure > 0, got {all_cure}");
+    }
+
+    #[test]
+    fn pillar_1_3_pvp_real_defenders_guard_scaling_and_sweep_rules() {
+        let mut copy = CopyCampaignEngine::new();
+        let mut attacker = make_lv_player(50_001, "Attacker50", 201, 80);
+        let mut defender = make_lv_player(50_002, "Defender200", 1, 40);
+
+        let mut arena = ArenaEngine::new();
+        let pos_def = arena.enter_arena(&defender).get("position").and_then(DtoValue::as_u32).unwrap();
+        let _pos_atk = arena.enter_arena(&attacker).get("position").and_then(DtoValue::as_u32).unwrap();
+
+        // Against naked Lv.40 defender, Lv.80 Zhao Yun wins
+        let (ch1, _, _) = arena.challenge(&mut attacker, pos_def, &mut copy, TS).unwrap();
+        assert_eq!(ch1.get("result").and_then(DtoValue::as_u32), Some(1));
+
+        // Now equip Defender with +800k PDEF / +4M FC weapon `169101` + 6-hero geared squad and re-sync!
+        defender = make_geared_lv_player(50_002, "Defender200", 1, 200);
+        let def_new_pos = arena.enter_arena(&defender).get("position").and_then(DtoValue::as_u32).unwrap();
+        // Swap defender ahead or challenge defender directly -> Attacker MUST LOSE to real geared defender!
+        let (ch2, _, _) = arena.challenge(&mut attacker, def_new_pos, &mut copy, TS + 1).unwrap();
+        assert_eq!(ch2.get("result").and_then(DtoValue::as_u32), Some(0), "Naked Lv.80 attacker must lose to geared 4M+ FC real defender");
+
+        // SuperMapEngine::challenge also extracts real geared defender
+        let mut sm = SuperMapEngine::new();
+        let players_map = BTreeMap::from([(attacker.uid, attacker.clone()), (defender.uid, defender.clone())]);
+        sm.sync_players(&players_map);
+        let (sm_ret, _) = sm.challenge(&mut attacker, defender.uid, &mut copy, TS + 2);
+        assert_eq!(sm_ret.get("isWin").and_then(DtoValue::as_bool), Some(false));
+
+        // Guard linear fight_force scaling: 100k FC guard has ~10x stats of 10k FC guard
+        let g_10k = &build_scaled_guard_team(800_101, 310, 40, 10_000)[0];
+        let g_100k = &build_scaled_guard_team(800_102, 310, 40, 100_000)[0];
+        assert!(g_100k.max_hp >= g_10k.max_hp * 9 && g_100k.atk >= g_10k.atk * 9);
+
+        // Arena sweep rank gate (`my_pos > 20` cannot sweep top 10) & `fight_force` loss outcome
+        for extra_uid in 60_001..=60_006u64 {
+            let p_ex = PlayerState::new(extra_uid, "Filler", 1);
+            arena.enter_arena(&p_ex);
+        }
+        let mut rank23 = PlayerState::new(60_099, "Rank23", 1);
+        let pos_23 = arena.enter_arena(&rank23).get("position").and_then(DtoValue::as_u32).unwrap();
+        assert!(pos_23 > 20);
+        assert_eq!(arena.sweep(&mut rank23, 1, 1, TS).unwrap_err(), "position_err");
+        // Sweeping higher-ranked stronger opponent (`pos 15`, `fc = 4200 > 950`) yields `result = 0` and 0 wins
+        let (sw_weak, _) = arena.sweep(&mut rank23, 15, 2, TS).unwrap();
+        assert_eq!(sw_weak.get("res").and_then(|r| r.get("result")).and_then(DtoValue::as_u32), Some(0));
+        assert_eq!(arena.enter_arena(&rank23).get("win_num").and_then(DtoValue::as_u32), Some(0));
+    }
+
+    #[test]
+    fn pillar_1_3_pve_anti_bypass_gates_and_contract_quick_methods() {
+        let mut copy = CopyCampaignEngine::new();
+        let mut weak = make_lv_player(70_001, "WeakLv1", 1, 1);
+        weak.execution = 500;
+        weak.gold = 10_000;
+        let mut strong = make_geared_lv_player(70_002, "StrongGeared", 1, 150);
+        strong.execution = 500;
+        strong.gold = 10_000;
+
+        // 1. DotaTowerEngine: `is_tm` monster isolation, sequential progression, pending win check, openBox guard, Elite/Purgatory sweep caps, oneKeySweep FC gate
+        let mut dota = DotaTowerEngine::default();
+        assert_eq!(dota.pass(&mut strong, 0, 1, true, TS).unwrap_err(), "no_pending_battle");
+        assert_eq!(dota.open_box(&mut strong, TS).unwrap_err(), "box_not_available");
+        assert_eq!(dota.one_key_sweep_normal_tower(&mut weak, true, TS).unwrap_err(), "fight_force_not_enough");
+
+        // Weak Lv.1 attacking Purgatory floor 1 (`50_000_001..50_000_006`, ~2M HP) loses simulation -> spoofing `pass(..., is_win=true)` MUST fail!
+        dota.attack_mode(&weak, 2, 1, false, &mut copy).unwrap();
+        assert_eq!(dota.pass(&mut weak, 2, 1, true, TS).unwrap_err(), "battle_lost");
+        assert_eq!(dota.players[&weak.uid].purgatory_max_layer, 0);
+
+        // Strong geared player climbs floors 1..=5 sequentially and opens box once at floor 5
+        for fl in 1..=5u32 {
+            dota.attack_ext(&strong, fl, false, &mut copy).unwrap();
+            if fl < 5 {
+                assert_eq!(dota.open_box(&mut strong, TS).unwrap_err(), "box_not_available");
+            }
+            dota.pass(&mut strong, 0, fl, true, TS).unwrap();
+        }
+        assert_eq!(dota.open_box(&mut strong, TS).unwrap().0.as_str(), Some("ok"));
+        assert_eq!(dota.open_box(&mut strong, TS).unwrap_err(), "box_already_opened");
+        assert_eq!(dota.players[&strong.uid].normal_layer, 5); // openBox must NOT advance normal_layer!
+
+        // `is_tm = true` resolves distinct TM monsters (`10_111` -> `38_120_111` with 124M HP!)
+        let mut tm_dota = DotaTowerEngine::default();
+        tm_dota.players.entry(strong.uid).or_default().normal_layer = 110;
+        tm_dota.players.entry(strong.uid).or_default().normal_max_layer = 110;
+        let tm_atk_111 = tm_dota.attack_ext(&strong, 111, true, &mut copy).unwrap();
+        let tm_h1 = tm_atk_111.get("battleInfo").and_then(|b| b.get("arrTeam2")).and_then(DtoValue::as_array).and_then(|a| a.first()).and_then(|t| t.get("arrHero")).and_then(|m| m.get("1")).unwrap();
+        assert_eq!(tm_h1.get("htid").and_then(DtoValue::as_u64), Some(38_120_111));
+        assert_eq!(tm_h1.get("maxHp").and_then(DtoValue::as_i64), Some(124_360_752));
+
+        // Elite daily sweep cap (`3` free attempts total including initial pass)
+        dota.attack_mode(&strong, 1, 1, false, &mut copy).unwrap();
+        dota.pass(&mut strong, 1, 1, true, TS).unwrap(); // 1/3 used
+        dota.sweep(&mut strong, 1, TS).unwrap();          // 2/3 used
+        dota.sweep(&mut strong, 1, TS).unwrap();          // 3/3 used
+        assert_eq!(dota.sweep(&mut strong, 1, TS).unwrap_err(), "attack_limit_reached");
+
+        // Strong geared player passes `one_key_sweep_normal_tower` frontier FC gate (`fc > stage_combat * 1.3`)
+        let mut dota_onekey = DotaTowerEngine::default();
+        let (ok_ret, _) = dota_onekey.one_key_sweep_normal_tower(&mut strong, true, TS).unwrap();
+        assert_eq!(ok_ret.get("layer").and_then(DtoValue::as_u32), Some(5));
+
+        // 2. CopyCampaignEngine: `one_key_sweep_tm_copy` frontier `fight_force >= stage_combat * 13 / 10` gate
+        assert_eq!(copy.one_key_sweep_tm_copy(&mut weak, TS).unwrap_err(), "fight_force_not_enough");
+        assert_eq!(copy.max_tm_copy_stage_id(weak.uid), 0);
+        assert!(copy.one_key_sweep_tm_copy(&mut strong, TS).is_ok());
+        assert!(copy.max_tm_copy_stage_id(strong.uid) >= 100_101);
+
+        // 3. AwakeCopyEngine::quick_battle does NOT pass, deduct attempts, or grant rewards on loss
+        let mut awake = AwakeCopyEngine::default();
+        let copper_before = weak.copper;
+        let (aw_lose, aw_pushes) = awake.quick_battle(&mut weak, 500_001, &mut copy, TS).unwrap();
+        assert_eq!(aw_lose.get("isWin").and_then(DtoValue::as_bool), Some(false));
+        assert!(aw_pushes.is_empty() && weak.copper == copper_before);
+        assert_eq!(awake.get_info(weak.uid).get("last_attack_num").and_then(DtoValue::as_u32), Some(3));
+        assert!(awake.get_info(weak.uid).get("pass_str").and_then(DtoValue::as_array).unwrap().is_empty());
+
+        // 4. DailyCopyEngine: sequential unlock, pending win gate, and `one_key_sweep`
+        let mut daily = DailyCopyEngine::default();
+        assert_eq!(daily.attack(&strong, 1, 1002, &mut copy).unwrap_err(), "point_locked");
+        assert_eq!(daily.pass(&mut strong, 1, 1001, TS).unwrap_err(), "no_pending_battle");
+        assert_eq!(daily.one_key_sweep(&mut strong, false, TS).unwrap_err(), "nothing_to_sweep");
+        daily.attack(&strong, 1, 1001, &mut copy).unwrap();
+        daily.pass(&mut strong, 1, 1001, TS).unwrap();
+        let (d_sweep, _) = daily.one_key_sweep(&mut strong, false, TS).unwrap();
+        let pairs = d_sweep.as_array().unwrap();
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(pairs[0], DtoValue::array([DtoValue::from(1u32), DtoValue::from(1001u32)]));
+        assert_eq!(daily.get_info(strong.uid, Some(1)).get("last_num").and_then(DtoValue::as_u32), Some(0));
+
+        // 5. BabelTowerEngine: `sweep` blocked when `last_max_floor == 0`
+        let mut babel = BabelTowerEngine::default();
+        assert_eq!(babel.sweep(&mut strong, TS).unwrap_err(), "nothing_to_sweep");
+
+        // 6. DiscoverEngine: sequential city unlock & pending boss win gate
+        let mut disc = DiscoverEngine::default();
+        assert_eq!(disc.attack_mob(&mut strong, 2, TS).unwrap_err(), "city_locked");
+        assert_eq!(disc.pass(&mut strong, 1, TS).unwrap_err(), "no_pending_battle");
+        disc.attack(&weak, 1, &mut copy).unwrap();
+        assert_eq!(disc.pass(&mut weak, 1, TS).unwrap_err(), "battle_lost");
+        disc.attack(&strong, 1, &mut copy).unwrap();
+        assert!(disc.pass(&mut strong, 1, TS).is_ok());
+        assert!(disc.attack_mob(&mut strong, 2, TS).is_ok());
+
+        // 7. WorldBossAndRebelEngine: non-empty `enter_rebel` scaled to `level.max(30)` & real simulated World Boss damage
+        let mut wb = WorldBossAndRebelEngine::new();
+        let reb_enter_weak = wb.enter_rebel(&weak);
+        let reb_list = reb_enter_weak.get("rebel").and_then(DtoValue::as_array).unwrap();
+        assert_eq!(reb_list.len(), 3);
+        assert_eq!(reb_list[0].get("level").and_then(DtoValue::as_u32), Some(30));
+
+        let (wb_weak, _) = wb.attack_boss(&mut weak, &mut copy, TS).unwrap();
+        let (wb_strong, _) = wb.attack_boss(&mut strong, &mut copy, TS).unwrap();
+        let dmg_weak = wb_weak.get("damage").and_then(DtoValue::as_u64).unwrap();
+        let dmg_strong = wb_strong.get("damage").and_then(DtoValue::as_u64).unwrap();
+        assert!(dmg_strong > dmg_weak * 50, "Real simulated World Boss damage must reflect actual combat stats ({dmg_strong} vs {dmg_weak})");
+
+        // 8. DevilCopyEngine & SoaringCopyEngine: sequential unlock, pending win gate, and `quick_attack`
+        let mut devil = DevilCopyEngine::default();
+        assert_eq!(devil.pass(&mut strong, 1, &mut copy, TS).unwrap_err(), "no_pending_battle");
+        assert_eq!(devil.quick_attack(&mut strong, 2, TS).unwrap_err(), "stage_locked");
+        let (dv_lose, _) = devil.quick_attack(&mut weak, 1, TS).unwrap();
+        assert_eq!(dv_lose.get("battle_result").and_then(DtoValue::as_u32), Some(2));
+        assert!(devil.states[&weak.uid].cleared_ids.is_empty());
+
+        let (dv_win1, _) = devil.quick_attack(&mut strong, 1, TS).unwrap();
+        assert_eq!(dv_win1.get("battle_result").and_then(DtoValue::as_u32), Some(1));
+        let (dv_win2, _) = devil.quick_attack(&mut strong, 2, TS).unwrap();
+        assert_eq!(dv_win2.get("battle_result").and_then(DtoValue::as_u32), Some(1));
+
+        let mut soaring = SoaringCopyEngine::default();
+        assert_eq!(soaring.quick_attack(&mut strong, 2, TS).unwrap_err(), "stage_locked");
+        let (sr_win1, _) = soaring.quick_attack(&mut strong, 1, TS).unwrap();
+        assert_eq!(sr_win1.get("battle_result").and_then(DtoValue::as_u32), Some(1));
     }
 }

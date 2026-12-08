@@ -1,4 +1,4 @@
-//! Authentic DB-backed 4-layer hero attribute & fight force (`fc`) calculator (`AttrCalculateUtil.lua`).
+//! Authentic DB-backed 4-layer hero attribute, fight force (`fc`), and monster/stage combat database (`AttrCalculateUtil.lua` / `MonsterReader.lua`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{OnceLock, RwLock};
@@ -253,7 +253,7 @@ pub struct SquadCalcInput {
     pub astrolabe_max_node: u32,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct HeroCombatStats {
     pub hid: u64,
     pub htid: u32,
@@ -270,6 +270,9 @@ pub struct HeroCombatStats {
     pub pdef: i64,
     pub mdef: i64,
     pub speed: i64,
+    pub lead: i64,
+    pub force: i64,
+    pub intellect: i64,
     pub final_dmg: i64,
     pub final_avoid: i64,
     pub pvp_dmg_bp: i64,
@@ -277,10 +280,78 @@ pub struct HeroCombatStats {
     pub pve_dmg_bp: i64,
     pub pve_avoid_bp: i64,
     pub hit: i64,
+    pub hit_bonus: i64,
     pub crit: i64,
+    pub parry: i64,
     pub dodge: i64,
+    pub crit_resist: i64,
+    pub parry_resist: i64,
+    pub crit_damage_ratio: i64,
+    pub parry_undamage_ratio: i64,
+    pub final_damage_add: i64,
+    pub final_undamage_add: i64,
+    pub new_rage_atk_dmg_add: i64,
+    pub new_rage_atk_undmg_add: i64,
+    pub new_com_atk_dmg_add: i64,
+    pub new_com_atk_undmg_add: i64,
+    pub angryness_resis: i64,
+    pub ignore_deduction_blood: i64,
+    pub immune_ids: Vec<u32>,
     pub raw_fc: f64,
     pub fight_force: u64,
+}
+
+/// Authentic `monster.db` + `monster_tmpl` record with `u64` ID support (`241` rows > `u32::MAX`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MonsterCombatRecord {
+    pub id: u64,
+    pub prototype_id: u32,
+    pub level: u32,
+    pub country: u8,
+    pub career: u8,
+    pub is_protagonist: bool,
+    /// `1` = Physical, `2` = Magical, `3` = Heal, `4|5` = Buff.
+    pub atk_type: u8,
+    pub com_atk: u32,
+    pub angry_atk: u32,
+    pub max_hp: i64,
+    pub melee_atk: i64,
+    pub magic_atk: i64,
+    pub gen_atk: i64,
+    pub pdef: i64,
+    pub mdef: i64,
+    pub speed: i64,
+    pub lead: i64,
+    pub force: i64,
+    pub intellect: i64,
+    pub init_rage: i32,
+    pub max_rage: i32,
+    pub final_dmg: i64,
+    pub final_undamage: i64,
+    pub hit_bonus: i64,
+    pub crit: i64,
+    pub parry: i64,
+    pub dodge: i64,
+    pub crit_resist: i64,
+    pub parry_resist: i64,
+    pub crit_damage_ratio: i64,
+    pub parry_undamage_ratio: i64,
+    pub final_damage_add: i64,
+    pub final_undamage_add: i64,
+    pub new_rage_atk_dmg_add: i64,
+    pub new_rage_atk_undmg_add: i64,
+    pub new_com_atk_dmg_add: i64,
+    pub new_com_atk_undmg_add: i64,
+    pub pvp_dmg_bp: i64,
+    pub pvp_avoid_bp: i64,
+    pub pve_dmg_bp: i64,
+    pub pve_avoid_bp: i64,
+    pub angryness_resis: i64,
+    pub ignore_deduction_blood: i64,
+    pub immune_ids: Vec<u32>,
+    pub passive_ids: Vec<u32>,
+    /// `0` = fixed DB stats, `1` = Rebel (`16010111..16480115`), `2` = Devil (`180000101..180000606`), `3` = Soaring (`190000101..190000606`).
+    pub dynamic_kind: u8,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -293,6 +364,7 @@ pub struct SquadCalcOutput {
 
 type AttrMap = BTreeMap<u16, f64>;
 pub type LvUpMasterTierList = Vec<(u32, Vec<(u16, i64)>)>;
+pub type DevilSoaringScaleEntry = (Vec<(u16, i64)>, u32);
 
 #[inline]
 fn add_attr(map: &mut AttrMap, affix: u16, val: f64) {
@@ -359,6 +431,142 @@ fn parse_u32_list(s: &str) -> Vec<u32> {
     s.split(',').filter_map(|x| x.parse().ok()).collect()
 }
 
+fn parse_stage_monster_pairs(s: &str) -> Vec<(u64, u8)> {
+    if s.is_empty() {
+        return Vec::new();
+    }
+    s.split(',')
+        .filter_map(|tok| {
+            let (m_s, p_s) = tok.split_once(':')?;
+            let mid = m_s.parse::<u64>().ok()?;
+            let pos = p_s.parse::<u8>().ok()?;
+            (mid > 0).then_some((mid, pos.min(5)))
+        })
+        .collect()
+}
+
+fn parse_monster_row(line: &str) -> Option<MonsterCombatRecord> {
+    let mut it = line.split('\t');
+    let id = it.next()?.parse::<u64>().ok()?;
+    let prototype_id = it.next()?.parse::<u32>().unwrap_or(0);
+    let level = it.next()?.parse::<u32>().unwrap_or(1);
+
+    let mut flags_it = it.next()?.split(',');
+    let country = flags_it.next().and_then(|s| s.parse().ok()).unwrap_or(4);
+    let career = flags_it.next().and_then(|s| s.parse().ok()).unwrap_or(1);
+    let is_protagonist = flags_it.next().is_some_and(|s| s == "1");
+    let atk_type = flags_it.next().and_then(|s| s.parse().ok()).unwrap_or(1);
+    let dynamic_kind = flags_it.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+
+    let mut skills_it = it.next()?.split(',');
+    let com_atk = skills_it.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+    let angry_atk = skills_it.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+
+    let mut core_it = it.next()?.split(',');
+    let max_hp = core_it.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+    let gen_atk = core_it.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+    let pdef = core_it.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+    let mdef = core_it.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+
+    let extra_s = it.next().unwrap_or("");
+    let immune_s = it.next().unwrap_or("");
+    let passive_s = it.next().unwrap_or("");
+
+    let mut rec = MonsterCombatRecord {
+        id,
+        prototype_id,
+        level,
+        country,
+        career,
+        is_protagonist,
+        atk_type,
+        com_atk,
+        angry_atk,
+        max_hp,
+        melee_atk: 0,
+        magic_atk: 0,
+        gen_atk,
+        pdef,
+        mdef,
+        speed: 0,
+        lead: 70,
+        force: 70,
+        intellect: 70,
+        init_rage: 0,
+        max_rage: 100,
+        final_dmg: 0,
+        final_undamage: 0,
+        hit_bonus: 0,
+        crit: 0,
+        parry: 0,
+        dodge: 0,
+        crit_resist: 0,
+        parry_resist: 0,
+        crit_damage_ratio: 5_000,
+        parry_undamage_ratio: 5_000,
+        final_damage_add: 0,
+        final_undamage_add: 0,
+        new_rage_atk_dmg_add: 0,
+        new_rage_atk_undmg_add: 0,
+        new_com_atk_dmg_add: 0,
+        new_com_atk_undmg_add: 0,
+        pvp_dmg_bp: 0,
+        pvp_avoid_bp: 0,
+        pve_dmg_bp: 0,
+        pve_avoid_bp: 0,
+        angryness_resis: 0,
+        ignore_deduction_blood: 0,
+        immune_ids: parse_u32_list(immune_s),
+        passive_ids: parse_u32_list(passive_s),
+        dynamic_kind,
+    };
+
+    if !extra_s.is_empty() {
+        for tok in extra_s.split(',') {
+            let Some((k_s, v_s)) = tok.split_once(':') else {
+                continue;
+            };
+            let (Ok(k), Ok(v)) = (k_s.parse::<u16>(), v_s.parse::<i64>()) else {
+                continue;
+            };
+            match k {
+                2 => rec.melee_atk = v,
+                3 => rec.magic_atk = v,
+                6 => rec.lead = v,
+                7 => rec.force = v,
+                8 => rec.intellect = v,
+                10 => rec.speed = v,
+                27 => rec.init_rage = v as i32,
+                28 => rec.max_rage = v as i32,
+                32 => rec.final_dmg = v,
+                33 => rec.final_undamage = v,
+                34 => rec.hit_bonus = v,
+                35 => rec.crit = v,
+                36 => rec.parry = v,
+                37 => rec.dodge = v,
+                38 => rec.crit_resist = v,
+                39 => rec.parry_resist = v,
+                40 => rec.parry_undamage_ratio = v,
+                42 => rec.crit_damage_ratio = v,
+                51 => rec.final_damage_add = v,
+                52 => rec.final_undamage_add = v,
+                98 => rec.pvp_dmg_bp = v,
+                99 => rec.pvp_avoid_bp = v,
+                100 => rec.pve_dmg_bp = v,
+                101 => rec.pve_avoid_bp = v,
+                126 => rec.angryness_resis = v,
+                138 => rec.new_rage_atk_dmg_add = v,
+                139 => rec.new_rage_atk_undmg_add = v,
+                140 => rec.new_com_atk_dmg_add = v,
+                141 => rec.new_com_atk_undmg_add = v,
+                183 => rec.ignore_deduction_blood = v,
+                _ => {}
+            }
+        }
+    }
+    Some(rec)
+}
+
 /// Global singleton DB-authentic combat & fight-force calculator (`OnceLock`).
 pub struct AuthenticGameDb {
     pub combat_multi: BTreeMap<u16, i64>,
@@ -375,6 +583,12 @@ pub struct AuthenticGameDb {
     pub buddy_upgrades: BTreeMap<u32, BuddyUpgradeRow>,
     pub lv_up_masters: BTreeMap<u32, LvUpMasterTierList>,
     pub gifts: BTreeMap<u32, HeroGiftRow>,
+    monsters: Vec<MonsterCombatRecord>,
+    stage_monsters: BTreeMap<(bool, u32), Vec<(u64, u8)>>,
+    stage_combat: BTreeMap<(bool, u32), u64>,
+    dota_one_key_pass_bp: [u32; 2],
+    skill_channels: Vec<(u32, u8)>,
+    devil_soaring_scales: BTreeMap<(bool, u32), DevilSoaringScaleEntry>,
     squad_cache: RwLock<BTreeMap<(u64, bool), SquadCalcInput>>,
 }
 
@@ -401,6 +615,12 @@ impl AuthenticGameDb {
         let mut buddy_upgrades = BTreeMap::new();
         let mut lv_up_masters = BTreeMap::new();
         let mut gifts = BTreeMap::new();
+        let mut monsters = Vec::with_capacity(48_000);
+        let mut stage_monsters = BTreeMap::new();
+        let mut stage_combat = BTreeMap::new();
+        let mut dota_one_key_pass_bp = [3_000u32, 3_000u32];
+        let mut skill_channels = Vec::with_capacity(8_400);
+        let mut devil_soaring_scales = BTreeMap::new();
 
         let mut sec = "";
         for raw in crate::data_section("authentic_combat_stats.tsv").lines() {
@@ -410,6 +630,12 @@ impl AuthenticGameDb {
             }
             if line.starts_with('[') && line.ends_with(']') {
                 sec = &line[1..line.len() - 1];
+                continue;
+            }
+            if sec == "MONSTER" {
+                if let Some(rec) = parse_monster_row(line) {
+                    monsters.push(rec);
+                }
                 continue;
             }
             let p: Vec<&str> = line.split('\t').collect();
@@ -601,12 +827,45 @@ impl AuthenticGameDb {
                         );
                     }
                 }
+                "SKILL_CHANNEL" if p.len() >= 2 => {
+                    if let (Ok(skid), Ok(ch)) = (p[0].parse::<u32>(), p[1].parse::<u8>()) {
+                        skill_channels.push((skid, ch));
+                    }
+                }
+                "DOTA_ONE_KEY_PASS" if p.len() >= 2 => {
+                    let is_tm = p[0] == "1";
+                    if let Ok(dota_bp) = p[1].parse::<u32>() {
+                        dota_one_key_pass_bp[usize::from(is_tm)] = dota_bp;
+                    }
+                }
+                "DEVIL_SOARING_SCALE" if p.len() >= 4 => {
+                    let is_soaring = p[0] == "1";
+                    if let (Ok(copy_id), Ok(fr_pct)) = (p[1].parse::<u32>(), p[2].parse::<u32>()) {
+                        devil_soaring_scales
+                            .insert((is_soaring, copy_id), (parse_i64_pairs(p[3]), fr_pct));
+                    }
+                }
+                "STAGE_MONSTERS" if p.len() >= 4 => {
+                    let is_tm = p[0] == "1";
+                    if let Ok(stage_id) = p[1].parse::<u32>() {
+                        let cp = p[2].parse::<u64>().unwrap_or(0);
+                        let mons = parse_stage_monster_pairs(p[3]);
+                        if cp > 0 {
+                            stage_combat.insert((is_tm, stage_id), cp);
+                        }
+                        if !mons.is_empty() {
+                            stage_monsters.insert((is_tm, stage_id), mons);
+                        }
+                    }
+                }
                 _ => {}
             }
         }
         for nodes in destiny_by_group.values_mut() {
             nodes.sort_by_key(|n| n.position);
         }
+        monsters.sort_by_key(|r| r.id);
+        skill_channels.sort_by_key(|&(id, _)| id);
 
         Self {
             combat_multi,
@@ -623,6 +882,12 @@ impl AuthenticGameDb {
             buddy_upgrades,
             lv_up_masters,
             gifts,
+            monsters,
+            stage_monsters,
+            stage_combat,
+            dota_one_key_pass_bp,
+            skill_channels,
+            devil_soaring_scales,
             squad_cache: RwLock::new(BTreeMap::new()),
         }
     }
@@ -704,6 +969,7 @@ impl AuthenticGameDb {
                 dodge: 0,
                 raw_fc: 9_500_000.0,
                 fight_force: 950,
+                ..HeroCombatStats::default()
             })
     }
 
@@ -857,7 +1123,6 @@ impl AuthenticGameDb {
             };
             match erow.kind {
                 1 => {
-                    // Arm (Weapon / Helmet / Armor / Necklace)
                     let idx = if (1..=4).contains(&item.subslot) {
                         (item.subslot - 1) as usize
                     } else if (1..=4).contains(&erow.sub_type) {
@@ -888,7 +1153,6 @@ impl AuthenticGameDb {
                     }
                 }
                 2 => {
-                    // Treasure (Horse / Book)
                     let idx = if item.subslot == 6 || erow.sub_type == 6 { 1 } else { 0 };
                     treasure_subslots[idx] = Some((item, erow));
                     let reinf = f64::from(item.reinforce_level.max(1) - 1);
@@ -911,7 +1175,6 @@ impl AuthenticGameDb {
                     }
                 }
                 3 => {
-                    // Jewel / Awake equipment
                     let reinf = f64::from(item.reinforce_level.max(1) - 1);
                     let prog = f64::from(item.progress_level);
                     add_pairs_scaled(&mut out, &erow.base_attrs, 1.0);
@@ -927,7 +1190,6 @@ impl AuthenticGameDb {
                     }
                 }
                 4 => {
-                    // Pet (`progress_level` initializes at 1 in vnsg2!)
                     let reinf = f64::from(item.reinforce_level.max(1) - 1);
                     let prog = f64::from(item.progress_level.saturating_sub(1));
                     let brk = f64::from(item.break_level);
@@ -937,7 +1199,6 @@ impl AuthenticGameDb {
                     add_pairs_scaled(&mut out, &erow.star_attrs, brk);
                 }
                 5 => {
-                    // GodArm (`upgrade_level` initializes at 0)
                     let upg = item.upgrade_level.max(item.progress_level);
                     add_pairs_scaled(&mut out, &erow.base_attrs, 1.0);
                     add_pairs_scaled(&mut out, &erow.grow_attrs, f64::from(upg));
@@ -955,10 +1216,7 @@ impl AuthenticGameDb {
             }
         }
 
-        // Standard `suit_id` bonuses across 4 armor pieces
         let mut suit_counts: BTreeMap<u32, u8> = BTreeMap::new();
-        // High-Gold (`purpleGold` / `colorGold` / `trayGold` / `gildGold`) compatible suit counts
-        // `b[confort_group][suit_id] = (count, confort_level)`
         let mut high_suits: BTreeMap<u8, BTreeMap<u32, (u8, u8)>> = BTreeMap::new();
         for (_, erow) in arm_subslots.iter().flatten() {
             if erow.suit_id > 0 {
@@ -987,7 +1245,6 @@ impl AuthenticGameDb {
                 }
             }
         }
-        // Match `_calculatePurpleGoldSuitAttr` (`pack_struct_02.lua:154-174`)
         for grp_map in high_suits.values() {
             let mut tier_best: [Option<(u32, u8)>; 5] = [None; 5];
             for (&sid, &(cnt, lv)) in grp_map {
@@ -1020,7 +1277,6 @@ impl AuthenticGameDb {
             }
         }
 
-        // `lv_up_master.db` resonance when all 4 arms or both treasures are equipped
         if arm_subslots.iter().all(Option::is_some) {
             let min_reinf = arm_subslots
                 .iter()
@@ -1054,7 +1310,6 @@ impl AuthenticGameDb {
             self.apply_lv_up_master(4, min_prog, &mut out);
         }
 
-        // Spirits (`item_spirit`)
         for sp in &hero.spirits {
             if let Some(erow) = self.equips.get(&sp.item_template_id) {
                 let reinf = f64::from(sp.reinforce_level.max(1) - 1);
@@ -1080,7 +1335,6 @@ impl AuthenticGameDb {
             }
         }
 
-        // Extra slot equipment (`soul_stone`, `soul_jade`, `yan_wu`, `brochure`, `soul_skill`)
         for ex in &hero.extra_equips {
             add_pairs_scaled(&mut out, &ex.wash_attrs, 1.0);
             if let Some(erow) = self.equips.get(&ex.item_template_id) {
@@ -1129,8 +1383,6 @@ impl AuthenticGameDb {
             add_pairs_scaled(&mut a_map, &erow.star_attrs, star_mult);
         }
 
-        // `getGodAnimalFc` / `getTopAnimalFc`:
-        // `n = i * (1 + per/10000) + final`
         let mut raw_fc = 0.0;
         for &k in &COMBAT_KEY_LIST {
             let i_val = get_attr(&a_map, k);
@@ -1142,9 +1394,6 @@ impl AuthenticGameDb {
             }
         }
 
-        // Progress bonus & `add_attr_rate` transferred onto deployed heroes.
-        // `TopAnimalItem` (`kind == 8`, `pack_struct_03.lua:174-181`) always has `attrRate = 1` (`10000 bp`)
-        // and applies `topanimal_herogift` (`advanced_gifts`) at exact `star_level`.
         let prog = animal.progress_level;
         if erow.kind == 8 {
             for (&k, &v) in &a_map {
@@ -1201,7 +1450,6 @@ impl AuthenticGameDb {
         let mut protag_only_attrs = AttrMap::new();
         let mut team_auras: Vec<(u8, Vec<(u16, i64)>)> = Vec::new();
 
-        // 1. Astrolabe (`destiny.db`)
         if squad.astrolabe_max_node > 0 {
             for (&nid, pairs) in &self.destiny_nodes {
                 if nid <= squad.astrolabe_max_node {
@@ -1210,7 +1458,6 @@ impl AuthenticGameDb {
             }
         }
 
-        // 2. Protagonist Fashion (`fashion.db`)
         for &(fid, dress_lv) in &squad.fashions {
             if let Some(f) = self.fashions.get(&fid) {
                 let lv_m1 = f64::from(dress_lv.max(1) - 1);
@@ -1224,7 +1471,6 @@ impl AuthenticGameDb {
             }
         }
 
-        // 3. Buddy support (`buddy.db` + `buddy_upgrade.db`)
         for &(buddy_slot, ref buddy_hero, buddy_lv) in &squad.buddies {
             if buddy_hero.hid == 0 || buddy_hero.htid == 0 {
                 continue;
@@ -1256,7 +1502,6 @@ impl AuthenticGameDb {
             }
         }
 
-        // 4. GodAnimal & TopAnimal
         let mut god_animal_raw_fc = 0.0;
         for ga in &squad.god_animals {
             god_animal_raw_fc +=
@@ -1270,7 +1515,6 @@ impl AuthenticGameDb {
             }
         }
 
-        // 5. First pass: compute per-slot hero + equipment pools (which may emit team gift auras)
         let mut per_slot_pools: [Option<(AttrMap, u8, u8, u8)>; 6] =
             [None, None, None, None, None, None];
         for (idx, slot_opt) in squad.slots.iter().enumerate() {
@@ -1286,7 +1530,6 @@ impl AuthenticGameDb {
             per_slot_pools[idx] = Some((h_map, atk_type, quality, star_lv));
         }
 
-        // 6. Second pass: merge team pools & evaluate exact 4-layer `(o * q + s) * v`
         let mut slot_stats: [Option<HeroCombatStats>; 6] = [None, None, None, None, None, None];
         let mut sum_hero_raw_fc = 0.0;
 
@@ -1351,6 +1594,7 @@ impl AuthenticGameDb {
             } else {
                 100 + i64::from(quality) * 15 + i64::from(hero.level.max(1)) * 2
             };
+            let hit_bonus = (eval_4layer(34) + eval_4layer(81)).floor() as i64;
 
             *slot_stats.get_mut(idx).unwrap() = Some(HeroCombatStats {
                 hid: hero.hid,
@@ -1373,9 +1617,27 @@ impl AuthenticGameDb {
                 pvp_avoid_bp: eval_4layer(99).floor() as i64,
                 pve_dmg_bp: eval_4layer(100).floor() as i64,
                 pve_avoid_bp: eval_4layer(101).floor() as i64,
-                hit: (10_000 + (eval_4layer(34).floor() as i64)).max(1_000),
+                lead: eval_4layer(6).floor() as i64,
+                force: eval_4layer(7).floor() as i64,
+                intellect: eval_4layer(8).floor() as i64,
+                hit: (10_000 + hit_bonus).max(1_000),
+                hit_bonus,
                 crit: (eval_4layer(35).floor() as i64).max(0),
+                parry: (eval_4layer(36).floor() as i64).max(0),
                 dodge: (eval_4layer(37).floor() as i64).max(0),
+                crit_resist: (eval_4layer(38).floor() as i64).max(0),
+                parry_resist: (eval_4layer(39).floor() as i64).max(0),
+                parry_undamage_ratio: eval_4layer(40).floor() as i64,
+                crit_damage_ratio: eval_4layer(42).floor() as i64,
+                final_damage_add: eval_4layer(51).floor() as i64,
+                final_undamage_add: eval_4layer(52).floor() as i64,
+                new_rage_atk_dmg_add: (eval_4layer(138) + eval_4layer(49)).floor() as i64,
+                new_rage_atk_undmg_add: (eval_4layer(139) + eval_4layer(50)).floor() as i64,
+                new_com_atk_dmg_add: (eval_4layer(140) + eval_4layer(47)).floor() as i64,
+                new_com_atk_undmg_add: (eval_4layer(141) + eval_4layer(48)).floor() as i64,
+                angryness_resis: eval_4layer(126).floor() as i64,
+                ignore_deduction_blood: eval_4layer(183).floor() as i64,
+                immune_ids: Vec::new(),
                 raw_fc,
                 fight_force: (raw_fc / 10_000.0).floor() as u64,
             });
@@ -1388,6 +1650,65 @@ impl AuthenticGameDb {
             top_animal_raw_fc,
             total_fight_force: (total_raw / 10_000.0).floor() as u64,
         }
+    }
+
+    /// Looks up a packed `monster.db` + `monster_tmpl` record by 64-bit monster ID.
+    pub fn monster_record(&self, monster_id: u64) -> Option<&MonsterCombatRecord> {
+        self.monsters
+            .binary_search_by_key(&monster_id, |r| r.id)
+            .ok()
+            .map(|idx| &self.monsters[idx])
+    }
+
+    /// Resolves `(monster_id_u64, pos_0_to_5)` for Mainline or Time Machine (`is_tm`) stage/stronghold/floor IDs.
+    pub fn resolve_stage_monsters(&self, stage_id: u32, is_tm: bool) -> Vec<(u64, u8)> {
+        self.stage_monsters
+            .get(&(is_tm, stage_id))
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// Returns recommended/gate combat power (`combat` / `recommend_fc` / `pve_fight`) for a stage or tower floor,
+    /// falling back to the DB-weighted combat power of the stage's monster squad when DB `recommend_fc` is unset.
+    pub fn stage_combat_power(&self, stage_id: u32, is_tm: bool) -> Option<u64> {
+        if let Some(&cp) = self.stage_combat.get(&(is_tm, stage_id)).filter(|&&v| v > 0) {
+            return Some(cp);
+        }
+        let mons = self.stage_monsters.get(&(is_tm, stage_id))?;
+        let mut raw_fc: f64 = 0.0;
+        for &(mid, _) in mons {
+            let Some(m) = self.monster_record(mid) else {
+                continue;
+            };
+            raw_fc += (m.max_hp as f64) * (self.combat_weight(1) as f64)
+                + (m.melee_atk as f64) * (self.combat_weight(2) as f64)
+                + (m.magic_atk as f64) * (self.combat_weight(3) as f64)
+                + (m.pdef as f64) * (self.combat_weight(4) as f64)
+                + (m.mdef as f64) * (self.combat_weight(5) as f64)
+                + (m.gen_atk as f64) * (self.combat_weight(9) as f64)
+                + (m.final_dmg as f64) * (self.combat_weight(32) as f64)
+                + (m.final_undamage as f64) * (self.combat_weight(33) as f64);
+        }
+        let fc = (raw_fc / 10_000.0).floor() as u64;
+        (fc > 0).then_some(fc)
+    }
+
+    /// Returns `oneKeyPassPer` basis-points (e.g. `3000` = +30%) for `timeMachine_dota.db` / `dota.db` floor.
+    pub fn dota_one_key_pass_per(&self, _layer_id: u32, is_tm: bool) -> u32 {
+        self.dota_one_key_pass_bp[usize::from(is_tm)]
+    }
+
+    /// Returns damage channel (`1`=phys, `2`=magic, `3`=heal, `4|5`=buff) for `skill_id` from `skill.db`.
+    pub fn skill_channel(&self, skill_id: u32) -> u8 {
+        self.skill_channels
+            .binary_search_by_key(&skill_id, |&(id, _)| id)
+            .ok()
+            .map_or(1, |idx| self.skill_channels[idx].1)
+    }
+
+    /// Returns `(base_attrs_override, fighting_range_pct)` for `devil.db` / `soaring.db` dynamic monsters.
+    pub fn devil_soaring_scale(&self, copy_id: u32, is_soaring: bool) -> Option<(Vec<(u16, i64)>, u32)> {
+        self.devil_soaring_scales.get(&(is_soaring, copy_id)).cloned()
     }
 }
 
@@ -1447,5 +1768,128 @@ mod tests {
         p10.hero_star_pos = 1;
         let after_star_pos = db.compute_single_hero(&p10, false);
         assert_eq!(after_star_pos.fight_force - after_evolve.fight_force, 102);
+    }
+
+    #[test]
+    fn monster_db_sanitization_and_u64_inheritance_rules() {
+        let db = AuthenticGameDb::global();
+        // Dummy placeholder 20000000 is excluded -> 47,922 - 1 = 47,921 monsters
+        assert_eq!(db.monsters.len(), 47_921);
+        assert!(db.monster_record(20_000_000).is_none());
+
+        // 1. Row > u32::MAX (`10001010101`, `actMonsterNian.db`) + 241 total u64 rows > u32::MAX
+        let u64_count = db.monsters.iter().filter(|m| m.id > u64::from(u32::MAX)).count();
+        assert_eq!(u64_count, 241);
+        let nian = db.monster_record(10_001_010_101).expect("u64 monster 10001010101");
+        assert_eq!(nian.prototype_id, 7003);
+        assert_eq!((nian.com_atk, nian.angry_atk), (20_003_102, 20_003_101));
+        assert_eq!(nian.max_hp, 3_802);
+        assert_eq!(nian.gen_atk, 422);
+        assert_eq!(
+            crate::resolve_unit_or_monster_battle_skills_u64(10_001_010_101),
+            (20_003_102, 20_003_101)
+        );
+        let nian_stage = db.resolve_stage_monsters(1_000_101, false);
+        assert_eq!(nian_stage.len(), 6);
+        assert_eq!(nian_stage[0], (10_001_010_101, 0));
+
+        // 2. Rule (a): BabelTower `80000001` split 3-tuple `[27, 10034, 3911]` -> `27 -> 100`, `34 -> 3911` (+ herogifts)
+        let babel1 = db.monster_record(80_000_001).expect("BabelTower 80000001");
+        assert_eq!(babel1.init_rage, 100);
+        assert_eq!(babel1.max_rage, 100);
+        assert_eq!(babel1.max_hp, 484_446);
+        assert_eq!(babel1.gen_atk, 36_456);
+        // Base `3911` from split tuple + `4950` from `mt[1076]` `gift_type == 1` gifts (`101201`, `101204`, `101206`)
+        assert_eq!(babel1.hit_bonus, 8_861);
+        assert_eq!(babel1.new_com_atk_dmg_add, 1_480);
+        assert_eq!(babel1.new_rage_atk_dmg_add, 300);
+
+        // 3. Rule (b): PassCity `14010112` null `[27, None]` skip preserves template default `27 -> 0`
+        let pass_city = db.monster_record(14_010_112).expect("PassCity 14010112");
+        assert_eq!(pass_city.init_rage, 0);
+        assert_eq!(pass_city.max_rage, 100);
+        assert_eq!(pass_city.pdef, 3_584);
+        assert_eq!(pass_city.mdef, 3_584);
+
+        // 4. Rule (c): Ordered duplicate affix override (`600101` CleanBattleBoss: `[5, 999999999]` -> `[5, 666666]`)
+        let clean_boss = db.monster_record(600_101).expect("CleanBattleBoss 600101");
+        assert_eq!(clean_boss.max_hp, 900_000_000_000);
+        assert_eq!(clean_boss.pdef, 999_999_999);
+        assert_eq!(clean_boss.mdef, 666_666);
+        assert_eq!(clean_boss.ignore_deduction_blood, 9_900);
+
+        // 5. Rule (d): Dynamic placeholders (`Rebel`, `Devil`, `Soaring`) & `devil_soaring_scale`
+        assert_eq!(db.monster_record(16_010_111).unwrap().dynamic_kind, 1);
+        assert_eq!(db.monster_record(180_000_101).unwrap().dynamic_kind, 2);
+        assert_eq!(db.monster_record(190_000_101).unwrap().dynamic_kind, 3);
+
+        let (devil1_attrs, devil1_fr) = db.devil_soaring_scale(1, false).expect("devil copy 1");
+        assert!(!devil1_attrs.is_empty());
+        assert_eq!(devil1_fr, 0);
+        let (devil3_attrs, devil3_fr) = db.devil_soaring_scale(3, false).expect("devil copy 3");
+        assert!(devil3_attrs.is_empty());
+        assert_eq!(devil3_fr, 6_500);
+        let (_, soar9_fr) = db.devil_soaring_scale(9, true).expect("soaring copy 9");
+        assert_eq!(soar9_fr, 9_000);
+
+        // 6. Skill channels & Boss immunities
+        assert_eq!(db.skill_channel(41), 1);
+        assert_eq!(db.skill_channel(42), 2);
+        assert_eq!(db.skill_channel(42_601), 3);
+        assert_eq!(db.skill_channel(42_602), 5);
+        let boss_imm = db.monster_record(10_981_015).expect("boss with immune gift 600001");
+        assert!(!boss_imm.immune_ids.is_empty());
+    }
+
+    #[test]
+    fn tm_4tier_and_mainline_stage_monster_resolution() {
+        let db = AuthenticGameDb::global();
+
+        // Tier (3): TM Dota Normal Floor 111 (`10111 -> 38120111..38120116`: 124,360,752 HP, 4,981,118 ATK, 642,473 DEF)
+        let tm_10111 = db.resolve_stage_monsters(10_111, true);
+        let expected_10111: Vec<(u64, u8)> = (1..=6).map(|s| (38_120_110 + u64::from(s), s - 1)).collect();
+        assert_eq!(tm_10111, expected_10111);
+        for &(mid, _) in &tm_10111 {
+            let rec = db.monster_record(mid).expect("3812011x monster");
+            assert_eq!(rec.max_hp, 124_360_752);
+            assert_eq!(rec.gen_atk, 4_981_118);
+            assert_eq!(rec.pdef, 642_473);
+            assert_eq!(rec.mdef, 642_473);
+        }
+        assert_eq!(db.stage_combat_power(10_111, true), Some(290_108_052));
+
+        // Mainline Dota `10111` resolves distinctly (`18120111..18120116`) without TM collision
+        let main_10111 = db.resolve_stage_monsters(10_111, false);
+        assert_eq!(main_10111[0].0, 18_120_111);
+
+        // Tier (1): TM Dota Normal Floor 121 (`10121 -> 38130111..38130116`) & Floor 310 (`10310`)
+        let tm_10121 = db.resolve_stage_monsters(10_121, true);
+        let expected_10121: Vec<(u64, u8)> = (1..=6).map(|s| (38_130_110 + u64::from(s), s - 1)).collect();
+        assert_eq!(tm_10121, expected_10121);
+        assert_eq!(db.stage_combat_power(10_121, true), Some(668_632_014));
+        let tm_10310 = db.resolve_stage_monsters(10_310, true);
+        assert_eq!(tm_10310.len(), 6);
+        assert_eq!(tm_10310[0], (38_149_011, 0));
+
+        // Tier (2): TM Dota Purgatory Floor 1 (`30001 -> 30000001..30000006`)
+        let tm_30001 = db.resolve_stage_monsters(30_001, true);
+        let expected_30001: Vec<(u64, u8)> = (1..=6).map(|s| (30_000_000 + u64::from(s), s - 1)).collect();
+        assert_eq!(tm_30001, expected_30001);
+        assert!(db.stage_combat_power(30_001, true).is_some_and(|fc| fc > 0));
+
+        // Tier (4): TM Elite Copy `200101` fallback to `team.db` (`3->0, 6->1, 9->2, 2->3, 5->4, 8->5`)
+        let tm_200101 = db.resolve_stage_monsters(200_101, true);
+        let expected_200101: Vec<(u64, u8)> = (1..=6).map(|s| (20_010_110 + u64::from(s), s - 1)).collect();
+        assert_eq!(tm_200101, expected_200101);
+        assert_eq!(db.stage_combat_power(200_101, true), Some(2_000));
+
+        // Mainline Copy `100101`, BabelTower floor `1`, and `dota_one_key_pass_per`
+        assert_eq!(db.resolve_stage_monsters(100_101, false), vec![(10_010_112, 1), (10_010_115, 4)]);
+        assert_eq!(db.stage_combat_power(100_101, false), Some(1_000));
+        assert_eq!(db.resolve_stage_monsters(1, false).len(), 6);
+        assert_eq!(db.stage_combat_power(1, false), Some(3_780_000));
+        assert_eq!(db.dota_one_key_pass_per(1, true), 3_000);
+        assert_eq!(db.dota_one_key_pass_per(121, false), 3_000);
+        assert_eq!(db.stage_combat_power(999_999_999, false), None);
     }
 }
