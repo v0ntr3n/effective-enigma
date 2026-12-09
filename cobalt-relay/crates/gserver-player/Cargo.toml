@@ -5,6 +5,9 @@ edition = "2021"
 description = "Zero-dependency pure-Rust player state, Lua wire-schema projection, progression mutations, and crash-safe WAL/atomic-file persistence crate for GServer (vnsg2)."
 license = "MIT OR Apache-2.0"
 
+[lints]
+workspace = true
+
 [dependencies]
 gserver-data = { path = "../gserver-data" }
 turso = { workspace = true }

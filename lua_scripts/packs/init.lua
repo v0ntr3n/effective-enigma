@@ -6,6 +6,7 @@ if type(P) ~= "table" then
     _loaders = {},
     _ciLoaders = {},
     _tmEnvs = setmetatable({}, { __mode = "k" }),
+    _onceMap = setmetatable({}, { __mode = "k" }),
     _loadedShards = {},
     _loadedDomains = {},
     _loadedAll = false,
@@ -182,6 +183,22 @@ local function _makeIsolatedInsFn(modTbl)
     end
     return inst
   end
+end
+
+
+function P.once(tbl, tag, fn)
+  if type(tbl) ~= "table" or type(fn) ~= "function" then return end
+  if type(P._onceMap) ~= "table" then
+    P._onceMap = setmetatable({}, { __mode = "k" })
+  end
+  local tags = P._onceMap[tbl]
+  if not tags then
+    tags = {}
+    P._onceMap[tbl] = tags
+  end
+  if tags[tag] then return end
+  tags[tag] = true
+  fn(tbl)
 end
 
 function P.sm(s) return _makeMainBaseExtender("game.modules." .. s) end

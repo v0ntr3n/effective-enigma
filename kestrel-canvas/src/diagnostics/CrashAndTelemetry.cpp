@@ -6,7 +6,7 @@
 #endif
 
 #include "diagnostics/CrashAndTelemetry.h"
-#include "bindings/LuaBindTemplates.h"
+#include "common/LuaBindTemplates.h"
 #include "common/KestrelUtf8.h"
 
 #ifdef _WIN32

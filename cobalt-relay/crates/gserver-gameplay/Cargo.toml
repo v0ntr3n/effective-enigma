@@ -5,6 +5,9 @@ edition = "2021"
 description = "Zero-dependency pure-Rust gameplay & GM command engine for GServer (vnsg2)"
 license = "MIT"
 
+[lints]
+workspace = true
+
 [dependencies]
 serde_json = { workspace = true }
 flate2 = { workspace = true }

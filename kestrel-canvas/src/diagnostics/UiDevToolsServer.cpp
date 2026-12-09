@@ -3,7 +3,7 @@
 #if !defined(GCLIENT_STANDALONE_BUILD)
 #include "compat/Axmol226Compat.h"
 #endif
-#include "bindings/LuaBindTemplates.h"
+#include "common/LuaBindTemplates.h"
 #include "common/KestrelBinaryReader.h"
 #include "common/KestrelUtf8.h"
 #include "diagnostics/CrashAndTelemetry.h"

@@ -5,7 +5,7 @@
 #include "CCLuaEngine.h"
 #endif
 
-#include "bindings/LuaBindTemplates.h"
+#include "common/LuaBindTemplates.h"
 #include "diagnostics/CrashAndTelemetry.h"
 
 #include <array>

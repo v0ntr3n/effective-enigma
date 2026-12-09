@@ -653,12 +653,18 @@ impl ArenaEngine {
             .take(4)
             .map(|(&rank, c)| c.to_tm_dto(rank, server_num))
             .collect();
-        DtoValue::map([
-            ("err", DtoValue::from(if in_cd { "incd" } else { "ok" })),
-            ("matchRefreshTime", DtoValue::from(rem_cd)),
-            ("atkNum", DtoValue::from(self.tm_atk_num.get(&player.uid).copied().unwrap_or(0))),
-            ("playerInfo", DtoValue::Array(player_info)),
-        ])
+        use crate::contracts::{IntoDto, TmArenaMatchResponse, TmArenaMatchStatus};
+        TmArenaMatchResponse {
+            status: if in_cd {
+                TmArenaMatchStatus::InCooldown
+            } else {
+                TmArenaMatchStatus::Ok
+            },
+            match_refresh_time: rem_cd,
+            atk_num: self.tm_atk_num.get(&player.uid).copied().unwrap_or(0),
+            player_info,
+        }
+        .into_dto()
     }
 
     fn resolve_tm_target(

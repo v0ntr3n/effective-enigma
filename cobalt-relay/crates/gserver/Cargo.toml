@@ -9,6 +9,9 @@ license = "MIT OR Apache-2.0"
 name = "gserver"
 path = "src/main.rs"
 
+[lints]
+workspace = true
+
 [dependencies]
 gserver-protocol = { path = "../gserver-protocol" }
 gserver-http = { path = "../gserver-http" }

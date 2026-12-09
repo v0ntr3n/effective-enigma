@@ -8,7 +8,7 @@
 #include "CCLuaEngine.h"
 #include "cocos2d.h"
 #include "tolua_fix.h"
-#include "LuaBindTemplates.h"
+#include "common/LuaBindTemplates.h"
 
 #include <string>
 #include <vector>

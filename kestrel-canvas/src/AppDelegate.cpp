@@ -25,7 +25,7 @@
 #include "assets/KestrelScriptVFS.h"
 #include "bindings/BTUtil.h"
 #include "bindings/CConfigManager.h"
-#include "bindings/LuaBindTemplates.h"
+#include "common/LuaBindTemplates.h"
 #include "bindings/LuaBindingsRegistry.h"
 #include "bindings/LuaHelpers.h"
 #include "bindings/LuaHttpAndCrypto.h"

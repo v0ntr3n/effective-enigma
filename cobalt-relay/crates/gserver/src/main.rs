@@ -1,4 +1,3 @@
-#![forbid(unsafe_code)]
 //! CLI entry point for the unified GServer (`vnsg2`) private server daemon (`gserver`).
 
 use std::env;

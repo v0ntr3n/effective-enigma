@@ -30,17 +30,17 @@ BEAUTY_COIN=90 CLEANBATTLE_COIN=91 CROSSTECH_COIN=92 SECRETPASS_SCORE=93 EIGHT_Y
 EIGHT_YEARS_EXCHANGE=96 EIGHT_YEARS_TICKET=97 SKIN=98 TIME_MACHINE_VOUCHER_COIN=99 NINE_YEARS_COIN1=101 NINE_YEARS_COIN2
 =102 NINE_LUCKY_EGG_TICKET=103 NINE_EDICT_COIN=104 NINE_CAKE_COIN=105 IRON_GOLD_COIN=106 TIME_MACHINE_TREASURE_COIN=201
 end)_R("game/consts/QualityColourConst",function()return function(...)local tonumber,tostring=_G.tonumber,_G.tostring
-module(...,const,_PS)QUALITY_COLOUR_WHITE={0xFF,0xFF,0xFF}QUALITY_COLOUR_GREEN={0x42,0xCD,0x46}QUALITY_COLOUR_BLUE={0x25
-,0xa5,0xEF}QUALITY_COLOUR_PURPLE={0xD7,0x38,0xEE}QUALITY_COLOUR_ORANGE={0xFD,0x6C,0x1D}QUALITY_COLOUR_RED={0xF1,0x2f,
-0x0E}QUALITY_COLOUR_GOLD={0xff,0xf6,0x0c}QUALITY_COLOUR_DARK_GOLD={0xec,0x9a,0x61}QUALITY_COLOUR_PURPLE_GOLD={0xe7,0x9b,
-0xcd}QUALITY_COLOUR_COLOR_GOLD={0xff,0xdd,0x69}QUALITY_COLOUR_TRAY_GOLD={0xe4,0xee,0xd0}QUALITY_COLOUR_GILD_GOLD={0xfc,
-0xee,0x6d}QUALITY_COLOUR_IRON_GOLD={0xff,0xd8,0x00}colourTable={}colourTable[0]=QUALITY_COLOUR_WHITE colourTable[1]=
+module(...,const,_PS)QUALITY_COLOUR_WHITE={0xFF,0xFF,0xFF}QUALITY_COLOUR_GREEN={0x42,0xCD,0x46}QUALITY_COLOUR_BLUE={0x25,
+0xa5,0xEF}QUALITY_COLOUR_PURPLE={0xD7,0x38,0xEE}QUALITY_COLOUR_ORANGE={0xFD,0x6C,0x1D}QUALITY_COLOUR_RED={0xF1,0x2f,0x0E}
+QUALITY_COLOUR_GOLD={0xff,0xf6,0x0c}QUALITY_COLOUR_DARK_GOLD={0xec,0x9a,0x61}QUALITY_COLOUR_PURPLE_GOLD={0xe7,0x9b,0xcd}
+QUALITY_COLOUR_COLOR_GOLD={0xff,0xdd,0x69}QUALITY_COLOUR_TRAY_GOLD={0xe4,0xee,0xd0}QUALITY_COLOUR_GILD_GOLD={0xfc,0xee,
+0x6d}QUALITY_COLOUR_IRON_GOLD={0xff,0xd8,0x00}colourTable={}colourTable[0]=QUALITY_COLOUR_WHITE colourTable[1]=
 QUALITY_COLOUR_WHITE colourTable[2]=QUALITY_COLOUR_GREEN colourTable[3]=QUALITY_COLOUR_BLUE colourTable[4]=
 QUALITY_COLOUR_PURPLE colourTable[5]=QUALITY_COLOUR_ORANGE colourTable[6]=QUALITY_COLOUR_RED colourTable[7]=
 QUALITY_COLOUR_GOLD colourTable[8]=QUALITY_COLOUR_DARK_GOLD colourTable[9]=QUALITY_COLOUR_PURPLE_GOLD colourTable[10]=
 QUALITY_COLOUR_COLOR_GOLD colourTable[11]=QUALITY_COLOUR_TRAY_GOLD colourTable[12]=QUALITY_COLOUR_GILD_GOLD colourTable[
-13]=QUALITY_COLOUR_IRON_GOLD colorStringTable={}colorStringTable[0]="FFFFFF"colorStringTable[1]="FFFFFF"colorStringTable
-[2]="42CD46"colorStringTable[3]="25A5EF"colorStringTable[4]="D738EE"colorStringTable[5]="FD6C1D"colorStringTable[6]=
+13]=QUALITY_COLOUR_IRON_GOLD colorStringTable={}colorStringTable[0]="FFFFFF"colorStringTable[1]="FFFFFF"colorStringTable[
+2]="42CD46"colorStringTable[3]="25A5EF"colorStringTable[4]="D738EE"colorStringTable[5]="FD6C1D"colorStringTable[6]=
 "F12F0E"colorStringTable[7]="FFF60C"colorStringTable[8]="EC9A61"colorStringTable[9]="E79BCD"colorStringTable[10]=
 "FFDD69"colorStringTable[11]="E4EED0"colorStringTable[12]="FCEE6D"colorStringTable[13]="FFD800"colorNameTable={}
 colorNameTable[0]="quality_1"colorNameTable[1]="quality_1"colorNameTable[2]="quality_2"colorNameTable[3]="quality_3"
@@ -61,31 +61,30 @@ REBEL_MAX_DAMAGE=16 REBEL_DAMAGE=17 REBEL_TOTAL=2 LEGION_BATTLE_GONGXIAN=18 LEGI
 ARENACS_KILL=20 ARENACS_STREAK=21 ARENACS_TOTAL=3 KING_BENFU=22 KING_FIGHTFU=23 KING_ALLFU=24 KING_TOTAL=3
 ROB_GRAIN_GUILD_GRAIN=25 ROB_GRAIN_TOTAL=1 KING_ROAD_STAR=26 KING_ROAD_TOTAL=1 BROCHURE_COPY_SCORE=27
 BROCHURE_COPY_REWARD=28 BROCHURE_COPY_TOTAL=2 WORLD_CHAMPION_1=29 WORLD_CHAMPION_2=30 WORLD_CHAMPION_3=31
-WORLD_CHAMPION_4=32 WORLD_CHAMPION_5=33 WORLD_CHAMPION_6=34 WORLD_CHAMPION_TOTAL=6 WORLD_CHAMPION_TM=37 NET_RANK_ARRAY={
-}NET_RANK_ARRAY[1]={"fight_force_max","level","guild_fight_force","star_normal","arena","tower","passCity"}
-NET_RANK_ARRAY[2]={1,2,3}NET_RANK_ARRAY[4]={2,1}NET_RANK_ARRAY[5]={}NET_RANK_ARRAY[6]={"pos","kill","conti"}
-NET_RANK_ARRAY[7]={1,2,3}NET_RANK_ARRAY[8]={}NET_RANK_ARRAY[9]={}NET_RANK_ARRAY[10]={}NET_RANK_ARRAY[11]={1,2,3,4,5,6}
-NET_RANK_ARRAY[1001]={1}RANK_1=1 RANK_2=2 RANK_3=3 PAGE_ONCE_NUM=50 PAGE_TOTAL_NUM=50 end)_R(
-"game/consts/RechargeTypeConst",function(...)module(...,const)ACT_ACTIVE_CELEBRATION_RECHARGE_TYPE=7
-ACT_QUARTER_RECHARGE_TYPE=8 end)_R("game/consts/ResPathConst",function(...)module(...,const)UiSource="jsonUI/uiSource/"
-PublicSource="jsonUI/publicSource/"PublicWordSource="jsonUI/publicSource/word/"PublicSourceBox=
-"jsonUI/publicSource/box/"PublicSourceIcon="jsonUI/publicSource/icon/"CommonSource="jsonUI/commonSource/"
-CommonSourceIcon="jsonUI/commonSource/icon/"CommonSourceBox="jsonUI/commonSource/box/"GameImage="gameImage/"Lihui=
-"gameImage/lihui/"Mask="gameImage/mask/"Icon="gameImage/icon/"IconTip="gameImage/iconTip/"ItemFrame=
-"gameImage/frame/item/"Frame="gameImage/frame/"Destiny="gameImage/destiny/"ItemIcon="gameImage/icon/item/"HeadIcon=
-"gameImage/icon/hero/"PriceIcon="gameImage/priceIcon/"MonsterIcon="gameImage/icon/monster/"SkillIcon=
-"gameImage/icon/skill/"GiftIcon="gameImage/icon/gift/"BuildingIcon="gameImage/icon/building/"TownIcon=
-"gameImage/icon/town/"UI_MainCity="jsonUI/uiSource/UI_MainCity/"HeroWhole="gameImage/whole/"CopyBg="gameImage/copyBg/"
-CountryIcon="gameImage/country/"townMapImg="jsonUI/uiSource/town/"townBg="gameImage/townBg/"Discover=
-"gameImage/icon/discover/"UI_COPY="jsonUI/uiSource/cuplicate/"UI_TASK="jsonUI/uiSource/task/"UI_RANKLIST=
-"jsonUI/uiSource/ranklist/"UI_ROBTREASURE="jsonUI/uiSource/robTreasure/"UI_RECUIT="jsonUI/uiSource/recuit/"UI_TURNCARD=
-"jsonUI/uiSource/turnCard/"UI_REFINERY="jsonUI/uiSource/refinery/"UI_BAG_HERO="gameImage/heroBag/"UI_ASTROLABE=
-"jsonUI/uiSource/destiny/"UI_CHAT="jsonUI/uiSource/chat/"UI_CLAN="jsonUI/uiSource/clan/"UI_GUIDE=
-"jsonUI/uiSource/guide/"SpineRes="spineRes/"Fashion="gameImage/Fashion/"trialRoad="gameImage/TrialRoad/"superMapPath=
-"tiledMap/"superMapBuildPath="tiledMap/build/"superMapSmallPath="tiledMap/smallmap/"superMapColorPath=
-"tiledMap/tileColor/"superMapFodderBuildPath="tiledMap/buildFodder/"fodderPropPath="tiledMap/fodderRes/"end)_R(
-"game/consts/RichTextConst",function(...)module(...,const)TYPE_NORMAL_TEXT=1 TYPE_ADV_TEXT=2 TYPE_CUSTOM=4
-TYPE_EXPRESSION=5 end)_R("game/consts/SceneNameConst",function(...)module(...,const)mainTestScene=
+WORLD_CHAMPION_4=32 WORLD_CHAMPION_5=33 WORLD_CHAMPION_6=34 WORLD_CHAMPION_TOTAL=6 WORLD_CHAMPION_TM=37 NET_RANK_ARRAY={}
+NET_RANK_ARRAY[1]={"fight_force_max","level","guild_fight_force","star_normal","arena","tower","passCity"}NET_RANK_ARRAY[
+2]={1,2,3}NET_RANK_ARRAY[4]={2,1}NET_RANK_ARRAY[5]={}NET_RANK_ARRAY[6]={"pos","kill","conti"}NET_RANK_ARRAY[7]={1,2,3}
+NET_RANK_ARRAY[8]={}NET_RANK_ARRAY[9]={}NET_RANK_ARRAY[10]={}NET_RANK_ARRAY[11]={1,2,3,4,5,6}NET_RANK_ARRAY[1001]={1}
+RANK_1=1 RANK_2=2 RANK_3=3 PAGE_ONCE_NUM=50 PAGE_TOTAL_NUM=50 end)_R("game/consts/RechargeTypeConst",function(...)module(
+...,const)ACT_ACTIVE_CELEBRATION_RECHARGE_TYPE=7 ACT_QUARTER_RECHARGE_TYPE=8 end)_R("game/consts/ResPathConst",function(
+...)module(...,const)UiSource="jsonUI/uiSource/"PublicSource="jsonUI/publicSource/"PublicWordSource=
+"jsonUI/publicSource/word/"PublicSourceBox="jsonUI/publicSource/box/"PublicSourceIcon="jsonUI/publicSource/icon/"
+CommonSource="jsonUI/commonSource/"CommonSourceIcon="jsonUI/commonSource/icon/"CommonSourceBox=
+"jsonUI/commonSource/box/"GameImage="gameImage/"Lihui="gameImage/lihui/"Mask="gameImage/mask/"Icon="gameImage/icon/"
+IconTip="gameImage/iconTip/"ItemFrame="gameImage/frame/item/"Frame="gameImage/frame/"Destiny="gameImage/destiny/"
+ItemIcon="gameImage/icon/item/"HeadIcon="gameImage/icon/hero/"PriceIcon="gameImage/priceIcon/"MonsterIcon=
+"gameImage/icon/monster/"SkillIcon="gameImage/icon/skill/"GiftIcon="gameImage/icon/gift/"BuildingIcon=
+"gameImage/icon/building/"TownIcon="gameImage/icon/town/"UI_MainCity="jsonUI/uiSource/UI_MainCity/"HeroWhole=
+"gameImage/whole/"CopyBg="gameImage/copyBg/"CountryIcon="gameImage/country/"townMapImg="jsonUI/uiSource/town/"townBg=
+"gameImage/townBg/"Discover="gameImage/icon/discover/"UI_COPY="jsonUI/uiSource/cuplicate/"UI_TASK=
+"jsonUI/uiSource/task/"UI_RANKLIST="jsonUI/uiSource/ranklist/"UI_ROBTREASURE="jsonUI/uiSource/robTreasure/"UI_RECUIT=
+"jsonUI/uiSource/recuit/"UI_TURNCARD="jsonUI/uiSource/turnCard/"UI_REFINERY="jsonUI/uiSource/refinery/"UI_BAG_HERO=
+"gameImage/heroBag/"UI_ASTROLABE="jsonUI/uiSource/destiny/"UI_CHAT="jsonUI/uiSource/chat/"UI_CLAN=
+"jsonUI/uiSource/clan/"UI_GUIDE="jsonUI/uiSource/guide/"SpineRes="spineRes/"Fashion="gameImage/Fashion/"trialRoad=
+"gameImage/TrialRoad/"superMapPath="tiledMap/"superMapBuildPath="tiledMap/build/"superMapSmallPath="tiledMap/smallmap/"
+superMapColorPath="tiledMap/tileColor/"superMapFodderBuildPath="tiledMap/buildFodder/"fodderPropPath=
+"tiledMap/fodderRes/"end)_R("game/consts/RichTextConst",function(...)module(...,const)TYPE_NORMAL_TEXT=1 TYPE_ADV_TEXT=2
+TYPE_CUSTOM=4 TYPE_EXPRESSION=5 end)_R("game/consts/SceneNameConst",function(...)module(...,const)mainTestScene=
 "game.modules.main.MainTestScene"mainScene="game.modules.main.MainScene"arenaScene="game.modules.arena.ArenaScene"
 arenaCsApplyScene="game.modules.arenaCs.ArenaCsApplyScene"arenaCsMainScene="game.modules.arenaCs.ArenaCsMainScene"
 arenaCsCheckScene="game.modules.arenaCs.ArenaCsCheckScene"copyScene="game.modules.copy.CopyScene"townScene=
@@ -295,68 +294,67 @@ EVENT_TYPE_SPECIAL_TEXT="StoryConsts.event_type_special_text"EVENT_TYPE_PLAY_MOT
 EVENT_TYPE_CHANGE_SCENE="StoryConsts.event_type_change_scene"EVENT_TYPE_POP_DIALOG="StoryConsts.event_type_pop_dialog"
 DIALOG_DIRECTION_LEFT=1 DIALOG_DIRECTION_RIGHT=2 end)_R("game/consts/SuperMapBrawlConst",function(...)module(...,const,
 _PS)COMPETITION={MATC_CLOSE=-1,WEEK_1=1,WEEK_2=2,WEEK_3=3,WEEK_4=4,MONTHLY=5}COMPETITION_DES={[COMPETITION.WEEK_1]=lang(
-"translate_3703"),[COMPETITION.WEEK_2]=lang("translate_3704"),[COMPETITION.WEEK_3]=lang("translate_3705"),[COMPETITION.
-WEEK_4]=lang("translate_3706"),[COMPETITION.MONTHLY]=lang("translate_3707")}COMPETITION_PHASE={PREPARATION_PHASE=1,
+"translate_3703"),[COMPETITION.WEEK_2]=lang("translate_3704"),[COMPETITION.WEEK_3]=lang("translate_3705"),[COMPETITION.WEEK_4]
+=lang("translate_3706"),[COMPETITION.MONTHLY]=lang("translate_3707")}COMPETITION_PHASE={PREPARATION_PHASE=1,
 REGISTRATION_PHASE=2,REGISTRATION_DISPLAY_PHASE=3,COMPETITION_PREPARE=4,PROTECT_PHASE=5,CONFUSED_PHASE=6,
-COMPETITION_BRAWL_PHASE=9,COMPETITION_DISPLAY_PHASE=7,NONE_PHASE=8}COMPETITION_PHASE_DES={[COMPETITION_PHASE.
-PREPARATION_PHASE]={title=lang("ui_3226"),dec=lang("translate_3708")},[COMPETITION_PHASE.REGISTRATION_PHASE]={title=
-lang("translate_3188"),dec=lang("translate_3709")},[COMPETITION_PHASE.REGISTRATION_DISPLAY_PHASE]={title=lang(
-"translate_3710"),dec=lang("translate_3711")},[COMPETITION_PHASE.COMPETITION_PREPARE]={title=lang("translate_3712"),dec=
-lang("translate_3711")},[COMPETITION_PHASE.PROTECT_PHASE]={title=lang("translate_3713"),dec=lang("translate_3714")},[
-COMPETITION_PHASE.CONFUSED_PHASE]={title=lang("translate_3715"),dec=lang("translate_3714")},[COMPETITION_PHASE.
-COMPETITION_BRAWL_PHASE]={title=lang("translate_3825"),dec=lang("translate_3714")},[COMPETITION_PHASE.
-COMPETITION_DISPLAY_PHASE]={title=lang("translate_3716"),dec=lang("translate_3717")},}COMPETITION_QUICK_PHASE_DES={[
-COMPETITION_PHASE.PREPARATION_PHASE]={title=lang("ui_3226"),dec=lang("translate_3718")},[COMPETITION_PHASE.
-REGISTRATION_PHASE]={title=lang("translate_3188"),dec=lang("translate_2753")},[COMPETITION_PHASE.
-REGISTRATION_DISPLAY_PHASE]={title=lang("translate_3710"),dec=lang("translate_3719")},[COMPETITION_PHASE.
-COMPETITION_PREPARE]={title=lang("translate_3712"),dec=lang("translate_3719")},[COMPETITION_PHASE.PROTECT_PHASE]={title=
-lang("translate_3713"),dec=lang("translate_2757")},[COMPETITION_PHASE.CONFUSED_PHASE]={title=lang("translate_3715"),dec=
-lang("translate_2757")},[COMPETITION_PHASE.COMPETITION_BRAWL_PHASE]={title=lang("translate_3825"),dec=lang(
-"translate_2757")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]={title=lang("translate_3716"),dec=lang("translate_3720"
-)},}CC_ITEM_TYPE={barrier=1,normal_buider=2,base_camp=3}CC_ITEM_SPE_TYPE={big_item=1}ITEM_ZORDR_LV={mark=1,barrier=10001
-,builder=10001,builder_effect=10101,route=20001}MGRAPH_WEIGHT={NO_WAY=0,NORMAL=1}EGuildWarUserState={GWUS_WATCH=0,
-GWUS_MARCH=1,GWUS_DEAD=2,GWUS_DEF_ATK=3,GWUS_GAME_OVER=4}MAP_ACT_INFO={NORMAL_TYPE=0,ENEMYATTACK_TYPE=1,REVIVING_TYPE=2,
-BATTLE_TYPE=3,MARCH_TYPE=4,STATIONED_TYPE=5,}CC_ERR_CODE={ErrGuildWarSelfInBattle=1,ErrGuildWarTargetInBattle=2,
-ErrGuildWarInProtectTime=3,ErrGuildWarCanNotFindPath=4,ErrGuildWarSameGuild=5,ErrGuildWarCanPVP=6,
-ErrGuildWarBuildHPLimit=7,ErrGuildWarMarchSpeedUpCD=8,ErrGuildWarMarchMinWalkLimit=9,ErrGuildWarTargetInMarch=10,
-ErrGuildWarTargetGameOver=11,ErrGuildWarSelfGameOver=12,ErrGuildWarTargetChgPos=13,ErrGuildWarInTransitionTime=14,
-ErrGuildWarInCrazyTime=15}CC_NOTI_PUSH_ALLDATA="cc_noti_push_alldata"CC_NOTI_PHASE_CHANGE="cc_noti_phase_change"
-CC_NOTI_TOUCH_MAP="cc_noti_touch_type"CC_NOTI_WORLD_MAP_ADD_ITEM="cc_noti_world_map_add_item"CC_HIDE_MAP_ITEMS=
-"cc_hide_map_items"CC_NOTI_GAME_OVER="cc_noti_game_over"CC_PUSH_USER_INFO_CHANGE="cc_push_user_info_change"
-CC_PUSH_USER_STATE_CHANGE="cc_push_user_state_change"CC_PUSH_USER_POS_CHANGE="cc_push_user_pos_change"
-CC_PUSH_USER_ENERGY_CHANGE="cc_push_user_energy_change"CC_PUSH_USER_POWER_CHANGE="cc_push_user_power_change"
-CC_PUSH_USER_REVIVE_CHANGE="cc_push_user_revive_change"CC_PUSH_BUILD_GUILD_CHANGE="cc_push_build_guild_change"
-CC_PUSH_BUILD_HP_CHANGE="cc_push_build_hp_change"CC_PUSH_ENTER_MAP="cc_push_enter_map"CC_PUSH_BUILD_BATTLE_BEGIN=
-"cc_push_build_battle_begin"CC_PUSH_BUILD_BATTLE_END="cc_push_build_battle_end"CC_PUSH_MARCH_CHANGE=
-"cc_push_march_change"CC_SET_LOCALIZATION="cc_set_localization"CC_NOTE_NETWORKCLOSED="cc_note_networkclosed"
-CC_PUSH_USER_MARCH_SPEED_UP="cc_push_user_march_speed_up"CC_PUSH_BATTLE_RESULT="cc_push_battle_result"
-CC_NOTE_GOTO_BATTLE_LIST="cc_note_goto_battle_list"CC_NOTE_MAP_SCALE="cc_note_map_scale"CC_NOTE_MAP_TASK_RP=
-"cc_note_map_task_rp"CC_NOTE_REFRESH_ONHOOK_REWARD="cc_note_refresh_onhook_reward"CC_NOTE_REFRESH_ONHOOK_RED=
-"cc_note_refresh_onhook_red"CC_NOTE_STAY_SOCKET="cc_note_stay_socket"CC_NOTE_ENTER_BRAWL="cc_note_enter_brawl"end)_R(
-"game/consts/SuperMapConst",function(...)module(...,const,_PS)COMPETITION={MATC_CLOSE=-1,WEEK_1=1,WEEK_2=2,WEEK_3=3,
-WEEK_4=4,MONTHLY=5}COMPETITION_DES={[COMPETITION.WEEK_1]=lang("translate_3703"),[COMPETITION.WEEK_2]=lang(
-"translate_3704"),[COMPETITION.WEEK_3]=lang("translate_3705"),[COMPETITION.WEEK_4]=lang("translate_3706"),[COMPETITION.
-MONTHLY]=lang("translate_3707")}COMPETITION_PHASE={PREPARATION_PHASE=1,REGISTRATION_PHASE=2,REGISTRATION_DISPLAY_PHASE=3
-,COMPETITION_PREPARE=4,PROTECT_PHASE=5,CONFUSED_PHASE=6,COMPETITION_DISPLAY_PHASE=7,NONE_PHASE=8}COMPETITION_PHASE_DES={
-[COMPETITION_PHASE.PREPARATION_PHASE]={title=lang("ui_3226"),dec=lang("translate_3708")},[COMPETITION_PHASE.
-REGISTRATION_PHASE]={title=lang("translate_3188"),dec=lang("translate_3709")},[COMPETITION_PHASE.
-REGISTRATION_DISPLAY_PHASE]={title=lang("translate_3710"),dec=lang("translate_3711")},[COMPETITION_PHASE.
-COMPETITION_PREPARE]={title=lang("translate_3712"),dec=lang("translate_3711")},[COMPETITION_PHASE.PROTECT_PHASE]={title=
-lang("translate_3713"),dec=lang("translate_3714")},[COMPETITION_PHASE.CONFUSED_PHASE]={title=lang("translate_3715"),dec=
-lang("translate_3714")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]={title=lang("translate_3716"),dec=lang(
-"translate_3717")},}COMPETITION_QUICK_PHASE_DES={[COMPETITION_PHASE.PREPARATION_PHASE]={title=lang("ui_3226"),dec=lang(
-"translate_3718")},[COMPETITION_PHASE.REGISTRATION_PHASE]={title=lang("translate_3188"),dec=lang("translate_2753")},[
-COMPETITION_PHASE.REGISTRATION_DISPLAY_PHASE]={title=lang("translate_3710"),dec=lang("translate_3719")},[
-COMPETITION_PHASE.COMPETITION_PREPARE]={title=lang("translate_3712"),dec=lang("translate_3719")},[COMPETITION_PHASE.
-PROTECT_PHASE]={title=lang("translate_3713"),dec=lang("translate_2757")},[COMPETITION_PHASE.CONFUSED_PHASE]={title=lang(
-"translate_3715"),dec=lang("translate_2757")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]={title=lang("translate_3716"
-),dec=lang("translate_3720")},}CC_NOTE_REFRESH_ONHOOK_REWARD="cc_note_refresh_onhook_reward"CC_NOTE_REFRESH_ONHOOK_RED=
-"cc_note_refresh_onhook_red"CC_ITEM_TYPE={barrier=1,normal_buider=2,base_camp=3,random_buider=4}CC_ITEM_SPE_TYPE={
-big_item=1}ITEM_ZORDR_LV={mark=1,barrier=10001,builder=10001,builder_effect=10101,route=20001}MGRAPH_WEIGHT={NO_WAY=0,
-NORMAL=1}EGuildWarUserState={GWUS_WATCH=0,GWUS_MARCH=1,GWUS_DEAD=2,GWUS_DEF_ATK=3,GWUS_GAME_OVER=4}MAP_ACT_INFO={
-NORMAL_TYPE=0,ENEMYATTACK_TYPE=1,REVIVING_TYPE=2,BATTLE_TYPE=3,MARCH_TYPE=4,STATIONED_TYPE=5,}CC_ERR_CODE={
-ErrGuildWarSelfInBattle=1,ErrGuildWarTargetInBattle=2,ErrGuildWarInProtectTime=3,ErrGuildWarCanNotFindPath=4,
-ErrGuildWarSameGuild=5,ErrGuildWarCanPVP=6,ErrGuildWarBuildHPLimit=7,ErrGuildWarMarchSpeedUpCD=8,
+COMPETITION_BRAWL_PHASE=9,COMPETITION_DISPLAY_PHASE=7,NONE_PHASE=8}COMPETITION_PHASE_DES={[COMPETITION_PHASE.PREPARATION_PHASE]
+={title=lang("ui_3226"),dec=lang("translate_3708")},[COMPETITION_PHASE.REGISTRATION_PHASE]={title=lang("translate_3188"),
+dec=lang("translate_3709")},[COMPETITION_PHASE.REGISTRATION_DISPLAY_PHASE]={title=lang("translate_3710"),dec=lang(
+"translate_3711")},[COMPETITION_PHASE.COMPETITION_PREPARE]={title=lang("translate_3712"),dec=lang("translate_3711")},[
+COMPETITION_PHASE.PROTECT_PHASE]={title=lang("translate_3713"),dec=lang("translate_3714")},[COMPETITION_PHASE.CONFUSED_PHASE]
+={title=lang("translate_3715"),dec=lang("translate_3714")},[COMPETITION_PHASE.COMPETITION_BRAWL_PHASE]={title=lang(
+"translate_3825"),dec=lang("translate_3714")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]={title=lang("translate_3716"),
+dec=lang("translate_3717")},}COMPETITION_QUICK_PHASE_DES={[COMPETITION_PHASE.PREPARATION_PHASE]={title=lang("ui_3226"),
+dec=lang("translate_3718")},[COMPETITION_PHASE.REGISTRATION_PHASE]={title=lang("translate_3188"),dec=lang(
+"translate_2753")},[COMPETITION_PHASE.REGISTRATION_DISPLAY_PHASE]={title=lang("translate_3710"),dec=lang(
+"translate_3719")},[COMPETITION_PHASE.COMPETITION_PREPARE]={title=lang("translate_3712"),dec=lang("translate_3719")},[
+COMPETITION_PHASE.PROTECT_PHASE]={title=lang("translate_3713"),dec=lang("translate_2757")},[COMPETITION_PHASE.CONFUSED_PHASE]
+={title=lang("translate_3715"),dec=lang("translate_2757")},[COMPETITION_PHASE.COMPETITION_BRAWL_PHASE]={title=lang(
+"translate_3825"),dec=lang("translate_2757")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]={title=lang("translate_3716"),
+dec=lang("translate_3720")},}CC_ITEM_TYPE={barrier=1,normal_buider=2,base_camp=3}CC_ITEM_SPE_TYPE={big_item=1}
+ITEM_ZORDR_LV={mark=1,barrier=10001,builder=10001,builder_effect=10101,route=20001}MGRAPH_WEIGHT={NO_WAY=0,NORMAL=1}
+EGuildWarUserState={GWUS_WATCH=0,GWUS_MARCH=1,GWUS_DEAD=2,GWUS_DEF_ATK=3,GWUS_GAME_OVER=4}MAP_ACT_INFO={NORMAL_TYPE=0,
+ENEMYATTACK_TYPE=1,REVIVING_TYPE=2,BATTLE_TYPE=3,MARCH_TYPE=4,STATIONED_TYPE=5,}CC_ERR_CODE={ErrGuildWarSelfInBattle=1,
+ErrGuildWarTargetInBattle=2,ErrGuildWarInProtectTime=3,ErrGuildWarCanNotFindPath=4,ErrGuildWarSameGuild=5,
+ErrGuildWarCanPVP=6,ErrGuildWarBuildHPLimit=7,ErrGuildWarMarchSpeedUpCD=8,ErrGuildWarMarchMinWalkLimit=9,
+ErrGuildWarTargetInMarch=10,ErrGuildWarTargetGameOver=11,ErrGuildWarSelfGameOver=12,ErrGuildWarTargetChgPos=13,
+ErrGuildWarInTransitionTime=14,ErrGuildWarInCrazyTime=15}CC_NOTI_PUSH_ALLDATA="cc_noti_push_alldata"CC_NOTI_PHASE_CHANGE
+="cc_noti_phase_change"CC_NOTI_TOUCH_MAP="cc_noti_touch_type"CC_NOTI_WORLD_MAP_ADD_ITEM="cc_noti_world_map_add_item"
+CC_HIDE_MAP_ITEMS="cc_hide_map_items"CC_NOTI_GAME_OVER="cc_noti_game_over"CC_PUSH_USER_INFO_CHANGE=
+"cc_push_user_info_change"CC_PUSH_USER_STATE_CHANGE="cc_push_user_state_change"CC_PUSH_USER_POS_CHANGE=
+"cc_push_user_pos_change"CC_PUSH_USER_ENERGY_CHANGE="cc_push_user_energy_change"CC_PUSH_USER_POWER_CHANGE=
+"cc_push_user_power_change"CC_PUSH_USER_REVIVE_CHANGE="cc_push_user_revive_change"CC_PUSH_BUILD_GUILD_CHANGE=
+"cc_push_build_guild_change"CC_PUSH_BUILD_HP_CHANGE="cc_push_build_hp_change"CC_PUSH_ENTER_MAP="cc_push_enter_map"
+CC_PUSH_BUILD_BATTLE_BEGIN="cc_push_build_battle_begin"CC_PUSH_BUILD_BATTLE_END="cc_push_build_battle_end"
+CC_PUSH_MARCH_CHANGE="cc_push_march_change"CC_SET_LOCALIZATION="cc_set_localization"CC_NOTE_NETWORKCLOSED=
+"cc_note_networkclosed"CC_PUSH_USER_MARCH_SPEED_UP="cc_push_user_march_speed_up"CC_PUSH_BATTLE_RESULT=
+"cc_push_battle_result"CC_NOTE_GOTO_BATTLE_LIST="cc_note_goto_battle_list"CC_NOTE_MAP_SCALE="cc_note_map_scale"
+CC_NOTE_MAP_TASK_RP="cc_note_map_task_rp"CC_NOTE_REFRESH_ONHOOK_REWARD="cc_note_refresh_onhook_reward"
+CC_NOTE_REFRESH_ONHOOK_RED="cc_note_refresh_onhook_red"CC_NOTE_STAY_SOCKET="cc_note_stay_socket"CC_NOTE_ENTER_BRAWL=
+"cc_note_enter_brawl"end)_R("game/consts/SuperMapConst",function(...)module(...,const,_PS)COMPETITION={MATC_CLOSE=-1,
+WEEK_1=1,WEEK_2=2,WEEK_3=3,WEEK_4=4,MONTHLY=5}COMPETITION_DES={[COMPETITION.WEEK_1]=lang("translate_3703"),[COMPETITION.WEEK_2]
+=lang("translate_3704"),[COMPETITION.WEEK_3]=lang("translate_3705"),[COMPETITION.WEEK_4]=lang("translate_3706"),[
+COMPETITION.MONTHLY]=lang("translate_3707")}COMPETITION_PHASE={PREPARATION_PHASE=1,REGISTRATION_PHASE=2,
+REGISTRATION_DISPLAY_PHASE=3,COMPETITION_PREPARE=4,PROTECT_PHASE=5,CONFUSED_PHASE=6,COMPETITION_DISPLAY_PHASE=7,
+NONE_PHASE=8}COMPETITION_PHASE_DES={[COMPETITION_PHASE.PREPARATION_PHASE]={title=lang("ui_3226"),dec=lang(
+"translate_3708")},[COMPETITION_PHASE.REGISTRATION_PHASE]={title=lang("translate_3188"),dec=lang("translate_3709")},[
+COMPETITION_PHASE.REGISTRATION_DISPLAY_PHASE]={title=lang("translate_3710"),dec=lang("translate_3711")},[
+COMPETITION_PHASE.COMPETITION_PREPARE]={title=lang("translate_3712"),dec=lang("translate_3711")},[COMPETITION_PHASE.PROTECT_PHASE]
+={title=lang("translate_3713"),dec=lang("translate_3714")},[COMPETITION_PHASE.CONFUSED_PHASE]={title=lang(
+"translate_3715"),dec=lang("translate_3714")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]={title=lang("translate_3716"),
+dec=lang("translate_3717")},}COMPETITION_QUICK_PHASE_DES={[COMPETITION_PHASE.PREPARATION_PHASE]={title=lang("ui_3226"),
+dec=lang("translate_3718")},[COMPETITION_PHASE.REGISTRATION_PHASE]={title=lang("translate_3188"),dec=lang(
+"translate_2753")},[COMPETITION_PHASE.REGISTRATION_DISPLAY_PHASE]={title=lang("translate_3710"),dec=lang(
+"translate_3719")},[COMPETITION_PHASE.COMPETITION_PREPARE]={title=lang("translate_3712"),dec=lang("translate_3719")},[
+COMPETITION_PHASE.PROTECT_PHASE]={title=lang("translate_3713"),dec=lang("translate_2757")},[COMPETITION_PHASE.CONFUSED_PHASE]
+={title=lang("translate_3715"),dec=lang("translate_2757")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]={title=lang(
+"translate_3716"),dec=lang("translate_3720")},}CC_NOTE_REFRESH_ONHOOK_REWARD="cc_note_refresh_onhook_reward"
+CC_NOTE_REFRESH_ONHOOK_RED="cc_note_refresh_onhook_red"CC_ITEM_TYPE={barrier=1,normal_buider=2,base_camp=3,random_buider
+=4}CC_ITEM_SPE_TYPE={big_item=1}ITEM_ZORDR_LV={mark=1,barrier=10001,builder=10001,builder_effect=10101,route=20001}
+MGRAPH_WEIGHT={NO_WAY=0,NORMAL=1}EGuildWarUserState={GWUS_WATCH=0,GWUS_MARCH=1,GWUS_DEAD=2,GWUS_DEF_ATK=3,GWUS_GAME_OVER
+=4}MAP_ACT_INFO={NORMAL_TYPE=0,ENEMYATTACK_TYPE=1,REVIVING_TYPE=2,BATTLE_TYPE=3,MARCH_TYPE=4,STATIONED_TYPE=5,}
+CC_ERR_CODE={ErrGuildWarSelfInBattle=1,ErrGuildWarTargetInBattle=2,ErrGuildWarInProtectTime=3,ErrGuildWarCanNotFindPath=
+4,ErrGuildWarSameGuild=5,ErrGuildWarCanPVP=6,ErrGuildWarBuildHPLimit=7,ErrGuildWarMarchSpeedUpCD=8,
 ErrGuildWarMarchMinWalkLimit=9,ErrGuildWarTargetInMarch=10,ErrGuildWarTargetGameOver=11,ErrGuildWarSelfGameOver=12,
 ErrGuildWarTargetChgPos=13}CC_NOTI_PUSH_ALLDATA="cc_noti_push_alldata"CC_NOTI_PHASE_CHANGE="cc_noti_phase_change"
 CC_NOTI_TOUCH_MAP="cc_noti_touch_type"CC_NOTI_WORLD_MAP_ADD_ITEM="cc_noti_world_map_add_item"CC_HIDE_MAP_ITEMS=
@@ -371,40 +369,39 @@ CC_PUSH_USER_MARCH_SPEED_UP="cc_push_user_march_speed_up"CC_PUSH_BATTLE_RESULT="
 CC_NOTE_GOTO_BATTLE_LIST="cc_note_goto_battle_list"CC_NOTE_MAP_SCALE="cc_note_map_scale"CC_NOTE_MAP_TASK_RP=
 "cc_note_map_task_rp"end)_R("game/consts/SuperMapCopyConst",function(...)module(...,const,_PS)module(...,const,_PS)
 COMPETITION={MATC_CLOSE=-1,WEEK_1=1,WEEK_2=2,WEEK_3=3,WEEK_4=4,MONTHLY=5}COMPETITION_DES={[COMPETITION.WEEK_1]=lang(
-"translate_3703"),[COMPETITION.WEEK_2]=lang("translate_3704"),[COMPETITION.WEEK_3]=lang("translate_3705"),[COMPETITION.
-WEEK_4]=lang("translate_3706"),[COMPETITION.MONTHLY]=lang("translate_3707")}COMPETITION_PHASE={PREPARATION_PHASE=1,
+"translate_3703"),[COMPETITION.WEEK_2]=lang("translate_3704"),[COMPETITION.WEEK_3]=lang("translate_3705"),[COMPETITION.WEEK_4]
+=lang("translate_3706"),[COMPETITION.MONTHLY]=lang("translate_3707")}COMPETITION_PHASE={PREPARATION_PHASE=1,
 REGISTRATION_PHASE=2,REGISTRATION_DISPLAY_PHASE=3,COMPETITION_PREPARE=4,PROTECT_PHASE=5,CONFUSED_PHASE=6,
 COMPETITION_DISPLAY_PHASE=7,NONE_PHASE=8}COMPETITION_PHASE_DES={[COMPETITION_PHASE.PREPARATION_PHASE]={title=lang(
 "ui_3226"),dec=lang("translate_3708")},[COMPETITION_PHASE.REGISTRATION_PHASE]={title=lang("translate_3188"),dec=lang(
 "translate_3709")},[COMPETITION_PHASE.REGISTRATION_DISPLAY_PHASE]={title=lang("translate_3710"),dec=lang(
 "translate_3711")},[COMPETITION_PHASE.COMPETITION_PREPARE]={title=lang("translate_3712"),dec=lang("translate_3711")},[
-COMPETITION_PHASE.PROTECT_PHASE]={title=lang("translate_3713"),dec=lang("translate_3714")},[COMPETITION_PHASE.
-CONFUSED_PHASE]={title=lang("translate_3715"),dec=lang("translate_3714")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]=
-{title=lang("translate_3716"),dec=lang("translate_3717")},}COMPETITION_QUICK_PHASE_DES={[COMPETITION_PHASE.
-PREPARATION_PHASE]={title=lang("ui_3226"),dec=lang("translate_3718")},[COMPETITION_PHASE.REGISTRATION_PHASE]={title=
-lang("translate_3188"),dec=lang("translate_2753")},[COMPETITION_PHASE.REGISTRATION_DISPLAY_PHASE]={title=lang(
-"translate_3710"),dec=lang("translate_3719")},[COMPETITION_PHASE.COMPETITION_PREPARE]={title=lang("translate_3712"),dec=
-lang("translate_3719")},[COMPETITION_PHASE.PROTECT_PHASE]={title=lang("translate_3713"),dec=lang("translate_2757")},[
-COMPETITION_PHASE.CONFUSED_PHASE]={title=lang("translate_3715"),dec=lang("translate_2757")},[COMPETITION_PHASE.
-COMPETITION_DISPLAY_PHASE]={title=lang("translate_3716"),dec=lang("translate_3720")},}CC_ITEM_TYPE={barrier=1,
-normal_buider=2,base_camp=3}CC_ITEM_SPE_TYPE={big_item=1}ITEM_ZORDR_LV={mark=1,barrier=10001,builder=10001,
-builder_effect=10101,route=20001}MGRAPH_WEIGHT={NO_WAY=0,NORMAL=1}EGuildWarUserState={GWUS_WATCH=0,GWUS_MARCH=1,
-GWUS_DEAD=2,GWUS_DEF_ATK=3,GWUS_GAME_OVER=4}MAP_ACT_INFO={NORMAL_TYPE=0,ENEMYATTACK_TYPE=1,REVIVING_TYPE=2,BATTLE_TYPE=3
-,MARCH_TYPE=4,STATIONED_TYPE=5,}CC_ERR_CODE={ErrGuildWarSelfInBattle=1,ErrGuildWarTargetInBattle=2,
-ErrGuildWarInProtectTime=3,ErrGuildWarCanNotFindPath=4,ErrGuildWarSameGuild=5,ErrGuildWarCanPVP=6,
-ErrGuildWarBuildHPLimit=7,ErrGuildWarMarchSpeedUpCD=8,ErrGuildWarMarchMinWalkLimit=9,ErrGuildWarTargetInMarch=10,
-ErrGuildWarTargetGameOver=12,ErrGuildWarSelfGameOver=13,ErrGuildWarTargetChgPos=14,ErrGuildWarReset=15}
-CC_NOTI_PUSH_ALLDATA="cc_copy_noti_push_alldata"CC_NOTI_PHASE_CHANGE="cc_copy_noti_phase_change"CC_NOTI_TOUCH_MAP=
-"cc_copy_noti_touch_type"CC_NOTI_WORLD_MAP_ADD_ITEM="cc_copy_noti_world_map_add_item"CC_HIDE_MAP_ITEMS=
-"cc_copy_hide_map_items"CC_NOTI_GAME_OVER="cc_copy_noti_game_over"CC_PUSH_USER_INFO_CHANGE=
-"cc_copy_push_user_info_change"CC_PUSH_USER_STATE_CHANGE="cc_copy_push_user_state_change"CC_PUSH_USER_POS_CHANGE=
-"cc_copy_push_user_pos_change"CC_PUSH_USER_ENERGY_CHANGE="cc_copy_push_user_energy_change"CC_PUSH_USER_POWER_CHANGE=
-"cc_copy_push_user_power_change"CC_PUSH_USER_REVIVE_CHANGE="cc_copy_push_user_revive_change"CC_PUSH_BUILD_GUILD_CHANGE=
-"cc_copy_push_build_guild_change"CC_PUSH_BUILD_HP_CHANGE="cc_copy_push_build_hp_change"CC_PUSH_BUILD_MONSTER_CHANGE=
-"cc_copy_push_build_monster_change"CC_PUSH_REFRESH_USER_INFO_CHANGE="cc_copy_push_refresh_user_info_change"
-CC_PUSH_ENTER_MAP="cc_copy_push_enter_map"CC_PUSH_BUILD_BATTLE_BEGIN="cc_copy_push_build_battle_begin"
-CC_PUSH_BUILD_BATTLE_END="cc_copy_push_build_battle_end"CC_PUSH_MARCH_CHANGE="cc_copy_push_march_change"
-CC_PUSH_BUILD_RECERVE_REWARD="cc_copy_push_build_receive_Reward"CC_PUSH_MEMBER_LEAVE_GUILD=
+COMPETITION_PHASE.PROTECT_PHASE]={title=lang("translate_3713"),dec=lang("translate_3714")},[COMPETITION_PHASE.CONFUSED_PHASE]
+={title=lang("translate_3715"),dec=lang("translate_3714")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]={title=lang(
+"translate_3716"),dec=lang("translate_3717")},}COMPETITION_QUICK_PHASE_DES={[COMPETITION_PHASE.PREPARATION_PHASE]={title
+=lang("ui_3226"),dec=lang("translate_3718")},[COMPETITION_PHASE.REGISTRATION_PHASE]={title=lang("translate_3188"),dec=
+lang("translate_2753")},[COMPETITION_PHASE.REGISTRATION_DISPLAY_PHASE]={title=lang("translate_3710"),dec=lang(
+"translate_3719")},[COMPETITION_PHASE.COMPETITION_PREPARE]={title=lang("translate_3712"),dec=lang("translate_3719")},[
+COMPETITION_PHASE.PROTECT_PHASE]={title=lang("translate_3713"),dec=lang("translate_2757")},[COMPETITION_PHASE.CONFUSED_PHASE]
+={title=lang("translate_3715"),dec=lang("translate_2757")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]={title=lang(
+"translate_3716"),dec=lang("translate_3720")},}CC_ITEM_TYPE={barrier=1,normal_buider=2,base_camp=3}CC_ITEM_SPE_TYPE={
+big_item=1}ITEM_ZORDR_LV={mark=1,barrier=10001,builder=10001,builder_effect=10101,route=20001}MGRAPH_WEIGHT={NO_WAY=0,
+NORMAL=1}EGuildWarUserState={GWUS_WATCH=0,GWUS_MARCH=1,GWUS_DEAD=2,GWUS_DEF_ATK=3,GWUS_GAME_OVER=4}MAP_ACT_INFO={
+NORMAL_TYPE=0,ENEMYATTACK_TYPE=1,REVIVING_TYPE=2,BATTLE_TYPE=3,MARCH_TYPE=4,STATIONED_TYPE=5,}CC_ERR_CODE={
+ErrGuildWarSelfInBattle=1,ErrGuildWarTargetInBattle=2,ErrGuildWarInProtectTime=3,ErrGuildWarCanNotFindPath=4,
+ErrGuildWarSameGuild=5,ErrGuildWarCanPVP=6,ErrGuildWarBuildHPLimit=7,ErrGuildWarMarchSpeedUpCD=8,
+ErrGuildWarMarchMinWalkLimit=9,ErrGuildWarTargetInMarch=10,ErrGuildWarTargetGameOver=12,ErrGuildWarSelfGameOver=13,
+ErrGuildWarTargetChgPos=14,ErrGuildWarReset=15}CC_NOTI_PUSH_ALLDATA="cc_copy_noti_push_alldata"CC_NOTI_PHASE_CHANGE=
+"cc_copy_noti_phase_change"CC_NOTI_TOUCH_MAP="cc_copy_noti_touch_type"CC_NOTI_WORLD_MAP_ADD_ITEM=
+"cc_copy_noti_world_map_add_item"CC_HIDE_MAP_ITEMS="cc_copy_hide_map_items"CC_NOTI_GAME_OVER="cc_copy_noti_game_over"
+CC_PUSH_USER_INFO_CHANGE="cc_copy_push_user_info_change"CC_PUSH_USER_STATE_CHANGE="cc_copy_push_user_state_change"
+CC_PUSH_USER_POS_CHANGE="cc_copy_push_user_pos_change"CC_PUSH_USER_ENERGY_CHANGE="cc_copy_push_user_energy_change"
+CC_PUSH_USER_POWER_CHANGE="cc_copy_push_user_power_change"CC_PUSH_USER_REVIVE_CHANGE="cc_copy_push_user_revive_change"
+CC_PUSH_BUILD_GUILD_CHANGE="cc_copy_push_build_guild_change"CC_PUSH_BUILD_HP_CHANGE="cc_copy_push_build_hp_change"
+CC_PUSH_BUILD_MONSTER_CHANGE="cc_copy_push_build_monster_change"CC_PUSH_REFRESH_USER_INFO_CHANGE=
+"cc_copy_push_refresh_user_info_change"CC_PUSH_ENTER_MAP="cc_copy_push_enter_map"CC_PUSH_BUILD_BATTLE_BEGIN=
+"cc_copy_push_build_battle_begin"CC_PUSH_BUILD_BATTLE_END="cc_copy_push_build_battle_end"CC_PUSH_MARCH_CHANGE=
+"cc_copy_push_march_change"CC_PUSH_BUILD_RECERVE_REWARD="cc_copy_push_build_receive_Reward"CC_PUSH_MEMBER_LEAVE_GUILD=
 "cc_copy_push_member_leave_guild"CC_SET_LOCALIZATION="cc_copy_set_localization"CC_NOTE_NETWORKCLOSED=
 "cc_copy_note_networkclosed"CC_PUSH_USER_MARCH_SPEED_UP="cc_copy_push_user_march_speed_up"CC_PUSH_BATTLE_RESULT=
 "cc_copy_push_battle_result"CC_NOTE_GOTO_BATTLE_LIST="cc_copy_note_goto_battle_list"CC_NOTE_MAP_SCALE=
@@ -412,8 +409,8 @@ CC_PUSH_BUILD_RECERVE_REWARD="cc_copy_push_build_receive_Reward"CC_PUSH_MEMBER_L
 "cc_copy_note_refresh_onhook_reward"CC_NOTE_REFRESH_ONHOOK_RED="cc_copy_note_refresh_onhook_red"end)_R(
 "game/consts/SuperMapEmperConst",function(...)module(...,const,_PS)PAGEID={DAILY=1,DETAIL=2,RANK=3,BOSS=4,RUSH=5,}
 COMPETITION={MATC_CLOSE=-1,WEEK_1=1,WEEK_2=2,WEEK_3=3,WEEK_4=4,MONTHLY=5}COMPETITION_DES={[COMPETITION.WEEK_1]=lang(
-"translate_3703"),[COMPETITION.WEEK_2]=lang("translate_3704"),[COMPETITION.WEEK_3]=lang("translate_3705"),[COMPETITION.
-WEEK_4]=lang("translate_3706"),[COMPETITION.MONTHLY]=lang("translate_3707")}COMPETITION_PHASE={PREPARATION_PHASE=1,
+"translate_3703"),[COMPETITION.WEEK_2]=lang("translate_3704"),[COMPETITION.WEEK_3]=lang("translate_3705"),[COMPETITION.WEEK_4]
+=lang("translate_3706"),[COMPETITION.MONTHLY]=lang("translate_3707")}COMPETITION_PHASE={PREPARATION_PHASE=1,
 REGISTRATION_PHASE=2,REGISTRATION_DISPLAY_PHASE=3,COMPETITION_PREPARE=4,COMPETITION_BRAWL_PHASE=9,
 COMPETITION_DISPLAY_PHASE=7,NONE_PHASE=8}CLANBATTLE_PHASE={PREPARATION_PHASE=1,MATCHING_PHASE=2,ACTIVITY1_PHASE=3,
 ACTIVITY2_PHASE=4,ACTIVITY3_PHASE=5,ACTIVITY4_PHASE=6,ACTIVITY5_PHASE=7,ACTIVITY6_PHASE=8,COMPETITION_PREPARE=9,
@@ -423,81 +420,79 @@ COMPETITION_DISPLAY_PHASE=20,COMPETITION_CLOSE_PHASE=21,}COMPETITION_PHASE_DES={
 title=lang("ui_3226"),dec=lang("translate_3708")},[COMPETITION_PHASE.REGISTRATION_PHASE]={title=lang("translate_3188"),
 dec=lang("translate_3709")},[COMPETITION_PHASE.REGISTRATION_DISPLAY_PHASE]={title=lang("translate_3710"),dec=lang(
 "translate_3711")},[COMPETITION_PHASE.COMPETITION_PREPARE]={title=lang("translate_3712"),dec=lang("translate_3711")},[
-COMPETITION_PHASE.COMPETITION_BRAWL_PHASE]={title=lang("translate_3825"),dec=lang("translate_3714")},[COMPETITION_PHASE.
-COMPETITION_DISPLAY_PHASE]={title=lang("translate_3716"),dec=lang("translate_3717")},}COMPETITION_QUICK_PHASE_DES={[
-COMPETITION_PHASE.PREPARATION_PHASE]={title=lang("ui_3226"),dec=lang("translate_3718")},[COMPETITION_PHASE.
-REGISTRATION_PHASE]={title=lang("translate_3188"),dec=lang("translate_2753")},[COMPETITION_PHASE.
-REGISTRATION_DISPLAY_PHASE]={title=lang("translate_3710"),dec=lang("translate_3719")},[COMPETITION_PHASE.
-COMPETITION_PREPARE]={title=lang("translate_3712"),dec=lang("translate_3719")},[COMPETITION_PHASE.
-COMPETITION_BRAWL_PHASE]={title=lang("translate_3825"),dec=lang("translate_2757")},[COMPETITION_PHASE.
-COMPETITION_DISPLAY_PHASE]={title=lang("translate_3716"),dec=lang("translate_3720")},}CC_ITEM_TYPE={barrier=1,
-normal_buider=2,base_camp=3}CC_ITEM_SPE_TYPE={big_item=1}ITEM_ZORDR_LV={mark=1,barrier=10001,builder=10001,
-builder_effect=10101,route=20001}MGRAPH_WEIGHT={NO_WAY=0,NORMAL=1}EGuildWarUserState={GWUS_WATCH=0,GWUS_MARCH=1,
-GWUS_DEAD=2,GWUS_DEF_ATK=3,GWUS_GAME_OVER=4}MAP_ACT_INFO={NORMAL_TYPE=0,ENEMYATTACK_TYPE=1,REVIVING_TYPE=2,BATTLE_TYPE=3
-,MARCH_TYPE=4,STATIONED_TYPE=5,RANDOM_TYPE=6}CC_ERR_CODE={ErrGuildWarSelfInBattle=1,ErrGuildWarTargetInBattle=2,
-ErrGuildWarInProtectTime=3,ErrGuildWarCanNotFindPath=4,ErrGuildWarSameGuild=5,ErrGuildWarCanPVP=6,
-ErrGuildWarBuildHPLimit=7,ErrGuildWarMarchSpeedUpCD=8,ErrGuildWarMarchMinWalkLimit=9,ErrGuildWarTargetInMarch=10,
-ErrGuildWarTargetGameOver=11,ErrGuildWarSelfGameOver=12,ErrGuildWarTargetChgPos=13,ErrGuildWarInTransitionTime=14,
-ErrGuildWarInCrazyTime=15}CC_NOTI_PUSH_ALLDATA="cc_noti_push_alldata"CC_NOTI_PHASE_CHANGE="cc_noti_phase_change"
-CC_NOTI_TOUCH_MAP="cc_noti_touch_type"CC_NOTI_WORLD_MAP_ADD_ITEM="cc_noti_world_map_add_item"CC_HIDE_MAP_ITEMS=
-"cc_hide_map_items"CC_NOTI_GAME_OVER="cc_noti_game_over"CC_PUSH_USER_INFO_CHANGE="cc_push_user_info_change"
-CC_PUSH_USER_STATE_CHANGE="cc_push_user_state_change"CC_PUSH_USER_POS_CHANGE="cc_push_user_pos_change"
-CC_PUSH_USER_ENERGY_CHANGE="cc_push_user_energy_change"CC_PUSH_USER_POWER_CHANGE="cc_push_user_power_change"
-CC_PUSH_USER_GEMNUM_CHANGE="cc_push_user_gem_num_change"CC_PUSH_USER_REVIVE_CHANGE="cc_push_user_revive_change"
-CC_PUSH_BUILD_GUILD_CHANGE="cc_push_build_guild_change"CC_PUSH_BUILD_HP_CHANGE="cc_push_build_hp_change"
-CC_PUSH_NPC_CHANGE_BUILD="cc_push_npc_change_build"CC_PUSH_NPC_LIST_CHANGE="cc_push_npc_list_change"CC_PUSH_NPC_REMOVE=
-"cc_push_npc_remove"CC_PUSH_ENTER_MAP="cc_push_enter_map"CC_PUSH_BUILD_BATTLE_BEGIN="cc_push_build_battle_begin"
-CC_PUSH_BUILD_BATTLE_END="cc_push_build_battle_end"CC_PUSH_MARCH_CHANGE="cc_push_march_change"CC_SET_LOCALIZATION=
-"cc_set_localization"CC_NOTE_NETWORKCLOSED="cc_note_networkclosed"CC_PUSH_USER_MARCH_SPEED_UP=
-"cc_push_user_march_speed_up"CC_PUSH_BATTLE_RESULT="cc_push_battle_result"CC_NOTE_GOTO_BATTLE_LIST=
-"cc_note_goto_battle_list"CC_NOTE_MAP_SCALE="cc_note_map_scale"CC_NOTE_MAP_TASK_RP="cc_note_map_task_rp"
-CC_NOTE_REFRESH_ONHOOK_REWARD="cc_note_refresh_onhook_reward"CC_NOTE_REFRESH_ONHOOK_RED="cc_note_refresh_onhook_red"
-CC_NOTE_STAY_SOCKET="cc_note_stay_socket"CC_NOTE_ENTER_BRAWL="cc_note_enter_brawl"CC_NOTE_ROUND_CHANGE=
-"cc_note_round_change"CC_NOTE_OPEN_RANDOM_BUILD="cc_note_open_random_build"CC_NOTE_CLOSE_RANDOM_BUILD=
-"cc_note_close_random_build"CC_NOTE_CLOSE_RANDOM_BUILD_USER_RETURN="cc_note_close_random_build_user_return"end)_R(
-"game/consts/SuperMapFodderConst",function(...)module(...,const,_PS)COMPETITION={MATC_CLOSE=-1,WEEK_1=1,WEEK_2=2,WEEK_3=
-3,WEEK_4=4,MONTHLY=5}COMPETITION_DES={[COMPETITION.WEEK_1]=lang("translate_4625"),[COMPETITION.WEEK_2]=lang(
-"translate_4626"),[COMPETITION.WEEK_3]=lang("translate_4627"),[COMPETITION.WEEK_4]=lang("translate_4628"),[COMPETITION.
-MONTHLY]=lang("translate_4629")}COMPETITION_PHASE={PREPARATION_PHASE=1,REGISTRATION_PHASE=2,REGISTRATION_DISPLAY_PHASE=3
-,COMPETITION_PREPARE=4,PROTECT_PHASE=5,CONFUSED_PHASE=6,COMPETITION_DISPLAY_PHASE=7,NONE_PHASE=8}COMPETITION_PHASE_DES={
-[COMPETITION_PHASE.PREPARATION_PHASE]={title=lang("translate_4630"),dec=lang("translate_4631")},[COMPETITION_PHASE.
-REGISTRATION_PHASE]={title=lang("translate_4632"),dec=lang("translate_4633")},[COMPETITION_PHASE.
-REGISTRATION_DISPLAY_PHASE]={title=lang("translate_4634"),dec=lang("translate_4635")},[COMPETITION_PHASE.
-COMPETITION_PREPARE]={title=lang("translate_4636"),dec=lang("translate_4635")},[COMPETITION_PHASE.PROTECT_PHASE]={title=
-lang("translate_4637"),dec=lang("translate_4638")},[COMPETITION_PHASE.CONFUSED_PHASE]={title=lang("translate_4639"),dec=
-lang("translate_4638")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]={title=lang("translate_4640"),dec=lang(
-"translate_4641")},}COMPETITION_QUICK_PHASE_DES={[COMPETITION_PHASE.PREPARATION_PHASE]={title=lang("translate_4630"),dec
-=lang("translate_4642")},[COMPETITION_PHASE.REGISTRATION_PHASE]={title=lang("translate_4632"),dec=lang("translate_4643")
-},[COMPETITION_PHASE.REGISTRATION_DISPLAY_PHASE]={title=lang("translate_4634"),dec=lang("translate_4644")},[
-COMPETITION_PHASE.COMPETITION_PREPARE]={title=lang("translate_4636"),dec=lang("translate_4644")},[COMPETITION_PHASE.
-PROTECT_PHASE]={title=lang("translate_4637"),dec=lang("translate_4645")},[COMPETITION_PHASE.CONFUSED_PHASE]={title=lang(
-"translate_4639"),dec=lang("translate_4645")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]={title=lang("translate_4640"
-),dec=lang("translate_4646")},}COMPETITIONFB={NOT_START=-1,APPLY=0,ATK64=1,ATK32=2,ATK16=3,ATK8=4,ATK4=5,ATK2=6,ATK1=7,}
-COMPETITIONFB_RESULT_DES={[COMPETITIONFB.ATK64]=lang("ui_5217"),[COMPETITIONFB.ATK32]=lang("ui_2448"),[COMPETITIONFB.
-ATK16]=lang("ui_1619"),[COMPETITIONFB.ATK8]=lang("ui_4856"),[COMPETITIONFB.ATK4]=lang("ui_5199"),[COMPETITIONFB.ATK2]=""
-}COMPETITIONFB_RESULT_LOSE_DES={[COMPETITIONFB.ATK64]=lang("ui_5193"),[COMPETITIONFB.ATK32]=lang("ui_5217"),[
-COMPETITIONFB.ATK16]=lang("ui_2448"),[COMPETITIONFB.ATK8]=lang("ui_1619"),[COMPETITIONFB.ATK4]=lang("ui_4856"),[
-COMPETITIONFB.ATK2]=lang("ui_5199")}COMPETITIONFB_DES={[COMPETITIONFB.APPLY]=lang("translate_3188"),[COMPETITIONFB.ATK64
-]=lang("ui_5193"),[COMPETITIONFB.ATK32]=lang("ui_5217"),[COMPETITIONFB.ATK16]=lang("ui_2448"),[COMPETITIONFB.ATK8]=lang(
-"ui_1619"),[COMPETITIONFB.ATK4]=lang("ui_4856"),[COMPETITIONFB.ATK2]=lang("ui_5199"),[COMPETITIONFB.ATK1]=lang(
-"translate_4647"),}COMPETITIONFB_DES_NOTIFY={[COMPETITIONFB.NOT_START]=lang("translate_4648"),[COMPETITIONFB.APPLY]=
-lang("translate_3188"),[COMPETITIONFB.ATK64]=lang("ui_5217"),[COMPETITIONFB.ATK32]=lang("ui_2448"),[COMPETITIONFB.ATK16]
-=lang("ui_1619"),[COMPETITIONFB.ATK8]=lang("translate_123"),[COMPETITIONFB.ATK4]=lang("ui_4856"),[COMPETITIONFB.ATK2]=
-lang("ui_5199"),[COMPETITIONFB.ATK1]=lang("translate_4647"),}COMPETITIONFB_RANK={[COMPETITIONFB.ATK64]=64,[COMPETITIONFB
-.ATK32]=32,[COMPETITIONFB.ATK16]=16,[COMPETITIONFB.ATK8]=8,[COMPETITIONFB.ATK4]=4,[COMPETITIONFB.ATK2]=2,[COMPETITIONFB.
-ATK1]=1,}COMPETITIONFB_STATE={NOT_START=0,ON_SIGNING=1,ON_MATCH=2,GAP=3,SPECTATE=4,FIGHT=5,END=6}COMPETITIONFB_PHASE_DES
-={[COMPETITIONFB_STATE.NOT_START]={title=lang("ui_3226"),dec=lang("translate_4649")},[COMPETITIONFB_STATE.ON_SIGNING]={
-title=lang("translate_3188"),dec=lang("ui_1245")},[COMPETITIONFB_STATE.ON_MATCH]={title=lang("translate_3188"),dec=lang(
-"translate_4650")},[COMPETITIONFB_STATE.GAP]={title=lang("translate_4651"),dec=lang("translate_4649")},[
-COMPETITIONFB_STATE.SPECTATE]={title=lang("translate_4652"),dec=lang("translate_4653")},[COMPETITIONFB_STATE.FIGHT]={
-title=lang("translate_4654"),dec=lang("translate_2964")},[COMPETITIONFB_STATE.END]={title=lang("translate_4655"),dec=
-lang("translate_4656")},}COMPETITIONFB_PHASE_DES_NOTIFY={[COMPETITIONFB_STATE.NOT_START]={title=lang("ui_3226"),dec=
-lang("translate_2752")},[COMPETITIONFB_STATE.ON_SIGNING]={title=lang("translate_3188"),dec=lang("ui_1245")},[
-COMPETITIONFB_STATE.ON_MATCH]={title=lang("translate_4657"),dec=lang("translate_4650")},[COMPETITIONFB_STATE.GAP]={title
-=lang("translate_4658"),dec=lang("translate_4649")},[COMPETITIONFB_STATE.SPECTATE]={title=lang("translate_3560"),dec=
-lang("translate_4653")},[COMPETITIONFB_STATE.FIGHT]={title=lang("translate_4659"),dec=lang("translate_2964")},[
-COMPETITIONFB_STATE.END]={title=lang("translate_4660"),dec=lang("translate_4656")},}CC_ITEM_TYPE={barrier=1,
-normal_buider=2,base_camp=3,start_point=4,end_point=5,fix_point=6,item_point=7,}CC_ITEM_SPE_TYPE={big_item=1}
+COMPETITION_PHASE.COMPETITION_BRAWL_PHASE]={title=lang("translate_3825"),dec=lang("translate_3714")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]
+={title=lang("translate_3716"),dec=lang("translate_3717")},}COMPETITION_QUICK_PHASE_DES={[COMPETITION_PHASE.PREPARATION_PHASE]
+={title=lang("ui_3226"),dec=lang("translate_3718")},[COMPETITION_PHASE.REGISTRATION_PHASE]={title=lang("translate_3188"),
+dec=lang("translate_2753")},[COMPETITION_PHASE.REGISTRATION_DISPLAY_PHASE]={title=lang("translate_3710"),dec=lang(
+"translate_3719")},[COMPETITION_PHASE.COMPETITION_PREPARE]={title=lang("translate_3712"),dec=lang("translate_3719")},[
+COMPETITION_PHASE.COMPETITION_BRAWL_PHASE]={title=lang("translate_3825"),dec=lang("translate_2757")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]
+={title=lang("translate_3716"),dec=lang("translate_3720")},}CC_ITEM_TYPE={barrier=1,normal_buider=2,base_camp=3}
+CC_ITEM_SPE_TYPE={big_item=1}ITEM_ZORDR_LV={mark=1,barrier=10001,builder=10001,builder_effect=10101,route=20001}
+MGRAPH_WEIGHT={NO_WAY=0,NORMAL=1}EGuildWarUserState={GWUS_WATCH=0,GWUS_MARCH=1,GWUS_DEAD=2,GWUS_DEF_ATK=3,GWUS_GAME_OVER
+=4}MAP_ACT_INFO={NORMAL_TYPE=0,ENEMYATTACK_TYPE=1,REVIVING_TYPE=2,BATTLE_TYPE=3,MARCH_TYPE=4,STATIONED_TYPE=5,
+RANDOM_TYPE=6}CC_ERR_CODE={ErrGuildWarSelfInBattle=1,ErrGuildWarTargetInBattle=2,ErrGuildWarInProtectTime=3,
+ErrGuildWarCanNotFindPath=4,ErrGuildWarSameGuild=5,ErrGuildWarCanPVP=6,ErrGuildWarBuildHPLimit=7,
+ErrGuildWarMarchSpeedUpCD=8,ErrGuildWarMarchMinWalkLimit=9,ErrGuildWarTargetInMarch=10,ErrGuildWarTargetGameOver=11,
+ErrGuildWarSelfGameOver=12,ErrGuildWarTargetChgPos=13,ErrGuildWarInTransitionTime=14,ErrGuildWarInCrazyTime=15}
+CC_NOTI_PUSH_ALLDATA="cc_noti_push_alldata"CC_NOTI_PHASE_CHANGE="cc_noti_phase_change"CC_NOTI_TOUCH_MAP=
+"cc_noti_touch_type"CC_NOTI_WORLD_MAP_ADD_ITEM="cc_noti_world_map_add_item"CC_HIDE_MAP_ITEMS="cc_hide_map_items"
+CC_NOTI_GAME_OVER="cc_noti_game_over"CC_PUSH_USER_INFO_CHANGE="cc_push_user_info_change"CC_PUSH_USER_STATE_CHANGE=
+"cc_push_user_state_change"CC_PUSH_USER_POS_CHANGE="cc_push_user_pos_change"CC_PUSH_USER_ENERGY_CHANGE=
+"cc_push_user_energy_change"CC_PUSH_USER_POWER_CHANGE="cc_push_user_power_change"CC_PUSH_USER_GEMNUM_CHANGE=
+"cc_push_user_gem_num_change"CC_PUSH_USER_REVIVE_CHANGE="cc_push_user_revive_change"CC_PUSH_BUILD_GUILD_CHANGE=
+"cc_push_build_guild_change"CC_PUSH_BUILD_HP_CHANGE="cc_push_build_hp_change"CC_PUSH_NPC_CHANGE_BUILD=
+"cc_push_npc_change_build"CC_PUSH_NPC_LIST_CHANGE="cc_push_npc_list_change"CC_PUSH_NPC_REMOVE="cc_push_npc_remove"
+CC_PUSH_ENTER_MAP="cc_push_enter_map"CC_PUSH_BUILD_BATTLE_BEGIN="cc_push_build_battle_begin"CC_PUSH_BUILD_BATTLE_END=
+"cc_push_build_battle_end"CC_PUSH_MARCH_CHANGE="cc_push_march_change"CC_SET_LOCALIZATION="cc_set_localization"
+CC_NOTE_NETWORKCLOSED="cc_note_networkclosed"CC_PUSH_USER_MARCH_SPEED_UP="cc_push_user_march_speed_up"
+CC_PUSH_BATTLE_RESULT="cc_push_battle_result"CC_NOTE_GOTO_BATTLE_LIST="cc_note_goto_battle_list"CC_NOTE_MAP_SCALE=
+"cc_note_map_scale"CC_NOTE_MAP_TASK_RP="cc_note_map_task_rp"CC_NOTE_REFRESH_ONHOOK_REWARD=
+"cc_note_refresh_onhook_reward"CC_NOTE_REFRESH_ONHOOK_RED="cc_note_refresh_onhook_red"CC_NOTE_STAY_SOCKET=
+"cc_note_stay_socket"CC_NOTE_ENTER_BRAWL="cc_note_enter_brawl"CC_NOTE_ROUND_CHANGE="cc_note_round_change"
+CC_NOTE_OPEN_RANDOM_BUILD="cc_note_open_random_build"CC_NOTE_CLOSE_RANDOM_BUILD="cc_note_close_random_build"
+CC_NOTE_CLOSE_RANDOM_BUILD_USER_RETURN="cc_note_close_random_build_user_return"end)_R("game/consts/SuperMapFodderConst",
+function(...)module(...,const,_PS)COMPETITION={MATC_CLOSE=-1,WEEK_1=1,WEEK_2=2,WEEK_3=3,WEEK_4=4,MONTHLY=5}
+COMPETITION_DES={[COMPETITION.WEEK_1]=lang("translate_4625"),[COMPETITION.WEEK_2]=lang("translate_4626"),[COMPETITION.WEEK_3]
+=lang("translate_4627"),[COMPETITION.WEEK_4]=lang("translate_4628"),[COMPETITION.MONTHLY]=lang("translate_4629")}
+COMPETITION_PHASE={PREPARATION_PHASE=1,REGISTRATION_PHASE=2,REGISTRATION_DISPLAY_PHASE=3,COMPETITION_PREPARE=4,
+PROTECT_PHASE=5,CONFUSED_PHASE=6,COMPETITION_DISPLAY_PHASE=7,NONE_PHASE=8}COMPETITION_PHASE_DES={[COMPETITION_PHASE.PREPARATION_PHASE]
+={title=lang("translate_4630"),dec=lang("translate_4631")},[COMPETITION_PHASE.REGISTRATION_PHASE]={title=lang(
+"translate_4632"),dec=lang("translate_4633")},[COMPETITION_PHASE.REGISTRATION_DISPLAY_PHASE]={title=lang(
+"translate_4634"),dec=lang("translate_4635")},[COMPETITION_PHASE.COMPETITION_PREPARE]={title=lang("translate_4636"),dec=
+lang("translate_4635")},[COMPETITION_PHASE.PROTECT_PHASE]={title=lang("translate_4637"),dec=lang("translate_4638")},[
+COMPETITION_PHASE.CONFUSED_PHASE]={title=lang("translate_4639"),dec=lang("translate_4638")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]
+={title=lang("translate_4640"),dec=lang("translate_4641")},}COMPETITION_QUICK_PHASE_DES={[COMPETITION_PHASE.PREPARATION_PHASE]
+={title=lang("translate_4630"),dec=lang("translate_4642")},[COMPETITION_PHASE.REGISTRATION_PHASE]={title=lang(
+"translate_4632"),dec=lang("translate_4643")},[COMPETITION_PHASE.REGISTRATION_DISPLAY_PHASE]={title=lang(
+"translate_4634"),dec=lang("translate_4644")},[COMPETITION_PHASE.COMPETITION_PREPARE]={title=lang("translate_4636"),dec=
+lang("translate_4644")},[COMPETITION_PHASE.PROTECT_PHASE]={title=lang("translate_4637"),dec=lang("translate_4645")},[
+COMPETITION_PHASE.CONFUSED_PHASE]={title=lang("translate_4639"),dec=lang("translate_4645")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]
+={title=lang("translate_4640"),dec=lang("translate_4646")},}COMPETITIONFB={NOT_START=-1,APPLY=0,ATK64=1,ATK32=2,ATK16=3,
+ATK8=4,ATK4=5,ATK2=6,ATK1=7,}COMPETITIONFB_RESULT_DES={[COMPETITIONFB.ATK64]=lang("ui_5217"),[COMPETITIONFB.ATK32]=lang(
+"ui_2448"),[COMPETITIONFB.ATK16]=lang("ui_1619"),[COMPETITIONFB.ATK8]=lang("ui_4856"),[COMPETITIONFB.ATK4]=lang(
+"ui_5199"),[COMPETITIONFB.ATK2]=""}COMPETITIONFB_RESULT_LOSE_DES={[COMPETITIONFB.ATK64]=lang("ui_5193"),[COMPETITIONFB.ATK32]
+=lang("ui_5217"),[COMPETITIONFB.ATK16]=lang("ui_2448"),[COMPETITIONFB.ATK8]=lang("ui_1619"),[COMPETITIONFB.ATK4]=lang(
+"ui_4856"),[COMPETITIONFB.ATK2]=lang("ui_5199")}COMPETITIONFB_DES={[COMPETITIONFB.APPLY]=lang("translate_3188"),[
+COMPETITIONFB.ATK64]=lang("ui_5193"),[COMPETITIONFB.ATK32]=lang("ui_5217"),[COMPETITIONFB.ATK16]=lang("ui_2448"),[
+COMPETITIONFB.ATK8]=lang("ui_1619"),[COMPETITIONFB.ATK4]=lang("ui_4856"),[COMPETITIONFB.ATK2]=lang("ui_5199"),[
+COMPETITIONFB.ATK1]=lang("translate_4647"),}COMPETITIONFB_DES_NOTIFY={[COMPETITIONFB.NOT_START]=lang("translate_4648"),[
+COMPETITIONFB.APPLY]=lang("translate_3188"),[COMPETITIONFB.ATK64]=lang("ui_5217"),[COMPETITIONFB.ATK32]=lang("ui_2448"),[
+COMPETITIONFB.ATK16]=lang("ui_1619"),[COMPETITIONFB.ATK8]=lang("translate_123"),[COMPETITIONFB.ATK4]=lang("ui_4856"),[
+COMPETITIONFB.ATK2]=lang("ui_5199"),[COMPETITIONFB.ATK1]=lang("translate_4647"),}COMPETITIONFB_RANK={[COMPETITIONFB.ATK64]
+=64,[COMPETITIONFB.ATK32]=32,[COMPETITIONFB.ATK16]=16,[COMPETITIONFB.ATK8]=8,[COMPETITIONFB.ATK4]=4,[COMPETITIONFB.ATK2]
+=2,[COMPETITIONFB.ATK1]=1,}COMPETITIONFB_STATE={NOT_START=0,ON_SIGNING=1,ON_MATCH=2,GAP=3,SPECTATE=4,FIGHT=5,END=6}
+COMPETITIONFB_PHASE_DES={[COMPETITIONFB_STATE.NOT_START]={title=lang("ui_3226"),dec=lang("translate_4649")},[
+COMPETITIONFB_STATE.ON_SIGNING]={title=lang("translate_3188"),dec=lang("ui_1245")},[COMPETITIONFB_STATE.ON_MATCH]={title
+=lang("translate_3188"),dec=lang("translate_4650")},[COMPETITIONFB_STATE.GAP]={title=lang("translate_4651"),dec=lang(
+"translate_4649")},[COMPETITIONFB_STATE.SPECTATE]={title=lang("translate_4652"),dec=lang("translate_4653")},[
+COMPETITIONFB_STATE.FIGHT]={title=lang("translate_4654"),dec=lang("translate_2964")},[COMPETITIONFB_STATE.END]={title=
+lang("translate_4655"),dec=lang("translate_4656")},}COMPETITIONFB_PHASE_DES_NOTIFY={[COMPETITIONFB_STATE.NOT_START]={
+title=lang("ui_3226"),dec=lang("translate_2752")},[COMPETITIONFB_STATE.ON_SIGNING]={title=lang("translate_3188"),dec=
+lang("ui_1245")},[COMPETITIONFB_STATE.ON_MATCH]={title=lang("translate_4657"),dec=lang("translate_4650")},[
+COMPETITIONFB_STATE.GAP]={title=lang("translate_4658"),dec=lang("translate_4649")},[COMPETITIONFB_STATE.SPECTATE]={title
+=lang("translate_3560"),dec=lang("translate_4653")},[COMPETITIONFB_STATE.FIGHT]={title=lang("translate_4659"),dec=lang(
+"translate_2964")},[COMPETITIONFB_STATE.END]={title=lang("translate_4660"),dec=lang("translate_4656")},}CC_ITEM_TYPE={
+barrier=1,normal_buider=2,base_camp=3,start_point=4,end_point=5,fix_point=6,item_point=7,}CC_ITEM_SPE_TYPE={big_item=1}
 ITEM_ZORDR_LV={mark=1,route_color=1001,barrier=10001,builder=10001,builder_effect=10101,vision=11001,route=20001,
 route_fodder=20010,route_user=20011,prop=20021,}MGRAPH_WEIGHT={NO_WAY=0,NORMAL=1}EGuildWarUserState={GWUS_WATCH=0,
 GWUS_MARCH=1,GWUS_DEAD=2,GWUS_DEF_ATK=3,GWUS_GAME_OVER=4}FODDERSTATE={FBCART_MARCH=0,FBCART_ARRIVE=1,FBCART_SETTLE=2,}
@@ -541,75 +536,73 @@ CC_NOTE_ONINTERFACE_NORMAL="fodder_cc_note_oninterface_normal"CC_NOTE_MARCH_CART
 CC_NOTE_REFRESH_PREVIEW="fodder_cc_note_refresh_preview"CC_NOTE_BRANCH_CHANGE="fodder_cc_note_branch_change"
 CC_NOTE_REFRESH_VISION="fodder_cc_note_refresh_vision"CC_NOTE_REFRESH_ENEMY_VISION="fodder_cc_note_refresh_enemy_vision"
 CC_NOTE_REFRESH_ALLQUENE="fodder_cc_note_refresh_allquene"end)_R("game/consts/SuperMapScuffleConst",function(...)module(
-...,const,_PS)COMPETITION={MATC_CLOSE=-1,WEEK_1=1,WEEK_2=2,WEEK_3=3,WEEK_4=4,MONTHLY=5}COMPETITION_DES={[COMPETITION.
-WEEK_1]=lang("translate_3703"),[COMPETITION.WEEK_2]=lang("translate_3704"),[COMPETITION.WEEK_3]=lang("translate_3705"),[
+...,const,_PS)COMPETITION={MATC_CLOSE=-1,WEEK_1=1,WEEK_2=2,WEEK_3=3,WEEK_4=4,MONTHLY=5}COMPETITION_DES={[COMPETITION.WEEK_1]
+=lang("translate_3703"),[COMPETITION.WEEK_2]=lang("translate_3704"),[COMPETITION.WEEK_3]=lang("translate_3705"),[
 COMPETITION.WEEK_4]=lang("translate_3706"),[COMPETITION.MONTHLY]=lang("translate_3707")}COMPETITION_PHASE={
 PREPARATION_PHASE=1,REGISTRATION_PHASE=2,REGISTRATION_DISPLAY_PHASE=3,COMPETITION_PREPARE=4,COMPETITION_BRAWL_PHASE=9,
 COMPETITION_DISPLAY_PHASE=7,NONE_PHASE=8}COMPETITION_PHASE_DES={[COMPETITION_PHASE.PREPARATION_PHASE]={title=lang(
 "ui_3226"),dec=lang("translate_3708")},[COMPETITION_PHASE.REGISTRATION_PHASE]={title=lang("translate_3188"),dec=lang(
 "translate_3709")},[COMPETITION_PHASE.REGISTRATION_DISPLAY_PHASE]={title=lang("translate_3710"),dec=lang(
 "translate_3711")},[COMPETITION_PHASE.COMPETITION_PREPARE]={title=lang("translate_3712"),dec=lang("translate_3711")},[
-COMPETITION_PHASE.COMPETITION_BRAWL_PHASE]={title=lang("translate_3825"),dec=lang("translate_3714")},[COMPETITION_PHASE.
-COMPETITION_DISPLAY_PHASE]={title=lang("translate_3716"),dec=lang("translate_3717")},}COMPETITION_QUICK_PHASE_DES={[
-COMPETITION_PHASE.PREPARATION_PHASE]={title=lang("ui_3226"),dec=lang("translate_3718")},[COMPETITION_PHASE.
-REGISTRATION_PHASE]={title=lang("translate_3188"),dec=lang("translate_2753")},[COMPETITION_PHASE.
-REGISTRATION_DISPLAY_PHASE]={title=lang("translate_3710"),dec=lang("translate_3719")},[COMPETITION_PHASE.
-COMPETITION_PREPARE]={title=lang("translate_3712"),dec=lang("translate_3719")},[COMPETITION_PHASE.
-COMPETITION_BRAWL_PHASE]={title=lang("translate_3825"),dec=lang("translate_2757")},[COMPETITION_PHASE.
-COMPETITION_DISPLAY_PHASE]={title=lang("translate_3716"),dec=lang("translate_3720")},}CC_ITEM_TYPE={barrier=1,
-normal_buider=2,base_camp=3}CC_ITEM_SPE_TYPE={big_item=1}ITEM_ZORDR_LV={mark=1,barrier=10001,builder=10001,
-builder_effect=10101,route=20001}MGRAPH_WEIGHT={NO_WAY=0,NORMAL=1}EGuildWarUserState={GWUS_WATCH=0,GWUS_MARCH=1,
-GWUS_DEAD=2,GWUS_DEF_ATK=3,GWUS_GAME_OVER=4}MAP_ACT_INFO={NORMAL_TYPE=0,ENEMYATTACK_TYPE=1,REVIVING_TYPE=2,BATTLE_TYPE=3
-,MARCH_TYPE=4,STATIONED_TYPE=5,RANDOM_TYPE=6}CC_ERR_CODE={ErrGuildWarSelfInBattle=1,ErrGuildWarTargetInBattle=2,
-ErrGuildWarInProtectTime=3,ErrGuildWarCanNotFindPath=4,ErrGuildWarSameGuild=5,ErrGuildWarCanPVP=6,
-ErrGuildWarBuildHPLimit=7,ErrGuildWarMarchSpeedUpCD=8,ErrGuildWarMarchMinWalkLimit=9,ErrGuildWarTargetInMarch=10,
-ErrGuildWarTargetGameOver=11,ErrGuildWarSelfGameOver=12,ErrGuildWarTargetChgPos=13,ErrGuildWarInTransitionTime=14,
-ErrGuildWarInCrazyTime=15}CC_NOTI_PUSH_ALLDATA="cc_noti_push_alldata"CC_NOTI_PHASE_CHANGE="cc_noti_phase_change"
-CC_NOTI_TOUCH_MAP="cc_noti_touch_type"CC_NOTI_WORLD_MAP_ADD_ITEM="cc_noti_world_map_add_item"CC_HIDE_MAP_ITEMS=
-"cc_hide_map_items"CC_NOTI_GAME_OVER="cc_noti_game_over"CC_PUSH_USER_INFO_CHANGE="cc_push_user_info_change"
-CC_PUSH_USER_STATE_CHANGE="cc_push_user_state_change"CC_PUSH_USER_POS_CHANGE="cc_push_user_pos_change"
-CC_PUSH_USER_ENERGY_CHANGE="cc_push_user_energy_change"CC_PUSH_USER_POWER_CHANGE="cc_push_user_power_change"
-CC_PUSH_USER_REVIVE_CHANGE="cc_push_user_revive_change"CC_PUSH_BUILD_GUILD_CHANGE="cc_push_build_guild_change"
-CC_PUSH_BUILD_HP_CHANGE="cc_push_build_hp_change"CC_PUSH_ENTER_MAP="cc_push_enter_map"CC_PUSH_BUILD_BATTLE_BEGIN=
-"cc_push_build_battle_begin"CC_PUSH_BUILD_BATTLE_END="cc_push_build_battle_end"CC_PUSH_MARCH_CHANGE=
-"cc_push_march_change"CC_SET_LOCALIZATION="cc_set_localization"CC_NOTE_NETWORKCLOSED="cc_note_networkclosed"
-CC_PUSH_USER_MARCH_SPEED_UP="cc_push_user_march_speed_up"CC_PUSH_BATTLE_RESULT="cc_push_battle_result"
-CC_NOTE_GOTO_BATTLE_LIST="cc_note_goto_battle_list"CC_NOTE_MAP_SCALE="cc_note_map_scale"CC_NOTE_MAP_TASK_RP=
-"cc_note_map_task_rp"CC_NOTE_REFRESH_ONHOOK_REWARD="cc_note_refresh_onhook_reward"CC_NOTE_REFRESH_ONHOOK_RED=
-"cc_note_refresh_onhook_red"CC_NOTE_STAY_SOCKET="cc_note_stay_socket"CC_NOTE_ENTER_BRAWL="cc_note_enter_brawl"
-CC_NOTE_ROUND_CHANGE="cc_note_round_change"CC_NOTE_OPEN_RANDOM_BUILD="cc_note_open_random_build"
-CC_NOTE_CLOSE_RANDOM_BUILD="cc_note_close_random_build"CC_NOTE_CLOSE_RANDOM_BUILD_USER_RETURN=
-"cc_note_close_random_build_user_return"end)_R("game/consts/SwapConst",function(...)module(...,const)OP_TREASURE=1
-OP_AWAKEARM=2 OP_HERO=3 OP_GODARM=4 OP_GODANIMAL=5 OP_BROCHURE=6 USE_ADD="add"USE_SELECT="select"BUTTON_SCAN=
-"button_scan"BUTTON_SWAP="button_swap"end)_R("game/consts/SwapRedConst",function(...)module(...,const)OP_AWAKEARM=1
-OP_HERO=2 OP_GODARM=3 USE_ADD="add"USE_SELECT="select"BUTTON_SCAN="button_scan"BUTTON_SWAP="button_swap"end)_R(
-"game/consts/TaskNote",function(...)module(...,const)TASK_UPDATE_NOTE="task_update_note"ACHIEVEMENT_UPDATE_NOTE=
-"achievement_update_note"MAIN_TASK_UPDATE_NOTE="main_task_update_note"RED_POINT_UPDATE_NOTE="task.red_point_update_note"
-end)_R("game/consts/TopKingConst",function(...)module(...,const)TASK_TYPE_1=1 TASK_TYPE_2=2 TASK_TYPE_3=3 STATUS_START=1
-STATUS_COMPLETE=4 POINT_COST_TYPE=1 GOLD_COST_TYPE=2 JIFEN_ID=1 REPORT_ZHANQU=1 REPORT_ALLFU=2 TOP_ZHANQU=1 TOP_ALLFU=2
-end)_R("game/consts/TownConst",function(...)module(...,const)BUILDING_TYPE_MAINBASE="mainbase"BUILDING_TYPE_SMITHY=
-"smithy"BUILDING_TYPE_REFINING="refining"BUILDING_TYPE_DEFENCE="defence"BUILDING_TYPE_TRAINNING_SITE="trainningsite"
-BUILDING_TYPE_WORKSHOP="workshop"BUILDING_TYPE_MARKET="market"BUILDING_TYPE_INHABIT="inhabit"BUILDING_TYPE_WALL="wall"
-BUILDING_TYPE_TREE="tree"BUILDING_TYPE_GRASS="grass"BUILDING_TYPE_FLOWER="flower"BUILDING_TYPE_PEACH_ORCHARD=
-"peachOrchard"BUILDING_TYPE_CELEBRITY="celebrity"BUILDING_TYPE_TAVERN="tavern"BUILDING_TYPE_ARENA="arena"
-BUILDING_TYPE_TRADE="trade"BUILDING_TYPE_COMMON="commonBuilding"FID_BASE=10000000 BUILDING_FID_MAINBASE=1
-BUILDING_FID_SMITHY=2 BUILDING_FID_REFINING=3 BUILDING_FID_DEFENCE=4 BUILDING_FID_TRAINNING_SITE=5 BUILDING_FID_WORKSHOP
-=6 BUILDING_FID_MARKET=7 BUILDING_FID_INHABIT=8 BUILDING_FID_WALL=9 BUILDING_FID_TREE=10 BUILDING_FID_GRASS=11
-BUILDING_FID_FLOWER=12 BUILDING_FID_PEACH_ORCHARD=13 BUILDING_FID_CELEBRITY=14 BUILDING_FID_TAVERN=15 BUILDING_FID_ARENA
-=16 BUILDING_FID_TRADE=17 BUILD_TYPE_FID_MAP={BUILDING_TYPE_MAINBASE,BUILDING_TYPE_SMITHY,BUILDING_TYPE_REFINING,
-BUILDING_TYPE_DEFENCE,BUILDING_TYPE_TRAINNING_SITE,BUILDING_TYPE_WORKSHOP,BUILDING_TYPE_MARKET,BUILDING_TYPE_INHABIT,
-BUILDING_TYPE_WALL,BUILDING_TYPE_TREE,BUILDING_TYPE_GRASS,BUILDING_TYPE_FLOWER,BUILDING_TYPE_PEACH_ORCHARD,
-BUILDING_TYPE_CELEBRITY,BUILDING_TYPE_TAVERN,BUILDING_TYPE_ARENA,BUILDING_TYPE_TRADE}FUNC_LEVY="func_levy"FUNC_AFFAIR=
-"func_affair"FUNC_PRODUCTION="func_production"FUNC_TRAINING="func_training"FUNC_PLUNDER="func_plunder"
-FUNC_PLUNDER_REPORT="func_plunder_report"HIDE_BUILDING_BUTTONGS="town.hide_building_buttongs"MARKET_GAIN_CHANGE=
-"town.market_gain_change"MAINBASE_GAIN_CHANGE="town.mainbase_gain_change"WORKSHOP_GAIN_CHANGE=
-"town.workshop_gain_change"HABITANT_LEVEL_CHANGE="town.habitant_level_change"MAINBASE_LEVEL_CHANGE=
-"town.mainbase_level_change"BUILDING_LEVEL_CHANGE="town.building_level_change"WORKSHOP_PRODUCE_ITEM_CHANGE=
-"town.workshop_produce_item_change"BUILD_BUTTON_UPGRADE="town.build_button_upgrade"BUILD_BUTTON_LEVY=
-"town.build_button_levy"BUILD_BUTTON_AFFAIR="town.build_button_affair"BUILD_BUTTON_TRAINING="town.build_button_training"
-TOWN_PAGE_INFO=1 TOWN_PAGE_UPGRADE=2 TOWN_PAGE_OTHER_1=3 TOWN_PAGE_OTHER_2=4 TOWN_MAP_LOCK_MOVE=
-"town.town_map_lock_move"TOWN_MAP_UNLOCK_MOVE="town.town_map_unlock_move"TOWN_MAP_BUILD_BUTTON_SHOW=
-"town.town_map_build_button_show"TOWN_MAP_BUILD_BUTTON_HIDE="town.town_map_build_button_hide"
+COMPETITION_PHASE.COMPETITION_BRAWL_PHASE]={title=lang("translate_3825"),dec=lang("translate_3714")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]
+={title=lang("translate_3716"),dec=lang("translate_3717")},}COMPETITION_QUICK_PHASE_DES={[COMPETITION_PHASE.PREPARATION_PHASE]
+={title=lang("ui_3226"),dec=lang("translate_3718")},[COMPETITION_PHASE.REGISTRATION_PHASE]={title=lang("translate_3188"),
+dec=lang("translate_2753")},[COMPETITION_PHASE.REGISTRATION_DISPLAY_PHASE]={title=lang("translate_3710"),dec=lang(
+"translate_3719")},[COMPETITION_PHASE.COMPETITION_PREPARE]={title=lang("translate_3712"),dec=lang("translate_3719")},[
+COMPETITION_PHASE.COMPETITION_BRAWL_PHASE]={title=lang("translate_3825"),dec=lang("translate_2757")},[COMPETITION_PHASE.COMPETITION_DISPLAY_PHASE]
+={title=lang("translate_3716"),dec=lang("translate_3720")},}CC_ITEM_TYPE={barrier=1,normal_buider=2,base_camp=3}
+CC_ITEM_SPE_TYPE={big_item=1}ITEM_ZORDR_LV={mark=1,barrier=10001,builder=10001,builder_effect=10101,route=20001}
+MGRAPH_WEIGHT={NO_WAY=0,NORMAL=1}EGuildWarUserState={GWUS_WATCH=0,GWUS_MARCH=1,GWUS_DEAD=2,GWUS_DEF_ATK=3,GWUS_GAME_OVER
+=4}MAP_ACT_INFO={NORMAL_TYPE=0,ENEMYATTACK_TYPE=1,REVIVING_TYPE=2,BATTLE_TYPE=3,MARCH_TYPE=4,STATIONED_TYPE=5,
+RANDOM_TYPE=6}CC_ERR_CODE={ErrGuildWarSelfInBattle=1,ErrGuildWarTargetInBattle=2,ErrGuildWarInProtectTime=3,
+ErrGuildWarCanNotFindPath=4,ErrGuildWarSameGuild=5,ErrGuildWarCanPVP=6,ErrGuildWarBuildHPLimit=7,
+ErrGuildWarMarchSpeedUpCD=8,ErrGuildWarMarchMinWalkLimit=9,ErrGuildWarTargetInMarch=10,ErrGuildWarTargetGameOver=11,
+ErrGuildWarSelfGameOver=12,ErrGuildWarTargetChgPos=13,ErrGuildWarInTransitionTime=14,ErrGuildWarInCrazyTime=15}
+CC_NOTI_PUSH_ALLDATA="cc_noti_push_alldata"CC_NOTI_PHASE_CHANGE="cc_noti_phase_change"CC_NOTI_TOUCH_MAP=
+"cc_noti_touch_type"CC_NOTI_WORLD_MAP_ADD_ITEM="cc_noti_world_map_add_item"CC_HIDE_MAP_ITEMS="cc_hide_map_items"
+CC_NOTI_GAME_OVER="cc_noti_game_over"CC_PUSH_USER_INFO_CHANGE="cc_push_user_info_change"CC_PUSH_USER_STATE_CHANGE=
+"cc_push_user_state_change"CC_PUSH_USER_POS_CHANGE="cc_push_user_pos_change"CC_PUSH_USER_ENERGY_CHANGE=
+"cc_push_user_energy_change"CC_PUSH_USER_POWER_CHANGE="cc_push_user_power_change"CC_PUSH_USER_REVIVE_CHANGE=
+"cc_push_user_revive_change"CC_PUSH_BUILD_GUILD_CHANGE="cc_push_build_guild_change"CC_PUSH_BUILD_HP_CHANGE=
+"cc_push_build_hp_change"CC_PUSH_ENTER_MAP="cc_push_enter_map"CC_PUSH_BUILD_BATTLE_BEGIN="cc_push_build_battle_begin"
+CC_PUSH_BUILD_BATTLE_END="cc_push_build_battle_end"CC_PUSH_MARCH_CHANGE="cc_push_march_change"CC_SET_LOCALIZATION=
+"cc_set_localization"CC_NOTE_NETWORKCLOSED="cc_note_networkclosed"CC_PUSH_USER_MARCH_SPEED_UP=
+"cc_push_user_march_speed_up"CC_PUSH_BATTLE_RESULT="cc_push_battle_result"CC_NOTE_GOTO_BATTLE_LIST=
+"cc_note_goto_battle_list"CC_NOTE_MAP_SCALE="cc_note_map_scale"CC_NOTE_MAP_TASK_RP="cc_note_map_task_rp"
+CC_NOTE_REFRESH_ONHOOK_REWARD="cc_note_refresh_onhook_reward"CC_NOTE_REFRESH_ONHOOK_RED="cc_note_refresh_onhook_red"
+CC_NOTE_STAY_SOCKET="cc_note_stay_socket"CC_NOTE_ENTER_BRAWL="cc_note_enter_brawl"CC_NOTE_ROUND_CHANGE=
+"cc_note_round_change"CC_NOTE_OPEN_RANDOM_BUILD="cc_note_open_random_build"CC_NOTE_CLOSE_RANDOM_BUILD=
+"cc_note_close_random_build"CC_NOTE_CLOSE_RANDOM_BUILD_USER_RETURN="cc_note_close_random_build_user_return"end)_R(
+"game/consts/SwapConst",function(...)module(...,const)OP_TREASURE=1 OP_AWAKEARM=2 OP_HERO=3 OP_GODARM=4 OP_GODANIMAL=5
+OP_BROCHURE=6 USE_ADD="add"USE_SELECT="select"BUTTON_SCAN="button_scan"BUTTON_SWAP="button_swap"end)_R(
+"game/consts/SwapRedConst",function(...)module(...,const)OP_AWAKEARM=1 OP_HERO=2 OP_GODARM=3 USE_ADD="add"USE_SELECT=
+"select"BUTTON_SCAN="button_scan"BUTTON_SWAP="button_swap"end)_R("game/consts/TaskNote",function(...)module(...,const)
+TASK_UPDATE_NOTE="task_update_note"ACHIEVEMENT_UPDATE_NOTE="achievement_update_note"MAIN_TASK_UPDATE_NOTE=
+"main_task_update_note"RED_POINT_UPDATE_NOTE="task.red_point_update_note"end)_R("game/consts/TopKingConst",function(...)
+module(...,const)TASK_TYPE_1=1 TASK_TYPE_2=2 TASK_TYPE_3=3 STATUS_START=1 STATUS_COMPLETE=4 POINT_COST_TYPE=1
+GOLD_COST_TYPE=2 JIFEN_ID=1 REPORT_ZHANQU=1 REPORT_ALLFU=2 TOP_ZHANQU=1 TOP_ALLFU=2 end)_R("game/consts/TownConst",
+function(...)module(...,const)BUILDING_TYPE_MAINBASE="mainbase"BUILDING_TYPE_SMITHY="smithy"BUILDING_TYPE_REFINING=
+"refining"BUILDING_TYPE_DEFENCE="defence"BUILDING_TYPE_TRAINNING_SITE="trainningsite"BUILDING_TYPE_WORKSHOP="workshop"
+BUILDING_TYPE_MARKET="market"BUILDING_TYPE_INHABIT="inhabit"BUILDING_TYPE_WALL="wall"BUILDING_TYPE_TREE="tree"
+BUILDING_TYPE_GRASS="grass"BUILDING_TYPE_FLOWER="flower"BUILDING_TYPE_PEACH_ORCHARD="peachOrchard"
+BUILDING_TYPE_CELEBRITY="celebrity"BUILDING_TYPE_TAVERN="tavern"BUILDING_TYPE_ARENA="arena"BUILDING_TYPE_TRADE="trade"
+BUILDING_TYPE_COMMON="commonBuilding"FID_BASE=10000000 BUILDING_FID_MAINBASE=1 BUILDING_FID_SMITHY=2
+BUILDING_FID_REFINING=3 BUILDING_FID_DEFENCE=4 BUILDING_FID_TRAINNING_SITE=5 BUILDING_FID_WORKSHOP=6 BUILDING_FID_MARKET
+=7 BUILDING_FID_INHABIT=8 BUILDING_FID_WALL=9 BUILDING_FID_TREE=10 BUILDING_FID_GRASS=11 BUILDING_FID_FLOWER=12
+BUILDING_FID_PEACH_ORCHARD=13 BUILDING_FID_CELEBRITY=14 BUILDING_FID_TAVERN=15 BUILDING_FID_ARENA=16 BUILDING_FID_TRADE=
+17 BUILD_TYPE_FID_MAP={BUILDING_TYPE_MAINBASE,BUILDING_TYPE_SMITHY,BUILDING_TYPE_REFINING,BUILDING_TYPE_DEFENCE,
+BUILDING_TYPE_TRAINNING_SITE,BUILDING_TYPE_WORKSHOP,BUILDING_TYPE_MARKET,BUILDING_TYPE_INHABIT,BUILDING_TYPE_WALL,
+BUILDING_TYPE_TREE,BUILDING_TYPE_GRASS,BUILDING_TYPE_FLOWER,BUILDING_TYPE_PEACH_ORCHARD,BUILDING_TYPE_CELEBRITY,
+BUILDING_TYPE_TAVERN,BUILDING_TYPE_ARENA,BUILDING_TYPE_TRADE}FUNC_LEVY="func_levy"FUNC_AFFAIR="func_affair"
+FUNC_PRODUCTION="func_production"FUNC_TRAINING="func_training"FUNC_PLUNDER="func_plunder"FUNC_PLUNDER_REPORT=
+"func_plunder_report"HIDE_BUILDING_BUTTONGS="town.hide_building_buttongs"MARKET_GAIN_CHANGE="town.market_gain_change"
+MAINBASE_GAIN_CHANGE="town.mainbase_gain_change"WORKSHOP_GAIN_CHANGE="town.workshop_gain_change"HABITANT_LEVEL_CHANGE=
+"town.habitant_level_change"MAINBASE_LEVEL_CHANGE="town.mainbase_level_change"BUILDING_LEVEL_CHANGE=
+"town.building_level_change"WORKSHOP_PRODUCE_ITEM_CHANGE="town.workshop_produce_item_change"BUILD_BUTTON_UPGRADE=
+"town.build_button_upgrade"BUILD_BUTTON_LEVY="town.build_button_levy"BUILD_BUTTON_AFFAIR="town.build_button_affair"
+BUILD_BUTTON_TRAINING="town.build_button_training"TOWN_PAGE_INFO=1 TOWN_PAGE_UPGRADE=2 TOWN_PAGE_OTHER_1=3
+TOWN_PAGE_OTHER_2=4 TOWN_MAP_LOCK_MOVE="town.town_map_lock_move"TOWN_MAP_UNLOCK_MOVE="town.town_map_unlock_move"
+TOWN_MAP_BUILD_BUTTON_SHOW="town.town_map_build_button_show"TOWN_MAP_BUILD_BUTTON_HIDE="town.town_map_build_button_hide"
 TOWN_MAP_CANCEL_SELECTED_BUILD="town.town_map_cancel_selected_build"TOWN_MAP_PRE_ADD_BUILDING=
 "town.town_map_pre_add_building"TOWN_MAP_CANCEL_ADD_BUILDING="town.town_map_cancel_add_building"TOWN_MAP_ADD_BUILDING=
 "town.town_map_add_building"TOWN_MAP_DESTORY_BUILDING="town.town_map_destory_building"TOWN_BUILD_LIST_TYPE_1=1
@@ -643,21 +636,21 @@ break end if name=="_t"and type(upv)=="table"then for k,v in pairs(clone(upv,tru
 end module(...,const,_PS)for k,v in pairs(_base)do if k~="_M"and k~="_NAME"and k~="_PACKAGE"and k~="lang"and k~=
 "isSupportState"then _M[k]=v end end function isSupportState(state)for k,v in pairs(CONTEST_CAN_ZHUWEI)do if state==v
 then return true end end return false end end end,true)_R("game/game_TM/consts_TM/CopyNote",function()return function(
-...)local TMContext=require("core.TMContext")local getfenv=getfenv module(...,seeall("lib.Class"),_PS)TMContext.
-deriveConst(getfenv(1),"game.consts.CopyNote",{overrides={COPY_TM_COPY_CHAPTER_CHANGE="copy_tm_copy_chapter_change",
+...)local TMContext=require("core.TMContext")local getfenv=getfenv module(...,seeall("lib.Class"),_PS)TMContext.deriveConst(
+getfenv(1),"game.consts.CopyNote",{overrides={COPY_TM_COPY_CHAPTER_CHANGE="copy_tm_copy_chapter_change",
 COPY_TM_COPY_ONEKEY_PASS="copy_tm_copy_onekey_pass",},})end end,true)_R("game/game_TM/consts_TM/LegionCrossServerConst",
 function()return function(...)local TMContext=require("core.TMContext")module(...,const)TMContext.deriveConst(_M,
 "game.consts.LegionCrossServerConst",{overrides={LEGION_CROSS_SERVER_BUILD_BOSS_ID=4,LEGION_CROSS_SERVER_BUILD_JITAN_ID=
 5,LEGION_CROSS_SERVER_BUILD_RENAME_ID=1001,},})end end,true)_R("game/game_TM/consts_TM/LinkTargetTypeConst",function()
-return function(...)local TMContext=require("core.TMContext")local type,ipairs=type,ipairs module(...,const)TMContext.
-deriveConst(_M,"game.consts.LinkTargetTypeConst",{deleted={"TARGET_TYPE_ACTIVITY_COUNSELLORXILIAN",
+return function(...)local TMContext=require("core.TMContext")local type,ipairs=type,ipairs module(...,const)TMContext.deriveConst(
+_M,"game.consts.LinkTargetTypeConst",{deleted={"TARGET_TYPE_ACTIVITY_COUNSELLORXILIAN",
 "TARGET_TYPE_ACTIVITY_TIMEMACHINE","TARGET_TYPE_ACTIVITY_TOP_ANIMAL_RECHARGE","TARGET_TYPE_ALL_SERVER_GIFT",
 "TARGET_TYPE_BATTLEPASS_OPTIONAL","TARGET_TYPE_HALIDOM_IDLE","TARGET_TYPE_NINE_YEARS","TARGET_TYPE_NINE_YEARS_CAKE",
 "TARGET_TYPE_NINE_YEARS_MEMORYBOOK","TARGET_TYPE_SUPERMAP_FODDER_NETER","TARGET_TYPE_TOPANIMAL_RECUIT",
 "TARGET_TYPE_TOPANIMAL_RECUIT_GIFT","TARGET_TYPE_TOP_ANIMAL_BAG",},transform=function(a,b)if a=="TARGET_TYPE_IDS"and
 type(b)=="table"then for c,d in ipairs({260,271,272,273,274,275,276,277,278,279,280,282,284})do b[d]=nil end b[234]=
-"linkTargetType.target_type_activity_qushuiyan"b[245]="linkTargetType.superMapEmper"b[256]="linkTargetType.beastTemple"b
-[259]="linkTargetType.tm_kaibaoxiang"b[261]="linkTargetType.tm_shop"b[262]="linkTargetType.tm_tradershop"b[263]=
+"linkTargetType.target_type_activity_qushuiyan"b[245]="linkTargetType.superMapEmper"b[256]="linkTargetType.beastTemple"b[
+259]="linkTargetType.tm_kaibaoxiang"b[261]="linkTargetType.tm_shop"b[262]="linkTargetType.tm_tradershop"b[263]=
 "linkTargetType.tm_treasure"b[264]="linkTargetType.tm_treasure_shop"b[266]="linkTargetType.tm_legion_boss"b[267]=
 "linkTargetType.tm_supermap"b[269]="linkTargetType.tm_ploygift"b[270]="linkTargetType.tm_ad"b[283]=
 "linkTargetType.tm_greatSeal"b[1002]="linkTargetType.tm_arena"end return b end,overrides={TARGET_GREAT_SEAL=
@@ -687,8 +680,8 @@ CAMPAIGN_BROCHURECOPY="tm_campaign.brochureCopy"CAMPAIGN_TWINSBATTLE="tm_campaig
 "tm_activity_time_machine"CAMPAIGN_TM_ARENA="tm_campaign.tm_arena"MAIN_MENU_TM_WORLD_CHAMPION="tm_shiguangduijue"
 MAIN_MENU_TM_DAILY_COPY="tm_dailycopy"MAIN_MENU_LEGION_CROSS_SERVER="tm_kuafujuntuan"MAIN_MENU_TM_TREASURE="tm_baozang"
 MAIN_MENU_GREAT_SEAL="tm_shuaiyin"end)_R("game/game_TM/consts_TM/NetConst",function()return function(...)local TMContext
-=require("core.TMContext")local type,string=type,string module(...,const)TMContext.deriveConst(_M,"game.consts.NetConst"
-,{deleted={"CS_ACTIVITYCOUNSELLORXILIAN_ACT_FREEFIFT","CS_ACTIVITYCOUNSELLORXILIAN_ACT_GETINFO",
+=require("core.TMContext")local type,string=type,string module(...,const)TMContext.deriveConst(_M,"game.consts.NetConst",{
+deleted={"CS_ACTIVITYCOUNSELLORXILIAN_ACT_FREEFIFT","CS_ACTIVITYCOUNSELLORXILIAN_ACT_GETINFO",
 "CS_ACTIVITYCOUNSELLORXILIAN_ACT_GET_RANKLIST","CS_ACTIVITYCOUNSELLORXILIAN_ACT_RECVFUNREWARD",
 "CS_ACTIVITYCOUNSELLORXILIAN_ACT_REC_CHARGEREWARD","CS_ACTIVITYCOUNSELLORXILIAN_ACT_REC_SCOREBOX",
 "CS_ACTIVITYCOUNSELLORXILIAN_ACT_REC_TASKREWARD","CS_ACTIVITYCOUNSELLORXILIAN_ACT_TASHANDACH",
@@ -715,29 +708,29 @@ MAIN_MENU_GREAT_SEAL="tm_shuaiyin"end)_R("game/game_TM/consts_TM/NetConst",funct
 "CS_CHAT_FODDER_BATTLE_SEND","CS_CHAT_TIMEMACHINE_GET","CS_CHAT_TIMEMACHINE_SEND","CS_COUNSELLOR_DIRECT_WASH",
 "CS_COUNSELLOR_RECEIVERETURN","CS_CROSSGUILDWAR_GETTASKINFO_FODDER","CS_CROSSGUILDWAR_GET_BASEINFO_FODDER",
 "CS_CROSSGUILDWAR_GRTPROMOTED_FODDER","CS_CROSSGUILDWAR_GUILDRANK_FODDER","CS_CROSSGUILDWAR_JOINMEMBERLIST_FODDER",
-"CS_CROSSGUILDWAR_RECVTASKREWARD_ALL_FODDER","CS_CROSSGUILDWAR_RECVTASKREWARD_FODDER","CS_CROSSGUILDWAR_REGISTER_FODDER"
-,"CS_DECOMPOSE_REBORNTOPANIMAL","CS_DECOMPOSE_REFINERYTOPANIMAL","CS_FODDERBATTLE_GETINFO",
-"CS_FODDERBATTLE_GET_SCHEDULE","CS_FODDERBATTLE_GET_SCHEDULE_GUILDINFO","CS_FORGE_CHOOSEIRONROUTEAWAKE",
-"CS_FORGE_CHOOSEIRONROUTEPET","CS_FORGE_CHOOSEROUTEARM","CS_FORGE_CHOOSEROUTEAWAKE","CS_FORGE_CHOOSEROUTEPET",
-"CS_FORGE_CHOOSEROUTEROCHURE","CS_FORGE_CHOOSEROUTETREASURE","CS_FORGE_EQUIPATTRTOCOUNSELLOR","CS_FORGE_GIFTARM",
-"CS_FORGE_GIFTAWAKE","CS_FORGE_GIFTPETE","CS_FORGE_GIFTROCHURE","CS_FORGE_GIFTTREASURE","CS_FORGE_IRONGIFTAWAKE",
-"CS_FORGE_IRONGIFTPETE","CS_FORGE_RESETGIFTARM","CS_FORGE_RESETGIFTAWAKE","CS_FORGE_RESETGIFTPET",
-"CS_FORGE_RESETGIFTROCHURE","CS_FORGE_RESETGIFTTREASURE","CS_FORGE_RESETIRONGIFTAWAKE","CS_FORGE_RESETIRONGIFTPET",
-"CS_FORGE_TOGILDGOLDARM","CS_FORGE_TOGILDGOLDAWAKE","CS_FORGE_TOGILDGOLDBROCHURE","CS_FORGE_TOGILDGOLDPET",
-"CS_FORGE_TOGILDGOLDTREASURE","CS_FORGE_TOIRONGOLDAWAKE","CS_FORGE_TOIRONGOLDPET","CS_FORGE_UNLOCKCOUNSELLORWASHPOS",
-"CS_FORGE_WASHCOUNSELLOR","CS_FORMATION_TOP_ANIMAL_ADD","CS_FORMATION_TOP_ANIMAL_REMOVE","CS_GET_BATTLE_INFO",
-"CS_HALIDOMCOLLECTION_EQUIPHALIDOM","CS_HALIDOMCOLLECTION_GETINFO","CS_HALIDOMCOLLECTION_QUICKRECVREWARD",
-"CS_HALIDOMCOLLECTION_RECVCARDDAILYREWARD","CS_HALIDOMCOLLECTION_RECVREWARD","CS_HALIDOMCOLLECTION_UNLOADHALIDOM",
-"CS_HALIDOMCOLLECTION_USEVOUCHER","CS_HEROSKIN_GETALLHEROSKIN","CS_HEROSKIN_REBORN","CS_HEROSKIN_REBORN_SHOW",
-"CS_HEROSKIN_REMOVE_ALL","CS_HEROSKIN_SETHEROSKIN","CS_HEROSKIN_UPGRADE","CS_HEROSKIN_UPSTAR","CS_ITEM_PICK_FODDER",
-"CS_ITEM_USE_FODDER","CS_LEGION_CROSS_SERVER_COPY_ALL_FIGHT","CS_LEGION_CROSS_SERVER_COPY_AUTO_RESET",
+"CS_CROSSGUILDWAR_RECVTASKREWARD_ALL_FODDER","CS_CROSSGUILDWAR_RECVTASKREWARD_FODDER","CS_CROSSGUILDWAR_REGISTER_FODDER",
+"CS_DECOMPOSE_REBORNTOPANIMAL","CS_DECOMPOSE_REFINERYTOPANIMAL","CS_FODDERBATTLE_GETINFO","CS_FODDERBATTLE_GET_SCHEDULE",
+"CS_FODDERBATTLE_GET_SCHEDULE_GUILDINFO","CS_FORGE_CHOOSEIRONROUTEAWAKE","CS_FORGE_CHOOSEIRONROUTEPET",
+"CS_FORGE_CHOOSEROUTEARM","CS_FORGE_CHOOSEROUTEAWAKE","CS_FORGE_CHOOSEROUTEPET","CS_FORGE_CHOOSEROUTEROCHURE",
+"CS_FORGE_CHOOSEROUTETREASURE","CS_FORGE_EQUIPATTRTOCOUNSELLOR","CS_FORGE_GIFTARM","CS_FORGE_GIFTAWAKE",
+"CS_FORGE_GIFTPETE","CS_FORGE_GIFTROCHURE","CS_FORGE_GIFTTREASURE","CS_FORGE_IRONGIFTAWAKE","CS_FORGE_IRONGIFTPETE",
+"CS_FORGE_RESETGIFTARM","CS_FORGE_RESETGIFTAWAKE","CS_FORGE_RESETGIFTPET","CS_FORGE_RESETGIFTROCHURE",
+"CS_FORGE_RESETGIFTTREASURE","CS_FORGE_RESETIRONGIFTAWAKE","CS_FORGE_RESETIRONGIFTPET","CS_FORGE_TOGILDGOLDARM",
+"CS_FORGE_TOGILDGOLDAWAKE","CS_FORGE_TOGILDGOLDBROCHURE","CS_FORGE_TOGILDGOLDPET","CS_FORGE_TOGILDGOLDTREASURE",
+"CS_FORGE_TOIRONGOLDAWAKE","CS_FORGE_TOIRONGOLDPET","CS_FORGE_UNLOCKCOUNSELLORWASHPOS","CS_FORGE_WASHCOUNSELLOR",
+"CS_FORMATION_TOP_ANIMAL_ADD","CS_FORMATION_TOP_ANIMAL_REMOVE","CS_GET_BATTLE_INFO","CS_HALIDOMCOLLECTION_EQUIPHALIDOM",
+"CS_HALIDOMCOLLECTION_GETINFO","CS_HALIDOMCOLLECTION_QUICKRECVREWARD","CS_HALIDOMCOLLECTION_RECVCARDDAILYREWARD",
+"CS_HALIDOMCOLLECTION_RECVREWARD","CS_HALIDOMCOLLECTION_UNLOADHALIDOM","CS_HALIDOMCOLLECTION_USEVOUCHER",
+"CS_HEROSKIN_GETALLHEROSKIN","CS_HEROSKIN_REBORN","CS_HEROSKIN_REBORN_SHOW","CS_HEROSKIN_REMOVE_ALL",
+"CS_HEROSKIN_SETHEROSKIN","CS_HEROSKIN_UPGRADE","CS_HEROSKIN_UPSTAR","CS_ITEM_PICK_FODDER","CS_ITEM_USE_FODDER",
+"CS_LEGION_CROSS_SERVER_COPY_ALL_FIGHT","CS_LEGION_CROSS_SERVER_COPY_AUTO_RESET",
 "CS_LEGION_CROSS_SERVER_COPY_BUY_ATK_NUM","CS_LEGION_CROSS_SERVER_COPY_CHOICE_COPY","CS_LEGION_CROSS_SERVER_COPY_FIGHT",
 "CS_LEGION_CROSS_SERVER_COPY_GET_ATK_RANK","CS_LEGION_CROSS_SERVER_COPY_GET_BASE_REWARD",
 "CS_LEGION_CROSS_SERVER_COPY_GET_BOX_REWARD","CS_LEGION_CROSS_SERVER_COPY_GET_LST_BOX_REWARD",
 "CS_LEGION_CROSS_SERVER_COPY_INFO","CS_LEGION_CROSS_SERVER_COPY_PASS","CS_LEGION_CROSS_SERVER_COPY_PUSH_ALL_FIGHT",
 "CS_LEGION_CROSS_SERVER_COPY_PUSH_HP","CS_LEGION_CROSS_SERVER_COPY_PUSH_LST_BOX",
-"CS_LEGION_CROSS_SERVER_COPY_PUSH_OPEN_BOX","CS_LEGION_CROSS_SERVER_COPY_PUSH_RESET","CS_LEGION_CROSS_SERVER_COPY_RESET"
-,"CS_LEGION_CROSS_SERVER_COPY_STRONGINFO","CS_TM_GETINFO","CS_TOP_ANIMAL_REINFORCE","CS_TOP_ANIMAL_STAR",
+"CS_LEGION_CROSS_SERVER_COPY_PUSH_OPEN_BOX","CS_LEGION_CROSS_SERVER_COPY_PUSH_RESET","CS_LEGION_CROSS_SERVER_COPY_RESET",
+"CS_LEGION_CROSS_SERVER_COPY_STRONGINFO","CS_TM_GETINFO","CS_TOP_ANIMAL_REINFORCE","CS_TOP_ANIMAL_STAR",
 "CS_GET_USER_BEFRO_LOGIN","CS_USER_LOGIN","CS_USER_USERLOGIN","RE_TM_CHAT_MSG_PUSH","SC_ACT8YEARS_TICKET_REFRESH",
 "SC_ACTIVITYCOUNSELLORXILIAN_ACT_FUN_PUSH_PAY","SC_ACTIVITYCOUNSELLORXILIAN_ACT_PUSH_PAY",
 "SC_ACTIVITYCOUNSELLORXILIAN_ACT_TASK_PUSH_DATA","SC_ACTIVITY_9YEARS_PUSHNORMALPAY","SC_ACTIVITY_9YEARS_UPDATERESOURCE",
@@ -753,17 +746,17 @@ MAIN_MENU_GREAT_SEAL="tm_shuaiyin"end)_R("game/game_TM/consts_TM/NetConst",funct
 "SC_CC_USER_POINTS_CHANGE_FODDER","SC_CC_USER_POWER_CHANGE_FODDER","SC_CC_USER_REVIVE_FODDER",
 "SC_CC_USER_STATE_CHANGE_FODDER","SC_CROSSGUILDWAR_TASKCHANGE_FODDER","SC_HALIDOMCOLLECTION_AUTORECVREWARD",
 "SC_HALIDOMCOLLECTION_PUSH_PAY","SC_HEROSKIN_PUSH_ADD","SC_VOUCHER_RECHARGE",},transform=function(_,v)if type(v)~=
-"string"then return v end if string.sub(v,1,5)=="copy."then return"timeMachineCopy."..string.sub(v,6)elseif string.sub(v
-,1,11)=="copy_daily."then return"tmCopyDaily."..string.sub(v,12)elseif string.sub(v,1,3)=="sc."then return"sc.tm"..
-string.upper(string.sub(v,4,4))..string.sub(v,5)end return"tm"..string.upper(string.sub(v,1,1))..string.sub(v,2)end,
-overrides={CE_DESTINY_ADD_NODE="newDestiny.addNode",CE_DESTINY_GET_INFO="newDestiny.getDestinyInfo",
-CS_ACTIVITY_JIGSAW_GETINFO="activityJigsaw.getInfo",CS_ACTIVITY_JIGSAW_GIVELOVE="activityJigsaw.giveLove",
-CS_ACTIVITY_JIGSAW_OPENlETTER="activityJigsaw.openLetter",CS_ACTIVITY_JIGSAW_RECIVEREWARD="activityJigsaw.recieveReward"
-,CS_ALLPLATFORM_COLLECTION_GET_OTHER_INFO="tmTop.getOtherCollectionInfo",CS_ASTROLABE_ADD_NODE_QUICK=
+"string"then return v end if string.sub(v,1,5)=="copy."then return"timeMachineCopy."..string.sub(v,6)elseif string.sub(v,
+1,11)=="copy_daily."then return"tmCopyDaily."..string.sub(v,12)elseif string.sub(v,1,3)=="sc."then return"sc.tm"..string.upper(
+string.sub(v,4,4))..string.sub(v,5)end return"tm"..string.upper(string.sub(v,1,1))..string.sub(v,2)end,overrides={
+CE_DESTINY_ADD_NODE="newDestiny.addNode",CE_DESTINY_GET_INFO="newDestiny.getDestinyInfo",CS_ACTIVITY_JIGSAW_GETINFO=
+"activityJigsaw.getInfo",CS_ACTIVITY_JIGSAW_GIVELOVE="activityJigsaw.giveLove",CS_ACTIVITY_JIGSAW_OPENlETTER=
+"activityJigsaw.openLetter",CS_ACTIVITY_JIGSAW_RECIVEREWARD="activityJigsaw.recieveReward",
+CS_ALLPLATFORM_COLLECTION_GET_OTHER_INFO="tmTop.getOtherCollectionInfo",CS_ASTROLABE_ADD_NODE_QUICK=
 "tmDestiny.oneKeyAddNode",CS_BABELTOWER_SHOP_BUYGOODS="babeltowerShop.buyGoods",CS_BABELTOWER_SHOP_GETINFO=
 "babeltowerShop.getShopInfo",CS_BATTLE_GETRECORD="battle.getRecord",CS_BATTLE_GET_ARENACS_RECORD=
-"battle.getWorldArenaRecord",CS_BEASTTEMPLE_ACTIVE="tmBeastTemple.active",CS_BEASTTEMPLE_GETINFO="tmBeastTemple.getInfo"
-,CS_BEASTTEMPLE_GIFT_LEVELUP="tmBeastTemple.giftLevelUp",CS_BEASTTEMPLE_LEVELUP="tmBeastTemple.levelUp",
+"battle.getWorldArenaRecord",CS_BEASTTEMPLE_ACTIVE="tmBeastTemple.active",CS_BEASTTEMPLE_GETINFO="tmBeastTemple.getInfo",
+CS_BEASTTEMPLE_GIFT_LEVELUP="tmBeastTemple.giftLevelUp",CS_BEASTTEMPLE_LEVELUP="tmBeastTemple.levelUp",
 CS_BEASTTEMPLE_STARUP="tmBeastTemple.starUp",CS_CC_CHALLENGE_EMPER="tmCrossCrazyWar.challenge",
 CS_CC_GET_BATTLE_LOG_EMPER="tmCrossCrazyWar.GetGuildBattleLog",CS_CC_GET_MARCH_TIME_EMPER="tmCrossCrazyWar.preMarch",
 CS_CC_GET_ONHOOK_INFO_EMPER="tmCrossCrazyWar.getProceedInfo",CS_CC_MARCH_EMPER="tmCrossCrazyWar.march",
@@ -889,8 +882,8 @@ NOTE_TM_DOTA_REFRESH_RANKREWARD="tm_note_tm_dota_refresh_rankreward",NOTE_TM_HER
 NOTE_TM_TREASURE_REFRESH_REDPOINT="tm_note_tm_treasure_refresh_redpoint",},})end end,true)_R(
 "game/game_TM/consts_TM/OpenSwitchConst",function()return function(...)local TMContext=require("core.TMContext")module(
 ...,const)TMContext.deriveConst(_M,"game.consts.OpenSwitchConst",{deleted={"NODE_246","NODE_248","NODE_252","NODE_253",
-"NODE_255","NODE_259","NODE_260","NODE_261","NODE_262","NODE_263","NODE_264","NODE_265","NODE_266","NODE_267","NODE_268"
-,"NODE_271","NODE_272","NODE_275",},overrides={NODE_1001=249,NODE_1002=250,NODE_1003=251,NODE_1004=252,NODE_1005=253,
+"NODE_255","NODE_259","NODE_260","NODE_261","NODE_262","NODE_263","NODE_264","NODE_265","NODE_266","NODE_267","NODE_268",
+"NODE_271","NODE_272","NODE_275",},overrides={NODE_1001=249,NODE_1002=250,NODE_1003=251,NODE_1004=252,NODE_1005=253,
 NODE_1006=254,NODE_1007=256,NODE_169=169,},})end end,true)_R("game/game_TM/consts_TM/PanelNameConst",function()return
 function(...)local TMContext=require("core.TMContext")local type,string=type,string module(...,const)local TM_PANEL_KEYS
 ={armColorGoldAttrPanel=true,armColorGoldChangeRoutePanel=true,armColorGoldGiftDetailPanel=true,armColorGoldGiftPanel=
@@ -900,8 +893,8 @@ armDarkGoldPanel=true,armDetail=true,armEvolveOkPanel=true,armEvolvePanel=true,a
 armGoldAttrPanel=true,armGoldNewArmPanel=true,armGoldOkPanel=true,armGoldPanel=true,armInfoPopPanel=true,armMaster=true,
 armMasterOk=true,armOpenMasterOkPanel=true,armPurpleGoldAttrPanel=true,armPurpleGoldNewArmPanel=true,
 armPurpleGoldOkPanel=true,armPurpleGoldPanel=true,armPurpleGoldSuitPreviewPanel=true,armPurpleGoldSuitTipsPanel=true,
-armRedUpgradeStarPanel=true,armRedUpgradeStarUnlockGiftPanel=true,armSelect=true,armToRedOkPanel=true,armToRedPanel=true
-,armTranslateAttrPanel=true,armTranslateSelectPanel=true,armUnlockGiftOkPanel=true,armWashNotePanel=true,
+armRedUpgradeStarPanel=true,armRedUpgradeStarUnlockGiftPanel=true,armSelect=true,armToRedOkPanel=true,armToRedPanel=true,
+armTranslateAttrPanel=true,armTranslateSelectPanel=true,armUnlockGiftOkPanel=true,armWashNotePanel=true,
 armWashResultPanel=true,armWashTipsPanel=true,astrolabeAllStarLightenPanel=true,astrolabeHelpPanel=true,
 astrolabeHeroAdvanceOkPanel=true,astrolabeOkPanel=true,astrolabePanel=true,awakeAdvanceTip=true,awakeAdvanceTip2=true,
 awakeArmAdvance=true,awakeArmAdvanceOk=true,awakeColorGoldGiftDetailPanel=true,awakeColorGoldGiftPanel=true,
@@ -943,8 +936,8 @@ true,godArmTrayGoldRoutePanel=true,godArmUpgradeOkPanel=true,godArmWashAttrResul
 godFragmentPopPanel=true,godPopPanel=true,goldShopBuyPanel=true,goldShopPanel=true,greatSealAdvanceOkPanel=true,
 greatSealEquipPanel=true,greatSealMainPanel=true,greatSealPanel=true,greatSealRebornRewardPanel=true,
 greatSealSlotTipPanel=true,halidomAndGemTip=true,heroAttrTranslateChoosePanel=true,heroAttrTranslatePanel=true,
-heroAwakeAttrPanel=true,heroAwakeNewHeroPanel=true,heroAwakeOkPanel=true,heroAwakePanel=true,heroColorGoldAttrPanel=true
-,heroColorGoldChangeRoutePanel=true,heroColorGoldGiftDetailPanel=true,heroColorGoldGiftPanel=true,
+heroAwakeAttrPanel=true,heroAwakeNewHeroPanel=true,heroAwakeOkPanel=true,heroAwakePanel=true,heroColorGoldAttrPanel=true,
+heroColorGoldChangeRoutePanel=true,heroColorGoldGiftDetailPanel=true,heroColorGoldGiftPanel=true,
 heroColorGoldNewHeroPanel=true,heroColorGoldOkPanel=true,heroColorGoldPanel=true,heroConditionUnionPanel=true,
 heroDarkGoldAttrPanel=true,heroDarkGoldNewHeroPanel=true,heroDarkGoldOkPanel=true,heroDarkGoldPanel=true,
 heroDressBookAttrPanel=true,heroDressBookGiftPanel=true,heroDressInfoPanel=true,heroDressPanel=true,heroEvaluate=true,
@@ -972,8 +965,8 @@ legionCrossServerMemberPanel=true,legionCrossServerPasswordPanel=true,legionCros
 legionCrossServerResetPasswordPanel=true,legionCrossServerSettingPanel=true,legionCrossServerSettingQQPanel=true,
 legionCrossServerSignPopPanel=true,manPVPEnemyListPanel=true,manPVPPanel=true,manPVPScorePanel=true,manPVPTrucePanel=
 true,manQuickSweepPanel=true,manSweepPanel=true,petDarkGoldPanel=true,petGoldAttrPanel=true,petGoldPanel=true,
-playerTitleFilterPanel=true,playerTitleGetPanel=true,playerTitleGuidePanel=true,playerTitlePanel=true,ployBookPanel=true
-,ployDetailAttrPanel=true,ployDetailPanel=true,ployMainPanel=true,ployProgressOkPanel=true,ployProgressPanel=true,
+playerTitleFilterPanel=true,playerTitleGetPanel=true,playerTitleGuidePanel=true,playerTitlePanel=true,ployBookPanel=true,
+ployDetailAttrPanel=true,ployDetailPanel=true,ployMainPanel=true,ployProgressOkPanel=true,ployProgressPanel=true,
 ploySelectPanel=true,ranklistFiendInfoPanel=true,ranklistPanel=true,rebornSelectPanel=true,refineryCollectPanel=true,
 refinerySelectPanel=true,shopAutoSellPanel=true,shopBuyTip=true,shopCommonQuickPanel=true,shopCommonQuickResultPanel=
 true,shopQuickConfirmPanel=true,shopQuickPanel=true,shopQuickResultPanel=true,shopRefreshTip=true,shopRewardTip=true,
@@ -988,13 +981,13 @@ true,treasureGoldPanel=true,treasurePurpleGoldChangeRoutePanel=true,treasurePurp
 treasurePurpleGoldPanel=true,treasurePurpleGoldRoutePanel=true,treasureRedUpgradeStarPanel=true,treasureToRedPanel=true,
 userChangeNamePanel=true,userInfoPanel=true,worldChampionEndPanel=true,worldChampionFightBasePanel=true,
 worldChampionGet32Panel=true,worldChampionGetMainPanel=true,worldChampionHuiGuPanel=true,worldChampionPlayerInfoPanel=
-true,worldChampionZhanjiPanel=true,worldChampionZhuWeiPanel=true,}TMContext.deriveConst(_M,"game.consts.PanelNameConst",
-{deleted={"GameAssistantFiltrateEmPanel","GameAssistantFiltrateJfPanel","GameAssistantFiltrateLyPanel",
+true,worldChampionZhanjiPanel=true,worldChampionZhuWeiPanel=true,}TMContext.deriveConst(_M,"game.consts.PanelNameConst",{
+deleted={"GameAssistantFiltrateEmPanel","GameAssistantFiltrateJfPanel","GameAssistantFiltrateLyPanel",
 "GameAssistantLogPanel","GameAssistantPanel","GameAssistantSweepConfirmPanel","HalidomWashPanel",
 "TimeMachineNotifyPanel","accountUpgradePanel","act4YearMainBoxRewardPanel","act4YearMainPanel",
 "act4YearMissionBoxRewardPanel","act4YearMissionPanel","act4YearMissionShopPanel","actActiveCelebrationMainPanel",
-"actActiveCelebrationRechargeRewardPanel","actAllServerGiftPanel","actAllServerGiftRewardPanel","actBaguaBoxRewardPanel"
-,"actBaguaPanel","actBaguaRewardPanel","actBattlePassChoosePanel","actBattlePassPanel","actBattlePassRemindPanel",
+"actActiveCelebrationRechargeRewardPanel","actAllServerGiftPanel","actAllServerGiftRewardPanel","actBaguaBoxRewardPanel",
+"actBaguaPanel","actBaguaRewardPanel","actBattlePassChoosePanel","actBattlePassPanel","actBattlePassRemindPanel",
 "actBingoPanel","actDailyFundDrawBatchBuyPanel","actDailyFundDrawPanel","actDailyFundDrawSelectPanel",
 "actDoubleGiftPanel","actDoubleGiftScorePanel","actEightYearsLuckEggBatchBuyPanel","actEightYearsMultiExchangePanel",
 "actEightYearsPanel","actEightYearsRechargeConfirmPanel","actForwardPurchasePanel","actFundBuyBoxPanel",
@@ -1018,8 +1011,8 @@ true,worldChampionZhanjiPanel=true,worldChampionZhuWeiPanel=true,}TMContext.deri
 "activityCounsellorxilianActBoxDetailPanel","activityCounsellorxilianActLinkPanel",
 "activityCounsellorxilianActMainPanel","activityCounsellorxilianActRankDetailPanel",
 "activityCounsellorxilianBoxPreviewPanel","activityCounsellorxilianFunRewardPreviewPanel",
-"activityFantasyTreasureMainPanel","activityFestivalCeremonyPanel","activityFireworkChoosePanel","activityFireworkPanel"
-,"activityFireworkPreviewPanel","activityFireworkRecordPanel","activityFireworkRewardGivenPanel",
+"activityFantasyTreasureMainPanel","activityFestivalCeremonyPanel","activityFireworkChoosePanel","activityFireworkPanel",
+"activityFireworkPreviewPanel","activityFireworkRecordPanel","activityFireworkRewardGivenPanel",
 "activityFireworkRewardPanel","activityHunshiRaffleAchievePanel","activityHunshiRafflePanel",
 "activityHunshiRaffleRewardPanel","activityHunshiRewardPanel","activityHunshixilianActBoxDetailPanel",
 "activityHunshixilianActLinkPanel","activityHunshixilianActMainPanel","activityHunshixilianActRankDetailPanel",
@@ -1114,10 +1107,10 @@ true,worldChampionZhanjiPanel=true,worldChampionZhuWeiPanel=true,}TMContext.deri
 "petColorGoldGiftDetailPanel","petColorGoldGiftPanel","petColorGoldPanel","petColorGoldRoutePanel",
 "petGildGoldGiftDetailPanel","petGildGoldGiftPanel","petGildGoldPanel","petGildGoldRoutePanel",
 "petPurpleGoldChangeRoutePanel","petPurpleGoldGiftDesPanel","petPurpleGoldPanel","petPurpleGoldRoutePanel",
-"petTrayGoldGiftDetailPanel","petTrayGoldGiftPanel","petTrayGoldPanel","petTrayGoldRoutePanel","pillCopyPassRewardPanel"
-,"pillCopyStarRewardPanel","pillCopyStronghAttackPanel","pillCopyStronghBoxPanel","pillCopyStronghBoxRewardPanel",
-"pillCopySweepPanel","pointVoucherPanel","quickenPanel","raffleGongShiPanel","royalCityBattlePanel","royalCityChatPanel"
-,"royalCityFilterPanel","royalCityPlayerInfoPanel","royalCitySearchPanel","royalCitySelectAndServerPanel",
+"petTrayGoldGiftDetailPanel","petTrayGoldGiftPanel","petTrayGoldPanel","petTrayGoldRoutePanel","pillCopyPassRewardPanel",
+"pillCopyStarRewardPanel","pillCopyStronghAttackPanel","pillCopyStronghBoxPanel","pillCopyStronghBoxRewardPanel",
+"pillCopySweepPanel","pointVoucherPanel","quickenPanel","raffleGongShiPanel","royalCityBattlePanel","royalCityChatPanel",
+"royalCityFilterPanel","royalCityPlayerInfoPanel","royalCitySearchPanel","royalCitySelectAndServerPanel",
 "royalCitySelectServerPanel","safetyRadarPanel","safetyRaderSecondPanel","soaringCopyBuyNumPanel",
 "soaringCopyChallageBOSS","soaringCopyChallagePVE","soaringCopyChallagePVP","soaringCopyShopBuyPanel",
 "soaringCopyShopPanel","soulJadeChoosePanel","soulJadeMainPanel","soulJadeNurseSuccessPanel","soulJadePreviewPanel",
@@ -1181,8 +1174,8 @@ true,worldChampionZhanjiPanel=true,worldChampionZhuWeiPanel=true,}TMContext.deri
 "yanWuSelectPanel","yanWuSoulChangePanel","yanWuSoulComposePanel","yanWuSoulSelectPanel",},transform=function(k,v)if
 TM_PANEL_KEYS[k]and type(v)=="string"then if string.find(v,"^game%.modules%.clanBattle%.clanBattleBoss%.")then return(
 string.gsub(v,"^game%.modules%.clanBattle%.","game.game_TM.modules_TM."))elseif string.find(v,"^game%.modules%.")then
-return(string.gsub(v,"^game%.modules%.","game.game_TM.modules_TM."))elseif string.find(v,"^ui%.")then return(string.
-gsub(v,"^ui%.","game.game_TM.ui_TM."))end end return v end,overrides={bagWareHousePanel=
+return(string.gsub(v,"^game%.modules%.","game.game_TM.modules_TM."))elseif string.find(v,"^ui%.")then return(string.gsub(
+v,"^ui%.","game.game_TM.ui_TM."))end end return v end,overrides={bagWareHousePanel=
 "game.game_TM.modules_TM.bag.bagWareHouse.BagWareHousePanel",copyOneKeyPassPanel=
 "game.game_TM.modules_TM.copy.copyPanel.CopyOneKeyPassPanel",dotaRankPanel=
 "game.game_TM.modules_TM.dota.dotaRank.DotaRankPanel",dotaRegroupTips="game.game_TM.modules_TM.dota.DotaRegroupTips",
@@ -1209,7 +1202,8 @@ treasureShopBuyPanel="game.game_TM.modules_TM.shop.treasureShop.TreasureShopBuyP
 "game.game_TM.modules_TM.worldChampion.WorldChampionPreViewFashionPanel",worldChampionZhuWeiPreRewardPanel=
 "game.game_TM.modules_TM.worldChampion.WorldChampionZhuWeiPreRewardPanel",},})end end,true)_R(
 "game/game_TM/consts_TM/SceneNameConst",function()return function(...)local TMContext=require("core.TMContext")module(
-...,const)TMContext.deriveConst(_M,"game.consts.SceneNameConst",{deleted={},overrides={mainScene="game.game_TM.modules_TM.main.MainScene",clanBattleBossFightScene=
+...,const)TMContext.deriveConst(_M,"game.consts.SceneNameConst",{deleted={},overrides={mainScene=
+"game.game_TM.modules_TM.main.MainScene",clanBattleBossFightScene=
 "game.game_TM.modules_TM.fight.scene.ClanBattleBossFightScene",copyDailyFightScene=
 "game.modules.fight.scene.CopyDailyTimeFightScene",dotaEliteFightScene=
 "game.modules.fight.scene.DotaEliteFightTimeScene",dotaFightScene="game.modules.fight.scene.DotaFightTimeScene",
@@ -1237,7 +1231,7 @@ return b end,overrides={CC_NOTE_SELECT_TAB="tm_cc_note_select_tab",},})end end,t
 "game/game_TM/consts_TM/WorldChampionConst",function()return function(...)local TMContext=require("core.TMContext")
 module(...,const,_PS)TMContext.deriveConst(_M,"game.consts.WorldChampionConst",{deleted={"isSupportState"},overrides={
 CONTEST_TOTAL_NUM=64,CONTEST_TIME_STATE_NOTOPEN=8,CONTEST_TIME_STATE_END=7,CONTEST_TIME_STATE_GET32=6,
-CONTEST_TIME_STATE_GET32_1=5,CONTEST_TIME_GETSTATES={8,0,1,2,3,4,5,6,7},CONTEST_TIME_STATES={6,5,4,3,2,1,0,7},PAGE_NUM=8
-,CONTEST_STATE_TOSTRING={[8]=lang("translate_2414"),[7]=lang("translate_2415"),[6]=lang("translate_2416"),[5]=lang(
+CONTEST_TIME_STATE_GET32_1=5,CONTEST_TIME_GETSTATES={8,0,1,2,3,4,5,6,7},CONTEST_TIME_STATES={6,5,4,3,2,1,0,7},PAGE_NUM=8,
+CONTEST_STATE_TOSTRING={[8]=lang("translate_2414"),[7]=lang("translate_2415"),[6]=lang("translate_2416"),[5]=lang(
 "translate_4311"),[4]=lang("translate_2417"),[3]=lang("translate_2418"),[2]=lang("translate_2419"),[1]=lang(
 "translate_2420"),[0]=lang("translate_2421"),},},})_B(_M,"isSupportState",2554)end end,true)

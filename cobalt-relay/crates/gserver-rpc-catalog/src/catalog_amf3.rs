@@ -4,17 +4,10 @@ use std::fmt;
 pub const AMF3_INT_MIN: i64 = -268_435_456;
 pub const AMF3_INT_MAX: i64 = 268_435_455;
 
-const MARKER_UNDEFINED: u8 = 0x00;
-const MARKER_NULL: u8 = 0x01;
-const MARKER_FALSE: u8 = 0x02;
-const MARKER_TRUE: u8 = 0x03;
-const MARKER_INTEGER: u8 = 0x04;
-const MARKER_DOUBLE: u8 = 0x05;
-const MARKER_STRING: u8 = 0x06;
-const MARKER_DATE: u8 = 0x08;
-const MARKER_ARRAY: u8 = 0x09;
-const MARKER_OBJECT: u8 = 0x0A;
-const MARKER_BYTE_ARRAY: u8 = 0x0C;
+use gserver_protocol::amf3::{
+    MARKER_ARRAY, MARKER_BYTE_ARRAY, MARKER_DATE, MARKER_DOUBLE, MARKER_FALSE, MARKER_INTEGER,
+    MARKER_NULL, MARKER_OBJECT, MARKER_STRING, MARKER_TRUE, MARKER_UNDEFINED,
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Amf3Value {

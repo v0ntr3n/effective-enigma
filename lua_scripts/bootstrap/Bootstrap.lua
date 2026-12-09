@@ -929,11 +929,12 @@ pcall(function()conn:registerCloseFunc(_noop)end)
 pcall(function()conn:close()end)
 end
 end
+local _wrappedNetClasses=setmetatable({},{__mode="k"})
 function Bootstrap.patchNetworkClass(netClass)
-if type(netClass)~="table"or rawget(netClass,"__kestrel_net_patched__")then return netClass end
+if type(netClass)~="table"or _wrappedNetClasses[netClass]then return netClass end
 local origConnect=netClass.connect
 if type(origConnect)=="function"then
-rawset(netClass,"__kestrel_net_patched__",true)
+_wrappedNetClasses[netClass]=true
 netClass.connect=function(self,host,port,...)
 if self and self.mConn~=nil then Bootstrap.closeSocketSingleton(self,true)end
 return origConnect(self,host,port,...)

@@ -1,24 +1,12 @@
-#![forbid(unsafe_code)]
 
 use std::collections::HashMap;
 use std::fmt;
 
-pub const MARKER_UNDEFINED: u8 = 0x00;
-pub const MARKER_NULL: u8 = 0x01;
-pub const MARKER_FALSE: u8 = 0x02;
-pub const MARKER_TRUE: u8 = 0x03;
-pub const MARKER_INTEGER: u8 = 0x04;
-pub const MARKER_DOUBLE: u8 = 0x05;
-pub const MARKER_STRING: u8 = 0x06;
-pub const MARKER_XML_DOC: u8 = 0x07;
-pub const MARKER_DATE: u8 = 0x08;
-pub const MARKER_ARRAY: u8 = 0x09;
-pub const MARKER_OBJECT: u8 = 0x0A;
-pub const MARKER_XML: u8 = 0x0B;
-pub const MARKER_BYTE_ARRAY: u8 = 0x0C;
-
-pub const AMF3_INT_MIN: i32 = -268_435_456;
-pub const AMF3_INT_MAX: i32 = 268_435_455;
+pub use gserver_protocol::amf3::{
+    AMF3_INT_MAX, AMF3_INT_MIN, MARKER_ARRAY, MARKER_BYTE_ARRAY, MARKER_DATE, MARKER_DOUBLE,
+    MARKER_FALSE, MARKER_INTEGER, MARKER_NULL, MARKER_OBJECT, MARKER_STRING, MARKER_TRUE,
+    MARKER_UNDEFINED, MARKER_XML, MARKER_XML_DOC,
+};
 pub const MAX_SAFE_F64_INT: u64 = 9_007_199_254_740_992;
 pub const MAX_RECURSION_DEPTH: usize = 64;
 

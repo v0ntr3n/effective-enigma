@@ -1,7 +1,7 @@
-#![forbid(unsafe_code)]
 
 pub mod amf3;
 pub mod bt_decrypt;
+pub mod domain_types;
 pub mod error;
 pub mod frame;
 pub mod md5;
@@ -21,4 +21,9 @@ pub use rpc::{
 pub use zlib::{
     adler32, zlib_compress, zlib_compress_with_mode, zlib_decompress, zlib_decompress_with_limit,
     CompressionMode,
+};
+
+pub use domain_types::{
+    DomainTypeError, GuildId, HeroInstanceId, IntoWireValue, Pid, RpcContract, ServerId,
+    TemplateId, Uid, UnixTimestamp, i64_to_wire_value, u64_to_wire_value,
 };

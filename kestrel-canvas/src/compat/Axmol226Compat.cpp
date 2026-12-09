@@ -14,7 +14,7 @@ extern "C" {
 #elif __has_include("tolua_fix.h")
 #include "tolua_fix.h"
 #endif
-#include "bindings/LuaBindTemplates.h"
+#include "common/LuaBindTemplates.h"
 
 #include <algorithm>
 #include <cstdarg>

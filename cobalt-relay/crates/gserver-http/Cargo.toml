@@ -5,6 +5,9 @@ edition = "2021"
 description = "Zero-dependency pure-Rust HTTP Platform / MAPI & Platform Auth SDK server for GServer (vnsg2)"
 license = "MIT"
 
+[lints]
+workspace = true
+
 [dependencies]
 md-5 = { workspace = true }
 sha2 = { workspace = true }

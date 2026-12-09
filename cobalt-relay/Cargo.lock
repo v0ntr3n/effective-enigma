@@ -795,12 +795,16 @@ dependencies = [
 [[package]]
 name = "gserver-qa-harness"
 version = "0.1.0"
+dependencies = [
+ "gserver-protocol",
+]
 
 [[package]]
 name = "gserver-rpc-catalog"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "gserver-protocol",
 ]
 
 [[package]]

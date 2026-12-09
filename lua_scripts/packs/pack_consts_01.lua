@@ -1,6 +1,6 @@
 local _P=require("packs.init")local _R=_P.r local _B=_P.b local _PS=package.seeall _R("game/consts/Act4YearConst",
-function(...)module(...,const)ACT_4YEAR_PHOTO=1 ACT_4YEAR_MISSION=2 ACT_4YEAR_BONFIRE=3 ACT_4YEAR_TYPE_TAB={[1]="Photo",
-[2]="Mission",[3]="Bonfire"}REFRESH_MAIN_PANEL_RP="refresh_main_panel_rp"ADD_SCORE="add_score"end)_R(
+function(...)module(...,const)ACT_4YEAR_PHOTO=1 ACT_4YEAR_MISSION=2 ACT_4YEAR_BONFIRE=3 ACT_4YEAR_TYPE_TAB={[1]="Photo",[
+2]="Mission",[3]="Bonfire"}REFRESH_MAIN_PANEL_RP="refresh_main_panel_rp"ADD_SCORE="add_score"end)_R(
 "game/consts/ActActiveCelebrationConst",function(...)module(...,const)ACT_ACTIVE_CELEBRATION_RECHARGE_REFRESH=
 "act_active_celebration_recharge_refresh"ACT_ACTIVE_CELEBRATION_TASK_UNFINISH=1 ACT_ACTIVE_CELEBRATION_TASK_CAN_RECEIVE=
 2 ACT_ACTIVE_CELEBRATION_TASK_RECEIVED=3 end)_R("game/consts/ActBaguaConst",function(...)module(...,const)
@@ -41,8 +41,8 @@ NOTE_ACTIVITY_RED_POINT_SHOW_TIPS="note_activiv_red_point_show_tips"NOTE_ACTIVIT
 "game/consts/ActivityStarConst",function(...)module(...,const)ACTIVITY_LEVEL=1 ACTIVITY_RAIN=2 ACTIVITY_CODE=3 end)_R(
 "game/consts/ArmConst",function(...)module(...,const)ARM_MASTER_AR=1 ARM_MASTER_AP=2 ARM_MASTER_TR=3 ARM_MASTER_TP=4
 OP_INFO=1 OP_STRENGTH=2 OP_PROGRESS=3 OP_WASH=4 OP_RUNE=5 ARM_TYPE_1=1 ARM_TYPE_2=2 ARM_TYPE_3=3 ARM_TYPE_4=4 ARM_TYPE_5
-=5 ARM_TYPE_6=6 ARM_TYPE_NAMES={lang("translate_237"),lang("translate_238"),lang("translate_239"),lang("translate_1166")
-,lang("translate_241"),lang("translate_242")}GODARM_TYPE_NAMES={lang("translate_916"),lang("translate_917"),lang(
+=5 ARM_TYPE_6=6 ARM_TYPE_NAMES={lang("translate_237"),lang("translate_238"),lang("translate_239"),lang("translate_1166"),
+lang("translate_241"),lang("translate_242")}GODARM_TYPE_NAMES={lang("translate_916"),lang("translate_917"),lang(
 "translate_918"),lang("translate_919"),lang("translate_920"),lang("translate_921"),lang("translate_922"),lang(
 "translate_923")}BROCHURE_TYPE_NAMES={lang("translate_1560"),lang("ui_2497"),lang("translate_1562"),lang(
 "translate_1563"),lang("translate_1564"),lang("translate_1565")}ARM_MAP={[1]=true,[2]=true,[3]=true,[4]=true}
@@ -51,18 +51,18 @@ ARM_MAP[a]or false end function isTreasure(a)return TREASURE_MAP[a]or false end 
 false end function isPet(a)return PET_MAP[a]or false end function isGodArm(a)return GOD_ARM_MAP[a]or false end function
 getArmNameByType(a)return ARM_TYPE_NAMES[a]end function getGodArmNameByType(a)return GODARM_TYPE_NAMES[a]end
 ARMSUIT_COMPAT_ISOPEN=true end)_R("game/consts/AventureConst",function(...)module(...,const)Aventure_Attack=1
-Aventure_Box=3 Aventure_Question=5 Aventure_Business=4 end)_R("game/consts/AwakeCopyConst",function(...)module(...,const
-)TEAM_STATUS_UNREADY=1 TEAM_STATUS_READY=2 UP_TEAM_ADD=1 UP_TEAM_DISMISS=2 UP_TEAM_JOIN=3 UP_TEAM_QUIT=4 UP_TEAM_ADJUST=
-5 UP_TEAM_LEADER=10 UP_TEAM_UNREADY=8 UP_TEAM_READY=9 UP_TEAM_ROOM=12 UP_TEAM_MULTI=13 end)_R(
+Aventure_Box=3 Aventure_Question=5 Aventure_Business=4 end)_R("game/consts/AwakeCopyConst",function(...)module(...,const)
+TEAM_STATUS_UNREADY=1 TEAM_STATUS_READY=2 UP_TEAM_ADD=1 UP_TEAM_DISMISS=2 UP_TEAM_JOIN=3 UP_TEAM_QUIT=4 UP_TEAM_ADJUST=5
+UP_TEAM_LEADER=10 UP_TEAM_UNREADY=8 UP_TEAM_READY=9 UP_TEAM_ROOM=12 UP_TEAM_MULTI=13 end)_R(
 "game/consts/BabelTowerConst",function(...)module(...,const)NPC_POS_MAP={[2]={4,5},[3]={1,2,3},[4]={1,2,3,6},[5]={1,2,3,
 4,5},[6]={1,2,3,4,5,6}}BUFF_TYPE=0 BUFF_TYPE1=1 BUFF_TYPE2=2 BUFF_TYPE3=3 TYPE_NPC1=1 TYPE_NPC2=2 TYPE_NPC3=3 TYPE_NPC4=
 4 TYPE_NPC5=5 TYPE_NPC6=6 TYPE_NPC7=7 TYPE_NPC8=8 TYPE_NPC9=9 TYPE_NPC10=10 TARGET=0 TARGET1=1 TARGET2=2 TARGETNAME1=
 lang("translate_1891")TARGETNAME2=lang("translate_1892")ITEM_FUN_TYPE=0 ITEM_FUN_TYPE1=1 ITEM_FUN_TYPE2=2 ITEM_FUN_TYPE3
 =3 end)_R("game/consts/BeautyTokenConst",function(...)module(...,const)OP_INFO=1 OP_UPGRADE=2 OP_FORGE=3 OP_PROGRESS=4
-OP_QUALITY=5 end)_R("game/consts/BookBonusConst",function(...)module(...,const)OUTPUT_CONST={"copy_copper","mine_copper"
-,"daily_copper","tower_tower_coin","passcity_pet_coin"}OUTPUT_NAME={lang("petBook_1"),lang("petBook_2"),lang("petBook_3"
-),lang("petBook_4"),lang("petBook_5")}end)_R("game/consts/BrochureUpgradeConst",function(...)module(...,const)TYPE_LEVEL
-=1 TYPE_STAR=2 TYPE_BOOK=3 end)_R("game/consts/BuffConst",function(...)module(...,const)BUFFFIRE_TIME_FIGHTBEGIN=1
+OP_QUALITY=5 end)_R("game/consts/BookBonusConst",function(...)module(...,const)OUTPUT_CONST={"copy_copper","mine_copper",
+"daily_copper","tower_tower_coin","passcity_pet_coin"}OUTPUT_NAME={lang("petBook_1"),lang("petBook_2"),lang("petBook_3"),
+lang("petBook_4"),lang("petBook_5")}end)_R("game/consts/BrochureUpgradeConst",function(...)module(...,const)TYPE_LEVEL=1
+TYPE_STAR=2 TYPE_BOOK=3 end)_R("game/consts/BuffConst",function(...)module(...,const)BUFFFIRE_TIME_FIGHTBEGIN=1
 BUFFFIRE_ROLEADMISSION_TIME=2 BUFFFIRE_KILL_TIME=3 BUFFFIRE_DEATH_TIME=4 BUFFFIRE_ATTCKLATER_TIME=5
 BUFFFIRE_BEATTCK_TIME=6 BUFFFIRE_PHYSICALATTCK_TIME=7 BUFFFIRE_MAGICATTCK_TIME=8 BUFFFIRE_BEPHYSICALATTCK_TIME=9
 BUFFFIRE_BEMAGICATTCK_TIME=10 BUFFFIRE_ADDHEALTH_TIME=11 BUFFFIRE_BEADDHEALTH_TIME=12 BUFFFIRE_FIRESKILL_TIME=13
@@ -83,8 +83,8 @@ BUFFFIRE_ALL_ANGER_IN_ROUND_TIME=56 BUFFFIRE_ANGER_POWER_CHANGE_TIME=57 BUFFFIRE
 BUFFFIRE_NONCRITICAL_TIME=59 BUFFFIRE_DEATH_BEFORE=60 BUFFFIRE_GOLD_ANGER_POWER_CHANGE_TIME=61 BUFF_ANGERPOWER_UP=62
 BUFF_ANGERPOWER_DOWN=63 BUFF_ADD_RANXUE=64 BUFFFIRE_BEFORE_DEAD=65 BUFFFIRE_GILDEDENERGY_CHANGE_TIME=66
 BUFFFIRE_ADDHEALTH_TIME_IGNORESTATE=67 BUFFFIRE_TEAM_SHIELD_CHANGE=68 BUFFFIRE_ROLESUBSTITUTE_TIME=70 BUFFFCOUNTTYPE_RUN
-=1 BUFFFCOUNTTYPE_ATTACK=2 BUFFFCOUNTTYPE_BEATTACK=3 BUFFFCOUNTTYPE_ROUND=4 BUFFFCOUNTTYPE_SKILLOVER=5 BUFF_SIGLE_ARRAY=
-{BUFFFIRE_ANGERSKILLATTCK_TIME_SIGLE=true}end)_R("game/consts/BullisticConst",function(...)module(...,const)BT_LINE=0
+=1 BUFFFCOUNTTYPE_ATTACK=2 BUFFFCOUNTTYPE_BEATTACK=3 BUFFFCOUNTTYPE_ROUND=4 BUFFFCOUNTTYPE_SKILLOVER=5 BUFF_SIGLE_ARRAY={
+BUFFFIRE_ANGERSKILLATTCK_TIME_SIGLE=true}end)_R("game/consts/BullisticConst",function(...)module(...,const)BT_LINE=0
 BT_PARABOLA=1 BT_SCALE=2 BT_BOUNCE=3 end)_R("game/consts/ChatConst",function(...)module(...,const,_PS)NORMAL_MSG=1
 VOICE_MSG=3 BATTLE_MSG=4 ENVELOPE_MSG=5 CS_FREIGHT_MSG=6 CHAT_TAB_WORLD=1 CHAT_TAB_GUILD=3 CHAT_TAB_GUILD_CROSS_SERVER=4
 CHAT_TAB_PRIVATE=5 CHAT_TAB_CAMP=6 CHAT_TAB_CHAT_CROSS_SERVER=8 CHAT_TAB_SUPER_MAP=9 CHAT_TAB_FODDER_BATTLE=11
@@ -105,8 +105,8 @@ CHICKEN_PROGRESS_NORMAL=2 CHICKEN_PROGRESS_HONOURL=3 CHICKEN_PROGRESS_REST=4 CHI
 ccc3(255,0,0),[AREA_STATE_WILLOUT]=ccc3(206,62,50),[AREA_STATE_REWARD]=ccc3(194,206,34),[AREA_STATE_NORAL]=ccc3(64,206,
 34)}REWARD_TYPE_HONOUR=1 REWARD_TYPE_LIFE=2 REWARD_TYPE_LUCKY=3 REWARD_TYPE_OUT=4 REWARD_TYPE_LOSER=5 OUT_MAP_BG_LEVEL_1
 =1 OUT_MAP_BG_LEVEL_2=2 OUT_MAP_BG_LEVEL_3=3 OUT_MAP_BG_LEVEL_4=4 OUT_MAP_BG_COLOR={[OUT_MAP_BG_LEVEL_1]=ccc3(152,251,
-129),[OUT_MAP_BG_LEVEL_2]=ccc3(79,227,249),[OUT_MAP_BG_LEVEL_3]=ccc3(235,115,189),[OUT_MAP_BG_LEVEL_4]=ccc3(235,235,206)
-}CHICKENCITY_AREA_TIPS={[AREA_STATE_WILLOUT]=lang("translate_2350"),[AREA_STATE_REWARD]=lang("translate_2351"),}
+129),[OUT_MAP_BG_LEVEL_2]=ccc3(79,227,249),[OUT_MAP_BG_LEVEL_3]=ccc3(235,115,189),[OUT_MAP_BG_LEVEL_4]=ccc3(235,235,206)}
+CHICKENCITY_AREA_TIPS={[AREA_STATE_WILLOUT]=lang("translate_2350"),[AREA_STATE_REWARD]=lang("translate_2351"),}
 CHICKENCITY_OUTAREA_TIPS={[OUT_MAP_BG_LEVEL_1]=lang("translate_2352"),[OUT_MAP_BG_LEVEL_2]=lang("translate_2353"),[
 OUT_MAP_BG_LEVEL_3]=lang("translate_2354"),}end)_R("game/consts/CityConst",function(...)module(...,const)BI_NORMAL=0;
 BI_ERROR=1;BI_OK=2;end)_R("game/consts/ClassicsWarConst",function(...)module(...,const,_PS)FORMATION_ROAD_2=
@@ -115,49 +115,49 @@ FORMATION_ROAD_2,[5]=FORMATION_ROAD_3,[6]=FORMATION_ROAD_2,[7]=FORMATION_ROAD_3,
 "TEAM_TYPE_CREATE"TEAM_TYPE_AUTOMATCH="TEAM_TYPE_AUTOMATCH"TEAM_TYPE_INVITE="TEAM_TYPE_INVITE"FORMATIONSLOTMAP={[
 FORMATION_ROAD_3]={line=3,num=3},[FORMATION_ROAD_2]={line=2,num=4}}function getSlotNumByType(a)local b=FORMATIONSLOTMAP[
 a]return b.line*b.num end TEAM_HERO_NUM=5 ERROR_CODE={["no_change_team"]=lang("translate_2580"),["leader"]=lang(
-"translate_2581"),["full"]=lang("translate_2582"),["no_team"]=lang("translate_2583"),["over_time"]=lang("translate_2584"
-),["illegal_position"]=lang("translate_2563"),["team_change"]=lang("translate_2585"),["start_match"]=lang(
-"translate_2586"),["no_position"]=lang("translate_2587"),["same_team"]=lang("translate_2588"),["rest_time"]=lang(
-"translate_2589"),["no_reward_num"]=lang("translate_2590"),["cant_start"]=lang("translate_2591"),["not_start"]=lang(
-"translate_2592"),["not_in_double_time"]=lang("translate_2593")}CLASSICWAR_OPEN_FROM_OUT="open_from_out"
-CLASSICSWAR_FITHG_COST_REARDTIMES="CLASSICSWAR_FITHG_COST_REARDTIMES"CLASSICSWAR_FITHG_COST_NOREARDTIMES=
-"CLASSICSWAR_FITHG_COST_NOREARDTIMES"end)_R("game/consts/ColorConst",function(...)module(...,const)color_52f91e={0x52,
-0xf9,0x1e}color_bebebe={0xbe,0xbe,0xbe}color_42cd46={0x42,0xcd,0x46}color_8d8d8d={0x8d,0x8d,0x8d}color_a1938a={0xa1,0x93
-,0x8a}function getRGB(a)return a[1],a[2],a[3]end end)_R("game/consts/ContestConst",function(...)module(...,const,_PS)
-CONTEST_TOTAL_NUM=32 CONTEST_TIME_STATE_NOTOPEN=7 CONTEST_TIME_STATE_END=6 CONTEST_TIME_STATE_GET32=5
-CONTEST_TIME_STATE_GET16=4 CONTEST_TIME_STATE_GET8=3 CONTEST_TIME_STATE_GET4=2 CONTEST_TIME_STATE_GET2=1
-CONTEST_TIME_STATE_GET1=0 CONTEST_TIME_GETSTATES={CONTEST_TIME_STATE_NOTOPEN,CONTEST_TIME_STATE_GET1,
-CONTEST_TIME_STATE_GET2,CONTEST_TIME_STATE_GET4,CONTEST_TIME_STATE_GET8,CONTEST_TIME_STATE_GET16,
-CONTEST_TIME_STATE_GET32,CONTEST_TIME_STATE_END}CONTEST_TIME_STATES={CONTEST_TIME_STATE_GET32,CONTEST_TIME_STATE_GET16,
-CONTEST_TIME_STATE_GET8,CONTEST_TIME_STATE_GET4,CONTEST_TIME_STATE_GET2,CONTEST_TIME_STATE_GET1,CONTEST_TIME_STATE_END}
-CONTEST_STATE_TIME1=1 CONTEST_STATE_TIME2=2 CONTEST_STATE_TIME3=3 PAGE_NUM=4 PAGE_HASNUM=8 CONTEST_CAN_ZHUWEI={
-CONTEST_TIME_STATE_GET1}CONTEST_STATE_TOSTRING={[CONTEST_TIME_STATE_NOTOPEN]=lang("translate_2414"),[
-CONTEST_TIME_STATE_END]=lang("translate_2415"),[CONTEST_TIME_STATE_GET32]=lang("translate_2416"),[
-CONTEST_TIME_STATE_GET16]=lang("translate_2417"),[CONTEST_TIME_STATE_GET8]=lang("translate_2418"),[
-CONTEST_TIME_STATE_GET4]=lang("translate_2419"),[CONTEST_TIME_STATE_GET2]=lang("translate_2420"),[
-CONTEST_TIME_STATE_GET1]=lang("translate_2421")}_B(_M,"isSupportState",2554)end)_R("game/consts/CopyNote",function(...)
-module(...,seeall("lib.Class"),_PS)DAILY_COPY_RED_POINT_CHANGE="dailyCopy.daily_copy_red_point_change"
-DAILY_COPY_CHAPTER_SELECTED="dailyCopy.daily_copy_chapter_selected"COPY_LOCK_ROAD_MOVE="copy.copy_lock_road_move"
-COPY_UNLOCK_ROAD_MOVE="copy.copy_unlock_road_move"DAILY_COPY_POINT_PASS="copy.daily_copy_point_pass"COPY_PANEL_CLOSE=
-"copy.copypanel_close"end)_R("game/consts/CrossBattleConst",function(...)module(...,const)STATE_BATTLE=1 STATE_REWARD=2
-STATE_CULT=3 end)_R("game/consts/ExpressionConst",function()return function(...)module(...,const,_PS)idToName={"001",
-"002","003","004","005","006","007","008","009","010","011","012","013","014","015","016","017","018","019","020","021",
-"022","023","024","025","026","027","028"}nameToId={}for k,v in pairs(idToName)do nameToId[v]=k end function
-getIdByName(a)return nameToId[a]end function getNameById(a)return idToName[a]end end end,true)_R(
-"game/consts/FestivalConst",function(...)module(...,const)ARENA="arena"ARENACS="world_arena"CONSUME="activity_consume"
-RECHARGE="activity_recharge"LOGINREWARD="activity_login_reward"LOGINREWARD_1="activity_login_vip"LOGIN_REWARD_RE=
-"activity_login_reward_return"DISCOUNT="discount"FESTIVAL_ONLINE="activity_festival_online"FESTIVAL_ONLINE_RESET=
-"activity_festival_online_reset"ACTIVITY_LIMIT="activity_limit"ACTIVITY_STAR_LEVEL="starPlay_sign"ACTIVITY_STAR_CODE=
-"starPlay_gift"ACTIVITY_RECHARGE_GIFT="activity_recharge_gift"ACTIVITY_TASK_COPY="activity_task_copy"
-ACTIVITY_TASK_DISCOVER="activity_task_discover"ACTIVITY_TASK_ARENA="activity_task_arena"ACTIVITY_TASK_TOWER=
-"activity_task_tower"ACTIVITY_TASK_SHOP="activity_task_shop"ACTIVITY_TASK_REBEL="activity_task_rebel"
-ACTIVITY_TASK_RANDARMY="activity_task_army"ACTIVITY_CAISHEN="activity_give_gold"ACTIVITY_MILLIONQUIZ=
-"activity_smart_general"ACTIVITY_FESTIVAL1="festival_activity"ACTIVITY_FESTIVAL2="festival_activity2"ACTIVITY_FESTIVAL3=
-"festival_activity3"ACTIVITY_HAPPYLOTTERY="activity_happyLottery"ACTIVITY_CONTINUERECHARGE="activity_continue_recharge"
-ACTIVITY_SIGN_IN_JOY="activity_sign_in_joy"ACTIVITY_RECHARGE_REWARD="activity_recharge_reward"ACTIVITY_MINE=
-"activity_mine"ACTIVITY_NEWYEAR="activity_festival_newyear"ACTIVITY_FANPAIZI="activity_integral_draw"ACTIVITY_BIGWHEEL=
-"activity_integral_wheel"ACTIVITY_BUSINESSMAN="activity_businessman"ACTIVITY_RETURN="activity_festival_return"
-ACTIVITY_PASS_CITY="activity_pass_city"ACTIVITY_SIGN_IN_FESTIVAL="activity_signin_festival"ACTIVITY_FESTIVAL_YUANXIAO=
+"translate_2581"),["full"]=lang("translate_2582"),["no_team"]=lang("translate_2583"),["over_time"]=lang("translate_2584"),[
+"illegal_position"]=lang("translate_2563"),["team_change"]=lang("translate_2585"),["start_match"]=lang("translate_2586"),[
+"no_position"]=lang("translate_2587"),["same_team"]=lang("translate_2588"),["rest_time"]=lang("translate_2589"),[
+"no_reward_num"]=lang("translate_2590"),["cant_start"]=lang("translate_2591"),["not_start"]=lang("translate_2592"),[
+"not_in_double_time"]=lang("translate_2593")}CLASSICWAR_OPEN_FROM_OUT="open_from_out"CLASSICSWAR_FITHG_COST_REARDTIMES=
+"CLASSICSWAR_FITHG_COST_REARDTIMES"CLASSICSWAR_FITHG_COST_NOREARDTIMES="CLASSICSWAR_FITHG_COST_NOREARDTIMES"end)_R(
+"game/consts/ColorConst",function(...)module(...,const)color_52f91e={0x52,0xf9,0x1e}color_bebebe={0xbe,0xbe,0xbe}
+color_42cd46={0x42,0xcd,0x46}color_8d8d8d={0x8d,0x8d,0x8d}color_a1938a={0xa1,0x93,0x8a}function getRGB(a)return a[1],a[2],
+a[3]end end)_R("game/consts/ContestConst",function(...)module(...,const,_PS)CONTEST_TOTAL_NUM=32
+CONTEST_TIME_STATE_NOTOPEN=7 CONTEST_TIME_STATE_END=6 CONTEST_TIME_STATE_GET32=5 CONTEST_TIME_STATE_GET16=4
+CONTEST_TIME_STATE_GET8=3 CONTEST_TIME_STATE_GET4=2 CONTEST_TIME_STATE_GET2=1 CONTEST_TIME_STATE_GET1=0
+CONTEST_TIME_GETSTATES={CONTEST_TIME_STATE_NOTOPEN,CONTEST_TIME_STATE_GET1,CONTEST_TIME_STATE_GET2,
+CONTEST_TIME_STATE_GET4,CONTEST_TIME_STATE_GET8,CONTEST_TIME_STATE_GET16,CONTEST_TIME_STATE_GET32,CONTEST_TIME_STATE_END}
+CONTEST_TIME_STATES={CONTEST_TIME_STATE_GET32,CONTEST_TIME_STATE_GET16,CONTEST_TIME_STATE_GET8,CONTEST_TIME_STATE_GET4,
+CONTEST_TIME_STATE_GET2,CONTEST_TIME_STATE_GET1,CONTEST_TIME_STATE_END}CONTEST_STATE_TIME1=1 CONTEST_STATE_TIME2=2
+CONTEST_STATE_TIME3=3 PAGE_NUM=4 PAGE_HASNUM=8 CONTEST_CAN_ZHUWEI={CONTEST_TIME_STATE_GET1}CONTEST_STATE_TOSTRING={[
+CONTEST_TIME_STATE_NOTOPEN]=lang("translate_2414"),[CONTEST_TIME_STATE_END]=lang("translate_2415"),[
+CONTEST_TIME_STATE_GET32]=lang("translate_2416"),[CONTEST_TIME_STATE_GET16]=lang("translate_2417"),[
+CONTEST_TIME_STATE_GET8]=lang("translate_2418"),[CONTEST_TIME_STATE_GET4]=lang("translate_2419"),[
+CONTEST_TIME_STATE_GET2]=lang("translate_2420"),[CONTEST_TIME_STATE_GET1]=lang("translate_2421")}_B(_M,"isSupportState",
+2554)end)_R("game/consts/CopyNote",function(...)module(...,seeall("lib.Class"),_PS)DAILY_COPY_RED_POINT_CHANGE=
+"dailyCopy.daily_copy_red_point_change"DAILY_COPY_CHAPTER_SELECTED="dailyCopy.daily_copy_chapter_selected"
+COPY_LOCK_ROAD_MOVE="copy.copy_lock_road_move"COPY_UNLOCK_ROAD_MOVE="copy.copy_unlock_road_move"DAILY_COPY_POINT_PASS=
+"copy.daily_copy_point_pass"COPY_PANEL_CLOSE="copy.copypanel_close"end)_R("game/consts/CrossBattleConst",function(...)
+module(...,const)STATE_BATTLE=1 STATE_REWARD=2 STATE_CULT=3 end)_R("game/consts/ExpressionConst",function()return
+function(...)module(...,const,_PS)idToName={"001","002","003","004","005","006","007","008","009","010","011","012",
+"013","014","015","016","017","018","019","020","021","022","023","024","025","026","027","028"}nameToId={}for k,v in
+pairs(idToName)do nameToId[v]=k end function getIdByName(a)return nameToId[a]end function getNameById(a)return idToName[
+a]end end end,true)_R("game/consts/FestivalConst",function(...)module(...,const)ARENA="arena"ARENACS="world_arena"
+CONSUME="activity_consume"RECHARGE="activity_recharge"LOGINREWARD="activity_login_reward"LOGINREWARD_1=
+"activity_login_vip"LOGIN_REWARD_RE="activity_login_reward_return"DISCOUNT="discount"FESTIVAL_ONLINE=
+"activity_festival_online"FESTIVAL_ONLINE_RESET="activity_festival_online_reset"ACTIVITY_LIMIT="activity_limit"
+ACTIVITY_STAR_LEVEL="starPlay_sign"ACTIVITY_STAR_CODE="starPlay_gift"ACTIVITY_RECHARGE_GIFT="activity_recharge_gift"
+ACTIVITY_TASK_COPY="activity_task_copy"ACTIVITY_TASK_DISCOVER="activity_task_discover"ACTIVITY_TASK_ARENA=
+"activity_task_arena"ACTIVITY_TASK_TOWER="activity_task_tower"ACTIVITY_TASK_SHOP="activity_task_shop"ACTIVITY_TASK_REBEL
+="activity_task_rebel"ACTIVITY_TASK_RANDARMY="activity_task_army"ACTIVITY_CAISHEN="activity_give_gold"
+ACTIVITY_MILLIONQUIZ="activity_smart_general"ACTIVITY_FESTIVAL1="festival_activity"ACTIVITY_FESTIVAL2=
+"festival_activity2"ACTIVITY_FESTIVAL3="festival_activity3"ACTIVITY_HAPPYLOTTERY="activity_happyLottery"
+ACTIVITY_CONTINUERECHARGE="activity_continue_recharge"ACTIVITY_SIGN_IN_JOY="activity_sign_in_joy"
+ACTIVITY_RECHARGE_REWARD="activity_recharge_reward"ACTIVITY_MINE="activity_mine"ACTIVITY_NEWYEAR=
+"activity_festival_newyear"ACTIVITY_FANPAIZI="activity_integral_draw"ACTIVITY_BIGWHEEL="activity_integral_wheel"
+ACTIVITY_BUSINESSMAN="activity_businessman"ACTIVITY_RETURN="activity_festival_return"ACTIVITY_PASS_CITY=
+"activity_pass_city"ACTIVITY_SIGN_IN_FESTIVAL="activity_signin_festival"ACTIVITY_FESTIVAL_YUANXIAO=
 "activity_festival_yuanxiao"ACTIVITY_FESTIVAL_REDBG="activity_festival_redbag"ACTIVITY_FESTIVAL_VALENTINE=
 "activity_festival_valentine"ACTIVITY_LIMIT_ARMRECUIT_CONFIG="armRecuit_config"ACTIVITY_EXCHANGE="activity_exchange"
 ACTIVITY_SEVENSTAR="activity_sevenstar"ACTIVITY_POWER="activity_power"ACTIVITY_MONTH_FUND="activity_month_fund"
@@ -282,9 +282,9 @@ STATE_2=2 STATE_3=3 STATE_4=4 BOX_STATE_1=1 BOX_STATE_2=2 BOX_STATE_3=3 end)_R("
 ...)module(...,const)RAFFLE_GOD_ID=1 RAFFLE_PER=1 RAFFLE_RESULT=2 RAFFLE_SIGNAL="one"RAFFLE_MULTILE="multile"
 RAFFLE_NEW_HERO="newhero"RAFFLE_NEW_ITEM="newItem"GODARM_GOLD_ATTR_MONOMER=1 GODARM_GOLD_ATTR_ALL=2 end)_R(
 "game/consts/GodArmRaffleConst",function(...)module(...,const)RAFFLE_GOD_ID=1 RAFFLE_PER=1 RAFFLE_RESULT=2 RAFFLE_SIGNAL
-="one"RAFFLE_MULTILE="multile"RAFFLE_NEW_HERO="newhero"RAFFLE_NEW_ITEM="newItem"end)_R("game/consts/GuideConst",function
-(...)module(...,const)FIRST_COPY_CHAPTER_ID=1000 FIRST_COPY_ID=100001 GUIDE_COPY_IDS={100101,100102,100103,100105,100106
-}GUIDE_ONCE_IDS={10001,10010,10201,10101,10301,10401,10501}NORMAL_FIRST_COPY_ID=100101 FIGHT_NUM_DELAY=30 end)_R(
+="one"RAFFLE_MULTILE="multile"RAFFLE_NEW_HERO="newhero"RAFFLE_NEW_ITEM="newItem"end)_R("game/consts/GuideConst",function(
+...)module(...,const)FIRST_COPY_CHAPTER_ID=1000 FIRST_COPY_ID=100001 GUIDE_COPY_IDS={100101,100102,100103,100105,100106}
+GUIDE_ONCE_IDS={10001,10010,10201,10101,10301,10401,10501}NORMAL_FIRST_COPY_ID=100101 FIGHT_NUM_DELAY=30 end)_R(
 "game/consts/HalidomConst",function(...)module(...,const)TYPE_NAME={lang("ui_1016"),lang("ui_791"),lang("ui_159"),lang(
 "translate_1650")}SYS_TYPE_1=1 SYS_TYPE_2=2 SYS_TYPE_3=3 SYS_TYPE_4=4 SYS_TYPE_5=5 SYS_TYPE_6=6 SYS_TYPE_7=7 SYS_TYPE_8=
 8 SYS_TYPE_9=9 UNION_CONDITION_TYPE_NUM=1 end)_R("game/consts/HeadFrameConst",function(...)module(...,const)
@@ -297,13 +297,13 @@ arm2Slot[Arm_6]=5 arm2Slot[Arm_5]=6 arm2Slot[Arm_7]=7 arm2Slot[Arm_8]=8 arm2Slot
 or a==Arm_2 or a==Arm_3 or a==Arm_4)then return true end return false end function isTreasure(a)if(a==Arm_5 or a==Arm_6)
 then return true end return false end function isAwake(a)if(a==Arm_7)then return true end return false end
 FORMATION_HERO_MAX=6 FORMATION_ARM_MAX=6 HERO_STAR_MAX=8 career_baihu=1 career_zhuque=2 career_xuanwu=3 career_qinglong=
-4 spiritAffixTypeMap={[1]={["name"]=lang("const_1"),["color"]="dc3737"},[2]={["name"]=lang("const_2"),["color"]="25a5ef"
-}}end)_R("game/consts/HeroPillConst",function(...)module(...,const)STATE_1=1 STATE_2=2 STATE_3=3 STATE_4=4 end)_R(
+4 spiritAffixTypeMap={[1]={["name"]=lang("const_1"),["color"]="dc3737"},[2]={["name"]=lang("const_2"),["color"]="25a5ef"}}
+end)_R("game/consts/HeroPillConst",function(...)module(...,const)STATE_1=1 STATE_2=2 STATE_3=3 STATE_4=4 end)_R(
 "game/consts/HeroUnionConst",function(...)module(...,const)UNION_TYPE_HERO_ALL=1 UNION_TYPE_EQUIP=2 UNION_TYPE_GODARM=3
 UNION_TYPE_HERO_CONDITION=4 end)_R("game/consts/HuntDeerConst",function(...)module(...,const)PER_PAGE_POINT=5
 TASK_TYPE_1=1 TASK_TYPE_2=2 STATUS_START=1 STATUS_COMPLETE=4 end)_R("game/consts/IconTipTypeConst",function(...)module(
-...,const)IconType_1=1 IconType_2=2 IconType_3=3 IconType_4=4 IconType_5=5 IconType_6=6 IconType_7=7 IconType_8=8 end)
-_R("game/consts/ItemConsts",function(...)module(...,const)ITEM_TYPE_NORMAL=1 ITEM_TYPE_DIRECT=2 ITEM_TYPE_GODARM_GEM=3
+...,const)IconType_1=1 IconType_2=2 IconType_3=3 IconType_4=4 IconType_5=5 IconType_6=6 IconType_7=7 IconType_8=8 end)_R(
+"game/consts/ItemConsts",function(...)module(...,const)ITEM_TYPE_NORMAL=1 ITEM_TYPE_DIRECT=2 ITEM_TYPE_GODARM_GEM=3
 ITEM_TYPE_RANDGIFT=25 ITEM_TYPE_PILL=24 ITEM_TYPE_HEROFRAGMENT=4 ITEM_TYPE_ARM=5 ITEM_TYPE_TREASURE=8
 ITEM_TYPE_TREASUREFRAGMENT=6 ITEM_TYPE_FRAGMENT=7 ITEM_TYPE_AWAKE=9 ITEM_TYPE_AWAKE_FRAGMENT=10 ITEM_TYPE_SPIRIT=11
 ITEM_TYPE_PET=12 ITEM_TYPE_PET_FRAGMENT=13 ITEM_TYPE_GOD=14 ITEM_TYPE_GOD_FRAGMENT=15 ITEM_TYPE_GOD_ANIMAL=16
@@ -511,10 +511,10 @@ TARGET_TYPE_IDS[11]=TARGET_TYPE_DAYTASK TARGET_TYPE_IDS[12]=TARGET_TYPE_ACHIEVEM
 TARGET_TYPE_CELEBRITY TARGET_TYPE_IDS[14]=TARGET_TYPE_HANDBOOK TARGET_TYPE_IDS[15]=TARGET_TYPE_HANDBOOK_ID
 TARGET_TYPE_IDS[16]=TARGET_TYPE_BAG TARGET_TYPE_IDS[17]=TARGET_TYPE_ITEM_BAG TARGET_TYPE_IDS[18]=TARGET_TYPE_BAG_END
 TARGET_TYPE_IDS[19]=TARGET_TYPE_HERO_STRONGTH TARGET_TYPE_IDS[20]=TARGET_TYPE_HERO_PROGRESS TARGET_TYPE_IDS[21]=
-TARGET_TYPE_HERO_DEVELOP TARGET_TYPE_IDS[22]=TARGET_TYPE_HERO_SWORN TARGET_TYPE_IDS[23]=TARGET_TYPE_LEVY TARGET_TYPE_IDS
-[24]=TARGET_TYPE_AFFAIRE TARGET_TYPE_IDS[25]=TARGET_TYPE_PLUNDER TARGET_TYPE_IDS[26]=TARGET_TYPE_DRINK TARGET_TYPE_IDS[
-27]=TARGET_TYPE_TAVERN TARGET_TYPE_IDS[28]=TARGET_TYPE_POSITION TARGET_TYPE_IDS[29]=TARGET_TYPE_REFINERY TARGET_TYPE_IDS
-[30]=TARGET_TYPE_REBORN TARGET_TYPE_IDS[31]=TARGET_TYPE_SMITHY_FORGE TARGET_TYPE_IDS[32]=TARGET_TYPE_BUILDING_LIST
+TARGET_TYPE_HERO_DEVELOP TARGET_TYPE_IDS[22]=TARGET_TYPE_HERO_SWORN TARGET_TYPE_IDS[23]=TARGET_TYPE_LEVY TARGET_TYPE_IDS[
+24]=TARGET_TYPE_AFFAIRE TARGET_TYPE_IDS[25]=TARGET_TYPE_PLUNDER TARGET_TYPE_IDS[26]=TARGET_TYPE_DRINK TARGET_TYPE_IDS[27]
+=TARGET_TYPE_TAVERN TARGET_TYPE_IDS[28]=TARGET_TYPE_POSITION TARGET_TYPE_IDS[29]=TARGET_TYPE_REFINERY TARGET_TYPE_IDS[30]
+=TARGET_TYPE_REBORN TARGET_TYPE_IDS[31]=TARGET_TYPE_SMITHY_FORGE TARGET_TYPE_IDS[32]=TARGET_TYPE_BUILDING_LIST
 TARGET_TYPE_IDS[33]=TARGET_TYPE_TOWN TARGET_TYPE_IDS[34]=TARGET_TYPE_MAINBASE_LEVY TARGET_TYPE_IDS[35]=
 TARGET_TYPE_MAINBASE_AFFAIR TARGET_TYPE_IDS[36]=TARGET_TYPE_WORKSHOP_MAKE TARGET_TYPE_IDS[37]=TARGET_TYPE_LEGION_JOIN
 TARGET_TYPE_IDS[38]=TARGET_TYPE_LEGION_2 TARGET_TYPE_IDS[39]=TARGET_TYPE_LEGION_4 TARGET_TYPE_IDS[40]=
@@ -538,8 +538,8 @@ TARGET_TYPE_JIANGXIN TARGET_TYPE_IDS[82]=TARGET_TYPE_BUYCOIN TARGET_TYPE_IDS[83]
 TARGET_TYPE_IDS[84]=TARGET_TYPE_OPENFUNC TARGET_TYPE_IDS[85]=TARGET_TYPE_7DAY_ACTIVITY_2 TARGET_TYPE_IDS[86]=
 TARGET_TYPE_FIRST_GIFT TARGET_TYPE_IDS[87]=TARGET_TYPE_SWAP TARGET_TYPE_IDS[88]=TARGET_TYPE_ELITE_CHAPTER_SELECT
 TARGET_TYPE_IDS[89]=TARGET_TYPE_ELITE_COPY TARGET_TYPE_IDS[90]=TARGET_TYPE_RAFFLE_VIP TARGET_TYPE_IDS[91]=
-TARGET_TYPE_DEL_FEEDBACK TARGET_TYPE_IDS[92]=TARGET_TYPE_ACT_STAR TARGET_TYPE_IDS[93]=TARGET_TYPE_MAMMON TARGET_TYPE_IDS
-[94]=TARGET_TYPE_BOSS TARGET_TYPE_IDS[95]=TARGET_TYPE_SPIRIT_BAG TARGET_TYPE_IDS[96]=TARGET_TYPE_PREY_SPIRIT
+TARGET_TYPE_DEL_FEEDBACK TARGET_TYPE_IDS[92]=TARGET_TYPE_ACT_STAR TARGET_TYPE_IDS[93]=TARGET_TYPE_MAMMON TARGET_TYPE_IDS[
+94]=TARGET_TYPE_BOSS TARGET_TYPE_IDS[95]=TARGET_TYPE_SPIRIT_BAG TARGET_TYPE_IDS[96]=TARGET_TYPE_PREY_SPIRIT
 TARGET_TYPE_IDS[97]=TARGET_TYPE_FESTIVAL_ACTIVITY_PANEL TARGET_TYPE_IDS[98]=TARGET_TYPE_GUILD_COPY_SELECT
 TARGET_TYPE_IDS[99]=TARGET_TYPE_GUILD_BATTLE_MAP_SCENE TARGET_TYPE_IDS[100]=TARGET_TYPE_ARENACS TARGET_TYPE_IDS[101]=
 TARGET_TYPE_PET_BAG TARGET_TYPE_IDS[102]=TARGET_TYPE_PASS_CITY TARGET_TYPE_IDS[103]=TARGET_TYPE_INNER_BROWSER
@@ -570,8 +570,8 @@ TARGET_TYPE_IDS[159]=TARGET_TYPE_BROCHURE_UPGRADE TARGET_TYPE_IDS[160]=TARGET_TY
 TARGET_TYPE_ACTIVITY_LOGIN_REWARD_RETURN TARGET_TYPE_IDS[162]=TARGET_TYPE_HUNTDEER TARGET_TYPE_IDS[163]=
 TARGET_TYPE_HALIDOM_SYS TARGET_TYPE_IDS[164]=TARGET_TYPE_GEM_BAG TARGET_TYPE_IDS[165]=TARGET_TYPE_7DAY_ACTIVITY_3
 TARGET_TYPE_IDS[166]=TARGET_SOUL_GENERAL TARGET_TYPE_IDS[167]=TARGET_HERO_DRESS_BOOK TARGET_TYPE_IDS[168]=
-TARGET_HERO_GOLD_TASK TARGET_TYPE_IDS[169]=TARGET_BABEL_TOWER TARGET_TYPE_IDS[170]=TARGET_3K_CELEBRATION TARGET_TYPE_IDS
-[171]=TARGET_DISCOVER_ELITE TARGET_TYPE_IDS[172]=TARGET_TEAM_BATTLE_CS TARGET_TYPE_IDS[173]=TARGET_TEAM_BATTLE_CS_INVITE
+TARGET_HERO_GOLD_TASK TARGET_TYPE_IDS[169]=TARGET_BABEL_TOWER TARGET_TYPE_IDS[170]=TARGET_3K_CELEBRATION TARGET_TYPE_IDS[
+171]=TARGET_DISCOVER_ELITE TARGET_TYPE_IDS[172]=TARGET_TEAM_BATTLE_CS TARGET_TYPE_IDS[173]=TARGET_TEAM_BATTLE_CS_INVITE
 TARGET_TYPE_IDS[174]=TARGET_TYPE_FESTIVAL_CEREMONY TARGET_TYPE_IDS[175]=TARGET_PILL_COPY TARGET_TYPE_IDS[176]=
 TARGET_ACT_MONSTER_NIAN TARGET_TYPE_IDS[177]=TARGET_TWINS_BATTLE TARGET_TYPE_IDS[178]=TARGET_BINGFU TARGET_TYPE_IDS[179]
 =TARGET_TWINS_BATTLE_INVITE TARGET_TYPE_IDS[180]=TARGET_TK_CEREMONY TARGET_TYPE_IDS[181]=TARGET_JOINTSKILL_COPY
@@ -736,7 +736,8 @@ CS_DECOMPOSE_REBORNSPIRIT="refinery.rebornSpirit"CS_REFINERY_REFINERYARMFRAGMENT
 CS_REFINERY_REFINERYSOUL="refinery.refinerySoul"CS_DECOMPOSE_REFINERYGODANIMAL="refinery.refineryGodAnimal"
 CS_DECOMPOSE_REBORNGODANIMAL="refinery.rebornGodAnimal"CS_COMPOSE_TREASURE="exchange.composeTreasure"
 CS_DECOMPOSE_REFINERYTOPANIMAL="refinery.refineryTopAnimal"CS_DECOMPOSE_REBORNTOPANIMAL="refinery.rebornTopAnimal"
-CS_GET_MAIL_DETAIL="mail.getMailDetail"CS_ARENA_FETCH_CHALLENGE_NUM_REWARD="arena.fetchChallengeNumReward"CS_GET_MAIL_DATA="mail.getMailBoxList"CS_MAIL_READALLMAIL="mail.readAllMail"SC_NEWMAIL="re.mail.newMail"CS_SEND_MAIL=
+CS_GET_MAIL_DETAIL="mail.getMailDetail"CS_ARENA_FETCH_CHALLENGE_NUM_REWARD="arena.fetchChallengeNumReward"
+CS_GET_MAIL_DATA="mail.getMailBoxList"CS_MAIL_READALLMAIL="mail.readAllMail"SC_NEWMAIL="re.mail.newMail"CS_SEND_MAIL=
 "mail.sendMail"CS_GET_BATTLEINFO="battle.testGetBattleInfo"CS_GET_USER_DATA="cs.userdata"CS_ARENA_GET_BASE_DATA=
 "arena.getBaseData"CS_ARENA_BUY_CHALLENGE_TIMES="arena.buyChallengeTimes"CS_ARENA_CHALLENGE="arena.challenge"
 CS_ARENA_ENTARN_ARENA="arena.enterArena"CS_ARENA_QUICK_CHALLENGE="arena.quickChallenge"CS_ARENA_SEND_RANK_REWARD=
@@ -2282,35 +2283,35 @@ LV_TYPE="LV"VIP_TYPE="VIP"BATTLE_TYPE="battle"LV_BIG_TYPE="biglv"BIG_VIP="bigvip
 "baoji"FIGHT_ZONGSHANGHAI="zongshanghai"FIGHT_ZHILIAO="zhiliao"STRENGTH_LEVEL="qianghua"BATTLE_BIG_TYPE="bigbattle"
 ONLINE_TIME_TYPE="zaixian"JING_LIAN="jinglian"BOSS_TYPE="boss"LICAI_NUM="licaiNum"QUICKEN_NUM="quicken"
 QUICKEN_WINDOW_NUM="quicken_window"PUBLIC_WORD_FORWARD="public_word_forward"CHESS_WIN_NUM="chessWinNum"CHESS_LOSE_NUM=
-"chessLoseNum"BONFIRE="bonfire"end)_R("game/consts/OffLegionConst",function(...)module(...,const)BATTLE_WEEK={2,7}end)
-_R("game/consts/OpenSwitchConst",function()return function(...)module(...,const)NODE_1=1 NODE_2=2 NODE_3=3 NODE_4=4
-NODE_5=5 NODE_6=6 NODE_7=7 NODE_8=8 NODE_9=9 NODE_10=10 NODE_11=11 NODE_12=12 NODE_13=13 NODE_14=14 NODE_15=15 NODE_16=
-16 NODE_17=17 NODE_18=18 NODE_19=19 NODE_20=20 NODE_21=21 NODE_22=22 NODE_23=23 NODE_24=24 NODE_25=25 NODE_26=26 NODE_27
-=27 NODE_28=28 NODE_29=29 NODE_30=30 NODE_31=31 NODE_32=32 NODE_33=33 NODE_34=34 NODE_35=35 NODE_36=36 NODE_37=37
-NODE_38=38 NODE_39=39 NODE_40=40 NODE_41=41 NODE_42=42 NODE_43=43 NODE_44=44 NODE_45=45 NODE_46=46 NODE_47=47 NODE_48=48
-NODE_49=49 NODE_50=50 NODE_51=51 NODE_52=52 NODE_53=53 NODE_54=54 NODE_55=55 NODE_56=56 NODE_57=57 NODE_58=58 NODE_59=59
-NODE_60=60 NODE_61=61 NODE_62=62 NODE_63=63 NODE_64=64 NODE_65=65 NODE_66=66 NODE_67=67 NODE_68=68 NODE_69=69 NODE_70=70
-NODE_72=72 NODE_73=73 NODE_74=74 NODE_75=75 NODE_76=76 NODE_77=77 NODE_78=78 NODE_79=79 NODE_80=80 NODE_81=81 NODE_82=82
-NODE_84=84 NODE_85=85 NODE_83=83 NODE_86=86 NODE_87=87 NODE_88=88 NODE_89=89 NODE_91=91 NODE_92=92 NODE_93=93 NODE_94=94
-NODE_96=96 NODE_97=97 NODE_98=98 NODE_99=99 NODE_100=100 NODE_101=101 NODE_102=102 NODE_105=105 NODE_106=106 NODE_108=
-108 NODE_109=109 NODE_110=110 NODE_111=111 NODE_112=112 NODE_113=113 NODE_114=114 NODE_115=115 NODE_116=116 NODE_117=117
-NODE_118=118 NODE_119=119 NODE_120=120 NODE_121=121 NODE_122=122 NODE_123=123 NODE_124=124 NODE_125=125 NODE_126=126
-NODE_127=127 NODE_128=128 NODE_130=130 NODE_131=131 NODE_132=132 NODE_133=133 NODE_135=135 NODE_136=136 NODE_137=137
-NODE_138=138 NODE_139=139 NODE_140=140 NODE_141=141 NODE_142=142 NODE_143=143 NODE_144=144 NODE_145=145 NODE_147=147
-NODE_146=146 NODE_148=148 NODE_150=150 NOTE_149=149 NODE_149=149 NODE_151=151 NOTE_152=152 NODE_153=153 NODE_154=154
-NODE_155=155 NODE_156=156 NODE_157=157 NODE_158=158 NODE_159=159 NODE_160=160 NODE_161=161 NODE_162=162 NODE_163=163
-NODE_164=164 NODE_165=165 NODE_166=166 NODE_167=167 NODE_168=168 NODE_170=170 NODE_172=172 NODE_173=173 NODE_175=175
-NODE_176=176 NODE_177=177 NODE_179=179 NODE_180=180 NODE_181=181 NODE_182=182 NODE_183=183 NODE_185=185 NODE_186=186
-NODE_187=187 NODE_188=188 NODE_189=189 NODE_190=190 NODE_191=191 NODE_192=192 NODE_193=193 NODE_194=194 NODE_195=195
-NODE_197=197 NODE_196=196 NODE_198=198 NODE_199=199 NODE_200=200 NODE_201=201 NODE_202=202 NODE_203=203 NODE_204=204
-NODE_205=205 NODE_206=206 NODE_207=207 NODE_208=208 NODE_209=209 NODE_210=210 NODE_213=213 NODE_214=214 NODE_216=216
-NODE_217=217 NODE_218=218 NODE_220=220 NODE_221=221 NODE_223=223 NODE_225=225 NODE_226=226 NODE_227=227 NODE_228=228
-NODE_229=229 NODE_230=230 NODE_231=231 NODE_232=232 NODE_235=235 NODE_236=236 NODE_237=237 NODE_239=239 NODE_240=240
-NODE_241=241 NODE_242=242 NODE_243=243 NODE_244=244 NODE_245=245 NODE_246=246 NODE_248=248 NODE_252=252 NODE_247=247
-NODE_253=253 NODE_255=255 NODE_257=257 NODE_258=258 NODE_259=259 NODE_260=260 NODE_261=261 NODE_262=262 NODE_263=263
-NODE_264=264 NODE_265=265 NODE_266=266 NODE_267=267 NODE_268=268 NODE_270=270 NODE_271=271 NODE_272=272 NODE_275=275 end
-end,true)_R("game/consts/PanelNameConst",function(...)module(...,const)testPanel="game.modules.test.TestPanel"
-testModelPanel="game.modules.bag.TestModelPanel"testFightPanel="game.modules.test.TestFightPanel"fightNumberPanel=
+"chessLoseNum"BONFIRE="bonfire"end)_R("game/consts/OffLegionConst",function(...)module(...,const)BATTLE_WEEK={2,7}end)_R(
+"game/consts/OpenSwitchConst",function()return function(...)module(...,const)NODE_1=1 NODE_2=2 NODE_3=3 NODE_4=4 NODE_5=
+5 NODE_6=6 NODE_7=7 NODE_8=8 NODE_9=9 NODE_10=10 NODE_11=11 NODE_12=12 NODE_13=13 NODE_14=14 NODE_15=15 NODE_16=16
+NODE_17=17 NODE_18=18 NODE_19=19 NODE_20=20 NODE_21=21 NODE_22=22 NODE_23=23 NODE_24=24 NODE_25=25 NODE_26=26 NODE_27=27
+NODE_28=28 NODE_29=29 NODE_30=30 NODE_31=31 NODE_32=32 NODE_33=33 NODE_34=34 NODE_35=35 NODE_36=36 NODE_37=37 NODE_38=38
+NODE_39=39 NODE_40=40 NODE_41=41 NODE_42=42 NODE_43=43 NODE_44=44 NODE_45=45 NODE_46=46 NODE_47=47 NODE_48=48 NODE_49=49
+NODE_50=50 NODE_51=51 NODE_52=52 NODE_53=53 NODE_54=54 NODE_55=55 NODE_56=56 NODE_57=57 NODE_58=58 NODE_59=59 NODE_60=60
+NODE_61=61 NODE_62=62 NODE_63=63 NODE_64=64 NODE_65=65 NODE_66=66 NODE_67=67 NODE_68=68 NODE_69=69 NODE_70=70 NODE_72=72
+NODE_73=73 NODE_74=74 NODE_75=75 NODE_76=76 NODE_77=77 NODE_78=78 NODE_79=79 NODE_80=80 NODE_81=81 NODE_82=82 NODE_84=84
+NODE_85=85 NODE_83=83 NODE_86=86 NODE_87=87 NODE_88=88 NODE_89=89 NODE_91=91 NODE_92=92 NODE_93=93 NODE_94=94 NODE_96=96
+NODE_97=97 NODE_98=98 NODE_99=99 NODE_100=100 NODE_101=101 NODE_102=102 NODE_105=105 NODE_106=106 NODE_108=108 NODE_109=
+109 NODE_110=110 NODE_111=111 NODE_112=112 NODE_113=113 NODE_114=114 NODE_115=115 NODE_116=116 NODE_117=117 NODE_118=118
+NODE_119=119 NODE_120=120 NODE_121=121 NODE_122=122 NODE_123=123 NODE_124=124 NODE_125=125 NODE_126=126 NODE_127=127
+NODE_128=128 NODE_130=130 NODE_131=131 NODE_132=132 NODE_133=133 NODE_135=135 NODE_136=136 NODE_137=137 NODE_138=138
+NODE_139=139 NODE_140=140 NODE_141=141 NODE_142=142 NODE_143=143 NODE_144=144 NODE_145=145 NODE_147=147 NODE_146=146
+NODE_148=148 NODE_150=150 NOTE_149=149 NODE_149=149 NODE_151=151 NOTE_152=152 NODE_153=153 NODE_154=154 NODE_155=155
+NODE_156=156 NODE_157=157 NODE_158=158 NODE_159=159 NODE_160=160 NODE_161=161 NODE_162=162 NODE_163=163 NODE_164=164
+NODE_165=165 NODE_166=166 NODE_167=167 NODE_168=168 NODE_170=170 NODE_172=172 NODE_173=173 NODE_175=175 NODE_176=176
+NODE_177=177 NODE_179=179 NODE_180=180 NODE_181=181 NODE_182=182 NODE_183=183 NODE_185=185 NODE_186=186 NODE_187=187
+NODE_188=188 NODE_189=189 NODE_190=190 NODE_191=191 NODE_192=192 NODE_193=193 NODE_194=194 NODE_195=195 NODE_197=197
+NODE_196=196 NODE_198=198 NODE_199=199 NODE_200=200 NODE_201=201 NODE_202=202 NODE_203=203 NODE_204=204 NODE_205=205
+NODE_206=206 NODE_207=207 NODE_208=208 NODE_209=209 NODE_210=210 NODE_213=213 NODE_214=214 NODE_216=216 NODE_217=217
+NODE_218=218 NODE_220=220 NODE_221=221 NODE_223=223 NODE_225=225 NODE_226=226 NODE_227=227 NODE_228=228 NODE_229=229
+NODE_230=230 NODE_231=231 NODE_232=232 NODE_235=235 NODE_236=236 NODE_237=237 NODE_239=239 NODE_240=240 NODE_241=241
+NODE_242=242 NODE_243=243 NODE_244=244 NODE_245=245 NODE_246=246 NODE_248=248 NODE_252=252 NODE_247=247 NODE_253=253
+NODE_255=255 NODE_257=257 NODE_258=258 NODE_259=259 NODE_260=260 NODE_261=261 NODE_262=262 NODE_263=263 NODE_264=264
+NODE_265=265 NODE_266=266 NODE_267=267 NODE_268=268 NODE_270=270 NODE_271=271 NODE_272=272 NODE_275=275 end end,true)_R(
+"game/consts/PanelNameConst",function(...)module(...,const)testPanel="game.modules.test.TestPanel"testModelPanel=
+"game.modules.bag.TestModelPanel"testFightPanel="game.modules.test.TestFightPanel"fightNumberPanel=
 "game.battle.test.FightNumberPanel"mainPanel="game.modules.main.MainPanel"mainLeoTestPanel=
 "game.modules.main.MainLeoTestPanel"taskPanel="game.modules.task.TaskPanel"taskBoxRewardPanel=
 "game.modules.task.TaskBoxRewardPanel"gainItemListInfoPanel="game.modules.uiModule.GainItemListInfoPanel"
@@ -2351,17 +2352,15 @@ heroInfoTips="ui.itemsTipsUI.hero.HeroInfoTips"itemInfoPopPanel="ui.itemsTipsUI.
 "ui.itemsTipsUI.spirit.SpiritPopPanel"changeHeadFramePanel="game.modules.headFrame.ChangeHeadFramePanel"userInfoPanel=
 "game.modules.userInfo.UserInfoPanel"userChangeHeadPanel="game.modules.userInfo.UserChangeHeadPanel"userChangeNamePanel=
 "game.modules.userInfo.UserChangeNamePanel"userQuanxianPanel="game.modules.userInfo.UserQuanxianPanel"
-userQuanxianTipsPanel="game.modules.userInfo.UserQuanxianTipsPanel"levyCopperPanel=
-"game.modules.main.maininterfaceUI.LevyCopperPanel"imageCropperPanel="game.modules.userInfo.ImageCropperPanel"
-friendPanel="game.modules.friend.FriendPanel"friendSeekPanel="game.modules.friend.FriendSeekPanel"friendMessagePanel=
-"game.modules.friend.FriendMessagePanel"friendMorePanel="game.modules.friend.FriendMorePanel"friendRecommendItem=
-"game.modules.friend.FriendRecommendItem"chatPanel="game.modules.chat.ChatPanel"chatFacePanel=
-"game.modules.chat.ChatFacePanel"chatPlayerDetail="game.modules.chat.ChatPlayerDetail"chatCheckQuestionPanel=
-"game.modules.chat.ChatCheckQuestionPanel"envelopeSendPanel="game.modules.envelope.EnvelopeSendPanel"envelopeOpenPanel=
-"game.modules.envelope.EnvelopeOpenPanel"envelopeEmptyPanel="game.modules.envelope.EnvelopeEmptyPanel"
-envelopeFetchListPanel="game.modules.envelope.EnvelopeFetchListPanel"gameMasterPanel=
-"game.modules.gameMaster.GameMasterPanel"rebelPropPanel="game.modules.rebel.RebelPropPanel"bossAppearPanel=
-"ui.BossAppearPanel"rebelAppearPanel="game.modules.rebel.RebelAppearPanel"rebelCoinRewardPanel=
+userQuanxianTipsPanel="game.modules.userInfo.UserQuanxianTipsPanel"imageCropperPanel=
+"game.modules.userInfo.ImageCropperPanel"friendPanel="game.modules.friend.FriendPanel"friendSeekPanel=
+"game.modules.friend.FriendSeekPanel"friendMessagePanel="game.modules.friend.FriendMessagePanel"friendMorePanel=
+"game.modules.friend.FriendMorePanel"friendRecommendItem="game.modules.friend.FriendRecommendItem"chatPanel=
+"game.modules.chat.ChatPanel"chatFacePanel="game.modules.chat.ChatFacePanel"envelopeSendPanel=
+"game.modules.envelope.EnvelopeSendPanel"envelopeOpenPanel="game.modules.envelope.EnvelopeOpenPanel"envelopeEmptyPanel=
+"game.modules.envelope.EnvelopeEmptyPanel"envelopeFetchListPanel="game.modules.envelope.EnvelopeFetchListPanel"
+gameMasterPanel="game.modules.gameMaster.GameMasterPanel"rebelPropPanel="game.modules.rebel.RebelPropPanel"
+bossAppearPanel="ui.BossAppearPanel"rebelAppearPanel="game.modules.rebel.RebelAppearPanel"rebelCoinRewardPanel=
 "game.modules.rebel.RebelCoinRewardPanel"rebelFetchRewardPanel="game.modules.rebel.RebelFetchRewardPanel"
 rebelAllRebelRewardPanel="game.modules.rebel.RebelAllRebelRewardPanel"formationHeroChoose=
 "game.modules.heroFormation.HeroChoosePanel"formationHeroDetail="game.modules.heroFormation.HeroDetailPanel"
@@ -2378,24 +2377,23 @@ formationHeroUnion="game.modules.heroFormation.HeroUnionPanel"heroConditionUnion
 heroEvaluateInput="game.modules.heroFormation.HeroEvaluateInputPanel"godAnimalChoosePanel=
 "game.modules.heroFormation.GodAnimalChoosePanel"topAnimalChoosePanel="game.modules.heroFormation.TopAnimalChoosePanel"
 formationPanel="game.modules.formation.FormationPanel"armDetail="game.modules.arm.ArmDetailPanel"armSelect=
-"game.modules.arm.ArmSelectPanel"armExtMain="game.modules.arm.ArmExtMainPanel"awakeExtMain=
-"game.modules.arm.AwakeExtMainPanel"baoWuMaterial="game.modules.arm.TreasureMaterialPanel"baoWuQuickStrengthPanel=
-"game.modules.arm.BaoWuQuickStrengthPanel"awakeArmAdvance="game.modules.arm.component.AwakeArmAdvancePanel"
-awakeArmAdvanceOk="game.modules.arm.component.AwakeArmAdvanceOkPanel"armUnlockGiftOkPanel=
+"game.modules.arm.ArmSelectPanel"armExtMain="game.modules.arm.ArmExtMainPanel"baoWuMaterial=
+"game.modules.arm.TreasureMaterialPanel"baoWuQuickStrengthPanel="game.modules.arm.BaoWuQuickStrengthPanel"
+awakeArmAdvance="game.modules.arm.component.AwakeArmAdvancePanel"awakeArmAdvanceOk=
+"game.modules.arm.component.AwakeArmAdvanceOkPanel"armUnlockGiftOkPanel=
 "game.modules.arm.component.ArmUnlockGiftOkPanel"awakeExchange="game.modules.arm.component.AwakeExchangePanel"
 awakeAdvanceTip="game.modules.arm.component.AwakeAdvanceTip"awakeAdvanceTip2=
 "game.modules.arm.component.AwakeAdvanceTip2"armMaster="game.modules.armMaster.ArmMasterPanel"armMasterOk=
 "game.modules.armMaster.ArmMasterOkPanel"armOpenMasterOkPanel="game.modules.arm.component.ArmOpenMasterOkPanel"
 dialogPanel="game.modules.dialog.DialogPanel"mailPanel="game.modules.mail.MailPanel"mailSendPanel=
 "game.modules.mail.MailSendPanel"consolePanel="game.modules.console.ConsolePanel"console2Panel=
-"game.modules.console.Console2Panel"arenaDuelPanel="game.modules.arena.ArenaDuelPanel"arenaReportPanel=
-"game.modules.arena.ArenaReportPanel"arenaMChallengePanel="game.modules.arena.ArenaMChallengePanel"
-arenaHighPositionPanel="game.modules.arena.ArenaHighPositionPanel"arenaNumRewardPanel=
-"game.modules.arena.ArenaNumRewardPanel"arenaQuickChallengePanel="game.modules.arena.ArenaQuickChallengePanel"
-arenaCsReportPanel="game.modules.arenaCs.ArenaCsReportPanel"arenaCsRewardPrePanel=
-"game.modules.arenaCs.ArenaCsRewardPrePanel"arenaCsAccountPanel="game.modules.arenaCs.ArenaCsAccountPanel"
-arenaCsBuyNumPanel="game.modules.arenaCs.ArenaCsBuyNumPanel"arenaCsFetchRewardPanel=
-"game.modules.arenaCs.ArenaCsFetchRewardPanel"steryShopOpenPanel=
+"game.modules.console.Console2Panel"arenaDuelPanel="game.modules.arena.ArenaDuelPanel"arenaMChallengePanel=
+"game.modules.arena.ArenaMChallengePanel"arenaHighPositionPanel="game.modules.arena.ArenaHighPositionPanel"
+arenaNumRewardPanel="game.modules.arena.ArenaNumRewardPanel"arenaQuickChallengePanel=
+"game.modules.arena.ArenaQuickChallengePanel"arenaCsReportPanel="game.modules.arenaCs.ArenaCsReportPanel"
+arenaCsRewardPrePanel="game.modules.arenaCs.ArenaCsRewardPrePanel"arenaCsAccountPanel=
+"game.modules.arenaCs.ArenaCsAccountPanel"arenaCsBuyNumPanel="game.modules.arenaCs.ArenaCsBuyNumPanel"
+arenaCsFetchRewardPanel="game.modules.arenaCs.ArenaCsFetchRewardPanel"steryShopOpenPanel=
 "game.modules.shop.steryShop.steryOpen.SteryShopOpenPanel"shopRefreshTip=
 "game.modules.shop.components.refreshTip.ShopRefreshTip"shopBuyTip="game.modules.shop.components.buyTip.ShopBuyTip"
 shopRewardTip="game.modules.shop.components.rewardTip.ShopRewardTip"shopLinkPanel=
@@ -2473,31 +2471,14 @@ copySweepPanel="game.modules.copy.copySweep.CopySweepPanel"copyOneKeySweepConfig
 copySuccessPanel="game.modules.copy.copyEnd.CopySuccessPanel"copyFailPanel="game.modules.copy.copyEnd.CopyFailPanel"
 copyBoxRewardPanel="game.modules.copy.copyPanel.CopyBoxRewardPanel"copyPointBoxRewardPanel=
 "game.modules.copy.copyPanel.CopyPointBoxRewardPanel"copyPassPanel="game.modules.copy.copyPass.CopyPassPanel"
-copyFresherRewardPanel="game.modules.copy.CopyFresherRewardPanel"mainBaseUpgradePanel=
-"game.modules.town.components.mainbase.MainBaseUpgradePanel"townCommonBuildingUpgradePanel=
-"game.modules.town.components.commonBuilding.TownCommonBuildingUpgradePanel"marketUpgradePanel=
-"game.modules.town.components.market.MarketUpgradePanel"smithyUpgradePanel=
-"game.modules.town.components.smithy.SmithyUpgradePanel"workShopUpgradePanel=
-"game.modules.town.components.workshop.WorkShopUpgradePanel"workShopChangeItemPanel=
-"game.modules.town.components.workshop.WorkShopChangeItemPanel"townProducePanel=
-"game.modules.town.components.workshop.TownProducePanel"trainingSiteUpgradePanel=
-"game.modules.town.components.trainingsite.TrainingSiteUpgradePanel"townTrainingPanel=
-"game.modules.town.components.trainingsite.TownTrainingPanel"townTrainingHeroChoicePanel=
-"game.modules.town.components.trainingsite.TownTrainingHeroChoicePanel"townLevyPanel=
-"game.modules.town.components.mainbase.TownLevyPanel"townAffairPanel=
+copyFresherRewardPanel="game.modules.copy.CopyFresherRewardPanel"townAffairPanel=
 "game.modules.town.components.mainbase.TownAffairPanel"townBuildingListPanel=
-"game.modules.town.components.buildList.TownBuildingListPanel"plunderPanel=
-"game.modules.town.components.plunder.PlunderPanel"plunderReportPanel=
-"game.modules.town.components.plunder.PlunderReportPanel"plunderNoticePanel=
-"game.modules.town.components.plunder.PlunderNoticePanel"monsterPanel="game.modules.monster.MonsterPanel"
-monsterAlertPanel="game.modules.monster.MonsterAlertPanel"defencePanel=
-"game.modules.town.components.defence.DefencePanel"rewardPanel="game.modules.reward.RewardPanel"rewardShowPanel=
-"game.modules.reward.RewardShowPanel"tradePreparePanel="game.modules.trade.TradePreparePanel"tradeFriendPanel=
-"game.modules.trade.TradeFriendPanel"tradeReportPanel="game.modules.trade.TradeReportPanel"tradeRobPanel=
-"game.modules.trade.TradeRobPanel"vipPanel="game.modules.vip.VipPanel"vipFirstPanel=
-"game.modules.vip.VipFirstRechargePanel"vipCheckPanel="game.modules.vip.VipCheckPanel"activityPanel=
-"game.modules.activity.ActivityPanel"actSevenDayPanel="game.modules.activitySevenDay.ActSevenDayPanel"
-actSevenDayDetailsPanel="game.modules.activitySevenDay.ActSevenDayDetailsPanel"actSevenDayPreviewPanel=
+"game.modules.town.components.buildList.TownBuildingListPanel"monsterPanel="game.modules.monster.MonsterPanel"
+monsterAlertPanel="game.modules.monster.MonsterAlertPanel"rewardPanel="game.modules.reward.RewardPanel"vipPanel=
+"game.modules.vip.VipPanel"vipFirstPanel="game.modules.vip.VipFirstRechargePanel"vipCheckPanel=
+"game.modules.vip.VipCheckPanel"activityPanel="game.modules.activity.ActivityPanel"actSevenDayPanel=
+"game.modules.activitySevenDay.ActSevenDayPanel"actSevenDayDetailsPanel=
+"game.modules.activitySevenDay.ActSevenDayDetailsPanel"actSevenDayPreviewPanel=
 "game.modules.activitySevenDay.preview.ActSevenDayPreviewPanel"actSevenDayTwoPanel=
 "game.modules.actSevenDayTwo.ActSevenDayTwoPanel"actSevenDayTwoPreviewPanel=
 "game.modules.actSevenDayTwo.preview.ActSevenDayTwoPreviewPanel"activitySharePopup=
@@ -2516,20 +2497,15 @@ actSevenDayDetailsPanel="game.modules.activitySevenDay.ActSevenDayDetailsPanel"a
 "game.modules.story.storyDialog.StoryDialogPanel"storyEventSelectPanel=
 "game.modules.story.eventSelect.StoryEventSelectPanel"storySpecialTextPanel=
 "game.modules.story.specialText.StorySpecialTextPanel"storyPlayMotionPanel=
-"game.modules.story.playMotion.StoryPlayMotionPanel"menuPanel="game.modules.menu.MenuPanel"menuBindPanel=
-"game.modules.menu.panel.MenuBindPanel"menuBindRewardPanel="game.modules.menu.panel.MenuBindRewardPanel"menuCodePanel=
-"game.modules.menu.panel.MenuCodePanel"menuOutPanel="game.modules.menu.panel.MenuOutPanel"menuPushPanel=
-"game.modules.menu.panel.MenuPushPanel"menuSharePanel="game.modules.menu.panel.MenuSharePanel"menuStrategyPanel=
-"game.modules.menu.panel.MenuStrategyPanel"menuWeiboPanel="game.modules.menu.panel.MenuWeiboPanel"legionCreatePanel=
-"game.modules.legion.LegionCreatePanel"legionJoinPanel="game.modules.legion.join.LegionJoinPanel"legionBasePanel=
-"game.modules.legion.LegionBasePanel"legionJiTianPanel="game.modules.legion.building.LegionJiTianPanel"
-legionBuildPopPanel="game.modules.legion.building.LegionBuildPopPanel"legionMemberPanel=
-"game.modules.legion.info.LegionMemberPanel"legionCheckMemberPanel="game.modules.legion.info.LegionCheckMemberPanel"
-legionAppointPanel="game.modules.legion.info.LegionAppointPanel"legionBoxRewardPanel=
-"game.modules.legion.building.LegionBoxRewardPanel"legionSettingPanel="game.modules.legion.setting.LegionSettingPanel"
-legionRenamePanel="game.modules.legion.setting.LegionRenamePanel"legionPasswordPanel=
-"game.modules.legion.setting.LegionPasswordPanel"legionResetPasswordPanel=
-"game.modules.legion.setting.LegionResetPasswordPanel"legionSettingQQPanel=
+"game.modules.story.playMotion.StoryPlayMotionPanel"legionCreatePanel="game.modules.legion.LegionCreatePanel"
+legionJoinPanel="game.modules.legion.join.LegionJoinPanel"legionBasePanel="game.modules.legion.LegionBasePanel"
+legionJiTianPanel="game.modules.legion.building.LegionJiTianPanel"legionBuildPopPanel=
+"game.modules.legion.building.LegionBuildPopPanel"legionMemberPanel="game.modules.legion.info.LegionMemberPanel"
+legionCheckMemberPanel="game.modules.legion.info.LegionCheckMemberPanel"legionAppointPanel=
+"game.modules.legion.info.LegionAppointPanel"legionBoxRewardPanel="game.modules.legion.building.LegionBoxRewardPanel"
+legionSettingPanel="game.modules.legion.setting.LegionSettingPanel"legionRenamePanel=
+"game.modules.legion.setting.LegionRenamePanel"legionPasswordPanel="game.modules.legion.setting.LegionPasswordPanel"
+legionResetPasswordPanel="game.modules.legion.setting.LegionResetPasswordPanel"legionSettingQQPanel=
 "game.modules.legion.setting.LegionSettingQQPanel"legionAnnouncementPanel=
 "game.modules.legion.building.LegionAnnouncementPanel"inputPanel="game.modules.legion.InputPanel"legionIconChoosePanel=
 "game.modules.legion.setting.LegionIconChoosePanel"legionCopyPanel="game.modules.legion.copy.LegionCopyPanel"
@@ -2554,10 +2530,9 @@ manSweepPanel="game.modules.legionBattle.map.man.sweep.ManSweepPanel"manPVPTruce
 "game.modules.legionBattle.map.man.score.ManPVPScorePanel"manPVPEnemyListPanel=
 "game.modules.legionBattle.map.man.ManPVPEnemyListPanel"legionBattleSelectCityPanel=
 "game.modules.legionBattle.map.LegionBattleSelectCityPanel"manQuickSweepPanel=
-"game.modules.legionBattle.map.man.sweep.ManQuickSweepPanel"drinkPanel="game.modules.drink.DrinkPanel"drinkHeroesPanel=
-"game.modules.drink.DrinkHeroesPanel"positionPanel="game.modules.position.PositionPanel"levelRewardPanel=
-"game.modules.levelReward.LevelRewardPanel"voiceTestPanel="game.modules.test.VoiceTestPanel"ranklistPanel=
-"game.modules.ranklist.RanklistPanel"ranklistHeroInfoPop="game.modules.ranklist.RanklistHeroInfoPop"campaignPanel=
+"game.modules.legionBattle.map.man.sweep.ManQuickSweepPanel"drinkPanel="game.modules.drink.DrinkPanel"positionPanel=
+"game.modules.position.PositionPanel"levelRewardPanel="game.modules.levelReward.LevelRewardPanel"voiceTestPanel=
+"game.modules.test.VoiceTestPanel"ranklistPanel="game.modules.ranklist.RanklistPanel"campaignPanel=
 "game.modules.campaign.CampaignPanel"raffleMainPanel="game.modules.raffle.RaffleMainPanel"raffleTakePanel=
 "game.modules.raffle.RaffleTakePanel"raffleShowPanel="game.modules.raffle.RaffleShowPanel"raffleReviewPanel=
 "game.modules.raffle.RaffleReviewPanel"raffleVipPanel="game.modules.raffle.RaffleVipPanel"raffleVipPanelRed=
@@ -2571,16 +2546,12 @@ raffleHighHeroPanelRaffle="game.modules.raffle.RaffleHighHeroPanelRaffle"raffleS
 raffleVipShowPanel="game.modules.raffle.RaffleVipShowPanel"raffleItemChoosePanel=
 "game.modules.raffle.raffleItemChoose.RaffleItemChoosePanel"raffleBoxRewardPanel=
 "game.modules.raffle.RaffleBoxRewardPanel"raffleRedHeroPanel="game.modules.raffle.RaffleRedHeroPanel"raffleGongShiPanel=
-"game.modules.raffle.RaffleGongShiPanel"turnCardPanel="game.modules.turnCard.TurnCardPanel"robTreasureQuickRobPanel=
-"game.modules.robTreasure.RobTreasureQuickRobPanel"robTreasureQuickReportPanel=
-"game.modules.robTreasure.RobTreasureQuickReportPanel"robTreasureRobInfoListPanel=
-"game.modules.robTreasure.RobTreasureRobInfoListPanel"robTreasureRefuseWarPanel=
-"game.modules.robTreasure.RobTreasureRefuseWarPanel"robTreasureRefuseWarBuyPanel=
-"game.modules.robTreasure.RobTreasureRefuseWarBuyPanel"astrolabePanel="game.modules.astrolabe.AstrolabePanel"
-astrolabeAllStarLightenPanel="game.modules.astrolabe.AstrolabeAllStarLightenPanel"astrolabeHelpPanel=
-"game.modules.astrolabe.AstrolabeHelpPanel"astrolabeOkPanel="game.modules.astrolabe.AstrolabeOkPanel"
-astrolabeHeroAdvanceOkPanel="game.modules.astrolabe.AstrolabeHeroAdvanceOkPanel"destinyPanel=
-"game.modules.destiny.DestinyPanel"destinyHelpPanel="game.modules.destiny.components.DestinyHelpPanel"buyItemPopupPanel=
+"game.modules.raffle.RaffleGongShiPanel"turnCardPanel="game.modules.turnCard.TurnCardPanel"astrolabePanel=
+"game.modules.astrolabe.AstrolabePanel"astrolabeAllStarLightenPanel=
+"game.modules.astrolabe.AstrolabeAllStarLightenPanel"astrolabeHelpPanel="game.modules.astrolabe.AstrolabeHelpPanel"
+astrolabeOkPanel="game.modules.astrolabe.AstrolabeOkPanel"astrolabeHeroAdvanceOkPanel=
+"game.modules.astrolabe.AstrolabeHeroAdvanceOkPanel"destinyPanel="game.modules.destiny.DestinyPanel"destinyHelpPanel=
+"game.modules.destiny.components.DestinyHelpPanel"buyItemPopupPanel=
 "game.modules.shop.components.buyItemPopup.BuyItemPopupPanel"buyItemBatchUsePanel=
 "game.modules.shop.components.buyItemBatchUse.BuyItemBatchUsePanel"batchBuyPanel="ui.BatchBuyPanel"batchBuyPanel2=
 "ui.BatchBuyPanel2"buyItemUsePanel="game.modules.shop.components.shopBuyUse.BuyItemUsePanel"loginNoticePanel=
@@ -2801,11 +2772,10 @@ topKingAdsTopPanel="game.modules.topKing.TopKingAdsTopPanel"topKingServerPanel=
 "game.modules.godAnimalTower.component.GodAnimalTowerAttackBuyPanel"godAnimalTowerAttackBuyPanelNew=
 "game.modules.godAnimalTower.component.GodAnimalTowerAttackBuyPanelNew"godArmAttrTranslateChoosePanel=
 "game.modules.godArm.component.attrTranslate.GodArmAttrTranslateChoosePanel"godArmAttrTranslatePanel=
-"game.modules.godArm.component.attrTranslate.GodArmAttrTranslatePanel"kingRoadPanel=
-"game.modules.kingRoad.KingRoadPanel"kingRoadCopyInfo="game.modules.kingRoad.kingRoadCopyInfo.KingRoadCopyInfo"
-kingRoadStarRewardPanel="game.modules.kingRoad.kingRoadCopyStarReward.KingRoadStarRewardPanel"kingRoadCopyBoxPanel=
-"game.modules.kingRoad.kingRoadCopyPanel.KingRoadCopyBoxPanel"actMonsterNianPanel=
-"game.modules.actMonsterNian.ActMonsterNianPanel"actMonsterNianCopyInfo=
+"game.modules.godArm.component.attrTranslate.GodArmAttrTranslatePanel"kingRoadCopyInfo=
+"game.modules.kingRoad.kingRoadCopyInfo.KingRoadCopyInfo"kingRoadStarRewardPanel=
+"game.modules.kingRoad.kingRoadCopyStarReward.KingRoadStarRewardPanel"kingRoadCopyBoxPanel=
+"game.modules.kingRoad.kingRoadCopyPanel.KingRoadCopyBoxPanel"actMonsterNianCopyInfo=
 "game.modules.actMonsterNian.actMonsterNianCopyInfo.ActMonsterNianCopyInfo"actMonsterNianStarRewardPanel=
 "game.modules.actMonsterNian.actMonsterNianCopyStarReward.ActMonsterNianStarRewardPanel"actMonsterNianCopyBoxPanel=
 "game.modules.actMonsterNian.actMonsterNianCopyPanel.ActMonsterNianCopyBoxPanel"armWashTipsPanel=
@@ -2873,8 +2843,7 @@ heroLegendRaffleSuccessPanel="game.modules.heroLegend.raffle.HeroLegendRaffleSuc
 "game.modules.legionCross.team.LegionCrossTeamPanel"legionCrossGroupRecordPanel=
 "game.modules.legionCross.record.LegionCrossGroupRecordPanel"brochureCopyAddBrochurePanel=
 "game.modules.brochure.copy.BrochureCopyAddBrochurePanel"brochureCopyChestPanel=
-"game.modules.brochure.copy.BrochureCopyChestPanel"brochureCopyChooseBrochurePanel=
-"game.modules.brochure.copy.BrochureCopyChooseBrochurePanel"brochureCopyFetchRewardPanel=
+"game.modules.brochure.copy.BrochureCopyChestPanel"brochureCopyFetchRewardPanel=
 "game.modules.brochure.copy.BrochureCopyFetchRewardPanel"brochureCopyPanel=
 "game.modules.brochure.copy.BrochureCopyPanel"brochureCopyRankListPanel=
 "game.modules.brochure.copy.BrochureCopyRankListPanel"brochureCopyGiftCheckPanel=
@@ -2983,8 +2952,7 @@ teamBattleCSFormationPanel="game.modules.teamBattleCS.TeamBattleCSFormationPanel
 "game.modules.teamBattleCS.TeamBattleCSRankListPanel"teamBattleCSEndPanel=
 "game.modules.teamBattleCS.fight.TeamBattleCSEndPanel"teamBattleCSZhuWeiPanel=
 "game.modules.teamBattleCS.TeamBattleCSZhuWeiPanel"teamBattleCSZhuWeiListPanel=
-"game.modules.teamBattleCS.TeamBattleCSZhuWeiListPanel"teamBattleCSFormaionPanel=
-"game.modules.teamBattleCS.TeamBattleCSFormaionPanel"teamBattleCSCheckFormationPanel=
+"game.modules.teamBattleCS.TeamBattleCSZhuWeiListPanel"teamBattleCSCheckFormationPanel=
 "game.modules.teamBattleCS.TeamBattleCSCheckFormationPanel"teamBattleCSPreFightPanel=
 "game.modules.teamBattleCS.TeamBattleCSPreFightPanel"teamBattleCSBetweenPanel=
 "game.modules.teamBattleCS.TeamBattleCSBetweenPanel"teamBattleCSPromotionWinerShowPanel=
@@ -3169,10 +3137,10 @@ devilCopyShopBuyPanel="game.modules.devilCopy.shop.DevilCopyShopBuyPanel"soaring
 "game.modules.soaringCopy.shop.SoaringCopyShopPanel"soaringCopyShopBuyPanel=
 "game.modules.soaringCopy.shop.SoaringCopyShopBuyPanel"jobMainPanel="game.modules.job.JobMainPanel"jobUpPanel=
 "game.modules.job.JobUpPanel"jobSkillSelectPanel="game.modules.job.JobSkillSelectPanel"jobSkillPanel=
-"game.modules.job.JobSkillPanel"jobPreviewPanel="game.modules.job.JobPreviewPanel"jobPreviewRankPanel=
-"game.modules.job.JobPreviewRankPanel"bagJobSkillPanel="game.modules.job.bag.BagJobSkillPanel"gainJobSkillShowPanel=
-"game.modules.job.GainJobSkillShowPanel"getJobSkillRewardTip="game.modules.job.GetJobSkillRewardTip"
-nationalWarRewardPreviewPanel="game.modules.nationalWar.panel.NationalWarRewardPreviewPanel"nationalWarRankListPanel=
+"game.modules.job.JobSkillPanel"jobPreviewRankPanel="game.modules.job.JobPreviewRankPanel"bagJobSkillPanel=
+"game.modules.job.bag.BagJobSkillPanel"gainJobSkillShowPanel="game.modules.job.GainJobSkillShowPanel"
+getJobSkillRewardTip="game.modules.job.GetJobSkillRewardTip"nationalWarRewardPreviewPanel=
+"game.modules.nationalWar.panel.NationalWarRewardPreviewPanel"nationalWarRankListPanel=
 "game.modules.nationalWar.panel.NationalWarRankListPanel"nationalWarShopPanel=
 "game.modules.nationalWar.shop.NationalWarShopPanel"nationalWarShopBuyPanel=
 "game.modules.nationalWar.shop.NationalWarShopBuyPanel"nationalSelectCountryPanel=
@@ -3350,8 +3318,7 @@ furnaceAttrPreviewPanel="game.modules.furnace.FurnaceAttrPreviewPanel"actRareTre
 "game.modules.smallGame.enterView.panel.finalPanel.EnterViewFailedPanel"enterViewSuccessPanel=
 "game.modules.smallGame.enterView.panel.finalPanel.EnterViewSuccessPanel"enterViewGuideFinalPanel=
 "game.modules.smallGame.enterView.panel.finalPanel.EnterViewGuideFinalPanel"goFoodFightPanel=
-"game.modules.smallGame.goFood.panel.GoFoodFightPanel"goFoodFightMenuPanel=
-"game.modules.smallGame.goFood.panel.GoFoodFightMenuPanel"webActivityPanel=
+"game.modules.smallGame.goFood.panel.GoFoodFightPanel"webActivityPanel=
 "game.modules.activity.actWebActivity.ActivityWebActivityPanel"webActivityTip=
 "game.modules.activity.actWebActivity.ActivityWebActivityTip"safetyRadarPanel=
 "game.modules.safetyRadar.SafetyRadarPanel"safetyRaderSecondPanel="game.modules.safetyRadar.SafetyRaderSecondPanel"
@@ -3359,8 +3326,8 @@ bagCounsellorPanel="game.modules.counsellor.bag.BagCounsellorPanel"counsellorDet
 "game.modules.counsellor.CounsellorDetailPanel"counsellorSkillInfoPanel=
 "game.modules.counsellor.CounsellorSkillInfoPanel"counsellorChoosePanel="game.modules.counsellor.CounsellorChoosePanel"
 counsellorStarOkPanel="game.modules.counsellor.CounsellorStarOkPanel"counsellorStarPreviewPanel=
-"game.modules.counsellor.CounsellorStarPreviewPanel"counsellorAwakePanel="game.modules.counsellor.CounsellorAwakePanel"
-counsellorAwakeNewHeroPanel="game.modules.counsellor.awake.CounsellorAwakeNewHeroPanel"counsellorAwakeAttrPanel=
+"game.modules.counsellor.CounsellorStarPreviewPanel"counsellorAwakeNewHeroPanel=
+"game.modules.counsellor.awake.CounsellorAwakeNewHeroPanel"counsellorAwakeAttrPanel=
 "game.modules.counsellor.awake.CounsellorAwakeAttrPanel"counsellorAwakeOkPanel=
 "game.modules.counsellor.awake.CounsellorAwakeOkPanel"counsellorWashRewardPanel=
 "game.modules.counsellor.wash.CounsellorWashRewardPanel"counsellorWashEquipPanel=
@@ -3412,10 +3379,7 @@ superMapFodderBattleClickBuildingInfoRangeMapPanel=
 "game.modules.fodderBattle.mapView.panels.SuperMapClickBuildingInfoRangeMapPanel"superMapFodderBattleGameOverPanel=
 "game.modules.fodderBattle.mapView.panels.SuperMapGameOverPanel"superMapFodderBattleRanklistInfoPanel=
 "game.modules.fodderBattle.mapView.panels.SuperMapRanklistInfoPanel"superMapFodderBattleTaskPanel=
-"game.modules.fodderBattle.mapView.panels.SuperMapTaskPanel"superMapFodderBattleOnHookPanel=
-"game.modules.fodderBattle.enterView.SuperMapOnHookPanel"superMapFodderBattleDirectRechargePanel=
-"ui.directRecharge.SuperMapFodderBattleDirectRechargePanel"superMapFodderBattleEnterSelectPanel=
-"game.modules.fodderBattle.enterView.SuperMapEnterSelectPanel"superMapFormationInfoPanel=
+"game.modules.fodderBattle.mapView.panels.SuperMapTaskPanel"superMapFormationInfoPanel=
 "game.modules.fodderBattle.mapView.panels.SuperMapFormationInfoPanel"superMapFodderBattleClickBuildingPanel_2=
 "game.modules.fodderBattle.mapView.panels.SuperMapClickBuildingPanel_2"superMapBrawlMapViewPanel=
 "game.modules.superMapBrawl.mapView.panels.SuperMapMapViewPanel"superMapBrawlClickBuildingPanel=
@@ -3489,8 +3453,7 @@ superMapFodderBattleClickBuildingInfoRangeMapPanel=
 "game.modules.legionCrossServer.building.LegionCrossServerBuildPopPanel"legionCrossServerMemberPanel=
 "game.modules.legionCrossServer.info.LegionCrossServerMemberPanel"legionCrossServerCheckMemberPanel=
 "game.modules.legionCrossServer.info.LegionCrossServerCheckMemberPanel"legionCrossServerAppointPanel=
-"game.modules.legionCrossServer.info.LegionCrossServerAppointPanel"legionCrossServerBoxRewardPanel=
-"game.modules.legionCrossServer.building.LegionCrossServerBoxRewardPanel"legionCrossServerSettingPanel=
+"game.modules.legionCrossServer.info.LegionCrossServerAppointPanel"legionCrossServerSettingPanel=
 "game.modules.legionCrossServer.setting.LegionCrossServerSettingPanel"legionCrossServerRenamePanel=
 "game.modules.legionCrossServer.setting.LegionCrossServerRenamePanel"legionCrossServerPasswordPanel=
 "game.modules.legionCrossServer.setting.LegionCrossServerPasswordPanel"legionCrossServerResetPasswordPanel=
@@ -3498,10 +3461,8 @@ superMapFodderBattleClickBuildingInfoRangeMapPanel=
 "game.modules.legionCrossServer.setting.LegionCrossServerSettingQQPanel"legionCrossServerAnnouncementPanel=
 "game.modules.legionCrossServer.building.LegionCrossServerAnnouncementPanel"inputPanelCrossServer=
 "game.modules.legionCrossServer.InputPanelCrossServer"legionCrossServerIconChoosePanel=
-"game.modules.legionCrossServer.setting.LegionCrossServerIconChoosePanel"multipleFundsPanel=
-"game.modules.activity.multipleFunds.MultipleFundsPanel"multipleFundsGainPanel=
-"game.modules.activity.multipleFunds.MultipleFundsGainPanel"alertTimeTipsPanel="ui.alertPanel.AlertTimeTipsPanel"
-directRechargePanel="ui.directRecharge.DirectRechargePanel"soulStoneMainPanel=
+"game.modules.legionCrossServer.setting.LegionCrossServerIconChoosePanel"alertTimeTipsPanel=
+"ui.alertPanel.AlertTimeTipsPanel"directRechargePanel="ui.directRecharge.DirectRechargePanel"soulStoneMainPanel=
 "game.modules.heroSoulStone.SoulStoneMainPanel"bagSoulStonePanel="game.modules.heroSoulStone.bag.BagSoulStonePanel"
 soulStoneSelectPanel="game.modules.heroSoulStone.SoulStoneSelectPanel"soulStoneNurseSuccessPanel=
 "game.modules.heroSoulStone.component.SoulStoneNurseSuccessPanel"soulStoneWashPanel=
@@ -3626,14 +3587,7 @@ soulJadeNurseSuccessPanel="game.modules.heroSoulJade.component.SoulStoneNurseSuc
 "game.modules.activity.actEightYears.ActEightYearsPanel"actEightYearsLuckEggBatchBuyPanel=
 "game.modules.activity.actEightYears.luckyEgg.ActEightYearsLuckEggBatchBuyPanel"actEightYearsRechargeConfirmPanel=
 "game.modules.activity.actEightYears.recharge.ActEightYearsRechargeConfirmPanel"actEightYearsMultiExchangePanel=
-"game.modules.activity.actEightYears.exchangeShop.MultiExchangePanel"beastTempleMainPanel=
-"game.modules.beastTemple.BeastTempleMainPanel"beastTempleSelectPanel=
-"game.modules.beastTemple.panel.BeastTempleSelectPanel"beastTempleBeastPanel=
-"game.modules.beastTemple.panel.BeastTempleBeastPanel"beastTempleComtUpgradePanel=
-"game.modules.beastTemple.panel.BeastTempleComtUpgradePanel"beastTempleComtBasePanel=
-"game.modules.beastTemple.panel.BeastTempleComtBasePanel"beastTempleUpSelectPanel=
-"game.modules.beastTemple.panel.BeastTempleUpSelectPanel"beastTempleStarOkPanel=
-"game.modules.beastTemple.panel.BeastTempleStarOkPanel"activityFantasyTreasureMainPanel=
+"game.modules.activity.actEightYears.exchangeShop.MultiExchangePanel"activityFantasyTreasureMainPanel=
 "game.modules.activity.activityFantasyTreasure.ActivityFantasyTreasureMainPanel"actHolidayCardPanel=
 "game.modules.actHolidayCard.ActHolidayCardPanel"TimeMachineNotifyPanel=
 "game.game_TM.modules_TM.main.TimeMachineNotifyPanel"heroSkinPanel="game.modules.heroSkin.HeroSkinPanel"
@@ -3657,8 +3611,6 @@ activityCounsellorxilianActMainPanel=
 "game.modules.activity.activityCounsellorxilian.ActivityCounsellorxilianActMainPanel"
 activityCounsellorxilianActRankDetailPanel=
 "game.modules.activity.activityCounsellorxilian.ActivityCounsellorxilianActRankDetailPanel"
-activityCounsellorxilianActBoxDetailPanel=
-"game.modules.activity.activityCounsellorxilian.ActivityCounsellorxilianActBoxDetailPanel"
 activityCounsellorxilianActLinkPanel=
 "game.modules.activity.activityCounsellorxilian.ActivityCounsellorxilianActLinkPanel"
 activityCounsellorxilianBoxPreviewPanel=
@@ -3721,8 +3673,7 @@ greatSealRebornRewardPanel="game.modules.greatSeal.GreatSealRebornRewardPanel"gr
 actTopAnimalRechargePanel="game.modules.actTopAnimalRecharge.ActTopAnimalRechargePanel"armIronGoldAttrPanel=
 "game.modules.armIronGold.ArmIronGoldAttrPanel"armIronGoldNewArmPanel="game.modules.armIronGold.ArmIronGoldNewArmPanel"
 armIronGoldChangeRoutePanel="game.modules.armIronGold.ArmIronGoldChangeRoutePanel"armIronGoldOkPanel=
-"game.modules.armIronGold.ArmIronGoldOkPanel"armIronGoldSuitTipsPanel=
-"game.modules.armIronGold.ArmIronGoldSuitTipsPanel"awakeIronGoldPanel="game.modules.armIronGold.AwakeIronGoldPanel"
+"game.modules.armIronGold.ArmIronGoldOkPanel"awakeIronGoldPanel="game.modules.armIronGold.AwakeIronGoldPanel"
 awakeIronGoldRoutePanel="game.modules.armIronGold.AwakeIronGoldRoutePanel"awakeIronGoldGiftPanel=
 "game.modules.armIronGold.AwakeIronGoldGiftPanel"awakeIronGoldGiftDetailPanel=
 "game.modules.armIronGold.AwakeIronGoldGiftDetailPanel"ironGoldShopPanel=
@@ -3732,5 +3683,5 @@ heroIronGoldAttrPanel="game.modules.heroIronGold.HeroIronGoldAttrPanel"heroIronG
 "game.modules.heroIronGold.HeroIronGoldNewHeroPanel"heroIronGoldOkPanel="game.modules.heroIronGold.HeroIronGoldOkPanel"
 heroIronGoldGiftPanel="game.modules.heroIronGold.HeroIronGoldGiftPanel"heroIronGoldGiftDetailPanel=
 "game.modules.heroIronGold.HeroIronGoldGiftDetailPanel"heroIronGoldChangeRoutePanel=
-"game.modules.heroIronGold.HeroIronGoldChangeRoutePanel"end)_R("game/consts/PassCityConst",function(...)module(...,const
-)STATE_ON_BATTLE=1 STATE_PREPARE=2 STATE_BOX=3 end)_R("game/consts/PlatformConst",function(...)module(...,const,_PS)end)
+"game.modules.heroIronGold.HeroIronGoldChangeRoutePanel"end)_R("game/consts/PassCityConst",function(...)module(...,const)
+STATE_ON_BATTLE=1 STATE_PREPARE=2 STATE_BOX=3 end)_R("game/consts/PlatformConst",function(...)module(...,const,_PS)end)

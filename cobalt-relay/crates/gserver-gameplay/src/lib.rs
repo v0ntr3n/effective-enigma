@@ -1,18 +1,8 @@
 #![allow(clippy::too_many_arguments, clippy::type_complexity)]
 #![forbid(unsafe_code)]
-//! `gserver-gameplay` — Zero-dependency pure-Rust gameplay & GM command engine for **GServer (`vnsg2`)**.
-//!
-//! Covers:
-//! - `protocol`: AMF3 binary serializer/deserializer, 24-byte `LCPacket` wire framing, RPC/Push envelopes, and exact `NetConst.lua` method constants.
-//! - `player`: `PlayerState`, `BagState` (`bag.bagInfo` & `bag.update`), `HeroRoster` & `HeroFormationData` (`re.hero.new`, `user.updateUser`, `MainTown` safety invariants).
-//! - `town`: `MainTown` bootstrap validator + multiplayer walking rooms (`city.*`, `imperialcity.*`, `town.addPlayer`, `town.delPlayer`, `town.move`, `town.update`).
-//! - `chat_gm`: Multi-channel chat (`chat.sendWorld`, `chat.sendPersonal`, `*LastMsgs` AMF3 blobs, `re.chat.getMsg`) + In-Game GM Slash-Command Processor (`/help`, `/gold`, `/silver`, `/vip`, `/level`, `/item`, `/hero`, `/mail`, `/heal`).
-//! - `mail`: Notification `MailBox` (`mail.*`, `re.mail.newMail`) + `RewardCenter` (`reward.getRewardList`, `reward.receiveByRidArr`, `reward.giftByCode`, `re.reward.new`).
-//! - `shop_pub`: Deterministic Tavern Gacha (`raffle.*`, `raffle.db` probabilities/pity/luck chests) + Multi-Currency `ShopEngine` (`shop.*`).
-//! - `battle_copy`: Crash-proof Turn-Based Battle Simulator (`FightProxy` / `BaseUnit` / `PropertyKey`, `appraisal = 50` on win), PvE Campaign (`copy.*`), `ArenaEngine` (`arena.*`), and `SignAndOnlineService` (`sign.*`, `online.*`).
-//! - `engine`: Stateful `GameplayEngine` RPC router returning responses + caller pushes + peer broadcasts.
 
 pub mod battle_copy;
+pub mod contracts;
 pub mod chat_gm;
 pub mod cross_guild;
 pub mod engine;

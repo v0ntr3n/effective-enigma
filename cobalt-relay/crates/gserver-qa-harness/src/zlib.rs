@@ -1,4 +1,3 @@
-#![forbid(unsafe_code)]
 
 use std::fmt;
 
@@ -48,18 +47,7 @@ impl fmt::Display for ZlibError {
     }
 }
 
-pub fn adler32(data: &[u8]) -> u32 {
-    let (mut s1, mut s2) = (1u32, 0u32);
-    for chunk in data.chunks(5552) {
-        for &b in chunk {
-            s1 += b as u32;
-            s2 += s1;
-        }
-        s1 %= ADLER_MOD;
-        s2 %= ADLER_MOD;
-    }
-    (s2 << 16) | s1
-}
+pub use gserver_protocol::zlib::adler32;
 
 struct HuffmanTable {
     max_bits: u8,
@@ -352,7 +340,7 @@ fn encode_len_dist(bw: &mut BitWriter, match_len: usize, dist: usize) {
 pub fn zlib_compress(input: &[u8]) -> Vec<u8> {
     let mut bw = BitWriter::with_capacity(input.len() + 16);
     bw.out.extend_from_slice(&[0x78, 0x9C]);
-    bw.write_bits(0b011, 3); // BFINAL=1, BTYPE=01
+    bw.write_bits(0b011, 3); 
 
     const HASH_SIZE: usize = 1 << 13;
     let mut head = vec![usize::MAX; HASH_SIZE];

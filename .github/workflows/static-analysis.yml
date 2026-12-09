@@ -1,0 +1,38 @@
+name: Cross-Layer Static Analysis Gate
+on:
+  push:
+    branches: [main, 'arch/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: static-analysis-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  static-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install LuaJIT 2.1 bytecode verifier
+        run: sudo apt-get update && sudo apt-get install -y luajit
+      - name: Run 8-gate cross-layer static verifier (Lua AST/Bytecode, PAK Widgets, Rust DAG, C++ Headers)
+        run: python3 tools/static_verify.py --repo-root .
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@cargo-deny
+      - name: Verify Rust formatting, dependency policy and strict workspace lints
+        working-directory: cobalt-relay
+        run: |
+          cargo fmt --all -- --check
+          cargo deny check bans licenses sources
+          cargo clippy --locked --workspace --all-targets -- -D warnings

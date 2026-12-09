@@ -50,9 +50,12 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: Set-MpPreference -DisableRealtimeMonitoring $true
+      - name: Run cross-layer static architecture & Lua/PAK gate
+        working-directory: .
+        run: python3 tools/static_verify.py --repo-root .
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy
+          components: rustfmt, clippy
       - name: Install cargo-nextest
         uses: taiki-e/install-action@nextest
       - name: Restore Rust dependency and workspace cache

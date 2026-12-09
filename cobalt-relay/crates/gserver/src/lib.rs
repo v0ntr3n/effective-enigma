@@ -1,4 +1,3 @@
-#![forbid(unsafe_code)]
 //! # `gserver`
 //!
 //! Unified dual-listener private server daemon for **GServer (`vnsg2`)**, combining:

@@ -30,7 +30,7 @@ extern "C" {
 #include "tolua_fix.h"
 #endif
 
-#include "bindings/LuaBindTemplates.h"
+#include "common/LuaBindTemplates.h"
 #include "common/KestrelBinaryReader.h"
 #include "common/KestrelCrypto.h"
 #include "common/KestrelHttp.h"
