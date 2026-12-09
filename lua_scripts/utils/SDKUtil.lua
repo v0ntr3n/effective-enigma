@@ -422,7 +422,144 @@ end
 setAsynCallback(kLogout,e)
 b:logout()
 end
+local function _plainCopyPayVal(v,depth)
+if depth>5 then return nil end
+local tv=type(v)
+if tv=="number"or tv=="string"or tv=="boolean"then return v end
+if tv~="table"then return nil end
+local out={}
+for k,val in pairs(v)do
+local tk=type(k)
+if tk=="number"or tk=="string"then
+local cv=_plainCopyPayVal(val,depth+1)
+if cv~=nil then out[k]=cv end
+end
+end
+return out
+end
+local _PAY_ROW_KEYS={
+"id","platform","name","title","des","common_des","icon","is_open",
+"daily_buy_limit","buy_limit","show_priority","recharge_type","consume_money",
+"currency","currency_name","vip_exp","base_reward","first_reward","general_reward",
+"extra_reward","daily_reward","days","else_reward","Stall","moneytransferticket",
+"button_name","moneytransferticket2","reward","rewards","buy_reward","goldprice","charge_num",
+}
+local function _extractPlainPayRowNative(row)
+if type(row)~="table"then return nil end
+local out={}
+for idx=1,#_PAY_ROW_KEYS do
+local k=_PAY_ROW_KEYS[idx]
+local okF,val=pcall(function()return row[k]end)
+if okF and val~=nil then
+local cv=_plainCopyPayVal(val,0)
+if cv~=nil then out[k]=cv end
+end
+end
+if out.extra_reward==nil and out.general_reward~=nil then
+out.extra_reward=out.general_reward
+end
+return next(out)~=nil and out or nil
+end
+local function _parseExtraBuyArgs(payType,extraData)
+local buyType,itemId,extraPayId,extraReward=0,0,0,nil
+if type(extraData)=="table"then
+if tostring(payType)=="05"then
+itemId=tonumber(extraData[1])or 0
+extraPayId=tonumber(extraData[2])or 0
+else
+buyType=tonumber(extraData[1])or 0
+itemId=tonumber(extraData[2])or 0
+extraPayId=tonumber(extraData[3])or 0
+end
+if type(extraData.reward)=="table"then
+extraReward=_plainCopyPayVal(extraData.reward,0)
+end
+elseif extraData~=nil and tostring(extraData)~=""then
+local s=tostring(extraData)
+local m1,m2=string.match(s,"^(%d+)_(%d+)")
+if m1 and m2 then
+buyType=tonumber(m1)or 0
+itemId=tonumber(m2)or 0
+elseif tonumber(s)~=nil then
+itemId=tonumber(s)or 0
+end
+end
+return buyType,itemId,extraPayId,extraReward
+end
+function _dispatchInstantBuyNative(payId,payPrice,payType,productName,currencyName,productDesc,extraData)
+if rawget(_G,"__KESTREL_IN_INSTANT_BUY__")==true then
+return true
+end
+local buyType,itemId,extraPayId,extraReward=_parseExtraBuyArgs(payType,extraData)
+local gTbl=rawget(_G,"g")
+local isTM=(type(gTbl)=="table"and gTbl.isTM==true)or(rawget(_G,"IS_IN_TM")==true)
+or buyType==23 or buyType==26 or buyType==27 or buyType==31
+local net=type(gTbl)=="table"and((isTM and type(gTbl.network_TM)=="table"and gTbl.network_TM)
+or(type(gTbl.network)=="table"and gTbl.network)or gTbl.network_TM)or nil
+if type(net)~="table"or type(net.sendMsg)~="function"then
+return false
+end
+local numPayId=tonumber(payId)
+if(numPayId==nil or numPayId==0)and extraPayId>0 then
+numPayId=extraPayId
+end
+local payRow=nil
+if numPayId~=nil and numPayId>0 and type(gTbl)=="table"then
+local okRow,rawRow=pcall(function()
+for _,dmKey in ipairs({"databaseManager","databaseManager_TM"})do
+local dm=gTbl[dmKey]
+if type(dm)=="table"and dm.payReader and type(dm.payReader.getRowById)=="function"then
+return dm.payReader:getRowById(numPayId)
+end
+end
+end)
+if okRow and type(rawRow)=="table"then
+payRow=_extractPlainPayRowNative(rawRow)
+end
+end
+local payload={
+pay_id=numPayId or 0,
+pay_id_str=tostring(payId or""),
+pay_price=tonumber(payPrice)or 0,
+pay_type=tostring(payType or"00"),
+product_name=tostring(productName or""),
+extra_data=type(extraData)=="table"and _plainCopyPayVal(extraData,0)or extraData,
+buy_type=buyType,
+item_id=itemId,
+pay_row=payRow,
+reward=extraReward,
+}
+local function rpcCallback(ret)
+if type(ret)=="table"and ret.show_gain_popup==true and type(ret.reward)=="table"and#ret.reward>0 then
+pcall(function()
+local gt=rawget(_G,"g")
+if type(gt)~="table"then return end
+local pConst=(isTM and type(gt.panelNameConst_TM)=="table"and gt.panelNameConst_TM)or gt.panelNameConst
+local panelName=(type(pConst)=="table"and pConst.gainItemListInfoPanel)or"gainItemListInfoPanel"
+local opened=false
+if type(gt.moduleManager)=="table"and type(gt.moduleManager.open)=="function"then
+local okOpen,resOpen=pcall(gt.moduleManager.open,panelName,ret.reward)
+opened=(okOpen and resOpen~=false)
+end
+if not opened then
+local rList=(isTM and gt.rewardListInfoManager_TM)or gt.rewardListInfoManager
+if type(rList)=="table"and type(rList.showInfo)=="function"then
+pcall(rList.showInfo,rList,ret.reward)
+end
+end
+end)
+end
+end
+local method=isTM and"tmPay.instantBuy"or"pay.instantBuy"
+rawset(_G,"__KESTREL_IN_INSTANT_BUY__",true)
+local okSend=pcall(net.sendMsg,net,method,rpcCallback,payload)
+rawset(_G,"__KESTREL_IN_INSTANT_BUY__",false)
+return okSend
+end
 function pay(a,b,c,d,e,f,h)
+if _dispatchInstantBuyNative(a,b,c,d,e,f,h)then
+return
+end
 local i=_resolveSDK()
 if not _hasSdkMethod(i,"pay")then
 return
@@ -864,18 +1001,24 @@ end
 end
 return""
 end
-function getPL()
-if not g.isSDK then
-return BootstrapConfig.DEFAULT_PLATFORM
+local function _normalizeVngPl(rawPl)
+if type(rawPl)=="string"then
+local low=string.lower(rawPl)
+if low=="vngios"then
+return"vngios"
 end
+end
+return"vngandroid"
+end
+function getPL()
 local a=_resolveSDK()
 if _hasSdkMethod(a,"getPL")then
 local b,c=pcall(function()return a:getPL()end)
 if b and type(c)=="string"and c~=""then
-return c
+return _normalizeVngPl(c)
 end
 end
-return BootstrapConfig.DEFAULT_PLATFORM
+return _normalizeVngPl(BootstrapConfig.DEFAULT_PLATFORM)
 end
 function getOS()
 local a=_resolveSDK()

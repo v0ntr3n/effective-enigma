@@ -1508,8 +1508,7 @@ local c=activityNewTKCeremonyData.config.recharge_gold local d=activityNewTKCere
 "translate_2187"),c[e]/10))elseif not d[e]then a.buttonState[e]=2 g.util:shader(f,0,true)f:setTouchEnabled(true)f:
 setTitleText(lang("friend_5"))else a.buttonState[e]=3 g.util:shader(f,1,true)f:setTouchEnabled(false)f:setTitleText(lang(
 "ui_627"))end end end function getName(a)return g.panelNameConst.activityNewTKCeremonyBuyPanel end _B(_M,"clear",4349,
-"createTabSound",3362,"createEventTable",4380)function btnHandler(a,b)if a.buttonState[b]==1 then g.moduleManager.open(g.
-panelNameConst.vipPanel)else activityNewTKCeremonyProxy:fetchDiscountReward(b)end end _B(_M,"regNote",1461,"removeNote",866)
+"createTabSound",3362,"createEventTable",4380)function btnHandler(a,b)if a.buttonState[b]==1 then local cfg=activityNewTKCeremonyData.config and activityNewTKCeremonyData.config.recharge_gold local req=tonumber(cfg and cfg[b])or 600 local cur=tonumber(activityNewTKCeremonyData.rechargeGold)or 0 local nb=math.max(10,req-cur)g.SDKUtil.pay(tostring(b or 1),tostring(nb),"04","NewTKCeremony","NB","",{42,tonumber(b)or 1,nb})else activityNewTKCeremonyProxy:fetchDiscountReward(b)end end _B(_M,"regNote",1461,"removeNote",866)
 end)_R("game/modules/activity/activityNewTKCeremony/ActivityNewTKCeremonyItem",function(...)module(...,_SU"BaseListViewCell",
 _PS)ActivityNewTKCeremonyItemCell=_RM"activity.activityNewTKCeremony.ActivityNewTKCeremonyItemCell"activityNewTKCeremonyProxy
 =_RM("activity.activityNewTKCeremony.ActivityNewTKCeremonyProxy"):ins()UIEffectUtil=_RU"UIEffectUtil"
@@ -1698,7 +1697,7 @@ showAlert(lang("translate_3793"))return end a._proxy:getDailyRewardRequest()end 
 _dataClass:getRechargeState(a._curRechargeIndex)<1 then g.alertSuspend:showAlert(lang("translate_3792"))return end g.
 moduleManager.open(g.panelNameConst.activityRechargeGiftDrawNumberrPanel,a._curRechargeIndex)end b["Button_gotoRecharge"]=
 function()if a._dataClass:getActivityState()~=a._dataClass.STATE_RECHARGE then g.alertSuspend:showAlert(lang("translate_3794"
-))return end g.linkTargetManager:link(g.linkTargetTypeConst.TARGET_TYPE_RECHARGE)end b["Button_get"]=function()local b=a.
+))return end local idx=tonumber(a._curRechargeIndex)or 1 local row=a._dataClass.dbReader and a._dataClass.dbReader:getRowById(idx)local nb=(tonumber(row and row.recharge)or 30)*10 g.SDKUtil.pay(tostring(idx),tostring(nb),"04","RechargeGiftDraw","NB","",{40,idx,nb})end b["Button_get"]=function()local b=a.
 _dataClass:getRechargeState(a._curRechargeIndex)if b<1 then g.alertSuspend:showAlert(lang("translate_3795"))return elseif b>1
 then g.alertSuspend:showAlert(lang("ui_627"))return end if a._dataClass:getActivityState()==a._dataClass.STATE_REWARD then g.
 alertSuspend:showAlert(lang("translate_3793"))return end a._proxy:getRechargeRewardRequest(a._curRechargeIndex)end b[

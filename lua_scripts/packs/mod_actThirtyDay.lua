@@ -186,7 +186,7 @@ end _B(_M,"createTabEvent",2604)end)_R("game/modules/actThirtyDay/cell/ActThirty
 function getHandler(a)if g.util:checkBagsFullByRewards(a.reward)then return end local b=function()a:setBtnState()g.rewardManager:addRewardsByFixTb(
 a.reward,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,a.reward)end a.proxy:receiveRechargeReward(a.day,
 a.rechargeNum,b)end function createTabEvent(a)local b={}b["Button_get"]=function()a:getHandler()end b["Button_go"]=
-function()g.moduleManager.open(g.panelNameConst.vipPanel)end return b end end)_R(
+function()local nb=math.max(10,(tonumber(a.rechargeNum)or 6)*10)g.SDKUtil.pay(tostring(a.day or 1),tostring(nb),"04","ThirtyDayRecharge","NB","",{42,tonumber(a.day)or 1,nb})end return b end end)_R(
 "game/modules/actThirtyDay/preview/ActThirtyDayPreviewPanel",function(...)module(...,_SM
 "actSevenDayTwo.preview.ActSevenDayTwoPreviewPanel",_PS)_B(_M,"dispose",224)function setData(a,b)local c=g.databaseManager.activityOpenCarnival3:getRowById(
 b["day"])local d={}d[1]={title=lang("actSevenDay_2"),reward=c["daily_award"]}d[2]={title=lang("actSevenDay_3"),reward=c[

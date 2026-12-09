@@ -1399,7 +1399,7 @@ a["panel_rank"..b]:addChild(c,0)local d=a["panel_rank"..b]:getSize()c:setAnchorP
 a["panel_rank"..b]:addChild(c,0)local d=a["panel_rank"..b]:getSize()c:setAnchorPoint(ccp(0.5,0.5))c:setPosition(ccp(d.width
 /2,d.height/2))c:setScale(0.8)a["item_jie"..b]=c end end S[6641]=function(a)if a.btnType==1 then elseif a.btnType==2
 then if a.type==2 then g.moduleManager.open(g.panelNameConst.bagItemChoosePanel,{data=a.rewards,sureCb=function(b)a:onChooseCall({
-data=b})end})else a:getReward()end elseif a.btnType==3 then g.linkTargetManager:link(g.linkTargetTypeConst.TARGET_TYPE_RECHARGE)
+data=b})end})else a:getReward()end elseif a.btnType==3 then local req=tonumber(a.charge_require or a.recharge or a.price)or 6 local cur=tonumber(a.recharge_gold)or 0 local nb=math.max(10,(req*10)-cur)g.SDKUtil.pay(tostring(a.day or 1),tostring(nb),"04","RechargeGift","NB","",{42,tonumber(a.day)or 1,nb})
 end end S[6642]=function(a)if a.info["spine_id"]then a.icon:dispose()a.icon=nil end if a.effectSpriteUp then a.effectSpriteUp:dispose()
 a.effectSpriteUp=nil end if a.effectSpriteDown then a.effectSpriteDown:dispose()a.effectSpriteDown=nil end if a.spine_other
 then a.spine_other:dispose()a.spine_other=nil end a.info=nil super.dispose(a)end S[6643]=function(a)local b={}b[
@@ -1684,5 +1684,4 @@ function(a)local b=CCSizeMake(670,42)local c=CCSizeMake(b.width,b.height)a.input
 "quality"]if(b and b[c]and#a.heroInfo["record"]["hero_upgrade_ids"]>0)then a.button_herobreach:setVisible(true)local d=
 HeroProxy:ins():isHeroCanUpgrade(a.heroInfo)a.image_breachRed:setVisible(d)a:updateButtonPos(a.button_herobreach)else a.button_herobreach:setVisible(
 false)end end S[6750]=function(a)local b=a._proxy:getDbReader()local c=b:getRowById(1)local d=g.timeManager:getServerTime()
-local e=g.timeUtil:getToday0AmTimeStamp(a._proxy:getOpenTime())local f=c["charge_time"]if d<(e+f*24*3600)then g.moduleManager.open(
-g.panelNameConst.vipPanel)else g.alertSuspend:showAlert(lang("translate_1831"))end end
+local e=g.timeUtil:getToday0AmTimeStamp(a._proxy:getOpenTime())local f=c["charge_time"]if d<(e+f*24*3600)then local cur=tonumber(a._cur_type)or 1 local row=b:getRowById(cur)or c local nb=math.max(10,(tonumber(row and row.price)or 30)*10)g.SDKUtil.pay(tostring(cur),tostring(nb),"04","WeekFund","NB","",{42,cur,nb})else g.alertSuspend:showAlert(lang("translate_1831"))end end

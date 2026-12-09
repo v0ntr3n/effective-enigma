@@ -2315,7 +2315,7 @@ resetOneRechargeDataByData(a,b)a._oneRecharge[b]=0 end function setRaffleInfo(a,
 "getRaffleInfo",66)function onPushPay(a,b)if a._checkPayVoucherNum and b.voucherNum and b.voucherNum>0 then g.
 alertManager:showAlert(lang("translate_2672"),function(...)end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),
 true)return end g.mainData.userdata:addVipExp(b.exp)if a._raffle_info.rechargeNum then a._raffle_info.rechargeNum=b.
-rechargeNum end a._raffle_info.vaBuy[b.index]=(a._raffle_info.vaBuy[b.index]or 0)+1 g.rewardManager:addRewardsByFixTb(b.
+rechargeNum end a._raffle_info.vaBuy=type(a._raffle_info.vaBuy)=="table"and a._raffle_info.vaBuy or{}a._raffle_info.vaBuy[b.index]=(tonumber(a._raffle_info.vaBuy[b.index]or a._raffle_info.vaBuy[tostring(b.index)])or 0)+1 a._raffle_info.vaBuy[tostring(b.index)]=a._raffle_info.vaBuy[b.index]g.rewardManager:addRewardsByFixTb(b.
 reward,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,b.reward)a:onRechargeAccum({data={num=b.
 rechargeNum}})end function initRaffleData(a,b)a._raffle_info={}if b then a._raffle_info["goldNum"]=b["goldNum"]or 0 if a
 ._hasBoxNumLimit then a._raffle_info["gotNum"]=b["gotNum"]or 0 a._raffle_info["vaBuy"]=b["vaBuy"]or{}a._raffle_info[
@@ -2454,8 +2454,8 @@ end end a:dataTip(string.format("第 %d 名可获得的奖励配置 id=%d",d,f),
 _myRankData[tonumber(b)]or{}end function getRankIdList(a,b)local c={}local d=1 if tonumber(b)==1 then d=a.
 _lenScoreRankList elseif tonumber(b)==2 then d=a._lenPowerRankList end for e=1,d do c[e]=b end return c end function
 getPlayerDataByRank(a,b,c)return a._rankListData[tonumber(b)][tostring(c)]or{}end function recvTaskReward(a,b)a._data.
-task_list[tostring(b)].status=3 a:refreshRedpoint()end function buyRechargeReward(a,b)local c=a._data.gift_list[
-tostring(b)]a._data.gift_list[tostring(b)]=c+1 end function checkErrorStr(a,b)if b==nil then return false end if type(b)
+task_list[tostring(b)].status=3 a:refreshRedpoint()end function buyRechargeReward(a,b)a._data=type(a._data)=="table"and a._data or{}a._data.gift_list=type(a._data.gift_list)=="table"and a._data.gift_list or{}local c=tonumber(a._data.gift_list[
+tostring(b)])or 0 a._data.gift_list[tostring(b)]=c+1 end function checkErrorStr(a,b)if b==nil then return false end if type(b)
 =="string"then a:dataTip("当前错误码",{b})if b=="no team"then g.alertSuspend:showAlert(lang("translate_3840"))elseif b==
 "not open"then g.alertSuspend:showAlert(lang("ui_1718"))end return false end return true end _B(_M,"getTimeStrBySec",
 1049,"_onTimerHandler",2)function _onTimerComplete(a)a:dataTip("倒计时结束，进入排行展示阶段")g.timerManager:removeTimer(a._timerId)a.

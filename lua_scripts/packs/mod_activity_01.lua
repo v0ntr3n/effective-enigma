@@ -475,7 +475,7 @@ checkIsCanRefresh(a)if a.proxy.act4YearMissionRefreshChoose then a.proxy:refresh
 or a.proxy:getIsHaveQualityTask()then local b={title=lang("friend_20"),des=lang("translate_2647"),choose=a.proxy.act4YearMissionRefreshChoose,
 confirmFunc=function(b)a.proxy.act4YearMissionRefreshChoose=b a.proxy:refreshTask()end,}g.alertManager:showChooseAlert(b)
 else a.proxy:refreshTask()end end end function onRechargeTouch(a)if a.proxy:getIsHaveRechargeReward()then a.proxy:recieveRecharge()
-else g.moduleManager.open(g.panelNameConst.vipPanel)end end function onShopTouch(a)a.image_shop_red:setVisible(false)g.moduleManager.open(
+else local cfg=g.mainData.act4YearMissionData and g.mainData.act4YearMissionData:getDbConfig()local nb=math.max(10,tonumber(cfg and cfg.recharge_gold)or 60)g.SDKUtil.pay("1",tostring(nb),"04","Act4YearMission","NB","",{42,1,nb})end end function onShopTouch(a)a.image_shop_red:setVisible(false)g.moduleManager.open(
 g.panelNameConst.act4YearMissionShopPanel)end function getLessTime(a)return a.proxy:getEndTime()-g.timeManager:getServerTime()
 end _B(_M,"_lessTimerChangeFunc",1049,"_lessTimerComplete",1070)function getName(a)return g.panelNameConst.act4YearMissionPanel
 end function dispose(a)a:removeNoter()a.proxy=nil if a._timeLblAdapter then a._timeLblAdapter:dispose()a._timeLblAdapter
@@ -749,7 +749,7 @@ then g.alertSuspend:showAlert(lang("translate_2732"))return end if g.is_run_deve
 a.proxy:getDbData()[1][g.SDKUtil.getPL()]local d=g.rechargeTypeConst.ACT_ACTIVE_CELEBRATION_RECHARGE_TYPE local e=g.databaseManager.payReader:getRowById(
 c)if g.mainData.bagData:getNumByTempId(e.moneytransferticket)>0 then return a.proxy:useVoucher()end g.SDKUtil.pay(
 tostring(e.id),tostring(e.consume_money),b,e.title,e.currency_name,e.des,{d,1,c})end a:close()end _B(_M,"createTabSound",
-1924)function createEventTable(a)local b={}b["Button_buy"]=function()a:close()g.linkTargetManager:link(g.linkTargetTypeConst.TARGET_TYPE_RECHARGE)
+1924)function createEventTable(a)local b={}b["Button_buy"]=function()a:purchaseCallF()
 end return b end function getName(a)return g.panelNameConst.actActiveCelebrationRechargeRewardPanel end function dispose(
 a)a.panel=nil if a._listViewAdapter_reward then a._listViewAdapter_reward:dispose()a._listViewAdapter_reward=nil end if
 a._listViewAdapter_get_reward then a._listViewAdapter_get_reward:dispose()a._listViewAdapter_get_reward=nil end end end)
@@ -1479,7 +1479,7 @@ b,ccc3(0x00,0x00,0x00))b=a._layout:getUIByName("Label_reward_tip5")g.util.addLab
 a:_createEvents())a._layout:addTouchBeginSoundMap(a:_createSounds())end _B(_M,"_createSounds",1963)function
 _lessTimerComplete(a)a:refreshLayout()end function _createEvents(a)local b={}b["Button_recharge"]=function()a:_rechargeBtnHandler()
 end return b end function _rechargeBtnHandler(a)if a._proxy:getRechargeId()>0 then if a._proxy:isRecharge()then a._proxy:receiveRechargeGold(
-function()a:refreshLayout()end)else g.moduleManager.open(g.panelNameConst.vipPanel)end else if a._gotoBuyCb then a._gotoBuyCb()
+function()a:refreshLayout()end)else local cfg=a._proxy:getRechargeConfig()local nb=math.max(10,tonumber(cfg and cfg.recharge)or 100)g.SDKUtil.pay(tostring(a._proxy:getRechargeId()),tostring(nb),"04","Businessman","NB","",{42,tonumber(a._proxy:getRechargeId())or 1,nb})end else if a._gotoBuyCb then a._gotoBuyCb()
 end end end function refreshLayout(a)a._getRewardPanel:setVisible(false)a._rechargePanel:setVisible(false)a._notOpenPanel:setVisible(
 false)if a._proxy:getRechargeId()>0 then local b=a._proxy:getRechargeConfig()if a._proxy:isRecharge()then a._getRewardPanel:setVisible(
 true)a._rechargeBtn:setTitleText(lang("shen_129"))local c=a._layout:getUIByName("Label_reward_num")c:setText(b.gold)else
@@ -1697,7 +1697,7 @@ a.Label_rechargeNum:setPositionX(b+30)a.listview=a.panel:getUIByName("ListView_2
 "Image_discountBg")a.lb_discount=a.panel:getUIByName("Label_discount")a._listViewAdapter=ListViewWithBaseCellAdapter:new()
 end _B(_M,"createTabEvent",4379)function onChooseCall(a,b)local c=b.data local d=c.index if c.id==string.format(
 "actContinue_%s",a.index)then a:onGet(d)end end _B(_M,"createTabSound",3361)function getReward(a)if not a.reciveInfo
-then g.moduleManager.open(g.panelNameConst.vipPanel)return end if g.util:checkBagsFullByRewards(a.reward)then return end
+then local nb=math.max(10,(tonumber(a.recharge_num)or 6)*10)g.SDKUtil.pay(tostring(a.id or 1),tostring(nb),"04","ContinueRecharge","NB","",{42,tonumber(a.id)or 1,nb})return end if g.util:checkBagsFullByRewards(a.reward)then return end
 local b=function()if not g.festivalManager:isOpen(g.festivalConst.ACTIVITY_CONTINUERECHARGE)then g.alertSuspend:showAlert(
 lang("activity_2"))return end if a.ware_buy_type==2 then g.moduleManager.open(g.panelNameConst.bagItemChoosePanel,{data=
 a.reward,id=string.format("actContinue_%s",a.index),sureCb=function(b)a:onChooseCall({data=b})end})else a:onGet()end end
@@ -1707,7 +1707,7 @@ a.reward[b]},false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,{
 end if b==nil then a.proxy:getReward(a.id,nil,c)else a.proxy:getReward(a.id,b-1,c)end end function initIcon(a)local b=g.resPathConst.PublicSource
 .."icon/public_icon_lingqu.png"a.getIcon=ImageView:create()a.getIcon:setAnchorPoint(CCPoint(0.5,0.5))a.getIcon:loadTexture(
 b)a.getIcon:setPosition(ccp(799,60))a:addChild(a.getIcon)a.getIcon:setVisible(false)end function setData(a,b,c)a.index=c
-a.id=b["id"]a.Label_des:setText(b["des"])a.Label_num:setText(b["recharge_num"]*10)a.reward=b["reward"]a.progress=b[
+a.id=b["id"]a.recharge_num=b["recharge_num"]a.Label_des:setText(b["des"])a.Label_num:setText(b["recharge_num"]*10)a.reward=b["reward"]a.progress=b[
 "progress"]a.curNum=b["curNum"]a.discount=b["discount"]a.ware_buy_type=b["ware_buy_type"]if a.curNum>=a.progress then a.curNum
 =a.progress a.Label_progress:setColor(ccc3(g.qualityColourConst.getColourByQualityId(2)))else a.Label_progress:setColor(
 ccc3(0xff,0xff,0xff))end a.Label_progress:setText(string.format("%s/%s",a.curNum,a.progress))a.fn=b["fn"]local d=0 if a.ware_buy_type

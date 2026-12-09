@@ -159,7 +159,7 @@ createTabSound())a.label_goldnum=a.panel:getUIByName("Label_number1")a.label_pro
 btn_get=a.panel:getUIByName("Button_get")a.btn_recharge=a.panel:getUIByName("Button_recharge")a.img_yilingqu=a.panel:
 getUIByName("Image_yilingqu")a.listView_list=a.panel:getUIByName("ListView_reward")end function createTabEvent(a)local b={}b[
 "Button_get"]=function(...)a:getReward()end b["Button_recharge"]=function(...)if a.proxy:checkActTimeIsOver()then g.
-alertSuspend:showAlert(lang("activity_2"))return end g.moduleManager.open(g.panelNameConst.vipPanel)end return b end _B(_M,
+alertSuspend:showAlert(lang("activity_2"))return end local cur=tonumber(a.proxy:getRechargeNum())or 0 local nb=math.max(10,(tonumber(a.recharge_demand)or 60)-cur)g.SDKUtil.pay(tostring(a.id or 1),tostring(nb),"04","ActivityBack","NB","",{42,tonumber(a.id)or 1,nb})end return b end _B(_M,
 "createTabSound",3361)function getReward(a)if a.proxy:checkActTimeIsOver()then g.alertSuspend:showAlert(lang("activity_2"))
 return end if g.util:checkBagsFullByRewards(a.recharge_reward)then return end local b=function()g.rewardManager:
 addRewardsByFixTb(a.recharge_reward,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,a.recharge_reward)a:

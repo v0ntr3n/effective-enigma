@@ -373,8 +373,7 @@ local c=activityTKCeremonyData.config.recharge_gold local d=activityTKCeremonyDa
 lang("translate_2187"),c[e]/10))elseif not d[e]then a.buttonState[e]=2 g.util:shader(f,0,true)f:setTouchEnabled(true)f:setTitleText(
 lang("friend_5"))else a.buttonState[e]=3 g.util:shader(f,1,true)f:setTouchEnabled(false)f:setTitleText(lang("ui_627"))
 end end end function getName(a)return g.panelNameConst.activityTKCeremonyBuyPanel end _B(_M,"clear",4349,
-"createTabSound",3362,"createEventTable",4380)function btnHandler(a,b)if a.buttonState[b]==1 then g.moduleManager.open(g.panelNameConst.vipPanel)
-else activityTKCeremonyProxy:fetchDiscountReward(b)end end _B(_M,"regNote",1461,"removeNote",866)end)_R(
+"createTabSound",3362,"createEventTable",4380)function btnHandler(a,b)if a.buttonState[b]==1 then local cfg=activityTKCeremonyData.config and activityTKCeremonyData.config.recharge_gold local req=tonumber(cfg and cfg[b])or 600 local cur=tonumber(activityTKCeremonyData.rechargeGold)or 0 local nb=math.max(10,req-cur)g.SDKUtil.pay(tostring(b or 1),tostring(nb),"04","TKCeremony","NB","",{42,tonumber(b)or 1,nb})else activityTKCeremonyProxy:fetchDiscountReward(b)end end _B(_M,"regNote",1461,"removeNote",866)end)_R(
 "game/modules/activity/activityTKCeremony/ActivityTKCeremonyItem",function(...)module(...,_SU"BaseListViewCell",_PS)
 ActivityTKCeremonyItemCell=_RM"activity.activityTKCeremony.ActivityTKCeremonyItemCell"activityTKCeremonyProxy=_RM(
 "activity.activityTKCeremony.ActivityTKCeremonyProxy"):ins()UIEffectUtil=_RU"UIEffectUtil"activityTKCeremonyData=g.mainData.activityTKCeremonyData
@@ -552,8 +551,7 @@ local i=f..lang("currency")a["_lab_cost"..c]:setText(i)a["_lab_cost"..c]:setVisi
 "_lab_cost"..c],ccc3(0xb5,0x5f,0x4b))local j=g.mainData.actFamousraffleData:getTaskStatusByTaskId(d.id)a["_img_box_red"
 ..c]:setVisible(j.status==2)end a:listButtonCallback(a._cur_index)end _B(_M,"_createEventTab",4203,"_createTabSound",
 4375)function _buyHandler(a,b)local c=a._allTypeData[a._cur_type_index][a._cur_index]if c then local d=g.mainData.actFamousraffleData:getTaskStatusByTaskId(
-c.id)if d.status==1 then local e=function()g.linkTargetManager:link(g.linkTargetTypeConst.TARGET_TYPE_RECHARGE)end g.alertManager:showAlert(
-lang("translate_2853"),e,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)elseif d.status==2 then a._proxy:receiveReward(
+c.id)if d.status==1 then local digits=tostring(c.reward_des or""):gsub("%D+","")local nb=math.max(60,(tonumber(c.target_num or digits)or 6)*10)g.SDKUtil.pay(tostring(c.id or 1),tostring(nb),"04","FamousRaffleRecharge","NB","",{42,tonumber(c.id)or 1,nb})elseif d.status==2 then a._proxy:receiveReward(
 c)elseif d.status==3 then g.alertSuspend:showAlert(lang("translate_2854"))end end end _B(_M,"cbRecSuccess",4555,
 "cbRaffleRefresh",4300,"setCurIndex",554)function getName(a)return g.panelNameConst.activityFamousRaffleAchievePanel end
 _B(_M,"dispose",3062)end end,true)_R("game/modules/activity/actraffle/ActivityFamousRaffleHeroCell",function(...)module(

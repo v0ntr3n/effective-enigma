@@ -1023,9 +1023,26 @@ do
 
   local _inInstantBuyDispatch = false
   local function _dispatchInstantBuy(payId, payPrice, payType, productName, currencyName, productDesc, extraData)
-    local buyType = tonumber(type(extraData) == "table" and extraData[1]) or 0
+    if _inInstantBuyDispatch or rawget(_G, "__KESTREL_IN_INSTANT_BUY__") == true then return true end
+    local buyType, itemId, extraPayId, extraReward = 0, 0, 0, nil
+    if type(extraData) == "table" then
+      if tostring(payType) == "05" then
+        itemId = tonumber(extraData[1]) or 0
+        extraPayId = tonumber(extraData[2]) or 0
+      else
+        buyType = tonumber(extraData[1]) or 0
+        itemId = tonumber(extraData[2]) or 0
+        extraPayId = tonumber(extraData[3]) or 0
+      end
+      if type(extraData.reward) == "table" then extraReward = _plainLuaCopy(extraData.reward, 0) end
+    elseif extraData ~= nil and tostring(extraData) ~= "" then
+      local s = tostring(extraData)
+      local m1, m2 = string.match(s, "^(%d+)_(%d+)")
+      if m1 and m2 then buyType, itemId = tonumber(m1) or 0, tonumber(m2) or 0
+      elseif tonumber(s) ~= nil then itemId = tonumber(s) or 0 end
+    end
 )LUA",
-        R"LUA(    local itemId = tonumber(type(extraData) == "table" and extraData[2]) or 0
+        R"LUA(
     local gTbl = rawget(_G, "g")
 
     local isTM = (type(gTbl) == "table" and gTbl.isTM == true) or (rawget(_G, "IS_IN_TM") == true)
@@ -1037,7 +1054,8 @@ do
 
     local method = isTM and "tmPay.instantBuy" or "pay.instantBuy"
     local payRow, numPayId = nil, tonumber(payId)
-    if numPayId ~= nil and type(gTbl) == "table" then
+    if (numPayId == nil or numPayId == 0) and extraPayId > 0 then numPayId = extraPayId end
+    if numPayId ~= nil and numPayId > 0 and type(gTbl) == "table" then
       local okRow, rawRow = pcall(function()
         for _, dmKey in ipairs({ "databaseManager", "databaseManager_TM" }) do
           local dm = gTbl[dmKey]
@@ -1053,7 +1071,7 @@ do
       pay_id = numPayId or 0, pay_id_str = tostring(payId or ""), pay_price = tonumber(payPrice) or 0,
       pay_type = tostring(payType or "00"), product_name = tostring(productName or ""),
       extra_data = type(extraData) == "table" and _plainLuaCopy(extraData, 0) or extraData,
-      buy_type = buyType, item_id = itemId, pay_row = payRow,
+      buy_type = buyType, item_id = itemId, pay_row = payRow, reward = extraReward,
     }
 
     local function rpcCallback(ret)
@@ -1083,7 +1101,9 @@ do
     end
 
     _inInstantBuyDispatch = true
+    rawset(_G, "__KESTREL_IN_INSTANT_BUY__", true)
     local okSend = pcall(net.sendMsg, net, method, rpcCallback, payload)
+    rawset(_G, "__KESTREL_IN_INSTANT_BUY__", false)
     _inInstantBuyDispatch = false
     return okSend
   end
@@ -1188,7 +1208,7 @@ do
       return function(a1, a2, ...)
         local selfObj = (type(a1) == "table" or type(a1) == "userdata") and a1 or nil
         local jsonStr = selfObj and a2 or a1
-        if not _inInstantBuyDispatch and type(jsonStr) == "string" and jsonStr ~= "" then
+        if not _inInstantBuyDispatch and rawget(_G, "__KESTREL_IN_INSTANT_BUY__") ~= true and type(jsonStr) == "string" and jsonStr ~= "" then
           local parsed = _jsonDecodeSafe(jsonStr)
           if type(parsed) == "table" then
             local pId = parsed.pay_id or parsed.ProductId or parsed.product_id or parsed.payId or parsed.productId
@@ -1306,7 +1326,13 @@ do
       if type(mt) == "table" and mt ~= plat then _patchPlatformTable(mt) end
       if type(plat.getInstance) == "function" then
         local okI, inst = pcall(plat.getInstance, plat)
-        if okI and type(inst) == "table" and inst ~= plat then _patchPlatformTable(inst) end
+        if okI and inst ~= nil then
+          if type(inst) == "table" and inst ~= plat then _patchPlatformTable(inst)
+          elseif type(inst) == "userdata" and type(debug) == "table" and type(debug.getmetatable) == "function" then
+            local imt = debug.getmetatable(inst)
+            if type(imt) == "table" then _patchPlatformTable(imt) end
+          end
+        end
       end
     elseif type(plat) == "userdata" and type(debug) == "table" and type(debug.getmetatable) == "function" then
       local mt = debug.getmetatable(plat)

@@ -292,7 +292,12 @@ pub(crate) fn try_handle_pillar13_combat_rpc(
     m: &str,
 ) -> Option<Result<PlayerRpcSuccess, String>> {
     
-    if matches!(m, "CGCBBoss.getBaseInfo" | "cGCBBoss.getBaseInfo") {
+    if matches!(m, "CGCBBoss.getBaseInfo" | "cGCBBoss.getBaseInfo")
+        && !ctx
+            .store
+            .get_player(ctx.uid)
+            .is_some_and(|p| p.event_state.contains_key("clean_battle_boss"))
+    {
         return None;
     }
 
@@ -2325,6 +2330,8 @@ pub(crate) fn try_handle_pillar13_combat_rpc(
                     "revenge_num" => vmap!("all" => 5, "free" => 5, "vip_buy" => 0, "gift" => 0, "used" => 0),
                     "cross_guild" => vmap!("guild_id" => eff_guild_id, "integral" => guild_integral, "buff" => Value::empty_array()),
                     "match_cross_guild" => vmap!("guild_id" => eff_guild_id + 1, "integral" => 0, "buff" => Value::empty_array()),
+                    "buy_num" => caller_snap.event_state.get("clean_battle_boss").and_then(PlayerJson::as_object).and_then(|m| m.get("buy_num")).map_or_else(Value::empty_array, player_json_to_amf3),
+                    "buy_gift_info" => caller_snap.event_state.get("clean_battle_boss").and_then(PlayerJson::as_object).and_then(|m| m.get("buy_gift_info")).map_or_else(Value::empty_array, player_json_to_amf3),
                     "bosses" => Value::map(bosses_entries),
                 ))
             }

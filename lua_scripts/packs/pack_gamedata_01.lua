@@ -1958,11 +1958,11 @@ end _B(_M,"parseData",5937)_BT(_M,"initPloy",7410)function getOpenSwitchEnums(a)
 _B(_M,"getAttrs",7360,"setCalculateFlag",114,"getAttr",1353)_BT(_M,"setPloy",7670)function regNote(a)g.network:regPushCallback(
 g.netConst_TM.SC_PLOY_UNLOCK,function(b)a.slots=toarray(b)sendNotification(g.noteConst_TM.NOTE_PLOY_UPDATE)end)end _BT(
 _M,"checkRedPoint",6686)end)_R("game/game_TM/gamedata_TM/SuperMapData",function(...)module(...,_SC"BindableData",_PS)
-RpNode=_RS"redPoint.RpNode"GiftDto=_RM"superMap.mapView.mapDto.giftDto.GiftDto"function ctor(a,...)super.ctor(a,...)g.network:regPushCallback(
+RpNode=_RS"redPoint.RpNode"GiftDto=_RM"superMap.mapView.mapDto.giftDto.GiftDto"function ctor(a,...)super.ctor(a,...)a.itemBuyNum={}a.productData={}g.network:regPushCallback(
 g.netConst_TM.SC_CROSSGUILDWAR_BUYUPDATA,function(b)a:_pushBuySuccessHandler(b)end)end function toString(a)return
 "SuperMapData"end _BT(_M,"getOpenSwitchEnums",687)_B(_M,"isFunctionOpen",8)function methodName(a)return g.netConst_TM.CS_CROSSGUILDWAR_GET_BASEINFO
 end _B(_M,"methodArgs",2)function parseData(a,b)if type(b)~="table"then return end a:push2FixedTimeRefreshData()a.status
-=b.status a.itemBuyNum=b.buy_item_num a.Condition={1,2,3}a:setCondition(b)a.member_type=b.member_type or 3 a.condidate=b.condidate
+=b.status a.itemBuyNum=type(b.buy_item_num)=="table"and b.buy_item_num or(type(b.itemBuyNum)=="table"and b.itemBuyNum or{}) a.Condition={1,2,3}a:setCondition(b)a.member_type=b.member_type or 3 a.condidate=b.condidate
 or{}a:setPromotedList(b.promoted)a.bf_index={}if b.round~=nil then a.bf_index[b.round]=b.bf_index end a.rank_list={}for
 c=1,5 do a.rank_list[c]={}end if b.rank_list and b.rank_list.rank_list then a.rank_list[1]=b.rank_list.rank_list end a.isPass
 =false a.proceed=b.proceed end function getIsPass(a)return a.isPass end function setIsPass(a,b)a.isPass=b end function
@@ -2024,8 +2024,8 @@ sendNotification(g.menuConst_TM.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst_T
 true})end function addFundExpNum(a,b)if a.fund_exp==nil then a.fund_exp=0 end a.fund_exp=a.fund_exp+b a:setFundLevel()a:checkRPFun()
 end function getFundInfoBuyNumByID(a,b)if not a.fund_info[tostring(b)]then return{normal=false,high=false}end return a.fund_info[
 tostring(b)]end function addFundInfoBuyNumByID(a,b)if a.fund_high then a.fund_info[tostring(b)].normal=true a.fund_info[
-tostring(b)].high=true else a.fund_info[tostring(b)].normal=true end end function getGiftInfoBuyNumByID(a,b)return a.gift_info[
-tostring(b)]or 0 end function addGiftInfoBuyNumByID(a,b,c)a.gift_info[tostring(b)]=a.gift_info[tostring(b)]+c end
+tostring(b)].high=true else a.fund_info[tostring(b)].normal=true end end function getGiftInfoBuyNumByID(a,b)return(type(a.gift_info)=="table"and tonumber(a.gift_info[
+tostring(b)]))or 0 end function addGiftInfoBuyNumByID(a,b,c)a.gift_info=type(a.gift_info)=="table"and a.gift_info or{}a.gift_info[tostring(b)]=(tonumber(a.gift_info[tostring(b)])or 0)+(tonumber(c)or 1)end
 function checkRPFun(a)sendNotification(g.menuConst_TM.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst_TM.MAIN_MENU_XINGSHANG,
 isShow=a:refreshRP(),isAct=true})end function refreshRP(a)if a:checkGiftRPFun()then return true end for b,c in pairs(
 type(a.fund_info)=="table"and a.fund_info or{})do if(tonumber(b)or 0)<=(tonumber(a.fundLv)or 0)then if not c["normal"]
@@ -2322,7 +2322,7 @@ local c=g.festivalManager:getDb(g.festivalConst.ACTIVITY_ALLSERVER_GIFT).startTi
 0 if b[tostring(c)]then a.all_buy_num[tostring(c)]=b[tostring(c)]end end end function getAllBuys(a)local b=0 for c,d in
 pairs(type(a.buy)=="table"and a.buy or{})do if d>0 then b=b+1 end end return b end function getAllLimitBuys(a)local b=0
 local c=g.mainData.actAllServerGiftData.config.recharge_id for d,e in pairs(a.buy)do local f=c[tonumber(d)]local h=g.databaseManager.allServersGiftReader:getRowById(
-f)if e>=h.limit_buy then b=b+1 end end return b end function setSelfBuyArray(a,b)a.buy[tostring(b)]=a.buy[tostring(b)]+1
+f)if e>=h.limit_buy then b=b+1 end end return b end function setSelfBuyArray(a,b)a.buy=type(a.buy)=="table"and a.buy or{}a.buy[tostring(b)]=(tonumber(a.buy[tostring(b)])or 0)+1
 end function getSelfBuyArray(a)return a.buy end function setFreeArray(a,b)a.free[tostring(b)]=1 end function
 getFreeArray(a)return a.free end function setTaskRecArray(a,b,c)a.task[tostring(b)][tostring(c)]=1 end function
 getTaskRecArray(a)return a.task end function getAllBuyNum(a)return a.all_buy_num end function getTaskArray(a)return a.taskArray
@@ -2548,18 +2548,18 @@ then return true end end return false end function getOpenSwitchEnums(a)return{g
 g.activityConst.ACTIVITY_66)}end function updataRedPoint(a)if g.actRedPointManager and g.actRedPointManager.rpNodes and
 g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_66]then g.actRedPointManager.rpNodes[g.activityConst.ACTIVITY_66]:clearState()
 g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_66)end end end)_R("game/gamedata/ActDailyFundDrawChargeData",
-function(...)module(...,seeall("game.gamedata.ActDailyFundDrawData"),_PS)function ctor(a)g.network:regPushCallback(g.netConst.SC_DAILYFUNDRAW_PUSH_UPDATE,
+function(...)module(...,seeall("game.gamedata.ActDailyFundDrawData"),_PS)function ctor(a)a.buyNumList={}g.network:regPushCallback(g.netConst.SC_DAILYFUNDRAW_PUSH_UPDATE,
 function(b)a:_pushBuySuccessHandler(b)end)end function methodName(a)return g.netConst.CS_DAILYFUNDRAW_CHARGEINFO end
 function parseData(a,b)g.util.dump(b,"CS_DAILYFUNDRAW_CHARGEINFOCS_DAILYFUNDRAW_CHARGEINFO==========")a:push2FixedTimeRefreshData()
-a.buyNumList=b or{}a.chargeConfig=a:_buildChargeItems()g.util.dump(a.chargeConfig,
-"chargeConfigchargeConfigchargeConfig==========")end function setBuyList(a,b)a.buyNumList[tostring(b)]=a.buyNumList[
-tostring(b)]+1 end function getBuyList(a,b)return a.buyNumList[tostring(b)]end function getChargeItemInfo(a)return a.chargeConfig
+a.buyNumList=type(b)=="table"and b or{}a.chargeConfig=a:_buildChargeItems()g.util.dump(a.chargeConfig,
+"chargeConfigchargeConfigchargeConfig==========")end function setBuyList(a,b)a.buyNumList=type(a.buyNumList)=="table"and a.buyNumList or{}a.buyNumList[tostring(b)]=(tonumber(a.buyNumList[
+tostring(b)])or 0)+1 end function getBuyList(a,b)return(type(a.buyNumList)=="table"and tonumber(a.buyNumList[tostring(b)]))or 0 end function getChargeItemInfo(a)if not a.chargeConfig then a.chargeConfig=a:_buildChargeItems()end return a.chargeConfig
 end function _buildChargeItems(a)local b={}local c=g.databaseManager.dailyFundDrawChargeReader local d=c:getAllIds()for
 e,f in ipairs(d)do b[#b+1]=c:getRowById(f)end return b end function _pushBuySuccessHandler(a,b)local c=function()if a.delay_timer
-then g.timerManager:removeTimer(delay_timer)end a.delay_timer=nil if b.voucherNum and b.voucherNum>0 then g.alertManager:showAlert(
-lang("translate_2672"),function(...)end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end g.mainData.userdata:addVipExp(
-b.vipExp)g.rewardManager:addRewardsByFixTb(a.chargeConfig[tonumber(b.id)].charge_reward_content,false)g.moduleManager.open(
-g.panelNameConst.gainItemListInfoPanel,a.chargeConfig[tonumber(b.id)].charge_reward_content)a:setBuyList(b.id)
+then g.timerManager:removeTimer(a.delay_timer)end a.delay_timer=nil if b.voucherNum and b.voucherNum>0 then g.alertManager:showAlert(
+lang("translate_2672"),function(...)end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end local cfg=a:getChargeItemInfo()local row=cfg[tonumber(b.id)]local rw=row and row.charge_reward_content or{}g.mainData.userdata:addVipExp(
+b.vipExp)g.rewardManager:addRewardsByFixTb(rw,false)g.moduleManager.open(
+g.panelNameConst.gainItemListInfoPanel,rw)a:setBuyList(b.id)
 sendNotification(g.noteConst.NOTE_DAILYFUNDRAW_CHARGE_CHANGE)end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end _B(
 _M,"fixedTimeRefreshData",2)end)_R("game/gamedata/ActDailyFundDrawData",function(...)module(...,_SC"BindableData",_PS)_B(
 _M,"ctor",1435)function methodName(a)return g.netConst.CS_DAILYFUNDRAW_GETSIGNINFO end function parseData(a,b)g.util.dump(
@@ -2605,17 +2605,17 @@ local d=c:getAllIds()for e,f in ipairs(d)do b[#b+1]=c:getRowById(f)end return b 
 then return false end local b=a:getData()if not b or type(b.drawItem)~="table"or not b.drawItem[1]then return false end
 local c=b.drawItem if g.mainData.bagData:getNumByTempId(c[1][2])<a:getDrawCost()then return false end return true end
 function fixedTimeRefreshData(a)a.ticketNum=0 end end)_R("game/gamedata/ActDailyGiftBagData",function(...)module(...,_SC
-"BindableData",_PS)function ctor(a)g.network:regPushCallback(g.netConst.SC_DAILYGIFTBAG_PUSH_UPDATE,function(b)a:_pushBuySuccessHandler(
+"BindableData",_PS)function ctor(a)a.getReward={}g.network:regPushCallback(g.netConst.SC_DAILYGIFTBAG_PUSH_UPDATE,function(b)a:_pushBuySuccessHandler(
 b)end)end function methodName(a)return g.netConst.CS_DAILYGIFTBAG_GETINFO end function parseData(a,b)a:push2FixedTimeRefreshData()
 g.util.dump(b,"CS_DAILYGIFTBAG_GETINFOCS_DAILYGIFTBAG_GETINFO==========")a.buyArray=a:_buildGoodList()g.util.dump(a.buyArray,
-"CS_DAILYGIFTBAG_GETINFOCS_DAILYGIFTBAG_GETINFO==========")a.getReward=b.buyInfo end function setRewardNum(a,b)if not a.getReward[
-tostring(b)]then a.getReward[tostring(b)]=0 end a.getReward[tostring(b)]=a.getReward[tostring(b)]+1 end function
-getRewardNum(a,b)return a.getReward[tostring(b)]end function getAllBuyArray(a)return a.buyArray end function
+"CS_DAILYGIFTBAG_GETINFOCS_DAILYGIFTBAG_GETINFO==========")a.getReward=type(b)=="table"and type(b.buyInfo)=="table"and b.buyInfo or{}end function setRewardNum(a,b)a.getReward=type(a.getReward)=="table"and a.getReward or{}a.getReward[tostring(b)]=(tonumber(a.getReward[
+tostring(b)])or 0)+1 end function
+getRewardNum(a,b)return(type(a.getReward)=="table"and tonumber(a.getReward[tostring(b)]))or 0 end function getAllBuyArray(a)if not a.buyArray then a.buyArray=a:_buildGoodList()end return a.buyArray end function
 _buildGoodList(a)local b={}local c=g.databaseManager.activityDailyGiftBagReader local d=c:getAllIds()for e,f in ipairs(d)
 do b[#b+1]=c:getRowById(f)end table.sort(b,function(a,b)return a.sort_id<b.sort_id end)return b end function
-_pushBuySuccessHandler(a,b)local c=function()if a.delay_timer then g.timerManager:removeTimer(delay_timer)end a.delay_timer
+_pushBuySuccessHandler(a,b)local c=function()if a.delay_timer then g.timerManager:removeTimer(a.delay_timer)end a.delay_timer
 =nil if b.voucherNum and b.voucherNum>0 then g.alertManager:showAlert(lang("translate_2672"),function(...)end,lang(
-"friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end local c={}for d,e in ipairs(a.buyArray)do if tonumber(
+"friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end local c={}for d,e in ipairs(a:getAllBuyArray())do if tonumber(
 b.id)==tonumber(e.id)then c=e.reward break end end g.mainData.userdata:addVipExp(b.vipExp)g.rewardManager:addRewardsByFixTb(
 c,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,c)a:setRewardNum(b.id)sendNotification(g.noteConst.NOTE_DAILYGIFTBAG_INFO_CHANGE)
 end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end function fixedTimeRefreshData(a)a:resetState()for b,c in ipairs(
@@ -2650,7 +2650,7 @@ ActEightYearsBaseData=require("game.modules.activity.actEightYears.actEightYears
 ActEightYearsLuckEggData=require("game.modules.activity.actEightYears.actEightYearsInfo.ActEightYearsLuckEggData")
 ActEightYearsShopData=require("game.modules.activity.actEightYears.actEightYearsInfo.ActEightYearsShopData")
 ActEightYearsTurnTableData=require("game.modules.activity.actEightYears.actEightYearsInfo.ActEightYearsTurnTableData")
-function ctor(self)self.baseData=nil self.luckEggData=nil self.shopData=nil self.turnTableData=nil end function
+function ctor(self)self.baseData=ActEightYearsBaseData:new()self.luckEggData=nil self.shopData=nil self.turnTableData=nil end function
 methodName(self)return g.netConst.CS_ACT8YEARS_GETINFO end function toString(self)return"actEightYearsData"end function
 getOpenSwitchEnums(self)return{g.openSwitchConst.NODE_239}end function parseData(self,data)self:push2FixedTimeRefreshData()
 g.util.dump(data,"ActEightYearsData==========")if type(data)~="table"then return end self.act_day=data.act_day or 2 self:_parseBaseData(

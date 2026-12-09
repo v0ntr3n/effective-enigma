@@ -175,7 +175,7 @@ createTabSound())a.Label_des1=a.panel:getUIByName("Label_des1")a.Label_des2=a.pa
 getUIByName("Button_get")a.Button_recharge=a.panel:getUIByName("Button_recharge")a.img_discount=a.panel:getUIByName(
 "Image_discountBg")a.lb_discount=a.panel:getUIByName("Label_discount")a._listViewAdapter=ListViewWithBaseCellAdapter:new()end
 _B(_M,"createTabEvent",4379,"createTabSound",3361,"onChooseCall",4405)function getReward(a)local b=a.proxy:
-getRechargeNumGold()if b<a.recharge then g.moduleManager.open(g.panelNameConst.vipPanel)return end if g.util:
+getRechargeNumGold()if b<a.recharge then local nb=math.max(10,((tonumber(a.recharge)or 6)-(tonumber(b)or 0))*10)g.SDKUtil.pay(tostring(a.index or 1),tostring(nb),"04","MergeRecharge","NB","",{42,tonumber(a.index)or 1,nb})return end if g.util:
 checkBagsFullByRewards(a.reward)then return end local c=function()if not g.mainData.activityData:isOpenByActId(g.
 activityConst.ACTIVITY_202)then g.alertSuspend:showAlert(lang("activity_2"))return end if a.ware_buy_type==2 then g.
 moduleManager.open(g.panelNameConst.bagItemChoosePanel,{data=a.reward,id=string.format("actRecharge_%s",a.index),sureCb=

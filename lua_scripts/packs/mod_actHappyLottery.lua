@@ -205,7 +205,7 @@ a:createTabSound())end _B(_M,"createTabEvent",4382,"createTabSound",3364)functio
 if a.type==5 and a.recharge_times then b=a.recharge_times/10 elseif a.type==4 and a.day then b=a.day end a.taskTxt:setText(
 string.format(a.typeDesc[a.type],b))end function getReward(a)local b=function()if not g.festivalManager:isOpen(g.festivalConst.ACTIVITY_HAPPYLOTTERY)
 or g.mainData.actHappyLotteryData:getReadOnlyState()then g.alertSuspend:showAlert(lang("dzj_str_5"))return end if a.state
-==0 then if a.type==5 then g.linkTargetManager:link(g.linkTargetTypeConst.TARGET_TYPE_RECHARGE)g.moduleManager.close(g.panelNameConst.ActHappyLotteryPanel)
+==0 then if a.type==5 then local nb=math.max(10,tonumber(a.recharge_times)or 60)g.SDKUtil.pay(tostring(a.idx or 1),tostring(nb),"04","HappyLottery","NB","",{42,tonumber(a.idx)or 1,nb})
 else g.linkTargetManager:linkById(a.jumpId,nil,function()g.moduleManager.close(g.panelNameConst.ActHappyLotteryPanel)end)
 end return end a:doSendReceive()end g.festivalManager:updateRemoteCsv(b)end function doSendReceive(a)local b=a.reward[3]
 local c={a.reward}if a.type==4 then for d,e in pairs(a.reward)do if e[1]==g.priceTypeConst.HAPPY_LOTTERY_COIN then b=e[3]

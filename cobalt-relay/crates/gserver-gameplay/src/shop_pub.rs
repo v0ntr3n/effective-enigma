@@ -1194,8 +1194,17 @@ impl HeroLegendRaffleEngine {
     }
 }
 
+#[derive(Debug, Clone, Default)]
+struct RecruitPayTracker {
+    va_buy: BTreeMap<u32, u32>,
+    recharge_num: u64,
+}
+
 #[derive(Debug, Clone)]
-pub struct ActivityRecruitEngine(ParameterizedSecondaryEngine);
+pub struct ActivityRecruitEngine {
+    inner: ParameterizedSecondaryEngine,
+    pay_trackers: BTreeMap<(u64, u8), RecruitPayTracker>,
+}
 
 impl ActivityRecruitEngine {
     pub const TOKEN_FAMOUS: u32 = 19074;
@@ -1206,10 +1215,28 @@ impl ActivityRecruitEngine {
     const SUB_FAMOUS: u8 = 1;
     const SUB_ANIMAL: u8 = 2;
 
-    pub fn new(seed: u64) -> Self { Self(ParameterizedSecondaryEngine::new(seed, 0xC33E_0773)) }
+    pub fn new(seed: u64) -> Self {
+        Self {
+            inner: ParameterizedSecondaryEngine::new(seed, 0xC33E_0773),
+            pay_trackers: BTreeMap::new(),
+        }
+    }
+
+    pub fn record_soul_stone_pay(&mut self, uid: u64, index: u32, add_nb: u64) {
+        let tr = self.pay_trackers.entry((uid, Self::SUB_SOUL)).or_default();
+        *tr.va_buy.entry(index.max(1)).or_insert(0) += 1;
+        tr.recharge_num = tr.recharge_num.saturating_add(add_nb);
+    }
+
+    pub fn record_top_animal_pay(&mut self, uid: u64, index: u32, add_nb: u64) {
+        let tr = self.pay_trackers.entry((uid, Self::SUB_ANIMAL)).or_default();
+        *tr.va_buy.entry(index.max(1)).or_insert(0) += 1;
+        tr.recharge_num = tr.recharge_num.saturating_add(add_nb);
+    }
 
     fn info_dto(&mut self, uid: u64, sub: u8, include_rounds: bool) -> DtoValue {
-        let st = self.0.entry_mut(uid, sub, 0, 0);
+        let tr_snap = self.pay_trackers.get(&(uid, sub)).cloned().unwrap_or_default();
+        let st = self.inner.entry_mut(uid, sub, 0, 0);
         let va_box: BTreeMap<String, DtoValue> = st.claimed_boxes.iter().map(|b| (b.to_string(), DtoValue::from(true))).collect();
         let (thresholds, reward_tid, hero_ids, hero_names, luck_top): (&[u32], u32, &[u32], &str, u32) = match sub {
             Self::SUB_FAMOUS => (&[30, 60, 120, 200], 50_101, &[904, 901], "Bàng Đức,Lữ Linh Khởi", 200),
@@ -1257,15 +1284,20 @@ impl ActivityRecruitEngine {
             ("boxList".into(), DtoValue::Array(box_list)),
             ("heroList".into(), hero_list),
             ("heroListName".into(), DtoValue::from(hero_names)),
-            ("rechargeNum".into(), DtoValue::from(0u32)),
-            ("todayRechargeNum".into(), DtoValue::from(0u32)),
+            ("rechargeNum".into(), DtoValue::from(tr_snap.recharge_num)),
+            ("todayRechargeNum".into(), DtoValue::from(tr_snap.recharge_num)),
             ("totalActivePoint".into(), DtoValue::from(100u32)),
             ("todayActivePoint".into(), DtoValue::from(100u32)),
             ("taskRewardStatus".into(), DtoValue::Map(BTreeMap::new())),
         ]);
         if include_rounds {
+            let vb: BTreeMap<String, DtoValue> = tr_snap
+                .va_buy
+                .iter()
+                .map(|(k, v)| (k.to_string(), DtoValue::from(*v)))
+                .collect();
             m.insert("gotNum".into(), DtoValue::from(st.count));
-            m.insert("vaBuy".into(), DtoValue::Map(BTreeMap::new()));
+            m.insert("vaBuy".into(), DtoValue::Map(vb));
         }
         DtoValue::Map(m)
     }
@@ -1277,7 +1309,7 @@ impl ActivityRecruitEngine {
     pub fn soul_stone_raffle(&mut self, player: &mut PlayerState, _pos: u32, is_ten: bool, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         const WHOLE: &[u32] = &[4_600_101, 4_600_102, 4_600_103, 4_600_104];
         const FRAGS: &[u32] = &[4_700_110, 4_700_111, 4_700_112, 4_700_113, 4_700_401];
-        self.0.draw_festival(Self::SUB_SOUL, player, if is_ten { 10 } else { 1 }, Self::TOKEN_SOUL_STONE, None, "not_enough_soul_stone_tokens", 1, now_ts, |rng, i| {
+        self.inner.draw_festival(Self::SUB_SOUL, player, if is_ten { 10 } else { 1 }, Self::TOKEN_SOUL_STONE, None, "not_enough_soul_stone_tokens", 1, now_ts, |rng, i| {
             if (is_ten && i == 9) || rng.gen_below(100) < 15 { (rng.pick(WHOLE), 1) } else { (rng.pick(FRAGS), 5) }
         })
     }
@@ -1285,14 +1317,14 @@ impl ActivityRecruitEngine {
     pub fn famous_raffle(&mut self, player: &mut PlayerState, pos: u32, use_type: u32, is_ten: bool, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let featured = RED_HERO_FRAGS[(pos.saturating_sub(1) as usize) % RED_HERO_FRAGS.len()];
         let err = if use_type == 0 { "not_enough_recruit_seal" } else { "not_enough_famous_tokens" };
-        self.0.draw_festival(Self::SUB_FAMOUS, player, if is_ten { 10 } else { 1 }, Self::TOKEN_FAMOUS, Some(use_type == 0), err, 10, now_ts, |rng, _| {
+        self.inner.draw_festival(Self::SUB_FAMOUS, player, if is_ten { 10 } else { 1 }, Self::TOKEN_FAMOUS, Some(use_type == 0), err, 10, now_ts, |rng, _| {
             if rng.gen_below(100) < 45 { (featured, 5) } else { (rng.pick(ORANGE_HERO_FRAGS), 5) }
         })
     }
 
     pub fn top_animal_raffle(&mut self, player: &mut PlayerState, pos: u32, is_ten: bool, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let idx = pos.saturating_sub(1) % 2;
-        self.0.draw_festival(Self::SUB_ANIMAL, player, if is_ten { 10 } else { 1 }, Self::TOKEN_TOP_ANIMAL, None, "not_enough_top_animal_tokens", 1, now_ts, |rng, i| {
+        self.inner.draw_festival(Self::SUB_ANIMAL, player, if is_ten { 10 } else { 1 }, Self::TOKEN_TOP_ANIMAL, None, "not_enough_top_animal_tokens", 1, now_ts, |rng, i| {
             if (is_ten && i == 9) || rng.gen_below(100) < 10 { (5_400_001 + idx, 1) } else { (5_500_001 + idx, 5) }
         })
     }
@@ -1300,7 +1332,7 @@ impl ActivityRecruitEngine {
     pub fn soul_stone_open_box(&mut self, player: &mut PlayerState, box_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let &req = [50u32, 100, 200, 300, 400].get(box_id.wrapping_sub(1) as usize).ok_or("invalid_box_id")?;
         let (etid, eqty) = match box_id { 1..=4 => (39238, 10 << (box_id - 1)), _ => (20080, 80) };
-        self.0.claim_box(
+        self.inner.claim_box(
             player.uid, Self::SUB_SOUL, 0, 0, player, box_id, req, "score_not_enough",
             Some((5, 400, true)), Some(4),
             &[RewardEntry::Item { tid: Self::TOKEN_SOUL_STONE, qty: 10 }, RewardEntry::Item { tid: etid, qty: eqty }],
@@ -1311,7 +1343,7 @@ impl ActivityRecruitEngine {
     pub fn famous_open_box(&mut self, player: &mut PlayerState, box_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let &req = [100u32, 300, 600, 1000].get(box_id.wrapping_sub(1) as usize).ok_or("invalid_box_id")?;
         let frag_tid = RED_HERO_FRAGS[(box_id as usize) % RED_HERO_FRAGS.len()];
-        self.0.claim_box(
+        self.inner.claim_box(
             player.uid, Self::SUB_FAMOUS, 0, 0, player, box_id, req, "score_not_enough",
             None, None, &[RewardEntry::Item { tid: frag_tid, qty: box_id * 10 }], false, now_ts,
         )
@@ -1319,7 +1351,7 @@ impl ActivityRecruitEngine {
 
     pub fn top_animal_open_box(&mut self, player: &mut PlayerState, box_id: u32, now_ts: u64) -> Result<(DtoValue, Vec<PushPacket>), &'static str> {
         let &req = [50u32, 100, 200, 300, 400].get(box_id.wrapping_sub(1) as usize).ok_or("invalid_box_id")?;
-        self.0.claim_box(
+        self.inner.claim_box(
             player.uid, Self::SUB_ANIMAL, 0, 0, player, box_id, req, "score_not_enough",
             Some((5, 400, true)), None,
             &[RewardEntry::Item { tid: Self::TOKEN_TOP_ANIMAL, qty: 5 }, RewardEntry::Item { tid: 5_500_001, qty: box_id * 5 }],
@@ -1333,10 +1365,10 @@ impl ActivityRecruitEngine {
             Self::TOKEN_TOP_ANIMAL => Self::SUB_ANIMAL,
             _ => Self::SUB_FAMOUS,
         };
-        let mut st = self.0.entry_mut(player.uid, sub, 0, 0).clone();
+        let mut st = self.inner.entry_mut(player.uid, sub, 0, 0).clone();
         if !st.claimed_tasks.insert(task_id) { return Err("task_already_claimed"); }
         let pushes = grant_rewards_to_player(player, &[RewardEntry::Item { tid: token_tid, qty: 2 }], now_ts)?;
-        self.0.states.insert((player.uid, sub), st);
+        self.inner.states.insert((player.uid, sub), st);
         Ok((DtoValue::array([DtoValue::array([DtoValue::from(4u32), DtoValue::from(token_tid), DtoValue::from(2u32)])]), pushes))
     }
 }
@@ -1416,9 +1448,9 @@ impl SecondaryRaffleHub {
         for (k, v) in [
             ("godarm", self.godarm.0.export_sub(uid, 0)),
             ("hero_legend", self.hero_legend.0.export_sub(uid, 0)),
-            ("soul_stone", self.festival.0.export_sub(uid, ActivityRecruitEngine::SUB_SOUL)),
-            ("famous_hero", self.festival.0.export_sub(uid, ActivityRecruitEngine::SUB_FAMOUS)),
-            ("top_animal", self.festival.0.export_sub(uid, ActivityRecruitEngine::SUB_ANIMAL)),
+            ("soul_stone", self.festival.inner.export_sub(uid, ActivityRecruitEngine::SUB_SOUL)),
+            ("famous_hero", self.festival.inner.export_sub(uid, ActivityRecruitEngine::SUB_FAMOUS)),
+            ("top_animal", self.festival.inner.export_sub(uid, ActivityRecruitEngine::SUB_ANIMAL)),
             ("limit_arm", self.limit_arm.0.export_sub(uid, 0)),
         ] {
             if let Some(dto) = v { root.insert(k.into(), dto); }
@@ -1430,7 +1462,8 @@ impl SecondaryRaffleHub {
         for sub in 0..=4 {
             self.godarm.0.states.remove(&(uid, sub));
             self.hero_legend.0.states.remove(&(uid, sub));
-            self.festival.0.states.remove(&(uid, sub));
+            self.festival.inner.states.remove(&(uid, sub));
+            self.festival.pay_trackers.remove(&(uid, sub));
             self.limit_arm.0.states.remove(&(uid, sub));
         }
     }
@@ -1439,9 +1472,9 @@ impl SecondaryRaffleHub {
         let Some(root) = val.as_map() else { return };
         if let Some(m) = root.get("godarm").and_then(DtoValue::as_map) { self.godarm.0.import_sub(uid, 0, m, 0, 0); }
         if let Some(m) = root.get("hero_legend").and_then(DtoValue::as_map) { self.hero_legend.0.import_sub(uid, 0, m, 1, 9); }
-        if let Some(m) = root.get("soul_stone").and_then(DtoValue::as_map) { self.festival.0.import_sub(uid, ActivityRecruitEngine::SUB_SOUL, m, 0, 0); }
-        if let Some(m) = root.get("famous_hero").and_then(DtoValue::as_map) { self.festival.0.import_sub(uid, ActivityRecruitEngine::SUB_FAMOUS, m, 0, 0); }
-        if let Some(m) = root.get("top_animal").and_then(DtoValue::as_map) { self.festival.0.import_sub(uid, ActivityRecruitEngine::SUB_ANIMAL, m, 0, 0); }
+        if let Some(m) = root.get("soul_stone").and_then(DtoValue::as_map) { self.festival.inner.import_sub(uid, ActivityRecruitEngine::SUB_SOUL, m, 0, 0); }
+        if let Some(m) = root.get("famous_hero").and_then(DtoValue::as_map) { self.festival.inner.import_sub(uid, ActivityRecruitEngine::SUB_FAMOUS, m, 0, 0); }
+        if let Some(m) = root.get("top_animal").and_then(DtoValue::as_map) { self.festival.inner.import_sub(uid, ActivityRecruitEngine::SUB_ANIMAL, m, 0, 0); }
         if let Some(m) = root.get("limit_arm").and_then(DtoValue::as_map) { self.limit_arm.0.import_sub(uid, 0, m, 0, 0); }
     }
 
@@ -2452,6 +2485,7 @@ pub struct PlayerTraderShopState {
     pub claimed_normal: BTreeSet<u32>,
     pub claimed_high: BTreeSet<u32>,
     pub daily_free_bought: u32,
+    pub paid_gifts: BTreeMap<u32, u32>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -2503,15 +2537,25 @@ impl TimeMachineTraderEngine {
                 ("high", DtoValue::from(st.claimed_high.contains(&id))),
             ])))
             .collect();
+        let mut gift_info = BTreeMap::from([("1".to_string(), DtoValue::from(st.daily_free_bought))]);
+        for (gid, cnt) in &st.paid_gifts {
+            if *gid != 1 {
+                gift_info.insert(gid.to_string(), DtoValue::from(*cnt));
+            }
+        }
         DtoValue::map([
             ("fund_exp", DtoValue::from(st.fund_exp)),
             ("fund_high", DtoValue::from(st.fund_high)),
             ("fund_info", DtoValue::Map(fund_info)),
-            ("gift_info", DtoValue::map([("1", DtoValue::from(st.daily_free_bought))])),
+            ("gift_info", DtoValue::Map(gift_info)),
         ])
     }
 
     pub fn unlock_high_fund(&mut self, uid: u64, now_ts: u64) { self.sync_day(uid, now_ts).fund_high = true; }
+    pub fn record_paid_gift(&mut self, uid: u64, gift_id: u32, now_ts: u64) {
+        let st = self.sync_day(uid, now_ts);
+        *st.paid_gifts.entry(gift_id.max(1)).or_insert(0) += 1;
+    }
     pub fn add_fund_exp(&mut self, uid: u64, delta: u32, now_ts: u64) {
         if delta > 0 {
             let st = self.sync_day(uid, now_ts);
@@ -2556,6 +2600,11 @@ impl TimeMachineTraderEngine {
 
     pub fn export_player_state(&self, uid: u64) -> Option<DtoValue> {
         let st = self.states.get(&uid)?;
+        let paid_map: BTreeMap<String, DtoValue> = st
+            .paid_gifts
+            .iter()
+            .map(|(k, v)| (k.to_string(), DtoValue::from(*v)))
+            .collect();
         Some(DtoValue::map([
             ("day_bucket", DtoValue::from(st.day_bucket)),
             ("fund_exp", DtoValue::from(st.fund_exp)),
@@ -2563,11 +2612,21 @@ impl TimeMachineTraderEngine {
             ("claimed_normal", dto_u32_set(&st.claimed_normal)),
             ("claimed_high", dto_u32_set(&st.claimed_high)),
             ("daily_free_bought", DtoValue::from(st.daily_free_bought)),
+            ("paid_gifts", DtoValue::Map(paid_map)),
         ]))
     }
 
     pub fn import_player_state(&mut self, uid: u64, data: &DtoValue) {
         let Some(m) = data.as_map() else { return };
+        let paid_gifts = m
+            .get("paid_gifts")
+            .and_then(DtoValue::as_map)
+            .map(|pm| {
+                pm.iter()
+                    .filter_map(|(k, v)| Some((k.parse::<u32>().ok()?, v.as_u32()?)))
+                    .collect()
+            })
+            .unwrap_or_default();
         self.states.insert(uid, PlayerTraderShopState {
             day_bucket: m.get("day_bucket").and_then(DtoValue::as_u64).unwrap_or(0),
             fund_exp: m.get("fund_exp").and_then(DtoValue::as_u32).unwrap_or(100),
@@ -2575,6 +2634,7 @@ impl TimeMachineTraderEngine {
             claimed_normal: parse_u32_set(m, "claimed_normal"),
             claimed_high: parse_u32_set(m, "claimed_high"),
             daily_free_bought: m.get("daily_free_bought").and_then(DtoValue::as_u32).unwrap_or(0),
+            paid_gifts,
         });
     }
 }
@@ -2784,7 +2844,7 @@ mod tests {
         assert_eq!((p.legend_book_coin, gold_pre_hl - p.gold, hl_5.get("reward").unwrap().as_array().unwrap().len()), (0, 888, 5));
         let (ss_10, _) = hub.dispatch_rpc("activitySoulStoneRecruit.raffle", &[DtoValue::from(1u32), DtoValue::from(true)], &mut p, NOW).unwrap().unwrap();
         assert_eq!(ss_10.as_array().unwrap().len(), 10);
-        hub.festival.0.entry_mut(9, ActivityRecruitEngine::SUB_SOUL, 0, 0).score = 60;
+        hub.festival.inner.entry_mut(9, ActivityRecruitEngine::SUB_SOUL, 0, 0).score = 60;
         let (ss_box, _) = hub.dispatch_rpc("activitySoulStoneRecruit.openBox", &[DtoValue::map([("boxId", DtoValue::from(1u32))])], &mut p, NOW).unwrap().unwrap();
         assert_eq!(ss_box.as_str(), Some("ok"));
         assert!(hub.dispatch_rpc("activityFamousRaffle.raffle", &[DtoValue::from(1u32), DtoValue::from(1u32), DtoValue::from(false)], &mut p, NOW).unwrap().is_ok());

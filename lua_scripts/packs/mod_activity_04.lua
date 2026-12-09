@@ -508,7 +508,7 @@ removeNotification(g.noteConst.ACT_RARE_TREASURE_CREATE_BTN,a)end end _B(_M,"dis
 _PS)ActivityRechargeProxy=_RM"activity.actRecharge.ActivityRechargeProxy"ActivityItemCell=_RM
 "activity.cell.ActivityItemCell"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"_B(_M,"ctor",2409,
 "initlayout",7612,"createTabEvent",4379,"createTabSound",3361,"onChooseCall",4405)function getReward(a)local b=a.proxy:getRechargeNumGold()
-if b<a.recharge then g.moduleManager.open(g.panelNameConst.vipPanel)return end if g.util:checkBagsFullByRewards(a.reward)
+if b<a.recharge then local nb=math.max(10,((tonumber(a.recharge)or 6)-(tonumber(b)or 0))*10)g.SDKUtil.pay(tostring(a.index or 1),tostring(nb),"04","ActRecharge","NB","",{42,tonumber(a.index)or 1,nb})return end if g.util:checkBagsFullByRewards(a.reward)
 then return end local c=function()if not g.festivalManager:isOpen(g.festivalConst.RECHARGE)then g.alertSuspend:showAlert(
 lang("activity_2"))return end if a.ware_buy_type==2 then g.moduleManager.open(g.panelNameConst.bagItemChoosePanel,{data=
 a.reward,id=string.format("actRecharge_%s",a.index),sureCb=function(b)a:onChooseCall({data=b})end})else a:onGet()end end
@@ -548,7 +548,7 @@ h["recharge"])==nil then return true end end end return false end _B(_M,"checkGe
 _PS)ActivityRechargeProxy=_RM"activity.actRecharge2.ActivityRechargeProxy"ActivityItemCell=_RM
 "activity.cell.ActivityItemCell"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"_B(_M,"ctor",2409,
 "initlayout",7612,"createTabEvent",4379,"createTabSound",3361,"onChooseCall",4405)function getReward(a)local b=a.proxy:getRechargeNumGold()
-if b<a.recharge then g.moduleManager.open(g.panelNameConst.vipPanel)return end if g.util:checkBagsFullByRewards(a.reward)
+if b<a.recharge then local nb=math.max(10,((tonumber(a.recharge)or 6)-(tonumber(b)or 0))*10)g.SDKUtil.pay(tostring(a.index or 1),tostring(nb),"04","ActRecharge2","NB","",{42,tonumber(a.index)or 1,nb})return end if g.util:checkBagsFullByRewards(a.reward)
 then return end local c=function()if not g.festivalManager:isOpen(g.festivalConst.RECHARGE_2)then g.alertSuspend:showAlert(
 lang("activity_2"))return end if a.ware_buy_type==2 then g.moduleManager.open(g.panelNameConst.bagItemChoosePanel,{data=
 a.reward,id=string.format("actRecharge_%s",a.index),sureCb=function(b)a:onChooseCall({data=b})end})else a:onGet()end end
@@ -623,7 +623,7 @@ true)a.button_recharge:setVisible(false)a.button_recharge:setTouchEnabled(false)
 false)a.button_recharge:setTouchEnabled(true)a.button_get:setVisible(a.state==2)a.button_recharge:setVisible(a.state==1)
 end a.labelNum:setText(a.record.charge_require*10)local b=a.record.reward_num-a.rewardInfo.recieve_num a.labelProgress:setText(
 b.."/"..a.record.reward_num)end function onRecharge(a)if not g.festivalManager:isOpen(g.festivalConst.ACTIVITY_RECHARGE_CUSTOMIZE)
-then g.alertSuspend:showAlert(lang("activity_2"))return end g.linkTargetManager:link(g.linkTargetTypeConst.TARGET_TYPE_RECHARGE)
+then g.alertSuspend:showAlert(lang("activity_2"))return end local nb=(tonumber(a.record and a.record.charge_require)or 6)*10 g.SDKUtil.pay(tostring(a.rechargeId or 1),tostring(nb),"04","RechargeCustomize","NB","",{38,tonumber(a.rechargeId)or 1,nb})
 end function onGetReward(a)if not g.festivalManager:isOpen(g.festivalConst.ACTIVITY_RECHARGE_CUSTOMIZE)then g.alertSuspend:showAlert(
 lang("activity_2"))return end local b=g.mainData.actRechargeCustomizeData:getSelectedById(a.rechargeId)local c=0 for d,e
 in pairs(b)do c=c+1 end if c~=a.record.group_num then g.alertSuspend:showAlert(lang("translate_2484"))return end local f
@@ -679,7 +679,7 @@ g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_45)end function initla
 "UI_activity_recharge_double")a:addChild(a._panel)a.panel_pos=a._panel:getUIByName("Panel_position")a.label_word=a._panel:getUIByName(
 "Label_word")a.label_des=a._panel:getUIByName("Label_des")a.label_des2=a._panel:getUIByName("Label_des2")a.armature=g.spineSpriteManager:getLihuiSprite(
 1102)a.panel_pos:addChild(a.armature)a._panel:addEvent(a:createTabEvent())a._panel:addTouchBeginSoundMap(a:createTabSound())
-end function createTabEvent(a)local b={}b["Button_go"]=function()g.moduleManager.open(g.panelNameConst.vipPanel)end
+end function createTabEvent(a)local b={}b["Button_go"]=function()g.SDKUtil.pay("1","60","04","RechargeDouble","NB","",{42,1,60})end
 return b end _B(_M,"createTabSound",1950)function dispose(a)a._panel=nil a.armature:dispose()super.dispose(a)end end)_R(
 "game/modules/activity/actRechargeDouble/ActRechargeDoubleProxy",function(...)module(...,_SC"BaseProxy",_PS)_B(_M,"ins",
 951)function ctor(a)super.ctor(a)a.isActOpen=nil end function getActOverTime(a)local b=g.databaseManager.currentConfigReader:getConfig()
@@ -790,7 +790,7 @@ createLayoutBuyTabSound(a)local b={}b["Button_buy"]=g.soundConst.SOUND_UI_NORMAL
 return b end function createLayoutRewardTabSound(a)local b={}b["Button_get"]=g.soundConst.SOUND_UI_NORMAL_CLICK b[
 "Button_rewardShow_0"]=g.soundConst.SOUND_UI_NORMAL_CLICK return b end function buy(a)print(
 "BuyvBuyBuyBuyBuyBuyBuyBuyBuy")local b=a.proxy:getInfo().va_buy[tostring(a.data.id)]or 0 if b>=a.data.maxBuy_times then
-g.alertSuspend:showAlert(lang("translate_2383"))return end g.moduleManager.open(g.panelNameConst.vipPanel)end function
+g.alertSuspend:showAlert(lang("translate_2383"))return end local nb=(tonumber(a.data and a.data.price)or 10)*10 g.SDKUtil.pay(tostring(a.data.id or 1),tostring(nb),"04","RechargeFund","NB","",{37,tonumber(a.data.id)or 1,nb})end function
 getReward(a)local b=a.proxy:getActEndTime()local c=g.timeManager:getServerTime()if c>b then g.alertSuspend:showAlert(
 lang("translate_2384"))return end g.network:sendMsg(g.netConst.CS_ACTIVITY_RECHARGE_FUND_RECREWARD,function(b,c)if b==
 "ok"then a:addGold()a:setInfo()end end,{a.data.id})end function setInfo(a)local b=a.proxy:getInfo()b.va_receive[tostring(
@@ -1307,8 +1307,7 @@ function createTabEvent(a)local b={}b["Button_get"]=function()a:onGet()end b["Bu
 return b end _B(_M,"createTabSound",3361)function onGet(a)local b=a.proxy:getRechargeSignStateByNum(a.charge_require)if
 b~=nil then if b==false then if g.util:checkBagsFullByRewards(a.reward)then return end local c=function()g.rewardManager:addRewardsByFixTb(
 a.reward,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,a.reward)a:setBtnState()if a.cbFn then a.cbFn()
-end end a.proxy:gainRechargeSignReward(a.charge_require,c)end else g.linkTargetManager:link(g.linkTargetTypeConst.TARGET_TYPE_RECHARGE)
-g.moduleManager.close(g.panelNameConst.activityPanel)end end _B(_M,"checkTodayRechargeIsFullNum",8)function setData(a,b,
+end end a.proxy:gainRechargeSignReward(a.charge_require,c)end else local nb=math.max(10,(tonumber(a.charge_require)or 6)*10)g.SDKUtil.pay(tostring(a.charge_require or 1),tostring(nb),"04","SignInRecharge","NB","",{42,tonumber(a.charge_require)or 1,nb})end end _B(_M,"checkTodayRechargeIsFullNum",8)function setData(a,b,
 c)super.setData(a,b,c)a.reward=b["reward"]a.charge_require=b["charge_require"]a.cbFn=b["cbFn"]a.label_num:setText(a.charge_require
 *10)a:closeItems()for d,e in ipairs(a.reward)do local f=g.priceIconFactory:createIconByTable(e,g.priceTypeConst.TYPE_5,
 true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true)a:addChild(f)local h=30+(120*(d-1))f:setPosition(ccp(h,13))a.items[d]=f

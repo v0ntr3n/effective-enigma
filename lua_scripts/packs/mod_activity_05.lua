@@ -641,9 +641,9 @@ changeUILeft(a,b)a.choose_info=b.data a:refreshUILeft(a.choose_info)end _B(_M,"r
 regNotification(g.noteConst.NOTE_CHOOSE_TIME_LIMIT_GIFT,a.changeUILeft,a)end a.proxy:bindSetter("info_changed",a.refreshUI,a)
 a.proxy:bindSetter("info",a.refreshUI,a)end function removeNoter(a)removeNotification(g.noteConst.NOTE_CHOOSE_TIME_LIMIT_GIFT
 ,a)a.proxy:unbindSetter("info_changed",a)a.proxy:unbindSetter("info",a)end function recharge(a)if not a.proxy:
-actTimeLimitGiftIsOpen()then g.alertSuspend:showAlert(lang("translate_2384"))return end local b=g.timeManager:getServerTime()
-if b<=a.proxy:getChooseInfo().open_time or b>=a.proxy:getChooseInfo().over_time then g.alertSuspend:showAlert(lang(
-"translate_2384"))return end g.moduleManager.open(g.panelNameConst.vipPanel)end function getReward(a)if not a.proxy:
+actTimeLimitGiftIsOpen()then g.alertSuspend:showAlert(lang("translate_2384"))return end local b=g.timeManager:getServerTime()local ch=a.proxy:getChooseInfo()or a.choose_info
+if not ch or b<=ch.open_time or b>=ch.over_time then g.alertSuspend:showAlert(lang(
+"translate_2384"))return end local row=a.proxy:getDBReaderRowById(ch.cfg_index)local nb=tonumber(row and row["recharge"..ch.recharge_index])or 80 local encId=(tonumber(ch.cfg_index)or 1)*10+(tonumber(ch.recharge_index)or 1)g.SDKUtil.pay(tostring(encId),tostring(nb),"04",tostring(row and row["world_for_show"..ch.recharge_index]or"TimeLimitGift"),"NB","",{36,encId,nb})end function getReward(a)if not a.proxy:
 actTimeLimitGiftIsOpen()then g.alertSuspend:showAlert(lang("translate_2384"))return end local b=a.choose_info local c=g.
 timeManager:getServerTime()if c<=b.recharge_time or c>=b.recv_over_time then g.alertSuspend:showAlert(lang("translate_2384"))
 return end g.network:sendMsg(g.netConst.CS_ACTIVITY_TIME_LIMIT_GIFT_RECEIVE_REWARD,function(c,d)if c.ret=="ok"then local e=a.
@@ -1076,7 +1076,7 @@ addLabelStroke(a._label_day,ccc3(00,00,00))a.btn_get=a.panel:getUIByName("Button
 "Label_get")a.btn_recharge=a.panel:getUIByName("Button_recharge")a.label_recharge=a.panel:getUIByName("Label_recharge")a.
 panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())a:initListView()end _B(_M,
 "createTabSound",3361)function createEventTable(a)local b={}b["Button_get"]=function()a:getReward()end b["Button_recharge"]=
-function()a:goRecharge()end return b end _B(_M,"goRecharge",1189)function getReward(a)if not g.festivalManager:isOpen(g.
+function()a:goRecharge()end return b end function goRecharge(a)local idx=tonumber(a.data and a.data.recharge_type)or 1 local db=a.proxy:getDbData()local req=tonumber(db and db[idx]and db[idx].recharge)or 600 local cur=tonumber(a.proxy:getInfo()and a.proxy:getInfo().gold_num)or 0 local nb=math.max(10,req-cur)g.SDKUtil.pay(tostring(idx),tostring(nb),"04","TreasureBowl","NB","",{42,idx,nb})end function getReward(a)if not g.festivalManager:isOpen(g.
 festivalConst.ACTIVITY_JUBAOPEN)then g.alertSuspend:showAlert(lang("translate_2384"))return end g.network:sendMsg(g.netConst.
 CS_ACTIVITY_TREASURE_BOWL_RECIEVE_REWARD,function(b,c)if b=="ok"then g.rewardManager:addRewardsByFixTb(a.data.reward,false)g.
 util:performWithDelay(a,function(...)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,a.data.reward)end,0)a:
@@ -1311,7 +1311,7 @@ getUIByName("Panel_priceBg")local b=g.resPathConst.PublicSource.."icon/public_ic
 false)a.vipNumber=g.baseNumberImage:new(g.numberImageConst.VIP_TYPE,-3)a.vipNumber:setPosition(ccp(0,0))a.panel_vip:addChild(
 a.vipNumber)a._listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.listview,ActivityVipItem,100,5,1,
 100,0)end _B(_M,"createTabEvent",2624,"createTabSound",1945,"recharge",3719)function getReward(a)if a.vip_lv>g.mainData.
-userdata.vip then g.moduleManager.open(g.panelNameConst.vipPanel)return end if g.util:checkBagsFullByRewards(a.reward)then
+userdata.vip then local vRow=g.databaseManager.vipReader and g.databaseManager.vipReader:getRowById(a.vip_lv)local reqExp=tonumber(vRow and(vRow.rechargeGold or vRow.exp or vRow.need_exp))or((tonumber(a.vip_lv)or 1)*100)local curExp=tonumber(g.mainData.userdata.gold_recharge_accum_all)or 0 local nb=math.max(60,reqExp-curExp)g.SDKUtil.pay(tostring(a.id or 1),tostring(nb),"04","VipWeeklyGift","NB","",{42,tonumber(a.id)or 1,nb})return end if g.util:checkBagsFullByRewards(a.reward)then
 return end if not g.spendManager:checkIsEnoughByFixTb(a.price,true)then return end local b=function()a:setItemState()g.
 rewardManager:addRewardsByFixTb(a.reward,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,a.reward)g.
 spendManager:spendByFixTb(a.price)end a.proxy:buy(a.id,b)end function setData(a,b)a.id=b["id"]a.title=b["name"]a.discount=b[
@@ -1384,7 +1384,7 @@ getLihuiSprite(b)a.uiheropos:addChild(a.spine)a.spine:setBgVisible(false)a.spine
 function(...)a:checkReward()end b["Button_buy"]=function(...)a:gotoBuy()end return b end function createTabSound(a)local b={}
 b["Button_check"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_buy"]=g.soundConst.SOUND_UI_NORMAL_CLICK return b end function
 checkReward(a)g.moduleManager.open(g.panelNameConst.actWeekFundPreviewPanel)end function gotoBuy(a)if a.proxy:getIsExpired()
-then g.moduleManager.open(g.panelNameConst.vipPanel)else g.alertSuspend:showAlert(lang("newYear_5"))end end _B(_M,
+then local nb=math.max(10,(tonumber(a.proxy and a.proxy.tabledata and a.proxy.tabledata.price)or 30)*10)g.SDKUtil.pay("1",tostring(nb),"04","FirstWeekFund","NB","",{42,1,nb})else g.alertSuspend:showAlert(lang("newYear_5"))end end _B(_M,
 "_lessTimerChangeFunc1",2689,"_lessTimerComplete1",2120)function showPanel(a)if a.proxy:getIsReached()then a.uiListPanel:
 setVisible(true)a.uiRechangePanel:setVisible(false)a.uiLabelTime:setVisible(false)a.listViewAdapter=a.listViewAdapter or
 ListViewWithBaseCellAdapter:new()a.listViewAdapter:regUI(a.uiCellList,actWeekFundCell,160,5,1,570,0)a:refreshList()else a.
@@ -1537,7 +1537,7 @@ WEEK_GIFT a.selected_index=1 a:refreshUI()end function buyGift(a)if not a._timeL
 then g.moduleManager.open(g.panelNameConst.vipNotEnoughPanel,{tip1=lang("buyCoin_4"),tip2=lang("buyCoin_5")})return end local
 b=string.format(lang("translate_2545"),a.data.gold,a.data.name)local c=function()a.proxy:buyGiftByGold(a.data.id,a.data.
 reward,a.data.gold,a.gift_type)end g.alertManager:showAlert(b,c,lang("buyCoin_7"),nil,lang("buyCoin_8"),lang("buyCoin_9"))end
-if a.data.type==g.actWeekGiftConst.BUY_TYPE_RECHARGE then g.moduleManager.open(g.panelNameConst.vipPanel)end end function
+if a.data.type==g.actWeekGiftConst.BUY_TYPE_RECHARGE then local nb=(tonumber(a.data.recharge)or 6)*10 g.SDKUtil.pay(tostring(a.data.id),tostring(nb),"04",tostring(a.data.name or"WeekGift"),"NB","",{35,tonumber(a.data.id)or 1,nb})end end function
 refreshRedpoint(a)g.mainData.actWeekGiftData:refreshRedpoint()a:refreshTabsRedpoint()end function refreshTabsRedpoint(a)a.
 daygift_red:setVisible(g.mainData.actWeekGiftData:checkDayGiftTabRp())a.weekgift_red:setVisible(g.mainData.actWeekGiftData:
 checkWeekGiftTabRp())end function addNoter(a)a.proxy:bindSetter("info",a.refreshUI,a)a.proxy:bindSetter("info_changed",a.

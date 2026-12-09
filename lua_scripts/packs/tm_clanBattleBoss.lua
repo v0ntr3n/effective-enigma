@@ -327,7 +327,7 @@ setVisible(a.data.id==d)end a.lb_name:setText(a.data.name)a.lb_price:setText(a.d
 resetData(a.data.reward_item)local e=a._dataClass._rechargeTime[a.data.id]local f=math.max(0,a.data.limitisnum-e)a.
 lb_remainNum:setText(f)if e==a.data.limitisnum then a.lb_soldOut:setVisible(true)a.lb_price:setVisible(false)g.util:shader(a.
 btn_buy,1)else a.lb_soldOut:setVisible(false)a.lb_remainNum:setVisible(true)g.util:shader(a.btn_buy,0)end end function
-buyCallback(a)local b=a.data local c="04"local d=19 local e=b[g.mainData_TM.userdata.platform]local f=g.databaseManager_TM.
+buyCallback(a)local b=a.data local c="04"local d=19 local e=b[g.SDKUtil.getPL()]or b[g.mainData_TM.userdata.platform]local f=g.databaseManager_TM.
 payReader:getRowById(e)local h=g.mainData_TM.bagData:getNumByTempId(f.moneytransferticket)a._proxy:funcTip(string.format(
 "id=%d 的代金券数量：%d",e,h))if h>0 then return a._proxy:useVoucherRequest(b.id)end a._proxy:funcTip("直购参数",{
 d,b.id,e})g.SDKUtil.pay(tostring(f.id),tostring(f.consume_money),c,f.title,f.currency_name,f.des,{d,b.id,e})end end)_R(

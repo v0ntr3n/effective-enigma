@@ -29,9 +29,9 @@ function(...)module(...,_SC"BaseProxy_TM",_PS)_B(_M,"ins",951)function ctor(a)su
 netConst_TM.SC_TIME_MACHINE_PLOY_GIFT,function(b)a:_pushBuySuccessHandler(b)end)end function _pushBuySuccessHandler(a,b)local
 c=function()if a.delay_timer then g.timerManager:removeTimer(a.delay_timer)end a.delay_timer=nil if b.voucherNum and b.
 voucherNum>0 then g.alertManager:showAlert(lang("translate_2672"),function(...)end,lang("friend_18"),nil,lang("ui_2568"),
-lang("friend_20"),true)return end local c=nil for d,e in ipairs(a.dbData)do if tonumber(b.id)==e.id then c=e end end g.
-rewardManager_TM:addRewardsByFixTb(c.reward,false)g.moduleManager.open(g.panelNameConst_TM.gainItemListInfoPanel,c.reward)a.
-buy_info[tostring(b.id)]=a.buy_info[tostring(b.id)]+1 g.mainData.userdata:addVipExp(b.vipExp)sendNotification(g.noteConst_TM.
+lang("friend_20"),true)return end if a.dbData==nil then pcall(function()a:listData()end)end local c=nil for d,e in ipairs(a.dbData or{})do if tonumber(b.id)==tonumber(e.id)then c=e end end local rw=c and c.reward or{}g.
+rewardManager_TM:addRewardsByFixTb(rw,false)g.moduleManager.open(g.panelNameConst_TM.gainItemListInfoPanel,rw)a.buy_info=type(a.buy_info)=="table"and a.buy_info or{}a.
+buy_info[tostring(b.id)]=(tonumber(a.buy_info[tostring(b.id)])or 0)+1 g.mainData.userdata:addVipExp(b.vipExp)sendNotification(g.noteConst_TM.
 NOTE_TIME_MACHINE_PLOY_GIFT_CHANGE)end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end function _moduleRequestMethodName(
 a)return g.netConst_TM.CS_TIME_MACHINE_PLOY_GIFT_GETINFO end function parseData(a,b)if not b or b=="not open"then return end
 a.buy_info=b.buy_info end function listData(a)if a.dbData==nil then a.dbData={}local b=g.databaseManager_TM.

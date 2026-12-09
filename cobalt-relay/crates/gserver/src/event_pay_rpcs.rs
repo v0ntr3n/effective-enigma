@@ -291,10 +291,14 @@ fn add_pass_score(profile: &mut PlayerProfile, state_key: &str, add_score: u64) 
     set_sub_obj(profile, state_key, m);
 }
 
-fn add_eight_years_currency(profile: &mut PlayerProfile, field: &str, add_val: u64) {
-    let mut m = get_sub_obj(profile, "eight_years");
+fn add_sub_currency(profile: &mut PlayerProfile, state_key: &str, field: &str, add_val: u64) {
+    let mut m = get_sub_obj(profile, state_key);
     m.insert(field.into(), PlayerJson::from(obj_u64(&m, field, 0).saturating_add(add_val)));
-    set_sub_obj(profile, "eight_years", m);
+    set_sub_obj(profile, state_key, m);
+}
+
+fn add_eight_years_currency(profile: &mut PlayerProfile, field: &str, add_val: u64) {
+    add_sub_currency(profile, "eight_years", field, add_val);
 }
 
 pub(crate) fn grant_triplets(
@@ -373,12 +377,21 @@ pub(crate) fn grant_triplets(
             73 => add_pass_score(profile, "act_weekly", qty),
             74 => add_pass_score(profile, "act_monthly", qty),
             87 => grant(CurrencyType::VoucherCoin),
+            89 => add_sub_currency(profile, "act_hunshi_xilian", "total_score", qty),
             90 => add_pass_score(profile, "act_beauty", qty),
+            91 => add_sub_currency(profile, "act_secret_edict", "score", qty),
+            92 => add_sub_currency(profile, "act_secret_edict", "ticket", qty),
+            93 => add_sub_currency(profile, "act_secret_edict", "token", qty),
             94 => add_eight_years_currency(profile, "edict_score", qty),
             95 => add_eight_years_currency(profile, "lucky_ticket", qty),
             96 => add_eight_years_currency(profile, "year_score", qty),
             97 => add_eight_years_currency(profile, "wheel_ticket", qty),
             99 => grant(CurrencyType::TimeMachineVoucherCoin),
+            101 => add_sub_currency(profile, "act_counsellor_xilian", "total_score", qty),
+            102 => add_sub_currency(profile, "act_nine_years", "edict_score", qty),
+            103 => add_sub_currency(profile, "act_nine_years", "lucky_ticket", qty),
+            104 => add_sub_currency(profile, "act_nine_years", "lucky_item", qty),
+            105 => add_sub_currency(profile, "battle_pass", "pass_score", qty),
             _ => grant(CurrencyType::Gold),
         }
     }
@@ -479,6 +492,50 @@ fn record_full_recharge_with_festivals(profile: &mut PlayerProfile, gold_equiv: 
     set_sub_obj(profile, "recharge_fund", rf);
 
     refresh_month_fund_recharge_state(profile, gold_equiv, now_ts);
+
+    let day_bucket = now_ts / 86_400;
+    let mut sign = get_sub_obj(profile, "sign");
+    let prev_today = if obj_u64(&sign, "recharge_day_bucket", u64::MAX) == day_bucket {
+        obj_u64(&sign, "today_recharge_nb", 0)
+    } else {
+        sign.remove("va_recharge_sign");
+        0
+    };
+    sign.insert("recharge_day_bucket".into(), PlayerJson::from(day_bucket));
+    sign.insert("today_recharge_nb".into(), PlayerJson::from(prev_today.saturating_add(gold_equiv)));
+    set_sub_obj(profile, "sign", sign);
+
+    let rmb_tier = gold_equiv / 10;
+    if [6u64, 8, 20, 30, 40, 80, 98, 198, 200, 328, 400, 600, 648, 2000].contains(&rmb_tier) {
+        let mut single = get_sub_obj(profile, "act_single_recharge");
+        let tk = rmb_tier.to_string();
+        let mut sub = obj_nested(&single, &tk);
+        sub.insert("max_num".into(), PlayerJson::from(obj_u64(&sub, "max_num", 0).saturating_add(1)));
+        single.insert(tk, PlayerJson::Object(sub));
+        set_sub_obj(profile, "act_single_recharge", single);
+    }
+
+    let mut jbp = get_sub_obj(profile, "ju_bao_pen");
+    let next_jbp_rmb = obj_u64(&jbp, "gold_num", 0).saturating_add(rmb_tier.max(1));
+    let mut jbp_time = obj_nested(&jbp, "va_time");
+    for (idx_k, req_rmb) in [("1", 30u64), ("2", 98), ("3", 328)] {
+        if next_jbp_rmb >= req_rmb && obj_u64(&jbp_time, idx_k, 0) == 0 {
+            jbp_time.insert(idx_k.into(), PlayerJson::from(now_ts));
+        }
+    }
+    jbp.insert("gold_num".into(), PlayerJson::from(next_jbp_rmb));
+    jbp.insert("va_time".into(), PlayerJson::Object(jbp_time));
+    set_sub_obj(profile, "ju_bao_pen", jbp);
+
+    let mut syf = get_sub_obj(profile, "six_year_fund");
+    let mut syf_rech = obj_nested(&syf, "recharge");
+    for (idx_k, req_nb) in [("1", 300u64), ("2", 680), ("3", 1_280), ("4", 3_280), ("5", 6_480)] {
+        if gold_equiv >= req_nb && obj_u64(&syf_rech, idx_k, 0) == 0 {
+            syf_rech.insert(idx_k.into(), PlayerJson::from(now_ts));
+        }
+    }
+    syf.insert("recharge".into(), PlayerJson::Object(syf_rech));
+    set_sub_obj(profile, "six_year_fund", syf);
 }
 
 // ============================================================================
@@ -1047,7 +1104,11 @@ fn build_xilian_act_info_value(profile: &PlayerProfile, state_key: &str) -> Valu
         "fund_high" => obj_bool(&st, "fund_high", false),
         "activity_day" => obj_u64(&st, "activity_day", 1).max(1) as i32,
         "fund_info" => Value::dense_array(vec![Value::empty_array(), Value::empty_array()]),
-        "charge_num" => (profile.gold_recharge_accum_all / 10) as i32,
+        "charge_num" => if state_key == "act_counsellor_xilian" {
+            u64_to_amf3(obj_u64(&st, "charge_num", profile.gold_recharge_accum_all.saturating_mul(400)))
+        } else {
+            Value::Int((profile.gold_recharge_accum_all / 10) as i32)
+        },
         "total_recharge_list" => total_recharge_list,
     )
 }
@@ -1663,11 +1724,22 @@ fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
                 let k = i.to_string();
                 (k.clone(), Value::Int(obj_u64(&saved_status, &k, 1).max(1) as i32))
             }));
+            let saved_digits = obj_nested(&st, "digit");
+            let digit_map = Value::map((1..=30u32).map(|i| {
+                let k = i.to_string();
+                let d_str = saved_digits
+                    .get(&k)
+                    .and_then(PlayerJson::as_str)
+                    .map(ToOwned::to_owned)
+                    .unwrap_or_else(|| format!("{:04}", 1000 + i));
+                (k, Value::String(d_str))
+            }));
             let reward_list = Value::map((1..=30u32).map(|i| (i.to_string(), Value::empty_array())));
             vmap!(
                 "daily_box" => obj_u64(&st, "daily_box", 1).max(1) as i32,
                 "server_list" => vmap!(p.server_id.to_string() => format!("S161.Võ Xương ({})", p.group_id)),
                 "gift_list" => gift_list,
+                "digit" => digit_map,
                 "reward_status" => reward_status,
                 "reward_list" => reward_list,
             )
@@ -1719,9 +1791,145 @@ fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
             let def_open = if p.gold_recharge_accum_all >= 2_000 { p.create_time.max(1) } else { 0 };
             vmap!("open_time" => obj_u64(&fw, "open_time", def_open), "va_reward" => nested_amf(&fw, "va_reward"))
         }),
-        "crossGuildWar.getBaseInfo" => ctx.read_profile(|p| {
-            let buy_info = player_json_to_amf3(&PlayerJson::Object(get_sub_obj(p, "super_map_direct")));
-            vmap!("status" => 1, "stage" => 1, "itemBuyNum" => buy_info.clone(), "buy_info" => buy_info, "guild_gift" => Value::empty_array())
+        "crossGuildWar.getBaseInfo" => {
+            let prev = ctx.store.is_tm_scope();
+            let has_tm = ctx.store.get_main_player(ctx.uid).is_some_and(|mp| mp.tm_profile.is_some());
+            if ctx.is_tm && has_tm {
+                ctx.store.set_tm_scope(true);
+            } else if !ctx.is_tm {
+                ctx.store.set_tm_scope(false);
+            }
+            let out = ctx.read_profile(|p| {
+                let buy_info = player_json_to_amf3(&PlayerJson::Object(get_sub_obj(p, "super_map_direct")));
+                vmap!(
+                    "status" => 1,
+                    "stage" => 1,
+                    "buy_item_num" => buy_info.clone(),
+                    "itemBuyNum" => buy_info.clone(),
+                    "buy_info" => buy_info,
+                    "guild_gift" => Value::empty_array(),
+                )
+            });
+            ctx.store.set_tm_scope(prev);
+            out
+        }
+        "crossServerRobGrain.getInfo" => ctx.read_profile(|p| {
+            let st = get_sub_obj(p, "cross_rob_grain");
+            let r1 = obj_u64(&st, "recharge_1", 0) as i32;
+            vmap!(
+                "cross_guild_uid" => 0,
+                "cross_guild_position" => 0,
+                "new_cart_quality" => 1,
+                "self_cart" => Value::empty_array(),
+                "group_cart" => Value::empty_array(),
+                "fast_cart" => Value::empty_array(),
+                "last_refresh_time" => 0,
+                "last_rob_time" => 0,
+                "recharge_info" => vmap!("1" => r1),
+                "self_refresh_num" => 0,
+                "multiple_refresh_num" => 0,
+                "refresh" => 0,
+                "self_trans_num" => 0,
+                "group_trans_num" => 0,
+                "fast_self_trans_num" => obj_u64(&st, "fast_self_trans_num", 0) as i32,
+                "fast_group_trans_num" => 0,
+                "goon_num" => 0,
+                "passenger_num" => 0,
+                "loot_num" => 0,
+                "help_loot_num" => 0,
+                "treasure_group_trans_num" => 0,
+                "treasure_passenger_num" => 0,
+                "treasure_cart" => Value::empty_array(),
+                "passenger_treasure_cart" => Value::empty_array(),
+                "card_end_time" => u64_to_amf3(obj_u64(&st, "card_end_time", 0)),
+                "card_daily_reward" => obj_bool(&st, "card_daily_reward", false),
+            )
+        }),
+        "activityForwardPurchase.getInfo" => ctx.read_profile(|p| {
+            let st = get_sub_obj(p, "act_forward_purchase");
+            let start_ts = obj_u64(&st, "system_start_time", now_ts.saturating_sub(3_600));
+            vmap!(
+                "ret" => "ok",
+                "system_start_time" => u64_to_amf3(start_ts),
+                "va_buy" => nested_amf(&st, "va_buy"),
+                "voucher" => nested_amf(&st, "voucher"),
+            )
+        }),
+        "activityTimeLimitGift.getInfo" => ctx.read_profile(|p| {
+            let st = get_sub_obj(p, "act_time_limit_gift");
+            let slots_saved = obj_nested(&st, "slots");
+            let open_ts = now_ts.saturating_sub(3_600);
+            let over_ts = now_ts.saturating_add(7 * 86_400);
+            let mut items = Vec::with_capacity(6);
+            for cfg_idx in 1..=2u32 {
+                for rech_idx in 1..=3u32 {
+                    let sk = format!("{cfg_idx}_{rech_idx}");
+                    let slot = obj_nested(&slots_saved, &sk);
+                    items.push(vmap!(
+                        "cfg_index" => cfg_idx as i32,
+                        "recharge_index" => rech_idx as i32,
+                        "open_time" => u64_to_amf3(obj_u64(&slot, "open_time", open_ts)),
+                        "over_time" => u64_to_amf3(obj_u64(&slot, "over_time", over_ts)),
+                        "recharge_time" => u64_to_amf3(obj_u64(&slot, "recharge_time", 0)),
+                        "recv_time" => u64_to_amf3(obj_u64(&slot, "recv_time", 0)),
+                        "recv_over_time" => u64_to_amf3(obj_u64(&slot, "recv_over_time", 0)),
+                    ));
+                }
+            }
+            Value::dense_array(items)
+        }),
+        "activityAllServerGift.getInfo" => ctx.read_profile(|p| {
+            let st = get_sub_obj(p, "act_all_server_gift");
+            let saved_buy = obj_nested(&st, "buy");
+            let saved_all = obj_nested(&st, "all_buy_num");
+            let buy_map = Value::map((1..=7u32).map(|d| {
+                let k = d.to_string();
+                (k.clone(), Value::Int(obj_u64(&saved_buy, &k, 0) as i32))
+            }));
+            let all_map = Value::map((1..=7u32).map(|d| {
+                let k = d.to_string();
+                (k.clone(), Value::Int(obj_u64(&saved_all, &k, 10) as i32))
+            }));
+            vmap!(
+                "free" => nested_amf(&st, "free"),
+                "all_buy_reward" => nested_amf(&st, "all_buy_reward"),
+                "all_buy_limit_reward" => nested_amf(&st, "all_buy_limit_reward"),
+                "buy" => buy_map,
+                "task" => nested_amf(&st, "task"),
+                "all_buy_num" => all_map,
+            )
+        }),
+        "halidomCollection.getInfo" => ctx.read_profile(|p| {
+            let st = get_sub_obj(p, "halidom_idle");
+            vmap!(
+                "halidom_list" => nested_amf(&st, "halidom_list"),
+                "fast_recv" => obj_u64(&st, "fast_recv", 1) as i32,
+                "card_end_time" => u64_to_amf3(obj_u64(&st, "card_end_time", 0)),
+                "card_daily_reward" => obj_bool(&st, "card_daily_reward", false),
+                "last_recv_time" => u64_to_amf3(obj_u64(&st, "last_recv_time", now_ts.saturating_sub(3_600))),
+                "cur_reward" => Value::empty_array(),
+                "last_calcu_time" => u64_to_amf3(obj_u64(&st, "last_calcu_time", now_ts)),
+            )
+        }),
+        "CGClanBattle.getBaseInfo" | "CGClanBattle.getInfo" => ctx.read_profile(|p| {
+            let st = get_sub_obj(p, "cg_clan_battle");
+            let eff_gid = if p.guild_id > 0 { p.guild_id } else { 10_001 };
+            vmap!(
+                "crossGuildId" => eff_gid as i32,
+                "guildServerId" => p.server_id as i32,
+                "guildName" => format!("Kestrel_{eff_gid}"),
+                "guildIcon" => 1,
+                "matchServerId" => p.server_id as i32,
+                "matchName" => "RivalClan",
+                "matchGuildId" => (eff_gid + 1) as i32,
+                "matchIcon" => 2,
+                "selfScoreTheme" => obj_u64(&st, "self_score", 100) as i32,
+                "allThemeScore" => nested_amf(&st, "allThemeScore"),
+                "scoreReward" => nested_amf(&st, "scoreReward"),
+                "rechargeInfo" => nested_amf(&st, "rechargeInfo"),
+                "mvpInfo" => Value::empty_array(),
+                "achiInfo" => nested_amf(&st, "achiInfo"),
+            )
         }),
         "onlineFestival.getInfo" | "onlineFestivalReset.getInfo" => {
             let key = if m.starts_with("onlineFestivalReset") { "online_festival_reset" } else { "online_festival" };
@@ -1777,13 +1985,51 @@ fn try_handle_declarative_info(ctx: &mut RpcCtx<'_>, m: &str) -> RpcResult {
                 "activity_week_fund" => eval_field_map(p, &get_sub_obj(p, "week_fund"), now_ts, WEEK_FUND_FIELDS),
             )
         }),
+        "timeLimitRecharge.getInfo" => ctx.read_profile(|p| {
+            let st = get_sub_obj(p, "time_limit_recharge");
+            let get_info = obj_nested(&st, "get_info");
+            let recv_info = obj_nested(&st, "recieve_info");
+            Value::map((1..=20u32).map(|id| {
+                let k = id.to_string();
+                let def_rech = u64::from(id == 1);
+                (
+                    k.clone(),
+                    vmap!(
+                        "recharge_num" => obj_u64(&get_info, &k, def_rech) as i32,
+                        "recieve_num" => obj_u64(&recv_info, &k, 0) as i32,
+                    ),
+                )
+            }))
+        }),
+        "juBaoPen.getInfo" => ctx.read_profile(|p| {
+            let st = get_sub_obj(p, "ju_bao_pen");
+            let gold_num = obj_u64(&st, "gold_num", p.gold_recharge_accum_all / 10);
+            vmap!(
+                "gold_num" => u64_to_amf3(gold_num),
+                "va_time" => nested_amf(&st, "va_time"),
+                "va_reward" => nested_amf(&st, "va_reward"),
+            )
+        }),
+        "activityRechargeCustomize.getInfo" => ctx.read_profile(|p| {
+            let st = get_sub_obj(p, "act_recharge_customize");
+            vmap!(
+                "get_info" => nested_amf(&st, "get_info"),
+                "num_info" => nested_amf(&st, "num_info"),
+                "reward_info" => nested_amf(&st, "reward_info"),
+            )
+        }),
+        "activitySixYearFund.getInfo" => ctx.read_profile(|p| {
+            let st = get_sub_obj(p, "six_year_fund");
+            vmap!(
+                "recharge" => nested_amf(&st, "recharge"),
+                "rewardRecInfo" => nested_amf(&st, "rewardRecInfo"),
+                "recAllBuyReward" => obj_bool(&st, "recAllBuyReward", false),
+            )
+        }),
         "activitytask.getInfo"
         | "activitySignInJoy.getInfo"
         | "activityFestivalReturn.getInfo"
         | "activitySevenStar.getInfo"
-        | "timeLimitRecharge.getInfo"
-        | "juBaoPen.getInfo"
-        | "activityRechargeCustomize.getInfo"
         | "activityAnniversary6SignIn.getInfo" => {
             let prefix = m.split('.').next().unwrap_or(m);
             ctx.read_profile(|p| {
@@ -2107,6 +2353,8 @@ fn resolve_instant_buy_nb(params: &InstantBuyParams, is_tm: bool) -> u64 {
                     return nb;
                 }
             }
+            32 => return 880,
+            35..=42 => return params.pay_price.max(10),
             _ => {}
         }
     }
@@ -2220,8 +2468,9 @@ pub fn try_handle_event_or_pay_rpc(
                 .store
                 .get_main_player(uid)
                 .is_some_and(|mp| mp.tm_profile.is_some());
-            let effective_is_tm = is_tm || matches!(params.buy_type, 23 | 26 | 31);
-            let target_tm_scope = prev_tm_scope || (effective_is_tm && has_tm);
+            let req_is_tm_pay = req.method.starts_with("tm");
+            let effective_is_tm = req_is_tm_pay || matches!(params.buy_type, 23 | 26 | 27 | 31);
+            let target_tm_scope = effective_is_tm && has_tm;
             ctx.store.set_tm_scope(target_tm_scope);
             let gold_equiv = resolve_instant_buy_nb(&params, effective_is_tm).max(1);
             let mut delta = BagDelta::new();
@@ -2230,6 +2479,9 @@ pub fn try_handle_event_or_pay_rpc(
             let mut show_gain_popup = false;
             let mut granted_triplets: Vec<Triplet> = Vec::new();
             let mut unlocked_tm_high_fund = false;
+            let mut paid_tm_trader_gift: Option<u32> = None;
+            let mut soul_stone_pay: Option<(u32, u64)> = None;
+            let mut top_animal_pay: Option<(u32, u64)> = None;
 
             if let Err(e) = ctx.store.mutate_player(uid, now_ts, |p| {
                 record_full_recharge_with_festivals(p, gold_equiv, now_ts);
@@ -2244,7 +2496,13 @@ pub fn try_handle_event_or_pay_rpc(
                 match params.pay_type.as_str() {
                     "01" | "02" => {
                         let slot = if params.pay_type == "02" { 2u32 } else { 1u32 };
-                        let actual_card_id = if params.pay_id > 0 { params.pay_id } else { slot };
+                        let actual_card_id = if params.pay_id >= 1_000 {
+                            params.pay_id
+                        } else if slot == 2 {
+                            1_213
+                        } else {
+                            1_210
+                        };
                         let days = params.row_days.unwrap_or(if slot == 2 { 3_650 } else { 30 });
                         let daily_rw = params.row_daily_reward.unwrap_or(if slot == 2 { 200 } else { 150 });
                         let base_nb = params.row_base_reward.unwrap_or(gold_equiv);
@@ -2252,15 +2510,19 @@ pub fn try_handle_event_or_pay_rpc(
                             p.grant_currency(CurrencyType::Gold, base_nb, now_ts);
                             granted_triplets.push((2, 0, base_nb));
                         }
-                        module_pushes.push(activate_month_card(p, slot, actual_card_id, days, daily_rw, is_tm, now_ts));
+                        module_pushes.push(activate_month_card(p, slot, actual_card_id, days, daily_rw, effective_is_tm, now_ts));
                     }
                     "05" => {
                         let (dq_id, coins) = DIANQUAN_ROWS
                             .iter()
                             .find(|&&(id, _, and_id, ios_id)| id == params.item_id || and_id == params.pay_id || ios_id == params.pay_id)
                             .map_or((params.item_id.max(1), gold_equiv), |&(id, c, _, _)| (id, c));
-                        p.grant_currency(if is_tm { CurrencyType::TimeMachineVoucherCoin } else { CurrencyType::VoucherCoin }, coins, now_ts);
-                        granted_triplets.push((if is_tm { 99 } else { 87 }, 0, coins));
+                        p.grant_currency(
+                            if effective_is_tm { CurrencyType::TimeMachineVoucherCoin } else { CurrencyType::VoucherCoin },
+                            coins,
+                            now_ts,
+                        );
+                        granted_triplets.push((if effective_is_tm { 99 } else { 87 }, 0, coins));
                         module_pushes.push(S2cEnvelope::push("voucher.recharge", vmap!("id" => dq_id as i32)).with_time(now_i64));
                     }
                     "04" => {
@@ -2269,12 +2531,121 @@ pub fn try_handle_event_or_pay_rpc(
                             S2cEnvelope::push(cb, vmap!("id" => id as i32, "vipExp" => gold_equiv, "voucherNum" => 0)).with_time(now_i64)
                         };
                         match params.buy_type {
+                            0 => {
+                                let rw = if !params.row_triplets.is_empty() {
+                                    params.row_triplets.clone()
+                                } else {
+                                    vec![(2, 0, gold_equiv), (4, 16_012, 3)]
+                                };
+                                apply_rw(p, &rw)?;
+                                let mut st = get_sub_obj(p, "act_forward_purchase");
+                                if obj_u64(&st, "system_start_time", 0) == 0 {
+                                    st.insert("system_start_time".into(), PlayerJson::from(now_ts.saturating_sub(3_600)));
+                                }
+                                let mut va_buy = obj_nested(&st, "va_buy");
+                                let tk = target_id.to_string();
+                                let pk = params.pay_id.max(1).to_string();
+                                let mut sub_map = obj_nested(&va_buy, &tk);
+                                sub_map.insert(pk.clone(), PlayerJson::from(obj_u64(&sub_map, &pk, 0) + 1));
+                                va_buy.insert(tk, PlayerJson::Object(sub_map));
+                                st.insert("va_buy".into(), PlayerJson::Object(va_buy.clone()));
+                                set_sub_obj(p, "act_forward_purchase", st);
+                                module_pushes.push(
+                                    S2cEnvelope::push(
+                                        "activityForwardPurchase.updateForwardPurchase",
+                                        vmap!(
+                                            "vipExp" => gold_equiv,
+                                            "reward" => triplets_to_amf3(&rw),
+                                            "va_buy" => player_json_to_amf3(&PlayerJson::Object(va_buy)),
+                                            "voucher" => false,
+                                        ),
+                                    )
+                                    .with_time(now_i64),
+                                );
+                            }
                             4 => {
-                                let (d, hids, push, trs) = fulfill_act_daily_purchase(p, target_id, gold_equiv, is_tm, now_ts)?;
+                                let (d, hids, push, trs) = fulfill_act_daily_purchase(p, target_id, gold_equiv, effective_is_tm, now_ts)?;
                                 delta.merge(d);
                                 summoned_hids.extend(hids);
                                 module_pushes.push(push);
                                 granted_triplets.extend(trs);
+                            }
+                            5 => {
+                                let single_tr: Triplet = params
+                                    .row_triplets
+                                    .first()
+                                    .copied()
+                                    .unwrap_or((2, 0, gold_equiv));
+                                apply_rw(p, &[single_tr])?;
+                                let mut st = get_sub_obj(p, "act_double_gift");
+                                let mut vouchers = obj_nested(&st, "vouchers");
+                                vouchers.insert(target_id.to_string(), PlayerJson::from(1u32));
+                                let integral_num = obj_u64(&st, "integral_num", 0).saturating_add(gold_equiv / 10).max(1);
+                                let gold_num = obj_u64(&st, "gold_num", 0).saturating_add(gold_equiv);
+                                st.insert("vouchers".into(), PlayerJson::Object(vouchers));
+                                st.insert("integral_num".into(), PlayerJson::from(integral_num));
+                                st.insert("gold_num".into(), PlayerJson::from(gold_num));
+                                set_sub_obj(p, "act_double_gift", st);
+                                let single_rw_amf = Value::dense_array(vec![
+                                    Value::Int(single_tr.0 as i32),
+                                    Value::Int(single_tr.1 as i32),
+                                    u64_to_amf3(single_tr.2),
+                                ]);
+                                module_pushes.push(
+                                    S2cEnvelope::push(
+                                        "activityDoubleGift.pushNormalPay",
+                                        vmap!(
+                                            "exp" => gold_equiv,
+                                            "index" => (target_id.saturating_sub(1)) as i32,
+                                            "integral_num" => integral_num as i32,
+                                            "gold_num" => u64_to_amf3(gold_num),
+                                            "reward" => single_rw_amf,
+                                            "voucher" => false,
+                                        ),
+                                    )
+                                    .with_time(now_i64),
+                                );
+                            }
+                            7 => {
+                                let rw = if !params.row_triplets.is_empty() {
+                                    params.row_triplets.clone()
+                                } else {
+                                    vec![(2, 0, gold_equiv), (4, 16_012, 3)]
+                                };
+                                apply_rw(p, &rw)?;
+                                let mut st = get_sub_obj(p, "act_active_celebration");
+                                st.insert("recharge".into(), PlayerJson::from(1u32));
+                                st.insert("activePoint".into(), PlayerJson::from(obj_u64(&st, "activePoint", 100).max(100)));
+                                set_sub_obj(p, "act_active_celebration", st);
+                                module_pushes.push(
+                                    S2cEnvelope::push(
+                                        "activityActiveCelebration.update",
+                                        vmap!("vipExp" => gold_equiv, "voucher" => false),
+                                    )
+                                    .with_time(now_i64),
+                                );
+                            }
+                            11 => {
+                                let rw = if !params.row_triplets.is_empty() {
+                                    params.row_triplets.clone()
+                                } else {
+                                    vec![(4, 19_144, 5), (2, 0, gold_equiv)]
+                                };
+                                apply_rw(p, &rw)?;
+                                soul_stone_pay = Some((target_id, gold_equiv));
+                                module_pushes.push(
+                                    S2cEnvelope::push(
+                                        "activitySoulStoneRecruit.pushNormalPay",
+                                        vmap!(
+                                            "exp" => gold_equiv,
+                                            "index" => target_id as i32,
+                                            "rechargeNum" => p.gold_recharge_accum_all,
+                                            "reward" => triplets_to_amf3(&rw),
+                                            "voucherNum" => 0,
+                                        ),
+                                    )
+                                    .with_time(now_i64),
+                                );
                             }
                             12 => {
                                 let row = DAILY_RECHARGE2_ROWS.iter().find(|r| r.id == target_id).unwrap_or(&DAILY_RECHARGE2_ROWS[0]);
@@ -2290,23 +2661,38 @@ pub fn try_handle_event_or_pay_rpc(
                                 bi.insert(k.clone(), PlayerJson::from(obj_u64(&bi, &k, 0) + 1));
                                 m2.insert("buy_info".into(), PlayerJson::Object(bi));
                                 set_sub_obj(p, "daily_recharge2", m2);
-                                let cb = if is_tm { "tmActivityDailyRecharge2.update" } else { "activityDailyRecharge2.update" };
+                                let cb = if effective_is_tm { "tmActivityDailyRecharge2.update" } else { "activityDailyRecharge2.update" };
                                 module_pushes.push(
                                     S2cEnvelope::push(cb, vmap!("id" => row.id as i32, "reward" => triplets_to_amf3(row.reward), "vipExp" => gold_equiv, "voucher" => false, "voucherNum" => 0))
                                         .with_time(now_i64),
                                 );
                             }
+                            13 => {
+                                let rw = if !params.row_triplets.is_empty() {
+                                    params.row_triplets.clone()
+                                } else {
+                                    vec![(2, 0, gold_equiv), (4, 16_012, 3)]
+                                };
+                                apply_rw(p, &rw)?;
+                                let mut st = get_sub_obj(p, "act_daily_fund_draw");
+                                let mut buys = obj_nested(&st, "charge_buy_list");
+                                let k = target_id.to_string();
+                                buys.insert(k.clone(), PlayerJson::from(obj_u64(&buys, &k, 0) + 1));
+                                st.insert("charge_buy_list".into(), PlayerJson::Object(buys));
+                                set_sub_obj(p, "act_daily_fund_draw", st);
+                                module_pushes.push(push_normal("activityDailyFundDraw.pushNormalPay", target_id));
+                            }
                             8 => {
                                 activate_quarter_pass(p, now_ts);
                                 let info = build_quarter_info_value(p, now_ts);
-                                let cb = if is_tm { "tmActivityQuarter.update" } else { "activityQuarter.update" };
+                                let cb = if effective_is_tm { "tmActivityQuarter.update" } else { "activityQuarter.update" };
                                 module_pushes.push(S2cEnvelope::push(cb, vmap!("vipExp" => gold_equiv, "voucher" => false, "info" => info)).with_time(now_i64));
                             }
                             1 | 2 | 15 => {
                                 let (state_k, cb, rw): (&str, &str, &[Triplet]) = match params.buy_type {
-                                    1 => ("act_weekly", if is_tm { "tmActivityWeekly.update" } else { "activityWeekly.update" }, &[(2, 0, 300), (4, 22_102, 5)]),
-                                    2 => ("act_monthly", if is_tm { "tmActivityMonthly.update" } else { "activityMonthly.update" }, &[(2, 0, 600), (4, 16_012, 5)]),
-                                    _ => ("act_beauty", if is_tm { "tmActivityBeauty.update" } else { "activityBeauty.update" }, &[(2, 0, 600), (4, 22_102, 5)]),
+                                    1 => ("act_weekly", if effective_is_tm { "tmActivityWeekly.update" } else { "activityWeekly.update" }, &[(2, 0, 300), (4, 22_102, 5)]),
+                                    2 => ("act_monthly", if effective_is_tm { "tmActivityMonthly.update" } else { "activityMonthly.update" }, &[(2, 0, 600), (4, 16_012, 5)]),
+                                    _ => ("act_beauty", if effective_is_tm { "tmActivityBeauty.update" } else { "activityBeauty.update" }, &[(2, 0, 600), (4, 22_102, 5)]),
                                 };
                                 let (d, hids, push) = activate_card_pass(p, state_k, cb, gold_equiv, rw, now_ts)?;
                                 delta.merge(d);
@@ -2315,18 +2701,34 @@ pub fn try_handle_event_or_pay_rpc(
                                 granted_triplets.extend_from_slice(rw);
                             }
                             10 | 27 => {
-                                let rows = if is_tm || params.buy_type == 27 { TM_RECHARGE_CURRENT_ROWS } else { RECHARGE_CURRENT_ROWS };
+                                let rows = if effective_is_tm { TM_RECHARGE_CURRENT_ROWS } else { RECHARGE_CURRENT_ROWS };
                                 let &(prod_id, _, rw) = rows.iter().find(|&&(id, _, _)| id == target_id).unwrap_or(&rows[0]);
                                 apply_rw(p, rw)?;
                                 let mut sm = get_sub_obj(p, "super_map_direct");
                                 let k = prod_id.to_string();
                                 sm.insert(k.clone(), PlayerJson::from(obj_u64(&sm, &k, 0) + 1));
                                 set_sub_obj(p, "super_map_direct", sm);
-                                let cb = if is_tm { "re.tmCrossGuildWar.buyUpdate" } else { "re.crossGuildWar.buyUpdate" };
+                                let cb = if effective_is_tm { "re.tmCrossGuildWar.buyUpdate" } else { "re.crossGuildWar.buyUpdate" };
                                 module_pushes.push(
                                     S2cEnvelope::push(cb, vmap!("product_id" => prod_id as i32, "buy_num" => 1, "vip_exp" => gold_equiv, "voucher_num" => 0))
                                         .with_time(now_i64),
                                 );
+                                if prod_id == 3 {
+                                    let gcb = if effective_is_tm { "re.tmCrossGuildWar.buyGuildGift" } else { "re.crossGuildWar.buyGuildGift" };
+                                    module_pushes.push(
+                                        S2cEnvelope::push(
+                                            gcb,
+                                            vmap!(
+                                                "product_id" => 3,
+                                                "gift_index" => 1,
+                                                "server_id" => p.server_id as i32,
+                                                "pid" => p.pid.clone(),
+                                                "uname" => p.uname.clone(),
+                                            ),
+                                        )
+                                        .with_time(now_i64),
+                                    );
+                                }
                             }
                             14 => {
                                 let &(gid, _, _, _, rw) = ACTIVE_TASK_SHOP_GIFTS.iter().find(|&&(id, _, _, _, _)| id == target_id).unwrap_or(&ACTIVE_TASK_SHOP_GIFTS[1]);
@@ -2337,8 +2739,118 @@ pub fn try_handle_event_or_pay_rpc(
                                 act_shop.insert(k.clone(), PlayerJson::from(obj_u64(&act_shop, &k, 0) + 1));
                                 ats.insert("active_shop".into(), PlayerJson::Object(act_shop));
                                 set_sub_obj(p, "active_task_shop", ats);
-                                let cb = if is_tm { "tmActivityActiveTaskShop.pushNormalPay" } else { "activityActiveTaskShop.pushNormalPay" };
+                                let cb = if effective_is_tm { "tmActivityActiveTaskShop.pushNormalPay" } else { "activityActiveTaskShop.pushNormalPay" };
                                 module_pushes.push(S2cEnvelope::push(cb, vmap!("id" => gid as i32, "vipExp" => gold_equiv, "voucher" => 0)).with_time(now_i64));
+                            }
+                            16 => {
+                                let rw = if !params.row_triplets.is_empty() {
+                                    params.row_triplets.clone()
+                                } else {
+                                    vec![(89, 0, 50), (2, 0, gold_equiv)]
+                                };
+                                apply_rw(p, &rw)?;
+                                let mut st = get_sub_obj(p, "act_hunshi_xilian");
+                                let mut gl = obj_nested(&st, "gift_list");
+                                let k = target_id.to_string();
+                                gl.insert(k.clone(), PlayerJson::from(obj_u64(&gl, &k, 0) + 1));
+                                st.insert("gift_list".into(), PlayerJson::Object(gl));
+                                set_sub_obj(p, "act_hunshi_xilian", st);
+                                module_pushes.push(
+                                    S2cEnvelope::push(
+                                        "activityHunShiXiLianAct.pushNormalPay",
+                                        vmap!("id" => target_id as i32, "vipExp" => gold_equiv, "voucher" => 0),
+                                    )
+                                    .with_time(now_i64),
+                                );
+                            }
+                            17 => {
+                                let rw = if !params.row_triplets.is_empty() {
+                                    params.row_triplets.clone()
+                                } else {
+                                    vec![(2, 0, gold_equiv), (4, 16_012, 3)]
+                                };
+                                apply_rw(p, &rw)?;
+                                let mut st = get_sub_obj(p, "cg_clan_battle");
+                                let mut ri = obj_nested(&st, "rechargeInfo");
+                                let k = target_id.to_string();
+                                ri.insert(k.clone(), PlayerJson::from(obj_u64(&ri, &k, 0) + 1));
+                                st.insert("rechargeInfo".into(), PlayerJson::Object(ri));
+                                set_sub_obj(p, "cg_clan_battle", st);
+                                module_pushes.push(
+                                    S2cEnvelope::push(
+                                        "activityClanBattle.buy",
+                                        vmap!("id" => target_id as i32, "buy_num" => 1, "exp" => gold_equiv, "voucher_num" => 0),
+                                    )
+                                    .with_time(now_i64),
+                                );
+                            }
+                            18 | 31 => {
+                                let rw = if !params.row_triplets.is_empty() {
+                                    params.row_triplets.clone()
+                                } else {
+                                    vec![(2, 0, gold_equiv)]
+                                };
+                                apply_rw(p, &rw)?;
+                                let mut st = get_sub_obj(p, "cross_rob_grain");
+                                if target_id == 30 {
+                                    st.insert("card_end_time".into(), PlayerJson::from(now_ts.saturating_add(7 * 86_400)));
+                                    st.insert("card_daily_reward".into(), PlayerJson::Bool(false));
+                                } else {
+                                    st.insert("recharge_1".into(), PlayerJson::from(obj_u64(&st, "recharge_1", 0) + 1));
+                                    st.insert("fast_self_trans_num".into(), PlayerJson::from(obj_u64(&st, "fast_self_trans_num", 0) + 1));
+                                }
+                                set_sub_obj(p, "cross_rob_grain", st);
+                                let cb = if effective_is_tm {
+                                    "tmCrossServerRobGrain.pushNormalPay"
+                                } else {
+                                    "crossServerRobGrain.pushNormalPay"
+                                };
+                                module_pushes.push(
+                                    S2cEnvelope::push(cb, vmap!("id" => target_id as i32, "vipExp" => gold_equiv, "voucher" => 0))
+                                        .with_time(now_i64),
+                                );
+                            }
+                            19 => {
+                                let rw = if !params.row_triplets.is_empty() {
+                                    params.row_triplets.clone()
+                                } else {
+                                    vec![(2, 0, gold_equiv), (4, 16_012, 3)]
+                                };
+                                apply_rw(p, &rw)?;
+                                let mut st = get_sub_obj(p, "clean_battle_boss");
+                                let k = target_id.to_string();
+                                let mut bn = obj_nested(&st, "buy_num");
+                                bn.insert(k.clone(), PlayerJson::from(obj_u64(&bn, &k, 0) + 1));
+                                let mut bg = obj_nested(&st, "buy_gift_info");
+                                bg.insert(k.clone(), PlayerJson::from(obj_u64(&bg, &k, 0) + 1));
+                                st.insert("buy_num".into(), PlayerJson::Object(bn));
+                                st.insert("buy_gift_info".into(), PlayerJson::Object(bg));
+                                set_sub_obj(p, "clean_battle_boss", st);
+                                let cb = if effective_is_tm {
+                                    "tmCrossGuildClanBattleBoss.buy"
+                                } else {
+                                    "CrossGuildClanBattleBoss.buy"
+                                };
+                                module_pushes.push(
+                                    S2cEnvelope::push(cb, vmap!("id" => target_id as i32, "exp" => gold_equiv, "voucher_num" => 0))
+                                        .with_time(now_i64),
+                                );
+                            }
+                            20 => {
+                                let rw = if !params.row_triplets.is_empty() {
+                                    params.row_triplets.clone()
+                                } else {
+                                    vec![(91, 0, 50), (2, 0, gold_equiv)]
+                                };
+                                apply_rw(p, &rw)?;
+                                let mut st = get_sub_obj(p, "act_secret_edict");
+                                let mut gi = obj_nested(&st, "gift_info");
+                                let k = target_id.to_string();
+                                gi.insert(k.clone(), PlayerJson::from(obj_u64(&gi, &k, 0) + 1));
+                                st.insert("gift_info".into(), PlayerJson::Object(gi));
+                                st.insert("gift_buy_count".into(), PlayerJson::from(obj_u64(&st, "gift_buy_count", 0) + 1));
+                                set_sub_obj(p, "act_secret_edict", st);
+                                module_pushes.push(push_normal("activitySecretEdict.pushNormalPay", target_id));
                             }
                             21 => {
                                 let &(cid, _, rw) = EIGHT_YEARS_CHARGES.iter().find(|&&(id, _, _)| id == target_id).unwrap_or(&EIGHT_YEARS_CHARGES[4]);
@@ -2355,27 +2867,20 @@ pub fn try_handle_event_or_pay_rpc(
                                     _ => {}
                                 }
                                 set_sub_obj(p, "eight_years", ey);
-                                module_pushes.push(push_normal(if is_tm { "tmActivity8Years.pushNormalPay" } else { "activity8Years.pushNormalPay" }, cid));
+                                module_pushes.push(push_normal(if effective_is_tm { "tmActivity8Years.pushNormalPay" } else { "activity8Years.pushNormalPay" }, cid));
                             }
-                            29 => {
-                                let pass_id = target_id.max(1);
-                                let rw = if !params.row_triplets.is_empty() { params.row_triplets.clone() } else { vec![(2, 0, gold_equiv), (4, 16_012, 5)] };
+                            22 => {
+                                let rw = if !params.row_triplets.is_empty() {
+                                    params.row_triplets.clone()
+                                } else {
+                                    vec![(2, 0, gold_equiv), (4, 16_012, 3)]
+                                };
                                 apply_rw(p, &rw)?;
-                                let mut bp = get_sub_obj(p, "battle_pass");
-                                bp.insert("pass_id".into(), PlayerJson::from(pass_id));
-                                bp.insert("pass_score".into(), PlayerJson::from(obj_u64(&bp, "pass_score", 500).max(500)));
-                                set_sub_obj(p, "battle_pass", bp);
-                                module_pushes.push(push_normal("activityBattlePass.pushNormalPay", pass_id));
-                            }
-                            6 => {
-                                let fund_type = target_id.clamp(1, 4);
-                                let mut mf = get_sub_obj(p, "multiple_funds");
-                                mf.insert(format!("{fund_type}_1_recharged"), PlayerJson::from(1u32));
-                                set_sub_obj(p, "multiple_funds", mf);
-                                p.grant_currency(CurrencyType::Gold, gold_equiv, now_ts);
-                                granted_triplets.push((2, 0, gold_equiv));
-                                let cb = if is_tm { "tmMultipleFunds.buy" } else { "multipleFunds.buy" };
-                                module_pushes.push(S2cEnvelope::push(cb, vmap!("vipExp" => gold_equiv, "voucher" => false, "type" => fund_type as i32, "stage" => 1)).with_time(now_i64));
+                                let mut st = get_sub_obj(p, "act_dream");
+                                let cur = obj_u64(&st, "curReward", 1).max(1);
+                                st.insert("curReward".into(), PlayerJson::from(cur + 1));
+                                set_sub_obj(p, "act_dream", st);
+                                module_pushes.push(push_normal("activityDream.update", target_id));
                             }
                             23 => {
                                 if target_id == 30 {
@@ -2383,10 +2888,45 @@ pub fn try_handle_event_or_pay_rpc(
                                     p.grant_currency(CurrencyType::Gold, gold_equiv, now_ts);
                                     granted_triplets.push((2, 0, gold_equiv));
                                 } else {
+                                    paid_tm_trader_gift = Some(target_id);
                                     let rw = if !params.row_triplets.is_empty() { params.row_triplets.clone() } else { vec![(2, 0, gold_equiv)] };
                                     apply_rw(p, &rw)?;
                                 }
                                 module_pushes.push(push_normal("timeMachine.pushNormalPay", target_id));
+                            }
+                            24 => {
+                                let rw = if !params.row_triplets.is_empty() {
+                                    params.row_triplets.clone()
+                                } else {
+                                    vec![(101, 0, 50), (2, 0, gold_equiv)]
+                                };
+                                apply_rw(p, &rw)?;
+                                let mut st = get_sub_obj(p, "act_counsellor_xilian");
+                                let charge_vnd = p.gold_recharge_accum_all.saturating_mul(400);
+                                st.insert("charge_num".into(), PlayerJson::from(charge_vnd));
+                                let cb = if target_id == 50 {
+                                    st.insert("fund_high".into(), PlayerJson::Bool(true));
+                                    "activityCounsellorXiLian.activityFundPay"
+                                } else {
+                                    let mut gl = obj_nested(&st, "gift_list");
+                                    let k = target_id.to_string();
+                                    gl.insert(k.clone(), PlayerJson::from(obj_u64(&gl, &k, 0) + 1));
+                                    st.insert("gift_list".into(), PlayerJson::Object(gl));
+                                    "activityCounsellorXiLian.pushNormalPay"
+                                };
+                                set_sub_obj(p, "act_counsellor_xilian", st);
+                                module_pushes.push(
+                                    S2cEnvelope::push(
+                                        cb,
+                                        vmap!(
+                                            "id" => target_id as i32,
+                                            "vipExp" => gold_equiv,
+                                            "charge_num" => u64_to_amf3(charge_vnd),
+                                            "voucherNum" => 0,
+                                        ),
+                                    )
+                                    .with_time(now_i64),
+                                );
                             }
                             26 => {
                                 let db_rw = tm_ploy_gift_rewards(target_id);
@@ -2405,21 +2945,203 @@ pub fn try_handle_event_or_pay_rpc(
                                 p.va_config.insert("tm_ploy_gift_buy_info".into(), PlayerJson::Object(buy_info));
                                 module_pushes.push(push_normal("re.TMPloyGift.pushNormalPay", target_id));
                             }
-                            5 | 13 | 20 | 28 | 31 => {
-                                let (sub_key, push_cb) = match params.buy_type {
-                                    5 => ("act_double_gift", "activityDoubleGift.pushNormalPay"),
-                                    13 => ("act_daily_fund_draw", "activityDailyFundDraw.pushNormalPay"),
-                                    20 => ("act_secret_edict", "activitySecretEdict.pushNormalPay"),
-                                    28 => ("act_9years", "activity9Years.pushNormalPay"),
-                                    _ => ("tm_cross_freight", "crossServerRobGrain.pushNormalPay"),
+                            28 => {
+                                let rw = if !params.row_triplets.is_empty() {
+                                    params.row_triplets.clone()
+                                } else {
+                                    vec![(102, 0, 50), (2, 0, gold_equiv)]
                                 };
-                                let mut st = get_sub_obj(p, sub_key);
-                                st.insert(format!("bought_{target_id}"), PlayerJson::from(1u32));
-                                st.insert("vip_unlocked".into(), PlayerJson::from(1u32));
-                                set_sub_obj(p, sub_key, st);
-                                let rw = if !params.row_triplets.is_empty() { params.row_triplets.clone() } else { vec![(2, 0, gold_equiv), (4, 16_012, 3)] };
                                 apply_rw(p, &rw)?;
-                                module_pushes.push(push_normal(push_cb, target_id));
+                                let mut st = get_sub_obj(p, "act_nine_years");
+                                let mut gi = obj_nested(&st, "gift_info");
+                                let k = target_id.to_string();
+                                gi.insert(k.clone(), PlayerJson::from(obj_u64(&gi, &k, 0) + 1));
+                                st.insert("gift_info".into(), PlayerJson::Object(gi));
+                                match target_id {
+                                    1 => { st.insert("login_high".into(), PlayerJson::from(1u32)); }
+                                    2 => { st.insert("login_rare".into(), PlayerJson::from(1u32)); }
+                                    3 => {
+                                        st.insert("login_high".into(), PlayerJson::from(1u32));
+                                        st.insert("login_rare".into(), PlayerJson::from(1u32));
+                                        st.insert("login_all".into(), PlayerJson::from(1u32));
+                                    }
+                                    4 => { st.insert("edict_high".into(), PlayerJson::from(1u32)); }
+                                    5 => { st.insert("edict_rare".into(), PlayerJson::from(1u32)); }
+                                    6 => {
+                                        st.insert("edict_high".into(), PlayerJson::from(1u32));
+                                        st.insert("edict_rare".into(), PlayerJson::from(1u32));
+                                        st.insert("edict_all".into(), PlayerJson::from(1u32));
+                                    }
+                                    _ => {}
+                                }
+                                set_sub_obj(p, "act_nine_years", st);
+                                module_pushes.push(push_normal("activity9Years.pushNormalPay", target_id));
+                            }
+                            29 => {
+                                let pass_id = target_id.max(1);
+                                let rw = if !params.row_triplets.is_empty() { params.row_triplets.clone() } else { vec![(2, 0, gold_equiv), (4, 16_012, 5)] };
+                                apply_rw(p, &rw)?;
+                                let mut bp = get_sub_obj(p, "battle_pass");
+                                bp.insert("pass_id".into(), PlayerJson::from(pass_id));
+                                bp.insert("pass_score".into(), PlayerJson::from(obj_u64(&bp, "pass_score", 500).max(500)));
+                                set_sub_obj(p, "battle_pass", bp);
+                                module_pushes.push(push_normal("activityBattlePass.pushNormalPay", pass_id));
+                            }
+                            30 => {
+                                let day = target_id.clamp(1, 7);
+                                let rw = if !params.row_triplets.is_empty() {
+                                    params.row_triplets.clone()
+                                } else {
+                                    vec![(2, 0, gold_equiv), (4, 16_012, 3)]
+                                };
+                                apply_rw(p, &rw)?;
+                                let mut st = get_sub_obj(p, "act_all_server_gift");
+                                let mut buy = obj_nested(&st, "buy");
+                                let mut all_num = obj_nested(&st, "all_buy_num");
+                                let dk = day.to_string();
+                                buy.insert(dk.clone(), PlayerJson::from(obj_u64(&buy, &dk, 0) + 1));
+                                all_num.insert(dk.clone(), PlayerJson::from(obj_u64(&all_num, &dk, 10) + 1));
+                                st.insert("buy".into(), PlayerJson::Object(buy));
+                                st.insert("all_buy_num".into(), PlayerJson::Object(all_num.clone()));
+                                set_sub_obj(p, "act_all_server_gift", st);
+                                let all_amf = Value::map((1..=7u32).map(|d| {
+                                    let k = d.to_string();
+                                    (k.clone(), Value::Int(obj_u64(&all_num, &k, 10) as i32))
+                                }));
+                                module_pushes.push(
+                                    S2cEnvelope::push(
+                                        "re.activityAllServerGift.buyGift",
+                                        vmap!(
+                                            "day" => day as i32,
+                                            "vip_exp" => gold_equiv,
+                                            "all_buy_num" => all_amf,
+                                            "voucher" => 0,
+                                        ),
+                                    )
+                                    .with_time(now_i64),
+                                );
+                            }
+                            32 => {
+                                let rw: &[Triplet] = &[(4, 19_238, 2_000), (4, 21_045, 2), (4, 28_066, 2), (2, 0, 880)];
+                                apply_rw(p, rw)?;
+                                let mut st = get_sub_obj(p, "halidom_idle");
+                                st.insert("card_end_time".into(), PlayerJson::from(now_ts.saturating_add(7 * 86_400)));
+                                st.insert("fast_recv".into(), PlayerJson::from(obj_u64(&st, "fast_recv", 1) + 3));
+                                st.insert("card_daily_reward".into(), PlayerJson::Bool(false));
+                                set_sub_obj(p, "halidom_idle", st);
+                                module_pushes.push(
+                                    S2cEnvelope::push(
+                                        "halidomCollection.pushNormalPay",
+                                        vmap!("id" => 1, "vipExp" => gold_equiv, "voucher" => 0),
+                                    )
+                                    .with_time(now_i64),
+                                );
+                            }
+                            33 => {
+                                let rw = if !params.row_triplets.is_empty() {
+                                    params.row_triplets.clone()
+                                } else {
+                                    vec![(4, 19_207, 5), (2, 0, gold_equiv)]
+                                };
+                                apply_rw(p, &rw)?;
+                                top_animal_pay = Some((target_id, gold_equiv));
+                                module_pushes.push(
+                                    S2cEnvelope::push(
+                                        "activityTopAnimalRecruit.pushNormalPay",
+                                        vmap!(
+                                            "exp" => gold_equiv,
+                                            "index" => target_id as i32,
+                                            "rechargeNum" => p.gold_recharge_accum_all,
+                                            "reward" => triplets_to_amf3(&rw),
+                                            "voucherNum" => 0,
+                                        ),
+                                    )
+                                    .with_time(now_i64),
+                                );
+                            }
+                            34 => {
+                                let rw = if !params.row_triplets.is_empty() {
+                                    params.row_triplets.clone()
+                                } else {
+                                    vec![(2, 0, gold_equiv), (4, 19_207, 3)]
+                                };
+                                apply_rw(p, &rw)?;
+                                let mut st = get_sub_obj(p, "act_top_animal_recharge");
+                                let mut rech = obj_nested(&st, "recharge");
+                                let k = target_id.to_string();
+                                rech.insert(k.clone(), PlayerJson::from(obj_u64(&rech, &k, 0) + 1));
+                                st.insert("recharge".into(), PlayerJson::Object(rech));
+                                set_sub_obj(p, "act_top_animal_recharge", st);
+                                module_pushes.push(push_normal("activityTopAnimalRecharge.update", target_id));
+                            }
+                            6 => {
+                                let fund_type = target_id.clamp(1, 4);
+                                let mut mf = get_sub_obj(p, "multiple_funds");
+                                mf.insert(format!("{fund_type}_1_recharged"), PlayerJson::from(1u32));
+                                set_sub_obj(p, "multiple_funds", mf);
+                                p.grant_currency(CurrencyType::Gold, gold_equiv, now_ts);
+                                granted_triplets.push((2, 0, gold_equiv));
+                                let cb = if effective_is_tm { "tmMultipleFunds.buy" } else { "multipleFunds.buy" };
+                                module_pushes.push(S2cEnvelope::push(cb, vmap!("vipExp" => gold_equiv, "voucher" => false, "type" => fund_type as i32, "stage" => 1)).with_time(now_i64));
+                            }
+                            35..=42 => {
+                                match params.buy_type {
+                                    36 => {
+                                        let (cfg_idx, rech_idx) = if target_id >= 10 {
+                                            ((target_id / 10).max(1), (target_id % 10).max(1))
+                                        } else {
+                                            (1, target_id.max(1))
+                                        };
+                                        let mut st = get_sub_obj(p, "act_time_limit_gift");
+                                        let mut slots = obj_nested(&st, "slots");
+                                        let sk = format!("{cfg_idx}_{rech_idx}");
+                                        let mut slot = obj_nested(&slots, &sk);
+                                        slot.insert("recharge_time".into(), PlayerJson::from(now_ts));
+                                        slot.insert("recv_over_time".into(), PlayerJson::from(now_ts.saturating_add(7 * 86_400)));
+                                        slots.insert(sk, PlayerJson::Object(slot));
+                                        st.insert("slots".into(), PlayerJson::Object(slots));
+                                        set_sub_obj(p, "act_time_limit_gift", st);
+                                    }
+                                    37 => {
+                                        let mut rf = get_sub_obj(p, "recharge_fund");
+                                        let mut vb = obj_nested(&rf, "va_buy");
+                                        let k = target_id.to_string();
+                                        vb.insert(k.clone(), PlayerJson::from(obj_u64(&vb, &k, 0) + 1));
+                                        rf.insert("va_buy".into(), PlayerJson::Object(vb));
+                                        set_sub_obj(p, "recharge_fund", rf);
+                                    }
+                                    38 => {
+                                        let mut st = get_sub_obj(p, "act_recharge_customize");
+                                        let mut gi = obj_nested(&st, "get_info");
+                                        let k = target_id.to_string();
+                                        gi.insert(k.clone(), PlayerJson::from(obj_u64(&gi, &k, 0) + 1));
+                                        st.insert("get_info".into(), PlayerJson::Object(gi));
+                                        set_sub_obj(p, "act_recharge_customize", st);
+                                    }
+                                    39 => {
+                                        let mut st = get_sub_obj(p, "time_limit_recharge");
+                                        let mut gi = obj_nested(&st, "get_info");
+                                        let k = target_id.to_string();
+                                        gi.insert(k.clone(), PlayerJson::from(obj_u64(&gi, &k, 0) + 1));
+                                        st.insert("get_info".into(), PlayerJson::Object(gi));
+                                        set_sub_obj(p, "time_limit_recharge", st);
+                                    }
+                                    40 => {
+                                        let mut st = get_sub_obj(p, "act_recharge_gift_draw");
+                                        let mut gl = obj_nested(&st, "gift_list");
+                                        let mut dg = obj_nested(&st, "digit");
+                                        let k = target_id.to_string();
+                                        gl.insert(k.clone(), PlayerJson::from(2u32));
+                                        dg.entry(k).or_insert_with(|| PlayerJson::from(format!("{:04}", 1000 + target_id)));
+                                        st.insert("gift_list".into(), PlayerJson::Object(gl));
+                                        st.insert("digit".into(), PlayerJson::Object(dg));
+                                        set_sub_obj(p, "act_recharge_gift_draw", st);
+                                    }
+                                    _ => {}
+                                }
+                                let rw = if !params.row_triplets.is_empty() { params.row_triplets.clone() } else { vec![(2, 0, gold_equiv)] };
+                                apply_rw(p, &rw)?;
+                                show_gain_popup = true;
                             }
                             _ => {
                                 let rw = if !params.row_triplets.is_empty() { params.row_triplets.clone() } else { vec![(2, 0, gold_equiv)] };
@@ -2455,8 +3177,19 @@ pub fn try_handle_event_or_pay_rpc(
                 return rpc_err(code);
             }
 
-            if unlocked_tm_high_fund {
-                ctx.gameplay.trader_shop.unlock_high_fund(uid, now_ts);
+            if let Some((idx, add_nb)) = soul_stone_pay {
+                ctx.gameplay.secondary_raffle.festival.record_soul_stone_pay(uid, idx, add_nb);
+            }
+            if let Some((idx, add_nb)) = top_animal_pay {
+                ctx.gameplay.secondary_raffle.festival.record_top_animal_pay(uid, idx, add_nb);
+            }
+            if unlocked_tm_high_fund || paid_tm_trader_gift.is_some() {
+                if unlocked_tm_high_fund {
+                    ctx.gameplay.trader_shop.unlock_high_fund(uid, now_ts);
+                }
+                if let Some(gid) = paid_tm_trader_gift {
+                    ctx.gameplay.trader_shop.record_paid_gift(uid, gid, now_ts);
+                }
                 if let Some(ts_dto) = ctx.gameplay.trader_shop.export_player_state(uid) {
                     let ts_json = crate::bridge::dto_to_player_json(&ts_dto);
                     let _ = ctx.store.mutate_player(uid, now_ts, |p| {
@@ -4357,6 +5090,10 @@ pub fn try_handle_event_or_pay_rpc(
                 st.insert(bucket.into(), PlayerJson::Object(sub));
                 st.insert("score".into(), PlayerJson::from(obj_u64(&st, "score", 0).saturating_add(20)));
                 if m == "activitySecretEdict.useVoucher" {
+                    let mut gi = obj_nested(&st, "gift_info");
+                    let rk = rid.to_string();
+                    gi.insert(rk.clone(), PlayerJson::from(obj_u64(&gi, &rk, 0).saturating_add(1)));
+                    st.insert("gift_info".into(), PlayerJson::Object(gi));
                     st.insert("gift_buy_count".into(), PlayerJson::from(obj_u64(&st, "gift_buy_count", 0).saturating_add(1)));
                 }
                 set_sub_obj(p, "act_secret_edict", st);
@@ -4597,6 +5334,298 @@ pub fn try_handle_event_or_pay_rpc(
             ctx.finish_sync(None, &[], true, Vec::new(), Vec::new(), false, |_| Value::String("ok".into()))
         }
 
+        "juBaoPen.recieveReward" => {
+            let rtype = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            let day = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            ctx.mutate_sync_ok(|p| {
+                let mut st = get_sub_obj(p, "ju_bao_pen");
+                let mut vr = obj_nested(&st, "va_reward");
+                let tk = rtype.to_string();
+                let mut arr = vr.get(&tk).and_then(PlayerJson::as_array).map(<[PlayerJson]>::to_vec).unwrap_or_default();
+                if arr.iter().any(|x| x.as_u64() == Some(u64::from(day))) {
+                    return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                }
+                arr.push(PlayerJson::from(day));
+                vr.insert(tk, PlayerJson::Array(arr));
+                st.insert("va_reward".into(), PlayerJson::Object(vr));
+                set_sub_obj(p, "ju_bao_pen", st);
+                Ok(grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0)
+            })
+        }
+
+        "timeLimitRecharge.recieveReward" => {
+            let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            ctx.mutate_sync_ok(|p| {
+                let mut st = get_sub_obj(p, "time_limit_recharge");
+                let mut ri = obj_nested(&st, "recieve_info");
+                let k = rid.to_string();
+                ri.insert(k.clone(), PlayerJson::from(obj_u64(&ri, &k, 0) + 1));
+                st.insert("recieve_info".into(), PlayerJson::Object(ri));
+                set_sub_obj(p, "time_limit_recharge", st);
+                Ok(grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0)
+            })
+        }
+
+        "activityRechargeCustomize.chooseRewardGift" => {
+            let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            let sel_val = req.args.get(1).cloned().unwrap_or_else(Value::empty_array);
+            ctx.mutate_quiet(|p| {
+                let mut st = get_sub_obj(p, "act_recharge_customize");
+                let mut rw_info = obj_nested(&st, "reward_info");
+                let mut sub = BTreeMap::new();
+                for idx in 1..=16u32 {
+                    let sk = idx.to_string();
+                    let opt_v = sel_val.get_field(&sk).or_else(|| {
+                        if let Value::Array { dense, .. } = &sel_val {
+                            dense.get((idx - 1) as usize)
+                        } else {
+                            None
+                        }
+                    });
+                    if let Some(n) = opt_v.and_then(val_as_i64_loose) {
+                        sub.insert(sk, PlayerJson::from(n.max(0) as u64));
+                    }
+                }
+                rw_info.insert(rid.to_string(), PlayerJson::Object(sub));
+                st.insert("reward_info".into(), PlayerJson::Object(rw_info));
+                set_sub_obj(p, "act_recharge_customize", st);
+                Ok(Value::String("ok".into()))
+            })
+        }
+
+        "activityRechargeCustomize.receiveReward" => {
+            let rid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            ctx.mutate_sync_ok(|p| {
+                let mut st = get_sub_obj(p, "act_recharge_customize");
+                let mut gi = obj_nested(&st, "get_info");
+                let mut ni = obj_nested(&st, "num_info");
+                let k = rid.to_string();
+                let avail = obj_u64(&gi, &k, 0);
+                if avail > 0 {
+                    gi.insert(k.clone(), PlayerJson::from(avail - 1));
+                }
+                ni.insert(k.clone(), PlayerJson::from(obj_u64(&ni, &k, 0) + 1));
+                st.insert("get_info".into(), PlayerJson::Object(gi));
+                st.insert("num_info".into(), PlayerJson::Object(ni));
+                set_sub_obj(p, "act_recharge_customize", st);
+                Ok(grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0)
+            })
+        }
+
+        "activityTimeLimitGift.receiveReward" => {
+            let cfg_idx = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            let rech_idx = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            ctx.mutate_sync(
+                |p| {
+                    let mut st = get_sub_obj(p, "act_time_limit_gift");
+                    let mut slots = obj_nested(&st, "slots");
+                    let sk = format!("{cfg_idx}_{rech_idx}");
+                    let mut slot = obj_nested(&slots, &sk);
+                    if obj_u64(&slot, "recv_time", 0) > 0 {
+                        return Err(PlayerError::InvalidParameter("already_claimed".into()));
+                    }
+                    slot.insert("recv_time".into(), PlayerJson::from(now_ts));
+                    slots.insert(sk, PlayerJson::Object(slot));
+                    st.insert("slots".into(), PlayerJson::Object(slots));
+                    set_sub_obj(p, "act_time_limit_gift", st);
+                    Ok((grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0, ()))
+                },
+                |_, ()| vmap!("ret" => "ok"),
+            )
+        }
+
+        "activityForwardPurchase.useVoucher" => {
+            let item_id = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            let pay_id = req.args.get(2).and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            ctx.mutate_sync_ok(|p| {
+                let mut st = get_sub_obj(p, "act_forward_purchase");
+                let mut va_buy = obj_nested(&st, "va_buy");
+                let tk = item_id.to_string();
+                let pk = pay_id.to_string();
+                let mut sub = obj_nested(&va_buy, &tk);
+                sub.insert(pk.clone(), PlayerJson::from(obj_u64(&sub, &pk, 0) + 1));
+                va_buy.insert(tk, PlayerJson::Object(sub));
+                st.insert("va_buy".into(), PlayerJson::Object(va_buy));
+                set_sub_obj(p, "act_forward_purchase", st);
+                Ok(grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0)
+            })
+        }
+
+        "activityAllServerGift.recvFreeReward"
+        | "activityAllServerGift.recvAllBuyReward"
+        | "activityAllServerGift.recvAllBuyLimitReward"
+        | "activityAllServerGift.recvTaskReward"
+        | "activityAllServerGift.oneKeyRecvTaskReward"
+        | "activityAllServerGift.userVoucher" => {
+            let a0 = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            let a1 = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            ctx.mutate_sync_ok(|p| {
+                let mut st = get_sub_obj(p, "act_all_server_gift");
+                match m {
+                    "activityAllServerGift.recvFreeReward" => {
+                        let mut f = obj_nested(&st, "free");
+                        f.insert(a0.to_string(), PlayerJson::from(1u32));
+                        st.insert("free".into(), PlayerJson::Object(f));
+                    }
+                    "activityAllServerGift.recvAllBuyReward" => {
+                        let mut r = obj_nested(&st, "all_buy_reward");
+                        r.insert(a0.to_string(), PlayerJson::from(1u32));
+                        st.insert("all_buy_reward".into(), PlayerJson::Object(r));
+                    }
+                    "activityAllServerGift.recvAllBuyLimitReward" => {
+                        let mut r = obj_nested(&st, "all_buy_limit_reward");
+                        r.insert(a0.to_string(), PlayerJson::from(1u32));
+                        st.insert("all_buy_limit_reward".into(), PlayerJson::Object(r));
+                    }
+                    "activityAllServerGift.userVoucher" => {
+                        let mut b = obj_nested(&st, "buy");
+                        let dk = a0.to_string();
+                        b.insert(dk.clone(), PlayerJson::from(obj_u64(&b, &dk, 0) + 1));
+                        st.insert("buy".into(), PlayerJson::Object(b));
+                    }
+                    _ => {
+                        let mut t = obj_nested(&st, "task");
+                        let mut sub = obj_nested(&t, &a0.to_string());
+                        sub.insert(a1.to_string(), PlayerJson::from(1u32));
+                        t.insert(a0.to_string(), PlayerJson::Object(sub));
+                        st.insert("task".into(), PlayerJson::Object(t));
+                    }
+                }
+                set_sub_obj(p, "act_all_server_gift", st);
+                Ok(grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0)
+            })
+        }
+
+        "halidomCollection.equipHalidom"
+        | "halidomCollection.unloadHalidom"
+        | "halidomCollection.recvReward"
+        | "halidomCollection.recvCardDailyReward"
+        | "halidomCollection.quickRecvReward"
+        | "halidomCollection.useVoucher" => {
+            if m == "halidomCollection.useVoucher" {
+                return mutate_voucher(&mut ctx, &[19_901, 19_902], 880, |p| {
+                    let (d, _) = grant_triplets(p, &[(4, 19_238, 2_000), (4, 21_045, 2), (4, 28_066, 2), (2, 0, 880)], now_ts)?;
+                    let mut st = get_sub_obj(p, "halidom_idle");
+                    st.insert("card_end_time".into(), PlayerJson::from(now_ts.saturating_add(7 * 86_400)));
+                    st.insert("fast_recv".into(), PlayerJson::from(obj_u64(&st, "fast_recv", 1) + 3));
+                    set_sub_obj(p, "halidom_idle", st);
+                    let push = S2cEnvelope::push("halidomCollection.pushNormalPay", vmap!("id" => 1, "vipExp" => 880, "voucher" => 0)).with_time(now_i64);
+                    Ok((d, Vec::new(), push))
+                });
+            }
+            ctx.mutate_sync(
+                |p| {
+                    let mut st = get_sub_obj(p, "halidom_idle");
+                    if m == "halidomCollection.recvCardDailyReward" {
+                        st.insert("card_daily_reward".into(), PlayerJson::Bool(true));
+                    } else if m == "halidomCollection.quickRecvReward" {
+                        let fr = obj_u64(&st, "fast_recv", 1);
+                        st.insert("fast_recv".into(), PlayerJson::from(fr.saturating_sub(1)));
+                    }
+                    st.insert("last_recv_time".into(), PlayerJson::from(now_ts));
+                    set_sub_obj(p, "halidom_idle", st);
+                    Ok((grant_triplets(p, &[(4, 19_238, 200), (2, 0, 100)], now_ts)?.0, ()))
+                },
+                |_, ()| {
+                    if matches!(m, "halidomCollection.recvReward" | "halidomCollection.quickRecvReward") {
+                        vmap!("ret" => "ok", "last_recv_time" => u64_to_amf3(now_ts), "reward" => triplets_to_amf3(&[(4, 19_238, 200), (2, 0, 100)]))
+                    } else {
+                        Value::String("ok".into())
+                    }
+                },
+            )
+        }
+
+        "crossServerRobGrain.recvWeeklyCardDailyReward"
+        | "crossServerRobGrain.useVoucher"
+        | "crossServerRobGrain.useVoucherByWeeklyCard" => {
+            if matches!(m, "crossServerRobGrain.useVoucher" | "crossServerRobGrain.useVoucherByWeeklyCard") {
+                let item_id = if m == "crossServerRobGrain.useVoucherByWeeklyCard" {
+                    30
+                } else {
+                    req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32
+                };
+                let cb = if is_tm { "tmCrossServerRobGrain.pushNormalPay" } else { "crossServerRobGrain.pushNormalPay" };
+                return mutate_voucher(&mut ctx, &[19_901, 19_902], 300, |p| {
+                    let (d, _) = grant_triplets(p, &[(2, 0, 300)], now_ts)?;
+                    let mut st = get_sub_obj(p, "cross_rob_grain");
+                    if item_id == 30 {
+                        st.insert("card_end_time".into(), PlayerJson::from(now_ts.saturating_add(7 * 86_400)));
+                        st.insert("card_daily_reward".into(), PlayerJson::Bool(false));
+                    } else {
+                        st.insert("recharge_1".into(), PlayerJson::from(obj_u64(&st, "recharge_1", 0) + 1));
+                        st.insert("fast_self_trans_num".into(), PlayerJson::from(obj_u64(&st, "fast_self_trans_num", 0) + 1));
+                    }
+                    set_sub_obj(p, "cross_rob_grain", st);
+                    let push = S2cEnvelope::push(cb, vmap!("id" => item_id as i32, "vipExp" => 300, "voucher" => 0)).with_time(now_i64);
+                    Ok((d, Vec::new(), push))
+                });
+            }
+            ctx.mutate_sync_ok(|p| {
+                let mut st = get_sub_obj(p, "cross_rob_grain");
+                st.insert("card_daily_reward".into(), PlayerJson::Bool(true));
+                set_sub_obj(p, "cross_rob_grain", st);
+                Ok(grant_triplets(p, &[(2, 0, 150)], now_ts)?.0)
+            })
+        }
+
+        "CGClanBattle.receiveScoreReward"
+        | "CGClanBattle.useVoucher"
+        | "CGClanBattle.getRank"
+        | "CGClanBattle.getScoreRankAll"
+        | "CGClanBattle.getOpponentMemberInfo"
+        | "CGClanBattle.getTopMvp"
+        | "CGClanBattle.getGuildInfo" => match m {
+            "CGClanBattle.receiveScoreReward" => {
+                let box_id = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+                ctx.mutate_sync_ok(|p| {
+                    let mut st = get_sub_obj(p, "cg_clan_battle");
+                    let mut sr = obj_nested(&st, "scoreReward");
+                    sr.insert(box_id.to_string(), PlayerJson::from(1u32));
+                    st.insert("scoreReward".into(), PlayerJson::Object(sr));
+                    set_sub_obj(p, "cg_clan_battle", st);
+                    Ok(grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0)
+                })
+            }
+            "CGClanBattle.useVoucher" => {
+                let gid = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+                mutate_voucher(&mut ctx, &[19_901, 19_902], 300, |p| {
+                    let (d, _) = grant_triplets(p, &[(2, 0, 300), (4, 16_012, 3)], now_ts)?;
+                    let mut st = get_sub_obj(p, "cg_clan_battle");
+                    let mut ri = obj_nested(&st, "rechargeInfo");
+                    let k = gid.to_string();
+                    ri.insert(k.clone(), PlayerJson::from(obj_u64(&ri, &k, 0) + 1));
+                    st.insert("rechargeInfo".into(), PlayerJson::Object(ri));
+                    set_sub_obj(p, "cg_clan_battle", st);
+                    let push = S2cEnvelope::push("activityClanBattle.buy", vmap!("id" => gid as i32, "buy_num" => 1, "exp" => 300, "voucher_num" => 0)).with_time(now_i64);
+                    Ok((d, Vec::new(), push))
+                })
+            }
+            _ => rpc_ok(Value::empty_array()),
+        },
+
+        "activitySixYearFund.recReward" | "activitySixYearFund.recAllBuyReward" => {
+            let ftype = req.args.first().and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            let day = req.args.get(1).and_then(Value::as_i64).unwrap_or(1).max(1) as u32;
+            ctx.mutate_sync_ok(|p| {
+                let mut st = get_sub_obj(p, "six_year_fund");
+                if m == "activitySixYearFund.recAllBuyReward" {
+                    st.insert("recAllBuyReward".into(), PlayerJson::Bool(true));
+                } else {
+                    let mut rec = obj_nested(&st, "rewardRecInfo");
+                    let tk = ftype.to_string();
+                    let mut arr = rec.get(&tk).and_then(PlayerJson::as_array).map(<[PlayerJson]>::to_vec).unwrap_or_default();
+                    if !arr.iter().any(|x| x.as_u64() == Some(u64::from(day))) {
+                        arr.push(PlayerJson::from(day));
+                    }
+                    rec.insert(tk, PlayerJson::Array(arr));
+                    st.insert("rewardRecInfo".into(), PlayerJson::Object(rec));
+                }
+                set_sub_obj(p, "six_year_fund", st);
+                Ok(grant_triplets(p, &[(2, 0, 200), (4, 16_012, 2)], now_ts)?.0)
+            })
+        }
+
         "activitytask.recieveReward"
         | "activitySignInJoy.sign"
         | "activitySignInJoy.addUpSign"
@@ -4604,11 +5633,7 @@ pub fn try_handle_event_or_pay_rpc(
         | "activityFestivalReturn.receiveReward"
         | "activitySaveGoldExchange.getReward"
         | "activitySaveGoldExchange.getTaskReward"
-        | "juBaoPen.recieveReward"
         | "activitySevenStar.recReward"
-        | "timeLimitRecharge.recieveReward"
-        | "activityRechargeCustomize.chooseRewardGift"
-        | "activityRechargeCustomize.receiveReward"
         | "activityBusinessman.buyDiscount"
         | "activityBusinessman.receiveAllBenefit"
         | "activityBusinessman.receiveRechargeGold"
@@ -4653,6 +5678,11 @@ pub fn try_handle_event_or_pay_rpc(
                 ev.insert(ckey.clone(), PlayerJson::from(next));
                 all_rot.insert(prefix.into(), PlayerJson::Object(ev));
                 set_sub_obj(p, "rotating_event_state", all_rot);
+                if matches!(m, "activityDream.receiveReward" | "activityDream.useVoucher") {
+                    let mut dr = get_sub_obj(p, "act_dream");
+                    dr.insert("curReward".into(), PlayerJson::from(obj_u64(&dr, "curReward", 1).max(1) + 1));
+                    set_sub_obj(p, "act_dream", dr);
+                }
                 let mut claims = get_sub_obj(p, "rotating_event_claims");
                 claims.insert(ckey, PlayerJson::from(next));
                 set_sub_obj(p, "rotating_event_claims", claims);

@@ -172,7 +172,7 @@ a.state==3 then a.Button_recharge:setVisible(false)a.Button_recharge:setTouchEna
 else a.Button_recharge:setTouchEnabled(true)a.Button_have:setVisible(a.state==2)a.Button_recharge:setVisible(a.state==1)end
 local b=a.data.dbData.limit-a.data.gain_num a.Label_num:setText(string.format("%s/%s",b,a.data.dbData.limit))end function
 onRecharge(a)if not g.festivalManager:isOpen(g.festivalConst.ACTIVITY_KINGCONTEND)then g.alertSuspend:showAlert(lang(
-"activity_2"))return end g.linkTargetManager:link(g.linkTargetTypeConst.TARGET_TYPE_RECHARGE)end function onGetReward(a)if
+"activity_2"))return end local nb=(tonumber(a.data and a.data.dbData and a.data.dbData.charge_require)or 6)*10 local gid=tonumber(a.data and a.data.gift_id)or 1 g.SDKUtil.pay(tostring(gid),tostring(nb),"04","KingContendGift","NB","",{41,gid,nb})end function onGetReward(a)if
 not g.festivalManager:isOpen(g.festivalConst.ACTIVITY_KINGCONTEND)then g.alertSuspend:showAlert(lang("activity_2"))return end
 local b=g.mainData.actKingContendData:getSelectedById(a.cur_stage_index,a.data.gift_id)local c=0 for d,e in pairs(b)do c=c+1
 end if c~=#a.data.dbData.group_type then g.alertSuspend:showAlert(lang("translate_2484"))return end local f=function()local c

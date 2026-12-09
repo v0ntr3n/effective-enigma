@@ -34,15 +34,14 @@ _listViewAdapter:dispose()a._timeLblAdapter:dispose()super.dispose(a)end end)_R(
 function ctor(a)super.ctor(a)g.network:regPushCallback(g.netConst.SC_ACTIVITY_TOP_ANIMAL_RECHARGE_UPDATE,function(b)a:
 _pushBuySuccessHandler(b)end)end function _pushBuySuccessHandler(a,b)local c=function()if a.delay_timer then g.timerManager:
 removeTimer(a.delay_timer)end a.delay_timer=nil if b.voucherNum and b.voucherNum>0 then g.alertManager:showAlert(lang(
-"translate_2672"),function(...)end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end g.rewardManager:
-addRewardsByFixTb(a.rewardData[tonumber(b.id)].reward,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,a.
-rewardData[tonumber(b.id)].reward)a.buy_info[tostring(b.id)]=a.buy_info[tostring(b.id)]+1 g.mainData.userdata:addVipExp(b.
+"translate_2672"),function(...)end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end if a.rewardData==nil then a:listData()end local row=a.rewardData and a.rewardData[tonumber(b.id)]local rw=row and row.reward or{}g.rewardManager:
+addRewardsByFixTb(rw,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,rw)a.buy_info=type(a.buy_info)=="table"and a.buy_info or{}a.buy_info[tostring(b.id)]=(tonumber(a.buy_info[tostring(b.id)])or 0)+1 g.mainData.userdata:addVipExp(b.
 vipExp)sendNotification("ACT_TOP_ANIMAL_RECHARGE_CHANGE")end a.delay_timer=g.timerManager:addTimer(.1,nil,c,1)end function
 _moduleRequestMethodName(a)return g.netConst.CS_ACTIVITY_TOP_ANIMAL_RECHARGE_GETINFO end function parseData(a,b)if not b or b
 =="not open"then return end a.buy_info=b.recharge end function useVoucher(a,b)local c=function(c,d)a:onUseVoucher(c,d,b)end g
 .network:sendMsg(g.netConst.CS_ACTIVITY_TOP_ANIMAL_RECHARGE_USEVOUCHER,c,{b})end function onUseVoucher(a,b,c,d)if not b or b
 =="close"then g.alertSuspend:showAlert(lang("newYear_5"))return end end function listData(a)if a.dbData==nil then a.dbData={}
 a.rewardData={}local b=g.festivalManager:getDb(g.festivalConst.ACTIVITY_TOPANIMAL_RECHARGE):getAllIds()for c,d in ipairs(b)do
-a.dbData[c]=g.festivalManager:getDb(g.festivalConst.ACTIVITY_TOPANIMAL_RECHARGE):getRowById(d)a.rewardData[c]=a.dbData[c]end
+a.dbData[c]=g.festivalManager:getDb(g.festivalConst.ACTIVITY_TOPANIMAL_RECHARGE):getRowById(d)a.rewardData[c]=a.dbData[c]if tonumber(d)then a.rewardData[tonumber(d)]=a.dbData[c]end end
 a:sortByortId(a.dbData)end return a.dbData end function sortByortId(a,b)table.sort(b,function(a,b)if a.sort_id~=b.sort_id
 then return a.sort_id<b.sort_id end if a.id~=b.id then return a.id<b.id end end)end end)

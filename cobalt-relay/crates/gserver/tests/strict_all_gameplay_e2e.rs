@@ -2328,7 +2328,11 @@ fn issue_10_and_issue_3_login_init_rpcs_db_ids_and_authentic_skills_e2e() {
     assert_eq!(bind.get_field("isOpen"), Some(&Value::Bool(false)));
 
     let gaa = client.call_rpc("godAnimalAdventure.getInfo", vargs![], false).ret;
-    assert_eq!(gaa.as_str(), Some("not open"));
+    assert!(
+        gaa.get_field("va_map").is_some()
+            && gaa.get_field("va_adventure_buy").is_some()
+            && gaa.get_field("va_map_buy").is_some()
+    );
 
     // 5. `formation.getSquad` / `formation.getHeroes` / `formation.getExtra` hid consistency with `hero.getAllHeroes`
     let all_heroes = client.call_rpc("hero.getAllHeroes", vargs![], false).ret;
@@ -5565,6 +5569,513 @@ fn live_bot_6_reports_all_5_critical_deliverables_strict_e2e() {
         assert_eq!(resp.err, "ok", "{m} failed under --strict-rpc: err={}", resp.err);
     }
 
+    drop(client);
+    server.shutdown();
+}
+
+#[test]
+fn all_event_activity_auto_purchase_matrix_mainline_and_tm_e2e() {
+    let tmp = TempDirGuard::new("all_event_auto_purchase_matrix");
+    let mut cfg = DaemonConfig::strict_all(tmp.path.clone());
+    cfg.starter.initial_vip = 1;
+    cfg.starter.initial_level = 95;
+    cfg.starter.gold = 50_000;
+    let server = RunningServer::start(cfg).expect("start strict server");
+
+    let (mut client, uid, _) = wave2_login_and_enter(
+        server.http_addr,
+        server.tcp_addr,
+        "event_matrix_auto_buy_u1",
+        1,
+        "TriệuVânSK",
+        None,
+    );
+    assert!(uid > 0);
+    let _ = client.ok("tmTimeMachine.getInfo", vargs![]);
+    let _ = client.drain_pushes();
+
+    let _ = client.ok(
+        "pay.instantBuy",
+        vargs![tmap! { "pay_id" => 1004, "pay_price" => 25_000, "pay_type" => "00", "pay_row" => tmap! { "vip_exp" => 60, "base_reward" => 60, "first_reward" => 60 } }],
+    );
+    let _ = client.drain_pushes();
+
+    let (mut tm_client, _, _) = strict_login_or_create_on_server(
+        server.http_addr,
+        server.tcp_addr,
+        "event_matrix_auto_buy_tm_u2",
+        "game2900161",
+        "TriệuVânTM",
+    );
+    let _ = tm_client.ok("tmUser.enter", vargs![]);
+    let _ = tm_client.ok("tmUser.createUser", vargs![1, 102]);
+    let _ = tm_client.ok("tmUser.enter", vargs![]);
+    let _ = tm_client.drain_pushes();
+
+    let buy_and_expect_push = |c: &mut StrictWireClient,
+                               method: &str,
+                               payload: Value,
+                               expected_push: &str|
+     -> Value {
+        let (envs, midx, main_env) = c.call_rpc_with_raw_ordered(
+            method,
+            vec![payload],
+            None,
+            Some(expected_push),
+        );
+        assert_eq!(main_env.err, "ok", "{method} failed expecting {expected_push}");
+        let pidx = envs
+            .iter()
+            .position(|e| e.callback_name.as_deref() == Some(expected_push))
+            .unwrap_or_else(|| panic!("missing push {expected_push} from {method}"));
+        assert!(pidx > midx, "{expected_push} must arrive after main RPC ack");
+        envs[pidx].ret.clone()
+    };
+
+    let p_mc = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1210, "pay_price" => 109_000, "pay_type" => "01" },
+        "re.monthCard.updateCardInfo",
+    );
+    assert_eq!(p_mc.i64("card_id"), Some(1210));
+    let p_lc = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 0, "pay_price" => 249_000, "pay_type" => "02" },
+        "re.monthCard.updateCardInfo",
+    );
+    assert_eq!(p_lc.i64("card_id"), Some(1213));
+    let mc_info = client.ok("monthCard.getInfo", vargs![]);
+    assert!(mc_info.get_field("1210").is_some() && mc_info.get_field("1213").is_some());
+
+    let p_vc = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1601, "pay_price" => 25_000, "pay_type" => "05", "item_id" => 1 },
+        "voucher.recharge",
+    );
+    assert!(p_vc.i64("id").unwrap_or(0) >= 1);
+
+    let p_fp = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1701, "pay_price" => 25_000, "pay_type" => "04", "buy_type" => 0, "item_id" => 2 },
+        "activityForwardPurchase.updateForwardPurchase",
+    );
+    assert_eq!(p_fp.bool_f("voucher"), Some(false));
+    let fp_info = client.ok("activityForwardPurchase.getInfo", vargs![]);
+    assert_eq!(fp_info.str_f("ret"), Some("ok"));
+    assert_eq!(
+        fp_info
+            .get_field("va_buy")
+            .and_then(|m| m.get_field("2"))
+            .and_then(|m| m.i64("1701")),
+        Some(1)
+    );
+
+    for (bt, push_cb, info_rpc) in [
+        (1, "activityWeekly.update", "activityWeekly.getInfo"),
+        (2, "activityMonthly.update", "activityMonthly.getInfo"),
+        (15, "activityBeauty.update", "activityBeauty.getInfo"),
+    ] {
+        let _ = buy_and_expect_push(
+            &mut client,
+            "pay.instantBuy",
+            tmap! { "pay_id" => 1610 + bt, "pay_price" => 99_000, "pay_type" => "04", "buy_type" => bt, "item_id" => 1 },
+            push_cb,
+        );
+        let inf = client.ok(info_rpc, vargs![]);
+        assert_eq!(inf.i64("recharge"), Some(1));
+    }
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1603, "pay_price" => 5_000, "pay_type" => "04", "buy_type" => 4, "item_id" => 2 },
+        "dailyDiscount.normalUpdate",
+    );
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1606, "pay_price" => 249_000, "pay_type" => "04", "buy_type" => 4, "item_id" => 5 },
+        "dailyDiscount.preBuyUpdate",
+    );
+
+    let p_dg = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1630, "pay_price" => 49_000, "pay_type" => "04", "buy_type" => 5, "item_id" => 3 },
+        "activityDoubleGift.pushNormalPay",
+    );
+    assert_eq!(p_dg.i64("index"), Some(2));
+    assert!(matches!(p_dg.get_field("reward"), Some(Value::Array { dense, .. }) if dense.len() == 3 && dense[0].as_i64().is_some()));
+    let dg_info = client.ok("activityDoubleGift.getInfo", vargs![]);
+    if let Some(Value::Array { dense, .. }) = dg_info.get_field("gift_data") {
+        assert_eq!(dense[2].i64("is_buy"), Some(1));
+    } else {
+        panic!("gift_data missing");
+    }
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1640, "pay_price" => 199_000, "pay_type" => "04", "buy_type" => 6, "item_id" => 2 },
+        "multipleFunds.buy",
+    );
+    let mf_info = client.ok("multipleFunds.getInfo", vargs![2]);
+    assert_eq!(mf_info.get_field("1").and_then(|s| s.i64("is_recharge")), Some(1));
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1641, "pay_price" => 99_000, "pay_type" => "04", "buy_type" => 7, "item_id" => 1 },
+        "activityActiveCelebration.update",
+    );
+    assert_eq!(client.ok("activityActiveCelebration.getInfo", vargs![]).i64("recharge"), Some(1));
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1619, "pay_price" => 349_000, "pay_type" => "04", "buy_type" => 8, "item_id" => 1 },
+        "activityQuarter.update",
+    );
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1650, "pay_price" => 99_000, "pay_type" => "04", "buy_type" => 10, "item_id" => 3 },
+        "re.crossGuildWar.buyGuildGift",
+    );
+    let cgw = client.ok("crossGuildWar.getBaseInfo", vargs![]);
+    assert_eq!(cgw.get_field("buy_item_num").and_then(|m| m.i64("3")), Some(1));
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1651, "pay_price" => 49_000, "pay_type" => "04", "buy_type" => 11, "item_id" => 2 },
+        "activitySoulStoneRecruit.pushNormalPay",
+    );
+    let ss_info = client.ok("activitySoulStoneRecruit.getInfo", vargs![]);
+    assert_eq!(ss_info.get_field("vaBuy").and_then(|m| m.i64("2")), Some(1));
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1620, "pay_price" => 25_000, "pay_type" => "04", "buy_type" => 12, "item_id" => 1 },
+        "activityDailyRecharge2.update",
+    );
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1652, "pay_price" => 49_000, "pay_type" => "04", "buy_type" => 13, "item_id" => 2 },
+        "activityDailyFundDraw.pushNormalPay",
+    );
+    let dfd_ch = client.ok("activityDailyFundDraw.getChargeInfo", vargs![]);
+    assert_eq!(dfd_ch.i64("2"), Some(1));
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1653, "pay_price" => 49_000, "pay_type" => "04", "buy_type" => 14, "item_id" => 2 },
+        "activityActiveTaskShop.pushNormalPay",
+    );
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1654, "pay_price" => 49_000, "pay_type" => "04", "buy_type" => 16, "item_id" => 2 },
+        "activityHunShiXiLianAct.pushNormalPay",
+    );
+    assert_eq!(
+        client
+            .ok("activityHunShiXiLianAct.getInfo", vargs![])
+            .get_field("gift_list")
+            .and_then(|m| m.i64("2")),
+        Some(1)
+    );
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1655, "pay_price" => 49_000, "pay_type" => "04", "buy_type" => 17, "item_id" => 1 },
+        "activityClanBattle.buy",
+    );
+    assert_eq!(
+        client
+            .ok("CGClanBattle.getBaseInfo", vargs![])
+            .get_field("rechargeInfo")
+            .and_then(|m| m.i64("1")),
+        Some(1)
+    );
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1656, "pay_price" => 49_000, "pay_type" => "04", "buy_type" => 18, "item_id" => 1 },
+        "crossServerRobGrain.pushNormalPay",
+    );
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1657, "pay_price" => 99_000, "pay_type" => "04", "buy_type" => 18, "item_id" => 30 },
+        "crossServerRobGrain.pushNormalPay",
+    );
+    let rg_info = client.ok("crossServerRobGrain.getInfo", vargs![]);
+    assert_eq!(rg_info.get_field("recharge_info").and_then(|m| m.i64("1")), Some(1));
+    assert!(rg_info.i64("card_end_time").unwrap_or(0) > 0);
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1658, "pay_price" => 49_000, "pay_type" => "04", "buy_type" => 19, "item_id" => 2 },
+        "CrossGuildClanBattleBoss.buy",
+    );
+    let cbb_main = client.ok("CGCBBoss.getBaseInfo", vargs![]);
+    assert_eq!(cbb_main.get_field("buy_num").and_then(|m| m.i64("2")), Some(1));
+
+    let _ = buy_and_expect_push(
+        &mut tm_client,
+        "tmPay.instantBuy",
+        tmap! { "pay_id" => 1858, "pay_price" => 49_000, "pay_type" => "04", "buy_type" => 19, "item_id" => 2 },
+        "tmCrossGuildClanBattleBoss.buy",
+    );
+    let cbb_tm = tm_client.ok("tmCGCBBoss.getBaseInfo", vargs![]);
+    assert_eq!(cbb_tm.get_field("buy_num").and_then(|m| m.i64("2")), Some(1));
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1659, "pay_price" => 99_000, "pay_type" => "04", "buy_type" => 20, "item_id" => 3 },
+        "activitySecretEdict.pushNormalPay",
+    );
+    let se_inf = client.ok("activitySecretEdict.getInfo", vargs![]);
+    assert_eq!(se_inf.get_field("gift_info").and_then(|m| m.i64("3")), Some(1));
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1660, "pay_price" => 99_000, "pay_type" => "04", "buy_type" => 21, "item_id" => 1 },
+        "activity8Years.pushNormalPay",
+    );
+    assert_eq!(
+        client
+            .ok("activity8Years.getInfo", vargs![])
+            .get_field("gift_info")
+            .and_then(|m| m.i64("1")),
+        Some(1)
+    );
+
+    let dream0 = client.ok("activityDream.getInfo", vargs![]).i64("curReward").unwrap_or(1);
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1661, "pay_price" => 49_000, "pay_type" => "04", "buy_type" => 22, "item_id" => 1 },
+        "activityDream.update",
+    );
+    assert_eq!(client.ok("activityDream.getInfo", vargs![]).i64("curReward"), Some(dream0 + 1));
+
+    let _ = buy_and_expect_push(
+        &mut tm_client,
+        "tmPay.instantBuy",
+        tmap! { "pay_id" => 1861, "pay_price" => 49_000, "pay_type" => "04", "buy_type" => 23, "item_id" => 2 },
+        "timeMachine.pushNormalPay",
+    );
+    let _ = buy_and_expect_push(
+        &mut tm_client,
+        "tmPay.instantBuy",
+        tmap! { "pay_id" => 1862, "pay_price" => 199_000, "pay_type" => "04", "buy_type" => 23, "item_id" => 30 },
+        "timeMachine.pushNormalPay",
+    );
+    let ts_info = tm_client.ok("timeMachineTrader.getInfo", vargs![]);
+    assert_eq!(ts_info.bool_f("fund_high"), Some(true));
+    assert_eq!(ts_info.get_field("gift_info").and_then(|m| m.i64("2")), Some(1));
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1663, "pay_price" => 49_000, "pay_type" => "04", "buy_type" => 24, "item_id" => 2 },
+        "activityCounsellorXiLian.pushNormalPay",
+    );
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1664, "pay_price" => 199_000, "pay_type" => "04", "buy_type" => 24, "item_id" => 50 },
+        "activityCounsellorXiLian.activityFundPay",
+    );
+    let cx_info = client.ok("activityCounsellorXiLian.getInfo", vargs![]);
+    assert_eq!(cx_info.bool_f("fund_high"), Some(true));
+    assert_eq!(cx_info.get_field("gift_list").and_then(|m| m.i64("2")), Some(1));
+
+    let _ = buy_and_expect_push(
+        &mut tm_client,
+        "tmPay.instantBuy",
+        tmap! { "pay_id" => 1865, "pay_price" => 49_000, "pay_type" => "04", "buy_type" => 26, "item_id" => 3 },
+        "re.TMPloyGift.pushNormalPay",
+    );
+    assert_eq!(
+        tm_client
+            .ok("tmPloyGift.getInfo", vargs![])
+            .get_field("buy_info")
+            .and_then(|m| m.i64("3")),
+        Some(1)
+    );
+
+    let _ = buy_and_expect_push(
+        &mut tm_client,
+        "tmPay.instantBuy",
+        tmap! { "pay_id" => 1866, "pay_price" => 99_000, "pay_type" => "04", "buy_type" => 27, "item_id" => 3 },
+        "re.tmCrossGuildWar.buyGuildGift",
+    );
+    assert_eq!(
+        tm_client
+            .ok("tmCrossGuildWar.getBaseInfo", vargs![])
+            .get_field("buy_item_num")
+            .and_then(|m| m.i64("3")),
+        Some(1)
+    );
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1667, "pay_price" => 199_000, "pay_type" => "04", "buy_type" => 28, "item_id" => 6 },
+        "activity9Years.pushNormalPay",
+    );
+    let ny_info = client.ok("activity9Years.getInfo", vargs![]);
+    assert_eq!(ny_info.get_field("gift_info").and_then(|m| m.i64("6")), Some(1));
+    assert_eq!(ny_info.get_field("edict").and_then(|e| e.i64("all_status")), Some(1));
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1668, "pay_price" => 199_000, "pay_type" => "04", "buy_type" => 29, "item_id" => 1 },
+        "activityBattlePass.pushNormalPay",
+    );
+    assert_eq!(client.ok("activityBattlePass.getInfo", vargs![]).i64("pass_id"), Some(1));
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1669, "pay_price" => 49_000, "pay_type" => "04", "buy_type" => 30, "item_id" => 2 },
+        "re.activityAllServerGift.buyGift",
+    );
+    assert_eq!(
+        client
+            .ok("activityAllServerGift.getInfo", vargs![])
+            .get_field("buy")
+            .and_then(|m| m.i64("2")),
+        Some(1)
+    );
+
+    let _ = buy_and_expect_push(
+        &mut tm_client,
+        "tmPay.instantBuy",
+        tmap! { "pay_id" => 1870, "pay_price" => 49_000, "pay_type" => "04", "buy_type" => 31, "item_id" => 1 },
+        "tmCrossServerRobGrain.pushNormalPay",
+    );
+    assert_eq!(
+        tm_client
+            .ok("tmCrossServerRobGrain.getInfo", vargs![])
+            .get_field("recharge_info")
+            .and_then(|m| m.i64("1")),
+        Some(1)
+    );
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1671, "pay_price" => 349_000, "pay_type" => "04", "buy_type" => 32, "item_id" => 1 },
+        "halidomCollection.pushNormalPay",
+    );
+    let hl_info = client.ok("halidomCollection.getInfo", vargs![]);
+    assert!(hl_info.i64("card_end_time").unwrap_or(0) > 0);
+    assert!(hl_info.i64("fast_recv").unwrap_or(0) >= 4);
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1672, "pay_price" => 49_000, "pay_type" => "04", "buy_type" => 33, "item_id" => 2 },
+        "activityTopAnimalRecruit.pushNormalPay",
+    );
+    assert_eq!(
+        client
+            .ok("activityTopAnimalRecruit.getInfo", vargs![])
+            .get_field("vaBuy")
+            .and_then(|m| m.i64("2")),
+        Some(1)
+    );
+
+    let _ = buy_and_expect_push(
+        &mut client,
+        "pay.instantBuy",
+        tmap! { "pay_id" => 1673, "pay_price" => 49_000, "pay_type" => "04", "buy_type" => 34, "item_id" => 2 },
+        "activityTopAnimalRecharge.update",
+    );
+    assert_eq!(
+        client
+            .ok("activityTopAnimalRecharge.getInfo", vargs![])
+            .get_field("recharge")
+            .and_then(|m| m.i64("2")),
+        Some(1)
+    );
+
+    for (bt, iid, nb) in [
+        (35, 1, 300),
+        (36, 12, 80),
+        (37, 2, 980),
+        (38, 1, 60),
+        (39, 2, 60),
+        (40, 1, 300),
+        (41, 1, 60),
+        (42, 1, 300),
+    ] {
+        let ret = client.ok(
+            "pay.instantBuy",
+            vargs![tmap! { "pay_id" => iid, "pay_price" => nb, "pay_type" => "04", "buy_type" => bt, "item_id" => iid }],
+        );
+        assert_eq!(ret.str_f("ret"), Some("ok"));
+        assert_eq!(ret.i64("vip_exp_added"), Some(i64::from(nb)));
+        assert_eq!(ret.bool_f("show_gain_popup"), Some(true));
+        let _ = client.drain_pushes();
+    }
+
+    let tlg = client.ok("activityTimeLimitGift.getInfo", vargs![]);
+    if let Value::Array { dense, .. } = &tlg {
+        assert!(dense[1].i64("recharge_time").unwrap_or(0) > 0);
+    } else {
+        panic!("activityTimeLimitGift.getInfo must return dense array");
+    }
+    let _ = client.ok("activityTimeLimitGift.receiveReward", vargs![1, 2]);
+
+    let rc_info = client.ok("activityRechargeCustomize.getInfo", vargs![]);
+    assert_eq!(rc_info.get_field("get_info").and_then(|m| m.i64("1")), Some(1));
+    let _ = client.ok("activityRechargeCustomize.chooseRewardGift", vargs![1, tmap! { "1" => 1 }]);
+    let _ = client.ok("activityRechargeCustomize.receiveReward", vargs![1]);
+
+    let tlr_info = client.ok("timeLimitRecharge.getInfo", vargs![]);
+    assert_eq!(tlr_info.get_field("2").and_then(|m| m.i64("recharge_num")), Some(1));
+    let _ = client.ok("timeLimitRecharge.recieveReward", vargs![2]);
+
+    let rgd_info = client.ok("activityRechargeGiftDraw.getInfo", vargs![]);
+    assert_eq!(rgd_info.get_field("gift_list").and_then(|m| m.i64("1")), Some(2));
+    assert!(rgd_info.get_field("digit").and_then(|m| m.str_f("1")).is_some());
+
+    let sr_info = client.ok("activitySingleRecharge.getInfo", vargs![]);
+    assert!(sr_info.get_field("30").and_then(|m| m.i64("max_num")).unwrap_or(0) >= 1);
+
+    let sign_info = client.ok("sign.getInfo", vargs![]);
+    assert!(sign_info.i64("today_gold_all").unwrap_or(0) >= 300);
+
+    let jbp_info = client.ok("juBaoPen.getInfo", vargs![]);
+    assert!(jbp_info.i64("gold_num").unwrap_or(0) >= 30);
+    let _ = client.ok("juBaoPen.recieveReward", vargs![1, 1]);
+
+    let syf_info = client.ok("activitySixYearFund.getInfo", vargs![]);
+    assert!(syf_info.get_field("recharge").and_then(|m| m.i64("1")).unwrap_or(0) > 0);
+    let _ = client.ok("activitySixYearFund.recReward", vargs![1, 1]);
+
+    drop(tm_client);
     drop(client);
     server.shutdown();
 }

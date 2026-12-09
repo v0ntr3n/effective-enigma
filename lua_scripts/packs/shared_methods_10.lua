@@ -362,8 +362,7 @@ end if a.reinforce_level~=b.reinforce_level then return a.reinforce_level>b.rein
 then return a.templateId>b.templateId end end)end S[6885]=function(a,b)if a.status==b.status then local c=a:getCompleteNum()
 local d=a["target_num"]local e=0 if c>=d then e=1 end local f=b:getCompleteNum()local g=b["target_num"]local h=0 if f>=g
 then h=1 end if e==h then return a.id<b.id else return e>h end else return a.status<b.status end end S[6886]=function(a,
-b)if not a.data then return end if a.data.type==3 and a._status==1 then local c=function()g.linkTargetManager:link(g.linkTargetTypeConst.TARGET_TYPE_RECHARGE)
-end g.alertManager:showAlert(lang("translate_2853"),c,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)end
+b)if not a.data then return end if a.data.type==3 and a._status==1 then local nb=math.max(60,(tonumber(a.data.target_num)or 6)*10)g.SDKUtil.pay(tostring(a.data.id or 1),tostring(nb),"04","RaffleRechargeTask","NB","",{42,tonumber(a.data.id)or 1,nb})return end
 if a._status~=2 then return end a._proxy:receiveReward(a.data)end S[6887]=function(a,b)local c=a._curIndex+b if c>#
 PAGE_INDEX then c=#PAGE_INDEX end if c<1 then c=1 end if c~=a._curIndex then a._curIndex=c a:updatePageBtn()a:updateCurIndex()
 a:initAllCollection()a:initNewBox()a:addNodeEffect()if a._curState==2 then local d=a._curSizeHeight/a._totalSizeHeight*
@@ -1068,7 +1067,7 @@ b["Panel_item3"]=g.soundConst.SOUND_CHAT_SEND_BTN b["Panel_effect1"]=g.soundCons
 =g.soundConst.SOUND_CHAT_SEND_BTN b["Panel_effect3"]=g.soundConst.SOUND_CHAT_SEND_BTN b["Button_yulan"]=g.soundConst.SOUND_UI_NORMAL_CLICK
 return b end S[7128]=function(a)local b={}b["Button_get"]=function()if g.util:checkBagsFullByRewards(a.reward)then
 return end local b=function()a:setBtnState()g.rewardManager:addRewardsByFixTb(a.reward,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,
-a.reward)end a.proxy:receiveRechargeReward(a.day,a.rechargeNum,b)end b["Button_go"]=function()g.moduleManager.open(g.panelNameConst.vipPanel)
+a.reward)end a.proxy:receiveRechargeReward(a.day,a.rechargeNum,b)end b["Button_go"]=function()local nb=math.max(10,(tonumber(a.rechargeNum)or 6)*10)g.SDKUtil.pay(tostring(a.day or 1),tostring(nb),"04","SevenDayRecharge","NB","",{42,tonumber(a.day)or 1,nb})
 end return b end S[7129]=function(a,b)if a.itemIcon==nil then a.itemIcon=GodAnimalItemIcon:new()a.itemIcon:setItemInfo(b,
 g.itemIconSizeTypeConst.ITEM_ICON_TYPE_100)a.itemIcon:showNewTip()a.itemIcon:showStar()a.iconBg:addChild(a.itemIcon)a.itemIcon:setTouchEnabled(
 true)a.itemIcon:addTouchEventListener(function(b,c)a:iconSelected(b,c)end)else a.itemIcon:removeFromParentAndCleanup(

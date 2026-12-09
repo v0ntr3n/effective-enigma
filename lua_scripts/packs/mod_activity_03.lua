@@ -949,8 +949,7 @@ util.addLabelStroke(a.Label_exchange_time,ccc3(0,0,0))a._timeLblAdapter=LessTime
 _timeLblAdapter1:regInfo(a.Label_exchange_time,a._lessTimerChangeFunc1,a,a._lessTimerComplete1,a)end _B(_M,
 "_lessTimerChangeFunc1",1049)function _lessTimerComplete1(a)a._timeLblAdapter1:dispose()a.Button_recharge:setTouchEnabled(
 false)g.util:shader(a.Button_recharge,1,true)end function createTabEvent(a)local b={}b["Button_explain"]=function(...)g.
-moduleManager.open(g.panelNameConst.introductionPanel,28)end b["Button_recharge"]=function(...)g.moduleManager.open(g.
-panelNameConst.vipPanel)end return b end function createTabSound(a)local b={}b["Button_explain"]=g.soundConst.
+moduleManager.open(g.panelNameConst.introductionPanel,28)end b["Button_recharge"]=function(...)g.SDKUtil.pay("1","600","04","IntegralExchange","NB","",{42,1,600})end return b end function createTabSound(a)local b={}b["Button_explain"]=g.soundConst.
 SOUND_UI_NORMAL_CLICK b["Button_recharge"]=g.soundConst.SOUND_UI_NORMAL_CLICK return b end function setData(a)a.db=g.
 festivalManager:getDb(g.festivalConst.ACTIVITY_INTEGRAL_EXCHANGE)local b=a.proxy:getVaRewardData()local c=a.db:getAllIds()a.
 listDatas={}for d,e in ipairs(c)do local f=a.db:getRowById(e)table.insert(a.listDatas,f)if not b[tostring(f.id)]then g.
@@ -1216,8 +1215,7 @@ button_get,1)a.button_get:setTouchEnabled(false)a.label_get:setText(lang("ui_627
 button_get:setTouchEnabled(true)end local c=a.data.reset_type==1 a.image_reset:setVisible(c)local d=a.data.times if c then a.
 label_times:setText(string.format(lang("translate_2659"),d-a.rewardInfo["recieve_num"],d))else a.label_times:setText(string.
 format(lang("translate_2660"),d-a.rewardInfo["recieve_num"],d))end end function onRecharge(a)if not g.festivalManager:isOpen(
-g.festivalConst.ACTIVITY_TIME_LIMIT_RECHARGE)then g.alertSuspend:showAlert(lang("activity_2"))return end g.linkTargetManager:
-link(g.linkTargetTypeConst.TARGET_TYPE_RECHARGE)end function onGetReward(a)if not g.festivalManager:isOpen(g.festivalConst.
+g.festivalConst.ACTIVITY_TIME_LIMIT_RECHARGE)then g.alertSuspend:showAlert(lang("activity_2"))return end local nb=tonumber(a.data and a.data.recharge_gold)or((tonumber(a.data and a.data.recharge)or 6)*10)g.SDKUtil.pay(tostring(a.rechargeId or 1),tostring(nb),"04","LimitSingleRecharge","NB","",{39,tonumber(a.rechargeId)or 1,nb})end function onGetReward(a)if not g.festivalManager:isOpen(g.festivalConst.
 ACTIVITY_TIME_LIMIT_RECHARGE)then g.alertSuspend:showAlert(lang("activity_2"))return end local b=function()a.rewards=g.util:
 mergeTable(a.data["reward1"],a.data["reward2"])g.rewardManager:addRewardsByFixTb(a.rewards,false)g.moduleManager.open(g.
 panelNameConst.gainItemListInfoPanel,a.rewards)a:setCellState()end a.proxy:recieveReward(a.rechargeId,b)end _B(_M,"dispose",
@@ -1370,8 +1368,8 @@ card_id a.lang_data=e if e.isreceived==true then a.btn_get_lang:setTouchEnabled(
 "ui_627"))g.util:shader(a.btn_get_lang,1,true)end a.tfd_long_des:setText(string.format(lang("act_month_haicheng"),e.less_day)
 )else local f=a.monthCardInfo[g.activityConst.CARD_TYPE_LONG]local h=g.databaseManager.battleConfigReader:getInfoById(1)a.
 btn_to_lang:setVisible(true)a.btn_get_lang:setVisible(false)a.tfd_long_des:setText(string.format(lang("act_month_chixu"),f.
-days))a.tfd_month_des3:setText(lang("translate_2381"))end end function createTabEvent(a)local b={}b["Button_yueka"]=function(
-)a:gotobuy()end b["Button_get_month"]=function()a:receive(a.month_data)end b["Button_zhongshen"]=function()a:gotobuy()end b[
+days))a.tfd_month_des3:setText(lang("translate_2381"))end end function buyCardDirect(a,cardType)local pl=g.SDKUtil.getPL()local pr=g.databaseManager.payReader local isLong=(cardType==g.activityConst.CARD_TYPE_LONG)local cardId=isLong and pr:getLongCardId(pl)or pr:getMonthCardId(pl)local row=pr:getRowById(cardId)local payType=isLong and"02"or"01"g.SDKUtil.pay(tostring(row.id),tostring(row.consume_money),payType,row.title,row.currency_name,row.des)end function createTabEvent(a)local b={}b["Button_yueka"]=function(
+)a:buyCardDirect(g.activityConst.CARD_TYPE_MONTH)end b["Button_get_month"]=function()a:receive(a.month_data)end b["Button_zhongshen"]=function()a:buyCardDirect(g.activityConst.CARD_TYPE_LONG)end b[
 "Button_get_lifelong"]=function()a:receive(a.lang_data)end return b end function createTabSound(a)local b={}b["Button_yueka"]
 =g.soundConst.SOUND_CHICKKEN_BTN b["Button_get_month"]=g.soundConst.SOUND_CHICKKEN_BTN b["Button_zhongshen"]=g.soundConst.
 SOUND_CHICKKEN_BTN b["Button_get_lifelong"]=g.soundConst.SOUND_CHICKKEN_BTN return b end function receive(a,b)local c=

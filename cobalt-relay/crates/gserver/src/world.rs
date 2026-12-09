@@ -1145,7 +1145,12 @@ impl ServerWorld {
             || norm_world_method.starts_with("guild.")
             || norm_world_method.starts_with("guildTech.")
             || norm_world_method.starts_with("top.")
-            || (!req_is_tm && norm_world_method.starts_with("onlineFestival"));
+            || (!req_is_tm
+                && (norm_world_method.starts_with("onlineFestival")
+                    || norm_world_method == "pay.instantBuy"
+                    || norm_world_method.starts_with("activitySoulStoneRecruit.")
+                    || norm_world_method.starts_with("activityTopAnimalRecruit.")
+                    || norm_world_method.starts_with("activityFamousRaffle.")));
 
         let explicit_tm_char_rpc = !is_mainline_or_cross_server_rpc
             && (req_is_tm
@@ -2856,6 +2861,28 @@ fn assemble_ordered_caller_envelopes(
                     | "re.tmCrossGuildWar.buyUpdate"
                     | "timeMachine.pushNormalPay"
                     | "re.TMPloyGift.pushNormalPay"
+                    | "activityForwardPurchase.updateForwardPurchase"
+                    | "activityDoubleGift.pushNormalPay"
+                    | "activityActiveCelebration.update"
+                    | "re.crossGuildWar.buyGuildGift"
+                    | "re.tmCrossGuildWar.buyGuildGift"
+                    | "activitySoulStoneRecruit.pushNormalPay"
+                    | "activityTopAnimalRecruit.pushNormalPay"
+                    | "activityDailyFundDraw.pushNormalPay"
+                    | "activityHunShiXiLianAct.pushNormalPay"
+                    | "activityClanBattle.buy"
+                    | "crossServerRobGrain.pushNormalPay"
+                    | "tmCrossServerRobGrain.pushNormalPay"
+                    | "CrossGuildClanBattleBoss.buy"
+                    | "tmCrossGuildClanBattleBoss.buy"
+                    | "activitySecretEdict.pushNormalPay"
+                    | "activityDream.update"
+                    | "activityCounsellorXiLian.pushNormalPay"
+                    | "activityCounsellorXiLian.activityFundPay"
+                    | "activity9Years.pushNormalPay"
+                    | "re.activityAllServerGift.buyGift"
+                    | "halidomCollection.pushNormalPay"
+                    | "activityTopAnimalRecharge.update"
             )
         ) {
             post_pushes.push(p);

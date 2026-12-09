@@ -428,8 +428,8 @@ return end self.inviteTeamData[teamId]=nil end function checkShowmainMenuMatchTi
 return false end return true end end end,true)_R("game/gamedata/CleanBattleBossData",function(...)module(...,_SC
 "BindableData",_PS)_isTM=false _B(_M,"_db",2140,"_mainData",2141,"_netConst",2142,"_noteConst",2143)function _rewardMgr(
 a)return a._isTM and(g.rewardManager_TM or g.rewardManager)or g.rewardManager end FUNC_NAME=lang("translate_4119")ROB=1
-REVENGE=2 PERSONAL=1 LEGION_IN=2 LEGION_VS=3 AVAILABLE=1 UNAVAILABLE=0 function ctor(a)super.ctor(a)if not a._isTM then
-g.network:regPushCallback(g.netConst.SC_CLEANBATTLE_BOSS_PUSH_PAY,function(b)a:payCallback(b)end)a._timerId=-1 end a._hasInitConfigDBReader=false a._hasRegFixedTimeRefresh=false a:initDataDBReader()a:initData()end function initData(a)a._info=nil a.
+REVENGE=2 PERSONAL=1 LEGION_IN=2 LEGION_VS=3 AVAILABLE=1 UNAVAILABLE=0 function ctor(a)super.ctor(a)local nc=a:_netConst()local pushKey=nc and nc.SC_CLEANBATTLE_BOSS_PUSH_PAY or g.netConst.SC_CLEANBATTLE_BOSS_PUSH_PAY
+g.network:regPushCallback(pushKey,function(b)a:payCallback(b)end)a._timerId=-1 a._hasInitConfigDBReader=false a._hasRegFixedTimeRefresh=false a:initDataDBReader()a:initData()end function initData(a)a._info=nil a.
 _legionName={lang("translate_4120"),lang("translate_4121")}a._legionId={1,2}a._legionServerId={90030001}a._legionIconId=
 {1,2}a._isMatch=false a._buffInfo={}a._myScore=111 a._myRank=0 a._myRankInLegion=0 a._myLegionScore=1 a.
 _enemyLegionScore=0 a._myLegionRank=0 a._bossData={}a._bossChallengeNumInfo={all=0,free=0,buy=0,gift=0,used=0}a.
@@ -448,8 +448,8 @@ _myLegionScore,a._enemyLegionScore})for h,i in pairs(a._bossChallengeNumInfo)do 
 or 0 end a._bossChallengeNumInfo.buy=b.boss_num.vip_buy for j,k in pairs(a._robNumInfo)do a._robNumInfo[j]=b.plunder_num
 [j]or 0 end a._robNumInfo.buy=b.plunder_num.vip_buy for l,m in pairs(a._revengeNumInfo)do a._revengeNumInfo[l]=b.
 revenge_num[l]or 0 end a._revengeNumInfo.buy=b.revenge_num.vip_buy a:dataTip("次数信息",{["挑战"]=a._bossChallengeNumInfo,[
-"掠夺"]=a._robNumInfo,["复仇"]=a._revengeNumInfo})local n=a._rechargeDbReader:getAllIds()for o,p in ipairs(n)do a.
-_rechargeTime[p]=b.buy_num[tostring(p)]or 0 a._myGift[p]=b.buy_gift_info[tostring(p)]or 0 end a:removeNoter()a:addNoter(
+"掠夺"]=a._robNumInfo,["复仇"]=a._revengeNumInfo})local n=a._rechargeDbReader:getAllIds()local bnMap=type(b.buy_num)=="table"and b.buy_num or{}local bgMap=type(b.buy_gift_info)=="table"and b.buy_gift_info or{}for o,p in ipairs(n)do a.
+_rechargeTime[p]=bnMap[tostring(p)]or 0 a._myGift[p]=bgMap[tostring(p)]or 0 end a:removeNoter()a:addNoter(
 )if not a._hasRegFixedTimeRefresh then a:push2FixedTimeRefreshData()a._hasRegFixedTimeRefresh=true end a:
 refreshRedpoint()end function initCleanBattleBaseData(a)a._info=g.mainData.cleanBattleData:getCleanInfo()a._legionName[1
 ]=string.format("s%d.%s",a._info.guildServerId%10000,a._info.guildName)a._legionIconId[1]=a._info.guildIcon a._legionId[

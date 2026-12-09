@@ -1275,6 +1275,474 @@ int main(int argc, char** argv) {
         return true;
     });
 
+
+    suite.run("CrossRepo_19_EventActivityAutoBuyFullMatrix_MainlineAndTM", [&]() {
+        const auto tkE = strictGuestHandshake(httpHost, httpPort, "kestrel_cpp_event_matrix_e", true);
+        RealKestrelWireClient clientE;
+        (void)clientE.connectAndEnterGame(tcpHost, tcpPort, tkE, 1, "TriệuVânCppSK");
+        (void)clientE.callOk("chat.sendWorld", {avInt(1), avStr("/level 90")});
+        (void)clientE.drainPushes(30);
+
+        auto sendBuy = [&](RealKestrelWireClient& cl, const char* rpcMethod, int64_t payId, int64_t payPrice,
+                           const std::string& payType, int64_t buyType, int64_t itemId) {
+            std::map<std::string, Amf3Value> m{
+                {"pay_id", avInt(payId)}, {"pay_id_str", avStr(std::to_string(payId))},
+                {"pay_price", avInt(payPrice)}, {"pay_type", avStr(payType)},
+                {"product_name", avStr("EventAutoBuy")}, {"buy_type", avInt(buyType)}, {"item_id", avInt(itemId)},
+            };
+            if (payType == "05") {
+                m["extra_data"] = avArr({avInt(itemId), avInt(payId)});
+            } else if (buyType > 0 || itemId > 0) {
+                m["extra_data"] = avArr({avInt(buyType), avInt(itemId), avInt(payId)});
+            }
+            Amf3Value mapVal;
+            mapVal.kind = Amf3Value::Kind::Map;
+            mapVal.fields = std::move(m);
+            return cl.callRpcRawArgs(rpcMethod, std::move(mapVal));
+        };
+
+        REQUIRE_EQ(sendBuy(clientE, "pay.instantBuy", 1210, 109000, "01", 0, 0).err, std::string("ok"));
+        REQUIRE_TRUE(hasPush(clientE.drainPushes(60), "re.monthCard.updateCardInfo"));
+
+        REQUIRE_EQ(sendBuy(clientE, "pay.instantBuy", 1213, 249000, "02", 0, 0).err, std::string("ok"));
+        REQUIRE_TRUE(hasPush(clientE.drainPushes(60), "re.monthCard.updateCardInfo"));
+
+        REQUIRE_EQ(sendBuy(clientE, "pay.instantBuy", 1601, 25000, "05", 0, 1).err, std::string("ok"));
+        REQUIRE_TRUE(hasPush(clientE.drainPushes(60), "voucher.recharge"));
+
+        const std::vector<std::tuple<int64_t, int64_t, int64_t, const char*>> mainEventPacks = {
+            {0, 2, 25000, "activityForwardPurchase.updateForwardPurchase"},
+            {5, 2, 49000, "activityDoubleGift.pushNormalPay"},
+            {7, 1, 99000, "activityActiveCelebration.update"},
+            {10, 3, 99000, "re.crossGuildWar.buyGuildGift"},
+            {11, 1, 49000, "activitySoulStoneRecruit.pushNormalPay"},
+            {13, 1, 49000, "activityDailyFundDraw.pushNormalPay"},
+            {16, 1, 49000, "activityHunShiXiLianAct.pushNormalPay"},
+            {17, 1, 49000, "activityClanBattle.buy"},
+            {18, 1, 49000, "crossServerRobGrain.pushNormalPay"},
+            {19, 1, 49000, "CrossGuildClanBattleBoss.buy"},
+            {20, 1, 99000, "activitySecretEdict.pushNormalPay"},
+            {21, 1, 99000, "activity8Years.pushNormalPay"},
+            {22, 1, 49000, "activityDream.update"},
+            {24, 1, 49000, "activityCounsellorXiLian.pushNormalPay"},
+            {24, 50, 199000, "activityCounsellorXiLian.activityFundPay"},
+            {28, 6, 199000, "activity9Years.pushNormalPay"},
+            {29, 1, 199000, "activityBattlePass.pushNormalPay"},
+            {30, 1, 49000, "re.activityAllServerGift.buyGift"},
+            {32, 1, 349000, "halidomCollection.pushNormalPay"},
+            {33, 1, 49000, "activityTopAnimalRecruit.pushNormalPay"},
+            {34, 1, 49000, "activityTopAnimalRecharge.update"},
+        };
+        for (const auto& [bt, iid, price, pushName] : mainEventPacks) {
+            REQUIRE_EQ(sendBuy(clientE, "pay.instantBuy", 1600 + bt, price, "04", bt, iid).err, std::string("ok"));
+            const auto ps = clientE.drainPushes(60);
+            REQUIRE_TRUE(hasPush(ps, pushName));
+        }
+
+        for (int64_t bt : {35LL, 36LL, 37LL, 38LL, 39LL, 40LL, 41LL, 42LL}) {
+            const auto r = sendBuy(clientE, "pay.instantBuy", bt, 300, "04", bt, (bt == 36) ? 11 : 1);
+            REQUIRE_EQ(r.err, std::string("ok"));
+            REQUIRE_TRUE(r.ret.get("show_gain_popup") != nullptr && r.ret.get("show_gain_popup")->boolVal);
+            (void)clientE.drainPushes(40);
+        }
+
+        const auto tkTM = strictGuestHandshake(httpHost, httpPort, "kestrel_cpp_event_matrix_tm_f", true);
+        RealKestrelWireClient clientTM;
+        (void)clientTM.connectAndEnterGame(tcpHost, tcpPort, tkTM, 1, "TriệuVânCppTM");
+        (void)clientTM.callOk("tmUser.enter");
+        (void)clientTM.callOk("tmUser.createUser", {avInt(1), avInt(102)});
+        (void)clientTM.callOk("tmUser.enter");
+        (void)clientTM.drainPushes(30);
+
+        const std::vector<std::tuple<int64_t, int64_t, const char*>> tmEventPacks = {
+            {19, 1, "tmCrossGuildClanBattleBoss.buy"},
+            {23, 2, "timeMachine.pushNormalPay"},
+            {23, 30, "timeMachine.pushNormalPay"},
+            {26, 2, "re.TMPloyGift.pushNormalPay"},
+            {27, 3, "re.tmCrossGuildWar.buyGuildGift"},
+            {31, 1, "tmCrossServerRobGrain.pushNormalPay"},
+        };
+        for (const auto& [bt, iid, pushName] : tmEventPacks) {
+            REQUIRE_EQ(sendBuy(clientTM, "tmPay.instantBuy", 1800 + bt, 99000, "04", bt, iid).err, std::string("ok"));
+            const auto ps = clientTM.drainPushes(60);
+            REQUIRE_TRUE(hasPush(ps, pushName));
+        }
+
+        clientTM.disconnect();
+        clientE.disconnect();
+        return true;
+    });
+
+
+#if defined(GCLIENT_WITH_LUAJIT_AMF3)
+    suite.run("CrossRepo_20_LiveLuaJIT_RealLuaScripts_To_LiveGServer_And_S2CPushCallbacks", [&]() {
+        const std::string luaRoot = std::string("/home/spark/enigma_shared/effective-enigma/lua_scripts");
+        const auto tkMain = strictGuestHandshake(httpHost, httpPort, "kestrel_live_luajit_sk_main", true);
+        RealKestrelWireClient liveMain;
+        (void)liveMain.connectAndEnterGame(tcpHost, tcpPort, tkMain, 1, "GiaCátLuaSK");
+        (void)liveMain.callOk("chat.sendWorld", {avInt(1), avStr("/level 95")});
+        (void)liveMain.drainPushes(30);
+
+        const auto tkTm = strictGuestHandshake(httpHost, httpPort, "kestrel_live_luajit_sk_tm", true);
+        RealKestrelWireClient liveTm;
+        (void)liveTm.connectAndEnterGame(tcpHost, tcpPort, tkTm, 1, "GiaCátLuaTM");
+        (void)liveTm.callOk("tmUser.enter");
+        (void)liveTm.callOk("tmUser.createUser", {avInt(1), avInt(102)});
+        (void)liveTm.callOk("tmUser.enter");
+        (void)liveTm.drainPushes(30);
+
+        lua_State* L = luaL_newstate();
+        REQUIRE_TRUE(L != nullptr);
+        luaL_openlibs(L);
+        luaopen_amf3_extensions(L);
+
+        struct BridgeCtx {
+            RealKestrelWireClient* mainCl;
+            RealKestrelWireClient* tmCl;
+            int mainCount = 0;
+            int tmCount = 0;
+            int pushCount = 0;
+        } bctx{&liveMain, &liveTm};
+
+        auto cBridgeSend = [](lua_State* ls) -> int {
+            auto* ctx = static_cast<BridgeCtx*>(lua_touserdata(ls, lua_upvalueindex(1)));
+            const bool isTm = lua_toboolean(ls, 1) != 0;
+            const char* method = luaL_checkstring(ls, 2);
+            const std::string rawAmf(lua_tostring(ls, 3), lua_objlen(ls, 3));
+            Amf3Value argVal = decodeAmf3(rawAmf);
+            RealKestrelWireClient* cl = isTm ? ctx->tmCl : ctx->mainCl;
+            if (isTm) ctx->tmCount++; else ctx->mainCount++;
+            const auto resp = cl->callRpcRawArgs(method, std::move(argVal));
+            if (resp.err != "ok") {
+                return luaL_error(ls, "live gserver returned err=%s for %s", resp.err.c_str(), method);
+            }
+            const std::string encRet = Amf3Encoder{}.encode(resp.ret);
+            lua_pushlstring(ls, encRet.data(), encRet.size());
+            const auto pushes = cl->drainPushes(60);
+            lua_newtable(ls);
+            int idx = 1;
+            for (const auto& p : pushes) {
+                ctx->pushCount++;
+                lua_newtable(ls);
+                lua_pushstring(ls, p.callbackName.c_str());
+                lua_setfield(ls, -2, "cb");
+                const std::string ep = Amf3Encoder{}.encode(p.ret);
+                lua_pushlstring(ls, ep.data(), ep.size());
+                lua_setfield(ls, -2, "amf");
+                lua_rawseti(ls, -2, idx++);
+            }
+            return 2;
+        };
+
+        lua_pushlightuserdata(L, &bctx);
+        lua_pushcclosure(L, cBridgeSend, 1);
+        lua_setglobal(L, "__LIVE_GSERVER_BRIDGE__");
+
+        const std::string luaScript =
+            "local root = [[" + luaRoot + "]]\n"
+            "package.path = root .. '/?.lua;' .. root .. '/?/init.lua;' .. package.path\n" +
+            std::string(R"LUA(
+                local amf3 = require("amf3")
+                local pushHandlersMain, pushHandlersTM = {}, {}
+                local openedPanels, linkedTargets, rewardsAdded = {}, {}, 0
+                local vipExpTotal = 0
+
+                _G.lang = function(k) return tostring(k) end
+                _G.CCPoint = function(x, y) return { x = x, y = y } end
+                _G.ccp = _G.CCPoint
+                _G.CCSize = function(w, h) return { width = w, height = h } end
+                _G.CCSizeMake = _G.CCSize
+                _G.ccc3 = function(r, g, b) return { r = r, g = g, b = b } end
+                _G.Logger = { showTrace = function() end, showWarning = function() end, showFatal = function() end, showError = function() end }
+                _G.sendNotification = function() end
+                _G.regNotification = function() end
+                _G.removeNotification = function() end
+                _G.hasNotification = function() return false end
+
+                local BaseDBReader = {}
+                BaseDBReader.__index = BaseDBReader
+                local mockPayDb = {
+                    [1210] = { id = 1210, platform = "vngandroid", is_open = 1, recharge_type = 2, consume_money = 109000, currency = "VND", title = "The Thang", des = "MC", vip_exp = 300, base_reward = 300, daily_reward = 150, days = 30 },
+                    [1213] = { id = 1213, platform = "vngandroid", is_open = 1, recharge_type = 4, consume_money = 249000, currency = "VND", title = "The Chi Ton", des = "LC", vip_exp = 680, base_reward = 680, daily_reward = 200, days = 3650 },
+                    [1705] = { id = 1705, platform = "vngios", is_open = 1, recharge_type = 5, consume_money = 49000, currency = "VND", title = "Goi SK", des = "SK", vip_exp = 120 },
+                    [1959] = { id = 1959, platform = "vngios", is_open = 1, recharge_type = 5, consume_money = 99000, currency = "VND", title = "Goi TM", des = "TM", vip_exp = 240 },
+                }
+                function BaseDBReader:getRowById(id)
+                    local r = mockPayDb[tonumber(id)]
+                    if not r then error("missing row") end
+                    return r
+                end
+                function BaseDBReader:getAllIds() return { 1210, 1213, 1705, 1959 } end
+
+                local Class = require("lib.Class")
+                for k, fn in pairs(Class) do
+                    if k ~= "_M" and k ~= "_NAME" and k ~= "_PACKAGE" and BaseDBReader[k] == nil then
+                        BaseDBReader[k] = fn
+                    end
+                end
+                local BindableBase = Class:extend("BindableBase")
+                function BindableBase:push2FixedTimeRefreshData() end
+                function BindableBase:resetState() end
+                function BindableBase:bindSetter() end
+                function BindableBase:unbindSetter() end
+                function BindableBase:removeNoter() end
+                function BindableBase:addNoter() end
+
+                package.preload["game.dbReader.BaseDBReader"] = function() return BaseDBReader end
+                package.preload["core.BindableData"] = function() return BindableBase end
+                package.preload["core.BaseProxy"] = function() return BindableBase end
+                package.preload["core.BaseProxy_TM"] = function() return BindableBase end
+                package.preload["game.game_TM.core_TM.BaseProxy_TM"] = function() return BindableBase end
+
+                function _G.seeall(parentName)
+                    local parent = require(parentName)
+                    return function(m)
+                        parent:extend_table(m._NAME, m)
+                    end
+                end
+                require("packs.init").installAll()
+                package.preload["bootstrap.BootstrapConfig"] = function()
+                    return {
+                        DEFAULT_SDK_VERSION = "1.0.0",
+                        DEFAULT_PLATFORM = "android",
+                        DEFAULT_OS = "win32",
+                        DEFAULT_GN = "vnsg2",
+                        DEFAULT_UUID = "uuid-live",
+                        isDesktopRuntime = function() return true end,
+                        isDevFallbackEnabled = function() return true end,
+                        getHttpBaseUrl = function() return "http://127.0.0.1" end,
+                    }
+                end
+
+                local function makeLiveNet(isTm, handlerMap)
+                    local net = {}
+                    function net:ins() return self end
+                    function net:regPushCallback(cbName, fn)
+                        if cbName then handlerMap[cbName] = fn end
+                    end
+                    function net:removePushCallback(cbName)
+                        if cbName then handlerMap[cbName] = nil end
+                    end
+                    function net:sendMsg(method, cb, args)
+                        local enc = amf3.encode(args)
+                        local retAmf, pushes = __LIVE_GSERVER_BRIDGE__(isTm, method, enc)
+                        local retTbl = amf3.decode(retAmf)
+                        if type(cb) == "function" then cb(retTbl) end
+                        for i = 1, #pushes do
+                            local p = pushes[i]
+                            local h = handlerMap[p.cb] or pushHandlersMain[p.cb] or pushHandlersTM[p.cb] or pushHandlersMain[p.cb] or pushHandlersTM[p.cb] or pushHandlersMain[p.cb] or pushHandlersTM[p.cb] or pushHandlersMain[p.cb] or pushHandlersTM[p.cb]
+                            if type(h) == "function" then
+                                h(amf3.decode(p.amf))
+                            end
+                        end
+                    end
+                    return net
+                end
+
+                local PayReader = require("game.dbReader.PayReader")
+                local simpleRowReader = {
+                    getAllIds = function() return { 1, 2, 3 } end,
+                    getInfoById = function(_, id) return { id = tonumber(id) or 1, level = 1, require_lv = 1 } end,
+                    getRowById = function(_, id)
+                        return {
+                            id = tonumber(id) or 1,
+                            sort_id = tonumber(id) or 1,
+                            price = 30,
+                            charge_time = 7,
+                            reward = { {2, 0, 100} },
+                            buy_reward = { {2, 0, 100} },
+                            charge_reward_content = { {2, 0, 100} },
+                            limitisnum = 5,
+                            vngandroid = 1605,
+                            vngios = 1705,
+                        }
+                    end,
+                }
+
+                _G.g = {
+                    isSDK = true,
+                    isTM = false,
+                    util = { dump = function() end, shader = function() end },
+                    openSwitchConst = setmetatable({}, { __index = function() return 1 end }),
+                    databaseManager = setmetatable({
+                        payReader = PayReader,
+                        dailyFundDrawChargeReader = simpleRowReader,
+                        activityDailyGiftBagReader = simpleRowReader,
+                        allServersGiftReader = simpleRowReader,
+                        activityEightYearsWarReader = simpleRowReader,
+                        activityEightYearsSignReader = simpleRowReader,
+                        activityEightYearsTaskReader = simpleRowReader,
+                        activityEightYearsChargeReader = simpleRowReader,
+                        activityEightYearsPartyReader = { getRowById = function() return nil end },
+                        counsellorXilianTaskReader = simpleRowReader,
+                        counsellorXilianAchievementReader = simpleRowReader,
+                        counsellorXilianRankReader = simpleRowReader,
+                        counsellorXilianChargeReader = simpleRowReader,
+                        counsellorXilianFundReader = simpleRowReader,
+                        counsellorXilianTotalChargeReader = simpleRowReader,
+                    }, { __index = function() return simpleRowReader end }),
+                    databaseManager_TM = {
+                        payReader = PayReader,
+                        ployGiftReader = simpleRowReader,
+                        timeMachinePloyGiftRechargeReader = simpleRowReader,
+                    },
+                    netConst = {
+                        SC_ACTIVITY_TOP_ANIMAL_RECHARGE_UPDATE = "activityTopAnimalRecharge.update",
+                        CS_ACTIVITY_TOP_ANIMAL_RECHARGE_GETINFO = "activityTopAnimalRecharge.getInfo",
+                        SC_ACT8YEARS_RECHARGE_PUSH_PAY = "activity8Years.pushNormalPay",
+                        SC_ACT8YEARS_TASK_REFRESH = "activity8Years.updateTask",
+                        SC_DAILYFUNDRAW_PUSH_UPDATE = "activityDailyFundDraw.pushNormalPay",
+                        SC_DAILYGIFTBAG_PUSH_UPDATE = "activityDailyRecharge2.update",
+                        SC_ACTIVITY_ALLSERVERGIFT_BUYGIFT = "re.activityAllServerGift.buyGift",
+                        CS_DAILYFUNDRAW_CHARGEINFO = "activityDailyFundDraw.getChargeInfo",
+                        CS_DAILYGIFTBAG_GETINFO = "activityDailyRecharge2.getInfo",
+                        SC_ACTIVITYCOUNSELLORXILIAN_ACT_PUSH_PAY = "activityCounsellorXiLian.pushNormalPay",
+                        SC_ACTIVITYCOUNSELLORXILIAN_ACT_FUN_PUSH_PAY = "activityCounsellorXiLian.activityFundPay",
+                        SC_ACTIVITYCOUNSELLORXILIAN_ACT_TASK_PUSH_DATA = "activityCounsellorXiLian.pushTask",
+                        CS_DAILYFUNDRAW_CHARGEINFO = "activityDailyFundDraw.getChargeInfo",
+                        CS_DAILYGIFTBAG_GETINFO = "activityDailyRecharge2.getInfo",
+                        SC_ACTIVITYCOUNSELLORXILIAN_ACT_PUSH_PAY = "activityCounsellorXiLian.pushNormalPay",
+                        SC_ACTIVITYCOUNSELLORXILIAN_ACT_FUN_PUSH_PAY = "activityCounsellorXiLian.activityFundPay",
+                        SC_ACTIVITYCOUNSELLORXILIAN_ACT_TASK_PUSH_DATA = "activityCounsellorXiLian.pushTask",
+                        CS_DAILYFUNDRAW_CHARGEINFO = "activityDailyFundDraw.getChargeInfo",
+                        CS_DAILYGIFTBAG_GETINFO = "activityDailyRecharge2.getInfo",
+                        SC_ACTIVITYCOUNSELLORXILIAN_ACT_PUSH_PAY = "activityCounsellorXiLian.pushNormalPay",
+                        SC_ACTIVITYCOUNSELLORXILIAN_ACT_FUN_PUSH_PAY = "activityCounsellorXiLian.activityFundPay",
+                        SC_ACTIVITYCOUNSELLORXILIAN_ACT_TASK_PUSH_DATA = "activityCounsellorXiLian.pushTask",
+                        CS_DAILYFUNDRAW_CHARGEINFO = "activityDailyFundDraw.getChargeInfo",
+                        CS_DAILYGIFTBAG_GETINFO = "activityDailyRecharge2.getInfo",
+                        SC_ACTIVITYCOUNSELLORXILIAN_ACT_PUSH_PAY = "activityCounsellorXiLian.pushNormalPay",
+                        SC_ACTIVITYCOUNSELLORXILIAN_ACT_FUN_PUSH_PAY = "activityCounsellorXiLian.activityFundPay",
+                        SC_ACTIVITYCOUNSELLORXILIAN_ACT_TASK_PUSH_DATA = "activityCounsellorXiLian.pushTask",
+                    },
+                    netConst_TM = {
+                        SC_TIME_MACHINE_PLOY_GIFT = "re.TMPloyGift.pushNormalPay",
+                        CS_TIME_MACHINE_PLOY_GIFT_GETINFO = "tmPloyGift.getInfo",
+                    },
+                    noteConst = {},
+                    noteConst_TM = {},
+                    panelNameConst = { vipPanel = "vipPanel", activityPanel = "activityPanel", gainItemListInfoPanel = "gainItemListInfoPanel" },
+                    panelNameConst_TM = { vipPanel = "tmVipPanel", gainItemListInfoPanel = "tmGainItemListInfoPanel" },
+                    linkTargetTypeConst = { TARGET_TYPE_RECHARGE = 999 },
+                    festivalConst = { ACTIVITY_TOPANIMAL_RECHARGE = 1, ACTIVITY_8YEARS = 2 },
+                    festivalManager = {
+                        isOpen = function() return true end,
+                        getDb = function() return simpleRowReader end,
+                    },
+                    actEightYearsRedManager = { updateRedPoint = function() end },
+                    timerManager = {
+                        addTimer = function(_, _, _, fn) if type(fn) == "function" then fn() end; return 1 end,
+                        removeTimer = function() end,
+                    },
+                    rewardManager = { addRewardsByFixTb = function() rewardsAdded = rewardsAdded + 1 end },
+                    rewardManager_TM = { addRewardsByFixTb = function() rewardsAdded = rewardsAdded + 1 end },
+                    timeManager = { getServerTime = function() return 1700005000 end },
+                    timeUtil = { getToday0AmTimeStamp = function() return 1700000000 end },
+                    alertSuspend = { showAlert = function() end },
+                    alertManager = { showAlert = function() end },
+                    moduleManager = {
+                        open = function(p, arg) table.insert(openedPanels, { panel = p, arg = arg }); return true end,
+                        close = function() end,
+                    },
+                    linkTargetManager = {
+                        link = function(_, t) table.insert(linkedTargets, t) end,
+                    },
+                    mainData = {
+                        openSwitchData = { isAlreadyOpen = function() return true end },
+                        userdata = {
+                            platform = "vnsg2",
+                            vip = 1,
+                            gold = 500,
+                            gold_recharge_accum_all = 0,
+                            addVipExp = function(_, e) vipExpTotal = vipExpTotal + (tonumber(e) or 0) end,
+                            getActivity_8years_score = function() return 100 end,
+                        },
+                        bagData = { getNumByTempId = function() return 0 end },
+                    },
+                    mainData_TM = {
+                        userdata = {
+                            platform = "vnsg2",
+                            vip = 1,
+                            gold = 500,
+                            addVipExp = function(_, e) vipExpTotal = vipExpTotal + (tonumber(e) or 0) end,
+                        },
+                        bagData = { getNumByTempId = function() return 0 end },
+                    },
+                }
+                _G.g.network = makeLiveNet(false, pushHandlersMain)
+                _G.g.network_TM = makeLiveNet(true, pushHandlersTM)
+                _G.g.SDKUtil = require("utils.SDKUtil")
+
+                require("packs.mod_actTopAnimalRecharge")
+                local topProxy = require("game.modules.actTopAnimalRecharge.ActTopAnimalRechargeProxy"):ins()
+                _G.g.SDKUtil.pay("1605", "49000", "04", "TopAnimalGift", "VND", "", {34, 2, 1605})
+                assert(topProxy.buy_info and topProxy.buy_info["2"] == 1, "TopAnimal buy_info['2'] must update via live S2C push!")
+
+                require("packs.tm_ployGiftRecharge")
+                local tmPloyProxy = require("game.game_TM.modules_TM.ployGiftRecharge.PloyGiftRechargeProxy"):ins()
+                _G.g.SDKUtil.pay("1859", "99000", "04", "TMPloyGift", "VND", "", {26, 2, 1859})
+                assert(tmPloyProxy.buy_info and tmPloyProxy.buy_info["2"] == 1, "TMPloyGift buy_info['2'] must update via live S2C push!")
+
+                package.preload["ui.BaseUI"] = function() return BindableBase end
+                package.preload["ui.BasePanel"] = function() return BindableBase end
+                package.preload["ui.BaseListViewCell"] = function() return BindableBase end
+                package.preload["game.gamedata.base.BaseFestivalActivityData"] = function() return BindableBase end
+                package.preload["game.gamedata.base.BaseActivityXilianData"] = function() return BindableBase end
+                package.preload["game.gamedata.base.BaseSingleRechargeData"] = function() return BindableBase end
+
+                local eightData = require("game.gamedata.ActEightYearsData"):new()
+                assert(eightData.baseData ~= nil, "ActEightYearsData:ctor must eagerly initialize baseData for lazy S2C push!")
+                _G.g.SDKUtil.pay("1605", "49000", "04", "EightYearsGift", "VND", "", {21, 1, 1605})
+                assert(eightData.baseData._giftRecord and eightData.baseData._giftRecord["1"] == 1, "ActEightYearsData baseData._giftRecord['1'] must update via live S2C push!")
+
+                local dfdCharge = require("game.gamedata.ActDailyFundDrawChargeData"):new()
+                _G.g.SDKUtil.pay("1605", "49000", "04", "DailyFundDrawCharge", "VND", "", {13, 2, 1605})
+                assert(dfdCharge:getBuyList(2) == 1, "ActDailyFundDrawChargeData buyNumList['2'] must update via live S2C push!")
+
+                local dgbData = require("game.gamedata.ActDailyGiftBagData"):new()
+                _G.g.SDKUtil.pay("1605", "25000", "04", "DailyGiftBag", "VND", "", {12, 1, 1605})
+                assert(dgbData:getRewardNum(1) == 1, "ActDailyGiftBagData getReward['1'] must update via live S2C push!")
+
+                local cxData = require("game.gamedata.ActivityCounsellorxilianActData"):new()
+                _G.g.SDKUtil.pay("1605", "49000", "04", "CounsellorGift", "VND", "", {24, 2, 1605})
+                assert(cxData._data.gift_list["2"] == 1, "ActivityCounsellorxilianActData gift_list['2'] must update via live S2C push!")
+                _G.g.SDKUtil.pay("1605", "199000", "04", "CounsellorFund", "VND", "", {24, 50, 1605})
+                assert(cxData:getFunCharge() == true, "ActivityCounsellorxilianActData fund_high must unlock via live S2C push!")
+
+                require("packs.shared_methods_07"); require("packs.shared_methods_09"); require("packs.shared_methods_10")
+                local SAll = require("packs.init").S
+                local S7, S9, S10 = SAll, SAll, SAll
+                S7[4776]({ id = 1, charge_require = 30, onGet = function() end })["Button_recharge"]()
+                S9[6641]({ btnType = 3, day = 1, charge_require = 6, recharge_gold = 0 })
+                S9[6750]({ _cur_type = 1, _proxy = { getOpenTime = function() return 1700000000 end, getDbReader = function() return simpleRowReader end } })
+                S10[6886]({ _status = 1, data = { id = 1, type = 3, target_num = 6 } })
+                S10[7128]({ day = 1, rechargeNum = 6 })["Button_go"]()
+
+                assert(vipExpTotal > 0 and rewardsAdded >= 3, "Live S2C push callbacks must grant rewards and VIP exp!")
+                for _, op in ipairs(openedPanels) do
+                    assert(op.panel ~= "vipPanel" and op.panel ~= "tmVipPanel", "No event recharge button may open vipPanel!")
+                end
+                assert(#linkedTargets == 0, "No event recharge button may redirect to TARGET_TYPE_RECHARGE!")
+            )LUA");
+
+        if (luaL_dostring(L, luaScript.c_str()) != 0) {
+            const std::string err = lua_tostring(L, -1) ? lua_tostring(L, -1) : "unknown lua error";
+            lua_close(L);
+            std::fprintf(stderr, "CrossRepo_20 Lua error: %s\n", err.c_str());
+            REQUIRE_TRUE(false);
+        }
+        lua_close(L);
+
+        REQUIRE_TRUE(bctx.mainCount >= 7);
+        REQUIRE_TRUE(bctx.tmCount >= 1);
+        REQUIRE_TRUE(bctx.pushCount >= 8);
+
+        liveTm.disconnect();
+        liveMain.disconnect();
+        return true;
+    });
+#endif
+
     clientA.disconnect();
     clientB.disconnect();
     gclient::net::CNetwork::destroySharedNetwork();

@@ -177,9 +177,7 @@ a.panel:getUIByName("Image_yilingqu")a.lb_num=a.panel:getUIByName("Label_num")a.
 false)a.bt_recharge=a.panel:getUIByName("Button_recharge")a.bt_get=a.panel:getUIByName("Button_get")a.bt_buqian=a.panel:getUIByName(
 "Button_buqian")a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a._listViewAdapter=
 ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.listview,nil,100,5,1,100,0)a._listViewAdapter:regCellCreater(
-a.cellCreater,a)end _B(_M,"cellCreater",4526)function createTabEvent(a)local b={}b["Button_recharge"]=function()g.moduleManager.open(
-g.panelNameConst.vipPanel)end b["Button_get"]=function()a:recieveReward()end b["Button_buqian"]=function()g.moduleManager.open(
-g.panelNameConst.vipPanel)end return b end _B(_M,"createTabSound",3361)function setData(a,b,c)super.setData(a,b,c)a._data
+a.cellCreater,a)end _B(_M,"cellCreater",4526)function createTabEvent(a)local b={}b["Button_recharge"]=function()local nb=math.max(10,tonumber(a._data and a._data.dbItem and a._data.dbItem.recharge_limit)or 60)g.SDKUtil.pay("1",tostring(nb),"04","DayRebate","NB","",{42,1,nb})end b["Button_get"]=function()a:recieveReward()end b["Button_buqian"]=function()local nd=g.mainData.activityDayRebateData and g.mainData.activityDayRebateData.now_day or 1 local dr=g.mainData.activityDayRebateData and g.mainData.activityDayRebateData.dayRebateData and g.mainData.activityDayRebateData.dayRebateData["day"]and g.mainData.activityDayRebateData.dayRebateData["day"][nd]local nb=math.max(10,tonumber(dr and dr.dbItem and dr.dbItem.retroactive_condition)or 60)g.SDKUtil.pay("2",tostring(nb),"04","DayRebateRetro","NB","",{42,2,nb})end return b end _B(_M,"createTabSound",3361)function setData(a,b,c)super.setData(a,b,c)a._data
 =b.data a._listViewAdapter:resetData(a:getRealData())a.lb_des:setText(a._data.dbItem.des)a:button_status()end _B(_M,
 "getRealData",5511)function button_status(a)a.img_yilingqu:setVisible(false)a.bt_recharge:setVisible(false)a.bt_get:setVisible(
 false)a.bt_buqian:setVisible(false)local b=g.mainData.activityDayRebateData.now_day local c=g.mainData.activityDayRebateData.dayRebateData[
@@ -604,9 +602,9 @@ rewardTab,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,rewa
 getTotalPartyScoreSetData(self,pScore)self._totalPartyScore=pScore end function getTaskRewardSetData(self,pId)self._taskRecord[
 tostring(pId)].status=3 local rewardTab=self._taskDbReader:getRowById(pId).reward g.rewardManager:addRewardsByFixTb(
 rewardTab,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,rewardTab)end function payCallback(self,ret)
-local id=tonumber(ret.id)local rechargeConfigData=self._rechargeDbReader:getRowById(id)local rewardDataTable=
-rechargeConfigData.charge_reward_content if ret.voucherNum and ret.voucherNum>0 then else self._giftRecord[tostring(id)]
-=self._giftRecord[tostring(id)]+1 g.rewardManager:addRewardsByFixTb(rewardDataTable,false)g.mainData.userdata:addVipExp(
+self:initDataDBReader()local id=tonumber(ret.id)or 1 local rechargeConfigData=self._rechargeDbReader and self._rechargeDbReader:getRowById(id)local rewardDataTable=
+(rechargeConfigData and rechargeConfigData.charge_reward_content)or{}if ret.voucherNum and ret.voucherNum>0 then else self._giftRecord=type(self._giftRecord)=="table"and self._giftRecord or{}self._giftRecord[tostring(id)]
+=(tonumber(self._giftRecord[tostring(id)])or 0)+1 g.rewardManager:addRewardsByFixTb(rewardDataTable,false)g.mainData.userdata:addVipExp(
 ret.vipExp)end local timeFinished=function()if self.delay_timer then g.timerManager:removeTimer(self.delay_timer)self.delay_timer
 =nil end if ret.voucherNum and ret.voucherNum>0 then g.alertManager:showAlert(lang("translate_2672"),function(...)end,
 lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end if#rewardDataTable>0 then g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,
@@ -1504,12 +1502,14 @@ then return c end local f=e[tostring(d)]for g,h in ipairs(b[a:getPlatform()])do 
 end if f[tostring(h)]<b.limitisnum[g]then c=g return c end end return c end function getGiftBuyTimes(a,b)local c=a:getInfo().va_buy
 local d=c[tostring(b.id)]if not d then return b.buy_limit end if not d[tostring(b.pay_id)]then return b.buy_limit end if
 d[tostring(b.pay_id)]<b.buy_limit then return b.buy_limit-d[tostring(b.pay_id)]end return 0 end function getPlatform(a)
-return g.mainData.userdata.platform or"appstore"end function pay(a,b)local c="04"local d=g.databaseManager.payReader:getRowById(
-b.pay_id)local e=d.moneytransferticket local f=a:getInfo()local h=f.voucher[tostring(e)]if h and h>0 then g.alertManager:showAlert(
+local p=g.mainData and g.mainData.userdata and g.mainData.userdata.platform or nil
+if p=="android"or p=="appstore"or p=="appstoretest"then return p end
+return(g.SDKUtil and g.SDKUtil.getPL and g.SDKUtil.getPL()=="vngios")and"appstore"or"android"end function pay(a,b)local c="04"local d=g.databaseManager.payReader:getRowById(
+b.pay_id)local e=d.moneytransferticket local f=a:getInfo()local h=type(f.voucher)=="table"and f.voucher[tostring(e)]or nil if h and h>0 then g.alertManager:showAlert(
 lang("translate_2675"),function()g.network:sendMsg(g.netConst.CS_ACTIVITY_FORWARD_PURCHASE_USE_VOUCHER,function(b,c)if b
 =="ok"then f.voucher[tostring(e)]=h-1 f.flag_for_client=(not f.flag_for_client)and true or false a:setInfo(f)end end,{e,
-b.id,b.pay_id})end,lang("friend_18"),nil,lang("friend_19"),lang("friend_20"))return end g.SDKUtil.pay(tostring(d["id"]),
-tostring(d["consume_money"]),c,d["title"],d["currency_name"],d["des"],tostring(b.id))end end)_R(
+b.id,b.pay_id})end,lang("friend_18"),nil,lang("friend_19"),lang("friend_20"))return end local priceMoney=tonumber(d["consume_money"])or 0 if priceMoney<=0 then priceMoney=(tonumber(b.price)or 6)*10 end g.SDKUtil.pay(tostring(d["id"]),
+tostring(priceMoney),c,d["title"],d["currency_name"],d["des"],{0,tonumber(b.id)or 1,tonumber(b.pay_id)or 0,reward=b.reward})end end)_R(
 "game/modules/activity/actForwardPurchase/ActForwardPurchaseTabCell",function(...)module(...,_SU"BaseListViewCell",_PS)
 ActForwardPurchaseProxy=_RM"activity.actForwardPurchase.ActForwardPurchaseProxy"function ctor(a,b)a:initLayout()super.ctor(
 a,b)end function initLayout(a)a.panel=g.baseJsonUI:new("UI_activity_forwardpurchase_cell1")a:addChild(a.panel)a.btn_choose

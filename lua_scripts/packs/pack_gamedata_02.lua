@@ -567,9 +567,9 @@ then e[f].recharge_time=d e[f].recv_over_time=d+c.time break end end a.info=e en
 mainData.userdata.gold_recharge_accum_all-a.gold_recharge_accum_all a.gold_recharge_accum_all=g.mainData.userdata.
 gold_recharge_accum_all a:_applyGiftRechargeGold(b)end function onRechargeAccum(a,b)local c=b.data["num"]*10 a.
 gold_recharge_accum_all=a.gold_recharge_accum_all+c a:_applyGiftRechargeGold(c)end function rechargePriceIndexTab(a,b)
-local c=#g.databaseManager.actTimeLimitGiftPanelReader:getAllIds()local d=a:getInfoForView()for e=1,c do local f=a:
-getDBReaderRowById(e)for h=1,f.sum_num do for i,j in ipairs(d)do if j.cfg_index==e and j.recharge_index==h and b==f[
-"recharge"..h]then return{cfg_index=e,recharge_index=h,time=f["time"..h]}end end end end end function getChooseInfo(a)
+local ch=a.choose_info local d=a:getInfoForView()if ch and ch.recharge_time==0 then local cf=a:getDBReaderRowById(ch.cfg_index)local cr=tonumber(cf and cf["recharge"..ch.recharge_index])if cr and(b==cr or b*10==cr)then return{cfg_index=ch.cfg_index,recharge_index=ch.recharge_index,time=cf["time"..ch.recharge_index]}end end
+local c=#g.databaseManager.actTimeLimitGiftPanelReader:getAllIds()for e=1,c do local f=a:
+getDBReaderRowById(e)for h=1,f.sum_num do local req=tonumber(f["recharge"..h])for i,j in ipairs(d)do if j.cfg_index==e and j.recharge_index==h and j.recharge_time==0 and req and(b==req or b*10==req)then return{cfg_index=e,recharge_index=h,time=f["time"..h]}end end end end end function getChooseInfo(a)
 return a.choose_info end function setChooseInfo(a,b)a.choose_info=b end function getDBReaderRowById(a,b)return g.
 databaseManager.actTimeLimitGiftPanelReader:getRowById(b)end function getInfoForView(a)local b={}local c=g.timeManager:
 getServerTime()for d,e in ipairs(a:getInfo())do if e.recharge_time==0 then if e.open_time<=c and c<e.over_time then
@@ -1035,7 +1035,7 @@ function getEndTime(a)return a._endTime or 0 end function getCreamTid(a)local b=
 "game.gamedata.base.BaseActivityXilianData"),_PS)_className="ActivityCounsellorxilianActData"_csMethodConst=
 "CS_ACTIVITYCOUNSELLORXILIAN_ACT_GETINFO"_festivalConst="ACTIVITY_COUNSELLORXILIAN_ACT"_openSwitchNode="NODE_253"
 _rank2ListField="strategy_rank_list"_rank2ValueField="strategy"_rankRefreshNote=
-"NOTE_ACTIVITY_COUNSELLORXILIAN_ACT_REFRESH_RANK"function ctor(a)super.ctor(a)a.funInfoList={}a._data={activity_day=1,fund_info={["1"]={},["2"]={}},fund_high=false,score=0,score_used=0,box_num=0}a.configData=a.configData or{scoreBox={{}},boxMaxNum=10,rankShowTime=0}a:initDataDBReader()a:initConfigDBReader()end function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_253}end function initDataDBReader(a)a.taskReader=g.databaseManager.counsellorXilianTaskReader a.achievementReader=g.
+"NOTE_ACTIVITY_COUNSELLORXILIAN_ACT_REFRESH_RANK"function ctor(a)super.ctor(a)a.funInfoList={}a.rechargeList={}a._data={activity_day=1,fund_info={["1"]={},["2"]={}},fund_high=false,score=0,score_used=0,box_num=0,gift_list={},charge_list={},charge_num=0}a.configData=a.configData or{scoreBox={{}},boxMaxNum=10,rankShowTime=0}a:initDataDBReader()a:initConfigDBReader()if not a.isInit then g.network:regPushCallback(g.netConst.SC_ACTIVITYCOUNSELLORXILIAN_ACT_PUSH_PAY,function(b)a:_pushBuySuccessHandler(b)end)g.network:regPushCallback(g.netConst.SC_ACTIVITYCOUNSELLORXILIAN_ACT_FUN_PUSH_PAY,function(b)a:_pushFunBuySuccessHandler(b)end)g.network:regPushCallback(g.netConst.SC_ACTIVITYCOUNSELLORXILIAN_ACT_TASK_PUSH_DATA,function(b)a:_pushTaskDataSuccessHandler(b)end)a.isInit=true end end function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_253}end function initDataDBReader(a)a.taskReader=g.databaseManager.counsellorXilianTaskReader a.achievementReader=g.
 databaseManager.counsellorXilianAchievementReader a.rankReader=g.databaseManager.counsellorXilianRankReader a.
 rechargeReader=g.databaseManager.counsellorXilianChargeReader a.funReader=g.databaseManager.counsellorXilianFundReader a
 .totalRechargeReader=g.databaseManager.counsellorXilianTotalChargeReader a._hasInitDataDBReader=true end function
@@ -1080,8 +1080,8 @@ NOTE_ACTIVITY_COUNSELLORXILIAN_ACT_REFRESH_FUN_RECHARGE)a:refreshRedpoint()end a
 nil,c,1)end function _pushBuySuccessHandler(a,b)local c=function()if a.delay_timer then g.timerManager:removeTimer(a.
 delay_timer)end a.delay_timer=nil local c=tostring(b.id)a._data.gift_list[c]=(a._data.gift_list[c]or 0)+1 if b.
 voucherNum and b.voucherNum>0 then g.alertManager:showAlert(lang("translate_2672"),function(...)end,lang("friend_18"),
-nil,lang("ui_2568"),lang("friend_20"),true)return end local d={}for e,f in ipairs(a.rechargeList)do if tonumber(b.id)==f
-.id then d=f.charge_reward_content break end end g.rewardManager:addRewardsByFixTb(d,false)g.moduleManager.open(g.
+nil,lang("ui_2568"),lang("friend_20"),true)return end if not a.rechargeList or#a.rechargeList==0 then pcall(function()a:getRechargeList()end)end local d={}for e,f in ipairs(a.rechargeList or{})do if tonumber(b.id)==tonumber(f
+.id)then d=f.charge_reward_content break end end g.rewardManager:addRewardsByFixTb(d,false)g.moduleManager.open(g.
 panelNameConst.gainItemListInfoPanel,d)g.mainData.userdata:addVipExp(b.vipExp)a._data.charge_num=b.charge_num
 sendNotification(g.noteConst.NOTE_ACTIVITY_COUNSELLORXILIAN_ACT_REFRESH_RECHARGE)a:refreshRedpoint()end a.delay_timer=g.
 timerManager:addTimer(1,nil,c,1)end function getFunCharge(a)return a._data.fund_high end function getCurDay(a)return a.
@@ -1651,7 +1651,7 @@ isFunctionOpen()then return end if a:getActivityState()~=STATE_RECHARGE or a._da
 "使用充值额度")c=b.data.num else local d=a._curGold local e=g.mainData.userdata.gold_recharge_accum_all c=e-d a._curGold=e
 Logger.showTrace(string.format("\t金币：%d --> %d：",d,e))end a:unlockPrice(c)end function unlockPrice(a,b)Logger.showTrace(
 "\t鸿运灵签监听：本次充值额度："..b)if b<=0 then Logger.showWarning(string.format("鸿运灵签：请检查充值额度 %d",b))return end local c=0 local d=a:
-getAllPrice()for e,f in ipairs(d)do if b<f then break elseif b==f then c=e break end end if c<1 then return else if a.
+getAllPrice()for e,f in ipairs(d)do if b==f or b==f*10 then c=e break end end if c<1 then return else if a.
 _data.gift_list[tostring(c)]==1 then a._data.gift_list[tostring(c)]=2 Logger.showTrace(string.format(
 "锦鲤抽奖 充值：%d  解锁档位：%d",b,c))g.network:sendMsg(a:methodName(),function(b)a:parseData(b)sendNotification(g.noteConst.
 NOTE_ACTIVITY_RECHARGE_GIFT_DRAW_REFRESH)Logger.showTrace(string.format("档位%d 签号%s",c,a._data.digit[tostring(c)]))end,{}

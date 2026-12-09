@@ -356,8 +356,7 @@ not a.checkBox:getSelectedState()if(b)then a.listView:resetData(a:getBagItems())
 end end S[4774]=function(a)local b={}b["Button_cancel"]=function()a:close()end b["Button_confirm"]=function()
 godArmBookData:sendResetStar(a.initData,a.resList)end return b end S[4775]=function(a)local b={}b["Button_exit"]=
 function()a:close()end b["Button_details"]=function()g.moduleManager.open(g.panelNameConst.actSevenDayDetailsPanel)end
-return b end S[4776]=function(a)local b={}b["Button_get"]=function()a:onGet()end b["Button_recharge"]=function()g.linkTargetManager:link(
-g.linkTargetTypeConst.TARGET_TYPE_RECHARGE)end return b end S[4777]=function(a)local b={}for c,d in ipairs(a["brochure"])
+return b end S[4776]=function(a)local b={}b["Button_get"]=function()a:onGet()end b["Button_recharge"]=function()local req=tonumber(a.charge_require)local rn=tonumber(a.rechargeNum)local nb=(req and req>0 and req*10)or(rn and rn>0 and rn)or 60 local tid=tonumber(a.id or a.index or req or rn)or 1 g.SDKUtil.pay(tostring(tid),tostring(nb),"04","SingleRecharge","NB","",{42,tid,nb})end return b end S[4777]=function(a)local b={}for c,d in ipairs(a["brochure"])
 do for e,f in pairs(d.brochureDetail)do table.insert(b,f)end end return b end S[4778]=function(a)local b={}for c,d in
 ipairs(a["soulSkill"])do for e,f in pairs(d.soulSkillDetail)do table.insert(b,f)end end return b end S[4779]=function(a)
 local b=" "if(a.progress_level>0)then b=string.format("+%s",a.progress_level)end return string.format("%s%s",a.dbItem[

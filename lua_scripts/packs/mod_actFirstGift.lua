@@ -18,7 +18,7 @@ setPositionX(F+C.width/2+D.width/2+8)B:setPositionX(A:getPositionX()+D.width/2+E
 "Button_have")a.button_recharge=a.panel:getUIByName("Button_recharge")end function createTabEvent(a)local b={}b["Button_have"
 ]=function()a:clickBtn()end b["Button_recharge"]=function()a:clickBtn()end return b end _B(_M,"createTabSound",3365)function
 clickBtn(a)local b=g.mainData.actFirstGiftData._gold_recharge local c=a.proxy:chackRechargeIsFullByGold(a.id,b)if not c then
-g.moduleManager.open(g.panelNameConst.vipPanel)return end local d=function()g.moduleManager.open(g.panelNameConst.
+local nb=math.max(60,(tonumber(a.gold)or 60)-(tonumber(b)or 0))g.SDKUtil.pay(tostring(a.id or 1),tostring(nb),"04","FirstGift","NB","",{42,tonumber(a.id)or 1,nb})return end local d=function()g.moduleManager.open(g.panelNameConst.
 gainItemListInfoPanel,a.reward)g.rewardManager:addRewardsByFixTb(a.reward,false)a:setBtnState()g.actRedPointManager.rpNodes[g
 .activityConst.ACTIVITY_22]:clearState()g.actRedPointManager:setActBtnRp(g.activityConst.ACTIVITY_22)if a.fun then a.fun()end
 end a.proxy:receiveReward(a.id,d)end function setBtnState(a)local b=g.mainData.actFirstGiftData._gold_recharge local c=a.

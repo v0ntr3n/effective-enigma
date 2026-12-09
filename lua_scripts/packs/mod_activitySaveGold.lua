@@ -95,8 +95,7 @@ refreshAllTabRed()if a._listViewAdapterTask then a._listViewAdapterTask:resetDat
 _listViewAdapterExchange:resetData(a:_exchangeSort(g.mainData.activitySaveGoldData:getExchangeRewardsTab()))end end function
 _refreshRebate(a)a:refreshAllTabRed()if a._listViewAdapterReward then a._listViewAdapterReward:resetData(a:_rebateSort(g.
 mainData.activitySaveGoldData:getRewardsTab()))end end function _createEventTab(a)local b={}b["Button_back"]=function()a:
-close()end b["Button_recharge"]=function()if g.mainData.activitySaveGoldData:getCurrentStep()==1 then g.moduleManager.open(g.
-panelNameConst.vipPanel)else g.alertSuspend:showAlert(lang("solo_not_begin"))end end return b end function _createTabSound(a)
+close()end b["Button_recharge"]=function()if g.mainData.activitySaveGoldData:getCurrentStep()==1 then local pg=tonumber(g.mainData.activitySaveGoldData:getProportionGold())or 10 local nb=math.max(60,pg*10)g.SDKUtil.pay("1",tostring(nb),"04","SaveGold","NB","",{42,1,nb})else g.alertSuspend:showAlert(lang("solo_not_begin"))end end return b end function _createTabSound(a)
 local b={}b["Button_back"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_recharge"]=g.soundConst.SOUND_UI_NORMAL_CLICK return
 b end function getName(a)return g.panelNameConst.activitySaveGoldPanel end function _initTimer(a)if not a._sec then local b=g
 .timeManager:getServerTime()local c=g.mainData.activitySaveGoldData:getEndTime()or b a._sec=c-b end a.step2Second=g.mainData.

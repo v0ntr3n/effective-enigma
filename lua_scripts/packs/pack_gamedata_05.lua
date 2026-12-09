@@ -198,8 +198,7 @@ network:regPushCallback(g.netConst[a._buyPushConst or"SC_CROSSGUILDWAR_BUYUPDATA
 )end)end if a._initShowGuide then a.isShowGuide=true end end function toString(a)return a._toStringName or
 "BaseSuperMapModeData"end function getOpenSwitchEnums(a)return{g.openSwitchConst[a._openSwitchNode or"NODE_17"]}end _B(
 _M,"isFunctionOpen",8,"methodName",1587,"methodArgs",2)function parseData(a,b)if type(b)~="table"then return end a:
-push2FixedTimeRefreshData()if a._dumpLabel then g.util.dump(b,a._dumpLabel)end a.status=b.status a.itemBuyNum=b.
-buy_item_num a.Condition={1,2,3}a:setCondition(b)a.member_type=b.member_type or 3 a.condidate=b.condidate or{}a:
+push2FixedTimeRefreshData()if a._dumpLabel then g.util.dump(b,a._dumpLabel)end a.status=b.status a.itemBuyNum=type(b.buy_item_num)=="table"and b.buy_item_num or(type(b.itemBuyNum)=="table"and b.itemBuyNum or{})a.Condition={1,2,3}a:setCondition(b)a.member_type=b.member_type or 3 a.condidate=b.condidate or{}a:
 setPromotedList(b.promoted)a.bf_index={}if b.round~=nil then a.bf_index[b.round]=b.bf_index end a.rank_list={}for c=1,5
 do a.rank_list[c]={}end if b.rank_list and b.rank_list.rank_list then a.rank_list[5]=b.rank_list.rank_list end if a.
 _saveProceed~=false then a.proceed=b.proceed end end function parseGiftInfo(a,b)a.productData={}for c,d in pairs(b)do

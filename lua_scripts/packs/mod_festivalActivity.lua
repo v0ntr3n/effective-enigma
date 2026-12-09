@@ -190,7 +190,7 @@ panel:getUIByName("Button_have")a._listViewAdapter=ListViewWithBaseCellAdapter:n
 getUIByName("ListView_show"),RewardCell,90,15,1,670)end function createTabEvent(a)local b={}b["Button_have"]=function(...)a:
 getReward()end b["Button_recharge"]=function(...)a:getReward()end return b end _B(_M,"createTabSound",3365)function
 getReward(a)if(a.readOnly and a.reciveInfo~=0)then g.alertSuspend:showAlert(lang("dzj_str_5"))return end if not a.reciveInfo
-then g.moduleManager.open(g.panelNameConst.vipPanel)return end if g.util:checkBagsFullByRewards(a.reward)then return end
+then local nb=math.max(10,(tonumber(a.level)or 6)*10)g.SDKUtil.pay(tostring(a.id or 1),tostring(nb),"04","FestivalRecharge","NB","",{42,tonumber(a.id)or 1,nb})return end if g.util:checkBagsFullByRewards(a.reward)then return end
 local b=function()if not g.festivalManager:isOpen(g.festivalConst["ACTIVITY_FESTIVAL"..a.festivalActivityIndex])then g.
 alertSuspend:showAlert(lang("dzj_str_5"))return end a.proxy:receiveReward(function()g.rewardManager:addRewardsByFixTb(a.
 reward,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,a.reward)if a.fn then a.fn()end end,a.type,a.id,a.

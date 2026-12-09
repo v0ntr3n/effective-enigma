@@ -164,7 +164,7 @@ b.index][2]))a.numLab:setVisible(true)a.getBtn:setVisible(false)a.rewardLVA:rese
 setVisible(false)if b.progress>b.gotten then a.getBtn:setVisible(true)a.rechargeBtn:setVisible(false)else a.getBtn:
 setVisible(false)a.rechargeBtn:setVisible(true)end end end end _B(_M,"createTabSound",3371)function createEventTable(a)local
 b={}b["Button_recharge"]=function()if not activity3KCelebrationData:checkFuncEnable()then g.alertSuspend:showAlert(lang(
-"newYear_5"))else g.moduleManager.open(g.panelNameConst.vipPanel)end end b["Button_get"]=function()if a.data.isSignIn then
+"newYear_5"))else local sd=activity3KCelebrationData:getSData()local idx=tonumber(a.data and a.data.index)or 1 local lv=tonumber(sd and sd.recharge_level and sd.recharge_level[idx]and sd.recharge_level[idx][1])or 6 local nb=math.max(10,lv*10)g.SDKUtil.pay(tostring(idx),tostring(nb),"04","Celebration3K","NB","",{42,idx,nb})end end b["Button_get"]=function()if a.data.isSignIn then
 activity3KCelebrationProxy:signIn()else activity3KCelebrationProxy:completeRecharge(a.data.index)end end return b end
 function dispose(a)a.rewardLVA:dispose()super.dispose(a)end end)_R(
 "game/modules/activity3KCelebration/Activity3KCelebrationTaskItem",function(...)module(...,_SU"BaseListViewCell",_PS)

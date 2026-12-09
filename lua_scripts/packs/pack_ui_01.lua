@@ -1465,7 +1465,7 @@ c,d)local e=b[g.SDKUtil.getPL()]local f if a._isTM then local h=(g._baseServices
 rawget(g,"databaseManager")or g.databaseManager f=(h and h.payReader)or a:getDbManager().payReader else f=g.databaseManager.payReader
 end local i=f:getRowById(e)if not a._isTM then local j=a:getMainData().bagData if j:getNumByTempId(i.moneytransferticket)
 >0 then if a.method then a:useVoucher(a.method,d)end return end if a.clickBuyBtn then return end a.clickBuyBtn=true end
-g.SDKUtil.pay(tostring(i.id),tostring(i.consume_money),"04",i.title,i.currency_name,i.des,{a.buy_type,c,e})end function
+g.SDKUtil.pay(tostring(i.id),tostring(i.consume_money),"04",i.title,i.currency_name,i.des,{a.buy_type,c,e})a.clickBuyBtn=false end function
 useVoucher(a,b,c)local function d(b,c)if a.methodFun then a.methodFun(b,c)if a._closeOnVoucherCb then a:close()end end
 end g.network:sendMsg(b,d,c)end end)_R("ui/directRecharge/DirectRechargeCell",function(...)module(...,_SU
 "BaseListViewCell",_PS)_B(_M,"ctor",223,"setData",2506)function createIcon(a,b)if a._icon==nil then local c=g.priceTypeConst.TYPE_5
@@ -1480,8 +1480,8 @@ true)a._icon=nil end super.dispose(a)end function ctor(a,b,c)super.ctor(a,b,c)a.
 "IS_IN_TM")==true)local d=a._isTM and"game.game_TM.modules_TM.superMap.mapView.mapProxy.SuperMapMapProxy"or
 "game.modules.superMap.mapView.mapProxy.SuperMapMapProxy"a._proxy=require(d):ins()a.id=1 a.id2=2 a.id3="3"local e=(a._isTM
 and g.netConst_TM)or g.netConst a.method=e.CS_CROSSGUILDWAR_USEVOUCHER a.methodFun=function()print("使用代金券回调")end a.buy_type
-=a._isTM and 27 or 10 a:initLayout()a:onRefreshView()a:_addNoter()a:setOutSideClose(true)end function onRefreshView(a)a:initData()
-a:initData2()a:initClanData()end function onRefreshClanView(a)a:initClanData()end function _addNoter(a)local b=a:getNoteConst()
+=a._isTM and 27 or 10 a:initLayout()a:onRefreshView()a:_addNoter()a:setOutSideClose(true)end function onRefreshView(a)a.clickBuyBtn=false a:initData()
+a:initData2()a:initClanData()end function onRefreshClanView(a)a.clickBuyBtn=false a:initClanData()end function _addNoter(a)local b=a:getNoteConst()
 regNotification(b.NOTE_DIRECT_RECHARGE_REFRESH,a.onRefreshView,a)regNotification(b.NOTE_CLANGIFT_DIRECT_RECHARGE_REFRESH,
 a.onRefreshClanView,a)end function _removeNoter(a)local b=a:getNoteConst()a:_removeNoteSafe(b.NOTE_DIRECT_RECHARGE_REFRESH)
 a:_removeNoteSafe(b.NOTE_CLANGIFT_DIRECT_RECHARGE_REFRESH)end function initLayout(a)a:_mountRechargeJson(a._isTM and
