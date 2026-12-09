@@ -883,6 +883,67 @@ def extract_authentic_combat_and_m3(pak_path: Path, existing_m3_text: str) -> tu
         loader.close()
 
 
+def _extract_direct_row_spec(row: dict) -> tuple[str, str] | None:
+    def norm_trips(val) -> list[str]:
+        out: list[str] = []
+        if isinstance(val, list):
+            for x in val:
+                if isinstance(x, list) and len(x) >= 3:
+                    try:
+                        pt, tpl, amt = int(x[0]), int(x[1]), int(x[2])
+                        if pt > 0 and amt > 0:
+                            out.append(f"{pt}|{tpl}|{amt}")
+                    except Exception:
+                        pass
+        return out
+
+    choose_t = norm_trips(row.get("choose"))
+    if choose_t:
+        return ("C", ",".join(choose_t))
+    rew_t = norm_trips(row.get("reward")) + norm_trips(row.get("envelope"))
+    if rew_t:
+        return ("R", ",".join(rew_t))
+    return None
+
+
+def extract_item_direct_rewards(pak_path: Path, existing_tsv: str) -> str:
+    loader = KPakDbLoader(pak_path)
+    try:
+        main_tbl = loader.load_table("item.db", "item_direct")
+        tm_tbl = loader.load_table("timeMachine_item.db", "timeMachine_item_direct")
+    finally:
+        loader.close()
+
+    main_map: dict[int, tuple[str, str]] = {}
+    for raw_line in existing_tsv.splitlines():
+        s = raw_line.strip()
+        if not s or s.startswith("TM:"):
+            continue
+        parts = s.split("\t")
+        if len(parts) >= 3 and parts[0].isdigit():
+            main_map[int(parts[0])] = (parts[1], parts[2])
+
+    for tid, row in main_tbl.items():
+        spec = _extract_direct_row_spec(row)
+        if spec is not None:
+            main_map[int(tid)] = spec
+
+    tm_overrides: dict[int, tuple[str, str]] = {}
+    for tid, row in tm_tbl.items():
+        spec = _extract_direct_row_spec(row)
+        if spec is not None and main_map.get(int(tid)) != spec:
+            tm_overrides[int(tid)] = spec
+
+    lines: list[str] = []
+    for tid in sorted(main_map.keys()):
+        kind, trips = main_map[tid]
+        lines.append(f"{tid}\t{kind}\t{trips}")
+    for tid in sorted(tm_overrides.keys()):
+        kind, trips = tm_overrides[tid]
+        lines.append(f"TM:{tid}\t{kind}\t{trips}")
+    return "\n".join(lines) + "\n"
+
+
 def filter_qa_test_raffle(raffle_tsv: str) -> tuple[str, int]:
     lines = raffle_tsv.splitlines()
     if not lines:
@@ -1017,6 +1078,10 @@ def main() -> int:
         sections["authentic_combat_stats.tsv"], sections["m3_tables.tsv"] = extract_authentic_combat_and_m3(
             args.pak,
             sections["m3_tables.tsv"],
+        )
+        sections["item_direct_rewards.tsv"] = extract_item_direct_rewards(
+            args.pak,
+            sections.get("item_direct_rewards.tsv", ""),
         )
     elif "authentic_combat_stats.tsv" not in sections:
         raise FileNotFoundError(f"Missing both {args.pak} and embedded authentic_combat_stats.tsv")

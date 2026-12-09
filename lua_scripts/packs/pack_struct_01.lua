@@ -6,16 +6,7 @@ end)_R("game/game_TM/struct_TM/fashionIcon/FashionIcon",function(...)module(...,
 "game.struct.fashionIcon.FashionIcon"),_PS)_M=getfenv(1)function initlayout(a)super.initlayout(a)a:addActivity()end
 function addActivity(a)a.imageAct=ImageView:create()a.imageAct:setAnchorPoint(CCPoint(1,1))a.imageAct:setPosition(ccp(80,
 80))a:addChild(a.imageAct)local b=g.resPathConst.PublicSourceIcon.."public_tm_itemIcon.png"a.imageAct:loadTexture(b)end
-function setData(a,b,c)local d=g.databaseManager_TM or g.databaseManager local e=g.mainData_TM or g.mainData a.record=d.fashionReader:getRowById(
-b)a._frame=g.util:getColorBgPathByQuality(a.record["quality"])a.iconQuality:loadTexture(a._frame)a.icon:loadTexture(
-string.format("%s%s.png",g.resPathConst.Icon,a.record["icon"][e.userdata.sex]))a:setType(c)if a.imageAct then a.imageAct:setScale(
-a._iconSize/80)a.imageAct:setPosition(ccp(a._iconSize,a._iconSize))end end end)_R(
-"game/game_TM/struct_TM/fashionIcon/HeroDressIcon",function(...)module(...,seeall(
-"game.struct.fashionIcon.HeroDressIcon"),_PS)_M=getfenv(1)function initlayout(a)a:addImage()a:addLabelName()a:addActivity()
-end _B(_M,"addActivity",5880)function setData(a,b,c)a.record=g.databaseManager.heroDressReader:getRowById(b)a._frame=g.util:getColorBgPathByQuality(
-a.record["quality"])a.iconQuality:loadTexture(a._frame)a.icon:loadTexture(string.format("%s%s.png",g.resPathConst.Icon,a.record[
-"head_pic"]))a:setType(c)if a.imageAct then a.imageAct:setScale(a._iconSize/80)a.imageAct:setPosition(ccp(a._iconSize,a._iconSize))
-end end end)_R("game/game_TM/struct_TM/hero/ArmInfo",function(...)module(...,seeall("game.struct.hero.ArmInfo"),_PS)_M=
+function setData(a,b,c)local d=g.databaseManager_TM or g.databaseManager local e=g.mainData_TM or g.mainData a.record=d.fashionReader:getRowById(b)if not a.record then return end local sx=e and e.userdata and tonumber(e.userdata.sex)or 1 if sx~=1 and sx~=2 then sx=1 end local ic=type(a.record["icon"])=="table"and(a.record["icon"][sx]or a.record["icon"][1])or a.record["icon"]a._frame=g.util:getColorBgPathByQuality(a.record["quality"]or 1)a.iconQuality:loadTexture(a._frame)if ic then a.icon:loadTexture(string.format("%s%s.png",g.resPathConst.Icon,ic))end a:setType(c)if a.imageAct then a.imageAct:setScale(a._iconSize/80)a.imageAct:setPosition(ccp(a._iconSize,a._iconSize))end end end)_R("game/game_TM/struct_TM/fashionIcon/HeroDressIcon",function(...)module(...,seeall("game.struct.fashionIcon.HeroDressIcon"),_PS)_M=getfenv(1)function initlayout(a)a:addImage()a:addLabelName()a:addLabelNum()a:addActivity()end _B(_M,"addActivity",5880)function setData(a,b,c)local d=g.databaseManager_TM or g.databaseManager a.record=d.heroDressReader:getRowById(b)if not a.record then return end a._frame=g.util:getColorBgPathByQuality(a.record["quality"]or 1)if a.record.dress_type==4 then a._frame=string.format("%sframe_98.png",g.resPathConst.Frame)end a.iconQuality:loadTexture(a._frame)a.icon:loadTexture(string.format("%s%s.png",g.resPathConst.Icon,a.record["head_pic"]))a:setType(c)if a.imageAct then a.imageAct:setScale(a._iconSize/80)a.imageAct:setPosition(ccp(a._iconSize,a._iconSize))end end end)_R("game/game_TM/struct_TM/hero/ArmInfo",function(...)module(...,seeall("game.struct.hero.ArmInfo"),_PS)_M=
 getfenv(1)ItemFactory=require("game.game_TM.struct_TM.item.ItemFactory"):ins()_B(_M,"_isHigherGoldAndHalidomEnabled",6)
 end)_R("game/game_TM/struct_TM/hero/FormationBookInfo",function(...)module(...,seeall(
 "game.struct.hero.FormationBookInfo"),_PS)_M=getfenv(1)_B(_M,"_getAttrBonusMultiplier",10)end)_R(

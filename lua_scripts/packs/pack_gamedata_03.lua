@@ -2006,13 +2006,7 @@ local f=g.databaseManager.heroReader:getRowById(d)if f.hero_gildGold_open==1 the
 elseif d>5000 then local i=g.databaseManager.heroReader:getRowById(d)if i.hero_colorGold_open==1 then table.insert(a.
 recoIds,d)end end end return a.recoIds end end)_R("game/gamedata/HeroDressData",function(...)module(...,_SC
 "BindableData",_PS)FormationTipUtil=_RM"heroFormation.FormationTipUtil"dressMap=nil _heroDressData=nil _suitData=nil
-attrMap=nil outputMap=nil giftMap=nil _B(_M,"ctor",4755,"parseData",5755)function regPush(a)local b=function(b)for c,d
-in pairs(b)do d=tonumber(d)if(a.dressMap[d])then local e=g.databaseManager.heroDressReader:getRowById(d)g.rewardManager:
-addRewardsByFixTb(e["recycle_res"],false)g.alertSuspend:showAlert(lang("translate_1168"))else a.dressMap[d]=true a.
-dress_new[d]=true if g.databaseManager.heroDressBookReader:checkHasId(d)then local f=g.databaseManager.
-heroDressBookReader:getRowById(d)a.point=a.point+f.point end a:onGetHeroDress(d)AudioEngine.playEffectByID(428)end end
-end g.network:ins():regPushCallback("re.dresshero.addDress",b,true)end function toString(a)return"HeroDressData"end _B(
-_M,"initBookData",8329,"_calculateAttr",8012)function _addHeroDressBookBonus(a,b)local c=a._heroDressData[b].bookId
+attrMap=nil outputMap=nil giftMap=nil _B(_M,"ctor",4755,"parseData",5755)local _hddCtor=ctor function ctor(a,...)_hddCtor(a,...)a.dressMap={}a.dress_new={}a._heroDressData={}a._suitData={}a.point=0 a:regPush()end function regPush(a)if a._isInitPush then return end a._isInitPush=true local b=function(b)a.dressMap=a.dressMap or{}a.dress_new=a.dress_new or{}for c,d in pairs(b)do d=tonumber(d)if d then if(a.dressMap[d])then local e=g.databaseManager.heroDressReader:getRowById(d)if e and e["recycle_res"]then g.rewardManager:addRewardsByFixTb(e["recycle_res"],false)end g.alertSuspend:showAlert(lang("translate_1168"))else a.dressMap[d]=true a.dress_new[d]=true if g.databaseManager.heroDressBookReader:checkHasId(d)then local f=g.databaseManager.heroDressBookReader:getRowById(d)a.point=(a.point or 0)+f.point end a:onGetHeroDress(d)AudioEngine.playEffectByID(428)end end end end g.network:ins():regPushCallback("re.dresshero.addDress",b,true)end function toString(a)return"HeroDressData"end _B(_M,"initBookData",8329,"_calculateAttr",8012)function _addHeroDressBookBonus(a,b)if not a._heroDressData or not a._heroDressData[b]then return end local c=a._heroDressData[b].bookId
 local d=g.databaseManager.heroDressReader:getRowById(b)local e=d.is_heroStory==1 local f=e and g.databaseManager.
 heroStoryDressBookReader or g.databaseManager.heroDressBookReader local h=f:getRowById(c)local i=e and h[
 "heroStory_dress_tid"]or h["heroDress_tid"]local j=0 local k={}local l={}local m={}for n,o in ipairs(i)do local p=a.
@@ -2483,13 +2477,7 @@ directInfoReader:getRowById(e.luck_heroLegend_gift[c][2]).choose[d]a.lucky_box[c
 a.lucky_box[i]then h=false break end end if h then a.lucky_box={false,false,false}a.lucky_num=a.lucky_num-e.luck_top end
 g.moduleManager.close(g.panelNameConst.heroLegendChoosePanel)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel
 ,{f})sendNotification(g.noteConst.NOTE_HEROLEGEND_ON_RECEIVE_REWARD)end end)_R("game/gamedata/HeroSkinData",function(...
-)module(...,_SC"BindableData",_PS)HeroSkinItem=_RS"item.HeroSkinItem"AttrConst=_RC"AttrConst"isInitPush=nil attrMap=nil function ctor(a)super.ctor(a)a.skinMap={}a.skinMapNew={}a.attrMap={}end function methodName(a)return g.netConst.CS_HEROSKIN_GETALLHEROSKIN end function parseData(a,b)a.skinMap
-=a:_initHeroSkin()a.skinMapNew={}local c=toarray(b)for d,e in pairs(c)do a.skinMap[e["skin_id"]]:setData(e)end a:
-_calculateAttr()if not a.isInitPush then a:regPush()end end function regPush(a)local b=function(b)for c,d in pairs(b)do
-c=tonumber(c)local e=a.skinMap[c]e:setActivate(true)if not e.isActivate then a.skinMapNew[c]=true else e:setStarNum(d.
-num)end AudioEngine.playEffectByID(428)end a:checkRedPoint()sendNotification(g.noteConst.NOTE_HEROSKIN_STAR_UP_SECCESS,
-add_level)end g.network:ins():regPushCallback(g.netConst.SC_HEROSKIN_PUSH_ADD,b)a.isInitPush=true end _B(_M,
-"_initHeroSkin",6245)function getSkinById(a,b)return a.skinMap[b]end function getSkins(a)return a.skinMap end function
+)module(...,_SC"BindableData",_PS)HeroSkinItem=_RS"item.HeroSkinItem"AttrConst=_RC"AttrConst"isInitPush=nil attrMap=nil function ctor(a)super.ctor(a)a.skinMap=setmetatable({},{__index=function(_,k)local m=a:_ensureSkinMap()return rawget(m,k)end})a.skinMapNew={}a.attrMap={}a:regPush()end function _ensureSkinMap(a)if type(a.skinMap)~="table"or getmetatable(a.skinMap)~=nil or next(a.skinMap)==nil then a.skinMap=a:_initHeroSkin()end return a.skinMap end function methodName(a)return g.netConst.CS_HEROSKIN_GETALLHEROSKIN end function parseData(a,b)a.skinMap=a:_initHeroSkin()a.skinMapNew={}local c=toarray(b)for d,e in pairs(c)do if type(e)=="table"and e["skin_id"]and a.skinMap[e["skin_id"]]then a.skinMap[e["skin_id"]]:setData(e)end end a:_calculateAttr()if not a.isInitPush then a:regPush()end end function regPush(a)if a.isInitPush then return end local b=function(b)a:_ensureSkinMap()for c,d in pairs(b)do local sid=tonumber(c)if type(d)=="number"then sid=tonumber(d)end local e=sid and a.skinMap[sid]if not e and sid then local r=g.databaseManager.heroDressReader:getRowById(sid)if r and r.dress_type==4 then e=HeroSkinItem:new()e:setDBItem(r)a.skinMap[sid]=e end end if e then local wasAct=e.isActivate e:setActivate(true)if not wasAct then a.skinMapNew[sid]=true end if type(d)=="table"and d.num~=nil then e:setStarNum(d.num)end AudioEngine.playEffectByID(428)end end a:checkRedPoint()sendNotification(g.noteConst.NOTE_HEROSKIN_STAR_UP_SECCESS,add_level)end g.network:ins():regPushCallback(g.netConst.SC_HEROSKIN_PUSH_ADD,b,true)a.isInitPush=true end _B(_M,"_initHeroSkin",6245)function getSkinById(a,b)return a:_ensureSkinMap()[b]end function getSkins(a)return a:_ensureSkinMap()end function
 getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_246}end _B(_M,"isFunctionOpen",267)function isOpen(a,b)if g.SDKUtil.
 getAppleReviewState()then return false end if g.mainData.userdata.level>=g.databaseManager.heroSkinConfigReader:
 getRowById(1).open_func and g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_246)then return true end if b
@@ -2498,9 +2486,7 @@ _B(_M,"checkIsNew",3938,"clearNewSkinInfo",3108)function getSkinsNew(a)return a.
 if g.mainData.heroFormationData and g.mainData.heroFormationData.rpNode_arm then g.mainData.heroFormationData.rpNode_arm
 :clearState()end end function _calculateAttr(a)a.attrMap={}for b,c in pairs(a.skinMap or{})do if c.isActivate and c.
 start_level>0 then a:_addAttrs(c.starAllAttrList[c.start_level],a.attrMap)end end end function _addAttrs(a,b,c)for d,e
-in ipairs(b or{})do local f,g=e[1],e[2]a:_addAttr(f,g,c)end end _B(_M,"_addAttr",2891,"getStarAttr",1838)end)_R(
-"game/gamedata/HeroTitleData",function(...)module(...,_SC"BindableData",_PS)AdRpNode=_RS"redPoint.AdRpNode"_B(_M,"ctor",
-3683)function toString(a)return"heroTitleData"end _B(_M,"methodName",311)function parseData(a,b)if type(b)~="table"then
+in ipairs(b or{})do local f,g=e[1],e[2]a:_addAttr(f,g,c)end end _B(_M,"_addAttr",2891,"getStarAttr",1838)end)_R("game/gamedata/HeroTitleData",function(...)module(...,_SC"BindableData",_PS)AdRpNode=_RS"redPoint.AdRpNode"_B(_M,"ctor",3683)local _htdCtor=ctor function ctor(a,...)_htdCtor(a,...)a.titleData=setmetatable({},{__index=function(_,k)a:_ensureTitleMap()return rawget(a.titleData,k)end})a:_regTitlePush()end function _regTitlePush(a)if a._isInitPush then return end a._isInitPush=true g.network:regPushCallback(g.netConst.SC_HERO_TITLE_ACHIEVEMENT_CHG,function(b)a:onGetTitle(b)end,true)end function _ensureTitleMap(a)if getmetatable(a.titleData)~=nil or next(a.titleData)==nil then a.titleData={}a:parseData({})end end function toString(a)return"heroTitleData"end _B(_M,"methodName",311)function parseData(a,b)if type(b)~="table"then
 return end a.equipTitle={}for c,d in pairs(type(b.equipTitle)=="table"and b.equipTitle or{})do a.equipTitle[tonumber(c)]
 =d end a.equipAttrTitle={}for e,f in pairs(type(b.equipAttrTitle)=="table"and b.equipAttrTitle or{})do a.equipAttrTitle[
 tonumber(e)]=f end local h={}for i,j in pairs(type(b.titleData)=="table"and b.titleData or{})do h[tonumber(i)]=j end
@@ -2512,11 +2498,7 @@ titleData[o]={time=0,data=0,titleSData=p,attrMap=g.attrUtil:getAttrMap(p.equip_a
 pairs(a.equipAttrTitle)do a.titleData[t].equipAttrTitleId=s end a.typeMap=m g.network:regPushCallback(g.netConst.
 SC_HERO_TITLE_ACHIEVEMENT_CHG,function(b)a:onGetTitle(b)end)a:createRedPTree()end _B(_M,"createRedPTree",7244)function
 getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_112}end _B(_M,"getAttr",1045,"getEquipAttrTb",3518,"getEquipAttr",
-5020,"getEquipData",3137)function onGetTitle(a,b)for c,d in pairs(b)do local e=tonumber(c)local f=d.num local h=a.
-titleData[e]if h.data==1 then else h.data=d.data if h.data>=1 then g.moduleManager.open(g.panelNameConst.
-heroTitleGetPanel,e)a.redPoints[h.titleSData.type]:refreshState()sendNotification(g.noteConst.PLAYER_TITLE_REDP_CHG)end
-end if f>0 then g.alertSuspend:showAlert(lang("translate_1813"))g.mainData.userdata:addGoldRecharge(f*h.titleSData.
-recycle[1][3])end end sendNotification(g.noteConst.PLAYER_TITLE_TITLE_DATA_CHG)end _B(_M,"getFilterData",3723)end)_R(
+5020,"getEquipData",3137)function onGetTitle(a,b)a:_ensureTitleMap()for c,d in pairs(b)do local e=tonumber(c)local f=type(d)=="table"and(d.num or 0)or 0 local h=e and a.titleData[e]if h then if h.data~=1 then h.data=type(d)=="table"and(d.data or 1)or 1 if h.data>=1 then g.moduleManager.open(g.panelNameConst.heroTitleGetPanel,e)if a.redPoints and a.redPoints[h.titleSData.type]then a.redPoints[h.titleSData.type]:refreshState()end sendNotification(g.noteConst.PLAYER_TITLE_REDP_CHG)end end if f>0 and h.titleSData and h.titleSData.recycle and h.titleSData.recycle[1]then g.alertSuspend:showAlert(lang("translate_1813"))g.mainData.userdata:addGoldRecharge(f*h.titleSData.recycle[1][3])end end end sendNotification(g.noteConst.PLAYER_TITLE_TITLE_DATA_CHG)end _B(_M,"getFilterData",3723)end)_R(
 "game/gamedata/HeroWashData",function(...)module(...,_SC"BindableData",_PS)_B(_M,"ctor",2)function methodName(a)return g
 .netConst.CS_HERO_WASH_GETINFO end function parseData(a,b)if type(b)~="table"then b={}end a.luckyNums=toarray(b.va_lucky
 )or{[2]=0,[3]=0}a.boxes=toarray(b.va_box)or{[2]={false,false},[3]={false,false}}a.washTimes=toarray(b.va_wash_today)or{[

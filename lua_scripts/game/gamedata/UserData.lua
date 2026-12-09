@@ -329,7 +329,7 @@ self.FormationTipUtil:showFcTip()end end end end self.fashionShowTimer=g.timerMa
 end function fixedTimeRefreshData(self)Logger.showTrace("UserData.fixedTimeRefreshData")self.buy_copper_accum=0
 end function regDressAddDress(self)self.dress_new={}self.dress_new_fashionBook=false local fun=function(ret)
 if(self.dress_info[tonumber(ret[1])])then g.alertSuspend:showAlert(lang("translate_49"))else local record=g.databaseManager.fashionReader:getRowById(tonumber(ret[1]))
-self.dress_info[tonumber(ret[1])]=1 self.dress_new[tonumber(ret[1])]=true if record.is_infinite==0 then
+local fid=tonumber(ret[1])self.dress_info[fid]=1 self.dress_new=self.dress_new or{}self.dress_new[fid]=true local fp=package.loaded["game/modules/fashion/FashionProxy"]or package.loaded["game.modules.fashion.FashionProxy"]if type(fp)=="table"and fp.ins then local inst=fp:ins()if type(inst.dress_info)=="table"then inst.dress_info[fid]=1 end end sendNotification(g.noteConst.NOTE_FASHION_CHANGE)if record and record.is_infinite==0 then
 self.dress_expire[tonumber(ret[1])]=g.timeManager:getServerTime()+record.time end g.mainData.heroFormationData.rpNode_arm:clearState()
 g.mainData.fashionData:setCalculateFlag()self.dress_new_fashionBook=true g.mainData.fashionData:showAddAttr(tonumber(ret[1]))
 AudioEngine.playEffectByID(428)end end g.network:ins():regPushCallback("re.dress.addDress",fun,true)end
@@ -337,8 +337,7 @@ function regScUpdateUser(self)local fun=function(ret)self:onUpdateUser(ret)end g
 end function onUpdateUser(self,ret)if ret~=nil then local newRecharge=ret["gold_recharge_accum_all"]local oldRecharge
 if newRecharge then oldRecharge=self["gold_recharge_accum_all"]sendNotification(g.noteConst.USER_DATA_RECHARGE,{old=oldRecharge,add=newRecharge-oldRecharge})
 end local prevLv=tonumber(self.level)or 1 local nextLv=nil
-for k,v in pairs(ret)do if k=="fc"then elseif k=="level"then nextLv=tonumber(v)or prevLv;self.level=nextLv elseif k=="fight_force_max"then local curMax=tonumber(self.fight_force_max)or 0
-local newMax=tonumber(v)or 0 if newMax>curMax then self.fight_force_max=newMax end else self[k]=v end end
+for k,v in pairs(ret)do if k=="fc"then elseif k=="level"then nextLv=tonumber(v)or prevLv;self.level=nextLv elseif k=="fight_force_max"then local curMax=tonumber(self.fight_force_max)or 0 local newMax=tonumber(v)or 0 if newMax>curMax then self.fight_force_max=newMax end elseif k=="va_avatar"then self.va_avatar=toarray(v)else self[k]=v end end
 if nextLv and nextLv~=prevLv then self:setLevel(nextLv)local md=self:_mainData()local hd=md and md.herosData local major=hd and hd.getMajorHeroInfo and hd:getMajorHeroInfo()if major then major.level=self.level;if ret["exp"]or ret["exp_num"]then major.exp=tonumber(ret["exp"]or ret["exp_num"])or major.exp end;if major.heroAttrInfo and major.heroAttrInfo.setCalculateFlag then pcall(major.heroAttrInfo.setCalculateFlag,major.heroAttrInfo)end;if major.starInfo and major.starInfo.setCalculateFlag then pcall(major.starInfo.setCalculateFlag,major.starInfo)end;if major.updateRecommendFc then pcall(major.updateRecommendFc,major)end end;local hfd=md and md.heroFormationData;if hfd then if hfd.setCalculateFlag then pcall(hfd.setCalculateFlag,hfd)end;if hfd.updateState then pcall(hfd.updateState,hfd)end end;self:updateFc()end
 end sendNotification(g.noteConst.USER_DATA_CHANGE)end
 function initExecutionTime(self)self.e_timeId=-1 self.e_interval=nil local record=self:_db().currentConfigReader:getConfig()

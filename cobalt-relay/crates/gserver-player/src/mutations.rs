@@ -289,10 +289,14 @@ fn va_u32(it: &BagItem, key: &str, def: u32) -> u32 {
     va_u64(it, key, u64::from(def)) as u32
 }
 
-fn lookup_item_db_row(store: &gserver_data::GameDataStore, tid: u32) -> Option<&gserver_data::JsonValue> {
+fn lookup_item_db_row(
+    store: &gserver_data::GameDataStore,
+    tid: u32,
+    is_tm: bool,
+) -> Option<&gserver_data::JsonValue> {
     let dir = store.export_dir()?;
     let id64 = u64::from(tid);
-    [
+    const TM_FIRST: [(&str, &str); 12] = [
         ("timeMachine_item", "timeMachine_item_direct"),
         ("timeMachine_item", "timeMachine_item_normal"),
         ("timeMachine_item", "timeMachine_item_randgift"),
@@ -305,9 +309,23 @@ fn lookup_item_db_row(store: &gserver_data::GameDataStore, tid: u32) -> Option<&
         ("item", "item_treasure"),
         ("hunshi", "item_hunshi_fragment"),
         ("hunshi", "item_hunshi"),
-    ]
-    .into_iter()
-    .find_map(|(db, tbl)| dir.get_row_by_id(db, tbl, id64))
+    ];
+    const MAIN_FIRST: [(&str, &str); 12] = [
+        ("item_normal", "item_normal"),
+        ("item", "item_direct"),
+        ("item", "item_normal"),
+        ("item", "item_randgift"),
+        ("item", "item_arm"),
+        ("item", "item_treasure"),
+        ("hunshi", "item_hunshi_fragment"),
+        ("hunshi", "item_hunshi"),
+        ("timeMachine_item", "timeMachine_item_direct"),
+        ("timeMachine_item", "timeMachine_item_normal"),
+        ("timeMachine_item", "timeMachine_item_randgift"),
+        ("timeMachine_hero", "timeMachine_item_soul"),
+    ];
+    let order = if is_tm { &TM_FIRST } else { &MAIN_FIRST };
+    order.iter().find_map(|&(db, tbl)| dir.get_row_by_id(db, tbl, id64))
 }
 
 fn parse_db_u64(val: Option<&gserver_data::JsonValue>) -> Option<u64> {
@@ -695,7 +713,7 @@ impl PlayerProfile {
             let item = self.inventory.get_by_gid(gid).cloned().expect("pre-validated");
             let (class, _) = classify_template_id(item.item_template_id)?;
             let unit_price = data_store
-                .and_then(|ds| lookup_item_db_row(ds, item.item_template_id))
+                .and_then(|ds| lookup_item_db_row(ds, item.item_template_id, self.is_tm_profile()))
                 .and_then(|row| parse_db_u64(row.get("sell_num")).or_else(|| parse_db_u64(row.get("sell_price"))).or_else(|| parse_db_u64(row.get("count"))).filter(|&v| v > 0))
                 .or_else(|| gserver_data::authentic_item(item.item_template_id).map(|r| u64::from(r.sell_price)).filter(|&v| v > 0))
                 .unwrap_or_else(|| default_sell_copper_per_unit(item.item_template_id, class));
@@ -754,7 +772,7 @@ impl PlayerProfile {
             let count = u64::from(item.item_num);
             let (class, _) = classify_template_id(item.item_template_id)?;
             let db_triplets = data_store
-                .and_then(|ds| lookup_item_db_row(ds, item.item_template_id))
+                .and_then(|ds| lookup_item_db_row(ds, item.item_template_id, self.is_tm_profile()))
                 .map(|row| parse_db_reward_triplets(row.get("refinery_reward").or_else(|| row.get("hero_refinery_reward"))))
                 .unwrap_or_default();
 
@@ -900,8 +918,9 @@ impl PlayerProfile {
             Ok(vec![(pt, tpl, amt.saturating_mul(count64))])
         };
 
+        let is_tm = self.is_tm_profile();
         if let Some(ds) = data_store {
-            if let Some(row) = lookup_item_db_row(ds, tid) {
+            if let Some(row) = lookup_item_db_row(ds, tid, is_tm) {
                 let min_lv = parse_db_u64(row.get("use_level_min").or_else(|| row.get("level"))).unwrap_or(1) as u32;
                 if self.level < min_lv {
                     return Err(PlayerError::InvalidParameter(format!("player level {} < required level {min_lv} for item {tid}", self.level)));
@@ -930,7 +949,7 @@ impl PlayerProfile {
                 }
             }
             if class == ItemClass::Direct {
-                if let Some(entry) = ds.lookup_direct_item_reward(tid) {
+                if let Some(entry) = ds.lookup_direct_item_reward_for_realm(tid, is_tm) {
                     let trips = if entry.is_choose {
                         pick_choice(&entry.triplets)?
                     } else {
@@ -1021,12 +1040,13 @@ impl PlayerProfile {
         }
         let daily = self.inventory.daily_use.entry(tid).or_insert(0);
         *daily = daily.saturating_add(count);
-        if matches!(classify_template_id(tid), Ok((ItemClass::Dress, _))) {
-            self.dress_info.entry(tid).or_insert(1); self.recalculate_fight_force();
-        }
-
         let mut drop_map: BTreeMap<String, JsonValue> = BTreeMap::new();
         let mut sub_drops: BTreeMap<&'static str, BTreeMap<String, u64>> = BTreeMap::new();
+        if matches!(classify_template_id(tid), Ok((ItemClass::Dress, _))) {
+            self.dress_info.entry(tid).or_insert(1);
+            self.recalculate_fight_force();
+            *sub_drops.entry("dress").or_default().entry(tid.to_string()).or_insert(0) += u64::from(count);
+        }
         let (mut granted_items, mut summoned_hids) = (Vec::new(), Vec::new());
         let add_scalar = |m: &mut BTreeMap<String, JsonValue>, key: &str, amt: u64| -> u64 {
             let next = m.get(key).and_then(JsonValue::as_u64).unwrap_or(0) + amt;
@@ -1075,8 +1095,73 @@ impl PlayerProfile {
                     *sub_drops.entry("dress_hero").or_default().entry(tpl_id.to_string()).or_insert(0) += amount;
                 }
                 37 => { add_scalar(&mut drop_map, "star_soul", amount); }
-                52 if tpl_id > 0 => *sub_drops.entry("hero_title").or_default().entry(tpl_id.to_string()).or_insert(0) += amount,
-                98 if tpl_id > 0 => *sub_drops.entry("hero_skin").or_default().entry(tpl_id.to_string()).or_insert(0) += amount,
+                52 if tpl_id > 0 => {
+                    let mut titles = self
+                        .va_config
+                        .get("hero_titles")
+                        .and_then(JsonValue::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let key = tpl_id.to_string();
+                    let prev = titles.get(&key).and_then(JsonValue::as_object);
+                    let already_had = prev.and_then(|o| o.get("data")).and_then(JsonValue::as_u64).unwrap_or(0) >= 1;
+                    let dup_add = if already_had { amount } else { amount.saturating_sub(1) };
+                    let prev_time = prev.and_then(|o| o.get("time")).and_then(JsonValue::as_i64).unwrap_or(0);
+                    let prev_dup = prev.and_then(|o| o.get("num")).and_then(JsonValue::as_u64).unwrap_or(0);
+                    let prev_last = prev.and_then(|o| o.get("last_dup")).and_then(JsonValue::as_u64).unwrap_or(0);
+                    let accum_last = if sub_drops.get("hero_title").and_then(|m| m.get(&key)).is_some() {
+                        prev_last.saturating_add(dup_add)
+                    } else {
+                        dup_add
+                    };
+                    titles.insert(
+                        key.clone(),
+                        jobj! {
+                            "data" => 1u32,
+                            "time" => prev_time,
+                            "num" => prev_dup.saturating_add(dup_add),
+                            "last_dup" => accum_last,
+                        },
+                    );
+                    self.va_config.insert("hero_titles".into(), JsonValue::Object(titles));
+                    *sub_drops.entry("hero_title").or_default().entry(key).or_insert(0) += amount;
+                }
+                98 if tpl_id > 0 => {
+                    let mut skins = self
+                        .va_config
+                        .get("hero_skins")
+                        .and_then(JsonValue::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let key = tpl_id.to_string();
+                    let prev = skins.get(&key).and_then(JsonValue::as_object);
+                    let already_had = prev.is_some();
+                    let prev_lv = prev.and_then(|o| o.get("lv")).and_then(JsonValue::as_u64).unwrap_or(0);
+                    let prev_exp = prev.and_then(|o| o.get("cur_exp")).and_then(JsonValue::as_u64).unwrap_or(0);
+                    let prev_star = prev.and_then(|o| o.get("start_lv")).and_then(JsonValue::as_u64).unwrap_or(0);
+                    let prev_num = prev.and_then(|o| o.get("num")).and_then(JsonValue::as_u64).unwrap_or(0);
+                    let prev_pos = prev.and_then(|o| o.get("pos")).and_then(JsonValue::as_u64).unwrap_or(0);
+                    let next_num = if already_had {
+                        prev_num.saturating_add(amount)
+                    } else {
+                        amount.saturating_sub(1)
+                    };
+                    skins.insert(
+                        key.clone(),
+                        jobj! {
+                            "skin_id" => tpl_id,
+                            "lv" => prev_lv,
+                            "cur_exp" => prev_exp,
+                            "start_lv" => prev_star,
+                            "star_lv" => prev_star,
+                            "num" => next_num,
+                            "pos" => prev_pos,
+                        },
+                    );
+                    self.va_config.insert("hero_skins".into(), JsonValue::Object(skins));
+                    self.recalculate_fight_force();
+                    *sub_drops.entry("hero_skin").or_default().entry(key).or_insert(0) += amount;
+                }
                 99 => { drop_map.insert("time_machine_voucher_coin".into(), jobj! { "0" => amount }); }
                 _ => {
                     if let Some(ct) = CurrencyType::from_price_type(ptype) {
@@ -1611,7 +1696,7 @@ impl PlayerProfile {
         }
 
         let resolved = data_store
-            .and_then(|ds| lookup_item_db_row(ds, frag_tid))
+            .and_then(|ds| lookup_item_db_row(ds, frag_tid, self.is_tm_profile()))
             .and_then(|row| {
                 let htid = parse_db_u64(row.get("composit_hero_id").or_else(|| row.get("aimItem")).or_else(|| row.get("composit_id"))).unwrap_or(0) as u32;
                 let need = parse_db_u64(row.get("need_part_num").or_else(|| row.get("frag_count")).or_else(|| row.get("maxStack")).or_else(|| row.get("top_limit"))).unwrap_or(0) as u32;
@@ -1653,7 +1738,7 @@ impl PlayerProfile {
         frag_tid: u32,
         data_store: Option<&gserver_data::GameDataStore>,
     ) -> Result<(u32, u32)> {
-        if let Some(row) = data_store.and_then(|ds| lookup_item_db_row(ds, frag_tid)) {
+        if let Some(row) = data_store.and_then(|ds| lookup_item_db_row(ds, frag_tid, false)) {
             let aim = parse_db_u64(row.get("aimItem").or_else(|| row.get("composit_id")).or_else(|| row.get("composit_item_id")).or_else(|| row.get("composite_after")).or_else(|| row.get("after"))).unwrap_or(0) as u32;
             let need = parse_db_u64(row.get("need_part_num").or_else(|| row.get("frag_count")).or_else(|| row.get("composite_number")).or_else(|| row.get("maxStack")))
                 .unwrap_or_else(|| if row.get("after").is_some() { 3 } else { 0 }) as u32;

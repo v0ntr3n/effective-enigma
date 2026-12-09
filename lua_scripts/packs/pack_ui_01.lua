@@ -839,9 +839,7 @@ function(iId,iNum,iType,_,tType,_,_,_,snd,endCb)return self:createHeroDressIcon(
 endCb)end),[pt.TWINS_BATTLE_ITEM]=function(_,iId,iNum,iType,showNum,tType,showName,showInfo,notOpen,snd,endCb,openFlag)
 return self:createTwinsBattleItemIcon(iId,iNum,iType,showNum,tType,showInfo,showName,notOpen,snd,endCb,openFlag)end,[pt.BABEL_TOWER_ITEM]
 =function(_,iId,iNum,iType,showNum,tType,showName,showInfo,notOpen,snd,endCb)return self:createBabelTowerItemIcon(iId,
-iNum,iType,showNum,tType,showInfo,showName,notOpen,snd,endCb)end,}if not self._isTM then m[pt.SKIN]=function(_,iId,iNum,
-iType,showNum,tType,showName,_,_,snd,endCb)local icon=self:createHeroSkinIcon(iId,iNum,tType,iType,snd,endCb)if showName
-then icon:showName(showName)end if showNum then icon:showNum(showName,iNum)end return icon end end self._createIconByIdFuncMap
+iNum,iType,showNum,tType,showInfo,showName,notOpen,snd,endCb)end,}m[pt.SKIN]=function(_,iId,iNum,iType,showNum,tType,showName,_,_,snd,endCb)local icon=self:createHeroSkinIcon(iId,iNum,tType,iType,snd,endCb)if showName then icon:showName(showName)end if showNum and icon.showNum then icon:showNum(showNum,iNum)end return icon end self._createIconByIdFuncMap
 =m end local func=self._createIconByIdFuncMap[rewardType]if func then return func(rewardType,id,num,iconType,
 isShowNumLbl,tipsType,isShowNameLbl,isShowInfoTips,isNotOpenOtherModule,clickBeginEffectId,clickEndCb,isOpenflag)end
 return self:_createPriceIcon(rewardType,num,iconType,isShowNumLbl,tipsType,isShowNameLbl,clickBeginEffectId,clickEndCb,
@@ -945,14 +943,7 @@ ICON_NAME_PAIRS[i]]if k~=nil then nameTb[k]=ICON_NAME_PAIRS[i+1]end end self:_po
 =nameTb return nameTb[id]end function _populateExtraIconNames(self,nameTb)local pt=g.priceTypeConst nameTb[pt.NINE_LUCKY_EGG_TICKET]
 ="niudanbi"nameTb[pt.NINE_YEARS_COIN1]="qingdianbi"nameTb[pt.NINE_YEARS_COIN2]="qingdianquan"nameTb[pt.NINE_EDICT_COIN]=
 "qingdianzhanling"nameTb[pt.NINE_CAKE_COIN]="cakejifen"nameTb[pt.IRON_GOLD_COIN]="xuanjinfu"end function
-getPriceDesByType(self,type)return _dbMgr(self).priceIconReader:getDes(type)end function getPriceNameByTypeAndID(self,
-type,id)local dbMgr=_dbMgr(self)if type==g.priceTypeConst.ITEM then local item=self.TemplateItem:new()item:initData(id,1)
-return item.dbItem.name elseif type==g.priceTypeConst.HERO then return dbMgr.heroReader:getRowById(id)["name"]elseif
-type==g.priceTypeConst.ITWM_HEAD_FRAME then return g.databaseManager.headFrameReader:getRowById(id)["avatar_box_name"]
-end return dbMgr.priceIconReader:getName(type)or lang("translate_799")end function getPriceQualityByTypeAndID(self,type,
-id)local dbMgr=_dbMgr(self)if type==g.priceTypeConst.ITEM then local item=self.TemplateItem:new()item:initData(id,1)
-return item.dbItem.quality elseif type==g.priceTypeConst.HERO then return dbMgr.heroReader:getRowById(id).init_quality
-elseif type==g.priceTypeConst.FC then return 1 end return dbMgr.priceIconReader:getQualityById(type)end function
+getPriceDesByType(self,type)return _dbMgr(self).priceIconReader:getDes(type)end function getPriceNameByTypeAndID(self,type,id)local dbMgr=_dbMgr(self)local pt=g.priceTypeConst if type==pt.ITEM then local item=self.TemplateItem:new()item:initData(id,1)return item.dbItem and item.dbItem.name or""elseif type==pt.HERO then local r=dbMgr.heroReader:getRowById(id)return r and r["name"]or""elseif type==pt.FASHION then local r=dbMgr.fashionReader:getRowById(id)return r and r["name"]or""elseif type==pt.HERO_DRESS or type==pt.SKIN then local r=dbMgr.heroDressReader:getRowById(id)return r and r["name"]or""elseif type==pt.HERO_TITLE then local r=dbMgr.heroTitleReader:getRowById(id)return r and r["name"]or""elseif type==pt.PLAYER_TITLE then local r=dbMgr.playerTitleReader:getRowById(id)return r and r["name"]or""elseif type==pt.ITWM_HEAD_FRAME then local r=g.databaseManager.headFrameReader:getRowById(id)return r and r["avatar_box_name"]or""end return dbMgr.priceIconReader:getName(type)or lang("translate_799")end function getPriceQualityByTypeAndID(self,type,id)local dbMgr=_dbMgr(self)local pt=g.priceTypeConst if type==pt.ITEM then local item=self.TemplateItem:new()item:initData(id,1)return item.dbItem and item.dbItem.quality or 1 elseif type==pt.HERO then local r=dbMgr.heroReader:getRowById(id)return r and r.init_quality or 1 elseif type==pt.FASHION then local r=dbMgr.fashionReader:getRowById(id)return r and r.quality or 1 elseif type==pt.HERO_DRESS or type==pt.SKIN then local r=dbMgr.heroDressReader:getRowById(id)return r and r.quality or 1 elseif type==pt.HERO_TITLE then local r=dbMgr.heroTitleReader:getRowById(id)return r and r.quality or 1 elseif type==pt.PLAYER_TITLE then local r=dbMgr.playerTitleReader:getRowById(id)return r and r.quality or 1 elseif type==pt.ITWM_HEAD_FRAME then local r=g.databaseManager.headFrameReader:getRowById(id)return r and r.avatar_box_quality or 1 elseif type==pt.FC then return 1 end return dbMgr.priceIconReader:getQualityById(type)or 1 end function
 getNameByTable(self,tb)if not tb then return""end return self:getPriceNameByTypeAndID(tb[1],tb[2])end function
 getNumByTable(self,tb)if not tb then return 0 end return self:getIconNumByType(tb[1],tb[3])end local
 USERDATA_GETTER_PAIRS={"ARENA_COIN","getArenaCoin","HERO_SOUL","getHeroSoul","TOWER_COIN","getTowerCoin","GOLD",

@@ -117,8 +117,7 @@ effectHeadFrame=g.actionDisplayManager:getActionSprite(e)a:addNode(a.effectHeadF
 effectHeadFrame:setScale(d/maxFrameSize)if a.isNeedPos then a.effectHeadFrame:setPosition(ccp(d/2,d/2))a.effectHeadFrame:
 setScale((a.resSize-15)/maxFrameSize)end end function getEffectPath(a)return"common/"end _B(_M,"clearEffectRes",2574)function
 showName(a,b)a.labelName:setVisible(b)a.labelName:setText(a.headFrameInfo["avatar_box_name"])if(b)then g.util.
-addLabelStrokeHex(a.labelName,"000000",1)a.labelName:setPositionY(0)local c=a.labelName:getSize().height a.imageHeadFrame:
-setPositionY(a.imageHeadFrame:getPositionY()+c)a.labelName:setColor(ccc3(g.qualityColourConst.getColourByQualityId(a.
+addLabelStrokeHex(a.labelName,"000000",1)a.labelName:setPositionY(0)local c=a.labelName:getSize().height if a.imageHeadFrame then a.imageHeadFrame:setPositionY(a.imageHeadFrame:getPositionY()+c)end if a.effectHeadFrame then a.effectHeadFrame:setPositionY(a.effectHeadFrame:getPositionY()+c)end a.labelName:setColor(ccc3(g.qualityColourConst.getColourByQualityId(a.
 headFrameInfo["avatar_box_quality"]or 1)))end local d=a.resSize/100 local e=a.labelName:getStringLength()if e<15 then a.
 labelName:setFontSize(20*d)elseif e>=15 and e<18 then a.labelName:setFontSize(18*d)elseif e>=18 and e<21 then a.labelName:
 setFontSize(16*d)elseif e>=21 then a.labelName:setFontSize(14*d)end a.labelName:setPosition(ccp(a.resSize/2,0))end function

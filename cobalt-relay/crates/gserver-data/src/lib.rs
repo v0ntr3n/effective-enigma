@@ -92,7 +92,8 @@ pub use hero_skills::{
     AWAKE_SKILL_CHANGE_RANK, FALLBACK_NORMAL_SKILL_ID, FALLBACK_RAGE_SKILL_ID,
 };
 pub use item_direct::{
-    direct_item_reward_count, lookup_direct_item_reward, DirectItemRewardEntry,
+    direct_item_reward_count, lookup_direct_item_reward, lookup_direct_item_reward_for_realm,
+    DirectItemRewardEntry,
 };
 pub use json::{parse_json, JsonError, JsonValue};
 pub use loader::{ExportedDatabaseDir, ExportedTable, GameDataStore, LoaderError, TableManifestEntry};

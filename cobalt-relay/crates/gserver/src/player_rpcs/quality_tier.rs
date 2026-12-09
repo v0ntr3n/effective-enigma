@@ -48,7 +48,7 @@ pub(super) fn reborn_kind_for_method(m: &str) -> Option<(RefineryRebornKind, boo
         "refinery.rebornSoulJade" => (RefineryRebornKind::SoulJade, false),
         "refinery.rebornRune" | "refinery.rebornGem" => (RefineryRebornKind::Rune, false),
         "heroPill.reborn" | "refinery.rebornHeroPill" => (RefineryRebornKind::HeroPill, true),
-        "dress.rebornDress" | "heroSkin.reborn" | "refinery.rebornDress" => (RefineryRebornKind::Dress, false),
+        "dress.rebornDress" | "refinery.rebornDress" => (RefineryRebornKind::Dress, false),
         "soulSkill.reborn" | "refinery.rebornSoulSkill" => (RefineryRebornKind::SoulSkill, true),
         _ => return None,
     };

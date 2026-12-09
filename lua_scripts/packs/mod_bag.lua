@@ -1101,11 +1101,7 @@ guideProcess(a,b)a._guideDto=b local function c()g.guideManager:nextStep(a._guid
 c)local d=a.bar_progress:getGuideBtn()a:_guideLogic(d)end end _B(_M,"_guideLogic",7382,"guideClear",108)end)_R(
 "game/modules/bag/components/bagItemChoose/BagChooseCell",function(...)module(...,_SU"BaseListViewCell",_PS)
 BagChooseProxy=_RM"bag.components.bagItemChoose.BagChooseProxy"BaseItemIcon=_RS"itemIcon.BaseItemIcon"_B(_M,"ctor",7674)
-function selected(a,b,c)if c==TOUCH_EVENT_ENDED then AudioEngine.playEffectByID(g.soundConst.SOUND_SELECTED)local d=g.mainData.heroSkinData.skinMap[
-a._data[2]]if a._data[1]==g.priceTypeConst.SKIN and d.isActivate and not d.dbItem.heroSkin_dressStar_open then g.alertSuspend:showAlert(
-lang("translate_4267"))return end if a._data[1]==g.priceTypeConst.SKIN and d.start_level==d.dbItem.star_limit then g.alertSuspend:showAlert(
-lang("translate_4513"))return end local e=false if a._data[1]==g.priceTypeConst.SKIN and not d.isActivate and not d.dbItem.heroSkin_dressStar_open
-then e=true end sendNotification(g.noteConst.NOTE_HEROSKIN_BAG_SELECT,e)if a._isSelect==false then if a.proxy.itemChoose.currentSelected
+function selected(a,b,c)if c==TOUCH_EVENT_ENDED then AudioEngine.playEffectByID(g.soundConst.SOUND_SELECTED)local d=(a._data[1]==g.priceTypeConst.SKIN and g.mainData.heroSkinData)and g.mainData.heroSkinData:getSkinById(a._data[2])or nil if d and d.isActivate and not d.dbItem.heroSkin_dressStar_open then g.alertSuspend:showAlert(lang("translate_4267"))return end if d and d.start_level==d.dbItem.star_limit then g.alertSuspend:showAlert(lang("translate_4513"))return end local e=false if d and not d.isActivate and not d.dbItem.heroSkin_dressStar_open then e=true end sendNotification(g.noteConst.NOTE_HEROSKIN_BAG_SELECT,e)if a._isSelect==false then if a.proxy.itemChoose.currentSelected
 then a.proxy.itemChoose.currentSelected:cancleSelect()end a.proxy.itemChoose.currentSelected=a a.proxy.itemChoose.index=
 a._index a._isSelect=true a.img_sign:setVisible(true)else a:cancleSelect()end AudioEngine.playEffectByID(g.soundConst.SOUND_SELECTED)
 end end _B(_M,"cancleSelect",3776,"setData",5184)function addItemIcon(a,b)if a.itemIcon==nil then a.itemIcon=g.priceIconFactory:createIconByTable(
@@ -1114,15 +1110,7 @@ a.img_icon:getPositionY()))a:addChild(a.itemIcon)if not a.imageIsHave then a.ima
 string.format("%s%s.png",g.resPathConst.PublicWordSource,"public_word_yiyongyou"))a.imageIsHave:setPosition(ccp(a.img_icon:getPositionX()
 +a.img_icon:getSize().width,a.img_icon:getPositionY()+a.img_icon:getSize().height))a.imageIsHave:setAnchorPoint(ccp(1,1))
 a:addChild(a.imageIsHave)end local c=b[1]local d,e,f if c==g.priceTypeConst.ITEM then a.imageIsHave:setVisible(false)
-local h=a.itemIcon:getItemInfo()d=h.dbItem.name e=h.dbItem.quality elseif c==g.priceTypeConst.FASHION then local i=g.mainData.userdata.dress_info[
-b[2]]~=nil a.imageIsHave:setVisible(i)local j=g.databaseManager.fashionReader:getRowById(b[2])d=j.name e=j.quality
-elseif c==g.priceTypeConst.HERO_DRESS then local k=g.mainData.heroDressData.dressMap[b[2]]a.imageIsHave:setVisible(k)
-local l=g.databaseManager.heroDressReader:getRowById(b[2])d=l.name e=l.quality elseif b[1]==g.priceTypeConst.HERO_TITLE
-then local m=g.mainData.heroTitleData.titleData[b[2]].data~=0 a.imageIsHave:setVisible(m)local n=g.databaseManager.heroTitleReader:getRowById(
-b[2])d=n.name e=n.quality elseif c==g.priceTypeConst.SKIN then local o=false if g.mainData.heroSkinData:isOpen()then o=g.mainData.heroSkinData.skinMap[
-b[2]].isActivate end a.imageIsHave:setVisible(o)local p=g.databaseManager.heroDressReader:getRowById(b[2])d=p.name e=p.quality
-f=4 else a.imageIsHave:setVisible(false)d=g.priceIconFactory:getPriceNameByTypeAndID(c,0)e=g.priceIconFactory:getPriceQualityByTypeAndID(
-c,0)or 1 end a.lb_name:setText(d)a.lb_name:setText(d)if f and f==4 then g.util.addLabelStrokeHex(a.lb_name,"0b0e89",1)a.lb_name:setColor(
+local h=a.itemIcon:getItemInfo()d=h.dbItem.name e=h.dbItem.quality elseif c==g.priceTypeConst.FASHION then local di=g.mainData.userdata and g.mainData.userdata.dress_info local i=(di and di[b[2]]~=nil)==true a.imageIsHave:setVisible(i)local j=g.databaseManager.fashionReader:getRowById(b[2])d=j and j.name or""e=j and j.quality or 1 elseif c==g.priceTypeConst.HERO_DRESS then local dm=g.mainData.heroDressData and g.mainData.heroDressData.dressMap local k=(dm and dm[b[2]])==true a.imageIsHave:setVisible(k)local l=g.databaseManager.heroDressReader:getRowById(b[2])d=l and l.name or""e=l and l.quality or 1 elseif b[1]==g.priceTypeConst.HERO_TITLE then local td=g.mainData.heroTitleData and g.mainData.heroTitleData.titleData local te=td and td[b[2]]local m=(te and te.data~=0)==true a.imageIsHave:setVisible(m)local n=g.databaseManager.heroTitleReader:getRowById(b[2])d=n and n.name or""e=n and n.quality or 1 elseif c==g.priceTypeConst.SKIN then local sk=g.mainData.heroSkinData and g.mainData.heroSkinData:getSkinById(b[2])local o=(sk and sk.isActivate)==true a.imageIsHave:setVisible(o)local p=g.databaseManager.heroDressReader:getRowById(b[2])d=p and p.name or""e=p and p.quality or 1 f=4 elseif c==g.priceTypeConst.ITWM_HEAD_FRAME then local hasHf=false local va=g.mainData.userdata and g.mainData.userdata.va_avatar if type(va)=="table"then for _,id in pairs(va)do if tonumber(id)==b[2]then hasHf=true break end end end a.imageIsHave:setVisible(hasHf)local hf=g.databaseManager.headFrameReader:getRowById(b[2])d=hf and hf.avatar_box_name or""e=hf and hf.avatar_box_quality or 1 else a.imageIsHave:setVisible(false)d=g.priceIconFactory:getPriceNameByTypeAndID(c,b[2]or 0)e=g.priceIconFactory:getPriceQualityByTypeAndID(c,b[2]or 0)or 1 end a.lb_name:setText(d)a.lb_name:setText(d)if f and f==4 then g.util.addLabelStrokeHex(a.lb_name,"0b0e89",1)a.lb_name:setColor(
 ccc3(255,230,242))else g.util.addLabelStrokeHex(a.lb_name,"000000",1)a.lb_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(
 e)))end else a:removeChild(a.itemIcon)a:removeChild(a.imageIsHave)a.itemIcon=nil a.imageIsHave=nil a:addItemIcon(b)end
 end _B(_M,"setSelected",2,"cancelSelected",2,"dispose",956)end)_R(
@@ -1156,11 +1144,7 @@ b.num=a._pageNavigator:getCurrentPage()b.flag=a.flag sendNotification(g.noteCons
 a._sureCb(b)end a:close()end local c,d=a:checkHeroTitle(a.proxy.itemChoose.index)if c then local e={lang(
 "translate_2036"),lang("translate_2502"),lang("translate_2503"),lang("translate_2841")}local f={cancelCb=nil,sureCb=b,
 tip1=e[d],tip2="",spendNum=0,title=lang("friend_20"),cancelBtnText=lang("friend_19"),sureBtnText=lang("friend_18")}g.moduleManager.open(
-g.panelNameConst.spendGoldPanel,f)else b()end end end function checkHeroTitle(a,b)local c=a._data[b]if c[1]==g.priceTypeConst.HERO_TITLE
-then local d=g.mainData.heroTitleData.titleData[c[2]]if d.data~=0 then return true,1 end elseif c[1]==g.priceTypeConst.FASHION
-then local e=g.mainData.userdata.dress_info[c[2]]if e then return true,2 end elseif c[1]==g.priceTypeConst.HERO_DRESS
-then local f=g.mainData.heroDressData.dressMap[c[2]]if f then local h=g.databaseManager.heroDressReader:getRowById(c[2])
-if h.is_heroStory==1 then return true,4 end return true,3 end end return false end function dispose(a)a.proxy.itemChoose
+g.panelNameConst.spendGoldPanel,f)else b()end end end function checkHeroTitle(a,b)local c=a._data and a._data[b]if not c then return false end if c[1]==g.priceTypeConst.HERO_TITLE then local td=g.mainData.heroTitleData and g.mainData.heroTitleData.titleData local d=td and td[c[2]]if d and d.data~=0 then return true,1 end elseif c[1]==g.priceTypeConst.FASHION then local di=g.mainData.userdata and g.mainData.userdata.dress_info if di and di[c[2]]then return true,2 end elseif c[1]==g.priceTypeConst.HERO_DRESS then local dm=g.mainData.heroDressData and g.mainData.heroDressData.dressMap if dm and dm[c[2]]then local h=g.databaseManager.heroDressReader:getRowById(c[2])if h and h.is_heroStory==1 then return true,4 end return true,3 end end return false end function dispose(a)a.proxy.itemChoose
 ={}a.proxy=nil a._pageNavigator=nil a:removeNoter()super.dispose(a)end function getName(a)return g.panelNameConst.bagItemChoosePanel
 end end)_R("game/modules/bag/components/bagSellChoosePanel/BagSellChoosePanel",function(...)module(...,_SU"BasePanel",
 _PS)BagConsts=_RM"bag.BagConst.BagConsts"_B(_M,"ctor",4025)function _initLayout(a)a.panel=g.baseJsonUI:new(

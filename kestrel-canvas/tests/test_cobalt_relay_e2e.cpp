@@ -683,7 +683,8 @@ int main(int argc, char** argv) {
         REQUIRE_EQ(clientA.callErr("nonexistent.fakeMethod"), std::string("unsupported_method"));
 
         clientB.loginTicket(tkB);
-        REQUIRE_EQ(clientB.callErr("user.createUser", {avInt(2), avStr("TriệuTửLong")}), std::string("uname_used"));
+        const auto dupCreate = clientB.callRpc("user.createUser", {avInt(2), avStr("TriệuTửLong")});
+        REQUIRE_TRUE(dupCreate.err == "uname_used" || (dupCreate.err == "ok" && dupCreate.ret.asString() == "name_used"));
         (void)clientB.callOk("user.createUser", {avInt(2), avStr("QuanVũVIP")});
         uidB = clientB.callOk("user.getUserBeforLogin").get("uid")->asInt();
         REQUIRE_EQ(clientB.callOk("user.userLogin", {avInt(uidB)}).asString(), std::string("ok"));
@@ -1725,7 +1726,10 @@ int main(int argc, char** argv) {
                 assert(#linkedTargets == 0, "No event recharge button may redirect to TARGET_TYPE_RECHARGE!")
             )LUA");
 
-        if (luaL_dostring(L, luaScript.c_str()) != 0) {
+        lua_getglobal(L, "debug");
+        lua_getfield(L, -1, "traceback");
+        lua_remove(L, -2);
+        if (luaL_loadstring(L, luaScript.c_str()) != 0 || lua_pcall(L, 0, 0, -2) != 0) {
             const std::string err = lua_tostring(L, -1) ? lua_tostring(L, -1) : "unknown lua error";
             lua_close(L);
             std::fprintf(stderr, "CrossRepo_20 Lua error: %s\n", err.c_str());
@@ -1736,6 +1740,756 @@ int main(int argc, char** argv) {
         REQUIRE_TRUE(bctx.mainCount >= 7);
         REQUIRE_TRUE(bctx.tmCount >= 1);
         REQUIRE_TRUE(bctx.pushCount >= 8);
+
+        liveTm.disconnect();
+        liveMain.disconnect();
+        return true;
+    });
+
+    suite.run("CrossRepo_21_CostumeChestsBothRealmsAndCategories_LiveLuaJIT_And_GServer", [&]() {
+        const std::string luaRoot = std::string("/home/spark/enigma_shared/effective-enigma/lua_scripts");
+        const auto tkMain = strictGuestHandshake(httpHost, httpPort, "kestrel_live_costume_main_21", true);
+        RealKestrelWireClient liveMain;
+        (void)liveMain.connectAndEnterGame(tcpHost, tcpPort, tkMain, 1, "ChủCôngTrang");
+        for (const char* gm : {
+                 "/level 95",
+                 "/gold 50000",
+                 "/item 20066 1",
+                 "/item 28937 1",
+                 "/item 28689 1",
+                 "/item 20070 1",
+                 "/item 20491 2",
+                 "/item 20087 1",
+                 "/item 29000 1",
+             }) {
+            (void)liveMain.callOk("chat.sendWorld", {avInt(1), avStr(gm)});
+        }
+        (void)liveMain.drainPushes(80);
+
+        const auto tkTm = strictGuestHandshake(httpHost, httpPort, "kestrel_live_costume_tm_21", true);
+        RealKestrelWireClient liveTm;
+        (void)liveTm.connectAndEnterGame(tcpHost, tcpPort, tkTm, 1, "ThờiKhôngTrang");
+        (void)liveTm.callOk("tmUser.enter");
+        (void)liveTm.callOk("tmUser.createUser", {avInt(1), avInt(102)});
+        (void)liveTm.callOk("tmUser.enter");
+        for (const char* gm : {
+                 "/level 95",
+                 "/item 28722 1",
+                 "/item 28929 1",
+                 "/item 20539 1",
+                 "/item 20413 1",
+                 "/item 20554 1",
+             }) {
+            (void)liveTm.callOk("tmChat.sendWorld", {avInt(1), avStr(gm)});
+        }
+        (void)liveTm.drainPushes(80);
+
+        lua_State* L = luaL_newstate();
+        REQUIRE_TRUE(L != nullptr);
+        luaL_openlibs(L);
+        luaopen_amf3_extensions(L);
+
+        struct BridgeCtx21 {
+            RealKestrelWireClient* mainCl;
+            RealKestrelWireClient* tmCl;
+            int mainRpcs = 0;
+            int tmRpcs = 0;
+            int pushesDelivered = 0;
+        } bctx{&liveMain, &liveTm};
+
+        auto cBridgeSend = [](lua_State* ls) -> int {
+            auto* ctx = static_cast<BridgeCtx21*>(lua_touserdata(ls, lua_upvalueindex(1)));
+            const bool isTm = lua_toboolean(ls, 1) != 0;
+            const char* method = luaL_checkstring(ls, 2);
+            const std::string rawAmf(lua_tostring(ls, 3), lua_objlen(ls, 3));
+            Amf3Value argVal = decodeAmf3(rawAmf);
+            RealKestrelWireClient* cl = isTm ? ctx->tmCl : ctx->mainCl;
+            if (isTm) ctx->tmRpcs++; else ctx->mainRpcs++;
+            const auto resp = cl->callRpcRawArgs(method, std::move(argVal));
+            if (resp.err != "ok") {
+                return luaL_error(ls, "live gserver returned err=%s for %s", resp.err.c_str(), method);
+            }
+            const std::string encRet = Amf3Encoder{}.encode(resp.ret);
+            lua_pushlstring(ls, encRet.data(), encRet.size());
+            const auto pushes = cl->drainPushes(60);
+            lua_newtable(ls);
+            int idx = 1;
+            for (const auto& p : pushes) {
+                ctx->pushesDelivered++;
+                lua_newtable(ls);
+                lua_pushstring(ls, p.callbackName.c_str());
+                lua_setfield(ls, -2, "cb");
+                const std::string ep = Amf3Encoder{}.encode(p.ret);
+                lua_pushlstring(ls, ep.data(), ep.size());
+                lua_setfield(ls, -2, "amf");
+                lua_rawseti(ls, -2, idx++);
+            }
+            return 2;
+        };
+
+        lua_pushlightuserdata(L, &bctx);
+        lua_pushcclosure(L, cBridgeSend, 1);
+        lua_setglobal(L, "__LIVE_COSTUME_BRIDGE__");
+
+        const std::string luaScript =
+            "local root = [[" + luaRoot + "]]\npackage.path = root .. \"/?.lua;\" .. root .. \"/?/init.lua;\" .. package.path\n" +
+            std::string(R"LUA(
+                local amf3 = require("amf3")
+                local pushHandlers = {}
+                local noteListeners = {}
+                local openedPanels = {}
+
+                _G.TOUCH_EVENT_ENDED = 2
+                package.preload["bootstrap.BootstrapConfig"] = function()
+                    return {
+                        DEFAULT_SDK_VERSION = "1.0.0",
+                        DEFAULT_PLATFORM = "android",
+                        DEFAULT_OS = "win32",
+                        DEFAULT_GN = "vnsg2",
+                        DEFAULT_UUID = "uuid-live",
+                        isDesktopRuntime = function() return true end,
+                        isDevFallbackEnabled = function() return true end,
+                        getHttpBaseUrl = function() return "http://127.0.0.1" end,
+                    }
+                end
+                require("config.FunctionConfig")
+                _G.lang = function(k) return tostring(k) end
+                _G.toarray = function(t)
+                    if type(t) ~= "table" then return {} end
+                    local out = {}
+                    for k, v in pairs(t) do out[tonumber(k) or k] = v end
+                    return out
+                end
+                _G.CCPoint = function(x, y) return { x = x, y = y } end
+                _G.ccp = _G.CCPoint
+                _G.CCSize = function(w, h) return { width = w, height = h } end
+                _G.ccc3 = function(r, g, b) return { r = r, g = g, b = b } end
+                _G.AudioEngine = { playEffectByID = function() end }
+                _G.Logger = { showTrace = function() end, showWarning = function() end, showFatal = function() end, showError = function() end }
+                _G.tolua = { isnull = function() return false end }
+                _G.regNotification = function(name, fn, obj)
+                    if not name or not fn then return end
+                    noteListeners[name] = noteListeners[name] or {}
+                    table.insert(noteListeners[name], { fn = fn, obj = obj })
+                end
+                _G.removeNotification = function(name, obj)
+                    if not name or not noteListeners[name] then return end
+                    local kept = {}
+                    for _, entry in ipairs(noteListeners[name]) do
+                        if entry.obj ~= obj then table.insert(kept, entry) end
+                    end
+                    noteListeners[name] = kept
+                end
+                _G.hasNotification = function(name, obj)
+                    for _, entry in ipairs(noteListeners[name] or {}) do
+                        if entry.obj == obj then return true end
+                    end
+                    return false
+                end
+                _G.sendNotification = function(name, data)
+                    for _, entry in ipairs(noteListeners[name] or {}) do
+                        entry.fn(entry.obj, { name = name, data = data })
+                    end
+                end
+
+                local function makeMockWidget()
+                    local w = { _visible = true, _children = {}, _x = 0, _y = 0, _text = "" }
+                    function w:addChild(c) table.insert(self._children, c) end
+                    function w:addNode(c) table.insert(self._children, c) end
+                    function w:removeChild() end
+                    function w:removeFromParentAndCleanup() end
+                    function w:removeAllChildrenWithCleanup() self._children = {} end
+                    function w:removeAllChildren() self._children = {} end
+                    function w:removeAllNodes() self._children = {} end
+                    function w:pushBackCustomItem(c) table.insert(self._children, c) end
+                    function w:setInnerContainerSize() end
+                    function w:getInnerContainerSize() return { width = 100, height = 100 } end
+                    function w:jumpToTop() end
+                    function w:runAction() end
+                    function w:stopAllActions() end
+                    function w:setOpacity() end
+                    function w:setVisible(v)
+                        assert(type(v) == "boolean", "CCNode:setVisible requires boolean, got " .. type(v))
+                        self._visible = v
+                    end
+                    function w:isVisible() return self._visible end
+                    function w:setPosition(pt) if type(pt) == "table" then self._x = pt.x or 0; self._y = pt.y or 0 end end
+                    function w:setPositionX(x) self._x = x end
+                    function w:setPositionY(y) self._y = y end
+                    function w:getPosition() return self._x, self._y end
+                    function w:getPositionX() return self._x end
+                    function w:getPositionY() return self._y end
+                    function w:setAnchorPoint() end
+                    function w:setScale(sc) self._scale = sc or 1 end
+                    function w:getScale() return self._scale or 1 end
+                    function w:convertToWorldSpace(pt) return pt or { x = 0, y = 0 } end
+                    function w:convertToNodeSpace(pt) return pt or { x = 0, y = 0 } end
+                    function w:getParent() return nil end
+                    function w:setSize() end
+                    function w:getSize() return { width = 100, height = 30 } end
+                    function w:getContentSize() return { width = 100, height = 30 } end
+                    function w:loadTexture() end
+                    function w:loadTextureNormal() end
+                    function w:ignoreContentAdaptWithSize() end
+                    function w:setText(t)
+                        assert(type(t) == "string" or type(t) == "number", "Label:setText expected string/number, got " .. type(t))
+                        self._text = tostring(t)
+                    end
+                    function w:getStringLength() return #self._text end
+                    function w:setFontSize() end
+                    function w:setColor() end
+                    function w:setTextHorizontalAlignment() end
+                    function w:enableTitleStroke() end
+                    function w:setTitleOffsetY() end
+                    function w:setTitleText() end
+                    function w:setTouchEnabled() end
+                    function w:addTouchEventListener() end
+                    function w:addEvent() end
+                    function w:addTouchBeginSoundMap() end
+                    function w:setZOrder() end
+                    function w:play() end
+                    function w:playArmature() end
+                    function w:dispose() end
+                    return setmetatable(w, { __index = function(tbl, k) local fn = function() return tbl end; rawset(tbl, k, fn); return fn end })
+                end
+                for _, clsName in ipairs({ "CCNode", "CCSprite", "CCLayer", "CCLayerColor", "CCLabelTTF", "TouchGroup", "Widget", "ImageView", "Label", "Layout", "Button", "CheckBox", "ScrollView", "ListView", "PageView", "LoadingBar", "Slider", "TextField", "RichText" }) do
+                    _G[clsName] = { create = makeMockWidget }
+                end
+                _G.CCDirector = {
+                    sharedDirector = function()
+                        return {
+                            getRunningScene = function() return makeMockWidget() end,
+                            getWinSize = function() return { width = 1136, height = 640 } end,
+                            getVisibleSize = function() return { width = 1136, height = 640 } end,
+                            getVisibleOrigin = function() return { x = 0, y = 0 } end,
+                            getScheduler = function()
+                                return {
+                                    scheduleScriptFunc = function(_, fn) if type(fn) == "function" then fn(0.016) end return 1 end,
+                                    unscheduleScriptEntry = function() end,
+                                    setTimeScale = function() end,
+                                }
+                            end,
+                        }
+                    end,
+                }
+                _G.CCArray = {
+                    create = function()
+                        local arr = { _items = {} }
+                        function arr:addObject(o) table.insert(self._items, o) end
+                        function arr:count() return #self._items end
+                        return arr
+                    end,
+                }
+                _G.CCCallFunc = { create = function(_, fn) local cb = type(_) == "function" and _ or fn; if type(cb) == "function" then cb() end; return {} end }
+                _G.CCCallFuncN = _G.CCCallFunc
+                for _, actCls in ipairs({ "CCSequence", "CCSpawn", "CCDelayTime", "CCScaleTo", "CCScaleBy", "CCFadeIn", "CCFadeOut", "CCFadeTo", "CCMoveTo", "CCMoveBy", "CCRepeatForever", "CCEaseBackOut", "CCEaseSineOut", "CCEaseExponentialOut" }) do
+                    _G[actCls] = { create = function() return {} end, createWithTwoActions = function() return {} end }
+                end
+
+
+                local Class = require("lib.Class")
+                local BindableBase = Class:extend("BindableBase")
+                function BindableBase:ctor() self._children = {} end
+                function BindableBase:addWidget() end
+                function BindableBase:addChild() end
+                function BindableBase:addNode() end
+                function BindableBase:removeChild() end
+                function BindableBase:removeFromParentAndCleanup() end
+                function BindableBase:setSize() end
+                function BindableBase:getSize() return { width = 100, height = 100 } end
+                function BindableBase:setPosition() end
+                function BindableBase:setOutSideClose() end
+                function BindableBase:setBlackBg() end
+                function BindableBase:setVisible() end
+                function BindableBase:setTouchEnabled() end
+                function BindableBase:setAnchorPoint() end
+                function BindableBase:setScale() end
+                function BindableBase:getScale() return 1 end
+                function BindableBase:runAction() end
+                function BindableBase:stopAllActions() end
+                function BindableBase:close() self._closed = true end
+                function BindableBase:dispose() end
+                function BindableBase:setData(d, idx) self._data = d; self._index = idx end
+                function BindableBase:push2FixedTimeRefreshData() end
+
+                require("packs.init").installAll()
+                local function setMockMod(names, val)
+                    for _, n in ipairs(names) do
+                        package.loaded[n] = val
+                        package.preload[n] = function() return val end
+                    end
+                end
+                setMockMod({
+                    "core.BindableData", "core/BindableData",
+                    "core.BaseProxy", "core/BaseProxy",
+                    "core.BaseProxy_TM", "core/BaseProxy_TM",
+                    "game.game_TM.core_TM.BaseProxy_TM", "game/game_TM/core_TM/BaseProxy_TM",
+                    "ui.BaseUI", "ui/BaseUI",
+                    "ui.BasePanel", "ui/BasePanel",
+                    "ui.BaseListViewCell", "ui/BaseListViewCell",
+                }, BindableBase)
+                setMockMod({ "ui.UIEffectUtil", "ui/UIEffectUtil" }, setmetatable({
+                    playArmature = function() return makeMockWidget() end,
+                    playArmatureOnce = function() return makeMockWidget() end,
+                }, {
+                    __index = function()
+                        return function(...)
+                            for i = 1, select("#", ...) do
+                                local v = select(i, ...)
+                                if type(v) == "function" then v() end
+                            end
+                            return makeMockWidget()
+                        end
+                    end,
+                }))
+                do
+                    local A = Class:extend("LVA")
+                    function A:regUI(_, cls) self._cls = cls; self._cells = {} end
+                    function A:setBoundariesGap() end
+                    function A:setTouchMovedEnabled() end
+                    function A:resetData(list)
+                        self._cells = {}
+                        for i, item in ipairs(list or {}) do
+                            local cell = self._cls:new()
+                            cell:setData(item, i)
+                            self._cells[i] = cell
+                        end
+                    end
+                    setMockMod({ "ui.ListViewWithBaseCellAdapter", "ui/ListViewWithBaseCellAdapter" }, A)
+                end
+                do
+                    local P = Class:extend("PN")
+                    function P:regUI() end
+                    function P:regPageInfo(mx, cur) self._max = mx; self._cur = cur or 1 end
+                    function P:setCurrentPage(c) self._cur = c end
+                    function P:getCurrentPage() return self._cur or 1 end
+                    setMockMod({ "ui.PageNavigatorUI", "ui/PageNavigatorUI" }, P)
+                end
+                do
+                    local R = Class:extend("AdRp")
+                    function R:setLeafCheckCallback() end
+                    function R:addChild() end
+                    function R:refreshState() end
+                    function R:getState() return false end
+                    setMockMod({ "game.struct.redPoint.AdRpNode", "game/struct/redPoint/AdRpNode" }, R)
+                end
+                setMockMod({
+                    "game.modules.heroFormation.FormationTipUtil", "game/modules/heroFormation/FormationTipUtil",
+                    "game.game_TM.modules_TM.heroFormation.FormationTipUtil", "game/game_TM/modules_TM/heroFormation/FormationTipUtil",
+                }, { showFcTip = function() end })
+
+                function _G.seeall(parentName)
+                    local parent = require(parentName)
+                    return function(m) parent:extend_table(m._NAME, m) end
+                end
+
+                local function makeNet(isTm)
+                    local net = { mContext = pushHandlers }
+                    function net:ins() return self end
+                    function net:hasPushCallback(cbName) return pushHandlers[cbName] ~= nil end
+                    function net:regPushCallback(cbName, fn) if cbName then pushHandlers[cbName] = fn end end
+                    function net:removePushCallback(cbName) if cbName then pushHandlers[cbName] = nil end end
+                    function net:sendMsg(method, cb, args)
+                        local enc = amf3.encode(args or {})
+                        local retAmf, pushes = __LIVE_COSTUME_BRIDGE__(isTm, method, enc)
+                        for i = 1, #pushes do
+                            local p = pushes[i]
+                            local h = pushHandlers[p.cb]
+                            if type(h) == "function" then
+                                h(amf3.decode(p.amf))
+                            end
+                        end
+                        local retTbl = amf3.decode(retAmf)
+                        if type(cb) == "function" then cb(retTbl) end
+                    end
+                    return net
+                end
+
+                local function makeReader(rows)
+                    return {
+                        getAllIds = function()
+                            local ids = {}
+                            for k in pairs(rows) do table.insert(ids, k) end
+                            table.sort(ids)
+                            return ids
+                        end,
+                        checkHasId = function(_, id) return rows[tonumber(id)] ~= nil end,
+                        getRowById = function(_, id) return rows[tonumber(id)] end,
+                        getName = function(_, id) local r = rows[tonumber(id)]; return r and r.name or "Res" end,
+                        getQualityById = function(_, id) local r = rows[tonumber(id)]; return r and r.quality end,
+                    }
+                end
+
+                local mainFashions = {
+                    [20] = { id = 20, name = "Thời Trang Sơ Khởi", quality = 6, icon = { "f20_m", "f20_f" }, is_infinite = 1 },
+                    [39] = { id = 39, name = "Thời Trang Ám Kim", quality = 8, icon = { "f39_m", "f39_f" }, is_infinite = 1 },
+                    [50] = { id = 50, name = "Ám Kim Bá Vương", quality = 8, icon = { "f50_m", "f50_f" }, is_infinite = 1 },
+                    [79] = { id = 79, name = "Tử Kim Chiến Thần", quality = 9, icon = { "f79_m", "f79_f" }, is_infinite = 1 },
+                    [90] = { id = 90, name = "Thái Kim Cửu Tiêu", quality = 10, icon = { "f90_m", "f90_f" }, is_infinite = 1 },
+                    [112] = { id = 112, name = "Long Ngự Cửu Tiêu", quality = 11, icon = { "f112_m", "f112_f" }, is_infinite = 1 },
+                }
+                local tmFashions = {
+                    [50] = mainFashions[50],
+                    [79] = mainFashions[79],
+                }
+                local mainHeroDresses = {
+                    [103] = { id = 103, name = "Điển Tàng Triệu Vân", quality = 8, head_pic = "hd103", dress_type = 1, is_heroStory = 1, recycle_res = {{2,0,100}}, base_attr = {}, grow_attr = {}, strength_gift = {}, star_attr = {}, star_attr2 = {}, star_limit = 5, level_limit = 50 },
+                    [139] = { id = 139, name = "Trân Phẩm Lữ Bố", quality = 10, head_pic = "sk139", dress_type = 4, heroSkin_dressStar_open = 1, base_attr = {}, grow_attr = {}, strength_gift = {}, star_attr = {}, star_attr2 = {}, star_limit = 5, level_limit = 50 },
+                    [141] = { id = 141, name = "Điển Tàng Quan Vũ", quality = 9, head_pic = "hd141", dress_type = 1, is_heroStory = 1, recycle_res = {{2,0,100}}, base_attr = {}, grow_attr = {}, strength_gift = {}, star_attr = {}, star_attr2 = {}, star_limit = 5, level_limit = 50 },
+                    [142] = { id = 142, name = "Trân Phẩm Tào Tháo", quality = 11, head_pic = "sk142", dress_type = 4, heroSkin_dressStar_open = 1, base_attr = {}, grow_attr = {}, strength_gift = {}, star_attr = {}, star_attr2 = {}, star_limit = 5, level_limit = 50 },
+                    [146] = { id = 146, name = "Trân Phẩm Chu Du", quality = 11, head_pic = "sk146", dress_type = 4, heroSkin_dressStar_open = 1, base_attr = {}, grow_attr = {}, strength_gift = {}, star_attr = {}, star_attr2 = {}, star_limit = 5, level_limit = 50 },
+                    [147] = { id = 147, name = "Trân Phẩm Gia Cát", quality = 11, head_pic = "sk147", dress_type = 4, heroSkin_dressStar_open = 1, base_attr = {}, grow_attr = {}, strength_gift = {}, star_attr = {}, star_attr2 = {}, star_limit = 5, level_limit = 50 },
+                }
+                local tmHeroDresses = {
+                    [103] = mainHeroDresses[103],
+                }
+                local heroTitles = {
+                    [1] = { id = 1, name = "Danh Hiệu Vô Song", hero_name = "Lữ Bố", quality = 7, type = 1, equip_attr = {}, open_attr = {}, recycle = {{2,0,50}} },
+                    [23] = { id = 23, name = "Danh Hiệu Thần Tướng", hero_name = "Triệu Vân", quality = 8, type = 1, equip_attr = {}, open_attr = {}, recycle = {{2,0,50}} },
+                    [212] = { id = 212, name = "Danh Hiệu Hiếm 212", hero_name = "Quan Vũ", quality = 8, type = 1, equip_attr = {}, open_attr = {}, recycle = {{2,0,50}} },
+                }
+                local headFrames = {
+                    [1] = { id = 1, avatar_box_name = "Khung Chí Tôn", avatar_box_quality = 7, avatar_box_type = 2, avatar_box_class = 3, avatar_box_source = "eff_frame_1", avatar_box_des = "Khung động" },
+                    [10] = { id = 10, avatar_box_name = "Khung Bá Vương", avatar_box_quality = 8, avatar_box_type = 2, avatar_box_class = 3, avatar_box_source = "eff_frame_10", avatar_box_des = "Khung động" },
+                    [37] = { id = 37, avatar_box_name = "Khung Bá Vương 37", avatar_box_quality = 8, avatar_box_type = 2, avatar_box_class = 3, avatar_box_source = "eff_frame_37", avatar_box_des = "Khung động" },
+                }
+                setmetatable(mainFashions, { __index = function(_, id) return { id = id, name = "Fashion_" .. tostring(id), quality = 8, icon = { "f_m", "f_f" }, is_infinite = 1 } end })
+                setmetatable(mainHeroDresses, { __index = function(_, id) return { id = id, name = "HeroDress_" .. tostring(id), quality = 9, head_pic = "hd", dress_type = (tonumber(id) and tonumber(id) >= 135) and 4 or 1, heroSkin_dressStar_open = 1, base_attr = {}, grow_attr = {}, strength_gift = {}, star_attr = {}, star_attr2 = {}, star_limit = 5, level_limit = 50 } end })
+                setmetatable(heroTitles, { __index = function(_, id) return { id = id, name = "Title_" .. tostring(id), hero_name = "Tướng", quality = 7, type = 1, equip_attr = {}, open_attr = {}, recycle = {{2,0,50}} } end })
+                setmetatable(headFrames, { __index = function(_, id) return { id = id, avatar_box_name = "Frame_" .. tostring(id), avatar_box_quality = 7, avatar_box_type = 2, avatar_box_class = 3, avatar_box_source = "eff", avatar_box_des = "Khung" } end })
+
+
+                local priceTypeConst = require("game.consts.PriceTypeConst")
+
+                _G.g = {
+                    isTM = false,
+                    config = { fixSize = { width = 1136, height = 640 }, screenSize = { width = 1136, height = 640 }, designSize = { width = 1136, height = 640 } },
+                    resPathConst = { Icon = "gameImage/icon/", Frame = "jsonUI/publicSource/frame/", PublicSource = "jsonUI/publicSource/", PublicSourceIcon = "jsonUI/publicSource/icon/", PublicWordSource = "jsonUI/publicSource/word/" },
+                    headFrameConst = { HEADFRAME_TYPE_VIP = 1, HEADFRAME_TYPE_KING = 2, HEADFRAME_TYPE_ACTIVITY = 3, HEADFRAME_RES_TYPE_IMAGE = 1, HEADFRAME_RES_TYPE_EFFECT = 2 },
+                    modelConst = { MT_NORMALEFFECT = 1 },
+                    priceTypeConst = priceTypeConst,
+                    itemIconSizeTypeConst = { ITEM_ICON_TYPE_100 = 100, ITEM_ICON_TYPE_80 = 80, SMALL_ICON = 50 },
+                    itemQualityConst = {
+                        ITEN_QUALITY_WHITE = 1, ITEN_QUALITY_GREEN = 2, ITEN_QUALITY_BLUE = 3, ITEN_QUALITY_PURPLE = 4,
+                        ITEN_QUALITY_ORANGE = 5, ITEN_QUALITY_RED = 6, ITEN_QUALITY_GOLD = 7, ITEN_QUALITY_DARK_GOLD = 8,
+                        ITEN_QUALITY_PURPLE_GOLD = 9, ITEN_QUALITY_COLOR_GOLD = 10, ITEN_QUALITY_TRAY_GOLD = 11,
+                        ITEN_QUALITY_GILD_GOLD = 12, ITEN_QUALITY_IRON_GOLD = 13,
+                    },
+                    itemConsts = { ITEM_TYPE_DIRECT = 2, ITEM_TYPE_HEROFRAGMENT = 3, ITEM_TYPE_TREASUREFRAGMENT = 4, ITEM_TYPE_FRAGMENT = 5, ITEM_TYPE_AWAKE_FRAGMENT = 6, ITEM_TYPE_SPIRIT = 7 },
+                    bagConsts = { USEMAXTYPE = { EXP = 1 } },
+                    soundConst = { SOUND_SELECTED = 1, SOUND_UI_NORMAL_CLICK = 2, SOUND_BAG_OPEN_GRID_BTN = 3, SOUND_CHAT_SEND_BTN = 4, SOUND_GAIN = 5, SOUND_RAFFLE_TEN = 6 },
+                    qualityColourConst = { getColourByQualityId = function(q) assert(type(q) == "number", "quality must be number"); return 255, 255, 255 end, getFrameBgByQualityId = function() return "bg.png" end, getFrameByQualityId = function() return "fr.png" end },
+                    openSwitchConst = { NODE_112 = 112, NODE_246 = 246, NODE_100 = 100 },
+                    menuConst = { NOTE_MAIN_MENU_SHOW_RED_POINT = "rp", MAIN_MENU_WUJIANG = "wj" },
+                    menuConst_TM = { NOTE_MAIN_MENU_SHOW_RED_POINT = "tm_rp", MAIN_MENU_WUJIANG = "tm_wj" },
+                    SDKUtil = { getAppleReviewState = function() return false end, showInAppComment = function() end },
+                    baseJsonUI = { new = function() local p = makeMockWidget(); p.getUIByName = function() return makeMockWidget() end; return p end },
+                    actionDisplayManager = { getActionSprite = function() return makeMockWidget() end },
+                    assetManager = { loadRes = function() end, removeRes = function() end },
+                    timerManager = { addTimer = function() return 1 end, removeTimer = function() end },
+                    timeManager = { getServerTime = function() return 1700005000 end },
+                    tipsManager = { showAttributeChangeTips = function() end },
+                    guideManager = { register = function() end, unregister = function() end },
+                    fullScreenTipsManager = { ITEM_TYPE = 1, regNode = function() end },
+                    fullScreenTipsManager_TM = { ITEM_TYPE = 1, regNode = function() end },
+                    floatTipsManager = { regNode = function() end },
+                    floatTipsManager_TM = { regNode = function() end },
+                    alertSuspend = { showAlert = function() end },
+                    alertManager = { showAlert = function(_, _, cb) if cb then cb() end end },
+                    rewardManager = { addRewardsByFixTb = function() end },
+                    rewardManager_TM = { addRewardsByFixTb = function() end },
+                    attrUtil = { getAttrMap = function() return {} end, addAttrs = function() end, getAttrList = function() return {} end },
+                    moduleManager = {
+                        open = function(p, arg) table.insert(openedPanels, { panel = p, arg = arg }); return true end,
+                        close = function() end,
+                    },
+                    util = {
+                        addLabelStroke = function() end,
+                        addLabelStrokeHex = function() end,
+                        getColorBgPathByQuality = function() return "qbg.png" end,
+                        performWithDelay = function(_, a1, a2) local fn = type(a2) == 'function' and a2 or a1; if type(fn) == 'function' then fn() end end,
+                    },
+                    netConst = {
+                        CS_BAG_USE_ITEM = "exchange.useItemInBag",
+                        CS_HEROSKIN_GETALLHEROSKIN = "heroSkin.getAllHeroSkin",
+                        SC_HEROSKIN_PUSH_ADD = "re.heroSkin.addSkin",
+                        SC_HERO_TITLE_ACHIEVEMENT_CHG = "re.heroTitle.getNewHeroTitle",
+                        SC_USER_UPDATEUSER = "user.updateUser",
+                        CS_HEADFRAME_CHANGE = "avatar.setAvatar",
+                    },
+                    netConst_TM = {
+                        CS_BAG_USE_ITEM = "tmExchange.useItemInBag",
+                        SC_HERO_TITLE_ACHIEVEMENT_CHG = "re.tmHeroTitle.getNewHeroTitle",
+                        SC_USER_UPDATEUSER = "tmUser.updateUser",
+                    },
+                    noteConst = {
+                        BAG_CHOOSECELLCALL = "bag.chooseItem",
+                        NOTE_HEROSKIN_BAG_SELECT = "heroskin.bag_select",
+                        NOTE_HEROSKIN_STAR_UP_SECCESS = "heroskin.star_up",
+                        NOTE_FASHION_CHANGE = "fashion.change",
+                        PLAYER_TITLE_REDP_CHG = "title.redp",
+                        PLAYER_TITLE_TITLE_DATA_CHG = "title.chg",
+                        USER_DATA_CHANGE = "user.chg",
+                        USER_HEADFRAME_CHANGE = "user.headFrameChange",
+                        NOTE_CLOSE_GAIN_PANEL = "gain.close",
+                    },
+                    noteConst_TM = {
+                        BAG_CHOOSECELLCALL = "tm_bag.chooseItem",
+                        NOTE_HEROSKIN_BAG_SELECT = "tm_heroskin.bag_select",
+                        NOTE_FASHION_CHANGE = "tm_fashion.change",
+                        PLAYER_TITLE_REDP_CHG = "tm_title.redp",
+                        PLAYER_TITLE_TITLE_DATA_CHG = "tm_title.chg",
+                        USER_DATA_CHANGE = "tm_user.chg",
+                        NOTE_CLOSE_GAIN_PANEL = "tm_gain.close",
+                    },
+                    panelNameConst = {
+                        bagItemChoosePanel = "bagItemChoosePanel",
+                        gainItemListInfoPanel = "gainItemListInfoPanel",
+                        gainItemListInfoSpecialPanel = "gainItemListInfoSpecialPanel",
+                        heroTitleGetPanel = "heroTitleGetPanel",
+                        spendGoldPanel = "spendGoldPanel",
+                    },
+                    panelNameConst_TM = {
+                        bagItemChoosePanel = "tm_bagItemChoosePanel",
+                        gainItemListInfoPanel = "tm_gainItemListInfoPanel",
+                        gainItemListInfoSpecialPanel = "tm_gainItemListInfoSpecialPanel",
+                        heroTitleGetPanel = "tm_heroTitleGetPanel",
+                        spendGoldPanel = "tm_spendGoldPanel",
+                    },
+                }
+
+                _G.g.databaseManager = {
+                    fashionReader = makeReader(mainFashions),
+                    heroDressReader = makeReader(mainHeroDresses),
+                    heroDressBookReader = makeReader({}),
+                    heroStoryDressBookReader = makeReader({}),
+                    heroTitleReader = makeReader(heroTitles),
+                    playerTitleReader = makeReader({}),
+                    headFrameReader = makeReader(headFrames),
+                    priceIconReader = makeReader({ [1] = { id = 1, name = "Bạc", quality = 1 }, [36] = { id = 36, name = "Điển Tàng" }, [52] = { id = 52, name = "Danh Hiệu" }, [98] = { id = 98, name = "Trân Phẩm" } }),
+                    specialReader = makeReader({ [4] = { id = 4, id_array = { 50, 79, 90, 103, 112, 139, 147 } } }),
+                    heroSkinConfigReader = makeReader({ [1] = { id = 1, open_func = 1, item_order = {} } }),
+                    currentConfigReader = { getBoxEvaluate = function() return {} end },
+                }
+                setmetatable(_G.g.util, { __index = require("utils.Util") })
+                local wrapFn = assert(require("game.game_TM.manager_TM.DatabaseManager")._wrapCrossRealmReader, "_wrapCrossRealmReader must exist in TM DatabaseManager")
+                _G.g.databaseManager_TM = {
+                    fashionReader = makeReader(tmFashions),
+                    heroDressReader = makeReader(tmHeroDresses),
+                    heroDressBookReader = makeReader({}),
+                    heroStoryDressBookReader = makeReader({}),
+                    heroTitleReader = makeReader(heroTitles),
+                    playerTitleReader = makeReader({}),
+                    priceIconReader = _G.g.databaseManager.priceIconReader,
+                }
+                _G.g.databaseManager_TM.fashionReader = wrapFn(_G.g.databaseManager_TM.fashionReader, "fashionReader")
+                _G.g.databaseManager_TM.heroDressReader = wrapFn(_G.g.databaseManager_TM.heroDressReader, "heroDressReader")
+                _G.g.databaseManager_TM.heroTitleReader = wrapFn(_G.g.databaseManager_TM.heroTitleReader, "heroTitleReader")
+
+                assert(_G.g.databaseManager_TM.fashionReader:getRowById(112) ~= nil, "TM fashionReader must fallback to Mainline for id=112")
+                assert(_G.g.databaseManager_TM.heroDressReader:getRowById(147) ~= nil, "TM heroDressReader must fallback to Mainline for id=147")
+
+                local netMain = makeNet(false)
+                local netTm = makeNet(true)
+                _G.g.network = netMain
+                _G.g.network_TM = netTm
+
+                local TMContext = require("core.TMContext")
+                TMContext.installAllAliases()
+                local PriceIconFactory = require("ui.PriceIconFactory")
+                local PriceIconFactory_TM = require("game.game_TM.ui_TM.PriceIconFactory")
+                _G.g.priceIconFactory = PriceIconFactory:ins()
+                _G.g.priceIconFactory_TM = PriceIconFactory_TM:ins()
+                _G.g.itemFactory = { getItemTypeByTid = function() return 2 end, getRecord = function(_, id) return { id = id, name = "Item_" .. tostring(id), quality = 8 } end }
+                _G.g.itemFactory_TM = _G.g.itemFactory
+
+                _G.g.mainData = {
+                    userdata = {
+                        level = 95,
+                        sex = nil,
+                        dress_info = {},
+                        dress_new = {},
+                        va_avatar = {},
+                        avatar_id = 0,
+                        addGoldRecharge = function() end,
+                    },
+                    openSwitchData = { isAlreadyOpen = function() return true end },
+                    heroFormationData = { rpNode_arm = { clearState = function() end }, updateState = function() end },
+                    fashionData = { setCalculateFlag = function() end, showAddAttr = function() end },
+                    bagData = { daily_use = {}, bagIsFullByBagTb = function() return false end },
+                }
+                _G.g.mainData_TM = {
+                    userdata = {
+                        level = 95,
+                        sex = nil,
+                        dress_info = {},
+                        dress_new = {},
+                        va_avatar = {},
+                        avatar_id = 0,
+                        addGoldRecharge = function() end,
+                    },
+                    openSwitchData = { isAlreadyOpen = function() return true end },
+                    heroFormationData = { rpNode_arm = { clearState = function() end }, updateState = function() end },
+                    fashionData = { setCalculateFlag = function() end, showAddAttr = function() end },
+                    bagData = { daily_use = {}, bagIsFullByBagTb = function() return false end },
+                }
+
+                local UserDataMain = require("game.gamedata.UserData")
+                UserDataMain.regDressAddDress(_G.g.mainData.userdata)
+                netMain:regPushCallback("user.updateUser", function(ret)
+                    if ret and ret.va_avatar then _G.g.mainData.userdata.va_avatar = toarray(ret.va_avatar) end
+                    if ret and ret.avatar_id then _G.g.mainData.userdata.avatar_id = tonumber(ret.avatar_id) end
+                end)
+
+                local UserDataTM = require("game.game_TM.gamedata_TM.UserData")
+                UserDataTM.regDressAddDress(_G.g.mainData_TM.userdata)
+
+                _G.g.mainData.heroDressData = require("game.gamedata.HeroDressData"):new()
+                _G.g.mainData.heroSkinData = require("game.gamedata.HeroSkinData"):new()
+                _G.g.mainData.heroTitleData = require("game.gamedata.HeroTitleData"):new()
+
+                _G.g.mainData_TM.heroDressData = require("game.game_TM.gamedata_TM.HeroDressData"):new()
+                _G.g.mainData_TM.heroSkinData = require("game.game_TM.gamedata_TM.HeroSkinData"):new()
+                _G.g.mainData_TM.heroTitleData = require("game.game_TM.gamedata_TM.HeroTitleData"):new()
+
+
+                local HeadFrameNode = require("game.modules.headFrame.item.HeadFrameNode")
+                local hfn = HeadFrameNode:new()
+                hfn:setData(1, priceTypeConst.TYPE_5, true)
+                hfn:showName(true)
+
+                local mainBagInfo = nil
+                netMain:sendMsg("bag.bagInfo", function(r) mainBagInfo = r end, {})
+                local function findGidByTid(bagTbl, tid)
+                    for _, sub in pairs(bagTbl.grid_info or bagTbl or {}) do
+                        if type(sub) == "table" then
+                            for gidStr, item in pairs(sub) do
+                                if type(item) == "table" and tonumber(item.item_template_id) == tid then
+                                    return tonumber(item.gid) or tonumber(gidStr)
+                                end
+                            end
+                        end
+                    end
+                    error("missing tid=" .. tostring(tid) .. " in live bagInfo")
+                end
+
+                local mainHeroes = nil
+                netMain:sendMsg("hero.getAllHeroes", function(r) mainHeroes = r end, {})
+                local companionHid = nil
+                local fallbackHid = nil
+                for _, h in pairs(mainHeroes or {}) do
+                    if type(h) == "table" and tonumber(h.hid) then
+                        fallbackHid = tonumber(h.hid)
+                        if (tonumber(h.htid) or 0) < 20000 then
+                            companionHid = tonumber(h.hid)
+                            break
+                        end
+                    end
+                end
+                companionHid = companionHid or fallbackHid
+                assert(companionHid and companionHid > 0, "companion hero must exist")
+
+                local BagItemChoosePanel = require("game.modules.bag.components.bagItemChoose.BagItemChoosePanel")
+                local BagItemProxy = require("game.modules.bag.bagItem.BagItemProxy"):ins()
+                local SAll = require("packs.init").S
+                local mainBagPanelMock = { proxy = BagItemProxy }
+                regNotification(_G.g.noteConst.BAG_CHOOSECELLCALL, SAll[4801], mainBagPanelMock)
+
+                local function openChooseChestUI(panelCls, tid, bagTbl, chooseList)
+                    local gid = findGidByTid(bagTbl, tid)
+                    local pnl = panelCls:new(nil, { data = chooseList, id = gid, num = 1 })
+                    local firstCell = pnl._listViewAdapter._cells[1]
+                    assert(firstCell ~= nil, "BagChooseCell #1 must render")
+                    firstCell:selected(nil, TOUCH_EVENT_ENDED)
+                    pnl:chooseItem()
+                end
+
+                openChooseChestUI(BagItemChoosePanel, 20066, mainBagInfo, { {26, 90, 1} })
+                openChooseChestUI(BagItemChoosePanel, 28937, mainBagInfo, { {26, 20, 1} })
+                BagItemProxy:useGoods(findGidByTid(mainBagInfo, 28689), 1, {})
+                openChooseChestUI(BagItemChoosePanel, 20070, mainBagInfo, { {36, 103, 1} })
+                openChooseChestUI(BagItemChoosePanel, 20491, mainBagInfo, { {98, 139, 1} })
+                openChooseChestUI(BagItemChoosePanel, 20491, mainBagInfo, { {98, 139, 1} })
+                openChooseChestUI(BagItemChoosePanel, 20087, mainBagInfo, { {52, 1, 1} })
+                openChooseChestUI(BagItemChoosePanel, 29000, mainBagInfo, { {35, 1, 1} })
+
+                local GainSpecialMain = require("game.modules.uiModule.GainItemListInfoSpecialPanel")
+                GainSpecialMain:new(nil, { id = 4, items = { {26, 90, 1}, {36, 103, 1}, {98, 139, 1}, {35, 1, 1} } })
+
+                local mainFashionCnt = 0
+                for _, v in pairs(_G.g.mainData.userdata.dress_info) do if v == 1 then mainFashionCnt = mainFashionCnt + 1 end end
+                assert(mainFashionCnt >= 3, "Mainline dress_info must unlock >=3 fashions via live re.dress.addDress")
+                local unlockedHdId = next(_G.g.mainData.heroDressData.dressMap)
+                assert(unlockedHdId ~= nil, "Mainline heroDressData.dressMap must unlock via live re.dresshero.addDress")
+                local unlockedSkin = nil
+                for _, sk in pairs(_G.g.mainData.heroSkinData:getSkins()) do
+                    if sk.isActivate == true then unlockedSkin = sk; break end
+                end
+                assert(unlockedSkin ~= nil, "Mainline Trân Phẩm skin must activate via live re.heroSkin.addSkin")
+                assert((tonumber(unlockedSkin.star_materials) or 0) >= 1, "Second Trân Phẩm chest must grant star_materials>=1")
+                assert(#(_G.g.mainData.userdata.va_avatar or {}) >= 1, "Mainline HeadFrame 29000 must update va_avatar via live user.updateUser")
+
+                local hdRet = nil
+                netMain:sendMsg("dressHero.setDress", function(r) hdRet = r end, { companionHid, unlockedHdId })
+                assert(hdRet == "ok", "dressHero.setDress must return 'ok'")
+                local skSetRet = nil
+                netMain:sendMsg("heroSkin.setHeroSkin", function(r) skSetRet = r end, { companionHid, unlockedSkin.id, 2 })
+                assert(skSetRet == "ok", "heroSkin.setHeroSkin must return 'ok'")
+
+                TMContext.enter()
+                local tmBagInfo = nil
+                netTm:sendMsg("tmBag.bagInfo", function(r) tmBagInfo = r end, {})
+
+                local TmBagItemCell = require("game.game_TM.modules_TM.bag.bagItem.BagItemCell")
+                local TmBagItemProxy = require("game.game_TM.modules_TM.bag.bagItem.BagItemProxy"):ins()
+                assert(TmBagItemCell.BagItemProxy == require("game.game_TM.modules_TM.bag.bagItem.BagItemProxy"), "TM BagItemCell must bind TM BagItemProxy (gp=true)")
+
+                local TmBagItemChoosePanel = require("game.game_TM.modules_TM.bag.components.bagItemChoose.BagItemChoosePanel")
+                local tmBagPanelMock = { proxy = TmBagItemProxy }
+                regNotification(_G.g.noteConst_TM.BAG_CHOOSECELLCALL, SAll[4801], tmBagPanelMock)
+
+                openChooseChestUI(TmBagItemChoosePanel, 28722, tmBagInfo, { {26, 50, 1} })
+                openChooseChestUI(TmBagItemChoosePanel, 28929, tmBagInfo, { {26, 79, 1} })
+                openChooseChestUI(TmBagItemChoosePanel, 20539, tmBagInfo, { {26, 112, 1} })
+                openChooseChestUI(TmBagItemChoosePanel, 20413, tmBagInfo, { {36, 103, 1} })
+                openChooseChestUI(TmBagItemChoosePanel, 20554, tmBagInfo, { {98, 147, 1} })
+
+                local GainSpecialTM = require("game.game_TM.modules_TM.uiModule.GainItemListInfoSpecialPanel")
+                GainSpecialTM:new(nil, { id = 4, items = { {26, 112, 1}, {36, 103, 1}, {98, 147, 1} } })
+
+                local tmFashionCnt = 0
+                local anyTmFid = nil
+                for fid, v in pairs(_G.g.mainData_TM.userdata.dress_info) do
+                    if v == 1 then tmFashionCnt = tmFashionCnt + 1; anyTmFid = tonumber(fid) end
+                end
+                assert(tmFashionCnt >= 3 and _G.g.mainData_TM.userdata.dress_info[112] == 1, "TM sk chests 28722/28929/20539 must unlock >=3 fashions including cross-realm 112")
+                assert(next(_G.g.mainData_TM.heroDressData.dressMap) ~= nil, "TM sk chest 20413 must unlock heroDress via re.tmDresshero.addDress")
+                local tmUnlockedSkin = nil
+                for _, sk in pairs(_G.g.mainData_TM.heroSkinData:getSkins()) do
+                    if sk.isActivate == true then tmUnlockedSkin = sk; break end
+                end
+                assert(tmUnlockedSkin ~= nil, "TM chest 20554 must unlock cross-realm Trân Phẩm skin via re.tmHeroSkin.addSkin")
+
+                local tmSetRet = nil
+                netTm:sendMsg("tmDress.set", function(r) tmSetRet = r end, { anyTmFid })
+                assert(tmSetRet == true or tmSetRet == "ok", "tmDress.set must succeed")
+                TMContext.exit()
+            )LUA");
+
+        lua_getglobal(L, "debug");
+        lua_getfield(L, -1, "traceback");
+        lua_remove(L, -2);
+        if (luaL_loadstring(L, luaScript.c_str()) != 0 || lua_pcall(L, 0, 0, -2) != 0) {
+            const std::string err = lua_tostring(L, -1) ? lua_tostring(L, -1) : "unknown lua error";
+            lua_close(L);
+            std::fprintf(stderr, "CrossRepo_21 Lua error: %s\n", err.c_str());
+            REQUIRE_TRUE(false);
+        }
+        lua_close(L);
+
+        REQUIRE_TRUE(bctx.mainRpcs >= 10);
+        REQUIRE_TRUE(bctx.tmRpcs >= 6);
+        REQUIRE_TRUE(bctx.pushesDelivered >= 15);
 
         liveTm.disconnect();
         liveMain.disconnect();

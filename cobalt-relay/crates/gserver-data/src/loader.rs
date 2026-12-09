@@ -572,9 +572,22 @@ impl GameDataStore {
         crate::item_direct::lookup_direct_item_reward(tid)
     }
 
+    /// Realm-aware lookup for an embedded `item_direct` (`is_tm = false`) or
+    /// `timeMachine_item_direct` (`is_tm = true`) chest / choose-box.
+    pub fn lookup_direct_item_reward_for_realm(
+        &self,
+        tid: u32,
+        is_tm: bool,
+    ) -> Option<&'static crate::item_direct::DirectItemRewardEntry> {
+        crate::item_direct::lookup_direct_item_reward_for_realm(tid, is_tm)
+    }
+
     /// Checks whether an `item_tid` exists in either the exported item tables or embedded consts.
     pub fn contains_item_tid(&self, item_tid: u32) -> bool {
-        if is_valid_item_tid(item_tid) || crate::item_direct::lookup_direct_item_reward(item_tid).is_some() {
+        if is_valid_item_tid(item_tid)
+            || crate::item_direct::lookup_direct_item_reward_for_realm(item_tid, false).is_some()
+            || crate::item_direct::lookup_direct_item_reward_for_realm(item_tid, true).is_some()
+        {
             return true;
         }
         if let Some(dir) = &self.export_dir {

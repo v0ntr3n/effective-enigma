@@ -2339,10 +2339,7 @@ g.moduleManager.open(j.halidomAndGemTip,{item=d.item,title=lang("ui_5152")})retu
 r)end elseif d.hid then local s=k.heroReader:getRowById(d.hid)if s.is_show==1 then g.moduleManager.open(j.heroInfoTips,{
 hid=d.hid,isNotOpenOtherModule=d.isNotOpenOtherModule})else g.alertSuspend:showAlert(lang("hero_no_open"))end return
 elseif d.rewardType then local t=i:new(d,b)g.layerManager.tipsLayer:addChild(t)elseif d.fashionId then g.moduleManager.open(
-j.fashionInfoPanel,d.fashionId)elseif not a._isTM and d.heroSkinId then g.moduleManager.open(g.panelNameConst.heroSkinPreviewPanel,
-d.heroSkinId)elseif d.heroDressId then if g.databaseManager.heroDressReader:getRowById(d.heroDressId).is_heroStory==1
-then g.moduleManager.open(g.panelNameConst.heroStoryDressInfoPanel,d.heroDressId)else g.moduleManager.open(g.panelNameConst.heroDressInfoPanel,
-d.heroDressId)end elseif d.heroTitleId then g.moduleManager.open(j.heroTitleInfoPanel,d.heroTitleId)elseif d.babelTowerItemId
+j.fashionInfoPanel,d.fashionId)elseif d.heroSkinId then local pnc=a._isTM and g.panelNameConst_TM or g.panelNameConst g.moduleManager.open(pnc.heroSkinPreviewPanel or g.panelNameConst.heroSkinPreviewPanel,d.heroSkinId)elseif d.heroDressId then local dbm=a._isTM and g.databaseManager_TM or g.databaseManager local pnc=a._isTM and g.panelNameConst_TM or g.panelNameConst local row=dbm.heroDressReader:getRowById(d.heroDressId)if row and row.is_heroStory==1 then g.moduleManager.open(pnc.heroStoryDressInfoPanel or g.panelNameConst.heroStoryDressInfoPanel,d.heroDressId)else g.moduleManager.open(pnc.heroDressInfoPanel or g.panelNameConst.heroDressInfoPanel,d.heroDressId)end elseif d.heroTitleId then g.moduleManager.open(j.heroTitleInfoPanel,d.heroTitleId)elseif d.babelTowerItemId
 then g.moduleManager.open(j.bagTowerItemTip,{tid=d.babelTowerItemId})elseif d.twinsBattleItem then g.moduleManager.open(
 g.panelNameConst.twinsBattleItemTipsInfoPanel,{item=d.twinsBattleItem})end end end if a._isTM and type(d)=="table"and d.item
 and g.itemConsts.ITEM_TYPE_TIME_MACHINE_WARE_HOUSE==d.item.tempItemType and d.item.dbItem["meaning_id"][1][1]==4 then

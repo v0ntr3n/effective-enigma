@@ -1,9 +1,7 @@
 local _P=require("packs.init")local _R=_P.r local _A=_P.a local _B=_P.b local _PS=package.seeall local _SU=_P.su local
 _RM=_P.rm local _RS=_P.rs local _RC=_P.rc local _RU=_P.ru _R("game/struct/fashionIcon/FashionIcon",function(...)module(
 ...,_SU"BaseUI",_PS)_B(_M,"createInstance",199)function ctor(a,b,...)super.ctor(a,b,...)a:initlayout()end function
-initlayout(a)a:addImage()a:addLabelName()end function setData(a,b,c)a.record=g.databaseManager.fashionReader:getRowById(
-b)a._frame=g.util:getColorBgPathByQuality(a.record["quality"])a.iconQuality:loadTexture(a._frame)a.icon:loadTexture(
-string.format("%s%s.png",g.resPathConst.Icon,a.record["icon"][g.mainData.userdata.sex]))a:setType(c)end function
+initlayout(a)a:addImage()a:addLabelName()end function setData(a,b,c)a.record=g.databaseManager.fashionReader:getRowById(b)if not a.record then return end local sx=g.mainData and g.mainData.userdata and tonumber(g.mainData.userdata.sex)or 1 if sx~=1 and sx~=2 then sx=1 end local ic=type(a.record["icon"])=="table"and(a.record["icon"][sx]or a.record["icon"][1])or a.record["icon"]a._frame=g.util:getColorBgPathByQuality(a.record["quality"]or 1)a.iconQuality:loadTexture(a._frame)if ic then a.icon:loadTexture(string.format("%s%s.png",g.resPathConst.Icon,ic))end a:setType(c)end function
 addImage(a)a.iconQuality=ImageView:create()a.iconQuality:ignoreContentAdaptWithSize(false)a:addChild(a.iconQuality)a.
 icon=ImageView:create()a.icon:ignoreContentAdaptWithSize(false)a:addChild(a.icon)a:setSize(CCSize(g.
 itemIconSizeTypeConst.ITEM_ICON_TYPE_100,g.itemIconSizeTypeConst.ITEM_ICON_TYPE_100))a._iconSize=g.itemIconSizeTypeConst

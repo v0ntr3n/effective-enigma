@@ -1430,9 +1430,9 @@ or a._type==DecomposeConst.BUTTON_COMPOSE_TREASURE or a._type==DecomposeConst.BU
 DecomposeConst.BUTTON_REFINERY_PET or a._type==DecomposeConst.BUTTON_REFINERY_GOD or a._type==DecomposeConst.BUTTON_REFINERY_GOD_ANIMAL
 or a._type==DecomposeConst.BUTTON_REFINERY_BROCHURE or a._type==DecomposeConst.BUTTON_REFINERY_YANWU then g.moduleManager.open(
 g.panelNameConst.refinerySelectPanel,a._type)else g.moduleManager.open(g.panelNameConst.rebornSelectPanel,a._type)end
-end S[7244]=function(a)a.redPoints={}local b=a.redPoints local c=g.mainData.playerTitleData.redPoints.playerTitle for d=
-1,3 do b[d]=AdRpNode:new()b[d]:setLeafCheckCallback(function()local b=false for c,e in ipairs(a.typeMap[d])do local f=a.titleData[
-e]if(f.data>=1)and f.time==0 then b=true break end end return b end)c:addChild(b[d])end end S[7245]=function(a)if a._isAotoWash
+end S[7244]=function(a)a.redPoints={}local b=a.redPoints local ptd=g.mainData and g.mainData.playerTitleData local c=ptd and ptd.redPoints and ptd.redPoints.playerTitle for d=
+1,3 do b[d]=AdRpNode:new()b[d]:setLeafCheckCallback(function()local b=false for c,e in ipairs(a.typeMap[d]or{})do local f=a.titleData[
+e]if f and(f.data>=1)and f.time==0 then b=true break end end return b end)if c then c:addChild(b[d])end end end S[7245]=function(a)if a._isAotoWash
 then g.alertSuspend:showAlert(lang("translate_3907"))return end if a.haveHighQuality then local b={cancelCb=nil,sureCb=
 function()a._proxy:soulStoneXiLian(a._item,nil)end,tip1=lang("translate_3685"),tip2="",spendNum=0,title=lang("friend_20"),
 cancelBtnText=lang("friend_19"),sureBtnText=lang("friend_18")}g.moduleManager.open(g.panelNameConst.spendGoldPanel,b)

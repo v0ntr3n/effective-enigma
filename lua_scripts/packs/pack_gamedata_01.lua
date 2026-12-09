@@ -863,13 +863,7 @@ end return b end function checkRedPoint(a,b)if not b and not a.isok then return 
 do if e:checkRedPoint()then c=true end end sendNotification(g.menuConst_TM.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst_TM.MAIN_MENU_GREAT_SEAL,
 isShow=c})end end)_R("game/game_TM/gamedata_TM/HeroDressData",function(...)module(...,_SC"BindableData",_PS)
 FormationTipUtil=_RT"heroFormation.FormationTipUtil"dressMap=nil _heroDressData=nil _suitData=nil attrMap=nil outputMap=
-nil giftMap=nil _B(_M,"ctor",4755,"parseData",5755)function regPush(a)local b=function(b)for c,d in pairs(b)do d=
-tonumber(d)if(a.dressMap[d])then local e=g.databaseManager_TM.heroDressReader:getRowById(d)g.rewardManager_TM:addRewardsByFixTb(
-e["recycle_res"],false)g.alertSuspend:showAlert(lang("translate_4329"))else a.dressMap[d]=true a.dress_new[d]=true a.heroDressNew
-=not a.heroDressNew a:onGetHeroDress(d)AudioEngine.playEffectByID(428)end end end g.network:ins():regPushCallback(
-"re.tmDresshero.addDress",b,true)end function toString(a)return"HeroDressData"end _B(_M,"initBookData",8329,
-"_calculateAttr",8012)function _addHeroDressBookBonus(a,b)local c=a._heroDressData[b].bookId local d=g.databaseManager.heroDressReader:getRowById(
-b)local e=d.is_heroStory==1 local f=e and g.databaseManager.heroStoryDressBookReader or g.databaseManager.heroDressBookReader
+nil giftMap=nil _B(_M,"ctor",4755,"parseData",5755)local _hddCtor=ctor function ctor(a,...)_hddCtor(a,...)a.dressMap={}a.dress_new={}a._heroDressData={}a._suitData={}a.point=0 a:regPush()end function regPush(a)if a._isInitPush then return end a._isInitPush=true local b=function(b)a.dressMap=a.dressMap or{}a.dress_new=a.dress_new or{}for c,d in pairs(b)do d=tonumber(d)if d then if(a.dressMap[d])then local e=g.databaseManager_TM.heroDressReader:getRowById(d)if e and e["recycle_res"]then g.rewardManager_TM:addRewardsByFixTb(e["recycle_res"],false)end g.alertSuspend:showAlert(lang("translate_4329"))else a.dressMap[d]=true a.dress_new[d]=true a.heroDressNew=not a.heroDressNew a:onGetHeroDress(d)AudioEngine.playEffectByID(428)end end end end (g.network_TM or g.network):ins():regPushCallback("re.tmDresshero.addDress",b,true)end function toString(a)return"HeroDressData"end _B(_M,"initBookData",8329,"_calculateAttr",8012)function _addHeroDressBookBonus(a,b)if not a._heroDressData or not a._heroDressData[b]then return end local c=a._heroDressData[b].bookId local d=g.databaseManager_TM.heroDressReader:getRowById(b)local e=d.is_heroStory==1 local f=e and g.databaseManager.heroStoryDressBookReader or g.databaseManager.heroDressBookReader
 local h=f:getRowById(c)local i=e and h["heroStory_dress_tid"]or h["heroDress_tid"]local j=0 local k={}local l={}local m={}
 for n,o in ipairs(i)do local p=a._heroDressData[o].isHave if(p)then j=j+1 end if(b==o)and(not e)then a:_addAttrs(h[
 "attr"..n],k)a:_addAttrs(h["attr"..n],a.attrMap)end end if(j==#i)then a:_addAttrs(h[e and"book_attr"or"suit_attr"],k)if
@@ -1445,20 +1439,7 @@ isShow)sendNotification(g.menuConst_TM.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menu
 isShow})end function creatRpNode(self)self.rpNode_root=RpNode:new()self.rpNode_root:setRootChangeCallback(function(b)
 self:onRpNodeRootChange(b)end)self.rpNode_arm=RpNode:new()self.rpNode_arm:setLeafCheckCallback(function()return self:getPositionRpState()
 end)self.rpNode_root:addChild(self.rpNode_arm)self.rpNode_root:getState()end function getMoraleCalculateData(self)return
-MoraleCalculateData:ins()end end end,true)_R("game/game_TM/gamedata_TM/HeroSkinData",function(...)module(...,_SC
-"BindableData",_PS)HeroSkinItem=_RS"item.HeroSkinItem"AttrConst=_RC"AttrConst"isInitPush=nil _B(_M,"ctor",950,
-"methodName",2)function parseData(a,b)a.skinMap=a:_initHeroSkin()a.skinMapNew={}local c=toarray(b)for d,e in pairs(c)do
-if type(e)=="table"and e["skin_id"]and a.skinMap[e["skin_id"]]then a.skinMap[e["skin_id"]]:setData(e)end end a:checkRedPoint()
-if not a.isInitPush then a:regPush()end end function regPush(a)local gTbl=rawget(_G,"g")or g local tmNet=type(gTbl)==
-"table"and rawget(gTbl,"netConst_TM")or nillocal mt=type(tmNet)=="table"and getmetatable(tmNet)or nil local store=type(
-mt)=="table"and rawget(mt,"__const_store")or nil local cmd=(type(store)=="table"and rawget(store,"SC_HEROSKIN_PUSH_ADD"))
-or(type(tmNet)=="table"and rawget(tmNet,"SC_HEROSKIN_PUSH_ADD"))or nil local ctx=rawget(_G,"TMContext")local mainNet=ctx
-and ctx.getMain and ctx.getMain("netConst")or nil local mainCmd=(type(mainNet)=="table"and mainNet.SC_HEROSKIN_PUSH_ADD)
-or"re.heroSkin.addSkin"if type(cmd)=="string"and cmd~=""and cmd~=mainCmd then local b=function(b)for c,d in pairs(b)do d
-=tonumber(d)local e=a.skinMap[d]if e then e:setActivate(true)end a.skinMapNew[d]=true AudioEngine.playEffectByID(428)end
-a:checkRedPoint()end local net=g.network:ins()if not(type(net.hasPushCallback)=="function"and net:hasPushCallback(cmd))
-then net:regPushCallback(cmd,b,false)end end a.isInitPush=true end _B(_M,"_initHeroSkin",6245)function getSkinById(a,b)
-return a.skinMap[b]end function getSkins(a)return a.skinMap end function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_246}
+MoraleCalculateData:ins()end end end,true)_R("game/game_TM/gamedata_TM/HeroSkinData",function(...)module(...,_SC"BindableData",_PS)HeroSkinItem=_RS"item.HeroSkinItem"AttrConst=_RC"AttrConst"isInitPush=nil function ctor(a)super.ctor(a)a.skinMap=setmetatable({},{__index=function(_,k)local m=a:_ensureSkinMap()return rawget(m,k)end})a.skinMapNew={}a.attrMap={}a:regPush()end function _ensureSkinMap(a)if type(a.skinMap)~="table"or getmetatable(a.skinMap)~=nil or next(a.skinMap)==nil then a.skinMap=a:_initHeroSkin()end return a.skinMap end function methodName(a)return"tmHeroSkin.getAllHeroSkin"end function parseData(a,b)a.skinMap=a:_initHeroSkin()a.skinMapNew={}local c=toarray(b)for d,e in pairs(c)do if type(e)=="table"and e["skin_id"]and a.skinMap[e["skin_id"]]then a.skinMap[e["skin_id"]]:setData(e)end end a:checkRedPoint()if not a.isInitPush then a:regPush()end end function regPush(a)if a.isInitPush then return end local b=function(b)a:_ensureSkinMap()for c,d in pairs(b)do local sid=tonumber(c)if type(d)=="number"then sid=tonumber(d)end local e=sid and a.skinMap[sid]if not e and sid then local r=(g.databaseManager_TM or g.databaseManager).heroDressReader:getRowById(sid)if r and r.dress_type==4 then e=HeroSkinItem:new()e:setDBItem(r)a.skinMap[sid]=e end end if e then local wasAct=e.isActivate e:setActivate(true)if not wasAct then a.skinMapNew[sid]=true end if type(d)=="table"and d.num~=nil then e:setStarNum(d.num)end AudioEngine.playEffectByID(428)end end a:checkRedPoint()end (g.network_TM or g.network):ins():regPushCallback("re.tmHeroSkin.addSkin",b,true)a.isInitPush=true end function _initHeroSkin(a)local b={}local rdr=g.databaseManager_TM.heroDressReader local c=rdr:getAllIds()local seen={}for _,e in ipairs(c)do seen[e]=true local f=rdr:getRowById(e)if f and f.dress_type==4 then local h=HeroSkinItem:new()h:setDBItem(f)b[e]=h end end if g.databaseManager and g.databaseManager.heroDressReader then for _,e in ipairs(g.databaseManager.heroDressReader:getAllIds())do if not seen[e]then local f=g.databaseManager.heroDressReader:getRowById(e)if f and f.dress_type==4 then local h=HeroSkinItem:new()h:setDBItem(f)b[e]=h end end end end return b end function getSkinById(a,b)return a:_ensureSkinMap()[b]end function getSkins(a)return a:_ensureSkinMap()end function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_246}
 end _B(_M,"isFunctionOpen",267)function isOpen(a,b)do return false end if g.SDKUtil.getAppleReviewState()then return
 false end if g.mainData_TM.userdata.level>=g.databaseManager.heroSkinConfigReader:getRowById(1).open_func and g.mainData_TM.openSwitchData:isAlreadyOpen(
 g.openSwitchConst.NODE_246)then return true end if b then g.alertSuspend:showAlert(lang("translate_4260"))end return
@@ -1467,23 +1448,18 @@ getSkinsNew(a)return a.skinMapNew end function getRedState(a)if not a:isOpen()th
 then return true end for b,c in pairs(a.skinMap or{})do if c.isActivate and c:isSkinCanLevelUp()then return true end end
 return false end function checkRedPoint(a)local gTbl=rawget(_G,"g")or g local mc=(type(gTbl)=="table"and rawget(gTbl,
 "menuConst_TM"))or g.menuConst sendNotification(mc.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=mc.MAIN_MENU_WUJIANG,isShow=a:getRedState()})
-end end)_R("game/game_TM/gamedata_TM/HeroTitleData",function(...)module(...,_SC"BindableData",_PS)AdRpNode=_RS
-"redPoint.AdRpNode"_B(_M,"ctor",3683)function toString(a)return"heroTitleData_TM"end _BT(_M,"methodName",311)function
+end end)_R("game/game_TM/gamedata_TM/HeroTitleData",function(...)module(...,_SC"BindableData",_PS)AdRpNode=_RS"redPoint.AdRpNode"_B(_M,"ctor",3683)local _htdCtor=ctor function ctor(a,...)_htdCtor(a,...)a.titleData=setmetatable({},{__index=function(_,k)a:_ensureTitleMap()return rawget(a.titleData,k)end})a:_regTitlePush()end function _regTitlePush(a)if a._isInitPush then return end a._isInitPush=true (g.network_TM or g.network):regPushCallback(g.netConst_TM.SC_HERO_TITLE_ACHIEVEMENT_CHG,function(b)a:onGetTitle(b)end,true)end function _ensureTitleMap(a)if getmetatable(a.titleData)~=nil or next(a.titleData)==nil then a.titleData={}a:parseData({})end end function toString(a)return"heroTitleData_TM"end _BT(_M,"methodName",311)function
 parseData(a,b)if type(b)~="table"then return end a.equipTitle={}for c,d in pairs(type(b.equipTitle)=="table"and b.equipTitle
 or{})do a.equipTitle[tonumber(c)]=d end a.equipAttrTitle={}for e,f in pairs(type(b.equipAttrTitle)=="table"and b.equipAttrTitle
 or{})do a.equipAttrTitle[tonumber(e)]=f end local h={}for i,j in pairs(type(b.titleData)=="table"and b.titleData or{})do
-h[tonumber(i)]=j end local k=g.databaseManager.heroTitleReader local l=k:getAllIds()local m={{},{},{}}for n,o in ipairs(
+h[tonumber(i)]=j end local k=(g.databaseManager_TM or g.databaseManager).heroTitleReader local l=k:getAllIds()local m={{},{},{}}for n,o in ipairs(
 l)do local p=k:getRowById(o)if h[o]then a.titleData[o]=h[o]a.titleData[o].data=1 a.titleData[o].titleSData=p a.titleData[
 o].attrMap=g.attrUtil:getAttrMap(p.equip_attr)if a.titleData[o].time~=0 then g.attrUtil:addAttrs(a.attrMap,p.open_attr)
 end else a.titleData[o]={time=0,data=0,titleSData=p,attrMap=g.attrUtil:getAttrMap(p.equip_attr)}end if m[p.type]==nil
 then m[p.type]={}end table.insert(m[p.type],o)end for q,r in pairs(a.equipTitle)do a.titleData[r].equipTitleId=q end for
-s,t in pairs(a.equipAttrTitle)do a.titleData[t].equipAttrTitleId=s end a.typeMap=m g.network:regPushCallback(g.netConst_TM.SC_HERO_TITLE_ACHIEVEMENT_CHG,
+s,t in pairs(a.equipAttrTitle)do a.titleData[t].equipAttrTitleId=s end a.typeMap=m (g.network_TM or g.network):regPushCallback(g.netConst_TM.SC_HERO_TITLE_ACHIEVEMENT_CHG,
 function(b)a:onGetTitle(b)end)a:createRedPTree()end _BT(_M,"createRedPTree",7244)_B(_M,"getAttr",1045,"getEquipAttrTb",
-3518,"getEquipAttr",5020,"getEquipData",3137)function onGetTitle(a,b)for c,d in pairs(b)do local e=tonumber(c)local f=d.num
-local h=a.titleData[e]if h.data==1 then else h.data=d.data if h.data>=1 then g.moduleManager.open(g.panelNameConst.heroTitleGetPanel,
-e)a.redPoints[h.titleSData.type]:refreshState()sendNotification(g.noteConst_TM.PLAYER_TITLE_REDP_CHG)end end if f>0 then
-g.alertSuspend:showAlert(lang("translate_1813"))g.mainData_TM.userdata:addGoldRecharge(f*h.titleSData.recycle[1][3])end
-end sendNotification(g.noteConst_TM.PLAYER_TITLE_TITLE_DATA_CHG)end _B(_M,"getFilterData",3723)_BT(_M,"isFunctionOpen",
+3518,"getEquipAttr",5020,"getEquipData",3137)function onGetTitle(a,b)a:_ensureTitleMap()for c,d in pairs(b)do local e=tonumber(c)local f=type(d)=="table"and(d.num or 0)or 0 local h=e and a.titleData[e]if h then if h.data~=1 then h.data=type(d)=="table"and(d.data or 1)or 1 if h.data>=1 then g.moduleManager.open(g.panelNameConst_TM.heroTitleGetPanel,e)if a.redPoints and a.redPoints[h.titleSData.type]then a.redPoints[h.titleSData.type]:refreshState()end sendNotification(g.noteConst_TM.PLAYER_TITLE_REDP_CHG)end end if f>0 and h.titleSData and h.titleSData.recycle and h.titleSData.recycle[1]then g.alertSuspend:showAlert(lang("translate_1813"))g.mainData_TM.userdata:addGoldRecharge(f*h.titleSData.recycle[1][3])end end end sendNotification(g.noteConst_TM.PLAYER_TITLE_TITLE_DATA_CHG)end _B(_M,"getFilterData",3723)_BT(_M,"isFunctionOpen",
 2273)end)_R("game/game_TM/gamedata_TM/HeroUnlockData",function(...)module(...,_SC"BindableData",_PS)function ctor(a)
 super.ctor(a)a.herosData={}g.network:regPushCallback("re.tmHeroBook.notify",function(b)a:updateList(b)sendNotification(g.menuConst_TM.NOTE_MAIN_MENU_SHOW_RED_POINT,{
 key=g.menuConst_TM.MAIN_MENU_WUJIANG,isShow=a:checkPoint()})end)end function parseData(a,b)a.herosData=toarray(b)

@@ -161,17 +161,14 @@ end function getGuideName(a)return"GainItemListInfoPanel"end end)_R("game/module
 function(...)module(...,_SM"uiModule.GainItemListBasePanel",_PS)function ctor(a,b,c)super.ctor(a,b)if type(c)~="table"
 then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:loadRes()a:_initBaseLayers()if c.items
 then a.specialID=c["id"]a._closeCb=c["closeCb"]a._isNotClick=c["isNotClick"]a.items=a:mergeRewards(c["items"])else a.items
-=a:mergeRewards(c)end a:_initLayout()a:setBlackBg()end function checkSpecialItem(a,b,c)if not a.specialID then c()return
-end local d=g.databaseManager.specialReader:getRowById(a.specialID)for e,f in ipairs(d["id_array"])do if b["data"][2]==f
-then local h=function()if a._ui then g.util:performWithDelay(a._ui,c,0.1)end end g.moduleManager.open(g.panelNameConst.gainSignalItemShowPanel,{
+=a:mergeRewards(c)end a:_initLayout()a:setBlackBg()end function checkSpecialItem(a,b,c)if not a.specialID then c()return end local sr=g.databaseManager and g.databaseManager.specialReader local d=sr and sr:getRowById(a.specialID)for e,f in ipairs(d and d["id_array"]or{})do if b["data"]and b["data"][1]==g.priceTypeConst.ITEM and b["data"][2]==f then local h=function()if a._ui then g.util:performWithDelay(a._ui,c,0.1)end end g.moduleManager.open(g.panelNameConst.gainSignalItemShowPanel,{
 type=g.priceTypeConst.ITEM,id=f,call_back=h,})return end end c()end function moveMotion(a,b)a._listViewAdapter:setTouchMovedEnabled(
 false)local c=function(b,c)a:checkSpecialItem(b,c)end local d=function()a:regGuide()a._listViewAdapter:setTouchMovedEnabled(
 true)g.util:performWithDelay(a,function()a:setOutSideClose(true,true)a:showInAppComment()end,0.15)end a:showItemsByStep(
-b,c,d,0.15)end function showItemsByStep(a,b,c,d,e)local f=function()a:_finishStepScroll(d)end local h=#b for i=1,h do b[
-i]:setVisible(false)end local j=function(b,c,d)b:setVisible(true)if a._isNotClick then b.iconItem:setTouchEnabled(false)
+b,c,d,0.15)end function showItemsByStep(a,b,c,d,e)local f=function()a:_finishStepScroll(d)end local h=b and#b or 0 if h==0 then f()return end for i=1,h do b[i]:setVisible(false)end local j=function(b,c,d)b:setVisible(true)if a._isNotClick then b.iconItem:setTouchEnabled(false)
 end local f=function()local a=UIEffectUtil:playArmatureOnce("dangewupinhuode",nil,ccp(90,72),1,b)AudioEngine.playEffectByID(
 400)a:setScale(1.2)end UIEffectUtil:playFadeIn(b,1,15,f)g.util:performWithDelay(b,function()c(b,d)end,e)end local k=1
-local l l=function()if h<k then f()else j(b[k],c,l)k=k+1 end end g.util:performWithDelay(b[k],l,e)end function getName(a)
+local l l=function()if h<k then f()else local cur=b[k]k=k+1 j(cur,c,l)end end g.util:performWithDelay(b[k],l,e)end function getName(a)
 return g.panelNameConst.gainItemListInfoSpecialPanel end function getGuideName(a)return"GainItemListInfoSpecialPanel"end
 function showInAppComment(a)local b=g.databaseManager.currentConfigReader:getBoxEvaluate()for c,d in ipairs(a.items or{})
 do for e,f in ipairs(b)do if tonumber(d[2])==tonumber(f)and d[1]==g.priceTypeConst.ITEM then return g.SDKUtil.showInAppComment()

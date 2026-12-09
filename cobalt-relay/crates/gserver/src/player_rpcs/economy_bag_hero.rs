@@ -3,10 +3,78 @@ use gserver_player::{
     BagDelta, BagType, CurrencyType, EquipSlotType,
     JsonValue as PlayerJson, PlayerError, PlayerProfile, RefinerySellKind,
 };
-use gserver_protocol::{RpcRequest, Value};
+use gserver_protocol::{RpcRequest, S2cEnvelope, Value};
 use crate::bridge::{dto_to_amf3, player_json_to_amf3, u64_to_amf3};
 use super::ctx::*;
 use super::mine::*;
+
+fn build_costume_unlock_pushes(
+    profile: &PlayerProfile,
+    drop: &PlayerJson,
+    is_tm: bool,
+    now_i64: i64,
+) -> Vec<S2cEnvelope> {
+    let mut pushes = Vec::new();
+    if let Some(dress_obj) = drop.get("dress").and_then(PlayerJson::as_object) {
+        let cb = if is_tm { "re.tmDress.addDress" } else { "re.dress.addDress" };
+        for k in dress_obj.keys() {
+            if let Ok(fid) = k.parse::<i32>() {
+                pushes.push(
+                    S2cEnvelope::push(cb, Value::dense_array(vec![Value::Int(fid)])).with_time(now_i64),
+                );
+            }
+        }
+    }
+    if let Some(dh_obj) = drop.get("dress_hero").and_then(PlayerJson::as_object) {
+        let ids: Vec<Value> = dh_obj
+            .keys()
+            .filter_map(|k| k.parse::<i32>().ok().map(Value::Int))
+            .collect();
+        if !ids.is_empty() {
+            let cb = if is_tm { "re.tmDresshero.addDress" } else { "re.dresshero.addDress" };
+            pushes.push(S2cEnvelope::push(cb, Value::dense_array(ids)).with_time(now_i64));
+        }
+    }
+    if let Some(sk_obj) = drop.get("hero_skin").and_then(PlayerJson::as_object) {
+        let skins_cfg = profile.va_config.get("hero_skins").and_then(PlayerJson::as_object);
+        let mut entries = Vec::new();
+        for k in sk_obj.keys() {
+            if let Ok(sid) = k.parse::<i32>() {
+                let num = skins_cfg
+                    .and_then(|m| m.get(k))
+                    .and_then(|o| o.get("num"))
+                    .and_then(PlayerJson::as_i64)
+                    .unwrap_or(0) as i32;
+                entries.push((k.clone(), vmap!("skin_id" => sid, "num" => num)));
+            }
+        }
+        if !entries.is_empty() {
+            let cb = if is_tm { "re.tmHeroSkin.addSkin" } else { "re.heroSkin.addSkin" };
+            pushes.push(S2cEnvelope::push(cb, Value::map(entries)).with_time(now_i64));
+        }
+    }
+    if let Some(ht_obj) = drop.get("hero_title").and_then(PlayerJson::as_object) {
+        let titles_cfg = profile.va_config.get("hero_titles").and_then(PlayerJson::as_object);
+        let mut entries = Vec::new();
+        for k in ht_obj.keys() {
+            let dup_num = titles_cfg
+                .and_then(|m| m.get(k))
+                .and_then(|o| o.get("last_dup"))
+                .and_then(PlayerJson::as_i64)
+                .unwrap_or(0) as i32;
+            entries.push((k.clone(), vmap!("data" => 1, "num" => dup_num)));
+        }
+        if !entries.is_empty() {
+            let cb = if is_tm {
+                "re.tmHeroTitle.getNewHeroTitle"
+            } else {
+                "re.heroTitle.getNewHeroTitle"
+            };
+            pushes.push(S2cEnvelope::push(cb, Value::map(entries)).with_time(now_i64));
+        }
+    }
+    pushes
+}
 
 pub(super) fn try_handle_economy_bag_hero_rpc(
     ctx: &mut RpcCtx<'_>,
@@ -289,11 +357,15 @@ pub(super) fn try_handle_economy_bag_hero_rpc(
                 Ok(o) => o,
                 Err(e) => return rpc_err(map_player_err(e)),
             };
+            let extra_pushes = ctx
+                .store
+                .get_player(uid)
+                .map_or_else(Vec::new, |p| build_costume_unlock_pushes(p, &out.drop, is_tm, now_i64));
             ctx.finish_sync(
                 Some(&out.bag_deltas),
                 &out.summoned_hids,
                 true,
-                Vec::new(),
+                extra_pushes,
                 Vec::new(),
                 true,
                 |_| player_json_to_amf3(&out.drop),
@@ -317,11 +389,15 @@ pub(super) fn try_handle_economy_bag_hero_rpc(
                 Ok(o) => o,
                 Err(e) => return rpc_err(map_player_err(e)),
             };
+            let extra_pushes = ctx
+                .store
+                .get_player(uid)
+                .map_or_else(Vec::new, |p| build_costume_unlock_pushes(p, &out.drop, is_tm, now_i64));
             ctx.finish_sync(
                 Some(&out.bag_deltas),
                 &out.summoned_hids,
                 true,
-                Vec::new(),
+                extra_pushes,
                 Vec::new(),
                 false,
                 |_| player_json_to_amf3(&out.drop),
@@ -908,9 +984,39 @@ pub(super) fn try_handle_economy_bag_hero_rpc(
             }
         }
 
+        "dressHero.getInfo" => ctx.read_profile(|p| {
+            if p.dress_hero_info.is_empty() {
+                Value::empty_array()
+            } else {
+                Value::dense_array(p.dress_hero_info.iter().map(|&id| Value::Int(id as i32)).collect())
+            }
+        }),
+
+        "dressHero.setDress" => {
+            let hid = arg_i64(req, 0).unwrap_or(0);
+            if hid <= 0 {
+                return rpc_err("invalid_hid");
+            }
+            let dress_id = match parse_optional_nonneg_u32(arg_val(req, 1), "invalid_dress_id") {
+                Ok(opt) => opt.unwrap_or(0),
+                Err(code) => return rpc_err(code),
+            };
+            ctx.mutate_sync_user(
+                |p| {
+                    let hero = p.heroes.get_mut(&(hid as u64)).ok_or(PlayerError::HeroNotFound(hid as u64))?;
+                    hero.dress_id = dress_id;
+                    if dress_id > 0 && !p.dress_hero_info.contains(&dress_id) {
+                        p.dress_hero_info.push(dress_id);
+                    }
+                    p.recalculate_fight_force();
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
+        }
+
         "dress.wear"
         | "dress.setDress"
-        | "dressHero.setDress"
         | "dress.set"
         | "dress.setAttrDress"
         | "dress.strengthen"
@@ -1060,10 +1166,397 @@ pub(super) fn try_handle_economy_bag_hero_rpc(
         | "collection.unlock"
         | "collection.getScoreReward"
         | "collection.getLikeReward"
-        | "collection.like"
-        | "heroTitle.equip"
-        | "heroTitle.equipAttr"
-        | "heroTitle.activate" => rpc_ok(Value::String("ok".into())),
+        | "collection.like" => rpc_ok(Value::String("ok".into())),
+
+        "avatar.setAvatar" | "user.headFrameChange" => {
+            let frame_id = match parse_optional_nonneg_u32(arg_val(req, 0), "invalid_avatar_id") {
+                Ok(opt) => opt.unwrap_or(0),
+                Err(code) => return rpc_err(code),
+            };
+            ctx.mutate_sync_user(
+                |p| {
+                    p.avatar_id = frame_id;
+                    if frame_id > 0 && !p.va_avatar.contains(&frame_id) {
+                        p.va_avatar.push(frame_id);
+                    }
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
+        }
+
+        "heroTitle.getAllHeroTitle" => ctx.read_profile(|p| {
+            let title_data = p
+                .va_config
+                .get("hero_titles")
+                .and_then(PlayerJson::as_object)
+                .filter(|m| !m.is_empty())
+                .map(|m| {
+                    Value::map(m.iter().map(|(k, v)| {
+                        let data = v.get("data").and_then(PlayerJson::as_i64).unwrap_or(1) as i32;
+                        let time = v.get("time").and_then(PlayerJson::as_i64).unwrap_or(0);
+                        (k.clone(), vmap!("data" => data, "time" => time as u64))
+                    }))
+                })
+                .unwrap_or_else(Value::empty_array);
+            let equip_title = p
+                .va_config
+                .get("hero_title_equip")
+                .filter(|v| v.as_object().is_some_and(|m| !m.is_empty()))
+                .map(player_json_to_amf3)
+                .unwrap_or_else(Value::empty_array);
+            let equip_attr_title = p
+                .va_config
+                .get("hero_title_equip_attr")
+                .filter(|v| v.as_object().is_some_and(|m| !m.is_empty()))
+                .map(player_json_to_amf3)
+                .unwrap_or_else(Value::empty_array);
+            vmap!(
+                "titleData" => title_data,
+                "equipTitle" => equip_title,
+                "equipAttrTitle" => equip_attr_title,
+            )
+        }),
+
+        "heroTitle.activate" | "heroTitle.equip" | "heroTitle.equipAttr" => {
+            let title_id = arg_i64(req, 0).unwrap_or(0).max(0) as u32;
+            ctx.mutate_sync_user(
+                |p| {
+                    if title_id > 0 {
+                        let key = title_id.to_string();
+                        let mut titles = p
+                            .va_config
+                            .get("hero_titles")
+                            .and_then(PlayerJson::as_object)
+                            .cloned()
+                            .unwrap_or_default();
+                        let mut entry = titles
+                            .get(&key)
+                            .and_then(PlayerJson::as_object)
+                            .cloned()
+                            .unwrap_or_default();
+                        entry.insert("data".into(), PlayerJson::from(1u32));
+                        if m == "heroTitle.activate" {
+                            entry.insert("time".into(), PlayerJson::from(now_ts));
+                        } else {
+                            entry.entry("time".into()).or_insert_with(|| PlayerJson::from(now_ts));
+                        }
+                        titles.insert(key, PlayerJson::Object(entry));
+                        p.va_config.insert("hero_titles".into(), PlayerJson::Object(titles));
+                        if m == "heroTitle.equip" || m == "heroTitle.equipAttr" {
+                            let cfg_key = if m == "heroTitle.equip" {
+                                "hero_title_equip"
+                            } else {
+                                "hero_title_equip_attr"
+                            };
+                            let mut eq = p
+                                .va_config
+                                .get(cfg_key)
+                                .and_then(PlayerJson::as_object)
+                                .cloned()
+                                .unwrap_or_default();
+                            eq.insert("1".into(), PlayerJson::from(title_id));
+                            p.va_config.insert(cfg_key.into(), PlayerJson::Object(eq));
+                        }
+                        p.recalculate_fight_force();
+                    }
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
+        }
+
+        "heroSkin.getAllHeroSkin" => ctx.read_profile(|p| {
+            let Some(skins) = p
+                .va_config
+                .get("hero_skins")
+                .and_then(PlayerJson::as_object)
+                .filter(|m| !m.is_empty())
+            else {
+                return Value::empty_array();
+            };
+            let list: Vec<Value> = skins
+                .iter()
+                .filter_map(|(k, v)| {
+                    let sid = v
+                        .get("skin_id")
+                        .and_then(PlayerJson::as_i64)
+                        .or_else(|| k.parse::<i64>().ok())? as i32;
+                    let lv = v.get("lv").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
+                    let cur_exp = v.get("cur_exp").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
+                    let start_lv = v.get("start_lv").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
+                    let num = v.get("num").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
+                    let pos = v.get("pos").and_then(PlayerJson::as_i64).unwrap_or(0) as i32;
+                    Some(vmap!(
+                        "skin_id" => sid,
+                        "lv" => lv,
+                        "cur_exp" => cur_exp,
+                        "start_lv" => start_lv,
+                        "star_lv" => start_lv,
+                        "num" => num,
+                        "pos" => pos,
+                    ))
+                })
+                .collect();
+            if list.is_empty() {
+                Value::empty_array()
+            } else {
+                Value::dense_array(list)
+            }
+        }),
+
+        "heroSkin.setHeroSkin" => {
+            let hid = arg_i64(req, 0).unwrap_or(0);
+            if hid <= 0 {
+                return rpc_err("invalid_hid");
+            }
+            let skin_id = arg_i64(req, 1).unwrap_or(0).max(0) as u32;
+            let mode = arg_i64(req, 2).unwrap_or(2);
+            ctx.mutate_sync_user(
+                |p| {
+                    if !p.heroes.contains_key(&(hid as u64)) {
+                        return Err(PlayerError::HeroNotFound(hid as u64));
+                    }
+                    let form_pos = p
+                        .formation
+                        .position
+                        .iter()
+                        .find_map(|(&slot, &h)| (h == hid as u64).then_some(u64::from(slot)))
+                        .unwrap_or(1);
+                    if mode == 2 {
+                        if let Some(hero) = p.heroes.get_mut(&(hid as u64)) {
+                            hero.dress_id = skin_id;
+                        }
+                    }
+                    if skin_id > 0 {
+                        let mut skins = p
+                            .va_config
+                            .get("hero_skins")
+                            .and_then(PlayerJson::as_object)
+                            .cloned()
+                            .unwrap_or_default();
+                        if mode == 1 {
+                            for obj in skins.values_mut() {
+                                if let PlayerJson::Object(ref mut m_obj) = obj {
+                                    if m_obj.get("pos").and_then(PlayerJson::as_u64) == Some(form_pos) {
+                                        m_obj.insert("pos".into(), PlayerJson::from(0u32));
+                                    }
+                                }
+                            }
+                        }
+                        let key = skin_id.to_string();
+                        let mut entry = skins
+                            .get(&key)
+                            .and_then(PlayerJson::as_object)
+                            .cloned()
+                            .unwrap_or_default();
+                        entry.insert("skin_id".into(), PlayerJson::from(skin_id));
+                        entry.entry("lv".into()).or_insert_with(|| PlayerJson::from(0u32));
+                        entry.entry("cur_exp".into()).or_insert_with(|| PlayerJson::from(0u32));
+                        entry.entry("start_lv".into()).or_insert_with(|| PlayerJson::from(0u32));
+                        entry.entry("star_lv".into()).or_insert_with(|| PlayerJson::from(0u32));
+                        entry.entry("num".into()).or_insert_with(|| PlayerJson::from(0u32));
+                        if mode == 1 {
+                            entry.insert("pos".into(), PlayerJson::from(form_pos));
+                        } else {
+                            entry.entry("pos".into()).or_insert_with(|| PlayerJson::from(0u32));
+                        }
+                        skins.insert(key, PlayerJson::Object(entry));
+                        p.va_config.insert("hero_skins".into(), PlayerJson::Object(skins));
+                    }
+                    p.recalculate_fight_force();
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
+        }
+
+        "heroSkin.removeAllUsed" => {
+            let hid = arg_i64(req, 0).unwrap_or(0);
+            if hid <= 0 {
+                return rpc_err("invalid_hid");
+            }
+            ctx.mutate_sync_user(
+                |p| {
+                    let hero = p.heroes.get_mut(&(hid as u64)).ok_or(PlayerError::HeroNotFound(hid as u64))?;
+                    hero.dress_id = 0;
+                    let form_pos = p
+                        .formation
+                        .position
+                        .iter()
+                        .find_map(|(&slot, &h)| (h == hid as u64).then_some(u64::from(slot)));
+                    if let Some(pos) = form_pos {
+                        if let Some(mut skins) = p.va_config.get("hero_skins").and_then(PlayerJson::as_object).cloned() {
+                            for obj in skins.values_mut() {
+                                if let PlayerJson::Object(ref mut m_obj) = obj {
+                                    if m_obj.get("pos").and_then(PlayerJson::as_u64) == Some(pos) {
+                                        m_obj.insert("pos".into(), PlayerJson::from(0u32));
+                                    }
+                                }
+                            }
+                            p.va_config.insert("hero_skins".into(), PlayerJson::Object(skins));
+                        }
+                    }
+                    p.recalculate_fight_force();
+                    Ok(())
+                },
+                |_, ()| vmap!("ret" => "ok", "dress_id" => 0),
+            )
+        }
+
+        "heroSkin.upgrade" => {
+            let skin_id = arg_i64(req, 0).unwrap_or(0).max(1) as u32;
+            let mut mat_items: Vec<(u32, u32)> = Vec::new();
+            match arg_val(req, 1) {
+                Some(Value::Array { assoc, .. }) => {
+                    for (k, v) in assoc {
+                        if let (Ok(tid), Some(cnt)) = (k.parse::<u32>(), val_as_i64_loose(v)) {
+                            if tid > 0 && cnt > 0 {
+                                mat_items.push((tid, cnt as u32));
+                            }
+                        }
+                    }
+                }
+                Some(Value::Object(obj)) => {
+                    for (k, v) in obj.iter() {
+                        if let (Ok(tid), Some(cnt)) = (k.parse::<u32>(), val_as_i64_loose(v)) {
+                            if tid > 0 && cnt > 0 {
+                                mat_items.push((tid, cnt as u32));
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+            ctx.mutate_sync(
+                |p| {
+                    let mut delta = BagDelta::new();
+                    let mut total_cnt = 0u32;
+                    for (tid, cnt) in &mat_items {
+                        if p.inventory.count_by_template(*tid) >= u64::from(*cnt) {
+                            let (_, d) = p.remove_item_by_template_with_delta(*tid, *cnt)?;
+                            delta.merge(d);
+                            total_cnt = total_cnt.saturating_add(*cnt);
+                        }
+                    }
+                    let mut skins = p
+                        .va_config
+                        .get("hero_skins")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let key = skin_id.to_string();
+                    let mut entry = skins
+                        .get(&key)
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let cur_lv = entry.get("lv").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                    let next_lv = cur_lv.saturating_add(total_cnt.max(1));
+                    entry.insert("skin_id".into(), PlayerJson::from(skin_id));
+                    entry.insert("lv".into(), PlayerJson::from(next_lv));
+                    entry.insert("cur_exp".into(), PlayerJson::from(0u32));
+                    entry.entry("start_lv".into()).or_insert_with(|| PlayerJson::from(0u32));
+                    entry.entry("star_lv".into()).or_insert_with(|| PlayerJson::from(0u32));
+                    entry.entry("num".into()).or_insert_with(|| PlayerJson::from(0u32));
+                    entry.entry("pos".into()).or_insert_with(|| PlayerJson::from(0u32));
+                    skins.insert(key, PlayerJson::Object(entry));
+                    p.va_config.insert("hero_skins".into(), PlayerJson::Object(skins));
+                    p.recalculate_fight_force();
+                    Ok((delta, next_lv))
+                },
+                |_, next_lv| vmap!("lv" => next_lv as i32, "cur_exp" => 0),
+            )
+        }
+
+        "heroSkin.upgradeStar" => {
+            let skin_id = arg_i64(req, 0).unwrap_or(0).max(1) as u32;
+            ctx.mutate_sync_user(
+                |p| {
+                    let mut skins = p
+                        .va_config
+                        .get("hero_skins")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let key = skin_id.to_string();
+                    let mut entry = skins
+                        .get(&key)
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let cur_star = entry.get("start_lv").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                    let cur_num = entry.get("num").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                    let next_star = cur_star.saturating_add(1);
+                    let next_num = cur_num.saturating_sub(1);
+                    entry.insert("skin_id".into(), PlayerJson::from(skin_id));
+                    entry.insert("start_lv".into(), PlayerJson::from(next_star));
+                    entry.insert("star_lv".into(), PlayerJson::from(next_star));
+                    entry.insert("num".into(), PlayerJson::from(next_num));
+                    entry.entry("lv".into()).or_insert_with(|| PlayerJson::from(0u32));
+                    entry.entry("cur_exp".into()).or_insert_with(|| PlayerJson::from(0u32));
+                    entry.entry("pos".into()).or_insert_with(|| PlayerJson::from(0u32));
+                    skins.insert(key, PlayerJson::Object(entry));
+                    p.va_config.insert("hero_skins".into(), PlayerJson::Object(skins));
+                    p.recalculate_fight_force();
+                    Ok((next_star, next_num))
+                },
+                |_, (next_star, next_num)| {
+                    vmap!("star_lv" => next_star as i32, "start_lv" => next_star as i32, "num" => next_num as i32)
+                },
+            )
+        }
+
+        "heroSkin.rebornCostShow" => {
+            let skin_id = arg_i64(req, 0).unwrap_or(0).max(1) as u32;
+            ctx.read_profile(|p| {
+                let lv = p
+                    .va_config
+                    .get("hero_skins")
+                    .and_then(|s| s.get(&skin_id.to_string()))
+                    .and_then(|o| o.get("lv"))
+                    .and_then(PlayerJson::as_u64)
+                    .unwrap_or(0);
+                if lv == 0 {
+                    Value::empty_array()
+                } else {
+                    Value::dense_array(vec![Value::dense_array(vec![
+                        Value::Int(1),
+                        Value::Int(0),
+                        Value::Int((lv * 10_000) as i32),
+                    ])])
+                }
+            })
+        }
+
+        "heroSkin.reborn" => {
+            let skin_id = arg_i64(req, 0).unwrap_or(0).max(1) as u32;
+            ctx.mutate_sync_user(
+                |p| {
+                    let mut skins = p
+                        .va_config
+                        .get("hero_skins")
+                        .and_then(PlayerJson::as_object)
+                        .cloned()
+                        .unwrap_or_default();
+                    let key = skin_id.to_string();
+                    if let Some(PlayerJson::Object(ref mut entry)) = skins.get_mut(&key) {
+                        let lv = entry.get("lv").and_then(PlayerJson::as_u64).unwrap_or(0);
+                        entry.insert("lv".into(), PlayerJson::from(0u32));
+                        entry.insert("cur_exp".into(), PlayerJson::from(0u32));
+                        entry.insert("start_lv".into(), PlayerJson::from(0u32));
+                        entry.insert("star_lv".into(), PlayerJson::from(0u32));
+                        if lv > 0 {
+                            p.grant_currency(CurrencyType::Copper, lv * 10_000, now_ts);
+                        }
+                    }
+                    p.va_config.insert("hero_skins".into(), PlayerJson::Object(skins));
+                    p.recalculate_fight_force();
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
+        }
 
         "destiny.addNode" | "destiny.oneKeyAddNode" | "newDestiny.addNode" => {
             let req_node = arg_i64(req, 0).unwrap_or(0).max(0) as i32;

@@ -6,18 +6,11 @@ getItemTypeByTid(b[2])==g.itemConsts.ITEM_TYPE_SPIRIT then c=g.priceTypeConst.TY
 getPriceQualityByTypeAndID(b[1],b[2])end end a.iconItem=g.priceIconFactory_TM:createIconById(b[1],b[2],b[3],c,true,g.
 priceTypeConst.TIPS_TYPE_CLICK,true,true,nil,g.soundConst.SOUND_CHAT_SEND_BTN)a:addChild(a.iconItem)a.iconItem:setPosition(
 ccp(40,0))if b[1]==g.priceTypeConst.HERO then if b.is_awake_hero then local e=g.databaseManager_TM.heroReader:getRowById(b[2]
-)a.iconItem:setLabelName(e.awake_name)a.iconItem:setIconHeadPic(e.awake_head_pic)end end if b[1]==g.priceTypeConst.SKIN then
-a.iconItem:showName(true)end end local c=initItem function initItem(a,b)if type(b)=="table"and a.iconItem and not tolua.
+)a.iconItem:setLabelName(e.awake_name)a.iconItem:setIconHeadPic(e.awake_head_pic)end end if b[1]==g.priceTypeConst.SKIN then end end local c=initItem function initItem(a,b)if type(b)=="table"and a.iconItem and not tolua.
 isnull(a.iconItem)and a._cachedType==b[1]and a._cachedId==b[2]and not b.is_awake_hero then if a.iconItem.updateNums then a.
 iconItem:updateNums(b[3]or 1)end a.iconItem:setVisible(true)return end if a.iconItem and not tolua.isnull(a.iconItem)then a.
 iconItem:removeFromParentAndCleanup(true)end a.iconItem=nil if c then c(a,b)end a._cachedType=type(b)=="table"and b[1]or nil
-a._cachedId=type(b)=="table"and b[2]or nil end end end,true)_R(
-"game/game_TM/modules_TM/uiModule/GainItemListInfoSpecialPanel",function(...)module(...,_SM
-"uiModule.GainItemListInfoSpecialPanel",_PS)GainItemCell=_RT"uiModule.GainItemCell"function close(a)if a._closeCb then a.
-_closeCb()end a:removeRes()sendNotification(g.noteConst.NOTE_CLOSE_GAIN_PANEL)super.close(a)end function moveMotion(a,b)a.
-_listViewAdapter:setTouchMovedEnabled(false)local c=function(b,c)a:checkSpecialItem(b,c)end local d=function()a.
-_listViewAdapter:setTouchMovedEnabled(true)g.util:performWithDelay(a,function()a:setOutSideClose(true,true)end,0.15)end a:
-showItemsByStep(b,c,d,0.15)end end)_R("game/game_TM/modules_TM/uiModule/GainSignalItemShowPanel",function(...)module(...,_SM
+a._cachedId=type(b)=="table"and b[2]or nil end end end,true)_R("game/game_TM/modules_TM/uiModule/GainItemListInfoSpecialPanel",function(...)module(...,_SM"uiModule.GainItemListInfoSpecialPanel",_PS)GainItemCell=_RT"uiModule.GainItemCell"function close(a)if a._closeCb then a._closeCb()end a:removeRes()sendNotification(g.noteConst_TM.NOTE_CLOSE_GAIN_PANEL)super.close(a)end function moveMotion(a,b)a._listViewAdapter:setTouchMovedEnabled(false)local c=function(b,c)a:checkSpecialItem(b,c)end local d=function()a._listViewAdapter:setTouchMovedEnabled(true)g.util:performWithDelay(a,function()a:setOutSideClose(true,true)end,0.15)end a:showItemsByStep(b,c,d,0.15)end function getName(a)return g.panelNameConst_TM.gainItemListInfoSpecialPanel end end)_R("game/game_TM/modules_TM/uiModule/GainSignalItemShowPanel",function(...)module(...,_SM
 "uiModule.GainSignalItemShowPanel",_PS)_supportsTopAnimal=false end)_R("game/game_TM/modules_TM/uiModule/IntroductionPanel",
 function(...)module(...,_SM"uiModule.IntroductionPanel",_PS)super=super.super function _initLayout(a)a.panel=g.baseJsonUI:
 new("UI_current_introduction")a:addWidget(a.panel)a.title=a.panel:getUIByName("Label_title")a.contentLV=a.panel:getUIByName(

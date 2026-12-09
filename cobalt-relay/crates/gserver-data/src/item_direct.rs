@@ -11,14 +11,26 @@ pub struct DirectItemRewardEntry {
     pub triplets: Vec<(u32, u32, u64)>,
 }
 
-fn direct_reward_map() -> &'static HashMap<u32, DirectItemRewardEntry> {
-    static CACHE: OnceLock<HashMap<u32, DirectItemRewardEntry>> = OnceLock::new();
+struct DirectRewardMaps {
+    main: HashMap<u32, DirectItemRewardEntry>,
+    tm: HashMap<u32, DirectItemRewardEntry>,
+}
+
+fn direct_reward_maps() -> &'static DirectRewardMaps {
+    static CACHE: OnceLock<DirectRewardMaps> = OnceLock::new();
     CACHE.get_or_init(|| {
-        let mut map = HashMap::with_capacity(7_000);
+        let mut main = HashMap::with_capacity(7_000);
+        let mut tm = HashMap::with_capacity(512);
         for line in crate::data_section("item_direct_rewards.tsv").lines() {
             let mut cols = line.trim().splitn(3, '\t');
-            let (Some(tid_s), Some(kind_s), Some(trips_s)) = (cols.next(), cols.next(), cols.next()) else {
+            let (Some(tid_raw), Some(kind_s), Some(trips_s)) =
+                (cols.next(), cols.next(), cols.next())
+            else {
                 continue;
+            };
+            let (is_tm_row, tid_s) = match tid_raw.strip_prefix("TM:") {
+                Some(rest) => (true, rest),
+                None => (false, tid_raw),
             };
             let Ok(tid) = tid_s.parse::<u32>() else {
                 continue;
@@ -36,27 +48,42 @@ fn direct_reward_map() -> &'static HashMap<u32, DirectItemRewardEntry> {
                 })
                 .collect();
             if !triplets.is_empty() {
-                map.insert(
-                    tid,
-                    DirectItemRewardEntry {
-                        is_choose: kind_s == "C",
-                        triplets,
-                    },
-                );
+                let entry = DirectItemRewardEntry {
+                    is_choose: kind_s == "C",
+                    triplets,
+                };
+                if is_tm_row {
+                    tm.insert(tid, entry);
+                } else {
+                    main.insert(tid, entry);
+                }
             }
         }
-        map
+        DirectRewardMaps { main, tm }
     })
 }
 
-/// Look up an authentic `item_direct` / `timeMachine_item_direct` reward or choose-box entry.
+/// Look up an authentic Mainline `item_direct` (with fallback to `timeMachine_item_direct`) reward or choose-box entry.
 pub fn lookup_direct_item_reward(tid: u32) -> Option<&'static DirectItemRewardEntry> {
-    direct_reward_map().get(&tid)
+    lookup_direct_item_reward_for_realm(tid, false)
 }
 
-/// Total number of embedded `item_direct` chest/box definitions.
+/// Look up an authentic realm-specific (`item_direct` when `!is_tm`, `timeMachine_item_direct` first when `is_tm`) entry.
+pub fn lookup_direct_item_reward_for_realm(
+    tid: u32,
+    is_tm: bool,
+) -> Option<&'static DirectItemRewardEntry> {
+    let maps = direct_reward_maps();
+    if is_tm {
+        maps.tm.get(&tid).or_else(|| maps.main.get(&tid))
+    } else {
+        maps.main.get(&tid).or_else(|| maps.tm.get(&tid))
+    }
+}
+
+/// Total number of embedded Mainline `item_direct` chest/box definitions.
 pub fn direct_item_reward_count() -> usize {
-    direct_reward_map().len()
+    direct_reward_maps().main.len()
 }
 
 #[cfg(test)]
@@ -85,5 +112,17 @@ mod tests {
         let stam = lookup_direct_item_reward(22_102).expect("22102");
         assert!(!stam.is_choose);
         assert_eq!(stam.triplets, vec![(14, 0, 25)]);
+
+        let tm_28722 = lookup_direct_item_reward_for_realm(28_722, true).expect("TM 28722");
+        assert!(tm_28722.is_choose);
+        assert_eq!(tm_28722.triplets[0], (26, 50, 1));
+
+        let tm_28929 = lookup_direct_item_reward_for_realm(28_929, true).expect("TM 28929");
+        assert!(tm_28929.is_choose);
+        assert_eq!(tm_28929.triplets[0], (26, 79, 1));
+
+        let main_28937 = lookup_direct_item_reward_for_realm(28_937, false).expect("Main 28937");
+        assert!(main_28937.is_choose);
+        assert_eq!(main_28937.triplets, vec![(26, 4, 1), (26, 7, 1)]);
     }
 }

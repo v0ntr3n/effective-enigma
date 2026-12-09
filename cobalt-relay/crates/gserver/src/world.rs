@@ -1209,6 +1209,10 @@ impl ServerWorld {
                                     "user.updateUser" => *cb = "tmUser.updateUser".to_string(),
                                     "bag.update" => *cb = "tmBag.update".to_string(),
                                     "re.hero.new" => *cb = "re.tmHero.new".to_string(),
+                                    "re.dress.addDress" => *cb = "re.tmDress.addDress".to_string(),
+                                    "re.dresshero.addDress" => *cb = "re.tmDresshero.addDress".to_string(),
+                                    "re.heroSkin.addSkin" => *cb = "re.tmHeroSkin.addSkin".to_string(),
+                                    "re.heroTitle.getNewHeroTitle" => *cb = "re.tmHeroTitle.getNewHeroTitle".to_string(),
                                     _ => {}
                                 }
                             }
@@ -2950,7 +2954,7 @@ fn is_mutating_cross_guild_method(norm_method: &str) -> bool {
 const STAGE_B_EMPTY_ARRAY_METHODS: &[&str] = &[
     "friendEnergy.getReceiveEnergyList", "friend.getRequestFriendList", "friend.getRecommendFriendList",
     "friend.getBlackList", "friend.findFriend", "lordwar.getTempleInfo", "crossClanBattle.getTempleInfo",
-    "activityAnswer.getInfo", "bingfu.getInfo", "bingshu.getInfo", "activityRechargeGiftOpen.getInfo", "heroSkin.getAllHeroSkin", "share.getSharedInfo",
+    "activityAnswer.getInfo", "bingfu.getInfo", "bingshu.getInfo", "activityRechargeGiftOpen.getInfo", "share.getSharedInfo",
     "returnServerSign.getInfo", "activityLoginGiveGold.getInfo", "activityPower.getInfo", "joss.getJossInfo",
     "huntDeer.getInfo", "activityTKCeremony.getBaseInfo",
     "activityFestivalLanternriddle.getInfo", "activityTimeLimitGift.getInfo", "activityPhoto.getInfo",
@@ -3142,7 +3146,6 @@ fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> Option<Value
         },
         "timeMachine.getInfo" => vmap! { "ret" => "ok", "is_open" => true },
         "timeMachineCopy.getStronghRecord" => vmap! { "first" => ea(), "min_fight_force" => ea(), "top10" => ea() },
-        "heroTitle.getAllHeroTitle" => vmap! { "titleData" => ea(), "equipTitle" => ea(), "equipAttrTitle" => ea() },
         "playerTitle.getAllPlayerTitle" => vmap! { "titleArr" => ea(), "equipTitle" => 0, "equipAttrTitle" => 0 },
         "collection.getInfo" | "collection.getOtherInfo" | "top.getOtherCollectionInfo" | "book.getBookInfo" => {
             let mut entries: Vec<(String, Value)> = (1..=10).map(|i| (i.to_string(), ea())).collect();

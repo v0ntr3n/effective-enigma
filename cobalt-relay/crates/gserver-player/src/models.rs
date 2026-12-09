@@ -1247,6 +1247,11 @@ impl PlayerProfile {
         };
         if let JsonValue::Object(ref mut m) = val {
             self.insert_currency_wire_fields(m);
+            m.insert("avatar_id".into(), JsonValue::from(self.avatar_id));
+            m.insert(
+                "va_avatar".into(),
+                JsonValue::Array(self.va_avatar.iter().map(|&x| JsonValue::from(x)).collect()),
+            );
             m.insert("open_carnival3_info".into(), self.resolve_open_carnival3_info());
         }
         val

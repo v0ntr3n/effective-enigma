@@ -890,3 +890,164 @@ use super::ctx::parse_sell_bag_entries;
         let _ = std::fs::remove_dir_all(&tmp_dir);
     }
 
+    #[test]
+    fn costume_chests_both_realms_and_categories_emit_s2c_pushes_and_equip() {
+        let now_ts = 1_700_000_000u64;
+        let (tmp_dir, mut store, mut gameplay, data_store, uid) =
+            boot_player_env("costume_chests_e2e", "pid_costume", "CostumeTester", now_ts);
+
+        let (companion_hid, g_fash, g_first, g_dir_fash, g_hdress, g_skin, g_title, g_frame) = store
+            .mutate_player(uid, now_ts, |p| {
+                let h = p.summon_hero(101, 1)?;
+                let g1 = p.add_item(20_066, 1, now_ts)?[0].gid;
+                let g2 = p.add_item(28_937, 1, now_ts)?[0].gid;
+                let g3 = p.add_item(28_689, 1, now_ts)?[0].gid;
+                let g4 = p.add_item(20_070, 1, now_ts)?[0].gid;
+                let g5 = p.add_item(20_491, 2, now_ts)?[0].gid;
+                let g6 = p.add_item(20_087, 1, now_ts)?[0].gid;
+                let g7 = p.add_item(29_000, 1, now_ts)?[0].gid;
+                Ok((h, g1, g2, g3, g4, g5, g6, g7))
+            })
+            .expect("seed mainline costume chests");
+
+        let mut seq = 100u64;
+        for (gid, opt_idx, expected_cb) in [
+            (g_fash, Some(0), "re.dress.addDress"),
+            (g_first, Some(0), "re.dress.addDress"),
+            (g_dir_fash, None, "re.dress.addDress"),
+            (g_hdress, Some(0), "re.dresshero.addDress"),
+            (g_skin, Some(0), "re.heroSkin.addSkin"),
+            (g_skin, Some(0), "re.heroSkin.addSkin"),
+            (g_title, Some(0), "re.heroTitle.getNewHeroTitle"),
+            (g_frame, Some(0), "user.updateUser"),
+        ] {
+            seq += 1;
+            let mut args = vec![Value::Int(gid as i32), Value::Int(1)];
+            if let Some(ix) = opt_idx {
+                args.push(Value::Int(ix));
+            }
+            let res = call(
+                &mut store,
+                &mut gameplay,
+                &data_store,
+                uid,
+                now_ts + seq,
+                seq,
+                "exchange.useItemInBag",
+                args,
+            )
+            .expect("mainline chest open ok");
+            assert!(
+                res.caller_pushes.iter().any(|e| e.callback_name.as_deref() == Some(expected_cb)),
+                "missing S2C push {expected_cb} when opening gid={gid}"
+            );
+        }
+
+        let hd_res = call(
+            &mut store,
+            &mut gameplay,
+            &data_store,
+            uid,
+            now_ts + 200,
+            200,
+            "dressHero.setDress",
+            vec![Value::Int(companion_hid as i32), Value::Int(103)],
+        )
+        .expect("dressHero.setDress ok");
+        assert_eq!(hd_res.ret, Value::String("ok".into()));
+        let first_frame = {
+            let main_p = store.get_player(uid).unwrap();
+            assert_ne!(main_p.dress_id, companion_hid as u32);
+            assert_eq!(main_p.heroes.get(&companion_hid).unwrap().dress_id, 103);
+            assert!(!main_p.va_avatar.is_empty());
+            main_p.va_avatar[0]
+        };
+
+        let sk_all = call(
+            &mut store,
+            &mut gameplay,
+            &data_store,
+            uid,
+            now_ts + 201,
+            201,
+            "heroSkin.getAllHeroSkin",
+            vec![],
+        )
+        .expect("heroSkin.getAllHeroSkin ok");
+        assert_ne!(sk_all.ret, Value::empty_array());
+
+        let ht_all = call(
+            &mut store,
+            &mut gameplay,
+            &data_store,
+            uid,
+            now_ts + 202,
+            202,
+            "heroTitle.getAllHeroTitle",
+            vec![],
+        )
+        .expect("heroTitle.getAllHeroTitle ok");
+        assert_ne!(ht_all.ret, Value::empty_array());
+
+        let av_set = call(
+            &mut store,
+            &mut gameplay,
+            &data_store,
+            uid,
+            now_ts + 203,
+            203,
+            "avatar.setAvatar",
+            vec![Value::Int(first_frame as i32)],
+        )
+        .expect("avatar.setAvatar ok");
+        assert_eq!(av_set.ret, Value::String("ok".into()));
+        assert_eq!(store.get_player(uid).unwrap().avatar_id, first_frame);
+
+        store.create_tm_character(uid, 101, now_ts + 300).expect("create tm character");
+        store.set_tm_scope(true);
+        let (g_tm_28722, g_tm_28929, g_tm_20539, g_tm_20413, g_tm_20554) = store
+            .mutate_player(uid, now_ts + 301, |p| {
+                assert!(p.is_tm_profile());
+                Ok((
+                    p.add_item(28_722, 1, now_ts)?[0].gid,
+                    p.add_item(28_929, 1, now_ts)?[0].gid,
+                    p.add_item(20_539, 1, now_ts)?[0].gid,
+                    p.add_item(20_413, 1, now_ts)?[0].gid,
+                    p.add_item(20_554, 1, now_ts)?[0].gid,
+                ))
+            })
+            .expect("seed tm costume chests");
+
+        for (gid, expected_cb) in [
+            (g_tm_28722, "re.tmDress.addDress"),
+            (g_tm_28929, "re.tmDress.addDress"),
+            (g_tm_20539, "re.tmDress.addDress"),
+            (g_tm_20413, "re.tmDresshero.addDress"),
+            (g_tm_20554, "re.tmHeroSkin.addSkin"),
+        ] {
+            seq += 1;
+            let res = call(
+                &mut store,
+                &mut gameplay,
+                &data_store,
+                uid,
+                now_ts + 300 + seq,
+                300 + seq,
+                "tmExchange.useItemInBag",
+                vec![Value::Int(gid as i32), Value::Int(1), Value::Int(0)],
+            )
+            .expect("tm chest open ok");
+            assert!(
+                res.caller_pushes.iter().any(|e| e.callback_name.as_deref() == Some(expected_cb)),
+                "missing TM S2C push {expected_cb} when opening gid={gid}"
+            );
+        }
+
+        let tm_p = store.get_player(uid).unwrap();
+        assert!(tm_p.dress_info.contains_key(&50));
+        assert!(tm_p.dress_info.contains_key(&79));
+        assert!(tm_p.dress_info.contains_key(&112));
+        store.set_tm_scope(false);
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
