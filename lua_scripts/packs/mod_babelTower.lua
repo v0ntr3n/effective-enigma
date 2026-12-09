@@ -215,7 +215,7 @@ getSkipBattleScene()a.proxy:setSkipBattleScene(b)if not b and a.proxy:getAutoCli
 _refreshFastMenuBar()end)a:_refreshFastMenuBar()end _B(_M,"_refreshFastMenuBar",7476)end end,true)_R(
 "game/modules/babelTower/answer/BabelTowerAnswerPanel",function(...)module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter
 =_RU"ListViewWithBaseCellAdapter"BabelTowerConst=_RC"BabelTowerConst"babelTowerProxy=_RM("babelTower.BabelTowerProxy"):ins()
-BabelTowerRewardItemCell=_RM"babelTower.fight.BabelTowerRewardItemCell"function ctor(a,b,c)super.ctor(a,b)a.data=c.npc_data a
+BabelTowerRewardItemCell=_RM"babelTower.fight.BabelTowerRewardItemCell"function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.data=c.npc_data a
 .choose=nil a:initPanel()end function initPanel(a)a.panel=g.baseJsonUI:new("UI_babelTower_answer")a:addWidget(a.panel)a:
 setBlackBg()a:loadRes()a:initComp()a:regNote()a:resetUI()a:setDataToUI()end function initComp(a)a.answerComp={}a.answerPnl=a.
 panel:getUIByName("Panel_answer")a.spinePnl=a.panel:getUIByName("Panel_spine")a.lb_type=a.panel:getUIByName("Label_type_des")
@@ -296,7 +296,7 @@ noteConst.NOTE_BABEL_TOWER_FIGHT_CLOSE)elseif d.type==BabelTowerConst.ITEM_FUN_T
 isBabelTowerItem=true})sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE)sendNotification(g.noteConst.
 NOTE_BABEL_TOWER_FIGHT_CLOSE)end end end end)_R("game/modules/babelTower/bag/BagTowerItemTip",function(...)module(...,_SU
 "BasePanel",_PS)BabelTowerItemIcon=_RM"babelTower.item.BabelTowerItemIcon"BabelTowerItem=_RM"babelTower.item.BabelTowerItem"
-function ctor(a,b,c)super.ctor(a,b,c)a._tid=c.tid a:_initLayout(a._tid)a.item=BabelTowerItem:new()a.item:initData(a._tid,1)a:
+function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._tid=c.tid a:_initLayout(a._tid)a.item=BabelTowerItem:new()a.item:initData(a._tid,1)a:
 setItemInfo(a.item)end function _initLayout(a,b)a.panel=g.baseJsonUI:new("UI_Tips_Item")a.img_icon=a.panel:getUIByName(
 "Image_icon")a.lb_name=a.panel:getUIByName("Label_name")a.lb_own=a.panel:getUIByName("Label_own")a.lb_num=a.panel:
 getUIByName("Label_ownNum")a.lb_info=a.panel:getUIByName("Label_describe")a.lb_title=a.panel:getUIByName("Label_title")g.util
@@ -307,7 +307,7 @@ qualityColourConst.getColourByQualityId(b.dbItem.quality)))a:addItemIcon(b)end f
 itemIcon:removeFromParentAndCleanup(true)a.itemIcon=nil end a.itemIcon=BabelTowerItemIcon:new()a.itemIcon:setTemplateId(b.
 templateId,b.num,100)a.img_icon:addChild(a.itemIcon)end _B(_M,"dispose",3080)function getName(a)return g.panelNameConst.
 bagTowerItemTip end end)_R("game/modules/babelTower/fight/BabelTowerAddBuff",function(...)module(...,_SU"BasePanel",_PS)
-BabelTowerConst=_RC"BabelTowerConst"BabelTowerProxy=_RM"babelTower.BabelTowerProxy"function ctor(a,b,c)super.ctor(a,b,c)a.
+BabelTowerConst=_RC"BabelTowerConst"BabelTowerProxy=_RM"babelTower.BabelTowerProxy"function ctor(a,b,c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 npc_data=c and c.npc_data a.buff=c and c.buff a.is_death=c and c.is_death a.proxy=BabelTowerProxy:ins()a:_initLayout()a:
 _initData()end function _initLayout(a)a.panel=g.baseJsonUI:new("UI_babelTower_buff")a.lb_des=a.panel:getUIByName("Label_des")
 a.img_type_des=a.panel:getUIByName("Image_type_des")a.lb_buff_name=a.panel:getUIByName("Label_npc_name")a.panel_spine=a.panel
@@ -325,7 +325,7 @@ setVisible(true)if b==BabelTowerConst.TYPE_NPC8 or b==BabelTowerConst.TYPE_NPC9 
 .is_death then a.lb_buff_name:setText(lang("translate_1843"))a.lb_des:setText(lang("translate_1844"))a.lb_type:setText(a.
 npc_data.type_dbItem.des)a.img_type_des:setVisible(true)else a.lb_buff_name:setText(lang("translate_1845"))a.lb_des:setText(
 lang("translate_1846"))end end end function createTabEvent(a)local b={}b["Button_sure"]=function()a:confirm()end return b end
-_B(_M,"createTabSound",1324)function confirm(a)if a.buff then a:close()return end local b=a.npc_data.type_dbItem.id if b==
+_B(_M,"createTabSound",1324)function confirm(a)if a.buff then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end local b=a.npc_data.type_dbItem.id if b==
 BabelTowerConst.TYPE_NPC7 or b==BabelTowerConst.TYPE_NPC8 or b==BabelTowerConst.TYPE_NPC9 then a.proxy:specialEvent(a.
 npc_data)a:close()else a:close()sendNotification(g.noteConst.NOTE_BABEL_TOWER_UPDATE)end end function dispose(a)a.npc_data=
 nil a.buff=nil a.is_death=nil if a._spine then a._spine:dispose()a._spine=nil end super.dispose(a)end function getName(a)
@@ -394,7 +394,7 @@ setColor(ccc3(g.qualityColourConst.getColourByQualityId(g.priceIconFactory:getPr
 "help",2,"attack",1549,"dispose",5089)function getName(a)return g.panelNameConst.babelTowerPVPPanel2 end end)_R(
 "game/modules/babelTower/fight/BabelTowerPass",function(...)module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"BabelTowerConst=_RC"BabelTowerConst"BabelTowerProxy=_RM"babelTower.BabelTowerProxy"
-BabelTowerRewardItemCell=_RM"babelTower.fight.BabelTowerRewardItemCell"function ctor(a,b,c)super.ctor(a,b,c)a.npc_data=c.
+BabelTowerRewardItemCell=_RM"babelTower.fight.BabelTowerRewardItemCell"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.npc_data=c.
 npc_data a.proxy=BabelTowerProxy:ins()a:_initLayout()a:_initListView()a:_initData()end function _initLayout(a)a.panel=g.
 baseJsonUI:new("UI_babelTower_pass")a.lb_des=a.panel:getUIByName("Label_des")a.lb_name=a.panel:getUIByName("Label_npc_name")a
 .listview=a.panel:getUIByName("ListView_drop")a.panel_spine=a.panel:getUIByName("Panel_spine")a.lb_type=a.panel:getUIByName(
@@ -447,7 +447,7 @@ BabelTowerConst.TARGETNAME2 end a.lb_des:setText(string.format(lang("translate_1
 "game/modules/babelTower/main/BabelTowerEnd",function(...)module(...,_SU"BasePanel",_PS)BabelTowerRankProxy=_RM
 "babelTower.rank.BabelTowerRankProxy"function ctor(a,b,c)super.ctor(a)a._rank_proxy=BabelTowerRankProxy:ins()a._rank_proxy:
 setType(1)a._rank_proxy:sendGetListInfo(1,function()a:dataReady()end)end function dataReady(a)a:initLayout()a:initData()end
-function initLayout(a)a._panel=g.baseJsonUI:new("UI_babelTower_end")a:addWidget(a._panel)a._panel:addEvent(a:
+function initLayout(a)a._panel=g.baseJsonUI:new("UI_babelTower_end")a:addWidget(a._panel)for _,ln in ipairs({"Image_line1","Image_line2"})do local w=a._panel:getWidgetByName(ln)if w and w.setScale9Enabled then w:setScale9Enabled(true)end end a._panel:addEvent(a:
 createEventTable())a._panel:addTouchBeginSoundMap(a:createTabSound())a._lb_list=a._panel:getUIByName("Label_list")a.
 panel_spine=a._panel:getUIByName("Panel_image")local b=g.mainData.herosData:getMajorHeroInfo()local c=b:getLihuiId()local d=
 0.8 a._spine=g.spineSpriteManager:getLihuiSprite(c)a._spine:setScale(d)a.panel_spine:addChild(a._spine)end function initData(
@@ -490,7 +490,7 @@ panel_touch:setTouchEnabled(false)a.heroSprite:setVisible(false)else local b=a.p
 _data.index then a.panel_touch:setTouchEnabled(true)a.heroSprite:setVisible(true)else a.panel_touch:setTouchEnabled(false)a.
 heroSprite:setVisible(false)end else a.panel_touch:setTouchEnabled(true)a.heroSprite:setVisible(true)end end end end _B(_M,
 "dispose",1669)end)_R("game/modules/babelTower/main/BabelTowerNpcGuide",function(...)module(...,_SU"BasePanel",_PS)
-BabelTowerConst=_RC"BabelTowerConst"BabelTowerProxy=_RM"babelTower.BabelTowerProxy"function ctor(a,b,c)super.ctor(a,b,c)a.
+BabelTowerConst=_RC"BabelTowerConst"BabelTowerProxy=_RM"babelTower.BabelTowerProxy"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 npc_data=c.npc_data a.proxy=BabelTowerProxy:ins()a:_initLayout()a:_initData()end function _initLayout(a)a.panel=g.baseJsonUI:
 new("UI_babelTower_guide")a.lb_npc_name=a.panel:getUIByName("Label_npc_name")a.lb_des=a.panel:getUIByName("Label_des")a.
 panel_spine=a.panel:getUIByName("Panel_spine")a:addWidget(a.panel)a:setOutSideClose(true)a.panel:addEvent(a:createTabEvent())
@@ -694,7 +694,7 @@ _panel:getSize())a._lb_rank=a._panel:getUIByName("Label_top")g.util.addLabelStro
 getUIByName("ListView_top_reward")end _B(_M,"setData",3008,"updateLayout",7681,"createTabEvent",533,"createTabSound",533)end
 )_R("game/modules/babelTower/shop/BabelTowerShopBuy",function(...)module(...,_SU"BasePanel",_PS)BabelTowerItemIcon=_RM
 "babelTower.item.BabelTowerItemIcon"BabelTowerShopProxy=_RM"babelTower.shop.BabelTowerShopProxy"PageNavigator=_RU
-"PageNavigatorUI"function ctor(a,b,c)super.ctor(a,b,c)a.proxy=BabelTowerShopProxy:ins()a.iteminfo=c.data a.npc_index=c.
+"PageNavigatorUI"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=BabelTowerShopProxy:ins()a.iteminfo=c.data a.npc_index=c.
 npc_index a:initLayout()a:setBuyInfo(a.iteminfo)end function initLayout(a)a.panel=g.baseJsonUI:new("UI_babelTower_buy")a.
 label_title=a.panel:getUIByName("Label_title")a.label_name=a.panel:getUIByName("Label_name")a.label_cost=a.panel:getUIByName(
 "Label_cost")a.label_ownNum=a.panel:getUIByName("Label_ownNum")a.label_num=a.panel:getUIByName("Label_num")a.image_icon=a.
@@ -737,7 +737,7 @@ function item_selected(a)if a._data:canBuy()then a.callBack(a._data)else g.alert
 function createTabEvent(a)local b={}b["Button_buy"]=function()a:item_selected()end return b end _B(_M,"createTabSound",1923)
 function dispose(a)a.callBack=nil a._data=nil super.dispose(a)end end)_R("game/modules/babelTower/shop/BabelTowerShopPanel",
 function(...)module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"BabelTowerShopProxy=
-_RM"babelTower.shop.BabelTowerShopProxy"BabelTowerShopCell=_RM"babelTower.shop.BabelTowerShopCell"function ctor(a,b,c)super.
+_RM"babelTower.shop.BabelTowerShopProxy"BabelTowerShopCell=_RM"babelTower.shop.BabelTowerShopCell"function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end super.
 ctor(a,b)a.npc_data=c.npc_data a.proxy=BabelTowerShopProxy:ins()a.proxy:checkDataAvialable(function(...)a:dataReady()end)end
 function dataReady(a)a:_addNoter()a:_initLayout()a:_initListView()a:_initData()a.panelReady(a)end _B(_M,"_addNoter",1426,
 "_removeNoter",840)function _initLayout(a)a.panel=g.baseJsonUI:new("UI_babelTower_shop")a:addWidget(a.panel)a.listview=a.

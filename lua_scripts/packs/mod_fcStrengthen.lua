@@ -50,8 +50,8 @@ a.icon)end local c=string.format("%sicon/%s.png",g.resPathConst.GameImage,a.reco
 )FormationSlotItem=_RM"fcStrengthen.FormationSlotItem"FcStrengthenItem=_RM"fcStrengthen.FcStrengthenItem"
 FcStrengthenTitleItem=_RM"fcStrengthen.FcStrengthenTitleItem"ListViewWithTitleLineAdapter=_RU
 "listViewAdapter.listViewWithTitleLineAdapter.ListViewWithTitleLineAdapter"ListViewTitleDto=_RS"ListViewTitleDto"BaseHeroIcon
-=_RS"heroIcon.BaseHeroIcon"cellHeight=135 titleCellHeight=30 function ctor(a,b)super.ctor(a,b)a:initNodeMap()a:initLayout()a:
-setIndex(1)end function initNodeMap(a)a.node_map={}local mData=_getMainData()local sw=_getSwitchConst()or g.openSwitchConst
+=_RS"heroIcon.BaseHeroIcon"cellHeight=135 titleCellHeight=30 function ctor(a,b)super.ctor(a,b)a._touchPriority=-128 a:initNodeMap()a:initLayout()a:
+setIndex(1)end function setTouchPriorityForSelf(a,p)a._touchPriority=p or -128 end function getTouchPriority(a)return a._touchPriority or -128 end function showFinished(a)end function reOpen(a)end function hidePanel(a)end function upToTopLayer(a)end function downToSecondLayer(a)end function resetVisibleStatus(a,b)end function addNoter(a)end function removeNoter(a)end function clear(a)end function fixedTimeRefreshView(a)end function getName(a)local pc=_getPanelConst()return(pc and pc.fcStrengthenPanel)or g.panelNameConst.fcStrengthenPanel end function close(a)g.moduleManager.close(a:getName())end function initNodeMap(a)a.node_map={}local mData=_getMainData()local sw=_getSwitchConst()or g.openSwitchConst
 local osd=mData and mData.openSwitchData if not osd or not sw then return end
 local function _isOpen(nodeKey)local n=sw[nodeKey]or(g.openSwitchConst and g.openSwitchConst[nodeKey])return n~=nil and osd:isAlreadyOpen(n)or false end
 a.node_map[1]=_isOpen("NODE_1")a.node_map[2]=_isOpen("NODE_6")a.node_map[3]=_isOpen("NODE_29")a.node_map[4]=_isOpen("NODE_3")

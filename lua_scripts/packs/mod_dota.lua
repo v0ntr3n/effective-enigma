@@ -8,7 +8,7 @@ FightProxy=require("game.battle.fight.FightProxy"):ins()DotaConst=_RM"dota.DotaC
 .mainData.dotaData.normalData end function dotaUp(a,b)g.mainData.dotaData:dotaUp(b)end function checkElite(a)g.mainData.
 dotaData:checkElite()end function delLives(a)g.mainData.dotaData:delLives()end function addLives(a)g.mainData.dotaData:
 addLives()end function getCurrentData(a)return g.mainData.dotaData:getCurrentData()end function openBox(a,b)g.mainData.
-dotaData:openBox(b)end function getIsOpen(a)return g.mainData.dotaData.is_open end function checkPlayDialog(a)local b=a:
+dotaData:openBox(b)end function getIsOpen(a)local md=(a._getMainData and a:_getMainData())or g.mainData return(md and md.dotaData and md.dotaData.is_open)or 0 end function getOpenBoxNum(a)return a._openBoxNum or 0 end function getOpenBoxPrice(a,b)local db=(a._getDatabaseManager and a:_getDatabaseManager())or g.databaseManager local arr=db.dotaConfigReader:getOpenBoxPrice()return a:getCurrentTowerGold(tonumber(b)or 0,arr)or 0 end function getBoxDropItemsByIndex(a,b)return(a._boxDropItems and a._boxDropItems[b])or{}end function getAllBoxDrop(a)return a._allBoxDrops or{}end function openBoxReward(a,b)g.network:sendMsg(a:boxRewardMethodName(),function(c,d)a._openBoxNum=(a._openBoxNum or 0)+1 local cur=a:getCurrentData()local items=(cur and type(cur.data)=="table"and cur.data)or{}a._boxDropItems=a._boxDropItems or{}a._boxDropItems[a._openBoxNum]=items a._allBoxDrops=a._allBoxDrops or{}for _,it in ipairs(items)do table.insert(a._allBoxDrops,it)end if b then b(items)end end,{})end function closeBoxReward(a,b)a._openBoxNum=0 if b then b()end end function checkPlayDialog(a)local b=a:
 getCurrentData()if b:getType()==a.DotaConst.CELLTYPE_STRONGH then if b.data.id>g.mainData.dotaData.normal_max_attack_layer
 then return true else return false end else return false end end function setBoxOpen(a)local b=a:getCurrentData()g.
 rewardManager:addRewardsByFixTb(b.data,false)b.status=a.DotaConst.BOX_OPEN b.isCurrent=false a:openBox(true)end function
@@ -418,7 +418,7 @@ dialogPrefight,c)else c()end else g.alertSuspend:showAlert(lang"dota_strongh_cel
 end end)_R("game/modules/dota/components/DotaStronghItem",function(...)module(...,seeall("lib.Class"),_PS)DotaConst=_RM
 "dota.DotaConst.DotaConst"_B(_M,"ctor",950)function setData(a,b,c)a.status=b a.data=c end function getType(a)return DotaConst
 .CELLTYPE_STRONGH end end)_R("game/modules/dota/dotaElite/DotaEliteFirstRewardPanel",function(...)module(...,_SU"BasePanel",
-_PS)function ctor(a,b,c)super.ctor(a,b,c)a._data=c.data a._cb=c.cb a._soundId=c.soundId or 201 a:_init()end function _init(a)
+_PS)function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=c.data a._cb=c.cb a._soundId=c.soundId or 201 a:_init()end function _init(a)
 a:_initLayout()a:_initData()end function _initLayout(a)a.panel=g.baseJsonUI:new("UI_dota_shousheng")a:addWidget(a.panel)a.
 panel_icon=a.panel:getUIByName("Panel_icon")a.lb_note=a.panel:getUIByName("Label_6")a:setOutSideClose(true)g.util.
 addLabelStroke(a.lb_note,ccc3(0,0,0))AudioEngine.playEffectByID(a._soundId)end _B(_M,"_initData",4905,"close",1893,"dispose",

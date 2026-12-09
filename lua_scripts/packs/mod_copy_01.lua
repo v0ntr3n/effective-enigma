@@ -1,7 +1,7 @@
 local _P=require("packs.init")local _R=_P.r local _A=_P.a local _B=_P.b local _PS=package.seeall local _SM=_P.sm local _SU=_P
 .su local _SC=_P.sc local _RM=_P.rm local _RS=_P.rs local _RC=_P.rc local _RU=_P.ru _R(
 "game/modules/copy/CopyChangeSceneEffectPanel",function()return function(...)module(...,seeall("ui.BasePanel"),package.seeall
-)function ctor(self,options,args)super.ctor(self,options)self._backCb=args.backCb local sceneEffect=args.effects self:
+)function ctor(self,options,args)super.ctor(self,options) if type(args)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._backCb=args.backCb local sceneEffect=args.effects self:
 _loadSceneArmature(sceneEffect[1],sceneEffect[2],sceneEffect[3])if args.soundEffects then for key,soundId in ipairs(args.
 soundEffects)do AudioEngine.playEffectByID(soundId)end end end function _loadSceneArmature(self,name,x,y)if not name then
 self:_clearSceneArmature()self._lastArmatureName=name return end if self._lastArmatureName==name then return end self.
@@ -19,7 +19,7 @@ COPY_KIND_DAILY=3 COPY_KIND_GUILD=99 COPY_KIND_DISCOVER=100 COPY_KIND_PILL=101 C
 COPY_EMBATTLE_POS4=4 COPY_GOT_BOX_REWARD="copy.copy_got_box_reward"COPY_SWEEP_CHANGE="copy.copy_sweep_change"
 COPY_PROCESS_CHANGE="copy.copy_process_change"COPY_GET_FRESHER_REWARD="copy.copy_get_fresher_reward"COPY_DEGREE_TYPE_1=1
 COPY_DEGREE_TYPE_2=2 COPY_DEGREE_TYPE_3=3 end)_R("game/modules/copy/CopyEndGetFragmentPanel",function(...)module(...,_SU
-"BasePanel",_PS)function ctor(a,b,c)a._endCb=c.endCb a._resMap={}a._lastFragmentPos=c.lastFragmentPos or ccp(568,640)a.
+"BasePanel",_PS)function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._endCb=c.endCb a._resMap={}a._lastFragmentPos=c.lastFragmentPos or ccp(568,640)a.
 _lastFragmentPos=g.layerManager.tipsLayer:convertToNodeSpace(a._lastFragmentPos)a:_initLayout(c.info)super.ctor(a)a:
 setBlackBg(true)AudioEngine.playEffectByID(452)a:_startMotion()end function _startMotion(a)local b=a._lastFragmentPos.x local
 c=a._lastFragmentPos.y local d=0.7 local e=(b-568)/489 local f=(c-271)/489 local g=0.3/489 local h=CCArray:create()local i=
@@ -39,7 +39,7 @@ copyEndGetFragmentPanel end function getGuideName(a)return"CopyEndGetFragmentPan
 ,"regGuide",634,"guideProcess",2288,"_guideLogic",7382,"guideClear",108)end)_R("game/modules/copy/CopyEndGetStarPanel",
 function()return function(...)module(...,seeall("ui.BasePanel"),package.seeall)CopyConsts=require(
 "game.modules.copy.CopyConsts")LabelTyperDecorate=require("ui.LabelTyperDecorate")MOTION_URL="copy/fubentongguanTX_lan"
-MOTION_URL_1="copy/fubentongguanTX_huang"function ctor(self,options,args)super.ctor(self,options)g.assetManager:loadRes(
+MOTION_URL_1="copy/fubentongguanTX_huang"function ctor(self,options,args)super.ctor(self,options) if type(args)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end g.assetManager:loadRes(
 MOTION_URL)g.assetManager:loadRes(MOTION_URL_1)self._cb=args["cb"]self._chapterId=args["id"]self:_initLayout()g.guideManager:
 register(self)end function _initLayout(self)self._layout=g.baseJsonUI:new("UI_cuplicate_Clearance")self:addWidget(self.
 _layout)self._chapterDto=g.databaseManager.copyChapterReader:getCopyChapterInfoById(self._chapterId)local temp=self._layout:
@@ -693,7 +693,7 @@ FAIL_RES_LIST={COPY_FAIL_1,COPY_FAIL_2,COPY_FAIL_3,COPY_SUCCESS_WIN_ITEM}local H
 TYPE_TOP_KING="TopKingFailSprite",TYPE_DISCOVER_ELITE="DiscoverEliteFailSprite",TYPE_TWINS_BATTLE="TwinsBattleFailSprite",
 TYPE_SIXYEARBOSS_COPY_PVE="ActSixYearFailSprite",TYPE_LEGION_CROSS_FREIGHT_ROB="CSFreightRobFailSprite",}local function
 _matchesDtoKeyList(dto,t,keys)for _,k in ipairs(keys)do local v=dto[k]if v~=nil and t==v then return true end end return
-false end function ctor(self,options,args)g._autoCopyEnabled=false g.assetManager:addSpriteFrameByName("UI_cuplicate")super.
+false end function ctor(self,options,args) super.ctor(self)if type(args)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end g._autoCopyEnabled=false g.assetManager:addSpriteFrameByName("UI_cuplicate")super.
 ctor(self)self._dto=args.dto self.proxy:resetLinkCb(self._dto.failLinkedCb)end function showFinished(self)self:_initLayout()
 end function _initLayout(self)BaseCopyResultSprite.applyBattleSpeedScale()for _,res in ipairs(FAIL_RES_LIST)do g.assetManager
 :loadRes(res)end self._panel=g.baseJsonUI:new("UI_cuplicate_Fail")self:addWidget(self._panel)local listView=self._panel:
@@ -841,7 +841,7 @@ TYPE_CHICKENCITY_BATTLE="ChickenCitySuccessSprite",TYPE_ROYALCITY="RoyalCitySucc
 "SoaringCopyPVESuccessSprite",TYPE_SOARING_COPY_PVP="SoaringCopyPVPSuccessSprite",TYPE_SIXYEARBOSS_COPY_PVE=
 "SixYearBossPVESuccessSprite",TYPE_LEGION_CROSS_FREIGHT_ROB="CSFreightRobPersonalSuccessSprite",TYPE_CLAN_BATTLE_BOSS=
 "ClanBattleBossSuccessSprite",}function ctor(self,options,args)g.assetManager:addSpriteFrameByName("UI_cuplicate")super.ctor(
-self)self._dto=args.dto end function showFinished(self)self:_initLayout()end function _initLayout(self)BaseCopyResultSprite.
+self) if type(args)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._dto=args.dto end function showFinished(self)self:_initLayout()end function _initLayout(self)BaseCopyResultSprite.
 applyBattleSpeedScale()for _,res in ipairs(SUCCESS_RES_LIST)do g.assetManager:loadRes(res)end self._panel=g.baseJsonUI:new(
 "UI_cuplicate_JieSuan")self:addWidget(self._panel)self._successSpritePanel=self._panel:getUIByName("Panel_cell")self._list=
 self._panel:getUIByName("ListView_itemList")local posY=self._list:getPositionY()local t=self._dto.type if t==self._dto.
@@ -1087,8 +1087,7 @@ sex)return dress_record and dress_record["head_pic"]and sex and dress_record["he
 options,args)super.ctor(self,options,args)self.cell_tb={}self._statisticalInfo=args and args.statisticalInfo self._userInfo=
 args and toarray(args.userInfo)self._panel=g.baseJsonUI:new("UI_battleOutput_main")self._listview_left=self._panel:
 getUIByName("ListView_left")self._listview_right=self._panel:getUIByName("ListView_right")self:addWidget(self._panel)self:
-setOutSideClose(true)self:initData()end function getDataByType(self,index)local _data={}local team=self._statisticalInfo[
-"team"..index]local allDamage=team["allDamage"]for _,info in ipairs(team["info"])do table.insert(_data,{damage=info[
+setOutSideClose(true)self:initData()end function getDataByType(self,index)local _data={}local team=self._statisticalInfo and self._statisticalInfo["team"..index]if not team then return _data end local allDamage=team["allDamage"]for _,info in ipairs(team["info"])do table.insert(_data,{damage=info[
 "numOfDamage"],allDamage=allDamage,htid=info["htid"],head_pic=self:getDressPic(info["htid"],info["dress_id"],info[
 "awake_rank"],info["awake_level"],index)})end self:sortData(_data)return _data end function sortData(self,arr)table.sort(arr,
 function(target1,target2)if target1.damage~=target2.damage then return target1.damage>target2.damage end end)end function
@@ -1100,8 +1099,7 @@ dress_id)>0 then local dress_record=g.databaseManager.fashionReader:getRowById(d
 "head_pic"]then return dress_record["head_pic"][hero_record.sex]end end else if(dress_id and dress_id>0)then local
 record_dress=g.databaseManager.heroDressReader:getRowById(dress_id)return record_dress["head_pic"]end if(awake_rank and
 awake_level)then local is_awakeChange=(awake_rank>=g.mainData.userdata.currentConfig["awake_change_level"])if(is_awakeChange)
-then return hero_record["awake_head_pic"]end end end end function getDamage(self)local allDamage for _,info in ipairs(self.
-_statisticalInfo["team1"]["info"])do if allDamage then if allDamage<info["numOfDamage"]then allDamage=info["numOfDamage"]end
+then return hero_record["awake_head_pic"]end end end end function getDamage(self)local allDamage local t1=self._statisticalInfo and self._statisticalInfo["team1"]for _,info in ipairs((t1 and t1["info"])or{})do if allDamage then if allDamage<info["numOfDamage"]then allDamage=info["numOfDamage"]end
 else allDamage=info["numOfDamage"]end end for _,info in ipairs(self._statisticalInfo["team2"]["info"])do if allDamage then if
 allDamage<info["numOfDamage"]then allDamage=info["numOfDamage"]end else allDamage=info["numOfDamage"]end end return allDamage
 end function initData(self)self:clearCells()self._listview_left:removeAllItems()self._listview_right:removeAllItems()for _,
@@ -1279,4 +1277,4 @@ a._dto["right_icon"],950)a:_slideNode(a._icon_panel,0,0,nil,{startOffsetX=0})end
 "game/modules/copy/copyEnd/success/LegionManSuccessSprite",function(...)module(...,_SM"copy.copyEnd.BaseCopyResultSprite",_PS
 )_entryMode="friend"_friendPosX=300 _friendPosY=340 _afterFriendMode="send"_skipSendButton=true _rewardTitleY=222
 _rewardTitleDropShiftY=50 _afterRewardTitleMode="dropTitle"_rewardY=177 _rewardDropShiftY=50 _currencySpecs={{"fame","FAME",
-"_fameCell"},{"copper","COPPER","_copperCell"},{"gold","GOLD","_goldCell"},}end)
+"_fameCell"},{"copper","COPPER","_copperCell"},{"gold","GOLD","_goldCell"},}end)_R("game/modules/copy/dailyCopy/DailyCopySweepPanel",function(...)module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"DropItemCell=_RM"copy.common.DropItemCell_4"function ctor(a,b,c)super.ctor(a,b)if type(c)~="table"or type(c["rewards"])~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.rewards=c["rewards"]a:initLayout()a:setBlackBg()end function initLayout(a)a.panel=g.baseJsonUI:new("UI_cuplicate_saoDangItem2")a:addWidget(a.panel)a.panel:addEvent({Button_confirm=function()a:close()end})a.panel:addTouchBeginSoundMap({Button_confirm=g.soundConst.SOUND_UI_NORMAL_CLICK})a.button_confirm=a.panel:getUIByName("Button_confirm")a.button_confirm:enableTitleStroke(ccc3(0,0,0),2,true)g.util.addLabelStroke(a.panel:getUIByName("Label_title"),ccc3(0x2d,0x1a,0x08))a.listView=a.panel:getUIByName("ListView_item")a.label_resource=a.panel:getUIByName("Label_reward")a.image_resource=a.panel:getUIByName("Image_rewardIcon")a._listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.listView,DropItemCell,80,40)a:parseRewards(a.rewards)end function parseRewards(a,b)local c={}for _,d in ipairs(b)do for _,e in ipairs(d)do table.insert(c,e)end end local f=c[1]if not f then a.label_resource:setVisible(false)a.image_resource:setVisible(false)return end if f[1]==g.priceTypeConst.ITEM then local h,i={},{}for _,j in ipairs(c)do i[j[2]]=(i[j[2]]or 0)+j[3]end for k,l in pairs(i)do table.insert(h,{f[1],k,l})end a.label_resource:setVisible(false)a.image_resource:setVisible(false)a._listViewAdapter:resetData(h)else a.label_resource:setVisible(true)a.image_resource:setVisible(true)local m=0 for _,n in ipairs(c)do m=m+n[3]end a.label_resource:setText(m)end end function getName(a)return g.panelNameConst.dailyCopySweepPanel end end)

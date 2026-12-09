@@ -435,7 +435,7 @@ local b={}b.Button_get=2 return b end end)_A("game/modules/trialRoad/compnent/Tr
 "game/modules/chickenCity/compnent/ChickenCityRewardIconCell")_R("game/modules/trialRoad/panel/TrialRoadDanChangePanel",
 function(...)module(...,_SU"BasePanel",_PS)TrialRoadDanUpSprite=_RM"trialRoad.compnent.TrialRoadDanUpSprite"
 TrialRoadDanDownSprite=_RM"trialRoad.compnent.TrialRoadDanDownSprite"function getName(a)return g.panelNameConst.
-trialRoadDanChangePanel end _B(_M,"dispose",224)function ctor(a,b,c)super.ctor(a,b)a._danChangeInfo=c a:_initLayout()a:
+trialRoadDanChangePanel end _B(_M,"dispose",224)function ctor(a,b,c)super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._danChangeInfo=c a:_initLayout()a:
 _initPanel()end function _initLayout(a)a.Layer_bg=Layout:create()a.Layer_bg:setSize(g.config.designSize)g.
 selfAdaptationBgUtil.setLayoutScaleX(a.Layer_bg)a.Layer_bg:setBackGroundColorType(LAYOUT_COLOR_SOLID)a.Layer_bg:
 setBackGroundColor(ccc3(0,0,0))a.Layer_bg:setBackGroundColorOpacity(255*0.5)local b=CCArray:create()a.Layer_bg:setOpacity(0)b
@@ -467,7 +467,7 @@ end function _creatEventSoundTb(a)local b={}b.Button_return=4 b.Button_function=
 "game/modules/trialRoad/panel/TrialRoadHeroInfoPanel",function(...)module(...,_SU"BasePanel",_PS)BaseHeroIcon=_RS
 "heroIcon.BaseHeroIcon"HeadIcon=_RU"headIcon.headIcon"TrialRoadProxy=_RM"trialRoad.TrialRoadProxy"function getName(a)return g
 .panelNameConst.trialRoadHeroInfoPanel end function dispose(a)if a._iconTb then for b,c in pairs(a._iconTb)do c:dispose()end
-end super.dispose(a)end function ctor(a,b,c)super.ctor(a,b)a._proxy=TrialRoadProxy:ins()a._heroDto=c.heroDto a:_initLayout()a
+end super.dispose(a)end function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=TrialRoadProxy:ins()a._heroDto=c.heroDto a:_initLayout()a
 :_initPanel()a:setOutSideClose(true)end function _initLayout(a)a.panel=g.baseJsonUI:new("UI_TrialRoad_enemyMessage")a:
 addWidget(a.panel)a.panel:addEvent(a:_creatEventTb())a.panel:addTouchBeginSoundMap(a:_creatEventSoundTb())a.Label_name=a.
 panel:getUIByName("Label_name")a.Label_lv=a.panel:getUIByName("Label_lv")a.Label_sever=a.panel:getUIByName("Label_sever")a.

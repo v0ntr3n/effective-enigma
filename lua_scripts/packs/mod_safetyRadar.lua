@@ -42,19 +42,18 @@ argsData["args"]={}for b=1,6 do a.argsData["args"][b]=a.inputBoxTab[b]:getText()
 :getText()end end end end a.proxy:sendMsg(a.argsData["method"],a.argsData["args"])end function getName(a)return g.
 panelNameConst.safetyRadarPanel end end)_R("game/modules/safetyRadar/SafetyRaderSecondPanel",function(...)module(...,_SU
 "BasePanel",_PS)tableListItem=_RM"safetyRadar.cell.SafetyRadarTableListCell"ListViewWithBaseCellAdapter=_RU
-"ListViewWithBaseCellAdapter"function ctor(a,b,c)super.ctor(a)a.argsData=c["args"]a.index=c["index"]a.callback=c["callback"]a
+"ListViewWithBaseCellAdapter"function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.argsData=c["args"]a.index=c["index"]a.callback=c["callback"]a
 :initLayout()a:setOutSideClose(true)end function initLayout(a)a.tableInputBox=g.baseJsonUI:new("UI_rewardCenter_main")a:
 addWidget(a.tableInputBox)a.table_list=a.tableInputBox:getUIByName("ListView_1")a.lb_title=a.tableInputBox:getUIByName(
 "Label_title")a.lb_title:setText("table"..a.index)a.tableInputBox:getUIByName("Label_reward"):setText(" ")a.tableInputBox:
 getUIByName("Label_remind"):setText(" ")a.tableInputBox:getUIByName("Label_rewardNum"):setText(" ")a.Button_all=a.
 tableInputBox:getUIByName("Button_all")a.Button_all:setTitleOffsetPosition(ccp(0,2))a.Button_all:setTitleText(lang(
-"translate_3558"))a.tableInputBox:addEvent(a:createTabEvent())if a.argsData==nil or a.argsData["args"][a.index]==nil then a.
-argsData={}a.argsData["args"]={}a.argsData["args"][a.index]={}end local b=a.argsData["args"][a.index]a:initTableListView(b)
+"translate_3558"))a.tableInputBox:addEvent(a:createTabEvent())if type(a.argsData)~="table"then a.argsData={}end if type(a.argsData["args"])~="table"then a.argsData["args"]={}end if type(a.argsData["args"][a.index])~="table"then a.argsData["args"][a.index]={}end local b=a.argsData["args"][a.index]a:initTableListView(b)
 end function createTabEvent(a)local b={}b["Button_all"]=function(...)a:close()end return b end function close(a)a:
-resetCurTableArgs()super.close(a)end function resetCurTableArgs(a)local b=a._tableListViewAdapter:getShowAllCell()local c={}
-for d,e in ipairs(b)do c[d]=e:getTableValue()end local f=g.util:tableToString(c)a.argsData["args"][a.index]=c a.callback(a.
-index,a.argsData["args"][a.index])end function initTableListView(a,b)a._tableListViewAdapter=ListViewWithBaseCellAdapter:new(
-)a._tableListViewAdapter:regUI(a.table_list,tableListItem,55,5,1,55,0)a._tableListViewAdapter:resetData(b)end function
+resetCurTableArgs()super.close(a)end function resetCurTableArgs(a)if not a._tableListViewAdapter then return end local b=a._tableListViewAdapter:getShowAllCell()local c={}
+for d,e in ipairs(b)do c[d]=e:getTableValue()end local f=g.util:tableToString(c)a.argsData["args"][a.index]=c if type(a.callback)=="function"then a.callback(a.
+index,a.argsData["args"][a.index])end end function initTableListView(a,b)a._tableListViewAdapter=ListViewWithBaseCellAdapter:new(
+)a._tableListViewAdapter:regUI(a.table_list,tableListItem,55,5,1,55,0)a._tableListViewAdapter:resetData(type(b)=="table"and b or{})end function
 getName(a)return g.panelNameConst.safetyRaderSecondPanel end end)_R("game/modules/safetyRadar/cell/SafetyRadarListCell",
 function(...)module(...,_SU"BaseListViewCell",_PS)_B(_M,"ctor",1019)function initlayout(a)a.panel=g.baseJsonUI:new(
 "UI_sr_cell")a:addChild(a.panel)a.Label_txt=a.panel:getUIByName("Label_1")a.Panel_touch=a.panel:getUIByName("Panel_touch")a.

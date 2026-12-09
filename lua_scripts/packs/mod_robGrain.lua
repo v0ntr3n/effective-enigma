@@ -3,7 +3,7 @@ _P.rm local _RS=_P.rs local _RU=_P.ru _R("game/modules/robGrain/RobGrainCartDeta
 )module(...,seeall("ui.BasePanel"),package.seeall)RobGrainProxy=require("game.modules.robGrain.RobGrainProxy")RobGrainData=g.
 mainData.robGrainData LessTimeLabelAdapter=require("ui.LessTimeLabelAdapter")BaseHeroIcon=require(
 "game.struct.heroIcon.BaseHeroIcon")HeroIconInfo=require("game.struct.heroIcon.HeroIconInfo")function ctor(self,options,data)
-super.ctor(self,options)self.robGrainProxy=RobGrainProxy:ins()self.initData=self.robGrainProxy.tmpCart self:initPanel()end
+super.ctor(self,options)self.robGrainProxy=RobGrainProxy:ins()self.initData=type(data)=="table"and data or self.robGrainProxy.tmpCart if type(self.initData)~="table"then self:abortCtor()return end self:initPanel()end
 function initPanel(self)self.panel=g.baseJsonUI:new("UI_robGrain_cart_detail_panel")self:addWidget(self.panel)self.heroUI={}
 self:initComp()self:setDataToUI()self:setOutSideClose(true)end function initComp(self)self.armPnl=self.panel:getUIByName(
 "Panel_arm")self.robLab=self.panel:getUIByName("Label_rob")self.robBtn=self.panel:getUIByName("Button_rob")self.defenderLab=
@@ -54,7 +54,7 @@ self)if self.robTimerLab then self.robTimerLab:dispose()self.robTimerLab=nil end
 )self.armature=nil end super.clear(self)end end end,true)_R("game/modules/robGrain/RobGrainConveySuccessPanel",function(...
 )module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"RobGrainProxy=_RM
 "robGrain.RobGrainProxy"RobGrainData=g.mainData.robGrainData DropRewardItem=_RU"DropRewardItem"_B(_M,"ctor",3271)function
-initPanel(a)a.panel=g.baseJsonUI:new("UI_robGrain_conveyGrain_succeed_panel")a:addWidget(a.panel)a:initComp()a:
+initPanel(a)if not RobGrainData.arriveNotice then a:abortCtor()return end a.panel=g.baseJsonUI:new("UI_robGrain_conveyGrain_succeed_panel")a:addWidget(a.panel)a:initComp()a:
 setOutSideClose(true)end function initComp(a)local b=a.panel:getUIByName("Label_clan_grainNum")local c=a.panel:getUIByName(
 "Label_grainNum")local d=a.panel:getUIByName("ListView_reward")g.util.addLabelStrokeHex(a.panel:getUIByName("Label_title"),
 "4f2000",1)a.panel:getUIByName("Button_close"):enableTitleStroke(ccc3(0x82,0x24,0x0f),1,true)d:setTouchEnabled(true)d:
@@ -90,7 +90,7 @@ mainLVA:resetData(a.robGrainProxy.inviteList)a.panel:addEvent(a:createTabEvent()
 createTabSound())end _B(_M,"createTabEvent",533,"createTabSound",533)function getName(a)return g.panelNameConst.
 robGrainInvitePanel end _B(_M,"clear",2251)end)_R("game/modules/robGrain/RobGrainMyCartDetailPanel",function(...)module(...,
 _SU"BasePanel",_PS)LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"RobGrainProxy=_RM"robGrain.RobGrainProxy"RobGrainData=g.
-mainData.robGrainData _B(_M,"ctor",3271)function initPanel(a)a.panel=g.baseJsonUI:new("UI_robGrain_myCart_detail_panel")a:
+mainData.robGrainData _B(_M,"ctor",3271)function initPanel(a)if not RobGrainData:getMyCart()then a:abortCtor()return end a.panel=g.baseJsonUI:new("UI_robGrain_myCart_detail_panel")a:
 addWidget(a.panel)a:initComp()a:setOutSideClose(true)end function initComp(a)local b=a.panel:getUIByName("Label_time")local c
 =a.panel:getUIByName("Label_grainNum")local d=a.panel:getUIByName("Label_itemNum")local e=a.panel:getUIByName("Label_goldNum"
 )local f=a.panel:getUIByName("Label_robbedNum")local h=a.panel:getUIByName("Label_protectorName")a.timerLab=
@@ -225,7 +225,7 @@ addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())end
 533)function getName(a)return g.panelNameConst.robGrainRankRewardPanel end _B(_M,"clear",2254)end)_R(
 "game/modules/robGrain/RobGrainRefreshHintPanel",function()return function(...)module(...,seeall("ui.BasePanel"),package.
 seeall)ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")RobGrainProxy=require(
-"game.modules.robGrain.RobGrainProxy")function ctor(self,options,data)super.ctor(self,options)self.initData=data self.
+"game.modules.robGrain.RobGrainProxy")function ctor(self,options,data)super.ctor(self,options) if not data then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self.initData=data self.
 robGrainProxy=RobGrainProxy:ins()self:initPanel()end function initPanel(self)self.panel=g.baseJsonUI:new("UI_robGrain_hint")
 self:addWidget(self.panel)self.hint1Lab=self.panel:getUIByName("Label_hint1")self.hint2Lab=self.panel:getUIByName(
 "Label_hint2")self.checkBtn=self.panel:getUIByName("Button_check")self.checkImg=self.panel:getUIByName("Image_check")self.
@@ -343,7 +343,7 @@ addLabelStrokeHex(a.panel:getUIByName"Label_title","4f2000",1)a.panel:getUIByNam
 panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())end function createCartSelectList(a)for b=
 1,5 do local c=RobGrainSelectCartItem:new()local d=g.databaseManager.robGrainCartReader:getRowById(b)c:setData(d)a.showImg:
 addChild(c)c:setPosition(ccp(6+178*(b-1),14))a.selectCarts[b]=c end end function addDataToUI(a)a:refreshData()a:regNote()end
-function refreshData(a)local b=g.databaseManager.robGrainConfigReader:getRowById(1)local c=g.databaseManager.
+function refreshData(a)if not RobGrainData.car_tid or tonumber(RobGrainData.car_tid)<=0 then RobGrainData.car_tid=1 end RobGrainData.refresh_car_num=tonumber(RobGrainData.refresh_car_num)or 0 local b=g.databaseManager.robGrainConfigReader:getRowById(1)local c=g.databaseManager.
 robGrainCartReader:getRowById(RobGrainData.car_tid)local d=a.robGrainProxy.invite if d then a.helperPnl:setVisible(true)a.
 inviteName:setText(d.uname)a.inviteFc:setText(d.fight_force)local e=HeadIcon:new()local f={utid=d.utid,size=100,quality=d.
 quality,fashionId=d.dress_id}e:setData(f)a:addHelperHead(e)else a.helperPnl:setVisible(false)end if RobGrainData.

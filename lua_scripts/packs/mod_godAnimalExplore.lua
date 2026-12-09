@@ -18,7 +18,7 @@ removeNoter(a)removeNotification(g.godAnimalExploreConst.GODANIMAL_EXPLORE_ANIMA
 hasNotification(g.godAnimalExploreConst.GODANIMAL_EXPLORE_ANIMAL_SELECT,a)then regNotification(g.godAnimalExploreConst.
 GODANIMAL_EXPLORE_ANIMAL_SELECT,a.receiveChooseNoter,a)end end function receiveChooseNoter(a,b)local c={god_animal_data=b.
 data,map_id=a.map_id,pos_id=a.pos_id}sendNotification(g.godAnimalExploreConst.GODANIMAL_EXPLORE_ANIMAL_EXPLORE,c)a:close()end
-function ctor(a,b,c)super.ctor(a,b)a.proxy=GodAnimalExploreProxy:ins()a.map_id=c.map_id a.pos_id=c.pos_id a:initPanel()a:
+function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=GodAnimalExploreProxy:ins()a.map_id=c.map_id a.pos_id=c.pos_id a:initPanel()a:
 addNoter()end function initPanel(a)a:setOutSideClose(true)a.panel=g.baseJsonUI:new("UI_godAnimal_choose_animal")a:addWidget(a
 .panel)a:initComp()end function initComp(a)local b=a.proxy:getSelectGodAnimalView()a:sortGodAnimalBagData(b)local c=a.panel:
 getUIByName("ListView_godAnimal")local d=a.panel:getUIByName("Label_empty")if#b==0 then d:setVisible(true)else d:setVisible(
@@ -50,7 +50,7 @@ godArmArmatrueView)if(d)then a.godArmArmatrueView:addLihui(d)else a.godArmArmatr
 _RM"godAnimalExplore.GodAnimalExploreEventCell"PageNavigator=_RU"PageNavigatorUI"ListViewWithPageNavigatorAdapter=_RU
 "listViewAdapter.listViewWithPageNavigatorAdapter.ListViewWithPageNavigatorAdapter"ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"_B(_M,"clear",221,"removeNoter",2,"addNoter",2)
-function ctor(a,b,c)super.ctor(a,b)a.proxy=GodAnimalExploreProxy:ins()a.data=a.proxy:getEventGodAnimalsExploredInfo()a:
+function ctor(a,b,c)super.ctor(a,b)a.proxy=GodAnimalExploreProxy:ins()a.data=a.proxy:getEventGodAnimalsExploredInfo()if type(a.data)~="table"or#a.data==0 then a:abortCtor()return end a:
 initPanel()a:addNoter()a:refreshPageView()a:refreshRewardAndEvent()a:setProgress()a:addTimer()g.uiEffectUtil:delayDoCallback(
 a,1,function()a:setMoveEnd()end)end function initPanel(a)a:setOutSideClose(true)a.panel=g.baseJsonUI:new(
 "UI_godAnimal_explore_evnt")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:
@@ -157,7 +157,7 @@ a:removeNoter()a:removeRes()a:removePageView()if a._resourcesUI then a._resource
 dispose(a)end _B(_M,"backPanel",1293)end)_R("game/modules/godAnimalExplore/GodAnimalExploreMapChoosePanel",function(...
 )module(...,_SU"BasePanel",_PS)GodAnimalExploreProxy=_RM"godAnimalExplore.GodAnimalExploreProxy"GodAnimalExploreMapChooseUnit
 =_RM"godAnimalExplore.GodAnimalExploreMapChooseUnit"_B(_M,"dispose",224,"clear",221,"removeNoter",2,"addNoter",2)function
-ctor(a,b,c)super.ctor(a,b)a.proxy=GodAnimalExploreProxy:ins()a.data=c a:initPanel()a:addNoter()end function initPanel(a)a:
+ctor(a,b,c)super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=GodAnimalExploreProxy:ins()a.data=c a:initPanel()a:addNoter()end function initPanel(a)a:
 setOutSideClose(true)a.panel=g.baseJsonUI:new("UI_godAnimal_explore_choose")a:addWidget(a.panel)a.panel:addEvent(a:
 createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())for b=1,4 do a["image_finish_"..b]=a.panel:getUIByName(
 "Image_finish_"..b)a["panel_map_"..b]=a.panel:getUIByName("Panel_map"..b)end for c,d in pairs(a.data)do local e=c%4 if e==0

@@ -5,7 +5,7 @@ getName(a)return g.panelNameConst.chessBagPanel end function dispose(a)a._equipC
 ctor(a)super.ctor(a)a:_initLayout()a:_freshPanel()a:setOutSideClose(true,true,true)end function _initLayout(a)a.panel=g.
 baseJsonUI:new("UI_chess_check_equip")a:addWidget(a.panel)a.panel:addEvent(a:_creatEventTb())a.panel:addTouchBeginSoundMap(a:
 _creatEventSoundTb())a.Panel_check_equip=a.panel:getUIByName("Panel_check_equip")a._equipCompnent=ChessBagEquipCompnent:new({
-isShowHeroList=true})a.Panel_check_equip:addChild(a._equipCompnent)end function _freshPanel(a)a._equipCompnent:freshCompnent(
+isShowHeroList=true})a.Panel_check_equip:addChild(a._equipCompnent)local ibe=a.panel:getWidgetByName("Image_bg_equip")if ibe and ibe.setScale9Enabled then ibe:setScale9Enabled(true)end end function _freshPanel(a)a._equipCompnent:freshCompnent(
 )end _B(_M,"_creatEventTb",533,"_creatEventSoundTb",533)end)_R("game/modules/chess/chessBag/chessBagEquip/ChessBagEquipCell",
 function(...)module(...,_SU"BaseListViewCell",_PS)ChessEquipIcon=_RS"chess.chessIcon.ChessEquipIcon"BaseMonsterIcon=_RS
 "monsterIcon.BaseMonsterIcon"_B(_M,"dispose",224,"ctor",1012)function _initLayout(a)a.panel=g.baseJsonUI:new(
@@ -101,7 +101,7 @@ function()a:_clickHandler()end return b end _B(_M,"_creatEventSoundTb",533)end)_
 getFormationHeroData()local e=g.mainData.chessData:getHasHeroData()a:_getData(c,d,b)a:_getData(c,e,b)table.sort(c,function(a,
 b)if a:isBeDressed()and not(b:isBeDressed())then return false end if not(a:isBeDressed())and b:isBeDressed()then return true
 end if a.record.quality>b.record.quality then return true end if a.record.quality<b.record.quality then return false end if a
-.record.id<b.record.id then return true end return false end)return c end function _getData(a,b,c,d)for e,f in pairs(c)do if
+.record.id<b.record.id then return true end return false end)return c end function _getData(a,b,c,d)for e,f in pairs(c or{})do if
 not(d and f.isBindFormation==d.isBindFormation and f.pos==d.pos)then for g,h in pairs(f.equipDataMap)do table.insert(b,h)end
 end end return b end function setOperateData(a,b,c)a._operateData={}a._operateData.heroDto=b a._operateData.equipPos=c end
 function cleanEquipData(a)a._operateData=nil end function csDresssEquip(a,b)if a._operateData==nil then g.alertSuspend:
@@ -121,7 +121,7 @@ ChessBagEquipCompnent=_RM"chess.chessBag.chessBagEquip.ChessBagEquipCompnent"fun
 chessHeroInfoPanel end function dispose(a)a:removeNote()if a._equipListView then a._equipListView:dispose()a._equipListView=
 nil end if a._listViewAdapter then a._listViewAdapter:dispose()a._listViewAdapter=nil end if a._equipBagCompnent then a.
 _equipBagCompnent:dispose()end a._equipProxy:cleanEquipData()super.dispose(a)end _B(_M,"addNote",1445,"removeNote",849)
-function ctor(a,b,c)super.ctor(a)a._proxy=ChessHeroProxy:ins()a._equipProxy=ChessBagEquipProxy:ins()a._heroDto=c.heroDto a:
+function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=ChessHeroProxy:ins()a._equipProxy=ChessBagEquipProxy:ins()a._heroDto=c.heroDto a:
 _initLayout()a:_initPanel()a:addNote()a:setOutSideClose(true,true,true)end function _initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_chess_check_hero")a:addWidget(a.panel)a.panel:addEvent(a:_creatEventTb())a.panel:addTouchBeginSoundMap(a:
 _creatEventSoundTb())a.Image_head=a.panel:getUIByName("Image_head")a.Panel_union=a.panel:getUIByName("Panel_union")a.
@@ -153,7 +153,7 @@ a._equipBagCompnent=ChessBagEquipCompnent:new()a.Panel_check_equip:addChild(a._e
 freshCompnent(a._heroDto)end a._equipBagCompnent:setVisible(true)end function _noteEquipSuccessHandler(a)local b=nil if a.
 _selectEquipCell then b=a._selectEquipCell.index a._selectEquipCell:cancelSelected()end a._equipDatalist=a._heroDto:
 getEquipDataTb()a._equipListView:resetData(a._equipDatalist)if b then a._selectEquipCell=a._equipListView:getCellByIndex(b)a.
-_selectEquipCell:setSelected()end end function clickOutSideHandler(a)if a._equipBagCompnent==nil then a:close()return end if
+_selectEquipCell:setSelected()end end function clickOutSideHandler(a)if a._equipBagCompnent==nil then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end if
 a._equipBagCompnent:isVisible()then a._equipBagCompnent:setVisible(false)return end a:close()end function _btnSellHandler(a)a
 ._proxy:csSellHero(a._heroDto,function()a:close()end)end function _creatEventTb(a)local b={}b.Button_sell=function()a:
 _btnSellHandler()end return b end function _creatEventSoundTb(a)local b={}b.Button_sell=g.soundConst.SOUND_UI_NORMAL_CLICK
@@ -342,8 +342,7 @@ addNode(f)return f end function _removeHeroView(a,b)if(b)then if b.class_name=="
 getParent()then b:removeFromParentAndCleanup(true)end b=nil end end _B(_M,"_loadHeroRes",4710,"_clearHeroRes",3784)end)_R(
 "game/modules/chess/chessMain/data/ChessFightData",function(...)module(...,_SC"BindableData",_PS)ChessPlayerDto=_RS
 "chess.ChessPlayerDto"ChessHeroDto=_RS"chess.ChessHeroDto"ChessConst=_RC"ChessConst"_players=nil _formationHeroMap=nil
-_hasHeroMap=nil _enemyDto=nil _roundReadyStartTime=nil _fightRecordMap=nil _B(_M,"ins",951)function clearData(a)a._players=
-nil a._fightRecordMap=nil a._enemyDto=nil a._formationHeroMap=nil a._hasHeroMap=nil end _B(_M,"ctor",223)function
+_hasHeroMap=nil _enemyDto=nil _roundReadyStartTime=nil _fightRecordMap=nil _B(_M,"ins",951)function clearData(a)a._players={}a._fightRecordMap={}a._enemyDto=nil a._formationHeroMap={}a._hasHeroMap={}end function ctor(a)super.ctor(a)a:clearData()end function
 setPlayerData(a,b)a._players={}local c=b or{}for d,e in pairs(c)do local f=ChessPlayerDto:new()f:setData(e)table.insert(a.
 _players,f)end end function getPlayerData(a)table.sort(a._players,function(a,b)return a.hp>b.hp end)return a._players end
 function freshFormationData(a,b)a._formationHeroMap={}b=b or{}for c,d in pairs(b)do local e=ChessHeroDto:new()local f=
@@ -355,11 +354,9 @@ b.server_id==e.serverId and b.uuid==e.uuid then a._enemyDto=e break end end end 
 )a._hasHeroMap={}b=b or{}for c,d in pairs(b)do local e=ChessHeroDto:new()local f=tonumber(c)e:setData(d,f)e:setBindFormation(
 false)a._hasHeroMap[f]=e end end function setFightData(a,b)local c=b or{}a._fightRecordMap={}for d,e in pairs(b)do a.
 _fightRecordMap[tonumber(d)]={recordId=e}end a._fightFinishTime=c.fightTinishTime end function getFightDataByRound(a,b)return
-a._fightRecordMap[b]end function freshReadyState(a,b)Logger.showTrace("======== 准备推送数据 = %s",b)for c,d in pairs(a
-._players)do if b.uuid==d.uuid then d.isReady=true break end end end function getHasReadyNum(a)local b=0 for c,d in pairs(a.
-_players)do if d.isReady then b=b+1 end end return b end function isAllReady(a)if not a._players then return false end for b,
+a._fightRecordMap[b]end function freshReadyState(a,b)for c,d in pairs(a._players or{})do if b.uuid==d.uuid then d.isReady=true break end end end function getHasReadyNum(a)local b=0 for c,d in pairs(a._players or{})do if d.isReady then b=b+1 end end return b end function isAllReady(a)if not a._players then return false end for b,
 c in pairs(a._players)do if not c.isReady then return false end end return true end function getEnemyDto(a)return a._enemyDto
-end function getMyDto(a)for b,c in pairs(a._players)do if c:isMe()then return c end end end function getHasNumByHid(a,b)local
+end function getMyDto(a)for b,c in pairs(a._players or{})do if c:isMe()then return c end end end function getHasNumByHid(a,b)local
 c=0 for d,e in pairs(a._formationHeroMap)do if e.hid==b then c=c+3^(e.level-1)end end for f,g in pairs(a._hasHeroMap)do if g.
 hid==b then c=c+3^(g.level-1)end end return c end function getFormationHeroData(a)return a._formationHeroMap end function
 getHasHeroData(a)return a._hasHeroMap end function changeSlot(a,b,c,d)local e,f if b==ChessConst.CHESS_CHANGE_FORMATION_KIND1
@@ -513,7 +510,7 @@ REDDOT_TYPE_NUM=3 REDDOT_TYPE_FULL=4 REDDOT_TYPE_NEW=5 RED_CHESS="red_chess"RED_
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"BaseMonsterIcon=_RS"monsterIcon.BaseMonsterIcon"
 ChessUnionInfoCell=_RM"chess.chessUnion.compnent.ChessUnionInfoCell"ChessHeroCell=_RM
 "chess.chessUnion.compnent.ChessHeroCell"function getName(a)return g.panelNameConst.chessUnionInfoPanel end _B(_M,"dispose",
-224)function ctor(a,b,c)super.ctor(a,b)a._unionDto=c.unionDto a:_initLayout()a:_initPanel()a:setOutSideClose(true,true,true)
+224)function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._unionDto=c.unionDto a:_initLayout()a:_initPanel()a:setOutSideClose(true,true,true)
 end function _initLayout(a)a.panel=g.baseJsonUI:new("UI_chess_check_union")a:addWidget(a.panel)a.panel:addEvent(a:
 _creatEventTb())a.panel:addTouchBeginSoundMap(a:_creatEventSoundTb())a.Panel_union=a.panel:getUIByName("Panel_union")a.
 Image_union_icon=a.panel:getUIByName("Image_union_icon")a.Label_name=a.panel:getUIByName("Label_union_name")a.ListView_hero=a
@@ -547,8 +544,8 @@ Panel_win_num:addChild(a._winNumLabel)a.Panel_lose_num=a.panel:getUIByName("Pane
 :new(g.numberImageConst.CHESS_LOSE_NUM,0)a._loseNumLabel:setPosition(ccp(1,0))a._loseNumLabel:setAnchorPoint(CCPoint(0,0));a.
 Panel_lose_num:addChild(a._loseNumLabel)a.ListView_drop=a.panel:getUIByName("ListView_drop")a._listViewAdapter=
 ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.ListView_drop,ChessCopyDropEquipCell,60,1,1,60,10)a.Image_drop_bg
-=a.panel:getUIByName("Image_drop_bg")end function showFinished(a)a:_initPanel()a:_addTriggerTimer()a:setOutSideClose(true,
-true,true)end function _initPanel(a)Logger.showTrace("========self._copyDto = %s",a._copyDto)a.Panel_win:setVisible(false)a.
+=a.panel:getUIByName("Image_drop_bg")end function showFinished(a)if a._closedDuringCtor or not a._copyDto then return end a:_initPanel()a:_addTriggerTimer()a:setOutSideClose(true,
+true,true)end function _initPanel(a)if not a._copyDto then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.Panel_win:setVisible(false)a.
 Panel_lose:setVisible(false)a.Panel_peace:setVisible(false)if a._copyDto.copyType==a._copyDto.COPY_TYPE_SUCCESS then a.
 Panel_win:setVisible(true)a.Panel_win_once:setVisible(false)a.Panel_win_continuous:setVisible(false)if a._copyDto.repeatTimes
 and a._copyDto.repeatTimes>0 then a.Panel_win_continuous:setVisible(true)a._winNumLabel:setText(a._copyDto.repeatTimes)else a
@@ -562,7 +559,7 @@ do local j=ChessCopyGoldRewardCell:new()j:setData(a._copyDto,i)a.Panel_coin:addC
 false)return end a.Image_drop_bg:setVisible(true)a._listViewAdapter:resetData(a._copyDto.dropEquipData)end function
 _addTriggerTimer(a)local b=function()a:_triggerTimeEndCb()end a._triggerTimer=g.timerManager:addTimer(1,nil,b,2,nil,nil,0)end
 _B(_M,"_triggerTimeEndCb",143,"_removeTrriger",2571)end)_R("game/modules/chess/copy/ChessEndPanel",function(...)module(...,
-_SU"BasePanel",_PS)function getName(a)return g.panelNameConst.chessEndPanel end _B(_M,"dispose",224)function ctor(a,b,c)super
+_SU"BasePanel",_PS)function getName(a)return g.panelNameConst.chessEndPanel end _B(_M,"dispose",224)function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end super
 .ctor(a,b)a.rank=c.rank or 1 a:_initLayout()a:_initPanel()end function _initLayout(a)a.panel=g.baseJsonUI:new("UI_chess_end")
 a:addWidget(a.panel)a.panel:addEvent(a:_creatEventTb())a.panel:addTouchBeginSoundMap(a:_creatEventSoundTb())a.Panel_win=a.
 panel:getUIByName("Panel_win")a.Panel_lose=a.panel:getUIByName("Panel_lose")a.Button_yes=a.panel:getUIByName("Button_yes")a.
@@ -577,7 +574,7 @@ close()sendNotification(g.noteConst.NOTE_CHESS_VIEW_FIGHT)end function _creatEve
 _btnYesHandler()end b.Button_no=function()a:_btnNoHandler()end return b end function _creatEventSoundTb(a)local b={}b.
 Button_yes=g.soundConst.SOUND_UI_NORMAL_BACK b.Button_no=g.soundConst.SOUND_UI_NORMAL_BACK return b end end)_R(
 "game/modules/chess/copy/ChessFightTimerPanel",function(...)module(...,_SU"BasePanel",_PS)function getName(a)return g.
-panelNameConst.chessFightTimerPanel end function dispose(a)a:_removeTrriger()super.dispose(a)end function ctor(a,b,c)super.
+panelNameConst.chessFightTimerPanel end function dispose(a)a:_removeTrriger()super.dispose(a)end function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end super.
 ctor(a,b)a._endCallBack=c.endCallBack a._leastTime=c.lesatTime a:_initLayout()end function _initLayout(a)a.panel=g.baseJsonUI
 :new("UI_chess_count_down")a:addWidget(a.panel)a.Label_time=a.panel:getUIByName("Label_time")end function showFinished(a)a:
 _addTriggerTimer()end function _addTriggerTimer(a)if a._leastTime<=0 then a:_triggerTimeEndCb()return end local b=function()a
@@ -812,7 +809,7 @@ return g.panelNameConst.chessHeroShopPanel end _B(_M,"dispose",972)function _add
 NOTE_CHESS_HERO_BUY_SUCCESS,a._buySuccessHandler,a)regNotification(g.noteConst.NOTE_CHESS_FRESH_HERO_SHOP,a._noteFreshHandler
 ,a)regNotification(g.noteConst.NOTE_CHESS_FRESH_HEROSHOP_LOCK,a._noteFreshLockedHandler,a)end function _removeNote(a
 )removeNotification(g.noteConst.NOTE_CHESS_HERO_BUY_SUCCESS,a)removeNotification(g.noteConst.NOTE_CHESS_FRESH_HERO_SHOP,a
-)removeNotification(g.noteConst.NOTE_CHESS_FRESH_HEROSHOP_LOCK,a)end function ctor(a)super.ctor(a)a._proxy=ChessHeroShopProxy
+)removeNotification(g.noteConst.NOTE_CHESS_FRESH_HEROSHOP_LOCK,a)end function ctor(a)super.ctor(a)if not g.mainData.chessData:getMyDto()or not g.mainData.chessData:getCruEnemyDto()then a:abortCtor()return end a._proxy=ChessHeroShopProxy
 :ins()end function showFinished(a)a:_initLayout()a:_initPanel()a:_addNote()a:setOutSideClose(true)a:panelReady()end function
 _initLayout(a)a.panel=g.baseJsonUI:new("UI_chess_shop")a:addWidget(a.panel)a.panel:addEvent(a:_creatEventTb())a.panel:
 addTouchBeginSoundMap(a:_creatEventSoundTb())a.Label_cost=a.panel:getUIByName("Label_cost")a.Label_level=a.panel:getUIByName(

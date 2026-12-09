@@ -180,7 +180,7 @@ PloyProxy=_RM"ploy.PloyProxy"PetAdvanceStarView=_RM"pet.component.PetAdvanceStar
 "game/modules/ploy/PloySelectPanel",function(...)module(...,_SU"BasePanel",_PS)PloySelectItem=_RM"ploy.PloySelectItem"
 ArmSelectTitleItem=_RM"arm.ArmSelectTitleItem"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
 ListViewWithTitleLineAdapter=_RU"listViewAdapter.listViewWithTitleLineAdapter.ListViewWithTitleLineAdapter"ListViewTitleDto=
-_RS"ListViewTitleDto"titleCellHeight=30 function ctor(a,b,c)super.ctor(a,b,c)a.formationPos=c["formationPos"]a.pos=c["pos"]a.
+_RS"ListViewTitleDto"titleCellHeight=30 function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.formationPos=c["formationPos"]a.pos=c["pos"]a.
 bagItems=c["bagItems"]a.heroItems=c["heroItems"]a.cb=c["cb"]a.cellClass=PloySelectItem a.cellHeight=160 a:regNote()a:
 initLayout()a:setOutSideClose(true)end _B(_M,"regNote",1439,"removeNote",845,"initLayout",7425)function cellCreater(a,b,c)
 local d=a.listView:getCellByCellTypeFromPool("PloySelectItem")if d~=nil then return d end d=a.cellClass:new()d:setCellType(

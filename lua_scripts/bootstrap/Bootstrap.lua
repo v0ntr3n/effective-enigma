@@ -822,7 +822,7 @@ protectedModules={
 },
 protectedGlobals={
 ["ax"]=true,["cc"]=true,["axui"]=true,["ccui"]=true,["ccs"]=true,
-["sp"]=true,["axb"]=true,["spine"]=true,["tolua"]=true,["TouchGroup"]=true,
+["sp"]=true,["axb"]=true,["spine"]=true,["tolua"]=true,["TouchGroup"]=true,["Widget"]=true,["Layout"]=true,["Button"]=true,["CheckBox"]=true,["ImageView"]=true,["LoadingBar"]=true,["Slider"]=true,["TextField"]=true,["ScrollView"]=true,["ListView"]=true,["PageView"]=true,["RichText"]=true,["UIWidget"]=true,["UILayout"]=true,["UIButton"]=true,["UICheckBox"]=true,["UIImageView"]=true,["UILoadingBar"]=true,["UISlider"]=true,["UITextField"]=true,["UIScrollView"]=true,["UIListView"]=true,["UIPageView"]=true,["Panel"]=true,["TextButton"]=true,["UIHelper"]=true,["Label"]=true,["UILabel"]=true,["LabelAtlas"]=true,["UILabelAtlas"]=true,["LabelBMFont"]=true,["UILabelBMFont"]=true,["GUIReader"]=true,["SceneReader"]=true,["ActionManager"]=true,["ActionManagerEx"]=true,["CCArmature"]=true,["CCArmatureDataManager"]=true,["AudioEngine"]=true,
 ["UILayer"]=true,["CCPoint"]=true,["ccp"]=true,["CCPointMake"]=true,
 ["CCSize"]=true,["CCSizeMake"]=true,["CCRect"]=true,["CCRectMake"]=true,
 ["ccBlendFunc"]=true,["ccBezierConfig"]=true,
@@ -1359,8 +1359,9 @@ or _S.protectedModules[dotKey]
 or isCompatPreload
 if not isProtected then
 local modVal=package.loaded[slashKey]or package.loaded[dotKey]
+local hasPackPreload=package.preload and(package.preload[slashKey]~=nil or package.preload[dotKey]~=nil)
 if type(modVal)=="table"then
-Bootstrap.unmarkSeeall(modVal)
+if not hasPackPreload then Bootstrap.unmarkSeeall(modVal)end
 if rawget(modVal,"_ins")~=nil then rawset(modVal,"_ins",nil)end
 end
 package.loaded[rawKey],package.loaded[slashKey],package.loaded[dotKey]=nil,nil,nil
@@ -1369,7 +1370,7 @@ _clearGlobalModulePath(_G,dotKey,"[^%.]+")
 local leaf=string.match(slashKey,"([^/]+)$")
 if leaf and leaf~=slashKey and not _S.protectedModules[leaf]and not _S.protectedGlobals[leaf]then
 if type(package.loaded[leaf])=="table"then
-Bootstrap.unmarkSeeall(package.loaded[leaf])
+if not hasPackPreload then Bootstrap.unmarkSeeall(package.loaded[leaf])end
 if rawget(package.loaded[leaf],"_ins")~=nil then rawset(package.loaded[leaf],"_ins",nil)end
 package.loaded[leaf]=nil
 end

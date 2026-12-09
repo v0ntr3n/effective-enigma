@@ -60,7 +60,7 @@ gift)a.labelLimit1Num:setText(d.."/"..c)if d>c then a.labelLimit1Num:setColor(cc
 setColor(ccc3(0x2f,0xf1,0x35))end end function getName(a)return g.panelNameConst.armTrayGoldGiftDetailPanel end end)_R(
 "game/modules/armTrayGold/ArmTrayGoldGiftPanel",function(...)module(...,_SU"BasePanel",_PS)ArmTrayGoldProxy=_RM
 "armTrayGold.ArmTrayGoldProxy"FormationTipUtil=_RM"heroFormation.FormationTipUtil"_B(_M,"dispose",224)function ctor(a,b,c)
-super.ctor(a,b,c)a.arm=c[1]a.preview=c[2]a.proxy=ArmTrayGoldProxy:ins()a.indexTab=(a.arm.dbItem.trayGoldgift or a.arm.dbItem.
+super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=c[1]a.preview=c[2]a.proxy=ArmTrayGoldProxy:ins()a.indexTab=(a.arm.dbItem.trayGoldgift or a.arm.dbItem.
 traygift)[a.preview or a.arm.trayGoldRoute]a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_arm_traygold_gift")a:addWidget(a.panel)a.listView=a.panel:getUIByName("ListView_85")a.labelPoint=a.panel:getUIByName(
 "Label_giftpoint")a.panel:getUIByName("Panel_top"):setTouchEnabled(false)a.panelGift=g.baseJsonUI:new(

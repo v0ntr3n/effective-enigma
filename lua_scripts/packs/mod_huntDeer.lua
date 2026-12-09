@@ -245,7 +245,7 @@ createTabEvent(a)local b={}b["Image_city"]=function()a:cityHandler()end return b
 function(...)module(...,_SU"BasePanel",_PS)HuntDeerCityProxy=_RM"huntDeer.city.HuntDeerCityProxy"ListViewWithBaseCellAdapter=
 _RU"ListViewWithBaseCellAdapter"HuntDeerCityLinkCell=_RM"huntDeer.city.HuntDeerCityLinkCell"function dispose(a)a._proxy=nil a
 ._city_id=nil if a._list_adapter then a._list_adapter:dispose()end a._list_adapter=nil super.dispose(a)end function ctor(a,b,
-c)super.ctor(a,b,c)a._proxy=HuntDeerCityProxy:ins()a._city_id=c a:initLayout()a:updateLayout()a._panel:setScale(0.3)a._panel:
+c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=HuntDeerCityProxy:ins()a._city_id=c a:initLayout()a:updateLayout()a._panel:setScale(0.3)a._panel:
 runAction(CCScaleTo:create(0.1,1))end function initLayout(a)a._panel=g.baseJsonUI:new("UI_huntDeer_arenaLinkCity")a:
 addWidget(a._panel)a:setOutSideClose(true,true,true)local b=a._panel:getUIByName("ListView_1")a._list_adapter=
 ListViewWithBaseCellAdapter:new()a._list_adapter:regUI(b,HuntDeerCityLinkCell,120,5)a._panel:setAnchorPoint(ccp(0,0))a._panel

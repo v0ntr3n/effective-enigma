@@ -78,7 +78,7 @@ SOUND_UI_NORMAL_CLICK return b end _B(_M,"backScene",3565)end)_R(
 actMonsterNianProxy=_RM("actMonsterNian.ActMonsterNianProxy"):ins()actMonsterNianCopyProxy=_RM(
 "actMonsterNian.actMonsterNianCopyPanel.ActMonsterNianCopyProxy"):ins()ActMonsterNianCopyInfoSprite=_RM
 "actMonsterNian.actMonsterNianCopyInfo.ActMonsterNianCopyInfoSprite"function dispose(a)if a._info_sprite then a._info_sprite:
-dispose()end a._info_sprite=nil super.dispose(a)end function ctor(a,b,c)super.ctor(a,b,c)a._copyId=c["copyId"]a._chapter_id=c
+dispose()end a._info_sprite=nil super.dispose(a)end function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._copyId=c["copyId"]a._chapter_id=c
 ["chapter_id"]a:initLayout()a:initHeadImg()a:updateStar()a:setOutSideClose(true)end function initLayout(a)a._panel=g.
 baseJsonUI:new("UI_cuplicate_InfoPanel")a:addWidget(a._panel)a._lb_name=a._panel:getUIByName("Label_title")a._img_head=a.
 _panel:getUIByName("Image_head")a._img_light=a._panel:getUIByName("Image_judianLight")a._panel_info=a._panel:getUIByName(
@@ -128,7 +128,7 @@ i,j in ipairs(e)do local k=ActMonsterNianCopyBgCell:new()k:resetData(j)a._cellCo
 "game/modules/actMonsterNian/actMonsterNianCopyPanel/ActMonsterNianCopyBoxPanel",function(...)module(...,_SU"BasePanel",_PS)
 actMonsterNianCopyProxy=_RM("actMonsterNian.actMonsterNianCopyPanel.ActMonsterNianCopyProxy"):ins()DropItemCell=_RM
 "copy.common.DropItemCell"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"_B(_M,"dispose",4039,"removeNoter",2,
-"addNoter",2)function ctor(a,b,c)super.ctor(a)a._chapterDto=c["chapterDto"]a._box_index=c["boxIndex"]a._call_back=c["cb"]a:
+"addNoter",2)function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._chapterDto=c["chapterDto"]a._box_index=c["boxIndex"]a._call_back=c["cb"]a:
 initLayout()a:setOutSideClose(true)a:addNoter()end function initLayout(a)a._panel=g.baseJsonUI:new("UI_cuplicateBoxReward")a:
 addWidget(a._panel)a._panel:addEvent(a:createEventTab())a._panel:addTouchBeginSoundMap(a:createTabSound())a:
 _initItemContainer(a._panel:getUIByName("Panel_mid"))local b=a._panel:getUIByName("Label_title")b:setText(lang(

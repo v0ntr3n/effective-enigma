@@ -221,7 +221,7 @@ shop_item.gid or c.dbShopItemId end end return b(a,c,d)end end end end,true)_R(
 "game/game_TM/modules_TM/shop/components/commonQuick/ShopCommonQuickPanel",function()return function(...)module(...,_SM
 "shop.components.commonQuick.ShopCommonQuickPanel",_PS)super=super.super ShopCommonQuickChooseCell=require(
 "game.game_TM.modules_TM.shop.components.commonQuick.ShopCommonQuickChooseCell")ShopCommonQuickResultCostCell=require(
-"game.game_TM.modules_TM.shop.components.commonQuick.ShopCommonQuickResultCostCell")function ctor(self,options,args)super.
+"game.game_TM.modules_TM.shop.components.commonQuick.ShopCommonQuickResultCostCell")function ctor(self,options,args) super.ctor(self)if type(args)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end super.
 ctor(self)self._shopType=args.type self._proxy=args.proxy self._callback=args.callback self:_init()regNotification(g.
 noteConst_TM.NOYR_CLEAR_CHECK_DATA,self.resetCommonQuickPanel,self)end function intButtonNameConfig(self)self.
 buttonNameConfig={}self.buttonNameConfig[g.shopConst.SHOP_TYPE_GOLD]={lang("ui_239")}self.buttonNameConfig[g.shopConst.
@@ -785,3 +785,67 @@ _SM"shop.components.commonQuick.ShopCommonQuickResultCostCell",_PS)super=super.s
 self.cost local consume=self.consume self:close()g.moduleManager.open(g.panelNameConst_TM.shopQuickResultPanel)proxy:
 quickBuy(coin_type,cost,consume)end return tab end function getName(self)return g.panelNameConst_TM.shopQuickConfirmPanel end
 end end,true)
+
+_R("game/game_TM/modules_TM/shop/components/shopAutoSell/ShopAutoSellProxy",function(...)
+module(... , seeall("core.BaseProxy") , package.seeall)
+sellGoodsTb = nil
+sellGoodsTmpMap = nil
+sellGetAllMoney = nil
+_ins = nil
+function ins(self)
+_ins = _ins or self:new()
+return _ins
+end
+function ctor(self)
+super.ctor(self)
+self.sellGoodsTb = {}
+self.sellGoodsTmpMap = {}
+self.sellGetAllMoney = 0
+end
+function sellGoodsmethodName(self)
+return g.netConst.CS_BAG_SELL_ITEM
+end
+function parseDataToTmp(self , data)
+for key, var in ipairs(data or {}) do
+if self.sellGoodsTmpMap[var.templateId] == nil then
+self.sellGoodsTmpMap[var.templateId] = {}
+self.sellGoodsTmpMap[var.templateId] = var.num
+else
+self.sellGoodsTmpMap[var.templateId] = self.sellGoodsTmpMap[var.templateId] + var.num
+end
+self.sellGetAllMoney = self.sellGetAllMoney + var.dbItem.count * var.num
+end
+end
+function getSendCmdTb(self)
+local cmd_tb = {}
+for key, value in ipairs(self.sellGoodsTb) do
+local args = {}
+args[0] = value.gid
+args[1] = value.id
+args[2] = value.num
+table.insert(cmd_tb,args)
+end
+return cmd_tb
+end
+function sellGoods(self , cmd_args)
+g.network:sendMsg(self:sellGoodsmethodName(),function (ret,args) self:onSellGoods(ret,args)   end,{ cmd_args })
+end
+function onSellGoods(self,ret)
+Logger.showTrace("onSellGoods",ret)
+if ret == "ok" then
+sendNotification(g.shopConst.NOTE_SHOP_SELL,self.sellGetAllMoney)
+end
+end
+function getTmpItemNum(self)
+local ItemNum = 0
+for tmpid, num in pairs(self.sellGoodsTmpMap) do
+ItemNum = ItemNum + 1
+end
+return ItemNum
+end
+function resetData(self)
+self.sellGoodsTb = {}
+self.sellGoodsTmpMap = {}
+self.sellGetAllMoney = 0
+end
+end)

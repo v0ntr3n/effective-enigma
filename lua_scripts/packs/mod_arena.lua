@@ -51,7 +51,7 @@ ArenaProxy._mainData.topReports=nil if a.reportLVA then a.reportLVA:dispose()end
 "game/modules/arena/ArenaHighPositionPanel",function(...)module(...,_SU"BasePanel",_PS)ArenaProxy=_RM("arena.ArenaProxy"):
 ins()ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"UIEffectUtil=_RU"UIEffectUtil"FrameRate=UIEffectUtil.
 FrameRate ARM_PATH="arena/"PAIMING_UP_ARM="paimingtupoTX_up"PAIMING_DOWN_ARM="paimingtupoTX_guang"POSCONST={circleLight={0,
-153}}function ctor(a,b,c)super.ctor(a,b)a.initData=c end function showFinished(a)a:initPanel()a:regGuide()end function
+153}}function ctor(a,b,c)super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.initData=c end function showFinished(a)a:initPanel()a:regGuide()end function
 initPanel(a)g.assetManager:loadRes(string.format("%s%s",ARM_PATH,PAIMING_UP_ARM))g.assetManager:loadRes(string.format("%s%s",
 ARM_PATH,PAIMING_DOWN_ARM))a.panel=g.baseJsonUI:new("UI_arena_highPosition")a:addWidget(a.panel)a:initComp()a:initMotions()
 AudioEngine.playEffectByID(g.soundConst.SOUND_ARENA_BREAKOUT)a:startMotions()end function initComp(a)a.breakToLab=a.panel:

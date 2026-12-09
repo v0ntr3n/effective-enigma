@@ -193,18 +193,18 @@ databaseManager.lvUpMasterReader:getAttr(5,d)a:_addAttrs(e,a.attrMap_master)a:_a
 getMasterLevelTreasureReinforce()local c=a:getMasterLevelTreasureProgress()local d=a:getMasterLevelTreasureStar()local e
 =g.databaseManager.lvUpMasterReader:getAttr(3,b)local f=g.databaseManager.lvUpMasterReader:getAttr(4,c)local h=g.
 databaseManager.lvUpMasterReader:getAttr(6,d)a:_addAttrs(e,a.attrMap_master)a:_addAttrs(f,a.attrMap_master)a:_addAttrs(h
-,a.attrMap_master)end function getMasterLevelArmReinforce(a)local b={}for c=1,4 do local d=a:getArm(c)table.insert(b,d)
+,a.attrMap_master)end function getMasterLevelArmReinforce(a)local b={}for c=1,4 do local d=a:getArm(c)if not d then return 0 end table.insert(b,d)
 end table.sort(b,a.sortReinforceLevel)local e=b[1]["reinforce_level"]local f=g.databaseManager.lvUpMasterReader:
-getMasterLevel(1,e)return f end function getMasterLevelArmProgress(a)local b={}for c=1,4 do local d=a:getArm(c)table.
+getMasterLevel(1,e)return f end function getMasterLevelArmProgress(a)local b={}for c=1,4 do local d=a:getArm(c)if not d then return 0 end table.
 insert(b,d)end table.sort(b,a.sortProgressLevel)local e=b[1]["progress_level"]local f=g.databaseManager.lvUpMasterReader
 :getMasterLevel(2,e)return f end function getMasterLevelTreasureReinforce(a)local b={}for c=5,6 do local d=a:getArm(c)
-table.insert(b,d)end table.sort(b,a.sortReinforceLevel)local e=b[1]["reinforce_level"]local f=g.databaseManager.
+if not d then return 0 end table.insert(b,d)end table.sort(b,a.sortReinforceLevel)local e=b[1]["reinforce_level"]local f=g.databaseManager.
 lvUpMasterReader:getMasterLevel(3,e)return f end function getMasterLevelTreasureProgress(a)local b={}for c=5,6 do local
-d=a:getArm(c)table.insert(b,d)end table.sort(b,a.sortProgressLevel)local e=b[1]["progress_level"]local f=g.
+d=a:getArm(c)if not d then return 0 end table.insert(b,d)end table.sort(b,a.sortProgressLevel)local e=b[1]["progress_level"]local f=g.
 databaseManager.lvUpMasterReader:getMasterLevel(4,tonumber(e))return f end function getMasterLevelArmStar(a)local b={}
-for c=1,4 do local d=a:getArm(c)table.insert(b,d)end for e,f in ipairs(b)do if(f["dbItem"]["quality"]<6)then return 0
+for c=1,4 do local d=a:getArm(c)if not d then return 0 end table.insert(b,d)end for e,f in ipairs(b)do if(f["dbItem"]["quality"]<6)then return 0
 end end table.sort(b,a.sortStarRank)local h=b[1]["star_rank"]local i=g.databaseManager.lvUpMasterReader:getMasterLevel(5
-,h)return i end function getMasterLevelTreasureStar(a)local b={}for c=5,6 do local d=a:getArm(c)table.insert(b,d)end for
+,h)return i end function getMasterLevelTreasureStar(a)local b={}for c=5,6 do local d=a:getArm(c)if not d then return 0 end table.insert(b,d)end for
 e,f in ipairs(b)do if(f["dbItem"]["quality"]<6)then return 0 end end table.sort(b,a.sortStarLevel)local h=b[1][
 "star_level"]local i=g.databaseManager.lvUpMasterReader:getMasterLevel(6,h)return i end function getArmsTemp(a)local b={
 }for c=1,4 do local d=a:getArm(c)table.insert(b,d)end return b end function getTreasureTemp(a)local b={}for c=5,6 do

@@ -209,7 +209,7 @@ loadTexture(b)end function dispose(a)super.dispose(a)if a.icon then a.icon:remov
 end a._isNotOpenOtherModule=nil a._cellType=nil a._isSclected=nil end end)_R("ui/BaseItemBatchUsePanel",function(...)
 module(...,_SU"BasePanel",_PS)_M=getfenv(1)PageNavigator=_RU"PageNavigatorUI"TemplateItem=_RS"item.TemplateItem"
 BaseItemIcon=_RS"itemIcon.BaseItemIcon"_uiJsonName="UI_Bag_ItemUsePanel"function ctor(a,b,...)super.ctor(a,b,...)local c
-={...}local d=c[1]a._data=d.data a._callBack=d.cb a._calcuUseMax=d.calcuUseMax a._initNum=d.initNum a.use_max=d.use_max
+={...}local d=c[1]if type(d)~="table"or not d.data then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=d.data a._callBack=d.cb a._calcuUseMax=d.calcuUseMax a._initNum=d.initNum a.use_max=d.use_max
 or 99999 a:_parseExtraData(d)if a._calcuUseMax then a.use_max=a._calcuUseMax()end a:init()end _B(_M,"_parseExtraData",36
 ,"_initExtraWidgets",2,"_updateExtraWidgets",2)function init(a)a.panel=g.baseJsonUI:new(a._uiJsonName)a.img_icon=a.panel
 :getUIByName("Image_icon")a.lb_name=a.panel:getUIByName("Label_name")a.lb_have=a.panel:getUIByName("Label_ownNum")a.
@@ -351,7 +351,7 @@ self._basePanelLayoutBg);self._basePanelLayoutBg:setZOrder(-2);g.util:adapterNod
 end function clear(self)end function setBlackBg(self,isWhite,alpha)if isWhite then self._basePanelLayoutBg:
 setBackGroundColorOpacity(alpha or 0)else self._basePanelLayoutBg:setBackGroundColorOpacity(alpha or 180)end end
 function dispose(self)self._isBasePanelClosed=true self:clearRootLayout()self:clear()self._basePanelLayoutBg=nil super.
-dispose(self)end function close(self)if not self or(tolua and tolua.isnull and tolua.isnull(self))then return end if
+dispose(self)end function abortCtor(self)self._closedDuringCtor=true self._isBasePanelClosed=true end function close(self)if not self or(tolua and tolua.isnull and tolua.isnull(self))then return end if not self._ctorCompleted then self._closedDuringCtor=true self._isBasePanelClosed=true return end if
 self._isBasePanelClosed then return end self._isBasePanelClosed=true local name=self:getName()if name and name~=""then g
 .moduleManager.close(name)end end _priority=nil function setTouchPriorityForSelf(self,priority)self._priority=priority
 self:setTouchPriority(priority)end function getTouchPriority(self)return self._priority end function showFinished(self)
@@ -384,7 +384,7 @@ removeContent()a._data=b a._icon=a:_createIcon()a._ui:addChild(a._icon)end funct
 _icon)then a._icon:removeFromParentAndCleanup(true)a._icon=nil end end function dispose(a)a:removeContent()a._ui=nil a.
 _createIcon_callback=nil end end)_R("ui/BatchBuyPanel",function()return function(...)module(...,seeall("ui.BasePanel"),
 package.seeall)PageNavigator=require("ui.PageNavigatorUI")_jsonName="UI_Shop_Buy"_hasMinMaxAndPriceWidgets=true function
-ctor(self,options,args)super.ctor(self)self._id=args.id self._canBuyNum=args.canBuyNum self._priceType=args.priceType
+ctor(self,options,args)super.ctor(self)if type(args)~="table"or type(args.rewardData)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._id=args.id self._canBuyNum=args.canBuyNum self._priceType=args.priceType
 self._priceNum=args.priceNum self._priceId=args.priceId or 0 self._rewardData=args.rewardData self._sureCb=args.sureCb
 self._notLimit=args.notLimit self._itemType=self._rewardData[1]self._itemTid=self._rewardData[2]self._itemNum=self.
 _rewardData[3]self.flag=args.flag self:init()end function init(self)self:initLayout()self:initPanelData()end function
@@ -440,7 +440,7 @@ _priceType==g.priceTypeConst.ITEM then return math.floor(g.mainData.bagData:getN
 local _,money=g.spendManager:checkIsEnoughByInfo(self._priceType,0,false)return math.floor(money/price)end function
 dispose(self)super.dispose(self)self.panel=nil end function getName(self)return g.panelNameConst.batchBuyPanel end end
 end,true)_R("ui/BatchBuyPanel2",function(...)module(...,_SU"BatchBuyPanel",_PS)_jsonName="UI_activity_yuanxiao_buy2"
-_hasMinMaxAndPriceWidgets=false function ctor(a,b,c)super.super.ctor(a)a._id=c.id a._tips=c.tips a._maxNum=c.maxNum a.
+_hasMinMaxAndPriceWidgets=false function ctor(a,b,c)super.super.ctor(a)if type(c)~="table"or type(c.rewardData)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._id=c.id a._tips=c.tips a._maxNum=c.maxNum a.
 _rewardData=c.rewardData a._title=c.title or lang("translate_797")a._sureCb=c.sureCb a._itemType=a._rewardData[1]a.
 _itemTid=a._rewardData[2]a._itemNum=a._rewardData[3]a:init()end function init(a)super.init(a)a.label_title:setText(a.
 _title)end function setTodayBuyLabel(a)a.label_today:setText(a._tips)end function buy(a)local b={id=a._id,num=a.
@@ -451,7 +451,7 @@ REBEL_SHOW_DOWN_ARMA="bosschuxianTX_down"REBEL_SHOW_UP_ARMA="bosschuxianTX_up"WA
 FRAMERATE=UIEffectUtil.FrameRate function onMotionEnd(a)if a.auto_close then a:close()end if a.call_back then a.
 call_back()end end function setData(a,b)a.htid=b["tid"]a.auto_close=b["auto_close"]a.call_back=b["call_back"]a.
 is_monster=b["is_monster"]a._sound_id=b["sound_id"]end _B(_M,"createTabEvent",533,"_getWordResConst",926)function ctor(a
-,b,c)super.ctor(a,b)a:setData(c)a:run()end _B(_M,"run",1560)function initPanel(a)a.panel=g.baseJsonUI:new(
+,b,c)super.ctor(a,b)if type(c)~="table"or not c.tid then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:setData(c)a:run()end _B(_M,"run",1560)function initPanel(a)a.panel=g.baseJsonUI:new(
 "UI_current_appear_panel")a:addWidget(a.panel)a:initComp()end function initComp(a)a.waitBtn=a.panel:getUIByName(
 "Button_wait")a.goBtn=a.panel:getUIByName("Button_go")a.shadowImg=a.panel:getUIByName("Image_shadow")a.blackBg=a.panel:
 getUIByName("Image_blackBarBg")a.waitBtn:enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,true)a.goBtn:enableTitleStroke(ccc3(
@@ -664,7 +664,7 @@ a._listViewRightGap=0 end function _removeBoundariesItem(a,b)if a._listView and 
 _cellNeedAddTouchEvent=b end function regCellTouchCallBack(a,b,c)if type(b)~="function"then return end a._cellTouchCb=b
 a._cellTouchCbInstance=c end function regCellSelectedCallBack(a,b,c)if type(b)~="function"then return end a.
 _cellSelectedCb=b a._cellSelectedCbInstance=c end function getCurShowIndex(a)return a:_getCurShowIndex()end function
-resetData(a,b,c)if type(b)~="table"then Logger.showFatal(a._adapterName.."中的resetData只支持table")return end a.
+resetData(a,b,c)if b==nil then b={}end if type(b)~="table"then Logger.showFatal(a._adapterName.."中的resetData只支持table")return end a.
 _stopRefreshCell=true local d=a:_findCellByIndex(a._curSelectCellIndex)if d then d:cancelSelected()d:clearData()end a.
 _curSelectCellIndex=nil a._datas=a:_cloneDatas(b)if a._listView==nil then return end a:_updateContainerSize()a.
 _stopRefreshCell=false a:_caleCells(c)end function _stepByStepMotion(a,b)local function c(c)if#b==0 then return end
@@ -811,7 +811,7 @@ a._preBtn then if a._curPage==1 then a._preBtn:setBright(false)a._preBtn:setTouc
 true)a._preBtn:setTouchEnabled(true)end end if a._nextBtn then if a._curPage==a._totalNum then a._nextBtn:setBright(
 false)a._nextBtn:setTouchEnabled(false)else a._nextBtn:setBright(true)a._nextBtn:setTouchEnabled(true)end end end
 function setCurrentPage(a,b,c)a._curPage=b a:_currentPageChange(c and c or false)end function getCurrentPage(a)return a.
-_curPage end function regPageInfo(a,b,c,d)if c==nil then c=1 end if d==nil then d=1 end if b<=1 then b=1 end a.
+_curPage end function regPageInfo(a,b,c,d)b=tonumber(b)or 1 if c==nil then c=1 end if d==nil then d=1 end if b<=1 then b=1 end a.
 _formatStr=" %d/%d "if d==2 then a._formatStr=" %d "end a._totalNum=b a._numberGap=c a:_currentPageChange(false)end
 function setEnabled(a,b)if a._enabled==b then return end a._enabled=b end end)_R("ui/PriceIcon",function(...)module(...,
 _SU"BaseUI",_PS)function setBgVisible(a,b)b=b or false if a.frameImg then a.frameImg:setVisible(b)end end
@@ -1034,8 +1034,7 @@ temp.setIconOffsetPosY then temp:setIconOffsetPosY(10)end return temp end functi
 iconType,isShowNumLbl,tipsType,isShowNameLbl,isShowInfoTips,isNotOpenOtherModule,clickBeginEffectId,clickEndCb)if tb==
 nil then return nil end return self:createIconById_revert(tb[1],tb[2],tb[3],iconType,isShowNumLbl,tipsType,isShowNameLbl
 ,isShowInfoTips,isNotOpenOtherModule,clickBeginEffectId,clickEndCb)end end end,true)_R("ui/QuickOpenBoxBuyPanel",
-function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a)c=c or{}a._cost_arr=c["cost_arr"]a.
-_sure_back=c["sureCb"]a._use_buy_num=c["use_buy_num"]a._totle_num=c["totle_num"]a._can_buy_num=a._totle_num-a.
+function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a)if type(c)~="table"or c["totle_num"]==nil then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._cost_arr=c["cost_arr"]a._sure_back=c["sureCb"]a._use_buy_num=tonumber(c["use_buy_num"])or 0 a._totle_num=tonumber(c["totle_num"])or 0 a._can_buy_num=a._totle_num-a.
 _use_buy_num a._title=c["title"]a._content=c["content"]a._content_limit=c["num_str"]a:initLayout()a:updateBuyNum(1)a:
 setOutSideClose(true)end function initLayout(a)a._panel=g.baseJsonUI:new("UI_brochureCopy_buy")a:addWidget(a._panel)a.
 _panel:addEvent(a:createEventTable())a._panel:addTouchBeginSoundMap(a:createTabSound())a._lb_title=a._panel:getUIByName(
@@ -1176,7 +1175,7 @@ tipsLayer:addChild(a.touchGroup)a.touchGroup:setTouchPriority(-99999)end _B(_M,"
 "ui/alertPanel/AlertBuyPointPanel",function(...)module(...,_SU"alertPanel.BaseAlertDialogPanel",_PS)title=nil pointDesc=
 nil price=nil priceFun=nil limitMax=nil cancelBtnCb=nil sureBtnCb=nil _buyNum=1 _jsonName="UI_chicken_city_buy"
 _clampStepBounds=false _hasStep10Btns=false function getName(a)return g.panelNameConst.alertBuyPointPanel end _B(_M,
-"dispose",224)function ctor(a,b,c)super.ctor(a)a.title=c.title or lang("friend_20")a.pointDesc=c.pointDesc or lang(
+"dispose",224)function ctor(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.title=c.title or lang("friend_20")a.pointDesc=c.pointDesc or lang(
 "translate_2236")a.limitMax=c.limitMax a.price=c.price a.priceFun=c.priceFun a.cancelBtnCb=c.cancelBtnCb a.sureBtnCb=c.
 sureBtnCb a._buyNum=1 if a.limitMax then a._buyNum=math.min(a._buyNum,a.limitMax)end a:_initLayout()a:setOutSideClose(
 true)end function _initLayout(a)local b=a:_mountAlertJson(a._jsonName,true,a._createEventTable,a._createTabSound)a.
@@ -1236,7 +1235,7 @@ _button_cancel:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)end _B(_M,"createTa
 text)a:setLabel2(a.text2)end function setLabel(a,b)a.label=a:_addHyperRichLabel(a._imageBg2,b,20,5,360,140)end function
 setLabel2(a,b)if b==nil then return end a.label2=a:_addHyperRichLabel(a._imageBg2,b,20,-50,360,140)end _B(_M,"close",146
 ,"dispose",125)end)_R("ui/alertPanel/AlertTimeTipsPanel",function(...)module(...,_SU"alertPanel.BaseAlertDialogPanel",
-_PS)LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"functionKey=""_B(_M,"dispose",998)function ctor(a,b,c)super.ctor(a)a.
+_PS)LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"functionKey=""_B(_M,"dispose",998)function ctor(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 tipDesc=c.tipDesc a.timeDes=c.timeDes a.functionKey=c.functionKey a.confirmCallback=c.confirmCallback a.cancleCallBack=c
 .cancleCallBack a.loginIsSelect=c.loginIsSelect a.titleTxt=c.titleTxt a.time=c.time local d=c.isOutSideColse or true a:
 initLayout()a:setOutSideClose(d,false,true)a:addTime(c.time)end function initLayout(a)local b=a:_mountAlertJson(
@@ -1258,7 +1257,7 @@ _createTabSound(a)return{Button_cancel=2,Button_confirm=2,Image_checkBg=65}end f
 panelNameConst.alertTimeTipsPanel end end)_R("ui/alertPanel/AlertTipsPanel",function(...)module(...,_SU
 "alertPanel.BaseAlertDialogPanel",_PS)functionKey=""titleTxt=nil tipDesc=nil confirmCallback=nil cancleCallBack=nil
 loginIsSelect=nil isNotTwoBtn=nil function getName(a)return g.panelNameConst.alertTipsPanel end _B(_M,"dispose",224)
-function ctor(a,b,c)super.ctor(a,b)a.tipDesc=c.tipDesc a.confirmCallback=c.confirmCallback a.cancleCallBack=c.
+function ctor(a,b,c)super.ctor(a,b)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.tipDesc=c.tipDesc a.confirmCallback=c.confirmCallback a.cancleCallBack=c.
 cancleCallBack a.functionKey=c.functionKey a.loginIsSelect=c.loginIsSelect a.titleTxt=c.titleTxt a.isNotTwoBtn=c.
 isNotTwoBtn a:_initLayout()a:_initPanel()a:setOutSideClose(c.isOutSideColse,false,true)end function _initLayout(a)local
 b=a:_mountAlertJson("UI_TrialRoad_tips",true,a._createEventTable,a._createTabSound)a.Label_desc=b:getUIByName(
@@ -1567,10 +1566,9 @@ setVisible(b==c)end end function addFreeReward(a)local b=a:getDbManager().direct
 free_reward if a._icon then a._icon:removeFromParentAndCleanup(true)a._icon=nil end if b and next(b)then a._icon=a:
 getPriceIconFactory():createIconByTable(b[1],g.priceTypeConst.TYPE_5,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true)a.
 Panel_pos:addChild(a._icon)local c=a._icon:getContentSize()a._icon:setPosition(ccp(-c.width/2,-c.height/2))end end
-function initData(a)a.buyNum=a:getMainData().superMapData.itemBuyNum[tostring(a.id)]or 0 local b=a:getDbManager().
+function initData(a)local ibm=a:getMainData().superMapData and a:getMainData().superMapData.itemBuyNum or{}a.buyNum=ibm[tostring(a.id)]or 0 local b=a:getDbManager().
 directRechargReader:getRowById(a.id)a.Label_des:setText(b["name_des"])a:_refreshRechargeSlot(b,a.buyNum,a.Panel_limit,a.
-Label_limit,a.Button_buy,a._listViewAdapter,a.Image_buy_1)end function initData2(a)a.buyNum2=a:getMainData().
-superMapData.itemBuyNum[tostring(a.id2)]or 0 local b=a:getDbManager().directRechargReader:getRowById(a.id2)a:
+Label_limit,a.Button_buy,a._listViewAdapter,a.Image_buy_1)end function initData2(a)local ibm=a:getMainData().superMapData and a:getMainData().superMapData.itemBuyNum or{}a.buyNum2=ibm[tostring(a.id2)]or 0 local b=a:getDbManager().directRechargReader:getRowById(a.id2)a:
 _refreshRechargeSlot(b,a.buyNum2,a.Panel_limit2,a.Label_limit2,a.Button_buy2,a._listViewAdapter2,a.Image_buy_2)end
 function initClanData(a)local b=a:getMainData().superMapData local c=b:getTotalGainNum(a.id3)local d=b:getGainedNum(a.
 id3)local e=b:getGiftDto(a.id3,"1")local f=a:getDbManager().directRechargReader:getRowById(a.id3)a:_refreshRechargeSlot(
@@ -1586,8 +1584,7 @@ sendReceiveGuildGift(a.id3,"1")end end function onBuy(a,b)b=tonumber(b)local c=a
 getRowById(b)a:_executeRechargeBuy(c,b,{b})end function onBuyClanGift(a,b)a._proxy:sendTryBuyGuildGift(b,function()a:
 onBuy(b)end)end function getName(a)return a:getPanelNameConst().superMapDirectRechargePanel end end)_R(
 "ui/directRecharge/SuperMapDirectRechargePanel",function(...)module(...,_SU"directRecharge.BaseDirectRechargePanel",_PS)
-_M=getfenv(1)_B(_M,"dispose",973)function ctor(a,b,c)super.ctor(a,b,c)a.id=1 a.id2=2 local d=g.mainData.superMapData.
-itemBuyNum a.buyNum=d[tostring(a.id)]or 0 a.buyNum2=d[tostring(a.id2)]or 0 a.method=g.netConst.
+_M=getfenv(1)_B(_M,"dispose",973)function ctor(a,b,c)super.ctor(a,b,c)a.id=1 a.id2=2 local d=g.mainData.superMapData and g.mainData.superMapData.itemBuyNum or{}a.buyNum=d[tostring(a.id)]or 0 a.buyNum2=d[tostring(a.id2)]or 0 a.method=g.netConst.
 CS_CROSSGUILDWAR_USEVOUCHER a.methodFun=function()print("使用代金券回调")end a.buy_type=10 a:initLayout()a:initData()a:
 initData2()a:_addNoter()a:setOutSideClose(true)end function _addNoter(a)regNotification(g.noteConst.
 NOTE_DIRECT_RECHARGE_REFRESH,a.buySuccessHandler,a)end function _removeNoter(a)a:_removeNoteSafe(g.noteConst.

@@ -141,10 +141,10 @@ e,f in ipairs(g.bookBonusConst.OUTPUT_CONST)do local h=d[f]if(a._bookAllowNil or
 end end return c end end)_R("game/dbReader/BrochureStrengthenConfigReader",function(...)module(...,seeall(
 "game.dbReader.BaseDBReader"),_PS)_B(_M,"getConfig",2968)function getBaseIds(a)return a:getConfig()["base_ids"]end
 function getUpgradeIds(a)return a:getConfig()["upgrade_ids"]end function getPreUpgradeIds(a)return a:getConfig()[
-"upgrade_percent_ids"]end function getUpgradeAddByLevelAndIndex(a,b,c)local d=a:getConfig()["upgrade_add"]return d[b][c]
-end function getPreUpgradeAddByLevelAndIndex(a,b,c)local d=a:getConfig()["upgrade_percent_add"]return d[b][c]end
-function getStrengthenAddByLevelAndIndex(a,b,c)local d=a:getConfig()["strengthen_add"]return d[b][c]end function
-getStrengthenMaxAddByLevelAndIndex(a,b,c)local d=a:getConfig()["strengthen_max_value"]return d[b][c]end function
+"upgrade_percent_ids"]end function getUpgradeAddByLevelAndIndex(a,b,c)local d=a:getConfig()["upgrade_add"]return(d and d[b]and d[b][c])or 0
+end function getPreUpgradeAddByLevelAndIndex(a,b,c)local d=a:getConfig()["upgrade_percent_add"]return(d and d[b]and d[b][c])or 0 end
+function getStrengthenAddByLevelAndIndex(a,b,c)local d=a:getConfig()["strengthen_add"]return(d and d[b]and d[b][c])or 0 end function
+getStrengthenMaxAddByLevelAndIndex(a,b,c)local d=a:getConfig()["strengthen_max_value"]return(d and d[b]and d[b][c])or 0 end function
 getStrengthenCostByLevel(a,b)local c=a:getConfig()["strengthen_cost"]return c[b]end function getUpgradeCostByLevel(a,b)
 local c=a:getConfig()["upgrade_cost"]return c[b]end function getOpenQuickNeed(a)local b=a:getConfig()local c=b[
 "fast_strengthen"][1]local d=b["fast_strengthen"][2]return c,d end function getAddPointNeedLevel(a,b)local c=a:
@@ -198,7 +198,7 @@ local g=f+1 if g>7 then g=g-7 end table.insert(d,g)end return d end end end)_R("
 "clan_build"}end _B(_M,"getClanBuildById",1350,"getNameById",2492,"getOpenLevel",2874,"getMaxLevel",2873,"getUpScore",
 4896,"getAddEffect",2491)end)_R("game/dbReader/ClanCopyReader",function(...)module(...,seeall(
 "game.dbReader.BaseDBReader"),_PS)function getDBNameConfig(a)return{databaseName="clan",tableName="clan_copy"}end _B(_M,
-"getAllChaptersID",873)function getChapterById(a,b)if b then local c=a:getRowById(b)return c end end function
+"getAllChaptersID",873)function getChapterById(a,b)if b and tonumber(b)and tonumber(b)>0 then local c=a:getRowById(b)return c end end function
 getFisrtChapterId(a)local b=a:getAllIds()for c,d in pairs(b)do local e=a:getRowById(d)if not e["preposition_copy_id"]
 then return d end end end end)_R("game/dbReader/ClanIconReader",function(...)module(...,seeall(
 "game.dbReader.BaseDBReader"),_PS)function getDBNameConfig(a)return{databaseName="clan",tableName="clan_image"}end _B(_M
@@ -210,10 +210,10 @@ resPathConst.GameImage,c["pic"])end end end)_R("game/dbReader/ClanPrivilegeReade
 ="clan_submember",refuseMember="reject",canAppointMember="appointerpost_3",canEditSlogan="compile_manifesto",canEditPost
 ="compile_announcement",canBuildingUp="building_up",canResetCopy="clan_copy",canLegionTuji="assault",canRename=
 "change_name",canChangeIcon="change_icon",canChangePassword="password",canSetQQ="set_qq",canClanBattle="is_clan_battle",
-}for fnName,colName in pairs(BOOL_COLS)do _M_CLS[fnName]=function(a,b)local c=a:getRowById(b)if c then return tonumber(c
-[colName]or 0)>0 end end end function canAppointViceLeader(a,b)local c=a:getRowById(b)if c then return tonumber(c[a.
-_viceLeaderCol]or 0)>0 end end function canAppointElders(a,b)local c=a:getRowById(b)if c then return tonumber(c[a.
-_eldersCol]or 0)>0 end end _B(_M,"getConvokeNumber",3120,"canChooseCity",3119)end end,true)_R("game/dbReader/ClanReader"
+}for fnName,colName in pairs(BOOL_COLS)do _M_CLS[fnName]=function(a,b)if not b or(tonumber(b)or 0)<=0 then return false end local c=a:getRowById(b)if c then return tonumber(c
+[colName]or 0)>0 end return false end end function canAppointViceLeader(a,b)if not b or(tonumber(b)or 0)<=0 then return false end local c=a:getRowById(b)if c then return tonumber(c[a.
+_viceLeaderCol]or 0)>0 end return false end function canAppointElders(a,b)if not b or(tonumber(b)or 0)<=0 then return false end local c=a:getRowById(b)if c then return tonumber(c[a.
+_eldersCol]or 0)>0 end return false end _B(_M,"getConvokeNumber",3120,"canChooseCity",3119)end end,true)_R("game/dbReader/ClanReader"
 ,function()return function(...)module(...,seeall("game.dbReader.BaseDBReader"),_PS)local _M_CLS=getfenv(1)_id=1 function
 getDBNameConfig(a)return{databaseName="clan",tableName="clan"}end local ROW_GETTERS={getBuildLevel="build_lv",
 getJoinLevel="add_lv",getBuildCost="build_cost",getCD="caln_cd",getAllBuildCost="donate_reward",getGainAllBuild=

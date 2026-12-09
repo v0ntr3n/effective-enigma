@@ -252,7 +252,7 @@ _resolveMaterialsSpec(a,b)local c=g.databaseManager.awakePurpleGoldUpReader:getR
 d[1]and d[1][1]==g.priceTypeConst.ITEM then e,f=d[1][2],d[1][3]end local h=c["cost2"]local i,j if h and h[1]then i,j=h[1][2],
 h[1][3]end return e,f,i,j,c["coin"]end end)_R("game/modules/armPurpleGold/AwakePurpleGoldRoutePanel",function(...)module(...,
 _SU"BasePanel",_PS)ArmPurpleGoldProxy=_RM"armPurpleGold.ArmPurpleGoldProxy"BaseItemBigIcon=_RS"itemIcon.BaseItemBigIcon"
-function ctor(a,b,c)super.ctor(a,b,c)a.arm=c[1]a.cb=c[2]a.proxy=ArmPurpleGoldProxy:ins()a:initLayout()a:initRoutes()a:
+function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=c[1]a.cb=c[2]a.proxy=ArmPurpleGoldProxy:ins()a:initLayout()a:initRoutes()a:
 addArmBg()end function initLayout(a)a.panel=g.baseJsonUI:new("UI_jewel_purpleGold_select")a:addWidget(a.panel)a.panelEffect=a
 .panel:getUIByName("Panel_effect")a._lb_heroname=a.panel:getUIByName("Label_jeweldes")a._lb_class=a.panel:getUIByName(
 "Label_jewellevel")for b=1,3 do a["icon1"..b]=a.panel:getUIByName("Image_attack"..b)a["icon2"..b]=a.panel:getUIByName(
@@ -322,7 +322,7 @@ purpleGold_level_attr_index+1 local e=a.arm.dbItem.purpleGold_cost_item1 local f
 a.arm.dbItem.purpleGold_cost_item2 local i=a.arm.dbItem.purpleGold_cost_num2[a.arm.purpleGold_rank+1]local j,k if h and next(
 h)and i and i>0 then j=h[a.arm.purpleGold_rank+1]k=i end return e,f,j,k,c["coin"]end end)_R(
 "game/modules/armPurpleGold/PetPurpleGoldRoutePanel",function(...)module(...,_SU"BasePanel",_PS)ArmPurpleGoldProxy=_RM
-"armPurpleGold.ArmPurpleGoldProxy"BaseItemBigIcon=_RS"itemIcon.BaseItemBigIcon"function ctor(a,b,c)super.ctor(a,b,c)a.pet=c[1
+"armPurpleGold.ArmPurpleGoldProxy"BaseItemBigIcon=_RS"itemIcon.BaseItemBigIcon"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.pet=c[1
 ]a.cb=c[2]a.proxy=ArmPurpleGoldProxy:ins()a:initLayout()a:initRoutes()a:addArmBg()end function initLayout(a)a.panel=g.
 baseJsonUI:new("UI_pet_purpleGold_select")a:addWidget(a.panel)a.panelEffect=a.panel:getUIByName("Panel_effect")a._lb_heroname
 =a.panel:getUIByName("Label_jeweldes")a._lb_class=a.panel:getUIByName("Label_jewellevel")for b=1,3 do a["icon1"..b]=a.panel:
@@ -592,3 +592,69 @@ setText(string.format(lang("translate_2457"),f,d%8))if a.data.arm.type==5 then c
 end a["_lblItemName"..d]:setText(g.itemFactory:getRecord(cost1[1][2]).name)a["_lblNum"..d]:setText("×"..cost1[1][3])end
 local h=g.databaseManager.treasurePurpleGoldUpReader:getRowById(a.rank*8+8)a["_lblItemName9"]:setText(g.itemFactory:
 getRecord(h.cost2[1][2]).name)a["_lblNum9"]:setText("×"..h.cost2[1][3])end _B(_M,"createInstance",239)end)
+
+_R("game/modules/armPurpleGold/ArmPurpleGoldSuitPreviewPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+ArmPurpleGoldSuitTipsSkillItem = require("game.modules.armPurpleGold.component.ArmPurpleGoldSuitTipsSkillItem")
+ArmPurpleGoldSuitTipsAttrItem = require("game.modules.armPurpleGold.component.ArmPurpleGoldSuitTipsAttrItem")
+function ctor(self, options,args)
+super.ctor(self, options,args) if type(args)~="table"or not args.arm then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end
+self.arm = args.arm
+self:initLayout()
+self:setOutSideClose(true)
+self:initData()
+end
+function initLayout(self)
+self.panel = g.baseJsonUI:new("UI_arm_purpleGold_suit_preview")
+self:addWidget(self.panel)
+self.listView = self.panel:getUIByName("ListView_display")
+end
+function initData(self)
+local purpleGoldRecord = g.itemFactory:getRecord(self.arm.dbItem.after_purpleGold or self.arm.dbItem.id)
+local formationArms = {}
+if self.arm.formationPos then
+local armInfo = g.mainData.heroFormationData:getArmInfo(self.arm.formationPos)
+for i = 1,4 do
+local arm = armInfo:getArm(i)
+if arm then
+table.insert(formationArms,{dbItem=arm.dbItem})
+end
+end
+end
+local suitSkill = purpleGoldRecord.purpleGoldsuit_skill_id
+local suitAttr = purpleGoldRecord.purpleGoldsuit_base_id
+local suitSkillNum = 0
+local suitAttrNum = 0
+for k,v in ipairs(formationArms)do
+if v.dbItem.purpleGoldsuit_skill_id==suitSkill and v.dbItem.quality>=9 then
+suitSkillNum = suitSkillNum + 1
+end
+if v.dbItem.purpleGoldsuit_base_id==suitAttr and v.dbItem.quality>=9 then
+suitAttrNum = suitAttrNum + 1
+end
+end
+local record = g.databaseManager.suitReader:getRowById(suitSkill)
+local lock = record.lock_num
+local item = g.baseJsonUI:new("UI_arm_purpleGold_skill")
+self.listView:pushBackCustomItem(item)
+for k,v in ipairs(lock)do
+for kk,vv in ipairs(record["super_herogift"..k])do
+local item = ArmPurpleGoldSuitTipsSkillItem:new()
+item:setData({record=g.databaseManager.herogiftReader:getRowById(vv),isActivated = suitSkillNum >= v,suitNum = v})
+self.listView:pushBackCustomItem(item)
+end
+end
+local record = g.databaseManager.suitReader:getRowById(suitAttr)
+local lock = record.lock_num
+local attrs = {}
+for k,v in ipairs(lock)do
+attrs[v] = {record["astAttr"..k],record["super_astAttr"..k]}
+end
+item = ArmPurpleGoldSuitTipsAttrItem:new()
+item:setDataPreview(attrs,suitAttrNum,suitAttr)
+self.listView:pushBackCustomItem(item)
+end
+function getName(self)
+return g.panelNameConst.armPurpleGoldSuitPreviewPanel
+end
+end)

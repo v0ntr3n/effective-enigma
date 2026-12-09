@@ -54,7 +54,7 @@ create(function()a:playLabelRoll()end))a.listView:runAction(CCSequence:create(f)
 "furnace.component.attr.FurnaceAdvanceAttrItem"function clear(a)a:removeNote()a:removeRes()if a.armBg then a.armBg:dispose()a
 .armBg:removeFromParentAndCleanup(true)end a.armBg=nil if a._spine_bg then a._spine_bg:dispose()a._spine_bg:
 removeFromParentAndCleanup(true)end a._spine_bg=nil a.is_level_up=nil a.arm=nil a.callback=nil a.can_up_gold=nil super.clear(
-a)end function ctor(a,b,c)super.ctor(a,b,c)a.arm=c[1]a.callback=c[2]a._proxy=FurnaceProxy:ins()a:loadRes()a:initLayout()a:
+a)end function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=c[1]a.callback=c[2]a._proxy=FurnaceProxy:ins()a:loadRes()a:initLayout()a:
 initData()a:regNote()end function loadRes(a)g.assetManager:loadRes("common/UI_renwushengjinTX_baoshi1")g.assetManager:
 loadRes("common/UI_renwushengjinTX_baoshi2")g.assetManager:loadRes("common/UI_renwushengjinTX_changjing")g.assetManager:
 loadRes("common/UI_renwushengjinTX_xingxing")g.assetManager:loadRes("heroStar/tishidianliang")g.assetManager:loadRes(
@@ -135,7 +135,7 @@ soundConst.SOUND_UI_NORMAL_CLICK b["Panel_item2"]=g.soundConst.SOUND_UI_NORMAL_C
 SOUND_UI_NORMAL_BACK for c=1,3 do b["Panel_effect"..c]=g.soundConst.SOUND_CHAT_SEND_BTN end return b end function getName(a)
 return g.panelNameConst.furnaceAdvancePanel end end)_R("game/modules/furnace/FurnaceAttrPreviewPanel",function(...)module(...
 ,_SU"BasePanel",_PS)FurnaceMainItemGift=_RM"furnace.component.attr.FurnaceMainGift"FurnaceMainAttrDetailCell=_RM
-"furnace.component.attr.FurnaceMainAttrDetailCell"function ctor(a,b,c)super.ctor(a,b,c)a.args=c a.item=c.item a:initLayout()a
+"furnace.component.attr.FurnaceMainAttrDetailCell"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.args=c a.item=c.item a:initLayout()a
 :setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new("UI_furnaces_treasures_level_preview")a:addWidget(a.
 panel)a.listView=a.panel:getUIByName("ListView_tupodesc")local b=a.panel:getUIByName("Label_title")local c=
 FurnaceMainAttrDetailCell:new()if a.args.rank then b:setText(lang("number_"..a.args.rank)..lang("translate_3483"))local d=a.
@@ -203,7 +203,7 @@ end return false end function getGiftData(a)local b={}local c=a.dbItem.progress_
 isActivate then for d,e in ipairs(c)do if a.progress_rank>=e[1]then b["level"]=e[1]b["des"]=e[2]end end end return{b}end end
 )_R("game/modules/furnace/FurnaceItemChoosePanel",function(...)module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"FurnaceItemGroupChooseCell=_RM"furnace.component.FurnaceItemGroupChooseCell"
-FurnaceItemGroupChooseFromCell=_RM"furnace.component.FurnaceItemGroupChooseFromCell"function ctor(a,b,c)super.ctor(a,b)a.
+FurnaceItemGroupChooseFromCell=_RM"furnace.component.FurnaceItemGroupChooseFromCell"function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 result=c.result and clone(c.result)or{}a.rewards=c.rewards or{}a.limits=c.limits or{}a._cb=c.cb a._chosenId=c.id or 1 a.item=
 c.item a.des=c.des or lang("translate_3482")a:initLayout()a:setOutSideClose(true)regNotification(g.noteConst.
 NOTE_ITEM_GROUP_CHOOSE_SELECT,a.onItemChosen,a)end function getName(a)return g.panelNameConst.furnaceItemChoosePanel end

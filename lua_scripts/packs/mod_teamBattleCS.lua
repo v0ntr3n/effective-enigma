@@ -58,7 +58,7 @@ databaseManager.teamBattleCSConfigRD:getRowById(1)local c=teamBattleCSProxy.upda
 getServerTime()if c>0 then a.updateLab:setVisible(true)a.updateTimerLab:setLessTime(c)else a.updateLab:setVisible(false)end
 end function refreshBianduiTimerLab(a)local b=g.databaseManager.teamBattleCSConfigRD:getRowById(1)local c=teamBattleCSProxy.
 update_team_time+b.update_cd-g.timeManager:getServerTime()if c>0 then a.bianduiLab:setVisible(true)a.bianduiTimerLab:
-setLessTime(c)else a.bianduiLab:setVisible(false)end end function refreshTeam(a)local b=a:getFormationData()for c=1,3 do for
+setLessTime(c)else a.bianduiLab:setVisible(false)end end function refreshTeam(a)local b=a:getFormationData()if type(b)~="table"or not b[1]then return end for c=1,3 do for
 d=1,6 do a.slot_list[(c-1)*6+d]:setMemberInfo(b[c].arrHero[d])end end for e=1,3 do a.teamFF[e]:setText(math.floor(b[e].
 fight_force))end end function setDataToUI(a)a:refreshUpdateTimer()a:refreshBianduiTimerLab()a:refreshTeam()end _B(_M,
 "setLabelStroke",2)function initTeamMemberView(a)TeamDragManager:ins():clearSlotList()a.slot_list={}for b=1,3 do for c=1,6 do
@@ -111,7 +111,7 @@ kEditBoxInputModeSingleLine)a.inputBox:setReturnType(kKeyboardReturnTypeSend)a.i
 "teamBattleCS.TeamBattleCSProxy"):ins()BarrageProxy=_RM("barrage.BarrageProxy"):ins()TeamBattleCSTeamPlayerItem=_RM
 "teamBattleCS.component.TeamBattleCSTeamPlayerItem"TeamBattleCSStateProgress=_RM
 "teamBattleCS.component.TeamBattleCSStateProgress"LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"LihuiSprite=_RU
-"lihui.LihuiSprite"AUTO_NUM={50,10}function ctor(a,b,c)super.ctor(a,b)a.autoChooseId=2 a:initPanel()end function initPanel(a)
+"lihui.LihuiSprite"AUTO_NUM={50,10}function ctor(a,b,c)super.ctor(a,b)if not teamBattleCSData.timeTb or not teamBattleCSProxy.timeState then a:abortCtor()return end a.autoChooseId=2 a:initPanel()end function initPanel(a)
 if teamBattleCSProxy.tmpData.ret then g.alertSuspend:showAlert(lang("translate_1963"))return end a.panel=g.baseJsonUI:new(
 "UI_CSTeamBattle_main")a:addWidget(a.panel)a:initComp()a:setDataToUI()a:regNote()end function initComp(a)a.closeBtn=a.panel:
 getUIByName("Button_close")a.introBtn=a.panel:getUIByName("Button_intro")a.rankList=a.panel:getUIByName("Button_rankList")a.
@@ -243,7 +243,7 @@ name=lang("translate_1955"),server_id=90030001,fight_force=1800,team_icon=2,va_m
 dress_id=23,quality=6,},{name=lang("translate_1956"),utid=14,dress_id=6,quality=6,},{name=lang("translate_1957"),utid=13,
 dress_id=5,quality=6,},}}FAKE_TEAM[10]={name=lang("translate_1958"),server_id=90030001,fight_force=1800,team_icon=6,va_member
 ={{name=lang("translate_1959"),utid=13,dress_id=11,quality=6,},{name=lang("translate_1960"),utid=14,dress_id=7,quality=6,},{
-name=lang("translate_1961"),utid=13,dress_id=2,quality=6,},}}function ctor(self,options,data)super.ctor(self,options)self.
+name=lang("translate_1961"),utid=13,dress_id=2,quality=6,},}}function ctor(self,options,data)super.ctor(self,options)if type(data)~="table"or not teamBattleCSProxy.team then self:abortCtor()return end self.
 initData=data self:initPanel()end function initPanel(self)self.panel=g.baseJsonUI:new("UI_CSTeamBattle_mate")self:addWidget(
 self.panel)self:initComp()self:setDataToUI()end function initComp(self)self.cancelBtn=self.panel:getUIByName("Button_cancel")
 self.timeLab=self.panel:getUIByName("Label_time")local teamComp1={}local teamComp2={}local heads={}local headIcons={}for i=1,
@@ -285,7 +285,7 @@ LINE_IMAGE_GRAY_URL={"jsonUI/publicSource/line/public_line_legend_hui1.png",
 LINE_IMAGE[1]=LINE_IMAGE_URL LINE_IMAGE[0]=LINE_IMAGE_GRAY_URL TIME_CONST={}TIME_CONST[teamBattleCSData.TIME_32TO16]=lang(
 "ui_2448")TIME_CONST[teamBattleCSData.TIME_16TO8]=lang("ui_1619")TIME_CONST[teamBattleCSData.TIME_8TO4]=lang("translate_123")
 TIME_CONST[teamBattleCSData.TIME_4TO2]=lang("ui_4856")TIME_CONST[teamBattleCSData.TIME_2TO1]=lang("translate_1475")TIME_CONST
-[teamBattleCSData.TIME_PROMOTION_END]=lang("translate_1914")_B(_M,"ctor",3418,"initPanel",4149)function initComp(a)a.bgPnl=a.
+[teamBattleCSData.TIME_PROMOTION_END]=lang("translate_1914")_B(_M,"initPanel",4149)function ctor(a,b,c)super.ctor(a,b)if not teamBattleCSProxy.timeState or not teamBattleCSProxy.promotionList then a:abortCtor()return end a.isZhuWeiShow=false a.timeRound=a.timeRound or 0 a:loadRes()a:initPanel()end function initComp(a)a.bgPnl=a.
 panel:getUIByName("Panel_bg")a.timeLab=a.panel:getUIByName("Label_time")a.timeDesLab=a.panel:getUIByName("Label_timeDes")a.
 fightDesLab=a.panel:getUIByName("Label_fightDes")a.zhuweiBtn=a.panel:getUIByName("Button_zhuwei")a.zhuweiRedP=a.panel:
 getUIByName("Image_zhuweiRedP")a.groupPnl=a.panel:getUIByName("Panel_group")a.groupBtn1=a.panel:getUIByName("Button_group1")a
@@ -414,8 +414,7 @@ false end function getName(a)return g.panelNameConst.teamBattleCSPromotionWinerS
 (...)module(...,_SC"BaseProxy",_PS)FOUR_WINER_STATE=4 FightProxy=require("game.battle.fight.FightProxy"):ins()FormationProxy=
 _RM("formation.FormationProxy"):ins()teamBattleCSData=g.mainData.teamBattleCSData teamBattleCSReportProxy=_RM(
 "teamBattleCS.fight.TeamBattleCSReportProxy"):ins()HeroFormationInfo=_RS"heroOther.HeroFormationInfo"CHAT_CD=3 POS_LIST={3,6,
-9,2,5,8}D_POS_LIST={}for k,v in ipairs(POS_LIST)do D_POS_LIST[v]=k end _B(_M,"ins",951)function ctor(a)super.ctor(a)a.tmpData
-={}a.inviteList={}a.msgCDEnd=0 a.openSign="data_empty"end function _moduleRequestMethodName(a)return g.netConst.
+9,2,5,8}D_POS_LIST={}for k,v in ipairs(POS_LIST)do D_POS_LIST[v]=k end _B(_M,"ins",951)function ctor(a)super.ctor(a)a.tmpData={}a.inviteList={}a.msgCDEnd=0 a.openSign="data_empty"a.timeState=0 a.match_num=0 a.update_fmt_time=0 a.update_team_time=0 a.pPlayerLists={{},{}}a.promotionList={{},{}}end function _moduleRequestMethodName(a)return g.netConst.
 CS_TEAMBATTLE_CS_GET_BASE_INFO end _B(_M,"_moduleRequestArgs",37)function parseData(a,b)a.sess=b.sess a.openSign=b.ret a.
 timeState=0 a:refreshState()if b.ret=="ok"then a.barrageRoomId=b.barrageRoomId a.team=b.teamInfo if a.team then local c=g.
 mainData.userdata.uid local d={}for e,f in ipairs(a.team.va_member)do d[f.pos]=f end a.team.va_member=d for h,i in ipairs(d)
@@ -827,8 +826,8 @@ teamBattleCSData.TIME_16TO8]=7 PROGRESS[teamBattleCSData.TIME_8TO4]=7 PROGRESS[t
 teamBattleCSData.TIME_2TO1]=7 PROGRESS[teamBattleCSData.TIME_PROMOTION_END]=9 PROGRESS[teamBattleCSData.TIME_END]=10 TIMES={}
 TIMES[1]=teamBattleCSData.TIME_SIGNUP TIMES[2]=teamBattleCSData.TIME_SCORE TIMES[3]=teamBattleCSData.TIME_SCORE_END TIMES[4]=
 teamBattleCSData.TIME_32TO16 TIMES[5]=teamBattleCSData.TIME_PROMOTION_END function regUI(a,b,c,d,e)a.pList=b a.dTime=c a.
-progress=d a.gap=e end function setTimes(a)for b=1,5 do local c=os.date("*t",teamBattleCSData.timeTb[TIMES[b]])a.dTime[b]:
-setText(string.format("%d.%d",c.month,c.day))end end function setState(a,b)local c=PROGRESS[b]local d=math.floor(c/2)+1 for e
+progress=d a.gap=e end function setTimes(a)for b=1,5 do local ts=(teamBattleCSData.timeTb and teamBattleCSData.timeTb[TIMES[b]])or 0 local c=os.date("*t",ts)a.dTime[b]:
+setText(string.format("%d.%d",c.month,c.day))end end function setState(a,b)local c=PROGRESS[b]or 0 local d=math.floor(c/2)+1 for e
 =1,6 do if e<=d then a.pList[e]:loadTexture(string.format("%spublic_icon_got.png",g.resPathConst.PublicSourceIcon))else a.
 pList[e]:loadTexture(string.format("%spublic_icon_getting.png",g.resPathConst.PublicSourceIcon))end end a.progress:setSize(
 CCSize(c*a.gap,2))end _B(_M,"dispose",224)end)_R("game/modules/teamBattleCS/component/TeamBattleCSTeamListItem",function(...

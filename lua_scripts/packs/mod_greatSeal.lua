@@ -201,7 +201,7 @@ DecomposeGainItemCell,130,0,4,110,20)a.panel:addEvent(a:createTabEvent())a.panel
 setPanelData()end _B(_M,"setPanelData",6240,"setListViewPos",6295,"createTabEvent",4639,"createTabSound",3342,"dispose",2)
 function getName(a)return g.panelNameConst.greatSealRebornRewardPanel end end)_R(
 "game/modules/greatSeal/GreatSealSlotTipPanel",function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a,b,
-c)a.pos=c[1]or ccp(800,200)a.index=c[2]or 1 a:initLayout()a:setOutSideClose(true,true,true)end function initLayout(a)a.panel=
+c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.pos=c[1]or ccp(800,200)a.index=c[2]or 1 a:initLayout()a:setOutSideClose(true,true,true)end function initLayout(a)a.panel=
 g.baseJsonUI:new("UI_greatSeal_slot_tips")a.panel:setTouchEnabled(false)a:addWidget(a.panel)a.panel:setAnchorPoint(ccp(0,0.5)
 )a.panel:setPosition(a.pos)a.label=a.panel:getUIByName("Label_num")a.label:setText(a.index..lang("translate_2605"))end
 function getName(a)return g.panelNameConst.greatSealSlotTipPanel end _B(_M,"dispose",224)end)_R(

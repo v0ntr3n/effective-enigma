@@ -17,7 +17,7 @@ getText()local c=MineProxy:searchEnemy(b)if c~=false then a.enemyLVA:resetData(c
 .enemyLVA then a.enemyLVA:dispose()end MineProxy._mainData.enemyData=nil super.clear(a)end end)_R(
 "game/modules/mine/MineGuildSearchPanel",function(...)module(...,_SU"BasePanel",_PS)MineProxy=_RM("mine.MineProxy"):ins()
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"MineGuildSearchItem=_RM"mine.component.MineGuildSearchItem"
-TabButtonList=_RU"TabButtonList"function ctor(a,b,c)super.ctor(a,b)a.initField=MineProxy._tmpData.pos[1]MineProxy:
+TabButtonList=_RU"TabButtonList"function ctor(a,b,c)super.ctor(a,b)if not MineProxy._tmpData or not MineProxy._tmpData.pos then a:abortCtor()return end a.initField=MineProxy._tmpData.pos[1]MineProxy:
 getGuildMine(a.initField,function()a:initPanel()end)end function initPanel(a)a.panel=g.baseJsonUI:new(
 "UI_mine_guildSearchPanel")a:addWidget(a.panel)a:initComp()a:setOutSideClose(true)end function initComp(a)a.field1Btn=a.panel
 :getUIByName("Button_field1")a.field2Btn=a.panel:getUIByName("Button_field2")local b=a.panel:getUIByName("ListView_guildMine"
@@ -34,7 +34,7 @@ function(...)module(...,_SU"BasePanel",_PS)MineProxy=_RM("mine.MineProxy"):ins()
 "uiModule.ResourcesFreeCombineUI"LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"ProgressBarWithUI=_RU
 "progressBar.ProgressBarWithUI"MINESTATE_CAPTURE=MineProxy.MINESTATE_CAPTURE MINESTATE_SETTLE=MineProxy.MINESTATE_SETTLE
 MINESTATE_NONE=MineProxy.MINESTATE_NONE POSCONST={{x=-116,y=-50},{x=74,y=-50},{x=264,y=-50},}function ctor(a,b,c)super.ctor(a
-,b)a.initData=c MineProxy._tmpData.pos[3]=c.position a:initPanel()a:setOutSideClose(true)end function initPanel(a)a.panel=g.
+,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.initData=c MineProxy._tmpData.pos[3]=c.position a:initPanel()a:setOutSideClose(true)end function initPanel(a)a.panel=g.
 baseJsonUI:new("UI_mine_detailPanel")regNotification(g.noteConst.MINE_REFRESH_PROP_PANEL,function(a)a:refreshData(a.initData)
 end,a)a:addWidget(a.panel)a:initComp()end function initComp(a)a._resourcesUI=ResourcesFreeCombineUI:new()a:addChild(a.
 _resourcesUI)a._resourcesUI:regInfo()local b=a.initData local c=MineProxy._propConfigData[b.templateId]a.captureBtn=a.panel:

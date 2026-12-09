@@ -198,7 +198,7 @@ createIcon(b)end end function _creatEventTb(a)local b={}b["Panel_get"]=function(
 createTabSound(a)local b={}b["Panel_get"]=g.soundConst.SOUND_UI_NORMAL_CLICK return b end _B(_M,"dispose",224)end)_R(
 "game/modules/actNineYears/battlePass/ActNineYearsBattlePrivilegePanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"RewardCell=_RM"reward.cell.RewardItem2"function ctor(a,b)super.
-ctor(a,b)a.fdb=g.festivalManager:getDb(g.festivalConst.ACTIVITY_9YEARS):getRowById(1)a:initLayout()a:initData()a:
+ctor(a,b)local db=g.festivalManager:getDb(g.festivalConst.ACTIVITY_9YEARS)if not db then a:abortCtor()return end a.fdb=db:getRowById(1)a:initLayout()a:initData()a:
 setButtonState()a:setBlackBg()a:addNoter()end _B(_M,"addNoter",1457,"removeNoter",863)function initLayout(a)a.panel=g.
 baseJsonUI:new("UI_activity_9years_battlePass_privilege")a:addWidget(a.panel)a.Button_buy1=a.panel:getUIByName("Button_buy1")
 a.Button_buy2=a.panel:getUIByName("Button_buy2")a.Label_buy1=a.panel:getUIByName("Label_buy1")a.Label_buy2=a.panel:
@@ -360,7 +360,7 @@ act9yearsCakeExchangeReader:getAllIds()local c={}for d,e in ipairs(b)do local f=
 panelNameConst.actNineYearsCakeExchangePanel end end)_R("game/modules/actNineYears/cake/ActNineYearsCakeFastUsePanel",
 function(...)module(...,_SU"BasePanel",_PS)ActNineYearsCakeProxy=_RM"actNineYears.cake.ActNineYearsCakeProxy"
 ListViewWithBaseCellAdapter=require"ui.ListViewWithBaseCellAdapter"RewardCell=_RM"reward.cell.RewardItem2"
-ResourcesFreeCombineUI=_RM"uiModule.ResourcesFreeCombineUI"function ctor(a,b)super.ctor(a,b)a.proxy=ActNineYearsCakeProxy:
+ResourcesFreeCombineUI=_RM"uiModule.ResourcesFreeCombineUI"function ctor(a,b)super.ctor(a,b)if not g.festivalManager:getDb(g.festivalConst.ACTIVITY_9YEARS)then a:abortCtor()return end a.proxy=ActNineYearsCakeProxy:
 ins()a.useNum=1 a:initUI()a:initData()a:setOutSideClose(true)end function initUI(a)a.panel=g.baseJsonUI:new
 "UI_activity_9years_cake_fastUse"a:addWidget(a.panel)a.Image_icon=a.panel:getUIByName"Image_icon"a.Label_item_name=a.panel:
 getUIByName"Label_item_name"a.Label_item_des=a.panel:getUIByName"Label_item_des"a.ListView_item=a.panel:getUIByName
@@ -388,7 +388,7 @@ openCakeBag(a.useNum)a:close()end function getName(a)return g.panelNameConst.act
 dispose(a)a._listView:dispose()if a._icon then a._icon:removeFromParentAndCleanup(true)a._icon=nil end a.proxy=nil super.
 dispose(a)end end)_R("game/modules/actNineYears/cake/ActNineYearsCakeMakePanel",function(...)module(...,_SU"BasePanel",_PS)
 ActNineYearsCakeProxy=_RM"actNineYears.cake.ActNineYearsCakeProxy"ListViewWithBaseCellAdapter=require
-"ui.ListViewWithBaseCellAdapter"RewardCell=_RM"reward.cell.RewardItem2"function ctor(a,b,c)super.ctor(a,b)a.proxy=
+"ui.ListViewWithBaseCellAdapter"RewardCell=_RM"reward.cell.RewardItem2"function ctor(a,b,c)super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=
 ActNineYearsCakeProxy:ins()a.data=c local d=a.proxy:getNeedCake()a.isNeed=d==a.data.id a:initUI()a:initData()a:
 setOutSideClose(true)end function initUI(a)a.panel=g.baseJsonUI:new"UI_activity_9years_cake_make"a:addWidget(a.panel)a.
 Image_cake=a.panel:getUIByName"Image_cake"a.Label_cake_name=a.panel:getUIByName"Label_cake_name"a.Label_make=a.panel:
@@ -621,7 +621,7 @@ festivalManager:getDb(g.festivalConst.ACTIVITY_9YEARS)local d=c.endTime a._timeA
 "unregNoter",841)function dispose(a)a._timeAdapter:dispose()a._listView:dispose()a._listView=nil a:unregNoter()super.dispose(
 a)end _B(_M,"createInstance",239)end)_R("game/modules/actNineYears/exchange/ActNineYearsExchangeBuyPanel",function(...
 )module(...,_SM"shop.components.shopBuy.ShopBuyPanel",_PS)ActNineYearsExchangeProxy=_RM
-"actNineYears.exchange.ActNineYearsExchangeProxy"function ctor(a,b,c)super.ctor(a,b,c)a.proxy=ActNineYearsExchangeProxy:ins()
+"actNineYears.exchange.ActNineYearsExchangeProxy"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=ActNineYearsExchangeProxy:ins()
 a.exchange_info=g.mainData.actNineYearsData.exchange_info a:initLayout()a.buyNum=1 a.id=c.id a.iteminfo=c.item a.
 exchange_type=c.type a.currency=c.currency a.maxNum=c.maxNum a.limitBuy=c.limitBuy a:setBuyInfo(a.iteminfo)end function
 setBuyInfo(a,b)a._data=b a.icon=g.priceIconFactory:createIconByTable(b,g.priceTypeConst.TYPE_5,true)a.image_icon:addChild(a.
@@ -889,11 +889,11 @@ buyFreeGift(a.data.id,b)end function purchaseCallF(a)local b="04"local c=a.data[
 databaseManager.payReader:getRowById(c)if g.mainData.bagData:getNumByTempId(e.moneytransferticket)>0 then return g.mainData.
 actNineYearsData:useVoucher(a.data.id)end g.SDKUtil.pay(tostring(e.id),tostring(e.consume_money),b,e.title,e.currency_name,e.
 des,{d,a.data.id,c})end function createTabSound(a)local b={}b["Button_price"]=g.soundConst.SOUND_UI_NORMAL_BACK return b end
-function setData(a,b,c)super.setData(a,b,c)a.curBuyNum=g.mainData.actNineYearsData.gift_info[tostring(a.data["id"])]a:
+function setData(a,b,c)super.setData(a,b,c)local gi=g.mainData.actNineYearsData.gift_info or{}a.curBuyNum=tonumber(gi[tostring(a.data["id"])])or 0 a:
 setBtnState()a._listView:resetData(b.show_reward)a.Label_progress:setText(string.format("%s/%s",a.curBuyNum,b.limit_buy))a.
 Label_title:setText(b.gift_name)if a.data["refresh_type"]==2 then a.Label_limit:setText(lang("ui_4720"))else a.Label_limit:
-setText(lang("ui_5042"))end end function resetData(a)a.curBuyNum=g.mainData.actNineYearsData.gift_info[tostring(a.data["id"])
-]a:setBtnState()a.Label_progress:setText(string.format("%s/%s",a.curBuyNum,a.data.limit_buy))end function setBtnState(a)if a.
+setText(lang("ui_5042"))end end function resetData(a)local gi=g.mainData.actNineYearsData.gift_info or{}a.curBuyNum=tonumber(gi[tostring(a.data["id"])
+])or 0 a:setBtnState()a.Label_progress:setText(string.format("%s/%s",a.curBuyNum,a.data.limit_buy))end function setBtnState(a)if a.
 data.price==0 then a.Label_price:setText(lang("friend_5"))else a.Label_price:setText(string.format(lang("translate_3118"),a.
 data.price))end if a.curBuyNum<a.data.limit_buy then a.Image_received:setVisible(false)a.Button_price:setVisible(true)else a.
 Image_received:setVisible(true)a.Button_price:setVisible(false)end end end)_R(
@@ -995,7 +995,7 @@ e in ipairs(a.proxy.pointRewardReader)do c[d]={}c[d]["data"]=e c[d]["cbFun"]=fun
 resetData(c)end function getName(a)return g.panelNameConst.actNineYearsLuckEggPointRewardPanel end function dispose(a)a.proxy
 =nil a._listView:dispose()super.dispose(a)end end)_R("game/modules/actNineYears/luckyEgg/ActNineYearsLuckEggProxy",function(
 ...)module(...,_SC"BaseProxy",_PS)_B(_M,"ins",951)function ctor(a)super.ctor(a)a.passAction=false a.dbItem=a:_initDbItem()
-local b=g.festivalManager:getDb(g.festivalConst.ACTIVITY_9YEARS)a.luckygacha_point=b:getRowById(1).luckygacha_point a.
+local b=g.festivalManager:getDb(g.festivalConst.ACTIVITY_9YEARS)local r1=b and b:getRowById(1)a.luckygacha_point=(r1 and r1.luckygacha_point)or 0 a.
 dbMultiplierReader=a:initMultiplierReader()a.pointRewardReader=g.mainData.actNineYearsData:getLuckPointRewardReader()end
 function luckyTicket(a)return g.mainData.actNineYearsData.lucky_ticket end function luckyItem(a)return g.mainData.
 actNineYearsData.lucky_item end function _initDbItem(a)local b=g.databaseManager.act9YearsLuckdrawReader local c={}local d=b:
@@ -1061,10 +1061,10 @@ function getName(a)return g.panelNameConst.actNineYearsLuckEggSettlementPanel en
 .page=b a:initLayout()a:createMail()end function getProxy(a)return ActNineYearsProxy:ins()end _B(_M,"createInstance",239)
 function initLayout(a)a.panel=g.baseJsonUI:new(JSONTAB[a.page])a:addChild(a.panel)a:setSize(a.panel:getSize())a.Label_1=a.
 panel:getUIByName("Label_1")a.Label_2=a.panel:getUIByName("Label_2")a.panel:addEvent(a:createEventTable())a.panel:
-addTouchBeginSoundMap(a:createTabSound())end function createMail(a)local b=g.mainData.userdata.uname local c=g.mainData.
-userdata.level local d=g.mainData.userdata.create_time local e=g.timeUtil:getDateByTime(d)local f=math.floor((g.timeManager:
-getServerTime()-d)/(24*3600))local h=g.mainData.actNineYearsData.book local i=g.util.convertNumToShortStr(tonumber(h.
-history_fight_force))local j={{string.format(lang("translate_4448"),e.year,e.month,e.day,f),""},{lang("ui_5057"),string.
+addTouchBeginSoundMap(a:createTabSound())end function createMail(a)local b=g.mainData.userdata.uname or""local c=tonumber(g.mainData.
+userdata.level)or 1 local d=tonumber(g.mainData.userdata.create_time)or g.timeManager:getServerTime()local e=g.timeUtil:getDateByTime(d)local f=math.floor((g.timeManager:
+getServerTime()-d)/(24*3600))local h=type(g.mainData.actNineYearsData.book)=="table"and g.mainData.actNineYearsData.book or{history_fight_force=0,hero_level=1,copy_num=0,dota_num=0,arena_top=0,war_num=0,war_best=0,fight_force_rate=0,cross_guild_enter=0,cross_guild_time=0,cross_guild_name=""}local i=g.util.convertNumToShortStr(tonumber(h.
+history_fight_force)or 0)local j={{string.format(lang("translate_4448"),e.year,e.month,e.day,f),""},{lang("ui_5057"),string.
 format(lang("translate_4449"),c)},{lang("ui_5035"),string.format(lang("translate_4450"),h.hero_level)},{string.format(lang(
 "translate_4451"),h.copy_num),lang("ui_5032")},{lang("ui_5019"),string.format(lang("translate_4452"),h.dota_num)},{lang(
 "ui_5007"),string.format(lang("translate_4453"),h.arena_top)},{lang("translate_4454"),""},{lang("ui_5033"),string.format(
@@ -1195,3 +1195,85 @@ local b=a:getReChargeReward()local c={}for d,e in ipairs(a.listData)do if not b[
 c,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,c,true)sendNotification(g.noteConst.
 NOTE_NINE_YERAS_ITEM_REFRESH)sendNotification(g.noteConst.NOTE_NINE_YERAS_RED_POINT_REFRESH,g.actNineYearsConst.
 ACTIVITY_NINE_RECHARGE)end _B(_M,"mergeTable",5249)end)
+
+_R("game/modules/actNineYears/luckyEgg/ActNineYearsLuckEggBatchBuyPanel",function(...)
+module(..., seeall("ui.BatchBuyPanel"), package.seeall)
+ActEightYearsProxy = require("game.modules.activity.actEightYears.ActEightYearsProxy")
+function ctor(self, options, args)
+if type(args)~="table"or type(args.ticketCost)~="table"then super.super.ctor(self)self:close()return end self.proxy = ActEightYearsProxy:ins()
+self.curBuyTicket = args.curBuyTicket
+self.ticketCost = args.ticketCost
+local cost = args.ticketCost
+local maxNum = #args.ticketCost
+local have_num = g.mainData.bagData:getNumByTempId(cost[1][1])
+local rewardData = g.mainData.actEightYearsData.luckEggData:eggUseTicket()
+self._id = rewardData[1]
+self._canBuyNum = maxNum - self.curBuyTicket
+self._priceType = cost[1][1]
+self._priceNum = cost[self.curBuyTicket + 1][3]
+self._priceId = args.priceId or 0
+self._rewardData = rewardData
+self._notLimit = maxNum - self.curBuyTicket
+self._itemType = rewardData[1]
+self._itemTid = rewardData[2]
+self._itemNum = rewardData[3]
+self.flag = args.flag
+self:init()
+end
+function initPanelData(self)
+super.initPanelData(self)
+end
+function setTodayBuyLabel(self)
+if self._canBuyNum == -1 then
+self.label_today:setVisible(false)
+else
+self.label_today:setVisible(true)
+self.label_today:setText(string.format(lang("can_buy_times"), self._canBuyNum))
+end
+end
+function getBuyNums(self)
+local num = 0
+local totalCost = 0
+local _, money = g.spendManager:checkIsEnoughByInfo(self._priceType, 0, false)
+for i, v in ipairs(self.ticketCost) do
+if i > self.curBuyTicket and (money - totalCost) >= v[3] then
+totalCost = totalCost + v[3]
+num = num + 1
+end
+end
+return num, totalCost
+end
+function getCostByNums(self, buyNum)
+local totalCost = 0
+local tag = 0
+for i, v in ipairs(self.ticketCost) do
+if i > self.curBuyTicket and tag < buyNum then
+tag = tag + 1
+totalCost = totalCost + v[3]
+end
+end
+return totalCost
+end
+function buy(self)
+local num = self._pageNavigator:getCurrentPage()
+local buyNum, totalCost = self:getBuyNums()
+local cost = self:getCostByNums(num)
+if buyNum <= 0 then
+return g.alertSuspend:showAlert(lang("world_team_23"))
+end
+if self:getBuyTimes() <= 0 then
+return g.alertSuspend:showAlert(lang("boss_33"))
+end
+self.proxy:sendBuyTicket(self._id, num, cost, function()
+self:close()
+end)
+end
+function setPriceStatus(self,currentnum)
+super.setPriceStatus(self, currentnum)
+local totalCost = self:getCostByNums(currentnum)
+self.label_costNum:setText(totalCost)
+end
+function getName(self)
+return g.panelNameConst.actNineYearsLuckEggBatchBuyPanel
+end
+end)

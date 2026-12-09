@@ -380,7 +380,7 @@ setText(string.format("%d/%d",d,99))end end)_R("game/game_TM/modules_TM/copy/cop
 ResourcesFreeCombineUI=_RT"uiModule.ResourcesFreeCombineUI"copyInfoDataController=_RT("copy.copyPanel.CopyInfoDataController"
 ):ins()fightProxy=require("game.battle.fight.FightProxy"):ins()CopyBgSprite=_RT"copy.copyPanel.CopyBgSprite"CopyDialog=_RT
 "copy.common.CopyDialog"EliteCopyInfoSprite=_RT"copy.copyInfo.EliteCopyInfoSprite"NormalCopyInfoSprite=_RT
-"copy.copyInfo.NormalCopyInfoSprite"function ctor(a,b,c)super.ctor(a,c)a._proxy=CopyProxy:ins()a._copyId=c["copyId"]a._proxy.
+"copy.copyInfo.NormalCopyInfoSprite"function ctor(a,b,c)super.ctor(a,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=CopyProxy:ins()a._copyId=c["copyId"]a._proxy.
 curCopyId=a._copyId a._copyDto=g.databaseManager_TM.copyReader:getCopyInfoById(a._copyId)if a._copyDto.enterEffectId then a.
 _soundId=AudioEngine.playEffectByID(a._copyDto.enterEffectId)end a:_initLayout()a:setBlackBg()regNotification(CopyConsts.
 COPY_SWEEP_CHANGE,a._refreshUI,a)g.mainData_TM.userdata:bindSetter("execution",a._refreshUI,a)a._bgPanel=a._panel:
@@ -926,7 +926,7 @@ then a._bgImg:stopAllActions()a._bgImg:setOpacity(255)a._bgImg:setVisible(true)e
 end)_R("game/game_TM/modules_TM/copy/copySweep/CopySweepPanel",function(...)module(...,_SM"copy.copySweep.CopySweepPanel",_PS
 )super=super.super _M=getfenv(1)CopySweepItem=_RT"copy.copySweep.CopySweepItem"CopySweepItem_total=_RT"copy.copySweep.CopySweepItem_total"
 CopyProxy=_RT"copy.CopyProxy"function ctor(a,b,c)g.assetManager:loadRes(TX_URL1)g.assetManager:loadRes(
-wupinhuode_huodejiangli_down1)a._proxy=CopyProxy:ins()super.ctor(a,b)a._panel=nil a._needAddNum=c.needAddNum a._isSweepAll=c.
+wupinhuode_huodejiangli_down1)a._proxy=CopyProxy:ins()super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._panel=nil a._needAddNum=c.needAddNum a._isSweepAll=c.
 isSweepAll a._data=c.data a._copyId=c.copyId a:_initLayout()a:setBlackBg()a:addNoter()end function _recircleTimer(a)a:
 _clearTimer()if a._pauseSweep then return end local b=function()if a._needAddNum==nil then a._needAddNum=0 end if a.
 _needAddNum>0 then local b=0.1 if a._isSweepAll then b=0.1 end a:_reSweep()else if a._sweepEnd then a:_sweepEnd()end end if
@@ -953,4 +953,144 @@ battleManager_TM:creatFight(g.fightConst.COPY_DAILY,{dto=b,index=d,copyId=k.copy
 _dealPetBookCopperRate(a,b)local c=1 local d={}for e,f in ipairs(b)do if f[1]==g.priceTypeConst.COPPER then d[e]={f[1],f[2],f
 [3]*c}else d[e]={f[1],f[2],f[3]}end end return d end function getRewardAddPercent(a,b)local c=0 local d=0 local e=0 if d>0
 then c=d+e else c=e+1 end local f={}if c>0 then for g,h in ipairs(b)do f[g]={h[1],h[2],math.floor(h[3]*c)}end else f=b end
-return f end end end,true)
+return f end end end,true)_R("game/game_TM/modules_TM/copy/dailyCopy/DailyCopySweepPanel",function(...)module(...,_SM"copy.dailyCopy.DailyCopySweepPanel",_PS)end)
+
+_R("game/game_TM/modules_TM/copy/dailyCopy/DailyCopyPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+ListViewWithBaseCellAdapter = require("ui.ListViewWithBaseCellAdapter")
+ListItem = require("game.game_TM.modules_TM.copy.dailyCopy.DailyCopyListItem")
+proxy = require("game.game_TM.modules_TM.copy.dailyCopy.DailyCopyProxy"):ins()
+function ctor(self, options, args)
+super.ctor(self,options) if type(args)~="table"or not args.dto then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end
+self._dto = args.dto
+proxy:checkDataAvialable(function()
+g.mainData_TM.dailyCopyData:getDataFromServer(self._dto.id, self._dataReady, self)
+end)
+self:setOutSideClose(true)
+end
+function _dataReady(self)
+self:_initLayout()
+self:_refreshLayout()
+end
+function _initLayout(self)
+self._layout = g.baseJsonUI:new("UI_cuplicate_select")
+self:addWidget(self._layout)
+self._titleLbl = self._layout:getUIByName("Label_title")
+self._lessNumLbl = self._layout:getUIByName("Label_times")
+self._listView = self._layout:getUIByName("ListView_show")
+self._listViewAdapter = ListViewWithBaseCellAdapter:new()
+self._listViewAdapter:regUI(self._listView, ListItem, 139)
+self._buyBtn = self._layout:getUIByName("Button_add")
+local temp = self._layout:getUIByName("Label_tips")
+temp:setText(lang("shen_73"))
+self._layout:addEvent(self:_createEvents())
+end
+function _createEvents(self)
+local tb = {}
+tb["Button_add"] = function() self:_buyFightNum() end
+return tb
+end
+function _buyFightNum(self)
+g.mainData_TM.dailyCopyData:buyFightNum(self._dto, self._refreshLayout, self)
+end
+function _refreshLayout(self)
+local tb = {}
+for i = 1, #self._dto.copyIds do
+tb[i] = {dto = self._dto, index = i}
+end
+self._listViewAdapter:resetData(tb)
+self._titleLbl:setText(self._dto.name)
+self._lessNumLbl:setText(string.format("%d/%d", proxy:getLastNumById(self._dto.id), self._dto.maxNum))
+self._buyBtn:setVisible(self._dto.maxBoughtNumVipKey ~= "")
+end
+function backPanel(self)
+super.backPanel(self)
+self:_refreshLayout()
+end
+function clear(self)
+end
+function getName(self)
+return g.panelNameConst_TM.dailyCopyPanel
+end
+end)
+
+_R("game/game_TM/modules_TM/copy/dailyCopy/DailyCopySelectPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+ListViewWithPageNavigatorAdapter = require("ui.listViewAdapter.listViewWithPageNavigatorAdapter.ListViewWithPageNavigatorAdapter")
+ListItem = require("game.game_TM.modules_TM.copy.dailyCopy.DailyCopySelectListItem")
+PageNavigator = require("ui.PageNavigatorUI")
+proxy = require("game.game_TM.modules_TM.copy.dailyCopy.DailyCopyProxy"):ins()
+ResourcesFreeCombineUI = require("game.game_TM.modules_TM.uiModule.ResourcesFreeCombineUI")
+CopyNote = require("game.game_TM.consts_TM.CopyNote")
+function ctor(self, options, args)
+super.ctor(self,options)
+g.mainData_TM.dailyCopyData:checkAllDailyCopyData(function()
+self:_initLayout()
+self:_resetData()
+self:addNoter()
+end)
+end
+function addNoter(self)
+if not hasNotification(CopyNote.DAILY_COPY_RED_POINT_CHANGE, self) then
+regNotification(CopyNote.DAILY_COPY_RED_POINT_CHANGE, self._redPointChange, self)
+end
+end
+function removeNoter(self)
+if hasNotification(CopyNote.DAILY_COPY_RED_POINT_CHANGE, self) then
+removeNotification(CopyNote.DAILY_COPY_RED_POINT_CHANGE, self)
+end
+end
+function _redPointChange(self)
+self:_resetData()
+end
+function _initLayout(self)
+self._layout = g.baseJsonUI:new("UI_timeMachine_cuplicate_dailyMenu")
+self:addWidget(self._layout)
+self._pageNavigator = PageNavigator:new()
+local btnL = self._layout:getWidgetByName("Button_left_menu") or self._layout:getWidgetByName("Button_left")
+local btnR = self._layout:getWidgetByName("Button_right_menu") or self._layout:getWidgetByName("Button_right")
+local lv = self._layout:getWidgetByName("ListView_menu") or self._layout:getWidgetByName("ListView_show")
+self._pageNavigator:regUI(btnL,btnR)
+self._chapterAdapter = ListViewWithPageNavigatorAdapter:new()
+self._chapterAdapter:regInfo(lv, self._pageNavigator, 4, ListItem, 215, 30)
+self._layout:addEvent(self:_createEvents())
+self._lb_cur_des = self._layout:getUIByName("Label_now")
+self._lb_next_des = self._layout:getUIByName("Label_next")
+self:_initResourcesUI()
+end
+function _initResourcesUI(self)
+self._resourcesUI = ResourcesFreeCombineUI:new()
+self:addChild(self._resourcesUI)
+self._resourcesUI:regInfo()
+end
+function _resetData(self)
+local dtos = proxy:getAllDailyCopyDto()
+self._chapterAdapter:refreshData(dtos)
+end
+function _createEvents(self)
+local tb = {}
+if self._layout and self._layout:getWidgetByName("Button_exit") then tb["Button_exit"] = function() self:close() end end
+return tb
+end
+function backPanel(self)
+super.backPanel(self)
+self:_resetData()
+if self._resourcesUI then
+self._resourcesUI:backShow()
+end
+end
+function clear(self)
+if self._resourcesUI then
+self._resourcesUI:dispose()
+self._resourcesUI = nil
+end
+if self._chapterAdapter then
+self._chapterAdapter:dispose()
+self._chapterAdapter = nil
+end
+self:removeNoter()
+end
+function getName(self)
+return g.panelNameConst_TM.dailyCopySelectPanel
+end
+end)

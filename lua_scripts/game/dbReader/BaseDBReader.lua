@@ -106,8 +106,8 @@ local lookupId=id if tb._csvTb and tb._csvTb.cfg and tb._csvTb.cfg[lookupId]==ni
 if numId~=nil and tb._csvTb.cfg[numId]~=nil then lookupId=numId elseif type(id)=="number"and tb._csvTb.cfg[tostring(id)]~=nil then lookupId=tostring(id)end
 end local rawRow=tb:getRowById(lookupId)if rawRow==nil then return nil end local data=clone(rawRow,false)
 for key,var in pairs(data)do if tb:getConverType(key)=="script"then data[key]=self.script(var,lookupId)
-end end return data else local arr=tolua.cast(tb:getRowById(id),"CCArray")if arr==nil then Logger.showFatal(self:getDBNameConfig().tableName.."表中没有找到记录，记录id是："..tostring(id))
-return nil end local function dealStr(i,str)str=string.gsub(str,"\\~",",")local func=self.dealFuncNames[i]
+end end return data else local arr=tolua.cast(tb:getRowById(id),"CCArray")if arr==nil then local cfg=self:getDBNameConfig()if cfg and type(cfg.tableName)=="string"and string.sub(cfg.tableName,1,12)=="timeMachine_"then local fbDb=string.gsub(tostring(cfg.databaseName or""),"^timeMachine_","")local fbTb=string.sub(cfg.tableName,13)self._dbControllor=self._dbControllor or DbControllor:ins()local mainTbl=self._dbControllor:getTable(fbDb,fbTb)if mainTbl~=nil then arr=tolua.cast(mainTbl:getRowById(id),"CCArray")end end if arr==nil then Logger.showFatal(self:getDBNameConfig().tableName.."表中没有找到记录，记录id是："..tostring(id))
+return nil end end local function dealStr(i,str)str=string.gsub(str,"\\~",",")local func=self.dealFuncNames[i]
 if func and func~=""and func~="0"then if self[func]==nil then Logger.showFatal(self:getDBNameConfig().tableName.."表中没有找到解析CSV列的方法‘"..func.."’，请找策划")
 end return self[func](str,id)end local ob=convert(str)if self:isEncryptNumber()and type(ob)=="number"then
 self:updateEncryptKeyMap(i)ob=self:encryptNumber(ob)end return ob end local cache={}local maxNum=arr:count()
@@ -126,7 +126,7 @@ return false end if tonumber(id)==0 then return false end if self:getOriginalDat
 self:getTable()return true end local tb=self:getTable()if tb==nil then return false end if isServerMode()then
 if tb._csvTb and tb._csvTb.cfg~=nil then if tb._csvTb.cfg[id]~=nil then return true end local numId=tonumber(id)
 if numId~=nil and tb._csvTb.cfg[numId]~=nil then return true end return(type(id)=="number"and tb._csvTb.cfg[tostring(id)]~=nil)or false
-end local ok,row=pcall(tb.getRowById,tb,id)return(ok and row~=nil)and true or false else return tolua.cast(tb:getRowById(id),"CCArray")~=nil
+end local ok,row=pcall(tb.getRowById,tb,id)return(ok and row~=nil)and true or false else if tolua.cast(tb:getRowById(id),"CCArray")~=nil then return true end local cfg=self:getDBNameConfig()if cfg and type(cfg.tableName)=="string"and string.sub(cfg.tableName,1,12)=="timeMachine_"then local fbDb=string.gsub(tostring(cfg.databaseName or""),"^timeMachine_","")local fbTb=string.sub(cfg.tableName,13)self._dbControllor=self._dbControllor or DbControllor:ins()local mainTbl=self._dbControllor:getTable(fbDb,fbTb)if mainTbl~=nil and tolua.cast(mainTbl:getRowById(id),"CCArray")~=nil then return true end end return false
 end end local function ensureColumnIndex(self,col)self._fieldIndex=self._fieldIndex or{}if self._fieldIndex[col]then return self._fieldIndex[col]end
 local numBuckets,strBuckets,nilBucket={},{},{}local allIds=self:getAllIds()for i=1,#allIds do local id=allIds[i]
 local row=self:getRowById(id)if row~=nil then local v=row[col]if v==nil or v==""then nilBucket[#nilBucket+1]=id

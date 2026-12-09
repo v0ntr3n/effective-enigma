@@ -183,7 +183,7 @@ mainData.fiendData.kill_uid end function set_magic(a,b)g.mainData.fiendData.magi
 mainData.fiendData.magic end function set_fiend(a,b)g.mainData.fiendData.fiend=b end function get_fiend(a)return g.mainData.
 fiendData.fiend end function set_atker(a,b)g.mainData.fiendData.atker=b end function get_atker(a)return g.mainData.fiendData.
 atker end end)_R("game/modules/fiend/FiendSpendTipsPanel",function(...)module(...,_SU"BasePanel",_PS)FiendProxy=_RM
-"fiend.FiendProxy"function ctor(a,b,c,d)super.ctor(a,b,c,d)a.proxy=FiendProxy:ins()a.goldNum=c["gold"]a.fun=c["fun"]a:
+"fiend.FiendProxy"function ctor(a,b,c,d)super.ctor(a,b,c,d) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=FiendProxy:ins()a.goldNum=c["gold"]a.fun=c["fun"]a:
 initlayout()a:setOutSideClose(true)end function initlayout(a)a.panel=g.baseJsonUI:new("UI_devilsBoss_hint")a:addWidget(a.
 panel)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a.label_des=a.panel:getUIByName(
 "Label_des")a.label_num=a.panel:getUIByName("Label_num")a.label_des2=a.panel:getUIByName("Label_des2")a.label_title=a.panel:
@@ -211,8 +211,7 @@ end if type(d)~="number"then else local h=nil if a.rankIconArray[c]then h=a.rank
 rankIconArray]end iconTexturePath=a:getRankIconPath(h)a.image_rank:loadTexture(iconTexturePath)end end _B(_M,"removeItems",
 4763)function getRewardIcon(a,b)local c=a:createLayer()local d=g.priceIconFactory:createIconByTable(b,g.priceTypeConst.TYPE_6
 ,false)c:addChild(d)d:setBgVisible(false)local e=nil local f=nil if a.isSum then f=a.proxy.dbConfigData[
-"rank_sum_reward_grow"]else f=a.proxy.dbConfigData["rank_damage_reward_grow"]end local h=a.proxy:get_magic()local i=a.proxy:
-get_fiend()if h then e=h["level"]else e=i["level"]end local j=b[3]*(10000+f*(e-1))/10000 local k=Label:create()k:
+"rank_sum_reward_grow"]else f=a.proxy.dbConfigData["rank_damage_reward_grow"]end local h=a.proxy:get_magic()local i=a.proxy:get_fiend()if h then e=h["level"]elseif i then e=i["level"]else e=1 end local rate=0 if type(f)=="table"then local idKey=(b[1]==g.priceTypeConst.ITEM and b[2])or b[1]for _,row in ipairs(f)do if type(row)=="table"and(row[1]==idKey or row[1]==b[1])then rate=tonumber(row[3]or row[2])or 0 break end end else rate=tonumber(f)or 0 end local j=math.floor(b[3]*(10000+rate*math.max(0,(tonumber(e)or 1)-1))/10000) local k=Label:create()k:
 setAnchorPoint(CCPoint(0,0));k:setFontSize(22)k:setColor(ccc3(0xbf,0xa2,0x75));k:setText(j)k:setPosition(ccp(42,5))c:
 addChild(k)return c end _B(_M,"createLayer",1857,"getRankIconPath",2044)function dispose(a)a:removeItems()a.proxy=nil super.
 dispose(a)end end)_R("game/modules/fiend/fiendGift/FiendGiftItem",function(...)module(...,_SU"BaseUI",_PS)

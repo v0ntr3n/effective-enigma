@@ -862,7 +862,7 @@ return false end for b,c in ipairs(a.rankInfo)do if c.isRewardRec==false then re
 function getCurAtkState(a)return a._autoAtk end _B(_M,"changeAutoAtk",1059)function resetAutoAtk(a)a._autoAtk=false end
 end)_R("game/game_TM/gamedata_TM/FashionData",function()return function(...)module(...,seeall("core.BindableData"),
 package.seeall)FormationTipUtil=require("game.game_TM.modules_TM.heroFormation.FormationTipUtil")fashionBook_records=nil
-attrMap=nil calculateFlag=nil function init(self)if(self.fashionBook_records==nil)then local t={}local reader=g.
+attrMap=nil calculateFlag=nil function ctor(self,...)super.ctor(self,...)self.attrMap={}end function init(self)self.attrMap=self.attrMap or{}if(self.fashionBook_records==nil)then local t={}local reader=g.
 databaseManager and g.databaseManager.fashionBookReader local ids=(reader and reader:getAllIds())or{}for _,id in ipairs(
 ids)do local record=reader:getRowById(id)if type(record)=="table"then table.insert(t,record)end end self.
 fashionBook_records=t end self:setCalculateFlag()self:upDateGiftAttr()end function _calculateAttr(self)if(self.
@@ -1675,9 +1675,7 @@ autoDepartTreasureCart(b)end)a._hasInitConfigDBReader=false a._timerId=-1 a._has
 _cartFilter={}a._isInScene=false a._isFirstLogin=true a._gameSpeedOutSide=1 a._isInRobPanel={false,false,false}a.
 _cartDbReader=nil a._configDbReader=nil a._inviteList={}a._newCartQuality={1,1,1}a._myCart={}a._legionCart={}a.
 _specialCart={}a._cartInMap={}a._enemyCarts={}a._curTempNewCartType=0 a._tempNewCartInfo={}a._tempCartType=0 a.
-_tempCartInfo=nil a._tempCartTimerId=-1 a._lastRefreshTime=-1 a._lastRobTime=-1 a._rechargeNum=0 a._refreshNum={0,0,0}a.
-_remainNum={}a._robReportData={}a._myCartReportData={}a._tempFreightReward={}a._treasureCartInfoToFront={}end _BT(_M,
-"initTestData",8281,"methodName",312)function parseData(a,b)if not a:isFunctionOpen()then return end if b==nil then
+_tempCartInfo=nil a._tempCartTimerId=-1 a._lastRefreshTime=-1 a._lastRobTime=-1 a._rechargeNum=0 a._refreshNum={0,0,0}a._remainNum={personalFreight=0,legionFreight=0,specialFreight=0,legionSpecialFreight=0,helpDef=0,passenger=0,rob=0,helpRob=0,treasure_group_trans_num=0,treasure_passenger_num=0}a._robReportData={}a._myCartReportData={}a._tempFreightReward={}a._treasureCartInfoToFront={}a._treasureCart={ready_treasure_cart={}}a._passengerTreasureCart={}a._cardEndTime=0 a._cardDailyReward=false a:initDataDBReader()a:initConfigDBReader()end _BT(_M,"initTestData",8281,"methodName",312)function parseData(a,b)if not a:isFunctionOpen()then return end if b==nil then
 return elseif b=="close"then return end a._myCrossGuildUid=b.cross_guild_uid a._isMaster=b.cross_guild_position local c=
 {}for d,e in pairs(b.new_cart_quality)do a._newCartQuality[tonumber(d)]=e end a._myCart=b.self_cart or{}a._myCart.isMine
 =true a._myCart.is_same_legion=true a._legionCart=b.group_cart or{}a._legionCart.isMine=true a._legionCart.
@@ -1741,8 +1739,7 @@ _guild_rejoin_cd=nil _guild_contribute=0 _guild_level=nil _guild_icon=nil _first
 _legion_is_changed=nil _guild_remove_number=nil _guild_fight_force=nil _guild_build_change=nil _guild_level_change=nil
 _guild_post_change=nil _guild_qq_change=nil _guild_icon_change=nil _guild_progress_change=nil _guild_sign_change=nil
 function methodName(self)return g.netConst_TM.CS_LEGION_CROSS_SERVER_MEMBERINFO end function methodArgs(self)return{g.
-mainData_TM.userdata.server_id,g.mainData_TM.userdata.pid}end function toString(self)return"LegionCrossServerData"end
-function ctor(self)super.ctor(self)self:regScUpdateUser()end function parseData(self,data)self:onUpdateGuild(data)self.
+mainData_TM.userdata.server_id,g.mainData_TM.userdata.pid}end function toString(self)return"LegionCrossServerData"end function ctor(self)super.ctor(self)self.box_progress=0 self.box_task={}self.box_status={}self:regScUpdateUser()end function parseData(self,data)self:onUpdateGuild(data)self.
 _first_set=true if not self._timerRp and g.mainData_TM.cleanBattleBossData:isFunctionOpen()then local lessTime=g.
 mainData_TM.cleanBattleBossData:getRefreshRpInterval()if lessTime>0 then self._timerRp=g.timerManager:addTimer(1,self.
 _onTimerBossRpHandler,self._onTimerBossRpComplete,lessTime,self,self)end end self:push2FixedTimeRefreshData()end
@@ -2355,8 +2352,8 @@ return end for c,d in pairs(b)do a._boxInfo[d]=true end a:_checkRedPoint()end en
 ,function(...)module(...,_SC"BindableData",_PS)AdRpNode=_RS"redPoint.AdRpNode"STATE_NORMAL=1 STATE_REST=2 STATE_WEEKEND=
 3 function toString(a)return"act4YearMissionData"end function methodName(a)return g.netConst.CS_ACT4YEARMISSION_GETINFO
 end _B(_M,"checkIsOpen",1339,"isFunctionOpen",264)function getDbData(a)a.dbData=a.dbData or g.festivalManager:getDb(g.
-festivalConst.ACTIVITY_4YEAR_MISSION)return a.dbData end function getDbConfig(a)a.dbConfig=a.dbConfig or g.
-festivalManager:getDb(g.festivalConst.ACTIVITY_4YEAR_MISSION):getRowById(1)return a.dbConfig end function parseData(a,b)
+festivalConst.ACTIVITY_4YEAR_MISSION)return a.dbData end function getDbConfig(a)if not a.dbConfig then local db=g.
+festivalManager:getDb(g.festivalConst.ACTIVITY_4YEAR_MISSION)a.dbConfig=db and db:getRowById(1)or nil end return a.dbConfig end function parseData(a,b)
 if not a:checkIsOpen()then return end a.data=b a.redLoginTaskTag=true a.redLoginShopTag=true a:
 push2FixedTimeRefreshData()a:setCurRechargeGoldNum(g.mainData.userdata.gold_recharge_accum_all)g.mainData.userdata:
 bindSetter("gold_recharge_accum_all",a.rechargeChange,a)g.network:regPushCallback(g.netConst.SC_ACT4YEARMISSION_PROGRESS
@@ -2378,17 +2375,17 @@ function onProgressChg(a,b)for c,d in ipairs(b)do for e,f in ipairs(a.data.tasks
 =d["progress"]end end end sendNotification(g.noteConst.NOTE_ACT_4YEAR_MISSION_PROGRESSCHANGE)end function getRPstate(a)
 if a.redLoginTaskTag then if a:getIsHaveTaskCount()then return true end end if a.redLoginShopTag then if a:
 getHaveExchange()then return true end end if a:getIsHaveRechargeReward()then return true end if a:getIsCanReceiveBox()
-then return true end return false end function getHaveExchange(a)local b=a:getDbConfig()for c=1,#b["exchange_times"]do
-if a:getIsCanExchange(c)then return true end end return false end function getIsCanExchange(a,b)local c=a:getDbConfig()
-local d=c[string.format("exchange_price%d",b)]local e=a.data.va_exchange[tostring(b)]if g.costManager:
+then return true end return false end function getHaveExchange(a)local b=a:getDbConfig()if not b or not b["exchange_times"]then return false end for c=1,#b["exchange_times"]do
+if a:getIsCanExchange(c)then return true end end return false end function getIsCanExchange(a,b)local c=a:getDbConfig()if not c or not a.data then return false end
+local d=c[string.format("exchange_price%d",b)]local e=a.data.va_exchange and a.data.va_exchange[tostring(b)]if d and g.costManager:
 isCostEnoughByList(d)and(not e or e<c.exchange_times[b])then return true end return false end function
-getIsHaveTaskCount(a)local b=a:getDbConfig()return a.data.task_finish<b["mission_num"]end function
-getIsHaveRechargeReward(a)local b=a:getDbConfig()local c={}for d,e in ipairs(b["recharge_level"])do if a:
+getIsHaveTaskCount(a)local b=a:getDbConfig()if not b or not a.data then return false end return(tonumber(a.data.task_finish)or 0)<(tonumber(b["mission_num"])or 0)end function
+getIsHaveRechargeReward(a)local b=a:getDbConfig()if not b or not b["recharge_level"]then return false end for d,e in ipairs(b["recharge_level"])do if a:
 getIsCanReceiveRecharge(d)then return d end end return false end function getIsCanReceiveRecharge(a,b)local c=a:
-getDbConfig()local d=c["recharge_level"][b]return a.data.rechargeGold>=d and not a.data.va_recharge[tostring(d)]end
-function getBoxNum(a)local b=a:getDbConfig()return#b["box"]end function getIsCanReceiveBox(a)for b=1,a:getBoxNum()do if
+getDbConfig()if not c or not c["recharge_level"]or not a.data then return false end local d=c["recharge_level"][b]return d~=nil and(tonumber(a.data.rechargeGold)or 0)>=d and not(a.data.va_recharge and a.data.va_recharge[tostring(d)])end
+function getBoxNum(a)local b=a:getDbConfig()return(b and type(b["box"])=="table")and#b["box"]or 0 end function getIsCanReceiveBox(a)for b=1,a:getBoxNum()do if
 a:getIsCanReceiveBoxById(b)then return true end end return false end function getIsCanReceiveBoxById(a,b)local c=a:
-getDbConfig()if not a.data.va_chest[tostring(b)]then if c["box"][b]<=a.data.score then return true end end return false
+getDbConfig()if not c or type(c["box"])~="table"or not c["box"][b]or not a.data then return false end if not(a.data.va_chest and a.data.va_chest[tostring(b)])then if c["box"][b]<=(tonumber(a.data.score)or 0)then return true end end return false
 end end)_R("game/gamedata/ActActiveCelebrationData",function(...)module(...,seeall(
 "game.gamedata.base.BaseFestivalActivityData"),_PS)TaskNote=_RC"TaskNote"_csMethodConst="CS_ACTIVE_CELEBRATION_GETINFO"
 _festivalConst="ACTIVITY_ACTIVE_CELEBRATION"_openSwitchNode="NODE_194"function ctor(a)super.ctor(a)g.network:
@@ -2422,9 +2419,7 @@ g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_ACTIVE_CELE
 ),isAct=true,})end function checkHasCanReceiveReward(a)local b=g.actActiveCelebrationConst.
 ACT_ACTIVE_CELEBRATION_TASK_CAN_RECEIVE for c,d in pairs(a.info.freeReward)do if d==b then return true end end for e,f
 in pairs(a.info.rechargeReward)do if f==b then return true end end return false end function actActiveCelebrationRP(a)
-return a:actActiveCelebrationIsOpen()and a:checkHasCanReceiveReward()end end)_R("game/gamedata/ActAllServerGiftData",
-function(...)module(...,_SC"BindableData",_PS)function ctor(a)g.network:regPushCallback(g.netConst.
-SC_ACTIVITY_ALLSERVERGIFT_BUYGIFT,function(b)a:_pushBuySuccessHandler(b)end)end function _pushBuySuccessHandler(a,b)
+return a:actActiveCelebrationIsOpen()and a:checkHasCanReceiveReward()end end)_R("game/gamedata/ActAllServerGiftData",function(...)module(...,_SC"BindableData",_PS)function ctor(a)a.free={}a.buy={}a.task={}a.taskArray={}a.all_buy_num={}a.curDay=1 a.config={days=0,recharge_id={},open_lv=1}g.network:regPushCallback(g.netConst.SC_ACTIVITY_ALLSERVERGIFT_BUYGIFT,function(b)a:_pushBuySuccessHandler(b)end)end function _pushBuySuccessHandler(a,b)
 local c=function()if a.delay_timer then g.timerManager:removeTimer(a.delay_timer)end a.delay_timer=nil if b.voucher and
 tonumber(b.voucher)>0 then g.alertManager:showAlert(lang("translate_2672"),function(...)end,lang("friend_18"),nil,lang(
 "ui_2568"),lang("friend_20"),true)return end g.mainData.userdata:addVipExp(b.vip_exp)a:refreshBuyInfo(b.all_buy_num)a:
@@ -2617,8 +2612,8 @@ c=function()if a.delay_timer then g.timerManager:removeTimer(a.delay_timer)end a
 return end g.alertSuspend:showAlert(lang("qw_33"))g.mainData.userdata:addVipExp(b.vipExp)a:setCanGetArray(b.canRec)a.
 canDayPreBuy=false a.tomorrow=b.dayPreBuyTomorrow sendNotification(g.noteConst.NOTE_DAILY_REFRESH)end a.delay_timer=g.
 timerManager:addTimer(1,nil,c,1)end function _pushBuySuccessHandler(a,b)local c=function()if a.delay_timer then g.
-timerManager:removeTimer(a.delay_timer)end a.delay_timer=nil if b.currencyNum then a.rechargeSum=a.rechargeSum+b.
-currencyNum a:setRechargePointData()end if b.voucher then g.alertManager:showAlert(lang("translate_2672"),function(...)
+timerManager:removeTimer(a.delay_timer)end a.delay_timer=nil if b.currencyNum then a.rechargeSum=(tonumber(a.rechargeSum)or 0)+(tonumber(b.
+currencyNum)or 0)if a.buyArray and a.rechargePointRec then a:setRechargePointData()end end if b.voucher then g.alertManager:showAlert(lang("translate_2672"),function(...)
 end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end g.mainData.userdata:addVipExp(b.vipExp)a:
 setGetArray(b.id)g.rewardManager:addRewardsByFixTb(b.reward,false)g.moduleManager.open(g.panelNameConst.
 gainItemListInfoPanel,b.reward)sendNotification(g.noteConst.NOTE_DAILY_REFRESH)end a.delay_timer=g.timerManager:
@@ -2998,8 +2993,7 @@ return false else return true end else return false end end end)_R("game/gamedat
 module(...,_SC"BindableData",_PS)TASK_STATE={NOT_ACH=1,CAN_REC=2,HAS_REC=3}function ctor(a)a._data={}a._taskData={}a.
 _rechargeData={}a._curGridData={}a._allRewardData={}a._allNormalReward={}a._mergeNormalData={}a._allSpecialReward={}a.
 _heroesTreasureCoinCostData={}a._goldCostDataList={}a._curIndex=1 a._goldCostNum=0 a._maxFloor=5 a._maxGoldCostNum=5 a.
-_gridNum=0 a._maxGridNum=24 a._gridInfo={}a._aimRewardIndex=0 a._aimTmpRewardIndex=0 a._curFloorRewardData={}a.
-_goldRechargeNum=0 a._achieveNum=0 a._hasRecAim=false g.network:regPushCallback(g.netConst.SC_HEROES_TREASURE_TASK_FRESH
+_gridNum=0 a._maxGridNum=24 a._gridInfo={}a._aimRewardIndex=0 a._aimTmpRewardIndex=0 a._curFloorRewardData={}a._goldRechargeNum=0 a._achieveNum=0 a._hasRecAim=false if a.initRewardData and g and g.festivalManager and g.festivalConst and g.festivalManager:getDb(g.festivalConst.ACTIVITY_HEROES_TREASURE)then a:initRewardData()end g.network:regPushCallback(g.netConst.SC_HEROES_TREASURE_TASK_FRESH
 ,function(b)a:onTaskStateChange(b)end)g.network:regPushCallback(g.netConst.SC_HEROES_TREASURE_RECHARGE_FRESH,function(b)
 a:onRecharge(b)end)end function methodName(a)return g.netConst.CS_HEROES_TREASURE_GETINFO end function parseData(a,b)if
 type(b)~="table"or b=="not open"or not a:isOpen(true)then return end a:push2FixedTimeRefreshData()a:initRewardData()g.

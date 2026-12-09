@@ -1,17 +1,16 @@
 local _P=require("packs.init")local _R=_P.r local _B=_P.b local _PS=package.seeall local _SC=_P.sc local _RM=_P.rm local
-_RS=_P.rs local _RC=_P.rc _R("game/gamedata/ActNineYearsData",function(...)module(...,_SC"BindableData",_PS)function
-toString(a)return"ActNineYearsData"end function ctor(a)super.ctor(a)a:initRedCheckFuns()g.network:regPushCallback(g.
+_RS=_P.rs local _RC=_P.rc _R("game/gamedata/ActNineYearsData",function(...)module(...,_SC"BindableData",_PS)function toString(a)return"ActNineYearsData"end function ctor(a)super.ctor(a)a.personal_score=0 a.cross_guild_score=0 a.edict_score=0 a.target_reward={}a.cake_exchange_info={}a.year_coin=0 a.year_ticket=0 a.lucky_ticket=0 a.lucky_score=0 a.lucky_score_reward={}a.exchange_info={}a.gift_info={}a.task_info={}a.sign_info={}a.memory_info={}a.book={history_fight_force=0,hero_level=1,copy_num=0,dota_num=0,arena_top=0,war_num=0,war_best=0,fight_force_rate=0,cross_guild_enter=0,cross_guild_time=0,cross_guild_name=""}a:initRedCheckFuns()g.network:regPushCallback(g.
 netConst.SC_ACTIVITY_9YEARS_PUSHNORMALPAY,function(b)a:_pushBuySuccessHandler(b)end)g.network:regPushCallback(g.netConst
 .SC_ACTIVITY_9YEARS_UPDATETASK,function(b)a:_updateTaskHandler(b)end)g.network:regPushCallback(g.netConst.
 SC_ACTIVITY_9YEARS_UPDATERESOURCE,function(b)a:_updateResourceHandler(b)end)end function _pushBuySuccessHandler(a,b)
 local c=function()if a.delay_timer then g.timerManager:removeTimer(a.delay_timer)end a.delay_timer=nil if b.voucherNum
 and b.voucherNum>0 then g.alertManager:showAlert(lang("translate_2672"),function(...)end,lang("friend_18"),nil,lang(
-"ui_2568"),lang("friend_20"),true)return end g.mainData.userdata:addVipExp(b.vipExp)a.gift_info[tostring(b.id)]=a.
-gift_info[tostring(b.id)]+1 if tonumber(b.id)==1 then a.high_status=true elseif tonumber(b.id)==2 then a.rare_status=
+"ui_2568"),lang("friend_20"),true)return end g.mainData.userdata:addVipExp(tonumber(b.vipExp)or 0)a.gift_info=a.gift_info or{}a.gift_info[tostring(b.id)]=(tonumber(a.
+gift_info[tostring(b.id)])or 0)+1 if tonumber(b.id)==1 then a.high_status=true elseif tonumber(b.id)==2 then a.rare_status=
 true elseif tonumber(b.id)==3 then a.high_status=true a.rare_status=true a.all_status=true elseif tonumber(b.id)==4 then
 a.edict_high_status=true elseif tonumber(b.id)==5 then a.edict_rare_status=true elseif tonumber(b.id)==6 then a.
-edict_high_status=true a.edict_rare_status=true a.edict_all_status=true local c=a.fdb["battlePass_buy_score"]g.
-rewardManager:addRewardsByFixTb(c,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,c,true)else
+edict_high_status=true a.edict_rare_status=true a.edict_all_status=true local c=a.fdb and a.fdb["battlePass_buy_score"]if c then g.
+rewardManager:addRewardsByFixTb(c,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,c,true)end else
 sendNotification(g.noteConst.NOTE_NINE_YERAS_GIFT_REFRESH,b.id)end sendNotification(g.noteConst.
 NOTE_NINE_YERAS_ITEM_REFRESH)end a.delay_timer=g.timerManager:addTimer(1,nil,c,1)end function _updateTaskHandler(a,b)if
 a.taskData then local c=a:getTaskReader()for d,e in pairs(b)do for f,h in pairs(e)do a.taskData[f].rate=h if a.taskData[
@@ -23,7 +22,7 @@ b["year_coin"]or 0)a.year_ticket=a.year_ticket+tonumber(b["year_ticket"]or 0)a.l
 b=="not open"or type(b)~="table"or type(b["login"])~="table"then a.notOpen=true return end a:setLoginData(b["login"])a:
 setMemoryData(b["memory"]or{})a:setEdictData(b["edict"])a:setTaskData(b["task"])a:setTotalRechargeData(b[
 "total_recharge"])a:setLuckyData(b["lucky"])a:setCakeData(b["cake"])a:setExchangeData(b["exchange"])a.gift_info=b[
-"gift_info"]a:push2FixedTimeRefreshData()if g.festivalManager:isOpen(g.festivalConst.ACTIVITY_9YEARS)then a.fdb=g.
+"gift_info"]or{}a:push2FixedTimeRefreshData()if g.festivalManager:isOpen(g.festivalConst.ACTIVITY_9YEARS)then a.fdb=g.
 festivalManager:getDb(g.festivalConst.ACTIVITY_9YEARS):getRowById(1)end a:updateRedPoint()if a.isBind==true then return
 end a.isBind=true regNotification(g.noteConst.NOTE_RECHARGE_ACCUM,a.onRechargeAccum,a)g.mainData.userdata:bindSetter(
 "gold_recharge_accum_all",a._rechargeChange,a)a:setCurRechargeGoldNum(g.mainData.userdata.gold_recharge_accum_all)end
@@ -42,8 +41,8 @@ taskData=b end function setTotalRechargeData(a,b)a.total_recharge_num=b["total_r
 lucky_score=b["lucky_score"]or 0 a.lucky_score_reward=b['lucky_score_reward']or{}end function setCakeData(a,b)b=b or{
 target_reward={},cake_exchange_info={}}a.personal_score=b["personal_score"]or 0 a.cross_guild_score=b[
 "cross_guild_score"]or 0 a.target_reward=toarray(b["target_reward"])a.cake_exchange_info=toarray(b["cake_exchange_info"]
-)end function setMemoryData(a,b)a.is_card_recv=b.is_card_recv or false a.is_book_recv=b.is_book_recv or false a.book=b.
-book end function setExchangeData(a,b)a.year_coin=b["year_coin"]or 0 a.year_ticket=b["year_ticket"]or 0 a.exchange_info=
+)end function setMemoryData(a,b)a.is_card_recv=b.is_card_recv or false a.is_book_recv=b.is_book_recv or false a.book=type(b.
+book)=="table"and b.book or a.book end function setExchangeData(a,b)a.year_coin=b["year_coin"]or 0 a.year_ticket=b["year_ticket"]or 0 a.exchange_info=
 b["exchange_info"]or{}end function getMemoryBookReceive(a)return a.is_book_recv end function setMemoryBookReceive(a,b)a.
 is_book_recv=b end function getMemoryCardReceive(a)return a.is_card_recv end function setMemoryCardReceive(a,b)a.
 is_card_recv=b end function fixedTimeRefreshData(a)a:resetState()sendNotification(g.noteConst.
@@ -1030,15 +1029,13 @@ getWeightSelf()+b end function getWeightWorld(a)return a._weightWorld or 0 end f
 _weightWorld=b end function isRewardedSelfById(a,b)return a._rewardedIdSelf[b]end function setRewardedSelfById(a,b,c)a.
 _rewardedIdSelf[b]=c end function addRewardedSelf(a,b)a._rewardedIdSelf[b]=true end function getRewardedWorldLevel(a)
 return a._rewardedWorldLevel end function addRewardedWorldLevel(a)a._rewardedWorldLevel=a._rewardedWorldLevel+1 end
-function getEndTime(a)return a._endTime end function getCreamTid(a)return a:getDb():getRowById(1).cream[1][2]end
-function getCreamPrice(a)return a:getDb():getRowById(1).gold_consume or 50000 end function testClear(a)a:parseData({user
+function getEndTime(a)return a._endTime or 0 end function getCreamTid(a)local b=a:getDb()local c=b and b:getRowById(1)return(c and c.cream and c.cream[1]and c.cream[1][2])or 0 end function getCreamPrice(a)local b=a:getDb()local c=b and b:getRowById(1)return(c and c.gold_consume)or 50000 end function testClear(a)a:parseData({user
 ={weight=1100},world={weight=2200}})a._rewardedWorldLevel=0 a._rewardedIdSelf={}end function getOpenSwitchEnums(a)return
 {g.openSwitchConst.NODE_137}end end)_R("game/gamedata/ActivityCounsellorxilianActData",function(...)module(...,seeall(
 "game.gamedata.base.BaseActivityXilianData"),_PS)_className="ActivityCounsellorxilianActData"_csMethodConst=
 "CS_ACTIVITYCOUNSELLORXILIAN_ACT_GETINFO"_festivalConst="ACTIVITY_COUNSELLORXILIAN_ACT"_openSwitchNode="NODE_253"
 _rank2ListField="strategy_rank_list"_rank2ValueField="strategy"_rankRefreshNote=
-"NOTE_ACTIVITY_COUNSELLORXILIAN_ACT_REFRESH_RANK"function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_253}end
-function initDataDBReader(a)a.taskReader=g.databaseManager.counsellorXilianTaskReader a.achievementReader=g.
+"NOTE_ACTIVITY_COUNSELLORXILIAN_ACT_REFRESH_RANK"function ctor(a)super.ctor(a)a.funInfoList={}a._data={activity_day=1,fund_info={["1"]={},["2"]={}},fund_high=false,score=0,score_used=0,box_num=0}a.configData=a.configData or{scoreBox={{}},boxMaxNum=10,rankShowTime=0}a:initDataDBReader()a:initConfigDBReader()end function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_253}end function initDataDBReader(a)a.taskReader=g.databaseManager.counsellorXilianTaskReader a.achievementReader=g.
 databaseManager.counsellorXilianAchievementReader a.rankReader=g.databaseManager.counsellorXilianRankReader a.
 rechargeReader=g.databaseManager.counsellorXilianChargeReader a.funReader=g.databaseManager.counsellorXilianFundReader a
 .totalRechargeReader=g.databaseManager.counsellorXilianTotalChargeReader a._hasInitDataDBReader=true end function
@@ -1432,8 +1429,7 @@ _exchangeCountTab[b]=a._exchangeCountTab[b]or 0 a._exchangeCountTab[b]=a._exchan
 ={[b]=c}end end function getExchangeCountById(a,b)a._exchangeCountTab=a._exchangeCountTab or{}a._exchangeCountTab[b]=a.
 _exchangeCountTab[b]or 0 return a._exchangeCountTab[b]end function getRecvTab(a)return a._fireworkRecvTab or{}end
 function getRecvTimes(a)return a._recvTimes or 0 end function addRecvTimes(a,b)a._recvTimes=a:getRecvTimes()+b end
-function getFireworkTidTab(a)local b={}local c=a:getDbReader():getAllIds()for d,e in ipairs(c)do table.insert(b,a:
-getDbReader():getRowById(e).fireworks_num[1][2])end return b end function getDbReader(a)a._db_reader=a._db_reader or g.
+function getFireworkTidTab(a)local b={}local r=a:getDbReader()if not r then return b end local c=r:getAllIds()for d,e in ipairs(c)do table.insert(b,r:getRowById(e).fireworks_num[1][2])end return b end function getDbReader(a)a._db_reader=a._db_reader or g.
 festivalManager:getDb(g.festivalConst.ACTIVITY_FESTIVAL_FIREWORK)return a._db_reader end function getFireworkNumToPlay(a
 )a._fireworkNumToPlay=a._fireworkNumToPlay or 0 return a._fireworkNumToPlay end function changeFireworkNumToPlay(a,b)a.
 _fireworkNumToPlay=(a._fireworkNumToPlay or 0)+b if a._fireworkNumToPlay>1000 then a._fireworkNumToPlay=1000 end end
@@ -1462,7 +1458,7 @@ _noteTaskRedpoint="NOTE_HUNSHI_RAFFLE_TASK_REDPOINT"_noteTaskRecharge="NOTE_HUNS
 "CS_ACTIVITYHUNSHIXILIAN_ACT_GETINFO"_payPushConst="SC_ACTIVIT_YHUNSHIXILIAN_ACT_PUSH_PAY"_festivalConst=
 "ACTIVITY_HUNSHIXILIAN_ACT"_userdataCloseField="hunshixilian_act_close"_openSwitchNode="NODE_227"_rank2ListField=
 "soul_power_list"_rank2ValueField="soul_power"_rankRefreshNote="NOTE_ACTIVITY_HUNSHIXILIAN_ACT_REFRESH_RANK"
-_stateShowNote="NOTE_ACTIVITY_HUNSHIXILIAN_ACT_STATE_SHOW"function initDataDBReader(a)a.taskReader=g.databaseManager.
+_stateShowNote="NOTE_ACTIVITY_HUNSHIXILIAN_ACT_STATE_SHOW"function ctor(a)super.ctor(a)a._data={score=0,score_used=0,box_num=0}a.configData=a.configData or{scoreBox={{}},boxMaxNum=10,rankShowTime=0}a:initDataDBReader()a:initConfigDBReader()end function initDataDBReader(a)a.taskReader=g.databaseManager.
 activityHunshixilianActTaskReader a.achievementReader=g.databaseManager.activityHunshixilianActAchievementReader a.
 rankReader=g.databaseManager.activityHunshixilianActRankReader a.rechargeReader=g.databaseManager.
 activityHunshixilianActRechargeReader a._hasInitDataDBReader=true end function parseData(a,b)if not a:isFunctionOpen()
@@ -1586,8 +1582,7 @@ d>=l then return true end end end return false end function getCurNum(a,b)local 
 d.info return(e[c]~=nil and e[c].isRewardGot==1)end function resetRpState(a,b)g.actRedPointManager.rpNodes[a.types[b]]:
 clearState()g.actRedPointManager:setActBtnRp(a.types[b])end function getDataByType(a,b)return a._data[b]end end)_R(
 "game/gamedata/ActivityNewTKCeremonyData",function(...)module(...,seeall("game.gamedata.base.BaseCeremonyActivityData"),
-_PS)AdRpNode=_RS"redPoint.AdRpNode"_hasTimeData=true _disableRedPoint=true _mainMenuRedKey="NEW_SANGUO_QINGDIAN"function
-parseData(a,b)if type(b)~="table"then return end a.taskDbData=g.databaseManager and g.databaseManager.
+_PS)AdRpNode=_RS"redPoint.AdRpNode"_hasTimeData=true _disableRedPoint=true _mainMenuRedKey="NEW_SANGUO_QINGDIAN"function ctor(a)super.ctor(a)a.taskDbData=g.databaseManager and g.databaseManager.actNewTKCeremonyReward or nil if a.taskDbData then a.config=a.taskDbData:getRowById(1)a:initTimeData()end end function parseData(a,b)if type(b)~="table"then return end a.taskDbData=g.databaseManager and g.databaseManager.
 actNewTKCeremonyReward or nil if not a.taskDbData then return end a.config=a.taskDbData:getRowById(1)if not a:
 checkIsOpen()or b.isOpen==false then return end a:_initCeremonyCore(b,a.taskDbData,g.databaseManager.
 actNewTKCeremonyTaskRD)end function initTimeData(a)local b=g.timeUtil:getSecondByString(g.openServerTime)local c=g.
@@ -1734,10 +1729,7 @@ openSwitchConst.NODE_142}end end)_R("game/gamedata/ActivitySecretPassData",funct
 network:regPushCallback(g.netConst.SC_ACTIVITYSECRETPASS_PUSH_PAY,function(b)a:payCallback(b)end)g.network:
 regPushCallback(g.netConst.SC_ACTIVITYSECRETPASS_REFRESH_TASK,function(b)g.network:sendMsg(a:methodName(),function(b,c)a
 :parseData(b)if a:checkErrorStr(b)then sendNotification(g.noteConst.NOTE_ACTIVITY_SECRET_PASS_TASK_UPDATE)end end,{})end
-)a._hasInitConfigDBReader=false a._timerId=-1 a._hasRegFixedTimeRefresh=false a._lastOpenCheckResult=true a._isFirstShow
-=false a:initData()end function initData(a)a._today=0 a._score=0 a._maxUnlockedPassRewardId=0 a.
-_minAvailablePassRewardId=0 a._passRewardRecord={}a._signRewardRecord={}a._taskRecord={}a._giftRecord={}a.
-_rechargeRewardRecord={}a._rechargeNum=0 end function initTestData(a)a._today=2 a._score=75 a._maxUnlockedPassRewardId=0
+)a._hasInitConfigDBReader=false a._timerId=-1 a._hasRegFixedTimeRefresh=false a._lastOpenCheckResult=true a._isFirstShow=false a._data={act_day=1}a._webConfigData={circular_rewards_num=0}a._timeConfig={startTime=0,endTime=0,needOpenTime=0}a:initDataDBReader()a:initConfigDBReader()a:initData()end function initData(a)a._today=0 a._score=0 a._maxUnlockedPassRewardId=0 a._minAvailablePassRewardId=0 a._passRewardRecord={}if a._passDbReader then for _,id in ipairs(a._passDbReader:getAllIds())do a._passRewardRecord[id]={normal=false,rare=false}end end a._signRewardRecord={}a._taskRecord={}a._giftRecord={["1"]=0,["2"]=0}a._rechargeRewardRecord={}if a._rechargeRewardDbReader then for _,id in ipairs(a._rechargeRewardDbReader:getAllIds())do a._rechargeRewardRecord[id]=false end end a._rechargeNum=0 end function initTestData(a)a._today=2 a._score=75 a._maxUnlockedPassRewardId=0
 for b,c in ipairs(a:getAllPassRewardId())do a._passRewardRecord[c]={normal=false,rare=false}end for d,e in ipairs(a.
 _signRewardDbReader:getAllIds())do a._signRewardRecord[e]={sign=false,rare=false}end for f,g in ipairs(a._taskDbReader:
 getAllIds())do a._taskRecord[tostring(g)]={rate=0,status=1}end for h=1,4 do a._giftRecord[tostring(h)]=0 end for i,j in
@@ -1815,8 +1807,8 @@ ipairs(f.buy_reward)do c[#c+1]=i end end local j=function(a,b,c)for d,e in ipair
 return d end end return nil end local k=function(a,b,c)b[c][3]=b[c][3]+a[3]end c=a.mergeTable(c,j,k)g.rewardManager:
 addRewardsByFixTb(c,false)g.moduleManager.open(g.panelNameConst.gainItemListInfoPanel,c)end function payCallback(a,b)a:
 dataTip("接收到购买推送",b)local c=tonumber(b.id)local d=a._rechargeDbReader:getRowById(c)if b.voucherNum and b.voucherNum>0
-then a:dataTip("返还了代金券，不修改礼包购买次数",{["代金券"]=b.voucherNum})else a._giftRecord[tostring(c)]=a._giftRecord[tostring(c)]+1 a.
-_rechargeNum=a._rechargeNum+1 local e=d.charge_reward_content g.rewardManager:addRewardsByFixTb(e,false)g.mainData.
+then a:dataTip("返还了代金券，不修改礼包购买次数",{["代金券"]=b.voucherNum})else a._giftRecord=a._giftRecord or{}a._giftRecord[tostring(c)]=(tonumber(a._giftRecord[tostring(c)])or 0)+1 a.
+_rechargeNum=(tonumber(a._rechargeNum)or 0)+1 local e=d.charge_reward_content g.rewardManager:addRewardsByFixTb(e,false)g.mainData.
 userdata:addVipExp(b.vipExp)end local f=function()if a.delay_timer then g.timerManager:removeTimer(a.delay_timer)a.
 delay_timer=nil end if b.voucherNum and b.voucherNum>0 then g.alertManager:showAlert(lang("translate_2672"),function(...
 )end,lang("friend_18"),nil,lang("ui_2568"),lang("friend_20"),true)return end if c>2 then local e=d.charge_reward_content
@@ -1845,8 +1837,7 @@ refreshCurrentDay()end return a._curDay end function refreshCurrentDay(a)local b
 d-c+1 local f=math.ceil(e/(86400))a._curDay=f end function getAddUpSignInPrice(a)local b=a:getAddUpSignNum()+1 local c=0
 local d=g.databaseManager.currentConfigReader:getAddUpSignInJoyPrice()for e,f in ipairs(d)do if b<=f[1]then return f[2]
 end c=f[2]end return c end end)_R("game/gamedata/ActivityTKCeremonyData",function(...)module(...,seeall(
-"game.gamedata.base.BaseCeremonyActivityData"),_PS)AdRpNode=_RS"redPoint.AdRpNode"_csMethodConst=
-"CS_ACTIVITY_TKCEREMONY_GET_BASE_INFO"_mainMenuRedKey="MAIN_MENU_ACT_TK_CEREMONY"function parseData(a,b)if not g.
+"game.gamedata.base.BaseCeremonyActivityData"),_PS)AdRpNode=_RS"redPoint.AdRpNode"_csMethodConst="CS_ACTIVITY_TKCEREMONY_GET_BASE_INFO"_mainMenuRedKey="MAIN_MENU_ACT_TK_CEREMONY"function ctor(a)super.ctor(a)a.dbData=(g.festivalManager and g.festivalManager:getDb(g.festivalConst.ACTIVITY_FESTIVAL_TKCEREMONY))or(g.databaseManager and g.databaseManager.actNewTKCeremonyReward)or nil if a.dbData then a.config=a.dbData:getRowById(1)end end function parseData(a,b)if not g.
 festivalManager:isOpen(g.festivalConst.ACTIVITY_FESTIVAL_TKCEREMONY)then return end a.dbData=g.festivalManager:getDb(g.
 festivalConst.ACTIVITY_FESTIVAL_TKCEREMONY)a.config=a.dbData:getRowById(1)a:checkIsOpen()a:_initCeremonyCore(b,a.dbData,
 g.databaseManager.actTKCeremonyTaskRD)end function checkIsOpen(a)if g.festivalManager:isOpen(g.festivalConst.
@@ -1902,8 +1893,7 @@ return(type(a._rechargeInfo)=="table"and a._rechargeInfo[b])or 0 end function ge
 a:getRechargeNumByGold(b)-a:getReceiveNumByRechargeGold(b)end function getBoughtNum(a,b)return a._rechargeInfo[b]or 0
 end function isBoxReceive(a,b)return a._boxReceiveInfo[b]or false end function getScore(a)return a._score end end)_R(
 "game/gamedata/ArenaCsData",function(...)module(...,_SC"BindableData",_PS)RpNode=_RS"redPoint.RpNode"STAGE_CONST={
-"before_signup","signup","range_room","attack","before_reward","reward","before_signup2"}function ctor(a)super.ctor(a)a.
-isClose=true a.bDefeat=false a.isQuickBao=false a.isQuickDa=false end function toString(a)return"arenaCsData"end
+"before_signup","signup","range_room","attack","before_reward","reward","before_signup2"}function ctor(a)super.ctor(a)a.isClose=true a.bDefeat=false a.isQuickBao=false a.isQuickDa=false a._configData=g.databaseManager and g.databaseManager.arenaCsReader and g.databaseManager.arenaCsReader:getRowById(1)or nil end function toString(a)return"arenaCsData"end
 function methodName(a)return g.netConst.CS_ARENACS_GET_STATE end function parseData(a,b)a._attackStageTimer={}a.
 _signTimer={}a._rewardTimer={}a._configData=g.databaseManager.arenaCsReader:getRowById(1)if type(b)~="table"then return
 end a.isClose=b.isClose if a.isClose or b.attack_bgn_time==nil then return end a:setBaseData(b)a:initOpenTimer()g.
@@ -2237,8 +2227,7 @@ sendNotification(g.noteConst.BABEL_TOWER_BAG_DATA_CHANGE)end end)_R("game/gameda
 ...,_SC"BindableData",_PS)BabelTowerNpcItem=_RM"babelTower.main.item.BabelTowerNpcItem"BabelTowerBuffItem=_RM
 "babelTower.main.item.BabelTowerBuffItem"BabelTowerScoreItem=_RM"babelTower.main.item.BabelTowerScoreItem"
 BabelTowerLayerItem=_RM"babelTower.main.item.BabelTowerLayerItem"layer=nil attack_num=nil buy_attack_num=nil
-layer_npc_data=nil buff_map=nil unused_buy_num=nil lastMaxFloor=nil _sweepShopInfo=nil isHasSweep=false isSweep=nil _B(
-_M,"ctor",950)function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_123}end function methodName(a)return
+layer_npc_data=nil buff_map=nil unused_buy_num=nil lastMaxFloor=nil _sweepShopInfo=nil isHasSweep=false isSweep=nil function ctor(a)super.ctor(a)a.layer=1 a.attack_num=0 a.buy_attack_num=0 a.unused_buy_num=0 a.score=0 a.lastMaxFloor=0 a.layer_npc_data={}a.buff_map={}end function getOpenSwitchEnums(a)return{g.openSwitchConst.NODE_123}end function methodName(a)return
 "babeltower.getInfo"end function toString(a)return"BabelTowerData"end function isOpen(a)return a.open end function
 parseData(a,b)if type(b)~="table"or b["not_open"]or type(b["floorInfo"])~="table"then a.open=false return end a.end_time
 =b["end_time"]a.open=true a.layer=b["floor"]a.attack_num=b["attack_num"]a.buy_attack_num=b["buy_attack_num"]a.
@@ -2773,7 +2762,7 @@ in pairs(a.bagTopAnimalMap)do if not(e:isReinforced()or e:isProgressed())then if
 return c end _B(_M,"getGodAnimaNumByTidToShop",7312)end)_R("game/gamedata/BeautyData",function(...)module(...,_SC
 "BindableData",_PS)BeautyItem=_RM"beauty.BeautyItem"sortList={11,19,14,15,34,35,37,38,82,85,111,109,114,115,149,150,154,
 155,158,159,168,169}sortTable={}function ctor(a,...)super.ctor(a,...)for b,c in ipairs(sortList)do a.sortTable[c]=b end
-a.beautyReelMap={}a:setCalculateFlag()end function methodName(a)return g.netConst.CS_BEAUTY_GETINFO end function
+a.beautyReelMap={}a.skills={}a.resetLeftTime={}a.reels={}a.charm=0 a.goldCharm=0 a.darkGoldCharm=0 a.purpleGoldCharm=0 a.colorGoldCharm=0 a.trayGoldCharm=0 a:setCalculateFlag()end function methodName(a)return g.netConst.CS_BEAUTY_GETINFO end function
 parseData(a,b)if type(b)~="table"then return end a.charm=b.red_charm_point a.goldCharm=b.gold_charm_point a.
 darkGoldCharm=b.dark_gold_charm_point a.purpleGoldCharm=b.purple_gold_charm_point a.colorGoldCharm=b.
 color_gold_charm_point a.trayGoldCharm=b.nirvana_gold_charm_point a.skills=toarray(b.va_skill)a.resetLeftTime=toarray(b.

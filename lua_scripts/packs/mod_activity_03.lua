@@ -428,8 +428,7 @@ _maxFloor*100 a._listViewAdapter:scrollToPercent(d,0.2,false)end _B(_M,"dispose"
 "parseData",36)function initData(a)a._allNormalReward=g.mainData.actHeroesTreasureData:getNormalReward()a._allSpecialReward=g
 .mainData.actHeroesTreasureData:getAimReward()a._heroesTreasureCoinCostData=g.mainData.actHeroesTreasureData:
 getHeroesTreasureData()a._heroesTreasureCostId=a._heroesTreasureCoinCostData[1]a._heroesTreasureCostNum=a.
-_heroesTreasureCoinCostData[2]a._goldCostList=g.mainData.actHeroesTreasureData:getGoldCostList()end function checkRes(a,b,c)
-local d=1 local e=g.mainData.actHeroesTreasureData:getHeroesTreasureData()local f=g.mainData.bagData:getNumByTempId(e[2])
+_heroesTreasureCoinCostData[2]a._goldCostList=g.mainData.actHeroesTreasureData:getGoldCostList()end function checkRes(a,b,c)local d=1 local e=g.mainData.actHeroesTreasureData:getHeroesTreasureData()if type(e)~="table"or not e[2]or not e[3]then if b then return 3 end return false,lang("newYear_5")end local f=g.mainData.bagData:getNumByTempId(e[2])
 local h=e[3]<=f local i=g.mainData.actHeroesTreasureData:getGoldCostList()local j=i[g.mainData.actHeroesTreasureData.
 _goldCostNum+1<g.mainData.actHeroesTreasureData._maxGoldCostNum and g.mainData.actHeroesTreasureData._goldCostNum+1 or g.
 mainData.actHeroesTreasureData._maxGoldCostNum]local k=g.spendManager:checkIsEnoughByInfo(g.priceTypeConst.GOLD,j)local l=g.
@@ -874,8 +873,7 @@ _moveRewardMotion(b,c,d,e,f)end a:checkSpecialItem(index,j,g)end)p:addObject(r)j
 "_sortPanel",8167,"checkSpecialItem",3771,"setRewardMoveMotion",7306)function buyHandler(a)if a._tp==1 then if g.mainData.
 activityHunshiRaffleData:getCurGoldNum()+1>=g.mainData.activityHunshiRaffleData:getDaliyGoldCostMaxNum()then local b=lang(
 "gold_num_useup")g.alertSuspend:showAlert(b)return end end if a.float_soundid then AudioEngine.stopEffect(a.float_soundid)end
-a.lb_tips3:setVisible(false)a.lb_tips2:setVisible(false)a._proxy:sendTicketRaffleServer(a.pos,a._tp)end function updateCost(a
-)local b=g.mainData.activityHunshiRaffleData:getCostDataByType(a._tp)a.tfd_costgold:setText(b[3])local c=TemplateItem:new(b[2
+a.lb_tips3:setVisible(false)a.lb_tips2:setVisible(false)a._proxy:sendTicketRaffleServer(a.pos,a._tp)end function updateCost(a)local b=g.mainData.activityHunshiRaffleData:getCostDataByType(a._tp)if type(b)~="table"or not b[2]then return end a.tfd_costgold:setText(b[3])local c=TemplateItem:new(b[2
 ])if c.small_pic then a.img_buy_one:loadTexture(c.small_pic)a.img_have_gold:loadTexture(c.small_pic)end local d=g.mainData.
 bagData:getNumByTempId(b[2])a.tfd_gold:setText(d)if d<b[3]then a.lb_num1:setColor(ccc3(0xdc,0x37,0x37))else a.lb_num1:
 setColor(ccc3(0xec,0xd7,0xb7))end end function updateBtnInfo(a)if a._tp==1 then local b=g.mainData.activityHunshiRaffleData:
@@ -980,7 +978,7 @@ setActBtnRp(g.activityConst.ACTIVITY_49)end function essentialData(a)return{g.ma
 "game/modules/activity/actLanternRiddles/ActLanternRiddlesPanel",function(...)module(...,_SU"BasePanel",_PS)
 ActLanternRiddlesProxy=_RM"activity.actLanternRiddles.ActLanternRiddlesProxy"ListItem=_RM
 "activity.actLanternRiddles.RewardLanternItem"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"function ctor(a)a.proxy=ActLanternRiddlesProxy:ins()a:loadRes()a.proxy:
+LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"function ctor(a)super.ctor(a)a.proxy=ActLanternRiddlesProxy:ins()if not a.proxy:checkIsOpen()or not a.proxy:getDbData()then a:abortCtor()return end a:loadRes()a.proxy:
 checkDataAvialable(function()a:dataReady()end)end function dataReady(a)a:loadRes()a:initlayout()a:initTimer()a:refreshUI()a:
 addNoter()a:panelReady()end function initlayout(a)a.layout=g.baseJsonUI:new("UI_activity_Lanternriddles_main")a:addWidget(a.
 layout)a.panel_open=a.layout:getUIByName("Panel_start")a.panel_end=a.layout:getUIByName("Panel_end")a.lbl_subject=a.layout:
@@ -1000,7 +998,7 @@ regInfo(a.Label_time_end,a._lessTimerChangeFuncEnd,a,a._lessTimerCompleteEnd,a)a
 "_lessTimerChangeFunc",2691,"_lessTimerComplete",168,"_lessTimerChangeFuncEnd",2691)function _lessTimerCompleteEnd(a)a:
 removeTimeEnd()end _B(_M,"removeTime",2120)function removeTimeEnd(a)if a._timeLblAdapterEnd then a._timeLblAdapterEnd:
 dispose()a._timeLblAdapterEnd=nil end end function refreshUI(a)local b=a.proxy:getSubjectTab().progress a.panel_open:
-setVisible(b<#a.proxy:getInfo())a.panel_end:setVisible(b>=#a.proxy:getInfo())local c=a.proxy:getSubject()a.lbl_subject:
+setVisible(b<#a.proxy:getInfo())a.panel_end:setVisible(b>=#a.proxy:getInfo())local c=a.proxy:getSubject()if not c then a:close()return end a.lbl_subject:
 setText(c.question)a.lbl_answer1:setText(c.answer1)a.lbl_answer2:setText(c.answer2)a.lbl_answer3:setText(c.answer3)local d=a.
 proxy:getSubjectTab().tab_index local e=#a.proxy:getInfo()a.lbl_question_num:setText(string.format(lang("translate_2429"),d,e
 ))local f=math.min(#a.proxy:getDbData(),a.proxy:getDayPass())a.reward=a.proxy:getDbData()[f]["question_reward"..math.min(d,e)
@@ -1661,8 +1659,7 @@ layout:getUIByName("Button_press")a.btn_photo_rp=a.layout:getUIByName("Image_red
 refreshUI(a)a:initTimer()a.label_single_person_photo:setText(g.mainData.actPhotoData:getPersonalPhotoNum())a.
 label_server_photo:setText(g.mainData.actPhotoData:getAllServerPhotoNum())a:setModel()a.btn_photo_rp:setVisible(g.mainData.
 actPhotoData:checkCanPhoto())a:setBox()a:setProgressbar()a.label_score:setText(g.mainData.actPhotoData:getInfo().score)end
-function setModel(a)a:removeEffect()local b=g.mainData.actPhotoData:getInfo().va_photo local c=g.mainData.actPhotoData:
-getInfo().next_photo_id c=c==0 and b[#b]or c local d=g.mainData.actPhotoData:getPhotoStaticDataById(c).lhid for e,f in
+function setModel(a)a:removeEffect()local info=g.mainData.actPhotoData:getInfo()if not info then return end local b=info.va_photo or{}local c=info.next_photo_id c=(c==0 or not c)and b[#b]or c if not c or c==0 then return end local st=g.mainData.actPhotoData:getPhotoStaticDataById(c)if not st then return end local d=st.lhid for e,f in
 ipairs(d)do if g.mainData.actPhotoData:checkBoxCanReceiveById(e)then a["model_"..e]=g.spineSpriteManager:getLihuiSprite(f[1])
 a["model_"..e]:setFlipX(f[2]~=1)a["model_"..e]:setPosition(ccp(a["panel_photo"..e]:getContentSize().width/2,0))a[
 "panel_photo"..e]:addChild(a["model_"..e])a["model_"..e]:setBgVisible(true)a["model_"..e]:setScale(f[3])a["model_"..e]:

@@ -19,8 +19,8 @@ effect_name_map[b]=true end end S[4515]=function(a,b)if(b)then return"52f91e",cc
 color_52f91e))else return"ecd7b7",ccc3(0xec,0xd7,0xb7)end end S[4516]=function(a,b)local c=CCRepeatForever:create(
 CCSequence:createWithTwoActions(CCCallFunc:create(function()b()end),CCDelayTime:create(1/60)))return c end S[4517]=
 function(a,b)local c=lang("ui_1730")if not g.festivalManager:isOpen(g.festivalConst.ACTIVITY_HEROESTREASURE)then return
-c end return(g.timeUtil:getDayTimeStringBySecond(b))end S[4518]=function(a,b,c)super.ctor(a,b)a._index=c.index a.
-_maxIndex=c.maxIndex or#HUIGULINKMAP a._minIndex=c.minIndex or 1 end S[4519]=function(a,b,c)super.ctor(a,b)a._reportList
+c end return(g.timeUtil:getDayTimeStringBySecond(b))end S[4518]=function(a,b,c)super.ctor(a,b)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._index=c.index a.
+_maxIndex=c.maxIndex or#HUIGULINKMAP a._minIndex=c.minIndex or 1 end S[4519]=function(a,b,c)super.ctor(a,b)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._reportList
 =c.reports a._atk=c._atk a._def=c._def a:_initLayout()end S[4520]=function(a,b,c)super.ctor(a,b)a:loadRes()a:initPanel()
 a:setDataToUI()a:regNote()a:setOutSideClose(true)end S[4521]=function(a,b,c)super.setData(a,b,c)a.data=b a.index=c a.
 callBack=a.data.callBack a:updateCell()end S[4522]=function(a,b,c)if c==TOUCH_EVENT_ENDED then AudioEngine.
@@ -86,14 +86,14 @@ return true end end S[4566]=function(a,b)local c={}for d,e in ipairs(b)do c[d]={
 S[4567]=function(a,b)local c={}for d,e in pairs(a:getBagMapByBagType(b))do table.insert(c,e)end a:
 sortBingFuFragmentBagData(c)return c end S[4568]=function(a,b,c)a.id=b.id a.curLevel=c.level or 0 a.curExp=c.curExp or 0
 a.dbData=b a:initAttrDto()end S[4569]=function(a,b,c)c=tonumber(c)local d=c local e="exp_"..d local f=tonumber(a:
-_getConfigById(b)[e])return f or 0 end S[4570]=function(a,b,c)super.ctor(a)a.id=c["id"]a.level=c["level"]or 0 a:
-initLayout()a:setOutSideClose(true)end S[4571]=function(a,b,c)super.ctor(a,b)a._proxy=WorldChampionProxy:ins()a._state=c
-.state a:_initLayout()a:setOutSideClose(true)end S[4572]=function(a,b,c)super.ctor(a,b,c)a.arm=c a.proxy=
-ArmColorGoldProxy:ins()a:initLayout()a:setOutSideClose(true)end S[4573]=function(a,b,c)super.ctor(a,b,c)a.arm=c a.proxy=
-ArmTrayGoldProxy:ins()a:initLayout()a:setOutSideClose(true)end S[4574]=function(a,b,c)super.ctor(a,b,c)a.arm=c a.proxy=
-AwakeGildGoldProxy:ins()a:initLayout()a:setOutSideClose(true)end S[4575]=function(a,b,c)super.ctor(a,b,c)a.arm=c a.proxy
+_getConfigById(b)[e])return f or 0 end S[4570]=function(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.id=c["id"]a.level=c["level"]or 0 a:
+initLayout()a:setOutSideClose(true)end S[4571]=function(a,b,c)super.ctor(a,b)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=WorldChampionProxy:ins()a._state=c
+.state a:_initLayout()a:setOutSideClose(true)end S[4572]=function(a,b,c)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=c a.proxy=
+ArmColorGoldProxy:ins()a:initLayout()a:setOutSideClose(true)end S[4573]=function(a,b,c)super.ctor(a,b,c)if type(c)~="table"and a.abortCtor then a:abortCtor()return end a.arm=c a.proxy=
+ArmTrayGoldProxy:ins()a:initLayout()a:setOutSideClose(true)end S[4574]=function(a,b,c)super.ctor(a,b,c)if type(c)~="table"and a.abortCtor then a:abortCtor()return end a.arm=c a.proxy=
+AwakeGildGoldProxy:ins()a:initLayout()a:setOutSideClose(true)end S[4575]=function(a,b,c)super.ctor(a,b,c)if type(c)~="table"and a.abortCtor then a:abortCtor()return end a.arm=c a.proxy
 =BrochureProxy:ins()a:initLayout()a:setOutSideClose(true)end S[4576]=function(a,b,c)super.ctor(a,b,c)a.arm=c a.proxy=
-GodAnimalProxy:ins()a:initLayout()a:setOutSideClose(true)end S[4577]=function(a,b,c)super.ctor(a,b,c)a.arm=c a.proxy=
+GodAnimalProxy:ins()a:initLayout()a:setOutSideClose(true)end S[4577]=function(a,b,c)super.ctor(a,b,c)if type(c)~="table"and a.abortCtor then a:abortCtor()return end a.arm=c a.proxy=
 GodArmProxy:ins()a:initLayout()a:setOutSideClose(true)end S[4578]=function(a,b,c)super.ctor(a,b,c)a.proxy=
 BrochureUpgradeProxy:ins()a.proxy:checkDataAvialable(function()a:dataReady()end)end S[4579]=function(a,b,c)super.ctor(a,
 b,c)a.proxy=GreatSealProxy:ins()a.proxy:checkDataAvialable(function()a:dataReady()end)end S[4580]=function(a,b,c)super.
@@ -212,10 +212,10 @@ local c={}for d,e in pairs(a._itemsData)do if e.GuildId==b then table.insert(c,e
 function(a,b,c)a.moreDto={}a.moreDto["left"]=a:setMoreDataDto(b)if c then a.moreDto["right"]=a:setMoreDataDto(c)end end
 S[4659]=function(a,b,c)super.ctor(a)a._proxy=ActEightYearsProxy:ins()a._dataClass=g.mainData.actEightYearsData.baseData
 a._listView=nil a:dataReady()end S[4660]=function(a,b,c)super.ctor(a)a._proxy=ActEightYearsProxy:ins()a._dataClass=g.
-mainData.actEightYearsData.shopData a._listView=nil a:dataReady()end S[4661]=function(a,b,c)super.ctor(a)a.proxy=
+mainData.actEightYearsData.shopData a._listView=nil a:dataReady()end S[4661]=function(a,b,c)super.ctor(a)if type(c)~="table"and a.abortCtor then a:abortCtor()return end a.proxy=
 NationalWarProxy:ins()a.data=c a:setOutSideClose(true)a:initLayout()a:refreshUI()end S[4662]=function(a,b,c)super.ctor(a
-)a:loadRes()a._info=c a:initLayout()a:updateValue()a:playPanelEffect()a:playLabelEffect()end S[4663]=function(a,b,c)
-super.ctor(a,b,c)a._data=c.data a._cb=c.cb a._chapter_id=c.chapter_id a:init()end S[4664]=function(a,b,c)super.ctor(a,b,
+)if type(c)~="table"and a.abortCtor then a:abortCtor()return end a:loadRes()a._info=c a:initLayout()a:updateValue()a:playPanelEffect()a:playLabelEffect()end S[4663]=function(a,b,c)
+super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=c.data a._cb=c.cb a._chapter_id=c.chapter_id a:init()end S[4664]=function(a,b,c)super.ctor(a,b,
 c)a.proxy=ManPVPProxy:ins()a.proxy:checkDataAvialable(function(...)a:dataReady()end)end S[4665]=function(a,b,c)super.
 ctor(a,b,c)a:setSize(CCSize(90,90))a.armature=nil a.data=nil a:initLayout()end S[4666]=function(a,b,c)super.setData(a,b,
 c)a:regNote()a._data=b a:setCellInfo(b)a:initSelected()a:selectedStatus()end S[4667]=function(a,b,c)if b and c then
@@ -297,10 +297,10 @@ return true end end end end S[4722]=function(a,b)local c=b.data for d,e in ipair
 slotAddArm(f,e)end a:updateCallback()end S[4723]=function(a,b)local c=b.data for d,e in pairs(c)do a:slotAddItem(d,e)
 local f=a:getSlot(d)end a:updateCallback()end S[4724]=function(a,b)local c=b.data if c.spiritPos then local d=a:getSlot(
 c.spiritPos)d:addItem(c)end a.updateCallback()a:checkSlots()end S[4725]=function(a,b)local c=0 for d,e in pairs(b)do if#
-e.washCost>0 then c=c+e.washCost[1][3]end end return c end S[4726]=S[2]S[4727]=function(a,b,c)super.ctor(a)a._shopType=c
-.type a._proxy=c.proxy a._consumeList=c.consume a._isSelect1=true a:_init()end S[4728]=function(a,b,c)super.ctor(a)a.
+e.washCost>0 then c=c+e.washCost[1][3]end end return c end S[4726]=S[2]S[4727]=function(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._shopType=c
+.type a._proxy=c.proxy a._consumeList=c.consume a._isSelect1=true a:_init()end S[4728]=function(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 callback_close=c["callback_close"]a.heroInfo=c["heroInfo"]a:initLayout()a:setOutSideClose(true,true,true)end S[4729]=
-function(a,b,c)super.ctor(a,b,c)a.item=c.itemData a.pos=c.pos print("yxw print ---- self.pos",a.pos)a:_initLayout()end S
+function(a,b,c)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.item=c.itemData a.pos=c.pos print("yxw print ---- self.pos",a.pos)a:_initLayout()end S
 [4730]=function(a,b,c)super.ctor(a,b,c)a.proxy=LegionCrossServerProxy:ins()a._data=g.databaseManager.clanIconReader:
 getAllIds()a:init()end S[4731]=function(a,b,c)if type(c)~="table"or#c==0 then return 1,nil end for d,e in ipairs(c)do if b==e["id"]then return d,e["id"]end end return 1,
 c[1]["id"]end S[4732]=function(a,b,c)local d=g.mainData.heroFormationData.formationBookInfo:isIdOpen(b)if(c and not d)
@@ -340,7 +340,7 @@ NOTE_TKCEREMONY_EXP_CHG,a.setDataToUI,a)regNotification(g.noteConst.NOTE_TKCEREM
 4754]=function(a)regNotification(g.noteConst.RANKLIST_SELECT_TAB,a._onSelectTab,a)regNotification(g.noteConst.
 RANKLIST_SELECTED_USER,a.updateHeroInfo,a)regNotification(g.noteConst.NOTE_RANKLIST_SELECTED,a.updateSelectIndex,a)end S
 [4755]=function(a)super.ctor(a)a.attrMap={}a.outputMap={}a.dressStoryMap={}a.dressStoryMapRecord={}a.giftMap={}a.
-attrList_giftAddAll={}end S[4756]=function(a)super.ctor(a)a.proxy=Act4YearMissionProxy:ins()a:initLayout()a:addNoter()a.
+attrList_giftAddAll={}end S[4756]=function(a)super.ctor(a)if not(g.mainData and g.mainData.act4YearMissionData and g.mainData.act4YearMissionData:getDbConfig())then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=Act4YearMissionProxy:ins()a:initLayout()a:addNoter()a.
 proxy:checkDataAvialable(function(...)a:dataReady()end)end S[4757]=function(a)for b,c in pairs(a.item_list)do c:dispose(
 )end a.item_list=nil a._proxy=nil a.panel:removeFromParentAndCleanup(true)super.dispose(a)end S[4758]=function(a)for b=1
 ,g.mainData.collectionData.box_diff do if a["box"..b]then a["box"..b]:removeFromParentAndCleanup(true)a["box"..b]=nil
@@ -416,7 +416,7 @@ priceTypeConst.ITEM,e,1}end return c end S[4808]=function(a,b)local c={}for d,e 
 dbShopItem.ware_tabs==b then table.insert(c,e)end end return c end S[4809]=function(a,b,c)a._fight_is_success=false
 local d=CopyAccountDto:new()d.type=CopyAccountDto.TYPE_KING_ROAD g.moduleManager.open(g.panelNameConst.copyFailPanel,{
 dto=d})end S[4810]=function(a,b,c)g.network:sendMsg(a:eliteAttackResultMethodName(),function(c,d)a:onEliteAttackSuccess(
-c,d,b)end,{a.index,c})end S[4811]=function(a,b,c)super.ctor(a)a.canBuyTimes=c.maxTimes a.getCostHandler=c.getCostHandler
+c,d,b)end,{a.index,c})end S[4811]=function(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.canBuyTimes=c.maxTimes a.getCostHandler=c.getCostHandler
 a.confirmHandler=c.confirmHandler a.tmpData={}a:init()end S[4812]=function(a,b,c)super.ctor(a,b)a.data=c a.proxy=a:
 getProxy()a.proxy:checkDataAvialable(function()a:dataReady()end)end S[4813]=function(a,b,c)super.ctor(a,b,c)a.proxy=a.
 DotaProxy:ins()a.proxy:checkDataAvialable(function(...)a:dataReady()end)end S[4814]=function(a,b,c)for d,e in pairs(b)do
@@ -527,8 +527,8 @@ function(a,b)local c=function(b)a:handlerFightResult(b)end local d=b.fightReport
 aventureFightEnd(e,d,c)end S[4888]=function(a,b)local c=function(b)if b=="ok"then a:win()elseif b=="fail"then a:fail()
 end end a.proxy:eliteAttackSuccess(c,b.fightReport)end S[4889]=function(a,b)local c=function(b)if b=="ok"then a:win()
 elseif b=="fail"then a:fail()end end a.proxy:purgatoryAttackSuccess(c,b.fightReport)end S[4890]=function(a,b,c)super.
-ctor(a)a._item_money=c.item_money a._item_name=c.item_name a._item_num=c.item_num a._cb=c.cb a:initlayout()end S[4891]=
-function(a,b,c)super.ctor(a)a.id=c a.item=g.mainData.generalBookData:getItemById(c)a.proxy=GeneralBookProxy:ins()a:
+ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._item_money=c.item_money a._item_name=c.item_name a._item_num=c.item_num a._cb=c.cb a:initlayout()end S[4891]=
+function(a,b,c)super.ctor(a)if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.id=c a.item=g.mainData.generalBookData:getItemById(c)if not a.item then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=GeneralBookProxy:ins()a:
 dataReady()end S[4892]=function(a,b,c)if b and c then for d,e in pairs(b)do if e["guild_id"]and tonumber(e["guild_id"])
 ==tonumber(c)then return d end end end end S[4893]=function(a,b,c)local d,e d=a:taskListState(b)e=a:taskListState(c)if d
 ==e then return b.id<c.id else return d<e end end S[4894]=function(a,b,c)local d=Label:create()d:setColor(b)d:
@@ -623,8 +623,8 @@ _proxy=CleanBattleBossProxy:ins()a._dataClass=g.mainData.cleanBattleBossData a._
 dataReady()end S[4957]=function(a,b,c)super.ctor(a)a:initLayout()a:initList()a.data=c or{}a._listViewAdapter:resetData(a
 .data)a:setOutSideClose(true)end S[4958]=function(a,b,c)super.ctor(a)g.mainData.actDoubleGiftData:resetState()a.proxy=
 ActDoubleGiftProxy:ins()a.proxy:checkDataAvialable(function()a:dataReady()end)end S[4959]=function(a,b,c)super.ctor(a,b)
-a.heroInfo=c a.armInfo=a.heroInfo:getArmInfo()a:initLayout()a:setOutSideClose(true)a:regNote()end S[4960]=function(a,b,c
-)super.ctor(a,b,c)a._dataClass=g.mainData.cleanBattleBossData a._data=c a.itemIcon=nil a:initlayout()a:setData(c)end S[
+a.heroInfo=c or(g.mainData and g.mainData.herosData and g.mainData.herosData:getMajorHeroInfo())if type(a.heroInfo)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.armInfo=a.heroInfo:getArmInfo()a:initLayout()a:setOutSideClose(true)a:regNote()end S[4960]=function(a,b,c
+)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()end return end a._dataClass=g.mainData.cleanBattleBossData a._data=c a.itemIcon=nil a:initlayout()a:setData(c)end S[
 4961]=function(a,b,c)if a.mContext[b]~=nil then Logger.showFatal(string.format("callback:%s already exits",b))return end
 a.mContext[b]={c,{},true}end S[4962]=function(a,b,c)if c then a._lastRobTime=g.timeManager:getServerTime()end local d=a.
 _remainNum.rob a._remainNum.rob=d+b sendNotification(g.noteConst.NOTE_LEGION_CROSS_FREIGHT_REFRESH_DAILY_REMAINNUM)end S
@@ -636,7 +636,7 @@ getUIByName("Label_name"):setText(c["name"])a:addEffect(b,c["effect_name"],d)ret
 CS_FRIEND_PRESENT_ENERGY,d,{b})end S[4967]=function(a,b,c,d)g.network:sendMsg(a:openGridmethodName(),function(c,e)a:
 onOpenGrid(c,e,b,d)end,{c,b})end S[4968]=function(a,b,c,d)local e=function(b,c)a:onGetOtherPositionInfo(b,c)d(b)end g.
 network:sendMsg("unify.getFormationInfo",e,{b,c})end S[4969]=function(a,b,c,d,e)if b then b={exp=0,level=1,pos=0,star=0}
-e:setData(b)if d then d()end end end S[4970]=function(a,b,...)super.ctor(a)local c={...}a._data=c[1]a._proxy=
+e:setData(b)if d then d()end end end S[4970]=function(a,b,...)super.ctor(a)local c={...}if type(c[1])~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=c[1]a._proxy=
 LegionCrossServerMemberProxy:ins()a:initLayout()a:setOutSideClose(true)end S[4971]=function(a,b,...)super.ctor(a,b,...)a
 .panel=g.baseJsonUI:new("UI_chat_mainItem")a:addChild(a.panel)a.visible=true a:initUI()end S[4972]=function(a)a.
 _bgSprite=CopyBgSprite:new()a._bgPanel:addChild(a._bgSprite)a._bgSprite:resetData(a._copyDto.chapterId)a._bgSprite:
@@ -701,7 +701,7 @@ a.uiAdapter=a:getUIAdapter(b)end S[5011]=function(a,b)local c=g.mainData.legionC
 ipairs(a.rank_list[b])do if c==e.cross_guild_id then e.rank=d return e end end end S[5012]=function(a,b)local c=function
 (b)if b=="fail"then a:fail()elseif b=="ok"then a:win()end end a.proxy:normalAttackResult(c,b.fightReport,true)end S[5013
 ]=function(a,b)local c={b,a.arm.giftMap_darkGold[b]}g.moduleManager.open(g.panelNameConst.armDarkGoldAttrPanel,{rank=b,
-arm=a.arm,darkGold_gift=c})end S[5014]=function(a,b,c)super.ctor(a)a._chapterDto=c["chapterDto"]a._box_index=c[
+arm=a.arm,darkGold_gift=c})end S[5014]=function(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._chapterDto=c["chapterDto"]a._box_index=c[
 "boxIndex"]a._call_back=c["cb"]a:initLayout()a:setOutSideClose(true)end S[5015]=function(a,b,c)super.ctor(a)a.htid=nil a
 .book_id=nil a:addNote()a:initLayout()a:initButtonQiehuan()a:initListView()a:refreshUI()end S[5016]=function(a,b,c)super
 .ctor(a)a.proxy=CollectionProxy:ins()a:loadRes()a:initlayout()a:addNoter()a:refreshUI("init")a:panelReady()end S[5017]=
@@ -803,7 +803,7 @@ c=b["data"]if(c["yanWuPos"])then local d=a:getSlot(c["yanWuPos"])d:addItem(c)end
 getRowById(c["prototype_id"])a:_initSkill(d)a:addArmature(c["prototype_id"])end S[5076]=function(a,b)local c=g.mainData.
 bagData:getGodArms()if not c then return false end for d,e in ipairs(c)do if e.dbItem.id==b then return true end end
 return false end S[5077]=function(a,b)local c={}for d=1,4 do local e=math.random(#b)table.insert(c,b[e])table.remove(b,e
-)end return c end S[5078]=function(a,b,c)super.ctor(a)a._proxy=LegionCrossFreightProxy:ins()a._dataClass=g.mainData.
+)end return c end S[5078]=function(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=LegionCrossFreightProxy:ins()a._dataClass=g.mainData.
 legionCrossFreightData a._tempWidgetTable={}a._reward=c.reward a:dataReady()end S[5079]=function(a,b,c)if c==
 TOUCH_EVENT_ENDED then AudioEngine.playEffectByID(g.soundConst.SOUND_CHAT_SEND_BTN)g.moduleManager.open(g.panelNameConst
 .godAnimalMainPanel,{item=a.data,["is_other_view"]=true})end end S[5080]=function(a,b,c)if#b<=0 then return end g.
@@ -894,8 +894,8 @@ return 0 end S[5131]=function(a,b)local c=function(...)a:removeFightBeginUI()b()
 PVPFightStartUI:new(d)a:addWidget(a.ui)end S[5132]=function(a,b)local c=1 local d=a._configDbReader:getRowById(1).
 passenger_limitNum if d[tonumber(b)]then c=d[tonumber(b)][2]else c=1 end return c end S[5133]=function(a,b,c)a.listTemp[
 b]=c a.mapTemp={}for d,e in pairs(a.listTemp)do a.mapTemp[e]=true end sendNotification(g.noteConst.
-FORMATION_SET_ATTACK_SEQ)end S[5134]=function(a,b,c)super.ctor(a,b)a.item=c a.proxy=PloyProxy:ins()a:_initLayout()a:
-setOutSideClose(true)a:update()a:regNoter()end S[5135]=function(a,b,c)super.ctor(a,b,c)a._type=c.type a._data=c.data a.
+FORMATION_SET_ATTACK_SEQ)end S[5134]=function(a,b,c)super.ctor(a,b)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.item=c a.proxy=PloyProxy:ins()a:_initLayout()a:
+setOutSideClose(true)a:update()a:regNoter()end S[5135]=function(a,b,c)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._type=c.type a._data=c.data a.
 _fixNum=c.fixNum or 0 a:regNote()a:_initLayout()end S[5136]=function(a,b,c)super.setData(a,b,c)a.id=b a.item=g.mainData.
 ployData.ployItemMap[b]a.level=a.item.progress_level a:setStatus()end S[5137]=function(a,b,c)if not c then return b end
 local d={}for e,f in ipairs(b)do if f.dbItem.position~=c then table.insert(d,f)end end return d end S[5138]=function(a,b
@@ -966,9 +966,9 @@ clearIcon()a.icon_list={}a:setId(c)a:setAttrs()a:showPanelAttr(b["isAttrMode"])e
 tiledUtil:simplreCoorToKey(b)if a._itemsData[c]then a._itemsData[c]:dispose()a._itemsData[c]=nil end a.mapObjectsDto:
 removeTileObjectByCoorId(c)end S[5181]=function(a,b,c)a:addDataToList(a._search_list,b.data)a._all_search_num=tonumber(b
 .count)a._search_Offset=tonumber(b.offset)+LegionCrossServerConst.PGGE_REQUEST_NUM sendNotification(g.netConst.
-CS_LEGION_CROSS_SERVER_SEARCHGUILD)end S[5182]=function(a,b,c)super.ctor(a,b)a._choose1=false a._choose2=false a._proxy=
+CS_LEGION_CROSS_SERVER_SEARCHGUILD)end S[5182]=function(a,b,c)super.ctor(a,b)local htd=g.mainData.actHeroesTreasureData:getHeroesTreasureData()if type(htd)~="table"or not htd[2]or not htd[3]then if a.abortCtor then a:abortCtor()end return end a._choose1=false a._choose2=false a._proxy=
 ActHeroesTreasureProxy:ins()a:initLayout()a:_initData(c)a:setOutSideClose(true)end S[5183]=function(a,b,c)super.ctor(a,b
-,c)a.data=c a._proxy=SuperMapMapProxy:ins()a:initLayput()a:setData()AudioEngine.playEffectByID(g.soundConst.
+,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()end return end a.data=c a._proxy=SuperMapMapProxy:ins()a:initLayput()a:setData()AudioEngine.playEffectByID(g.soundConst.
 SOUND_TX_SL_SHENGLIMIANBAN)end S[5184]=function(a,b,c)super.setData(a,b,c)a._data=b a._index=c a.img_sign:setVisible(a.
 proxy.itemChoose.index==a._index)a:addItemIcon(b)end S[5185]=function(a,b,c)local d=FormationSlot:new()d:regUI(b)d:
 setIndex(c)d.image_frame=a.panel:getUIByName("Image_frame"..c)d.image_frame:setVisible(false)return d end S[5186]=
@@ -1055,7 +1055,7 @@ img:loadTexture(b)a._container:addChild(img)img:setAnchorPoint(ccp(0.5,0.5))img:
 5244]=function(a,b,c)super.ctor(a)a._proxy=ActivitySecretPassProxy:ins()a._dataClass=g.mainData.activitySecretPassData a
 ._tempWidgetTable={}a._timeAdapter=nil a._listView=nil a:dataReady()end S[5245]=function(a,b,c)super.ctor(a)a._proxy=
 CleanBattleBossProxy:ins()a._dataClass=g.mainData.cleanBattleBossData a._tempWidgetTable={}a._listView=nil a.
-_timeAdapter=nil a:dataReady()end S[5246]=function(a,b,c)super.ctor(a,b,c)a.item=c["item"]or c[1]a.attr_add=c["attr_add"
+_timeAdapter=nil a:dataReady()end S[5246]=function(a,b,c)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.item=c["item"]or c[1]a.attr_add=c["attr_add"
 ]a.proxy=GodArmProxy:ins()a:dataReady()end S[5247]=function(a,b,c)local d=HeroFormationInfo:new()d:init(b)FormationProxy
 :ins().heroFormationInfo=d g.moduleManager.open(g.sceneNameConst.formationSceneOther,{["ban_touch_all"]=true},true)end S
 [5248]=function(a,b,c)local d={x=b._x-c._x,y=b._y-c._y}return math.sqrt(d.x*d.x+d.y*d.y)end S[5249]=function(a,b,c)local

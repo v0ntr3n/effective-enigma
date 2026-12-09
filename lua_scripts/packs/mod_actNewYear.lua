@@ -10,7 +10,7 @@ createIconByTable(b,g.priceTypeConst.TYPE_5,true,g.priceTypeConst.TIPS_TYPE_CLIC
 SOUND_CHAT_SEND_BTN)a:addChild(d)d:setPosition(ccp(0,10))super.setData(a,b,c)end _B(_M,"initLayout",212)end)_R(
 "game/modules/actNewYear/ActCheckNewYearPanel",function(...)module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"ActCheckNewYearCell=_RM"actNewYear.ActCheckNewYearCell"function ctor(a)super.ctor(a)a.db=g.
-festivalManager:getDb(g.festivalConst.ACTIVITY_NEWYEAR)a:initlayout()a:initList()a:setOutSideClose(true)end _B(_M,"dispose",
+festivalManager:getDb(g.festivalConst.ACTIVITY_NEWYEAR)if not a.db then a:abortCtor()return end a:initlayout()a:initList()a:setOutSideClose(true)end _B(_M,"dispose",
 224)function getName(a)return g.panelNameConst.actCheckNewYearPanel end function initlayout(a)a.panel=g.baseJsonUI:new(
 "UI_activity_newYear_check")a:addWidget(a.panel)a.ListView_list=a.panel:getUIByName("ListView_word")end function initList(a)a
 ._listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.ListView_list,ActCheckNewYearCell,50,5,1,440,0)
@@ -104,7 +104,7 @@ festivalConst.ACTIVITY_NEWYEAR)then return false end a.db=g.festivalManager:getD
 db:getRowById(1)for c,d in ipairs(b["number"])do if d<=a:getCurNum()then if not a:getBoxInfo()[tostring(c)]then return true
 end end end return false end end)_R("game/modules/actNewYear/ActNewYearRewardPanel",function(...)module(...,_SU"BasePanel",
 _PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ActCheckNewYearItemCell=_RM
-"actNewYear.ActCheckNewYearItemCell"ActNewYearProxy=_RM"actNewYear.ActNewYearProxy"function ctor(a,b,c)super.ctor(a,b,c)a.
+"actNewYear.ActCheckNewYearItemCell"ActNewYearProxy=_RM"actNewYear.ActNewYearProxy"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 proxy=ActNewYearProxy:ins()a.type=c["type"]a.info=c["info"]a.id=c["info"]["id"]a.score=c["info"]["score"]a.reward=c["info"][
 "reward"]a.cbFun=c["cb"]a:initlayout()a:initList()a:setBtnState()a:setOutSideClose(true)end _B(_M,"dispose",965)function
 getName(a)return g.panelNameConst.actNewYearRewardPanel end function initlayout(a)a.panel=g.baseJsonUI:new(

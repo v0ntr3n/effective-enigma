@@ -45,7 +45,7 @@ SoulSkillProxy=_RM"soulSkill.SoulSkillProxy"AttrSoulSkillCheckCellDetail=_RM
 "soulSkill.component.AttrSoulSkillCheckCellDetail"AttrSoulSkillCheckCellSuit=_RM
 "soulSkill.component.AttrSoulSkillCheckCellSuit"AttrSoulSkillCheckCellSuitSkill=_RM
 "soulSkill.component.AttrSoulSkillCheckCellSuitSkill"SoulSkillItemIcon=_RS"itemIcon.SoulSkillItemIcon"function getName(a)
-return g.panelNameConst.soulSkillPreviewPanel end _B(_M,"dispose",224)function ctor(a,b,c)super.ctor(a,b)a.item=c a.proxy=
+return g.panelNameConst.soulSkillPreviewPanel end _B(_M,"dispose",224)function ctor(a,b,c)super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.item=c a.proxy=
 SoulSkillProxy:ins()a:_initLayout()a:_initUp()a:_initInfo()a:setOutSideClose(true)end function _initLayout(a)a.panel=g.
 baseJsonUI:new("UI_soul_skill_check_soul_skill")a:addWidget(a.panel)a.listView=a.panel:getUIByName(
 "ListView_check_soul_skill")a.imgIcon=a.panel:getUIByName("Image_icon")a.lblName=a.panel:getUIByName("Label_name")a.lblSeat=a
@@ -122,7 +122,7 @@ panelNameConst.soulSkillPreviewPanel,a._item)end)end function _update(a)a._image
 .itemIconSizeTypeConst.ITEM_ICON_TYPE_80)a.imageIcon:addChild(a._icon)a._icon:showLevelStarAwake()else a._icon:
 removeFromParentAndCleanup(true)a._icon=nil a:createIcon(b)end end _B(_M,"setChosen",929,"dispose",3070,"_creatIconPlus",5158
 )end)_R("game/modules/soulSkill/SoulSkillSelectPanel",function(...)module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=
-_RU"ListViewWithBaseCellAdapter"SoulSkillSelectCell=_RM"soulSkill.SoulSkillSelectCell"function ctor(a,b,c)super.ctor(a,b)a.
+_RU"ListViewWithBaseCellAdapter"SoulSkillSelectCell=_RM"soulSkill.SoulSkillSelectCell"function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 need=c.need or{}a.ban=c.ban a.isMustNew=c.isMustNew a.need.num=a.need.num or 1 a._cb=c.cb a:initLayout()a:setOutSideClose(
 true)a.chosenNum=0 a:regNoter()end function regNoter(a)regNotification(g.noteConst.NOTE_SOUL_SKILL_CELL_SELECT,a.onSelect,a)
 end function unregNoter(a)removeNotification(g.noteConst.NOTE_SOUL_SKILL_CELL_SELECT,a)end function getName(a)return g.
@@ -320,7 +320,7 @@ SoulSkillAwakeItem=_RM"soulSkill.soulSkillCheck.SoulSkillAwakeItem"AttrSoulSkill
 "soulSkill.component.AttrSoulSkillCheckCellSuitSkill"SoulSkillItemIcon=_RS"itemIcon.SoulSkillItemIcon"TAB_INFO=1 TAB_LEVEL=2
 TAB_STAR=3 TAB_AWAKE=4 function getName(a)return g.panelNameConst.soulSkillCheckPanel end function dispose(a)a:unregNoter()
 for b=TAB_LEVEL,TAB_AWAKE do if a.spriteMap[b]then a.spriteMap[b]:dispose()end end super.dispose(a)end function ctor(a,b,c)
-super.ctor(a,b)a.item=c a.proxy=SoulSkillProxy:ins()a:_initLayout()a:_initButtons()a:_initUp()a:_initInfo()a:setOutSideClose(
+super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.item=c a.proxy=SoulSkillProxy:ins()a:_initLayout()a:_initButtons()a:_initUp()a:_initInfo()a:setOutSideClose(
 true)a:regNoter()end function regNoter(a)regNotification(g.noteConst.NOTE_SOUL_SKILL_UPDATE,a.onUpdate,a)end function
 unregNoter(a)removeNotification(g.noteConst.NOTE_SOUL_SKILL_UPDATE,a)end function _initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_soul_skill_base_check")a:addWidget(a.panel)a.panel:setTouchEnabled(false)a.panel:addEvent(a:_creatEventTb())a.panel:

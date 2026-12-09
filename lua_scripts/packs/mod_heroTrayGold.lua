@@ -41,7 +41,7 @@ getFormationTrayGoldGiftNum(a.gift)a.labelLimitNum:setText(d.."/"..c)if d>c then
 ))else a.labelLimitNum:setColor(ccc3(0x2f,0xf1,0x35))end end function getName(a)return g.panelNameConst.
 heroTrayGoldGiftDetailPanel end end)_R("game/modules/heroTrayGold/HeroTrayGoldGiftPanel",function(...)module(...,_SU
 "BasePanel",_PS)HeroProxy=_RM"hero.HeroProxy"FormationTipUtil=_RM"heroFormation.FormationTipUtil"_B(_M,"dispose",224)function
-ctor(a,b,c)super.ctor(a,b,c)a.heroInfo=c[1]a.preview=c[2]a.proxy=HeroProxy:ins()a.indexTab=a.heroInfo.record.trayGold_gift a:
+ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.heroInfo=c[1]a.preview=c[2]a.proxy=HeroProxy:ins()a.indexTab=a.heroInfo.record.trayGold_gift a:
 initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new("UI_hero_traygold_gift")a:addWidget(a.panel)a.listView=a.panel
 :getUIByName("ListView_85")a.labelPoint=a.panel:getUIByName("Label_giftpoint")a.panel:getUIByName("Panel_top"):
 setTouchEnabled(false)a.panelGift=g.baseJsonUI:new("UI_hero_traygold_gift_cell")a.listView:pushBackCustomItem(a.panelGift)g.

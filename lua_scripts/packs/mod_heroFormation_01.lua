@@ -497,7 +497,7 @@ adapterPosition(pos,false)if guideDto.isLock then g.guideUIManager:lockScreen(po
 isBlackBg then g.guideUIManager:setBlack(pos,_size.width/2,_size.height/2)end end g.guideUIManager:showGuideFrame(pos,_size.
 width/2,_size.height/2)end function guideClear(self)self._guideDto=nil end end end,true)_R(
 "game/modules/heroFormation/FormationDetailViewEquipPanel",function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)
-super.ctor(a)a.callback_strength=c["callback_strength"]a.callback_armMaster=c["callback_armMaster"]a.callback_addArms=c[
+super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.callback_strength=c["callback_strength"]a.callback_armMaster=c["callback_armMaster"]a.callback_addArms=c[
 "callback_addArms"]a.callback_close=c["callback_close"]a.heroInfo=c["heroInfo"]a:initLayout()a:setOutSideClose(true,true,true
 )end function initLayout(a)a.panel=g.baseJsonUI:new("UI_heroFormation_hero3_equip_cell")a:addWidget(a.panel)a.panel:addEvent(
 a:createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())a.image_armMasterRed=a.panel:getUIByName(
@@ -793,7 +793,7 @@ local c=b["data"]if c then local d=c["item"]local e=function()local b=a.sure_bac
 protection_id,e)end end end function getName(a)return g.panelNameConst.godAnimalChoosePanel end end)_R(
 "game/modules/heroFormation/HeroAuraDetailPanel",function(...)module(...,_SU"BasePanel",_PS)HeroAuraDetailCell=_RM
 "heroFormation.component.HeroAuraDetailCell"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"function ctor(a,b,c)
-super.ctor(a)a.aura_id=c a:initLayout()a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new(
+super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.aura_id=c a:initLayout()a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_heroFormation_aura_group")a:addWidget(a.panel)a.listView_hero=a.panel:getUIByName("ListView_hero")a._listViewAdapter=
 ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.listView_hero,HeroAuraDetailCell,105,10,1,204,0)a.label_title=a.
 panel:getUIByName("Label_tilte")a:refreshPanel()end function refreshPanel(a)local b=g.databaseManager.heroAuraReader:
@@ -816,7 +816,7 @@ local c=ImageView:create()c:setAnchorPoint(CCPoint(0,0))c:setPosition(ccp(-80,-2
 "listViewAdapter.listViewWithTitleLineAdapter.ListViewWithTitleLineAdapter"HeroChooseItem=_RM
 "heroFormation.component.HeroChooseItem"HeroUtil=_RM"hero.HeroUtil"FormationProxy=_RM"formation.FormationProxy"
 ArmSelectTitleItem=_RM"arm.ArmSelectTitleItem"ListViewTitleDto=_RS"ListViewTitleDto"TYPE_ON_FORMATION=1 TYPE_PARTNER=2
-TYPE_BUDDY=3 titleCellHeight=30 function ctor(a,b,c)super.ctor(a)a.type=c[1]a.pos=c[2]if(a.type==TYPE_ON_FORMATION)then a.
+TYPE_BUDDY=3 titleCellHeight=30 function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.type=c[1]a.pos=c[2]if(a.type==TYPE_ON_FORMATION)then a.
 heroInfo_source=g.mainData.heroFormationData:getHeroInfo(a.pos)elseif(a.type==TYPE_PARTNER)then a.heroInfo_source=g.mainData.
 heroFormationData:getPartnerHeroInfo(a.pos)elseif(a.type==TYPE_BUDDY)then a.heroInfo_source=g.mainData.heroFormationData:
 getBuddyHeroInfo(a.pos)end a.proxy=FormationProxy:ins()a.proxy:checkDataAvialable(function()a:dataReady()end)end function
@@ -858,7 +858,7 @@ then g.guideUIManager:setBlack(i,h.width/2,h.height/2)end end g.guideUIManager:s
 runAction(CCSequence:createWithTwoActions(c,d))end end _B(_M,"guideClear",108)end)_R(
 "game/modules/heroFormation/HeroConditionUnionPanel",function(...)module(...,_SU"BasePanel",_PS)HeroConditionUnionCell=_RM
 "heroFormation.component.HeroConditionUnionCell"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"function ctor(a,b
-,c)super.ctor(a)a.union_id=c a:initLayout()a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new(
+,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.union_id=c a:initLayout()a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_heroFormation_union_group")a:addWidget(a.panel)a.listView_hero=a.panel:getUIByName("ListView_hero")a._listViewAdapter=
 ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.listView_hero,HeroConditionUnionCell,105,10,1,204,0)a.label_title
 =a.panel:getUIByName("Label_tilte")a:refreshPanel()end function refreshPanel(a)local b=g.databaseManager.heroUnionReader:
@@ -896,7 +896,7 @@ priceTypeConst.GOLD}resourcesUIMap[PAGE_PROGRESS]={g.priceTypeConst.COPPER,g.pri
 }}resourcesUIMap[PAGE_DENSITY]={g.priceTypeConst.COPPER,g.priceTypeConst.GOLD,{g.priceTypeConst.ITEM,g.priceTypeConst.
 ITEM_STAR_ID}}resourcesUIMap[PAGE_GUIDE]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}resourcesUIMap[
 PAGE_EVALUATE]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}resourcesUIMap[PAGE_WASH]={g.priceTypeConst
-.GOLD,15,{g.priceTypeConst.ITEM,10030},{g.priceTypeConst.ITEM,19070}}function ctor(self,options,args)super.ctor(self)g.
+.GOLD,15,{g.priceTypeConst.ITEM,10030},{g.priceTypeConst.ITEM,19070}}function ctor(self,options,args)super.ctor(self)if type(args)~="table"or not args[1]then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end g.
 bezierGrainUtil:clearAll()self.adapterInsMap={}local hid=args[1]self.type=args[2]or TYPE_DEFAULT self.page=args[3]or
 PAGE_INFO self.partnerPos=args[5]self.is_show_only_page_info=args["is_show_only_page_info"]or false self.bg_path=args[
 "bg_path"]self.guideToMainScene=nil self.motion_id_map={}self:loadRes()self:initQueue(args[4],hid)self:regNote()self:
@@ -1184,7 +1184,7 @@ _guideDto)end function addGuideTimer(self)local time=3 local function delayTimeC
 CCSequence:createWithTwoActions(CCDelayTime:create(time),CCCallFunc:create(delayTimeCb))self._guideAction=self:runAction(
 guideAction)end function guideClear(self)self._guideDto=nil end end end,true)_R(
 "game/modules/heroFormation/HeroEvaluateInputPanel",function(...)module(...,_SU"BasePanel",_PS)HeroProxy=_RM"hero.HeroProxy"
-EditBox=_RU"EditBox"maxLength=40 function ctor(a,b,c)super.ctor(a)a.htid=c["htid"]a.callback=c["callback"]a.proxy=HeroProxy:
+EditBox=_RU"EditBox"maxLength=40 function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.htid=c["htid"]a.callback=c["callback"]a.proxy=HeroProxy:
 ins()a:initLayout()a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new("UI_heroDetail_shuru")a:
 addWidget(a.panel)a.panel:getUIByName("Image_bg"):setTouchEnabled(true)a.panel:getUIByName("Label_content"):setVisible(false)
 a.panel:getUIByName("Button_send"):enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,true)a.panel:getUIByName("Button_send"):
@@ -1203,7 +1203,7 @@ a.callback)AudioEngine.playEffectByID(479)a:close()end _B(_M,"setTouchPriorityFo
 panelNameConst.heroEvaluateInput end end)_R("game/modules/heroFormation/HeroEvaluatePanel",function(...)module(...,_SU
 "BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"HeroEvaluateItem=_RM
 "heroFormation.component.HeroEvaluateItem"HeroIcon=_RM"heroUnion.component.HeroIcon"EditBox=_RU"EditBox"HeroProxy=_RM
-"hero.HeroProxy"function ctor(a,b,c)super.ctor(a)a.htid=c a.record=g.databaseManager.heroReader:getRowById(a.htid)a.
+"hero.HeroProxy"function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.htid=c a.record=g.databaseManager.heroReader:getRowById(a.htid)a.
 char_limit=g.databaseManager.currentConfigReader:getConfig()["evaluate_char_limit"]a.proxy=HeroProxy:ins()a:initLayout()a:
 setOutSideClose(true)a.proxy:sendGetHeroEvaluate(a.htid,function(b)b["praiseEids"]=toarray(b["praiseEids"])a:dataReady(b)end)
 end function initLayout(a)a.panel=g.baseJsonUI:new("UI_heroDetail_evaluate")local p29=UIHelper:seekWidgetByName(a.panel,
@@ -1228,7 +1228,7 @@ setMaxLength(a.char_limit)a.inputBox:setInputMode(kEditBoxInputModeSingleLine)a.
 kKeyboardReturnTypeSend)a.inputBox:setTouchPriority(a:getTouchPriority())a.panel:getUIByName("Image_inputBg"):addNode(a.
 inputBox)end _B(_M,"setTouchPriorityForSelf",3734)function getName(a)return g.panelNameConst.heroEvaluate end end)_R(
 "game/modules/heroFormation/HeroUnionPanel",function(...)module(...,_SU"BasePanel",_PS)AttrItemUnionItem=_RM
-"heroFormation.component.attr.AttrItemUnionItem"HeroUtil=_RM"hero.HeroUtil"function ctor(a,b,c)super.ctor(a)a.heroInfo=c a:
+"heroFormation.component.attr.AttrItemUnionItem"HeroUtil=_RM"hero.HeroUtil"function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.heroInfo=c a:
 initLayout()a:setOutSideClose(true)g.guideManager:register(a)end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_heroFormation_unionPop")a:addWidget(a.panel)a.listView=a.panel:getUIByName("ListView_1")a:updateContent()end function
 updateContent(a)local b=a.heroInfo:getUnionInfo()local c=b["union_hero_list"]local d=#c for e=1,d do local f=
@@ -1760,7 +1760,7 @@ DialogTyper=_RU"LabelTyperDecorate"LihuiSprite=_RU"lihui.LihuiSprite"FrameRate=6
 "heroProgress/baowuhuodeTX_up"baowuhuodeTX_down="heroProgress/baowuhuodeTX_down"jinjiechenggong_guangTX=
 "heroProgress/jinjiechenggong_guangTX"jinjiechenggong_hengfuguangTX_1="heroProgress/jinjiechenggong_hengfuguangTX_1"
 jinjiechenggong_hengfuguangTX_2="heroProgress/jinjiechenggong_hengfuguangTX_2"tianfujiesuoTX="heroProgress/tianfujiesuoTX"
-function ctor(a,b,c)super.ctor(a)a:parseArgs(c)a:loadRes()a:initLayout()a:updateValue()a:playEffect()a:playAction()a:
+function ctor(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:parseArgs(c)if a._closedDuringCtor then return end a:loadRes()a:initLayout()a:updateValue()a:playEffect()a:playAction()a:
 playAction12()if(a.heroInfo and a.heroInfo["record"]["lh_id"])then a:addLihuiSprite()a.image_shadow:stopAllActions()a.
 image_shadow:setVisible(false)else a:addArmatureFirst()a:addArmature()a:addArmatureShadow()end a:addSound()g.guideManager:
 register(a)end function parseArgs(a,b)a.heroInfo=b end function loadRes(a)g.assetManager:loadRes(tianfujiesuoTX)g.
@@ -2145,7 +2145,7 @@ _lb_tips=a.panel:getUIByName("Label_tips3")local b=""if a.cost_type==1 then b=la
 a._lb_tips:setText(b)end _B(_M,"createEventTable",5222,"onImageBgChoose",3440,"onButtonUse",801,"createTabSound",533)function
 getName(a)return g.panelNameConst.heroWashAutoAlertPanel end end)_R(
 "game/modules/heroFormation/component/HeroWashAutoResultPanel",function()return function(...)module(...,seeall("ui.BasePanel"
-),package.seeall)function ctor(self,options,args)super.ctor(self)self.ret=args self:initLayout()self:setOutSideClose(true)end
+),package.seeall)function ctor(self,options,args)super.ctor(self) if not args then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self.ret=args self:initLayout()self:setOutSideClose(true)end
 function initLayout(self)self.panel=g.baseJsonUI:new("UI_heroDetail_autowash_result")self:addWidget(self.panel)self.panel:
 getUIByName("Label_desc4"):setText(string.format(lang("translate_1025"),self.ret["washNum"]))self.panel:getUIByName(
 "Label_name"):setText(string.format(lang("translate_1025"),self.ret["washNum"]))local record=g.databaseManager.heroWashReader
@@ -2163,7 +2163,7 @@ getPriceIconPath(type))self["label_cost"..index]:setText(num)end end end functio
 washData["per_attr"]>0 then return string.format("%s%%",washData["per_attr"][1][2]/100)end end function getName(self)return g
 .panelNameConst.heroWashAutoResultPanel end end end,true)_R(
 "game/modules/heroFormation/component/HeroWashLuckyRewardTipsPanel",function(...)module(...,_SU"BasePanel",_PS)function ctor(
-a,b,c)super.ctor(a,b)a:_initLayout()local d=string.format(lang("translate_2818"),c.lucky,c.star[1],c.star[2])a._tips:setText(
+a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:_initLayout()local d=string.format(lang("translate_2818"),c.lucky,c.star[1],c.star[2])a._tips:setText(
 d)a._sureCb=c.cb a._isCanSure=c.available if not a._isCanSure then a._btnGet:setTouchEnabled(false)g.util:shader(a._btnGet,1,
 true)end a:setOutSideClose(true)end function _initLayout(a)a._layout=g.baseJsonUI:new(
 "UI_heroDetail_herowash_luckyReward_tips")a:addWidget(a._layout)a._layout:setTouchEnabled(false)a._layout:addEvent(a:

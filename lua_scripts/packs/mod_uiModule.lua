@@ -137,7 +137,7 @@ _playDefaultItemBurst(a)local b=function()local b=UIEffectUtil:playArmatureOnce(
 setScale(1.2)end UIEffectUtil:playFadeIn(a,1,15,b)end _B(_M,"setBtnVisible",36,"unregGuide",635,"nextGuide",833,"regGuide",
 634,"guideProcess",556,"_guideLogic",7382,"guideClear",108)end end,true)_R(
 "game/modules/uiModule/GainItemListInfoCustomPanel",function(...)module(...,_SM"uiModule.GainItemListInfoPanel",_PS)function
-ctor(a,b,c,d)super.super.ctor(a,b,c,d)a:setBlackBg(false,180)a:loadRes()a.bgLayer=a:createLayer()a.mainLayer=a:createLayer()a
+ctor(a,b,c,d)super.super.ctor(a,b,c,d) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:setBlackBg(false,180)a:loadRes()a.bgLayer=a:createLayer()a.mainLayer=a:createLayer()a
 .topLayer=a:createLayer()a:addWidget(a.bgLayer)a:addWidget(a.mainLayer)a:addWidget(a.topLayer)if c.items then a.specialID=c.
 id a._closeCb=c.closeCb if c and c.isBabelTowerItem then a.items=c.items else a.items=a:mergeRewards(c.items,d)end if c.
 noTouch then a.cell=GainItemCell else a.cell=GainItemCell end else a.items=a:mergeRewards(c,d)a.cell=GainItemCell end a.args=
@@ -146,7 +146,7 @@ c a:_initLayout()a:setBlackBg()for e,f in ipairs(a.items)do if f[1]==4 then LuaA
 "Image_gongxihuode":loadTexture(a.args.pic)end a:setOutSideClose(true,true)end function getName(a)return g.panelNameConst.
 gainItemListInfoCustomPanel end end)_R("game/modules/uiModule/GainItemListInfoPanel",function(...)module(...,_SM
 "uiModule.GainItemListBasePanel",_PS)GainItemCellNoTouch=_RM"uiModule.GainItemCellNoTouch"function ctor(a,b,c,d)super.ctor(a,
-b)a:setBlackBg(false,180)a:loadRes()a:_initBaseLayers()a.auto_close=c.auto_close a.close_time=c.close_time if c.items then a.
+b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:setBlackBg(false,180)a:loadRes()a:_initBaseLayers()a.auto_close=c.auto_close a.close_time=c.close_time if c.items then a.
 specialID=c["id"]a._closeCb=c["closeCb"]if c["isBabelTowerItem"]then a.items=c["items"]else a.items=a:mergeRewards(c["items"]
 ,d)end a.cell=c.noTouch and a.GainItemCellNoTouch or a.GainItemCell else a.items=a:mergeRewards(c,d)a.cell=a.GainItemCell end
 a:_initLayout()a:setBlackBg()a:_assertItemDataIds()end function startMotion(a)if a.auto_close then local b=a.close_time or 2
@@ -159,7 +159,7 @@ showItemsByStep(a,b,c,d)local e=function()a:_finishStepScroll(c)end local f=#b i
 performWithDelay(j,function()h(j)end,d*i)end local k=b[f]k:setVisible(false)g.util:performWithDelay(k,function()h(k)e()end,d*
 f)else e()end end function getName(a)return g.panelNameConst.gainItemListInfoPanel end function getGuideName(a)return
 "GainItemListInfoPanel"end end)_R("game/modules/uiModule/GainItemListInfoSpecialPanel",function(...)module(...,_SM
-"uiModule.GainItemListBasePanel",_PS)function ctor(a,b,c)super.ctor(a,b)a:loadRes()a:_initBaseLayers()if c.items then a.
+"uiModule.GainItemListBasePanel",_PS)function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:loadRes()a:_initBaseLayers()if c.items then a.
 specialID=c["id"]a._closeCb=c["closeCb"]a._isNotClick=c["isNotClick"]a.items=a:mergeRewards(c["items"])else a.items=a:
 mergeRewards(c)end a:_initLayout()a:setBlackBg()end function checkSpecialItem(a,b,c)if not a.specialID then c()return end
 local d=g.databaseManager.specialReader:getRowById(a.specialID)for e,f in ipairs(d["id_array"])do if b["data"][2]==f then
@@ -180,7 +180,7 @@ and d[1]==g.priceTypeConst.ITEM then return g.SDKUtil.showInAppComment()end end 
 "uiModule.GainItemListBasePanel",_PS)GainItemCell=_RM"uiModule.GainItemSpiritCell"zhanhunshilianchouTX_bao=
 "common/zhanhunshilianchouTX_bao"zhanhunshilianchouTX_zi="common/zhanhunshilianchouTX_zi"zhanhunshilianchouTX_cheng=
 "common/zhanhunshilianchouTX_cheng"_extraResList={zhanhunshilianchouTX_bao,zhanhunshilianchouTX_zi,zhanhunshilianchouTX_cheng
-,}function ctor(a,b,c)super.ctor(a,b)a._bottomTips=nil a:setBlackBg(false,180)a:loadRes()a:_initBaseLayers()a._isMotionEnd=
+,}function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._bottomTips=nil a:setBlackBg(false,180)a:loadRes()a:_initBaseLayers()a._isMotionEnd=
 false if c.items then a.specialID=c["id"]a._closeCb=c["closeCb"]a.items=a:mergeRewards(c["items"])else a.items=a:
 mergeRewards(c)end a:_initLayout(c["spend"],c["spend2"])a:setBlackBg()a:_assertItemDataIds()end local function
 createSpendTipLayout(a)local b=Layout:create()local c=Label:create()c:ignoreContentAdaptWithSize(true)c:setFontSize(26)c:
@@ -239,7 +239,7 @@ _effectSoundId=nil g.guideManager:unregister(a)super.dispose(a)end function remo
 "heroProgress/baowuhuodeTX_down")g.assetManager:removeRes("heroProgress/baowuhuodeTX_up")end function clearArmBigIcon(a)if a.
 _arm_big_icon then a._arm_big_icon:dispose()a._arm_big_icon:removeFromParentAndCleanup(true)end a._arm_big_icon=nil end
 function removeHeroArmature(a)if a._hero_armature then a._hero_armature:dispose()a._hero_armature:removeFromParentAndCleanup(
-true)a._hero_armature=nil end end function ctor(a,b,c)super.ctor(a)a:loadRes()a._type=c["type"]a._id=c["id"]a._call_back=c[
+true)a._hero_armature=nil end end function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:loadRes()a._type=c["type"]a._id=c["id"]a._call_back=c[
 "call_back"]a._hid=c["hid"]a._hide_btn=c["hide_btn"]a._number=c["number"]a:initLayout()end function showFinished(a)super.
 showFinished(a)if g.priceTypeConst.ITEM==a._type then if g.itemFactory:getItemTypeByTid(a._id)==g.itemConsts.
 ITEM_TYPE_COUNSELLOR then a:playCounsellorShowEffect()else a:playArmShowEffect()end elseif g.priceTypeConst.HERO==a._type
@@ -359,7 +359,7 @@ d or ccp(0,0)e=e or 0 local g=CCArmature:create(b)g:setPosition(d)local h=g:getA
 setMovementEventCallFunc(function(a,b,c)if 1==b then g:removeFromParentAndCleanup(true)if f then f()end end end)return g end
 end function guideProcess(a,b)a._guideDto=b a.btn_quit=a._panel:getUIByName("Button_quit")a.guideFlag=true a:_guideLogic(a.
 btn_quit)end _B(_M,"_guideLogic",7382,"guideClear",108)function getGuideName(a)return"GainSignalItemShowPanel"end end)_R(
-"game/modules/uiModule/ImageIntroductionPanel",function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a,b)
+"game/modules/uiModule/ImageIntroductionPanel",function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end 
 if not c then Logger.showFatal("未传说明数据")end a.initData=c a:_initLayout()a:updateCheckLayer()a:setOutSideClose(
 true)end function _initLayout(a)a.panel=g.baseJsonUI:new("UI_current_imageIntroduction")a:addWidget(a.panel)a.title=a.panel:
 getUIByName("Label_title")a.introImg=a.panel:getUIByName("Image_introduction")a.leftBtn=a.panel:getUIByName("Button_left")a.
@@ -373,7 +373,7 @@ index==a.configData.total_num then a.rightBtn:setVisible(false)else a.rightBtn:s
 "introduction_"..a.index]a.introImg:loadTexture(string.format("%sbig/%s",g.resPathConst.PublicSource,c))end function getName(
 a)return g.panelNameConst.imageIntroductionPanel end end)_R("game/modules/uiModule/ImageIntroductionTagPanel",function(...
 )module(...,_SM"uiModule.ImageIntroductionPanel",_PS)function dispose(a)a._is_show_check=nil a.initData=nil a._call_back=nil
-super.dispose(a)end function ctor(a,b,c)if not c then Logger.showFatal("未传说明数据")end a.initData=c["id"]a.
+super.dispose(a)end function ctor(a,b,c) super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end if not c then Logger.showFatal("未传说明数据")end a.initData=c["id"]a.
 _is_show_check=c["show_check"]a._call_back=c["call_back"]a:_initLayout()a:updateCheckLayer()a:setOutSideClose(true)end
 function updateCheckLayer(a)a.panel_check:setVisible(a._is_show_check)end function clickOutSideHandler(a)local b=a.check_box:
 getSelectedState()local c=a._call_back a:close()if c then c(b)end end function checkBoxHandler(a)local b=a.check_box:
@@ -403,7 +403,7 @@ _height)end _B(_M,"_clearAllCells",4860,"backShow",2107)function dispose(a)a:_cl
 "copy.CopyProxy"):ins()UIEffectUtil=_RU"UIEffectUtil"xingongnengkaiqi_zi="common/xingongnengkaiqi_zi"
 xingongnengkaiqi_guangzhuan="common/xingongnengkaiqi_guangzhuan"xingongnengkaiqi_guangzhuan1=
 "common/xingongnengkaiqi_guangzhuan1"xingongnengkaiqi_baoguang="common/xingongnengkaiqi_baoguang"xingongnengkaiqi_huxi=
-"common/xingongnengkaiqi_huxi"function ctor(a,b,c)super.ctor(a,b)local d=g.databaseManager.openSwitchReader:getInfoById(c.id)
+"common/xingongnengkaiqi_huxi"function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end local d=g.databaseManager.openSwitchReader:getInfoById(c.id)
 a._id=d.id a._icon=d.icon a._linkId=d.link_target_id a._linkData=d.link_target_data a:loadRes()a:_initLayout()a:setBlackBg()
 AudioEngine.playEffectByID(g.soundConst.SOUND_TX_GET_HERO)end _B(_M,"loadRes",4603,"removeRes",4606)function _initLayout(a)a.
 _layout=g.baseJsonUI:new("UI_levelup_functionOpen")a:addWidget(a._layout)a._layout:addEvent(a:_createEvents())a._layout:
@@ -432,7 +432,7 @@ showInfo("FunctionOpenPanel guideProcess")a._guideDto=b if b.subFlag==2 then a:_
 GainItemCell=require("game.modules.uiModule.GainItemCell")UIEffectUtil=require("ui.UIEffectUtil")function getName(self)return
 g.panelNameConst.sweepGetRewardPanel end function dispose(self)self._listAdapter:dispose()self:_unloade()super.dispose(self)
 end function _loade(self)g.assetManager:loadRes("gainItem/dangewupinhuode")end function _unloade(self)g.assetManager:
-removeRes("gainItem/dangewupinhuode")end function ctor(self,options,args)super.ctor(self,options,args)Logger.showTrace(
+removeRes("gainItem/dangewupinhuode")end function ctor(self,options,args)super.ctor(self,options,args) if type(args)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end Logger.showTrace(
 "=========%s",args)self:_loade()self._rewards=args.rewards or{}self.score=args.score self._suerCb=args.sureCB self._title=
 args.title self:_initLayout()self:_setReward()end function _initLayout(self)self._panel=g.baseJsonUI:new(
 "UI_babelTower_sweep")self:addWidget(self._panel)self._panel:addEvent(self:createTabEvent())self._panel:
@@ -739,4 +739,4 @@ a.panel_vip:addChild(h)h:setText(b)end function _createEvents(a)local b={}b["But
 b["Button_charge"]=function()a:_chargeHandler()end return b end function createTabSound(a)local b={}b["Button_cancel"]=2 b[
 "Button_charge"]=2 return b end _B(_M,"_cancelHandler",1769)function _chargeHandler(a)if a._sureCb then a._sureCb()else g.
 linkTargetManager:link(g.linkTargetTypeConst.TARGET_TYPE_RECHARGE)end a:close()end _B(_M,"clear",2)function getName(a)return
-g.panelNameConst.vipNotEnoughPanel end end)
+g.panelNameConst.vipNotEnoughPanel end end)_R("game/modules/uiModule/GainItemListInfoSmallPanel",function(...)module(...,_SU"BasePanel",_PS)GainItemCell=_RM"uiModule.GainItemCell"function ctor(a,b,c)super.ctor(a,b)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:_initLayout()a:_setData(c)end function _initLayout(a)a._ui=g.baseJsonUI:new("UI_taskReward")a:addWidget(a._ui)a._ui:getUIByName("Label_title"):setText(lang("translate_603"))a._itemContainerParent=a._ui:getUIByName("Panel_item")a._itemContainer=Layout:create()a._itemContainerParent:addChild(a._itemContainer)a._ui:addEvent({Button_confirm=function()a:close()end})end function _setData(a,b)a._itemContainer:removeAllChildrenWithCleanup(true)local c,d=0,0 for e,f in ipairs(b)do local idx=e-1 local x=100*(idx%5)local y=-120*math.floor(idx/5)-100 local it=GainItemCell:new()it:setData(f)a._itemContainer:addChild(it)it:setPosition(ccp(x,y))if x>c then c=x end if y<d then d=y end end local sz=a._itemContainerParent:getSize()a._itemContainer:setPosition(ccp((sz.width-(c+80))*0.5,(sz.height+math.abs(d))*0.5))end function getName(a)return g.panelNameConst.gainItemListInfoSmallPanel end end)_R("game/modules/uiModule/IntroductionConfirmPanel",function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a,b)if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.initData=c a:_initLayout()end function _initLayout(a)a.panel=g.baseJsonUI:new("UI_current_introduction_chlidren")a:addWidget(a.panel)a.panel:addEvent({Button_confirm=function()a:close()end})a.panel:addTouchBeginSoundMap({Button_confirm=g.soundConst.SOUND_UI_NORMAL_BACK})a.title=a.panel:getUIByName("Label_title")a.contentLV=a.panel:getUIByName("ListView_content")a.contentLV:setDirection(SCROLLVIEW_DIR_VERTICAL)g.util.addLabelStrokeHex(a.title,"2d1a08",1)local cfg=g.databaseManager.introductionReader:getRowById(a.initData)for i=1,(cfg and cfg.total_num or 0)do local lb=Label:create()lb:setText(cfg[string.format("introduction_%d",i)])lb:setColor(ccc3(0xce,0xba,0xad))lb:setFontSize(22)lb:setFontName("FZDHTJW--GB1-0")local sz=lb:getSize()lb:setSize(CCSize(660,math.ceil(sz.width/660)*22+16))lb:ignoreContentAdaptWithSize(false)a.contentLV:pushBackCustomItem(lb)end a:setBlackBg(false)end function getName(a)return g.panelNameConst.introductionConfirmPanel end end)

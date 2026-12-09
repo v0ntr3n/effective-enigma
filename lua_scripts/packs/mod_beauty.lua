@@ -193,33 +193,31 @@ CS_BEAUTY_SET_FAVORITE,function(a,d)g.mainData.beautyData.favoriteColorGold=b g.
 alertSuspend:showAlert(lang("translate_2943"))else g.network:sendMsg(g.netConst.CS_BEAUTY_SET_FAVORITE,function(a,d)g.
 mainData.beautyData.favoriteTrayGold=b g.alertSuspend:showAlert(lang("translate_2943"))if c then c()end end,{b})end end end
 function resetSkill(a,b,c)g.network:sendMsg(g.netConst.CS_BEAUTY_RESET,function()a:onResetSkill(b,c)end,{b})end function
-onResetSkill(a,b,c)local d=g.databaseManager.beautySkillReader:getSkillTypeByQuality(b)for e,f in pairs(d)do local h=g.
-mainData.beautyData.skills[f]local i=0 if h>0 then for j=1,h do local k=g.databaseManager.beautySkillReader:getSkillRecord(f,
+onResetSkill(a,b,c)g.mainData.beautyData.skills=g.mainData.beautyData.skills or{}g.mainData.beautyData.resetLeftTime=g.mainData.beautyData.resetLeftTime or{}local d=g.databaseManager.beautySkillReader:getSkillTypeByQuality(b)for e,f in pairs(d)do local h=tonumber(g.
+mainData.beautyData.skills[f])or 0 local i=0 if h>0 then for j=1,h do local k=g.databaseManager.beautySkillReader:getSkillRecord(f,
 j)i=i+k.cost end local l=g.databaseManager.beautySkillReader:getSkillRecord(f,h)g.mainData.beautyData.skills[f]=0 if l.
 quality==6 then g.mainData.beautyData.charm=g.mainData.beautyData.charm+i elseif l.quality==7 then g.mainData.beautyData.
 goldCharm=g.mainData.beautyData.goldCharm+i elseif l.quality==8 then g.mainData.beautyData.darkGoldCharm=g.mainData.
 beautyData.darkGoldCharm+i elseif l.quality==9 then g.mainData.beautyData.purpleGoldCharm=g.mainData.beautyData.
 purpleGoldCharm+i elseif l.quality==10 then g.mainData.beautyData.colorGoldCharm=g.mainData.beautyData.colorGoldCharm+i else
 g.mainData.beautyData.trayGoldCharm=g.mainData.beautyData.trayGoldCharm+i end end end g.mainData.beautyData.resetLeftTime[b]=
-g.timeManager:getServerTime()if c then c()end end function isCanResetSkill(a,b)local c=g.databaseManager.beautySkillReader:
-getSkillTypeByQuality(b)local d=false for e,f in pairs(c)do local h=g.mainData.beautyData.skills[f]if h>=1 then d=true end
+g.timeManager:getServerTime()if c then c()end end function isCanResetSkill(a,b)local sk=g.mainData.beautyData.skills or{}local c=g.databaseManager.beautySkillReader:
+getSkillTypeByQuality(b)local d=false for e,f in pairs(c)do local h=tonumber(sk[f])or 0 if h>=1 then d=true end
 end return d end end)_R("game/modules/beauty/BeautyResetPanel",function(...)module(...,_SU"BasePanel",_PS)
 LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"BeautyProxy=_RM"beauty.BeautyProxy"QUALITY_NAME={[6]=lang("ui_2359"),[7]=lang(
 "ui_3331"),[8]=lang("ui_3892"),[9]=lang("ui_4094"),[10]=lang("ui_4383"),[11]=lang("ui_4800")}function ctor(a,b,c)super.ctor(a
-)a._quality=c.quality a.proxy=BeautyProxy:ins()a:initLayout()a:setOutSideClose(true)end function initLayout(a)a.panel=g.
+) if type(c)~="table"or not c.quality then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._quality=tonumber(c.quality)or 6 a.proxy=BeautyProxy:ins()a:initLayout()a:setOutSideClose(true)end function initLayout(a)a.panel=g.
 baseJsonUI:new("UI_beauty_reset")a:addWidget(a.panel)a._labelQuality=a.panel:getUIByName("Label_miaoshupinzhi")a.
-_labelQuality:setText(QUALITY_NAME[a._quality])a._labelQuality:setColor(ccc3(g.qualityColourConst.getColourByQualityId(a.
+_labelQuality:setText(QUALITY_NAME[a._quality]or"")a._labelQuality:setColor(ccc3(g.qualityColourConst.getColourByQualityId(a.
 _quality)))a._labelTime=a.panel:getUIByName("Label_timenum")a._labelName=a.panel:getUIByName("Label_time")a.panel:addEvent(a:
-createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a:initTime()end function initTime(a)local b=g.mainData.
-beautyData.resetLeftTime[a._quality]local c=g.timeUtil:getFormatPassDay(g.timeManager:getServerTime()-b)if c>30 then a.
+createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a:initTime()end function initTime(a)local rlt=g.mainData.beautyData and g.mainData.beautyData.resetLeftTime or{}local b=tonumber(rlt[a._quality])or 0 local c=g.timeUtil:getFormatPassDay(g.timeManager:getServerTime()-b)if c>30 then a.
 _labelName:setText(lang("translate_4222"))a._labelTime:setVisible(false)a._labelName:setColor(ccc3(g.qualityColourConst.
 getColourByQualityId(2)))else local d=b+2592000-g.timeManager:getServerTime()a._labelName:setText(lang("ui_4782"))a.
 _labelName:setColor(ccc3(g.qualityColourConst.getColourByQualityId(1)))a._labelTime:setVisible(true)a._labelTime:setText(g.
 timeUtil:getDayTimeStringBySecond(d,true))a:removeTimePeriod()a._timeLblAdapterPeriod=LessTimeLabelAdapter:new()a.
 _timeLblAdapterPeriod:regInfo(a._labelTime,a._lessTimerChangeFuncStage,a,a._lessTimerCompleteStage,a)a._timeLblAdapterPeriod:
 setLessTime(d)end end _B(_M,"_lessTimerChangeFuncStage",1612)function _lessTimerCompleteStage(a)a._labelName:setText(lang(
-"translate_4222"))a._labelTime:setVisible(false)end _B(_M,"removeTimePeriod",2122)function resetHandle(a)local b=g.mainData.
-beautyData.resetLeftTime[a._quality]local c=g.timeUtil:getFormatPassDay(g.timeManager:getServerTime()-b)if c<=30 then g.
+"translate_4222"))a._labelTime:setVisible(false)end _B(_M,"removeTimePeriod",2122)function resetHandle(a)local rlt=g.mainData.beautyData and g.mainData.beautyData.resetLeftTime or{}local b=tonumber(rlt[a._quality])or 0 local c=g.timeUtil:getFormatPassDay(g.timeManager:getServerTime()-b)if c<=30 then g.
 alertSuspend:showAlert(lang("translate_4223"))a:close()return end if not a.proxy:isCanResetSkill(a._quality)then g.
 alertSuspend:showAlert(lang("translate_4224"))a:close()return end a.proxy:resetSkill(a._quality,function()sendNotification(g.
 noteConst.NOTE_BEAUTY_SKILL_UP)g.alertSuspend:showAlert(lang("dota_reset_ok"))a:close()end)end function createTabEvent(a)

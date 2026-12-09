@@ -116,7 +116,7 @@ false end end local c=a:findDbBagConfigById(b)if c==nil then b=BagConsts.DB_BAG_
 moduleManager.open(a.bagPanels[b][1],{index=a.bagPanels[b][2]})end S[6790]=function(a,b)local c=b.item_price[1][1]local
 d=b.item_price[1][2]if a._moneyIcon==nil then a._moneyIcon=g.priceIconFactory:createIconById(c,0,d,g.priceTypeConst.
 TYPE_4,true,nil,true)a.img_icon:addChild(a._moneyIcon)else a._moneyIcon:removeFromParentAndCleanup(true)a._moneyIcon=nil
-a:addMoneyIcon(b)end end S[6791]=function(a,b,c)super.ctor(a,b,c)a._resourcesUI=nil a.adapterInsMap={}a.page=1 a.item=c[
+a:addMoneyIcon(b)end end S[6791]=function(a,b,c)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._resourcesUI=nil a.adapterInsMap={}a.page=1 a.item=c[
 "item"]a.type=c["type"]or TYPE_DEFAULT a.is_other_view=c["is_other_view"]or false a:initQueue(c["itemList"])a.proxy=
 PloyProxy:ins()a.proxy:checkDataAvialable(function()a:dataReady()end)end S[6792]=function(a,b,c)super.setData(a,b,c)
 local d=b.limitisnum-a.proxy.buy_info[tostring(b.id)]a.Label_giftName:setText(b.name_des)a.Label_limit:setText(d)a.
@@ -175,7 +175,7 @@ a.itemIcon)else a:removeChild(a.itemIcon)a.itemIcon=nil a:addItemIcon(b)end end 
 f,d)end local h=a:itemComposeTable(d,{},0)table.insert(h,{g.priceTypeConst.HERO,e,1,["is_awake_hero"]=false})return h
 end S[6810]=function(a,b)local c=b[1]local d={}local e=c["record"]["hero_purpleGold_beforeId"]if c:isUpPurpleGold()then
 local f=a:getRebornUpPurpleGoldItem({c})d=a:combineMap(f,d)end local h=a:itemComposeTable(d,{},0)table.insert(h,{g.
-priceTypeConst.HERO,e,1,["is_awake_hero"]=false})return h end S[6811]=function(a,b,c)super.ctor(a,b)a._selectedChooseOne
+priceTypeConst.HERO,e,1,["is_awake_hero"]=false})return h end S[6811]=function(a,b,c)super.ctor(a,b)if type(c)~="table"then if a.abortCtor then a:abortCtor()end return end a._selectedChooseOne
 =true a._selectedChooseTwo=false a._attrLock=-1 a._qualityLock=-1 a._aimAttrLock=-1 a._curQualityHasNum=0 a.
 _qualityHasNum=0 a.costIsEnough=false a.proxy=SoulStoneProxy:ins()a.proxy:setFirstState(false)a:addNoter()a:initData(c)a
 :_initLayout()a:initChooseState()end S[6812]=function(a,b,c)local d=g.mainData.heroFormationData:getHeroInfo(a.
@@ -359,7 +359,7 @@ getIdsByCompositId(d)[1]local h=g.databaseManager.heroFragmentInfoReader:getRowB
 heroReader:getRowById(d)local j=i.frag_count*e if c[f]then c[f]=c[f]+j else c[f]=j end end return c end S[6874]=function
 (a,b,c)b:removeAllChildren()local d={["type"]=2,["fontSize"]=22,["isStroke"]=false,["StrokeSize"]=1,["StrokeColor"]=
 ccc3(0,0,0)}local e,f=g.richTextUtil:hypertextToTable(c)local h=g.richTextUtil:createRichTextFromTable(e,nil,d)h:
-setAnchorPoint(CCPoint(0,0))b:addChild(h)end S[6875]=function(a,b,c)super.ctor(a,b,c)a._resourcesUI=nil a.adapterInsMap=
+setAnchorPoint(CCPoint(0,0))b:addChild(h)end S[6875]=function(a,b,c)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._resourcesUI=nil a.adapterInsMap=
 {}a.item=c.item or c[1]a.page=c.page or PAGE_INFO a.type=c.type or TYPE_DEFAULT a.is_other_view=c.is_other_view or false
 a:initQueue(c.itemList)a.formationProxy=FormationProxy:ins()a.godArmProxy=GodArmProxy:ins()a:dataReady()end S[6876]=
 function(a,b,c)super.setData(a,b,c)a._type=b[1]for d=1,3 do a["img_kuang"..d]:setVisible(d==a._type)a["img_icon"..d]:
@@ -639,9 +639,8 @@ userdata:bindSetter("gold_recharge_accum_all",a._goldAllChange,a)regNotification
 onRechargeAccum,a)a.isBind=true end S[6967]=function(a)local b=a.data.quality local c=a.data.dress_id a:
 _removeHeadImage()local d=a.data.avatar_id or 0 local e=a.data.title_id a.headImage=HeadIcon:new()local f={utid=a.data.
 utid,size=80,quality=b,fashionId=c,frameId=d,title_id=e,}a.headImage:setData(f)a.headIcon:addChild(a.headImage)end S[
-6968]=function(a)local b=g.databaseManager.currentConfigReader:getConfig()["hero_intro_effcts"]if(HeroProxy:ins().
-heroAttrUI_effect_count>=b[4])then return else HeroProxy:ins().heroAttrUI_effect_count=HeroProxy:ins().
-heroAttrUI_effect_count+1 end if(g.mainData.userdata.level>=b[1]and g.mainData.userdata.level<=b[2])then a.num=0 a.
+6968]=function(a)local cfg=g.databaseManager and g.databaseManager.currentConfigReader and g.databaseManager.currentConfigReader:getConfig()local b=cfg and cfg["hero_intro_effcts"]if type(b)~="table"or not b[1]or not b[2]or not b[4]then return end local hp=HeroProxy:ins()local cnt=tonumber(hp.heroAttrUI_effect_count)or 0 if(cnt>=b[4])then return else hp.heroAttrUI_effect_count=
+cnt+1 end local lv=tonumber(g.mainData and g.mainData.userdata and g.mainData.userdata.level)if not lv then return end if(lv>=b[1]and lv<=b[2])then a.num=0 a.
 num_max=b[3]a:playEffect()end end S[6969]=function(a)local b=g.mainData.collectionData:getCollectionConfigStaticData()[a
 ._curIndex or 1]local c=b.collection_score local d=g.mainData.collectionData:getAllScore(a._curIndex or 1)local e=g.
 mainData.collectionData:getInfo().scoreRewardStatus["page_"..a._curIndex]local f=1 for h,i in ipairs(c)do if d>=i and e[
@@ -654,7 +653,7 @@ progress_level>0 or d.reinforce_exp>0)then table.insert(b,d)end end end a:sortAr
 function(a,b)super.ctor(a,b)a.panel=g.baseJsonUI:new("UI_godarm_handbook_starPreview_item")a:addChild(a.panel)a.
 starNumLab=a.panel:getUIByName("Label_starNum")a.attrLab={}for c=1,4 do local d={}d.attrName=a.panel:getUIByName(
 "Label_attrName"..c)d.attr=a.panel:getUIByName("Label_attr"..c)table.insert(a.attrLab,d)end end S[6973]=function(a,b,c)
-super.ctor(a,b)g.assetManager:loadRes(TX_URL1)g.assetManager:loadRes(wupinhuode_huodejiangli_down1)a._panel=nil a.
+super.ctor(a,b)if type(c)~="table"or not c.copyId then if a.abortCtor then a:abortCtor()end return end g.assetManager:loadRes(TX_URL1)g.assetManager:loadRes(wupinhuode_huodejiangli_down1)a._panel=nil a.
 _needAddNum=c.needAddNum a._isSweepAll=c.isSweepAll a._data=c.data a._chapter_id=c.chapter_id a._copyId=c.copyId a:
 initLayout()g.mainData.userdata:bindSetter("level",a.levelChange,a)a:setBlackBg()a:addNoter()end S[6974]=function(a,b,c)
 super.setData(a,b,c)local d=a.proxy:getTaskDataByTaskId(a.data["id"])a._listViewAdapter:resetData(b["task_reward_item"])
@@ -856,8 +855,7 @@ do local f=d:getItem(e)if f then a:slotAddItem(e,f)end a:checkSlot(e)end end end
 ban_touch_all=b["ban_touch_all"]if a.ban_touch_all then a.ban_touch_hero=true a.ban_touch_arm=true a.ban_touch_spirit=
 true a.ban_touch_brochure=true else a.ban_touch_hero=b["ban_touch_hero"]a.ban_touch_arm=b["ban_touch_arm"]a.
 ban_touch_spirit=b["ban_touch_spirit"]a.ban_touch_brochure=b["ban_touch_brochure"]end else a.ban_touch_hero=nil a.
-ban_touch_arm=nil a.ban_touch_spirit=nil a.ban_touch_brochure=nil end a:dataReady(1)end S[7039]=function(a,b)local c={}
-local d=a._statisticalInfo["team"..b]local e=d["allDamage"]for f,g in ipairs(d["info"])do table.insert(c,{damage=g[
+ban_touch_arm=nil a.ban_touch_spirit=nil a.ban_touch_brochure=nil end a:dataReady(1)end S[7039]=function(a,b)local c={}local d=a._statisticalInfo and a._statisticalInfo["team"..b]if not d then return c end local e=d["allDamage"]for f,g in ipairs(d["info"])do table.insert(c,{damage=g[
 "numOfDamage"],allDamage=e,htid=g["htid"],head_pic=a:getDressPic(g["htid"],g["dress_id"],g["awake_rank"],g["awake_level"
 ],b)})end a:sortData(c)return c end S[7040]=function(a,b,c)super.setData(a,b,c)a:setAtkIsSelfData(b)local d=g.
 databaseManager.superMapCityReader:getRowById(b.BuildId)a.Label_didian1:setText(d.city_name)a.Label_didian2:setText(d.
@@ -1524,11 +1522,11 @@ ASTROLABE_EFFECT_URL_3)g.assetManager:loadRes(ASTROLABE_EFFECT_URL_4)g.assetMana
 assetManager:loadRes(ASTROLABE_EFFECT_URL_7)g.assetManager:loadRes(ASTROLABE_EFFECT_URL_8)g.assetManager:loadRes(
 ASTROLABE_EFFECT_URL_9)g.assetManager:loadRes(ASTROLABE_EFFECT_URL_10)g.assetManager:loadRes(ASTROLABE_EFFECT_URL_11)g.
 assetManager:loadRes(ASTROLABE_EFFECT_URL_12)g.assetManager:loadRes(tianmingjiesuoTX)a._isTheLastStar=nil super.ctor(a,b
-)end S[7239]=function(a,b,c)super.ctor(a)a._data=c a._proxy=AventureProxy:ins()a._buy_position=a._data["buy_position"]or
+)end S[7239]=function(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=c a._proxy=AventureProxy:ins()a._buy_position=a._data["buy_position"]or
 {}local d=a._data["buy_times"]or 0 local e=a._data["aventure_id"]a._aventure_reader=g.databaseManager.
 discoverAventureReader:getDiscoverAventureById(e)local f=g.databaseManager.discoverAventureReader:getAventureBoxNumber(e
 )a._left_buy_num=f-d a._have_buy=d a:initLayout()a:updateBuyNum(1)a:setOutSideClose(true)end S[7240]=function(a,b,c)
-super.ctor(a)a.itemId=c.id a.proxy=GoldShopProxy:ins()a.proxy:checkDataAvialable(function(...)local b=false for c,d in
+super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.itemId=c.id a.proxy=GoldShopProxy:ins()a.proxy:checkDataAvialable(function(...)local b=false for c,d in
 pairs(g.mainData.shopGoldData.shopItemsMap)do if d.itemData and d.itemData.templateId==a.itemId then a.currentItem=d b=
 true break end end if not b then Logger.showFatal("钻石商店没有该物品id"..a.itemId)end a.proxy.currentItem=a.currentItem a:init()
 end)end S[7241]=function(a,b,c)local d=nil local e=nil if a._cellType==1 then d=a._listViewAdapter:
@@ -1927,7 +1925,7 @@ iconSelected(b,c)end)else a.itemIcon:removeFromParentAndCleanup(true)a.itemIcon=
 function(a,b)local c,d,e=b:getReinforceExp()if(c>=b:getReinforceMax())then return false,"level_limit"end local f=true
 local h=e-d local i=0 for j=1,4 do local k=a.expItemList[j]local l=g.mainData.bagData:getNumByTempId(k)if l~=0 then f=
 false end local m=ItemFactory:getRecord(k)i=i+m["enhance_provide_exp"]*l end if(h>i)then if f then return false,
-"no_item"else return true end end return true end S[7352]=function(a,b,c)super.ctor(a)a.itemId=c.id a.callback=c.
+"no_item"else return true end end return true end S[7352]=function(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.itemId=c.id a.callback=c.
 callback a.isFlag=c.isFlag a.proxy=GoldShopProxy:ins()a.proxy:checkDataAvialable(function(...)local b=false for c,d in
 pairs(g.mainData.shopGoldData.shopItemsMap)do if d.itemData.templateId==a.itemId then a.currentItem=d b=true break end
 end if not b then Logger.showFatal("钻石商店没有该物品id"..a.itemId)end a.proxy.currentItem=a.currentItem a:init()end)end S[7353]
@@ -2285,7 +2283,7 @@ _img_icon_bg:addChild(a._head_frame)end end S[7446]=function(a,b)a._proxy:funcTi
 _my_user_info.uname,a._my_user_info.uid},{a._enemy_user_info.uname,a._enemy_user_info.uid}})a._lb_my_num:setText(string.
 format("%s",a._leftNum))a._lb_enemy_num:setText(string.format("%s",a._rightNum))local c=a._my_user_info.uid local d=a.
 _enemy_user_info.uid if a._winRecord[c]and a._winRecord[c]>0 then a._leftNum=a._leftNum+1 else a._rightNum=a._rightNum+1
-end end S[7447]=S[2]S[7448]=function(a,b)a.items={}local c=0 local d=GodArmBookData.attrMap for e,f in pairs(d)do c=c+1
+end end S[7447]=S[2]S[7448]=function(a,b)a.items={}local c=0 local src=rawget(_G,"GodArmBookData")or(g.mainData and g.mainData.godArmBookData)local d=(src and src.attrMap)or{} for e,f in pairs(d)do c=c+1
 local g=a:createItem(e,f)a.panel:addChild(g)a.items[c]=g end local h=c a:setSize(CCSize(a.panel:getSize().width,50*(h+1)
 ))for i,j in ipairs(a.items)do j:setPosition(ccp(0,-50*i))end a.panel:setPosition(ccp(0,50*h))end S[7449]=function(a,b)
 local c=a._panel:getUIByName"Button_select"local d=ccp(c:getPosition())d=c:getParent():convertToWorldSpace(d)d=a._panel:

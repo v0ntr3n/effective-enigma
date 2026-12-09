@@ -437,7 +437,7 @@ setColor(ccc3(g.qualityColourConst.getColourByQualityId(d.quality)))end _B(_M,"d
 "game/modules/swap/component/SwapMultiListPanel",function()return function(...)module(...,seeall("ui.BasePanel"),package.
 seeall)SwapProxy=require("game.modules.swap.SwapProxy"):ins()ListViewWithBaseCellAdapter=require(
 "ui.ListViewWithBaseCellAdapter")SwapMultiListItem=require("game.modules.swap.component.SwapMultiListItem")function ctor(self
-,options,data)super.ctor(self,options)self.parent=data.parent self:initPanel()end function initPanel(self)self:setBlackBg()
+,options,data)super.ctor(self,options) if type(data)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self.parent=data.parent self:initPanel()end function initPanel(self)self:setBlackBg()
 self.panel=g.baseJsonUI:new("UI_replace_preview")self:addWidget(self.panel)self:initComp()self:setDataToUI()end function
 initComp(self)self.costLab=self.panel:getUIByName("Label_goldNum")local confirmBtn=self.panel:getUIByName("Button_confirm")
 local showLV=self.panel:getUIByName("ListView_show")showLV:setDirection(1)showLV:setTouchEnabled(true)showLV:
@@ -650,8 +650,7 @@ OP_GODANIMAL==a._type or SwapConst.OP_BROCHURE==a._type then local i=a._left_inf
 if j then a._left_sprite=j local k=a._left_sprite:getSize()a._panel_item1:addChild(a._left_sprite)if SwapConst.OP_GODANIMAL==
 a._type then a._left_sprite:setPositionY(-100)end end local l=a._right_info["templateId"]local m=a:createBigItemIcon(l)if m
 then a._right_sprite=m local n=a._right_sprite:getSize()a._panel_item2:addChild(a._right_sprite)if SwapConst.OP_GODANIMAL==a.
-_type then a._right_sprite:setPositionY(-100)end end end end function updateAttrLayer(a)local b=""local c=nil local d=""local
-e=nil local f=0 local h=0 local i=string.format("%s%s:",lang("hero_jinjie"),lang("level"))if SwapConst.OP_HERO==a._type then
+_type then a._right_sprite:setPositionY(-100)end end end end function updateAttrLayer(a)if not a._left_info or not a._right_info then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end local b=""local c=ccc3(255,255,255)local d=""local e=ccc3(255,255,255) local f=0 local h=0 local i=string.format("%s%s:",lang("hero_jinjie"),lang("level"))if SwapConst.OP_HERO==a._type then
 local j=function(a)local b=a:getName()local c=ccc3(g.qualityColourConst.getColourByQualityId(a.record.init_quality))local d=a
 ["evolve_level"]return string.format("%s+%s",b,d),c,d end b,c,f=j(a._left_info)d,e,h=j(a._right_info)elseif SwapConst.
 OP_AWAKEARM==a._type or SwapConst.OP_GODARM==a._type or SwapConst.OP_GODANIMAL==a._type or SwapConst.OP_BROCHURE==a._type

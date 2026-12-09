@@ -793,6 +793,8 @@ int hook_Director_getCurrentTime(lua_State* L) {
     return 1;
 }
 
+std::string tryMatchSpriteFrameKey(const char* rawPath, bool allowBasenameFallback);
+
 template <typename NodeT, lb::FixedName Tag>
 int hookCreateSpriteLike(lua_State* L) {
     if (lua_gettop(L) >= 2 && !lua_isnil(L, 2)) {
@@ -812,8 +814,8 @@ int hookCreateSpriteLike(lua_State* L) {
                 }
                 if (obj) { pushAxObj(L, obj, Tag.c_str()); return 1; }
             }
-            const char* frameKey = (*rawPath == '#') ? (rawPath + 1) : rawPath;
-            if (auto* sf = ax::SpriteFrameCache::getInstance()->getSpriteFrameByName(frameKey)) {
+            const std::string matchedKey = tryMatchSpriteFrameKey(rawPath, true);
+            if (auto* sf = matchedKey.empty() ? nullptr : ax::SpriteFrameCache::getInstance()->getSpriteFrameByName(matchedKey)) {
                 NodeT* obj = nullptr;
                 if constexpr (std::is_same_v<NodeT, ax::ui::Scale9Sprite>) {
                     obj = hasR2 ? NodeT::createWithSpriteFrame(sf, r2) : NodeT::createWithSpriteFrame(sf);
@@ -836,7 +838,8 @@ template <typename NodeT, lb::FixedName Tag, bool FallbackToFile>
 int hookCreateWithFrameNameLike(lua_State* L) {
     if (const char* name = lua_tostring(L, 2); name && *name) {
         const char* cleanName = (*name == '#') ? (name + 1) : name;
-        if (auto* sf = ax::SpriteFrameCache::getInstance()->getSpriteFrameByName(cleanName)) {
+        const std::string matchedKey = tryMatchSpriteFrameKey(cleanName, true);
+        if (auto* sf = matchedKey.empty() ? nullptr : ax::SpriteFrameCache::getInstance()->getSpriteFrameByName(matchedKey)) {
             if (auto* obj = NodeT::createWithSpriteFrame(sf)) {
                 pushAxObj(L, obj, Tag.c_str());
                 return 1;

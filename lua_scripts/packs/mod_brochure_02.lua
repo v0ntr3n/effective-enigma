@@ -1,7 +1,7 @@
 local _P=require("packs.init")local _R=_P.r local _A=_P.a local _B=_P.b local _PS=package.seeall local _SM=_P.sm local _SU=_P
 .su local _SC=_P.sc local _RM=_P.rm local _RS=_P.rs local _RC=_P.rc local _RU=_P.ru _R(
 "game/modules/brochure/gildGold/BrochureGildGoldGiftPanel",function(...)module(...,_SU"BasePanel",_PS)BrochureProxy=_RM
-"brochure.ext.BrochureProxy"FormationTipUtil=_RM"heroFormation.FormationTipUtil"_B(_M,"dispose",224)function ctor(a,b,c)super
+"brochure.ext.BrochureProxy"FormationTipUtil=_RM"heroFormation.FormationTipUtil"_B(_M,"dispose",224)function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end super
 .ctor(a,b,c)a.arm=c[1]a.preview=c[2]a.proxy=BrochureProxy:ins()a.indexTab=(a.arm.dbItem.gildGoldgift or a.arm.dbItem.gildgift
 )[a.preview or a.arm.gildGoldRoute]a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_brochure_gildGold_gift")a:addWidget(a.panel)a.listView=a.panel:getUIByName("ListView_85")a.labelPoint=a.panel:
@@ -192,7 +192,7 @@ return true end _B(_M,"_getBagNumSlot2",1611)function _resolveMaterialsSpec(a,b)
 purpleGold_level_attr_index+1 return c.purpleGold_cost_item1,c.purpleGold_cost_num1[d],c.purpleGold_cost_item2,c.
 purpleGold_cost_num2[a.arm.purpleGold_rank+1],c["purpleGold_cost_coin"]end end)_R(
 "game/modules/brochure/purpleGold/BrochurePurpleGoldRoutePanel",function(...)module(...,_SU"BasePanel",_PS)BrochureProxy=_RM
-"brochure.ext.BrochureProxy"BaseItemBigIcon=_RS"itemIcon.BaseItemBigIcon"function ctor(a,b,c)super.ctor(a,b,c)a.brochure=c[1]
+"brochure.ext.BrochureProxy"BaseItemBigIcon=_RS"itemIcon.BaseItemBigIcon"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.brochure=c[1]
 a.cb=c[2]a.proxy=BrochureProxy:ins()a:initLayout()a:initRoutes()a:addArmBg()end function initLayout(a)a.panel=g.baseJsonUI:
 new("UI_brochure_purpleGold_select")a:addWidget(a.panel)a.panelEffect=a.panel:getUIByName("Panel_effect")a._lb_heroname=a.
 panel:getUIByName("Label_jeweldes")a._lb_class=a.panel:getUIByName("Label_jewellevel")for b=1,3 do a["icon1"..b]=a.panel:
@@ -251,7 +251,7 @@ d=a._listViewAdapter:getCellByCellTypeFromPool("BrochureShopItemCell")if d~=nil 
 "dispose",1024)end)_R("game/modules/brochure/tip/BrochureFragmentTips",function(...)module(...,_SU"BasePanel",_PS)ArmConst=
 _RC"ArmConst"ProgressBarWithUI=_RU"progressBar.ProgressBarWithUI"TabButtonList=_RU"TabButtonList"BaseItemBigIcon=_RS
 "itemIcon.BaseItemBigIcon"BrochureGuideUIAdapter=_RM"brochure.tip.component.BrochureGuideUIAdapter"BrochureInfoUIAdapter=_RM
-"brochure.ext.component.BrochureInfoUIAdapter"TAG_GUIDE=101 TAG_BROCHUREINFO=102 function ctor(a,b,c)super.ctor(a,b,c)a.
+"brochure.ext.component.BrochureInfoUIAdapter"TAG_GUIDE=101 TAG_BROCHUREINFO=102 function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 _brochureFragmentId=c.brochureFragmentId a:regNote()a:_initLayout()end _B(_M,"regNote",3483,"removeNote",2825)function
 _initLayout(a,b)a.panel=g.baseJsonUI:new("UI_brochure_FragmentInfo")a.lb_name=a.panel:getUIByName("Label_name")a.bt_guide=a.
 panel:getUIByName("Button_get")a.bt_brochureInfo=a.panel:getUIByName("Button_fragmentDes")a.panel_own=a.panel:getUIByName(
@@ -274,7 +274,7 @@ bar:setPercent(d*100)end a.lb_own:setText(string.format("%s/%s",c,b))end _B(_M,"
 getName(a)return g.panelNameConst.brochureFragmentTips end end)_R("game/modules/brochure/tip/BrochureInfoTips",function(...
 )module(...,_SU"BasePanel",_PS)TabButtonList=_RU"TabButtonList"TAG_GUIDE=101 TAG_BROCHUREINFO=102 ArmConst=_RC"ArmConst"
 BaseItemBigIcon=_RS"itemIcon.BaseItemBigIcon"BrochureGuideUIAdapter=_RM"brochure.tip.component.BrochureGuideUIAdapter"
-BrochureInfoUIAdapter=_RM"brochure.ext.component.BrochureInfoUIAdapter"function ctor(a,b,c)super.ctor(a,b,c)a:regNote()a.
+BrochureInfoUIAdapter=_RM"brochure.ext.component.BrochureInfoUIAdapter"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:regNote()a.
 _brochureId=c.brochureId a._isNotOpenOtherModule=c.isNotOpenOtherModule a:_initLayout(a._brochureId)end _B(_M,"regNote",3483,
 "removeNote",2825)function _initLayout(a,b)a.panel=g.baseJsonUI:new("UI_brochure_FragmentInfo")a:addWidget(a.panel)a.lb_name=
 a.panel:getUIByName("Label_name")a.bt_guide=a.panel:getUIByName("Button_get")a.bt_brochureInfo=a.panel:getUIByName(
@@ -361,7 +361,7 @@ labelLimit1Num:setVisible(false)return end local d=a.proxy:getPositionTrayGoldGi
 .."/"..c)if d>c then a.labelLimit1Num:setColor(ccc3(0xdc,0x37,0x37))else a.labelLimit1Num:setColor(ccc3(0x2f,0xf1,0x35))end
 end function getName(a)return g.panelNameConst.brochureTrayGoldGiftDetailPanel end end)_R(
 "game/modules/brochure/trayGold/BrochureTrayGoldGiftPanel",function(...)module(...,_SU"BasePanel",_PS)BrochureProxy=_RM
-"brochure.ext.BrochureProxy"FormationTipUtil=_RM"heroFormation.FormationTipUtil"_B(_M,"dispose",224)function ctor(a,b,c)super
+"brochure.ext.BrochureProxy"FormationTipUtil=_RM"heroFormation.FormationTipUtil"_B(_M,"dispose",224)function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end super
 .ctor(a,b,c)a.arm=c[1]a.preview=c[2]a.proxy=BrochureProxy:ins()a.indexTab=a.arm.dbItem.colorgift[a.preview or a.arm.
 trayGoldRoute]a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new("UI_arm_traygold_gift")a:addWidget(a.panel)a.
 listView=a.panel:getUIByName("ListView_85")a.labelPoint=a.panel:getUIByName("Label_giftpoint")a.panel:getUIByName("Panel_top"
@@ -662,3 +662,35 @@ affixReader:getName(d[1])))end local i=d[2]+h if f then a["lb_attrBefore"..c]:se
 databaseManager.affixReader:getShowValue(d[1],i))a["lb_num"..c]:setText(g.databaseManager.affixReader:getShowValue(d[1],h))
 end end end function dispose(a)super.dispose(a)a:unloadRes()if a._icon1 then a._icon1:dispose()a._icon1=nil end if a._icon2
 then a._icon2:dispose()a._icon2=nil end end function getName(a)return g.panelNameConst.brochureUpgradeShowPanel end end)
+
+_R("game/modules/brochure/purpleGold/BrochurePurpleGoldGiftDesPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+function ctor(self, options,args)
+super.ctor(self, options,args) if type(args)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end
+self.pos = args[1]
+self.gift = args[2]
+self.type = args[3]
+self:initLayout()
+self:setOutSideClose(true,true,true)
+self:initGift()
+end
+function initLayout(self)
+self.panel = g.baseJsonUI:new("UI_pet_purpleGold_tips")
+self:addWidget(self.panel)
+self.panel:setAnchorPoint(ccp(0.5*(self.type-1),0))
+self.panel:setPosition(self.pos)
+self.labelTitle = self.panel:getUIByName("Label_title")
+self.labelDes = self.panel:getUIByName("Label_explain")
+end
+function getName(self)
+return g.panelNameConst.petPurpleGoldGiftDesPanel
+end
+function dispose(self)
+super.dispose(self)
+end
+function initGift(self)
+local record = g.databaseManager.herogiftReader:getRowById(self.gift)
+self.labelTitle:setText(record.name)
+self.labelDes:setText(record.des)
+end
+end)

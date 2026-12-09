@@ -4,14 +4,7 @@ _RS=_P.rs local _RC=_P.rc local _RD=_P.rd _R("game/gamedata/base/BaseFestivalAct
 getOpenSwitchEnums(a)if a._openSwitchNode then return{g.openSwitchConst[a._openSwitchNode]}end return super.
 getOpenSwitchEnums(a)end _B(_M,"getInfoChanged",87)function getData(a)if a._staticReaderKey then return g.
 databaseManager[a._staticReaderKey]end a.data=a.data or g.festivalManager:getDb(g.festivalConst[a._festivalConst])return
-a.data end _B(_M,"getInfo",86,"setInfo",579)function getDbData(a)if a.dbDatas then return a.dbDatas end local b=a:
-getData()local c={}for d,e in ipairs(b:getAllIds())do table.insert(c,b:getRowById(e))end a.dbDatas=c return c end
-function getActStartTime(a)if a._useOpenServerWindow then local b=g.timeUtil:getSecondByString(g.openServerTime)return g
-.timeUtil:getToday0AmTimeStamp(b)end if a._timeFestivalConst then return g.festivalManager:getDb(g.festivalConst[a.
-_timeFestivalConst]).startTime end return a:getData().startTime end function getActEndTime(a)if a._useOpenServerWindow
-then local b=g.databaseManager.currentConfigReader[a._openServerDaysFn](g.databaseManager.currentConfigReader)return a:
-getActStartTime()+b*86400 end if a._timeFestivalConst then return g.festivalManager:getDb(g.festivalConst[a.
-_timeFestivalConst]).endTime end return a:getData().endTime end function _isOpenServerWindowActive(a)local b=g.
+a.data end _B(_M,"getInfo",86,"setInfo",579)function getDbData(a)if a.dbDatas then return a.dbDatas end local b=a:getData()if not b then return{}end local c={}for d,e in ipairs(b:getAllIds())do table.insert(c,b:getRowById(e))end a.dbDatas=c return c end function getActStartTime(a)if a._useOpenServerWindow then local b=g.timeUtil:getSecondByString(g.openServerTime)return g.timeUtil:getToday0AmTimeStamp(b)end if a._timeFestivalConst then local b=g.festivalManager:getDb(g.festivalConst[a._timeFestivalConst])return b and b.startTime or 0 end local b=a:getData()return b and b.startTime or 0 end function getActEndTime(a)if a._useOpenServerWindow then local b=g.databaseManager.currentConfigReader[a._openServerDaysFn](g.databaseManager.currentConfigReader)return a:getActStartTime()+b*86400 end if a._timeFestivalConst then local b=g.festivalManager:getDb(g.festivalConst[a._timeFestivalConst])return b and b.endTime or 0 end local b=a:getData()return b and b.endTime or 0 end function _isOpenServerWindowActive(a)local b=g.
 timeManager:getServerTime()local c=a:getActStartTime()local d=a:getActEndTime()local e=g.databaseManager.
 currentConfigReader[a._openServerCfgFn](g.databaseManager.currentConfigReader)local f=g.timeUtil:getSecondByString2(e)if
 g.timeUtil:getSecondByString(g.openServerTime)<f then return false end return c<b and b<d end function
@@ -174,16 +167,13 @@ function setRechargeNumById(a,b,c)local d=a:_rewardKey(b)if not a.reward[d]then 
 0}end a.reward[d]["recharge_num"]=(a.reward[d]["recharge_num"]or 0)+1 if c<a.reward[d]["recharge_num"]then a.reward[d][
 "recharge_num"]=c return false end return true end function checkRedPoint(a)if not g.festivalManager:isOpen(g.
 festivalConst[a._festivalConst])then return false end for b,c in ipairs(a:getDbdata())do local d=a:getRewardInfoById(c[
-"id"])if d["recharge_num"]>d["recieve_num"]then return true end end return false end function getDbdata(a)if a.dateTab
-then return a.dateTab end a.db=g.festivalManager:getDb(g.festivalConst[a._festivalConst])local b=a.db:getAllIds()a.
+"id"])if d["recharge_num"]>d["recieve_num"]then return true end end return false end function getDbdata(a)if a.dateTab then return a.dateTab end a.db=g.festivalManager:getDb(g.festivalConst[a._festivalConst])if not a.db then return{}end local b=a.db:getAllIds()a.
 dateTab={}for c,d in ipairs(b)do a.dateTab[c]=a.db:getRowById(d)end return a.dateTab end end)_R(
 "game/gamedata/base/BaseSixYearActivityData",function(...)module(...,_SC"BindableData",_PS)RpNode=_RS"redPoint.RpNode"
 function toString(a)if a._className then return a._className end return super.toString(a)end function methodName(a)if a.
 _csMethodLiteral then return a._csMethodLiteral end return a._csMethodConst and g.netConst[a._csMethodConst]or""end _B(
 _M,"getActivityName",736,"isFunctionOpen",540,"isOpen",4513,"getDbReader",1338)function getWebDbData(a)return a:
-getDbReader()end function getAllDbData(a)if a._tDBData then return a._tDBData end a._tDBData={}local b=a:getDbReader()
-for c,d in ipairs(b:getAllIds())do a._tDBData[#a._tDBData+1]=b:getRowById(d)end return a._tDBData end function
-getOpenTime(a)return a:getDbReader().startTime end function getEndTime(a)return a:getDbReader().endTime end function
+getDbReader()end function getAllDbData(a)if a._tDBData then return a._tDBData end local b=a:getDbReader()if not b then return{}end a._tDBData={}for c,d in ipairs(b:getAllIds())do a._tDBData[#a._tDBData+1]=b:getRowById(d)end return a._tDBData end function getOpenTime(a)local b=a:getDbReader()return b and b.startTime or 0 end function getEndTime(a)local b=a:getDbReader()return b and b.endTime or 0 end function
 checkIsShow(a)if not g.festivalManager:isOpen(a:getActivityName())then return false,lang("newYear_5")end if a.
 _skipTimeWindowInCheckShow then return true end local b=g.timeManager:getServerTime()if b<a:getOpenTime()then return
 false,lang("ui_1718")end if b>a:getEndTime()then return false,lang("newYear_5")end return true end function
@@ -203,7 +193,7 @@ activityStarConst[a._starConstKey])end function getActConfig(a)return g.database
 .activityStarConst[a._starConstKey])end function showRedPoint(a)local b=a[a._dataField]if b==nil then return false end
 for c,d in pairs(b)do if d.receive_stat==1 then return true end end return false end end)_R(
 "game/gamedata/base/BaseSuperMapModeData",function(...)module(...,_SC"BindableData",_PS)RpNode=_RS"redPoint.RpNode"
-GiftDto=_RM"superMap.mapView.mapDto.giftDto.GiftDto"function ctor(a,...)super.ctor(a,...)if a._regBuyPushInCtor then g.
+GiftDto=_RM"superMap.mapView.mapDto.giftDto.GiftDto"function ctor(a,...)super.ctor(a,...)a.itemBuyNum={}a.rank_list={{},{},{},{},{}}a.bf_index={}a.condidate={}a.promoted={}a.productData={}a.Condition={1,2,3}if a._regBuyPushInCtor then g.
 network:regPushCallback(g.netConst[a._buyPushConst or"SC_CROSSGUILDWAR_BUYUPDATA"],function(b)a:_pushBuySuccessHandler(b
 )end)end if a._initShowGuide then a.isShowGuide=true end end function toString(a)return a._toStringName or
 "BaseSuperMapModeData"end function getOpenSwitchEnums(a)return{g.openSwitchConst[a._openSwitchNode or"NODE_17"]}end _B(

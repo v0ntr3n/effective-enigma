@@ -5,7 +5,7 @@ priceTypeConst.TYPE_4,true,g.priceTypeConst.TIPS_TYPE_CLICK,true,true,nil,g.soun
 .setData(a,b,c)end _B(_M,"initLayout",212)end)_R("game/modules/task/TaskBoxRewardPanel",function(...)module(...,_SU
 "BasePanel",_PS)proxy=_RM("copy.CopyProxy"):ins()ListItem=_RM"task.TaskBoxRewardListItem"TaskConsts=_RM"task.TaskConsts"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"AchievementProxy=_RM"achievement.AchievementProxy"TaskProxy=_RM
-"task.TaskProxy"function ctor(a,b,c)super.ctor(a)if c.type==TaskConsts.ACHIEVEMENT_TYPE then a._proxy=AchievementProxy:ins()
+"task.TaskProxy"function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end if c.type==TaskConsts.ACHIEVEMENT_TYPE then a._proxy=AchievementProxy:ins()
 else a._proxy=TaskProxy:ins()end a._data=c a._info=c.info a._type=c.type a:_initLayout()a:setOutSideClose(true)end function
 _initLayout(a)a._panel=g.baseJsonUI:new("UI_task_boxReward")a:addWidget(a._panel)a._panel:addEvent(a:_createEventTab())a.
 _panel:addTouchBeginSoundMap(a:_createTabSound())a._listViewWithBaseCellAdapter=ListViewWithBaseCellAdapter:new()a.
@@ -189,7 +189,7 @@ a._template,0,true)end end function AchievementListItem._completeCb(a)pcall(func
 rewards)end)if a._dto.openCopyChapters~=nil then g.mainData.copyData:openChapters(a._dto.openCopyChapters)end if a._dto.
 openDialogId~=nil and AchievementListItem.Dialog then AchievementListItem.Dialog:showDialog(a._dto.openDialogId,function()a:
 _dialogCb()end)else a:_dialogCb()end end end local a=_RM"task.TaskBoxRewardPanel"if a then function a._getReward(a)if a.
-_isClaiming then return end if a._proxy:isBoxGotRewards(a._info.id)then a:close()return end a._isClaiming=true local b=
+_isClaiming then return end if a._proxy:isBoxGotRewards(a._info.id)then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._isClaiming=true local b=
 function()a._isClaiming=false if a._data and a._data.cb then a._data.cb()end a:close()end a._proxy:getBoxReward(a._info,b)end
 end end)if not _patchedDeepAudit3V1_scripts_game_modules_task_TaskPanel_lua then
 _patchedDeepAudit3V1_scripts_game_modules_task_TaskPanel_lua=true pcall(function()local a,b=pcall(require,

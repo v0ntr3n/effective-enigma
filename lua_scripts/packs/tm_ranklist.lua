@@ -309,7 +309,7 @@ sort(self._dataMap[self.tabType][self.tabIndex],self.sortRankData)table.sort(tem
 ranklistListItemDto in ipairs(temp_data)do table.insert(add_data,self:_compoundRecordData(ranklistListItemDto))end end cb(
 add_data)end end end,true)_R("game/game_TM/modules_TM/ranklist/components/RanklistFiendInfoPanel",function()return function(
 ...)module(...,seeall("game.game_TM.modules_TM.friend.FriendMorePanel"),package.seeall)function ctor(self,options,data)super.
-ctor(self,options,data)self.originalPosArr={ccp(self.Button_arrangement:getPosition()),ccp(self.Button_chat:getPosition()),
+ctor(self,options,data)if self._closedDuringCtor or not self.Button_arrangement then return end self.originalPosArr={ccp(self.Button_arrangement:getPosition()),ccp(self.Button_chat:getPosition()),
 ccp(self.Button_mail:getPosition())}self:dealButton()end function dealButton(self)local dealArr={self.Button_chat,self.
 Button_mail,self.Button_delete,self.Button_add,self.Button_blacklist}for i,v in ipairs(dealArr)do v:setVisible(false)v:
 setTouchEnabled(false)end local buttonArr={self.Button_arrangement,self.Button_collection,self.Button_pk}for i,v in ipairs(

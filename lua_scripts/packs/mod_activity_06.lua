@@ -92,7 +92,7 @@ activeTaskShopData:nextRound()sendNotification(g.noteConst.NOTE_ACTIVE_TASK_SHOP
 alertSuspend:showAlert(a)end end g.network:sendMsg(g.netConst.CS_ACTIVETASKSHOP_NEXTROUND,b,{})end end)_R(
 "game/modules/activity/activeTaskShop/shop/ActiveTaskShopBuyPanel",function(...)module(...,_SM
 "shop.components.shopBuy.ShopBuyPanel",_PS)ActiveTaskShopProxy=_RM"activity.activeTaskShop.ActiveTaskShopProxy"function ctor(
-a,b,...)super.ctor(a,b,...)a._proxy=ActiveTaskShopProxy:ins()local c={...}a.iteminfo=c[1]a:initLayout()a:setBuyInfo(a.
+a,b,...)super.ctor(a,b,...)a._proxy=ActiveTaskShopProxy:ins()local c={...} if not c[1] then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.iteminfo=c[1]a:initLayout()a:setBuyInfo(a.
 iteminfo)end function getName(a)return g.panelNameConst.activeTaskShopBuyPanel end _B(_M,"dispose",1024)function setBuyInfo(a
 ,b)super.setBuyInfo(a,b)a.label_today:setText(string.format(lang("shop_item_ui_status_tip1"),lang("translate_3802"),b:
 getCanBuyNum()))end function getBuyTimes(a,b)local c=g.mainData.activeTaskShopData:getCanBuyNum(1,b.dbShopItem.id)Logger.
@@ -179,13 +179,13 @@ alertSuspend:showAlert(lang("translate_3807"))else g.alertSuspend:showAlert(lang
 getCanBuyNum=function(a)return g.mainData.activeTaskShopData:getRemainNum(1,c.dbShopItem.id)end c.item_type=c.dbShopItem.
 item_id_num[1][1]g.moduleManager.open(g.panelNameConst.activeTaskShopBuyPanel,c)end end)_R(
 "game/modules/activity/activeTaskShop/shop/NextRoundTipPanel",function(...)module(...,_SU"alertPanel.AlertTipsPanel",_PS)
-function ctor(a,b,c)super.ctor(a,b,c)a.Button_use:enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,true)a.Button_back:
+function ctor(a,b,c)super.ctor(a,b,c)if a._closedDuringCtor or not a.Button_use then return end a.Button_use:enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,true)a.Button_back:
 enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,true)end function getName(a)return g.panelNameConst.activeTaskShopNextRoundTipPanel
 end end)_R("game/modules/activity/activeTaskShop/shop/ShopMainPanel",function(...)module(...,_SU"BasePanel",_PS)
 ActiveTaskShopProxy=_RM"activity.activeTaskShop.ActiveTaskShopProxy"ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"ExchangeShopCell=_RM"activity.activeTaskShop.shop.ExchangeShopCell"ActivityShopCell=_RM
 "activity.activeTaskShop.shop.ActivityShopCell"ResourcesFreeCombineUI=_RM"uiModule.ResourcesFreeCombineUI"TabButtonList=_RU
-"TabButtonList"LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"function ctor(a,b,c)super.ctor(a)a._proxy=ActiveTaskShopProxy:
+"TabButtonList"LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=ActiveTaskShopProxy:
 ins()a._curShopType=c[1]a._jumpToBot=c[2]or false a._exchangeType=g.mainData.activeTaskShopData.SHOP_EXCHANGE a._activityType
 =g.mainData.activeTaskShopData.SHOP_ACTIVITY a._proxy:checkDataAvialable(function()a:dataReady()end)end _B(_M,"dataReady",814
 )function initUI(a)a.panel=g.baseJsonUI:new("UI_activity_activeTaskShop_shop")a:addWidget(a.panel)a.lb_activityTime=a.panel:
@@ -383,7 +383,7 @@ split(debug.traceback("",2),"\n")[3]).."\n"d=e..d:gsub("replace",tostring(b))if 
 function(...)module(...,_SU"BasePanel",_PS)ActivityCounsellorxilianActProxy=_RM
 "activity.activityCounsellorxilian.ActivityCounsellorxilianActProxy"ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"RankDetailCell=_RM"activity.activityCounsellorxilian.cell.RankDetailCell"function ctor(a,b,c)
-super.ctor(a)a._proxy=ActivityCounsellorxilianActProxy:ins()a._dataClass=g.mainData.activityCounsellorxilianActData a.
+super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=ActivityCounsellorxilianActProxy:ins()a._dataClass=g.mainData.activityCounsellorxilianActData a.
 _iconTable={}a._redPointTable={}a._scoreWidgetTab={}a._myRankWidgetTab={}a._listView={}a._curIndex=c[1]a:dataReady()end _B(_M
 ,"dataReady",814)function initUI(a)a.panel=g.baseJsonUI:new("UI_activity_counsellorXilian_rankDetail")a:addWidget(a.panel)a:
 setOutSideClose(true)a.lb_name=a.panel:getUIByName("Label_name")a.panel_head=a.panel:getUIByName("Panel_head")a.Panel_zhanli=
@@ -542,7 +542,7 @@ NOTE_ACTIVITY_COUNSELLORXILIAN_ACT_REFRESH_FUN_RECHARGE,a)end _B(_M,"createInsta
 )end)_R("game/modules/activity/activityCounsellorxilian/ActivityCounsellorxilianBoxPreviewPanel",function(...)module(...,_SU
 "BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ActivityVipItem=_RM
 "activity.actVip.ActivityVipItem"ActivityCounsellorxilianActProxy=_RM
-"activity.activityCounsellorxilian.ActivityCounsellorxilianActProxy"function ctor(a,b,c)super.ctor(a,b,c)a._proxy=
+"activity.activityCounsellorxilian.ActivityCounsellorxilianActProxy"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=
 ActivityCounsellorxilianActProxy:ins()a.data=c.data a.index=c.index a.limit=c.limit a:_initLayout()end function _initLayout(a
 )a.panel=g.baseJsonUI:new("UI_activity_counsellorXilian_box_reward")a.lb_title=a.panel:getUIByName("Label_title")a.listview=a
 .panel:getUIByName("ListView_show")a.ima_yilingqu=a.panel:getUIByName("Image_21")a.button_confirm=a.panel:getUIByName(
@@ -1133,7 +1133,7 @@ CS_ACTIVITYHUNSHIXILIAN_ACT_USEVOUCHER,d,{b})end _B(_M,"funcTip",103,"autoSetFon
 "game/modules/activity/activityHunshixilianAct/ActivityHunshixilianActRankDetailPanel",function(...)module(...,_SU"BasePanel"
 ,_PS)ActivityHunshixilianActProxy=_RM"activity.activityHunshixilianAct.ActivityHunshixilianActProxy"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"RankDetailCell=_RM
-"activity.activityHunshixilianAct.cell.RankDetailCell"function ctor(a,b,c)super.ctor(a)a._proxy=ActivityHunshixilianActProxy:
+"activity.activityHunshixilianAct.cell.RankDetailCell"function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=ActivityHunshixilianActProxy:
 ins()a._dataClass=g.mainData.activityHunshixilianActData a._iconTable={}a._redPointTable={}a._scoreWidgetTab={}a.
 _myRankWidgetTab={}a._listView={}a._curIndex=c[1]a:dataReady()end _B(_M,"dataReady",814)function initUI(a)a.panel=g.
 baseJsonUI:new("UI_activity_hunshixilianAct_rankDetail")a:addWidget(a.panel)a:setOutSideClose(true)a.lb_name=a.panel:
@@ -1436,7 +1436,7 @@ function(a,c)Logger.showTrace("======打开信件 = %s",a)g.mainData.activityJig
 end,{uid})end end)_R("game/modules/activity/activityJigsaw/ActivityJigsawRewardPanel",function(...)module(...,_SU"BasePanel",
 _PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ChickenCityRewardIconCell=_RM
 "chickenCity.compnent.ChickenCityRewardIconCell"function getName(a)return g.panelNameConst.activityJigsawRewardPanel end _B(
-_M,"dispose",1270)function ctor(a,b,c)super.ctor(a)a._dataList=c.rewards a:_initLayout()a:_freshDataView()a:setOutSideClose(
+_M,"dispose",1270)function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._dataList=c.rewards a:_initLayout()a:_freshDataView()a:setOutSideClose(
 true)end function _initLayout(a)a.panel=g.baseJsonUI:new("UI_activity_jigsaw_rewardShow")a:addWidget(a.panel)a.
 ListView_friend=a.panel:getUIByName("ListView_reward")a._listView=ListViewWithBaseCellAdapter:new()a._listView:regUI(a.
 ListView_friend,ChickenCityRewardIconCell,100,10,4,100,20)end function _freshDataView(a)a._listView:resetData(a._dataList)end
@@ -1477,7 +1477,7 @@ activityNewTKCeremonyproxy:buyExpAndCheck(a.index,a.data)end return b end _B(_M,
 "game/modules/activity/activityNewTKCeremony/ActivityNewTKCeremonyBuyExpPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ActivityNewTKCeremonyBuyExpItem=_RM
 "activity.activityNewTKCeremony.ActivityNewTKCeremonyBuyExpItem"activityNewTKCeremonyData=g.mainData.
-activityNewTKCeremonyData _B(_M,"ctor",2049,"initPanel",3796)function initComp(a)a.numLab=a.panel:getUIByName("Label_num")a.
+activityNewTKCeremonyData _B(_M,"initPanel",3796)function ctor(a,b,c)super.ctor(a,b)if not activityNewTKCeremonyData.config then a:abortCtor()return end a:initPanel()end function initComp(a)a.numLab=a.panel:getUIByName("Label_num")a.
 expLab=a.panel:getUIByName("Label_exp")local b=activityNewTKCeremonyData.config.buyGold a.buyExpTb={}for c=1,3 do local d=
 ActivityNewTKCeremonyBuyExpItem:new()d:setData(b[c],c)a.buyExpTb[c]=d a.panel:getUIByName("Panel_pos"..c):addChild(d)end a:
 onRefreshPanel()a:regNote()end function onRefreshPanel(a,b)a.numLab:setText(string.format("%d/%d",activityNewTKCeremonyData.
@@ -1491,8 +1491,8 @@ removeFromParentAndCleanup(true)a.icon=nil end end)_R(
 "game/modules/activity/activityNewTKCeremony/ActivityNewTKCeremonyBuyPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ActivityNewTKCeremonyBuyItem=_RM
 "activity.activityNewTKCeremony.ActivityNewTKCeremonyBuyItem"activityNewTKCeremonyData=g.mainData.activityNewTKCeremonyData
-activityNewTKCeremonyProxy=_RM("activity.activityNewTKCeremony.ActivityNewTKCeremonyProxy"):ins()_B(_M,"ctor",2880,
-"initPanel",3797)function initComp(a)a.buyBtn1=a.panel:getUIByName("Button_goldrecharge1")a.buyBtn2=a.panel:getUIByName(
+activityNewTKCeremonyProxy=_RM("activity.activityNewTKCeremony.ActivityNewTKCeremonyProxy"):ins()_B(_M,
+"initPanel",3797)function ctor(a,b,c)super.ctor(a,b)if not activityNewTKCeremonyData.config then a:abortCtor()return end a.buttonState={}a:initPanel()end function initComp(a)a.buyBtn1=a.panel:getUIByName("Button_goldrecharge1")a.buyBtn2=a.panel:getUIByName(
 "Button_goldrecharge2")local b=a.panel:getUIByName("ListView_1")local c=a.panel:getUIByName("ListView_2")local d=a.panel:
 getUIByName("Label_des_dianfeng")local e=a.panel:getUIByName("Label_des_zhuoyue")a.rechargeLab=a.panel:getUIByName(
 "Label_recharge")a.buyBtn1:enableTitleStroke(ccc3(0x82,0x24,0x0f),1,true)a.buyBtn2:enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,
@@ -1539,7 +1539,7 @@ activityNewTKCeremonyProxy=_RM("activity.activityNewTKCeremony.ActivityNewTKCere
 ActivityNewTKCeremonyBigItem=_RM"activity.activityNewTKCeremony.ActivityNewTKCeremonyBigItem"activityNewTKCeremonyProxy=_RM(
 "activity.activityNewTKCeremony.ActivityNewTKCeremonyProxy"):ins()LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"activityNewTKCeremonyData=g.mainData.activityNewTKCeremonyData
-BG_RES_PATH=g.resPathConst.Icon.."jieriqingdian/"function ctor(a)a:dataReady()end function dataReady(a)a.db=g.festivalManager
+BG_RES_PATH=g.resPathConst.Icon.."jieriqingdian/"function ctor(a)super.ctor(a)if not activityNewTKCeremonyData.config then a:abortCtor()return end a:dataReady()end function dataReady(a)a.db=g.festivalManager
 :getDb(g.festivalConst.ACTIVITY_FESTIVAL_TKCEREMONY)a._endTime=activityNewTKCeremonyData._endTime a:loadRes()a:initlayout()a:
 setDataToUI()a:refreshRedP()a:regNote()end function initlayout(a)a.panel=g.baseJsonUI:new("UI_TKCeremony_main")a:addWidget(a.
 panel)a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())a.timeLab=a.panel:getUIByName(
@@ -1630,8 +1630,8 @@ return b end _B(_M,"createTabSound",3363)end)_R("game/modules/activity/activityN
 function(...)module(...,_SU"BasePanel",_PS)ProgressBarWithUI=_RU"progressBar.ProgressBarWithUI"ListViewWithBaseCellAdapter=
 _RU"ListViewWithBaseCellAdapter"ActivityNewTKCeremonyTaskItem=_RM
 "activity.activityNewTKCeremony.ActivityNewTKCeremonyTaskItem"activityNewTKCeremonyData=g.mainData.activityNewTKCeremonyData
-activityNewTKCeremonyProxy=_RM("activity.activityNewTKCeremony.ActivityNewTKCeremonyProxy"):ins()_B(_M,"ctor",2049,
-"initPanel",5497)function initComp(a)a.dailyTaskLab=a.panel:getUIByName("Label_integral")a.desLab=a.panel:getUIByName(
+activityNewTKCeremonyProxy=_RM("activity.activityNewTKCeremony.ActivityNewTKCeremonyProxy"):ins()_B(_M,
+"initPanel",5497)function ctor(a,b,c)super.ctor(a,b)if not activityNewTKCeremonyData.config then a:abortCtor()return end a:initPanel()end function initComp(a)a.dailyTaskLab=a.panel:getUIByName("Label_integral")a.desLab=a.panel:getUIByName(
 "Label_des")a.getAllBtn=a.panel:getUIByName("Button_getAll")local b=a.panel:getUIByName("ListView_reward")b:setDirection(
 SCROLLVIEW_DIR_VERTICAL)b:setTouchEnabled(true)a.taskLVA=ListViewWithBaseCellAdapter:new()a.getAllBtn:enableTitleStroke(ccc3(
 0x82,0x3d,0x0f),1,true)a.taskLVA:regUI(b,ActivityNewTKCeremonyTaskItem,134,10,1,760,0)a.desLab:setText(

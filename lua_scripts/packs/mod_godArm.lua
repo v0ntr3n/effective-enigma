@@ -103,7 +103,7 @@ general_max_limit if not c then a.labelLimit1:setVisible(false)a.labelLimit1Num:
 getPositionColorGoldGiftNum(a.arm,a.gift)a.labelLimit1Num:setText(d.."/"..c)if d>c then a.labelLimit1Num:setColor(ccc3(0xdc,
 0x37,0x37))else a.labelLimit1Num:setColor(ccc3(0x2f,0xf1,0x35))end end function getName(a)return g.panelNameConst.
 godArmColorGoldGiftDetailPanel end end)_R("game/modules/godArm/GodArmColorGoldGiftPanel",function(...)module(...,_SM
-"armColorGold.ArmColorGoldGiftPanel",_PS)GodArmProxy=_RM"godArm.GodArmProxy"function ctor(a,b,c)super.super.ctor(a,b,c)a.arm=
+"armColorGold.ArmColorGoldGiftPanel",_PS)GodArmProxy=_RM"godArm.GodArmProxy"function ctor(a,b,c)super.super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=
 c[1]a.preview=c[2]a.proxy=GodArmProxy:ins()a.indexTab=a.arm.dbItem.colorgift[a.preview or a.arm.colorGoldRoute]a:initLayout()
 end _B(_M,"initLayout",8007,"createEventTable1",5656)function resetGift(a)if a.preview then return end g.moduleManager.open(g
 .panelNameConst.armColorGoldChangeRoutePanel,{a.arm,nil,function()a.proxy:godArmResetGift(a.arm,function()AudioEngine.
@@ -242,7 +242,7 @@ labelLimit1Num:setVisible(false)return end local d=a.proxy:getPositionGildGoldGi
 .."/"..c)if d>c then a.labelLimit1Num:setColor(ccc3(0xdc,0x37,0x37))else a.labelLimit1Num:setColor(ccc3(0x2f,0xf1,0x35))end
 end function getName(a)return g.panelNameConst.godArmGildGoldGiftDetailPanel end end)_R(
 "game/modules/godArm/GodArmGildGoldGiftPanel",function(...)module(...,_SM"armGildGold.ArmGildGoldGiftPanel",_PS)GodArmProxy=
-_RM"godArm.GodArmProxy"function ctor(a,b,c)super.super.ctor(a,b,c)a.arm=c[1]a.preview=c[2]a.proxy=GodArmProxy:ins()a.indexTab
+_RM"godArm.GodArmProxy"function ctor(a,b,c)super.super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=c[1]a.preview=c[2]a.proxy=GodArmProxy:ins()a.indexTab
 =a.arm.dbItem.colorgift[a.preview or a.arm.gildGoldRoute]a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_godarm_gildGold_gift")a:addWidget(a.panel)a.listView=a.panel:getUIByName("ListView_85")a.labelPoint=a.panel:getUIByName(
 "Label_giftpoint")a.panel:getUIByName("Panel_top"):setTouchEnabled(false)a.panelGift=g.baseJsonUI:new(
@@ -639,7 +639,7 @@ local c=b.general_max_limit if not c then a.labelLimit1:setVisible(false)a.label
 =a.proxy:getPositionTrayGoldGiftNum(a.arm,a.gift)a.labelLimit1Num:setText(d.."/"..c)if d>c then a.labelLimit1Num:setColor(
 ccc3(0xdc,0x37,0x37))else a.labelLimit1Num:setColor(ccc3(0x2f,0xf1,0x35))end end function getName(a)return g.panelNameConst.
 godArmTrayGoldGiftDetailPanel end end)_R("game/modules/godArm/GodArmTrayGoldGiftPanel",function(...)module(...,_SM
-"armTrayGold.ArmTrayGoldGiftPanel",_PS)GodArmProxy=_RM"godArm.GodArmProxy"function ctor(a,b,c)super.super.ctor(a,b,c)a.arm=c[
+"armTrayGold.ArmTrayGoldGiftPanel",_PS)GodArmProxy=_RM"godArm.GodArmProxy"function ctor(a,b,c)super.super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=c[
 1]a.preview=c[2]a.proxy=GodArmProxy:ins()a.indexTab=a.arm.dbItem.colorgift[a.preview or a.arm.trayGoldRoute]a:initLayout()end
 function initLayout(a)a.panel=g.baseJsonUI:new("UI_godarm_trayGold_gift")a:addWidget(a.panel)a.listView=a.panel:getUIByName(
 "ListView_85")a.labelPoint=a.panel:getUIByName("Label_giftpoint")a.panel:getUIByName("Panel_top"):setTouchEnabled(false)a.
@@ -775,7 +775,7 @@ GodArmInfoItemUpgrade=_RM"godArm.component.attr.GodArmInfoItemUpgrade"GodArmInfo
 GodArmInfoItemToRedGoldGift=_RM"godArm.component.attr.GodArmInfoItemToRedGoldGift"UIEffectUtil=_RU"UIEffectUtil"function
 dispose(a)if a.red_gold_effect_bg then a.red_gold_effect_bg:removeFromParentAndCleanup(true)a.red_gold_effect_bg=nil end if a
 .godArmBg then a.godArmBg:dispose()a.godArmBg:removeFromParentAndCleanup(true)end a.godArmBg=nil super.dispose(a)end function
-ctor(a,b,c)super.ctor(a,b,c)a.item=c a:initLayout()a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new(
+ctor(a,b,c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.item=c a:initLayout()a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_godarm_gold_preview")a.panel:getUIByName("Panel_2"):setTouchEnabled(false)a.panel:getUIByName("Image_bg2"):
 setTouchEnabled(true)a:addWidget(a.panel)a.panel_jewel=a.panel:getUIByName("Panel_jewel")a.lb_name=a.panel:getUIByName(
 "Label_jewelname")a.listView=a.panel:getUIByName("ListView_newjewel_des")a.panel_red_gold_effect=a.panel:getUIByName(
@@ -838,7 +838,7 @@ function getName(a)return g.panelNameConst.godArmGoldStoneComposePanel end end)_
 "game/modules/godArm/component/GodArmGoldStoneComposeProxy",function(...)module(...,_SC"BaseProxy",_PS)_B(_M,"ins",951,"ctor"
 ,1009,"essentialData",1494,"getGemData",5808,"sortGemData",6645,"select",6074,"composeGem",4313,"onComposeGem",3423)end)_R(
 "game/modules/godArm/component/GodArmGoldStonePanel",function(...)module(...,_SU"BasePanel",_PS)GodArmProxy=_RM
-"godArm.GodArmProxy"function ctor(a,b,c)super.ctor(a,b)a.proxy=GodArmProxy:ins()a:initLayout()a:setStoneInfo(c.godarm,c.data,
+"godArm.GodArmProxy"function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=GodArmProxy:ins()a:initLayout()a:setStoneInfo(c.godarm,c.data,
 c.pos)a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new("UI_godarm_gold_item")a.panel:addEvent(a:
 createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())a.panel:getUIByName("Panel_2"):setTouchEnabled(false)a.
 panel:getUIByName("Image_bg2"):setTouchEnabled(true)a:addWidget(a.panel)a.image_icon=a.panel:getUIByName("Image_icon")a.
@@ -1015,7 +1015,7 @@ false)a._lb_tips=a.panel:getUIByName("Label_tips3")local b=""if a.cost_type=="it
 end a._lb_tips:setText(b)end _B(_M,"createEventTable",5222,"onImageBgChoose",3440,"onButtonUse",801,"createTabSound",533)
 function getName(a)return g.panelNameConst.godArmRealWashAutoAlertPanel end end)_R(
 "game/modules/godArm/component/GodArmRealWashAutoResultPanel",function()return function(...)module(...,seeall("ui.BasePanel")
-,package.seeall)function ctor(self,options,args)super.ctor(self)self.ret=args self:initLayout()self:setOutSideClose(true)end
+,package.seeall)function ctor(self,options,args)super.ctor(self) if not args then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self.ret=args self:initLayout()self:setOutSideClose(true)end
 function initLayout(self)self.panel=g.baseJsonUI:new("UI_heroDetail_autowash_result")self:addWidget(self.panel)self.panel:
 getUIByName("Label_desc4"):setText(string.format(lang("translate_1025"),self.ret["refreshNum"]))self.panel:getUIByName(
 "Label_name"):setText(string.format(lang("translate_1025"),self.ret["refreshNum"]))local record=g.databaseManager.
@@ -1407,7 +1407,7 @@ b=1,8 do a["_lblLevel"..b]=a.panel:getUIByName("Label_attr_name"..b)end for c=1,
 getUIByName("Label_attr_before"..c)a["_lblNum"..c]=a.panel:getUIByName("Label_attr_after"..c)end end _B(_M,"setData",8146,
 "createInstance",239)end)_R("game/modules/godArm/component/attrTranslate/GodArmAttrTranslateChoosePanel",function(...)module(
 ...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"GodArmChooseItem=_RM
-"godArm.component.attrTranslate.GodArmChooseItem"GodArmProxy=_RM"godArm.GodArmProxy"function ctor(a,b,c)super.ctor(a)a.
+"godArm.component.attrTranslate.GodArmChooseItem"GodArmProxy=_RM"godArm.GodArmProxy"function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 callback=c["callback"]a.item=c["item"]a.proxy=GodArmProxy:ins()a:initLayout()a:setOutSideClose(true)end function initLayout(a
 )a.panel=g.baseJsonUI:new("UI_godarm_grow_godarmchange_bg")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.
 cell_list={}a.listView=ListViewWithBaseCellAdapter:new()a.listView:regUI(a.panel:getUIByName("ListView_show"),nil,195,0,2,535
@@ -1429,7 +1429,7 @@ function getName(a)return g.panelNameConst.godArmAttrTranslateChoosePanel end en
 "game/modules/godArm/component/attrTranslate/GodArmAttrTranslatePanel",function(...)module(...,_SU"BasePanel",_PS)
 GodArmRealWashAttrItem=_RM"godArm.component.attrTranslate.GodArmRealWashAttrItem"GodArmProxy=_RM"godArm.GodArmProxy"
 BaseItemBigIcon=_RS"itemIcon.BaseItemBigIcon"ARROWEFFECT="common/xilianzhuanhuanTX_jiantou"BAOEFFECT=
-"common/xilianzhuanhuanTX_bao"function ctor(a,b,c)super.ctor(a)a.item=c a.proxy=GodArmProxy:ins()a.proxy.realwash_toitem_temp
+"common/xilianzhuanhuanTX_bao"function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.item=c a.proxy=GodArmProxy:ins()a.proxy.realwash_toitem_temp
 =nil a.proxy.realwash_toitem=nil a.is_ban_button=nil a:initLayout()a:setBlackBg(false,255)a:loadEffect()end function dispose(
 a)a:unloadEffect()super.dispose(a)end function loadEffect(a)g.assetManager:loadRes(ARROWEFFECT)g.assetManager:loadRes(
 BAOEFFECT)g.assetManager:loadRes("common/qianghuajinglianTX")end function unloadEffect(a)g.assetManager:removeRes(ARROWEFFECT

@@ -15,7 +15,7 @@ HeroProgressItemSlot=_RM"heroFormation.component.HeroProgressItemSlot"HeroProgre
 "heroFormation.component.HeroProgressHeroSlot"HeroProxy=_RM"hero.HeroProxy"BaseRotateList=_RU"rotateList.BaseRotateList"
 HeroUpgradeRotateItem=_RM"heroUpgrade.HeroUpgradeRotateItem"HeroUpgradeUtil=_RM"heroUpgrade.HeroUpgradeUtil"UIEffectUtil=_RU
 "UIEffectUtil"ResourcesUI=_RM"uiModule.ResourcesFreeCombineUI"wujiangshenghongqiuTX="common/wujiangshenghongqiuTX"function
-ctor(a,b,c)super.ctor(a,b,c)a.proxy=a.HeroProxy:ins()a.heroInfo=c a:initLayout()a:regNote()a:loadRes()end _B(_M,
+ctor(a,b,c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=a.HeroProxy:ins()a.heroInfo=c a:initLayout()a:regNote()a:loadRes()end _B(_M,
 "showFinished",2552)function addResourceUI(a,b)if(a._resourcesUI==nil)then a._resourcesUI=a.ResourcesUI:new()a:addChild(a.
 _resourcesUI)a._resourcesUI:regInfo({g.priceTypeConst.COPPER,g.priceTypeConst.GOLD,{g.priceTypeConst.ITEM,10029}})end end
 function dispose(a)if(a._resourcesUI)then a._resourcesUI:dispose()a._resourcesUI=nil end a:removeNote()a:removeRes(

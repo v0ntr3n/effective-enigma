@@ -25,7 +25,7 @@ end function _insertCopy(a,b)a._chapters=a._chapters or{}a._chapterMap=a._chapte
 insert(a._chapters,d)end for f,h in ipairs(e)do if h==b then return end end table.insert(e,b)end function _checkHasChapter(a,
 b)if a._chapterMap then return a._chapterMap[b]end return false end function getCopysByChapterId(a,b)return a._chapterMap[b]
 end function essentialData(a)return{g.mainData.configData}end end)_R("game/modules/story/eventSelect/StoryEventSelectPanel",
-function(...)module(...,_SU"BasePanel",_PS)StoryEventManager=_RM"story.storyEvent.StoryEventManager"function ctor(a,b,c)super
+function(...)module(...,_SU"BasePanel",_PS)StoryEventManager=_RM"story.storyEvent.StoryEventManager"function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end super
 .ctor(a,b,c)storyEventManager=StoryEventManager:new()a:_initLayout()a._endCb=c["cb"]a:_resetData(c["dto"])end function
 _initLayout(a)a._template=g.baseJsonUI:new("UI_story_chat")a:addWidget(a._template)a._desLbl=a._template:getUIByName(
 "Label_title")a._eventLbl1=a._template:getUIByName("Label_answer1")a._eventLbl1:setTouchEnabled(true)a._eventLbl2=a._template
@@ -37,7 +37,7 @@ _desLbl:setText(a._dto.des)a._eventLbl1:setText(a._dto.text1)a._eventLbl2:setTex
 g.panelNameConst.storyEventSelectPanel end _B(_M,"dispose",224)end)_R("game/modules/story/playMotion/StoryPlayMotionPanel",
 function(...)module(...,_SU"BasePanel",_PS)_B(_M,"ctor",2321,"_initLayout",2)function getName(a)return g.panelNameConst.
 storyPlayMotionPanel end _B(_M,"dispose",224)end)_R("game/modules/story/specialText/StorySpecialTextPanel",function(...
-)module(...,_SU"BasePanel",_PS)LabelTyperDecorate=_RU"LabelTyperDecorate"function ctor(a,b,c)super.ctor(a,b,c)a:_initLayout()
+)module(...,_SU"BasePanel",_PS)LabelTyperDecorate=_RU"LabelTyperDecorate"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:_initLayout()
 a._endCb=c.cb a:_resetData(c.dto)a:setBlackBg(nil,255)end function _initLayout(a)a._template=g.baseJsonUI:new(
 "UI_story_special")a:addWidget(a._template)a._bg=a._template:getUIByName("Image_bg")a._lbl=LabelTyperDecorate:new()a._lbl:
 regLabel(a._template:getUIByName("Label_special"),function()a:_typerEnd()end)end function _typerEnd(a)a:_clearTyperEndTimer()
@@ -48,7 +48,7 @@ _template:getUIByName("Label_special")d:ignoreContentAdaptWithSize(true)d:setTex
 width+40 local g=e.height+40 d:ignoreContentAdaptWithSize(false)d:setSize(CCSize(f,g))a._lbl:setText(b.text)end function
 getName(a)return g.panelNameConst.storySpecialTextPanel end _B(_M,"dispose",3557)end)_R(
 "game/modules/story/storyDialog/StoryDialogPanel",function(...)module(...,_SU"BasePanel",_PS)DialogDataDto=_RM
-"dialog.DialogDataDto"StoryDialogSprite=_RM"dialog.StoryDialogSprite"StoryConsts=_RC"StoryConsts"function ctor(a,b,c)super.
+"dialog.DialogDataDto"StoryDialogSprite=_RM"dialog.StoryDialogSprite"StoryConsts=_RC"StoryConsts"function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end super.
 ctor(a,b,c)local d=c.dto a._dialogDataDto=g.databaseManager.newDialogReader:getDialogDataDtoById(d.dialogId,1,true)a:
 _initLayout()local function e()if c.cb then c.cb()end end a._dialogSp:setData(a._dialogDataDto,e)end function _initLayout(a)a
 ._dialogSp=StoryDialogSprite:new()a._dialogSp:resetCatchData()a:addWidget(a._dialogSp)end function getName(a)return g.
@@ -111,7 +111,7 @@ _initLayout(a)a._img=ImageView:create()a:addChild(a._img)end function resetData(
 "jsonUI/uiSource/UI_Chat/face/1.png")a._timerId=g.timerManager:addTimer(1,nil,c,1)end _B(_M,"dispose",2,"createInstance",239)
 end)_R("game/modules/story/storyScene/StoryPanel",function(...)module(...,_SU"BasePanel",_PS)storyManager=_RM(
 "story.StoryManager"):ins()StoryConsts=_RC"StoryConsts"StoryNpc=_RM"story.storyScene.StoryNpc"SpecialEventSprite=_RM
-"story.storyScene.SpecialEventSprite"function ctor(a,b,c)super.ctor(a,b,c)a:_initLayout()a:_regNoter()local d=0.0 local e=
+"story.storyScene.SpecialEventSprite"function ctor(a,b,c)super.ctor(a,b,c)if type(c)~="table"or not c["dto"]then a:abortCtor()return end a:_initLayout()a:_regNoter()local d=0.0 local e=
 function(...)a:_refreshData(c)end local f=CCSequence:createWithTwoActions(CCDelayTime:create(d),CCCallFunc:create(e))a:
 runAction(f)end function _initLayout(a)a._container=Layout:create()a._npcContainer=CCNode:create()a:_initBg()a._container:
 setSize(g.config.visibleSize)a._container:setTouchEnabled(true)a:addWidget(a._container)a:addChild(a._npcContainer)end

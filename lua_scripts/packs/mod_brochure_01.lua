@@ -200,7 +200,7 @@ setPositionX(d:getSize().width+3)f:addChild(e)return f end _B(_M,"dispose",2,"cr
 "brochure.BrochureUtil"BrochureSelectItem=_RM"brochure.BrochureSelectItem"ArmSelectTitleItem=_RM"arm.ArmSelectTitleItem"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ListViewWithTitleLineAdapter=_RU
 "listViewAdapter.listViewWithTitleLineAdapter.ListViewWithTitleLineAdapter"ListViewTitleDto=_RS"ListViewTitleDto"
-titleCellHeight=30 function ctor(a,b,c)super.ctor(a,b,c)a.formationPos=c["formationPos"]a.pos=c["pos"]a.bagItems=c["bagItems"
+titleCellHeight=30 function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.formationPos=c["formationPos"]a.pos=c["pos"]a.bagItems=c["bagItems"
 ]a.heroItems=c["heroItems"]a.cellClass=BrochureSelectItem a.cellHeight=160 a.heroInfo=g.mainData.heroFormationData:
 getHeroInfo(a.formationPos)a:regNote()a:initLayout()a:setOutSideClose(true)end function regNote(a)regNotification(g.noteConst
 .HERO_ADD_BROCHURE_OK,a.close,a)regNotification(g.noteConst.HERO_TRANSFER_BROCHURE_OK,a.close,a)end function removeNote(a
@@ -382,7 +382,7 @@ setVisible(false)a.labelLimit1Num:setVisible(false)return end local d=a.proxy:ge
 labelLimit1Num:setText(d.."/"..c)if d>c then a.labelLimit1Num:setColor(ccc3(0xdc,0x37,0x37))else a.labelLimit1Num:setColor(
 ccc3(0x2f,0xf1,0x35))end end function getName(a)return g.panelNameConst.brochureColorGoldGiftDetailPanel end end)_R(
 "game/modules/brochure/colorGold/BrochureColorGoldGiftPanel",function(...)module(...,_SU"BasePanel",_PS)BrochureProxy=_RM
-"brochure.ext.BrochureProxy"FormationTipUtil=_RM"heroFormation.FormationTipUtil"_B(_M,"dispose",224)function ctor(a,b,c)super
+"brochure.ext.BrochureProxy"FormationTipUtil=_RM"heroFormation.FormationTipUtil"_B(_M,"dispose",224)function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end super
 .ctor(a,b,c)a.arm=c[1]a.preview=c[2]a.proxy=BrochureProxy:ins()a.indexTab=a.arm.dbItem.colorgift[a.preview or a.arm.
 colorGoldRoute]a:initLayout()end _B(_M,"initLayout",8007,"createEventTable1",5656,"createTabSound1",4368,"createEventTable2",
 4112,"createTabSound2",3611)function resetGift(a)if a.preview then return end g.moduleManager.open(g.panelNameConst.
@@ -525,7 +525,7 @@ index)end end return b end _B(_M,"createTabSound",2006)function dispose(a)a.gift
 _PS)brochureCopyData=g.mainData.brochureCopyData brochureCopyProxy=_RM("brochure.copy.BrochureCopyProxy"):ins()
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"BrochureCopyAddBrochureItem=_RM
 "brochure.copy.BrochureCopyAddBrochureItem"BrochureCopyAddBrochureHeroItem=_RM"brochure.copy.BrochureCopyAddBrochureHeroItem"
-function ctor(a,b,c)super.ctor(a,b)a.args=c.data a.cb=c.cb a.progress=c.progress a:initPanel()end function initPanel(a)a.
+function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.args=c.data a.cb=c.cb a.progress=c.progress a:initPanel()end function initPanel(a)a.
 panel=g.baseJsonUI:new("UI_brochureCopy_event3")a:addWidget(a.panel)a:initData()a:initComp()a:regNote()a:setDataToUI()end
 function initData(a)a.star_coin=brochureCopyData.star_coin local b=g.mainData.heroFormationData local c=clone(
 brochureCopyData.hero_gift,true)a.send_hero_gift={}local d={}for e=1,6 do local f=b:getHeroInfo(e)if f then local h={}h.
@@ -573,7 +573,7 @@ b=a.panel:getUIByName("Label_title")g.util.addLabelStroke(b,ccc3(0x2d,0x1a,0x08)
 "_createEvents",4187,"createTabSound",3342,"_cancelHandler",1769,"_sureBtnHandler",6012,"clear",2,"dispose",224)function
 getName(a)return g.panelNameConst.brochureCopyBuyConfirmPanel end end)_R("game/modules/brochure/copy/BrochureCopyChestPanel",
 function(...)module(...,_SU"BasePanel",_PS)brochureCopyProxy=_RM("brochure.copy.BrochureCopyProxy"):ins()UIEffectUtil=require
-"ui.UIEffectUtil"FrameRate=UIEffectUtil.FrameRate function ctor(a,b,c)super.ctor(a,b)a.sData=c.sData a.cb=c.cb a.buyNum=0 a:
+"ui.UIEffectUtil"FrameRate=UIEffectUtil.FrameRate function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.sData=c.sData a.cb=c.cb a.buyNum=0 a:
 initPanel()end function initPanel(a)a.panel=g.baseJsonUI:new"UI_brochureCopy_event2"a:addWidget(a.panel)a:loadRes()a:
 initComp()a:regNote()a:setDataToUI()a:setBlackBg(false)end function initComp(a)a.rewardLV=a.panel:getUIByName"ListView_show"a
 .boxPnl=a.panel:getUIByName"Panel_box"a.boxTagImg=a.panel:getUIByName"Image_box_tag"a.goldLab=a.panel:getUIByName"Label_gold"
@@ -658,7 +658,7 @@ setTouchEnabled(true)a.heroLVA=ListViewWithBaseCellAdapter:new()a.heroLVA:regUI(
 )local c=a.panel:getUIByName("ListView_gift")c:setTouchEnabled(true)a.giftLVA=ListViewWithBaseCellAdapter:new()a.giftLVA:
 regUI(c,BrochureCopyGiftCheckGiftItem,60,0,1,680,0)end function setDataToUI(a)local b=g.mainData.heroFormationData local c={}
 for d=1,6 do local e=b:getHeroInfo(d)if e then table.insert(c,e)end end a.heroList=c a.heroLVA:resetData(c)a.heroLVA:
-selectedIndex(1)end function onSelectHero(a,b)local c=b.data local d=brochureCopyData.hero_gift[c]if d then a.giftLVA:
+selectedIndex(1)end function onSelectHero(a,b)local c=b.data local hg=brochureCopyData and brochureCopyData.hero_gift local d=hg and hg[c]if d then a.giftLVA:
 resetData(d)else a.giftLVA:resetData({})end end function getName(a)return g.panelNameConst.brochureCopyGiftCheckPanel end
 function clear(a)a:removeNote()if a.heroLVA then a.heroLVA:dispose()end if a.giftLVA then a.giftLVA:dispose()end super.clear(
 a)end function regNote(a)regNotification(g.noteConst.BROCHURECOPY_CHECKGIFT_CHOOSE,a.onSelectHero,a)end function removeNote(a
@@ -930,7 +930,7 @@ addChild(a._descLbl)d=d+a._descLbl:getTextHeight()+5 n:setPositionY(d)a._descLbl
 a.panel:getSize().width,d+a.panel_title:getSize().height+s))end end)_R("game/modules/brochure/darkGold/BrochureDarkGoldPanel"
 ,function(...)module(...,_SM"armDarkGold.ArmDarkGoldPanel",_PS)BaseItemBigIcon=_RS"itemIcon.BaseItemBigIcon"BrochureProxy=_RM
 "brochure.ext.BrochureProxy"BrochureDarkGoldUtil=_RM"brochure.darkGold.BrochureDarkGoldUtil"arm=nil function ctor(a,b,c)super
-.super.ctor(a,b,c)a.arm=c[1]a.callback=c[2]a._proxy=BrochureProxy:ins()a:loadRes()a:initLayout()a:initData()a:regNote()a:
+.super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=c[1]a.callback=c[2]a._proxy=BrochureProxy:ins()a:loadRes()a:initLayout()a:initData()a:regNote()a:
 panelReady()end function getJsonName(a)return"UI_brochure_darkGold_1"end function getDarkGoldRankMax(a)local b=g.mainData.
 userdata.currentConfig["brochure_darkGold_num"]return b[1],b[2]end function getDarkGoldUpReader(a)return g.databaseManager.
 brochureDarkGoldUpReader end _B(_M,"getEffectPos",543,"addArmBg",5949)function updateCondition(a)if a.arm:isDarkGoldMax()then
@@ -1020,7 +1020,7 @@ PAGE_ADVANCE]=BrochureAdvanceUIAdapter adapterMap[PAGE_GUIDE]=BrochureGuideUIAda
 PAGE_INFO]={g.priceTypeConst.FC,g.priceTypeConst.BROCHURE_POINT,g.priceTypeConst.GOLD}resourcesUIMap[PAGE_STRENGTH]={g.
 priceTypeConst.FC,g.priceTypeConst.BROCHURE_POINT,g.priceTypeConst.GOLD}resourcesUIMap[PAGE_ADVANCE]={g.priceTypeConst.FC,g.
 priceTypeConst.BROCHURE_POINT,g.priceTypeConst.GOLD}resourcesUIMap[PAGE_GUIDE]={g.priceTypeConst.FC,g.priceTypeConst.
-BROCHURE_POINT,g.priceTypeConst.GOLD}function ctor(a,b,c)super.ctor(a,b,c)a._resourcesUI=nil a.adapterInsMap={}a.item=c.item
+BROCHURE_POINT,g.priceTypeConst.GOLD}function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._resourcesUI=nil a.adapterInsMap={}a.item=c.item
 a.page=c.page or PAGE_INFO a.type=c.type or TYPE_DEFAULT a.is_other_view=c.is_other_view or false a:initQueue(c.itemList)a.
 formationProxy=FormationProxy:ins()a.brochureProxy=BrochureProxy:ins()a:dataReady()end _B(_M,"dataReady",3664)function
 initLayout(a)a.panel=g.baseJsonUI:new"UI_brochure_DetailMain"a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.
@@ -1521,7 +1521,7 @@ if(a.icon)then a.icon:removeFromParentAndCleanup(true)a.icon=nil end super.dispo
 "game/modules/brochure/ext/component/BrochureMaterialPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"BrochureMaterialItem=_RM
 "brochure.ext.component.BrochureMaterialItem"BrochureProxy=_RM"brochure.ext.BrochureProxy"_selectCellMax=5 _B(_M,"dispose",
-3544)function ctor(a,b,c)super.ctor(a,b,c)a._arm=c[1]a._addMaterialCallback=c[2]a._proxy=BrochureProxy:ins()a._itemTemp={}for
+3544)function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._arm=c[1]a._addMaterialCallback=c[2]a._proxy=BrochureProxy:ins()a._itemTemp={}for
 d,e in pairs(a._proxy.baoWuMatrialMap)do a._itemTemp[d]=e end a._indexTemp={}for f,g in pairs(a._proxy.baoWuMatrialIndex)do a
 ._indexTemp[f]=g end a:initLayout()end _B(_M,"initLayout",8263)function refreshItems(a)local b=a._proxy:
 getBrochureStrengthMatrialsItems(a._arm)or{}print("1===============")print(g.util.dump(b))a._list_adapter:resetData(b)end
@@ -1548,7 +1548,7 @@ databaseManager.lvUpMasterReader:getMasterLevelMaxLimit(13)local c=g.mainData.he
 local d={}for e=1,b do table.insert(d,{e,c})end a.listView:resetData(d)end function getName(a)return g.panelNameConst.
 brochureProgressMasterPanel end end)_R("game/modules/brochure/ext/component/BrochureQuickStrengthPanel",function(...)module(
 ...,_SU"BasePanel",_PS)BrochureProxy=_RM"brochure.ext.BrochureProxy"FormationUtil=_RM"heroFormation.FormationUtil"function
-ctor(a,b,c)super.ctor(a,b,c)a.baoWuMatrialMap={}a._arm=c.arm a.cb=c.cb a.proxy=BrochureProxy:ins()a:calOnceExpLimit()a:
+ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.baoWuMatrialMap={}a._arm=c.arm a.cb=c.cb a.proxy=BrochureProxy:ins()a:calOnceExpLimit()a:
 initMateril()a:initLayout()a:setOutSideClose(true)if(a.itemMax1 or 0)+(a.itemMax2 or 0)+(a.itemMax3 or 0)>0 then a:
 onButtonChgMax()end end function initMateril(a)a.itemMax1=g.mainData.bagData:getNumByTempId(800001)a.itemMax2=g.mainData.
 bagData:getNumByTempId(800002)a.itemMax3=g.mainData.bagData:getNumByTempId(800003)a._add_level=0 a.select_num=0 end function
@@ -1854,4 +1854,4 @@ getFormationGildGoldGiftNum(a.gift)a.labelLimitNum:setText(d.."/"..c)if d>c then
 brochureGildGoldGiftReader:getRowById(a.gift)local c=b.general_max_limit if not c then a.labelLimit1:setVisible(false)a.
 labelLimit1Num:setVisible(false)return end local d=a.proxy:getPositionGildGoldGiftNum(a.arm,a.gift)a.labelLimit1Num:setText(d
 .."/"..c)if d>c then a.labelLimit1Num:setColor(ccc3(0xdc,0x37,0x37))else a.labelLimit1Num:setColor(ccc3(0x2f,0xf1,0x35))end
-end function getName(a)return g.panelNameConst.brochureGildGoldGiftDetailPanel end end)
+end function getName(a)return g.panelNameConst.brochureGildGoldGiftDetailPanel end end)_R("game/modules/brochure/BrochureGoldShowPanel",function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:close()end function getName(a)return g.panelNameConst.brochureGoldShowPanel end end)

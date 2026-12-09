@@ -33,6 +33,7 @@ skincoin_purple=nil skincoin_orange=nil skincoin_red=nil skincoin_gold=nil skinc
 qushuiyan_coin=nil cross_guild_coin=nil voucher_coin=nil hunshixilian_coin=nil cross_guild_id=nil
 cross_guild_tech_coin=nil secret_pass_score=nil activity_8years_score=nil activity_8years_exchange=nil
 can_send=nil can_receive=nil time_machine_voucher_coin=nil iron_gold_coin=nil
+function ctor(self)super.ctor(self)self.level=1 self.vip=0 self.vip_exp=0 self.copper=0 self.gold=0 self.gold_bind=0 self.prestige=0 self.execution=0 self.energy=0 self.fc=0 self.oldFc=0 self.fight_force_max=0 self.dress_info={}self.dress_expire={}self.dress_attrMap={}self.dress_attrList_giftAddAll={}self:initConfig()self:_setLevelLimit()self:_setHeroNumLimit()end
 function getTimeMachineGuildID(self)if self.tm_cross_guild_id and tonumber(self.tm_cross_guild_id)>0 then
 return self.tm_cross_guild_id end end
 function getCrossTech(self)return self.cross_guild_tech_coin or 0 end
@@ -55,7 +56,7 @@ function getSkincoin_orange(self)return self.skincoin_orange or 0 end
 function getSkincoin_red(self)return self.skincoin_red or 0 end
 function getSkincoin_gold(self)return self.skincoin_gold or 0 end
 function getSkincoin_darkgold(self)return self.skincoin_darkgold or 0 end
-function isOpenHeroAwake(self)return self.level>=self.currentConfig["awake_open_lv"]and(not self.awake_close)
+function isOpenHeroAwake(self)if not self.currentConfig then self:initConfig()end return(tonumber(self.level)or 0)>=((self.currentConfig and self.currentConfig["awake_open_lv"])or 999)and(not self.awake_close)
 end function isOpenHeroGold(self)return self:_mainData().openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_121)
 end function setAttrDressId(self,id)self.attr_dress_id=tonumber(id)or 0 self.dress_attrMap={}self.dress_attrList_giftAddAll={}
 if self.attr_dress_id<=0 then return end local record=g.databaseManager.fashionReader:getRowById(self.attr_dress_id)
@@ -69,7 +70,7 @@ self.dress_attrMap[key]=self.dress_attrMap[key]+value end if(gift["add_all_attri
 local attrs={}for _,v in ipairs(gift["add_all_attri"])do attrs[v[1]]=v[2]end local t={["type"]=gift["add_all_attri_type"],["attrs"]=attrs}
 table.insert(self.dress_attrList_giftAddAll,t)end end end end
 function setDressId(self,id)self.dress_id=id end
-function getButtonShowPreLevel(self)return self.level+(self.currentConfig["button_show_pre_level"]or 3)
+function getButtonShowPreLevel(self)if not self.currentConfig then self:initConfig()end return(tonumber(self.level)or 0)+((self.currentConfig and self.currentConfig["button_show_pre_level"])or 3)
 end function getVoucherCoin(self)return self.voucher_coin or 0 end
 function delVoucherCoin(self,num)self.voucher_coin=self.voucher_coin-num end
 function delTimeMachineVoucherCoin(self,num)self.time_machine_voucher_coin=self.time_machine_voucher_coin-num
@@ -111,19 +112,19 @@ function addVipExp(self,value)self.vip_exp=self.vip_exp+value self:calculateVip(
 function delVipExp(self,value)self.vip_exp=self.vip_exp-value self:calculateVip()end
 function calculateVip(self)self.vip=g.databaseManager.vipReader:getVipLevelByExp(self.vip_exp)end
 function getNextVipLevel(self)return math.min(self.vip+1,g.databaseManager.vipReader:getMaxVipLevel())end
-function initConfig(self)self.heroWashConfig=g.databaseManager.heroWashConfigReader:getRowById(1)self.levelMax=g.databaseManager.currentConfigReader:currentVersionlvLimit()
-local config=g.databaseManager.currentConfigReader:getConfig()self.currentConfig=config self.hero_partner_map={}
+function initConfig(self)local db=self:_db()if not db or not db.currentConfigReader then return end self.heroWashConfig=db.heroWashConfigReader and db.heroWashConfigReader:getRowById(1)or{}self.levelMax=db.currentConfigReader:currentVersionlvLimit()
+local config=db.currentConfigReader:getConfig()self.currentConfig=config self.hero_partner_map={}
 self.hero_position_map={}self.hero_partner_num=0 self.hero_position_num=0 self.hero_partner_num_max=#config["union_open_lv"]
 self.union_open_num=config["union_open_num"]or 10 for _,v in ipairs(config["union_open_lv"])do self.hero_partner_map[v[2]]=v[1]
 end for _,v in ipairs(config["battle_number_limit"])do self.hero_position_map[v[2]]=v[1]end self.hero_spirit_map={}
 if(config["spirit_open_lv"])then for _,v in ipairs(config["spirit_open_lv"])do self.hero_spirit_map[v[2]]=v[1]
 end end self.hero_yanWu_map={}if(config["yanwu_open_lv"])then for _,v in ipairs(config["yanwu_open_lv"])do
-self.hero_yanWu_map[v[2]]=v[1]end end self.slot2Spirit={}for index,type_list in ipairs(g.databaseManager.currentConfigReader:getConfig()["spirit_equip"])do
+self.hero_yanWu_map[v[2]]=v[1]end end self.slot2Spirit={}for index,type_list in ipairs(config["spirit_equip"]or{})do
 self.slot2Spirit[index]={}for _,type in ipairs(type_list)do if(type>0)then self.slot2Spirit[index][type]=true
 end end end self.hero_partner_gold={}if(config["union_open_gold"])then for _,v in ipairs(config["union_open_gold"])do
 self.hero_partner_gold[v[2]]=v[1]end end self.default_fashion_map={}for _,v in ipairs(config["default_fashion_map"])do
 self.default_fashion_map[v[1]]=v[2]end self.default_fashion_ids={}for _,id in ipairs(config["default_fashion_ids"])do
-self.default_fashion_ids[id]=true end self.hero_wash_open=config["hero_wash_open"]self.godArm_realwash_config=g.databaseManager.godarmRealwashConfigReader and g.databaseManager.godarmRealwashConfigReader:getRowById(1)or{}
+self.default_fashion_ids[id]=true end self.hero_wash_open=config["hero_wash_open"]self.godArm_realwash_config=db.godarmRealwashConfigReader and db.godarmRealwashConfigReader:getRowById(1)or{}
 self.godArm_realwash_map={}local qLimits=type(self.godArm_realwash_config)=="table"and self.godArm_realwash_config["godarm_quality_limit"]or nil
 local uLimits=type(self.godArm_realwash_config)=="table"and self.godArm_realwash_config["godarm_upgrade_limit"]or nil
 if type(qLimits)=="table"and type(uLimits)=="table"then for index,quality in ipairs(qLimits)do self.godArm_realwash_map[quality]=uLimits[index]
@@ -138,7 +139,7 @@ self:setDressId(self.default_fashion_id)end if(not self.attr_dress_id or self.at
 self:setAttrDressId(self.default_fashion_id)end end
 function setLevel(self,level)self.level=math.min(level,self.levelMax)self:_setLevelLimit()self:_setHeroNumLimit()
 end function setUname(self,uname)self.uname=uname end
-function _setLevelLimit(self)local config=g.databaseManager.levelLimitReader:getConfig()self.hero_levelMax=self:getLevelLimit(config["hero_lv_factor"])
+function _setLevelLimit(self)local db=self:_db()if not db or not db.levelLimitReader then return end local config=db.levelLimitReader:getConfig()self.hero_levelMax=self:getLevelLimit(config["hero_lv_factor"])
 self.hero_destiny_levelMax=self:getLevelLimit(config["hero_destiny_lv_factor"])self.reinforceMax_arm=self:getLevelLimit(config["item_enhance_lv_factor"])
 self.reinforceMax_treasure=self:getLevelLimit(config["treasure_enhance_lv_factor"])self.progressMax_arm=self:getLevelLimit(config["item_progress_lv_factor"])
 self.progressMax_treasure=self:getLevelLimit(config["treasure_progress_lv_factor"])self.progressMax_awake=self:getLevelLimit(config["jewel_progress_lv_factor"])

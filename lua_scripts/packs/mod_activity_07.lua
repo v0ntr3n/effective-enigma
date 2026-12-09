@@ -166,7 +166,7 @@ elseif type(a)=="string"then local b={}b["not open"]=lang("newYear_5")b["voucher
 "game/modules/activity/activitySecretPass/ActivitySecretPassRechargeConfirmPanel",function(...)module(...,_SU"BasePanel",_PS)
 ActivitySecretPassProxy=_RM"activity.activitySecretPass.ActivitySecretPassProxy"TabButtonList=_RU"TabButtonList"
 LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"RewardCell=_RM
-"activity.activitySecretPass.cell.RewardCell"function ctor(a,b,c)super.ctor(a)a._proxy=ActivitySecretPassProxy:ins()a.
+"activity.activitySecretPass.cell.RewardCell"function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=ActivitySecretPassProxy:ins()a.
 _dataClass=g.mainData.activitySecretPassData a._id=c a._rechargeData=a._dataClass._rechargeDbReader:getRowById(a._id)a.
 _listView=nil a:dataReady()end _B(_M,"dataReady",814)function initUI(a)a.panel=g.baseJsonUI:new(
 "UI_activity_secret_edict_buy")a:addWidget(a.panel)a:setOutSideClose(true)a.lb_price=a.panel:getUIByName("Label_buy")a.
@@ -274,7 +274,7 @@ function(...)module(...,_SU"BaseListViewCell",_PS)ActivitySecretPassProxy=_RM
 _RM"activity.activitySecretPass.cell.RewardCell"MARK_RES=g.resPathConst.PublicSourceIcon.."public_icon_gou.png"function ctor(
 a)super.ctor(a)a._proxy=ActivitySecretPassProxy:ins()a._dataClass=g.mainData.activitySecretPassData a._listView=nil a:
 initCellUI()end function initCellUI(a)a.panel=g.baseJsonUI:new("UI_activity_secret_edict_rewardpreviewCell")a:addChild(a.
-panel)a.lb_num=a.panel:getUIByName("Label_JDTnum")a.progressBar_num=a.panel:getUIByName("ProgressBar_JD")a._listView=
+panel)local idb=a.panel:getWidgetByName("Image_DT2BG1")if idb and idb.setScale9Enabled then idb:setScale9Enabled(true)end a.lb_num=a.panel:getUIByName("Label_JDTnum")a.progressBar_num=a.panel:getUIByName("ProgressBar_JD")a._listView=
 ListViewWithBaseCellAdapter:new()a._listView:regUI(a.panel:getUIByName("ListView_43"),nil,60,5,1,60)a._listView:
 regCellCreater(function()local b=a._listView:getCellByCellTypeFromPool("RewardCell")if b~=nil then return b end local c=a.
 data.id b=RewardCell:new(2,true,MARK_RES,function()return a._dataClass._rechargeRewardRecord[a.data.id]end)b:setCellType(
@@ -350,8 +350,7 @@ activityTKCeremonyproxy=_RM("activity.activityTKCeremony.ActivityTKCeremonyProxy
 buyExpAndCheck(a.index,a.data)end return b end _B(_M,"createTabSound",1939)end)_R(
 "game/modules/activity/activityTKCeremony/ActivityTKCeremonyBuyExpPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ActivityTKCeremonyBuyExpItem=_RM
-"activity.activityTKCeremony.ActivityTKCeremonyBuyExpItem"activityTKCeremonyData=g.mainData.activityTKCeremonyData _B(_M,
-"ctor",2049,"initPanel",3796)function initComp(a)a.numLab=a.panel:getUIByName("Label_num")a.expLab=a.panel:getUIByName(
+"activity.activityTKCeremony.ActivityTKCeremonyBuyExpItem"activityTKCeremonyData=g.mainData.activityTKCeremonyData _B(_M,"initPanel",3796)function ctor(a,b,c)super.ctor(a,b)if not activityTKCeremonyData.config then a:abortCtor()return end a:initPanel()end function initComp(a)a.numLab=a.panel:getUIByName("Label_num")a.expLab=a.panel:getUIByName(
 "Label_exp")local b=activityTKCeremonyData.config.buyGold a.buyExpTb={}for c=1,3 do local d=ActivityTKCeremonyBuyExpItem:new(
 )d:setData(b[c],c)a.buyExpTb[c]=d a.panel:getUIByName("Panel_pos"..c):addChild(d)end a:onRefreshPanel()a:regNote()end
 function onRefreshPanel(a,b)a.numLab:setText(string.format("%d/%d",activityTKCeremonyData.buyExpNum,activityTKCeremonyData.
@@ -362,7 +361,7 @@ activityTKCeremonyBuyExpPanel end _B(_M,"clear",992,"regNote",1460,"removeNote",
 "game/modules/activity/activityTKCeremony/ActivityTKCeremonyBuyPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ActivityTKCeremonyBuyItem=_RM
 "activity.activityTKCeremony.ActivityTKCeremonyBuyItem"activityTKCeremonyData=g.mainData.activityTKCeremonyData
-activityTKCeremonyProxy=_RM("activity.activityTKCeremony.ActivityTKCeremonyProxy"):ins()_B(_M,"ctor",2880,"initPanel",3797)
+activityTKCeremonyProxy=_RM("activity.activityTKCeremony.ActivityTKCeremonyProxy"):ins()_B(_M,"initPanel",3797)function ctor(a,b,c)super.ctor(a,b)if not activityTKCeremonyData.config then a:abortCtor()return end a.buttonState={}a:initPanel()end
 function initComp(a)a.buyBtn1=a.panel:getUIByName("Button_goldrecharge1")a.buyBtn2=a.panel:getUIByName("Button_goldrecharge2"
 )local b=a.panel:getUIByName("ListView_1")local c=a.panel:getUIByName("ListView_2")local d=a.panel:getUIByName(
 "Label_des_dianfeng")local e=a.panel:getUIByName("Label_des_zhuoyue")a.rechargeLab=a.panel:getUIByName("Label_recharge")a.
@@ -409,7 +408,7 @@ ActivityTKCeremonyItem=_RM"activity.activityTKCeremony.ActivityTKCeremonyItem"Ac
 "activity.activityTKCeremony.ActivityTKCeremonyBigItem"activityTKCeremonyProxy=_RM(
 "activity.activityTKCeremony.ActivityTKCeremonyProxy"):ins()LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"activityTKCeremonyData=g.mainData.activityTKCeremonyData
-BG_RES_PATH=g.resPathConst.Icon.."jieriqingdian/"function ctor(a)a:dataReady()end function dataReady(a)a.db=g.festivalManager
+BG_RES_PATH=g.resPathConst.Icon.."jieriqingdian/"function ctor(a)super.ctor(a)if not activityTKCeremonyData.config then a:abortCtor()return end a:dataReady()end function dataReady(a)a.db=g.festivalManager
 :getDb(g.festivalConst.ACTIVITY_FESTIVAL_TKCEREMONY)a:loadRes()a:initlayout()a:setDataToUI()a:refreshRedP()a:regNote()end
 function initlayout(a)a.panel=g.baseJsonUI:new("UI_TKCeremony_main")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable()
 )a.panel:addTouchBeginSoundMap(a:createTabSound())a.timeLab=a.panel:getUIByName("Label_countDown")a.adPicImg=a.panel:
@@ -498,8 +497,7 @@ fetchTaskReward(a.data)end return b end _B(_M,"createTabSound",3363)end)_R(
 "game/modules/activity/activityTKCeremony/ActivityTKCeremonyTaskPanel",function(...)module(...,_SU"BasePanel",_PS)
 ProgressBarWithUI=_RU"progressBar.ProgressBarWithUI"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
 ActivityTKCeremonyTaskItem=_RM"activity.activityTKCeremony.ActivityTKCeremonyTaskItem"activityTKCeremonyData=g.mainData.
-activityTKCeremonyData activityTKCeremonyProxy=_RM("activity.activityTKCeremony.ActivityTKCeremonyProxy"):ins()_B(_M,"ctor",
-2049,"initPanel",5497)function initComp(a)a.dailyTaskLab=a.panel:getUIByName("Label_integral")a.desLab=a.panel:getUIByName(
+activityTKCeremonyData activityTKCeremonyProxy=_RM("activity.activityTKCeremony.ActivityTKCeremonyProxy"):ins()_B(_M,"initPanel",5497)function ctor(a,b,c)super.ctor(a,b)if not activityTKCeremonyData.config then a:abortCtor()return end a:initPanel()end function initComp(a)a.dailyTaskLab=a.panel:getUIByName("Label_integral")a.desLab=a.panel:getUIByName(
 "Label_des")a.getAllBtn=a.panel:getUIByName("Button_getAll")local b=a.panel:getUIByName("ListView_reward")b:setDirection(
 SCROLLVIEW_DIR_VERTICAL)b:setTouchEnabled(true)a.taskLVA=ListViewWithBaseCellAdapter:new()a.getAllBtn:enableTitleStroke(ccc3(
 0x82,0x3d,0x0f),1,true)a.taskLVA:regUI(b,ActivityTKCeremonyTaskItem,134,10,1,760,0)a.desLab:setText(activityTKCeremonyData.
@@ -526,8 +524,7 @@ noteConst.NOTE_FAMOUS_RAFFLE_TASK_RECHARGE,a)removeNotification(g.noteConst.NOTE
 )removeNotification(g.noteConst.NOTE_FAMOUS_RAFFLE_TASK_REDPOINT,a)removeNotification(g.noteConst.
 NOTE_FAMOUS_RAFFLE_REWARD_REC,a)removeNotification(g.noteConst.NOTE_FAMOUS_RAFFLE_TIME_REFRESH,a)end _B(_M,"dataReady",2)
 function initData(a)a._allTypeData=g.databaseManager.activityFamousRaffleReader:getAllType()a._allTaskStatus=g.mainData.
-actFamousraffleData:getDataByStr("taskRewardStatus")if not a._allTaskStatus then local b=g.databaseManager.
-activityFamousRaffleReader:getAllIds()for c,d in pairs(b)do a._allTaskStatus[d]=false end end end _B(_M,"getTypeDataByIndex",
+actFamousraffleData:getDataByStr("taskRewardStatus")if not a._allTaskStatus then a._allTaskStatus={}local b=g.databaseManager.activityFamousRaffleReader:getAllIds()for c,d in pairs(b)do a._allTaskStatus[d]=false end end end _B(_M,"getTypeDataByIndex",
 751,"getInfoDataByIndex",2727)function _initLayout(a)a.panel=g.baseJsonUI:new("UI_activity_Famousraffle_mission")a:addWidget(
 a.panel)a.panel:addEvent(a:_createEventTab())a._label_time=a.panel:getUIByName("Label_time")g.util.addLabelStroke(a.
 _label_time,ccc3(0x83,0x00,0x92))a._panel_leftoption=a.panel:getUIByName("Panel_leftoption")a._panel_buttons=a.panel:
@@ -585,10 +582,10 @@ addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())a
 _Lab_times=a.panel:getUIByName("Label_times")a._Btn_rec=a.panel:getUIByName("Button_receive")a.listView_list=a.panel:
 getUIByName("ListView_reward")a._label_totalrecharge=a.panel:getUIByName("Label_totalrecharge")a:initList()end function
 updateLayer(a)a._Lab_des:setText(a.data.reward_des)a._listViewAdapter:resetData(a.data.reward_content)local b=g.mainData.
-actFamousraffleData:getTaskStatusByTaskId(a.data.id)a._status=b.status a._Lab_times:setText((a.data.dailybuy_times-b.
-taskFinishNum).."/"..a.data.dailybuy_times)if a.data.type==3 then a._label_totalrecharge:setVisible(true)local c=
+actFamousraffleData:getTaskStatusByTaskId(a.data.id)or{status=1,taskFinishNum=0}a._status=b.status or 1 a._Lab_times:setText((a.data.dailybuy_times-(b.
+taskFinishNum or 0)).."/"..a.data.dailybuy_times)if a.data.type==3 then a._label_totalrecharge:setVisible(true)local c=
 "todayRechargeNum"if a.data.daily_refresh~=1 then c="rechargeNum"end local d=tostring(a.data.reward_des)local e,f=d:gsub(
-"%D+","")local h=a.data.mission_requirements/tonumber(e)local i=g.mainData.actFamousraffleData:getDataByStr(c)/h a.
+"%D+","")local en=tonumber(e)or 1 local h=a.data.mission_requirements/en local i=(tonumber(g.mainData.actFamousraffleData:getDataByStr(c))or 0)/h a.
 _label_totalrecharge:setText(i.."/"..e)else a._label_totalrecharge:setVisible(false)end a:setBtnSelectOrNor(b.status==2)end
 _B(_M,"initList",4840,"cellCreater",4088,"setData",2324,"setBtnSelectOrNor",5936,"setSelected",6886,"cancelSelected",601,
 "createTabSound",1962,"createEventTable",2631,"dispose",1271)end end,true)_A(
@@ -719,7 +716,7 @@ RaffleVipShowCell=_RM"raffle.RaffleVipShowCell"TemplateItem=_RS"item.TemplateIte
 "common/hongjiangchouquTX_down"hongjiangchouquTX_fire_up="common/hongjiangchouquTX_fire_up"hongjiangchouquTX_fire_down=
 "common/hongjiangchouquTX_fire_down"hongjiangchouquTX_up_1="common/hongjiangchouquTX_up_1"hongjiangchouquTX_up_2=
 "common/hongjiangchouquTX_up_2"OpenBoxItemCell=_RM"openBox.OpenBoxItemCell"RaffleTipsItem=_RM"raffle.RaffleTipsItem"function
-ctor(a,b,c)a.delayOpen=0 a._proxy=RaffleProxy:ins()a.flag_first=true a.luck_per=c.luck_per a.cur_hero_tid=c.tid a._tp=c.
+ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.delayOpen=0 a._proxy=RaffleProxy:ins()a.flag_first=true a.luck_per=c.luck_per a.cur_hero_tid=c.tid a._tp=c.
 typeid a.pos=c.pos c.notTouchOutSide=true super.ctor(a,b,c)a:setOutSideClose(true,true)end _B(_M,"showFinished",137,"loadRes"
 ,7029,"removeRes",7030)function addNoter(a)regNotification(g.noteConst.NOTE_FAMOUS_RAFFLE_SUCESS,a.cbRaffleSucess,a
 )regNotification(g.noteConst.NOTE_FAMOUS_RAFFLE_REFRESH,a.timeendNoter,a)regNotification(g.noteConst.
@@ -966,7 +963,7 @@ _icon=g.priceIconFactory:createIconByTable(b,g.priceTypeConst.TYPE_5,true,g.pric
 a._icon)else a._icon:removeFromParentAndCleanup(true)a._icon=nil a:createIcon(b)end end _B(_M,"dispose",3070)end)_R(
 "game/modules/activity/bigWheel/BigWheelRewardPanel",function(...)module(...,_SU"BasePanel",_PS)BigWheelRewardItemCell=_RM
 "activity.bigWheel.BigWheelRewardItemCell"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"function ctor(a,b,c)
-super.ctor(a)a._title=c.title or lang("translate_1392")a._tips1=c.tips1 or lang("shen_145")a.ware_buy_type=c.ware_buy_type or
+super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._title=c.title or lang("translate_1392")a._tips1=c.tips1 or lang("shen_145")a.ware_buy_type=c.ware_buy_type or
 1 a._data=c a:_initLayout()if(a._data.state==1)then a:setBlackBg()else a:setOutSideClose(true)end end function _initLayout(a)
 a._panel=g.baseJsonUI:new("UI_cuplicateBoxReward")a:addWidget(a._panel)a._panel:addEvent(a:_createEventTab())a._panel:
 addTouchBeginSoundMap(a:_createTabSound())a._listViewWithBaseCellAdapter=ListViewWithBaseCellAdapter:new()a.

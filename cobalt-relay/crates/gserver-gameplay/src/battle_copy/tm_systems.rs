@@ -1059,8 +1059,12 @@ impl SuperMapEngine {
                 rival_user_list.insert(p.uid.to_string(), u_dto);
             }
         }
+        let rival_copy = DtoValue::Map(rival_user_list.clone());
+        let guild_copy = DtoValue::Array(guild_user_list.clone());
         DtoValue::map([
             ("err", DtoValue::from(0u32)),
+            ("RivalUserList", rival_copy),
+            ("GuildUserList", guild_copy),
             (
                 "ret",
                 DtoValue::map([

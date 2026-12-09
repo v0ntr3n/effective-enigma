@@ -94,7 +94,7 @@ clearAll()if a.armBg and not tolua.isnull(a.armBg)then a.armBg:dispose()end a.ar
 :dispose()end a._effect_util=nil a.arm=nil a._type=nil a.tabButtons=nil a._last_master_level=nil a._list_data=nil a.
 _list_index=nil a._list_max_num=nil a._arm_icon_x=nil a._lst_hero_name=nil a._is_show_change=nil a._is_show_page=nil a.
 _panel_data=nil a._open_data=nil a._is_play_effect=nil a._tab_Index_Map=nil a.proxy=nil a:removeNoter()a:removeSubPanel()a:
-removeRes()super.dispose(a)end function ctor(a,b,c)super.ctor(a,b,c)a.proxy=CounsellorArmProxy:ins()a.arm=c[1]a.arm_type=a.
+removeRes()super.dispose(a)end function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=CounsellorArmProxy:ins()a.arm=c[1]a.arm_type=a.
 arm["type"]a._arm_icon_x=0 a._bagArms=c["bagArms"]a._heroArms=c["heroArms"]a._is_show_change=c["show_change"]or false a.
 _is_show_page=c["show_page"]or false a._type=c[2]or ArmConst.OP_INFO a._is_only_show_armInfo=c["only_show_armInfo"]or false a
 ._is_show_page_armMaster=false a._is_hide_owner=c["hide_owner"]or false a._is_other_view=c["is_other_view"]or false a:
@@ -235,7 +235,7 @@ f=Layout:create()f:setSize(CCSizeMake(130,24))f:addChild(d)e:setPositionX(110)f:
 ArmUtil=_RM"arm.ArmUtil"CounsellorArmSelectItem=_RM"counsellorArm.CounsellorArmSelectItem"ArmSelectTitleItem=_RM
 "arm.ArmSelectTitleItem"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ListViewWithTitleLineAdapter=_RU
 "listViewAdapter.listViewWithTitleLineAdapter.ListViewWithTitleLineAdapter"ListViewTitleDto=_RS"ListViewTitleDto"
-CounsellorArmProxy=_RM"counsellorArm.CounsellorArmProxy"titleCellHeight=30 function ctor(a,b,c)super.ctor(a,b,c)a.
+CounsellorArmProxy=_RM"counsellorArm.CounsellorArmProxy"titleCellHeight=30 function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 formationPos,a.bagArms,a.heroArms=c[1],c[2],c[3]CounsellorArmProxy:ins().armSelectPanel_formationPos=a.formationPos a.type=c[
 "type"]a.cellClass=CounsellorArmSelectItem a.cellHeight=165 a.heroInfo=g.mainData.heroFormationData:getHeroInfo(a.
 formationPos)a:regNote()a:initLayout()a:setOutSideClose(true)end function regNote(a)regNotification(g.noteConst.

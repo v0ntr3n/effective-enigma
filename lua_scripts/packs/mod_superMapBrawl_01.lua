@@ -158,7 +158,7 @@ addTouchCamera()a.sMap:addTouchesEvent()local j=a._proxy:getMapStartPos()a.sMap:
 "ListViewWithBaseCellAdapter"SuperMapRankcell=_RM"superMapBrawl.enterView.cell.SuperMapRankcell"SuperMapOpponentcell=_RM
 "superMapBrawl.enterView.cell.SuperMapOpponentcell"function ctor(a)super.ctor(a)g.mainData.superMapBrawlData:resetState()a.
 proxy=a:getProxy()a.proxy:checkDataAvialable(function()a:dataReady()end)end _B(_M,"getProxy",241,"dataReady",5846,"initData",
-4240)function initlayout(a)a.layout=g.baseJsonUI:new("UI_clanContend_main")a:addWidget(a.layout)a.lable_week={}for b=1,5 do a
+4240)function initlayout(a)a.layout=g.baseJsonUI:new("UI_clanContend_main")a:addWidget(a.layout)for _,tn in ipairs({"Image_titleBg","Image_titleBg2"})do local tw=a.layout:getWidgetByName(tn)if tw and tw.setScale9Enabled then tw:setScale9Enabled(true)end end a.lable_week={}for b=1,5 do a
 .lable_week[b]=a.layout:getUIByName(string.format("Label_week_%d",b))a.lable_week[b]:setText(a.pageData[b])end a.buttonArry={
 }for c=1,5 do a.buttonArry[c]=a.layout:getUIByName(string.format("Button_week_%d",c))local d=a.layout:getUIByName(string.
 format("Image_tishi%d",c))d:setVisible(c==a.curPage)end a.Panel_rule=a.layout:getUIByName("Panel_rule")a.Panel_rule:
@@ -992,7 +992,7 @@ function(...)module(...,_SU"BasePanel",_PS)TabButtonList=_RU"TabButtonList"ListV
 SuperMapBrawlClickBuildingInfoCell=_RM"superMapBrawl.mapView.cells.SuperMapBrawlClickBuildingInfoCell"
 SuperMapClickBuildingBattleCell=_RM"superMapBrawl.mapView.cells.SuperMapClickBuildingBattleCell"SuperMapMapProxy=_RM
 "superMapBrawl.mapView.mapProxy.SuperMapMapProxy"SuperMapTimeUtil=_RM"superMapBrawl.enterView.SuperMapTimeUtil"function ctor(
-a,b,c)super.ctor(a)a._proxy=SuperMapMapProxy:ins()a:initData(c)a:initLayout()a:addNoter()a:setOutSideClose(true
+a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=SuperMapMapProxy:ins()a:initData(c)a:initLayout()a:addNoter()a:setOutSideClose(true
 )sendNotification(g.superMapBrawlConst.CC_HIDE_MAP_ITEMS,false)end function getName(a)return g.panelNameConst.
 superMapBrawlClickBuildingInfoPanel end function addNoter(a)regNotification(g.superMapBrawlConst.CC_PUSH_BUILD_GUILD_CHANGE,a
 .refreshAllQuene,a)regNotification(g.superMapBrawlConst.CC_PUSH_USER_STATE_CHANGE,a.refreshAllQuene,a)regNotification(g.
@@ -1024,7 +1024,7 @@ LessTimeLabelAdapter=require("ui.LessTimeLabelAdapter")SuperMapMapProxy=require(
 "game.modules.superMapBrawl.mapView.cells.SuperMapClickBuildingCell1_2")SuperMapClickBuildingCell2_2=require(
 "game.modules.superMapBrawl.mapView.cells.SuperMapClickBuildingCell2_2")SuperMapBrawlClickBuildingCell2_2=require(
 "game.modules.superMapBrawl.mapView.cells.SuperMapBrawlClickBuildingCell2_2")function ctor(self,options,data)super.ctor(self,
-options,data)self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,
+options,data) if not data then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,
 true,true)sendNotification(g.superMapBrawlConst.CC_HIDE_MAP_ITEMS,false)end function addNoter(self)regNotification(g.
 superMapBrawlConst.CC_PUSH_BUILD_GUILD_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapBrawlConst.
 CC_PUSH_USER_STATE_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapBrawlConst.CC_PUSH_BUILD_BATTLE_BEGIN,self.

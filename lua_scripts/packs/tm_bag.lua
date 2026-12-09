@@ -622,16 +622,16 @@ copyInfoDataController=_RT("copy.copyPanel.CopyInfoDataController"):ins()CopyPro
 _M,"createTabEvent",6340)_B(_M,"createTabSound",3378)function _initData(a)local b=nil local c=nil if type(a._data)=="table"
 then if a._type=="item"then b=a._data.dbItem.id c=a._data.dbItem a:checkCopyData(c,function()if a.panel then a:setItemInfo(a.
 _data)end end)a._stronghLink=c.strongh_link else end else if a._type=="item"then b=a._data c=g.itemFactory_TM:getRecord(a.
-_data)a:checkCopyHeroLegendData(c,function()a:checkCopyData(c,function()if a.panel then a:setItemInfoById(a._data)end end)a.
-_stronghLink=c.strongh_link end)elseif a._type=="res"then c=g.databaseManager_TM.priceIconReader:getRowById(a._data)a:
+_data)if not c then a:close()return end a:checkCopyHeroLegendData(c,function()a:checkCopyData(c,function()if a.panel then a:setItemInfoById(a._data)end end)a.
+_stronghLink=c.strongh_link end)elseif a._type=="res"then c=g.databaseManager_TM.priceIconReader:getRowById(a._data)if not c then a:close()return end a:
 checkCopyHeroLegendData(c,function()a:checkCopyData(c,function()if a.panel then a:setResInfoById(a._data)end end)end)else c=g
-.databaseManager_TM.heroReader:getRowById(a._data)a:checkCopyHeroLegendData(c,function()a:checkCopyData(c,function()if a.
+.databaseManager_TM.heroReader:getRowById(a._data)if not c then a:close()return end a:checkCopyHeroLegendData(c,function()a:checkCopyData(c,function()if a.
 panel then a:setHeroInfoById(a._data)end end)end)end end a:_setItemId(b,c)end _BT(_M,"_setItemId",6954)function setItemInfo(a
 ,b)a.lb_name:setText(b.dbItem.name)a.lb_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(b.dbItem.quality)))a.
 _listViewAdapter:resetData(a:checkStronghLink(b.dbItem))if b.tempItemType==g.itemConsts.ITEM_TYPE_FRAGMENT or b.tempItemType
 ==g.itemConsts.ITEM_TYPE_TREASUREFRAGMENT or b.tempItemType==g.itemConsts.ITEM_TYPE_AWAKE_FRAGMENT then a.lb_have:setText(
 string.format("%s/%s",b.num+a._fixNum,b.dbItem.frag_count))else a.lb_have:setText(b.num)end a:addItemIcon(b.dbItem.id)end
-function setItemInfoById(a,b)local c=g.itemFactory_TM:getRecord(b)local d=g.itemFactory_TM:getItemTypeByTid(b)a.lb_name:
+function setItemInfoById(a,b)local c=g.itemFactory_TM:getRecord(b)if not c then return end local d=g.itemFactory_TM:getItemTypeByTid(b)a.lb_name:
 setText(c.name)a.lb_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(c.quality)))a._listViewAdapter:resetData(a:
 checkStronghLink(c))local e=g.mainData_TM.bagData:getNumByTempId(b)+a._fixNum if d==g.itemConsts.ITEM_TYPE_FRAGMENT or d==g.
 itemConsts.ITEM_TYPE_TREASUREFRAGMENT or d==g.itemConsts.ITEM_TYPE_AWAKE_FRAGMENT then a.lb_have:setText(string.format(
@@ -672,6 +672,88 @@ getColourByQualityId(e)))else a:removeChild(a.itemIcon)a:removeChild(a.imageIsHa
 addItemIcon(b)end end end)_R("game/game_TM/modules_TM/bag/components/bagItemChoose/BagItemChoosePanel",function(...)module(
 ...,_SM"bag.components.bagItemChoose.BagItemChoosePanel",_PS)super=super.super _M=getfenv(1)BagChooseCell=_RT
 "bag.components.bagItemChoose.BagChooseCell"BagChooseProxy=_RT"bag.components.bagItemChoose.BagChooseProxy"function ctor(a,b,
-c)super.ctor(a,b,c)a.proxy=BagChooseProxy:ins()a._data=c.data a._id=c.id a._sureCb=c.sureCb a._num=c.num or 1 a.
+c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=BagChooseProxy:ins()a._data=c.data a._id=c.id a._sureCb=c.sureCb a._num=c.num or 1 a.
 select_max_num=c.select_max_num a.flag=c.flag a:init()end function dispose(a)a.proxy.itemChoose={}a.proxy=nil a.
 _pageNavigator=nil super.dispose(a)end end)
+
+_R("game/game_TM/modules_TM/bag/components/bagArmTip/BagArmTipPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+ArmInfoPanel = require("game.game_TM.ui_TM.itemsTipsUI.arm.ArmInfoPanel")
+function ctor(self, options, ...)
+super.ctor(self,options,...)
+local arg = {...} if type(arg[1])~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end
+self:_initLayout(arg[1])
+end
+function _initLayout(self,item)
+self.panel  = g.baseJsonUI:new("UI_Tips_ArmTipsPanel")
+self.panel_show = self.panel:getUIByName("Panel_show")
+self:addWidget(self.panel)
+self.panel:addEvent(self:createTabEvent())
+self.panel:addTouchBeginSoundMap(self:createTabSound())
+local size = self.panel:getSize()
+self.panel:setPosition(ccp((g.config.fixSize.width-size.width) * 0.5, (g.config.fixSize.height-size.height) * 0.5))
+self.panelArmInfo = ArmInfoPanel:new({data = item , closeCb = self.close ,closeCbParam = self})
+self.panel_show:addChild(self.panelArmInfo)
+end
+function setTitleName(self,type)
+if type == g.itemConsts.ITEM_TYPE_ARM then
+self.lb_title:setText(lang("zyl_bag_18"))
+elseif type == g.itemConsts.ITEM_TYPE_TREASURE then
+self.lb_title:setText(lang("zyl_bag_19"))
+end
+end
+function createTabEvent(self)
+local tab = {}
+tab["Button_return"] = function() self:close() end
+return tab
+end
+function createTabSound(self)
+local tab = {}
+tab["Button_return"] =  g.soundConst.SOUND_UI_NORMAL_CLOSE
+return tab
+end
+function dispose(self)
+self.panelArmInfo:removeRes()
+super.dispose(self)
+end
+function getName(self)
+return g.panelNameConst_TM.bagArmTipPanel
+end
+end)
+
+_R("game/game_TM/modules_TM/bag/components/bagAwakeTip/BagAwakeTipPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+AwakeInfoPanel = require("game.game_TM.ui_TM.itemsTipsUI.awake.AwakeInfoPanel")
+function ctor(self, options, ...)
+super.ctor(self,options,...)
+local arg = {...} if type(arg[1])~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end
+self:_initLayout(arg[1])
+end
+function _initLayout(self,item)
+self.panel  = g.baseJsonUI:new("UI_privateTreasure_infoBg")
+self.panel_show = self.panel:getUIByName("Panel_show")
+self:addWidget(self.panel)
+self.panel:addEvent(self:createTabEvent())
+self.panel:addTouchBeginSoundMap(self:createTabSound())
+local size = self.panel:getSize()
+self.panel:setPosition(ccp((g.config.fixSize.width-size.width) * 0.5, (g.config.fixSize.height-size.height) * 0.5))
+self.panelArmInfo = AwakeInfoPanel:new({data = item , closeCb = self.close ,closeCbParam = self})
+self.panel_show:addChild(self.panelArmInfo)
+end
+function createTabEvent(self)
+local tab = {}
+tab["Button_return"] = function() self:close() end
+return tab
+end
+function createTabSound(self)
+local tab = {}
+tab["Button_return"] =  g.soundConst.SOUND_UI_NORMAL_CLOSE
+return tab
+end
+function dispose(self)
+super.dispose(self)
+end
+function getName(self)
+return g.panelNameConst_TM.bagAwakeTipPanel
+end
+end)

@@ -5,7 +5,7 @@ _P.sc local _RM=_P.rm local _RU=_P.ru _R("game/modules/actKingContend/ActKingCon
 _RM"actKingContend.component.TaskComponent"GiftComponent=_RM"actKingContend.component.GiftComponent"RankComponent=_RM
 "actKingContend.component.RankComponent"PosComponent=_RM"actKingContend.component.PosComponent"AchivementCell=_RM
 "actKingContend.cell.AchivementCell"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"LessTimeLabelAdapter=_RU
-"LessTimeLabelAdapter"TabButtonList=_RU"TabButtonList"UIEffectUtil=_RU"UIEffectUtil"function ctor(a,b,c)super.ctor(a)g.
+"LessTimeLabelAdapter"TabButtonList=_RU"TabButtonList"UIEffectUtil=_RU"UIEffectUtil"function ctor(a,b,c)super.ctor(a)if not g.festivalManager:getDb(g.festivalConst.ACTIVITY_KINGCONTEND)then a:abortCtor()return end g.
 mainData.actKingContendData:resetState()a.proxy=ActKingContendProxy:ins()a.stageUnit=g.mainData.actKingContendData:
 getStageUnit()a.proxy:checkDataAvialable(function()a:dataReady()end)end _B(_M,"loadRes",2,"removeRes",2,"initData",2)function
 addNoter_(a)regNotification(g.noteConst.NOTE_KC_ACHIVEMENT_REFRESH_LIST,a.onRefreshCurDetailTab,a)regNotification(g.noteConst
@@ -344,7 +344,7 @@ getDbData(a,b)if a._reader then local c=a._reader:getRowById(tonumber(b))return 
 "g.festivalConst.ACTIVITY_KINGCONTEND web配置不存在")return nil end end function getAllIds(a)return a._reader and a.
 _reader:getAllIds()or{}end function getAllDbData(a)if a._tDBData then return a._tDBData end a._tDBData={}if a._reader then
 local b=a._reader:getAllIds()for c,d in ipairs(b)do a._tDBData[#a._tDBData+1]=a._reader:getRowById(d)end return a._tDBData
-else Logger.showFatal("g.festivalConst.ACTIVITY_KINGCONTEND web配置不存在")end end function getDbByKey(a,b,c)local d=a:
+else return a._tDBData end end function getDbByKey(a,b,c)local d=a:
 getDbData(b)local e=d[c]return e end function getWebValueByKey(a,b)if a._reader then if a._reader[b]then return a._reader[b]
 else Logger.showWarning(string.format("Web表:lordwar 中不存在%s字段",tostring(b)))return nil end else Logger.
 showWarning("CrossServerArenaConUnit self._reader不存在")return nil end end end)_R(

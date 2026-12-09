@@ -34,7 +34,7 @@ heroInfo["dress_id"]==b["id"])then return else local c=function()AudioEngine.pla
 "game/game_TM/modules_TM/heroDress/HeroStoryGuidePanel",function(...)module(...,_SU"BasePanel",_PS)heroTitleData=g.
 mainData_TM.heroTitleData playerTitleData=g.mainData_TM.playerTitleData UIEffectUtil=_RU"UIEffectUtil"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"PlayerTitleGuideCell=_RT"playerTitle.PlayerTitleGuideCell"LinkDto
-=require("game.game_TM.struct_TM.link.LinkDto")function ctor(a,b,c)super.ctor(a,b,c)a._type=c.type a._data=c.data a:
+=require("game.game_TM.struct_TM.link.LinkDto")function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._type=c.type a._data=c.data a:
 _initLayout()a:_initData()end function _initLayout(a)a.panel=g.baseJsonUI:new("UI_timeMachine_Guide_Panel")a.listview=a.panel
 :getUIByName("ListView_show")a.label_name=a.panel:getUIByName("Label_name")a.panel_name=a.panel:getUIByName("Panel_title")a.
 image_name=a.panel:getUIByName("Image_title")g.util.addLabelStroke(a.label_name,ccc3(0,0,0))a:addWidget(a.panel)a:
@@ -53,3 +53,83 @@ panelNameConst_TM.heroStoryGuidePanel end end)_R("game/game_TM/modules_TM/heroDr
 point_need))local e=g.databaseManager.herogiftReader:getRowById(b.hero_gift_id)a.labelState:setText(e.des)if d then a.
 labelName:setColor(ccc3(0x52,0xf9,0x1e))a.labelState:setColor(ccc3(0x52,0xf9,0x1e))else a.labelName:setColor(ccc3(0xff,0xc8,
 0x5c))a.labelState:setColor(ccc3(0xff,0xc8,0x5c))end end end)
+_R("game/game_TM/modules_TM/heroDress/HeroDressInfoPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+LihuiSprite = require("ui.lihui.LihuiSprite")
+function ctor(self, options,args)
+super.ctor(self,options)
+if not args then self:abortCtor()return end
+  self.id = args
+  self:initLayout()
+end
+function initLayout(self)
+  self.panel = g.baseJsonUI:new("UI_heroDress_information")
+  self:addWidget(self.panel)
+  self.panel:addEvent(self:createEventTable())
+  self.label_intro =  self.panel:getUIByName("Label_intro")
+  self.panel_hero = self.panel:getUIByName("Panel_hero")
+  self.label_name = self.panel:getUIByName("Label_name")
+  self.record = g.databaseManager_TM.heroDressReader:getRowById(self.id)
+  self.label_intro:setText(self.record["intro"])
+  self.label_name:setText(self.record["name"])
+  local r,g,b = g.qualityColourConst.getColourByQualityId(self.record["quality"])
+  self.label_name:setColor(ccc3(r,g,b))
+  self:addLihuiSprite()
+end
+function addLihuiSprite(self,id)
+  self.armature = LihuiSprite:new()
+  self.armature:addFazhen()
+  self.armature.fazhen:setPosition(ccp(0,29))
+  self.armature:setId(self.record["lh_id"])
+  self.armature:setScale(0.7)
+  self.panel_hero:addChild(self.armature)
+end
+function createEventTable(self)
+  local t = {}
+  t["Button_back"] =  function() self:close() end
+  return t
+end
+function getName(self)
+  return g.panelNameConst_TM.heroDressInfoPanel
+end
+end)
+_R("game/game_TM/modules_TM/heroDress/HeroStoryDressInfoPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+LihuiSprite = require("ui.lihui.LihuiSprite")
+function ctor(self, options,args)
+super.ctor(self,options)
+if not args then self:abortCtor()return end
+  self.id = args
+  self:initLayout()
+end
+function initLayout(self)
+  self.panel = g.baseJsonUI:new("UI_heroStory_dress_information")
+  self:addWidget(self.panel)
+  self.panel:addEvent(self:createEventTable())
+  self.label_intro =  self.panel:getUIByName("Label_intro")
+  self.panel_hero = self.panel:getUIByName("Panel_hero")
+  self.label_name = self.panel:getUIByName("Label_name")
+  self.record = g.databaseManager_TM.heroDressReader:getRowById(self.id)
+  self.label_intro:setText(self.record["intro"])
+  self.label_name:setText(self.record["name"])
+  local r,g,b = g.qualityColourConst.getColourByQualityId(self.record["quality"])
+  self.label_name:setColor(ccc3(r,g,b))
+  self:addLihuiSprite()
+end
+function addLihuiSprite(self,id)
+  self.armature = LihuiSprite:new()
+  self.armature:addFazhen()
+  self.armature.fazhen:setPosition(ccp(0,29))
+  self.armature:setId(self.record["lh_id"])
+  self.armature:setScale(0.7)
+  self.panel_hero:addChild(self.armature)
+end
+function createEventTable(self)
+  local t = {}
+  t["Button_back"] =  function() self:close() end
+  return t
+end
+function getName(self)
+  return g.panelNameConst_TM.heroStoryDressInfoPanel
+end
+end)

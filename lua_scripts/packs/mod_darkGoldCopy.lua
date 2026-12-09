@@ -190,7 +190,7 @@ addLabelStroke(a.lb_note,ccc3(0,0,0))end _B(_M,"initData",4904,"close",1893)func
 darkGoldCopyPassRewardPanel end end)_R("game/modules/darkGoldCopy/strongh/DarkGoldCopyStronghAttackPanel",function(...
 )module(...,_SU"BasePanel",_PS)darkGoldCopyStronghProxy=_RM("darkGoldCopy.strongh.DarkGoldCopyStronghProxy"):ins()
 DarkGoldCopyStarInfoSprite=_RM"darkGoldCopy.star.DarkGoldCopyStarInfoSprite"ResourcesFreeCombineUI=_RM
-"uiModule.ResourcesFreeCombineUI"_B(_M,"dispose",6303,"removeNoter",2,"addNoter",2)function ctor(a,b,c)super.ctor(a,b,c)a.
+"uiModule.ResourcesFreeCombineUI"_B(_M,"dispose",6303,"removeNoter",2,"addNoter",2)function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 _copyId=c.copyId a._chapter_id=c.chapter_id a._effectSoundId=c.enterEffectId if a._effectSoundId then AudioEngine.
 playEffectByID(a._effectSoundId)end darkGoldCopyStronghProxy:setStronghId(a._copyId)a:initLayout()a:initHeadImg()a:
 updateStar()a:setOutSideClose(true)a:addNoter()g.mainData.userdata:bindSetter("execution",a.updateAttackTimes,a)end function

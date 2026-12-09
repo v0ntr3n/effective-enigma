@@ -190,7 +190,7 @@ priceTypeConst.GOLD,0,d},true)then return end local e=function()g.alertSuspend:s
 playEffectByID(g.soundConst.SOUND_BUY_SUCCESS)a:close()end a.proxy:buyAttackTimes(a.num,d,e)end _B(_M,"getPriceByNum",4879,
 "reduceNum",5231,"addNum",5809,"createTabSound",6066)function getName(a)return g.panelNameConst.soaringCopyBuyNumPanel end
 end)_R("game/modules/soaringCopy/panel/SoaringCopyChallageBOSS",function(...)module(...,_SU"BasePanel",_PS)SoaringCopyProxy=
-_RM"soaringCopy.SoaringCopyProxy"lastY_init=0 _B(_M,"dispose",965)function ctor(a,b,c)super.ctor(a)a.proxy=SoaringCopyProxy:
+_RM"soaringCopy.SoaringCopyProxy"lastY_init=0 _B(_M,"dispose",965)function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=SoaringCopyProxy:
 ins()a:initLayout()a:setData(c)a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_soaringCopy_challage_boss")a:addWidget(a.panel)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:
 createTabSound())a.pl_bossPosition=a.panel:getUIByName("Panel_BossPosition")a._container=a.panel:getUIByName(
@@ -215,7 +215,7 @@ lang("translate_2678"))end return end local b=a.proxy:getCurHpById(a.record.id)i
 quickAttack(a.record["id"],c)else a.proxy:attack(a.record["id"],c)end end function getName(a)return g.panelNameConst.
 soaringCopyChallageBOSS end end)_R("game/modules/soaringCopy/panel/SoaringCopyChallagePVE",function(...)module(...,_SU
 "BasePanel",_PS)BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"SoaringCopyProxy=_RM"soaringCopy.SoaringCopyProxy"lastY_init=0
-tiaoguoState=false _B(_M,"dispose",965)function ctor(a,b,c)super.ctor(a)a.proxy=SoaringCopyProxy:ins()a:initLayout()a:
+tiaoguoState=false _B(_M,"dispose",965)function ctor(a,b,c)super.ctor(a)if type(c)~="table"then a:abortCtor()return end a.proxy=SoaringCopyProxy:ins()a:initLayout()a:
 setData(c)a:setOutSideClose(true)a:panelReady()end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_soaringCopy_challage_pve")a:addWidget(a.panel)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:
 createTabSound())a.pl_heroPosition=a.panel:getUIByName("Panel_heroPosition")for b=1,5 do a["lb_heroName"..b]=a.panel:
@@ -244,7 +244,7 @@ priceTypeConst.TYPE_6,false)c:setBgVisible(false)a.pl_rewardIcon2:addChild(c)end
 function getName(a)return g.panelNameConst.soaringCopyChallagePVE end end)_R(
 "game/modules/soaringCopy/panel/SoaringCopyChallagePVP",function(...)module(...,_SU"BasePanel",_PS)SoaringCopyProxy=_RM
 "soaringCopy.SoaringCopyProxy"GodAnimalItemIcon=_RS"itemIcon.GodAnimalItemIcon"BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"
-HeroIconInfo=_RS"heroIcon.HeroIconInfo"function ctor(a,b,c)super.ctor(a)a.proxy=SoaringCopyProxy:ins()a:initLayout()a:
+HeroIconInfo=_RS"heroIcon.HeroIconInfo"function ctor(a,b,c)super.ctor(a)if type(c)~="table"then a:abortCtor()return end a.proxy=SoaringCopyProxy:ins()a:initLayout()a:
 setHeroData(c)a:setOutSideClose(true)a:panelReady()end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_soaringCopy_challage_pvp")a:addWidget(a.panel)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:
 createTabSound())a.lb_reward1=a.panel:getUIByName("Label_reward1")a.lb_reward2=a.panel:getUIByName("Label_reward2")a.

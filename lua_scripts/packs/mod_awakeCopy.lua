@@ -299,7 +299,7 @@ removeBindable(a)g.mainData.awakeCopyData:unbindSetter("_attack_times_change",a)
 function addNotiFi(a)regNotification(g.noteConst.NOTE_AWAKECOPY_TEAM_CHANGE,a.receiveUpdateTeam,a)regNotification(g.noteConst
 .CHAT_MSG_CHANGE,a.updateChatRed,a)regNotification(g.noteConst.NOTE_AWAKECOPY_START_FIGHT,a.enterFight,a)regNotification(g.
 noteConst.NOTE_AWAKECOPY_FIGHT_ERROR,a.receiveFightError,a)regNotification(g.noteConst.NOTE_AWAKECOPY_DONE_FIGHT,a.
-receiveFightDone,a)regNotification(g.noteConst.NOTE_AWAKECOPY_MULTI_ERROR,a.receiveMultiError,a)end function ctor(a,b,c)super
+receiveFightDone,a)regNotification(g.noteConst.NOTE_AWAKECOPY_MULTI_ERROR,a.receiveMultiError,a)end function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end super
 .ctor(a)a._copy_id=c["copy_id"]a._need_leave=c["need_leave"]a._copy_proxy=AwakeCopyProxy:ins()a._proxy=AwakeCopyTeamProxy:
 ins()g.mainData.awakeCopyFightData:setCopyId(a._copy_id)a:dataReady()end function dataReady(a)a._check_item=nil a._is_first=
 true a:initLayout()a:updateTeam()a:updateTimes()a:addNotiFi()a:addBindable()end function initLayout(a)a._panel=g.baseJsonUI:

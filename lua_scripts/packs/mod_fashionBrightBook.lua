@@ -172,7 +172,7 @@ isShowEquipped then table.insert(e,j)elseif not k then table.insert(e,j)end end 
 equipped~=b.equipped then return a.equipped==true end if a.quality~=b.quality then return a.quality>b.quality end if a.id~=b.
 id then return a.id>b.id end end)return e end function getAttrSumByID(a,b,c)local d=g.mainData.fashionBrightBookData:
 getAttrListByBookId(b)return d[c]or 0 end end)_R("game/modules/fashionBrightBook/FashionBrightUnlockGiftPanel",function(...
-)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a)a.data=c a:initLayout()a:setData(c)a:setOutSideClose(true)end
+)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.data=c a:initLayout()a:setData(c)a:setOutSideClose(true)end
 function initLayout(a)a.panel=g.baseJsonUI:new("UI_bright_book_unlock_gift")a:addChild(a.panel)a.label_name=a.panel:
 getUIByName("Label_gift_name")a.label_des=a.panel:getUIByName("Label_gift_des")end function setData(a,b)if b["type"]==1 then
 a:setHeroGift()else a:setDressHero_gift()end end function setHeroGift(a)local b=g.databaseManager.herogiftReader:getRowById(a

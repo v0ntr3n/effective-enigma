@@ -1,7 +1,7 @@
 local _P=require("packs.init")local _R=_P.r local _B=_P.b local _PS=package.seeall local _SM=_P.sm local _SU=_P.su local _SC=
 _P.sc local _RM=_P.rm local _RS=_P.rs local _RC=_P.rc local _RU=_P.ru _R("game/modules/clanBattle/CleanBattleAllRankPanel",
 function(...)module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"CleanBattleAllRankCell
-=_RM"clanBattle.cell.CleanBattleAllRankCell"function ctor(a,b,c)super.ctor(a)a.data=c a:initlayout()a:refreshUI()end function
+=_RM"clanBattle.cell.CleanBattleAllRankCell"function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.data=c a:initlayout()a:refreshUI()end function
 initlayout(a)a.layout=g.baseJsonUI:new("UI_activity_clanBattle_all_rank")a:addWidget(a.layout)a:setOutSideClose(true)a.
 label_RankOther=a.layout:getUIByName("Label_RankOther")a.image_place=a.layout:getUIByName("Image_Rank")a.label_score=a.layout
 :getUIByName("Label_score")a.panel_zhanli=a.layout:getUIByName("Panel_zhanli")a.label_name=a.layout:getUIByName("Label_name")
@@ -18,7 +18,7 @@ util.convertNumToShortStr(tonumber(k)))local l=tonumber(c.icon or 0)local m=g.da
 l)a.image_clan_icon:loadTexture(m)a._listViewTaskAdapter:resetData(a.data.rankInfo)end function getName(a)return g.
 panelNameConst.cleanBattleAllRankPanel end _B(_M,"removeListView",1065,"dispose",989)end)_R(
 "game/modules/clanBattle/CleanBattleBoxPreviewPanel",function(...)module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=
-_RU"ListViewWithBaseCellAdapter"ItemChooseCell=_RU"itemsTipsUI.item.ItemChooseCell"function ctor(a,b,c)super.ctor(a,b,c)a:
+_RU"ListViewWithBaseCellAdapter"ItemChooseCell=_RU"itemsTipsUI.item.ItemChooseCell"function ctor(a,b,c)super.ctor(a,b,c)if type(c)~="table"then a:abortCtor()return end a:
 _initLayout(c)end function _initLayout(a,b)a.panel=g.baseJsonUI:new("UI_Bag_ItemChoosePreview")a.lb_info=a.panel:getUIByName(
 "Label_info")a.lb_title=a.panel:getUIByName("Label_title")a.listview=a.panel:getUIByName("ListView_show")a.lb_title:setText(
 lang("ui_9"))a.lb_info:setText(string.format(lang("translate_4101"),b.gold))a.lb_info:setAnchorPoint(ccp(0.5,0.5))a.lb_info:
@@ -27,7 +27,7 @@ ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.listview,ItemChooseC
 resetData(b.reward)end _B(_M,"dispose",2062)function getName(a)return g.panelNameConst.cleanBattleBoxPreviewPanel end end)_R(
 "game/modules/clanBattle/CleanBattleDailyGiftPanel",function(...)module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=
 _RU"ListViewWithBaseCellAdapter"CleanBattleDailyGiftCell=_RM"clanBattle.cell.CleanBattleDailyGiftCell"LessTimeLabelAdapter=
-_RU"LessTimeLabelAdapter"function ctor(a,b,c)super.ctor(a)a.day=c.day a.countTime=c.countTime a:initlayout()a:initTimer()a:
+_RU"LessTimeLabelAdapter"function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.day=c.day a.countTime=c.countTime a:initlayout()a:initTimer()a:
 addNoter()a:refresh()end function initlayout(a)a.layout=g.baseJsonUI:new("UI_activity_clanBattle_dailyGift")a:addWidget(a.
 layout)a.Label_time=a.layout:getUIByName("Label_time")a.ListView_shop=a.layout:getUIByName("ListView_activityShop")a.
 _listViewRewardAdapter=ListViewWithBaseCellAdapter:new()a._listViewRewardAdapter:regUI(a.ListView_shop,
@@ -171,7 +171,7 @@ _lihui_sprite[b]=nil end end function removeArmature(a)for b=1,3 do if a.armatur
 dispose(a)a:removeLihui()a:removeList()a:removeArmature()super.dispose(a)end end)_R(
 "game/modules/clanBattle/CleanBattleLegionInfoPanel",function(...)module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=
 _RU"ListViewWithBaseCellAdapter"CleanBattleLegionInfoCell=_RM"clanBattle.cell.CleanBattleLegionInfoCell"function ctor(a,b,c)
-super.ctor(a,b)a.data=c a:initlayout()end function initlayout(a)a.layout=g.baseJsonUI:new("UI_activity_clanBattle_clanInfo")a
+super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.data=c a:initlayout()end function initlayout(a)a.layout=g.baseJsonUI:new("UI_activity_clanBattle_clanInfo")a
 :addWidget(a.layout)a:setOutSideClose(true,false)local b=g.mainData.cleanBattleData:getCleanInfo()if a.data.info then b=a.
 data.info or{}end local c=b.guild_name or b.matchName local d=b.guild_server_id or b.matchServerId local e=a.layout:
 getUIByName("Label_clanName")e:setText(string.format("%s[s%d]",c,d%10000))local f=b.guild_fight_force or b.matchFightForce
@@ -238,8 +238,8 @@ then a.item[b]:dispose()a.item[b]:removeFromParentAndCleanup(true)a.item[b]=nil 
 a)return g.panelNameConst.cleanBattlePanel end end)_R("game/modules/clanBattle/CleanBattlePopupPanel",function(...)module(...
 ,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"CleanBattleDailyGiftItemCell=_RM
 "clanBattle.cell.CleanBattleDailyGiftItemCell"CleanBattlePopCell=_RM"clanBattle.cell.CleanBattlePopCell"SuperMapTimeUtil=_RM
-"superMapEmper.enterView.SuperMapTimeUtil"_B(_M,"ctor",1019)function initlayout(a)a.layout=g.baseJsonUI:new(
-"UI_activity_clanBattle_popup")a:addWidget(a.layout)a:setOutSideClose(true)local b=g.mainData.cleanBattleData:getCleanInfo()
+"superMapEmper.enterView.SuperMapTimeUtil"_B(_M,"ctor",1019)function initlayout(a)local b=g.mainData.cleanBattleData:getCleanInfo()if type(b)~="table"or not b.matchServerId or not b.guildSocreVicroty then a:abortCtor()return end a.layout=g.baseJsonUI:new(
+"UI_activity_clanBattle_popup")a:addWidget(a.layout)a:setOutSideClose(true)
 local c=g.mainData.cleanBattleData:getMvpInfo()local d={g.mainData.userdata.server_id%10000,b.matchServerId%10000}local e={
 tonumber(b.guildFightForce),tonumber(b.matchFightForce)}local f={b.guildIcon,b.matchIcon}local h={b.guildName,b.matchName}
 label_result=a.layout:getUIByName("Label_78")label_result:setText(string.format("%d:%d",b.guildSocreVicroty,b.
@@ -382,7 +382,7 @@ local c=1 if a.phase>SuperMapEmperConst.CLANBATTLE_PHASE.ACTIVITY6_PHASE and a.p
 COMPETITION_BRAWL_DISPLAY_PHASE then c=0 end g.util:shader(a.Button_goto,c)a.Button_goto:setTouchEnabled(c==0)end _B(_M,
 "addNoter",1450,"removeNoter",854,"createInstance",239,"dispose",994)end)_R("game/modules/clanBattle/CleanBattleTaskPanel",
 function(...)module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"CleanBattleTaskCell=
-_RM"clanBattle.cell.CleanBattleTaskCell"function ctor(a,b,c)super.ctor(a)a.day=c.day a.curDay=c.curDay a.openAch=c.openAch a:
+_RM"clanBattle.cell.CleanBattleTaskCell"function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.day=c.day a.curDay=c.curDay a.openAch=c.openAch a:
 initlayout()end function initlayout(a)a.layout=g.baseJsonUI:new("UI_activity_clanBattle_themeAch")a:addWidget(a.layout)a:
 setOutSideClose(true)a.label_day=a.layout:getUIByName("Label_day")a.label_day:setText(string.format(lang("ui_4345"),a.day))a.
 image_daiding=a.layout:getUIByName("Image_daiding")a.image_daiding:setVisible(a.day>a.curDay)a.image_lunkong=a.layout:
@@ -566,7 +566,7 @@ lb_enemyName=a.panel:getUIByName"Label_nameR"a.img_vs=a.panel:getUIByName"Image_
 addEvent(a:_creatEventTb())a.panel:addTouchBeginSoundMap(a:createTabSound())a:loadRes()a:refreshUI()end function
 _creatEventTb(a)local b={}b.Panel_38=function()a:close()end return b end _B(_M,"createTabSound",533,"addNoter",2,
 "removeNoter",2)function close(a)if a._isClosing then return end a._isClosing=true local b=a._cbFunc a._cbFunc=nil super.
-close(a)if not a._isTest then if b then b()else g.moduleManager.backScene()end end end _B(_M,"getName",375)function dispose(a
+close(a)if not a._isTest then if b then b()elseif g.sceneManager and g.sceneManager.sceneMap and#g.sceneManager.sceneMap>1 then g.moduleManager.backScene()end end end _B(_M,"getName",375)function dispose(a
 )a:removeNoter()a._proxy:clearWidgetTable(a._tempWidgetTable)a._tempWidgetTable=nil a:removeRes()super.dispose(a)end _B(_M,
 "xxxCallback",2,"refreshUI",8129)function _heroIconMotion(a,b,c,d,e)b:setVisible(true)local f local h local i local j if e
 then f=CCArmature:create"zhandoushengliTX"h="zhandoushengliTX_dongtai"i=f:getAnimation()j=false i:setMovementEventCallFunc(
@@ -794,7 +794,7 @@ regUI(a.panel:getUIByName("ListView_mybag"),CleanBattleBossUseGiftCell,107,5,1,6
 "removeNoter",2,"getName",382,"dispose",3902,"refreshUI",6300,"createWidgetTable",3512)end)_R(
 "game/modules/clanBattle/clanBattleBoss/CleanBattleGainGiftRewardPanel",function(...)module(...,_SM
 "uiModule.GainItemListInfoPanel",_PS)GainItemCell=_RM"clanBattle.clanBattleBoss.cell.CleanBattleBossGainItemCell"function
-ctor(a,b,c,d)super.ctor(a,b,c,d)a:setBlackBg(false,180)a:loadRes()a.bgLayer=a:createLayer()a.mainLayer=a:createLayer()a.
+ctor(a,b,c,d)super.ctor(a,b,c,d)if a._closedDuringCtor or type(c)~="table"then if a.abortCtor then a:abortCtor()end return end a:setBlackBg(false,180)a:loadRes()a.bgLayer=a:createLayer()a.mainLayer=a:createLayer()a.
 topLayer=a:createLayer()a:addWidget(a.bgLayer)a:addWidget(a.mainLayer)a:addWidget(a.topLayer)a.auto_close=c.auto_close a.
 close_time=c.close_time a.cell=a.GainItemCell a:_initLayout()a:setBlackBg()for e,f in ipairs(a.items)do if f[1]==4 then
 LuaAssert(f[2],"*****获得的物品没id******"..f[1])end end end function mergeRewards(a,b,c)return b end function getName(

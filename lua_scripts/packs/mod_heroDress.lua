@@ -46,7 +46,7 @@ panelNameConst.heroDressBookAttrPanel)end _B(_M,"onButtonIntro",1415,"createInst
 _RM"heroDress.component.HeroDressBookGiftCell"HeroDressData=g.mainData.heroDressData ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"_B(_M,"ctor",3269,"initLayout",6357,"cellCreater",4103,"init",145,"createGiftItems",5842,
 "getName",423)end)_R("game/modules/heroDress/HeroDressInfoPanel",function(...)module(...,_SU"BasePanel",_PS)LihuiSprite=_RU
-"lihui.LihuiSprite"function ctor(a,b,c)a.id=c a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new(
+"lihui.LihuiSprite"function ctor(a,b,c) super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.id=c a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_heroDress_information")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.label_intro=a.panel:getUIByName(
 "Label_intro")a.panel_hero=a.panel:getUIByName("Panel_hero")a.label_name=a.panel:getUIByName("Label_name")a.record=g.
 databaseManager.heroDressReader:getRowById(a.id)a.label_intro:setText(a.record["intro"])a.label_name:setText(a.record["name"]
@@ -54,7 +54,7 @@ databaseManager.heroDressReader:getRowById(a.id)a.label_intro:setText(a.record["
 addLihuiSprite()end _B(_M,"addLihuiSprite",5935,"createEventTable",2599)function getName(a)return g.panelNameConst.
 heroDressInfoPanel end end)_R("game/modules/heroDress/HeroDressPanel",function(...)module(...,_SU"BasePanel",_PS)
 BaseRotateList=_RU"rotateList.BaseRotateList"HeroDressRotateItem=_RM"heroDress.HeroDressRotateItem"HeroDressProxy=_RM
-"heroDress.HeroDressProxy"function ctor(a,b,c)super.ctor(a,b,c)a.heroInfo=c a.proxy=HeroDressProxy:ins()a.proxy.is_show_lihui
+"heroDress.HeroDressProxy"function ctor(a,b,c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.heroInfo=c a.proxy=HeroDressProxy:ins()a.proxy.is_show_lihui
 =true a.motion_id_map={}a:initDressDataList()a:initLayout()end _B(_M,"dispose",975)function initLayout(a)a.panel=g.baseJsonUI
 :new("UI_heroDress_main")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:
 createTabSound())a.panel_hero=a.panel:getUIByName("Panel_hero")a.label_name=a.panel:getUIByName("Label_name")a.button_huoqu=a
@@ -114,7 +114,7 @@ createEventTable(a)local b={}b["Button_attr"]=function()a:onButtonAttr()end b["B
 return b end function createTabSound(a)local b={}b["Button_attr"]=2 b["Button_intro"]=2 return b end function onButtonAttr(a)
 g.moduleManager.open(g.panelNameConst.heroDressBookAttrPanel,"is_story")end _B(_M,"onButtonIntro",1415,"createInstance",239,
 "addCountryIcon",3009,"dispose",2071)end)_R("game/modules/heroDress/HeroStoryDressInfoPanel",function(...)module(...,_SU
-"BasePanel",_PS)LihuiSprite=_RU"lihui.LihuiSprite"function ctor(a,b,c)a.id=c a:initLayout()end function initLayout(a)a.panel=
+"BasePanel",_PS)LihuiSprite=_RU"lihui.LihuiSprite"function ctor(a,b,c) super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.id=c a:initLayout()end function initLayout(a)a.panel=
 g.baseJsonUI:new("UI_heroStory_dress_information")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.label_intro=a.
 panel:getUIByName("Label_intro")a.panel_hero=a.panel:getUIByName("Panel_hero")a.label_name=a.panel:getUIByName("Label_name")a
 .record=g.databaseManager.heroDressReader:getRowById(a.id)a.label_intro:setText(a.record["intro"])a.label_name:setText(a.

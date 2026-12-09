@@ -208,7 +208,7 @@ end a._img_word=a.panel:getUIByName("Image_gongxihuode")a._img_word:loadTexture(
 "game/modules/jointSkillCopy/strongh/JointSkillCopyStronghAttackPanel",function(...)module(...,_SU"BasePanel",_PS)
 jointSkillCopyStronghProxy=_RM("jointSkillCopy.strongh.JointSkillCopyStronghProxy"):ins()JointSkillCopyStarInfoSprite=_RM
 "jointSkillCopy.star.JointSkillCopyStarInfoSprite"ResourcesFreeCombineUI=_RM"uiModule.ResourcesFreeCombineUI"_B(_M,"dispose",
-5689,"removeNoter",2,"addNoter",2)function ctor(a,b,c)super.ctor(a,b,c)a._copyId=c.copyId a._chapter_id=c.chapter_id
+5689,"removeNoter",2,"addNoter",2)function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._copyId=c.copyId a._chapter_id=c.chapter_id
 jointSkillCopyStronghProxy:setStronghId(a._copyId)a:initLayout()a:initHeadImg()a:updateStar()a:setOutSideClose(true)a:
 addNoter()g.mainData.userdata:bindSetter("execution",a.updateAttackTimes,a)end function initLayout(a)a._panel=g.baseJsonUI:
 new"UI_cuplicate_InfoPanel"a:addWidget(a._panel)a._lb_name=a._panel:getUIByName"Label_title"a._img_head=a._panel:getUIByName

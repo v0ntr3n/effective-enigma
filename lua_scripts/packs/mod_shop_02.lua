@@ -565,8 +565,7 @@ priceTypeConst.TYPE_5,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true,false,g.s
 icon)a:setSize(a.icon:getSize())else a.icon:removeFromParentAndCleanup(true)a.icon=nil a:createIcon(b)end end _B(_M,"dispose"
 ,224)end)_R("game/modules/shop/steryShop/steryOpen/SteryShopOpenPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"SteryShopOpenCell=_RM"shop.steryShop.steryOpen.SteryShopOpenCell"
-SteryShopProxy=_RM"shop.steryShop.SteryShopProxy"function ctor(a,b,c)super.ctor(a,b,c)a._callBack=c.cb g.mainData.
-shopSteryData:resetState()a.proxy=SteryShopProxy:ins()a.proxy:checkDataAvialable(function(...)g.mainData.shopSteryData:
+SteryShopProxy=_RM"shop.steryShop.SteryShopProxy"function ctor(a,b,c)super.ctor(a,b,c)a._callBack=type(c)=="table"and c.cb or nil if not g.mainData.shopSteryData then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end g.mainData.shopSteryData:resetState()a.proxy=SteryShopProxy:ins()a.proxy:checkDataAvialable(function(...)g.mainData.shopSteryData:
 getSteryData(function()a:_init()end)end)end function _init(a)a:_initLayout()a:_initListView()a:_initHeroBg()end function
 _initLayout(a)a.panel=g.baseJsonUI:new("UI_Shop_mysteryShop")a:addWidget(a.panel)a.listview=a.panel:getUIByName("ListView_9")
 a.panel_pic=a.panel:getUIByName("Panel_picture")a.lb_note=a.panel:getUIByName("Label_jiesuo")a.panel:addEvent(a:

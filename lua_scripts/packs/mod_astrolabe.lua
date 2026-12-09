@@ -5,8 +5,7 @@ MAX_STAR_NUM=8 _B(_M,"ctor",1012,"_initLayout",7990,"_initLihui",7747,"getSize",
 "_startAttrDesMotion",7649,"_startAttrLastDesMotion",5273,"_starRewardIconMotion",7955,"_addStarAnimation",7278,
 "_groupAttrInfoByArr_all",4564,"_groupAttrInfoByArr",4563,"_setFixContent",7892,"_initStarMotion",5849,"_clearHeroArmature",
 3189,"dispose",5540,"createInstance",239)end)_R("game/modules/astrolabe/AstrolabeAllStarLightenPanel",function(...)module(...
-,_SU"BasePanel",_PS)AstrolabeAllStarLightenPage=_RM"astrolabe.AstrolabeAllStarLightenPage"function ctor(a,b,c)c=type(c)==
-"table"and c or{}a._dto=c.dto a._closeCb=c.closeCb super.ctor(a)a:setBlackBg(true,0)a:panelReady()a._layout=g.baseJsonUI:new
+,_SU"BasePanel",_PS)AstrolabeAllStarLightenPage=_RM"astrolabe.AstrolabeAllStarLightenPage"function ctor(a,b,c)super.ctor(a)if type(c)~="table"or not c.dto then a:abortCtor()return end a._dto=c.dto a._closeCb=c.closeCb if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:setBlackBg(true,0)a:panelReady()a._layout=g.baseJsonUI:new
 "UI_destiny_effect"a:addWidget(a._layout)local d="tianmingjihuoTX_baiping"a:_initLayout()a:setOutSideClose(true)end function
 _initLayout(a)local b=a._layout:getUIByName"Panel_location"a._allStarLightenPage=AstrolabeAllStarLightenPage:new()b:addChild(
 a._allStarLightenPage)a:regGuide()local function c()a:setOutSideClose(true)end a._allStarLightenPage:resetData(a._dto,true,c)

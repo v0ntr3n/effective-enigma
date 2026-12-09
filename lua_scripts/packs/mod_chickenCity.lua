@@ -12,7 +12,7 @@ a._changePageCb,a)regNotification(g.noteConst.NOTE_CHICKENCITY_AREA_FRESH,a._fre
 NOTE_CHICKENCITY_REWARD_TIME,a._rewardTimeHandler,a)regNotification(g.noteConst.NOTE_CHICKENCITY_FORESHOW_TIME,a.
 _freshDataView,a)end function _removeNote(a)removeNotification(g.noteConst.NOTE_CHICKENCITY_CHANGE_PAGE,a)removeNotification(
 g.noteConst.NOTE_CHICKENCITY_AREA_FRESH,a)removeNotification(g.noteConst.NOTE_CHICKENCITY_REWARD_TIME,a)removeNotification(g.
-noteConst.NOTE_CHICKENCITY_FORESHOW_TIME,a)end function ctor(a,b,c)super.ctor(a)a._proxy=ChickenCityProxy:ins()a._areaDto=c.
+noteConst.NOTE_CHICKENCITY_FORESHOW_TIME,a)end function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=ChickenCityProxy:ins()a._areaDto=c.
 areaDto a:_initLayout()end function _initLayout(a)a.panel=g.baseJsonUI:new("UI_chicken_city_in")a:addWidget(a.panel)a.panel:
 addEvent(a:_creatEventTb())a.panel:addTouchBeginSoundMap(a:_creatEventSoundTb())a.Button_left=a.panel:getUIByName(
 "Button_left")a.Button_right=a.panel:getUIByName("Button_right")a.Button_right_little=a.panel:getUIByName(
@@ -77,7 +77,7 @@ _RU"ListViewWithBaseCellAdapter"HeadIcon=_RU"headIcon.headIcon"BaseHeroIcon=_RS"
 "chickenCity.compnent.ChickenCityBuffCell"ChickenCityProxy=_RM"chickenCity.ChickenCityProxy"chickenCityConst=_RC
 "ChickenCityConst"function getName(a)return g.panelNameConst.chickenCityHeroinfoPanel end function dispose(a)if a._iconTb
 then for b,c in pairs(a._iconTb)do c:dispose()end end if a._buffListView then a._buffListView:dispose()end super.dispose(a)
-end function ctor(a,b,c)super.ctor(a)a._proxy=ChickenCityProxy:ins()a._heroDto=c.heroDto a._areaDto=c.areaDto end function
+end function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=ChickenCityProxy:ins()a._heroDto=c.heroDto a._areaDto=c.areaDto end function
 _initLayout(a)a.panel=g.baseJsonUI:new("UI_chicken_city_message")a:addWidget(a.panel)a.panel:addEvent(a:_creatEventTb())a.
 panel:addTouchBeginSoundMap(a:_creatEventSoundTb())a.Button_challenge=a.panel:getUIByName("Button_challenge")a.Label_name=a.
 panel:getUIByName("Label_name")a.Label_level=a.panel:getUIByName("Label_lv")a.Label_server=a.panel:getUIByName("Label_sever")

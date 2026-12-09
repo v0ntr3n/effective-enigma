@@ -28,7 +28,7 @@ return a[1]<=b[1]end table.sort(t,x)return t,f end _B(_M,"_addValue",2891)end)_R
 "game/modules/godAnimal/upRedAndGold/GodAnimalGoldAttrPanel",function(...)module(...,_SU"BasePanel",_PS)
 GodAnimalGoldAttrItemAttr=_RM"godAnimal.upRedAndGold.component.GodAnimalGoldAttrItemAttr"GodAnimalGoldAttrItemGift=_RM
 "godAnimal.upRedAndGold.component.GodAnimalGoldAttrItemGift"GodAnimalGoldItemSkill=_RM
-"godAnimal.upRedAndGold.component.GodAnimalGoldItemSkill"function ctor(a,b,c)super.ctor(a,b,c)a.args=c a.item=c.item a.rank=c
+"godAnimal.upRedAndGold.component.GodAnimalGoldItemSkill"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.args=c a.item=c.item a.rank=c
 .rank a:initLayout()a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new("UI_jewel_gold_check")a:
 addWidget(a.panel)a.listView=a.panel:getUIByName("ListView_tupodesc")local b=a.panel:getUIByName("Label_title")b:setText(
 lang("translate_2159"))local c=GodAnimalGoldAttrItemAttr:new()c:setData(a.args)a.listView:pushBackCustomItem(c)local d=a.item
@@ -42,7 +42,7 @@ panelNameConst.godAnimalGoldAttrPanel end end)_R("game/modules/godAnimal/upRedAn
 "godAnimal.upRedAndGold.component.GodAnimalGoldAttrItemGift"GodAnimalGoldItemSkill=_RM
 "godAnimal.upRedAndGold.component.GodAnimalGoldItemSkill"GodAnimalGoldItemAttr=_RM
 "godAnimal.upRedAndGold.component.GodAnimalGoldItemAttr"function dispose(a)if a.listView then a.listView:removeAllItems()end
-a.item=nil a.godArmArmatrueView:dispose()super.dispose(a)end function ctor(a,b,c)super.ctor(a,b,c)a.item=c a:initLayout()a:
+a.item=nil a.godArmArmatrueView:dispose()super.dispose(a)end function ctor(a,b,c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.item=c a:initLayout()a:
 addGodAnimalView()a:initListView()a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_godanimal_gold_preview")a:addWidget(a.panel)a.panel_jewel=a.panel:getUIByName("Panel_jewel")a.lb_name=a.panel:
 getUIByName("Label_jewelname")a.listView=a.panel:getUIByName("ListView_newjewel_des")a.lb_title=a.panel:getUIByName(
@@ -94,7 +94,7 @@ GodAnimalRedAndGoldItemSlot=_RM"godAnimal.upRedAndGold.component.GodAnimalRedAnd
 a._effect_util then a._effect_util:dispose()end a:removeNote()a:removeRes()a.proxy=nil a.select_level=nil a.item=nil a.
 state_rank_data=nil a.can_up_grade=nil if a.godAnimalArmatrueView then a.godAnimalArmatrueView:dispose()a.
 godAnimalArmatrueView=nil end super.dispose(a)sendNotification(g.noteConst.GODANIMAL_BACK_UPDATE)g.util:reload_scripts_dir(g.
-scriptPath,"/game/modules/godAnimal")end function ctor(a,b,c)a.item=c a.proxy=GodAnimalProxy:ins()a:regNote()a:loadRes()a:
+scriptPath,"/game/modules/godAnimal")end function ctor(a,b,c) super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.item=c a.proxy=GodAnimalProxy:ins()a:regNote()a:loadRes()a:
 initLayout()a:initData()end _B(_M,"regNote",1430,"removeNote",841)function loadRes(a)g.assetManager:loadRes(
 "common/shenshoushengjinTX_fazhen_ui")g.assetManager:loadRes("common/shenshoushengjinTX_fazhen_up")g.assetManager:loadRes(
 "common/shenshoushengjinTX_dianji")g.assetManager:loadRes("common/shenshoushengjinTX_zhuzi")g.assetManager:loadRes(

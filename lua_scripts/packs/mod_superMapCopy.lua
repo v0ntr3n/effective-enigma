@@ -826,7 +826,7 @@ then a.tileColorCpt:dispose()a.tileColorCpt=nil end if a.builderEffectCpt then a
 TabButtonList=_RU"TabButtonList"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"SuperMapClickBuildingInfoCell=_RM
 "superMapCopy.mapView.cells.SuperMapClickBuildingInfoCell"SuperMapClickBuildingBattleCell=_RM
 "superMapCopy.mapView.cells.SuperMapClickBuildingBattleCell"SuperMapMapProxy=_RM
-"superMapCopy.mapView.mapProxy.SuperMapMapProxy"function ctor(a,b,c)super.ctor(a)a._proxy=SuperMapMapProxy:ins()a:initData(c)
+"superMapCopy.mapView.mapProxy.SuperMapMapProxy"function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=SuperMapMapProxy:ins()a:initData(c)
 a:initLayout()a:addNoter()a:setOutSideClose(true)sendNotification(g.superMapCopyConst.CC_HIDE_MAP_ITEMS,false)end function
 getName(a)return g.panelNameConst.superMapCopyClickBuildingInfoPanel end function addNoter(a)regNotification(g.
 superMapCopyConst.CC_PUSH_BUILD_GUILD_CHANGE,a.refreshAllQuene,a)regNotification(g.superMapCopyConst.
@@ -865,7 +865,7 @@ require("game.modules.superMapCopy.mapView.mapProxy.SuperMapMapProxy")ListViewWi
 "ui.ListViewWithBaseCellAdapter")SuperMapClickBuildingCell_1=require(
 "game.modules.superMapCopy.mapView.cells.SuperMapClickBuildingCell_1")SuperMapClickBuildingCell_2=require(
 "game.modules.superMapCopy.mapView.cells.SuperMapClickBuildingCell_2")function ctor(self,options,data)super.ctor(self,options
-,data)self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,true,
+,data) if not data then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,true,
 true)sendNotification(g.superMapCopyConst.CC_HIDE_MAP_ITEMS,false)end function addNoter(self)regNotification(g.
 superMapCopyConst.CC_PUSH_BUILD_GUILD_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapCopyConst.
 CC_PUSH_USER_STATE_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapCopyConst.CC_PUSH_BUILD_BATTLE_BEGIN,self.
@@ -1022,7 +1022,7 @@ tonumber(a.Power)~=tonumber(b.Power)then return tonumber(a.Power)>tonumber(b.Pow
 "createTabSound",37)function getName(a)return g.panelNameConst.superMapCopyFightReportTeamPanel end end)_R(
 "game/modules/superMapCopy/mapView/panels/SuperMapCopyPassRewardPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ActivityVipItem=_RM"activity.actVip.ActivityVipItem"
-SuperMapMapProxy=_RM"superMapCopy.mapView.mapProxy.SuperMapMapProxy"function ctor(a,b,c)super.ctor(a)a.proxy=SuperMapMapProxy
+SuperMapMapProxy=_RM"superMapCopy.mapView.mapProxy.SuperMapMapProxy"function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=SuperMapMapProxy
 :ins()a.data=c[1]a.proxy:checkDataAvialable(function()a:dataReady()end)end _B(_M,"dataReady",2525)function initlayout(a)a.
 layout=g.baseJsonUI:new("UI_crossServerCopy_level_reward")a:addWidget(a.layout)a.ListView_rank=a.layout:getUIByName(
 "ListView_show")a._listViewRankAdapter=ListViewWithBaseCellAdapter:new()a._listViewRankAdapter:regUI(a.ListView_rank,

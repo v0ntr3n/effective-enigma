@@ -1,7 +1,7 @@
 local _P=require("packs.init")local _R=_P.r local _A=_P.a local _B=_P.b local _PS=package.seeall local _SU=_P.su local _SC=_P
 .sc local _RM=_P.rm local _RS=_P.rs local _RC=_P.rc local _RU=_P.ru _R("game/modules/heroLegend/HeroLegendItemPanel",function
 (...)module(...,_SU"BasePanel",_PS)TemplateHeroLegendTipsUI=_RU"commonTipsUI.TemplateHeroLegendTipsUI"function ctor(a,b,c)
-super.ctor(a)a:setOutSideClose(true)a.item=c["item"]a.is_tempalte_item=c["is_tempalte_item"]or false a:initLayout()end
+super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:setOutSideClose(true)a.item=c["item"]a.is_tempalte_item=c["is_tempalte_item"]or false a:initLayout()end
 function initLayout(a)a._ui=TemplateHeroLegendTipsUI:new({item=a.item,is_tempalte_item=a.is_tempalte_item})a._ui.closeCb=a.
 close a._ui.closeCbParam=a a:addWidget(a._ui)local b=a._ui:getSize()a._ui:setPosition(ccp((g.config.fixSize.width-b.width)*
 0.5,(g.config.fixSize.height-b.height)*0.5))end function getName(a)return g.panelNameConst.heroLegendItemPanel end end)_R(
@@ -164,7 +164,7 @@ HeroLegendStronghProxy=_RM"heroLegend.copy.strongh.HeroLegendStronghProxy"functi
 HeroLegendStronghProxy:ins()a:initLayout()end _B(_M,"initLayout",5532,"setData",7223,"refreshUI",6544)end)_R(
 "game/modules/heroLegend/copy/star/HeroLegendStarRewardPanel",function(...)module(...,_SU"BasePanel",_PS)HeroLegendCopyProxy=
 _RM"heroLegend.copy.HeroLegendCopyProxy"CopyStarRewardCell=_RM"copy.copyStarReward.CopyStarRewardCell"COPY_SUCCESS_WIN_TITLE=
-"copy/zhandoushengliTX_hengfu_guang"_B(_M,"clear",625)function ctor(a,b,c)super.ctor(a)g.assetManager:loadRes(
+"copy/zhandoushengliTX_hengfu_guang"_B(_M,"clear",625)function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end g.assetManager:loadRes(
 COPY_SUCCESS_WIN_TITLE)a._chapter_id=c.chapter_id a._copyId=c.id a._backCb=c.backCb a._proxy=HeroLegendCopyProxy:ins()a:
 setBlackBg()a:initLayout()a:resetData()a:winTitleMotion()a:startMotion()AudioEngine.playEffectByID(g.soundConst.
 SOUND_RAFFLE_TEN)end _B(_M,"initLayout",7135,"winTitleMotion",4395,"startMotion",3925,"resetData",7442,"backBtnHandler",2560,
@@ -179,7 +179,7 @@ end a._img_word=a.panel:getUIByName("Image_gongxihuode")a._img_word:loadTexture(
 "initData",4904,"close",1893)function getName(a)return g.panelNameConst.heroLegenCopyPassRewardPanel end end)_R(
 "game/modules/heroLegend/copy/strongh/HeroLegenStronghBoxPanel",function(...)module(...,_SU"BasePanel",_PS)
 HeroLegendStronghProxy=_RM"heroLegend.copy.strongh.HeroLegendStronghProxy"DropItemCell=_RM"copy.common.DropItemCell"
-ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"_B(_M,"dispose",4036)function ctor(a,b,c)super.ctor(a)a._proxy=
+ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"_B(_M,"dispose",4036)function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=
 HeroLegendStronghProxy:ins()a._chapterDto=c["chapterDto"]a._box_index=c["boxIndex"]a._call_back=c["cb"]a:initLayout()a:
 setOutSideClose(true)end _B(_M,"initLayout",8419,"_initItemContainer",2289,"_setItemContainerData",7517,"getReward",4538,
 "createEventTab",2616,"createTabSound",1933)function getName(a)return g.panelNameConst.heroLegenStronghBoxPanel end end)_R(
@@ -188,7 +188,7 @@ HeroLegendStronghProxy=_RM"heroLegend.copy.strongh.HeroLegendStronghProxy"HeroLe
 "heroLegend.copy.star.HeroLegendStarInfoSprite"ResourcesFreeCombineUI=_RM"uiModule.ResourcesFreeCombineUI"function dispose(a)
 g.mainData.userdata:unbindSetter("execution",a)if a._info_sprite then a._info_sprite:dispose()end a._info_sprite=nil if a.
 _resourcesUI then a._resourcesUI:dispose()end a._resourcesUI=nil a._proxy=nil a:removeNoter()super.dispose(a)end _B(_M,
-"removeNoter",2,"addNoter",2)function ctor(a,b,c)super.ctor(a,b,c)a._copyId=c.copyId a._chapter_id=c.chapter_id a._proxy=
+"removeNoter",2,"addNoter",2)function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._copyId=c.copyId a._chapter_id=c.chapter_id a._proxy=
 HeroLegendStronghProxy:ins()a._proxy:setStronghId(a._copyId)a:initLayout()a:initHeadImg()a:updateStar()a:setOutSideClose(true
 )a:addNoter()g.mainData.userdata:bindSetter("execution",a.updateAttackTimes,a)end function initLayout(a)a._panel=g.baseJsonUI
 :new"UI_cuplicate_InfoPanel"a:addWidget(a._panel)a._lb_name=a._panel:getUIByName"Label_title"a._img_head=a._panel:getUIByName
@@ -230,7 +230,7 @@ chapter_id=a._chapter_id,copyId=a._copyId,cb=function()a:refreshLayout()end})end
 1922,"createInstance",239)end)_R("game/modules/heroLegend/copy/strongh/HeroLegendStronghBoxRewardPanel",function(...)module(
 ...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"DropItemCell=_RM"copy.common.DropItemCell"
 HeroLegendStronghProxy=_RM"heroLegend.copy.strongh.HeroLegendStronghProxy"function dispose(a)if a._list_adapter then a.
-_list_adapter:dispose()end a._list_adapter=nil a._proxy=nil super.dispose(a)end function ctor(a,b,c)super.ctor(a,b)a._proxy=
+_list_adapter:dispose()end a._list_adapter=nil a._proxy=nil super.dispose(a)end function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=
 HeroLegendStronghProxy:ins()a:initLayout()a._chapter_id=c.chapter_id a._dto=g.databaseManager.copyReader:getCopyInfoById(c.
 copyId)a._gotRewardCb=c.cb a:refreshLayout()a:setOutSideClose(true)end _B(_M,"initLayout",8206,"refreshLayout",8081,
 "setItemContainerData",7517,"initItemContainer",2289,"getRewardHandler",4740,"createEvents",2617,"createTabSound",1933)
@@ -431,7 +431,7 @@ ListViewWithBaseCellAdapter=require"ui.ListViewWithBaseCellAdapter"HeroLegendCop
 "heroLegend.copy.sweep.HeroLegendCopySweepItemTotal"HeroLegendStronghProxy=_RM
 "heroLegend.copy.strongh.HeroLegendStronghProxy"TX_URL1="copy/saodangtubiaoTX"wupinhuode_huodejiangli_down1=
 "gainItem/wupinhuode_huodejiangli_down1"TemplateItem=_RS"item.TemplateItem"_B(_M,"clear",6334,"clearTimer",5851,"addNoter",
-1442,"removeNoter",846)function ctor(a,b,c)super.ctor(a,b)g.assetManager:loadRes(TX_URL1)g.assetManager:loadRes(
+1442,"removeNoter",846)function ctor(a,b,c)super.ctor(a,b)if type(c)~="table"or not c.copyId then a:abortCtor()return end g.assetManager:loadRes(TX_URL1)g.assetManager:loadRes(
 wupinhuode_huodejiangli_down1)a._proxy=HeroLegendStronghProxy:ins()a._panel=nil a._needAddNum=c.needAddNum a._isSweepAll=c.
 isSweepAll a._data=c.data a._chapter_id=c.chapter_id a._copyId=c.copyId a:initLayout()g.mainData.userdata:bindSetter("level",
 a.levelChange,a)a:setBlackBg()a:addNoter()end _B(_M,"showFinished",1032,"initLayout",7493)function initDropItems(a)local b=a.
@@ -569,7 +569,7 @@ end d[e]={num=b.open_lv[e],attr=b["attr_"..e],isOpen=f}end a.mainLVA:resetData(d
 "createTabEvent",533,"createTabSound",533)function getName(a)return g.panelNameConst.heroLegendBookMasterPanel end _B(_M,
 "clear",2954)end)_R("game/modules/heroLegend/handbook/HeroLegendBookPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"HeroLegendBookItem=_RM"heroLegend.handbook.HeroLegendBookItem"
-heroLegendBookData=g.mainData.heroLegendBookData function ctor(a,b,c)super.ctor(a,b)a.chapterData=c.chapterData a:initPanel()
+heroLegendBookData=g.mainData.heroLegendBookData function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.chapterData=c.chapterData a:initPanel()
 end function initPanel(a)a.panel=g.baseJsonUI:new("UI_heroLegend_group")a:addWidget(a.panel)a.showIds=clone(a.chapterData.
 bookIds,true)a:loadRes()a:initComp()a:sortIds()a:regNote()a:setDataToUI()end function initComp(a)local b=a.panel:getUIByName(
 "ListView_show")b:setTouchEnabled(true)a.mainLVA=ListViewWithBaseCellAdapter:new()a.mainLVA:regUI(b,HeroLegendBookItem,219,10
@@ -610,7 +610,7 @@ function dispose(a)heroLegendRaffleData.tmpData.selectId=nil if a._call_back~=ni
 then a._list_adapter:dispose()end a._list_adapter=nil a._list_datas=nil a:removeNoter()a.rewardId=nil a.itemId=nil a.
 _lst_select_index=nil a._cur_index=nil a._is_open=nil end function addNoter(a)regNotification(g.noteConst.
 NOTE_HEROLEGEND_RAFFLE_SELECT,a.updateSelect,a)end function removeNoter(a)removeNotification(g.noteConst.
-NOTE_HEROLEGEND_RAFFLE_SELECT,a)end function ctor(a,b,c)super.ctor(a,b,c)a.rewardId=c["rewardId"]a.itemId=c["itemId"]a.
+NOTE_HEROLEGEND_RAFFLE_SELECT,a)end function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.rewardId=c["rewardId"]a.itemId=c["itemId"]a.
 _call_back=c.call a._list_datas={}a:initLayout()a:setOutSideClose(true)a:addNoter()end function initLayout(a)local b=g.
 databaseManager.heroLegendRaffleReader:getRowById(1)a._panel=g.baseJsonUI:new("UI_heroLegend_recruit_chooseBag")a._panel:
 setTouchEnabled(false)a._panel:addEvent(a:createTabEvent())a._panel:addTouchBeginSoundMap(a:createTabSound())a:addWidget(a.
@@ -734,7 +734,7 @@ b))a._label:setColor(d)end end end)_R("game/modules/heroLegend/raffle/HeroLegend
 _SU"BasePanel",_PS)ListViewWithBaseCellAdapter=require"ui.ListViewWithBaseCellAdapter"UIEffectUtil=require"ui.UIEffectUtil"
 FrameRate=60 heroLegendRaffleData=g.mainData.heroLegendRaffleData ICON_VISIBLE_FRAME={63,76,89,103,119}QUALITY_TO_ARM_ID={}
 QUALITY_TO_ARM_ID[4]=3 QUALITY_TO_ARM_ID[5]=2 QUALITY_TO_ARM_ID[6]=1 _B(_M,"addNoter",2,"removeNoter",2,"loadRes",2,
-"removeRes",2)function ctor(a,b,c)super.ctor(a,b)a.itemIcons={}a.times=c.times a.ret=c.ret a.parent=c.parent g.assetManager:
+"removeRes",2)function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.itemIcons={}a.times=c.times a.ret=c.ret a.parent=c.parent g.assetManager:
 addSpriteFrame"jsonUI/uiSourcePkg/recuit"a:dataReady()end function dataReady(a)a:loadRes()a:initLayout()a:addNoter()a:
 setDataToUI()a:playOpenAction()end function initLayout(a)a.panel=g.baseJsonUI:new"UI_heroLegend_acquire"a:addWidget(a.panel)a
 .multiBuyBtn=a.panel:getUIByName"Button_multiBuy"a.singleBuyBtn=a.panel:getUIByName"Button_singleBuy"a.free1Lab=a.panel:

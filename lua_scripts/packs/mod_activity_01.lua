@@ -366,7 +366,7 @@ function(...)a:processTimeState()g.moduleManager.open(g.panelNameConst.millionQu
 b.state=="answer"and b.progress==1 then g.moduleManager.open(g.panelNameConst.millionQuizAnswerPanel)end end a:sendEnter(b)
 end g.festivalManager:updateRemoteCsv(b)end end)_R("game/modules/activity/act4YearMain/Act4YearMainBoxRewardPanel",function(
 ...)module(...,_SU"BasePanel",_PS)ListItem=_RM"task.TaskBoxRewardListItem"ListViewWithBaseCellAdapter=_RU
-"ListViewWithBaseCellAdapter"function ctor(a,b,c)super.ctor(a)a.rewards=c.rewards a:_initLayout()a:setOutSideClose(true)end
+"ListViewWithBaseCellAdapter"function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.rewards=c.rewards a:_initLayout()a:setOutSideClose(true)end
 function _initLayout(a)a._panel=g.baseJsonUI:new("UI_activity_4year_main_box_reward")a:addWidget(a._panel)a.
 _listViewWithBaseCellAdapter=ListViewWithBaseCellAdapter:new()a._listViewWithBaseCellAdapter:regUI(a._panel:getUIByName(
 "ListView_show"),ListItem,95,27)a:_initItemContainer(a._panel:getUIByName("Panel_mid"))if#a.rewards>4 then a.
@@ -428,7 +428,7 @@ getParent()then a["spine"..b]:removeFromParentAndCleanup(true)end a["spine"..b]=
 removeNoter()a:removeRes()a:_clearSpine()super.dispose(a)end end)_R(
 "game/modules/activity/act4YearMission/Act4YearMissionPanel",function(...)module(...,_SU"BasePanel",_PS)LessTimeLabelAdapter=
 _RU"LessTimeLabelAdapter"Act4YearMissionProxy=_RM"activity.act4YearMission.Act4YearMissionProxy"Act4YearMissionItem=_RM
-"activity.act4YearMission.components.Act4YearMissionItem"_B(_M,"ctor",4756)function dataReady(a)g.mainData.
+"activity.act4YearMission.components.Act4YearMissionItem"_B(_M,"ctor",4756)function dataReady(a)if not g.mainData.act4YearMissionData:getDbData()or not g.mainData.act4YearMissionData:getDbConfig()then a:close()return end g.mainData.
 act4YearMissionData.redLoginTaskTag=false g.act4YearMainManager:checkAct4YearRp()a:showPanel()end function initLayout(a)a.
 panel=g.baseJsonUI:new("UI_activity_4year_mission_main")a:addWidget(a.panel)a.label_deadline=a.panel:getUIByName(
 "Label_deadline2")a.label_task_limit=a.panel:getUIByName("Label_task_limit")a.label_refresh_cost=a.panel:getUIByName(
@@ -538,8 +538,8 @@ mainData.act4YearMissionData:getIsHaveTaskCount()end function getIsHaveQualityTa
 act4YearMissionData.data.tasks)do local d=g.databaseManager.act4YearMissionTaskReader:getRowById(c.id)if d.quality>=4 then
 return true end end return false end function getIsCanExchange(a,b)return g.mainData.act4YearMissionData:getIsCanExchange(b)
 end function getIsHaveRechargeReward(a)return g.mainData.act4YearMissionData:getIsHaveRechargeReward()end function
-getIsCanReceiveBoxById(a,b)return g.mainData.act4YearMissionData:getIsCanReceiveBoxById(b)end function getEndTime(a)return g.
-mainData.act4YearMissionData:getDbData().endTime end function getShowInfo(a)local b=g.mainData.act4YearMissionData:
+getIsCanReceiveBoxById(a,b)return g.mainData.act4YearMissionData:getIsCanReceiveBoxById(b)end function getEndTime(a)local d=g.
+mainData.act4YearMissionData:getDbData()return d and d.endTime or 0 end function getShowInfo(a)local b=g.mainData.act4YearMissionData:
 getDbConfig()local c={tasks=g.mainData.act4YearMissionData.data.tasks,completeTaskNum=g.mainData.act4YearMissionData.data.
 task_finish,nowScore=g.mainData.act4YearMissionData.data.score,recieveBoxList=g.mainData.act4YearMissionData.data.va_chest,
 rechargeGold=g.mainData.act4YearMissionData.data.rechargeGold,}return c end function getShowShopInfo(a)local b=g.mainData.
@@ -552,7 +552,7 @@ act4YearMissionData:getDbConfig()local c=b["gold_fresh"]for d,e in ipairs(c)do i
 refresh_num<e[1]then return e[2]end end return 999 end function essentialData(a)return{g.mainData.act4YearMissionData}end end
 )_R("game/modules/activity/act4YearMission/components/Act4YearMissionBoxRewardPanel",function(...)module(...,_SU"BasePanel",
 _PS)ListItem=_RM"task.TaskBoxRewardListItem"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"Act4YearMissionProxy=
-_RM"activity.act4YearMission.Act4YearMissionProxy"function ctor(a,b,c)super.ctor(a)a._data=c a._info=c.info a._proxy=
+_RM"activity.act4YearMission.Act4YearMissionProxy"function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=c a._info=c.info a._proxy=
 Act4YearMissionProxy:ins()a:_initLayout()a:setOutSideClose(true)end function _initLayout(a)a._panel=g.baseJsonUI:new(
 "UI_activity_4year_mission_box_reward")a:addWidget(a._panel)a._panel:addEvent(a:_createEventTab())a._panel:
 addTouchBeginSoundMap(a:_createTabSound())a._listViewWithBaseCellAdapter=ListViewWithBaseCellAdapter:new()a.
@@ -770,7 +770,7 @@ actActiveCelebrationConst.ACT_ACTIVE_CELEBRATION_RECHARGE_REFRESH)if b then b()e
 "game/modules/activity/actActiveCelebration/ActActiveCelebrationRechargeRewardPanel",function(...)module(...,_SU"BasePanel",
 _PS)ListItem=_RM"reward.cell.RewardItem"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ActActiveCelebrationProxy
 =_RM"activity.actActiveCelebration.ActActiveCelebrationProxy"function ctor(a,b,c)super.ctor(a)a.proxy=
-ActActiveCelebrationProxy:ins()a:setOutSideClose(true)a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new(
+ActActiveCelebrationProxy:ins()local db=a.proxy:getDbData()if type(db)~="table"or not db[1]then a:abortCtor()return end a:setOutSideClose(true)a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_activity_active_celebration_buy")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(
 a:createTabSound())a.ListView_reward_show=a.panel:getUIByName("ListView_reward_show")a.ListView_get_reward_show=a.panel:
 getUIByName("ListView_get_reward_show")a.Button_buy=a.panel:getUIByName("Button_buy")a._listViewAdapter_reward=
@@ -1195,8 +1195,8 @@ exchange_items=n.exchange_items-m o.curr_round=h.stage_two.curr_round o.wheel_da
 wheel_data)do local s=r if tonumber(q)==tonumber(f)then s=true end o.wheel_data[q]=s if s==false then p=false end end if p==
 true then for t,u in pairs(n.wheel_data)do o.wheel_data[t]=false end o.curr_round=o.curr_round+1 end h.stage_two=o h.
 flag_for_client=(not h.flag_for_client)and true or false a:setInfo(h)if b then b()end end end,{})end function
-getExchangeItemsNum(a)return g.mainData.actBaguaData:getExchangeItemsNum()end function getRewardList(a)local b={}local c=a:
-getDbData()[1]local d=c.maxround for e=1,d do table.insert(b,{round=e,reward_data=c["round"..e]})end return b end end)_R(
+getExchangeItemsNum(a)return g.mainData.actBaguaData:getExchangeItemsNum()end function getRewardList(a)local b={}local db=a:
+getDbData()local c=type(db)=="table"and db[1]or nil if not c then return b end local d=c.maxround for e=1,d do table.insert(b,{round=e,reward_data=c["round"..e]})end return b end end)_R(
 "game/modules/activity/actBagua/ActBaguaRewardCell",function(...)module(...,_SU"BaseListViewCell",_PS)ListItem=_RM
 "reward.cell.RewardItem"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"_B(_M,"ctor",980)function setData(a,b)
 super.setData(a,b)if not b then return end a.Label_round:setText(string.format(lang("translate_1463"),b.round))a.
@@ -1205,7 +1205,7 @@ a.panel)a._listView_item=a.panel:getUIByName("ListView_reward")a.Label_round=a.p
 initListView()end _B(_M,"initListView",3778,"dispose",2062)end)_R("game/modules/activity/actBagua/ActBaguaRewardPanel",
 function(...)module(...,_SU"BasePanel",_PS)ListItem=_RM"activity.actBagua.ActBaguaRewardCell"ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"ActBaguaProxy=_RM"activity.actBagua.ActBaguaProxy"function ctor(a,b,c)super.ctor(a)a.proxy=
-ActBaguaProxy:ins()a:setOutSideClose(true)a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new(
+ActBaguaProxy:ins()local db=a.proxy:getDbData()if type(db)~="table"or not db[1]then a:abortCtor()return end a:setOutSideClose(true)a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_activity_bagua_2")a:addWidget(a.panel)a.ListView_list=a.panel:getUIByName("ListView_reward")a._listViewAdapter=
 ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.ListView_list,ListItem,140,5,1,140,0)a._listViewAdapter:
 resetData(a.proxy:getRewardList())end function getName(a)return g.panelNameConst.actBaguaRewardPanel end _B(_M,"dispose",1878
@@ -1976,7 +1976,7 @@ ActDailyRewardCell,100,6,1,100,0)a.panel_item=a.panel:getUIByName("Panel_item_ma
 addTouchBeginSoundMap(a:createTabSound())end _B(_M,"createTabSound",1945)function createEventTable(a)local b={}b["Button_get"
 ]=function()a.proxy:sendChangeReward(a.data,1)end return b end _B(_M,"dispose",2062)end)_R(
 "game/modules/activity/actDailyFundDraw/ActDailyFundDrawBatchBuyPanel",function(...)module(...,_SU"BatchBuyPanel",_PS)
-ActDailyFundDrawProxy=_RM"activity.actDailyFundDraw.ActDailyFundDrawProxy"function ctor(a,b,c)a.proxy=ActDailyFundDrawProxy:
+ActDailyFundDrawProxy=_RM"activity.actDailyFundDraw.ActDailyFundDrawProxy"function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=ActDailyFundDrawProxy:
 ins()local d,e=g.databaseManager.currentConfigReader:getActDailyFundCost()local f=g.mainData.bagData:getNumByTempId(c.id)
 local h={}h[1]=g.priceTypeConst.ITEM h[2]=c.id h[3]=f a._id=c.id a._canBuyNum=e-g.mainData.actDailyFundDrawSaleData:
 getTicketNum()a._priceType=d[1][1]a._priceNum=d[1][3]a._priceId=c.priceId or 0 a._rewardData=h a._notLimit=e-g.mainData.
@@ -2144,7 +2144,7 @@ moduleManager.open(g.panelNameConst.gainItemListInfoPanel,{items={a.getReward},c
 )_R("game/modules/activity/actDailyFundDraw/ActDailyFundDrawSelectPanel",function(...)module(...,_SU"BasePanel",_PS)
 ActDailyFundDrawProxy=_RM"activity.actDailyFundDraw.ActDailyFundDrawProxy"ActDailyFundDrawSelectcell=_RM
 "activity.actDailyFundDraw.cell.ActDailyFundDrawSelectCell"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
-function ctor(a,b,c)super.ctor(a)a:initData(c)a:initlayout()a:addNoter()a:refresh()end function initData(a,b)a.proxy=
+function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:initData(c)a:initlayout()a:addNoter()a:refresh()end function initData(a,b)a.proxy=
 ActDailyFundDrawProxy:ins()a.id=b.id a.proxy.itemId=b.id a.proxy.curSelectId=nil end function initlayout(a)a.layout=g.
 baseJsonUI:new("UI_activity_rewardSelect")a:addWidget(a.layout)a.ListView_select=a.layout:getUIByName("ListView_reward")a.
 _listViewSelectAdapter=ListViewWithBaseCellAdapter:new()a._listViewSelectAdapter:regUI(a.ListView_select,

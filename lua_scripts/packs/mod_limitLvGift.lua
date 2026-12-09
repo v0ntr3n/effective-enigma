@@ -7,7 +7,7 @@ removeFromParentAndCleanup(true)end end _B(_M,"dispose",978)end)_R("game/modules
 function(...)module(...,_SU"BasePanel",_PS)copyProxy=_RM("copy.CopyProxy"):ins()UIEffectUtil=_RU"UIEffectUtil"
 xingongnengkaiqi_zi="common/xingongnengkaiqi_zi"xingongnengkaiqi_guangzhuan="common/xingongnengkaiqi_guangzhuan"
 xingongnengkaiqi_guangzhuan1="common/xingongnengkaiqi_guangzhuan1"xingongnengkaiqi_baoguang=
-"common/xingongnengkaiqi_baoguang"xingongnengkaiqi_huxi="common/xingongnengkaiqi_huxi"function ctor(a,b,c)super.ctor(a,b)
+"common/xingongnengkaiqi_baoguang"xingongnengkaiqi_huxi="common/xingongnengkaiqi_huxi"function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end 
 local d=a:getListDataByLv(c.id)a._id=d.id a._icon=d.icon a._linkId=d.link_target_id a._linkData=d.link_target_data a:loadRes(
 )a:_initLayout()a:setBlackBg()end function getListDataByLv(a,b)local c=g.databaseManager.activityLevelGiftReader:getAllIds()
 for d,e in ipairs(c)do local f=g.databaseManager.activityLevelGiftReader:getRowById(e)if f["level"]==b then return f end end

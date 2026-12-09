@@ -216,8 +216,7 @@ LegionConst.STATE_SIGN,c elseif a:CheckInSignToBattle()==true then local d,e=a:C
 "---in报名到战斗之间--%s",e)a.battle_state=LegionConst.STATE_SIGN_TO_BATTLE return LegionConst.STATE_SIGN_TO_BATTLE,e
 elseif a:checkIsAllBattleTime()==true then local f,g=a:checkIsAllBattleTime()Logger.showInfo("---in战斗阶段--%s",g)a.
 battle_state=LegionConst.STATE_BATTLE return LegionConst.STATE_BATTLE,g else local h,i=a:checkCanSignUp()Logger.showInfo(
-"---in其他阶段--%s",i)a.battle_state=LegionConst.STATE_OTHER return LegionConst.STATE_OTHER,i end end function
-getBattleState(a)return a.battle_state end function resetTimer(a)a:closeTimer()local b,c=a:mainCheckState()Logger.showInfo(
+"---in其他阶段--%s",i)a.battle_state=LegionConst.STATE_OTHER return LegionConst.STATE_OTHER,i end end function getBattleState(a)return a.battle_state end function checkIsSelectCityTime(a)return false,0 end function resetTimer(a)a:closeTimer()local b,c=a:mainCheckState()Logger.showInfo(
 "当前状态---%s,%s",b,c)local d=function()a:changeState()end if c<=0 then return end if a.battle_state==LegionConst.
 STATE_OTHER then g.mainData.legionBattleSignData:clearSignInfo()g.mainData.legionBattleData:clearCitySignNumberInfo()g.
 mainData.legionBattleData:clearWarInfo()g.mainData.legionBattleReporteData:clearAllInfo()end a.timeId=g.timerManager:
@@ -363,7 +362,7 @@ assetManager:loadRes("raffle/choujiangjmTX_machao")g.assetManager:loadRes("raffl
 loadRes("raffle/zhaomushenjiangTX")end function removeRes(a)g.assetManager:removeRes("raffle/choujiangjmTX_machao")g.
 assetManager:removeRes("raffle/choujiangjmTX_diaochan")g.assetManager:removeRes("raffle/zhaomushenjiangTX")end function
 dispose(a)if a._cd_timer then g.timerManager:removeTimer(a._cd_timer)end a._cd_timer=nil a:removeNoter2()super.dispose(a)end
-function ctor(a,b,c)super.ctor(a)a:loadRes()a._data=c.info a.city_id=a._data.dbItem.id a.reward_data={}a.reward_data[1]=a.
+function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:loadRes()a._data=c.info a.city_id=a._data.dbItem.id a.reward_data={}a.reward_data[1]=a.
 _data.dbItem["normal_reward"][1]if a._data.dbItem["normal_reward"][2]==nil then a.reward_data[2]={}else a.reward_data[2]=a.
 _data.dbItem["normal_reward"][2]end a.reward_data[3]=a._data.dbItem["leader_reward"][1]a.signedLegions=g.mainData.
 legionBattleData:getSignUpListInfoByCityId(a._data.dbItem.id)a._proxy=LegionBattleProxy:ins()a._cd_timer=nil a:initLayout()a:
@@ -462,7 +461,7 @@ NOTE_LEGION_BATTLE_FIGHT_END,a.refreshList,a)regNotification(g.noteConst.NOTE_LE
 .noteConst.NOTE_LEGION_BATTLE_GET_WAR_INFO_SUCCESS,a)removeNotification(g.noteConst.NOTE_LEGION_BATTLE_FIGHT_END,a
 )removeNotification(g.noteConst.NOTE_LEGION_BATTLE_LOG_CHANGE,a)removeNotification(g.noteConst.
 NOTE_LEGION_BATTLE_UPDATE_VSNUM,a)end _B(_M,"loadRes",2,"removeRes",2)function dispose(a)a._listViewAdapter:dispose()a.
-city_id=nil a.war_info=nil a:removeNoter2()super.dispose(a)end function ctor(a,b,c)super.ctor(a)a:loadRes()a.city_id=c.info a
+city_id=nil a.war_info=nil a:removeNoter2()super.dispose(a)end function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:loadRes()a.city_id=c.info a
 ._lst_fight=c.lst_fight a._proxy=LegionBattleProxy:ins()a:initLayout()a:addNoter2()a:dataReady()end _B(_M,"dataReady",2)
 function initLayout(a)a._panel=g.baseJsonUI:new("UI_clanBattle_zhankuang")a:addWidget(a._panel)a._panel:addEvent(a:
 createEventTable())a._panel:addTouchBeginSoundMap(a:createTabSound())a.ListView_logList=a._panel:getUIByName("ListView_bg")a.
@@ -476,7 +475,7 @@ sendGetSignUpList(a.city_id,b)end function backPanel(a)super.backPanel(a)a:refre
 "createTabSound",533)function getName(a)return g.panelNameConst.legionBattleLogPanel end end)_R(
 "game/modules/legionBattle/enroll/LegionBattleSignConfirm",function(...)module(...,_SU"BasePanel",_PS)UIEffectUtil=_RU
 "UIEffectUtil"LegionBattleProxy=_RM"legionBattle.LegionBattleProxy"LegionConst=_RC"LegionConst"_B(_M,"addNoter",2,
-"removeNoter",2,"dispose",959)function ctor(a,b,c)super.ctor(a)a.city_id=c.info a._proxy=LegionBattleProxy:ins()a:initLayout(
+"removeNoter",2,"dispose",959)function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.city_id=c.info a._proxy=LegionBattleProxy:ins()a:initLayout(
 )a:dataReady()end _B(_M,"dataReady",137)function initLayout(a)a._panel=g.baseJsonUI:new("UI_clanBattle_confirm")a:addWidget(a
 ._panel)a._panel:addEvent(a:createEventTable())a._panel:addTouchBeginSoundMap(a:createTabSound())a.tfd_guidename=a._panel:
 getUIByName("Label_clanName")a.tfd_hadsigned=a._panel:getUIByName("Label_cityName")a.tfd_num=a._panel:getUIByName("Label_num"
@@ -502,7 +501,7 @@ function(...)module(...,_SU"BasePanel",_PS)UIEffectUtil=_RU"UIEffectUtil"LegionC
 "legionBattle.LegionBattleProxy"LegionBattleSignedLegionCell=_RM"legionBattle.enroll.LegionBattleSignedLegionCell"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"function addNoter(a)regNotification(g.noteConst.
 NOTE_LEGION_BATTLE_SIGN_SUCCESS,a.refreshList,a)end function removeNoter(a)removeNotification(g.noteConst.
-NOTE_LEGION_BATTLE_SIGN_SUCCESS,a)end _B(_M,"loadRes",2,"removeRes",2,"dispose",1025)function ctor(a,b,c)super.ctor(a)a:
+NOTE_LEGION_BATTLE_SIGN_SUCCESS,a)end _B(_M,"loadRes",2,"removeRes",2,"dispose",1025)function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:
 loadRes()a.city_id=c.info a.war_info=g.mainData.legionBattleData:getWarInfoByCityId(a.city_id)a._proxy=LegionBattleProxy:ins(
 )a:initLayout()a:dataReady()end _B(_M,"dataReady",137)function initLayout(a)a._panel=g.baseJsonUI:new(
 "UI_clanBattle_yibaoming")a:addWidget(a._panel)a._panel:addEvent(a:createEventTable())a._panel:addTouchBeginSoundMap(a:
@@ -531,7 +530,7 @@ return b end function getName(a)return g.panelNameConst.legionBattleSignedLegion
 a:removeNoter()a:removeCdTimer()super.dispose(a)if a._listViewWithBaseCellAdapter then a._listViewWithBaseCellAdapter:
 dispose()end a._listViewWithBaseCellAdapter=nil a:setOutSideClose(true)end function removeNoter(a)removeNotification(g.
 noteConst.NOTE_LEGION_BATTLE_BOX_REWARD,a)end function addNoter(a)regNotification(g.noteConst.NOTE_LEGION_BATTLE_BOX_REWARD,a
-.getRewardNoter,a)end function ctor(a,b,c)super.ctor(a)a._proxy=LegionBattleProxy:ins()a._member_type=c["member_type"]a.
+.getRewardNoter,a)end function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=LegionBattleProxy:ins()a._member_type=c["member_type"]a.
 _city_id=c["city_id"]a._reward_time=c["reward_time"]a:initLayout()a:setOutSideClose(true)a:addNoter()end function initLayout(
 a)a._panel=g.baseJsonUI:new("UI_cuplicateBoxReward")a:addWidget(a._panel)a._panel:addEvent(a:createEventTab())a._panel:
 addTouchBeginSoundMap(a:createTabSound())a:_initItemContainer(a._panel:getUIByName("Panel_mid"))local b=a._panel:getUIByName(
@@ -830,16 +829,15 @@ _panel)local b=a._panel:getUIByName("Label_title")b:setText(lang("setting"))g.ut
 a._lb_streak_cost)a._lb_add_attack=a._panel:getUIByName("Label_attack")a._lb_add_defence=a._panel:getUIByName("Label_defence"
 )a._lb_add_streak=a._panel:getUIByName("Label_qizi")a._lb_buy_streak=a._panel:getUIByName("Label_lianshengBuy")a._lb_buy_guwu
 =a._panel:getUIByName("Label_guwuBuy")end function updateGuwuLayer(a)local b=g.databaseManager.clanBattleConfigReader:
-getClanBattleConfig()local c=b["inspire_price"]local d=b["inspire_limit"]local e=b["inspire_attr"]local f=0 local h=a._proxy:
+getClanBattleConfig()local c=b["inspire_price"]or{{1,0}}local d=tonumber(b["inspire_limit"])or#c local e=b["inspire_attr"]local f=0 local h=a._proxy:
 getBuyInfo()if h then f=h["inspirate"]or 0 end local i=0 local j=""if f>=d then i=d j=lang("legion_battle_inspirate_limit")
 else i=f+1 j=string.format(string.format("%s:%s",lang("vip_had_buy"),f))end a._lb_buy_guwu:setText(j)local k=e[1][2]a.
 _lb_add_attack:setText(string.format("+%s%%",k*100/10000))local l=e[2][2]a._lb_add_defence:setText(string.format("+%s%%",l*
-100/10000))local m=c[i]local n=g.priceIconFactory:getPriceIconPath(m[1])a._img_guwu_cost:loadTexture(n)a._lb_guwu_cost:
+100/10000))local m=c[i]or c[#c]or{1,0}local n=g.priceIconFactory:getPriceIconPath(m[1])a._img_guwu_cost:loadTexture(n)a._lb_guwu_cost:
 setText(m[2])local o=a._panel:getUIByName("Label_attckTotal")local p=a._panel:getUIByName("Label_defenceTotal")local q=g.
 databaseManager.affixReader:getAffixNameById(e[1][1])local r=g.databaseManager.affixReader:getAffixNameById(e[2][1])o:
 setText(string.format("%s+%s%%",q,k*f*100/10000))p:setText(string.format("%s+%s%%",r,l*f*100/10000))end function
-updateStreakLayer(a)local b=g.databaseManager.clanBattleConfigReader:getClanBattleConfig()local c=b["continue_price"]local d=
-b["continue_limit"]local e=b["continue_add"]local f=0 local h=a._proxy:getBuyInfo()if h then f=h["buyStreak"]or 0 end local i
+updateStreakLayer(a)local b=g.databaseManager.clanBattleConfigReader:getClanBattleConfig()local c=b["continue_price"]or{{2,0}}local d=tonumber(b["continue_limit"])or#c local e=b["continue_add"]local f=0 local h=a._proxy:getBuyInfo()if h then f=h["buyStreak"]or 0 end local i
 =0 local j=""if f>=d then i=d j=lang("legion_battle_sreak_buy_limit")else i=f+1 j=string.format(string.format("%s:%s",lang(
 "vip_had_buy"),f))end a._lb_buy_streak:setText(j)local k=c[i]local l=g.priceIconFactory:getPriceIconPath(k[1])a.
 _img_streak_cost:loadTexture(l)a._lb_streak_cost:setText(k[2])a._lb_add_streak:setText(e[i])local m=a._panel:getUIByName(
@@ -1041,8 +1039,7 @@ updateMyTeamList()a:updateEnemyTeamList()end function updateGuwuLayer(a)local b=
 getClanBattleConfig()local c=b["inspire_attr"]local d=0 local e=a._proxy:getBuyInfo()if e then d=e["inspirate"]or 0 end
 cur_guwu_times=d+1 local f=c[1][2]a._lb_add_attack:setText(string.format("+%s%%",f*d*100/10000))local h=c[2][2]a.
 _lb_add_defence:setText(string.format("+%s%%",h*d*100/10000))a:initInspireCdTimer()end function updateStreakLayer(a)local b=g
-.databaseManager.clanBattleConfigReader:getClanBattleConfig()local c=b["continue_price"]local d=b["continue_limit"]local e=b[
-"continue_add"]local f=0 local h=a._proxy:getBuyInfo()if h then f=h["buyStreak"]or 0 end local i=b["kill_limit"]local j=i for
+.databaseManager.clanBattleConfigReader:getClanBattleConfig()local c=b["continue_price"]or{{2,0}}local d=tonumber(b["continue_limit"])or#c local e=b["continue_add"]local f=0 local h=a._proxy:getBuyInfo()if h then f=h["buyStreak"]or 0 end local i=b["kill_limit"]local j=i for
 k=1,f do j=e[k]+j end a._lb_add_streak:setText(j)end function receiveUpdateTeamList(a,b)if not b or not b["data"]then return
 end local c=b["data"]local d=c["index"]local e=c["is_enemy"]local f=c["is_add"]local h=c["is_remove"]local i=c["need_reset"
 ]print("--------------- rank = ",d,"is_add = ",f,"is_remove = ",h,"need_reset  = ",i,"is_enemy = ",e)if not d then return end
@@ -1345,8 +1342,7 @@ clearSelectUser()a:close()end function createEventTable(a)local b={}b["Button_in
 end _B(_M,"createTabSound",1952)function getName(a)return g.panelNameConst.legionBattleInvitePanel end end)_R(
 "game/modules/legionBattle/fight/invite/LegionBattleInviteProxy",function(...)module(...,_SC"BaseProxy",_PS)LegionConst=_RC
 "LegionConst"PGGE_REQUEST_NUM=g.databaseManager.clanReader:getMaxClanMember()_B(_M,"ins",951,"ctor",223,"setCityId",552,
-"setRound",564,"_moduleRequestMethodName",316,"_moduleRequestArgs",516,"essentialData",1493)function parseData(a,b)if
-"not_In_Guild"==b then g.mainData.legionData:quitLegion()else a:sendGetJiJieInfo()a:setMemberList(b)end end function
+"setRound",564,"_moduleRequestMethodName",316,"_moduleRequestArgs",516,"essentialData",1493)function parseData(a,b)if"not_In_Guild"==b then if g.mainData and g.mainData.legionData then g.mainData.legionData:quitLegion()end else a:sendGetJiJieInfo()a:setMemberList(b)end end function
 setMemberList(a,b)a._member_list={}if not b then return end local c=type(b["data"])=="table"and b["data"]or{}for d,e in
 pairs(c)do local f=tonumber(e["status"]or 0)local h=e["uid"]if LegionConst.OFF_LINE==f then if not g.mainData.
 legionBattleFightData:getUserInfoByUid(a._city_id,a._round,h)then local i={}for j,k in pairs(e)do i[j]=k end table.insert(a.
@@ -1368,7 +1364,7 @@ CS_LEGION_BATTLE_JIJIE,function(b,c)a:clearSelectUser()if b.ret=="ok"then a:setL
 end end end end)_R("game/modules/legionBattle/fight/legionBattleEnd/LegionBattleEndPanel",function(...)module(...,_SU
 "BasePanel",_PS)LEGION_END_TITLE="copy/zhandoushengliTX_hengfu_guang"LEGION_END="common/juntuanzhandouTX_jiesuan"
 LEGION_WIN_LIGHT="common/juntuanzhandouTX_jiesuan_mianbanguang"LEGION_WINEFFECT="common/juntuanzhandouTX_jiesuan_sheng"
-function ctor(a,b,c)super.ctor(a)a._dto=c.dto end _B(_M,"showFinished",129)function _initLayout(a)g.assetManager:loadRes(
+function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._dto=c.dto end _B(_M,"showFinished",129)function _initLayout(a)g.assetManager:loadRes(
 LEGION_END_TITLE)g.assetManager:loadRes(LEGION_END)g.assetManager:loadRes(LEGION_WIN_LIGHT)g.assetManager:loadRes(
 LEGION_WINEFFECT)a._panel=g.baseJsonUI:new("UI_clanBattle_jiesuan")a:addWidget(a._panel)a.lb_tips=a._panel:getUIByName(
 "Label_tips")a.img_win=a._panel:getUIByName("Image_bgWin")a.img_lose=a._panel:getUIByName("Image_bgFail")a.img_vs=a._panel:
@@ -1641,14 +1637,14 @@ oldp=nil a.ismove=false end end)end function setNPCTouchEnabled(a,b)a._canTouch=
 "legionBattle.LegionBattleProxy"LegionConst=_RC"LegionConst"LegionBattleProxy=_RM"legionBattle.LegionBattleProxy"function
 dispose(a)a._proxy=nil a:removeNoter()a:removeCdTimer()end _B(_M,"removeNoter",2,"addNoter",2)function ctor(a,b,c)super.ctor(
 a)a._proxy=LegionBattleProxy:ins()a:initLayout()a:updateLayout()a:setOutSideClose(true)a:addNoter()end function initLayout(a)
-a._panel=g.baseJsonUI:new("UI_clanBattle_choose")a:addWidget(a._panel)a._panel:addEvent(a:createEventTab())a._panel:
+CCSpriteFrameCache:sharedSpriteFrameCache():addSpriteFramesWithFile("jsonUI/uiSourcePkg/clanBattleBuilding.plist")a._panel=g.baseJsonUI:new("UI_clanBattle_choose")a:addWidget(a._panel)a._panel:addEvent(a:createEventTab())a._panel:
 addTouchBeginSoundMap(a:createTabSound())local b=a._panel:getUIByName("Label_name")b:setText(lang("legion_battle_select_city"
 ))g.util.addLabelStroke(b)a._btn_sure=a._panel:getUIByName("Button_confirm")a._btn_sure:enableTitleStroke(ccc3(0,0,0),1,true)
 a._lb_left_city=a._panel:getUIByName("Label_cityName1")a._img_left_city=a._panel:getUIByName("Image_city1")a._img_left_name=a
 ._panel:getUIByName("Image_cityName1")a._img_left_select=a._panel:getUIByName("Image_gou1")a._lb_right_city=a._panel:
 getUIByName("Label_cityName2")a._img_right_city=a._panel:getUIByName("Image_city2")a._img_right_name=a._panel:getUIByName(
 "Image_cityName2")a._img_right_select=a._panel:getUIByName("Image_gou2")a._lb_left_cd=a._panel:getUIByName("Label_time")local
-c=g.timeManager:getServerTime()local d,e=a._proxy:checkIsSelectCityTime()a._left_cd=e or 0 local f=false local h=1 if a.
+c=g.timeManager:getServerTime()local d,e=false,0 if a._proxy and a._proxy.checkIsSelectCityTime then d,e=a._proxy:checkIsSelectCityTime()end a._left_cd=e or 0 local f=false local h=1 if a.
 _left_cd>0 then f=true h=0 end a._img_left_city:setTouchEnabled(f)a._img_right_city:setTouchEnabled(f)g.util:shader(a.
 _btn_sure,h)a._btn_sure:setTouchEnabled(f)a:initCdTimer()end function updateLayout(a)local b={[4]={},[5]={}}local c=1 for d,e
 in pairs(b)do local f=e["dbItem"]f=f or g.databaseManager.clanBattleCityReader:getClanBattleCityByID(d)local h=string.format(
@@ -1787,7 +1783,7 @@ hasNotification(g.noteConst.NOTE_LEGION_BATTLE_CLEAR_MAN,a)then removeNotificati
 a)a:removeNote()if a.showLVA then a.showLVA:dispose()end super.clear(a)end end)_R(
 "game/modules/legionBattle/map/man/ManPVPPanel",function(...)module(...,_SU"BasePanel",_PS)ManPVPProxy=_RM
 "legionBattle.map.man.ManPVPProxy"BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"HeroInfo=_RS"heroOther.HeroInfo"HeroIconInfo=_RS
-"heroIcon.HeroIconInfo"SOUND_MALE={315,316,317,336}SOUND_FEMALE={318,319,320,337}function ctor(a,b,c)super.ctor(a,b,c)a.
+"heroIcon.HeroIconInfo"SOUND_MALE={315,316,317,336}SOUND_FEMALE={318,319,320,337}function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 dataInfo=c.info a._randArmyConfig=g.databaseManager.randArmyConfigReader:getRowById(1)a.proxy=ManPVPProxy:ins()a.proxy:
 checkDataAvialable(function(...)a:dataReady()end)end function dataReady(a)a.armInfo=g.mainData.mapManData.manInfoMap[a.
 dataInfo.key]if(a.armInfo)then a:_initLayout()else a.proxy:getArmyInfo(function(b)a.armInfo=b g.mainData.mapManData.
@@ -1910,7 +1906,7 @@ getManInfoSimpleArray()local c=a._randArmyConfig.sweep_man_limit if#b>0 then loc
 function spliteData_ZhenZ(a,b,c)local d={}while#b>0 do local e={}for f=1,c do if#b>0 then local g=table.remove(b,#b)table.
 insert(e,{g.pid,g.serverid})end end table.insert(d,e)end return d end end)_R(
 "game/modules/legionBattle/map/man/ManPVPTrucePanel",function(...)module(...,_SU"BasePanel",_PS)ManPVPProxy=_RM
-"legionBattle.map.man.ManPVPProxy"CopyAccountDto=_RS"copy.CopyAccountDto"function ctor(a,b,c)super.ctor(a,b,c)a._info=c.info
+"legionBattle.map.man.ManPVPProxy"CopyAccountDto=_RS"copy.CopyAccountDto"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._info=c.info
 a._randArmyConfig=g.databaseManager.randArmyConfigReader:getRowById(1)a.proxy=ManPVPProxy:ins()a.proxy:checkDataAvialable(
 function(...)a:dataReady()end)end function dataReady(a)a:_initLayout()a:_setData()end function _initLayout(a)a.panel=g.
 baseJsonUI:new("UI_man_hint")a:addWidget(a.panel)a.lb_title=a.panel:getUIByName("Label_title")a.lb_des1=a.panel:getUIByName(
@@ -1977,7 +1973,7 @@ dispose()a:removeNoter()a.proxy=nil super.dispose(a)end function getName(a)retur
 "legionBattle.map.man.ManPVPProxy"UIEffectUtil=_RU"UIEffectUtil"function dispose(a)sendNotification(g.noteConst.
 NOTE_LEGION_BATTLE_CLEAR_SWEEP_MAN)super.dispose(a)end function ctor(a,b,c)super.ctor(a,b,c)a:initLayout()a._proxy=
 ManPVPProxy:ins()a._proxy:sendQuickSweepGroup(function(b)a:dataReady(b)end)end function dataReady(a,b)a:updateLayout(b)end
-function initLayout(a)a._panel=g.baseJsonUI:new("UI_clanBattle_enemySaoDang")a:addWidget(a._panel)a._panel:addEvent(a:
+function initLayout(a)a._panel=g.baseJsonUI:new("UI_clanBattle_enemySaoDang")a:addWidget(a._panel)local iw=a._panel:getWidgetByName("Image_win")if iw and iw.ignoreContentAdaptWithSize then iw:ignoreContentAdaptWithSize(true)end a._panel:addEvent(a:
 createTabEvent())a._panel:addTouchBeginSoundMap(a:createTabSound())a._lb_win=a._panel:getUIByName("Label_win")a._lb_lose=a.
 _panel:getUIByName("Label_lose")a._lb_copper=a._panel:getUIByName("Label_copper")a._lb_gold=a._panel:getUIByName(
 "Label_goldNum")a._lb_fame=a._panel:getUIByName("Label_arenaToken")a._lb_point=a._panel:getUIByName("Label_jiangXingShi")g.
@@ -2029,12 +2025,11 @@ a._isShowMotion then a._isShowMotion=false a:rewardAction()end end _B(_M,"showMo
 ListViewUnfixedHeightAdapter=_RU"listViewAdapter.listViewUnfixedHeightAdapter.ListViewUnfixedHeightAdapter"DTO=_RS
 "ListViewUnfixedHeightDto"ManPVPProxy=_RM"legionBattle.map.man.ManPVPProxy"_B(_M,"ctor",4664)function dataReady(a)a.
 _needAddNum=#a.proxy:getManInfoSimpleArray()a._manArray=a.proxy:getManInfoSimpleArray()a.proxy:clearTotalReward()a:
-_initLayout()end function _initLayout(a)a._panel=g.baseJsonUI:new("UI_clanBattle_enemySaoDang")a:addWidget(a._panel)a._panel:
+_initLayout()end function _initLayout(a)a._panel=g.baseJsonUI:new("UI_clanBattle_enemySaoDang")a:addWidget(a._panel)local iw=a._panel:getWidgetByName("Image_win")if iw and iw.ignoreContentAdaptWithSize then iw:ignoreContentAdaptWithSize(true)end a._panel:
 addEvent(a:createTabEvent())a._panel:addTouchBeginSoundMap(a:createTabSound())a._completeBtn=a._panel:getUIByName(
 "Button_confirm")a._completeBtn:enableTitleStroke(ccc3(0,0,0),1,true)a._completeBtn:setVisible(false)a:_initListView()a:
 setBlackBg()a:_startSweepingLblAction()a:_recircleTimer()end _B(_M,"createTabEvent",2613,"createTabSound",1933)function
-_initListView(a)a._listViewUnfixedHeightAdapter=ListViewUnfixedHeightAdapter:new()a._listViewUnfixedHeightAdapter:regUI(a.
-_panel:getUIByName("ListView_main"),nil,5,1)a._listViewUnfixedHeightAdapter:regCellCreater(a.cellCreater,a)a._dataLen=0 end
+_initListView(a)local lv=a._panel:getWidgetByName("ListView_main")if not lv then lv=ListView:create()lv:setName("ListView_main")lv:setSize(CCSizeMake(560,260))a._panel:addChild(lv)end a._listViewUnfixedHeightAdapter=ListViewUnfixedHeightAdapter:new()a._listViewUnfixedHeightAdapter:regUI(lv,nil,5,1)a._listViewUnfixedHeightAdapter:regCellCreater(a.cellCreater,a)a._dataLen=0 end
 function _startSweepingLblAction(a)a._completeBtn:setOpacity(0)local b=CCArray:create()b:addObject(CCFadeIn:create(0.5))a.
 _completeBtn:runAction(CCSequence:create(b))a._completeBtn:setVisible(true)a._completeBtn:setTitleText(lang("translate_258"))
 end function _recircleTimer(a)a:_clearTimer()if a._needAddNum>0 then a._timerId=g.timerManager:addTimer(0.5,nil,a._reSweep,1,

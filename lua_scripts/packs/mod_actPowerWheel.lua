@@ -127,7 +127,7 @@ CS_ACTPOWERWHEEL_GET_BOX,function(a)if a=="err"or a=="fail"or a==false then retu
 onGetBoxReward(b)if d then d()end end,{b-1,c-1},true)end end end end)_R(
 "game/modules/actPowerWheel/component/ActPowerWheelBoxPanel",function(...)module(...,_SU"BasePanel",_PS)ActPowerWheelProxy=
 _RM"actPowerWheel.ActPowerWheelProxy"DropItemCell=_RM"copy.common.DropItemCell"ListViewWithBaseCellAdapter=_RU
-"ListViewWithBaseCellAdapter"_B(_M,"dispose",4036)function ctor(a,b,c)super.ctor(a)a._proxy=ActPowerWheelProxy:ins()a.
+"ListViewWithBaseCellAdapter"_B(_M,"dispose",4036)function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=ActPowerWheelProxy:ins()a.
 _box_index=c["boxIndex"]a._call_back=c["cb"]a:initLayout()a:setOutSideClose(true)end function initLayout(a)a._panel=g.
 baseJsonUI:new("UI_cuplicateBoxReward")a:addWidget(a._panel)a._panel:addEvent(a:createEventTab())a._panel:
 addTouchBeginSoundMap(a:createTabSound())a:_initItemContainer(a._panel:getUIByName("Panel_mid"))local b=a._panel:getUIByName(

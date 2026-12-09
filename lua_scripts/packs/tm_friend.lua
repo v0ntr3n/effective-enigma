@@ -3,7 +3,7 @@ _P.su local _SC=_P.sc local _RT=_P.rt local _RU=_P.ru _R("game/game_TM/modules_T
 function(...)module(...,_SM"friend.FriendMorePanel",_PS)super=super.super FriendProxy=require(
 "game.game_TM.modules_TM.friend.FriendProxy")FormationProxy=require("game.game_TM.modules_TM.formation.FormationProxy")
 HeroFormationInfo=require("game.game_TM.struct_TM.heroOther.HeroFormationInfo")function ctor(self,options,data)super.ctor(
-self,options)self.proxy=FriendProxy:ins()self.friendData=data local fd=g.mainData and g.mainData.friendData self.isFriend=(fd
+self,options)if type(data)~="table"then self:abortCtor()return end self.proxy=FriendProxy:ins()self.friendData=data local fd=g.mainData and g.mainData.friendData self.isFriend=(fd
 ~=nil and fd:checkFriendByUid(self.friendData.uid))or false self.isFriendOpen=g.mainData.openSwitchData:isAlreadyOpen(g.
 openSwitchConst.NODE_16)self._panelType=self.friendData.panelType self.proxy:checkDataAvialable(function(...)self:initlayout(
 )end)end function initlayout(self)self:setOutSideClose(true)self.panel=g.baseJsonUI:new("UI_friend_info")self:addWidget(self.

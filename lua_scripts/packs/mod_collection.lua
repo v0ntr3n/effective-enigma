@@ -95,7 +95,7 @@ csUnlockFashion(7,a.data.id,function(...)g.rewardManager:addRewardsByFixTb(a.dat
 panelNameConst.gainItemListInfoPanel,a.data.active_reward)end)end)else g.alertSuspend:showAlert(lang("translate_4378"))end
 end _B(_M,"loadRes",1697,"removeRes",1704,"dispose",1689)end)_R("game/modules/collection/CollectionDetail2",function(...
 )module(...,_SU"BasePanel",_PS)GodAnimalArmatureView=_RM"godAnimal.component.GodAnimalArmatureView"TopAnimalArmatureView=_RM
-"topAnimal.component.TopAnimalArmatureView"function ctor(a,b,c)super.ctor(a)a.data=c a:initlayout()a:setBlackBg(false)if a.
+"topAnimal.component.TopAnimalArmatureView"function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.data=c a:initlayout()a:setBlackBg(false)if a.
 data.topanimal_id then a:updateGodAnimalInfo()a:refreshTopAnimalUI()a._label_title:setText(lang("translate_4522"))else a:
 updateGodAnimalInfo()a:refreshGodAnimalUI()end end function initlayout(a)a.layout=g.baseJsonUI:new("UI_collection_detail2")a:
 addWidget(a.layout)a._label_title=a.layout:getUIByName("Label_title")a._panel_lh=a.layout:getUIByName("Panel_lh")a._panel_lh:

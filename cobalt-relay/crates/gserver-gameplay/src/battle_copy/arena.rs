@@ -632,10 +632,20 @@ impl ArenaEngine {
     pub fn tm_match(&mut self, player: &PlayerState, force_refresh: bool, now_ts: u64) -> DtoValue {
         let _ = self.ensure_registered(player);
         let server_num = parse_server_id_num(&player.server_id);
-        let in_cd = force_refresh && self.tm_last_match_refresh.get(&player.uid).is_some_and(|&last| now_ts.saturating_sub(last) < 3);
+        let last_refresh = self.tm_last_match_refresh.get(&player.uid).copied();
+        let in_cd = force_refresh && last_refresh.is_some_and(|last| now_ts.saturating_sub(last) < 3);
         if force_refresh && !in_cd {
             self.tm_last_match_refresh.insert(player.uid, now_ts);
         }
+        let rem_cd = if force_refresh {
+            if in_cd {
+                3u64.saturating_sub(now_ts.saturating_sub(last_refresh.unwrap_or(now_ts)))
+            } else {
+                3
+            }
+        } else {
+            0
+        };
         let player_info: Vec<DtoValue> = self
             .ladder
             .iter()
@@ -645,6 +655,7 @@ impl ArenaEngine {
             .collect();
         DtoValue::map([
             ("err", DtoValue::from(if in_cd { "incd" } else { "ok" })),
+            ("matchRefreshTime", DtoValue::from(rem_cd)),
             ("atkNum", DtoValue::from(self.tm_atk_num.get(&player.uid).copied().unwrap_or(0))),
             ("playerInfo", DtoValue::Array(player_info)),
         ])

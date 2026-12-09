@@ -3,7 +3,7 @@ _P.rm local _RS=_P.rs local _RU=_P.ru _R("game/modules/discover/DiscoverBoxRewar
 "BasePanel",_PS)DropItemCell=_RM"copy.common.DropItemCell"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
 DiscoverAttackProxy=_RM"discover.attack.DiscoverAttackProxy"function dispose(a)a._proxy=nil a._discover_id=nil a:removeNoter(
 )super.dispose(a)end _B(_M,"removeNoter",855)function addNoter(a)regNotification(g.noteConst.NOTE_DISCOVER_FIRST_REWARD,a.
-getRewardNoter,a)end function ctor(a,b,c)super.ctor(a)a._proxy=DiscoverAttackProxy:ins()a._discover_id=c a:initLayout()a:
+getRewardNoter,a)end function ctor(a,b,c)super.ctor(a)a._proxy=DiscoverAttackProxy:ins()a._discover_id=c or(g.databaseManager.discoverChooseReader:getAllIds()[1])if not a._discover_id then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:initLayout()a:
 setOutSideClose(true)a:addNoter()end function initLayout(a)a._panel=g.baseJsonUI:new("UI_cuplicateBoxReward")a:addWidget(a.
 _panel)a._panel:addEvent(a:createEventTab())a._panel:addTouchBeginSoundMap(a:createTabSound())local b=a._panel:getUIByName(
 "Label_title")b:setText(lang("discover_first_pass_reward"))a._btn_reward=a._panel:getUIByName("Button_confirm")a._btn_reward:
@@ -11,8 +11,7 @@ enableTitleStroke(ccc3(0,0,0),1,true)local c=a._panel:getUIByName("ListView_item
 ListViewWithBaseCellAdapter:new()local d=g.databaseManager.discoverChooseReader:getChooseDisoverByID(a._discover_id)local e=d
 ["pass_reward_scan"]local f=20 local h=#e local i=ccp(c:getPosition())if h>3 then a._giftview:setPosition(i)else f=30 local j
 =CCSize(100,100)local k=i.x local l=c:getContentSize().width local m=j.width*h+f*(h-1)k=k+(l-m)*0.5 c:setPositionX(k)end a.
-_listViewWithBaseCellAdapter:regUI(c,DropItemCell,100,f)a._listViewWithBaseCellAdapter:resetData(e)local n=a._proxy:
-getEnemyInfo()local o=d["name"]local p=g.mainData.discoverData:getCanGetRewardById(a._discover_id)local q=g.mainData.
+_listViewWithBaseCellAdapter:regUI(c,DropItemCell,100,f)a._listViewWithBaseCellAdapter:resetData(e)local n=a._proxy:getEnemyInfo()or{}local o=d["name"]local p=g.mainData.discoverData:getCanGetRewardById(a._discover_id)local q=g.mainData.
 discoverData:getIsPassById(a._discover_id)local r=a._panel:getUIByName("Label_information")local s=a._panel:getUIByName(
 "Label_num")local t=a._panel:getUIByName("Label_information2")r:setText(lang("discover_pass_copy"))s:setText(o)t:setText(
 lang("can_get_reward"))g.util.addLabelStroke(r)g.util.addLabelStroke(s)g.util.addLabelStroke(t)local u=n["have_first_reward"]
@@ -120,8 +119,7 @@ function setMoveEnabled(a,b)a._list_item_adapter:setTouchMovedEnabled(b)end func
 "copy.common.DropItemCell"ListViewWithBaseCellAdapter=require"ui.ListViewWithBaseCellAdapter"DiscoverAttackProxy=_RM
 "discover.attack.DiscoverAttackProxy"DiscoverProxy=_RM"discover.DiscoverProxy"function dispose(a)a:unregGuide()a._discover_id
 =nil a._is_finished=nil a._proxy=nil a._attack_proxy=nil if a._list_adapter then a._list_adapter:dispose()end a._list_adapter
-=nil a._copy_id=nil a:removeNoter()super.dispose(a)end _B(_M,"removeNoter",855)function ctor(a,b,c)super.ctor(a,b,c)a.
-_discover_id=c a._proxy=DiscoverProxy:ins()a._attack_proxy=DiscoverAttackProxy:ins()a._attack_proxy:setDiscoverId(a.
+=nil a._copy_id=nil a:removeNoter()super.dispose(a)end _B(_M,"removeNoter",855)function ctor(a,b,c)super.ctor(a,b,c)a._discover_id=c or(g.databaseManager.discoverChooseReader:getAllIds()[1])if not a._discover_id then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=DiscoverProxy:ins()a._attack_proxy=DiscoverAttackProxy:ins()a._attack_proxy:setDiscoverId(a.
 _discover_id)local d=a._attack_proxy:getEnemyInfo()if not d then a._attack_proxy:checkDataAvialable(function(...)a:dataReady(
 )end)else a:dataReady()end end function addNoter(a)regNotification(g.noteConst.NOTE_DISCOVER_FIRST_REWARD,a.updateRewardBox,a
 )end function dataReady(a)a:initLayout()a:updateRewardBox()a:addNoter()a:regGuide()end function initLayout(a)a._panel=g.

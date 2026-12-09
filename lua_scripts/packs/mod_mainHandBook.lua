@@ -37,19 +37,7 @@ function setItem(a,b)if a.panels[b]then a.curItem=a.panels[b]a.curItem:setVisibl
 resetItem()end else local c=a.proxy:getCurItemByKey(b)if not c then g.alertSuspend:showAlert(lang("openfunc_1"))return end a.
 curItem=c:new(b)a.pl_show:addChild(a.curItem)a.panels[b]=a.curItem end end function getName(a)return g.panelNameConst.
 mainHandBookPanel end end)_R("game/modules/mainHandBook/MainHandBookProxy",function(...)module(...,_SC"BaseProxy",_PS)RpNode=
-_RS"redPoint.RpNode"_B(_M,"ins",951)function ctor(a)super.ctor(a)a.tenYears=24*60*60*365*10 a.allItems={}a.allItems[g.
-mainHandBookConst.HANDBOOK_1]=require("game.modules.raffle.book.RaffleBookPanel")a.allItems[g.mainHandBookConst.HANDBOOK_2]=
-require("game.modules.pet.PetBookComp")a.allItems[g.mainHandBookConst.HANDBOOK_3]=require(
-"game.modules.godArm.GodArmBookComp")a.allItems[g.mainHandBookConst.HANDBOOK_4]=require(
-"game.modules.fashion.FashionBookComp")a.allItems[g.mainHandBookConst.HANDBOOK_5]=require(
-"game.modules.godAnimal.GodAnimalBookComp")a.allItems[g.mainHandBookConst.HANDBOOK_6]=require(
-"game.modules.heroDress.HeroDressBookComp")a.allItems[g.mainHandBookConst.HANDBOOK_7]=require(
-"game.modules.heroSpirit.SpiritBookComp")a.allItems[g.mainHandBookConst.HANDBOOK_8]=require(
-"game.modules.brochure.BrochureBookComp")a.allItems[g.mainHandBookConst.HANDBOOK_9]=require(
-"game.modules.bingfu.BingFuBookComp")a.allItems[g.mainHandBookConst.HANDBOOK_10]=require(
-"game.modules.heroDress.HeroStoryDressBookComp")a.allItems[g.mainHandBookConst.HANDBOOK_11]=require(
-"game.modules.famousHeroBook.FamousHeroBookPanel")a.allItems[g.mainHandBookConst.HANDBOOK_12]=require(
-"game.modules.counsellor.CounsellorBookComp")a.redFuncs={}a.redFuncs[g.mainHandBookConst.HANDBOOK_2]=function(...)return g.
+_RS"redPoint.RpNode"_B(_M,"ins",951)function ctor(a)super.ctor(a)a.tenYears=24*60*60*365*10 a.allItems={}a.allItemPaths={[g.mainHandBookConst.HANDBOOK_1]="game.modules.raffle.book.RaffleBookPanel",[g.mainHandBookConst.HANDBOOK_2]="game.modules.pet.PetBookComp",[g.mainHandBookConst.HANDBOOK_3]="game.modules.godArm.GodArmBookComp",[g.mainHandBookConst.HANDBOOK_4]="game.modules.fashion.FashionBookComp",[g.mainHandBookConst.HANDBOOK_5]="game.modules.godAnimal.GodAnimalBookComp",[g.mainHandBookConst.HANDBOOK_6]="game.modules.heroDress.HeroDressBookComp",[g.mainHandBookConst.HANDBOOK_7]="game.modules.heroSpirit.SpiritBookComp",[g.mainHandBookConst.HANDBOOK_8]="game.modules.brochure.BrochureBookComp",[g.mainHandBookConst.HANDBOOK_9]="game.modules.bingfu.BingFuBookComp",[g.mainHandBookConst.HANDBOOK_10]="game.modules.heroDress.HeroStoryDressBookComp",[g.mainHandBookConst.HANDBOOK_11]="game.modules.famousHeroBook.FamousHeroBookPanel",[g.mainHandBookConst.HANDBOOK_12]="game.modules.counsellor.CounsellorBookComp"}a.redFuncs={}a.redFuncs[g.mainHandBookConst.HANDBOOK_2]=function(...)return g.
 mainData.petBookData:getRedState()end a.redFuncs[g.mainHandBookConst.HANDBOOK_3]=function(...)return g.mainData.
 godArmBookData:getRedState()end a.redFuncs[g.mainHandBookConst.HANDBOOK_7]=function(...)return g.mainData.spiritBookData:
 getRedState()end a.clearRedFuncs={}a.clearRedFuncs[g.mainHandBookConst.HANDBOOK_2]=function(...)g.mainData.petBookData:
@@ -61,12 +49,11 @@ mainData.petBookData.petBookRedP)end if g.mainData.godArmBookData.godArmBookRedP
 godArmBookData.godArmBookRedP)end if g.mainData.spiritBookData.spiritBookRedP then b=b+1 c:addChild(g.mainData.spiritBookData
 .spiritBookRedP)end a.handBookRedP=c c:setRootChangeCallback(function(b)if a.touched then b=false end sendNotification(g.
 menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_TUJIAN,isShow=b,isAct=false})end)if b>0 then c:getState()
-end end _B(_M,"getCurItemByKey",755)function getPanelBtnList(a)local b=g.databaseManager.mainHandBookReader:getAllIds()local
+end end function getCurItemByKey(a,b)if not a.allItems[b]and a.allItemPaths and a.allItemPaths[b]then a.allItems[b]=require(a.allItemPaths[b])end return a.allItems[b]end function getPanelBtnList(a)local b=g.databaseManager.mainHandBookReader:getAllIds()local
 c={}local d={}for e,f in ipairs(b)do local h=g.databaseManager.mainHandBookReader:getRowById(f)if h["function_node_id"]then
 if g.mainData.openSwitchData:isAlreadyOpen(h["function_node_id"])then table.insert(c,h)end else table.insert(c,h)end end
 table.sort(c,function(a,b)if tonumber(a.arrange_priority)~=tonumber(b.arrange_priority)then return tonumber(a.
 arrange_priority)<tonumber(b.arrange_priority)end end)for i,j in ipairs(c)do d[j.id]=i end a.idToListViewId=d return c end
 function isNotShowNewByActId(a,b)local c=g.localDataManager:getNumber(string.format("%s%s","MainHandBook",b))if not c then c=
 0 end return c<g.timeManager:getServerTime()end function setShowNewByActId(a,b)local c=g.timeManager:getServerTime()+a.
-tenYears g.localDataManager:setValue(string.format("%s%s","MainHandBook",b),c)end function essentialData(a)return{g.mainData.
-petBookData,g.mainData.godAnimalBookData,g.mainData.godArmBookData,g.mainData.bingFuBookData}end end)
+tenYears g.localDataManager:setValue(string.format("%s%s","MainHandBook",b),c)end function essentialData(a)return{}end end)

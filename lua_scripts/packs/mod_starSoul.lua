@@ -162,7 +162,7 @@ getJsonName(a)return"UI_starSoul_page5"end function getPointNum(a)return 4 end e
 package.seeall)UIEffectUtil=require("ui.UIEffectUtil")StarSoulProxy=require("game.modules.starSoul.StarSoulProxy")
 StarSoulPointIcon=require("game.modules.starSoul.component.StarSoulPointIcon")ArmSucessEffectUtil=require(
 "game.modules.arm.ArmSucessEffectUtil")function dispose(self)self:removeNoter()self._proxy=nil super.dispose(self)end
-function ctor(self,options,args)super.ctor(self)if type(args)=="table"then self._info=args self._id=self._info["dbItem"]["id"
+function ctor(self,options,args)super.ctor(self) if not args then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end if type(args)=="table"then self._info=args self._id=self._info["dbItem"]["id"
 ]else self._id=args end self._proxy=StarSoulProxy:ins()self:dataReady()end function dataReady(self)self:addNoter()self:
 initLayout()self:setOutSideClose(true)self:updateLayout()end function addNoter(self)regNotification(g.noteConst.
 NOTE_STAR_SKILL_ACTIVATE_CLOSE,self.close,self)end function removeNoter(self)if hasNotification(g.noteConst.
@@ -264,7 +264,7 @@ soundConst.SOUND_CHAT_SEND_BTN)g.moduleManager.open(g.panelNameConst.starSoulSki
 "createInstance",199)end)_R("game/modules/starSoul/component/StarSoulSkillInfoPanel",function(...)module(...,_SU"BasePanel",
 _PS)UIEffectUtil=_RU"UIEffectUtil"StarSoulProxy=_RM"starSoul.StarSoulProxy"StarSoulSkillIcon=_RM
 "starSoul.component.StarSoulSkillIcon"SKILL_TYPE_PATH={"jsonUI/publicSource/icon/public_icon_zhudong.png",
-"jsonUI/publicSource/icon/public_icon_beidong.png"}_B(_M,"dispose",959)function ctor(a,b,c)super.ctor(a)a._skill_info=c a.
+"jsonUI/publicSource/icon/public_icon_beidong.png"}_B(_M,"dispose",959)function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._skill_info=c a.
 _proxy=StarSoulProxy:ins()a:dataReady()end _B(_M,"dataReady",1675)function initLayout(a)a._panel=g.baseJsonUI:new(
 "UI_starSoul_skill")a:addWidget(a._panel)a._panel:addTouchBeginSoundMap(a:createTabSound())a._panel:addEvent(a:
 createTabEvent())a._img_type=a._panel:getUIByName("Image_type")a._lb_fashionName=a._panel:getUIByName("Label_fashionName")a.

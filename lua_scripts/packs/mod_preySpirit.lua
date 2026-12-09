@@ -6,7 +6,7 @@ b then a._autoNum=0 end a._isAuto=b end function checkIsAuto(a)return a._isAuto 
 "game/modules/preySpirit/PreySpiritCallPanel",function(...)module(...,_SU"BasePanel",_PS)ResourcesFreeCombineUI=_RM
 "uiModule.ResourcesFreeCombineUI"PreySpiritConst=_RM"preySpirit.PreySpiritConst"PreySpiritProxy=_RM
 "preySpirit.PreySpiritProxy"RES1="rebel/bosschuxianTX_down"RES2="rebel/bosschuxianTX_up"RES3="common/guanyuchuxianTX_zi"
-function ctor(a,b,c)a._callSuccessCb=c.callCb super.ctor(a,b)g.assetManager:loadRes(RES1)g.assetManager:loadRes(RES2)g.
+function ctor(a,b,c)if type(c)~="table"then super.ctor(a,b)a:abortCtor()return end a._callSuccessCb=c.callCb super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end g.assetManager:loadRes(RES1)g.assetManager:loadRes(RES2)g.
 assetManager:loadRes(RES3)a._proxy=PreySpiritProxy:ins()a:_initLayout()a:_startMotion()a:setBlackBg()regNotification(g.
 noteConst.PREY_SPIRIT_DATA_RESET,function()a:_refreshSpendLayout()end,a)end function _initPriceDataInfo(a)a._resourcesUI=
 ResourcesFreeCombineUI:new()a:addWidget(a._resourcesUI)a._resourcesUI:regInfo{g.databaseManager.currentConfigReader:
@@ -121,7 +121,7 @@ g.priceIconFactory:createIconByTable(d,g.priceTypeConst.TYPE_5,false,g.priceType
 _iconContainer:addChild(e)e:setTouchEnabled(false)local f=c.name local h=g.priceIconFactory:getPriceQualityByTypeAndID(d[1],d
 [2])a._nameLbl:setColor(ccc3(g.qualityColourConst.getColourByQualityId(h)))a._nameLbl:setText(f)end _B(_M,"createInstance",
 239,"dispose",2950)end)_R("game/modules/preySpirit/PreySpiritOpenNewPanel",function(...)module(...,_SU"BasePanel",_PS)
-function ctor(a,b,c)super.ctor(a,b)a._id=c.id a._closeCb=c.closeCb a:_initLayout()a:regGuide()a:setBlackBg(nil,220)end
+function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._id=c.id a._closeCb=c.closeCb a:_initLayout()a:regGuide()a:setBlackBg(nil,220)end
 function close(a)Logger.showInfo("---关闭激活界面next")a:nextGuide()a:unregGuide()if a._closeCb then a._closeCb()end a:
 unregGuide()super.close(a)end function _initLayout(a)AudioEngine.playEffectByID(471)a._layout=g.baseJsonUI:new(
 "UI_get_spirit_open")a:addWidget(a._layout)a._nameLbl=a._layout:getUIByName("Label_name")a._desLbl=a._layout:getUIByName(
@@ -502,7 +502,7 @@ PreySpiritFastRewardQualityCell=_RM"preySpirit.fastPrey.PreySpiritFastRewardQual
 "preySpirit.fastPrey.PreySpiritFastProxy"zhanhunshilianchouTX_zi="common/zhanhunshilianchouTX_zi"zhanhunshilianchouTX_cheng=
 "common/zhanhunshilianchouTX_cheng"wupinhuode_guangxian_1="gainItem/wupinhuode_guangxian_1"dangewupinhuode_baoguang_1=
 "gainItem/dangewupinhuode_baoguang_1"dangewupinhuode="gainItem/dangewupinhuode"zhanhunshilianchouTX_bao=
-"common/zhanhunshilianchouTX_bao"function ctor(a,b,c)super.ctor(a,b)a._proxy=PreySpiritFastProxy:ins()g.assetManager:loadRes(
+"common/zhanhunshilianchouTX_bao"function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=PreySpiritFastProxy:ins()g.assetManager:loadRes(
 zhanhunshilianchouTX_zi)g.assetManager:loadRes(zhanhunshilianchouTX_cheng)g.assetManager:loadRes(wupinhuode_guangxian_1)g.
 assetManager:loadRes(dangewupinhuode_baoguang_1)g.assetManager:loadRes(dangewupinhuode)g.assetManager:loadRes(
 zhanhunshilianchouTX_bao)a._bgLayer=Layout:create()a:addChild(a._bgLayer)a._data=c.data a:_initLayout()a:setBlackBg()a:

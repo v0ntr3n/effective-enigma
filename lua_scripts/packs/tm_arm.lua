@@ -360,7 +360,7 @@ false)end _BT(_M,"setAttr",7586)_BT(_M,"calculateMaterilCost",8210)_BT(_M,"quick
 "mSlotHandler",7265)_BT(_M,"stopAnimation",6140,"startAnimation",3914)end)_R(
 "game/game_TM/modules_TM/arm/component/ArmWashResultPanel",function()return function(...)module(...,_SM
 "arm.component.ArmWashResultPanel",_PS)super=super.super ArmProxy=require("game.game_TM.modules_TM.arm.ArmProxy")_data=nil
-function ctor(self,options,args)super.ctor(self)self._proxy=ArmProxy:ins()self._data=args self:dataReady()end function
+function ctor(self,options,args)super.ctor(self) if not args then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._proxy=ArmProxy:ins()self._data=args self:dataReady()end function
 updateLayout(self)local wash_num=self._data.washNum self._lb_wash_times:setText(wash_num..lang("translate_440"))local id=self
 ._data.lastWashId local db_reader=g.databaseManager.armWashReader:getRowById(id)local value=""if#db_reader["attr"]>0 then
 value=g.databaseManager.affixReader:getShowValue(db_reader["attr"][1][1],db_reader["attr"][1][2])elseif#db_reader["per_attr"]
@@ -375,3 +375,473 @@ path then img:loadTexture(path)end else img:loadTexture(g.priceIconFactory:getPr
 value)index=index+1 end end end if index<=length then for i=index,length do local label=label_array[index]local img=img_array
 [index]img:setVisible(false)label:setText(" ")end end end function getName(self)return g.panelNameConst_TM.armWashResultPanel
 end end end,true)
+
+_R("game/game_TM/modules_TM/arm/ArmDetailPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+FormationProxy = require("game.game_TM.modules_TM.formation.FormationProxy")
+ArmInfoPanel = require("ui.itemsTipsUI.arm.ArmInfoPanel")
+AwakeInfoPanel =  require("ui.itemsTipsUI.awake.AwakeInfoPanel")
+args = nil
+arm = nil
+function ctor(self, options,args)
+super.ctor(self, options,args) if type(args)~="table"or not args[4]then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end
+self.args = args
+self.arm = args[4]
+self.currentPosition = args[1]
+self.isHideBtns = args["isHideBtns"]
+self.isShowRedPoint =  args["isShowRedPoint"] or false
+self.proxy = FormationProxy:ins()
+self:regNote()
+self:setBlackBg()
+self:initLayout()
+self:setOutSideClose(true)
+self:hideBtns()
+end
+function initLayout(self)
+self.panel =  g.baseJsonUI:new("UI_heroFormation_armChange")
+self.panel:addEvent(self:createEventTable())
+self.panel:addTouchBeginSoundMap(self:createTabSound())
+self:addWidget(self.panel)
+self.bg =  self.panel:getUIByName("Panel_7")
+self.image_red = self.panel:getUIByName("Image_red")
+self.image_red:setVisible(self.isShowRedPoint)
+local infoPanelClass = nil
+if(self.arm.type == 7) then
+infoPanelClass = AwakeInfoPanel
+else
+infoPanelClass = ArmInfoPanel
+end
+self.panelArmInfo = infoPanelClass:new({data = self.arm , closeCb = self.close ,closeCbParam = self,isHideBtns = self.isHideBtns})
+self.bg:addChild(self.panelArmInfo)
+self.button_change = self.panel:getUIByName("Button_change")
+self.button_discharge = self.panel:getUIByName("Button_discharge")
+self.button_change:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
+self.button_discharge:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
+end
+function hideBtns(self)
+local b = self.isHideBtns
+if(b) then
+local btn1 = self.panel:getUIByName("Button_change")
+local btn2 = self.panel:getUIByName("Button_discharge")
+btn1:setVisible(false)
+btn2:setVisible(false)
+end
+end
+function createEventTable(self)
+local t = {}
+t["Button_change"] = function() self:changeArmHandler() end
+t["Button_discharge"] = function() self:removeArmHandler() end
+return t
+end
+function createTabSound(self)
+local tab = {}
+tab["Button_change"] =   410
+tab["Button_discharge"] =   2
+return tab
+end
+function regNote(self)
+regNotification(g.noteConst_TM.HERO_REMOVE_ARMING_OK,self.close,self)
+regNotification(g.noteConst_TM.HERO_ADD_ARMING_OK,self.close,self)
+regNotification(g.noteConst_TM.HERO_TRANSFER_ARMING_OK,self.close,self)
+end
+function removeNote(self)
+removeNotification(g.noteConst_TM.HERO_REMOVE_ARMING_OK,self)
+removeNotification(g.noteConst_TM.HERO_ADD_ARMING_OK,self)
+removeNotification(g.noteConst_TM.HERO_TRANSFER_ARMING_OK,self)
+end
+function changeArmHandler(self)
+local bagArms = self.args[2]
+local heroArms = self.args[3]
+if( #bagArms >0 or #heroArms > 1)  then
+g.moduleManager.open(g.panelNameConst_TM.armSelect,self.args)
+else
+g.alertSuspend:showAlert(lang("arm_18"))
+end
+end
+function removeArmHandler(self)
+self.proxy:sendRemoveArmingRequest(self.arm)
+end
+function dispose(self)
+self:unregGuide()
+self:removeNote()
+self.panelArmInfo:dispose()
+end
+function getName(self)
+return g.panelNameConst_TM.armDetail
+end
+function showFinished(self)
+self:regGuide()
+super.showFinished(self)
+end
+function getGuideName(self)
+return "ArmDetailPanel"
+end
+function unregGuide(self)
+g.guideManager:unregister(self)
+end
+function nextGuide(self)
+g.guideManager:nextStep(self._guideDto)
+end
+function regGuide(self)
+g.guideManager:register(self)
+end
+function guideProcess(self, guideDto)
+self._guideDto = guideDto
+local noter = {}
+noter["flag"] = false
+sendNotification(g.noteConst_TM.NOTE_ARMINFO_MOVE_ENABLE,noter)
+local function nextStep()
+local noter = {}
+noter["flag"] = true
+sendNotification(g.noteConst_TM.NOTE_ARMINFO_MOVE_ENABLE,noter)
+self:nextGuide()
+end
+if guideDto.subFlag == 2 then
+g.guideUIManager:lockScreen(ccp(0, 0), 0, 0)
+g.guideUIManager:setBlack(ccp(0, 0), 0, 0)
+local delay = CCDelayTime:create(1/60)
+local cb = CCCallFunc:create(function()
+g.guideUIManager:hideBlack()
+g.guideUIManager:unlockScreen()
+local btn = self.panelArmInfo:getGuideBtn()
+self.panelArmInfo:regNextStep(nextStep)
+self:_guideLogic(btn)
+end)
+self:runAction(CCSequence:createWithTwoActions(delay, cb))
+end
+end
+function _guideLogic(self, btn)
+local _x, _y = btn:getPosition()
+local _size = btn:getSize()
+local pos = btn:getParent():convertToWorldSpace(ccp(_x, _y))
+pos = g.util:adapterPosition(pos, false)
+if self._guideDto.isLock then
+g.guideUIManager:lockScreen(pos, _size.width / 2, _size.height / 2)
+if self._guideDto.isBlackBg then
+g.guideUIManager:setBlack(pos, _size.width / 2, _size.height / 2)
+end
+end
+g.guideUIManager:showGuideFrame(pos, _size.width / 2, _size.height / 2)
+end
+function guideClear(self)
+self._guideDto = nil
+end
+end)
+
+_R("game/game_TM/modules_TM/arm/component/AwakeArmAdvancePanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+BaseItemBigIcon = require("game.game_TM.struct_TM.itemIcon.BaseItemBigIcon")
+BaseItemSlot = require("ui.slot.BaseItemSlot")
+ArmProxy = require("game.game_TM.modules_TM.arm.ArmProxy")
+ArmSucessEffectUtil = require("game.game_TM.modules_TM.arm.ArmSucessEffectUtil")
+ResourcesFreeCombineUI = require("game.game_TM.modules_TM.uiModule.ResourcesFreeCombineUI")
+UIEffectUtil = require("ui.UIEffectUtil")
+FormationTipUtil = require("game.game_TM.modules_TM.heroFormation.FormationTipUtil")
+AttrCalculateUtil =  require("game.game_TM.modules_TM.heroFormation.AttrCalculateUtil")
+baowujinglian_1 = "common/baowujinglian_1"
+baowujinglian_ui_1 = "common/baowujinglian_ui_1"
+arm = nil
+isBtnClickValid = nil
+function ctor(self, options,args)
+super.ctor(self, options,args) if type(args)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end
+self.arm = args
+self.proxy = ArmProxy:ins()
+self:regNote()
+self:initLayout()
+self:update()
+self:addArmBg()
+self:loadRes()
+self.isBtnClickValid = true
+self.fc,self.attrMap_total = g.mainData_TM.heroFormationData:getFc()
+end
+function initLayout(self)
+self.panel =  g.baseJsonUI:new("UI_privateTreasure_pannel")
+self.panel:addEvent(self:createEventTable())
+self:addWidget(self.panel)
+self.label_name = self.panel:getUIByName("Label_name")
+self.label_level = self.panel:getUIByName("Label_level")
+self.label_next_level = self.panel:getUIByName("Label_next_level")
+self.label_talent = self.panel:getUIByName("Label_talent")
+self.panel_icon = self.panel:getUIByName("Panel_icon")
+self.image_frame1 =  self.panel:getUIByName("Image_frame1")
+self.image_frame2 =  self.panel:getUIByName("Image_frame2")
+self.label_name1 =  self.panel:getUIByName("Label_name1")
+self.label_name2=  self.panel:getUIByName("Label_name2")
+self.label_num1 =  self.panel:getUIByName("Label_num1")
+self.label_num2 =  self.panel:getUIByName("Label_num2")
+self.label_cost = self.panel:getUIByName("Label_cost")
+self.label_attr_name1 = self.panel:getUIByName("Label_att_name1")
+self.label_attr_value1 = self.panel:getUIByName("Label_att_value1")
+self.label_attr_add1 = self.panel:getUIByName("Label_att_add1")
+self.label_attr_name2 = self.panel:getUIByName("Label_att_name2")
+self.label_attr_value2 = self.panel:getUIByName("Label_att_value2")
+self.label_attr_add2 = self.panel:getUIByName("Label_att_add2")
+for i = 1,4 do
+self["label_attr_name"..i] = self.panel:getUIByName("Label_att_name"..i)
+self["label_attr_value"..i] = self.panel:getUIByName("Label_att_value"..i)
+self["label_attr_add"..i] = self.panel:getUIByName("Label_att_add"..i)
+end
+self.panel_talent = self.panel:getUIByName("Panel_talent")
+self.label_max = self.panel:getUIByName("Label_max")
+self.label_max:setVisible(false)
+self.slot1 = BaseItemSlot:new()
+self.slot1:regUi(self.image_frame1)
+self.slot2 = BaseItemSlot:new()
+self.slot2:regUi(self.image_frame2)
+self._effect_util = ArmSucessEffectUtil:new()
+self._effect_util:regPanel(self.panel)
+self:initResouceUI()
+end
+function initResouceUI(self)
+self._resourcesUI = ResourcesFreeCombineUI:new()
+self._resourcesUI:regInfo({g.priceTypeConst.FC,g.priceTypeConst.COPPER})
+self:addChild(self._resourcesUI)
+end
+function loadRes(self)
+g.assetManager:loadRes(baowujinglian_1)
+g.assetManager:loadRes(baowujinglian_ui_1)
+end
+function removeRes(self)
+g.assetManager:removeRes(baowujinglian_1)
+g.assetManager:removeRes(baowujinglian_ui_1)
+end
+function updateMax(self)
+self.label_next_level:setText(lang("arm_12"))
+self.panel_talent:setVisible(false)
+self.label_max:setVisible(true)
+end
+function updateNormal(self)
+self.label_next_level:setText(self.arm["progress_level"] + 1)
+local info,level = self.arm:getNextUnlock()
+if(info) then
+if(info[1] == "gift") then
+local id = info[2]
+local record = g.databaseManager.herogiftReader:getRowById(id)
+local str = string.format(lang("arm_13"),record["name"],record["des"],level)
+self.label_talent:setText(str)
+else
+local value = info[2]
+local str = string.format(lang("arm_14"),value/100,level)
+self.label_talent:setText(str)
+end
+else
+self.label_talent:setText(" ")
+end
+end
+function update(self)
+self.label_name:setText(self.arm["dbItem"]["name"])
+self.label_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(self.arm["dbItem"]["quality"]) ))
+self.label_level:setText(self.arm["progress_level"])
+if(self.arm:isProgressLimit()) then
+self:updateMax()
+else
+self:updateNormal()
+end
+self:updateCost()
+self:updateAttr()
+end
+function isProgressLimit(self)
+local config = g.databaseManager.levelLimitReader:getConfig()
+local level_max = config["jewel_progress_lv_factor"][3]
+return self.arm["progress_level"] >= level_max
+end
+function clearAttr(self)
+for i = 1,4 do
+self["label_attr_name"..i]:setText(" ")
+self["label_attr_value"..i]:setText(" ")
+self["label_attr_add"..i]:setText(" ")
+end
+end
+function updateAttr(self)
+self:clearAttr()
+for index,v in ipairs(self.arm["dbItem"]["progress_add"]) do
+local keyName = g.databaseManager.affixReader:getName(v[1])
+self["label_attr_name"..index]:setText(keyName)
+self["label_attr_value"..index]:setText( g.databaseManager.affixReader:getShowValue(v[1],v[2]* self.arm["progress_level"] ))
+if(self.arm:isProgressLimit() ==false) then
+self["label_attr_add"..index]:setText("+"..g.databaseManager.affixReader:getShowValue(v[1],v[2]))
+end
+end
+end
+function updateCost(self)
+if(self.arm:isProgressLimit()) then
+self.panel_talent:setVisible(false)
+self.label_max:setVisible(true)
+else
+local index = self.arm["progress_level"] + 1
+local item_cost = self.arm["dbItem"]["progress_item_cost"][index]
+local cost_num = self.arm["dbItem"]["progress_item_cost_number"][index]
+local copper_cost = self.arm["dbItem"]["progress_copper_cost"][index]
+local list = {}
+self.item_cost = list
+self.copper_cost = copper_cost
+if(cost_num[1] >0) then
+table.insert(list,{item_cost[1],cost_num[1]})
+end
+if(cost_num[2] >0) then
+table.insert(list,{item_cost[2],cost_num[2]})
+end
+self:updateItemCost(1,list[1])
+self:updateItemCost(2,list[2])
+self.label_cost:setText(copper_cost)
+end
+end
+function updateItemCost(self,index,costInfo)
+local image_frame = self["image_frame"..index]
+local label_name = self["label_name"..index]
+local label_num = self["label_num"..index]
+local slot =  self["slot"..index]
+local b = costInfo ~= nil
+image_frame:setVisible(b)
+label_name:setVisible(b)
+label_num:setVisible(b)
+if(costInfo)  then
+local id,num = costInfo[1],costInfo[2]
+local record = g.itemFactory_TM:getRecord(id)
+label_name:setText(record["name"])
+slot:addContent(id)
+label_num:setText(string.format("%s/%s",g.mainData_TM.bagData:getNumByTempId(id),num))
+self:updateLabelNum(index,self:getNumByTempId(id),num,label_num)
+end
+end
+function getNumByTempId(self,id)
+local num = g.mainData_TM.bagData:getNumByTempId(id)
+if(self.arm["formationPos"] == nil and self.arm["dbItem"]["id"] == id)  then
+num = num -1
+end
+return num
+end
+function updateLabelNum(self,index,bagNum,totalNum,oldLable)
+oldLable:setVisible(false)
+if(self["lb_num"..index]) then
+self["lb_num"..index]:removeFromParentAndCleanup(true)
+end
+local color_1 = ccc3(255,255,255)
+if bagNum < totalNum then
+color_1 = ccc3(0xfe,0x1a,0x0e)
+end
+local tb = {
+{ ["type"]=1, ["text"]= bagNum, ["color"]=color_1},
+{ ["type"]=1, ["text"]= "/" .. totalNum , ["color"]=ccc3(255,255,255) },
+}
+local lb_num =  g.richTextUtil:createRichTextFromTable(tb)
+lb_num:setAnchorPoint(ccp(0,0.5))
+lb_num:setPosition(ccp(oldLable:getPosition()))
+local parent = oldLable:getParent()
+parent:addChild(lb_num)
+self["lb_num"..index] = lb_num
+end
+function addArmBg(self)
+if self.armBg == nil then
+self.armBg = BaseItemBigIcon:new()
+self.armBg:setItemInfo(self.arm)
+self.armBg:playFloat()
+self.panel_icon:addChild(self.armBg)
+else
+self.panel:removeChild(self.armBg)
+self.armBg = nil
+self:addArmBg()
+end
+end
+function createEventTable(self)
+local t = {}
+t["Button_back"] = function() self:close() end
+t["Button_progress"] = function() self:onButtonProgress() end
+t["Image_frame1"]  = function() self:onTouchSlot(1) end
+t["Image_frame2"]  = function() self:onTouchSlot(2) end
+return t
+end
+function regNote(self)
+regNotification(g.noteConst_TM.BAG_DATA_CHANGE,self.onBagChange,self)
+regNotification(g.noteConst_TM.AWAKE_ARM_ADVANCE_OK,self.onAdvanceOK,self)
+end
+function removeNote(self)
+removeNotification(g.noteConst_TM.BAG_DATA_CHANGE,self)
+removeNotification(g.noteConst_TM.AWAKE_ARM_ADVANCE_OK,self)
+end
+function onAdvanceOK(self)
+self:update()
+local gift = self.arm:getGift(self.arm["progress_level"])
+if(gift) then
+g.moduleManager.open(g.panelNameConst_TM.awakeArmAdvanceOk, {["arm"] = self.arm,["type"] = 1})
+self.isBtnClickValid = true
+elseif(self.arm["progress_level"] == self.arm["dbItem"]["exclusive_level"]) then
+g.moduleManager.open(g.panelNameConst_TM.awakeArmAdvanceOk, {["arm"] = self.arm,["type"] = 2})
+self.isBtnClickValid = true
+else
+self:playEffect()
+end
+end
+function playEffect(self)
+local attrList = {}
+for index,attr in ipairs(self.arm["dbItem"]["progress_add"]) do
+local key,value = attr[1],attr[2]
+table.insert(attrList,{key,value})
+end
+local fun_fc = function()
+if(self.arm:getHeroInfo()) then
+FormationTipUtil:showFcTip()
+end
+end
+local fun = function()
+if self._effect_util then
+self._effect_util:playSucessEffect("jinjie",1,attrList,fun_fc)
+self.isBtnClickValid = true
+end
+end
+UIEffectUtil:playArmatureOnce("baowujinglian_ui_1",nil,ccp(40,40),1,self.image_frame1,2)
+UIEffectUtil:playArmatureOnce("baowujinglian_ui_1",nil,ccp(40,40),1,self.image_frame2,2)
+UIEffectUtil:playArmatureOnce("baowujinglian_1",nil,ccp(0,0),1,self.panel_icon,nil,fun)
+end
+function onTouchSlot(self,index)
+local costInfo = self.item_cost[index]
+if(costInfo) then
+local id,num = costInfo[1],costInfo[2]
+g.moduleManager.open(g.panelNameConst_TM.bagGuidePanel,{type = "item" ,data = id})
+end
+end
+function onBagChange(self)
+self:updateCost()
+end
+function checkProgress(self)
+if(self.arm:isProgressLimit()) then
+return false
+end
+for _,costInfo in ipairs(self.item_cost) do
+local id,num = costInfo[1],costInfo[2]
+if(num >  self:getNumByTempId(id)) then
+g.moduleManager.open(g.panelNameConst_TM.bagGuidePanel,{type = "item" ,data = id})
+return false
+end
+end
+if(g.spendManager_TM:checkIsEnoughByFixTb({{g.priceTypeConst.COPPER,self.copper_cost}},true) == false) then
+return false
+end
+return true
+end
+function clear(self)
+local fc,attrMap_total = g.mainData_TM.heroFormationData:getFc()
+local attr = AttrCalculateUtil:getAttrMapDis(self.attrMap_total,attrMap_total,{1,9,4,5})
+sendNotification(g.noteConst_TM.NOTE_FC_AND_ATTR_ADD,{fc,self.fc,attr})
+sendNotification(g.noteConst_TM.ARM_DEVELOP_BAG_UPDATE)
+if self._effect_util then
+self._effect_util:dispose()
+end
+self._resourcesUI:dispose()
+self:removeRes()
+self:removeNote()
+end
+function onButtonProgress(self)
+if(self.isBtnClickValid == false) then
+return
+end
+if(self:checkProgress() == false) then
+return
+end
+self.isBtnClickValid = false
+self.proxy:sendAwakeArmUpgradeRequest(self.arm,self.copper_cost)
+end
+function getName(self)
+return g.panelNameConst_TM.awakeArmAdvance
+end
+end)

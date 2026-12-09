@@ -1217,8 +1217,8 @@ local c=3 local d=function()c=c-1 if c==0 and b then b()end end if not a.actRecr
 actRecruitmentProxy:checkDataAvialable(function(...)d()end)else d()end if not a.actRechargeGiftOpenProxy:
 checkActTimeOver()then a.actRechargeGiftOpenProxy:checkDataAvialable(function(...)d()end)else d()end if ActMoreGoldProxy
 :ins():actLoginGiveGoldIsOpenByTime()and not ActMoreGoldProxy:ins():checkAllRewardGetOver()then ActMoreGoldProxy:ins():
-checkDataAvialable(function(...)d()end)else d()end end function getState(a)if not g.mainData.openSwitchData:
-isAlreadyOpen(g.openSwitchConst.NODE_4)then return end local b=function()if a.rpNode_root then a.rpNode_root:getState()
+checkDataAvialable(function(...)d()end)else d()end end function getState(a)local tc=rawget(_G,"TMContext")if tc and tc.isActive and tc.isActive()and tc.withMainGlobals then return tc.withMainGlobals(function()return a:getState()end)end if not g.mainData.openSwitchData:
+isAlreadyOpen(g.openSwitchConst.NODE_4)then return end local b=function()if a.rpNode_root then if tc and tc.isActive and tc.isActive()and tc.withMainGlobals then tc.withMainGlobals(function()a.rpNode_root:getState()end)else a.rpNode_root:getState()end
 end end a:checkOpenActData(b)a.actRechargeProxy:regBind()a.actRechargeProxy2:regBind()end function creatRpNode(a)a.
 rpNode_root=RpNode:new()a.rpNode_root:setRootChangeCallback(function(b)a:onRpNodeRootChange(b)end)a.rpNodes[g.
 activityConst.ACTIVITY_1]=RpNode:new()a.rpNodes[g.activityConst.ACTIVITY_1]:setLeafCheckCallback(function()if g.SDKUtil.
@@ -1419,15 +1419,15 @@ setLeafCheckCallback(function()return g.mainData.actSixYearVipData:showRedPoint(
 setLeafCheckCallback(function()return g.mainData.actSixYearFundData:showRedPoint()end)a.rpNode_root:addChild(a.
 rpNode_fund)a.rpNodes[g.festivalConst.ACTIVITY_SIXYEAR_FUND]=a.rpNode_fund a.rpNode_shop=RpNode:new()a.rpNode_shop:
 setLeafCheckCallback(function()return g.mainData.shopActSixYearData:showRedPoint()end)a.rpNode_root:addChild(a.
-rpNode_shop)a.rpNodes[g.festivalConst.ACTIVITY_SIXYEAR_SHOP]=a.rpNode_shop end function getState(a)if g.mainData.
+rpNode_shop)a.rpNodes[g.festivalConst.ACTIVITY_SIXYEAR_SHOP]=a.rpNode_shop end function getState(a)local tc=rawget(_G,"TMContext")if tc and tc.isActive and tc.isActive()and tc.withMainGlobals then return tc.withMainGlobals(function()return a:getState()end)end if not g.mainData.actSixYearData or g.mainData.
 actSixYearData:isopen()==false then return end if a.rpNode_root then a.rpNode_root:getState()end end function
 resetState(a)a.proxy=a.proxy or ActSixYearProxy:ins()a.proxy:actUpdate()end function resetStateByKey(a,b)if not a.
 rpNodes[b.key]then return end a.rpNodes[b.key]:updateState()sendNotification(g.noteConst.ACT_SIX_YEAR_PANEL_RP,b)end _B(
 _M,"getActBtnStateBykey",3113)end)_R("game/manager/ActStarRedPointManager",function(...)module(...,seeall("lib.Class"),
 _PS)RpNode=_RS"redPoint.RpNode"ActStarProxy=_RM"activityStar.ActStarProxy"_ins=nil _B(_M,"ins",951)function ctor(a)a.
-rpNodes={}a:creatRpNode()g.mainData.userdata:bindSetter("level",a.resetState,a)end function getState(a)if g.mainData.
+rpNodes={}a:creatRpNode()g.mainData.userdata:bindSetter("level",a.resetState,a)end function getState(a)local tc=rawget(_G,"TMContext")if tc and tc.isActive and tc.isActive()and tc.withMainGlobals then return tc.withMainGlobals(function()return a:getState()end)end if not g.mainData.starLevelData or g.mainData.
 starLevelData:isopen()==false then return end if a.rpNode_root then a.rpNode_root:getState()end end function resetState(
-a)a.proxy=ActStarProxy:ins()a.proxy:actUpdate()end function creatRpNode(a)a.rpNode_root=RpNode:new()a.rpNode_root:
+a)local tc=rawget(_G,"TMContext")if tc and tc.isActive and tc.isActive()and tc.withMainGlobals then return tc.withMainGlobals(function()a.proxy=ActStarProxy:ins()a.proxy:actUpdate()end)end a.proxy=ActStarProxy:ins()a.proxy:actUpdate()end function creatRpNode(a)a.rpNode_root=RpNode:new()a.rpNode_root:
 setRootChangeCallback(function(b)a:onRpNodeRootChange(b)end)a.rpNode_rain=RpNode:new()a.rpNode_rain:
 setLeafCheckCallback(function()return g.mainData.starRainData:showRedPoint()end)a.rpNode_root:addChild(a.rpNode_rain)a.
 rpNodes[g.activityStarConst.ACTIVITY_RAIN]=a.rpNode_rain a.rpNode_level=RpNode:new()a.rpNode_level:setLeafCheckCallback(
@@ -4586,18 +4586,18 @@ getAllPanelByCurScene(g,true)a:_resetPanelLayerStatus(h,true)end function popupP
 e()if d then a:_resetOpenPanelFullScreenStatus()return end d=true end a:_resetBarrageStatus(b,true)local f=panelManager:
 openByPop(b,c,a:getCurSceneName(),e)if f then if bgMusicManager:checkHasMusicByModuleName(b)then bgMusicManager:
 playMusic(b,f)end a:_add2OpenList(b)e()end local g=a:getCurSceneName()local h=panelManager:getAllPanelByCurScene(g,true)
-a:_resetPanelLayerStatus(h,true)end function _resetPanelLayerStatus(a,b,c)if b[1]then local d=nil if c then d=b[2]if d
-then d:downToSecondLayer()end else d=b[1]d:upToTopLayer()end end sendNotification(g.noteConst.TOP_LAYER_CHANGE)end
+a:_resetPanelLayerStatus(h,true)end function _resetPanelLayerStatus(a,b,c)if b[1]then local d=nil if c then d=b[2]if d and d.downToSecondLayer
+then d:downToSecondLayer()end else d=b[1]if d and d.upToTopLayer then d:upToTopLayer()end end end sendNotification(g.noteConst.TOP_LAYER_CHANGE)end
 function _resetBarrageStatus(a,b,c)barrageProxy=require("game.modules.barrage.BarrageProxy"):ins()if barrageProxy.
 useBarrage2 and(not g.moduleManager.checkCanShowBarrage(b,c))then barrageProxy:leaveRoom()end end function
 _resetOpenPanelFullScreenStatus(a)Logger.showTrace("============check full screen------------")local b=a:
-getCurSceneName()local c=panelManager:getAllPanelByCurScene(b,true)local d=false for e,f in ipairs(c)do local h=f:
-getName()if d then local i=f:isVisible()f:setVisible(false)if i then f:resetVisibleStatus(false)end elseif g.
+getCurSceneName()local c=panelManager:getAllPanelByCurScene(b,true)local d=false for e,f in ipairs(c)do local h=f.getName and f:
+getName()or""if d then local i=f:isVisible()f:setVisible(false)if i and f.resetVisibleStatus then f:resetVisibleStatus(false)end elseif g.
 moduleManager.checkIsFullScreenPanel(h)then d=true end end if d then local j=sceneManager:getCurrentScene()if j then
 local k=j:isVisible()j:setVisible(false)if k then j:resetVisibleStatus(false)end end end end function
 _resetClosePanelFullScreenStatus(a)local b=a:getCurSceneName()local c=panelManager:getAllPanelByCurScene(b,true)a:
-_resetPanelLayerStatus(c)local d=false for e,f in ipairs(c)do local h=f:getName()local i=f:isVisible()f:setVisible(true)
-if not i then f:resetVisibleStatus(true)end if g.moduleManager.checkIsFullScreenPanel(h)then d=true break end end if not
+_resetPanelLayerStatus(c)local d=false for e,f in ipairs(c)do local h=f.getName and f:getName()or""local i=f:isVisible()f:setVisible(true)
+if not i and f.resetVisibleStatus then f:resetVisibleStatus(true)end if g.moduleManager.checkIsFullScreenPanel(h)then d=true break end end if not
 d then local j=sceneManager:getCurrentScene()if j then local k=j:isVisible()j:setVisible(true)if not k then j:
 resetVisibleStatus(true)end end end end function closePanel(a,b)panelManager:close(b)a:_removeFromOpenList(b)if
 bgMusicManager:checkHasMusicByModuleName(b)then a:_recaleBgMusic()end a:_resetClosePanelFullScreenStatus(b)a:
@@ -4641,10 +4641,9 @@ not tolua.isnull(h)then if f.sceneName~=d then a:close(b)g.moduleManager.open(b,
 getTouchPriority())or(MAX_PRIORITY+1)local j={}for k,l in pairs(a.panelMap)do j[k]=l end for m,n in pairs(j)do if n.
 sceneName==d and n.panel and not tolua.isnull(n.panel)then local o=tonumber(n.panel:getTouchPriority())or(MAX_PRIORITY+1
 )if i>o then a:close(m)end end end h:reOpen(c)if a.panelMap[b]and not tolua.isnull(h)then h:setVisible(true)end return
-nil else a.panelMap[b]=nil end end h=require(b):new(nil,c,e)if h==nil or tolua.isnull(h)or h._closedDuringCtor then if h
-~=nil and not tolua.isnull(h)and not h._isDisposed then h:dispose()end a.panelMap[b]=nil return nil end g.layerManager.
-panelLayer:addChild(h)local p=a:_getMinPriority(d)h:setTouchPriorityForSelf(p)a.panelMap[b]={panel=h,sceneName=d}h:
-showFinished()if not a.panelMap[b]or tolua.isnull(h)then return nil end return h end function _getMinPriority(a,b)local
+nil else a.panelMap[b]=nil end end h=require(b):new(nil,c,e)if h==nil or tolua.isnull(h)or h._closedDuringCtor then if h~=nil and not tolua.isnull(h)and not h._isDisposed then if h._closedDuringCtor then if h.clearRootLayout then h:clearRootLayout()end h._basePanelLayoutBg=nil h._isDisposed=true else h:dispose()end end a.panelMap[b]=nil return nil end h._ctorCompleted=true g.layerManager.
+panelLayer:addChild(h)local p=a:_getMinPriority(d)if h.setTouchPriorityForSelf then h:setTouchPriorityForSelf(p)end a.panelMap[b]={panel=h,sceneName=d}if h.showFinished then h:
+showFinished()end if not a.panelMap[b]or tolua.isnull(h)then return nil end return h end function _getMinPriority(a,b)local
 c=g.layerManager.panelLayer:getChildrenCount()local d=MAX_PRIORITY+1 if c==0 then return d end local e=false for f,h in
 pairs(a.panelMap)do if h.sceneName==b and h.panel and not tolua.isnull(h.panel)then e=true local i=tonumber(h.panel:
 getTouchPriority())or d if i<d then d=i end end end if e then return d-8 end return d end function checkHasOpenPanel(a,b
@@ -4664,9 +4663,9 @@ not c(d)and d:getParent()then if g and g.layerManager and g.layerManager.panelLa
 panelLayer then g.layerManager.panelLayer:removeChild(d,true)else d:removeFromParentAndCleanup(true)end end end,1)else d
 :removeFromParentAndCleanup(true)end end end function closeByPop(a,b)a:closeByDefault(b)end function showPanel(a,b)local
 c={}for d,e in pairs(a.panelMap or{})do if e.sceneName==b then c[#c+1]=e end end for f,g in ipairs(c)do local h=g.panel
-if h and not tolua.isnull(h)then h:backPanel()if not tolua.isnull(h)and not h._isDisposed then h:setVisible(true)h:
+if h and not tolua.isnull(h)then if h.backPanel then h:backPanel()end if not tolua.isnull(h)and not h._isDisposed then h:setVisible(true)h:
 setTouchEnabled(true)end end end end function hidePanel(a,b)local c={}for d,e in pairs(a.panelMap or{})do if e.sceneName
-==b then c[#c+1]=e end end for f,g in ipairs(c)do local h=g.panel if h and not tolua.isnull(h)then h:hidePanel()if not
+==b then c[#c+1]=e end end for f,g in ipairs(c)do local h=g.panel if h and not tolua.isnull(h)then if h.hidePanel then h:hidePanel()end if not
 tolua.isnull(h)and not h._isDisposed then h:setVisible(false)h:setTouchEnabled(false)end end end end function
 forceCloseAllPanel(a,b)local c={}for d,e in pairs(a.panelMap or{})do if e.sceneName==b then c[#c+1]=e.panel a.panelMap[d
 ]=nil end end for f=1,#c do local g=c[f]if g and not tolua.isnull(g)then a:closeByDefault(g)end end end function

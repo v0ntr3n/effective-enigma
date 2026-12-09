@@ -1394,9 +1394,7 @@ ccp(0,0))a.effectBtn:setPosition(ccp(a.dto["btnIcon"][7],a.dto["btnIcon"][8]))if
 setScale(a.dto["btnIcon"][9])end a.btn:addNode(a.effectBtn)a.effectBtn:play()if a.dto["btnIcon"][6]~=0 then a.effectBtn:
 setTimeScale(a.dto["btnIcon"][6])end if a.dto["btnIcon"][5]~=0 then local c=function()local b=function()a.effectBtn:play()end
 g.util:performWithDelay(a.effectBtn,b,a.dto["btnIcon"][5])end a.effectBtn:setCallBack(function()c()a.effectBtn:stop()end)end
-local d=string.format("%s%s%s",g.resPathConst.UiSource,"main/word/",a.dto["btnIcon"][2])a.wordIcon=ImageView:create()a.
-wordIcon:setAnchorPoint(CCPoint(0,0));a.wordIcon:loadTexture(d)a.wordIcon:setPosition(ccp(a.dto["btnIcon"][3],a.dto["btnIcon"
-][4]))a.btn:addChild(a.wordIcon)end _B(_M,"createLayer",1857)function initRedPoint(a)local b=g.resPathConst.PublicSource..
+local wName=a.dto["btnIcon"][2]if type(wName)=="string"and wName~=""and string.find(wName,"%.png$")~=nil then local d=string.format("%s%s%s",g.resPathConst.UiSource,"main/word/",wName)a.wordIcon=ImageView:create()a.wordIcon:setAnchorPoint(CCPoint(0,0));a.wordIcon:loadTexture(d)a.wordIcon:setPosition(ccp(a.dto["btnIcon"][3],a.dto["btnIcon"][4]))a.btn:addChild(a.wordIcon)end end _B(_M,"createLayer",1857)function initRedPoint(a)local b=g.resPathConst.PublicSource..
 "icon/public_icon_redPoint.png"a.icon=ImageView:create()a.icon:setAnchorPoint(CCPoint(0,0));a.icon:loadTexture(b)local c=a.
 dto["redPos"]or{20,60}a.icon:setPosition(ccp(c[1],c[2]))a:addChild(a.icon)a.icon:setVisible(false)end function initNumTips(a)
 a.numTips=a:createLayer()local b=g.resPathConst.PublicSource.."icon/public_icon_red2.png"local c=ImageView:create()c:

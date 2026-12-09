@@ -43,8 +43,8 @@ a.data)end return b end _B(_M,"dispose",224)end)_R("game/modules/heroGoldTask/He
 HeroGoldTaskDailyItem=_RM"heroGoldTask.HeroGoldTaskDailyItem"HeroGoldTaskPlayerItem=_RM"heroGoldTask.HeroGoldTaskPlayerItem"
 heroGoldTaskData=g.mainData.heroGoldTaskData heroGoldTaskProxy=_RM("heroGoldTask.HeroGoldTaskProxy"):ins()COLOR_NAME_TABLE={}
 COLOR_NAME_TABLE[3]=lang("ui_1053")COLOR_NAME_TABLE[4]=lang("ui_1054")COLOR_NAME_TABLE[5]=lang("ui_1057")function ctor(a,b,c)
-super.ctor(a,b)if heroGoldTaskData.state==heroGoldTaskData.STATE_WEEKEND and not heroGoldTaskData.top3List then
-heroGoldTaskProxy:getTop3(function(...)a:initLayout()end)else a:initLayout()end end _B(_M,"initLayout",2360)function
+super.ctor(a,b)heroGoldTaskProxy:checkDataAvialable(function()if heroGoldTaskData.state==heroGoldTaskData.STATE_WEEKEND and not heroGoldTaskData.top3List then
+heroGoldTaskProxy:getTop3(function(...)a:initLayout()end)else a:initLayout()end end)end _B(_M,"initLayout",2360)function
 initPanel(a)a.typeMap={}a.panel=g.baseJsonUI:new("UI_heroGoldTask_main")a:addWidget(a.panel)a.dailyTaskPnl=a.panel:
 getUIByName("Panel_dailyTask")a.top3Pnl=a.panel:getUIByName("Panel_top3")a.weeklyRedP=a.panel:getUIByName(
 "Image_weeklyTaskRedP")a.taskLimitLab=a.panel:getUIByName("Label_taskLimit")a.refreshBtn=a.panel:getUIByName("Button_refresh"
@@ -76,7 +76,7 @@ or 0 local normRef=tonumber(heroGoldTaskData.normalRefreshNum)or 0 local ensRef=
 refreshFreeLab:setVisible(false)a.refreshCostLab:setVisible(true)local e=g.util.getYByX(b.gold_fresh,normRef+1)[2]a.
 refreshCostLab:setText(e)else a.refreshFreeLab:setVisible(true)a.refreshCostLab:setVisible(false)a.refreshFreeLab:setText(
 string.format(lang("translate_1721"),b.free_fresh-freeRef,b.free_fresh))end a.ensureNumLab:setText(math.max(0,b.ensure-ensRef
-))a.dailyTaskPnl:setVisible(true)a.top3Pnl:setVisible(false)for f=1,3 do a.taskTb[f]:setData(heroGoldTaskData.taskTable[f],f)
+))a.dailyTaskPnl:setVisible(true)a.top3Pnl:setVisible(false)for f=1,3 do local td=heroGoldTaskData.taskTable and heroGoldTaskData.taskTable[f]if td then a.taskTb[f]:setVisible(true)a.taskTb[f]:setData(td,f)else a.taskTb[f]:setVisible(false)end
 end if heroGoldTaskData.state==heroGoldTaskData.STATE_REST then a.lockLab:setVisible(true)else a.lockLab:setVisible(false)end
 end local h=b.quality[1]local i=ccc3(g.qualityColourConst.getColourByQualityId(h))a.ensureNumLab:setColor(i)a.
 ensureQualityLab:setColor(i)a.ensureQualityLab:setText(string.format(lang("translate_1722"),COLOR_NAME_TABLE[h]))a:

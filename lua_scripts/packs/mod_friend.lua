@@ -6,7 +6,7 @@ openSwitchConst.NODE_16)then a:getReceiveEnergyList()end end a.proxy:checkDataAv
 )local b=function(b)a.proxy:mainMenuShowRedPoint()end a.proxy:getRequestFriendList(b,true)end function getReceiveEnergyList(a
 )local b=function(b)a:getRequestFriendList()end a.proxy:getReceiveEnergyList(b,true)end function testAtk(a,b,c,d)a.proxy:
 testAtk(b,c,d)end function requestFriend(a,b,c)a.proxy:requestFriend(b,c)end end)_R("game/modules/friend/FriendMessagePanel",
-function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a,b)a.proxy=require(
+function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=require(
 "game.modules.friend.FriendProxy"):ins()a.uid=c.uid a.proxy:checkDataAvialable(function(...)a:initlayout()end)end function
 initlayout(a)Logger.showFatal("-----》》》 用邮件的")end function createTabEvent(a)local b={}b["Button_send"]=function
 (...)a:sendMsg()end b["Button_massageClose"]=function(...)a:close()end return b end function sendMsg(a)local b=a.

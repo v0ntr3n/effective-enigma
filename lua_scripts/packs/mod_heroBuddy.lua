@@ -67,7 +67,7 @@ upgrade_info a._lv=b.level a.lb_des:setText(a._data["upgrade_des"])a.lb_lv:setTe
 _lv>=a._data["lv"]then a.lb_des:setColor(ccc3(0x2f,0xf1,0x35))a.lb_lv:setColor(ccc3(0x2f,0xf1,0x35))else a.lb_des:setColor(
 ccc3(0xff,0xcb,0x5c))a.lb_lv:setColor(ccc3(0xff,0xcb,0x5c))end end end)_R("game/modules/heroBuddy/component/BuddyUpgradeInfo"
 ,function(...)BuddyUpgradeCell=_RM"heroBuddy.component.BuddyUpgradeCell"ListViewWithBaseCellAdapter=_RU
-"ListViewWithBaseCellAdapter"module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a,b,c)a.record=c and c.record a:
+"ListViewWithBaseCellAdapter"module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.record=c and c.record a:
 _initLayout()a:_initListview()a:setData()end function _initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_heroFormation_buddy_upgrade_message")a.listview=a.panel:getUIByName("ListView_attr")a.lb_title=a.panel:getUIByName(
 "Label_title")a.lb_buddy_title=a.panel:getUIByName("Label_buddy_title")a.lb_buddy_attr=a.panel:getUIByName("Label_buddy_attr"
@@ -214,7 +214,7 @@ return end local b={}for c,d in ipairs(a._data)do local e=a:getBuddy()[c]local f
 ,true)then b[c]=true else b[c]=false end end for h,i in ipairs(b)do a["red_"..h]:setVisible(b[h])end end end)_R(
 "game/modules/heroBuddy/reset/HeroBuddyResetPanel",function(...)module(...,_SU"BasePanel",_PS)DecomposeGainItemCell=_RM
 "decompose.getRewardTip.DecomposeGainItemCell"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"FormationProxy=_RM
-"formation.FormationProxy"function ctor(a,b,c)super.ctor(a,b)a.proxy=FormationProxy:ins()a.buddyInfo=c a:initLayout()end
+"formation.FormationProxy"function ctor(a,b,c)super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=FormationProxy:ins()a.buddyInfo=c a:initLayout()end
 function initLayout(a)a.panel=g.baseJsonUI:new("UI_heroFormation_buddy_reset")a.listview=a.panel:getUIByName("ListView_reset"
 )a.costLab=a.panel:getUIByName("Label_cost")a.cancelBtn=a.panel:getUIByName("Button_cancel")a.confirmBtn=a.panel:getUIByName(
 "Button_confirm")a:addWidget(a.panel)a.cancelBtn:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)a.confirmBtn:

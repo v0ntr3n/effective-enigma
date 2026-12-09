@@ -340,7 +340,7 @@ getLessBleedPercent_daily())end S[1341]=function(a,b)a._id=b a:setItemInfo(b)end
 setTouchPriority(b)end S[1343]=function(a,b)a.isShowItem=b a:setVisible(b)end S[1344]=function(a,b)a:_creatHeroInfoMap(b
 )a:regPushCallback()end S[1345]=function(a,b)a:onAddArming(b)a:updateCallback()end S[1346]=function(a,b)a:removeItem()a:
 setItem(b)end S[1347]=function(a,b)a:stopAutoWash()a:setItem(b)end S[1348]=function(a,b)super.ctor(a)a.data=b end S[1349
-]=function(a,b)if a._failCb then a._failCb()end end S[1350]=function(a,b)if b then return a:getRowById(b)end end S[1351]
+]=function(a,b)if a._failCb then a._failCb()end end S[1350]=function(a,b)if b and(tonumber(b)or 1)>0 then return a:getRowById(b)end end S[1351]
 =function(a,b)local c=a:getRowById(b)return c end S[1352]=S[2]S[1353]=function(a,b)return a:getAttrs()[b]or 0 end S[1354
 ]=function(a,b)return g.databaseManager.activityChickenReader:getRowById(b)end S[1355]=function(a,b)return g.
 databaseManager.activityStarRainReader:getRowById(b)end S[1356]=function(a,b)return g.databaseManager.armWashReader:

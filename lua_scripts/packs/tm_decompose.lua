@@ -468,7 +468,7 @@ onRefineryBrochureInterFace(b,c)end,{b})end _BT(_M,"onRefineryBrochureInterFace"
 local c={["5"]=g.mainData_TM.userdata.spirit_close,["13"]=g.mainData_TM.userdata.spirit_close,["4"]=g.mainData_TM.userdata.
 pet_close,["12"]=g.mainData_TM.userdata.pet_close,["6"]=g.mainData_TM.userdata.godArm_close,["14"]=g.mainData_TM.userdata.
 godArm_close,["7"]=g.mainData_TM.userdata.godAnimal_close,["15"]=g.mainData_TM.userdata.godAnimal_close,["19"]=g.mainData_TM.
-userdata.yanwu_close,}local d=g.databaseManager_TM.refineMenukReader:getRebornHeroIds()for e,f in ipairs(d)do local h=g.
+userdata.yanwu_close,}local rdr=g.databaseManager_TM.refineMenukReader local d=(rdr.getRebornHeroIds and rdr:getRebornHeroIds())or rdr:getAllIds()for e,f in ipairs(d)do local h=g.
 databaseManager_TM.refineMenukReader:getRowById(f)local i=h.type if not b[i]then b[i]={}end if g.mainData_TM.openSwitchData:
 isAlreadyOpen(h.point)then if not c[tostring(f)]then b[i][#b[i]+1]=h end end end return b end _BT(_M,"getCollectRed",7048,
 "getCollectRedById",7451)end)_R("game/game_TM/modules_TM/decompose/buttonCell/DecomposeButtonsCell",function(...)module(...,

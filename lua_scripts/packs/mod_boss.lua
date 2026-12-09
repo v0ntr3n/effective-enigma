@@ -578,7 +578,7 @@ _icon)else a._icon:removeFromParentAndCleanup(true)a._icon=nil a:createIcon(b)en
 "ui.ListViewWithBaseCellAdapter"BossProxy=_RM"boss.BossProxy"UIEffectUtil=require"ui.UIEffectUtil"EnvelopeFetchItem=_RM
 "envelope.EnvelopeFetchItem"POSCONST_ENVELOPE_UP={x=-239,y=-65,w=478,h=198,yDiff=150}POSCONST_ENVELOPE_DOWN={x=0,y=-65,yDiff=
 150}FrameRate=UIEffectUtil.FrameRate ARM_PATH="envelope/"ENVELOPE_OPEN_ARM="qianghongbaoTX_kaiqi"_B(_M,"dispose",965)function
-ctor(a,b,c)super.ctor(a,b,c)a.initData=c a.isPlayMotion=true a.proxy=BossProxy:ins()a:initlayout()a:setOutSideClose(true)end
+ctor(a,b,c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.initData=c a.isPlayMotion=true a.proxy=BossProxy:ins()a:initlayout()a:setOutSideClose(true)end
 _B(_M,"initlayout",4431)function initComp(a)local b=a.initData a.envelopeBackPnl=a.panel:getUIByName"Panel_envelopeBack"a.
 envelopeUpImg=a.panel:getUIByName"Image_envelopeUp"a.envelopeUpPnl=a.panel:getUIByName"Panel_envelopeUp"a.envelopeDownImg=a.
 panel:getUIByName"Image_envelopeDown"a.headPnl=a.panel:getUIByName"Panel_head"a.nameLab=a.panel:getUIByName"Label_name"a.
@@ -678,7 +678,7 @@ getLessTime())end function getLessTime(a)return a.time end function _lessTimerCh
 ,"00:00"))if a._timeLblAdapter then a._timeLblAdapter:dispose()a._timeLblAdapter=nil end end function setItemVisible(a,b)a.
 item:setVisible(b)end function dispose(a)a.proxy=nil if a._timeLblAdapter then a._timeLblAdapter:dispose()a._timeLblAdapter=
 nil end end end)_R("game/modules/boss/tips/BossSpendTipsPanel",function(...)module(...,_SU"BasePanel",_PS)BossProxy=_RM
-"boss.BossProxy"function ctor(a,b,c,d)super.ctor(a,b,c,d)a.proxy=BossProxy:ins()a.goldNum=c["gold"]a.fun=c["fun"]a:
+"boss.BossProxy"function ctor(a,b,c,d)super.ctor(a,b,c,d) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=BossProxy:ins()a.goldNum=c["gold"]a.fun=c["fun"]a:
 initlayout()a:setOutSideClose(true)end function initlayout(a)a.panel=g.baseJsonUI:new("UI_boss_hint")a:addWidget(a.panel)a.
 panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a.label_des=a.panel:getUIByName(
 "Label_des")a.label_num=a.panel:getUIByName("Label_num")a.label_des2=a.panel:getUIByName("Label_des2")a.label_title=a.panel:
@@ -697,7 +697,7 @@ addObject(b)return d end _B(_M,"actionFadeArray",3083,"createInstance",239,"disp
 "game/modules/boss/panel/BossOverRankPanel",function()return function(...)module(...,seeall("ui.BasePanel"),package.seeall)
 ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")BossOverRankCell=require(
 "game.modules.boss.panel.BossOverRankCell")UIEffectUtil=require("ui.UIEffectUtil")juntianzhanTX_gerenjiesuan=
-"common/juntianzhanTX_gerenjiesuan"function ctor(self,options,data)super.ctor(self)self:loadRes()self:initlayout()self.
+"common/juntianzhanTX_gerenjiesuan"function ctor(self,options,data)super.ctor(self) if type(data)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self:loadRes()self:initlayout()self.
 closeFunc=data["cbFun"]self:setData(data)self:setBlackBg()end function loadRes(self)g.assetManager:loadRes(
 juntianzhanTX_gerenjiesuan)end function removeRes(self)g.assetManager:removeRes(juntianzhanTX_gerenjiesuan)end function
 initlayout(self)self.panel=g.baseJsonUI:new("UI_boss_account")self:addWidget(self.panel)self.label_name=self.panel:

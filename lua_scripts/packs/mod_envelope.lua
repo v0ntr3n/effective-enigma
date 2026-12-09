@@ -7,8 +7,7 @@ return function(...)module(...,seeall("ui.BasePanel"),package.seeall)EnvelopePro
 initPanel()end function initPanel(self)self.panel=g.baseJsonUI:new("UI_envelope_empty")self:addWidget(self.panel)self:
 initComp()self:setBlackBg()end function initComp(self)self.recordBtn=self.panel:getUIByName("Button_record")self.confirmBtn=
 self.panel:getUIByName("Button_confirm")self.panel:addEvent(self:createTabEvent())self.panel:addTouchBeginSoundMap(self:
-createTabSound())end function createTabEvent(self)local tab={}tab["Button_record"]=function()local initData=self.initData
-self:close()g.moduleManager.open(g.panelNameConst.envelopeFetchListPanel,{data=initData,isPlayMotion=false})end tab[
+createTabSound())end function createTabEvent(self)local tab={}tab["Button_record"]=function()local initData=self.initData self:close()if initData then g.moduleManager.open(g.panelNameConst.envelopeFetchListPanel,{data=initData,isPlayMotion=false})end end tab[
 "Button_confirm"]=function()self:close()end return tab end function createTabSound(self)local tab={}tab["Button_record"]=g.
 soundConst.SOUND_UI_NORMAL_BACK tab["Button_confirm"]=g.soundConst.SOUND_TX_UI_BUZHEN return tab end function getName(self)
 return g.panelNameConst.envelopeEmptyPanel end function clear(self)super.clear(self)end end end,true)_R(
@@ -25,8 +24,7 @@ addChild(a.userHead)end end _B(_M,"removeUserHead",2258)function playMoveMotion(
 ,102,300,0)end end)_R("game/modules/envelope/EnvelopeFetchListPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=require"ui.ListViewWithBaseCellAdapter"UIEffectUtil=require"ui.UIEffectUtil"EnvelopeFetchItem=_RM
 "envelope.EnvelopeFetchItem"POSCONST_ENVELOPE_UP={x=-239,y=-65,w=478,h=198,yDiff=150}POSCONST_ENVELOPE_DOWN={x=0,y=-65,yDiff=
-150}FrameRate=UIEffectUtil.FrameRate ARM_PATH="envelope/"ENVELOPE_OPEN_ARM="qianghongbaoTX_kaiqi"function ctor(a,b,c)super.
-ctor(a,b)a.initData=c.data a.isPlayMotion=c.isPlayMotion a:initPanel()end _B(_M,"initPanel",4431)function initComp(a)local b=
+150}FrameRate=UIEffectUtil.FrameRate ARM_PATH="envelope/"ENVELOPE_OPEN_ARM="qianghongbaoTX_kaiqi"function ctor(a,b,c)super.ctor(a,b)if type(c)~="table"or type(c.data)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.initData=c.data a.isPlayMotion=c.isPlayMotion a:initPanel()end _B(_M,"initPanel",4431)function initComp(a)local b=
 a.initData a.envelopeBackPnl=a.panel:getUIByName"Panel_envelopeBack"a.envelopeUpImg=a.panel:getUIByName"Image_envelopeUp"a.
 envelopeUpPnl=a.panel:getUIByName"Panel_envelopeUp"a.envelopeDownImg=a.panel:getUIByName"Image_envelopeDown"a.headPnl=a.panel
 :getUIByName"Panel_head"a.nameLab=a.panel:getUIByName"Label_name"a.getNumLab=a.panel:getUIByName"Label_getNumber"a.goldLab=a.
@@ -58,9 +56,7 @@ self.panel=g.baseJsonUI:new("UI_envelope_get")self:addWidget(self.panel)self:ini
 initComp(self)local callback self.envelopeBackPnl=self.panel:getUIByName("Panel_envelopeBack")self.envelopeImg=self.panel:
 getUIByName("Image_envelope")self:addFlashArm()self:addLoopArm()self:addStarArm()AudioEngine.playEffectByID(g.soundConst.
 SOUND_RANKLIST_PRAISE)self.envelopeBackPnl:setScale(0.1)self.envelopeBackPnl:runAction(CCScaleTo:create(10/FrameRate,1))
-callback=function()AudioEngine.playEffectByID(g.soundConst.SOUND_TX_ARM_ADVANCE_ICON)local cb=function(sender,eventType)if
-eventType==TOUCH_EVENT_ENDED then local initData=self.initData self:close()g.moduleManager.open(g.panelNameConst.
-envelopeFetchListPanel,{data=initData,isPlayMotion=true})end end self.panel:addTouchEventListener(cb)end UIEffectUtil:
+callback=function()AudioEngine.playEffectByID(g.soundConst.SOUND_TX_ARM_ADVANCE_ICON)local cb=function(sender,eventType)if eventType==TOUCH_EVENT_ENDED then local initData=self.initData self:close()if initData then g.moduleManager.open(g.panelNameConst.envelopeFetchListPanel,{data=initData,isPlayMotion=true})end end end self.panel:addTouchEventListener(cb)end UIEffectUtil:
 delayDoCallback(self.panel,10,callback)end function addFlashArm(self)self.flashArm=CCArmature:create(ENVELOPE_FLASH_ARM)local
 temp=self.flashArm:getAnimation()temp:play(ENVELOPE_FLASH_ARM)self.envelopeImg:addNode(self.flashArm)self.flashArm:
 setPosition(ccp(0,0))end function addStarArm(self)self.starArm=CCArmature:create(ENVELOPE_STAR_ARM)local temp=self.starArm:

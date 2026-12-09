@@ -11,7 +11,7 @@ setSelectedState(false)end _B(_M,"createTabSound",533)end)_R("game/modules/avent
 "game.sprite.spineSprite.HeroSpineSprite")AventureCell=_RM"aventure.AventureCell"UIEffectUtil=_RU"UIEffectUtil"function
 dispose(a)a._proxy=nil if a._spineSp then a._spineSp:dispose()a._spineSp=nil end if a._aventure_icon then a._aventure_icon:
 dispose()end a._aventure_icon=nil a._title_path_table=nil a._is_click_close=nil a:removeNoter()super.dispose(a)end function
-removeNoter(a)removeNotification(g.noteConst.NOTE_CLOSE_AVENTURE_APPEAR,a)end function ctor(a,b,c)super.ctor(a)a.
+removeNoter(a)removeNotification(g.noteConst.NOTE_CLOSE_AVENTURE_APPEAR,a)end function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 _is_play_action=c["play_action"]a._close_call_back=c["close_call_back"]a._icon_to_pos=c["icon_to_pos"]a._aventure_data=c[
 "aventure_data"]a:dataReady()a:addNoter()end function addNoter(a)regNotification(g.noteConst.NOTE_CLOSE_AVENTURE_APPEAR,a.
 closeHandler,a)end function dataReady(a)a:initLayout()a:updateLayout()if a._is_play_action then if a._aventure_icon then a.

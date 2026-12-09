@@ -686,6 +686,14 @@ impl GameplayEngine {
 
                     // --- Mail & Reward Center ---
                     rpc::MAIL_GET_LIST | "mail.getMailList" => Ok(mail_center.get_mail_list(uid)),
+                    "mail.getMailDetail" | "tmMail.getMailDetail" => {
+                        let mid = req.args.first().and_then(DtoValue::as_u64).unwrap_or(0);
+                        let list = if m.starts_with("tm") { mail_center.get_tm_mail_list(uid) } else { mail_center.get_mail_list(uid) };
+                        let found = list.get("list").and_then(DtoValue::as_array).and_then(|arr| {
+                            arr.iter().find(|it| it.get("mid").and_then(DtoValue::as_u64) == Some(mid)).cloned()
+                        }).unwrap_or_else(|| DtoValue::map([("mid", DtoValue::from(mid)), ("content", DtoValue::from(""))]));
+                        Ok(found)
+                    }
                     "tmMail.getMailBoxList" | "tmMail.getMailList" => Ok(mail_center.get_tm_mail_list(uid)),
                     rpc::MAIL_READ_ALL => Ok(mail_center.read_all_mail(uid)),
                     "tmMail.readAllMail" => Ok(mail_center.read_all_tm_mail(uid)),
@@ -1618,7 +1626,7 @@ impl GameplayEngine {
                         let limit = req.args.get(1).and_then(DtoValue::as_u64).unwrap_or(25) as usize;
                         Ok(cross_guild.get_member_list(uid, offset, limit, active_players, now_ts))
                     }
-                    "crossGuild.getDynamicList" => Ok(cross_guild.get_dynamic_list(uid)),
+                    "crossGuild.getDynamicList" | "guild.getDynamicList" => Ok(cross_guild.get_dynamic_list(uid)),
                     "crossGuild.sign" => push_res!(cross_guild.sign(active_players.get_mut(&uid).unwrap(), now_ts)),
                     "crossGuild.quitGuild" => {
                         let mut caller = active_players[&uid].clone();

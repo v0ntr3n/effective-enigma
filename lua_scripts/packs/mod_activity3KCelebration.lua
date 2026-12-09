@@ -1,6 +1,6 @@
 local _P=require("packs.init")local _R=_P.r local _B=_P.b local _PS=package.seeall local _SU=_P.su local _SC=_P.sc local _RM=
 _P.rm local _RU=_P.ru _R("game/modules/activity3KCelebration/Activity3KCelebrationChestPanel",function(...)module(...,_SU
-"BasePanel",_PS)function ctor(a,b,c)super.ctor(a,b)a.initData=c a:initPanel()a:setOutSideClose(true)end function initPanel(a)
+"BasePanel",_PS)function ctor(a,b,c)super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.initData=c a:initPanel()a:setOutSideClose(true)end function initPanel(a)
 a.panel=g.baseJsonUI:new("UI_activity_3KCelebration_BoxReward")a:addWidget(a.panel)a.scoreLab=a.panel:getUIByName(
 "Label_score")a.rewardPnl=a.panel:getUIByName("Panel_reward")local b=a.initData a.scoreLab:setText(b.score)local c=#b.reward
 local d=-(c*100+(c-1)*5)/2+50 for e,f in ipairs(b.reward)do local h=g.priceIconFactory:createIconByTable(f,g.priceTypeConst.

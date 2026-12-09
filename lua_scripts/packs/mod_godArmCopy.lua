@@ -1,6 +1,6 @@
 local _P=require("packs.init")local _R=_P.r local _A=_P.a local _B=_P.b local _PS=package.seeall local _SU=_P.su local _SC=_P
 .sc local _RM=_P.rm local _RS=_P.rs local _RU=_P.ru _R("game/modules/godArmCopy/GodArmCopyFirstRewardPanel",function(...
-)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a,b,c)a._data=c.data a._cb=c.cb a:_init()end function _init(a)a
+)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=c.data a._cb=c.cb a:_init()end function _init(a)a
 :_initLayout()a:_initData()end function _initLayout(a)a.panel=g.baseJsonUI:new("UI_dota_shousheng")a:addWidget(a.panel)a.
 panel_icon=a.panel:getUIByName("Panel_icon")a.lb_note=a.panel:getUIByName("Label_6")a:setOutSideClose(true)g.util.
 addLabelStroke(a.lb_note,ccc3(0,0,0))end _B(_M,"_initData",4905,"close",1893,"dispose",954)function getName(a)return g.

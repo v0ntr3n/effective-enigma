@@ -286,7 +286,7 @@ LegionProxy=_RM"legion.LegionProxy"LegionConst=_RC"LegionConst"function dispose(
 _listViewWithBaseCellAdapter then a._listViewWithBaseCellAdapter:dispose()end a._listViewWithBaseCellAdapter=nil a:
 removeNoter()super.dispose(a)a:setOutSideClose(true)end function removeNoter(a)removeNotification(g.noteConst.
 NOTE_LEGION_HALL_BOX_REWARD,a)end function addNoter(a)regNotification(g.noteConst.NOTE_LEGION_HALL_BOX_REWARD,a.
-getRewardNoter,a)end function ctor(a,b,c)super.ctor(a)a._proxy=LegionProxy:ins()a._type=c a:initLayout()a:setOutSideClose(
+getRewardNoter,a)end function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=LegionProxy:ins()a._type=c or 1 a:initLayout()a:setOutSideClose(
 true)a:addNoter()end function initLayout(a)a._panel=g.baseJsonUI:new("UI_cuplicateBoxReward")a:addWidget(a._panel)a._panel:
 addEvent(a:createEventTab())a._panel:addTouchBeginSoundMap(a:createTabSound())a:_initItemContainer(a._panel:getUIByName(
 "Panel_mid"))local b=a._panel:getUIByName("Label_title")b:setText(lang("legion_box_reward"))a._btn_reward=a._panel:
@@ -690,7 +690,7 @@ if not a._isLast then local e=a._proxy:checkCanAttackByChapterId(d)if not e then
 end)_R("game/modules/legion/copy/LegionCopyEnterFightPanel",function(...)module(...,_SU"BasePanel",_PS)LegionCopyProxy=_RM
 "legion.copy.LegionCopyProxy"function dispose(a)a._proxy=nil a._strongh_id=nil a:removeNoter()super.dispose(a)end function
 removeNoter(a)removeNotification(g.noteConst.NOTE_LEGION_UPDATE_STRONGH_INFO,a)removeNotification(g.noteConst.
-NOTE_LEGION_COPY_FRESH,a)end function ctor(a,b,c)super.ctor(a)a._strongh_id=c a._proxy=LegionCopyProxy:ins()a:dataReady()a:
+NOTE_LEGION_COPY_FRESH,a)end function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._strongh_id=c a._proxy=LegionCopyProxy:ins()a:dataReady()a:
 addNoter()end function addNoter(a)regNotification(g.noteConst.NOTE_LEGION_UPDATE_STRONGH_INFO,a.receiveUpdateStrongh,a
 )regNotification(g.noteConst.NOTE_LEGION_COPY_FRESH,a.updateHpInfo,a)end function dataReady(a)a:initLayout()a:updateHpInfo()a
 :setOutSideClose(true)end function initLayout(a)if not a._strongh_id then return end a._panel=g.baseJsonUI:new(
@@ -768,9 +768,9 @@ ctor(a)a._per_line_num=4 a.Can_Add_Not_Finish=1 end _B(_M,"_moduleRequestMethodN
 mainData.legionCopyData}end _B(_M,"parseData",36)function getPanelRewardType(a)return a._panel_reward_type end function
 setPanelRewardType(a,b)a._panel_reward_type=b end function getCurOpenCopyId(a)return a._cur_open_copy_id end function
 setCurOpenCopyId(a,b)a._cur_open_copy_id=b end function getShowChapters(a)local b=a:getCanAttackChapters()local c=g.mainData.
-legionCopyData:getFinishedMaxId()local d=g.databaseManager.clanCopyReader:getChapterById(c)local e=d.require_copy_id if e
+legionCopyData:getFinishedMaxId()local d=g.databaseManager.clanCopyReader:getChapterById(c)if not d then local fId=g.databaseManager.clanCopyReader:getFisrtChapterId()if fId then table.insert(b,fId)end return b end local e=d.require_copy_id if e
 then table.insert(b,e)end return b end function getCanAttackChapters(a)local b=g.mainData.legionCopyData:getFinishedMaxId()
-local c=b local d={}while c do table.insert(d,c)local e=g.databaseManager.clanCopyReader:getChapterById(c)c=e.
+local c=b local d={}while c and tonumber(c)>0 do local e=g.databaseManager.clanCopyReader:getChapterById(c)if not e then break end table.insert(d,c)c=e.
 preposition_copy_id end local f=function(a,b)return a<b end table.sort(d,f)return d end function getContryIcon(a,b)local c={}
 c[1]="public_icon_wei"c[2]="public_icon_shu"c[3]="public_icon_wu"c[4]="public_icon_qun"local d=c[b]return string.format(
 "%s%s.png",g.resPathConst.PublicSourceIcon,d)end function checkCanAttackByChapterId(a,b)if not b then return end local c=g.
@@ -917,8 +917,8 @@ databaseManager.clanCopyReader:getChapterById(a._chapter_id)local d=c["chapter"]
 format("%s %s",d,e))local f=c["icon_little"]local h=string.format("%s%s.png",g.resPathConst.GameImage,f)a._btn_icon:
 loadTextures(h,h,h)local i=c["copy_fightnum"]local j=string.format("%s%s",lang("legion_copy_target_recommed_power"),i)a.
 _lb_force:setText(j)local k=a._proxy:checkCanAttackByChapterId(a._chapter_id)a._can_attack=k if k then g.util:shader(a._panel
-,0,true)a._btn_reset:setTouchEnabled(true)else local l=c["preposition_copy_id"]local m=g.databaseManager.clanCopyReader:
-getChapterById(l)a._last_tip_str=string.format(lang("legion_copy_need_defeat_copy"),m["chapter"])g.util:shader(a._panel,1,
+,0,true)a._btn_reset:setTouchEnabled(true)else local l=tonumber(c["preposition_copy_id"])or 0 local m=l>0 and g.databaseManager.clanCopyReader:
+getChapterById(l)or nil a._last_tip_str=m and string.format(lang("legion_copy_need_defeat_copy"),m["chapter"])or""g.util:shader(a._panel,1,
 true)a._btn_reset:setTouchEnabled(false)end end end _B(_M,"iconHandler",1720)function resetHandler(a)local b=g.
 databaseManager.clanCopyReader:getChapterById(a._chapter_id)local c=b["chapter"]local d=b["name"]local e=string.format("%s%s"
 ,c,d)local f=function()a._proxy:sendResetCopy(a._chapter_id)end local h={cancelCb=nil,sureCb=f,tip1=string.format("%s%s",
@@ -944,8 +944,8 @@ local d=g.mainData.legionCopyData:getIsAutoReset()a._btn_select=a._panel:getUIBy
 e==CHECKBOX_STATE_EVENT_SELECTED then if not c then a._btn_select:setSelectedState(d)end elseif e==
 CHECKBOX_STATE_EVENT_UNSELECTED then if not c then a._btn_select:setSelectedState(d)end end end a._btn_select:
 addEventListenerCheckBox(e)a._btn_select:setSelectedState(d)end function updateListView(a)a._chapters=a._proxy:
-getShowChapters()if a._list_adapter then a._list_adapter:resetData(a._chapters)end end function updateRest(a)local b=g.
-mainData.legionCopyData:getResetCount()local c=g.databaseManager.clanReader:getMaxResetNumber()local d=math.max(c-b,0)local e
+getShowChapters()if a._list_adapter then a._list_adapter:resetData(a._chapters)end end function updateRest(a)local b=tonumber(g.
+mainData.legionCopyData:getResetCount())or 0 local c=tonumber(g.databaseManager.clanReader:getMaxResetNumber())or 0 local d=math.max(c-b,0)local e
 =string.format("%s:%d",lang("legion_reset_times"),d)a._lb_reset:setText(e)end function clickOutSideHandler(a)local b=a.
 _btn_select:getSelectedState()a._proxy:sendAutoReset(b)a:close()end function getName(a)return g.panelNameConst.
 legionCopyTargetPanel end end)_R("game/modules/legion/copy/LegionStronghItem",function(...)module(...,_SU"BaseUI",_PS)
@@ -1515,11 +1515,10 @@ _listViewAdapter:resetData(a._data)a.panel:addEvent(a:createTabEvent())a.panel:a
 b=a.panel:getUIByName("Label_title")b:setText(string.format("%s",lang("legion_modify_icon")))g.util.addLabelStroke(b,ccc3(
 0x2d,0x1a,0x08))end _B(_M,"createTabEvent",2612,"createTabSound",1933)function chooseItem(a)if a.proxy.itemChoose.
 currentSelected==nil then a:close()else local b={}b.id=a.proxy.itemChoose.id if g.mainData.legionData:getGuildIconId()==b.id
-or a.proxy.itemChoose.id==nil then a:close()return end a.proxy:sendChangeGuildIcon(a.proxy.itemChoose.id)a:close()end end _B(
+or a.proxy.itemChoose.id==nil then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy:sendChangeGuildIcon(a.proxy.itemChoose.id)a:close()end end _B(
 _M,"dispose",1283)function getName(a)return g.panelNameConst.legionIconChoosePanel end end)_R(
 "game/modules/legion/setting/LegionPasswordPanel",function(...)module(...,_SU"BasePanel",_PS)LegionProxy=_RM
-"legion.LegionProxy"LegionConst=_RC"LegionConst"_B(_M,"dispose",1650)function ctor(a,b,c)super.ctor(a)a._proxy=LegionProxy:
-ins()a._type=c a:initLayout()a:setOutSideClose(true)end function initLayout(a)a._panel=g.baseJsonUI:new("UI_clan_password")a.
+"legion.LegionProxy"LegionConst=_RC"LegionConst"_B(_M,"dispose",1650)function ctor(a,b,c)super.ctor(a)a._proxy=LegionProxy:ins()a._type=c or 1 a:initLayout()a:setOutSideClose(true)end function initLayout(a)a._panel=g.baseJsonUI:new("UI_clan_password")a.
 _panel:addEvent(a:createEventTable())a:addWidget(a._panel)a._panel:getUIByName("Label_title"):setText(lang("legion_password")
 )a._panel:getUIByName("Label_des1"):setText(lang("legion_password_des1"))a._panel:getUIByName("Label_des"):setText(lang(
 "legoin_default_password_tip"))a._panel:getUIByName("Label_password"):setText(string.format("%s:",lang("legion_password")))a.

@@ -50,8 +50,8 @@ function getDBNameConfig(a)return{databaseName="level_up_exp",tableName="level_u
 getDBNameConfig(a)return{databaseName="level_up_probability",tableName="level_up_probability"}end function
 getRateByIdAndLevel(a,b,c)if b and c then local d=a:getRowById(b)if d then local e="pro_"..c return d[e]end end return{}
 end end)_R("game/dbReader/LvUpMasterReader",function(...)module(...,seeall("game.dbReader.BaseDBReader"),_PS)function
-getAttr(a,b,c)local d=a:getRowById(b)if(c>0)then local e="attr_"..c return d[e]else return{}end end function
-getMasterLevel(a,b,c)local d=a:getRowById(b)local e=0 for f,g in ipairs(d["open_lv"])do if(c>=g)then e=f end end return
+getAttr(a,b,c)c=tonumber(c)or 0 local d=a:getRowById(b)if(c>0)then local e="attr_"..c return d[e]else return{}end end function
+getMasterLevel(a,b,c)c=tonumber(c)or 0 local d=a:getRowById(b)local e=0 for f,g in ipairs(d["open_lv"])do if(c>=g)then e=f end end return
 e end function getMinLevel(a,b,c)c=math.min(a:getMasterLevelMaxLimit(b),c)local d=a:getRowById(b)return d["open_lv"][c]
 end function getMasterLevelMaxLimit(a,b)local c=a:getRowById(b)return#c["open_lv"]end function getDBNameConfig(a)return{
 databaseName="lv_up_master",tableName="lv_up_master"}end end)_R("game/dbReader/MaxFloorBaseReader",function(...)module(

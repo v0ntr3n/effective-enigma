@@ -40,7 +40,7 @@ sendNotification(g.noteConst.BAG_GUIDE_CLOSE)else g.alertSuspend:showAlert(lang(
 "game/game_TM/modules_TM/playerTitle/PlayerTitleGuidePanel",function(...)module(...,_SU"BasePanel",_PS)heroTitleData=g.
 mainData_TM.heroTitleData playerTitleData=g.mainData_TM.playerTitleData UIEffectUtil=_RU"UIEffectUtil"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"PlayerTitleGuideCell=_RT"playerTitle.PlayerTitleGuideCell"LinkDto
-=require("game.game_TM.struct_TM.link.LinkDto")function ctor(a,b,c)super.ctor(a,b,c)a._type=c.type a._data=c.data a:regNote()
+=require("game.game_TM.struct_TM.link.LinkDto")function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._type=c.type a._data=c.data a:regNote()
 a:_initLayout()a:_initData()end _BT(_M,"regNote",3482,"removeNote",2825)function _initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_timeMachine_Guide_Panel")a.listview=a.panel:getUIByName("ListView_show")a.nameLab=a.panel:getUIByName("Label_name")a.
 Panel_title=a.panel:getUIByName("Panel_title")a.Image_title=a.panel:getUIByName("Image_title")g.util.addLabelStroke(a.nameLab
@@ -91,3 +91,107 @@ redPoints[4]:getState())end _B(_M,"createTabSound",3345)_BT(_M,"createEventTable
 _M,"loadRes",1698,"removeRes",1705,"clear",5629)end)_R("game/game_TM/modules_TM/playerTitle/struct/HeroTitleInfoPanel",
 function(...)module(...,_SM"playerTitle.struct.HeroTitleInfoPanel",_PS)super=super.super _BT(_M,"setItemInfo",7197)_BT(_M,
 "getName",429)end)
+_R("game/game_TM/modules_TM/playerTitle/HeroTitleGetPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+UIEffectUtil = require("ui.UIEffectUtil")
+function ctor(self, options, data)
+	super.ctor(self,options)
+if not data then self:abortCtor()return end
+	self.initData = data
+	self:loadRes()
+	self:initPanel()
+	self:startMotion()
+end
+function initPanel(self)
+	self.typeMap = {}
+	self.panel = g.baseJsonUI:new("UI_playerTitle_heroTitleGet")
+	self:addWidget(self.panel)
+	local bgImg = self.panel:getUIByName("Image_bg")
+	local titleImg = self.panel:getUIByName("Image_title")
+	local nameLab = self.panel:getUIByName("Label_name")
+	local backPnl = self.panel:getUIByName("Panel_backEffect")
+	g.util.addLabelStrokeHex(nameLab,"000000",1)
+	local cData = g.databaseManager_TM.heroTitleReader:getRowById(self.initData)
+	nameLab:setText(string.format(lang("translate_1832"),cData.name))
+	local color = ccc3(g.qualityColourConst.getColourByQualityId(cData.quality))
+	nameLab:setColor(color)
+	UIEffectUtil:playArmature("zhandoushengliTX_hengfu_guang",nil,ccp(0,0),1,backPnl)
+	UIEffectUtil:playArmatureOnce("juntuanjianhseTX_lizixing",nil,ccp(0,0),9,titleImg,2)
+	UIEffectUtil:playScaleTo2( bgImg, 0,1.2, 1, 1, 13,15)
+end
+function startMotion( self )
+	UIEffectUtil:delayDoCallback(self.panel,120,function ( ... )
+		self:close()
+	end)
+	UIEffectUtil:playFadeInAndMoveBy(self.panel,0,30,0,100)
+	UIEffectUtil:playFadeOutAndMoveBy(self.panel,90,120,0,100)
+end
+function loadRes(self)
+	g.assetManager:loadRes("copy/zhandoushengliTX_hengfu_guang")
+	g.assetManager:loadRes("legion/juntuanjianhseTX_lizixing")
+end
+function removeRes(self)
+	g.assetManager:removeRes("copy/zhandoushengliTX_hengfu_guang")
+	g.assetManager:removeRes("legion/juntuanjianhseTX_lizixing")
+end
+function getName(self)
+	return g.panelNameConst_TM.heroTitleGetPanel
+end
+function clear(self)
+	g.timerManager:removeTimer(self.timer)
+	self:removeRes()
+	super.clear(self)
+end
+end)
+_R("game/game_TM/modules_TM/playerTitle/PlayerTitleGetPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+UIEffectUtil = require("ui.UIEffectUtil")
+function ctor(self, options, data)
+	super.ctor(self,options)
+if not data then self:abortCtor()return end
+	self.initData = data
+	self:loadRes()
+	self:initPanel()
+	self:setOutSideClose(true)
+end
+function initPanel(self)
+	self.typeMap = {}
+	self.panel = g.baseJsonUI:new("UI_playerTitle_titleGet")
+	self:addWidget(self.panel)
+	local bgImg = self.panel:getUIByName("Image_bg")
+	local titleImg = self.panel:getUIByName("Image_title")
+	local nameLab = self.panel:getUIByName("Label_name")
+	local timeLab = self.panel:getUIByName("Label_isInfinite")
+	local desLab = self.panel:getUIByName("Label_des")
+	local backPnl = self.panel:getUIByName("Panel_backEffect")
+	g.util.addLabelStrokeHex(nameLab,"000000",1)
+	g.util.addLabelStrokeHex(timeLab,"000000",1)
+	g.util.addLabelStrokeHex(desLab,"000000",1)
+	local cData = g.databaseManager_TM.playerTitleReader:getRowById(self.initData)
+	nameLab:setText(cData.name)
+	if cData.is_infinite == 1 then
+		timeLab:setText(lang("translate_1196"))
+	else
+		timeLab:setText(lang("ui_2189"))
+	end
+	desLab:setText(cData.des)
+	UIEffectUtil:playArmature("zhandoushengliTX_hengfu_guang",nil,ccp(0,0),1,backPnl)
+	UIEffectUtil:playArmatureOnce("juntuanjianhseTX_lizixing",nil,ccp(0,0),9,titleImg,2)
+	UIEffectUtil:playScaleTo2( bgImg, 0,1.2, 1, 1, 13,15)
+end
+function loadRes(self)
+	g.assetManager:loadRes("copy/zhandoushengliTX_hengfu_guang")
+	g.assetManager:loadRes("legion/juntuanjianhseTX_lizixing")
+end
+function removeRes(self)
+	g.assetManager:removeRes("copy/zhandoushengliTX_hengfu_guang")
+	g.assetManager:removeRes("legion/juntuanjianhseTX_lizixing")
+end
+function getName(self)
+	return g.panelNameConst_TM.playerTitleGetPanel
+end
+function clear(self)
+	self:removeRes()
+	super.clear(self)
+end
+end)

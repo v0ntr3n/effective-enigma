@@ -212,8 +212,7 @@ _record.title_quality)))a.Label_affix:setText(a._record.title_activate_attr_desc
 title_need_point)if a._record.title_need_rank then a.Label_rank:setText(a._record.title_need_rank)else a.Label_rank:setText(
 lang("ui_2017"))end end end)_R("game/modules/classicsWar/data/ClassicsFormationData",function(...)module(...,_SC
 "BindableData",_PS)ClassicsWarHeroDto=_RS"classicsWar.ClassicsWarHeroDto"teamId=nil teamCreateType=nil createTime=nil
-startTime=nil allReadyTime=nil formationMap=nil isOpenRoom=nil isChatBubble=nil isAutoFight=nil isAutoReady=nil function
-ctor(a)super.ctor(a)a:_regSc()end function _regSc(a)if a._regScTag then return end a._regScTag=true g.network:
+startTime=nil allReadyTime=nil formationMap=nil isOpenRoom=nil isChatBubble=nil isAutoFight=nil isAutoReady=nil function ctor(a)super.ctor(a)a:cleanData()a:_regSc()end function _regSc(a)if a._regScTag then return end a._regScTag=true g.network:
 regPushCallback(g.netConst.SC_CLASSICSWAR_JOIN,function(b)if a:cruIsInTeam()then a:_newHeroJoinHandler(b)end end)g.network:
 regPushCallback(g.netConst.SC_CLASSICSWAR_QUIT,function(b)a:_heroQuitHandler(b)end)g.network:regPushCallback(g.netConst.
 SC_CLASSICSWAR_READY,function(b)a:_heroReadylHandler(b)end)g.network:regPushCallback(g.netConst.SC_CLASSICSWAR_STARTMATCH,
@@ -230,8 +229,7 @@ create_time a.startTime=b.start_time a.isOpenRoom=b.is_allow==1 local c=b.member
 local f=ClassicsWarHeroDto:new()local g=tonumber(d)f:setData(e,g)a.formationMap[g]=f end end function createTeamSuccess(a,b)a
 :cleanData()a.teamCreateType=g.classicsWarConst.TEAM_TYPE_CREATE a:_freshTeamInfo(b)end function matchTeamSucces(a,b,c)a:
 cleanData()if c then a.teamCreateType=g.classicsWarConst.TEAM_TYPE_AUTOMATCH else a.teamCreateType=g.classicsWarConst.
-TEAM_TYPE_INVITE end a:_freshTeamInfo(b)end function oneKeyInviteSuccess(a,b)a:_freshTeamInfo(b)end function setSelfReady(a,b
-)local c=a:getSelfDto()c:setReady(b)end function getSelfReady(a)local b=a:getSelfDto()return b.isReady end function
+TEAM_TYPE_INVITE end a:_freshTeamInfo(b)end function oneKeyInviteSuccess(a,b)a:_freshTeamInfo(b)end function setSelfReady(a,b)local c=a:getSelfDto()if c then c:setReady(b)end end function getSelfReady(a)local b=a:getSelfDto()return b and b.isReady or false end function
 _newHeroJoinHandler(a,b)if b.ret~="ok"then return end a:_freshTeamInfo(b.team_info)local c=a:getSelfDto()sendNotification(g.
 noteConst.NOTE_CLASSICSWAR_TEAM_CHANGE)end function _heroQuitHandler(a,b)if b.ret~="ok"then return end a:_freshTeamInfo(b.
 team_info)local c=a:getSelfDto()if c==nil then a:cleanData()sendNotification(g.noteConst.NOTE_CLASSICSWAR_OUT_TEAM)return
@@ -251,10 +249,7 @@ NOTE_CLASSICSWAR_TEAM_CHAT,c)end function _kickPushHandler(a,b)local c=b.index l
 if d:isSelf()then a:cleanData()sendNotification(g.noteConst.NOTE_CLASSICSWAR_OUT_TEAM)return else sendNotification(g.
 noteConst.NOTE_CLASSICSWAR_TEAM_CHANGE)end end function changeSlotSuccess(a,b,c)local d=a.formationMap[b]local e=a.
 formationMap[c]a.formationMap[b],a.formationMap[c]=a.formationMap[c],a.formationMap[b]d:setSlotIndex(c)if e then e:
-setSlotIndex(b)end end function isTeamLeader(a)for b,c in pairs(a.formationMap)do if c.isTeamLeader and c:isSelf()then return
-true end end return false end function getFormationData(a)return a.formationMap or{}end function getSelfDto(a)for b,c in
-pairs(a.formationMap)do if c.pid==g.mainData.userdata.pid and c.serverId==g.mainData.userdata.server_id then return c end end
-end function getLeaderHeroDto(a)for b,c in pairs(a.formationMap)do if c.isTeamLeader then return c end end end end)_R(
+setSlotIndex(b)end end function isTeamLeader(a)for b,c in pairs(a.formationMap or{})do if c.isTeamLeader and c:isSelf()then return true end end return false end function getFormationData(a)return a.formationMap or{}end function getSelfDto(a)for b,c in pairs(a.formationMap or{})do if c.pid==g.mainData.userdata.pid and c.serverId==g.mainData.userdata.server_id then return c end end end function getLeaderHeroDto(a)for b,c in pairs(a.formationMap or{})do if c.isTeamLeader then return c end end end end)_R(
 "game/modules/classicsWar/fight/ClassicsWarFightHero",function(...)module(...,_SU"BaseUI",_PS)ProgressBarWithUI=require
 "ui.progressBar.ProgressBarWithUI"_B(_M,"createInstance",239)function dispose(a)g.assetManager:removeHeroRes(a.heroDto.
 motion_id)a:_removeNote()a:_removeRes()a:_removeEffectCache()super.dispose(a)end _B(_M,"_loadRes",4925,"_removeRes",4926,
@@ -506,8 +501,7 @@ addObject(CCDelayTime:create(91/60))local j=CCCallFunc:create(function()AudioEng
 runAction(CCSequence:create(i))local k=function()local b=CCArray:create()local c=CCRotateBy:create(6/60,10)local d=CCRotateBy
 :create(3/60,5)b:addObject(c)b:addObject(d)a.img_loseEffect:runAction(CCSequence:create(b))end g.uiEffectUtil:playFadeIn(a.
 img_loseEffect,91,101,k)local l=function()a:setBlackBg(true)a:setOutSideClose(true)end l()g.uiEffectUtil:delayDoCallback(a,1,
-l)local m=function()if a.dto.isAutoResult then a:close()end end g.uiEffectUtil:delayDoCallback(a,10,m)end function
-showRewardPanel(a)if a.dto.fightResult==a.dto.fight_result_win then g.moduleManager.open(g.panelNameConst.copySuccessPanel,{
+l)local m=function()if not a.dto or a.dto.isAutoResult then a:close()end end g.uiEffectUtil:delayDoCallback(a,10,m)end function showRewardPanel(a)if not a.dto then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end if a.dto.fightResult==a.dto.fight_result_win then g.moduleManager.open(g.panelNameConst.copySuccessPanel,{
 dto=a.dto.copyAccountDto})else g.moduleManager.open(g.panelNameConst.copyFailPanel,{dto=a.dto.copyAccountDto})end end end)_R(
 "game/modules/classicsWar/formation/ClassicsDragHeroSprite",function(...)module(...,_SM
 "classicsWar.formation.ClassicsFormationHeroSprite",_PS)DragManager=require("game.manager.DragManager")
@@ -840,7 +834,7 @@ Image_choose1=65 b.Image_choose3=65 b.Image_choose4=65 b.Button_plus=2 b.Button_
 2 b.Button_introduction=2 b.Button_chat=2 b.Button_team_message=2 b.Button_danmu=2 b.Button_help=2 return b end end)_R(
 "game/modules/classicsWar/panel/ClassicsWarHeroTipsPanel",function(...)module(...,_SU"BasePanel",_PS)ClassicsWarProxy=_RM
 "classicsWar.ClassicsWarProxy"function getName(a)return g.panelNameConst.classicsWarHeroTipsPanel end _B(_M,"dispose",224)
-function ctor(a,b,c)super.ctor(a,b)a._proxy=ClassicsWarProxy:ins()a._heroDto=c.heroDto a._worldPos=c.worldPos a:_initLayout()
+function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=ClassicsWarProxy:ins()a._heroDto=c.heroDto a._worldPos=c.worldPos a:_initLayout()
 a:setOutSideClose(true,true,true)end function _initLayout(a)a.panel=g.baseJsonUI:new("UI_classics_war_roomItem_pop")a:
 addWidget(a.panel)a.panel:addEvent(a:_creatEventTb())a.panel:addTouchBeginSoundMap(a:_creatEventSoundTb())a.Image_tips=a.
 panel:getUIByName("Image_tips")if a._worldPos then local b=a.Image_tips:getParent():convertToNodeSpace(a._worldPos)a.

@@ -44,7 +44,7 @@ LessTimeLabelAdapter=require("ui.LessTimeLabelAdapter")SuperMapMapProxy=require(
 "ui.ListViewWithBaseCellAdapter")SuperMapClickBuildingCell_1=require(
 "game.modules.superMapEmper.mapView.cells.SuperMapClickBuildingCell_1")SuperMapClickBuildingCell_2=require(
 "game.modules.superMapEmper.mapView.cells.SuperMapClickBuildingCell_2")function ctor(self,options,data)super.ctor(self,
-options,data)self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,
+options,data) if not data then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,
 true,true)sendNotification(g.superMapEmperConst.CC_HIDE_MAP_ITEMS,false)end function addNoter(self)regNotification(g.
 superMapEmperConst.CC_PUSH_BUILD_GUILD_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapEmperConst.
 CC_PUSH_USER_STATE_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapEmperConst.CC_PUSH_BUILD_BATTLE_BEGIN,self.
@@ -186,7 +186,7 @@ seeall("ui.BasePanel"),package.seeall)LessTimeLabelAdapter=require("ui.LessTimeL
 "game.modules.superMapEmper.mapView.cells.SuperMapClickBuildingCell1_2")SuperMapClickBuildingCell_2=require(
 "game.modules.superMapEmper.mapView.cells.SuperMapClickBuildingCell2_2")SuperMapClickBuildingNpcCell=require(
 "game.modules.superMapEmper.mapView.cells.SuperMapClickBuildingNpcCell")function ctor(self,options,data)super.ctor(self,
-options,data)self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,
+options,data) if not data then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,
 true,true)sendNotification(g.superMapEmperConst.CC_HIDE_MAP_ITEMS,false)end function addNoter(self)regNotification(g.
 superMapEmperConst.CC_PUSH_BUILD_GUILD_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapEmperConst.
 CC_PUSH_USER_STATE_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapEmperConst.CC_PUSH_USER_GEMNUM_CHANGE,self.

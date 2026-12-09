@@ -13,7 +13,7 @@ _panel_effect_unlock,nil,function(...)a.proxy:csUnlockFashion(6,a.data.id,functi
 .data.active_reward,false)g.moduleManager.open(g.panelNameConst_TM.gainItemListInfoPanel,a.data.active_reward)end)end)else g.
 alertSuspend:showAlert(lang("translate_4281"))end end end)_R("game/game_TM/modules_TM/collection/CollectionDetail2",function(
 ...)module(...,_SU"BasePanel",_PS)GodAnimalArmatureView=_RM"godAnimal.component.GodAnimalArmatureView"function ctor(a,b,c)
-super.ctor(a)a.data=c a:initlayout()a:setBlackBg(false)a:updateGodAnimalInfo()a:refreshGodAnimalUI()end function initlayout(a
+super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.data=c a:initlayout()a:setBlackBg(false)a:updateGodAnimalInfo()a:refreshGodAnimalUI()end function initlayout(a
 )a.layout=g.baseJsonUI:new("UI_collection_detail2")a:addWidget(a.layout)a._panel_lh=a.layout:getUIByName("Panel_lh")a.
 _panel_lh:setScale(0.75)a.layout:addEvent(a:createEventTable())a.layout:addTouchBeginSoundMap(a:createTabSound())a.
 _label_content=a.layout:getUIByName("Label_content")g.util.addLabelStrokeHex(a._label_content,"000000")end _BT(_M,

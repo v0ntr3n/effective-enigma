@@ -1,11 +1,11 @@
 local S=require("packs.init").S;S[2]=S[2]or function(a)end S[3751]=function(a,b)local c=function(a,c)b(a)end g.network:
 sendMsg(g.netConst.SC_UNIFY_WORLD_CHATMESSAGE,c)end S[3752]=function(a,b,c)g.network:sendMsg(b,function(b,c)a:
-onGetOtherPositionInfo(b,c)end,c)end S[3753]=function(a,b,c)super.ctor(a)a.proxy=WorldTeamProxy:ins()a:initLayout()a:
+onGetOtherPositionInfo(b,c)end,c)end S[3753]=function(a,b,c)super.ctor(a)a.proxy=WorldTeamProxy:ins()if not a.proxy.teamInfo or not a.proxy.worldTeamConfig then if a.abortCtor then a:abortCtor()end return end a:initLayout()a:
 setOutSideClose(true)end S[3754]=function(a,b,c)super.ctor(a)a:initLayout()a:init()a:setAllStar()a:regNote()end S[3755]=
-function(a,b,c)super.ctor(a,b)a:initLayout(c)a:_initData(c)a:setOutSideClose(true)end S[3756]=function(a,b,c)super.ctor(
-a,b,c)a._dataClass=g.mainData.cleanBattleBossData a._type=c.typeId end S[3757]=function(a,b,c)super.ctor(a,b,c)a.args=c
-a:initLayout()a:setOutSideClose(true)end S[3758]=function(a,b,c)super.ctor(a,b,c)a.arm=c a:initLayout()a:
-setOutSideClose(true)end S[3759]=function(a,b,c)super.ctor(a,b,c)a.heroInfo=c a:initLayout()a:setOutSideClose(true)end S
+function(a,b,c)super.ctor(a,b)if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:initLayout(c)a:_initData(c)a:setOutSideClose(true)end S[3756]=function(a,b,c)super.ctor(
+a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._dataClass=g.mainData.cleanBattleBossData a._type=c.typeId end S[3757]=function(a,b,c)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.args=c
+a:initLayout()a:setOutSideClose(true)end S[3758]=function(a,b,c)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=c a:initLayout()a:
+setOutSideClose(true)end S[3759]=function(a,b,c)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.heroInfo=c a:initLayout()a:setOutSideClose(true)end S
 [3760]=function(a,b,c)super.setData(a,b,c)a._data=b a._is_max_num=nil a:updateCell(b)end S[3761]=function(a,b,c)super.
 setData(a,b,c)a._data=b a._is_select=false a:updateCell(b)end S[3762]=function(a,b,c)super.setData(a,b,c)a._data=b a:
 updateCell(b)a:setUserHead()end S[3763]=function(a,b,c)table.sort(c,BingFuUtil.sortItem2)local d=c[1]return BingFuUtil.
@@ -79,10 +79,10 @@ _successSprite:getParent()then a._successSprite:removeFromParentAndCleanup(true)
 (a)if a:getQualityState()==1 then return a:getRedGift()elseif a:getQualityState()==2 then return a:getGoldGift()end end
 S[3828]=function(a)if g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_270,true)then g.moduleManager.open(
 g.panelNameConst.greatSealPanel)end end S[3829]=function(a)local b=FormationUtil:getPositionRpState()for c,d in ipairs(b
-)do if(d==true)then return d end end return false end S[3830]=function(a)local b=a._proxy:getInfoData()local c=b[
+)do if(d==true)then return d end end return false end S[3830]=function(a)local b=a._proxy:getInfoData()if not b then return end local c=b[
 "leader_name"]if a._lb_guild_leader then a._lb_guild_leader:setText(c)end end S[3831]=function(a)local b=a._proxy:
-getInfoData()local c=b["post"]if a._lb_notice then a._lb_notice:setText(c)end end S[3832]=function(a)local b=a._proxy:
-getInfoData()local c=b["post"]if a._lb_post then a._lb_post:setText(c)end end S[3833]=function(a)local b=function()a.
+getInfoData()if not b then return end local c=b["post"]if a._lb_notice then a._lb_notice:setText(c)end end S[3832]=function(a)local b=a._proxy:
+getInfoData()if not b then return end local c=b["post"]if a._lb_post then a._lb_post:setText(c)end end S[3833]=function(a)local b=function()a.
 isStart=true a:close()end a._proxy:departTreasureCart(a.ready_treasure_cart.cart_id,b)end S[3834]=function(a)local b={}b
 ["Button_confirm"]=2 b["Button_cancel"]=2 b["Button_reduce"]=64 b["Button_add"]=64 return b end S[3835]=function(a)local
 b={}b["Button_exit"]=4 b["Button_huoqu"]=2 b["Button_qiehuan"]=2 b["Button_tujian"]=2 return b end S[3836]=function(a)
@@ -112,8 +112,8 @@ g.timeUtil:getDayTimeStringBySecond(b,true)local d=string.format(lang("translate
 a,b)local c=tonumber(b.gid)local d=a:getBagByGid(c)d[c]=b a.bagItemTbAdd=true end S[3862]=function(a,b)local c=#b if(c>0
 )then local d=math.random(1,c)return b[d]end end S[3863]=function(a,b,c)a._listViewAdapter:selectedIndex(b)a.
 _listViewAdapter:jumpToIndex(b)a._chapterId=c:getData().id end S[3864]=function(a,b,c)a.label_att_name:setVisible(not b)
-a.label_att_num:setVisible(not b)a.label_att_per:setVisible(not b)end S[3865]=function(a,b,c)super.ctor(a)a.data=c a:
-initLayout()a:setOutSideClose(true)a:addDataToUI()end S[3866]=function(a,b,c)super.ctor(a,b)a.data=c a.proxy=
+a.label_att_num:setVisible(not b)a.label_att_per:setVisible(not b)end S[3865]=function(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.data=c a:
+initLayout()a:setOutSideClose(true)a:addDataToUI()end S[3866]=function(a,b,c)super.ctor(a,b)if type(c)~="table"then if a.abortCtor then a:abortCtor()end return end a.data=c a.proxy=
 EquipmentStoreProxy:ins()a:dataReady()end S[3867]=function(a,b,c)super.setData(a,b)a._data=b.reward a.isRewardRec=b.
 isRewardRec a:initCell()end S[3868]=function(a,b,c)for d,e in ipairs(b)do if c<e[1]then return e[2]end end return 0 end
 S[3869]=function(a,b,c)if b:hasIncreaseGold()then return a:getVipPrice(b,c)else return a:getPrice(b,c)end end S[3870]=
@@ -222,7 +222,7 @@ function(a,b)if b~=nil and type(b)=="number"then a._curPage=b end a._proxy:getRa
 function(a,b)local c=a._entityBatchManager:getAllEntities()for d,e in pairs(c)do if e then e:refreshInfoUI()end end end
 S[3959]=function(a,b)local c=a[string.format("slot_%s",b)]if(c:isOpen())then a.onTouchPosition(b)end end S[3960]=
 function(a,b,c)a.builderEffectCpt:onMapScaling(b,c)sendNotification(g.superMapConst.CC_NOTE_MAP_SCALE,{oldSca=b,newSca=c
-})end S[3961]=function(a,b,c)super.ctor(a,b)a.initData=c a:loadRes()a:initPanel()a:setBlackBg()end S[3962]=function(a,b,
+})end S[3961]=function(a,b,c)super.ctor(a,b)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.initData=c a:loadRes()a:initPanel()a:setBlackBg()end S[3962]=function(a,b,
 c)if b==1 then a:getRankUserData(c)elseif b==2 then a:getRankResultData(c)elseif b==3 then end end S[3963]=function(a,b,
 c)if c==TOUCH_EVENT_ENDED and a.proxy.tabIndex~=a.data then sendNotification(g.noteConst.RANKLIST_SELECT_TAB,a.data)end
 end S[3964]=function(a,b,c)local d=0 for e,f in ipairs(b)do if f<=c then d=d+1 end end return d end S[3965]=function(a,b
@@ -293,8 +293,7 @@ bagGuidePanel,{type="item",data=c})end S[4019]=function(a,b)local c=b.data if a.
 else return c end end return c end S[4021]=function(a,b)local c=86400 local d=g.timeManager:getServerTime()local e=g.
 timeUtil:getToday0AmTimeStamp(d)return e+b*c end S[4022]=function(a,b)local c={}for d,e in pairs(a:getBagMapByBagType(b)
 )do table.insert(c,e)end return c end S[4023]=function(a,b)local c={}local d=a:getTidByHeroId(b);if d then c=a:
-getDirectInfoById(d)return c end return c end S[4024]=function(a,b,c)super.ctor(a,b)if not c then Logger.showFatal(
-"未传说明数据")end a.initData=c a:_initLayout()end S[4025]=function(a,b,c)super.ctor(a,b,c)a._callback=c.callback a._index=c.
+getDirectInfoById(d)return c end return c end S[4024]=function(a,b,c)super.ctor(a,b)if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.initData=c a:_initLayout()end S[4025]=function(a,b,c)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._callback=c.callback a._index=c.
 index a:_initLayout()end S[4026]=function(a,b,c)super.ctor(a,b,c)a._proxy=LegionCopyProxy:ins()a._chapter_id=c a:
 dataReady()end S[4027]=function(a,b,c)super.setData(a,b)a.index=c a.data=b a.lb_page:setText(tostring(c))end S[4028]=
 function(a,b,c)super.setData(a,b,c)a._data=g.mainData.greatSealData.greatSealMap[b]a:setStatus()end S[4029]=function(a,b
@@ -479,7 +478,7 @@ end S[4168]=function(a)if a._index==1 then a.tabButtons:setDefaultSelect(a.btnSo
 setDefaultSelect(a.btnSoulFragment)end end S[4169]=function(a)if a._index==1 then a.tabButtons:setDefaultSelect(a.
 btnTreasure)elseif a._index==2 then a.tabButtons:setDefaultSelect(a.btnTreasureFragment)end end S[4170]=function(a)if a.
 _isSelect==false then a._isSelect=true a.img_choose:setVisible(true)else a._isSelect=false a.img_choose:setVisible(false
-)end end S[4171]=function(a)if a.data.maxskill then local b=g.databaseManager.skillReader:getRowById(a.data.maxskill)a.
+)end end S[4171]=function(a)if a.data and a.data.maxskill then local b=g.databaseManager.skillReader:getRowById(a.data.maxskill)a.
 _label_content:setText(b.desc)end end S[4172]=function(a)if a.devilBoss then for b,c in ipairs(a.devilBoss)do c:dispose(
 )c:removeFromParentAndCleanup(true)end end a.devilBoss=nil end S[4173]=S[2]S[4174]=function(a)if a.item.dbItem.quality>=
 g.itemQualityConst.ITEN_QUALITY_DARK_GOLD and g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_182)then
@@ -541,7 +540,7 @@ slotClear()end end S[4221]=function(a,b)local c=g.databaseManager.currentConfigR
 ipairs(c)do if e==b then return true end end return false end S[4222]=function(a,b)local c=g.timeManager:getServerTime()
 local d=os.date("%w",c)return(tonumber(d)==tonumber(b))end S[4223]=function(a,b)local c=function()if b then b()end a:
 close()end g.util:performWithDelay(a.panel,c,2.5)end S[4224]=function(a,b,c)super.ctor(a)a.proxy=ActPhotoProxy:ins()a.
-proxy:checkDataAvialable(function()a:dataReady()end)end S[4225]=function(a,b,c)super.ctor(a,b,c)a.args=c a:initLayout()a
+proxy:checkDataAvialable(function()a:dataReady()end)end S[4225]=function(a,b,c)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.args=c a:initLayout()a
 :_initButtons()a:setOutSideClose(true)end S[4226]=function(a,b,c)super.setData(a,b,c)a.rankIndex=c a:_refreshContent()a.
 _listViewAdapter:resetData(b["reward"])end S[4227]=function(a,b,c)local d=BaseCountryIcon:new()d:setAnchorPoint(ccp(0,0)
 )b:addChild(d)d:setIdOf3Icon(c)end S[4228]=function(a,b,c)local d=a.heroWashConfig["lucky_reward_limit"..b][c]local e=g.
@@ -651,8 +650,8 @@ onGetRecommendFriendList(c,d,b)end g.network:sendMsg(g.netConst.CS_FRIEND_GETREC
 a,b)local c=function(c,d)a:onRefuseAllFriend(c,d,b)end g.network:sendMsg(g.netConst.CS_FRIEND_REFUSE_ALL_FRIEND,c)end S[
 4312]=function(a,b)local c={}c[1]="country_1"c[2]="country_2"c[3]="country_3"c[4]="country_4"return c[b]end S[4313]=
 function(a,b,c)g.network:sendMsg("exchange.composeGem",function(b,d)a:onComposeGem(b,d,c)end,{b,1})end S[4314]=function(
-a,b,c)super.ctor(a,b)a.initData=c a:initHeroInfo()a.itemList=a.heroUnionEncourageInfo.expItemList a:initPanel()end S[
-4315]=function(a,b,c)super.ctor(a,b,c)a.data=c a:initlayout()a:setData(c)a:setOutSideClose(true)end S[4316]=function(a,b
+a,b,c)super.ctor(a,b)if not c then if a.abortCtor then a:abortCtor()end return end a.initData=c a:initHeroInfo()if not a.heroUnionEncourageInfo then if a.abortCtor then a:abortCtor()end return end a.itemList=a.heroUnionEncourageInfo.expItemList a:initPanel()end S[
+4315]=function(a,b,c)super.ctor(a,b,c)if not c then if a.abortCtor then a:abortCtor()end return end a.data=c a:initlayout()a:setData(c)a:setOutSideClose(true)end S[4316]=function(a,b
 ,c)super.setData(a,b)a.tabIndex=c local d=a.tabName[a.tabIndex]a.cellBtn:setTitleText(d)end S[4317]=function(a,b,c)super
 .setData(a,b,c)a.contentIndex=c a.rankIndex=b.rank a:_refreshContent()a:refreshContent()end S[4318]=function(a,b,c)super
 .setData(a,b,c)a.nameLab:setText(b.name)a.selectImg:setVisible(a.data.bSelect)end S[4319]=function(a,b,c)for d,e in

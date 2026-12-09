@@ -1,6 +1,6 @@
 local _P=require("packs.init")local _R=_P.r local _B=_P.b local _PS=package.seeall local _SM=_P.sm local _SU=_P.su local _SC=
 _P.sc local _RM=_P.rm _R("game/modules/openBox/OpenBoxGoldBuyTipsPanel",function(...)module(...,_SU"BasePanel",_PS)
-OpenBoxProxy=_RM"openBox.OpenBoxProxy"function ctor(a,b,c)a.proxy=OpenBoxProxy:ins()a.specialID=c["specialID"]a.buyItemId=c[
+OpenBoxProxy=_RM"openBox.OpenBoxProxy"function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=OpenBoxProxy:ins()a.specialID=c["specialID"]a.buyItemId=c[
 "buyItemId"]a.buyNum=c["buyNum"]a.fn=c["fn"]super.ctor(a,b,c)a:initlayout()a:setData()a:setOutSideClose(true)end function
 initlayout(a)a.panel=g.baseJsonUI:new("UI_openBoxHint")a.Label_title=a.panel:getUIByName("Label_title")a.Label_tips2=a.panel:
 getUIByName("Label_tips2")a.Label_price=a.panel:getUIByName("Label_price")a.Label_keyNum=a.panel:getUIByName("Label_keyNum")a
@@ -24,7 +24,7 @@ priceTypeConst.TIPS_TYPE_CLICK,true,true)a:addChild(c)c:setPosition(ccp(35,0))en
 OpenBoxProxy=_RM"openBox.OpenBoxProxy"GoldShopProxy=_RM"shop.goldShop.GoldShopProxy"wupinhuode_baoguang_1=
 "gainItem/wupinhuode_baoguang_1"wupinhuode_wupindonghua_1="gainItem/wupinhuode_wupindonghua_1"xingyunbx_dakai_1=
 "common/xingyunbx_dakai_1"xingyunbx_dakai_2="common/xingyunbx_dakai_2"xingyunbx_dakai_D="common/xingyunbx_dakai_D"
-OpenBoxItemCell=_RM"openBox.OpenBoxItemCell"function ctor(a,b,c)a.specialID=c.id a.delayOpen=000 super.ctor(a,b,c.items)a.
+OpenBoxItemCell=_RM"openBox.OpenBoxItemCell"function ctor(a,b,c)if type(c)~="table"then super.ctor(a,b)a:abortCtor()return end a.specialID=c.id a.delayOpen=000 super.ctor(a,b,c.items) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 proxy=OpenBoxProxy:ins()a.proxy:checkDataAvialable(function(...)a:init()end)end function init(a)a:setOpenBoxPanel()a:
 addNoter()end function addNoter(a)if hasNotification(g.noteConst.BAG_DATA_CHANGE,a)==false then regNotification(g.noteConst.
 BAG_DATA_CHANGE,a._refresh,a)end end _B(_M,"removeNoter",2824)function _initLayout(a)a._ui=g.baseJsonUI:new
@@ -122,7 +122,7 @@ shopGoldData.shopItemsMap)do if d.itemData.templateId==b then return d end end r
 a:addNoter()a:initLayout()a:setPanelData()a:initResources()end _B(_M,"initResources",2898)function addNoter(a)if
 hasNotification(g.noteConst.BAG_DATA_CHANGE,a)==false then regNotification(g.noteConst.BAG_DATA_CHANGE,a._refreshLabel,a)end
 end _B(_M,"removeNoter",2824)function _refreshLabel(a,b)a.proxy:initBagItemNum()a:setPanelData()a.proxy:clearRpState()end
-function initLayout(a)a.panel=g.baseJsonUI:new"UI_openBox"a.img_box1=a.panel:getUIByName"Image_box1"a.img_box2=a.panel:
+function initLayout(a)a.panel=g.baseJsonUI:new"UI_openBox"for _,bn in ipairs({"Image_buttonBg1","Image_buttonBg2"})do local bw=a.panel:getWidgetByName(bn)if bw and bw.setScale9Enabled then bw:setScale9Enabled(true)end end a.img_box1=a.panel:getUIByName"Image_box1"a.img_box2=a.panel:
 getUIByName"Image_box2"a.Label_tips1=a.panel:getUIByName"Label_tips1"a.Label_num=a.panel:getUIByName"Label_num"a.Label_tips2=
 a.panel:getUIByName"Label_tips2"a.Label_tips3=a.panel:getUIByName"Label_tips3"a.Label_tips4=a.panel:getUIByName"Label_tips4"a
 .Image_key1=a.panel:getUIByName"Image_key1"a.Image_key2=a.panel:getUIByName"Image_key2"a.Image_gold1=a.panel:getUIByName
@@ -235,3 +235,109 @@ insert(j,u)end end if d then d(e)end g.moduleManager.open(g.panelNameConst.openB
 boxOpenData[h]["open_times"]})end function clearRpState(a)sendNotification(g.noteConst.NOTE_OPEN_BOX_RED_STATE)end function
 checkShowRedPoint(a)if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_54)then return false end for b,c in
 ipairs(a.boxData)do local d=c["key_id"]if a.itemNumTab[d]>0 then return true end end return false end end)
+
+_R("game/modules/openBox/OpenBoxBuyKeyPopupPanel",function(...)
+module(... , seeall("game.modules.shop.BaseShopBuyPanel") , package.seeall)
+GoldShopProxy = require("game.modules.shop.goldShop.GoldShopProxy")
+OpenBoxProxy = require("game.modules.openBox.OpenBoxProxy")
+function ctor(self,options, args)
+super.ctor(self,options, args) if type(args)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end
+self.needNum= args.num
+self.cbfn = args.fun
+self.boxId = args.boxId
+self.itemId = args.id
+self.proxy = GoldShopProxy:ins()
+self.proxy:checkDataAvialable(function(...)
+local isExist = false
+for _, shopItem in pairs(g.mainData.shopGoldData.shopItemsMap) do
+if shopItem.itemData.templateId == self.itemId then
+self.currentItem = shopItem
+isExist = true
+break
+end
+end
+if not isExist then Logger.showFatal("钻石商店没有该物品id"..self.itemId) end
+self.proxy.currentItem = self.currentItem
+self:init()
+end)
+end
+function init(self)
+self:initlayout()
+self:initData()
+end
+function initlayout(self)
+self.panel = g.baseJsonUI:new("UI_openBoxConfirm")
+self.label_title = self.panel:getUIByName("Label_title")
+self.label_tips = self.panel:getUIByName("Label_tips")
+self.label_tips2 = self.panel:getUIByName("Label_tips2")
+self.panel_key = self.panel:getUIByName("Panel_key")
+self.label_keyNum = self.panel:getUIByName("Label_keyNum")
+self.label_tips3 = self.panel:getUIByName("Label_tips3")
+self.label_num2 = self.panel:getUIByName("Label_num2")
+self.label_tips4 = self.panel:getUIByName("Label_tips4")
+self.label_tips5 = self.panel:getUIByName("Label_tips5")
+self.button_cancel = self.panel:getUIByName("Button_cancel")
+self.button_buy = self.panel:getUIByName("Button_buy")
+self.label_price = self.panel:getUIByName("Label_price")
+self.button_cancel:enableTitleStroke(ccc3(0x5c, 0x33, 0x20), 2, true)
+self.button_buy:enableTitleStroke(ccc3(0x5c, 0x33, 0x20), 2, true)
+g.util.addLabelStroke(self.label_price, ccc3(0x5c, 0x33, 0x20))
+self.panel:addEvent(self:createTabEvent())
+self.panel:addTouchBeginSoundMap(self:createTabSound())
+self.button_buy:setTitleOffsetPosition(ccp(-35,0))
+self:setOutSideClose(true)
+self:addWidget(self.panel)
+local tab = {}
+tab[33002] = "openBox_key1"
+tab[33003] = "openBox_key2"
+local iconPath = string.format("%sopenBox/%s.png",g.resPathConst.UiSource,tab[self.itemId])
+self.icon = ImageView:create()
+self.icon:setAnchorPoint(CCPoint(0,0))
+self.icon:loadTexture(iconPath)
+self.icon:setPosition(ccp(0,0))
+self.panel_key:addChild(self.icon)
+end
+function initData(self)
+self.openBoxProxy = OpenBoxProxy:ins()
+self.num  = 1
+if self.currentItem:getCanBuyNum() < self.needNum then
+self.num  = self.currentItem:getCanBuyNum()
+else
+self.num  = self.needNum
+end
+self.label_keyNum:setText(string.format("X%s",self.num))
+self.label_num2:setText(self.currentItem:getCanBuyNum())
+self.price_totle ,self.red = self:getPriceStatus(self.currentItem,self.num)
+self.label_price:setText(self.price_totle)
+end
+function createTabEvent(self)
+local tab = {}
+tab["Button_buy"] = function() self:shopBuy() end
+tab["Button_cancel"] = function() self:close() end
+return tab
+end
+function createTabSound(self)
+local tab = {}
+tab["Button_cancel"] = g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_buy"] = g.soundConst.SOUND_UI_NORMAL_CLICK
+return tab
+end
+function shopBuy(self)
+if self.currentItem:getCanBuyNum() <=0 then
+g.moduleManager.open(g.panelNameConst.vipNotEnoughPanel, {tip1 = lang("openBox_1"), tip2 = lang("openBox_2")})
+return end
+if not g.spendManager:checkIsEnoughByFixSingleData({g.priceTypeConst.GOLD,self.price_totle},true) then
+return
+end
+local fun = function(num) self.currentItem:updateStatus(num) if self.cbfn then self.cbfn() end self:close() end
+self.openBoxProxy:openRandgiftBoxByGold(self.itemId,self.num,fun,self.price_totle,self.boxId)
+end
+function getName(self)
+return g.panelNameConst.actBuyKeyPopupPanel
+end
+function dispose(self)
+self.proxy = nil
+self.icon = nil
+super.dispose(self)
+end
+end)

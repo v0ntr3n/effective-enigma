@@ -15,7 +15,7 @@ string.format("image_point%s",f)]local m=a[string.format("image_add%s",f)]local 
 getName(n)local p=HeroPillUtil:getFinalAttrByKey(a.attr_before,n)local q=HeroPillUtil:getFinalAttrByKey(a.attr_after,n)if p
 then local r=p local s=q h:setText(o)i:setText(r)j:setText(s)k:setText(0)a.attr_add[f]=s-r l:setVisible(true)m:setVisible(
 true)else h:setText("")i:setText("")j:setText("")k:setText("")l:setVisible(false)m:setVisible(false)end end end function
-close(a)a._closeCb()super.close(a)end function getName(a)return g.panelNameConst.heroPillOkPanel end end)_R(
+close(a)if a._closeCb then a._closeCb()end super.close(a)end function getName(a)return g.panelNameConst.heroPillOkPanel end end)_R(
 "game/modules/heroPill/main/HeroPillPanel",function(...)module(...,_SU"BasePanel",_PS)HeroPillProxy=_RM
 "heroPill.main.HeroPillProxy"PillSlotCell=_RM"heroPill.main.component.PillSlotCell"HeroPillUtil=_RM
 "heroPill.main.HeroPillUtil"PillLevelItem=_RM"heroPill.main.component.PillLevelItem"HeroPillRotateItem=_RM
@@ -31,7 +31,7 @@ assetManager:loadRes"common/UI_shenqibaoshixiangqianiTX_xunhuan"g.assetManager:l
 assetManager:loadRes"common/liantiTX_dazuo"g.assetManager:loadRes"heroStar/tishidianliang"end function removeRes(a)g.
 assetManager:removeRes"common/UI_shenqibaoshixiangqianiTX_baodian"g.assetManager:removeRes
 "common/UI_shenqibaoshixiangqianiTX_xunhuan"g.assetManager:removeRes"common/UI_renwushengjinTX_xingxing"g.assetManager:
-removeRes"common/liantiTX_dazuo"g.assetManager:removeRes"heroStar/tishidianliang"end function ctor(a,b,c)super.ctor(a,b,c)a.
+removeRes"common/liantiTX_dazuo"g.assetManager:removeRes"heroStar/tishidianliang"end function ctor(a,b,c)super.ctor(a,b,c)if type(c)~="table"then a:abortCtor()return end a.
 heroInfo=c a.select_level=a.heroInfo.pill_level+1 a._proxy=HeroPillProxy:ins()a._proxy:checkDataAvialable(function(...)a:
 dataReady()end)end function dataReady(a)a:regNote()a:loadRes()a:initLayout()a:addResourceUI()a:updateLevelItem()a:
 updateListView()a:updateValue()a:updatePillMaxShow()end function initLayout(a)a._panel=g.baseJsonUI:new"UI_pill_main"a:
@@ -270,7 +270,7 @@ getRowById(f)local i=h["cost_item"][e]local j=i[1]local k=i[2]local l=g.itemFact
 do local o=n[1]local p=n[2]*k a:_addValue(o,p,c)end end return c end end)_R(
 "game/modules/heroPill/main/component/PillAddPanel",function(...)module(...,_SU"BasePanel",_PS)HeroPillProxy=_RM
 "heroPill.main.HeroPillProxy"function dispose(a)a._proxy=nil a.pillSlotItem=nil a.heroInfo=nil a.pillItem=nil super.dispose(a
-)end function ctor(a,b,c)super.ctor(a,b,c)a._proxy=HeroPillProxy:ins()a.pillSlotItem=c["pillSlotItem"]a.heroInfo=c["heroInfo"
+)end function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=HeroPillProxy:ins()a.pillSlotItem=c["pillSlotItem"]a.heroInfo=c["heroInfo"
 ]a.isShow=c["isShow"]a.pillItem=a.pillSlotItem.pillInfo a:initLayout()a:setLayoutData()end function initLayout(a)a._panel=g.
 baseJsonUI:new("UI_pill_item")a:addWidget(a._panel)a.lb_attr=a._panel:getUIByName("Label_attr")a.lb_des=a._panel:getUIByName(
 "Label_des")a.lb_name=a._panel:getUIByName("Label_name")a.lb_num=a._panel:getUIByName("Label_number")a.img_icon=a._panel:
@@ -346,7 +346,7 @@ PillGuildUI=_RM"heroPill.main.component.PillGuildUI"HeroPillProxy=_RM"heroPill.m
 onBagChange,a)regNotification(g.noteConst.NOTE_PILL_MATERIAL_SELECT,a.onMaterialSelect,a)regNotification(g.noteConst.
 BAG_GUIDE_CLOSE,a.close,a)end function removeNote(a)removeNotification(g.noteConst.NOTE_PILL_MATERIAL_SELECT,a
 )removeNotification(g.noteConst.BAG_DATA_CHANGE,a)removeNotification(g.noteConst.BAG_GUIDE_CLOSE,a)end function ctor(a,b,c)
-super.ctor(a,b,c)a._proxy=HeroPillProxy:ins()c=type(c)=="table"and c or{}a.pillSlotItem=c["pillSlotItem"]a.heroInfo=c[
+super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=HeroPillProxy:ins()c=type(c)=="table"and c or{}a.pillSlotItem=c["pillSlotItem"]a.heroInfo=c[
 "heroInfo"]a.pillItem=c["pillItem"]or(a.pillSlotItem and a.pillSlotItem.pillInfo)a.state=c["state"]a:initGuildButtons()a:
 regNote()a:initLayout()a:initListView()a:setLayoutData()a:setState(a.pillItem,a.state)a:setAddButtonState()end function
 initLayout(a)a._panel=g.baseJsonUI:new("UI_pill_item_big")a:addWidget(a._panel)a.lb_attr=a._panel:getUIByName("Label_attr")a.
@@ -398,7 +398,7 @@ lb_copyName=a.panel:getUIByName("Label_battleName")a.img_lock=a.panel:getUIByNam
 function setIcon(a)super.setIcon(a)a.icon:setSize(CCSize(60,60))end end)_R(
 "game/modules/heroPill/main/component/PillGuildPanel",function(...)module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=
 _RU"ListViewWithBaseCellAdapter"LinkDto=_RS"link.LinkDto"BagGuideCell=_RM"bag.components.bagGuide.BagGuideCell"PillCopyProxy=
-_RM("pillCopy.PillCopyProxy"):ins()function ctor(a,b,c)super.ctor(a,b,c)a.pillItem=c.pillItem a:regNote()a:_initLayout()end
+_RM("pillCopy.PillCopyProxy"):ins()function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.pillItem=c.pillItem a:regNote()a:_initLayout()end
 _B(_M,"regNote",3482,"removeNote",2825)function _initLayout(a)a.panel=g.baseJsonUI:new("UI_guide_panel")a.listview=a.panel:
 getUIByName("ListView_show")a.lb_name=a.panel:getUIByName("Label_name")a.img_icon=a.panel:getUIByName("Image_icon")a.lb_have=
 a.panel:getUIByName("Label_ownNum")a._oneKeySweepBtn=a.panel:getUIByName("Button_yijian")a._oneKeyResetBtn=a.panel:
@@ -436,7 +436,7 @@ create("tishidianliang")a._icon_armature:setPosition(k)a._panel:addNode(a._icon_
 getAnimation()l:setSpeedScale(0.5)l:playWithIndex(0,-1,-1,1)end end _B(_M,"setImageBallGray",4218,"createInstance",239)end
 )_R("game/modules/heroPill/main/component/PillRankShowPanel",function(...)module(...,_SU"BasePanel",_PS)PillAttrItemAttr=_RM
 "heroPill.main.component.PillAttrItemAttr"PillAttrItemGift=_RM"heroPill.main.component.PillAttrItemGift"_B(_M,"dispose",224)
-function ctor(a,b,c)super.ctor(a,b,c)a.rank=c.rank a.heroInfo=c.heroInfo a:_initLayout()end function _initLayout(a)a.panel=g.
+function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.rank=c.rank a.heroInfo=c.heroInfo a:_initLayout()end function _initLayout(a)a.panel=g.
 baseJsonUI:new("UI_pill_check")a:addWidget(a.panel)a.listView=a.panel:getUIByName("ListView_tupodesc")a.lb_title=a.panel:
 getUIByName("Label_title")a:setOutSideClose(true)a.lb_title:setText(lang("translate_2066"))local b=PillAttrItemAttr:new()b:
 setData(a.heroInfo,a.rank)a.listView:pushBackCustomItem(b)local c=a.heroInfo.heroAttrInfo.pill_giftMap[a.rank]local d=

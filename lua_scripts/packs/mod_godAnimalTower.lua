@@ -78,7 +78,7 @@ currentConfigReader:getRowById(1)local e=(d and d.godAnimalTower_skip_viplevel)o
 (d,e)a:onSetIsSkip(d,e,b,c)end,{b})end function onSetIsSkip(a,b,c,d,e)if b=="ok"then g.mainData.godAnimalTowerData.is_skip=d
 if e then e()end end end function checkIsOver(a)local b=a:getCurrentLayer()local c=a:checkNextLayer(b+1)and b<g.
 databaseManager.godAnimalTowerConfigReader:getMaxLayer()local d=a:getCanOpenTimesByLayer(b)return not(d>0 or c)end
-ATTACK_TYPE_LINE={{1,4,7,10},{2,5,8,11},{3,6,9,12}}function getSweepNpcPosByType(a,b)for c,d in ipairs(ATTACK_TYPE_LINE[b])do
+ATTACK_TYPE_LINE={{1,4,7,10},{2,5,8,11},{3,6,9,12}}function getSweepNpcPosByType(a,b)for c,d in ipairs(ATTACK_TYPE_LINE[b]or{})do
 if a:checkNPCPassByLayerAndPos(a:getCurrentLayer(),d)==false then return d end end end function getSweepState(a,b,c,d)local e
 =a:getCurrentLayer()local f=a:getSweepNpcPosByType(b)if f then return GodAnimalTowerConst.STATE_1,f else if a:checkGainBox(e)
 then if c<d then return GodAnimalTowerConst.STATE_2 else if a:checkNextLayer(e+1)and e<g.databaseManager.
@@ -247,7 +247,7 @@ tolua.isnull(a)or not a._stronghLayer then return end return c(a,b)end local d=d
 true if a._resourcesUI and a._resourcesUI.dispose then pcall(a._resourcesUI.dispose,a._resourcesUI)a._resourcesUI=nil end
 return d(a,...)end end end end,true)_R("game/modules/godAnimalTower/component/GodAnimalManPanel",function(...)module(...,_SU
 "BasePanel",_PS)GodAnimalTowerProxy=_RM"godAnimalTower.GodAnimalTowerProxy"GodAnimalItemIcon=_RS"itemIcon.GodAnimalItemIcon"
-BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"HeroIconInfo=_RS"heroIcon.HeroIconInfo"function ctor(a,b,c)super.ctor(a,b,c)a.dataInfo
+BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"HeroIconInfo=_RS"heroIcon.HeroIconInfo"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.dataInfo
 =c.info a:dataReady()a.proxy=GodAnimalTowerProxy:ins()a.proxy:checkDataAvialable(function(...)a:dataReady()end)end _B(_M,
 "dataReady",129)function _initLayout(a)a.panel=g.baseJsonUI:new"UI_godAnimal_tower_man"a:addWidget(a.panel)a.lb_name=a.panel:
 getUIByName"Label_name"a.lb_name:setText""a._nameTxt=a:createTipText(a.dataInfo.va_extra.uname,a.dataInfo.va_extra.quality,a.
@@ -443,7 +443,7 @@ _lastDataRef==b and a._lastIndex==c and b~=nil then return end a._lastDataRef=b 
 setSpeedScale(100)a._armature:getAnimation():play"baoxiangjiangli"end end _B(_M,"showMotion",558,"dispose",2232,"clearData",
 2337)end)_A("game/modules/godAnimalTower/sweep/GodAnimalSweepItemIcon","game/modules/dota/dotaSweep/DotaSweepItemCell")_R(
 "game/modules/godAnimalTower/sweep/GodAnimalSweepSelectPanel",function(...)module(...,_SU"BasePanel",_PS)GodAnimalTowerProxy=
-_RM"godAnimalTower.GodAnimalTowerProxy"PageNavigator=_RU"PageNavigatorUI"function ctor(a,b,c)super.ctor(a,b,c)a.proxy=
+_RM"godAnimalTower.GodAnimalTowerProxy"PageNavigator=_RU"PageNavigatorUI"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=
 GodAnimalTowerProxy:ins()a._layer=c.layer a._max=g.databaseManager.godAnimalTowerChapterReader:getOpenBoxTimes(a._layer)a:
 _initLayout()end function _initLayout(a)a._panel=g.baseJsonUI:new("UI_godAnimal_tower_saodangselect")a:addWidget(a._panel)a.
 img_select1=a._panel:getUIByName("Image_topline_on")a.img_select2=a._panel:getUIByName("Image_midline_on")a.img_select3=a.
@@ -470,7 +470,7 @@ SOUND_UI_NORMAL_CLICK return b end function dispose(a)a._select_index=nil a.prox
 return g.panelNameConst.godAnimalSweepSelectPanel end end)_R("game/modules/godAnimalTower/sweep/GodAnimalTowerSweepPanel",
 function()return function(...)module(...,_SU"BasePanel",_PS)GodAnimalTowerProxy=_RM"godAnimalTower.GodAnimalTowerProxy"
 ListViewUnfixedHeightAdapter=require"ui.listViewAdapter.listViewUnfixedHeightAdapter.ListViewUnfixedHeightAdapter"DTO=_RS
-"ListViewUnfixedHeightDto"GodAnimalTowerConst=_RC"GodAnimalTowerConst"function ctor(a,b,c)super.ctor(a,b,c)a.proxy=
+"ListViewUnfixedHeightDto"GodAnimalTowerConst=_RC"GodAnimalTowerConst"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"or not c.attack_type then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=
 GodAnimalTowerProxy:ins()a._sweep_num=0 a.attack_type=c.attack_type a.open_times=c.open_times a._needAddNum=a.proxy:
 getCanAttackTimes()+1 a:_initLayout()end function _initLayout(a)a._panel=g.baseJsonUI:new"UI_godAnimal_tower_saodang"a:
 addWidget(a._panel)a._panel:addEvent(a:_createTabEvent())a._panel:addTouchBeginSoundMap(a:createTabSound())a._completeBtn=a.

@@ -14,7 +14,7 @@ PAGE_STRENGTH=2 PAGE_ADVANCE=3 PAGE_GUIDE=4 TYPE_DEFAULT=0 TYPE_FORMATION=1 CHOO
 priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}resourcesUIMap[PAGE_STRENGTH]={g.priceTypeConst.FC,g.
 priceTypeConst.COPPER,g.priceTypeConst.GOLD}resourcesUIMap[PAGE_ADVANCE]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.
 priceTypeConst.GOLD}resourcesUIMap[PAGE_GUIDE]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}function
-ctor(a,b,c)super.ctor(a,b,c)a._resourcesUI=nil a.adapterInsMap={}a.item=c.item a.page=c.page or PAGE_INFO a.type=c.type or
+ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._resourcesUI=nil a.adapterInsMap={}a.item=c.item a.page=c.page or PAGE_INFO a.type=c.type or
 TYPE_DEFAULT a.choose_type=c.choose_type or CHOOSE_FORMATION a.protection_id=c.protection_id a.is_other_view=c.is_other_view
 or false c.itemList=nil a:initQueue(c.itemList)a.formationProxy=FormationProxy:ins()a.topAnimalProxy=TopAnimalProxy:ins()a:
 dataReady()end _B(_M,"dataReady",3664)function initLayout(a)a.panel=g.baseJsonUI:new"UI_topLevelAnimal_main"a:addWidget(a.

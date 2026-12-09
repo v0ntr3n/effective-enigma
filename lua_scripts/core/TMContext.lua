@@ -59,7 +59,7 @@ local SKIP_FIELD_KEYS={
 _M=true,_NAME=true,_PACKAGE=true,super=true,_ins=true,__type=true,
 }
 local SKIP_FN_KEYS={
-new=true,create=true,createInstance=true,extend=true,extend_table=true,
+new=true,create=true,extend=true,extend_table=true,
 define=true,ins=true,clearUserData=true,_dealGetterAndSetterMap=true,
 getGetterAndSetterList=true,
 }
@@ -295,9 +295,12 @@ TMContext._savedMainGlobals[key]=curMain
 end
 local mainVal=TMContext._savedMainGlobals[key]
 if key=="mainData"and type(tmVal)=="table"and type(mainVal)=="table"then
-if rawget(tmVal,"timeMachineData")==nil and mainVal.timeMachineData~=nil then
-rawset(tmVal,"timeMachineData",mainVal.timeMachineData)
-TMContext._bridgedMainDataFields.timeMachineData=tmVal
+local sharedSlots={"timeMachineData","legionData","legionBattleData","legionBattleSignData","legionBattleFightData","mapManData","superMapFodderData","shopSteryData","godArmBookData","spiritBookData","petBookData"}
+for _,sf in ipairs(sharedSlots)do
+if rawget(tmVal,sf)==nil and mainVal[sf]~=nil then
+rawset(tmVal,sf,mainVal[sf])
+TMContext._bridgedMainDataFields[sf]=tmVal
+end
 end
 end
 if CONST_SERVICES[key]and type(mainVal)=="table"then

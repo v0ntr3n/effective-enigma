@@ -330,7 +330,7 @@ _RM"legionCross.battle.LegionCrossBattleRecordProxy"LegionCrossBattleRecordCell=
 "legionCross.battle.LegionCrossBattleRecordCell"TabButtonList=_RU"TabButtonList"PATH_RESULT={
 "jsonUI/publicSource/word/public_word_jinji.png","jsonUI/publicSource/word/public_word_taotai.png"}_B(_M,"dispose",3587)
 function removeNoter(a)removeNotification(g.noteConst.NOTE_LEGION_CROSS_STATUS_CHANGE,a)end function addNoter(a
-)regNotification(g.noteConst.NOTE_LEGION_CROSS_STATUS_CHANGE,a.statusChange,a)end function ctor(a,b,c)super.ctor(a)c=c or{}a.
+)regNotification(g.noteConst.NOTE_LEGION_CROSS_STATUS_CHANGE,a.statusChange,a)end function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end c=c or{}a.
 _info_left=c["info1"]a._info_right=c["info2"]a._max_subRound=c["subRound"]or 1 a._round=c["round"]a._subRound=1 a._proxy=
 LegionCrossBattleRecordProxy:ins()if a._max_subRound>0 then if a._proxy:getBattleRecordBySubround(a._round,a._info_left[
 "info"],a._info_right["info"],a._subRound)then a:dataReady()else a._proxy:sendGetBattleRecord(a._round,a._info_left["info"],a
@@ -744,7 +744,7 @@ checkHandler()end return b end function createTabSound(a)local b={}b["Button_che
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"LegionCrossRecordProxy=_RM
 "legionCross.record.LegionCrossRecordProxy"LegionCrossGroupRecordCell=_RM"legionCross.record.LegionCrossGroupRecordCell"
 function dispose(a)if a._list_adapter then a._list_adapter:dispose()end a._list_adapter=nil a._proxy:clearGroupDatas()a.
-_proxy=nil super.dispose(a)end function ctor(a,b,c)super.ctor(a)a._record_id=c["record_id"]a._proxy=LegionCrossRecordProxy:
+_proxy=nil super.dispose(a)end function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._record_id=c["record_id"]a._proxy=LegionCrossRecordProxy:
 ins()a._proxy:setCurLegionVsData(c)if a._proxy:getGroupRecordByRecordId(a._record_id)then a:dataReady()else a._proxy:
 sendGetGroupRecordByRecord(a._record_id,c["is_atk"],function()a:dataReady()end)end end _B(_M,"dataReady",1676)function
 initLayout(a)a._panel=g.baseJsonUI:new("UI_crossClanBattle_record_team")a:addWidget(a._panel)local b=a._panel:getUIByName(
@@ -873,7 +873,7 @@ _is_select)end function chooseHandler(a)if a._is_support then return end local b
 =_RM"legionCross.support.LegionCrossSupportProxy"LegionCrossSupportItem=_RM"legionCross.support.LegionCrossSupportItem"
 TemplateItem=_RS"item.TemplateItem"UIEffectUtil=_RU"UIEffectUtil"_B(_M,"dispose",1652)function removeNoter(a
 )removeNotification(g.noteConst.NOTE_LEGION_CROSS_CHOOSE_LEGION,a)end function addNoter(a)regNotification(g.noteConst.
-NOTE_LEGION_CROSS_CHOOSE_LEGION,a.receiveChoose,a)end function ctor(a,b,c)super.ctor(a,b,c)a._data=c a._info_left=a._data[
+NOTE_LEGION_CROSS_CHOOSE_LEGION,a.receiveChoose,a)end function ctor(a,b,c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=c a._info_left=a._data[
 "info1"]a._info_right=a._data["info2"]a._round=a._data["round"]a._support_call=a._data["support_call"]a._proxy=
 LegionCrossSupportProxy:ins()a._support_num={}a._proxy:sendGetLegionSupportNum(a._info_left,a._info_right,function(b)a.
 _support_num=b a:dataReady()end)end function dataReady(a)a:initLayout()a:updateLayout()a:addNoter()a:setOutSideClose(true)end

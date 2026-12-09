@@ -5,7 +5,7 @@ package.seeall)ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapt
 PageNavigator=require("ui.PageNavigatorUI")ShopCommonQuickChooseCell=require(
 "game.modules.shop.components.commonQuick.ShopCommonQuickChooseCell")BagConsts=require("game.modules.bag.BagConst.BagConsts")
 ShopCommonQuickResultCostCell=require("game.modules.shop.components.commonQuick.ShopCommonQuickResultCostCell")function ctor(
-self,options,args)super.ctor(self)self._shopType=args.type self._proxy=args.proxy self._callback=args.callback self:_init(
+self,options,args)super.ctor(self) if type(args)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._shopType=args.type self._proxy=args.proxy self._callback=args.callback self:_init(
 )regNotification(g.noteConst.NOYR_CLEAR_CHECK_DATA,self.resetCommonQuickPanel,self)end function _init(self)self:
 intButtonNameConfig()self:initGetItemsFunMap()self:_initlayout()self:_initNavigator()self:_initListView()self:_setTagButtons(
 )self:onBtnCallback(1)end function intButtonNameConfig(self)self.buttonNameConfig={}self.buttonNameConfig[g.shopConst.
@@ -81,7 +81,7 @@ setNormalAutoBuyGoldLimit(self._pageNavigator:getCurrentPage())end function quic
 _callback()end self:close()end function resetCommonQuickPanel(self)self:onBtnCallback(1)end function dispose(self)super.
 dispose(self)removeNotification(g.noteConst.NOYR_CLEAR_CHECK_DATA,self)self.panel=nil end function getName(self)return g.
 panelNameConst.assistantShopCommonQuickPanel end end end,true)_R("game/modules/littleAssistant/AssistantShopQuickPanel",
-function(...)module(...,_SM"shop.components.quick.ShopQuickPanel",_PS)function ctor(a,b,c)super.super.ctor(a,b,c)local d=c.
+function(...)module(...,_SM"shop.components.quick.ShopQuickPanel",_PS)function ctor(a,b,c)super.super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end local d=c.
 resConfig a.switch=d.switch a.cb=d.cb a.costGold=d.costGold a._isSelect1=a.switch[1]a._isSelect2=a.switch[3]a._isSelect3=a.
 switch[2]a._shopType=c.type a._proxy=c.proxy a._consumeList=c.consume a:_init()end function _initlayout(a)a.panel=g.
 baseJsonUI:new("UI_Shop_shortcutBuy_choose")a.bt_tag1=a.panel:getUIByName("Button_tag1")a.bt_tag2=a.panel:getUIByName(

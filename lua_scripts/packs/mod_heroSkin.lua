@@ -8,7 +8,7 @@ _RU"lihui.LihuiSprite"ResourcesUI=_RM"uiModule.ResourcesFreeCombineUI"TabButtonL
 PAGE_INFO]=HeroSkinInfoUIAdapter adapterMap[PAGE_STRENGTH]=HeroSkinStrengthUIAdapter adapterMap[PAGE_STAR]=
 HeroSkinStarUIAdapter resourcesUIMap={}resourcesUIMap[PAGE_INFO]={g.priceTypeConst.FC,g.priceTypeConst.GOLD}resourcesUIMap[
 PAGE_STRENGTH]={g.priceTypeConst.FC,g.priceTypeConst.GOLD}resourcesUIMap[PAGE_STAR]={g.priceTypeConst.FC,g.priceTypeConst.
-GOLD}function ctor(a,b,c)super.ctor(a,b,c)a._resourcesUI=nil a.adapterInsMap={}a.motion_id_map={}a.hero_isLihui=c.
+GOLD}function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._resourcesUI=nil a.adapterInsMap={}a.motion_id_map={}a.hero_isLihui=c.
 hero_isLihui a.current_id=c.id a.skinItem=g.mainData.heroSkinData:getSkinById(a.current_id)a.page=c.page or PAGE_INFO a.type=
 c.type or TYPE_DEFAULT a.is_other_view=c.is_other_view or false a.item=g.mainData.heroSkinData:getSkinById(a.current_id)a:
 initQueue(c.itemList)a:dataReady()end function dataReady(a)a:addNoter()a:loadRes()a:initLayout()a:addHeroView()a:setPage()a:
@@ -79,7 +79,7 @@ currentAdapterClass=nil a.uiAdapter=nil for b,c in pairs(a.adapterInsMap)do c:di
 _effect_util then a._effect_util:dispose()a._effect_util=nil end end end)_R("game/modules/heroSkin/HeroSkinPanel",function(
 ...)module(...,_SU"BasePanel",_PS)HeroSkinSelectCell=_RM"heroSkin.component.HeroSkinSelectCell"HeroSkinProxy=_RM
 "heroSkin.HeroSkinProxy"LihuiSprite=_RU"lihui.LihuiSprite"ResourcesUI=_RM"uiModule.ResourcesFreeCombineUI"UIEffectUtil=_RU
-"UIEffectUtil"DEFAULT_ID=1 function ctor(a,b,c)super.ctor(a)a.enter_soundId=c.soundId a.heroInfo=c.heroInfo a.proxy=
+"UIEffectUtil"DEFAULT_ID=1 function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.enter_soundId=c.soundId a.heroInfo=c.heroInfo a.proxy=
 HeroSkinProxy:ins()a.proxy:init()a.motion_id_map={}a:addNoter()a:loadRes()a:initLayout()a:initButtonQiehuan()a:initSkinItem()
 local d=a.heroInfo.record.heroSkin_dress_id[1]a:onSelectItem(d)a:updateButton()end function addNoter(a)regNotification(g.
 noteConst.BAG_DATA_CHANGE,a.bagUpdate,a)regNotification(g.noteConst.NOTE_HEROSKIN_SET_SKIN,a.bagUpdate,a)regNotification(g.
@@ -258,7 +258,7 @@ local d={b.attr_des1,b.attr_des2}for e=1,2 do local f=a.panel:getUIByName(string
 getUIByName(string.format("Label_attrDes%d",e))h:setText(d[e])f:loadTexture(string.format("publicSource/word/%s.png",c[e]))
 end end _B(_M,"dispose",224)function getName(a)return g.panelNameConst.heroSkinStarNewAttrPanel end end)_R(
 "game/modules/heroSkin/component/HeroSkinStarPreviwPanel",function(...)module(...,_SU"BasePanel",_PS)HeroSkinStarPreviwCell=
-_RM"heroSkin.component.attr.HeroSkinStarPreviwCell"function ctor(a,b,c)super.ctor(a,b,c)a:initLayout()a:update(c.item)a:
+_RM"heroSkin.component.attr.HeroSkinStarPreviwCell"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:initLayout()a:update(c.item)a:
 setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new("UI_heroSkin_star_preview")a:addWidget(a.panel)a.
 listView=a.panel:getUIByName("ListView_starPreview")end function setItem(a,b)a:removeItem()for c=1,b.dbItem.star_limit do a.
 HeroSkinStarPreviwCell=HeroSkinStarPreviwCell:new()a.HeroSkinStarPreviwCell:setItem(b,c)a.listView:pushBackCustomItem(a.
@@ -472,7 +472,7 @@ setSelectedState(true)else a._check_box:setSelectedState(false)end else a._check
 "createEventTable",2652,"createTabSound",1983)end)_R("game/modules/heroSkin/component/HeroSkinUpMaterialPanle",function(...
 )module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"HeroSkinUpMaterialCell=_RM
 "heroSkin.component.HeroSkinUpMaterialCell"HeroSkinProxy=_RM"heroSkin.HeroSkinProxy"_selectCellNum=0 _selectCellMax=5 _B(_M,
-"dispose",3544)function ctor(a,b,c)super.ctor(a,b,c)a.item=c[1]a._addMaterialCallback=c[2]a._proxy=HeroSkinProxy:ins()a.
+"dispose",3544)function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.item=c[1]a._addMaterialCallback=c[2]a._proxy=HeroSkinProxy:ins()a.
 _proxy.selectMatrialMap={}a._selectItemList=a._proxy.selectMatrialMap a.onceExpLimit=a.item:calThirtyExpLimit()a.exp=0 a:
 initLayout()a:setOutSideClose(true)end function initLayout(a)local b=g.baseJsonUI:new("UI_heroSkin_choose")b:addEvent(a:
 createEventTable())b:addTouchBeginSoundMap(a:createTabSound())a:addWidget(b)local c=b:getUIByName("Button_confirm")c:
@@ -494,7 +494,7 @@ a._selectCellNum>a._selectCellMax then a._selectCellNum=a._selectCellMax end end
 selectMatrialMap=a._selectItemList a:close()end _B(_M,"close",952,"createEventTable",2618,"createTabSound",1933)function
 getName(a)return g.panelNameConst.heroSkinUpMaterialPanle end end)_R("game/modules/heroSkin/component/HeroSkinUpQuickPanel",
 function(...)module(...,_SU"BasePanel",_PS)HeroSkinProxy=_RM"heroSkin.HeroSkinProxy"FormationUtil=_RM
-"heroFormation.FormationUtil"maxLimit=100 function ctor(a,b,c)super.ctor(a,b,c)a.skinMatrialMap={}a.item=c.item a.cb=c.cb a.
+"heroFormation.FormationUtil"maxLimit=100 function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.skinMatrialMap={}a.item=c.item a.cb=c.cb a.
 proxy=HeroSkinProxy:ins()a.onceExpLimit=a.item:calThirtyExpLimit()a.select_num=0 a.add_level=0 a:initMateril()a:initLayout()a
 :setOutSideClose(true)end function initMateril(a)a.materialList=a.proxy:getHeroSkinUpQuicklyList()end function initLayout(a)a
 .panel=g.baseJsonUI:new("UI_heroSkin_quickLevelupPanel")a:addWidget(a.panel)a.image_icon=a.panel:getUIByName("Image_icon")

@@ -129,8 +129,7 @@ _hasInitConfigDBReader=false a._timerId=-1 a._hasRegFixedTimeRefresh=false a._da
 a._isFirstLogin=true a._gameSpeedOutSide=1 a._isInRobPanel={false,false,false}a._cartDbReader=nil a._configDbReader=nil
 a._inviteList={}a._newCartQuality={1,1,1}a._myCart={}a._legionCart={}a._specialCart={}a._cartInMap={}a._enemyCarts={}a.
 _curTempNewCartType=0 a._tempNewCartInfo={}a._tempCartType=0 a._tempCartInfo=nil a._tempCartTimerId=-1 a.
-_lastRefreshTime=-1 a._lastRobTime=-1 a._rechargeNum=0 a._refreshNum={0,0,0}a._remainNum={}a._robReportData={}a.
-_myCartReportData={}a._tempFreightReward={}a._treasureCartInfoToFront={}end _B(_M,"initTestData",8281,"methodName",312)
+_lastRefreshTime=-1 a._lastRobTime=-1 a._rechargeNum=0 a._refreshNum={0,0,0}a._remainNum={personalFreight=0,legionFreight=0,specialFreight=0,legionSpecialFreight=0,helpDef=0,passenger=0,rob=0,helpRob=0,treasure_group_trans_num=0,treasure_passenger_num=0}a._robReportData={}a._myCartReportData={}a._tempFreightReward={}a._treasureCartInfoToFront={}a._treasureCart={ready_treasure_cart={}}a._passengerTreasureCart={}a._cardEndTime=0 a._cardDailyReward=false a:initDataDBReader()a:initConfigDBReader()end _B(_M,"initTestData",8281,"methodName",312)
 function parseData(a,b)if not a:isFunctionOpen()then return end if b==nil then return elseif b=="close"then g.
 alertSuspend:showAlert(lang("translate_3373"))return end a._myCrossGuildUid=b.cross_guild_uid a._isMaster=b.
 cross_guild_position local c={}for d,e in pairs(b.new_cart_quality)do a._newCartQuality[tonumber(d)]=e end a._myCart=b.
@@ -197,8 +196,7 @@ seeall("game.gamedata.base.BaseLegionScopeData"),_PS)LegionCrossServerConst=_RC"
 _RM"heroFormation.FormationTipUtil"_constField="LegionCrossServerConst"_csMethodConst=
 "CS_LEGION_CROSS_SERVER_MEMBERINFO"_toStringName="LegionCrossServerData"_openSwitchNode="NODE_210"_impeachNoteConst=
 "NOTE_LEGION_CROSS_SERVER_IMPEACH"_hallBuildIdKey="LEGION_CROSS_SERVER_BUILD_HALL_ID"_mainMenuRedKey=
-"MAIN_MENU_LEGION_CROSS_SERVER"_guild_sign_change=nil _B(_M,"methodArgs",2149)function ctor(a)super.ctor(a)a._first_set=
-true end function parseData(a,b)a:onUpdateGuild(b)a:push2FixedTimeRefreshData()end function onUpdateGuild(a,b)if
+"MAIN_MENU_LEGION_CROSS_SERVER"_guild_sign_change=nil _B(_M,"methodArgs",2149)function ctor(a)super.ctor(a)a._first_set=true a.box_progress=0 a.box_task={}a.box_status={}end function parseData(a,b)a:onUpdateGuild(b)a:push2FixedTimeRefreshData()end function onUpdateGuild(a,b)if
 "not_In_Guild"==b then return end if b then if b.pid and tonumber(b.pid)==tonumber(g.mainData.userdata.pid)and b.
 server_id and tonumber(b.server_id)==tonumber(g.mainData.userdata.server_id)then a:initMemberInfo(b)end a.box_progress=b
 .box_progress or 0 a.box_task=b.box_task or{}a.box_status=b.box_status or{}a.join_cross_guild_war=b.join_cross_guild_war
@@ -274,9 +272,9 @@ guild_name))g.mainData.legionBattleFightData:reGetBoxRewardInfo()end a._first_se
 setLegionIsChanged(true)end a:initMemberInfo(b)if not a:getGuildID()then a:quitLegion()end end a:updateRedState()end
 function newGuild(a,b)if b then a:initMemberInfo(b,true)g.mainData.legionBattleFightData:reGetBoxRewardInfo()g.mainData.
 awakeCopyData:reGetAwakeCopyInfo()end end function initMemberInfo(a,b,c)a:_initBaseMemberInfo(b,c)end function
-quitLegion(a)a:setGuildId(0)a:setGuildLevel(0)a:setGuildMemberType(0)a:setGuildName(nil)a:setGuildNumber(0)g.mainData.
-legionCopyData:resetChapterData()g.mainData.legionMemberData:resetData()g.mainData.legionBattleSignData:
-clearSignAndOccupiedInfo()g.mainData.awakeCopyData:clearData()g.mainData.awakeCopyTeamData:clearData()a:updateRedState()
+quitLegion(a)a:setGuildId(0)a:setGuildLevel(0)a:setGuildMemberType(0)a:setGuildName(nil)a:setGuildNumber(0)if g.mainData.legionCopyData then g.mainData.
+legionCopyData:resetChapterData()end if g.mainData.legionMemberData then g.mainData.legionMemberData:resetData()end if g.mainData.legionBattleSignData then g.mainData.legionBattleSignData:
+clearSignAndOccupiedInfo()end if g.mainData.awakeCopyData then g.mainData.awakeCopyData:clearData()end if g.mainData.awakeCopyTeamData then g.mainData.awakeCopyTeamData:clearData()end a:updateRedState()
 a:_backFromGuildScenes({g.sceneNameConst.awakeCopyScene,g.sceneNameConst.legionScene})end function setInfoData(a,b)a:
 _initCommonInfoData(b)a._info_data["va_info"]={}for c,d in pairs(type(b.va_info)=="table"and b.va_info or{})do a.
 _info_data["va_info"][tonumber(c)]={}for e,f in pairs(type(d)=="table"and d or{})do local g=f if"progress"==e then g=
@@ -401,8 +399,7 @@ then c=h d=d+1 if d==b then return c end end end end function createNextTimer(a)
 i,j=f[1],f[2],f[3]local k=h/10000 while k<=i/10000-1 do d=d+j k=k+j/3600 table.insert(c,d+math.random(10))end end table.
 insert(c,g.timeUtil:getToday0AmTimeStamp(b)+3600*24)return c end end)_R("game/gamedata/MillionQuizData",function(...)
 module(...,_SC"BindableData",_PS)RpNode=_RS"redPoint.RpNode"function toString(a)return"millionQuizData"end function
-ctor(a)super.ctor(a)a.quickEnter=false a.enter=false a.msg={}end function getSData(a)return g.festivalManager:getDb(g.
-festivalConst.ACTIVITY_MILLIONQUIZ):getRowById(1)end function methodName(a)return g.netConst.CS_MILLIONQUIZ_GETINFO end
+ctor(a)super.ctor(a)a.quickEnter=false a.enter=false a.msg={}end function getSData(a)local b=g.festivalManager and g.festivalManager:getDb(g.festivalConst.ACTIVITY_MILLIONQUIZ)return b and b:getRowById(1)or nil end function methodName(a)return g.netConst.CS_MILLIONQUIZ_GETINFO end
 function parseData(a,b)if not g.festivalManager:isOpen(g.festivalConst.ACTIVITY_MILLIONQUIZ)then return end if g.
 mainData.userdata.activity_answer_close then return end a.lastNum=b.lastNum a.answers=b.answers or 0 a.revive_num=b.
 revive_num or 0 a.curQuestion=b.curQuestion a.curAnswer=b.curAnswer a.userAnswer=b.userAnswer a.nextQuestion=b.
@@ -637,8 +634,7 @@ sendNotification(a:_noteConst().OPENSWITCH_TASK_OPEN_NOTE)end end end function o
 function methodName(a)return a:_netConst().CS_OPENSWITCH_GETSWITCH end function parseData(a,b)a.dicAlreadyOpen={}for c,d
 in pairs(b)do a:openStep(d)end end end)_R("game/gamedata/PassCityData",function(...)module(...,_SC"BindableData",_PS)
 PassCityConst=_RC"PassCityConst"PassCityHeroDto=_RS"passCity.PassCityHeroDto"RpNode=_RS"redPoint.RpNode"function
-methodName(a)return g.netConst.CS_PASSCITY_GET_INFO end _B(_M,"methodArgs",37)function toString(a)return"PassCityData"
-end _B(_M,"ctor",223)function parseData(a,b)if type(b)~="table"or next(b)==nil then return end Logger.showInfo(
+methodName(a)return g.netConst.CS_PASSCITY_GET_INFO end _B(_M,"methodArgs",37)function toString(a)return"PassCityData"end function ctor(a)super.ctor(a)a.elite_buy_attack_num=0 a.elite_attack_num=0 a.elite_max_layer=0 a.elite_cur_layer=0 a.bought_challenge_num=0 a.highest_point=0 a.recover_num=0 a.recover_num_free=0 a._passCityHeroDtos={}end function parseData(a,b)if type(b)~="table"or next(b)==nil then return end Logger.showInfo(
 "used_num--%s---%s",b.stage,b)if a.used_num~=nil and not a.needRefresh then a.used_num=tonumber(b.attack_num)a.
 recover_num=tonumber(b.recover_num)a.bought_challenge_num=tonumber(b.buy_attack_num)return end a._passCityHeroDtos={}a.
 max_no_kill_layer=tonumber(b.max_no_kill_layer)a.highest_point=tonumber(b.max_layer)a.today_start_point=tonumber(b.
@@ -879,7 +875,7 @@ a,b)return a._attackedMap[b]end function getAttackBeginTime(a)return a._attackBe
 return a._curCanFightId end function getCurPreyId(a)return a._curPreyId end function getOpenSwitchEnums(a)return{g.
 openSwitchConst.NODE_69}end end)_R("game/gamedata/RaffleData",function(...)module(...,_SC"BindableData",_PS)RaffleConst=
 _RC"RaffleConst"RpNode=_RS"redPoint.RpNode"_raffle_info=nil _cd_timer=nil _recovery_timer=nil _is_have_ten_god=nil
-_is_have_ten_trooper=nil _hot_id=nil _show_buy_flag=nil function methodName(a)return g.netConst.CS_RAFFLE_GET_INFO end
+_is_have_ten_trooper=nil _hot_id=nil _show_buy_flag=nil function ctor(a)super.ctor(a)a._raffle_info={primary_free_num=0,primary_free_time=0,primary_get_free_time=0,senior_free_num=0,senior_free_time=0,senior_get_free_time=0,primary_raffle_num=0,senior_raffle_num=0,va_senior_luck_hero={},senior_luck_num=0,senior_luck_boom=0,hot_free_num=0,hot_free_time=0,hot_get_free_time=0,red_free_num=0,red_free_time=0,red_get_free_time=0,va_hot_luck_hero={},va_red_luck_hero={},isHotOpen=0,isRedOpen=0}end function methodName(a)return g.netConst.CS_RAFFLE_GET_INFO end
 _B(_M,"methodArgs",37)function toString(a)return"RaffleData"end function parseData(a,b)a:setRaffleInfo(b)a:creatRpNode()
 a:addBindable()a:push2FixedTimeRefreshData()end _B(_M,"fixedTimeRefreshData",175,"addBindable",1711)function
 setRaffleInfo(a,b)a._raffle_info={}if type(b)=="table"then local c=type(b["raffle"])=="table"and b["raffle"]or b local d
@@ -1203,8 +1199,7 @@ rewardIds[b]=nil a.getRewardIds[b]=nil for c,d in pairs(a.rewards)do if d.rid==b
 true end end return false end function setMainMenuState(a)sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{
 key=g.menuConst.MAIN_MENU_JIANGLIZHONGXIN,isShow=#a.rewards>0,isAct=true})end function getRewardDataByRid(a,b)for c,d in
 pairs(a.rewards)do if d.rid==b then return d end end return nil end end)_R("game/gamedata/RobGrainData",function(...)
-module(...,_SC"BindableData",_PS)RpNode=_RS"redPoint.RpNode"function toString(a)return"robGrainData"end function ctor(a)
-a.isReady=false end function methodName(a)return g.netConst.CS_ROBGRAIN_GET_MY_INFO end function parseData(a,b)if a:
+module(...,_SC"BindableData",_PS)RpNode=_RS"redPoint.RpNode"function toString(a)return"robGrainData"end function ctor(a)a.isReady=false a.server_list={}a.openTimeList={}end function methodName(a)return g.netConst.CS_ROBGRAIN_GET_MY_INFO end function parseData(a,b)if a:
 checkIsOpen()then for c,d in pairs(b)do print(c,g.util:tableToString(d))a[c]=d end a.myCart=a.cart if a.myCart then a.
 myCart.isMine=true end a.cart=nil a:initFilterData()a:initOpenTimer()a:push2FixedTimeRefreshData()g.network:
 regPushCallback(g.netConst.SC_ROBGRAIN_BEROBED,function(b)a:onMyRobbed(b)end)g.network:regPushCallback(g.netConst.
@@ -1310,9 +1305,7 @@ seeall("game.gamedata.base.BaseDefeatCopyData"),_PS)_toStringName="SoaringCopyDa
 "soaringCopy.getLoginInfo"_configReaderKey="soaringConfigReader"_openSwitchNode="NODE_189"_ignoreNotOpenStr=true
 _checkOpenInRed=true function checkIsOpen(a)if not g.mainData.openSwitchData:isAlreadyOpen(g.openSwitchConst.NODE_189)
 then return false end if not g.mainData.userdata.soaring_copy_close then return true end return false end function
-getSoaringConfigReader(a)return a:_getConfigRow()end end)_R("game/gamedata/SoulGeneralData",function(...)module(...,_SC
-"BindableData",_PS)free_refresh_num=nil buy_refresh_num=nil current_id=nil attack_num=nil buy_attack_num=nil skip=nil
-function methodName(a)return"soulGeneral.getInfo"end function parseData(a,b)a.config=g.databaseManager.
+getSoaringConfigReader(a)return a:_getConfigRow()end end)_R("game/gamedata/SoulGeneralData",function(...)module(...,_SC"BindableData",_PS)free_refresh_num=nil buy_refresh_num=nil current_id=nil attack_num=nil buy_attack_num=nil skip=nil function ctor(a)super.ctor(a)a.free_refresh_num=0 a.buy_refresh_num=0 a.current_id=1 a.attack_num=0 a.buy_attack_num=0 a.skip=0 a.config=g.databaseManager and g.databaseManager.soulGeneralConfigReader and g.databaseManager.soulGeneralConfigReader:getRowById(1)or{fight_free=0,refresh_free=0}end function methodName(a)return"soulGeneral.getInfo"end function parseData(a,b)a.config=g.databaseManager.
 soulGeneralConfigReader:getRowById(1)a.free_refresh_num=b["free_refresh_num"]a.buy_refresh_num=b["buy_refresh_num"]a.
 current_id=b["current_id"]a.attack_num=b["attack_num"]a.buy_attack_num=b["buy_attack_num"]a.skip=b["skip"]a:
 push2FixedTimeRefreshData()end function fixedTimeRefreshData(a)a.free_refresh_num=0 a.buy_refresh_num=0 a.attack_num=0 a
@@ -1336,7 +1329,7 @@ _starConsumeField="spirit_star_consume"_bonusTitleKey="public_word_zhanhuntujian
 _unlockGiftPanelKey="spiritBookUnlockGiftPanel"_starUpSuccessPanelKey="spiritBookStarUpSuccessPanel"_resetPanelKey=
 "spiritBookResetPanel"_starUpNoteKey="SPIRITBOOK_STARUP"_refreshResetNoteConst="SPIRITBOOK_REFRESH_RESET_TIMES"
 _bagChangeHandlerName="onGetSpirit"_availItemTypeKey="ITEM_TYPE_SPIRIT"_useServerProgress=true _enableRedPoint=true
-_enableStarGiftOnParse=true _forceZeroResetCount=true function ctor(a)super.ctor(a)a.totalStar=nil a.bonusLvLimit=nil a.
+_enableStarGiftOnParse=true _forceZeroResetCount=true function ctor(a)super.ctor(a)a._suitData={}a._spiritData={}a.totalStar=0 a.bonusLvLimit=0 a.lvLimitMap={}if false then a.totalStar=nil end a.bonusLvLimit=nil a.
 lvLimitMap=nil end function _onBeforeParseLoop(a,b)a.lvLimitMap=g.databaseManager.spiritBookGiftReader:getLvLimitMap()
 end function _onAfterSuitInit(a,b)a:_calculateBonusLV()end function _calculateBonusLV(a)local b=0 for c,d in ipairs(a.
 _suitData)do b=b+d.star end a.totalStar=b local e=0 for f=1,b do local g=a.lvLimitMap[f]if g then e=e+g end end a.
@@ -1362,7 +1355,7 @@ local j=a:getPointDataById(tonumber(h))j:setLevel(i)end if e["skill"]then local 
 setStatus(1)local l=g.mainData.userdata.level if a.star_soul_page[f+1]and l>=a.star_soul_page[f+1]["dbItem"][
 "open_level"]then a.star_soul_page[f+1]:setStatus(1)a.openCurrentPage=f+1 else a.openCurrentPage=f end end end a:
 starSoulCheck()a:calculateAttr()local m=b[2]or{}a._angry_skill=m["angry_skill"]a._hero_gift_id=m["gift_skill"]a.
-reset_use_times=b[3]and b[3]["reset_num"]or 0 a:checkRedPoint()end function getResetNum(a)return a.reset_use_times end
+reset_use_times=b[3]and b[3]["reset_num"]or 0 a:checkRedPoint()end function getResetNum(a)return a.reset_use_times or 0 end
 function setResetNum(a,b)a.reset_use_times=b end function _initStarSoulData(a)local b=g.databaseManager.
 starSoulInfoReader:getAllIds()for c,d in ipairs(b)do local e=g.databaseManager.starSoulInfoReader:getRowById(d)local f=e
 ["starSoul_page"]local h=StarSoulPointItem:new()h:setData(e)if a.star_soul_map[f]==nil then a.star_soul_map[f]={}end if
@@ -1388,8 +1381,8 @@ then if a:checkPointStatus(d)then e:setStatus(1)end end end end end end function
 getPointDataById(b)local d=c.dbItem["pre_id"]local e=0 if#d>1 then e=c.dbItem["pre_type"]end local f=0 for g,h in
 ipairs(d)do local i=a:getPointDataById(h)if e==0 then if i.level>=i.dbItem["level_next"]then return true end elseif e==1
 then if i.level>=i.dbItem["level_next"]then f=f+1 else return false end end end if f==#d then return true end return
-false end function getPointDataById(a,b)local c=g.databaseManager.starSoulInfoReader:getRowById(b)local d=c[
-"starSoul_page"]if d then return a.star_soul_map[d]["points"][b],d end end function getSkillDataByPageId(a,b)if a.
+false end function getPointDataById(a,b)if next(a.star_soul_map)==nil then a:_initPageData()a:_initStarSoulData()end local c=b and g.databaseManager.starSoulInfoReader:getRowById(b)or nil local d=c and c[
+"starSoul_page"]if d and a.star_soul_map[d]and a.star_soul_map[d]["points"]then return a.star_soul_map[d]["points"][b],d end end function getSkillDataByPageId(a,b)if a.
 star_soul_map[b]then return a.star_soul_map[b]["skill"]end end function upgrade(a,b)local c=a:getPointDataById(b)c:
 setLevel(c:getLevel()+1)local d=a:checkNextPage(c)local e=false if c:getLevel()>=c.dbItem["level_next"]then local f=c.
 dbItem["post_id"]for g,h in ipairs(f)do local i=a:getPointDataById(h)local j=i.dbItem["starSoul_page"]if a.
@@ -1619,9 +1612,7 @@ _need_reset=false if not a._left_cd_time or a._left_cd_time<=0 then a:addTimer()
 )if a._all_report then return a._all_report[b]end end function getNeedReset(a)return a._need_reset end _B(_M,
 "removeTimer",2561)function addTimer(a)a:removeTimer()a._left_cd_time=a._reset_time local b=function()a._left_cd_time=a.
 _left_cd_time-1 end local c=function()a:removeTimer()a._need_reset=true end a._cd_timer=g.timerManager:addTimer(a.
-_left_cd_time,nil,c,1)end function resetReportData(a)a._all_report={}end _B(_M,"getOpenSwitchEnums",37)end)_R(
-"game/gamedata/TopKingServerData",function(...)module(...,_SC"BindableData",_PS)TopKingServerDto=_RM
-"topKing.server.TopKingServerDto"_server_list=nil _B(_M,"ctor",223,"methodName",2,"fixedTimeRefreshData",2)function
+_left_cd_time,nil,c,1)end function resetReportData(a)a._all_report={}end _B(_M,"getOpenSwitchEnums",37)end)_R("game/gamedata/TopKingServerData",function(...)module(...,_SC"BindableData",_PS)TopKingServerDto=_RM"topKing.server.TopKingServerDto"_server_list=nil function ctor(a)super.ctor(a)a._server_list={}end _B(_M,"methodName",2,"fixedTimeRefreshData",2)function
 parseData(a,b)a._server_list={}if b==nil then return end a:setServerList(b)end function setServerList(a,b)b=b or{}a.
 _server_list={}local c=g.databaseManager.topkingServerSkilldReader:getAllIds()for d,e in ipairs(c)do local f=
 TopKingServerDto:new(e,b[tostring(e)])a._server_list[e]=f end end function getServerList(a)return a._server_list or{}end
@@ -1875,8 +1866,7 @@ setPlayMovePos(n,p)end end end end end function _isHasInNewMap(a,b,c)for d,e in 
 pid==g.pid and b.serverId==g.serverId then return true,tonumber(d),tonumber(f)end end end return false end function
 _isHasInOldMap(a,b,c)for d,e in pairs(a.roadMap)do for f,g in pairs(e)do local h=g.heroDto if h and b==h.pid and c==h.
 serverId then return true,road,f end end end return false end end)_R("game/gamedata/TwinsBattleData",function(...)
-module(...,_SC"BindableData",_PS)AdRpNode=_RS"redPoint.AdRpNode"proxyListener=nil function ctor(a)a.bHaveTeam=false a.
-invitedTb={}end function toString(a)return"twinsBattleData"end function methodName(a)return g.netConst.
+module(...,_SC"BindableData",_PS)AdRpNode=_RS"redPoint.AdRpNode"proxyListener=nil function ctor(a)a.bHaveTeam=false a.invitedTb={}a.OPEN_TIME={}a.ITEM_EXCHANGE={}a.taskData={}a.LAYER_MAX=0 a.BEFORE_LAYER=2 end function toString(a)return"twinsBattleData"end function methodName(a)return g.netConst.
 CS_TWINSBATTLE_GET_BASEINFO end function parseData(a,b)if type(b)~="table"then return end a.isOpen=b.is_open local c=g.
 databaseManager and(g.databaseManager.twinsBattleCopyRD or g.databaseManager.twinsBattleCopyReader)or nil local d=g.
 databaseManager and(g.databaseManager.twinsBattleConfigRD or g.databaseManager.twinsBattleConfigReader)or nil if not c
@@ -2288,7 +2278,7 @@ network:sendMsg(g.netConst.CS_LORDWAR_GET_TOP,function(b,c)a:setTopsUser(b)end,{
 _scheduleSignEndTimer(g.databaseManager.soloConfigReader:getSignLastTime(),"MAIN_TIPS_MENU_QUNXIONGZHENGBA_BAOMING")end
 end)_R("game/gamedata/base/BaseActivityRaffleData",function(...)module(...,_SC"BindableData",_PS)_show_buy_flag=nil
 BOX_STATE={HAS_REC=-1,LOCK=0,CAN_REC=1,}TASK_STATUS={NOT_UNLOCK=1,CAN_REC=2,HAS_REC=3,}TASK_TYPE={ACT=1,RECHARGE=2,
-TOTALRECHARGE=3,}function ctor(a)a.info={}a._raffle_info={}a._dbData=nil a.info_changed=false a._oneRecharge={}a.
+TOTALRECHARGE=3,}function ctor(a)a.info={}a._raffle_info={goldNum=0,gotNum=0,vaBuy={},todayRechargeNum=0,curScore=0,vaBox={},rechargeNum=0,taskRewardStatus={},totalActivePoint=0,todayActivePoint=0,heroList={},heroListName="",boxList={},luckTop=100,eachScore=10,boxNumLimit=5}a._dbData=nil a.info_changed=false a._oneRecharge={}a.
 _maxBoxNum=a._defaultMaxBoxNum or 5 a._isFirst=true regNotification(g.noteConst.OPENSWITCH_OPEN_NOTE,a._switchNodeOpen,a
 )if a._payPushConst then g.network:regPushCallback(g.netConst[a._payPushConst],function(b)a:onPushPay(b)end)end end _B(
 _M,"methodName",1587)function _isRaffleActOpen(a)if a._openCheckMethod then return a[a._openCheckMethod](a)end return a:
@@ -2331,8 +2321,7 @@ rechargeNum}})end function initRaffleData(a,b)a._raffle_info={}if b then a._raff
 ._hasBoxNumLimit then a._raffle_info["gotNum"]=b["gotNum"]or 0 a._raffle_info["vaBuy"]=b["vaBuy"]or{}a._raffle_info[
 "todayRechargeNum"]=b["todayRechargeNum"]or 0 else a._raffle_info["todayRechargeNum"]=b["todayRechargeNum"]end a.
 _raffle_info["curScore"]=b["score"]or 0 a._raffle_info["vaBox"]=b["vaBox"]a._raffle_info["rechargeNum"]=b["rechargeNum"]
-a._raffle_info["taskRewardStatus"]=b["taskRewardStatus"]a._raffle_info["totalActivePoint"]=b["totalActivePoint"]a.
-_raffle_info["todayActivePoint"]=b["todayActivePoint"]end a:initTaskRewardData()a:initRaffleCsvInfo()end function
+a._raffle_info["taskRewardStatus"]=b["taskRewardStatus"]a._raffle_info["totalActivePoint"]=b["totalActivePoint"]a._raffle_info["todayActivePoint"]=b["todayActivePoint"]if b["heroList"]then a._raffle_info["heroList"]=b["heroList"]end if b["boxList"]then a._raffle_info["boxList"]=b["boxList"]end end a:initTaskRewardData()a:initRaffleCsvInfo()end function
 _getTaskRowById(a,b)if a._useInsideRewardDb then return a:getInfoById(b)end return g.databaseManager[a._taskReaderKey]:
 getInfoById(b)end function _getTaskAllType(a)if a._useInsideRewardDb then return a:getAllType()end return g.
 databaseManager[a._taskReaderKey]:getAllType()end function _getTaskAllIds(a)if a._useInsideRewardDb then return a:
@@ -2368,8 +2357,7 @@ _raffle_info.luckTop a._raffle_info.gotNum=a._raffle_info.gotNum+1 for g,h in pa
 "curScore"]>=j.needScore)and BOX_STATE.CAN_REC or BOX_STATE.LOCK end end end end function fixedTimeRefreshData(a)if not
 a:_isRaffleActOpen()then Logger.showWarning("直购活动未开启！")return end a:resetState()a.info_changed=true end _B(_M,
 "getInfoChanged",87)function getWebData(a)if a.WebDatas then return a.WebDatas end local b if a._webReaderKey then b=g.
-databaseManager[a._webReaderKey]else b=g.festivalManager:getDb(g.festivalConst[a._csvFestivalConst])end local c=b:
-getAllIds()local d={}for e,f in ipairs(c)do table.insert(d,b:getRowById(f))end a.WebDatas=d return d end function
+databaseManager[a._webReaderKey]else b=g.festivalManager:getDb(g.festivalConst[a._csvFestivalConst])end if not b then return{}end local c=b:getAllIds()local d={}for e,f in ipairs(c)do table.insert(d,b:getRowById(f))end a.WebDatas=d return d end function
 getData(a)return g.databaseManager.actForwardPurchaseReader end _B(_M,"getInfo",86)function getHeroInfo(a)if not a.
 _raffle_info["heroList"]then a:initRaffleCsvInfo()end return a._raffle_info["heroList"]end function getCostDataByType(a,
 b)local c=a._raffle_info["costTicket"]if b==2 then c=a._raffle_info["costToken"]elseif b==3 then c=a._raffle_info[
@@ -2473,8 +2461,7 @@ tostring(b)]a._data.gift_list[tostring(b)]=c+1 end function checkErrorStr(a,b)if
 1049,"_onTimerHandler",2)function _onTimerComplete(a)a:dataTip("倒计时结束，进入排行展示阶段")g.timerManager:removeTimer(a._timerId)a.
 _timerId=-1 if a._stateShowNote then sendNotification(g.noteConst[a._stateShowNote])end end _B(_M,"dataTip",103)end)_R(
 "game/gamedata/base/BaseArtifactEquipData",function(...)module(...,_SC"BindableData",_PS)AttrConst=_RC"AttrConst"
-function ctor(a,...)super.ctor(a,...)if a._mapField then a[a._mapField]={}end if a._initAttrMapInCtor then a.attrMap={}
-end end _B(_M,"methodName",3315)function toString(a)return a._toStringName or"BaseArtifactEquipData"end _B(_M,
+function ctor(a,...)super.ctor(a,...)a.attrList={}a.attrShowMap={}if a._mapField then a[a._mapField]={}end if a._initAttrMapInCtor then a.attrMap={}end end _B(_M,"methodName",3315)function toString(a)return a._toStringName or"BaseArtifactEquipData"end _B(_M,
 "getOpenSwitchEnums",2427)function _initArtifactItems(a)local b={}local c=g.databaseManager[a._infoReaderKey]local d=c:
 getAllIds()for e,f in ipairs(d)do local h=a._itemClass:new()h:setDBItem(c:getRowById(f))b[f]=h end a[a._mapField]=b
 return b end _B(_M,"getAttr",2767,"setCalculateFlag",114)function saveAsShowValue(a,b,c,d)local e={}for f,h in pairs(c)
@@ -2491,7 +2478,7 @@ base_ids_per)end end end end function getReds(a)local b={}for c,d in ipairs(a[a.
 end return b end function checkRedPoint(a,b)if not b and not a.isok then return end local c=false for d,e in ipairs(a[a.
 _mapField])do if e:checkRedPoint()then c=true end end sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.
 menuConst[a._upgradeMenuNoteKey],isShow=c})end end)_R("game/gamedata/base/BaseCeremonyActivityData",function(...)module(
-...,_SC"BindableData",_PS)AdRpNode=_RS"redPoint.AdRpNode"function ctor(a)super.ctor(a)a.level=0 end function methodName(
+...,_SC"BindableData",_PS)AdRpNode=_RS"redPoint.AdRpNode"function ctor(a)super.ctor(a)a.level=0 a.exp=0 a.buyExpNum=0 a.isAdvanced=false a.discountPack=false a.rechargeGold=0 a.rewardList={}a.taskList={}end function methodName(
 a)if a._csMethodConst then return g.netConst[a._csMethodConst]end return super.methodName(a)end function
 _initCeremonyCore(a,b,c,d)a:push2FixedTimeRefreshNoDelay()a.isOpen=b.isOpen a.isAdvanced=b.isAdvanced a.buyExpNum=b.
 buyExpNum a.discountPack=b.discountPack a.rechargeGold=b.rechargeGold local e={}local f={}local h={}for i,j in ipairs(b.
@@ -2524,8 +2511,7 @@ allRedP:addChild(b.rewardRedP)b.allRedP:addChild(b.taskRedP)b.allRedP:addChild(b
 setChangeCallback(function(b)sendNotification(g.menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst[a.
 _mainMenuRedKey],isShow=b,isAct=true,})end)end function getActExp(a)return a.exp or 0 end function setExp(a,b)a.exp=b a:
 calculateLevel()end end)_R("game/gamedata/base/BaseCollectionBookData",function(...)module(...,_SC"BindableData",_PS)
-FormationTipUtil=_RM"heroFormation.FormationTipUtil"ItemConsts=_RC"ItemConsts"RpNode=_RS"redPoint.RpNode"function ctor(a
-)a.attrMap={}a.one_attrMap={}a.gift_attrMap={}a.outputMap={}end function toString(a)return a._toStringName or
+FormationTipUtil=_RM"heroFormation.FormationTipUtil"ItemConsts=_RC"ItemConsts"RpNode=_RS"redPoint.RpNode"function ctor(a)a.attrMap={}a.one_attrMap={}a.gift_attrMap={}a.outputMap={}a._suitData={}end function toString(a)return a._toStringName or
 "BaseCollectionBookData"end _B(_M,"methodName",1587)function methodArgs(a)return{a._bookArgKey}end _B(_M,
 "getOpenSwitchEnums",2144)function _getBookReader(a)return g.databaseManager[a._bookReaderKey]end function
 _getBookStarReader(a)return g.databaseManager[a._bookStarReaderKey]end function _getBookGiftReader(a)return g.
@@ -2611,8 +2597,7 @@ databaseManager end function _netConst(self)return self._isTM and(g.netConst_TM 
 _noteConst(self)return self._isTM and(g.noteConst_TM or g.noteConst)or g.noteConst end function _getConst(self)return
 self[self._constField]end function _getStateDtoClass(self)return self[self._stateDtoField]end function _getHeroDtoClass(
 self)return self[self._heroDtoField]end function _getPromotionDtoClass(self)return self[self._promotionDtoField]end
-function getOpenSwitchEnums(self)return{g.openSwitchConst.NODE_133}end function ctor(self)super.ctor(self)self.
-_supportMap=self._supportMap or{}end function _initContestState(self,begianTime)self._contestStateMap=self.
+function getOpenSwitchEnums(self)return{g.openSwitchConst.NODE_133}end function ctor(self)super.ctor(self)self.myPos=self.myPos or 0 self._herosMap=self._herosMap or{}self._contestStateMap=self._contestStateMap or{}self._supportMap=self._supportMap or{}end function _initContestState(self,begianTime)self._contestStateMap=self.
 _contestStateMap or{}local arsg={begainTime=begianTime}local constTbl=self:_getConst()local stateCls=self:
 _getStateDtoClass()for _,v in pairs(constTbl.CONTEST_TIME_GETSTATES)do local dto=self._contestStateMap[v]if not dto then
 dto=stateCls:new()self._contestStateMap[v]=dto end arsg.state=v dto:setData(arsg)end end function

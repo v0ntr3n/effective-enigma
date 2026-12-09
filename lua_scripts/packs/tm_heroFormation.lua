@@ -1031,7 +1031,7 @@ local t=AttrItemDes:new()t:setHtid(b)a.listView:pushBackCustomItem(t)end _B(_M,"
 "heroFormation.component.attr.HeroStarGift",_PS)super=super.super _BT(_M,"setHtid",2876)_BT(_M,"initGift",8312)end)_R(
 "game/game_TM/modules_TM/heroFormation/HeroEvaluateInputPanel",function()return function(...)module(...,_SM
 "heroFormation.HeroEvaluateInputPanel",_PS)super=super.super HeroProxy=require("game.game_TM.modules_TM.hero.HeroProxy")
-function ctor(self,options,args)super.ctor(self)self.htid=args["htid"]self.callback=args["callback"]self.proxy=HeroProxy:ins(
+function ctor(self,options,args)super.ctor(self) if type(args)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self.htid=args["htid"]self.callback=args["callback"]self.proxy=HeroProxy:ins(
 )self:initLayout()self:setOutSideClose(true)end function initLayout(self)self.panel=g.baseJsonUI:new("UI_heroDetail_shuru")
 self:addWidget(self.panel)self.panel:getUIByName("Image_bg"):setTouchEnabled(true)self.panel:getUIByName("Label_content"):
 setVisible(false)self.panel:getUIByName("Button_send"):enableTitleStroke(ccc3(0x82,0x3d,0x0f),1,true)self.panel:getUIByName(
@@ -1068,3 +1068,156 @@ local path=require("game.struct.itemIcon.BaseItemIcon").resolveSmallIconPath(id)
 loadTexture(path)end self["label_cost"..index]:setText(num)else self["Image_cost"..index]:loadTexture(g.priceIconFactory_TM:
 getPriceIconPath(type))self["label_cost"..index]:setText(num)end end end function getName(self)return g.panelNameConst_TM.
 heroWashAutoResultPanel end end end,true)
+_R("game/game_TM/modules_TM/heroFormation/HeroConditionUnionPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+HeroConditionUnionCell = require("game.game_TM.modules_TM.heroFormation.component.HeroConditionUnionCell")
+ListViewWithBaseCellAdapter = require("ui.ListViewWithBaseCellAdapter")
+function ctor(self,options,args)
+  super.ctor(self)
+if not args then self:abortCtor()return end
+  self.union_id = args
+  self:initLayout()
+  self:setOutSideClose(true)
+end
+function initLayout(self)
+  self.panel =  g.baseJsonUI:new("UI_heroFormation_union_group")
+  self:addWidget(self.panel)
+  self.listView_hero = self.panel:getUIByName("ListView_hero")
+  self._listViewAdapter = ListViewWithBaseCellAdapter:new()
+  self._listViewAdapter:regUI(self.listView_hero, HeroConditionUnionCell, 105, 10, 1, 204, 0)
+  self.label_title = self.panel:getUIByName("Label_tilte")
+  self:refreshPanel()
+end
+function refreshPanel(self)
+  local record_union = g.databaseManager_TM.heroUnionReader:getRowById(self.union_id)
+  self._listViewAdapter:resetData(record_union["condition_ids"])
+  self:setListViewPos(record_union["condition_ids"])
+  self.label_title:setText(record_union["condition_name"])
+end
+function setListViewPos(self,data)
+  if #data <= 4 then
+    self.listView_hero:setPositionX(self.listView_hero:getPositionX() + (self.listView_hero:getSize().width - 105 * #data - 10*(#data-1))/2 )
+  end
+end
+function dispose( self )
+  super.dispose(self)
+end
+function getName(self)
+  return g.panelNameConst_TM.heroConditionUnionPanel
+end
+end)
+_R("game/game_TM/modules_TM/heroFormation/HeroEvaluatePanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+ListViewWithBaseCellAdapter = require("ui.ListViewWithBaseCellAdapter")
+HeroEvaluateItem = require("game.game_TM.modules_TM.heroFormation.component.HeroEvaluateItem")
+HeroIcon = require("game.game_TM.modules_TM.heroUnion.component.HeroIcon")
+EditBox = require("ui.EditBox")
+HeroProxy = require("game.game_TM.modules_TM.hero.HeroProxy")
+htid = nil
+function ctor(self,options,args)
+  super.ctor(self)
+if not args then self:abortCtor()return end
+  self.htid = args
+  self.record = g.databaseManager_TM.heroReader:getRowById(self.htid)
+  self.char_limit = g.databaseManager_TM.currentConfigReader:getConfig()["evaluate_char_limit"]
+  self.proxy = HeroProxy:ins()
+  self:initLayout()
+  self:setOutSideClose(true)
+  self.proxy:sendGetHeroEvaluate(self.htid,function(ret)  ret["praiseEids"] = toarray(ret["praiseEids"])  self:dataReady(ret) end)
+end
+function initLayout(self)
+  self.panel =  g.baseJsonUI:new("UI_heroDetail_evaluate")
+  self.panel:getUIByName("Panel_29"):setTouchEnabled(false)
+  self:addWidget(self.panel)
+  self.panel:addEvent(self:createEventTable())
+  self.panel:addTouchBeginSoundMap(self:createTabSound())
+  self.panel_hero_icon =   self.panel:getUIByName("Panel_hero_icon")
+  self.label_heroName =  self.panel:getUIByName("Label_heroName")
+  self.listView = ListViewWithBaseCellAdapter:new()
+  self.listView:regUI(self.panel:getUIByName("ListView_evaluate"), nil,75,0,1,880)
+  self.listView:regCellCreater(self.cellCreater, self)
+  self:createInputBox()
+  if(self.htid) then
+    local icon = HeroIcon:new()
+    icon:setHtid(self.htid,80)
+    self.panel_hero_icon:addChild(icon)
+    self.label_heroName:setText(self.record["name"])
+    self.label_heroName:setColor(ccc3(g.qualityColourConst.getColourByQualityId(self.record["init_quality"])))
+  end
+end
+function dataReady(self,ret)
+  self.ret = ret
+  local hotEvaluate = ret["hotEvaluate"]
+  local otherEvaluate = ret["otherEvaluate"]
+  local list = {}
+  for _,item in ipairs(hotEvaluate) do
+    item["is_hot"] = true
+    table.insert(list,item)
+  end
+  for _,item in ipairs(otherEvaluate) do
+    table.insert(list,item)
+  end
+  self.listView:resetData(list)
+end
+function cellCreater(self,index, data)
+  local cell = self.listView:getCellByCellTypeFromPool("HeroEvaluateItem")
+  if cell == nil then
+    cell = HeroEvaluateItem:new()
+    cell:setCellType("HeroEvaluateItem")
+    cell.praiseEids =  self.ret["praiseEids"]
+  end
+  return cell
+end
+function createEventTable(self)
+  local t = {}
+  t["Button_evaluate"] = function() self:onButtonSend() end
+  return t
+end
+function createTabSound(self)
+  local tab = {}
+  tab["Button_evaluate"] =  2
+  return tab
+end
+function onButtonSend(self)
+  local str = self.inputBox:getText()
+  if(str == "") then
+    g.alertSuspend:showAlert(lang("heroFormation_26"))
+    return
+  end
+  if not g.stringUtil.utfStrCheck(str) then
+    g.alertSuspend:showAlert(lang("heroFormation_27"))
+    return
+  end
+  self.inputBox:setText("")
+  local callback = function(info)
+    table.insert(self.ret["otherEvaluate"],1,info)
+    self:dataReady(self.ret)
+    AudioEngine.playEffectByID(479)
+  end
+  self.proxy:sendDoEvaluate(self.htid,str,callback)
+end
+function createInputBox(self)
+  local inputBoxBg = string.format("%sbg/public_bg_inputBg.png",g.resPathConst.PublicSource)
+  self.inputBox = EditBox:new(CCSizeMake(650, 53),nil,true)
+  self.inputBox:setPosition(ccp(4,-1))
+  self.inputBox:setAnchorPoint(ccp(0.5,0.5))
+  self.inputBox:setPlaceHolder(lang("heroFormation_25"))
+  self.inputBox:setText("")
+  self.inputBox:setFont("FZY4JW--GB1-0.ttf", 24)
+  self.inputBox:setFontColor(ccc3(0xff, 0xc8, 0x5c))
+  self.inputBox:setMaxLength(self.char_limit)
+  self.inputBox:setInputMode(kEditBoxInputModeSingleLine)
+  self.inputBox:setReturnType(kKeyboardReturnTypeSend)
+  self.inputBox:setTouchPriority(self:getTouchPriority())
+  self.panel:getUIByName("Image_inputBg"):addNode(self.inputBox)
+end
+function setTouchPriorityForSelf(self, priority)
+  super.setTouchPriorityForSelf(self, priority)
+  if self.inputBox then
+    self.inputBox:setTouchPriority(self:getTouchPriority()-1)
+  end
+end
+function getName(self)
+  return g.panelNameConst_TM.heroEvaluate
+end
+end)

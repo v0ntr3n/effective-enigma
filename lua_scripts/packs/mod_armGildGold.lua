@@ -90,7 +90,7 @@ isGodArm(b.type)then local f=GodArmGildGoldAttrItemCost:new()f:setData(a.args)a.
 .isPet(b.type)then local g=PetGildGoldAttrItemCost:new()g:setData(a.args)a.listView:pushBackCustomItem(g)end end _B(_M,
 "_initButtons",7508)function getName(a)return g.panelNameConst.awakeGildGoldAttrPanel end end)_R(
 "game/modules/armGildGold/AwakeGildGoldChangeRoutePanel",function(...)module(...,_SU"BasePanel",_PS)NAME={lang("ui_1016"),
-lang("ui_791"),lang("translate_3123")}function ctor(a,b,c)super.ctor(a,b,c)a.arm=c[1]a.gildGoldRoute=c[2]a.cb=c[3]a:
+lang("ui_791"),lang("translate_3123")}function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=c[1]a.gildGoldRoute=c[2]a.cb=c[3]a:
 initLayout()a:setOutSideClose(true)a:initDes()end _B(_M,"initLayout",6489,"createEventTable",4189,"onConfirm",1776,
 "createTabSound",3341)function getName(a)return g.panelNameConst.awakeGildGoldChangeRoutePanel end _B(_M,"dispose",224)
 function initDes(a)if a.arm.gildGoldRoute>0 then local b=lang("translate_3124")local c=NAME[a.arm.gildGoldRoute]a.labelDes:

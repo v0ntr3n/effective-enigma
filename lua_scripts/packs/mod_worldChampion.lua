@@ -168,7 +168,7 @@ _addNote(a)regNotification("worldChampion.refreshGetMainPanel",a._refreshPanel,a
 )removeNotification("worldChampion.refreshGetMainPanel",a)super._removeNote(a)end _B(_M,"showFinished",4682,"_refreshPanel",
 5997,"_initPanel",4145,"getState",535,"freshRedPoint",1282,"btnReturn",4927,"btnHuigu",4717)end)_R(
 "game/modules/worldChampion/WorldChampionPlayerInfoPanel",function(...)module(...,_SU"BasePanel",_PS)HeadIcon=_RU
-"headIcon.headIcon"WorldChampionProxy=_RM"worldChampion.WorldChampionProxy"function ctor(a,b,c)super.ctor(a,b)a.proxy=
+"headIcon.headIcon"WorldChampionProxy=_RM"worldChampion.WorldChampionProxy"function ctor(a,b,c)super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=
 WorldChampionProxy:ins()a.data=c a.npcData=a.data.npcData a.extra=a.data.npcData["extra"]a.heroInfo=a.data.heroInfo or g.
 databaseManager.heroReader:getRowById(a.extra["utid"])a.uid=a.extra["uid"]a:initPanel()a:setData(c)a:setOutSideClose(true)end
 function initPanel(a)a.panel=g.baseJsonUI:new("UI_royalCity_playerInfo")a:addWidget(a.panel)a.lb_name=a.panel:getUIByName(

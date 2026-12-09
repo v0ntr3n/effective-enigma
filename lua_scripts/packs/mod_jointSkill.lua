@@ -164,7 +164,7 @@ _big_icon=nil end if a._icon_armature then a._icon_armature:dispose()a._icon_arm
 _icon_armature=nil end a:removeNoter()a:removeRes()if(a._resourcesUI)then a._resourcesUI:dispose()a._resourcesUI=nil end a.
 currentAdapterClass=nil a.uiAdapter=nil for b,c in pairs(a.adapterInsMap)do c:dispose()end a.adapterInsMap=nil if a.
 _effect_util then a._effect_util:dispose()a._effect_util=nil end a.jointSkillExtProxy=nil end function ctor(a,b,c)super.ctor(
-a,b,c)a._resourcesUI=nil a.adapterInsMap={}a.page=1 a.item=c["item"]a.type=c["type"]or TYPE_DEFAULT a:initQueue(c["itemList"]
+a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._resourcesUI=nil a.adapterInsMap={}a.page=1 a.item=c["item"]a.type=c["type"]or TYPE_DEFAULT a:initQueue(c["itemList"]
 )a.jointSkillExtProxy=JointSkillExtProxy:ins()a.jointSkillExtProxy:checkDataAvialable(function()a:dataReady()end)end _B(_M,
 "dataReady",3664,"addResourceUI",4650,"addNoter",1429,"removeNoter",841)function loadRes(a)g.assetManager:loadRes(
 "common/wujiangshengji_shengji_down")g.assetManager:loadRes("common/wujiangshengji_shengji_up")g.assetManager:loadRes(

@@ -2,7 +2,7 @@ local _P=require("packs.init")local _R=_P.r local _B=_P.b local _PS=package.seea
 _P.sc local _RM=_P.rm local _RS=_P.rs local _RC=_P.rc local _RU=_P.ru _R("game/modules/heroSpirit/SpiritAutoStrengthPanel",
 function(...)module(...,_SU"BasePanel",_PS)SpiritProxy=_RM"heroSpirit.SpiritProxy"FormationUtil=_RM
 "heroFormation.FormationUtil"SpiritItemIcon=_RS"itemIcon.SpiritItemIcon"SpiritUtil=_RM"heroSpirit.SpiritUtil"function ctor(a,
-b,c)super.ctor(a,b,c)a.item=c a.proxy=SpiritProxy:ins()a:initMateril()a:initLayout()local d=a.item:getReinforceMax()local e=g
+b,c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.item=c a.proxy=SpiritProxy:ins()a:initMateril()a:initLayout()local d=a.item:getReinforceMax()local e=g
 .costManager:getNumByType(g.priceTypeConst.SPIRIT_COIN)local f=g.databaseManager.levelUpExpReader:getLevelByTotalExp(e+a.item
 .reinforce_exp,a.item.reinforce_level,a.item.dbItem.en_id)local h=math.min(d,f)if h>a.item.reinforce_level then a._toLevel=h
 a:_freshView()end end function initMateril(a)a._toLevel=a.item.reinforce_level end function updateQualitySelectNum(a,b)if b<=
@@ -69,8 +69,7 @@ if not SpiritBookData._suitData then return end for c,d in ipairs(SpiritBookData
 "game/modules/heroSpirit/SpiritBookPanel",function(...)module(...,_SU"BasePanel",_PS)SpiritBookItem=_RM
 "heroSpirit.component.SpiritBookItem"SpiritBookEmptyItem=_RM"heroSpirit.component.SpiritBookEmptyItem"SpiritBookData=g.
 mainData.spiritBookData _B(_M,"ctor",2504)function initLayout(a)a.panel=g.baseJsonUI:new("UI_spirit_handbook")a:addWidget(a.
-panel)a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())a.listView=a.panel:getUIByName(
-"ListView_spirit")end function init(a)local b=(SpiritBookData and SpiritBookData._suitData)or{}for c,d in ipairs(b)do local e
+panel)a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())a.listView=(a.panel:getWidgetByName("ListView_spirit")and a.panel:getUIByName("ListView_spirit"))or a.panel:getUIByName("ListView_pet")end function init(a)local b=(SpiritBookData and SpiritBookData._suitData)or{}for c,d in ipairs(b)do local e
 =SpiritBookItem:new()e:setData(d)a.listView:pushBackCustomItem(e)end a.listView:pushBackCustomItem(SpiritBookEmptyItem:new())
 end _B(_M,"createEventTable",4197,"createTabSound",2275,"onButtonAttr",1175)function getName(a)return g.panelNameConst.
 spiritBookPanel end end)_R("game/modules/heroSpirit/SpiritBookResetPanel",function(...)module(...,_SU"BasePanel",_PS)
@@ -176,7 +175,7 @@ adapterMap={}adapterMap[PAGE_INFO]=SpiritInfoUIAdapter adapterMap[PAGE_STRENGTH]
 PAGE_REFINE]=SpiritRefineUIAdapter resourcesUIMap={}resourcesUIMap[PAGE_INFO]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.
 priceTypeConst.GOLD}resourcesUIMap[PAGE_STRENGTH]={g.priceTypeConst.SPIRIT_COIN,g.priceTypeConst.FC,g.priceTypeConst.COPPER,g
 .priceTypeConst.GOLD}resourcesUIMap[PAGE_REFINE]={{g.priceTypeConst.ITEM,19005},g.priceTypeConst.FC,g.priceTypeConst.COPPER,g
-.priceTypeConst.GOLD}_B(_M,"upToTopLayer",3699)function ctor(a,b,c)super.ctor(a,b,c)a._resourcesUI=nil a.adapterInsMap={}a.
+.priceTypeConst.GOLD}_B(_M,"upToTopLayer",3699)function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._resourcesUI=nil a.adapterInsMap={}a.
 item=c.item a.page=c.page or PAGE_INFO a.type=c.type or TYPE_DEFAULT a.is_other_view=c.is_other_view or false a.
 is_item_levelUp=false a.proxy=SpiritProxy:ins()a:dataReady()end _B(_M,"dataReady",3036)function initLayout(a)a.panel=g.
 baseJsonUI:new"UI_spirit_main"a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:
@@ -266,7 +265,7 @@ function playAdvanceSucessEffect(a,b,c,d,e,f)if a._effect_util then local g=func
 a._effect_util:playSucessEffect("jinglian",b,c,g,f)end end _B(_M,"createArmature",3142,"_creatRedPoint",5973)end)_R(
 "game/modules/heroSpirit/SpiritMaterialPanel",function(...)module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"SpiritMaterialItem=_RM"heroSpirit.component.SpiritMaterialItem"SpiritProxy=_RM
-"heroSpirit.SpiritProxy"_selectCellMax=5 _B(_M,"dispose",224)function ctor(a,b,c)super.ctor(a,b,c)a.proxy=SpiritProxy:ins()a.
+"heroSpirit.SpiritProxy"_selectCellMax=5 _B(_M,"dispose",224)function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=SpiritProxy:ins()a.
 item=c["item"]a.close_callback=c["close_callback"]a:initMaterialsTemp()a:initLayout()end function initMaterialsTemp(a)a.
 materials_temp={}a._selectCellNum=0 for b,c in pairs(a.proxy.spiritMatrialMap)do a.materials_temp[b]=c a._selectCellNum=a.
 _selectCellNum+c end end function saveMaterialsTemp(a)a.proxy.spiritMatrialMap=a.materials_temp end function initLayout(a)
@@ -426,7 +425,7 @@ addIcon(a,b)if(a._itemIcon)then a._itemIcon:removeFromParentAndCleanup(true)a._i
 "heroSpirit.SpiritSelectItem"ArmSelectTitleItem=_RM"arm.ArmSelectTitleItem"ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"ListViewWithTitleLineAdapter=_RU
 "listViewAdapter.listViewWithTitleLineAdapter.ListViewWithTitleLineAdapter"ListViewTitleDto=_RS"ListViewTitleDto"SpiritProxy=
-_RM"heroSpirit.SpiritProxy"SpiritUtil=_RM"heroSpirit.SpiritUtil"titleCellHeight=30 function ctor(a,b,c)super.ctor(a,b,c)a.
+_RM"heroSpirit.SpiritProxy"SpiritUtil=_RM"heroSpirit.SpiritUtil"titleCellHeight=30 function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 formationPos=c["formationPos"]a.spiritPos=c["spiritPos"]a.bagItems=c["bagItems"]a.heroItems=c["heroItems"]SpiritProxy:ins().
 spiritSelectPanel_formationPos=a.formationPos SpiritProxy:ins().spiritSelectPanel_spiritPos=a.spiritPos a.cellClass=
 SpiritSelectItem a.cellHeight=140 a.heroInfo=g.mainData.heroFormationData:getHeroInfo(a.formationPos)a:regNote()a:initLayout(
@@ -706,7 +705,7 @@ assetManager:removeRes"common/baowujinglian_1"g.assetManager:removeRes"common/ba
 mainData.spiritBookData _B(_M,"ctor",152)function initLayout(a)a.panel=g.baseJsonUI:new("UI_spirit_handbook_attrTitle")a:
 addChild(a.panel)a:setSize(a.panel:getSize())a.titlePnl=a.panel:getUIByName("Panel_title")a.titleLab=a.panel:getUIByName(
 "Label_title")a.titleLab:setText(lang("ui_1505"))end _B(_M,"createInstance",239)function setData(a,b)a.items={}local c=0
-local d=SpiritBookData.attrMap for e,f in pairs(d)do c=c+1 local g=a:createItem(e,f)a.panel:addChild(g)a.items[c]=g end local
+local d=(SpiritBookData and SpiritBookData.attrMap)or{}for e,f in pairs(d)do c=c+1 local g=a:createItem(e,f)a.panel:addChild(g)a.items[c]=g end local
 h=c a:setSize(CCSize(a.panel:getSize().width,50*(h+1)))for i,j in ipairs(a.items)do j:setPosition(ccp(0,-50*i))end a.panel:
 setPosition(ccp(0,50*h))end function createItem(a,b,c)local d=g.databaseManager.affixReader local e=ccc3(0x2f,0xf1,0x35)local
 f=Layout:create()f:setSize(CCSizeMake(100,50))local h=Label:create()h:setFontSize(22)h:setColor(e)h:setAnchorPoint(ccp(0,0))h
@@ -716,8 +715,7 @@ setText(i)f:addChild(j)return f end end)_R("game/modules/heroSpirit/component/at
 )module(...,_SU"BaseUI",_PS)SpiritBookData=g.mainData.spiritBookData _B(_M,"ctor",152)function initLayout(a)a.panel=g.
 baseJsonUI:new("UI_spirit_handbook_attrTitle")a:addChild(a.panel)a:setSize(a.panel:getSize())a.titlePnl=a.panel:getUIByName(
 "Panel_title")a.titleLab=a.panel:getUIByName("Label_title")a.titleLab:setText(lang("translate_1118"))end _B(_M,
-"createInstance",239)function setData(a,b)a.items={}local c=0 local d=0 for e,f in ipairs(SpiritBookData._suitData)do d=d+f.
-star end local h=g.databaseManager.spiritBookGiftReader:getRowById(1)local i=0 for j=1,#h.star_num do if d<h.star_num[j]then
+"createInstance",239)function setData(a,b)a.items={}local c=0 local d=0 for e,f in ipairs((SpiritBookData and SpiritBookData._suitData)or{})do d=d+f.star end local h=g.databaseManager.spiritBookGiftReader:getRowById(1)local i=0 for j=1,#h.star_num do if d<h.star_num[j]then
 break end i=j end local k={}for l=1,#h.star_gift do if l<=i then k[l]={h.star_gift[l],h.star_num[l],true}else k[l]={h.
 star_gift[l],h.star_num[l],false}end end for m,n in pairs(k)do c=c+1 local o=a:createItem(m,n)a.panel:addChild(o)a.items[c]=o
 end local p=c a:setSize(CCSize(a.panel:getSize().width,100*p+50))for q,r in ipairs(a.items)do r:setPosition(ccp(0,-100*q))end

@@ -900,7 +900,7 @@ format("%s",lang("legion_modify_icon")))g.util.addLabelStroke(b,ccc3(0x2d,0x1a,0
 "getName",447)end)_R("game/game_TM/modules_TM/legionCrossServer/setting/LegionCrossServerPasswordPanel",function(...)module(
 ...,_SM"legionCrossServer.setting.LegionCrossServerPasswordPanel",_PS)super=super.super LegionCrossServerProxy=_RT
 "legionCrossServer.LegionCrossServerProxy"LegionCrossServerConst=require("game.game_TM.consts_TM.LegionCrossServerConst")
-_proxy=nil _type=nil function ctor(a,b,c)super.ctor(a)a._proxy=LegionCrossServerProxy:ins()a._type=c.type a.cost_num=c.
+_proxy=nil _type=nil function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=LegionCrossServerProxy:ins()a._type=c.type a.cost_num=c.
 cost_num a:initLayout()a:setOutSideClose(true)end function initLayout(a)a._panel=g.baseJsonUI:new(
 "UI_clan_cross_server_password_tm")a._panel:addEvent(a:createEventTable())a:addWidget(a._panel)a._panel:getUIByName(
 "Label_title"):setText(lang("legion_password"))a._panel:getUIByName("Label_des1"):setText(lang("legion_password_des1"))a.
@@ -978,3 +978,45 @@ setTitleText(lang("ok"))a._btn_set:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true
 kEditBoxInputModePhoneNumber)a._inputBox:setReturnType(kKeyboardReturnTypeSend)a._inputBox:setMaxLength(
 LegionCrossServerConst.LEGION_CROSS_SERVER_QQ_LENGTH)a._inputBox:setTouchPriority(-128)a._panel:addNode(a._inputBox,2)end
 _BT(_M,"getName",454)end)
+_R("game/game_TM/modules_TM/legionCrossServer/InputPanelCrossServer",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+_data = nil
+_text = nil
+function dispose(self)
+    self._data = nil
+    self._text = nil
+  	  super.dispose(self)
+end
+function ctor(self,options, data)
+    super.ctor(self)
+    self._data = type(data)=="table"and data or{}
+	  self:setOutSideClose(true)
+	  self:setContentSize(CCSize(g.config.fixSize.width,g.config.fixSize.height))
+	  self:initLayout()
+end
+function initLayout(self)
+	  local editBoxSize = CCSize(640,60)
+    local inputBoxBg =  g.resPathConst.PublicSource .. "bg/public_bg_number2.png"
+    self._inputBox = CCEditBox:create(editBoxSize, CCScale9Sprite:create(inputBoxBg))
+    self._inputBox:setPosition(ccp(640,543))
+    self._inputBox:setFont("FZYHK--GBK1-0.ttf",22)
+    self._inputBox:setInputMode(kEditBoxInputModeSingleLine)
+    self._inputBox:setReturnType(kKeyboardReturnTypeDefault)
+    self._inputBox:setTouchPriority(-128)
+    self:addChild(self._inputBox,2)
+    local str = self._data["string"] or ""
+    self._inputBox:setText(str)
+    local max_length = self._data["length"]
+    if max_length and max_length > 0 then
+        self._inputBox:setMaxLength(max_length)
+    end
+end
+function clickOutSideHandler(self)
+   local name = self._inputBox:getText()
+   sendNotification(g.noteConst_TM.NOTE_INPUT,name)
+   self:close()
+end
+function getName(self)
+	 return g.panelNameConst_TM.inputPanelCrossServer
+end
+end)

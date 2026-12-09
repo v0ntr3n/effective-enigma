@@ -2925,7 +2925,7 @@ const STAGE_B_EMPTY_ARRAY_METHODS: &[&str] = &[
     "friend.getBlackList", "friend.findFriend", "lordwar.getTempleInfo", "crossClanBattle.getTempleInfo",
     "activityAnswer.getInfo", "bingfu.getInfo", "bingshu.getInfo", "activityRechargeGiftOpen.getInfo", "heroSkin.getAllHeroSkin", "share.getSharedInfo",
     "returnServerSign.getInfo", "activityLoginGiveGold.getInfo", "activityPower.getInfo", "joss.getJossInfo",
-    "clanRobGrain.getMyInfo", "huntDeer.getInfo", "activityTKCeremony.getBaseInfo",
+    "huntDeer.getInfo", "activityTKCeremony.getBaseInfo",
     "activityFestivalLanternriddle.getInfo", "activityTimeLimitGift.getInfo", "activityPhoto.getInfo",
     "activityForwardPurchase.getInfo", "barrage.getBarrageRecord", "heroLegend.getInfo",
     "survival.getInfo", "happyLottery.getInfo", "furnacesTreasures.getInfo",
@@ -2950,8 +2950,7 @@ const STAGE_B_EMPTY_ARRAY_METHODS: &[&str] = &[
     "huntDeer.getTop", "huntDeer.getUserRankList", "huntDeer.getGuildRankList", "huntDeer.getSelfBr",
     "heroGoldTask.getRankList", "heroGoldTask.getTop3",
     "firstRide.getTaskInfo", "firstRide.getRoomList", "firstRide.getInviteList",
-    "firstRide.getWorshipInfo", "firstRide.getRankList", "firstRide.getAllRankList",
-    "firstRide.getCampRankList", "firstRide.getMyEncourage", "firstRide.getEncourageCountry",
+    "firstRide.getWorshipInfo",     "firstRide.getMyEncourage", "firstRide.getEncourageCountry",
     "firstRide.getEncouragePerson",
     "crossGuildCopy.getTaskInfo", "crossGuildCopy.getGuildRankList", "crossGuildCopy.getJointMemberList",
     "fodderBattle.getSchedule", "fodderBattle.getBattleMember", "fodderBattle.getTaskInfo",
@@ -3015,7 +3014,79 @@ fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> Option<Value
         | "survival.enterSurvival"
         | "survival.leaveSurvival"
         | "activityMonsterNian.fetchReward" => Value::String("ok".into()),
-        "godAnimalAdventure.getInfo" => Value::String("not open".into()),
+        "godAnimalAdventure.getInfo" => vmap! {
+            "va_map" => ea(),
+            "va_adventure_buy" => Value::dense_array(vec![Value::Int(0), Value::Int(0), Value::Int(0)]),
+            "va_map_buy" => Value::dense_array(vec![Value::Int(0)]),
+        },
+        "clanRobGrain.getMyInfo" => vmap! {
+            "team_id" => 1,
+            "car_tid" => 1,
+            "trans_num" => 0,
+            "rob_num" => 0,
+            "refresh_car_num" => 0,
+            "last_refresh_time" => 0,
+            "last_rob_time" => 0,
+            "server_list" => Value::dense_array(vec![vmap! { "server_id" => 2900161, "server_name" => "S1" }]),
+        },
+        "firstRide.getAllRankList" | "firstRide.getRankList" | "firstRide.getCampRankList" => vmap! {
+            "rank_list" => ea(),
+            "my_score" => 0,
+            "my_rank" => 0,
+        },
+        "imperialcity.getServerList" => Value::dense_array(vec![vmap! {
+            "server_id" => 2900161,
+            "name" => "S1",
+            "server_name" => "S1",
+        }]),
+        "assistant.getInfo" => {
+            let mut info_assoc: Vec<(String, Value)> = Vec::new();
+            for id in 1..=20i32 {
+                let cfg = vmap! {
+                    "copyId" => 1001,
+                    "cityId" => 1,
+                    "layer" => 1,
+                    "num" => 1,
+                };
+                let entry = vmap! {
+                    "is_open" => 0,
+                    "is_auto_cost" => 0,
+                    "totalNum" => 0,
+                    "va_config" => cfg,
+                };
+                info_assoc.push((id.to_string(), entry));
+            }
+            vmap! {
+                "AssistInfo" => Value::Array { dense: Vec::new(), assoc: info_assoc },
+                "log" => ea(),
+                "batch" => 0,
+            }
+        }
+        "assistant.getExeLog" => ea(),
+        "assistant.setOpen"
+        | "assistant.setAutoUse"
+        | "assistant.setParams"
+        | "fodderBattle.sendChatMsg"
+        | "activityTimeLimitGift.openByFront"
+        | "shareInvite.recInviteReward" => Value::String("ok".into()),
+        "assistant.runAssist" => vmap! {
+            "log" => vmap! {
+                "num" => 1,
+                "last_num" => 1,
+                "va_reward" => vmap! { "reward" => ea() },
+            },
+            "cost" => vmap! { "reward_type" => ea() },
+        },
+        "top.getAttackNum" => vmap! { "num" => 0, "buy_num" => 0 },
+        "tmTop.getFormation"
+        | "rebel.getRebelRank"
+        | "worldarena.getRankList"
+        | "worldRank.getRankList"
+        | "guildcopy.getAtkRank"
+        | "GuildWeekExp.getWeekExpRank"
+        | "brochureCopy.getRank"
+        | "clanRobGrain.getGuildPresidentInfo"
+        | "fodderBattle.getLastChatMsg" => ea(),
         "smallgame.getInfo" => catalog_amf3_to_protocol(&EnterViewSnapshot::default().to_amf3()),
         "barrage.get" => catalog_amf3_to_protocol(&BarrageState::default().to_amf3()),
         "activityRechargeRebate.getLotteryReward" => {
@@ -3221,7 +3292,9 @@ fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> Option<Value
             "top3Available" => 0,
             "top3List" => ea(),
             "taskTable" => Value::dense_array(
-                (1..=3i32).map(|id| vmap! { "id" => id, "progress" => 0, "status" => 0 }).collect()
+                (500_000_101..=500_000_103i32)
+                    .map(|id| vmap! { "id" => id, "progress" => 0, "status" => 0, "isGottenReward" => 0 })
+                    .collect()
             ),
             "weeklyTask" => ea(),
         },
@@ -3242,6 +3315,7 @@ fn stage_b_static_reply(method: &str, now_ts: u64, now_i64: i64) -> Option<Value
             "squadInfo" => ea(),
             "cheerInfo" => ea(),
             "task" => ea(),
+            "va_buy" => vmap! { "1" => 0, "2" => 0 },
             "vs" => vmap! {
                 "left" => vmap! { "country" => Value::dense_array(vec![Value::Int(1), Value::Int(2)]) },
                 "right" => vmap! { "country" => Value::dense_array(vec![Value::Int(3), Value::Int(4)]) },

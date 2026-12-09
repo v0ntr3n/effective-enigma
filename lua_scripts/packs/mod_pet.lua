@@ -121,7 +121,7 @@ PetInfoUIAdapter adapterMap[PAGE_STRENGTH]=PetStrengthUIAdapter adapterMap[PAGE_
 PAGE_GUIDE]=PetGuideUIAdapter resourcesUIMap={}resourcesUIMap[PAGE_INFO]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.
 priceTypeConst.GOLD}resourcesUIMap[PAGE_STRENGTH]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}
 resourcesUIMap[PAGE_ADVANCE]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}resourcesUIMap[PAGE_GUIDE]={g
-.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}function ctor(a,b,c)super.ctor(a,b,c)a._resourcesUI=nil a.
+.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._resourcesUI=nil a.
 isShowBreak=false a.adapterInsMap={}a.item=c.item a.page=c.page or PAGE_INFO a.type=c.type or TYPE_DEFAULT a.is_other_view=c.
 is_other_view or false a:initQueue(c.itemList)a.formationProxy=FormationProxy:ins()a.petProxy=PetProxy:ins()a:dataReady()end
 _B(_M,"dataReady",3664)function initLayout(a)a.panel=g.baseJsonUI:new"UI_petDetail_main"a:addWidget(a.panel)a.panel:addEvent(
@@ -580,7 +580,7 @@ function getName(a)return g.panelNameConst.petBreakOkPanel end _B(_M,"clearAddit
 BaseRotateList=require"ui.rotateList.BaseRotateList"PetBreakRotateItem=_RM"pet.petBreak.PetBreakRotateItem"PetBreakUtil=_RM
 "pet.petBreak.PetBreakUtil"UIEffectUtil=require"ui.UIEffectUtil"ResourcesUI=_RM"uiModule.ResourcesFreeCombineUI"
 wujiangshenghongqiuTX="common/wujiangshenghongqiuTX"PetArmatureView=_RM"pet.component.PetArmatureView"function ctor(a,b,c)
-super.ctor(a,b,c)a.proxy=PetProxy:ins()a.item=c a:initLayout()a:regNote()a:loadRes()end _B(_M,"showFinished",2552)function
+super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=PetProxy:ins()a.item=c a:initLayout()a:regNote()a:loadRes()end _B(_M,"showFinished",2552)function
 addResourceUI(a,b)if a._resourcesUI==nil then a._resourcesUI=ResourcesUI:new()a:addChild(a._resourcesUI)a._resourcesUI:
 regInfo{g.priceTypeConst.COPPER,g.priceTypeConst.GOLD,{g.priceTypeConst.ITEM,10037}}end end function dispose(a)if a.
 _resourcesUI then a._resourcesUI:dispose()a._resourcesUI=nil end a.petArmatrueView:dispose()a._astrolabeListItemAdapter:
@@ -718,3 +718,49 @@ d==7 then j=lang("translate_2547")elseif d==8 then j=lang("translate_2548")end i
 )end i={type=f.TYPE_NORMAL_TEXT,text=a.record["des"],color=e}table.insert(h,i)local l={fontSize=22}local m=g.richTextUtil:
 createRichTextFromTable(h,CCSize(425,0),l)m:setAnchorPoint(ccp(0,1))m:setPosition(ccp(15,90))a:addChild(m)end _B(_M,
 "getSkillValue",4143,"getSkillDes",6262,"createInstance",239)end)
+
+_R("game/modules/pet/PetBookPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+PetBookItem =  require("game.modules.pet.component.PetBookItem")
+PetBookEmptyItem = require("game.modules.pet.component.PetBookEmptyItem")
+PetBookData = g.mainData.petBookData
+function ctor(self, options,args)
+super.ctor(self)
+self:initLayout()
+self:init()
+end
+function initLayout(self)
+self.panel = g.baseJsonUI:new("UI_pet_handbook")
+self:addWidget(self.panel)
+self.panel:addEvent(self:createEventTable())
+self.panel:addTouchBeginSoundMap(self:createTabSound())
+self.listView = self.panel:getUIByName("ListView_pet")
+end
+function init(self)
+local list = (PetBookData and PetBookData._suitData) or (g.mainData and g.mainData.petBookData and g.mainData.petBookData._suitData) or {}
+for _,record in ipairs(list) do
+local item = PetBookItem:new()
+item:setData(record)
+self.listView:pushBackCustomItem(item)
+end
+self.listView:pushBackCustomItem(PetBookEmptyItem:new())
+end
+function createEventTable(self)
+local t = {}
+t["Button_exit"] =  function() self:close() end
+t["Button_attr"] =  function() self:onButtonAttr() end
+return t
+end
+function createTabSound(self)
+local t = {}
+t["Button_exit"] =  4
+t["Button_attr"] =  2
+return t
+end
+function onButtonAttr(self)
+g.moduleManager.open(g.panelNameConst.petBookAttrPanel)
+end
+function getName(self)
+return g.panelNameConst.petBookPanel
+end
+end)

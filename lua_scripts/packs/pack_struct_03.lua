@@ -383,7 +383,7 @@ then local ok,smallIcon=pcall(reader.getRowById,reader,itemId)if ok and type(sma
 fallbackSmallPic)=="string"and fallbackSmallPic~=""then return fallbackSmallPic end if itemId~=nil and tonumber(itemId)
 ~=0 then local ok,item=pcall(function()local tItem=(TemplateItem or require("game.struct.item.TemplateItem")):new()tItem
 :initData(itemId,1)return tItem end)if ok and type(item)=="table"and type(item.small_pic)=="string"and item.small_pic~=
-""then return item.small_pic end end return nil end function setItemInfo(self,itemInfo,type)self.itemInfo=itemInfo self.
+""then return item.small_pic end end return nil end function setItemInfo(self,itemInfo,type)if not itemInfo or not itemInfo.dbItem then return end self.itemInfo=itemInfo self.
 iconQuality:loadTexture(ColorMap[self.itemInfo.dbItem.quality])self:updateNums(self.itemInfo.num)if type==nil then type=
 self._iconSize else self._iconSize=type end if type==g.itemIconSizeTypeConst.SMALL_ICON then local path=
 resolveSmallIconPath(self.itemInfo.templateId,self.itemInfo.small_pic)if path then self.icon:loadTexture(path)end else
@@ -659,7 +659,7 @@ lblIconNum:setColor(ccc3(0xff,0xff,0xff))a.lblIconNum:setAnchorPoint(CCPoint(1,0
 setTextHorizontalAlignment(1)a.lblIconNum:setText(" ")a:addChild(a.lblIconNum)g.util.addLabelStroke(a.lblIconNum,ccc3(0,
 0,0))a._star=PetAdvanceStarView:new()a._star:setStarNum(0)end function setTempId(a,b,c)local d={}d.dbItem=g.
 databaseManager.soulSkillInfoReader:getRowById(b)a:setItemInfo(d,c)end _B(_M,"getItemInfo",90)function setItemInfo(a,b,c
-)a.itemInfo=b a.iconSquare:loadTexture(ColorMap[a.itemInfo.dbItem.quality])a.iconQuality:loadTexture(CircleMap[a.
+)if not b or not b.dbItem then return end a.itemInfo=b a.iconSquare:loadTexture(ColorMap[a.itemInfo.dbItem.quality])a.iconQuality:loadTexture(CircleMap[a.
 itemInfo.dbItem.quality])a.iconQuality:setVisible(true)if c==nil then c=a._iconSize else a._iconSize=c end local d=b.
 dbItem.field a.iconQuality:setRotation(Rot[d])a.icon:loadTexture(string.format("%s%s.png",g.resPathConst.Icon,a.itemInfo
 .dbItem.small_pic))a:setSize(CCSize(a._iconSize,a._iconSize))a.iconQuality:setSize(CCSize(a._iconSize*0.9,a._iconSize*
@@ -884,7 +884,7 @@ function setState(a,b)a._state=b if(b==true)then if(a.parent)then a.parent:setSt
 end function clearState(a)a._state=nil if(a.parent)then a.parent:clearState()else a:getState()a:rootDoCallback()end end
 function updateState(a)a:clearState()return a:getState()end function rootDoCallback(a)if(a.parent==nil and a.
 rootChangeCallback)then a.rootChangeCallback(a._state)end end function checkState(a)if(a.checkCallback==nil)then Logger.
-showFatal("RpNode叶节点没有设置检测callback")end local b=a.checkCallback()a:setState(b)end end)_R(
+showFatal("RpNode叶节点没有设置检测callback")end local b if a._forceMainGlobals then local tc=rawget(_G,"TMContext")if tc and type(tc.withMainGlobals)=="function"then b=tc.withMainGlobals(a.checkCallback)else b=a.checkCallback()end else b=a.checkCallback()end a:setState(b)end end)_R(
 "game/struct/soulSkill/SoulSkilSuitTypeDto",function(...)module(...,seeall("game.struct.soulSkill.SoulSkillSuitTypeDto")
 ,_PS)_M=getfenv(1)_suitReaderName="soulSkillSuitReader"end)_R("game/struct/soulSkill/SoulSkillSuitDto",function(...)
 module(...,seeall("lib.Class"),_PS)SoulSkilSuitTypeDto=_RS"soulSkill.SoulSkilSuitTypeDto"suitId=nil record=nil

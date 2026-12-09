@@ -35,7 +35,7 @@ function _creatImage(a)local b={}b.type=g.modelConst.MT_NORMALEFFECT b.motion_id
 "common/"local c=g.actionDisplayManager:getActionSprite(b)c:play()c:setScale(0.8)local d=Layout:create()d:addNode(c)return d
 end _B(_M,"_creatArmture",261,"close",2268)function getName(a)return g.panelNameConst.jossLevelUpPanel end end)_R(
 "game/modules/joss/JossMasterOkPanel",function(...)module(...,_SM"armMaster.ArmMasterOkPanel",_PS)ArmConst=_RC"ArmConst"
-function ctor(a,b,c)c["id"]=7 super.ctor(a,b,c)end function initLayout(a)super.initLayout(a)a.image_title=a.panel:
+function ctor(a,b,c)if type(c)~="table"or c["level"]==nil then super.super.ctor(a)if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end c["id"]=7 super.ctor(a,b,c)end function initLayout(a)super.initLayout(a)a.image_title=a.panel:
 getUIByName("Image_title")a.image_title:loadTexture("jsonUI/publicSource/word/public_word_jihuogongming.png")a.image_hammer1:
 loadTexture("jsonUI/publicSource/icon/public_icon_jihuogongming.png")a.image_hammer2:loadTexture(
 "jsonUI/publicSource/icon/public_icon_jihuogongming.png")for b=1,4 do a[string.format("label_attrName%s",b)]:setAnchorPoint(
@@ -45,9 +45,9 @@ databaseManager.lvUpMasterReader:getMinLevel(a.id,a.level+1)))a.label_beforeName
 databaseManager.lvUpMasterReader:getAttr(a.id,a.level)else b={{0,0,0},{0,0,0},{0,0,0},{0,0,0}}end local c=g.databaseManager.
 lvUpMasterReader:getAttr(a.id,a.level+1)a.attr_length=#c for d=1,4 do local e=b[d]local f=c[d]if(f)then a[string.format(
 "label_attrName%s",d)]:setText(string.format(lang("translate_1058"),ArmConst.ARM_TYPE_NAMES[f[1]],g.databaseManager.
-affixReader:getName(f[2])))a[string.format("label_attrBefore%s",d)]:setText(string.format("%s%%",e[3]/100))a[string.format(
-"label_attrAfter%s",d)]:setText(string.format("%s%%",f[3]/100))a[string.format("label_num%s",d)]:setText(string.format("%s%%"
-,(f[3]-e[3])/100))else a[string.format("label_attrName%s",d)]:setVisible(false)a[string.format("label_attrBefore%s",d)]:
+affixReader:getName(f[2])))local ev=tonumber(e and e[3])or 0 local fv=tonumber(f[3])or 0 a[string.format("label_attrBefore%s",d)]:setText(string.format("%s%%",ev/100))a[string.format(
+"label_attrAfter%s",d)]:setText(string.format("%s%%",fv/100))a[string.format("label_num%s",d)]:setText(string.format("%s%%"
+,(fv-ev)/100))else a[string.format("label_attrName%s",d)]:setVisible(false)a[string.format("label_attrBefore%s",d)]:
 setVisible(false)a[string.format("label_attrAfter%s",d)]:setVisible(false)a[string.format("image_point%s",d)]:setVisible(
 false)a[string.format("label_num%s",d)]:setVisible(false)a[string.format("image_add%s",d)]:setVisible(false)end end end
 function getName(a)return g.panelNameConst.jossMasterOk end end)_R("game/modules/joss/JossProxy",function(...)module(...,_SC

@@ -171,7 +171,7 @@ StatueCopyStronghProxy=_RM"statueCopy.strongh.StatueCopyStronghProxy"function ct
 StatueCopyStronghProxy:ins()a:initLayout()end _B(_M,"initLayout",5532,"setData",7223,"refreshUI",6544)end)_R(
 "game/modules/statueCopy/star/StatueCopyStarRewardPanel",function(...)module(...,_SU"BasePanel",_PS)StatueCopyProxy=_RM
 "statueCopy.StatueCopyProxy"CopyStarRewardCell=_RM"copy.copyStarReward.CopyStarRewardCell"COPY_SUCCESS_WIN_TITLE=
-"copy/zhandoushengliTX_hengfu_guang"_B(_M,"clear",625)function ctor(a,b,c)super.ctor(a)a._proxy=StatueCopyProxy:ins()g.
+"copy/zhandoushengliTX_hengfu_guang"_B(_M,"clear",625)function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=StatueCopyProxy:ins()g.
 assetManager:loadRes(COPY_SUCCESS_WIN_TITLE)a._chapter_id=c.chapter_id a._copyId=c.id a._backCb=c.backCb a:setBlackBg()a:
 initLayout()a:resetData()a:winTitleMotion()a:startMotion()AudioEngine.playEffectByID(g.soundConst.SOUND_RAFFLE_TEN)end _B(_M,
 "initLayout",7135,"winTitleMotion",4395,"startMotion",3925,"resetData",7442,"backBtnHandler",2560,"createTabEvent",2756,
@@ -187,7 +187,7 @@ getUIByName("Image_gongxihuode")a._img_word:loadTexture(g.resPathConst.PublicWor
 "game/modules/statueCopy/strongh/StatueCopyStronghAttackPanel",function(...)module(...,_SU"BasePanel",_PS)
 StatueCopyStronghProxy=_RM"statueCopy.strongh.StatueCopyStronghProxy"StatueCopyStarInfoSprite=_RM
 "statueCopy.star.StatueCopyStarInfoSprite"ResourcesFreeCombineUI=_RM"uiModule.ResourcesFreeCombineUI"_B(_M,"dispose",6303,
-"removeNoter",2,"addNoter",2)function ctor(a,b,c)super.ctor(a,b,c)a._proxy=StatueCopyStronghProxy:ins()a._copyId=c.copyId a.
+"removeNoter",2,"addNoter",2)function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=StatueCopyStronghProxy:ins()a._copyId=c.copyId a.
 _chapter_id=c.chapter_id a._effectSoundId=c.enterEffectId if a._effectSoundId then AudioEngine.playEffectByID(a.
 _effectSoundId)end a._proxy:setStronghId(a._copyId)a:initLayout()a:initHeadImg()a:updateStar()a:setOutSideClose(true)a:
 addNoter()g.mainData.userdata:bindSetter("execution",a.updateAttackTimes,a)end function initLayout(a)a._panel=g.baseJsonUI:
@@ -230,12 +230,12 @@ chapter_id=a._chapter_id,copyId=a._copyId,cb=function()a:refreshLayout()end})end
 1922,"createInstance",239)end)_R("game/modules/statueCopy/strongh/StatueCopyStronghBoxPanel",function(...)module(...,_SU
 "BasePanel",_PS)StatueCopyStronghProxy=_RM"statueCopy.strongh.StatueCopyStronghProxy"DropItemCell=_RM
 "copy.common.DropItemCell"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"_B(_M,"dispose",3546)function ctor(a,b,
-c)super.ctor(a)a._proxy=StatueCopyStronghProxy:ins()a._chapterDto=c["chapterDto"]a._box_index=c["boxIndex"]a._call_back=c[
+c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=StatueCopyStronghProxy:ins()a._chapterDto=c["chapterDto"]a._box_index=c["boxIndex"]a._call_back=c[
 "cb"]a:initLayout()a:setOutSideClose(true)end _B(_M,"initLayout",8419,"_initItemContainer",2289,"_setItemContainerData",7517,
 "getReward",4538,"createEventTab",2616,"createTabSound",1933)function getName(a)return g.panelNameConst.
 statueCopyStronghBoxPanel end end)_R("game/modules/statueCopy/strongh/StatueCopyStronghBoxRewardPanel",function(...)module(
 ...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"DropItemCell=_RM"copy.common.DropItemCell"
-StatueCopyStronghProxy=_RM"statueCopy.strongh.StatueCopyStronghProxy"_B(_M,"dispose",2945)function ctor(a,b,c)super.ctor(a,b)
+StatueCopyStronghProxy=_RM"statueCopy.strongh.StatueCopyStronghProxy"_B(_M,"dispose",2945)function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end 
 a._proxy=StatueCopyStronghProxy:ins()a:initLayout()a._chapter_id=c.chapter_id a._dto=g.databaseManager.copyReader:
 getCopyInfoById(c.copyId)a._gotRewardCb=c.cb a:refreshLayout()a:setOutSideClose(true)end _B(_M,"initLayout",8206,
 "refreshLayout",8081,"setItemContainerData",7517,"initItemContainer",2289,"getRewardHandler",4740,"createEvents",2617,
@@ -430,7 +430,7 @@ _proxy:getStronghId()end function getDropsReward(a,b)return a._proxy:groupDrops(
 "statueCopy.sweep.StatueCopySweepItem"StatueCopySweepItemTotal=_RM"statueCopy.sweep.StatueCopySweepItemTotal"
 StatueCopyStronghProxy=_RM"statueCopy.strongh.StatueCopyStronghProxy"TX_URL1="copy/saodangtubiaoTX"
 wupinhuode_huodejiangli_down1="gainItem/wupinhuode_huodejiangli_down1"TemplateItem=_RS"item.TemplateItem"_B(_M,"clear",6334,
-"clearTimer",5851,"addNoter",1442,"removeNoter",846)function ctor(a,b,c)super.ctor(a,b)a._proxy=StatueCopyStronghProxy:ins()g
+"clearTimer",5851,"addNoter",1442,"removeNoter",846)function ctor(a,b,c)super.ctor(a,b)if type(c)~="table"or not c.copyId then a:abortCtor()return end a._proxy=StatueCopyStronghProxy:ins()g
 .assetManager:loadRes(TX_URL1)g.assetManager:loadRes(wupinhuode_huodejiangli_down1)a._panel=nil a._needAddNum=c.needAddNum a.
 _isSweepAll=c.isSweepAll a._data=c.data a._chapter_id=c.chapter_id a._copyId=c.copyId a:initLayout()g.mainData.userdata:
 bindSetter("level",a.levelChange,a)a:setBlackBg()a:addNoter()end _B(_M,"showFinished",1032,"initLayout",7493,"initDropItems",

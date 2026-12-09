@@ -141,7 +141,7 @@ label_cost_num:setColor(ccc3(0xff,0xf8,0xd0))end end _B(_M,"onPanelTouch",3167,"
 .priceIconFactory:createIconById(b[1],b[2],b[3],g.priceTypeConst.TYPE_5,true,g.priceTypeConst.TIPS_TYPE_CLICK,true,true)a:
 addChild(c)c:setPositionX(10)super.setData(a,b)end end)_R("game/modules/armRed/AwakeToRedRecoveryPanel",function(...)module(
 ...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"AwakeToRedRecoveryItem=_RM
-"armRed.AwakeToRedRecoveryItem"function ctor(a,b,c)super.ctor(a,b)a.arm=c["arm"]a.redJewel_progress_lv_init=c[
+"armRed.AwakeToRedRecoveryItem"function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=c["arm"]a.redJewel_progress_lv_init=c[
 "redJewel_progress_lv_init"]a.callback=c["callback"]a:init()end function init(a)a.panel=g.baseJsonUI:new("UI_redArm_recover")
 a:addWidget(a.panel)a.listview=a.panel:getUIByName("ListView_item")a.bt_cancel=a.panel:getUIByName("Button_cancel")a.
 bt_confirm=a.panel:getUIByName("Button_confirm")a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:
@@ -174,7 +174,7 @@ false)k:setVisible(false)l:setVisible(false)m:setVisible(false)end end end end f
 spiritToRedOkPanel end _B(_M,"playEffect",7581)end)_R("game/modules/armRed/SpiritToRedPanel",function(...)module(...,_SU
 "BasePanel",_PS)BaseItemSlot=_RU"slot.BaseItemSlot"BaseItemBigIcon=_RS"itemIcon.BaseItemBigIcon"SpiritProxy=_RM
 "heroSpirit.SpiritProxy"UIEffectUtil=_RU"UIEffectUtil"SpiritItemIcon=_RS"itemIcon.SpiritItemIcon"SpiritUtil=_RM
-"heroSpirit.SpiritUtil"function ctor(a,b,c)super.ctor(a,b,c)a.beforeAttr={}a.afterAttr={}a.arm=c[1]a.callback=c[2]a.proxy=
+"heroSpirit.SpiritUtil"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.beforeAttr={}a.afterAttr={}a.arm=c[1]a.callback=c[2]a.proxy=
 SpiritProxy:ins()a:loadRes()a:initLayout()a:initData()end _B(_M,"clear",995,"loadRes",1701,"removeRes",1708)function
 initLayout(a)a.panel=g.baseJsonUI:new("UI_spirit_toRed")a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a
 :createTabSound())a:addWidget(a.panel)a.panel_arm1=a.panel:getUIByName("Panel_arm1")a.panel_arm2=a.panel:getUIByName(

@@ -344,7 +344,7 @@ ccp(-266,0)))a.arrowBtn:setTouchEnabled(false)a.arrowBtn:setScaleY(-1)local b=fu
 end UIEffectUtil:delayDoCallback(a.arrowBtn,20,b)a.extendInfo=false else a.infoImg:runAction(CCScaleTo:create(20/FrameRate,1,
 1))a.arrowBtn:runAction(CCMoveBy:create(20/FrameRate,ccp(266,0)))a.arrowBtn:setTouchEnabled(false)a.arrowBtn:setScaleY(1)
 local c=function(...)a.arrowBtn:setTouchEnabled(true)end UIEffectUtil:delayDoCallback(a.arrowBtn,20,c)a.extendInfo=true end
-end function addMyCart(a,b,c,d)if a.myCarts[b]~=nil and not d then return end local e=g.timeManager:getServerTime()local f=0
+end function addMyCart(a,b,c,d)if type(c)~="table"or(a.myCarts[b]~=nil and not d)then return end local e=g.timeManager:getServerTime()local f=0
 if((c.status and c.status>1)or b==1 or b==4)and c.cart_tid~=nil then f=(c.end_time-e)*1 if f>0 then if b==a._dataClass.
 CART_PERSONAL then c.isMine=true c.is_same_legion=true else c.isMine=true c.is_same_legion=true end c.cartType=b local h=
 LegionCrossFreightCart:new()h:setData(c)h:setFather(a,a.panel_myCartPanel)a.panel_myCartPanel:addChild(h)a.myCarts[b]=h if b
@@ -399,9 +399,9 @@ RewardCell,100,10,1,100)a._Label_clanDes_0=a.panel:getUIByName("Label_clanDes_0"
 "legionCrossFreight.LegionCrossFreightProxy"LegionCrossFreightWeeklyCardCell=_RT
 "legionCrossFreight.component.LegionCrossFreightWeeklyCardCell"_BT(_M,"ctor",5905,"addNoter",1713,"removeNoter",1092)_B(_M,
 "initLayout",8103)function initData(a)a.Label_con2_1:setText("+"..a._dbReader["privilege2"])a.Label_con3_1:setText("+"..a.
-_dbReader["privilege3"])if a._dataClass._cardEndTime==0 then a.btnState=1 elseif not a._dataClass._cardDailyReward then a.
+_dbReader["privilege3"])local cet=tonumber(a._dataClass._cardEndTime)or 0 if cet==0 then a.btnState=1 elseif not a._dataClass._cardDailyReward then a.
 btnState=2 else a.btnState=3 end a:setBuyGetList()a:setDailyGetList()a:setBtnState()local b=g.timeManager:getServerTime()
-local c=a._dataClass._cardEndTime-b if c<1 then a.Label_time:setText(g.timeUtil:getTimeStringLongTime(0))return end a.
+local c=cet-b if c<1 then a.Label_time:setText(g.timeUtil:getTimeStringLongTime(0))return end a.
 weekCardTimerAdapter:setLessTime(c)end _BT(_M,"getReward",6194)function buyCallback(a)local b=a._dbReader local c="04"local d
 =31 local e=b[g.SDKUtil.getPL()]local f=g.databaseManager.payReader:getRowById(e)g.SDKUtil.pay(tostring(f.id),tostring(f.
 consume_money),c,f.title,f.currency_name,f.des,{d,30,e})end function _creatEventTb(a)local b={}b["Button_shuoming"]=function(

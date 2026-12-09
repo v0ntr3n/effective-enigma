@@ -65,7 +65,7 @@ _SU"BasePanel",_PS)ListViewWithTitleLineAdapter=_RU
 "listViewAdapter.listViewWithTitleLineAdapter.ListViewWithTitleLineAdapter"CounsellorChooseItem=_RM
 "counsellor.component.CounsellorChooseItem"ArmSelectTitleItem=_RM"arm.ArmSelectTitleItem"ListViewTitleDto=_RS
 "ListViewTitleDto"CounsellorProxy=_RM"counsellor.CounsellorProxy"TYPE_ON_FORMATION=1 TYPE_PARTNER=2 TYPE_BUDDY=3
-titleCellHeight=30 function ctor(a,b,c)super.ctor(a)a.index=c.index or 1 a.proxy=CounsellorProxy:ins()a:dataReady()end
+titleCellHeight=30 function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.index=c.index or 1 a.proxy=CounsellorProxy:ins()a:dataReady()end
 function dataReady(a)a:regNote()a:initLayout()a:setBlackBg()local b=CCDelayTime:create(1/60)local c=CCCallFunc:create(
 function()a:setOutSideClose(true)end)a:runAction(CCSequence:createWithTwoActions(b,c))end function initLayout(a)a.panel=g.
 baseJsonUI:new("UI_heroFormation_counsellor_hero_choose")a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(
@@ -110,7 +110,7 @@ PAGE_INFO]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}re
 FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}resourcesUIMap[PAGE_ADVANCE]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.
 priceTypeConst.GOLD}resourcesUIMap[PAGE_GUIDE]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}
 resourcesUIMap[PAGE_AWAKE]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}resourcesUIMap[PAGE_WASH]={g.
-priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}function ctor(a,b,c)super.ctor(a)a.proxy=CounsellorProxy:ins(
+priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=CounsellorProxy:ins(
 )g.bezierGrainUtil:clearAll()a.adapterInsMap={}local d=c[1]if type(c[1])=="number"then d=require(
 "game.struct.item.CounsellorItem"):new()d:initDataByTid(c[1])end a.type=c[2]or TYPE_DEFAULT a.page=c[3]or PAGE_INFO a.
 is_show_only_page_info=c["is_show_only_page_info"]or false a.bg_path=c["bg_path"]a.motion_id_map={}a:loadRes()a:regNote()a:
@@ -470,7 +470,7 @@ _RU"UIEffectUtil"FrameRate=60 xingxing="armMaster/qianghuadashidacheng_xingxing"
 "armMaster/qianghuadashidacheng_jiantou"bao="armMaster/qianghuadashidacheng_bao"condition={lang("armMaster_1"),lang(
 "armMaster_2"),lang("armMaster_3"),lang("armMaster_4"),"",""}des={lang("armMaster_5"),lang("armMaster_6"),lang("armMaster_7")
 ,lang("armMaster_8"),lang("armMaster_44"),lang("armMaster_57")}FormationTipUtil=_RM"heroFormation.FormationTipUtil"function
-ctor(a,b,c)super.ctor(a)a.info=c.info a:loadRes()a:initLayout()a:updateValue()a:playAction12()a:playEffect()end _B(_M,
+ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.info=c.info a:loadRes()a:initLayout()a:updateValue()a:playAction12()a:playEffect()end _B(_M,
 "loadRes",4604,"removeRes",4607,"dispose",996)function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_counsellor_hero_starMaster_done")a:addWidget(a.panel)a:setBlackBg()a.image_titleBg=a.panel:getUIByName("Image_titileBg")a
 .image_bg_attr=a.panel:getUIByName("Image_bg_attr")a.image_hammer1=a.panel:getUIByName("Image_hammer1")a.image_pointBig=a.
@@ -485,7 +485,7 @@ a)a.label_condition:setText(string.format(lang("translate_4214"),a.info.unLockAr
 "game/modules/counsellor/CounsellorResonancePanel",function(...)module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"CounsellorProxy=_RM"counsellor.CounsellorProxy"ArmConst=_RC"ArmConst"CounsellorResonceCell=_RM
 "counsellor.component.CounsellorResonceCell"PetItemIcon=_RS"itemIcon.CounsellorArmItemIcon"INDEXES={2,1,4,3}function getName(
-a)return g.panelNameConst.counsellorResonancePanel end function ctor(a,b,c)super.ctor(a)a.index=c.index a.proxy=
+a)return g.panelNameConst.counsellorResonancePanel end function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.index=c.index a.proxy=
 CounsellorProxy:ins()a.counsellorInfo=g.mainData.heroFormationData.counsellor[a.index]a:dataReady()end function dataReady(a)a
 :loadRes()a:_initLayout()a:setOutSideClose(true)a:addNoter()a:panelReady()end _B(_M,"loadRes",2,"removeRes",2)function
 addNoter(a)regNotification(g.noteConst.COUNSELLOR_ARM_UPDATE,a.update,a)end function removeNoter(a)if hasNotification(g.
@@ -532,7 +532,7 @@ pushBackCustomItem(i)end end function onSlot(a,b)if g.mainData.openSwitchData:is
 ==false then return end local c=a.counsellorInfo and a.counsellorInfo:getArm(b)if c then g.moduleManager.open(g.
 panelNameConst.counsellorArmMainPanel,{c,ArmConst.OP_PROGRESS})else end end function update(a)a:refreshIcon()end _B(_M,
 "dispose",1684)end)_R("game/modules/counsellor/CounsellorSkillInfoPanel",function(...)module(...,_SU"BasePanel",_PS)function
-ctor(a,b,c)super.ctor(a,b,c)a.pos=c[2]or ccp(800,200)a.counsellorItem=c[1]if not a.counsellorItem then local d=require(
+ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.pos=c[2]or ccp(800,200)a.counsellorItem=c[1]if not a.counsellorItem then local d=require(
 "game.struct.item.CounsellorItem"):new()d:initDataByTid(4300001)a.counsellorItem=d end a.index=c[3]or 1 a.isTrigger=c[4]a:
 initLayout()a:setOutSideClose(true,true,true)end function initLayout(a)local b=a.counsellorItem local c=false local d=false
 local e=b.advance_level local f=a.counsellorItem:starLimit()for h,i in ipairs(a.counsellorItem.dbItem.star_gift)do if i~=0
@@ -618,7 +618,7 @@ w=(k[v]or 0)-(l[v]or 0)local x=u[2]local y=x-w local z=lang("translate_1060")..d
 x)r:setText(0)a.attr_add[n]=w else o:setVisible(false)p:setVisible(false)q:setVisible(false)r:setVisible(false)s:setVisible(
 false)t:setVisible(false)end end end function getName(a)return g.panelNameConst.counsellorStarOkPanel end end)_R(
 "game/modules/counsellor/CounsellorStarPreviewPanel",function(...)module(...,_SU"BasePanel",_PS)CounsellorStarPreviewItem=_RM
-"counsellor.component.CounsellorStarPreviewItem"function ctor(a,b,c)super.ctor(a,b)a.item=c a:initPanel()end function
+"counsellor.component.CounsellorStarPreviewItem"function ctor(a,b,c)super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.item=c a:initPanel()end function
 initPanel(a)a:setOutSideClose(true)a.panel=g.baseJsonUI:new("UI_counsellor_hero_star_preview")a.listView=a.panel:getUIByName(
 "ListView_starPreview")a:addWidget(a.panel)a:initComp()end function initComp(a)local b={}local c=1 local d=1 table.insert(b,{
 level=0,skill={a.item.dbItem.com_atk,a.item.dbItem.angry_atk},skillLv={d,c},counsellor=a.item})for e=1,a.item:starLimit()do
@@ -994,7 +994,7 @@ ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"CounsellorProxy=_RM"
 SoulStoneWashDireCell1=_RM"counsellor.wash.component.washDorectionCell.SoulStoneWashDireCell1"SoulStoneWashDireCell2=_RM
 "counsellor.wash.component.washDorectionCell.SoulStoneWashDireCell2"SoulStoneWashDireCell3=_RM
 "counsellor.wash.component.washDorectionCell.SoulStoneWashDireCell3"AdvancedCostCell=_RM
-"heroSoulJade.component.AdvancedCostCell"SoulStoneConst=_RM"heroSoulJade.SoulStoneConst"function ctor(a,b,c)super.ctor(a,b)a.
+"heroSoulJade.component.AdvancedCostCell"SoulStoneConst=_RM"heroSoulJade.SoulStoneConst"function ctor(a,b,c)super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 _selectedChooseOne=true a._selectedChooseTwo=false a._attrLock=-1 a._qualityLock=-1 a._aimAttrLock=-1 a._curQualityHasNum=0 a
 ._qualityHasNum=0 a.costIsEnough=false a.proxy=CounsellorProxy:ins()a:addNoter()a:initData(c)a:_initLayout()a:
 initChooseState()end function addNoter(a)regNotification(g.noteConst.BAG_DATA_CHANGE,a.washUpdateHandler,a)end _B(_M,
@@ -1080,7 +1080,7 @@ _attrLock)a:chooseCell(2,a._qualityLock,a._curQualityHasNum)a:setCost()end _B(_M
 4386,"dispose",6145)function getName(a)return g.panelNameConst.counsellorWashDirectPanel end end)_R(
 "game/modules/counsellor/wash/CounsellorWashEquipPanel",function(...)module(...,_SU"BasePanel",_PS)CounsellorProxy=_RM
 "counsellor.CounsellorProxy"CounsellorWashAttrCell=_RM"counsellor.wash.component.CounsellorWashAttrCell"_B(_M,"dispose",1664)
-function ctor(a,b,c)super.ctor(a,b)a.heroInfo=c a.proxy=CounsellorProxy:ins()a:initLayout()a:setData()a:setBlackBg()a:
+function ctor(a,b,c)super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.heroInfo=c a.proxy=CounsellorProxy:ins()a:initLayout()a:setData()a:setBlackBg()a:
 addNoter()end function addNoter(a)regNotification(g.noteConst.NOTE_COUNSELLOR_WASH_UNLOCK,a.onWashUnLockPos,a)end function
 removeNoter(a)removeNotification(g.noteConst.NOTE_COUNSELLOR_WASH_UNLOCK,a)end _B(_M,"onWashUnLockPos",3122)function
 initLayout(a)a.panel=g.baseJsonUI:new("UI_counsellor_hero_xilian_equip")a:addWidget(a.panel)for b=0,6 do a["Panel_pos"..b]=a.
@@ -1095,7 +1095,7 @@ function getName(a)return g.panelNameConst.counsellorWashEquipPanel end end)_R(
 "game/modules/counsellor/wash/CounsellorWashRewardPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"CounsellorProxy=_RM"counsellor.CounsellorProxy"
 CounsellorWashRewardCell=_RM"counsellor.wash.component.CounsellorWashRewardCell"_B(_M,"dispose",2078)function ctor(a,b,c)
-super.ctor(a,b)a.heroInfo=c a.proxy=CounsellorProxy:ins()a:initLayout()a:refreshListView()a:setOutSideClose(true)end function
+super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.heroInfo=c a.proxy=CounsellorProxy:ins()a:initLayout()a:refreshListView()a:setOutSideClose(true)end function
 initLayout(a)a.panel=g.baseJsonUI:new("UI_counsellor_hero_xilian_reward")a:addWidget(a.panel)a.ListView_tupodesc=a.panel:
 getUIByName("ListView_tupodesc")a._listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.
 ListView_tupodesc,CounsellorWashRewardCell,100,10,8,100,10)a.panel:addEvent(a:createEventTable())a.panel:
@@ -1150,7 +1150,7 @@ setTouchEnabled(true)g.util:shader(a.Button_awake,0,true)a.Button_direct:setTouc
 ,true)end if c then a.Button_equip:setTouchEnabled(false)g.util:shader(a.Button_equip,1,true)else a.Button_equip:
 setTouchEnabled(true)g.util:shader(a.Button_equip,0,true)end end end)_R(
 "game/modules/counsellor/wash/CounsellorWashUnlockPanel",function(...)module(...,_SU"BasePanel",_PS)CounsellorProxy=_RM
-"counsellor.CounsellorProxy"function ctor(a,b,c)super.ctor(a,b)a.index=c.index a.heroInfo=c.heroInfo a:initLayout()a.proxy=
+"counsellor.CounsellorProxy"function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.index=c.index a.heroInfo=c.heroInfo a:initLayout()a.proxy=
 CounsellorProxy:ins()a:setBlackBg()end function initLayout(a)a.panel=g.baseJsonUI:new("UI_counsellor_hero_xilian_unlock")a:
 addWidget(a.panel)a["Label_name"]=a.panel:getUIByName("Label_name")a["Label_ownNum"]=a.panel:getUIByName("Label_ownNum")a[
 "Label_useNum"]=a.panel:getUIByName("Label_useNum")a["Label_cost_des"]=a.panel:getUIByName("Label_cost_des")a["Image_icon"]=a

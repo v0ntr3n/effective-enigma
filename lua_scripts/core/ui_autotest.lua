@@ -371,7 +371,7 @@ local function ensureNetworkHooked()
                         isErr = true
                         errReason = tostring(ret)
                     elseif type(ret) == "table" then
-                        if ret.err ~= nil and ret.err ~= "ok" then
+                        if ret.err ~= nil and ret.err ~= "ok" and ret.err ~= "incd" and ret.err ~= 0 and ret.err ~= "0" then
                             isErr = true
                             errReason = tostring(ret.err)
                         elseif ret.ret == "err" or ret.ret == "error" or ret.ret == "fail" or ret.ret == "unsupported_method" then
@@ -423,7 +423,7 @@ local function ensureNetworkHooked()
                 if cbVal == "user.getRandomName" then
                     _sawGetRandomName = true
                 end
-                if errVal ~= nil and errVal ~= "ok" then
+                if errVal ~= nil and errVal ~= "ok" and errVal ~= "incd" and errVal ~= 0 and errVal ~= "0" then
                     _rpcSeq = _rpcSeq + 1
                     pushBounded(_rpcErrors, {
                         seq = _rpcSeq,
@@ -1482,7 +1482,7 @@ function M.ensure_main_scene(params)
                 end
             end)
         end
-        if not (cur:find("mainScene") or cur:find("MainScene")) or cur:find("_TM") then
+        if cur ~= "game.modules.main.MainScene" then
             pcall(function()
                 if g and g.moduleManager and g.sceneNameConst and g.sceneNameConst.mainScene then
                     g.moduleManager.open(g.sceneNameConst.mainScene, nil, true)

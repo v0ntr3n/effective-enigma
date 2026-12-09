@@ -424,9 +424,7 @@ addLabelStrokeHex(a.label_title,"4f2000",1)a.getBtn:enableTitleStroke(ccc3(0x82,
 getUIByName("ListView_show")a._listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a._listView,nil,75,5
 )a._listViewAdapter:regCellCreater(a._cellCreater,a)local b=a.skillProxy:getChapterIds()local c=1 local d={}local e=#b for f,
 h in ipairs(b)do if a.skillProxy:checkChapterCanAttack(h.id)then local i=ListViewUnfixedWidthDto:new()i:setData({id=h.id,
-isLast=(f==e)})d[f]=i c=f end end local j=g.mainData.gameAssistantData:getConfigById(_Id)a._chapterId=j.copyId local k={}for
-l=#d,1,-1 do table.insert(k,d[l])end local m=1 for n,o in pairs(k)do if o:getData().id==a._chapterId then m=n break end end a
-._listViewAdapter:resetData(k)a._listViewAdapter:selectedIndex(m)a._listViewAdapter:jumpToIndex(m)end _B(_M,"refreshData",
+isLast=(f==e)})d[f]=i c=f end end local j=g.mainData.gameAssistantData:getConfigById(_Id)or{}a._chapterId=j.copyId local k={}for l=#d,1,-1 do if d[l]then table.insert(k,d[l])end end local m=1 for n,o in pairs(k)do if o:getData().id==a._chapterId then m=n break end end a._listViewAdapter:resetData(k)if#k>0 then a._listViewAdapter:selectedIndex(m)a._listViewAdapter:jumpToIndex(m)end end _B(_M,"refreshData",
 3863)function _cellCreater(a,b,c)local d=a._listViewAdapter:getCellByCellTypeFromPool("GameAssistantFiltrateEmCellType")if d
 ~=nil then return d end d=FiltrateListLyItem:new()d:setCellType("GameAssistantFiltrateEmCellType")d.onButtonCallback=function
 (b,c)a:refreshData(b,c)end return d end function createTabEvent(a)local b={}b["Button_select"]=function()sendNotification(g.
@@ -449,10 +447,7 @@ addLabelStrokeHex(a.label_title,"4f2000",1)a.getBtn:enableTitleStroke(ccc3(0x82,
 getUIByName("ListView_show")a._listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a._listView,nil,75,5
 )a._listViewAdapter:regCellCreater(a._cellCreater,a)local b=a.proxy:getCanDiscoverId()local c={}local d=#b local e=1 for f,h
 in ipairs(b)do local i=a.proxy:checkCanAttackById(h)local j=g.mainData.discoverData:getIsPassById(h)if i and j then local k=
-ListViewUnfixedWidthDto:new()k:setData({id=h,isLast=(f==d)})c[f]=k e=f end end local l=g.mainData.gameAssistantData:
-getConfigById(_Id)a._chapterId=l.cityId local m={}for n=#c,1,-1 do table.insert(m,c[n])end for o,p in pairs(m)do if p:
-getData().id==a._chapterId then __selIndex=o break end end a._listViewAdapter:resetData(m)a._listViewAdapter:selectedIndex(
-__selIndex)a._listViewAdapter:jumpToIndex(__selIndex)end _B(_M,"refreshData",3863)function _cellCreater(a,b,c)local d=a.
+ListViewUnfixedWidthDto:new()k:setData({id=h,isLast=(f==d)})c[f]=k e=f end end local l=g.mainData.gameAssistantData:getConfigById(_Id)or{}a._chapterId=l.cityId local m={}for n=#c,1,-1 do if c[n]then table.insert(m,c[n])end end local __selIndex=1 for o,p in pairs(m)do if p:getData().id==a._chapterId then __selIndex=o break end end a._listViewAdapter:resetData(m)if#m>0 then a._listViewAdapter:selectedIndex(__selIndex)a._listViewAdapter:jumpToIndex(__selIndex)end end _B(_M,"refreshData",3863)function _cellCreater(a,b,c)local d=a.
 _listViewAdapter:getCellByCellTypeFromPool("GameAssistantFiltrateJfCellType")if d then return d end d=FiltrateListItem:new()d
 :setCellType("GameAssistantFiltrateJfCellType")d.onButtonCallback=function(b,c)a:refreshData(b,c)end return d end function
 createTabEvent(a)local b={}b["Button_select"]=function()sendNotification(g.noteConst.NOTE_GAME_ASSISTANT_FILT_JF,{["data"]=a.
@@ -473,9 +468,7 @@ enableTitleStroke(ccc3(0x82,0x24,0x0f),1,true)a._listView=a.panel:getUIByName("L
 ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a._listView,nil,75,5)a._listViewAdapter:regCellCreater(a.
 _cellCreater,a)local b=a.pillProxy:getChapterIds()local c=1 local d={}local e=#b for f,h in ipairs(b)do if a.pillProxy:
 checkChapterCanAttack(h.id)then local i=ListViewUnfixedWidthDto:new()i:setData({id=h.id,isLast=(f==e)})d[f]=i c=f end end
-local j=g.mainData.gameAssistantData:getConfigById(_Id)a._chapterId=j.copyId print("*** ",a._chapterId)local k={}for l=#d,1,-
-1 do table.insert(k,d[l])end local m=1 for n,o in pairs(k)do if o:getData().id==a._chapterId then m=n break end end a.
-_listViewAdapter:resetData(k)a._listViewAdapter:selectedIndex(m)a._listViewAdapter:jumpToIndex(m)end _B(_M,"refreshData",3863
+local j=g.mainData.gameAssistantData:getConfigById(_Id)or{}a._chapterId=j.copyId local k={}for l=#d,1,-1 do if d[l]then table.insert(k,d[l])end end local m=1 for n,o in pairs(k)do if o:getData().id==a._chapterId then m=n break end end a._listViewAdapter:resetData(k)if#k>0 then a._listViewAdapter:selectedIndex(m)a._listViewAdapter:jumpToIndex(m)end end _B(_M,"refreshData",3863
 )function _cellCreater(a,b,c)local d=a._listViewAdapter:getCellByCellTypeFromPool("GameAssistantFiltrateLyCellType")if d then
 return d end d=FiltrateListLyItem:new()d:setCellType("GameAssistantFiltrateLyCellType")d.onButtonCallback=function(b,c)a:
 refreshData(b,c)end return d end function createTabEvent(a)local b={}b["Button_select"]=function()sendNotification(g.

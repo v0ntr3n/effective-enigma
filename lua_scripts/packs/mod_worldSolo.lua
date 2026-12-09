@@ -318,7 +318,7 @@ createTabEvent(a)local b={}b["Button_look_zhanbao"]=function()g.battleManager:pl
 "game/modules/worldSolo/components/battleStatus/WorldSoloBattleStatusPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"WorldSoloBattleStatusCell=_RM
 "worldSolo.components.battleStatus.WorldSoloBattleStatusCell"WorldSoloBattleStatusProxy=_RM
-"worldSolo.components.battleStatus.WorldSoloBattleStatusProxy"function ctor(a,b,c)super.ctor(a,b,c)a.proxy=
+"worldSolo.components.battleStatus.WorldSoloBattleStatusProxy"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=
 WorldSoloBattleStatusProxy:ins()a.teamType=c.teamType a._is_show=c.is_show a._show_round=c.show_round a.proxy:setIsShowRound(
 a._is_show)a.proxy:setShowRound(a._show_round)a._order_info=c.order_info a.proxy.moduleRequestArgs={c.round,c.teamType,c.
 serverId1,c.uid1,c.serverId2,c.uid2}a.proxy:checkDataAvialable(function(...)a:dataReady()end)end function dataReady(a)a:
@@ -416,7 +416,7 @@ end g.network:sendMsg(g.netConst.CS_LORDWAR_SUPPORT,function(d,e)a:onCheerSucces
 onCheerSuccess(a,b,c,d)if b=="ok"then local e=g.databaseManager.soloConfigReader:getConfig()local f=e["cheer_cost"]local h=f[
 c]g.spendManager:spendByInfo(h[1],h[3])local i=g.mainData.worldSoloData:getRound()g.mainData.worldSoloData:
 successCheerByRound(i,d)sendNotification(g.noteConst.SOLO_CHEER_SUCCESS)g.alertSuspend:showAlert(lang("translate_158"))end
-end function sendGetCheerRank(a,b)local c=g.mainData.worldSoloData:getRound()local d=g.mainData.worldSoloData.status local e=
+end function sendGetCheerRank(a,b)local c=tonumber(g.mainData.worldSoloData:getRound())or 0 local d=tonumber(g.mainData.worldSoloData.status)or 0 local e=
 nil if d>=SoloConst.REWARDEND then if c==SoloConst.SOLO_STATUS_4 then e="inner"elseif c==SoloConst.SOLO_STATUS_10 then e=
 "cross"end end if c>=SoloConst.SOLO_STATUS_5 and c<=SoloConst.SOLO_STATUS_8 then e="inner"elseif c>=SoloConst.SOLO_STATUS_11
 and c<=SoloConst.SOLO_STATUS_14 then e="cross"end if e then g.network:sendMsg(g.netConst.CS_LORDWAR_GET_SUPPORT_TOP,function(
@@ -562,9 +562,7 @@ MSGBOARD_CLOSE_RESPONSE_BTN,a.onCloseResBtn,a)end function removeNote(a)removeNo
 )removeNotification(g.noteConst.MSGBOARD_SEND_COUNT_CHANGE,a)removeNotification(g.noteConst.MSGBOARD_SEND_SUCCESS,a
 )removeNotification(g.noteConst.MSGBOARD_START_TIMER,a)removeNotification(g.noteConst.MSGBOARD_RESET_CHANNEL_RP,a
 )removeNotification(g.noteConst.MSGBOARD_CLOSE_RESPONSE_BTN,a)end function onCloseResBtn(a,b)for c,d in ipairs(a.msgLVA:
-getShowAllCell())do d:closeResBtn()end end function onChannelRPChg(a,b)if b.data==MsgBoardData.WORLD_CHANNEL then a.worldRP:
-setVisible(MsgBoardProxy.worldRP)elseif b.data==MsgBoardData.PERSON_CHANNEL then a.privateRP:setVisible(MsgBoardProxy.
-personRP)end end function clearInputField(a)if a.mainInputField then a.mainInputField:setText""end end _B(_M,
+getShowAllCell())do d:closeResBtn()end end function onChannelRPChg(a,b)if b.data==MsgBoardData.WORLD_CHANNEL then if a.worldRP then a.worldRP:setVisible(MsgBoardProxy.worldRP)end elseif b.data==MsgBoardData.PERSON_CHANNEL then if a.privateRP then a.privateRP:setVisible(MsgBoardProxy.personRP)end end end function clearInputField(a)if a.mainInputField then a.mainInputField:setText""end end _B(_M,
 "setTouchPriorityForSelf",3737)function createTabEvent(a)local b={}b.Button_worldSend=function()if g.mainData.userdata.
 chat_barrage_close then g.alertManager:showConfirmAlert(lang"friend_20",lang"translate_2217",lang"friend_18",nil)return end
 local b=a.mainInputField:getText()if g.stringUtil.utfStrLen(b)>MSG_INPUT_LIMIT then g.alertSuspend:showAlert(string.format(
@@ -586,17 +584,14 @@ setPosition(ccp(b.x,b.y))a.sendBg:setSize(CCSizeMake(b.w,b.h))local c=CCSizeMake
 setFont("FZY4JW--GB1-0.ttf",22)a.mainInputField:setMaxLength(MSG_INPUT_LIMIT)a.mainInputField:setInputMode(
 kEditBoxInputModeSingleLine)a.mainInputField:setReturnType(kKeyboardReturnTypeSend)a.sendBg:addNode(a.mainInputField)a.
 mainInputField:setTouchPriority(a:getTouchPriority()-1)a.mainInputField:setAnchorPoint(ccp(.5,.5))a.mainInputField:
-setPosition(ccp(0,0))end function procSendStat(a)if g.timeManager:getServerTime()<=MsgBoardProxy.lastSendTime+MsgBoardData.
-configData.message_limit_CD then a.t_count=MsgBoardProxy.lastSendTime+MsgBoardData.configData.message_limit_CD-g.timeManager:
-getServerTime()a.sendTimer=g.timerManager:addTimer(1,function()a:normalSendTimerFunc()end,function()a:finalSendTimerFunc()end
+setPosition(ccp(0,0))end function procSendStat(a)local cfg=(MsgBoardData and MsgBoardData.configData)or(g.databaseManager.soloConfigReader and g.databaseManager.soloConfigReader:getConfig())or{message_limit_CD=0}local cd=tonumber(cfg.message_limit_CD)or 0 if g.timeManager:getServerTime()<=(tonumber(MsgBoardProxy.lastSendTime)or 0)+cd then a.t_count=(tonumber(MsgBoardProxy.lastSendTime)or 0)+cd-g.timeManager:getServerTime()a.sendTimer=g.timerManager:addTimer(1,function()a:normalSendTimerFunc()end,function()a:finalSendTimerFunc()end
 ,a.t_count,nil,nil,0)a.personSendBtn:setTitleText(string.format(lang"translate_137",a.t_count))g.util:shader(a.personSendBtn,
 1,true)a.personSendBtn:setTouchEnabled(false)else a.personSendBtn:setTitleText(lang"translate_138")g.util:shader(a.
 personSendBtn,0,true)a.personSendBtn:setTouchEnabled(true)end end function normalSendTimerFunc(a)a.t_count=a.t_count-1 a.
 personSendBtn:setTitleText(string.format(lang"translate_137",a.t_count))end function finalSendTimerFunc(a)a.personSendBtn:
 setTitleText(lang"translate_138")g.util:shader(a.personSendBtn,0,true)a.personSendBtn:setTouchEnabled(true)end end)_R(
 "game/modules/worldSolo/components/msgBoard/MsgBoardProxy",function(...)module(...,_SC"BaseProxy",_PS)RpNode=_RS
-"redPoint.RpNode"MsgBoardData=g.mainData.msgBoardData _B(_M,"ins",951)function ctor(a)super.ctor(a)a.isPanelOpen=false a.
-lastSendTime=0 a:initRedPData()end function initRedPData(a)a._redPoint={}local b=a._redPoint a.worldRP=false b.world=RpNode:
+"redPoint.RpNode"MsgBoardData=g.mainData.msgBoardData _B(_M,"ins",951)function ctor(a)super.ctor(a)a.isPanelOpen=false a.lastSendTime=0 a._count=0 a._msgData={}a:initRedPData()end function initRedPData(a)a._redPoint={}local b=a._redPoint a.worldRP=false b.world=RpNode:
 new()b.world:setLeafCheckCallback(function()return a.worldRP end)a.personRP=false b.person=RpNode:new()b.person:
 setLeafCheckCallback(function()return a.personRP end)b.msgBoard=RpNode:new()b.msgBoard:addChild(b.world)b.msgBoard:addChild(b
 .person)b.msgBoard:setRootChangeCallback(function(a)sendNotification(g.noteConst.MSGBOARD_WORLDSOLO_REDP,a)end)end _B(_M,
@@ -622,8 +617,7 @@ PERSON_CHANNEL then else a:setChannelRed(MsgBoardData.PERSON_CHANNEL,true)end en
 _msgData,b)sendNotification(g.noteConst.MSGBOARD_MSG_CHANGE,MsgBoardData.WORLD_CHANNEL)if a.isPanelOpen and a.channel==
 MsgBoardData.WORLD_CHANNEL then else a:setChannelRed(MsgBoardData.WORLD_CHANNEL,true)end end function setChannelRed(a,b,c)if
 b==MsgBoardData.WORLD_CHANNEL then a.worldRP=c a._redPoint.world:clearState()elseif b==MsgBoardData.PERSON_CHANNEL then a.
-personRP=c a._redPoint.person:clearState()end sendNotification(g.noteConst.MSGBOARD_RESET_CHANNEL_RP,b)end function
-getRestCount(a)return MsgBoardData.configData.message_board_num-a._count end end)_R(
+personRP=c a._redPoint.person:clearState()end sendNotification(g.noteConst.MSGBOARD_RESET_CHANNEL_RP,b)end function getRestCount(a)local cfg=(MsgBoardData and MsgBoardData.configData)or(g.databaseManager.soloConfigReader and g.databaseManager.soloConfigReader:getConfig())or{message_board_num=10}return(tonumber(cfg.message_board_num)or 10)-(tonumber(a._count)or 0)end end)_R(
 "game/modules/worldSolo/components/rewardTip/SoloRewardButtonTip",function(...)module(...,_SU"BasePanel",_PS)_B(_M,"ctor",
 2321)function _initLayout(a)a.panel=g.baseJsonUI:new("UI_legend_of_empire_reward_button_tip")a:addWidget(a.panel)a.bt_server=
 a.panel:getUIByName("Button_self_server")a.lb_other_server=a.panel:getUIByName("Button_cross_server")a.panel:addEvent(a:

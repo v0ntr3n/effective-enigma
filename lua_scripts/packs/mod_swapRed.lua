@@ -288,8 +288,7 @@ e a._panel_hero1:addChild(a._left_sprite)end local f=a._right_info["htid"]local 
 _right_sprite=h a._panel_hero2:addChild(a._right_sprite)end elseif SwapRedConst.OP_AWAKEARM==a._type then local i=a.
 _left_info["templateId"]local j=a:createBigItemIcon(i)if j then a._left_sprite=j local k=a._left_sprite:getSize()a.
 _panel_item1:addChild(a._left_sprite)end local l=a._right_info["templateId"]local m=a:createBigItemIcon(l)if m then a.
-_right_sprite=m local n=a._right_sprite:getSize()a._panel_item2:addChild(a._right_sprite)end end end function
-updateAttrLayer(a)local b=""local c=nil local d=""local e=nil local f=0 local h=0 if SwapRedConst.OP_HERO==a._type then local
+_right_sprite=m local n=a._right_sprite:getSize()a._panel_item2:addChild(a._right_sprite)end end end function updateAttrLayer(a)if not a._left_info or not a._right_info then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end local b=""local c=ccc3(255,255,255)local d=""local e=ccc3(255,255,255) local f=0 local h=0 if SwapRedConst.OP_HERO==a._type then local
 i=function(a)local b=a:getName()local c=ccc3(g.qualityColourConst.getColourByQualityId(a.record.init_quality))local d=a[
 "evolve_level"]return string.format("%s+%s",b,d),c,d end b,c,f=i(a._left_info)d,e,h=i(a._right_info)elseif SwapRedConst.
 OP_AWAKEARM==a._type then local j=function(a)local b=a["templateId"]local c=g.itemFactory:getRecord(b)local d=a[

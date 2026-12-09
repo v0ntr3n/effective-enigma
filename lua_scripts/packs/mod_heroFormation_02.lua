@@ -343,7 +343,7 @@ _panel_title:setPositionY(a.lastY+I)end _B(_M,"createInstance",239)end)_R(
 "game/modules/heroFormation/component/attrTranslate/HeroAttrTranslateChoosePanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"HeroChooseItem=_RM
 "heroFormation.component.attrTranslate.HeroChooseItem"HeroUtil=_RM"hero.HeroUtil"HeroProxy=_RM"hero.HeroProxy"function ctor(a
-,b,c)super.ctor(a)a.callback=c["callback"]a.heroInfo=c["heroInfo"]a:initLayout()a.proxy=HeroProxy:ins()a.proxy.
+,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.callback=c["callback"]a.heroInfo=c["heroInfo"]a:initLayout()a.proxy=HeroProxy:ins()a.proxy.
 wash_toHeroInfo_temp=a.proxy.wash_toHeroInfo a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_heroDetail_herochangebg")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.cell_list={}a.listView=
 ListViewWithBaseCellAdapter:new()a.listView:regUI(a.panel:getUIByName("ListView_show"),nil,195,0,2,535)a.listView:
@@ -360,7 +360,7 @@ local b={}for c,d in pairs(g.mainData.herosData.heroInfoMap)do if(d["quality"]>=
 heroAttrTranslateChoosePanel end end)_R("game/modules/heroFormation/component/attrTranslate/HeroAttrTranslatePanel",function(
 ...)module(...,_SU"BasePanel",_PS)LihuiSprite=_RU"lihui.LihuiSprite"HeroProxy=_RM"hero.HeroProxy"HeroWashAttrItem=_RM
 "heroFormation.component.HeroWashNowAttrItem"ARROWEFFECT="common/xilianzhuanhuanTX_jiantou"BAOEFFECT=
-"common/xilianzhuanhuanTX_bao"function ctor(a,b,c)super.ctor(a)a.heroInfo=c a.proxy=HeroProxy:ins()a.proxy.
+"common/xilianzhuanhuanTX_bao"function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.heroInfo=c a.proxy=HeroProxy:ins()a.proxy.
 wash_toHeroInfo_temp=nil a.proxy.wash_toHeroInfo=nil a.select_attr1=false a.select_attr2=false a.is_ban_button=nil a:
 initLayout()a:setBlackBg(false,255)a:loadEffect()end function dispose(a)a:unloadEffect()super.dispose(a)end _B(_M,
 "loadEffect",1695,"unloadEffect",1702)function initLayout(a)a.panel=g.baseJsonUI:new("UI_heroDetail_attrchange")a:addWidget(a

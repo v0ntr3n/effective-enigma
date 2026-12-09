@@ -12,7 +12,7 @@ ArmSucessEffectUtil=_RM"arm.ArmSucessEffectUtil"YanWuSoulSlot=_RM"heroYanWu.comp
 resourcesUIMap={}resourcesUIMap[PAGE_INFO]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}resourcesUIMap[
 PAGE_STRENGTH]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}resourcesUIMap[PAGE_REFINE]={g.
 priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}resourcesUIMap[PAGE_SOUL]={g.priceTypeConst.FC,g.
-priceTypeConst.COPPER,g.priceTypeConst.GOLD}_B(_M,"upToTopLayer",3699)function ctor(a,b,c)super.ctor(a,b,c)a._resourcesUI=nil
+priceTypeConst.COPPER,g.priceTypeConst.GOLD}_B(_M,"upToTopLayer",3699)function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._resourcesUI=nil
 a.adapterInsMap={}a.item=c.item a.page=c.page or PAGE_INFO a.type=c.type or TYPE_DEFAULT a.is_other_view=c.is_other_view or
 false a.is_item_levelUp=false a.yanwu_soul_slot_tb={}a.proxy=YanWuProxy:ins()a:dataReady()end _B(_M,"dataReady",3036)function
 initLayout(a)a.panel=g.baseJsonUI:new"UI_yanwu_main"a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.panel:
@@ -181,7 +181,7 @@ end a._attrPanel:setScale(0.7)a.image_bg:addChild(a._attrPanel)end _B(_M,"create
 "heroYanWu.YanWuSelectItem"ArmSelectTitleItem=_RM"arm.ArmSelectTitleItem"ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"ListViewWithTitleLineAdapter=_RU
 "listViewAdapter.listViewWithTitleLineAdapter.ListViewWithTitleLineAdapter"ListViewTitleDto=_RS"ListViewTitleDto"YanWuProxy=
-_RM"heroYanWu.YanWuProxy"SpiritUtil=_RM"heroSpirit.SpiritUtil"titleCellHeight=30 function ctor(a,b,c)super.ctor(a,b,c)a.
+_RM"heroYanWu.YanWuProxy"SpiritUtil=_RM"heroSpirit.SpiritUtil"titleCellHeight=30 function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 formationPos=c["formationPos"]a.yanWuPos=c["yanWuPos"]a.bagItems=c["bagItems"]a.heroItems=c["heroItems"]YanWuProxy:ins().
 yanWuSelectPanel_formationPos=a.formationPos YanWuProxy:ins().yanWuSelectPanel_yanWuPos=a.yanWuPos a.cellClass=
 YanWuSelectItem a.cellHeight=140 a.heroInfo=g.mainData.heroFormationData:getHeroInfo(a.formationPos)a:regNote()a:initLayout()
@@ -294,7 +294,7 @@ ArmSucessEffectUtil=_RM"arm.ArmSucessEffectUtil"PAGE_INFO=1 PAGE_STRENGTH=2 PAGE
 adapterMap={}adapterMap[PAGE_INFO]=YanWuInfoUIAdapter adapterMap[PAGE_STRENGTH]=YanWuStrengthUIAdapter adapterMap[PAGE_REFINE
 ]=YanWuRefineUIAdapter resourcesUIMap={}resourcesUIMap[PAGE_INFO]={}resourcesUIMap[PAGE_STRENGTH]={}resourcesUIMap[
 PAGE_REFINE]={}function upToTopLayer(a)if a.uiAdapter and a.uiAdapter.upToTopLayer then a.uiAdapter:upToTopLayer()end super.
-upToTopLayer(a)end function ctor(a,b,c)super.ctor(a,b,c)a._resourcesUI=nil a.adapterInsMap={}a.item=c["item"]a.page=c["page"]
+upToTopLayer(a)end function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._resourcesUI=nil a.adapterInsMap={}a.item=c["item"]a.page=c["page"]
 or PAGE_INFO a.type=c["type"]or TYPE_DEFAULT a.is_other_view=c["is_other_view"]or false a.is_item_levelUp=false a.proxy=
 YanWuProxy:ins()g.assetManager:loadRes("common/baowujinglian_ui_1")g.assetManager:loadRes(
 "common/wujiangshengji_shengji_down")g.assetManager:loadRes("common/wujiangshengji_shengji_up")a:dataReady()end _B(_M,

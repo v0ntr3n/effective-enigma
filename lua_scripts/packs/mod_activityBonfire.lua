@@ -23,7 +23,7 @@ pageInfo local h=a._linkData.id local i={copyChapterId=f.id,copyId=h,backBtnCb=f
 sceneNameConst.pillCopyStronghScene,i,true)end else g.alertSuspend:showAlert(lang("zyl_bag_63"))end end end end)_R(
 "game/modules/activityBonfire/ActivityBonfireAccessPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ListItem=_RM"activityBonfire.ActivityBonfireAccessCell"LinkDto=
-_RS"link.LinkDto"function ctor(a,b,c)super.ctor(a)a.data=c.data a.des=c.des a:initLayout()a:setOutSideClose(true)end function
+_RS"link.LinkDto"function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.data=c.data a.des=c.des a:initLayout()a:setOutSideClose(true)end function
 initLayout(a)a.panel=g.baseJsonUI:new("UI_activity_4year_bonfire_access")a:addWidget(a.panel)a.label_des=a.panel:getUIByName(
 "Label_des")if a.des then a.label_des:setText(a.des)end local b={}for c,d in ipairs(a.data)do local e=LinkDto:new({linkType=g
 .linkGuideConst.LINK_TYPE1,id=d})table.insert(b,e)end a._listViewWithBaseCellAdapter=ListViewWithBaseCellAdapter:new()a.
@@ -45,7 +45,7 @@ resPathConst.PublicSource,f))a.button_box:setBright(not a.proxy:isBoxGotRewards(
 update(a.id)end})end return b end function createTabSound(a)local b={}b["Button_box"]=g.soundConst.SOUND_UI_NORMAL_CLICK
 return b end _B(_M,"createInstance",199)end)_R("game/modules/activityBonfire/ActivityBonfireDrumPanel",function()return
 function(...)module(...,seeall("ui.BasePanel"),package.seeall)UIEffectUtil=require("ui.UIEffectUtil")function ctor(self,
-options,args)super.ctor(self)self.index=1 self.dbdata=g.festivalManager:getDb(g.festivalConst.ACTIVITY_4YEAR_BONFIRE):
+options,args)super.ctor(self) if type(args)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self.index=1 self.dbdata=g.festivalManager:getDb(g.festivalConst.ACTIVITY_4YEAR_BONFIRE):
 getRowById(1)self.num=args.num self.closeCb=args.closeCb self:initLayout()self:animation()self:setBlackBg()end function
 initLayout(self)self.panel=g.baseJsonUI:new("UI_activity_4year_bonfire_process")self:addWidget(self.panel)self.panel_playDrum
 =self.panel:getUIByName("Panel_playDrum")self.panel_playDrum_num=self.panel:getUIByName("Panel_playDrum_num")self.
@@ -190,7 +190,7 @@ function isBoxGotRewards(a,b)return a.server_reward[tostring(b)]end function che
 activityBonfireData.total_num>=a.dbdata["world_reward_condition"][b]then return true end return false end end)_R(
 "game/modules/activityBonfire/ActivityBonfireWorldRewardPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ListItem=_RM"task.TaskBoxRewardListItem"ActivityBonfireProxy=_RM
-"activityBonfire.ActivityBonfireProxy"_B(_M,"dispose",965)function ctor(a,b,c)super.ctor(a)a._data=c a._info=c.info a.proxy=
+"activityBonfire.ActivityBonfireProxy"_B(_M,"dispose",965)function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=c a._info=c.info a.proxy=
 ActivityBonfireProxy:ins()a:initLayout()a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_activity_4year_bonfire_worldReward")a:addWidget(a.panel)a.panel:addEvent(a:createTabEvent())a.panel:
 addTouchBeginSoundMap(a:createTabSound())a._listViewWithBaseCellAdapter=ListViewWithBaseCellAdapter:new()a.

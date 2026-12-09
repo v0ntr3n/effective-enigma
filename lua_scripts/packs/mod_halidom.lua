@@ -101,7 +101,7 @@ setDefaultSelect(a.btnHalidomFragment)end _B(_M,"onBtnCallback",1869,"update_Ite
 "ctor",223)function getItemTbByBagType(a,b)local c={}for d,e in pairs(a:getBagMapByBagType(b))do table.insert(c,e)end a:
 sortHalidomFragmentBagData(c)return c end _B(_M,"sortHalidomFragmentBagData",6450)end)_R(
 "game/modules/halidom/bag/tip/HalidomAndGemTip",function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a,b
-,c)a:_initLayout(c["item"],c["title"])end function _initLayout(a,b,c)a.panel=g.baseJsonUI:new("UI_Tips_Item")a.img_icon=a.
+,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:_initLayout(c["item"],c["title"])end function _initLayout(a,b,c)a.panel=g.baseJsonUI:new("UI_Tips_Item")a.img_icon=a.
 panel:getUIByName("Image_icon")a.lb_name=a.panel:getUIByName("Label_name")a.lb_own=a.panel:getUIByName("Label_own")a.lb_num=a
 .panel:getUIByName("Label_ownNum")a.lb_info=a.panel:getUIByName("Label_describe")a.lb_title=a.panel:getUIByName("Label_title"
 )g.util.addLabelStroke(a.lb_name,ccc3(0,0,0))a:addChild(a.panel)a.panel:setTouchEnabled(false)a:setItemInfo(b)a:
@@ -171,7 +171,7 @@ priceTypeConst.COPPER,g.priceTypeConst.GOLD}function clear(a)a._is_play_effect=n
 haildomBg:dispose()a.haildomBg:removeFromParentAndCleanup(true)a.haildomBg=nil end a:removeNoter()a:removeRes()if a.
 _resourcesUI then a._resourcesUI:dispose()a._resourcesUI=nil end a.currentAdapterClass=nil a.uiAdapter=nil for b,c in pairs(a
 .adapterInsMap)do c:dispose()end a.adapterInsMap=nil if a._effect_util then a._effect_util:dispose()a._effect_util=nil end a.
-haildomExtProxy=nil end function ctor(a,b,c)super.ctor(a,b,c)a._resourcesUI=nil a.adapterInsMap={}a.page=1 a.item=c.item a.
+haildomExtProxy=nil end function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._resourcesUI=nil a.adapterInsMap={}a.page=1 a.item=c.item a.
 haildomExtProxy=HaildomExtProxy:ins()a.haildomExtProxy:checkDataAvialable(function()a:dataReady()end)end function dataReady(a
 )a:addNoter()a:loadRes()a:initLayout()a:initQueue()a:setItem()a:setPage()a:panelReady()end _B(_M,"addResourceUI",4511)
 function addNoter(a)regNotification(g.noteConst.HALIDOM_WEEKLY_REFRESH,a.onHalidomWeeklyRefresh,a)regNotification(g.noteConst
@@ -894,7 +894,7 @@ false)end a:addAttr(b.dbItem["attr"])a.gem=b end _B(_M,"addIcon",5395,"addAttr",
 7745)end)_R("game/modules/halidom/main/select/GemSelectPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithTitleLineAdapter=_RU"listViewAdapter.listViewWithTitleLineAdapter.ListViewWithTitleLineAdapter"ListViewTitleDto=
 _RS"ListViewTitleDto"ArmSelectTitleItem=_RM"arm.ArmSelectTitleItem"GemSelectItem=_RM"halidom.main.select.GemSelectItem"
-GemSelectProxy=_RM"halidom.main.select.GemSelectProxy"_B(_M,"dispose",1678)function ctor(a,b,c)super.ctor(a,b,c)a.
+GemSelectProxy=_RM"halidom.main.select.GemSelectProxy"_B(_M,"dispose",1678)function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 halidom_info=c["halidom_info"]a.pos=c["pos"]a._type=a.halidom_info.dbItem["hole_type"][a.pos]a.proxy=GemSelectProxy:ins()a.
 proxy:checkDataAvialable(function()a:dataReady()end)end _B(_M,"dataReady",820,"regNote",2,"removeNote",2)function initLayout(
 a)a.panel=g.baseJsonUI:new("UI_heroFormation_armChoose")a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a
@@ -948,7 +948,7 @@ network:sendMsg("halidom.removeGem",function(d,e)a:onRemoveGem(d,e,b,c)end,{b.ha
 onRemoveGem(a,b,c,d,e)if b=="ok"then local f=g.mainData.halidomData.halidomMap[d.halidom_id]f:removeGemByPos(d.position)if e
 then e()end FormationTipUtil:showFcTip()sendNotification(g.noteConst.HALIDOM_GEM_SELECTED,{op="remove",pos=d.position})end
 end end)_R("game/modules/halidom/main/select/GemTakeOffPanel",function(...)module(...,_SU"BasePanel",_PS)BaseItemIcon=_RS
-"itemIcon.BaseItemIcon"GemSelectProxy=_RM"halidom.main.select.GemSelectProxy"_B(_M,"dispose",965)function ctor(a,b,c)super.
+"itemIcon.BaseItemIcon"GemSelectProxy=_RM"halidom.main.select.GemSelectProxy"_B(_M,"dispose",965)function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end super.
 ctor(a,b,c)a.halidom_info=c["halidom_info"]a.pos=c["pos"]a.proxy=GemSelectProxy:ins()a.proxy:checkDataAvialable(function()a:
 dataReady()end)end function dataReady(a)a:initLayout()a:setData()end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_halidom_gem_check")a.panel:addEvent(a:createEventTable())a:addWidget(a.panel)a.panel_bg=a.panel:getUIByName("Panel_36")a.

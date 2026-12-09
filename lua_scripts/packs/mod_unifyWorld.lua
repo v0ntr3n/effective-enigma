@@ -478,7 +478,7 @@ setDataAndJumpToPercent(c,100)end _B(_M,"refreshInputComp",8404,"createTabEvent"
 7840,"voiceBtnHandler",8253,"recordEndHandler",5365,"setTouchPriorityForSelf",3737,"createProgressBar",5292,"refreshVolume",
 2441)function getName(a)return g.panelNameConst.unifyWorldChatPanel end end)_R(
 "game/modules/unifyWorld/chat/UnifyWorldPlayerInfoPanel",function(...)module(...,_SU"BasePanel",_PS)HeadIcon=_RU
-"headIcon.headIcon"UnifyWorldProxy=_RM"unifyWorld.UnifyWorldProxy"function ctor(a,b,c)super.ctor(a,b,c)a.proxy=
+"headIcon.headIcon"UnifyWorldProxy=_RM"unifyWorld.UnifyWorldProxy"function ctor(a,b,c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=
 UnifyWorldProxy:ins()a.data=c a.npcData=a.data.npcData a.heroInfo=a.data.heroInfo a.extra=a.data.npcData["extra"]a.uid=a.
 extra["uid"]a:initPanel()a:setData(c)a:setOutSideClose(true)end _B(_M,"initPanel",8207,"setData",7687,"setUserHead",6659)
 function createTabEvent(a)local b={}b["Button_chat"]=function()g.moduleManager.open(g.panelNameConst.unifyWorldChatPanel,{
@@ -866,7 +866,7 @@ _label_des:setText(string.format(lang("translate_3057"),h,h,k))end end _B(_M,"di
 "game/modules/unifyWorld/panel/UnifyWorldAllbrowsingBuyRecordPanel",function(...)module(...,_SU"BasePanel",_PS)TabButtonList=
 _RU"TabButtonList"UnifyWorldAllbrowsingBuyRecordCell=_RM"unifyWorld.panel.UnifyWorldAllbrowsingBuyRecordCell"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"UnifyWorldProxy=_RM"unifyWorld.UnifyWorldProxy"function ctor(a,b,
-c)super.ctor(a,b,c)a._list_adapter=nil a.data=c a.proxy=UnifyWorldProxy:ins()a:loadEffect()a:initLayout()a:setOutSideClose(
+c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._list_adapter=nil a.data=c a.proxy=UnifyWorldProxy:ins()a:loadEffect()a:initLayout()a:setOutSideClose(
 true)end function initLayout(a)a.panel=g.baseJsonUI:new("UI_Unifyworld_guwu_report")a:addWidget(a.panel)a.panel:addEvent(a:
 createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a._list_view=a.panel:getUIByName("ListView_show")a.
 _btn_enery_report=a.panel:getUIByName("Button_enery_report")a._btn_mypreport=a.panel:getUIByName("Button_mypreport")a.
@@ -921,7 +921,7 @@ panelNameConst.spendGoldNewPanel,f)end _B(_M,"createTabEvent",2642,"createTabSou
 end)_R("game/modules/unifyWorld/panel/UnifyWorldAllbrowsingPanel",function(...)module(...,_SU"BasePanel",_PS)TabButtonList=
 _RU"TabButtonList"UnifyWorldAllbrowsingCell=_RM"unifyWorld.panel.UnifyWorldAllbrowsingCell"UnifyWorldAllbrowsingCell2=_RM
 "unifyWorld.panel.UnifyWorldAllbrowsingCell2"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"UnifyWorldProxy=_RM
-"unifyWorld.UnifyWorldProxy"function ctor(a)super.ctor(a)a._list_adapter=nil a.proxy=UnifyWorldProxy:ins()a:loadEffect()a:
+"unifyWorld.UnifyWorldProxy"function ctor(a)super.ctor(a)if not g.mainData.unifyWorldData:getDbConfigData()or not g.mainData.unifyWorldData.buy_buff_record then a:abortCtor()return end a._list_adapter=nil a.proxy=UnifyWorldProxy:ins()a:loadEffect()a:
 initLayout()a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new("UI_unifyworld_guwu")a:addWidget(a.
 panel)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a._list_view=a.panel:getUIByName(
 "ListView_guwu")a._panel_guwu=a.panel:getUIByName("Panel_guwu_effect")a.unifyWorldAllbrowsingCell2=UnifyWorldAllbrowsingCell2
@@ -941,7 +941,7 @@ a)a._spineSp=HeroSpineSprite:new(1000003)a._panel_hero_pos:addChild(a._spineSp)a
 mainData.unifyWorldData:getDbCityData()local e=d[tonumber(c)].city_name a._label_defeat_des:setText(string.format(lang(
 "translate_3098"),e,a.data.name))end function getName(a)return g.panelNameConst.unifyWorldFailedPanel end _B(_M,"dispose",
 2949)end)_R("game/modules/unifyWorld/panel/UnifyWorldFightConfirmPanel",function(...)module(...,_SU"BasePanel",_PS)
-UnifyWorldProxy=_RM"unifyWorld.UnifyWorldProxy"function ctor(a,b,c)super.ctor(a,b,c)a.data=c a.confirmCallback=nil a.proxy=
+UnifyWorldProxy=_RM"unifyWorld.UnifyWorldProxy"function ctor(a,b,c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.data=c a.confirmCallback=nil a.proxy=
 UnifyWorldProxy:ins()a:initLayout()a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_Unifyworld_challange")a:addWidget(a.panel)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:
 createTabSound())a._Label_des=a.panel:getUIByName("Label_des")a._Label_consume_num=a.panel:getUIByName("Label_consume_num")a.
@@ -1205,7 +1205,7 @@ unifyWorldData.unify_my_round=b.myRound local c={[1]=b.soloInfo["1"]or{},[2]=b.s
 )end)end function getName(a)return g.panelNameConst.unifyWorldSingleCombatPanel end _B(_M,"dispose",2945)end)_R(
 "game/modules/unifyWorld/panel/UnifyWorldUsePanel",function(...)module(...,_SU"BasePanel",_PS)PageNavigator=_RU
 "PageNavigatorUI"BaseItemIcon=_RS"itemIcon.BaseItemIcon"UnifyWorldProxy=_RM"unifyWorld.UnifyWorldProxy"function ctor(a,b,c)
-super.ctor(a,b,c)a.currentnum=nil a.data=c a.proxy=UnifyWorldProxy:ins()a:initLayout()a:setUseType()a:setOutSideClose(true)
+super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.currentnum=nil a.data=c a.proxy=UnifyWorldProxy:ins()a:initLayout()a:setUseType()a:setOutSideClose(true)
 end function initLayout(a)a.panel=g.baseJsonUI:new("UI_Unifyworld_Itemuse")a:addWidget(a.panel)a.panel_liangcaobuchong=a.
 panel:getUIByName("Panel_liangcaobuchong")a.panel_binglibuchong=a.panel:getUIByName("Panel_binglibuchong")a.
 panel_liangcaobuchong:setVisible(false)a.panel_binglibuchong:setVisible(false)a.img_icon=a.panel:getUIByName("Image_icon")a.

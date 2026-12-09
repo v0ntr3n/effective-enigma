@@ -272,7 +272,7 @@ _RU"ListViewWithBaseCellAdapter"GodArmChooseCell=_RM"godArmRaffle.choose.GodArmC
 a._list_adapter:dispose()end a._list_adapter=nil a._list_datas=nil a:removeNoter()a._raffle_id=nil a._cur_luck_socre=nil a.
 _cur_direct_id=nil a._lst_select_index=nil a._cur_index=nil a._is_open=nil a._proxy=nil end function addNoter(a
 )regNotification(g.noteConst.NOTE_GODARM_RAFFLE_SELECT,a.updateSelect,a)end function removeNoter(a)removeNotification(g.
-noteConst.NOTE_GODARM_RAFFLE_SELECT,a)end function ctor(a,b,c)super.ctor(a,b,c)a._proxy=GodArmChooseProxy:ins()a._raffle_id=c
+noteConst.NOTE_GODARM_RAFFLE_SELECT,a)end function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=GodArmChooseProxy:ins()a._raffle_id=c
 ["raffle_id"]a._cur_luck_socre=c["luck_score"]a._cur_direct_id=c["direct_id"]a._call_back=c.call a._list_datas=nil a:
 initLayout()a:updateListView()a:setOutSideClose(true)a:addNoter()end function initLayout(a)a._panel=g.baseJsonUI:new(
 "UI_godarm_recruit_chooseBag")a._panel:setTouchEnabled(false)a._panel:addEvent(a:createTabEvent())a._panel:
@@ -411,7 +411,7 @@ godArmGetTenPanel)end function getName(a)return g.panelNameConst.godArmGetTenPan
 "game/modules/godArmRaffle/show/GodArmRaffleShowPanel",function(...)module(...,_SM"raffle.RaffleVipShowPanel",_PS)
 GodArmRaffleProxy=_RM"godArmRaffle.GodArmRaffleProxy"GodArmRaffleConst=_RC"GodArmRaffleConst"function addNoter(a
 )regNotification(g.noteConst.NOTE_GODARM_RAFFLE_SUCCESS,a.cbRaffleSucess,a)regNotification(g.noteConst.
-NOTE_GODARM_RECOVERY_TIME_END,a.timeendNoter,a)end function ctor(a,b,c)a.delayOpen=0 a.flag_first=true a.luck_per=c.luck_per
+NOTE_GODARM_RECOVERY_TIME_END,a.timeendNoter,a)end function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.delayOpen=0 a.flag_first=true a.luck_per=c.luck_per
 a._raffle_id=c.raffle_id a._raffle_type=c.raffle_type c.typeid=0 c.notTouchOutSide=true super.ctor(a,b,c)a:setOutSideClose(
 true,true)end _B(_M,"showFinished",137)function _initLayout(a)a._ui=g.baseJsonUI:new"UI_current_reward2"a._ui:addEvent(a:
 createTabEvent())a._ui:addTouchBeginSoundMap(a:createTabSound())a:whiteBg()a.mainLayer:addChild(a._ui)local b=a._ui:
@@ -490,7 +490,7 @@ NOTE_GODARM_RECOVERY_TIME_END,a)removeNotification(g.noteConst.BAG_DATA_CHANGE,a
 UIEffectUtil=require"ui.UIEffectUtil"FrameRate=60 function dispose(a)a._template_id=nil a._item_id=nil a.heroInfo=nil a:
 removeSignalGodArm()a:removeRes()super.dispose(a)end function removeSignalGodArm(a)if a._signal_god_arm then a.
 _signal_god_arm:dispose()a._signal_god_arm:removeFromParentAndCleanup(true)end a._signal_god_arm=nil end function ctor(a,b,c)
-super.ctor(a)if c and type(c)=="table"then a._template_id=c[1]a._item_id=c[2]a._cb=c[3]a._type=c[4]a._mul=c.mul a.bg_path=g.
+super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end if c and type(c)=="table"then a._template_id=c[1]a._item_id=c[2]a._cb=c[3]a._type=c[4]a._mul=c.mul a.bg_path=g.
 resPathConst.PublicSource.."big/big_bg_jiuguan.jpg"a._blackbg=c.black_bg a._audio=c.audio end a:loadRes()end function
 showFinished(a)super.showFinished(a)a:initLayout()end function initLayout(a)a._panel=g.baseJsonUI:new
 "UI_godarm_recruit_goodHero"a:addWidget(a._panel)a._panel:addEvent(a:createEventTable())a._panel:addTouchBeginSoundMap(a:

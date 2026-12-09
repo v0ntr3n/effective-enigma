@@ -181,7 +181,7 @@ return end if a.num==0 then g.alertSuspend:showAlert(lang("translate_2681"))retu
 "qw_33"))AudioEngine.playEffectByID(g.soundConst.SOUND_BUY_SUCCESS)a:close()end a.proxy:buyAttackTimes(a.num,d,e)end _B(_M,
 "getPriceByNum",4879,"reduceNum",5231,"addNum",5809,"createTabSound",6066)function getName(a)return g.panelNameConst.
 devilCopyBuyNumPanel end end)_R("game/modules/devilCopy/panel/DevilCopyChallageBOSS",function(...)module(...,_SU"BasePanel",
-_PS)DevilCopyProxy=_RM"devilCopy.DevilCopyProxy"lastY_init=0 _B(_M,"dispose",965)function ctor(a,b,c)super.ctor(a)a.proxy=
+_PS)DevilCopyProxy=_RM"devilCopy.DevilCopyProxy"lastY_init=0 _B(_M,"dispose",965)function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=
 DevilCopyProxy:ins()a:initLayout()a:setData(c)a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_devilCopy_challage_boss")a:addWidget(a.panel)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:
 createTabSound())a.pl_bossPosition=a.panel:getUIByName("Panel_BossPosition")a._container=a.panel:getUIByName(
@@ -206,7 +206,7 @@ record.id)if b<=0 then g.alertSuspend:showAlert(lang("translate_2679"))return en
 function getName(a)return g.panelNameConst.devilCopyChallageBOSS end end)_R(
 "game/modules/devilCopy/panel/DevilCopyChallagePVE",function(...)module(...,_SU"BasePanel",_PS)BaseHeroIcon=_RS
 "heroIcon.BaseHeroIcon"DevilCopyProxy=_RM"devilCopy.DevilCopyProxy"lastY_init=0 tiaoguoState=false _B(_M,"dispose",965)
-function ctor(a,b,c)super.ctor(a)a.proxy=DevilCopyProxy:ins()a:initLayout()a:setData(c)a:setOutSideClose(true)a:panelReady()
+function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=DevilCopyProxy:ins()a:initLayout()a:setData(c)a:setOutSideClose(true)a:panelReady()
 end function initLayout(a)a.panel=g.baseJsonUI:new("UI_devilCopy_challage_pve")a:addWidget(a.panel)a.panel:addEvent(a:
 createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a.pl_heroPosition=a.panel:getUIByName("Panel_heroPosition")
 for b=1,5 do a["lb_heroName"..b]=a.panel:getUIByName("Label_heroName"..b)a["image_hero"..b]=a.panel:getUIByName("Image_hero"
@@ -233,7 +233,7 @@ record["tips_scale"][2])end _B(_M,"initNpcItem",8138,"updateNpcState",6980,"setM
 "setHeroInfo",1834,"_initSkill",8384,"getSkillDes",6081,"getSkillValue",6263)function getName(a)return g.panelNameConst.
 devilCopyChallagePVE end end)_R("game/modules/devilCopy/panel/DevilCopyChallagePVP",function(...)module(...,_SU"BasePanel",
 _PS)DevilCopyProxy=_RM"devilCopy.DevilCopyProxy"GodAnimalItemIcon=_RS"itemIcon.GodAnimalItemIcon"BaseHeroIcon=_RS
-"heroIcon.BaseHeroIcon"HeroIconInfo=_RS"heroIcon.HeroIconInfo"function ctor(a,b,c)super.ctor(a)a.proxy=DevilCopyProxy:ins()a:
+"heroIcon.BaseHeroIcon"HeroIconInfo=_RS"heroIcon.HeroIconInfo"function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=DevilCopyProxy:ins()a:
 initLayout()a:setHeroData(c)a:setOutSideClose(true)a:panelReady()end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_devilCopy_challage_pvp")a:addWidget(a.panel)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:
 createTabSound())a.lb_reward1=a.panel:getUIByName("Label_reward1")a.lb_reward2=a.panel:getUIByName("Label_reward2")a.

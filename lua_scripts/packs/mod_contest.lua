@@ -81,9 +81,7 @@ Image_select4=a.panel:getUIByName("Image_bg4_4")a._selectTb={a.Image_select1,a.I
 for b,c in pairs(a._selectTb)do c:setVisible(false)end a.Label_fightCd=a.panel:getUIByName("Label_fightCd")a.Image_fightCd=a.
 panel:getUIByName("Image_fightCd")end function showFinished(a)a:_addTrigerTimer()local b=1 local c=g.mainData.contestData:
 getMyPos()if c and c>0 then b=math.ceil(c/8)end a:_goTargetPage(b)a:_addNote()a:panelReady()end _B(_M,"_addTrigerTimer",4551)
-function _timerCallBack(a)local b,c=g.mainData.contestData:getTimerDesc()a.Label_stateTimeDes:setText(((c and c.desc)or"")..
-":")a.Label_stateTime:setText(g.timeUtil:getTimeStringLongTime(b,true))local d=g.timeManager:getServerTime()-g.mainData.
-contestData:getFight32Time()a.fightCd=a.fightCd or g.databaseManager.contestConfigReader:getDbByKey("fight_cd")if d>a.fightCd
+function _timerCallBack(a)local b,c=g.mainData.contestData:getTimerDesc()a.Label_stateTimeDes:setText(((c and c.desc)or"")..":")a.Label_stateTime:setText(g.timeUtil:getTimeStringLongTime(tonumber(b)or 0,true))local d=g.timeManager:getServerTime()-(tonumber(g.mainData.contestData:getFight32Time())or 0)a.fightCd=a.fightCd or g.databaseManager.contestConfigReader:getDbByKey("fight_cd")if d>a.fightCd
 then a.Image_fightCd:setVisible(false)else a.Image_fightCd:setVisible(true)a.Label_fightCd:setText(a.fightCd-d)end end
 function _goTargetPage(a,b)if a._cruPage and a._cruPage==b then return end if a._cruPage then a._selectTb[a._cruPage]:
 setVisible(false)end a._cruPage=b a._selectTb[a._cruPage]:setVisible(true)a:_freshBtnVisible()a._proxy:csHeroDatasByPage(a.
@@ -107,7 +105,7 @@ SOUND_CHANGE_PAGE_BTN b.Image_bg1=g.soundConst.SOUND_UI_NORMAL_CLICK b.Image_bg2
 Image_bg3=g.soundConst.SOUND_UI_NORMAL_CLICK b.Image_bg4=g.soundConst.SOUND_UI_NORMAL_CLICK b.Button_report=g.soundConst.
 SOUND_BATTLE_RECORD return b end end)_R("game/modules/contest/ContestHuiGuPanel",function(...)module(...,_SM
 "contest.ContestFightBasePanel",_PS)HUIGULINKMAP={ContestConst.CONTEST_TIME_STATE_GET1,ContestConst.CONTEST_TIME_STATE_GET16}
-function getName(a)return g.panelNameConst.contestHuiGuPanel end _B(_M,"dispose",224)function ctor(a,b,c)super.ctor(a,b)a.
+function getName(a)return g.panelNameConst.contestHuiGuPanel end _B(_M,"dispose",224)function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 _proxy=ContestProxy:ins()a._index=c.index a._maxIndex=c.maxIndex or#HUIGULINKMAP a._minIndex=c.minIndex or 1 end function
 showFinished(a)a._proxy:csGetPromotionInfo(function()a:_initLayout()a:_initPanel()a:freshHeroItem()a:panelReady()end)end
 function _initPanel(a)a.Button_huigu:setVisible(a._index<a._maxIndex)a.Button_zhuwei:setVisible(false)a.Button_updateZhanli:
@@ -177,7 +175,7 @@ get32RecordData()or{}a._listViewAdapter:resetData(b)end _B(_M,"_creatEventTb",53
 "game/modules/contest/ContestZhuWeiPanel",function(...)module(...,_SU"BasePanel",_PS)TabButtonList=_RU"TabButtonList"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ContestZhuweiCell=_RM"contest.compnent.ContestZhuweiCell"
 ContestMySupportCell=_RM"contest.compnent.ContestMySupportCell"ContestProxy=_RM"contest.ContestProxy"function getName(a)
-return g.panelNameConst.contestZhuWeiPanel end _B(_M,"dispose",224)function ctor(a,b,c)super.ctor(a,b)a._proxy=ContestProxy:
+return g.panelNameConst.contestZhuWeiPanel end _B(_M,"dispose",224)function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=ContestProxy:
 ins()a._state=c.state a:_initLayout()a:setOutSideClose(true)end function _initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_Contest_promotionZhuwei")a:addWidget(a.panel)a.panel:addEvent(a:_creatEventTb())a.panel:addTouchBeginSoundMap(a:
 _creatEventSoundTb())a.Button_zhuwei=a.panel:getUIByName("Button_zhuwei")a.Button_myzhuwei=a.panel:getUIByName(

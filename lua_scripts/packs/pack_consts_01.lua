@@ -736,7 +736,7 @@ CS_DECOMPOSE_REBORNSPIRIT="refinery.rebornSpirit"CS_REFINERY_REFINERYARMFRAGMENT
 CS_REFINERY_REFINERYSOUL="refinery.refinerySoul"CS_DECOMPOSE_REFINERYGODANIMAL="refinery.refineryGodAnimal"
 CS_DECOMPOSE_REBORNGODANIMAL="refinery.rebornGodAnimal"CS_COMPOSE_TREASURE="exchange.composeTreasure"
 CS_DECOMPOSE_REFINERYTOPANIMAL="refinery.refineryTopAnimal"CS_DECOMPOSE_REBORNTOPANIMAL="refinery.rebornTopAnimal"
-CS_GET_MAIL_DATA="mail.getMailBoxList"CS_MAIL_READALLMAIL="mail.readAllMail"SC_NEWMAIL="re.mail.newMail"CS_SEND_MAIL=
+CS_GET_MAIL_DETAIL="mail.getMailDetail"CS_ARENA_FETCH_CHALLENGE_NUM_REWARD="arena.fetchChallengeNumReward"CS_GET_MAIL_DATA="mail.getMailBoxList"CS_MAIL_READALLMAIL="mail.readAllMail"SC_NEWMAIL="re.mail.newMail"CS_SEND_MAIL=
 "mail.sendMail"CS_GET_BATTLEINFO="battle.testGetBattleInfo"CS_GET_USER_DATA="cs.userdata"CS_ARENA_GET_BASE_DATA=
 "arena.getBaseData"CS_ARENA_BUY_CHALLENGE_TIMES="arena.buyChallengeTimes"CS_ARENA_CHALLENGE="arena.challenge"
 CS_ARENA_ENTARN_ARENA="arena.enterArena"CS_ARENA_QUICK_CHALLENGE="arena.quickChallenge"CS_ARENA_SEND_RANK_REWARD=
@@ -3660,7 +3660,7 @@ activityCounsellorxilianActRankDetailPanel=
 activityCounsellorxilianActBoxDetailPanel=
 "game.modules.activity.activityCounsellorxilian.ActivityCounsellorxilianActBoxDetailPanel"
 activityCounsellorxilianActLinkPanel=
-"game.modules.activity.activityHunshixilianAct.ActivityCounsellorxilianActLinkPanel"
+"game.modules.activity.activityCounsellorxilian.ActivityCounsellorxilianActLinkPanel"
 activityCounsellorxilianBoxPreviewPanel=
 "game.modules.activity.activityCounsellorxilian.ActivityCounsellorxilianBoxPreviewPanel"
 activityCounsellorxilianFunRewardPreviewPanel=

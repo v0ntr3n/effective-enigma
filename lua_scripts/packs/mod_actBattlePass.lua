@@ -83,7 +83,7 @@ function onUseVoucher(a,b,c,d)if b=="ok"then if d then d()end g.alertSuspend:sho
 lang("ui_1718"))elseif b=="already bought"then g.alertSuspend:showAlert(lang("translate_4488"))elseif b=="gift id error"then
 g.alertSuspend:showAlert(lang("translate_4489"))end end end)_R("game/modules/actBattlePass/ActBattlePassRemindPanel",function
 (...)module(...,_SU"BasePanel",_PS)ActNineYearsProxy=_RM"actBattlePass.ActBattlePassProxy"_B(_M,"dispose",965)function ctor(a
-,b,c)super.ctor(a,b)a.proxy=ActNineYearsProxy:ins()a.id=c a:initLayout()a:setData()a:setOutSideClose(true)end function
+,b,c)super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=ActNineYearsProxy:ins()a.id=c a:initLayout()a:setData()a:setOutSideClose(true)end function
 initLayout(a)a.panel=g.baseJsonUI:new("UI_battlePass_optional_remind")a:addWidget(a.panel)a.Label_tishi=a.panel:getUIByName(
 "Label_tishi")a.Label_tishi2=a.panel:getUIByName("Label_tishi2")a.Label_tishi3=a.panel:getUIByName("Label_tishi3")a.
 Label_tishi4=a.panel:getUIByName("Label_tishi4")a.Label_name=a.panel:getUIByName("Label_name")a.Button_cancel=a.panel:

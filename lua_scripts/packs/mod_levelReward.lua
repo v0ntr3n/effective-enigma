@@ -17,10 +17,10 @@ playScaleToAndFadeIn(self.label_cur,18,29+d,0.1,1)end function playFloat(self)se
 playFloat(self.Image_up,ccp(0,10),ccp(0,-10),1)end function dispose(self)self.panel=nil end end end,true)_R(
 "game/modules/levelReward/LevelRewardPanel",function()return function(...)module(...,seeall("ui.BasePanel"),package.seeall)
 LevelRewardItem=require("game.modules.levelReward.LevelRewardItem")UIEffectUtil=require("ui.UIEffectUtil")jueseshengjiTX_up=
-"common/jueseshengjiTX_up"jueseshengjiTX_down="common/jueseshengjiTX_down"function ctor(self,options,lv)self.curlv=lv local
-tab=g.databaseManager.levelRewardReader:getRowById(self.curlv)self.reward=tab["reward"]self.rewardBrief=tab["reward_brief"]
+"common/jueseshengjiTX_up"jueseshengjiTX_down="common/jueseshengjiTX_down"function ctor(self,options,lv)if not lv then super.ctor(self,options)self:abortCtor()return end self.curlv=lv local
+tab=g.databaseManager.levelRewardReader:getRowById(self.curlv)if not tab then super.ctor(self,options)self:abortCtor()return end self.reward=tab["reward"]self.rewardBrief=tab["reward_brief"]
 self.man_offset=tab["man_offset"]self.woman_offset=tab["woman_offset"]self:loadRes()g.assetManager:addSpriteFrameByName(
-"levelup")super.ctor(self,options)self:addTransparentBlock()self:setBlackBg(false)self.isSelfOpen=true self:initLayout()g.
+"levelup")super.ctor(self,options) if not lv then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self:addTransparentBlock()self:setBlackBg(false)self.isSelfOpen=true self:initLayout()g.
 SDKUtil.sendInformationToPlatform("2")g.SDKUtil.userDismiss()end function loadRes(self)g.assetManager:loadRes(
 jueseshengjiTX_up)g.assetManager:loadRes(jueseshengjiTX_down)end function removeRes(self)g.assetManager:removeRes(
 jueseshengjiTX_up)g.assetManager:removeRes(jueseshengjiTX_down)end function initLayout(self)self.panel=g.baseJsonUI:new(

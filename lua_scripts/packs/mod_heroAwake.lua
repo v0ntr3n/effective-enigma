@@ -21,7 +21,7 @@ getName())local h=ccc3(g.qualityColourConst.getColourByQualityId(6))a.label_hero
 ResourcesUI=_RM"uiModule.ResourcesFreeCombineUI"LihuiSprite=_RU"lihui.LihuiSprite"HeroAwakeUtil=_RM"heroAwake.HeroAwakeUtil"
 HeroProgressItemSlot=_RM"heroFormation.component.HeroProgressItemSlot"HeroProgressHeroSlot=_RM
 "heroFormation.component.HeroProgressHeroSlot"HeroProxy=_RM"hero.HeroProxy"ArmSucessEffectUtil=_RM"arm.ArmSucessEffectUtil"
-FormationTipUtil=_RM"heroFormation.FormationTipUtil"UIEffectUtil=_RU"UIEffectUtil"function ctor(a,b,c)super.ctor(a,b,c)a.
+FormationTipUtil=_RM"heroFormation.FormationTipUtil"UIEffectUtil=_RU"UIEffectUtil"function ctor(a,b,c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 proxy=a.HeroProxy:ins()a:regNote()a:loadRes()a.heroInfo=c a:initLayout()a._effect_util=a.ArmSucessEffectUtil:new()a.
 _effect_util:regPanel(a.panel)a.awake_rank_num=g.mainData.userdata.currentConfig["awake_rank_level"][1]a:hideUI()end function
 hideUI(a)if(a.heroInfo["quality"]==5)then a.panel_item1:setVisible(false)a.panel_item2:setVisible(false)a.panel_item3:

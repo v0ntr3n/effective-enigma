@@ -12,7 +12,7 @@ initLayout(a)a.panel=g.baseJsonUI:new("UI_activity_4year_photo_cell2")a:addWidge
 getUIByName("ListView_reward")a._listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.ListView_list,
 ListItem,160,5,1,160,0)a._listViewAdapter:resetData(a.data)end function getName(a)return g.panelNameConst.actPhotoRewardPanel
 end _B(_M,"dispose",1878)end)_R("game/modules/activity/actPhoto/ActPhotoShowPanel",function(...)module(...,_SU"BasePanel",_PS
-)function ctor(a,b,c)super.ctor(a)a.img=c a:setOutSideClose(true)a:initLayout()end function initLayout(a)local b=ImageView:
+)function ctor(a,b,c)super.ctor(a,b)if type(c)~="string"or c==""then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.img=c a:setOutSideClose(true)a:initLayout()end function initLayout(a)local b=ImageView:
 create()b:loadTexture(string.format("res/gameImage/Photo/%s",a.img))b:setAnchorPoint(ccp(0.5,0.5))b:setPosition(ccp(g.config.
 designSize.width*.5,g.config.designSize.height*.5))a:addChild(b)end function getName(a)return g.panelNameConst.
 actPhotoShowPanel end _B(_M,"dispose",118)end)_R("game/modules/activity/actPhoto/ActPhotoWallPanel",function(...)module(...,
@@ -248,7 +248,7 @@ end _B(_M,"dispose",224)end)_R("game/modules/activity/actRareTreasure/ActRareTre
 _SU"BasePanel",_PS)ActRareTreasureProxy=_RM"activity.actRareTreasure.ActRareTreasureProxy"function _addNote(a)if not
 hasNotification(g.noteConst.ACT_RARE_COIN_ADD_REFRESH,a)then regNotification(g.noteConst.ACT_RARE_COIN_ADD_REFRESH,a.
 refreshUI,a)end end function _removeNote(a)if hasNotification(g.noteConst.ACT_RARE_COIN_ADD_REFRESH,a)then
-removeNotification(g.noteConst.ACT_RARE_COIN_ADD_REFRESH,a)end end function ctor(a,b,c)super.ctor(a,b,c)a.args=c a.proxy=
+removeNotification(g.noteConst.ACT_RARE_COIN_ADD_REFRESH,a)end end function ctor(a,b,c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.args=c a.proxy=
 ActRareTreasureProxy:ins()a:_addNote()a:initLayout()a:refreshUI()a:setOutSideClose(true)end function initLayout(a)a.panel=g.
 baseJsonUI:new("UI_activity_rare_treasure_get_icon")a:addWidget(a.panel)a.panel:addEvent(a:_creatEventTb())a.panel:
 addTouchBeginSoundMap(a:_creatEventSoundTb())a.Panel_position1=a.panel:getUIByName("Panel_position1")a.Panel_position2=a.
@@ -1153,7 +1153,7 @@ then d.des=lang("translate_783")end d.shareType=a.nowShareType end a:sortByGet(b
 sort(b,function(a,b)if a.sorttype~=b.sorttype then return a.sorttype<b.sorttype end return a.id<b.id end)end _B(_M,
 "createInstance",239)function dispose(a)a.listViewAdapter=nil a.nowShareType=nil a.proxy=nil super.dispose(a)end end)_R(
 "game/modules/activity/actShare/ActivitySharePopup",function(...)module(...,_SU"BasePanel",_PS)ActivityShareProxy=_RM
-"activity.actShare.ActivityShareProxy"function ctor(a,b,c)super.ctor(a)a.data=c a:setOutSideClose(true)a.proxy=
+"activity.actShare.ActivityShareProxy"function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.data=c a:setOutSideClose(true)a.proxy=
 ActivityShareProxy:ins()a.firstReward=a.proxy:getFirstShareReward()a:initlayout()end function initlayout(a)a.panel=g.
 baseJsonUI:new("UI_activity_shareConfirm")a:addWidget(a.panel)a.lb_itemNum=a.panel:getUIByName("Label_itemNum")a.btn_weixin=a
 .panel:getUIByName("Button_weixin")a.label_des1=a.panel:getUIByName("Label_weixin")a.label_des1:setText(lang("translate_784")
@@ -1494,7 +1494,7 @@ getRechargeRewardData()for c,d in ipairs(b["charge_require"])do local e=a:getSin
 if e==false then return true end end return false end _B(_M,"getRechargeRewardData",7748)function refreshCurrentDay(a)local b
 =g.mainData.actSingleRechargeNewData:getActStartTime()local c=g.timeManager:getServerTime()local d=c-b local e=math.floor(d/(
 86400))a._curDay=e end _B(_M,"getGradeByLevelAndArray",3964,"getSingleRechargeStateByNum",7092)end)_R(
-"game/modules/activity/actSixyear/ActSixYearBuyTips",function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.
+"game/modules/activity/actSixyear/ActSixYearBuyTips",function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end super.
 ctor(a)a._data=c a.name=c.name a._txt=c.txt a._cb=c.cb a:initlayout()end function initlayout(a)a.panel=g.baseJsonUI:new(
 "UI_Shop_BuyTips")a.label_tip1=a.panel:getUIByName("Label_tips1")a.label_tip2=a.panel:getUIByName("Label_tips2")a.img_choose=
 a.panel:getUIByName("Image_choose")a.bt_cancle=a.panel:getUIByName("Button_back")a.bt_confirm=a.panel:getUIByName(

@@ -241,7 +241,7 @@ sendNotification(g.noteConst.NOTE_SIX_YEAR_FUND_UPDATE_RED)end end)_R(
 "game/modules/activity/actSixyear/actSixYearFund/components/ActSixYearFundBuyBoxPanel",function(...)module(...,_SU"BasePanel"
 ,_PS)ActivityItemCell=_RM"activity.cell.ActivityItemCell"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"_B(_M,
 "dispose",994)function clearData(a)a._data=nil a.items={}a.rewardList:removeAllItems()end _B(_M,"removeNoter",2,"addNoter",2)
-function ctor(a,b,c)super.ctor(a)a._data=c a.items={}a:initLayout()a:setOutSideClose(true)a:addNoter()end function
+function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=c a.items={}a:initLayout()a:setOutSideClose(true)a:addNoter()end function
 initLayout(a)a._panel=g.baseJsonUI:new("UI_cuplicateBoxReward")a:addWidget(a._panel)a._panel:addEvent(a:createEventTab())a.
 _panel:addTouchBeginSoundMap(a:createTabSound())a.rewardList=a._panel:getUIByName("Panel_mid")a:_initItemContainer(a.
 rewardList)local b=a._panel:getUIByName("Label_title")b:setText(a._data.title or lang("translate_1827"))a._btn_reward=a.
@@ -286,7 +286,7 @@ rewardLV:setBounceEnabled(false)a.rewardLV:setSize(CCSizeMake(550,110))g.util.ad
 _img_get=a._panel:getUIByName("Image_get")end _B(_M,"setData",8119,"clearData",1073)end)_R(
 "game/modules/activity/actSixyear/actSixYearShop/ActSixYearShopBuyPanel",function(...)module(...,_SU"BasePanel",_PS)
 ActSixYearShopProxy=_RM"activity.actSixyear.actSixYearShop.ActSixYearShopProxy"PageNavigator=_RU"PageNavigatorUI"function
-ctor(a,b,...)super.ctor(a,b,...)a.proxy=ActSixYearShopProxy:ins()a:_addNoter()a:initLayout()local c={...}a.iteminfo=c[1]a:
+ctor(a,b,...)super.ctor(a,b,...)a.proxy=ActSixYearShopProxy:ins()a:_addNoter()a:initLayout()local c={...} if not c[1] then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.iteminfo=c[1]a:
 setBuyInfo(a.iteminfo)end function _addNoter(a)if not hasNotification(g.noteConst.ACT_SIX_YEAR_SHOP_REFRESH,a)then
 regNotification(g.noteConst.ACT_SIX_YEAR_SHOP_REFRESH,a.close,a)end end function _removeNoter(a)if hasNotification(g.
 noteConst.ACT_SIX_YEAR_SHOP_REFRESH,a)then removeNotification(g.noteConst.ACT_SIX_YEAR_SHOP_REFRESH,a)end end _B(_M,

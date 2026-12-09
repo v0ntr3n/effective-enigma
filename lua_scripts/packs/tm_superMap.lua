@@ -640,7 +640,7 @@ getRowById(a.itemData.BuildId)a.Label_weizhi_title:setText(e.city_name)end _B(_M
 "game.game_TM.modules_TM.superMap.mapView.mapProxy.SuperMapMapProxy")SuperMapClickBuildingCell_1=require(
 "game.game_TM.modules_TM.superMap.mapView.cells.SuperMapClickBuildingCell1_2")SuperMapClickBuildingCell_2=require(
 "game.game_TM.modules_TM.superMap.mapView.cells.SuperMapClickBuildingCell2_2")function ctor(self,options,data)super.ctor(self
-,options,data)self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,
+,options,data) if not data then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,
 true,true)sendNotification(g.superMapConst_TM.CC_HIDE_MAP_ITEMS,false)end function addNoter(self)regNotification(g.
 superMapConst_TM.CC_PUSH_BUILD_GUILD_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapConst_TM.
 CC_PUSH_USER_STATE_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapConst_TM.CC_PUSH_BUILD_BATTLE_BEGIN,self.
@@ -848,7 +848,7 @@ _M,"setBtnRpState",4531)_B(_M,"_cellBenefitCreater",4098)_BT(_M,"getName",489)en
 "game.game_TM.modules_TM.superMap.mapView.mapProxy.SuperMapMapProxy")SuperMapClickBuildingCell_1=require(
 "game.game_TM.modules_TM.superMap.mapView.cells.SuperMapClickBuildingCell_1")SuperMapClickBuildingCell_2=require(
 "game.game_TM.modules_TM.superMap.mapView.cells.SuperMapClickBuildingCell_2")function ctor(self,options,data)super.ctor(self,
-options,data)self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,
+options,data) if not data then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,
 true,true)sendNotification(g.superMapConst_TM.CC_HIDE_MAP_ITEMS,false)end function addNoter(self)regNotification(g.
 superMapConst_TM.CC_PUSH_BUILD_GUILD_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapConst_TM.
 CC_PUSH_USER_STATE_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapConst_TM.CC_PUSH_BUILD_BATTLE_BEGIN,self.

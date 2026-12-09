@@ -66,7 +66,7 @@ new()a.rewardLVA:regUI(b,TwinsBattleItemItem,133,4,1,459,0)a:onRefreshItemPanel(
 )a.rewardLVA:resetData(twinsBattleProxy.itemData)end function getName(a)return g.panelNameConst.twinsBattleItemPanel end _B(
 _M,"clear",2961)function regNote(a)regNotification(g.noteConst.NOTE_TWINS_BATTLE_REFRESH_ITEM_PANEL,a.onRefreshItemPanel,a)
 end function removeNote(a)removeNotification(g.noteConst.NOTE_TWINS_BATTLE_REFRESH_ITEM_PANEL,a)end end)_R(
-"game/modules/twinsBattle/TwinsBattleItemTipsInfoPanel",function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.
+"game/modules/twinsBattle/TwinsBattleItemTipsInfoPanel",function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end super.
 ctor(a,b)a._closeCb=c.closeCb a._closeCbParam=c.closeCbParam a:_initLayout(c.item)a:setOutSideClose(true)end function
 _initLayout(a,b)a.panel=g.baseJsonUI:new("UI_Tips_Item")a.img_icon=a.panel:getUIByName("Image_icon")a.lb_name=a.panel:
 getUIByName("Label_name")a.lb_own=a.panel:getUIByName("Label_own")a.lb_num=a.panel:getUIByName("Label_ownNum")a.lb_info=a.
@@ -158,8 +158,8 @@ d=0 for e,f in ipairs(twinsBattleProxy.va_team)do if f.isLeader==1 or f.isReady=
 alertSuspend:showAlert(lang("translate_1971"))else twinsBattleProxy:regTeam()end end a:closeTimer()end end _B(_M,"closeTimer"
 ,3594)function createEventTab(a)local b local c={}c["Button_close"]=function()if a.flagRegButton then return end a:
 hideLeaderCountdown()if twinsBattleProxy.va_team then if twinsBattleProxy.isReg==1 then a:close()else local b=
-twinsBattleProxy:getMyData()if b and b.isLeader~=1 and b.isReady==1 then a:close()return end if not twinsBattleData:
-checkWeekDay()then a:close()return end twinsBattleProxy:leaveTeam(function()a:close()end)end else a:close()end end c[
+twinsBattleProxy:getMyData()if b and b.isLeader~=1 and b.isReady==1 then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end if not twinsBattleData:
+checkWeekDay()then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end twinsBattleProxy:leaveTeam(function()a:close()end)end else a:close()end end c[
 "Button_intro"]=function()g.moduleManager.open(g.panelNameConst.introductionPanel,52)end c["Button_rankList"]=function()
 twinsBattleProxy:getRankList()end c["Button_chat"]=function()g.moduleManager.open(g.panelNameConst.twinsBattleSendMsgPanel)
 end c["Button_zhenrong"]=function()g.moduleManager.open(g.sceneNameConst.formationScene,nil,true)end c["Button_teamList"]=
@@ -217,7 +217,7 @@ hideLeaderCountdown,a)end end)_R("game/modules/twinsBattle/TwinsBattleProxy",fun
 "heroOther.HeroFormationInfo"HeroInfo=_RM"twinsBattle.component.TwinsBattleHeroInfo"ITEM_CONDITION_TIPS={}ITEM_CONDITION_TIPS
 [1]=lang("translate_2115")ITEM_CONDITION_TIPS[2]=lang("translate_2116")ITEM_CONDITION_TIPS[3]=lang("translate_2117")RES_CONST
 ={ARM_PATH="common/",}CHAT_CD=3 POS_LIST={3,6,9,2,5,8}D_POS_LIST={}for k,v in ipairs(POS_LIST)do D_POS_LIST[v]=k end _B(_M,
-"ins",951)function ctor(a)super.ctor(a)a.tmpData={}a.msgCDEnd=0 a.myPos=1 a.isInModule=false g.network:regPushCallback(g.
+"ins",951)function ctor(a)super.ctor(a)a.tmpData={panelLayer=1}a.layer=1 a.heroes={}a.enemy={}a.itemData={}a.msgCDEnd=0 a.myPos=1 a.isInModule=false g.network:regPushCallback(g.
 netConst.SC_TWINSBATTLE_ON_KICKOUT,function(b)a:onMemKickOut(b)end)g.network:regPushCallback(g.netConst.
 SC_TWINSBATTLE_ON_REG_TEAM,function(b)a:receiveRegTeam(b)end)g.network:regPushCallback(g.netConst.
 SC_TWINSBATTLE_ON_RECEIVE_CHAT,function(b)a:onReceiveChat(b)end)g.network:regPushCallback(g.netConst.
@@ -435,8 +435,7 @@ panel:getUIByName("Button_recieve")local b=a.panel:getUIByName("ListView_reward"
 setTouchEnabled(true)b:setBounceEnabled(true)a.rewardLVA=ListViewWithBaseCellAdapter:new()a.rewardLVA:regUI(b,
 TwinsBattleTaskItem,134,10,1,760,0)a:onRefreshRewardPanel()a:regNote()end _B(_M,"onRefreshRewardPanel",156)function
 onGetReward(a,b)local c=twinsBattleData.taskData local d={}for e,f in pairs(c)do table.insert(d,f)end local g=function(b,c)
-return a:taskDataSort(b,c)end table.sort(d,g)local h=0 for i=#d,1,-1 do if d[i].gotten==0 then break end h=h+1 end a.
-rewardProcess:setPercent(h/#d*100)a.rewardProLab:setText(string.format("%d/%d",h,#d))a.rewardLVA:resetData(d)a.
+return a:taskDataSort(b,c)end table.sort(d,g)local h=0 for i=#d,1,-1 do if d[i].gotten==0 then break end h=h+1 end a.rewardProcess:setPercent(#d>0 and(h/#d*100)or 0)a.rewardProLab:setText(string.format("%d/%d",h,#d))a.rewardLVA:resetData(d)a.
 _button_get_all:setVisible(twinsBattleProxy:checkHasTaskReward())end function taskDataSort(a,b,c)local d,e d=a:taskDataState(
 b)e=a:taskDataState(c)if d==e then return b.id<c.id else return d<e end end function taskDataState(a,b)if b.progress>=b.sData
 .num and b.gotten==0 then return 1 elseif b.gotten==1 then return 3 else return 2 end end function getName(a)return g.

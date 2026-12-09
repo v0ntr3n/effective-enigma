@@ -102,7 +102,7 @@ NOTE_CROSSBATTLE_REFRESH)if g.mainData.crossBattleData:getAuto()then sendNotific
 end end function getRefreshSureTag(a)return a._refresh_sure_tag end function setRefreshSureTag(a,b)a._refresh_sure_tag=b end
 end)_R("game/modules/crossBattle/CrossBattleRewardPanel",function(...)module(...,_SU"BasePanel",_PS)CrossBattleProxy=_RM
 "crossBattle.CrossBattleProxy"DropItemCell=_RM"copy.common.DropItemCell"ListViewWithBaseCellAdapter=_RU
-"ListViewWithBaseCellAdapter"function ctor(a,b,c)super.ctor(a)a._data=c["data"]a.idx=c["idx"]a._proxy=CrossBattleProxy:ins()a
+"ListViewWithBaseCellAdapter"function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=c["data"]a.idx=c["idx"]a._proxy=CrossBattleProxy:ins()a
 :_initLayout()a:setOutSideClose(true)a:addNoter()end _B(_M,"addNoter",2,"removeNoter",2)function _initLayout(a)a._panel=g.
 baseJsonUI:new("UI_cuplicateBoxReward")a:addWidget(a._panel)a._panel:addEvent(a:_createEventTab())a._panel:
 addTouchBeginSoundMap(a:_createTabSound())a._listViewWithBaseCellAdapter=ListViewWithBaseCellAdapter:new()a.

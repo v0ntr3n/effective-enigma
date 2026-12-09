@@ -16,7 +16,7 @@ pushBackCustomItem(e)elseif ArmConst.isGodArm(b.type)then local f=GodArmIronGold
 :pushBackCustomItem(f)elseif ArmConst.isPet(b.type)then local g=PetIronGoldAttrItemCost:new()g:setData(a.args)a.listView:
 pushBackCustomItem(g)end end _B(_M,"_initButtons",7508)function getName(a)return g.panelNameConst.armIronGoldAttrPanel end
 end)_R("game/modules/armIronGold/ArmIronGoldChangeRoutePanel",function(...)module(...,_SU"BasePanel",_PS)NAME={lang("ui_1016"
-),lang("ui_791"),lang("translate_3123")}function ctor(a,b,c)super.ctor(a,b,c)a.arm=c[1]a.ironGoldRoute=c[2]a.cb=c[3]a:
+),lang("ui_791"),lang("translate_3123")}function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=c[1]a.ironGoldRoute=c[2]a.cb=c[3]a:
 initLayout()a:setOutSideClose(true)a:initDes()end _B(_M,"initLayout",6489,"createEventTable",4189,"onConfirm",1776,
 "createTabSound",3341)function getName(a)return g.panelNameConst.armIronGoldChangeRoutePanel end _B(_M,"dispose",224)function
 initDes(a)local b=lang("translate_4556")a.labelDes:setText(b)local c=g.mainData.userdata.currentConfig.jewel_ironGold_reset a
@@ -301,7 +301,7 @@ pairs(f)do f[an]=math.floor(ao)local ap={}ap[1]=an ap[2]=math.floor(ao)table.ins
 1]<=b[1]end table.sort(am,aq)return am,f end _B(_M,"_addValue",2891)end)_R(
 "game/modules/armIronGold/AwakeIronGoldGiftDetailPanel",function(...)module(...,_SU"BasePanel",_PS)ArmIronGoldProxy=_RM
 "armIronGold.ArmIronGoldProxy"FormationTipUtil=_RM"heroFormation.FormationTipUtil"_B(_M,"dispose",224)function ctor(a,b,c)
-super.ctor(a,b,c)a.arm=c[1]a.gift=c[2]a.ispreview=c[3]a.cb=c[4]a.proxy=ArmIronGoldProxy:ins()a:initLayout()a:setOutSideClose(
+super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=c[1]a.gift=c[2]a.ispreview=c[3]a.cb=c[4]a.proxy=ArmIronGoldProxy:ins()a:initLayout()a:setOutSideClose(
 true)end function initLayout(a)a.panel=g.baseJsonUI:new("UI_jewel_ironGold_gift_skill")a:addWidget(a.panel)a.labelName=a.
 panel:getUIByName("Label_skillname")a.labelTips=a.panel:getUIByName("Label_tips")a.labelLevel=a.panel:getUIByName(
 "Label_skill")a.listView=a.panel:getUIByName("ListView_des")a.imageIcon=a.panel:getUIByName("Image_skillicon")a.labelCost=a.
@@ -330,7 +330,7 @@ local d=a.proxy:getPositionColorGoldGiftNum(a.arm,a.gift)a.labelLimit1Num:setTex
 setColor(ccc3(0xdc,0x37,0x37))else a.labelLimit1Num:setColor(ccc3(0x2f,0xf1,0x35))end end function getName(a)return g.
 panelNameConst.awakeIronGoldGiftDetailPanel end end)_R("game/modules/armIronGold/AwakeIronGoldGiftPanel",function(...)module(
 ...,_SU"BasePanel",_PS)ArmIronGoldProxy=_RM"armIronGold.ArmIronGoldProxy"FormationTipUtil=_RM"heroFormation.FormationTipUtil"
-_B(_M,"dispose",224)function ctor(a,b,c)super.ctor(a,b,c)a.arm=c[1]a.preview=c[2]a.proxy=ArmIronGoldProxy:ins()a.indexTab=(a.
+_B(_M,"dispose",224)function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=c[1]a.preview=c[2]a.proxy=ArmIronGoldProxy:ins()a.indexTab=(a.
 arm.dbItem.ironGoldgift or a.arm.dbItem.gildgift)[a.preview or a.arm.ironGoldRoute]a:initLayout()end function initLayout(a)a.
 panel=g.baseJsonUI:new("UI_jewel_ironGold_gift")a:addWidget(a.panel)a.listView=a.panel:getUIByName("ListView_85")a.labelPoint
 =a.panel:getUIByName("Label_giftpoint")a.panel:getUIByName("Panel_top"):setTouchEnabled(false)a.panelGift=g.baseJsonUI:new(
@@ -367,7 +367,7 @@ GILD_GOLD_GIFT_CHANGE,a)end function loadRes(a)g.assetManager:loadRes("common/zi
 assetManager:removeRes("common/zijin_mowangTX1")g.assetManager:removeRes("common/anjinTX_dianliang2")g.assetManager:
 removeRes("common/anjinTX_dianliang1")g.assetManager:removeRes("common/liujinUI_bg_effect")g.assetManager:removeRes(
 "common/jewel_ironGold_TX_bg")g.assetManager:removeRes("common/jewel_ironGold_TX_dianliang")g.assetManager:removeRes(
-"common/jewel_ironGold_TX_fully")end _B(_M,"removeLihuiSprite",4491)function ctor(a,b,c)super.ctor(a,b,c)a._proxy=
+"common/jewel_ironGold_TX_fully")end _B(_M,"removeLihuiSprite",4491)function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=
 ArmIronGoldProxy:ins()a:regNote()a:loadRes()a.arm=c[1]a.callback=c[2]or a.callback a:initLayout()a._effect_util=
 ArmSucessEffectUtil:new()a._effect_util:regPanel(a._panel)a:hideUI()a:panelReady()end function initLayout(a)a._panel=g.
 baseJsonUI:new(a:getJsonName())a:addWidget(a._panel)a._panel:addEvent(a:createEventTable())a._panel:addTouchBeginSoundMap(a:

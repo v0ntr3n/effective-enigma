@@ -630,7 +630,7 @@ sendPersonMessage(a.initData.server_id,a.initData.pid,ChatConst.NORMAL_MSG,b,a.i
 "chat_19"))end end _B(_M,"voiceBtnHandler",8253,"recordEndHandler",5365,"setTouchPriorityForSelf",3737,"createProgressBar",
 5410,"refreshVolume",2441)function getName(a)return g.panelNameConst.firstRideChatPanel end end)_R(
 "game/modules/firstRide/chat/FirstRidePlayerInfoPanel",function(...)module(...,_SU"BasePanel",_PS)HeadIcon=_RU
-"headIcon.headIcon"FirstRideProxy=_RM"firstRide.FirstRideProxy"function ctor(a,b,c)super.ctor(a,b,c)a.proxy=FirstRideProxy:
+"headIcon.headIcon"FirstRideProxy=_RM"firstRide.FirstRideProxy"function ctor(a,b,c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=FirstRideProxy:
 ins()a.data=c a.npcData=a.data.npcData a.heroInfo=a.data.heroInfo a.extra=a.data.npcData["extra"]a.uid=a.extra["uid"]a:
 initPanel()a:setData(c)a:setOutSideClose(true)end function initPanel(a)a.panel=g.baseJsonUI:new("UI_royalCity_playerInfo")a:
 addWidget(a.panel)a.lb_name=a.panel:getUIByName("Label_name")a.lb_level=a.panel:getUIByName("Label_level")a.lb_power=a.panel:
@@ -1127,7 +1127,7 @@ icon)end function addItemIcon(a,b)if a.icon_task==nil then a.icon_task=FirstRide
 CCPoint(0,0))a.img_icon:addChild(a.icon_task)a.icon_task:setItemInfo(b)else a.img_icon:removeChild(a.icon_task)a.icon_task=
 nil a:addItemIcon(b)end end _B(_M,"dispose",224)end)_R("game/modules/firstRide/compnent/FirstRideTaskTipsPopPanel",function(
 ...)module(...,_SU"BasePanel",_PS)FirstRideTaskTips=_RM"firstRide.compnent.FirstRideTaskTips"function ctor(a,b,c)super.ctor(a
-,b,c)a.data=c.data a:_initLayout(a.data)end function _initLayout(a,b)local c=FirstRideTaskTips:new({data=b,closeCb=a.close,
+,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.data=c.data a:_initLayout(a.data)end function _initLayout(a,b)local c=FirstRideTaskTips:new({data=b,closeCb=a.close,
 closeCbParam=a})local d=c:getSize()c:setPosition(ccp((g.config.fixSize.width-d.width)*0.5,(g.config.fixSize.height-d.height)*
 0.5))a:addWidget(c)a:setOutSideClose(true)end _B(_M,"dispose",224)function getName(a)return g.panelNameConst.
 firstRideTaskTipsPopPanel end end)_R("game/modules/firstRide/main/FirstRideCheerPanel",function(...)module(...,_SU"BasePanel"
@@ -1563,7 +1563,7 @@ getSize().width-100*#b-10*(#b-1))/2)else a.ListView_item:setPositionX(a._listvie
 )_R("game/modules/firstRide/panel/FirstRideAllbrowsingBuyRecordPanel",function(...)module(...,_SU"BasePanel",_PS)
 TabButtonList=_RU"TabButtonList"FirstRideAllbrowsingBuyRecordCell=_RM"firstRide.cell.FirstRideAllbrowsingBuyRecordCell"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"FirstRideProxy=_RM"firstRide.FirstRideProxy"function ctor(a,b,c)
-super.ctor(a,b,c)a._list_adapter=nil a.data=c a.proxy=FirstRideProxy:ins()a:loadEffect()a:initLayout()a:setOutSideClose(true)
+super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._list_adapter=nil a.data=c a.proxy=FirstRideProxy:ins()a:loadEffect()a:initLayout()a:setOutSideClose(true)
 end function initLayout(a)a.panel=g.baseJsonUI:new("UI_first_ride_guwu_report")a:addWidget(a.panel)a.panel:addEvent(a:
 createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a._list_view=a.panel:getUIByName("ListView_show")a.
 _btn_enery_report=a.panel:getUIByName("Button_enery_report")a._btn_mypreport=a.panel:getUIByName("Button_mypreport")a.
@@ -1582,7 +1582,7 @@ table.sort(b,function(a,b)return a.time>b.time end)a._list_adapter:resetData(b)e
 "unloadEffect",2,"dispose",3588)end)_R("game/modules/firstRide/panel/FirstRideAllbrowsingPanel",function(...)module(...,_SU
 "BasePanel",_PS)TabButtonList=_RU"TabButtonList"FirstRideAllbrowsingCell=_RM"firstRide.cell.FirstRideAllbrowsingCell"
 FirstRideAllbrowsingCell2=_RM"firstRide.cell.FirstRideAllbrowsingCell2"ListViewWithBaseCellAdapter=_RU
-"ListViewWithBaseCellAdapter"FirstRideProxy=_RM"firstRide.FirstRideProxy"function ctor(a)super.ctor(a)a._list_adapter=nil a.
+"ListViewWithBaseCellAdapter"FirstRideProxy=_RM"firstRide.FirstRideProxy"function ctor(a)super.ctor(a)if not g.mainData.firstRideData:getDbConfigData()or not g.mainData.firstRideData.buy_buff_record then a:abortCtor()return end a._list_adapter=nil a.
 proxy=FirstRideProxy:ins()a:loadEffect()a:initLayout()a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:
 new("UI_first_ride_guwu")a:addWidget(a.panel)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:
 createTabSound())a._list_view=a.panel:getUIByName("ListView_guwu")a._panel_guwu=a.panel:getUIByName("Panel_guwu_effect")a.
@@ -1644,7 +1644,7 @@ FIRST_RIDE_ENCOURAGE_TYPE_TAB.MY,data={person=a.proxy:getInfo().cheerInfo.person
 _M,"_creatEventTb",533,"_creatEventSoundTb",533)function getName(a)return g.panelNameConst.firstRideEncouragePanel end _B(_M,
 "dispose",3558)end)_R("game/modules/firstRide/panel/FirstRideGetRewardPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"FirstRideProxy=_RM"firstRide.FirstRideProxy"
-FirstRideGetRewardCell=_RM"firstRide.cell.FirstRideGetRewardCell"function ctor(a,b,c)super.ctor(a,b,c)a.args=c a.
+FirstRideGetRewardCell=_RM"firstRide.cell.FirstRideGetRewardCell"function ctor(a,b,c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.args=c a.
 _list_adapter=nil a.proxy=FirstRideProxy:ins()a:initLayout()a:setOutSideClose(true)end function initLayout(a)a.panel=g.
 baseJsonUI:new("UI_first_ride_rewardbg")a:addWidget(a.panel)a.ListView_reward=a.panel:getUIByName("ListView_reward")a.
 ListView_reward:setPositionX(490)local b=g.mainData.firstRideData:getPeriodFirstRide()if b.period==g.firstRideConst.

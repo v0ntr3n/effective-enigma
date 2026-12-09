@@ -221,9 +221,7 @@ itemConsts.ITEM_TYPE_GEM then table.insert(data,{type=2,data=item})end end retur
 self.shopType==g.shopConst.SHOP_TYPE_BINGFU then if tag==1 then for tid,_ in pairs(item_map)do local item=g.itemFactory:
 getRecord(tid)if g.itemFactory:getItemTypeByTid(tid)==g.itemConsts.ITEM_TYPE_BINGFU_FRAGMENT then local id=g.databaseManager.
 bingFuFragmentInfoReader:getRowById(tid).composit_id local is_have=g.mainData.heroFormationData:isHaveBingFu(id)table.insert(
-data,{type=2,data=item,is_have=is_have})end end return self:selectedDataByType(data,2)elseif tag==2 then for tid,_ in pairs(
-item_map)do local item=g.itemFactory:getRecord(tid)if g.itemFactory:getItemTypeByTid(tid)~=g.itemConsts.
-ITEM_TYPE_BINGFU_FRAGMENT then table.insert(data,{type=2,data=item})end end return self:selectedDataByType(data,2)end end end
+data,{type=2,data=item,is_have=is_have})end end return self:selectedDataByType(data,2)elseif tag==2 then for tid,_ in pairs(item_map)do local item=g.itemFactory:getRecord(tid)if g.itemFactory:getItemTypeByTid(tid)~=g.itemConsts.ITEM_TYPE_BINGFU_FRAGMENT then table.insert(data,{type=2,data=item})end end return self:selectedDataByType(data,2)end end return data end
 local function sortShopTargets(arr,haveMode,qualityKey)table.sort(arr,function(target1,target2)if haveMode=="nil"then local
 h1,h2=target1.is_have,target2.is_have if h1 and h2==nil then return true elseif h1==nil and h2 then return false end elseif
 haveMode=="bool"then local h1,h2=target1.is_have,target2.is_have if h1 and h2==false then return true elseif h1==false and h2
@@ -560,7 +558,7 @@ checkRedPoint()g.mainData.shopHonourData:checkRedPoint()g.mainData.shopSoloData:
 :checkRedPoint()g.mainData.shopGodData:checkRedPoint()g.mainData.shopExchangeData:checkRedPoint()end _B(_M,"checkShopStery",
 671)end)_R("game/modules/shop/ShopTestPanel",function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b)super.ctor(a,b)a:
 addContent()a:addButtons()end function addContent(a)local b=ImageView:create()b:loadTexture(string.format("%s%s",g.
-resPathConst.PublicSource,"big/big_bg_main.jpg"))b:setAnchorPoint(ccp(0.5,0.5))b:setPosition(ccp(a:getContentSize().width*0.5
+resPathConst.PublicSource,"big/big_bg_main.png"))b:setAnchorPoint(ccp(0.5,0.5))b:setPosition(ccp(a:getContentSize().width*0.5
 ,320))b:setScaleX(a:getContentSize().width/b:getContentSize().width)b:setScaleY(a:getContentSize().height/b:getContentSize().
 height)a:addWidget(b)end _B(_M,"showBtn",3415)function addButtons(a)local b=require("ui.Button")local c={
 "jsonUI/publicSource/button/public_button_xuanqu.png","",""}a.closeBtn=b:new{title=lang("translate_83"),onClick=function()a:
@@ -822,7 +820,7 @@ shop_item.gid or c.dbShopItemId end end return b(a,c,d)end end end end,true)_R(
 "ui.TabButtonList")PageNavigator=require("ui.PageNavigatorUI")ShopCommonQuickChooseCell=require(
 "game.modules.shop.components.commonQuick.ShopCommonQuickChooseCell")BagConsts=require("game.modules.bag.BagConst.BagConsts")
 ShopCommonQuickResultCostCell=require("game.modules.shop.components.commonQuick.ShopCommonQuickResultCostCell")function ctor(
-self,options,args)super.ctor(self)self._shopType=args.type self._proxy=args.proxy self._callback=args.callback self:_init(
+self,options,args)super.ctor(self) if type(args)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._shopType=args.type self._proxy=args.proxy self._callback=args.callback self:_init(
 )regNotification(g.noteConst.NOYR_CLEAR_CHECK_DATA,self.resetCommonQuickPanel,self)end function _init(self)self:
 intButtonNameConfig()self:initGetItemsFunMap()self:_initlayout()self:_initNavigator()self:_initListView()self:_setTagButtons(
 )self:onBtnCallback(1)end function intButtonNameConfig(self)self.buttonNameConfig={}self.buttonNameConfig[g.shopConst.
@@ -911,7 +909,7 @@ type(path)=="string"and path~=""then self.image_use_icon1:loadTexture(path)end e
 "ui.BasePanel"),package.seeall)ListViewWithBaseCellAdapter=require("ui.ListViewWithBaseCellAdapter")ShopQuickResultCell=
 require("game.modules.shop.components.quick.ShopQuickResultCell")TemplateItem=require("game.struct.item.TemplateItem")
 ShopCommonQuickResultCostCell=require("game.modules.shop.components.commonQuick.ShopCommonQuickResultCostCell")function ctor(
-self,options,args)super.ctor(self,options)self.data=args self:initPanel()self:showItems(args)self:showCost(args)end function
+self,options,args)super.ctor(self,options) if not args then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self.data=args self:initPanel()self:showItems(args)self:showCost(args)end function
 clear(self)if self.showLVA then self.showLVA:dispose()end super.clear(self)end function initPanel(self)self:setBlackBg()self.
 panel=g.baseJsonUI:new("UI_Shop_common_shortcutBuy_show")self:addWidget(self.panel)self:initComp()end function initComp(self)
 self.panel_no=self.panel:getUIByName("Panel_no")self.panel_no:setVisible(false)local showLV=self.panel:getUIByName(
@@ -1050,7 +1048,7 @@ getItemTypeByTid(b.id)==g.itemConsts.ITEM_TYPE_HEROFRAGMENT then local d=g.datab
 composit_hero_id)local e=d.frag_count a.lb_own:setText(string.format("%s/%s",c,e))else a.lb_own:setText(c)end end end _B(_M,
 "setSelected",2,"cancelSelected",2,"clearData",778,"dispose",3026)end)_R(
 "game/modules/shop/components/quick/ShopQuickConfirmPanel",function()return function(...)module(...,seeall("ui.BasePanel"),
-package.seeall)function ctor(self,options,data)super.ctor(self,options)self.cost=data.cost self.coin_type=data.coin_type self
+package.seeall)function ctor(self,options,data)super.ctor(self,options) if type(data)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self.cost=data.cost self.coin_type=data.coin_type self
 .consume=data.consume self.proxy=data.proxy self.isQuickBuyConfirm=true self:initPanel()self.chooseImg:setVisible(false)end
 function initPanel(self)self:setBlackBg()self.panel=g.baseJsonUI:new("UI_Shop_BuyTips")self:addWidget(self.panel)self:
 initComp()end function initComp(self)local textLab=self.panel:getUIByName("Label_tips1")self.chooseImg=self.panel:
@@ -1117,8 +1115,7 @@ dispose()end if self.showLVA then self.showLVA:dispose()end super.clear(self)end
 getGuideName(a)return"ShopRewardTip"end _B(_M,"unregGuide",635,"nextGuide",833,"regGuide",634,"guideProcess",556,
 "_guideLogic",7915,"guideClear",4688)end)_R("game/modules/shop/components/shopAutoSell/ShopAutoSellPanel",function(...
 )module(...,_SU"BasePanel",_PS)AutoSellIcon=_RS"itemIcon.AutoSellIcon"TemplateItem=_RS"item.TemplateItem"ShopAutoSellProxy=
-_RM"shop.components.shopAutoSell.ShopAutoSellProxy"function ctor(a,b,...)super.ctor(a,b,...)a.proxy=ShopAutoSellProxy:ins()local c={...}
-a.proxy.sellGoodsTb=c[1]a.proxy:parseDataToTmp(a.proxy.sellGoodsTb)a:initLayout()end function initLayout(a)a._cocosPanel=g.
+_RM"shop.components.shopAutoSell.ShopAutoSellProxy"function ctor(a,b,...)super.ctor(a,b,...)a.proxy=ShopAutoSellProxy:ins()local c={...}if type(c[1])~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy.sellGoodsTb=c[1]a.proxy:parseDataToTmp(a.proxy.sellGoodsTb)a:initLayout()end function initLayout(a)a._cocosPanel=g.
 baseJsonUI:new("UI_Shop_Auto_Sell")a._cocosPanel:setAnchorPoint(ccp(0,1))a._cocosPanel:setPositionY(a._cocosPanel:
 getPositionY()+a._cocosPanel:getSize().height)a._showPanel=a._cocosPanel:getUIByName("Panel_show")a._showPanel:
 setAnchorPoint(ccp(0,1))a._showPanel:setPositionY(a._showPanel:getPositionY()+a._showPanel:getSize().height)a._bg=a.
@@ -1138,8 +1135,7 @@ local m=TemplateItem:new()m:initData(k,l)local n=AutoSellIcon:new()n:setItemInfo
 local o=j%f local p=math.ceil(j/f)n:setPosition(ccp((c+e)*(1-o),a._showPanel:getSize().height-(d+e)*p))a._showPanel:addChild(
 n)j=j+1 end end function dispose(a)super.dispose(a)a._cocosPanel=nil a.proxy:resetData()a.proxy=nil end function getName(a)
 return g.panelNameConst.shopAutoSellPanel end end)_R("game/modules/shop/components/shopBuy/ShopBuyPanel",function(...)module(
-...,_SM"shop.BaseShopBuyPanel",_PS)PageNavigator=_RU"PageNavigatorUI"_B(_M,"ctor",1532,"initLayout",8357)function setBuyInfo(
-a,b)a._data=b a.icon=g.priceIconFactory:createIconByTable(b.dbShopItem.item_id_num[1],g.priceTypeConst.TYPE_5,true)a.
+...,_SM"shop.BaseShopBuyPanel",_PS)PageNavigator=_RU"PageNavigatorUI"_B(_M,"ctor",1532,"initLayout",8357)function setBuyInfo(a,b)if type(b)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=b a.icon=g.priceIconFactory:createIconByTable(b.dbShopItem.item_id_num[1],g.priceTypeConst.TYPE_5,true)a.
 image_icon:addChild(a.icon)if b.item_type==g.priceTypeConst.ITEM then a.label_name:setText(b.itemData.dbItem.name)a.
 label_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(b.itemData.dbItem.quality)))a.label_ownNum:setText(g.
 mainData.bagData:getNumByTempId(b.itemData.templateId))elseif b.item_type==g.priceTypeConst.HERO then a.label_name:setText(b.
@@ -1167,7 +1163,7 @@ _pageNavigator:getCurrentPage())end function shopBuy(a)if a.nextGuide then a:nex
 getCurrentPage()a:shopBuyByNum(a._data,b)a:close()end _B(_M,"addTen",3876,"reduceTen",3878)function dispose(a)a.panel=nil a.
 _pageNavigator=nil super.dispose(a)end _B(_M,"getName",207)end)_R("game/modules/shop/components/shopBuyUse/BuyItemUsePanel",
 function()return function(...)module(...,_SM"shop.BaseShopBuyPanel",_PS)GoldShopProxy=_RM"shop.goldShop.GoldShopProxy"
-PageNavigator=require"ui.PageNavigatorUI"function ctor(a,b,c)super.ctor(a,b,c)a.itemId=c.id a.proxy=GoldShopProxy:ins()a.
+PageNavigator=require"ui.PageNavigatorUI"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.itemId=c.id a.proxy=GoldShopProxy:ins()a.
 proxy:checkDataAvialable(function(...)local b=false for c,d in pairs(g.mainData.shopGoldData.shopItemsMap)do if d.itemData
 and d.itemData.templateId==a.itemId then a.currentItem=d b=true break end end if not b then end a.proxy.currentItem=a.
 currentItem a:init()end)end function _addNoter(a)if not hasNotification(g.noteConst.BAG_DATA_CHANGE,a)then regNotification(g.

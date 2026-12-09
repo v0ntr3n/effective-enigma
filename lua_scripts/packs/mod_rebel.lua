@@ -39,7 +39,7 @@ rebelReader:getRowById(data.tid)end function createTabEvent(self)local tab={}tab
 initData and self.initData.backCb self:close()if backCb then backCb()end end tab["Button_go"]=function()self:close()g.
 moduleManager.close(g.panelNameConst.copySweepPanel)g.moduleManager.close(g.panelNameConst.copyInfo)g.moduleManager.open(g.
 sceneNameConst.rebelScene,nil,true)end return tab end function _getWordResConst(self)return{path="rebel/",name=
-"panjunbossTX_zi"}end function ctor(self,options,data)super.ctor(self,options)self:setInitData(data)self:run()end function
+"panjunbossTX_zi"}end function ctor(self,options,data)super.ctor(self,options) if not data then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self:setInitData(data)self:run()end function
 run(self)self:initPanel()self:initStartMotion()self:runStartMotion()end function initPanel(self)self.panel=g.baseJsonUI:new(
 "UI_current_appear_panel")self:addWidget(self.panel)self:initComp()end function initComp(self)self.waitBtn=self.panel:
 getUIByName("Button_wait")self.goBtn=self.panel:getUIByName("Button_go")self.shadowImg=self.panel:getUIByName("Image_shadow")
@@ -115,7 +115,7 @@ true)else g.util:shader(a.allDamageRewardBtn,1,true)a.allDamageRewardBtn:setTouc
 )return g.panelNameConst.rebelCoinRewardPanel end function clear(a)removeNotification(g.noteConst.REBEL_GET_DAMAGE_REWARD,a
 )removeNotification(g.noteConst.REBEL_REFRESH_REWARD_PANEL,a)if a.rewardLVA then a.rewardLVA:dispose()end super.clear(a)end
 end)_R("game/modules/rebel/RebelFetchRewardPanel",function(...)module(...,_SU"BasePanel",_PS)RebelProxy=_RM"rebel.RebelProxy"
-MODE_REWARD=1 MODE_THANK=2 function ctor(a,b,c)super.ctor(a,b)a.order=c a.rebelProxy=RebelProxy:ins()a.initData=a.rebelProxy.
+MODE_REWARD=1 MODE_THANK=2 function ctor(a,b,c)super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.order=c a.rebelProxy=RebelProxy:ins()a.initData=a.rebelProxy.
 _mainData.rebel[c]a:initPanel()a:setOutSideClose(true)end function initPanel(a)a:setBlackBg()a.panel=g.baseJsonUI:new(
 "UI_rebel_fetch_reward_panel")a:addWidget(a.panel)regNotification(g.noteConst.REBEL_GET_FIND_REWARD,onGetFindReward,a
 )regNotification(g.noteConst.REBEL_GET_KILL_REWARD,onGetKillReward,a)regNotification(g.noteConst.REBEL_THANK_FRIEND,
@@ -165,7 +165,7 @@ REBEL_GET_KILL_REWARD,a)removeNotification(g.noteConst.REBEL_THANK_FRIEND,a)remo
 REBEL_REFRESH_BOTH_REWARD_BTN,a)super.clear(a)end function getName(a)return g.panelNameConst.rebelFetchRewardPanel end end
 )_R("game/modules/rebel/RebelPropPanel",function(...)module(...,_SU"BasePanel",_PS)LessTimeLabelAdapter=_RU
 "LessTimeLabelAdapter"ProgressBarWithUI=_RU"progressBar.ProgressBarWithUI"RebelProxy=_RM"rebel.RebelProxy"RebelData=g.
-mainData.rebelData function ctor(a,b,c)super.ctor(a,b)a.order=c a.rebelProxy=RebelProxy:ins()a:initPanel()a:setOutSideClose(
+mainData.rebelData function ctor(a,b,c)super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.order=c a.rebelProxy=RebelProxy:ins()a:initPanel()a:setOutSideClose(
 true)end function initPanel(a)a.panel=g.baseJsonUI:new("UI_rebel_prop_panel")a:addWidget(a.panel)regNotification(g.noteConst.
 REBEL_REBEL_INFO_UPDATE,a.onRebelInfoUpdate,a)regNotification(g.noteConst.REBEL_ATTACK_NUM_CHG,onAttackNumChg,a
 )regNotification(g.noteConst.REBEL_SPECIAL_TIME_COST_CHG,onSpecialTimeCostChg,a)a:initComp()end function initComp(a)local b=a

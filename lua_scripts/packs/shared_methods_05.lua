@@ -103,8 +103,8 @@ return end return a.battleReporteData:getKillDataByUid(a._city_id,a._round,b)end
 setOpacity(150)else a._icon:setOpacity(255)end end S[3117]=function(a,b)local c=a.dbShopItemReader and a.
 dbShopItemReader[b]if c==nil and g and g.databaseManager then c=g.databaseManager.goldShopReader or g.databaseManager.
 arenaShopReader end return c end S[3118]=function(a,b)local c=a.rank local d=b.rank if c<d then return true else return
-false end end S[3119]=function(a,b)local c=a:getRowById(b)if c then return tonumber(c["choose_city"]or 0)end end S[3120]
-=function(a,b)local c=a:getRowById(b)if c then return tonumber(c["clan_battle_convoke"]or 0)end end S[3121]=function(a,b
+false end end S[3119]=function(a,b)if not b or(tonumber(b)or 0)<=0 then return 0 end local c=a:getRowById(b)if c then return tonumber(c["choose_city"]or 0)end return 0 end S[3120]
+=function(a,b)if not b or(tonumber(b)or 0)<=0 then return 0 end local c=a:getRowById(b)if c then return tonumber(c["clan_battle_convoke"]or 0)end return 0 end S[3121]=function(a,b
 )local c=b.data a.teamMembers[c.pos].item:playDialog(c.msg)end S[3122]=function(a,b)local c=b.data.pos a["cell_"..c]:
 setData(a.heroInfo,c)end S[3123]=function(a,b)local c=b.data[1]a.mapView:jumpToPercentHorizontal(0)a:initOtherCarts(c)
 end S[3124]=function(a,b)local c=g.databaseManager.levelUpExpReader:getNextLevelNeedExpById(a["dbItem"]["exp_id"],b)
@@ -239,14 +239,14 @@ end S[3257]=function(a,b)local c=b.data.redChannel if c==ChatConst.CHAT_TAB_GUIL
 end end S[3258]=function(a,b)local c=g.databaseManager.raffleHotReader:getHotIdByID(b)return g.databaseManager.
 raffleHotHeroReader:getObserverIDByID(c)end S[3259]=function(a,b)local c=0 for d,e in ipairs(b)do c=c+e.num end return c
 end S[3260]=function(a,b)local c={}for d,e in ipairs(b)do c[d]=e end return c end S[3261]=function(a,b)local c={}for d,e
-in pairs(b)do c[d]=e end return c end S[3262]=function(a,b,c)super.ctor(a)a._data=c a:_initLayout()a:setOutSideClose(
-true)end S[3263]=function(a,b,c)super.ctor(a)a.canBuyTimes=c a.tmpData={}a:init()end S[3264]=function(a,b,c)super.ctor(a
-)a.cbFun=c a:initLayout()a:setOutSideClose(true)end S[3265]=function(a,b,c)super.ctor(a)a.data=c a:setOutSideClose(true)
+in pairs(b)do c[d]=e end return c end S[3262]=function(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=c a:_initLayout()a:setOutSideClose(
+true)end S[3263]=function(a,b,c)super.ctor(a)if not c and a.abortCtor then a:abortCtor()return end a.canBuyTimes=c a.tmpData={}a:init()end S[3264]=function(a,b,c)super.ctor(a
+)a.cbFun=c a:initLayout()a:setOutSideClose(true)end S[3265]=function(a,b,c)super.ctor(a)if not c and a.abortCtor then a:abortCtor()return end a.data=c a:setOutSideClose(true)
 a:initLayout()end S[3266]=function(a,b,c)super.ctor(a)local md=(_G.TMContext and _G.TMContext.isActive and _G.TMContext.isActive()and g.mainData_TM)or g.mainData a.heroInfo=c or(md and md.heroFormationData and md.heroFormationData.getHeroInfo and md.heroFormationData:getHeroInfo(1))or(md and md.herosData and md.herosData:getMajorHeroInfo())a:initLayout()a:setOutSideClose(true)end S[3267]=S[2]
 S[3268]=function(a,b,c)super.ctor(a)a:initLayout()a:setOutSideClose(true)a:addDataToUI()end S[3269]=function(a,b,c)super
 .ctor(a)a:initLayout()a:setOutSideClose(true)a:init()end S[3270]=function(a,b,c)super.ctor(a,b)a.rebelProxy=RebelProxy:
 ins()a:initPanel()end S[3271]=function(a,b,c)super.ctor(a,b)a.robGrainProxy=RobGrainProxy:ins()a:initPanel()end S[3272]=
-function(a,b,c)super.ctor(a,b,c)a._id=c.id a:_initProxy()end S[3273]=function(a,b,c)if b=="ok"then sendNotification(g.
+function(a,b,c)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._id=c.id a:_initProxy()end S[3273]=function(a,b,c)if b=="ok"then sendNotification(g.
 noteConst.REFINERY_SHOW,{type=DecomposeConst.BUTTON_REFINERY_ARM})end end S[3274]=function(a,b,c)if b=="ok"then
 sendNotification(g.noteConst.REFINERY_SHOW,{type=DecomposeConst.BUTTON_REFINERY_AWAKE})end end S[3275]=function(a,b,c)if
 b=="ok"then sendNotification(g.noteConst.REFINERY_SHOW,{type=DecomposeConst.BUTTON_REFINERY_BROCHURE})end end S[3276]=
@@ -271,8 +271,8 @@ _listViewAdapter:resetData(a.proxy:getGoodItemsByType(g.shopConst.COUNTRY_1))a:_
 onTestAllPlatformPk(a.friendData.server_id,a.friendData.pid,a.friendData,function()end)end S[3295]=function(a)a:loadRes(
 )a:createMapComp()a:initComp()a.counter:getReady()a:regGuide()end S[3296]=function(a)a:removeNoter()a._scoreWidgetTab=
 nil a._myRankWidgetTab=nil a._listView:dispose()super:dispose()end S[3297]=function(a)a:removeTimer()a._timer=g.
-timerManager:addTimer(6,function()a:onTimer()end)end S[3298]=function(a)g.moduleManager.open(g.panelNameConst.
-bagGuidePanel,{type="item",data=a._data[2]})end S[3299]=function(a)g.network:sendMsg("exchange.oneKeycomposeTreasure",
+timerManager:addTimer(6,function()a:onTimer()end)end S[3298]=function(a)if type(a._data)~="table"then return end local pnc=(rawget(_G,"IS_IN_TM")and g.panelNameConst_TM)or g.panelNameConst if a._data[1]==g.priceTypeConst.ITEM then g.moduleManager.open(pnc.
+bagGuidePanel,{type="item",data=a._data[2]})elseif a._data[1]==g.priceTypeConst.HERO then g.moduleManager.open(pnc.bagGuidePanel,{type="hero",data=a._data[2]})else g.moduleManager.open(pnc.bagGuidePanel,{type="res",data=a._data[1]})end end S[3299]=function(a)g.network:sendMsg("exchange.oneKeycomposeTreasure",
 function(b,c)a:onComposeQuickTreasureInterFace(b,c)end,{})end S[3300]=function(a)g.numberUtil:killAllMotions()a:
 playFcTip()a._dialogLbl:dispose()g.guideManager:unregister(a)end S[3301]=function(a)super.ctor(a)a.proxy=a[
 "FestivalActivityProxy"..a.festivalActivityIndex]:ins()a:initIcon()end S[3302]=function(a)super.ctor(a)a:initlayout()g.
@@ -303,8 +303,7 @@ tip==nil then return end a.tip:removeFromParentAndCleanup(true)a.tip=nil a.touch
 CCScaleTo:create(.2,1)local c=CCArray:create()c:addObject(b)return c end S[3327]=function(a)local b=a._money-1 if b<0
 then b=0 end a._money=b a:setCostNum()end S[3328]=function(a)local b=a:getSelfBuildInfo()local c=a.userData.userSelfInfo
 .BaseUserInfo.Uid return b:checkUserIsFight(c)end S[3329]=function(a)local b=g.databaseManager.smallGameConfigReader:
-getAllDbData()local c=b[1].time_sound AudioEngine.playEffectByID(c)end S[3330]=function(a)local b=g.mainData.
-worldChampionData.myPos if b>0 then return math.ceil(b/8)end return 1 end S[3331]=function(a)local b=g.timeManager:
+getAllDbData()local c=b[1].time_sound AudioEngine.playEffectByID(c)end S[3330]=function(a)local b=tonumber(g.mainData.worldChampionData and g.mainData.worldChampionData.myPos)or 0 if b>0 then return math.ceil(b/8)end return 1 end S[3331]=function(a)local b=g.timeManager:
 getServerTime()local c=g.timeUtil:getToday0AmTimeStamp(b)return c+86400-b end S[3332]=function(a)local b={}b.
 Button_reduce500=64 b.Button_add500=64 b.Button_reduce=64 b.Button_add=64 return b end S[3333]=function(a)local b={}b[
 "Button_-_0"]=g.soundConst.SOUND_UI_NORMAL_CLICK b["Button_+_0"]=g.soundConst.SOUND_UI_NORMAL_CLICK return b end S[3334]
@@ -516,7 +515,7 @@ return end local d=c["copy_id"]a:updateChapterItem(d)end S[3523]=function(a,b)lo
 c=c+1 end end return c end S[3524]=function(a,b)local c={}for d,e in pairs(b)do table.insert(c,e)end return c end S[3525
 ]=function(a,b,c)a.progress_level=c or 0 a.progress_rank=b or 0 a:_calculateAttr()a:_setCalculateFlag()end S[3526]=
 function(a,b,c)a.reinforce_level=b or 0 a.reinforce_exp=c or 0 a:_calculateAttr()a:_setCalculateFlag()end S[3527]=
-function(a,b,c)super.ctor(a,b)a._item=c a:initLayout()a:setOutSideClose(true)end S[3528]=function(a,b,c)super.ctor(a,b)a
+function(a,b,c)super.ctor(a,b)a._item=c a:initLayout()a:setOutSideClose(true)end S[3528]=function(a,b,c)super.ctor(a,b)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a
 .info=c a:initLayout()a:setOutSideClose(true)end S[3529]=function(a,b,c)super.ctor(a,b)a:initLayout()a:setOutSideClose(
 true)a:initData()end S[3530]=function(a,b,c)super.ctor(a,b,c)a._proxy=LegionCrossServerProxy:ins()a:initLayout()end S[
 3531]=function(a,b,c)super.ctor(a,b,c)a._proxy=StarSoulProxy:ins()a:dataReady()end S[3532]=function(a,b,c)local d=a[
@@ -557,8 +556,7 @@ equipAttrMap={}a.titleData={}a:initRedPData()end S[3569]=function(a)super.ctor(a
 ARM_DEVELOP_BAG_UPDATE,a)then removeNotification(g.noteConst.ARM_DEVELOP_BAG_UPDATE,a)end end S[3571]=function(a)super.
 upToTopLayer(a)a._stopHeroNoter=false if a._heroIsChange==true then a:update_Items()a._heroIsChange=false end end S[3572
 ]=function(a)super.upToTopLayer(a)a._stopNoter=false if a._dataIsChange==true then a:_update()a._dataIsChange=false end
-end S[3573]=function(a)for b,c in ipairs(a.starTab)do if c then c:removeFromParentAndCleanup(true)end end a.starTab={}
-end S[3574]=function(a)for b,c in pairs(a.bagAwakeFragmentMap)do if c.num>=c.dbItem.frag_count then return true end end
+end S[3573]=function(a)for b,c in ipairs(a.starTab or{})do if c then c:removeFromParentAndCleanup(true)end end a.starTab={}end S[3574]=function(a)for b,c in pairs(a.bagAwakeFragmentMap)do if c.num>=c.dbItem.frag_count then return true end end
 return false end S[3575]=function(a)for b,c in pairs(a.bagCounsellorArmFragmentMap)do if c.num>=c.dbItem.frag_count then
 return true end end return false end S[3576]=function(a)for b,c in pairs(a.bagFragmentMap)do if c.num>=c.dbItem.
 frag_count then return true end end return false end S[3577]=function(a)for b,c in pairs(a.bagGodFragmentMap)do if c.num
@@ -618,9 +616,9 @@ end if a._can_swap_data and a._can_swap_data[b]then a._can_swap_data[b]=nil end 
 local c=GreatSealDragSlotItem:new()c:setData(b)c:setAnchorPoint(CCPoint(0,0))return c end S[3629]=function(a,b)local c=
 TreasureMaterialSlot:new()local d=a.panel:getUIByName(b)c:regUi(d)return c end S[3630]=function(a,b)local c=a["dbItem"][
 "en_id"]local d=g.databaseManager.levelUpExpReader:getNextLevelNeedExpById(c,b)return d end S[3631]=function(a,b)local c
-={}for d,e in pairs(b)do table.insert(c,e)end return#c end S[3632]=function(a,b,c)super.ctor(a)a._data=c.data a._cb=c.cb
-a:initlayout()end S[3633]=function(a,b,c)super.ctor(a)a._proxy=HunshiTechProxy:ins()a.techDto=c a:dataReady()end S[3634]
-=function(a,b,c)super.ctor(a)a._tipType=c.tipType a._cb=c.cb a:initlayout()end S[3635]=function(a,b,c)super.setData(a,b,
+={}for d,e in pairs(b)do table.insert(c,e)end return#c end S[3632]=function(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=c.data a._cb=c.cb
+a:initlayout()end S[3633]=function(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=HunshiTechProxy:ins()a.techDto=c a:dataReady()end S[3634]
+=function(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._tipType=c.tipType a._cb=c.cb a:initlayout()end S[3635]=function(a,b,c)super.setData(a,b,
 c)a._data=b a._index=c a:setStatus()end S[3636]=function(a,b,c)super.setData(a,b,c)a._data=b a._index=c a:updateCell()
 end S[3637]=function(a,b,c)super.setData(a,b,c)a._data=b a._index=c a:updateLayout()end S[3638]=function(a,b,c)super.
 setData(a,b,c)a._data=b a:updateCell()a:setUserHead()end S[3639]=function(a,b,c)super.setData(a,b,c)a._index=c a._data=b
@@ -677,7 +675,7 @@ noteConst.NOTE_TKCEREMONY_REFRESH_REDP,a)end S[3680]=function(a)removeNotificati
 removeNotification(g.noteConst.RANKLIST_SELECTED_USER,a)removeNotification(g.noteConst.NOTE_RANKLIST_SELECTED,a)end S[
 3681]=function(a)super.ctor(a)a._proxy=ClassicsWarProxy:ins()a:_initLayout()a:_initPanel()a:_addNote()end S[3682]=
 function(a)super.ctor(a)a._size=CCSize(110,110)a:setTouchEnabled(true)a:setSize(a._size)end S[3683]=function(a)super.
-ctor(a)a.attrMap={}a.titleData={}a.equipTitle={}a.equipAttrTitle={}end S[3684]=function(a)super.ctor(a)a.timer=nil a.
+ctor(a)a.attrMap={}a.titleData={}a.equipTitle={}a.equipAttrTitle={}a.typeMap={{},{},{}}if a.createRedPTree then a:createRedPTree()end end S[3684]=function(a)super.ctor(a)a.timer=nil a.
 proxy=FirstRideProxy:ins()a:_addNote()a:initLayout()end S[3685]=function(a)super.dispose(a)if not tolua.isnull(a._star)
 then a._star:dispose()a._star=nil end end S[3686]=S[2]S[3687]=S[2]S[3688]=function(a)super.loadRes(a)g.assetManager:
 loadRes(chongwushengxingTX_juanzhou)g.assetManager:loadRes(hongzhuangTX_xishou)g.assetManager:loadRes(hongzhuangTX_fire)

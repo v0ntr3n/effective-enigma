@@ -32,7 +32,7 @@ if d==2 then n=55 elseif d>2 then n=100 end if b then g.uiEffectUtil:delayDoCall
 jumpToPercentVertical(n)end)else a.listView:jumpToPercentVertical(n)end end _B(_M,"updateLimit",7084,"updateLimit1",7149,
 "getName",336)end)_R("game/modules/armColorGold/ArmColorGoldGiftPanel",function(...)module(...,_SU"BasePanel",_PS)
 ArmColorGoldProxy=_RM"armColorGold.ArmColorGoldProxy"FormationTipUtil=_RM"heroFormation.FormationTipUtil"_B(_M,"dispose",224)
-function ctor(a,b,c)super.ctor(a,b,c)a.arm=c[1]a.preview=c[2]a.proxy=ArmColorGoldProxy:ins()a.indexTab=a.arm.dbItem.colorgift
+function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=c[1]a.preview=c[2]a.proxy=ArmColorGoldProxy:ins()a.indexTab=a.arm.dbItem.colorgift
 [a.preview or a.arm.colorGoldRoute]a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new("UI_arm_colorgold_gift")a
 :addWidget(a.panel)a.listView=a.panel:getUIByName("ListView_85")a.labelPoint=a.panel:getUIByName("Label_giftpoint")a.panel:
 getUIByName("Panel_top"):setTouchEnabled(false)a.panelGift=g.baseJsonUI:new("UI_arm_colorgold_gift_cell")a.listView:

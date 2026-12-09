@@ -4,7 +4,7 @@ dbItem.star_cost_coin for k=1,f do for l,m in ipairs(h[1])do if c[m]==nil then c
 d=d+j[k]end end local n if e.to_red_tid then n=g.itemFactory:getRecord(e.to_red_tid)else n=g.itemFactory:getRecord(e.
 dbItem.orange_arm_id)end for o,p in ipairs(n["red_cost"])do if c[p[1]]==nil then c[p[1]]=p[2]else c[p[1]]=c[p[1]]+p[2]
 end end d=d+n.red_cost_coin local q=a:rebornArmRuneBeyond(e,n["id"])for r,s in pairs(q)do c[r]=(c[r]or 0)+s end local t=
-{}t[n["id"]]=1 local u=a:itemComposeTable(t,a:armDecompose(c),d)return u,d,c,n["id"]end S[8252]=function(a)local b={}if
+{}t[n["id"]]=1 local u=a:itemComposeTable(t,a:armDecompose(c),d)return u,d,c,n["id"]end S[8252]=function(a)local cacheKey=tostring(a._cur_raffle_id or 0)if g._raffleHeroBookCache and g._raffleHeroBookCache[cacheKey]then a._list_datas=g._raffleHeroBookCache[cacheKey]return end local b={}if
 a._cur_raffle_id==19 then b=a.heroIds else b=g.databaseManager.raffleReader:getAllReviewHero(a._cur_raffle_id)or{}end a.
 _all_heros={}a._list_datas={}if not b then return end for c,d in pairs(b)do local e=d if e then local f=g.
 databaseManager.heroReader:getInfoById(e)local h={}h.id=e h.country=f.country h.init_quality=f.init_quality h.init_star=
@@ -12,7 +12,7 @@ f.init_star local i=tonumber(f["country"])if i then if not a._all_heros[i]then a
 _all_heros[i],h)end end end for j,k in pairs(a._all_heros)do table.sort(k,a.sortHeroInfo)end local l=nil for m,n in
 ipairs(a._all_heros)do l=nil a._list_datas[m]={}for o,p in ipairs(n)do local q=tonumber(p["init_quality"]or 0)if q>0
 then if not l or l~=q then local r=ListViewTitleDto:new()local s=lang("quality_"..q)..lang("raffle_hero")r:setData(q)
-table.insert(a._list_datas[m],r)end table.insert(a._list_datas[m],p)l=q end end end end S[8253]=function(a,b)if not a.
+table.insert(a._list_datas[m],r)end table.insert(a._list_datas[m],p)l=q end end end g._raffleHeroBookCache=g._raffleHeroBookCache or{}g._raffleHeroBookCache[cacheKey]=a._list_datas end S[8253]=function(a,b)if not a.
 proxy:chatLimit()then return end if g.recordUtil.isRecordOpen()==false then return end if a.voiceMode==b then return end
 local c={}local d={}c.x,c.y=a.inputPnl:getPosition()d.x,d.y=a.voicePnl:getPosition()if b==true then g.util:shader(a.
 expressionBtn,1)g.util:shader(a.sendBtn,1)if a.mainInputField then a.mainInputField:removeFromParentAndCleanup(true)a.

@@ -32,7 +32,7 @@ readAllMail(a)local b=function(b,c)a:onReadAllMail(b,c)end g.network:sendMsg(g.n
 function onReadAllMail(a)g.mainData.mailData:setAllMailReadTime()end function getMailTypeById(a,b)return g.mainData.mailData:
 getMailTypeById(b)end function essentialData(a)return{g.mainData.userdata,g.mainData.mailData}end end)_R(
 "game/modules/mail/MailSendPanel",function(...)module(...,_SU"BasePanel",_PS)EditBox=_RU"EditBox"MailProxy=_RM
-"mail.MailProxy"FriendProxy=_RM"friend.FriendProxy"function ctor(a,b,c)a.name=c["name"]a.uid=c["uid"]a.quality=c["quality"]a.
+"mail.MailProxy"FriendProxy=_RM"friend.FriendProxy"function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.name=c["name"]a.uid=c["uid"]a.quality=c["quality"]a.
 proxy=MailProxy:ins()a.friendProxy=FriendProxy:ins()a:initLayout()a:setOutSideClose(true)end function initLayout(a)a.panel=g.
 baseJsonUI:new("UI_MailPop")a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a.
 image_content=a.panel:getUIByName("Image_content")a.label_send=a.panel:getUIByName("Label_send")a.label_sendName=a.panel:

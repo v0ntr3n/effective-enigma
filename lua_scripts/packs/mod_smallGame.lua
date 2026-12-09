@@ -165,7 +165,7 @@ false)d:regGuideNextStepCb(function()g.guideManager:nextStep(a._guideDto)a._list
 _guideLogic(d.Button_start)end _B(_M,"_guideLogic",7722)end)_R(
 "game/modules/smallGame/enterView/panel/finalPanel/EnterViewBaseFinalPanel",function(...)module(...,_SU"BasePanel",_PS)
 EnterViewProxy=_RM"smallGame.enterView.EnterViewProxy"function getName(a)return"EnterViewBaseFinalPanel"end _B(_M,"addNoter",
-2,"removeNoter",2,"loadRes",2,"removeRes",2,"createTabEvent",533,"createTabSound",533)function ctor(a,b,c)super.ctor(a,b)a.
+2,"removeNoter",2,"loadRes",2,"removeRes",2,"createTabEvent",533,"createTabSound",533)function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 branch_data=c.branch_data a.proxy=EnterViewProxy:ins()end function dataReady(a)a:loadRes()a:addNoter()a:initLayout()a:
 panelReady()end _B(_M,"initLayout",2)function initPanel(a)a.Panel_suc=a:getSucPanel()a:updatePanelPos()a:refreshScore()a:
 addEnterAction()end function addEnterAction(a,b)a:playEnterAudio()a.Panel_suc:stopAllActions()a.Panel_suc:setScale(0)local c=
@@ -740,7 +740,7 @@ removeNoter(a)if hasNotification(g.noteConst.GO_FOOD_SET_SCORE,a)then removeNoti
 if hasNotification(g.noteConst.GO_FOOD_FIGHT_FAILED,a)then removeNotification(g.noteConst.GO_FOOD_FIGHT_FAILED,a)end if
 hasNotification(g.noteConst.ENTER_VIEW_CLOSE_FIGHTPANEL,a)then removeNotification(g.noteConst.ENTER_VIEW_CLOSE_FIGHTPANEL,a)
 end if hasNotification(g.noteConst.ENTER_VIEW_CLOSE_SMALLGAME,a)then removeNotification(g.noteConst.
-ENTER_VIEW_CLOSE_SMALLGAME,a)end end function ctor(a,b,c)super.ctor(a,b,c)a.proxy=EnterViewProxy:ins()a.gate_data=c.gate_data
+ENTER_VIEW_CLOSE_SMALLGAME,a)end end function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=EnterViewProxy:ins()a.gate_data=c.gate_data
 a.countDown=nil a.timeLine=nil a.scoreCpt=nil a.isCountDown=true a.bgList={}a:dataReady()end _B(_M,"dataReady",2357,"loadRes"
 ,2,"removeRes",2)function _initLayout(a)a.panel=g.baseJsonUI:new("UI_gofood_main")a:initWidgetVariables(a.panel)a:addWidget(a
 .panel)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a:initPanel()end function
@@ -779,4 +779,4 @@ CCArray:create()n:addObject(m)n:addObject(l)local o=CCMenu:createWithArray(n)a:a
 alignItemsHorizontallyWithPadding(60)o:setPosition(ccp(win_w/2,win_h/2))end function loadSpriteFrames(a)CCTextureCache:
 sharedTextureCache():removeUnusedTextures()local function b(a)local b=table.concat({"gameImage/fightImage/",a})if(
 CCTextureCache:sharedTextureCache():textureForKey(table.concat({b,".pvr.ccz"})))then return end CCSpriteFrameCache:
-sharedSpriteFrameCache():addSpriteFramesWithFile(table.concat({b,".plist"}))end b("fightDefPic")end end end,true)
+sharedSpriteFrameCache():addSpriteFramesWithFile(table.concat({b,".plist"}))end b("fightDefPic")end end end,true)_R("game/modules/smallGame/enterView/panel/EnterViewRewardPanel",function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a,b)if type(c)~="table"or not c.gate_data then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.gate_data=c.gate_data end function getName(a)return g.panelNameConst.enterViewRewardPanel end end)

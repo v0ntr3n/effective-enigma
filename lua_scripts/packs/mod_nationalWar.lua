@@ -124,14 +124,13 @@ a)return{g.mainData.nationalWarData}end _B(_M,"_moduleRequestMethodName",319)fun
 nationalWarData:parseData(b)end function getData(a)return g.mainData.nationalWarData:getData()end function nationalWarIsOpen(
 a)return g.mainData.nationalWarData:nationalWarIsOpen()end function checkNationalWarRP(a)return g.mainData.nationalWarData:
 checkNationalWarRP()end function getInfo(a)return g.mainData.nationalWarData:getInfo()end function setInfo(a,b)g.mainData.
-nationalWarData:setInfo(b)end function getMyCityInfo(a)return a:getInfo().user end function getNationalDbDataByNationalId(a,b
+nationalWarData:setInfo(b)end function getMyCityInfo(a)local info=a:getInfo()return(info and info.user)or{country_id=1}end function getNationalDbDataByNationalId(a,b
 )local c=g.mainData.nationalWarData:getDbConfigData().national_id for d,e in pairs(c)do local f=e[1]if b==f then return e end
-end end function getMyNationalName(a)local b=a:getInfo().user.country_id return a:getNationalDbDataByNationalId(b)[2]end
-function getNationalNameByNationalId(a,b)return a:getNationalDbDataByNationalId(b)[2]end function getMyNationalNum(a)local b=
-0 local c=a:getInfo().user.country_id local d=a:getInfo().allCity for e,f in ipairs(d)do if f.country_id==c then b=b+1 end
-end return b end function getMyNationalPowerNum(a)local b=0 local c=a:getInfo().user.country_id local d=a:getInfo().allCity
+end end function getMyNationalName(a)local b=a:getMyCityInfo().country_id or 1 local row=a:getNationalDbDataByNationalId(b)return(row and row[2])or""end
+function getNationalNameByNationalId(a,b)return a:getNationalDbDataByNationalId(b)[2]end function getMyNationalNum(a)local b=0 local c=a:getMyCityInfo().country_id or 1 local d=(a:getInfo()and a:getInfo().allCity)or{} for e,f in ipairs(d)do if f.country_id==c then b=b+1 end
+end return b end function getMyNationalPowerNum(a)local b=0 local c=a:getMyCityInfo().country_id or 1 local d=(a:getInfo()and a:getInfo().allCity)or{}
 local e=g.mainData.nationalWarData:getDbCityData()for f,h in ipairs(d)do if h.country_id==c then b=b+e[f].power_value end end
-return b end function getMyNationalCity(a)local b={}local c=a:getInfo().user.country_id local d=a:getInfo().allCity for e,f
+return b end function getMyNationalCity(a)local b={}local c=a:getMyCityInfo().country_id or 1 local d=(a:getInfo()and a:getInfo().allCity)or{} for e,f
 in ipairs(d)do if f.country_id==c then table.insert(b,f)end end return b end function getMyNationalMinuteReward(a)local b={}
 local c=g.mainData.nationalWarData:getDbCityData()local d=a:getMyNationalCity()for e=1,2 do local f=c[1]["minute_reward"..e]
 local h=c[1]["time_num"..e]/3600*6 local i if e==1 then i=lang"ui_556"else i=g.priceIconFactory:getPriceNameByTypeAndID(f[1][
@@ -185,9 +184,7 @@ getIsNearMyNationalByCityId(a,b)local c=g.mainData.nationalWarData:getDbCityData
 country_id for e,f in ipairs(c)do local h=a:getCityNationalIdByCityId(f)if d==h then return true end end return false end
 function getTimeByDbTime(a,b)local c=g.timeManager:getServerTime()local d=g.timeUtil:getDateByTime(c)local e=tonumber(string.
 sub(b,1,2))local f=tonumber(string.sub(b,3,4))local h=tonumber(string.sub(b,5,6))return g.timeUtil:getTimeByDate{year=d.year,
-month=d.month,day=d.day,hour=e,min=f,sec=h}end function getKillRankWinNationalByData(a,b)for c,d in ipairs(b)do if d.is_win
-then return d end end end function getKillRankLoseNationalByData(a,b)for c,d in ipairs(b)do if not d.is_win then return d end
-end end function getKillRankWinJoinedBattleNums(a,b)local c=a:getKillRankWinNationalByData(b).rank local d=0 for e,f in
+month=d.month,day=d.day,hour=e,min=f,sec=h}end function getKillRankWinNationalByData(a,b)for c,d in ipairs(b or{})do if d.is_win then return d end end return{rank={}}end function getKillRankLoseNationalByData(a,b)for c,d in ipairs(b or{})do if not d.is_win then return d end end return{rank={}}end function getKillRankWinJoinedBattleNums(a,b)local c=a:getKillRankWinNationalByData(b).rank local d=0 for e,f in
 ipairs(c)do if f.joined_battle then d=d+1 end end return d end function getKillRankLoseJoinedBattleNums(a,b)local c=a:
 getKillRankLoseNationalByData(b).rank local d=0 for e,f in ipairs(c)do if f.joined_battle then d=d+1 end end return d end
 function getKillRankWinLeftNums(a,b)local c=a:getKillRankWinNationalByData(b).rank local d=0 for e,f in ipairs(c)do if not f.
@@ -385,7 +382,7 @@ proxy.privateChatRp)a:refreshInputComp()a.chatContentLVA:setDataAndJumpToPercent
 "createTabEvent",7631,"createTabSound",4874,"sendHandler",7840,"voiceBtnHandler",8253,"recordEndHandler",5365,
 "setTouchPriorityForSelf",3737,"createProgressBar",5292,"refreshVolume",2441)function getName(a)return g.panelNameConst.
 nationalWarChatPanel end end)_R("game/modules/nationalWar/chat/NationalWarPlayerInfoPanel",function(...)module(...,_SU
-"BasePanel",_PS)HeadIcon=_RU"headIcon.headIcon"NationalWarProxy=_RM"nationalWar.NationalWarProxy"function ctor(a,b,c)super.
+"BasePanel",_PS)HeadIcon=_RU"headIcon.headIcon"NationalWarProxy=_RM"nationalWar.NationalWarProxy"function ctor(a,b,c) super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end super.
 ctor(a,b,c)a.proxy=NationalWarProxy:ins()a.data=c a.npcData=a.data.npcData a.heroInfo=a.data.heroInfo a.extra=a.data.npcData[
 "extra"]a.uid=a.extra["uid"]a:initPanel()a:setData(c)a:setOutSideClose(true)end _B(_M,"initPanel",8207,"setData",7687,
 "setUserHead",6659)function createTabEvent(a)local b={}b["Button_chat"]=function()g.moduleManager.open(g.panelNameConst.
@@ -478,7 +475,7 @@ cellSelectedBySelf()end end)end _B(_M,"setData",4027,"setSelected",4342,"cancelS
 _RM"nationalWar.NationalWarProxy"NationalWarCityInfoListNationItem=_RM
 "nationalWar.cityInfo.NationalWarCityInfoListNationItem"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
 NationalWarCityInfoMemberListCell=_RM"nationalWar.cityInfo.NationalWarCityInfoMemberListCell"function ctor(a,b,c)super.ctor(a
-)a.proxy=NationalWarProxy:ins()a.data=c a:setOutSideClose(true)a:initLayout()a:setData()end function initLayout(a)a.panel=g.
+) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=NationalWarProxy:ins()a.data=c a:setOutSideClose(true)a:initLayout()a:setData()end function initLayout(a)a.panel=g.
 baseJsonUI:new("UI_national_war_cityMain")a:addWidget(a.panel)a.panel:addEvent(a:createTabEvent())a.panel:
 addTouchBeginSoundMap(a:createTabSound())a.label_city_type=a.panel:getUIByName("Label_city_type")a.label_citynum=a.panel:
 getUIByName("Label_citynum")a.image_city=a.panel:getUIByName("Image_city")a.label_title=a.panel:getUIByName("Label_title")a.
@@ -889,7 +886,7 @@ ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"NationalWarMapInfoCe
 "jsonUI/publicSource/big/public_big_nationalwarRight.jpg"}mapPointPath={
 "jsonUI/uiSource/nation_warCity/national_weipoint.png","jsonUI/uiSource/nation_warCity/national_shupoint.png",
 "jsonUI/uiSource/nation_warCity/national_wupoint.png","jsonUI/uiSource/nation_warCity/national_qunpoint.png"}function ctor(a,
-b,c)super.ctor(a)a.proxy=NationalWarProxy:ins()a.data=c a:setOutSideClose(true)a:initLayout()a:initMap()a:mapInfo()end
+b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=NationalWarProxy:ins()a.data=c a:setOutSideClose(true)a:initLayout()a:initMap()a:mapInfo()end
 function initLayout(a)a.panel=g.baseJsonUI:new("UI_national_war_cityMap")a:addWidget(a.panel)a.panel:addEvent(a:
 createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())a.panel_map=a.panel:getUIByName("Panel_map")a.
 listView_national_list=a.panel:getUIByName("ListView_citylist")end function initMap(a)local b=0.17 for c,d in ipairs(

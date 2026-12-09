@@ -20,14 +20,12 @@ turnCard(cardId,true)local arr=CCArray:create()local MotionFunc,t_motion t_motio
 addObject(t_motion)MotionFunc=function()for j=1,3 do if j~=cardId then self:turnCard(j)end end end t_motion=CCCallFunc:
 create(MotionFunc)arr:addObject(t_motion)t_motion=CCDelayTime:create(30/FrameRate)arr:addObject(t_motion)MotionFunc=function(
 )AudioEngine.playEffectByID(g.soundConst.SOUND_TURN_CARD_SHOW_INFO)self.lChooseLab:setVisible(false)self.continuePan:
-setVisible(true)self.bgPnl:addTouchEventListener(function(sender,eventType)if eventType==TOUCH_EVENT_ENDED then g.
-guideManager:register(self)self.initData.cb()end end)end t_motion=CCCallFunc:create(MotionFunc)arr:addObject(t_motion)self:
+setVisible(true)self.bgPnl:addTouchEventListener(function(sender,eventType)if eventType==TOUCH_EVENT_ENDED then g.guideManager:register(self)if self.initData and self.initData.cb then self.initData.cb()else self:close()end end end)end t_motion=CCCallFunc:create(MotionFunc)arr:addObject(t_motion)self:
 runAction(CCSequence:create(arr))end end function turnCard(self,cardId,showTX)AudioEngine.playEffectByID(g.soundConst.
 SOUND_TURN_CARD)local arr=CCArray:create()local MotionFunc,t_motion t_motion=CCOrbitCamera:create(15/FrameRate,1,0,0,90,0,0)
 arr:addObject(t_motion)MotionFunc=function()if showTX then AudioEngine.playEffectByID(g.soundConst.SOUND_MISSION_GAIN)self:
 addCardUpArm(cardId)self:addCardDownArm(cardId)end self.cards[cardId].cardImg:loadTexture(g.resPathConst.UI_TURNCARD..
-"turnCard_front.png")local data=self.initData.draw if self.cardOrder==1 then self:addItem(data.real,cardId)self.itemNameLab:
-setText(self.t_itemName)self.itemNameLab:setColor(self.t_itemColor)elseif self.cardOrder==2 then self:addItem(data.show1,
+"turnCard_front.png")local data=(self.initData and self.initData.draw)or{}if self.cardOrder==1 then self:addItem(data.real,cardId)self.itemNameLab:setText(self.t_itemName or"")self.itemNameLab:setColor(self.t_itemColor or ccc3(255,255,255))elseif self.cardOrder==2 then self:addItem(data.show1,
 cardId)else self:addItem(data.show2,cardId)end self.cardOrder=self.cardOrder+1 end t_motion=CCCallFunc:create(MotionFunc)arr:
 addObject(t_motion)t_motion=CCOrbitCamera:create(15/FrameRate,1,0,-90,90,0,0)arr:addObject(t_motion)if showTX then MotionFunc
 =function()self:addCardDownCircleArm(cardId)end t_motion=CCCallFunc:create(MotionFunc)arr:addObject(t_motion)end self.cards[

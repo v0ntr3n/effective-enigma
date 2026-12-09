@@ -12,7 +12,7 @@ addNode(a.userHead)end end _B(_M,"removeUserHead",2258,"clearData",1000,"dispose
 "game/modules/arenaCs/ArenaCsAccountPanel",function()return function(...)module(...,seeall("ui.BasePanel"),package.seeall)
 ArenaCsProxy=require("game.modules.arenaCs.ArenaCsProxy"):ins()ArenaCsData=g.mainData.arenaCsData ListViewWithBaseCellAdapter
 =require("ui.ListViewWithBaseCellAdapter")ArenaCsAccountItem=require("game.modules.arenaCs.ArenaCsAccountItem")TabButtonList=
-require("ui.TabButtonList")function ctor(self,options,data)super.ctor(self,options)self.data=data self:initPanel()end
+require("ui.TabButtonList")function ctor(self,options,data)super.ctor(self,options) if not data then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self.data=data self:initPanel()end
 function initPanel(self)self.panel=g.baseJsonUI:new("UI_world_arena_account")self:addWidget(self.panel)self:initComp()self:
 setOutSideClose(true)end function initComp(self)self.heroPnl=self.panel:getUIByName("Panel_hero")self.nameLab=self.panel:
 getUIByName("Label_name")self.rankPnl=self.panel:getUIByName("Panel_rank")self.killLab=self.panel:getUIByName("Label_killNum"
@@ -98,7 +98,7 @@ playArmatureOnce(EXCHANGE_ARM,nil,ccp(0,0),0,a.applyBtn,0)AudioEngine.playEffect
 SOUND_ARENACS_EXCHANGE_STATE)local b=function(...)a.applyBtn:setVisible(false)a.jumpToBtn:setVisible(true)end UIEffectUtil:
 delayDoCallback(a.panel,10,b)end end)_R("game/modules/arenaCs/ArenaCsBuyNumPanel",function(...)module(...,_SU"BasePanel",_PS)
 ArenaCsProxy=_RM("arenaCs.ArenaCsProxy"):ins()ArenaCsData=g.mainData.arenaCsData PageNavigator=_RU"PageNavigatorUI"function
-ctor(a,b,c)super.ctor(a)a:init()end function init(a)a:initlayout()a:setDataToUI()end function initlayout(a)a.panel=g.
+ctor(a,b,c)super.ctor(a)if not ArenaCsData._configData or not ArenaCsProxy._mainData then a:abortCtor()return end a:init()end function init(a)a:initlayout()a:setDataToUI()end function initlayout(a)a.panel=g.
 baseJsonUI:new("UI_world_arena_buyNum")a.titleLab=a.panel:getUIByName("Label_title")a.numLab=a.panel:getUIByName("Label_num")
 a.Button_reduce=a.panel:getUIByName("Button_reduce")a.Button_reduce10=a.panel:getUIByName("Button_reduce10")a.Button_add=a.
 panel:getUIByName("Button_add")a.Button_add10=a.panel:getUIByName("Button_add10")a.costLab=a.panel:getUIByName("Label_cost")a

@@ -448,7 +448,7 @@ BEAUTY_TOKEN_FORGE_REFRESH,a)end if hasNotification(g.noteConst.BEAUTY_TOKEN_UPG
 noteConst.BEAUTY_TOKEN_UPGRADE_REFRESH,a)end if hasNotification(g.noteConst.BEAUTY_TOKEN_STAR_REFRESH,a)then
 removeNotification(g.noteConst.BEAUTY_TOKEN_STAR_REFRESH,a)end if hasNotification(g.noteConst.BEAUTY_TOKEN_QUALITY_REFRESH,a)
 then removeNotification(g.noteConst.BEAUTY_TOKEN_QUALITY_REFRESH,a)end if hasNotification(g.noteConst.BAG_DATA_CHANGE,a)then
-removeNotification(g.noteConst.BAG_DATA_CHANGE,a)end end function ctor(a,b,c)super.ctor(a)a.arg=c a.data=c.token_data a._type
+removeNotification(g.noteConst.BAG_DATA_CHANGE,a)end end function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arg=c a.data=c.token_data a._type
 =c.type or g.beautyTokenConst.OP_INFO a.isShowAll=c.isShowAll a.proxy=BeautyTokenProxy:ins()a.proxy:checkDataAvialable(
 function()a:dataReady()end)end _B(_M,"dataReady",2358)function loadRes(a)g.assetManager:loadRes("common/beauty_keepshake")end
 function removeRes(a)g.assetManager:removeRes("common/beauty_keepshake")end function createTabEvent(a)local b={}b[

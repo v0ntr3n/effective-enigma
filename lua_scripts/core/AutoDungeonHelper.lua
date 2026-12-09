@@ -1,7 +1,3 @@
--- Shared Auto-Dungeon & Auto-Tower Helper for Mainline & Time Machine
--- Provides in-place FightOperateLogic battle simulation, server-appraisal sync,
--- and named touchable UI toggle buttons compatible with both mouse input and UiDevTools.
-
 local M = {}
 
 function M.isInTM()

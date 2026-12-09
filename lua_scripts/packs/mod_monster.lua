@@ -1,6 +1,6 @@
 local _P=require("packs.init")local _R=_P.r local _B=_P.b local _PS=package.seeall local _SU=_P.su local _SC=_P.sc local _RM=
 _P.rm local _RU=_P.ru _R("game/modules/monster/MonsterAlertPanel",function(...)module(...,_SU"BasePanel",_PS)function ctor(a,
-b,c)super.ctor(a,b)a.record=g.databaseManager.animalReader:getRowById(c["tid"])a:initLayout()end function initLayout(a)a.
+b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.record=g.databaseManager.animalReader:getRowById(c["tid"])a:initLayout()end function initLayout(a)a.
 panel=g.baseJsonUI:new("UI_yiShou_appear")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.label_name=a.panel:
 getUIByName("Label_name")a.label_name:setText(a.record["name"])end function createEventTable(a)local b={}b["Button_close"]=
 function()a:closeHandler()end b["Button_check"]=function()a:onButtonCheck()end return b end function onButtonCheck(a)g.
@@ -26,7 +26,7 @@ args["status"]a.seconds=0 if(b==0)then a.seconds=a.args["begin_time"]+a.proxy.an
 getServerTime()else a.seconds=a.args["begin_time"]+a.proxy.animalConfig["exsist_time"]-g.timeManager:getServerTime()end end
 function dispose(a)g.timerManager:removeTimer(a.timerId)end end)_R("game/modules/monster/MonsterPanel",function(...)module(
 ...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"MonsterListItem=_RM
-"monster.MonsterListItem"MonsterProxy=_RM"monster.MonsterProxy"function ctor(a,b)super.ctor(a,b)a.proxy=MonsterProxy:ins()a:
+"monster.MonsterListItem"MonsterProxy=_RM"monster.MonsterProxy"function ctor(a,b)super.ctor(a,b)local fu=CCFileUtils:sharedFileUtils()if not(fu:isFileExist("jsonUI/UI_yiShou_choose.json")or fu:isFileExist("jsonUI/UI_yiShou_choose.pb"))then a:abortCtor()return end a.proxy=MonsterProxy:ins()a:
 regNote()a:initLayout()a.proxy:sendGetAllAnimalRequset(function()a:refresh()end)end function initLayout(a)a.panel=g.
 baseJsonUI:new("UI_yiShou_choose")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.scrollView=a.panel:getUIByName(
 "ScrollView_bg")a.label_helpTimes=a.panel:getUIByName("Label_helpTimesValue")a.label_helpTimes:setText(" ")a.listView=

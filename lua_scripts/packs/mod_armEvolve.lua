@@ -49,7 +49,7 @@ local h=function()g.network:sendMsg("forge.armEvolve",function(d,e)a:onArmEvolve
 ],e["cost_num"]}if not a._cost_arm_tip_tag then local i={}i["info"]=e i["sure_call"]=h g.moduleManager.open(g.panelNameConst.
 armEvolveUseItemTip,i)end else h()end return true end _B(_M,"onArmEvolve",5588)end)_R(
 "game/modules/armEvolve/ArmEvolveUseItemTip",function(...)module(...,_SU"BasePanel",_PS)ArmEvolveProxy=_RM
-"armEvolve.ArmEvolveProxy"function ctor(a,b,c)super.ctor(a,b,c)a._proxy=ArmEvolveProxy:ins()a._info=c["info"]a.callback=c[
+"armEvolve.ArmEvolveProxy"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=ArmEvolveProxy:ins()a._info=c["info"]a.callback=c[
 "sure_call"]a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new("UI_armAndTreasure_Tips")a.panel:addEvent(a:
 createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())a:addWidget(a.panel)a.panel:getUIByName("Label_tGmdj"):
 setText(lang("translate_1604"))a.image_gou=a.panel:getUIByName("Image_gou")a.image_gou:setVisible(a._proxy:getCostArmTipTag()

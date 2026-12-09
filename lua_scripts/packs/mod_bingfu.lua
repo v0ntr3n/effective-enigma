@@ -40,7 +40,7 @@ image_frame:addChild(c)a:addProgressLevelStar()end _B(_M,"addAttr",3627,"createA
 _RM"bingfu.BingFuUtil"BingFuSelectItem=_RM"bingfu.BingFuSelectItem"ArmSelectTitleItem=_RM"arm.ArmSelectTitleItem"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ListViewWithTitleLineAdapter=_RU
 "listViewAdapter.listViewWithTitleLineAdapter.ListViewWithTitleLineAdapter"ListViewTitleDto=_RS"ListViewTitleDto"
-titleCellHeight=30 function ctor(a,b,c)super.ctor(a,b,c)a.formationPos=c["formationPos"]a.pos=c["pos"]a.bagItems=c["bagItems"
+titleCellHeight=30 function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.formationPos=c["formationPos"]a.pos=c["pos"]a.bagItems=c["bagItems"
 ]a.heroItems=c["heroItems"]a.cellClass=BingFuSelectItem a.cellHeight=160 a.heroInfo=g.mainData.heroFormationData:getHeroInfo(
 a.formationPos)a:regNote()a:initLayout()a:setOutSideClose(true)end function regNote(a)regNotification(g.noteConst.
 HERO_ADD_BINGFU_OK,a.close,a)regNotification(g.noteConst.HERO_TRANSFER_BINGFU_OK,a.close,a)end function removeNote(a
@@ -143,7 +143,7 @@ clear(a)a._is_play_effect=nil if not tolua.isnull(a.bingFuBg)then a.bingFuBg:dis
 true)a.bingFuBg=nil end a:removeNoter()a:removeRes()if a._resourcesUI then a._resourcesUI:dispose()a._resourcesUI=nil end a.
 currentAdapterClass=nil a.uiAdapter=nil for b,c in pairs(a.adapterInsMap)do c:dispose()end a.adapterInsMap=nil if a.
 _effect_util then a._effect_util:dispose()a._effect_util=nil end a.bingFuExtProxy=nil a._star:dispose()end function ctor(a,b,
-c)super.ctor(a,b,c)a._resourcesUI=nil a.adapterInsMap={}a.page=1 a.item=c.item a.type=c.type or TYPE_DEFAULT a.is_other_view=
+c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._resourcesUI=nil a.adapterInsMap={}a.page=1 a.item=c.item a.type=c.type or TYPE_DEFAULT a.is_other_view=
 c.is_other_view or false a:initQueue(c.itemList)a.bingFuExtProxy=BingFuExtProxy:ins()a.bingFuExtProxy:checkDataAvialable(
 function()a:dataReady()end)end _B(_M,"dataReady",3664,"addResourceUI",4511)function addNoter(a)regNotification(g.noteConst.
 HERO_REMOVE_BINGFU_OK,a.close,a)regNotification(g.noteConst.BAG_DATA_CHANGE,a.bagUpdate,a)end function removeNoter(a

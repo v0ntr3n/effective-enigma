@@ -7,7 +7,7 @@ ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"SuperMapTimeUtil=_RM
 SuperMapRandomBuildingCell=_RM"superMapScuffle.mapView.cells.SuperMapRandomBuildingCell"function dispose(a)if
 hasNotification(g.superMapScuffleConst.CC_NOTE_OPEN_RANDOM_BUILD,a)then removeNotification(g.superMapScuffleConst.
 CC_NOTE_OPEN_RANDOM_BUILD,a)end if hasNotification(g.superMapScuffleConst.CC_NOTE_CLOSE_RANDOM_BUILD,a)then
-removeNotification(g.superMapScuffleConst.CC_NOTE_CLOSE_RANDOM_BUILD,a)end super.dispose(a)end function ctor(a)super.ctor(a)a
+removeNotification(g.superMapScuffleConst.CC_NOTE_CLOSE_RANDOM_BUILD,a)end super.dispose(a)end function ctor(a)super.ctor(a)if not g.mainData.superMapScuffleMapData:getItemsData()then a:abortCtor()return end a
 :initLayout()a:resetData()a:setOutSideClose(true)regNotification(g.superMapScuffleConst.CC_NOTE_OPEN_RANDOM_BUILD,a.resetData
 ,a)regNotification(g.superMapScuffleConst.CC_NOTE_CLOSE_RANDOM_BUILD,a.resetData,a)end function resetData(a)local b=g.
 mainData.superMapScuffleMapData:getItemsData()local c={}for d,e in ipairs(b:getOpenRandomData())do local f=b.mapObjectsDto:
@@ -54,7 +54,7 @@ SuperMapMapProxy=require("game.modules.superMapScuffle.mapView.mapProxy.SuperMap
 require("ui.ListViewWithBaseCellAdapter")SuperMapClickBuildingCell_1=require(
 "game.modules.superMapScuffle.mapView.cells.SuperMapClickBuildingCell_1")SuperMapClickBuildingCell_2=require(
 "game.modules.superMapScuffle.mapView.cells.SuperMapClickBuildingCell_2")function ctor(self,options,data)super.ctor(self,
-options,data)self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,
+options,data) if not data then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,
 true,true)sendNotification(g.superMapScuffleConst.CC_HIDE_MAP_ITEMS,false)end function addNoter(self)regNotification(g.
 superMapScuffleConst.CC_PUSH_BUILD_GUILD_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapScuffleConst.
 CC_PUSH_USER_STATE_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapScuffleConst.CC_PUSH_BUILD_BATTLE_BEGIN,self.

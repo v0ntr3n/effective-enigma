@@ -247,7 +247,7 @@ end end local i=function()a:onLevelUp(a.item.reinforce_level-c,f)end a:playEffec
 2785)function playLvUpEffect(a,b,c)if a._effect_util and b and b>0 then a._effect_util:playSucessEffect("shengji",b,c)end if
 true then return end end end)_R("game/modules/generalBook/GeneralBookUpSelectPanel",function(...)module(...,_SU"BasePanel",
 _PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"GeneralBookUpSelectCell=_RM
-"generalBook.component.GeneralBookUpSelectCell"TabButtonList=_RU"TabButtonList"function ctor(a,b,c)super.ctor(a,b)a._cb=c[2]a
+"generalBook.component.GeneralBookUpSelectCell"TabButtonList=_RU"TabButtonList"function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._cb=c[2]a
 .id=c[1]a:initLayout()end function getName(a)return g.panelNameConst.generalBookUpSelectPanel end function initLayout(a)a.
 _panel=g.baseJsonUI:new("UI_general_book_bag")a._panel:setTouchEnabled(false)a:addWidget(a._panel)a._listViewShow=a._panel:
 getUIByName("ListView_show")a.btnBingFuFragment=a._panel:getUIByName("Button_bingfu_bt")a._listViewAdapter=
@@ -269,10 +269,9 @@ GeneralBookViewSkillCell=_RM"generalBook.component.GeneralBookViewSkillCell"Gene
 "generalBook.component.GeneralBookViewAttrCell"_B(_M,"ctor",3529)function getName(a)return g.panelNameConst.
 generalBookViewPanel end function initLayout(a)a.panel=g.baseJsonUI:new("UI_general_book_preview")a.panel:setTouchEnabled(
 false)a:addWidget(a.panel)a.listView=a.panel:getUIByName("ListView_attr")end function initData(a)local b=
-GeneralBookViewAttrTitle:new()a.listView:pushBackCustomItem(b)local c=g.mainData.generalBookData.attrList for d=1,#c,2 do
+GeneralBookViewAttrTitle:new()a.listView:pushBackCustomItem(b)local c=g.mainData.generalBookData.attrList or{}for d=1,#c,2 do
 local e=GeneralBookViewAttrCell:new()e:setData({c[d],c[d+1]})a.listView:pushBackCustomItem(e)end local f=
-GeneralBookViewSkillTitle:new()a.listView:pushBackCustomItem(f)local h=g.mainData.generalBookData.generalBookMap for i,j in
-ipairs(h)do local k=j:getMaxSkillLv()if k>0 then local l=GeneralBookViewSkillCell:new()local m=j.dbItem.all_skill_des[k]local
+GeneralBookViewSkillTitle:new()a.listView:pushBackCustomItem(f)local h=g.mainData.generalBookData.generalBookMap or{}for i,j in ipairs(h)do local k=j:getMaxSkillLv()if k>0 then local l=GeneralBookViewSkillCell:new()local m=j.dbItem.all_skill_des[k]local
 n=j.dbItem.suit_gift[k][2]l:setData({n,m})a.listView:pushBackCustomItem(l)end end end _B(_M,"dispose",224)function getName(a)
 return g.panelNameConst.generalBookViewPanel end end)_R("game/modules/generalBook/component/GeneralBookAttrCell",function(...
 )module(...,_SU"BaseListViewCell",_PS)function ctor(a)super.ctor(a)a.panel=g.baseJsonUI:new("UI_general_book_info_att_cell")a

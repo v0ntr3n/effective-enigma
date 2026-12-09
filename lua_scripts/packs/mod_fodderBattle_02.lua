@@ -1061,7 +1061,7 @@ builderInfoCpt:dispose()a.builderInfoCpt=nil end super.dispose(a)end end)_R(
 TabButtonList=_RU"TabButtonList"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"SuperMapClickBuildingInfoCell=_RM
 "fodderBattle.mapView.cells.SuperMapClickBuildingInfoCell"SuperMapClickBuildingBattleCell=_RM
 "fodderBattle.mapView.cells.SuperMapClickBuildingBattleCell"SuperMapMapProxy=_RM
-"fodderBattle.mapView.mapProxy.SuperMapMapProxy"function ctor(a,b,c)super.ctor(a)a._proxy=SuperMapMapProxy:ins()a:initData(c)
+"fodderBattle.mapView.mapProxy.SuperMapMapProxy"function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=SuperMapMapProxy:ins()a:initData(c)
 a:initLayout()a:addNoter()a:setOutSideClose(true)sendNotification(g.superMapFodderConst.CC_HIDE_MAP_ITEMS,false)end function
 getName(a)return g.panelNameConst.superMapFodderBattleClickBuildingInfoPanel end function addNoter(a)regNotification(g.
 superMapFodderConst.CC_PUSH_BUILD_GUILD_CHANGE,a.refreshAllQuene,a)regNotification(g.superMapFodderConst.
@@ -1100,7 +1100,7 @@ TabButtonList=_RU"TabButtonList"ListViewWithBaseCellAdapter=_RU"ListViewWithBase
 SuperMapClickBuildingInfoRangeMapCell=_RM"fodderBattle.mapView.cells.SuperMapClickBuildingInfoRangeMapCell"
 SuperMapClickBuildingBattleCell=_RM"fodderBattle.mapView.cells.SuperMapClickBuildingBattleCell"SuperMapMapProxy=_RM
 "fodderBattle.mapView.mapProxy.SuperMapMapProxy"UserEntityVisionManager=_RM
-"fodderBattle.mapView.mapComponent.route.UserEntityVisionManager"function ctor(a,b,c)super.ctor(a)a._proxy=SuperMapMapProxy:
+"fodderBattle.mapView.mapComponent.route.UserEntityVisionManager"function ctor(a,b,c)super.ctor(a)if type(c)~="table"then a:abortCtor()return end a._proxy=SuperMapMapProxy:
 ins()a.visionIns=UserEntityVisionManager:ins()a:initData(c)a:initLayout()a:addNoter()a:setOutSideClose(true)sendNotification(
 g.superMapFodderConst.CC_HIDE_MAP_ITEMS,false)end function getName(a)return g.panelNameConst.
 superMapFodderBattleClickBuildingInfoRangeMapPanel end function addNoter(a)regNotification(g.superMapFodderConst.
@@ -1236,7 +1236,7 @@ superMapFodderConst.CC_HIDE_MAP_ITEMS,true)a._proxy=nil a:removeTime()a:unschedu
 "ui.ListViewWithBaseCellAdapter")SuperMapClickBuildingCell_1=require(
 "game.modules.fodderBattle.mapView.cells.SuperMapClickBuildingCell1_2")SuperMapClickBuildingCell_2=require(
 "game.modules.fodderBattle.mapView.cells.SuperMapClickBuildingCell2_2")function ctor(self,options,data)super.ctor(self,
-options,data)self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,
+options,data) if not data then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,
 true,true)sendNotification(g.superMapFodderConst.CC_HIDE_MAP_ITEMS,false)end function addNoter(self)regNotification(g.
 superMapFodderConst.CC_PUSH_BUILD_GUILD_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapFodderConst.
 CC_PUSH_USER_STATE_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapFodderConst.CC_PUSH_BUILD_BATTLE_BEGIN,self.
@@ -1389,7 +1389,7 @@ SuperMapFightReportTeamCell=_RM"fodderBattle.mapView.cells.SuperMapFightReportTe
 "userExListSort",6214,"createTabEvent",533,"createTabSound",37)function getName(a)return g.panelNameConst.
 superMapFodderBattleFightReportTeamPanel end end)_R("game/modules/fodderBattle/mapView/panels/SuperMapFormationInfoPanel",
 function(...)module(...,_SU"BasePanel",_PS)SuperMapMapProxy=_RM"fodderBattle.mapView.mapProxy.SuperMapMapProxy"HeadIcon=_RU
-"headIcon.headIcon"BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"HeroIconInfo=_RS"heroIcon.HeroIconInfo"function ctor(a,b,c)super.
+"headIcon.headIcon"BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"HeroIconInfo=_RS"heroIcon.HeroIconInfo"function ctor(a,b,c) super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end super.
 ctor(a,b,c)a.data=c or{}a._proxy=SuperMapMapProxy:ins()a:initLayout()AudioEngine.playEffectByID(g.soundConst.
 SOUND_TX_SL_SHENGLIMIANBAN)end function initLayout(a)a.panel=g.baseJsonUI:new("UI_clanContend_fodder_message")a:addWidget(a.
 panel)a:initWidgetVariables(a.panel)a:setOutSideClose(true)a:setProtagonistInfo(a.data.userInfo)a:updateFormationInfo(a.data.
@@ -1407,7 +1407,7 @@ dress_id,frameId=c.avatar_id or 0,title_id=c.title_id or 0}d:setData(e)b:addChil
 "game/modules/fodderBattle/mapView/panels/SuperMapGameOverPanel",function(...)module(...,_SU"BasePanel",_PS)
 SuperMapFodderConst=_RC"SuperMapFodderConst"SuperMapTimeUtil=_RM"fodderBattle.enterView.SuperMapTimeUtil"SuperMapMapProxy=_RM
 "fodderBattle.mapView.mapProxy.SuperMapMapProxy"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"RewardCell=_RM
-"fodderBattle.enterView.cell.SuperMapRewardItemCell"function ctor(a,b,c)super.ctor(a,b,c)a.data=c or{}a._proxy=
+"fodderBattle.enterView.cell.SuperMapRewardItemCell"function ctor(a,b,c)super.ctor(a,b,c) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.data=c or{}a._proxy=
 SuperMapMapProxy:ins()a:_initData()a:initLayout()a:setData()AudioEngine.playEffectByID(g.soundConst.
 SOUND_TX_SL_SHENGLIMIANBAN)end function initLayout(a)a.panel=g.baseJsonUI:new("UI_clanContend_fight_main_cell6_fb")a:
 addWidget(a.panel)a:initWidgetVariables(a.panel)a:setBlackBg(false)a.Image_bg:setPositionX(a.Image_bg:getPositionX()-g.

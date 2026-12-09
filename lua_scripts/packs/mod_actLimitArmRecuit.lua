@@ -1,8 +1,8 @@
 local _P=require("packs.init")local _R=_P.r local _B=_P.b local _PS=package.seeall local _SU=_P.su local _SC=_P.sc local _RM=
 _P.rm local _RS=_P.rs local _RU=_P.ru _R("game/modules/actLimitArmRecuit/ActArmRecuitIntroductionPanel",function(...)module(
 ...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ActArmRecuitDropCell=_RM
-"actLimitArmRecuit.cell.ActArmRecuitDropCell"function ctor(a)a.dbdata=g.festivalManager:getDb(g.festivalConst.
-ACTIVITY_LIMIT_ARMRECUIT_CONFIG)a.db=a.dbdata:getRowById(1)a:initlayout()a:setOutSideClose(a)a:panelReady()end function
+"actLimitArmRecuit.cell.ActArmRecuitDropCell"function ctor(a)super.ctor(a)a.dbdata=g.festivalManager:getDb(g.festivalConst.
+ACTIVITY_LIMIT_ARMRECUIT_CONFIG)if not a.dbdata then a:abortCtor()return end a.db=a.dbdata:getRowById(1)a:initlayout()a:setOutSideClose(a)a:panelReady()end function
 initlayout(a)a.panel=g.baseJsonUI:new("UI_armRecuit_introduction")a:addWidget(a.panel)a.ListView_scan=a.panel:getUIByName(
 "ListView_content")a._listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.ListView_scan,nil,111,10,6,
 111,0)a._listViewAdapter:regCellCreater(a.cellDropCreater,a)a._listViewAdapter:resetData(a.db["drop_item"])end function
@@ -149,7 +149,7 @@ ACTIVITY_LIMIT_ARMRECUIT_CONFIG):getRowById(1)local b=g.mainData.userdata.level 
 "extract_numLimit"]else return false end end end)_R("game/modules/actLimitArmRecuit/ActArmRecuitRewardViewPanel",function(...
 )module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ActCheckNewYearItemCell=_RM
 "actNewYear.ActCheckNewYearItemCell"ActArmRecuitProxy=_RM"actLimitArmRecuit.ActArmRecuitProxy"function ctor(a,b,c)super.ctor(
-a,b,c)a.proxy=ActArmRecuitProxy:ins()a.type=c["type"]a.info=c["info"]a.id=c["info"]["id"]a.score=c["info"]["score"]a.reward=c
+a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=ActArmRecuitProxy:ins()a.type=c["type"]a.info=c["info"]a.id=c["info"]["id"]a.score=c["info"]["score"]a.reward=c
 ["info"]["reward"]a.cbFun=c["cb"]a:initlayout()a:initList()a:setBtnState()a:setOutSideClose(true)end _B(_M,"dispose",965)
 function getName(a)return g.panelNameConst.actArmRecuitRewardViewPanel end function initlayout(a)a.panel=g.baseJsonUI:new(
 "UI_armRecuit_reward")a:addWidget(a.panel)a.ListView_list=a.panel:getUIByName("ListView_show")a.Label_score=a.panel:

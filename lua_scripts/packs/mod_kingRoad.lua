@@ -53,7 +53,7 @@ SOUND_UI_NORMAL_CLICK return b end _B(_M,"backScene",3565)end)_R("game/modules/k
 function(...)module(...,_SU"BasePanel",_PS)KingRoadProxy=_RM"kingRoad.KingRoadProxy"KingRoadCopyProxy=_RM
 "kingRoad.kingRoadCopyPanel.KingRoadCopyProxy"KingRoadCopyInfoSprite=_RM"kingRoad.kingRoadCopyInfo.KingRoadCopyInfoSprite"
 function dispose(a)if a._info_sprite then a._info_sprite:dispose()end a._info_sprite=nil a._proxy=nil super.dispose(a)end
-function ctor(a,b,c)super.ctor(a,b,c)a._copyId=c["copyId"]a._chapter_id=c["chapter_id"]a._proxy=KingRoadCopyProxy:ins()a:
+function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._copyId=c["copyId"]a._chapter_id=c["chapter_id"]a._proxy=KingRoadCopyProxy:ins()a:
 initLayout()a:initHeadImg()a:updateStar()a:setOutSideClose(true)end function initLayout(a)a._panel=g.baseJsonUI:new(
 "UI_cuplicate_InfoPanel")a:addWidget(a._panel)a._lb_name=a._panel:getUIByName("Label_title")a._img_head=a._panel:getUIByName(
 "Image_head")a._img_light=a._panel:getUIByName("Image_judianLight")a._panel_info=a._panel:getUIByName("Panel_fuben")a.
@@ -99,7 +99,7 @@ KingRoadCopyBgCell:new()k:resetData(j)a._cellContainer:addChild(k)k:setPosition(
 "BasePanel",_PS)KingRoadCopyProxy=_RM"kingRoad.kingRoadCopyPanel.KingRoadCopyProxy"DropItemCell=_RM"copy.common.DropItemCell"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"function dispose(a)a._proxy=nil a._type=nil if a._list_adapter
 then a._list_adapter:dispose()end a._list_adapter=nil a:removeNoter()super.dispose(a)end _B(_M,"removeNoter",2,"addNoter",2)
-function ctor(a,b,c)super.ctor(a)a._proxy=KingRoadCopyProxy:ins()a._chapterDto=c["chapterDto"]a._box_index=c["boxIndex"]a.
+function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=KingRoadCopyProxy:ins()a._chapterDto=c["chapterDto"]a._box_index=c["boxIndex"]a.
 _call_back=c["cb"]a:initLayout()a:setOutSideClose(true)a:addNoter()end _B(_M,"initLayout",8419,"_initItemContainer",2289,
 "_setItemContainerData",7517,"getReward",4538,"createEventTab",2616,"createTabSound",1933)function getName(a)return g.
 panelNameConst.kingRoadCopyBoxPanel end end)_R("game/modules/kingRoad/kingRoadCopyPanel/KingRoadCopyPointItem",function(...
@@ -366,7 +366,7 @@ kingRoadCopyBoxPanel,{chapterDto=a._chapterDto,boxIndex=b,cb=c})end end)_R(
 "game/modules/kingRoad/kingRoadCopyStarReward/KingRoadStarRewardPanel",function(...)module(...,_SU"BasePanel",_PS)
 KingRoadCopyProxy=_RM"kingRoad.kingRoadCopyPanel.KingRoadCopyProxy"CopyStarRewardCell=_RM
 "copy.copyStarReward.CopyStarRewardCell"COPY_SUCCESS_WIN_TITLE="copy/zhandoushengliTX_hengfu_guang"_B(_M,"clear",625)function
-ctor(a,b,c)super.ctor(a)g.assetManager:loadRes(COPY_SUCCESS_WIN_TITLE)a._chapter_id=c.chapter_id a._copyId=c.id a._backCb=c.
+ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end g.assetManager:loadRes(COPY_SUCCESS_WIN_TITLE)a._chapter_id=c.chapter_id a._copyId=c.id a._backCb=c.
 backCb a._proxy=KingRoadCopyProxy:ins()a:setBlackBg()a:initLayout()a:resetData()a:winTitleMotion()a:startMotion()AudioEngine.
 playEffectByID(g.soundConst.SOUND_RAFFLE_TEN)end _B(_M,"initLayout",7135,"winTitleMotion",4395,"startMotion",3925,"resetData"
 ,7442,"backBtnHandler",2560,"createTabEvent",2756,"createTabSound",1974,"getName",390)end)_R(

@@ -547,7 +547,7 @@ function(...)module(...,_SU"BasePanel",_PS)ArmUtil=_RM"arm.ArmUtil"ArmSelectItem
 "arm.ArmSelectAwakeItem"ArmSelectPetItem=_RM"arm.ArmSelectPetItem"ArmSelectGodItem=_RM"arm.ArmSelectGodItem"
 ArmSelectTitleItem=_RM"arm.ArmSelectTitleItem"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
 ListViewWithTitleLineAdapter=_RU"listViewAdapter.listViewWithTitleLineAdapter.ListViewWithTitleLineAdapter"ListViewTitleDto=
-_RS"ListViewTitleDto"FormationProxy=_RM"formation.FormationProxy"titleCellHeight=30 function ctor(a,b,c)super.ctor(a,b,c)a.
+_RS"ListViewTitleDto"FormationProxy=_RM"formation.FormationProxy"titleCellHeight=30 function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 formationPos,a.bagArms,a.heroArms=c[1],c[2],c[3]FormationProxy:ins().armSelectPanel_formationPos=a.formationPos a.type=c[
 "type"]if(a.type==9)then a.cellClass=ArmSelectGodItem a.cellHeight=165 elseif(a.type==8)then a.cellClass=ArmSelectPetItem a.
 cellHeight=170 elseif(a.type==7)then a.cellClass=ArmSelectAwakeItem a.cellHeight=165 else a.cellClass=ArmSelectItem a.
@@ -668,7 +668,7 @@ getNextLevelNeedExpById(z,A))or 0 if D<=0 then break end if x+C>=D then C=C+x-D 
 C=0 end end a._add_level=A-w a.label_level2:setText(string.format("%d",A))else a.label_level2:setText(string.format("%d",w))
 end a.baoWuMatrialMap=d end end end end,true)_R("game/modules/arm/TreasureMaterialPanel",function(...)module(...,_SU
 "BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"TreasureMaterialItem=_RM
-"arm.component.TreasureMaterialItem"ArmProxy=_RM"arm.ArmProxy"_selectCellMax=5 _B(_M,"dispose",3544)function ctor(a,b,c)super
+"arm.component.TreasureMaterialItem"ArmProxy=_RM"arm.ArmProxy"_selectCellMax=5 _B(_M,"dispose",3544)function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end super
 .ctor(a,b,c)a._arm=c[1]a._addMaterialCallback=c[2]a._proxy=ArmProxy:ins()a._itemTemp={}for d,e in pairs(a._proxy.
 baoWuMatrialMap)do a._itemTemp[d]=e end a._indexTemp={}for f,g in pairs(a._proxy.baoWuMatrialIndex)do a._indexTemp[f]=g end a
 :initLayout()end _B(_M,"initLayout",8263)function refreshItems(a)local b=a._proxy:getTreasureStrengthMatrialsItems(a._arm)or{
@@ -847,7 +847,7 @@ math.pi)a.line2:setRotation(-math.asin(0.5)*180/math.pi)else a._imageIcon:setPos
 .line2:setPositionY(295)a.line1:setRotation(-math.asin(0.5)*180/math.pi)a.line2:setRotation(math.asin(0.5)*180/math.pi)end
 end end)_R("game/modules/arm/component/ArmRunePreviewPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ArmRunePreviewCell=_RM"arm.component.ArmRunePreviewCell"function
-ctor(a,b,c)super.ctor(a,b,c)a:initLayout()a.index=c.index a.armInfo=c.armInfo a:_initData()a:setOutSideClose(true
+ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:initLayout()a.index=c.index a.armInfo=c.armInfo a:_initData()a:setOutSideClose(true
 )regNotification(g.noteConst.NOTE_RUNE_PREVIEW_SELECT,a.onCellSelect,a)end function getName(a)return g.panelNameConst.
 armRunePreviewPanel end function initLayout(a)a._panel=g.baseJsonUI:new("UI_armAndTreasure_rune_arm_check")a:addWidget(a.
 _panel)a._listView=a._panel:getUIByName("ListView_rune_arm_check")a._listViewAdapter=ListViewWithBaseCellAdapter:new()a.
@@ -1004,13 +1004,13 @@ qualityColourConst.getColourByQualityId(b["quality"])))a.lb_star:setColor(ccc3(g
 ...)module(...,_SU"BaseListViewCell",_PS)_B(_M,"ctor",5266)function setData(a,b,c)super.setData(a,b,c)a._data=b a.lb_word:
 setText(a._data)end _B(_M,"setSelected",2,"cancelSelected",2,"dispose",2)end)_R("game/modules/arm/component/ArmWashNotePanel"
 ,function(...)module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ArmWashNoteCell=_RM
-"arm.component.ArmWashNoteCell"function ctor(a,b,c)super.ctor(a,b)a._data=c.data a:_init()end _B(_M,"_init",805)function
+"arm.component.ArmWashNoteCell"function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=c.data a:_init()end _B(_M,"_init",805)function
 _initLayout(a)a.panel=g.baseJsonUI:new("UI_armAndTreasure_explain")a.lb_title=a.panel:getUIByName("Label_tGmdj")a.listview=a.
 panel:getUIByName("ListView_show")a:addWidget(a.panel)a:setOutSideClose(true)a._listViewAdapter=ListViewWithBaseCellAdapter:
 new()a._listViewAdapter:regUI(a.listview,ArmWashNoteCell,30,0,4,160,0)end _B(_M,"_setLayout",781,"dispose",2803)function
 getName(a)return g.panelNameConst.armWashNotePanel end end)_R("game/modules/arm/component/ArmWashResultPanel",function()
 return function(...)module(...,seeall("ui.BasePanel"),package.seeall)ArmProxy=require("game.modules.arm.ArmProxy")function
-dispose(self)self._proxy=nil self._data=nil super.dispose(self)end function ctor(self,options,args)super.ctor(self)self.
+dispose(self)self._proxy=nil self._data=nil super.dispose(self)end function ctor(self,options,args)super.ctor(self) if not args then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self.
 _proxy=ArmProxy:ins()self._data=args self:dataReady()end function dataReady(self)self:initLayout()self:updateLayout()self:
 setOutSideClose(true)end function initLayout(self)self._panel=g.baseJsonUI:new("UI_armAndTreasure_autowash_result")self:
 addWidget(self._panel)local array={"Label_desc2","Label_desc4","Label_desc5","Label_cost1","Label_cost2","Label_attr",
@@ -1152,7 +1152,7 @@ self)local t={}t["Button_cancel"]=g.soundConst.SOUND_UI_NORMAL_CLICK t["Button_w
 )do if _map[attr[1]]==nil then _map[attr[1]]={["min"]=attr[2],["max"]=attr[2]}else if _map[attr[1]]["min"]>attr[2]then _map[
 attr[1]]["min"]=attr[2]end if _map[attr[1]]["max"]<attr[2]then _map[attr[1]]["max"]=attr[2]end end end end end end,true)_R(
 "game/modules/arm/component/AwakeAdvanceTip",function(...)module(...,_SU"BasePanel",_PS)ArmProxy=_RM"arm.ArmProxy"function
-ctor(a,b,c)super.ctor(a,b,c)a.proxy=ArmProxy:ins()a.awake=c["awake"]a.item=c["item"]a.num=c["num"]a.callback=c["callback"]a:
+ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=ArmProxy:ins()a.awake=c["awake"]a.item=c["item"]a.num=c["num"]a.callback=c["callback"]a:
 initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new("UI_armAndTreasure_Tips")a.panel:addEvent(a:createEventTable()
 )a.panel:addTouchBeginSoundMap(a:createTabSound())a:addWidget(a.panel)a.image_gou=a.panel:getUIByName("Image_gou")a.image_gou
 :setVisible(a.proxy.hide_awakeAdvanceTip)a.label_tip2=a.panel:getUIByName("Label_tips2")a.label_tip3=a.panel:getUIByName(
@@ -1164,7 +1164,7 @@ setVisible(false)end a:setOutSideClose(true)end _B(_M,"createEventTable",5459,"c
 AudioEngine.playEffectByID(65)a.proxy.hide_awakeAdvanceTip=not a.proxy.hide_awakeAdvanceTip a.image_gou:setVisible(a.proxy.
 hide_awakeAdvanceTip)end function getName(a)return g.panelNameConst.awakeAdvanceTip end end)_R(
 "game/modules/arm/component/AwakeAdvanceTip2",function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a,b,c
-)a.args=c a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new("UI_armAndTreasure_Tips2")a.panel:addEvent(a:
+) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.args=c a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new("UI_armAndTreasure_Tips2")a.panel:addEvent(a:
 createEventTable())a:addWidget(a.panel)a:setOutSideClose(true)a.label_num=a.panel:getUIByName("Label_num")a.label_num:
 setText(a.args[1].."/"..a.args[2])a.label_tips2=a.panel:getUIByName("Label_tips2")a.label_tips2:setText(string.format(lang(
 "arm_7"),a.args[2]))end function createEventTable(a)local b={}b["Button_use"]=function()a:close()end return b end function
@@ -1210,7 +1210,7 @@ databaseManager.affixReader local i=a.arm["value_per"]for j=1,4 do local k=a.arm
 l=h:getShowValue(k[1],k[2]*(b-1)*i)local m=h:getShowValue(k[1],k[2]*b*i)a:_setAttrRow(j,h:getName(k[1]),l,m)else a:
 _setAttrRow(j,nil)end end end function getName(a)return g.panelNameConst.awakeArmAdvanceOk end end)_R(
 "game/modules/arm/component/AwakeExchangePanel",function(...)module(...,_SU"BasePanel",_PS)ArmProxy=_RM"arm.ArmProxy"
-BaseSlotAdapter=_RU"BaseSlotAdapter"BaseItemIcon=_RS"itemIcon.BaseItemIcon"function ctor(a,b,c)super.ctor(a,b,c)a.arm=c["arm"
+BaseSlotAdapter=_RU"BaseSlotAdapter"BaseItemIcon=_RS"itemIcon.BaseItemIcon"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=c["arm"
 ]a.record=c["record"]a.num=c["num"]a.record_universal=g.itemFactory:getRecord(a.record["universal_awake_id"])a.proxy=ArmProxy
 :ins()a:regNote()a:initLayout()a.is_btn_available=true end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_armAndTreasure_awakeArmChange")a.panel:addEvent(a:createEventTable())a:addWidget(a.panel)local b=a.panel:getUIByName(
@@ -1337,7 +1337,7 @@ setColor(ccc3(g.qualityColourConst.getColourByQualityId(b["quality"])))a.is_open
 ,0,true)else g.util:shader(a.image_bg,1,true)end end _B(_M,"getAttrValue",5425,"dispose",224)end)_R(
 "game/modules/arm/component/translate/ArmTranslateAttrPanel",function(...)module(...,_SU"BasePanel",_PS)BaseItemBigIcon=_RS
 "itemIcon.BaseItemBigIcon"ArmTranslateAttrCell=_RM"arm.component.translate.ArmTranslateAttrCell"ArmProxy=_RM"arm.ArmProxy"
-ARROWEFFECT="common/xilianzhuanhuanTX_jiantou"BAOEFFECT="common/xilianzhuanhuanTX_bao"function ctor(a,b,c)super.ctor(a,b)a.
+ARROWEFFECT="common/xilianzhuanhuanTX_jiantou"BAOEFFECT="common/xilianzhuanhuanTX_bao"function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 _proxy=ArmProxy:ins()a._data=c.data a._proxy:setCurrentWashArm(a._data.id)a._proxy:setWashArmSelectType(a._data.type)a._oldId
 =a._data.currentWashId a:_init()end function _init(a)a:loadEffect()a:_initLayout()a:_setLayout()a:plusAction()a:panelReady()
 end _B(_M,"loadEffect",1695,"unloadEffect",1702)function _initLayout(a)a.panel=g.baseJsonUI:new("UI_armAndTreasure_washScan")
@@ -1418,7 +1418,7 @@ qualityColourConst.getColourByQualityId(c["quality"])))a.lb_star:setColor(ccc3(g
 "getAttrValue",5425,"addItemIcon",6845,"clearData",1541,"dispose",3027)end)_R(
 "game/modules/arm/component/translate/ArmTranslateSelectPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ArmTranslateSelectCell=_RM
-"arm.component.translate.ArmTranslateSelectCell"ArmProxy=_RM"arm.ArmProxy"function ctor(a,b,c)super.ctor(a,b)a._proxy=
+"arm.component.translate.ArmTranslateSelectCell"ArmProxy=_RM"arm.ArmProxy"function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=
 ArmProxy:ins()a._proxy._armWashTempSelect=a._proxy._armWashExchangeItemId a._cb=c.cb a.item=c.item a:_init()end _B(_M,"_init"
 ,805)function _initLayout(a)a.panel=g.baseJsonUI:new("UI_armAndTreasure_SelectPanel")a._listView=a.panel:getUIByName(
 "ListView_show")a:addWidget(a.panel)a._list_adapter=ListViewWithBaseCellAdapter:new()a._list_adapter:regUI(a._listView,
@@ -1430,4 +1430,156 @@ showAlert(lang("translate_1142"))return end if a.item.refreshWashId then g.alert
 b.refreshWashId then g.alertSuspend:showAlert(lang("zyl_7"))return end end a._proxy:setWashArmSelect(a._proxy.
 _armWashTempSelect)a._cb()a:close()end function dispose(a)if a._list_adapter then a._list_adapter:dispose()a._list_adapter=
 nil end a._proxy._armWashTempSelect=nil a._proxy=nil a._data=nil end function getName(a)return g.panelNameConst.
-armTranslateSelectPanel end end)
+armTranslateSelectPanel end end)_R("game/modules/arm/component/AwakeArmAdvancePanel",function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:close()end function getName(a)return g.panelNameConst.awakeArmAdvance end end)
+
+_R("game/modules/arm/ArmDetailPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+FormationProxy = require("game.modules.formation.FormationProxy")
+ArmInfoPanel = require("ui.itemsTipsUI.arm.ArmInfoPanel")
+AwakeInfoPanel =  require("ui.itemsTipsUI.awake.AwakeInfoPanel")
+args = nil
+arm = nil
+function ctor(self, options,args)
+super.ctor(self, options,args) if type(args)~="table"or not args[4]then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end
+self.args = args
+self.arm = args[4]
+self.currentPosition = args[1]
+self.isHideBtns = args["isHideBtns"]
+self.isShowRedPoint =  args["isShowRedPoint"] or false
+self.proxy = FormationProxy:ins()
+self:regNote()
+self:setBlackBg()
+self:initLayout()
+self:setOutSideClose(true)
+self:hideBtns()
+end
+function initLayout(self)
+self.panel =  g.baseJsonUI:new("UI_heroFormation_armChange")
+self.panel:addEvent(self:createEventTable())
+self.panel:addTouchBeginSoundMap(self:createTabSound())
+self:addWidget(self.panel)
+self.bg =  self.panel:getUIByName("Panel_7")
+self.image_red = self.panel:getUIByName("Image_red")
+self.image_red:setVisible(self.isShowRedPoint)
+local infoPanelClass = nil
+if(self.arm.type == 7) then
+infoPanelClass = AwakeInfoPanel
+else
+infoPanelClass = ArmInfoPanel
+end
+self.panelArmInfo = infoPanelClass:new({data = self.arm , closeCb = self.close ,closeCbParam = self,isHideBtns = self.isHideBtns})
+self.bg:addChild(self.panelArmInfo)
+self.button_change = self.panel:getUIByName("Button_change")
+self.button_discharge = self.panel:getUIByName("Button_discharge")
+self.button_change:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
+self.button_discharge:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)
+end
+function hideBtns(self)
+local b = self.isHideBtns
+if(b) then
+local btn1 = self.panel:getUIByName("Button_change")
+local btn2 = self.panel:getUIByName("Button_discharge")
+btn1:setVisible(false)
+btn2:setVisible(false)
+end
+end
+function createEventTable(self)
+local t = {}
+t["Button_change"] = function() self:changeArmHandler() end
+t["Button_discharge"] = function() self:removeArmHandler() end
+return t
+end
+function createTabSound(self)
+local tab = {}
+tab["Button_change"] =   410
+tab["Button_discharge"] =   2
+return tab
+end
+function regNote(self)
+regNotification(g.noteConst.HERO_REMOVE_ARMING_OK,self.close,self)
+regNotification(g.noteConst.HERO_ADD_ARMING_OK,self.close,self)
+regNotification(g.noteConst.HERO_TRANSFER_ARMING_OK,self.close,self)
+end
+function removeNote(self)
+removeNotification(g.noteConst.HERO_REMOVE_ARMING_OK,self)
+removeNotification(g.noteConst.HERO_ADD_ARMING_OK,self)
+removeNotification(g.noteConst.HERO_TRANSFER_ARMING_OK,self)
+end
+function changeArmHandler(self)
+local bagArms = self.args[2]
+local heroArms = self.args[3]
+if( #bagArms >0 or #heroArms > 1)  then
+g.moduleManager.open(g.panelNameConst.armSelect,self.args)
+else
+g.alertSuspend:showAlert(lang("arm_18"))
+end
+end
+function removeArmHandler(self)
+self.proxy:sendRemoveArmingRequest(self.arm)
+end
+function dispose(self)
+self:unregGuide()
+self:removeNote()
+self.panelArmInfo:dispose()
+end
+function getName(self)
+return g.panelNameConst.armDetail
+end
+function showFinished(self)
+self:regGuide()
+super.showFinished(self)
+end
+function getGuideName(self)
+return "ArmDetailPanel"
+end
+function unregGuide(self)
+g.guideManager:unregister(self)
+end
+function nextGuide(self)
+g.guideManager:nextStep(self._guideDto)
+end
+function regGuide(self)
+g.guideManager:register(self)
+end
+function guideProcess(self, guideDto)
+self._guideDto = guideDto
+local noter = {}
+noter["flag"] = false
+sendNotification(g.noteConst.NOTE_ARMINFO_MOVE_ENABLE,noter)
+local function nextStep()
+local noter = {}
+noter["flag"] = true
+sendNotification(g.noteConst.NOTE_ARMINFO_MOVE_ENABLE,noter)
+self:nextGuide()
+end
+if guideDto.subFlag == 2 then
+g.guideUIManager:lockScreen(ccp(0, 0), 0, 0)
+g.guideUIManager:setBlack(ccp(0, 0), 0, 0)
+local delay = CCDelayTime:create(1/60)
+local cb = CCCallFunc:create(function()
+g.guideUIManager:hideBlack()
+g.guideUIManager:unlockScreen()
+local btn = self.panelArmInfo:getGuideBtn()
+self.panelArmInfo:regNextStep(nextStep)
+self:_guideLogic(btn)
+end)
+self:runAction(CCSequence:createWithTwoActions(delay, cb))
+end
+end
+function _guideLogic(self, btn)
+local _x, _y = btn:getPosition()
+local _size = btn:getSize()
+local pos = btn:getParent():convertToWorldSpace(ccp(_x, _y))
+pos = g.util:adapterPosition(pos, false)
+if self._guideDto.isLock then
+g.guideUIManager:lockScreen(pos, _size.width / 2, _size.height / 2)
+if self._guideDto.isBlackBg then
+g.guideUIManager:setBlack(pos, _size.width / 2, _size.height / 2)
+end
+end
+g.guideUIManager:showGuideFrame(pos, _size.width / 2, _size.height / 2)
+end
+function guideClear(self)
+self._guideDto = nil
+end
+end)

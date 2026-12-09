@@ -267,7 +267,7 @@ priceIconFactory:createIconByTable(b,g.priceTypeConst.TYPE_5,false,g.priceTypeCo
 _icon)a._icon:setPosition(ccp(10,10))else a._icon:removeFromParentAndCleanup(true)a._icon=nil a:createIcon(b)end end end)_R(
 "game/modules/actSevenDayTwo/preview/ActSevenDayTwoPreviewPanel",function(...)module(...,_SU"BasePanel",_PS)
 ActSevenDayTwoPreviewCell=_RM"actSevenDayTwo.preview.ActSevenDayTwoPreviewCell"ListViewWithBaseCellAdapter=_RU
-"ListViewWithBaseCellAdapter"function ctor(a,b,c)a:initlayout()a:setData(c)end _B(_M,"initlayout",6745)function initList(a)a.
+"ListViewWithBaseCellAdapter"function ctor(a,b,c) super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:initlayout()a:setData(c)end _B(_M,"initlayout",6745)function initList(a)a.
 _listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.listView_preview,ActSevenDayTwoPreviewCell,180,5
 ,1,490,0)end function setData(a,b)local c=g.databaseManager.activityOpenCarnival2:getRowById(b["day"])local d={}d[1]={title=
 lang("actSevenDay_2"),reward=c["daily_award"]}d[2]={title=lang("actSevenDay_3"),reward=c["task_preview"]}d[3]={title=lang(

@@ -23,6 +23,13 @@ creating[k]=nil
 if not okCr then error(created,2)end
 rawset(t,k,created)
 return created
+elseif cls._isTM==true and GameDataRegistry.getSlotDescriptor(k,false)then
+local tc=package.loaded["core.TMContext"]or package.loaded["core/TMContext"]or rawget(_G,"TMContext")
+local mainMd=tc and tc.getMain and tc.getMain("mainData")or nil
+if type(mainMd)=="table"and mainMd~=t then
+if type(tc.withMainGlobals)=="function"then return tc.withMainGlobals(function()return mainMd[k]end)end
+return mainMd[k]
+end
 end
 end
 return nil

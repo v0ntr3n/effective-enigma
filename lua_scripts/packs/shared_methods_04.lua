@@ -51,7 +51,7 @@ a.state_str..g.timeUtil:getDayTimeStringBySecond(b,true))end S[2315]=function(a,
 refreshLayout()end S[2316]=function(a,b,c)a._chapter_id=b a._copyId=c a:updateLayout()end S[2317]=function(a,b,c)a._type
 =b a._data=c a:updateView()end S[2318]=function(a,b,c)a.fightCallback=b a.fightCallbackArgs=c a:prepareFightData()end S[
 2319]=function(a,b,c)a.index=c a.data=b a:updateView()end S[2320]=function(a,b,c)a.washAttr[b].attr_lock=c a:
-setWashData()end S[2321]=function(a,b,c)super.ctor(a,b,c)a:_initLayout()end S[2322]=function(a,b,c)super.ctor(a,b,c)a:
+setWashData()end S[2321]=function(a,b,c)super.ctor(a,b,c)a:_initLayout()end S[2322]=function(a,b,c)super.ctor(a,b,c)if a._closedDuringCtor then return end a:
 dataReady()end S[2323]=function(a,b,c)super.ctor(a,b,c)a:initLayout()end S[2324]=function(a,b,c)super.setData(a,b,c)a:
 updateLayer()end S[2325]=function(a,b,c)local d=a:getSlot(b)d:addArm(c)end S[2326]=function(a,b,c)local d=a:getSlot(b)d:
 addItem(c)end S[2327]=function(a,b,c)local d=a:getStarNumByStronghId(b,c)return d<1 end S[2328]=function(a,b,c,d)_type=b
@@ -181,14 +181,14 @@ d in pairs(a._btnList)do d:refreshRedPoint()end end S[2484]=function(a,b)if b th
 false end S[2488]=function(a,b)if b~=a.index then a.index=b a:resetTexture()end end S[2489]=function(a,b)if(b["wday"]==1
 )then a.formationBookInfo:resetResetNum()end end S[2490]=function(a,b)local c=a:getColorType(b)return string.format(
 "landframe_%s.png",c)end S[2491]=function(a,b)local c=a:getRowById(b)if c then return c["add_effect"]end end S[2492]=
-function(a,b)local c=a:getRowById(b)if c then return c["name"]end end S[2493]=function(a,b)local c=a:getRowById(b)if c
-then return c["post"]end end S[2494]=function(a,b)local c=b.data a._listViewAdapter:scrollToPercent(c,1,true)end S[2495]
+function(a,b)local c=a:getRowById(b)if c then return c["name"]end end S[2493]=function(a,b)if not b or(tonumber(b)or 0)<=0 then return""end local c=a:getRowById(b)if c
+then return c["post"]end return""end S[2494]=function(a,b)local c=b.data a._listViewAdapter:scrollToPercent(c,1,true)end S[2495]
 =function(a,b)local c=b.data local d=c.index a:getReward(d)end S[2496]=function(a,b)local c=b.data.coor a.sMap:
 setlocalization(c,true)end S[2497]=function(a,b)local c=b["data"]a:slotRemoveItem(c)a.updateCallback()end S[2498]=
 function(a,b)local c=g.mainData.herosData:getMajorHeroInfo()c:addExp(b)end S[2499]=function(a,b)local c=g.tiledUtil:
 simplreCoorToKey(b)return a:getItemTableByCoorId(c)end S[2500]=function(a,b)local c=string.sub(tostring(b),1,4)return c
 end S[2501]=function(a,b,c)a.position=c a:_parseData(b)a:setCalculateFlag()end S[2502]=function(a,b,c)a.proxy:
-csGetScoreReward(b,c,function(...)end)end S[2503]=function(a,b,c)super.ctor(a)a.initData=c a:init()end S[2504]=function(
+csGetScoreReward(b,c,function(...)end)end S[2503]=function(a,b,c)super.ctor(a)if not c and a.abortCtor then a:abortCtor()return end a.initData=c a:init()end S[2504]=function(
 a,b,c)super.ctor(a)a:initLayout()a:init()end S[2505]=function(a,b,c)super.setData(a,b,c)a:_createIcon(b)end S[2506]=
 function(a,b,c)super.setData(a,b,c)a:createIcon(b)end S[2507]=function(a)a._proxy:getAuditionRecord(function()a:
 _initPanel()a:panelReady()end)end S[2508]=function(a)a._proxy=nil a._info=nil a:removeLihui()super.dispose(a)end S[2509]
@@ -412,10 +412,10 @@ function(a,b)local c=a._entityBatchManager:getEntity(b)if c then c:stopMarchStat
 a:getChapterInfoById(b)if c then return c.star_num else return 0 end end S[2783]=function(a,b)return a.AtkFightInfo[b]or
 {},a.DefFightInfo[b]or{}end S[2784]=function(a,b)return a.battleReporteData:getKeyDataByCityAndRound(a._city_id,a._round
 ,b)or{}end S[2785]=function(a,b,c)a:playLvUpEffect(b,c)AudioEngine.playEffectByID(g.soundConst.SOUND_HERO_LV_UP)end S[
-2786]=function(a,b,c)super.ctor(a,b)a._data=c a:_initLayout()end S[2787]=function(a,b,c)super.ctor(a,b)a.data=c a:
-initPanel()end S[2788]=function(a,b,c)super.ctor(a,b)a.extraData=c a:initPanel()end S[2789]=function(a,b,c)super.ctor(a,
-b)a.initData=c a:init()end S[2790]=function(a,b,c)super.ctor(a,b)a.initData=c a:initPanel()end S[2791]=function(a,b,c)
-super.ctor(a,b)a.parent=c a:initPanel()end S[2792]=function(a,b,c)super.setData(a,b,c)a:createIcon(b,c)end S[2793]=
+2786]=function(a,b,c)super.ctor(a,b)if not c and a.abortCtor then a:abortCtor()return end a._data=c a:_initLayout()end S[2787]=function(a,b,c)super.ctor(a,b)if not c then if a.abortCtor then a:abortCtor()end return end a.data=c a:
+initPanel()end S[2788]=function(a,b,c)super.ctor(a,b)if not c and a.abortCtor then a:abortCtor()return end a.extraData=c a:initPanel()end S[2789]=function(a,b,c)super.ctor(a,
+b)if not c and a.abortCtor then a:abortCtor()return end a.initData=c a:init()end S[2790]=function(a,b,c)super.ctor(a,b)if not c then if a.abortCtor then a:abortCtor()end return end a.initData=c a:initPanel()end S[2791]=function(a,b,c)
+super.ctor(a,b)if not c then if a.abortCtor then a:abortCtor()end return end a.parent=c a:initPanel()end S[2792]=function(a,b,c)super.setData(a,b,c)a:createIcon(b,c)end S[2793]=
 function(a,b,c)super.setData(a,b,c)a:createIcon(b.reward)end S[2794]=function(a,b,c)if b and c then local d=a:
 getBuildInfoData(b)d=c end end S[2795]=function(a,b,c)local d=a.productData[b]if d then return d[c]end end S[2796]=
 function(a,b,c)local d=a:getDefendQuene(b,c)return next(d)==nil end S[2797]=function(a,b,c,d)a._effect_util:
@@ -432,9 +432,7 @@ super.dispose(a)end S[2808]=function(a)a.proxy:updateFightInfo(nil,function()a:_
 a)a:removeNoter()a:clearWidgetTable(a._iconTable)a._iconTable=nil super:dispose()end S[2811]=function(a)a:removeNoter()
 if a._headIcon then a._headIcon:dispose()end super:dispose()end S[2812]=function(a)g.uiEffectUtil:playScaleTo(a.
 _titleImg,3,0.9,41,49)a:_winTitleMotion()end S[2813]=function(a)super.ctor(a)a.currentSelectedNum=0 a.selectedItemsMap={
-}a.selectedItemsTmpMap={}end S[2814]=function(a)for b,c in ipairs(heroLegendBookData.chapterRes)do g.assetManager:
-loadRes("common/"..c)end end S[2815]=function(a)for b,c in ipairs(heroLegendBookData.chapterRes)do g.assetManager:
-removeRes("common/"..c)end end S[2816]=function(a)for b,c in ipairsByKey(a.skillMap)do if a.progress_level==b then
+}a.selectedItemsTmpMap={}end S[2814]=function(a)for b,c in ipairs((heroLegendBookData and heroLegendBookData.chapterRes)or{})do g.assetManager:loadRes("common/"..c)end end S[2815]=function(a)for b,c in ipairs((heroLegendBookData and heroLegendBookData.chapterRes)or{})do g.assetManager:removeRes("common/"..c)end end S[2816]=function(a)for b,c in ipairsByKey(a.skillMap)do if a.progress_level==b then
 return c end end end S[2817]=function(a)if a._icon then a._icon:dispose()a._icon=nil end super:dispose()end S[2818]=
 function(a)if a._proxy:checkCanChangeIcon(true)then g.moduleManager.open(g.panelNameConst.
 legionCrossServerIconChoosePanel)end end S[2819]=function(a)if a._proxy:checkCanRename(true)then g.moduleManager.open(g.

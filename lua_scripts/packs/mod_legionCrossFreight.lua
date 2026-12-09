@@ -45,7 +45,7 @@ break end end a._isShowAll=b a.img_choose:setVisible(a._isShowAll)local e=a._dat
 for f,g in ipairs(e)do local h=a._dataClass._cartDbReader:getRowById(g)if h.cartType~=3 then table.insert(a.listData,g)end
 end a._listView:resetData(a.listData)end _B(_M,"regBtnTouchEvent",6139)end)_R(
 "game/modules/legionCrossFreight/LegionCrossFreightChooseCartPanel",function(...)module(...,_SU"BasePanel",_PS)
-LegionCrossFreightProxy=_RM"legionCrossFreight.LegionCrossFreightProxy"function ctor(a,b,c)super.ctor(a)a._proxy=
+LegionCrossFreightProxy=_RM"legionCrossFreight.LegionCrossFreightProxy"function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=
 LegionCrossFreightProxy:ins()a._dataClass=g.mainData.legionCrossFreightData a._tempWidgetTable={}a._cartId=c a._proxy:
 funcTip(lang("translate_3935"),{[lang("translate_3936")]=c[1],[lang("translate_3937")]=c[2]})a._proxy:checkDataAvialable(
 function()a:dataReady()end)end _B(_M,"dataReady",814)function initUI(a)a.panel=g.baseJsonUI:new(
@@ -57,7 +57,7 @@ panelNameConst.legionCrossFreightCartDetailPanel)a:close()end)end)end _B(_M,"add
 return g.panelNameConst.legionCrossFreightChooseCartPanel end _B(_M,"dispose",3042,"regBtnTouchEvent",6139)end)_R(
 "game/modules/legionCrossFreight/LegionCrossFreightInvitePanel",function(...)module(...,_SU"BasePanel",_PS)
 LegionCrossFreightProxy=_RM"legionCrossFreight.LegionCrossFreightProxy"ListViewWithBaseCellAdapter=_RU
-"ListViewWithBaseCellAdapter"InviteCell=_RM"legionCrossFreight.component.InviteCell"function ctor(a,b,c)super.ctor(a)a._proxy
+"ListViewWithBaseCellAdapter"InviteCell=_RM"legionCrossFreight.component.InviteCell"function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy
 =LegionCrossFreightProxy:ins()a._dataClass=g.mainData.legionCrossFreightData a._tempWidgetTable={}a._inviteType=c.inviteType
 a._carriageIndex=c.carriageIndex a:dataReady()end _B(_M,"dataReady",814,"initUI",6415)function createInviteCell(a)local b=a.
 _inviteType local c=a._listView:getCellByCellTypeFromPool("InviteCell")if c~=nil then return c end local d={}d.inviteType=b d
@@ -404,8 +404,8 @@ type=a._dataClass.CART_SPECIAL,id=b.id,cart_tid=b.cart_tid})end _B(_M,"addNewRel
 function _onMyCartTimerComplete(a)a._proxy:funcTip"个人镖车完成押镖，后端会推送奖励"end _B(_M,
 "onRobEndCallback",7421,"refreshRemainNum",6944,"refreshMap",7001)function refreshCartFilter(a)for b,c in pairs(a.othersCarts
 )do local d=c:setFilter()if not d then else end end for e,f in pairs(a.enemyCarts)do local g=f:setFilter()end end _B(_M,
-"regBtnTouchEvent",6139,"loadRes",4056,"removeRes",4057,"extendInfoHandler",7136)function addMyCart(a,b,c,d)if a.myCarts[b]~=
-nil and not d then return end local e=g.timeManager:getServerTime()local f=0 if((c.status and c.status>1)or b==1 or b==4)and
+"regBtnTouchEvent",6139,"loadRes",4056,"removeRes",4057,"extendInfoHandler",7136)function addMyCart(a,b,c,d)if type(c)~="table"or(a.myCarts[b]~=
+nil and not d)then return end local e=g.timeManager:getServerTime()local f=0 if((c.status and c.status>1)or b==1 or b==4)and
 c.cart_tid~=nil then f=(c.end_time-e)*1 if f>0 then if b==a._dataClass.CART_PERSONAL then c.isMine=true c.is_same_legion=true
 else c.isMine=true c.is_same_legion=true end c.cartType=b local h=LegionCrossFreightCart:new()h:setData(c)h:setFather(a,a.
 panel_myCartPanel)a.panel_myCartPanel:addChild(h)a.myCarts[b]=h if b==a._dataClass.CART_PERSONAL then h.nameLab:setText(lang
@@ -718,7 +718,7 @@ getMyCartReportRequest(function()a:refreshListView()end)end end function refresh
 tableToString(c),"========-++++++++++++++++++=====")a._listView:resetData(c)end _B(_M,"createWidgetTable",3512)end)_R(
 "game/modules/legionCrossFreight/report/LegionCrossFreightRobChoosePanel",function(...)module(...,_SU"BasePanel",_PS)
 LegionCrossFreightProxy=_RM"legionCrossFreight.LegionCrossFreightProxy"ListViewWithBaseCellAdapter=_RU
-"ListViewWithBaseCellAdapter"function ctor(a,b,c)super.ctor(a)a._proxy=LegionCrossFreightProxy:ins()a._dataClass=g.mainData.
+"ListViewWithBaseCellAdapter"function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=LegionCrossFreightProxy:ins()a._dataClass=g.mainData.
 legionCrossFreightData a._tempWidgetTable={}a._cartIdTab=c a:dataReady()end _B(_M,"dataReady",814)function initUI(a)a.panel=g
 .baseJsonUI:new("UI_crossServer_robGrain_chooseCar")a:addWidget(a.panel)a:setOutSideClose(true)for b=1,3 do a["btn_cartType"
 ..b]=a.panel:getUIByName("Button_car"..b)end a.panel:addEvent(a:_creatEventTb())a.panel:addTouchBeginSoundMap(a:
@@ -764,7 +764,7 @@ LegionCrossFreightProxy=_RM"legionCrossFreight.LegionCrossFreightProxy"RewardCel
 "legionCrossFreight.component.RewardCell"LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"BaseHeroIcon=_RS"heroIcon.BaseHeroIcon"HeroIconInfo=_RS"heroIcon.HeroIconInfo"function ctor(a,b,
 c)super.ctor(a)a._proxy=LegionCrossFreightProxy:ins()a._dataClass=g.mainData.legionCrossFreightData a._tempWidgetTable={}a.
-_initData=c or a._dataClass._tempCartInfo a._proxy:funcTip("目标镖车数据 self._initData",a._initData)a._listView=nil a.
+_initData=c or a._dataClass._tempCartInfo if type(a._initData)~="table"or not a._initData.cart_tid then a:abortCtor()return end a._proxy:funcTip("目标镖车数据 self._initData",a._initData)a._listView=nil a.
 _isFreightEnd=false a._isRobCd=false a._cartType=0 a:dataReady()end _B(_M,"dataReady",814)function initUI(a)a.panel=g.
 baseJsonUI:new("UI_crossServer_robGrain_cart_detail_panel")a:addWidget(a.panel)a:setOutSideClose(true)a.panel:getUIByName(
 "Image_17"):setTouchEnabled(true)a.img_profile=a.panel:getUIByName("Image_profile")a.ownerNameLab=a.panel:getUIByName(
@@ -858,8 +858,8 @@ getPriceQualityByTypeAndID(g.priceTypeConst.HERO,f.htid))))else Logger.showTrace
 LegionCrossFreightProxy=_RM"legionCrossFreight.LegionCrossFreightProxy"LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"RobCartPlayerInfoItem=_RM
 "legionCrossFreight.component.RobCartPlayerInfoItem"RobCartCarriageCell=_RM"legionCrossFreight.component.RobCartCarriageCell"
-function ctor(a,b,c)super.ctor(a)a._proxy=LegionCrossFreightProxy:ins()a._dataClass=g.mainData.legionCrossFreightData a.
-_tempWidgetTable={}a._initData=c or a._dataClass._tempCartInfo a._proxy:funcTip("目标镖车数据 self._initData",a.
+function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=LegionCrossFreightProxy:ins()a._dataClass=g.mainData.legionCrossFreightData a.
+_tempWidgetTable={}a._initData=c or a._dataClass._tempCartInfo if type(a._initData)~="table"or not a._initData.cart_tid then a:abortCtor()return end a._proxy:funcTip("目标镖车数据 self._initData",a.
 _dataClass._tempCartInfo)a._listView=nil a._timerId=-1 a:dataReady()end _B(_M,"dataReady",814)function initUI(a)a.panel=g.
 baseJsonUI:new("UI_crossServer_robGrain_detail2")a:addWidget(a.panel)a.lb_name=a.panel:getUIByName("Label_name")a.
 lb_legionName=a.panel:getUIByName("Label_juntuan")a.lb_fc=a.panel:getUIByName("Label_zhanli")for b=1,3 do local c=
@@ -888,7 +888,7 @@ resetData(h)a._dataClass._isInRobPanel[2]=true end _B(_M,"regBtnTouchEvent",6139
 LegionCrossFreightProxy=_RM"legionCrossFreight.LegionCrossFreightProxy"RobFormationDragSlot=_RM
 "legionCrossFreight.component.RobFormationDragSlot"RobCartPlayerInfoItem=_RM
 "legionCrossFreight.component.RobCartPlayerInfoItem"RobFormationItem=_RM"legionCrossFreight.component.RobFormationItem"
-DragManager=require("game.manager.DragManager")function ctor(a,b,c)super.ctor(a)a._proxy=LegionCrossFreightProxy:ins()a.
+DragManager=require("game.manager.DragManager")function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=LegionCrossFreightProxy:ins()a.
 _dataClass=g.mainData.legionCrossFreightData a._tempWidgetTable={}a._initData=a._dataClass._tempCartInfo a._proxy:funcTip(
 "目标镖车数据 self._dataClass._tempCartInfo",a._initData)a._myData=c a._cartLeaderWidgetTable={}a._robLeaderWidgetTable
 ={}a._defenderPanelTable={}a._robberPanelTable={}a._defenderTable={}a._robberTable={}a.dragSlots={}a._timerId=-1 a:dataReady(
@@ -1110,7 +1110,7 @@ removeFromParentAndCleanup(true)a.myCarts[b]=nil end end a.myCarts={}super:dispo
 "newSpecialCartCallback",4785)function onCartOutOfPanel(a,b,c,d)if b or d.data.isMine then a:removeCart(true,c)else a:
 removeCart(false,d.data.id)end end function refreshUI(a)for b=1,5 do if a.myCarts[b]then a.myCarts[b]:
 removeFromParentAndCleanup(true)a.myCarts[b]=nil end end a.myCarts={}local c=a._dataClass:getAllMyCart()for d,e in ipairs(c)
-do a:addMyCart(d,e[2],e[1])end end function addMyCart(a,b,c,d,e)if a.myCarts[b]~=nil and not e then return end local f=g.
+do a:addMyCart(d,e[2],e[1])end end function addMyCart(a,b,c,d,e)if type(d)~="table"or(a.myCarts[b]~=nil and not e)then return end local f=g.
 timeManager:getServerTime()local h=0 a._proxy:funcTip("创建我相关镖车镖车时，检查镖车数据 type="..c,d)if((d.
 status and d.status>1)or c==1 or c==4)and d.cart_tid~=nil then h=(d.end_time-f)*1 if h>0 then if c==a._dataClass.
 CART_PERSONAL then d.isMine=true d.is_same_legion=true else d.isMine=true d.is_same_legion=true end d.cartType=c local i=

@@ -32,7 +32,7 @@ _listViewAdapter then a._listViewAdapter:dispose()a._listViewAdapter=nil end end
 "game/modules/findBack/FindBackOKPanel",function(...)module(...,_SU"BasePanel",_PS)FindBackProxy=_RM"findBack.FindBackProxy"
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"DisCountItemCell=_RM
 "activity.actDiscount.components.DisCountItemCell"FindBackProxy=_RM"findBack.FindBackProxy"function ctor(a,b,c)super.ctor(a,b
-)a.data=c a.proxy=FindBackProxy:ins()a:initLayout()a:setOutSideClose(true)local d=c.info a:setListView(d)end function
+) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.data=c a.proxy=FindBackProxy:ins()a:initLayout()a:setOutSideClose(true)local d=c.info a:setListView(d)end function
 setListView(a,b)a._listViewAdapter1:resetData(a:getRealData(b))end _B(_M,"getRealData",4566)function initLayout(a)a.panel=g.
 baseJsonUI:new("UI_recover_rewards_hint")a:addWidget(a.panel)a.Label_money_num=a.panel:getUIByName("Label_money_num")a.
 Label_money_num:setText(a.data.num)a.Button_cancel=a.panel:getUIByName("Button_cancel")a.Button_cancel:setTitleText(lang(

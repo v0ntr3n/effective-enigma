@@ -1082,7 +1082,7 @@ getRowById(a.gift)a.imageIcon:loadTexture(string.format("%sarmColorGold/%s.png",
 arm.colorGoldGifts[a.gift]or 0 a.labelLevel:setText(d.."/"..c.level)a.labelName:setText(c.name)local e,f=a.proxy:
 isArmCanAddGift(a.arm,a.gift)a.labelTips:setText(f~=lang("translate_3126")and f or"")a.labelCost:setText((e or f==lang(
 "translate_3126"))and lang("translate_3127")..c.cost[d+1]or"")a:updateGift(b)a:updateLimit()a:updateLimit1()end S[7744]=
-function(a,b,c)super.ctor(a)a._proxy=LegionCrossFreightProxy:ins()a._dataClass=g.mainData.legionCrossFreightData a.
+function(a,b,c)super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=LegionCrossFreightProxy:ins()a._dataClass=g.mainData.legionCrossFreightData a.
 _tempWidgetTable={}a._carriageTable={}a._type=c.type a._listView=nil a._curQuality=1 a._refreshCost=0 a._tempInfo=nil a.
 _resourcesUI=nil a._tempInfo=a._dataClass:getTempNewCartInfo(a._type)if a._tempInfo==nil then a._tempInfo=a._dataClass:
 initTempNewCartInfo(a._type)end a._tempInfo.id=c.id a._tempInfo.cart_tid=c.cart_tid a._dataClass._newCartQuality[a._type
@@ -2660,13 +2660,7 @@ order=b.order a:setIcon(e)a:setTitleIcon(f)if a.btn and a.effectBtn then a.effec
 removeFromParentAndCleanup(true)a.btn=nil end if a.sprite then a.sprite:dispose()a.sprite:removeFromParentAndCleanup(
 true)a.sprite=nil end a:initTxBtn()a.Label_intro:setText(b.intro)a.function_node_id=b.require_function_node_id if a.
 function_node_id~=nil and not g.mainData.openSwitchData:isAlreadyOpen(a.function_node_id)then local i=g.databaseManager.
-openSwitchReader:preOpenDes(a.function_node_id)a:_notOpen(i)else a:_open()end end S[8036]=function(a)a.item_list={}local
-b={}local c=g.databaseManager.fashionReader:getRowById(g.mainData.userdata.default_fashion_id)table.insert(b,{g.mainData
-.userdata.default_fashion_id,999999})for d,e in ipairs(a.proxy.ids)do local f=a.proxy.dress_info[e]local h=g.
-databaseManager.fashionReader:getRowById(e)if f then table.insert(b,{e,h.quality*10})else table.insert(b,{e,h.quality})
-end end table.sort(b,function(a,b)return a[2]>b[2]end)for i,j in ipairs(b)do local k=FashionItem:new()local l=g.
-databaseManager.fashionReader:getRowById(j[1])k:setRecord(l)k:setEquip()k.callback=function(b)a:onSelectItem(j[1])end a.
-listView:pushBackCustomItem(k)table.insert(a.item_list,k)end end S[8037]=function(a,b)local c=b[1]local d={}local e=0
+openSwitchReader:preOpenDes(a.function_node_id)a:_notOpen(i)else a:_open()end end S[8036]=function(a)a.item_list={}local b={}table.insert(b,{g.mainData.userdata.default_fashion_id,999999})for d,e in ipairs(a.proxy.ids)do local f=a.proxy.dress_info[e]local h=g.databaseManager.fashionReader:getRowById(e)if h then if f then table.insert(b,{e,h.quality*10})else table.insert(b,{e,h.quality})end end end table.sort(b,function(x,y)return x[2]>y[2]end)local total=#b local idx=1 local function addOne(entry)local k=FashionItem:new()local l=g.databaseManager.fashionReader:getRowById(entry[1])k:setRecord(l)k:setEquip()if a.current_id then k:setSelect(k.id==a.current_id)end k.callback=function()a:onSelectItem(entry[1])end a.listView:pushBackCustomItem(k)table.insert(a.item_list,k)end while idx<=math.min(12,total)do addOne(b[idx])idx=idx+1 end local function pump()if not a or not a.listView or(tolua and tolua.isnull and tolua.isnull(a.listView))then return end local stop=math.min(idx+11,total)while idx<=stop do addOne(b[idx])idx=idx+1 end if idx<=total then g.util:performWithDelay(a.listView,pump,0.01)end end if idx<=total then g.util:performWithDelay(a.listView,pump,0.01)end end S[8037]=function(a,b)local c=b[1]local d={}local e=0
 local f,h=c:getColorGoldRankAndLevel()local i=g.mainData.userdata.currentConfig["brochure_colorGold_number"][2]local j=f
 *i+h local k=c.dbItem["colorGold_cost_item"]local l=c.dbItem["colorGold_cost_num"]local m=c.dbItem[
 "colorGold_cost_item2"]local n=c.dbItem["colorGold_cost_num2"]for o=1,j do d[k]=(d[k]or 0)+l[o]end for p=1,j do if n[p]>
@@ -3137,7 +3131,7 @@ awakePurpleGoldUpReader local j=c["dbItem"]["gold_cost"]local k=c["dbItem"]["gol
 "gold_cost_coin_num"]for m=1,h do local n=i:getRowById(m).cost1[1]local o=i:getRowById(m).cost2[1]if n and n[3]>0 then d
 [n[2]]=(d[n[2]]or 0)+n[3]end if o and o[3]>0 then d[o[2]]=(d[o[2]]or 0)+o[3]end e=e+i:getRowById(m).coin end local p=nil
 if c.to_purpleGold_tid then p=c.to_purpleGold_tid else p=c.dbItem.before_purpleGold end local q={}q[p]=1 local r=a:
-itemComposeTable(q,a:awakeDecompose(d),e)return r,e,d,p,f end S[8109]=function(a,b,c)super.ctor(a,b)a:_initLayout()a.
+itemComposeTable(q,a:awakeDecompose(d),e)return r,e,d,p,f end S[8109]=function(a,b,c)super.ctor(a,b)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:_initLayout()a.
 _cancleCb=c.cancelCb a._sureCb=c.sureCb a.cost=c.cost a.item=c.item a.slot=c.slot+#a.item.dbItem.xilian_num_unlock local
 d=g.priceIconFactory:createIconByTable(a.cost,5)a.imgIcon:addChild(d)local e=g.mainData.bagData:getNumByTempId(a.cost[2]
 )a.labelOwnNum:setText(e)a.labelCostNum:setText("|"..a.cost[3])if e<a.cost[3]then a.labelOwnNum:setColor(ccc3(0xdc,0x37,

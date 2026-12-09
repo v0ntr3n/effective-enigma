@@ -73,7 +73,7 @@ createTabSound())a:addWidget(a.panel)a.Button_confirm=a.panel:getUIByName("Butto
 getUIByName("ListView_show")a.Panel_des2=a.panel:getUIByName("Panel_des2")a.Image_des1_dui=a.panel:getUIByName(
 "Image_des1_dui")a.Image_des2_dui=a.panel:getUIByName("Image_des2_dui")a.Label_des1=a.panel:getUIByName("Label_des1")a.
 _listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.ListView_show,HunshiAltarRewardCell,100,5,1,100,
-0)end function setData(a,b)a.boxId=b local c=g.databaseManager.hunshiAltarConfigReader:getRowById(1)local d=c["box_active"][b
+0)end function setData(a,b)b=b or 1 a.boxId=b local c=g.databaseManager.hunshiAltarConfigReader:getRowById(1)local d=c["box_active"][b
 ]a.Label_des1:setText(string.format(lang("translate_3739"),d))a._listViewAdapter:resetData(c["box_reward_"..b])a.Panel_des2:
 setVisible(c["if_join"][b]==1)a.reward=c["box_reward_"..b]local e=#c["box_reward_"..b]if e>0 and e<4 then a.ListView_show:
 setPositionX(-(e*105/2))end local f=string.format("%s%s.png",g.resPathConst.PublicSourceIcon,"public_icon_gou")local h=string
@@ -122,8 +122,7 @@ getUIByName("Label_add_num")end function setData(a,b,c)a.dbData=b["db"]a.Label_t
 Label_des:setText(a.dbData["desc"])a.Label_add_num:setText(lang("translate_3741")..a.dbData["reward_point"])a.Label_limit:
 setText("/"..a.dbData["num"])local d=a.Label_des:getSize()a.Label_add_num:setPositionX(d.width+5)local e=string.format(
 "%s%s.png",g.resPathConst.PublicSourceIcon,a.dbData["icon"])a.Image_task_icon:loadTexture(e)a.stateFun={}a.stateFun[1]=a.
-daySign a.stateFun[2]=a.dayScore a:setBtnState()end function daySign(a)if not g.mainData.legionCrossServerData._member_info.
-can_sign then return true,1 else return false,0 end end function dayScore(a)local b=g.mainData.dayTaskData:getScore()if b>=a.
+daySign a.stateFun[2]=a.dayScore a:setBtnState()end function daySign(a)local mi=g.mainData.legionCrossServerData and g.mainData.legionCrossServerData._member_info if mi and not mi.can_sign then return true,1 else return false,0 end end function dayScore(a)local b=g.mainData.dayTaskData:getScore()if b>=a.
 dbData["num"]then return true,b else return false,b end end function setBtnState(a)a.Button_goto:setVisible(false)a.
 Button_get:setVisible(false)a.Image_get_fulfil:setVisible(false)local b=g.mainData.legionCrossServerData.box_task local c,d=a
 .stateFun[a.dbData["id"]](a)a.Label_now:setText(d)if b[tostring(a.dbData["id"])]==true then a.Image_get_fulfil:setVisible(

@@ -8,7 +8,7 @@ teamInfo:getRealPlayerNum()local e=a.proxy.teamInfo:getLeaderGuildPlayerNum()a.l
 .label_add2:setText(string.format("%s%%",c*e))a.label_des1:setText(string.format(a.label_des1:getStringValue(),(b).."%"))a.
 label_des2:setText(string.format(a.label_des2:getStringValue(),(c).."%"))end function getName(a)return g.panelNameConst.
 worldTeamBonusPanel end end)_R("game/modules/worldTeam/WorldTeamBuyRewardNumPanel",function(...)module(...,_SU"BasePanel",_PS
-)WorldTeamProxy=_RM"worldTeam.WorldTeamProxy"function ctor(a,b,c)super.ctor(a)a.args=c a.proxy=WorldTeamProxy:ins()a.
+)WorldTeamProxy=_RM"worldTeam.WorldTeamProxy"function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.args=c a.proxy=WorldTeamProxy:ins()a.
 restBuyNum=a.proxy.worldTeamInfo:getRestBuyNum()a:initLayout()a:updateBuyNum(1)a:setOutSideClose(true)end function
 initLayout(a)a.panel=g.baseJsonUI:new("UI_world_team_buyNum")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.
 panel:addTouchBeginSoundMap(a:createTabSound())a.label_num=a.panel:getUIByName("Label_num")a.label_cost=a.panel:getUIByName(
@@ -55,7 +55,7 @@ showAlert(lang("world_team_20"))a:updateList()end end function close(a)WorldTeam
 super.close(a)end function getName(a)return g.panelNameConst.worldTeamInfoPanel end end)_R(
 "game/modules/worldTeam/WorldTeamInvitePanel",function(...)module(...,_SU"BasePanel",_PS)WorldTeamProxy=_RM
 "worldTeam.WorldTeamProxy"WorldTeamInviteItem=_RM"worldTeam.component.WorldTeamInviteItem"ListViewWithBaseCellAdapter=_RU
-"ListViewWithBaseCellAdapter"function ctor(a,b,c)super.ctor(a)a.list=c table.sort(a.list,a.sortList)a.proxy=WorldTeamProxy:
+"ListViewWithBaseCellAdapter"function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.list=c table.sort(a.list,a.sortList)a.proxy=WorldTeamProxy:
 ins()a:initLayout()a:setOutSideClose(true)end function initLayout(a)a.panel=g.baseJsonUI:new("UI_world_team_invite")a:
 addWidget(a.panel)a.listView=ListViewWithBaseCellAdapter:new()a.listView:regCellCreater(a.cellCreater,a)a.listView:regUI(a.
 panel:getUIByName("ListView_report"),nil,135,0,1,580)a.listView:resetData(a.list)end _B(_M,"sortList",1261)function
@@ -69,11 +69,11 @@ super.ctor(a)a.is_show_main_btn=false a.inviteInfo={}a:regPush()end function reg
 sendNotification(g.noteConst.WORLD_TEAM_PUSH_INVITE)a:setIsShowMainBtn(true)end function setIsShowMainBtn(a,b)a.
 is_show_main_btn=b sendNotification(g.menuConst.NOTE_CAMPAIGN_CLEAR_STATE,{key=g.menuConst.MAIN_TIPS_MENU_KAIFUZUDUI})end end
 )_R("game/modules/worldTeam/WorldTeamLogoffPanel",function(...)module(...,_SU"BasePanel",_PS)function ctor(a,b,c)super.ctor(a
-)a.cb=c["cb"]a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new("UI_world_team_logoff_tips")a:addWidget(a.panel
+) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.cb=c["cb"]a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new("UI_world_team_logoff_tips")a:addWidget(a.panel
 )a.panel:addEvent(a:createEventTable())a.panel:getUIByName("Button_confirm"):enableTitleStroke(ccc3(0x82,0x24,0x0f),1,true)
 end _B(_M,"createEventTable",2618)function onButtonConfirm(a)if(a.cb)then a.cb()end a:close()end function getName(a)return g.
 panelNameConst.worldTeamLogoffPanel end end)_R("game/modules/worldTeam/WorldTeamMemberPopPanel",function(...)module(...,_SU
-"BasePanel",_PS)WorldTeamProxy=_RM"worldTeam.WorldTeamProxy"function ctor(a,b,c)super.ctor(a)a.member=c["member"]a.index=c[
+"BasePanel",_PS)WorldTeamProxy=_RM"worldTeam.WorldTeamProxy"function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.member=c["member"]a.index=c[
 "index"]a.proxy=WorldTeamProxy:ins()a:initLayout()a:setOutSideClose(true,true)end function initLayout(a)a.panel=g.baseJsonUI:
 new("UI_world_team_roomItem_pop")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:
 createTabSound())a.image_tips=a.panel:getUIByName("Image_tips")a.image_tips:setTouchEnabled(true)a.panel:getUIByName(
@@ -222,7 +222,7 @@ alertSuspend:showAlert(string.format(lang("translate_970"),a.proxy.worldTeamInfo
 return g.panelNameConst.worldTeamRewardNumTipPanel end end)_R("game/modules/worldTeam/WorldTeamRoomPanel",function(...
 )module(...,_SU"BasePanel",_PS)WorldTeamProxy=_RM"worldTeam.WorldTeamProxy"TeamMemberSlot=_RM"worldTeam.drag.TeamMemberSlot"
 TeamDragManager=_RM"worldTeam.drag.TeamDragManager"WorldTeamInviteProxy=_RM"worldTeam.WorldTeamInviteProxy"function ctor(a,b,
-c)super.ctor(a)a.proxy=WorldTeamProxy:ins()a.source_init=0 a.timeId=-1 a.ready_timeId=-1 a.bAutoStart=false a.bAutoReady=
+c)super.ctor(a)a.proxy=WorldTeamProxy:ins()if not a.proxy.teamInfo or not a.proxy.worldTeamInfo then a:abortCtor()return end a.source_init=0 a.timeId=-1 a.ready_timeId=-1 a.bAutoStart=false a.bAutoReady=
 false a.proxy.is_auto_ready=a.bAutoReady a:regNote()a:loadRes()a:initLayout()a:updateIsAllowView()a:updateTeamMember()a:
 setIsLeader(a.proxy.teamInfo:isLeader())a:onUpdateRewardNum()a:panelReady()end function initLayout(a)a.panel=g.baseJsonUI:
 new("UI_world_team_room")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.panel:addTouchBeginSoundMap(a:
@@ -417,7 +417,7 @@ label_leftTimes:setText(self.proxy.worldTeamInfo:getCurrentRewardNum())end funct
 setVisible(true)end function onUpdateRewardNum(self)self.label_leftTimes:setText(self.proxy.worldTeamInfo:
 getCurrentRewardNum())end function back(self)g.moduleManager.backScene()end end end,true)_R(
 "game/modules/worldTeam/WorldTeamStartMatchPanel",function(...)module(...,_SU"BasePanel",_PS)WorldTeamProxy=_RM
-"worldTeam.WorldTeamProxy"function ctor(a,b,c)super.ctor(a)a.proxy=WorldTeamProxy:ins()a:regNote()a:initLayout()a:startTimer(
+"worldTeam.WorldTeamProxy"function ctor(a,b,c)super.ctor(a)a.proxy=WorldTeamProxy:ins()if not a.proxy.teamInfo then a:abortCtor()return end a:regNote()a:initLayout()a:startTimer(
 )end function initLayout(a)a.panel=g.baseJsonUI:new("UI_world_team_team_match")a:addWidget(a.panel)a.panel:addEvent(a:
 createEventTable())a.panel:addTouchBeginSoundMap(a:createTabSound())a.button_cancel=a.panel:getUIByName("Button_cancel")a.
 label_time=a.panel:getUIByName("Label_time")a.label_des2=a.panel:getUIByName("Label_des2")a.label_time:setText("0"..lang(
@@ -513,15 +513,15 @@ ignoreAnchorPointForPosition(false)a.headIcon:setAnchorPoint(ccp(0.5,0.5))a.imag
 function initLayout(a)a.panel=g.baseJsonUI:new("UI_world_team_rank_listview")a.label_rankNum=a.panel:getUIByName(
 "Label_rankNum")a.image_reward1=a.panel:getUIByName("Image_reward1")a.image_reward2=a.panel:getUIByName("Image_reward2")a.
 label_reward1=a.panel:getUIByName("Label_reward1")a.label_reward2=a.panel:getUIByName("Label_reward2")a.listView=
-ListViewWithBaseCellAdapter:new()a.listView:regCellCreater(a.cellCreater,a)a:initListView()local b=a.proxy.rankInfo["my_rank"
-]if(b>0)then a.label_rankNum:setText(b)local c=a.proxy:getCurrentReward(b)a.image_reward1:loadTexture(g.priceIconFactory:
+ListViewWithBaseCellAdapter:new()a.listView:regCellCreater(a.cellCreater,a)a:initListView()local b=(a.proxy.rankInfo and a.proxy.rankInfo["my_rank"
+])or 0 if(b>0)then a.label_rankNum:setText(b)local c=a.proxy:getCurrentReward(b)a.image_reward1:loadTexture(g.priceIconFactory:
 getPriceIconPath(c["gift_reward"][1][1],6))a.image_reward2:loadTexture(g.priceIconFactory:getPriceIconPath(c["gift_reward"][2
 ][1],6))a.label_reward1:setText(g.util.dealNumToWanStr(c["gift_reward"][1][3]))a.label_reward2:setText(g.util.
 dealNumToWanStr(c["gift_reward"][2][3]))else local d=a.proxy:getTargetReward(b)a.label_rankNum:setText(lang("world_team_2"))a
 .image_reward1:loadTexture(g.priceIconFactory:getPriceIconPath(d["gift_reward"][1][1],6))a.image_reward2:loadTexture(g.
 priceIconFactory:getPriceIconPath(d["gift_reward"][2][1],6))a.label_reward1:setText("0")a.label_reward2:setText("0")end end
 function initListView(a)a.cellClass=WorldTeamRankItem a.listView:regUI(a.panel:getUIByName("ListView_item"),nil,145,0,1,755)a
-.listView:resetData(a.proxy.rankInfo["rank_list"])end end)_R("game/modules/worldTeam/component/rank/WorldTeamRewardItem",
+.listView:resetData((a.proxy.rankInfo and a.proxy.rankInfo["rank_list"])or{})end end)_R("game/modules/worldTeam/component/rank/WorldTeamRewardItem",
 function(...)module(...,_SU"BaseListViewCell",_PS)function ctor(a,b)super.ctor(a,b)a:setSize(CCSize(755,168))a:init()end
 function init(a)a.panel=g.baseJsonUI:new("UI_world_team_rewardPre_item")a:addChild(a.panel)a.label_rank=a.panel:getUIByName(
 "Label_rank")a.listView=a.panel:getUIByName("ListView_rewards")end function setData(a,b)a.data=b local c=b["rank"]if(c[1]==c[
@@ -536,8 +536,8 @@ a.listView=ListViewWithBaseCellAdapter:new()a.listView:regCellCreater(a.cellCrea
 getUIByName("Image_reward1")a.image_reward2=a.panel:getUIByName("Image_reward2")a.label_reward1=a.panel:getUIByName(
 "Label_reward1")a.label_reward2=a.panel:getUIByName("Label_reward2")a.image_targetReward1=a.panel:getUIByName(
 "Image_targetReward1")a.image_targetReward2=a.panel:getUIByName("Image_targetReward2")a.label_targetReward1=a.panel:
-getUIByName("Label_targetReward1")a.label_targetReward2=a.panel:getUIByName("Label_targetReward2")local b=a.proxy.rankInfo[
-"my_rank"]local c=a.proxy:getTargetReward(b)a.label_rankNum_target:setText(c["rank"][2])a.image_targetReward1:loadTexture(g.
+getUIByName("Label_targetReward1")a.label_targetReward2=a.panel:getUIByName("Label_targetReward2")local b=(a.proxy.rankInfo and a.proxy.rankInfo[
+"my_rank"])or 0 local c=a.proxy:getTargetReward(b)a.label_rankNum_target:setText(c["rank"][2])a.image_targetReward1:loadTexture(g.
 priceIconFactory:getPriceIconPath(c["gift_reward"][1][1],6))a.image_targetReward2:loadTexture(g.priceIconFactory:
 getPriceIconPath(c["gift_reward"][2][1],6))a.label_targetReward1:setText(g.util.dealNumToWanStr(c["gift_reward"][1][3]))a.
 label_targetReward2:setText(g.util.dealNumToWanStr(c["gift_reward"][2][3]))if(b>0)then a.label_rankNum:setText(b)local d=a.
@@ -547,7 +547,7 @@ dealNumToWanStr(d["gift_reward"][1][3]))a.label_reward2:setText(g.util.dealNumTo
 label_rankNum:setText(lang("world_team_2"))a.image_reward1:loadTexture(g.priceIconFactory:getPriceIconPath(c["gift_reward"][1
 ][1],6))a.image_reward2:loadTexture(g.priceIconFactory:getPriceIconPath(c["gift_reward"][2][1],6))a.label_reward1:setText("0"
 )a.label_reward2:setText("0")end end function initListView(a)a.cellClass=WorldTeamRewardItem a.listView:regUI(a.panel:
-getUIByName("ListView_item"),nil,168,0,1,755)a.listView:resetData(a.proxy.reward_list)end end)_R(
+getUIByName("ListView_item"),nil,168,0,1,755)a.listView:resetData(a.proxy.reward_list or{})end end)_R(
 "game/modules/worldTeam/component/rank/WorldTeamTitleItem",function(...)module(...,_SU"BaseListViewCell",_PS)function ctor(a,
 b)super.ctor(a,b)a:setSize(CCSize(755,135))a:init()end function init(a)a.panel=g.baseJsonUI:new("UI_world_team_title_item")a:
 addChild(a.panel)a.label_title=a.panel:getUIByName("Label_title")a.label_affix=a.panel:getUIByName("Label_affix")a.

@@ -13,6 +13,9 @@ return _ins
 end
 function ctor(a)
 super.ctor(a)
+a._raffle_info={}
+a._cost_items={}
+a._cost_tips={}
 end
 function _moduleRequestMethodName(a)
 return g.netConst.CS_RAFFLE_GET_INFO
@@ -83,6 +86,7 @@ a:initCostTipsById(d)
 end
 end
 function initCostTipsById(a,b)
+a._cost_tips=a._cost_tips or{}
 local c=a:resetCostTipsById(b)
 if not a._cost_tips[RaffleConst.RAFFLE_SIGNAL]then
 a._cost_tips[RaffleConst.RAFFLE_SIGNAL]={}
@@ -98,6 +102,7 @@ a._cost_tips={}
 a._cost_items={}
 end
 function getCostTipsByIdAndType(a,b,c)
+a._cost_tips=a._cost_tips or{}
 if b and c then
 if not a._cost_tips[c]or not a._cost_tips[c][b]then
 a:initCostTipsById(b)

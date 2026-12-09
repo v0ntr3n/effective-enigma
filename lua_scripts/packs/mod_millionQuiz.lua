@@ -2,7 +2,7 @@ local _P=require("packs.init")local _R=_P.r local _B=_P.b local _PS=package.seea
 _P.rm local _RU=_P.ru _R("game/modules/millionQuiz/MillionQuizAnswerPanel",function(...)module(...,_SU"BasePanel",_PS)
 millionQuizData=g.mainData.millionQuizData millionQuizProxy=_RM("millionQuiz.MillionQuizProxy"):ins()UIEffectUtil=_RU
 "UIEffectUtil"FrameRate=UIEffectUtil.FrameRate LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"function ctor(a,b,c)super.ctor(a
-,b)a.choose=nil a:initPanel()end function initPanel(a)a.panel=g.baseJsonUI:new("UI_millionQuiz_answer")a:addWidget(a.panel)a:
+,b)if not millionQuizData.curQuestion then a:abortCtor()return end a.choose=nil a:initPanel()end function initPanel(a)a.panel=g.baseJsonUI:new("UI_millionQuiz_answer")a:addWidget(a.panel)a:
 loadRes()a:initComp()a:onGetMsg()a:regNote()a:resetUI()a:setDataToUI()end function initComp(a)a.answerComp={}a.answerPnl=a.
 panel:getUIByName("Panel_answer")a.restPnl=a.panel:getUIByName("Panel_rest")a.questionLab=a.panel:getUIByName(
 "Label_question")a.ansTime=a.panel:getUIByName("Label_answerTime")a.infoLab=a.panel:getUIByName("Label_remainInfo")a.
@@ -54,16 +54,14 @@ panel)a:loadRes()a:initComp()a:regNote()a:setDataToUI()end function initComp(a)a
 =a.panel:getUIByName("Button_ok")g.util.addLabelStrokeHex(a.panel:getUIByName("Label_title"),"000000",1)a.bigSpine=g.
 spineSpriteManager:getLihuiSprite(1293)a.spinePnl:addChild(a.bigSpine)a.btnArm=UIEffectUtil:playArmature("datijiesuanTX_ui",
 nil,ccp(0,0),0,a.confirmBtn)a.panel:addEvent(a:createTabEvent())a.panel:addTouchBeginSoundMap(a:createTabSound())end function
-setDataToUI(a)AudioEngine.playEffectByID(427)local b=millionQuizData.answers local c={["type"]=2,["fontSize"]=24,["isStroke"]
-=true,["StrokeSize"]=1,["StrokeColor"]=ccc3(0,0,0)}if b==millionQuizData.len then AudioEngine.playEffectByID(473)a.
+setDataToUI(a)AudioEngine.playEffectByID(427)local b=tonumber(millionQuizData.answers)or 0 local c={["type"]=2,["fontSize"]=24,["isStroke"]=true,["StrokeSize"]=1,["StrokeColor"]=ccc3(0,0,0)}if millionQuizData.len and b==millionQuizData.len then AudioEngine.playEffectByID(473)a.
 changjingArm=UIEffectUtil:playArmature("datijiesuanTX_changjing",nil,ccp(568,320),0,a.panel)local d=string.format(lang(
 "translate_1514"),b,millionQuizData.finalPeople)local e,f=g.richTextUtil:hypertextToTable(d)a.infoLab=g.richTextUtil:
 createRichTextFromTable(e,nil,c)else local h=string.format(lang("translate_1515"),b)local i,j=g.richTextUtil:
 hypertextToTable(h)a.infoLab=g.richTextUtil:createRichTextFromTable(i,nil,c)end a.resultPnl:addChild(a.infoLab)local k if b==
 millionQuizData.len then local l=millionQuizData.finalPeople local m=clone(g.databaseManager.millionQuizRewardReader:
 getRowById(b+1).reward,true)for n,o in ipairs(m)do o[3]=math.floor(o[3]/l)end k={}for p,q in ipairs(g.databaseManager.
-millionQuizRewardReader:getRowById(b).reward)do table.insert(k,q)end for r,s in ipairs(m)do table.insert(k,s)end else k=g.
-databaseManager.millionQuizRewardReader:getRowById(b).reward end for t,u in ipairs(k)do rewardIcon=g.priceIconFactory:
+millionQuizRewardReader:getRowById(b).reward)do table.insert(k,q)end for r,s in ipairs(m)do table.insert(k,s)end else local r=g.databaseManager.millionQuizRewardReader k=(b>0 and r:checkHasId(b)and r:getRowById(b).reward)or{}end for t,u in ipairs(k)do rewardIcon=g.priceIconFactory:
 createIconByTable(u,g.priceTypeConst.TYPE_5,true,g.priceTypeConst.TIPS_TYPE_CLICK,false,true,nil,g.soundConst.
 SOUND_CHAT_SEND_BTN)local v=g.priceIconFactory:getNameByTable(u)local w=g.priceIconFactory:getPriceQualityByTypeAndID(u[1],u[
 2])a.rewardLV:pushBackCustomItem(rewardIcon)end a.rewards=k local x=function(...)g.alertSuspend:showAlert(lang(

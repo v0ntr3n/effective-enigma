@@ -362,3 +362,69 @@ rank if d==8 then f=f+1 end a["_lblLevel"..d]:setText(string.format(lang("transl
 cost1=e["cost1_ma"]else cost1=e["cost1_yin"]end a["_lblItemName"..d]:setText(g.itemFactory_TM:getRecord(cost1[1][2]).name)a[
 "_lblNum"..d]:setText("×"..cost1[1][3])end local h=g.databaseManager.treasurePurpleGoldUpReader:getRowById(a.rank*8+8)a[
 "_lblItemName9"]:setText(g.itemFactory_TM:getRecord(h.cost2[1][2]).name)a["_lblNum9"]:setText("×"..h.cost2[1][3])end end)
+
+_R("game/game_TM/modules_TM/armPurpleGold/ArmPurpleGoldSuitPreviewPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+ArmPurpleGoldSuitTipsSkillItem = require("game.game_TM.modules_TM.armPurpleGold.component.ArmPurpleGoldSuitTipsSkillItem")
+ArmPurpleGoldSuitTipsAttrItem = require("game.game_TM.modules_TM.armPurpleGold.component.ArmPurpleGoldSuitTipsAttrItem")
+function ctor(self, options,args)
+super.ctor(self, options,args) if type(args)~="table"or not args.arm then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end
+self.arm = args.arm
+self:initLayout()
+self:setOutSideClose(true)
+self:initData()
+end
+function initLayout(self)
+self.panel = g.baseJsonUI:new("UI_arm_purpleGold_suit_preview")
+self:addWidget(self.panel)
+self.listView = self.panel:getUIByName("ListView_display")
+end
+function initData(self)
+local purpleGoldRecord = g.itemFactory_TM:getRecord(self.arm.dbItem.after_purpleGold or self.arm.dbItem.id)
+local formationArms = {}
+if self.arm.formationPos then
+local armInfo = g.mainData_TM.heroFormationData:getArmInfo(self.arm.formationPos)
+for i = 1,4 do
+local arm = armInfo:getArm(i)
+if arm then
+table.insert(formationArms,{dbItem=arm.dbItem})
+end
+end
+end
+local suitSkill = purpleGoldRecord.purpleGoldsuit_skill_id
+local suitAttr = purpleGoldRecord.purpleGoldsuit_base_id
+local suitSkillNum = 0
+local suitAttrNum = 0
+for k,v in ipairs(formationArms)do
+if v.dbItem.purpleGoldsuit_skill_id==suitSkill and v.dbItem.quality>=9 then
+suitSkillNum = suitSkillNum + 1
+end
+if v.dbItem.purpleGoldsuit_base_id==suitAttr and v.dbItem.quality>=9 then
+suitAttrNum = suitAttrNum + 1
+end
+end
+local record = g.databaseManager.suitReader:getRowById(suitSkill)
+local lock = record.lock_num
+local item = g.baseJsonUI:new("UI_arm_purpleGold_skill")
+self.listView:pushBackCustomItem(item)
+for k,v in ipairs(lock)do
+for kk,vv in ipairs(record["super_herogift"..k])do
+local item = ArmPurpleGoldSuitTipsSkillItem:new()
+item:setData({record=g.databaseManager.herogiftReader:getRowById(vv),isActivated = suitSkillNum >= v,suitNum = v})
+self.listView:pushBackCustomItem(item)
+end
+end
+local record = g.databaseManager.suitReader:getRowById(suitAttr)
+local lock = record.lock_num
+local attrs = {}
+for k,v in ipairs(lock)do
+attrs[v] = {record["astAttr"..k],record["super_astAttr"..k]}
+end
+item = ArmPurpleGoldSuitTipsAttrItem:new()
+item:setDataPreview(attrs,suitAttrNum,suitAttr)
+self.listView:pushBackCustomItem(item)
+end
+function getName(self)
+return g.panelNameConst_TM.armPurpleGoldSuitPreviewPanel
+end
+end)

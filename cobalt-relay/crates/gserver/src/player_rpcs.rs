@@ -1080,6 +1080,7 @@ fn match_quality_tier(m: &str) -> Option<(&'static QualityTierSpec, bool)> {
         .strip_prefix("forge.to")
         .or_else(|| m.strip_prefix("forge.oneKeyTo"))
         .or_else(|| m.strip_prefix("forge.choose"))
+        .or_else(|| m.strip_prefix("forge.change"))
         .or_else(|| m.strip_prefix("forge.add"))
         .or_else(|| m.strip_prefix("forge.reset"))
     {
@@ -1105,7 +1106,7 @@ fn apply_item_tier_promotion(
     m: &str,
     arg1_u32: u32,
 ) {
-    if m.starts_with("forge.choose") && m.contains("Route") {
+    if (m.starts_with("forge.choose") || m.starts_with("forge.change")) && m.contains("Route") {
         let rk = spec.route_key.unwrap_or("color_gold_route");
         it.va_item_text.insert(rk.into(), PlayerJson::from(arg1_u32.max(1)));
         return;
@@ -1248,6 +1249,7 @@ fn handle_quality_promotion(ctx: &mut RpcCtx<'_>, req: &RpcRequest, m: &str) -> 
     let is_gift_reset = m.contains("resetHero") && m.ends_with("Gift");
     let is_item_aux = is_forge_to
         && (m.starts_with("forge.choose")
+            || m.starts_with("forge.change")
             || m.starts_with("forge.add")
             || m.starts_with("forge.reset"));
     let arg1_u32 = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
@@ -2817,6 +2819,24 @@ pub fn try_handle_player_rpc(
             },
             |_, ()| Value::String("ok".into()),
         ),
+
+        "destiny.getDestinyInfo" | "newDestiny.getDestinyInfo" => ctx.read_profile(|p| {
+            let mut out: Vec<(String, Value)> = Vec::new();
+            if p.destiny > 0 {
+                out.push(("1".into(), Value::Int(p.destiny)));
+            }
+            Value::Array { dense: Vec::new(), assoc: out }
+        }),
+        "forge.oneKeyUpgradeStar"
+        | "exchange.quickComposeItemNormal"
+        | "bag.recvWareHouse"
+        | "collection.unlock"
+        | "collection.getScoreReward"
+        | "collection.getLikeReward"
+        | "collection.like"
+        | "heroTitle.equip"
+        | "heroTitle.equipAttr"
+        | "heroTitle.activate" => rpc_ok(Value::String("ok".into())),
 
         "destiny.addNode" | "destiny.oneKeyAddNode" | "newDestiny.addNode" => {
             let req_node = arg_i64(req, 0).unwrap_or(0).max(0) as i32;

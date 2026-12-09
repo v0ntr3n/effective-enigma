@@ -39,7 +39,7 @@ GodAnimalGuideUIAdapter resourcesUIMap={}resourcesUIMap[PAGE_INFO]={g.priceTypeC
 priceTypeConst.GOLD}resourcesUIMap[PAGE_STRENGTH]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}
 resourcesUIMap[PAGE_ADVANCE]={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}resourcesUIMap[PAGE_PROGRESS]
 ={g.priceTypeConst.FC,g.priceTypeConst.COPPER,g.priceTypeConst.GOLD}resourcesUIMap[PAGE_GUIDE]={g.priceTypeConst.FC,g.
-priceTypeConst.COPPER,g.priceTypeConst.GOLD}function ctor(a,b,c)super.ctor(a,b,c)a._resourcesUI=nil a.adapterInsMap={}a.item=
+priceTypeConst.COPPER,g.priceTypeConst.GOLD}function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._resourcesUI=nil a.adapterInsMap={}a.item=
 c.item a.page=c.page or PAGE_INFO a.type=c.type or TYPE_DEFAULT a.choose_type=c.choose_type or CHOOSE_FORMATION a.
 protection_id=c.protection_id a.is_other_view=c.is_other_view or false c.itemList=nil a:initQueue(c.itemList)a.formationProxy
 =FormationProxy:ins()a.godAnimalProxy=GodAnimalProxy:ins()a:dataReady()end _B(_M,"dataReady",3664)function initLayout(a)a.
@@ -471,7 +471,7 @@ a.arm,a.gift)a.labelLimit1Num:setText(d.."/"..c)if d>c then a.labelLimit1Num:set
 labelLimit1Num:setColor(ccc3(0x2f,0xf1,0x35))end end function getName(a)return g.panelNameConst.
 godAnimalColorGoldGiftDetailPanel end end)_R("game/modules/godAnimal/colorGold/GodAnimalColorGoldGiftPanel",function(...
 )module(...,_SU"BasePanel",_PS)GodAnimalProxy=_RM"godAnimal.GodAnimalProxy"FormationTipUtil=_RM
-"heroFormation.FormationTipUtil"_B(_M,"dispose",224)function ctor(a,b,c)super.ctor(a,b,c)a.arm=c[1]a.preview=c[2]a.proxy=
+"heroFormation.FormationTipUtil"_B(_M,"dispose",224)function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=c[1]a.preview=c[2]a.proxy=
 GodAnimalProxy:ins()a.indexTab=a.arm.dbItem.colorgift[a.preview or a.arm.colorGoldRoute]a:initLayout()end function
 initLayout(a)a.panel=g.baseJsonUI:new("UI_godAnimal_colorgold_gift")a:addWidget(a.panel)a.listView=a.panel:getUIByName(
 "ListView_85")a.labelPoint=a.panel:getUIByName("Label_giftpoint")a.panel:getUIByName("Panel_top"):setTouchEnabled(false)a.
@@ -1102,7 +1102,7 @@ setVisible(false)m:setVisible(false)end end end _B(_M,"getSkillDes",6262,"getSki
 BaseItemBigIcon=_RS"itemIcon.BaseItemBigIcon"GodAnimalProxy=_RM"godAnimal.GodAnimalProxy"GodAnimalDarkGoldUtil=_RM
 "godAnimal.darkGold.GodAnimalDarkGoldUtil"GodAnimalRedAndGoldItemSlot=_RM
 "godAnimal.upRedAndGold.component.GodAnimalRedAndGoldItemSlot"GodAnimalArmatureView=_RM
-"godAnimal.component.GodAnimalArmatureView"arm=nil function ctor(a,b,c)require"ui.BasePanel".ctor(a,b,c)a.arm=c[1]a.callback=
+"godAnimal.component.GodAnimalArmatureView"arm=nil function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end require"ui.BasePanel".ctor(a,b,c)a.arm=c[1]a.callback=
 c[2]a._proxy=GodAnimalProxy:ins()a:loadRes()a:initLayout()a:initData()a:regNote()a:panelReady()end _B(_M,"initSlot",4160)
 function getJsonName(a)return"UI_godAnimal_darkGold_main"end function getDarkGoldRankMax(a)local b=g.mainData.userdata.
 currentConfig.godAnimal_darkGold_number return b[1],b[2]end function getDarkGoldUpReader(a)return g.databaseManager.
@@ -1496,7 +1496,7 @@ assetManager:loadRes("common/zijin_mowangTX1")g.assetManager:loadRes("common/anj
 "common/zijin_baoshiTX")g.assetManager:removeRes("common/zijin_xuanwoTX")g.assetManager:removeRes("common/zijinpingTX_yan")g.
 assetManager:removeRes("common/zijin_mowangTX1")g.assetManager:removeRes("common/anjinTX_dianliang2")g.assetManager:
 removeRes("common/anjinTX_dianliang1")g.assetManager:removeRes("common/fushi_xin")end _B(_M,"removeLihuiSprite",4490)function
-ctor(a,b,c)super.ctor(a,b,c)a._proxy=GodAnimalProxy:ins()a:regNote()a:loadRes()a.arm=c[1]a.callback=c[2]or a.callback a:
+ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=GodAnimalProxy:ins()a:regNote()a:loadRes()a.arm=c[1]a.callback=c[2]or a.callback a:
 initLayout()a:initBottle()a:hideUI()a:panelReady()AudioEngine.setMusicVolume(0.35)end function initLayout(a)a._panel=g.
 baseJsonUI:new(a:getJsonName())a:addWidget(a._panel)a._panel:addEvent(a:createEventTable())a._panel:addTouchBeginSoundMap(a:
 createTabSound())a.panel_arm=a._panel:getUIByName("Panel_wujianglihui")a._lb_heroname=a._panel:getUIByName("Label_heroname")a
@@ -1662,7 +1662,7 @@ smokeScale*100<20 then a.smoke:setVisible(false)else a.smoke:setVisible(true)a.s
 smokeId.."_changtai",true)end end end UIEffectUtil:delayDoCallback(a.panel_bottle,30,b)end function getName(a)return g.
 panelNameConst.godAnimalPurpleGoldPanel end end)_R("game/modules/godAnimal/purpleGold/GodAnimalPurpleGoldRoutePanel",function
 (...)module(...,_SU"BasePanel",_PS)GodAnimalProxy=_RM"godAnimal.GodAnimalProxy"BaseItemBigIcon=_RS"itemIcon.BaseItemBigIcon"
-function ctor(a,b,c)super.ctor(a,b,c)a.brochure=c[1]a.cb=c[2]a.proxy=GodAnimalProxy:ins()a:initLayout()a:initRoutes()a:
+function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.brochure=c[1]a.cb=c[2]a.proxy=GodAnimalProxy:ins()a:initLayout()a:initRoutes()a:
 addArmBg()end function initLayout(a)a.panel=g.baseJsonUI:new("UI_godanimal_purpleGold_select")a:addWidget(a.panel)a.
 panelEffect=a.panel:getUIByName("Panel_effect")a._lb_heroname=a.panel:getUIByName("Label_jeweldes")a._lb_class=a.panel:
 getUIByName("Label_jewellevel")for b=1,3 do a["icon1"..b]=a.panel:getUIByName("Image_attack"..b)a["icon2"..b]=a.panel:
@@ -1772,7 +1772,7 @@ then a.labelLimit1:setVisible(false)a.labelLimit1Num:setVisible(false)return end
 labelLimit1Num:setColor(ccc3(0x2f,0xf1,0x35))end end function getName(a)return g.panelNameConst.
 godAnimalTrayGoldGiftDetailPanel end end)_R("game/modules/godAnimal/trayGold/GodAnimalTrayGoldGiftPanel",function(...)module(
 ...,_SU"BasePanel",_PS)GodAnimalProxy=_RM"godAnimal.GodAnimalProxy"FormationTipUtil=_RM"heroFormation.FormationTipUtil"_B(_M,
-"dispose",224)function ctor(a,b,c)super.ctor(a,b,c)a.arm=c[1]a.preview=c[2]a.proxy=GodAnimalProxy:ins()a.indexTab=a.arm.
+"dispose",224)function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.arm=c[1]a.preview=c[2]a.proxy=GodAnimalProxy:ins()a.indexTab=a.arm.
 dbItem.colorgift[a.preview or a.arm.trayGoldRoute]a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_godAnimal_traygold_gift")a:addWidget(a.panel)a.listView=a.panel:getUIByName("ListView_85")a.labelPoint=a.panel:
 getUIByName("Label_giftpoint")a.panel:getUIByName("Panel_top"):setTouchEnabled(false)a.panelGift=g.baseJsonUI:new(

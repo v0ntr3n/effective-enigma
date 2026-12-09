@@ -159,7 +159,7 @@ setScrollingMoveMultipleAngle(a,b,c)a._isScrollingMoveMultipleAngle=b a._scrolli
 function scorllToIndex(a,b,c)a._scrollToIndexEndCb=c local d=-(b-1)*a._angleGap+INIT_ANGLE if a:_motionToAngle(d)then a:
 _setCellMoveState()end end function jumpToIndex(a,b)a._baseAngle=-(b-1)*a._angleGap+INIT_ANGLE a:_refreshCellsStatus(
 true)end function getCellByIndex(a,b)if a._cells then return a._cells[b]end return nil end function regCb(a,b,c,d,e)a.
-_moveCb=b a._moveCbInstance=c a._moveEndCb=d a._moveEndCbInstance=e end function _setTouchLayer(a,b,c)a._touchRect=c a.
+_moveCb=b a._moveCbInstance=c a._moveEndCb=d a._moveEndCbInstance=e end function _setTouchLayer(a,b,c)c=type(c)=="table"and c or{0,0,0,0}a._touchRect=c a.
 _priority=b a._clickEventControllerLayer=CCLayerColor:create()a:addNode(a._clickEventControllerLayer)a.
 _clickEventControllerLayer:setTouchEnabled(true)a._clickEventControllerLayer:setTouchMode(kCCTouchesOneByOne)a.
 _clickEventControllerLayer:setPosition(ccp(-c[3],-c[2]))a._clickEventControllerLayer:setCascadeOpacityEnabled(true)a.
@@ -252,7 +252,7 @@ _effect_util then a._effect_util:dispose()a._effect_util=nil end if a._spine_bg 
 _spine_bg=nil a.select_level=nil a.is_level_up=nil a:removeLihuiSprite()if a.heroInfo and a.heroInfo["formationPos"]~=
 nil then sendNotification(g.noteConst.HERO_AWAKE_PANEL_CLOSE)end if a._dimMusicVolume then AudioEngine.setMusicVolume(1)
 end if a._invokeCallbackOnDispose and a.callback then a.callback()end super.dispose(a)end function ctor(a,b,c)super.
-ctor(a,b,c)a._proxy=a.HeroProxy:ins()a:regNote()a:loadRes()if a._argsIsTable then a.heroInfo=c[1]a.callback=c[2]or a.
+ctor(a,b,c)if type(c)~="table"or(a._argsIsTable and type(c[1])~="table")then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=a.HeroProxy:ins()a:regNote()a:loadRes()if a._argsIsTable then a.heroInfo=c[1]a.callback=c[2]or a.
 callback else a.heroInfo=c end a:initLayout()if a._hasBottle then a:initBottle()end a._effect_util=a.ArmSucessEffectUtil
 :new()a._effect_util:regPanel(a._panel)a:hideUI()if a._callPanelReady~=false then a:panelReady()end if a._dimMusicVolume
 then AudioEngine.setMusicVolume(0.35)end end function initLayout(a)a._panel=g.baseJsonUI:new(a:getJsonName())a:
@@ -453,7 +453,7 @@ _spine_bg:dispose()end a._spine_bg=nil a.select_level=nil a.is_level_up=nil a:re
 callback then a.callback()end super.dispose(a)end function clear(a)a:removeNote()a:removeRes()if a.armBg then a.armBg:
 dispose()a.armBg:removeFromParentAndCleanup(true)end a.armBg=nil if a._spine_bg then a._spine_bg:dispose()a._spine_bg:
 removeFromParentAndCleanup(true)end a._spine_bg=nil a.is_level_up=nil a.arm=nil a.callback=nil if a._canUpField then a[a
-._canUpField]=nil end super.clear(a)end function ctor(a,b,c)super.ctor(a,b,c)a._proxy=a:_getProxy()if a._tierMode==
+._canUpField]=nil end super.clear(a)end function ctor(a,b,c)super.ctor(a,b,c)if type(c)~="table"or type(c[1])~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=a:_getProxy()if a._tierMode==
 "dark_gold"then a.arm=c[1]a.callback=c[2]a:_preInitState(c)a:loadRes()a:initLayout()a:initData()a:regNote()if a.
 _useMasterLevel then a.master_level=a:getMasterLevel()end if a._callPanelReady~=false then a:panelReady()end return end
 a:regNote()a:loadRes()a.arm=c[1]a.callback=c[2]or a.callback a:initLayout()if a._hasBottle then a:initBottle()end if a.
@@ -758,7 +758,7 @@ resList for c=1,#b do g.assetManager:loadRes(b[c])end end function removeRes(a)l
 g.assetManager:removeRes(b[c])end end function removeLihuiSprite(a)if a.armBg then a.armBg:dispose()if a.armBg:
 getParent()then a.armBg:removeFromParentAndCleanup(true)end a.armBg=nil end if a.armature then a.armature:dispose()if a.
 armature:getParent()then a.armature:removeFromParentAndCleanup(true)end a.armature=nil end end function ctor(a,b,c)super
-.ctor(a,b,c)local d=a._tierCfg a._proxy=a[d.proxyDepField]:ins()a:regNote()a:loadRes()a.arm=c[1]a.callback=c[2]or a.
+.ctor(a,b,c)if type(c)~="table"or type(c[1])~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end local d=a._tierCfg a._proxy=a[d.proxyDepField]:ins()a:regNote()a:loadRes()a.arm=c[1]a.callback=c[2]or a.
 callback a:initLayout()a._effect_util=a.ArmSucessEffectUtil:new()a._effect_util:regPanel(a._panel)a:hideUI()a:
 panelReady()end function initLayout(a)local b=a._tierCfg local c=a.UIEffectUtil or UIEffectUtil a._panel=g.baseJsonUI:
 new(a:getJsonName())a:addWidget(a._panel)a._panel:addEvent(a:createEventTable())a._panel:addTouchBeginSoundMap(a:

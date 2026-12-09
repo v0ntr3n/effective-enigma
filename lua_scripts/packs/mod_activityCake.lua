@@ -27,7 +27,7 @@ function(...)module(...,_SU"BasePanel",_PS)LessTimeLabelAdapter=_RU"LessTimeLabe
 "activityCake.ActivityCakeProxy"UIEffectUtil=_RU"UIEffectUtil"function ctor(a,b)super.ctor(a,b)a._proxy=CakeProxy:ins()a.
 _cakeFinish=false a._proxy:checkDataAvialable(function()a:initLayout()end)g.assetManager:loadRes("common/baoxiangTX_A_1")g.
 assetManager:loadRes("common/zhounianqing_sanzaichunqiuTX")g.assetManager:loadRes("common/zhounianqingTX_anniu")end function
-initLayout(a)a._panel=g.baseJsonUI:new("UI_activity_cake_main")a:addWidget(a._panel)a._labelTime=a._panel:getUIByName(
+initLayout(a)a._panel=g.baseJsonUI:new("UI_activity_cake_main")a:addWidget(a._panel)local iht=a._panel:getWidgetByName("Image_huodongtiao")if iht and iht.setScale9Enabled then iht:setScale9Enabled(true)end a._labelTime=a._panel:getUIByName(
 "Label_num_3")a._labelWeightSelf=a._panel:getUIByName("Label_num_1")a._labelWeightWorld=a._panel:getUIByName("Label_num_2")a.
 _progressBar=a._panel:getUIByName("ProgressBar")a._buttonExit=a._panel:getUIByName("Button_exit")a._button_press=a._panel:
 getUIByName("Button_press")a._buttonCake={}a._imageCake={}a._panelCake={}a._availableCake={}a._labelWeight={}a._dontclick={}a
@@ -112,7 +112,7 @@ _icon:removeFromParentAndCleanup(true)a._icon=nil end a._icon=g.priceIconFactory
 true,g.priceTypeConst.TIPS_TYPE_CLICK,true,true)a._icon:setPosition(ccp(a._icon:getPositionX()+5,a._icon:getPositionY()+2))a:
 addChild(a._icon)end end)_R("game/modules/activityCake/ActivityCakeRewardPreviewPanel",function(...)module(...,_SU"BasePanel"
 ,_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ActivityCakeRewardPreviewCell=_RM
-"activityCake.ActivityCakeRewardPreviewCell"function ctor(a,b)super.ctor(a,b)a:initLayout()a:setOutSideClose(true)end
+"activityCake.ActivityCakeRewardPreviewCell"function ctor(a,b)super.ctor(a,b)if not g.mainData.activityCakeData:getDb()then a:abortCtor()return end a:initLayout()a:setOutSideClose(true)end
 function getName(a)return g.panelNameConst.activityCakeRewardPreviewPanel end function initLayout(a)a._panel=g.baseJsonUI:
 new("UI_activity_cake_reward")a:addWidget(a._panel)a._listView=a._panel:getUIByName("ListView_reward")a._listViewAdapter=
 ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a._listView,nil,168,0,1,755,0)a._listViewAdapter:regCellCreater(a.
@@ -124,7 +124,7 @@ lang("translate_2249"),items=b.reward3}for d=1,g.mainData.activityCakeData.WORLD
 "translate_2250"),b.weight_number[d]>=1000 and tostring(b.weight_number[d]/1000)..lang("translate_2251")or b.weight_number[d]
 ),items=b["weight_reward"..d]}end a._listViewAdapter:resetData(c)end end)_R(
 "game/modules/activityCake/ActivityCakeWoldRewardPanel",function(...)module(...,_SM"actNewYear.ActNewYearRewardPanel",_PS)
-CakeProxy=_RM"activityCake.ActivityCakeProxy"function ctor(a,b,c)super.ctor(a,b,c)a._proxy=CakeProxy:ins()a:resetlayout()end
+CakeProxy=_RM"activityCake.ActivityCakeProxy"function ctor(a,b,c)super.ctor(a,b,c)if a._closedDuringCtor or not a.panel then return end a._proxy=CakeProxy:ins()a:resetlayout()end
 function resetlayout(a)a.Label_tips1=a.panel:getUIByName("Label_tips1")a.Label_tips2=a.panel:getUIByName("Label_tips2")a.
 Label_reward_title=a.panel:getUIByName("Label_reward_title")a.Label_tips1:setText(lang("translate_2255"))a.Label_tips2:
 setText(lang("translate_2256"))a.Label_reward_title:setText(lang("ui_9"))a.Label_score:setText("1000")local b=a.Label_score:
@@ -137,3 +137,207 @@ weight_number[a.id],b,"=====ActivityCakeWoldRewardPanel==========")if a._db.weig
 setTouchEnabled(false)g.util:shader(a.Button_gain,1)else a.Button_gain:setTouchEnabled(true)g.util:shader(a.Button_gain,0)end
 end function _getReward(a)if a.reward and g.util:checkBagsFullByRewards(a.reward)then return end if a.cbFun then a.cbFun()end
 a:close()end function getName(a,b,...)return g.panelNameConst.activityCakeWoldRewardPanel end end)
+
+_R("game/modules/activityCake/ActivityCakeWoldRewardNewPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+CakeProxy = require("game.modules.activityCake.ActivityCakeProxy")
+ListViewWithBaseCellAdapter = require("ui.ListViewWithBaseCellAdapter")
+ActivityCakeRewardPreviewItem = require("game.modules.activityCake.ActivityCakeRewardPreviewItem")
+function ctor(self,options, data)
+super.ctor(self,options, data) if type(data)~="table"or type(data["info"])~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end
+self.type = data["type"]
+self.info = data["info"]
+self.id = data["info"]["id"]
+self.score = data["info"]["score"]
+self.reward = data["info"]["reward"]
+self.cbFun = data["cb"]
+self._proxy = CakeProxy:ins()
+self:_initlayout()
+self:_initList()
+self:setOutSideClose(true)
+end
+function _initlayout( self )
+self.panel = g.baseJsonUI:new("UI_activity_cake_weight_reward")
+self:addWidget(self.panel)
+self.ListView_list = self.panel:getUIByName("ListView_show")
+self._lable_score = self.panel:getUIByName("Label_score")
+self._button_gain = self.panel:getUIByName("Button_gain")
+self.panel:addEvent(self:_createEventTab())
+self.panel:addTouchBeginSoundMap(self:_creatEventSoundTb())
+self._lable_score:setText(self.score)
+end
+function _initList(self)
+self._listViewAdapter = ListViewWithBaseCellAdapter:new()
+self._listViewAdapter:regUI(self.ListView_list, ActivityCakeRewardPreviewItem, 100, 5, 1, 100, 0)
+self._listViewAdapter:resetData(self.reward)
+self.listX = self.ListView_list:getPositionX()
+self:setListViewPos(self.reward)
+end
+function setListViewPos(self,data)
+if #data < 6 then
+self.ListView_list:setPositionX(self.listX + (self.ListView_list:getSize().width - 100 * #data - 5*(#data-1))/2 )
+self.panel:getUIByName("ListView_show"):setTouchEnabled(false)
+else
+self.ListView_list:setPositionX(self.listX)
+self.panel:getUIByName("ListView_show"):setTouchEnabled(true)
+end
+end
+function _creatEventSoundTb(self)
+local tab = {}
+tab["Button_gain"] = g.soundConst.SOUND_UI_NORMAL_CLICK
+return tab
+end
+function _createEventTab(self)
+local table = {}
+table["Button_gain"] = function () self:_getAward() end
+return table
+end
+function _getAward( self )
+if self.reward and g.util:checkBagsFullByRewards(self.reward) then
+return
+end
+if self.cbFun then self.cbFun() end
+self:close()
+end
+function getName(self)
+return g.panelNameConst.activityCakeWoldRewardNewPanel
+end
+function dispose(self)
+super.dispose(self)
+end
+end)
+_R("game/modules/activityCake/BatchBuyAndUsePanel",function(...)
+module(... , seeall("ui.BasePanel") , package.seeall)
+ListViewWithBaseCellAdapter = require("ui.ListViewWithBaseCellAdapter")
+ActivityCakeRewardPreviewCell = require("game.modules.activityCake.ActivityCakeRewardPreviewCell")
+CakeProxy = require("game.modules.activityCake.ActivityCakeProxy")
+function ctor(self,options,args)
+	super.ctor(self,options)
+if type(args)~="table"then self:abortCtor()return end
+	self._proxy = CakeProxy:ins()
+	self:_initData(args)
+	self:initLayout()
+	self:setOutSideClose(true)
+end
+function getName(self)
+	return g.panelNameConst.batchBuyAndUsePanel
+end
+function initLayout(self)
+	self._panel = g.baseJsonUI:new("UI_activity_cake_buy")
+	self:addWidget(self._panel)
+	self._labelTitle = self._panel:getUIByName("Label_title")
+	self._labelName = self._panel:getUIByName("Label_name")
+	self._labelOwnNum = self._panel:getUIByName("Label_ownNum")
+	self._labelNum = self._panel:getUIByName("Label_num")
+	self._labelCostNum = self._panel:getUIByName("Label_costNum")
+	self._icon = self._panel:getUIByName("Image_icon")
+	self._iconCream = self._panel:getUIByName("Image_cream")
+	self._iconSmall = self._panel:getUIByName("Image_gold")
+	self._tick = self._panel:getUIByName("Image_16")
+	self._labelUse = self._panel:getUIByName("Label_todayNum")
+	self._panel:addEvent(self:_createEventTab())
+    self._panel:addTouchBeginSoundMap(self:_createTabSound())
+    local ownNum = g.mainData.bagData:getNumByTempId(self._itemTid)
+	self._labelOwnNum:setText(ownNum)
+	self:_refreshView()
+	if self._title then self._labelTitle:setText(self._title) end
+	if self._name then self._labelTitle:setText(self._name) end
+	if self._useText then self._labelUse:setText(self._useText) end
+	self._iconSmall:loadTexture(g.priceIconFactory:getPriceIconPath(self._costType))
+	local icon = g.priceIconFactory:createIconByTable({4,self._itemTid,1},g.priceTypeConst.TYPE_5,true)
+    self._icon:addChild(icon)
+    self._iconCream:setVisible(false)
+end
+function _refreshView(self)
+	self._labelNum:setText(self._num)
+	self._totalCost = self._num*self._price
+	self._labelCostNum:setText(self._totalCost)
+	local isEnough = g.spendManager:checkIsEnoughByInfo(self._costType,self._totalCost,false)
+	if isEnough then
+		self._labelCostNum:setColor(ccc3(255,255,255))
+	else
+		self._labelCostNum:setColor(ccc3(255,0,0))
+	end
+end
+function _createEventTab(self)
+	local tab ={}
+	tab.Button_reduce10=function ()
+		self._num = self._num - 10
+		if self._num < 1 then
+			self._num = 1
+		end
+		self:_refreshView()
+	end
+	tab.Button_reduce=function ()
+		if self._num > 1 then
+			self._num = self._num -1
+		end
+		self:_refreshView()
+	end
+	tab.Button_add=function ()
+		if not self._maxNum or self._num < self._maxNum then
+			self._num = self._num +1
+		end
+		self:_refreshView()
+	end
+	tab.Button_add10=function ()
+		self._num = self._num +10
+		if self._maxNum and self._num > self._maxNum then
+			self._num = self._maxNum
+		end
+		if self._num < 1 then
+			self._num =1
+		end
+		self:_refreshView()
+	end
+	tab.Image_bg_choose=function ()
+		self._ticked = not self._ticked
+		self._tick:setVisible(self._ticked)
+	end
+	tab.Button_confirm=function ()
+		local isEnough = g.spendManager:checkIsEnoughByInfo(self._costType,self._totalCost,false)
+		if isEnough then
+			if type(self._cb)=="function" then
+			  g.spendManager:spendByInfo(self._costType,self._totalCost)
+				self._cb({num=self._num,flag=self._ticked})
+			end
+			self:close()
+		else
+			g.alertSuspend:showAlert(lang("translate_2254"))
+		end
+	end
+	tab.Button_cancel=function ()
+		self:close()
+	end
+	return tab
+end
+function _createTabSound(self)
+	local tab ={}
+	tab.Button_reduce10 = g.soundConst.SOUND_UI_NORMAL_CLICK
+	tab.Button_reduce = g.soundConst.SOUND_UI_NORMAL_CLICK
+	tab.Button_add = g.soundConst.SOUND_UI_NORMAL_CLICK
+	tab.Button_add10 = g.soundConst.SOUND_UI_NORMAL_CLICK
+	tab.Image_bg_choose = g.soundConst.SOUND_UI_NORMAL_CLICK
+	tab.Button_confirm = g.soundConst.SOUND_UI_NORMAL_CLICK
+	tab.Button_cancel = g.soundConst.SOUND_UI_NORMAL_CLICK
+	return tab
+end
+function dispose(self)
+	super.dispose(self)
+end
+function _initData(self,args)
+	self._num = 1
+	self._ticked = true
+	self._costType = args.costType or g.priceTypeConst.GOLD
+	self._price = args.price or 0
+	self._title = args.title
+	self._name = args.name
+	self._itemTid = args.itemTid or g.mainData.activityCakeData:getCreamTid() or 14191
+	self._maxNum = args.maxNum
+	if self._maxNum and self._maxNum < 1 then
+		self._maxNum = nil
+	end
+	self._useText = args.useText
+	self._cb = args.callback
+end
+end)

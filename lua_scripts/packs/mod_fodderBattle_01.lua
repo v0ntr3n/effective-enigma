@@ -385,10 +385,7 @@ tonumber(b)})end function sendGuildPromotedList(a,b)g.network:sendMsg(g.netConst
 mainData.superMapFodderData:setPromotedList(a)b()end,{})end _B(_M,"getOnHookInfo",6397,"getOnHookSortData",5977)function
 isSign(a)return g.mainData.superMapFodderData:getIsSign()end function checkNotHasEndInfo(a)return g.util:tableIsNil(g.
 mainData.superMapFodderData.endInfo)end function canJoin(a)return g.mainData.superMapFodderData:canJoin()end function
-resetTaskData(a)if SuperMapTimeUtil:isFodderOpen()then g.mainData.superMapFodderTaskData:updateTaskData()end end function
-openMapLegionInfo(a,b,c)g.network:sendMsg(g.netConst.CS_FODDERBATTLE_GET_SCHEDULE_GUILDINFO,function(a,c)if a.err~="close"
-then local d={}d.guild_name=b.name d.fight_force=b.fight_force d.guild_sid=b.server d.guild_icon=b.icon d.rank=b.rank d.
-legionInfo=a g.moduleManager.open(g.panelNameConst.superMapFodderBattleLegionInfoPanel,d)end end,{b.cg_id})end function
+resetTaskData(a)if SuperMapTimeUtil:isFodderOpen()then g.mainData.superMapFodderTaskData:updateTaskData()end end function openMapLegionInfo(a,b,c)if type(b)~="table"then return end g.network:sendMsg(g.netConst.CS_FODDERBATTLE_GET_SCHEDULE_GUILDINFO,function(a,c)if type(a)=="table"and a.err~="close"then local d={}d.guild_name=b.guild_name or b.name or""d.fight_force=tonumber(b.fight_force)or 0 d.guild_sid=tonumber(b.guild_sid or b.server)or 1 d.guild_icon=b.guild_icon or b.icon or 1 d.rank=b.rank or 0 d.legionInfo=a g.moduleManager.open(g.panelNameConst.superMapFodderBattleLegionInfoPanel,d)end end,{b.cross_guild_id or b.cg_id or 1})end function
 getGuildBattleLog(a,b,c,d)local e=function(c,d)if c.err==0 then a.RivalUserList=c.ret["RivalUserList"]a.GuildUserList=c.ret[
 "GuildUserList"]b(c,d)else g.moduleManager.close(g.panelNameConst.superMapFodderBattleEnterReportTeamPanel)end end g.network:
 sendMsg(g.netConst.CS_CC_GET_BATTLE_LOG_FODDER_OTHER,e,{c,d})end _B(_M,"setPersonFightInfoData",7009,
@@ -396,8 +393,8 @@ sendMsg(g.netConst.CS_CC_GET_BATTLE_LOG_FODDER_OTHER,e,{c,d})end _B(_M,"setPerso
 "game/modules/fodderBattle/enterView/SuperMapEnterReportTeamPanel",function(...)module(...,_SU"BasePanel",_PS)
 SuperMapEnterProxy=_RM"fodderBattle.enterView.SuperMapEnterProxy"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
 SuperMapTimeUtil=_RM"fodderBattle.enterView.SuperMapTimeUtil"SuperMapFightReportTeamCell=_RM
-"fodderBattle.enterView.cell.SuperMapEnterReportTeamCell"_B(_M,"dispose",1271)function ctor(a,b,c)local d=SuperMapTimeUtil:
-getCurPhases().phases local e=c.round or d super.ctor(a)a._proxy=SuperMapEnterProxy:ins()local f=function(b,c)a:initLayout()a
+"fodderBattle.enterView.cell.SuperMapEnterReportTeamCell"_B(_M,"dispose",1271)function ctor(a,b,c)super.ctor(a)if type(c)~="table"then a:abortCtor()return end local curP=SuperMapTimeUtil:
+getCurPhases()local d=curP and curP.phases local e=c.round or d if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=SuperMapEnterProxy:ins()local f=function(b,c)a:initLayout()a
 :initlist()a:setOutSideClose(true)a:resetData(b["ret"])end a._proxy:getGuildBattleLog(f,c.guildId,c.round)end _B(_M,
 "initLayout",5361,"initlist",4835,"cellBenefitCreater",4095,"resetList",1800,"resetData",6806,"getUserKillNum",5283,
 "userExListSort",6214,"createTabEvent",533,"createTabSound",37)function getName(a)return g.panelNameConst.
@@ -409,11 +406,10 @@ ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"SuperMapFightReportP
 return g.panelNameConst.superMapFodderBattleEnterReportPersonPanel end end)_R(
 "game/modules/fodderBattle/enterView/SuperMapLegionInfoPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"SuperMapLegionInfocell=_RM
-"fodderBattle.enterView.cell.SuperMapLegionInfocell"SuperMapFodderConst=_RC"SuperMapFodderConst"function ctor(a,b,c)super.
-ctor(a,b)a.data=c a:dataReady()end _B(_M,"getProxy",242,"dataReady",1287)function initlayout(a)a.layout=g.baseJsonUI:new(
+"fodderBattle.enterView.cell.SuperMapLegionInfocell"SuperMapFodderConst=_RC"SuperMapFodderConst"function ctor(a,b,c)super.ctor(a,b)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.data=c a:dataReady()end _B(_M,"getProxy",242,"dataReady",1287)function initlayout(a)a.layout=g.baseJsonUI:new(
 "UI_clanContend_paihang_juntuan_xiangqing_fb")a:addWidget(a.layout)local b=a.layout:getUIByName("Label_name_zhi")b:setText(a.
 data.guild_name)local c=a.layout:getUIByName("Label_zhanli_zhi")c:setText(g.util.dealNumToWanStr(tonumber(a.data.fight_force)
-))local d=a.layout:getUIByName("Label_qufu")d:setText(string.format("[s%d]",a.data.guild_sid%10000))local e=a.layout:
+))local d=a.layout:getUIByName("Label_qufu")d:setText(string.format("[s%d]",(tonumber(a.data.guild_sid)or 1)%10000))local e=a.layout:
 getUIByName("Image_juntuan_tx")local f=a.data.guild_icon or 0 local h=g.databaseManager.clanIconReader:getIconPathById(f)e:
 loadTexture(h)a.ListView_player=a.layout:getUIByName("ListView_juntuan_chengyuan")a._listViewPlayerAdapter=
 ListViewWithBaseCellAdapter:new()a._listViewPlayerAdapter:regUI(a.ListView_player,SuperMapLegionInfocell,80,10,1,400,0)local

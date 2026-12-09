@@ -94,7 +94,7 @@ priceTypeConst.ITEM,a._id))a:_refreshNumLbl()local d=a._proxy:getMakeYuanxiaoSpe
 end _B(_M,"dipose",2941)end)_R("game/modules/activityYuanXiao/ActivityYuanxiaoMakePanel",function(...)module(...,_SU
 "BasePanel",_PS)ActivityYuanxiaoMakeItem=_RM"activityYuanXiao.ActivityYuanxiaoMakeItem"ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"ActivityYuanxiaoProxy=_RM"activityYuanXiao.ActivityYuanxiaoProxy"function ctor(a,b,c)super.ctor(
-a,b)a._proxy=ActivityYuanxiaoProxy:ins()a._data=c.data a._proxy:setMakeType(a._data.id)a:_initLayout()a:_refreshLayout()a:
+a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=ActivityYuanxiaoProxy:ins()a._data=c.data a._proxy:setMakeType(a._data.id)a:_initLayout()a:_refreshLayout()a:
 setOutSideClose(true)end function _initLayout(a)a._layout=g.baseJsonUI:new("UI_activity_yuanxiao_makeBg")a:addWidget(a.
 _layout)a._layout:addEvent(a:_createEvents())a._listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.
 _layout:getUIByName("ListView_item"),ActivityYuanxiaoMakeItem,160,5)a._titleLbl=a._layout:getUIByName("Label_title")a.
@@ -116,8 +116,8 @@ ActivityYuanxiaoListItem=_RM"activityYuanXiao.ActivityYuanxiaoListItem"ActivityY
 "activityYuanXiao.ActivityYuanxiaoHistoryListItem"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"
 ActivityYuanxiaoProxy=_RM"activityYuanXiao.ActivityYuanxiaoProxy"ActivityYuanxiaoMsgProxy=_RM
 "activityYuanXiao.ActivityYuanxiaoMsgProxy"LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"ACT_YUANXIAO=1 ACT_SHENGDAN=2
-function ctor(a,b,c)super.ctor(a,b)a._proxy=ActivityYuanxiaoProxy:ins()a._msgProxy=ActivityYuanxiaoMsgProxy:ins()a.config=g.
-festivalManager:getDb(g.festivalConst.ACTIVITY_FESTIVAL_YUANXIAO):getRowById(1)a:loadRes()a:_initLayout()a:_refreshLayout()a:
+function ctor(a,b,c)super.ctor(a,b)a._proxy=ActivityYuanxiaoProxy:ins()a._msgProxy=ActivityYuanxiaoMsgProxy:ins()local db=g.
+festivalManager:getDb(g.festivalConst.ACTIVITY_FESTIVAL_YUANXIAO)if not db then a:abortCtor()return end a.config=db:getRowById(1)a:loadRes()a:_initLayout()a:_refreshLayout()a:
 _initRedPoint()a:_redPointChange()a._msgProxy:checkGetMsg(a._initMsg,a)g.mainData.actYuanxiaoData:bindSetter(
 "rechargeRedPoint",a._redPointChange,a)end function loadRes(a)if a.config.actType==ACT_YUANXIAO then g.assetManager:loadRes(
 "common/zhongqiuTX_cj")g.assetManager:loadRes("common/zhongqiuTX_hhyy")elseif a.config.actType==ACT_SHENGDAN then g.
@@ -193,7 +193,7 @@ _yuanxiaoType=b end function getLessMakeNumByTid(a,b)local c=g.databaseManager.a
 if c==0 then return 99999999 end return c-g.mainData.actYuanxiaoData:getMakeNumByTid(b)end _B(_M,"doCallBack",1266)function
 getCurrentScore(a)return g.mainData.actYuanxiaoData:getScore()end _B(_M,"ins",951)end)_R(
 "game/modules/activityYuanXiao/ActivityYuanxiaoRewardPanel",function(...)module(...,_SU"BasePanel",_PS)DropItemCell=_RM
-"copy.common.DropItemCell"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"function ctor(a,b,c)super.ctor(a)a.
+"copy.common.DropItemCell"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.
 _title=c.title or lang("translate_2083")a._tips1=c.tips1 or lang("translate_2084")a._data=c a:_initLayout()a:setOutSideClose(
 true)end function _initLayout(a)a._panel=g.baseJsonUI:new("UI_cuplicateBoxReward")a:addWidget(a._panel)a._panel:addEvent(a:
 _createEventTab())a._panel:addTouchBeginSoundMap(a:_createTabSound())a._listViewWithBaseCellAdapter=

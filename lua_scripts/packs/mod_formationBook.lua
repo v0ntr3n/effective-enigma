@@ -30,7 +30,7 @@ ipairs(a.item_list)do d:showSelectImage(c==b)end end function showEquipImage(a)f
 showEquipImage()end end function refreshOpenState(a)for b,c in ipairs(a.item_list)do c:refreshOpenState()end end end)_R(
 "game/modules/formationBook/FormationBookLevelUpPanel",function(...)module(...,_SU"BasePanel",_PS)FormationBookItemGroup=_RM
 "formationBook.FormationBookItemGroup"FormationBookAttrCell=_RM"formationBook.FormationBookAttrCell"FormationProxy=_RM
-"formation.FormationProxy"ArmSucessEffectUtil=_RM"arm.ArmSucessEffectUtil"function ctor(a,b,c)super.ctor(a,b)a.default_index=
+"formation.FormationProxy"ArmSucessEffectUtil=_RM"arm.ArmSucessEffectUtil"function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.default_index=
 c["index"]a.callback=c["callback"]a.proxy=FormationProxy:ins()a:addNoter()a:initLayout()a:updateMaster()end _B(_M,"addNoter",
 1429,"removeNoter",841,"bagUpdate",181)function clear(a)a:removeNoter()if(a.callback)then a.callback()end a:clearEffectUtil()
 super.clear(a)end function initEffectUtil(a)a._effect_util=ArmSucessEffectUtil:new()a._effect_util:regPanel(a.panel)end _B(_M
@@ -108,7 +108,7 @@ local m={}m["level_min"]=i m["level"]=l m["attr"]=h["attrs_per"][k]m["icon"]=h["
 "FormationBookMasterItem")if d==nil then d=FormationBookMasterItem:new()d:setCellType("FormationBookMasterItem")end return d
 end function getName(a)return g.panelNameConst.formationBookMasterPanel end end)_R(
 "game/modules/formationBook/FormationBookOneKeyLevelUpPanel",function(...)module(...,_SU"BasePanel",_PS)FormationProxy=_RM
-"formation.FormationProxy"function ctor(a,b,c)super.ctor(a,b)a.select_book_id=c["id"]a.callback=c["callback"]a.record=g.
+"formation.FormationProxy"function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.select_book_id=c["id"]a.callback=c["callback"]a.record=g.
 databaseManager.formationBookReader:getRowById(a.select_book_id)a.record_lv=g.databaseManager.formationBookLvUpReader:
 getRowById(a.record["level_cost_ID"])a.level=g.mainData.heroFormationData.formationBookInfo:getLevel(a.select_book_id)a.proxy
 =FormationProxy:ins()a:initLayout()a.add_level=1 a:updateAddLevel()a:setOutSideClose(true)end function initLayout(a)a.panel=g
@@ -139,7 +139,7 @@ a.add_level+d break end end end if(a:checkAddLevelCost(c)==false)then return end
 onButtonConfirm(a)local b=function()a.callback(a.add_level)a:close()end a.proxy:sendFormationBookLevelUp(a.select_book_id,a.
 add_level,b)end function getName(a)return g.panelNameConst.formationBookOneKeyLevelUpPanel end end)_R(
 "game/modules/formationBook/FormationBookResetPanel",function(...)module(...,_SU"BasePanel",_PS)TemplateItem=_RS
-"item.TemplateItem"FormationProxy=_RM"formation.FormationProxy"function ctor(a,b,c)super.ctor(a,b)a.proxy=FormationProxy:ins(
+"item.TemplateItem"FormationProxy=_RM"formation.FormationProxy"function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=FormationProxy:ins(
 )a.select_book_id=c["id"]a.callback=c["callback"]a.record=g.databaseManager.formationBookReader:getRowById(a.select_book_id)a
 .level=g.mainData.heroFormationData.formationBookInfo:getLevel(a.select_book_id)a:initLayout()end function initLayout(a)a.
 panel=g.baseJsonUI:new("UI_lineUp_confirm")a:addWidget(a.panel)a.label_tips=a.panel:getUIByName("Label_tips2")a.label_goldNum

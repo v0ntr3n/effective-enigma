@@ -32,7 +32,7 @@ local c=string.format("%s%s.png",g.resPathConst.Icon,b)a.iconRTPath=ImageView:cr
 list_show,StrengthenPowerBtn,90,0,1,90,0)end _B(_M,"selectedIndex",932)function run(a)a.itemBtns=a.proxy:getPanelBtnList()or{}a.
 _listViewAdapter:resetData(a.itemBtns)if#a.itemBtns==0 then return end
 local b,c=a:selectActivityItem(a.initId,a.itemBtns)if b and c then a:selectedIndex(b)a:setItem(c)end end
-_B(_M,"selectActivityItem",4731,"refreshItem",3858,"setItem",7052,"createTabEvent",2621,"createTabSound",1938,"backPanel",
+function setItem(a,b)local fn=require("packs.init").S[7052]fn(a,b)if a.curItem and a.curItem.panel and a.curItem.panel.getWidgetByName then local tw=a.curItem.panel:getWidgetByName("Image_title")if tw and tw.setScale9Enabled then tw:setScale9Enabled(true)end end end _B(_M,"selectActivityItem",4731,"refreshItem",3858,"createTabEvent",2621,"createTabSound",1938,"backPanel",
 2080)function getName(a)return g.panelNameConst.strengthenPowerPanel end function dispose(a)a.proxy=nil for b,c in pairs(a.
 activityPanels or{})do if c then c:dispose()c:removeFromParentAndCleanup(true)c=nil end end if a._resourcesUI then a._resourcesUI:dispose()end a:removeNoter(
 )if a._listViewAdapter then a._listViewAdapter:dispose()end a:removeTitle()super.dispose(a)end end)_R("game/modules/strengthenPower/StrengthenPowerProxy",

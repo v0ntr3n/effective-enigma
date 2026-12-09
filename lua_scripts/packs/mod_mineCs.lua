@@ -16,7 +16,7 @@ function getName(a)return g.panelNameConst.mineCsEnemyPanel end _B(_M,"setTouchP
 enemyLVA then a.enemyLVA:dispose()end MineCsProxy._mainData.enemyData=nil super.clear(a)end end)_R(
 "game/modules/mineCs/MineCsGuildSearchPanel",function(...)module(...,_SU"BasePanel",_PS)MineCsProxy=_RM("mineCs.MineCsProxy")
 :ins()ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"MineGuildSearchItem=_RM
-"mineCs.component.MineCsGuildSearchItem"TabButtonList=_RU"TabButtonList"function ctor(a,b,c)super.ctor(a,b)a.initField=
+"mineCs.component.MineCsGuildSearchItem"TabButtonList=_RU"TabButtonList"function ctor(a,b,c)super.ctor(a,b)if not MineCsProxy._tmpData or not MineCsProxy._tmpData.pos then a:abortCtor()return end a.initField=
 MineCsProxy._tmpData.pos[1]MineCsProxy:getGuildMine(a.initField,function()a:initPanel()end)end function initPanel(a)a.panel=g
 .baseJsonUI:new("UI_mineCs_guildSearchPanel")a:addWidget(a.panel)a:initComp()a:setOutSideClose(true)end function initComp(a)
 local b=a.panel:getUIByName("ListView_guildMine")b:setDirection(SCROLLVIEW_DIR_VERTICAL)b:setTouchEnabled(true)b:
@@ -28,7 +28,7 @@ clear(a)MineCsProxy._tmpData.guildMine={}if a.guildMineLVA then a.guildMineLVA:d
 ResourcesFreeCombineUI=_RM"uiModule.ResourcesFreeCombineUI"LessTimeLabelAdapter=_RU"LessTimeLabelAdapter"ProgressBarWithUI=
 _RU"progressBar.ProgressBarWithUI"MINESTATE_CAPTURE=MineCsProxy.MINESTATE_CAPTURE MINESTATE_SETTLE=MineCsProxy.
 MINESTATE_SETTLE MINESTATE_NONE=MineCsProxy.MINESTATE_NONE POSCONST={{x=-116,y=-50},{x=74,y=-50},{x=264,y=-50},}function
-ctor(a,b,c)super.ctor(a,b)a.initData=c MineCsProxy._tmpData.pos[3]=c.position a:initPanel()a:setOutSideClose(true)end
+ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.initData=c MineCsProxy._tmpData.pos[3]=c.position a:initPanel()a:setOutSideClose(true)end
 function initPanel(a)a.panel=g.baseJsonUI:new("UI_mineCs_detailPanel")regNotification(g.noteConst.MINECS_REFRESH_PROP_PANEL,
 function(a)a:refreshData(a.initData)end,a)a:addWidget(a.panel)a:initComp()end function initComp(a)a._resourcesUI=
 ResourcesFreeCombineUI:new()a:addChild(a._resourcesUI)a._resourcesUI:regInfo()local b=a.initData local c=MineCsProxy.

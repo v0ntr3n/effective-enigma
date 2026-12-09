@@ -135,7 +135,7 @@ end local d=g.util:getColorBgPathByQuality(c)local e=ImageView:create()e:setAnch
 "progressBar.ProgressBarWithUI"TabButtonList=_RU"TabButtonList"TAG_GUIDE=101 _panelJsonName="UI_mythicalAnimal_info"
 _isFragmentMode=false _infoBtnTag=102 _infoBtnField="bt_godAnimalInfo"_posPanelNodeName="Panel_mythicalAnimal"
 _posPanelField="panel_godAnimalPos"_infoPanelField="panel_godAnimal"_armatureField="godAnimalArmatrueView"_starNum=0
-_nameExtraStroke=nil _panelNameKey=nil function ctor(a,b,c)super.ctor(a,b,c)a:regNote()local d=a:_parseArgs(c)a:
+_nameExtraStroke=nil _panelNameKey=nil function ctor(a,b,c)super.ctor(a,b,c)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:regNote()local d=a:_parseArgs(c)if not d then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:
 _initLayout(d)end function _parseArgs(a,b)a._isNotOpenOtherModule=b.isNotOpenOtherModule return b end _B(_M,"regNote",
 3483,"removeNote",2825,"closePanel",143,"_loadAnimalData",36,"_getAnimalDbItem",7)function _getGuideDbItem(a)return a:
 _getAnimalDbItem()end function _getFragmentCountAndTid(a)local b=a:_getGuideDbItem()return b.frag_count,b.id end _B(_M,
@@ -234,7 +234,7 @@ copyInfoDataController=BaseEquipFragmentTipsPanel.copyInfoDataController LinkDto
 checkCopyData=BaseEquipFragmentTipsPanel.checkCopyData checkStronghLink=BaseEquipFragmentTipsPanel.checkStronghLink
 sortCopy=BaseEquipFragmentTipsPanel.sortCopy _isSimpleTidWrapper=false _hasBagGuideNote=true _wrapperDataKey="data"
 _wrapperOutSideClose=false _panelNameKey=nil _isFragmentMode=false _panelJsonName="UI_Godarm_fragmentInfo"
-_guideCellPoolType="GodFragmentGuideCell"_guideCellClassKey="GodFragmentGuideCell"function ctor(a,b,c)super.ctor(a,b,c)
+_guideCellPoolType="GodFragmentGuideCell"_guideCellClassKey="GodFragmentGuideCell"function ctor(a,b,c)super.ctor(a,b,c)if type(c)~="table"or(a._isSimpleTidWrapper and not c.tid)then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end
 if a._hasBagGuideNote then a:regNote()end if a._isSimpleTidWrapper then a._tid=c.tid a:_initLayout(a._tid)else a:
 _parsePopArgs(c)a:_initLayout()a:playGodSound()end end function _parsePopArgs(a,b)a._isNotOpenOtherModule=b.
 isNotOpenOtherModule end function regNote(a)if a._isSimpleTidWrapper then regNotification(g.noteConst.BAG_GUIDE_CLOSE,a.
@@ -711,7 +711,7 @@ function(...)module(...,_SU"itemsTipsUI.awakeFragment.components.AwakeFragmentGu
 "itemsTipsUI.soul.components.HeroFragmentJiBanPanel"HeroAttrUIAdapter=_RM
 "heroFormation.component.attr.HeroAttrUIAdapter"BaseCountryIcon=_RS"icon.BaseCountryIcon"BaseCareerIcon=_RS
 "icon.BaseCareerIcon"TAG_HERO=101 TAG_GET=102 TAG_JIBAN=103 _B(_M,"_baseHeroCtor",1528,"_baseHeroDispose",224)function
-ctor(a,b,c)a:_baseHeroCtor(b,c)a:regNote()a._hid=c.hid a._isNotOpenOtherModule=c.isNotOpenOtherModule a:_initLayout(a.
+ctor(a,b,c)if type(c)~="table"or not c.hid then super.ctor(a,b)a:close()return end a:_baseHeroCtor(b,c)a:regNote()a._hid=c.hid a._isNotOpenOtherModule=c.isNotOpenOtherModule a:_initLayout(a.
 _hid)a:playHeroSound()sendNotification(g.noteConst.NOTE_RAFFLE_END_STOP_AUDIO)end function regNote(a)local b=a:
 getNoteConst().BAG_GUIDE_CLOSE if not hasNotification(b,a)then regNotification(b,a.closePanel,a)end end function
 removeNote(a)local b=a:getNoteConst().BAG_GUIDE_CLOSE if hasNotification(b,a)then removeNotification(b,a)end end
@@ -804,7 +804,7 @@ getPositionX(),a.img_icon:getPositionY()))a:addChild(a.itemIcon)local c,d=a:_res
 priceIconFactory,g.databaseManager,false)a.lb_name:setText(c)a.lb_name:setColor(ccc3(g.qualityColourConst.
 getColourByQualityId(d)))else a:removeChild(a.itemIcon)a.itemIcon=nil a:addItemIcon(b)end end end)_R(
 "ui/itemsTipsUI/item/ItemChooseTips",function(...)module(...,_SU"BasePanel",_PS)ListViewWithBaseCellAdapter=_RU
-"ListViewWithBaseCellAdapter"ItemChooseCell=_RU"itemsTipsUI.item.ItemChooseCell"function ctor(a,b,c)super.ctor(a,b,c)a:
+"ListViewWithBaseCellAdapter"ItemChooseCell=_RU"itemsTipsUI.item.ItemChooseCell"function ctor(a,b,c)super.ctor(a,b,c)if type(c)~="table"or not c.dbItem then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:
 _initLayout(c)a._item=c end function _initLayout(a,b)a.panel=g.baseJsonUI:new("UI_Bag_ItemChoosePreview")a.lb_info=a.
 panel:getUIByName("Label_info")a.lb_title=a.panel:getUIByName("Label_title")a.listview=a.panel:getUIByName(
 "ListView_show")a:addWidget(a.panel)a:setOutSideClose(true)a._listViewAdapter=ListViewWithBaseCellAdapter:new()a.
@@ -865,7 +865,7 @@ return a.PetAdvanceStarView:new()end function _createArmatureView(a)return a.Pet
 _createGuideAdapter(a)return a.PetGuideUIAdapter:new()end function _createInfoAdapter(a)return a.PetInfoUIAdapter:new()
 end end)_R("ui/itemsTipsUI/soul/HeroFragmentTips",function(...)module(...,_SU"itemsTipsUI.hero.HeroInfoTips",_PS)_data=
 nil heroDbItem=nil _panelJsonName="UI_Bag_heroFragmentInfoPanel"ProgressBarWithUI=_RU"progressBar.ProgressBarWithUI"
-HeroFragmentGuidePanel=_RU"itemsTipsUI.soul.components.HeroFragmentGuidePanel"function ctor(a,b,c)a:_baseHeroCtor(b,c)a:
+HeroFragmentGuidePanel=_RU"itemsTipsUI.soul.components.HeroFragmentGuidePanel"function ctor(a,b,c)if type(c)~="table"or not c.item then super.ctor(a,b)a:close()return end a:_baseHeroCtor(b,c)a:
 regNote()a:_initLayout(c)a:playHeroSound()end function _initOwnProgress(a)a.bar=a.ProgressBarWithUI:new(a.panel:
 getUIByName("ProgressBar_bar"))end function _initLayout(a,b)a:_bindHeroCommonWidgets()a._data=b.item a.
 _isNotOpenOtherModule=b.isNotOpenOtherModule a.heroDbItem=a:getDbManager().heroReader:getRowById(a._data.dbItem.
@@ -929,7 +929,7 @@ arm=n})end table.insert(d,k.name)end end end end)_R("ui/itemsTipsUI/spirit/Spiri
 "itemsTipsUI.spirit.components.SpiritDetailInfo"ArmFragmentDetailCell=_RU
 "itemsTipsUI.armFragment.components.ArmFragmentDetailCell"HeroConst=_RC"HeroConst"SpiritGoldInfo=_RM
 "armGold.component.SpiritGoldAttrItem"SpiritDarkGoldInfo=_RM"armDarkGold.component.SpiritDarkGoldAttrItem"
-SpiritPurpleGoldInfo=_RM"armPurpleGold.component.SpiritPurpleGoldAttrItem"function ctor(a,b,c)super.ctor(a,b,c)a._tid=c.
+SpiritPurpleGoldInfo=_RM"armPurpleGold.component.SpiritPurpleGoldAttrItem"function ctor(a,b,c)super.ctor(a,b,c)if type(c)~="table"or not c.tid then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._tid=c.
 tid a._item=TemplateItem:new()a._item:initData(a._tid,1)a:_initLayout()end function _initLayout(a)a.panel=g.baseJsonUI:
 new("UI_spirit_Info")a.lb_name=a.panel:getUIByName("Label_name")a.listview=a.panel:getUIByName("ListView_show")a.
 panel_bigIcon=a.panel:getUIByName("Panel_bigIcon")a.bt_spirit=a.panel:getUIByName("Button_spirit")a.lb_type=a.panel:
@@ -977,3 +977,56 @@ databaseManager.affixReader:getRowById(b)["display_name"]..":")if e then f:setTe
 databaseManager.affixReader:getRowById(b)["display_name"]..":")h:setText(c)else h:setText(g.databaseManager.affixReader:
 getShowValue(b,c))end end local i=Layout:create()i:setSize(CCSizeMake(200,30))i:addChild(f)h:setPositionX(140)i:
 addChild(h)return i end end)
+
+_R("ui/fashionTipsUI/FashionTipsPanel",function(...)
+module(... , seeall("ui.BasePanel") , package.seeall)
+function ctor(self,options,arge)
+super.ctor(self,options,arge) if type(arge)~="table"or not arge.fashionId then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end
+self.data = arge
+self:initlayout()
+self:setData(arge)
+self:setOutSideClose(true)
+end
+function initlayout(self)
+self._layout  = g.baseJsonUI:new("UI_Tips_Item")
+self._img_icon =  self._layout:getUIByName("Image_icon")
+self._lb_name =  self._layout:getUIByName("Label_name")
+self._lb_own =  self._layout:getUIByName("Label_own")
+self._lb_num =  self._layout:getUIByName("Label_ownNum")
+self._lb_info =  self._layout:getUIByName("Label_describe")
+self._lb_title = self._layout:getUIByName("Label_title")
+self._lb_title:setText(lang("translate_635"))
+self:addChild(self._layout)
+self._layout:setTouchEnabled(false)
+end
+function setData(self,data)
+self:setItemInfo(data)
+self:addItemIcon(data)
+end
+function setItemInfo(self,data)
+self.record = g.databaseManager.fashionReader:getRowById(data.fashionId)
+self._lb_name:setText(self.record["name"])
+self._lb_info:setText(self.record["intro"])
+local num = 0
+if g.mainData.userdata.dress_info[data.fashionId] ~= nil then
+num = 1
+end
+self._lb_num:setText(num)
+self._lb_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(self.record["quality"])))
+end
+function addItemIcon(self,data)
+if self.itemIcon == nil then
+self.itemIcon = g.priceIconFactory:createIconById(g.priceTypeConst.FASHION,data.fashionId,1,g.priceTypeConst.TYPE_5,false)
+self._img_icon:addChild(self.itemIcon)
+else
+self._img_icon:removeChild(self.itemIcon)
+self.itemIcon = nil
+self:addItemIcon(data)
+end
+end
+function getName(self)
+return g.panelNameConst.fashionTipsPanel
+end
+function dispose(self)
+end
+end)

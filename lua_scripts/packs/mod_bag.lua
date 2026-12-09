@@ -1015,7 +1015,7 @@ end _B(_M,"addItemIcon",6808,"setSelected",2,"cancelSelected",2,"dispose",3147)e
 "game/modules/bag/components/bagFragmentSell/BagFragmentSellPanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"BagConsts=_RM"bag.BagConst.BagConsts"BagFragmentSellCell=_RM
 "bag.components.bagFragmentSell.BagFragmentSellCell"BagFragmentSellProxy=_RM
-"bag.components.bagFragmentSell.BagFragmentSellProxy"function ctor(a,b,c)super.ctor(a,b,c)a.proxy=BagFragmentSellProxy:ins()a
+"bag.components.bagFragmentSell.BagFragmentSellProxy"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=BagFragmentSellProxy:ins()a
 ._index=c.index a.proxy:checkDataAvialable(function(...)a:dataReady()end)end function dataReady(a)a.proxy.currentClass=a.
 _index a:regNote()a:setBind()a:_initLayout()end _B(_M,"setBind",2,"unBind",2)function regNote(a)regNotification(g.noteConst.
 BAG_SELLCELL_SELECTED,a.updateLayout,a)regNotification(g.noteConst.BAG_DATA_CHANGE,a._initData,a)end function removeNote(a)if
@@ -1099,10 +1099,10 @@ copyInfoDataController=_RM("copy.copyPanel.CopyInfoDataController"):ins()HeroLeg
 ,3482,"removeNote",2825,"_initLayout",8023,"createTabEvent",6340,"createTabSound",3378)function _initData(a)local b=nil local
 c=nil if type(a._data)=="table"then if a._type=="item"then b=a._data.dbItem.id c=a._data.dbItem a:checkCopyHeroLegendData(c,
 function()a:checkCopyData(c,function()if a.panel then a:setItemInfo(a._data)end end)a._stronghLink=c.strongh_link end)else
-end else if a._type=="item"then b=a._data c=g.itemFactory:getRecord(a._data)a:checkCopyHeroLegendData(c,function()a:
+end else if a._type=="item"then b=a._data c=g.itemFactory:getRecord(a._data)if not c then a:close()return end a:checkCopyHeroLegendData(c,function()a:
 checkCopyData(c,function()if a.panel then a:setItemInfoById(a._data)end end)a._stronghLink=c.strongh_link end)elseif a._type
-=="res"then c=g.databaseManager.priceIconReader:getRowById(a._data)a:checkCopyHeroLegendData(c,function()a:checkCopyData(c,
-function()if a.panel then a:setResInfoById(a._data)end end)end)else c=g.databaseManager.heroReader:getRowById(a._data)a:
+=="res"then c=g.databaseManager.priceIconReader:getRowById(a._data)if not c then a:close()return end a:checkCopyHeroLegendData(c,function()a:checkCopyData(c,
+function()if a.panel then a:setResInfoById(a._data)end end)end)else c=g.databaseManager.heroReader:getRowById(a._data)if not c then a:close()return end a:
 checkCopyHeroLegendData(c,function()a:checkCopyData(c,function()if a.panel then a:setHeroInfoById(a._data)end end)end)end end
 a:_setItemId(b,c)end _B(_M,"_setItemId",6954,"setItemInfo",7853,"setItemInfoById",7871,"setResInfoById",6668,
 "setHeroInfoById",6711,"checkCopyHeroLegendData",6456,"checkCopyData",6458,"checkStronghLink",7698,"sortCopy",7014,
@@ -1162,7 +1162,7 @@ itemIcon=nil a.imageIsHave=nil a:addItemIcon(b)end end _B(_M,"setSelected",2,"ca
 "game/modules/bag/components/bagItemChoose/BagItemChoosePanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"BagChooseCell=_RM"bag.components.bagItemChoose.BagChooseCell"
 BagChooseProxy=_RM"bag.components.bagItemChoose.BagChooseProxy"PageNavigator=_RU"PageNavigatorUI"USEMAX=99999 function ctor(a
-,b,c)super.ctor(a,b,c)a.proxy=a.BagChooseProxy:ins()a._data=c.data a._id=c.id a._sureCb=c.sureCb a._num=c.num or 1 a.
+,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=a.BagChooseProxy:ins()a._data=c.data a._id=c.id a._sureCb=c.sureCb a._num=c.num or 1 a.
 select_max_num=c.select_max_num a.flag=c.flag a:init()a:addNoter()end function init(a)a.panel=g.baseJsonUI:new(
 "UI_Bag_ItemChoose")a.listview=a.panel:getUIByName("ListView_show")a.bt=a.panel:getUIByName("Button_confirm")a.lb_nums=a.
 panel:getUIByName("Label_num")a:addWidget(a.panel)a.bt:enableTitleStroke(ccc3(0x5c,0x33,0x20),1,true)a._pageNavigator=
@@ -1272,7 +1272,7 @@ getColourByQualityId(g.priceIconFactory:getPriceQualityByTypeAndID(a._item[1],a.
 )_R("game/modules/bag/components/itemGroupChoosePanel/ItemGroupChoosePanel",function(...)module(...,_SU"BasePanel",_PS)
 ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ItemGroupChooseCell=_RM
 "bag.components.itemGroupChoosePanel.ItemGroupChooseCell"ItemGroupChooseFromCell=_RM
-"bag.components.itemGroupChoosePanel.ItemGroupChooseFromCell"function ctor(a,b,c)super.ctor(a,b)a.result=c.result and clone(c
+"bag.components.itemGroupChoosePanel.ItemGroupChooseFromCell"function ctor(a,b,c)super.ctor(a,b) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.result=c.result and clone(c
 .result)or{}a.rewards=c.rewards or{}a.limits=c.limits or{}a._cb=c.cb a._chosenId=c.id or 1 a.title=c.title or lang("ui_236")a
 .des=c.des or lang("ui_237")a:initLayout()a:setOutSideClose(true)regNotification(g.noteConst.NOTE_ITEM_GROUP_CHOOSE_SELECT,a.
 onItemChosen,a)end function getName(a)return g.panelNameConst.itemGroupChoosePanel end function initLayout(a)a._panel=g.
@@ -1297,3 +1297,172 @@ _listViewAdapter:getCellByCellTypeFromPool("ItemGroupChooseCell")if d~=nil then 
 setCellType("ItemGroupChooseCell")return d end function _cellCreater2(a,b,c)local d=a._listViewAdapterFrom:
 getCellByCellTypeFromPool("ItemGroupChooseFromCell")if d~=nil then return d end d=ItemGroupChooseFromCell:new()d:setCellType(
 "ItemGroupChooseFromCell")return d end _B(_M,"onItemChosen",7194,"dispose",1748)end)
+
+_R("game/modules/bag/components/bagArmTip/BagArmTipPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+ArmInfoPanel = require("ui.itemsTipsUI.arm.ArmInfoPanel")
+function ctor(self, options, ...)
+super.ctor(self,options,...)
+local arg = {...} if type(arg[1])~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end
+self:_initLayout(arg[1])
+end
+function _initLayout(self,item)
+self.panel  = g.baseJsonUI:new("UI_Tips_ArmTipsPanel")
+self.panel_show = self.panel:getUIByName("Panel_show")
+self:addWidget(self.panel)
+self.panel:addEvent(self:createTabEvent())
+self.panel:addTouchBeginSoundMap(self:createTabSound())
+local size = self.panel:getSize()
+self.panel:setPosition(ccp((g.config.fixSize.width-size.width) * 0.5, (g.config.fixSize.height-size.height) * 0.5))
+self.panelArmInfo = ArmInfoPanel:new({data = item , closeCb = self.close ,closeCbParam = self})
+self.panel_show:addChild(self.panelArmInfo)
+end
+function setTitleName(self,type)
+if type == g.itemConsts.ITEM_TYPE_ARM then
+self.lb_title:setText(lang("zyl_bag_18"))
+elseif type == g.itemConsts.ITEM_TYPE_TREASURE then
+self.lb_title:setText(lang("zyl_bag_19"))
+end
+end
+function createTabEvent(self)
+local tab = {}
+tab["Button_return"] = function() self:close() end
+return tab
+end
+function createTabSound(self)
+local tab = {}
+tab["Button_return"] =  g.soundConst.SOUND_UI_NORMAL_CLOSE
+return tab
+end
+function dispose(self)
+self.panelArmInfo:removeRes()
+super.dispose(self)
+end
+function getName(self)
+return g.panelNameConst.bagArmTipPanel
+end
+end)
+
+_R("game/modules/bag/components/bagAwakeTip/BagAwakeTipPanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+AwakeInfoPanel = require("ui.itemsTipsUI.awake.AwakeInfoPanel")
+function ctor(self, options, ...)
+super.ctor(self,options,...)
+local arg = {...} if type(arg[1])~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end
+self:_initLayout(arg[1])
+end
+function _initLayout(self,item)
+self.panel  = g.baseJsonUI:new("UI_privateTreasure_infoBg")
+self.panel_show = self.panel:getUIByName("Panel_show")
+self:addWidget(self.panel)
+self.panel:addEvent(self:createTabEvent())
+self.panel:addTouchBeginSoundMap(self:createTabSound())
+local size = self.panel:getSize()
+self.panel:setPosition(ccp((g.config.fixSize.width-size.width) * 0.5, (g.config.fixSize.height-size.height) * 0.5))
+self.panelArmInfo = AwakeInfoPanel:new({data = item , closeCb = self.close ,closeCbParam = self})
+self.panel_show:addChild(self.panelArmInfo)
+end
+function createTabEvent(self)
+local tab = {}
+tab["Button_return"] = function() self:close() end
+return tab
+end
+function createTabSound(self)
+local tab = {}
+tab["Button_return"] =  g.soundConst.SOUND_UI_NORMAL_CLOSE
+return tab
+end
+function dispose(self)
+super.dispose(self)
+end
+function getName(self)
+return g.panelNameConst.bagAwakeTipPanel
+end
+end)
+
+_R("game/modules/bag/components/bagItemBatchUse/BagItemBatchUsePanel",function(...)
+module( ... , seeall("ui.BasePanel") , package.seeall)
+PageNavigator = require("ui.PageNavigatorUI")
+BaseItemIcon = require("game.struct.itemIcon.BaseItemIcon")
+BagItemProxy = require("game.modules.bag.bagItem.BagItemProxy")
+USEMAX = 50
+function ctor(self,options,...)
+super.ctor(self,options,...)
+self.proxy = BagItemProxy:ins()
+local arg = {...} if type(arg[1])~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end
+self._data = arg[1]
+self:init()
+end
+function init(self)
+self.panel  = g.baseJsonUI:new("UI_Bag_ItemUsePanel")
+self.img_icon =  self.panel:getUIByName("Image_icon")
+self.lb_name =  self.panel:getUIByName("Label_name")
+self.lb_have =  self.panel:getUIByName("Label_ownNum")
+self.lb_nums =  self.panel:getUIByName("Label_num")
+self.bt_use = self.panel:getUIByName("Button_use")
+self.bt_use:enableTitleStroke(ccc3(0x5c, 0x33, 0x20), 1, true)
+g.util.addLabelStroke(self.lb_name, ccc3(0, 0, 0))
+self:addWidget(self.panel)
+self:setOutSideClose(true)
+self._pageNavigator = PageNavigator:new()
+self._pageNavigator:regUI(self.panel:getUIByName("Button_reduce"),self.panel:getUIByName("Button_add"),self.lb_nums,true,g.soundConst.SOUND_BAG_OPEN_GRID_BTN)
+self.panel:addEvent(self:createTabEvent())
+self.panel:addTouchBeginSoundMap(self:createTabSound())
+self:setItemInfo(self._data)
+end
+function setItemInfo(self,iteminfo)
+self:addItemIcon(iteminfo)
+self.lb_name:setText(iteminfo.dbItem.name)
+self.lb_name:setColor(ccc3(g.qualityColourConst.getColourByQualityId(iteminfo.dbItem.quality)))
+self.lb_have:setText(iteminfo.num)
+self._pageNavigator:regPageInfo(iteminfo.num <= USEMAX and iteminfo.num or USEMAX,1)
+end
+function addItemIcon(self,itemInfo)
+if self.itemIcon == nil then
+self.itemIcon = BaseItemIcon:new()
+self.itemIcon:setItemInfo(itemInfo,g.itemIconSizeTypeConst.ITEM_ICON_TYPE_100)
+self.img_icon:addChild(self.itemIcon)
+else
+self.img_icon:removeChild(self.itemIcon)
+self.itemIcon = nil
+self:addItemIcon(itemInfo)
+end
+end
+function addTen(self)
+self._pageNavigator:setCurrentPage(self._pageNavigator:getCurrentPage() + 10)
+end
+function reduceTen(self)
+self._pageNavigator:setCurrentPage(self._pageNavigator:getCurrentPage() - 10)
+end
+function createTabEvent(self)
+local tab = {}
+tab["Button_use"] = function() self:useItem() end
+tab["Button_add10"] = function(...)  self:addTen() end
+tab["Button_reduce10"] = function(...) self:reduceTen() end
+return tab
+end
+function createTabSound(self)
+local tab = {}
+tab["Button_use"] = g.soundConst.SOUND_UI_NORMAL_CLICK
+tab["Button_add10"] = g.soundConst.SOUND_BAG_OPEN_GRID_BTN
+tab["Button_reduce10"] = g.soundConst.SOUND_BAG_OPEN_GRID_BTN
+return tab
+end
+function useItem(self)
+local currentNum = self._pageNavigator:getCurrentPage()
+if currentNum <= USEMAX then
+self.proxy:useGoods(self._data.id,currentNum,{},true)
+else
+Logger.showFatal("超出最大使用量")
+end
+self:close()
+end
+function dispose(self)
+self.proxy = nil
+self._pageNavigator = nil
+super.dispose(self)
+end
+function getName(self)
+return g.panelNameConst.bagItemBatchUsePanel
+end
+end)

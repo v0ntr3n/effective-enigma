@@ -356,7 +356,7 @@ _RC"SwapConst"SwapCountryProxy=_RM"swapCountry.SwapCountryProxy"ListViewWithTitl
 "swapCountry.component.SwapCountryReviewTitleCell"ListViewTitleDto=_RS"ListViewTitleDto"UIEffectUtil=_RU"UIEffectUtil"
 TemplateItem=_RS"item.TemplateItem"HeroConst=_RC"HeroConst"function dispose(a)a._left_country=nil a._right_country=nil a.
 _button_type=nil a._is_send=nil a._proxy=nil if a._list_adapter then a._list_adapter:dispose()end a._list_adapter=nil super.
-dispose(a)end function ctor(a,b,c)super.ctor(a)c=c or{}a._left_country=c["left_country"]a._right_country=c["right_country"]a.
+dispose(a)end function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end c=c or{}a._left_country=c["left_country"]a._right_country=c["right_country"]a.
 _button_type=c["button_type"]a._proxy=SwapCountryProxy:ins()a:dataReady()end function dataReady(a)a:initLayout()a:setBlackBg(
 )a:initListView()a:initCountryIcon()end function initLayout(a)a._panel=g.baseJsonUI:new("UI_replaceCountry_scan")a:addWidget(
 a._panel)a._panel:addTouchBeginSoundMap(a:createTabSound())a._panel:addEvent(a:createEventTable())a._panel_left=a._panel:

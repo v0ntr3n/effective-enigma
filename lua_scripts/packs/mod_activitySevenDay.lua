@@ -266,7 +266,7 @@ _listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.lis
 "game/modules/actSevenDayTwo/preview/ActSevenDayTwoPreviewItemCell")_R(
 "game/modules/activitySevenDay/preview/ActSevenDayPreviewPanel",function(...)module(...,_SU"BasePanel",_PS)
 ActSevenDayPreviewCell=_RM"activitySevenDay.preview.ActSevenDayPreviewCell"ListViewWithBaseCellAdapter=_RU
-"ListViewWithBaseCellAdapter"function ctor(a,b,c)a:initlayout()a:setData(c)end _B(_M,"initlayout",6745)function initList(a)a.
+"ListViewWithBaseCellAdapter"function ctor(a,b,c) super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a:initlayout()a:setData(c)end _B(_M,"initlayout",6745)function initList(a)a.
 _listViewAdapter=ListViewWithBaseCellAdapter:new()a._listViewAdapter:regUI(a.listView_preview,ActSevenDayPreviewCell,180,5,1,
 490,0)end function setData(a,b)local c=g.databaseManager.activityOpenCarnival:getRowById(b["day"])local d={}d[1]={title=lang(
 "actSevenDay_2"),reward=c["daily_award"]}d[2]={title=lang("actSevenDay_3"),reward=c["task_preview"]}d[3]={title=lang(

@@ -137,7 +137,7 @@ SOUND_UI_NORMAL_CLICK b["Image_bg2"]=g.soundConst.SOUND_UI_NORMAL_CLICK return b
 "BasePanel",_PS)TopKingIntegralIcon=_RM"topKing.item.TopKingIntegralIcon"UIEffectUtil=require"ui.UIEffectUtil"GRADE_UP_ARM=
 "duanweishengjiTX_ui"GRADE_DOWN_ARM="duanweijiangjiTX_ui"GUANGLUN_ARM="duanweishengjiTX_guanglun"STAR_SHOW_ARM=
 "duanweishengjiTX_zaxing"BAND_FLASH_1="jinjiechenggong_hengfuguangTX_1"BAND_FLASH_2="jinjiechenggong_hengfuguangTX_2"function
-ctor(a,b,c)super.ctor(a,b)a.grade=c a:loadRes()a:initPanel()a:setDataToUI()a:startMotion()end function initPanel(a)a:
+ctor(a,b,c)super.ctor(a,b) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.grade=c a:loadRes()a:initPanel()a:setDataToUI()a:startMotion()end function initPanel(a)a:
 setBlackBg()a.panel=g.baseJsonUI:new"UI_topKing_upgrade"a:addWidget(a.panel)a:initComp()end function initComp(a)a.bgImg=a.
 panel:getUIByName"Image_bg"a.lightImg=a.panel:getUIByName"Image_light"a.titlePnl=a.panel:getUIByName"Panel_title"a.arrowImg=a
 .panel:getUIByName"Image_arrow"a.bGradeLab=a.panel:getUIByName"Label_before_grade"a.aGradeLab=a.panel:getUIByName
@@ -673,7 +673,7 @@ getAllNeedExp(a)if a.level>=a.level_limit then return 0 else local b=a.config["e
 levelUpExpReader:getTotalExpByIdAndLevel(b,a.level_limit)return c-a.exp end end function resetServer(a)a.level=0 a.exp=0 a:
 calculateAttr()a:calculateExp()end end)_R("game/modules/topKing/server/TopKingServerLevelUpPanel",function(...)module(...,_SU
 "BasePanel",_PS)TopKingServerProxy=_RM"topKing.server.TopKingServerProxy"TopKingConst=_RC"TopKingConst"function dispose(a)a.
-_server_id=nil super.dispose(a)end function ctor(a,b,c)super.ctor(a)c=c or{}a._server_id=c["id"]a._sure_back=c["sureCb"]a.
+_server_id=nil super.dispose(a)end function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end c=c or{}a._server_id=c["id"]a._sure_back=c["sureCb"]a.
 _proxy=TopKingServerProxy:ins()a:dataReady()end function dataReady(a)a:initLayout()a:updateLayout()a._buy_num=0 local b=a.
 _proxy:getPoint()a._max_point_exp=a._proxy:getPointCanAddExp(b)a:updateBuyNum(1)a:setOutSideClose(true)end function
 initLayout(a)a._panel=g.baseJsonUI:new("UI_topKing_serverSkill_upgrade")a:addWidget(a._panel)a._panel:addEvent(a:

@@ -27,7 +27,7 @@ getPictureInfoById(b)return c end return nil end function getRightPicInfo(a)retu
 end)_R("game/modules/dialog/DialogPanel",function()return function(...)module(...,seeall("ui.BasePanel"),package.seeall)
 DataController=require("game.modules.dialog.DialogDataController"):ins()DialogFactory=require(
 "game.modules.dialog.DialogSpriteFactory"):ins()DialogConst=require("game.modules.dialog.DialogConst")DialogProxy=require(
-"game.modules.dialog.DialogProxy")_dialogId=0 function ctor(self,options,args)super.ctor(self,options,args)self._proxy=
+"game.modules.dialog.DialogProxy")_dialogId=0 function ctor(self,options,args)super.ctor(self,options,args) if type(args)~="table"then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._proxy=
 DialogProxy:ins()self._dialogId=args.dialogId self._dialogEndCb=args.dialogEndCb self._isShowJump=args.isShowJump self.
 _dialogData=nil self._sp=nil self:_getDialogData(args.type)self:_regGuide()self:setBlackBg()self:addNoter()end function
 _getDialogData(self,type)if type==1 then DataController:getDialogById(self._dialogId,function()self:_dialogDataCb()end)else
@@ -78,7 +78,7 @@ function()return function(...)module(...,seeall("game.modules.dialog.DialogBaseS
 ._nameSp=nil self._proxy=DialogProxy:ins()super.ctor(self,...)end function resetCatchData(self)self._proxy:resetLastTalkers()
 end function initLayout(self)self._panel=g.baseJsonUI:new("UI_Dialog")self:addChild(self._panel);self._dialogLbl=DialogTyper:
 new()self._dialogLblUI=self._panel:getUIByName("Label_desc")self._dialogLbl:regLabel(self._panel:getUIByName("Label_desc"))
-self._nameLbl=self._panel:getUIByName("Label_name")self._nameSp=self._panel:getUIByName("Image_3")local temp=self._panel:
+self._nameLbl=self._panel:getUIByName("Label_name")self._nameSp=self._panel:getUIByName("Image_3")if self._nameSp and self._nameSp.setScale9Enabled then self._nameSp:setScale9Enabled(true)end local temp=self._panel:
 getUIByName("Image_headLeft")self._leftImg=LihuiOffsetSprite:new()temp:getParent():addChild(self._leftImg)temp=self._panel:
 getUIByName("Image_headRight")self._rightImg=LihuiOffsetSprite:new()temp:getParent():addChild(self._rightImg)self._leftImg:
 setZOrder(-1)self._rightImg:setZOrder(-1)self._bgImg=self._panel:getUIByName("Image_bg")self._dialogX,self._dialogY=self.

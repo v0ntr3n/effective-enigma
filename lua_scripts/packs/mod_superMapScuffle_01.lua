@@ -179,7 +179,7 @@ regPushUserReturn(a)g.alertSuspend:showAlert(lang("translate_3886"))end end)_R(
 "superMapScuffle.enterView.cell.SuperMapRankcell"SuperMapOpponentcell=_RM
 "superMapScuffle.enterView.cell.SuperMapOpponentcell"function ctor(a)super.ctor(a)g.mainData.superMapScuffleData:resetState()
 a.proxy=a:getProxy()a.proxy:checkDataAvialable(function()a:dataReady()end)end _B(_M,"getProxy",241,"dataReady",5846,
-"initData",4240)function initlayout(a)a.layout=g.baseJsonUI:new("UI_clanContend_main")a:addWidget(a.layout)a.lable_week={}for
+"initData",4240)function initlayout(a)a.layout=g.baseJsonUI:new("UI_clanContend_main")a:addWidget(a.layout)for _,tn in ipairs({"Image_titleBg","Image_titleBg2"})do local tw=a.layout:getWidgetByName(tn)if tw and tw.setScale9Enabled then tw:setScale9Enabled(true)end end a.lable_week={}for
 b=1,5 do a.lable_week[b]=a.layout:getUIByName(string.format("Label_week_%d",b))a.lable_week[b]:setText(a.pageData[b])end a.
 buttonArry={}for c=1,5 do a.buttonArry[c]=a.layout:getUIByName(string.format("Button_week_%d",c))local d=a.layout:
 getUIByName(string.format("Image_tishi%d",c))d:setVisible(c==a.curPage)end a.Panel_rule=a.layout:getUIByName("Panel_rule")a.
@@ -290,7 +290,7 @@ _crossGuildId}end _B(_M,"setRequestArgs",197)end)_R("game/modules/superMapScuffl
 "superMapScuffle.enterView.cell.SuperMapOnHookCell"SuperMapOnHookRewardCell=_RM
 "superMapScuffle.enterView.cell.SuperMapOnHookRewardCell"SuperMapTimeUtil=_RM"superMapScuffle.enterView.SuperMapTimeUtil"
 function getName(a)return g.panelNameConst.superMapScuffleOnHookPanel end _B(_M,"addNoter",2,"removeNoter",2)function ctor(a,
-b,c)super.ctor(a)a.proxy=SuperMapEnterProxy:ins()a.data=c a.beginAccTime=a.data.start_time a.buildInfo=a.data.build_info
+b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=SuperMapEnterProxy:ins()a.data=c a.beginAccTime=a.data.start_time a.buildInfo=a.data.build_info
 local d=g.databaseManager.clanContendRobReader:getRowById(1)a.maxAccTime=d.onHook_upperLimit a.minAccTime=d.onHook_lowerLimit
 a.stageChange=1 a:dataReady()end _B(_M,"dataReady",2357,"loadRes",2,"removeRes",2,"_initLayout",5882,"createTabEvent",7906,
 "createTabSound",1962,"initPanel",5026,"initReward",7164,"refreshPanel",159,"initListView",4534,"cellCreaterFunc",1796,
@@ -1196,7 +1196,7 @@ a.routeDict[d]w:startForward(m)end end _B(_M,"onStateRmRouteFinder",5471,"remove
 function(...)module(...,_SU"BasePanel",_PS)TabButtonList=_RU"TabButtonList"ListViewWithBaseCellAdapter=_RU
 "ListViewWithBaseCellAdapter"SuperMapClickBuildingInfoCell=_RM"superMapScuffle.mapView.cells.SuperMapClickBuildingInfoCell"
 SuperMapClickBuildingBattleCell=_RM"superMapScuffle.mapView.cells.SuperMapClickBuildingBattleCell"SuperMapMapProxy=_RM
-"superMapScuffle.mapView.mapProxy.SuperMapMapProxy"function ctor(a,b,c)super.ctor(a)a._proxy=SuperMapMapProxy:ins()a:
+"superMapScuffle.mapView.mapProxy.SuperMapMapProxy"function ctor(a,b,c)super.ctor(a)if type(c)~="table"or type(c.data)~="table"then a:abortCtor()return end a._proxy=SuperMapMapProxy:ins()a:
 initData(c)a:initLayout()a:addNoter()a:setOutSideClose(true)sendNotification(g.superMapScuffleConst.CC_HIDE_MAP_ITEMS,false)
 end function getName(a)return g.panelNameConst.superMapScuffleClickBuildingInfoPanel end function addNoter(a)regNotification(
 g.superMapScuffleConst.CC_PUSH_BUILD_GUILD_CHANGE,a.refreshAllQuene,a)regNotification(g.superMapScuffleConst.
@@ -1231,7 +1231,7 @@ SuperMapMapProxy=require("game.modules.superMapScuffle.mapView.mapProxy.SuperMap
 require("ui.ListViewWithBaseCellAdapter")SuperMapClickBuildingCell_1=require(
 "game.modules.superMapScuffle.mapView.cells.SuperMapClickBuildingCell1_2")SuperMapClickBuildingCell_2=require(
 "game.modules.superMapScuffle.mapView.cells.SuperMapClickBuildingCell2_2")function ctor(self,options,data)super.ctor(self,
-options,data)self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,
+options,data) if not data then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,
 true,true)sendNotification(g.superMapScuffleConst.CC_HIDE_MAP_ITEMS,false)end function addNoter(self)regNotification(g.
 superMapScuffleConst.CC_PUSH_BUILD_GUILD_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapScuffleConst.
 CC_PUSH_USER_STATE_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapScuffleConst.CC_PUSH_BUILD_BATTLE_BEGIN,self.

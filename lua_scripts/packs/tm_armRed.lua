@@ -44,7 +44,7 @@ ArmRedStarView:new()a._star1:regUI(a.panel:getUIByName("Panel_star1"),260,nil,0)
 .panel:getUIByName("Panel_star2"),260,nil,0)a.image_yulan:setVisible(false)a["label_name_attr3"]:setVisible(false)a[
 "label_attr_num3"]:setVisible(false)a["label_name_attrAfter3"]:setVisible(false)a["label_attrAfter_num3"]:setVisible(false)a.
 _effect_util=ArmSucessEffectUtil:new()a._effect_util:regPanel(a.panel)end _BT(_M,"regNote",1430,"removeNote",841)function
-ctor(a,b,c)super.ctor(a,b,c)local d=require("game.game_TM.modules_TM.arm.ArmProxy"):ins()if(d.hide_awakeAdvanceTip==nil)then
+ctor(a,b,c)super.ctor(a,b,c)if a._closedDuringCtor or not a.arm then return end local d=require("game.game_TM.modules_TM.arm.ArmProxy"):ins()if(d.hide_awakeAdvanceTip==nil)then
 d.hide_awakeAdvanceTip=false end if ArmConst.isArm(a.arm.type)and not a.arm:isStarMax()then a.button_auto:setVisible(true)end
 end _B(_M,"clear",4358,"onBagChange",2133,"initData",7510)function update(a)if(a.arm:isStarMax())then a:updateMax()a.
 button_toRed:setVisible(false)a.button_auto:setVisible(false)return end a:updateMaterial()a:updateGift()a:updateAttr()a.

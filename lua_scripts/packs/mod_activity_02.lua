@@ -791,7 +791,7 @@ setFontSize(18)elseif n>=18 and n<21 then a.lb_rewardName:setFontSize(16)end end
 dispose(a)a:removeNoter()for b,c in ipairs(a._rewardIcon)do c:dispose()end a._rewardIcon=nil super:dispose()end end)_R(
 "game/modules/activity/actEightYears/exchangeShop/MultiExchangePanel",function(...)module(...,_SU"BasePanel",_PS)
 PageNavigator=_RU"PageNavigatorUI"TemplateItem=_RS"item.TemplateItem"BaseItemIcon=_RS"itemIcon.BaseItemIcon"function ctor(a,b
-,...)super.ctor(a,b,...)local c={...}local d=c[1]a.titleText=d.title a._rewardInfo=d.reward a._priceInfo=d.price a._priceIcon
+,...)super.ctor(a,b,...)local c={...}local d=c[1]if type(d)~="table"then a:abortCtor()return end a.titleText=d.title if false then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end  a._rewardInfo=d.reward a._priceInfo=d.price a._priceIcon
 =d.priceIcon a._price=a._priceInfo[3]a._calcuUseMax=d.calcuUseMax a._initNum=d.initNum a.use_max=d.use_max or 99999 if a.
 _calcuUseMax then a.use_max=a._calcuUseMax()else a.use_max=a:defaultCalcuMax()end a._max_num=0 a.desc=d.desc or""a._callBack=
 d.cb a:init()end function init(a)a.panel=g.baseJsonUI:new("UI_Shop_Buy")a.lb_title=a.panel:getUIByName("Label_title")a.
@@ -905,7 +905,7 @@ progressBar_score:setPercent(g)a.img_available:setVisible(d>=a.data.score)local 
 _luckyGiftRecord[tostring(a.data.id)]then j=SOLDOUT elseif d>=a.data.score then j=AVAILABLE end for k,l in ipairs(a._btnTab)
 do l:setVisible(k==j)end end _B(_M,"addNoter",1,"removeNoter",2,"dispose",1880)end)_R(
 "game/modules/activity/actEightYears/luckyEgg/ActEightYearsLuckEggBatchBuyPanel",function(...)module(...,_SU"BatchBuyPanel",
-_PS)ActEightYearsProxy=_RM"activity.actEightYears.ActEightYearsProxy"function ctor(a,b,c)a.proxy=ActEightYearsProxy:ins()a.
+_PS)ActEightYearsProxy=_RM"activity.actEightYears.ActEightYearsProxy"function ctor(a,b,c) super.ctor(a)if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=ActEightYearsProxy:ins()a.
 curBuyTicket=c.curBuyTicket a.ticketCost=c.ticketCost local d=c.ticketCost local e=#c.ticketCost local f=g.mainData.bagData:
 getNumByTempId(d[1][1])local h=g.mainData.actEightYearsData.luckEggData:eggUseTicket()a._id=h[1]a._canBuyNum=e-a.curBuyTicket
 a._priceType=d[1][1]a._priceNum=d[a.curBuyTicket+1][3]a._priceId=c.priceId or 0 a._rewardData=h a._notLimit=e-a.curBuyTicket
@@ -1128,7 +1128,7 @@ setTouchEnabled(false)end end elseif p[q]==a._dataClass.RECEIVED then if q==1 th
 ipairs(a._superRewardIcon)do g.util:shader(C,1)end end end end end _B(_M,"addNoter",1,"removeNoter",2,"dispose",4248,
 "clearWidgetTable",7268)end)_R("game/modules/activity/actEightYears/recharge/ActEightYearsRechargeConfirmPanel",function(...
 )module(...,_SU"BasePanel",_PS)ActEightYearsProxy=_RM"activity.actEightYears.ActEightYearsProxy"ListViewWithBaseCellAdapter=
-_RU"ListViewWithBaseCellAdapter"RewardCell=_RM"reward.cell.RewardItem2"function ctor(a,b,c)super.ctor(a)a._proxy=
+_RU"ListViewWithBaseCellAdapter"RewardCell=_RM"reward.cell.RewardItem2"function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=
 ActEightYearsProxy:ins()a._dataClass=g.mainData.actEightYearsData.baseData a._id=c a._rechargeData=a._dataClass.
 _rechargeDbReader:getRowById(a._id)a._listView=nil a._listViewAll=nil a:dataReady()end _B(_M,"dataReady",814)function initUI(
 a)a.panel=g.baseJsonUI:new("UI_activity_8years_buy")a:addWidget(a.panel)a:setOutSideClose(true)a.lb_desc=a.panel:getUIByName(
@@ -1586,7 +1586,7 @@ priceIconFactory:createIconByTable(b,g.priceTypeConst.TYPE_4,true,g.priceTypeCon
 _icon)else a._icon:removeFromParentAndCleanup(true)a._icon=nil a:setData(b)end end _B(_M,"dispose",224)end)_R(
 "game/modules/activity/actFund/ActFundBuyBoxPanel",function(...)module(...,_SU"BasePanel",_PS)DropItemCell=_RM
 "copy.common.DropItemCell"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"_B(_M,"dispose",4039,"removeNoter",2,
-"addNoter",2)function ctor(a,b,c)super.ctor(a)a._data=c a:initLayout()a:setOutSideClose(true)a:addNoter()end function
+"addNoter",2)function ctor(a,b,c)super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=c a:initLayout()a:setOutSideClose(true)a:addNoter()end function
 initLayout(a)a._panel=g.baseJsonUI:new("UI_cuplicateBoxReward")a:addWidget(a._panel)a._panel:addEvent(a:createEventTab())a.
 _panel:addTouchBeginSoundMap(a:createTabSound())a:_initItemContainer(a._panel:getUIByName("Panel_mid"))local b=a._panel:
 getUIByName("Label_title")b:setText(a._data.title or lang("translate_1827"))a._btn_reward=a._panel:getUIByName(
@@ -1752,7 +1752,7 @@ function dispose(a)if a.vipImg then a.vipImg:dispose()end if a._icon then a._ico
 =nil super.dispose(a)end end)_R("game/modules/activity/actGroupon/ActGrouponBuyNumPanel",function(...)module(...,_SU
 "BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ActGrouponItemCell=_RM
 "activity.actGroupon.cell.ActGrouponItemCell"ActGrouponProxy=_RM"activity.actGroupon.ActGrouponProxy"function ctor(a,b,c)
-super.ctor(a)a.proxy=ActGrouponProxy:ins()a.dbData=c["dbdata"]a.func=c["func"]a._left_buy_num=a.proxy:getCanBuyNumById(a.
+super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.proxy=ActGrouponProxy:ins()a.dbData=c["dbdata"]a.func=c["func"]a._left_buy_num=a.proxy:getCanBuyNumById(a.
 dbData)a:initlayout()a:updateBuyNum(1)a:setOutSideClose(true)end function initlayout(a)a._panel=g.baseJsonUI:new(
 "UI_world_team_buyNum")a:addWidget(a._panel)a._panel:addEvent(a:createEventTable())a._panel:addTouchBeginSoundMap(a:
 createTabSound())a._lb_num=a._panel:getUIByName("Label_num")a._lb_cost=a._panel:getUIByName("Label_cost")a._panel:
@@ -1862,7 +1862,7 @@ then if not a:checkRewardBoxIsGetByScore(d)then a.redPointShow=true return a.red
 return a.redPointShow end end)_R("game/modules/activity/actGroupon/ActGrouponRankPanel",function(...)module(...,_SU
 "BasePanel",_PS)ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"ActGrouponItemCell=_RM
 "activity.actGroupon.cell.ActGrouponItemCell"ActGrouponProxy=_RM"activity.actGroupon.ActGrouponProxy"function ctor(a)super.
-ctor(a)a.festivalCsvReader=g.festivalManager:getDb(g.festivalConst.ACTIVITY_GROUPON)a.dbData=a.festivalCsvReader:getRowById(1
+ctor(a)a.festivalCsvReader=g.festivalManager:getDb(g.festivalConst.ACTIVITY_GROUPON)if not a.festivalCsvReader then a:abortCtor()return end a.dbData=a.festivalCsvReader:getRowById(1
 )a.proxy=ActGrouponProxy:ins()a.credits=a.proxy:getCredits()a:initlayout()a:setOutSideClose(true)end function initlayout(a)a.
 panel=g.baseJsonUI:new("UI_activity_groupon_reward")a:addWidget(a.panel)a.Label_allpoint=a.panel:getUIByName("Label_allpoint"
 )a.ListView_reward=a.panel:getUIByName("ListView_reward")a.Label_title=a.panel:getUIByName("Label_title")a:initList()a.

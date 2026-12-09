@@ -2,7 +2,7 @@ local _P=require("packs.init")local _R=_P.r local _B=_P.b local _PS=package.seea
 _P.rm local _RS=_P.rs local _RU=_P.ru _R("game/modules/activityValentine/ActValentineBoxRewardPanel",function(...)module(...,
 _SU"BasePanel",_PS)ActValentineProxy=_RM"activityValentine.ActValentineProxy"DropItemCell=_RM
 "activityValentine.cell.ActValentineRewardItemCell"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"function ctor(
-a,b,c)super.ctor(a)a._data=c["data"]a._proxy=ActValentineProxy:ins()Logger.showInfo("self._data---%s",a._data)a:_initLayout()
+a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=c["data"]a._proxy=ActValentineProxy:ins()Logger.showInfo("self._data---%s",a._data)a:_initLayout()
 a:setOutSideClose(true)a:addNoter()end function _initLayout(a)a._panel=g.baseJsonUI:new("UI_activity_valentine_reward")a:
 addWidget(a._panel)a._panel:addEvent(a:_createEventTab())a._panel:addTouchBeginSoundMap(a:_createTabSound())a.
 _listViewWithBaseCellAdapter=ListViewWithBaseCellAdapter:new()a._listViewWithBaseCellAdapter:regUI(a._panel:getUIByName(

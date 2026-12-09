@@ -5,7 +5,7 @@ enterPassCity(a)PassCityProxy=require("game.modules.passCity.PassCityProxy")if n
 openSwitchConst.NODE_78,true)then return end PassCityProxy:ins():checkDataAvialable(function(...)PassCityProxy:ins():
 enterPassCity()end)end end)_R("game/modules/passCity/PassCityBoxRewardPanel",function(...)module(...,_SU"BasePanel",_PS)
 DropItemCell=_RM"passCity.PassCityDropItemCell"ListViewWithBaseCellAdapter=_RU"ListViewWithBaseCellAdapter"function ctor(a,b,
-c)super.ctor(a)a._data=c["data"]Logger.showInfo("self._data---%s",a._data)a:_initLayout()a:setOutSideClose(true)a:addNoter()
+c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._data=c["data"]Logger.showInfo("self._data---%s",a._data)a:_initLayout()a:setOutSideClose(true)a:addNoter()
 end _B(_M,"addNoter",2,"removeNoter",2)function _initLayout(a)a._panel=g.baseJsonUI:new("UI_UI_pass_city_rewardPre")a:
 addWidget(a._panel)a._listViewWithBaseCellAdapter=ListViewWithBaseCellAdapter:new()a.lw=a._panel:getUIByName(
 "ListView_reward")a._listViewWithBaseCellAdapter:regUI(a._panel:getUIByName("ListView_reward"),DropItemCell,100,27,nil,200)
@@ -49,7 +49,7 @@ priceTypeConst.TIPS_TYPE_CLICK,false,true,nil,g.soundConst.SOUND_CHAT_SEND_BTN)a
 removeFromParentAndCleanup(true)a._icon=nil a:_createIcon(b)end end _B(_M,"dispose",224)end)_R(
 "game/modules/passCity/PassCityGameOverPanel",function(...)module(...,_SU"BasePanel",_PS)PassCityProxy=_RM
 "passCity.PassCityProxy"ListViewWithBaseCellAdapter=require"ui.ListViewWithBaseCellAdapter"PassCityReadyDropItem=_RM
-"passCity.PassCityGameOverDropItem"function clear(a)a:_clearHeroArmature()super.clear(a)end function ctor(a,b,c)super.ctor(a)
+"passCity.PassCityGameOverDropItem"function clear(a)a:_clearHeroArmature()super.clear(a)end function ctor(a,b,c)super.ctor(a) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end 
 a._lastUtid=nil a._reward=c.reward a._proxy=PassCityProxy:ins()a._proxy:checkDataAvialable(function(...)a:dataReady()end)end
 _B(_M,"dataReady",152)function initLayout(a)a._panel=g.baseJsonUI:new"UI_pass_city_end"a:addWidget(a._panel)a._panel:
 addEvent(a:createEventTable())a._panel:addTouchBeginSoundMap(a:createTabSound())a._curPointLbl=a._panel:getUIByName

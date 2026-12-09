@@ -28,7 +28,7 @@ require("game.modules.superMap.mapView.mapProxy.SuperMapMapProxy")ListViewWithBa
 "ui.ListViewWithBaseCellAdapter")SuperMapClickBuildingCell_1=require(
 "game.modules.superMap.mapView.cells.SuperMapClickBuildingCell_1")SuperMapClickBuildingCell_2=require(
 "game.modules.superMap.mapView.cells.SuperMapClickBuildingCell_2")function ctor(self,options,data)super.ctor(self,options,
-data)self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,true,true
+data) if not data then if self.abortCtor then self:abortCtor()else self._closedDuringCtor=true end return end self._proxy=SuperMapMapProxy:ins()self:initData(data)self:initLayout()self:addNoter()self:setOutSideClose(true,true,true
 )sendNotification(g.superMapConst.CC_HIDE_MAP_ITEMS,false)end function addNoter(self)regNotification(g.superMapConst.
 CC_PUSH_BUILD_GUILD_CHANGE,self.refreshAllQuene,self)regNotification(g.superMapConst.CC_PUSH_USER_STATE_CHANGE,self.
 refreshAllQuene,self)regNotification(g.superMapConst.CC_PUSH_BUILD_BATTLE_BEGIN,self.battleBegin,self)regNotification(g.
