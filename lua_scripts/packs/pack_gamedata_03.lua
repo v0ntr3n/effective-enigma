@@ -3245,7 +3245,7 @@ NOTE_LEGION_COPY_FRESH)end function updateRedState(a)local b=a:checkCanGetReward
 b or c sendNotification(g.noteConst.NOTE_LEGION_LEGION_COPY_RED,{key=LegionConst.LEGION_BUILD_COPY_ID,isShow=d})end
 function checkCanGetBoxRewardById(a,b)if not b then return end if a:checkCanGetLstRewardById(b)then return true else
 return a:checkCanGetTodayBoxRewardById(b)end end function checkCanGetTodayBoxRewardById(a,b)if not b then return end
-local c=g.databaseManager.clanCopyReader:getChapterById(b)local d=c["clan_level_limit"]local e=g.mainData.legionData:
+local c=g.databaseManager.clanCopyReader:getChapterById(b)if not c then return end local d=c["clan_level_limit"]local e=g.mainData.legionData:
 getGuildLevel()if e<d then return end local f=a:getCopyIsPassed(b)local h=a:getCopyIsGetReward(b)if f and not h then
 local i=a:getTodayBoxRewardInfo(b)if i then local j=i["max_num"]local k=i["get_num"]if k and j and k<j then return true
 end else if not a._left_box_info then a._left_box_info={}end local l=a._left_box_info[b]if l then if l>0 then return
@@ -3259,8 +3259,8 @@ _lst_left_box_info[b]if c and d and d>0 then return true end end end function ch
 .legionData:getGuildID()then return end if not a._pass_chapters then return end for b,c in pairs(a._pass_chapters)do if
 a:checkCanGetBoxRewardById(b)then return true end end end function checkCanGetReward(a)if a:checkCanGetYesterdayReward()
 then return true end return a:checkCanGetTodayReward()end function checkCanAttackCopy(a)if g.mainData.legionData:
-getGuildID()then local b=a:getAttackNum()if b and b>0 then local c=a._finished_max_id local d=false while(c and not d)do
-local e=g.databaseManager.clanCopyReader:getChapterById(c)if a._pass_chapters and a._pass_chapters[c]then c=e[
+getGuildID()then local b=a:getAttackNum()if b and b>0 then local c=a._finished_max_id local d=false while(c and c~=0 and not d)do
+local e=g.databaseManager.clanCopyReader:getChapterById(c)if not e then break end if a._pass_chapters and a._pass_chapters[c]then c=e[
 "preposition_copy_id"]else local f=e["clan_level_limit"]local h=g.mainData.legionData:getGuildLevel()if h>=f then d=true
 else c=e["preposition_copy_id"]end end end return d end end end function onRpNodeRootChange(a,b)sendNotification(g.
 menuConst.NOTE_MAIN_MENU_SHOW_RED_POINT,{key=g.menuConst.MAIN_MENU_GONGHUI,isShow=b})end function creatRpNode(a)a.
