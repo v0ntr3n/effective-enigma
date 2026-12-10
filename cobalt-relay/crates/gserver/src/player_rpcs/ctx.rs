@@ -925,28 +925,12 @@ pub(crate) fn resolve_bag_gid(profile: &PlayerProfile, gid_or_item_id: u64) -> O
 }
 
 pub(crate) fn resolve_any_item_id(profile: &PlayerProfile, item_id_or_gid: u64) -> Option<u64> {
-    for m in profile
+    if let Some(it) = profile
         .formation
-        .arming
-        .values()
-        .chain(profile.formation.spirit.values())
+        .iter_equipped_items()
+        .find(|it| it.item_id == item_id_or_gid || (it.gid > 0 && u64::from(it.gid) == item_id_or_gid))
     {
-        for it in m.values() {
-            if it.item_id == item_id_or_gid || u64::from(it.gid) == item_id_or_gid {
-                return Some(it.item_id);
-            }
-        }
-    }
-    for it in profile
-        .formation
-        .godanimal
-        .values()
-        .flatten()
-        .chain(profile.formation.topanimal.values().flatten())
-    {
-        if it.item_id == item_id_or_gid || (it.gid > 0 && u64::from(it.gid) == item_id_or_gid) {
-            return Some(it.item_id);
-        }
+        return Some(it.item_id);
     }
     if let Some((_, it)) = profile.inventory.get_by_item_id(item_id_or_gid) {
         return Some(it.item_id);
@@ -975,7 +959,7 @@ pub(crate) fn resolve_req_item_id(
 
 pub(crate) fn resolve_req_mat_ids(store: &PlayerStore, uid: u64, req: &RpcRequest) -> Vec<u64> {
     let mut mat_ids = Vec::new();
-    if let Some(second) = req.args.get(1) {
+    if let Some(second) = arg_val(req, 1) {
         collect_u64_ids_from_value(second, &mut mat_ids);
     }
     if let Some(cur) = store.get_player(uid) {
@@ -1010,18 +994,16 @@ pub(crate) fn bump_item_va_u32_anywhere(
         }
     }
     if !found {
-        for sm in p.formation.arming.values_mut() {
-            for it in sm.values_mut() {
-                if it.item_id == tid_u64 {
-                    let cur = it
-                        .va_item_text
-                        .get(field_key)
-                        .and_then(PlayerJson::as_i64)
-                        .unwrap_or(0) as u32;
-                    it.va_item_text
-                        .insert(field_key.into(), PlayerJson::from(cur.saturating_add(1)));
-                    found = true;
-                }
+        for it in p.formation.iter_equipped_items_mut() {
+            if it.item_id == tid_u64 || (it.gid > 0 && u64::from(it.gid) == tid_u64) {
+                let cur = it
+                    .va_item_text
+                    .get(field_key)
+                    .and_then(PlayerJson::as_i64)
+                    .unwrap_or(0) as u32;
+                it.va_item_text
+                    .insert(field_key.into(), PlayerJson::from(cur.saturating_add(1)));
+                found = true;
             }
         }
     }

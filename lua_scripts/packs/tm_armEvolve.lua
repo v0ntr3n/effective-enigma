@@ -28,4 +28,4 @@ super _cost_arm_tip_tag=nil _B(_M,"ins",951)_BT(_M,"ctor",4106)_BT(_M,"checkArmF
 )function sendArmEvolve(a,b,c)local d,e=a:isArmCanEvolve(b,true)if(d==false)then return end local f=nil local h=function()g.
 network:sendMsg("tmForge.armEvolve",function(d,e)a:onArmEvolve(d,e,b,c)end,{b.id,f})end if e then f={e["id"],e["cost_num"]}if
 not a._cost_arm_tip_tag then local i={}i["info"]=e i["sure_call"]=h g.moduleManager.open(g.panelNameConst_TM.
-armEvolveUseItemTip,i)end else h()end return true end _BT(_M,"onArmEvolve",5588)end)
+armEvolveUseItemTip,i)else h()end else h()end return true end _BT(_M,"onArmEvolve",5588)end)

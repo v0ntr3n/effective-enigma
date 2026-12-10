@@ -3,6 +3,7 @@ mod ctx;
 mod combat_modes;
 mod economy_bag;
 mod forge_mine_progression;
+mod gear_subsystems;
 mod hero_formation;
 mod mine;
 mod pvp_cross_modes;
@@ -30,6 +31,7 @@ pub use ctx::{
 pub(crate) use economy_bag::load_praise_counts;
 use economy_bag::{handle_refinery_decompose_or_reborn, try_handle_economy_bag_rpc};
 use forge_mine_progression::try_handle_forge_mine_progression_rpc;
+use gear_subsystems::try_handle_gear_subsystem_rpc;
 use hero_formation::try_handle_hero_formation_rpc;
 use pvp_cross_modes::try_handle_pvp_cross_modes_rpc;
 use quality_tier::handle_quality_promotion;
@@ -70,13 +72,11 @@ pub fn try_handle_player_rpc(
             | "cGCBBoss" => try_handle_pvp_cross_modes_rpc(&mut ctx, req, m),
 
             "refinery"
-            | "soulSkill"
             | "user"
             | "avatar"
             | "transferSex"
             | "bag"
             | "shop"
-            | "exchange"
             | "collection"
             | "praise"
             | "worldChampion"
@@ -85,6 +85,22 @@ pub fn try_handle_player_rpc(
             | "arena"
             | "timeMachineTreasureBox"
             | "treasureBox" => try_handle_economy_bag_rpc(&mut ctx, req, m),
+
+            "soulSkill" | "exchange" => try_handle_economy_bag_rpc(&mut ctx, req, m)
+                .or_else(|| try_handle_gear_subsystem_rpc(&mut ctx, req, m)),
+
+            "brochure"
+            | "brochureStrategy"
+            | "soulJade"
+            | "soulStone"
+            | "yanWu"
+            | "bingfu"
+            | "bingshu"
+            | "armHouse"
+            | "counsellor"
+            | "protection"
+            | "beastTemple"
+            | "book" => try_handle_gear_subsystem_rpc(&mut ctx, req, m),
 
             "hero" | "evolve" | "herostar" | "wash" | "dressHero" | "starSoul" | "destiny"
             | "newDestiny" | "heroTitle" | "heroSkin" | "formationBook" | "formation"
@@ -99,10 +115,14 @@ pub fn try_handle_player_rpc(
 
             "forge" => handle_quality_promotion(&mut ctx, req, m)
                 .or_else(|| try_handle_economy_bag_rpc(&mut ctx, req, m))
-                .or_else(|| try_handle_forge_mine_progression_rpc(&mut ctx, req, m)),
+                .or_else(|| try_handle_forge_mine_progression_rpc(&mut ctx, req, m))
+                .or_else(|| try_handle_gear_subsystem_rpc(&mut ctx, req, m)),
 
             "mine" | "worldMine" => try_handle_economy_bag_rpc(&mut ctx, req, m)
                 .or_else(|| try_handle_forge_mine_progression_rpc(&mut ctx, req, m)),
+
+            "halidom" => try_handle_forge_mine_progression_rpc(&mut ctx, req, m)
+                .or_else(|| try_handle_gear_subsystem_rpc(&mut ctx, req, m)),
 
             "awake"
             | "godarm"
@@ -114,7 +134,6 @@ pub fn try_handle_player_rpc(
             | "soulGeneral"
             | "generalBook"
             | "job"
-            | "halidom"
             | "statue"
             | "beauty"
             | "newswap" => try_handle_forge_mine_progression_rpc(&mut ctx, req, m),

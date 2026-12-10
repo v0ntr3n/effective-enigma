@@ -578,7 +578,7 @@ impl AuthenticGameDb {
                     add_pairs_scaled(&mut out, &erow.star_attrs, f64::from(item.break_level));
                 }
                 5 => {
-                    let upg = item.upgrade_level.max(item.progress_level);
+                    let upg = item.upgrade_level.saturating_add(item.progress_level);
                     add_pairs_scaled(&mut out, &erow.base_attrs, 1.0);
                     add_pairs_scaled(&mut out, &erow.grow_attrs, f64::from(upg));
                     self.apply_gift_thresholds(

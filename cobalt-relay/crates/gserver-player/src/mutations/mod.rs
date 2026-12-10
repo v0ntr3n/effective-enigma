@@ -1,4 +1,5 @@
 mod forge_furnace;
+mod forge_godarm;
 mod hero_roster;
 mod inventory_use;
 mod refinery;

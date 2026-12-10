@@ -473,12 +473,16 @@ pub(super) fn try_handle_hero_formation_rpc(
                     match m {
                         "dress.setAttrDress" => p.attr_dress_id = dress_id,
                         "dress.reinforce" | "dress.reinforceOneKey" => {
-                            let step = if m == "dress.reinforceOneKey" { 5 } else { 1 };
+                            let cur_lv = *p.dress_info.get(&dress_id).unwrap_or(&0);
+                            if cur_lv >= 100 {
+                                return Err(PlayerError::InvalidParameter("dress_max_level".into()));
+                            }
+                            let step = (if m == "dress.reinforceOneKey" { 5 } else { 1 }).min(100 - cur_lv);
                             let cost = u64::from(step) * 10_000;
                             p.consume_currency(CurrencyType::Copper, cost, now_ts)?;
                             let lv = p.dress_info.entry(dress_id).or_insert(0);
-                            *lv = (*lv).saturating_add(step);
-                            out = (step, cost);
+                            *lv = (*lv).saturating_add(step).min(100);
+                            out = (*lv, cost);
                         }
                         "dress.set" => {
                             p.dress_id = dress_id;
@@ -490,8 +494,8 @@ pub(super) fn try_handle_hero_formation_rpc(
                             p.dress_id = dress_id;
                             p.attr_dress_id = dress_id;
                             if dress_id > 0 {
-                                let lv = p.dress_info.entry(dress_id).or_insert(0);
-                                *lv = (*lv).saturating_add(1);
+                                let lv = p.dress_info.entry(dress_id).or_insert(1);
+                                *lv = (*lv).saturating_add(1).min(100);
                             }
                         }
                     }
@@ -794,7 +798,7 @@ pub(super) fn try_handle_hero_formation_rpc(
                     let key = skin_id.to_string();
                     let mut entry = skins.get(&key).and_then(PlayerJson::as_object).cloned().unwrap_or_default();
                     let cur_lv = entry.get("lv").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
-                    let next_lv = cur_lv.saturating_add(total_cnt.max(1));
+                    let next_lv = cur_lv.saturating_add(total_cnt.max(1)).min(100);
                     ensure_skin_entry_defaults(&mut entry, skin_id);
                     entry.insert("lv".into(), PlayerJson::from(next_lv));
                     entry.insert("cur_exp".into(), PlayerJson::from(0u32));
@@ -814,7 +818,11 @@ pub(super) fn try_handle_hero_formation_rpc(
                     let mut skins = load_json_map(p, "hero_skins");
                     let key = skin_id.to_string();
                     let mut entry = skins.get(&key).and_then(PlayerJson::as_object).cloned().unwrap_or_default();
-                    let next_star = (entry.get("start_lv").and_then(PlayerJson::as_u64).unwrap_or(0) as u32).saturating_add(1);
+                    let cur_star = entry.get("start_lv").and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                    if cur_star >= 5 {
+                        return Err(PlayerError::InvalidParameter("skin_max_star".into()));
+                    }
+                    let next_star = cur_star.saturating_add(1);
                     let next_num = (entry.get("num").and_then(PlayerJson::as_u64).unwrap_or(0) as u32).saturating_sub(1);
                     ensure_skin_entry_defaults(&mut entry, skin_id);
                     entry.insert("start_lv".into(), PlayerJson::from(next_star));
@@ -875,12 +883,13 @@ pub(super) fn try_handle_hero_formation_rpc(
 
         "formationBook.levelUp" | "formationBook.useFormationBook" | "formationBook.reset" => {
             let book_id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
+            let count = arg_i64(req, 1).unwrap_or(1).clamp(1, 20) as u32;
             ctx.mutate_sync_user(
                 |p| {
                     match m {
                         "formationBook.levelUp" => {
                             let lv = p.formation.formation_book.lv_info.entry(book_id).or_insert(0);
-                            *lv = lv.saturating_add(1);
+                            *lv = lv.saturating_add(count).min(100);
                         }
                         "formationBook.useFormationBook" => {
                             p.formation.formation_book.cur_use = book_id;

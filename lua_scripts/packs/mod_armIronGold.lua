@@ -225,8 +225,8 @@ moduleManager.open(g.panelNameConst.bagGuidePanel,{type="item",data=m})end retur
 [e][2]if p>0 and p>g.mainData.bagData:getNumByTempId(o)then if c then g.moduleManager.open(g.panelNameConst.bagGuidePanel,{
 type="item",data=o})end return false end end return true end function treasureResetGift(a,b,c)if(not b.ironGoldRoute or b.
 ironGoldRoute==0)then return end local d=g.mainData.userdata.currentConfig.ironGold_reset if not g.spendManager:
-checkIsEnoughByInfo(g.priceTypeConst.GOLD,d or 0,true)then return false end g.network:sendMsg(g.netConst.
-CS_FORGE_RESETGIFTTREASURE,function(d,e)a:onTreasureResetGift(b,c)end,{b.id})end _B(_M,"onTreasureResetGift",6630,
+checkIsEnoughByInfo(g.priceTypeConst.GOLD,d or 0,true)then return false end g.network:sendMsg(
+"forge.resetIronGoldTreasureGift",function(d,e)a:onTreasureResetGift(b,c)end,{b.id})end _B(_M,"onTreasureResetGift",6630,
 "treasureChooseRoute",5296,"onTreasureChooseRoute",4831)function isTreasureCanAddGift(a,b,c,d)local e=g.databaseManager.
 treasureIronGoldGiftReader:getRowById(c)if b.ironGoldGifts[c]and b.ironGoldGifts[c]>=e.level then return false,lang(
 "translate_3140")end if b.ironGold_rank<e.limit then return false,lang("translate_4258")..e.limit end local f=false for h,i
@@ -241,7 +241,7 @@ _calculateAttr()b:_setCalculateFlag()g.mainData.heroFormationData:calculateArmAt
 GILD_GOLD_GIFT_CHANGE)if d then d()end end function getFormationTreasureIronGoldGiftNum(a,b)local c=g.mainData.
 heroFormationData:getAllTreasures()local d=0 for e,f in ipairs(c)do if f.ironGoldGifts and f.ironGoldGifts[b]and f.
 ironGoldGifts[b]>0 then d=d+1 end end return d end function sendTreasureToIronGold(a,b,c)if(a:isTreasureCanToIronGold(b,true)
-==false)then return end g.network:sendMsg(g.netConst.CS_FORGE_TOGILDGOLDTREASURE,function(d,e)a:onToIronGold(d,e,b,c)end,{b.
+==false)then return end g.network:sendMsg("forge.toIronGoldTreasure",function(d,e)a:onToIronGold(d,e,b,c)end,{b.
 id})return true end function isArmCanEnterIronGold(a,b,c)local d=b["dbItem"]["ironGold_open"]if not d or d~=1 then if(c)then
 g.alertSuspend:showAlert(lang("translate_4270"))end return false end if b.dbItem.quality<g.itemQualityConst.
 ITEN_QUALITY_TRAY_GOLD then if(c)then g.alertSuspend:showAlert(string.format(lang("translate_4271")))end return false end
@@ -262,8 +262,8 @@ getNumByTempId(o)then if c then g.moduleManager.open(g.panelNameConst.bagGuidePa
 end if m then local q=m local r=n[h][2]if r>0 and r>g.mainData.bagData:getNumByTempId(q)then if c then g.moduleManager.open(g
 .panelNameConst.bagGuidePanel,{type="item",data=q})end return false end end return true end function armResetGift(a,b,c)if(
 not b.ironGoldRoute or b.ironGoldRoute==0)then return end local d=g.mainData.userdata.currentConfig.ironGold_reset if not g.
-spendManager:checkIsEnoughByInfo(g.priceTypeConst.GOLD,d or 0,true)then return false end g.network:sendMsg(g.netConst.
-CS_FORGE_RESETGIFTARM,function(d,e)a:onArmResetGift(b,c)end,{b.id})end _B(_M,"onArmResetGift",6630,"armChooseRoute",5294,
+spendManager:checkIsEnoughByInfo(g.priceTypeConst.GOLD,d or 0,true)then return false end g.network:sendMsg(
+"forge.resetIronGoldArmGift",function(d,e)a:onArmResetGift(b,c)end,{b.id})end _B(_M,"onArmResetGift",6630,"armChooseRoute",5294,
 "onArmChooseRoute",4831)function isArmCanAddGift(a,b,c,d)local e=g.databaseManager.armIronGoldGiftReader:getRowById(c)if b.
 ironGoldGifts[c]and b.ironGoldGifts[c]>=e.level then return false,lang("translate_3140")end if b.ironGold_rank<e.limit then
 return false,lang("translate_4258")..e.limit end local f=false for h,i in ipairs(e.gift_limit)do if b.ironGoldGifts[i]and b.
@@ -277,7 +277,7 @@ ironGoldGifts[c]]b:updateIronGoldGiftMap()b:_calculateAttr()b:_setCalculateFlag(
 calculateArmAttrGiftAddAll()sendNotification(g.noteConst.GILD_GOLD_GIFT_CHANGE)if d then d()end end function
 getFormationArmIronGoldGiftNum(a,b)local c=g.mainData.heroFormationData:getAllArms()local d=0 for e,f in ipairs(c)do if f.
 ironGoldGifts and f.ironGoldGifts[b]and f.ironGoldGifts[b]>0 then d=d+1 end end return d end function sendArmToIronGold(a,b,c
-)if(a:isArmCanToIronGold(b,true)==false)then return end g.network:sendMsg(g.netConst.CS_FORGE_TOGILDGOLDARM,function(d,e)a:
+)if(a:isArmCanToIronGold(b,true)==false)then return end g.network:sendMsg("forge.toIronGoldArm",function(d,e)a:
 onToIronGold(d,e,b,c)end,{b.id})return true end _B(_M,"getPetItemMaterialNum",7253)end)_R(
 "game/modules/armIronGold/ArmIronGoldUtil",function(...)module(...,seeall("lib.Class"),_PS)ArmConst=_RC"ArmConst"function
 getAttr(a,b,c,d)local e=b["dbItem"]local f={}local h=b["type"]if ArmConst.isAwake(h)then local i=g.mainData.userdata.

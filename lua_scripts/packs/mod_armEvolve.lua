@@ -47,7 +47,7 @@ _cost_arm_tip_tag end function setCostArmTipTag(a,b)a._cost_arm_tip_tag=b end _B
 "isArmCanEvolve",8128)function sendArmEvolve(a,b,c)local d,e=a:isArmCanEvolve(b,true)if(d==false)then return end local f=nil
 local h=function()g.network:sendMsg("forge.armEvolve",function(d,e)a:onArmEvolve(d,e,b,c)end,{b.id,f})end if e then f={e["id"
 ],e["cost_num"]}if not a._cost_arm_tip_tag then local i={}i["info"]=e i["sure_call"]=h g.moduleManager.open(g.panelNameConst.
-armEvolveUseItemTip,i)end else h()end return true end _B(_M,"onArmEvolve",5588)end)_R(
+armEvolveUseItemTip,i)else h()end else h()end return true end _B(_M,"onArmEvolve",5588)end)_R(
 "game/modules/armEvolve/ArmEvolveUseItemTip",function(...)module(...,_SU"BasePanel",_PS)ArmEvolveProxy=_RM
 "armEvolve.ArmEvolveProxy"function ctor(a,b,c)super.ctor(a,b,c) if type(c)~="table"then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a._proxy=ArmEvolveProxy:ins()a._info=c["info"]a.callback=c[
 "sure_call"]a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new("UI_armAndTreasure_Tips")a.panel:addEvent(a:

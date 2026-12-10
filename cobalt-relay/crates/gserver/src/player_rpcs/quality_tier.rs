@@ -81,9 +81,14 @@ enum HeroTierField {
 impl HeroTierField {
     fn roll(self, h: &mut HeroInstance) {
         if matches!(self, Self::Red) {
-            h.evolve_level = h.evolve_level.saturating_add(1);
+            h.upgrade_level = h.upgrade_level.saturating_add(1).min(5);
             return;
         }
+        let (max_rank, levels_per_rank) = match self {
+            Self::Red => unreachable!(),
+            Self::Gold | Self::DarkGold | Self::PurpleGold => (3u32, 8u32),
+            Self::ColorGold | Self::NirvanaGold | Self::GildGold | Self::IronGold => (6u32, 12u32),
+        };
         let (rank, level) = match self {
             Self::Red => unreachable!(),
             Self::Gold => (&mut h.gold_rank, &mut h.gold_level),
@@ -94,12 +99,15 @@ impl HeroTierField {
             Self::GildGold => (&mut h.gild_gold_rank, &mut h.gild_gold_level),
             Self::IronGold => (&mut h.iron_gold_rank, &mut h.iron_gold_level),
         };
-        *level = level.saturating_add(1);
-        if *level >= 5 {
-            *rank = rank.saturating_add(1);
+        if *rank >= max_rank {
+            *rank = max_rank;
             *level = 0;
-        } else {
-            *rank = (*rank).max(1);
+            return;
+        }
+        *level = level.saturating_add(1);
+        if *level >= levels_per_rank {
+            *rank = rank.saturating_add(1).min(max_rank);
+            *level = 0;
         }
     }
 }
@@ -223,6 +231,39 @@ fn match_quality_tier(m: &str) -> Option<(&'static QualityTierSpec, bool)> {
         .map(|s| (s, false))
 }
 
+fn item_category_for_tid(tid: u32) -> &'static str {
+    match gserver_player::classify_template_id(tid).map(|(c, _)| c) {
+        Ok(gserver_player::ItemClass::Arm) => "Arm",
+        Ok(gserver_player::ItemClass::Treasure) => "Treasure",
+        Ok(gserver_player::ItemClass::Awake) => "Awake",
+        Ok(gserver_player::ItemClass::Pet) => "Pet",
+        Ok(gserver_player::ItemClass::GodArm) => "GodArm",
+        Ok(gserver_player::ItemClass::GodAnimal) => "GodAnimal",
+        Ok(gserver_player::ItemClass::Spirit) => "Spirit",
+        Ok(gserver_player::ItemClass::Brochure) => "Brochure",
+        _ => "Arm",
+    }
+}
+
+fn transition_for_forge_tag(tag: &str) -> Option<gserver_data::equip_progression::EquipTransition> {
+    use gserver_data::equip_progression::EquipTransition as T;
+    match tag {
+        "Red" => Some(T::Red),
+        "Gold" => Some(T::Gold),
+        "DarkGold" => Some(T::DarkGold),
+        "PurpleGold" => Some(T::PurpleGold),
+        "ColorGold" => Some(T::ColorGold),
+        "NirvanaGold" | "TrayGold" => Some(T::TrayGold),
+        "GildGold" => Some(T::GildGold),
+        "IronGold" => Some(T::IronGold),
+        _ => None,
+    }
+}
+
+fn gift_arr_key(gk: &str) -> String {
+    format!("{gk}_arr")
+}
+
 fn apply_item_tier_promotion(it: &mut BagItem, spec: &QualityTierSpec, m: &str, arg1_u32: u32) {
     if (m.starts_with("forge.choose") || m.starts_with("forge.change")) && m.contains("Route") {
         let rk = spec.route_key.unwrap_or("color_gold_route");
@@ -234,24 +275,38 @@ fn apply_item_tier_promotion(it: &mut BagItem, spec: &QualityTierSpec, m: &str, 
         if let Some(gk) = spec.gift_key {
             it.va_item_text
                 .insert(format!("va_{gk}"), PlayerJson::empty_object());
+            it.va_item_text
+                .insert(gift_arr_key(gk), PlayerJson::empty_object());
+        }
+        if let Some(rk) = spec.route_key {
+            it.va_item_text.insert(rk.into(), PlayerJson::from(0u32));
         }
         return;
     }
     if m.starts_with("forge.add") && m.contains("Gift") {
         let gk = spec.gift_key.unwrap_or("color_gold_gift");
+        let arr_key = gift_arr_key(gk);
         let va_key = format!("va_{gk}");
         let mut gmap = it
             .va_item_text
-            .get(&va_key)
+            .get(&arr_key)
+            .or_else(|| it.va_item_text.get(&va_key))
             .and_then(PlayerJson::as_object)
             .cloned()
             .unwrap_or_default();
         let k = arg1_u32.max(1).to_string();
         let cur = gmap.get(&k).and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
         gmap.insert(k, PlayerJson::from(cur.saturating_add(1)));
-        it.va_item_text.insert(va_key, PlayerJson::Object(gmap));
+        let obj = PlayerJson::Object(gmap);
+        it.va_item_text.insert(va_key, obj.clone());
+        it.va_item_text.insert(arr_key, obj);
         return;
     }
+
+    let category = item_category_for_tid(it.item_template_id);
+    let (max_rank, levels_per_rank) =
+        gserver_data::equip_progression::item_tier_rank_levels(category, spec.forge_tag);
+    let is_one_key = m.starts_with("forge.oneKeyTo");
 
     let cur_rank = it
         .va_item_text
@@ -265,52 +320,89 @@ fn apply_item_tier_promotion(it: &mut BagItem, spec: &QualityTierSpec, m: &str, 
         .and_then(PlayerJson::as_i64)
         .unwrap_or(0)
         .max(0) as u32;
-    let mut next_rank = cur_rank;
-    let mut next_level = cur_level.saturating_add(1);
-    if next_level >= 5 {
-        next_rank = next_rank.saturating_add(1);
-        next_level = 0;
+
+    let steps = if is_one_key && levels_per_rank > 1 {
+        levels_per_rank.saturating_sub(cur_level).max(1)
     } else {
-        next_rank = next_rank.max(1);
+        1
+    };
+    let mut next_rank = cur_rank;
+    let mut next_level = cur_level;
+    for _ in 0..steps {
+        if next_rank >= max_rank {
+            next_rank = max_rank;
+            next_level = 0;
+            break;
+        }
+        next_level = next_level.saturating_add(1);
+        if next_level >= levels_per_rank {
+            next_rank = next_rank.saturating_add(1).min(max_rank);
+            next_level = 0;
+        }
     }
 
+    let stored_level = if spec.forge_tag == "Red" && levels_per_rank == 1 {
+        next_rank
+    } else {
+        next_level
+    };
     it.va_item_text
         .insert(spec.equip_rank_key.into(), PlayerJson::from(next_rank));
     it.va_item_text
-        .insert(spec.equip_level_key.into(), PlayerJson::from(next_level));
+        .insert(spec.equip_level_key.into(), PlayerJson::from(stored_level));
     if let Some(rk) = spec.route_key {
         it.va_item_text
             .entry(rk.into())
             .or_insert_with(|| PlayerJson::from(1u32));
     }
+
+    if category == "GodArm" && matches!(spec.forge_tag, "Red" | "Gold") {
+        it.va_item_text
+            .insert("godArm_va_gem".into(), PlayerJson::empty_object());
+    }
+
     match spec.forge_tag {
         "Red" => {
-            it.va_item_text
-                .insert("star_level".into(), PlayerJson::from(next_rank));
-            it.va_item_text
-                .insert("godArm_red_rank".into(), PlayerJson::from(next_rank));
-            it.va_item_text
-                .insert("godAnimal_red_rank".into(), PlayerJson::from(next_rank));
-            it.va_item_text
-                .insert("godAnimal_red_level".into(), PlayerJson::from(next_level));
-            it.va_item_text
-                .insert("topAnimal_red_rank".into(), PlayerJson::from(next_rank));
-            it.va_item_text
-                .insert("topAnimal_red_level".into(), PlayerJson::from(next_level));
+            if category == "GodArm" {
+                it.va_item_text
+                    .insert("godArm_red_rank".into(), PlayerJson::from(next_rank));
+            } else if category == "GodAnimal" {
+                it.va_item_text
+                    .insert("godAnimal_red_rank".into(), PlayerJson::from(next_rank));
+                it.va_item_text
+                    .insert("godAnimal_red_level".into(), PlayerJson::from(next_level));
+            }
+            if matches!(category, "Arm" | "Treasure" | "Awake") {
+                it.va_item_text
+                    .entry("star_level".into())
+                    .or_insert_with(|| PlayerJson::from(0u32));
+            }
         }
         "Gold" => {
-            it.va_item_text
-                .insert("godArm_gold_rank".into(), PlayerJson::from(next_rank));
-            it.va_item_text
-                .insert("godAnimal_gold_rank".into(), PlayerJson::from(next_rank));
-            it.va_item_text
-                .insert("godAnimal_gold_level".into(), PlayerJson::from(next_level));
-            it.va_item_text
-                .insert("topAnimal_gold_rank".into(), PlayerJson::from(next_rank));
-            it.va_item_text
-                .insert("topAnimal_gold_level".into(), PlayerJson::from(next_level));
+            if category == "GodArm" {
+                it.va_item_text
+                    .insert("godArm_gold_rank".into(), PlayerJson::from(next_rank));
+            } else if category == "GodAnimal" {
+                it.va_item_text
+                    .insert("godAnimal_gold_rank".into(), PlayerJson::from(next_rank));
+                it.va_item_text
+                    .insert("godAnimal_gold_level".into(), PlayerJson::from(next_level));
+            }
         }
         _ => {}
+    }
+
+    if next_rank >= max_rank {
+        if let Some(tr) = transition_for_forge_tag(spec.forge_tag) {
+            let old_tid = it.item_template_id;
+            if let Some(new_tid) = gserver_data::equip_progression::next_evolution_tid(old_tid, tr) {
+                if spec.forge_tag == "Red" {
+                    it.va_item_text
+                        .insert("to_red_tid".into(), PlayerJson::from(old_tid));
+                }
+                it.item_template_id = new_tid;
+            }
+        }
     }
 }
 
@@ -333,28 +425,7 @@ fn promote_item_quality_tier_anywhere(
         }
     }
     if !found {
-        for sm in p
-            .formation
-            .arming
-            .values_mut()
-            .chain(p.formation.spirit.values_mut())
-        {
-            for it in sm.values_mut() {
-                if it.item_id == tid_u64 || (it.gid > 0 && u64::from(it.gid) == tid_u64) {
-                    apply_item_tier_promotion(it, spec, m, arg1_u32);
-                    found = true;
-                }
-            }
-        }
-    }
-    if !found {
-        for it in p
-            .formation
-            .godanimal
-            .values_mut()
-            .flatten()
-            .chain(p.formation.topanimal.values_mut().flatten())
-        {
+        for it in p.formation.iter_equipped_items_mut() {
             if it.item_id == tid_u64 || (it.gid > 0 && u64::from(it.gid) == tid_u64) {
                 apply_item_tier_promotion(it, spec, m, arg1_u32);
                 found = true;
@@ -394,17 +465,16 @@ pub(super) fn handle_quality_promotion(
         |p| {
             let has_hero = !is_forge_to && p.heroes.contains_key(&tid_u64);
             let has_item = resolve_any_item_id(p, tid_u64).is_some();
-            if !has_hero && !has_item && !p.heroes.contains_key(&tid_u64) {
-                return Err(if is_forge_to {
-                    PlayerError::ItemNotFound(tid_u64.to_string())
-                } else {
-                    PlayerError::HeroNotFound(tid_u64)
-                });
+            if is_forge_to && !has_item {
+                return Err(PlayerError::ItemNotFound(tid_u64.to_string()));
+            }
+            if !has_hero && !has_item {
+                return Err(PlayerError::HeroNotFound(tid_u64));
             }
             if !is_gift_add && !is_gift_reset && !is_item_aux && m != "heroGold.activateTask" {
                 p.consume_currency(CurrencyType::Copper, 10_000, now_ts)?;
             }
-            if !is_forge_to || !has_item {
+            if !is_forge_to {
                 if let Some(h) = p.heroes.get_mut(&tid_u64) {
                     if m == "heroGold.activateTask" {
                         h.gold_status = 1;
@@ -482,8 +552,17 @@ pub(super) fn handle_quality_promotion(
                 let pgl = va_i("purple_gold_level", 0);
                 let cgr = va_i("color_gold_rank", 0);
                 let cgl = va_i("color_gold_level", 0);
+                let ngr = va_i("nirvana_gold_rank", 0);
+                let ngl = va_i("nirvana_gold_level", 0);
+                let ggr = va_i("gild_gold_rank", 0);
+                let ggl = va_i("gild_gold_level", 0);
+                let igr = va_i("iron_gold_rank", 0);
+                let igl = va_i("iron_gold_level", 0);
+                let rr = va_i("red_rank", 0);
+                let rl = va_i("red_level", 0);
                 vmap!(
                     "ret" => "ok",
+                    "red_rank" => rr, "red_level" => rl,
                     "arm_gold_rank" => gr, "arm_gold_level" => gl,
                     "treasure_gold_rank" => gr, "treasure_gold_level" => gl,
                     "pet_gold_rank" => gr, "pet_gold_level" => gl,
@@ -499,6 +578,10 @@ pub(super) fn handle_quality_promotion(
                     "awake_purple_gold_rank" => pgr, "awake_purple_gold_level" => pgl,
                     "god_arm_purple_gold_rank" => pgr, "god_arm_purple_gold_level" => pgl,
                     "color_gold_rank" => cgr, "color_gold_level" => cgl,
+                    "nirvana_gold_rank" => ngr, "nirvana_gold_level" => ngl,
+                    "tray_gold_rank" => ngr, "tray_gold_level" => ngl,
+                    "gild_gold_rank" => ggr, "gild_gold_level" => ggl,
+                    "iron_gold_rank" => igr, "iron_gold_level" => igl,
                 )
             } else {
                 Value::String("ok".into())

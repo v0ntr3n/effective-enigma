@@ -2,8 +2,8 @@ use super::ctx::*;
 use super::quality_tier::{decompose_kind_for_method, reborn_kind_for_method};
 use crate::bridge::{player_json_to_amf3, u64_to_amf3};
 use gserver_player::{
-    BagType, CurrencyType, JsonValue as PlayerJson, PlayerError, PlayerProfile, RefineryOutcome,
-    RefinerySellKind,
+    BagDelta, BagItem, BagType, CurrencyType, JsonValue as PlayerJson, PlayerError, PlayerProfile,
+    RefineryOutcome, RefinerySellKind,
 };
 use gserver_protocol::{RpcRequest, S2cEnvelope, Value};
 use std::collections::BTreeMap;
@@ -768,8 +768,7 @@ pub(super) fn try_handle_economy_bag_rpc(
         | "exchange.composeCounsellorEquip"
         | "exchange.composeSoulStone"
         | "exchange.composeSoulJade"
-        | "exchange.composeHeroLegend"
-        | "forge.composeSoulSkill" => {
+        | "exchange.composeHeroLegend" => {
             let raw_id = arg_i64(req, 0).unwrap_or(0);
             if raw_id <= 0 {
                 return rpc_err("invalid_fragment_id");
@@ -799,6 +798,48 @@ pub(super) fn try_handle_economy_bag_rpc(
             };
             ctx.mutate_sync_bag_only(
                 |p| Ok((p.compose_item_from_frag(frag_tid, count, Some(ds), now_ts)?.bag_deltas, ())),
+                |_, ()| Value::String("ok".into()),
+            )
+        }
+
+        "forge.composeSoulSkill" => {
+            let raw_id = arg_i64(req, 0).unwrap_or(0);
+            if raw_id <= 0 {
+                return rpc_err("invalid_fragment_id");
+            }
+            let Some(cur) = ctx.store.get_player(uid) else {
+                return rpc_err("player_missing");
+            };
+            let ds = ctx.data_store;
+            let Some(target_tid) = u32::try_from(raw_id)
+                .ok()
+                .or_else(|| {
+                    cur.inventory
+                        .get_by_item_id(raw_id as u64)
+                        .map(|(_, it)| it.item_template_id)
+                })
+            else {
+                return rpc_err("invalid_fragment_id");
+            };
+            let mat_ids = resolve_req_mat_ids(ctx.store, uid, req);
+            if PlayerProfile::resolve_item_frag_recipe(target_tid, Some(ds)).is_ok() {
+                return ctx.mutate_sync_bag_only(
+                    |p| Ok((p.compose_item_from_frag(target_tid, 1, Some(ds), now_ts)?.bag_deltas, ())),
+                    |_, ()| Value::String("ok".into()),
+                );
+            }
+            ctx.mutate_sync_bag_only(
+                |p| {
+                    let mut delta = BagDelta::new();
+                    for &mid in &mat_ids {
+                        if let Some(gid) = resolve_bag_gid(p, mid) {
+                            delta.merge(p.remove_item_by_gid_with_delta(gid, 1)?.1);
+                        }
+                    }
+                    let (_, add_d) = p.add_item_with_delta(target_tid, 1, now_ts)?;
+                    delta.merge(add_d);
+                    Ok((delta, ()))
+                },
                 |_, ()| Value::String("ok".into()),
             )
         }
@@ -976,38 +1017,102 @@ pub(super) fn try_handle_economy_bag_rpc(
         }
 
         "forge.oneKeyUpgradeStar" => {
-            let target = arg_i64(req, 0).unwrap_or(0);
-            if target <= 0 {
-                return rpc_err("invalid_item_id");
-            }
+            let item_id = match resolve_req_item_id(ctx.store, uid, req, "invalid_item_id") {
+                Ok(id) => id,
+                Err(code) => return rpc_err(code),
+            };
+            let max_star = 30u32;
             ctx.mutate_sync(
                 |p| {
-                    let cur_item = p.peek_item_anywhere(target as u64).map(|(it, _)| it)?;
+                    let cur_item = p.peek_item_anywhere(item_id).map(|(it, _)| it)?;
                     let cur_lv = cur_item
                         .va_item_text
                         .get("star_level")
                         .and_then(PlayerJson::as_u64)
                         .unwrap_or(0) as u32;
-                    if cur_lv >= 5 {
+                    if cur_lv >= max_star {
                         return Err(PlayerError::InvalidParameter("already_max_star".into()));
                     }
-                    let copper_cost = u64::from(cur_lv + 1) * 10_000;
-                    if p.currency(CurrencyType::Copper) >= copper_cost {
-                        p.consume_currency(CurrencyType::Copper, copper_cost, now_ts)?;
+                    let target_step = (max_star - cur_lv).min(5);
+                    let mut steps = 0u32;
+                    let mut total_copper = 0u64;
+                    let mut avail_copper = p.currency(CurrencyType::Copper);
+                    for s in 0..target_step {
+                        let c = u64::from(cur_lv + s + 1) * 10_000;
+                        if avail_copper < c {
+                            if steps == 0 {
+                                return Err(PlayerError::InsufficientCurrency {
+                                    currency: CurrencyType::Copper.vnsg2_key(),
+                                    available: avail_copper,
+                                    required: c,
+                                });
+                            }
+                            break;
+                        }
+                        avail_copper -= c;
+                        total_copper = total_copper.saturating_add(c);
+                        steps += 1;
                     }
-                    let ups = bump_item_va_u32_anywhere(p, target as u64, "star_level")?;
-                    let new_lv = p
-                        .peek_item_anywhere(target as u64)
-                        .ok()
-                        .and_then(|(it, _)| it.va_item_text.get("star_level").and_then(PlayerJson::as_u64))
-                        .unwrap_or(u64::from(cur_lv + 1)) as i32;
-                    Ok((bag_delta_from_upserted(ups), new_lv))
+                    if total_copper > 0 {
+                        p.consume_currency(CurrencyType::Copper, total_copper, now_ts)?;
+                    }
+                    let mut ups = Vec::new();
+                    let next_lv = (cur_lv + steps).min(max_star);
+                    if let Some(gid) = resolve_bag_gid(p, item_id) {
+                        if let Some(bt) = BagType::from_gid(gid) {
+                            if let Some(it) = p.inventory.bags.get_mut(&bt).and_then(|m| m.get_mut(&gid)) {
+                                it.va_item_text.insert("star_level".into(), PlayerJson::from(next_lv));
+                                ups.push(it.clone());
+                            }
+                        }
+                    } else if let Some(it) = p.formation.iter_equipped_items_mut().find(|it| it.item_id == item_id) {
+                        it.va_item_text.insert("star_level".into(), PlayerJson::from(next_lv));
+                    }
+                    p.recalculate_fight_force();
+                    Ok((bag_delta_from_upserted(ups), next_lv as i32))
                 },
                 |_, new_lv| Value::Int(new_lv),
             )
         }
 
-        "exchange.quickComposeItemNormal" => rpc_ok(Value::empty_array()),
+        "exchange.quickComposeItemNormal" => {
+            let ds = ctx.data_store;
+            ctx.mutate_sync_bag_only(
+                |p| {
+                    let mut total_delta = BagDelta::new();
+                    let mut composed: Vec<(u32, u32)> = Vec::new();
+                    let candidate_tids: Vec<u32> = p
+                        .inventory
+                        .bags
+                        .values()
+                        .flat_map(|m| m.values())
+                        .map(|it| it.item_template_id)
+                        .collect::<std::collections::BTreeSet<_>>()
+                        .into_iter()
+                        .collect();
+                    for tid in candidate_tids {
+                        if let Ok((aim_tid, need)) = PlayerProfile::resolve_item_frag_recipe(tid, Some(ds)) {
+                            let avail = p.inventory.count_by_template(tid);
+                            let times = (avail / u64::from(need.max(1))).min(50) as u32;
+                            if times > 0 {
+                                if let Ok(out) = p.compose_item_from_frag(tid, times, Some(ds), now_ts) {
+                                    total_delta.merge(out.bag_deltas);
+                                    composed.push((aim_tid, times));
+                                }
+                            }
+                        }
+                    }
+                    Ok((total_delta, composed))
+                },
+                |_, composed| {
+                    Value::map(
+                        composed
+                            .into_iter()
+                            .map(|(tid, cnt)| (tid.to_string(), Value::Int(cnt as i32))),
+                    )
+                },
+            )
+        }
 
         "bag.recvWareHouse" => rpc_ok(Value::String("ok".into())),
 
@@ -1430,17 +1535,68 @@ pub(super) fn try_handle_economy_bag_rpc(
             res
         }
 
-        "forge.armEvolve"
-        | "forge.upgradeStar"
+        "forge.armEvolve" => {
+            let item_id = match resolve_req_item_id(ctx.store, uid, req, "invalid_item_id") {
+                Ok(id) => id,
+                Err(code) => return rpc_err(code),
+            };
+            ctx.mutate_sync_ok(|p| {
+                let mut ups = Vec::new();
+                let evolve_it = |it: &mut BagItem| {
+                    let old_tid = it.item_template_id;
+                    if let Some(new_tid) = gserver_data::equip_progression::next_evolution_tid(
+                        old_tid,
+                        gserver_data::equip_progression::EquipTransition::Evolve,
+                    ) {
+                        it.va_item_text
+                            .insert("to_evolve".into(), PlayerJson::from(old_tid));
+                        it.item_template_id = new_tid;
+                    }
+                    let cur = it
+                        .va_item_text
+                        .get("evolve_level")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(0) as u32;
+                    it.va_item_text
+                        .insert("evolve_level".into(), PlayerJson::from(cur.saturating_add(1)));
+                };
+                if let Some(gid) = resolve_bag_gid(p, item_id) {
+                    if let Some(bt) = BagType::from_gid(gid) {
+                        if let Some(it) = p.inventory.bags.get_mut(&bt).and_then(|s| s.get_mut(&gid)) {
+                            evolve_it(it);
+                            ups.push(it.clone());
+                        }
+                    }
+                } else if let Some(it) = p.formation.iter_equipped_items_mut().find(|it| it.item_id == item_id) {
+                    evolve_it(it);
+                } else {
+                    return Err(PlayerError::ItemNotFound(item_id.to_string()));
+                }
+                p.recalculate_fight_force();
+                Ok(bag_delta_from_upserted(ups))
+            })
+        }
+
+        "forge.upgradeStar"
         | "forge.upgradeStarAwake"
         | "forge.upgradeStarTreasure" => {
-            let target = arg_i64(req, 0).unwrap_or(0);
-            if target <= 0 {
-                return rpc_err("invalid_item_id");
-            }
-            let field_key = if m == "forge.armEvolve" { "evolve_level" } else { "star_level" };
+            let item_id = match resolve_req_item_id(ctx.store, uid, req, "invalid_item_id") {
+                Ok(id) => id,
+                Err(code) => return rpc_err(code),
+            };
             ctx.mutate_sync_ok(|p| {
-                Ok(bag_delta_from_upserted(bump_item_va_u32_anywhere(p, target as u64, field_key)?))
+                let cur_lv = p
+                    .peek_item_anywhere(item_id)
+                    .map(|(it, _)| {
+                        it.va_item_text
+                            .get("star_level")
+                            .and_then(PlayerJson::as_u64)
+                            .unwrap_or(0) as u32
+                    })?;
+                if cur_lv >= 30 {
+                    return Err(PlayerError::InvalidParameter("already_max_star".into()));
+                }
+                Ok(bag_delta_from_upserted(bump_item_va_u32_anywhere(p, item_id, "star_level")?))
             })
         }
 
@@ -1476,21 +1632,28 @@ pub(super) fn try_handle_economy_bag_rpc(
                     let mut slot = root.get("slot").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
                     match m {
                         "ploy.getPloy" => {
-                            ploys.entry(a0.to_string()).or_insert_with(|| PlayerJson::from(1u32));
+                            ploys.entry(a0.to_string()).or_insert_with(|| PlayerJson::from(0u32));
                         }
                         "ploy.upgradePloy" => {
                             let cur = ploys.get(&a0.to_string()).and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
-                            ploys.insert(a0.to_string(), PlayerJson::from(cur.saturating_add(1)));
+                            ploys.insert(a0.to_string(), PlayerJson::from(cur.saturating_add(1).min(50)));
                         }
                         "ploy.equipPloy" => {
+                            let a1_i = i64::from(a1);
+                            slot.retain(|_, v| v.as_i64() != Some(a1_i));
                             slot.insert(a0.to_string(), PlayerJson::from(a1));
                         }
                         "ploy.removePloy" => {
                             slot.remove(&a0.to_string());
                         }
                         _ => {
-                            if let Some(val) = slot.remove(&a0.to_string()) {
+                            let v0 = slot.remove(&a0.to_string());
+                            let v1 = slot.remove(&a1.to_string());
+                            if let Some(val) = v0 {
                                 slot.insert(a1.to_string(), val);
+                            }
+                            if let Some(val) = v1 {
+                                slot.insert(a0.to_string(), val);
                             }
                         }
                     }
@@ -1505,7 +1668,26 @@ pub(super) fn try_handle_economy_bag_rpc(
         }
 
         "greatSeal.getInfo" => ctx.read_profile(|p| {
-            p.va_config.get("great_seal").map(player_json_to_amf3).unwrap_or_else(Value::empty_array)
+            let Some(seals) = p.va_config.get("great_seal").and_then(PlayerJson::as_object) else {
+                return Value::empty_array();
+            };
+            let arr: Vec<Value> = seals
+                .iter()
+                .map(|(k, v)| {
+                    let mut obj = v.as_object().cloned().unwrap_or_default();
+                    let tid = obj
+                        .get("tid")
+                        .or_else(|| obj.get("id"))
+                        .and_then(PlayerJson::as_u64)
+                        .or_else(|| k.parse::<u64>().ok())
+                        .unwrap_or(1) as u32;
+                    obj.insert("tid".into(), PlayerJson::from(tid));
+                    obj.insert("id".into(), PlayerJson::from(tid));
+                    obj.entry("exp".into()).or_insert_with(|| PlayerJson::from(0u32));
+                    player_json_to_amf3(&PlayerJson::Object(obj))
+                })
+                .collect();
+            Value::dense_array(arr)
         }),
 
         "greatSeal.compose"
@@ -1516,31 +1698,43 @@ pub(super) fn try_handle_economy_bag_rpc(
         | "greatSeal.transfer"
         | "greatSeal.reborn" => {
             let seal_id = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
-            let pos = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
+            let pos_or_cnt = arg_i64(req, 1).unwrap_or(1).max(1) as u32;
             ctx.mutate_sync_user(
                 |p| {
                     let mut seals = p.va_config.get("great_seal").and_then(PlayerJson::as_object).cloned().unwrap_or_default();
                     let key = seal_id.to_string();
                     let mut entry = seals.get(&key).and_then(PlayerJson::as_object).cloned().unwrap_or_else(|| {
                         BTreeMap::from([
+                            ("tid".into(), PlayerJson::from(seal_id)),
                             ("id".into(), PlayerJson::from(seal_id)),
                             ("level".into(), PlayerJson::from(1u32)),
+                            ("exp".into(), PlayerJson::from(0u32)),
                             ("star".into(), PlayerJson::from(0u32)),
                             ("pos".into(), PlayerJson::from(0u32)),
                         ])
                     });
+                    entry.insert("tid".into(), PlayerJson::from(seal_id));
+                    entry.insert("id".into(), PlayerJson::from(seal_id));
+                    let mut out_lv_exp: (u32, u32) = (
+                        entry.get("level").and_then(PlayerJson::as_i64).unwrap_or(1) as u32,
+                        entry.get("exp").and_then(PlayerJson::as_i64).unwrap_or(0) as u32,
+                    );
                     match m {
                         "greatSeal.compose" => {}
                         "greatSeal.levelUp" => {
-                            let lv = entry.get("level").and_then(PlayerJson::as_i64).unwrap_or(1) as u32;
-                            entry.insert("level".into(), PlayerJson::from(lv.saturating_add(1)));
+                            let step = pos_or_cnt.clamp(1, 50);
+                            let lv = out_lv_exp.0.saturating_add(step).min(100);
+                            let exp = out_lv_exp.1.saturating_add(step.saturating_mul(100));
+                            entry.insert("level".into(), PlayerJson::from(lv));
+                            entry.insert("exp".into(), PlayerJson::from(exp));
+                            out_lv_exp = (lv, exp);
                         }
                         "greatSeal.addStar" => {
                             let st = entry.get("star").and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
-                            entry.insert("star".into(), PlayerJson::from(st.saturating_add(1)));
+                            entry.insert("star".into(), PlayerJson::from(st.saturating_add(1).min(10)));
                         }
                         "greatSeal.equip" => {
-                            entry.insert("pos".into(), PlayerJson::from(pos));
+                            entry.insert("pos".into(), PlayerJson::from(pos_or_cnt));
                         }
                         "greatSeal.transfer" => {
                             let mut moved = false;
@@ -1548,9 +1742,9 @@ pub(super) fn try_handle_economy_bag_rpc(
                                 if let Some(obj) = v.as_object_mut() {
                                     let cur_p = obj.get("pos").and_then(PlayerJson::as_i64).unwrap_or(0) as u32;
                                     if cur_p == seal_id {
-                                        obj.insert("pos".into(), PlayerJson::from(pos));
+                                        obj.insert("pos".into(), PlayerJson::from(pos_or_cnt));
                                         moved = true;
-                                    } else if cur_p == pos {
+                                    } else if cur_p == pos_or_cnt {
                                         obj.insert("pos".into(), PlayerJson::from(seal_id));
                                     }
                                 }
@@ -1558,9 +1752,9 @@ pub(super) fn try_handle_economy_bag_rpc(
                             if moved {
                                 p.va_config.insert("great_seal".into(), PlayerJson::Object(seals));
                                 p.recalculate_fight_force();
-                                return Ok(());
+                                return Ok(out_lv_exp);
                             }
-                            entry.insert("pos".into(), PlayerJson::from(pos));
+                            entry.insert("pos".into(), PlayerJson::from(pos_or_cnt));
                         }
                         "greatSeal.unload" => {
                             let mut unloaded = false;
@@ -1575,21 +1769,27 @@ pub(super) fn try_handle_economy_bag_rpc(
                             if unloaded {
                                 p.va_config.insert("great_seal".into(), PlayerJson::Object(seals));
                                 p.recalculate_fight_force();
-                                return Ok(());
+                                return Ok(out_lv_exp);
                             }
                             entry.insert("pos".into(), PlayerJson::from(0u32));
                         }
                         _ => {
                             entry.insert("level".into(), PlayerJson::from(1u32));
+                            entry.insert("exp".into(), PlayerJson::from(0u32));
                             entry.insert("star".into(), PlayerJson::from(0u32));
+                            out_lv_exp = (1, 0);
                         }
                     }
                     seals.insert(key, PlayerJson::Object(entry));
                     p.va_config.insert("great_seal".into(), PlayerJson::Object(seals));
                     p.recalculate_fight_force();
-                    Ok(())
+                    Ok(out_lv_exp)
                 },
-                |_, ()| Value::String("ok".into()),
+                |_, (lv, exp)| match m {
+                    "greatSeal.levelUp" => vmap!("level" => lv as i32, "exp" => exp as i32),
+                    "greatSeal.reborn" => Value::empty_array(),
+                    _ => Value::String("ok".into()),
+                },
             )
         }
 

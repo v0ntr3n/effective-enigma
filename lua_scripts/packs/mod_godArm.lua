@@ -494,7 +494,7 @@ openField="colorGold_open",isMax="isColorGoldMax",minQualTo="ITEN_QUALITY_PURPLE
 "colorGold_level_attr_index",coinField="colorGold_cost_coin",costItemField="colorGold_cost_item",costNumField=
 "colorGold_cost_num",levelUpMethod="colorGoldLevelUp",setGiftsMethod="setColorGoldGifts",giftsField="colorGoldGifts",
 routeField="colorGoldRoute",usedField="_colorGoldGiftPointUsed",pointField="_colorGoldGiftPoint",updateMapMethod=
-"updateColorGoldGiftMap",rankField="colorGold_rank",isUpMethod="isUpColorGold",addGiftReader="armColorGoldGiftReader",
+"updateColorGoldGiftMap",rankField="colorGold_rank",isUpMethod="isUpColorGold",addGiftReader="godArmColorGoldGiftReader",
 checkGiftReader="godArmColorGoldGiftReader",langRankLimit="translate_3141",giftNote="COLOR_GOLD_GIFT_CHANGE",rpcTo=
 "forge.toColorGoldGodArm",rpcChangeRoute="forge.changeColorGoldGodArmRoute",rpcChooseRoute="forge.chooseColorGoldGodArmRoute"
 ,rpcResetGift="forge.resetColorGoldGodArmGift",rpcAddGift="forge.addColorGoldGodArmGift",},tray={openField="trayGold_open",
@@ -506,7 +506,7 @@ pointField="_trayGoldGiftPoint",updateMapMethod="updateTrayGoldGiftMap",rankFiel
 addGiftReader="godArmTrayGoldGiftReader",checkGiftReader="godArmTrayGoldGiftReader",langRankLimit="translate_3749",giftNote=
 "COLOR_GOLD_GIFT_CHANGE",rpcTo="forge.toNirvanaGoldGodArm",rpcChangeRoute="forge.changeNirvanaGoldGodArmRoute",rpcChooseRoute
 ="forge.chooseNirvanaGoldGodArmRoute",rpcResetGift="forge.resetNirvanaGoldGodArmGift",rpcAddGift=
-"forge.addNirvanaGoldGodArmGift",},gild={openField="gildGold_open",isMax="isGildGoldMax",minQualTo="ITEN_QUALITY_COLOR_GOLD",
+"forge.addNirvanaGoldGodArmGift",},gild={openField="gildGold_open",isMax="isGildGoldMax",minQualTo="ITEN_QUALITY_TRAY_GOLD",
 minQualEnter="ITEN_QUALITY_PURPLE_GOLD",langNotOpen="translate_3925",langMax="translate_3926",langQual="translate_3927",
 idxField="gildGold_level_attr_index",coinField="gildGold_cost_coin",costItemField="gildGold_cost_item",costNumField=
 "gildGold_cost_num",levelUpMethod="gildGoldLevelUp",setGiftsMethod="setGildGoldGifts",giftsField="gildGoldGifts",routeField=
@@ -530,7 +530,7 @@ updateArmUnionState(e.formationPos)g.tipsManager:showAttributeChangeTips({["unio
 noteConst.ARM_TO_GOLD_OK,e)e:initSuit()e[b.setGiftsMethod](e,e[b.giftsField])end if f then f()end end end function
 _changeTierRoute(a,b,c,d,e,f)local h=d.dbItem.item_transfer_cost[1]if not g.spendManager:checkIsEnoughByInfo(h[1],h[2],true)
 then return false end g.network:sendMsg(b.rpcChangeRoute,function(b,g)a[c](a,b,g,d,e,f)end,{d.id,e})return true end function
-_onChangeTierRoute(a,b,c,d,e,f)d.route=e local h=d.dbItem.item_transfer_cost2[1]g.spendManager:spendByInfo(h[1],h[2])d.super.
+_onChangeTierRoute(a,b,c,d,e,f)d[b.routeField]=e local h=d.dbItem.item_transfer_cost2[1]g.spendManager:spendByInfo(h[1],h[2])d.super.
 _init(d)d:_calculateAttr()g.alertSuspend:showAlert(lang("translate_2835"))sendNotification(g.noteConst.ARM_TO_GOLD_OK,d)if f
 then f()end end function _onChooseTierRoute(a,b,c,d,e,f,h)e[b.routeField]=f e.super._init(e)e:_calculateAttr(
 )sendNotification(g.noteConst.ARM_TO_GOLD_OK,e)if h then h()end end function _resetTierGift(a,b,c,d,e)if not d[b.routeField]

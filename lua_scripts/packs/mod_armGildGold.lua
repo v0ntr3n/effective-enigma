@@ -240,14 +240,14 @@ showAlert(lang("translate_4274"))end return false end if b.dbItem.quality<g.item
 )then g.alertSuspend:showAlert(string.format(lang("translate_4275")))end return false end return true end _B(_M,
 "armChangeRoute",6538,"awakeChangeRoute",6539,"treasureChangeRoute",6541,"onArmChangeRoute",6511,"onAwakeChangeRoute",6511,
 "onTreasureChangeRoute",6511)function awakeAddGift(a,b,c,d)if(a:isAwakeCanAddGift(b,c)==false)then return end g.network:
-sendMsg("forge.addNirvanaGoldAwakeGift",function(e,f)a:onAwakeAddGift(b,c,d)end,{b.id,c})end function onAwakeAddGift(a,b,c,d)
+sendMsg("forge.addGildGoldAwakeGift",function(e,f)a:onAwakeAddGift(b,c,d)end,{b.id,c})end function onAwakeAddGift(a,b,c,d)
 b.gildGoldGifts[c]=(b.gildGoldGifts[c]or 0)+1 local e=g.databaseManager.awakeGildGoldGiftReader:getRowById(c)b.
 _gildGoldGiftPointUsed=b._gildGoldGiftPointUsed+e.cost[b.gildGoldGifts[c]]b:updateGildGoldGiftMap()b:_calculateAttr()b:
 _setCalculateFlag()g.mainData.heroFormationData:calculateArmAttrGiftAddAll()sendNotification(g.noteConst.
-TRAY_GOLD_GIFT_CHANGE)if d then d()end end function isAwakeCanAddGift(a,b,c,d)local e=g.databaseManager.
-awakeTrayGoldGiftReader:getRowById(c)if b.trayGoldGifts[c]and b.trayGoldGifts[c]>=e.level then return false,lang(
-"translate_3140")end if b.trayGold_rank<e.limit then return false,lang("translate_4258")..e.limit end local f=false for h,i
-in ipairs(e.gift_limit)do if b.trayGoldGifts[i]and b.trayGoldGifts[i]>0 then f=true end end if not f and next(e.gift_limit)
+GILD_GOLD_GIFT_CHANGE)if d then d()end end function isAwakeCanAddGift(a,b,c,d)local e=g.databaseManager.
+awakeGildGoldGiftReader:getRowById(c)if b.gildGoldGifts[c]and b.gildGoldGifts[c]>=e.level then return false,lang(
+"translate_3140")end if b.gildGold_rank<e.limit then return false,lang("translate_4258")..e.limit end local f=false for h,i
+in ipairs(e.gift_limit)do if b.gildGoldGifts[i]and b.gildGoldGifts[i]>0 then f=true end end if not f and next(e.gift_limit)
 then return false,lang("translate_3142")end if b._trayGoldGiftPointUsed<(e.gift_point_limit or 0)then return false,lang(
 "translate_3143")..e.gift_point_limit end for j,k in ipairs(e.limitgift)do if b.trayGoldGifts[k]and b.trayGoldGifts[k]>0 then
 return false,lang("translate_3144")end end local l=e.cost[(b.trayGoldGifts[c]or 0)+1]if l+b._trayGoldGiftPointUsed>b.

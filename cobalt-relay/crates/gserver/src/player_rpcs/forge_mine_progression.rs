@@ -160,14 +160,22 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             let cost_copper = u64::from(levels) * 1_500;
             ctx.mutate_sync(
                 |p| {
-                    let in_arming = p.formation.arming.values().any(|sm| sm.values().any(|it| it.item_id == item_id));
-                    let in_bag = p.inventory.get_by_item_id(item_id).is_some();
-                    if !in_arming && !in_bag {
-                        return Err(PlayerError::ItemNotFound(item_id.to_string()));
+                    let (snap, _) = p.peek_item_anywhere(item_id)?;
+                    let (cls, _) = gserver_player::classify_template_id(snap.item_template_id)?;
+                    if cls != gserver_player::ItemClass::Arm {
+                        return Err(PlayerError::InvalidParameter("not_an_arm".into()));
+                    }
+                    let max_lv = (p.level * 2).max(20);
+                    let cur_lv = snap
+                        .va_item_text
+                        .get("reinforce_level")
+                        .and_then(PlayerJson::as_u64)
+                        .unwrap_or(1) as u32;
+                    if cur_lv >= max_lv {
+                        return Err(PlayerError::InvalidParameter("already_max_level".into()));
                     }
                     p.consume_currency(CurrencyType::Copper, cost_copper, now_ts)?;
-                    let max_lv = (p.level * 2).max(20);
-                    let mut new_lv = 1u32;
+                    let mut new_lv = cur_lv;
                     let mut upserted = Vec::new();
                     let mut found = false;
                     for sm in p.formation.arming.values_mut() {
@@ -176,6 +184,8 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
                                 let cur = it.va_item_text.get("reinforce_level").and_then(PlayerJson::as_u64).unwrap_or(1) as u32;
                                 new_lv = cur.saturating_add(levels).min(max_lv);
                                 it.va_item_text.insert("reinforce_level".into(), PlayerJson::from(new_lv));
+                                let prev_cost = it.va_item_text.get("reinforce_cost").and_then(PlayerJson::as_u64).unwrap_or(0);
+                                it.va_item_text.insert("reinforce_cost".into(), PlayerJson::from(prev_cost.saturating_add(cost_copper)));
                                 found = true;
                             }
                         }
@@ -187,6 +197,8 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
                                 let cur = it.va_item_text.get("reinforce_level").and_then(PlayerJson::as_u64).unwrap_or(1) as u32;
                                 new_lv = cur.saturating_add(levels).min(max_lv);
                                 it.va_item_text.insert("reinforce_level".into(), PlayerJson::from(new_lv));
+                                let prev_cost = it.va_item_text.get("reinforce_cost").and_then(PlayerJson::as_u64).unwrap_or(0);
+                                it.va_item_text.insert("reinforce_cost".into(), PlayerJson::from(prev_cost.saturating_add(cost_copper)));
                                 upserted.push(it.clone());
                             }
                         }
@@ -230,7 +242,49 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             ctx.mutate_sync_ok(|p| p.arm_wash_transfer(src_id, dst_id))
         }
 
-        "forge.armWashRefresh" | "forge.armWashApply" | "forge.armOneKeyWash" | "forge.wash" => {
+        "forge.armOneKeyWash" => {
+            let item_id = match resolve_req_item_id(ctx.store, uid, req, "item_not_found") {
+                Ok(id) => id,
+                Err(code) => return rpc_err(code),
+            };
+            let target_star = arg_i64(req, 1).unwrap_or(5).clamp(1, 10) as u32;
+            let use_gold = arg_i64(req, 2).is_some_and(|v| v > 0);
+            ctx.mutate_sync(
+                |p| {
+                    let (last_wid, rolls, spent_15103, spent_copper, spent_gold, d) =
+                        p.arm_one_key_wash(item_id, target_star, use_gold, now_ts)?;
+                    Ok((d, (last_wid, rolls, spent_15103, spent_copper, spent_gold)))
+                },
+                |_, (last_wid, rolls, spent_15103, spent_copper, spent_gold)| {
+                    let mut cost_entries: Vec<(String, Value)> = Vec::new();
+                    if spent_15103 > 0 {
+                        cost_entries.push((
+                            "4".into(),
+                            Value::map([("15103", Value::Int(spent_15103 as i32))]),
+                        ));
+                    }
+                    if spent_copper > 0 {
+                        cost_entries.push((
+                            "1".into(),
+                            Value::map([("0", Value::Int(spent_copper.min(i32::MAX as u64) as i32))]),
+                        ));
+                    }
+                    if spent_gold > 0 {
+                        cost_entries.push((
+                            "2".into(),
+                            Value::map([("0", Value::Int(spent_gold.min(i32::MAX as u64) as i32))]),
+                        ));
+                    }
+                    vmap!(
+                        "cost" => Value::map(cost_entries),
+                        "washNum" => rolls as i32,
+                        "lastWashId" => last_wid as i32,
+                    )
+                },
+            )
+        }
+
+        "forge.armWashRefresh" | "forge.armWashApply" | "forge.wash" => {
             let Ok(Some(raw_target)) = parse_optional_positive_u64(arg_val(req, 0), "item_not_found") else {
                 return rpc_err("item_not_found");
             };
@@ -239,20 +293,12 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             };
             let apply = m == "forge.armWashApply";
             let (lock_mask, use_gold) = match m {
-                "forge.armOneKeyWash" => (0u32, arg_i64(req, 2).is_none_or(|v| v > 0)),
                 "forge.armWashRefresh" => {
-                    let mask = match arg_val(req, 1) {
-                        Some(Value::Bool(_) | Value::Array { .. } | Value::Object(_)) => 0,
-                        Some(v) if val_as_i64_loose(v).is_some_and(|n| n < 0) => 0,
-                        other => match parse_optional_nonneg_u32(other, "invalid_lock_mask") {
-                            Ok(opt) => opt.unwrap_or(0),
-                            Err(code) => return rpc_err(code),
-                        },
-                    };
-                    if req.args.len() == 2 && arg_val(req, 2).is_none() {
-                        (0u32, mask > 0)
+                    let cost_type = arg_i64(req, 1).unwrap_or(0);
+                    if req.args.len() <= 2 && arg_val(req, 2).is_none() {
+                        (0u32, cost_type > 0)
                     } else {
-                        (mask, arg_i64(req, 2).unwrap_or(0) > 0)
+                        (cost_type.max(0) as u32, arg_i64(req, 2).unwrap_or(0) > 0)
                     }
                 }
                 _ => {
@@ -265,10 +311,18 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             };
             ctx.mutate_sync(
                 |p| {
-                    let (wj, d) = p.arm_wash(item_id, apply, lock_mask, use_gold, now_ts)?;
-                    Ok((d, wj))
+                    let (wid, wj, d) = p.arm_wash(item_id, apply, lock_mask, use_gold, now_ts)?;
+                    Ok((d, (wid, wj)))
                 },
-                |_, wj| player_json_to_amf3(&wj),
+                |_, (wid, wj)| {
+                    if apply {
+                        Value::String("ok".into())
+                    } else if m == "forge.armWashRefresh" {
+                        Value::Int(wid as i32)
+                    } else {
+                        player_json_to_amf3(&wj)
+                    }
+                },
             )
         }
 
@@ -329,18 +383,27 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
             };
+            let mut mat_pairs: Vec<(u64, u32)> = Vec::new();
             let num = match arg_val(req, 1) {
                 Some(v @ (Value::Array { .. } | Value::Object(_))) => {
                     let entries = value_as_list(v);
                     let mut total: u64 = 0;
                     for entry in &entries {
                         let parts = value_as_list(entry);
-                        let cnt = if parts.len() >= 2 {
-                            val_as_i64_loose(parts[1]).unwrap_or(1).max(1) as u64
+                        if parts.len() >= 2 {
+                            let mid = val_as_i64_loose(parts[0]).unwrap_or(0).max(0) as u64;
+                            let cnt = val_as_i64_loose(parts[1]).unwrap_or(1).max(1) as u32;
+                            if mid > 0 {
+                                mat_pairs.push((mid, cnt));
+                            }
+                            total = total.saturating_add(u64::from(cnt));
                         } else {
-                            val_as_i64_loose(entry).filter(|&x| x > 0).map_or(1, |n| n as u64)
-                        };
-                        total = total.saturating_add(cnt);
+                            let val = val_as_i64_loose(entry).unwrap_or(0).max(0) as u64;
+                            if val > 0 {
+                                mat_pairs.push((val, 1));
+                            }
+                            total = total.saturating_add(1);
+                        }
                     }
                     total.max(entries.len().max(1) as u64).min(50) as u32
                 }
@@ -352,7 +415,7 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             };
             ctx.mutate_sync(
                 |p| {
-                    let (lv, exp, d) = p.upgrade_god_animal_vnsg2(item_id, num, now_ts)?;
+                    let (lv, exp, d) = p.upgrade_god_animal_vnsg2(item_id, &mat_pairs, num, now_ts)?;
                     Ok((d, (lv, exp)))
                 },
                 |_, (lv, exp)| vmap!("newlv" => lv as i32, "exp" => exp),
@@ -375,6 +438,12 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
                         it.va_item_text.insert("refineryLock".into(), PlayerJson::from(lock));
                         bag_upserted.push(it.clone());
                     }
+                } else if let Some(it) = p
+                    .formation
+                    .iter_equipped_items_mut()
+                    .find(|it| it.item_id == item_id)
+                {
+                    it.va_item_text.insert("refineryLock".into(), PlayerJson::from(lock));
                 }
                 Ok(())
             }) {
@@ -540,10 +609,30 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
             };
-            let Some(dst_id) = arg_val(req, 1).and_then(Value::as_i64).filter(|&id| id > 0).map(|id| id as u64) else {
+            let raw_dst = arg_val(req, 1).and_then(Value::as_i64).unwrap_or(0);
+            if raw_dst <= 0 {
+                return rpc_err("item_not_found");
+            }
+            let Some(dst_id) = ctx.store.get_player(uid).and_then(|p| resolve_any_item_id(p, raw_dst as u64)) else {
                 return rpc_err("item_not_found");
             };
             ctx.mutate_sync(|p| Ok((p.godarm_real_wash_swap(src_id, dst_id)?, ())), |_, ()| Value::String("ok".into()))
+        }
+
+        "forge.attachGemToGodArm" => {
+            let item_id = match resolve_req_item_id(ctx.store, uid, req, "item_not_found") {
+                Ok(id) => id,
+                Err(code) => return rpc_err(code),
+            };
+            let gem_id = arg_i64(req, 1).unwrap_or(0);
+            if gem_id <= 0 {
+                return rpc_err("item_not_found");
+            }
+            let slot_idx = arg_i64(req, 2).unwrap_or(1).max(1) as u32;
+            ctx.mutate_sync(
+                |p| Ok((p.godarm_attach_gem(item_id, gem_id as u64, slot_idx)?, ())),
+                |_, ()| Value::String("ok".into()),
+            )
         }
 
         "forge.godArmUpgrade"
@@ -551,7 +640,6 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
         | "forge.godArmWash"
         | "forge.godArmReplaceWash"
         | "forge.godArmSaveWash"
-        | "forge.attachGemToGodArm"
         | "godarm.upgrade"
         | "godarm.evolve"
         | "godarm.wash"
@@ -593,11 +681,23 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
             )
         }
 
+        "forge.upgradeSpirit" | "spirit.upgrade" => {
+            let item_id = match resolve_req_item_id(ctx.store, uid, req, "item_not_found") {
+                Ok(id) => id,
+                Err(code) => return rpc_err(code),
+            };
+            ctx.mutate_sync(
+                |p| {
+                    let (plv, d) = p.upgrade_spirit_vnsg2(item_id, now_ts)?;
+                    Ok((d, plv))
+                },
+                |_, plv| vmap!("ret" => "ok", "level" => plv as i32, "progress_level" => plv as i32),
+            )
+        }
+
         "forge.reinforceSpirit"
         | "forge.reinforceSpiritOneKey"
-        | "forge.upgradeSpirit"
-        | "spirit.reinforce"
-        | "spirit.upgrade" => {
+        | "spirit.reinforce" => {
             let item_id = match resolve_req_item_id(ctx.store, uid, req, "item_not_found") {
                 Ok(id) => id,
                 Err(code) => return rpc_err(code),
@@ -1863,42 +1963,65 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
                 .and_then(PlayerJson::as_i64)
                 .unwrap_or(1)
                 .max(1) as i32;
-            let info = st
+            let info_arr: Vec<Value> = st
                 .and_then(|m| m.get("halidomInfo"))
-                .map(player_json_to_amf3)
-                .unwrap_or_else(Value::empty_array);
-            vmap!("current" => cur, "halidomInfo" => info)
+                .and_then(PlayerJson::as_object)
+                .map(|m| {
+                    m.iter()
+                        .map(|(k, v)| {
+                            let mut obj = v.as_object().cloned().unwrap_or_default();
+                            let hid = obj
+                                .get("halidomId")
+                                .or_else(|| obj.get("id"))
+                                .and_then(PlayerJson::as_u64)
+                                .or_else(|| k.parse::<u64>().ok())
+                                .unwrap_or(1) as u32;
+                            obj.insert("halidomId".into(), PlayerJson::from(hid));
+                            obj.insert("id".into(), PlayerJson::from(hid));
+                            player_json_to_amf3(&PlayerJson::Object(obj))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            vmap!("current" => cur, "halidomInfo" => Value::dense_array(info_arr))
         }),
 
         "halidom.leave" | "halidom.composeHaildom" => {
             let hid = arg_i64(req, 0).unwrap_or(1).max(1) as u32;
-            ctx.mutate_quiet(|p| {
-                let mut st = p
-                    .va_config
-                    .get("halidom_state")
-                    .and_then(PlayerJson::as_object)
-                    .cloned()
-                    .unwrap_or_default();
-                if m == "halidom.leave" {
-                    st.insert("current".into(), PlayerJson::from(hid));
-                } else {
-                    let mut info = st
-                        .get("halidomInfo")
+            ctx.mutate_sync_user(
+                |p| {
+                    let mut st = p
+                        .va_config
+                        .get("halidom_state")
                         .and_then(PlayerJson::as_object)
                         .cloned()
                         .unwrap_or_default();
-                    info.entry(hid.to_string()).or_insert_with(|| {
-                        PlayerJson::Object(BTreeMap::from([
-                            ("id".into(), PlayerJson::from(hid)),
-                            ("level".into(), PlayerJson::from(1u32)),
-                            ("progress".into(), PlayerJson::from(0u32)),
-                        ]))
-                    });
-                    st.insert("halidomInfo".into(), PlayerJson::Object(info));
-                }
-                p.va_config.insert("halidom_state".into(), PlayerJson::Object(st));
-                Ok(Value::String("ok".into()))
-            })
+                    if m == "halidom.leave" {
+                        st.insert("current".into(), PlayerJson::from(hid));
+                    } else {
+                        let mut info = st
+                            .get("halidomInfo")
+                            .and_then(PlayerJson::as_object)
+                            .cloned()
+                            .unwrap_or_default();
+                        info.entry(hid.to_string()).or_insert_with(|| {
+                            PlayerJson::Object(BTreeMap::from([
+                                ("halidomId".into(), PlayerJson::from(hid)),
+                                ("id".into(), PlayerJson::from(hid)),
+                                ("level".into(), PlayerJson::from(1u32)),
+                                ("progress".into(), PlayerJson::from(0u32)),
+                                ("va_gem".into(), PlayerJson::empty_object()),
+                                ("wash_attr".into(), PlayerJson::empty_object()),
+                            ]))
+                        });
+                        st.insert("halidomInfo".into(), PlayerJson::Object(info));
+                    }
+                    p.va_config.insert("halidom_state".into(), PlayerJson::Object(st));
+                    p.recalculate_fight_force();
+                    Ok(())
+                },
+                |_, ()| Value::String("ok".into()),
+            )
         }
 
         "statue.getInfo" => ctx.read_profile(|p| {
@@ -1932,14 +2055,28 @@ pub(super) fn try_handle_forge_mine_progression_rpc(
                         });
                     if m == "statue.upgrade" {
                         let star = row.get("star").and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
-                        row.insert("star".into(), PlayerJson::from(star + 1));
+                        row.insert("star".into(), PlayerJson::from(star.saturating_add(1).min(10)));
+                    } else if m == "statue.light" {
+                        let lv = row.get("level").and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
+                        let mut attr = row
+                            .get("attr")
+                            .and_then(PlayerJson::as_object)
+                            .cloned()
+                            .unwrap_or_default();
+                        for (ak, step) in [("1", 500u32), ("9", 100), ("4", 60), ("5", 60)] {
+                            let cur = attr.get(ak).and_then(PlayerJson::as_u64).unwrap_or(0) as u32;
+                            attr.insert(ak.into(), PlayerJson::from(cur.saturating_add(step)));
+                        }
+                        row.insert("attr".into(), PlayerJson::Object(attr));
+                        row.insert("level".into(), PlayerJson::from(lv.min(3)));
                     } else {
                         let lv = row.get("level").and_then(PlayerJson::as_i64).unwrap_or(0).max(0) as u32;
-                        row.insert("level".into(), PlayerJson::from(lv + 1));
+                        row.insert("level".into(), PlayerJson::from(lv.saturating_add(1).min(3)));
                     }
                     let out_json = PlayerJson::Object(row);
                     st.insert(k, out_json.clone());
                     p.va_config.insert("statue_state".into(), PlayerJson::Object(st));
+                    p.recalculate_fight_force();
                     Ok(out_json)
                 },
                 |_, out_json| player_json_to_amf3(&out_json),

@@ -198,7 +198,7 @@ impl PlayerProfile {
         now_ts: u64,
     ) -> Result<RefineryOutcome> {
         const REBORN_GOLD_COST: u64 = 50;
-        let reborn_gold_cost = if self.is_tm_profile() {
+        let reborn_gold_cost = if self.is_tm_profile() || matches!(kind, RefineryRebornKind::Rune) {
             0
         } else {
             REBORN_GOLD_COST
@@ -454,8 +454,13 @@ impl PlayerProfile {
                 } else {
                     rune_val
                 };
-                *reward_currencies.entry(CurrencyType::Copper).or_insert(0) +=
-                    u64::from(rune_tier) * 5_000;
+                for lv in 1..=rune_tier {
+                    if let Some((cid, cnum)) = gserver_data::equip_progression::rune_arm_cost(lv) {
+                        if cid > 0 && cnum > 0 {
+                            *reward_items.entry(cid).or_insert(0) += cnum;
+                        }
+                    }
+                }
                 reset_item_id = Some(item.item_id);
                 if !preview_only {
                     if reborn_gold_cost > 0 {

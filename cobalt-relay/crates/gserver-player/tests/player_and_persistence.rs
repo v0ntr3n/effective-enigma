@@ -2227,10 +2227,11 @@ fn test_48_forge_reinforce_arm_auto_reinforce_slots_1_to_4_only_upgrade_wash_tre
     mats.insert(10_014, 2);
     let arm_up = p.upgrade_arm_vnsg2(wep.item_id, &mats, 116).unwrap();
     assert_eq!(arm_up.level, 2);
-    let (w_pend, _) = p.arm_wash(wep.item_id, false, 0, false, 117).unwrap();
-    assert!(w_pend.get("replace").is_some());
-    let (w_committed, _) = p.arm_wash(wep.item_id, true, 0, false, 118).unwrap();
-    assert!(w_committed.get("attr").is_some());
+    let (wid, w_pend, _) = p.arm_wash(wep.item_id, false, 0, false, 117).unwrap();
+    assert!(wid > 0 && w_pend.get("refreshWashId").is_some());
+    let (cid, w_committed, _) = p.arm_wash(wep.item_id, true, 0, false, 118).unwrap();
+    assert_eq!(cid, wid);
+    assert!(w_committed.get("currWashId").is_some());
     let fodder_tr_1 = p.add_item(182_002, 1, 120).unwrap()[0].clone();
     let fodder_tr_2 = p.add_item(182_002, 1, 120).unwrap()[0].clone();
     let fodder_tr_3 = p.add_item(182_002, 1, 120).unwrap()[0].clone();
@@ -2291,11 +2292,12 @@ fn test_48_forge_reinforce_arm_auto_reinforce_slots_1_to_4_only_upgrade_wash_tre
             .and_then(JsonValue::as_u64),
         Some(98_600)
     );
-    p.add_item(10_014, 10, 122).unwrap();
+    p.add_item(10_012, 80, 122).unwrap();
+    p.add_item(182_001, 1, 122).unwrap();
     let tr_up = p.upgrade_treasure_vnsg2(treas.item_id, true, 123).unwrap();
     assert_eq!(tr_up.progress_level, 2);
     let aw_up = p.upgrade_awake_vnsg2(awake.item_id, false, 125).unwrap();
-    assert_eq!(aw_up.reinforce_level, 2);
+    assert_eq!(aw_up.progress_level, 1);
     p.godarm_wash_upgrade(godarm.item_id, GodArmAction::Upgrade, true, 130)
         .unwrap();
     p.godarm_wash_upgrade(godarm.item_id, GodArmAction::Evolve, false, 131)
@@ -3059,7 +3061,7 @@ fn test_wave1_rune_upgrade_syncs_keys_and_increases_combat_stats_and_fc() {
         .effective_atk;
 
     let (r1, d1) = p.upgrade_rune_vnsg2(wep.item_id, 1_700_000_010).unwrap();
-    assert_eq!(r1, 1_000_101);
+    assert_eq!(r1, 1);
     assert!(
         d1.is_empty(),
         "equipped item upgrade must not emit bag delta"
@@ -3067,11 +3069,11 @@ fn test_wave1_rune_upgrade_syncs_keys_and_increases_combat_stats_and_fc() {
     let eq1 = &p.formation.arming[&1][&(EquipSlotType::Weapon as u8)];
     assert_eq!(
         eq1.va_item_text.get("rune_id").and_then(JsonValue::as_u64),
-        Some(1_000_101)
+        Some(1)
     );
     assert_eq!(
         eq1.va_item_text.get("runeId").and_then(JsonValue::as_u64),
-        Some(1_000_101)
+        Some(1)
     );
     let fc_r1 = p.fc;
     let atk_r1 = p
@@ -3079,27 +3081,27 @@ fn test_wave1_rune_upgrade_syncs_keys_and_increases_combat_stats_and_fc() {
         .effective_atk;
     assert!(
         fc_r1 > fc_base,
-        "Lv.1 rune 1000101 must increase fight_force ({fc_base} -> {fc_r1})"
+        "Lv.1 rune must increase fight_force ({fc_base} -> {fc_r1})"
     );
     assert!(
         atk_r1 > atk_base,
-        "Lv.1 rune 1000101 must increase effective_atk ({atk_base} -> {atk_r1})"
+        "Lv.1 rune must increase effective_atk ({atk_base} -> {atk_r1})"
     );
 
     let (r2, _) = p.upgrade_rune_vnsg2(wep.item_id, 1_700_000_020).unwrap();
-    assert_eq!(r2, 1_000_102);
+    assert_eq!(r2, 2);
     let eq2 = &p.formation.arming[&1][&(EquipSlotType::Weapon as u8)];
     assert_eq!(
         eq2.va_item_text.get("rune_id").and_then(JsonValue::as_u64),
-        Some(1_000_102)
+        Some(2)
     );
     assert_eq!(
         eq2.va_item_text.get("runeId").and_then(JsonValue::as_u64),
-        Some(1_000_102)
+        Some(2)
     );
     assert!(
         p.fc > fc_r1,
-        "Lv.2 rune 1000102 must further increase fight_force"
+        "Lv.2 rune must further increase fight_force"
     );
 
     // Verify legacy asymmetric runeId-only state still contributes to combat stats
@@ -3116,7 +3118,7 @@ fn test_wave1_rune_upgrade_syncs_keys_and_increases_combat_stats_and_fc() {
             .insert("rune_id".into(), JsonValue::from(0u32));
         eq_mut
             .va_item_text
-            .insert("runeId".into(), JsonValue::from(1_000_106u32));
+            .insert("runeId".into(), JsonValue::from(6u32));
     }
     p.recalculate_fight_force();
     assert!(

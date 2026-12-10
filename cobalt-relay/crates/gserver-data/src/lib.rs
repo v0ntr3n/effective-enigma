@@ -11,6 +11,7 @@ pub mod bt_decrypt;
 pub mod bt_row;
 pub mod combat_calc;
 pub mod drop_tables;
+pub mod equip_progression;
 pub mod generated_consts;
 pub mod generated_hero_skills;
 pub mod generated_m3_tables;
