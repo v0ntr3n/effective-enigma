@@ -203,6 +203,11 @@ pub fn spawn_tcp_game_server<A: ToSocketAddrs>(
                             let _ = stream.shutdown(Shutdown::Both);
                             break;
                         }
+                        const MAX_ACTIVE_CONNECTIONS: u64 = 4_096;
+                        if telemetry_accept.active_connections.load(Ordering::Acquire) >= MAX_ACTIVE_CONNECTIONS {
+                            let _ = stream.shutdown(Shutdown::Both);
+                            continue;
+                        }
                         idle_ticks = 0;
                         conn_seq += 1;
                         telemetry_accept
@@ -404,8 +409,8 @@ fn handle_client_connection(
                     break TcpShutdownReason::ServerShutdown;
                 }
                 let buffered_bytes = rx.buffered_len();
+                let idle = last_rx_at.elapsed();
                 if buffered_bytes > 0 {
-                    let idle = last_rx_at.elapsed();
                     if idle >= PARTIAL_FRAME_IDLE_TIMEOUT {
                         truncated_disconnect = true;
                         break TcpShutdownReason::IdleTimeoutTruncatedFrame {
@@ -413,6 +418,11 @@ fn handle_client_connection(
                             idle_ms: idle.as_millis() as u64,
                         };
                     }
+                } else if idle >= Duration::from_secs(300) {
+                    break TcpShutdownReason::IdleTimeoutTruncatedFrame {
+                        buffered_bytes: 0,
+                        idle_ms: idle.as_millis() as u64,
+                    };
                 }
                 continue;
             }

@@ -869,6 +869,7 @@ void CConnection::doPacketBody(const char* body, size_t bodyLength) {
 
 bool CConnection::pollCompleteConnect(int& outSoError) {
     outSoError = 0;
+    const uint64_t startEpoch = epoch_.load(std::memory_order_acquire);
     const SOCKET sock = socket_.load(std::memory_order_acquire);
     if (sock == INVALID_SOCKET || getState() != State::Connecting) return false;
 
@@ -901,7 +902,13 @@ bool CConnection::pollCompleteConnect(int& outSoError) {
             }
         }
         if (startedFallback) {
-            state_.store(connectedNow ? State::Connected : State::Connecting, std::memory_order_release);
+            State expected = State::Connecting;
+            const State nextState = connectedNow ? State::Connected : State::Connecting;
+            if (epoch_.load(std::memory_order_acquire) != startEpoch ||
+                !state_.compare_exchange_strong(expected, nextState, std::memory_order_acq_rel)) {
+                closeSocketHandle();
+                return false;
+            }
             trace_.record(connectedNow ? "CONNECT_OK_FALLBACK" : "CONNECT_FALLBACK_PENDING",
                           connectedNow ? 0 : fallbackErr, 0, targetPort_);
             return true;
@@ -909,7 +916,8 @@ bool CConnection::pollCompleteConnect(int& outSoError) {
 
         outSoError = soError;
         trace_.record("CONNECT_FAILED", soError, 0, targetPort_);
-        state_.store(State::Closing, std::memory_order_release);
+        State expectedFail = State::Connecting;
+        state_.compare_exchange_strong(expectedFail, State::Closing, std::memory_order_acq_rel);
         return false;
     }
 
@@ -917,7 +925,12 @@ bool CConnection::pollCompleteConnect(int& outSoError) {
         std::lock_guard<std::mutex> epLock(connectEndpointsMutex_);
         fallbackEndpoints_.clear();
     }
-    state_.store(State::Connected, std::memory_order_release);
+    State expectedOk = State::Connecting;
+    if (epoch_.load(std::memory_order_acquire) != startEpoch ||
+        !state_.compare_exchange_strong(expectedOk, State::Connected, std::memory_order_acq_rel)) {
+        closeSocketHandle();
+        return false;
+    }
     lastActivityMs_.store(nowSteadyMs(), std::memory_order_release);
     trace_.record("CONNECT_OK", 0, 0, targetPort_);
     return true;

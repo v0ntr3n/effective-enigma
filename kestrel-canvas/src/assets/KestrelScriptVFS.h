@@ -263,6 +263,11 @@ public:
             const VfsModuleBucket& b = m_modBuckets[idx];
             if (b.hash == 0ull) return std::nullopt;
             if (b.hash == h && b.keyLen == normKey.size()) {
+                if (b.keyOff > m_size || b.keyLen > m_size - b.keyOff ||
+                    b.chunkOff > m_size || b.chunkLen > m_size - b.chunkOff ||
+                    b.dataOff > m_size || b.dataLen > m_size - b.dataOff) {
+                    return std::nullopt;
+                }
                 const char* kPtr = reinterpret_cast<const char*>(m_base + b.keyOff);
                 if (std::memcmp(kPtr, normKey.data(), b.keyLen) == 0) {
                     ++m_moduleHits;
@@ -310,6 +315,11 @@ public:
             const VfsI18nBucket& b = m_i18nBuckets[idx];
             if (b.hash == 0ull) return std::nullopt;
             if (b.hash == h && b.locLen == locale.size() && b.keyLen == key.size()) {
+                if (b.locOff > m_size || b.locLen > m_size - b.locOff ||
+                    b.keyOff > m_size || b.keyLen > m_size - b.keyOff ||
+                    b.valOff > m_size || b.valLen > m_size - b.valOff) {
+                    return std::nullopt;
+                }
                 const char* lPtr = reinterpret_cast<const char*>(m_base + b.locOff);
                 const char* kPtr = reinterpret_cast<const char*>(m_base + b.keyOff);
                 if (std::memcmp(lPtr, locale.data(), b.locLen) == 0 &&
@@ -324,8 +334,8 @@ public:
     }
 
     int loadIntoLua(lua_State* L, const ModuleView& mv) const {
-        // chunkName is stored NUL-terminated inside VFS blob
-        return luaL_loadbuffer(L, mv.data, mv.size, mv.chunkName.data());
+        const std::string safeChunkName(mv.chunkName.data(), mv.chunkName.size());
+        return luaL_loadbuffer(L, mv.data, mv.size, safeChunkName.c_str());
     }
 
 private:

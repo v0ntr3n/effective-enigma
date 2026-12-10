@@ -10,7 +10,7 @@ use std::time::Instant;
 
 use crate::http::{HttpHandler, HttpMethod, HttpRequest, HttpResponse};
 use crate::json::{jobj, JsonValue};
-use crate::md5::{md5_hex, verify_mapi_query_signature};
+use crate::md5::{mint_unpredictable_token, verify_mapi_query_signature};
 pub use crate::protocol::{AccountPersistence as MapiPersistence, MapiStore};
 use crate::protocol::{
     AccountRecord, GameServerEntry, HttpCookieSession, IssuedGameHash, PersistedAccount,
@@ -264,7 +264,9 @@ impl MapiService {
         plname: &str,
     ) -> HttpCookieSession {
         let (now, nonce) = (store.now_secs(), store.next_nonce());
-        let session_id = md5_hex(format!("gserver_sess:{pid}:{user_id}:{uuid}:{now}:{nonce}"));
+        let session_id = mint_unpredictable_token(&format!(
+            "gserver_sess:{pid}:{user_id}:{uuid}:{now}:{nonce}"
+        ));
         let sess = HttpCookieSession {
             session_id,
             pid: pid.into(),

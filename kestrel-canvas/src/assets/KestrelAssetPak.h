@@ -345,7 +345,8 @@ private:
         if (hdr->totalBytes > m_fileSize) return false;
         const uint64_t bucketsEnd = hdr->bucketsOffset + static_cast<uint64_t>(hdr->bucketCount) * sizeof(PakBucket);
         if (bucketsEnd > hdr->pathsOffset || hdr->pathsOffset > hdr->dictOffset ||
-            hdr->dictOffset + hdr->dictLen > hdr->blobsOffset || hdr->blobsOffset > m_fileSize) {
+            hdr->dictOffset + hdr->dictLen > hdr->blobsOffset ||
+            hdr->blobsOffset > hdr->totalBytes || hdr->blobsOffset > m_fileSize) {
             return false;
         }
         m_header    = hdr;

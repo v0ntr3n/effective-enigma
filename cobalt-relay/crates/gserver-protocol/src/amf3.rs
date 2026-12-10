@@ -538,6 +538,56 @@ enum ObjectSlot {
     Materialized(Value),
 }
 
+pub const MAX_DECODED_NODES: usize = 65_536;
+
+fn value_node_count_and_height(val: &Value, cap: usize) -> (usize, usize) {
+    match val {
+        Value::Array { dense, assoc } => {
+            let mut count = 1usize;
+            let mut max_h = 0usize;
+            for item in dense {
+                let (c, h) = value_node_count_and_height(item, cap.saturating_sub(count));
+                count = count.saturating_add(c);
+                max_h = max_h.max(h + 1);
+                if count > cap {
+                    return (count, max_h);
+                }
+            }
+            for (_, item) in assoc {
+                let (c, h) = value_node_count_and_height(item, cap.saturating_sub(count));
+                count = count.saturating_add(c);
+                max_h = max_h.max(h + 1);
+                if count > cap {
+                    return (count, max_h);
+                }
+            }
+            (count, max_h)
+        }
+        Value::Object(obj) => {
+            let mut count = 1usize;
+            let mut max_h = 0usize;
+            if let Some(ext) = &obj.externalized {
+                let (c, h) = value_node_count_and_height(ext, cap.saturating_sub(count));
+                count = count.saturating_add(c);
+                max_h = max_h.max(h + 1);
+                if count > cap {
+                    return (count, max_h);
+                }
+            }
+            for (_, item) in obj.sealed_members.iter().chain(obj.dynamic_members.iter()) {
+                let (c, h) = value_node_count_and_height(item, cap.saturating_sub(count));
+                count = count.saturating_add(c);
+                max_h = max_h.max(h + 1);
+                if count > cap {
+                    return (count, max_h);
+                }
+            }
+            (count, max_h)
+        }
+        _ => (1, 0),
+    }
+}
+
 pub struct Amf3Decoder<'a> {
     data: &'a [u8],
     pos: usize,
@@ -545,12 +595,21 @@ pub struct Amf3Decoder<'a> {
     string_refs: Vec<&'a [u8]>,
     object_refs: Vec<ObjectSlot>,
     trait_refs: Vec<TraitInfo>,
+    remaining_nodes: usize,
 }
 
 impl<'a> Amf3Decoder<'a> {
     pub fn new(data: &'a [u8]) -> Self { Self::with_config(data, 0, DecodeConfig::default()) }
     pub fn with_config(data: &'a [u8], offset: usize, config: DecodeConfig) -> Self {
-        Self { data, pos: offset, config, string_refs: Vec::new(), object_refs: Vec::new(), trait_refs: Vec::new() }
+        Self {
+            data,
+            pos: offset,
+            config,
+            string_refs: Vec::new(),
+            object_refs: Vec::new(),
+            trait_refs: Vec::new(),
+            remaining_nodes: MAX_DECODED_NODES,
+        }
     }
     pub fn position(&self) -> usize { self.pos }
     pub fn decode_value(&mut self) -> Result<Value, Amf3Error> { self.decode_at_depth(0) }
@@ -636,7 +695,22 @@ impl<'a> Amf3Decoder<'a> {
         let span = match self.object_refs.get(index) {
             None => return Err(Amf3Error::InvalidObjectRef { index, table_len: self.object_refs.len(), offset }),
             Some(ObjectSlot::InProgress) => return Err(Amf3Error::CyclicObjectRef { index, offset }),
-            Some(ObjectSlot::Materialized(val)) => return Ok(val.clone()),
+            Some(ObjectSlot::Materialized(val)) => {
+                let (nodes, height) = value_node_count_and_height(val, self.remaining_nodes);
+                if depth.saturating_add(height) > self.config.max_depth {
+                    return Err(Amf3Error::RecursionLimitExceeded { max_depth: self.config.max_depth, offset });
+                }
+                if nodes > self.remaining_nodes {
+                    return Err(Amf3Error::AllocationLimitExceeded {
+                        kind: "Amf3NodeBudget",
+                        requested: nodes,
+                        limit: MAX_DECODED_NODES,
+                        offset,
+                    });
+                }
+                self.remaining_nodes -= nodes;
+                return Ok(val.clone());
+            }
             Some(&ObjectSlot::Span(span)) => span,
         };
         let mut sub = Amf3Decoder {
@@ -646,8 +720,10 @@ impl<'a> Amf3Decoder<'a> {
             string_refs: self.string_refs[..span.str_len].to_vec(),
             object_refs: self.object_refs[..span.obj_len].to_vec(),
             trait_refs: self.trait_refs[..span.trait_len].to_vec(),
+            remaining_nodes: self.remaining_nodes,
         };
         let val = sub.decode_at_depth(depth)?;
+        self.remaining_nodes = sub.remaining_nodes;
         self.object_refs[index] = ObjectSlot::Materialized(val.clone());
         Ok(val)
     }
@@ -790,6 +866,15 @@ impl<'a> Amf3Decoder<'a> {
         if depth > self.config.max_depth {
             return Err(Amf3Error::RecursionLimitExceeded { max_depth: self.config.max_depth, offset: self.pos });
         }
+        if self.remaining_nodes == 0 {
+            return Err(Amf3Error::AllocationLimitExceeded {
+                kind: "Amf3NodeBudget",
+                requested: MAX_DECODED_NODES + 1,
+                limit: MAX_DECODED_NODES,
+                offset: self.pos,
+            });
+        }
+        self.remaining_nodes -= 1;
         let offset = self.pos;
         match self.read_byte()? {
             MARKER_UNDEFINED => Ok(Value::Undefined),

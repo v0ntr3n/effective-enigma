@@ -580,7 +580,19 @@ impl ServerWorld {
                     | io::ErrorKind::ConnectionReset
                     | io::ErrorKind::ConnectionAborted
                     | io::ErrorKind::NotConnected
+                    | io::ErrorKind::TimedOut
+                    | io::ErrorKind::WouldBlock
             )
+        };
+        let write_peer_bounded = |stream_arc: &Arc<Mutex<TcpStream>>, payload: &[u8]| -> io::Result<()> {
+            let mut guard = stream_arc
+                .lock()
+                .map_err(|_| io::Error::other("poisoned TCP stream mutex"))?;
+            let prev = guard.write_timeout().ok().flatten();
+            let _ = guard.set_write_timeout(Some(std::time::Duration::from_millis(250)));
+            let res = guard.write_all(payload).and_then(|()| guard.flush());
+            let _ = guard.set_write_timeout(prev);
+            res
         };
         for (streams, env) in deliveries {
             if let Some((_, bytes)) = encoded_cache
@@ -588,7 +600,7 @@ impl ServerWorld {
                 .find(|(cached_env, _)| *cached_env == env)
             {
                 for stream_arc in streams {
-                    if let Err(e) = self.write_raw_frame_io(&stream_arc, bytes) {
+                    if let Err(e) = write_peer_bounded(&stream_arc, bytes) {
                         if is_dead_err(e.kind()) {
                             dead_streams.push(stream_arc);
                         }
@@ -600,7 +612,7 @@ impl ServerWorld {
                 continue;
             };
             for stream_arc in streams {
-                if let Err(e) = self.write_raw_frame_io(&stream_arc, &bytes) {
+                if let Err(e) = write_peer_bounded(&stream_arc, &bytes) {
                     if is_dead_err(e.kind()) {
                         dead_streams.push(stream_arc);
                     }

@@ -7,6 +7,7 @@ use crate::http::{HttpRequest, HttpResponse};
 use crate::json::jobj;
 use crate::md5::{
     compute_account_auth_sig, compute_guest_auth_sig, constant_time_eq_hex, md5_hex,
+    mint_unpredictable_token,
 };
 use crate::protocol::{
     derive_numeric_userid, derive_pid_from_userid, AccountRecord, MapiStore, PersistedAccount,
@@ -45,7 +46,8 @@ fn derive_account_ids(seed: &str) -> (String, String) {
 
 fn mint_sid(store: &mut MapiStore, tag: &str, user_id: &str) -> (i64, String) {
     let (now, nonce) = (store.now_secs(), store.next_nonce());
-    let sid = format!("SID_{}{now}", md5_hex(format!("{tag}:{user_id}:{now}:{nonce}")));
+    let tok = mint_unpredictable_token(&format!("{tag}:{user_id}:{now}:{nonce}"));
+    let sid = format!("SID_{}{now}", &tok[..32]);
     (now, sid)
 }
 

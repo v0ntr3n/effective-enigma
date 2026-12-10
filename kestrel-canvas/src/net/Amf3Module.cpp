@@ -474,8 +474,8 @@ struct LuaAmf3Decoder {
             traitRefs.push_back(traits);
         }
 
-        const int nrec = traits.sealedMembers.size() > 65536u
-            ? 65536
+        const int nrec = traits.sealedMembers.size() > 1024u
+            ? 1024
             : static_cast<int>(traits.sealedMembers.size());
         lua_createtable(L, 0, nrec);
         registerTopObjectRef();

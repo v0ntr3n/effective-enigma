@@ -488,10 +488,21 @@ fn encode_amf3_inner(val: &DtoValue, out: &mut Vec<u8>) {
 
 pub fn decode_amf3(buf: &[u8]) -> Result<DtoValue, CodecError> {
     let mut pos = 0;
-    decode_amf3_inner(buf, &mut pos)
+    let mut remaining_nodes = 65_536usize;
+    decode_amf3_inner(buf, &mut pos, 0, &mut remaining_nodes)
 }
 
-fn decode_amf3_inner(buf: &[u8], pos: &mut usize) -> Result<DtoValue, CodecError> {
+fn decode_amf3_inner(
+    buf: &[u8],
+    pos: &mut usize,
+    depth: usize,
+    remaining_nodes: &mut usize,
+) -> Result<DtoValue, CodecError> {
+    const MAX_DEPTH: usize = 32;
+    if depth > MAX_DEPTH || *remaining_nodes == 0 {
+        return Err(CodecError::UnexpectedEof);
+    }
+    *remaining_nodes -= 1;
     let &marker = buf.get(*pos).ok_or(CodecError::UnexpectedEof)?;
     *pos += 1;
     match marker {
@@ -529,11 +540,15 @@ fn decode_amf3_inner(buf: &[u8], pos: &mut usize) -> Result<DtoValue, CodecError
                 if key.is_empty() {
                     break;
                 }
-                assoc.insert(key, decode_amf3_inner(buf, pos)?);
+                assoc.insert(key, decode_amf3_inner(buf, pos, depth + 1, remaining_nodes)?);
             }
-            let mut dense = Vec::with_capacity(dense_len);
+            let rem_bytes = buf.len().saturating_sub(*pos);
+            if dense_len > rem_bytes {
+                return Err(CodecError::UnexpectedEof);
+            }
+            let mut dense = Vec::with_capacity(dense_len.min(4_096));
             for _ in 0..dense_len {
-                dense.push(decode_amf3_inner(buf, pos)?);
+                dense.push(decode_amf3_inner(buf, pos, depth + 1, remaining_nodes)?);
             }
             if assoc.is_empty() {
                 Ok(DtoValue::Array(dense))
@@ -548,13 +563,17 @@ fn decode_amf3_inner(buf: &[u8], pos: &mut usize) -> Result<DtoValue, CodecError
             let traits = read_u29(buf, pos)?;
             let (is_dynamic, sealed_count) = ((traits & 0x08) != 0, (traits >> 4) as usize);
             let _class_name = read_amf3_str_raw(buf, pos)?;
-            let mut sealed_names = Vec::with_capacity(sealed_count);
+            let rem_bytes = buf.len().saturating_sub(*pos);
+            if sealed_count > rem_bytes {
+                return Err(CodecError::UnexpectedEof);
+            }
+            let mut sealed_names = Vec::with_capacity(sealed_count.min(4_096));
             for _ in 0..sealed_count {
                 sealed_names.push(read_amf3_str_raw(buf, pos)?);
             }
             let mut map = BTreeMap::new();
             for name in sealed_names {
-                map.insert(name, decode_amf3_inner(buf, pos)?);
+                map.insert(name, decode_amf3_inner(buf, pos, depth + 1, remaining_nodes)?);
             }
             if is_dynamic {
                 loop {
@@ -562,7 +581,7 @@ fn decode_amf3_inner(buf: &[u8], pos: &mut usize) -> Result<DtoValue, CodecError
                     if key.is_empty() {
                         break;
                     }
-                    map.insert(key, decode_amf3_inner(buf, pos)?);
+                    map.insert(key, decode_amf3_inner(buf, pos, depth + 1, remaining_nodes)?);
                 }
             }
             Ok(DtoValue::Map(map))

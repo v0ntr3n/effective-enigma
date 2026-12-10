@@ -210,7 +210,24 @@ std::string materializePakDbFile(CCFileUtils* fu, const std::string& pakUri) {
     if (ec) return {};
 
     const auto expectedSize = static_cast<uintmax_t>(dbBytes.getSize());
-    if (!fs::is_regular_file(targetPath, ec) || fs::file_size(targetPath, ec) != expectedSize) {
+    auto fnv1a64 = [](const uint8_t* data, size_t len) noexcept -> uint64_t {
+        uint64_t h = 14695981039346656037ull;
+        for (size_t i = 0; i < len; ++i) {
+            h ^= static_cast<uint64_t>(data[i]);
+            h *= 1099511628211ull;
+        }
+        return h;
+    };
+    const uint64_t expectedHash = fnv1a64(dbBytes.getBytes(), static_cast<size_t>(dbBytes.getSize()));
+    const fs::path stampPath = targetPath.string() + ".fnv64";
+    bool cacheMatches = false;
+    if (fs::is_regular_file(targetPath, ec) && fs::file_size(targetPath, ec) == expectedSize) {
+        std::string savedStamp;
+        if (gclient::utf8::readFileBytes(stampPath, savedStamp)) {
+            cacheMatches = (savedStamp == std::to_string(expectedHash));
+        }
+    }
+    if (!cacheMatches) {
         fs::path tmpPath = targetPath;
         tmpPath += ".tmp";
         const std::string_view view(reinterpret_cast<const char*>(dbBytes.getBytes()),
@@ -229,6 +246,8 @@ std::string materializePakDbFile(CCFileUtils* fu, const std::string& pakUri) {
                 return {};
             }
         }
+        const std::string stampStr = std::to_string(expectedHash);
+        gclient::utf8::writeFileBytes(stampPath, stampStr);
     }
 
     const std::string outUtf8 = targetPath.u8string();

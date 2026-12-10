@@ -160,9 +160,10 @@ inline size_t appendWriteCb(char* ptr, size_t size, size_t nmemb, void* userdata
 }
 
 inline std::mutex& cookieShareMutexFor(curl_lock_data data) {
-    static std::array<std::mutex, CURL_LOCK_DATA_LAST + 1> s_mtxs;
-    const size_t idx = (data >= 0 && static_cast<size_t>(data) < s_mtxs.size()) ? static_cast<size_t>(data) : 0u;
-    return s_mtxs[idx];
+    // Heap-allocated immortal array so detached worker threads racing process exit never hit destroyed static mutexes.
+    static auto* s_mtxs = new std::array<std::mutex, CURL_LOCK_DATA_LAST + 1>();
+    const size_t idx = (data >= 0 && static_cast<size_t>(data) < s_mtxs->size()) ? static_cast<size_t>(data) : 0u;
+    return (*s_mtxs)[idx];
 }
 
 inline void curlShareLockCb(CURL*, curl_lock_data data, curl_lock_access, void*) { cookieShareMutexFor(data).lock(); }

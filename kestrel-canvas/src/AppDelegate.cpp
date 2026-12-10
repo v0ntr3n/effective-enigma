@@ -285,6 +285,32 @@ int loadDecryptedLuaChunk(lua_State* L,
                           const std::string& fallbackRel,
                           const std::string& chunkLabel,
                           bool& outFound) {
+    // Check writable hot-update overlay on disk first so AtomicHotUpdater patches are never shadowed by packed VFS.
+    auto tryLoadWritableOverlay = [&](const std::string& rel) -> int {
+        if (rel.empty()) return -1;
+        auto* fu = ax::FileUtils::getInstance();
+        if (!fu) return -1;
+        const std::string writable = fu->getWritablePath();
+        if (writable.empty()) return -1;
+        const std::string full = fu->fullPathForFilename(rel);
+        if (full.empty() || full.rfind(writable, 0) != 0) return -1;
+        unsigned long ovSz = 0;
+        unsigned char* ovBuf = gclient::assets::LoadAndDecryptFileData(rel, &ovSz);
+        if (!ovBuf || ovSz == 0) {
+            delete[] ovBuf;
+            return -1;
+        }
+        outFound = true;
+        const std::string_view stripped = stripUtf8Bom(
+            std::string_view(reinterpret_cast<const char*>(ovBuf), static_cast<size_t>(ovSz)));
+        const std::string chunkName = "@" + chunkLabel;
+        const int st = luaL_loadbuffer(L, stripped.data(), stripped.size(), chunkName.c_str());
+        delete[] ovBuf;
+        return st;
+    };
+    if (int ov = tryLoadWritableOverlay(primaryRel); ov != -1) return ov;
+    if (int ov = tryLoadWritableOverlay(fallbackRel); ov != -1) return ov;
+
     if (g_scriptVfsMounted && g_scriptVfs.isOpen()) {
         if (auto hit = g_scriptVfs.lookupModuleOrPath(primaryRel)) {
             outFound = true;
