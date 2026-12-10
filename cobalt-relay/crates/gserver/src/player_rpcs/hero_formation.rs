@@ -219,11 +219,15 @@ pub(super) fn try_handle_hero_formation_rpc(
             if let Some(second) = req.args.get(1) {
                 collect_u64_ids_from_value(second, &mut explicit_sac_hids);
             }
+            let is_tm = ctx.is_tm;
             ctx.mutate_sync(
                 |p| {
                     if !explicit_sac_hids.is_empty() {
                         let ev = p.evolve_hero(hid as u64, &explicit_sac_hids, 5_000, now_ts)?;
                         Ok((BagDelta::new(), (ev, explicit_sac_hids)))
+                    } else if is_tm {
+                        let out = p.evolve_hero_tm_vnsg2(hid as u64, one_key, now_ts)?;
+                        Ok((out.bag_deltas, (out.new_evolve_lv, out.del_hero_hids)))
                     } else {
                         let out = p.evolve_hero_vnsg2(hid as u64, one_key, now_ts)?;
                         Ok((out.bag_deltas, (out.new_evolve_lv, out.del_hero_hids)))

@@ -49,7 +49,7 @@ _RM"heroDress.component.HeroDressBookGiftCell"HeroDressData=g.mainData.heroDress
 "lihui.LihuiSprite"function ctor(a,b,c) super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.id=c a:initLayout()end function initLayout(a)a.panel=g.baseJsonUI:new(
 "UI_heroDress_information")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.label_intro=a.panel:getUIByName(
 "Label_intro")a.panel_hero=a.panel:getUIByName("Panel_hero")a.label_name=a.panel:getUIByName("Label_name")a.record=g.
-databaseManager.heroDressReader:getRowById(a.id)a.label_intro:setText(a.record["intro"])a.label_name:setText(a.record["name"]
+databaseManager.heroDressReader:getRowById(a.id)a.label_intro:setText(a.record["intro"])a.label_name:setText(g.priceIconFactory:formatHeroDressName(a.id,a.record["name"])
 )local b,c,d=g.qualityColourConst.getColourByQualityId(a.record["quality"])a.label_name:setColor(ccc3(b,c,d))a:
 addLihuiSprite()end _B(_M,"addLihuiSprite",5935,"createEventTable",2599)function getName(a)return g.panelNameConst.
 heroDressInfoPanel end end)_R("game/modules/heroDress/HeroDressPanel",function(...)module(...,_SU"BasePanel",_PS)
@@ -117,8 +117,8 @@ g.moduleManager.open(g.panelNameConst.heroDressBookAttrPanel,"is_story")end _B(_
 "BasePanel",_PS)LihuiSprite=_RU"lihui.LihuiSprite"function ctor(a,b,c) super.ctor(a) if not c then if a.abortCtor then a:abortCtor()else a._closedDuringCtor=true end return end a.id=c a:initLayout()end function initLayout(a)a.panel=
 g.baseJsonUI:new("UI_heroStory_dress_information")a:addWidget(a.panel)a.panel:addEvent(a:createEventTable())a.label_intro=a.
 panel:getUIByName("Label_intro")a.panel_hero=a.panel:getUIByName("Panel_hero")a.label_name=a.panel:getUIByName("Label_name")a
-.record=g.databaseManager.heroDressReader:getRowById(a.id)a.label_intro:setText(a.record["intro"])a.label_name:setText(a.
-record["name"])local b,c,d=g.qualityColourConst.getColourByQualityId(a.record["quality"])a.label_name:setColor(ccc3(b,c,d))a:
+.record=g.databaseManager.heroDressReader:getRowById(a.id)a.label_intro:setText(a.record["intro"])a.label_name:setText(g.priceIconFactory:formatHeroDressName(a.id,a.
+record["name"]))local b,c,d=g.qualityColourConst.getColourByQualityId(a.record["quality"])a.label_name:setColor(ccc3(b,c,d))a:
 addLihuiSprite()end _B(_M,"addLihuiSprite",5935,"createEventTable",2599)function getName(a)return g.panelNameConst.
 heroStoryDressInfoPanel end end)_R("game/modules/heroDress/HeroStoryDressPanel",function(...)module(...,_SU"BasePanel",_PS)
 BaseRotateList=_RU"rotateList.BaseRotateList"HeroDressRotateItem=_RM"heroDress.HeroDressRotateItem"HeroDressProxy=_RM

@@ -19,6 +19,7 @@ pub mod item_direct;
 pub mod json;
 pub mod loader;
 pub mod templates;
+pub mod tm_hero_progress;
 
 const SNAPSHOT_ZLIB: &[u8] = include_bytes!("data/gserver_tables.bin.z");
 const COMBAT_STATS_SECTION: &str = "authentic_combat_stats.tsv";
@@ -310,6 +311,7 @@ pub use templates::{
     HeroTemplate, ItemCategory, ItemTemplate, Kingdom, LevelExpCurveTemplate, ProtagonistTemplate,
     RewardCurrencyType, TownTemplate,
 };
+pub use tm_hero_progress::{tm_hero_max_evolve_level, tm_hero_progress_step, TmHeroProgressStep};
 
 #[cfg(test)]
 mod tests {

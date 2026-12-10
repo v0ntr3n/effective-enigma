@@ -891,3 +891,72 @@ fn collection_unlock_and_score_reward_persist_and_grant_currencies() {
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+#[test]
+fn tm_evolve_uses_soul_fragments_instead_of_duplicate_heroes() {
+    let now_ts = 1_770_000_000u64;
+    let (tmp_dir, mut store, mut gameplay, data_store, uid) =
+        boot_player_env("tm_evolve_frags", "pid_tmev", "TmEvTester", now_ts);
+    store
+        .create_tm_character(uid, 101, now_ts)
+        .expect("create tm character");
+    store.set_tm_scope(true);
+
+    // Seed TM profile with Tôn Sách (htid=302) at lv=136, evolve_level=3, NO duplicate heroes,
+    // plus advance pills (10010) and 342 soul fragments (50302).
+    let hid = store
+        .mutate_player_in_realm(uid, gserver_player::Realm::TimeMachine, now_ts, |p| {
+            let hid = p.summon_hero(302, 136)?;
+            if let Some(hero) = p.heroes.get_mut(&hid) {
+                hero.evolve_level = 3;
+            }
+            p.add_item(10_010, 10_000, now_ts)?;
+            p.add_item(50_302, 342, now_ts)?;
+            Ok(hid)
+        })
+        .expect("seed tm hero + soul frags");
+
+    // Single evolve +3 -> +4 consumes 1500 pills + 160 frags (50302) with zero duplicate heroes
+    let r1 = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 1,
+        1,
+        "tmEvolve.doEvolve",
+        vec![Value::Int(hid as i32)],
+    )
+    .expect("tmEvolve.doEvolve +3->+4");
+    assert_eq!(r1.ret.get_field("newEvolvelv"), Some(&Value::Int(4)));
+    {
+        let p = store
+            .get_player_in_realm(uid, gserver_player::Realm::TimeMachine)
+            .unwrap();
+        assert_eq!(p.inventory.count_by_template(50_302), 182);
+        assert_eq!(p.inventory.count_by_template(10_010), 8_500);
+    }
+
+    // One-key evolve +4 -> +5 consumes 3000 pills + 160 frags, then stops cleanly at +5 (22 frags left < 320)
+    let r2 = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 2,
+        2,
+        "tmEvolve.oneKeyEvolve",
+        vec![Value::Int(hid as i32)],
+    )
+    .expect("tmEvolve.oneKeyEvolve +4->+5");
+    assert_eq!(r2.ret.get_field("newEvolvelv"), Some(&Value::Int(5)));
+    {
+        let p = store
+            .get_player_in_realm(uid, gserver_player::Realm::TimeMachine)
+            .unwrap();
+        assert_eq!(p.inventory.count_by_template(50_302), 22);
+        assert_eq!(p.inventory.count_by_template(10_010), 5_500);
+    }
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}

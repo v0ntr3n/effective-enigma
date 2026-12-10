@@ -876,6 +876,227 @@ impl PlayerProfile {
         })
     }
 
+    /// Time Machine hero evolve (`tmEvolve.doEvolve` / `tmEvolve.oneKeyEvolve`).
+    ///
+    /// Unlike Mainline (`hero_progress.db`, which consumes duplicate whole heroes at `+4` and up),
+    /// Time Machine (`timeMachine_hero_up.db` / `timeMachine_hero_progress`) consumes hero soul
+    /// fragments (`progress_new_item_id`, e.g. `50302|160` in `bag[soul]`) alongside `10010`
+    /// advance pills (and `10031` for protagonist `+16..+25`), with duplicate heroes only for
+    /// the handful of special rows where `progress_hero_cost` is non-empty.
+    pub fn evolve_hero_tm_vnsg2(
+        &mut self,
+        hid: u64,
+        one_key: bool,
+        now_ts: u64,
+    ) -> Result<HeroEvolveVnsg2Outcome> {
+        let hero = self
+            .heroes
+            .get(&hid)
+            .ok_or(PlayerError::HeroNotFound(hid))?;
+        let (old_ev, target_htid, is_protag, hero_lv, hero_up, hero_awake, hero_gold) = (
+            hero.evolve_level,
+            hero.htid,
+            hero.is_protagonist(),
+            hero.level,
+            hero.upgrade_level,
+            hero.awake_rank,
+            hero.gold_rank,
+        );
+        let lookup_htid = if is_protag {
+            if target_htid % 2 == 1 {
+                1
+            } else {
+                2
+            }
+        } else if gserver_data::tm_hero_max_evolve_level(target_htid).is_some() {
+            target_htid
+        } else if let Some(tpl) = gserver_data::hero_by_htid(target_htid) {
+            tpl.htid
+        } else {
+            target_htid
+        };
+        let has_tm_curve = gserver_data::tm_hero_max_evolve_level(lookup_htid).is_some();
+
+        let (mut cur_ev, mut pills_used, mut del_hero_hids, mut bag_deltas) =
+            (old_ev, 0u32, Vec::new(), BagDelta::new());
+
+        loop {
+            let next_ev = cur_ev + 1;
+            let step = if has_tm_curve {
+                let Some(s) = gserver_data::tm_hero_progress_step(lookup_htid, next_ev) else {
+                    break;
+                };
+                s
+            } else {
+                if cur_ev >= 25 {
+                    break;
+                }
+                gserver_data::TmHeroProgressStep {
+                    req_lv: 0,
+                    req_red: 0,
+                    req_awake: 0,
+                    req_gold: 0,
+                    pills_10010: next_ev * 5,
+                    extra_10031: 0,
+                    dup_hero_cnt: 0,
+                    frag_tid: 0,
+                    frag_cnt: 0,
+                }
+            };
+
+            if hero_lv < u32::from(step.req_lv) {
+                if cur_ev == old_ev {
+                    return Err(PlayerError::InvalidParameter(format!(
+                        "hero level {hero_lv} below required level {} for evolve +{next_ev}",
+                        step.req_lv
+                    )));
+                }
+                break;
+            }
+            if step.req_red > 0 && hero_up < u32::from(step.req_red) {
+                if cur_ev == old_ev {
+                    return Err(PlayerError::InvalidParameter(format!(
+                        "hero upgrade_level {hero_up} below required {} for evolve +{next_ev}",
+                        step.req_red
+                    )));
+                }
+                break;
+            }
+            if step.req_awake > 0 && hero_awake < u32::from(step.req_awake) {
+                if cur_ev == old_ev {
+                    return Err(PlayerError::InvalidParameter(format!(
+                        "hero awake_rank {hero_awake} below required {} for evolve +{next_ev}",
+                        step.req_awake
+                    )));
+                }
+                break;
+            }
+            if step.req_gold > 0 && hero_gold < u32::from(step.req_gold) {
+                if cur_ev == old_ev {
+                    return Err(PlayerError::InvalidParameter(format!(
+                        "hero gold_rank {hero_gold} below required {} for evolve +{next_ev}",
+                        step.req_gold
+                    )));
+                }
+                break;
+            }
+
+            let need_dup = usize::from(step.dup_hero_cnt);
+            let mut step_dups = Vec::new();
+            if need_dup > 0 {
+                step_dups.extend(
+                    self.heroes
+                        .iter()
+                        .filter(|(&cid, c)| {
+                            cid != hid
+                                && !del_hero_hids.contains(&cid)
+                                && c.htid == target_htid
+                                && !c.is_protagonist()
+                                && c.is_lock == 0
+                                && !self.formation.is_hero_deployed(cid)
+                        })
+                        .map(|(&cid, _)| cid)
+                        .take(need_dup),
+                );
+                if step_dups.len() < need_dup {
+                    if cur_ev == old_ev {
+                        return Err(PlayerError::InvalidParameter(format!(
+                            "evolve_level {cur_ev} -> {next_ev} requires {need_dup} unlocked undeployed duplicate hero(es) of htid={target_htid}"
+                        )));
+                    }
+                    break;
+                }
+            }
+
+            if step.pills_10010 > 0 {
+                let avail_pills = self.inventory.count_by_template(10_010);
+                if avail_pills < u64::from(step.pills_10010) {
+                    if cur_ev == old_ev {
+                        return Err(PlayerError::InsufficientItemCount {
+                            template_id: 10_010,
+                            available: avail_pills,
+                            required: u64::from(step.pills_10010),
+                        });
+                    }
+                    break;
+                }
+            }
+            if step.extra_10031 > 0 {
+                let avail_extra = self.inventory.count_by_template(10_031);
+                if avail_extra < u64::from(step.extra_10031) {
+                    if cur_ev == old_ev {
+                        return Err(PlayerError::InsufficientItemCount {
+                            template_id: 10_031,
+                            available: avail_extra,
+                            required: u64::from(step.extra_10031),
+                        });
+                    }
+                    break;
+                }
+            }
+            if step.frag_cnt > 0 && step.frag_tid > 0 {
+                let avail_frags = self.inventory.count_by_template(step.frag_tid);
+                if avail_frags < u64::from(step.frag_cnt) {
+                    if cur_ev == old_ev {
+                        return Err(PlayerError::InsufficientItemCount {
+                            template_id: step.frag_tid,
+                            available: avail_frags,
+                            required: u64::from(step.frag_cnt),
+                        });
+                    }
+                    break;
+                }
+            }
+
+            self.consume_currency(CurrencyType::Copper, 0, now_ts)?;
+            if step.pills_10010 > 0 {
+                bag_deltas.merge(
+                    self.remove_item_by_template_with_delta(10_010, step.pills_10010)?
+                        .1,
+                );
+            }
+            if step.extra_10031 > 0 {
+                bag_deltas.merge(
+                    self.remove_item_by_template_with_delta(10_031, step.extra_10031)?
+                        .1,
+                );
+            }
+            if step.frag_cnt > 0 && step.frag_tid > 0 {
+                bag_deltas.merge(
+                    self.remove_item_by_template_with_delta(step.frag_tid, step.frag_cnt)?
+                        .1,
+                );
+            }
+            for dup_hid in step_dups {
+                self.heroes.remove(&dup_hid);
+                del_hero_hids.push(dup_hid);
+            }
+            cur_ev = next_ev;
+            pills_used = pills_used.saturating_add(step.pills_10010);
+            if !one_key {
+                break;
+            }
+        }
+
+        if cur_ev == old_ev {
+            return Err(PlayerError::InvalidParameter(
+                "hero has reached maximum evolve_level".into(),
+            ));
+        }
+        self.heroes.get_mut(&hid).expect("verified").evolve_level = cur_ev;
+        self.recalculate_fight_force();
+        self.bump_revision();
+        Ok(HeroEvolveVnsg2Outcome {
+            hid,
+            old_evolve_lv: old_ev,
+            new_evolve_lv: cur_ev,
+            del_hero_hids,
+            pills_used,
+            copper_spent: 0,
+            bag_deltas,
+        })
+    }
+
     pub fn upgrade_hero(&mut self, hid: u64, copper_cost: u64, now_ts: u64) -> Result<u32> {
         if !self.heroes.contains_key(&hid) {
             return Err(PlayerError::HeroNotFound(hid));

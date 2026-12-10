@@ -782,13 +782,13 @@ img_icon=a.panel:getUIByName("Image_icon")a.lb_name=a.panel:getUIByName("Label_i
 setVisible(false)a:setSize(a.panel:getSize())if a._isTM then g.util.addLabelStroke(a.lb_name,ccc3(0x00,0x00,0x00))end
 end function setData(a,b,c)super.setData(a,b,c)a._data=b a._index=c a:addItemIcon(b)end function
 _resolveChoiceNameAndQuality(a,b,c,d,e)local f=b[1]if f==g.priceTypeConst.FASHION then local h=d.fashionReader:
-getRowById(b[2])return h.name,h.quality,nil elseif f==g.priceTypeConst.HERO_DRESS then local i=g.databaseManager.
-heroDressReader:getRowById(b[2])return i.name,i.quality,nil elseif f==g.priceTypeConst.HERO_TITLE then local j=g.
+getRowById(b[2])return h.name,h.quality,nil elseif f==g.priceTypeConst.HERO_DRESS then local hdr=(d and d.heroDressReader)or g.databaseManager.
+heroDressReader local i=hdr:getRowById(b[2])return i and c:formatHeroDressName(b[2],i.name)or"",i and i.quality or 1,nil elseif f==g.priceTypeConst.HERO_TITLE then local j=g.
 databaseManager.heroTitleReader:getRowById(b[2])return j.name,j.quality,nil elseif f==g.priceTypeConst.GOLD then return
 c:getPriceNameByTypeAndID(g.priceTypeConst.GOLD,0),c:getPriceQualityByTypeAndID(g.priceTypeConst.GOLD,0),nil elseif e
 and f==g.priceTypeConst.CROSSTECH_COIN then return c:getPriceNameByTypeAndID(g.priceTypeConst.CROSSTECH_COIN,0),c:
-getPriceQualityByTypeAndID(g.priceTypeConst.CROSSTECH_COIN,0),nil elseif e and not a._isTM and f==g.priceTypeConst.SKIN
-then local k=g.databaseManager.heroDressReader:getRowById(b[2])return k.name,k.quality,4 else local l=a.itemIcon:
+getPriceQualityByTypeAndID(g.priceTypeConst.CROSSTECH_COIN,0),nil elseif f==g.priceTypeConst.SKIN
+then local hdr=(d and d.heroDressReader)or g.databaseManager.heroDressReader local k=hdr:getRowById(b[2])return k and c:formatHeroDressName(b[2],k.name)or"",k and k.quality or 1,4 else local l=a.itemIcon:
 getItemInfo()return l.dbItem.name,l.dbItem.quality,nil end end function addItemIcon(a,b)if a.itemIcon==nil then local c=
 a:getPriceIconFactory()local d=a:getDbManager()a.itemIcon=c:createIconByTable(b,g.priceTypeConst.TYPE_5,true,g.
 priceTypeConst.TIPS_TYPE_CLICK,false,true,nil,nil,nil,true)a.itemIcon:setPosition(ccp(a.img_icon:getPositionX(),a.
