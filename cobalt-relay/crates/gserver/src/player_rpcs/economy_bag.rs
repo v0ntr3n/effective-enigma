@@ -605,6 +605,53 @@ pub(super) fn try_handle_economy_bag_rpc(
 
         "exchange.getOpenBoxInfo" => ctx.read_profile(|p| player_json_to_amf3(&p.get_open_box_info())),
 
+        "timeMachineTreasureBox.getInfo" | "treasureBox.getInfo" => {
+            ctx.read_profile(|p| player_json_to_amf3(&p.get_tm_treasure_box_info()))
+        }
+
+        "timeMachineTreasureBox.openBox" | "treasureBox.openBox" => {
+            let box_index = match parse_optional_positive_u32(arg_val(req, 0), "invalid_box_index")
+            {
+                Ok(Some(idx)) if (1..=4).contains(&idx) => idx,
+                _ => return rpc_err("invalid_box_index"),
+            };
+            let req_count = match parse_optional_positive_u32(arg_val(req, 1), "invalid_box_count")
+            {
+                Ok(opt) => opt,
+                Err(code) => return rpc_err(code),
+            };
+            let out = match ctx.store.mutate_player(uid, now_ts, |p| {
+                p.open_tm_treasure_box(box_index, req_count, now_ts)
+            }) {
+                Ok(o) => o,
+                Err(e) => return rpc_err(map_player_err(e)),
+            };
+            ctx.finish_sync(
+                Some(&out.bag_deltas),
+                &out.summoned_hids,
+                true,
+                Vec::new(),
+                Vec::new(),
+                false,
+                |_| player_json_to_amf3(&out.drop),
+            )
+        }
+
+        "timeMachineTreasureBox.boxLevelUp" | "treasureBox.boxLevelUp" => {
+            let box_index = match parse_optional_positive_u32(arg_val(req, 0), "invalid_box_index")
+            {
+                Ok(Some(idx)) if (1..=4).contains(&idx) => idx,
+                _ => return rpc_err("invalid_box_index"),
+            };
+            match ctx
+                .store
+                .mutate_player(uid, now_ts, |p| p.level_up_tm_treasure_box(box_index))
+            {
+                Ok(_) => rpc_ok_str(),
+                Err(e) => rpc_err(map_player_err(e)),
+            }
+        }
+
         "exchange.openRandgiftBoxByKey" | "exchange.openRandgiftBoxByGold" => {
             let chest_tid = match parse_optional_positive_u32(arg_val(req, 0), "invalid_box_id") {
                 Ok(Some(t)) => t,

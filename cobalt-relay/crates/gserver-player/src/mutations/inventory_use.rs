@@ -673,7 +673,8 @@ impl PlayerProfile {
                 required: u64::from(count),
             });
         }
-        let plan = self.plan_bag_item_use(item.item_template_id, count, option_idx, data_store)?;
+        let plan =
+            self.plan_bag_item_use(item.item_template_id, count, option_idx, data_store, now_ts)?;
         let (_, mut bag_deltas) = self.remove_item_by_gid_with_delta(gid, count)?;
         self.apply_bag_item_use_plan(item.item_template_id, count, plan, &mut bag_deltas, now_ts)
     }
@@ -699,7 +700,7 @@ impl PlayerProfile {
                 required: u64::from(count),
             });
         }
-        let plan = self.plan_bag_item_use(template_id, count, option_idx, data_store)?;
+        let plan = self.plan_bag_item_use(template_id, count, option_idx, data_store, now_ts)?;
         let (_, mut bag_deltas) = self.remove_item_by_template_with_delta(template_id, count)?;
         self.apply_bag_item_use_plan(template_id, count, plan, &mut bag_deltas, now_ts)
     }
@@ -711,9 +712,11 @@ impl PlayerProfile {
         count: u32,
         option_idx: Option<usize>,
         data_store: Option<&gserver_data::GameDataStore>,
+        now_ts: u64,
     ) -> Result<(Vec<(u32, u32, u64)>, Vec<(u32, u32)>)> {
         let (class, _) = classify_template_id(tid)?;
         let mut required_extra_items = Vec::new();
+        let mut db_drop_id: Option<u32> = None;
         let count64 = u64::from(count);
         let pick_choice = |list: &[(u32, u32, u64)]| -> Result<Vec<(u32, u32, u64)>> {
             let idx = option_idx.ok_or_else(|| {
@@ -777,6 +780,9 @@ impl PlayerProfile {
                         required_extra_items,
                     ));
                 }
+                if let Some(did) = parse_db_u64(row.get("drop_id")).filter(|&v| v > 0) {
+                    db_drop_id = Some(did as u32);
+                }
             }
             if class == ItemClass::Direct {
                 if let Some(entry) = ds.lookup_direct_item_reward_for_realm(tid, is_tm) {
@@ -830,70 +836,21 @@ impl PlayerProfile {
                 _ => vec![(1, 0, 25_000 * count64)],
             },
             ItemClass::RandGift => {
-                let pool: &[(u32, u32, u64)] = match tid {
-                    30_001 | 30_004 => &[(1, 0, 20_000), (4, 10_010, 5), (4, 10_012, 3)],
-                    30_002 | 30_005 => &[(1, 0, 50_000), (4, 10_010, 10), (4, 10_012, 6)],
-                    30_003 | 30_006 => &[(2, 0, 100), (4, 10_010, 20), (4, 28_002, 1)],
-                    31_001..=31_004 => &[(4, 28_100, 1), (4, 10_012, 8), (1, 0, 50_000)],
-                    32_001 => &[(2, 0, 188), (2, 0, 288), (2, 0, 588)],
-                    32_002 => &[(4, 200_001, 1), (4, 200_002, 1), (4, 200_003, 1)],
-                    33_005 | 33_201 => &[
-                        (4, 185_001, 1),
-                        (4, 185_002, 1),
-                        (4, 195_001, 1),
-                        (4, 195_002, 1),
-                    ],
-                    33_006 => &[
-                        (4, 50_101, 20),
-                        (4, 50_204, 20),
-                        (4, 50_301, 20),
-                        (4, 50_401, 20),
-                    ],
-                    33_014 => &[
-                        (5, 107, 1),
-                        (5, 206, 1),
-                        (5, 306, 1),
-                        (5, 406, 1),
-                        (5, 109, 1),
-                        (5, 207, 1),
-                        (5, 307, 1),
-                        (5, 407, 1),
-                    ],
-                    33_301 => &[(1, 0, 38_888)],
-                    33_302 => &[(2, 0, 88)],
-                    33_303 => &[(1, 0, 88_888)],
-                    33_304 => &[(1, 0, 20_000)],
-                    33_305 => &[(2, 0, 288)],
-                    34_001..=34_008 => &[(2, 0, 50), (1, 0, 50_000), (7, 0, 500), (15, 0, 200)],
-                    34_009 => &[(4, 50_101, 15), (4, 50_106, 15), (4, 50_116, 15)],
-                    34_010 => &[(4, 50_301, 15), (4, 50_303, 15), (4, 50_304, 15)],
-                    34_011 => &[(4, 50_204, 15), (4, 50_203, 15), (4, 50_206, 15)],
-                    34_012 => &[(4, 50_401, 15), (4, 50_403, 15), (4, 50_404, 15)],
-                    36_001..=36_002 => &[(4, 3_450_001, 5), (4, 3_450_002, 5), (4, 3_450_005, 3)],
-                    _ => &[
-                        (4, 10_010, 5),
-                        (4, 10_012, 3),
-                        (4, 50_101, 5),
-                        (1, 0, 50_000),
-                    ],
-                };
-                let mut acc: BTreeMap<(u32, u32), u64> = BTreeMap::new();
-                let rolls = count64.min(100);
-                for r in 0..rolls {
-                    let seed =
-                        (self.uid ^ self.revision ^ u64::from(tid) ^ r.wrapping_mul(2_654_435_761))
-                            as usize;
-                    let (pt, tpl, amt) = pool[seed % pool.len()];
-                    *acc.entry((pt, tpl)).or_insert(0) += amt;
-                }
-                if count64 > rolls {
-                    let (pt, tpl, amt) =
-                        pool[(self.uid ^ self.revision ^ u64::from(tid)) as usize % pool.len()];
-                    *acc.entry((pt, tpl)).or_insert(0) += amt.saturating_mul(count64 - rolls);
-                }
-                acc.into_iter()
-                    .map(|((pt, tpl), amt)| (pt, tpl, amt))
-                    .collect()
+                let spec = db_drop_id
+                    .and_then(gserver_data::drop_tables::lookup_drop_table)
+                    .or_else(|| gserver_data::drop_tables::lookup_randgift_drop_table(tid))
+                    .or_else(|| gserver_data::drop_tables::lookup_drop_table(46_002))
+                    .expect("fallback weighted randgift table");
+                let prev_opens = self.inventory.daily_use.get(&tid).copied().unwrap_or(0);
+                let seed = self
+                    .uid
+                    .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                    .wrapping_add(self.revision.wrapping_mul(0xBF58_476D_1CE4_E5B9))
+                    ^ now_ts.wrapping_mul(0x94D0_49BB_1331_11EB)
+                    ^ u64::from(tid).wrapping_shl(17)
+                    ^ u64::from(prev_opens);
+                let mut rng = gserver_data::drop_tables::DropRng::from_seed(seed);
+                gserver_data::drop_tables::roll_drop_table(&spec, count, prev_opens, &mut rng)
             }
             ItemClass::Dress => vec![(1, 0, 0)],
             _ => {
@@ -906,7 +863,7 @@ impl PlayerProfile {
     }
 
     #[allow(clippy::type_complexity)]
-    fn apply_bag_item_use_plan(
+    pub(super) fn apply_bag_item_use_plan(
         &mut self,
         tid: u32,
         count: u32,
@@ -1270,13 +1227,65 @@ impl PlayerProfile {
             }
         }
 
-        let pool = [(10_010u32, 5u32), (10_012, 3), (3_113_001, 5), (50_101, 2)];
+        let spec = gserver_data::drop_tables::lookup_randgift_drop_table(chest_tid)
+            .or_else(|| gserver_data::drop_tables::lookup_drop_table(42_302))
+            .expect("default box drop table");
+        let seed = self
+            .uid
+            .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            .wrapping_add(self.revision.wrapping_mul(0xBF58_476D_1CE4_E5B9))
+            ^ now_ts.wrapping_mul(0x94D0_49BB_1331_11EB)
+            ^ u64::from(chest_tid).wrapping_shl(16)
+            ^ u64::from(open_times);
+        let mut rng = gserver_data::drop_tables::DropRng::from_seed(seed);
+        let rolled =
+            gserver_data::drop_tables::roll_drop_table_per_open(&spec, num, open_times, &mut rng);
         let mut drops = Vec::with_capacity(num as usize);
-        for i in 0..num {
-            let (reward_tid, reward_cnt) =
-                pool[((self.uid as usize) + (open_times as usize) + (i as usize)) % pool.len()];
-            bag_deltas.merge(self.add_item_with_delta(reward_tid, reward_cnt, now_ts)?.1);
-            drops.push(jobj! { "item" => jobj! { reward_tid.to_string() => reward_cnt } });
+        for single in rolled {
+            let mut drop_obj: BTreeMap<String, JsonValue> = BTreeMap::new();
+            let mut item_map: BTreeMap<String, JsonValue> = BTreeMap::new();
+            let mut hero_map: BTreeMap<String, JsonValue> = BTreeMap::new();
+            for (pt, reward_tid, qty) in single {
+                if qty == 0 {
+                    continue;
+                }
+                match pt {
+                    4 if reward_tid > 0 => {
+                        let cnt = u32::try_from(qty).unwrap_or(u32::MAX);
+                        bag_deltas.merge(self.add_item_with_delta(reward_tid, cnt, now_ts)?.1);
+                        let key = reward_tid.to_string();
+                        let prev = item_map.get(&key).and_then(JsonValue::as_u64).unwrap_or(0);
+                        item_map.insert(key, JsonValue::from(prev.saturating_add(qty)));
+                    }
+                    5 | 6 if reward_tid > 0 => {
+                        for _ in 0..qty {
+                            let _ = self.summon_hero(reward_tid, 1)?;
+                        }
+                        let key = reward_tid.to_string();
+                        let prev = hero_map.get(&key).and_then(JsonValue::as_u64).unwrap_or(0);
+                        hero_map.insert(key, JsonValue::from(prev.saturating_add(qty)));
+                    }
+                    _ => {
+                        if let Some(ct) = CurrencyType::from_price_type(pt) {
+                            self.grant_currency(ct, qty, now_ts);
+                            let key = ct.vnsg2_key().to_string();
+                            let prev = drop_obj.get(&key).and_then(JsonValue::as_u64).unwrap_or(0);
+                            let next = prev.saturating_add(qty);
+                            drop_obj.insert(key, JsonValue::from(next));
+                            if ct == CurrencyType::Copper {
+                                drop_obj.insert("silver".into(), JsonValue::from(next));
+                            }
+                        }
+                    }
+                }
+            }
+            if !item_map.is_empty() {
+                drop_obj.insert("item".into(), JsonValue::Object(item_map));
+            }
+            if !hero_map.is_empty() {
+                drop_obj.insert("hero".into(), JsonValue::Object(hero_map));
+            }
+            drops.push(JsonValue::Object(drop_obj));
         }
 
         open_times = open_times.saturating_add(num);

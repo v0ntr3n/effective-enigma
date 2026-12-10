@@ -2,6 +2,7 @@ mod forge_furnace;
 mod hero_roster;
 mod inventory_use;
 mod refinery;
+mod tm_treasure_box;
 
 use std::collections::BTreeMap;
 

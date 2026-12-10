@@ -68,10 +68,20 @@ pub fn try_handle_player_rpc(
             "trialRoad" | "fragseize" | "robtreasure" | "rob" | "clanBattleBoss" | "CGCBBoss"
             | "cGCBBoss" => try_handle_pvp_cross_modes_rpc(&mut ctx, req, m),
 
-            "refinery" | "soulSkill" | "user" | "avatar" | "transferSex" | "bag" | "shop"
-            | "exchange" | "collection" | "ploy" | "greatSeal" | "arena" => {
-                try_handle_economy_bag_rpc(&mut ctx, req, m)
-            }
+            "refinery"
+            | "soulSkill"
+            | "user"
+            | "avatar"
+            | "transferSex"
+            | "bag"
+            | "shop"
+            | "exchange"
+            | "collection"
+            | "ploy"
+            | "greatSeal"
+            | "arena"
+            | "timeMachineTreasureBox"
+            | "treasureBox" => try_handle_economy_bag_rpc(&mut ctx, req, m),
 
             "hero" | "evolve" | "herostar" | "wash" | "dressHero" | "starSoul" | "destiny"
             | "newDestiny" | "heroTitle" | "heroSkin" | "formationBook" | "formation"

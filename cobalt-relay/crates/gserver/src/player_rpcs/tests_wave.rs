@@ -637,3 +637,165 @@ fn treasure_five_for_one_compose_and_quick_compose_return_lua_shapes() {
 
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+#[test]
+fn weighted_randgift_shop_box_pity_and_tm_treasure_box_e2e() {
+    let now_ts = 1_706_000_000u64;
+    let (tmp_dir, mut store, mut gameplay, data_store, uid) =
+        boot_player_env("weighted_chests", "pid_wc", "WeightedChests", now_ts);
+
+    store
+        .mutate_player(uid, now_ts, |p| {
+            let _ = p.add_item_with_delta(39_219, 20, now_ts)?; // Lì Xì NB (drop 31057)
+            let _ = p.add_item_with_delta(39_273, 10, now_ts)?; // Quà Huyền Thú Khế (drop 32093)
+            let _ = p.add_item_with_delta(33_003, 10, now_ts)?; // Hoàng Kim Box (drop 42303)
+            let _ = p.add_item_with_delta(19_178, 820, now_ts)?; // TM Rương Nguyên Liệu (5 exp/open -> 800 opens = 4000 exp)
+            Ok(())
+        })
+        .expect("seed chests");
+
+    // 1. RandGift Lì Xì 39219 (x20) grants gold in [20*188 .. 20*688]
+    let gold_before = store.get_player(uid).unwrap().currency(CurrencyType::Gold);
+    let r_nb = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 1,
+        1,
+        "exchange.useItemInBagByTpl",
+        vec![Value::Int(39_219), Value::Int(20)],
+    )
+    .expect("useItemByTpl 39219");
+    let gold_gain = r_nb
+        .ret
+        .get_field("gold")
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    assert!(
+        (3_760..=13_760).contains(&gold_gain),
+        "expected 20x Lì Xì gold in 3760..=13760, got {gold_gain}"
+    );
+    assert_eq!(
+        store.get_player(uid).unwrap().currency(CurrencyType::Gold),
+        gold_before + gold_gain as u64
+    );
+
+    // 2. RandGift Quà Huyền Thú Khế 39273 (x10) grants item 19207 in [10..=50]
+    let r_kh = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 2,
+        2,
+        "exchange.useItemInBagByTpl",
+        vec![Value::Int(39_273), Value::Int(10)],
+    )
+    .expect("useItemByTpl 39273");
+    let kh_cnt = r_kh
+        .ret
+        .get_field("item")
+        .and_then(|m| m.get_field("19207"))
+        .and_then(Value::as_i64)
+        .unwrap_or(0);
+    assert!(
+        (10..=50).contains(&kh_cnt),
+        "expected 10x Quà Huyền Thú Khế -> 10..=50 of 19207, got {kh_cnt}"
+    );
+
+    // 3. Hoàng Kim shop chest x10: 10th open hits pity guarantee (full Orange arm 115xxx..145xxx)
+    let r_box = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 3,
+        3,
+        "exchange.openRandgiftBoxByKey",
+        vec![Value::Int(33_003), Value::Int(10)],
+    )
+    .expect("openRandgiftBoxByKey 33003 x10");
+    match r_box.ret {
+        Value::Array { dense, .. } => {
+            assert_eq!(dense.len(), 10);
+            let tenth_items = dense[9]
+                .get_field("item")
+                .expect("10th pity drop must be an Orange arm item");
+            let orange_arm_hit = match tenth_items {
+                Value::Object(m) => m.iter().any(|(k, _)| {
+                    k.parse::<u32>()
+                        .is_ok_and(|tid| (115_001..=145_004).contains(&tid))
+                }),
+                _ => false,
+            };
+            assert!(
+                orange_arm_hit,
+                "10th Hoàng Kim open must guarantee Orange arm, got {tenth_items:?}"
+            );
+        }
+        other => panic!("expected 10-element drop array, got {other:?}"),
+    }
+
+    // 4. TimeMachine TreasureBox getInfo -> openBox -> boxLevelUp
+    let info0 = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 4,
+        4,
+        "timeMachineTreasureBox.getInfo",
+        vec![],
+    )
+    .expect("tmTreasureBox.getInfo");
+    match info0.ret {
+        Value::Array { dense, .. } => assert_eq!(dense.len(), 4),
+        other => panic!("expected 4-slot tm box array, got {other:?}"),
+    }
+    // 16 opens of 50 chests = 800 chests * 5 exp = 4000 exp -> ready for Lv.2
+    for step in 0..16u64 {
+        let open_r = call(
+            &mut store,
+            &mut gameplay,
+            &data_store,
+            uid,
+            now_ts + 5 + step,
+            5 + step,
+            "timeMachineTreasureBox.openBox",
+            vec![Value::Int(1)],
+        )
+        .expect("tmTreasureBox.openBox");
+        assert!(matches!(open_r.ret, Value::Object(_)));
+    }
+    let lvup = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 30,
+        30,
+        "timeMachineTreasureBox.boxLevelUp",
+        vec![Value::Int(1)],
+    )
+    .expect("tmTreasureBox.boxLevelUp");
+    assert_eq!(lvup.ret.as_str(), Some("ok"));
+    let info1 = call(
+        &mut store,
+        &mut gameplay,
+        &data_store,
+        uid,
+        now_ts + 31,
+        31,
+        "timeMachineTreasureBox.getInfo",
+        vec![],
+    )
+    .expect("tmTreasureBox.getInfo after level up");
+    let lv_after = match info1.ret {
+        Value::Array { dense, .. } => dense[0].get_field("level").and_then(Value::as_i64),
+        _ => None,
+    };
+    assert_eq!(lv_after, Some(2));
+
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}
